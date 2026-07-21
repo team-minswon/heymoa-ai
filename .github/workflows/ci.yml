@@ -13,6 +13,46 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # 규칙을 문장이 아니라 기계가 막는다. CLAUDE.md의 컨벤션과 짝이다.
+  convention:
+    name: Branch and commit convention
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Branch name
+        env:
+          BRANCH: ${{ github.head_ref }}
+        run: |
+          if ! echo "$BRANCH" | grep -qE '^(feat|fix|docs|refactor|chore|test|perf)/app-[0-9]+/[a-z0-9-]+$'; then
+            echo "::error::브랜치명이 규칙에 안 맞는다: $BRANCH"
+            echo "형식은 <type>/app-<번호>/<영문-slug>. 예) feat/app-69/fastapi-scaffold"
+            echo "app- 접두가 없으면 Linear가 PR을 못 잡는다."
+            exit 1
+          fi
+
+      - name: Commit messages
+        env:
+          BASE: ${{ github.base_ref }}
+        run: |
+          fail=0
+          while IFS= read -r subject; do
+            [ -z "$subject" ] && continue
+            if ! echo "$subject" | grep -qE '^(feat|fix|docs|refactor|chore|test|perf)(\([a-z0-9-]+\))?: .+'; then
+              echo "::error::커밋 제목 형식 위반: $subject"
+              fail=1
+            fi
+            if echo "$subject" | grep -qE '\bAPP-[0-9]+\b'; then
+              echo "::error::커밋 메시지에 Linear 키를 넣지 않는다: $subject"
+              fail=1
+            fi
+          done < <(git log --no-merges --format='%s' "origin/$BASE..HEAD")
+          exit $fail
+
   check:
     name: Lint, types, layers, tests
     runs-on: ubuntu-latest
