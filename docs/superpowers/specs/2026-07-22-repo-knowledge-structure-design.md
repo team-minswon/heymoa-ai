@@ -23,9 +23,8 @@ heymoa-agent/
 │       ├── skills/
 │       └── hooks/
 ├── .claude/
-│   ├── agents  -> ../harness/v001-2026-07-22/agents
 │   ├── skills  -> ../harness/v001-2026-07-22/skills
-│   └── settings.json
+│   └── settings.json          # agents 심링크는 첫 agent가 생길 때
 └── docs/
     ├── roadmap.md             # 추후 도입 항목 + 각각의 트리거
     ├── decisions/             # ADR
@@ -51,10 +50,16 @@ heymoa-agent/
 
 hook과 agent·skill은 다르게 동작한다.
 
-| 종류 | 경로 제약 | 연결 방식 |
-|---|---|---|
-| hook | 없음 — `settings.json`의 command가 임의의 셸 명령 | 경로를 직접 지정 |
-| agent · skill | `.claude/agents/`·`.claude/skills/` 고정 | 심링크 |
+| 종류 | 경로 제약 | 연결 방식 | 검증 |
+|---|---|---|---|
+| hook | 없음 — `${CLAUDE_PROJECT_DIR}`로 레포 어디든 가리킨다 | 경로 직접 지정 | ✅ 문서 확인 |
+| skill | `.claude/skills/<name>/SKILL.md` 고정 | 심링크 | ✅ 문서가 심링크 지원 명시 |
+| agent | `.claude/agents/` 고정 | 심링크 | ⬜ 문서에 없음 — 첫 agent 만들 때 `claude --debug`로 확인 |
+
+**프로젝트 skill이 플러그인 skill을 이긴다** (Enterprise > Personal > Project > Plugin).
+superpowers의 스킬이 이 도메인에 안 맞을 때 같은 이름으로 덮어쓸 수 있다는 뜻이다.
+
+`.claude/rules/`도 심링크를 지원한다. 규칙이 늘어나 CLAUDE.md가 비대해지면 쓸 카드다.
 
 hook을 붙이게 되면 이렇게 쓴다 (v001에는 아직 hook이 없다).
 
@@ -63,14 +68,13 @@ hook을 붙이게 되면 이렇게 쓴다 (v001에는 아직 hook이 없다).
 ```
 
 ```bash
-ln -sfn ../harness/v001-2026-07-22/agents .claude/agents
 ln -sfn ../harness/v001-2026-07-22/skills .claude/skills
 ```
 
 전환과 롤백이 심링크 두 줄이 된다. 심링크는 사본이 아니라 포인터라 드리프트가 없다.
 
-**검증 필요** — Claude Code가 `.claude/agents`가 심링크일 때 따라가는지는 문서에 없다.
-구현 첫 단계에서 확인한다. 안 따라가면 복사 스크립트가 대안이지만, 그건 사본이므로 심링크가 먼저다.
+agent 심링크만 미확인이지만 지금 막히지 않는다 — v001은 agents가 비어서 시작하므로 걸 심링크가 없다.
+안 따라가는 것으로 밝혀지면 복사 스크립트가 대안인데, 그건 사본이라 드리프트가 생긴다.
 
 ### 이름은 `harness/`, 점을 붙이지 않는다
 
@@ -164,8 +168,7 @@ agent serving에 필요하지만 지금 만들면 안 되는 것들이다. 각 �
 
 ## 7. 실행 순서
 
-1. **심링크 동작 확인** — 안 따라가면 3장의 구조가 바뀐다. 제일 먼저
-2. `harness/v001-2026-07-22/` 생성 + 심링크 연결 + `settings.json` 정리
+1. `harness/v001-2026-07-22/` 생성 + `.claude/skills` 심링크 + `settings.json` 정리
 3. `docs/` 재편 — `design/`·`llmops/`·`decisions/` 생성, 2026-07-21자 spec 2개 삭제,
    `roadmap.md` 작성
 4. `CLAUDE.md`·`README.md` 새로 작성
