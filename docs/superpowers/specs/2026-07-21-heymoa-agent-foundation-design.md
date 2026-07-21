@@ -252,8 +252,18 @@ git notes(기본 push 안 됨) · PR 본문 첨부(gh 인증 후 별도 검토)
 | eval 도구 | 초기 리스크가 아님 | 프롬프트 회귀가 사람을 물면 |
 | `pyproject.toml` 실제 파일 | 가리킬 패키지가 없어 `lint-imports` 검증 불가 | A1 첫 태스크 |
 
-**만들지 않는다:** planner/implementer/verifier 서브에이전트 자작(superpowers가 이미 프롬프트로 정의 — 프로젝트 규약은
-계획서 `## Global Constraints`로 주입) · 오케스트레이터(SDD가 그 역할) · ast 의존성 검사(import-linter) ·
+**서브에이전트 3개를 만든다** (`.claude/agents/`) — 초안에서 "자작 0개"로 적었다가 뒤집었다.
+superpowers의 프롬프트는 범용이라 **이 프로젝트가 뭘 틀리는지 모른다**: 계약 6개 이벤트, 레이어 경계,
+`toolCredentials` 취급, SSE 함정. 그걸 매번 계획서 `Global Constraints`로 실어 나르는 것보다
+역할에 박아두는 편이 싸다. superpowers 흐름(brainstorming → writing-plans → SDD)은 골자 그대로 두고 그 위에 얹는다.
+
+| 에이전트 | 도구 | 하는 일 |
+|---|---|---|
+| `planner` | 읽기 + Write | 이슈 → 계획서. Global Constraints를 매번 박는다. 코드는 안 쓴다 |
+| `implementer` | 편집 + Bash | 태스크 하나를 TDD로. 이 프로젝트가 자주 틀리는 5가지를 명시 |
+| `verifier` | 읽기 + Bash + Write | 계약·레이어·토큰·테스트 검증. 판정을 `task-N-review.md`에 남긴다 |
+
+**만들지 않는다:** 오케스트레이터(SDD가 그 역할) · ast 의존성 검사(import-linter) ·
 `docs/prd.md`(상위 스펙 §8·§12·§13이 PRD) · `docs/development.md`(CLAUDE.md와 중복) · Makefile(`cp` 한 줄)
 
 ## 7. 착수 전 블로커 (사람이 해야 한다)

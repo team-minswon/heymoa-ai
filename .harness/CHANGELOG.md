@@ -3,6 +3,20 @@
 이 파일의 **첫 `## v...` 줄이 현재 버전의 단일 출처**다. 훅이 여기서 읽어 각 세션 기록 헤더에 찍는다.
 하네스 구성요소(`.claude/**`, `CLAUDE.md`, `contracts/`)를 바꾸면 여기에 한 줄 남기고 버전을 올린다.
 
+## v0.8.0 — 2026-07-21
+
+**서브에이전트 3개 추가. "자작 0개" 결정을 뒤집었다.**
+
+- `.claude/agents/{planner,implementer,verifier}.md`
+- 뒤집은 이유: superpowers의 프롬프트는 범용이라 **이 프로젝트가 뭘 틀리는지 모른다** —
+  계약 6개 이벤트, 레이어 경계, `toolCredentials` 취급, SSE 함정 4개.
+  매번 계획서 `Global Constraints`로 실어 나르는 것보다 역할에 박아두는 편이 싸다
+- superpowers 흐름(brainstorming → writing-plans → SDD)은 골자 그대로 두고 그 위에 얹는다.
+  오케스트레이터는 여전히 만들지 않는다 — SDD가 그 역할이다
+- 도구는 역할별 최소 권한: planner는 편집 불가, verifier는 코드 수정 불가(읽기 + Bash + 판정 Write)
+- verifier가 판정을 `.superpowers/sdd/task-N-review.md`에 쓴다 — v0.1.0에서 규약으로만 정했던 것이
+  이제 역할 정의에 들어갔다
+
 ## v0.7.0 — 2026-07-21
 
 플러그인 표면을 셋으로 좁혔다. 나머지 기능은 이 리포 전용 서브에이전트로 만든다.

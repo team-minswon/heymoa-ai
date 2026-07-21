@@ -48,6 +48,7 @@ uv run pytest              # 전체   (uv run pytest tests/unit 으로 유닛만
   Linear 키는 브랜치명과 PR 본문(`Closes APP-69`)에서 연결되므로 커밋에 넣지 않는다
 - 이슈가 "무엇"만 말하고 "어떻게"가 스펙에 없으면 `superpowers:brainstorming`부터, 스펙에 있으면 `superpowers:writing-plans` 직행
 - 구현은 `superpowers:subagent-driven-development` — **구현 서브에이전트를 병렬로 띄우지 않는다**(충돌). 병렬 단위는 이슈이고 worktree로 가른다
+- 역할은 `.claude/agents/`의 **planner → implementer → verifier**를 쓴다. 계약·레이어·토큰 규칙이 각 역할에 박혀 있다
 - **리뷰어 dispatch 시 `.superpowers/sdd/task-N-review.md`에 판정 전문을 쓰게 지시한다.** SDD 기본 규약에는 리뷰 판정의 저장 경로가 없어서 그냥 두면 증발한다. 구현자의 `task-N-report.md`와 대칭으로 맞춘다
 - 턴이 끝나면 `.claude/hooks/harness_log.py`가 대화와 `.superpowers/sdd/*.md`를 `.harness/`로 수거한다
 - **하네스 구성요소(`.claude/**`, `CLAUDE.md`, `contracts/`)를 바꾸면 [`.harness/CHANGELOG.md`](.harness/CHANGELOG.md)에
