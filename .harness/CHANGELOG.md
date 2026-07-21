@@ -3,6 +3,19 @@
 이 파일의 **첫 `## v...` 줄이 현재 버전의 단일 출처**다. 훅이 여기서 읽어 각 세션 기록 헤더에 찍는다.
 하네스 구성요소(`.claude/**`, `CLAUDE.md`, `contracts/`)를 바꾸면 여기에 한 줄 남기고 버전을 올린다.
 
+## v0.7.0 — 2026-07-21
+
+플러그인 표면을 셋으로 좁혔다. 나머지 기능은 이 리포 전용 서브에이전트로 만든다.
+
+- `.claude/settings.json`의 `enabledPlugins`: **superpowers · ponytail만 true**, 나머지는 false.
+  프로젝트 설정이 유저 설정을 덮으므로 이 리포에서만 적용된다
+- `.mcp.json`: **context7**(`https://mcp.context7.com/mcp`). API 키는 `CONTEXT7_API_KEY`
+  환경변수로 참조한다 — 커밋에 시크릿을 넣지 않는다. 무료 키는 context7.com/dashboard
+- Linear MCP는 claude.ai 커넥터라 플러그인과 무관하다. 위 변경의 영향을 받지 않는다
+
+`disableBundledSkills`는 켜지 않았다 — Claude Code 내장 스킬까지 끄면
+`/init`·`/review`·`/security-review`가 같이 사라진다. 필요해지면 그때 판단한다.
+
 ## v0.6.0 — 2026-07-21
 
 하네스 자체를 평가하고 검증된 버그를 고쳤다.
