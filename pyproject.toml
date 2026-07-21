@@ -7,9 +7,12 @@ requires-python = ">=3.12"
 dependencies = [
     "alembic>=1.18.5",
     "fastapi>=0.139.2",
+    "greenlet>=3.5.3",
     "langgraph>=1.2.9",
+    "pgvector>=0.5.0",
     "psycopg[binary]>=3.3.4",
     "pydantic>=2.13.4",
+    "pydantic-settings>=2.14.2",
     "python-dotenv>=1.2.2",
     "sqlalchemy>=2.0.51",
     "uvicorn[standard]>=0.51.0",
@@ -56,6 +59,9 @@ ignore = ["E501"]                # ruff format이 처리한다
 python_version = "3.12"
 strict = true
 files = ["src", "tests"]
+# src는 패키지 루트, .은 tests 루트 — conftest.py가 계층마다 있어 모듈명이 겹친다
+mypy_path = "src:."
+explicit_package_bases = true
 
 [tool.pytest.ini_options]
 addopts = "--strict-markers"

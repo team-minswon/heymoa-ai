@@ -1,19 +1,18 @@
-"""환경변수 설정.
+"""환경변수 설정."""
 
-pydantic-settings를 쓰지 않는다 — 지금 필요한 값이 하나뿐이라 의존성값을 못 한다.
-값이 대여섯 개로 늘면 그때 바꾼다.
-"""
-
-import os
-from dataclasses import dataclass
+from pydantic_settings import BaseSettings, SettingsConfigDict
 
 DEFAULT_DATABASE_URL = "postgresql+psycopg://heymoa:heymoa@localhost:5432/heymoa_ai"
 
 
-@dataclass(frozen=True)
-class Settings:
-    database_url: str
+class Settings(BaseSettings):
+    """`.env`와 환경변수에서 읽는다. 환경변수가 우선한다.
 
-    @classmethod
-    def from_env(cls) -> "Settings":
-        return cls(database_url=os.environ.get("DATABASE_URL", DEFAULT_DATABASE_URL))
+    psycopg3는 같은 URL로 동기·비동기를 둘 다 처리한다 —
+    Alembic(동기)과 앱(비동기)이 URL 하나를 공유한다.
+    """
+
+    model_config = SettingsConfigDict(env_file=".env", extra="ignore")
+
+    database_url: str = DEFAULT_DATABASE_URL
+    db_echo: bool = False

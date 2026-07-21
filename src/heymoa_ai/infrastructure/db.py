@@ -1,0 +1,45 @@
+"""데이터베이스 연결.
+
+`heymoa_ai` database만 본다 — **cross-database 쿼리 금지**가 상위 스펙의 원칙이다.
+server 소유 데이터(note·user·workspace)는 API payload로만 들어온다.
+
+여기 사는 것은 파생 데이터뿐이다: pgvector 임베딩, LangGraph checkpoint.
+이 DB가 통째로 소실돼도 server 데이터로 전부 재구성 가능해야 한다.
+"""
+
+from collections.abc import AsyncIterator
+
+from pgvector.sqlalchemy import Vector
+from sqlalchemy.ext.asyncio import (
+    AsyncEngine,
+    AsyncSession,
+    async_sessionmaker,
+    create_async_engine,
+)
+from sqlalchemy.orm import DeclarativeBase
+
+from heymoa_ai.infrastructure.config import Settings
+
+__all__ = ["Base", "Vector", "create_engine", "create_session_factory", "session_scope"]
+
+
+class Base(DeclarativeBase):
+    """자체 테이블의 공통 조상. LangGraph checkpoint 테이블은 여기 속하지 않는다 —
+    그쪽은 checkpointer가 자기 마이그레이션으로 만든다."""
+
+
+def create_engine(settings: Settings) -> AsyncEngine:
+    """엔진은 커넥션을 즉시 열지 않는다 — 앱 기동이 DB 상태에 묶이지 않는다."""
+    return create_async_engine(settings.database_url, echo=settings.db_echo, pool_pre_ping=True)
+
+
+def create_session_factory(engine: AsyncEngine) -> async_sessionmaker[AsyncSession]:
+    return async_sessionmaker(engine, expire_on_commit=False)
+
+
+async def session_scope(
+    factory: async_sessionmaker[AsyncSession],
+) -> AsyncIterator[AsyncSession]:
+    """요청 스코프 세션. FastAPI 의존성으로 쓴다."""
+    async with factory() as session:
+        yield session
