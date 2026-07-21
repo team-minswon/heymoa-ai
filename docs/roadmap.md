@@ -16,6 +16,16 @@ agent serving에 필요하지만 지금 만들면 안 되는 것들. 각 항목�
 프로젝트 skill이 플러그인 skill을 이긴다(Enterprise > Personal > Project > Plugin).
 superpowers의 스킬이 이 도메인에 안 맞으면 같은 이름으로 덮어쓴다.
 
+## 인프라·구현
+
+| 무엇 | 트리거 | 왜 지금은 아닌가 |
+|---|---|---|
+| 별도 워커(arq) — 잡 유실 방지 | 분석 유실이 관측되거나 분석 시간이 배포 주기보다 길어질 때 | 재시도·워치독이 heymoa-server 소유다. 지금 넣으면 기능 중복 |
+| Bedrock 어댑터 | Bedrock으로 갈 때 | 경계(`CachedPrompt` + 어댑터 Protocol)는 이미 그어뒀다. 붙이는 건 구현 하나 |
+| 로그 마스킹 | `toolCredentials`가 들어오는 채팅 기능 | 마스킹할 비밀이 아직 없다 |
+
+근거는 [분석 실행 엔진 ADR](decisions/2026-07-22-analysis-execution-engine.md).
+
 ## 문서
 
 | 무엇 | 어디 | 트리거 |
