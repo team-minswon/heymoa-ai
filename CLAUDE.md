@@ -12,7 +12,7 @@ FastAPI + LangGraph, **내부 전용**. 브라우저는 절대 여기 직접 닿
 
 1. **의존은 안쪽으로만.** `domain/`·`application/`은 `fastapi`·`langgraph`·`sqlalchemy`·`httpx`를 import하지 않는다. LangGraph는 infrastructure이고 port 뒤에 숨는다. import-linter가 CI에서 잡는다
 2. **계약이 진실의 원본.** `contracts/`는 미러다 — 고치지 마라. 스키마를 바꿔야 하면 `../docs/contracts/`에서 바꾸고 다시 당겨온다
-3. **`toolCredentials`는 LangGraph config(`configurable`)로만 주입한다.** graph state에 넣으면 checkpointer가 DB에 영속화한다. DB·파일·로그 저장 금지, 로그 마스킹 필수
+3. **`toolCredentials`는 LangGraph `context=`(runtime context)로만 흐른다.** state는 물론 **`configurable`에 문자열로 넣어도 checkpoint metadata에 영속화된다** — `get_checkpoint_metadata`가 스칼라를 전부 복사한다([재현](docs/superpowers/specs/2026-07-21-langgraph-llmops-standard.md#1--시크릿은-context로만--계약-문서가-틀렸다)). 로그로 나갈 땐 마스킹된 형태로만 존재한다
 4. **main에서 직접 구현하지 않는다.** 이슈 1개 = worktree 1개 = 브랜치 1개 = PR 1개
 
 ## 레이어
@@ -67,6 +67,7 @@ uv run pytest              # 전체   (uv run pytest tests/unit 으로 유닛만
 |---|---|
 | 우리가 구현할 API·SSE 이벤트 | [`contracts/`](contracts/README.md) |
 | 레이어·툴체인·테스트 전략과 그 근거 | [`docs/superpowers/specs/2026-07-21-heymoa-agent-foundation-design.md`](docs/superpowers/specs/2026-07-21-heymoa-agent-foundation-design.md) |
+| 그래프 런타임(멱등성·스트리밍·툴 에러)·관측·평가 | [`docs/superpowers/specs/2026-07-21-langgraph-llmops-standard.md`](docs/superpowers/specs/2026-07-21-langgraph-llmops-standard.md) |
 | 3-서비스 아키텍처 근거, A1~A5 인수 기준, 스코프 아웃 | [`../docs/superpowers/specs/2026-07-21-heymoa-service-contracts-design.md`](../docs/superpowers/specs/2026-07-21-heymoa-service-contracts-design.md) |
 | 채팅 전체 흐름과 실패 분기 | [`contracts/agent-chat-flow.md`](contracts/agent-chat-flow.md) |
 

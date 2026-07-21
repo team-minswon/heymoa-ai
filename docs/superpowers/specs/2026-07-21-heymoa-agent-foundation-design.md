@@ -62,7 +62,7 @@ dev = ["pytest", "httpx", "respx", "testcontainers[postgres]", "schemathesis",
 | 마이그레이션 | **Alembic (자체 스키마만)** | LangGraph는 자체 `checkpoint_migrations`를 갖는다. 이중 관리는 충돌원이고 `--autogenerate`가 DROP을 제안한다 |
 | 의존성 방향 | **import-linter** | ast 자작은 grimp 재구현이 된다(순환·동적 import·재export). 계약 정의 10분 vs 며칠 |
 | 린트·타입 | **ruff + mypy strict** | 신규라 부채 0이니 처음부터 조인다. ty는 mypy 플러그인 생태계(SQLAlchemy·Pydantic) 대체 불가 → 로컬 LSP만, **CI 게이트 제외** |
-| eval | **넣지 않는다** | 초기 리스크는 LLM 품질이 아니라 계약 위반·상태 버그. 골든 입력 5~10개 nightly 스냅샷만 |
+| eval | **넣는다 — 층을 갈라서** | 초안에서 "넣지 않는다"로 적었다가 뒤집었다. 결정론적 groundedness·trajectory match는 LLM 콜이 0이라 unit 층에 그냥 들어간다. LLM judge만 `eval` 마커로 분리 → [LLMOps 표준 §8](2026-07-21-langgraph-llmops-standard.md) |
 
 ### 설정 블록 (A1이 그대로 옮긴다)
 
@@ -249,7 +249,7 @@ git notes(기본 push 안 됨) · PR 본문 첨부(gh 인증 후 별도 검토)
 | Linear 접근 수단 (MCP vs API key) | 인증 전, 자동 루프 스킬도 없음 | 이슈 조회 자동화 시 |
 | PreToolUse 차단 훅 | 코드 0줄이라 차단 대상 없음 | 첫 규약 위반 발생 시 |
 | `.claude/skills/next-issue/` | 쿼리 검증 불가. 검증 못 한 스킬은 쓰레기 | Linear 인증 후 |
-| eval 도구 | 초기 리스크가 아님 | 프롬프트 회귀가 사람을 물면 |
+| ~~eval 도구~~ | **해소됨** — 층을 갈라 채택 | [LLMOps 표준 §8](2026-07-21-langgraph-llmops-standard.md) |
 | `pyproject.toml` 실제 파일 | 가리킬 패키지가 없어 `lint-imports` 검증 불가 | A1 첫 태스크 |
 
 **서브에이전트 3개를 만든다** (`.claude/agents/`) — 초안에서 "자작 0개"로 적었다가 뒤집었다.

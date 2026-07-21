@@ -3,6 +3,26 @@
 이 파일의 **첫 `## v...` 줄이 현재 버전의 단일 출처**다. 훅이 여기서 읽어 각 세션 기록 헤더에 찍는다.
 하네스 구성요소(`.claude/**`, `CLAUDE.md`, `contracts/`)를 바꾸면 여기에 한 줄 남기고 버전을 올린다.
 
+## v0.9.0 — 2026-07-21
+
+LangGraph 구현 표준 · LLMOps 스펙 추가. **불변 규칙 3번이 틀린 것을 발견하고 고쳤다.**
+
+- 🔴 **`configurable`에 문자열로 넣은 시크릿이 checkpoint metadata에 영속화된다.**
+  `get_checkpoint_metadata`가 `configurable`·`metadata`의 스칼라를 전부 복사한다.
+  직접 재현 확인 — `linear_token`이 `aget_state().metadata`에 그대로 남았다.
+  올바른 통로는 `context_schema=` + `context=`(재현으로 checkpoint 전체 덤프에 부재 확인).
+  CLAUDE.md 규칙 3을 정정하고 금지형 대신 positive로 다시 썼다
+- 🔴 `ToolNode`의 기본 `handle_tool_errors`가 1.x에서 바뀌었다 — 인자 오류만 잡고 나머지는 re-raise.
+  도구 401이 그래프를 죽여 **계약("스트림은 계속된다")을 위반한다.** 명시적 callable 필수
+- `docs/.../2026-07-21-langgraph-llmops-standard.md` 신규 — 멱등성 3분기, durability,
+  SSE 도구 이벤트 합성, state 안티패턴, Langfuse, 테스트 4층
+- **eval "넣지 않는다" 결정을 뒤집었다.** 결정론적인 것(groundedness 집합 연산, `agentevals`
+  trajectory match)은 LLM 콜이 0이라 unit 층에 그냥 들어간다. LLM judge만 `eval` 마커로 분리
+- Langfuse는 **Cloud 무료 티어로 시작**. 셀프호스팅 v3는 컨테이너 6개 / 권장 25GiB — 로컬 개발에 과하다
+
+**상위 계약 수정 필요**: `../docs/contracts/agent-chat-flow.md`가 "config로 주입"을 안전한 것처럼 적고 있다.
+미러라 이 리포에서 못 고친다 — 계약 리포에 이슈로 올려야 한다.
+
 ## v0.8.0 — 2026-07-21
 
 **서브에이전트 3개 추가. "자작 0개" 결정을 뒤집었다.**
