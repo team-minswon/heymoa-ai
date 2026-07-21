@@ -3,6 +3,31 @@
 이 파일의 **첫 `## v...` 줄이 현재 버전의 단일 출처**다. 훅이 여기서 읽어 각 세션 기록 헤더에 찍는다.
 하네스 구성요소(`.claude/**`, `CLAUDE.md`, `contracts/`)를 바꾸면 여기에 한 줄 남기고 버전을 올린다.
 
+## v0.10.0 — 2026-07-22
+
+CLAUDE.md에 반사실 테스트를 처음 돌렸다. 지시 19 → 17개, 5.6 → 4.7 KB.
+
+공식 처방("For each line, ask: 'Would removing this cause Claude to make mistakes?' If not, cut it")과
+죽은 규칙 규칙("If Claude already does something correctly without the instruction, delete it or
+convert it to a hook")을 적용했다.
+
+잘라낸 것 — 전부 **다른 곳에 이미 있는 중복**이었다:
+- 레이어 금지 모듈 목록 → `pyproject.toml`의 import-linter 계약이 진짜 목록이고 CI가 강제한다.
+  문서 사본은 낡을 일만 남았다
+- "반대 방향 import는 없다" → 불변 규칙 1과 같은 말
+- SDD 구현 서브에이전트 병렬 금지 → superpowers `SKILL.md:373`에 원문이 있다
+- "훅이 `.harness/`로 수거한다" → 지시가 아니라 사실. `.harness/README.md`에 있다
+- Conventional Commits 앞부분 → 안 적어도 하는 기본값. **"Linear 키를 커밋에 안 넣는다"만 남겼다**
+  (heymoa-server는 반대로 하므로 이쪽이 non-obvious한 절반)
+
+남긴 것의 기준: 네가 직접 정한 것이거나, 강제 장치가 없으면서 non-obvious한 것.
+`app-` 브랜치 접두(없으면 Linear가 PR을 못 잡는다), `task-N-review.md` 경로(SDD 규약에 없어 증발한다),
+`toolCredentials`(오늘 틀린 걸 발견했고 강제 장치가 아직 없다).
+
+**결론: 개수가 아니라 중복이 문제였다.** 근거는 deep-research 조사(1차 출처 25개, 주장 18개 확정).
+정량 상한("80~100줄" 같은 것)은 1차 출처에 없어서 적용하지 않았다 —
+검증된 하드 숫자는 Codex의 32 KiB뿐이고 그건 우리 도구가 아니다.
+
 ## v0.9.0 — 2026-07-21
 
 LangGraph 구현 표준 · LLMOps 스펙 추가. **불변 규칙 3번이 틀린 것을 발견하고 고쳤다.**
