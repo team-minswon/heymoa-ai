@@ -14,3 +14,7 @@ wheels/
 
 # worktree (superpowers/Claude Code가 생성)
 .worktrees/
+
+
+# 도구 캐시는 전부 .cache/ 로 모은다
+.cache/

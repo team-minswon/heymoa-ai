@@ -1,0 +1,90 @@
+"""SSE 이벤트가 계약을 지키는지. schemathesis가 스트림을 못 보므로 여기가 유일한 강제 지점이다."""
+
+import json
+from uuid import UUID
+
+import pytest
+from pydantic import TypeAdapter, ValidationError
+
+from heymoa_ai.presentation.schemas.chat_events import (
+    AnyChatEvent,
+    ChatEvent,
+    ErrorEvent,
+    MessageEnd,
+    MessageStart,
+    Token,
+    ToolCallResult,
+    ToolCallStart,
+    to_sse,
+)
+
+pytestmark = pytest.mark.unit
+
+CHAT_ID = UUID("3fa85f64-5717-4562-b3fc-2c963f66afa6")
+MESSAGE_ID = UUID("7c9e6679-7425-40de-944b-e07fc1f90ae7")
+
+
+def test_계약의_여섯_이벤트가_전부_있다() -> None:
+    names = {
+        e.model_fields["event"].default
+        for e in (MessageStart, Token, ToolCallStart, ToolCallResult, MessageEnd, ErrorEvent)
+    }
+    assert names == {
+        "message_start",
+        "token",
+        "tool_call_start",
+        "tool_call_result",
+        "message_end",
+        "error",
+    }
+
+
+def test_sse_프레임은_event와_data_두_줄이다() -> None:
+    frame = to_sse(Token(delta="안녕"))
+    assert frame == 'event: token\ndata: {"delta":"안녕"}\n\n'
+
+
+def test_선택_필드는_없으면_직렬화에서_빠진다() -> None:
+    frame = to_sse(ToolCallResult(toolCallId="c1", status="success"))
+    data = json.loads(frame.split("data: ")[1])
+    assert data == {"toolCallId": "c1", "status": "success"}
+
+
+def test_계약에_없는_필드는_거부한다() -> None:
+    with pytest.raises(ValidationError):
+        Token(delta="x", extra="계약에 없다")  # type: ignore[call-arg]
+
+
+def test_status는_success와_error만_받는다() -> None:
+    with pytest.raises(ValidationError):
+        ToolCallResult(toolCallId="c1", status="pending")  # type: ignore[arg-type]
+
+
+def test_event_이름으로_역직렬화된다() -> None:
+    adapter: TypeAdapter[AnyChatEvent] = TypeAdapter(ChatEvent)
+    parsed = adapter.validate_python(
+        {"event": "message_end", "messageId": str(MESSAGE_ID), "content": "완성된 응답"}
+    )
+    assert isinstance(parsed, MessageEnd)
+    assert parsed.content == "완성된 응답"
+
+
+def test_uuid가_아닌_id는_거부한다() -> None:
+    with pytest.raises(ValidationError):
+        MessageStart(chatId="not-a-uuid", messageId=MESSAGE_ID)  # type: ignore[arg-type]
+
+
+def test_정상_스트림은_message_start로_열고_message_end로_닫는다() -> None:
+    stream: list[AnyChatEvent] = [
+        MessageStart(chatId=CHAT_ID, messageId=MESSAGE_ID),
+        Token(delta="Linear "),
+        ToolCallStart(toolCallId="c1", tool="linear.create_issue", summary="이슈 생성 중"),
+        ToolCallResult(toolCallId="c1", status="success", summary="APP-12 생성됨"),
+        Token(delta="이슈를 만들었어."),
+        MessageEnd(messageId=MESSAGE_ID, content="Linear 이슈를 만들었어."),
+    ]
+    frames = "".join(to_sse(e) for e in stream)
+    assert frames.startswith("event: message_start\n")
+    assert frames.rstrip().endswith(frames.rstrip().rsplit("event: message_end", 1)[1])
+    # tool_call_start와 tool_call_result는 toolCallId로 짝을 이룬다
+    assert frames.count('"toolCallId":"c1"') == 2

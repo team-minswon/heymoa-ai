@@ -1,0 +1,93 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main, dev]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  # 규칙을 문장이 아니라 기계가 막는다. CLAUDE.md의 컨벤션과 짝이다.
+  convention:
+    name: Branch and commit convention
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Branch name
+        env:
+          BRANCH: ${{ github.head_ref }}
+        run: |
+          if ! echo "$BRANCH" | grep -qE '^(build|chore|ci|docs|feat|fix|perf|refactor|revert|style|test)/app-[0-9]+/[a-z0-9-]+$'; then
+            echo "::error::브랜치명이 규칙에 안 맞는다: $BRANCH"
+            echo "형식은 <type>/app-<번호>/<영문-slug>. 예) feat/app-69/fastapi-scaffold"
+            echo "app- 접두가 없으면 Linear가 PR을 못 잡는다."
+            exit 1
+          fi
+
+      - name: Commit messages
+        env:
+          BASE: ${{ github.base_ref }}
+        run: |
+          fail=0
+          while IFS= read -r subject; do
+            [ -z "$subject" ] && continue
+            if ! echo "$subject" | grep -qE '^(build|chore|ci|docs|feat|fix|perf|refactor|revert|style|test)(\([a-z0-9-]+\))?: .+'; then
+              echo "::error::커밋 제목 형식 위반: $subject"
+              fail=1
+            fi
+            if echo "$subject" | grep -qE '\bAPP-[0-9]+\b'; then
+              echo "::error::커밋 메시지에 Linear 키를 넣지 않는다: $subject"
+              fail=1
+            fi
+          done < <(git log --no-merges --format='%s' "origin/$BASE..HEAD")
+          exit $fail
+
+  check:
+    name: Lint, types, layers, tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    # 통합 테스트가 이걸 쓴다. 있으면 testcontainers를 안 띄운다.
+    services:
+      postgres:
+        image: pgvector/pgvector:pg17
+        env:
+          POSTGRES_USER: heymoa
+          POSTGRES_PASSWORD: heymoa
+          POSTGRES_DB: heymoa_ai
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U heymoa -d heymoa_ai"
+          --health-interval 2s --health-timeout 3s --health-retries 15
+
+    env:
+      TEST_DATABASE_URL: postgresql+psycopg://heymoa:heymoa@localhost:5432/heymoa_ai
+
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
+      - run: uv sync --frozen
+
+      - name: Lint
+        run: uv run ruff check .
+      - name: Format
+        run: uv run ruff format --check .
+      - name: Types
+        run: uv run mypy
+      - name: Layer dependencies
+        run: uv run lint-imports --cache-dir .cache/import-linter
+      - name: Tests
+        run: uv run pytest

@@ -1,11 +1,12 @@
 ## Related Issue
 
 <!--
-연결된 이슈를 적어주세요.
-이 PR이 이슈를 닫는다면 `Closes #123` 형식을 사용해주세요.
+이슈는 Linear에서 관리한다. GitHub 이슈 번호(#123)가 아니라 Linear 식별자를 적는다.
+`Closes APP-69` 형식이면 머지 시 Linear 이슈가 자동으로 닫힌다.
+브랜치명에도 식별자가 들어가야 Linear가 PR을 잡는다 — `feat/app-69/<영문 slug>`.
 -->
 
-- Closes #
+- Closes APP-
 
 ## Summary
 
@@ -40,7 +41,7 @@ flowchart TD
 
 <!-- 해당 없으면 `없음`으로 적어주세요. -->
 
-- 계약 (`contracts/`, SSE 이벤트):
+- 계약 (`../docs/contracts/`, SSE 이벤트):
 - API:
 - DB / 마이그레이션 (Alembic / checkpointer):
 - 설정 / 배포:

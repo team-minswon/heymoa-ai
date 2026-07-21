@@ -1,0 +1,10 @@
+.git
+.venv
+.harness
+.superpowers
+.worktrees
+docs
+contracts
+tests
+__pycache__
+*.pyc
