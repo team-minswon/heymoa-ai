@@ -1,0 +1,8 @@
+# 대화 기록은 리뷰 대상이 아니다 — GitHub PR diff에서 접어둔다.
+# 파일은 그대로 커밋되고 열어보면 다 보인다. 리뷰어 시야에서만 빠진다.
+.harness/*/**/*.md linguist-generated=true
+
+# 계약은 형제 리포에서 복사해온 미러다. 언어 통계와 diff에서 뺀다.
+contracts/** linguist-generated=true
+
+uv.lock linguist-generated=true

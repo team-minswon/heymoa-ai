@@ -41,6 +41,19 @@ def day_dir() -> Path:
     return ROOT / ".harness" / user() / date.today().isoformat()
 
 
+def git(*args: str) -> str:
+    try:
+        return subprocess.run(
+            ["git", *args], cwd=ROOT, capture_output=True, text=True
+        ).stdout.strip()
+    except OSError:
+        return ""
+
+
+def head() -> str:
+    return git("rev-parse", "--short", "HEAD")
+
+
 def stamp() -> str:
     """이 턴을 만든 하네스가 무엇이었는지. 버전은 CHANGELOG의 첫 항목이 단일 출처."""
     changelog = ROOT / ".harness" / "CHANGELOG.md"
@@ -48,13 +61,7 @@ def stamp() -> str:
     if changelog.exists():
         m = re.search(r"^## (v\S+)", changelog.read_text(), re.M)
         version = m.group(1) if m else "?"
-    try:
-        sha = subprocess.run(
-            ["git", "rev-parse", "--short", "HEAD"], cwd=ROOT, capture_output=True, text=True
-        ).stdout.strip()
-    except OSError:
-        sha = ""
-    return f"하네스 {version} · {sha or '커밋 없음'}"
+    return f"하네스 {version} · {head() or '커밋 없음'}"
 
 
 def pointer(session_id: str) -> Path:
@@ -65,24 +72,40 @@ def on_prompt(data: dict) -> None:
     prompt = data.get("prompt", "")
     d = day_dir()
     d.mkdir(parents=True, exist_ok=True)
-    seq = len(list(d.glob("[0-9][0-9]-*.md"))) + 1
+    # 개수가 아니라 최대값 +1 — 파일을 지워도 번호가 겹치지 않는다
+    used = [int(f.name[:2]) for f in d.glob("[0-9][0-9]-*.md")]
+    seq = max(used, default=0) + 1
     path = d / f"{seq:02d}-{slug(prompt) or 'turn'}.md"
-    head = prompt.splitlines()[0] if prompt else ""
-    path.write_text(f"# {seq:02d} {head}\n\n> {stamp()}\n\n## 요청\n\n{prompt}\n")
+    title = prompt.splitlines()[0] if prompt else ""
+    path.write_text(f"# {seq:02d} {title}\n\n> {stamp()}\n\n## 요청\n\n{prompt}\n")
     p = pointer(data.get("session_id", ""))
     p.parent.mkdir(parents=True, exist_ok=True)
-    p.write_text(str(path))
+    # 턴 시작 SHA를 같이 남긴다 — Stop에서 이 턴이 만든 커밋을 역으로 찾는다
+    p.write_text(f"{path}\n{head()}\n")
+
+
+def is_human_turn(entry: dict) -> bool:
+    """사람이 친 메시지인가.
+
+    transcript는 도구 결과도 type="user"로 넣는다. 이걸 구분하지 않으면
+    "마지막 user 이후"가 마지막 도구 호출 이후가 되어, 도구 사이에 쓴 서술이
+    전부 날아간다 — 하필 판단 근거가 적히는 자리다.
+    """
+    if entry.get("type") != "user":
+        return False
+    content = entry.get("message", {}).get("content")
+    return not (isinstance(content, list) and content and content[0].get("type") == "tool_result")
 
 
 def last_response(transcript: Path) -> str:
-    """마지막 user 메시지 이후의 assistant 텍스트만 모은다."""
+    """이번 턴에 쓴 assistant 텍스트 전부. 도구 호출 사이의 서술도 포함한다."""
     entries = []
     for line in transcript.read_text().splitlines():
         try:
             entries.append(json.loads(line))
         except json.JSONDecodeError:
             continue
-    start = max((i for i, e in enumerate(entries) if e.get("type") == "user"), default=-1)
+    start = max((i for i, e in enumerate(entries) if is_human_turn(e)), default=-1)
     out = []
     for e in entries[start + 1 :]:
         if e.get("type") != "assistant":
@@ -110,14 +133,26 @@ def collect_sdd(path: Path) -> None:
         shutil.copy2(f, dest / f.name)
 
 
+def commits_since(start: str) -> str:
+    """이 턴이 만든 커밋. 역방향 링크가 없으면 추적이 한쪽으로만 흐른다."""
+    return git("log", "--oneline", f"{start}..HEAD") if start else ""
+
+
 def on_stop(data: dict) -> None:
     p = pointer(data.get("session_id", ""))
     if not p.exists():
         return
-    path = Path(p.read_text().strip())
+    lines = p.read_text().splitlines()
+    if not lines:
+        return
+    path = Path(lines[0].strip())
+    start_sha = lines[1].strip() if len(lines) > 1 else ""
     if not path.exists():
         return
     collect_sdd(path)
+    if made := commits_since(start_sha):
+        with path.open("a") as f:
+            f.write(f"\n## 이 턴의 커밋\n\n```\n{made}\n```\n")
     transcript = Path(data.get("transcript_path", ""))
     if not transcript.exists():
         return
