@@ -15,12 +15,17 @@ from logging.config import fileConfig
 from typing import Any
 
 from alembic import context
-from sqlalchemy import engine_from_config, pool
+from sqlalchemy import create_engine, pool
 
 from heymoa_ai.infrastructure.config import Settings
 
 config = context.config
-config.set_main_option("sqlalchemy.url", Settings().database_url)
+
+# URL을 alembic config에 넣지 않는다. set_main_option은 ConfigParser를 거치는데
+# BasicInterpolation이 %를 문법으로 읽어서, 생성된 비밀번호에 %가 들어간 URL
+# (pa%40ss 같은 것)이 ValueError로 터진다. 여기서 config가 줄 게 없다 —
+# alembic.ini에는 sqlalchemy.url 플레이스홀더 말고 sqlalchemy.* 옵션이 없다.
+DATABASE_URL = Settings().database_url
 
 if config.config_file_name is not None:
     fileConfig(config.config_file_name)
@@ -45,7 +50,7 @@ def include_object(
 
 def run_migrations_offline() -> None:
     context.configure(
-        url=config.get_main_option("sqlalchemy.url"),
+        url=DATABASE_URL,
         target_metadata=target_metadata,
         literal_binds=True,
         dialect_opts={"paramstyle": "named"},
@@ -56,11 +61,7 @@ def run_migrations_offline() -> None:
 
 
 def run_migrations_online() -> None:
-    connectable = engine_from_config(
-        config.get_section(config.config_ini_section, {}),
-        prefix="sqlalchemy.",
-        poolclass=pool.NullPool,
-    )
+    connectable = create_engine(DATABASE_URL, poolclass=pool.NullPool)
     with connectable.connect() as connection:
         context.configure(
             connection=connection,
