@@ -18,7 +18,7 @@ FastAPI + LangGraph, **내부 전용**. 브라우저는 절대 여기 직접 닿
 ## 레이어
 
 ```
-src/heymoa_agent/
+src/heymoa_ai/
 ├── domain/          # 순수 파이썬, 외부 의존 0. entities + ports(Protocol)
 ├── application/     # use_cases: RunAnalysis, StreamAgentChat  ← 계약 엔드포인트 2개와 1:1
 ├── infrastructure/  # LangGraph 그래프, LLM, Postgres checkpointer, Linear/GitHub
@@ -29,15 +29,23 @@ src/heymoa_agent/
 
 ## 명령어
 
-아직 없다 — A1(프로젝트 스캐폴드) 이슈에서 채운다. 설정 블록은 아래 설계 문서에 복붙 가능한 상태로 있다.
+```bash
+uv sync                    # 의존성
+uv run ruff check .        # 린트   (uv run ruff format . 로 포맷)
+uv run mypy                # 타입   (strict)
+uv run lint-imports        # 레이어 의존 방향
+uv run pytest              # 전체   (uv run pytest tests/unit 으로 유닛만)
+```
 
 ## 작업 방식
 
 - 이슈는 Linear(label `heymoa-ai`), PR은 GitHub. **status `Todo`인 것만 착수한다** — `Backlog`는 아직 막힌 것
 - **식별자(브랜치명·파일명)는 영어만.** 문서 본문·이슈 제목·커밋 메시지는 한글
 - 기본 브랜치는 **`dev`** — feature → dev PR, dev → main은 배포 시점 (heymoa-server와 동일)
-- 브랜치명 `<type>/<이슈번호>/<slug>` · 커밋은 **Conventional Commits만** (`feat(chat): SSE 이벤트 직렬화 추가`).
-  Linear 키는 브랜치·PR 제목에서 연결되므로 커밋에 넣지 않는다
+- 브랜치명 `<type>/app-<번호>/<영문 slug>` (예 `feat/app-69/fastapi-scaffold`) —
+  **`app-` 접두 필수**. Linear는 `app-69` 전체 식별자를 찾지 `69`만으로는 PR을 못 잡는다
+- 커밋은 **Conventional Commits만** (`feat(chat): SSE 이벤트 직렬화 추가`).
+  Linear 키는 브랜치명과 PR 본문(`Closes APP-69`)에서 연결되므로 커밋에 넣지 않는다
 - 이슈가 "무엇"만 말하고 "어떻게"가 스펙에 없으면 `superpowers:brainstorming`부터, 스펙에 있으면 `superpowers:writing-plans` 직행
 - 구현은 `superpowers:subagent-driven-development` — **구현 서브에이전트를 병렬로 띄우지 않는다**(충돌). 병렬 단위는 이슈이고 worktree로 가른다
 - **리뷰어 dispatch 시 `.superpowers/sdd/task-N-review.md`에 판정 전문을 쓰게 지시한다.** SDD 기본 규약에는 리뷰 판정의 저장 경로가 없어서 그냥 두면 증발한다. 구현자의 `task-N-report.md`와 대칭으로 맞춘다

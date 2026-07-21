@@ -82,9 +82,7 @@ def last_response(transcript: Path) -> str:
             entries.append(json.loads(line))
         except json.JSONDecodeError:
             continue
-    start = max(
-        (i for i, e in enumerate(entries) if e.get("type") == "user"), default=-1
-    )
+    start = max((i for i, e in enumerate(entries) if e.get("type") == "user"), default=-1)
     out = []
     for e in entries[start + 1 :]:
         if e.get("type") != "assistant":

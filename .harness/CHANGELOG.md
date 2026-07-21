@@ -3,6 +3,20 @@
 이 파일의 **첫 `## v...` 줄이 현재 버전의 단일 출처**다. 훅이 여기서 읽어 각 세션 기록 헤더에 찍는다.
 하네스 구성요소(`.claude/**`, `CLAUDE.md`, `contracts/`)를 바꾸면 여기에 한 줄 남기고 버전을 올린다.
 
+## v0.5.0 — 2026-07-21
+
+src 4레이어 골격 + 툴체인 실체화. APP-69의 첫 슬라이스.
+
+- 패키지명 `heymoa_agent` → **`heymoa_ai`**. 리포·계약 파일·데이터베이스가 전부 heymoa-ai인데
+  로컬 폴더명만 heymoa-agent였다. 문서 표기도 일괄 정정
+- `pyproject.toml`에 설계 문서의 설정 블록을 실체화 — ruff / mypy strict / pytest 마커 3층 / import-linter.
+  설계 문서가 미확인으로 남긴 import-linter 키 이름 확인됨: forbidden 계약이 외부 패키지를 가리키면
+  `include_external_packages = true`가 **필수**다(없으면 에러로 죽는다)
+- `presentation/schemas/chat_events.py` — 계약의 SSE 이벤트 6종. `extra="forbid"`로 계약에 없는 필드를 막는다.
+  빈 패키지만 만들지 않은 이유: 검증할 게 없으면 툴 설정이 죽은 설정이 된다
+- 브랜치명에 `app-` 접두 추가 (`feat/app-69/...`) — Linear가 `69`만으로는 PR을 못 잡는다
+- PR 템플릿의 이슈 연결을 `Closes #123` → `Closes APP-69`로 교체
+
 ## v0.4.0 — 2026-07-21
 
 Linear 실사용 확인 후 규약 정정. 식별자 영어 통일.

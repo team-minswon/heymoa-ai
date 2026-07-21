@@ -10,7 +10,7 @@
 ## 1. 레이어
 
 ```
-src/heymoa_agent/
+src/heymoa_ai/
 ├── domain/         entities + ports(Protocol). 외부 의존 0
 ├── application/    use_cases: RunAnalysis, StreamAgentChat  ← 계약 엔드포인트 2개와 1:1
 ├── infrastructure/ LangGraph 그래프, LLM, Postgres, Linear/GitHub
@@ -79,18 +79,18 @@ ignore = ["E501"]                        # ruff format이 처리
 "tests/**" = ["S101"]
 
 [tool.importlinter]
-root_package = "heymoa_agent"
+root_package = "heymoa_ai"
 
 [[tool.importlinter.contracts]]
 name = "Layered architecture"
 type = "layers"
-layers = ["heymoa_agent.presentation", "heymoa_agent.infrastructure",
-          "heymoa_agent.application", "heymoa_agent.domain"]
+layers = ["heymoa_ai.presentation", "heymoa_ai.infrastructure",
+          "heymoa_ai.application", "heymoa_ai.domain"]
 
 [[tool.importlinter.contracts]]
 name = "Inner layers are framework-free"          # ← 이 계약이 가장 값이 나간다
 type = "forbidden"
-source_modules = ["heymoa_agent.domain", "heymoa_agent.application"]
+source_modules = ["heymoa_ai.domain", "heymoa_ai.application"]
 forbidden_modules = ["fastapi", "langgraph", "langchain_core", "sqlalchemy", "httpx", "psycopg"]
 ```
 
@@ -146,7 +146,7 @@ OpenAPI가 스트림 페이로드를 표현하지 못한다(FastAPI가 붙이는
 
 ### 배포 순서
 
-`alembic upgrade head` → `python -m heymoa_agent.setup_checkpointer`
+`alembic upgrade head` → `python -m heymoa_ai.setup_checkpointer`
 (Alembic `env.py`의 `include_object`에서 `checkpoint*` 배제. 첫 마이그레이션에 `CREATE EXTENSION IF NOT EXISTS vector`)
 
 ### A1에서 실측할 것 (조사 시 미확인)
