@@ -1,0 +1,2711 @@
+# 이 파일은 heymoa-server 빌드가 생성한다 (restdocs-api-spec → OpenApi3Normalizer).
+# 손으로 수정하지 말 것. 갱신: heymoa-server에서 ./gradlew openapi3 후 이 파일로 복사.
+---
+openapi: "3.0.1"
+info:
+  title: "Heymoa API"
+  description: "Heymoa 서버 REST API"
+  version: "1.0.0"
+servers:
+  - url: "/"
+tags: []
+paths:
+  /v1/workspaces:
+    get:
+      tags:
+        - "Workspaces"
+      summary: "워크스페이스 목록 조회"
+      description: "현재 사용자가 참여 중인 워크스페이스 목록을 조회한다."
+      operationId: "getWorkspaces"
+      responses:
+        "200":
+          description: "요청 성공"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkspaceListResponse"
+              examples:
+                SUCCESS:
+                  value:
+                    success: true
+                    data:
+                      workspaces:
+                        - workspaceId: "0HZX2K7M9Q4AD"
+                          name: "제품 팀"
+                          description: "제품을 만드는 팀의 워크스페이스"
+                          role: "ADMIN"
+                          isDefault: false
+                    error: null
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+      security:
+        - accessCookie: []
+    post:
+      tags:
+        - "Workspaces"
+      summary: "워크스페이스 생성"
+      description: "현재 사용자가 관리할 새 워크스페이스를 생성한다."
+      operationId: "createWorkspace"
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateWorkspaceRequest"
+            examples:
+              createWorkspace_BadRequest:
+                value:
+                  name: ""
+                  description: null
+              createWorkspace_Success:
+                value:
+                  name: "제품 팀"
+                  description: "제품을 만드는 팀의 워크스페이스"
+      responses:
+        "400":
+          description: "잘못된 요청"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AppErrorResponse"
+              examples:
+                BAD_REQUEST:
+                  value:
+                    success: false
+                    data: null
+                    error:
+                      code: "BAD_REQUEST"
+                      message: "잘못된 요청입니다."
+                      details: null
+        "201":
+          description: "생성 성공"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CreateWorkspaceResponse"
+              examples:
+                SUCCESS:
+                  value:
+                    success: true
+                    data:
+                      workspaceId: "0HZX2K7M9Q4AD"
+                      name: "제품 팀"
+                      description: "제품을 만드는 팀의 워크스페이스"
+                      role: "ADMIN"
+                      isDefault: false
+                    error: null
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+      security:
+        - accessCookie: []
+  /v1/auth/logout:
+    post:
+      tags:
+        - "Auth"
+      summary: "로그아웃"
+      description: "현재 세션을 폐기하고 access token과 refresh token 쿠키를 만료시킨다."
+      operationId: "logout"
+      parameters:
+        - name: "refresh_token"
+          in: "cookie"
+          description: "refresh_token 쿠키"
+          required: false
+          schema:
+            type: "string"
+          example: "refresh-token-example"
+      responses:
+        "200":
+          description: "요청 성공"
+          headers:
+            Set-Cookie:
+              description: "만료된 access_token 및 refresh_token HttpOnly 쿠키"
+              schema:
+                type: "string"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LogoutResponse"
+              examples:
+                SUCCESS:
+                  value:
+                    success: true
+                    data:
+                      message: "성공적으로 로그아웃했습니다."
+                    error: null
+      security: []
+  /v1/auth/refresh:
+    post:
+      tags:
+        - "Auth"
+      summary: "토큰 갱신"
+      description: "리프레시 토큰 쿠키로 access token과 refresh token을 갱신한다."
+      operationId: "refreshTokens"
+      parameters:
+        - name: "refresh_token"
+          in: "cookie"
+          description: "refresh_token 쿠키"
+          required: false
+          schema:
+            type: "string"
+          example: "refresh-token-example"
+        - name: "User-Agent"
+          in: "header"
+          description: "클라이언트 User-Agent"
+          required: false
+          schema:
+            type: "string"
+          example: "Heymoa Docs Client"
+        - name: "X-Forwarded-For"
+          in: "header"
+          description: "프록시가 전달한 클라이언트 IP 목록"
+          required: false
+          schema:
+            type: "string"
+          example: "203.0.113.10, 10.0.0.1"
+      responses:
+        "400":
+          description: "잘못된 요청"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AppErrorResponse"
+              examples:
+                BAD_REQUEST:
+                  value:
+                    success: false
+                    data: null
+                    error:
+                      code: "BAD_REQUEST"
+                      message: "잘못된 요청입니다."
+                      details: null
+        "200":
+          description: "요청 성공"
+          headers:
+            Set-Cookie:
+              description: "갱신된 access_token 및 refresh_token HttpOnly 쿠키"
+              schema:
+                type: "string"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RefreshTokensResponse"
+              examples:
+                SUCCESS:
+                  value:
+                    success: true
+                    data:
+                      message: "토큰이 갱신되었습니다."
+                    error: null
+      security: []
+  /v1/notes/{noteId}:
+    get:
+      tags:
+        - "Notes"
+      summary: "노트 조회"
+      description: "노트의 기본 정보를 조회한다."
+      operationId: "getNote"
+      parameters:
+        - name: "noteId"
+          in: "path"
+          description: "노트의 13자리 TSID"
+          required: true
+          schema:
+            type: "string"
+            description: "노트의 13자리 TSID"
+            nullable: false
+            pattern: "^[0-9A-HJKMNP-TV-Z]{13}$"
+            minLength: 13
+            maxLength: 13
+          example: "0HZX2K7M9Q4AF"
+      responses:
+        "404":
+          description: "요청한 리소스를 찾을 수 없음"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AppErrorResponse"
+              examples:
+                PROJECT_NOT_FOUND:
+                  value:
+                    success: false
+                    data: null
+                    error:
+                      code: "PROJECT_NOT_FOUND"
+                      message: "프로젝트를 찾을 수 없습니다."
+                      details: null
+                WORKSPACE_NOT_FOUND:
+                  value:
+                    success: false
+                    data: null
+                    error:
+                      code: "WORKSPACE_NOT_FOUND"
+                      message: "워크스페이스를 찾을 수 없습니다."
+                      details: null
+                NOTE_NOT_FOUND:
+                  value:
+                    success: false
+                    data: null
+                    error:
+                      code: "NOTE_NOT_FOUND"
+                      message: "노트를 찾을 수 없습니다."
+                      details: null
+        "400":
+          description: "잘못된 요청"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AppErrorResponse"
+              examples:
+                BAD_REQUEST:
+                  value:
+                    success: false
+                    data: null
+                    error:
+                      code: "BAD_REQUEST"
+                      message: "잘못된 요청입니다."
+                      details: null
+        "200":
+          description: "요청 성공"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/NoteResponse"
+              examples:
+                SUCCESS:
+                  value:
+                    success: true
+                    data:
+                      noteId: "0HZX2K7M9Q4AF"
+                      projectId: "0HZX2K7M9Q4AE"
+                      title: "주간 회의"
+                      createdAt: "2026-07-14T01:02:03Z"
+                      updatedAt: "2026-07-14T01:02:03Z"
+                    error: null
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+      security:
+        - accessCookie: []
+    patch:
+      tags:
+        - "Notes"
+      summary: "노트 수정"
+      description: "노트 제목을 수정한다."
+      operationId: "updateNote"
+      parameters:
+        - name: "noteId"
+          in: "path"
+          description: "노트의 13자리 TSID"
+          required: true
+          schema:
+            type: "string"
+            description: "노트의 13자리 TSID"
+            nullable: false
+            pattern: "^[0-9A-HJKMNP-TV-Z]{13}$"
+            minLength: 13
+            maxLength: 13
+          example: "0HZX2K7M9Q4AF"
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/NoteRequest"
+            examples:
+              updateNote_Success:
+                value:
+                  title: "주간 회의"
+              updateNote_WorkspaceNotFoundException:
+                value:
+                  title: "주간 회의"
+              updateNote_ProjectNotFoundException:
+                value:
+                  title: "주간 회의"
+              updateNote_NoteNotFoundException:
+                value:
+                  title: "주간 회의"
+              updateNote_BadRequest:
+                value:
+                  title: ""
+      responses:
+        "200":
+          description: "요청 성공"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/NoteResponse"
+              examples:
+                SUCCESS:
+                  value:
+                    success: true
+                    data:
+                      noteId: "0HZX2K7M9Q4AF"
+                      projectId: "0HZX2K7M9Q4AE"
+                      title: "주간 회의"
+                      createdAt: "2026-07-14T01:02:03Z"
+                      updatedAt: "2026-07-14T01:02:03Z"
+                    error: null
+        "404":
+          description: "요청한 리소스를 찾을 수 없음"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AppErrorResponse"
+              examples:
+                WORKSPACE_NOT_FOUND:
+                  value:
+                    success: false
+                    data: null
+                    error:
+                      code: "WORKSPACE_NOT_FOUND"
+                      message: "워크스페이스를 찾을 수 없습니다."
+                      details: null
+                PROJECT_NOT_FOUND:
+                  value:
+                    success: false
+                    data: null
+                    error:
+                      code: "PROJECT_NOT_FOUND"
+                      message: "프로젝트를 찾을 수 없습니다."
+                      details: null
+                NOTE_NOT_FOUND:
+                  value:
+                    success: false
+                    data: null
+                    error:
+                      code: "NOTE_NOT_FOUND"
+                      message: "노트를 찾을 수 없습니다."
+                      details: null
+        "400":
+          description: "잘못된 요청"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AppErrorResponse"
+              examples:
+                BAD_REQUEST:
+                  value:
+                    success: false
+                    data: null
+                    error:
+                      code: "BAD_REQUEST"
+                      message: "잘못된 요청입니다."
+                      details: null
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+      security:
+        - accessCookie: []
+  /v1/transcription-sessions/{sessionId}:
+    get:
+      tags:
+        - "Transcription"
+      summary: "전사 세션 조회"
+      description: "전사 세션의 현재 상태와 종료 정보를 조회한다."
+      operationId: "getTranscriptionSession"
+      parameters:
+        - name: "sessionId"
+          in: "path"
+          description: "전사 세션의 13자리 TSID"
+          required: true
+          schema:
+            type: "string"
+            description: "전사 세션의 13자리 TSID"
+            nullable: false
+            pattern: "^[0-9A-HJKMNP-TV-Z]{13}$"
+            minLength: 13
+            maxLength: 13
+          example: "0HZX2K7M9Q4AG"
+      responses:
+        "400":
+          description: "잘못된 요청"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AppErrorResponse"
+              examples:
+                BAD_REQUEST:
+                  value:
+                    success: false
+                    data: null
+                    error:
+                      code: "BAD_REQUEST"
+                      message: "잘못된 요청입니다."
+                      details: null
+        "404":
+          description: "요청한 리소스를 찾을 수 없음"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AppErrorResponse"
+              examples:
+                WORKSPACE_NOT_FOUND:
+                  value:
+                    success: false
+                    data: null
+                    error:
+                      code: "WORKSPACE_NOT_FOUND"
+                      message: "워크스페이스를 찾을 수 없습니다."
+                      details: null
+                TRANSCRIPTION_SESSION_NOT_FOUND:
+                  value:
+                    success: false
+                    data: null
+                    error:
+                      code: "TRANSCRIPTION_SESSION_NOT_FOUND"
+                      message: "전사 세션을 찾을 수 없습니다."
+                      details: null
+                NOTE_NOT_FOUND:
+                  value:
+                    success: false
+                    data: null
+                    error:
+                      code: "NOTE_NOT_FOUND"
+                      message: "노트를 찾을 수 없습니다."
+                      details: null
+                PROJECT_NOT_FOUND:
+                  value:
+                    success: false
+                    data: null
+                    error:
+                      code: "PROJECT_NOT_FOUND"
+                      message: "프로젝트를 찾을 수 없습니다."
+                      details: null
+        "200":
+          description: "요청 성공"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TranscriptionSessionResponse"
+              examples:
+                SUCCESS:
+                  value:
+                    success: true
+                    data:
+                      sessionId: "0HZX2K7M9Q4AG"
+                      noteId: "0HZX2K7M9Q4AF"
+                      status: "COMPLETED"
+                      readyExpiresAt: "2026-07-14T01:02:03Z"
+                      startedAt: "2026-07-14T01:02:03Z"
+                      endedAt: "2026-07-14T01:02:03Z"
+                      endReason: "CLIENT_DISCONNECTED"
+                    error: null
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+      security:
+        - accessCookie: []
+  /v1/users/me:
+    get:
+      tags:
+        - "Users"
+      summary: "현재 사용자 조회"
+      description: "현재 인증된 사용자의 기본 정보를 조회한다."
+      operationId: "getCurrentUser"
+      responses:
+        "404":
+          description: "사용자를 찾을 수 없음"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AppErrorResponse"
+              examples:
+                USER_NOT_FOUND:
+                  value:
+                    success: false
+                    data: null
+                    error:
+                      code: "USER_NOT_FOUND"
+                      message: "사용자를 찾을 수 없습니다."
+                      details: null
+        "200":
+          description: "현재 사용자 조회 성공"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CurrentUserResponse"
+              examples:
+                SUCCESS:
+                  value:
+                    success: true
+                    data:
+                      userId: "0HZX2K7M9Q4AC"
+                      name: "홍길동"
+                      email: "hong@example.com"
+                      image: "https://cdn.heymoa.com/profiles/member.png"
+                    error: null
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+      security:
+        - accessCookie: []
+  /v1/workspaces/{workspaceId}:
+    get:
+      tags:
+        - "Workspaces"
+      summary: "워크스페이스 조회"
+      description: "현재 사용자가 참여 중인 워크스페이스를 조회한다."
+      operationId: "getWorkspace"
+      parameters:
+        - name: "workspaceId"
+          in: "path"
+          description: "워크스페이스의 13자리 TSID"
+          required: true
+          schema:
+            type: "string"
+            description: "워크스페이스의 13자리 TSID"
+            nullable: false
+            pattern: "^[0-9A-HJKMNP-TV-Z]{13}$"
+            minLength: 13
+            maxLength: 13
+          example: "0HZX2K7M9Q4AD"
+      responses:
+        "200":
+          description: "요청 성공"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkspaceResponse"
+              examples:
+                SUCCESS:
+                  value:
+                    success: true
+                    data:
+                      workspaceId: "0HZX2K7M9Q4AD"
+                      name: "제품 팀"
+                      description: "제품을 만드는 팀의 워크스페이스"
+                      role: "ADMIN"
+                      isDefault: false
+                    error: null
+        "400":
+          description: "잘못된 요청"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AppErrorResponse"
+              examples:
+                BAD_REQUEST:
+                  value:
+                    success: false
+                    data: null
+                    error:
+                      code: "BAD_REQUEST"
+                      message: "잘못된 요청입니다."
+                      details: null
+        "404":
+          description: "요청한 리소스를 찾을 수 없음"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AppErrorResponse"
+              examples:
+                WORKSPACE_NOT_FOUND:
+                  value:
+                    success: false
+                    data: null
+                    error:
+                      code: "WORKSPACE_NOT_FOUND"
+                      message: "워크스페이스를 찾을 수 없습니다."
+                      details: null
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+      security:
+        - accessCookie: []
+    put:
+      tags:
+        - "Workspaces"
+      summary: "워크스페이스 수정"
+      description: "관리자 권한으로 워크스페이스 이름과 설명을 수정한다."
+      operationId: "updateWorkspace"
+      parameters:
+        - name: "workspaceId"
+          in: "path"
+          description: "워크스페이스의 13자리 TSID"
+          required: true
+          schema:
+            type: "string"
+            description: "워크스페이스의 13자리 TSID"
+            nullable: false
+            pattern: "^[0-9A-HJKMNP-TV-Z]{13}$"
+            minLength: 13
+            maxLength: 13
+          example: "0HZX2K7M9Q4AD"
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateWorkspaceRequest"
+            examples:
+              updateWorkspace_BadRequest:
+                value:
+                  name: ""
+                  description: null
+              updateWorkspace_Success:
+                value:
+                  name: "제품 팀"
+                  description: "제품을 만드는 팀의 워크스페이스"
+              updateWorkspace_WorkspaceNotFoundException:
+                value:
+                  name: "제품 팀"
+                  description: "제품을 만드는 팀의 워크스페이스"
+              updateWorkspace_WorkspaceAccessDeniedException:
+                value:
+                  name: "제품 팀"
+                  description: "제품을 만드는 팀의 워크스페이스"
+      responses:
+        "400":
+          description: "잘못된 요청"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AppErrorResponse"
+              examples:
+                BAD_REQUEST:
+                  value:
+                    success: false
+                    data: null
+                    error:
+                      code: "BAD_REQUEST"
+                      message: "잘못된 요청입니다."
+                      details: null
+        "200":
+          description: "요청 성공"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UpdateWorkspaceResponse"
+              examples:
+                SUCCESS:
+                  value:
+                    success: true
+                    data:
+                      workspaceId: "0HZX2K7M9Q4AD"
+                      name: "제품 팀"
+                      description: "제품을 만드는 팀의 워크스페이스"
+                    error: null
+        "404":
+          description: "요청한 리소스를 찾을 수 없음"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AppErrorResponse"
+              examples:
+                WORKSPACE_NOT_FOUND:
+                  value:
+                    success: false
+                    data: null
+                    error:
+                      code: "WORKSPACE_NOT_FOUND"
+                      message: "워크스페이스를 찾을 수 없습니다."
+                      details: null
+        "403":
+          description: "권한 없음"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AppErrorResponse"
+              examples:
+                WORKSPACE_ACCESS_DENIED:
+                  value:
+                    success: false
+                    data: null
+                    error:
+                      code: "WORKSPACE_ACCESS_DENIED"
+                      message: "워크스페이스를 변경할 권한이 없습니다."
+                      details: null
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+      security:
+        - accessCookie: []
+  /v1/notes/{noteId}/transcript:
+    get:
+      tags:
+        - "Transcription"
+      summary: "노트 전사 조회"
+      description: "노트에 저장된 확정 전사 구간을 시간순으로 조회한다."
+      operationId: "getNoteTranscript"
+      parameters:
+        - name: "noteId"
+          in: "path"
+          description: "노트의 13자리 TSID"
+          required: true
+          schema:
+            type: "string"
+            description: "노트의 13자리 TSID"
+            nullable: false
+            pattern: "^[0-9A-HJKMNP-TV-Z]{13}$"
+            minLength: 13
+            maxLength: 13
+          example: "0HZX2K7M9Q4AF"
+      responses:
+        "200":
+          description: "요청 성공"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TranscriptResponse"
+              examples:
+                SUCCESS:
+                  value:
+                    success: true
+                    data:
+                      segments:
+                        - segmentId: "0HZX2K7M9Q4AH"
+                          transcriptionSessionId: "0HZX2K7M9Q4AG"
+                          sequence: 1
+                          text: "안녕하세요."
+                          startedAtMs: 0
+                          endedAtMs: 1200
+                    error: null
+        "400":
+          description: "잘못된 요청"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AppErrorResponse"
+              examples:
+                BAD_REQUEST:
+                  value:
+                    success: false
+                    data: null
+                    error:
+                      code: "BAD_REQUEST"
+                      message: "잘못된 요청입니다."
+                      details: null
+        "404":
+          description: "요청한 리소스를 찾을 수 없음"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AppErrorResponse"
+              examples:
+                PROJECT_NOT_FOUND:
+                  value:
+                    success: false
+                    data: null
+                    error:
+                      code: "PROJECT_NOT_FOUND"
+                      message: "프로젝트를 찾을 수 없습니다."
+                      details: null
+                WORKSPACE_NOT_FOUND:
+                  value:
+                    success: false
+                    data: null
+                    error:
+                      code: "WORKSPACE_NOT_FOUND"
+                      message: "워크스페이스를 찾을 수 없습니다."
+                      details: null
+                NOTE_NOT_FOUND:
+                  value:
+                    success: false
+                    data: null
+                    error:
+                      code: "NOTE_NOT_FOUND"
+                      message: "노트를 찾을 수 없습니다."
+                      details: null
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+      security:
+        - accessCookie: []
+  /v1/notes/{noteId}/transcription-sessions:
+    post:
+      tags:
+        - "Transcription"
+      summary: "전사 세션 시작"
+      description: "노트에 실시간 전사 세션을 생성하고 연결 대기 상태로 만든다."
+      operationId: "startTranscriptionSession"
+      parameters:
+        - name: "noteId"
+          in: "path"
+          description: "노트의 13자리 TSID"
+          required: true
+          schema:
+            type: "string"
+            description: "노트의 13자리 TSID"
+            nullable: false
+            pattern: "^[0-9A-HJKMNP-TV-Z]{13}$"
+            minLength: 13
+            maxLength: 13
+          example: "0HZX2K7M9Q4AF"
+      responses:
+        "404":
+          description: "요청한 리소스를 찾을 수 없음"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AppErrorResponse"
+              examples:
+                PROJECT_NOT_FOUND:
+                  value:
+                    success: false
+                    data: null
+                    error:
+                      code: "PROJECT_NOT_FOUND"
+                      message: "프로젝트를 찾을 수 없습니다."
+                      details: null
+                NOTE_NOT_FOUND:
+                  value:
+                    success: false
+                    data: null
+                    error:
+                      code: "NOTE_NOT_FOUND"
+                      message: "노트를 찾을 수 없습니다."
+                      details: null
+                WORKSPACE_NOT_FOUND:
+                  value:
+                    success: false
+                    data: null
+                    error:
+                      code: "WORKSPACE_NOT_FOUND"
+                      message: "워크스페이스를 찾을 수 없습니다."
+                      details: null
+        "201":
+          description: "생성 성공"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StartTranscriptionSessionResponse"
+              examples:
+                SUCCESS:
+                  value:
+                    success: true
+                    data:
+                      sessionId: "0HZX2K7M9Q4AG"
+                      noteId: "0HZX2K7M9Q4AF"
+                      status: "READY"
+                      readyExpiresAt: "2026-07-14T01:02:03Z"
+                      startedAt: null
+                      endedAt: null
+                      endReason: null
+                    error: null
+        "409":
+          description: "요청 상태 충돌"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AppErrorResponse"
+              examples:
+                ACTIVE_TRANSCRIPTION_SESSION:
+                  value:
+                    success: false
+                    data: null
+                    error:
+                      code: "ACTIVE_TRANSCRIPTION_SESSION"
+                      message: "이미 진행 가능한 전사 세션이 있습니다."
+                      details: null
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+      security:
+        - accessCookie: []
+  /v1/projects/{projectId}/notes:
+    get:
+      tags:
+        - "Notes"
+      summary: "노트 목록 조회"
+      description: "프로젝트의 노트 목록을 조회한다."
+      operationId: "getNotes"
+      parameters:
+        - name: "projectId"
+          in: "path"
+          description: "프로젝트의 13자리 TSID"
+          required: true
+          schema:
+            type: "string"
+            description: "프로젝트의 13자리 TSID"
+            nullable: false
+            pattern: "^[0-9A-HJKMNP-TV-Z]{13}$"
+            minLength: 13
+            maxLength: 13
+          example: "0HZX2K7M9Q4AE"
+      responses:
+        "404":
+          description: "요청한 리소스를 찾을 수 없음"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AppErrorResponse"
+              examples:
+                PROJECT_NOT_FOUND:
+                  value:
+                    success: false
+                    data: null
+                    error:
+                      code: "PROJECT_NOT_FOUND"
+                      message: "프로젝트를 찾을 수 없습니다."
+                      details: null
+                WORKSPACE_NOT_FOUND:
+                  value:
+                    success: false
+                    data: null
+                    error:
+                      code: "WORKSPACE_NOT_FOUND"
+                      message: "워크스페이스를 찾을 수 없습니다."
+                      details: null
+        "200":
+          description: "요청 성공"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/NoteListResponse"
+              examples:
+                SUCCESS:
+                  value:
+                    success: true
+                    data:
+                      notes:
+                        - noteId: "0HZX2K7M9Q4AF"
+                          projectId: "0HZX2K7M9Q4AE"
+                          title: "주간 회의"
+                          createdAt: "2026-07-14T01:02:03Z"
+                          updatedAt: "2026-07-14T01:02:03Z"
+                          lastRecordedAt: "2026-07-14T01:02:03Z"
+                          recordedDurationMs: 6500
+                    error: null
+        "400":
+          description: "잘못된 요청"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AppErrorResponse"
+              examples:
+                BAD_REQUEST:
+                  value:
+                    success: false
+                    data: null
+                    error:
+                      code: "BAD_REQUEST"
+                      message: "잘못된 요청입니다."
+                      details: null
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+      security:
+        - accessCookie: []
+    post:
+      tags:
+        - "Notes"
+      summary: "노트 생성"
+      description: "프로젝트에 새 노트를 생성한다."
+      operationId: "createNote"
+      parameters:
+        - name: "projectId"
+          in: "path"
+          description: "프로젝트의 13자리 TSID"
+          required: true
+          schema:
+            type: "string"
+            description: "프로젝트의 13자리 TSID"
+            nullable: false
+            pattern: "^[0-9A-HJKMNP-TV-Z]{13}$"
+            minLength: 13
+            maxLength: 13
+          example: "0HZX2K7M9Q4AE"
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/NoteRequest"
+            examples:
+              createNote_Success:
+                value:
+                  title: "주간 회의"
+              createNote_BadRequest:
+                value:
+                  title: ""
+              createNote_WorkspaceNotFoundException:
+                value:
+                  title: "주간 회의"
+              createNote_ProjectNotFoundException:
+                value:
+                  title: "주간 회의"
+      responses:
+        "201":
+          description: "생성 성공"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/NoteResponse"
+              examples:
+                SUCCESS:
+                  value:
+                    success: true
+                    data:
+                      noteId: "0HZX2K7M9Q4AF"
+                      projectId: "0HZX2K7M9Q4AE"
+                      title: "주간 회의"
+                      createdAt: "2026-07-14T01:02:03Z"
+                      updatedAt: "2026-07-14T01:02:03Z"
+                    error: null
+        "400":
+          description: "잘못된 요청"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AppErrorResponse"
+              examples:
+                BAD_REQUEST:
+                  value:
+                    success: false
+                    data: null
+                    error:
+                      code: "BAD_REQUEST"
+                      message: "잘못된 요청입니다."
+                      details: null
+        "404":
+          description: "요청한 리소스를 찾을 수 없음"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AppErrorResponse"
+              examples:
+                WORKSPACE_NOT_FOUND:
+                  value:
+                    success: false
+                    data: null
+                    error:
+                      code: "WORKSPACE_NOT_FOUND"
+                      message: "워크스페이스를 찾을 수 없습니다."
+                      details: null
+                PROJECT_NOT_FOUND:
+                  value:
+                    success: false
+                    data: null
+                    error:
+                      code: "PROJECT_NOT_FOUND"
+                      message: "프로젝트를 찾을 수 없습니다."
+                      details: null
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+      security:
+        - accessCookie: []
+  /v1/users/me/default-workspace:
+    put:
+      tags:
+        - "Workspaces"
+      summary: "기본 워크스페이스 변경"
+      description: "현재 사용자의 기본 워크스페이스를 변경한다."
+      operationId: "changeDefaultWorkspace"
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ChangeDefaultWorkspaceRequest"
+            examples:
+              changeDefaultWorkspace_BadRequest:
+                value:
+                  workspaceId: "short"
+              changeDefaultWorkspace_Success:
+                value:
+                  workspaceId: "0HZX2K7M9Q4AD"
+              changeDefaultWorkspace_UserNotFoundException:
+                value:
+                  workspaceId: "0HZX2K7M9Q4AD"
+              changeDefaultWorkspace_WorkspaceNotFoundException:
+                value:
+                  workspaceId: "0HZX2K7M9Q4AD"
+      responses:
+        "400":
+          description: "잘못된 요청"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AppErrorResponse"
+              examples:
+                BAD_REQUEST:
+                  value:
+                    success: false
+                    data: null
+                    error:
+                      code: "BAD_REQUEST"
+                      message: "잘못된 요청입니다."
+                      details: null
+        "200":
+          description: "요청 성공"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ChangeDefaultWorkspaceResponse"
+              examples:
+                SUCCESS:
+                  value:
+                    success: true
+                    data:
+                      workspaceId: "0HZX2K7M9Q4AD"
+                    error: null
+        "404":
+          description: "요청한 리소스를 찾을 수 없음"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AppErrorResponse"
+              examples:
+                USER_NOT_FOUND:
+                  value:
+                    success: false
+                    data: null
+                    error:
+                      code: "USER_NOT_FOUND"
+                      message: "사용자를 찾을 수 없습니다."
+                      details: null
+                WORKSPACE_NOT_FOUND:
+                  value:
+                    success: false
+                    data: null
+                    error:
+                      code: "WORKSPACE_NOT_FOUND"
+                      message: "워크스페이스를 찾을 수 없습니다."
+                      details: null
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+      security:
+        - accessCookie: []
+  /v1/workspaces/{workspaceId}/projects:
+    get:
+      tags:
+        - "Projects"
+      summary: "프로젝트 목록 조회"
+      description: "워크스페이스의 프로젝트 목록을 조회한다."
+      operationId: "getProjects"
+      parameters:
+        - name: "workspaceId"
+          in: "path"
+          description: "워크스페이스의 13자리 TSID"
+          required: true
+          schema:
+            type: "string"
+            description: "워크스페이스의 13자리 TSID"
+            nullable: false
+            pattern: "^[0-9A-HJKMNP-TV-Z]{13}$"
+            minLength: 13
+            maxLength: 13
+          example: "0HZX2K7M9Q4AD"
+      responses:
+        "200":
+          description: "요청 성공"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProjectListResponse"
+              examples:
+                SUCCESS:
+                  value:
+                    success: true
+                    data:
+                      projects:
+                        - projectId: "0HZX2K7M9Q4AE"
+                          workspaceId: "0HZX2K7M9Q4AD"
+                          name: "모바일 앱"
+                          description: "Heymoa 모바일 앱 프로젝트"
+                          createdAt: "2026-07-14T01:02:03Z"
+                          updatedAt: "2026-07-14T01:02:03Z"
+                    error: null
+        "400":
+          description: "잘못된 요청"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AppErrorResponse"
+              examples:
+                BAD_REQUEST:
+                  value:
+                    success: false
+                    data: null
+                    error:
+                      code: "BAD_REQUEST"
+                      message: "잘못된 요청입니다."
+                      details: null
+        "404":
+          description: "요청한 리소스를 찾을 수 없음"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AppErrorResponse"
+              examples:
+                WORKSPACE_NOT_FOUND:
+                  value:
+                    success: false
+                    data: null
+                    error:
+                      code: "WORKSPACE_NOT_FOUND"
+                      message: "워크스페이스를 찾을 수 없습니다."
+                      details: null
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+      security:
+        - accessCookie: []
+    post:
+      tags:
+        - "Projects"
+      summary: "프로젝트 생성"
+      description: "워크스페이스에 새 프로젝트를 생성한다."
+      operationId: "createProject"
+      parameters:
+        - name: "workspaceId"
+          in: "path"
+          description: "워크스페이스의 13자리 TSID"
+          required: true
+          schema:
+            type: "string"
+            description: "워크스페이스의 13자리 TSID"
+            nullable: false
+            pattern: "^[0-9A-HJKMNP-TV-Z]{13}$"
+            minLength: 13
+            maxLength: 13
+          example: "0HZX2K7M9Q4AD"
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ProjectRequest"
+            examples:
+              createProject_WorkspaceNotFoundException:
+                value:
+                  name: "모바일 앱"
+                  description: "Heymoa 모바일 앱 프로젝트"
+              createProject_BadRequest:
+                value:
+                  name: ""
+                  description: null
+              createProject_Success:
+                value:
+                  name: "모바일 앱"
+                  description: "Heymoa 모바일 앱 프로젝트"
+      responses:
+        "404":
+          description: "요청한 리소스를 찾을 수 없음"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AppErrorResponse"
+              examples:
+                WORKSPACE_NOT_FOUND:
+                  value:
+                    success: false
+                    data: null
+                    error:
+                      code: "WORKSPACE_NOT_FOUND"
+                      message: "워크스페이스를 찾을 수 없습니다."
+                      details: null
+        "400":
+          description: "잘못된 요청"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AppErrorResponse"
+              examples:
+                BAD_REQUEST:
+                  value:
+                    success: false
+                    data: null
+                    error:
+                      code: "BAD_REQUEST"
+                      message: "잘못된 요청입니다."
+                      details: null
+        "201":
+          description: "생성 성공"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProjectResponse"
+              examples:
+                SUCCESS:
+                  value:
+                    success: true
+                    data:
+                      projectId: "0HZX2K7M9Q4AE"
+                      workspaceId: "0HZX2K7M9Q4AD"
+                      name: "모바일 앱"
+                      description: "Heymoa 모바일 앱 프로젝트"
+                      createdAt: "2026-07-14T01:02:03Z"
+                      updatedAt: "2026-07-14T01:02:03Z"
+                    error: null
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+      security:
+        - accessCookie: []
+  /v1/workspaces/{workspaceId}/projects/{projectId}:
+    get:
+      tags:
+        - "Projects"
+      summary: "프로젝트 조회"
+      description: "워크스페이스의 프로젝트를 조회한다."
+      operationId: "getProject"
+      parameters:
+        - name: "workspaceId"
+          in: "path"
+          description: "워크스페이스의 13자리 TSID"
+          required: true
+          schema:
+            type: "string"
+            description: "워크스페이스의 13자리 TSID"
+            nullable: false
+            pattern: "^[0-9A-HJKMNP-TV-Z]{13}$"
+            minLength: 13
+            maxLength: 13
+          example: "0HZX2K7M9Q4AD"
+        - name: "projectId"
+          in: "path"
+          description: "프로젝트의 13자리 TSID"
+          required: true
+          schema:
+            type: "string"
+            description: "프로젝트의 13자리 TSID"
+            nullable: false
+            pattern: "^[0-9A-HJKMNP-TV-Z]{13}$"
+            minLength: 13
+            maxLength: 13
+          example: "0HZX2K7M9Q4AE"
+      responses:
+        "400":
+          description: "잘못된 요청"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AppErrorResponse"
+              examples:
+                BAD_REQUEST:
+                  value:
+                    success: false
+                    data: null
+                    error:
+                      code: "BAD_REQUEST"
+                      message: "잘못된 요청입니다."
+                      details: null
+        "404":
+          description: "요청한 리소스를 찾을 수 없음"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AppErrorResponse"
+              examples:
+                WORKSPACE_NOT_FOUND:
+                  value:
+                    success: false
+                    data: null
+                    error:
+                      code: "WORKSPACE_NOT_FOUND"
+                      message: "워크스페이스를 찾을 수 없습니다."
+                      details: null
+                PROJECT_NOT_FOUND:
+                  value:
+                    success: false
+                    data: null
+                    error:
+                      code: "PROJECT_NOT_FOUND"
+                      message: "프로젝트를 찾을 수 없습니다."
+                      details: null
+        "200":
+          description: "요청 성공"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProjectResponse"
+              examples:
+                SUCCESS:
+                  value:
+                    success: true
+                    data:
+                      projectId: "0HZX2K7M9Q4AE"
+                      workspaceId: "0HZX2K7M9Q4AD"
+                      name: "모바일 앱"
+                      description: "Heymoa 모바일 앱 프로젝트"
+                      createdAt: "2026-07-14T01:02:03Z"
+                      updatedAt: "2026-07-14T01:02:03Z"
+                    error: null
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+      security:
+        - accessCookie: []
+    put:
+      tags:
+        - "Projects"
+      summary: "프로젝트 수정"
+      description: "프로젝트 이름과 설명을 수정한다."
+      operationId: "updateProject"
+      parameters:
+        - name: "workspaceId"
+          in: "path"
+          description: "워크스페이스의 13자리 TSID"
+          required: true
+          schema:
+            type: "string"
+            description: "워크스페이스의 13자리 TSID"
+            nullable: false
+            pattern: "^[0-9A-HJKMNP-TV-Z]{13}$"
+            minLength: 13
+            maxLength: 13
+          example: "0HZX2K7M9Q4AD"
+        - name: "projectId"
+          in: "path"
+          description: "프로젝트의 13자리 TSID"
+          required: true
+          schema:
+            type: "string"
+            description: "프로젝트의 13자리 TSID"
+            nullable: false
+            pattern: "^[0-9A-HJKMNP-TV-Z]{13}$"
+            minLength: 13
+            maxLength: 13
+          example: "0HZX2K7M9Q4AE"
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ProjectRequest"
+            examples:
+              updateProject_Success:
+                value:
+                  name: "모바일 앱"
+                  description: "Heymoa 모바일 앱 프로젝트"
+              updateProject_ProjectNotFoundException:
+                value:
+                  name: "모바일 앱"
+                  description: "Heymoa 모바일 앱 프로젝트"
+              updateProject_BadRequest:
+                value:
+                  name: ""
+                  description: null
+              updateProject_WorkspaceNotFoundException:
+                value:
+                  name: "모바일 앱"
+                  description: "Heymoa 모바일 앱 프로젝트"
+      responses:
+        "200":
+          description: "요청 성공"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProjectResponse"
+              examples:
+                SUCCESS:
+                  value:
+                    success: true
+                    data:
+                      projectId: "0HZX2K7M9Q4AE"
+                      workspaceId: "0HZX2K7M9Q4AD"
+                      name: "모바일 앱"
+                      description: "Heymoa 모바일 앱 프로젝트"
+                      createdAt: "2026-07-14T01:02:03Z"
+                      updatedAt: "2026-07-14T01:02:03Z"
+                    error: null
+        "404":
+          description: "요청한 리소스를 찾을 수 없음"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AppErrorResponse"
+              examples:
+                PROJECT_NOT_FOUND:
+                  value:
+                    success: false
+                    data: null
+                    error:
+                      code: "PROJECT_NOT_FOUND"
+                      message: "프로젝트를 찾을 수 없습니다."
+                      details: null
+                WORKSPACE_NOT_FOUND:
+                  value:
+                    success: false
+                    data: null
+                    error:
+                      code: "WORKSPACE_NOT_FOUND"
+                      message: "워크스페이스를 찾을 수 없습니다."
+                      details: null
+        "400":
+          description: "잘못된 요청"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AppErrorResponse"
+              examples:
+                BAD_REQUEST:
+                  value:
+                    success: false
+                    data: null
+                    error:
+                      code: "BAD_REQUEST"
+                      message: "잘못된 요청입니다."
+                      details: null
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+      security:
+        - accessCookie: []
+    delete:
+      tags:
+        - "Projects"
+      summary: "프로젝트 삭제"
+      description: "관리자 권한으로 노트가 없는 프로젝트를 삭제한다."
+      operationId: "deleteProject"
+      parameters:
+        - name: "workspaceId"
+          in: "path"
+          description: "워크스페이스의 13자리 TSID"
+          required: true
+          schema:
+            type: "string"
+            description: "워크스페이스의 13자리 TSID"
+            nullable: false
+            pattern: "^[0-9A-HJKMNP-TV-Z]{13}$"
+            minLength: 13
+            maxLength: 13
+          example: "0HZX2K7M9Q4AD"
+        - name: "projectId"
+          in: "path"
+          description: "프로젝트의 13자리 TSID"
+          required: true
+          schema:
+            type: "string"
+            description: "프로젝트의 13자리 TSID"
+            nullable: false
+            pattern: "^[0-9A-HJKMNP-TV-Z]{13}$"
+            minLength: 13
+            maxLength: 13
+          example: "0HZX2K7M9Q4AE"
+      responses:
+        "204":
+          description: "처리 성공"
+        "409":
+          description: "요청 상태 충돌"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AppErrorResponse"
+              examples:
+                PROJECT_HAS_NOTES:
+                  value:
+                    success: false
+                    data: null
+                    error:
+                      code: "PROJECT_HAS_NOTES"
+                      message: "노트가 있는 프로젝트는 삭제할 수 없습니다."
+                      details: null
+        "404":
+          description: "요청한 리소스를 찾을 수 없음"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AppErrorResponse"
+              examples:
+                WORKSPACE_NOT_FOUND:
+                  value:
+                    success: false
+                    data: null
+                    error:
+                      code: "WORKSPACE_NOT_FOUND"
+                      message: "워크스페이스를 찾을 수 없습니다."
+                      details: null
+                PROJECT_NOT_FOUND:
+                  value:
+                    success: false
+                    data: null
+                    error:
+                      code: "PROJECT_NOT_FOUND"
+                      message: "프로젝트를 찾을 수 없습니다."
+                      details: null
+        "400":
+          description: "잘못된 요청"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AppErrorResponse"
+              examples:
+                BAD_REQUEST:
+                  value:
+                    success: false
+                    data: null
+                    error:
+                      code: "BAD_REQUEST"
+                      message: "잘못된 요청입니다."
+                      details: null
+        "403":
+          description: "권한 없음"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AppErrorResponse"
+              examples:
+                WORKSPACE_ACCESS_DENIED:
+                  value:
+                    success: false
+                    data: null
+                    error:
+                      code: "WORKSPACE_ACCESS_DENIED"
+                      message: "워크스페이스를 변경할 권한이 없습니다."
+                      details: null
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+      security:
+        - accessCookie: []
+components:
+  schemas:
+    StartTranscriptionSessionResponse:
+      title: "StartTranscriptionSessionResponse"
+      required:
+        - "data"
+        - "error"
+        - "success"
+      type: "object"
+      properties:
+        data:
+          required:
+            - "endReason"
+            - "endedAt"
+            - "noteId"
+            - "readyExpiresAt"
+            - "sessionId"
+            - "startedAt"
+            - "status"
+          type: "object"
+          properties:
+            readyExpiresAt:
+              type: "string"
+              description: "전사 연결 대기 만료 시각"
+              nullable: false
+              example: "2026-07-14T01:02:03Z"
+              format: "date-time"
+            noteId:
+              type: "string"
+              description: "노트의 13자리 TSID"
+              nullable: false
+              example: "0HZX2K7M9Q4AF"
+              pattern: "^[0-9A-HJKMNP-TV-Z]{13}$"
+              minLength: 13
+              maxLength: 13
+            sessionId:
+              type: "string"
+              description: "전사 세션의 13자리 TSID"
+              nullable: false
+              example: "0HZX2K7M9Q4AG"
+              pattern: "^[0-9A-HJKMNP-TV-Z]{13}$"
+              minLength: 13
+              maxLength: 13
+            status:
+              type: "string"
+              description: "전사 세션 상태"
+              nullable: false
+              example: "READY"
+              enum:
+                - "READY"
+                - "ACTIVE"
+                - "COMPLETED"
+                - "INTERRUPTED"
+            startedAt:
+              type: "string"
+              description: "전사 시작 시각"
+              nullable: true
+              format: "date-time"
+            endedAt:
+              type: "string"
+              description: "전사 종료 시각"
+              nullable: true
+              format: "date-time"
+            endReason:
+              type: "string"
+              description: "전사 종료 사유"
+              nullable: true
+              enum:
+                - "READY_TIMEOUT"
+                - "CLIENT_DISCONNECTED"
+                - "CLIENT_PROTOCOL_ERROR"
+                - "STT_PROVIDER_ERROR"
+                - "INTERNAL_ERROR"
+          description: "성공 응답 데이터"
+          nullable: false
+        success:
+          type: "boolean"
+          description: "요청 성공 여부"
+          nullable: false
+          example: true
+        error:
+          type: "object"
+          description: "성공 시 null인 오류 정보"
+          nullable: true
+    LogoutResponse:
+      title: "LogoutResponse"
+      required:
+        - "data"
+        - "error"
+        - "success"
+      type: "object"
+      properties:
+        data:
+          required:
+            - "message"
+          type: "object"
+          properties:
+            message:
+              type: "string"
+              description: "처리 결과 메시지"
+              nullable: false
+              example: "성공적으로 로그아웃했습니다."
+          description: "성공 응답 데이터"
+          nullable: false
+        success:
+          type: "boolean"
+          description: "요청 성공 여부"
+          nullable: false
+          example: true
+        error:
+          type: "object"
+          description: "성공 시 null인 오류 정보"
+          nullable: true
+    NoteRequest:
+      title: "NoteRequest"
+      required:
+        - "title"
+      type: "object"
+      properties:
+        title:
+          type: "string"
+          description: "노트 제목"
+          nullable: false
+          example: "주간 회의"
+          minLength: 1
+          maxLength: 200
+    UpdateWorkspaceRequest:
+      title: "UpdateWorkspaceRequest"
+      required:
+        - "name"
+      type: "object"
+      properties:
+        name:
+          type: "string"
+          description: "워크스페이스 이름"
+          nullable: false
+          example: "제품 팀"
+          minLength: 1
+          maxLength: 100
+        description:
+          type: "string"
+          description: "워크스페이스 설명"
+          nullable: true
+          example: "제품을 만드는 팀의 워크스페이스"
+          maxLength: 1000
+    RefreshTokensResponse:
+      title: "RefreshTokensResponse"
+      required:
+        - "data"
+        - "error"
+        - "success"
+      type: "object"
+      properties:
+        data:
+          required:
+            - "message"
+          type: "object"
+          properties:
+            message:
+              type: "string"
+              description: "처리 결과 메시지"
+              nullable: false
+              example: "토큰이 갱신되었습니다."
+          description: "성공 응답 데이터"
+          nullable: false
+        success:
+          type: "boolean"
+          description: "요청 성공 여부"
+          nullable: false
+          example: true
+        error:
+          type: "object"
+          description: "성공 시 null인 오류 정보"
+          nullable: true
+    NoteResponse:
+      title: "NoteResponse"
+      required:
+        - "data"
+        - "error"
+        - "success"
+      type: "object"
+      properties:
+        data:
+          required:
+            - "createdAt"
+            - "noteId"
+            - "projectId"
+            - "title"
+            - "updatedAt"
+          type: "object"
+          properties:
+            createdAt:
+              type: "string"
+              description: "노트 생성 시각"
+              nullable: false
+              example: "2026-07-14T01:02:03Z"
+              format: "date-time"
+            noteId:
+              type: "string"
+              description: "노트의 13자리 TSID"
+              nullable: false
+              example: "0HZX2K7M9Q4AF"
+              pattern: "^[0-9A-HJKMNP-TV-Z]{13}$"
+              minLength: 13
+              maxLength: 13
+            title:
+              type: "string"
+              description: "노트 제목"
+              nullable: false
+              example: "주간 회의"
+              maxLength: 200
+            projectId:
+              type: "string"
+              description: "프로젝트의 13자리 TSID"
+              nullable: false
+              example: "0HZX2K7M9Q4AE"
+              pattern: "^[0-9A-HJKMNP-TV-Z]{13}$"
+              minLength: 13
+              maxLength: 13
+            updatedAt:
+              type: "string"
+              description: "노트 수정 시각"
+              nullable: false
+              example: "2026-07-14T01:02:03Z"
+              format: "date-time"
+          description: "성공 응답 데이터"
+          nullable: false
+        success:
+          type: "boolean"
+          description: "요청 성공 여부"
+          nullable: false
+          example: true
+        error:
+          type: "object"
+          description: "성공 시 null인 오류 정보"
+          nullable: true
+    TranscriptResponse:
+      title: "TranscriptResponse"
+      required:
+        - "data"
+        - "error"
+        - "success"
+      type: "object"
+      properties:
+        data:
+          required:
+            - "segments"
+          type: "object"
+          properties:
+            segments:
+              type: "array"
+              description: "시간순 확정 전사 구간 목록"
+              items:
+                required:
+                  - "endedAtMs"
+                  - "segmentId"
+                  - "sequence"
+                  - "startedAtMs"
+                  - "text"
+                  - "transcriptionSessionId"
+                type: "object"
+                properties:
+                  sequence:
+                    type: "integer"
+                    description: "세션 내 구간 순서"
+                    nullable: false
+                    example: 1
+                    format: "int64"
+                    minimum: 0
+                  segmentId:
+                    type: "string"
+                    description: "확정 전사 구간의 13자리 TSID"
+                    nullable: false
+                    example: "0HZX2K7M9Q4AH"
+                    pattern: "^[0-9A-HJKMNP-TV-Z]{13}$"
+                    minLength: 13
+                    maxLength: 13
+                  endedAtMs:
+                    type: "integer"
+                    description: "세션 시작 기준 PCM 구간 종료 밀리초"
+                    nullable: false
+                    example: 1200
+                    format: "int64"
+                    minimum: 0
+                  text:
+                    type: "string"
+                    description: "확정 전사 텍스트"
+                    nullable: false
+                    example: "안녕하세요."
+                  transcriptionSessionId:
+                    type: "string"
+                    description: "전사 세션의 13자리 TSID"
+                    nullable: false
+                    example: "0HZX2K7M9Q4AG"
+                    pattern: "^[0-9A-HJKMNP-TV-Z]{13}$"
+                    minLength: 13
+                    maxLength: 13
+                  startedAtMs:
+                    type: "integer"
+                    description: "세션 시작 기준 PCM 구간 시작 밀리초"
+                    nullable: false
+                    example: 0
+                    format: "int64"
+                    minimum: 0
+              nullable: false
+          description: "성공 응답 데이터"
+          nullable: false
+        success:
+          type: "boolean"
+          description: "요청 성공 여부"
+          nullable: false
+          example: true
+        error:
+          type: "object"
+          description: "성공 시 null인 오류 정보"
+          nullable: true
+    TranscriptionSessionResponse:
+      title: "TranscriptionSessionResponse"
+      required:
+        - "data"
+        - "error"
+        - "success"
+      type: "object"
+      properties:
+        data:
+          required:
+            - "endReason"
+            - "endedAt"
+            - "noteId"
+            - "readyExpiresAt"
+            - "sessionId"
+            - "startedAt"
+            - "status"
+          type: "object"
+          properties:
+            endReason:
+              type: "string"
+              description: "전사 종료 사유"
+              nullable: true
+              example: "CLIENT_DISCONNECTED"
+              enum:
+                - "READY_TIMEOUT"
+                - "CLIENT_DISCONNECTED"
+                - "CLIENT_PROTOCOL_ERROR"
+                - "STT_PROVIDER_ERROR"
+                - "INTERNAL_ERROR"
+            endedAt:
+              type: "string"
+              description: "전사 종료 시각"
+              nullable: true
+              example: "2026-07-14T01:02:03Z"
+              format: "date-time"
+            startedAt:
+              type: "string"
+              description: "전사 시작 시각"
+              nullable: true
+              example: "2026-07-14T01:02:03Z"
+              format: "date-time"
+            readyExpiresAt:
+              type: "string"
+              description: "전사 연결 대기 만료 시각"
+              nullable: false
+              example: "2026-07-14T01:02:03Z"
+              format: "date-time"
+            noteId:
+              type: "string"
+              description: "노트의 13자리 TSID"
+              nullable: false
+              example: "0HZX2K7M9Q4AF"
+              pattern: "^[0-9A-HJKMNP-TV-Z]{13}$"
+              minLength: 13
+              maxLength: 13
+            sessionId:
+              type: "string"
+              description: "전사 세션의 13자리 TSID"
+              nullable: false
+              example: "0HZX2K7M9Q4AG"
+              pattern: "^[0-9A-HJKMNP-TV-Z]{13}$"
+              minLength: 13
+              maxLength: 13
+            status:
+              type: "string"
+              description: "전사 세션 상태"
+              nullable: false
+              example: "COMPLETED"
+              enum:
+                - "READY"
+                - "ACTIVE"
+                - "COMPLETED"
+                - "INTERRUPTED"
+          description: "성공 응답 데이터"
+          nullable: false
+        success:
+          type: "boolean"
+          description: "요청 성공 여부"
+          nullable: false
+          example: true
+        error:
+          type: "object"
+          description: "성공 시 null인 오류 정보"
+          nullable: true
+    WorkspaceResponse:
+      title: "WorkspaceResponse"
+      required:
+        - "data"
+        - "error"
+        - "success"
+      type: "object"
+      properties:
+        data:
+          required:
+            - "description"
+            - "isDefault"
+            - "name"
+            - "role"
+            - "workspaceId"
+          type: "object"
+          properties:
+            isDefault:
+              type: "boolean"
+              description: "현재 사용자의 기본 워크스페이스 여부"
+              nullable: false
+              example: false
+            role:
+              type: "string"
+              description: "현재 사용자의 워크스페이스 역할"
+              nullable: false
+              example: "ADMIN"
+              enum:
+                - "ADMIN"
+                - "MEMBER"
+            name:
+              type: "string"
+              description: "워크스페이스 이름"
+              nullable: false
+              example: "제품 팀"
+              maxLength: 100
+            description:
+              type: "string"
+              description: "워크스페이스 설명"
+              nullable: true
+              example: "제품을 만드는 팀의 워크스페이스"
+              maxLength: 1000
+            workspaceId:
+              type: "string"
+              description: "워크스페이스의 13자리 TSID"
+              nullable: false
+              example: "0HZX2K7M9Q4AD"
+              pattern: "^[0-9A-HJKMNP-TV-Z]{13}$"
+              minLength: 13
+              maxLength: 13
+          description: "성공 응답 데이터"
+          nullable: false
+        success:
+          type: "boolean"
+          description: "요청 성공 여부"
+          nullable: false
+          example: true
+        error:
+          type: "object"
+          description: "성공 시 null인 오류 정보"
+          nullable: true
+    ChangeDefaultWorkspaceResponse:
+      title: "ChangeDefaultWorkspaceResponse"
+      required:
+        - "data"
+        - "error"
+        - "success"
+      type: "object"
+      properties:
+        data:
+          required:
+            - "workspaceId"
+          type: "object"
+          properties:
+            workspaceId:
+              type: "string"
+              description: "워크스페이스의 13자리 TSID"
+              nullable: false
+              example: "0HZX2K7M9Q4AD"
+              pattern: "^[0-9A-HJKMNP-TV-Z]{13}$"
+              minLength: 13
+              maxLength: 13
+          description: "성공 응답 데이터"
+          nullable: false
+        success:
+          type: "boolean"
+          description: "요청 성공 여부"
+          nullable: false
+          example: true
+        error:
+          type: "object"
+          description: "성공 시 null인 오류 정보"
+          nullable: true
+    NoteListResponse:
+      title: "NoteListResponse"
+      required:
+        - "data"
+        - "error"
+        - "success"
+      type: "object"
+      properties:
+        data:
+          required:
+            - "notes"
+          type: "object"
+          properties:
+            notes:
+              type: "array"
+              description: "노트 목록"
+              items:
+                required:
+                  - "createdAt"
+                  - "lastRecordedAt"
+                  - "noteId"
+                  - "projectId"
+                  - "recordedDurationMs"
+                  - "title"
+                  - "updatedAt"
+                type: "object"
+                properties:
+                  createdAt:
+                    type: "string"
+                    description: "노트 생성 시각"
+                    nullable: false
+                    example: "2026-07-14T01:02:03Z"
+                    format: "date-time"
+                  lastRecordedAt:
+                    type: "string"
+                    description: "가장 최근 녹음 시작 시각"
+                    nullable: true
+                    example: "2026-07-14T01:02:03Z"
+                    format: "date-time"
+                  recordedDurationMs:
+                    type: "integer"
+                    description: "전사 세션별 마지막 구간을 합산한 누적 녹음 시간(ms)"
+                    nullable: false
+                    example: 6500
+                    format: "int64"
+                    minimum: 0
+                  noteId:
+                    type: "string"
+                    description: "노트의 13자리 TSID"
+                    nullable: false
+                    example: "0HZX2K7M9Q4AF"
+                    pattern: "^[0-9A-HJKMNP-TV-Z]{13}$"
+                    minLength: 13
+                    maxLength: 13
+                  title:
+                    type: "string"
+                    description: "노트 제목"
+                    nullable: false
+                    example: "주간 회의"
+                    maxLength: 200
+                  projectId:
+                    type: "string"
+                    description: "프로젝트의 13자리 TSID"
+                    nullable: false
+                    example: "0HZX2K7M9Q4AE"
+                    pattern: "^[0-9A-HJKMNP-TV-Z]{13}$"
+                    minLength: 13
+                    maxLength: 13
+                  updatedAt:
+                    type: "string"
+                    description: "노트 수정 시각"
+                    nullable: false
+                    example: "2026-07-14T01:02:03Z"
+                    format: "date-time"
+              nullable: false
+          description: "성공 응답 데이터"
+          nullable: false
+        success:
+          type: "boolean"
+          description: "요청 성공 여부"
+          nullable: false
+          example: true
+        error:
+          type: "object"
+          description: "성공 시 null인 오류 정보"
+          nullable: true
+    CurrentUserResponse:
+      title: "CurrentUserResponse"
+      required:
+        - "data"
+        - "error"
+        - "success"
+      type: "object"
+      properties:
+        data:
+          required:
+            - "email"
+            - "image"
+            - "name"
+            - "userId"
+          type: "object"
+          properties:
+            image:
+              type: "string"
+              description: "사용자 프로필 이미지 URL. 등록되지 않은 경우 null"
+              nullable: true
+              example: "https://cdn.heymoa.com/profiles/member.png"
+              format: "uri"
+            name:
+              type: "string"
+              description: "사용자 이름"
+              nullable: false
+              example: "홍길동"
+            userId:
+              type: "string"
+              description: "사용자의 13자리 TSID"
+              nullable: false
+              example: "0HZX2K7M9Q4AC"
+              pattern: "^[0-9A-HJKMNP-TV-Z]{13}$"
+              minLength: 13
+              maxLength: 13
+            email:
+              type: "string"
+              description: "사용자 이메일"
+              nullable: false
+              example: "hong@example.com"
+              format: "email"
+          description: "성공 응답 데이터"
+          nullable: false
+        success:
+          type: "boolean"
+          description: "요청 성공 여부"
+          nullable: false
+          example: true
+        error:
+          type: "object"
+          description: "성공 시 null인 오류 정보"
+          nullable: true
+    UpdateWorkspaceResponse:
+      title: "UpdateWorkspaceResponse"
+      required:
+        - "data"
+        - "error"
+        - "success"
+      type: "object"
+      properties:
+        data:
+          required:
+            - "description"
+            - "name"
+            - "workspaceId"
+          type: "object"
+          properties:
+            name:
+              type: "string"
+              description: "워크스페이스 이름"
+              nullable: false
+              example: "제품 팀"
+            description:
+              type: "string"
+              description: "워크스페이스 설명"
+              nullable: true
+              example: "제품을 만드는 팀의 워크스페이스"
+            workspaceId:
+              type: "string"
+              description: "워크스페이스의 13자리 TSID"
+              nullable: false
+              example: "0HZX2K7M9Q4AD"
+              pattern: "^[0-9A-HJKMNP-TV-Z]{13}$"
+              minLength: 13
+              maxLength: 13
+          description: "성공 응답 데이터"
+          nullable: false
+        success:
+          type: "boolean"
+          description: "요청 성공 여부"
+          nullable: false
+          example: true
+        error:
+          type: "object"
+          description: "성공 시 null인 오류 정보"
+          nullable: true
+    CreateWorkspaceRequest:
+      title: "CreateWorkspaceRequest"
+      required:
+        - "name"
+      type: "object"
+      properties:
+        name:
+          type: "string"
+          description: "워크스페이스 이름"
+          nullable: false
+          example: "제품 팀"
+          minLength: 1
+          maxLength: 100
+        description:
+          type: "string"
+          description: "워크스페이스 설명"
+          nullable: true
+          example: "제품을 만드는 팀의 워크스페이스"
+          maxLength: 1000
+    ChangeDefaultWorkspaceRequest:
+      title: "ChangeDefaultWorkspaceRequest"
+      required:
+        - "workspaceId"
+      type: "object"
+      properties:
+        workspaceId:
+          type: "string"
+          description: "워크스페이스의 13자리 TSID"
+          nullable: false
+          example: "0HZX2K7M9Q4AD"
+          pattern: "^[0-9A-HJKMNP-TV-Z]{13}$"
+          minLength: 13
+          maxLength: 13
+    ProjectListResponse:
+      title: "ProjectListResponse"
+      required:
+        - "data"
+        - "error"
+        - "success"
+      type: "object"
+      properties:
+        data:
+          required:
+            - "projects"
+          type: "object"
+          properties:
+            projects:
+              type: "array"
+              description: "프로젝트 목록"
+              items:
+                required:
+                  - "createdAt"
+                  - "description"
+                  - "name"
+                  - "projectId"
+                  - "updatedAt"
+                  - "workspaceId"
+                type: "object"
+                properties:
+                  createdAt:
+                    type: "string"
+                    description: "프로젝트 생성 시각"
+                    nullable: false
+                    example: "2026-07-14T01:02:03Z"
+                    format: "date-time"
+                  name:
+                    type: "string"
+                    description: "프로젝트 이름"
+                    nullable: false
+                    example: "모바일 앱"
+                    maxLength: 100
+                  description:
+                    type: "string"
+                    description: "프로젝트 설명"
+                    nullable: true
+                    example: "Heymoa 모바일 앱 프로젝트"
+                    maxLength: 1000
+                  projectId:
+                    type: "string"
+                    description: "프로젝트의 13자리 TSID"
+                    nullable: false
+                    example: "0HZX2K7M9Q4AE"
+                    pattern: "^[0-9A-HJKMNP-TV-Z]{13}$"
+                    minLength: 13
+                    maxLength: 13
+                  updatedAt:
+                    type: "string"
+                    description: "프로젝트 수정 시각"
+                    nullable: false
+                    example: "2026-07-14T01:02:03Z"
+                    format: "date-time"
+                  workspaceId:
+                    type: "string"
+                    description: "워크스페이스의 13자리 TSID"
+                    nullable: false
+                    example: "0HZX2K7M9Q4AD"
+                    pattern: "^[0-9A-HJKMNP-TV-Z]{13}$"
+                    minLength: 13
+                    maxLength: 13
+              nullable: false
+          description: "성공 응답 데이터"
+          nullable: false
+        success:
+          type: "boolean"
+          description: "요청 성공 여부"
+          nullable: false
+          example: true
+        error:
+          type: "object"
+          description: "성공 시 null인 오류 정보"
+          nullable: true
+    ProjectResponse:
+      title: "ProjectResponse"
+      required:
+        - "data"
+        - "error"
+        - "success"
+      type: "object"
+      properties:
+        data:
+          required:
+            - "createdAt"
+            - "description"
+            - "name"
+            - "projectId"
+            - "updatedAt"
+            - "workspaceId"
+          type: "object"
+          properties:
+            createdAt:
+              type: "string"
+              description: "프로젝트 생성 시각"
+              nullable: false
+              example: "2026-07-14T01:02:03Z"
+              format: "date-time"
+            name:
+              type: "string"
+              description: "프로젝트 이름"
+              nullable: false
+              example: "모바일 앱"
+              maxLength: 100
+            description:
+              type: "string"
+              description: "프로젝트 설명"
+              nullable: true
+              example: "Heymoa 모바일 앱 프로젝트"
+              maxLength: 1000
+            projectId:
+              type: "string"
+              description: "프로젝트의 13자리 TSID"
+              nullable: false
+              example: "0HZX2K7M9Q4AE"
+              pattern: "^[0-9A-HJKMNP-TV-Z]{13}$"
+              minLength: 13
+              maxLength: 13
+            updatedAt:
+              type: "string"
+              description: "프로젝트 수정 시각"
+              nullable: false
+              example: "2026-07-14T01:02:03Z"
+              format: "date-time"
+            workspaceId:
+              type: "string"
+              description: "워크스페이스의 13자리 TSID"
+              nullable: false
+              example: "0HZX2K7M9Q4AD"
+              pattern: "^[0-9A-HJKMNP-TV-Z]{13}$"
+              minLength: 13
+              maxLength: 13
+          description: "성공 응답 데이터"
+          nullable: false
+        success:
+          type: "boolean"
+          description: "요청 성공 여부"
+          nullable: false
+          example: true
+        error:
+          type: "object"
+          description: "성공 시 null인 오류 정보"
+          nullable: true
+    CreateWorkspaceResponse:
+      title: "CreateWorkspaceResponse"
+      required:
+        - "data"
+        - "error"
+        - "success"
+      type: "object"
+      properties:
+        data:
+          required:
+            - "description"
+            - "isDefault"
+            - "name"
+            - "role"
+            - "workspaceId"
+          type: "object"
+          properties:
+            isDefault:
+              type: "boolean"
+              description: "현재 사용자의 기본 워크스페이스 여부"
+              nullable: false
+              example: false
+            role:
+              type: "string"
+              description: "현재 사용자의 워크스페이스 역할"
+              nullable: false
+              example: "ADMIN"
+              enum:
+                - "ADMIN"
+                - "MEMBER"
+            name:
+              type: "string"
+              description: "워크스페이스 이름"
+              nullable: false
+              example: "제품 팀"
+              maxLength: 100
+            description:
+              type: "string"
+              description: "워크스페이스 설명"
+              nullable: true
+              example: "제품을 만드는 팀의 워크스페이스"
+              maxLength: 1000
+            workspaceId:
+              type: "string"
+              description: "워크스페이스의 13자리 TSID"
+              nullable: false
+              example: "0HZX2K7M9Q4AD"
+              pattern: "^[0-9A-HJKMNP-TV-Z]{13}$"
+              minLength: 13
+              maxLength: 13
+          description: "성공 응답 데이터"
+          nullable: false
+        success:
+          type: "boolean"
+          description: "요청 성공 여부"
+          nullable: false
+          example: true
+        error:
+          type: "object"
+          description: "성공 시 null인 오류 정보"
+          nullable: true
+    AppErrorResponse:
+      title: "AppErrorResponse"
+      type: "object"
+      required:
+        - "success"
+        - "data"
+        - "error"
+      properties:
+        success:
+          type: "boolean"
+          description: "요청 성공 여부"
+          nullable: false
+          example: false
+        data:
+          type: "object"
+          nullable: true
+          description: "실패 시 null인 응답 데이터"
+        error:
+          type: "object"
+          required:
+            - "code"
+            - "message"
+            - "details"
+          properties:
+            code:
+              type: "string"
+              description: "애플리케이션 오류 코드"
+              nullable: false
+            message:
+              type: "string"
+              description: "사용자에게 표시할 오류 메시지"
+              nullable: false
+            details:
+              type: "array"
+              nullable: true
+              items:
+                type: "object"
+                required:
+                  - "field"
+                  - "message"
+                properties:
+                  field:
+                    type: "string"
+                    description: "오류가 발생한 필드"
+                    nullable: false
+                  message:
+                    type: "string"
+                    description: "필드 오류 메시지"
+                    nullable: false
+              description: "필드별 오류 상세"
+          description: "오류 정보"
+          nullable: false
+    WorkspaceListResponse:
+      title: "WorkspaceListResponse"
+      required:
+        - "data"
+        - "error"
+        - "success"
+      type: "object"
+      properties:
+        data:
+          required:
+            - "workspaces"
+          type: "object"
+          properties:
+            workspaces:
+              type: "array"
+              description: "워크스페이스 목록"
+              items:
+                required:
+                  - "description"
+                  - "isDefault"
+                  - "name"
+                  - "role"
+                  - "workspaceId"
+                type: "object"
+                properties:
+                  isDefault:
+                    type: "boolean"
+                    description: "현재 사용자의 기본 워크스페이스 여부"
+                    nullable: false
+                    example: false
+                  role:
+                    type: "string"
+                    description: "현재 사용자의 워크스페이스 역할"
+                    nullable: false
+                    example: "ADMIN"
+                    enum:
+                      - "ADMIN"
+                      - "MEMBER"
+                  name:
+                    type: "string"
+                    description: "워크스페이스 이름"
+                    nullable: false
+                    example: "제품 팀"
+                    maxLength: 100
+                  description:
+                    type: "string"
+                    description: "워크스페이스 설명"
+                    nullable: true
+                    example: "제품을 만드는 팀의 워크스페이스"
+                    maxLength: 1000
+                  workspaceId:
+                    type: "string"
+                    description: "워크스페이스의 13자리 TSID"
+                    nullable: false
+                    example: "0HZX2K7M9Q4AD"
+                    pattern: "^[0-9A-HJKMNP-TV-Z]{13}$"
+                    minLength: 13
+                    maxLength: 13
+              nullable: false
+          description: "성공 응답 데이터"
+          nullable: false
+        success:
+          type: "boolean"
+          description: "요청 성공 여부"
+          nullable: false
+          example: true
+        error:
+          type: "object"
+          description: "성공 시 null인 오류 정보"
+          nullable: true
+    ProjectRequest:
+      title: "ProjectRequest"
+      required:
+        - "name"
+      type: "object"
+      properties:
+        name:
+          type: "string"
+          description: "프로젝트 이름"
+          nullable: false
+          example: "모바일 앱"
+          minLength: 1
+          maxLength: 100
+        description:
+          type: "string"
+          description: "프로젝트 설명"
+          nullable: true
+          example: "Heymoa 모바일 앱 프로젝트"
+          maxLength: 1000
+  securitySchemes:
+    accessCookie:
+      type: "apiKey"
+      in: "cookie"
+      name: "access_token"
+      description: "로그인 후 발급되는 HttpOnly access token 쿠키"
+  responses:
+    Unauthorized:
+      description: "인증 필요"
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/AppErrorResponse"
+          examples:
+            UNAUTHORIZED:
+              value:
+                success: false
+                data: null
+                error:
+                  code: "UNAUTHORIZED"
+                  message: "인증이 필요합니다."
+                  details: null

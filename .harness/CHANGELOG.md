@@ -1,0 +1,40 @@
+# 하네스 변경 이력
+
+이 파일의 **첫 `## v...` 줄이 현재 버전의 단일 출처**다. 훅이 여기서 읽어 각 세션 기록 헤더에 찍는다.
+하네스 구성요소(`.claude/**`, `CLAUDE.md`, `contracts/`)를 바꾸면 여기에 한 줄 남기고 버전을 올린다.
+
+## v0.3.0 — 2026-07-21
+
+테스트 전략 확정. heymoa-server 테스트 아키텍처 조사 + FastAPI 계약-테스트 결합 도구 조사 반영.
+
+- 설계 문서 §3.5 테스트 3층(unit/integration/e2e + contract) — 서버의 `*Test`/`*IT`/`*E2eTest` 규약 이식.
+  서버의 구멍 3개(단일 test 태스크, 계약 검증이 CI에 없음, 병렬 불가)는 베끼지 않는다
+- §3.6 **스펙 문서를 테스트에 붙이지 않는다** — 서버의 restdocs 방향을 따라가지 않는다.
+  Python에 대응 도구가 없고(pytest-api 2022년 사망), 계약이 이미 손으로 쓰인 원본이라 필요도 없다.
+  계약 준수는 CI의 schemathesis 잡 하나로 본다. Spectral · oasdiff · example 정합 테스트 ·
+  계약에 `additionalProperties: false` 추가는 **전부 불채택**(restdocs 흉내)
+- §3.7 SSE는 계약화 포기 확정. Pydantic 모델 + `model_validate`. 함정 4개 기록
+- SSE 검증 수단을 `jsonschema` → Pydantic 모델로 변경 (같은 모델을 구현과 테스트가 공유)
+
+## v0.2.0 — 2026-07-21
+
+GitHub 협업 규약. heymoa-server에서 이식하되 서버가 흔들리는 두 항목은 통일했다.
+
+- `.github/ISSUE_TEMPLATE/{feature_request,bug_report,config}.yml` — 서버에서 그대로 이식
+- `.github/pull_request_template.md` — 이식 후 Verification을 CI 6잡으로 교체,
+  Checklist에 레이어 규칙·`toolCredentials` 항목 추가, Impact에 계약 축 추가
+- 커밋은 **Conventional Commits로 통일** (서버는 `feat(x):`와 `[APP-51]`을 혼용). Linear 키는 브랜치·PR 제목에서만
+- 브랜치명 `<type>/<이슈번호>/<slug>`, 기본 브랜치 `dev` — 서버와 동일.
+  이전에 "Linear 자동 이름 그대로"로 적었던 결정을 철회
+
+## v0.1.0 — 2026-07-21
+
+초기 구성.
+
+- `.claude/hooks/harness_log.py` — UserPromptSubmit/Stop 훅. 요청·응답을 `<user>/<date>/NN-slug.md`에 기록하고
+  턴 종료 시 `.superpowers/sdd/*.md`를 `NN-slug.sdd/`로 수거 (`review-*.diff`는 SHA로 재생성되므로 제외)
+- `CLAUDE.md` — 불변 규칙 4개, 레이어, 작업 방식, 문서 규약
+- `contracts/` — `../docs/contracts` 미러 7개
+- `docs/superpowers/specs/2026-07-21-heymoa-agent-foundation-design.md` — 레이어·툴체인·작업 규약
+- 서브에이전트 자작 0개 — superpowers 6.1.1의 `implementer-prompt.md` / `task-reviewer-prompt.md`를 그대로 쓴다.
+  프로젝트 규약은 계획서의 `## Global Constraints`로 주입

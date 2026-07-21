@@ -1,0 +1,294 @@
+openapi: "3.1.0"
+info:
+  title: "Heymoa AI Internal API"
+  description: |
+    heymoa-server → heymoa-ai 내부 API 계약이다.
+    heymoa-ai는 내부 전용 서비스로, 이 API는 heymoa-server만 호출한다.
+    브라우저·외부 트래픽은 절대 도달하지 않는다 (public edge/CORS 없음).
+
+    원칙:
+    - 진실의 원본은 heymoa-server. heymoa-ai는 파생 데이터(임베딩, checkpoint)만 소유한다.
+    - 데이터는 오직 API payload로만 이동한다 (cross-database 접근 금지).
+    - toolCredentials는 요청 스코프에서만 존재한다. 저장·로깅 금지 (아래 각 필드 설명 참조).
+  version: "1.0.0"
+servers:
+  - url: "/"
+    description: "내부 네트워크의 heymoa-ai 인스턴스"
+tags:
+  - name: "Analyses"
+    description: "전사 종료 후 비동기 분석 (202 + callback 패턴)"
+  - name: "AgentChats"
+    description: "agent 채팅 (SSE 스트리밍)"
+paths:
+  /internal/v1/analyses:
+    post:
+      tags:
+        - "Analyses"
+      summary: "분석 잡 접수"
+      description: |
+        전사 전체를 받아 overview / actionItems / insights 분석을 시작한다.
+        검증 후 즉시 202를 반환하고 비동기로 처리하며, 완료·실패 시
+        heymoa-server의 callback endpoint로 결과를 POST한다.
+
+        멱등성: 같은 analysisId 재요청 시 진행 중이든 완료됐든 동일하게 202를
+        반환한다. 이미 완료된 잡이면 callback을 재발송한다. 새 작업을 만들지 않는다.
+      operationId: "createAnalysis"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateAnalysisRequest"
+      responses:
+        "202":
+          description: "접수됨. 결과는 callback으로 전달된다."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AnalysisAcceptedResponse"
+        "400":
+          description: "payload 검증 실패"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+      callbacks:
+        analysisResult:
+          "{$request.body#/callbackUrl}":
+            post:
+              summary: "분석 결과 callback"
+              description: |
+                분석 완료·실패 시 heymoa-ai가 callbackUrl로 결과를 POST한다.
+                callbackUrl은 heymoa-server의
+                POST /internal/v1/callbacks/analyses/{analysisId} 이다.
+                heymoa-server는 이미 완료 처리된 잡에 대한 중복 callback을 무시한다(멱등).
+              requestBody:
+                required: true
+                content:
+                  application/json:
+                    schema:
+                      $ref: "#/components/schemas/AnalysisResultCallback"
+              responses:
+                "204":
+                  description: "수신 완료"
+  /internal/v1/agent-chats/{chatId}/messages:
+    post:
+      tags:
+        - "AgentChats"
+      summary: "agent 채팅 메시지 전송 (SSE 스트림 응답)"
+      description: |
+        유저 메시지를 받아 LangGraph agent 루프를 실행하고,
+        응답을 text/event-stream(SSE)으로 스트리밍한다.
+        이벤트 스키마는 agent-chat.server-ai.asyncapi.yml 계약을 따른다
+        (message_start / token / tool_call_start / tool_call_result / message_end / error).
+
+        대화 상태는 chatId 기준으로 heymoa-ai의 LangGraph checkpointer가 유지한다
+        (멀티턴 지원 — heymoa-server는 히스토리를 다시 보낼 필요 없음).
+      operationId: "sendAgentChatMessage"
+      parameters:
+        - name: "chatId"
+          in: "path"
+          required: true
+          description: "heymoa-server가 발급한 채팅 세션 id"
+          schema:
+            type: "string"
+            format: "uuid"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AgentChatMessageRequest"
+      responses:
+        "200":
+          description: |
+            SSE 스트림. 각 이벤트는 `event: <type>` + `data: <json>` 형식이며
+            payload 스키마는 agent-chat.server-ai.asyncapi.yml에 정의한다.
+          content:
+            text/event-stream:
+              schema:
+                type: "string"
+                description: "agent-chat.server-ai.asyncapi.yml 계약을 따르는 SSE 이벤트 스트림"
+        "400":
+          description: "payload 검증 실패"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+components:
+  schemas:
+    CreateAnalysisRequest:
+      type: "object"
+      required:
+        - "analysisId"
+        - "noteId"
+        - "callbackUrl"
+        - "segments"
+      properties:
+        analysisId:
+          type: "string"
+          format: "uuid"
+          description: "heymoa-server가 발급한 잡 id. 멱등성 키."
+        noteId:
+          type: "string"
+          format: "uuid"
+        callbackUrl:
+          type: "string"
+          format: "uri"
+          description: "결과를 POST할 heymoa-server callback URL (/internal/v1/callbacks/analyses/{analysisId})"
+        language:
+          type: "string"
+          description: "전사 언어 코드 (예: ko, en)"
+        participants:
+          type: "array"
+          items:
+            type: "string"
+          description: "참석자 표시 이름 목록"
+        segments:
+          type: "array"
+          description: "전사 세그먼트 전체 (시간순)"
+          items:
+            $ref: "#/components/schemas/TranscriptSegment"
+    TranscriptSegment:
+      type: "object"
+      required:
+        - "text"
+        - "startMs"
+        - "endMs"
+      properties:
+        text:
+          type: "string"
+        startMs:
+          type: "integer"
+          minimum: 0
+          description: "세션 시작 기준 offset (밀리초)"
+        endMs:
+          type: "integer"
+          minimum: 0
+        speaker:
+          type: "string"
+          description: "화자 식별자 (없으면 생략)"
+    AnalysisAcceptedResponse:
+      type: "object"
+      required:
+        - "analysisId"
+        - "status"
+      properties:
+        analysisId:
+          type: "string"
+          format: "uuid"
+        status:
+          type: "string"
+          enum: ["ACCEPTED"]
+    AnalysisResultCallback:
+      oneOf:
+        - $ref: "#/components/schemas/AnalysisSucceededCallback"
+        - $ref: "#/components/schemas/AnalysisFailedCallback"
+      discriminator:
+        propertyName: "status"
+        mapping:
+          SUCCEEDED: "#/components/schemas/AnalysisSucceededCallback"
+          FAILED: "#/components/schemas/AnalysisFailedCallback"
+    AnalysisSucceededCallback:
+      type: "object"
+      required:
+        - "analysisId"
+        - "status"
+        - "overview"
+        - "actionItems"
+        - "insights"
+      properties:
+        analysisId:
+          type: "string"
+          format: "uuid"
+        status:
+          type: "string"
+          enum: ["SUCCEEDED"]
+        overview:
+          type: "string"
+          description: "회의 개요 (markdown)"
+        actionItems:
+          type: "array"
+          description: "없으면 빈 배열"
+          items:
+            type: "object"
+            required:
+              - "content"
+            properties:
+              content:
+                type: "string"
+              assignee:
+                type: "string"
+                description: "담당자로 언급된 참석자 이름 (불명확하면 생략)"
+        insights:
+          type: "array"
+          description: "없으면 빈 배열"
+          items:
+            type: "object"
+            required:
+              - "content"
+            properties:
+              content:
+                type: "string"
+    AnalysisFailedCallback:
+      type: "object"
+      required:
+        - "analysisId"
+        - "status"
+        - "error"
+      properties:
+        analysisId:
+          type: "string"
+          format: "uuid"
+        status:
+          type: "string"
+          enum: ["FAILED"]
+        error:
+          $ref: "#/components/schemas/AnalysisError"
+    AnalysisError:
+      type: "object"
+      required:
+        - "code"
+        - "message"
+      properties:
+        code:
+          type: "string"
+          description: "기계 판독용 에러 코드 (예: LLM_PROVIDER_ERROR, INVALID_TRANSCRIPT, TIMEOUT)"
+        message:
+          type: "string"
+    AgentChatMessageRequest:
+      type: "object"
+      required:
+        - "message"
+      properties:
+        message:
+          type: "string"
+          description: "유저 메시지"
+        noteId:
+          type: "string"
+          format: "uuid"
+          description: "채팅 컨텍스트가 되는 note (선택)"
+        toolCredentials:
+          type: "object"
+          description: |
+            유저가 연동한 외부 도구의 단기 access token.
+            heymoa-ai는 이 값을 요청 스코프 메모리에서만 사용한다.
+            DB·파일·LangGraph state(checkpoint) 저장 금지, 로그 마스킹 필수.
+            양쪽 서비스 모두 요청 로깅 시 이 필드를 마스킹한다.
+          properties:
+            linear:
+              type: "string"
+            github:
+              type: "string"
+          additionalProperties:
+            type: "string"
+    ErrorResponse:
+      type: "object"
+      required:
+        - "code"
+        - "message"
+      properties:
+        code:
+          type: "string"
+        message:
+          type: "string"

@@ -1,0 +1,86 @@
+name: Bug report
+description: Report a reproducible defect or regression.
+title: "fix: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        재현과 수정을 위해 필요한 사실, 근거, 완료 기준을 간결하게 작성해주세요.
+        AI agent가 작성하는 경우 추측과 확인된 사실을 구분해주세요.
+  - type: dropdown
+    id: reporter
+    attributes:
+      label: Reporter
+      description: 이 이슈를 주로 누가 작성했나요?
+      options:
+        - Human
+        - Human with AI assistance
+        - AI agent
+    validations:
+      required: true
+  - type: textarea
+    id: goal
+    attributes:
+      label: Goal
+      description: 어떤 문제를 고치려고 하나요?
+      placeholder: 로그인 후 /api/v1/users/me 호출 시 500이 발생합니다.
+    validations:
+      required: true
+  - type: textarea
+    id: scope
+    attributes:
+      label: Scope
+      description: 이번 이슈에서 고칠 범위를 적어주세요.
+      placeholder: |
+        - 로그인 후 사용자 조회 API
+        - 관련 에러 핸들링
+    validations:
+      required: true
+  - type: textarea
+    id: success_criteria
+    attributes:
+      label: Success criteria
+      description: 어떤 상태가 되어야 고쳐졌다고 볼 수 있는지 적어주세요.
+      placeholder: |
+        - 사용자 조회 API가 200을 반환한다.
+        - 인증 쿠키가 유효하지 않으면 401을 반환한다.
+        - 관련 테스트가 통과한다.
+    validations:
+      required: true
+  - type: textarea
+    id: failure_criteria
+    attributes:
+      label: Failure criteria
+      description: 어떤 상태면 아직 해결되지 않은 것으로 볼 수 있는지 적어주세요.
+      placeholder: |
+        - 에러를 다른 경로로 우회한다.
+        - 재현되지 않은 주변 코드까지 같이 바꾼다.
+    validations:
+      required: true
+  - type: textarea
+    id: references
+    attributes:
+      label: References
+      description: 에러 응답, 로그, 스크린샷, 실패한 테스트, 관련 커맨드 출력 등 확인 가능한 근거를 적어주세요.
+    validations:
+      required: false
+  - type: checkboxes
+    id: checklist
+    attributes:
+      label: Checklist
+      description: 이슈를 열기 전에 확인할 항목입니다.
+      options:
+        - label: Success criteria가 검증 가능하게 적혀 있습니다.
+        - label: Failure criteria가 범위 확장을 막고 있습니다.
+        - label: References가 있으면 함께 첨부했습니다.
+        - label: 재현 가능한 사실과 추측을 구분했습니다.
+  - type: textarea
+    id: agent_notes
+    attributes:
+      label: Agent notes
+      description: AI agent가 작성했다면 조사한 파일, 실행한 명령, 아직 확인하지 못한 가정을 적어주세요. 해당 없으면 비워두세요.
+      placeholder: |
+        - Inspected:
+        - Commands run:
+        - Assumptions / unknowns:

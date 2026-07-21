@@ -1,0 +1,116 @@
+asyncapi: 3.0.0
+info:
+  title: Heymoa Agent Chat 공용 이벤트 정의
+  version: 1.0.0
+  description: |
+    agent 채팅 SSE 이벤트의 단일 출처다. 구간별 계약이 이 파일을 $ref로 참조한다.
+    - agent-chat.web-server.asyncapi.yml (web ↔ heymoa-server)
+    - agent-chat.server-ai.asyncapi.yml (heymoa-server ↔ heymoa-ai)
+
+    heymoa-server는 heymoa-ai의 스트림을 그대로 통과(passthrough)시키므로
+    두 구간의 이벤트 포맷은 반드시 동일해야 한다. 이벤트 수정은 이 파일에서만 한다.
+
+    각 SSE 프레임은 `event: <이벤트명>` 과 `data: <JSON>` 으로 구성된다.
+    스트림은 정상 시 message_end, 실패 시 error 이벤트로 끝난다.
+defaultContentType: application/json
+channels: {}
+components:
+  messages:
+    MessageStart:
+      name: message_start
+      title: 응답 시작
+      description: assistant 응답 스트림의 시작. 스트림당 정확히 1회.
+      payload:
+        type: object
+        required: [chatId, messageId]
+        properties:
+          chatId:
+            type: string
+            format: uuid
+          messageId:
+            type: string
+            format: uuid
+            description: 이 assistant 응답의 id
+    Token:
+      name: token
+      title: 텍스트 델타
+      description: assistant 응답 텍스트 조각. 수신 순서대로 이어붙인다.
+      payload:
+        type: object
+        required: [delta]
+        properties:
+          delta:
+            type: string
+    ToolCallStart:
+      name: tool_call_start
+      title: 도구 호출 시작
+      description: agent가 외부 도구(Linear, GitHub 등) 호출을 시작했다.
+      payload:
+        type: object
+        required: [toolCallId, tool]
+        properties:
+          toolCallId:
+            type: string
+          tool:
+            type: string
+            description: 도구 이름 (예 linear.create_issue, github.create_issue)
+          summary:
+            type: string
+            description: UI 표시용 한 줄 설명 (예 "Linear 이슈 생성 중")
+    ToolCallResult:
+      name: tool_call_result
+      title: 도구 호출 결과
+      description: |
+        tool_call_start와 toolCallId로 짝을 이룬다.
+        status가 error인 경우에도 스트림은 계속된다 (agent가 실패를 반영해 응답).
+        도구 토큰 만료(401)도 이 이벤트(status=error)로 전달된다.
+      payload:
+        type: object
+        required: [toolCallId, status]
+        properties:
+          toolCallId:
+            type: string
+          status:
+            type: string
+            enum: [success, error]
+          summary:
+            type: string
+            description: UI 표시용 결과 요약 (예 "APP-12 생성됨"). 에러 시 사유.
+          url:
+            type: string
+            format: uri
+            description: 생성·수정된 리소스 링크 (있는 경우)
+    MessageEnd:
+      name: message_end
+      title: 응답 완료
+      description: |
+        정상 종료. content는 완성된 assistant 응답 전문이며,
+        heymoa-server가 이 값을 히스토리로 저장한다(tee).
+      payload:
+        type: object
+        required: [messageId, content]
+        properties:
+          messageId:
+            type: string
+            format: uuid
+          content:
+            type: string
+            description: 완성된 assistant 응답 전문 (markdown)
+    Error:
+      name: error
+      title: 스트림 실패
+      description: |
+        복구 불가 오류. 이 이벤트 후 스트림이 종료되며 message_end는 오지 않는다.
+        이 경우 부분 스트리밍된 assistant 응답은 저장하지 않는다 (server tee 대상 아님).
+        도구 토큰 만료(401)는 이 이벤트가 아니라 tool_call_result(status=error)로
+        전달되고 스트림은 계속된다.
+      payload:
+        type: object
+        required: [code, message]
+        properties:
+          code:
+            type: string
+            description: 기계 판독용 코드 (예 LLM_PROVIDER_ERROR, INTERNAL)
+          message:
+            type: string
+            description: UI 표시 가능한 사유
