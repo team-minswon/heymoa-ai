@@ -39,8 +39,8 @@ description: Use when the working tree has uncommitted changes and you are about
 - 항목이 여럿이면 불릿
 ```
 
-`type`은 `feat|fix|docs|refactor|chore|test|perf`. **Linear 키(`APP-69`)를 커밋 메시지에 넣지 않는다** —
-브랜치명과 PR 본문이 연결한다. 형식 위반은 CI의 `convention` 잡이 막는다.
+`type`은 Conventional Commits 표준을 따른다. **Linear 키(`APP-69`)를 커밋 메시지에 넣지 않는다** —
+브랜치명과 PR 본문이 연결한다. 허용 타입 목록과 형식 검사는 CI의 `convention` 잡이 갖는다.
 
 ## 남의 변경이 섞여 있을 때
 

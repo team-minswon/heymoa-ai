@@ -28,7 +28,7 @@ jobs:
         env:
           BRANCH: ${{ github.head_ref }}
         run: |
-          if ! echo "$BRANCH" | grep -qE '^(feat|fix|docs|refactor|chore|test|perf)/app-[0-9]+/[a-z0-9-]+$'; then
+          if ! echo "$BRANCH" | grep -qE '^(build|chore|ci|docs|feat|fix|perf|refactor|revert|style|test)/app-[0-9]+/[a-z0-9-]+$'; then
             echo "::error::브랜치명이 규칙에 안 맞는다: $BRANCH"
             echo "형식은 <type>/app-<번호>/<영문-slug>. 예) feat/app-69/fastapi-scaffold"
             echo "app- 접두가 없으면 Linear가 PR을 못 잡는다."
@@ -42,7 +42,7 @@ jobs:
           fail=0
           while IFS= read -r subject; do
             [ -z "$subject" ] && continue
-            if ! echo "$subject" | grep -qE '^(feat|fix|docs|refactor|chore|test|perf)(\([a-z0-9-]+\))?: .+'; then
+            if ! echo "$subject" | grep -qE '^(build|chore|ci|docs|feat|fix|perf|refactor|revert|style|test)(\([a-z0-9-]+\))?: .+'; then
               echo "::error::커밋 제목 형식 위반: $subject"
               fail=1
             fi
