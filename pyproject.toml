@@ -5,9 +5,13 @@ description = "heymoa AI service — 전사 분석과 agent 채팅 (내부 전�
 readme = "README.md"
 requires-python = ">=3.12"
 dependencies = [
+    "alembic>=1.18.5",
+    "fastapi>=0.139.2",
     "langgraph>=1.2.9",
+    "psycopg[binary]>=3.3.4",
     "pydantic>=2.13.4",
     "python-dotenv>=1.2.2",
+    "sqlalchemy>=2.0.51",
     "uvicorn[standard]>=0.51.0",
 ]
 
@@ -17,6 +21,8 @@ dev = [
     "ruff>=0.9",
     "mypy>=1.14",
     "import-linter>=2.1",
+    "httpx>=0.28.1",
+    "testcontainers[postgres]>=4.14.2",
 ]
 
 [build-system]
@@ -39,6 +45,7 @@ ignore = ["E501"]                # ruff format이 처리한다
 "tests/**" = [
     "S101",                      # assert 허용
     "N802",                      # 테스트명은 한글 (heymoa-server 규약)
+    "S607",                      # `uv`는 PATH로 찾는다
 ]
 ".claude/hooks/*" = [
     "S607",                      # `git`은 PATH로 찾는다
