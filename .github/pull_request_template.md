@@ -41,7 +41,7 @@ flowchart TD
 
 <!-- 해당 없으면 `없음`으로 적어주세요. -->
 
-- 계약 (`contracts/`, SSE 이벤트):
+- 계약 (`../docs/contracts/`, SSE 이벤트):
 - API:
 - DB / 마이그레이션 (Alembic / checkpointer):
 - 설정 / 배포:

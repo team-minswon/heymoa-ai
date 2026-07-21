@@ -1,7 +1,6 @@
 """agent 채팅 SSE 이벤트 6종.
 
-계약: contracts/agent-chat.components.asyncapi.yml — 이벤트 정의의 단일 출처다.
-스키마를 바꿔야 하면 ../docs/contracts/ 에서 바꾸고 미러를 다시 당겨온다.
+계약: ../docs/contracts/agent-chat.components.asyncapi.yml — 이벤트 정의의 단일 출처다.
 
 OpenAPI는 스트림 이벤트의 스키마를 표현하지 못해서 schemathesis가 SSE를 검증하지 못한다.
 그래서 이 모델들이 계약 준수의 유일한 강제 지점이다 — 직렬화도 테스트 검증도 여기를 통한다.

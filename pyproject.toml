@@ -36,6 +36,7 @@ build-backend = "hatchling.build"
 packages = ["src/heymoa_ai"]
 
 [tool.ruff]
+cache-dir = ".cache/ruff"
 target-version = "py312"
 line-length = 100
 src = ["src", "tests"]
@@ -50,13 +51,9 @@ ignore = ["E501"]                # ruff format이 처리한다
     "N802",                      # 테스트명은 한글 (heymoa-server 규약)
     "S607",                      # `uv`는 PATH로 찾는다
 ]
-".claude/hooks/*" = [
-    "S603",                      # git() 인자는 전부 이 파일 안에서 만든다 — 외부 입력 아님
-    "S607",                      # `git`은 PATH로 찾는다
-    "S110",                      # 훅은 실패해도 세션을 막지 않는다 — 의도된 빈 except
-]
 
 [tool.mypy]
+cache_dir = ".cache/mypy"
 python_version = "3.12"
 strict = true
 files = ["src", "tests"]
@@ -65,12 +62,14 @@ mypy_path = "src:."
 explicit_package_bases = true
 
 [tool.pytest.ini_options]
-addopts = "--strict-markers"
+cache_dir = ".cache/pytest"
+addopts = "--strict-markers -m 'not eval'"  # eval은 돈이 들어서 명시해야만 돈다
 testpaths = ["tests"]
 markers = [
     "unit: 아무것도 띄우지 않는다",
     "integration: 앱 + Postgres 컨테이너",
     "e2e: 실제 포트로 뜬 앱",
+    "eval: LLM 출력 품질. 느리고 비결정적이고 과금된다",
 ]
 
 [tool.importlinter]

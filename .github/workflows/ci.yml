@@ -48,6 +48,6 @@ jobs:
       - name: Types
         run: uv run mypy
       - name: Layer dependencies
-        run: uv run lint-imports
+        run: uv run lint-imports --cache-dir .cache/import-linter
       - name: Tests
         run: uv run pytest

@@ -1,0 +1,35 @@
+# 나중에 도입할 것
+
+agent serving에 필요하지만 지금 만들면 안 되는 것들. 각 항목의 **트리거**는
+"무엇이 생기면 이걸 만들 때가 되는가"다. 트리거 전에 만들면 상상으로 만들게 된다.
+
+## 하네스
+
+| 무엇 | 수단 | 트리거 | 왜 지금은 아닌가 |
+|---|---|---|---|
+| 비결정적 테스트 전략 | skill (superpowers `test-driven-development`를 같은 이름으로 덮어씀) | 첫 LLM 호출 코드 | LLM 출력은 같은 입력에 다른 답을 준다. RED→GREEN이 성립 안 하는데, 대안을 정하려면 실제로 한 번 막혀봐야 한다 |
+| LangGraph 상태 규율 | skill | 첫 그래프 노드 | 무엇을 state에 두고 무엇을 `context=`로 흘릴지는 노드가 있어야 판단된다 |
+| 계약 준수 검증 | agent | 첫 엔드포인트 구현 | 검증할 응답이 없다 |
+| 골든셋 회귀 · LLM-as-judge | skill + CI 잡 | 프롬프트가 코드에 박히는 순간 | 평가할 출력이 없다 |
+| 토큰 비용 델타 | hook 또는 CI 잡 | 평가 잡이 돌기 시작할 때 | 비용이 0이다 |
+
+프로젝트 skill이 플러그인 skill을 이긴다(Enterprise > Personal > Project > Plugin).
+superpowers의 스킬이 이 도메인에 안 맞으면 같은 이름으로 덮어쓴다.
+
+## 문서
+
+| 무엇 | 어디 | 트리거 |
+|---|---|---|
+| architecture · sequence diagram | `docs/design/` | 그래프 구조가 정해질 때 |
+| ERD | `docs/design/` | checkpointer 외 테이블이 생길 때 |
+| PRD · userflow | `docs/design/` | 제품 요구가 이슈보다 커질 때 |
+| LangGraph 상태 정의 · 최적화 | `docs/llmops/` | 첫 그래프 노드 |
+| 평가 전략 · 골든셋 관리 | `docs/llmops/` | 프롬프트가 코드에 박히는 순간 |
+| 토큰 비용 모니터링 | `docs/llmops/` | 평가 잡이 돌기 시작할 때 |
+
+## 코드
+
+| 무엇 | 트리거 |
+|---|---|
+| `tests/eval/` 실제 케이스 | 프롬프트가 코드에 박히는 순간. 자리는 이미 잡아뒀다 |
+| CI의 eval 잡 | 위와 동시. `-m eval`은 기본 실행에서 빠져 있다 |
