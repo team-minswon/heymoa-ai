@@ -28,7 +28,12 @@ def user() -> str:
 
 
 def slug(text: str, words: int = 8, limit: int = 48) -> str:
-    s = re.sub(r"[^0-9a-z가-힣]+", "-", text.lower().strip())
+    """ASCII만 남긴다 — 한글 경로는 git 출력에서 8진수 escape로 깨지고 URL도 지저분하다.
+
+    한글만 있는 프롬프트는 빈 문자열이 되고 호출부가 대체값을 준다.
+    제목 전체는 파일 첫 줄에 그대로 있으므로 잃는 게 없다.
+    """
+    s = re.sub(r"[^0-9a-z]+", "-", text.lower().strip())
     return "-".join(s.split("-")[:words]).strip("-")[:limit].strip("-")
 
 
@@ -61,7 +66,7 @@ def on_prompt(data: dict) -> None:
     d = day_dir()
     d.mkdir(parents=True, exist_ok=True)
     seq = len(list(d.glob("[0-9][0-9]-*.md"))) + 1
-    path = d / f"{seq:02d}-{slug(prompt) or 'untitled'}.md"
+    path = d / f"{seq:02d}-{slug(prompt) or 'turn'}.md"
     head = prompt.splitlines()[0] if prompt else ""
     path.write_text(f"# {seq:02d} {head}\n\n> {stamp()}\n\n## 요청\n\n{prompt}\n")
     p = pointer(data.get("session_id", ""))

@@ -33,7 +33,8 @@ src/heymoa_agent/
 
 ## 작업 방식
 
-- 이슈는 Linear(label `heymoa-ai`), PR은 GitHub. blocked-by가 해소된 이슈만 착수한다
+- 이슈는 Linear(label `heymoa-ai`), PR은 GitHub. **status `Todo`인 것만 착수한다** — `Backlog`는 아직 막힌 것
+- **식별자(브랜치명·파일명)는 영어만.** 문서 본문·이슈 제목·커밋 메시지는 한글
 - 기본 브랜치는 **`dev`** — feature → dev PR, dev → main은 배포 시점 (heymoa-server와 동일)
 - 브랜치명 `<type>/<이슈번호>/<slug>` · 커밋은 **Conventional Commits만** (`feat(chat): SSE 이벤트 직렬화 추가`).
   Linear 키는 브랜치·PR 제목에서 연결되므로 커밋에 넣지 않는다

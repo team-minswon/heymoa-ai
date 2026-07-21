@@ -176,8 +176,9 @@ Linear 이슈 루프              ← 병렬 단위는 "이슈"
 
 병렬을 쓰는 자리 셋: ①조사·리서치 ②서로 다른 근본 원인의 독립 실패(`dispatching-parallel-agents`) ③서로 다른 이슈.
 
-**이슈 선택** — label `heymoa-ai` + 미완료 + blocked-by 전부 해소. 스펙 §12 의존 그래프와 어긋나면 **Linear가 진실**.
-첫 라운드는 실질 1개다(A1이 전부를 블록).
+**이슈 선택** — label `heymoa-ai` + **status `Todo`**. Linear 관계(blocked-by)는 쓰지 않는다 —
+실제 운용은 상태 전이로 블록 해제를 표현한다(APP-66 완료 07:04:31 → APP-69 Backlog→Todo 07:04:41).
+`Backlog`는 아직 막힌 것, `Todo`가 착수 가능. 스펙 §12 의존 그래프와 어긋나면 **Linear가 진실**.
 
 **brainstorming 판정** — 이슈가 "무엇"만 말하고 "어떻게"가 스펙에 없으면 brainstorm, 있으면 writing-plans 직행.
 직행: A1·A3 / brainstorm: A2·A4·A5.
@@ -186,7 +187,9 @@ Linear 이슈 루프              ← 병렬 단위는 "이슈"
 **Conventional Commits로 통일**하고 Linear 키는 브랜치·PR 제목에서만 쓴다.
 
 - 기본 브랜치 `dev`, feature → dev PR, dev → main은 배포 시점
-- 브랜치명 `<type>/<이슈번호>/<slug>` (예 `feat/72/sse-event-serialization`)
+- 브랜치명 `<type>/<이슈번호>/<slug>` (예 `feat/69/fastapi-scaffold`).
+  **식별자는 전부 영어** — Linear가 주는 이름(`feature/app-69-heymoa-ai-프로젝트-스캐폴드-...`)은 한글이라 쓰지 않는다.
+  같은 이유로 `.harness/` 파일명 슬러그도 ASCII만 남긴다(한글 경로는 git 출력에서 8진수 escape로 깨진다)
 - 커밋 `feat(chat): SSE 이벤트 직렬화 추가` — 태스크당 최소 1커밋(리뷰 diff가 태스크 경계와 일치해야 판정 가능)
 - worktree `.worktrees/<이슈번호>/`, PR은 draft로 열고 CI 6잡 통과 후 ready
 - `.github/` 템플릿(이슈 2종·PR)은 heymoa-server에서 이식. PR 템플릿의 Verification은 우리 CI 6잡,
