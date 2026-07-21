@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""요청/응답을 .harness/<user>/YYYY-MM-DD/NN-slug.md 에 기록한다.
+"""요청/응답을 .harness/sessions/<user>/YYYY-MM-DD/NN-slug.md 에 기록한다.
 
 UserPromptSubmit: 새 파일을 만들고 요청을 쓴다.
 Stop: 그 파일에 이번 턴의 assistant 응답을 이어 붙인다.
@@ -38,7 +38,7 @@ def slug(text: str, words: int = 8, limit: int = 48) -> str:
 
 
 def day_dir() -> Path:
-    return ROOT / ".harness" / user() / date.today().isoformat()
+    return ROOT / ".harness" / "sessions" / user() / date.today().isoformat()
 
 
 def git(*args: str) -> str:

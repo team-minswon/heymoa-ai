@@ -216,7 +216,7 @@ dispatch에는 5요소만(위치·brief 경로·이전 인터페이스·해소�
 1. **리뷰 판정을 파일로 강제** — dispatch 시 `.superpowers/sdd/task-N-review.md`에 판정 전문을 쓰게 지시.
    구현자의 `task-N-report.md`와 대칭. **이게 없으면 2가 복사할 대상이 없다**
 2. **Stop 훅이 수거** — `.claude/hooks/harness_log.py`가 턴 종료 시 `.superpowers/sdd/*.md`를
-   `.harness/<user>/<date>/NN-slug.sdd/`로 복사. `review-*.diff`는 제외(리포트의 BASE..HEAD SHA로 재생성).
+   `.harness/sessions/<user>/<date>/NN-slug.sdd/`로 복사. `review-*.diff`는 제외(리포트의 BASE..HEAD SHA로 재생성).
    SDD 한 런 = 한 턴이므로 Stop 1회로 전부 수거된다 — `SubagentStop`보다 단순하고 커버리지가 넓다
 
 ### 세 겹
@@ -225,8 +225,8 @@ dispatch에는 5요소만(위치·brief 경로·이전 인터페이스·해소�
 |---|---|---|
 | 결정 | `docs/superpowers/{specs,plans}/` | ✅ |
 | 코드 | 커밋 히스토리 + PR | ✅ |
-| 과정 | `.harness/<user>/<date>/` — 대화 `NN-slug.md` + `NN-slug.sdd/` | ✅ |
-| 하네스 자체 | `.harness/CHANGELOG.md` (버전+날짜) · `README.md` (구성요소 지도) | ✅ |
+| 과정 | `.harness/sessions/<user>/<date>/` — 대화 `NN-slug.md` + `NN-slug.sdd/` | ✅ |
+| 하네스 자체 | `.harness/` — `CHANGELOG.md`(버전) · `README.md`(지도) · `discipline.md`(깎는 규율) | ✅ |
 
 **세팅 원본은 `.claude/`에 둔다** — Claude Code가 거기서만 읽는다. `.harness/`로 옮기면 심볼릭/동기화 레이어가 생기고
 드리프트한다. 대신 각 세션 기록 헤더에 `하네스 vX.Y.Z · <git SHA>`를 찍어 그 턴이 어떤 하네스로 실행됐는지 남긴다.

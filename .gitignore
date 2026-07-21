@@ -14,3 +14,6 @@ wheels/
 
 # worktree (superpowers/Claude Code가 생성)
 .worktrees/
+
+# 도구 캐시 (각자 자체 .gitignore를 만들지만 명시해 둔다)
+.*_cache/

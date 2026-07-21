@@ -1,13 +1,15 @@
 # .harness — 개발 하네스 원장
 
-**세팅 원본은 여기 없다.** Claude Code가 `.claude/`에서만 읽기 때문이다.
-이 디렉토리는 "지금 하네스가 무엇으로 구성돼 있고, 각 턴이 어떤 하네스로 실행됐나"를 남긴다.
+**설정 파일 원본은 여기 없다** — Claude Code가 `.claude/`에서만 읽기 때문이다. 옮기면 조용히 안 돈다.
+여기 있는 것은 하네스의 **운영**이다: 어떤 구성으로 돌고 있고(README), 무엇이 왜 바뀌었고(CHANGELOG),
+어떻게 깎으며(discipline), 각 턴이 어떤 하네스로 실행됐나(sessions).
 
 | 파일 | 역할 |
 |---|---|
 | [CHANGELOG.md](CHANGELOG.md) | 버전 + 날짜. **첫 `## v` 줄이 현재 버전의 단일 출처** |
-| `<user>/<yyyy-mm-dd>/NN-slug.md` | 요청·응답 전문. 헤더에 `하네스 vX.Y.Z · <git SHA>` 스탬프 |
-| `<user>/<yyyy-mm-dd>/NN-slug.sdd/` | 그 턴의 SDD 산출물 — brief · report · review · progress |
+| [discipline.md](discipline.md) | 하네스를 어떻게 깎고 유지하는가 — 증상별 처방, 세 가지 테스트 |
+| `sessions/<user>/<yyyy-mm-dd>/NN-slug.md` | 요청·응답 전문. 헤더에 `하네스 vX.Y.Z · <git SHA>` 스탬프 |
+| `sessions/<user>/<yyyy-mm-dd>/NN-slug.sdd/` | 그 턴의 SDD 산출물 — brief · report · review · progress |
 | `.last-*` | 세션 포인터 (gitignore) |
 
 ## 하네스 구성요소 (원본 위치)
