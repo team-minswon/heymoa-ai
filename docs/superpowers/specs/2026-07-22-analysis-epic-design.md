@@ -1,10 +1,19 @@
 # 전사 분석 기능 설계
 
 **상태**: 승인됨 · 2026-07-22
-**계약**: [`../docs/contracts/heymoa-ai.openapi.yml`](../../../../docs/contracts/heymoa-ai.openapi.yml) — `POST /internal/v1/analyses`
+**이슈**: [APP-96](https://linear.app/minswon/issue/APP-96)
+**계약**: [`contracts/heymoa-ai.openapi.yml`](https://github.com/team-minswon/docs/blob/main/contracts/heymoa-ai.openapi.yml) — `POST /internal/v1/analyses`
 
 회의 전사 전체를 받아 개요·할 일·인사이트를 만들고 heymoa-server로 돌려준다.
 요청은 즉시 202로 끊고 결과는 callback으로 보낸다.
+
+> **계약은 `origin/main`에서 읽는다.** 로컬 `../docs`는 작업 브랜치에 있을 수 있다.
+> 이 설계도 한 번 낡은 브랜치의 스키마를 보고 쓰였다가 고쳤다 —
+> `git -C ../docs show origin/main:contracts/heymoa-ai.openapi.yml`
+
+**결과 3종은 전부 markdown 문자열이다.** 오브젝트 배열이 아니다(계약이 `840acee`에서 바뀌었다).
+server는 파싱 없이 그대로 저장하고 web이 markdown으로 렌더한다. 그래서 우리도 structured output을
+쓰지 않는다 — 모델이 뱉은 markdown이 그대로 payload다.
 
 ## 1. 실행 구조 — 큐를 port 뒤에 둔다
 
@@ -57,6 +66,9 @@ application/dto/          AnalysisJob                queue payload. snake_case, 
         ↓ use case가 변환
 domain/entities/          Transcript, AnalysisResult 순수 dataclass. 외부 의존 0
 ```
+
+`AnalysisResult`는 필드 셋이 전부 `str`이다 — `overview`, `action_items`, `insights`.
+없으면 빈 문자열이지 빈 배열이 아니다.
 
 **domain만 dataclass, application DTO는 pydantic.** queue payload는 직렬화가 요구사항이다.
 dataclass로 시작하면 워커 전환 때 직렬화 코드를 새로 짜게 된다. pydantic은 프레임워크가 아니라
@@ -187,17 +199,13 @@ Bedrock 캐싱은 Claude·Nova 계열만 지원한다.
 소비자 N개 × 분석당 3 동시 호출 = **동시 LLM 요청 3N개**다. 소비자 기본값을 2로 잡아
 6개에서 시작하고, provider rate limit을 보고 조정한다. 소비자 개수는 설정값이다.
 
-## 7. 이슈 분할
+## 7. 이슈
 
-기능 단위로 자르면 둘이다. 앞서 검토한 "골격(스텁) → 그래프" 분할은 구현 순서지 기능이 아니라서
-이슈가 아니라 PR 안의 커밋으로 간다.
+[APP-96](https://linear.app/minswon/issue/APP-96) 하나다. 기능 단위로 자르면 "전사를 요약한다"
+뿐이고, 멱등성도 그 기능이 안전하게 돌기 위한 조건이지 별개 기능이 아니다.
 
-| 이슈 | 상태 | 무엇 |
-|---|---|---|
-| 회의 전사에서 개요·할 일·인사이트를 자동으로 만든다 | `Todo` | 요청 접수 → 그래프 실행 → callback |
-| 같은 분석 요청이 여러 번 와도 한 번만 처리한다 | `Backlog` | 결과 보관 + 재발송 |
-
-본문 초안은 [부록](#부록--linear-이슈-본문-초안)에 있다.
+앞서 검토한 "골격(스텁) → 그래프 → 멱등성" 분할은 구현 순서지 이슈가 아니라서
+PR 안의 커밋으로 간다.
 
 ## 기각한 대안
 
@@ -208,117 +216,3 @@ Bedrock 캐싱은 Claude·Nova 계열만 지원한다.
   항목별 평가와 부분 재시도가 불가능해진다. prompt caching이 토큰 3배 문제를 대부분 지운다
 - **분석에도 checkpointer** — 저장할 상태가 없다
 - **`TextGenerator` 저수준 port** — application이 프롬프트를 알게 된다
-
----
-
-## 부록 — Linear 이슈 본문 초안
-
-형식은 [`../docs/pm/linear/README.md`](../../../../docs/pm/linear/README.md)의 최소 형식을 따른다.
-라벨은 `heymoa-ai` + `Feature`.
-
-### 이슈 1 (상위) — 회의 전사에서 개요·할 일·인사이트를 자동으로 만든다
-
-~~~markdown
-## 배경과 근거
-- 결정·문제: 회의가 끝나면 사람이 전사를 다시 읽어야 요점을 안다. 이걸 자동으로 만든다.
-- 관련 docs·계약: docs/contracts/heymoa-ai.openapi.yml (POST /internal/v1/analyses)
-- 설계: heymoa-agent/docs/superpowers/specs/2026-07-22-analysis-epic-design.md
-
-## 목표와 범위
-
-전사가 끝나면 heymoa-server가 우리에게 전문을 보낸다. 우리는 즉시 "접수했다"고 답하고,
-뒤에서 세 가지를 만들어 다 되면 server로 돌려준다.
-
-| 무엇 | 예 |
-|---|---|
-| 개요 | 이번 회의가 무엇에 대한 것이었는지 |
-| 할 일 | "민수가 배포 스크립트 수정" 같은 실행 항목 |
-| 인사이트 | 회의에서 드러난 문제나 결정 |
-
-분석은 최대 몇 분이 걸린다. 그래서 요청을 붙잡아두지 않고 바로 끊은 뒤,
-끝나면 다시 연락하는 방식이다.
-
-```mermaid
-sequenceDiagram
-    participant S as heymoa-server
-    participant A as heymoa-ai
-    participant L as LLM
-
-    S->>A: 전사 전체를 보낸다
-    A-->>S: 접수했다 (202)
-    Note over A: 요청은 여기서 끝난다
-
-    par 동시에 세 가지
-        A->>L: 개요를 뽑아줘
-        A->>L: 할 일을 뽑아줘
-        A->>L: 인사이트를 뽑아줘
-    end
-
-    A->>S: 결과 전달 (callback)
-```
-
-세 가지는 서로 상관없어서 동시에 만든다. 순서대로 하면 3배 오래 걸린다.
-하나가 일시적으로 실패하면 그것만 다시 시도하고, 그래도 안 되면 실패로 알린다.
-
-- 포함: 요청 접수와 검증 · 202 응답 · 분석 실행 · 결과 callback · 실패 callback
-- 제외: 같은 요청이 두 번 왔을 때의 처리 (하위 이슈) · 채팅 기능 · 결과 보관
-
-## 완료 조건
-- [ ] 전사를 보내면 202가 즉시 돌아온다 (분석을 기다리지 않는다)
-- [ ] 잠시 뒤 callback으로 개요·할 일·인사이트 세 가지가 도착한다
-- [ ] 세 가지가 동시에 만들어진다 (순차 대비 시간이 줄어드는 것이 확인된다)
-- [ ] LLM이 실패하면 실패 callback이 도착하고, 스트림이 조용히 멈추지 않는다
-- [ ] 계약(openapi)에 없는 필드가 요청·응답에 없다
-- [ ] uv run pytest / ruff / mypy / lint-imports 전부 통과
-
-## 실행 정보
-- 담당자: 이민형
-- 기한: 미정 — 프로젝트 목표일(2026-07-27) 확정 후 배정
-- 대상 repo: heymoa-agent
-
-## 구현·검증 근거
-- PR·commit: (구현 후 기록)
-```
-
-### 이슈 2 (하위) — 같은 분석 요청이 여러 번 와도 한 번만 처리한다
-
-~~~markdown
-## 배경과 근거
-- 결정·문제: heymoa-server는 응답이 늦으면 같은 분석을 다시 요청한다. 그대로 두면
-  같은 회의를 두 번 분석해 LLM 비용이 두 배로 나가고, 결과도 매번 달라진다.
-- 관련 docs·계약: docs/contracts/heymoa-ai.openapi.yml — "같은 analysisId 재요청 시
-  진행 중이든 완료됐든 동일하게 202를 반환한다. 이미 완료된 잡이면 callback을 재발송한다."
-- 상위 이슈: 회의 전사에서 개요·할 일·인사이트를 자동으로 만든다
-
-## 목표와 범위
-
-분석 요청에는 서버가 발급한 고유 번호가 붙어 있다. 같은 번호가 다시 오면
-새로 분석하지 않는다.
-
-```mermaid
-flowchart TD
-    R[같은 번호로 요청이 또 왔다] --> Q{전에 끝낸 적 있나}
-    Q -->|있다| S[보관된 결과를 다시 보낸다]
-    Q -->|없다| N[정상적으로 분석한다]
-```
-
-이게 없으면 서버의 재시도가 그대로 중복 분석이 된다. 서버 쪽 재시도를 막는 게 아니라,
-우리가 안전하게 받아내는 쪽이다.
-
-- 포함: 결과 보관 · 중복 요청 판별 · 완료된 요청의 결과 재발송
-- 제외: 보관 기간 정책 · 결과 조회 API (요청이 없다)
-
-## 완료 조건
-- [ ] 같은 번호로 두 번 요청해도 LLM 호출은 한 번만 일어난다
-- [ ] 두 번째 요청에도 202가 돌아오고, 보관된 결과가 callback으로 다시 간다
-- [ ] 다른 번호면 정상적으로 새 분석이 돈다
-- [ ] uv run pytest / ruff / mypy / lint-imports 전부 통과
-
-## 실행 정보
-- 담당자: 이민형
-- 기한: 미정
-- 대상 repo: heymoa-agent
-
-## 구현·검증 근거
-- PR·commit: (구현 후 기록)
-```
