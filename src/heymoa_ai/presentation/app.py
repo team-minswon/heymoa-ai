@@ -51,6 +51,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     settings = settings or Settings()
     # 레벨을 따로 세우는 이유 — `basicConfig`는 루트에 핸들러가 이미 있으면 아무것도 안 합니다.
     # pytest가 핸들러를 붙여둔 상태에서도 레벨은 적용돼야 합니다.
+    # 지금은 진입점이 `create_app` 하나뿐이라 이걸로 충분합니다. 채팅 agent 때문에
+    # 이 함수를 거치지 않는 워커나 CLI가 생기면, 그쪽엔 로그 설정이 없어서 이 방식이 깨집니다.
     logging.basicConfig(format=LOG_FORMAT)
     logging.getLogger().setLevel(settings.log_level)
 

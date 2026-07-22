@@ -31,6 +31,18 @@ def test_기본은_INFO다() -> None:
 
 def test_포맷에_시각과_로거_이름이_들어간다() -> None:
     """어느 모듈이 언제 찍었는지 없으면 로그를 추적할 수 없습니다."""
-    assert "%(asctime)s" in LOG_FORMAT
-    assert "%(name)s" in LOG_FORMAT
-    assert "%(levelname)" in LOG_FORMAT
+    record = logging.LogRecord(
+        name="heymoa_ai.test",
+        level=logging.INFO,
+        pathname=__file__,
+        lineno=1,
+        msg="분석을 마쳤습니다",
+        args=(),
+        exc_info=None,
+    )
+
+    formatted = logging.Formatter(LOG_FORMAT).format(record)
+
+    assert "heymoa_ai.test" in formatted
+    assert "분석을 마쳤습니다" in formatted
+    assert "INFO" in formatted

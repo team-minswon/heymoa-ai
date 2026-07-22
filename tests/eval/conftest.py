@@ -12,7 +12,16 @@ from heymoa_ai.infrastructure.analysis.graph import LangGraphAnalyzer
 from heymoa_ai.infrastructure.config import Settings
 from heymoa_ai.infrastructure.llm import build_chat_model
 
+from .cases import CASES
+
 Analyze = Callable[[Transcript], Awaitable[AnalysisResult]]
+
+_CASE_NAMES = {id(case.transcript): case.name for case in CASES}
+"""LangSmith에서 `eval-{이름}`으로 지난 실행을 다시 찾기 위한 조회표입니다.
+
+`id(transcript)`는 실행마다 바뀌므로 run_key로 쓰면 안 됩니다 — 케이스가 정한
+안정적인 이름으로 바꿔줍니다. 표에 없는 전사(직접 만든 것)는 `eval-unknown`이 됩니다.
+"""
 
 
 @pytest.fixture(scope="session")
@@ -32,7 +41,8 @@ def analyze(analyzer: LangGraphAnalyzer) -> Analyze:
     async def run(transcript: Transcript) -> AnalysisResult:
         key = id(transcript)
         if key not in cache:
-            cache[key] = await analyzer.analyze(transcript, run_key=f"eval-{id(transcript)}")
+            name = _CASE_NAMES.get(key, "unknown")
+            cache[key] = await analyzer.analyze(transcript, run_key=f"eval-{name}")
         return cache[key]
 
     return run

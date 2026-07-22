@@ -53,6 +53,11 @@ class RunAnalysis:
             raise
         # 어떤 이유로 실패했든 server는 결과를 기다립니다. 조용히 끝내면 안 됩니다.
         except Exception as exc:  # noqa: BLE001
+            logger.exception(
+                "분석이 실패했습니다: analysis_id=%s elapsed=%.1fs",
+                job.analysis_id,
+                time.perf_counter() - started,
+            )
             await self._notifier.failed(
                 job.callback_url, job.analysis_id, _error_code(exc), str(exc)
             )
