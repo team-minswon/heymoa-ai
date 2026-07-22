@@ -173,3 +173,21 @@ def test_계약_이름과_모델_이름이_짝을_이룬다() -> None:
     assert {s.model_name for s in TOOLS if s.credential is None} == set(_model_sees())
     # 모델이 지어낸 이름은 그대로 돌려줍니다 — 이벤트가 터지면 안 됩니다.
     assert contract_name("모르는도구") == "모르는도구"
+
+
+def test_모든_도구의_실제_이름이_선언과_같다() -> None:
+    """**여기가 어긋나면 쓰기 도구가 승인 없이 실행됩니다.**
+
+    승인 게이트는 tool_call의 `name`을 `WRITE_TOOLS`(=`ToolSpec.model_name`)와 대조합니다.
+    그런데 실제 이름을 정하는 건 `@tool("…")` 데코레이터라, 둘이 갈라지면 게이트가
+    조용히 통과합니다 — provider 규칙(`^[a-zA-Z0-9_-]+$`)은 지켜도 이름이 다르면 그렇습니다.
+
+    외부 도구까지 포함해 **전부** 봅니다. 자격을 다 주고 바인딩합니다.
+    """
+    credentials = {spec.credential: "t" for spec in TOOLS if spec.credential}
+    built = {tool.name for tool in tools_for(_deps(), credentials)}
+
+    assert built == {spec.model_name for spec in TOOLS}
+    assert WRITE_TOOLS <= built, "승인 게이트가 대조할 이름이 실제로 바인딩되지 않았습니다"
+    for name in built:
+        assert MODEL_NAME_PATTERN.match(name), f"provider가 거절하는 이름입니다: {name}"
