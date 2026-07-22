@@ -9,6 +9,9 @@ wheels/
 # Virtual environments
 .venv
 
+# 로컬 설정 (API 키가 들어간다)
+.env
+
 # harness 세션 포인터
 .harness/.last-*
 
