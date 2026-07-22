@@ -2,6 +2,7 @@ from typing import Any, Protocol, TypedDict
 
 import httpx
 import openai
+from langgraph.errors import NodeTimeoutError
 from langgraph.graph import END, START, StateGraph
 from langgraph.types import RetryPolicy
 
@@ -12,10 +13,12 @@ from heymoa_ai.infrastructure.llm import CachedPrompt
 
 __all__ = ["LangGraphAnalyzer"]
 
-TIMEOUTS = (TimeoutError, openai.APITimeoutError, httpx.TimeoutException)
-"""`openai.APITimeoutError`는 `TimeoutError` 하위가 아니다. 따로 적어야 잡힌다.
+TIMEOUTS = (TimeoutError, NodeTimeoutError, openai.APITimeoutError, httpx.TimeoutException)
+"""셋 다 `TimeoutError` 하위가 아니라서 하나씩 적어야 한다.
 
-`asyncio.TimeoutError`는 3.11부터 `TimeoutError`와 같은 것이라 노드 제한 시간은 첫 항목에 걸린다.
+`NodeTimeoutError`는 `add_node(timeout=...)`가 발동할 때, `APITimeoutError`는 provider
+클라이언트 타임아웃일 때 나온다. 빠뜨리면 타임아웃이 `LLM_PROVIDER_ERROR`로 나가고
+server가 재시도할 가치를 판단하지 못한다.
 """
 
 

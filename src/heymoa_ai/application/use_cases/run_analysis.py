@@ -1,6 +1,7 @@
 import asyncio
 
 from heymoa_ai.application.dto.analysis import AnalysisJob
+from heymoa_ai.application.errors import LLM_PROVIDER_ERROR, TIMEOUT
 from heymoa_ai.domain.errors import AnalysisTimeoutError
 from heymoa_ai.domain.ports.analysis import (
     AnalysisNotifier,
@@ -9,9 +10,6 @@ from heymoa_ai.domain.ports.analysis import (
 )
 
 __all__ = ["RunAnalysis"]
-
-LLM_PROVIDER_ERROR = "LLM_PROVIDER_ERROR"
-TIMEOUT = "TIMEOUT"
 
 
 def _error_code(exc: BaseException) -> str:

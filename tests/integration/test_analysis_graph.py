@@ -9,6 +9,7 @@ import pytest
 
 from heymoa_ai.domain.entities.analysis import Transcript, TranscriptSegment
 from heymoa_ai.domain.errors import AnalysisFailedError, AnalysisTimeoutError
+from heymoa_ai.infrastructure.analysis import graph
 from heymoa_ai.infrastructure.analysis.graph import LangGraphAnalyzer
 
 TRANSCRIPT = Transcript(
@@ -111,7 +112,26 @@ async def test_provider_타임아웃은_AnalysisTimeoutError으로_올라온다(
         await LangGraphAnalyzer(TimingOut()).analyze(TRANSCRIPT)
 
 
-async def test_노드_제한_시간도_AnalysisTimeoutError이다() -> None:
+async def test_노드_제한_시간이_실제로_발동해도_AnalysisTimeoutError다(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """LangGraph는 NodeTimeoutError를 던진다. 그것도 TimeoutError 하위가 아니다.
+
+    모델이 TimeoutError를 직접 던지게 하면 이 경로를 지나지 않아서 못 잡는다.
+    """
+
+    class Slow(FakeModel):
+        async def ainvoke(self, prompt: Any, /, *args: Any, **kwargs: Any) -> Any:
+            await asyncio.sleep(5)
+            return await super().ainvoke(prompt)
+
+    monkeypatch.setattr(graph, "NODE_TIMEOUT", 0.05)
+
+    with pytest.raises(AnalysisTimeoutError):
+        await LangGraphAnalyzer(Slow()).analyze(TRANSCRIPT)
+
+
+async def test_asyncio_타임아웃도_AnalysisTimeoutError다() -> None:
     class TimingOut(FakeModel):
         async def ainvoke(self, prompt: Any, /, *args: Any, **kwargs: Any) -> Any:
             raise TimeoutError("180s")

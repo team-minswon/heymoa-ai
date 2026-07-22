@@ -1,12 +1,8 @@
 """callback 발송.
 
-여기서 실패해도 server 워치독이 10분 뒤 재요청해서 결국 복구된다(APP-73).
-짧은 재시도를 두는 건 그 10분을 안 기다리려는 것뿐이다 — 길게 물고 있으면
-소비자 하나가 그동안 막힌다.
+재시도하지 않는다 — server 워치독이 타임아웃을 보고 재요청하면 멱등성 캐시가
+결과를 다시 보낸다. 여기 재시도를 두면 같은 일을 두 곳에서 한다.
 """
-
-import asyncio
-import logging
 
 import httpx
 
@@ -18,11 +14,6 @@ from heymoa_ai.infrastructure.heymoa_server.schemas import (
 )
 
 __all__ = ["HttpNotifier"]
-
-logger = logging.getLogger(__name__)
-
-MAX_ATTEMPTS = 3
-BACKOFF_SECONDS = (0.5, 1.0)
 
 
 class HttpNotifier:
@@ -39,23 +30,5 @@ class HttpNotifier:
         await self._post(callback_url, payload)
 
     async def _post(self, url: str, payload: SucceededCallback | FailedCallback) -> None:
-        body = payload.model_dump()
-        for attempt in range(MAX_ATTEMPTS):
-            try:
-                response = await self._client.post(url, json=body)
-                response.raise_for_status()
-                return
-            except (httpx.HTTPStatusError, httpx.TransportError) as exc:
-                # 4xx는 payload가 틀린 것이다. 같은 걸 또 보내봐야 같은 답이 온다.
-                if isinstance(exc, httpx.HTTPStatusError) and exc.response.status_code < 500:
-                    raise
-                if attempt == MAX_ATTEMPTS - 1:
-                    raise
-                logger.warning(
-                    "callback 재시도 %d/%d: analysis_id=%s, %s",
-                    attempt + 1,
-                    MAX_ATTEMPTS,
-                    payload.analysisId,
-                    exc,
-                )
-                await asyncio.sleep(BACKOFF_SECONDS[attempt])
+        response = await self._client.post(url, json=payload.model_dump())
+        response.raise_for_status()

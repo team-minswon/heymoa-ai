@@ -8,6 +8,7 @@ from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
+from fastapi.exceptions import RequestValidationError
 
 from heymoa_ai.infrastructure.analysis.graph import LangGraphAnalyzer
 from heymoa_ai.infrastructure.config import Settings
@@ -16,7 +17,7 @@ from heymoa_ai.infrastructure.llm import build_chat_model
 from heymoa_ai.infrastructure.store.analysis_result import PgResultStore
 from heymoa_ai.presentation.api import analyses, health
 from heymoa_ai.presentation.di import build_analysis_queue, build_http_client
-from heymoa_ai.presentation.errors import install_error_handlers
+from heymoa_ai.presentation.errors import hide_default_422, validation_error_handler
 
 
 @asynccontextmanager
@@ -49,10 +50,11 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         description="heymoa-server → heymoa-ai 내부 API. 브라우저·외부 트래픽은 도달하지 않는다.",
         lifespan=lifespan,
     )
+    app.add_exception_handler(RequestValidationError, validation_error_handler)
     app.state.settings = settings or Settings()
     app.state.analyzer_override = None
     app.state.transport_override = None
-    install_error_handlers(app)
+    hide_default_422(app)
     app.include_router(health.router)
     app.include_router(analyses.router)
     return app
