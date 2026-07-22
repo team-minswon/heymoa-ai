@@ -27,7 +27,7 @@ classDiagram
 
     class TranscriptAnalyzer {
         <<Protocol>>
-        +analyze(Transcript) AnalysisResult
+        +analyze(Transcript, run_key) AnalysisResult
     }
     class AnalysisResultStore {
         <<Protocol>>
@@ -90,7 +90,7 @@ sequenceDiagram
     Q->>U: 소비자가 꺼내서 호출
     U->>St: get(analysis_id)
     St-->>U: None
-    U->>G: analyze(Transcript)
+    U->>G: analyze(Transcript, run_key)
     G-->>U: AnalysisResult
     U->>St: save(analysis_id, result)
     U->>N: succeeded(...)
@@ -101,9 +101,9 @@ sequenceDiagram
 
 ```mermaid
 flowchart LR
-    T[transcript] --> O[overview]
-    T --> A[action_items]
-    T --> I[insights]
+    T[transcript] --> O[generate-overview]
+    T --> A[generate-action-items]
+    T --> I[generate-insights]
     O --> R[AnalysisResult]
     A --> R
     I --> R
@@ -111,6 +111,10 @@ flowchart LR
 
 `START`에서 세 노드로 각각 이어서 같은 super-step에 들어간다. 체인으로 이으면 순차가 된다.
 노드마다 `RetryPolicy(max_attempts=3)`와 180초 타임아웃이 붙는다.
+
+노드 이름은 상태 키(`overview`)와 다르다. 관측 도구에서 무엇을 하는 단계인지 읽히도록
+동사를 앞에 뒀다. 그래프 출력도 상태 전체가 아니라 결과 3종만 돌려준다(`output_schema`) —
+안 그러면 전사가 trace 출력에 한 번 더 실린다.
 
 전사 본문이 프롬프트 앞, 항목별 지시가 뒤에 온다. 그래야 세 호출이 캐시 접두를 공유한다.
 
