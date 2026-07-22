@@ -4,6 +4,7 @@
 인증도 없습니다. 서비스 간 인증은 이번 범위에서 빠졌습니다(상위 스펙 §2).
 """
 
+import logging
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
@@ -15,9 +16,13 @@ from heymoa_ai.infrastructure.config import Settings
 from heymoa_ai.infrastructure.db import create_engine, create_session_factory
 from heymoa_ai.infrastructure.llm import build_chat_model
 from heymoa_ai.infrastructure.store.analysis_result import PgResultStore
+from heymoa_ai.infrastructure.tracing import build_tracing_callbacks, flush_tracing
 from heymoa_ai.presentation.api import analyses, health
 from heymoa_ai.presentation.di import build_analysis_queue, build_http_client
 from heymoa_ai.presentation.errors import hide_default_422, validation_error_handler
+
+LOG_FORMAT = "%(asctime)s %(levelname)-7s %(name)s  %(message)s"
+"""사람이 읽는 형식입니다. 로그 수집기가 없어서 JSON으로 가면 읽기만 나빠집니다."""
 
 
 @asynccontextmanager
@@ -30,7 +35,10 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
 
     client = build_http_client(settings, app.state.transport_override)
     app.state.http_client = client
-    analyzer = app.state.analyzer_override or LangGraphAnalyzer(build_chat_model(settings))
+    callbacks = build_tracing_callbacks(settings)
+    analyzer = app.state.analyzer_override or LangGraphAnalyzer(
+        build_chat_model(settings), callbacks
+    )
     store = PgResultStore(app.state.session_factory)
     queue = build_analysis_queue(settings, analyzer, client, store)
     app.state.queue = queue
@@ -41,9 +49,18 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         await queue.stop()
         await client.aclose()
         await engine.dispose()
+        flush_tracing()  # 컨테이너가 내려갈 때 안 보낸 trace가 남습니다.
 
 
 def create_app(settings: Settings | None = None) -> FastAPI:
+    settings = settings or Settings()
+    # 레벨을 따로 세우는 이유 — `basicConfig`는 루트에 핸들러가 이미 있으면 아무것도 안 합니다.
+    # pytest가 핸들러를 붙여둔 상태에서도 레벨은 적용돼야 합니다.
+    # 지금은 진입점이 `create_app` 하나뿐이라 이걸로 충분합니다. 채팅 agent 때문에
+    # 이 함수를 거치지 않는 워커나 CLI가 생기면, 그쪽엔 로그 설정이 없어서 이 방식이 깨집니다.
+    logging.basicConfig(format=LOG_FORMAT)
+    logging.getLogger().setLevel(settings.log_level)
+
     app = FastAPI(
         title="Heymoa AI Internal API",
         version="1.0.0",
@@ -51,7 +68,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         lifespan=lifespan,
     )
     app.add_exception_handler(RequestValidationError, validation_error_handler)
-    app.state.settings = settings or Settings()
+    app.state.settings = settings
     app.state.analyzer_override = None
     app.state.transport_override = None
     hide_default_422(app)

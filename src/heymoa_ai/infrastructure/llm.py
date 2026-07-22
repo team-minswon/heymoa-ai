@@ -37,5 +37,8 @@ def build_chat_model(settings: Settings) -> ChatOpenAI:
         # 기본 엔드포인트로 못 돌아가고 빈 주소로 붙으려 합니다.
         base_url=settings.llm_base_url or None,
         api_key=settings.openai_api_key.get_secret_value() or fallback_key,  # type: ignore[arg-type]
+        # 지금은 스트리밍을 안 쓰지만 채팅 agent는 SSE로 흘려보냅니다. OpenAI는 스트리밍일 때
+        # 토큰 사용량을 기본으로 안 주고, 그러면 관측 도구에서 토큰이 조용히 사라집니다.
+        stream_usage=True,
         timeout=120,
     )

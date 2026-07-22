@@ -6,7 +6,7 @@ __all__ = ["AnalysisNotifier", "AnalysisResultStore", "TranscriptAnalyzer"]
 
 
 class TranscriptAnalyzer(Protocol):
-    async def analyze(self, transcript: Transcript) -> AnalysisResult: ...
+    async def analyze(self, transcript: Transcript, *, run_key: str) -> AnalysisResult: ...
 
 
 class AnalysisResultStore(Protocol):

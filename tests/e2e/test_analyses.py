@@ -31,7 +31,7 @@ class StubAnalyzer:
     def __init__(self) -> None:
         self.called = asyncio.Event()
 
-    async def analyze(self, transcript: object) -> AnalysisResult:
+    async def analyze(self, transcript: object, *, run_key: str) -> AnalysisResult:
         self.called.set()
         return RESULT
 

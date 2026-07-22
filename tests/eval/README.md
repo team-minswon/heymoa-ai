@@ -12,6 +12,13 @@
 uv run pytest -m eval
 ```
 
+Langfuse 환경은 실사용과 분리한다. 안 나누면 평가 실행이 실사용 trace에 섞여서
+나중에 못 가른다.
+
+```bash
+LANGFUSE_ENVIRONMENT=eval uv run pytest -m eval
+```
+
 ## 골든 데이터셋
 
 `data/*.json` 한 파일이 회의 하나다. 전부 **합성**이다 — 실제 녹취를 넣지 마라.

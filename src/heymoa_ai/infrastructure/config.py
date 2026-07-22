@@ -2,7 +2,7 @@
 
 from typing import Literal
 
-from pydantic import Field, SecretStr
+from pydantic import Field, SecretStr, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 DEFAULT_DATABASE_URL = "postgresql+psycopg://heymoa:heymoa@localhost:5432/heymoa_ai"
@@ -20,6 +20,21 @@ class Settings(BaseSettings):
     database_url: str = DEFAULT_DATABASE_URL
     db_echo: bool = False
 
+    log_level: str = "INFO"
+    """루트 로거 레벨입니다. uvicorn 로거는 `propagate: false`라 자기 레벨을 따로 씁니다.
+
+    `LOG_LEVEL=debug`처럼 소문자로 줘도 받습니다 — 환경변수를 소문자로 쓰는 관행이 흔한데,
+    그대로 넘기면 `setLevel`이 `Unknown level`로 터져서 **로그 수준을 바꾸려다 기동이 죽습니다.**
+    """
+
+    @field_validator("log_level")
+    @classmethod
+    def _normalize_level(cls, value: str) -> str:
+        level = value.strip().upper()
+        if level not in ("CRITICAL", "ERROR", "WARNING", "INFO", "DEBUG", "NOTSET"):
+            raise ValueError(f"로그 레벨이 아니다: {value!r}")
+        return level
+
     llm_provider: Literal["openai", "vllm", "bedrock"] = "openai"
     llm_model: str = "gpt-5"
     llm_base_url: str | None = None
@@ -28,6 +43,15 @@ class Settings(BaseSettings):
     """`SecretStr`인 이유 — 평문 `str`이면 `Settings`를 찍는 순간 키가 그대로 나옵니다.
 
     로그 한 줄, 예외 메시지 하나로 새기에 충분합니다. 값을 쓸 땐 `.get_secret_value()`.
+    """
+
+    langfuse_public_key: SecretStr = SecretStr("")
+    """비어 있으면 트레이싱을 아예 붙이지 않습니다 — 키가 곧 스위치라 별도 on/off 플래그가 없습니다."""
+    langfuse_secret_key: SecretStr = SecretStr("")
+    langfuse_base_url: str = "https://cloud.langfuse.com"
+    langfuse_environment: str = "development"
+    """`Settings`를 거치는 이유 — `Settings`는 `.env`를 읽어도 `os.environ`에는 넣지 않는데,
+    Langfuse SDK는 `os.environ`만 봅니다. 그래서 값을 읽어 클라이언트 생성자에 직접 넘깁니다.
     """
 
     analysis_workers: int = Field(default=2, ge=1)

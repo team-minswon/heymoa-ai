@@ -39,6 +39,14 @@ RETRY = RetryPolicy(max_attempts=3, backoff_factor=2.0, jitter=True)
 
 NODE_TIMEOUT = 180.0
 
+FEATURE = "analysis"
+"""Langfuse 프로젝트 하나에 분석과 채팅이 같이 쌓입니다. 이 값으로 갈라 봅니다."""
+
+RUN_NAME = "analyze-transcript"
+"""Langfuse 이름 규칙 — 동사가 앞에 오고, 실행마다 바뀌는 값은 넣지 않습니다.
+`analyze-transcript-01JABC`처럼 매번 달라지는 값을 넣으면 이름으로 필터가 안 됩니다.
+그런 값(`run_key` 등)은 `metadata`로 보냅니다."""
+
 
 class ChatModel(Protocol):
     """LangChain 쪽 시그니처가 넓어서 positional-only + kwargs로 열어야 `ChatOpenAI`가 맞습니다."""
@@ -53,14 +61,36 @@ class _State(TypedDict, total=False):
     insights: str
 
 
+class _Output(TypedDict, total=False):
+    """그래프가 돌려주는 것. **전사를 뺀 이유가 있습니다.**
+
+    `_State`를 그대로 출력으로 쓰면 최종 상태에 전사가 남아 있어서, 관측 도구의
+    trace 출력에 입력이 통째로 한 번 더 실립니다. 회의 녹취가 두 배로 나가고
+    "한눈에 결과를 본다"는 목적도 깨집니다.
+    """
+
+    overview: str
+    action_items: str
+    insights: str
+
+
 class LangGraphAnalyzer:
-    def __init__(self, model: ChatModel) -> None:
+    def __init__(self, model: ChatModel, callbacks: list[Any] | None = None) -> None:
         self._model = model
+        self._callbacks = callbacks or []
         self._graph = self._build()
 
-    async def analyze(self, transcript: Transcript) -> AnalysisResult:
+    async def analyze(self, transcript: Transcript, *, run_key: str) -> AnalysisResult:
+        """`run_key`는 로그와 trace를 잇는 열쇠입니다. 없으면 trace가 익명 실행 더미가 됩니다."""
+        config = {
+            "run_name": RUN_NAME,
+            "metadata": {"feature": FEATURE, "run_key": run_key, "langfuse_tags": [FEATURE]},
+            "callbacks": self._callbacks,
+        }
         try:
-            final = await self._graph.ainvoke({"transcript": transcript.to_markdown()})
+            final = await self._graph.ainvoke(
+                {"transcript": transcript.to_markdown()}, config=config
+            )
         except Exception as exc:
             failure = AnalysisTimeoutError if _is_timeout(exc) else AnalysisFailedError
             raise failure(str(exc)) from exc
@@ -71,14 +101,15 @@ class LangGraphAnalyzer:
         )
 
     def _build(self) -> Any:
-        graph = StateGraph(_State)
+        graph = StateGraph(_State, output_schema=_Output)
         for section in SECTIONS:
-            graph.add_node(
-                section.key, self._make_node(section), retry_policy=RETRY, timeout=NODE_TIMEOUT
-            )
+            # 노드 이름은 상태 키와 다릅니다. trace에서 무엇을 하는 단계인지 읽히게
+            # 동사를 앞에 둡니다 — 상태 키(`overview`)를 그대로 쓰면 명사가 됩니다.
+            name = f"generate-{section.key.replace('_', '-')}"
+            graph.add_node(name, self._make_node(section), retry_policy=RETRY, timeout=NODE_TIMEOUT)
             # START에서 각각 이어야 동시에 돕니다. 체인으로 이으면 순차가 됩니다.
-            graph.add_edge(START, section.key)
-            graph.add_edge(section.key, END)
+            graph.add_edge(START, name)
+            graph.add_edge(name, END)
         return graph.compile()
 
     def _make_node(self, section: Section) -> Any:

@@ -1,5 +1,7 @@
 """분석 use case. port가 전부 스텁이라 DB·HTTP·LLM 없이 돕니다."""
 
+import logging
+
 import pytest
 
 from heymoa_ai.application.dto.analysis import AnalysisJob, JobSegment
@@ -35,7 +37,7 @@ class StubAnalyzer:
         self.error = error
         self.calls: list[Transcript] = []
 
-    async def analyze(self, transcript: Transcript) -> AnalysisResult:
+    async def analyze(self, transcript: Transcript, *, run_key: str) -> AnalysisResult:
         self.calls.append(transcript)
         if self.error:
             raise self.error
@@ -166,3 +168,49 @@ async def test_전사는_화자와_함께_markdown으로_넘어간다() -> None:
     await RunAnalysis(analyzer, store, notifier)(make_job())
 
     assert "민수: 배포 스크립트 고치자" in analyzer.calls[0].to_markdown()
+
+
+async def test_완료_로그에_소요_시간과_결과_길이가_남는다(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """소요가 없으면 큐가 밀리는지 분석이 느린지 구분할 수 없습니다."""
+    analyzer, store, notifier = StubAnalyzer(), StubStore(), StubNotifier()
+
+    with caplog.at_level(logging.INFO):
+        await RunAnalysis(analyzer, store, notifier)(make_job())
+
+    done = [r for r in caplog.records if "마쳤습니다" in r.getMessage()]
+    assert len(done) == 1
+    message = done[0].getMessage()
+    assert "01JABCDEFGHIJ" in message
+    assert "elapsed=" in message
+
+
+async def test_분석이_실패하면_스택트레이스와_함께_로그가_남는다(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """실패 callback만 나가고 로그가 없으면 LLM이 죽어도 흔적이 안 남습니다."""
+    analyzer = StubAnalyzer(error=RuntimeError("provider down"))
+    store, notifier = StubStore(), StubNotifier()
+
+    with caplog.at_level(logging.INFO):
+        await RunAnalysis(analyzer, store, notifier)(make_job())
+
+    failed = [r for r in caplog.records if "실패했습니다" in r.getMessage()]
+    assert len(failed) == 1
+    assert "01JABCDEFGHIJ" in failed[0].getMessage()
+    assert "elapsed=" in failed[0].getMessage()
+    assert failed[0].exc_info is not None
+
+
+async def test_보관된_결과를_다시_보낼_때도_로그가_남는다(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """LLM을 왜 안 돌렸는지가 로그에 없으면 분석이 멈춘 것처럼 보입니다."""
+    analyzer, notifier = StubAnalyzer(), StubNotifier()
+    store = StubStore(cached=RESULT)
+
+    with caplog.at_level(logging.INFO):
+        await RunAnalysis(analyzer, store, notifier)(make_job())
+
+    assert any("보관된 결과" in r.getMessage() for r in caplog.records)
