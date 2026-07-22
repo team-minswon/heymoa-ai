@@ -135,6 +135,16 @@ def test_analysisId가_컬럼보다_길면_400이다(client: TestClient) -> None
     assert response.status_code == 400
 
 
+@pytest.mark.parametrize("url", ["/internal/v1/callbacks/analyses/01J", "ftp://server/cb", ""])
+def test_callbackUrl이_http_절대주소가_아니면_400이다(url: str, client: TestClient) -> None:
+    """분석을 다 끝낸 뒤 발송에서 터지면 server는 성공도 실패도 못 받습니다."""
+    payload = {**PAYLOAD, "callbackUrl": url}
+    with client:
+        response = client.post("/internal/v1/analyses", json=payload)
+
+    assert response.status_code == 400
+
+
 def test_openapi에_422가_없다(client: TestClient) -> None:
     """FastAPI가 자동으로 넣지만 실제로는 400만 나갑니다. 문서가 거짓말을 하면 안 됩니다."""
     schema = client.app.openapi()  # type: ignore[attr-defined]

@@ -1,6 +1,7 @@
 """server → 우리 요청의 wire 포맷. analysisId·noteId는 13자 TSID 문자열입니다."""
 
 from typing import Literal
+from urllib.parse import urlparse
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
@@ -64,6 +65,18 @@ class CreateAnalysisRequest(_Wire):
         min_length=1, description="전사 세그먼트 전체 (시간순). 비어 있으면 분석할 게 없습니다"
     )
 
+    @field_validator("callbackUrl")
+    @classmethod
+    def _require_http_url(cls, value: str) -> str:
+        """여기서 안 막으면 202를 주고 분석까지 끝낸 뒤 발송에서 터집니다.
+
+        그 예외는 소비자가 로그로만 남기므로 server는 성공도 실패도 못 받습니다.
+        """
+        parsed = urlparse(value)
+        if parsed.scheme not in ("http", "https") or not parsed.netloc:
+            raise ValueError(f"http(s) 절대 URL이 아니다: {value!r}")
+        return value
+
     def to_job(self) -> AnalysisJob:
         return AnalysisJob(
             analysis_id=self.analysisId,
@@ -71,9 +84,11 @@ class CreateAnalysisRequest(_Wire):
             callback_url=self.callbackUrl,
             language=self.language,
             participants=tuple(self.participants),
+            # 순서가 어긋난 전사를 그대로 넘기면 LLM이 뒤섞인 대화를 읽습니다. 거절하지 않고
+            # 정렬하는 이유는 화자가 겹치는 구간에서 순서가 흔들리는 게 정상이기 때문입니다.
             segments=tuple(
                 JobSegment(text=s.text, start_ms=s.startMs, end_ms=s.endMs, speaker=s.speaker)
-                for s in self.segments
+                for s in sorted(self.segments, key=lambda s: (s.startMs, s.endMs))
             ),
         )
 
