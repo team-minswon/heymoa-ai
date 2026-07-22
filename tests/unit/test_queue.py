@@ -1,0 +1,81 @@
+"""큐가 접수와 실행을 분리하는가. 여기서 실패해도 접수는 계속돼야 한다."""
+
+import asyncio
+
+from heymoa_ai.application.dto.analysis import AnalysisJob, JobSegment
+from heymoa_ai.infrastructure.queue import InProcessQueue
+
+
+def make_job(analysis_id: str) -> AnalysisJob:
+    return AnalysisJob(
+        analysis_id=analysis_id,
+        note_id="01JNOTE000001",
+        callback_url="http://server/cb",
+        segments=(JobSegment(text="안녕", start_ms=0, end_ms=100),),
+    )
+
+
+async def test_넣은_잡이_핸들러로_간다() -> None:
+    done = asyncio.Event()
+    seen: list[str] = []
+
+    async def handler(job: AnalysisJob) -> None:
+        seen.append(job.analysis_id)
+        done.set()
+
+    queue = InProcessQueue(handler, workers=1)
+    await queue.start()
+    await queue.enqueue(make_job("01JAAAAAAAAAA"))
+    await asyncio.wait_for(done.wait(), timeout=2)
+    await queue.stop()
+
+    assert seen == ["01JAAAAAAAAAA"]
+
+
+async def test_enqueue는_핸들러를_기다리지_않는다() -> None:
+    release = asyncio.Event()
+
+    async def handler(job: AnalysisJob) -> None:
+        await release.wait()
+
+    queue = InProcessQueue(handler, workers=1)
+    await queue.start()
+    await asyncio.wait_for(queue.enqueue(make_job("01JAAAAAAAAAA")), timeout=0.5)
+    release.set()
+    await queue.stop()
+
+
+async def test_핸들러가_터져도_소비자가_죽지_않는다() -> None:
+    seen: list[str] = []
+    second = asyncio.Event()
+
+    async def handler(job: AnalysisJob) -> None:
+        seen.append(job.analysis_id)
+        if job.analysis_id == "01JAAAAAAAAAA":
+            raise RuntimeError("boom")
+        second.set()
+
+    queue = InProcessQueue(handler, workers=1)
+    await queue.start()
+    await queue.enqueue(make_job("01JAAAAAAAAAA"))
+    await queue.enqueue(make_job("01JBBBBBBBBBB"))
+    await asyncio.wait_for(second.wait(), timeout=2)
+    await queue.stop()
+
+    assert seen == ["01JAAAAAAAAAA", "01JBBBBBBBBBB"]
+
+
+async def test_stop은_남은_잡을_처리하고_끝낸다() -> None:
+    seen: list[str] = []
+
+    async def handler(job: AnalysisJob) -> None:
+        await asyncio.sleep(0.05)
+        seen.append(job.analysis_id)
+
+    queue = InProcessQueue(handler, workers=2)
+    await queue.start()
+    for i in range(4):
+        await queue.enqueue(make_job(f"01JAAAAAAAAA{i}"))
+    await queue.stop()
+
+    assert len(seen) == 4
