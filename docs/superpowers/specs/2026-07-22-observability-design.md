@@ -70,7 +70,7 @@ agent가 커질 때마다 로그 코드를 심어야 하고 그렇게 심은 텍
 |---|---|---|
 | 라우터 | 접수 — `analysis_id`, 세그먼트 수 | INFO |
 | `RunAnalysis` 진입 | 분석 시작 | INFO |
-| `RunAnalysis` 종료 | 소요 시간, 결과 3종의 길이 | INFO |
+| `RunAnalysis` 종료 | 소요 시간(초), 결과 3종의 문자 수 | INFO |
 | `RunAnalysis` 캐시 적중 | 재분석을 건너뜀 | INFO |
 
 접수와 시작을 따로 남기는 이유는 **그 사이가 큐 대기 시간**이기 때문이다. 한 줄로 합치면
@@ -103,8 +103,12 @@ def run_config(*, feature: str, key: str) -> RunnableConfig:
     return {"metadata": {"feature": feature, "run_key": key}}
 ```
 
-분석은 `feature="analysis", key=analysis_id`, 채팅은 `feature="chat", key=chat_id`로 부른다.
+부르는 곳은 `LangGraphAnalyzer.analyze`이고, 만든 config를 `graph.ainvoke(state, config=...)`에
+넘긴다. 분석은 `feature="analysis", key=analysis_id`, 채팅은 `feature="chat", key=chat_id`다.
 **로그의 키로 trace를 찾는 동선이 양쪽 다 같아진다.**
+
+`analyze`가 `analysis_id`를 받으려면 시그니처가 바뀐다. 지금은 `Transcript`만 받는다 —
+port(`TranscriptAnalyzer`)에 인자를 하나 더하는 것까지가 이 이슈 범위다.
 
 채팅에는 checkpointer가 붙어 `thread_id`가 추가로 필요하다. LangGraph가 `thread_id`를
 LangSmith에 어떻게 싣는지는 **그때 context7으로 확인한다** — 기억으로 답하면 틀릴 자리다.
