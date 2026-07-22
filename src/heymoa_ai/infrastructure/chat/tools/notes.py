@@ -10,7 +10,14 @@ from langchain_core.tools import BaseTool
 from heymoa_ai.infrastructure.chat.runtime import ChatContext
 from heymoa_ai.infrastructure.chat.tools.types import ChatDeps
 
-__all__ = ["build_notes_list", "build_notes_read"]
+__all__ = ["MAX_TRANSCRIPT_CHARS", "build_notes_list", "build_notes_read"]
+
+MAX_TRANSCRIPT_CHARS = 8000
+"""도구 결과는 `ToolMessage`로 **checkpoint에 영속화됩니다.**
+
+도구 루프를 쓰는 이상 피할 수 없어서, 대신 크기를 막습니다. 안 막으면 긴 회의 하나를
+읽는 것만으로 그 chat의 모든 후속 턴 프롬프트가 영원히 커집니다.
+"""
 
 
 def build_notes_list(deps: ChatDeps) -> BaseTool:
@@ -48,6 +55,12 @@ def build_notes_read(deps: ChatDeps) -> BaseTool:
             return "그 노트는 이 워크스페이스에 없습니다."
         note = await deps.context_client.note_context(note_id)
         transcript = "\n".join(line.text for line in note.transcript) or "(전사가 아직 없습니다)"
+        if len(transcript) > MAX_TRANSCRIPT_CHARS:
+            transcript = (
+                transcript[:MAX_TRANSCRIPT_CHARS]
+                + "\n\n(전사가 길어 앞부분만 실었습니다. 뒤쪽이 필요하면 "
+                "`transcripts.search`로 찾으세요)"
+            )
         summary = (
             f"요약: {note.analysis.overview}\n액션아이템: {note.analysis.actionItems}"
             if note.analysis

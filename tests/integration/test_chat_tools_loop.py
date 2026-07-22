@@ -365,3 +365,35 @@ async def test_note_profile은_도구를_불러도_실행되지_않는다(seeded
     assert model.bound == [], "note profile인데 도구가 바인딩됐습니다"
     tool_output = "".join(str(m.content) for m in model.prompts[1])
     assert "not a valid tool" in tool_output.lower(), "안 붙인 도구가 실행됐습니다"
+
+
+async def test_긴_전사를_읽어도_프롬프트가_무한히_안_커진다(seeded: str) -> None:
+    """**도구 결과는 checkpoint에 영속화됩니다.** 도구 루프를 쓰는 이상 피할 수 없어서,
+    대신 크기를 막습니다. 안 막으면 긴 회의 하나를 읽는 것만으로 그 chat의 모든 후속 턴
+    프롬프트가 영원히 커집니다."""
+    from heymoa_ai.infrastructure.chat.tools.notes import MAX_TRANSCRIPT_CHARS
+
+    long_line = "아주 긴 발화입니다 " * 2000
+    server = _Server()
+    server_long = server.__call__
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        response = server_long(request)
+        if "/workspaces/" in request.url.path:
+            return response
+        body = response.json()
+        body["data"]["transcript"] = [{"text": long_line, "startMs": 0}]
+        return httpx.Response(200, json=body)
+
+    model = _reading_model(OUR_NOTE)
+    app = _app(seeded, server, model)
+    app.state.server_transport_override = httpx.MockTransport(handler)
+
+    async with app.router.lifespan_context(app):
+        await _send(app, f"{OUR_NOTE} 요약해 주세요")
+
+    tool_output = next(
+        str(m.content) for m in model.prompts[1] if type(m).__name__ == "ToolMessage"
+    )
+    assert len(tool_output) < MAX_TRANSCRIPT_CHARS + 500
+    assert "앞부분만" in tool_output
