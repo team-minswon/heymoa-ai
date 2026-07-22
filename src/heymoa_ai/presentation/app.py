@@ -4,6 +4,7 @@
 인증도 없습니다. 서비스 간 인증은 이번 범위에서 빠졌습니다(상위 스펙 §2).
 """
 
+import logging
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
@@ -18,6 +19,9 @@ from heymoa_ai.infrastructure.store.analysis_result import PgResultStore
 from heymoa_ai.presentation.api import analyses, health
 from heymoa_ai.presentation.di import build_analysis_queue, build_http_client
 from heymoa_ai.presentation.errors import hide_default_422, validation_error_handler
+
+LOG_FORMAT = "%(asctime)s %(levelname)-7s %(name)s  %(message)s"
+"""사람이 읽는 형식입니다. 로그 수집기가 없어서 JSON으로 가면 읽기만 나빠집니다."""
 
 
 @asynccontextmanager
@@ -44,6 +48,12 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
 
 
 def create_app(settings: Settings | None = None) -> FastAPI:
+    settings = settings or Settings()
+    # 레벨을 따로 세우는 이유 — `basicConfig`는 루트에 핸들러가 이미 있으면 아무것도 안 합니다.
+    # pytest가 핸들러를 붙여둔 상태에서도 레벨은 적용돼야 합니다.
+    logging.basicConfig(format=LOG_FORMAT)
+    logging.getLogger().setLevel(settings.log_level)
+
     app = FastAPI(
         title="Heymoa AI Internal API",
         version="1.0.0",
@@ -51,7 +61,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         lifespan=lifespan,
     )
     app.add_exception_handler(RequestValidationError, validation_error_handler)
-    app.state.settings = settings or Settings()
+    app.state.settings = settings
     app.state.analyzer_override = None
     app.state.transport_override = None
     hide_default_422(app)

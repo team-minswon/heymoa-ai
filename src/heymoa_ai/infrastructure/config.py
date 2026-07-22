@@ -20,6 +20,9 @@ class Settings(BaseSettings):
     database_url: str = DEFAULT_DATABASE_URL
     db_echo: bool = False
 
+    log_level: str = "INFO"
+    """루트 로거 레벨입니다. uvicorn 로거는 `propagate: false`라 자기 레벨을 따로 씁니다."""
+
     llm_provider: Literal["openai", "vllm", "bedrock"] = "openai"
     llm_model: str = "gpt-5"
     llm_base_url: str | None = None
