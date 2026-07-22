@@ -28,8 +28,9 @@ services:
     build: .
     environment:
       DATABASE_URL: postgresql+psycopg://heymoa:heymoa@postgres:5432/heymoa_ai
-      # 없으면 기동은 되고 첫 분석 요청에서 실패한다. .env나 셸에서 넘긴다.
-      OPENAI_API_KEY: ${OPENAI_API_KEY:?OPENAI_API_KEY가 필요하다}
+      # 없으면 lifespan에서 ChatOpenAI를 만들다 죽는다. .env나 셸에서 넘긴다.
+      # `:?`로 막지 않는 이유 — 보간은 파일 전체에 걸려서 `up -d postgres`까지 막힌다.
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
       LLM_MODEL: ${LLM_MODEL:-gpt-5}
     ports:
       - "8000:8000"
