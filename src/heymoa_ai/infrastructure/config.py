@@ -2,7 +2,7 @@
 
 from typing import Literal
 
-from pydantic import Field, SecretStr
+from pydantic import Field, SecretStr, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 DEFAULT_DATABASE_URL = "postgresql+psycopg://heymoa:heymoa@localhost:5432/heymoa_ai"
@@ -21,7 +21,19 @@ class Settings(BaseSettings):
     db_echo: bool = False
 
     log_level: str = "INFO"
-    """루트 로거 레벨입니다. uvicorn 로거는 `propagate: false`라 자기 레벨을 따로 씁니다."""
+    """루트 로거 레벨입니다. uvicorn 로거는 `propagate: false`라 자기 레벨을 따로 씁니다.
+
+    `LOG_LEVEL=debug`처럼 소문자로 줘도 받습니다 — 환경변수를 소문자로 쓰는 관행이 흔한데,
+    그대로 넘기면 `setLevel`이 `Unknown level`로 터져서 **로그 수준을 바꾸려다 기동이 죽습니다.**
+    """
+
+    @field_validator("log_level")
+    @classmethod
+    def _normalize_level(cls, value: str) -> str:
+        level = value.strip().upper()
+        if level not in ("CRITICAL", "ERROR", "WARNING", "INFO", "DEBUG", "NOTSET"):
+            raise ValueError(f"로그 레벨이 아니다: {value!r}")
+        return level
 
     llm_provider: Literal["openai", "vllm", "bedrock"] = "openai"
     llm_model: str = "gpt-5"

@@ -4,6 +4,7 @@ import logging
 from collections.abc import Iterator
 
 import pytest
+from pydantic import ValidationError
 
 from heymoa_ai.infrastructure.config import Settings
 from heymoa_ai.presentation.app import LOG_FORMAT, create_app
@@ -46,3 +47,17 @@ def test_포맷에_시각과_로거_이름이_들어간다() -> None:
     assert "heymoa_ai.test" in formatted
     assert "분석을 마쳤습니다" in formatted
     assert "INFO" in formatted
+
+
+@pytest.mark.parametrize("given", ["debug", " Debug ", "DEBUG"])
+def test_레벨은_소문자로_줘도_받는다(given: str) -> None:
+    """환경변수를 소문자로 쓰는 관행이 흔합니다. 그대로 넘기면 기동에서 터집니다."""
+    create_app(Settings(log_level=given))
+
+    assert logging.getLogger().level == logging.DEBUG
+
+
+def test_레벨이_아닌_값은_기동을_막는다() -> None:
+    """오타를 조용히 무시하면 로그가 안 나오는 이유를 못 찾습니다."""
+    with pytest.raises(ValidationError):
+        Settings(log_level="verbose")
