@@ -1,13 +1,7 @@
-"""분석 항목 정의 — 지시문·출력 스키마·도메인 변환을 한 곳에 묶는다.
+"""분석 항목 하나 = 지시문 + 출력 스키마 + 도메인 변환.
 
-흩어져 있으면 항목 하나 추가할 때 세 파일을 고쳐야 한다. 여기 `Section` 하나를
-더하면 그래프가 알아서 노드를 만든다.
-
-전사 본문은 여기 없다. `CachedPrompt`의 prefix로 앞에 붙는다 — 지시문에 섞으면
-세 호출이 캐시 접두를 공유하지 못한다.
-
-**형식 지시를 쓰지 않는다.** "`- `로 시작하는 목록으로" 같은 규칙은 스키마가 강제한다.
-프롬프트에 남는 건 무엇을 뽑을지에 대한 판단 기준뿐이다.
+`SECTIONS`에 `Section`을 더하면 그래프가 노드를 만든다.
+형식 규칙은 스키마가 갖는다 — 지시문에 적으면 규칙이 두 곳으로 갈린다.
 """
 
 from collections.abc import Callable
@@ -48,11 +42,7 @@ class InsightsOut(BaseModel):
 
 @dataclass(frozen=True, slots=True)
 class Section:
-    """분석 항목 하나.
-
-    `schema`가 없으면 모델이 뱉은 텍스트를 그대로 쓴다(개요처럼 산문인 경우).
-    있으면 structured output으로 받아 `to_domain`이 도메인 타입으로 옮긴다.
-    """
+    """`schema`가 없으면 모델이 뱉은 텍스트를 그대로 쓴다."""
 
     key: str
     instruction: str
@@ -91,4 +81,3 @@ INSIGHTS = Section(
 )
 
 SECTIONS = (OVERVIEW, ACTION_ITEMS, INSIGHTS)
-"""항목을 늘리려면 여기에 `Section`을 더한다. 그래프는 이 튜플만 본다."""

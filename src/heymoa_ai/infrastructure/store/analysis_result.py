@@ -1,11 +1,4 @@
-"""멱등성 캐시 구현.
-
-결과를 markdown이 아니라 구조 그대로 보관한다. 재발송할 때 markdown으로 렌더하는 건
-callback을 보내는 쪽 일이고, 여기서 미리 렌더해버리면 구조가 사라져서 되돌릴 수 없다.
-
-upsert를 쓰는 이유는 server가 다시 보낸 요청과 원래 요청이 겹칠 수 있어서다.
-둘 다 끝났을 때 두 번째 저장이 실패하면 callback이 나가지 못한다.
-"""
+"""분석 결과를 구조 그대로 보관한다. markdown으로 저장하면 재발송할 때 되돌릴 수 없다."""
 
 from typing import Any
 
@@ -60,6 +53,7 @@ class PgResultStore:
         return None if row is None else _load(row.result)
 
     async def save(self, analysis_id: str, result: AnalysisResult) -> None:
+        # server 재요청과 원래 요청이 겹쳐 둘 다 끝날 수 있다. 두 번째가 터지면 callback이 막힌다.
         payload = _dump(result)
         statement = insert(AnalysisResultRow).values(analysis_id=analysis_id, result=payload)
         statement = statement.on_conflict_do_update(

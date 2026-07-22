@@ -1,8 +1,4 @@
-"""server → 우리 요청의 wire 포맷.
-
-계약: `contracts/heymoa-ai.openapi.yml`의 `CreateAnalysisRequest`.
-`analysisId`·`noteId`는 13자 TSID 문자열이다 — UUID가 아니다.
-"""
+"""server → 우리 요청의 wire 포맷. analysisId·noteId는 13자 TSID 문자열이다."""
 
 from typing import Literal
 
@@ -14,8 +10,6 @@ __all__ = ["AnalysisAcceptedResponse", "CreateAnalysisRequest", "TranscriptSegme
 
 
 class _Wire(BaseModel):
-    """계약에 없는 필드가 들어오면 거부한다."""
-
     model_config = ConfigDict(extra="forbid")
 
 

@@ -1,8 +1,4 @@
-"""큐에 실리는 작업 단위.
-
-pydantic을 쓴 이유는 나중에 워커로 옮길 때 이 값을 그대로 Redis에 넣어야 해서다.
-dataclass로 두면 그때 직렬화 코드를 새로 만들어야 한다.
-"""
+"""큐에 실리는 작업 단위. 워커로 옮길 때 그대로 직렬화해야 해서 pydantic이다."""
 
 from pydantic import BaseModel, ConfigDict
 
@@ -21,8 +17,6 @@ class JobSegment(BaseModel):
 
 
 class AnalysisJob(BaseModel):
-    """analysis_id는 heymoa-server가 발급한 13자 TSID다. 멱등성 키이기도 하다."""
-
     model_config = ConfigDict(frozen=True)
 
     analysis_id: str

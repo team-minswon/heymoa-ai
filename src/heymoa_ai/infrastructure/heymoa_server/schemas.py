@@ -1,10 +1,7 @@
 """우리가 heymoa-server로 보내는 wire 포맷.
 
-`presentation/schemas/`가 아니라 여기 있는 이유 — 이걸 쓰는 건 infrastructure고,
-infrastructure는 presentation을 import할 수 없다(레이어 방향).
-
-구조를 markdown으로 바꾸는 것도 여기서 한다. server는 이 값을 파싱하지 않고
-그대로 저장하며, web이 markdown으로 렌더한다.
+infrastructure는 presentation을 import할 수 없어서 여기 있다.
+구조를 markdown으로 바꾸는 것도 여기서 한다.
 """
 
 from collections.abc import Iterable
@@ -18,7 +15,6 @@ __all__ = ["AnalysisError", "FailedCallback", "SucceededCallback"]
 
 
 def _render_action_items(items: Iterable[ActionItem]) -> str:
-    """담당자가 있으면 앞에 붙인다. 항목이 없으면 빈 문자열 — 계약이 정한 값이다."""
     return "\n".join(
         f"- {item.assignee}: {item.content}" if item.assignee else f"- {item.content}"
         for item in items
@@ -30,8 +26,6 @@ def _render_insights(items: Iterable[Insight]) -> str:
 
 
 class SucceededCallback(BaseModel):
-    """셋 다 markdown 문자열이다. 없으면 빈 문자열이지 빈 배열이 아니다."""
-
     analysisId: str  # noqa: N815 — 계약이 camelCase다
     status: Literal["SUCCEEDED"] = "SUCCEEDED"
     overview: str

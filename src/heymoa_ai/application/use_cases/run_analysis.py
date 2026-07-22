@@ -1,10 +1,3 @@
-"""분석 한 건의 시나리오.
-
-분석하고, 결과를 보관하고, server에 알린다.
-
-바깥과 닿는 부분이 전부 port 뒤에 있어서 테스트에 DB도 HTTP도 LLM도 필요 없다.
-"""
-
 from heymoa_ai.application.dto.analysis import AnalysisJob
 from heymoa_ai.domain.ports.analysis import (
     AnalysisNotifier,
@@ -36,7 +29,7 @@ class RunAnalysis:
 
         try:
             result = await self._analyzer.analyze(job.to_transcript())
-        # 어떤 이유로 실패했든 server는 결과를 기다리고 있다. 조용히 끝내면 안 된다.
+        # 어떤 이유로 실패했든 server는 결과를 기다린다. 조용히 끝내면 안 된다.
         except Exception as exc:  # noqa: BLE001
             await self._notifier.failed(
                 job.callback_url, job.analysis_id, LLM_PROVIDER_ERROR, str(exc)

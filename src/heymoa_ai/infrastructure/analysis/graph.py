@@ -1,40 +1,22 @@
-"""분석 그래프 — 항목을 동시에 만든다.
-
-항목마다 노드 하나를 두고 START에서 각각 잇는다. 그러면 같은 super-step에서
-동시에 실행된다. 노드를 체인으로 이으면 순차가 되어 시간이 항목 수만큼 늘어난다.
-
-노드끼리 쓰는 state 키가 달라서 reducer가 필요 없다.
-checkpointer를 달지 않는다 — 한 번 돌고 끝나는 실행이라 이어서 할 상태가 없다.
-"""
-
 from typing import Any, Protocol, TypedDict
 
 from langgraph.graph import END, START, StateGraph
 from langgraph.types import RetryPolicy
 
-from heymoa_ai.domain.entities.analysis import AnalysisResult
-from heymoa_ai.domain.entities.analysis import Transcript as DomainTranscript
+from heymoa_ai.domain.entities.analysis import AnalysisResult, Transcript
 from heymoa_ai.infrastructure.analysis.sections import SECTIONS, Section
 from heymoa_ai.infrastructure.llm import CachedPrompt
 
 __all__ = ["LangGraphAnalyzer"]
 
 RETRY = RetryPolicy(max_attempts=3, backoff_factor=2.0, jitter=True)
-"""rate limit이나 일시적 네트워크 장애를 흡수한다.
-
-LangGraph 기본 정책은 `RuntimeError`·`ValueError` 같은 것을 코드 버그로 보고
-다시 시도하지 않는다. 같은 버그를 세 번 반복해봐야 결과가 같기 때문이다.
-"""
+"""LangGraph 기본 정책은 RuntimeError·ValueError를 코드 버그로 보고 재시도하지 않는다."""
 
 NODE_TIMEOUT = 180.0
 
 
 class ChatModel(Protocol):
-    """LangChain의 `BaseChatModel`이 만족하는 최소 집합.
-
-    `ainvoke`를 positional-only로 두고 `**kwargs`를 열어둔 이유는 LangChain 쪽
-    시그니처가 훨씬 넓어서다. 좁게 적으면 `ChatOpenAI`가 이 Protocol을 만족하지 못한다.
-    """
+    """LangChain 쪽 시그니처가 넓어서 positional-only + kwargs로 열어야 `ChatOpenAI`가 맞는다."""
 
     async def ainvoke(self, input: Any, /, *args: Any, **kwargs: Any) -> Any: ...
 
@@ -53,7 +35,7 @@ class LangGraphAnalyzer:
         self._model = model
         self._graph = self._build()
 
-    async def analyze(self, transcript: DomainTranscript) -> AnalysisResult:
+    async def analyze(self, transcript: Transcript) -> AnalysisResult:
         final = await self._graph.ainvoke({"transcript": transcript.to_markdown()})
         return AnalysisResult(
             overview=final.get("overview", ""),
@@ -65,11 +47,9 @@ class LangGraphAnalyzer:
         graph = StateGraph(_State)
         for section in SECTIONS:
             graph.add_node(
-                section.key,
-                self._make_node(section),
-                retry_policy=RETRY,
-                timeout=NODE_TIMEOUT,
+                section.key, self._make_node(section), retry_policy=RETRY, timeout=NODE_TIMEOUT
             )
+            # START에서 각각 이어야 동시에 돈다. 체인으로 이으면 순차가 된다.
             graph.add_edge(START, section.key)
             graph.add_edge(section.key, END)
         return graph.compile()

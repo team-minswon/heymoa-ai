@@ -1,5 +1,3 @@
-"""분석 접수. 큐에 넣고 바로 202를 준다 — 분석을 기다리지 않는다."""
-
 from fastapi import APIRouter, Request, status
 
 from heymoa_ai.presentation.schemas.analyses import (

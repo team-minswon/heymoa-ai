@@ -20,10 +20,7 @@ from heymoa_ai.presentation.di import build_analysis_queue, build_http_client
 
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncIterator[None]:
-    """커넥션 풀과 큐 소비자의 수명을 앱 수명에 묶는다.
-
-    엔진 생성은 커넥션을 열지 않으므로 DB가 죽어 있어도 기동은 된다 — 의도한 것이다.
-    """
+    """엔진 생성은 커넥션을 열지 않는다 — DB가 죽어 있어도 기동은 된다."""
     settings: Settings = app.state.settings
     engine = create_engine(settings)
     app.state.engine = engine
