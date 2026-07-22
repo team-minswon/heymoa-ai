@@ -49,7 +49,9 @@ def client(callbacks: list[httpx.Request], migrated: str) -> TestClient:
         callbacks.append(request)
         return httpx.Response(204)
 
-    app = create_app(Settings(database_url=migrated))
+    # 채팅 agent가 붙은 뒤로 lifespan이 LLM 클라이언트를 만듭니다. 키가 없으면 기동에서
+    # 죽습니다 — 여기 테스트는 분석만 보고 LLM을 부르지 않으니 더미로 채웁니다.
+    app = create_app(Settings(database_url=migrated, openai_api_key="sk-test"))  # type: ignore[arg-type]
     app.state.analyzer_override = StubAnalyzer()
     app.state.transport_override = httpx.MockTransport(handler)
     return TestClient(app)
