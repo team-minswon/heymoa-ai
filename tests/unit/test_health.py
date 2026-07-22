@@ -22,7 +22,7 @@ async def test_health가_200을_돌려준다() -> None:
 
 
 def test_내부_전용이라_cors_미들웨어가_없다() -> None:
-    """브라우저는 heymoa-server만 거쳐서 온다 — CORS가 붙으면 경계가 무너진 것이다."""
+    """브라우저는 heymoa-server를 거쳐서만 옵니다. CORS가 붙으면 경계가 무너진 겁니다."""
     app = create_app()
     names = {getattr(m.cls, "__name__", "") for m in app.user_middleware}
     assert "CORSMiddleware" not in names

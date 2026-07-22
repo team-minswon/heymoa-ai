@@ -1,0 +1,163 @@
+"""그래프가 항목을 동시에 만드는가. 모델이 가짜라 과금되지 않습니다."""
+
+import asyncio
+from typing import Any
+
+import httpx
+import openai
+import pytest
+
+from heymoa_ai.domain.entities.analysis import Transcript, TranscriptSegment
+from heymoa_ai.domain.errors import AnalysisFailedError, AnalysisTimeoutError
+from heymoa_ai.infrastructure.analysis import graph
+from heymoa_ai.infrastructure.analysis.graph import LangGraphAnalyzer
+
+TRANSCRIPT = Transcript(
+    segments=(
+        TranscriptSegment(text="배포 스크립트 고치자", start_ms=0, end_ms=1200, speaker="민수"),
+    ),
+    language="ko",
+    participants=("민수",),
+)
+
+ANSWERS = {
+    "overview": "이번 회의는 배포 개선을 다뤘다.",
+    "action_items": "- 민수: 배포 스크립트 수정",
+    "insights": "- 배포가 수동이다",
+}
+
+
+class RateLimitedError(Exception):
+    """`RuntimeError`를 쓰면 안 됩니다. LangGraph 기본 정책이 그걸 코드 버그로 보고 넘깁니다."""
+
+
+class FakeModel:
+    def __init__(self, delay: float = 0.0, fail_on: str | None = None) -> None:
+        self.delay = delay
+        self.fail_on = fail_on
+        self.calls: list[str] = []
+
+    def _label(self, prompt: str) -> str:
+        for label, marker in (
+            ("overview", "무엇을 다뤘고"),
+            ("action_items", "실행 항목을"),
+            ("insights", "다시 볼 가치가"),
+        ):
+            if marker in prompt:
+                return label
+        raise AssertionError(f"알 수 없는 프롬프트: {prompt[-80:]}")
+
+    async def ainvoke(self, prompt: Any, /, *args: Any, **kwargs: Any) -> Any:
+        label = self._label(str(prompt))
+        self.calls.append(label)
+        await asyncio.sleep(self.delay)
+        if self.fail_on == label:
+            raise RateLimitedError("429")
+        return type("Msg", (), {"content": ANSWERS[label]})()
+
+
+async def test_세_항목이_전부_채워진다() -> None:
+    result = await LangGraphAnalyzer(FakeModel()).analyze(TRANSCRIPT)
+
+    assert result.overview == ANSWERS["overview"]
+    assert result.action_items == ANSWERS["action_items"]
+    assert result.insights == ANSWERS["insights"]
+
+
+async def test_세_노드가_동시에_돈다() -> None:
+    model = FakeModel(delay=0.2)
+
+    loop = asyncio.get_running_loop()
+    started = loop.time()
+    await LangGraphAnalyzer(model).analyze(TRANSCRIPT)
+    elapsed = loop.time() - started
+
+    assert len(model.calls) == 3
+    assert elapsed < 0.5, f"순차로 돌면 0.6초를 넘는다 (실제 {elapsed:.2f}s)"
+
+
+async def test_일시적_실패는_그_항목만_다시_시도한다() -> None:
+    model = FakeModel(fail_on="insights")
+
+    with pytest.raises(AnalysisFailedError):
+        await LangGraphAnalyzer(model).analyze(TRANSCRIPT)
+
+    assert model.calls.count("insights") == 3, "max_attempts만큼 다시 시도한다"
+    assert model.calls.count("overview") == 1, "성공한 항목은 다시 안 돈다"
+
+
+async def test_코드_버그는_다시_시도하지_않는다() -> None:
+    class Buggy(FakeModel):
+        async def ainvoke(self, prompt: Any, /, *args: Any, **kwargs: Any) -> Any:
+            if "다시 볼 가치가" in str(prompt):
+                self.calls.append("insights")
+                raise ValueError("코드 버그")
+            return await super().ainvoke(prompt)
+
+    model = Buggy()
+    with pytest.raises(AnalysisFailedError, match="코드 버그"):
+        await LangGraphAnalyzer(model).analyze(TRANSCRIPT)
+
+    assert model.calls.count("insights") == 1
+
+
+async def test_provider_타임아웃은_AnalysisTimeoutError으로_올라온다() -> None:
+    """openai.APITimeoutError는 TimeoutError 하위가 아닙니다. 놓치면 TIMEOUT 코드가 안 나갑니다."""
+
+    class TimingOut(FakeModel):
+        async def ainvoke(self, prompt: Any, /, *args: Any, **kwargs: Any) -> Any:
+            raise openai.APITimeoutError(request=httpx.Request("POST", "http://x"))
+
+    with pytest.raises(AnalysisTimeoutError):
+        await LangGraphAnalyzer(TimingOut()).analyze(TRANSCRIPT)
+
+
+async def test_노드_제한_시간이_실제로_발동해도_AnalysisTimeoutError다(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """LangGraph는 NodeTimeoutError를 던집니다. 그것도 TimeoutError 하위가 아닙니다.
+
+    모델이 TimeoutError를 직접 던지게 하면 이 경로를 지나지 않아서 못 잡습니다.
+    """
+
+    class Slow(FakeModel):
+        async def ainvoke(self, prompt: Any, /, *args: Any, **kwargs: Any) -> Any:
+            await asyncio.sleep(5)
+            return await super().ainvoke(prompt)
+
+    monkeypatch.setattr(graph, "NODE_TIMEOUT", 0.05)
+
+    with pytest.raises(AnalysisTimeoutError):
+        await LangGraphAnalyzer(Slow()).analyze(TRANSCRIPT)
+
+
+async def test_asyncio_타임아웃도_AnalysisTimeoutError다() -> None:
+    class TimingOut(FakeModel):
+        async def ainvoke(self, prompt: Any, /, *args: Any, **kwargs: Any) -> Any:
+            raise TimeoutError("180s")
+
+    with pytest.raises(AnalysisTimeoutError):
+        await LangGraphAnalyzer(TimingOut()).analyze(TRANSCRIPT)
+
+
+async def test_원인_체인에_숨은_타임아웃도_잡는다() -> None:
+    """LangChain이 원인을 감싸서 올려보내는 경우가 있습니다."""
+
+    class Wrapped(FakeModel):
+        async def ainvoke(self, prompt: Any, /, *args: Any, **kwargs: Any) -> Any:
+            try:
+                raise openai.APITimeoutError(request=httpx.Request("POST", "http://x"))
+            except openai.APITimeoutError as exc:
+                raise RuntimeError("호출 실패") from exc
+
+    with pytest.raises(AnalysisTimeoutError):
+        await LangGraphAnalyzer(Wrapped()).analyze(TRANSCRIPT)
+
+
+async def test_타임아웃이_아닌_실패는_AnalysisError다() -> None:
+    model = FakeModel(fail_on="insights")
+
+    with pytest.raises(AnalysisFailedError) as caught:
+        await LangGraphAnalyzer(model).analyze(TRANSCRIPT)
+
+    assert not isinstance(caught.value, AnalysisTimeoutError)

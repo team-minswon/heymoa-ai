@@ -26,7 +26,14 @@ services:
 
   app:
     build: .
+    # compose가 자동으로 읽는 `.env`는 이 파일의 `${}` 보간에만 쓰이고 컨테이너 안까지
+    # 들어가지 않는다. 설정을 하나씩 옮겨 적으면 항목이 늘 때마다 빠뜨린다.
+    # OPENAI_API_KEY가 없으면 lifespan에서 ChatOpenAI를 만들다 죽는다.
+    env_file:
+      - path: .env
+        required: false
     environment:
+      # .env의 localhost를 덮는다. 컨테이너에서 DB 호스트는 postgres다.
       DATABASE_URL: postgresql+psycopg://heymoa:heymoa@postgres:5432/heymoa_ai
     ports:
       - "8000:8000"

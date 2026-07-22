@@ -1,0 +1,41 @@
+from dataclasses import dataclass
+
+from langchain_openai import ChatOpenAI
+
+from heymoa_ai.infrastructure.config import Settings
+
+__all__ = ["CachedPrompt", "build_chat_model"]
+
+VLLM_DUMMY_KEY = "EMPTY"
+"""vLLM은 키를 보지 않지만 OpenAI 클라이언트는 비어 있으면 생성 자체를 거절합니다.
+
+여기서 안 채우면 lifespan에서 죽어서 서버가 아예 안 뜹니다.
+"""
+
+
+@dataclass(frozen=True, slots=True)
+class CachedPrompt:
+    """**prefix가 먼저 와야 캐시가 걸립니다.** OpenAI는 앞에서부터 일치하는 구간만 캐시해서
+    지시를 앞에 두면 호출마다 다른 지점에서 갈라집니다.
+    """
+
+    prefix: str
+    instruction: str
+
+    def render(self) -> str:
+        return f"{self.prefix}\n\n---\n\n{self.instruction}"
+
+
+def build_chat_model(settings: Settings) -> ChatOpenAI:
+    """vLLM은 OpenAI 호환이라 base_url만 다릅니다. bedrock은 캐시 지점을 직접 넣어야 합니다."""
+    if settings.llm_provider == "bedrock":
+        raise NotImplementedError("Bedrock 어댑터가 아직 없다 — docs/roadmap.md 참고")
+    fallback_key = VLLM_DUMMY_KEY if settings.llm_provider == "vllm" else None
+    return ChatOpenAI(
+        model=settings.llm_model,
+        # `.env.example`을 그대로 복사하면 빈 문자열로 들어옵니다. 그대로 넘기면
+        # 기본 엔드포인트로 못 돌아가고 빈 주소로 붙으려 합니다.
+        base_url=settings.llm_base_url or None,
+        api_key=settings.openai_api_key.get_secret_value() or fallback_key,  # type: ignore[arg-type]
+        timeout=120,
+    )

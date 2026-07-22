@@ -1,4 +1,4 @@
-"""SSE 이벤트가 계약을 지키는지. schemathesis가 스트림을 못 보므로 여기가 유일한 강제 지점이다."""
+"""SSE 이벤트가 계약을 지키는지. schemathesis가 스트림을 못 보므로 여기가 유일한 강제 지점입니다."""
 
 import json
 from uuid import UUID
@@ -86,5 +86,5 @@ def test_정상_스트림은_message_start로_열고_message_end로_닫는다() 
     frames = "".join(to_sse(e) for e in stream)
     assert frames.startswith("event: message_start\n")
     assert frames.rstrip().endswith(frames.rstrip().rsplit("event: message_end", 1)[1])
-    # tool_call_start와 tool_call_result는 toolCallId로 짝을 이룬다
+    # tool_call_start와 tool_call_result는 toolCallId로 짝을 이룹니다
     assert frames.count('"toolCallId":"c1"') == 2

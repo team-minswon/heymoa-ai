@@ -1,0 +1,168 @@
+"""분석 use case. port가 전부 스텁이라 DB·HTTP·LLM 없이 돕니다."""
+
+import pytest
+
+from heymoa_ai.application.dto.analysis import AnalysisJob, JobSegment
+from heymoa_ai.application.use_cases.run_analysis import RunAnalysis
+from heymoa_ai.domain.entities.analysis import AnalysisResult, Transcript
+from heymoa_ai.domain.errors import AnalysisTimeoutError
+
+RESULT = AnalysisResult(
+    overview="이번 회의는 배포 개선을 다뤘다.",
+    action_items="- 민수: 배포 스크립트 수정",
+    insights="- 배포가 수동이다",
+)
+
+
+def make_job(analysis_id: str = "01JABCDEFGHIJ") -> AnalysisJob:
+    return AnalysisJob(
+        analysis_id=analysis_id,
+        note_id="01JNOTE000001",
+        callback_url=f"http://server/internal/v1/callbacks/analyses/{analysis_id}",
+        language="ko",
+        participants=("민수",),
+        segments=(
+            JobSegment(text="배포 스크립트 고치자", start_ms=0, end_ms=1200, speaker="민수"),
+        ),
+    )
+
+
+class StubAnalyzer:
+    def __init__(
+        self, result: AnalysisResult | None = None, error: BaseException | None = None
+    ) -> None:
+        self.result = result or RESULT
+        self.error = error
+        self.calls: list[Transcript] = []
+
+    async def analyze(self, transcript: Transcript) -> AnalysisResult:
+        self.calls.append(transcript)
+        if self.error:
+            raise self.error
+        return self.result
+
+
+class StubStore:
+    def __init__(self, cached: AnalysisResult | None = None) -> None:
+        self.cached = cached
+        self.saved: dict[str, AnalysisResult] = {}
+
+    async def get(self, analysis_id: str) -> AnalysisResult | None:
+        return self.cached
+
+    async def save(self, analysis_id: str, result: AnalysisResult) -> None:
+        self.saved[analysis_id] = result
+
+
+class StubNotifier:
+    def __init__(self) -> None:
+        self.successes: list[tuple[str, AnalysisResult]] = []
+        self.failures: list[tuple[str, str, str]] = []
+
+    async def succeeded(self, callback_url: str, analysis_id: str, result: AnalysisResult) -> None:
+        self.successes.append((analysis_id, result))
+
+    async def failed(self, callback_url: str, analysis_id: str, code: str, message: str) -> None:
+        self.failures.append((analysis_id, code, message))
+
+
+async def test_분석하고_저장하고_성공을_알린다() -> None:
+    analyzer, store, notifier = StubAnalyzer(), StubStore(), StubNotifier()
+
+    await RunAnalysis(analyzer, store, notifier)(make_job())
+
+    assert store.saved["01JABCDEFGHIJ"] == RESULT
+    assert notifier.successes == [("01JABCDEFGHIJ", RESULT)]
+    assert notifier.failures == []
+
+
+async def test_이미_끝난_잡은_다시_분석하지_않고_결과만_재발송한다() -> None:
+    analyzer, notifier = StubAnalyzer(), StubNotifier()
+    store = StubStore(cached=RESULT)
+
+    await RunAnalysis(analyzer, store, notifier)(make_job())
+
+    assert analyzer.calls == []
+    assert notifier.successes == [("01JABCDEFGHIJ", RESULT)]
+
+
+async def test_분석이_실패하면_실패를_알리고_저장하지_않는다() -> None:
+    analyzer = StubAnalyzer(error=RuntimeError("provider down"))
+    store, notifier = StubStore(), StubNotifier()
+
+    await RunAnalysis(analyzer, store, notifier)(make_job())
+
+    assert store.saved == {}
+    assert notifier.successes == []
+    assert notifier.failures == [("01JABCDEFGHIJ", "LLM_PROVIDER_ERROR", "provider down")]
+
+
+async def test_타임아웃은_다른_코드로_알린다() -> None:
+    """server가 재시도할 가치가 있는지 판단할 수 있어야 합니다."""
+    analyzer = StubAnalyzer(error=AnalysisTimeoutError("180s"))
+    store, notifier = StubStore(), StubNotifier()
+
+    await RunAnalysis(analyzer, store, notifier)(make_job())
+
+    assert notifier.failures == [("01JABCDEFGHIJ", "TIMEOUT", "180s")]
+
+
+async def test_취소는_callback_없이_위로_올라간다() -> None:
+    """shutdown입니다. 여기서 실패를 알리면 server가 재요청할 것을 미리 실패로 만드는 셈입니다."""
+    import asyncio
+
+    analyzer = StubAnalyzer(error=asyncio.CancelledError())
+    store, notifier = StubStore(), StubNotifier()
+
+    with pytest.raises(asyncio.CancelledError):
+        await RunAnalysis(analyzer, store, notifier)(make_job())
+
+    assert notifier.failures == []
+    assert notifier.successes == []
+
+
+class BrokenStore(StubStore):
+    """DB가 죽은 상황입니다. 읽기·쓰기 어느 쪽이 터질지는 골라서 씁니다."""
+
+    def __init__(self, *, on_get: bool = False, on_save: bool = False) -> None:
+        super().__init__()
+        self.on_get, self.on_save = on_get, on_save
+
+    async def get(self, analysis_id: str) -> AnalysisResult | None:
+        if self.on_get:
+            raise ConnectionError("db down")
+        return await super().get(analysis_id)
+
+    async def save(self, analysis_id: str, result: AnalysisResult) -> None:
+        if self.on_save:
+            raise ConnectionError("db down")
+        await super().save(analysis_id, result)
+
+
+async def test_캐시를_못_읽어도_분석하고_성공을_알린다() -> None:
+    """캐시는 재분석을 아끼는 장치입니다. 여기서 터져도 server는 결과를 받아야 합니다."""
+    analyzer, notifier = StubAnalyzer(), StubNotifier()
+
+    await RunAnalysis(analyzer, BrokenStore(on_get=True), notifier)(make_job())
+
+    assert len(analyzer.calls) == 1
+    assert notifier.successes == [("01JABCDEFGHIJ", RESULT)]
+    assert notifier.failures == []
+
+
+async def test_저장에_실패해도_성공을_알린다() -> None:
+    """분석은 이미 끝났습니다. 여기서 멈추면 잡이 열린 채로 남습니다."""
+    analyzer, notifier = StubAnalyzer(), StubNotifier()
+
+    await RunAnalysis(analyzer, BrokenStore(on_save=True), notifier)(make_job())
+
+    assert notifier.successes == [("01JABCDEFGHIJ", RESULT)]
+    assert notifier.failures == []
+
+
+async def test_전사는_화자와_함께_markdown으로_넘어간다() -> None:
+    analyzer, store, notifier = StubAnalyzer(), StubStore(), StubNotifier()
+
+    await RunAnalysis(analyzer, store, notifier)(make_job())
+
+    assert "민수: 배포 스크립트 고치자" in analyzer.calls[0].to_markdown()

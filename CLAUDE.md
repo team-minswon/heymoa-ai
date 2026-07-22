@@ -12,13 +12,16 @@ FastAPI + LangGraph, **내부 전용**. 브라우저는 절대 여기 직접 닿
 
 1. **의존은 안쪽으로만.** LangGraph도 FastAPI도 infrastructure이고 port(Protocol) 뒤에 숨는다.
    금지 모듈 목록과 강제는 `pyproject.toml`의 import-linter 계약이 갖는다 — `uv run lint-imports`
-2. **API 공통 스펙의 원본은 `../docs/contracts/` 하나뿐이다.** 여기로 복사하지 않는다.
-   사본은 언제나 원본보다 낡고, 두 벌이 있으면 어느 쪽이 맞는지 매번 확인해야 한다
+2. **API 공통 스펙의 원본은 `../docs`의 `origin/main`이다.** 여기로 복사하지 않는다.
+   **워킹 트리를 그냥 읽지 마라** — 그 리포는 남의 작업 브랜치에 체크아웃돼 있을 수 있고,
+   실제로 그것 때문에 낡은 스키마로 설계를 한 번 썼다:
+   `git -C ../docs show origin/main:contracts/heymoa-ai.openapi.yml`
 3. **`toolCredentials`는 LangGraph `context=`(runtime context)로만 흐른다.** state는 물론
    **`configurable`에 문자열로 넣어도 checkpoint metadata에 영속화된다** — `get_checkpoint_metadata`가
    스칼라를 전부 복사한다. 로그로 나갈 땐 마스킹된 형태로만 존재한다
 4. **main에서 직접 구현하지 않는다.** 이슈 1개 = worktree 1개 = 브랜치 1개 = PR 1개
-5. **한국어는 평어로 쓴다.** 문서·커밋 메시지·PR 본문 전부. 영어를 직역한 말투를 쓰지 않는다
+5. **한국어는 평어로 쓴다.** 문서·커밋 메시지·PR 본문 전부. 영어를 직역한 말투를 쓰지 않는다.
+   단 **코드 안(docstring·주석·설정 파일 주석)은 존댓말**이다
 
 ## 명령어
 
@@ -60,7 +63,9 @@ uv run pytest              # 전체   (eval 제외. 돌리려면 uv run pytest -
 | 나중에 도입할 것과 트리거 | [`docs/roadmap.md`](docs/roadmap.md) |
 | 왜 이렇게 결정했나 | [`docs/decisions/`](docs/decisions/) |
 | 레포 지식 구조·하네스 버전 관리 | [지식 구조 재설계](docs/superpowers/specs/2026-07-22-repo-knowledge-structure-design.md) |
-| 서비스 설계 산출물 (architecture·ERD·sequence) | [`docs/design/`](docs/design/) |
+| 시스템 구도·레이어·모듈 배치 | [`docs/design/architecture.md`](docs/design/architecture.md) |
+| 분석 흐름 (class·sequence) | [`docs/design/analysis-sequence.md`](docs/design/analysis-sequence.md) |
+| 테이블과 마이그레이션 | [`docs/design/erd.md`](docs/design/erd.md) |
 | LangGraph 상태·평가·토큰 비용 | [`docs/llmops/`](docs/llmops/) |
 | 하네스 현재 버전 | [`harness/v001-2026-07-22/`](harness/v001-2026-07-22/README.md) |
 

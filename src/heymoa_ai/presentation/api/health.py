@@ -1,4 +1,4 @@
-"""liveness probe. 인증 없이 열어둔다 — 내부 네트워크에서만 닿는다."""
+"""liveness probe. 인증 없이 열어둡니다. 내부 네트워크에서만 닿습니다."""
 
 from fastapi import APIRouter
 from pydantic import BaseModel

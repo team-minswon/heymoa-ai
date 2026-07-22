@@ -1,18 +1,39 @@
 """환경변수 설정."""
 
+from typing import Literal
+
+from pydantic import Field, SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 DEFAULT_DATABASE_URL = "postgresql+psycopg://heymoa:heymoa@localhost:5432/heymoa_ai"
 
 
 class Settings(BaseSettings):
-    """`.env`와 환경변수에서 읽는다. 환경변수가 우선한다.
+    """`.env`와 환경변수에서 읽습니다. 환경변수가 우선합니다.
 
-    psycopg3는 같은 URL로 동기·비동기를 둘 다 처리한다 —
-    Alembic(동기)과 앱(비동기)이 URL 하나를 공유한다.
+    psycopg3는 같은 URL로 동기·비동기를 둘 다 처리해서
+    Alembic(동기)과 앱(비동기)이 URL 하나를 공유합니다.
     """
 
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
 
     database_url: str = DEFAULT_DATABASE_URL
     db_echo: bool = False
+
+    llm_provider: Literal["openai", "vllm", "bedrock"] = "openai"
+    llm_model: str = "gpt-5"
+    llm_base_url: str | None = None
+    """vLLM일 때만 씁니다. OpenAI 호환 엔드포인트라 주소만 바꾸면 됩니다."""
+    openai_api_key: SecretStr = SecretStr("")
+    """`SecretStr`인 이유 — 평문 `str`이면 `Settings`를 찍는 순간 키가 그대로 나옵니다.
+
+    로그 한 줄, 예외 메시지 하나로 새기에 충분합니다. 값을 쓸 땐 `.get_secret_value()`.
+    """
+
+    analysis_workers: int = Field(default=2, ge=1)
+    """동시 LLM 요청은 이 값 × 3입니다. provider rate limit을 보고 조정하세요.
+
+    0이면 소비자가 하나도 안 뜨는데 API는 202를 계속 돌려주고, 쌓인 요청은 아무도
+    처리하지 않은 채 종료 때 `queue.join()`이 영영 안 끝납니다. 그래서 여기서 막습니다.
+    """
+    callback_timeout_seconds: float = 10.0
