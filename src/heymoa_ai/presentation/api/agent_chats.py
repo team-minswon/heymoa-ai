@@ -7,13 +7,17 @@
 import logging
 from collections.abc import AsyncIterator
 
-from fastapi import Request
+from fastapi import HTTPException, Request, Response, status
 from fastapi.responses import StreamingResponse
 
 from heymoa_ai.presentation.api import internal_router
 from heymoa_ai.presentation.mappers.chat_events import to_wire
-from heymoa_ai.presentation.schemas.agent_chats import AgentChatMessageRequest
+from heymoa_ai.presentation.schemas.agent_chats import (
+    AgentChatMessageRequest,
+    ResolveToolApprovalRequest,
+)
 from heymoa_ai.presentation.schemas.chat_events import to_sse
+from heymoa_ai.presentation.schemas.errors import ErrorResponse
 
 logger = logging.getLogger(__name__)
 
@@ -54,6 +58,38 @@ async def send_message(
         media_type=MEDIA_TYPE,
         headers=HEADERS,
     )
+
+
+@router.post(
+    "/agent-chats/{chatId}/approvals/{approvalId}",
+    status_code=status.HTTP_204_NO_CONTENT,
+    operation_id="resolveToolApproval",
+    summary="쓰기 도구 승인/거절 (interrupt 재개)",
+    responses={404: {"model": ErrorResponse, "description": "대기 중인 승인 요청 없음"}},
+)
+async def resolve_approval(
+    chatId: str,  # noqa: N803 — 계약이 camelCase입니다
+    approvalId: str,  # noqa: N803
+    payload: ResolveToolApprovalRequest,
+    request: Request,
+) -> Response:
+    """대기 중인 SSE 스트림을 깨웁니다.
+
+    **타임아웃이 만료된 `approvalId`는 404입니다.** 레지스트리가 만료 시점에 지웁니다 —
+    안 지우면 늦게 온 승인이 아무 일도 안 하면서 204를 받습니다.
+    """
+    logger.info(
+        "승인 결정을 받았습니다: chat_id=%s approval_id=%s decision=%s",
+        chatId,
+        approvalId,
+        payload.decision,
+    )
+    if not request.app.state.approvals.resolve(chatId, approvalId, payload.decision):
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=f"대기 중인 승인 요청이 없습니다: {approvalId}",
+        )
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
 async def _frames(events: AsyncIterator[object]) -> AsyncIterator[str]:

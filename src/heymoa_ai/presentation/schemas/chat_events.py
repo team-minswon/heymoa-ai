@@ -1,4 +1,4 @@
-"""agent 채팅 SSE 이벤트 6종.
+"""agent 채팅 SSE 이벤트 8종.
 
 **id는 `str`입니다.** 실제 값이 13자 TSID(`0K9GVJT2C4Q2A`)라 `UUID`로 두면 첫 요청에서
 파싱이 터집니다. 계약도 `type: string`입니다.
@@ -18,6 +18,8 @@ from heymoa_ai.presentation.schemas.base import Wire
 
 __all__ = [
     "AnyChatEvent",
+    "ToolApprovalRequest",
+    "ToolApprovalResolved",
     "ChatEvent",
     "ErrorEvent",
     "MessageEnd",
@@ -65,6 +67,28 @@ class ToolCallResult(Wire):
     url: str | None = Field(default=None, description="생성·수정된 리소스 링크")
 
 
+class ToolApprovalRequest(Wire):
+    """쓰기 도구가 실행 전에 멈췄습니다. **스트림은 열린 채 유지됩니다.**"""
+
+    event: Literal["tool_approval_request"] = "tool_approval_request"
+    approvalId: str = Field(description="승인 API 호출에 쓰는 id")  # noqa: N815
+    toolCallId: str  # noqa: N815
+    tool: str = Field(description="예: linear.create_issue")
+    summary: str | None = Field(default=None, description="승인 카드 표시용 설명")
+
+
+class ToolApprovalResolved(Wire):
+    """`tool_approval_request`와 `approvalId`로 짝을 이룹니다.
+
+    **`REJECTED`에 타임아웃 만료가 포함됩니다.** 그래도 스트림은 `message_end`로 끝납니다 —
+    오류가 아니라고 계약이 정했습니다.
+    """
+
+    event: Literal["tool_approval_resolved"] = "tool_approval_resolved"
+    approvalId: str  # noqa: N815
+    decision: Literal["APPROVED", "REJECTED"]
+
+
 class MessageEnd(Wire):
     """정상 종료. content는 완성된 응답 전문이고 server가 이걸 히스토리로 저장합니다(tee)."""
 
@@ -84,8 +108,17 @@ class ErrorEvent(Wire):
     message: str
 
 
-AnyChatEvent = MessageStart | Token | ToolCallStart | ToolCallResult | MessageEnd | ErrorEvent
-"""여섯 이벤트의 합집합. 스트림은 이것만 흘립니다."""
+AnyChatEvent = (
+    MessageStart
+    | Token
+    | ToolCallStart
+    | ToolApprovalRequest
+    | ToolApprovalResolved
+    | ToolCallResult
+    | MessageEnd
+    | ErrorEvent
+)
+"""계약의 여덟 이벤트 전부입니다. 스트림은 이것만 흘립니다."""
 
 ChatEvent = Annotated[AnyChatEvent, Field(discriminator="event")]
 """역직렬화용입니다. `event` 필드로 어느 타입인지 가릅니다."""

@@ -26,9 +26,26 @@ class AgentProfile:
     tools: bool = False
     """도구를 바인딩하나. **`note`는 안 붙입니다** — 그 노트를 이미 통째로 갖고 있어서
     검색이 컨텍스트를 중복시킵니다. 기획의 "즉답"이 이것입니다."""
+    excludes_current_note: bool = False
+    """검색에서 현재 노트를 빼나. `meeting`은 이미 전사를 통째로 들고 있어서
+    검색으로 다시 가져오면 컨텍스트가 중복됩니다.
+
+    **도구 인자가 아니라 여기 있는 이유**는 모델이 뒤집을 수 없어야 하기 때문입니다."""
 
 
 PROFILES: dict[str, AgentProfile] = {
+    "meeting": AgentProfile(
+        key="meeting",
+        instruction=(
+            f"{COMMON}\n"
+            "이 대화는 **진행 중인 회의**의 공유 챗봇입니다. 전사가 매 턴 최신으로 주어집니다. "
+            "논의를 정리하고, 액션아이템을 뽑고, 결정을 박제하는 것이 하는 일입니다. "
+            "이슈를 만들어 달라는 요청이 오면 도구를 씁니다 — 실행 전에 입력자 승인을 받습니다."
+        ),
+        context=WholeNote(),
+        tools=True,
+        excludes_current_note=True,
+    ),
     "note": AgentProfile(
         key="note",
         instruction=(
@@ -53,9 +70,12 @@ PROFILES: dict[str, AgentProfile] = {
 
 
 def select_profile(chat_kind: ChatKind, scope: ChatScope) -> AgentProfile:
-    """지금은 `scope`만 봅니다.
+    """`(chatKind, scope)` 조합이 profile을 정합니다.
 
-    `(shared, note)`가 `meeting` profile로 가는 것은 APP-79입니다. 지금 그 분기를 넣으면
-    갈 곳 없는 profile 키가 생깁니다 — `chat_kind`를 인자로 받아두는 것까지가 여기 몫입니다.
+    **`scope`만으로는 안 갈립니다** — 공유 챗봇과 노트 스코프 개인 챗봇이 둘 다
+    `scope=note`로 옵니다. 기획 §3.2가 "진행 중인 회의에 대한 개인 챗봇 질문도 가능하다"고
+    정해서 `meetingStatus`로 대신 가를 수도 없습니다.
     """
-    return PROFILES["workspace" if scope == "workspace" else "note"]
+    if scope == "workspace":
+        return PROFILES["workspace"]
+    return PROFILES["meeting" if chat_kind == "shared" else "note"]

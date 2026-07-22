@@ -74,3 +74,9 @@ class Settings(BaseSettings):
     처리하지 않은 채 종료 때 `queue.join()`이 영영 안 끝납니다. 그래서 여기서 막습니다.
     """
     callback_timeout_seconds: float = 10.0
+    approval_timeout_seconds: float = 300.0
+    """쓰기 도구 승인 대기 상한입니다. **만료는 거절이지 오류가 아닙니다** — 계약이 그렇게 정했습니다.
+
+    이 시간 동안 SSE 연결 하나가 붙들려 있습니다. 너무 길면 연결이 쌓이고,
+    너무 짧으면 유저가 승인 카드를 보기 전에 만료됩니다.
+    """

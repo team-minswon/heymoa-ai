@@ -14,6 +14,7 @@ from langgraph.checkpoint.postgres.aio import AsyncPostgresSaver
 
 from heymoa_ai.infrastructure.analysis.embedding import OpenAIEmbedder
 from heymoa_ai.infrastructure.analysis.graph import LangGraphAnalyzer
+from heymoa_ai.infrastructure.chat.approval import InProcessApprovalRegistry
 from heymoa_ai.infrastructure.chat.tools.types import ChatDeps
 from heymoa_ai.infrastructure.config import Settings
 from heymoa_ai.infrastructure.db import create_engine, create_session_factory
@@ -79,9 +80,13 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         ),
         embeddings=app.state.embeddings_override or embeddings,
         store=store,
+        external_transport=app.state.external_transport_override,
     )
+    # 승인 레지스트리는 **엔드포인트 둘이 같이 씁니다** — SSE가 기다리고 승인 API가 깨웁니다.
+    approvals = InProcessApprovalRegistry(settings.approval_timeout_seconds)
+    app.state.approvals = approvals
     app.state.send_chat_message = build_send_chat_message(
-        settings, model, server_client, saver, callbacks, deps
+        settings, model, server_client, saver, callbacks, deps, approvals
     )
     # ponytail: 기동 시 DB가 죽어 있으면 테이블을 못 만들고, 살아난 뒤에도 다시 안 만듭니다.
     # 그때는 재기동이 필요합니다 — 배포 스텝으로 옮기면 같이 해결됩니다.
@@ -121,6 +126,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.state.analyzer_override = None
     app.state.embedder_override = None
     app.state.embeddings_override = None
+    app.state.external_transport_override = None
     app.state.transport_override = None
     # 실제 heymoa-server와 LLM에 붙습니다. 테스트가 갈아끼울 자리입니다.
     # `chat_model_override`는 분석 그래프도 같이 씁니다 — 배선은 그대로 두고 LLM만 바꿉니다.

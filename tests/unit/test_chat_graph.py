@@ -89,16 +89,19 @@ def _model(*replies: str) -> GenericFakeChatModel:
     [
         ("personal", "note", "note"),
         ("personal", "workspace", "workspace"),
-        # APP-79에서 meeting으로 갑니다. 지금 분기를 넣으면 갈 곳 없는 키가 생깁니다.
-        ("shared", "note", "note"),
+        # **`scope`만으로는 안 갈립니다** — 둘 다 `scope=note`로 옵니다.
+        ("shared", "note", "meeting"),
+        ("shared", "workspace", "workspace"),
     ],
 )
-def test_profile은_scope로_고른다(chat_kind: str, scope: str, expected: str) -> None:
+def test_profile은_chatKind와_scope_조합으로_고른다(
+    chat_kind: str, scope: str, expected: str
+) -> None:
     assert select_profile(chat_kind, scope).key == expected  # type: ignore[arg-type]
 
 
 def test_모든_profile이_레지스트리에_있다() -> None:
-    assert set(PROFILES) == {"note", "workspace"}
+    assert set(PROFILES) == {"meeting", "note", "workspace"}
 
 
 # ── 컨텍스트 조립 ─────────────────────────────────────────────────────────

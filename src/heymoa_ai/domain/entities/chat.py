@@ -10,6 +10,9 @@ from dataclasses import dataclass, field
 from typing import Literal
 
 __all__ = [
+    "ApprovalDecision",
+    "ApprovalRequested",
+    "ApprovalResolved",
     "ChatKind",
     "ChatScope",
     "ChatTurn",
@@ -17,11 +20,14 @@ __all__ = [
     "TextDelta",
     "TurnFailed",
     "TurnFinished",
+    "ToolFinished",
+    "ToolStarted",
     "TurnStarted",
 ]
 
 ChatScope = Literal["workspace", "note"]
 ChatKind = Literal["personal", "shared"]
+ApprovalDecision = Literal["APPROVED", "REJECTED"]
 
 
 @dataclass(frozen=True, slots=True)
@@ -68,4 +74,48 @@ class TurnFailed:
     message: str
 
 
-ChatTurnEvent = TurnStarted | TextDelta | TurnFinished | TurnFailed
+@dataclass(frozen=True, slots=True)
+class ToolStarted:
+    tool_call_id: str
+    tool: str
+    summary: str | None = None
+
+
+@dataclass(frozen=True, slots=True)
+class ToolFinished:
+    """**`status="error"`여도 스트림은 계속됩니다.** 도구 401이 여기로 옵니다."""
+
+    tool_call_id: str
+    status: Literal["success", "error"]
+    summary: str | None = None
+    url: str | None = None
+
+
+@dataclass(frozen=True, slots=True)
+class ApprovalRequested:
+    """쓰기 도구가 실행 전에 멈췄습니다. 스트림은 열린 채 승인을 기다립니다."""
+
+    approval_id: str
+    tool_call_id: str
+    tool: str
+    summary: str | None = None
+
+
+@dataclass(frozen=True, slots=True)
+class ApprovalResolved:
+    """`REJECTED`에는 타임아웃 만료가 포함됩니다. **오류가 아닙니다.**"""
+
+    approval_id: str
+    decision: ApprovalDecision
+
+
+ChatTurnEvent = (
+    TurnStarted
+    | TextDelta
+    | ToolStarted
+    | ToolFinished
+    | ApprovalRequested
+    | ApprovalResolved
+    | TurnFinished
+    | TurnFailed
+)

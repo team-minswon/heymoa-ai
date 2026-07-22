@@ -20,3 +20,8 @@ class ChatContext:
     **모델이 정할 수 없는 값이라는 것이 요점입니다.**"""
 
     turn: ChatTurn
+    excludes_current_note: bool = False
+    """`meeting` profile이 검색에서 현재 노트를 빼는 스위치입니다.
+
+    도구 인자가 아니라 여기 있는 이유는 **모델이 뒤집을 수 없어야** 하기 때문입니다.
+    """

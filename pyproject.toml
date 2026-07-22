@@ -65,8 +65,10 @@ cache_dir = ".cache/mypy"
 python_version = "3.12"
 strict = true
 files = ["src", "tests"]
-# src는 패키지 루트, .은 tests 루트 — conftest.py가 계층마다 있어 모듈명이 겹친다
-mypy_path = "src:."
+# src는 패키지 루트, .은 tests 루트 — conftest.py가 계층마다 있어 모듈명이 겹친다.
+# tests/integration은 그 conftest의 가짜 모델·대역을 두 테스트 파일이 같이 import해서 넣는다
+# (pytest는 rootdir 기준으로 찾지만 mypy는 못 찾는다).
+mypy_path = "src:.:tests/integration"
 explicit_package_bases = true
 
 [tool.pytest.ini_options]

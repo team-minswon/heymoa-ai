@@ -46,12 +46,10 @@ def _ours(app: FastAPI) -> dict[str, Any]:
 
 
 def test_계약의_모든_경로가_구현에_있다(app: FastAPI) -> None:
-    """승인 재개는 아직 없습니다. 그건 미구현으로 명시하고, 나머지는 전부 있어야 합니다."""
+    """계약의 경로가 전부 구현됐습니다. 하나라도 빠지면 여기서 잡힙니다."""
     contracted = set(_contract()["paths"])
     implemented = set(_ours(app)["paths"])
-    known_missing = {
-        "/internal/v1/agent-chats/{chatId}/approvals/{approvalId}",  # APP-79 도구 승인 재개
-    }
+    known_missing: set[str] = set()
 
     assert contracted - implemented == known_missing, (
         f"계약에 있는데 구현에 없다: {contracted - implemented - known_missing}"
