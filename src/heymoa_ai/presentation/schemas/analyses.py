@@ -26,7 +26,7 @@ class CreateAnalysisRequest(_Wire):
     callbackUrl: str  # noqa: N815
     language: str | None = None
     participants: list[str] = Field(default_factory=list)
-    segments: list[TranscriptSegmentIn]
+    segments: list[TranscriptSegmentIn] = Field(min_length=1)
 
     def to_job(self) -> AnalysisJob:
         return AnalysisJob(

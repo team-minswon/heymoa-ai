@@ -83,6 +83,14 @@ def test_계약에_없는_필드는_422다(client: TestClient) -> None:
     assert response.status_code == 422
 
 
+def test_전사가_비어_있으면_422다(client: TestClient) -> None:
+    """빈 전사를 LLM까지 보내면 요약할 것이 없다는 답만 돌아온다."""
+    with client:
+        response = client.post("/internal/v1/analyses", json={**PAYLOAD, "segments": []})
+
+    assert response.status_code == 422
+
+
 def test_필수_필드가_없으면_422다(client: TestClient) -> None:
     payload = {k: v for k, v in PAYLOAD.items() if k != "segments"}
     with client:

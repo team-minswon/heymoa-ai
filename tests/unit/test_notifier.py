@@ -83,10 +83,47 @@ async def test_callback_url로_POST한다() -> None:
     assert str(seen[0].url) == URL
 
 
-async def test_server가_500을_주면_예외가_난다() -> None:
+async def test_500이면_다시_보내고_그래도_안_되면_예외를_낸다() -> None:
+    """server 워치독이 결국 복구하지만 10분 걸린다. 짧은 재시도로 그걸 피한다."""
+    tries = 0
+
     def handler(request: httpx.Request) -> httpx.Response:
+        nonlocal tries
+        tries += 1
         return httpx.Response(500)
 
     async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client:
         with pytest.raises(httpx.HTTPStatusError):
             await HttpNotifier(client).succeeded(URL, "01JABCDEFGHIJ", RESULT)
+
+    assert tries == 3
+
+
+async def test_일시적_실패_뒤_성공하면_예외가_안_난다() -> None:
+    tries = 0
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        nonlocal tries
+        tries += 1
+        return httpx.Response(503) if tries == 1 else httpx.Response(204)
+
+    async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client:
+        await HttpNotifier(client).succeeded(URL, "01JABCDEFGHIJ", RESULT)
+
+    assert tries == 2
+
+
+async def test_400이면_다시_보내지_않는다() -> None:
+    """payload가 틀린 것이라 같은 걸 또 보내봐야 같은 답이 온다."""
+    tries = 0
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        nonlocal tries
+        tries += 1
+        return httpx.Response(400)
+
+    async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client:
+        with pytest.raises(httpx.HTTPStatusError):
+            await HttpNotifier(client).succeeded(URL, "01JABCDEFGHIJ", RESULT)
+
+    assert tries == 1

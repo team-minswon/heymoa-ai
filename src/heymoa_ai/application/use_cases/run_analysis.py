@@ -1,3 +1,5 @@
+import asyncio
+
 from heymoa_ai.application.dto.analysis import AnalysisJob
 from heymoa_ai.domain.ports.analysis import (
     AnalysisNotifier,
@@ -8,6 +10,15 @@ from heymoa_ai.domain.ports.analysis import (
 __all__ = ["RunAnalysis"]
 
 LLM_PROVIDER_ERROR = "LLM_PROVIDER_ERROR"
+TIMEOUT = "TIMEOUT"
+
+
+def _error_code(exc: BaseException) -> str:
+    """server가 재시도할 가치가 있는지 판단할 수 있어야 한다.
+
+    `INVALID_TRANSCRIPT`는 여기까지 오지 않는다 — 요청 검증에서 422로 막힌다.
+    """
+    return TIMEOUT if isinstance(exc, TimeoutError) else LLM_PROVIDER_ERROR
 
 
 class RunAnalysis:
@@ -29,10 +40,13 @@ class RunAnalysis:
 
         try:
             result = await self._analyzer.analyze(job.to_transcript())
+        except asyncio.CancelledError:
+            # shutdown이다. callback을 보내면 안 된다 — server가 재요청하면 그때 처리한다.
+            raise
         # 어떤 이유로 실패했든 server는 결과를 기다린다. 조용히 끝내면 안 된다.
         except Exception as exc:  # noqa: BLE001
             await self._notifier.failed(
-                job.callback_url, job.analysis_id, LLM_PROVIDER_ERROR, str(exc)
+                job.callback_url, job.analysis_id, _error_code(exc), str(exc)
             )
             return
 

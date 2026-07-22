@@ -23,6 +23,9 @@ superpowers의 스킬이 이 도메인에 안 맞으면 같은 이름으로 덮�
 | 별도 워커(arq) — 잡 유실 방지 | 분석 유실이 관측되거나 분석 시간이 배포 주기보다 길어질 때 | 재시도·워치독이 heymoa-server 소유다. 지금 넣으면 기능 중복 |
 | Bedrock 어댑터 | Bedrock으로 갈 때 | 경계(`CachedPrompt` + 어댑터 Protocol)는 이미 그어뒀다. 붙이는 건 구현 하나 |
 | 로그 마스킹 | `toolCredentials`가 들어오는 채팅 기능 | 마스킹할 비밀이 아직 없다 |
+| 토큰 사용량·소요 시간 로그 | 실제 전사로 한 번 돌려본 뒤 | 무엇을 재야 하는지는 돌려봐야 안다 |
+| 전사 길이 상한 | 컨텍스트 초과가 실제로 나거나 실제 전사 길이를 측정한 뒤 | 지금 정하면 추측 숫자가 된다. 3시간 회의가 몇 토큰인지 본 적이 없다 |
+| graceful shutdown 검증 | 첫 배포 | 코드가 아니라 운영 환경에서 확인할 문제다. `stop()`은 `join()`을 하지만 uvicorn이 SIGTERM에서 lifespan을 제대로 부르는지는 미확인 |
 
 근거는 [분석 실행 엔진 ADR](decisions/2026-07-22-analysis-execution-engine.md).
 

@@ -1,5 +1,7 @@
 """분석 use case. port가 전부 스텁이라 DB·HTTP·LLM 없이 돈다."""
 
+import pytest
+
 from heymoa_ai.application.dto.analysis import AnalysisJob, JobSegment
 from heymoa_ai.application.use_cases.run_analysis import RunAnalysis
 from heymoa_ai.domain.entities.analysis import AnalysisResult, Transcript
@@ -26,7 +28,7 @@ def make_job(analysis_id: str = "01JABCDEFGHIJ") -> AnalysisJob:
 
 class StubAnalyzer:
     def __init__(
-        self, result: AnalysisResult | None = None, error: Exception | None = None
+        self, result: AnalysisResult | None = None, error: BaseException | None = None
     ) -> None:
         self.result = result or RESULT
         self.error = error
@@ -92,6 +94,30 @@ async def test_분석이_실패하면_실패를_알리고_저장하지_않는다
     assert store.saved == {}
     assert notifier.successes == []
     assert notifier.failures == [("01JABCDEFGHIJ", "LLM_PROVIDER_ERROR", "provider down")]
+
+
+async def test_타임아웃은_다른_코드로_알린다() -> None:
+    """server가 재시도할 가치가 있는지 판단할 수 있어야 한다."""
+    analyzer = StubAnalyzer(error=TimeoutError("180s"))
+    store, notifier = StubStore(), StubNotifier()
+
+    await RunAnalysis(analyzer, store, notifier)(make_job())
+
+    assert notifier.failures == [("01JABCDEFGHIJ", "TIMEOUT", "180s")]
+
+
+async def test_취소는_callback_없이_위로_올라간다() -> None:
+    """shutdown이다. 여기서 실패를 알리면 server가 재요청할 것을 미리 실패로 만든다."""
+    import asyncio
+
+    analyzer = StubAnalyzer(error=asyncio.CancelledError())
+    store, notifier = StubStore(), StubNotifier()
+
+    with pytest.raises(asyncio.CancelledError):
+        await RunAnalysis(analyzer, store, notifier)(make_job())
+
+    assert notifier.failures == []
+    assert notifier.successes == []
 
 
 async def test_전사는_화자와_함께_markdown으로_넘어간다() -> None:
