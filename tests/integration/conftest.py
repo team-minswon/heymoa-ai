@@ -53,7 +53,9 @@ class ScriptedChatModel(BaseChatModel):
         **kwargs: Any,
     ) -> Iterator[ChatGenerationChunk]:
         self.prompts.append(list(messages))
-        reply = self.replies[self.calls]
+        # 대본이 떨어지면 마지막 답을 반복합니다. 턴이 늘어날 때마다 대본을 늘리지
+        # 않아도 되고, 도구 호출을 반복하지 않아서 루프가 안 생깁니다.
+        reply = self.replies[min(self.calls, len(self.replies) - 1)]
         object.__setattr__(self, "calls", self.calls + 1)
         if reply.tool_calls:
             yield ChatGenerationChunk(

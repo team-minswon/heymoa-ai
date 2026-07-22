@@ -299,7 +299,11 @@ def _approve(call: dict[str, Any]) -> bool:
     """
     decision = interrupt(
         {
-            "approvalId": f"{call['id']}",
+            # **tool_call id를 그대로 쓰면 안 됩니다.** 같은 chat에서 지난 턴의 카드가
+            # 늦게 눌렸을 때, id가 겹치면 **현재 대기가 그 승인으로 풀립니다** — 유저가
+            # 지금 카드를 안 봤는데 쓰기 도구가 돕니다. 재개 때 이 값이 다시 계산되지만
+            # `interrupt()`가 저장된 결정을 돌려줘서 payload는 무시됩니다.
+            "approvalId": uuid4().hex,
             "toolCallId": str(call["id"]),
             "tool": str(call["name"]),
             "summary": _summarize(call),

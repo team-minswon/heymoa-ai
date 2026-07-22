@@ -55,24 +55,30 @@ def approval_db(schema: str) -> Iterator[str]:
     yield schema
 
 
-def _creating_model() -> ScriptedChatModel:
-    return ScriptedChatModel(
-        replies=[
+def _creating_model(rounds: int = 1) -> ScriptedChatModel:
+    """`rounds`만큼 "도구 호출 → 답" 대본을 반복합니다.
+
+    턴 하나가 대본 둘을 씁니다 (도구 호출 하나, 마무리 답 하나).
+    """
+    replies: list[AIMessage] = []
+    for i in range(rounds):
+        replies.append(
             AIMessage(
                 content="",
                 tool_calls=[
                     ToolCall(
                         name="linear.create_issue",
                         args={"team_id": "T1", "title": "배포 스크립트 수정"},
+                        # **id를 일부러 반복합니다.** codex가 지적한 시나리오가
+                        # "지난 턴도 `c1`, 이번 턴도 `c1`"입니다. provider가 id를
+                        # 재사용하거나 재시도로 같은 값이 오면 실제로 이렇게 됩니다.
                         id="c1",
                     )
                 ],
-            ),
-            AIMessage(content="처리했습니다"),
-        ],
-        prompts=[],
-        bound=[],
-    )
+            )
+        )
+        replies.append(AIMessage(content="처리했습니다"))
+    return ScriptedChatModel(replies=replies, prompts=[], bound=[])
 
 
 def _app(db: str, model: ScriptedChatModel, external: _External) -> Any:
@@ -338,3 +344,42 @@ async def test_동시에_두_턴이_안_겹친다() -> None:
         ["start:첫째", "end:첫째", "start:둘째", "end:둘째"],
         ["start:둘째", "end:둘째", "start:첫째", "end:첫째"],
     ), f"두 턴이 겹쳤습니다: {order}"
+
+
+async def test_지난_턴의_승인_카드는_현재_대기를_못_푼다(approval_db: str) -> None:
+    """**`approvalId`가 tool_call id면 뚫립니다.**
+
+    같은 chat에서 지난 턴의 카드가 늦게 눌렸을 때 id가 겹치면 현재 대기가 그 승인으로
+    풀립니다 — 유저가 지금 카드를 보지도 않았는데 쓰기 도구가 돕니다.
+    """
+    external = _External()
+    app = _app(approval_db, _creating_model(rounds=2), external)
+
+    async with app.router.lifespan_context(app):
+        first = await _run(app, client_timeout=10, decision=None)  # 타임아웃으로 끝냅니다
+        stale = next(e for e in first if e["event"] == "tool_approval_request")["approvalId"]
+
+        second_ids: list[str] = []
+
+        async def watch() -> None:
+            for _ in range(400):
+                if ids := app.state.approvals.pending:
+                    second_ids.extend(ids)
+                    return
+                await asyncio.sleep(0.01)
+
+        async def send_stale() -> None:
+            await watch()
+            async with httpx.AsyncClient(
+                transport=ASGITransport(app=app), base_url="http://ai"
+            ) as client:
+                response = await client.post(
+                    f"/internal/v1/agent-chats/{CHAT_ID}/approvals/{stale}",
+                    json={"decision": "APPROVED"},
+                )
+                assert response.status_code == 404, "지난 턴 카드가 현재 대기를 풀었습니다"
+
+        await asyncio.gather(_run(app, client_timeout=10, decision=None), send_stale())
+
+    assert second_ids and second_ids[0] != stale, "턴마다 approvalId가 달라야 합니다"
+    assert external.calls == []
