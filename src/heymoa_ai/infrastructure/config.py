@@ -45,6 +45,11 @@ class Settings(BaseSettings):
     로그 한 줄, 예외 메시지 하나로 새기에 충분합니다. 값을 쓸 땐 `.get_secret_value()`.
     """
 
+    embedding_model: str = "text-embedding-3-small"
+    """전사 임베딩 모델입니다. **차원은 설정으로 안 뺍니다** — 바꾸면 마이그레이션도
+    같이 바뀌어서 두 곳이 갈라집니다. 모델을 바꾸려면 마이그레이션과 함께 바꿉니다.
+    """
+
     langfuse_public_key: SecretStr = SecretStr("")
     """비어 있으면 트레이싱을 아예 붙이지 않습니다 — 키가 곧 스위치라 별도 on/off 플래그가 없습니다."""
     langfuse_secret_key: SecretStr = SecretStr("")

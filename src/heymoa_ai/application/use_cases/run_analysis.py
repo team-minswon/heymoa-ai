@@ -47,7 +47,9 @@ class RunAnalysis:
 
         started = time.perf_counter()
         try:
-            result = await self._analyzer.analyze(job.to_transcript(), run_key=job.analysis_id)
+            result = await self._analyzer.analyze(
+                job.to_transcript(), run_key=job.analysis_id, note_id=job.note_id
+            )
         except asyncio.CancelledError:
             # shutdown입니다. callback을 보내면 안 됩니다. server가 재요청하면 그때 처리합니다.
             raise

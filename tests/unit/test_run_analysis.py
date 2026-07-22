@@ -36,9 +36,13 @@ class StubAnalyzer:
         self.result = result or RESULT
         self.error = error
         self.calls: list[Transcript] = []
+        self.keys: list[tuple[str, str]] = []
 
-    async def analyze(self, transcript: Transcript, *, run_key: str) -> AnalysisResult:
+    async def analyze(
+        self, transcript: Transcript, *, run_key: str, note_id: str = ""
+    ) -> AnalysisResult:
         self.calls.append(transcript)
+        self.keys.append((run_key, note_id))
         if self.error:
             raise self.error
         return self.result
@@ -214,3 +218,20 @@ async def test_보관된_결과를_다시_보낼_때도_로그가_남는다(
         await RunAnalysis(analyzer, store, notifier)(make_job())
 
     assert any("보관된 결과" in r.getMessage() for r in caplog.records)
+
+
+async def test_analyzer에_note_id를_넘긴다() -> None:
+    """**이 한 줄이 임베딩 배선의 전부입니다.**
+
+    안 넘기면 `note_id`가 빈 문자열이 되고 임베딩 노드가 조용히 건너뜁니다 — 기능이
+    통째로 꺼지는데 다른 어떤 테스트도 안 울립니다. `note_id`에 기본값이 있어서 mypy도
+    못 잡습니다. 그래서 여기서 봅니다.
+
+    `run_key`와 다른 값이어야 합니다. `run_key`(=`analysis_id`)는 재분석마다 바뀌어서
+    그걸로 지우면 행이 쌓입니다.
+    """
+    analyzer = StubAnalyzer()
+
+    await RunAnalysis(analyzer, StubStore(), StubNotifier())(make_job("0ANALYSIS0001"))
+
+    assert analyzer.keys == [("0ANALYSIS0001", "01JNOTE000001")]

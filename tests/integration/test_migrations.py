@@ -8,7 +8,7 @@ from sqlalchemy import create_engine, text
 
 ROOT = Path(__file__).resolve().parents[2]
 
-LATEST_REVISION = "0002"
+LATEST_REVISION = "0003"
 """마이그레이션을 더하면 여기도 올립니다. 하드코딩이 의도입니다.
 "head까지 갔다"만 보면 마이그레이션이 하나 빠져도 통과합니다."""
 
@@ -86,3 +86,29 @@ def test_비밀번호에_퍼센트가_있어도_마이그레이션이_뜬다() -
     )
 
     assert "interpolation" not in result.stderr.lower(), result.stderr
+
+
+def test_임베딩_테이블의_인덱스와_제약이_실제로_생긴다(migrated: str) -> None:
+    """**셋 다 없어도 나머지 테스트는 전부 초록입니다.** 그래서 여기서 직접 봅니다.
+
+    `UNIQUE`는 재적재에서 DELETE가 빠진 경로가 생겼을 때 조용히 중복되는 대신 터지게 하는
+    안전망이고, HNSW는 **지금 만들어야** 하는 것입니다 — 데이터가 쌓인 뒤에 만들면 락이 걸립니다.
+    """
+    engine = create_engine(migrated)
+    with engine.connect() as conn:
+        indexes = {
+            row[0]: row[1]
+            for row in conn.execute(
+                text(
+                    "SELECT indexname, indexdef FROM pg_indexes "
+                    "WHERE tablename = 'transcript_embeddings'"
+                )
+            ).fetchall()
+        }
+    engine.dispose()
+
+    assert "uq_transcript_embeddings_note_chunk" in indexes
+    assert "ix_transcript_embeddings_note_id" in indexes
+    assert "hnsw" in indexes.get("ix_transcript_embeddings_hnsw", ""), (
+        "HNSW가 아니면 벡터 검색이 순차 스캔으로 떨어집니다"
+    )

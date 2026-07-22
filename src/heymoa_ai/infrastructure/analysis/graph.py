@@ -1,3 +1,5 @@
+import asyncio
+import logging
 from typing import Any, Protocol, TypedDict
 
 import httpx
@@ -6,12 +8,15 @@ from langgraph.errors import NodeTimeoutError
 from langgraph.graph import END, START, StateGraph
 from langgraph.types import RetryPolicy
 
-from heymoa_ai.domain.entities.analysis import AnalysisResult, Transcript
+from heymoa_ai.domain.entities.analysis import AnalysisResult, Transcript, TranscriptSegment
 from heymoa_ai.domain.errors import AnalysisFailedError, AnalysisTimeoutError
+from heymoa_ai.infrastructure.analysis.embedding import TranscriptEmbedder
 from heymoa_ai.infrastructure.analysis.sections import SECTIONS, Section
 from heymoa_ai.infrastructure.llm import CachedPrompt
 
 __all__ = ["LangGraphAnalyzer"]
+
+logger = logging.getLogger(__name__)
 
 TIMEOUTS = (TimeoutError, NodeTimeoutError, openai.APITimeoutError, httpx.TimeoutException)
 """셋 다 `TimeoutError` 하위가 아니라서 하나씩 적어야 합니다.
@@ -39,6 +44,18 @@ RETRY = RetryPolicy(max_attempts=3, backoff_factor=2.0, jitter=True)
 
 NODE_TIMEOUT = 180.0
 
+EMBED_NODE = "embed-transcript"
+
+EMBED_TIMEOUT = 60.0
+"""**`add_node(timeout=)`을 쓰면 안 됩니다.**
+
+그건 노드 코루틴을 취소하고 `NodeTimeoutError`를 **노드 밖에서** 올려서, 노드 안의
+`try/except`가 볼 자리에 없습니다. 그러면 임베딩 지연 하나가 `AnalysisTimeoutError`가 되고
+`TIMEOUT` callback으로 나가서, **이미 돈을 다 쓴 요약을 버리고 server가 처음부터 재시도합니다.**
+
+여기서 `asyncio.wait_for`로 감싸야 우리가 삼킬 수 있습니다.
+"""
+
 FEATURE = "analysis"
 """Langfuse 프로젝트 하나에 분석과 채팅이 같이 쌓입니다. 이 값으로 갈라 봅니다."""
 
@@ -56,6 +73,28 @@ class ChatModel(Protocol):
 
 class _State(TypedDict, total=False):
     transcript: str
+    """요약 노드 셋이 쓰는 markdown입니다.
+
+    아래 `segments`와 같은 내용을 두 모양으로 담습니다.
+
+    ponytail: 그래서 trace 입력이 두 배입니다. 요약 노드가 `segments`에서 직접 렌더하게
+    바꾸면 사라지는데, 그건 요약 노드 셋을 다 건드리는 일이라 여기서는 안 합니다
+    """
+
+    segments: tuple[TranscriptSegment, ...]
+    """임베딩 노드가 씁니다. 시각이 필요해서 markdown으로는 안 됩니다."""
+
+    note_id: str
+    """임베딩의 멱등 키입니다. **`run_key`(=`analysis_id`)가 아닙니다** —
+    재분석하면 `analysis_id`는 바뀌고 `note_id`는 그대로라, `run_key`로 지우면 행이 쌓입니다."""
+
+    embedding_error: str
+    """임베딩이 실패한 이유입니다. **노드가 로그를 안 남기는 대신 여기에 담습니다** —
+    `AGENTS.md`가 "노드 안에 로그를 넣지 않습니다"라고 정했고, 그 근거인 "그래프 내부는
+    Langfuse가 본다"가 **삼킨 예외에서는 성립하지 않습니다.** 노드가 성공으로 끝나서
+    trace에 아무것도 안 남기 때문입니다. 출력으로 올려 trace와 로그 양쪽에 남깁니다.
+    """
+
     overview: str
     action_items: str
     insights: str
@@ -72,15 +111,24 @@ class _Output(TypedDict, total=False):
     overview: str
     action_items: str
     insights: str
+    embedding_error: str
 
 
 class LangGraphAnalyzer:
-    def __init__(self, model: ChatModel, callbacks: list[Any] | None = None) -> None:
+    def __init__(
+        self,
+        model: ChatModel,
+        callbacks: list[Any] | None = None,
+        embedder: TranscriptEmbedder | None = None,
+    ) -> None:
         self._model = model
         self._callbacks = callbacks or []
+        self._embedder = embedder
         self._graph = self._build()
 
-    async def analyze(self, transcript: Transcript, *, run_key: str) -> AnalysisResult:
+    async def analyze(
+        self, transcript: Transcript, *, run_key: str, note_id: str = ""
+    ) -> AnalysisResult:
         """`run_key`는 로그와 trace를 잇는 열쇠입니다. 없으면 trace가 익명 실행 더미가 됩니다."""
         config = {
             "run_name": RUN_NAME,
@@ -89,11 +137,21 @@ class LangGraphAnalyzer:
         }
         try:
             final = await self._graph.ainvoke(
-                {"transcript": transcript.to_markdown()}, config=config
+                {
+                    "transcript": transcript.to_markdown(),
+                    "segments": transcript.segments,
+                    "note_id": note_id,
+                },
+                config=config,
             )
         except Exception as exc:
             failure = AnalysisTimeoutError if _is_timeout(exc) else AnalysisFailedError
             raise failure(str(exc)) from exc
+        # 임베딩 실패는 여기서만 로그로 나갑니다. 노드는 사실만 state에 담습니다.
+        if failure := final.get("embedding_error"):
+            logger.warning(
+                "전사 임베딩에 실패했습니다. 요약은 정상입니다: note_id=%s %s", note_id, failure
+            )
         return AnalysisResult(
             overview=final.get("overview", ""),
             action_items=final.get("action_items", ""),
@@ -110,7 +168,37 @@ class LangGraphAnalyzer:
             # START에서 각각 이어야 동시에 돕니다. 체인으로 이으면 순차가 됩니다.
             graph.add_edge(START, name)
             graph.add_edge(name, END)
+        # 재시도도 노드 타임아웃도 안 겁니다. 둘 다 실패를 우리 손 밖으로 내보냅니다 —
+        # 재시도는 지연만 만들고, 노드 타임아웃은 예외를 노드 밖에서 올립니다.
+        graph.add_node(EMBED_NODE, self._embed)
+        graph.add_edge(START, EMBED_NODE)
+        graph.add_edge(EMBED_NODE, END)
         return graph.compile()
+
+    async def _embed(self, state: _State) -> dict[str, str]:
+        """**실패를 여기서 삼킵니다.**
+
+        요약이 본체고 임베딩은 부산물인데, 예외를 올리면 그래프 전체가 터지고
+        `RunAnalysis`가 `FAILED` callback을 쏩니다 — 회의 요약이 임베딩 때문에
+        통째로 날아갑니다. 병렬 노드 하나의 예외가 `ainvoke` 밖으로 그대로 나오는 것을
+        확인했습니다.
+
+        빠진 노트가 실제로 생기면 재적재 경로를 만듭니다.
+
+        ponytail: 지금은 재적재 경로가 없습니다. 실패한 노트는 재분석 전까지 검색에 안 잡힙니다
+        """
+        note_id = state.get("note_id") or ""
+        if self._embedder is None or not note_id:
+            return {}
+        try:
+            # `TimeoutError`도 `Exception`이라 아래에서 같이 삼켜집니다. 이게 요점입니다.
+            await asyncio.wait_for(
+                self._embedder.embed(note_id, state.get("segments", ())), timeout=EMBED_TIMEOUT
+            )
+        except Exception as exc:
+            # 로그는 서비스 경계(`analyze`)가 남깁니다. 노드 안에서는 사실만 담습니다.
+            return {"embedding_error": f"{type(exc).__name__}: {exc}"}
+        return {}
 
     def _make_node(self, section: Section) -> Any:
         async def node(state: _State) -> dict[str, str]:
