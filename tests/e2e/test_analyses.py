@@ -1,16 +1,21 @@
 """요청 접수부터 callback까지. analyzer만 스텁이고 나머지는 실물이다."""
 
 import asyncio
+import json
 
 import httpx
 import pytest
 from fastapi.testclient import TestClient
 
-from heymoa_ai.domain.entities.analysis import AnalysisResult
+from heymoa_ai.domain.entities.analysis import ActionItem, AnalysisResult, Insight
 from heymoa_ai.infrastructure.config import Settings
 from heymoa_ai.presentation.app import create_app
 
-RESULT = AnalysisResult(overview="# 개요", action_items="- 배포", insights="- 느림")
+RESULT = AnalysisResult(
+    overview="이번 회의는 배포 개선을 다뤘다.",
+    action_items=(ActionItem(content="배포 스크립트 수정", assignee="민수"),),
+    insights=(Insight(content="배포가 수동이다"),),
+)
 
 PAYLOAD = {
     "analysisId": "01JABCDEFGHIJ",
@@ -65,9 +70,10 @@ def test_잠시_뒤_결과가_callback으로_간다(
         client.post("/internal/v1/analyses", json=PAYLOAD)
 
     assert len(callbacks) == 1
-    body = callbacks[0].read().decode()
-    assert '"status":"SUCCEEDED"' in body.replace(" ", "")
-    assert "개요" in body
+    body = json.loads(callbacks[0].read())
+    assert body["status"] == "SUCCEEDED"
+    assert body["overview"] == "이번 회의는 배포 개선을 다뤘다."
+    assert body["actionItems"] == "- 민수: 배포 스크립트 수정"
 
 
 def test_계약에_없는_필드는_422다(client: TestClient) -> None:

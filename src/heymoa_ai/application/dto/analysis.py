@@ -1,7 +1,7 @@
 """큐에 실리는 작업 단위.
 
-직렬화가 요구사항이라 pydantic을 쓴다 — 워커로 나가는 날 이 payload를
-그대로 Redis에 넣어야 한다. dataclass로 시작하면 그날 직렬화 코드를 새로 짜게 된다.
+pydantic을 쓴 이유는 나중에 워커로 옮길 때 이 값을 그대로 Redis에 넣어야 해서다.
+dataclass로 두면 그때 직렬화 코드를 새로 만들어야 한다.
 """
 
 from pydantic import BaseModel, ConfigDict

@@ -11,9 +11,13 @@
 > 이 설계도 한 번 낡은 브랜치의 스키마를 보고 쓰였다가 고쳤다 —
 > `git -C ../docs show origin/main:contracts/heymoa-ai.openapi.yml`
 
-**결과 3종은 전부 markdown 문자열이다.** 오브젝트 배열이 아니다(계약이 `840acee`에서 바뀌었다).
-server는 파싱 없이 그대로 저장하고 web이 markdown으로 렌더한다. 그래서 우리도 structured output을
-쓰지 않는다 — 모델이 뱉은 markdown이 그대로 payload다.
+**계약의 결과 3종은 markdown 문자열이다.** 오브젝트 배열이 아니다(`840acee`에서 바뀌었다).
+server는 파싱 없이 그대로 저장하고 web이 markdown으로 렌더한다.
+
+**하지만 우리 안에서는 구조를 갖는다.** LLM에게는 structured output으로 받고,
+callback을 보낼 때 markdown으로 렌더한다. 형식 규칙을 프롬프트가 아니라 스키마가 갖게 되어
+품질이 안정되고, 항목 단위로 평가할 수 있다 — markdown 덩어리 하나로는
+"할 일이 몇 개 나왔나"를 셀 수 없다. 렌더링은 `infrastructure/heymoa_server/schemas.py`가 한다.
 
 ## 1. 실행 구조 — 큐를 port 뒤에 둔다
 
@@ -21,9 +25,9 @@ server는 파싱 없이 그대로 저장하고 web이 markdown으로 렌더한�
 언젠가 별도 워커로 나간다. 그날 바뀌는 범위를 DI 한 줄로 묶어두는 게 이 절의 목적이다.
 
 ```python
-# domain/ports/analysis.py
+# application/ports/queue.py
 class AnalysisQueue(Protocol):
-    """접수만 보장한다. 실행 시점은 구현이 정한다."""
+    """받았다는 것만 보장한다. 언제 처리되는지는 약속하지 않는다."""
     async def enqueue(self, job: AnalysisJob) -> None: ...
 ```
 
@@ -51,9 +55,9 @@ class InProcessQueue:
     def __init__(self, handler: Callable[[AnalysisJob], Awaitable[None]], workers: int = 2): ...
 ```
 
-### 잡 유실을 감수하는 근거
+### 처리 중이던 요청이 사라지는 걸 감수하는 근거
 
-프로세스가 죽으면 진행 중인 분석이 사라진다. 그 구멍은 이미 메워져 있다 —
+프로세스가 죽으면 처리 중이던 분석이 사라진다. 그 구멍은 이미 메워져 있다 —
 **재시도와 워치독이 heymoa-server 소유다.** server가 타임아웃을 보고 재요청하면
 멱등성 캐시가 중복 실행을 막는다. 여기서 워커를 넣으면 server가 하는 일을 한 번 더 하는 셈이다.
 
@@ -67,8 +71,9 @@ application/dto/          AnalysisJob                queue payload. snake_case, 
 domain/entities/          Transcript, AnalysisResult 순수 dataclass. 외부 의존 0
 ```
 
-`AnalysisResult`는 필드 셋이 전부 `str`이다 — `overview`, `action_items`, `insights`.
-없으면 빈 문자열이지 빈 배열이 아니다.
+`AnalysisResult`는 `overview: str`과 `action_items: tuple[ActionItem, ...]`,
+`insights: tuple[Insight, ...]`를 갖는다. 개요만 산문이라 구조가 없다.
+계약이 요구하는 빈 문자열은 렌더링 시점에 만들어진다.
 
 **domain만 dataclass, application DTO는 pydantic.** queue payload는 직렬화가 요구사항이다.
 dataclass로 시작하면 워커 전환 때 직렬화 코드를 새로 짜게 된다. pydantic은 프레임워크가 아니라
@@ -103,7 +108,7 @@ class RunAnalysis:
 
     async def __call__(self, job: AnalysisJob) -> None:
         if cached := await self.results.get(job.analysis_id):
-            await self.notifier.send(cached)      # 완료된 잡 → 재발송
+            await self.notifier.succeeded(...)    # 전에 끝낸 것 → 결과만 다시 보낸다
             return
         try:
             result = await self.analyzer.analyze(job.to_transcript())
@@ -158,7 +163,7 @@ flowchart LR
 
 병렬 fan-out이 확정되면서 값이 생겼다. fan-out/fan-in과 노드별 재시도가 LangGraph의 기본 기능이다.
 
-**반대로 뒤집을 조건**: 병렬을 접고 단일 호출 + structured output으로 가면 그래프가 다시 무의미해진다.
+**반대로 뒤집을 조건**: 항목을 한 번의 호출로 다 뽑게 되면 노드가 하나뿐이라 그래프가 무의미해진다.
 
 ## 5. LLM provider — 캐시 경계를 데이터로 표현한다
 
@@ -184,7 +189,7 @@ class CachedPrompt:
 
 ### 지금 넣는 범위
 
-`langchain-openai`의 `ChatOpenAI` 하나가 OpenAI와 vLLM을 둘 다 커버한다. **vLLM은 어댑터가 0개다.**
+`langchain-openai`의 `ChatOpenAI` 하나가 OpenAI와 vLLM을 둘 다 커버한다. **vLLM은 어댑터를 따로 만들지 않는다.**
 Bedrock 어댑터는 실제로 갈 때 붙이고, 경계(`CachedPrompt` + 어댑터 Protocol)만 지금 긋는다.
 
 ```
@@ -216,7 +221,9 @@ PR 안의 커밋으로 간다.
 - **FastAPI BackgroundTasks 직접 사용** — port 뒤에 감싸는 순간 request 스코프에 묶인 게 오히려
   DI를 어색하게 만든다. 앱 수명에 붙은 큐가 shutdown 처리도 명확하다
 - **별도 워커(arq/celery)를 지금 도입** — server가 이미 재시도·워치독을 소유한다. 기능 중복
-- **단일 호출 + structured output** — 입력 토큰은 1배지만 프롬프트가 커져 품질이 흔들리고,
+- **항목 셋을 한 번에 뽑기** — 입력 토큰은 1배지만 프롬프트가 커져 품질이 흔들리고,
   항목별 평가와 부분 재시도가 불가능해진다. prompt caching이 토큰 3배 문제를 대부분 지운다
+- **결과를 markdown 문자열로만 다루기** — 계약과 모양은 같지만 항목 수를 셀 수 없어
+  평가를 붙일 수 없고, 저장해둔 결과를 다시 쓸 때도 파싱이 필요해진다
 - **분석에도 checkpointer** — 저장할 상태가 없다
 - **`TextGenerator` 저수준 port** — application이 프롬프트를 알게 된다

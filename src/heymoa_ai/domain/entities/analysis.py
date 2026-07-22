@@ -2,7 +2,7 @@
 
 from dataclasses import dataclass, field
 
-__all__ = ["AnalysisResult", "Transcript", "TranscriptSegment"]
+__all__ = ["ActionItem", "AnalysisResult", "Insight", "Transcript", "TranscriptSegment"]
 
 
 @dataclass(frozen=True, slots=True)
@@ -29,9 +29,29 @@ class Transcript:
 
 
 @dataclass(frozen=True, slots=True)
+class ActionItem:
+    """회의에서 나온 실행 항목. 담당자는 전사에서 분명할 때만 채운다."""
+
+    content: str
+    assignee: str | None = None
+
+
+@dataclass(frozen=True, slots=True)
+class Insight:
+    """나중에 다시 볼 가치가 있는 것 — 드러난 문제, 리스크, 결정의 근거."""
+
+    content: str
+
+
+@dataclass(frozen=True, slots=True)
 class AnalysisResult:
-    """계약이 셋 다 markdown 문자열로 정한다. 없으면 빈 문자열이지 빈 배열이 아니다."""
+    """분석 결과를 구조로 갖는다.
+
+    heymoa-server로 나갈 때는 markdown 문자열로 렌더된다. 계약이 그렇게 정했다.
+    구조를 여기 두는 이유는 항목 단위로 평가하고 검증할 수 있어야 해서다 —
+    markdown 덩어리 하나만 있으면 "할 일이 몇 개 나왔나"를 셀 수 없다.
+    """
 
     overview: str
-    action_items: str
-    insights: str
+    action_items: tuple[ActionItem, ...] = ()
+    insights: tuple[Insight, ...] = ()
