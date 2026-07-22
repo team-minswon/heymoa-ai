@@ -12,6 +12,7 @@ from collections.abc import Iterator
 from pathlib import Path
 
 import pytest
+from sqlalchemy import create_engine, text
 
 LAYERS = ("unit", "integration", "e2e", "eval")
 ROOT = Path(__file__).resolve().parents[1]
@@ -40,7 +41,7 @@ def database_url() -> Iterator[str]:
 
 
 @pytest.fixture(scope="session")
-def migrated(database_url: str) -> str:
+def schema(database_url: str) -> str:
     """스키마를 세웁니다. 테스트 순서에 기대지 않도록 fixture로 올렸습니다."""
     result = subprocess.run(
         ["uv", "run", "alembic", "upgrade", "head"],
@@ -51,3 +52,17 @@ def migrated(database_url: str) -> str:
     )
     assert result.returncode == 0, result.stderr
     return database_url
+
+
+@pytest.fixture
+def migrated(schema: str) -> str:
+    """빈 DB를 줍니다.
+
+    `TEST_DATABASE_URL`로 같은 DB를 재사용하면 지난 실행이 남긴 결과가 멱등성 캐시에
+    걸려서 분석을 아예 안 돕니다. 컨테이너를 띄울 땐 매번 새 DB라 안 드러납니다.
+    """
+    engine = create_engine(schema)
+    with engine.begin() as conn:
+        conn.execute(text("TRUNCATE analysis_results"))
+    engine.dispose()
+    return schema
