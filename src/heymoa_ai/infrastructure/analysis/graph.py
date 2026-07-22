@@ -61,6 +61,19 @@ class _State(TypedDict, total=False):
     insights: str
 
 
+class _Output(TypedDict, total=False):
+    """그래프가 돌려주는 것. **전사를 뺀 이유가 있습니다.**
+
+    `_State`를 그대로 출력으로 쓰면 최종 상태에 전사가 남아 있어서, 관측 도구의
+    trace 출력에 입력이 통째로 한 번 더 실립니다. 회의 녹취가 두 배로 나가고
+    "한눈에 결과를 본다"는 목적도 깨집니다.
+    """
+
+    overview: str
+    action_items: str
+    insights: str
+
+
 class LangGraphAnalyzer:
     def __init__(self, model: ChatModel, callbacks: list[Any] | None = None) -> None:
         self._model = model
@@ -88,14 +101,15 @@ class LangGraphAnalyzer:
         )
 
     def _build(self) -> Any:
-        graph = StateGraph(_State)
+        graph = StateGraph(_State, output_schema=_Output)
         for section in SECTIONS:
-            graph.add_node(
-                section.key, self._make_node(section), retry_policy=RETRY, timeout=NODE_TIMEOUT
-            )
+            # 노드 이름은 상태 키와 다릅니다. trace에서 무엇을 하는 단계인지 읽히게
+            # 동사를 앞에 둡니다 — 상태 키(`overview`)를 그대로 쓰면 명사가 됩니다.
+            name = f"generate-{section.key.replace('_', '-')}"
+            graph.add_node(name, self._make_node(section), retry_policy=RETRY, timeout=NODE_TIMEOUT)
             # START에서 각각 이어야 동시에 돕니다. 체인으로 이으면 순차가 됩니다.
-            graph.add_edge(START, section.key)
-            graph.add_edge(section.key, END)
+            graph.add_edge(START, name)
+            graph.add_edge(name, END)
         return graph.compile()
 
     def _make_node(self, section: Section) -> Any:
