@@ -1,0 +1,128 @@
+"""외부 도구 — Linear · GitHub.
+
+**SDK를 안 씁니다.** 각 도구가 엔드포인트 하나라 HTTP 한 번이면 끝이고,
+SDK를 붙이면 의존성이 둘 늘고 인증 방식이 갈립니다.
+
+**401은 스트림을 안 끊습니다.** 예외를 올리면 `ToolNode`가 다시 던져서 턴이 죽습니다.
+문자열로 돌려주면 agent가 실패를 반영해 답을 이어가고, 다음 요청의 새 토큰으로 자연 복구됩니다.
+"""
+
+from typing import Any
+
+from langchain.tools import ToolRuntime, tool
+from langchain_core.tools import BaseTool
+
+from heymoa_ai.infrastructure.chat.runtime import ChatContext
+from heymoa_ai.infrastructure.chat.tools.types import ChatDeps
+
+__all__ = ["build_github_create_issue", "build_linear_create_issue", "build_linear_search_issues"]
+
+LINEAR_API = "https://api.linear.app/graphql"
+GITHUB_API = "https://api.github.com"
+TIMEOUT = 15.0
+
+SEARCH_QUERY = """
+query Search($term: String!) {
+  issueSearch(filter: {title: {containsIgnoreCase: $term}}, first: 10) {
+    nodes { identifier title state { name } url }
+  }
+}
+"""
+
+CREATE_MUTATION = """
+mutation Create($teamId: String!, $title: String!, $description: String) {
+  issueCreate(input: {teamId: $teamId, title: $title, description: $description}) {
+    issue { identifier url }
+  }
+}
+"""
+
+
+def _token(runtime: ToolRuntime[ChatContext], provider: str) -> str:
+    """`toolCredentials`에서 꺼냅니다. **모델이 못 정하는 값입니다.**"""
+    return runtime.context.turn.credentials.get(provider, "")
+
+
+async def _post(
+    deps: ChatDeps, url: str, headers: dict[str, str], payload: dict[str, object]
+) -> str | dict[str, Any]:
+    """실패를 문자열로 돌려줍니다 — 예외를 올리면 턴이 죽습니다."""
+    try:
+        async with deps.external_client() as client:
+            response = await client.post(url, headers=headers, json=payload)
+        if response.status_code in (401, 403):
+            return "연동이 만료됐습니다. 워크스페이스 설정에서 다시 연결해 주세요."
+        response.raise_for_status()
+        body: dict[str, Any] = response.json()
+    except Exception as exc:
+        return f"외부 도구 호출에 실패했습니다: {type(exc).__name__}"
+    return body
+
+
+def build_linear_search_issues(deps: ChatDeps) -> BaseTool:
+    @tool("linear.search_issues")
+    async def linear_search_issues(term: str, runtime: ToolRuntime[ChatContext]) -> str:
+        """Linear 이슈를 제목으로 찾습니다."""
+        body = await _post(
+            deps,
+            LINEAR_API,
+            {"Authorization": _token(runtime, "linear")},
+            {"query": SEARCH_QUERY, "variables": {"term": term}},
+        )
+        if isinstance(body, str):
+            return body
+        nodes = body.get("data", {}).get("issueSearch", {}).get("nodes", [])
+        if not nodes:
+            return "그 제목으로 찾은 이슈가 없습니다."
+        return "\n".join(
+            f"- {n['identifier']} {n['title']} ({n['state']['name']}) {n['url']}" for n in nodes
+        )
+
+    return linear_search_issues
+
+
+def build_linear_create_issue(deps: ChatDeps) -> BaseTool:
+    @tool("linear.create_issue")
+    async def linear_create_issue(
+        team_id: str, title: str, runtime: ToolRuntime[ChatContext], description: str = ""
+    ) -> str:
+        """Linear 이슈를 만듭니다. **승인이 필요한 도구입니다.**"""
+        body = await _post(
+            deps,
+            LINEAR_API,
+            {"Authorization": _token(runtime, "linear")},
+            {
+                "query": CREATE_MUTATION,
+                "variables": {"teamId": team_id, "title": title, "description": description},
+            },
+        )
+        if isinstance(body, str):
+            return body
+        issue = body.get("data", {}).get("issueCreate", {}).get("issue")
+        if not issue:
+            return "이슈를 만들지 못했습니다."
+        return f"{issue['identifier']} 이슈를 만들었습니다: {issue['url']}"
+
+    return linear_create_issue
+
+
+def build_github_create_issue(deps: ChatDeps) -> BaseTool:
+    @tool("github.create_issue")
+    async def github_create_issue(
+        repo: str, title: str, runtime: ToolRuntime[ChatContext], body: str = ""
+    ) -> str:
+        """GitHub 이슈를 만듭니다. `repo`는 `owner/name` 형식입니다. **승인이 필요한 도구입니다.**"""
+        result = await _post(
+            deps,
+            f"{GITHUB_API}/repos/{repo}/issues",
+            {
+                "Authorization": f"Bearer {_token(runtime, 'github')}",
+                "Accept": "application/vnd.github+json",
+            },
+            {"title": title, "body": body},
+        )
+        if isinstance(result, str):
+            return result
+        return f"이슈 #{result.get('number')}를 만들었습니다: {result.get('html_url')}"
+
+    return github_create_issue

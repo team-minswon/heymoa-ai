@@ -13,11 +13,16 @@ from typing import Literal
 
 from langchain_core.tools import BaseTool
 
+from heymoa_ai.infrastructure.chat.tools.external import (
+    build_github_create_issue,
+    build_linear_create_issue,
+    build_linear_search_issues,
+)
 from heymoa_ai.infrastructure.chat.tools.notes import build_notes_list, build_notes_read
 from heymoa_ai.infrastructure.chat.tools.search import build_transcripts_search
 from heymoa_ai.infrastructure.chat.tools.types import ChatDeps
 
-__all__ = ["TOOLS", "ToolSpec", "tools_for"]
+__all__ = ["TOOLS", "WRITE_TOOLS", "ToolSpec", "tools_for"]
 
 
 @dataclass(frozen=True, slots=True)
@@ -38,7 +43,30 @@ TOOLS: tuple[ToolSpec, ...] = (
     ToolSpec(
         name="transcripts.search", kind="read", credential=None, build=build_transcripts_search
     ),
+    ToolSpec(
+        name="linear.search_issues",
+        kind="read",
+        credential="linear",
+        build=build_linear_search_issues,
+    ),
+    ToolSpec(
+        name="linear.create_issue",
+        kind="write",
+        credential="linear",
+        build=build_linear_create_issue,
+    ),
+    ToolSpec(
+        name="github.create_issue",
+        kind="write",
+        credential="github",
+        build=build_github_create_issue,
+    ),
 )
+
+WRITE_TOOLS: frozenset[str] = frozenset(s.name for s in TOOLS if s.kind == "write")
+"""승인 게이트가 이 집합에 걸립니다. **실행 노드에서 봅니다** — 바인딩 단계에 걸면
+모델이 이름을 지어내 부르는 경로로 우회됩니다 (APP-108 리뷰).
+"""
 
 
 def tools_for(deps: ChatDeps, credentials: Mapping[str, str]) -> list[BaseTool]:

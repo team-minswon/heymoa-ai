@@ -26,8 +26,13 @@ def build_transcripts_search(deps: ChatDeps) -> BaseTool:
         제목·요약에 없는 본문 얘기를 찾을 때 씁니다 (예: "결제 모듈 리팩터링 얘기 언제 나왔어?").
         어느 회의가 있었는지를 묻는 질문에는 `notes.list`가 낫습니다.
         """
-        notes = await deps.context_client.workspace_notes(runtime.context.turn.workspace_id)
+        turn = runtime.context.turn
+        notes = await deps.context_client.workspace_notes(turn.workspace_id)
         note_ids = [n.noteId for n in notes]
+        if runtime.context.excludes_current_note and turn.note_id:
+            # `meeting`은 현재 노트 전사를 이미 통째로 들고 있습니다. 검색으로 다시 가져오면
+            # 같은 내용이 컨텍스트에 두 번 들어갑니다. **모델이 못 뒤집는 자리입니다.**
+            note_ids = [n for n in note_ids if n != turn.note_id]
         if not note_ids:
             return "이 워크스페이스에는 아직 노트가 없습니다."
         titles = {n.noteId: n.title for n in notes}

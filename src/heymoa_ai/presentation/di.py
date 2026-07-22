@@ -64,12 +64,13 @@ def build_send_chat_message(
     checkpointer: Any,
     callbacks: list[Any] | None = None,
     deps: ChatDeps | None = None,
+    approvals: Any = None,
 ) -> SendChatMessage:
     """`deps`가 없으면 도구 없이 돕니다 — APP-76까지의 구성입니다."""
     context_client = HttpContextClient(
         server_client, token=settings.internal_token.get_secret_value()
     )
-    agent = LangGraphChatAgent(model, context_client, checkpointer, callbacks, deps)
+    agent = LangGraphChatAgent(model, context_client, checkpointer, callbacks, deps, approvals)
     return SendChatMessage(agent)
 
 

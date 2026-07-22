@@ -11,7 +11,7 @@ from pydantic import Field, model_validator
 from heymoa_ai.domain.entities.chat import ChatTurn
 from heymoa_ai.presentation.schemas.base import Wire
 
-__all__ = ["AgentChatMessageRequest"]
+__all__ = ["AgentChatMessageRequest", "ResolveToolApprovalRequest"]
 
 
 class AgentChatMessageRequest(Wire):
@@ -75,3 +75,10 @@ class AgentChatMessageRequest(Wire):
             requested_by=self.requestedBy,
             credentials=self.toolCredentials,
         )
+
+
+class ResolveToolApprovalRequest(Wire):
+    """승인 재개 요청입니다. heymoa-server가 입력자 검증을 마친 뒤 부릅니다 —
+    **우리는 권한을 재검증하지 않습니다.** 계약이 그렇게 정했습니다."""
+
+    decision: Literal["APPROVED", "REJECTED"]

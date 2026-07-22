@@ -11,24 +11,22 @@
 """
 
 import json
-from collections.abc import AsyncIterator, Iterator, Sequence
+from collections.abc import AsyncIterator, Iterator
 from typing import Any
 
 import httpx
 import pytest
 from httpx import ASGITransport
-from langchain_core.callbacks import CallbackManagerForLLMRun
-from langchain_core.language_models import BaseChatModel
-from langchain_core.messages import AIMessage, AIMessageChunk, BaseMessage, ToolCall
-from langchain_core.outputs import ChatGenerationChunk
+from langchain_core.messages import AIMessage, ToolCall
 from sqlalchemy import create_engine, text
 
+from conftest import ScriptedChatModel, _FakeEmbeddings, _Server
 from heymoa_ai.domain.entities.analysis import TranscriptSegment
 from heymoa_ai.infrastructure.analysis.embedding import OpenAIEmbedder
 from heymoa_ai.infrastructure.config import Settings
 from heymoa_ai.infrastructure.db import create_engine as create_async_engine
 from heymoa_ai.infrastructure.db import create_session_factory
-from heymoa_ai.infrastructure.store.embeddings import DIMENSIONS, PgEmbeddingStore
+from heymoa_ai.infrastructure.store.embeddings import PgEmbeddingStore
 from heymoa_ai.presentation.app import create_app
 
 CHAT_ID = "0K9GVJT2C4Q2A"
@@ -37,127 +35,6 @@ OUR_NOTE = "0NOTE00000001"
 OTHER_NOTE = "0NOTE99999999"
 OUR_TEXT = "결제 모듈 리팩터링을 다음 스프린트에 넣기로 했습니다"
 OTHER_TEXT = "남의 워크스페이스에서 결제 모듈 얘기를 했습니다"
-
-
-class ScriptedChatModel(BaseChatModel):
-    """대본대로 답합니다.
-
-    도구 호출은 `tool_call_chunks`로 흘리고, 텍스트는 세 글자씩 쪼갭니다.
-    `GenericFakeChatModel`이 스트리밍에서 `tool_calls`를 잃어서 직접 만듭니다.
-    """
-
-    replies: list[AIMessage] = []
-    calls: int = 0
-    prompts: list[list[BaseMessage]] = []
-
-    bound: list[str] = []
-
-    @property
-    def _llm_type(self) -> str:
-        return "scripted"
-
-    def bind_tools(self, tools: Any, **kwargs: Any) -> "ScriptedChatModel":
-        """무엇이 바인딩됐는지만 적어둡니다. 무엇을 부를지는 대본이 정합니다."""
-        self.bound.extend(getattr(t, "name", str(t)) for t in tools)
-        return self
-
-    def _generate(self, *args: Any, **kwargs: Any) -> Any:
-        raise NotImplementedError("스트리밍만 씁니다")
-
-    def _stream(
-        self,
-        messages: list[BaseMessage],
-        stop: list[str] | None = None,
-        run_manager: CallbackManagerForLLMRun | None = None,
-        **kwargs: Any,
-    ) -> Iterator[ChatGenerationChunk]:
-        self.prompts.append(list(messages))
-        reply = self.replies[self.calls]
-        object.__setattr__(self, "calls", self.calls + 1)
-        if reply.tool_calls:
-            yield ChatGenerationChunk(
-                message=AIMessageChunk(
-                    content=reply.content,
-                    tool_call_chunks=[
-                        {
-                            "name": call["name"],
-                            "args": json.dumps(call["args"]),
-                            "id": call["id"],
-                            "index": 0,
-                        }
-                        for call in reply.tool_calls
-                    ],
-                )
-            )
-            return
-        body = str(reply.content)
-        for i in range(0, len(body), 3):
-            yield ChatGenerationChunk(message=AIMessageChunk(content=body[i : i + 3]))
-
-
-class _FakeEmbeddings:
-    """질문과 문서를 같은 규칙으로 벡터화합니다.
-
-    "결제"가 들어간 텍스트만 첫 차원을 1로 둬서, 검색이 그것을 위로 올립니다.
-    """
-
-    async def aembed_documents(self, texts: list[str]) -> list[list[float]]:
-        return [self._vector(t) for t in texts]
-
-    async def aembed_query(self, text: str) -> list[float]:
-        return self._vector(text)
-
-    @staticmethod
-    def _vector(text: str) -> list[float]:
-        head = 1.0 if "결제" in text else 0.0
-        return [head, 1.0, *([0.0] * (DIMENSIONS - 2))]
-
-
-def _notes_body(note_ids: Sequence[str]) -> dict[str, Any]:
-    return {
-        "success": True,
-        "data": {
-            "notes": [
-                {
-                    "noteId": n,
-                    "title": f"회의 {n[-1]}",
-                    "meetingStatus": "ENDED",
-                    "createdAt": "2026-07-22T00:00:00Z",
-                    "hasAnalysis": True,
-                }
-                for n in note_ids
-            ]
-        },
-        "error": None,
-    }
-
-
-class _Server:
-    """**우리 워크스페이스에는 `OUR_NOTE`만 있습니다.** `OTHER_NOTE`는 DB에는 있지만
-    목록에 없어서 검색 필터에서 빠져야 합니다."""
-
-    def __init__(self, note_ids: Sequence[str] = (OUR_NOTE,)) -> None:
-        self.note_ids = list(note_ids)
-        self.calls: list[str] = []
-
-    def __call__(self, request: httpx.Request) -> httpx.Response:
-        self.calls.append(request.url.path)
-        if "/workspaces/" in request.url.path:
-            return httpx.Response(200, json=_notes_body(self.note_ids))
-        return httpx.Response(
-            200,
-            json={
-                "success": True,
-                "data": {
-                    "noteId": OUR_NOTE,
-                    "title": "스프린트 회의",
-                    "meetingStatus": "ENDED",
-                    "transcript": [{"text": OUR_TEXT, "startMs": 120000}],
-                    "analysis": None,
-                },
-                "error": None,
-            },
-        )
 
 
 @pytest.fixture
@@ -375,10 +252,9 @@ async def test_긴_전사를_읽어도_프롬프트가_무한히_안_커진다(s
 
     long_line = "아주 긴 발화입니다 " * 2000
     server = _Server()
-    server_long = server.__call__
 
     def handler(request: httpx.Request) -> httpx.Response:
-        response = server_long(request)
+        response: httpx.Response = server(request)
         if "/workspaces/" in request.url.path:
             return response
         body = response.json()

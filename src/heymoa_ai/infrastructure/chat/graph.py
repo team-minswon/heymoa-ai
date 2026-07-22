@@ -24,16 +24,25 @@ from typing import Annotated, Any, TypedDict
 from uuid import uuid4
 
 import openai
-from langchain_core.messages import AIMessageChunk, AnyMessage, HumanMessage, SystemMessage
+from langchain_core.messages import (
+    AIMessageChunk,
+    AnyMessage,
+    HumanMessage,
+    SystemMessage,
+    ToolMessage,
+)
 from langgraph.checkpoint.base import BaseCheckpointSaver
 from langgraph.errors import GraphRecursionError
 from langgraph.graph import END, START, StateGraph
 from langgraph.graph.message import add_messages
 from langgraph.prebuilt import ToolNode
 from langgraph.runtime import Runtime
+from langgraph.types import Command, interrupt
 
 from heymoa_ai.application.errors import CONTEXT_UNAVAILABLE, INTERNAL, LLM_PROVIDER_ERROR
 from heymoa_ai.domain.entities.chat import (
+    ApprovalRequested,
+    ApprovalResolved,
     ChatTurn,
     ChatTurnEvent,
     TextDelta,
@@ -42,9 +51,11 @@ from heymoa_ai.domain.entities.chat import (
     TurnStarted,
 )
 from heymoa_ai.domain.errors import ContextUnavailableError
+from heymoa_ai.domain.ports.chat import ApprovalRegistry
+from heymoa_ai.infrastructure.chat.approval import InProcessApprovalRegistry
 from heymoa_ai.infrastructure.chat.profiles import PROFILES, select_profile
 from heymoa_ai.infrastructure.chat.runtime import ChatContext
-from heymoa_ai.infrastructure.chat.tools.registry import tools_for
+from heymoa_ai.infrastructure.chat.tools.registry import WRITE_TOOLS, tools_for
 from heymoa_ai.infrastructure.chat.tools.types import ChatDeps
 from heymoa_ai.infrastructure.heymoa_server.context_client import HttpContextClient
 from heymoa_ai.infrastructure.llm import CachedPrompt
@@ -83,11 +94,16 @@ class LangGraphChatAgent:
         checkpointer: BaseCheckpointSaver[Any] | None = None,
         callbacks: list[Any] | None = None,
         deps: ChatDeps | None = None,
+        approvals: ApprovalRegistry | None = None,
     ) -> None:
         self._model = model
         self._context = context_client
         self._callbacks = callbacks or []
         self._deps = deps
+        self._approvals = approvals or InProcessApprovalRegistry()
+        # checkpointer가 없으면 `interrupt()`가 아예 못 돕니다 — 상태를 저장할 곳이 없습니다.
+        # 그래서 승인 확인도 건너뜁니다 (`aget_state`가 터집니다).
+        self._can_interrupt = checkpointer is not None
         self._graph = self._build(checkpointer)
 
     async def stream(self, turn: ChatTurn) -> AsyncIterator[ChatTurnEvent]:
@@ -113,17 +129,37 @@ class LangGraphChatAgent:
             "callbacks": self._callbacks,
         }
         parts: list[str] = []
+        context = ChatContext(turn=turn, excludes_current_note=profile.excludes_current_note)
+        payload: Any = {"messages": [HumanMessage(turn.message)], "profile_key": profile.key}
         try:
-            async for chunk, _meta in self._graph.astream(
-                {"messages": [HumanMessage(turn.message)], "profile_key": profile.key},
-                config=config,
-                context=ChatContext(turn=turn),
-                stream_mode="messages",
-            ):
-                delta = _text_of(chunk)
-                if delta:
-                    parts.append(delta)
-                    yield TextDelta(delta=delta)
+            # **승인 때문에 루프입니다.** 쓰기 도구가 `interrupt()`를 부르면 astream이 조용히
+            # 끝나므로, 승인을 받아 `Command(resume=…)`로 다시 돌립니다.
+            while True:
+                async for chunk, _meta in self._graph.astream(
+                    payload, config=config, context=context, stream_mode="messages"
+                ):
+                    delta = _text_of(chunk)
+                    if delta:
+                        parts.append(delta)
+                        yield TextDelta(delta=delta)
+
+                if not self._can_interrupt:
+                    break
+                # `interrupt`는 `messages` 모드에 안 나옵니다 — 상태에서 꺼냅니다.
+                # `updates`를 켜지 않는 이유는 APP-76 결정 그대로입니다.
+                pending = (await self._graph.aget_state(config)).interrupts
+                if not pending:
+                    break
+                request = dict(pending[0].value)
+                yield ApprovalRequested(
+                    approval_id=str(request["approvalId"]),
+                    tool_call_id=str(request["toolCallId"]),
+                    tool=str(request["tool"]),
+                    summary=request.get("summary"),
+                )
+                decision = await self._approvals.wait(str(request["approvalId"]))
+                yield ApprovalResolved(approval_id=str(request["approvalId"]), decision=decision)
+                payload = Command(resume=decision)
         except GraphRecursionError:
             logger.warning("도구 루프가 한계를 넘었습니다: chat_id=%s", turn.chat_id)
             yield TurnFailed(code=INTERNAL, message="자료를 너무 많이 찾다가 멈췄습니다")
@@ -172,14 +208,36 @@ class LangGraphChatAgent:
         return tools_for(self._deps, turn.credentials)
 
     async def _tools(self, state: ChatState, runtime: Runtime[ChatContext]) -> dict[str, Any]:
-        """이 턴에 허용된 도구만 달아 실행합니다.
+        """이 턴에 허용된 도구만 달아 실행합니다. **쓰기 도구는 여기서 멈춥니다.**
 
         `ToolNode`를 매 턴 새로 만듭니다 — profile과 자격이 요청마다 다른데
         그래프는 한 번만 컴파일되기 때문입니다. 도구 객체 생성은 함수 호출 몇 번입니다.
+
+        게이트가 **바인딩이 아니라 여기** 있는 이유는 APP-108 리뷰 결론입니다 —
+        `bind_tools`에 걸면 모델이 도구 이름을 지어내 부르는 경로로 그대로 우회됩니다.
         """
-        node = ToolNode(self._allowed(state, runtime.context.turn))
-        result: dict[str, Any] = await node.ainvoke(state)
-        return result
+        last = state["messages"][-1]
+        calls = list(getattr(last, "tool_calls", []) or [])
+        rejected = [c for c in calls if _needs_approval(c) and not _approve(c)]
+        allowed_calls = [c for c in calls if c["id"] not in {r["id"] for r in rejected}]
+
+        messages: list[Any] = [
+            ToolMessage(
+                content="입력자가 이 작업을 거절했습니다. 실행하지 않았습니다.",
+                tool_call_id=str(call["id"]),
+                name=call["name"],
+            )
+            for call in rejected
+        ]
+        if allowed_calls:
+            # 거절된 호출을 뺀 메시지로 실행합니다 — 안 빼면 거절한 것까지 돕니다.
+            trimmed = last.model_copy(update={"tool_calls": allowed_calls})
+            node = ToolNode(self._allowed(state, runtime.context.turn))
+            result: dict[str, Any] = await node.ainvoke(
+                {**state, "messages": [*state["messages"][:-1], trimmed]}
+            )
+            messages.extend(result.get("messages", []))
+        return {"messages": messages}
 
     async def _agent(self, state: ChatState, runtime: Runtime[ChatContext]) -> dict[str, Any]:
         """조립한 컨텍스트는 **로컬 변수로만 존재합니다.** 반환값만 checkpoint에 남습니다."""
@@ -211,3 +269,31 @@ def _route(state: ChatState) -> str:
     """마지막 메시지에 도구 호출이 있으면 실행하고, 없으면 끝냅니다."""
     last = state["messages"][-1] if state["messages"] else None
     return TOOLS_NODE if getattr(last, "tool_calls", None) else END
+
+
+def _needs_approval(call: dict[str, Any]) -> bool:
+    return str(call.get("name")) in WRITE_TOOLS
+
+
+def _approve(call: dict[str, Any]) -> bool:
+    """**도구 실행보다 앞에 있어야 합니다.** 뒤에 두면 이미 이슈가 생긴 뒤에 승인을 묻습니다.
+
+    `approvalId`를 여기서 만들어 payload에 담습니다 — 재개가 다른 HTTP 요청이라
+    메모리에만 두면 못 찾습니다. `interrupt()` payload는 checkpoint에 남습니다.
+    """
+    decision = interrupt(
+        {
+            "approvalId": f"{call['id']}",
+            "toolCallId": str(call["id"]),
+            "tool": str(call["name"]),
+            "summary": _summarize(call),
+        }
+    )
+    return bool(decision == "APPROVED")
+
+
+def _summarize(call: dict[str, Any]) -> str:
+    """승인 카드에 뜨는 한 줄입니다. 인자를 통째로 보여주면 카드가 읽히지 않습니다."""
+    args = call.get("args") or {}
+    title = args.get("title") or args.get("term") or ""
+    return f"{call['name']}: {title}" if title else str(call["name"])

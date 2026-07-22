@@ -11,7 +11,12 @@ import pytest
 from langchain_openai import ChatOpenAI
 
 from heymoa_ai.infrastructure.chat.profiles import PROFILES
-from heymoa_ai.infrastructure.chat.tools.registry import TOOLS, ToolSpec, tools_for
+from heymoa_ai.infrastructure.chat.tools.registry import (
+    TOOLS,
+    WRITE_TOOLS,
+    ToolSpec,
+    tools_for,
+)
 from heymoa_ai.infrastructure.chat.tools.types import ChatDeps
 from heymoa_ai.infrastructure.heymoa_server.context_client import HttpContextClient
 from heymoa_ai.infrastructure.store.embeddings import PgEmbeddingStore
@@ -90,7 +95,8 @@ def test_notes_read만_note_id를_인자로_받는다() -> None:
 # ── 바인딩 필터 ───────────────────────────────────────────────────────
 
 
-def test_내부_도구_셋이_전부_보인다() -> None:
+def test_연동이_없으면_내부_도구_셋만_보인다() -> None:
+    """외부 도구는 `credential`이 있어서 `toolCredentials`가 비면 안 보입니다."""
     assert {t.name for t in tools_for(_deps(), {})} == {
         "notes.list",
         "notes.read",
@@ -141,6 +147,8 @@ def test_note_profile은_도구를_안_쓴다() -> None:
     assert PROFILES["workspace"].tools is True
 
 
-def test_모든_도구가_read다() -> None:
-    """`kind`는 이 이슈에서 안 쓰이지만 APP-79의 승인 게이트가 이 값에 걸립니다."""
-    assert {spec.kind for spec in TOOLS} == {"read"}
+def test_쓰기_도구는_외부_provider_것뿐이다() -> None:
+    """**내부 도구는 전부 read여야 합니다.** 우리 DB를 고치는 도구가 생기면 승인 게이트를
+    다시 봐야 합니다 — 지금은 외부에 무언가를 만드는 것만 승인 대상입니다."""
+    assert WRITE_TOOLS == {"linear.create_issue", "github.create_issue"}
+    assert {s.kind for s in TOOLS if s.credential is None} == {"read"}
