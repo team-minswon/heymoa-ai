@@ -10,15 +10,21 @@ from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 from fastapi.exceptions import RequestValidationError
+from langgraph.checkpoint.postgres.aio import AsyncPostgresSaver
 
 from heymoa_ai.infrastructure.analysis.graph import LangGraphAnalyzer
 from heymoa_ai.infrastructure.config import Settings
-from heymoa_ai.infrastructure.db import create_engine, create_session_factory
+from heymoa_ai.infrastructure.db import create_engine, create_session_factory, psycopg_url
 from heymoa_ai.infrastructure.llm import build_chat_model
 from heymoa_ai.infrastructure.store.analysis_result import PgResultStore
 from heymoa_ai.infrastructure.tracing import build_tracing_callbacks, flush_tracing
-from heymoa_ai.presentation.api import analyses, health
-from heymoa_ai.presentation.di import build_analysis_queue, build_http_client
+from heymoa_ai.presentation.api import agent_chats, analyses, health
+from heymoa_ai.presentation.di import (
+    build_analysis_queue,
+    build_http_client,
+    build_send_chat_message,
+    build_server_client,
+)
 from heymoa_ai.presentation.errors import hide_default_422, validation_error_handler
 
 LOG_FORMAT = "%(asctime)s %(levelname)-7s %(name)s  %(message)s"
@@ -43,13 +49,29 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     queue = build_analysis_queue(settings, analyzer, client, store)
     app.state.queue = queue
     await queue.start()
-    try:
-        yield
-    finally:
-        await queue.stop()
-        await client.aclose()
-        await engine.dispose()
-        flush_tracing()  # 컨테이너가 내려갈 때 안 보낸 trace가 남습니다.
+
+    server_client = build_server_client(settings, app.state.server_transport_override)
+    app.state.server_client = server_client
+    # checkpointer는 SQLAlchemy가 아니라 psycopg에 직접 붙습니다 — 방언을 떼야 읽습니다.
+    async with AsyncPostgresSaver.from_conn_string(psycopg_url(settings.database_url)) as saver:
+        # ponytail: 단일 인스턴스 전제입니다. 인스턴스가 둘 이상이면 배포 스텝으로 옮깁니다.
+        # LangGraph가 `checkpoint_migrations`로 자기 버전을 관리해서 멱등합니다.
+        await saver.setup()
+        app.state.send_chat_message = build_send_chat_message(
+            settings,
+            app.state.chat_model_override or build_chat_model(settings),
+            server_client,
+            saver,
+            callbacks,
+        )
+        try:
+            yield
+        finally:
+            await queue.stop()
+            await server_client.aclose()
+            await client.aclose()
+            await engine.dispose()
+            flush_tracing()  # 컨테이너가 내려갈 때 안 보낸 trace가 남습니다.
 
 
 def create_app(settings: Settings | None = None) -> FastAPI:
@@ -71,9 +93,13 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.state.settings = settings
     app.state.analyzer_override = None
     app.state.transport_override = None
+    # 채팅은 실제 heymoa-server와 LLM에 붙습니다. 테스트가 둘 다 갈아끼울 자리입니다.
+    app.state.server_transport_override = None
+    app.state.chat_model_override = None
     hide_default_422(app)
     app.include_router(health.router)
     app.include_router(analyses.router)
+    app.include_router(agent_chats.router)
     return app
 
 

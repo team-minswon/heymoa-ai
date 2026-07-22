@@ -1,5 +1,9 @@
 """agent 채팅 SSE 이벤트 6종.
 
+**id는 `str`입니다.** 실제 값이 13자 TSID(`0K9GVJT2C4Q2A`)라 `UUID`로 두면 첫 요청에서
+파싱이 터집니다. 계약도 `type: string`입니다.
+
+
 계약: ../docs/contracts/agent-chat.components.asyncapi.yml — 이벤트 정의의 단일 출처입니다.
 
 OpenAPI는 스트림 이벤트의 스키마를 표현하지 못해서 schemathesis가 SSE를 검증하지 못합니다.
@@ -7,7 +11,6 @@ OpenAPI는 스트림 이벤트의 스키마를 표현하지 못해서 schemathes
 """
 
 from typing import Annotated, Literal
-from uuid import UUID
 
 from pydantic import Field
 
@@ -29,8 +32,8 @@ class MessageStart(Wire):
     """응답 스트림의 시작. 스트림당 정확히 1회."""
 
     event: Literal["message_start"] = "message_start"
-    chatId: UUID  # noqa: N815 — 계약이 camelCase입니다
-    messageId: UUID  # noqa: N815
+    chatId: str  # noqa: N815 — 계약이 camelCase입니다
+    messageId: str  # noqa: N815
 
 
 class Token(Wire):
@@ -66,7 +69,7 @@ class MessageEnd(Wire):
     """정상 종료. content는 완성된 응답 전문이고 server가 이걸 히스토리로 저장합니다(tee)."""
 
     event: Literal["message_end"] = "message_end"
-    messageId: UUID  # noqa: N815
+    messageId: str  # noqa: N815
     content: str
 
 

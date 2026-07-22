@@ -1,0 +1,209 @@
+"""채팅 SSE — 실제 앱 + 실제 Postgres checkpointer.
+
+이 파일이 이 이슈의 진짜 검증점입니다. 셋을 봅니다.
+
+1. **checkpoint 행에 전사도 크리덴셜도 없다** — 단위 테스트로는 못 봅니다. 실제로 DB에 씁니다
+2. **2턴이 이어진다** — checkpointer가 붙어 있어야만 참입니다
+3. **매 턴 컨텍스트를 다시 당긴다** — 진행 중 회의 스냅숏 갱신의 근거입니다
+
+LLM은 가짜, heymoa-server는 `MockTransport`입니다. 진짜인 것은 앱과 DB입니다.
+"""
+
+import json
+from collections.abc import AsyncIterator
+from typing import Any
+
+import httpx
+import pytest
+from fastapi import FastAPI
+from httpx import ASGITransport
+from langchain_core.language_models.fake_chat_models import GenericFakeChatModel
+from langchain_core.messages import AIMessage
+from sqlalchemy import create_engine, text
+
+from heymoa_ai.infrastructure.config import Settings
+from heymoa_ai.presentation.app import create_app
+
+CHAT_ID = "0K9GVJT2C4Q2A"
+NOTE_ID = "0NOTE00000001"
+WORKSPACE_ID = "0WS0000000001"
+TRANSCRIPT = "배포 스크립트를 반드시 고쳐야 합니다"
+CREDENTIAL = "linear-secret-token-do-not-persist"
+
+NOTE_BODY: dict[str, Any] = {
+    "success": True,
+    "data": {
+        "noteId": NOTE_ID,
+        "title": "스프린트 회의",
+        "meetingStatus": "IN_PROGRESS",
+        "transcript": [{"text": TRANSCRIPT, "startMs": 0}],
+        "analysis": None,
+    },
+    "error": None,
+}
+
+
+class _Server:
+    """heymoa-server 내부 조회 API 대역. 호출 횟수를 셉니다."""
+
+    def __init__(self, status: int = 200) -> None:
+        self.calls: list[httpx.Request] = []
+        self.status = status
+
+    def __call__(self, request: httpx.Request) -> httpx.Response:
+        self.calls.append(request)
+        if self.status != 200:
+            return httpx.Response(self.status, json={})
+        return httpx.Response(200, json=NOTE_BODY)
+
+
+@pytest.fixture
+def checkpoint_db(schema: str) -> str:
+    """지난 실행이 남긴 checkpoint를 지웁니다.
+
+    `TEST_DATABASE_URL`로 같은 DB를 재사용하면 여기가 없을 때 **두 번째 실행부터** 깨집니다 —
+    1턴이라고 믿은 자리에 이전 실행의 턴이 이미 쌓여 있습니다.
+    """
+    engine = create_engine(schema)
+    with engine.begin() as conn:
+        for table in ("checkpoint_writes", "checkpoint_blobs", "checkpoints"):
+            conn.execute(text(f"DROP TABLE IF EXISTS {table} CASCADE"))
+        conn.execute(text("DROP TABLE IF EXISTS checkpoint_migrations CASCADE"))
+    engine.dispose()
+    return schema
+
+
+def _checkpoint_dump(url: str) -> bytes:
+    """checkpoint 세 테이블의 모든 셀을 바이트로 이어 붙입니다.
+
+    **문자열로 비교하면 안 됩니다.** state는 msgpack `bytea`로 저장돼서 `str(row)`을 하면
+    한글이 `\\xed\\x95\\x9c` 이스케이프로 보입니다 — "전사가 없다"가 항상 참이 되어
+    이 검사가 조용히 무의미해집니다. UTF-8 바이트로 찾습니다.
+    """
+    chunks: list[bytes] = []
+    engine = create_engine(url)
+    with engine.begin() as conn:
+        for table in ("checkpoints", "checkpoint_blobs", "checkpoint_writes"):
+            for row in conn.execute(text(f"SELECT * FROM {table}")):  # noqa: S608 — 상수입니다
+                for cell in row:
+                    chunks.append(
+                        bytes(cell) if isinstance(cell, memoryview | bytes) else str(cell).encode()
+                    )
+    engine.dispose()
+    return b"".join(chunks)
+
+
+def _app(db: str, server: _Server, *replies: str) -> FastAPI:
+    app = create_app(
+        Settings(
+            database_url=db,
+            heymoa_server_base_url="http://server",
+            internal_token="internal-token",  # type: ignore[arg-type]  # noqa: S106
+            openai_api_key="sk-test",  # type: ignore[arg-type]
+        )
+    )
+    app.state.server_transport_override = httpx.MockTransport(server)
+    app.state.chat_model_override = GenericFakeChatModel(
+        messages=iter([AIMessage(content=r) for r in replies])
+    )
+    return app
+
+
+async def _send(client: httpx.AsyncClient, message: str) -> list[dict[str, Any]]:
+    """SSE 프레임을 이벤트 목록으로 되돌립니다."""
+    events: list[dict[str, Any]] = []
+    async with client.stream(
+        "POST",
+        f"/internal/v1/agent-chats/{CHAT_ID}/messages",
+        json={
+            "message": message,
+            "scope": "note",
+            "chatKind": "personal",
+            "workspaceId": WORKSPACE_ID,
+            "noteId": NOTE_ID,
+            "requestedBy": "이민형",
+            "toolCredentials": {"linear": CREDENTIAL},
+        },
+    ) as response:
+        assert response.status_code == 200
+        assert response.headers["content-type"].startswith("text/event-stream")
+        name = ""
+        async for line in response.aiter_lines():
+            if line.startswith("event: "):
+                name = line.removeprefix("event: ")
+            elif line.startswith("data: "):
+                events.append({"event": name, **json.loads(line.removeprefix("data: "))})
+    return events
+
+
+async def _client(app: FastAPI) -> AsyncIterator[httpx.AsyncClient]:
+    async with httpx.AsyncClient(transport=ASGITransport(app=app), base_url="http://ai") as client:
+        yield client
+
+
+async def test_스트림이_message_start로_열고_message_end로_닫는다(checkpoint_db: str) -> None:
+    server = _Server()
+    app = _app(checkpoint_db, server, "액션아이템은 배포 스크립트 수정입니다")
+
+    async with app.router.lifespan_context(app):
+        async for client in _client(app):
+            events = await _send(client, "액션아이템만 알려 주세요")
+
+    assert events[0]["event"] == "message_start"
+    assert events[0]["chatId"] == CHAT_ID
+    assert events[-1]["event"] == "message_end"
+    tokens = "".join(e["delta"] for e in events if e["event"] == "token")
+    assert tokens == "액션아이템은 배포 스크립트 수정입니다"
+    assert events[-1]["content"] == tokens
+    assert events[-1]["messageId"] == events[0]["messageId"]
+
+
+async def test_checkpoint에_전사도_크리덴셜도_없다(checkpoint_db: str) -> None:
+    """이 이슈에서 가장 값이 나가는 검사입니다. 둘 다 DB에 남으면 안 됩니다."""
+    server = _Server()
+    app = _app(checkpoint_db, server, "네 알겠습니다")
+
+    async with app.router.lifespan_context(app):
+        async for client in _client(app):
+            await _send(client, "정리해 주세요")
+
+    dump = _checkpoint_dump(checkpoint_db)
+
+    assert "정리해 주세요".encode() in dump, (
+        "유저 메시지가 안 남았습니다. 이게 없으면 아래 두 검사가 항상 참이라 무의미합니다"
+    )
+    assert CREDENTIAL.encode() not in dump, "크리덴셜이 checkpoint에 영속화됐습니다"
+    assert TRANSCRIPT.encode() not in dump, "전사가 checkpoint에 중복 적재됐습니다"
+
+
+async def test_2턴이_이어지고_턴마다_컨텍스트를_다시_당긴다(checkpoint_db: str) -> None:
+    server = _Server()
+    app = _app(checkpoint_db, server, "첫 번째 답입니다", "두 번째 답입니다")
+
+    async with app.router.lifespan_context(app):
+        async for client in _client(app):
+            await _send(client, "첫 질문입니다")
+            second = await _send(client, "두 번째 질문입니다")
+
+    assert "".join(e["delta"] for e in second if e["event"] == "token") == "두 번째 답입니다"
+    # 턴마다 다시 당겨야 진행 중 회의의 최신 전사가 반영됩니다
+    assert len(server.calls) == 2
+
+    dump = _checkpoint_dump(checkpoint_db)
+    assert "첫 질문입니다".encode() in dump
+    assert "두 번째 질문입니다".encode() in dump
+
+
+async def test_컨텍스트_조회_실패는_error로_끝난다(checkpoint_db: str) -> None:
+    """헤더가 이미 나간 뒤라 400을 못 돌려줍니다. `message_end`는 오지 않습니다."""
+    server = _Server(status=500)
+    app = _app(checkpoint_db, server, "안 불립니다")
+
+    async with app.router.lifespan_context(app):
+        async for client in _client(app):
+            events = await _send(client, "정리해 주세요")
+
+    assert events[0]["event"] == "message_start"
+    assert events[-1]["event"] == "error"
+    assert events[-1]["code"] == "CONTEXT_UNAVAILABLE"
+    assert not any(e["event"] == "message_end" for e in events)
