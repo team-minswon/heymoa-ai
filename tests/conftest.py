@@ -13,7 +13,7 @@ from pathlib import Path
 
 import pytest
 
-LAYERS = ("unit", "integration", "e2e")
+LAYERS = ("unit", "integration", "e2e", "eval")
 ROOT = Path(__file__).resolve().parents[1]
 IMAGE = "pgvector/pgvector:pg17"
 

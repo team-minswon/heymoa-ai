@@ -10,7 +10,7 @@ agent serving에 필요하지만 지금 만들면 안 되는 것들. 각 항목�
 | 비결정적 테스트 전략 | skill (superpowers `test-driven-development`를 같은 이름으로 덮어씀) | 첫 LLM 호출 코드 | LLM 출력은 같은 입력에 다른 답을 준다. RED→GREEN이 성립 안 하는데, 대안을 정하려면 실제로 한 번 막혀봐야 한다 |
 | LangGraph 상태 규율 | skill | 첫 그래프 노드 | 무엇을 state에 두고 무엇을 `context=`로 흘릴지는 노드가 있어야 판단된다 |
 | 계약 준수 검증 | agent | 첫 엔드포인트 구현 | 검증할 응답이 없다 |
-| 골든셋 회귀 · LLM-as-judge | skill + CI 잡 | 프롬프트가 코드에 박히는 순간 | 평가할 출력이 없다 |
+| LLM-as-judge | skill + CI 잡 | 규칙으로 못 잡는 품질 문제가 실제로 나올 때 | 지금은 형식·환각만 규칙으로 잡는다. "요약이 좋은가"는 judge가 필요하다 |
 | 토큰 비용 델타 | hook 또는 CI 잡 | 평가 잡이 돌기 시작할 때 | 비용이 0이다 |
 
 프로젝트 skill이 플러그인 skill을 이긴다(Enterprise > Personal > Project > Plugin).
@@ -44,5 +44,5 @@ superpowers의 스킬이 이 도메인에 안 맞으면 같은 이름으로 덮�
 
 | 무엇 | 트리거 |
 |---|---|
-| `tests/eval/` 실제 케이스 | 프롬프트가 코드에 박히는 순간. 자리는 이미 잡아뒀다 |
-| CI의 eval 잡 | 위와 동시. `-m eval`은 기본 실행에서 빠져 있다 |
+| `tests/eval/`의 전사를 실제 회의로 교체 | 실제 전사를 한 번이라도 확보하면. 지금 케이스는 손으로 쓴 것이라 짧고 깨끗하다 |
+| CI의 eval 잡 | 프롬프트를 자주 고치게 될 때. 매 PR에 돌리면 돈이 든다 |
