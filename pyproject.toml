@@ -26,6 +26,7 @@ dev = [
     "import-linter>=2.1",
     "httpx>=0.28.1",
     "testcontainers[postgres]>=4.14.2",
+    "pytest-asyncio>=1.4.0",
 ]
 
 [build-system]
@@ -65,6 +66,7 @@ explicit_package_bases = true
 cache_dir = ".cache/pytest"
 addopts = "--strict-markers -m 'not eval'"  # eval은 돈이 들어서 명시해야만 돈다
 testpaths = ["tests"]
+asyncio_mode = "auto"
 markers = [
     "unit: 아무것도 띄우지 않는다",
     "integration: 앱 + Postgres 컨테이너",
