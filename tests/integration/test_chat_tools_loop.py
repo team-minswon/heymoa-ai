@@ -110,7 +110,7 @@ def _searching_model() -> ScriptedChatModel:
                 content="",
                 tool_calls=[
                     ToolCall(
-                        name="transcripts.search", args={"query": "결제 모듈 리팩터링"}, id="c1"
+                        name="transcripts_search", args={"query": "결제 모듈 리팩터링"}, id="c1"
                     )
                 ],
             ),
@@ -185,7 +185,7 @@ def _reading_model(note_id: str) -> ScriptedChatModel:
         replies=[
             AIMessage(
                 content="",
-                tool_calls=[ToolCall(name="notes.read", args={"note_id": note_id}, id="c1")],
+                tool_calls=[ToolCall(name="notes_read", args={"note_id": note_id}, id="c1")],
             ),
             AIMessage(content="확인했습니다"),
         ],

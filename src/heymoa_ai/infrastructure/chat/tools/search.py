@@ -17,7 +17,7 @@ MAX_LIMIT = 10
 
 
 def build_transcripts_search(deps: ChatDeps) -> BaseTool:
-    @tool("transcripts.search")
+    @tool("transcripts_search")
     async def transcripts_search(
         query: str, runtime: ToolRuntime[ChatContext], limit: int = 5
     ) -> str:

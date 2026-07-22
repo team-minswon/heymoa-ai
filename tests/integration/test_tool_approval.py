@@ -67,7 +67,7 @@ def _creating_model(rounds: int = 1) -> ScriptedChatModel:
                 content="",
                 tool_calls=[
                     ToolCall(
-                        name="linear.create_issue",
+                        name="linear_create_issue",
                         args={"team_id": "T1", "title": "배포 스크립트 수정"},
                         # **id를 일부러 반복합니다.** codex가 지적한 시나리오가
                         # "지난 턴도 `c1`, 이번 턴도 `c1`"입니다. provider가 id를
@@ -275,7 +275,7 @@ async def test_조회_도구는_승인_없이_실행된다(approval_db: str) -> 
         replies=[
             AIMessage(
                 content="",
-                tool_calls=[ToolCall(name="notes.list", args={}, id="c1")],
+                tool_calls=[ToolCall(name="notes_list", args={}, id="c1")],
             ),
             AIMessage(content="노트를 확인했습니다"),
         ],

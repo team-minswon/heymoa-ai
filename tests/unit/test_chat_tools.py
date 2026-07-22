@@ -12,9 +12,11 @@ from langchain_openai import ChatOpenAI
 
 from heymoa_ai.infrastructure.chat.profiles import PROFILES
 from heymoa_ai.infrastructure.chat.tools.registry import (
+    MODEL_NAME_PATTERN,
     TOOLS,
     WRITE_TOOLS,
     ToolSpec,
+    contract_name,
     tools_for,
 )
 from heymoa_ai.infrastructure.chat.tools.types import ChatDeps
@@ -69,7 +71,7 @@ def _model_sees() -> dict[str, Any]:
 # ── 모델이 워크스페이스를 못 정합니다 ─────────────────────────────────
 
 
-@pytest.mark.parametrize("name", ["notes.list", "transcripts.search"])
+@pytest.mark.parametrize("name", ["notes_list", "transcripts_search"])
 def test_모델은_workspace_id를_못_정한다(name: str) -> None:
     """**도구 인자가 되는 순간 모델이 남의 워크스페이스를 찍을 수 있습니다.**
 
@@ -88,8 +90,8 @@ def test_notes_read만_note_id를_인자로_받는다() -> None:
     """목록·검색 결과에서 골라야 해서 이건 모델이 정합니다. 경계는 server가 겁니다."""
     schemas = _model_sees()
 
-    assert set(schemas["notes.read"]["properties"]) == {"note_id"}
-    assert "note_id" not in schemas["notes.list"].get("properties", {})
+    assert set(schemas["notes_read"]["properties"]) == {"note_id"}
+    assert "note_id" not in schemas["notes_list"].get("properties", {})
 
 
 # ── 바인딩 필터 ───────────────────────────────────────────────────────
@@ -98,9 +100,9 @@ def test_notes_read만_note_id를_인자로_받는다() -> None:
 def test_연동이_없으면_내부_도구_셋만_보인다() -> None:
     """외부 도구는 `credential`이 있어서 `toolCredentials`가 비면 안 보입니다."""
     assert {t.name for t in tools_for(_deps(), {})} == {
-        "notes.list",
-        "notes.read",
-        "transcripts.search",
+        "notes_list",
+        "notes_read",
+        "transcripts_search",
     }
 
 
@@ -125,7 +127,7 @@ def test_연동된_provider의_도구는_보인다() -> None:
     초록입니다 — 그러면 연동된 도구가 영영 안 보이는데 아무도 모릅니다."""
 
     class _Fake:
-        name = "linear.search"
+        name = "linear_search"
 
     linear = ToolSpec(
         name="linear.search",
@@ -138,7 +140,7 @@ def test_연동된_provider의_도구는_보인다() -> None:
         patch.setattr("heymoa_ai.infrastructure.chat.tools.registry.TOOLS", (*TOOLS, linear))
         names = {t.name for t in tools_for(_deps(), {"linear": "token"})}
 
-    assert "linear.search" in names
+    assert "linear_search" in names
 
 
 def test_note_profile은_도구를_안_쓴다() -> None:
@@ -150,5 +152,24 @@ def test_note_profile은_도구를_안_쓴다() -> None:
 def test_쓰기_도구는_외부_provider_것뿐이다() -> None:
     """**내부 도구는 전부 read여야 합니다.** 우리 DB를 고치는 도구가 생기면 승인 게이트를
     다시 봐야 합니다 — 지금은 외부에 무언가를 만드는 것만 승인 대상입니다."""
-    assert WRITE_TOOLS == {"linear.create_issue", "github.create_issue"}
+    assert WRITE_TOOLS == {"linear_create_issue", "github_create_issue"}
     assert {s.kind for s in TOOLS if s.credential is None} == {"read"}
+
+
+def test_모델에게_보이는_이름이_provider_규칙을_지킨다() -> None:
+    """**OpenAI가 도구 이름에 점을 거절합니다.**
+
+    `notes.list`를 그대로 바인딩하면 첫 요청이 400으로 죽습니다. 가짜 모델은 이름을
+    검증하지 않아서 이 버그는 **실제 provider에 붙는 순간에만** 드러납니다 —
+    실제로 그렇게 발견했습니다.
+    """
+    for name in _model_sees():
+        assert MODEL_NAME_PATTERN.match(name), f"provider가 거절하는 이름입니다: {name}"
+
+
+def test_계약_이름과_모델_이름이_짝을_이룬다() -> None:
+    """SSE 이벤트에는 계약 이름(점)이, 모델에게는 밑줄 이름이 갑니다."""
+    assert contract_name("linear_create_issue") == "linear.create_issue"
+    assert {s.model_name for s in TOOLS if s.credential is None} == set(_model_sees())
+    # 모델이 지어낸 이름은 그대로 돌려줍니다 — 이벤트가 터지면 안 됩니다.
+    assert contract_name("모르는도구") == "모르는도구"
