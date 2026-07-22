@@ -58,7 +58,7 @@ from heymoa_ai.domain.ports.chat import ApprovalRegistry
 from heymoa_ai.infrastructure.chat.approval import InProcessApprovalRegistry
 from heymoa_ai.infrastructure.chat.profiles import PROFILES, select_profile
 from heymoa_ai.infrastructure.chat.runtime import ChatContext
-from heymoa_ai.infrastructure.chat.tools.registry import WRITE_TOOLS, tools_for
+from heymoa_ai.infrastructure.chat.tools.registry import WRITE_TOOLS, contract_name, tools_for
 from heymoa_ai.infrastructure.chat.tools.types import ChatDeps
 from heymoa_ai.infrastructure.heymoa_server.context_client import HttpContextClient
 from heymoa_ai.infrastructure.llm import CachedPrompt
@@ -305,7 +305,8 @@ def _approve(call: dict[str, Any]) -> bool:
             # `interrupt()`가 저장된 결정을 돌려줘서 payload는 무시됩니다.
             "approvalId": uuid4().hex,
             "toolCallId": str(call["id"]),
-            "tool": str(call["name"]),
+            # 계약 이름으로 되돌립니다. 모델은 밑줄 이름을 보지만 server·web은 점 이름을 압니다.
+            "tool": contract_name(str(call["name"])),
             "summary": _summarize(call),
         }
     )
@@ -316,7 +317,8 @@ def _summarize(call: dict[str, Any]) -> str:
     """승인 카드에 뜨는 한 줄입니다. 인자를 통째로 보여주면 카드가 읽히지 않습니다."""
     args = call.get("args") or {}
     title = args.get("title") or args.get("term") or ""
-    return f"{call['name']}: {title}" if title else str(call["name"])
+    name = contract_name(str(call["name"]))
+    return f"{name}: {title}" if title else name
 
 
 def _tool_events(update: Any, seen: set[str]) -> Iterator[ChatTurnEvent]:
@@ -338,7 +340,9 @@ def _tool_events(update: Any, seen: set[str]) -> Iterator[ChatTurnEvent]:
                     continue
                 seen.add(call_id)
                 yield ToolStarted(
-                    tool_call_id=call_id, tool=str(call["name"]), summary=_summarize(call)
+                    tool_call_id=call_id,
+                    tool=contract_name(str(call["name"])),
+                    summary=_summarize(call),
                 )
             if node == TOOLS_NODE and isinstance(message, ToolMessage):
                 yield _finished(message)

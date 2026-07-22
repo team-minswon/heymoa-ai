@@ -21,7 +21,7 @@ MAX_TRANSCRIPT_CHARS = 8000
 
 
 def build_notes_list(deps: ChatDeps) -> BaseTool:
-    @tool("notes.list")
+    @tool("notes_list")
     async def notes_list(runtime: ToolRuntime[ChatContext]) -> str:
         """워크스페이스의 노트 목록을 돌려줍니다.
 
@@ -40,7 +40,7 @@ def build_notes_list(deps: ChatDeps) -> BaseTool:
 
 
 def build_notes_read(deps: ChatDeps) -> BaseTool:
-    @tool("notes.read")
+    @tool("notes_read")
     async def notes_read(note_id: str, runtime: ToolRuntime[ChatContext]) -> str:
         """노트 하나의 전사와 요약을 통째로 읽습니다.
 

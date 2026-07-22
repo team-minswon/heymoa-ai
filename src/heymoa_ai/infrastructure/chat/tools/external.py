@@ -66,7 +66,7 @@ async def _post(
 
 
 def build_linear_search_issues(deps: ChatDeps) -> BaseTool:
-    @tool("linear.search_issues")
+    @tool("linear_search_issues")
     async def linear_search_issues(term: str, runtime: ToolRuntime[ChatContext]) -> str:
         """Linear 이슈를 제목으로 찾습니다."""
         body = await _post(
@@ -88,7 +88,7 @@ def build_linear_search_issues(deps: ChatDeps) -> BaseTool:
 
 
 def build_linear_create_issue(deps: ChatDeps) -> BaseTool:
-    @tool("linear.create_issue")
+    @tool("linear_create_issue")
     async def linear_create_issue(
         team_id: str, title: str, runtime: ToolRuntime[ChatContext], description: str = ""
     ) -> str:
@@ -113,7 +113,7 @@ def build_linear_create_issue(deps: ChatDeps) -> BaseTool:
 
 
 def build_github_create_issue(deps: ChatDeps) -> BaseTool:
-    @tool("github.create_issue")
+    @tool("github_create_issue")
     async def github_create_issue(
         repo: str, title: str, runtime: ToolRuntime[ChatContext], body: str = ""
     ) -> str:
