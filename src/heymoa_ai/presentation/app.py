@@ -14,8 +14,10 @@ from langgraph.checkpoint.postgres.aio import AsyncPostgresSaver
 
 from heymoa_ai.infrastructure.analysis.embedding import OpenAIEmbedder
 from heymoa_ai.infrastructure.analysis.graph import LangGraphAnalyzer
+from heymoa_ai.infrastructure.chat.tools.types import ChatDeps
 from heymoa_ai.infrastructure.config import Settings
 from heymoa_ai.infrastructure.db import create_engine, create_session_factory
+from heymoa_ai.infrastructure.heymoa_server.context_client import HttpContextClient
 from heymoa_ai.infrastructure.llm import build_chat_model, build_embeddings
 from heymoa_ai.infrastructure.store.analysis_result import PgResultStore
 from heymoa_ai.infrastructure.store.embeddings import PgEmbeddingStore
@@ -50,15 +52,15 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     client = build_http_client(settings, app.state.transport_override)
     app.state.http_client = client
     callbacks = build_tracing_callbacks(settings)
-    embedder = app.state.embedder_override or OpenAIEmbedder(
-        build_embeddings(settings), PgEmbeddingStore(app.state.session_factory)
-    )
+    embeddings = build_embeddings(settings)
+    store = PgEmbeddingStore(app.state.session_factory)
+    embedder = app.state.embedder_override or OpenAIEmbedder(embeddings, store)
     # 모델 override는 분석과 채팅이 같이 씁니다. `analyzer_override`와 다릅니다 —
     # 이건 그래프 배선을 그대로 두고 LLM만 갈아끼웁니다.
     model = app.state.chat_model_override or build_chat_model(settings)
     analyzer = app.state.analyzer_override or LangGraphAnalyzer(model, callbacks, embedder)
-    store = PgResultStore(app.state.session_factory)
-    queue = build_analysis_queue(settings, analyzer, client, store)
+    results = PgResultStore(app.state.session_factory)
+    queue = build_analysis_queue(settings, analyzer, client, results)
     app.state.queue = queue
     await queue.start()
 
@@ -70,8 +72,16 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     # DB가 죽어 있어도 헬스체크와 분석 접수는 떠 있어야 합니다.
     await pool.open(wait=False)
     saver = AsyncPostgresSaver(pool)
+    # 도구가 무는 것들입니다. 요청 스코프인 `ChatContext`와 달리 앱 수명 동안 삽니다.
+    deps = ChatDeps(
+        context_client=HttpContextClient(
+            server_client, token=settings.internal_token.get_secret_value()
+        ),
+        embeddings=app.state.embeddings_override or embeddings,
+        store=store,
+    )
     app.state.send_chat_message = build_send_chat_message(
-        settings, model, server_client, saver, callbacks
+        settings, model, server_client, saver, callbacks, deps
     )
     # ponytail: 기동 시 DB가 죽어 있으면 테이블을 못 만들고, 살아난 뒤에도 다시 안 만듭니다.
     # 그때는 재기동이 필요합니다 — 배포 스텝으로 옮기면 같이 해결됩니다.
@@ -110,6 +120,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.state.settings = settings
     app.state.analyzer_override = None
     app.state.embedder_override = None
+    app.state.embeddings_override = None
     app.state.transport_override = None
     # 실제 heymoa-server와 LLM에 붙습니다. 테스트가 갈아끼울 자리입니다.
     # `chat_model_override`는 분석 그래프도 같이 씁니다 — 배선은 그대로 두고 LLM만 바꿉니다.

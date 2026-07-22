@@ -1,0 +1,54 @@
+"""도구 레지스트리.
+
+**`ToolSpec`이 경계입니다.** 새 도구를 더할 때 고칠 곳은 `TOOLS` 목록 한 줄이고,
+MCP를 붙이게 되면 "`ToolSpec`을 만드는 어댑터" 구현 하나로 들어옵니다.
+
+`kind`와 `credential`은 이 이슈에서 쓰이지 않습니다. APP-79의 승인 게이트와 외부 도구가
+그 자리를 채웁니다 — **나중에 넣으면 도구 셋을 다시 다 손대야 해서 지금 긋습니다.**
+"""
+
+from collections.abc import Callable, Mapping
+from dataclasses import dataclass
+from typing import Literal
+
+from langchain_core.tools import BaseTool
+
+from heymoa_ai.infrastructure.chat.tools.notes import build_notes_list, build_notes_read
+from heymoa_ai.infrastructure.chat.tools.search import build_transcripts_search
+from heymoa_ai.infrastructure.chat.tools.types import ChatDeps
+
+__all__ = ["TOOLS", "ToolSpec", "tools_for"]
+
+
+@dataclass(frozen=True, slots=True)
+class ToolSpec:
+    name: str
+    kind: Literal["read", "write"]
+    """`write`면 APP-79의 승인 게이트가 자동으로 걸립니다."""
+    credential: str | None
+    """`toolCredentials`의 키입니다. 내부 도구는 `None`입니다."""
+    build: Callable[[ChatDeps], BaseTool]
+    """**함수인 이유**는 도구가 클라이언트·저장소를 물어야 하는데 `TOOLS`는 모듈 수준
+    상수라 그것들을 import 시점에 못 알기 때문입니다."""
+
+
+TOOLS: tuple[ToolSpec, ...] = (
+    ToolSpec(name="notes.list", kind="read", credential=None, build=build_notes_list),
+    ToolSpec(name="notes.read", kind="read", credential=None, build=build_notes_read),
+    ToolSpec(
+        name="transcripts.search", kind="read", credential=None, build=build_transcripts_search
+    ),
+)
+
+
+def tools_for(deps: ChatDeps, credentials: Mapping[str, str]) -> list[BaseTool]:
+    """**연동 안 된 도구는 모델에게 아예 안 보입니다.**
+
+    없는 도구를 부르고 실패하는 것보다 낫습니다. 지금은 `credential`이 있는 도구가 없어서
+    이 필터가 항상 통과하지만, APP-79에서 값을 갖습니다.
+    """
+    return [
+        spec.build(deps)
+        for spec in TOOLS
+        if spec.credential is None or spec.credential in credentials
+    ]
