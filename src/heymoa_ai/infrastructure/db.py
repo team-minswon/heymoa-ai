@@ -20,7 +20,23 @@ from sqlalchemy.orm import DeclarativeBase
 
 from heymoa_ai.infrastructure.config import Settings
 
-__all__ = ["Base", "Vector", "create_engine", "create_session_factory", "session_scope"]
+__all__ = [
+    "Base",
+    "Vector",
+    "create_engine",
+    "create_session_factory",
+    "psycopg_url",
+    "session_scope",
+]
+
+
+def psycopg_url(url: str) -> str:
+    """SQLAlchemy 방언을 뗍니다. LangGraph checkpointer는 psycopg에 직접 붙습니다.
+
+    안 떼면 `missing "=" after "postgresql+psycopg://…"`로 죽습니다. 설정을 둘로 늘리지 않는
+    이유는 같은 DB를 가리키는 값이 둘이면 반드시 갈라지기 때문입니다.
+    """
+    return url.replace("postgresql+psycopg://", "postgresql://", 1)
 
 
 class Base(DeclarativeBase):

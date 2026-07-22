@@ -54,6 +54,14 @@ class Settings(BaseSettings):
     Langfuse SDK는 `os.environ`만 봅니다. 그래서 값을 읽어 클라이언트 생성자에 직접 넘깁니다.
     """
 
+    heymoa_server_base_url: str = "http://localhost:8080"
+    """채팅 컨텍스트를 당겨오는 heymoa-server 주소입니다. 내부망이라 스킴은 http로 둡니다."""
+    internal_token: SecretStr = SecretStr("")
+    """내부 조회 API의 공유 시크릿입니다. 두 경로가 `X-Internal-Token`으로 요구합니다.
+
+    `SecretStr`인 이유는 `openai_api_key`와 같습니다 — 평문이면 `Settings`를 찍는 순간 샙니다.
+    """
+
     analysis_workers: int = Field(default=2, ge=1)
     """동시 LLM 요청은 이 값 × 3입니다. provider rate limit을 보고 조정하세요.
 

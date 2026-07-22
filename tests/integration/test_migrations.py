@@ -27,7 +27,37 @@ def test_마이그레이션이_적용되고_pgvector가_설치된다(migrated: s
 
 
 def test_checkpoint_테이블은_alembic이_만들지_않는다(migrated: str) -> None:
-    """LangGraph가 자기 마이그레이션으로 만듭니다. Alembic이 건드리면 시스템이 둘이 됩니다."""
+    """LangGraph가 자기 마이그레이션으로 만듭니다. Alembic이 건드리면 시스템이 둘이 됩니다.
+
+    **`pg_tables`를 그냥 보면 안 됩니다.** 채팅 테스트가 같은 DB에 `checkpointer.setup()`을
+    이미 돌렸을 수 있어서, 그때 이 검사가 "Alembic이 만들었다"고 거짓으로 실패합니다.
+    바닥까지 내렸다가 다시 올려서 **Alembic이 만드는 것만** 봅니다.
+    """
+
+    def alembic(*command: str) -> None:
+        result = subprocess.run(  # noqa: S603 — 인자가 전부 이 파일의 상수입니다
+            ["uv", "run", "alembic", *command],
+            cwd=ROOT,
+            env={**os.environ, "DATABASE_URL": migrated},
+            capture_output=True,
+            text=True,
+        )
+        assert result.returncode == 0, result.stderr
+
+    alembic("downgrade", "base")
+    engine = create_engine(migrated)
+    with engine.begin() as conn:
+        # LangGraph가 만든 것을 먼저 치웁니다. 이걸 남겨두면 Alembic이 만든 것과 안 갈립니다.
+        for table in (
+            "checkpoint_writes",
+            "checkpoint_blobs",
+            "checkpoints",
+            "checkpoint_migrations",
+        ):
+            conn.execute(text(f"DROP TABLE IF EXISTS {table} CASCADE"))  # noqa: S608 — 상수입니다
+    engine.dispose()
+    alembic("upgrade", "head")
+
     engine = create_engine(migrated)
     with engine.connect() as conn:
         rows = conn.execute(
