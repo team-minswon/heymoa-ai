@@ -84,7 +84,7 @@ async def resolve_approval(
         approvalId,
         payload.decision,
     )
-    if not request.app.state.approvals.resolve(approvalId, payload.decision):
+    if not request.app.state.approvals.resolve(chatId, approvalId, payload.decision):
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
             detail=f"대기 중인 승인 요청이 없습니다: {approvalId}",

@@ -1,6 +1,7 @@
 """채팅 그래프.
 
-**노드가 하나입니다.** 도구가 없어서 루프도 없습니다 — 도구와 tools edge는 APP-108이 붙입니다.
+**노드는 둘이고 루프가 있습니다.** `agent`가 도구를 부르면 `tools`가 실행하고 다시 `agent`로
+돌아옵니다. 쓰기 도구는 `tools` 안에서 `interrupt()`로 멈춰 승인을 기다립니다.
 
 이 파일의 급소는 **무엇이 checkpoint에 남는가**입니다. `AsyncPostgresSaver`가 state를
 통째로 DB에 씁니다.
@@ -19,7 +20,7 @@ ponytail: 도구 결과를 안 자릅니다. 대화가 길어지면 프롬프트
 """
 
 import logging
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Iterator
 from typing import Annotated, Any, TypedDict
 from uuid import uuid4
 
@@ -46,6 +47,8 @@ from heymoa_ai.domain.entities.chat import (
     ChatTurn,
     ChatTurnEvent,
     TextDelta,
+    ToolFinished,
+    ToolStarted,
     TurnFailed,
     TurnFinished,
     TurnStarted,
@@ -129,19 +132,30 @@ class LangGraphChatAgent:
             "callbacks": self._callbacks,
         }
         parts: list[str] = []
+        seen_calls: set[str] = set()
         context = ChatContext(turn=turn, excludes_current_note=profile.excludes_current_note)
         payload: Any = {"messages": [HumanMessage(turn.message)], "profile_key": profile.key}
         try:
             # **승인 때문에 루프입니다.** 쓰기 도구가 `interrupt()`를 부르면 astream이 조용히
             # 끝나므로, 승인을 받아 `Command(resume=…)`로 다시 돌립니다.
             while True:
-                async for chunk, _meta in self._graph.astream(
-                    payload, config=config, context=context, stream_mode="messages"
+                async for mode, item in self._graph.astream(
+                    payload,
+                    config=config,
+                    context=context,
+                    stream_mode=["messages", "updates"],
                 ):
-                    delta = _text_of(chunk)
-                    if delta:
-                        parts.append(delta)
-                        yield TextDelta(delta=delta)
+                    # **두 모드가 서로 다른 것을 봅니다.** 텍스트는 `messages`에서만,
+                    # 도구 사건은 `updates`에서만 가져옵니다 — 같은 값이 두 경로로 들어오지
+                    # 않아서 APP-76이 걱정한 "어느 쪽이 맞나"가 생기지 않습니다.
+                    if mode == "messages":
+                        delta = _text_of(item[0])
+                        if delta:
+                            parts.append(delta)
+                            yield TextDelta(delta=delta)
+                        continue
+                    for event in _tool_events(item, seen_calls):
+                        yield event
 
                 if not self._can_interrupt:
                     break
@@ -151,13 +165,15 @@ class LangGraphChatAgent:
                 if not pending:
                     break
                 request = dict(pending[0].value)
+                # **알리기 전에 자리를 잡습니다.** 순서가 반대면 먼저 온 승인이 404입니다.
+                self._approvals.register(turn.chat_id, str(request["approvalId"]))
                 yield ApprovalRequested(
                     approval_id=str(request["approvalId"]),
                     tool_call_id=str(request["toolCallId"]),
                     tool=str(request["tool"]),
                     summary=request.get("summary"),
                 )
-                decision = await self._approvals.wait(str(request["approvalId"]))
+                decision = await self._approvals.wait(turn.chat_id, str(request["approvalId"]))
                 yield ApprovalResolved(approval_id=str(request["approvalId"]), decision=decision)
                 payload = Command(resume=decision)
         except GraphRecursionError:
@@ -297,3 +313,43 @@ def _summarize(call: dict[str, Any]) -> str:
     args = call.get("args") or {}
     title = args.get("title") or args.get("term") or ""
     return f"{call['name']}: {title}" if title else str(call["name"])
+
+
+def _tool_events(update: Any, seen: set[str]) -> Iterator[ChatTurnEvent]:
+    """`updates`에서 도구 사건을 뽑습니다.
+
+    `agent` 노드가 tool_call을 내면 `ToolStarted`, `tools` 노드가 `ToolMessage`를 돌려주면
+    `ToolFinished`입니다. **`seen`으로 거르는 이유**는 `interrupt()` 재개 때 노드가 처음부터
+    다시 실행돼서 같은 tool_call이 두 번 흘러오기 때문입니다.
+    """
+    if not isinstance(update, dict):
+        return
+    for node, payload in update.items():
+        if not isinstance(payload, dict):
+            continue
+        for message in payload.get("messages", []) or []:
+            for call in getattr(message, "tool_calls", []) or []:
+                call_id = str(call.get("id"))
+                if call_id in seen:
+                    continue
+                seen.add(call_id)
+                yield ToolStarted(
+                    tool_call_id=call_id, tool=str(call["name"]), summary=_summarize(call)
+                )
+            if node == TOOLS_NODE and isinstance(message, ToolMessage):
+                yield _finished(message)
+
+
+def _finished(message: ToolMessage) -> ToolFinished:
+    """도구가 실패해도 **스트림은 계속됩니다.** 401이 여기로 옵니다.
+
+    `ToolNode`는 예외를 다시 던지므로, 여기 오는 실패는 도구가 문자열로 돌려준 것뿐입니다.
+    """
+    body = str(message.content)
+    failed = message.status == "error" or body.startswith(("연동이 만료", "외부 도구 호출에 실패"))
+    return ToolFinished(
+        tool_call_id=str(message.tool_call_id),
+        status="error" if failed else "success",
+        summary=body[:200],
+        url=next((word for word in body.split() if word.startswith("http")), None),
+    )

@@ -3,8 +3,8 @@
 **`ToolSpec`이 경계입니다.** 새 도구를 더할 때 고칠 곳은 `TOOLS` 목록 한 줄이고,
 MCP를 붙이게 되면 "`ToolSpec`을 만드는 어댑터" 구현 하나로 들어옵니다.
 
-`kind`와 `credential`은 이 이슈에서 쓰이지 않습니다. APP-79의 승인 게이트와 외부 도구가
-그 자리를 채웁니다 — **나중에 넣으면 도구 셋을 다시 다 손대야 해서 지금 긋습니다.**
+`kind`는 승인 게이트가, `credential`은 바인딩 필터가 씁니다. APP-108에서 값 없이 먼저
+그어두고 APP-79에서 채웠습니다 — 나중에 넣었다면 도구 셋을 다시 다 손대야 했습니다.
 """
 
 from collections.abc import Callable, Mapping
@@ -72,8 +72,8 @@ WRITE_TOOLS: frozenset[str] = frozenset(s.name for s in TOOLS if s.kind == "writ
 def tools_for(deps: ChatDeps, credentials: Mapping[str, str]) -> list[BaseTool]:
     """**연동 안 된 도구는 모델에게 아예 안 보입니다.**
 
-    없는 도구를 부르고 실패하는 것보다 낫습니다. 지금은 `credential`이 있는 도구가 없어서
-    이 필터가 항상 통과하지만, APP-79에서 값을 갖습니다.
+    없는 도구를 부르고 실패하는 것보다 낫습니다. Linear·GitHub 도구가 여기 걸립니다 —
+    `toolCredentials`에 그 provider가 없으면 목록에서 빠집니다.
     """
     return [
         spec.build(deps)

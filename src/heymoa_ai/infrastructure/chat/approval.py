@@ -21,7 +21,19 @@ class InProcessApprovalRegistry:
     # ponytail: 단일 인스턴스 전제입니다. 인스턴스가 둘 이상이면 Redis pub/sub으로 교체합니다.
     def __init__(self, timeout: float = DEFAULT_TIMEOUT) -> None:
         self._timeout = timeout
-        self._pending: dict[str, asyncio.Future[ApprovalDecision]] = {}
+        # **키가 `(chatId, approvalId)`입니다.** `approvalId`가 tool_call id라서 provider가
+        # 바뀌거나 server가 경로를 잘못 조합하면 남의 대화 승인을 깨울 수 있습니다.
+        # 계약이 `chatId`를 주는데 안 쓰면 그 정보를 버리는 것입니다.
+        self._pending: dict[tuple[str, str], asyncio.Future[ApprovalDecision]] = {}
+
+    def register(self, chat_id: str, approval_id: str) -> None:
+        """**`wait`보다 먼저 부릅니다.**
+
+        승인 요청 이벤트를 흘린 뒤에 등록하면 그 사이에 도착한 승인이 404를 받고,
+        스트림은 그걸 모른 채 타임아웃(운영 기본 300초)을 다 기다린 뒤 거절로 끝냅니다.
+        유저는 버튼을 눌렀는데 5분 뒤 "거절됨"을 봅니다.
+        """
+        self._pending[(chat_id, approval_id)] = asyncio.get_running_loop().create_future()
 
     @property
     def pending(self) -> frozenset[str]:
@@ -31,11 +43,13 @@ class InProcessApprovalRegistry:
         `ASGITransport`가 스트림을 통째로 버퍼링해서 **테스트는 SSE로 승인 요청을
         실시간으로 못 봅니다.**
         """
-        return frozenset(self._pending)
+        return frozenset(approval_id for _, approval_id in self._pending)
 
-    async def wait(self, approval_id: str) -> ApprovalDecision:
-        future: asyncio.Future[ApprovalDecision] = asyncio.get_running_loop().create_future()
-        self._pending[approval_id] = future
+    async def wait(self, chat_id: str, approval_id: str) -> ApprovalDecision:
+        future = self._pending.get((chat_id, approval_id))
+        if future is None:  # register를 안 불렀다면 여기서 만듭니다.
+            self.register(chat_id, approval_id)
+            future = self._pending[(chat_id, approval_id)]
         try:
             return await asyncio.wait_for(future, timeout=self._timeout)
         except TimeoutError:
@@ -43,10 +57,10 @@ class InProcessApprovalRegistry:
             return "REJECTED"
         finally:
             # 만료된 id로 늦게 오는 승인은 404여야 합니다. 여기서 안 지우면 영영 남습니다.
-            self._pending.pop(approval_id, None)
+            self._pending.pop((chat_id, approval_id), None)
 
-    def resolve(self, approval_id: str, decision: ApprovalDecision) -> bool:
-        future = self._pending.get(approval_id)
+    def resolve(self, chat_id: str, approval_id: str, decision: ApprovalDecision) -> bool:
+        future = self._pending.get((chat_id, approval_id))
         if future is None or future.done():
             return False
         future.set_result(decision)

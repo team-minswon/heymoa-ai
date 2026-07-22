@@ -36,8 +36,8 @@ class AgentChatMessageRequest(Wire):
     chatKind: Literal["personal", "shared"] = Field(  # noqa: N815 — 계약이 camelCase입니다
         default="personal",
         description=(
-            "개인 챗봇인가 노트 공유 챗봇인가. **지금은 받기만 합니다** — "
-            "`meeting` profile은 APP-79입니다. 안 받으면 요청이 400으로 떨어져서 받습니다"
+            "개인 챗봇인가 노트 공유 챗봇인가. `scope`와 조합해 profile을 고릅니다 — "
+            "`(shared, note)`가 회의 진행 보조(`meeting`)입니다"
         ),
     )
     workspaceId: str | None = Field(  # noqa: N815

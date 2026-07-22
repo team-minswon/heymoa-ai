@@ -94,34 +94,59 @@ def _app(db: str, model: ScriptedChatModel, external: _External) -> Any:
 
 
 async def _run(app: Any, client_timeout: float, decision: str | None) -> list[dict[str, Any]]:
-    """SSE를 읽으면서, 승인 이벤트가 오면 **다른 요청으로** 결정을 보냅니다."""
+    """SSE를 읽는 태스크와 승인을 보내는 태스크를 **따로** 돌립니다.
+
+    **`ASGITransport`가 스트림을 통째로 버퍼링합니다** — 확인했습니다 (0.6초에 여러 이벤트가
+    한꺼번에). 그래서 SSE를 읽으면서 그 안에서 승인을 보내면 **이미 턴이 끝난 뒤**라
+    404를 받고, 그러면 이 파일 전체가 타임아웃 경로만 보게 됩니다.
+
+    승인 대기 중인 id는 레지스트리의 `pending`에서 봅니다.
+    """
     events: list[dict[str, Any]] = []
-    async with httpx.AsyncClient(
-        transport=ASGITransport(app=app), base_url="http://ai", timeout=client_timeout
-    ) as client:
-        async with client.stream(
-            "POST",
-            f"/internal/v1/agent-chats/{CHAT_ID}/messages",
-            json={
-                "message": "이거 Linear 이슈로 만들어 주세요",
-                "scope": "workspace",
-                "workspaceId": WORKSPACE_ID,
-                "toolCredentials": {"linear": LINEAR_TOKEN},
-            },
-        ) as response:
-            assert response.status_code == 200
-            name = ""
-            async for line in response.aiter_lines():
-                if line.startswith("event: "):
-                    name = line.removeprefix("event: ")
-                elif line.startswith("data: "):
-                    event = {"event": name, **json.loads(line.removeprefix("data: "))}
-                    events.append(event)
-                    if event["event"] == "tool_approval_request" and decision:
-                        await client.post(
-                            f"/internal/v1/agent-chats/{CHAT_ID}/approvals/{event['approvalId']}",
-                            json={"decision": decision},
-                        )
+    sent: list[int] = []
+
+    async def read() -> None:
+        async with httpx.AsyncClient(
+            transport=ASGITransport(app=app), base_url="http://ai", timeout=client_timeout
+        ) as client:
+            async with client.stream(
+                "POST",
+                f"/internal/v1/agent-chats/{CHAT_ID}/messages",
+                json={
+                    "message": "이거 Linear 이슈로 만들어 주세요",
+                    "scope": "workspace",
+                    "workspaceId": WORKSPACE_ID,
+                    "toolCredentials": {"linear": LINEAR_TOKEN},
+                },
+            ) as response:
+                assert response.status_code == 200
+                name = ""
+                async for line in response.aiter_lines():
+                    if line.startswith("event: "):
+                        name = line.removeprefix("event: ")
+                    elif line.startswith("data: "):
+                        events.append({"event": name, **json.loads(line.removeprefix("data: "))})
+
+    async def approve() -> None:
+        if decision is None:
+            return
+        async with httpx.AsyncClient(
+            transport=ASGITransport(app=app), base_url="http://ai", timeout=client_timeout
+        ) as client:
+            for _ in range(400):
+                for approval_id in app.state.approvals.pending:
+                    response = await client.post(
+                        f"/internal/v1/agent-chats/{CHAT_ID}/approvals/{approval_id}",
+                        json={"decision": decision},
+                    )
+                    sent.append(response.status_code)
+                if sent:
+                    return
+                await asyncio.sleep(0.01)
+
+    await asyncio.gather(read(), approve())
+    if decision is not None:
+        assert sent == [204], f"승인이 레지스트리에 안 닿았습니다: {sent}"
     return events
 
 
@@ -156,6 +181,56 @@ async def test_타임아웃은_거절이고_message_end로_끝난다(approval_db
     assert external.calls == []
 
 
+async def test_승인하면_외부_도구가_정확히_한_번_돕니다(approval_db: str) -> None:
+    """**승인이 실제로 도착하는 경로입니다.**
+
+    이 테스트가 없으면 `resolve()`를 통째로 `return False`로 죽여도 전부 초록입니다 —
+    나머지가 전부 타임아웃 경로만 보기 때문입니다.
+    """
+    external = _External()
+    app = _app(approval_db, _creating_model(), external)
+
+    async with app.router.lifespan_context(app):
+        events = await _run(app, client_timeout=10, decision="APPROVED")
+
+    resolved = next(e for e in events if e["event"] == "tool_approval_resolved")
+    assert resolved["decision"] == "APPROVED"
+    assert len(external.calls) == 1, f"외부 호출이 정확히 1회여야 합니다: {external.calls}"
+    assert events[-1]["event"] == "message_end"
+
+
+async def test_승인하면_도구_이벤트가_짝을_이룬다(approval_db: str) -> None:
+    """계약의 `tool_call_start` ↔ `tool_call_result`가 `toolCallId`로 짝을 이룹니다.
+
+    이게 없으면 web은 도구가 돌았다는 사실도, 생성된 이슈의 링크도 못 받습니다.
+    """
+    app = _app(approval_db, _creating_model(), _External())
+
+    async with app.router.lifespan_context(app):
+        events = await _run(app, client_timeout=10, decision="APPROVED")
+
+    started = [e for e in events if e["event"] == "tool_call_start"]
+    finished = [e for e in events if e["event"] == "tool_call_result"]
+    assert len(started) == 1, f"tool_call_start가 없습니다: {[e['event'] for e in events]}"
+    assert started[0]["tool"] == "linear.create_issue"
+    assert finished[0]["toolCallId"] == started[0]["toolCallId"]
+    assert finished[0]["status"] == "success"
+    assert finished[0]["url"] == "http://x/1"
+
+
+async def test_도구_401은_스트림을_안_끊는다(approval_db: str) -> None:
+    """**계약이 못박은 경로입니다** — 401은 `error`가 아니라 `tool_call_result`로 갑니다."""
+    app = _app(approval_db, _creating_model(), _External(status=401))
+
+    async with app.router.lifespan_context(app):
+        events = await _run(app, client_timeout=10, decision="APPROVED")
+
+    result = next(e for e in events if e["event"] == "tool_call_result")
+    assert result["status"] == "error"
+    assert events[-1]["event"] == "message_end"
+    assert not any(e["event"] == "error" for e in events)
+
+
 async def test_거절하면_실행_없이_대화가_이어진다(approval_db: str) -> None:
     external = _External()
     model = _creating_model()
@@ -164,6 +239,8 @@ async def test_거절하면_실행_없이_대화가_이어진다(approval_db: st
     async with app.router.lifespan_context(app):
         events = await _run(app, client_timeout=10, decision="REJECTED")
 
+    resolved = next(e for e in events if e["event"] == "tool_approval_resolved")
+    assert resolved["decision"] == "REJECTED"
     assert events[-1]["event"] == "message_end"
     assert external.calls == []
     # 모델이 거절을 보고 답을 이어갑니다

@@ -23,10 +23,14 @@ class ApprovalRegistry(Protocol):
     승인 요청이 `resolve`합니다 — 그래서 같은 프로세스 안에 있어야 합니다.
     """
 
-    async def wait(self, approval_id: str) -> ApprovalDecision:
+    def register(self, chat_id: str, approval_id: str) -> None:
+        """**승인 요청을 알리기 전에** 자리를 잡습니다. 안 그러면 먼저 온 승인이 404입니다."""
+        ...
+
+    async def wait(self, chat_id: str, approval_id: str) -> ApprovalDecision:
         """결정이 올 때까지 기다립니다. **타임아웃은 `REJECTED`입니다** — 오류가 아닙니다."""
         ...
 
-    def resolve(self, approval_id: str, decision: ApprovalDecision) -> bool:
-        """대기 중이던 요청을 깨웁니다. 그런 `approvalId`가 없으면 `False`입니다."""
+    def resolve(self, chat_id: str, approval_id: str, decision: ApprovalDecision) -> bool:
+        """대기 중이던 요청을 깨웁니다. 그런 짝이 없으면 `False`입니다."""
         ...

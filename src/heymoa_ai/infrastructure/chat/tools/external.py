@@ -19,7 +19,6 @@ __all__ = ["build_github_create_issue", "build_linear_create_issue", "build_line
 
 LINEAR_API = "https://api.linear.app/graphql"
 GITHUB_API = "https://api.github.com"
-TIMEOUT = 15.0
 
 SEARCH_QUERY = """
 query Search($term: String!) {
@@ -39,8 +38,15 @@ mutation Create($teamId: String!, $title: String!, $description: String) {
 
 
 def _token(runtime: ToolRuntime[ChatContext], provider: str) -> str:
-    """`toolCredentials`에서 꺼냅니다. **모델이 못 정하는 값입니다.**"""
-    return runtime.context.turn.credentials.get(provider, "")
+    """`toolCredentials`에서 꺼내 `Bearer`를 붙입니다. **모델이 못 정하는 값입니다.**
+
+    APP-104가 넣는 것은 워크스페이스 OAuth access token이고, Linear·GitHub 둘 다
+    OAuth 토큰은 `Bearer`를 요구합니다. 안 붙이면 **승인까지 받은 이슈 생성이
+    401로 끝납니다.** 이미 붙어 있으면 그대로 둡니다 — server가 어느 형태로 줄지
+    확정되지 않아서 양쪽을 다 받습니다.
+    """
+    token = runtime.context.turn.credentials.get(provider, "")
+    return token if not token or token.startswith("Bearer ") else f"Bearer {token}"
 
 
 async def _post(
@@ -116,7 +122,7 @@ def build_github_create_issue(deps: ChatDeps) -> BaseTool:
             deps,
             f"{GITHUB_API}/repos/{repo}/issues",
             {
-                "Authorization": f"Bearer {_token(runtime, 'github')}",
+                "Authorization": _token(runtime, "github"),
                 "Accept": "application/vnd.github+json",
             },
             {"title": title, "body": body},

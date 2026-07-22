@@ -13,6 +13,8 @@ from heymoa_ai.presentation.schemas.chat_events import (
     MessageEnd,
     MessageStart,
     Token,
+    ToolApprovalRequest,
+    ToolApprovalResolved,
     ToolCallResult,
     ToolCallStart,
     to_sse,
@@ -25,15 +27,26 @@ CHAT_ID = "0K9GVJT2C4Q2A"
 MESSAGE_ID = "0K9GVJT2C4Q2B"
 
 
-def test_계약의_여섯_이벤트가_전부_있다() -> None:
+def test_계약의_여덟_이벤트가_전부_있다() -> None:
     names = {
         e.model_fields["event"].default
-        for e in (MessageStart, Token, ToolCallStart, ToolCallResult, MessageEnd, ErrorEvent)
+        for e in (
+            MessageStart,
+            Token,
+            ToolCallStart,
+            ToolApprovalRequest,
+            ToolApprovalResolved,
+            ToolCallResult,
+            MessageEnd,
+            ErrorEvent,
+        )
     }
     assert names == {
         "message_start",
         "token",
         "tool_call_start",
+        "tool_approval_request",
+        "tool_approval_resolved",
         "tool_call_result",
         "message_end",
         "error",
