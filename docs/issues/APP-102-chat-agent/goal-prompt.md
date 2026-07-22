@@ -1,5 +1,29 @@
 # CLI 무인 실행용 goal 프롬프트
 
+## 인계 시점 상태 (2026-07-23)
+
+**구현은 한 줄도 시작 안 했습니다.** 준비만 끝났습니다.
+
+| 무엇 | 상태 |
+|---|---|
+| 상위 설계 `spec.md` | `dev`에 있습니다 (`108d551`) |
+| 임베딩 결정 ADR | `docs/decisions/2026-07-23-embedding-in-mvp.md` |
+| 계약 변경 | PR [docs#2](https://github.com/team-minswon/docs/pull/2) **열려 있습니다. 아직 병합 전입니다** |
+| 하네스 규칙 4개 | `visualize` · `writing-issues` · `issue-tracking` · `autonomous-run` |
+| Linear | APP-128 Done / **APP-76 · 78 · 108 · 79 전부 Todo** |
+| 브랜치·worktree | 없습니다. `dev`가 `origin/dev`와 같습니다 |
+
+### 다음 사람이 알아야 할 것
+
+- **계약 PR이 아직 안 병합됐습니다.** `chatKind`가 `origin/main`에 없어서
+  `tests/unit/test_contract_parity.py`가 그걸 못 봅니다. APP-76을 시작하기 전에
+  PR을 병합하거나, 병합 전이라는 걸 알고 진행하십시오
+- **권한을 열어야 무인 실행이 됩니다.** `claude --dangerously-skip-permissions`가
+  아니면 첫 승인에서 멈춥니다. 자기 권한 확대는 분류기가 막아서 제가 못 열었습니다
+- `OPENAI_API_KEY`가 `.env`에 있어야 마지막 단계(챗봇 실제 응답 확인)까지 갑니다
+
+---
+
 아래 블록을 `/goal`에 그대로 넣으시면 됩니다.
 
 ---
