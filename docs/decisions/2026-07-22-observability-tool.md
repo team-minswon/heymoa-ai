@@ -6,7 +6,7 @@ status: active
 # LLM 실행 추적은 Langfuse로 한다
 
 같은 날 LangSmith로 정했다가 뒤집었다. 설계 전문은
-[관측성 설계](../work/2026-07-22-APP-123-observability/spec.md)에 있고,
+[관측성 설계](../issues/APP-123-observability/spec.md)에 있고,
 여기에는 **왜 뒤집었는가**와 **언제 다시 뒤집어야 하는가**만 적는다.
 
 ## 왜 뒤집었나
