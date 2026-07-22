@@ -1,13 +1,21 @@
 """테스트 계층을 디렉토리로 나누고 마커는 자동으로 붙인다.
 
 `pytest tests/unit`도 되고 `-m "not e2e"`도 된다 — 둘 중 하나를 고르는 게 아니라 둘 다 쓴다.
+
+Postgres fixture가 여기 있는 이유 — 앱이 멱등성 캐시를 쓰면서 e2e도 DB를 필요로 한다.
+`TEST_DATABASE_URL`이 있으면 그걸 쓰고 없으면 컨테이너를 띄운다.
 """
 
+import os
+import subprocess
+from collections.abc import Iterator
 from pathlib import Path
 
 import pytest
 
 LAYERS = ("unit", "integration", "e2e")
+ROOT = Path(__file__).resolve().parents[1]
+IMAGE = "pgvector/pgvector:pg17"
 
 
 def pytest_collection_modifyitems(items: list[pytest.Item]) -> None:
@@ -17,3 +25,29 @@ def pytest_collection_modifyitems(items: list[pytest.Item]) -> None:
             if layer in parts:
                 item.add_marker(getattr(pytest.mark, layer))
                 break
+
+
+@pytest.fixture(scope="session")
+def database_url() -> Iterator[str]:
+    url = os.environ.get("TEST_DATABASE_URL")
+    if url:
+        yield url
+        return
+
+    docker = pytest.importorskip("testcontainers.postgres")
+    with docker.PostgresContainer(IMAGE, driver="psycopg") as pg:
+        yield pg.get_connection_url()
+
+
+@pytest.fixture(scope="session")
+def migrated(database_url: str) -> str:
+    """스키마를 세운다. 테스트 순서에 기대지 않도록 fixture로 올렸다."""
+    result = subprocess.run(
+        ["uv", "run", "alembic", "upgrade", "head"],
+        cwd=ROOT,
+        env={**os.environ, "DATABASE_URL": database_url},
+        capture_output=True,
+        text=True,
+    )
+    assert result.returncode == 0, result.stderr
+    return database_url

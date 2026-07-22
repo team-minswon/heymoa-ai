@@ -37,12 +37,14 @@ def callbacks() -> list[httpx.Request]:
 
 
 @pytest.fixture
-def client(callbacks: list[httpx.Request]) -> TestClient:
+def client(callbacks: list[httpx.Request], migrated: str) -> TestClient:
+    """멱등성 캐시가 DB를 치므로 e2e도 실물 Postgres가 필요하다."""
+
     def handler(request: httpx.Request) -> httpx.Response:
         callbacks.append(request)
         return httpx.Response(204)
 
-    app = create_app(Settings())
+    app = create_app(Settings(database_url=migrated))
     app.state.analyzer_override = StubAnalyzer()
     app.state.transport_override = httpx.MockTransport(handler)
     return TestClient(app)

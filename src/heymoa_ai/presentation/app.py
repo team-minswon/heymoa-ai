@@ -13,6 +13,7 @@ from heymoa_ai.infrastructure.analysis.graph import LangGraphAnalyzer
 from heymoa_ai.infrastructure.config import Settings
 from heymoa_ai.infrastructure.db import create_engine, create_session_factory
 from heymoa_ai.infrastructure.llm import build_chat_model
+from heymoa_ai.infrastructure.store.analysis_result import PgResultStore
 from heymoa_ai.presentation.api import analyses, health
 from heymoa_ai.presentation.di import build_analysis_queue, build_http_client
 
@@ -31,7 +32,8 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     client = build_http_client(settings, app.state.transport_override)
     app.state.http_client = client
     analyzer = app.state.analyzer_override or LangGraphAnalyzer(build_chat_model(settings))
-    queue = build_analysis_queue(settings, analyzer, client)
+    store = PgResultStore(app.state.session_factory)
+    queue = build_analysis_queue(settings, analyzer, client, store)
     app.state.queue = queue
     await queue.start()
     try:

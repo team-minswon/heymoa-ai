@@ -8,6 +8,10 @@ from sqlalchemy import create_engine, text
 
 ROOT = Path(__file__).resolve().parents[2]
 
+LATEST_REVISION = "0002"
+"""마이그레이션을 더하면 여기도 올린다. 하드코딩이 의도다 —
+"head까지 갔다"만 보면 마이그레이션이 하나 빠져도 통과한다."""
+
 
 def test_마이그레이션이_적용되고_pgvector가_설치된다(migrated: str) -> None:
     engine = create_engine(migrated)
@@ -19,7 +23,7 @@ def test_마이그레이션이_적용되고_pgvector가_설치된다(migrated: s
     engine.dispose()
 
     assert installed == 1
-    assert version == "0001"
+    assert version == LATEST_REVISION
 
 
 def test_checkpoint_테이블은_alembic이_만들지_않는다(migrated: str) -> None:
