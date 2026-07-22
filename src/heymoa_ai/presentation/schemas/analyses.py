@@ -56,8 +56,7 @@ class CreateAnalysisRequest(_Wire):
         min_length=1, max_length=ID_MAX_LENGTH, description="분석 대상 노트 id (13자 TSID)"
     )
     callbackUrl: str = Field(  # noqa: N815
-        description="결과를 POST할 heymoa-server URL "
-        "(/internal/v1/callbacks/analyses/{analysisId})"
+        description="결과를 POST할 heymoa-server URL (/internal/v1/callbacks/analyses/{analysisId})"
     )
     language: str | None = Field(default=None, description="전사 언어 코드 (예: ko, en)")
     participants: list[str] = Field(default_factory=list, description="참석자 표시 이름 목록")
