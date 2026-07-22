@@ -11,21 +11,31 @@ from fastapi import FastAPI
 
 from heymoa_ai.infrastructure.config import Settings
 from heymoa_ai.infrastructure.db import create_engine, create_session_factory
-from heymoa_ai.presentation.api import health
+from heymoa_ai.presentation.api import analyses, health
+from heymoa_ai.presentation.di import build_analysis_queue, build_http_client
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncIterator[None]:
-    """커넥션 풀의 수명을 앱 수명에 묶는다.
+    """커넥션 풀과 큐 소비자의 수명을 앱 수명에 묶는다.
 
     엔진 생성은 커넥션을 열지 않으므로 DB가 죽어 있어도 기동은 된다 — 의도한 것이다.
     """
-    engine = create_engine(app.state.settings)
+    settings: Settings = app.state.settings
+    engine = create_engine(settings)
     app.state.engine = engine
     app.state.session_factory = create_session_factory(engine)
+
+    client = build_http_client(settings, app.state.transport_override)
+    app.state.http_client = client
+    queue = build_analysis_queue(settings, app.state.analyzer_override, client)
+    app.state.queue = queue
+    await queue.start()
     try:
         yield
     finally:
+        await queue.stop()
+        await client.aclose()
         await engine.dispose()
 
 
@@ -37,7 +47,10 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         lifespan=lifespan,
     )
     app.state.settings = settings or Settings()
+    app.state.analyzer_override = None
+    app.state.transport_override = None
     app.include_router(health.router)
+    app.include_router(analyses.router)
     return app
 
 

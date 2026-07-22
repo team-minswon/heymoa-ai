@@ -1,0 +1,83 @@
+"""요청 접수부터 callback까지. analyzer만 스텁이고 나머지는 실물이다."""
+
+import asyncio
+
+import httpx
+import pytest
+from fastapi.testclient import TestClient
+
+from heymoa_ai.domain.entities.analysis import AnalysisResult
+from heymoa_ai.infrastructure.config import Settings
+from heymoa_ai.presentation.app import create_app
+
+RESULT = AnalysisResult(overview="# 개요", action_items="- 배포", insights="- 느림")
+
+PAYLOAD = {
+    "analysisId": "01JABCDEFGHIJ",
+    "noteId": "01JNOTE000001",
+    "callbackUrl": "http://server/internal/v1/callbacks/analyses/01JABCDEFGHIJ",
+    "language": "ko",
+    "participants": ["민수"],
+    "segments": [{"text": "배포 스크립트 고치자", "startMs": 0, "endMs": 1200, "speaker": "민수"}],
+}
+
+
+class StubAnalyzer:
+    def __init__(self) -> None:
+        self.called = asyncio.Event()
+
+    async def analyze(self, transcript: object) -> AnalysisResult:
+        self.called.set()
+        return RESULT
+
+
+@pytest.fixture
+def callbacks() -> list[httpx.Request]:
+    return []
+
+
+@pytest.fixture
+def client(callbacks: list[httpx.Request]) -> TestClient:
+    def handler(request: httpx.Request) -> httpx.Response:
+        callbacks.append(request)
+        return httpx.Response(204)
+
+    app = create_app(Settings())
+    app.state.analyzer_override = StubAnalyzer()
+    app.state.transport_override = httpx.MockTransport(handler)
+    return TestClient(app)
+
+
+def test_전사를_보내면_202가_즉시_돌아온다(client: TestClient) -> None:
+    with client:
+        response = client.post("/internal/v1/analyses", json=PAYLOAD)
+
+    assert response.status_code == 202
+    assert response.json() == {"analysisId": "01JABCDEFGHIJ", "status": "ACCEPTED"}
+
+
+def test_잠시_뒤_결과가_callback으로_간다(
+    client: TestClient, callbacks: list[httpx.Request]
+) -> None:
+    with client:
+        client.post("/internal/v1/analyses", json=PAYLOAD)
+
+    assert len(callbacks) == 1
+    body = callbacks[0].read().decode()
+    assert '"status":"SUCCEEDED"' in body.replace(" ", "")
+    assert "개요" in body
+
+
+def test_계약에_없는_필드는_422다(client: TestClient) -> None:
+    with client:
+        response = client.post("/internal/v1/analyses", json={**PAYLOAD, "extra": 1})
+
+    assert response.status_code == 422
+
+
+def test_필수_필드가_없으면_422다(client: TestClient) -> None:
+    payload = {k: v for k, v in PAYLOAD.items() if k != "segments"}
+    with client:
+        response = client.post("/internal/v1/analyses", json=payload)
+
+    assert response.status_code == 422
