@@ -61,7 +61,7 @@ def _creating_model(rounds: int = 1) -> ScriptedChatModel:
     턴 하나가 대본 둘을 씁니다 (도구 호출 하나, 마무리 답 하나).
     """
     replies: list[AIMessage] = []
-    for i in range(rounds):
+    for _ in range(rounds):
         replies.append(
             AIMessage(
                 content="",
