@@ -10,6 +10,7 @@ from heymoa_ai.application.use_cases.run_analysis import RunAnalysis
 from heymoa_ai.application.use_cases.send_chat_message import SendChatMessage
 from heymoa_ai.domain.ports.analysis import AnalysisResultStore, TranscriptAnalyzer
 from heymoa_ai.infrastructure.chat.graph import LangGraphChatAgent
+from heymoa_ai.infrastructure.chat.tools.types import ChatDeps
 from heymoa_ai.infrastructure.config import Settings
 from heymoa_ai.infrastructure.db import psycopg_url
 from heymoa_ai.infrastructure.heymoa_server.context_client import HttpContextClient
@@ -62,11 +63,13 @@ def build_send_chat_message(
     server_client: httpx.AsyncClient,
     checkpointer: Any,
     callbacks: list[Any] | None = None,
+    deps: ChatDeps | None = None,
 ) -> SendChatMessage:
+    """`deps`가 없으면 도구 없이 돕니다 — APP-76까지의 구성입니다."""
     context_client = HttpContextClient(
         server_client, token=settings.internal_token.get_secret_value()
     )
-    agent = LangGraphChatAgent(model, context_client, checkpointer, callbacks)
+    agent = LangGraphChatAgent(model, context_client, checkpointer, callbacks, deps)
     return SendChatMessage(agent)
 
 

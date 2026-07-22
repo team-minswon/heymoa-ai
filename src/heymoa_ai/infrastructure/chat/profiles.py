@@ -23,6 +23,9 @@ class AgentProfile:
     key: str
     instruction: str
     context: ContextStrategy
+    tools: bool = False
+    """도구를 바인딩하나. **`note`는 안 붙입니다** — 그 노트를 이미 통째로 갖고 있어서
+    검색이 컨텍스트를 중복시킵니다. 기획의 "즉답"이 이것입니다."""
 
 
 PROFILES: dict[str, AgentProfile] = {
@@ -44,6 +47,7 @@ PROFILES: dict[str, AgentProfile] = {
             "어느 노트를 봐야 하는지 말합니다."
         ),
         context=NoteIndex(),
+        tools=True,
     ),
 }
 

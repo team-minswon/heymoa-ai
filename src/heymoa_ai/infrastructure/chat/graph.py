@@ -10,7 +10,6 @@
 
 import logging
 from collections.abc import AsyncIterator
-from dataclasses import dataclass
 from typing import Annotated, Any, TypedDict
 from uuid import uuid4
 
@@ -19,6 +18,7 @@ from langchain_core.messages import AIMessageChunk, AnyMessage, HumanMessage, Sy
 from langgraph.checkpoint.base import BaseCheckpointSaver
 from langgraph.graph import END, START, StateGraph
 from langgraph.graph.message import add_messages
+from langgraph.prebuilt import ToolNode
 from langgraph.runtime import Runtime
 
 from heymoa_ai.application.errors import CONTEXT_UNAVAILABLE, INTERNAL, LLM_PROVIDER_ERROR
@@ -32,6 +32,9 @@ from heymoa_ai.domain.entities.chat import (
 )
 from heymoa_ai.domain.errors import ContextUnavailableError
 from heymoa_ai.infrastructure.chat.profiles import PROFILES, select_profile
+from heymoa_ai.infrastructure.chat.runtime import ChatContext
+from heymoa_ai.infrastructure.chat.tools.registry import tools_for
+from heymoa_ai.infrastructure.chat.tools.types import ChatDeps
 from heymoa_ai.infrastructure.heymoa_server.context_client import HttpContextClient
 from heymoa_ai.infrastructure.llm import CachedPrompt
 
@@ -44,23 +47,21 @@ FEATURE = "chat"
 
 RUN_NAME = "chat-turn"
 
+TOOLS_NODE = "tools"
+
+_ALL_CREDENTIALS: dict[str, str] = {}
+"""`ToolNode`에 달 도구를 고를 때 쓰는 빈 자격 목록입니다.
+
+지금은 `credential`이 있는 도구가 없어서 전부 통과합니다. APP-79에서 외부 도구가 들어오면
+**실행 노드에는 전부 달되 바인딩만 걸러야** 합니다 — 모델이 못 보는 도구는 애초에 못 부릅니다.
+"""
+
 
 class ChatState(TypedDict):
     """**checkpoint에 남는 전부입니다.** 여기 넣는 것은 DB에 쓴다는 뜻입니다."""
 
     messages: Annotated[list[AnyMessage], add_messages]
     profile_key: str
-
-
-@dataclass(frozen=True, slots=True)
-class ChatContext:
-    """실행마다 새로 만들어지고 checkpoint에 안 남습니다.
-
-    `configurable`에 넣으면 안 되는 이유 — `get_checkpoint_metadata`가 스칼라를 전부
-    metadata로 복사해서 크리덴셜이 DB에 남습니다.
-    """
-
-    turn: ChatTurn
 
 
 class LangGraphChatAgent:
@@ -70,10 +71,12 @@ class LangGraphChatAgent:
         context_client: HttpContextClient,
         checkpointer: BaseCheckpointSaver[Any] | None = None,
         callbacks: list[Any] | None = None,
+        deps: ChatDeps | None = None,
     ) -> None:
         self._model = model
         self._context = context_client
         self._callbacks = callbacks or []
+        self._deps = deps
         self._graph = self._build(checkpointer)
 
     async def stream(self, turn: ChatTurn) -> AsyncIterator[ChatTurnEvent]:
@@ -131,9 +134,16 @@ class LangGraphChatAgent:
     def _build(self, checkpointer: BaseCheckpointSaver[Any] | None) -> Any:
         graph = StateGraph(ChatState, context_schema=ChatContext)
         graph.add_node("agent", self._agent)
+        # ToolNode에는 **모든** 도구를 답니다. 무엇을 모델에게 보일지는 `bind_tools`가 정하고,
+        # 여기는 모델이 이미 부르기로 한 것을 실행하기만 합니다.
+        graph.add_node(TOOLS_NODE, ToolNode(self._all_tools()))
         graph.add_edge(START, "agent")
-        graph.add_edge("agent", END)
+        graph.add_conditional_edges("agent", _route, {TOOLS_NODE: TOOLS_NODE, END: END})
+        graph.add_edge(TOOLS_NODE, "agent")
         return graph.compile(checkpointer=checkpointer)
+
+    def _all_tools(self) -> list[Any]:
+        return [] if self._deps is None else tools_for(self._deps, _ALL_CREDENTIALS)
 
     async def _agent(self, state: ChatState, runtime: Runtime[ChatContext]) -> dict[str, Any]:
         """조립한 컨텍스트는 **로컬 변수로만 존재합니다.** 반환값만 checkpoint에 남습니다."""
@@ -141,7 +151,13 @@ class LangGraphChatAgent:
         profile = PROFILES[state["profile_key"]]
         prefix = await profile.context.assemble(self._context, turn)
         system = CachedPrompt(prefix=prefix, instruction=profile.instruction).render()
-        reply = await self._model.ainvoke([SystemMessage(system), *state["messages"]])
+        model = self._model
+        # **연동 안 된 도구는 모델에게 아예 안 보입니다.** 없는 도구를 부르고 실패하는 것보다
+        # 낫습니다. `note` profile은 그 노트를 통째로 갖고 있어서 도구가 없습니다.
+        if profile.tools and self._deps is not None:
+            if bound := tools_for(self._deps, turn.credentials):
+                model = self._model.bind_tools(bound)
+        reply = await model.ainvoke([SystemMessage(system), *state["messages"]])
         return {"messages": [reply]}
 
 
@@ -153,3 +169,9 @@ def _text_of(chunk: Any) -> str:
     if isinstance(content, str):
         return content
     return "".join(part for part in content if isinstance(part, str))
+
+
+def _route(state: ChatState) -> str:
+    """마지막 메시지에 도구 호출이 있으면 실행하고, 없으면 끝냅니다."""
+    last = state["messages"][-1] if state["messages"] else None
+    return TOOLS_NODE if getattr(last, "tool_calls", None) else END

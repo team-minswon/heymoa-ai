@@ -5,6 +5,9 @@
 한 트랜잭션 안에서 DELETE 다음 INSERT라 중간 상태가 밖에서 안 보입니다.
 """
 
+from collections.abc import Sequence
+from dataclasses import dataclass
+
 from sqlalchemy import BigInteger, Integer, String, Text, delete, select, text
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from sqlalchemy.orm import Mapped, mapped_column
@@ -12,7 +15,16 @@ from sqlalchemy.orm import Mapped, mapped_column
 from heymoa_ai.infrastructure.analysis.chunking import TranscriptChunk
 from heymoa_ai.infrastructure.db import Base, Vector
 
-__all__ = ["DIMENSIONS", "PgEmbeddingStore", "TranscriptEmbeddingRow"]
+__all__ = ["DIMENSIONS", "PgEmbeddingStore", "SearchHit", "TranscriptEmbeddingRow"]
+
+
+@dataclass(frozen=True, slots=True)
+class SearchHit:
+    note_id: str
+    text: str
+    start_ms: int
+    """청크 첫 발화의 시각입니다. "언제 나온 얘기인가"를 답하는 값입니다."""
+
 
 DIMENSIONS = 1536
 """`text-embedding-3-small`의 차원입니다. 마이그레이션 `0003`과 같아야 합니다."""
@@ -65,6 +77,34 @@ class PgEmbeddingStore:
                 ]
             )
             await session.commit()
+
+    async def search(
+        self, note_ids: Sequence[str], vector: list[float], limit: int = 5
+    ) -> list[SearchHit]:
+        """**`note_ids` 안에서만 찾습니다.** 이게 워크스페이스 경계입니다.
+
+        `transcript_embeddings`에 `workspace_id` 컬럼이 없어서(APP-78 결정) 호출자가
+        그 워크스페이스의 노트 목록을 받아 넘깁니다. 빈 목록이면 DB를 아예 안 칩니다 —
+        `IN ()`은 SQL 문법 오류입니다.
+
+        코사인 거리로 정렬합니다. `0003`의 HNSW 인덱스가 `vector_cosine_ops`입니다 —
+        다른 연산자를 쓰면 인덱스를 안 타고 순차 스캔으로 떨어집니다.
+        """
+        if not note_ids:
+            return []
+        distance = TranscriptEmbeddingRow.embedding.cosine_distance(vector)
+        async with self._session_factory() as session:
+            rows = await session.execute(
+                select(
+                    TranscriptEmbeddingRow.note_id,
+                    TranscriptEmbeddingRow.text,
+                    TranscriptEmbeddingRow.start_ms,
+                )
+                .where(TranscriptEmbeddingRow.note_id.in_(note_ids))
+                .order_by(distance)
+                .limit(limit)
+            )
+        return [SearchHit(note_id=r[0], text=r[1], start_ms=r[2]) for r in rows.all()]
 
     async def count(self, note_id: str) -> int:
         """테스트와 운영 점검용입니다. 검색은 APP-108이 붙입니다."""
