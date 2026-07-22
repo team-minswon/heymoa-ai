@@ -121,6 +121,45 @@ async def test_취소는_callback_없이_위로_올라간다() -> None:
     assert notifier.successes == []
 
 
+class BrokenStore(StubStore):
+    """DB가 죽은 상황입니다. 읽기·쓰기 어느 쪽이 터질지는 골라서 씁니다."""
+
+    def __init__(self, *, on_get: bool = False, on_save: bool = False) -> None:
+        super().__init__()
+        self.on_get, self.on_save = on_get, on_save
+
+    async def get(self, analysis_id: str) -> AnalysisResult | None:
+        if self.on_get:
+            raise ConnectionError("db down")
+        return await super().get(analysis_id)
+
+    async def save(self, analysis_id: str, result: AnalysisResult) -> None:
+        if self.on_save:
+            raise ConnectionError("db down")
+        await super().save(analysis_id, result)
+
+
+async def test_캐시를_못_읽어도_분석하고_성공을_알린다() -> None:
+    """캐시는 재분석을 아끼는 장치입니다. 여기서 터져도 server는 결과를 받아야 합니다."""
+    analyzer, notifier = StubAnalyzer(), StubNotifier()
+
+    await RunAnalysis(analyzer, BrokenStore(on_get=True), notifier)(make_job())
+
+    assert len(analyzer.calls) == 1
+    assert notifier.successes == [("01JABCDEFGHIJ", RESULT)]
+    assert notifier.failures == []
+
+
+async def test_저장에_실패해도_성공을_알린다() -> None:
+    """분석은 이미 끝났습니다. 여기서 멈추면 잡이 열린 채로 남습니다."""
+    analyzer, notifier = StubAnalyzer(), StubNotifier()
+
+    await RunAnalysis(analyzer, BrokenStore(on_save=True), notifier)(make_job())
+
+    assert notifier.successes == [("01JABCDEFGHIJ", RESULT)]
+    assert notifier.failures == []
+
+
 async def test_전사는_화자와_함께_markdown으로_넘어간다() -> None:
     analyzer, store, notifier = StubAnalyzer(), StubStore(), StubNotifier()
 

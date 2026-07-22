@@ -1,7 +1,9 @@
 import asyncio
+import logging
 
 from heymoa_ai.application.dto.analysis import AnalysisJob
 from heymoa_ai.application.errors import LLM_PROVIDER_ERROR, TIMEOUT
+from heymoa_ai.domain.entities.analysis import AnalysisResult
 from heymoa_ai.domain.errors import AnalysisTimeoutError
 from heymoa_ai.domain.ports.analysis import (
     AnalysisNotifier,
@@ -10,6 +12,8 @@ from heymoa_ai.domain.ports.analysis import (
 )
 
 __all__ = ["RunAnalysis"]
+
+logger = logging.getLogger(__name__)
 
 
 def _error_code(exc: BaseException) -> str:
@@ -34,7 +38,7 @@ class RunAnalysis:
         self._notifier = notifier
 
     async def __call__(self, job: AnalysisJob) -> None:
-        cached = await self._results.get(job.analysis_id)
+        cached = await self._load_cached(job.analysis_id)
         if cached is not None:
             await self._notifier.succeeded(job.callback_url, job.analysis_id, cached)
             return
@@ -51,5 +55,27 @@ class RunAnalysis:
             )
             return
 
-        await self._results.save(job.analysis_id, result)
+        await self._store(job.analysis_id, result)
         await self._notifier.succeeded(job.callback_url, job.analysis_id, result)
+
+    async def _load_cached(self, analysis_id: str) -> AnalysisResult | None:
+        """저장소는 재분석을 아끼는 캐시일 뿐입니다. 못 읽으면 그냥 새로 분석합니다.
+
+        여기서 예외가 새면 소비자가 받아서 로그만 남깁니다. server는 성공도 실패도
+        못 받고 잡이 열린 채로 남습니다. DB 장애로 callback을 통째로 잃지 않게 삼킵니다.
+        """
+        try:
+            return await self._results.get(analysis_id)
+        except Exception:  # noqa: BLE001
+            logger.exception("멱등성 캐시를 못 읽었습니다: analysis_id=%s", analysis_id)
+            return None
+
+    async def _store(self, analysis_id: str, result: AnalysisResult) -> None:
+        """저장에 실패해도 분석은 이미 끝났습니다. 결과를 보내는 게 먼저입니다.
+
+        대신 재요청이 오면 LLM을 다시 돌립니다 — 비용만 들고 계약은 지켜집니다.
+        """
+        try:
+            await self._results.save(analysis_id, result)
+        except Exception:  # noqa: BLE001
+            logger.exception("결과를 저장하지 못했습니다: analysis_id=%s", analysis_id)

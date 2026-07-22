@@ -2,6 +2,7 @@
 
 from typing import Literal
 
+from pydantic import Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 DEFAULT_DATABASE_URL = "postgresql+psycopg://heymoa:heymoa@localhost:5432/heymoa_ai"
@@ -25,6 +26,10 @@ class Settings(BaseSettings):
     """vLLM일 때만 씁니다. OpenAI 호환 엔드포인트라 주소만 바꾸면 됩니다."""
     openai_api_key: str = ""
 
-    analysis_workers: int = 2
-    """동시 LLM 요청은 이 값 × 3입니다. provider rate limit을 보고 조정하세요."""
+    analysis_workers: int = Field(default=2, ge=1)
+    """동시 LLM 요청은 이 값 × 3입니다. provider rate limit을 보고 조정하세요.
+
+    0이면 소비자가 하나도 안 뜨는데 API는 202를 계속 돌려주고, 쌓인 요청은 아무도
+    처리하지 않은 채 종료 때 `queue.join()`이 영영 안 끝납니다. 그래서 여기서 막습니다.
+    """
     callback_timeout_seconds: float = 10.0
