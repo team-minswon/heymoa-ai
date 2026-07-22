@@ -35,17 +35,16 @@ uv run pytest              # 전체   (eval 제외. 돌리려면 uv run pytest -
 
 ## 작업 방식
 
+**이슈 하나를 시작하면 `working-an-issue` skill을 연다.** 선택·브랜치·설계·구현·병합의
+순서와 각 단계에서 확인할 것이 전부 거기 있다. 여기 적지 않는 이유는 두 곳에 적으면 갈라지기 때문이다.
+
+항상 걸리는 것만 남긴다.
+
 - 이슈는 Linear(label `heymoa-ai`), PR은 GitHub. **status `Todo`인 것만 착수한다** — `Backlog`는 아직 막힌 것
 - **식별자(브랜치명·파일명)는 영어만.** 문서 본문·이슈 제목·커밋 메시지는 한글
 - 기본 브랜치는 **`dev`** — feature → dev PR, dev → main은 배포 시점 (heymoa-server와 동일)
-- 브랜치명 `<type>/app-<번호>/<영문 slug>` (예 `feat/app-69/fastapi-scaffold`) —
-  **`app-` 접두 필수**. Linear는 `app-69` 전체 식별자를 찾지 `69`만으로는 PR을 못 잡는다
 - **Linear 키를 커밋 메시지에 넣지 않는다** (heymoa-server는 넣지만 우리는 안 넣는다).
   브랜치명과 PR 본문 `Closes APP-69`로 연결된다
-- 이슈가 "무엇"만 말하고 "어떻게"가 스펙에 없으면 `superpowers:brainstorming`부터, 스펙에 있으면 `superpowers:writing-plans` 직행
-- 구현은 `superpowers:subagent-driven-development`
-- **리뷰어 dispatch 시 `.superpowers/sdd/task-N-review.md`에 판정 전문을 쓰게 지시한다.**
-  SDD 기본 규약에는 리뷰 판정의 저장 경로가 없어서 그냥 두면 증발한다
 - **LangGraph·LangChain API는 기억으로 답하지 않는다.** context7으로 문서를 당겨서 확인한다 —
   API가 자주 바뀌어서 기억은 대체로 틀리다
 
