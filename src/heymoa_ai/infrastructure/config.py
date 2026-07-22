@@ -36,7 +36,7 @@ class Settings(BaseSettings):
     langfuse_public_key: SecretStr = SecretStr("")
     """비어 있으면 트레이싱을 아예 붙이지 않습니다 — 키가 곧 스위치라 별도 on/off 플래그가 없습니다."""
     langfuse_secret_key: SecretStr = SecretStr("")
-    langfuse_host: str = "https://cloud.langfuse.com"
+    langfuse_base_url: str = "https://cloud.langfuse.com"
     langfuse_environment: str = "development"
     """`Settings`를 거치는 이유 — `Settings`는 `.env`를 읽어도 `os.environ`에는 넣지 않는데,
     Langfuse SDK는 `os.environ`만 봅니다. 그래서 값을 읽어 클라이언트 생성자에 직접 넘깁니다.

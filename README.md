@@ -73,7 +73,7 @@ curl -X POST localhost:8000/internal/v1/analyses \
 ```bash
 LANGFUSE_PUBLIC_KEY=pk-lf-...
 LANGFUSE_SECRET_KEY=sk-lf-...
-LANGFUSE_HOST=https://cloud.langfuse.com
+LANGFUSE_BASE_URL=https://cloud.langfuse.com
 LANGFUSE_ENVIRONMENT=development
 ```
 

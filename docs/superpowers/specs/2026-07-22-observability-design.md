@@ -105,7 +105,7 @@ docker compose(`env_file`)나 셸 export로만 동작했다.
 ```
 LANGFUSE_PUBLIC_KEY=pk-lf-...
 LANGFUSE_SECRET_KEY=sk-lf-...
-LANGFUSE_HOST=https://cloud.langfuse.com
+LANGFUSE_BASE_URL=https://cloud.langfuse.com
 LANGFUSE_ENVIRONMENT=development
 ```
 
