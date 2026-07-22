@@ -1,4 +1,4 @@
-"""멱등성 캐시. 같은 analysisId가 다시 와도 분석을 처음부터 하지 않는다."""
+"""멱등성 캐시. 같은 analysisId가 다시 와도 분석을 처음부터 하지 않습니다."""
 
 from collections.abc import AsyncIterator
 
@@ -34,7 +34,7 @@ async def test_없는_id는_None이다(store: PgResultStore) -> None:
 
 
 async def test_같은_id로_다시_저장해도_터지지_않는다(store: PgResultStore) -> None:
-    """server가 다시 보낸 요청과 원래 요청이 겹쳐 둘 다 끝날 수 있다."""
+    """server가 다시 보낸 요청과 원래 요청이 겹쳐 둘 다 끝날 수 있습니다."""
     second = AnalysisResult(overview="다시 분석했다.")
 
     await store.save("01JBBBBBBBBBB", RESULT)

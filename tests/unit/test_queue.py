@@ -1,4 +1,4 @@
-"""큐가 접수와 실행을 분리하는가. 여기서 실패해도 접수는 계속돼야 한다."""
+"""큐가 접수와 실행을 분리하는가. 여기서 실패해도 접수는 계속돼야 합니다."""
 
 import asyncio
 
@@ -79,3 +79,42 @@ async def test_stop은_남은_잡을_처리하고_끝낸다() -> None:
     await queue.stop()
 
     assert len(seen) == 4
+
+
+async def test_처리_중인_analysisId는_다시_받지_않는다() -> None:
+    """소비자가 둘이면 같은 요청을 동시에 꺼내 전사를 두 번 분석하게 됩니다."""
+    release = asyncio.Event()
+    seen: list[str] = []
+
+    async def handler(job: AnalysisJob) -> None:
+        seen.append(job.analysis_id)
+        await release.wait()
+
+    queue = InProcessQueue(handler, workers=2)
+    await queue.start()
+    await queue.enqueue(make_job("01JSAMEAAAAAA"))
+    await asyncio.sleep(0.05)
+    await queue.enqueue(make_job("01JSAMEAAAAAA"))
+    release.set()
+    await queue.stop()
+
+    assert seen == ["01JSAMEAAAAAA"]
+
+
+async def test_끝난_뒤에는_같은_id를_다시_받는다() -> None:
+    """워치독 재요청은 받아야 합니다. 캐시가 결과를 다시 보냅니다."""
+    seen: list[str] = []
+
+    async def handler(job: AnalysisJob) -> None:
+        seen.append(job.analysis_id)
+
+    queue = InProcessQueue(handler, workers=1)
+    await queue.start()
+    await queue.enqueue(make_job("01JSAMEAAAAAA"))
+    await queue.stop()
+
+    await queue.start()
+    await queue.enqueue(make_job("01JSAMEAAAAAA"))
+    await queue.stop()
+
+    assert seen == ["01JSAMEAAAAAA", "01JSAMEAAAAAA"]

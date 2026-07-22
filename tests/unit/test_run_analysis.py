@@ -1,4 +1,4 @@
-"""분석 use case. port가 전부 스텁이라 DB·HTTP·LLM 없이 돈다."""
+"""분석 use case. port가 전부 스텁이라 DB·HTTP·LLM 없이 돕니다."""
 
 import pytest
 
@@ -98,7 +98,7 @@ async def test_분석이_실패하면_실패를_알리고_저장하지_않는다
 
 
 async def test_타임아웃은_다른_코드로_알린다() -> None:
-    """server가 재시도할 가치가 있는지 판단할 수 있어야 한다."""
+    """server가 재시도할 가치가 있는지 판단할 수 있어야 합니다."""
     analyzer = StubAnalyzer(error=AnalysisTimeoutError("180s"))
     store, notifier = StubStore(), StubNotifier()
 
@@ -108,7 +108,7 @@ async def test_타임아웃은_다른_코드로_알린다() -> None:
 
 
 async def test_취소는_callback_없이_위로_올라간다() -> None:
-    """shutdown이다. 여기서 실패를 알리면 server가 재요청할 것을 미리 실패로 만든다."""
+    """shutdown입니다. 여기서 실패를 알리면 server가 재요청할 것을 미리 실패로 만드는 셈입니다."""
     import asyncio
 
     analyzer = StubAnalyzer(error=asyncio.CancelledError())

@@ -1,9 +1,9 @@
-"""테스트 계층을 디렉토리로 나누고 마커는 자동으로 붙인다.
+"""테스트 계층을 디렉토리로 나누고 마커는 자동으로 붙입니다.
 
-`pytest tests/unit`도 되고 `-m "not e2e"`도 된다 — 둘 중 하나를 고르는 게 아니라 둘 다 쓴다.
+`pytest tests/unit`도 되고 `-m "not e2e"`도 됩니다. 둘 중 하나를 고르는 게 아니라 둘 다 씁니다.
 
-Postgres fixture가 여기 있는 이유 — 앱이 멱등성 캐시를 쓰면서 e2e도 DB를 필요로 한다.
-`TEST_DATABASE_URL`이 있으면 그걸 쓰고 없으면 컨테이너를 띄운다.
+Postgres fixture가 여기 있는 이유는 앱이 멱등성 캐시를 쓰면서 e2e도 DB가 필요해졌기 때문입니다.
+`TEST_DATABASE_URL`이 있으면 그걸 쓰고 없으면 컨테이너를 띄웁니다.
 """
 
 import os
@@ -41,7 +41,7 @@ def database_url() -> Iterator[str]:
 
 @pytest.fixture(scope="session")
 def migrated(database_url: str) -> str:
-    """스키마를 세운다. 테스트 순서에 기대지 않도록 fixture로 올렸다."""
+    """스키마를 세웁니다. 테스트 순서에 기대지 않도록 fixture로 올렸습니다."""
     result = subprocess.run(
         ["uv", "run", "alembic", "upgrade", "head"],
         cwd=ROOT,

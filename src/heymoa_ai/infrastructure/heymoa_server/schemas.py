@@ -1,6 +1,6 @@
-"""우리가 heymoa-server로 보내는 wire 포맷.
+"""우리가 heymoa-server로 보내는 wire 포맷입니다.
 
-infrastructure는 presentation을 import할 수 없어서 여기 있다.
+infrastructure는 presentation을 import할 수 없어서 여기 있습니다.
 """
 
 from typing import Literal
@@ -13,7 +13,7 @@ __all__ = ["AnalysisError", "FailedCallback", "SucceededCallback"]
 
 
 class SucceededCallback(BaseModel):
-    analysisId: str  # noqa: N815 — 계약이 camelCase다
+    analysisId: str  # noqa: N815 — 계약이 camelCase입니다
     status: Literal["SUCCEEDED"] = "SUCCEEDED"
     overview: str
     actionItems: str  # noqa: N815

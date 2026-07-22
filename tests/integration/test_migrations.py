@@ -9,8 +9,8 @@ from sqlalchemy import create_engine, text
 ROOT = Path(__file__).resolve().parents[2]
 
 LATEST_REVISION = "0002"
-"""마이그레이션을 더하면 여기도 올린다. 하드코딩이 의도다 —
-"head까지 갔다"만 보면 마이그레이션이 하나 빠져도 통과한다."""
+"""마이그레이션을 더하면 여기도 올립니다. 하드코딩이 의도입니다.
+"head까지 갔다"만 보면 마이그레이션이 하나 빠져도 통과합니다."""
 
 
 def test_마이그레이션이_적용되고_pgvector가_설치된다(migrated: str) -> None:
@@ -27,7 +27,7 @@ def test_마이그레이션이_적용되고_pgvector가_설치된다(migrated: s
 
 
 def test_checkpoint_테이블은_alembic이_만들지_않는다(migrated: str) -> None:
-    """LangGraph가 자기 마이그레이션으로 만든다 — Alembic이 건드리면 시스템이 둘이 된다."""
+    """LangGraph가 자기 마이그레이션으로 만듭니다. Alembic이 건드리면 시스템이 둘이 됩니다."""
     engine = create_engine(migrated)
     with engine.connect() as conn:
         rows = conn.execute(
@@ -39,10 +39,10 @@ def test_checkpoint_테이블은_alembic이_만들지_않는다(migrated: str) -
 
 
 def test_비밀번호에_퍼센트가_있어도_마이그레이션이_뜬다() -> None:
-    """URL을 alembic config에 넣으면 ConfigParser가 %를 문법으로 읽어 터진다.
+    """URL을 alembic config에 넣으면 ConfigParser가 %를 문법으로 읽어서 터집니다.
 
-    생성된 비밀번호에 %가 들어가면 배포가 죽는 경로다. DB 연결까지 갈 필요가 없다 —
-    인터폴레이션 에러는 접속 시도 전에 난다.
+    생성된 비밀번호에 %가 들어가면 배포가 죽는 경로입니다. DB 연결까지 갈 필요는 없습니다.
+    인터폴레이션 에러는 접속 시도 전에 납니다.
     """
     result = subprocess.run(
         ["uv", "run", "alembic", "upgrade", "head"],

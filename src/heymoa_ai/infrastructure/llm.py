@@ -9,8 +9,8 @@ __all__ = ["CachedPrompt", "build_chat_model"]
 
 @dataclass(frozen=True, slots=True)
 class CachedPrompt:
-    """**prefix가 먼저 와야 캐시가 걸린다.** OpenAI는 앞에서부터 일치하는 구간만 캐시하므로
-    지시를 앞에 두면 호출마다 다른 지점에서 갈라진다.
+    """**prefix가 먼저 와야 캐시가 걸립니다.** OpenAI는 앞에서부터 일치하는 구간만 캐시해서
+    지시를 앞에 두면 호출마다 다른 지점에서 갈라집니다.
     """
 
     prefix: str
@@ -21,7 +21,7 @@ class CachedPrompt:
 
 
 def build_chat_model(settings: Settings) -> ChatOpenAI:
-    """vLLM은 OpenAI 호환이라 base_url만 다르다. bedrock은 캐시 지점을 직접 넣어야 한다."""
+    """vLLM은 OpenAI 호환이라 base_url만 다릅니다. bedrock은 캐시 지점을 직접 넣어야 합니다."""
     if settings.llm_provider == "bedrock":
         raise NotImplementedError("Bedrock 어댑터가 아직 없다 — docs/roadmap.md 참고")
     return ChatOpenAI(

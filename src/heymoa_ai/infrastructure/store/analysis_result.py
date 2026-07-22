@@ -34,7 +34,7 @@ class PgResultStore:
         )
 
     async def save(self, analysis_id: str, result: AnalysisResult) -> None:
-        # server 재요청과 원래 요청이 겹쳐 둘 다 끝날 수 있다. 두 번째가 터지면 callback이 막힌다.
+        # server 재요청과 원래 요청이 겹쳐 둘 다 끝날 수 있습니다. 두 번째가 터지면 callback이 막힙니다.
         values = {
             "analysis_id": analysis_id,
             "overview": result.overview,

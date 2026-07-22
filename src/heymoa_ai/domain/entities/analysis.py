@@ -23,7 +23,7 @@ class Transcript:
 
 @dataclass(frozen=True, slots=True)
 class AnalysisResult:
-    """셋 다 markdown 문자열이다. 계약이 그렇게 정했고 server는 파싱하지 않는다."""
+    """셋 다 markdown 문자열입니다. 계약이 그렇게 정했고 server는 파싱하지 않습니다."""
 
     overview: str
     action_items: str = ""

@@ -1,7 +1,7 @@
 """FastAPI 앱.
 
-내부 전용이다 — CORS 미들웨어를 붙이지 않는다. 브라우저는 heymoa-server만 거쳐서 온다.
-인증도 없다: 서비스 간 인증은 이번 범위에서 제외됐다(상위 스펙 §2).
+내부 전용이라 CORS 미들웨어를 붙이지 않습니다. 브라우저는 heymoa-server를 거쳐서만 옵니다.
+인증도 없습니다. 서비스 간 인증은 이번 범위에서 빠졌습니다(상위 스펙 §2).
 """
 
 from collections.abc import AsyncIterator
@@ -22,7 +22,7 @@ from heymoa_ai.presentation.errors import hide_default_422, validation_error_han
 
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncIterator[None]:
-    """엔진 생성은 커넥션을 열지 않는다 — DB가 죽어 있어도 기동은 된다."""
+    """엔진 생성은 커넥션을 열지 않습니다. DB가 죽어 있어도 기동은 됩니다."""
     settings: Settings = app.state.settings
     engine = create_engine(settings)
     app.state.engine = engine

@@ -1,4 +1,4 @@
-"""요청 접수부터 callback까지. analyzer만 스텁이고 나머지는 실물이다."""
+"""요청 접수부터 callback까지. analyzer만 스텁이고 나머지는 실물입니다."""
 
 import asyncio
 import json
@@ -43,7 +43,7 @@ def callbacks() -> list[httpx.Request]:
 
 @pytest.fixture
 def client(callbacks: list[httpx.Request], migrated: str) -> TestClient:
-    """멱등성 캐시가 DB를 치므로 e2e도 실물 Postgres가 필요하다."""
+    """멱등성 캐시가 DB를 치므로 e2e도 실물 Postgres가 필요합니다."""
 
     def handler(request: httpx.Request) -> httpx.Response:
         callbacks.append(request)
@@ -77,7 +77,7 @@ def test_잠시_뒤_결과가_callback으로_간다(
 
 
 def test_계약에_없는_필드는_400이다(client: TestClient) -> None:
-    """FastAPI 기본은 422지만 계약이 400 + {code, message}로 정했다."""
+    """FastAPI 기본은 422지만 계약이 400 + {code, message}로 정했습니다."""
     with client:
         response = client.post("/internal/v1/analyses", json={**PAYLOAD, "extra": 1})
 
@@ -88,7 +88,7 @@ def test_계약에_없는_필드는_400이다(client: TestClient) -> None:
 
 
 def test_전사가_비어_있으면_400이다(client: TestClient) -> None:
-    """빈 전사를 LLM까지 보내면 요약할 것이 없다는 답만 돌아온다."""
+    """빈 전사를 LLM까지 보내면 요약할 게 없다는 답만 돌아옵니다."""
     with client:
         response = client.post("/internal/v1/analyses", json={**PAYLOAD, "segments": []})
 
@@ -96,7 +96,7 @@ def test_전사가_비어_있으면_400이다(client: TestClient) -> None:
 
 
 def test_공백뿐인_세그먼트는_400이다(client: TestClient) -> None:
-    """길이만 재면 통과한다. 그대로 두면 빈 전사에 LLM 비용을 쓴다."""
+    """길이만 재면 통과합니다. 그대로 두면 빈 전사에 LLM 비용을 씁니다."""
     payload = {**PAYLOAD, "segments": [{"text": "   ", "startMs": 0, "endMs": 100}]}
     with client:
         response = client.post("/internal/v1/analyses", json=payload)
@@ -105,7 +105,7 @@ def test_공백뿐인_세그먼트는_400이다(client: TestClient) -> None:
 
 
 def test_끝이_시작보다_앞이면_400이다(client: TestClient) -> None:
-    """각각 0 이상인지만 봐서는 못 잡는다."""
+    """각각 0 이상인지만 봐서는 못 잡습니다."""
     payload = {**PAYLOAD, "segments": [{"text": "안녕", "startMs": 500, "endMs": 100}]}
     with client:
         response = client.post("/internal/v1/analyses", json=payload)
@@ -123,8 +123,20 @@ def test_필수_필드가_없으면_400이다(client: TestClient) -> None:
     assert response.json()["message"], "어느 필드가 왜 틀렸는지 없으면 원인을 못 찾는다"
 
 
+def test_analysisId가_컬럼보다_길면_400이다(client: TestClient) -> None:
+    """여기서 안 막으면 202를 주고 LLM을 돌린 뒤 저장에서 터집니다.
+
+    그 예외는 소비자가 로그로만 남기므로 server는 callback을 영영 못 받습니다.
+    """
+    payload = {**PAYLOAD, "analysisId": "X" * 33}
+    with client:
+        response = client.post("/internal/v1/analyses", json=payload)
+
+    assert response.status_code == 400
+
+
 def test_openapi에_422가_없다(client: TestClient) -> None:
-    """FastAPI가 자동으로 넣지만 실제로는 400만 나간다. 문서가 거짓말을 하면 안 된다."""
+    """FastAPI가 자동으로 넣지만 실제로는 400만 나갑니다. 문서가 거짓말을 하면 안 됩니다."""
     schema = client.app.openapi()  # type: ignore[attr-defined]
 
     responses = schema["paths"]["/internal/v1/analyses"]["post"]["responses"]

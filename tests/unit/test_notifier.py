@@ -1,4 +1,4 @@
-"""callback wire 포맷이 계약과 맞는가. httpx MockTransport라 서버가 필요 없다."""
+"""callback wire 포맷이 계약과 맞는가. httpx MockTransport라 서버가 필요 없습니다."""
 
 import json
 
@@ -51,7 +51,7 @@ async def test_여러_줄_markdown이_그대로_간다() -> None:
 
 
 async def test_항목이_없으면_빈_문자열이다() -> None:
-    """계약이 빈 배열이 아니라 빈 문자열로 정했다."""
+    """계약이 빈 배열이 아니라 빈 문자열로 정했습니다."""
     client, seen = capture()
     async with client:
         await HttpNotifier(client).succeeded(URL, "01JABCDEFGHIJ", AnalysisResult(overview="개요"))
@@ -84,7 +84,7 @@ async def test_callback_url로_POST한다() -> None:
 
 
 async def test_server가_500을_주면_예외가_난다() -> None:
-    """재시도하지 않는다. server 워치독이 재요청하면 멱등성 캐시가 다시 보낸다."""
+    """재시도하지 않습니다. server 워치독이 재요청하면 멱등성 캐시가 다시 보냅니다."""
 
     def handler(request: httpx.Request) -> httpx.Response:
         return httpx.Response(500)

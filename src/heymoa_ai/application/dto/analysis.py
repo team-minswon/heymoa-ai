@@ -1,4 +1,4 @@
-"""큐에 실리는 작업 단위. 워커로 옮길 때 그대로 직렬화해야 해서 pydantic이다."""
+"""큐에 실리는 작업 단위. 워커로 옮길 때 그대로 직렬화해야 해서 pydantic을 씁니다."""
 
 from pydantic import BaseModel, ConfigDict
 

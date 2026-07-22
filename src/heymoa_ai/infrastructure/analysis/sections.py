@@ -1,4 +1,4 @@
-"""분석 항목 하나 = 키 + 지시문. `SECTIONS`에 더하면 그래프가 노드를 만든다."""
+"""분석 항목 하나 = 키 + 지시문. `SECTIONS`에 더하면 그래프가 노드를 만듭니다."""
 
 from dataclasses import dataclass
 

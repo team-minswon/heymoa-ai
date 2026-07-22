@@ -1,4 +1,4 @@
-"""server → 우리 요청의 wire 포맷. analysisId·noteId는 13자 TSID 문자열이다."""
+"""server → 우리 요청의 wire 포맷. analysisId·noteId는 13자 TSID 문자열입니다."""
 
 from typing import Literal
 
@@ -8,40 +8,62 @@ from heymoa_ai.application.dto.analysis import AnalysisJob, JobSegment
 
 __all__ = ["AnalysisAcceptedResponse", "CreateAnalysisRequest", "TranscriptSegmentIn"]
 
+ID_MAX_LENGTH = 32
+"""`analysis_results.analysis_id` 컬럼 폭과 맞춥니다.
+
+여기서 안 막으면 202를 주고 LLM을 다 돌린 뒤 저장에서 터집니다. 그 예외는 소비자가
+로그로만 남기므로 heymoa-server는 callback을 영영 못 받습니다.
+"""
+
 
 class _Wire(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
 
 class TranscriptSegmentIn(_Wire):
-    text: str
-    startMs: int = Field(ge=0)  # noqa: N815 — 계약이 camelCase다
-    endMs: int = Field(ge=0)  # noqa: N815
-    speaker: str | None = None
+    """전사 세그먼트 하나입니다."""
+
+    text: str = Field(description="세그먼트 발화 내용. 공백만 있으면 거절합니다")
+    startMs: int = Field(ge=0, description="세션 시작 기준 offset (밀리초)")  # noqa: N815 — 계약이 camelCase입니다
+    endMs: int = Field(ge=0, description="세그먼트 끝 offset. startMs보다 앞설 수 없습니다")  # noqa: N815
+    speaker: str | None = Field(default=None, description="화자 식별자. 없으면 생략합니다")
 
     @field_validator("text")
     @classmethod
     def _reject_blank(cls, value: str) -> str:
-        """공백만 있는 세그먼트는 전사가 아니다. LLM까지 보내면 비용만 든다."""
+        """공백만 있는 세그먼트는 전사가 아닙니다. LLM까지 보내면 비용만 듭니다."""
         if not value.strip():
             raise ValueError("빈 세그먼트")
         return value
 
     @model_validator(mode="after")
     def _check_span(self) -> "TranscriptSegmentIn":
-        """끝이 시작보다 앞이면 전사가 깨진 것이다. 각각 0 이상인지만 봐서는 못 잡는다."""
+        """끝이 시작보다 앞이면 전사가 깨진 겁니다. 각각 0 이상인지만 봐서는 못 잡습니다."""
         if self.endMs < self.startMs:
             raise ValueError(f"endMs({self.endMs})가 startMs({self.startMs})보다 앞이다")
         return self
 
 
 class CreateAnalysisRequest(_Wire):
-    analysisId: str  # noqa: N815
-    noteId: str  # noqa: N815
-    callbackUrl: str  # noqa: N815
-    language: str | None = None
-    participants: list[str] = Field(default_factory=list)
-    segments: list[TranscriptSegmentIn] = Field(min_length=1)
+    """회의 종료 후 heymoa-server가 보내는 분석 요청입니다."""
+
+    analysisId: str = Field(  # noqa: N815
+        min_length=1,
+        max_length=ID_MAX_LENGTH,
+        description="heymoa-server가 발급한 잡 id (13자 TSID). 멱등성 키입니다",
+    )
+    noteId: str = Field(  # noqa: N815
+        min_length=1, max_length=ID_MAX_LENGTH, description="분석 대상 노트 id (13자 TSID)"
+    )
+    callbackUrl: str = Field(  # noqa: N815
+        description="결과를 POST할 heymoa-server URL "
+        "(/internal/v1/callbacks/analyses/{analysisId})"
+    )
+    language: str | None = Field(default=None, description="전사 언어 코드 (예: ko, en)")
+    participants: list[str] = Field(default_factory=list, description="참석자 표시 이름 목록")
+    segments: list[TranscriptSegmentIn] = Field(
+        min_length=1, description="전사 세그먼트 전체 (시간순). 비어 있으면 분석할 게 없습니다"
+    )
 
     def to_job(self) -> AnalysisJob:
         return AnalysisJob(
@@ -58,5 +80,7 @@ class CreateAnalysisRequest(_Wire):
 
 
 class AnalysisAcceptedResponse(BaseModel):
-    analysisId: str  # noqa: N815
+    """202 본문입니다. 결과는 여기 담기지 않고 callbackUrl로 갑니다."""
+
+    analysisId: str = Field(description="요청에 담겨 온 잡 id를 그대로 돌려줍니다")  # noqa: N815
     status: Literal["ACCEPTED"] = "ACCEPTED"

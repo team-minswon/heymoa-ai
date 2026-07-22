@@ -13,7 +13,7 @@ def test_전사가_앞이고_지시가_뒤다() -> None:
 
 
 def test_지시가_달라도_접두는_같다() -> None:
-    """접두가 갈리면 OpenAI 캐시가 한 번도 안 걸린다."""
+    """접두가 갈리면 OpenAI 캐시가 한 번도 안 걸립니다."""
     a = CachedPrompt(prefix="전사 본문", instruction="요약").render()
     b = CachedPrompt(prefix="전사 본문", instruction="할 일").render()
 
@@ -28,13 +28,13 @@ def test_항목_키는_서로_겹치지_않는다() -> None:
 
 
 def test_지시문은_markdown_형식을_요구한다() -> None:
-    """모델이 뱉은 것이 그대로 callback payload가 되므로 형식을 프롬프트가 잡아야 한다."""
+    """모델이 뱉은 게 그대로 callback payload가 되니 형식은 프롬프트가 잡아야 합니다."""
     for section in SECTIONS:
         assert "markdown" in section.instruction.lower()
 
 
 def test_목록_항목은_빈_결과를_허용한다() -> None:
-    """계약이 빈 문자열을 허용한다. 없는 항목을 지어내면 그게 더 나쁘다."""
+    """계약이 빈 문자열을 허용합니다. 없는 항목을 지어내면 그게 더 나쁩니다."""
     by_key = {s.key: s for s in SECTIONS}
 
     for key in ("action_items", "insights"):

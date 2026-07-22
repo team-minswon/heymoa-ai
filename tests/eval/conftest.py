@@ -1,6 +1,6 @@
-"""실제 모델로 도는 평가. 돈이 들고 결과가 매번 다르다.
+"""실제 모델로 도는 평가. 돈이 들고 결과가 매번 다릅니다.
 
-`OPENAI_API_KEY`가 없으면 통째로 건너뛴다. `-m 'not eval'`이 기본이라 명시해야만 돈다.
+`OPENAI_API_KEY`가 없으면 통째로 건너뜁니다. `-m 'not eval'`이 기본이라 명시해야만 돕니다.
 """
 
 import os
@@ -25,7 +25,7 @@ def analyzer() -> Iterator[LangGraphAnalyzer]:
 
 @pytest.fixture(scope="session")
 def analyze(analyzer: LangGraphAnalyzer) -> Analyze:
-    """전사 하나당 한 번만 호출한다. 케이스마다 부르면 비용이 배로 든다."""
+    """전사 하나당 한 번만 호출합니다. 케이스마다 부르면 비용이 배로 듭니다."""
     cache: dict[int, AnalysisResult] = {}
 
     async def run(transcript: Transcript) -> AnalysisResult:

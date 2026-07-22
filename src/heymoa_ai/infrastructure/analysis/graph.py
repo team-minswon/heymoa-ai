@@ -14,16 +14,16 @@ from heymoa_ai.infrastructure.llm import CachedPrompt
 __all__ = ["LangGraphAnalyzer"]
 
 TIMEOUTS = (TimeoutError, NodeTimeoutError, openai.APITimeoutError, httpx.TimeoutException)
-"""셋 다 `TimeoutError` 하위가 아니라서 하나씩 적어야 한다.
+"""셋 다 `TimeoutError` 하위가 아니라서 하나씩 적어야 합니다.
 
 `NodeTimeoutError`는 `add_node(timeout=...)`가 발동할 때, `APITimeoutError`는 provider
-클라이언트 타임아웃일 때 나온다. 빠뜨리면 타임아웃이 `LLM_PROVIDER_ERROR`로 나가고
-server가 재시도할 가치를 판단하지 못한다.
+클라이언트 타임아웃일 때 나옵니다. 빠뜨리면 타임아웃이 `LLM_PROVIDER_ERROR`로 나가서
+server가 재시도할 가치를 판단하지 못합니다.
 """
 
 
 def _is_timeout(exc: BaseException) -> bool:
-    """LangChain이 원인을 감싸서 올려보내는 경우가 있어 체인을 따라간다."""
+    """LangChain이 원인을 감싸서 올려보내는 경우가 있어 체인을 따라갑니다."""
     seen: set[int] = set()
     current: BaseException | None = exc
     while current is not None and id(current) not in seen:
@@ -35,13 +35,13 @@ def _is_timeout(exc: BaseException) -> bool:
 
 
 RETRY = RetryPolicy(max_attempts=3, backoff_factor=2.0, jitter=True)
-"""LangGraph 기본 정책은 RuntimeError·ValueError를 코드 버그로 보고 재시도하지 않는다."""
+"""LangGraph 기본 정책은 RuntimeError·ValueError를 코드 버그로 보고 재시도하지 않습니다."""
 
 NODE_TIMEOUT = 180.0
 
 
 class ChatModel(Protocol):
-    """LangChain 쪽 시그니처가 넓어서 positional-only + kwargs로 열어야 `ChatOpenAI`가 맞는다."""
+    """LangChain 쪽 시그니처가 넓어서 positional-only + kwargs로 열어야 `ChatOpenAI`가 맞습니다."""
 
     async def ainvoke(self, input: Any, /, *args: Any, **kwargs: Any) -> Any: ...
 
@@ -76,7 +76,7 @@ class LangGraphAnalyzer:
             graph.add_node(
                 section.key, self._make_node(section), retry_policy=RETRY, timeout=NODE_TIMEOUT
             )
-            # START에서 각각 이어야 동시에 돈다. 체인으로 이으면 순차가 된다.
+            # START에서 각각 이어야 동시에 돕니다. 체인으로 이으면 순차가 됩니다.
             graph.add_edge(START, section.key)
             graph.add_edge(section.key, END)
         return graph.compile()

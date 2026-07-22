@@ -1,7 +1,7 @@
 """pgvector 연동이 SQLAlchemy 비동기 세션까지 실제로 이어지는지.
 
-드라이버(psycopg3) → 비동기 엔진 → pgvector 타입까지 한 줄로 꿴다.
-어느 한 겹이 빠지면 여기서 터진다.
+드라이버(psycopg3) → 비동기 엔진 → pgvector 타입까지 한 줄로 꿰어 봅니다.
+어느 한 겹이 빠지면 여기서 터집니다.
 """
 
 import pytest
@@ -39,7 +39,7 @@ async def test_비동기_세션이_pgvector_값을_왕복시킨다(migrated: str
 
         assert list(stored) == [1.0, 2.0, 3.0]
 
-        # 유사도 연산자까지 살아 있어야 검색(APP-78)이 가능하다
+        # 유사도 연산자까지 살아 있어야 검색(APP-78)이 가능합니다
         async with factory() as session:
             distance = await session.scalar(text("SELECT '[1,2,3]'::vector <-> '[1,2,4]'::vector"))
         assert distance == pytest.approx(1.0)
@@ -51,6 +51,6 @@ async def test_비동기_세션이_pgvector_값을_왕복시킨다(migrated: str
 
 @pytest.mark.anyio
 async def test_엔진_생성은_커넥션을_열지_않는다() -> None:
-    """DB가 죽어 있어도 앱은 뜬다 — 기동이 DB 상태에 묶이면 배포 순서가 꼬인다."""
+    """DB가 죽어 있어도 앱은 뜹니다. 기동이 DB 상태에 묶이면 배포 순서가 꼬입니다."""
     engine = create_engine(Settings(database_url="postgresql+psycopg://nobody@127.0.0.1:1/none"))
     await engine.dispose()

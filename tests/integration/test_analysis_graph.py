@@ -1,4 +1,4 @@
-"""그래프가 항목을 동시에 만드는가. 모델이 가짜라 과금되지 않는다."""
+"""그래프가 항목을 동시에 만드는가. 모델이 가짜라 과금되지 않습니다."""
 
 import asyncio
 from typing import Any
@@ -28,7 +28,7 @@ ANSWERS = {
 
 
 class RateLimitedError(Exception):
-    """`RuntimeError`를 쓰면 안 된다 — LangGraph 기본 정책이 그걸 코드 버그로 보고 넘긴다."""
+    """`RuntimeError`를 쓰면 안 됩니다. LangGraph 기본 정책이 그걸 코드 버그로 보고 넘깁니다."""
 
 
 class FakeModel:
@@ -102,7 +102,7 @@ async def test_코드_버그는_다시_시도하지_않는다() -> None:
 
 
 async def test_provider_타임아웃은_AnalysisTimeoutError으로_올라온다() -> None:
-    """openai.APITimeoutError는 TimeoutError 하위가 아니다. 놓치면 TIMEOUT 코드가 안 나간다."""
+    """openai.APITimeoutError는 TimeoutError 하위가 아닙니다. 놓치면 TIMEOUT 코드가 안 나갑니다."""
 
     class TimingOut(FakeModel):
         async def ainvoke(self, prompt: Any, /, *args: Any, **kwargs: Any) -> Any:
@@ -115,9 +115,9 @@ async def test_provider_타임아웃은_AnalysisTimeoutError으로_올라온다(
 async def test_노드_제한_시간이_실제로_발동해도_AnalysisTimeoutError다(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """LangGraph는 NodeTimeoutError를 던진다. 그것도 TimeoutError 하위가 아니다.
+    """LangGraph는 NodeTimeoutError를 던집니다. 그것도 TimeoutError 하위가 아닙니다.
 
-    모델이 TimeoutError를 직접 던지게 하면 이 경로를 지나지 않아서 못 잡는다.
+    모델이 TimeoutError를 직접 던지게 하면 이 경로를 지나지 않아서 못 잡습니다.
     """
 
     class Slow(FakeModel):
@@ -141,7 +141,7 @@ async def test_asyncio_타임아웃도_AnalysisTimeoutError다() -> None:
 
 
 async def test_원인_체인에_숨은_타임아웃도_잡는다() -> None:
-    """LangChain이 원인을 감싸서 올려보내는 경우가 있다."""
+    """LangChain이 원인을 감싸서 올려보내는 경우가 있습니다."""
 
     class Wrapped(FakeModel):
         async def ainvoke(self, prompt: Any, /, *args: Any, **kwargs: Any) -> Any:

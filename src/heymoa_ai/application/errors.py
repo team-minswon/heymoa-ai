@@ -1,4 +1,4 @@
-"""계약이 정하는 에러 코드. presentation과 application이 같은 문자열을 쓰게 한다.
+"""계약이 정하는 에러 코드. presentation과 application이 같은 문자열을 쓰게 합니다.
 
 계약: `git -C ../docs show origin/main:contracts/heymoa-ai.openapi.yml`
 """
