@@ -2,7 +2,20 @@
 
 스캐폴드 단계의 하네스. **agent와 hook은 아직 비어 있다.**
 
-## skill
+## rule — 매 세션 읽힌다
+
+| rule | 무엇 |
+|---|---|
+| [`docs-layout`](rules/docs-layout.md) | 설계·계획을 어디에 쓰나. superpowers 기본 경로를 덮는다 |
+
+`.claude/rules/`는 CLAUDE.md와 같은 우선순위로 **launch 때 전부 로드된다.**
+그래서 **CLAUDE.md를 안 건드리고도 항상 걸리는 규칙을 하네스가 가질 수 있다.**
+대신 매번 컨텍스트를 먹으니 짧게 쓴다 — 자세한 절차는 skill로 내린다.
+
+skill이 아니라 rule에 두는 기준: **skill을 안 열어도 걸려야 하는가.**
+경로 규칙이 그렇다. `brainstorming`을 직접 부르면 `working-an-issue`를 안 거치기 때문이다.
+
+## skill — 부를 때 읽힌다
 
 | skill | 언제 |
 |---|---|
@@ -22,6 +35,7 @@ superpowers(프로세스)와 ponytail(과설계 억제)이 지금 필요한 걸 
 
 | 종류 | 연결 |
 |---|---|
+| rule | `.claude/rules` → `harness/v001-2026-07-22/rules` 심링크 |
 | skill | `.claude/skills` → `harness/v001-2026-07-22/skills` 심링크 |
 | hook | `settings.json`에서 `${CLAUDE_PROJECT_DIR}/harness/v001-2026-07-22/hooks/...` 직접 지정 |
 | agent | 첫 agent를 만들 때 심링크가 동작하는지 `claude --debug`로 먼저 확인한다 |
@@ -29,6 +43,7 @@ superpowers(프로세스)와 ponytail(과설계 억제)이 지금 필요한 걸 
 버전을 바꾸려면 심링크만 다시 건다.
 
 ```bash
+ln -sfn ../harness/v002-<날짜>/rules  .claude/rules
 ln -sfn ../harness/v002-<날짜>/skills .claude/skills
 ```
 
