@@ -33,4 +33,4 @@ hook의 `${CLAUDE_PROJECT_DIR}`는 `.claude/` 바깥을 제약 없이 가리킨�
 **되돌리는 조건** — 버전이 세 개를 넘었는데 한 번도 되돌린 적이 없으면 스냅샷이 값을 못 하는 것이다.
 그때는 `.claude/`를 원본으로 되돌리고 git tag만 남긴다.
 
-전문: [지식 구조 재설계](../superpowers/specs/2026-07-22-repo-knowledge-structure-design.md)
+전문: [지식 구조 재설계](../work/2026-07-22-repo-knowledge-structure/spec.md)

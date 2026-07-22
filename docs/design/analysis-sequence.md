@@ -1,7 +1,7 @@
 # 전사 분석 흐름
 
 `POST /internal/v1/analyses`가 들어와서 callback이 나갈 때까지.
-왜 이렇게 설계했는지는 [설계 문서](../superpowers/specs/2026-07-22-analysis-epic-design.md)에 있다.
+왜 이렇게 설계했는지는 [설계 문서](../work/2026-07-22-APP-96-transcript-analysis/spec.md)에 있다.
 
 ## 클래스
 

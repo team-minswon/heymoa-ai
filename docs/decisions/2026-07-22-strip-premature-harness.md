@@ -17,7 +17,7 @@ status: active
 | `.harness/` (CHANGELOG · README · discipline) | 이름이 [Harness.io](https://developer.harness.io/docs/platform/git-experience/configure-git-experience-for-harness-entities/)의 파이프라인 디렉터리 규약과 겹친다. 그리고 릴리스가 없는 것에 릴리스 형식(Keep a Changelog)을 씌운 게 어색했다 |
 | agent 3종 (planner·implementer·verifier) | superpowers의 SDD가 주는 역할과 겹쳤다. 겹치면 어느 쪽이 이기는지 알 수 없다 |
 
-`docs/superpowers/specs/`의 2026-07-21자 스펙 2장도 지웠다. 삭제된 것들을 전제로 쓰여서
+`docs/work/`(당시 `docs/superpowers/specs/`)의 2026-07-21자 스펙 2장도 지웠다. 삭제된 것들을 전제로 쓰여서
 지금 구조와 안 맞는다.
 
 **기각한 대안** — 고쳐 쓰기. 참조를 하나씩 고치면 삭제된 것의 흔적이 남아서, 다음에 읽는 사람이
@@ -30,4 +30,4 @@ status: active
 - `contracts/` 미러 — `../docs/`를 못 읽는 환경(CI 컨테이너 등)이 생길 때. 그때도 미러가 아니라
   submodule이나 패키지로 당긴다
 
-전문: [지식 구조 재설계](../superpowers/specs/2026-07-22-repo-knowledge-structure-design.md)
+전문: [지식 구조 재설계](../work/2026-07-22-repo-knowledge-structure/spec.md)
