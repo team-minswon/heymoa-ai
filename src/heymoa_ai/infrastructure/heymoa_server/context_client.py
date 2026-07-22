@@ -7,6 +7,8 @@
 `error` 이벤트의 코드를 정할 자리가 없어집니다.
 """
 
+from typing import TypeVar
+
 import httpx
 from pydantic import BaseModel, Field
 
@@ -15,6 +17,8 @@ from heymoa_ai.domain.errors import ContextUnavailableError
 __all__ = ["HttpContextClient", "NoteContext", "NoteSummary", "WorkspaceNote"]
 
 HEADER = "X-Internal-Token"
+
+T = TypeVar("T", bound=BaseModel)
 
 
 class TranscriptLine(BaseModel):
@@ -64,23 +68,28 @@ class HttpContextClient:
         self._token = token
 
     async def note_context(self, note_id: str) -> NoteContext:
-        data = await self._get(f"/internal/v1/notes/{note_id}/context")
-        return NoteContext.model_validate(data)
+        return await self._get(f"/internal/v1/notes/{note_id}/context", NoteContext)
 
     async def workspace_notes(self, workspace_id: str) -> list[WorkspaceNote]:
-        data = await self._get(f"/internal/v1/workspaces/{workspace_id}/notes")
-        return _Notes.model_validate(data).notes
+        return (await self._get(f"/internal/v1/workspaces/{workspace_id}/notes", _Notes)).notes
 
-    async def _get(self, path: str) -> object:
+    async def _get(self, path: str, model: type[T]) -> T:
+        """**모델 검증도 이 경계 안에 있어야 합니다.**
+
+        밖에 두면 server가 200과 함께 모양이 깨진 `data`를 줬을 때 `ValidationError`가
+        그대로 새서, 컨텍스트 문제가 `LLM_PROVIDER_ERROR`로 기록됩니다.
+        네트워크·상태 코드·JSON·스키마를 전부 한 자리에서 좁힙니다 — 호출자마다
+        httpx나 pydantic 예외를 알아야 하면 레이어 계약도 같이 깨집니다.
+        """
         try:
             response = await self._client.get(path, headers={HEADER: self._token})
             response.raise_for_status()
             body = response.json()
+            data = body.get("data") if isinstance(body, dict) else None
+            if data is None:
+                raise ContextUnavailableError(f"{path}: data가 비어 있습니다")
+            return model.model_validate(data)
+        except ContextUnavailableError:
+            raise
         except Exception as exc:
-            # 네트워크 예외·상태 코드·JSON 깨짐을 한 자리에서 좁힙니다. 여기서 안 좁히면
-            # 호출자마다 httpx를 import해야 하고 그러면 레이어 계약이 깨집니다.
             raise ContextUnavailableError(f"{path}: {exc}") from exc
-        data = body.get("data") if isinstance(body, dict) else None
-        if data is None:
-            raise ContextUnavailableError(f"{path}: data가 비어 있습니다")
-        return data

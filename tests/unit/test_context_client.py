@@ -115,3 +115,15 @@ def test_내부_토큰은_찍어도_안_샌다() -> None:
 
     assert "super-secret" not in repr(settings)
     assert settings.internal_token.get_secret_value() == "super-secret"
+
+
+async def test_응답_모양이_깨져도_컨텍스트_예외다() -> None:
+    """server가 200과 함께 이상한 `data`를 주는 경우입니다.
+
+    검증을 에러 경계 밖에 두면 `ValidationError`가 그대로 새서, 컨텍스트 문제가
+    `LLM_PROVIDER_ERROR`로 기록됩니다 — server가 원인을 잘못 읽습니다.
+    """
+    broken = {"success": True, "data": {"title": "noteId가 없습니다"}, "error": None}
+
+    with pytest.raises(ContextUnavailableError):
+        await _client(lambda _: httpx.Response(200, json=broken)).note_context("N1")
