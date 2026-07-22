@@ -43,10 +43,6 @@ class NoteContext(BaseModel):
     transcript: list[TranscriptLine] = Field(default_factory=list)
     analysis: NoteSummary | None = None
 
-    @property
-    def in_progress(self) -> bool:
-        return self.meetingStatus in ("IN_PROGRESS", "PAUSED")
-
 
 class WorkspaceNote(BaseModel):
     noteId: str  # noqa: N815
@@ -54,10 +50,6 @@ class WorkspaceNote(BaseModel):
     meetingStatus: str = ""  # noqa: N815
     createdAt: str = ""  # noqa: N815
     hasAnalysis: bool = False  # noqa: N815
-
-    @property
-    def has_analysis(self) -> bool:
-        return self.hasAnalysis
 
 
 class _Notes(BaseModel):

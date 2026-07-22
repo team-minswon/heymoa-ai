@@ -93,6 +93,21 @@ def _checkpoint_dump(url: str) -> bytes:
     return b"".join(chunks)
 
 
+class _SpyModel(GenericFakeChatModel):
+    """모델에 실제로 넘어간 메시지를 받아 적습니다.
+
+    이게 없으면 "2턴이 이어진다"를 못 봅니다 — 가짜 모델은 히스토리와 무관하게 iterator
+    순서로 뱉고, checkpoint 행은 `thread_id`가 턴마다 달라도(= 대화가 안 이어져도) 둘 다
+    남습니다. 즉 배선이 깨져도 초록이 됩니다.
+    """
+
+    prompts: list[list[Any]] = []
+
+    async def ainvoke(self, input: Any, *args: Any, **kwargs: Any) -> Any:  # noqa: A002
+        self.prompts.append(list(input))
+        return await super().ainvoke(input, *args, **kwargs)
+
+
 def _app(db: str, server: _Server, *replies: str) -> FastAPI:
     app = create_app(
         Settings(
@@ -103,8 +118,8 @@ def _app(db: str, server: _Server, *replies: str) -> FastAPI:
         )
     )
     app.state.server_transport_override = httpx.MockTransport(server)
-    app.state.chat_model_override = GenericFakeChatModel(
-        messages=iter([AIMessage(content=r) for r in replies])
+    app.state.chat_model_override = _SpyModel(
+        messages=iter([AIMessage(content=r) for r in replies]), prompts=[]
     )
     return app
 
@@ -189,9 +204,10 @@ async def test_2턴이_이어지고_턴마다_컨텍스트를_다시_당긴다(c
     # 턴마다 다시 당겨야 진행 중 회의의 최신 전사가 반영됩니다
     assert len(server.calls) == 2
 
-    dump = _checkpoint_dump(checkpoint_db)
-    assert "첫 질문입니다".encode() in dump
-    assert "두 번째 질문입니다".encode() in dump
+    # **이게 이 테스트의 본론입니다.** 두 번째 프롬프트에 첫 턴이 실려 있어야 이어진 것입니다.
+    second_prompt = "".join(str(m.content) for m in app.state.chat_model_override.prompts[1])
+    assert "첫 질문입니다" in second_prompt
+    assert "첫 번째 답입니다" in second_prompt
 
 
 async def test_컨텍스트_조회_실패는_error로_끝난다(checkpoint_db: str) -> None:

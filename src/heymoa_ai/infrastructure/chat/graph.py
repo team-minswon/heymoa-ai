@@ -14,13 +14,14 @@ from dataclasses import dataclass
 from typing import Annotated, Any, TypedDict
 from uuid import uuid4
 
+import openai
 from langchain_core.messages import AIMessageChunk, AnyMessage, HumanMessage, SystemMessage
 from langgraph.checkpoint.base import BaseCheckpointSaver
 from langgraph.graph import END, START, StateGraph
 from langgraph.graph.message import add_messages
 from langgraph.runtime import Runtime
 
-from heymoa_ai.application.errors import CONTEXT_UNAVAILABLE, LLM_PROVIDER_ERROR
+from heymoa_ai.application.errors import CONTEXT_UNAVAILABLE, INTERNAL, LLM_PROVIDER_ERROR
 from heymoa_ai.domain.entities.chat import (
     ChatTurn,
     ChatTurnEvent,
@@ -115,8 +116,14 @@ class LangGraphChatAgent:
             )
             return
         except Exception as exc:
+            # 예외 원문을 `message`에 넣지 않습니다. 계약이 "UI 표시 가능한 사유"라고 정했는데
+            # `the connection is closed` 같은 영문이 그대로 유저 화면에 뜹니다. 원문은 로그에만.
             logger.exception("채팅 턴이 실패했습니다: chat_id=%s", turn.chat_id)
-            yield TurnFailed(code=LLM_PROVIDER_ERROR, message=str(exc))
+            llm_failed = isinstance(exc, openai.OpenAIError)
+            yield TurnFailed(
+                code=LLM_PROVIDER_ERROR if llm_failed else INTERNAL,
+                message="답변을 만들지 못했습니다" if llm_failed else "일시적인 오류가 났습니다",
+            )
             return
 
         yield TurnFinished(message_id=message_id, content="".join(parts))

@@ -1,9 +1,4 @@
-__all__ = [
-    "AnalysisFailedError",
-    "AnalysisTimeoutError",
-    "ChatFailedError",
-    "ContextUnavailableError",
-]
+__all__ = ["AnalysisFailedError", "AnalysisTimeoutError", "ContextUnavailableError"]
 
 
 class AnalysisFailedError(Exception):
@@ -20,14 +15,7 @@ class AnalysisTimeoutError(AnalysisFailedError):
     """
 
 
-class ChatFailedError(Exception):
-    """채팅 턴이 끝내 실패했습니다. 원인 예외는 `__cause__`에 있습니다.
-
-    분석과 같은 이유로 여기 있습니다 — use case가 openai나 httpx를 import할 수 없습니다.
-    """
-
-
-class ContextUnavailableError(ChatFailedError):
+class ContextUnavailableError(Exception):
     """heymoa-server의 내부 조회 API에서 컨텍스트를 못 가져왔습니다.
 
     LLM 장애와 구분하는 이유는 계약이 코드를 나눠 뒀기 때문입니다 — server가

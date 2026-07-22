@@ -5,6 +5,7 @@ import json
 import pytest
 from pydantic import TypeAdapter, ValidationError
 
+from heymoa_ai.presentation.schemas.agent_chats import AgentChatMessageRequest
 from heymoa_ai.presentation.schemas.chat_events import (
     AnyChatEvent,
     ChatEvent,
@@ -90,3 +91,24 @@ def test_정상_스트림은_message_start로_열고_message_end로_닫는다() 
     assert frames.rstrip().endswith(frames.rstrip().rsplit("event: message_end", 1)[1])
     # tool_call_start와 tool_call_result는 toolCallId로 짝을 이룹니다
     assert frames.count('"toolCallId":"c1"') == 2
+
+
+def test_scope와_대상이_안_맞으면_거절한다() -> None:
+    """헤더가 나가기 전이라 400을 낼 수 있는 마지막 자리입니다.
+
+    안 막으면 `scope=note`인데 노트가 없는 요청이 통과해서 **근거 없는 답**이 나가고,
+    server 로그에는 정상 턴으로 남습니다.
+    """
+    with pytest.raises(ValidationError):
+        AgentChatMessageRequest(message="안녕하세요", scope="note", workspaceId="0WS")
+    with pytest.raises(ValidationError):
+        AgentChatMessageRequest(message="안녕하세요", scope="workspace", noteId="0NOTE")
+
+
+def test_계약이_optional로_둔_필드는_우리도_optional이다() -> None:
+    """계약의 `required`는 `[message, scope]`뿐입니다. 우리가 더 엄격하면 적법한 요청이 깨집니다."""
+    request = AgentChatMessageRequest(message="안녕하세요", scope="note", noteId="0NOTE")
+
+    assert request.chatKind == "personal"
+    assert request.workspaceId is None
+    assert request.to_turn("0CHAT").workspace_id == ""

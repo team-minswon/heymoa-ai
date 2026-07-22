@@ -77,7 +77,7 @@ async def test_워크스페이스_노트_목록에도_헤더가_실린다() -> N
 
     assert seen[0].headers["X-Internal-Token"] == "internal-token"
     assert seen[0].url.path == "/internal/v1/workspaces/0WS00000000AA/notes"
-    assert notes[0].has_analysis is True
+    assert notes[0].hasAnalysis is True
 
 
 async def test_진행_중_회의는_요약이_없어도_파싱된다() -> None:

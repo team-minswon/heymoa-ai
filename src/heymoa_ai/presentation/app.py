@@ -14,18 +14,21 @@ from langgraph.checkpoint.postgres.aio import AsyncPostgresSaver
 
 from heymoa_ai.infrastructure.analysis.graph import LangGraphAnalyzer
 from heymoa_ai.infrastructure.config import Settings
-from heymoa_ai.infrastructure.db import create_engine, create_session_factory, psycopg_url
+from heymoa_ai.infrastructure.db import create_engine, create_session_factory
 from heymoa_ai.infrastructure.llm import build_chat_model
 from heymoa_ai.infrastructure.store.analysis_result import PgResultStore
 from heymoa_ai.infrastructure.tracing import build_tracing_callbacks, flush_tracing
 from heymoa_ai.presentation.api import agent_chats, analyses, health
 from heymoa_ai.presentation.di import (
     build_analysis_queue,
+    build_checkpoint_pool,
     build_http_client,
     build_send_chat_message,
     build_server_client,
 )
 from heymoa_ai.presentation.errors import hide_default_422, validation_error_handler
+
+logger = logging.getLogger(__name__)
 
 LOG_FORMAT = "%(asctime)s %(levelname)-7s %(name)s  %(message)s"
 """사람이 읽는 형식입니다. 로그 수집기가 없어서 JSON으로 가면 읽기만 나빠집니다."""
@@ -33,7 +36,10 @@ LOG_FORMAT = "%(asctime)s %(levelname)-7s %(name)s  %(message)s"
 
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncIterator[None]:
-    """엔진 생성은 커넥션을 열지 않습니다. DB가 죽어 있어도 기동은 됩니다."""
+    """**기동이 DB에 안 묶입니다.** 엔진도 checkpoint 풀도 여기서 커넥션을 열지 않습니다.
+
+    DB 순간 장애에 헬스체크와 분석 접수까지 같이 죽으면 안 됩니다.
+    """
     settings: Settings = app.state.settings
     engine = create_engine(settings)
     app.state.engine = engine
@@ -52,26 +58,35 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
 
     server_client = build_server_client(settings, app.state.server_transport_override)
     app.state.server_client = server_client
-    # checkpointer는 SQLAlchemy가 아니라 psycopg에 직접 붙습니다 — 방언을 떼야 읽습니다.
-    async with AsyncPostgresSaver.from_conn_string(psycopg_url(settings.database_url)) as saver:
-        # ponytail: 단일 인스턴스 전제입니다. 인스턴스가 둘 이상이면 배포 스텝으로 옮깁니다.
-        # LangGraph가 `checkpoint_migrations`로 자기 버전을 관리해서 멱등합니다.
+    pool = build_checkpoint_pool(settings)
+    app.state.checkpoint_pool = pool
+    # `wait=False`라 여기서 커넥션을 안 엽니다. 엔진과 같은 이유입니다 —
+    # DB가 죽어 있어도 헬스체크와 분석 접수는 떠 있어야 합니다.
+    await pool.open(wait=False)
+    saver = AsyncPostgresSaver(pool)
+    app.state.send_chat_message = build_send_chat_message(
+        settings,
+        app.state.chat_model_override or build_chat_model(settings),
+        server_client,
+        saver,
+        callbacks,
+    )
+    # ponytail: 기동 시 DB가 죽어 있으면 테이블을 못 만들고, 살아난 뒤에도 다시 안 만듭니다.
+    # 그때는 재기동이 필요합니다 — 배포 스텝으로 옮기면 같이 해결됩니다.
+    try:
         await saver.setup()
-        app.state.send_chat_message = build_send_chat_message(
-            settings,
-            app.state.chat_model_override or build_chat_model(settings),
-            server_client,
-            saver,
-            callbacks,
-        )
-        try:
-            yield
-        finally:
-            await queue.stop()
-            await server_client.aclose()
-            await client.aclose()
-            await engine.dispose()
-            flush_tracing()  # 컨테이너가 내려갈 때 안 보낸 trace가 남습니다.
+    except Exception:
+        logger.exception("checkpoint 테이블을 만들지 못했습니다. 채팅이 안 됩니다")
+
+    try:
+        yield
+    finally:
+        await queue.stop()
+        await pool.close()
+        await server_client.aclose()
+        await client.aclose()
+        await engine.dispose()
+        flush_tracing()  # 컨테이너가 내려갈 때 안 보낸 trace가 남습니다.
 
 
 def create_app(settings: Settings | None = None) -> FastAPI:

@@ -6,6 +6,7 @@ checkpointer 없이 돕니다. checkpoint에 무엇이 남는지는 통합 테�
 from typing import Any
 
 import httpx
+import openai
 import pytest
 from langchain_core.language_models.fake_chat_models import GenericFakeChatModel
 from langchain_core.messages import AIMessage
@@ -165,7 +166,7 @@ async def test_LLM_장애는_다른_코드로_끝난다() -> None:
 
     class Broken:
         async def ainvoke(self, *args: object, **kwargs: object) -> object:
-            raise RuntimeError("provider가 죽었습니다")
+            raise openai.APIConnectionError(request=httpx.Request("POST", "http://openai"))
 
     agent = LangGraphChatAgent(Broken(), _client(_route))
 
@@ -173,3 +174,23 @@ async def test_LLM_장애는_다른_코드로_끝난다() -> None:
 
     assert isinstance(events[-1], TurnFailed)
     assert events[-1].code == "LLM_PROVIDER_ERROR"
+
+
+async def test_LLM이_아닌_실패는_INTERNAL이고_예외_원문이_안_나간다() -> None:
+    """checkpoint DB 장애가 `LLM_PROVIDER_ERROR`로 나가면 server가 원인을 잘못 읽습니다.
+
+    `message`는 계약이 "UI 표시 가능한 사유"로 정의합니다 — `the connection is closed`
+    같은 영문이 그대로 유저 화면에 뜨면 안 됩니다.
+    """
+
+    class Broken:
+        async def ainvoke(self, *args: object, **kwargs: object) -> object:
+            raise RuntimeError("the connection is closed")
+
+    agent = LangGraphChatAgent(Broken(), _client(_route))
+
+    events = [event async for event in agent.stream(_turn())]
+
+    assert isinstance(events[-1], TurnFailed)
+    assert events[-1].code == "INTERNAL"
+    assert "connection is closed" not in events[-1].message
