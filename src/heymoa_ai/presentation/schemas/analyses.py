@@ -2,7 +2,7 @@
 
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 from heymoa_ai.application.dto.analysis import AnalysisJob, JobSegment
 
@@ -26,6 +26,13 @@ class TranscriptSegmentIn(_Wire):
         if not value.strip():
             raise ValueError("빈 세그먼트")
         return value
+
+    @model_validator(mode="after")
+    def _check_span(self) -> "TranscriptSegmentIn":
+        """끝이 시작보다 앞이면 전사가 깨진 것이다. 각각 0 이상인지만 봐서는 못 잡는다."""
+        if self.endMs < self.startMs:
+            raise ValueError(f"endMs({self.endMs})가 startMs({self.startMs})보다 앞이다")
+        return self
 
 
 class CreateAnalysisRequest(_Wire):

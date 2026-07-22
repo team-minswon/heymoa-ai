@@ -76,33 +76,56 @@ def test_잠시_뒤_결과가_callback으로_간다(
     assert body["actionItems"] == "- 민수: 배포 스크립트 수정"
 
 
-def test_계약에_없는_필드는_422다(client: TestClient) -> None:
+def test_계약에_없는_필드는_400이다(client: TestClient) -> None:
+    """FastAPI 기본은 422지만 계약이 400 + {code, message}로 정했다."""
     with client:
         response = client.post("/internal/v1/analyses", json={**PAYLOAD, "extra": 1})
 
-    assert response.status_code == 422
+    assert response.status_code == 400
+    body = response.json()
+    assert body["code"] == "INVALID_REQUEST"
+    assert "extra" in body["message"]
 
 
-def test_전사가_비어_있으면_422다(client: TestClient) -> None:
+def test_전사가_비어_있으면_400이다(client: TestClient) -> None:
     """빈 전사를 LLM까지 보내면 요약할 것이 없다는 답만 돌아온다."""
     with client:
         response = client.post("/internal/v1/analyses", json={**PAYLOAD, "segments": []})
 
-    assert response.status_code == 422
+    assert response.status_code == 400
 
 
-def test_공백뿐인_세그먼트는_422다(client: TestClient) -> None:
+def test_공백뿐인_세그먼트는_400이다(client: TestClient) -> None:
     """길이만 재면 통과한다. 그대로 두면 빈 전사에 LLM 비용을 쓴다."""
     payload = {**PAYLOAD, "segments": [{"text": "   ", "startMs": 0, "endMs": 100}]}
     with client:
         response = client.post("/internal/v1/analyses", json=payload)
 
-    assert response.status_code == 422
+    assert response.status_code == 400
 
 
-def test_필수_필드가_없으면_422다(client: TestClient) -> None:
+def test_끝이_시작보다_앞이면_400이다(client: TestClient) -> None:
+    """각각 0 이상인지만 봐서는 못 잡는다."""
+    payload = {**PAYLOAD, "segments": [{"text": "안녕", "startMs": 500, "endMs": 100}]}
+    with client:
+        response = client.post("/internal/v1/analyses", json=payload)
+
+    assert response.status_code == 400
+    assert response.json()["code"] == "INVALID_REQUEST"
+
+
+def test_필수_필드가_없으면_400이다(client: TestClient) -> None:
     payload = {k: v for k, v in PAYLOAD.items() if k != "segments"}
     with client:
         response = client.post("/internal/v1/analyses", json=payload)
 
-    assert response.status_code == 422
+    assert response.status_code == 400
+    assert response.json()["message"], "어느 필드가 왜 틀렸는지 없으면 원인을 못 찾는다"
+
+
+def test_openapi에_422가_없다(client: TestClient) -> None:
+    """FastAPI가 자동으로 넣지만 실제로는 400만 나간다. 문서가 거짓말을 하면 안 된다."""
+    schema = client.app.openapi()  # type: ignore[attr-defined]
+
+    responses = schema["paths"]["/internal/v1/analyses"]["post"]["responses"]
+    assert sorted(responses) == ["202", "400"]

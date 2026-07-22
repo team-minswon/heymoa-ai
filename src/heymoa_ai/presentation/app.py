@@ -16,6 +16,7 @@ from heymoa_ai.infrastructure.llm import build_chat_model
 from heymoa_ai.infrastructure.store.analysis_result import PgResultStore
 from heymoa_ai.presentation.api import analyses, health
 from heymoa_ai.presentation.di import build_analysis_queue, build_http_client
+from heymoa_ai.presentation.errors import install_error_handlers
 
 
 @asynccontextmanager
@@ -51,6 +52,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.state.settings = settings or Settings()
     app.state.analyzer_override = None
     app.state.transport_override = None
+    install_error_handlers(app)
     app.include_router(health.router)
     app.include_router(analyses.router)
     return app
