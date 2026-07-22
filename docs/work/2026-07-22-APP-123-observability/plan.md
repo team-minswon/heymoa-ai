@@ -8,7 +8,7 @@
 
 **Tech Stack:** Python 표준 `logging`, LangSmith(환경변수만, SDK는 `langchain-core` 의존으로 이미 설치됨), pytest `caplog`
 
-설계: [`../specs/2026-07-22-observability-design.md`](../specs/2026-07-22-observability-design.md) · 이슈 APP-123
+설계: [`spec.md`](spec.md) · 이슈 APP-123
 
 ## Global Constraints
 
