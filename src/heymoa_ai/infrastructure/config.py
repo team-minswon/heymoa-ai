@@ -2,7 +2,7 @@
 
 from typing import Literal
 
-from pydantic import Field
+from pydantic import Field, SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 DEFAULT_DATABASE_URL = "postgresql+psycopg://heymoa:heymoa@localhost:5432/heymoa_ai"
@@ -24,7 +24,11 @@ class Settings(BaseSettings):
     llm_model: str = "gpt-5"
     llm_base_url: str | None = None
     """vLLM일 때만 씁니다. OpenAI 호환 엔드포인트라 주소만 바꾸면 됩니다."""
-    openai_api_key: str = ""
+    openai_api_key: SecretStr = SecretStr("")
+    """`SecretStr`인 이유 — 평문 `str`이면 `Settings`를 찍는 순간 키가 그대로 나옵니다.
+
+    로그 한 줄, 예외 메시지 하나로 새기에 충분합니다. 값을 쓸 땐 `.get_secret_value()`.
+    """
 
     analysis_workers: int = Field(default=2, ge=1)
     """동시 LLM 요청은 이 값 × 3입니다. provider rate limit을 보고 조정하세요.

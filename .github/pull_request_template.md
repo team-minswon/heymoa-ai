@@ -34,7 +34,8 @@ flowchart TD
 - [ ] `uv run mypy`
 - [ ] `uv run lint-imports` (레이어 의존 방향)
 - [ ] `uv run pytest`
-- [ ] 계약 검증 (`schemathesis`, LLM 스텁 모드 앱)
+- [ ] 계약 대조 (`uv run pytest tests/unit/test_contract_parity.py` — `../docs`가 있어야 돈다)
+- [ ] 프롬프트를 고쳤다면 `uv run pytest -m eval` (과금된다)
 - [ ] 수동 검증:
 
 ## Impact

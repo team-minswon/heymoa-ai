@@ -36,6 +36,6 @@ def build_chat_model(settings: Settings) -> ChatOpenAI:
         # `.env.example`을 그대로 복사하면 빈 문자열로 들어옵니다. 그대로 넘기면
         # 기본 엔드포인트로 못 돌아가고 빈 주소로 붙으려 합니다.
         base_url=settings.llm_base_url or None,
-        api_key=settings.openai_api_key or fallback_key,  # type: ignore[arg-type]
+        api_key=settings.openai_api_key.get_secret_value() or fallback_key,  # type: ignore[arg-type]
         timeout=120,
     )

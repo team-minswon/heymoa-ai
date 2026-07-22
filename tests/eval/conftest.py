@@ -19,7 +19,7 @@ Analyze = Callable[[Transcript], Awaitable[AnalysisResult]]
 def analyzer() -> Iterator[LangGraphAnalyzer]:
     # 환경변수만 보면 `.env`에만 키를 넣은 사람은 이유도 모른 채 건너뛰게 됩니다.
     settings = Settings()
-    if not settings.openai_api_key:
+    if not settings.openai_api_key.get_secret_value():
         pytest.skip("OPENAI_API_KEY가 없다")
     yield LangGraphAnalyzer(build_chat_model(settings))
 

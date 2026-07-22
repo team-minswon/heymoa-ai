@@ -9,7 +9,9 @@ OpenAPI는 스트림 이벤트의 스키마를 표현하지 못해서 schemathes
 from typing import Annotated, Literal
 from uuid import UUID
 
-from pydantic import BaseModel, Field
+from pydantic import Field
+
+from heymoa_ai.presentation.schemas.base import Wire
 
 __all__ = [
     "AnyChatEvent",
@@ -23,13 +25,7 @@ __all__ = [
 ]
 
 
-class _Event(BaseModel):
-    """계약에 없는 필드가 새어나가지 않게 막습니다."""
-
-    model_config = {"extra": "forbid"}
-
-
-class MessageStart(_Event):
+class MessageStart(Wire):
     """응답 스트림의 시작. 스트림당 정확히 1회."""
 
     event: Literal["message_start"] = "message_start"
@@ -37,14 +33,14 @@ class MessageStart(_Event):
     messageId: UUID  # noqa: N815
 
 
-class Token(_Event):
+class Token(Wire):
     """텍스트 조각. 수신 순서대로 이어붙입니다."""
 
     event: Literal["token"] = "token"
     delta: str
 
 
-class ToolCallStart(_Event):
+class ToolCallStart(Wire):
     """외부 도구 호출 시작."""
 
     event: Literal["tool_call_start"] = "tool_call_start"
@@ -53,7 +49,7 @@ class ToolCallStart(_Event):
     summary: str | None = Field(default=None, description="UI 표시용 한 줄")
 
 
-class ToolCallResult(_Event):
+class ToolCallResult(Wire):
     """tool_call_start와 toolCallId로 짝을 이룹니다.
 
     status=error여도 스트림은 계속됩니다. 도구 토큰 만료(401)가 여기로 옵니다.
@@ -66,7 +62,7 @@ class ToolCallResult(_Event):
     url: str | None = Field(default=None, description="생성·수정된 리소스 링크")
 
 
-class MessageEnd(_Event):
+class MessageEnd(Wire):
     """정상 종료. content는 완성된 응답 전문이고 server가 이걸 히스토리로 저장합니다(tee)."""
 
     event: Literal["message_end"] = "message_end"
@@ -74,7 +70,7 @@ class MessageEnd(_Event):
     content: str
 
 
-class ErrorEvent(_Event):
+class ErrorEvent(Wire):
     """복구 불가 오류. 이 뒤로 스트림이 끝나고 message_end는 오지 않습니다.
 
     도구 401은 여기가 아니라 ToolCallResult(status=error)로 갑니다.

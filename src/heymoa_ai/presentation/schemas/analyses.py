@@ -3,9 +3,10 @@
 from typing import Literal
 from urllib.parse import urlparse
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
+from pydantic import Field, field_validator, model_validator
 
 from heymoa_ai.application.dto.analysis import AnalysisJob, JobSegment
+from heymoa_ai.presentation.schemas.base import Wire
 
 __all__ = ["AnalysisAcceptedResponse", "CreateAnalysisRequest", "TranscriptSegmentIn"]
 
@@ -17,11 +18,7 @@ ID_MAX_LENGTH = 32
 """
 
 
-class _Wire(BaseModel):
-    model_config = ConfigDict(extra="forbid")
-
-
-class TranscriptSegmentIn(_Wire):
+class TranscriptSegmentIn(Wire):
     """전사 세그먼트 하나입니다."""
 
     text: str = Field(description="세그먼트 발화 내용. 공백만 있으면 거절합니다")
@@ -45,8 +42,30 @@ class TranscriptSegmentIn(_Wire):
         return self
 
 
-class CreateAnalysisRequest(_Wire):
+class CreateAnalysisRequest(Wire):
     """회의 종료 후 heymoa-server가 보내는 분석 요청입니다."""
+
+    model_config = Wire.model_config | {
+        "json_schema_extra": {
+            "examples": [
+                {
+                    "analysisId": "01JABCDEFGHIJ",
+                    "noteId": "01JKLMNOPQRST",
+                    "callbackUrl": "http://heymoa-server/internal/v1/callbacks/analyses/01JABCDEFGHIJ",
+                    "language": "ko",
+                    "participants": ["민수", "지원"],
+                    "segments": [
+                        {
+                            "text": "배포 스크립트 고치자",
+                            "startMs": 0,
+                            "endMs": 1200,
+                            "speaker": "민수",
+                        }
+                    ],
+                }
+            ]
+        }
+    }
 
     analysisId: str = Field(  # noqa: N815
         min_length=1,
@@ -93,8 +112,12 @@ class CreateAnalysisRequest(_Wire):
         )
 
 
-class AnalysisAcceptedResponse(BaseModel):
+class AnalysisAcceptedResponse(Wire):
     """202 본문입니다. 결과는 여기 담기지 않고 callbackUrl로 갑니다."""
+
+    model_config = Wire.model_config | {
+        "json_schema_extra": {"examples": [{"analysisId": "01JABCDEFGHIJ", "status": "ACCEPTED"}]}
+    }
 
     analysisId: str = Field(description="요청에 담겨 온 잡 id를 그대로 돌려줍니다")  # noqa: N815
     status: Literal["ACCEPTED"] = "ACCEPTED"
