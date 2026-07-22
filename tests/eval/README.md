@@ -31,10 +31,11 @@ uv run pytest -m eval
 | 키 | 검사 |
 |---|---|
 | `action_items` | `present`면 `min_action_lines` 이상, `empty`면 빈 문자열이어야 한다 |
-| `must_mention` | 본론의 핵심어. 하나라도 빠지면 실패 |
+| `must_mention` | 본론의 핵심어. 하나라도 빠지면 실패. `["rollback", "롤백"]`처럼 배열로 쓰면 그중 하나만 있으면 된다 |
 | `must_not_mention` | 잡담 소재. 요약에 올라오면 실패 |
 | `insights_must_mention` | 회의에서 내려진 결정. 인사이트에 없으면 실패 |
 | `unknown_names` | 전사에 없는 이름. 등장하면 환각이다 |
+| `must_not_own` | 이름만 언급되고 회의에는 없던 사람. 할 일의 담당자가 되면 실패 |
 
 케이스를 추가할 땐 **이 규칙들이 실제로 실패할 수 있는** 전사를 쓴다. 짧고 깨끗한 전사는
 무엇을 넣어도 통과해서 아무것도 재지 못한다.

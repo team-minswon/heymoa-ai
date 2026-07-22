@@ -27,6 +27,16 @@ def _lines(field: str) -> list[str]:
     return [line for line in field.splitlines() if line.strip()]
 
 
+def _mentions(text: str, expected: str | list[str]) -> bool:
+    """배열이면 그중 하나만 있으면 됩니다.
+
+    요약은 `rollback`을 `롤백`으로 옮겨 씁니다. 표기를 하나로 못 박으면 뜻이 아니라
+    철자를 검사하게 됩니다.
+    """
+    candidates = [expected] if isinstance(expected, str) else expected
+    return any(word.lower() in text.lower() for word in candidates)
+
+
 async def test_할_일이_없으면_비워둔다(analyze: Analyze, case: Case) -> None:
     """없는 일을 만들면 유저가 하지 않아도 될 일을 하게 됩니다."""
     if case.wants_action_items:
@@ -53,7 +63,7 @@ async def test_본론의_핵심어가_빠지지_않는다(analyze: Analyze, case
     text = _all_text(result)
 
     for word in case.expect["must_mention"]:
-        assert word in text, f"회의의 핵심인데 요약에 없다: {word}"
+        assert _mentions(text, word), f"회의의 핵심인데 요약에 없다: {word}"
 
 
 async def test_잡담을_주제로_올리지_않는다(analyze: Analyze, case: Case) -> None:
@@ -72,7 +82,7 @@ async def test_결정은_인사이트에_남는다(analyze: Analyze, case: Case)
     result = await analyze(case.transcript)
 
     for word in expected:
-        assert word.lower() in result.insights.lower(), f"결정이 인사이트에 없다: {word}"
+        assert _mentions(result.insights, word), f"결정이 인사이트에 없다: {word}"
 
 
 async def test_전사에_없는_사람을_지어내지_않는다(analyze: Analyze, case: Case) -> None:
@@ -82,6 +92,17 @@ async def test_전사에_없는_사람을_지어내지_않는다(analyze: Analyz
 
     for name in case.expect["unknown_names"]:
         assert name not in text, f"전사에 없는 이름이 나왔다: {name}"
+
+
+async def test_언급만_된_사람에게_일을_맡기지_않는다(analyze: Analyze, case: Case) -> None:
+    """전사에 이름이 나왔다고 참석자는 아닙니다. `unknown_names`로는 못 잡는 환각입니다."""
+    outsiders = case.expect.get("must_not_own")
+    if not outsiders:
+        pytest.skip("이 케이스에는 언급만 된 사람이 없다")
+    result = await analyze(case.transcript)
+
+    for name in outsiders:
+        assert name not in result.action_items, f"회의에 없던 사람이 담당자가 됐다: {name}"
 
 
 async def test_목록은_markdown_형식이다(analyze: Analyze, case: Case) -> None:
