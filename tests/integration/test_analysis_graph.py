@@ -3,9 +3,12 @@
 import asyncio
 from typing import Any
 
+import httpx
+import openai
 import pytest
 
 from heymoa_ai.domain.entities.analysis import Transcript, TranscriptSegment
+from heymoa_ai.domain.errors import AnalysisFailedError, AnalysisTimeoutError
 from heymoa_ai.infrastructure.analysis.graph import LangGraphAnalyzer
 
 TRANSCRIPT = Transcript(
@@ -75,7 +78,7 @@ async def test_세_노드가_동시에_돈다() -> None:
 async def test_일시적_실패는_그_항목만_다시_시도한다() -> None:
     model = FakeModel(fail_on="insights")
 
-    with pytest.raises(RateLimitedError):
+    with pytest.raises(AnalysisFailedError):
         await LangGraphAnalyzer(model).analyze(TRANSCRIPT)
 
     assert model.calls.count("insights") == 3, "max_attempts만큼 다시 시도한다"
@@ -91,7 +94,50 @@ async def test_코드_버그는_다시_시도하지_않는다() -> None:
             return await super().ainvoke(prompt)
 
     model = Buggy()
-    with pytest.raises(ValueError, match="코드 버그"):
+    with pytest.raises(AnalysisFailedError, match="코드 버그"):
         await LangGraphAnalyzer(model).analyze(TRANSCRIPT)
 
     assert model.calls.count("insights") == 1
+
+
+async def test_provider_타임아웃은_AnalysisTimeoutError으로_올라온다() -> None:
+    """openai.APITimeoutError는 TimeoutError 하위가 아니다. 놓치면 TIMEOUT 코드가 안 나간다."""
+
+    class TimingOut(FakeModel):
+        async def ainvoke(self, prompt: Any, /, *args: Any, **kwargs: Any) -> Any:
+            raise openai.APITimeoutError(request=httpx.Request("POST", "http://x"))
+
+    with pytest.raises(AnalysisTimeoutError):
+        await LangGraphAnalyzer(TimingOut()).analyze(TRANSCRIPT)
+
+
+async def test_노드_제한_시간도_AnalysisTimeoutError이다() -> None:
+    class TimingOut(FakeModel):
+        async def ainvoke(self, prompt: Any, /, *args: Any, **kwargs: Any) -> Any:
+            raise TimeoutError("180s")
+
+    with pytest.raises(AnalysisTimeoutError):
+        await LangGraphAnalyzer(TimingOut()).analyze(TRANSCRIPT)
+
+
+async def test_원인_체인에_숨은_타임아웃도_잡는다() -> None:
+    """LangChain이 원인을 감싸서 올려보내는 경우가 있다."""
+
+    class Wrapped(FakeModel):
+        async def ainvoke(self, prompt: Any, /, *args: Any, **kwargs: Any) -> Any:
+            try:
+                raise openai.APITimeoutError(request=httpx.Request("POST", "http://x"))
+            except openai.APITimeoutError as exc:
+                raise RuntimeError("호출 실패") from exc
+
+    with pytest.raises(AnalysisTimeoutError):
+        await LangGraphAnalyzer(Wrapped()).analyze(TRANSCRIPT)
+
+
+async def test_타임아웃이_아닌_실패는_AnalysisError다() -> None:
+    model = FakeModel(fail_on="insights")
+
+    with pytest.raises(AnalysisFailedError) as caught:
+        await LangGraphAnalyzer(model).analyze(TRANSCRIPT)
+
+    assert not isinstance(caught.value, AnalysisTimeoutError)

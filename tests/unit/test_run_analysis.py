@@ -5,6 +5,7 @@ import pytest
 from heymoa_ai.application.dto.analysis import AnalysisJob, JobSegment
 from heymoa_ai.application.use_cases.run_analysis import RunAnalysis
 from heymoa_ai.domain.entities.analysis import AnalysisResult, Transcript
+from heymoa_ai.domain.errors import AnalysisTimeoutError
 
 RESULT = AnalysisResult(
     overview="이번 회의는 배포 개선을 다뤘다.",
@@ -98,7 +99,7 @@ async def test_분석이_실패하면_실패를_알리고_저장하지_않는다
 
 async def test_타임아웃은_다른_코드로_알린다() -> None:
     """server가 재시도할 가치가 있는지 판단할 수 있어야 한다."""
-    analyzer = StubAnalyzer(error=TimeoutError("180s"))
+    analyzer = StubAnalyzer(error=AnalysisTimeoutError("180s"))
     store, notifier = StubStore(), StubNotifier()
 
     await RunAnalysis(analyzer, store, notifier)(make_job())

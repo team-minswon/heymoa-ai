@@ -1,6 +1,7 @@
 import asyncio
 
 from heymoa_ai.application.dto.analysis import AnalysisJob
+from heymoa_ai.domain.errors import AnalysisTimeoutError
 from heymoa_ai.domain.ports.analysis import (
     AnalysisNotifier,
     AnalysisResultStore,
@@ -16,9 +17,11 @@ TIMEOUT = "TIMEOUT"
 def _error_code(exc: BaseException) -> str:
     """server가 재시도할 가치가 있는지 판단할 수 있어야 한다.
 
-    `INVALID_TRANSCRIPT`는 여기까지 오지 않는다 — 요청 검증에서 422로 막힌다.
+    provider별 타임아웃 타입을 아는 건 analyzer 구현이다 — 여기까지 올라올 땐
+    이미 `AnalysisTimeoutError`로 감싸여 있다.
+    `INVALID_TRANSCRIPT`는 오지 않는다. 요청 검증에서 422로 막힌다.
     """
-    return TIMEOUT if isinstance(exc, TimeoutError) else LLM_PROVIDER_ERROR
+    return TIMEOUT if isinstance(exc, AnalysisTimeoutError) else LLM_PROVIDER_ERROR
 
 
 class RunAnalysis:

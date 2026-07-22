@@ -1,13 +1,35 @@
 from typing import Any, Protocol, TypedDict
 
+import httpx
+import openai
 from langgraph.graph import END, START, StateGraph
 from langgraph.types import RetryPolicy
 
 from heymoa_ai.domain.entities.analysis import AnalysisResult, Transcript
+from heymoa_ai.domain.errors import AnalysisFailedError, AnalysisTimeoutError
 from heymoa_ai.infrastructure.analysis.sections import SECTIONS, Section
 from heymoa_ai.infrastructure.llm import CachedPrompt
 
 __all__ = ["LangGraphAnalyzer"]
+
+TIMEOUTS = (TimeoutError, openai.APITimeoutError, httpx.TimeoutException)
+"""`openai.APITimeoutError`는 `TimeoutError` 하위가 아니다. 따로 적어야 잡힌다.
+
+`asyncio.TimeoutError`는 3.11부터 `TimeoutError`와 같은 것이라 노드 제한 시간은 첫 항목에 걸린다.
+"""
+
+
+def _is_timeout(exc: BaseException) -> bool:
+    """LangChain이 원인을 감싸서 올려보내는 경우가 있어 체인을 따라간다."""
+    seen: set[int] = set()
+    current: BaseException | None = exc
+    while current is not None and id(current) not in seen:
+        seen.add(id(current))
+        if isinstance(current, TIMEOUTS):
+            return True
+        current = current.__cause__ or current.__context__
+    return False
+
 
 RETRY = RetryPolicy(max_attempts=3, backoff_factor=2.0, jitter=True)
 """LangGraph 기본 정책은 RuntimeError·ValueError를 코드 버그로 보고 재시도하지 않는다."""
@@ -34,7 +56,11 @@ class LangGraphAnalyzer:
         self._graph = self._build()
 
     async def analyze(self, transcript: Transcript) -> AnalysisResult:
-        final = await self._graph.ainvoke({"transcript": transcript.to_markdown()})
+        try:
+            final = await self._graph.ainvoke({"transcript": transcript.to_markdown()})
+        except Exception as exc:
+            failure = AnalysisTimeoutError if _is_timeout(exc) else AnalysisFailedError
+            raise failure(str(exc)) from exc
         return AnalysisResult(
             overview=final.get("overview", ""),
             action_items=final.get("action_items", ""),
