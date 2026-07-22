@@ -3,7 +3,6 @@
 `OPENAI_API_KEY`가 없으면 통째로 건너뜁니다. `-m 'not eval'`이 기본이라 명시해야만 돕니다.
 """
 
-import os
 from collections.abc import Awaitable, Callable, Iterator
 
 import pytest
@@ -18,9 +17,11 @@ Analyze = Callable[[Transcript], Awaitable[AnalysisResult]]
 
 @pytest.fixture(scope="session")
 def analyzer() -> Iterator[LangGraphAnalyzer]:
-    if not os.environ.get("OPENAI_API_KEY"):
+    # 환경변수만 보면 `.env`에만 키를 넣은 사람은 이유도 모른 채 건너뛰게 됩니다.
+    settings = Settings()
+    if not settings.openai_api_key:
         pytest.skip("OPENAI_API_KEY가 없다")
-    yield LangGraphAnalyzer(build_chat_model(Settings()))
+    yield LangGraphAnalyzer(build_chat_model(settings))
 
 
 @pytest.fixture(scope="session")
