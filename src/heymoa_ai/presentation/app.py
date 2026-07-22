@@ -16,6 +16,7 @@ from heymoa_ai.infrastructure.config import Settings
 from heymoa_ai.infrastructure.db import create_engine, create_session_factory
 from heymoa_ai.infrastructure.llm import build_chat_model
 from heymoa_ai.infrastructure.store.analysis_result import PgResultStore
+from heymoa_ai.infrastructure.tracing import build_tracing_callbacks, flush_tracing
 from heymoa_ai.presentation.api import analyses, health
 from heymoa_ai.presentation.di import build_analysis_queue, build_http_client
 from heymoa_ai.presentation.errors import hide_default_422, validation_error_handler
@@ -34,7 +35,10 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
 
     client = build_http_client(settings, app.state.transport_override)
     app.state.http_client = client
-    analyzer = app.state.analyzer_override or LangGraphAnalyzer(build_chat_model(settings))
+    callbacks = build_tracing_callbacks(settings)
+    analyzer = app.state.analyzer_override or LangGraphAnalyzer(
+        build_chat_model(settings), callbacks
+    )
     store = PgResultStore(app.state.session_factory)
     queue = build_analysis_queue(settings, analyzer, client, store)
     app.state.queue = queue
@@ -45,6 +49,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         await queue.stop()
         await client.aclose()
         await engine.dispose()
+        flush_tracing()  # 컨테이너가 내려갈 때 안 보낸 trace가 남습니다.
 
 
 def create_app(settings: Settings | None = None) -> FastAPI:

@@ -67,18 +67,19 @@ curl -X POST localhost:8000/internal/v1/analyses \
 접수와 완료의 시각 차이에서 `elapsed`를 빼면 큐에서 기다린 시간이다.
 레벨은 `LOG_LEVEL`로 바꾼다.
 
-그래프 안에서 무슨 일이 있었는지(노드별 소요·토큰, 상태 전이)는 LangSmith가 본다.
-기본은 꺼져 있고, `.env`에서 켠다.
+그래프 안에서 무슨 일이 있었는지(노드별 소요·토큰, 상태 전이)는 Langfuse가 본다.
+키가 곧 스위치다 — 기본은 꺼져 있고, `.env`에 키를 채우면 켜진다.
 
 ```bash
-LANGSMITH_TRACING=true
-LANGSMITH_API_KEY=lsv2_...
-LANGSMITH_PROJECT=heymoa-ai-local
+LANGFUSE_PUBLIC_KEY=pk-lf-...
+LANGFUSE_SECRET_KEY=sk-lf-...
+LANGFUSE_HOST=https://cloud.langfuse.com
+LANGFUSE_ENVIRONMENT=development
 ```
 
-LangSmith에서 `run_key`로 찾는다 — 로그의 `analysis_id`와 같은 값이다.
+Langfuse에서 `run_key`로 찾는다 — 로그의 `analysis_id`와 같은 값이다.
 `feature`는 `analysis`(분석)와 `chat`(나중에 붙을 채팅 agent)을 가른다.
-**켜면 전사 원문과 요약이 LangSmith로 나간다.** 운영 도입은 그 판단이 끝난 뒤에 한다.
+**켜면 전사 원문과 요약이 Langfuse로 나간다.** 운영 도입은 그 판단이 끝난 뒤에 한다.
 
 ## 테스트
 

@@ -12,11 +12,11 @@
 uv run pytest -m eval
 ```
 
-LangSmith 프로젝트는 실사용과 분리한다. 안 나누면 평가 실행이 실사용 trace에 섞여서
+Langfuse 환경은 실사용과 분리한다. 안 나누면 평가 실행이 실사용 trace에 섞여서
 나중에 못 가른다.
 
 ```bash
-LANGSMITH_PROJECT=heymoa-ai-eval uv run pytest -m eval
+LANGFUSE_ENVIRONMENT=eval uv run pytest -m eval
 ```
 
 ## 골든 데이터셋

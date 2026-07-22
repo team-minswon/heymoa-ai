@@ -40,7 +40,12 @@ RETRY = RetryPolicy(max_attempts=3, backoff_factor=2.0, jitter=True)
 NODE_TIMEOUT = 180.0
 
 FEATURE = "analysis"
-"""LangSmith 프로젝트 하나에 분석과 채팅이 같이 쌓입니다. 이 값으로 갈라 봅니다."""
+"""Langfuse 프로젝트 하나에 분석과 채팅이 같이 쌓입니다. 이 값으로 갈라 봅니다."""
+
+RUN_NAME = "analyze-transcript"
+"""Langfuse 이름 규칙 — 동사가 앞에 오고, 실행마다 바뀌는 값은 넣지 않습니다.
+`analyze-transcript-01JABC`처럼 매번 달라지는 값을 넣으면 이름으로 필터가 안 됩니다.
+그런 값(`run_key` 등)은 `metadata`로 보냅니다."""
 
 
 class ChatModel(Protocol):
@@ -57,13 +62,18 @@ class _State(TypedDict, total=False):
 
 
 class LangGraphAnalyzer:
-    def __init__(self, model: ChatModel) -> None:
+    def __init__(self, model: ChatModel, callbacks: list[Any] | None = None) -> None:
         self._model = model
+        self._callbacks = callbacks or []
         self._graph = self._build()
 
     async def analyze(self, transcript: Transcript, *, run_key: str) -> AnalysisResult:
         """`run_key`는 로그와 trace를 잇는 열쇠입니다. 없으면 trace가 익명 실행 더미가 됩니다."""
-        config = {"metadata": {"feature": FEATURE, "run_key": run_key}}
+        config = {
+            "run_name": RUN_NAME,
+            "metadata": {"feature": FEATURE, "run_key": run_key, "langfuse_tags": [FEATURE]},
+            "callbacks": self._callbacks,
+        }
         try:
             final = await self._graph.ainvoke(
                 {"transcript": transcript.to_markdown()}, config=config

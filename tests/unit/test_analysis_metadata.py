@@ -1,4 +1,4 @@
-"""LangSmith에서 trace를 찾으려면 실행에 도메인 키가 실려야 합니다."""
+"""Langfuse에서 trace를 찾으려면 실행에 도메인 키와 이름 규칙이 실려야 합니다."""
 
 from typing import Any
 
@@ -36,4 +36,9 @@ async def test_실행에_feature와_run_key가_실린다() -> None:
     await analyzer.analyze(TRANSCRIPT, run_key="01JABCDEFGHIJ")
 
     assert spy.config is not None
-    assert spy.config["metadata"] == {"feature": "analysis", "run_key": "01JABCDEFGHIJ"}
+    assert spy.config["run_name"] == "analyze-transcript"
+    assert spy.config["metadata"] == {
+        "feature": "analysis",
+        "run_key": "01JABCDEFGHIJ",
+        "langfuse_tags": ["analysis"],
+    }
