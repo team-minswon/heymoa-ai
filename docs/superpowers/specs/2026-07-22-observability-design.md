@@ -157,6 +157,20 @@ port(`TranscriptAnalyzer`)에 인자를 하나 더하는 것까지가 이 이슈
 품질 평가 자체는 `tests/eval/`의 규칙 기반이 담당한다. Langfuse dataset·evaluator는
 채팅 agent가 생길 때 붙인다 — 규칙으로는 대화 품질을 못 잰다.
 
+### 채팅 agent로 갈 때 — 그대로 안 넘어가는 셋
+
+분업 원칙, 키 규약(`run_name`·`feature`·`run_key`), 키가 곧 스위치, flush, 환경 분리는
+그대로 얹힌다. 안 넘어가는 것만 적는다.
+
+| 무엇 | 왜 안 넘어가나 | 그때 할 일 |
+|---|---|---|
+| `output_schema`로 입력 빼기 | 분석은 전사가 상태에 남아서 뺐다. 채팅은 `messages`가 곧 출력이라 뺄 게 없고, 대신 **매 턴 전체 히스토리가 출력에 실린다** | 히스토리 길이를 보고 판단한다. memory 압축이 붙으면 자연히 줄어든다 |
+| 한 턴 = 한 trace | **도구 승인 `interrupt`가 실행을 끝낸다.** 승인 후 재개는 새 `ainvoke`라 **새 trace**가 된다. 한 턴이 두 trace로 쪼개진다 | `langfuse_session_id = chat_id`로 묶는다. 세션 매핑이 선택이 아니라 필수가 되는 지점이다 |
+| 스트리밍하면 토큰이 사라진다 | OpenAI Chat Completions는 스트리밍일 때 토큰을 기본으로 안 준다. SSE로 흘리는 순간 **토큰 추적이 조용히 죽는다** | `stream_usage=True` — 미리 켜뒀다(`llm.py`) |
+
+그리고 루프는 관측 개수를 늘린다. 분석은 실행당 7개인데 agent 루프는 왕복마다 늘어난다.
+무료 티어 한도가 먼저 걸리면 그때 샘플링을 본다.
+
 ### 마스킹하지 않는다
 
 Langfuse는 `mask_otel_spans`로 내보내기 직전에 가릴 수 있지만 쓰지 않는다.
