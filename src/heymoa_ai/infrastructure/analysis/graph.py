@@ -1,3 +1,4 @@
+import asyncio
 import logging
 from typing import Any, Protocol, TypedDict
 
@@ -44,6 +45,16 @@ RETRY = RetryPolicy(max_attempts=3, backoff_factor=2.0, jitter=True)
 NODE_TIMEOUT = 180.0
 
 EMBED_NODE = "embed-transcript"
+
+EMBED_TIMEOUT = 60.0
+"""**`add_node(timeout=)`을 쓰면 안 됩니다.**
+
+그건 노드 코루틴을 취소하고 `NodeTimeoutError`를 **노드 밖에서** 올려서, 노드 안의
+`try/except`가 볼 자리에 없습니다. 그러면 임베딩 지연 하나가 `AnalysisTimeoutError`가 되고
+`TIMEOUT` callback으로 나가서, **이미 돈을 다 쓴 요약을 버리고 server가 처음부터 재시도합니다.**
+
+여기서 `asyncio.wait_for`로 감싸야 우리가 삼킬 수 있습니다.
+"""
 
 FEATURE = "analysis"
 """Langfuse 프로젝트 하나에 분석과 채팅이 같이 쌓입니다. 이 값으로 갈라 봅니다."""
@@ -144,8 +155,9 @@ class LangGraphAnalyzer:
             # START에서 각각 이어야 동시에 돕니다. 체인으로 이으면 순차가 됩니다.
             graph.add_edge(START, name)
             graph.add_edge(name, END)
-        # 재시도를 안 겁니다 — 어차피 실패를 삼킬 것이라 재시도는 분석 지연만 만듭니다.
-        graph.add_node(EMBED_NODE, self._embed, timeout=NODE_TIMEOUT)
+        # 재시도도 노드 타임아웃도 안 겁니다. 둘 다 실패를 우리 손 밖으로 내보냅니다 —
+        # 재시도는 지연만 만들고, 노드 타임아웃은 예외를 노드 밖에서 올립니다.
+        graph.add_node(EMBED_NODE, self._embed)
         graph.add_edge(START, EMBED_NODE)
         graph.add_edge(EMBED_NODE, END)
         return graph.compile()
@@ -166,7 +178,10 @@ class LangGraphAnalyzer:
         if self._embedder is None or not note_id:
             return {}
         try:
-            await self._embedder.embed(note_id, state.get("segments", ()))
+            # `TimeoutError`도 `Exception`이라 아래에서 같이 삼켜집니다. 이게 요점입니다.
+            await asyncio.wait_for(
+                self._embedder.embed(note_id, state.get("segments", ())), timeout=EMBED_TIMEOUT
+            )
         except Exception:
             logger.exception("전사 임베딩에 실패했습니다. 요약은 계속합니다: note_id=%s", note_id)
         return {}

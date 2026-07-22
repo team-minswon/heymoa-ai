@@ -6,6 +6,7 @@
 임베딩 모델은 가짜입니다. 실제 OpenAI는 안 부릅니다 — 과금됩니다.
 """
 
+import json
 from collections.abc import AsyncIterator, Iterator
 
 import pytest
@@ -148,3 +149,70 @@ async def test_청크_시각과_번호가_그대로_저장된다(
     assert [r[0] for r in rows] == list(range(len(rows)))
     assert rows[0][1] == 0
     assert rows[1][1] > 0
+
+
+async def test_앱이_임베더를_그래프에_실제로_문다(embeddings_db: str) -> None:
+    """**여기가 배선의 나머지 절반입니다.**
+
+    `app.py`에서 `LangGraphAnalyzer(...)`의 `embedder` 인자를 지워도 다른 테스트는 전부
+    초록입니다 — `embedder`가 optional이라 mypy도 못 잡습니다. 그래서 `analyzer_override`를
+    **안 쓰고** 실제 그래프를 태워 행이 쌓이는지 봅니다.
+    """
+    from httpx import ASGITransport, AsyncClient
+    from langchain_core.language_models.fake_chat_models import GenericFakeChatModel
+    from langchain_core.messages import AIMessage
+
+    from heymoa_ai.presentation.app import create_app
+
+    app = create_app(
+        Settings(
+            database_url=embeddings_db,
+            openai_api_key="sk-test",  # type: ignore[arg-type]
+            analysis_workers=1,
+        )
+    )
+    engine = create_async_engine(Settings(database_url=embeddings_db))
+    embeddings = _FakeEmbeddings()
+    app.state.embedder_override = OpenAIEmbedder(
+        embeddings, PgEmbeddingStore(create_session_factory(engine))
+    )
+    # analyzer는 안 갈아끼웁니다. 실제 LangGraphAnalyzer가 돌아야 배선이 검증됩니다.
+    app.state.chat_model_override = GenericFakeChatModel(
+        messages=iter([AIMessage(content="요약입니다")] * 10)
+    )
+
+    callbacks: list[dict[str, object]] = []
+
+    def server(request: object) -> object:
+        import httpx
+
+        callbacks.append(json.loads(request.content))  # type: ignore[attr-defined]
+        return httpx.Response(204)
+
+    import httpx
+
+    app.state.transport_override = httpx.MockTransport(server)  # type: ignore[arg-type]
+
+    async with app.router.lifespan_context(app):
+        async with AsyncClient(transport=ASGITransport(app=app), base_url="http://ai") as client:
+            response = await client.post(
+                "/internal/v1/analyses",
+                json={
+                    "analysisId": "0ANALYSIS0001",
+                    "noteId": NOTE_ID,
+                    "callbackUrl": "http://server/internal/v1/callbacks/analyses/0ANALYSIS0001",
+                    "segments": [
+                        {"text": s.text, "startMs": s.start_ms, "endMs": s.end_ms}
+                        for s in _segments(8)
+                    ],
+                },
+            )
+            assert response.status_code == 202
+        # lifespan 종료가 큐를 비웁니다 (`queue.stop()`이 `join`합니다).
+
+    store = PgEmbeddingStore(create_session_factory(engine))
+    stored = await store.count(NOTE_ID)
+    await engine.dispose()
+
+    assert stored > 1, "앱이 임베더를 그래프에 안 물렸습니다"
+    assert callbacks and callbacks[0]["status"] == "SUCCEEDED"

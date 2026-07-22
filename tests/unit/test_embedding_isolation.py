@@ -5,11 +5,13 @@
 회의 요약이 임베딩 때문에 통째로 날아갑니다.
 """
 
+import asyncio
 from typing import Any
 
 from langchain_core.messages import AIMessage
 
 from heymoa_ai.domain.entities.analysis import Transcript, TranscriptSegment
+from heymoa_ai.infrastructure.analysis import graph as graph_module
 from heymoa_ai.infrastructure.analysis.graph import LangGraphAnalyzer
 
 TRANSCRIPT = Transcript(
@@ -74,5 +76,26 @@ async def test_note_id가_없으면_임베딩을_건너뛴다() -> None:
 async def test_임베더가_없어도_그래프가_돈다() -> None:
     """임베딩을 안 붙인 구성에서도 그래프 모양이 같아야 합니다."""
     result = await LangGraphAnalyzer(_Model()).analyze(TRANSCRIPT, run_key="0ANALYSIS0001")
+
+    assert result.overview == "요약입니다"
+
+
+async def test_임베딩이_느려도_요약은_돌아온다(monkeypatch: Any) -> None:
+    """**`add_node(timeout=)`을 쓰면 여기서 깨집니다.**
+
+    그건 예외를 노드 **밖에서** 올려서 노드 안의 `except`가 못 봅니다. 그러면
+    `AnalysisTimeoutError`가 되어 `TIMEOUT` callback으로 나가고, server는 재시도할
+    가치가 있다고 읽어 **이미 돈을 다 쓴 요약을 버리고 처음부터 다시 돌립니다.**
+    """
+
+    class _Slow:
+        async def embed(self, note_id: str, segments: tuple[TranscriptSegment, ...]) -> int:
+            await asyncio.sleep(5)
+            return 0
+
+    monkeypatch.setattr(graph_module, "EMBED_TIMEOUT", 0.05)
+    analyzer = LangGraphAnalyzer(_Model(), embedder=_Slow())
+
+    result = await analyzer.analyze(TRANSCRIPT, run_key="0ANALYSIS0001", note_id="0NOTE00000001")
 
     assert result.overview == "요약입니다"

@@ -53,4 +53,7 @@ def build_embeddings(settings: Settings) -> OpenAIEmbeddings:
     return OpenAIEmbeddings(
         model=settings.embedding_model,
         api_key=settings.openai_api_key.get_secret_value() or None,  # type: ignore[arg-type]
+        # 안 걸면 기본 재시도까지 얹은 채 무한정 기다립니다. 긴 회의는 배치가 여러 번 나가서
+        # 노드 쪽 상한(EMBED_TIMEOUT)에 먼저 닿고, 그러면 어디서 막혔는지가 안 남습니다.
+        timeout=20,
     )

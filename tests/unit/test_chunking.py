@@ -4,8 +4,6 @@
 여기서 지키는 건 셋입니다 — 크기가 넘지 않는가, 시각을 잃지 않는가, 내용을 잃지 않는가.
 """
 
-import tiktoken
-
 from heymoa_ai.domain.entities.analysis import TranscriptSegment
 from heymoa_ai.infrastructure.analysis.chunking import MAX_TOKENS, chunk_segments, count_tokens
 
@@ -73,9 +71,15 @@ def test_어떤_발화도_잃지_않는다() -> None:
     assert all(f"발화{i}번입니다" in joined for i in range(20))
 
 
-def test_토큰_계산이_실제_인코딩과_같다() -> None:
-    """근사치가 아니라 실제 인코더를 씁니다. 어긋나면 청크가 모델 한계를 넘습니다."""
-    text = "배포 스크립트를 반드시 고쳐야 합니다"
-    encoder = tiktoken.encoding_for_model("text-embedding-3-small")
+def test_토큰을_글자_수로_근사하지_않는다() -> None:
+    """**기댓값을 숫자로 박습니다.**
 
-    assert count_tokens(text) == len(encoder.encode(text))
+    `tiktoken`으로 다시 세면 구현과 같은 계산을 한 번 더 하는 것뿐이라 영원히 초록입니다.
+    실제로 `EMBEDDING_ENCODING`을 `gpt-4`로 바꿔도 안 잡혔습니다 — 둘 다 `cl100k_base`입니다.
+
+    한글은 글자 수보다 토큰이 많습니다. 글자 수 근사로 돌아가면 이 숫자가 어긋납니다.
+    """
+    text = "배포 스크립트를 반드시 고쳐야 합니다"
+
+    assert count_tokens(text) == 24
+    assert count_tokens(text) > len(text), "한글은 1자 ≈ 1.2토큰입니다"
