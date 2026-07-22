@@ -1,5 +1,6 @@
 import asyncio
 import logging
+import time
 
 from heymoa_ai.application.dto.analysis import AnalysisJob
 from heymoa_ai.application.errors import LLM_PROVIDER_ERROR, TIMEOUT
@@ -40,9 +41,11 @@ class RunAnalysis:
     async def __call__(self, job: AnalysisJob) -> None:
         cached = await self._load_cached(job.analysis_id)
         if cached is not None:
+            logger.info("보관된 결과를 다시 보냅니다: analysis_id=%s", job.analysis_id)
             await self._notifier.succeeded(job.callback_url, job.analysis_id, cached)
             return
 
+        started = time.perf_counter()
         try:
             result = await self._analyzer.analyze(job.to_transcript(), run_key=job.analysis_id)
         except asyncio.CancelledError:
@@ -56,6 +59,15 @@ class RunAnalysis:
             return
 
         await self._store(job.analysis_id, result)
+        logger.info(
+            "분석을 마쳤습니다: analysis_id=%s elapsed=%.1fs "
+            "overview=%d action_items=%d insights=%d",
+            job.analysis_id,
+            time.perf_counter() - started,
+            len(result.overview),
+            len(result.action_items),
+            len(result.insights),
+        )
         await self._notifier.succeeded(job.callback_url, job.analysis_id, result)
 
     async def _load_cached(self, analysis_id: str) -> AnalysisResult | None:

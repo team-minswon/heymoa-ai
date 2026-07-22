@@ -1,5 +1,7 @@
 """분석 use case. port가 전부 스텁이라 DB·HTTP·LLM 없이 돕니다."""
 
+import logging
+
 import pytest
 
 from heymoa_ai.application.dto.analysis import AnalysisJob, JobSegment
@@ -166,3 +168,32 @@ async def test_전사는_화자와_함께_markdown으로_넘어간다() -> None:
     await RunAnalysis(analyzer, store, notifier)(make_job())
 
     assert "민수: 배포 스크립트 고치자" in analyzer.calls[0].to_markdown()
+
+
+async def test_완료_로그에_소요_시간과_결과_길이가_남는다(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """소요가 없으면 큐가 밀리는지 분석이 느린지 구분할 수 없습니다."""
+    analyzer, store, notifier = StubAnalyzer(), StubStore(), StubNotifier()
+
+    with caplog.at_level(logging.INFO):
+        await RunAnalysis(analyzer, store, notifier)(make_job())
+
+    done = [r for r in caplog.records if "마쳤습니다" in r.getMessage()]
+    assert len(done) == 1
+    message = done[0].getMessage()
+    assert "01JABCDEFGHIJ" in message
+    assert "elapsed=" in message
+
+
+async def test_보관된_결과를_다시_보낼_때도_로그가_남는다(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """LLM을 왜 안 돌렸는지가 로그에 없으면 분석이 멈춘 것처럼 보입니다."""
+    analyzer, notifier = StubAnalyzer(), StubNotifier()
+    store = StubStore(cached=RESULT)
+
+    with caplog.at_level(logging.INFO):
+        await RunAnalysis(analyzer, store, notifier)(make_job())
+
+    assert any("보관된 결과" in r.getMessage() for r in caplog.records)
