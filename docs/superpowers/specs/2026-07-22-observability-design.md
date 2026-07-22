@@ -44,23 +44,30 @@ agent가 커질 때마다 로그 코드를 심어야 하고 그렇게 심은 텍
 
 ## 1. 로깅 설정
 
-`infrastructure/logging.py`의 `configure_logging(settings)` 하나. `dictConfig` 한 번.
-`create_app()`에서 부른다.
+`create_app()`에서 `logging.basicConfig` 한 줄. 전용 모듈을 만들지 않는다.
+
+```python
+logging.basicConfig(level=settings.log_level, format="%(asctime)s %(levelname)-7s %(name)s  %(message)s")
+```
 
 ```
 2026-07-22 21:40:11 INFO    heymoa_ai.application.use_cases.run_analysis  분석을 마쳤습니다: ...
 ```
 
 형식은 **사람이 읽는 형식**이다. 로그 수집기가 없어서 지금 JSON으로 가면 개발 중 읽기만 나빠진다.
-
-함정 둘을 피한다.
-
-| 함정 | 대응 |
-|---|---|
-| uvicorn이 자기 로거에 핸들러를 직접 붙여 같은 줄이 두 번 찍힌다 | `uvicorn`·`uvicorn.access`의 핸들러를 비우고 `propagate: True`로 root에 넘긴다 |
-| `disable_existing_loggers` 기본값이 `True`라 이미 만들어진 로거가 죽는다 | 명시적으로 `False` |
-
 설정에 `log_level: str = "INFO"`를 추가한다.
+
+`dictConfig`로 가지 않는 이유 — **uvicorn과 충돌하지 않는다는 걸 확인했다.**
+
+| 걱정했던 것 | 실제 (`uvicorn.config.LOGGING_CONFIG`) |
+|---|---|
+| 같은 줄이 두 번 찍힌다 | `uvicorn`·`uvicorn.access`가 `propagate: false`라 root로 안 올라온다 |
+| 기존 로거가 죽는다 | `disable_existing_loggers`가 이미 `False`다 |
+| root 핸들러가 겹친다 | uvicorn은 root를 안 건드린다 (`root` 키 자체가 없다) |
+
+uvicorn 로그와 우리 로그의 포맷이 달라 보이는 건 남지만 그건 미용이다. 통일하려면
+`dictConfig`로 uvicorn 로거를 덮어야 하는데, 이슈가 요구한 것(레벨 조절·우리 포맷)은
+한 줄로 이미 충족된다.
 
 ## 2. 로그 지점
 
@@ -69,13 +76,13 @@ agent가 커질 때마다 로그 코드를 심어야 하고 그렇게 심은 텍
 | 어디 | 무엇 | 레벨 |
 |---|---|---|
 | 라우터 | 접수 — `analysis_id`, 세그먼트 수 | INFO |
-| `RunAnalysis` 진입 | 분석 시작 | INFO |
 | `RunAnalysis` 종료 | 소요 시간(초), 결과 3종의 문자 수 | INFO |
 | `RunAnalysis` 캐시 적중 | 재분석을 건너뜀 | INFO |
 
-접수와 시작을 따로 남기는 이유는 **그 사이가 큐 대기 시간**이기 때문이다. 한 줄로 합치면
-큐가 밀리는지 분석이 느린지 구분이 안 된다. 소요는 `time.perf_counter()`로 `RunAnalysis`
-안에서 잰다. 기존 실패 로그 4곳은 그대로 둔다.
+소요는 `time.perf_counter()`로 `RunAnalysis` 안에서 잰다. 기존 실패 로그 4곳은 그대로 둔다.
+
+**시작 로그는 남기지 않는다.** 큐 대기 시간을 보려던 것인데 뺄셈으로 나온다 —
+접수와 완료의 시각 차이에서 완료 로그의 분석 소요를 빼면 대기 시간이다.
 
 ## 3. LangSmith
 
@@ -98,14 +105,23 @@ LANGSMITH_PROJECT=heymoa-ai-local
 그 값으로 찾을 수 있다. 없으면 trace 목록이 익명 실행 더미가 된다.
 
 ```python
-# infrastructure/tracing.py
-def run_config(*, feature: str, key: str) -> RunnableConfig:
-    return {"metadata": {"feature": feature, "run_key": key}}
+# LangGraphAnalyzer.analyze 안에서
+config = {"metadata": {"feature": "analysis", "run_key": analysis_id}}
+await graph.ainvoke(state, config=config)
 ```
 
-부르는 곳은 `LangGraphAnalyzer.analyze`이고, 만든 config를 `graph.ainvoke(state, config=...)`에
-넘긴다. 분석은 `feature="analysis", key=analysis_id`, 채팅은 `feature="chat", key=chat_id`다.
-**로그의 키로 trace를 찾는 동선이 양쪽 다 같아진다.**
+**헬퍼 함수로 빼지 않는다.** 지금 부르는 곳이 하나뿐이라 구현 하나짜리 추상이 된다.
+채팅이 생겨서 실제로 같은 걸 두 번 쓰게 되면 그때 뽑는다.
+
+대신 **키 이름을 규약으로 못박는다.** 공유해야 하는 건 코드가 아니라 이름이다.
+
+| 키 | 분석 | 채팅 |
+|---|---|---|
+| `feature` | `"analysis"` | `"chat"` |
+| `run_key` | `analysis_id` | `chat_id` |
+
+이러면 LangSmith 프로젝트 하나에서 둘을 갈라 보고, **로그의 키로 trace를 찾는 동선이
+양쪽 다 같아진다.**
 
 `analyze`가 `analysis_id`를 받으려면 시그니처가 바뀐다. 지금은 `Transcript`만 받는다 —
 port(`TranscriptAnalyzer`)에 인자를 하나 더하는 것까지가 이 이슈 범위다.
@@ -127,9 +143,8 @@ LangSmith에 어떻게 싣는지는 **그때 context7으로 확인한다** — �
 | 무엇 | 어떻게 | 계층 |
 |---|---|---|
 | 레벨이 설정대로 먹는가 | `caplog` | unit |
-| uvicorn 로그가 두 번 안 찍히는가 | 핸들러 구성 검증 | unit |
-| 성공 경로 로그가 남는가 | `caplog` | e2e |
-| metadata에 도메인 키가 실리는가 | 가짜 모델로 config 확인 | integration |
+| 완료 로그에 소요 시간이 남는가 | `caplog` | unit |
+| metadata에 `feature`·`run_key`가 실리는가 | 가짜 모델로 config 확인 | integration |
 
 LangSmith에 실제로 나가는지는 테스트하지 않는다. 네트워크와 과금이 걸리고,
 껐을 때 안 나가는 것은 SDK 책임이다.
@@ -143,10 +158,13 @@ LangSmith에 실제로 나가는지는 테스트하지 않는다. 네트워크�
 | OpenTelemetry · 메트릭 | 수집기도 대시보드도 없다. 아무 데도 안 보내는 계측만 남는다 | 배포 후 실제 부하를 보게 될 때 |
 | 토큰 비용 집계 | LangSmith가 이미 보여준다 | 써보고 부족하면 |
 | LangSmith dataset·evaluator | 지금 평가 대상은 markdown 3종이고 규칙으로 잡힌다 | 채팅 agent가 생길 때 |
+| 전용 로깅 모듈 · `dictConfig` | uvicorn과 충돌하지 않는 걸 확인했다. `basicConfig` 한 줄로 끝난다 | uvicorn 로그까지 포맷을 통일해야 할 때 |
+| `run_config()` 헬퍼 | 호출자가 하나다. 구현 하나짜리 추상 | 채팅이 같은 dict를 두 번째로 쓸 때 |
+| 분석 시작 로그 | 접수·완료 시각과 분석 소요에서 큐 대기가 뺄셈으로 나온다 | 큐가 실제로 밀려서 대기 시간을 직접 봐야 할 때 |
 
 ## 성공 기준
 
-- [ ] 분석 하나가 접수·시작·완료(또는 실패)될 때 로그가 남고 `analysis_id`로 이어진다
-- [ ] 큐 대기 시간과 분석 소요 시간이 구분돼 보인다
-- [ ] 로그 레벨을 설정으로 바꿀 수 있고, 같은 줄이 두 번 찍히지 않는다
+- [ ] 분석 하나가 접수·완료(또는 실패)될 때 로그가 남고 `analysis_id`로 이어진다
+- [ ] 완료 로그의 분석 소요로 큐 대기 시간을 계산할 수 있다
+- [ ] 로그 레벨을 설정으로 바꿀 수 있다
 - [ ] `LANGSMITH_TRACING`을 켜면 노드별 소요·토큰이 보이고 `run_key`로 찾을 수 있다. 끄면 아무것도 안 나간다
