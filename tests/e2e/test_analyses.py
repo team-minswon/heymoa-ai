@@ -7,14 +7,14 @@ import httpx
 import pytest
 from fastapi.testclient import TestClient
 
-from heymoa_ai.domain.entities.analysis import ActionItem, AnalysisResult, Insight
+from heymoa_ai.domain.entities.analysis import AnalysisResult
 from heymoa_ai.infrastructure.config import Settings
 from heymoa_ai.presentation.app import create_app
 
 RESULT = AnalysisResult(
     overview="이번 회의는 배포 개선을 다뤘다.",
-    action_items=(ActionItem(content="배포 스크립트 수정", assignee="민수"),),
-    insights=(Insight(content="배포가 수동이다"),),
+    action_items="- 민수: 배포 스크립트 수정",
+    insights="- 배포가 수동이다",
 )
 
 PAYLOAD = {

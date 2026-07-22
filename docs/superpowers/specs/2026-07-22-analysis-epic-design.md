@@ -11,13 +11,10 @@
 > 이 설계도 한 번 낡은 브랜치의 스키마를 보고 쓰였다가 고쳤다 —
 > `git -C ../docs show origin/main:contracts/heymoa-ai.openapi.yml`
 
-**계약의 결과 3종은 markdown 문자열이다.** 오브젝트 배열이 아니다(`840acee`에서 바뀌었다).
-server는 파싱 없이 그대로 저장하고 web이 markdown으로 렌더한다.
-
-**하지만 우리 안에서는 구조를 갖는다.** LLM에게는 structured output으로 받고,
-callback을 보낼 때 markdown으로 렌더한다. 형식 규칙을 프롬프트가 아니라 스키마가 갖게 되어
-품질이 안정되고, 항목 단위로 평가할 수 있다 — markdown 덩어리 하나로는
-"할 일이 몇 개 나왔나"를 셀 수 없다. 렌더링은 `infrastructure/heymoa_server/schemas.py`가 한다.
+**결과 3종은 전부 markdown 문자열이다.** 오브젝트 배열이 아니다(`840acee`에서 바뀌었다).
+server는 파싱 없이 그대로 저장하고 web이 markdown으로 렌더한다. 그래서 우리도 structured
+output을 쓰지 않는다 — 모델이 뱉은 markdown이 그대로 payload가 된다.
+형식 규칙은 프롬프트가 갖는다.
 
 ## 1. 실행 구조 — 큐를 port 뒤에 둔다
 
@@ -71,9 +68,7 @@ application/dto/          AnalysisJob                queue payload. snake_case, 
 domain/entities/          Transcript, AnalysisResult 순수 dataclass. 외부 의존 0
 ```
 
-`AnalysisResult`는 `overview: str`과 `action_items: tuple[ActionItem, ...]`,
-`insights: tuple[Insight, ...]`를 갖는다. 개요만 산문이라 구조가 없다.
-계약이 요구하는 빈 문자열은 렌더링 시점에 만들어진다.
+`AnalysisResult`는 필드 셋이 전부 `str`이다. 없으면 빈 문자열이지 빈 배열이 아니다.
 
 **domain만 dataclass, application DTO는 pydantic.** queue payload는 직렬화가 요구사항이다.
 dataclass로 시작하면 워커 전환 때 직렬화 코드를 새로 짜게 된다. pydantic은 프레임워크가 아니라
@@ -223,7 +218,5 @@ PR 안의 커밋으로 간다.
 - **별도 워커(arq/celery)를 지금 도입** — server가 이미 재시도·워치독을 소유한다. 기능 중복
 - **항목 셋을 한 번에 뽑기** — 입력 토큰은 1배지만 프롬프트가 커져 품질이 흔들리고,
   항목별 평가와 부분 재시도가 불가능해진다. prompt caching이 토큰 3배 문제를 대부분 지운다
-- **결과를 markdown 문자열로만 다루기** — 계약과 모양은 같지만 항목 수를 셀 수 없어
-  평가를 붙일 수 없고, 저장해둔 결과를 다시 쓸 때도 파싱이 필요해진다
 - **분석에도 checkpointer** — 저장할 상태가 없다
 - **`TextGenerator` 저수준 port** — application이 프롬프트를 알게 된다

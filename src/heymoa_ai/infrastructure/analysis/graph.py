@@ -20,14 +20,12 @@ class ChatModel(Protocol):
 
     async def ainvoke(self, input: Any, /, *args: Any, **kwargs: Any) -> Any: ...
 
-    def with_structured_output(self, schema: Any, /, *args: Any, **kwargs: Any) -> Any: ...
-
 
 class _State(TypedDict, total=False):
     transcript: str
     overview: str
-    action_items: Any
-    insights: Any
+    action_items: str
+    insights: str
 
 
 class LangGraphAnalyzer:
@@ -39,8 +37,8 @@ class LangGraphAnalyzer:
         final = await self._graph.ainvoke({"transcript": transcript.to_markdown()})
         return AnalysisResult(
             overview=final.get("overview", ""),
-            action_items=final.get("action_items", ()),
-            insights=final.get("insights", ()),
+            action_items=final.get("action_items", ""),
+            insights=final.get("insights", ""),
         )
 
     def _build(self) -> Any:
@@ -55,18 +53,12 @@ class LangGraphAnalyzer:
         return graph.compile()
 
     def _make_node(self, section: Section) -> Any:
-        async def node(state: _State) -> dict[str, Any]:
+        async def node(state: _State) -> dict[str, str]:
             prompt = CachedPrompt(
                 prefix=state["transcript"], instruction=section.instruction
             ).render()
-
-            if section.schema is None:
-                message = await self._model.ainvoke(prompt)
-                return {section.key: str(message.content).strip()}
-
-            structured = self._model.with_structured_output(section.schema)
-            output = await structured.ainvoke(prompt)
-            return {section.key: section.to_domain(output)}
+            message = await self._model.ainvoke(prompt)
+            return {section.key: str(message.content).strip()}
 
         node.__name__ = section.key
         return node

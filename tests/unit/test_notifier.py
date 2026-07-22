@@ -5,14 +5,14 @@ import json
 import httpx
 import pytest
 
-from heymoa_ai.domain.entities.analysis import ActionItem, AnalysisResult, Insight
+from heymoa_ai.domain.entities.analysis import AnalysisResult
 from heymoa_ai.infrastructure.heymoa_server.notifier import HttpNotifier
 
 URL = "http://server/internal/v1/callbacks/analyses/01JABCDEFGHIJ"
 RESULT = AnalysisResult(
     overview="이번 회의는 배포 개선을 다뤘다.",
-    action_items=(ActionItem(content="배포 스크립트 수정", assignee="민수"),),
-    insights=(Insight(content="배포가 수동이다"),),
+    action_items="- 민수: 배포 스크립트 수정",
+    insights="- 배포가 수동이다",
 )
 
 
@@ -26,8 +26,7 @@ def capture() -> tuple[httpx.AsyncClient, list[httpx.Request]]:
     return httpx.AsyncClient(transport=httpx.MockTransport(handler)), seen
 
 
-async def test_구조가_markdown_문자열로_렌더돼서_나간다() -> None:
-    """계약이 셋 다 문자열로 정했다. 구조는 우리 안에서만 산다."""
+async def test_결과_셋이_그대로_실려_나간다() -> None:
     client, seen = capture()
     async with client:
         await HttpNotifier(client).succeeded(URL, "01JABCDEFGHIJ", RESULT)
@@ -42,11 +41,8 @@ async def test_구조가_markdown_문자열로_렌더돼서_나간다() -> None:
     }
 
 
-async def test_담당자가_없으면_이름을_붙이지_않는다() -> None:
-    result = AnalysisResult(
-        overview="",
-        action_items=(ActionItem(content="문서 갱신"), ActionItem(content="배포", assignee="민수")),
-    )
+async def test_여러_줄_markdown이_그대로_간다() -> None:
+    result = AnalysisResult(overview="", action_items="- 문서 갱신\n- 민수: 배포")
     client, seen = capture()
     async with client:
         await HttpNotifier(client).succeeded(URL, "01JABCDEFGHIJ", result)

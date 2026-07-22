@@ -1,28 +1,15 @@
 """우리가 heymoa-server로 보내는 wire 포맷.
 
 infrastructure는 presentation을 import할 수 없어서 여기 있다.
-구조를 markdown으로 바꾸는 것도 여기서 한다.
 """
 
-from collections.abc import Iterable
 from typing import Literal
 
 from pydantic import BaseModel
 
-from heymoa_ai.domain.entities.analysis import ActionItem, AnalysisResult, Insight
+from heymoa_ai.domain.entities.analysis import AnalysisResult
 
 __all__ = ["AnalysisError", "FailedCallback", "SucceededCallback"]
-
-
-def _render_action_items(items: Iterable[ActionItem]) -> str:
-    return "\n".join(
-        f"- {item.assignee}: {item.content}" if item.assignee else f"- {item.content}"
-        for item in items
-    )
-
-
-def _render_insights(items: Iterable[Insight]) -> str:
-    return "\n".join(f"- {item.content}" for item in items)
 
 
 class SucceededCallback(BaseModel):
@@ -37,8 +24,8 @@ class SucceededCallback(BaseModel):
         return cls(
             analysisId=analysis_id,
             overview=result.overview,
-            actionItems=_render_action_items(result.action_items),
-            insights=_render_insights(result.insights),
+            actionItems=result.action_items,
+            insights=result.insights,
         )
 
 
