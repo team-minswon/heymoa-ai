@@ -115,19 +115,24 @@ def test_연동_안_된_provider의_도구는_안_보인다() -> None:
 
 
 def test_연동된_provider의_도구는_보인다() -> None:
-    seen: list[str] = []
+    """**반환 목록을 봐야 합니다.** `build`가 불렸는지만 보면, 전부 만든 뒤 버리는 구현에서도
+    초록입니다 — 그러면 연동된 도구가 영영 안 보이는데 아무도 모릅니다."""
 
-    def build(deps: ChatDeps) -> Any:
-        seen.append("linear")
-        return object()
+    class _Fake:
+        name = "linear.search"
 
-    linear = ToolSpec(name="linear.search", kind="read", credential="linear", build=build)
+    linear = ToolSpec(
+        name="linear.search",
+        kind="read",
+        credential="linear",
+        build=lambda deps: _Fake(),  # type: ignore[arg-type,return-value]
+    )
 
     with pytest.MonkeyPatch.context() as patch:
         patch.setattr("heymoa_ai.infrastructure.chat.tools.registry.TOOLS", (*TOOLS, linear))
-        tools_for(_deps(), {"linear": "token"})
+        names = {t.name for t in tools_for(_deps(), {"linear": "token"})}
 
-    assert seen == ["linear"]
+    assert "linear.search" in names
 
 
 def test_note_profile은_도구를_안_쓴다() -> None:

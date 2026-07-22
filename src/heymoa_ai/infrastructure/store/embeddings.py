@@ -84,8 +84,8 @@ class PgEmbeddingStore:
         """**`note_ids` 안에서만 찾습니다.** 이게 워크스페이스 경계입니다.
 
         `transcript_embeddings`에 `workspace_id` 컬럼이 없어서(APP-78 결정) 호출자가
-        그 워크스페이스의 노트 목록을 받아 넘깁니다. 빈 목록이면 DB를 아예 안 칩니다 —
-        `IN ()`은 SQL 문법 오류입니다.
+        그 워크스페이스의 노트 목록을 받아 넘깁니다. 빈 목록이면 왕복 하나를 아낍니다 —
+        SQLAlchemy가 `IN (NULL) AND (1 != 1)`로 컴파일해서 터지지는 않고 0행이 나옵니다.
 
         코사인 거리로 정렬합니다. `0003`의 HNSW 인덱스가 `vector_cosine_ops`입니다 —
         다른 연산자를 쓰면 인덱스를 안 타고 순차 스캔으로 떨어집니다.

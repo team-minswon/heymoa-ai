@@ -34,13 +34,18 @@ def build_notes_list(deps: ChatDeps) -> BaseTool:
 
 def build_notes_read(deps: ChatDeps) -> BaseTool:
     @tool("notes.read")
-    async def notes_read(note_id: str) -> str:
+    async def notes_read(note_id: str, runtime: ToolRuntime[ChatContext]) -> str:
         """노트 하나의 전사와 요약을 통째로 읽습니다.
 
         `note_id`는 `notes.list`나 `transcripts.search` 결과에서 고릅니다.
         """
-        # ponytail: 워크스페이스 경계를 server의 404에 기댑니다. 우리가 막으려면
-        # 목록을 한 번 더 받아야 하는데 왕복이 두 배가 됩니다
+        # **우리가 경계를 겁니다.** 계약의 `getInternalNoteContext`는 파라미터가
+        # `noteId`와 내부 토큰 둘뿐이라 **server는 호출자 워크스페이스를 모릅니다** —
+        # 404를 낼 수가 없습니다. 여기서 안 막으면 유저가 메시지에 남의 노트 id를 적는
+        # 것만으로 그 회의 전사가 통째로 프롬프트에 실립니다.
+        allowed = await deps.context_client.workspace_notes(runtime.context.turn.workspace_id)
+        if note_id not in {n.noteId for n in allowed}:
+            return "그 노트는 이 워크스페이스에 없습니다."
         note = await deps.context_client.note_context(note_id)
         transcript = "\n".join(line.text for line in note.transcript) or "(전사가 아직 없습니다)"
         summary = (

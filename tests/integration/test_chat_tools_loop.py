@@ -301,3 +301,67 @@ async def test_노트가_없는_워크스페이스도_안_터진다(seeded: str)
 
     assert events[-1]["event"] == "message_end"
     assert "노트가 없습니다" in "".join(str(m.content) for m in model.prompts[1])
+
+
+def _reading_model(note_id: str) -> ScriptedChatModel:
+    return ScriptedChatModel(
+        replies=[
+            AIMessage(
+                content="",
+                tool_calls=[ToolCall(name="notes.read", args={"note_id": note_id}, id="c1")],
+            ),
+            AIMessage(content="확인했습니다"),
+        ],
+        prompts=[],
+    )
+
+
+async def test_남의_워크스페이스_노트는_못_읽는다(seeded: str) -> None:
+    """**계약상 server가 이걸 막을 수 없습니다.**
+
+    `getInternalNoteContext`의 파라미터는 `noteId`와 내부 토큰 둘뿐이라 server는 호출자
+    워크스페이스를 모릅니다 — 404를 낼 수가 없습니다. 여기서 안 막으면 유저가 메시지에
+    남의 노트 id를 적는 것만으로 그 회의 전사가 통째로 프롬프트에 실립니다.
+    """
+    server = _Server(note_ids=[OUR_NOTE])
+    model = _reading_model(OTHER_NOTE)
+    app = _app(seeded, server, model)
+
+    async with app.router.lifespan_context(app):
+        await _send(app, f"{OTHER_NOTE} 이 회의 요약해 주세요")
+
+    tool_output = "".join(str(m.content) for m in model.prompts[1])
+    assert OTHER_TEXT not in tool_output, "남의 워크스페이스 노트를 읽었습니다"
+    assert "이 워크스페이스에 없습니다" in tool_output
+
+
+async def test_note_profile은_도구를_불러도_실행되지_않는다(seeded: str) -> None:
+    """**바인딩과 실행이 같은 집합을 봐야 합니다.**
+
+    `ToolNode`에 도구를 통째로 달아두면 `bind_tools`를 안 한 profile에서도 모델이
+    이름을 지어내 부르면 실행됩니다. APP-79에서 `kind="write"`가 들어오면 이 경로가
+    그대로 승인 게이트 우회로가 됩니다.
+    """
+    server = _Server()
+    model = _reading_model(OUR_NOTE)
+    app = _app(seeded, server, model)
+
+    async with httpx.AsyncClient(transport=ASGITransport(app=app), base_url="http://ai") as client:
+        async with app.router.lifespan_context(app):
+            async with client.stream(
+                "POST",
+                f"/internal/v1/agent-chats/{CHAT_ID}/messages",
+                json={
+                    "message": "이 노트 읽어 주세요",
+                    "scope": "note",
+                    "noteId": OUR_NOTE,
+                    "workspaceId": WORKSPACE_ID,
+                },
+            ) as response:
+                assert response.status_code == 200
+                async for _ in response.aiter_lines():
+                    pass
+
+    assert model.bound == [], "note profile인데 도구가 바인딩됐습니다"
+    tool_output = "".join(str(m.content) for m in model.prompts[1])
+    assert "not a valid tool" in tool_output.lower(), "안 붙인 도구가 실행됐습니다"
