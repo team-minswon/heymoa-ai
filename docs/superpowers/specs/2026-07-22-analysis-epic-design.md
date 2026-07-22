@@ -86,12 +86,16 @@ import할 수 없다.
 
 ## 3. port 4개
 
-| port | 시그니처 | 구현 |
-|---|---|---|
-| `AnalysisQueue` | `enqueue(job)` | `InProcessQueue` |
-| `TranscriptAnalyzer` | `analyze(Transcript) -> AnalysisResult` | `LangGraphAnalyzer` |
-| `AnalysisResultStore` | `get(id)` / `save(id, result)` | `PgResultStore` |
-| `AnalysisNotifier` | `send(callback)` | `HttpNotifier` |
+| port | 어디 | 시그니처 | 구현 |
+|---|---|---|---|
+| `AnalysisQueue` | `application/ports/` | `enqueue(job)` | `InProcessQueue` |
+| `TranscriptAnalyzer` | `domain/ports/` | `analyze(Transcript) -> AnalysisResult` | `LangGraphAnalyzer` |
+| `AnalysisResultStore` | `domain/ports/` | `get(id)` / `save(id, result)` | `PgResultStore` |
+| `AnalysisNotifier` | `domain/ports/` | `succeeded(...)` / `failed(...)` | `HttpNotifier` |
+
+**`AnalysisQueue`만 `application/ports/`에 있다.** `AnalysisJob`(application DTO)을 받으므로
+domain에 두면 domain이 application을 import하게 되어 의존 방향이 뒤집힌다.
+나머지 셋은 domain 엔티티와 원시 타입만 다뤄서 domain에 남는다.
 
 ```python
 class RunAnalysis:
