@@ -62,7 +62,9 @@ uv run pytest              # 전체   (eval 제외. 돌리려면 uv run pytest -
 | 나중에 도입할 것과 트리거 | [`docs/roadmap.md`](docs/roadmap.md) |
 | 왜 이렇게 결정했나 | [`docs/decisions/`](docs/decisions/) |
 | 레포 지식 구조·하네스 버전 관리 | [지식 구조 재설계](docs/superpowers/specs/2026-07-22-repo-knowledge-structure-design.md) |
-| 서비스 설계 산출물 (architecture·ERD·sequence) | [`docs/design/`](docs/design/) |
+| 시스템 구도·레이어·모듈 배치 | [`docs/design/architecture.md`](docs/design/architecture.md) |
+| 분석 흐름 (class·sequence) | [`docs/design/analysis-sequence.md`](docs/design/analysis-sequence.md) |
+| 테이블과 마이그레이션 | [`docs/design/erd.md`](docs/design/erd.md) |
 | LangGraph 상태·평가·토큰 비용 | [`docs/llmops/`](docs/llmops/) |
 | 하네스 현재 버전 | [`harness/v001-2026-07-22/`](harness/v001-2026-07-22/README.md) |
 

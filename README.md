@@ -9,6 +9,7 @@ heymoa의 AI 서비스. FastAPI + LangGraph, **내부 전용** — heymoa-server
 |---|---|
 | 규약·명령어 | [CLAUDE.md](CLAUDE.md) |
 | 우리가 구현할 계약 | [../docs/contracts/](../docs/contracts/README.md) |
+| 구조·흐름·ERD | [docs/design/](docs/design/architecture.md) |
 | 나중에 도입할 것 | [docs/roadmap.md](docs/roadmap.md) |
 | 결정 이력 | [docs/decisions/](docs/decisions/) |
 | 개발 하네스 | [harness/v001-2026-07-22/](harness/v001-2026-07-22/README.md) |
