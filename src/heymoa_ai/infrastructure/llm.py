@@ -1,10 +1,10 @@
 from dataclasses import dataclass
 
-from langchain_openai import ChatOpenAI
+from langchain_openai import ChatOpenAI, OpenAIEmbeddings
 
 from heymoa_ai.infrastructure.config import Settings
 
-__all__ = ["CachedPrompt", "build_chat_model"]
+__all__ = ["CachedPrompt", "build_chat_model", "build_embeddings"]
 
 VLLM_DUMMY_KEY = "EMPTY"
 """vLLM은 키를 보지 않지만 OpenAI 클라이언트는 비어 있으면 생성 자체를 거절합니다.
@@ -41,4 +41,16 @@ def build_chat_model(settings: Settings) -> ChatOpenAI:
         # 토큰 사용량을 기본으로 안 주고, 그러면 관측 도구에서 토큰이 조용히 사라집니다.
         stream_usage=True,
         timeout=120,
+    )
+
+
+def build_embeddings(settings: Settings) -> OpenAIEmbeddings:
+    """전사 임베딩 클라이언트입니다.
+
+    `base_url`을 안 넘깁니다 — vLLM은 임베딩 엔드포인트를 안 주는 구성이 흔한데,
+    그럴 때 채팅 주소로 붙으면 404가 나고 그게 임베딩 실패로 조용히 삼켜집니다.
+    """
+    return OpenAIEmbeddings(
+        model=settings.embedding_model,
+        api_key=settings.openai_api_key.get_secret_value() or None,  # type: ignore[arg-type]
     )

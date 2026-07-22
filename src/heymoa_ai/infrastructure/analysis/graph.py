@@ -1,3 +1,4 @@
+import logging
 from typing import Any, Protocol, TypedDict
 
 import httpx
@@ -6,12 +7,15 @@ from langgraph.errors import NodeTimeoutError
 from langgraph.graph import END, START, StateGraph
 from langgraph.types import RetryPolicy
 
-from heymoa_ai.domain.entities.analysis import AnalysisResult, Transcript
+from heymoa_ai.domain.entities.analysis import AnalysisResult, Transcript, TranscriptSegment
 from heymoa_ai.domain.errors import AnalysisFailedError, AnalysisTimeoutError
+from heymoa_ai.infrastructure.analysis.embedding import TranscriptEmbedder
 from heymoa_ai.infrastructure.analysis.sections import SECTIONS, Section
 from heymoa_ai.infrastructure.llm import CachedPrompt
 
 __all__ = ["LangGraphAnalyzer"]
+
+logger = logging.getLogger(__name__)
 
 TIMEOUTS = (TimeoutError, NodeTimeoutError, openai.APITimeoutError, httpx.TimeoutException)
 """셋 다 `TimeoutError` 하위가 아니라서 하나씩 적어야 합니다.
@@ -39,6 +43,8 @@ RETRY = RetryPolicy(max_attempts=3, backoff_factor=2.0, jitter=True)
 
 NODE_TIMEOUT = 180.0
 
+EMBED_NODE = "embed-transcript"
+
 FEATURE = "analysis"
 """Langfuse 프로젝트 하나에 분석과 채팅이 같이 쌓입니다. 이 값으로 갈라 봅니다."""
 
@@ -56,6 +62,21 @@ class ChatModel(Protocol):
 
 class _State(TypedDict, total=False):
     transcript: str
+    """요약 노드 셋이 쓰는 markdown입니다.
+
+    아래 `segments`와 같은 내용을 두 모양으로 담습니다.
+
+    ponytail: 그래서 trace 입력이 두 배입니다. 요약 노드가 `segments`에서 직접 렌더하게
+    바꾸면 사라지는데, 그건 요약 노드 셋을 다 건드리는 일이라 여기서는 안 합니다
+    """
+
+    segments: tuple[TranscriptSegment, ...]
+    """임베딩 노드가 씁니다. 시각이 필요해서 markdown으로는 안 됩니다."""
+
+    note_id: str
+    """임베딩의 멱등 키입니다. **`run_key`(=`analysis_id`)가 아닙니다** —
+    재분석하면 `analysis_id`는 바뀌고 `note_id`는 그대로라, `run_key`로 지우면 행이 쌓입니다."""
+
     overview: str
     action_items: str
     insights: str
@@ -75,12 +96,20 @@ class _Output(TypedDict, total=False):
 
 
 class LangGraphAnalyzer:
-    def __init__(self, model: ChatModel, callbacks: list[Any] | None = None) -> None:
+    def __init__(
+        self,
+        model: ChatModel,
+        callbacks: list[Any] | None = None,
+        embedder: TranscriptEmbedder | None = None,
+    ) -> None:
         self._model = model
         self._callbacks = callbacks or []
+        self._embedder = embedder
         self._graph = self._build()
 
-    async def analyze(self, transcript: Transcript, *, run_key: str) -> AnalysisResult:
+    async def analyze(
+        self, transcript: Transcript, *, run_key: str, note_id: str = ""
+    ) -> AnalysisResult:
         """`run_key`는 로그와 trace를 잇는 열쇠입니다. 없으면 trace가 익명 실행 더미가 됩니다."""
         config = {
             "run_name": RUN_NAME,
@@ -89,7 +118,12 @@ class LangGraphAnalyzer:
         }
         try:
             final = await self._graph.ainvoke(
-                {"transcript": transcript.to_markdown()}, config=config
+                {
+                    "transcript": transcript.to_markdown(),
+                    "segments": transcript.segments,
+                    "note_id": note_id,
+                },
+                config=config,
             )
         except Exception as exc:
             failure = AnalysisTimeoutError if _is_timeout(exc) else AnalysisFailedError
@@ -110,7 +144,32 @@ class LangGraphAnalyzer:
             # START에서 각각 이어야 동시에 돕니다. 체인으로 이으면 순차가 됩니다.
             graph.add_edge(START, name)
             graph.add_edge(name, END)
+        # 재시도를 안 겁니다 — 어차피 실패를 삼킬 것이라 재시도는 분석 지연만 만듭니다.
+        graph.add_node(EMBED_NODE, self._embed, timeout=NODE_TIMEOUT)
+        graph.add_edge(START, EMBED_NODE)
+        graph.add_edge(EMBED_NODE, END)
         return graph.compile()
+
+    async def _embed(self, state: _State) -> dict[str, str]:
+        """**실패를 여기서 삼킵니다.**
+
+        요약이 본체고 임베딩은 부산물인데, 예외를 올리면 그래프 전체가 터지고
+        `RunAnalysis`가 `FAILED` callback을 쏩니다 — 회의 요약이 임베딩 때문에
+        통째로 날아갑니다. 병렬 노드 하나의 예외가 `ainvoke` 밖으로 그대로 나오는 것을
+        확인했습니다.
+
+        빠진 노트가 실제로 생기면 재적재 경로를 만듭니다.
+
+        ponytail: 지금은 재적재 경로가 없습니다. 실패한 노트는 재분석 전까지 검색에 안 잡힙니다
+        """
+        note_id = state.get("note_id") or ""
+        if self._embedder is None or not note_id:
+            return {}
+        try:
+            await self._embedder.embed(note_id, state.get("segments", ()))
+        except Exception:
+            logger.exception("전사 임베딩에 실패했습니다. 요약은 계속합니다: note_id=%s", note_id)
+        return {}
 
     def _make_node(self, section: Section) -> Any:
         async def node(state: _State) -> dict[str, str]:

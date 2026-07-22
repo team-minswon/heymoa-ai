@@ -12,11 +12,13 @@ from fastapi import FastAPI
 from fastapi.exceptions import RequestValidationError
 from langgraph.checkpoint.postgres.aio import AsyncPostgresSaver
 
+from heymoa_ai.infrastructure.analysis.embedding import OpenAIEmbedder
 from heymoa_ai.infrastructure.analysis.graph import LangGraphAnalyzer
 from heymoa_ai.infrastructure.config import Settings
 from heymoa_ai.infrastructure.db import create_engine, create_session_factory
-from heymoa_ai.infrastructure.llm import build_chat_model
+from heymoa_ai.infrastructure.llm import build_chat_model, build_embeddings
 from heymoa_ai.infrastructure.store.analysis_result import PgResultStore
+from heymoa_ai.infrastructure.store.embeddings import PgEmbeddingStore
 from heymoa_ai.infrastructure.tracing import build_tracing_callbacks, flush_tracing
 from heymoa_ai.presentation.api import agent_chats, analyses, health
 from heymoa_ai.presentation.di import (
@@ -48,8 +50,11 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     client = build_http_client(settings, app.state.transport_override)
     app.state.http_client = client
     callbacks = build_tracing_callbacks(settings)
+    embedder = app.state.embedder_override or OpenAIEmbedder(
+        build_embeddings(settings), PgEmbeddingStore(app.state.session_factory)
+    )
     analyzer = app.state.analyzer_override or LangGraphAnalyzer(
-        build_chat_model(settings), callbacks
+        build_chat_model(settings), callbacks, embedder
     )
     store = PgResultStore(app.state.session_factory)
     queue = build_analysis_queue(settings, analyzer, client, store)
@@ -107,6 +112,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.add_exception_handler(RequestValidationError, validation_error_handler)
     app.state.settings = settings
     app.state.analyzer_override = None
+    app.state.embedder_override = None
     app.state.transport_override = None
     # 채팅은 실제 heymoa-server와 LLM에 붙습니다. 테스트가 둘 다 갈아끼울 자리입니다.
     app.state.server_transport_override = None

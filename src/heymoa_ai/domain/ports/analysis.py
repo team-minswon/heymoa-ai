@@ -6,7 +6,12 @@ __all__ = ["AnalysisNotifier", "AnalysisResultStore", "TranscriptAnalyzer"]
 
 
 class TranscriptAnalyzer(Protocol):
-    async def analyze(self, transcript: Transcript, *, run_key: str) -> AnalysisResult: ...
+    async def analyze(
+        self, transcript: Transcript, *, run_key: str, note_id: str = ""
+    ) -> AnalysisResult:
+        """`note_id`는 임베딩의 멱등 키입니다. `run_key`(=`analysis_id`)와 다릅니다 —
+        재분석하면 `analysis_id`는 바뀌고 `note_id`는 그대로입니다."""
+        ...
 
 
 class AnalysisResultStore(Protocol):

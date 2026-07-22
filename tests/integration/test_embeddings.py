@@ -1,0 +1,150 @@
+"""전사 임베딩 적재 — 실제 Postgres + pgvector.
+
+**멱등성이 본론입니다.** 재분석은 같은 `note_id`로 다시 들어오는데, 지우고 넣지 않으면
+회의 하나를 두 번 분석할 때마다 검색 결과가 두 배로 나옵니다.
+
+임베딩 모델은 가짜입니다. 실제 OpenAI는 안 부릅니다 — 과금됩니다.
+"""
+
+from collections.abc import AsyncIterator, Iterator
+
+import pytest
+from sqlalchemy import create_engine, text
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
+
+from heymoa_ai.domain.entities.analysis import TranscriptSegment
+from heymoa_ai.infrastructure.analysis.embedding import OpenAIEmbedder
+from heymoa_ai.infrastructure.config import Settings
+from heymoa_ai.infrastructure.db import create_engine as create_async_engine
+from heymoa_ai.infrastructure.db import create_session_factory
+from heymoa_ai.infrastructure.store.embeddings import DIMENSIONS, PgEmbeddingStore
+
+NOTE_ID = "0NOTE00000001"
+OTHER_NOTE = "0NOTE00000002"
+
+
+class _FakeEmbeddings:
+    """차원만 맞는 벡터를 돌려줍니다. 값은 안 봅니다 — 검색은 APP-108 몫입니다."""
+
+    def __init__(self) -> None:
+        self.batches: list[list[str]] = []
+
+    async def aembed_documents(self, texts: list[str]) -> list[list[float]]:
+        self.batches.append(texts)
+        return [[0.01 * (i + 1)] * DIMENSIONS for i in range(len(texts))]
+
+
+@pytest.fixture
+def embeddings_db(schema: str) -> Iterator[str]:
+    engine = create_engine(schema)
+    with engine.begin() as conn:
+        conn.execute(text("TRUNCATE transcript_embeddings"))
+    engine.dispose()
+    yield schema
+
+
+@pytest.fixture
+async def factory(embeddings_db: str) -> AsyncIterator[async_sessionmaker[AsyncSession]]:
+    engine = create_async_engine(Settings(database_url=embeddings_db))
+    yield create_session_factory(engine)
+    await engine.dispose()
+
+
+def _segments(count: int, prefix: str = "발화") -> tuple[TranscriptSegment, ...]:
+    # 한 세그먼트가 약 120토큰이라 다섯이면 500을 넘어 청크가 갈립니다.
+    return tuple(
+        TranscriptSegment(
+            text=f"{prefix}{i}번입니다 " + "가나다라마바사아자차" * 10,
+            start_ms=i * 1000,
+            end_ms=i * 1000 + 900,
+        )
+        for i in range(count)
+    )
+
+
+async def test_분석이_끝나면_임베딩이_쌓인다(
+    factory: async_sessionmaker[AsyncSession],
+) -> None:
+    store = PgEmbeddingStore(factory)
+
+    chunks = await OpenAIEmbedder(_FakeEmbeddings(), store).embed(NOTE_ID, _segments(8))
+
+    assert chunks > 1, "여덟 세그먼트면 500토큰을 넘어 청크가 갈려야 합니다"
+    assert await store.count(NOTE_ID) == chunks
+
+
+async def test_같은_분석을_두_번_돌려도_행이_안_늘어난다(
+    factory: async_sessionmaker[AsyncSession],
+) -> None:
+    """재분석은 같은 `note_id`로 옵니다. 안 지우면 검색 결과가 두 배로 나옵니다."""
+    store = PgEmbeddingStore(factory)
+    embedder = OpenAIEmbedder(_FakeEmbeddings(), store)
+
+    first = await embedder.embed(NOTE_ID, _segments(8))
+    await embedder.embed(NOTE_ID, _segments(8))
+
+    assert await store.count(NOTE_ID) == first
+
+
+async def test_재분석에서_전사가_줄면_옛_행이_사라진다(
+    factory: async_sessionmaker[AsyncSession],
+) -> None:
+    """지우고 넣기가 아니라 덮어쓰기였다면 여기서 옛 청크가 남습니다."""
+    store = PgEmbeddingStore(factory)
+    embedder = OpenAIEmbedder(_FakeEmbeddings(), store)
+
+    await embedder.embed(NOTE_ID, _segments(12))
+    await embedder.embed(NOTE_ID, _segments(2))
+
+    assert await store.count(NOTE_ID) == 1
+
+
+async def test_다른_노트의_임베딩은_안_건드린다(
+    factory: async_sessionmaker[AsyncSession],
+) -> None:
+    """`note_id` 필터가 빠지면 한 노트 재분석이 워크스페이스 전체를 지웁니다."""
+    store = PgEmbeddingStore(factory)
+    embedder = OpenAIEmbedder(_FakeEmbeddings(), store)
+    await embedder.embed(OTHER_NOTE, _segments(4, prefix="남의발화"))
+    before = await store.count(OTHER_NOTE)
+
+    await embedder.embed(NOTE_ID, _segments(8))
+
+    assert await store.count(OTHER_NOTE) == before
+
+
+async def test_전사가_비면_행이_남지_않는다(
+    factory: async_sessionmaker[AsyncSession],
+) -> None:
+    store = PgEmbeddingStore(factory)
+    embeddings = _FakeEmbeddings()
+    embedder = OpenAIEmbedder(embeddings, store)
+    await embedder.embed(NOTE_ID, _segments(8))
+
+    assert await embedder.embed(NOTE_ID, ()) == 0
+    assert await store.count(NOTE_ID) == 0
+    # 청크가 없으면 임베딩 API를 아예 안 부릅니다. 빈 배치도 과금 대상입니다.
+    assert len(embeddings.batches) == 1
+
+
+async def test_청크_시각과_번호가_그대로_저장된다(
+    factory: async_sessionmaker[AsyncSession], embeddings_db: str
+) -> None:
+    """검색 결과가 "언제 나온 얘기인가"를 답하는 값입니다."""
+    store = PgEmbeddingStore(factory)
+    await OpenAIEmbedder(_FakeEmbeddings(), store).embed(NOTE_ID, _segments(8))
+
+    engine = create_engine(embeddings_db)
+    with engine.begin() as conn:
+        rows = conn.execute(
+            text(
+                "SELECT chunk_index, start_ms FROM transcript_embeddings "
+                "WHERE note_id = :n ORDER BY chunk_index"
+            ),
+            {"n": NOTE_ID},
+        ).fetchall()
+    engine.dispose()
+
+    assert [r[0] for r in rows] == list(range(len(rows)))
+    assert rows[0][1] == 0
+    assert rows[1][1] > 0
