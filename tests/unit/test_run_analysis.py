@@ -35,7 +35,7 @@ class StubAnalyzer:
         self.error = error
         self.calls: list[Transcript] = []
 
-    async def analyze(self, transcript: Transcript) -> AnalysisResult:
+    async def analyze(self, transcript: Transcript, *, run_key: str) -> AnalysisResult:
         self.calls.append(transcript)
         if self.error:
             raise self.error

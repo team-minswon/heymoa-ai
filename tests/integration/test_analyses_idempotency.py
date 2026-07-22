@@ -32,7 +32,7 @@ class CountingAnalyzer:
     def __init__(self) -> None:
         self.count = 0
 
-    async def analyze(self, transcript: object) -> AnalysisResult:
+    async def analyze(self, transcript: object, *, run_key: str) -> AnalysisResult:
         self.count += 1
         return RESULT
 

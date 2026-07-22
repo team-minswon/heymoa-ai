@@ -32,7 +32,7 @@ def analyze(analyzer: LangGraphAnalyzer) -> Analyze:
     async def run(transcript: Transcript) -> AnalysisResult:
         key = id(transcript)
         if key not in cache:
-            cache[key] = await analyzer.analyze(transcript)
+            cache[key] = await analyzer.analyze(transcript, run_key=f"eval-{id(transcript)}")
         return cache[key]
 
     return run

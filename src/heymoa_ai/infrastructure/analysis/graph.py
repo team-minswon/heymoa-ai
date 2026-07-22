@@ -39,6 +39,9 @@ RETRY = RetryPolicy(max_attempts=3, backoff_factor=2.0, jitter=True)
 
 NODE_TIMEOUT = 180.0
 
+FEATURE = "analysis"
+"""LangSmith 프로젝트 하나에 분석과 채팅이 같이 쌓입니다. 이 값으로 갈라 봅니다."""
+
 
 class ChatModel(Protocol):
     """LangChain 쪽 시그니처가 넓어서 positional-only + kwargs로 열어야 `ChatOpenAI`가 맞습니다."""
@@ -58,9 +61,13 @@ class LangGraphAnalyzer:
         self._model = model
         self._graph = self._build()
 
-    async def analyze(self, transcript: Transcript) -> AnalysisResult:
+    async def analyze(self, transcript: Transcript, *, run_key: str) -> AnalysisResult:
+        """`run_key`는 로그와 trace를 잇는 열쇠입니다. 없으면 trace가 익명 실행 더미가 됩니다."""
+        config = {"metadata": {"feature": FEATURE, "run_key": run_key}}
         try:
-            final = await self._graph.ainvoke({"transcript": transcript.to_markdown()})
+            final = await self._graph.ainvoke(
+                {"transcript": transcript.to_markdown()}, config=config
+            )
         except Exception as exc:
             failure = AnalysisTimeoutError if _is_timeout(exc) else AnalysisFailedError
             raise failure(str(exc)) from exc
