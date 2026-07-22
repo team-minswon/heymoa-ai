@@ -8,7 +8,7 @@
 
 **Tech Stack:** FastAPI, pydantic v2, pytest
 
-설계: `docs/work/2026-07-22-APP-98-error-contract/spec.md`
+설계: `docs/issues/APP-98-error-contract/spec.md`
 계약 원본: `git -C ../docs show origin/main:contracts/heymoa-ai.openapi.yml`
 
 ## Global Constraints

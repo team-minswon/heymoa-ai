@@ -1769,6 +1769,6 @@ upsert를 쓰는 이유는 재요청과 원래 잡이 겹쳐 둘 다 끝나는 �
 
 ## 마무리
 
-- [ ] `docs/work/2026-07-22-APP-96-transcript-analysis/spec.md`의 3장 port 표에서 `AnalysisQueue`를 `application/ports/`로 고친다 — `AnalysisJob`을 받으므로 domain에 둘 수 없다
+- [ ] `docs/issues/APP-96-transcript-analysis/spec.md`의 3장 port 표에서 `AnalysisQueue`를 `application/ports/`로 고친다 — `AnalysisJob`을 받으므로 domain에 둘 수 없다
 - [ ] PR을 열고 본문에 `Closes APP-96`을 적는다
 - [ ] `convention` CI 잡과 `check` 잡이 둘 다 통과하는지 확인한다

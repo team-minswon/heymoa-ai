@@ -5,7 +5,7 @@ status: active
 ---
 # 분석은 in-process 큐 + LangGraph fan-out으로 돌린다
 
-근거 전문은 [전사 분석 기능 설계](../work/2026-07-22-APP-96-transcript-analysis/spec.md)에 있다.
+근거 전문은 [전사 분석 기능 설계](../issues/APP-96-transcript-analysis/spec.md)에 있다.
 여기에는 **언제 뒤집어야 하는가**만 적는다.
 
 ## 결정 넷

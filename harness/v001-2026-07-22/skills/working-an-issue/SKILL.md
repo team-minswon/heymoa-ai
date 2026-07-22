@@ -58,35 +58,13 @@ comm -23 <(git ls-tree -r --name-only dev|sort) \
 | 어떻게가 없다 | `superpowers:brainstorming` → 그다음 `superpowers:writing-plans` |
 | 어떻게가 스펙에 있다 | `superpowers:writing-plans` 직행 |
 
-### 어디에 쓰나 — 이슈 하나가 폴더 하나입니다
-
-**두 skill의 기본 경로(`docs/superpowers/specs/`·`plans/`)를 쓰지 마세요.** 둘 다
-"사용자 설정이 기본값을 덮는다"고 명시하고 있고, 이 레포의 설정은 이것입니다.
-
-```
-docs/work/<시작일>-APP-<번호>-<영문-slug>/
-  spec.md      brainstorming의 산출물
-  plan.md      writing-plans의 산출물
-```
-
-- `<시작일>`은 **폴더를 만든 날로 고정**합니다. spec과 plan을 다른 날 써도 폴더는 하나입니다
-- `<영문-slug>`는 브랜치명의 slug와 같게 씁니다 — `feat/app-123/observability`면 `observability`
-- **이슈가 없는 작업**(하네스 정리 등)은 번호를 뺍니다: `docs/work/2026-07-22-repo-knowledge-structure/`
-- 한 문서가 여러 이슈에 걸치면 **부모 이슈 번호**를 씁니다. APP-99·100·101을 함께 다룬 설계는
-  `2026-07-22-APP-98-error-contract/`에 있습니다
-
-`docs/`의 나머지는 성격이 다릅니다. 섞지 마세요.
-
-| 어디 | 무엇 | 수명 |
-|---|---|---|
-| `docs/work/` | 그때 그 이슈를 어떻게 판단했나 | 그 작업과 함께 굳습니다 |
-| `docs/design/` · `docs/llmops/` | 지금 시스템이 어떻게 생겼나 | 코드가 바뀌면 같이 고칩니다 |
-| `docs/decisions/` | 왜 그렇게 정했나, 언제 뒤집나 | 뒤집힐 때까지 삽니다 |
+**쓰는 자리는 `docs/issues/APP-<번호>-<slug>/`입니다.** superpowers의 기본 경로가 아닙니다 —
+`docs-layout` rule에 있고 매 세션 로드되니 여기서 반복하지 않습니다.
 
 **시작 전에 브랜치에 이미 설계가 있는지 보세요.** 다른 세션이 계획까지 써두고 끝났을 수 있습니다.
 
 ```bash
-git log --oneline dev..HEAD -- docs/work/
+git log --oneline dev..HEAD -- docs/issues/
 ```
 
 있으면 그 계획에 맞춥니다. 다르게 가야 할 근거가 있으면 계획을 고치고 **왜 고쳤는지 남기세요.**

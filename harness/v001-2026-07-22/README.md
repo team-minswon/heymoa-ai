@@ -52,4 +52,4 @@ ln -sfn ../harness/v002-<날짜>/skills .claude/skills
 마일스톤마다. 다음 후보는 첫 그래프, 평가 도입, 배포.
 오타나 문구 수정은 이 폴더 안에서 그대로 고친다 — git이 이미 추적한다.
 
-설계 전문은 [지식 구조 재설계](../../docs/work/2026-07-22-repo-knowledge-structure/spec.md).
+설계 전문은 [지식 구조 재설계](../../docs/archive/2026-07-22-repo-knowledge-structure.md).
