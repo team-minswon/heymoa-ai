@@ -216,3 +216,33 @@ async def test_앱이_임베더를_그래프에_실제로_문다(embeddings_db: 
 
     assert stored > 1, "앱이 임베더를 그래프에 안 물렸습니다"
     assert callbacks and callbacks[0]["status"] == "SUCCEEDED"
+
+
+async def test_같은_노트에_두_분석이_동시에_와도_최신이_남는다(embeddings_db: str) -> None:
+    """**`analysis_id`가 다르면 큐의 중복 방지를 통과해 둘 다 돕니다.**
+
+    잠금이 없으면 둘 다 `DELETE 0행`을 보고 같은 `(note_id, 0)`을 넣어 한쪽이 UNIQUE로
+    롤백되는데, 진 쪽이 최신 전사였으면 DB에는 오래된 청크만 남습니다.
+    advisory lock이 걸리면 나중 것이 앞의 것을 지우고 들어가 **마지막 승자가 온전히** 남습니다.
+    """
+    import asyncio
+
+    engine = create_async_engine(Settings(database_url=embeddings_db))
+    store = PgEmbeddingStore(create_session_factory(engine))
+    embedder = OpenAIEmbedder(_FakeEmbeddings(), store)
+
+    await asyncio.gather(
+        embedder.embed(NOTE_ID, _segments(12, prefix="옛날발화")),
+        embedder.embed(NOTE_ID, _segments(4, prefix="최신발화")),
+    )
+
+    sync = create_engine(embeddings_db)
+    with sync.begin() as conn:
+        rows = conn.execute(
+            text("SELECT text FROM transcript_embeddings WHERE note_id = :n"), {"n": NOTE_ID}
+        ).fetchall()
+    sync.dispose()
+    await engine.dispose()
+
+    prefixes = {"옛날발화" in r[0] for r in rows}
+    assert len(prefixes) == 1, f"두 분석의 청크가 섞였습니다: {rows}"

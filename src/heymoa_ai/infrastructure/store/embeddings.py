@@ -5,7 +5,7 @@
 한 트랜잭션 안에서 DELETE 다음 INSERT라 중간 상태가 밖에서 안 보입니다.
 """
 
-from sqlalchemy import BigInteger, Integer, String, Text, delete, select
+from sqlalchemy import BigInteger, Integer, String, Text, delete, select, text
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -41,6 +41,14 @@ class PgEmbeddingStore:
         빈 `chunks`로 부르면 지우기만 합니다 — 전사가 사라진 노트를 재분석한 경우입니다.
         """
         async with self._session_factory() as session:
+            # **같은 노트에 두 분석이 동시에 오면 직렬화해야 합니다.**
+            # `analysis_id`가 다르면 큐의 중복 방지를 통과해서 둘 다 돕니다. 잠금이 없으면
+            # 둘 다 `DELETE 0행`을 보고 같은 `(note_id, 0)`을 넣어 한쪽이 UNIQUE로 롤백되는데,
+            # 진 쪽이 최신 전사였으면 **DB에는 오래된 청크만 남습니다.**
+            # 트랜잭션 잠금이라 commit·rollback에서 자동으로 풀립니다.
+            await session.execute(
+                text("SELECT pg_advisory_xact_lock(hashtext(:note_id))"), {"note_id": note_id}
+            )
             await session.execute(
                 delete(TranscriptEmbeddingRow).where(TranscriptEmbeddingRow.note_id == note_id)
             )

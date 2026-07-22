@@ -88,6 +88,13 @@ class _State(TypedDict, total=False):
     """임베딩의 멱등 키입니다. **`run_key`(=`analysis_id`)가 아닙니다** —
     재분석하면 `analysis_id`는 바뀌고 `note_id`는 그대로라, `run_key`로 지우면 행이 쌓입니다."""
 
+    embedding_error: str
+    """임베딩이 실패한 이유입니다. **노드가 로그를 안 남기는 대신 여기에 담습니다** —
+    `AGENTS.md`가 "노드 안에 로그를 넣지 않습니다"라고 정했고, 그 근거인 "그래프 내부는
+    Langfuse가 본다"가 **삼킨 예외에서는 성립하지 않습니다.** 노드가 성공으로 끝나서
+    trace에 아무것도 안 남기 때문입니다. 출력으로 올려 trace와 로그 양쪽에 남깁니다.
+    """
+
     overview: str
     action_items: str
     insights: str
@@ -104,6 +111,7 @@ class _Output(TypedDict, total=False):
     overview: str
     action_items: str
     insights: str
+    embedding_error: str
 
 
 class LangGraphAnalyzer:
@@ -139,6 +147,11 @@ class LangGraphAnalyzer:
         except Exception as exc:
             failure = AnalysisTimeoutError if _is_timeout(exc) else AnalysisFailedError
             raise failure(str(exc)) from exc
+        # 임베딩 실패는 여기서만 로그로 나갑니다. 노드는 사실만 state에 담습니다.
+        if failure := final.get("embedding_error"):
+            logger.warning(
+                "전사 임베딩에 실패했습니다. 요약은 정상입니다: note_id=%s %s", note_id, failure
+            )
         return AnalysisResult(
             overview=final.get("overview", ""),
             action_items=final.get("action_items", ""),
@@ -182,8 +195,9 @@ class LangGraphAnalyzer:
             await asyncio.wait_for(
                 self._embedder.embed(note_id, state.get("segments", ())), timeout=EMBED_TIMEOUT
             )
-        except Exception:
-            logger.exception("전사 임베딩에 실패했습니다. 요약은 계속합니다: note_id=%s", note_id)
+        except Exception as exc:
+            # 로그는 서비스 경계(`analyze`)가 남깁니다. 노드 안에서는 사실만 담습니다.
+            return {"embedding_error": f"{type(exc).__name__}: {exc}"}
         return {}
 
     def _make_node(self, section: Section) -> Any:

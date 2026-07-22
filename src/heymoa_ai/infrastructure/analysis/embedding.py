@@ -4,7 +4,6 @@
 나갈 이유가 없습니다. 타입만 필요해서 Protocol을 같은 레이어에 둡니다.
 """
 
-import logging
 from typing import Any, Protocol
 
 from heymoa_ai.domain.entities.analysis import TranscriptSegment
@@ -12,8 +11,6 @@ from heymoa_ai.infrastructure.analysis.chunking import chunk_segments
 from heymoa_ai.infrastructure.store.embeddings import PgEmbeddingStore
 
 __all__ = ["OpenAIEmbedder", "TranscriptEmbedder"]
-
-logger = logging.getLogger(__name__)
 
 
 class TranscriptEmbedder(Protocol):
@@ -34,5 +31,4 @@ class OpenAIEmbedder:
             await self._embeddings.aembed_documents([c.text for c in chunks]) if chunks else []
         )
         await self._store.replace(note_id, chunks, vectors)
-        logger.info("전사 임베딩을 적재했습니다: note_id=%s chunks=%d", note_id, len(chunks))
         return len(chunks)
