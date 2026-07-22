@@ -7,6 +7,8 @@
 | rule | 무엇 |
 |---|---|
 | [`docs-layout`](rules/docs-layout.md) | 설계·계획을 어디에 쓰나. superpowers 기본 경로를 덮는다 |
+| [`visualize`](rules/visualize.md) | 문서·응답·리뷰에 mermaid를 먼저 쓴다. `AGENTS.md`의 리뷰 규칙을 나머지로 넓힌다 |
+| [`autonomous-run`](rules/autonomous-run.md) | 사용자가 자리를 비운 구간에서 승인 게이트를 스스로 통과하고 기록한다 |
 
 `.claude/rules/`는 CLAUDE.md와 같은 우선순위로 **launch 때 전부 로드된다.**
 그래서 **CLAUDE.md를 안 건드리고도 항상 걸리는 규칙을 하네스가 가질 수 있다.**
