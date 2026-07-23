@@ -107,14 +107,17 @@ git commit -m "feat(harness): creating-issues skill 추가"
 **Interfaces:**
 - Consumes: Task 1이 만든 `skills/creating-issues/SKILL.md`.
 
-- [ ] **Step 0: writing-issues에 forward 포인터 명시**
+- [ ] **Step 0: writing-issues에 설계 링크 생략 규칙 명시**
 
-`writing-issues.md` 4번째 줄(`이슈는 거기를 가리키면서 …`) **바로 다음**에 빈 줄과 함께 아래를 삽입합니다. creating-issues의 "spec 안 만듦"이 원본 규칙과 모순되지 않게, 링크가 미래 경로임을 원본에 못박습니다.
+`writing-issues.md`의 여는 두 문단(제목 아래 `**이슈는 설계 문서가 아닙니다.** …`)을 아래로 **교체**합니다. creating-issues의 "spec 안 만듦·링크 생략"이 원본 규칙과 모순되지 않게, 링크가 착수 후에 채워지는 선택 항목임을 원본에 못박습니다.
 
 ```markdown
-그 `설계:` 링크는 spec이 놓일 자리를 가리키고, spec은 착수 후(working-an-issue 3단계)에
-그 자리에 쓰입니다. 이슈를 처음 만들 땐 번호도 spec도 없으니 **생략해도 됩니다** — 경로는
-`docs/issues/APP-<번호>-<slug>/`로 관례가 정해져 있습니다.
+**이슈는 설계 문서가 아닙니다.** 설계는 `docs/issues/APP-<번호>-<slug>/spec.md`에 두고,
+이슈는 **"받아서 무엇을 하면 되는지"**만 말합니다. 설계 근거를 이슈 본문에 옮겨 적지 않습니다.
+
+spec은 착수 후(working-an-issue 3단계)에 그 자리에 쓰입니다. 그래서 이슈를 처음 만들 땐 번호도
+spec도 없어, 본문 끝 `설계:` 링크를 **생략해도 됩니다** — 경로(`docs/issues/APP-<번호>-<slug>/`)는
+관례로 정해져 있어 spec이 생긴 뒤 가리키면 됩니다.
 ```
 
 - [ ] **Step 1: issue-tracking에 트리거 추가**
