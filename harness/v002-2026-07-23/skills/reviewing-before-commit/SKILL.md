@@ -41,7 +41,7 @@ flowchart TB
 | `clean-arch` | 레이어 방향(domain ← application ← infra/presentation). `uv run lint-imports`가 강제하는 걸 사람 눈으로도 |
 | `clean-code` | 이름·중복·응집. 한 함수가 여러 일을 하나 |
 | `security` | `toolCredentials`가 state·`configurable`·로그로 새는지. 로그는 마스킹된 형태로만 |
-| `repo-conventions` | `AGENTS.md`+`CLAUDE.md` — 존댓말(skill·rule·대화·주석)/평어(docs·spec·ADR), 명사형 제목, 계약 원본은 `../docs`의 `origin/main` |
+| `repo-conventions` | `AGENTS.md`+`CLAUDE.md` — **전부 존댓말**(문서·spec·ADR 포함), 명사형 제목, 계약 원본은 `../docs`의 `origin/main` |
 | `correctness` | 실제로 터지는가. "A를 보내면 B가 된다"로 구체화. 비동기 경계에서 `ContextVar`가 큐를 못 넘는지 |
 
 각 차원은 **무엇이·어떻게 터지고·왜 그런지** 셋을 담습니다 (`AGENTS.md`의 리뷰 형식과 같습니다).

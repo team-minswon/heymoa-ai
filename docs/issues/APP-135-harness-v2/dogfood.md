@@ -17,7 +17,7 @@
 | H1 | High | ADR이 dogfood를 과거형으로 단언 + 없는 `dogfood.md` 링크 | **해소** — 이 파일 생성으로 링크가 살고 주장이 참이 됨 |
 | M2 | Med | v002 저작됐으나 심링크가 아직 v001 | **예정** — plan T7(심링크 승격)에서. 병합 전 실행 |
 | M3 | Med | 폐기 조건이 4곳 중복·드리프트 (레포 DRY 규칙 위반) | **부분 수정** — SKILL 배너 2개에서 정확한 숫자를 빼고 ADR을 원본으로 링크. ADR + README 인덱스 2곳만 남김 |
-| M4 | Med | skill의 `repo-conventions`가 "존댓말"만 적어, 평어로 쓰는 docs/ADR을 오탐 | **수정** — 존댓말(skill·rule·대화·주석)/평어(docs·spec·ADR) 분리를 skill에 인코딩 |
+| M4 | Med | skill의 `repo-conventions`가 "존댓말"만 적어, 평어로 쓰는 docs/ADR을 오탐 | **되돌림** — 처음엔 평어 분리를 인코딩했으나, codex C2가 "규칙은 문서도 존댓말"을 지적. 사용자 결정으로 **전부 존댓말**이 원본이 됨. 평어 docs를 잡는 건 오탐이 아니라 올바른 동작. 기존 문서 존댓말 재작성은 후속 이슈 |
 | L5 | Low | "Agent 툴" 명칭이 부정확(guess) | **반려** — 이 환경의 툴명이 실제로 `Agent`. 리뷰어도 guess로 표시 |
 
 ## 이 dogfood가 증명한 것
