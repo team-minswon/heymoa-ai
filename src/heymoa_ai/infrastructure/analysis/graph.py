@@ -12,7 +12,9 @@ from heymoa_ai.domain.entities.analysis import AnalysisResult, Transcript, Trans
 from heymoa_ai.domain.errors import AnalysisFailedError, AnalysisTimeoutError
 from heymoa_ai.infrastructure.analysis.embedding import TranscriptEmbedder
 from heymoa_ai.infrastructure.analysis.sections import SECTIONS, Section
+from heymoa_ai.infrastructure.config import Settings
 from heymoa_ai.infrastructure.llm import CachedPrompt
+from heymoa_ai.infrastructure.prompts import resolve_prompt
 
 __all__ = ["LangGraphAnalyzer"]
 
@@ -120,10 +122,12 @@ class LangGraphAnalyzer:
         model: ChatModel,
         callbacks: list[Any] | None = None,
         embedder: TranscriptEmbedder | None = None,
+        settings: Settings | None = None,
     ) -> None:
         self._model = model
         self._callbacks = callbacks or []
         self._embedder = embedder
+        self._settings = settings
         self._graph = self._build()
 
     async def analyze(
@@ -202,9 +206,12 @@ class LangGraphAnalyzer:
 
     def _make_node(self, section: Section) -> Any:
         async def node(state: _State) -> dict[str, str]:
-            prompt = CachedPrompt(
-                prefix=state["transcript"], instruction=section.instruction
-            ).render()
+            # 동기 SDK 호출입니다. `to_thread`로 빼야 냉시작·캐시 미스에서 Langfuse 조회가
+            # 이벤트 루프를 붙들지 않습니다 — 섹션 셋이 병렬로 돌 때 특히 중요합니다.
+            instruction = await asyncio.to_thread(
+                resolve_prompt, section.prompt_name, section.instruction, self._settings
+            )
+            prompt = CachedPrompt(prefix=state["transcript"], instruction=instruction).render()
             message = await self._model.ainvoke(prompt)
             return {section.key: str(message.content).strip()}
 

@@ -70,7 +70,9 @@ def build_send_chat_message(
     context_client = HttpContextClient(
         server_client, token=settings.internal_token.get_secret_value()
     )
-    agent = LangGraphChatAgent(model, context_client, checkpointer, callbacks, deps, approvals)
+    agent = LangGraphChatAgent(
+        model, context_client, checkpointer, callbacks, deps, approvals, settings
+    )
     return SendChatMessage(agent)
 
 
