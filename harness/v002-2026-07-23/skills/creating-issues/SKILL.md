@@ -12,7 +12,7 @@ description: Use when you discover follow-up work or a blocker mid-task in this 
 
 | 발견한 것 | 어떻게 |
 |---|---|
-| 되돌리기 어렵고 지금 흐름 밖의 후속 | 이슈로 만듭니다 |
+| 되돌리기 어렵거나 지금 흐름을 끊는 후속 | 이슈로 만듭니다 |
 | 지금 흐름을 막는 블로커 | 이슈로 만들고, 선행이 안 풀렸으면 `Backlog` |
 | 그 자리서 고치면 끝나는 사소한 것 | **이슈 아닙니다.** 인라인으로 고칩니다 |
 
