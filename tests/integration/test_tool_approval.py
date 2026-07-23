@@ -32,10 +32,12 @@ class _External:
 
     def __init__(self, status: int = 200) -> None:
         self.calls: list[str] = []
+        self.auth: list[str] = []
         self.status = status
 
     def __call__(self, request: httpx.Request) -> httpx.Response:
         self.calls.append(str(request.url))
+        self.auth.append(request.headers.get("Authorization", ""))
         if self.status != 200:
             return httpx.Response(self.status, json={})
         return httpx.Response(
@@ -202,6 +204,9 @@ async def test_승인하면_외부_도구가_정확히_한_번_돕니다(approva
     resolved = next(e for e in events if e["event"] == "tool_approval_resolved")
     assert resolved["decision"] == "APPROVED"
     assert len(external.calls) == 1, f"외부 호출이 정확히 1회여야 합니다: {external.calls}"
+    # **server가 raw 토큰을 주면 우리가 `Bearer`를 붙여야 합니다.** 안 붙이면 provider가
+    # 401을 내서, 승인까지 받은 이슈 생성이 실패합니다. 대역이 200만 돌려주면 이게 안 잡힙니다.
+    assert external.auth[0] == f"Bearer {LINEAR_TOKEN}"
     assert events[-1]["event"] == "message_end"
 
 
