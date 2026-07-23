@@ -63,8 +63,8 @@ description: Use when you discover follow-up work or a blocker mid-task in this 
 
 ## 하지 않는 것
 
-- **spec 폴더·파일을 만들지 않습니다.** 본문 끝 `설계:` 줄은 spec이 **놓일 경로**(`docs/issues/APP-<n>-<slug>/spec.md`)를
-  미리 가리키는 forward 링크입니다 — 경로만 적고 파일은 `working-an-issue` 3단계가 만듭니다
+- **spec 폴더·파일을 만들지 않습니다.** 본문 `설계:` 줄은 경로만 가리키는 forward 링크입니다
+  ([`writing-issues`](../../rules/writing-issues.md)) — 파일은 `working-an-issue` 3단계가 만듭니다
 - **브랜치를 파지 않습니다.** 만드는 것과 착수는 별개입니다. 착수는 `working-an-issue`입니다
 ```
 
@@ -101,10 +101,20 @@ git commit -m "feat(harness): creating-issues skill 추가"
 
 **Files:**
 - Modify: `harness/v002-2026-07-23/rules/issue-tracking.md:45`
+- Modify: `harness/v002-2026-07-23/rules/writing-issues.md:4` (`설계:` 링크가 forward 포인터임을 명시)
 - Modify: `harness/v002-2026-07-23/README.md` (skill 표)
 
 **Interfaces:**
 - Consumes: Task 1이 만든 `skills/creating-issues/SKILL.md`.
+
+- [ ] **Step 0: writing-issues에 forward 포인터 명시**
+
+`writing-issues.md` 4번째 줄(`이슈는 거기를 가리키면서 …`) **바로 다음**에 빈 줄과 함께 아래를 삽입합니다. creating-issues의 "spec 안 만듦"이 원본 규칙과 모순되지 않게, 링크가 미래 경로임을 원본에 못박습니다.
+
+```markdown
+그 `설계:` 링크는 **spec이 놓일 경로를 미리 가리킵니다.** spec은 착수 후(working-an-issue
+3단계)에 쓰이므로 이슈를 만드는 시점엔 아직 없을 수 있습니다 — 경로만 적고, 파일은 안 만듭니다.
+```
 
 - [ ] **Step 1: issue-tracking에 트리거 추가**
 
@@ -137,7 +147,7 @@ Expected: 파일 존재.
 - [ ] **Step 5: 커밋**
 
 ```bash
-git add harness/v002-2026-07-23/rules/issue-tracking.md harness/v002-2026-07-23/README.md
+git add harness/v002-2026-07-23/rules/issue-tracking.md harness/v002-2026-07-23/rules/writing-issues.md harness/v002-2026-07-23/README.md
 git commit -m "feat(harness): 후속 발견 시 이슈 생성 트리거 · README 등재"
 ```
 

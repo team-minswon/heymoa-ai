@@ -30,6 +30,6 @@ description: Use when you discover follow-up work or a blocker mid-task in this 
 
 ## 하지 않는 것
 
-- **spec 폴더·파일을 만들지 않습니다.** 본문 끝 `설계:` 줄은 spec이 **놓일 경로**(`docs/issues/APP-<n>-<slug>/spec.md`)를
-  미리 가리키는 forward 링크입니다 — 경로만 적고 파일은 `working-an-issue` 3단계가 만듭니다
+- **spec 폴더·파일을 만들지 않습니다.** 본문 `설계:` 줄은 경로만 가리키는 forward 링크입니다
+  ([`writing-issues`](../../rules/writing-issues.md)) — 파일은 `working-an-issue` 3단계가 만듭니다
 - **브랜치를 파지 않습니다.** 만드는 것과 착수는 별개입니다. 착수는 `working-an-issue`입니다
