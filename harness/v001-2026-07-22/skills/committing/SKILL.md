@@ -32,12 +32,15 @@ description: Use when the working tree has uncommitted changes and you are about
 ## 형식
 
 ```
-<type>(<scope>): 한글 평어 한 줄
+<type>(<scope>): 한글 명사형 한 줄
 
 무엇을 왜 바꿨는지 씁니다. 무엇은 diff에 있으니 왜에 무게를 둡니다.
 
 - 항목이 여럿이면 불릿
 ```
+
+**제목은 명사형으로 끝냅니다** (`~추가`·`~정정`, `~한다`·`~합니다` 아님). 서술어는 본문에 씁니다 —
+`working-an-issue` skill의 "제목은 명사형입니다"와 같은 규칙입니다. 커밋 제목엔 PR 번호를 안 붙입니다.
 
 `type`은 Conventional Commits 표준을 따릅니다. **Linear 키(`APP-69`)를 커밋 메시지에 넣지 않습니다** —
 브랜치명과 PR 본문이 연결합니다. 허용 타입 목록과 형식 검사는 CI의 `convention` 잡이 갖습니다.
