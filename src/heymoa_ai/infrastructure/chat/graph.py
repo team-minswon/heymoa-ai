@@ -58,6 +58,7 @@ from heymoa_ai.domain.ports.chat import ApprovalRegistry
 from heymoa_ai.infrastructure.chat.approval import InProcessApprovalRegistry
 from heymoa_ai.infrastructure.chat.profiles import PROFILES, select_profile
 from heymoa_ai.infrastructure.chat.runtime import ChatContext
+from heymoa_ai.infrastructure.chat.tools.external import strip_error_mark
 from heymoa_ai.infrastructure.chat.tools.registry import WRITE_TOOLS, contract_name, tools_for
 from heymoa_ai.infrastructure.chat.tools.types import ChatDeps
 from heymoa_ai.infrastructure.heymoa_server.context_client import HttpContextClient
@@ -252,7 +253,7 @@ class LangGraphChatAgent:
             result: dict[str, Any] = await node.ainvoke(
                 {**state, "messages": [*state["messages"][:-1], trimmed]}
             )
-            messages.extend(result.get("messages", []))
+            messages.extend(_demark(m) for m in result.get("messages", []))
         return {"messages": messages}
 
     async def _agent(self, state: ChatState, runtime: Runtime[ChatContext]) -> dict[str, Any]:
@@ -348,16 +349,31 @@ def _tool_events(update: Any, seen: set[str]) -> Iterator[ChatTurnEvent]:
                 yield _finished(message)
 
 
+def _demark(message: Any) -> Any:
+    """도구 실패 마커를 벗겨 `ToolMessage.status`로 옮깁니다.
+
+    **마커가 content에 남으면 안 됩니다** — 그 content는 다음 모델 호출과 checkpoint로
+    그대로 갑니다. 마커는 여기서 사라지고, 모델은 깨끗한 실패 문구만 봅니다.
+    """
+    if not isinstance(message, ToolMessage):
+        return message
+    marked, clean = strip_error_mark(str(message.content))
+    if not marked:
+        return message
+    return ToolMessage(
+        content=clean, tool_call_id=message.tool_call_id, name=message.name, status="error"
+    )
+
+
 def _finished(message: ToolMessage) -> ToolFinished:
     """도구가 실패해도 **스트림은 계속됩니다.** 401이 여기로 옵니다.
 
     `ToolNode`는 예외를 다시 던지므로, 여기 오는 실패는 도구가 문자열로 돌려준 것뿐입니다.
     """
     body = str(message.content)
-    failed = message.status == "error" or body.startswith(("연동이 만료", "외부 도구 호출에 실패"))
     return ToolFinished(
         tool_call_id=str(message.tool_call_id),
-        status="error" if failed else "success",
+        status="error" if message.status == "error" else "success",
         summary=body[:200],
         url=next((word for word in body.split() if word.startswith("http")), None),
     )

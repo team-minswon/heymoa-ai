@@ -49,10 +49,15 @@ def build_embeddings(settings: Settings) -> OpenAIEmbeddings:
 
     `base_url`을 안 넘깁니다 — vLLM은 임베딩 엔드포인트를 안 주는 구성이 흔한데,
     그럴 때 채팅 주소로 붙으면 404가 나고 그게 임베딩 실패로 조용히 삼켜집니다.
+
+    **vLLM 구성에서도 기동은 돼야 합니다.** lifespan이 이 클라이언트를 항상 만드는데,
+    키가 비면 `OpenAIEmbeddings`가 생성 자체를 거절해서 — 임베딩이 아니라 **앱 기동이**
+    죽습니다. `build_chat_model`과 같은 더미 키를 씁니다. 임베딩 실패는 노드가 삼킵니다.
     """
+    fallback_key = VLLM_DUMMY_KEY if settings.llm_provider == "vllm" else None
     return OpenAIEmbeddings(
         model=settings.embedding_model,
-        api_key=settings.openai_api_key.get_secret_value() or None,  # type: ignore[arg-type]
+        api_key=settings.openai_api_key.get_secret_value() or fallback_key,  # type: ignore[arg-type]
         # 안 걸면 기본 재시도까지 얹은 채 무한정 기다립니다. 긴 회의는 배치가 여러 번 나가서
         # 노드 쪽 상한(EMBED_TIMEOUT)에 먼저 닿고, 그러면 어디서 막혔는지가 안 남습니다.
         timeout=20,

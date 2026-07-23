@@ -7,9 +7,10 @@
 import logging
 from collections.abc import AsyncIterator
 
-from fastapi import HTTPException, Request, Response, status
-from fastapi.responses import StreamingResponse
+from fastapi import Request, Response, status
+from fastapi.responses import JSONResponse, StreamingResponse
 
+from heymoa_ai.application.errors import NOT_FOUND
 from heymoa_ai.presentation.api import internal_router
 from heymoa_ai.presentation.mappers.chat_events import to_wire
 from heymoa_ai.presentation.schemas.agent_chats import (
@@ -85,10 +86,12 @@ async def resolve_approval(
         payload.decision,
     )
     if not request.app.state.approvals.resolve(chatId, approvalId, payload.decision):
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail=f"대기 중인 승인 요청이 없습니다: {approvalId}",
-        )
+        # **계약이 404 본문을 `ErrorResponse`(`{code, message}`)로 정했습니다.**
+        # `HTTPException`을 그냥 던지면 FastAPI 기본 `{detail}`이 나가서, server가
+        # 이 엔드포인트의 에러 모델대로 파싱하지 못합니다. 400 경로가 `ErrorResponse`로
+        # 나가는 것과 맞춥니다.
+        body = ErrorResponse(code=NOT_FOUND, message="대기 중인 승인 요청이 없습니다")
+        return JSONResponse(status_code=status.HTTP_404_NOT_FOUND, content=body.model_dump())
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
