@@ -59,7 +59,9 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     # 모델 override는 분석과 채팅이 같이 씁니다. `analyzer_override`와 다릅니다 —
     # 이건 그래프 배선을 그대로 두고 LLM만 갈아끼웁니다.
     model = app.state.chat_model_override or build_chat_model(settings)
-    analyzer = app.state.analyzer_override or LangGraphAnalyzer(model, callbacks, embedder)
+    analyzer = app.state.analyzer_override or LangGraphAnalyzer(
+        model, callbacks, embedder, settings
+    )
     results = PgResultStore(app.state.session_factory)
     queue = build_analysis_queue(settings, analyzer, client, results)
     app.state.queue = queue

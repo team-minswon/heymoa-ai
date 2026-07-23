@@ -22,6 +22,7 @@ COMMON = (
 class AgentProfile:
     key: str
     instruction: str
+    prompt_name: str
     context: ContextStrategy
     tools: bool = False
     """도구를 바인딩하나. **`note`는 안 붙입니다** — 그 노트를 이미 통째로 갖고 있어서
@@ -36,6 +37,7 @@ class AgentProfile:
 PROFILES: dict[str, AgentProfile] = {
     "meeting": AgentProfile(
         key="meeting",
+        prompt_name="chat/meeting",
         instruction=(
             f"{COMMON}\n"
             "이 대화는 **진행 중인 회의**의 공유 챗봇입니다. 전사가 매 턴 최신으로 주어집니다. "
@@ -48,6 +50,7 @@ PROFILES: dict[str, AgentProfile] = {
     ),
     "note": AgentProfile(
         key="note",
+        prompt_name="chat/note",
         instruction=(
             f"{COMMON}\n"
             "이 대화는 노트 하나에 대한 질의입니다. 전사와 요약이 전부 주어져 있으니 "
@@ -57,6 +60,7 @@ PROFILES: dict[str, AgentProfile] = {
     ),
     "workspace": AgentProfile(
         key="workspace",
+        prompt_name="chat/workspace",
         instruction=(
             f"{COMMON}\n"
             "이 대화는 워크스페이스 전체에 대한 질의입니다. 노트 목록만 주어져 있어 "
