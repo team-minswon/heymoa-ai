@@ -17,8 +17,12 @@ description: Use when about to git commit in this repo, before staging — to ca
 
 ```bash
 git diff dev...HEAD          # 이미 커밋한 것
-git diff                     # 아직 안 커밋한 것
+git diff                     # 아직 안 커밋한 것 (추적되는 파일만)
+git status --short           # 추적 안 되는 새 파일까지 — 여기서 빠지면 리뷰 없이 커밋됩니다
 ```
+
+**새로 만든 파일을 빠뜨리지 마세요.** `git diff`는 추적 안 되는 파일을 안 보여줍니다.
+`git status --short`의 `??` 파일을 직접 읽거나 `git add -N <파일>`로 diff에 올려서 봅니다.
 
 ## 언제 직렬, 언제 병렬
 
