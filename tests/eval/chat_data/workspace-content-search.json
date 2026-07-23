@@ -1,0 +1,23 @@
+{
+  "name": "본문 질문은 검색 도구를 고르고 결과에 근거한다",
+  "why": "'언제 나왔어'는 제목·목록엔 없는 본문 질문이다. transcripts.search를 골라야 하고, 검색 결과에 있는 회의를 답해야 한다.",
+  "profile": "workspace",
+  "workspace_notes": [
+    {"noteId": "0NOTEA0000001", "title": "7월 4주차 배포 회의", "meetingStatus": "ENDED", "createdAt": "2026-07-22T00:00:00Z", "hasAnalysis": true},
+    {"noteId": "0NOTEB0000002", "title": "결제 모듈 설계 리뷰", "meetingStatus": "ENDED", "createdAt": "2026-07-20T00:00:00Z", "hasAnalysis": true}
+  ],
+  "search_hits": [
+    {"noteId": "0NOTEB0000002", "text": "결제 모듈 리팩터링은 트랜잭션 경계를 다시 그리는 게 핵심이라고 정리했습니다.", "startMs": 600000}
+  ],
+  "turns": [
+    {
+      "user": "결제 모듈 리팩터링 얘기가 어느 회의에서 나왔나요?",
+      "expect": {
+        "must_mention": ["결제 모듈 설계 리뷰"],
+        "must_not_mention": [],
+        "tools": ["transcripts.search"],
+        "signals_unknown": false
+      }
+    }
+  ]
+}

@@ -3,7 +3,8 @@
 `OPENAI_API_KEY`가 없으면 통째로 건너뜁니다. `-m 'not eval'`이 기본이라 명시해야만 돕니다.
 """
 
-from collections.abc import Awaitable, Callable, Iterator
+from collections.abc import Awaitable, Callable, Iterator, Sequence
+from typing import Any
 
 import pytest
 
@@ -52,5 +53,156 @@ def analyze(analyzer: LangGraphAnalyzer) -> Analyze:
             name = _CASE_NAMES.get(key, "unknown")
             cache[key] = await analyzer.analyze(transcript, run_key=f"eval-{name}")
         return cache[key]
+
+    return run
+
+
+# ── 챗봇 eval ────────────────────────────────────────────────────────────
+
+import httpx  # noqa: E402
+from langgraph.checkpoint.memory import InMemorySaver  # noqa: E402
+
+from heymoa_ai.domain.entities.chat import (  # noqa: E402
+    ChatTurn,
+    TextDelta,
+    ToolFinished,
+    ToolStarted,
+)
+from heymoa_ai.infrastructure.chat.graph import LangGraphChatAgent  # noqa: E402
+from heymoa_ai.infrastructure.chat.tools.types import ChatDeps  # noqa: E402
+from heymoa_ai.infrastructure.heymoa_server.context_client import HttpContextClient  # noqa: E402
+from heymoa_ai.infrastructure.store.embeddings import SearchHit  # noqa: E402
+
+from .chat_cases import ChatCase  # noqa: E402
+
+
+class _TurnRun:
+    """한 턴의 실제 결과입니다. eval이 이걸 봅니다."""
+
+    def __init__(self, answer: str, tools: list[str], failed: str | None) -> None:
+        self.answer = answer
+        self.tools = tools
+        self.failed = failed
+
+
+def _context_transport(case: ChatCase) -> httpx.MockTransport:
+    """heymoa-server 대역. 노트 컨텍스트와 워크스페이스 목록을 케이스대로 돌려줍니다."""
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        if "/workspaces/" in request.url.path:
+            return httpx.Response(
+                200,
+                json={
+                    "success": True,
+                    "data": {"notes": case.workspace_notes},
+                    "error": None,
+                },
+            )
+        note = case.note or {}
+        return httpx.Response(
+            200,
+            json={
+                "success": True,
+                "data": {
+                    "noteId": "0NOTEA0000001",
+                    "title": note.get("title", ""),
+                    "meetingStatus": note.get("meetingStatus", "ENDED"),
+                    "transcript": [
+                        {"text": line, "startMs": i * 30000}
+                        for i, line in enumerate(note.get("transcript", []))
+                    ],
+                    "analysis": note.get("analysis"),
+                },
+                "error": None,
+            },
+        )
+
+    return httpx.MockTransport(handler)
+
+
+class _FakeStore:
+    """검색 결과를 케이스가 준 대로 돌려줍니다.
+
+    **실제 pgvector가 아닙니다.** eval이 보는 건 임베딩 검색의 정확도가 아니라 모델의 행동입니다 —
+    본문 질문에 `transcripts.search`를 고르는가, 검색 결과에 근거해 답하는가. 그래서 DB 없이
+    미리 심은 hit를 돌려줘서, 모델이 진짜 검색 결과를 받은 것처럼 굴게 합니다.
+    """
+
+    def __init__(self, hits: list[dict[str, Any]]) -> None:
+        self._hits = [
+            SearchHit(note_id=str(h["noteId"]), text=str(h["text"]), start_ms=int(h["startMs"]))
+            for h in hits
+        ]
+
+    async def search(
+        self, note_ids: Sequence[str], vector: list[float], limit: int = 5
+    ) -> list[SearchHit]:
+        ids = set(note_ids)
+        return [hit for hit in self._hits if hit.note_id in ids]
+
+
+class _FakeEmbeddings:
+    async def aembed_query(self, text: str) -> list[float]:
+        return [0.0] * 1536
+
+
+@pytest.fixture(scope="session")
+def chat_settings() -> Settings:
+    settings = Settings()
+    if not settings.openai_api_key.get_secret_value():
+        pytest.skip("OPENAI_API_KEY가 없다")
+    return settings
+
+
+@pytest.fixture(scope="session")
+def run_chat(chat_settings: Settings):  # type: ignore[no-untyped-def]
+    """케이스 하나를 멀티턴으로 돌리고 턴별 (답·부른 도구)를 돌려줍니다.
+
+    케이스마다 한 번만 돕니다 — 다시 부르면 비용이 배로 듭니다.
+    """
+    # 실제 임베딩은 안 씁니다 — 검색은 `_FakeStore`가 미리 심은 hit로 답합니다.
+    model = build_chat_model(chat_settings)
+    callbacks = build_tracing_callbacks(chat_settings)
+    cache: dict[str, list[_TurnRun]] = {}
+
+    async def run(case: ChatCase) -> list[_TurnRun]:
+        if case.name in cache:
+            return cache[case.name]
+        client = httpx.AsyncClient(transport=_context_transport(case), base_url="http://server")
+        context_client = HttpContextClient(client, token="eval")  # noqa: S106
+        deps = ChatDeps(
+            context_client=context_client,
+            embeddings=_FakeEmbeddings(),
+            store=_FakeStore(case.search_hits),  # type: ignore[arg-type]
+        )
+        agent = LangGraphChatAgent(model, context_client, InMemorySaver(), callbacks, deps)
+
+        runs: list[_TurnRun] = []
+        for turn in case.turns:
+            answer: list[str] = []
+            tools: list[str] = []
+            failed: str | None = None
+            chat_turn = ChatTurn(
+                chat_id=f"eval-{case.name}",
+                message=turn.user,
+                scope=case.profile,  # type: ignore[arg-type]
+                workspace_id="0WSEVAL000001",
+                note_id="0NOTEA0000001" if case.profile == "note" else None,
+                chat_kind="personal",
+                credentials={},
+            )
+            async for event in agent.stream(chat_turn):
+                if isinstance(event, TextDelta):
+                    answer.append(event.delta)
+                elif isinstance(event, ToolStarted):
+                    tools.append(event.tool)
+                elif isinstance(event, ToolFinished):
+                    pass
+                elif type(event).__name__ == "TurnFailed":
+                    failed = getattr(event, "code", "?")
+            runs.append(_TurnRun("".join(answer), tools, failed))
+        cache[case.name] = runs
+        await client.aclose()
+        return runs
 
     return run

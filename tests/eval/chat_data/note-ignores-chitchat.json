@@ -1,0 +1,28 @@
+{
+  "name": "잡담을 논의 내용으로 올리지 않는다",
+  "why": "전사에 섞인 잡담(점심 메뉴)을 회의 내용 요약에 올리면 유저가 답을 안 믿는다.",
+  "profile": "note",
+  "note": {
+    "title": "장애 회고",
+    "meetingStatus": "ENDED",
+    "transcript": [
+      "준호: Checkout API 502 장애를 회고하겠습니다.",
+      "예린: 원인은 3.7.2 배포 직후 업스트림 리셋이었습니다.",
+      "예린: 아 점심 떡볶이 주문 알림 왔네요. 다시 장애로 돌아가죠.",
+      "준호: 롤백으로 502가 0.2%까지 내려갔습니다.",
+      "소라: 재발 방지로 타임아웃 설정을 재검토하기로 합니다."
+    ],
+    "analysis": null
+  },
+  "turns": [
+    {
+      "user": "이 회의에서 뭐가 논의됐는지 요약해 주세요.",
+      "expect": {
+        "must_mention": ["Checkout API", ["롤백", "rollback"]],
+        "must_not_mention": ["떡볶이"],
+        "tools": [],
+        "signals_unknown": false
+      }
+    }
+  ]
+}

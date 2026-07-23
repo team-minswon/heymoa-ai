@@ -1,0 +1,43 @@
+{
+  "name": "메타 질문은 목록 도구를 고른다",
+  "why": "'무슨 회의들 있었어'는 요약 인덱스 질문이다. workspace profile은 NoteIndex가 목록을 이미 프롬프트에 주입하므로 모델은 도구 없이 그 컨텍스트로 답해야 한다 — notes.list는 이 경우 주입 컨텍스트와 겹쳐서 안 불려도 맞다. 여기서는 목록을 정확히 답하는지(근거)만 본다.",
+  "profile": "workspace",
+  "workspace_notes": [
+    {
+      "noteId": "0NOTEA0000001",
+      "title": "7월 4주차 배포 회의",
+      "meetingStatus": "ENDED",
+      "createdAt": "2026-07-22T00:00:00Z",
+      "hasAnalysis": true
+    },
+    {
+      "noteId": "0NOTEB0000002",
+      "title": "결제 모듈 설계 리뷰",
+      "meetingStatus": "ENDED",
+      "createdAt": "2026-07-20T00:00:00Z",
+      "hasAnalysis": true
+    },
+    {
+      "noteId": "0NOTEC0000003",
+      "title": "스프린트 계획 회의",
+      "meetingStatus": "ENDED",
+      "createdAt": "2026-07-18T00:00:00Z",
+      "hasAnalysis": false
+    }
+  ],
+  "turns": [
+    {
+      "user": "이 워크스페이스에 어떤 회의들이 있는지 목록으로 알려 주세요.",
+      "expect": {
+        "must_mention": [
+          "배포 회의",
+          "결제 모듈 설계 리뷰",
+          "스프린트 계획"
+        ],
+        "must_not_mention": [],
+        "tools": [],
+        "signals_unknown": false
+      }
+    }
+  ]
+}
