@@ -166,11 +166,14 @@ class _FakeEmbeddings:
     """
 
     def __init__(self, hit_texts: list[str]) -> None:
-        self._words = {w for t in hit_texts for w in t.split() if len(w) >= 2}
+        self._joined = " ".join(hit_texts)
 
     async def aembed_query(self, text: str) -> list[float]:
-        query_words = {w for w in text.split() if len(w) >= 2}
-        relevant = bool(query_words & self._words)
+        # **부분 문자열로 봅니다.** 정확 토큰 비교는 조사에서 깨집니다 — 검색어 "리팩터링"이
+        # 본문 "리팩터링은"과 안 맞아 올바른 검색을 틀렸다고 봅니다. 검색어의 두 글자 이상
+        # 조각이 본문 어딘가에 있으면 관련으로 칩니다. 완전한 의미 검색은 아니지만, 본문
+        # 핵심어가 없는 검색어("회의")는 여전히 걸러집니다.
+        relevant = any(len(w) >= 2 and w in self._joined for w in text.split())
         return [1.0, *([0.0] * 1535)] if relevant else [0.0] * 1536
 
 
