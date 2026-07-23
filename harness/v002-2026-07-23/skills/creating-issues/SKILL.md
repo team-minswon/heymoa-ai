@@ -40,6 +40,7 @@ description: Use when you discover follow-up work or a blocker mid-task in this 
 
 ## 하지 않는 것
 
-- **spec 폴더를 만들지 않습니다.** 발견 시점엔 spec을 쓸 만큼 알지 못합니다. spec은
-  `working-an-issue` 3단계의 몫이고, 빈 폴더는 그 skill의 `docs/issues/` 점검을 거짓 양성으로 오염시킵니다
+- **spec 폴더·파일을 만들지 않습니다.** 발견 시점엔 spec을 쓸 만큼 알지 못합니다. 본문 끝
+  `설계:` 줄은 spec이 **놓일 경로**(`docs/issues/APP-<n>-<slug>/spec.md`)를 미리 가리키는
+  forward 링크입니다 — 경로만 적고 파일은 `working-an-issue` 3단계가 만듭니다
 - **브랜치를 파지 않습니다.** 만드는 것과 착수는 별개입니다. 착수는 `working-an-issue`입니다
