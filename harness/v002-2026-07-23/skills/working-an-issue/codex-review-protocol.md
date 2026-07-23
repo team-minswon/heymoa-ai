@@ -30,21 +30,21 @@ flowchart TB
 
 **리뷰 지침(프롬프트)을 반드시 함께 넘깁니다.** 기본 리뷰는 레포 맥락이 없어 오탐이 납니다
 (예: 런타임에 있는 툴을 없다고 지적). 프롬프트 원본은
-[`codex-review-prompt.md`](codex-review-prompt.md)입니다.
+[`codex-review-prompt.md`](codex-review-prompt.md)이고, **리뷰 범위(dev 대비 diff)를 프롬프트
+첫 줄에 담고 있습니다.**
 
 ```bash
-codex review --base dev "$(cat .claude/skills/working-an-issue/codex-review-prompt.md)"
+codex review "$(cat .claude/skills/working-an-issue/codex-review-prompt.md)"
 ```
 
-| 무엇을 리뷰 | `--base dev` 대신 |
-|---|---|
-| 커밋 안 한 변경 | `--uncommitted` |
-| 특정 커밋 | `--commit <SHA>` |
+> ⚠️ `codex review`는 **`--base`/`--uncommitted`/`--commit`과 프롬프트를 같이 못 씁니다**
+> (`error: --base cannot be used with [PROMPT]`). 그래서 범위 플래그 대신 **범위를 프롬프트
+> 문장으로** 적습니다. 커밋 안 한 변경만 보려면 프롬프트 첫 줄을 "커밋 안 한 변경을
+> 리뷰해 주세요"로 바꿔 넘깁니다.
 
 PR마다 **특히 봐줬으면 하는 곳**이 있으면 프롬프트 뒤에 한 줄 덧붙입니다.
 
-**새로 만든 파일이 아직 커밋 전이면** `--uncommitted`는 추적되는 변경만 봅니다.
-`git add -N <파일>`(intent-to-add)로 diff에 올리거나, 커밋한 뒤 `--base dev`로 봅니다.
+**새로 만든 파일은** 커밋한 뒤 리뷰하거나 `git add -N <파일>`(intent-to-add)로 diff에 올립니다.
 
 ## PR 코멘트 형식
 

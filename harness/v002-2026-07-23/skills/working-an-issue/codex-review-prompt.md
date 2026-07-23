@@ -1,4 +1,4 @@
-이 브랜치를 리뷰해 주세요. 이 레포는 heymoa-ai(FastAPI + LangGraph, 내부 전용)입니다.
+`dev` 브랜치 대비 이 브랜치의 커밋 변경(diff)을 리뷰해 주세요. 이 레포는 heymoa-ai(FastAPI + LangGraph, 내부 전용)입니다.
 
 리뷰 기준은 `AGENTS.md`·`CLAUDE.md`가 원본입니다 — 그대로 따르세요.
 레이어 방향(domain ← application ← infra/presentation), `toolCredentials` 유출,
