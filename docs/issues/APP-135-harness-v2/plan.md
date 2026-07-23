@@ -1,22 +1,22 @@
 # harness v2 구현 계획
 
 > **For agentic workers:** REQUIRED SUB-SKILL: superpowers:subagent-driven-development
-> 또는 superpowers:executing-plans로 태스크 단위로 구현한다. 스텝은 `- [ ]`로 추적한다.
+> 또는 superpowers:executing-plans로 태스크 단위로 구현합니다. 스텝은 `- [ ]`로 추적합니다.
 
-**Goal:** commit 전 다차원 리뷰 skill과 merge 전 애니메이션 아티팩트 skill을 harness v002로 얹고, 심링크로 승격한다.
+**Goal:** commit 전 다차원 리뷰 skill과 merge 전 애니메이션 아티팩트 skill을 harness v002로 얹고, 심링크로 승격합니다.
 
-**Architecture:** v001을 v002 폴더로 복사한 뒤 skill 2개를 추가하고 `working-an-issue`에 두 스텝을 끼운다. 두 skill은 선제적이라 시험으로 표시하고, dogfood 1건 + 관측 가능한 되돌림 조건을 ADR에 못박는다. 자체 코드 없이 기존 툴(Agent·Artifact·artifact-design)을 재사용한다.
+**Architecture:** v001을 v002 폴더로 복사한 뒤 skill 2개를 추가하고 `working-an-issue`에 두 스텝을 끼웁니다. 두 skill은 선제적이라 시험으로 표시하고, dogfood 1건 + 관측 가능한 되돌림 조건을 ADR에 못박습니다. 자체 코드 없이 기존 툴(Agent·Artifact·artifact-design)을 재사용합니다.
 
 **Tech Stack:** 마크다운 skill/rule 파일, 심링크, Agent 툴, Artifact 툴, `artifact-design` skill.
 
 ## Global Constraints
 
 - 식별자(파일명·브랜치명)는 영어, 문서 본문은 한국어. **skill/rule 본문은 존댓말, spec/ADR은 평어** (레포 관례)
-- 제목(커밋·PR)은 명사형으로 끝낸다. 커밋 메시지에 Linear 키 안 넣는다
-- v001(`harness/v001-2026-07-22/`)은 **손대지 않는다**. 전부 v002에서 한다
-- 새 skill 둘은 **자체 코드 없음** — 쳐낼 때 SKILL.md + 심링크만 지우면 끝
-- 커밋은 `committing` skill을 따른다 — 되돌릴 수 있는 단위 하나가 커밋 하나
-- **저작 계획이라 프로즈 전문을 여기 복붙하지 않는다.** 각 태스크는 frontmatter(verbatim)·필수 섹션·핵심 내용·검증을 준다. 프로즈는 구현이 spec을 근거로 쓴다
+- 제목(커밋·PR)은 명사형으로 끝냅니다. 커밋 메시지에 Linear 키 안 넣습니다
+- v001(`harness/v001-2026-07-22/`)은 **손대지 않습니다**. 전부 v002에서 합니다
+- 새 skill 둘은 **자체 코드 없음** — 쳐낼 때 SKILL.md + 심링크만 지우면 끝입니다
+- 커밋은 `committing` skill을 따릅니다 — 되돌릴 수 있는 단위 하나가 커밋 하나
+- **저작 계획이라 프로즈 전문을 여기 복붙하지 않습니다.** 각 태스크는 frontmatter(verbatim)·필수 섹션·핵심 내용·검증을 줍니다. 프로즈는 구현이 spec을 근거로 씁니다
 
 ---
 
@@ -49,7 +49,7 @@ flowchart LR
     T6 --> T7[T7 심링크 승격<br/>+검증]
 ```
 
-심링크 승격(T7)이 **마지막**이다 — 빌드 중엔 v001이 활성으로 남아 안전하다.
+심링크 승격(T7)이 **마지막**입니다 — 빌드 중엔 v001이 활성으로 남아 안전합니다.
 
 ---
 
@@ -67,7 +67,7 @@ cp -R harness/v001-2026-07-22 harness/v002-2026-07-23
 
 - [ ] **Step 2: README 헤더를 v002로, skill 표에 `상태`·`폐기 조건` 열 추가**
 
-`# harness v002 — 2026-07-23`로 바꾸고, 스캐폴드 문구를 실제 상태로 갱신한다.
+`# harness v002 — 2026-07-23`로 바꾸고, 스캐폴드 문구를 실제 상태로 갱신합니다.
 skill 표를 이 모양으로:
 
 | skill | 언제 | 상태 | 폐기 조건 |
@@ -90,7 +90,7 @@ skill 표를 이 모양으로:
 - Create: `harness/v002-2026-07-23/skills/reviewing-before-commit/SKILL.md`
 
 **Interfaces:**
-- Produces: `working-an-issue`가 "① 리뷰" 스텝에서 이 skill을 이름으로 참조한다
+- Produces: `working-an-issue`가 "① 리뷰" 스텝에서 이 skill을 이름으로 참조합니다
 
 - [ ] **Step 1: SKILL.md 작성**
 
@@ -122,7 +122,7 @@ description: Use when about to git commit in this repo, before staging — to ca
 - Create: `harness/v002-2026-07-23/skills/explaining-with-artifact/SKILL.md`
 
 **Interfaces:**
-- Produces: `working-an-issue`가 "② 아티팩트" 스텝에서 이 skill을 이름으로 참조한다
+- Produces: `working-an-issue`가 "② 아티팩트" 스텝에서 이 skill을 이름으로 참조합니다
 
 - [ ] **Step 1: SKILL.md 작성**
 
@@ -136,9 +136,9 @@ description: Use when a PR changes runtime behavior (request sequence, LangGraph
 
 필수 섹션:
 - **Overview** — 런타임이 바뀐 PR에서 팀원이 볼 애니메이션 아티팩트를 만들어 PR에 링크. 한 줄 원칙
-- **언제 발동/스킵** (비자명 → 작은 flowchart): 런타임 동작(시퀀스·LangGraph 상태 전이·장애 fallback)이 바뀌었나? 아니면 **스킵하고 그렇게 말한다**(문서·하네스 PR)
-- **만드는 법** — `artifact-design` skill을 먼저 연다(REQUIRED SUB-SKILL, `@` 링크 금지·이름으로). 커스텀 애니메이션 SVG/JS로 런타임을 보인다. Artifact 툴로 publish(기본 비공개). 공유 URL을 PR 본문에
-- **무엇을 애니메이션하나** (표): 시퀀스→요청 흐름 / 상태 전이→노드별 state 변화 / fallback→장애 경로. 정적 mermaid로 충분하면 아티팩트 안 만든다(YAGNI)
+- **언제 발동/스킵** (비자명 → 작은 flowchart): 런타임 동작(시퀀스·LangGraph 상태 전이·장애 fallback)이 바뀌었나요? 아니면 **스킵하고 그렇게 말합니다**(문서·하네스 PR)
+- **만드는 법** — `artifact-design` skill을 먼저 엽니다(REQUIRED SUB-SKILL, `@` 링크 금지·이름으로). 커스텀 애니메이션 SVG/JS로 런타임을 보입니다. Artifact 툴로 publish(기본 비공개). 공유 URL을 PR 본문에
+- **무엇을 애니메이션하나** (표): 시퀀스→요청 흐름 / 상태 전이→노드별 state 변화 / fallback→장애 경로. 정적 mermaid로 충분하면 아티팩트 안 만듭니다(YAGNI)
 - **시험 skill 배너** + 폐기 조건 + ADR 링크
 - **Red Flags** 표 (예: 안 바뀐 PR에 아티팩트 강제 / 남의 조직 사칭 페이지 publish 금지)
 
@@ -170,7 +170,7 @@ description: Use when starting work on a Linear issue in this repo (label heymoa
 
 - [ ] **Step 3: "언제 그만 기다리나" 섹션을 `codex-review-protocol.md`로 분리** (평가 발견 ④, 길이 상쇄)
 
-해당 섹션(codex 재리뷰 대기·👍 반응·15분 상한·mermaid)을 새 파일로 옮기고, 본문엔 한 줄 요약 + 이름 참조만 남긴다. *분리가 오히려 복잡하면 본문 유지하고 이 스텝 스킵 — 그 판단을 커밋 메시지에 기록.*
+해당 섹션(codex 재리뷰 대기·👍 반응·15분 상한·mermaid)을 새 파일로 옮기고, 본문엔 한 줄 요약 + 이름 참조만 남깁니다. *분리가 오히려 복잡하면 본문 유지하고 이 스텝 스킵 — 그 판단을 커밋 메시지에 기록.*
 
 - [ ] **Step 4: 검증** — `wc -w SKILL.md`가 수정 전(1271)보다 작거나 비슷. description에 워크플로 동사 없음. 두 skill 이름이 흐름에 등장. `grep -c '언제 그만 기다리나' SKILL.md` 로 중복 없음 확인
 - [ ] **Step 5: 커밋** — `docs(harness): working-an-issue에 리뷰·아티팩트 스텝 삽입과 description 정정`
@@ -189,7 +189,7 @@ Frontmatter: `scope: harness`, `status: active`. 본문:
 - **근거**: v001에 리뷰·설명 단계 공백. 단 선제적이라 하네스 철학·writing-skills Iron Law와 충돌
 - **되돌리는 조건** (관측 신호, verbatim): reviewing-before-commit = 3이슈 연속 Critical/High 0건 OR codex가 잡은 걸 사전에 못 잡음 → 삭제. explaining-with-artifact = 5 PR간 아무도 참조·언급 안 함 → 삭제
 - **재검토일**: 2026-08-23. 그날 `active` 승격 또는 `reverted`
-- 되돌리면 SKILL.md 2개 + 심링크만 지운다(자체 코드 없음)
+- 되돌리면 SKILL.md 2개 + 심링크만 지웁니다(자체 코드 없음)
 
 - [ ] **Step 2: 검증** — `ls docs/decisions/`에 파일 존재. frontmatter에 `scope`·`status`. "되돌리는 조건"에 관측 신호 + 날짜
 - [ ] **Step 3: 커밋** — `docs(adr): 선제 리뷰·아티팩트 skill 도입과 되돌림 조건 기록`
@@ -206,12 +206,12 @@ Frontmatter: `scope: harness`, `status: active`. 본문:
 ```bash
 git diff dev...HEAD --stat
 ```
-skill을 열고, 이 diff(주로 마크다운)에 5차원을 적용. 적응형 판단상 diff가 문서 위주라 직렬 순회가 맞을 것.
+skill을 열고, 이 diff(주로 마크다운)에 5차원을 적용. 적응형 판단상 diff가 문서 위주라 직렬 순회가 맞을 것입니다.
 
 - [ ] **Step 2: 결과를 `dogfood.md`에 심각도별로 기록**
 
 - 리뷰가 낸 것(심각도별). Critical/High 있으면 이 PR에서 수정
-- **판정**: 실지적을 냈나(GREEN 근거) vs codex 중복·잡음(RED, 조정 필요). skill 자체를 고쳤으면 무엇을 왜
+- **판정**: 실지적을 냈나요(GREEN 근거) vs codex 중복·잡음(RED, 조정 필요). skill 자체를 고쳤으면 무엇을 왜
 - 이게 ADR 되돌림 조건의 첫 데이터포인트
 
 - [ ] **Step 3: 검증** — `dogfood.md`에 심각도별 결과 + GREEN/RED 판정 존재. Critical/High가 있었다면 해결됐거나 사유 기록

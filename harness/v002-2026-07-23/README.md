@@ -1,26 +1,26 @@
 # harness v002 — 2026-07-23
 
-v001에 **리뷰·설명 단계**를 얹은 하네스. agent와 hook은 아직 비어 있다.
+v001에 **리뷰·설명 단계**를 얹은 하네스. agent와 hook은 아직 비어 있습니다.
 새로 얹은 skill 둘(`reviewing-before-commit`·`explaining-with-artifact`)은
-**선제적이라 시험 skill로 표시**한다 — 값을 못 하면 쳐낸다. 근거와 되돌림 조건은
+**선제적이라 시험 skill로 표시**합니다 — 값을 못 하면 쳐냅니다. 근거와 되돌림 조건은
 [ADR](../../docs/decisions/2026-07-23-experimental-review-artifact-skills.md).
 
 ## rule — 매 세션 읽힌다
 
 | rule | 무엇 |
 |---|---|
-| [`docs-layout`](rules/docs-layout.md) | 설계·계획을 어디에 쓰나. superpowers 기본 경로를 덮는다 |
-| [`visualize`](rules/visualize.md) | 문서·응답·리뷰에 mermaid를 먼저 쓴다. `AGENTS.md`의 리뷰 규칙을 나머지로 넓힌다 |
-| [`writing-issues`](rules/writing-issues.md) | 이슈는 설계 문서가 아니다. 네 덩어리로 짧게 쓰고 spec을 링크한다 |
+| [`docs-layout`](rules/docs-layout.md) | 설계·계획을 어디에 쓰나. superpowers 기본 경로를 덮습니다 |
+| [`visualize`](rules/visualize.md) | 문서·응답·리뷰에 mermaid를 먼저 씁니다. `AGENTS.md`의 리뷰 규칙을 나머지로 넓힙니다 |
+| [`writing-issues`](rules/writing-issues.md) | 이슈는 설계 문서가 아닙니다. 네 덩어리로 짧게 쓰고 spec을 링크합니다 |
 | [`issue-tracking`](rules/issue-tracking.md) | 상태 전이 시점과 댓글을 다는 다섯 순간 |
-| [`autonomous-run`](rules/autonomous-run.md) | 사용자가 자리를 비운 구간에서 승인 게이트를 스스로 통과하고 기록한다 |
+| [`autonomous-run`](rules/autonomous-run.md) | 사용자가 자리를 비운 구간에서 승인 게이트를 스스로 통과하고 기록합니다 |
 
-`.claude/rules/`는 CLAUDE.md와 같은 우선순위로 **launch 때 전부 로드된다.**
-그래서 **CLAUDE.md를 안 건드리고도 항상 걸리는 규칙을 하네스가 가질 수 있다.**
-대신 매번 컨텍스트를 먹으니 짧게 쓴다 — 자세한 절차는 skill로 내린다.
+`.claude/rules/`는 CLAUDE.md와 같은 우선순위로 **launch 때 전부 로드됩니다.**
+그래서 **CLAUDE.md를 안 건드리고도 항상 걸리는 규칙을 하네스가 가질 수 있습니다.**
+대신 매번 컨텍스트를 먹으니 짧게 씁니다 — 자세한 절차는 skill로 내립니다.
 
 skill이 아니라 rule에 두는 기준: **skill을 안 열어도 걸려야 하는가.**
-경로 규칙이 그렇다. `brainstorming`을 직접 부르면 `working-an-issue`를 안 거치기 때문이다.
+경로 규칙이 그렇습니다. `brainstorming`을 직접 부르면 `working-an-issue`를 안 거치기 때문입니다.
 
 ## skill — 부를 때 읽힌다
 
@@ -31,16 +31,16 @@ skill이 아니라 rule에 두는 기준: **skill을 안 열어도 걸려야 하
 | [`reviewing-before-commit`](skills/reviewing-before-commit/SKILL.md) | 커밋 직전 | **시험** | 3이슈 연속 Critical/High 0건, 또는 codex가 잡은 걸 사전에 못 잡음 |
 | [`explaining-with-artifact`](skills/explaining-with-artifact/SKILL.md) | merge 전 (런타임 변경 시) | **시험** | 5 PR 동안 아무도 아티팩트를 참조·언급 안 함 |
 
-`working-an-issue`·`committing`은 **실제로 밟은 지뢰만** 적혀 있다.
-시험 skill 둘은 아직 안 밟은 지뢰를 선제적으로 다룬다 — 그래서 시험이다.
-폐기 조건에 걸리면 SKILL.md와 심링크에서 빼면 끝난다(자체 코드 없음).
-상상으로 쓴 규칙은 없는 것보다 나쁘므로, 재검토일(2026-08-23)에 승격 또는 되돌린다.
+`working-an-issue`·`committing`은 **실제로 밟은 지뢰만** 적혀 있습니다.
+시험 skill 둘은 아직 안 밟은 지뢰를 선제적으로 다룹니다 — 그래서 시험입니다.
+폐기 조건에 걸리면 SKILL.md와 심링크에서 빼면 끝납니다(자체 코드 없음).
+상상으로 쓴 규칙은 없는 것보다 나쁘므로, 재검토일(2026-08-23)에 승격하거나 되돌립니다.
 
 ## agent와 hook이 비어 있는 이유
 
-superpowers(프로세스)와 ponytail(과설계 억제)이 지금 필요한 걸 덮는다.
-그 위에 얹을 것은 이 도메인의 판단 기준인데, 무엇이 부족한지는 겪어봐야 안다.
-넣을 후보와 각각의 트리거는 [`docs/roadmap.md`](../../docs/roadmap.md)에 있다.
+superpowers(프로세스)와 ponytail(과설계 억제)이 지금 필요한 걸 덮습니다.
+그 위에 얹을 것은 이 도메인의 판단 기준인데, 무엇이 부족한지는 겪어봐야 압니다.
+넣을 후보와 각각의 트리거는 [`docs/roadmap.md`](../../docs/roadmap.md)에 있습니다.
 
 ## 어떻게 연결되나
 
@@ -49,9 +49,9 @@ superpowers(프로세스)와 ponytail(과설계 억제)이 지금 필요한 걸 
 | rule | `.claude/rules` → `harness/v002-2026-07-23/rules` 심링크 |
 | skill | `.claude/skills` → `harness/v002-2026-07-23/skills` 심링크 |
 | hook | `settings.json`에서 `${CLAUDE_PROJECT_DIR}/harness/v002-2026-07-23/hooks/...` 직접 지정 |
-| agent | 첫 agent를 만들 때 심링크가 동작하는지 `claude --debug`로 먼저 확인한다 |
+| agent | 첫 agent를 만들 때 심링크가 동작하는지 `claude --debug`로 먼저 확인합니다 |
 
-버전을 바꾸려면 심링크만 다시 건다.
+버전을 바꾸려면 심링크만 다시 겁니다.
 
 ```bash
 ln -sfn ../harness/v002-2026-07-23/rules  .claude/rules
@@ -61,6 +61,6 @@ ln -sfn ../harness/v002-2026-07-23/skills .claude/skills
 ## 언제 v003이 되나
 
 마일스톤마다. 다음 후보는 첫 그래프, 평가 도입, 배포.
-오타나 문구 수정은 이 폴더 안에서 그대로 고친다 — git이 이미 추적한다.
+오타나 문구 수정은 이 폴더 안에서 그대로 고칩니다 — git이 이미 추적합니다.
 
 설계 전문은 [지식 구조 재설계](../../docs/archive/2026-07-22-repo-knowledge-structure.md).
