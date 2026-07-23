@@ -5,9 +5,9 @@ description: Use when a PR changes runtime behavior (request sequence, LangGraph
 
 # 아티팩트로 설명하기
 
-> ⚠️ **시험 skill입니다.** 아직 값이 증명되지 않았습니다. 5 PR 동안 아무도 아티팩트를
-> 참조·언급하지 않으면 쳐냅니다 —
-> [ADR](../../../../docs/decisions/2026-07-23-experimental-review-artifact-skills.md).
+> ⚠️ **시험 skill입니다.** 아직 값이 증명되지 않았습니다. 값을 못 하면 쳐냅니다 —
+> 폐기 조건과 재검토일은
+> [ADR](../../../../docs/decisions/2026-07-23-experimental-review-artifact-skills.md)이 원본입니다.
 
 merge 전에, **런타임 동작이 바뀐 PR**에서 팀원이 볼 애니메이션 아티팩트를 만들어 PR에 링크합니다.
 정적 그림으로는 안 보이는 **시간 축의 변화**(요청이 오가는 순서, 상태가 노드마다 바뀌는 모양,
