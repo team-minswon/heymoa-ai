@@ -21,8 +21,8 @@ class InProcessApprovalRegistry:
     # ponytail: 단일 인스턴스 전제입니다. 인스턴스가 둘 이상이면 Redis pub/sub으로 교체합니다.
     def __init__(self, timeout: float = DEFAULT_TIMEOUT) -> None:
         self._timeout = timeout
-        # **키가 `(chatId, approvalId)`입니다.** `approvalId`가 tool_call id라서 provider가
-        # 바뀌거나 server가 경로를 잘못 조합하면 남의 대화 승인을 깨울 수 있습니다.
+        # **키가 `(chatId, approvalId)`입니다.** `approvalId`는 발급마다 다른 TSID지만,
+        # server가 경로를 잘못 조합하면 남의 대화 승인을 깨울 수 있습니다.
         # 계약이 `chatId`를 주는데 안 쓰면 그 정보를 버리는 것입니다.
         self._pending: dict[tuple[str, str], asyncio.Future[ApprovalDecision]] = {}
 
