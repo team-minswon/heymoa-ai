@@ -38,7 +38,11 @@ def analyzer() -> Iterator[LangGraphAnalyzer]:
     settings = Settings()
     if not settings.openai_api_key.get_secret_value():
         pytest.skip("OPENAI_API_KEY가 없다")
-    yield LangGraphAnalyzer(build_chat_model(settings), build_tracing_callbacks(settings))
+    # settings를 넘겨야 eval이 Langfuse production 프롬프트를 검증합니다. 키가 없으면
+    # resolve_prompt가 코드 상수 fallback으로 빠지므로 키 없는 eval은 지금과 동일합니다.
+    yield LangGraphAnalyzer(
+        build_chat_model(settings), build_tracing_callbacks(settings), settings=settings
+    )
     flush_tracing()
 
 
@@ -208,7 +212,10 @@ def run_chat(chat_settings: Settings):  # type: ignore[no-untyped-def]
             embeddings=_FakeEmbeddings([str(h["text"]) for h in case.search_hits]),
             store=_FakeStore(case.search_hits),  # type: ignore[arg-type]
         )
-        agent = LangGraphChatAgent(model, context_client, InMemorySaver(), callbacks, deps)
+        # settings로 Langfuse production 프롬프트를 검증합니다 (키 없으면 fallback, 지금과 동일).
+        agent = LangGraphChatAgent(
+            model, context_client, InMemorySaver(), callbacks, deps, settings=chat_settings
+        )
 
         runs: list[_TurnRun] = []
         for turn in case.turns:
