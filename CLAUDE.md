@@ -69,7 +69,7 @@ uv run pytest              # 전체   (eval 제외. 돌리려면 uv run pytest -
 | 분석 흐름 (class·sequence) | [`docs/design/analysis-sequence.md`](docs/design/analysis-sequence.md) |
 | 테이블과 마이그레이션 | [`docs/design/erd.md`](docs/design/erd.md) |
 | LangGraph 상태·평가·토큰 비용 | [`docs/llmops/`](docs/llmops/) |
-| 하네스 현재 버전 | [`harness/v001-2026-07-22/`](harness/v001-2026-07-22/README.md) |
+| 하네스 현재 버전 | [`harness/v002-2026-07-23/`](harness/v002-2026-07-23/README.md) |
 
 우리가 소유하지 않는 것: public edge, 유저 인증, 비즈니스 데이터 원본(note·user·workspace),
 OAuth refresh token, 잡 상태·재시도·워치독. 전부 heymoa-server 소유다.
