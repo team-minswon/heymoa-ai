@@ -66,6 +66,7 @@ from heymoa_ai.infrastructure.config import Settings
 from heymoa_ai.infrastructure.heymoa_server.context_client import HttpContextClient
 from heymoa_ai.infrastructure.llm import CachedPrompt
 from heymoa_ai.infrastructure.prompts import resolve_prompt
+from heymoa_ai.infrastructure.tsid import tsid
 
 __all__ = ["ChatContext", "ChatState", "LangGraphChatAgent"]
 
@@ -314,7 +315,9 @@ def _approve(call: dict[str, Any]) -> bool:
             # 늦게 눌렸을 때, id가 겹치면 **현재 대기가 그 승인으로 풀립니다** — 유저가
             # 지금 카드를 안 봤는데 쓰기 도구가 돕니다. 재개 때 이 값이 다시 계산되지만
             # `interrupt()`가 저장된 결정을 돌려줘서 payload는 무시됩니다.
-            "approvalId": uuid4().hex,
+            # server 승인 API path·공유 챗봇 조회에 공개 식별자로 노출돼서 13자 TSID로 발급합니다
+            # (계약 `^[0-9A-HJKMNP-TV-Z]{13}$`). 13자가 아니면 server가 승인 row 등록을 건너뜁니다.
+            "approvalId": tsid(),
             "toolCallId": str(call["id"]),
             # 계약 이름으로 되돌립니다. 모델은 밑줄 이름을 보지만 server·web은 점 이름을 압니다.
             "tool": contract_name(str(call["name"])),
