@@ -138,7 +138,9 @@ class _FakeStore:
         self, note_ids: Sequence[str], vector: list[float], limit: int = 5
     ) -> list[SearchHit]:
         ids = set(note_ids)
-        return [hit for hit in self._hits if hit.note_id in ids]
+        # 실제 `PgEmbeddingStore.search`처럼 limit을 지킵니다 — 안 지키면 모델이 limit=0으로
+        # 잘못 불러도 eval만 hit를 줘서 실제 경로와 갈라집니다.
+        return [hit for hit in self._hits if hit.note_id in ids][:limit]
 
 
 class _FakeEmbeddings:

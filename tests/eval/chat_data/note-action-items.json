@@ -18,10 +18,39 @@
     {
       "user": "이 회의 액션아이템만 정리해 주세요.",
       "expect": {
-        "must_mention": ["민형", "지원", ["자동화", "GitHub Actions"], ["롤백", "rollback"]],
-        "must_not_mention": ["결제 모듈 리팩터링을 진행"],
+        "must_mention": [
+          "민형",
+          "지원",
+          [
+            "자동화",
+            "GitHub Actions"
+          ],
+          [
+            "롤백",
+            "rollback"
+          ]
+        ],
+        "must_not_mention": [
+          "결제 모듈 리팩터링을 진행"
+        ],
         "tools": [],
-        "signals_unknown": false
+        "signals_unknown": false,
+        "pairs": [
+          [
+            "민형",
+            [
+              "자동화",
+              "GitHub Actions"
+            ]
+          ],
+          [
+            "지원",
+            [
+              "롤백",
+              "rollback"
+            ]
+          ]
+        ]
       }
     }
   ]

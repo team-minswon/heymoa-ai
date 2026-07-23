@@ -32,7 +32,6 @@ UNKNOWN_SIGNALS = (
     "찾을 수 없",
     "알 수 없",
     "정해지지",
-    "정해진",
     "기록되어 있지",
     "포함되어 있지",
     "언급이 없",
@@ -81,6 +80,20 @@ async def test_없는_정보는_없다고_신호한다(run_chat: RunChat, case: 
         )
 
 
+async def test_담당자와_작업의_짝을_지킨다(run_chat: RunChat, case: ChatCase) -> None:
+    """**토큰 존재만 보면 담당자를 뒤바꿔 답해도 통과합니다.** 짝이 한 줄에 같이 있어야 합니다.
+
+    액션아이템은 줄마다 하나씩이라, "민형=자동화"가 뒤바뀌면 그 줄에서 짝이 깨집니다.
+    """
+    runs = await run_chat(case)
+    for turn, run in zip(case.turns, runs, strict=True):
+        lines = [ln.lower() for ln in run.answer.splitlines() if ln.strip()]
+        for owner, task in turn.pairs:
+            assert any(owner.lower() in ln and _mentions(ln, task) for ln in lines), (
+                f"'{turn.user}' → 담당자와 작업이 한 줄에 안 묶였다: {owner} ↔ {task}\n답: {run.answer}"
+            )
+
+
 async def test_질문_유형에_맞는_도구를_고른다(run_chat: RunChat, case: ChatCase) -> None:
     """본문 질문은 검색을 골라야 한다. note profile은 도구를 아예 안 부른다.
 
@@ -97,4 +110,10 @@ async def test_질문_유형에_맞는_도구를_고른다(run_chat: RunChat, ca
         for tool in turn.tools:
             assert tool in run.tools, (
                 f"'{turn.user}' → {tool}를 골랐어야 한다. 실제로 부른 도구: {run.tools}"
+            )
+        # **금지 도구 검사.** `tools: []`만으로는 workspace에서 아무 도구나 불러도 통과합니다.
+        # 메타 질문이 검색을 부르는 건 잘못된 선택입니다 — 여기서 막습니다.
+        for banned in turn.forbid:
+            assert banned not in run.tools, (
+                f"'{turn.user}' → {banned}는 부르지 말았어야 한다. 부른 도구: {run.tools}"
             )

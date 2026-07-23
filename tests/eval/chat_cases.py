@@ -21,7 +21,11 @@ class Turn:
     """문자열이면 그대로, 리스트면 그중 하나만 있어도 됩니다 (표기 차이 흡수)."""
     must_not_mention: list[str]
     tools: list[str]
-    """이 턴에 불려야 하는 도구의 계약 이름들. `[]`면 도구를 안 불러야 합니다 (note profile 즉답)."""
+    """이 턴에 불려야 하는 도구의 계약 이름들 (subset)."""
+    forbid: list[str]
+    """이 턴에 부르면 안 되는 도구들. 메타 질문이 검색을 고르는 잘못을 막습니다."""
+    pairs: list[tuple[str, str | list[str]]]
+    """[담당자, 작업] 짝. 둘이 답의 한 줄에 같이 있어야 합니다 (뒤바꿈 방지)."""
     signals_unknown: bool
     """답이 "모른다/없다"를 신호해야 하나. 없는 정보를 물었을 때 지어내면 안 됩니다."""
 
@@ -45,6 +49,8 @@ def _load(path: Path) -> ChatCase:
             must_mention=t["expect"].get("must_mention", []),
             must_not_mention=t["expect"].get("must_not_mention", []),
             tools=t["expect"].get("tools", []),
+            forbid=t["expect"].get("forbid", []),
+            pairs=[(p[0], p[1]) for p in t["expect"].get("pairs", [])],
             signals_unknown=t["expect"].get("signals_unknown", False),
         )
         for t in raw["turns"]

@@ -36,7 +36,10 @@
         ],
         "must_not_mention": [],
         "tools": [],
-        "signals_unknown": false
+        "signals_unknown": false,
+        "forbid": [
+          "transcripts.search"
+        ]
       }
     }
   ]
