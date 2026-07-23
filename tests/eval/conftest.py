@@ -157,11 +157,21 @@ class _FakeStore:
 
 
 class _FakeEmbeddings:
+    """검색어가 hit 본문과 **단어를 공유할 때만** 관련 벡터를 냅니다.
+
+    실제 pgvector는 검색어 임베딩으로 결과가 갈립니다. 항상 같은 벡터를 주면 모델이
+    `query="회의"`처럼 본문 핵심어 없는 값으로 불러도 스토어가 hit를 줘서, 무엇을 검색했는지가
+    검증되지 않습니다. 완전한 의미 검색은 아니지만 — 검색어에 본문 단어가 없으면 영벡터라
+    hit가 안 나옵니다.
+    """
+
+    def __init__(self, hit_texts: list[str]) -> None:
+        self._words = {w for t in hit_texts for w in t.split() if len(w) >= 2}
+
     async def aembed_query(self, text: str) -> list[float]:
-        # **빈·공백 검색어는 영벡터.** 실제 pgvector는 검색어 임베딩으로 결과가 갈립니다 —
-        # 모델이 `query=""`로 잘못 부르면 관련 결과가 없어야 하는데, 항상 같은 벡터를 주면
-        # 스토어가 note_id만 보고 hit를 줘서 잘못된 검색을 eval이 가려줍니다.
-        return [0.0] * 1536 if not text.strip() else [1.0, *([0.0] * 1535)]
+        query_words = {w for w in text.split() if len(w) >= 2}
+        relevant = bool(query_words & self._words)
+        return [1.0, *([0.0] * 1535)] if relevant else [0.0] * 1536
 
 
 @pytest.fixture(scope="session")
@@ -192,7 +202,7 @@ def run_chat(chat_settings: Settings):  # type: ignore[no-untyped-def]
         context_client = HttpContextClient(client, token="eval")  # noqa: S106
         deps = ChatDeps(
             context_client=context_client,
-            embeddings=_FakeEmbeddings(),
+            embeddings=_FakeEmbeddings([str(h["text"]) for h in case.search_hits]),
             store=_FakeStore(case.search_hits),  # type: ignore[arg-type]
         )
         agent = LangGraphChatAgent(model, context_client, InMemorySaver(), callbacks, deps)
