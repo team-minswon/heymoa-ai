@@ -11,13 +11,36 @@ from heymoa_ai.infrastructure.config import Settings
 
 __all__ = ["resolve_prompt"]
 
+FETCH_TIMEOUT_SECONDS = 2
+"""Langfuse 조회 상한입니다. **SDK 기본(5s×3회 = 최대 15s+)을 그대로 쓰면 안 됩니다** —
+냉시작·캐시 만료에 Langfuse가 죽어 있으면 그 시간만큼 요청 경로(챗봇 첫 토큰·분석 프롬프트
+조회)가 막힙니다. fallback은 코드 상수라 곧바로 답할 수 있으니, 빠르게 포기하고 넘어갑니다.
+자체 호스팅 Langfuse가 정상인데도 느리면 이 값을 올립니다."""
+
+MAX_RETRIES = 1
+"""일시적 blip 한 번만 감싸고 곧 fallback으로 갑니다. 장애가 지속되면 재시도는 지연만 늘립니다."""
+
 
 def resolve_prompt(name: str, fallback: str, settings: Settings | None) -> str:
     """`name`의 production 프롬프트를 돌려줍니다. 키가 없으면 `fallback` 그대로.
 
     `label="production"`으로 고정합니다 — 배포에 쓰는 버전만 봅니다. `type="text"`는
     우리 지시문에 변수가 없어서입니다(변수가 있으면 `get_langchain_prompt()`가 필요합니다).
+
+    `fetch_timeout_seconds`·`max_retries`로 상한을 겁니다 — Langfuse 장애가 요청 지연으로
+    번지지 않게, 빠르게 fallback으로 degrade합니다.
     """
     if settings is None or not settings.langfuse_public_key.get_secret_value():
         return fallback
-    return get_client().get_prompt(name, label="production", type="text", fallback=fallback).prompt
+    return (
+        get_client()
+        .get_prompt(
+            name,
+            label="production",
+            type="text",
+            fallback=fallback,
+            max_retries=MAX_RETRIES,
+            fetch_timeout_seconds=FETCH_TIMEOUT_SECONDS,
+        )
+        .prompt
+    )

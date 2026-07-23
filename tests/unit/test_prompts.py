@@ -44,6 +44,9 @@ def test_키가_있으면_langfuse에서_당긴다(monkeypatch: Any) -> None:
     assert seen["fallback"] == "코드-상수"
     assert seen["label"] == "production"
     assert seen["type"] == "text"
+    # Langfuse 장애가 요청 지연으로 번지지 않게 상한을 겁니다 (SDK 기본은 5s×3회).
+    assert seen["fetch_timeout_seconds"] == prompts_module.FETCH_TIMEOUT_SECONDS
+    assert seen["max_retries"] == prompts_module.MAX_RETRIES
 
 
 def test_섹션과_프로필에_prompt_name이_다_있다() -> None:
