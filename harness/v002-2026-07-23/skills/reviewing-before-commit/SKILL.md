@@ -13,6 +13,10 @@ description: Use when about to git commit in this repo, before staging — to ca
 **codex보다 앞에 섭니다** — codex는 PR·원격에서 보고, 이건 로컬·커밋 전에 봅니다.
 원격에 나가기 전에 걸러서 리뷰 왕복을 줄이는 게 목적입니다.
 
+**지적 형식(무엇·어떻게·왜)과 이 레포에서 자주 걸리는 것은
+[`AGENTS.md`](../../../../AGENTS.md)가 원본입니다** — 여기 다시 적지 않습니다.
+이 skill은 그 리뷰를 **언제·어떤 구조로·무엇에 대고** 돌리는지만 정합니다.
+
 리뷰 대상은 **이 작업에서 만든 변경**입니다.
 
 ```bash
@@ -42,13 +46,11 @@ flowchart TB
 
 | 차원 | 무엇을 보나 |
 |---|---|
-| `clean-arch` | 레이어 방향(domain ← application ← infra/presentation). `uv run lint-imports`가 강제하는 걸 사람 눈으로도 |
-| `clean-code` | 이름·중복·응집. 한 함수가 여러 일을 하나 |
-| `security` | `toolCredentials`가 state·`configurable`·로그로 새는지. 로그는 마스킹된 형태로만 |
-| `repo-conventions` | `AGENTS.md`+`CLAUDE.md` — **전부 존댓말**(문서·spec·ADR 포함), 명사형 제목, 계약 원본은 `../docs`의 `origin/main` |
-| `correctness` | 실제로 터지는가. "A를 보내면 B가 된다"로 구체화. 비동기 경계에서 `ContextVar`가 큐를 못 넘는지 |
-
-각 차원은 **무엇이·어떻게 터지고·왜 그런지** 셋을 담습니다 (`AGENTS.md`의 리뷰 형식과 같습니다).
+| `clean-arch` | 레이어 방향 — `lint-imports`가 강제하는 걸 사람 눈으로도 |
+| `clean-code` | 이름·중복·응집. 한 함수가 여러 일을 하나 (lint가 못 잡는 자리) |
+| `security` | `toolCredentials` 유출 (CLAUDE.md 규칙 3) |
+| `repo-conventions` | 존댓말·명사형 제목·계약 원본 (AGENTS.md·CLAUDE.md) |
+| `correctness` | 실제로 터지는가 — "A를 보내면 B가 된다"로 |
 
 ## 심각도와 게이트
 
