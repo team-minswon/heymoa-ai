@@ -19,6 +19,7 @@ ponytail: 도구 결과를 안 자릅니다. 대화가 길어지면 프롬프트
 턴 수나 토큰이 문제로 관측되면 오래된 `ToolMessage`를 요약으로 접습니다
 """
 
+import asyncio
 import logging
 from collections.abc import AsyncIterator, Iterator
 from typing import Annotated, Any, TypedDict
@@ -265,7 +266,11 @@ class LangGraphChatAgent:
         turn = runtime.context.turn
         profile = PROFILES[state["profile_key"]]
         prefix = await profile.context.assemble(self._context, turn)
-        instruction = resolve_prompt(profile.prompt_name, profile.instruction, self._settings)
+        # 동기 SDK 호출입니다. `to_thread`로 빼야 냉시작·캐시 미스에서 Langfuse 조회가
+        # 이벤트 루프를 붙들어 같은 워커의 다른 SSE 응답을 지연시키지 않습니다.
+        instruction = await asyncio.to_thread(
+            resolve_prompt, profile.prompt_name, profile.instruction, self._settings
+        )
         system = CachedPrompt(prefix=prefix, instruction=instruction).render()
         model = self._model
         # **연동 안 된 도구는 모델에게 아예 안 보입니다.** 없는 도구를 부르고 실패하는 것보다
