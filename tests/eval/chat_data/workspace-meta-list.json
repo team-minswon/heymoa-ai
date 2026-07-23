@@ -38,7 +38,8 @@
         "tools": [],
         "signals_unknown": false,
         "forbid": [
-          "transcripts.search"
+          "transcripts.search",
+          "notes.read"
         ]
       }
     }
