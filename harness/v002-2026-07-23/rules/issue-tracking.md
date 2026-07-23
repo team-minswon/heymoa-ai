@@ -22,16 +22,15 @@ stateDiagram-v2
 
 assignee는 항상 채워둡니다. 비어 있으면 아무도 안 하는 것으로 읽힙니다.
 
-**병합 전에 codex가 HEAD를 리뷰했는지 봅니다.** codex는 알아서 재리뷰하지 않습니다 —
-**푸시할 때마다 `@codex review`를 다시 코멘트**해야 봅니다. 지적이 없으면 그 코멘트에
-👍 반응으로 답합니다(아이콘 기반). 대기 기준과 프로토콜은
-[`working-an-issue`](../skills/working-an-issue/SKILL.md)의 "언제 그만 기다리나"에 있습니다.
+**병합 전에 codex 리뷰를 받습니다.** cloud 봇(`@codex review`)은 쓰지 않고
+**`codex review --base dev` CLI**로 돌립니다. 회차·기록·병합 기준은
+[codex 리뷰 프로토콜](../skills/working-an-issue/codex-review-protocol.md)에 있습니다.
 
 ## 댓글은 다섯 순간에 답니다
 
-**이 규칙은 Linear 이슈 댓글에만 적용됩니다.** 아래 `@codex review` 같은 **GitHub PR 코멘트는
-다른 표면**이라 여기 안 걸립니다 — PR에서 리뷰를 트리거하고 지적에 답하는 건 푸시마다 필요한
-만큼 답니다. 도배 걱정은 사람이 읽는 Linear 이슈 타임라인에 대한 것입니다.
+**이 규칙은 Linear 이슈 댓글에만 적용됩니다.** codex CLI 리뷰 회차를 남기는 **GitHub PR 코멘트는
+다른 표면**이라 여기 안 걸립니다 — PR에는 회차마다 필요한 만큼 남깁니다. 도배 걱정은 사람이 읽는
+Linear 이슈 타임라인에 대한 것입니다.
 
 도배하지도, 침묵하지도 않는 기준입니다. **(Linear 이슈에서) 이 다섯 말고는 달지 마세요.**
 

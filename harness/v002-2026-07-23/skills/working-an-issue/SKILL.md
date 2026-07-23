@@ -140,11 +140,11 @@ codex가 그걸 읽습니다. 한국어 존댓말, mermaid로 시각화, 지적 
 | PR 제목 | `<type>(scope): 한글 명사형` |
 | squash 제목 | `<type>(scope): 한글 명사형 (#PR번호)` — 병합 시점이라 번호가 있습니다 |
 
-### codex 리뷰 — GitHub은 한 번, 반복은 CLI
+### codex 리뷰 — CLI만 씁니다
 
-**GitHub `@codex review`는 PR을 열 때 한 번**만 받습니다(기록·베이스라인). 그 뒤 반복 리뷰는
-**`codex review --base dev`** CLI로 즉시 돌려 회차별로 기록합니다. 봇 왕복 폴링을 없앱니다.
-P1·P2가 없어지면 병합합니다.
+**cloud 봇(`@codex review`)은 쓰지 않습니다.** 리뷰는 전부 **`codex review --base dev`**
+CLI로 돌립니다 — 즉시 나오고 왕복이 없습니다. 지적을 고치면 다시 돌려 P1·P2가 없어질 때까지
+반복하고, 회차는 PR 코멘트, 처리는 커밋 메시지에 남깁니다.
 
 전체 절차·CLI 사용법·기록 형식은
 [`codex-review-protocol.md`](codex-review-protocol.md)에 있습니다.
