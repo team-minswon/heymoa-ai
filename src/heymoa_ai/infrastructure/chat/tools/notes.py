@@ -25,7 +25,7 @@ def build_notes_list(deps: ChatDeps) -> BaseTool:
     async def notes_list(runtime: ToolRuntime[ChatContext]) -> str:
         """워크스페이스의 노트 목록을 돌려줍니다.
 
-        제목·날짜·회의 상태·요약 유무만 있습니다. 본문이 필요하면 `notes.read`를 쓰세요.
+        제목·날짜·회의 상태·요약 유무만 있습니다. 본문이 필요하면 `notes_read`를 쓰세요.
         """
         notes = await deps.context_client.workspace_notes(runtime.context.turn.workspace_id)
         if not notes:
@@ -44,7 +44,7 @@ def build_notes_read(deps: ChatDeps) -> BaseTool:
     async def notes_read(note_id: str, runtime: ToolRuntime[ChatContext]) -> str:
         """노트 하나의 전사와 요약을 통째로 읽습니다.
 
-        `note_id`는 `notes.list`나 `transcripts.search` 결과에서 고릅니다.
+        `note_id`는 `notes_list`나 `transcripts_search` 결과에서 고릅니다.
         """
         # **우리가 경계를 겁니다.** 계약의 `getInternalNoteContext`는 파라미터가
         # `noteId`와 내부 토큰 둘뿐이라 **server는 호출자 워크스페이스를 모릅니다** —
@@ -59,7 +59,7 @@ def build_notes_read(deps: ChatDeps) -> BaseTool:
             transcript = (
                 transcript[:MAX_TRANSCRIPT_CHARS]
                 + "\n\n(전사가 길어 앞부분만 실었습니다. 뒤쪽이 필요하면 "
-                "`transcripts.search`로 찾으세요)"
+                "`transcripts_search`로 찾으세요)"
             )
         summary = (
             f"요약: {note.analysis.overview}\n액션아이템: {note.analysis.actionItems}"

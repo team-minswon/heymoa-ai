@@ -15,7 +15,33 @@ from langchain_core.tools import BaseTool
 from heymoa_ai.infrastructure.chat.runtime import ChatContext
 from heymoa_ai.infrastructure.chat.tools.types import ChatDeps
 
-__all__ = ["build_github_create_issue", "build_linear_create_issue", "build_linear_search_issues"]
+__all__ = [
+    "build_github_create_issue",
+    "build_linear_create_issue",
+    "build_linear_search_issues",
+    "strip_error_mark",
+    "tool_error",
+]
+
+TOOL_ERROR_MARK = "\x00tool-error\x00"
+"""도구 실패를 나타내는 접두 마커입니다.
+
+**문자열 접두로 성패를 가리면 안 됩니다** — 실패 문구가 하나 늘 때마다 `_finished`가
+놓칩니다(실제로 "이슈를 만들지 못했습니다"가 success로 나갔습니다). 실패는 전부 이 마커를
+달고, `_finished`는 마커 하나만 봅니다. 유저에게 보일 땐 `strip_error_mark`로 벗깁니다.
+"""
+
+
+def tool_error(message: str) -> str:
+    return f"{TOOL_ERROR_MARK}{message}"
+
+
+def strip_error_mark(text: str) -> tuple[bool, str]:
+    """(실패인가, 표시용 문자열)."""
+    if text.startswith(TOOL_ERROR_MARK):
+        return True, text[len(TOOL_ERROR_MARK) :]
+    return False, text
+
 
 LINEAR_API = "https://api.linear.app/graphql"
 GITHUB_API = "https://api.github.com"
@@ -57,11 +83,11 @@ async def _post(
         async with deps.external_client() as client:
             response = await client.post(url, headers=headers, json=payload)
         if response.status_code in (401, 403):
-            return "연동이 만료됐습니다. 워크스페이스 설정에서 다시 연결해 주세요."
+            return tool_error("연동이 만료됐습니다. 워크스페이스 설정에서 다시 연결해 주세요.")
         response.raise_for_status()
         body: dict[str, Any] = response.json()
     except Exception as exc:
-        return f"외부 도구 호출에 실패했습니다: {type(exc).__name__}"
+        return tool_error(f"외부 도구 호출에 실패했습니다: {type(exc).__name__}")
     return body
 
 
@@ -106,7 +132,7 @@ def build_linear_create_issue(deps: ChatDeps) -> BaseTool:
             return body
         issue = body.get("data", {}).get("issueCreate", {}).get("issue")
         if not issue:
-            return "이슈를 만들지 못했습니다."
+            return tool_error("이슈를 만들지 못했습니다.")
         return f"{issue['identifier']} 이슈를 만들었습니다: {issue['url']}"
 
     return linear_create_issue

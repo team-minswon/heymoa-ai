@@ -24,7 +24,7 @@ def build_transcripts_search(deps: ChatDeps) -> BaseTool:
         """회의 전사를 의미로 검색합니다.
 
         제목·요약에 없는 본문 얘기를 찾을 때 씁니다 (예: "결제 모듈 리팩터링 얘기 언제 나왔어?").
-        어느 회의가 있었는지를 묻는 질문에는 `notes.list`가 낫습니다.
+        어느 회의가 있었는지를 묻는 질문에는 `notes_list`가 낫습니다.
         """
         turn = runtime.context.turn
         notes = await deps.context_client.workspace_notes(turn.workspace_id)

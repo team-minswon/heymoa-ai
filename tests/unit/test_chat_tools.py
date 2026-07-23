@@ -191,3 +191,13 @@ def test_모든_도구의_실제_이름이_선언과_같다() -> None:
     assert WRITE_TOOLS <= built, "승인 게이트가 대조할 이름이 실제로 바인딩되지 않았습니다"
     for name in built:
         assert MODEL_NAME_PATTERN.match(name), f"provider가 거절하는 이름입니다: {name}"
+
+
+def test_모델이_읽는_설명에_점_이름이_없다() -> None:
+    """**docstring이 도구를 점 이름(`notes.read`)으로 안내하면** 모델이 그걸 부르는데,
+    바인딩된 이름은 밑줄(`notes_read`)이라 `ToolNode`가 실행하지 않습니다. 설명은
+    provider가 받는 이름과 같아야 합니다."""
+    for tool in tools_for(_deps(), {"linear": "t", "github": "t"}):
+        text = f"{tool.description}"
+        for dotted in ("notes.list", "notes.read", "transcripts.search"):
+            assert dotted not in text, f"{tool.name} 설명이 점 이름 {dotted}를 안내합니다"

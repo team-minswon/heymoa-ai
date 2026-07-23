@@ -92,4 +92,7 @@ class HttpContextClient:
         except ContextUnavailableError:
             raise
         except Exception as exc:
-            raise ContextUnavailableError(f"{path}: {exc}") from exc
+            # **예외 원문을 메시지에 넣지 않습니다.** `ValidationError`의 문자열에는 검증에
+            # 실패한 `data`(= 전사 본문)가 통째로 담깁니다. 이 메시지가 `graph.py`의
+            # 서비스 로그로 흘러서 회의 녹취가 일반 로그에 섞입니다. 원인은 `__cause__`에만.
+            raise ContextUnavailableError(f"{path}: {type(exc).__name__}") from exc
