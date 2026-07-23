@@ -22,10 +22,10 @@ stateDiagram-v2
 
 assignee는 항상 채워둡니다. 비어 있으면 아무도 안 하는 것으로 읽힙니다.
 
-**병합 전에 codex가 HEAD를 리뷰했는지 봅니다.** codex는 PR을 열 때와 **수정을 푸시할 때마다**
-리뷰하는데, 두 번째가 3~5분 늦게 옵니다. 첫 라운드만 보고 CI 통과 직후 병합하면 재리뷰를
-놓칩니다. 대기 기준과 프로토콜은 [`working-an-issue`](../skills/working-an-issue/SKILL.md)의
-"언제 그만 기다리나"에 있습니다.
+**병합 전에 codex가 HEAD를 리뷰했는지 봅니다.** codex는 알아서 재리뷰하지 않습니다 —
+**푸시할 때마다 `@codex review`를 다시 코멘트**해야 봅니다. 지적이 없으면 그 코멘트에
+👍 반응으로 답합니다(아이콘 기반). 대기 기준과 프로토콜은
+[`working-an-issue`](../skills/working-an-issue/SKILL.md)의 "언제 그만 기다리나"에 있습니다.
 
 ## 댓글은 다섯 순간에 답니다
 
