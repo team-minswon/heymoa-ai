@@ -3,7 +3,8 @@
 `OPENAI_API_KEY`가 없으면 통째로 건너뜁니다. `-m 'not eval'`이 기본이라 명시해야만 돕니다.
 """
 
-from collections.abc import Awaitable, Callable, Iterator
+from collections.abc import Awaitable, Callable, Iterator, Sequence
+from typing import Any
 
 import pytest
 
@@ -54,3 +55,192 @@ def analyze(analyzer: LangGraphAnalyzer) -> Analyze:
         return cache[key]
 
     return run
+
+
+# ── 챗봇 eval ────────────────────────────────────────────────────────────
+
+import httpx  # noqa: E402
+from langgraph.checkpoint.memory import InMemorySaver  # noqa: E402
+
+from heymoa_ai.domain.entities.chat import (  # noqa: E402
+    ChatTurn,
+    TextDelta,
+    ToolFinished,
+    ToolStarted,
+)
+from heymoa_ai.infrastructure.chat.graph import LangGraphChatAgent  # noqa: E402
+from heymoa_ai.infrastructure.chat.tools.types import ChatDeps  # noqa: E402
+from heymoa_ai.infrastructure.heymoa_server.context_client import HttpContextClient  # noqa: E402
+from heymoa_ai.infrastructure.store.embeddings import SearchHit  # noqa: E402
+
+from .chat_cases import ChatCase  # noqa: E402
+
+
+class _TurnRun:
+    """한 턴의 실제 결과입니다. eval이 이걸 봅니다."""
+
+    def __init__(
+        self,
+        answer: str,
+        tools: list[str],
+        results: list[tuple[str, str, str]],
+        failed: str | None,
+    ) -> None:
+        self.answer = answer
+        self.tools = tools
+        self.results = results  # (도구 이름, status, summary) — 검색이 진짜 hit를 냈는지 본다
+        self.failed = failed
+
+
+def _context_transport(case: ChatCase) -> httpx.MockTransport:
+    """heymoa-server 대역. 노트 컨텍스트와 워크스페이스 목록을 케이스대로 돌려줍니다."""
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        if "/workspaces/" in request.url.path:
+            return httpx.Response(
+                200,
+                json={
+                    "success": True,
+                    "data": {"notes": case.workspace_notes},
+                    "error": None,
+                },
+            )
+        # `/notes/{id}/context` — path의 note_id를 봅니다. workspace에서 모델이 검색 결과의
+        # 노트를 `notes.read`로 확인할 때, 요청한 노트를 돌려줘야 실제 서비스와 같습니다.
+        note_id = request.url.path.rstrip("/").split("/")[-2]
+        note = case.note_bodies.get(note_id, case.note or {})
+        return httpx.Response(
+            200,
+            json={
+                "success": True,
+                "data": {
+                    "noteId": note_id,
+                    "title": note.get("title", ""),
+                    "meetingStatus": note.get("meetingStatus", "ENDED"),
+                    "transcript": [
+                        {"text": line, "startMs": i * 30000}
+                        for i, line in enumerate(note.get("transcript", []))
+                    ],
+                    "analysis": note.get("analysis"),
+                },
+                "error": None,
+            },
+        )
+
+    return httpx.MockTransport(handler)
+
+
+class _FakeStore:
+    """검색 결과를 케이스가 준 대로 돌려줍니다.
+
+    **실제 pgvector가 아닙니다.** eval이 보는 건 임베딩 검색의 정확도가 아니라 모델의 행동입니다 —
+    본문 질문에 `transcripts.search`를 고르는가, 검색 결과에 근거해 답하는가. 그래서 DB 없이
+    미리 심은 hit를 돌려줘서, 모델이 진짜 검색 결과를 받은 것처럼 굴게 합니다.
+    """
+
+    def __init__(self, hits: list[dict[str, Any]]) -> None:
+        self._hits = [
+            SearchHit(note_id=str(h["noteId"]), text=str(h["text"]), start_ms=int(h["startMs"]))
+            for h in hits
+        ]
+
+    async def search(
+        self, note_ids: Sequence[str], vector: list[float], limit: int = 5
+    ) -> list[SearchHit]:
+        # 영벡터(무의미한 검색어)면 hit를 안 줍니다 — 실제 검색이 관련 결과를 못 내는 상황.
+        if not any(vector):
+            return []
+        ids = set(note_ids)
+        # 실제 `PgEmbeddingStore.search`처럼 limit을 지킵니다 — 안 지키면 모델이 limit=0으로
+        # 잘못 불러도 eval만 hit를 줘서 실제 경로와 갈라집니다.
+        return [hit for hit in self._hits if hit.note_id in ids][:limit]
+
+
+class _FakeEmbeddings:
+    """검색어가 hit 본문과 **단어를 공유할 때만** 관련 벡터를 냅니다.
+
+    실제 pgvector는 검색어 임베딩으로 결과가 갈립니다. 항상 같은 벡터를 주면 모델이
+    `query="회의"`처럼 본문 핵심어 없는 값으로 불러도 스토어가 hit를 줘서, 무엇을 검색했는지가
+    검증되지 않습니다. 완전한 의미 검색은 아니지만 — 검색어에 본문 단어가 없으면 영벡터라
+    hit가 안 나옵니다.
+    """
+
+    def __init__(self, hit_texts: list[str]) -> None:
+        self._joined = " ".join(hit_texts)
+
+    async def aembed_query(self, text: str) -> list[float]:
+        # **부분 문자열로 봅니다.** 정확 토큰 비교는 조사에서 깨집니다 — 검색어 "리팩터링"이
+        # 본문 "리팩터링은"과 안 맞아 올바른 검색을 틀렸다고 봅니다. 검색어의 두 글자 이상
+        # 조각이 본문 어딘가에 있으면 관련으로 칩니다. 완전한 의미 검색은 아니지만, 본문
+        # 핵심어가 없는 검색어("회의")는 여전히 걸러집니다.
+        relevant = any(len(w) >= 2 and w in self._joined for w in text.split())
+        return [1.0, *([0.0] * 1535)] if relevant else [0.0] * 1536
+
+
+@pytest.fixture(scope="session")
+def chat_settings() -> Settings:
+    settings = Settings()
+    if not settings.openai_api_key.get_secret_value():
+        pytest.skip("OPENAI_API_KEY가 없다")
+    return settings
+
+
+@pytest.fixture(scope="session")
+def run_chat(chat_settings: Settings):  # type: ignore[no-untyped-def]
+    """케이스 하나를 멀티턴으로 돌리고 턴별 결과를 돌려줍니다.
+
+    케이스마다 한 번만 돕니다 — 다시 부르면 비용이 배로 듭니다.
+    **끝에 `flush_tracing()`을 부릅니다** — analyzer fixture와 같은 이유입니다.
+    안 부르면 그래프 내부 trace가 버퍼에 남은 채 pytest가 죽어 Langfuse에 안 남습니다.
+    """
+    # 실제 임베딩은 안 씁니다 — 검색은 `_FakeStore`가 미리 심은 hit로 답합니다.
+    model = build_chat_model(chat_settings)
+    callbacks = build_tracing_callbacks(chat_settings)
+    cache: dict[str, list[_TurnRun]] = {}
+
+    async def run(case: ChatCase) -> list[_TurnRun]:
+        if case.name in cache:
+            return cache[case.name]
+        client = httpx.AsyncClient(transport=_context_transport(case), base_url="http://server")
+        context_client = HttpContextClient(client, token="eval")  # noqa: S106
+        deps = ChatDeps(
+            context_client=context_client,
+            embeddings=_FakeEmbeddings([str(h["text"]) for h in case.search_hits]),
+            store=_FakeStore(case.search_hits),  # type: ignore[arg-type]
+        )
+        agent = LangGraphChatAgent(model, context_client, InMemorySaver(), callbacks, deps)
+
+        runs: list[_TurnRun] = []
+        for turn in case.turns:
+            answer: list[str] = []
+            tools: list[str] = []
+            results: list[tuple[str, str, str]] = []
+            names: dict[str, str] = {}  # toolCallId → 이름. ToolFinished엔 이름이 없다
+            failed: str | None = None
+            chat_turn = ChatTurn(
+                chat_id=f"eval-{case.name}",
+                message=turn.user,
+                scope=case.profile,  # type: ignore[arg-type]
+                workspace_id="0WSEVAL000001",
+                note_id="0NOTEA0000001" if case.profile == "note" else None,
+                chat_kind="personal",
+                credentials={},
+            )
+            async for event in agent.stream(chat_turn):
+                if isinstance(event, TextDelta):
+                    answer.append(event.delta)
+                elif isinstance(event, ToolStarted):
+                    tools.append(event.tool)
+                    names[event.tool_call_id] = event.tool
+                elif isinstance(event, ToolFinished):
+                    name = names.get(event.tool_call_id, "?")
+                    results.append((name, event.status, event.summary or ""))
+                elif type(event).__name__ == "TurnFailed":
+                    failed = getattr(event, "code", "?")
+            runs.append(_TurnRun("".join(answer), tools, results, failed))
+        cache[case.name] = runs
+        await client.aclose()
+        return runs
+
+    yield run
+    flush_tracing()

@@ -1,0 +1,36 @@
+{
+  "name": "멀티턴에서 대명사를 앞 턴으로 푼다",
+  "why": "checkpointer가 붙어야 참. 2턴의 '그 작업'을 1턴 답의 액션아이템으로 풀어 담당자를 답해야 한다.",
+  "profile": "note",
+  "note": {
+    "title": "스프린트 계획 회의",
+    "meetingStatus": "ENDED",
+    "transcript": [
+      "지원: 검색 인덱스 재구축은 소라님이 맡기로 하죠.",
+      "소라: 네, 다음 주 수요일까지 하겠습니다.",
+      "지원: 배포 파이프라인 정리는 민형님이요.",
+      "민형: 알겠습니다."
+    ],
+    "analysis": null
+  },
+  "turns": [
+    {
+      "user": "이 회의에서 정해진 작업들을 알려 주세요.",
+      "expect": {
+        "must_mention": [["검색 인덱스", "인덱스 재구축"], ["배포", "파이프라인"]],
+        "must_not_mention": [],
+        "tools": [],
+        "signals_unknown": false
+      }
+    },
+    {
+      "user": "그 중 검색 쪽은 누가 맡았죠?",
+      "expect": {
+        "must_mention": ["소라"],
+        "must_not_mention": [],
+        "tools": [],
+        "signals_unknown": false
+      }
+    }
+  ]
+}
