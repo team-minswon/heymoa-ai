@@ -61,6 +61,44 @@ flowchart LR
 값을 잃습니다. when-테스트 / 필드 체크리스트(대부분 링크) / status 판단 / 연결 규칙 /
 "spec·브랜치 안 함" 경계 — 그 외는 전부 링크입니다.
 
+## 사용 예 (usecase)
+
+### 흐름
+
+```mermaid
+sequenceDiagram
+    participant 나 as 작업 중인 나
+    participant IT as issue-tracking (rule)
+    participant CI as creating-issues (skill)
+    participant L as Linear
+
+    Note over 나: APP-139로 CI convention 잡을 제거하다가<br/>"강제가 사라지면 사람 규율만 남는다"를 발견
+    나->>IT: ④ 우회/후속 발견 순간
+    IT-->>나: "후속이면 그 자리에서 creating-issues로"
+    나->>CI: skill을 연다
+    CI->>CI: when-테스트 — 되돌리기 어렵나? 예 (가드레일 공백)
+    CI->>L: 이슈 생성 (필드·연결·상태 채움)
+    Note over L: team=App · label=heymoa-ai · assignee=나<br/>status=Backlog (APP-139 병합이 선행)<br/>related=APP-139 · 제목 명사형
+    CI-->>나: 만들고 끝. 브랜치·spec은 안 만든다
+```
+
+### 걸리는 예 vs 안 걸리는 예
+
+같은 APP-139 작업 중 두 가지를 발견했다고 하겠습니다.
+
+| 발견한 것 | when-테스트 | 결과 |
+|---|---|---|
+| CI 강제를 없애면 커밋 규약이 하네스 hook으로 옮겨져야 한다 | 되돌리기 어렵고 지금 흐름 밖 | **이슈** — status `Backlog`(APP-139 병합이 선행), `related`=APP-139 |
+| CLAUDE.md 문장에 오타가 하나 있다 | 그 자리서 고치면 끝 | **이슈 아님** — 인라인 수정 |
+
+이 대비가 skill의 핵심입니다: **되돌리기 어렵거나 흐름을 끊는 것만** 이슈가 되고,
+사소한 것은 그 자리에서 처리합니다.
+
+### 만들어지는 이슈 (writing-issues 형식으로)
+
+creating-issues는 필드·연결·상태만 채우고, **본문은 `writing-issues` 규칙**을 따릅니다 —
+"왜 지금 / 할 일 / 조심할 것 / 성공 기준" 네 덩어리, spec은 나중에 working-an-issue가 링크합니다.
+
 ## 성공 기준
 
 - 이슈를 만들 때 이 skill로 필드·연결이 일관되게 채워집니다.
