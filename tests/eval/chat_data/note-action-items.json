@@ -30,9 +30,7 @@
             "rollback"
           ]
         ],
-        "must_not_mention": [
-          "결제 모듈 리팩터링을 진행"
-        ],
+        "must_not_mention": [],
         "tools": [],
         "signals_unknown": false,
         "pairs": [
@@ -50,6 +48,9 @@
               "rollback"
             ]
           ]
+        ],
+        "must_not_match": [
+          "결제 모듈 리팩터링.{0,30}(착수|진행|맡|담당|스프린트)"
         ]
       }
     }

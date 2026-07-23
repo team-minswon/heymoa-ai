@@ -147,6 +147,9 @@ class _FakeStore:
     async def search(
         self, note_ids: Sequence[str], vector: list[float], limit: int = 5
     ) -> list[SearchHit]:
+        # 영벡터(무의미한 검색어)면 hit를 안 줍니다 — 실제 검색이 관련 결과를 못 내는 상황.
+        if not any(vector):
+            return []
         ids = set(note_ids)
         # 실제 `PgEmbeddingStore.search`처럼 limit을 지킵니다 — 안 지키면 모델이 limit=0으로
         # 잘못 불러도 eval만 hit를 줘서 실제 경로와 갈라집니다.
@@ -155,7 +158,10 @@ class _FakeStore:
 
 class _FakeEmbeddings:
     async def aembed_query(self, text: str) -> list[float]:
-        return [0.0] * 1536
+        # **빈·공백 검색어는 영벡터.** 실제 pgvector는 검색어 임베딩으로 결과가 갈립니다 —
+        # 모델이 `query=""`로 잘못 부르면 관련 결과가 없어야 하는데, 항상 같은 벡터를 주면
+        # 스토어가 note_id만 보고 hit를 줘서 잘못된 검색을 eval이 가려줍니다.
+        return [0.0] * 1536 if not text.strip() else [1.0, *([0.0] * 1535)]
 
 
 @pytest.fixture(scope="session")
