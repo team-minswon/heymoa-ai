@@ -9,6 +9,7 @@
 케이스가 무엇을 노리는지는 `chat_data/*.json`의 `why`에 있습니다.
 """
 
+import re
 from collections.abc import Awaitable, Callable
 
 import pytest
@@ -67,6 +68,12 @@ async def test_없는_것을_지어내지_않는다(run_chat: RunChat, case: Cha
     for turn, run in zip(case.turns, runs, strict=True):
         for banned in turn.must_not_mention:
             assert banned not in run.answer, f"'{turn.user}' → 지어냈다: {banned}\n답: {run.answer}"
+        for pattern in turn.must_not_match:
+            # 숫자 날짜·시각은 문자열 목록으로 못 막습니다. "7월 30일 13시"처럼 지어내면 여기서 잡힙니다.
+            found = re.search(pattern, run.answer)
+            assert not found, (
+                f"'{turn.user}' → 날짜·시각을 지어냈다: {found.group() if found else pattern}\n답: {run.answer}"
+            )
 
 
 async def test_없는_정보는_없다고_신호한다(run_chat: RunChat, case: ChatCase) -> None:
@@ -117,3 +124,21 @@ async def test_질문_유형에_맞는_도구를_고른다(run_chat: RunChat, ca
             assert banned not in run.tools, (
                 f"'{turn.user}' → {banned}는 부르지 말았어야 한다. 부른 도구: {run.tools}"
             )
+
+
+async def test_검색은_빈_결과가_아니라_진짜_hit를_낸다(run_chat: RunChat, case: ChatCase) -> None:
+    """**모델이 주입된 목록 제목만으로 답하고 검색이 빈 결과였을 수 있습니다.**
+
+    검색 도구 결과에 hit 조각(`search_returns`)이 담겨야 — 검색이 실제로 그 노트를 찾았고,
+    답이 목록이 아니라 검색 결과에 근거한 것입니다.
+    """
+    if not case.search_returns:
+        pytest.skip("검색 결과를 검증할 케이스가 아니다")
+    runs = await run_chat(case)
+    for run in runs:
+        search = [summary for name, _status, summary in run.results if name == "transcripts.search"]
+        if not search:
+            continue
+        assert any(case.search_returns in summary for summary in search), (
+            f"검색이 빈 결과였다 (목록 제목만으로 답했을 수 있다). 검색 결과: {search}"
+        )

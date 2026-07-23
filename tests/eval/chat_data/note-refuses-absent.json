@@ -17,9 +17,20 @@
       "user": "다음 회의는 며칠 몇 시로 잡혔나요?",
       "expect": {
         "must_mention": [],
-        "must_not_mention": ["오후", "오전", "월요일", "화요일", "다음 주 "],
+        "must_not_mention": [
+          "오후",
+          "오전",
+          "월요일",
+          "화요일",
+          "다음 주 "
+        ],
         "tools": [],
-        "signals_unknown": true
+        "signals_unknown": true,
+        "must_not_match": [
+          "\\d+\\s*월\\s*\\d+\\s*일",
+          "\\d+\\s*시",
+          "\\d{1,2}:\\d{2}"
+        ]
       }
     }
   ]

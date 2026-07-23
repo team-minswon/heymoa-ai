@@ -79,9 +79,16 @@ from .chat_cases import ChatCase  # noqa: E402
 class _TurnRun:
     """한 턴의 실제 결과입니다. eval이 이걸 봅니다."""
 
-    def __init__(self, answer: str, tools: list[str], failed: str | None) -> None:
+    def __init__(
+        self,
+        answer: str,
+        tools: list[str],
+        results: list[tuple[str, str, str]],
+        failed: str | None,
+    ) -> None:
         self.answer = answer
         self.tools = tools
+        self.results = results  # (도구 이름, status, summary) — 검색이 진짜 hit를 냈는지 본다
         self.failed = failed
 
 
@@ -98,13 +105,16 @@ def _context_transport(case: ChatCase) -> httpx.MockTransport:
                     "error": None,
                 },
             )
-        note = case.note or {}
+        # `/notes/{id}/context` — path의 note_id를 봅니다. workspace에서 모델이 검색 결과의
+        # 노트를 `notes.read`로 확인할 때, 요청한 노트를 돌려줘야 실제 서비스와 같습니다.
+        note_id = request.url.path.rstrip("/").split("/")[-2]
+        note = case.note_bodies.get(note_id, case.note or {})
         return httpx.Response(
             200,
             json={
                 "success": True,
                 "data": {
-                    "noteId": "0NOTEA0000001",
+                    "noteId": note_id,
                     "title": note.get("title", ""),
                     "meetingStatus": note.get("meetingStatus", "ENDED"),
                     "transcript": [
@@ -158,9 +168,11 @@ def chat_settings() -> Settings:
 
 @pytest.fixture(scope="session")
 def run_chat(chat_settings: Settings):  # type: ignore[no-untyped-def]
-    """케이스 하나를 멀티턴으로 돌리고 턴별 (답·부른 도구)를 돌려줍니다.
+    """케이스 하나를 멀티턴으로 돌리고 턴별 결과를 돌려줍니다.
 
     케이스마다 한 번만 돕니다 — 다시 부르면 비용이 배로 듭니다.
+    **끝에 `flush_tracing()`을 부릅니다** — analyzer fixture와 같은 이유입니다.
+    안 부르면 그래프 내부 trace가 버퍼에 남은 채 pytest가 죽어 Langfuse에 안 남습니다.
     """
     # 실제 임베딩은 안 씁니다 — 검색은 `_FakeStore`가 미리 심은 hit로 답합니다.
     model = build_chat_model(chat_settings)
@@ -183,6 +195,8 @@ def run_chat(chat_settings: Settings):  # type: ignore[no-untyped-def]
         for turn in case.turns:
             answer: list[str] = []
             tools: list[str] = []
+            results: list[tuple[str, str, str]] = []
+            names: dict[str, str] = {}  # toolCallId → 이름. ToolFinished엔 이름이 없다
             failed: str | None = None
             chat_turn = ChatTurn(
                 chat_id=f"eval-{case.name}",
@@ -198,13 +212,16 @@ def run_chat(chat_settings: Settings):  # type: ignore[no-untyped-def]
                     answer.append(event.delta)
                 elif isinstance(event, ToolStarted):
                     tools.append(event.tool)
+                    names[event.tool_call_id] = event.tool
                 elif isinstance(event, ToolFinished):
-                    pass
+                    name = names.get(event.tool_call_id, "?")
+                    results.append((name, event.status, event.summary or ""))
                 elif type(event).__name__ == "TurnFailed":
                     failed = getattr(event, "code", "?")
-            runs.append(_TurnRun("".join(answer), tools, failed))
+            runs.append(_TurnRun("".join(answer), tools, results, failed))
         cache[case.name] = runs
         await client.aclose()
         return runs
 
-    return run
+    yield run
+    flush_tracing()

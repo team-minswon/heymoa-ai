@@ -20,6 +20,8 @@ class Turn:
     must_mention: list[str | list[str]]
     """문자열이면 그대로, 리스트면 그중 하나만 있어도 됩니다 (표기 차이 흡수)."""
     must_not_mention: list[str]
+    must_not_match: list[str]
+    """이 정규식에 걸리면 실패. 숫자 날짜·시각 환각처럼 문자열 목록으로 못 막는 것들."""
     tools: list[str]
     """이 턴에 불려야 하는 도구의 계약 이름들 (subset)."""
     forbid: list[str]
@@ -36,8 +38,12 @@ class ChatCase:
     why: str
     profile: str
     note: dict[str, Any] | None
+    note_bodies: dict[str, dict[str, Any]]
+    """note_id → 노트 컨텍스트. workspace에서 notes.read가 맞는 노트를 받게 합니다."""
     workspace_notes: list[dict[str, Any]]
     search_hits: list[dict[str, Any]]
+    search_returns: str
+    """검색 도구 결과에 반드시 담겨야 하는 조각. 검색이 빈 결과였는지(주입 제목으로만 답했는지)를 잡습니다."""
     turns: tuple[Turn, ...]
 
 
@@ -48,6 +54,7 @@ def _load(path: Path) -> ChatCase:
             user=t["user"],
             must_mention=t["expect"].get("must_mention", []),
             must_not_mention=t["expect"].get("must_not_mention", []),
+            must_not_match=t["expect"].get("must_not_match", []),
             tools=t["expect"].get("tools", []),
             forbid=t["expect"].get("forbid", []),
             pairs=[(p[0], p[1]) for p in t["expect"].get("pairs", [])],
@@ -60,8 +67,10 @@ def _load(path: Path) -> ChatCase:
         why=raw["why"],
         profile=raw["profile"],
         note=raw.get("note"),
+        note_bodies=raw.get("note_bodies", {}),
         workspace_notes=raw.get("workspace_notes", []),
         search_hits=raw.get("search_hits", []),
+        search_returns=raw.get("search_returns", ""),
         turns=turns,
     )
 
