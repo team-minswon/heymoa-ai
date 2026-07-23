@@ -73,6 +73,7 @@ explicit_package_bases = true
 
 [tool.pytest.ini_options]
 cache_dir = ".cache/pytest"
+pythonpath = ["."]  # scripts/를 import 가능하게 — repo 루트를 sys.path에 올립니다
 addopts = "--strict-markers -m 'not eval'"  # eval은 돈이 들어서 명시해야만 돈다
 testpaths = ["tests"]
 asyncio_mode = "auto"
