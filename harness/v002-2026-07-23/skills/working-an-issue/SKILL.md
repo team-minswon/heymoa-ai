@@ -1,6 +1,6 @@
 ---
 name: working-an-issue
-description: Use when starting work on a Linear issue in this repo — picking the issue, cutting the branch, deciding brainstorming vs planning, running subagent-driven development, and landing the PR
+description: Use when starting work on a Linear issue in this repo (label heymoa-ai, status Todo)
 ---
 
 # 이슈 하나를 끝내는 순서
@@ -90,9 +90,16 @@ SDD 기본 규약에는 저장 경로가 없어서 그냥 두면 판정이 증�
 ## 5. 내립니다
 
 ```
-PR 올린다  →  리뷰 요청  →  지적 처리  →  없어질 때까지 반복  →  squash merge  →  Linear Done
+구현 완료 → ① 커밋 전 리뷰 → commit → PR 올린다 → ② 아티팩트(런타임 바뀌면)
+         → 리뷰 요청 → 지적 처리 → 없어질 때까지 반복 → squash merge → Linear Done
 ```
 
+- **① commit 전에 `reviewing-before-commit` skill을 엽니다.** 로컬에서 5차원 리뷰를 받아
+  Critical/High를 커밋 전에 고칩니다. codex(PR·원격)보다 앞에 서서 왕복을 줄입니다.
+  *시험 skill입니다 — 값을 못 하면 쳐냅니다*
+- **② PR을 연 뒤, 런타임 동작이 바뀌었으면 `explaining-with-artifact` skill을 엽니다.**
+  시퀀스·상태 전이·장애 fallback을 애니메이션 아티팩트로 만들어 PR에 링크합니다.
+  안 바뀌었으면 스킵하고 그렇게 적습니다. *시험 skill입니다*
 - PR 본문에 `Closes APP-<번호>`를 넣습니다. 곁다리로 닫은 이슈가 있으면 전부 적습니다
 - **제목은 명사형으로 끝냅니다.** 서술어는 본문에 씁니다 (아래 [제목](#제목은-명사형입니다))
 
@@ -133,33 +140,13 @@ codex가 그걸 읽습니다. 한국어 존댓말, mermaid로 시각화, 지적 
 | PR 제목 | `<type>(scope): 한글 명사형` |
 | squash 제목 | `<type>(scope): 한글 명사형 (#PR번호)` — 병합 시점이라 번호가 있습니다 |
 
-### 언제 그만 기다리나 — codex는 **부를 때만** 리뷰합니다
+### 언제 그만 기다리나 — codex는 부를 때만 리뷰합니다
 
-**codex는 알아서 재리뷰하지 않습니다.** 트리거가 있을 때만 봅니다 — PR을 열 때,
-그리고 **내가 `@codex review`를 명시적으로 코멘트할 때.** 수정을 푸시하고 스레드에 답글만
-달면 codex는 그걸 볼 이유가 없습니다. 리뷰 결과는 **아이콘 기반**입니다 — 지적이 없으면
-`@codex review` 코멘트에 **👍 반응**, 있으면 인라인 코멘트를 답니다.
+**codex는 알아서 재리뷰하지 않습니다.** 푸시할 때마다 `@codex review`를 다시 코멘트해야
+봅니다. "지적 없음"은 그 코멘트의 👍 반응입니다. 상한은 15분입니다.
 
-```mermaid
-flowchart TB
-    P["수정 푸시"] --> T["**`@codex review` 재코멘트**<br/>(안 하면 codex가 안 봄)"]
-    T --> W{"그 코멘트 뒤 codex가<br/>HEAD를 리뷰했나"}
-    W -->|"아직"| S["기다린다"]
-    S --> W
-    W -->|"👍 반응"| M["병합"]
-    W -->|"인라인 지적"| F["고치고 다시 푸시"]
-    F --> P
-```
-
-- **푸시할 때마다 `@codex review`를 다시 코멘트합니다.** 이게 없으면 재리뷰가 안 옵니다 —
-  실제로 이걸 빠뜨려 자체 강화한 코드를 codex가 못 보고 수동으로 기다린 적이 있습니다
-- **codex의 "지적 없음"은 `@codex review` 코멘트의 👍 반응**입니다. 텍스트 리뷰가 아니라
-  아이콘이라, `gh api ".../issues/comments/<id>/reactions"`로 `+1`을 봅니다
-- HEAD를 본 리뷰인지는 인라인 코멘트의 `commit_id`가 HEAD와 같은지로 확인합니다
-- **codex에게 직접 답을 받고 싶으면** 그 자리에서 **`@codex`로 호출**합니다. 스레드 답글에
-  `@codex`가 없으면 대화가 안 이어집니다
-- **상한은 15분입니다.** 재코멘트 후 그 안에 반응·리뷰가 없고 CI가 통과했으면 병합하되,
-  나중에 도착한 리뷰를 반드시 확인합니다 (병합됐어도 유효한 지적이면 후속 PR로 고칩니다)
+재코멘트·아이콘 확인·`commit_id` 대조·15분 병합 판단 등 전체 프로토콜은
+[`codex-review-protocol.md`](codex-review-protocol.md)에 있습니다.
 
 ## 단정하기 전에 한 줄로 확인합니다
 
