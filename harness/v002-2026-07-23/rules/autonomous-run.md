@@ -50,7 +50,7 @@ flowchart LR
 |---|---|
 | 다른 서비스 미구현 | 그 경로를 뒤로 미루고 나머지를 끝냅니다. 순서를 다시 짭니다 |
 | 계약에 필드가 없음 | 계약을 고칩니다 (추가·optional). 상대 리포에 이슈를 답니다 |
-| 리뷰 무응답 | **codex가 HEAD를 리뷰할 때까지, 상한 15분** 기다립니다. 시간이 아니라 커밋으로 봅니다 ([`working-an-issue`](../skills/working-an-issue/SKILL.md)의 "언제 그만 기다리나") |
+| 리뷰 무응답 | GitHub 봇을 기다리지 말고 **`codex review --base dev` CLI**로 즉시 돌립니다. 봇은 PR당 한 번이면 됩니다 ([codex 리뷰 프로토콜](../skills/working-an-issue/codex-review-protocol.md)) |
 | 테스트가 외부 자원을 요구 | testcontainers로 세웁니다. 안 되면 그 테스트만 skip + 사유 기록 |
 
 ## 아침에 볼 것을 남깁니다

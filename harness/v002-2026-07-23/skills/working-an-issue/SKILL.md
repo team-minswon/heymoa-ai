@@ -140,12 +140,13 @@ codex가 그걸 읽습니다. 한국어 존댓말, mermaid로 시각화, 지적 
 | PR 제목 | `<type>(scope): 한글 명사형` |
 | squash 제목 | `<type>(scope): 한글 명사형 (#PR번호)` — 병합 시점이라 번호가 있습니다 |
 
-### 언제 그만 기다리나 — codex는 부를 때만 리뷰합니다
+### codex 리뷰 — GitHub은 한 번, 반복은 CLI
 
-**codex는 알아서 재리뷰하지 않습니다.** 푸시할 때마다 `@codex review`를 다시 코멘트해야
-봅니다. "지적 없음"은 그 코멘트의 👍 반응입니다. 상한은 15분입니다.
+**GitHub `@codex review`는 PR을 열 때 한 번**만 받습니다(기록·베이스라인). 그 뒤 반복 리뷰는
+**`codex review --base dev`** CLI로 즉시 돌려 회차별로 기록합니다. 봇 왕복 폴링을 없앱니다.
+P1·P2가 없어지면 병합합니다.
 
-재코멘트·아이콘 확인·`commit_id` 대조·15분 병합 판단 등 전체 프로토콜은
+전체 절차·CLI 사용법·기록 형식은
 [`codex-review-protocol.md`](codex-review-protocol.md)에 있습니다.
 
 ## 단정하기 전에 한 줄로 확인합니다
