@@ -44,3 +44,14 @@ def test_키가_있으면_langfuse에서_당긴다(monkeypatch: Any) -> None:
     assert seen["fallback"] == "코드-상수"
     assert seen["label"] == "production"
     assert seen["type"] == "text"
+
+
+def test_섹션과_프로필에_prompt_name이_다_있다() -> None:
+    from heymoa_ai.infrastructure.analysis.sections import SECTIONS
+    from heymoa_ai.infrastructure.chat.profiles import PROFILES
+
+    section_names = {s.prompt_name for s in SECTIONS}
+    profile_names = {p.prompt_name for p in PROFILES.values()}
+
+    assert section_names == {"analysis/overview", "analysis/action_items", "analysis/insights"}
+    assert profile_names == {"chat/meeting", "chat/note", "chat/workspace"}

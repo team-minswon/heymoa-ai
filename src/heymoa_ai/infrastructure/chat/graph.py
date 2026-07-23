@@ -61,8 +61,10 @@ from heymoa_ai.infrastructure.chat.runtime import ChatContext
 from heymoa_ai.infrastructure.chat.tools.external import strip_error_mark
 from heymoa_ai.infrastructure.chat.tools.registry import WRITE_TOOLS, contract_name, tools_for
 from heymoa_ai.infrastructure.chat.tools.types import ChatDeps
+from heymoa_ai.infrastructure.config import Settings
 from heymoa_ai.infrastructure.heymoa_server.context_client import HttpContextClient
 from heymoa_ai.infrastructure.llm import CachedPrompt
+from heymoa_ai.infrastructure.prompts import resolve_prompt
 
 __all__ = ["ChatContext", "ChatState", "LangGraphChatAgent"]
 
@@ -99,12 +101,14 @@ class LangGraphChatAgent:
         callbacks: list[Any] | None = None,
         deps: ChatDeps | None = None,
         approvals: ApprovalRegistry | None = None,
+        settings: Settings | None = None,
     ) -> None:
         self._model = model
         self._context = context_client
         self._callbacks = callbacks or []
         self._deps = deps
         self._approvals = approvals or InProcessApprovalRegistry()
+        self._settings = settings
         # checkpointer가 없으면 `interrupt()`가 아예 못 돕니다 — 상태를 저장할 곳이 없습니다.
         # 그래서 승인 확인도 건너뜁니다 (`aget_state`가 터집니다).
         self._can_interrupt = checkpointer is not None
@@ -261,7 +265,8 @@ class LangGraphChatAgent:
         turn = runtime.context.turn
         profile = PROFILES[state["profile_key"]]
         prefix = await profile.context.assemble(self._context, turn)
-        system = CachedPrompt(prefix=prefix, instruction=profile.instruction).render()
+        instruction = resolve_prompt(profile.prompt_name, profile.instruction, self._settings)
+        system = CachedPrompt(prefix=prefix, instruction=instruction).render()
         model = self._model
         # **연동 안 된 도구는 모델에게 아예 안 보입니다.** 없는 도구를 부르고 실패하는 것보다
         # 낫습니다. `note` profile은 그 노트를 통째로 갖고 있어서 도구가 없습니다.
