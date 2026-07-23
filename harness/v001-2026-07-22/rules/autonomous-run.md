@@ -50,7 +50,7 @@ flowchart LR
 |---|---|
 | 다른 서비스 미구현 | 그 경로를 뒤로 미루고 나머지를 끝냅니다. 순서를 다시 짭니다 |
 | 계약에 필드가 없음 | 계약을 고칩니다 (추가·optional). 상대 리포에 이슈를 답니다 |
-| 리뷰 무응답 | 5분 기다리고 병합합니다 ([`working-an-issue`](../skills/working-an-issue/SKILL.md)) |
+| 리뷰 무응답 | **codex가 HEAD를 리뷰할 때까지, 상한 15분** 기다립니다. 시간이 아니라 커밋으로 봅니다 ([`working-an-issue`](../skills/working-an-issue/SKILL.md)의 "언제 그만 기다리나") |
 | 테스트가 외부 자원을 요구 | testcontainers로 세웁니다. 안 되면 그 테스트만 skip + 사유 기록 |
 
 ## 아침에 볼 것을 남깁니다
