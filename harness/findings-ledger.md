@@ -8,3 +8,6 @@ codex 리뷰 지적을 누적합니다. **append만 하고 규칙화하지 않�
 | 2026-07-24 | APP-151 | - | scripts/harness_loop/linear.py | P2 | 페이지네이션 누락 | 50건 초과 시 뒤 페이지 Urgent가 늦게 선택됨 |
 | 2026-07-24 | APP-151 | - | scripts/harness_loop/linear.py | P2 | API 응답 미검증 | mutation success:false를 성공으로 처리 |
 | 2026-07-24 | APP-151 | - | scripts/harness_loop/linear.py | P2 | 표시 의미 불일치 | 우선순위 없음(0)을 P0으로 출력 |
+| 2026-07-24 | APP-151 | - | scripts/harness_loop/worker.py | P1 | 예외 격리 누락 | worktree 생성 실패가 무인 루프를 종료시킴 |
+| 2026-07-24 | APP-151 | - | scripts/harness_loop/worker.py | P2 | 파싱 규약 불일치 | PR URL을 마지막 줄이 아니라 첫 매치로 추출 |
+| 2026-07-24 | APP-151 | - | scripts/harness_loop/worker.py | P2 | 예외 격리 누락 | worktree 제거 실패가 무인 루프를 종료시킴 |
