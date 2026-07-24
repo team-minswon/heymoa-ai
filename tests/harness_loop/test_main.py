@@ -39,9 +39,10 @@ async def test_큐를_소진하고_성공한_이슈는_큐에서_빠진다() -> 
         fake.queue = [i for i in fake.queue if i.identifier != issue.identifier]
         return RunResult(issue, True, f"https://github.com/o/r/pull/{issue.identifier}", "")
 
-    results = await work(fake, Path("/repo"), limit=10, timeout_s=1, runner=runner)
+    results, query_failed = await work(fake, Path("/repo"), limit=10, timeout_s=1, runner=runner)
     assert [r.issue.identifier for r in results] == ["APP-1", "APP-2"]
     assert all(r.ok for r in results)
+    assert query_failed is False
 
 
 async def test_실패한_이슈는_Todo로_복귀하고_같은_run에서_재선택되지_않는다() -> None:
@@ -68,5 +69,41 @@ async def test_limit이_반복_횟수를_막는다() -> None:
         fake.queue = [i for i in fake.queue if i.identifier != issue.identifier]
         return RunResult(issue, True, "https://github.com/o/r/pull/1", "")
 
-    results = await work(fake, Path("/repo"), limit=1, timeout_s=1, runner=runner)
+    results, query_failed = await work(fake, Path("/repo"), limit=1, timeout_s=1, runner=runner)
     assert len(results) == 1
+    assert query_failed is False
+
+
+async def test_runner가_예외를_던져도_루프가_계속되고_실패_처리한다() -> None:
+    fake = FakeLinear([_issue(1), _issue(2)])
+    attempted: list[str] = []
+
+    async def runner(issue: Issue, repo_root: Path, timeout_s: int) -> RunResult:
+        attempted.append(issue.identifier)
+        if issue.identifier == "APP-1":
+            raise RuntimeError("boom")
+        fake.queue = [i for i in fake.queue if i.identifier != issue.identifier]
+        return RunResult(issue, True, "https://github.com/o/r/pull/2", "")
+
+    results, query_failed = await work(fake, Path("/repo"), limit=10, timeout_s=1, runner=runner)
+    assert attempted == ["APP-1", "APP-2"]  # 예외가 루프를 죽이지 않습니다
+    assert results[0].ok is False
+    assert "runner 예외" in results[0].detail
+    assert ("APP-1", "Todo") in fake.states  # Todo 복귀 기록
+    assert fake.comments and fake.comments[0][0] == "APP-1"  # ④ 댓글
+    assert query_failed is False
+
+
+async def test_큐_조회_실패는_query_failed로_보고된다() -> None:
+    class BrokenLinear(FakeLinear):
+        def todo_issues(self, label: str = "heymoa-ai") -> list[Issue]:
+            raise RuntimeError("linear down")
+
+    fake = BrokenLinear([_issue(1)])
+
+    async def runner(issue: Issue, repo_root: Path, timeout_s: int) -> RunResult:
+        return RunResult(issue, True, "https://github.com/o/r/pull/1", "")
+
+    results, query_failed = await work(fake, Path("/repo"), limit=10, timeout_s=1, runner=runner)
+    assert results == []
+    assert query_failed is True

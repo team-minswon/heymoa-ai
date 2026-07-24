@@ -5,6 +5,7 @@ from __future__ import annotations
 import argparse
 import asyncio
 import logging
+import os
 import sys
 import time
 from collections.abc import Awaitable, Callable
@@ -33,8 +34,12 @@ async def work(
     limit: int,
     timeout_s: int,
     runner: Runner = run_issue,
-) -> list[RunResult]:
-    """Todo 큐를 소진합니다. 실패한 이슈는 skip 목록에 넣고 Todo로 되돌립니다."""
+) -> tuple[list[RunResult], bool]:
+    """Todo 큐를 소진합니다. 실패한 이슈는 skip 목록에 넣고 Todo로 되돌립니다.
+
+    반환값의 두 번째 원소는 큐 조회 실패 여부입니다 — 실패 시 `results`가 빈 리스트라도
+    `all([])`이 참이 되어 run이 성공으로 잘못 보고되는 것을 막기 위함입니다.
+    """
     results: list[RunResult] = []
     skipped: set[str] = set()
     while len(results) < limit:
@@ -42,27 +47,34 @@ async def work(
             queue = [i for i in client.todo_issues() if i.identifier not in skipped]
         except Exception:  # Linear 조회 실패로 run이 죽으면 안 됩니다 — 리포트를 내고 끝냅니다
             log.exception("Todo 큐 조회 실패 — run을 종료합니다")
-            break
+            return results, True
         if not queue:
             log.info("Todo 큐가 비었습니다 — 종료합니다.")
             break
         issue = queue[0]
         log.info("=== %s: %s ===", issue.identifier, issue.title)
-        result = await runner(issue, repo_root, timeout_s)
+        try:
+            result = await runner(issue, repo_root, timeout_s)
+        except Exception as exc:  # runner 예외가 루프를 죽이면 안 됩니다 — 실패 run으로 격리
+            log.exception("%s: runner 예외", issue.identifier)
+            result = RunResult(issue, False, None, f"runner 예외: {exc!r}")
         results.append(result)
         if not result.ok:
             skipped.add(issue.identifier)
             try:
                 client.set_state(issue.identifier, "Todo")
+            except Exception:  # Todo 복귀 실패가 ④ 댓글까지 막으면 안 됩니다
+                log.exception("%s: Todo 복귀 실패", issue.identifier)
+            try:
                 client.comment(
                     issue.identifier,
                     "무인 루프가 이 이슈에서 손을 뗐습니다.\n\n"
                     f"막힌 것: {result.detail}\n\n다음 run 전에 확인이 필요합니다.",
                 )
-            except Exception:  # Linear 복구 실패가 루프를 죽이면 안 됩니다
-                log.exception("%s: Linear 복구 실패", issue.identifier)
+            except Exception:  # 댓글 실패가 루프를 죽이면 안 됩니다
+                log.exception("%s: ④ 댓글 실패", issue.identifier)
         log.info("%s → %s", issue.identifier, result.pr_url or result.detail)
-    return results
+    return results, False
 
 
 def _report(results: list[RunResult]) -> str:
@@ -98,13 +110,22 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--yes", action="store_true", help="하네스 변경 경고를 건너뜁니다")
     args = parser.parse_args(argv)
 
+    # Claude 인증은 계정 credential(claude CLI 로그인)만 씁니다 — API key가 있으면
+    # SDK가 그걸 집어가므로 여기서 제거해 강제합니다 (spec 결정 표)
+    os.environ.pop("ANTHROPIC_API_KEY", None)
+
     repo_root = Path(__file__).resolve().parents[2]
     logfile = _setup_logging(repo_root)
     log.info("로그: %s", logfile)
 
     if args.cmd == "work":
-        results = asyncio.run(work(LinearClient(), repo_root, args.limit, args.timeout))
+        results, query_failed = asyncio.run(
+            work(LinearClient(), repo_root, args.limit, args.timeout)
+        )
         print(_report(results))
+        if query_failed:
+            print("\n큐 조회 실패로 중단했습니다.")
+            return 1
         return 0 if all(r.ok for r in results) else 1
     raise SystemExit("land는 Task 5에서 구현됩니다")
 
