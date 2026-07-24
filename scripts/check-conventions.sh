@@ -1,0 +1,56 @@
+#!/bin/sh
+# 브랜치명·커밋 제목이 조직 표준(docs pm/github/README.md)에 맞는지 검사한다.
+# CI convention 잡과 로컬 git hook이 같은 이 스크립트를 부른다. 정규식은 여기 한 곳에만 산다.
+set -eu
+
+TITLE_RE='^(build|chore|ci|docs|feat|fix|perf|refactor|revert|style|test)(\([a-z0-9-]+\))?: .+'
+BRANCH_RE='^(build|chore|ci|docs|feat|fix|perf|refactor|revert|style|test)/app-[0-9]+/[a-z0-9-]+$'
+
+check_title() {
+    # $1: 검사할 제목. 통과 0, 위반 1(+stderr).
+    if printf '%s' "$1" | grep -qE "$TITLE_RE"; then
+        return 0
+    fi
+    echo "커밋 제목 형식 위반: $1" >&2
+    return 1
+}
+
+case "${1:-}" in
+    branch)
+        name=${2:-}
+        if printf '%s' "$name" | grep -qE "$BRANCH_RE"; then
+            exit 0
+        fi
+        echo "브랜치명이 규칙에 안 맞는다: $name" >&2
+        echo "형식은 <type>/app-<번호>/<영문-slug>. 예) feat/app-69/fastapi-scaffold" >&2
+        echo "app- 접두가 없으면 Linear가 PR을 못 잡는다." >&2
+        exit 1
+        ;;
+    commits)
+        # heredoc으로 while을 현재 셸에서 돌린다 — CI의 `< <(...)`(bash 전용)를 POSIX로 이식.
+        # 파이프였다면 서브셸이라 fail·exit이 새어나가지 않는다.
+        fail=0
+        while IFS= read -r subject; do
+            [ -z "$subject" ] && continue
+            check_title "$subject" || fail=1
+        done <<EOF
+$(git log --no-merges --format='%s' "${2:-}")
+EOF
+        exit "$fail"
+        ;;
+    message)
+        subject=$(sed -n '1p' "${2:?메시지 파일 경로가 필요하다}")
+        case "$subject" in
+            "Merge "* | "fixup!"* | "squash!"*) exit 0 ;;
+        esac
+        check_title "$subject" || {
+            echo "형식은 <type>(scope 선택): 제목. 예) feat: fastapi 스캐폴드" >&2
+            exit 1
+        }
+        exit 0
+        ;;
+    *)
+        echo "usage: check-conventions.sh {branch <이름>|commits <rev-range>|message <파일>}" >&2
+        exit 2
+        ;;
+esac
