@@ -99,7 +99,9 @@ def _round_bodies(repo_root: Path, number: int) -> list[str]:
 
 def open_dev_prs(repo_root: Path) -> list[int]:
     items = json.loads(_gh(
-        "pr", "list", "--base", "dev", "--state", "open", "--json", "number", cwd=repo_root
+        "pr", "list", "--base", "dev", "--state", "open", "--json", "number",
+        "--limit", "200",  # gh 기본 한도(30)에 잘려 뒤쪽 PR이 영구 누락되는 것을 막습니다
+        cwd=repo_root,
     ))
     return [item["number"] for item in items]
 
