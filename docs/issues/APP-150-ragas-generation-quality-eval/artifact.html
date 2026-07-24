@@ -70,9 +70,9 @@
   <div class="flow">
     <div class="node plain"><b>골든 케이스 6개</b><small>chat_data/*.json</small></div>
     <div class="arrow">→</div>
-    <div class="node plain"><b>run_chat 캐시</b><small>챗봇 1회 실행, 답 재사용</small></div>
+    <div class="node plain"><b>run_chat 캐시</b><small>챗봇 1회 실행, 답·근거 캡처</small></div>
     <div class="arrow">→</div>
-    <div class="node"><b>게이트</b><small>거절 턴·메타 턴 제외</small></div>
+    <div class="node"><b>게이트</b><small>거절 턴·근거 없는 턴 제외</small></div>
     <div class="arrow">→</div>
     <div class="node"><b>ragas judge</b><small>claim 분해 → 근거 대조<br>judge = <code>build_chat_model</code></small></div>
     <div class="arrow">→</div>
@@ -87,7 +87,7 @@
   <h2><span class="num">2</span>두 지표가 재는 것</h2>
   <table>
     <tr><th>지표</th><th>재는 것</th><th>실패가 뜻하는 것</th></tr>
-    <tr><td><b>Faithfulness</b></td><td>답의 각 claim이 근거(전사·검색 hit)에 있는가</td><td>환각 — 근거에 없는 걸 지어냈습니다</td></tr>
+    <tr><td><b>Faithfulness</b></td><td>답의 각 claim이 근거에 있는가. 근거는 실행 중 모델에게 실제로 흘러간 것(주입 전사·노트 목록·도구 결과)을 캡처해 씁니다</td><td>환각 — 근거에 없는 걸 지어냈습니다</td></tr>
     <tr><td><b>AnswerRelevancy</b></td><td>답이 질문을 실제로 다루는가</td><td>동문서답 — 근거엔 맞지만 질문과 어긋납니다</td></tr>
   </table>
   <p>한국어에서 실제로 갈리는지는 합성 쌍 테스트가 봅니다. 같은 근거에 두 답을 넣습니다.</p>
@@ -126,8 +126,12 @@
 <section>
   <h2><span class="num">4</span>왜 거절 턴을 채점에서 빼나</h2>
   <p>faithfulness는 올바른 거절을 낮게 매깁니다. "일정이 기록되어 있지 않습니다"는 근거 전사에
-  없는 문장이라 unfaithful로 봅니다. 그래서 <code>signals_unknown</code> 턴과 근거 없는 메타 턴은
+  없는 문장이라 unfaithful로 봅니다. 그래서 <code>signals_unknown</code> 턴과 캡처된 근거가 없는 턴은
   게이트로 빼고, 그 턴들은 기존 substring 가드가 계속 지킵니다.</p>
+  <p class="note"><b>채점 근거는 재구성하지 않고 캡처합니다.</b> 처음엔 골든 케이스 데이터에서 근거
+  코퍼스를 다시 조립했는데, 그 조립이 실제 주입 배선과 어긋나 올바른 답을 환각으로 오판했습니다
+  (codex 리뷰 1회차 P1). 지금은 <code>run_chat</code>이 실행 중 모델에게 흘러간 근거를 그대로 기록해
+  턴별 스냅숏으로 채점합니다. 배선이 바뀌어도 코퍼스가 어긋날 자리가 없습니다.</p>
 </section>
 
 <section>
