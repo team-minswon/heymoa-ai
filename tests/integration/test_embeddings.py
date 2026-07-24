@@ -169,6 +169,7 @@ async def test_앱이_임베더를_그래프에_실제로_문다(embeddings_db: 
             database_url=embeddings_db,
             openai_api_key="sk-test",  # type: ignore[arg-type]
             analysis_workers=1,
+            heymoa_server_base_url="http://server",  # callbackUrl origin과 같아야 202입니다
         )
     )
     engine = create_async_engine(Settings(database_url=embeddings_db))

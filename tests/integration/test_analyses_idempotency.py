@@ -47,7 +47,13 @@ def _build(migrated: str, analyzer: CountingAnalyzer, callbacks: list[httpx.Requ
     # 소비자를 기본값(2)으로 둡니다. 1로 고정하면 진행 중 중복 문제가 가려집니다.
     # 채팅 agent가 붙은 뒤로 lifespan이 LLM 클라이언트를 만듭니다. 키가 없으면 기동에서
     # 죽습니다 — 여기 테스트는 분석만 보고 LLM을 부르지 않으니 더미로 채웁니다.
-    app = create_app(Settings(database_url=migrated, openai_api_key="sk-test"))  # type: ignore[arg-type]
+    app = create_app(
+        Settings(
+            database_url=migrated,
+            openai_api_key="sk-test",  # type: ignore[arg-type]
+            heymoa_server_base_url="http://server",  # callbackUrl origin과 같아야 202입니다
+        )
+    )
     app.state.analyzer_override = analyzer
     app.state.transport_override = httpx.MockTransport(handler)
     return app

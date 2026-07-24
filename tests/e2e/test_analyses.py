@@ -167,6 +167,39 @@ def test_callbackUrl이_http_절대주소가_아니면_400이다(url: str, clien
     assert response.status_code == 400
 
 
+@pytest.mark.parametrize(
+    "url",
+    [
+        "https://attacker.example/collect",
+        "http://server.evil.com/cb",  # 신뢰 host의 접미사 — netloc 부분일치로 뚫리면 안 됩니다
+        "https://server/cb",  # scheme만 다름
+        "http://server:99999/cb",  # 포트 범위 밖 — 500이 아니라 400이어야 합니다
+        "http://server:abc/cb",  # 포트가 숫자가 아님
+    ],
+)
+def test_callbackUrl이_heymoa_server_origin이_아니면_400이다(url: str, client: TestClient) -> None:
+    """**결과 본문 오배송을 원천 차단합니다.** callbackUrl은 요청이 주는 값이라, 신뢰 origin이
+    아니면 회의 요약이 임의 서버로 발송됩니다. 202 전에 막아 분석 비용도 안 쓰게 합니다.
+
+    fixture의 `heymoa_server_base_url`은 `http://server`입니다.
+    """
+    payload = {**PAYLOAD, "callbackUrl": url}
+    with client:
+        response = client.post("/internal/v1/analyses", json=payload)
+
+    assert response.status_code == 400
+    assert response.json()["code"] == "INVALID_REQUEST"
+
+
+def test_callbackUrl이_같은_origin이면_202다(client: TestClient) -> None:
+    """포트·경로가 달라도 origin(scheme+host+port)이 같으면 통과합니다."""
+    payload = {**PAYLOAD, "callbackUrl": "http://server/internal/v1/callbacks/analyses/OTHER"}
+    with client:
+        response = client.post("/internal/v1/analyses", json=payload)
+
+    assert response.status_code == 202
+
+
 def test_openapi에_422가_없다(client: TestClient) -> None:
     """FastAPI가 자동으로 넣지만 실제로는 400만 나갑니다. 문서가 거짓말을 하면 안 됩니다."""
     schema = client.app.openapi()  # type: ignore[attr-defined]
