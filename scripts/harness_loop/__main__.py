@@ -13,7 +13,7 @@ from pathlib import Path
 from typing import Protocol
 
 from .linear import Issue, LinearClient
-from .worker import RunResult, run_issue
+from .worker import RunResult, run_issue, run_issue_solo
 
 log = logging.getLogger("harness_loop")
 
@@ -84,9 +84,9 @@ async def run_one(
     title: str,
     repo_root: Path,
     timeout_s: int,
-    runner: Runner = run_issue,
+    runner: Runner = run_issue_solo,
 ) -> RunResult:
-    """이슈 하나만 실행합니다 — Linear에 접촉하지 않습니다.
+    """이슈 하나만 실행합니다 — 드라이버도 워커도 Linear에 접촉하지 않습니다.
 
     전후(큐 선택·실패 복구·merge·Done)는 harness-work skill을 따르는 세션이
     Linear 플러그인(OAuth)으로 담당합니다. 그래서 이 경로는 LINEAR_API_KEY가 필요 없습니다.

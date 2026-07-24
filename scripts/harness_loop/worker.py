@@ -23,14 +23,19 @@ _PROMPT = """무인 워커 세션입니다. Linear 이슈 {identifier}({title})�
 - **하위 에이전트(subagent)를 만들지 마세요.** skill이 subagent-driven-development를 권해도 이 세션에서는 `superpowers:executing-plans`로 직접 실행합니다 — 역할 분리는 다음 단계(P2)에서 관측을 근거로 도입합니다.
 - 무인 구간이므로 `autonomous-run` rule을 적용합니다. 통과시킨 승인 게이트는 이슈 폴더 `decisions.md`에 기록합니다.
 - 이 worktree는 detach 상태입니다. `git checkout dev` 대신 **`git checkout -b <type>/app-{number}/<slug> origin/dev`**로 브랜치를 만드세요.
-- Linear 상태 전이·다섯 순간 댓글: **세션에 Linear 도구(플러그인)가 보이면 그것을 쓰세요** (계정 OAuth).
-  없으면 `uv run python -m scripts.harness_loop.linear show|comment|set-state {identifier} …` CLI
-  (LINEAR_API_KEY 필요). 둘 다 안 되면 남길 내용을 PR 본문에 담으세요 — 전후를 맡은 세션이 대신 남깁니다.
+{linear_block}
 - codex 리뷰 회차가 끝날 때마다 지적을 원장에 append 하세요 (커밋은 하지 마세요 — land가 합니다):
   경로: {ledger}
   행: `| YYYY-MM-DD | {identifier} | PR번호 | 파일 | P1/P2 | 클래스 | 증상 한 줄 |`
 - 끝나면 마지막 메시지의 마지막 줄을 정확히 `PR: <url>` 로 끝내세요. 실패했으면 `FAILED: <사유>` 로 끝내세요.
 """
+
+_LINEAR_BLOCK_WORKER = """- Linear 상태 전이·다섯 순간 댓글: **세션에 Linear 도구(플러그인)가 보이면 그것을 쓰세요** (계정 OAuth).
+  없으면 `uv run python -m scripts.harness_loop.linear show|comment|set-state {identifier} …` CLI
+  (LINEAR_API_KEY 필요). 둘 다 안 되면 남길 내용을 PR 본문에 담으세요 — 전후를 맡은 세션이 대신 남깁니다."""
+
+_LINEAR_BLOCK_NONE = """- **Linear를 만지지 마세요** — 상태 전이·다섯 순간 댓글은 전후를 맡은 바깥 세션이 처리합니다.
+  남길 내용(설계 확정·달라진 것·막힌 것)은 전부 PR 본문에 담으세요."""
 
 
 @dataclass
@@ -53,12 +58,16 @@ def next_attempt(repo_root: Path, identifier: str) -> int:
     return attempt
 
 
-def build_prompt(issue: Issue, repo_root: Path) -> str:
+def build_prompt(issue: Issue, repo_root: Path, linear_in_worker: bool = True) -> str:
+    """linear_in_worker=False면 워커에게 Linear 접근을 금지합니다 — run-one(전후는 바깥
+    세션이 담당)의 무접촉 계약이 워커 안에서 깨지지 않게 하기 위해서입니다."""
+    linear_block = _LINEAR_BLOCK_WORKER if linear_in_worker else _LINEAR_BLOCK_NONE
     return _PROMPT.format(
         identifier=issue.identifier,
         title=issue.title,
         number=issue.identifier.split("-")[1],
         ledger=repo_root / "harness" / "findings-ledger.md",
+        linear_block=linear_block.format(identifier=issue.identifier),
     )
 
 
@@ -114,7 +123,14 @@ def _pr_url_from_branch(worktree: Path) -> str | None:
         return None
 
 
-async def run_issue(issue: Issue, repo_root: Path, timeout_s: int) -> RunResult:
+async def run_issue_solo(issue: Issue, repo_root: Path, timeout_s: int) -> RunResult:
+    """run-one용 — 워커의 Linear 접근을 금지한 채 실행합니다."""
+    return await run_issue(issue, repo_root, timeout_s, linear_in_worker=False)
+
+
+async def run_issue(
+    issue: Issue, repo_root: Path, timeout_s: int, linear_in_worker: bool = True
+) -> RunResult:
     try:
         wt = add_worktree(repo_root, issue.identifier)
     except Exception as exc:  # 세션 하나의 실패가 루프를 죽이면 안 됩니다 (OSError 등도 격리)
@@ -124,7 +140,7 @@ async def run_issue(issue: Issue, repo_root: Path, timeout_s: int) -> RunResult:
     try:
         async with asyncio.timeout(timeout_s):
             async for message in query(
-                prompt=build_prompt(issue, repo_root),
+                prompt=build_prompt(issue, repo_root, linear_in_worker),
                 options=ClaudeAgentOptions(
                     cwd=str(wt),
                     permission_mode="bypassPermissions",
