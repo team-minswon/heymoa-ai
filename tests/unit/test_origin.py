@@ -1,0 +1,33 @@
+"""origin 비교. notifier의 토큰 방어와 요청 검증이 같이 쓰는 보안 경계 판단입니다."""
+
+import pytest
+
+from heymoa_ai.infrastructure.heymoa_server.origin import same_origin
+
+
+@pytest.mark.parametrize(
+    ("a", "b"),
+    [
+        ("http://server", "http://server/internal/v1/callbacks/analyses/01J"),  # 경로 무시
+        ("https://server", "https://server:443/cb"),  # 기본 포트 명시 vs 생략
+        ("https://server:443", "https://server/cb"),
+        ("http://server", "http://server:80/cb"),
+        ("http://Server", "http://server/cb"),  # 호스트 대소문자
+        ("http://server:9000", "http://server:9000/cb"),  # 비기본 포트 일치
+    ],
+)
+def test_같은_origin으로_본다(a: str, b: str) -> None:
+    assert same_origin(a, b)
+
+
+@pytest.mark.parametrize(
+    ("a", "b"),
+    [
+        ("http://server", "https://server/cb"),  # scheme 다름
+        ("http://server", "http://attacker.example/cb"),  # host 다름
+        ("http://server", "http://server:9000/cb"),  # 포트 다름
+        ("https://server", "http://server:443/cb"),  # 443이어도 scheme이 다르면 다름
+    ],
+)
+def test_다른_origin으로_본다(a: str, b: str) -> None:
+    assert not same_origin(a, b)
