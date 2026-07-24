@@ -1,6 +1,6 @@
 ---
 scope: harness
-status: active
+status: reverted
 ---
 
 # 선제 리뷰·아티팩트 skill 도입과 되돌림 조건
@@ -56,3 +56,23 @@ stateDiagram-v2
 
 APP-135 자신의 diff를 `reviewing-before-commit`로 dogfood했습니다. 결과는
 [`docs/issues/APP-135-harness-v2/dogfood.md`](../issues/APP-135-harness-v2/dogfood.md).
+
+## 결과 — 둘 다 폐기했다 (2026-07-25)
+
+재검토일(2026-08-23)을 기다리지 않았다. 폐기 조건에 먼저 걸렸다.
+
+**`reviewing-before-commit`** — "codex가 잡은 걸 사전에 못 잡으면 폐기"에 걸렸다.
+APP-151·163·167을 진행하는 동안 codex가 50건 넘게 잡았는데, 이 skill은 한 번도 실제로
+돌지 않았다. 커밋 직전에 열게 되어 있었지만 아무도 열지 않았다.
+
+**`explaining-with-artifact`** — "5 PR 동안 아무도 아티팩트를 참조·언급하지 않으면 폐기"에
+걸렸다. PR #23·#24·#25·#26 네 건 모두 "런타임 변경 없음"으로 건너뛰었다. 이 하네스 작업은
+서비스 코드를 거의 안 건드려서, 이 skill이 값을 낼 자리가 애초에 없었다.
+
+살아남은 것은 있다. `reviewing-before-commit`의 5차원과 되풀이된 결함 목록은
+[`code-review` skill](../../harness/v002-2026-07-23/skills/code-review/SKILL.md)로 옮겨
+codex와 리뷰 subagent가 함께 쓴다. 커밋 전에 혼자 도는 절차 대신, 리뷰하는 쪽이 읽는 문서가 됐다.
+
+**되돌리려면**: 서비스 코드를 자주 고치게 되고 런타임 동작이 바뀌는 PR이 늘면
+`explaining-with-artifact`를 다시 본다. 커밋 전 자가 점검은 되살리지 않는다 —
+같은 일을 두 번 하는 자리였다.

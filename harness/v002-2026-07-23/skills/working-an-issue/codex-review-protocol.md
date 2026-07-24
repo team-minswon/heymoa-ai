@@ -133,7 +133,7 @@ PR마다 **특히 봐줬으면 하는 곳**이 있으면 프롬프트 뒤에 한
 |---|---|
 | **전부 한 번에 받기** | [`code-review` skill](../code-review/SKILL.md)이 "찾은 것을 전부 열거"를 요구합니다 |
 | **2회차부터 범위 좁히기** | "직전 리뷰(SHA) 이후 커밋만"을 프롬프트 첫 줄에 씁니다 |
-| **재발 클래스는 리뷰 앞에서 차단** | 원장 상위 클래스는 커밋 전 자가 점검이 잡습니다([`reviewing-before-commit`](../reviewing-before-commit/SKILL.md)) |
+| **되풀이된 결함은 커밋 전에 잡기** | 무엇이 되풀이됐는지는 [`code-review` skill](../code-review/SKILL.md)에 있습니다. 커밋 전에 그것부터 훑습니다 |
 
 ## PR 코멘트 형식
 

@@ -90,16 +90,10 @@ SDD 기본 규약에는 저장 경로가 없어서 그냥 두면 판정이 증�
 ## 5. 내립니다
 
 ```
-구현 완료 → ① 커밋 전 리뷰 → commit → PR 올린다 → ② 아티팩트(런타임 바뀌면)
-         → 리뷰 요청 → 지적 처리 → 없어질 때까지 반복 → squash merge → Linear Done
+구현 완료 → commit → PR 올린다 → codex 리뷰 → 지적 처리
+         → P1·P2가 없어질 때까지 반복 → squash merge → Linear Done
 ```
 
-- **① commit 전에 `reviewing-before-commit` skill을 엽니다.** 로컬에서 5차원 리뷰를 받아
-  Critical/High를 커밋 전에 고칩니다. codex(PR·원격)보다 앞에 서서 왕복을 줄입니다.
-  *시험 skill입니다 — 값을 못 하면 쳐냅니다*
-- **② PR을 연 뒤, 런타임 동작이 바뀌었으면 `explaining-with-artifact` skill을 엽니다.**
-  시퀀스·상태 전이·장애 fallback을 애니메이션 아티팩트로 만들어 PR에 링크합니다.
-  안 바뀌었으면 스킵하고 그렇게 적습니다. *시험 skill입니다*
 - PR 본문에 `Closes APP-<번호>`를 넣습니다. 곁다리로 닫은 이슈가 있으면 전부 적습니다
 - **제목은 명사형으로 끝냅니다.** 서술어는 본문에 씁니다 (아래 [제목](#제목은-명사형입니다))
 

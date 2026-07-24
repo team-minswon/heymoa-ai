@@ -1,9 +1,10 @@
 # harness v002 — 2026-07-23
 
-v001에 **리뷰·설명 단계**를 얹은 하네스. agent와 hook은 아직 비어 있습니다.
-새로 얹은 skill 둘(`reviewing-before-commit`·`explaining-with-artifact`)은
-**선제적이라 시험 skill로 표시**합니다 — 값을 못 하면 쳐냅니다. 근거와 되돌림 조건은
-[ADR](../../docs/decisions/2026-07-23-experimental-review-artifact-skills.md).
+이슈 하나를 받아 PR까지 끝내는 데 필요한 것만 남긴 하네스입니다.
+skill 5개, rule 5개, agent 7개, hook 1개입니다.
+
+시험으로 얹었던 skill 둘은 폐기했습니다. 폐기 조건에 걸렸고, 근거는
+[ADR](../../docs/decisions/2026-07-23-experimental-review-artifact-skills.md)에 적었습니다.
 
 ## rule — 매 세션 읽힌다
 
@@ -31,13 +32,9 @@ skill이 아니라 rule에 두는 기준: **skill을 안 열어도 걸려야 하
 | [`creating-issues`](skills/creating-issues/SKILL.md) | 후속·블로커를 발견해 이슈를 만들 때 | 안정 | — |
 | [`code-review`](skills/code-review/SKILL.md) | 리뷰할 때 (codex·리뷰 subagent 공용) | 안정 | — |
 | [`harness-work`](skills/harness-work/SKILL.md) | 키 없이 바깥 루프를 세션이 돌릴 때 | 안정 | — |
-| [`reviewing-before-commit`](skills/reviewing-before-commit/SKILL.md) | 커밋 직전 | **시험** | 3이슈 연속 Critical/High 0건, 또는 codex가 잡은 걸 사전에 못 잡음 |
-| [`explaining-with-artifact`](skills/explaining-with-artifact/SKILL.md) | merge 전 (런타임 변경 시) | **시험** | 5 PR 동안 아무도 아티팩트를 참조·언급 안 함 |
 
-`working-an-issue`·`committing`은 **실제로 밟은 지뢰만** 적혀 있습니다.
-시험 skill 둘은 아직 안 밟은 지뢰를 선제적으로 다룹니다 — 그래서 시험입니다.
-폐기 조건에 걸리면 SKILL.md와 심링크에서 빼면 끝납니다(자체 코드 없음).
-상상으로 쓴 규칙은 없는 것보다 나쁘므로, 재검토일(2026-08-23)에 승격하거나 되돌립니다.
+여기 있는 skill은 **실제로 밟은 지뢰만** 담습니다. 겪어보지도 않고 쓴 규칙은
+없는 것보다 나쁩니다. 실제로 시험 skill 둘을 그 이유로 뺐습니다.
 
 ## agent — orchestrator가 선발한다
 

@@ -155,7 +155,7 @@ def open_dev_prs(repo_root: Path) -> list[int]:
     return [item["number"] for item in items]
 
 
-def land(client: LinearPort, repo_root: Path, prs: list[int]) -> int:
+def land(client: LinearPort, repo_root: Path, prs: list[int], unattended: bool = False) -> int:
     """merge flow — PR 생산(work)과 별개로 도는 flow입니다. 무인 실행이 기본입니다.
 
     번호를 생략하면 리뷰 통과 PR을 스스로 찾아 내립니다. 사람 확인은
@@ -207,8 +207,10 @@ def land(client: LinearPort, repo_root: Path, prs: list[int]) -> int:
                 )
                 failed += 1
                 continue
-            # 하네스 편집 PR은 무인 자동 머지 금지 — 유일한 사람 게이트입니다
-            if pr_touches_harness(files):
+            # 하네스 편집 PR은 사람 게이트입니다. `--unattended`로 끌 수 있지만 **기본은 켜짐**이고,
+            # 끄면 로그에 크게 남깁니다 — 사람이 없는 구간을 스스로 고르는 것은 선택이지 사고가
+            # 아니어야 합니다 (전문가 로스터 ADR의 "사람 게이트는 선택 가능하되 명시적으로")
+            if pr_touches_harness(files) and not unattended:
                 if not explicit:
                     log.warning(
                         "PR #%s는 하네스를 건드려 무인 merge 대상에서 뺍니다 — "
