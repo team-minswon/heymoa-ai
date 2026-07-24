@@ -26,3 +26,5 @@ codex 리뷰 지적을 누적합니다. **append만 하고 규칙화하지 않�
 | 2026-07-24 | APP-151 | - | scripts/harness_loop/land.py | P2 | 규약 미이행 | 완료 댓글이 ⑤ 최소 형식(된 것·안 된 것·달라진 것)을 안 갖춤 |
 | 2026-07-24 | APP-151 | - | scripts/harness_loop/land.py | P2 | 예외 격리 누락 | set_state 실패가 완료 댓글까지 막음 |
 | 2026-07-24 | APP-151 | - | scripts/harness_loop/land.py | P2 | 예외 격리 누락 | worktree 정리 하나의 실패가 나머지 정리를 중단 |
+| 2026-07-24 | APP-151 | - | scripts/harness_loop/land.py | P2 | 파싱 규약 불일치 | 섹션 판정이 부분 문자열이라 안 된 것만 있어도 통과 |
+| 2026-07-24 | APP-151 | - | scripts/harness_loop/land.py | P2 | 실패 은폐 | merge 후 Linear 후처리 실패가 종료 코드 0 |

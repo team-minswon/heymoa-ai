@@ -32,9 +32,12 @@ def identifier_from_branch(branch: str) -> str | None:
     return f"APP-{m.group(1)}" if m else None
 
 
+_DONE_SECTIONS = ("**된 것**", "**안 된 것**", "**설계와 달라진 것**")
+
+
 def build_done_comment(url: str, body: str) -> str:
-    """⑤ 완료 댓글 최소 형식. PR 본문에 이미 규약 섹션이 있으면 그대로 인용합니다."""
-    if "된 것" in body:
+    """⑤ 완료 댓글 최소 형식. PR 본문에 세 규약 섹션이 전부 있으면 그대로 인용합니다."""
+    if all(section in body for section in _DONE_SECTIONS):
         return f"PR: {url}\n\n{body}"
     return (
         f"PR: {url}\n\n"
@@ -99,14 +102,20 @@ def land(client: LinearPort, repo_root: Path, prs: list[int], assume_yes: bool =
                     failed += 1
                     continue
             _gh("pr", "merge", str(number), "--squash", "--delete-branch", cwd=repo_root)
+            aftercare_failed = False
             try:
                 client.set_state(identifier, "Done")
             except Exception:
+                aftercare_failed = True
                 log.exception("PR #%s (%s) set_state 실패", number, identifier)
             try:
                 client.comment(identifier, build_done_comment(data["url"], data["body"]))
             except Exception:
+                aftercare_failed = True
                 log.exception("PR #%s (%s) 완료 댓글 작성 실패", number, identifier)
+            if aftercare_failed:
+                # merge는 됐지만 Linear 후처리가 남았습니다 — 성공으로 은폐하지 않습니다
+                failed += 1
             # 이 이슈의 모든 시도 worktree를 정리합니다 (try-01, try-02, …)
             for wt in sorted(
                 (repo_root.parent / "harness-loop").glob(f"{identifier.lower()}-try-*")
