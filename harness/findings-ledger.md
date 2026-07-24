@@ -1,0 +1,46 @@
+# findings 원장
+
+codex 리뷰 지적을 누적합니다. **append만 하고 규칙화하지 않습니다** — 같은 클래스가
+3회 재발하면 그때 정원사 이슈를 팝니다. 커밋은 `harness_loop land`가 dev에 chore로 남깁니다.
+
+| 날짜 | 이슈 | PR | 파일 | 등급 | 클래스 | 증상 |
+|---|---|---|---|---|---|---|
+| 2026-07-24 | APP-151 | - | scripts/harness_loop/linear.py | P2 | 페이지네이션 누락 | 50건 초과 시 뒤 페이지 Urgent가 늦게 선택됨 |
+| 2026-07-24 | APP-151 | - | scripts/harness_loop/linear.py | P2 | API 응답 미검증 | mutation success:false를 성공으로 처리 |
+| 2026-07-24 | APP-151 | - | scripts/harness_loop/linear.py | P2 | 표시 의미 불일치 | 우선순위 없음(0)을 P0으로 출력 |
+| 2026-07-24 | APP-151 | - | scripts/harness_loop/worker.py | P1 | 예외 격리 누락 | worktree 생성 실패가 무인 루프를 종료시킴 |
+| 2026-07-24 | APP-151 | - | scripts/harness_loop/worker.py | P2 | 파싱 규약 불일치 | PR URL을 마지막 줄이 아니라 첫 매치로 추출 |
+| 2026-07-24 | APP-151 | - | scripts/harness_loop/worker.py | P2 | 예외 격리 누락 | worktree 제거 실패가 무인 루프를 종료시킴 |
+| 2026-07-24 | APP-151 | - | scripts/harness_loop/worker.py | P1 | 예외 격리 누락 | OSError가 격리 목록에 빠져 루프 종료 가능 |
+| 2026-07-24 | APP-151 | - | scripts/harness_loop/worker.py | P2 | 예외 격리 누락 | worktree 제거의 OSError 미격리 |
+| 2026-07-24 | APP-151 | - | scripts/harness_loop/worker.py | P2 | 파싱 규약 불일치 | PR URL 정규식이 pull 경로 외 URL도 허용 |
+| 2026-07-24 | APP-151 | - | scripts/harness_loop/worker.py | P2 | 예외 격리 누락 | gh 부재 시 FileNotFoundError가 fallback에서 전파 |
+| 2026-07-24 | APP-151 | - | scripts/harness_loop/worker.py | P2 | 자기 보고 신뢰 | 세션이 보고한 PR URL을 브랜치 사실과 대조 없이 신뢰 |
+| 2026-07-24 | APP-151 | - | scripts/harness_loop/worker.py | P2 | 자기 보고 신뢰 | 브랜치 조회 실패 시 세션 주장 URL이 성공 경로로 우회 |
+| 2026-07-24 | APP-151 | - | scripts/harness_loop/__main__.py | P2 | 예외 격리 누락 | Todo 큐 조회 실패가 run 전체를 죽임 |
+| 2026-07-24 | APP-151 | - | scripts/harness_loop/__main__.py | P1 | 예외 격리 누락 | runner 예외가 루프와 리포트를 종료시킴 |
+| 2026-07-24 | APP-151 | - | scripts/harness_loop/__main__.py | P1 | 요구사항 누락 | 계획에 명시된 ANTHROPIC_API_KEY 제거가 구현에서 빠짐 |
+| 2026-07-24 | APP-151 | - | scripts/harness_loop/__main__.py | P2 | 예외 격리 누락 | Todo 복귀 실패가 ④댓글까지 막음 |
+| 2026-07-24 | APP-151 | - | scripts/harness_loop/__main__.py | P2 | 실패 은폐 | 큐 조회 실패 run이 종료 코드 0으로 성공 처리 |
+| 2026-07-24 | APP-151 | - | scripts/harness_loop/land.py | P1 | 순서 결함 | 이슈 식별 실패 PR이 merge만 되고 후속이 조용히 생략 |
+| 2026-07-24 | APP-151 | - | scripts/harness_loop/land.py | P2 | 규약 미이행 | 완료 댓글이 ⑤ 최소 형식(된 것·안 된 것·달라진 것)을 안 갖춤 |
+| 2026-07-24 | APP-151 | - | scripts/harness_loop/land.py | P2 | 예외 격리 누락 | set_state 실패가 완료 댓글까지 막음 |
+| 2026-07-24 | APP-151 | - | scripts/harness_loop/land.py | P2 | 예외 격리 누락 | worktree 정리 하나의 실패가 나머지 정리를 중단 |
+| 2026-07-24 | APP-151 | - | scripts/harness_loop/land.py | P2 | 파싱 규약 불일치 | 섹션 판정이 부분 문자열이라 안 된 것만 있어도 통과 |
+| 2026-07-24 | APP-151 | - | scripts/harness_loop/land.py | P2 | 실패 은폐 | merge 후 Linear 후처리 실패가 종료 코드 0 |
+| 2026-07-24 | APP-151 | 23 | scripts/harness_loop/__main__.py | P1 | 재선택 방지 누락 | 성공 이슈가 Linear 전이 실패 시 같은 run에서 중복 처리 |
+| 2026-07-24 | APP-151 | 23 | scripts/harness_loop/land.py | P1 | 게이트 우회 | --yes 옵션이 하네스 재확인을 무효화 |
+| 2026-07-24 | APP-151 | 23 | scripts/harness_loop/land.py | P2 | 파싱 규약 불일치 | 섹션 판정이 제목 줄이 아닌 부분 문자열 |
+| 2026-07-24 | APP-151 | 23 | scripts/harness_loop/land.py | P2 | 검증 누락 | merge 전 PR base 브랜치(dev) 미확인 |
+| 2026-07-24 | APP-151 | 23 | docs/issues/APP-151-self-improving-harness-loop/plan.md | P2 | 문서 정합 | 제거된 --yes 우회 지시가 계획 문서에 잔존 |
+| 2026-07-24 | APP-151 | 23 | scripts/harness_loop/land.py | P2 | 실패 은폐 | worktree 정리 실패가 종료 코드에 미반영 |
+| 2026-07-24 | APP-151 | 23 | scripts/harness_loop/land.py | P1 | 검증 누락 | 리뷰 회차가 어느 SHA를 봤는지 현재 HEAD와 미대조 |
+| 2026-07-24 | APP-151 | 23 | scripts/harness_loop/land.py | P2 | 검증 누락 | 번호 명시 PR은 리뷰 통과 검증 없이 merge |
+| 2026-07-24 | APP-151 | 23 | scripts/harness_loop/land.py | P2 | 페이지네이션 누락 | gh pr list 기본 한도로 뒤쪽 PR 영구 누락 |
+| 2026-07-24 | APP-151 | 23 | harness/v002-2026-07-23/skills/working-an-issue/codex-review-protocol.md | P2 | 문서 정합 | 원장 append가 프로토콜의 새 파일 금지와 상충 |
+| 2026-07-24 | APP-151 | 23 | scripts/harness_loop/land.py | P2 | 순서 결함 | merge로 앞서간 원격 dev를 안 따라잡고 원장 커밋 |
+| 2026-07-24 | APP-151 | 23 | scripts/harness_loop/worker.py | P2 | 검증 누락 | PR 조회에 --base dev가 없어 main 대상 PR을 성공 오인 |
+| 2026-07-24 | APP-151 | 23 | docs/issues/APP-151-self-improving-harness-loop/plan.md | P2 | 문서 정합 | 계획 머리말의 SDD 지시가 spec의 단독 세션과 충돌 |
+| 2026-07-24 | APP-151 | 23 | scripts/harness_loop/land.py | P2 | 요구사항 누락 | 무인 land가 원장 커밋을 push하지 않아 환경 간 미공유 |
+| 2026-07-24 | APP-151 | 23 | scripts/harness_loop/land.py | P1 | 파싱 규약 불일치 | 통과 문구를 부분 문자열로 판정해 위조 가능 |
+| 2026-07-24 | APP-151 | 23 | scripts/harness_loop/worker.py | P2 | 문서 정합 | 워커 프롬프트가 skill의 SDD 지시와 P1 단독 세션 결정 사이 모순 |

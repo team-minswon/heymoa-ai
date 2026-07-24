@@ -1,0 +1,160 @@
+"""이슈 1개를 처리합니다: worktree를 파고, 새 SDK 세션을 돌리고, 결과를 회수합니다."""
+
+from __future__ import annotations
+
+import asyncio
+import logging
+import re
+import subprocess
+from dataclasses import dataclass
+from pathlib import Path
+
+from claude_agent_sdk import ClaudeAgentOptions, ResultMessage, query
+
+from .linear import Issue
+
+log = logging.getLogger(__name__)
+
+_PR_RE = re.compile(r"^PR:\s*(https://github\.com/[^/\s]+/[^/\s]+/pull/\d+)\s*$")
+
+_PROMPT = """무인 워커 세션입니다. Linear 이슈 {identifier}({title})를 처리해 주세요.
+
+- `working-an-issue` skill을 열어 그 순서대로 진행하되, **PR까지만 갑니다. merge는 하지 않습니다** (별도 land flow가 합니다).
+- **하위 에이전트(subagent)를 만들지 마세요.** skill이 subagent-driven-development를 권해도 이 세션에서는 `superpowers:executing-plans`로 직접 실행합니다 — 역할 분리는 다음 단계(P2)에서 관측을 근거로 도입합니다.
+- 무인 구간이므로 `autonomous-run` rule을 적용합니다. 통과시킨 승인 게이트는 이슈 폴더 `decisions.md`에 기록합니다.
+- 이 worktree는 detach 상태입니다. `git checkout dev` 대신 **`git checkout -b <type>/app-{number}/<slug> origin/dev`**로 브랜치를 만드세요.
+- Linear 상태 전이·댓글은 이 CLI로 합니다 (MCP 없음):
+  `uv run python -m scripts.harness_loop.linear show|comment|set-state {identifier} …`
+- codex 리뷰 회차가 끝날 때마다 지적을 원장에 append 하세요 (커밋은 하지 마세요 — land가 합니다):
+  경로: {ledger}
+  행: `| YYYY-MM-DD | {identifier} | PR번호 | 파일 | P1/P2 | 클래스 | 증상 한 줄 |`
+- 끝나면 마지막 메시지의 마지막 줄을 정확히 `PR: <url>` 로 끝내세요. 실패했으면 `FAILED: <사유>` 로 끝내세요.
+"""
+
+
+@dataclass
+class RunResult:
+    issue: Issue
+    ok: bool
+    pr_url: str | None
+    detail: str
+
+
+def worktree_path(repo_root: Path, identifier: str, attempt: int) -> Path:
+    """시도당 새 worktree — `<이슈>-try-<NN>` 일련번호로 실패 보존분과 재시도를 분리합니다."""
+    return repo_root.parent / "harness-loop" / f"{identifier.lower()}-try-{attempt:02d}"
+
+
+def next_attempt(repo_root: Path, identifier: str) -> int:
+    attempt = 1
+    while worktree_path(repo_root, identifier, attempt).exists():
+        attempt += 1
+    return attempt
+
+
+def build_prompt(issue: Issue, repo_root: Path) -> str:
+    return _PROMPT.format(
+        identifier=issue.identifier,
+        title=issue.title,
+        number=issue.identifier.split("-")[1],
+        ledger=repo_root / "harness" / "findings-ledger.md",
+    )
+
+
+def extract_pr_url(text: str | None) -> str | None:
+    """마지막 줄만 봅니다 — 본문 중간의 `PR: <url>`을 집으면 다른 PR을 성공 처리할 수 있습니다."""
+    if not text:
+        return None
+    lines = [line.strip() for line in text.splitlines() if line.strip()]
+    if not lines:
+        return None
+    m = _PR_RE.match(lines[-1])
+    return m.group(1) if m else None
+
+
+def _git(repo: Path, *args: str) -> str:
+    proc = subprocess.run(
+        ["git", "-C", str(repo), *args], check=True, capture_output=True, text=True
+    )
+    return proc.stdout.strip()
+
+
+def add_worktree(repo_root: Path, identifier: str) -> Path:
+    path = worktree_path(repo_root, identifier, next_attempt(repo_root, identifier))
+    path.parent.mkdir(parents=True, exist_ok=True)
+    _git(repo_root, "fetch", "origin", "dev")
+    _git(repo_root, "worktree", "add", "--detach", str(path), "origin/dev")
+    if not (path / ".git").exists():
+        # 생성 검증 — 깨진 worktree에 세션(과금)을 태우지 않습니다
+        raise RuntimeError(f"worktree 생성 검증 실패: {path}")
+    return path
+
+
+def remove_worktree(repo_root: Path, path: Path) -> None:
+    _git(repo_root, "worktree", "remove", "--force", str(path))
+
+
+def _pr_url_from_branch(worktree: Path) -> str | None:
+    """세션이 마지막 줄 규약을 어겼을 때의 대비 — 브랜치명으로 PR을 찾습니다."""
+    try:
+        branch = _git(worktree, "rev-parse", "--abbrev-ref", "HEAD")
+        if branch == "HEAD":
+            return None
+        out = subprocess.run(
+            # --base dev: main 등 다른 브랜치 대상 PR을 성공으로 오인하면 land가 못 찾습니다
+            ["gh", "pr", "list", "--head", branch, "--base", "dev", "--json", "url", "--jq", ".[0].url"],
+            check=True,
+            capture_output=True,
+            text=True,
+            cwd=worktree,
+        ).stdout.strip()
+        return out or None
+    except Exception:  # gh 부재(FileNotFoundError) 등도 fallback 실패로 취급합니다
+        return None
+
+
+async def run_issue(issue: Issue, repo_root: Path, timeout_s: int) -> RunResult:
+    try:
+        wt = add_worktree(repo_root, issue.identifier)
+    except Exception as exc:  # 세션 하나의 실패가 루프를 죽이면 안 됩니다 (OSError 등도 격리)
+        return RunResult(issue, False, None, f"worktree 생성 실패: {exc}")
+    log.info("%s: worktree %s, 세션 시작", issue.identifier, wt)
+    last: ResultMessage | None = None
+    try:
+        async with asyncio.timeout(timeout_s):
+            async for message in query(
+                prompt=build_prompt(issue, repo_root),
+                options=ClaudeAgentOptions(
+                    cwd=str(wt),
+                    permission_mode="bypassPermissions",
+                    model="claude-fable-5",  # orchestrator는 fable — 모델 정책 (spec 결정 표)
+                ),
+            ):
+                if isinstance(message, ResultMessage):
+                    last = message
+    except TimeoutError:
+        return RunResult(issue, False, None, f"{timeout_s}s 타임아웃 — worktree 보존: {wt}")
+    except Exception as exc:  # 세션 하나의 실패가 루프를 죽이면 안 됩니다
+        return RunResult(issue, False, None, f"세션 예외: {exc!r} — worktree 보존: {wt}")
+
+    if last is None or last.is_error:
+        detail = (
+            f"세션 에러({last.subtype if last else '결과 없음'}): {last.errors if last else ''}"
+        )
+        return RunResult(issue, False, None, f"{detail} — worktree 보존: {wt}")
+
+    # 성공 판정은 gh 브랜치 조회(사실)로만 합니다. 세션이 보고한 URL은 다른 저장소·브랜치의
+    # PR일 수 있어 검증 불가면 실패 detail의 참고 정보로만 남깁니다
+    pr_url = _pr_url_from_branch(wt)
+    if pr_url is None:
+        claimed = extract_pr_url(last.result)
+        hint = f" (세션 주장: {claimed} — 검증 불가)" if claimed else ""
+        return RunResult(issue, False, None, f"PR을 확인하지 못했습니다{hint} — worktree 보존: {wt}")
+
+    detail = f"{last.num_turns} turns, ${last.total_cost_usd}"
+    try:
+        remove_worktree(repo_root, wt)
+    except Exception as exc:  # 정리 실패도 세션 실패로 루프를 죽이면 안 됩니다
+        log.warning("%s: worktree 정리 실패 — 보존: %s (%r)", issue.identifier, wt, exc)
+        detail = f"{detail}, worktree 정리 실패 — 보존: {wt}"
+    return RunResult(issue, True, pr_url, detail)
