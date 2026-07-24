@@ -39,10 +39,25 @@ skill이 아니라 rule에 두는 기준: **skill을 안 열어도 걸려야 하
 폐기 조건에 걸리면 SKILL.md와 심링크에서 빼면 끝납니다(자체 코드 없음).
 상상으로 쓴 규칙은 없는 것보다 나쁘므로, 재검토일(2026-08-23)에 승격하거나 되돌립니다.
 
-## agent와 hook이 비어 있는 이유
+## agent — orchestrator가 선발한다
+
+| agent | 언제 부르나 |
+|---|---|
+| [`planner`](agents/planner.md) | spec·plan이 필요할 때. 편집 도구가 없어 코드를 못 건드립니다 |
+| [`implementer`](agents/implementer.md) | plan의 태스크 하나를 구현할 때 |
+| [`qa-engineer`](agents/qa-engineer.md) | 테스트가 산출물이거나 실패가 안 풀릴 때 |
+| [`reviewer`](agents/reviewer.md) | codex 리뷰 회차를 돌리고 수용·반려를 가를 때 |
+| [`langgraph-engineer`](agents/langgraph-engineer.md) | 그래프·상태·checkpointer·SSE를 건드릴 때 |
+| [`llmops-engineer`](agents/llmops-engineer.md) | 프롬프트·Langfuse·평가·비용을 건드릴 때 |
+| [`issue-writer`](agents/issue-writer.md) | 후속·블로커를 발견한 그 자리에서 |
+
+**선발 규칙 표는 만들지 않습니다** — orchestrator(워커 세션)가 이슈를 읽고 정합니다.
+로스터에 없는 직군은 사람 승인 PR로만 늘어납니다. 근거·되돌림 조건은
+[전문가 로스터 ADR](../../docs/decisions/2026-07-25-specialist-roster.md).
+
+## hook이 비어 있는 이유
 
 superpowers(프로세스)와 ponytail(과설계 억제)이 지금 필요한 걸 덮습니다.
-그 위에 얹을 것은 이 도메인의 판단 기준인데, 무엇이 부족한지는 겪어봐야 압니다.
 넣을 후보와 각각의 트리거는 [`docs/roadmap.md`](../../docs/roadmap.md)에 있습니다.
 
 ## 어떻게 연결되나
@@ -52,6 +67,7 @@ superpowers(프로세스)와 ponytail(과설계 억제)이 지금 필요한 걸 
 | rule | `.claude/rules` → `harness/v002-2026-07-23/rules` 심링크 |
 | skill | `.claude/skills` → `harness/v002-2026-07-23/skills` 심링크 |
 | skill (codex) | `.codex/skills` → 같은 폴더 심링크 — 리뷰어도 같은 방법을 읽습니다 |
+| agent | `.claude/agents` → `harness/v002-2026-07-23/agents` 심링크 — **동작 확인했습니다** |
 | hook | `settings.json`에서 `${CLAUDE_PROJECT_DIR}/harness/v002-2026-07-23/hooks/...` 직접 지정 |
 | agent | 첫 agent를 만들 때 심링크가 동작하는지 `claude --debug`로 먼저 확인합니다 |
 
@@ -60,6 +76,8 @@ superpowers(프로세스)와 ponytail(과설계 억제)이 지금 필요한 걸 
 ```bash
 ln -sfn ../harness/v002-2026-07-23/rules  .claude/rules
 ln -sfn ../harness/v002-2026-07-23/skills .claude/skills
+ln -sfn ../harness/v002-2026-07-23/agents .claude/agents
+ln -sfn ../harness/v002-2026-07-23/skills .codex/skills
 ```
 
 ## 언제 v003이 되나
