@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** Linear Todo 큐를 무인으로 소진하는 드라이버(`work`)와 사람이 PR을 내리는 명령(`land`)을 만듭니다.
+**Goal:** Linear Todo 큐를 무인으로 소진하는 드라이버(`work`)와, 리뷰 통과 PR을 자동으로 내리는 별개의 merge flow(`land`)를 만듭니다 (하네스 편집 PR만 사람 확인).
 
 **Architecture:** `scripts/harness_loop/` 패키지. `linear.py`(GraphQL 헬퍼, 드라이버·세션 공용 CLI) →
 `worker.py`(이슈 1개 = worktree 1개 = SDK `query()` 세션 1개) → `__main__.py`(work 루프·run 리포트)
