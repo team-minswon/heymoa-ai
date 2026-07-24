@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>APP-132 · trace ↔ 프롬프트 버전 링크</title>
+<style>
+  :root {
+    --bg: #0f1117; --panel: #181b24; --panel2: #1f2330;
+    --text: #e6e8ee; --muted: #9aa1b2; --line: #2c3140;
+    --accent: #7aa2f7; --ok: #9ece6a; --warn: #e0af68; --bad: #f7768e;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    background: var(--bg); color: var(--text);
+    font-family: "Apple SD Gothic Neo", "Pretendard", "Noto Sans KR", system-ui, sans-serif;
+    line-height: 1.65; padding: 40px 20px; max-width: 900px; margin: 0 auto;
+  }
+  h1 { font-size: 1.5rem; margin-bottom: 4px; }
+  h2 { font-size: 1.1rem; margin: 36px 0 12px; color: var(--accent); }
+  .sub { color: var(--muted); font-size: .9rem; margin-bottom: 24px; }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 20px; margin-bottom: 16px; }
+  code { background: var(--panel2); border: 1px solid var(--line); border-radius: 4px; padding: 1px 6px; font-size: .85em; font-family: "SF Mono", Menlo, monospace; }
+  table { width: 100%; border-collapse: collapse; font-size: .9rem; }
+  th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { color: var(--muted); font-weight: 600; font-size: .82rem; }
+  .pill { display: inline-block; border-radius: 99px; padding: 1px 10px; font-size: .78rem; font-weight: 600; }
+  .pill.ok { background: rgba(158,206,106,.15); color: var(--ok); }
+  .pill.warn { background: rgba(224,175,104,.15); color: var(--warn); }
+  .pill.bad { background: rgba(247,118,142,.15); color: var(--bad); }
+  svg text { font-family: inherit; }
+  .legend { font-size: .82rem; color: var(--muted); margin-top: 8px; }
+</style>
+</head>
+<body>
+
+<h1>APP-132 · trace ↔ 프롬프트 버전 링크</h1>
+<p class="sub">Langfuse trace에서 "이 답을 낸 게 프롬프트 몇 버전인가"가 보이게 배선했습니다 · 브랜치 <code>feat/app-132/trace-prompt-version-link</code></p>
+
+<div class="card">
+  <h2 style="margin-top:0">무엇이 달라졌나</h2>
+  <svg viewBox="0 0 840 190" width="100%" role="img" aria-label="변경 전후 비교">
+    <!-- before -->
+    <text x="20" y="26" fill="#9aa1b2" font-size="13" font-weight="600">지금까지</text>
+    <rect x="20" y="40" width="150" height="44" rx="8" fill="#1f2330" stroke="#2c3140"/>
+    <text x="95" y="67" fill="#e6e8ee" font-size="13" text-anchor="middle">trace의 generation</text>
+    <line x1="170" y1="62" x2="250" y2="62" stroke="#f7768e" stroke-width="2" stroke-dasharray="6 5"/>
+    <text x="210" y="52" fill="#f7768e" font-size="12" text-anchor="middle">끊김</text>
+    <rect x="250" y="40" width="150" height="44" rx="8" fill="#1f2330" stroke="#2c3140"/>
+    <text x="325" y="67" fill="#e6e8ee" font-size="13" text-anchor="middle">프롬프트 버전</text>
+    <line x1="400" y1="62" x2="480" y2="62" stroke="#f7768e" stroke-width="2" stroke-dasharray="6 5"/>
+    <text x="440" y="52" fill="#f7768e" font-size="12" text-anchor="middle">끊김</text>
+    <rect x="480" y="40" width="150" height="44" rx="8" fill="#1f2330" stroke="#2c3140"/>
+    <text x="555" y="67" fill="#e6e8ee" font-size="13" text-anchor="middle">그 버전의 평가 점수</text>
+    <!-- after -->
+    <text x="20" y="126" fill="#9aa1b2" font-size="13" font-weight="600">이번 변경 뒤</text>
+    <rect x="20" y="140" width="150" height="44" rx="8" fill="#1f2330" stroke="#7aa2f7"/>
+    <text x="95" y="167" fill="#e6e8ee" font-size="13" text-anchor="middle">trace의 generation</text>
+    <line x1="170" y1="162" x2="244" y2="162" stroke="#9ece6a" stroke-width="2.5"/>
+    <polygon points="244,157 254,162 244,167" fill="#9ece6a"/>
+    <rect x="254" y="140" width="150" height="44" rx="8" fill="#1f2330" stroke="#7aa2f7"/>
+    <text x="329" y="167" fill="#e6e8ee" font-size="13" text-anchor="middle">프롬프트 버전</text>
+    <line x1="404" y1="162" x2="478" y2="162" stroke="#9ece6a" stroke-width="2.5"/>
+    <polygon points="478,157 488,162 478,167" fill="#9ece6a"/>
+    <rect x="488" y="140" width="150" height="44" rx="8" fill="#1f2330" stroke="#7aa2f7"/>
+    <text x="563" y="167" fill="#e6e8ee" font-size="13" text-anchor="middle">그 버전의 평가 점수</text>
+    <text x="660" y="167" fill="#9ece6a" font-size="12">한 화면에서 이어집니다</text>
+  </svg>
+  <p class="legend">APP-130(프롬프트 이관)·APP-131(평가 이관)이 만든 세 조각을 이 이슈가 잇습니다. generation을 열면 어느 버전이 답을 냈는지 보이고, 버전을 누르면 프롬프트 관리 화면(과 그 버전의 점수)으로 이어집니다.</p>
+</div>
+
+<div class="card">
+  <h2 style="margin-top:0">링크가 걸리는 원리</h2>
+  <svg viewBox="0 0 840 250" width="100%" role="img" aria-label="링크 등록 흐름">
+    <rect x="20" y="20" width="800" height="60" rx="8" fill="none" stroke="#2c3140" stroke-dasharray="4 4"/>
+    <text x="34" y="42" fill="#9aa1b2" font-size="12">LangGraph 노드 (chat의 <tspan font-family="Menlo,monospace">_agent</tspan> · analysis의 각 섹션 노드)</text>
+    <rect x="40" y="100" width="230" height="70" rx="8" fill="#1f2330" stroke="#7aa2f7"/>
+    <text x="155" y="128" fill="#e6e8ee" font-size="13" text-anchor="middle">프롬프트 템플릿 run</text>
+    <text x="155" y="150" fill="#7aa2f7" font-size="12" text-anchor="middle">metadata에 langfuse_prompt</text>
+    <rect x="360" y="100" width="200" height="70" rx="8" fill="#1f2330" stroke="#2c3140"/>
+    <text x="460" y="128" fill="#e6e8ee" font-size="13" text-anchor="middle">Langfuse 콜백</text>
+    <text x="460" y="150" fill="#9aa1b2" font-size="12" text-anchor="middle">부모 run에 프롬프트 등록</text>
+    <rect x="620" y="100" width="190" height="70" rx="8" fill="#1f2330" stroke="#9ece6a"/>
+    <text x="715" y="128" fill="#e6e8ee" font-size="13" text-anchor="middle">LLM generation</text>
+    <text x="715" y="150" fill="#9ece6a" font-size="12" text-anchor="middle">버전이 붙습니다</text>
+    <line x1="270" y1="135" x2="352" y2="135" stroke="#7aa2f7" stroke-width="2"/>
+    <polygon points="352,130 362,135 352,140" fill="#7aa2f7"/>
+    <line x1="560" y1="135" x2="612" y2="135" stroke="#9ece6a" stroke-width="2"/>
+    <polygon points="612,130 622,135 612,140" fill="#9ece6a"/>
+    <text x="430" y="215" fill="#e0af68" font-size="12.5" text-anchor="middle">등록은 템플릿(자식 chain) run에서만 일어납니다. LLM 호출의 config metadata에 넣으면 링크가 안 됩니다</text>
+    <text x="430" y="236" fill="#9aa1b2" font-size="12" text-anchor="middle">(설치본 langfuse v4.14.1 CallbackHandler 소스와 공식 문서, 런타임 스크립트로 확인했습니다)</text>
+  </svg>
+</div>
+
+<h2>코드에서 바뀐 것</h2>
+<div class="card">
+  <table>
+    <tr><th>어디</th><th>무엇</th></tr>
+    <tr>
+      <td><code>infrastructure/prompts.py</code></td>
+      <td><code>resolve_prompt</code>가 텍스트만 주던 것을 <code>ResolvedPrompt(text, langfuse_prompt)</code>로 넓혔습니다. 키가 없거나 fallback으로 답했으면 <code>langfuse_prompt=None</code>, 즉 링크할 버전이 없다는 뜻입니다.</td>
+    </tr>
+    <tr>
+      <td><code>chat/graph.py</code> · <code>analysis/graph.py</code></td>
+      <td>프롬프트 client가 <b>있을 때만</b> <code>ChatPromptTemplate</code>에 <code>metadata={"langfuse_prompt": ...}</code>를 실어 <code>template | model</code>로 호출합니다. 없으면 기존 직접 호출 그대로입니다.</td>
+    </tr>
+    <tr>
+      <td>테스트 6개</td>
+      <td>fallback이면 링크를 안 만드는지, 두 그래프가 metadata를 실제로 실어 보내는지(probe 콜백), 링크가 없으면 템플릿을 안 끼우는지.</td>
+    </tr>
+  </table>
+</div>
+
+<h2>링크가 안 걸리는 경우 (의도된 동작)</h2>
+<div class="card">
+  <table>
+    <tr><th>상황</th><th>동작</th><th>왜</th></tr>
+    <tr><td>Langfuse 키 없음 (로컬·테스트)</td><td><span class="pill warn">링크 없음</span> 코드 상수로 동작</td><td>trace 자체가 없습니다</td></tr>
+    <tr><td>Langfuse 장애로 fallback 사용</td><td><span class="pill warn">링크 없음</span> 답변은 정상</td><td>fallback은 코드 상수라 대응하는 버전이 없고, 공식 문서도 링크하지 말라고 합니다</td></tr>
+    <tr><td>키 있음 + 정상 조회</td><td><span class="pill ok">링크 걸림</span></td><td>이 이슈의 목적입니다</td></tr>
+  </table>
+  <p class="legend">함정 회피 두 가지: <code>from_template</code>은 과거 링크를 깨뜨린 이슈(langfuse#5374)가 있어 쓰지 않았고, 메시지 <b>인스턴스</b>를 넣어 전사 속 <code>{}</code>가 템플릿 변수로 오해받지 않게 했습니다.</p>
+</div>
+
+<h2>검증</h2>
+<div class="card">
+  <table>
+    <tr><th>검사</th><th>결과</th></tr>
+    <tr><td><code>ruff check</code> · <code>mypy</code>(strict) · <code>lint-imports</code></td><td><span class="pill ok">통과</span></td></tr>
+    <tr><td><code>pytest</code> 두 번 (rebase 후 기준)</td><td><span class="pill ok">270 passed × 2</span></td></tr>
+    <tr><td>실제 Langfuse UI에서 육안 확인</td><td><span class="pill bad">안 됨</span> 자체 호스팅 키가 있는 환경에서 한 번 확인이 필요합니다. 테스트는 "metadata에 client가 실린다"까지 증명하고, 그 뒤는 소스로 검증한 Langfuse 콜백의 몫입니다.</td></tr>
+  </table>
+</div>
+
+<p class="sub" style="margin-top:32px">APP-132 · 설계 근거는 <code>docs/issues/APP-132-trace-prompt-version-link/plan.md</code> · 무인 결정은 같은 폴더 <code>decisions.md</code></p>
+
+</body>
+</html>
