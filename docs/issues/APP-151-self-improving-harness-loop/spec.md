@@ -51,7 +51,8 @@ sequenceDiagram
 | 드라이버 위치 | `scripts/harness_loop/` 패키지 + dev 의존성 `claude-agent-sdk` | 계속 자랄 도구라 uv.lock·mypy strict 아래 둠 (사용자 확정) |
 | flow 분리 | work(큐→PR 무인) / land(사람이 PR 번호 지정) | merge는 사람 게이트 (사용자 확정) |
 | 리뷰 위치 | codex 리뷰·수정 반복은 work(세션 안) | 컨텍스트가 있을 때 고치는 게 싸다 (사용자 확정) |
-| 세션 격리 | 이슈마다 `query()` 1회 = 새 세션, cwd=worktree | SDK 문서 확인. `setting_sources` 기본이라 rules·skills 로드됨 |
+| 세션 격리 | **시도(attempt)마다** `query()` 1회 = 새 세션, cwd=그 시도의 worktree | SDK 문서 확인. 재시도도 새 세션 — 이전 시도의 컨텍스트를 물려받지 않음 (사용자 확정) |
+| worktree 네이밍 | 시도당 새 worktree `harness-loop/<이슈소문자>-try-<NN>` (일련번호), 생성 직후 검증(`.git` 존재) 후 세션 시작 | 실패 보존분과 재시도가 같은 경로에서 안 섞임 (사용자 확정) |
 | 브랜치 | worktree는 detach로 파고 세션이 `origin/dev`에서 직접 브랜치 | main 체크아웃이 dev를 물고 있어 `checkout dev` 불가 |
 | Linear 접근 | GraphQL 헬퍼(`LINEAR_API_KEY`)를 드라이버·세션(Bash) 공용 | `.mcp.json`에 Linear MCP 없음. 접근 경로를 하나로 |
 | 원장 | `harness/findings-ledger.md` — work는 append만, **커밋은 land가 dev에 chore로** | PR에 실으면 append 지점 충돌. land는 사람이 실행하므로 직접 커밋 게이트 통과 |
@@ -59,7 +60,7 @@ sequenceDiagram
 | 큐 빔 | 종료 + run 리포트(stdout, 로그는 `.cache/harness-loop/`) | 이슈 요구 |
 | 하네스 편집 PR | land에서 `harness/`·`.claude/` 변경 감지 시 경고 + 재확인 | 무인 자동 머지 금지 (이슈 요구) |
 | Claude credential | **API key 금지** — 계정 credential(claude CLI 로그인)만. 드라이버가 `ANTHROPIC_API_KEY`를 env에서 제거해 강제 | 사용자 확정 |
-| 모델 배정 | 워커 세션(orchestrator)=**fable**. 구현·문서=opus, 아주 간단한 작업만 sonnet | 사용자 확정 |
+| 모델 배정 | 워커 세션(orchestrator)=**fable**. 판단형 구현·문서=opus, 전사형(코드 완비)·간단=sonnet | 사용자 확정 |
 | 리뷰어 분리 | 리뷰는 **codex CLI** — 구현자(Claude)와 다른 agent | 사용자 확정. 자기 채점 방지 |
 
 원장 행 형식(표 한 줄 = finding 하나, 규칙화·집계는 하지 않음):

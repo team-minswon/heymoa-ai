@@ -411,7 +411,8 @@ git commit -m "feat(harness): Linear GraphQL 헬퍼와 세션 공용 CLI 추가"
   - `build_prompt(issue: Issue, repo_root: Path) -> str`
   - `extract_pr_url(text: str) -> str | None`
   - `async run_issue(issue: Issue, repo_root: Path, timeout_s: int) -> RunResult`
-  - `worktree_path(repo_root: Path, identifier: str) -> Path` — `<repo부모>/harness-loop/<identifier소문자>`
+  - `worktree_path(repo_root: Path, identifier: str, attempt: int) -> Path` — `<repo부모>/harness-loop/<identifier소문자>-try-<NN>` (시도당 새 worktree)
+  - `next_attempt(repo_root: Path, identifier: str) -> int` — 보존된 이전 시도 옆 다음 일련번호
 
 - [ ] **Step 1: 실패하는 테스트 작성**
 
@@ -449,6 +450,19 @@ def test_PR_URL을_마지막_줄에서_뽑는다() -> None:
     assert extract_pr_url(text) == "https://github.com/o/r/pull/42"
     assert extract_pr_url("FAILED: 테스트가 깨졌습니다") is None
     assert extract_pr_url(None) is None
+
+
+def test_worktree는_시도당_일련번호로_네이밍된다(tmp_path: Path) -> None:
+    from scripts.harness_loop.worker import next_attempt, worktree_path
+
+    repo = tmp_path / "repo"
+    assert worktree_path(repo, "APP-9", 1).name == "app-9-try-01"
+    assert worktree_path(repo, "APP-9", 1).parent == tmp_path / "harness-loop"
+
+    (tmp_path / "harness-loop" / "app-9-try-01").mkdir(parents=True)
+    (tmp_path / "harness-loop" / "app-9-try-02").mkdir()
+    assert next_attempt(repo, "APP-9") == 3          # 보존된 실패 옆 다음 번호
+    assert next_attempt(repo, "APP-10") == 1
 ```
 
 - [ ] **Step 2: 실패 확인**
@@ -502,8 +516,16 @@ class RunResult:
     detail: str
 
 
-def worktree_path(repo_root: Path, identifier: str) -> Path:
-    return repo_root.parent / "harness-loop" / identifier.lower()
+def worktree_path(repo_root: Path, identifier: str, attempt: int) -> Path:
+    """시도당 새 worktree — `<이슈>-try-<NN>` 일련번호로 실패 보존분과 재시도를 분리합니다."""
+    return repo_root.parent / "harness-loop" / f"{identifier.lower()}-try-{attempt:02d}"
+
+
+def next_attempt(repo_root: Path, identifier: str) -> int:
+    attempt = 1
+    while worktree_path(repo_root, identifier, attempt).exists():
+        attempt += 1
+    return attempt
 
 
 def build_prompt(issue: Issue, repo_root: Path) -> str:
@@ -530,15 +552,13 @@ def _git(repo: Path, *args: str) -> str:
 
 
 def add_worktree(repo_root: Path, identifier: str) -> Path:
-    path = worktree_path(repo_root, identifier)
-    if path.exists():
-        raise RuntimeError(
-            f"{path}가 이미 있습니다 — 이전 실패의 보존분입니다. 확인 후 "
-            f"`git worktree remove --force {path}`로 정리해 주세요."
-        )
+    path = worktree_path(repo_root, identifier, next_attempt(repo_root, identifier))
     path.parent.mkdir(parents=True, exist_ok=True)
     _git(repo_root, "fetch", "origin", "dev")
     _git(repo_root, "worktree", "add", "--detach", str(path), "origin/dev")
+    if not (path / ".git").exists():
+        # 생성 검증 — 깨진 worktree에 세션(과금)을 태우지 않습니다
+        raise RuntimeError(f"worktree 생성 검증 실패: {path}")
     return path
 
 
@@ -969,8 +989,8 @@ def land(client: LinearPort, repo_root: Path, prs: list[int], assume_yes: bool =
         if identifier:
             client.set_state(identifier, "Done")
             client.comment(identifier, f"PR: {data['url']}\n\n{data['body']}")
-            wt = worktree_path(repo_root, identifier)
-            if wt.exists():
+            # 이 이슈의 모든 시도 worktree를 정리합니다 (try-01, try-02, …)
+            for wt in sorted((repo_root.parent / "harness-loop").glob(f"{identifier.lower()}-try-*")):
                 remove_worktree(repo_root, wt)
         log.info("PR #%s merge 완료 (%s)", number, identifier or "이슈 미확인")
     _commit_ledger(repo_root)
