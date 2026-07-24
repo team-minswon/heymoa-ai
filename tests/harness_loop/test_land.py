@@ -44,13 +44,15 @@ def test_리뷰_통과는_마지막_회차와_현재_HEAD를_함께_본다() -> 
     from scripts.harness_loop.land import review_clean
 
     head = "abc1234def5678900000000000000000000000ff"
-    clean = "codex CLI 리뷰 회차 2 — HEAD `abc1234`\n- P1·P2 없음"
+    clean = "codex CLI 리뷰 회차 2 — HEAD `abc1234` — 범위: 전체(dev 대비)\n- P1·P2 없음"
     assert review_clean([clean], head)
-    spoof = "codex CLI 리뷰 회차 2 — HEAD `abc1234`\n- P1: 오류\n- 아직 P1·P2 없음 상태가 아닙니다"
+    spoof = "codex CLI 리뷰 회차 2 — HEAD `abc1234` — 범위: 전체\n- P1: 오류\n- 아직 P1·P2 없음 상태가 아닙니다"
     assert not review_clean([spoof], head)                              # 부분 문자열·지적 줄 위조
-    new_fmt = "codex CLI 리뷰 회차 2 — HEAD `abc1234`\n- [P1][blast] 오류 — a.py:1\n- P1·P2 없음"
+    new_fmt = "codex CLI 리뷰 회차 2 — HEAD `abc1234` — 범위: 전체\n- [P1][blast] 오류 — a.py:1\n- P1·P2 없음"
     assert not review_clean([new_fmt], head)                            # 현재 형식 지적 줄도 차단
     assert not review_clean([], head)                                   # 회차 없음
     assert not review_clean([clean, "codex CLI 리뷰 회차 3 — HEAD `abc1234`\n- P1: 문제"], head)
     assert not review_clean([clean], "0000000" + head[7:])              # 리뷰 후 새 push
-    assert not review_clean(["codex CLI 리뷰 회차 1\n- P1·P2 없음"], head)  # SHA 미기재
+    assert not review_clean(["codex CLI 리뷰 회차 1 — 범위: 전체\n- P1·P2 없음"], head)  # SHA 미기재
+    incr = "codex CLI 리뷰 회차 2 — HEAD `abc1234` — 범위: 증분(aaa..abc1234)\n- P1·P2 없음"
+    assert not review_clean([incr], head)                               # 증분 회차로는 병합 불가

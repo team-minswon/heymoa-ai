@@ -102,14 +102,18 @@ _FINDING_RE = re.compile(r"-\s*(?:\[P[12]\]|P[12]\s*:)")
 
 
 def review_clean(round_bodies: list[str], head_oid: str) -> bool:
-    """마지막 codex 회차가 P1·P2 없음이고, 그 회차가 현재 PR HEAD를 리뷰한 것인지 판정합니다.
+    """마지막 codex 회차가 병합 기준을 전부 만족하는지 판정합니다.
 
-    회차 코멘트가 적은 SHA와 headRefOid를 대조해, 리뷰 통과 후 새로 push된
-    커밋이 검증 없이 merge되는 것을 막습니다.
+    셋을 봅니다 — ① 결과 줄이 `- P1·P2 없음`이고 지적 줄이 없을 것,
+    ② 그 회차가 **전체 범위**(dev 대비)였을 것, ③ 회차가 본 SHA가 현재 headRefOid와
+    일치할 것. ②가 없으면 증분 회차 0건으로 병합되어 파일 간 상호작용을 놓칩니다
+    (프로토콜의 "마지막 회차는 전체 범위" 규약을 코드로 강제하는 자리입니다).
     """
     if not round_bodies:
         return False
     last = round_bodies[-1]
+    if "범위: 전체" not in last:
+        return False
     lines = [line.strip() for line in last.splitlines()]
     # 정확한 결과 줄이어야 합니다 — 본문 어딘가의 부분 문자열('아직 P1·P2 없음 상태가
     # 아닙니다' 같은 문장)로는 통과할 수 없고, P1/P2 지적 줄이 하나라도 있으면 탈락합니다
