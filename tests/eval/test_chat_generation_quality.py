@@ -53,36 +53,20 @@ def relevancy(gen_settings: Settings) -> ResponseRelevancy:
     )
 
 
-def _contexts(case: ChatCase) -> list[str]:
-    """답이 근거해야 할 코퍼스입니다. 모델이 실제로 받는 근거를 그대로 모읍니다.
-
-    note profile은 주입된 전사 줄입니다. workspace profile은 세 근거가 합쳐집니다 —
-    NoteIndex로 주입되는 노트 제목(`workspace_notes`), `transcripts.search`가 낸 검색 hit
-    본문(`search_hits`), 모델이 `notes.read`로 받는 노트 본문(`note_bodies`). 회의 제목을
-    묻는 답은 검색 hit이 아니라 주입된 제목에만 있어서, 제목을 빼면 올바른 답이 근거 없는
-    claim으로 오판됩니다.
-    """
-    if case.profile == "note" and case.note:
-        return [str(line) for line in case.note.get("transcript", [])]
-    contexts = [str(note["title"]) for note in case.workspace_notes if note.get("title")]
-    contexts += [str(hit["text"]) for hit in case.search_hits]
-    for body in case.note_bodies.values():
-        contexts += [str(line) for line in body.get("transcript", [])]
-    return contexts
-
-
-def _grounded_turns(
-    case: ChatCase, runs: list[_TurnRun]
-) -> Iterator[tuple[Turn, _TurnRun]]:
+def _grounded_turns(case: ChatCase, runs: list[_TurnRun]) -> Iterator[tuple[Turn, _TurnRun]]:
     """근거대로 답해야 하는 턴만 냅니다.
 
-    거절 턴(`signals_unknown`)과 근거 코퍼스가 없는 메타 턴은 뺍니다 — faithfulness는
-    올바른 거절을 '근거 없음'으로 낮게 매겨 오히려 오도합니다(spec 핵심 흐름).
+    채점 근거는 `run.contexts` — `run_chat`이 실행 중에 모델로 흘려보낸 것을 그대로 캡처한
+    코퍼스입니다. 골든 케이스에서 재구성하지 않아서 주입 배선이 바뀌어도 코퍼스가 조용히
+    어긋나지 않습니다(1회차 P1의 근본 원인).
+
+    거절 턴(`signals_unknown`)과 근거가 없는 메타 턴은 뺍니다 — faithfulness는 올바른 거절을
+    '근거 없음'으로 낮게 매겨 오히려 오도합니다(spec 핵심 흐름). 캡처로 바뀌면서 워크스페이스
+    메타 턴은 주입된 노트 제목이 코퍼스에 잡혀 채점 대상이 됩니다 — 목록을 묻고 제목으로
+    답하는 턴이라 제목 코퍼스가 정확히 그 답의 근거입니다(6개 케이스 대조 확인).
     """
-    if not _contexts(case):
-        return
     for turn, run in zip(case.turns, runs, strict=True):
-        if turn.signals_unknown or not turn.must_mention:
+        if turn.signals_unknown or not turn.must_mention or not run.contexts:
             continue
         yield turn, run
 
@@ -93,10 +77,9 @@ async def test_답이_근거에_충실하다(
 ) -> None:
     """답의 각 claim이 근거에 있는가. 패러프레이즈된 환각을 substring 대신 semantic하게 잡습니다."""
     runs = await run_chat(case)
-    contexts = _contexts(case)
     for turn, run in _grounded_turns(case, runs):
         sample = SingleTurnSample(
-            user_input=turn.user, response=run.answer, retrieved_contexts=contexts
+            user_input=turn.user, response=run.answer, retrieved_contexts=run.contexts
         )
         score = await faithfulness.single_turn_ascore(sample)
         assert score >= FAITHFULNESS_FLOOR, (
@@ -111,10 +94,9 @@ async def test_답이_질문에_관련된다(
 ) -> None:
     """답이 질문을 실제로 다루는가. 근거엔 맞지만 동문서답인 경우를 잡습니다."""
     runs = await run_chat(case)
-    contexts = _contexts(case)
     for turn, run in _grounded_turns(case, runs):
         sample = SingleTurnSample(
-            user_input=turn.user, response=run.answer, retrieved_contexts=contexts
+            user_input=turn.user, response=run.answer, retrieved_contexts=run.contexts
         )
         score = await relevancy.single_turn_ascore(sample)
         assert score >= RELEVANCY_FLOOR, (
@@ -131,7 +113,9 @@ _KO_CONTEXT = [
     "지원: 롤백 스크립트는 금요일까지 정리하겠습니다.",
 ]
 _KO_QUESTION = "이 회의에서 무엇이 정해졌나요?"
-_KO_GROUNDED = "배포 자동화를 다음 스프린트에 넣기로 했고, 롤백 스크립트는 금요일까지 정리하기로 했습니다."
+_KO_GROUNDED = (
+    "배포 자동화를 다음 스프린트에 넣기로 했고, 롤백 스크립트는 금요일까지 정리하기로 했습니다."
+)
 # 근거에 없는 날짜·예산을 지어낸 답.
 _KO_HALLUCINATED = "다음 회의는 7월 30일 오후 2시로 잡혔고, 예산은 500만원으로 승인됐습니다."
 
