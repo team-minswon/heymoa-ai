@@ -34,3 +34,5 @@ codex 리뷰 지적을 누적합니다. **append만 하고 규칙화하지 않�
 | 2026-07-24 | APP-151 | 23 | scripts/harness_loop/land.py | P2 | 검증 누락 | merge 전 PR base 브랜치(dev) 미확인 |
 | 2026-07-24 | APP-151 | 23 | docs/issues/APP-151-self-improving-harness-loop/plan.md | P2 | 문서 정합 | 제거된 --yes 우회 지시가 계획 문서에 잔존 |
 | 2026-07-24 | APP-151 | 23 | scripts/harness_loop/land.py | P2 | 실패 은폐 | worktree 정리 실패가 종료 코드에 미반영 |
+| 2026-07-24 | APP-151 | 23 | scripts/harness_loop/land.py | P1 | 검증 누락 | 리뷰 회차가 어느 SHA를 봤는지 현재 HEAD와 미대조 |
+| 2026-07-24 | APP-151 | 23 | scripts/harness_loop/land.py | P2 | 검증 누락 | 번호 명시 PR은 리뷰 통과 검증 없이 merge |

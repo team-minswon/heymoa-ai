@@ -75,25 +75,33 @@ def _commit_ledger(repo_root: Path) -> None:
     log.info("원장을 dev에 커밋했습니다 — push를 잊지 마세요.")
 
 
-def latest_round_clean(round_bodies: list[str]) -> bool:
-    """codex 회차 코멘트들 중 마지막 회차가 P1·P2 없음인지 판정합니다."""
-    return bool(round_bodies) and "P1·P2 없음" in round_bodies[-1]
+_ROUND_SHA_RE = re.compile(r"HEAD\s*`([0-9a-f]{7,40})`")
 
 
-def discover_reviewed_prs(repo_root: Path) -> list[int]:
-    """dev 대상 열린 PR 중 마지막 codex 회차 코멘트가 'P1·P2 없음'인 것을 찾습니다."""
+def review_clean(round_bodies: list[str], head_oid: str) -> bool:
+    """마지막 codex 회차가 P1·P2 없음이고, 그 회차가 현재 PR HEAD를 리뷰한 것인지 판정합니다.
+
+    회차 코멘트가 적은 SHA와 headRefOid를 대조해, 리뷰 통과 후 새로 push된
+    커밋이 검증 없이 merge되는 것을 막습니다.
+    """
+    if not round_bodies or "P1·P2 없음" not in round_bodies[-1]:
+        return False
+    m = _ROUND_SHA_RE.search(round_bodies[-1])
+    return m is not None and head_oid.startswith(m.group(1))
+
+
+def _round_bodies(repo_root: Path, number: int) -> list[str]:
+    comments = json.loads(_gh(
+        "pr", "view", str(number), "--json", "comments", cwd=repo_root
+    ))["comments"]
+    return [c["body"] for c in comments if c["body"].startswith("codex CLI 리뷰 회차")]
+
+
+def open_dev_prs(repo_root: Path) -> list[int]:
     items = json.loads(_gh(
         "pr", "list", "--base", "dev", "--state", "open", "--json", "number", cwd=repo_root
     ))
-    numbers: list[int] = []
-    for item in items:
-        comments = json.loads(_gh(
-            "pr", "view", str(item["number"]), "--json", "comments", cwd=repo_root
-        ))["comments"]
-        rounds = [c["body"] for c in comments if c["body"].startswith("codex CLI 리뷰 회차")]
-        if latest_round_clean(rounds):
-            numbers.append(item["number"])
-    return numbers
+    return [item["number"] for item in items]
 
 
 def land(client: LinearPort, repo_root: Path, prs: list[int]) -> int:
@@ -105,20 +113,31 @@ def land(client: LinearPort, repo_root: Path, prs: list[int]) -> int:
     """
     explicit = bool(prs)
     if not prs:
-        prs = discover_reviewed_prs(repo_root)
+        prs = open_dev_prs(repo_root)
         if not prs:
-            log.info("리뷰 통과(P1·P2 없음) 상태의 열린 PR이 없습니다.")
+            log.info("dev 대상 열린 PR이 없습니다.")
             _commit_ledger(repo_root)
             return 0
-        log.info("리뷰 통과 PR 자동 발견: %s", prs)
+        log.info("열린 PR 검토: %s", prs)
     failed = 0
     for number in prs:
         try:
             data = json.loads(_gh(
                 "pr", "view", str(number), "--json",
-                "url,title,headRefName,baseRefName,files,body",
+                "url,title,headRefName,headRefOid,baseRefName,files,body",
                 cwd=repo_root,
             ))
+            # 명시·자동 발견 어느 경로든, 현재 HEAD에 대한 리뷰 통과 기록이 있어야 내립니다
+            if not review_clean(_round_bodies(repo_root, number), data["headRefOid"]):
+                if explicit:
+                    log.warning(
+                        "PR #%s: 최신 HEAD에 대한 리뷰 통과(P1·P2 없음) 기록이 없어 merge하지 않습니다",
+                        number,
+                    )
+                    failed += 1
+                else:
+                    log.info("PR #%s: 리뷰 통과 기록 없음 — 건너뜁니다", number)
+                continue
             if data["baseRefName"] != "dev":
                 log.warning(
                     "PR #%s의 대상 브랜치가 dev가 아니라 %s라서 merge하지 않습니다",

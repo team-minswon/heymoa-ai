@@ -36,11 +36,13 @@ def test_PR_본문에_규약_섹션이_없으면_최소_형식을_채운다() ->
     assert "**설계와 달라진 것**" in comment
 
 
-def test_마지막_회차가_깨끗해야_리뷰_통과다() -> None:
-    from scripts.harness_loop.land import latest_round_clean
+def test_리뷰_통과는_마지막_회차와_현재_HEAD를_함께_본다() -> None:
+    from scripts.harness_loop.land import review_clean
 
-    assert latest_round_clean(["codex CLI 리뷰 회차 1\n- P1·P2 없음"])
-    assert not latest_round_clean([])
-    assert not latest_round_clean(
-        ["codex CLI 리뷰 회차 1\n- P1·P2 없음", "codex CLI 리뷰 회차 2\n- P1: 문제"]
-    )
+    head = "abc1234def5678900000000000000000000000ff"
+    clean = "codex CLI 리뷰 회차 2 — HEAD `abc1234`\n- P1·P2 없음"
+    assert review_clean([clean], head)
+    assert not review_clean([], head)                                   # 회차 없음
+    assert not review_clean([clean, "codex CLI 리뷰 회차 3 — HEAD `abc1234`\n- P1: 문제"], head)
+    assert not review_clean([clean], "0000000" + head[7:])              # 리뷰 후 새 push
+    assert not review_clean(["codex CLI 리뷰 회차 1\n- P1·P2 없음"], head)  # SHA 미기재
