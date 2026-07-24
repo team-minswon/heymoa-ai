@@ -34,7 +34,7 @@ rel=${path#"$PWD"/}
 case "$rel" in
 harness/* | .claude/* | .codex/* | CLAUDE.md | AGENTS.md)
     echo "하네스 파일은 워커가 편집할 수 없습니다: $rel" >&2
-    echo "하네스 변경은 사람 승인 게이트를 지나는 별도 이슈입니다 — 고치지 말고 보고하세요." >&2
+    echo "하네스는 사람이 승인해야 바뀝니다. 고치지 말고 보고하세요." >&2
     exit 2
     ;;
 esac

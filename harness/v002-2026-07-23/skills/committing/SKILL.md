@@ -13,9 +13,9 @@ description: Use when the working tree has uncommitted changes and you are about
 
 각 커밋은 다음 셋을 전부 만족해야 합니다.
 
-1. **한 문장으로 설명됩니다** — "그리고"가 들어가면 두 개입니다
-2. **혼자 통과합니다** — 그 커밋만 체크아웃해도 `uv run pytest`가 돕니다
-3. **내 것만 들어갑니다** — 이 작업에서 만든 변경만 넣습니다. 워킹 트리에 원래 있던 남의 변경은 건드리지 않습니다
+1. **한 문장으로 설명됩니다.** "그리고"가 들어가면 두 개입니다
+2. **혼자 통과합니다.** 그 커밋만 체크아웃해도 `uv run pytest`가 돕니다
+3. **내 것만 들어갑니다.** 이 작업에서 만든 변경만 넣습니다. 워킹 트리에 원래 있던 남의 변경은 건드리지 않습니다
 
 ## 자르는 순서
 
@@ -39,10 +39,10 @@ description: Use when the working tree has uncommitted changes and you are about
 - 항목이 여럿이면 불릿
 ```
 
-**제목은 명사형으로 끝냅니다** (`~추가`·`~정정`, `~한다`·`~합니다` 아님). 서술어는 본문에 씁니다 —
+**제목은 명사형으로 끝냅니다** (`~추가`·`~정정`, `~한다`·`~합니다` 아님). 서술어는 본문에 씁니다.
 `working-an-issue` skill의 "제목은 명사형입니다"와 같은 규칙입니다. 커밋 제목엔 PR 번호를 안 붙입니다.
 
-`type`은 Conventional Commits 표준을 따릅니다. **Linear 키(`APP-69`)를 커밋 메시지에 넣지 않습니다** —
+`type`은 Conventional Commits 표준을 따릅니다. **Linear 키(`APP-69`)를 커밋 메시지에 넣지 않습니다.**
 브랜치명과 PR 본문이 연결합니다. 허용 타입 목록과 형식 검사는 CI의 `convention` 잡이 갖습니다.
 
 ## 남의 변경이 섞여 있을 때
@@ -55,7 +55,7 @@ description: Use when the working tree has uncommitted changes and you are about
 | 실수 | 왜 문제인가 |
 |---|---|
 | `git add -A` 후 바로 커밋 | 무엇이 들어가는지 안 보고 커밋한 겁니다. `git status --short`를 읽으세요 |
-| "다 같은 작업이니까" 한 덩어리 | 되돌릴 때 같이 되돌아갑니다. 리뷰어는 5개 관심사를 한 diff에서 분리해야 합니다 |
+| "다 같은 작업이니까" 한 덩어리 | 되돌릴 때 같이 되돌아갑니다. 리뷰어가 한 diff에서 서로 다른 다섯 가지를 갈라 읽어야 합니다 |
 | 리팩터와 기능 추가를 한 커밋에 | 리뷰가 불가능해집니다. 리팩터 먼저, 기능 나중입니다 |
 | 포맷팅 변경을 로직 변경에 섞기 | 진짜 변경이 공백 diff에 묻힙니다 |
 

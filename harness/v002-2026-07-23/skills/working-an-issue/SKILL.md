@@ -16,13 +16,13 @@ description: Use when starting work on a Linear issue in this repo (label heymoa
 Linear, label `heymoa-ai`, **status `Todo`인 것만** 고릅니다. `Backlog`는 선행 조건이 아직 안 풀린 것입니다.
 
 고르고 나서 **본문을 다 읽고 코드와 대조하세요.** 이슈는 며칠 전 상태를 적어둔 것이라
-이미 구현돼 있을 수 있습니다 — 실제로 APP-99·APP-100은 다른 이슈를 하다가 이미 닫혀 있었고,
+이미 구현돼 있을 수 있습니다. 실제로 APP-99·APP-100은 다른 이슈를 하다가 이미 닫혔고,
 APP-101은 절반만 남아 있었습니다.
 
 | 확인 | 어떻게 |
 |---|---|
 | 이미 구현됐나 | 이슈의 "할 일" 항목을 하나씩 `grep`으로 짚습니다 |
-| 계약이 바뀌었나 | `git -C ../docs show origin/main:contracts/heymoa-ai.openapi.yml` — **워킹 트리를 읽지 마세요** |
+| 계약이 바뀌었나 | `git -C ../docs show origin/main:contracts/heymoa-ai.openapi.yml`을 씁니다. **워킹 트리를 읽지 마세요** |
 | 부모·형제 이슈가 겹치나 | `parentId`를 따라가 봅니다. 같은 파일을 두 이슈가 건드리면 하나로 합칩니다 |
 
 남은 게 이슈 제목과 다르면 **이슈를 먼저 고쳐 쓰세요.** 틀린 이슈를 그대로 두고 구현하면
@@ -58,7 +58,7 @@ comm -23 <(git ls-tree -r --name-only dev|sort) \
 | 어떻게가 없다 | `superpowers:brainstorming` → 그다음 `superpowers:writing-plans` |
 | 어떻게가 스펙에 있다 | `superpowers:writing-plans` 직행 |
 
-**쓰는 자리는 `docs/issues/APP-<번호>-<slug>/`입니다.** superpowers의 기본 경로가 아닙니다 —
+**쓰는 자리는 `docs/issues/APP-<번호>-<slug>/`입니다.** superpowers의 기본 경로가 아닙니다.
 `docs-layout` rule에 있고 매 세션 로드되니 여기서 반복하지 않습니다.
 
 **시작 전에 브랜치에 이미 설계가 있는지 보세요.** 다른 세션이 계획까지 써두고 끝났을 수 있습니다.
@@ -69,7 +69,7 @@ git log --oneline dev..HEAD -- docs/issues/
 
 있으면 그 계획에 맞춥니다. 다르게 가야 할 근거가 있으면 계획을 고치고 **왜 고쳤는지 남기세요.**
 
-LangGraph·LangChain API는 **기억으로 답하지 않습니다.** context7으로 문서를 당깁니다 —
+LangGraph·LangChain API는 **기억으로 답하지 않습니다.** context7으로 문서를 당깁니다.
 자주 바뀌어서 기억은 대체로 틀립니다.
 
 ## 4. 구현합니다
@@ -77,12 +77,12 @@ LangGraph·LangChain API는 **기억으로 답하지 않습니다.** context7으
 `superpowers:subagent-driven-development`를 씁니다.
 
 **리뷰어를 붙일 때 `.superpowers/sdd/task-N-review.md`에 판정 전문을 쓰게 지시하세요.**
-SDD 기본 규약에는 저장 경로가 없어서 그냥 두면 판정이 증발합니다.
+SDD 기본 규약에는 저장 경로가 없어서 그냥 두면 판정이 사라집니다.
 
 작업 중 지킬 것들입니다.
 
 - 커밋은 `committing` skill을 따릅니다. 되돌릴 수 있는 단위 하나가 커밋 하나입니다
-- 검사는 넷 다 돕니다: `ruff check` · `mypy` · `lint-imports` · `pytest`
+- 검사는 넷 다 돕니다. `ruff check` · `mypy` · `lint-imports` · `pytest`입니다
 - **테스트는 두 번 돌립니다.** `TEST_DATABASE_URL`로 같은 DB를 재사용하면 지난 실행이 남긴
   행 때문에 두 번째부터 깨지는 게 있습니다. 한 번만 돌리면 못 봅니다
 - 프롬프트를 고쳤으면 `pytest -m eval`을 돌립니다 (과금됩니다)
@@ -99,9 +99,9 @@ SDD 기본 규약에는 저장 경로가 없어서 그냥 두면 판정이 증�
 
 ### 리뷰를 돌릴 때
 
-리뷰는 **cloud 봇 없이 `codex review` CLI**로 돌립니다 — 절차·명령은
-[codex 리뷰 프로토콜](codex-review-protocol.md), 리뷰 지침(프롬프트)은
-[`codex-review-prompt.md`](codex-review-prompt.md)가 원본입니다.
+리뷰는 **cloud 봇 없이 `codex review` CLI**로 돌립니다. 절차와 명령은
+[codex 리뷰 프로토콜](codex-review-protocol.md)에 있고, 리뷰 지침(프롬프트)의 원본은
+[`codex-review-prompt.md`](codex-review-prompt.md)입니다.
 
 PR마다 **특히 봐줬으면 하는 곳**(확신이 덜한 자리)이 있으면 프롬프트 뒤에 한 줄 덧붙입니다.
 codex가 읽는 리뷰 규약(무엇·어떻게·왜, 존댓말, mermaid)은
@@ -109,7 +109,7 @@ codex가 읽는 리뷰 규약(무엇·어떻게·왜, 존댓말, mermaid)은
 
 ### 지적을 처리할 때
 
-- CLI 리뷰엔 GitHub 스레드가 없습니다. **처리는 커밋 메시지, 회차 결과는 PR 코멘트**에
+- CLI 리뷰엔 GitHub 스레드가 없습니다. **처리는 커밋 메시지에, 회차 결과는 PR 코멘트에**
   남깁니다([codex 리뷰 프로토콜](codex-review-protocol.md))
 - 지적이 틀렸으면 틀렸다고 적으세요. 고치는 게 항상 옳은 건 아닙니다
 - 지적이 절반만 맞으면 나머지 절반도 같이 고치고 그렇게 적으세요
@@ -127,15 +127,15 @@ codex가 읽는 리뷰 규약(무엇·어떻게·왜, 존댓말, mermaid)은
 
 | 자리 | 형식 |
 |---|---|
-| 커밋 제목 | `<type>(scope): 한글 명사형` — **PR 번호 없음** (커밋 시점엔 PR이 없습니다) |
+| 커밋 제목 | `<type>(scope): 한글 명사형`. **PR 번호를 안 붙입니다** (커밋 시점엔 PR이 없습니다) |
 | PR 제목 | `<type>(scope): 한글 명사형` |
-| squash 제목 | `<type>(scope): 한글 명사형 (#PR번호)` — 병합 시점이라 번호가 있습니다 |
+| squash 제목 | `<type>(scope): 한글 명사형 (#PR번호)`. 병합 시점이라 번호가 있습니다 |
 
-### codex 리뷰 — CLI만 씁니다
+### codex 리뷰는 CLI만 씁니다
 
 **cloud 봇(`@codex review`)은 쓰지 않습니다.** 리뷰는 전부 **`codex review --base dev`**
-CLI로 돌립니다 — 즉시 나오고 왕복이 없습니다. 지적을 고치면 다시 돌려 P1·P2가 없어질 때까지
-반복하고, 회차는 PR 코멘트, 처리는 커밋 메시지에 남깁니다.
+CLI로 돌립니다. 즉시 나오고 왕복이 없습니다. 지적을 고치면 다시 돌려 P1·P2가 없어질 때까지
+반복합니다. 회차는 PR 코멘트에, 처리는 커밋 메시지에 남깁니다.
 
 전체 절차·CLI 사용법·기록 형식은
 [`codex-review-protocol.md`](codex-review-protocol.md)에 있습니다.

@@ -19,26 +19,28 @@ _PR_RE = re.compile(r"^PR:\s*(https://github\.com/[^/\s]+/[^/\s]+/pull/\d+)\s*$"
 
 _PROMPT = """무인 워커 세션입니다. Linear 이슈 {identifier}({title})를 처리해 주세요.
 
-- `working-an-issue` skill을 열어 그 순서대로 진행하되, **PR까지만 갑니다. merge는 하지 않습니다** (별도 land flow가 합니다).
-- **당신이 이 이슈의 orchestrator입니다.** 로스터(`.claude/agents`)에서 필요한 직군을 골라 위임하세요.
-  - **필수 위임: `reviewer`.** 리뷰는 직접 하지 말고 이 직군에게 넘깁니다 — 구현한 쪽이 리뷰하면 자기 채점입니다.
-  - **선발(당신 판단): planner·implementer·qa-engineer·langgraph-engineer·llmops-engineer·issue-writer.** 전부 쓸 필요도, 혼자 다 할 필요도 없습니다. **누구를 왜 썼는지 PR 본문에 한 줄** 남기세요 — 선발이 옳았는지는 그 기록으로만 판단됩니다.
-  - 로스터에 없는 직군이 필요하면 만들지 말고 보고하세요(증원은 사람 승인 게이트입니다).
-- 무인 구간이므로 `autonomous-run` rule을 적용합니다. 통과시킨 승인 게이트는 이슈 폴더 `decisions.md`에 기록합니다.
-- 이 worktree는 detach 상태입니다. `git checkout dev` 대신 **`git checkout -b <type>/app-{number}/<slug> origin/dev`**로 브랜치를 만드세요.
+- `working-an-issue` skill을 열어 그 순서대로 진행합니다. **PR까지만 갑니다. merge는 하지 마세요.** merge는 land가 따로 합니다.
+- **당신이 이 이슈의 orchestrator입니다.** `.claude/agents`에 있는 직군 중 필요한 사람만 골라 맡기세요.
+  - **`reviewer`는 반드시 맡깁니다.** 리뷰를 직접 하지 마세요. 구현한 쪽이 리뷰하면 자기가 자기를 채점하는 셈입니다.
+  - **나머지는 당신이 고릅니다.** planner, implementer, qa-engineer, langgraph-engineer, llmops-engineer, issue-writer가 있습니다. 전부 쓸 필요도, 혼자 다 할 필요도 없습니다.
+  - **누구를 왜 썼는지 PR 본문에 한 줄 남기세요.** 잘 골랐는지는 그 기록으로만 알 수 있습니다.
+  - 목록에 없는 직군이 필요하면 만들지 말고 보고하세요. 새 직군은 사람이 승인해야 늘어납니다.
+- 무인 구간이라 `autonomous-run` rule을 적용합니다. 스스로 통과시킨 승인 게이트는 이슈 폴더 `decisions.md`에 남깁니다.
+- 이 worktree는 detach 상태입니다. `git checkout dev`가 안 됩니다. **`git checkout -b <type>/app-{number}/<slug> origin/dev`**로 브랜치를 만드세요.
 {linear_block}
-- codex 리뷰 회차가 끝날 때마다 지적을 원장에 append 하세요 (커밋은 하지 마세요 — land가 합니다):
+- codex 리뷰 회차가 끝날 때마다 지적을 원장에 append 하세요. 커밋은 하지 마세요. land가 합니다.
   경로: {ledger}
   행: `| YYYY-MM-DD | {identifier} | PR번호 | 파일 | P1/P2 | 클래스 | 증상 한 줄 |`
 - 끝나면 마지막 메시지의 마지막 줄을 정확히 `PR: <url>` 로 끝내세요. 실패했으면 `FAILED: <사유>` 로 끝내세요.
 """
 
-_LINEAR_BLOCK_WORKER = """- Linear 상태 전이·다섯 순간 댓글: **세션에 Linear 도구(플러그인)가 보이면 그것을 쓰세요** (계정 OAuth).
-  없으면 `uv run python -m scripts.harness_loop.linear show|comment|set-state {identifier} …` CLI
-  (LINEAR_API_KEY 필요). 둘 다 안 되면 남길 내용을 PR 본문에 담으세요 — 전후를 맡은 세션이 대신 남깁니다."""
+_LINEAR_BLOCK_WORKER = """- Linear 상태 전이와 다섯 순간 댓글은 이렇게 합니다.
+  **세션에 Linear 도구가 보이면 그것을 쓰세요**(계정 OAuth).
+  없으면 `uv run python -m scripts.harness_loop.linear show|comment|set-state {identifier} …` CLI를 씁니다(LINEAR_API_KEY가 필요합니다).
+  둘 다 안 되면 남길 내용을 PR 본문에 담으세요. 착수와 마무리를 맡은 세션이 대신 남깁니다."""
 
-_LINEAR_BLOCK_NONE = """- **Linear를 만지지 마세요** — 상태 전이·다섯 순간 댓글은 전후를 맡은 바깥 세션이 처리합니다.
-  남길 내용(설계 확정·달라진 것·막힌 것)은 전부 PR 본문에 담으세요."""
+_LINEAR_BLOCK_NONE = """- **Linear를 만지지 마세요.** 상태 전이와 다섯 순간 댓글은 바깥 세션이 처리합니다.
+  설계를 정한 것, 설계와 달라진 것, 막힌 것을 전부 PR 본문에 담으세요."""
 
 
 @dataclass
