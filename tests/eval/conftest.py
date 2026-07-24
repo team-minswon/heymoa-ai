@@ -73,6 +73,7 @@ from heymoa_ai.domain.entities.chat import (  # noqa: E402
     ToolStarted,
 )
 from heymoa_ai.infrastructure.chat.graph import LangGraphChatAgent  # noqa: E402
+from heymoa_ai.infrastructure.chat.tools.notes import MAX_TRANSCRIPT_CHARS  # noqa: E402
 from heymoa_ai.infrastructure.chat.tools.types import ChatDeps  # noqa: E402
 from heymoa_ai.infrastructure.heymoa_server.context_client import HttpContextClient  # noqa: E402
 from heymoa_ai.infrastructure.store.embeddings import SearchHit  # noqa: E402
@@ -112,11 +113,16 @@ def _context_transport(case: ChatCase, capture: Capture) -> httpx.MockTransport:
 
     def handler(request: httpx.Request) -> httpx.Response:
         if "/workspaces/" in request.url.path:
-            # NoteIndex·`notes.list`가 목록을 프롬프트에 넣습니다. 제목이 그 목록의 실질 근거라
-            # 제목을 기록합니다 (날짜·상태·요약 유무는 답의 grounded claim이 되지 않습니다).
+            # NoteIndex·`notes.list`가 목록을 프롬프트에 넣습니다. 제목만 기록하면 날짜·상태·
+            # 요약 유무를 짚은 정상 답이 근거 없음으로 판정됩니다 — 프롬프트에 실리는 필드를
+            # 전부 기록합니다(`NoteIndex.assemble`과 같은 필드).
             for note in case.workspace_notes:
-                if title := note.get("title"):
-                    capture(str(title))
+                fields = [
+                    str(note.get(key, ""))
+                    for key in ("title", "createdAt", "meetingStatus", "hasAnalysis")
+                ]
+                if any(fields):
+                    capture(" ".join(f for f in fields if f))
             return httpx.Response(
                 200,
                 json={
@@ -132,8 +138,11 @@ def _context_transport(case: ChatCase, capture: Capture) -> httpx.MockTransport:
         # WholeNote와 `notes.read`가 이 응답으로 제목·전사·요약을 프롬프트에 넣습니다.
         if title := note.get("title"):
             capture(str(title))
-        for line in note.get("transcript", []):
-            capture(str(line))
+        # 도구가 전사를 `MAX_TRANSCRIPT_CHARS`에서 자릅니다. 자르기 전 전문을 기록하면
+        # 모델이 못 본 뒤쪽을 근거로 인정해 환각이 통과합니다 — 같은 길이로 자릅니다.
+        transcript = "\n".join(str(line) for line in note.get("transcript", []))
+        if transcript:
+            capture(transcript[:MAX_TRANSCRIPT_CHARS])
         analysis = note.get("analysis")
         if analysis:
             for key in ("overview", "actionItems", "insights"):
