@@ -32,7 +32,7 @@ flowchart TB
 ```
 
 1. PR을 열면 `codex review --base dev`로 브랜치를 리뷰합니다. 리뷰어는
-   [`code-review` skill](../code-review/SKILL.md)을 따르고, 지적마다 심각도(P1/P2)와
+   [`code-review` skill](../code-review/SKILL.md)을 따르고, 지적마다 심각도(P1/P2/P3)와
    위험도(blast/blocking/local/speculative)를 답니다. GitHub 봇은 부르지 않습니다
 2. 이력을 먼저 봅니다. 같은 자리, 같은 종류가 다시 나왔으면 [재귀 끊기](#재귀-끊기)로
    갑니다
@@ -152,13 +152,22 @@ codex CLI 리뷰 회차 N — HEAD `<SHA>` — 범위: 전체(dev 대비) | 증�
   무엇 / 어떻게 / 왜  ← 리뷰어 원문 그대로
 - [P2][local] 요약 — file:line
   …
+- [P3][local] 요약 — file:line
+  …
+- P1·P2 없음        ← 게이트를 막는 것이 없을 때만. 조건은 code-review skill이 정의합니다
 
 처리: 수용 <N>건 / 반려 <M>건
 반려: <지적 요약> — <사유>
 ```
 
-지적이 없으면 마지막 줄을 정확히 `- P1·P2 없음`으로 적습니다. `land`가 무인으로 merge할지
-판단할 때 이 줄을 봅니다. 무엇을 왜 고쳤는지는 커밋 메시지에 남깁니다.
+`land`가 무인으로 merge할지 판단할 때 마지막 줄을 봅니다.
+
+**결과 줄을 언제 적는지는 [`code-review` skill](../code-review/SKILL.md)이 정의하고,
+여기서 다시 적지 않습니다.** 두 문서가 각자 조건을 적어두는 바람에 심각도 등급이 하나
+늘 때마다 갈라졌고, 같은 종류의 지적이 세 회차 연속으로 나왔습니다. 조건을 한 곳에만
+둬서 끊었습니다.
+
+무엇을 왜 고쳤는지는 커밋 메시지에 남깁니다.
 
 ## 어긋났을 때 알아채는 법
 

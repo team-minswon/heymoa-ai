@@ -61,3 +61,7 @@ codex 리뷰 지적을 누적합니다. **append만 하고 규칙화하지 않�
 | 2026-07-25 | APP-167 | 26 | docs/issues/APP-151-self-improving-harness-loop/plan.md | P2 | 문서 정합 | 계획 머리말이 옛 단독 실행 결정을 유지 |
 | 2026-07-25 | APP-167 | 26 | harness/v002-2026-07-23/agents/issue-writer.md | P2 | 도구 부재 | 이슈 생성 수단 없이 이슈 생성 직군을 정의 |
 | 2026-07-25 | APP-167 | 26 | harness/v002-2026-07-23/hooks/ | P2 | 강제 부재 | 편집 금지가 프롬프트 지시뿐이고 hook이 없음 |
+| 2026-07-25 | APP-167 | 26 | harness/v002-2026-07-23/skills/code-review/SKILL.md | P2 | 문서 정합 | P3 원장 기록 규칙이 프로토콜·워커 행 형식(P1/P2)과 불일치 |
+| 2026-07-25 | APP-167 | 27 | harness/v002-2026-07-23/skills/working-an-issue/codex-review-prompt.md | P2 | 문서 정합 | 리뷰 진입 프롬프트만 심각도 P1/P2로 남아 P3 라벨을 요구 못 함 |
+| 2026-07-25 | APP-167 | 27 | harness/v002-2026-07-23/skills/working-an-issue/codex-review-protocol.md | P2 | 문서 정합 | 결과 줄 조건을 두 문서가 각자 정의해 P3 전용 회차가 게이트에 막힘 (같은 종류 3회째, 설계로 해결) |
+| 2026-07-25 | APP-167 | 27 | harness/v002-2026-07-23/skills/harness-work/SKILL.md | P3 | 문서 정합 | merge 판정 절차가 결과 줄 조건을 재서술해 단일 소유가 덜 됨 (후속) |

@@ -53,6 +53,8 @@ def test_리뷰_통과는_마지막_회차와_현재_HEAD를_함께_본다() -> 
     assert not review_clean([spoof], head)  # 부분 문자열·지적 줄 위조
     new_fmt = "codex CLI 리뷰 회차 2 — HEAD `abc1234` — 범위: 전체\n- [P1][blast] 오류 — a.py:1\n- P1·P2 없음"
     assert not review_clean([new_fmt], head)  # 현재 형식 지적 줄도 차단
+    only_p3 = "codex CLI 리뷰 회차 2 — HEAD `abc1234` — 범위: 전체\n- [P3][local] 제안 — a.py:1\n- P1·P2 없음"
+    assert review_clean([only_p3], head)  # P3는 원장에만 남고 병합을 막지 않습니다
     assert not review_clean([], head)  # 회차 없음
     assert not review_clean([clean, "codex CLI 리뷰 회차 3 — HEAD `abc1234`\n- P1: 문제"], head)
     assert not review_clean([clean], "0000000" + head[7:])  # 리뷰 후 새 push
