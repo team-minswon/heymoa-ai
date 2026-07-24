@@ -23,8 +23,9 @@ _PROMPT = """무인 워커 세션입니다. Linear 이슈 {identifier}({title})�
 - **하위 에이전트(subagent)를 만들지 마세요.** skill이 subagent-driven-development를 권해도 이 세션에서는 `superpowers:executing-plans`로 직접 실행합니다 — 역할 분리는 다음 단계(P2)에서 관측을 근거로 도입합니다.
 - 무인 구간이므로 `autonomous-run` rule을 적용합니다. 통과시킨 승인 게이트는 이슈 폴더 `decisions.md`에 기록합니다.
 - 이 worktree는 detach 상태입니다. `git checkout dev` 대신 **`git checkout -b <type>/app-{number}/<slug> origin/dev`**로 브랜치를 만드세요.
-- Linear 상태 전이·댓글은 이 CLI로 합니다 (MCP 없음):
-  `uv run python -m scripts.harness_loop.linear show|comment|set-state {identifier} …`
+- Linear 상태 전이·다섯 순간 댓글: **세션에 Linear 도구(플러그인)가 보이면 그것을 쓰세요** (계정 OAuth).
+  없으면 `uv run python -m scripts.harness_loop.linear show|comment|set-state {identifier} …` CLI
+  (LINEAR_API_KEY 필요). 둘 다 안 되면 남길 내용을 PR 본문에 담으세요 — 전후를 맡은 세션이 대신 남깁니다.
 - codex 리뷰 회차가 끝날 때마다 지적을 원장에 append 하세요 (커밋은 하지 마세요 — land가 합니다):
   경로: {ledger}
   행: `| YYYY-MM-DD | {identifier} | PR번호 | 파일 | P1/P2 | 클래스 | 증상 한 줄 |`
