@@ -22,7 +22,7 @@ description: Use when a bug, test failure, or unexpected behavior needs a fixed 
 |---|---|
 | DB | `TEST_DATABASE_URL`로 같은 DB를 재사용하면 지난 행 때문에 두 번째 실행부터 깨집니다. 두 번 돌려 재현합니다. 외부 자원은 testcontainers로 세웁니다 |
 | LangGraph·SSE | 그래프 상태·checkpointer·SSE 스트림 버그는 이벤트 순서를 캡처해 최소 재현으로 줄입니다 |
-| eval | `pytest -m eval`은 과금됩니다. 재현과 검증에 **한 번만** 돌리고 결과를 기록합니다 |
+| eval | `pytest -m eval`은 과금됩니다. **재현에 한 번, 수정 뒤 검증에 한 번**까지입니다. 그 이상은 임계값을 실험으로 맞추는 것이라 멈춥니다. 매 실행의 결과를 기록합니다 |
 
 ## 하지 않는 것
 

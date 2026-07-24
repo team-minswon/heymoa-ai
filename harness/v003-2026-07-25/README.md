@@ -90,6 +90,8 @@ reviewer가 자기 채점을 못 하는 것과 같은 이유입니다.
 |---|---|---|
 | [`block-harness-edits`](hooks/block-harness-edits.sh) | `PreToolUse(Write\|Edit)` | 무인 워커가 `harness/`·`.claude/`·`.codex/`·`CLAUDE.md`·`AGENTS.md`를 고치려 하면 막습니다 |
 
+이 hook은 `Write`·`Edit`만 봅니다. **Bash로 파일을 쓰면 지나갑니다.** 그래도 하네스가 무인으로 병합되지는 않습니다 — `land`의 사람 게이트는 도구가 아니라 **PR의 파일 경로**로 판정하기 때문입니다(`scripts/harness_loop/land.py`의 `_HARNESS_PREFIXES`). hook은 워커가 실수로 손대는 것을 앞에서 줄이는 장치이고, 실제 차단은 병합 게이트가 합니다. 두 겹 중 뒤엣것이 우회 불가능한 쪽입니다.
+
 이 hook은 v002에서 그대로 복사했습니다. 신규 작성이 아닙니다. 워커만 막습니다. 지금 있는
 곳이 워커 worktree(`harness-loop/<이슈>-try-NN`)인지로 가릅니다. 사람이나 orchestrator는
 메인 워크트리에서 일하니 안 걸립니다. 이 hook 자신을 고치는 PR도 막히지 않습니다.
