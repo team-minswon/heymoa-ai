@@ -127,13 +127,35 @@ async def test_신뢰_origin이_아니면_토큰을_안_싣는다() -> None:
     assert HEADER not in seen[0].headers
 
 
-async def test_origin이_같으면_포트_경로가_달라도_싣는다() -> None:
+async def test_origin이_같으면_경로가_달라도_싣는다() -> None:
     """origin은 scheme+host+port입니다. 경로는 안 봅니다 — callback 경로는 analysisId로 바뀝니다."""
     client, seen = capture()
     async with client:
         await HttpNotifier(client, TOKEN, "http://server").succeeded(
             "http://server/internal/v1/callbacks/analyses/OTHER", "OTHER", RESULT
         )
+
+    assert seen[0].headers[HEADER] == TOKEN
+
+
+@pytest.mark.parametrize(
+    ("trusted", "callback"),
+    [
+        ("https://server", "https://server:443/cb"),  # 기본 포트 명시 vs 생략
+        ("https://server:443", "https://server/cb"),
+        ("http://server", "http://server:80/cb"),
+        ("http://Server", "http://server/cb"),  # 호스트 대소문자
+    ],
+)
+async def test_기본포트_대소문자가_달라도_같은_origin이면_싣는다(
+    trusted: str, callback: str
+) -> None:
+    """`netloc` 문자열을 그대로 비교하면 HTTP 기준 동일한 origin도 다르다고 봐서, 정상
+    callback인데 토큰이 빠져 401이 납니다. scheme·host(소문자)·기본포트를 정규화해 비교합니다.
+    """
+    client, seen = capture()
+    async with client:
+        await HttpNotifier(client, TOKEN, trusted).succeeded(callback, "OTHER", RESULT)
 
     assert seen[0].headers[HEADER] == TOKEN
 

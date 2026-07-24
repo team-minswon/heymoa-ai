@@ -26,10 +26,19 @@ from heymoa_ai.infrastructure.heymoa_server.schemas import (
 __all__ = ["HttpNotifier"]
 
 
-def _origin(url: str) -> tuple[str, str]:
-    """scheme + netloc(host:port). 경로는 안 봅니다 — callback 경로는 analysisId로 바뀝니다."""
+_DEFAULT_PORTS = {"http": 80, "https": 443}
+
+
+def _origin(url: str) -> tuple[str, str | None, int | None]:
+    """scheme·host·port로 정규화합니다. 경로는 안 봅니다 — callback 경로는 analysisId로 바뀝니다.
+
+    `netloc` 문자열을 그대로 비교하면 HTTP 기준 같은 origin(`host`와 `host:443`, 호스트
+    대소문자)도 다르다고 봐서, 정상 callback인데 토큰이 빠져 401이 납니다. `hostname`은
+    urlsplit이 소문자로 주고, 포트는 생략 시 scheme 기본값으로 채웁니다.
+    """
     parts = urlsplit(url)
-    return (parts.scheme, parts.netloc)
+    scheme = parts.scheme.lower()
+    return (scheme, parts.hostname, parts.port or _DEFAULT_PORTS.get(scheme))
 
 
 class HttpNotifier:
