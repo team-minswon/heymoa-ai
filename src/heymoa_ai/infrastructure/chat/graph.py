@@ -269,10 +269,10 @@ class LangGraphChatAgent:
         prefix = await profile.context.assemble(self._context, turn)
         # 동기 SDK 호출입니다. `to_thread`로 빼야 냉시작·캐시 미스에서 Langfuse 조회가
         # 이벤트 루프를 붙들어 같은 워커의 다른 SSE 응답을 지연시키지 않습니다.
-        instruction = await asyncio.to_thread(
+        resolved = await asyncio.to_thread(
             resolve_prompt, profile.prompt_name, profile.instruction, self._settings
         )
-        system = CachedPrompt(prefix=prefix, instruction=instruction).render()
+        system = CachedPrompt(prefix=prefix, instruction=resolved.text).render()
         model = self._model
         # **연동 안 된 도구는 모델에게 아예 안 보입니다.** 없는 도구를 부르고 실패하는 것보다
         # 낫습니다. `note` profile은 그 노트를 통째로 갖고 있어서 도구가 없습니다.

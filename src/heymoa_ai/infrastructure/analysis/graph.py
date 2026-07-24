@@ -208,10 +208,10 @@ class LangGraphAnalyzer:
         async def node(state: _State) -> dict[str, str]:
             # 동기 SDK 호출입니다. `to_thread`로 빼야 냉시작·캐시 미스에서 Langfuse 조회가
             # 이벤트 루프를 붙들지 않습니다 — 섹션 셋이 병렬로 돌 때 특히 중요합니다.
-            instruction = await asyncio.to_thread(
+            resolved = await asyncio.to_thread(
                 resolve_prompt, section.prompt_name, section.instruction, self._settings
             )
-            prompt = CachedPrompt(prefix=state["transcript"], instruction=instruction).render()
+            prompt = CachedPrompt(prefix=state["transcript"], instruction=resolved.text).render()
             message = await self._model.ainvoke(prompt)
             return {section.key: str(message.content).strip()}
 
