@@ -31,3 +31,5 @@ codex 리뷰 지적을 누적합니다. **append만 하고 규칙화하지 않�
 | 2026-07-24 | APP-151 | 23 | scripts/harness_loop/__main__.py | P1 | 재선택 방지 누락 | 성공 이슈가 Linear 전이 실패 시 같은 run에서 중복 처리 |
 | 2026-07-24 | APP-151 | 23 | scripts/harness_loop/land.py | P1 | 게이트 우회 | --yes 옵션이 하네스 재확인을 무효화 |
 | 2026-07-24 | APP-151 | 23 | scripts/harness_loop/land.py | P2 | 파싱 규약 불일치 | 섹션 판정이 제목 줄이 아닌 부분 문자열 |
+| 2026-07-24 | APP-151 | 23 | scripts/harness_loop/land.py | P2 | 검증 누락 | merge 전 PR base 브랜치(dev) 미확인 |
+| 2026-07-24 | APP-151 | 23 | docs/issues/APP-151-self-improving-harness-loop/plan.md | P2 | 문서 정합 | 제거된 --yes 우회 지시가 계획 문서에 잔존 |

@@ -822,7 +822,6 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--timeout", type=int, default=3600, help="이슈당 세션 타임아웃(초)")
     p = sub.add_parser("land", help="리뷰 통과한 PR을 내립니다 (merge→Done→원장 커밋)")
     p.add_argument("prs", nargs="+", type=int, help="merge할 PR 번호")
-    p.add_argument("--yes", action="store_true", help="하네스 변경 경고를 건너뜁니다")
     args = parser.parse_args(argv)
 
     # Claude 인증은 계정 credential(claude CLI 로그인)만 씁니다 — API key가 있으면
@@ -839,7 +838,7 @@ def main(argv: list[str] | None = None) -> int:
         return 0 if all(r.ok for r in results) else 1
     from .land import land  # gh CLI가 없는 환경에서 work만 쓸 수 있게 지연 import
 
-    return land(LinearClient(), repo_root, args.prs, assume_yes=args.yes)
+    return land(LinearClient(), repo_root, args.prs)
 
 
 if __name__ == "__main__":
@@ -872,7 +871,7 @@ git commit -m "feat(harness): work 루프와 실패 격리·run 리포트 추가
 
 **Interfaces:**
 - Consumes: `LinearPort` (Task 4), gh CLI
-- Produces: `land(client, repo_root, prs: list[int], assume_yes: bool = False) -> int`,
+- Produces: `land(client, repo_root, prs: list[int]) -> int`,
   `pr_touches_harness(files: list[str]) -> bool`, `identifier_from_branch(branch: str) -> str | None`
 
 - [ ] **Step 1: 실패하는 테스트 작성**
@@ -966,7 +965,7 @@ def _commit_ledger(repo_root: Path) -> None:
     log.info("원장을 dev에 커밋했습니다 — push를 잊지 마세요.")
 
 
-def land(client: LinearPort, repo_root: Path, prs: list[int], assume_yes: bool = False) -> int:
+def land(client: LinearPort, repo_root: Path, prs: list[int]) -> int:
     failed = 0
     for number in prs:
         data = json.loads(_gh(
@@ -974,7 +973,8 @@ def land(client: LinearPort, repo_root: Path, prs: list[int], assume_yes: bool =
             cwd=repo_root,
         ))
         files = [f["path"] for f in data["files"]]
-        if pr_touches_harness(files) and not assume_yes:
+        # 하네스 변경 재확인은 우회 경로를 두지 않습니다 (사람 게이트)
+        if pr_touches_harness(files):
             answer = input(
                 f"⚠️  PR #{number}가 하네스를 건드립니다: "
                 f"{[f for f in files if f.startswith(_HARNESS_PREFIXES)]}\n"
@@ -1002,7 +1002,7 @@ def land(client: LinearPort, repo_root: Path, prs: list[int], assume_yes: bool =
 ```python
     from .land import land  # gh CLI가 없는 환경에서 work만 쓸 수 있게 지연 import
 
-    return land(LinearClient(), repo_root, args.prs, assume_yes=args.yes)
+    return land(LinearClient(), repo_root, args.prs)
 ```
 
 - [ ] **Step 4: 통과 확인**

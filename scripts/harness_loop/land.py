@@ -80,9 +80,18 @@ def land(client: LinearPort, repo_root: Path, prs: list[int]) -> int:
     for number in prs:
         try:
             data = json.loads(_gh(
-                "pr", "view", str(number), "--json", "url,title,headRefName,files,body",
+                "pr", "view", str(number), "--json",
+                "url,title,headRefName,baseRefName,files,body",
                 cwd=repo_root,
             ))
+            if data["baseRefName"] != "dev":
+                log.warning(
+                    "PR #%s의 대상 브랜치가 dev가 아니라 %s라서 merge하지 않습니다",
+                    number,
+                    data["baseRefName"],
+                )
+                failed += 1
+                continue
             files = [f["path"] for f in data["files"]]
             identifier = identifier_from_branch(data["headRefName"])
             if identifier is None:
