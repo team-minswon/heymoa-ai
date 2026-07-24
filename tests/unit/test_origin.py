@@ -27,7 +27,18 @@ def test_같은_origin으로_본다(a: str, b: str) -> None:
         ("http://server", "http://attacker.example/cb"),  # host 다름
         ("http://server", "http://server:9000/cb"),  # 포트 다름
         ("https://server", "http://server:443/cb"),  # 443이어도 scheme이 다르면 다름
+        ("http://server", "http://server:abc/cb"),  # 포트가 숫자가 아님
+        ("http://server", "http://server:99999/cb"),  # 포트 범위 밖
     ],
 )
 def test_다른_origin으로_본다(a: str, b: str) -> None:
     assert not same_origin(a, b)
+
+
+def test_잘못된_포트는_예외가_아니라_불일치다() -> None:
+    """`urlsplit(...).port`는 숫자 아님·범위 밖에서 ValueError를 던집니다. 그대로 새면
+    라우트가 400 대신 500을 냅니다. 파싱 불가 URL은 어떤 origin과도 안 같습니다.
+    """
+    assert not same_origin("http://server:abc/cb", "http://server")
+    # 양쪽 다 파싱 불가여도 True가 되면 안 됩니다 — 신뢰 origin이 될 수 없습니다.
+    assert not same_origin("http://a:zzz", "http://b:zzz")

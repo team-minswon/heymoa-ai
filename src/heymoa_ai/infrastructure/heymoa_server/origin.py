@@ -12,18 +12,26 @@ __all__ = ["same_origin"]
 _DEFAULT_PORTS = {"http": 80, "https": 443}
 
 
-def _origin(url: str) -> tuple[str, str | None, int | None]:
+def _origin(url: str) -> tuple[str, str | None, int | None] | None:
     """scheme·host·port로 정규화합니다. 경로·쿼리는 안 봅니다 — callback 경로는 analysisId로 바뀝니다.
 
     `netloc` 문자열을 그대로 비교하면 HTTP 기준 같은 origin(`host`와 `host:443`, 호스트
     대소문자)도 다르다고 봅니다. `hostname`은 urlsplit이 소문자로 주고, 포트는 생략 시
     scheme 기본값(80/443)으로 채웁니다.
+
+    포트가 숫자가 아니거나 범위 밖이면 `.port`가 ValueError를 던집니다. 그대로 새면 라우트가
+    400 대신 500을 내므로, 파싱 불가 URL은 `None`(어떤 origin과도 안 같음)으로 좁힙니다.
     """
     parts = urlsplit(url)
     scheme = parts.scheme.lower()
-    return (scheme, parts.hostname, parts.port or _DEFAULT_PORTS.get(scheme))
+    try:
+        port = parts.port
+    except ValueError:
+        return None
+    return (scheme, parts.hostname, port or _DEFAULT_PORTS.get(scheme))
 
 
 def same_origin(a: str, b: str) -> bool:
-    """두 URL이 scheme·host·port 기준으로 같은 origin인가."""
-    return _origin(a) == _origin(b)
+    """두 URL이 scheme·host·port 기준으로 같은 origin인가. 어느 쪽이든 파싱 불가면 False입니다."""
+    origin_a = _origin(a)
+    return origin_a is not None and origin_a == _origin(b)

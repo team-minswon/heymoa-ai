@@ -173,6 +173,8 @@ def test_callbackUrl이_http_절대주소가_아니면_400이다(url: str, clien
         "https://attacker.example/collect",
         "http://server.evil.com/cb",  # 신뢰 host의 접미사 — netloc 부분일치로 뚫리면 안 됩니다
         "https://server/cb",  # scheme만 다름
+        "http://server:99999/cb",  # 포트 범위 밖 — 500이 아니라 400이어야 합니다
+        "http://server:abc/cb",  # 포트가 숫자가 아님
     ],
 )
 def test_callbackUrl이_heymoa_server_origin이_아니면_400이다(url: str, client: TestClient) -> None:
