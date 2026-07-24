@@ -10,6 +10,7 @@ from heymoa_ai.infrastructure.heymoa_server.context_client import HEADER
 from heymoa_ai.infrastructure.heymoa_server.notifier import HttpNotifier
 
 URL = "http://server/internal/v1/callbacks/analyses/01JABCDEFGHIJ"
+ORIGIN = "http://server"
 TOKEN = "shared-secret"  # noqa: S105
 RESULT = AnalysisResult(
     overview="이번 회의는 배포 개선을 다뤘다.",
@@ -31,7 +32,7 @@ def capture() -> tuple[httpx.AsyncClient, list[httpx.Request]]:
 async def test_결과_셋이_그대로_실려_나간다() -> None:
     client, seen = capture()
     async with client:
-        await HttpNotifier(client, TOKEN).succeeded(URL, "01JABCDEFGHIJ", RESULT)
+        await HttpNotifier(client, TOKEN, ORIGIN).succeeded(URL, "01JABCDEFGHIJ", RESULT)
 
     body = json.loads(seen[0].content)
     assert body == {
@@ -47,7 +48,7 @@ async def test_여러_줄_markdown이_그대로_간다() -> None:
     result = AnalysisResult(overview="", action_items="- 문서 갱신\n- 민수: 배포")
     client, seen = capture()
     async with client:
-        await HttpNotifier(client, TOKEN).succeeded(URL, "01JABCDEFGHIJ", result)
+        await HttpNotifier(client, TOKEN, ORIGIN).succeeded(URL, "01JABCDEFGHIJ", result)
 
     assert json.loads(seen[0].content)["actionItems"] == "- 문서 갱신\n- 민수: 배포"
 
@@ -56,7 +57,7 @@ async def test_항목이_없으면_빈_문자열이다() -> None:
     """계약이 빈 배열이 아니라 빈 문자열로 정했습니다."""
     client, seen = capture()
     async with client:
-        await HttpNotifier(client, TOKEN).succeeded(
+        await HttpNotifier(client, TOKEN, ORIGIN).succeeded(
             URL, "01JABCDEFGHIJ", AnalysisResult(overview="개요")
         )
 
@@ -68,7 +69,9 @@ async def test_항목이_없으면_빈_문자열이다() -> None:
 async def test_실패_callback은_코드와_메시지를_보낸다() -> None:
     client, seen = capture()
     async with client:
-        await HttpNotifier(client, TOKEN).failed(URL, "01JABCDEFGHIJ", "LLM_PROVIDER_ERROR", "429")
+        await HttpNotifier(client, TOKEN, ORIGIN).failed(
+            URL, "01JABCDEFGHIJ", "LLM_PROVIDER_ERROR", "429"
+        )
 
     body = json.loads(seen[0].content)
     assert body == {
@@ -81,7 +84,7 @@ async def test_실패_callback은_코드와_메시지를_보낸다() -> None:
 async def test_callback_url로_POST한다() -> None:
     client, seen = capture()
     async with client:
-        await HttpNotifier(client, TOKEN).succeeded(URL, "01JABCDEFGHIJ", RESULT)
+        await HttpNotifier(client, TOKEN, ORIGIN).succeeded(URL, "01JABCDEFGHIJ", RESULT)
 
     assert seen[0].method == "POST"
     assert str(seen[0].url) == URL
@@ -95,7 +98,7 @@ async def test_callback에_내부_토큰을_실어_보낸다() -> None:
     """
     client, seen = capture()
     async with client:
-        await HttpNotifier(client, TOKEN).succeeded(URL, "01JABCDEFGHIJ", RESULT)
+        await HttpNotifier(client, TOKEN, ORIGIN).succeeded(URL, "01JABCDEFGHIJ", RESULT)
 
     assert seen[0].headers[HEADER] == TOKEN
 
@@ -104,7 +107,33 @@ async def test_실패_callback에도_토큰을_싣는다() -> None:
     """실패 callback도 `/internal` 경로라 헤더가 없으면 401입니다."""
     client, seen = capture()
     async with client:
-        await HttpNotifier(client, TOKEN).failed(URL, "01JABCDEFGHIJ", "TIMEOUT", "느림")
+        await HttpNotifier(client, TOKEN, ORIGIN).failed(URL, "01JABCDEFGHIJ", "TIMEOUT", "느림")
+
+    assert seen[0].headers[HEADER] == TOKEN
+
+
+async def test_신뢰_origin이_아니면_토큰을_안_싣는다() -> None:
+    """**callbackUrl은 요청이 주는 값입니다.** 신뢰 origin 확인 없이 토큰을 실으면,
+    `callbackUrl=https://attacker.example`로 부른 요청자가 내부 시크릿을 가져갑니다.
+
+    heymoa-server origin일 때만 싣습니다. 그 외에는 이 PR 이전 상태(토큰 없음)로 둡니다 —
+    server가 401을 주겠지만, 애초에 계약상 callbackUrl은 heymoa-server뿐입니다.
+    """
+    evil = "https://attacker.example/collect"
+    client, seen = capture()
+    async with client:
+        await HttpNotifier(client, TOKEN, ORIGIN).succeeded(evil, "01JABCDEFGHIJ", RESULT)
+
+    assert HEADER not in seen[0].headers
+
+
+async def test_origin이_같으면_포트_경로가_달라도_싣는다() -> None:
+    """origin은 scheme+host+port입니다. 경로는 안 봅니다 — callback 경로는 analysisId로 바뀝니다."""
+    client, seen = capture()
+    async with client:
+        await HttpNotifier(client, TOKEN, "http://server").succeeded(
+            "http://server/internal/v1/callbacks/analyses/OTHER", "OTHER", RESULT
+        )
 
     assert seen[0].headers[HEADER] == TOKEN
 
@@ -117,4 +146,4 @@ async def test_server가_500을_주면_예외가_난다() -> None:
 
     async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client:
         with pytest.raises(httpx.HTTPStatusError):
-            await HttpNotifier(client, TOKEN).succeeded(URL, "01JABCDEFGHIJ", RESULT)
+            await HttpNotifier(client, TOKEN, ORIGIN).succeeded(URL, "01JABCDEFGHIJ", RESULT)

@@ -58,6 +58,7 @@ def client(callbacks: list[httpx.Request], migrated: str) -> TestClient:
             database_url=migrated,
             openai_api_key="sk-test",  # type: ignore[arg-type]
             internal_token="shared-secret",  # type: ignore[arg-type]  # noqa: S106
+            heymoa_server_base_url="http://server",  # callbackUrl origin과 같아야 토큰이 실립니다
         )
     )
     app.state.analyzer_override = StubAnalyzer()
