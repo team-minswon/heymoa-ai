@@ -32,7 +32,9 @@ def _contract() -> dict[str, Any]:
         text=True,
     )
     if result.returncode != 0:
-        pytest.fail(f"git show origin/main:{CONTRACT} 실패 (파일명이 또 바뀌었나): {result.stderr.strip()}")
+        pytest.fail(
+            f"git show origin/main:{CONTRACT} 실패 (파일명이 또 바뀌었나): {result.stderr.strip()}"
+        )
     return yaml.safe_load(result.stdout)  # type: ignore[no-any-return]
 
 
