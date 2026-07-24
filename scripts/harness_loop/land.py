@@ -23,6 +23,7 @@ log = logging.getLogger("harness_loop.land")
 _HARNESS_PREFIXES = (
     "harness/",
     ".claude/",
+    ".codex/",  # 리뷰어가 읽는 skill을 고르는 심링크 — 리뷰 무결성에 직결됩니다
     "CLAUDE.md",
     "AGENTS.md",
     "scripts/harness_loop/",
@@ -95,6 +96,10 @@ def _commit_ledger(repo_root: Path) -> None:
 
 _ROUND_SHA_RE = re.compile(r"HEAD\s*`([0-9a-f]{7,40})`")
 
+# 지적 줄 — 현재 형식 `- [P1][blast] …`과 예전 형식 `- P1: …`을 모두 봅니다.
+# 결과 줄(`- P1·P2 없음`)은 걸리지 않아야 하므로 `]`나 `:`가 뒤따르는 것만 지적으로 봅니다
+_FINDING_RE = re.compile(r"-\s*(?:\[P[12]\]|P[12]\s*:)")
+
 
 def review_clean(round_bodies: list[str], head_oid: str) -> bool:
     """마지막 codex 회차가 P1·P2 없음이고, 그 회차가 현재 PR HEAD를 리뷰한 것인지 판정합니다.
@@ -110,7 +115,7 @@ def review_clean(round_bodies: list[str], head_oid: str) -> bool:
     # 아닙니다' 같은 문장)로는 통과할 수 없고, P1/P2 지적 줄이 하나라도 있으면 탈락합니다
     if "- P1·P2 없음" not in lines:
         return False
-    if any(re.match(r"-\s*P[12]\b\s*:", line) for line in lines):
+    if any(_FINDING_RE.match(line) for line in lines):
         return False
     m = _ROUND_SHA_RE.search(last)
     return m is not None and head_oid.startswith(m.group(1))

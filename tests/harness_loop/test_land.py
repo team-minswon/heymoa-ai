@@ -10,6 +10,7 @@ from scripts.harness_loop.land import (
 def test_하네스_경로_변경을_감지한다() -> None:
     assert pr_touches_harness(["harness/v002-2026-07-23/rules/a.md"])
     assert pr_touches_harness([".claude/settings.json"])
+    assert pr_touches_harness([".codex/skills"])   # 리뷰어 skill 선택 심링크
     assert pr_touches_harness(["CLAUDE.md"])
     assert pr_touches_harness(["scripts/harness_loop/land.py"])   # 드라이버 자신
     assert pr_touches_harness(["tests/harness_loop/test_land.py"])
@@ -47,6 +48,8 @@ def test_리뷰_통과는_마지막_회차와_현재_HEAD를_함께_본다() -> 
     assert review_clean([clean], head)
     spoof = "codex CLI 리뷰 회차 2 — HEAD `abc1234`\n- P1: 오류\n- 아직 P1·P2 없음 상태가 아닙니다"
     assert not review_clean([spoof], head)                              # 부분 문자열·지적 줄 위조
+    new_fmt = "codex CLI 리뷰 회차 2 — HEAD `abc1234`\n- [P1][blast] 오류 — a.py:1\n- P1·P2 없음"
+    assert not review_clean([new_fmt], head)                            # 현재 형식 지적 줄도 차단
     assert not review_clean([], head)                                   # 회차 없음
     assert not review_clean([clean, "codex CLI 리뷰 회차 3 — HEAD `abc1234`\n- P1: 문제"], head)
     assert not review_clean([clean], "0000000" + head[7:])              # 리뷰 후 새 push

@@ -50,3 +50,6 @@ codex 리뷰 지적을 누적합니다. **append만 하고 규칙화하지 않�
 | 2026-07-24 | APP-163 | 24 | scripts/harness_loop/land.py | P1 | 게이트 우회 | 드라이버 자기 코드 변경 PR이 무인 merge 대상 |
 | 2026-07-24 | APP-163 | 24 | harness/v002-2026-07-23/skills/working-an-issue/codex-review-protocol.md | P1 | 게이트 우회 | 증분 회차 0건에서 전체 확인 없이 병합 허용 |
 | 2026-07-24 | APP-163 | 24 | harness/v002-2026-07-23/skills/code-review/SKILL.md | P2 | 문서 정합 | 원장 상대 경로가 한 단계 부족해 링크 깨짐 |
+| 2026-07-24 | APP-163 | 24 | scripts/harness_loop/land.py | P1 | 게이트 우회 | 병합 게이트가 새 리뷰 형식의 지적 줄을 인식 못 함 |
+| 2026-07-24 | APP-163 | 24 | scripts/harness_loop/land.py | P1 | 게이트 우회 | .codex/(리뷰어 skill 선택)가 사람 게이트에서 누락 |
+| 2026-07-24 | APP-163 | 24 | harness/v002-2026-07-23/skills/harness-work/SKILL.md | P2 | 문서 정합 | 판정에 필요한 headRefName이 조회 필드에서 누락 |

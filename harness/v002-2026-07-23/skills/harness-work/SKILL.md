@@ -35,15 +35,16 @@ uv run python -m scripts.harness_loop run-one APP-<번호> --title "<이슈 제�
 남깁니다. 같은 run에서 재선택하지 않습니다.
 
 **PR이면:** merge 판정은 `land`와 같은 3중 기준입니다 —
-`gh pr view <N> --json comments,headRefOid,baseRefName,files`로 확인합니다.
+`gh pr view <N> --json comments,headRefName,headRefOid,baseRefName,files`로 확인합니다.
 
 1. base가 `dev`이고, **`headRefName`이 방금 고른 이슈(`app-<번호>`)의 브랜치인가** —
    워커가 엉뚱한 브랜치의 PR을 보고했는데 다른 이슈를 Done으로 닫는 일을 막습니다
 2. 마지막 `codex CLI 리뷰 회차` 코멘트가 **정확한 결과 줄** `- P1·P2 없음`을 갖고,
-   P1/P2 지적 줄이 없고, 코멘트의 HEAD SHA가 현재 `headRefOid`와 일치하는가
+   **지적 줄이 하나도 없고**(현재 형식 `- [P1][blast] …`·예전 형식 `- P1: …` 둘 다),
+   코멘트의 HEAD SHA가 현재 `headRefOid`와 일치하는가
 3. **하네스를 건드리는 PR은 무인 반복에서 merge하지 않습니다** — `harness/` · `.claude/` ·
-   `CLAUDE.md` · `AGENTS.md` · **드라이버 자신**(`scripts/harness_loop/` · `tests/harness_loop/` ·
-   `pyproject.toml`). 루프가 스스로를 무검증으로 개편하는 것을 막는 게이트입니다.
+   `.codex/` · `CLAUDE.md` · `AGENTS.md` · **드라이버 자신**(`scripts/harness_loop/` ·
+   `tests/harness_loop/` · `pyproject.toml`). 루프가 스스로를 무검증으로 개편하는 것을 막는 게이트입니다.
    사람에게 보고하고 다음 이슈로 넘어갑니다. 사람이 명시적으로 승인하면 그때 내립니다 —
    `land <번호>` + 'yes' 확인과 같은 경로입니다 (land의 명시 승인과 동일 기준)
 
