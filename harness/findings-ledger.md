@@ -62,3 +62,4 @@ codex 리뷰 지적을 누적합니다. **append만 하고 규칙화하지 않�
 | 2026-07-25 | APP-167 | 26 | harness/v002-2026-07-23/agents/issue-writer.md | P2 | 도구 부재 | 이슈 생성 수단 없이 이슈 생성 직군을 정의 |
 | 2026-07-25 | APP-167 | 26 | harness/v002-2026-07-23/hooks/ | P2 | 강제 부재 | 편집 금지가 프롬프트 지시뿐이고 hook이 없음 |
 | 2026-07-25 | APP-167 | 26 | harness/v002-2026-07-23/skills/code-review/SKILL.md | P2 | 문서 정합 | P3 원장 기록 규칙이 프로토콜·워커 행 형식(P1/P2)과 불일치 |
+| 2026-07-25 | APP-167 | 27 | harness/v002-2026-07-23/skills/working-an-issue/codex-review-prompt.md | P2 | 문서 정합 | 리뷰 진입 프롬프트만 심각도 P1/P2로 남아 P3 라벨을 요구 못 함 |
