@@ -32,6 +32,20 @@ def identifier_from_branch(branch: str) -> str | None:
     return f"APP-{m.group(1)}" if m else None
 
 
+def build_done_comment(url: str, body: str) -> str:
+    """⑤ 완료 댓글 최소 형식. PR 본문에 이미 규약 섹션이 있으면 그대로 인용합니다."""
+    if "된 것" in body:
+        return f"PR: {url}\n\n{body}"
+    return (
+        f"PR: {url}\n\n"
+        f"**된 것**\n{body}\n\n"
+        "**안 된 것**\n"
+        "PR 본문에 명시되지 않았습니다 — 확인이 필요합니다\n\n"
+        "**설계와 달라진 것**\n"
+        "PR 본문에 명시되지 않았습니다 — 확인이 필요합니다"
+    )
+
+
 def _gh(*args: str, cwd: Path) -> str:
     return subprocess.run(
         ["gh", *args], check=True, capture_output=True, text=True, cwd=cwd
@@ -65,6 +79,15 @@ def land(client: LinearPort, repo_root: Path, prs: list[int], assume_yes: bool =
                 cwd=repo_root,
             ))
             files = [f["path"] for f in data["files"]]
+            identifier = identifier_from_branch(data["headRefName"])
+            if identifier is None:
+                log.warning(
+                    "PR #%s의 브랜치(%s)에서 이슈 식별자를 뽑지 못해 merge하지 않습니다",
+                    number,
+                    data["headRefName"],
+                )
+                failed += 1
+                continue
             if pr_touches_harness(files) and not assume_yes:
                 answer = input(
                     f"⚠️  PR #{number}가 하네스를 건드립니다: "
@@ -76,16 +99,23 @@ def land(client: LinearPort, repo_root: Path, prs: list[int], assume_yes: bool =
                     failed += 1
                     continue
             _gh("pr", "merge", str(number), "--squash", "--delete-branch", cwd=repo_root)
-            identifier = identifier_from_branch(data["headRefName"])
-            if identifier:
+            try:
                 client.set_state(identifier, "Done")
-                client.comment(identifier, f"PR: {data['url']}\n\n{data['body']}")
-                # 이 이슈의 모든 시도 worktree를 정리합니다 (try-01, try-02, …)
-                for wt in sorted(
-                    (repo_root.parent / "harness-loop").glob(f"{identifier.lower()}-try-*")
-                ):
+            except Exception:
+                log.exception("PR #%s (%s) set_state 실패", number, identifier)
+            try:
+                client.comment(identifier, build_done_comment(data["url"], data["body"]))
+            except Exception:
+                log.exception("PR #%s (%s) 완료 댓글 작성 실패", number, identifier)
+            # 이 이슈의 모든 시도 worktree를 정리합니다 (try-01, try-02, …)
+            for wt in sorted(
+                (repo_root.parent / "harness-loop").glob(f"{identifier.lower()}-try-*")
+            ):
+                try:
                     remove_worktree(repo_root, wt)
-            log.info("PR #%s merge 완료 (%s)", number, identifier or "이슈 미확인")
+                except Exception:
+                    log.exception("worktree 정리 실패: %s", wt)
+            log.info("PR #%s merge 완료 (%s)", number, identifier)
         except Exception:  # PR 하나의 실패가 나머지 PR 처리를 막으면 안 됩니다
             log.exception("PR #%s 처리 실패 — 다음 PR로 넘어갑니다", number)
             failed += 1
