@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>APP-165 — work 루프의 이슈 선점</title>
+<style>
+  :root {
+    --bg: #fafaf9; --fg: #1c1917; --muted: #78716c; --line: #e7e5e4;
+    --card: #ffffff; --bad: #b91c1c; --bad-bg: #fef2f2; --good: #15803d; --good-bg: #f0fdf4;
+    --accent: #4338ca; --accent-bg: #eef2ff; --code-bg: #f5f5f4;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #1c1917; --fg: #fafaf9; --muted: #a8a29e; --line: #33302c;
+      --card: #262322; --bad: #f87171; --bad-bg: #3b1d1d; --good: #4ade80; --good-bg: #16301f;
+      --accent: #a5b4fc; --accent-bg: #272a45; --code-bg: #2c2927;
+    }
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; padding: 40px 20px; background: var(--bg); color: var(--fg);
+    font-family: "Pretendard", "Apple SD Gothic Neo", system-ui, sans-serif;
+    line-height: 1.6; font-size: 15px;
+  }
+  .wrap { max-width: 860px; margin: 0 auto; }
+  h1 { font-size: 24px; margin: 0 0 4px; }
+  .sub { color: var(--muted); margin-bottom: 32px; }
+  h2 { font-size: 17px; margin: 36px 0 12px; }
+  .cols { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  @media (max-width: 700px) { .cols { grid-template-columns: 1fr; } }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 18px; }
+  .card h3 { margin: 0 0 12px; font-size: 14px; display: flex; align-items: center; gap: 8px; }
+  .tag { font-size: 11px; font-weight: 700; padding: 2px 8px; border-radius: 99px; }
+  .tag.bad { color: var(--bad); background: var(--bad-bg); }
+  .tag.good { color: var(--good); background: var(--good-bg); }
+  .flow { display: flex; flex-direction: column; gap: 6px; }
+  .step { border: 1px solid var(--line); border-radius: 8px; padding: 7px 12px; font-size: 13.5px; background: var(--bg); }
+  .step.hl-bad { border-color: var(--bad); background: var(--bad-bg); }
+  .step.hl-good { border-color: var(--good); background: var(--good-bg); }
+  .step.hl-accent { border-color: var(--accent); background: var(--accent-bg); }
+  .step small { color: var(--muted); display: block; }
+  .arrow { text-align: center; color: var(--muted); font-size: 12px; line-height: 1; }
+  code { background: var(--code-bg); padding: 1px 5px; border-radius: 4px; font-family: ui-monospace, "SF Mono", Menlo, monospace; font-size: 12.5px; }
+  table { border-collapse: collapse; width: 100%; font-size: 14px; }
+  th, td { border: 1px solid var(--line); padding: 8px 12px; text-align: left; vertical-align: top; }
+  th { background: var(--code-bg); font-size: 13px; }
+  .foot { margin-top: 36px; color: var(--muted); font-size: 13px; border-top: 1px solid var(--line); padding-top: 14px; }
+  ul { margin: 8px 0; padding-left: 20px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>work 루프의 이슈 선점</h1>
+  <div class="sub">APP-165 · 동시 실행 시 같은 이슈에 세션·PR이 두 벌 생기는 것을 막습니다</div>
+
+  <h2>무엇이 문제였나</h2>
+  <p>
+    <code>work</code>는 Todo 이슈를 골라 최대 1시간짜리 워커 세션(과금)을 띄웁니다.
+    예약 실행이 겹치거나 운영자가 두 번 돌리면 두 run이 같은 이슈를 집습니다.
+    중복 방지 장치였던 <code>skipped</code> 집합은 한 프로세스 안에서만 유효합니다.
+  </p>
+
+  <div class="cols">
+    <div class="card">
+      <h3>이전 <span class="tag bad">중복 발생</span></h3>
+      <div class="flow">
+        <div class="step">run #1 — Todo 조회 → APP-N</div>
+        <div class="step">run #2 — Todo 조회 → APP-N <small>아직 Todo라 둘 다 집습니다</small></div>
+        <div class="arrow">▼</div>
+        <div class="step hl-bad">둘 다 worktree·세션 시작 <small>과금 2배</small></div>
+        <div class="arrow">▼</div>
+        <div class="step hl-bad">같은 이슈에 PR 2개</div>
+      </div>
+    </div>
+    <div class="card">
+      <h3>이후 <span class="tag good">선점으로 차단</span></h3>
+      <div class="flow">
+        <div class="step">run #1 — Todo 조회 → APP-N</div>
+        <div class="step">run #2 — Todo 조회 → APP-N</div>
+        <div class="arrow">▼</div>
+        <div class="step hl-accent">run #1 — <code>claim</code>: 재조회(Todo 확인) → In Progress 전이 <small>성공 = 선점</small></div>
+        <div class="step hl-accent">run #2 — <code>claim</code>: 재조회 → 이미 In Progress → <b>skip</b> <small>세션을 띄우지 않습니다. 과금 없음</small></div>
+        <div class="arrow">▼</div>
+        <div class="step hl-good">run #1만 worktree·세션 → PR 1개</div>
+      </div>
+    </div>
+  </div>
+
+  <h2>어떻게 동작하나</h2>
+  <ul>
+    <li><b>선점 시점</b> — 워커(과금)를 띄우기 직전, 드라이버(<code>work</code>)에서 합니다.</li>
+    <li><b><code>LinearClient.claim</code></b> — 이슈 상태를 fresh하게 재조회해 Todo가 아니면 <code>False</code>(다른 run이 잡은 것), Todo면 In Progress로 전이하고 <code>True</code>.</li>
+    <li><b>claim 실패(<code>False</code>·예외)</b> — 그 이슈만 건너뛰고 다음 이슈로 갑니다. 이 run의 실패로 세지 않아 limit과 리포트를 왜곡하지 않습니다.</li>
+    <li><b>선점 해제</b> — 워커가 실패하면 기존 실패 경로가 이슈를 Todo로 되돌립니다. 새 코드가 아니라 원래 있던 동작입니다.</li>
+  </ul>
+
+  <h2>일부러 하지 않은 것</h2>
+  <table>
+    <tr><th>안 한 것</th><th>왜</th></tr>
+    <tr><td>완전한 원자적 락(CAS)</td><td>Linear GraphQL에 compare-and-swap이 없습니다. 재조회~전이 사이의 짧은 경합 창은 남지만, 실용 목표(중복 과금·중복 PR 방지)에는 이 선점으로 충분합니다. 완전한 락이 필요해지면 그때 별도 수단을 씁니다.</td></tr>
+    <tr><td><code>run-one</code> 경로 변경</td><td>그 경로의 선점(In Progress 전이)은 harness-work skill의 세션이 이미 합니다.</td></tr>
+    <tr><td>CLI에 claim 서브커맨드</td><td>쓰는 곳이 없습니다.</td></tr>
+  </table>
+
+  <h2>검증</h2>
+  <ul>
+    <li>단위 테스트 6개 추가 — claim의 3분기(Todo/비Todo/전이 실패), work 루프의 skip·예외 격리·호출 순서</li>
+    <li>검사 4종 통과 — ruff · mypy(strict) · lint-imports · pytest 250 passed (2회 동일)</li>
+  </ul>
+
+  <div class="foot">
+    변경: <code>scripts/harness_loop/linear.py</code> +14 · <code>scripts/harness_loop/__main__.py</code> +13 · 테스트 +125 ·
+    설계: <code>docs/issues/APP-165-work-claim/</code>
+  </div>
+</div>
+</body>
+</html>
