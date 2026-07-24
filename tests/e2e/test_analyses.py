@@ -53,7 +53,14 @@ def client(callbacks: list[httpx.Request], migrated: str) -> TestClient:
 
     # 채팅 agent가 붙은 뒤로 lifespan이 LLM 클라이언트를 만듭니다. 키가 없으면 기동에서
     # 죽습니다 — 여기 테스트는 분석만 보고 LLM을 부르지 않으니 더미로 채웁니다.
-    app = create_app(Settings(database_url=migrated, openai_api_key="sk-test"))  # type: ignore[arg-type]
+    app = create_app(
+        Settings(
+            database_url=migrated,
+            openai_api_key="sk-test",  # type: ignore[arg-type]
+            internal_token="shared-secret",  # type: ignore[arg-type]  # noqa: S106
+            heymoa_server_base_url="http://server",  # callbackUrl origin과 같아야 토큰이 실립니다
+        )
+    )
     app.state.analyzer_override = StubAnalyzer()
     app.state.transport_override = httpx.MockTransport(handler)
     return TestClient(app)
@@ -78,6 +85,17 @@ def test_잠시_뒤_결과가_callback으로_간다(
     assert body["status"] == "SUCCEEDED"
     assert body["overview"] == "이번 회의는 배포 개선을 다뤘다."
     assert body["actionItems"] == "- 민수: 배포 스크립트 수정"
+
+
+def test_callback에_내부_토큰이_실린다(client: TestClient, callbacks: list[httpx.Request]) -> None:
+    """**여기가 배선 검증입니다.** notifier가 token을 받아도 di가 안 넘기면 헤더가 빈 값입니다 —
+    둘 다 str이라 mypy가 못 잡습니다. 실제 앱 경로로 callback을 받아 값이 실렸는지 봅니다.
+    헤더가 없으면 server가 401을 주고 분석 결과가 저장되지 않습니다 (APP-122).
+    """
+    with client:
+        client.post("/internal/v1/analyses", json=PAYLOAD)
+
+    assert callbacks[0].headers["X-Internal-Token"] == "shared-secret"
 
 
 def test_계약에_없는_필드는_400이다(client: TestClient) -> None:

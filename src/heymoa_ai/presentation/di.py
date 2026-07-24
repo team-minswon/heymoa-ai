@@ -38,7 +38,10 @@ def build_analysis_queue(
     client: httpx.AsyncClient,
     results: AnalysisResultStore,
 ) -> InProcessQueue:
-    use_case = RunAnalysis(analyzer=analyzer, results=results, notifier=HttpNotifier(client))
+    notifier = HttpNotifier(
+        client, settings.internal_token.get_secret_value(), settings.heymoa_server_base_url
+    )
+    use_case = RunAnalysis(analyzer=analyzer, results=results, notifier=notifier)
     return InProcessQueue(use_case, workers=settings.analysis_workers)
 
 
