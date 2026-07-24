@@ -34,6 +34,7 @@ dev = [
     "pytest-asyncio>=1.4.0",
     "pyyaml>=6",
     "types-pyyaml>=6.0.12.20260518",
+    "claude-agent-sdk>=0.2.126",
 ]
 
 [build-system]
@@ -59,12 +60,16 @@ ignore = ["E501"]                # ruff format이 처리한다
     "N802",                      # 테스트명은 한글 (heymoa-server 규약)
     "S607",                      # `uv`는 PATH로 찾는다
 ]
+"scripts/harness_loop/**" = [
+    "S603",                      # subprocess 인자는 코드가 구성한다 (셸 미사용)
+    "S607",                      # git·gh·uv는 PATH로 찾는다
+]
 
 [tool.mypy]
 cache_dir = ".cache/mypy"
 python_version = "3.12"
 strict = true
-files = ["src", "tests"]
+files = ["src", "tests", "scripts"]
 # src는 패키지 루트, .은 tests 루트 — conftest.py가 계층마다 있어 모듈명이 겹친다.
 # tests/integration은 그 conftest의 가짜 모델·대역을 두 테스트 파일이 같이 import해서 넣는다
 # (pytest는 rootdir 기준으로 찾지만 mypy는 못 찾는다).
