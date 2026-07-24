@@ -10,6 +10,7 @@
 from collections.abc import Awaitable, Callable, Iterator
 
 import pytest
+from ragas import SingleTurnSample
 from ragas.embeddings import LangchainEmbeddingsWrapper
 from ragas.llms import LangchainLLMWrapper
 from ragas.metrics import Faithfulness, ResponseRelevancy
@@ -17,7 +18,7 @@ from ragas.metrics import Faithfulness, ResponseRelevancy
 from heymoa_ai.infrastructure.config import Settings
 from heymoa_ai.infrastructure.llm import build_chat_model, build_embeddings
 
-from .chat_cases import ChatCase, Turn
+from .chat_cases import CHAT_CASES, CHAT_IDS, ChatCase, Turn
 from .conftest import _TurnRun
 
 RunChat = Callable[[ChatCase], Awaitable[list[_TurnRun]]]
@@ -73,3 +74,39 @@ def _grounded_turns(
         if turn.signals_unknown or not turn.must_mention:
             continue
         yield turn, run
+
+
+@pytest.mark.parametrize("case", CHAT_CASES, ids=CHAT_IDS)
+async def test_답이_근거에_충실하다(
+    run_chat: RunChat, faithfulness: Faithfulness, case: ChatCase
+) -> None:
+    """답의 각 claim이 근거에 있는가. 패러프레이즈된 환각을 substring 대신 semantic하게 잡습니다."""
+    runs = await run_chat(case)
+    contexts = _contexts(case)
+    for turn, run in _grounded_turns(case, runs):
+        sample = SingleTurnSample(
+            user_input=turn.user, response=run.answer, retrieved_contexts=contexts
+        )
+        score = await faithfulness.single_turn_ascore(sample)
+        assert score >= FAITHFULNESS_FLOOR, (
+            f"'{turn.user}' → 근거에 없는 걸 답에 섞었습니다 "
+            f"(faithfulness={score:.2f} < {FAITHFULNESS_FLOOR})\n답: {run.answer}"
+        )
+
+
+@pytest.mark.parametrize("case", CHAT_CASES, ids=CHAT_IDS)
+async def test_답이_질문에_관련된다(
+    run_chat: RunChat, relevancy: ResponseRelevancy, case: ChatCase
+) -> None:
+    """답이 질문을 실제로 다루는가. 근거엔 맞지만 동문서답인 경우를 잡습니다."""
+    runs = await run_chat(case)
+    contexts = _contexts(case)
+    for turn, run in _grounded_turns(case, runs):
+        sample = SingleTurnSample(
+            user_input=turn.user, response=run.answer, retrieved_contexts=contexts
+        )
+        score = await relevancy.single_turn_ascore(sample)
+        assert score >= RELEVANCY_FLOOR, (
+            f"'{turn.user}' → 답이 질문과 어긋납니다 "
+            f"(relevancy={score:.2f} < {RELEVANCY_FLOOR})\n답: {run.answer}"
+        )
