@@ -4,6 +4,7 @@
 죽으면 `error` 이벤트로 스트림 안에서 끝냅니다 — 계약이 그렇게 정했습니다.
 """
 
+import asyncio
 import logging
 from collections.abc import AsyncIterator
 
@@ -25,6 +26,10 @@ logger = logging.getLogger(__name__)
 router = internal_router(tags=["AgentChats"])
 
 MEDIA_TYPE = "text/event-stream"
+
+# 계약 ../docs contracts/asyncapi-server-ai.yml keepalive 절 — server의 유휴 read timeout이
+# 60초라 계약이 15초 이하로 정했습니다.
+KEEPALIVE_INTERVAL_SECONDS = 15.0
 
 HEADERS = {
     "Cache-Control": "no-cache",
@@ -96,8 +101,33 @@ async def resolve_approval(
 
 
 async def _frames(events: AsyncIterator[object]) -> AsyncIterator[str]:
-    async for event in events:
-        yield to_sse(to_wire(event))  # type: ignore[arg-type]
+    """이벤트 사이가 비면 SSE comment keepalive를 흘려 연결을 살려 둡니다.
+
+    **`asyncio.wait_for(anext(...))`를 쓰지 않습니다.** 타임아웃이 pending `__anext__`
+    태스크를 취소하고, 그 `CancelledError`가 승인 interrupt를 기다리는 소스 제너레이터로
+    전파돼 턴이 죽습니다. `asyncio.wait({task}, timeout=...)`은 타임아웃에 태스크를
+    취소하지 않으므로 이 패턴을 씁니다. 클라이언트가 끊어 제너레이터가 닫히면 `finally`가
+    pending 태스크를 취소해 누수를 막습니다.
+    """
+    iterator = aiter(events)
+    pending: asyncio.Task[object] | None = None
+    try:
+        while True:
+            if pending is None:
+                pending = asyncio.ensure_future(anext(iterator))
+            done, _ = await asyncio.wait({pending}, timeout=KEEPALIVE_INTERVAL_SECONDS)
+            if not done:
+                yield ": keepalive\n\n"
+                continue
+            task, pending = pending, None
+            try:
+                event = task.result()
+            except StopAsyncIteration:
+                return
+            yield to_sse(to_wire(event))  # type: ignore[arg-type]
+    finally:
+        if pending is not None:
+            pending.cancel()
 
 
 __all__ = ["router"]
