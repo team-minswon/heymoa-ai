@@ -33,10 +33,13 @@ NOTE_IDS: list[str] = [note["noteId"] for note in DATA["notes"]]
 OUTSIDE_IDS: list[str] = [note["noteId"] for note in DATA["outsideNotes"]]
 BOUNDARY_QUERY: str = DATA["boundaryQuery"]
 
-HIT_AT_1_MIN = 0.75
-"""실물 검색이라 매번 같지 않습니다. 100%로 못 박으면 모델이 조금만 흔들려도 빨개집니다.
+HIT_AT_1_MIN = 0.8
+"""**측정한 기준선 그대로입니다** (열 질문 중 여덟). 여유를 더 두지 않았습니다.
 
-여덟 질문 중 여섯이 하한입니다. 이걸 못 넘으면 임계를 낮추지 말고 청킹·임베딩 모델을 봅니다.
+100%로 못 박지 않는 이유는 두 질문이 지금도 빗나가기 때문이고 — 그게 실제 검색의 한계입니다 —
+거기서 더 낮추지 않는 이유는 **한 건이 더 빗나가는 회귀가 조용히 통과하면 안 되기** 때문입니다.
+임베딩은 온도가 없어 같은 모델·같은 문장이면 순위가 흔들리지 않습니다. 흔들린다면 그건
+모델 스냅샷이 바뀐 것이고, 임계를 낮출 게 아니라 알아야 할 신호입니다.
 """
 
 SEARCH_LIMIT = 20
@@ -122,6 +125,11 @@ def test_워크스페이스_밖_노트는_검색에_안_섞인다(retrieval: _Ra
 
     밖 노트는 안쪽 배포 노트와 거의 같은 주제라, 경계가 없으면 이 질문의 top-1을 **뺏습니다**.
     앞 단언이 그 사실을 확인합니다 — 밖 노트가 안 심겼다면 뒤 단언은 공허하게 통과합니다.
+
+    **여기가 보는 것은 스토어까지입니다.** 그 앞의 배선(`transcripts.search` → `workspace_notes`
+    → `note_ids`)은 `integration/test_chat_tools_loop.py`의 `test_다른_워크스페이스_전사는_안_잡힌다`가
+    실제 도구를 태워서 봅니다. 경계는 벡터와 무관해서 거기선 가짜 임베딩으로 충분하고,
+    과금되는 이 자리에서 같은 것을 반복하지 않습니다.
     """
     # `OUTSIDE_IDS[0]`입니다 — 데이터에서 밖 노트를 지우면 슬라이스 비교는 공허하게 통과합니다.
     assert retrieval.boundary_all[:1] == [OUTSIDE_IDS[0]], (
