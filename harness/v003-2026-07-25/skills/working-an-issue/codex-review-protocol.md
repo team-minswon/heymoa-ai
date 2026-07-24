@@ -31,7 +31,9 @@ flowchart TB
     A -->|아니오| L
 ```
 
-1. PR을 열면 `codex review --base dev`로 브랜치를 리뷰합니다. 리뷰어는
+1. PR을 열면 `codex review "$(cat .claude/skills/working-an-issue/codex-review-prompt.md)"`로
+   리뷰합니다. **`--base`를 쓰지 않습니다** — 프롬프트와 같이 못 쓰기 때문이고, 범위는
+   프롬프트 첫 줄이 문장으로 담고 있습니다([CLI 사용법](#codex-review-cli-사용법)). 리뷰어는
    [`code-review` skill](../code-review/SKILL.md)을 따르고, 지적마다 심각도(P1/P2/P3)와
    위험도(blast/blocking/local/speculative)를 답니다. GitHub 봇은 부르지 않습니다
 2. 이력을 먼저 봅니다. 같은 자리, 같은 종류가 다시 나왔으면 [재귀 끊기](#재귀-끊기)로

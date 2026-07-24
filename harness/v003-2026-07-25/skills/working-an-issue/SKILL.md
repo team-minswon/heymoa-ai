@@ -159,7 +159,7 @@ heymoa-server와 같습니다. Linear 키는 브랜치와 PR에 필수, 커밋�
 
 ### CLI만 쓰는 codex 리뷰
 
-cloud 봇(`@codex review`)은 쓰지 않습니다. 리뷰는 전부 `codex review --base dev` CLI로
+cloud 봇(`@codex review`)은 쓰지 않습니다. 리뷰는 전부 `codex review` CLI로
 돌립니다. 즉시 나오고 왕복이 없습니다. 지적을 고치면 다시 돌려 P1·P2가 없어질 때까지
 반복합니다. 회차는 PR 코멘트에, 처리는 커밋 메시지에 남깁니다.
 

@@ -21,7 +21,7 @@ Todo로 되돌리고 왜 멈췄는지 댓글을 답니다.
 assignee는 항상 채워둡니다. 비어 있으면 아무도 안 맡은 일로 보입니다.
 
 병합 전에는 codex 리뷰를 받습니다. cloud 봇(`@codex review`)은 쓰지 않고
-`codex review --base dev` CLI로 돌립니다. 회차와 기록, 병합 기준은
+`codex review` CLI로 돌립니다. 명령 형태와 회차, 기록, 병합 기준은
 [codex 리뷰 프로토콜](../skills/working-an-issue/codex-review-protocol.md)에 있습니다.
 
 ## 댓글을 다는 다섯 순간

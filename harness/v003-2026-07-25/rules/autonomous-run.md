@@ -51,7 +51,7 @@ flowchart LR
 |---|---|
 | 다른 서비스 미구현 | 그 경로를 뒤로 미루고 나머지를 끝냅니다. 순서를 다시 짭니다 |
 | 계약에 필드가 없음 | 계약을 고칩니다 (추가·optional). 상대 리포에 이슈를 답니다 |
-| 리뷰 무응답 | cloud 봇을 안 씁니다. `codex review --base dev` CLI로 즉시 돌립니다 ([프로토콜](../skills/working-an-issue/codex-review-protocol.md)) |
+| 리뷰 무응답 | cloud 봇을 안 씁니다. `codex review` CLI로 즉시 돌립니다. 명령 형태는 [프로토콜](../skills/working-an-issue/codex-review-protocol.md)에 있습니다 |
 | 테스트가 외부 자원을 요구 | testcontainers로 세웁니다. 안 되면 그 테스트만 skip하고 사유를 기록합니다 |
 
 ## 아침에 볼 리포트
