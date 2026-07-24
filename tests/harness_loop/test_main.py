@@ -1,0 +1,72 @@
+"""work 루프의 큐 소진·실패 격리(skip)·Todo 복귀를 검증합니다."""
+
+from pathlib import Path
+
+from scripts.harness_loop.__main__ import work
+from scripts.harness_loop.linear import Issue
+from scripts.harness_loop.worker import RunResult
+
+
+def _issue(num: int) -> Issue:
+    return Issue(
+        id=f"uuid-{num}", identifier=f"APP-{num}", title=f"이슈 {num}", description="",
+        priority=3, state="Todo", created_at=f"2026-07-0{num}",
+    )
+
+
+class FakeLinear:
+    """호출마다 큐를 재조회하는 드라이버 동작을 흉내 냅니다."""
+
+    def __init__(self, queue: list[Issue]):
+        self.queue = queue
+        self.states: list[tuple[str, str]] = []
+        self.comments: list[tuple[str, str]] = []
+
+    def todo_issues(self, label: str = "heymoa-ai") -> list[Issue]:
+        return list(self.queue)
+
+    def set_state(self, identifier: str, state: str) -> None:
+        self.states.append((identifier, state))
+
+    def comment(self, identifier: str, body: str) -> None:
+        self.comments.append((identifier, body))
+
+
+async def test_큐를_소진하고_성공한_이슈는_큐에서_빠진다() -> None:
+    fake = FakeLinear([_issue(1), _issue(2)])
+
+    async def runner(issue: Issue, repo_root: Path, timeout_s: int) -> RunResult:
+        fake.queue = [i for i in fake.queue if i.identifier != issue.identifier]
+        return RunResult(issue, True, f"https://github.com/o/r/pull/{issue.identifier}", "")
+
+    results = await work(fake, Path("/repo"), limit=10, timeout_s=1, runner=runner)
+    assert [r.issue.identifier for r in results] == ["APP-1", "APP-2"]
+    assert all(r.ok for r in results)
+
+
+async def test_실패한_이슈는_Todo로_복귀하고_같은_run에서_재선택되지_않는다() -> None:
+    fake = FakeLinear([_issue(1), _issue(2)])
+    attempted: list[str] = []
+
+    async def runner(issue: Issue, repo_root: Path, timeout_s: int) -> RunResult:
+        attempted.append(issue.identifier)
+        if issue.identifier == "APP-1":
+            return RunResult(issue, False, None, "실패 사유")
+        fake.queue = [i for i in fake.queue if i.identifier != issue.identifier]
+        return RunResult(issue, True, "https://github.com/o/r/pull/2", "")
+
+    await work(fake, Path("/repo"), limit=10, timeout_s=1, runner=runner)
+    assert attempted == ["APP-1", "APP-2"]          # APP-1을 다시 집지 않습니다
+    assert ("APP-1", "Todo") in fake.states          # 상태 복귀
+    assert fake.comments and fake.comments[0][0] == "APP-1"  # ④ 댓글
+
+
+async def test_limit이_반복_횟수를_막는다() -> None:
+    fake = FakeLinear([_issue(1), _issue(2)])
+
+    async def runner(issue: Issue, repo_root: Path, timeout_s: int) -> RunResult:
+        fake.queue = [i for i in fake.queue if i.identifier != issue.identifier]
+        return RunResult(issue, True, "https://github.com/o/r/pull/1", "")
+
+    results = await work(fake, Path("/repo"), limit=1, timeout_s=1, runner=runner)
+    assert len(results) == 1
