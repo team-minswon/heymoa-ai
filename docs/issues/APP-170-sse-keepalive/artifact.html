@@ -1,0 +1,128 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>APP-170 — 채팅 SSE keepalive comment 발행</title>
+<style>
+  :root {
+    --bg: #f7f7f8; --card: #ffffff; --ink: #1a1d21; --sub: #5c6470;
+    --line: #e3e5e8; --bad: #c94f4f; --bad-bg: #fbeaea; --ok: #3d8b5f; --ok-bg: #e8f4ec;
+    --accent: #4a6fa5; --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #16181c; --card: #1f2229; --ink: #e8eaed; --sub: #9aa3ae;
+      --line: #33373f; --bad: #e07b7b; --bad-bg: #3a2626; --ok: #6fbf8f; --ok-bg: #22332a;
+      --accent: #7da3d8;
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; padding: 32px 16px 64px; background: var(--bg); color: var(--ink);
+         font: 15px/1.65 -apple-system, "Apple SD Gothic Neo", "Pretendard", sans-serif; }
+  main { max-width: 760px; margin: 0 auto; }
+  h1 { font-size: 22px; margin: 0 0 4px; }
+  h2 { font-size: 16px; margin: 36px 0 12px; }
+  .meta { color: var(--sub); font-size: 13px; margin-bottom: 28px; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 10px;
+          padding: 18px 20px; margin: 12px 0; }
+  code { font-family: var(--mono); font-size: 13px; background: var(--bg);
+         border: 1px solid var(--line); border-radius: 4px; padding: 1px 5px; }
+  table { width: 100%; border-collapse: collapse; font-size: 14px; }
+  th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { color: var(--sub); font-weight: 600; font-size: 13px; }
+  tr:last-child td { border-bottom: none; }
+
+  /* 타임라인 */
+  .lane-label { font-size: 13px; font-weight: 600; margin: 14px 0 6px; }
+  .lane-label .tag { font-size: 11px; font-weight: 700; border-radius: 4px; padding: 2px 7px; margin-left: 6px; }
+  .tag.bad { color: var(--bad); background: var(--bad-bg); }
+  .tag.ok  { color: var(--ok);  background: var(--ok-bg); }
+  .lane { position: relative; height: 44px; border-radius: 6px; background: var(--bg);
+          border: 1px solid var(--line); overflow: hidden; }
+  .seg { position: absolute; top: 0; bottom: 0; display: flex; align-items: center;
+         justify-content: center; font-size: 11.5px; color: var(--sub); }
+  .seg.event { background: var(--accent); color: #fff; font-weight: 600; }
+  .seg.dead { background: repeating-linear-gradient(135deg, var(--bad-bg), var(--bad-bg) 8px, transparent 8px, transparent 16px);
+              color: var(--bad); font-weight: 600; }
+  .tick { position: absolute; top: 0; bottom: 0; width: 3px; background: var(--ok); }
+  .tick::after { content: ""; }
+  .axis { display: flex; justify-content: space-between; font-size: 11px; color: var(--sub); margin-top: 4px; }
+  .cut { position: absolute; top: 0; bottom: 0; width: 2px; background: var(--bad); }
+  .legend { display: flex; gap: 18px; font-size: 12.5px; color: var(--sub); margin-top: 14px; flex-wrap: wrap; }
+  .legend span { display: inline-flex; align-items: center; gap: 6px; }
+  .sw { width: 12px; height: 12px; border-radius: 3px; display: inline-block; }
+</style>
+</head>
+<body>
+<main>
+  <h1>채팅 SSE keepalive comment 발행</h1>
+  <div class="meta">APP-170 · 승인 대기 중 스트림 유지 · <code>presentation/api/agent_chats.py</code></div>
+
+  <div class="card">
+    <strong>무엇이 문제였나.</strong> 쓰기 도구 승인 카드를 띄우면 유저가 누를 때까지
+    스트림에 아무 바이트도 안 나갑니다. heymoa-server는 60초간 행이 없으면 유휴로 판단해
+    연결을 끊고, 스트림이 끊기면 대기 중인 interrupt가 폐기됩니다. 그래서 승인 상한
+    300초는 사실상 도달할 수 없었습니다. 유저가 61초 만에 승인을 눌러도 404였습니다.
+  </div>
+
+  <h2>승인 대기 300초 동안 무슨 일이 생기나</h2>
+  <div class="card">
+    <div class="lane-label">변경 전 <span class="tag bad">60초에 끊김</span></div>
+    <div class="lane">
+      <div class="seg event" style="left:0; width:6%;">요청</div>
+      <div class="seg" style="left:6%; width:14%;">침묵</div>
+      <div class="cut" style="left:20%;"></div>
+      <div class="seg dead" style="left:20%; width:80%;">연결 끊김 — 승인을 눌러도 404</div>
+    </div>
+    <div class="axis"><span>0초</span><span>60초 (server read timeout)</span><span style="margin-left:auto;">300초</span></div>
+
+    <div class="lane-label">변경 후 <span class="tag ok">300초까지 유지</span></div>
+    <div class="lane">
+      <div class="seg event" style="left:0; width:6%;">요청</div>
+      <div class="tick" style="left:11%;"></div><div class="tick" style="left:16%;"></div>
+      <div class="tick" style="left:21%;"></div><div class="tick" style="left:26%;"></div>
+      <div class="tick" style="left:31%;"></div><div class="tick" style="left:36%;"></div>
+      <div class="tick" style="left:41%;"></div><div class="tick" style="left:46%;"></div>
+      <div class="tick" style="left:51%;"></div><div class="tick" style="left:56%;"></div>
+      <div class="tick" style="left:61%;"></div><div class="tick" style="left:66%;"></div>
+      <div class="tick" style="left:71%;"></div><div class="tick" style="left:76%;"></div>
+      <div class="tick" style="left:81%;"></div><div class="tick" style="left:86%;"></div>
+      <div class="tick" style="left:91%;"></div>
+      <div class="seg event" style="left:94%; width:6%;">재개</div>
+    </div>
+    <div class="axis"><span>0초</span><span style="margin-left:auto;">300초</span></div>
+
+    <div class="legend">
+      <span><span class="sw" style="background:var(--accent);"></span>이벤트 프레임</span>
+      <span><span class="sw" style="background:var(--ok);"></span><code>: keepalive</code> comment (15초마다)</span>
+      <span><span class="sw" style="background:var(--bad-bg); border:1px solid var(--bad);"></span>끊긴 구간</span>
+    </div>
+  </div>
+
+  <h2>어떻게 고쳤나</h2>
+  <div class="card">
+    <table>
+      <tr><th>무엇</th><th>내용</th></tr>
+      <tr><td>자리</td><td><code>_frames</code> 하나. 이벤트 스트림을 SSE 프레임으로 바꾸는 유일한 통로라 모든 침묵 구간이 여기를 지납니다</td></tr>
+      <tr><td>형식</td><td><code>: keepalive\n\n</code> — <code>:</code>로 시작하는 SSE comment. <code>event:</code> 줄이 없어 server 행 파서가 이벤트로 읽지 않고 타임아웃만 갱신합니다</td></tr>
+      <tr><td>간격</td><td><code>KEEPALIVE_INTERVAL_SECONDS = 15.0</code>. 계약(<code>asyncapi-server-ai.yml</code> keepalive 절)이 server read timeout 60초에 여유를 두려고 정한 값입니다</td></tr>
+      <tr><td>대기 방식</td><td><code>asyncio.wait({task}, timeout=…)</code>. <code>wait_for</code>는 타임아웃에 태스크를 취소해서 승인 interrupt를 기다리는 소스 제너레이터까지 죽입니다. <code>wait</code>는 취소하지 않아 같은 대기를 이어갈 수 있습니다</td></tr>
+      <tr><td>정리</td><td>클라이언트가 끊어 제너레이터가 닫히면 <code>finally</code>가 pending 태스크를 취소합니다. 태스크 누수가 없습니다</td></tr>
+    </table>
+  </div>
+
+  <h2>무엇으로 확인했나</h2>
+  <div class="card">
+    <table>
+      <tr><th>검증</th><th>방법</th></tr>
+      <tr><td>침묵 구간에 keepalive가 낀다</td><td>유닛 테스트가 간격을 0.02초로 줄여 긴 공백 사이에 comment ≥ 1개를 확인 (실제 60초 대기 없이 같은 비율)</td></tr>
+      <tr><td>이벤트로 해석되지 않는다</td><td>keepalive 프레임에 <code>event:</code>·<code>data:</code> 줄이 없음을 assert. 행 단위 파서를 쓰는 기존 통합 테스트도 전부 통과</td></tr>
+      <tr><td>스트림이 제때 끝난다</td><td>소스 소진과 함께 <code>_frames</code>도 종료. keepalive가 무한히 나오지 않음</td></tr>
+      <tr><td>평상시엔 조용하다</td><td>이벤트가 간격 안에 오면 keepalive 0개</td></tr>
+      <tr><td>회귀 없음</td><td>ruff · mypy(strict) · lint-imports · pytest 2회 (248 passed × 2)</td></tr>
+    </table>
+  </div>
+</main>
+</body>
+</html>
