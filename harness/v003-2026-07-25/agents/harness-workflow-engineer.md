@@ -12,9 +12,14 @@ color: green
 
 ## 담당 범위
 
-`block-harness-edits.sh`의 `_HARNESS_PREFIXES`와 같습니다. `harness/`·`.claude/`·`.codex/`·
-`CLAUDE.md`·`AGENTS.md`와 드라이버·테스트(`scripts/harness_loop/`·`tests/harness_loop/`),
-그리고 `pyproject.toml`입니다. 이 밖의 서비스 코드는 다른 직군의 몫입니다.
+병합 게이트의 기준인 `scripts/harness_loop/land.py`의 `_HARNESS_PREFIXES`와 같습니다.
+`harness/`·`.claude/`·`.codex/`·`CLAUDE.md`·`AGENTS.md`와 드라이버·테스트
+(`scripts/harness_loop/`·`tests/harness_loop/`), 그리고 `pyproject.toml`입니다. 이 밖의
+서비스 코드는 다른 직군의 몫입니다.
+
+편집 시점 hook(`block-harness-edits.sh`)의 차단 집합은 이보다 좁습니다. hook은
+`harness/`·`.claude/`·`.codex/`·`CLAUDE.md`·`AGENTS.md`만 막고, 드라이버·테스트·`pyproject.toml`은
+hook이 아니라 병합 게이트만 걸립니다.
 
 ## 쓰는 플러그인
 
