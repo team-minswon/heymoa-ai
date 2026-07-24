@@ -80,3 +80,19 @@ def test_worktree는_시도당_일련번호로_네이밍된다(tmp_path: Path) -
     (tmp_path / "harness-loop" / "app-9-try-02").mkdir()
     assert next_attempt(repo, "APP-9") == 3  # 보존된 실패 옆 다음 번호
     assert next_attempt(repo, "APP-10") == 1
+
+
+def test_run_one용_프롬프트는_Linear_접근을_금지한다() -> None:
+    prompt = build_prompt(_issue(), Path("/repo"), linear_in_worker=False)
+    assert "Linear를 만지지 마세요" in prompt
+    assert "scripts.harness_loop.linear" not in prompt
+
+    default = build_prompt(_issue(), Path("/repo"))
+    assert "scripts.harness_loop.linear" in default  # 기존 work 경로는 그대로입니다
+
+
+def test_다른_이슈_번호의_브랜치는_PR로_인정하지_않는다(monkeypatch) -> None:  # type: ignore[no-untyped-def]
+    from scripts.harness_loop import worker
+
+    monkeypatch.setattr(worker, "_git", lambda *a, **k: "feat/app-999/other")
+    assert worker._pr_url_from_branch(Path("/wt"), "APP-151") is None

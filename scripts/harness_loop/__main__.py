@@ -13,7 +13,7 @@ from pathlib import Path
 from typing import Protocol
 
 from .linear import Issue, LinearClient
-from .worker import RunResult, run_issue
+from .worker import RunResult, run_issue, run_issue_solo
 
 log = logging.getLogger("harness_loop")
 
@@ -79,6 +79,30 @@ async def work(
     return results, False
 
 
+async def run_one(
+    identifier: str,
+    title: str,
+    repo_root: Path,
+    timeout_s: int,
+    runner: Runner = run_issue_solo,
+) -> RunResult:
+    """이슈 하나만 실행합니다 — 드라이버도 워커도 Linear에 접촉하지 않습니다.
+
+    전후(큐 선택·실패 복구·merge·Done)는 harness-work skill을 따르는 세션이
+    Linear 플러그인(OAuth)으로 담당합니다. 그래서 이 경로는 LINEAR_API_KEY가 필요 없습니다.
+    """
+    issue = Issue(
+        id="",
+        identifier=identifier,
+        title=title or identifier,
+        description="",
+        priority=0,
+        state="Todo",
+        created_at="",
+    )
+    return await runner(issue, repo_root, timeout_s)
+
+
 def _report(results: list[RunResult]) -> str:
     lines = ["", "# run 리포트", ""]
     for r in results:
@@ -104,9 +128,18 @@ def _setup_logging(repo_root: Path) -> Path:
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="harness_loop", description=__doc__)
     sub = parser.add_subparsers(dest="cmd", required=True)
-    p = sub.add_parser("work", help="Todo 큐를 무인으로 소진합니다 (큐→PR)")
+    p = sub.add_parser(
+        "work", help="Todo 큐를 무인으로 소진합니다 (큐→PR, LINEAR_API_KEY 필요 — 완전 무인 배치용)"
+    )
     p.add_argument("--limit", type=int, default=100, help="이번 run 최대 이슈 수")
     p.add_argument("--timeout", type=int, default=3600, help="이슈당 세션 타임아웃(초)")
+    p = sub.add_parser(
+        "run-one",
+        help="이슈 하나만 실행합니다 (Linear 무접촉 — 전후는 harness-work skill의 세션이 담당)",
+    )
+    p.add_argument("identifier", help="이슈 식별자 (예: APP-42)")
+    p.add_argument("--title", default="", help="이슈 제목 (세션 프롬프트에 담깁니다)")
+    p.add_argument("--timeout", type=int, default=3600, help="세션 타임아웃(초)")
     p = sub.add_parser("land", help="merge flow — 리뷰 통과 PR을 내립니다 (merge→Done→원장 커밋)")
     p.add_argument(
         "prs",
@@ -133,6 +166,10 @@ def main(argv: list[str] | None = None) -> int:
             print("\n큐 조회 실패로 중단했습니다.")
             return 1
         return 0 if all(r.ok for r in results) else 1
+    if args.cmd == "run-one":
+        result = asyncio.run(run_one(args.identifier, args.title, repo_root, args.timeout))
+        print(f"PR: {result.pr_url}" if result.ok else f"FAILED: {result.detail}")
+        return 0 if result.ok else 1
     from .land import land  # gh CLI가 없는 환경에서 work만 쓸 수 있게 지연 import
 
     return land(LinearClient(), repo_root, args.prs)

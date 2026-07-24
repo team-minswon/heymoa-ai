@@ -44,3 +44,15 @@ codex 리뷰 지적을 누적합니다. **append만 하고 규칙화하지 않�
 | 2026-07-24 | APP-151 | 23 | scripts/harness_loop/land.py | P2 | 요구사항 누락 | 무인 land가 원장 커밋을 push하지 않아 환경 간 미공유 |
 | 2026-07-24 | APP-151 | 23 | scripts/harness_loop/land.py | P1 | 파싱 규약 불일치 | 통과 문구를 부분 문자열로 판정해 위조 가능 |
 | 2026-07-24 | APP-151 | 23 | scripts/harness_loop/worker.py | P2 | 문서 정합 | 워커 프롬프트가 skill의 SDD 지시와 P1 단독 세션 결정 사이 모순 |
+| 2026-07-24 | APP-163 | 24 | scripts/harness_loop/worker.py | P1 | 계약 위반 | run-one 워커 프롬프트가 Linear 접근을 지시해 무접촉 보장 파기 |
+| 2026-07-24 | APP-163 | 24 | harness/v002-2026-07-23/skills/harness-work/SKILL.md | P2 | 문서 정합 | 하네스 PR 처리가 land의 명시 승인 경로와 모순 |
+| 2026-07-24 | APP-163 | 24 | harness/v002-2026-07-23/skills/harness-work/SKILL.md | P2 | 검증 누락 | PR 브랜치와 선택 이슈 일치 확인 없이 Done 처리 |
+| 2026-07-24 | APP-163 | 24 | scripts/harness_loop/land.py | P1 | 게이트 우회 | 드라이버 자기 코드 변경 PR이 무인 merge 대상 |
+| 2026-07-24 | APP-163 | 24 | harness/v002-2026-07-23/skills/working-an-issue/codex-review-protocol.md | P1 | 게이트 우회 | 증분 회차 0건에서 전체 확인 없이 병합 허용 |
+| 2026-07-24 | APP-163 | 24 | harness/v002-2026-07-23/skills/code-review/SKILL.md | P2 | 문서 정합 | 원장 상대 경로가 한 단계 부족해 링크 깨짐 |
+| 2026-07-24 | APP-163 | 24 | scripts/harness_loop/land.py | P1 | 게이트 우회 | 병합 게이트가 새 리뷰 형식의 지적 줄을 인식 못 함 |
+| 2026-07-24 | APP-163 | 24 | scripts/harness_loop/land.py | P1 | 게이트 우회 | .codex/(리뷰어 skill 선택)가 사람 게이트에서 누락 |
+| 2026-07-24 | APP-163 | 24 | harness/v002-2026-07-23/skills/harness-work/SKILL.md | P2 | 문서 정합 | 판정에 필요한 headRefName이 조회 필드에서 누락 |
+| 2026-07-24 | APP-163 | 24 | scripts/harness_loop/land.py | P1 | 게이트 우회 | 병합 게이트가 회차 범위(전체/증분)를 확인하지 않음 |
+| 2026-07-24 | APP-163 | 24 | scripts/harness_loop/worker.py | P1 | 검증 누락 | PR 브랜치가 처리 중인 이슈의 것인지 미확인 |
+| 2026-07-24 | APP-163 | 24 | scripts/harness_loop/land.py | P1 | 자기 보고 신뢰 | 회차 댓글 작성자를 확인하지 않아 위조 댓글로 병합 가능 |

@@ -18,7 +18,18 @@ if TYPE_CHECKING:
 
 log = logging.getLogger("harness_loop.land")
 
-_HARNESS_PREFIXES = ("harness/", ".claude/", "CLAUDE.md", "AGENTS.md")
+# 루프가 자기 자신을 무검증으로 개편하지 못하게, 드라이버 코드·테스트·의존성도
+# 하네스 변경으로 봅니다 (사람 확인 대상)
+_HARNESS_PREFIXES = (
+    "harness/",
+    ".claude/",
+    ".codex/",  # 리뷰어가 읽는 skill을 고르는 심링크 — 리뷰 무결성에 직결됩니다
+    "CLAUDE.md",
+    "AGENTS.md",
+    "scripts/harness_loop/",
+    "tests/harness_loop/",
+    "pyproject.toml",
+)
 _BRANCH_RE = re.compile(r"\bapp-(\d+)\b")
 _LEDGER = "harness/findings-ledger.md"
 
@@ -85,32 +96,54 @@ def _commit_ledger(repo_root: Path) -> None:
 
 _ROUND_SHA_RE = re.compile(r"HEAD\s*`([0-9a-f]{7,40})`")
 
+# 지적 줄 — 현재 형식 `- [P1][blast] …`과 예전 형식 `- P1: …`을 모두 봅니다.
+# 결과 줄(`- P1·P2 없음`)은 걸리지 않아야 하므로 `]`나 `:`가 뒤따르는 것만 지적으로 봅니다
+_FINDING_RE = re.compile(r"-\s*(?:\[P[12]\]|P[12]\s*:)")
+
 
 def review_clean(round_bodies: list[str], head_oid: str) -> bool:
-    """마지막 codex 회차가 P1·P2 없음이고, 그 회차가 현재 PR HEAD를 리뷰한 것인지 판정합니다.
+    """마지막 codex 회차가 병합 기준을 전부 만족하는지 판정합니다.
 
-    회차 코멘트가 적은 SHA와 headRefOid를 대조해, 리뷰 통과 후 새로 push된
-    커밋이 검증 없이 merge되는 것을 막습니다.
+    셋을 봅니다 — ① 결과 줄이 `- P1·P2 없음`이고 지적 줄이 없을 것,
+    ② 그 회차가 **전체 범위**(dev 대비)였을 것, ③ 회차가 본 SHA가 현재 headRefOid와
+    일치할 것. ②가 없으면 증분 회차 0건으로 병합되어 파일 간 상호작용을 놓칩니다
+    (프로토콜의 "마지막 회차는 전체 범위" 규약을 코드로 강제하는 자리입니다).
     """
     if not round_bodies:
         return False
     last = round_bodies[-1]
+    if "범위: 전체" not in last:
+        return False
     lines = [line.strip() for line in last.splitlines()]
     # 정확한 결과 줄이어야 합니다 — 본문 어딘가의 부분 문자열('아직 P1·P2 없음 상태가
     # 아닙니다' 같은 문장)로는 통과할 수 없고, P1/P2 지적 줄이 하나라도 있으면 탈락합니다
     if "- P1·P2 없음" not in lines:
         return False
-    if any(re.match(r"-\s*P[12]\b\s*:", line) for line in lines):
+    if any(_FINDING_RE.match(line) for line in lines):
         return False
     m = _ROUND_SHA_RE.search(last)
     return m is not None and head_oid.startswith(m.group(1))
 
 
+_TRUSTED_ASSOCIATIONS = frozenset({"OWNER", "MEMBER", "COLLABORATOR"})
+
+
 def _round_bodies(repo_root: Path, number: int) -> list[str]:
+    """회차 코멘트를 모읍니다 — **레포에 쓰기 권한이 있는 사람이 남긴 것만** 봅니다.
+
+    누구나 다는 PR 댓글을 리뷰 결과로 신뢰하면, 회차 형식만 흉내 낸 댓글로 무인 병합을
+    통과시킬 수 있습니다. 다만 워커 세션은 운영자와 같은 gh 자격증명을 쓰므로 이 검사로
+    걸러지지 않습니다 — 워커의 자기 인증은 프롬프트 금지와 하네스 게이트가 막습니다.
+    """
     comments = json.loads(_gh(
         "pr", "view", str(number), "--json", "comments", cwd=repo_root
     ))["comments"]
-    return [c["body"] for c in comments if c["body"].startswith("codex CLI 리뷰 회차")]
+    return [
+        c["body"]
+        for c in comments
+        if c["body"].startswith("codex CLI 리뷰 회차")
+        and c.get("authorAssociation") in _TRUSTED_ASSOCIATIONS
+    ]
 
 
 def open_dev_prs(repo_root: Path) -> list[int]:
