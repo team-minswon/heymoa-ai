@@ -9,6 +9,7 @@ import contextlib
 import logging
 from collections.abc import AsyncGenerator, AsyncIterator
 
+import anyio
 from fastapi import Request, Response, status
 from fastapi.responses import JSONResponse, StreamingResponse
 
@@ -131,16 +132,19 @@ async def _frames(events: AsyncIterator[object]) -> AsyncGenerator[str, None]:
                 return
             yield to_sse(to_wire(event))  # type: ignore[arg-type]
     finally:
-        # pending 회수와 소스 aclose가 서로를 막지 않게 감쌉니다. 바깥 취소 상태에서
-        # 첫 await가 CancelledError를 다시 낼 수 있어서, aclose는 finally에서 항상 돕니다.
-        try:
-            if pending is not None:
-                pending.cancel()
-                with contextlib.suppress(asyncio.CancelledError, Exception):
-                    await pending
-        finally:
-            if isinstance(iterator, AsyncGenerator):
-                await iterator.aclose()
+        # shield: 구형 ASGI(<2.4) 절단은 취소 스코프 **안**에서 aclose를 돌립니다.
+        # level-triggered 취소는 스코프 안 모든 await에서 CancelledError를 다시 내
+        # 정리를 완주 전에 끊습니다. shield로 감싸 pending 회수와 aclose가 끝까지 돕니다.
+        with anyio.CancelScope(shield=True):
+            # pending 회수와 소스 aclose가 서로를 막지 않게 감쌉니다.
+            try:
+                if pending is not None:
+                    pending.cancel()
+                    with contextlib.suppress(asyncio.CancelledError, Exception):
+                        await pending
+            finally:
+                if isinstance(iterator, AsyncGenerator):
+                    await iterator.aclose()
 
 
 __all__ = ["router"]

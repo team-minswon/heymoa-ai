@@ -7,6 +7,7 @@
 import asyncio
 from collections.abc import AsyncIterator
 
+import anyio
 import pytest
 
 from heymoa_ai.domain.entities.chat import TextDelta
@@ -77,6 +78,9 @@ async def _tracking_source(flag: _Flag, gaps: list[float]) -> AsyncIterator[obje
             yield TextDelta(delta=f"e{i}")
         await asyncio.sleep(3600)
     finally:
+        # 실제 정리(Lock 해제·LangGraph teardown)는 await를 거칩니다. 그 체크포인트에서
+        # 취소가 다시 걸리면 flag 세팅 전에 끊깁니다 — 취소 스코프 회귀를 여기서 봅니다.
+        await asyncio.sleep(0)
         flag.closed = True
 
 
@@ -117,3 +121,21 @@ async def test_대기_중_취소되면_소스가_닫히고_태스크가_안_남�
     # 남은 태스크가 없어야 합니다: 현재 실행 중(자기 자신) 말고 미완료 태스크 0개
     others = [t for t in asyncio.all_tasks() if t is not asyncio.current_task() and not t.done()]
     assert others == [], f"태스크가 남았습니다: {others}"
+
+
+async def test_취소_스코프_안에서도_소스_정리가_완주한다() -> None:
+    """구형 ASGI(<2.4) 경로는 취소 스코프 **안**에서 aclose를 돕니다.
+
+    level-triggered 취소는 스코프 안의 모든 await에서 다시 CancelledError를 냅니다.
+    정리 await가 그 스코프 안에 있으면 소스 finally가 완주 전에 끊깁니다 — 이 자리를 봅니다.
+    """
+    flag = _Flag()
+    frames = agent_chats._frames(_tracking_source(flag, [0.0]))
+    first = await frames.__anext__()
+    assert first.startswith("event: ")
+
+    with anyio.CancelScope() as scope:
+        scope.cancel()
+        await frames.aclose()
+
+    assert flag.closed, "취소 스코프 안에서 소스 정리가 중간에 끊겼습니다"
