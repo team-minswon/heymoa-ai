@@ -38,3 +38,4 @@ codex 리뷰 지적을 누적합니다. **append만 하고 규칙화하지 않�
 | 2026-07-24 | APP-151 | 23 | scripts/harness_loop/land.py | P2 | 검증 누락 | 번호 명시 PR은 리뷰 통과 검증 없이 merge |
 | 2026-07-24 | APP-151 | 23 | scripts/harness_loop/land.py | P2 | 페이지네이션 누락 | gh pr list 기본 한도로 뒤쪽 PR 영구 누락 |
 | 2026-07-24 | APP-151 | 23 | harness/v002-2026-07-23/skills/working-an-issue/codex-review-protocol.md | P2 | 문서 정합 | 원장 append가 프로토콜의 새 파일 금지와 상충 |
+| 2026-07-24 | APP-151 | 23 | scripts/harness_loop/land.py | P2 | 순서 결함 | merge로 앞서간 원격 dev를 안 따라잡고 원장 커밋 |

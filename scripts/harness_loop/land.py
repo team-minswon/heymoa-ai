@@ -65,14 +65,20 @@ def _git(repo: Path, *args: str) -> str:
 
 def _commit_ledger(repo_root: Path) -> None:
     """work가 append한 원장을 dev에 chore로 남깁니다 — land가 유일한 커밋 주체입니다."""
-    if not _git(repo_root, "status", "--porcelain", _LEDGER):
-        return
-    if _git(repo_root, "rev-parse", "--abbrev-ref", "HEAD") != "dev":
-        log.warning("원장이 변경됐지만 현재 브랜치가 dev가 아니라 커밋하지 않았습니다.")
-        return
-    _git(repo_root, "add", _LEDGER)
-    _git(repo_root, "commit", "-m", "chore(harness): findings 원장 append")
-    log.info("원장을 dev에 커밋했습니다 — push를 잊지 마세요.")
+    try:
+        if not _git(repo_root, "status", "--porcelain", _LEDGER):
+            return
+        if _git(repo_root, "rev-parse", "--abbrev-ref", "HEAD") != "dev":
+            log.warning("원장이 변경됐지만 현재 브랜치가 dev가 아니라 커밋하지 않았습니다.")
+            return
+        # merge 직후 원격 dev가 앞서 있습니다 — 먼저 따라잡아야 push가 거절되지 않습니다.
+        # autostash가 아직 커밋 안 된 원장 변경을 rebase 앞뒤로 보존합니다
+        _git(repo_root, "pull", "--rebase", "--autostash", "origin", "dev")
+        _git(repo_root, "add", _LEDGER)
+        _git(repo_root, "commit", "-m", "chore(harness): findings 원장 append")
+        log.info("원장을 dev에 커밋했습니다 — push를 잊지 마세요.")
+    except Exception:  # 원장 커밋 실패가 land 결과를 바꾸면 안 됩니다 — 다음 land가 다시 시도합니다
+        log.exception("원장 커밋 실패 — 원장 변경은 워킹 트리에 남아 있습니다")
 
 
 _ROUND_SHA_RE = re.compile(r"HEAD\s*`([0-9a-f]{7,40})`")
