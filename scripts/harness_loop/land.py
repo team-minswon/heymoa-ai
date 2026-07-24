@@ -76,7 +76,9 @@ def _commit_ledger(repo_root: Path) -> None:
         _git(repo_root, "pull", "--rebase", "--autostash", "origin", "dev")
         _git(repo_root, "add", _LEDGER)
         _git(repo_root, "commit", "-m", "chore(harness): findings 원장 append")
-        log.info("원장을 dev에 커밋했습니다 — push를 잊지 마세요.")
+        # 무인 flow라 push까지 해야 다음 실행 환경이 원장을 공유합니다
+        _git(repo_root, "push", "origin", "dev")
+        log.info("원장을 dev에 커밋·push했습니다.")
     except Exception:  # 원장 커밋 실패가 land 결과를 바꾸면 안 됩니다 — 다음 land가 다시 시도합니다
         log.exception("원장 커밋 실패 — 원장 변경은 워킹 트리에 남아 있습니다")
 
