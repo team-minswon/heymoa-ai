@@ -50,6 +50,17 @@ uv run pytest -m eval -k retrieval
 고치지 않는다** — 고치는 순간 골든셋이 아무것도 안 잰다. 그것들이 맞게 되면 `baseline`을
 `hit`으로 올려 기준선을 조인다.
 
+## 생성 품질은 ragas judge로 잰다
+
+`test_chat_generation_quality.py`는 챗봇 답을 substring 대신 semantic하게 본다 —
+패러프레이즈된 환각(Faithfulness)과 동문서답(AnswerRelevancy). judge가 LLM을 부르므로
+`OPENAI_API_KEY`가 없으면 skip한다(다른 chat eval과 같다). 거절 턴은 채점에서 뺀다.
+전략과 임계값은 [`docs/llmops/eval.md`](../../docs/llmops/eval.md).
+
+```bash
+uv run pytest -m eval -k generation_quality
+```
+
 ## 골든 데이터셋
 
 `data/*.json` 한 파일이 회의 하나다. 전부 **합성**이다 — 실제 녹취를 넣지 마라.
