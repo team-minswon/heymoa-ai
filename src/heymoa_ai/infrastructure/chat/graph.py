@@ -33,6 +33,7 @@ from langchain_core.messages import (
     SystemMessage,
     ToolMessage,
 )
+from langchain_core.prompts import ChatPromptTemplate, MessagesPlaceholder
 from langgraph.checkpoint.base import BaseCheckpointSaver
 from langgraph.errors import GraphRecursionError
 from langgraph.graph import END, START, StateGraph
@@ -279,7 +280,18 @@ class LangGraphChatAgent:
         # 같은 집합을 `_tools`가 실행에서도 씁니다 — 둘이 갈라지면 게이트가 뚫립니다.
         if bound := self._allowed(state, turn):
             model = self._model.bind_tools(bound)
-        reply = await model.ainvoke([SystemMessage(system), *state["messages"]])
+        if resolved.langfuse_prompt is not None:
+            # 링크는 template의 on_chain_start에서만 등록됩니다 (LLM config metadata는 strip만 됨).
+            # `from_template`이 아니라 `from_messages`+메시지 인스턴스를 쓰는 이유:
+            #   `from_template`은 과거 링크를 깨뜨린 이슈(langfuse#5374)가 있고,
+            #   메시지 인스턴스는 content의 `{}`를 변수로 오해하지 않습니다(전사 중괄호 안전).
+            template = ChatPromptTemplate.from_messages(
+                [SystemMessage(system), MessagesPlaceholder("messages")]
+            )
+            template.metadata = {"langfuse_prompt": resolved.langfuse_prompt}
+            reply = await (template | model).ainvoke({"messages": state["messages"]})
+        else:
+            reply = await model.ainvoke([SystemMessage(system), *state["messages"]])
         return {"messages": [reply]}
 
 
