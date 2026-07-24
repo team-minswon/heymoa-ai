@@ -8,6 +8,7 @@
 """
 
 import json
+import os.path
 import subprocess
 from typing import Any
 
@@ -18,21 +19,23 @@ from fastapi import FastAPI
 from heymoa_ai.infrastructure.config import Settings
 from heymoa_ai.presentation.app import create_app
 
-CONTRACT = "contracts/heymoa-ai.openapi.yml"
+CONTRACT = "contracts/openapi3-ai.yml"
 DOCS_REPO = "../docs"
 
 
 def _contract() -> dict[str, Any]:
-    try:
-        raw = subprocess.run(  # noqa: S603 — 인자가 전부 이 파일의 상수입니다
-            ["git", "-C", DOCS_REPO, "show", f"origin/main:{CONTRACT}"],
-            capture_output=True,
-            text=True,
-            check=True,
-        ).stdout
-    except (subprocess.CalledProcessError, FileNotFoundError):
+    if not os.path.isdir(DOCS_REPO):
         pytest.skip(f"{DOCS_REPO}가 없다. CI에서는 이 레포만 체크아웃한다")
-    return yaml.safe_load(raw)  # type: ignore[no-any-return]
+    result = subprocess.run(  # noqa: S603 — 인자가 전부 이 파일의 상수입니다
+        ["git", "-C", DOCS_REPO, "show", f"origin/main:{CONTRACT}"],
+        capture_output=True,
+        text=True,
+    )
+    if result.returncode != 0:
+        pytest.fail(
+            f"git show origin/main:{CONTRACT} 실패 (파일명이 또 바뀌었나): {result.stderr.strip()}"
+        )
+    return yaml.safe_load(result.stdout)  # type: ignore[no-any-return]
 
 
 @pytest.fixture(scope="module")

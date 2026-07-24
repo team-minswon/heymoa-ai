@@ -40,7 +40,7 @@ data class AgentChatMessageApiRequest(
 
 - 봉투는 `{success, data, error}` — `AppResponse.success(...)`
 - 노트 컨텍스트: `{noteId, title, meetingStatus, transcript: [{text, startMs}], analysis: {overview, actionItems, insights} | null}`
-- **전사에 `endMs`도 `speaker`도 없습니다.** 계약(`heymoa-ai.openapi.yml`)의 `TranscriptSegment`와 다릅니다 — 그건 분석용 payload고 이건 조회 응답입니다
+- **전사에 `endMs`도 `speaker`도 없습니다.** 계약(`openapi3-ai.yml`)의 `TranscriptSegment`와 다릅니다 — 그건 분석용 payload고 이건 조회 응답입니다
 
 ## 여섯 이음매
 
@@ -499,8 +499,8 @@ presentation/
 
 | 파일 | 무엇 | 왜 |
 |---|---|---|
-| `heymoa-ai.openapi.yml` | `AgentChatMessageRequest.chatKind: personal \| shared` 추가 | `scope`만으로는 `meeting`과 `note`를 못 가릅니다 |
-| `heymoa-ai.openapi.yml` | 내부 조회 API 호출 시 `X-Internal-Token` 명시 | 서버가 이미 강제하고 있는데 계약에 없습니다 |
+| `openapi3-ai.yml` | `AgentChatMessageRequest.chatKind: personal \| shared` 추가 | `scope`만으로는 `meeting`과 `note`를 못 가릅니다 |
+| `openapi3-ai.yml` | 내부 조회 API 호출 시 `X-Internal-Token` 명시 | 서버가 이미 강제하고 있는데 계약에 없습니다 |
 
 `chatKind`는 **optional로 넣고 기본값을 `personal`로 둡니다.** 서버(APP-105)가
 공유 챗봇을 붙이기 전까지 개인 챗봇만 오기 때문입니다. 필수로 하면 지금 도는 요청이 깨집니다.

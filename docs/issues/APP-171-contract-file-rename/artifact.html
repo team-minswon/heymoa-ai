@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>APP-171 · 계약 파일명 갱신과 정합 테스트 복구</title>
+<style>
+  :root {
+    --bg: #0f1216; --panel: #171b21; --border: #2a313b;
+    --fg: #e6e9ee; --muted: #9aa4b2; --accent: #6ea8fe;
+    --bad: #f2726b; --good: #57c98a; --warn: #e6b45e;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; padding: 2rem 1.25rem; background: var(--bg); color: var(--fg);
+    font: 15px/1.6 -apple-system, "Segoe UI", "Helvetica Neue", sans-serif;
+  }
+  main { max-width: 860px; margin: 0 auto; }
+  h1 { font-size: 1.6rem; margin: 0 0 .25rem; }
+  .sub { color: var(--muted); margin: 0 0 2rem; }
+  h2 { font-size: 1.15rem; margin: 2.2rem 0 .8rem; border-bottom: 1px solid var(--border); padding-bottom: .4rem; }
+  section { background: var(--panel); border: 1px solid var(--border); border-radius: 10px; padding: 1rem 1.25rem; margin-bottom: 1rem; }
+  table { width: 100%; border-collapse: collapse; margin: .5rem 0; }
+  th, td { text-align: left; padding: .5rem .6rem; border-bottom: 1px solid var(--border); vertical-align: top; }
+  th { color: var(--muted); font-weight: 600; font-size: .85rem; }
+  code { background: #0b0e12; border: 1px solid var(--border); border-radius: 5px; padding: .1rem .35rem; font: 13px/1.5 "SF Mono", ui-monospace, Menlo, monospace; }
+  .old { color: var(--bad); text-decoration: line-through; }
+  .new { color: var(--good); }
+  .arrow { color: var(--muted); padding: 0 .3rem; }
+  .cmp { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; }
+  .cmp > div { border: 1px solid var(--border); border-radius: 8px; padding: .9rem; }
+  .cmp .before { border-color: var(--bad); }
+  .cmp .after { border-color: var(--good); }
+  .tag { display: inline-block; font-size: .72rem; padding: .1rem .5rem; border-radius: 999px; margin-bottom: .5rem; }
+  .tag.before { background: rgba(242,114,107,.15); color: var(--bad); }
+  .tag.after { background: rgba(87,201,138,.15); color: var(--good); }
+  pre { margin: .4rem 0 0; white-space: pre-wrap; font: 12.5px/1.55 "SF Mono", ui-monospace, Menlo, monospace; color: var(--fg); }
+  ul { margin: .3rem 0; padding-left: 1.2rem; }
+  li { margin: .25rem 0; }
+  .note { color: var(--muted); font-size: .9rem; }
+  @media (max-width: 640px) { .cmp { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<main>
+  <h1>APP-171 · 계약 파일명 갱신과 정합 테스트 복구</h1>
+  <p class="sub">docs 리포가 계약을 경계별 4개 파일로 재편했습니다. 이 레포가 옛 이름을 따라가고,
+  조용히 건너뛰던 정합 테스트를 다시 살렸습니다.</p>
+
+  <h2>계약 재편 전후 파일명 매핑</h2>
+  <section>
+    <table>
+      <thead><tr><th>무엇의 계약</th><th>재편 전</th><th></th><th>재편 후 (origin/main)</th></tr></thead>
+      <tbody>
+        <tr>
+          <td>heymoa-ai 내부 REST</td>
+          <td><code class="old">contracts/heymoa-ai.openapi.yml</code></td>
+          <td class="arrow">→</td>
+          <td><code class="new">contracts/openapi3-ai.yml</code></td>
+        </tr>
+        <tr>
+          <td>이벤트 정의(ToolApprovalRequest 등) 단일 출처</td>
+          <td><code class="old">agent-chat.components.asyncapi.yml</code></td>
+          <td class="arrow">→</td>
+          <td><code class="new">contracts/asyncapi-web-server.yml</code></td>
+        </tr>
+        <tr>
+          <td>heymoa-server 조회 계약(InternalAgentContext)</td>
+          <td><code class="old">heymoa-server.v2-draft.openapi.yml</code></td>
+          <td class="arrow">→</td>
+          <td><code class="new">contracts/openapi3-server.yml</code></td>
+        </tr>
+      </tbody>
+    </table>
+    <p class="note">경로 3개와 operationId(createAnalysis, sendAgentChatMessage, resolveToolApproval)는
+    파일명만 바뀌었을 뿐 내용은 옛 계약과 같습니다. 구현에도 셋 다 그대로 있습니다.</p>
+  </section>
+
+  <h2>정합 테스트 skip 조건: 초록불이었지만 아무것도 대조하지 않던 문제</h2>
+  <section>
+    <p class="note"><code>tests/unit/test_contract_parity.py</code>는 옛 파일명을 참조했고,
+    <code>git show</code>가 실패하면 무조건 <code>pytest.skip</code>이었습니다.
+    그래서 정합 테스트 3개가 조용히 건너뛰어졌고, CI는 초록불인데 실제로는 계약과 구현을
+    한 번도 대조하지 않았습니다.</p>
+    <div class="cmp">
+      <div class="before">
+        <span class="tag before">전 · skip이 삼켜버림</span>
+        <pre>try:
+    raw = git show origin/main:{옛 파일명}
+except (CalledProcessError, FileNotFoundError):
+    pytest.skip("../docs가 없다")
+# 파일명이 틀려도 skip → 초록불,
+# 그러나 대조는 0건</pre>
+      </div>
+      <div class="after">
+        <span class="tag after">후 · 없을 때만 skip, 틀리면 fail</span>
+        <pre>if not os.path.isdir("../docs"):
+    pytest.skip("../docs가 없다")
+result = git show origin/main:{새 파일명}
+if result.returncode != 0:
+    pytest.fail(f"...실패: {result.stderr}")
+# 디렉터리가 있는데 git show 실패 →
+# fail + stderr 노출 (파일명이 또 바뀌면 바로 보임)</pre>
+      </div>
+    </div>
+    <p class="note">결과: <code>pytest tests/unit/test_contract_parity.py</code>가 skip 3개에서
+    <strong>passed 3개</strong>로 바뀌었습니다.</p>
+  </section>
+
+  <h2>바뀐 파일</h2>
+  <section>
+    <ul>
+      <li><code>tests/unit/test_contract_parity.py</code> — <code>CONTRACT</code> 새 이름, skip 조건 축소, 실패 시 stderr 노출</li>
+      <li><code>CLAUDE.md</code>, <code>src/heymoa_ai/application/errors.py</code> — 계약 원본 경로 주석</li>
+      <li><code>src/heymoa_ai/presentation/schemas/chat_events.py</code> — 이벤트 정의 출처 주석</li>
+      <li><code>src/heymoa_ai/infrastructure/heymoa_server/context_client.py</code> — 조회 계약 파일명 주석</li>
+      <li><code>tests/unit/test_tsid.py</code> — 이벤트 정의 출처 주석</li>
+      <li><code>docs/issues/APP-96·98·102-*</code>의 spec/plan — 옛 파일명 언급(GitHub URL 포함)</li>
+      <li><code>docs/issues/APP-171-contract-file-rename/</code> — plan.md, artifact.html 추가</li>
+    </ul>
+  </section>
+</main>
+</body>
+</html>
