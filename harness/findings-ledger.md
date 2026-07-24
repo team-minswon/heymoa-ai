@@ -14,3 +14,4 @@ codex 리뷰 지적을 누적합니다. **append만 하고 규칙화하지 않�
 | 2026-07-24 | APP-151 | - | scripts/harness_loop/worker.py | P1 | 예외 격리 누락 | OSError가 격리 목록에 빠져 루프 종료 가능 |
 | 2026-07-24 | APP-151 | - | scripts/harness_loop/worker.py | P2 | 예외 격리 누락 | worktree 제거의 OSError 미격리 |
 | 2026-07-24 | APP-151 | - | scripts/harness_loop/worker.py | P2 | 파싱 규약 불일치 | PR URL 정규식이 pull 경로 외 URL도 허용 |
+| 2026-07-24 | APP-151 | - | scripts/harness_loop/worker.py | P2 | 예외 격리 누락 | gh 부재 시 FileNotFoundError가 fallback에서 전파 |

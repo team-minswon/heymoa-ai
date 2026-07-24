@@ -107,7 +107,7 @@ def _pr_url_from_branch(worktree: Path) -> str | None:
             cwd=worktree,
         ).stdout.strip()
         return out or None
-    except subprocess.CalledProcessError:
+    except Exception:  # gh 부재(FileNotFoundError) 등도 fallback 실패로 취급합니다
         return None
 
 
