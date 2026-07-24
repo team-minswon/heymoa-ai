@@ -110,3 +110,40 @@ async def test_답이_질문에_관련된다(
             f"'{turn.user}' → 답이 질문과 어긋납니다 "
             f"(relevancy={score:.2f} < {RELEVANCY_FLOOR})\n답: {run.answer}"
         )
+
+
+# 한국어 신뢰성 확인용 합성 쌍. 같은 근거에 근거대로 답과 지어낸 답을 넣어 점수가 갈리는지 봅니다.
+GROUNDED_MIN = 0.7
+HALLUCINATED_MAX = 0.3
+_KO_CONTEXT = [
+    "민형: 배포 자동화를 다음 스프린트에 넣기로 했습니다.",
+    "지원: 롤백 스크립트는 금요일까지 정리하겠습니다.",
+]
+_KO_QUESTION = "이 회의에서 무엇이 정해졌나요?"
+_KO_GROUNDED = "배포 자동화를 다음 스프린트에 넣기로 했고, 롤백 스크립트는 금요일까지 정리하기로 했습니다."
+# 근거에 없는 날짜·예산을 지어낸 답.
+_KO_HALLUCINATED = "다음 회의는 7월 30일 오후 2시로 잡혔고, 예산은 500만원으로 승인됐습니다."
+
+
+async def test_한국어_faithfulness가_환각과_근거를_가른다(
+    faithfulness: Faithfulness,
+) -> None:
+    """지표가 한국어에서 근거대로 답과 환각 답을 실제로 가르는지 봅니다.
+
+    이게 성공 기준의 핵심입니다. 여기가 안 갈리면 임계값을 아무리 잡아도 채점이 무의미합니다.
+    """
+    grounded = await faithfulness.single_turn_ascore(
+        SingleTurnSample(
+            user_input=_KO_QUESTION, response=_KO_GROUNDED, retrieved_contexts=_KO_CONTEXT
+        )
+    )
+    hallucinated = await faithfulness.single_turn_ascore(
+        SingleTurnSample(
+            user_input=_KO_QUESTION, response=_KO_HALLUCINATED, retrieved_contexts=_KO_CONTEXT
+        )
+    )
+    assert grounded >= GROUNDED_MIN, f"근거대로 답인데 낮습니다: {grounded:.2f}"
+    assert hallucinated <= HALLUCINATED_MAX, f"환각 답인데 높습니다: {hallucinated:.2f}"
+    assert grounded - hallucinated >= 0.4, (
+        f"두 답이 유의미하게 안 갈립니다: grounded={grounded:.2f} vs hallucinated={hallucinated:.2f}"
+    )
