@@ -15,7 +15,7 @@ from .linear import Issue
 
 log = logging.getLogger(__name__)
 
-_PR_RE = re.compile(r"^PR:\s*(https://github\.com/\S+)$")
+_PR_RE = re.compile(r"^PR:\s*(https://github\.com/[^/\s]+/[^/\s]+/pull/\d+)\s*$")
 
 _PROMPT = """무인 워커 세션입니다. Linear 이슈 {identifier}({title})를 처리해 주세요.
 
@@ -114,7 +114,7 @@ def _pr_url_from_branch(worktree: Path) -> str | None:
 async def run_issue(issue: Issue, repo_root: Path, timeout_s: int) -> RunResult:
     try:
         wt = add_worktree(repo_root, issue.identifier)
-    except (subprocess.CalledProcessError, RuntimeError) as exc:
+    except Exception as exc:  # 세션 하나의 실패가 루프를 죽이면 안 됩니다 (OSError 등도 격리)
         return RunResult(issue, False, None, f"worktree 생성 실패: {exc}")
     log.info("%s: worktree %s, 세션 시작", issue.identifier, wt)
     last: ResultMessage | None = None
@@ -148,7 +148,7 @@ async def run_issue(issue: Issue, repo_root: Path, timeout_s: int) -> RunResult:
     detail = f"{last.num_turns} turns, ${last.total_cost_usd}"
     try:
         remove_worktree(repo_root, wt)
-    except (subprocess.CalledProcessError, RuntimeError) as exc:
+    except Exception as exc:  # 정리 실패도 세션 실패로 루프를 죽이면 안 됩니다
         log.warning("%s: worktree 정리 실패 — 보존: %s (%r)", issue.identifier, wt, exc)
         detail = f"{detail}, worktree 정리 실패 — 보존: {wt}"
     return RunResult(issue, True, pr_url, detail)

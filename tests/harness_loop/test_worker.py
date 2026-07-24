@@ -49,6 +49,11 @@ def test_마지막_줄이_PR_형식이_아니면_None() -> None:
     assert extract_pr_url(text) is None
 
 
+def test_PR_URL이_pull_경로가_아니면_None() -> None:
+    assert extract_pr_url("PR: https://github.com/o/r/issues/42") is None
+    assert extract_pr_url("PR: https://github.com/o/r") is None
+
+
 async def test_worktree_생성_실패는_RunResult_실패로_격리된다(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
