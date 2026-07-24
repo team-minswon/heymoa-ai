@@ -56,3 +56,6 @@ codex 리뷰 지적을 누적합니다. **append만 하고 규칙화하지 않�
 | 2026-07-24 | APP-163 | 24 | scripts/harness_loop/land.py | P1 | 게이트 우회 | 병합 게이트가 회차 범위(전체/증분)를 확인하지 않음 |
 | 2026-07-24 | APP-163 | 24 | scripts/harness_loop/worker.py | P1 | 검증 누락 | PR 브랜치가 처리 중인 이슈의 것인지 미확인 |
 | 2026-07-24 | APP-163 | 24 | scripts/harness_loop/land.py | P1 | 자기 보고 신뢰 | 회차 댓글 작성자를 확인하지 않아 위조 댓글로 병합 가능 |
+| 2026-07-25 | APP-167 | 26 | harness/v002-2026-07-23/agents/planner.md | P2 | 게이트 우회 | Bash를 열어둔 채 편집 불가를 주장 |
+| 2026-07-25 | APP-167 | 26 | harness/v002-2026-07-23/README.md | P2 | 문서 정합 | agent 연결 행이 중복·모순 상태로 남음 |
+| 2026-07-25 | APP-167 | 26 | docs/issues/APP-151-self-improving-harness-loop/plan.md | P2 | 문서 정합 | 계획 머리말이 옛 단독 실행 결정을 유지 |

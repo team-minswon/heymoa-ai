@@ -20,7 +20,10 @@ _PR_RE = re.compile(r"^PR:\s*(https://github\.com/[^/\s]+/[^/\s]+/pull/\d+)\s*$"
 _PROMPT = """무인 워커 세션입니다. Linear 이슈 {identifier}({title})를 처리해 주세요.
 
 - `working-an-issue` skill을 열어 그 순서대로 진행하되, **PR까지만 갑니다. merge는 하지 않습니다** (별도 land flow가 합니다).
-- **당신이 이 이슈의 orchestrator입니다.** 로스터(`.claude/agents`)에서 **이 이슈에 필요한 직군만 골라** 위임하세요 — planner·implementer·qa-engineer·reviewer·langgraph-engineer·llmops-engineer·issue-writer. 전부 쓸 필요도, 혼자 다 할 필요도 없습니다. 로스터에 없는 직군이 필요하면 만들지 말고 보고하세요(증원은 사람 승인 게이트입니다).
+- **당신이 이 이슈의 orchestrator입니다.** 로스터(`.claude/agents`)에서 필요한 직군을 골라 위임하세요.
+  - **필수 위임: `reviewer`.** 리뷰는 직접 하지 말고 이 직군에게 넘깁니다 — 구현한 쪽이 리뷰하면 자기 채점입니다.
+  - **선발(당신 판단): planner·implementer·qa-engineer·langgraph-engineer·llmops-engineer·issue-writer.** 전부 쓸 필요도, 혼자 다 할 필요도 없습니다. **누구를 왜 썼는지 PR 본문에 한 줄** 남기세요 — 선발이 옳았는지는 그 기록으로만 판단됩니다.
+  - 로스터에 없는 직군이 필요하면 만들지 말고 보고하세요(증원은 사람 승인 게이트입니다).
 - 무인 구간이므로 `autonomous-run` rule을 적용합니다. 통과시킨 승인 게이트는 이슈 폴더 `decisions.md`에 기록합니다.
 - 이 worktree는 detach 상태입니다. `git checkout dev` 대신 **`git checkout -b <type>/app-{number}/<slug> origin/dev`**로 브랜치를 만드세요.
 {linear_block}

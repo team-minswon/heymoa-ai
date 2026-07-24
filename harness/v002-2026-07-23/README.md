@@ -41,17 +41,24 @@ skill이 아니라 rule에 두는 기준: **skill을 안 열어도 걸려야 하
 
 ## agent — orchestrator가 선발한다
 
-| agent | 언제 부르나 |
-|---|---|
-| [`planner`](agents/planner.md) | spec·plan이 필요할 때. 편집 도구가 없어 코드를 못 건드립니다 |
-| [`implementer`](agents/implementer.md) | plan의 태스크 하나를 구현할 때 |
-| [`qa-engineer`](agents/qa-engineer.md) | 테스트가 산출물이거나 실패가 안 풀릴 때 |
-| [`reviewer`](agents/reviewer.md) | codex 리뷰 회차를 돌리고 수용·반려를 가를 때 |
-| [`langgraph-engineer`](agents/langgraph-engineer.md) | 그래프·상태·checkpointer·SSE를 건드릴 때 |
-| [`llmops-engineer`](agents/llmops-engineer.md) | 프롬프트·Langfuse·평가·비용을 건드릴 때 |
-| [`issue-writer`](agents/issue-writer.md) | 후속·블로커를 발견한 그 자리에서 |
+**필수 위임은 하나뿐입니다.** 나머지는 orchestrator(워커 세션)가 이슈를 읽고 고릅니다.
 
-**선발 규칙 표는 만들지 않습니다** — orchestrator(워커 세션)가 이슈를 읽고 정합니다.
+| 구분 | agent | 언제 부르나 | 어떻게 검증하나 |
+|---|---|---|---|
+| **필수** | [`reviewer`](agents/reviewer.md) | 모든 PR. codex 회차를 돌리고 수용·반려를 가릅니다 | **기계로** — PR에 회차 코멘트가 있나. 없으면 결함입니다 |
+| 선발 | [`planner`](agents/planner.md) | spec·plan이 필요할 때 | 아래 공통 |
+| 선발 | [`implementer`](agents/implementer.md) | plan의 태스크 하나를 구현할 때 | 아래 공통 |
+| 선발 | [`qa-engineer`](agents/qa-engineer.md) | 테스트가 산출물이거나 실패가 안 풀릴 때 | 아래 공통 |
+| 선발 | [`langgraph-engineer`](agents/langgraph-engineer.md) | 그래프·상태·checkpointer·SSE를 건드릴 때 | 아래 공통 |
+| 선발 | [`llmops-engineer`](agents/llmops-engineer.md) | 프롬프트·Langfuse·평가·비용을 건드릴 때 | 아래 공통 |
+| 선발 | [`issue-writer`](agents/issue-writer.md) | 후속·블로커를 발견한 그 자리에서 | 아래 공통 |
+
+**필수는 호출 여부를, 선발은 근거를 봅니다.** reviewer는 구조적 이유(구현한 쪽이 리뷰하면
+자기 채점)로 위임이 강제되니 빠지면 결함입니다. 선발 직군은 안 부른 것 자체가 결함이 아니라,
+**누구를 왜 썼는지 PR 본문에 한 줄이 없는 것**이 결함입니다 — 선발이 옳았는지는 그 기록으로만
+판단됩니다.
+
+**선발 규칙 표(경로→직군)는 만들지 않습니다** — 그게 상상이 되는 지점입니다.
 로스터에 없는 직군은 사람 승인 PR로만 늘어납니다. 근거·되돌림 조건은
 [전문가 로스터 ADR](../../docs/decisions/2026-07-25-specialist-roster.md).
 
@@ -69,7 +76,6 @@ superpowers(프로세스)와 ponytail(과설계 억제)이 지금 필요한 걸 
 | skill (codex) | `.codex/skills` → 같은 폴더 심링크 — 리뷰어도 같은 방법을 읽습니다 |
 | agent | `.claude/agents` → `harness/v002-2026-07-23/agents` 심링크 — **동작 확인했습니다** |
 | hook | `settings.json`에서 `${CLAUDE_PROJECT_DIR}/harness/v002-2026-07-23/hooks/...` 직접 지정 |
-| agent | 첫 agent를 만들 때 심링크가 동작하는지 `claude --debug`로 먼저 확인합니다 |
 
 버전을 바꾸려면 심링크만 다시 겁니다.
 
