@@ -141,7 +141,9 @@ async def run_issue(issue: Issue, repo_root: Path, timeout_s: int) -> RunResult:
         )
         return RunResult(issue, False, None, f"{detail} — worktree 보존: {wt}")
 
-    pr_url = extract_pr_url(last.result) or _pr_url_from_branch(wt)
+    # 세션의 자기 보고보다 사실을 우선합니다 — worktree 브랜치로 gh에서 직접 조회하고,
+    # 조회가 안 될 때만 마지막 줄 규약(extract_pr_url)을 fallback으로 씁니다
+    pr_url = _pr_url_from_branch(wt) or extract_pr_url(last.result)
     if pr_url is None:
         return RunResult(issue, False, None, f"PR을 찾지 못했습니다 — worktree 보존: {wt}")
 
