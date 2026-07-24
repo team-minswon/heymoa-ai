@@ -16,10 +16,10 @@ flowchart LR
         세션 -->|codex 리뷰 반복| PR["PR + 원장 append"]
         PR --> 큐
     end
-    subgraph land["land flow — 사람 (… land 23 24)"]
-        머지["squash merge → Linear Done<br/>→ 원장 chore 커밋 → worktree 정리"]
+    subgraph land["land flow — 무인 (… land, 번호 생략 시 자동 발견)"]
+        머지["리뷰 통과(P1·P2 없음, HEAD 대조) PR을<br/>squash merge → Linear Done<br/>→ 원장 chore 커밋 → worktree 정리"]
     end
-    work -.PR 번호를 사람이 지정.-> land
+    work -.별개 flow — 하네스 편집 PR만 사람이 번호 지정.-> land
 ```
 
 ## work flow 한 바퀴
