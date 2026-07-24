@@ -100,7 +100,8 @@ def _pr_url_from_branch(worktree: Path) -> str | None:
         if branch == "HEAD":
             return None
         out = subprocess.run(
-            ["gh", "pr", "list", "--head", branch, "--json", "url", "--jq", ".[0].url"],
+            # --base dev: main 등 다른 브랜치 대상 PR을 성공으로 오인하면 land가 못 찾습니다
+            ["gh", "pr", "list", "--head", branch, "--base", "dev", "--json", "url", "--jq", ".[0].url"],
             check=True,
             capture_output=True,
             text=True,
