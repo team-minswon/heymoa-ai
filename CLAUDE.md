@@ -31,6 +31,7 @@ uv run ruff check .        # 린트   (uv run ruff format . 로 포맷)
 uv run mypy                # 타입   (strict)
 uv run lint-imports --cache-dir .cache/import-linter   # 레이어 의존 방향
 uv run pytest              # 전체   (eval 제외. 돌리려면 uv run pytest -m eval)
+uv run python -m scripts.harness_loop work   # 무인 루프: Todo 큐→PR (land <PR…>는 merge)
 ```
 
 ## 작업 방식
