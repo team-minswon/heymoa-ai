@@ -98,17 +98,21 @@ async def _embed_and_search(settings: Settings) -> _Ranked:
 
 
 @pytest.fixture(scope="session")
-def retrieval(schema: str) -> _Ranked:
+def retrieval(request: pytest.FixtureRequest) -> _Ranked:
     """골든 노트를 한 번 심고 질문을 전부 던집니다.
 
     적재와 검색을 fixture에서 통째로 끝내고 결과만 돌려주는 이유는 **비용**입니다 —
     테스트마다 심으면 임베딩 호출이 배로 듭니다. 세션 스코프 async fixture 대신
     `asyncio.run` 하나를 쓰는 것도 같은 이유입니다. 루프 스코프를 맞출 것이 없습니다.
+
+    **`schema`를 인자로 안 받고 여기서 당겨 씁니다.** 인자로 받으면 pytest가 키 검사보다
+    먼저 컨테이너를 띄우고 마이그레이션을 돌려서, 키도 docker도 없는 환경이 건너뛰는 대신
+    실패합니다. 키가 있을 때만 DB를 세웁니다.
     """
-    settings = Settings(database_url=schema)
-    if not settings.openai_api_key.get_secret_value():
+    if not Settings().openai_api_key.get_secret_value():
         pytest.skip("OPENAI_API_KEY가 없다")
-    return asyncio.run(_embed_and_search(settings))
+    schema: str = request.getfixturevalue("schema")
+    return asyncio.run(_embed_and_search(Settings(database_url=schema)))
 
 
 def test_기준선에서_맞던_질문은_계속_top_1이다(retrieval: _Ranked) -> None:
