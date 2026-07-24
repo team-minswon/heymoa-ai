@@ -65,3 +65,4 @@ codex 리뷰 지적을 누적합니다. **append만 하고 규칙화하지 않�
 | 2026-07-25 | APP-167 | 27 | harness/v002-2026-07-23/skills/working-an-issue/codex-review-prompt.md | P2 | 문서 정합 | 리뷰 진입 프롬프트만 심각도 P1/P2로 남아 P3 라벨을 요구 못 함 |
 | 2026-07-25 | APP-167 | 27 | harness/v002-2026-07-23/skills/working-an-issue/codex-review-protocol.md | P2 | 문서 정합 | 결과 줄 조건을 두 문서가 각자 정의해 P3 전용 회차가 게이트에 막힘 (같은 종류 3회째, 설계로 해결) |
 | 2026-07-25 | APP-167 | 27 | harness/v002-2026-07-23/skills/harness-work/SKILL.md | P3 | 문서 정합 | merge 판정 절차가 결과 줄 조건을 재서술해 단일 소유가 덜 됨 (후속) |
+| 2026-07-25 | APP-139 | 31 | harness/v002-2026-07-23/skills/committing/SKILL.md | P2 | 문서 정합 | 같은 skill 안에서 허용 규칙과 중단 조건이 반대 |
