@@ -66,10 +66,12 @@ def _grounded_turns(case: ChatCase, runs: list[_TurnRun]) -> Iterator[tuple[Turn
     됩니다 — 목록을 묻고 제목으로 답하는 턴이라 제목 코퍼스가 정확히 그 답의 근거입니다.
 
     **빈 캡처는 건너뛰지 않고 실패시킵니다.** 채점 대상 턴인데 코퍼스가 비었다면 주입이나
-    캡처 배선이 깨진 것이고, 건너뛰면 채점 0건으로 초록불이 됩니다. 케이스 전체에서 채점한
-    턴이 하나도 없는 경우도 같은 이유로 실패입니다(3회차 P1).
+    캡처 배선이 깨진 것이고, 건너뛰면 채점 0건으로 초록불이 됩니다(3회차 P1).
+
+    반대로 **케이스 전체가 채점 0건인 것은 정상일 수 있습니다.** 거절만 검증하는 케이스는
+    모든 턴이 `signals_unknown`이라 채점 대상이 하나도 없습니다. 그래서 케이스 수준으로
+    최소 1턴을 강제하지 않습니다(7회차 P1).
     """
-    scored = 0
     for turn, run in zip(case.turns, runs, strict=True):
         if turn.signals_unknown or not turn.must_mention:
             continue
@@ -79,9 +81,7 @@ def _grounded_turns(case: ChatCase, runs: list[_TurnRun]) -> Iterator[tuple[Turn
             f"'{turn.user}' 턴의 근거 캡처가 비었습니다. "
             "컨텍스트 주입이나 캡처 배선이 깨졌을 수 있습니다"
         )
-        scored += 1
         yield turn, run
-    assert scored, f"{case.name}: 채점한 턴이 하나도 없습니다. 케이스나 캡처 배선을 확인하세요"
 
 
 @pytest.mark.parametrize("case", CHAT_CASES, ids=CHAT_IDS)
