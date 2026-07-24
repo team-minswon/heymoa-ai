@@ -22,3 +22,7 @@ codex 리뷰 지적을 누적합니다. **append만 하고 규칙화하지 않�
 | 2026-07-24 | APP-151 | - | scripts/harness_loop/__main__.py | P1 | 요구사항 누락 | 계획에 명시된 ANTHROPIC_API_KEY 제거가 구현에서 빠짐 |
 | 2026-07-24 | APP-151 | - | scripts/harness_loop/__main__.py | P2 | 예외 격리 누락 | Todo 복귀 실패가 ④댓글까지 막음 |
 | 2026-07-24 | APP-151 | - | scripts/harness_loop/__main__.py | P2 | 실패 은폐 | 큐 조회 실패 run이 종료 코드 0으로 성공 처리 |
+| 2026-07-24 | APP-151 | - | scripts/harness_loop/land.py | P1 | 순서 결함 | 이슈 식별 실패 PR이 merge만 되고 후속이 조용히 생략 |
+| 2026-07-24 | APP-151 | - | scripts/harness_loop/land.py | P2 | 규약 미이행 | 완료 댓글이 ⑤ 최소 형식(된 것·안 된 것·달라진 것)을 안 갖춤 |
+| 2026-07-24 | APP-151 | - | scripts/harness_loop/land.py | P2 | 예외 격리 누락 | set_state 실패가 완료 댓글까지 막음 |
+| 2026-07-24 | APP-151 | - | scripts/harness_loop/land.py | P2 | 예외 격리 누락 | worktree 정리 하나의 실패가 나머지 정리를 중단 |
