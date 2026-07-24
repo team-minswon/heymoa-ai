@@ -48,3 +48,4 @@ codex 리뷰 지적을 누적합니다. **append만 하고 규칙화하지 않�
 | 2026-07-24 | APP-163 | 24 | harness/v002-2026-07-23/skills/harness-work/SKILL.md | P2 | 문서 정합 | 하네스 PR 처리가 land의 명시 승인 경로와 모순 |
 | 2026-07-24 | APP-163 | 24 | harness/v002-2026-07-23/skills/harness-work/SKILL.md | P2 | 검증 누락 | PR 브랜치와 선택 이슈 일치 확인 없이 Done 처리 |
 | 2026-07-24 | APP-163 | 24 | scripts/harness_loop/land.py | P1 | 게이트 우회 | 드라이버 자기 코드 변경 PR이 무인 merge 대상 |
+| 2026-07-24 | APP-163 | 24 | harness/v002-2026-07-23/skills/working-an-issue/codex-review-protocol.md | P1 | 게이트 우회 | 증분 회차 0건에서 전체 확인 없이 병합 허용 |
