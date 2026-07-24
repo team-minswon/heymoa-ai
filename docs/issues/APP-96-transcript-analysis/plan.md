@@ -11,7 +11,7 @@
 ## Global Constraints
 
 - `domain/`·`application/`은 `fastapi`·`langgraph`·`langchain_core`·`sqlalchemy`·`httpx`·`psycopg`를 import하지 않는다. `uv run lint-imports`가 잡는다
-- 계약 원본은 `git -C ../docs show origin/main:contracts/heymoa-ai.openapi.yml`. 워킹 트리를 읽지 않는다
+- 계약 원본은 `git -C ../docs show origin/main:contracts/openapi3-ai.yml`. 워킹 트리를 읽지 않는다
 - `analysisId`·`noteId`는 **13자 TSID 문자열**이다. UUID가 아니다
 - callback의 `overview`/`actionItems`/`insights`는 **markdown 문자열**이다. 없으면 빈 문자열. structured output을 쓰지 않는다
 - 계약에 없는 필드를 요청·응답에 넣지 않는다. 요청 스키마는 `extra="forbid"`
@@ -929,7 +929,7 @@ Expected: FAIL — 404 (라우터가 없다)
 ```python
 """server → 우리 요청의 wire 포맷.
 
-계약: contracts/heymoa-ai.openapi.yml의 CreateAnalysisRequest.
+계약: contracts/openapi3-ai.yml의 CreateAnalysisRequest.
 analysisId·noteId는 13자 TSID 문자열이다 — UUID가 아니다.
 """
 

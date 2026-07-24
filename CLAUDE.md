@@ -15,7 +15,7 @@ FastAPI + LangGraph, **내부 전용**. 브라우저는 절대 여기 직접 닿
 2. **API 공통 스펙의 원본은 `../docs`의 `origin/main`이다.** 여기로 복사하지 않는다.
    **워킹 트리를 그냥 읽지 마라.** 그 리포는 남의 작업 브랜치에 체크아웃돼 있을 수 있다.
    실제로 그것 때문에 낡은 스키마로 설계를 한 번 썼다.
-   `git -C ../docs show origin/main:contracts/heymoa-ai.openapi.yml`
+   `git -C ../docs show origin/main:contracts/openapi3-ai.yml`
 3. **`toolCredentials`는 LangGraph `context=`(runtime context)로만 흐른다.** state는 물론
    **`configurable`에 문자열로 넣어도 checkpoint metadata에 영속화된다.**
    `get_checkpoint_metadata`가 스칼라를 전부 복사하기 때문이다. 로그에는 마스킹된 형태만 남는다

@@ -4,7 +4,7 @@
 검증 실패는 계약이 요구하는 400 + `ErrorResponse` 대신 FastAPI 기본 422 + `{"detail":[...]}`로 나간다.
 같은 공백을 agent-chat(APP-76)이 그대로 반복하기 전에 닫는다.
 
-계약 원본: `git -C ../docs show origin/main:contracts/heymoa-ai.openapi.yml`
+계약 원본: `git -C ../docs show origin/main:contracts/openapi3-ai.yml`
 
 ## 지금 어긋나 있는 것
 
