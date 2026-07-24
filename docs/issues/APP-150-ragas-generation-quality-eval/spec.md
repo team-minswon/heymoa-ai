@@ -64,7 +64,7 @@ flowchart LR
 |---|---|---|---|
 | 1 | **legacy `ragas.metrics` API** (`Faithfulness`·`ResponseRelevancy` + `LangchainLLMWrapper`) | 이슈가 요구한 "judge는 build_chat_model 재사용"을 그대로 만족한다. collections API는 `llm_factory(client=AsyncOpenAI())`라 우리 builder를 못 쓰고 base_url·provider 처리를 중복 구현해야 한다 | ragas가 v1.0으로 올라 `ragas.metrics.*`가 제거될 때. 그때 collections + `AsyncOpenAI(settings)` + `llm_factory`/`embedding_factory`로 이관. 코드가 eval 파일 하나라 이관 비용이 작다 |
 | 2 | dep는 `[dependency-groups] dev`에 `ragas`·`langchain-community==0.4.0` | eval 전용이라 런타임에 안 실린다. community 0.4.0은 ragas가 로드 때 import하는 `chat_models.vertexai`를 갖고 있고, 우리 핀(langchain-core 1.5.0·langchain-openai 1.4.0)과 공존한다. **검증함**: legacy import가 이 조합에서 성공(DeprecationWarning만) | community가 vertexai를 다시 옮기거나 ragas가 langchain-community 의존을 뗄 때 핀 제거 |
-| 3 | retrieved_contexts = note profile은 `note.transcript`, workspace는 `search_hits` 본문 | 그게 모델이 받은 실제 근거다. RAG faithfulness의 정의(retrieved corpus)와 맞는다. 데이터 스키마를 안 바꾼다 | 케이스가 여러 노트를 걸쳐 근거를 합쳐야 하면 `note_bodies`까지 합침 |
+| 3 | retrieved_contexts = note profile은 `note.transcript`, workspace는 주입 제목(`workspace_notes`) + 검색 hit(`search_hits`) + 노트 본문(`note_bodies` 전사) | 그게 모델이 받은 실제 근거다(제목은 NoteIndex 주입, 본문은 `notes.read`). RAG faithfulness의 정의(retrieved corpus)와 맞는다. 데이터 스키마를 안 바꾼다 | 근거가 이 세 출처 밖으로 넓어지면 그 출처를 코퍼스에 추가 |
 | 4 | 임계값은 테스트 모듈 상수. `FAITHFULNESS_FLOOR=0.7`·`RELEVANCY_FLOOR=0.7` (잠정) | 키가 없어 캘리브레이션을 못 한다. 0.7은 ragas 기본 권장 근방의 보수적 시작값 | 키 있는 환경에서 골든셋 점수 분포를 보고 '근거대로 답한' 최저 케이스 **아래로** 내린다. 회귀가 지나가면 하한이 아니라 프롬프트를 고친다(eval.md 규칙) |
 | 5 | **기존 substring 검사는 하나도 안 지운다** | 대조 결과 faithfulness가 대체하는 중복 검사가 실제로 없었다(아래) | 캘리브레이션 후 grounded 턴에서 `must_not_mention`이 faithfulness와 겹치는 게 확인되면 그때 그 항목만 후속 이슈로 정리 |
 

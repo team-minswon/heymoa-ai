@@ -54,10 +54,21 @@ def relevancy(gen_settings: Settings) -> ResponseRelevancy:
 
 
 def _contexts(case: ChatCase) -> list[str]:
-    """답이 근거해야 할 코퍼스입니다. note는 전사 줄, workspace는 검색 hit 본문입니다."""
+    """답이 근거해야 할 코퍼스입니다. 모델이 실제로 받는 근거를 그대로 모읍니다.
+
+    note profile은 주입된 전사 줄입니다. workspace profile은 세 근거가 합쳐집니다 —
+    NoteIndex로 주입되는 노트 제목(`workspace_notes`), `transcripts.search`가 낸 검색 hit
+    본문(`search_hits`), 모델이 `notes.read`로 받는 노트 본문(`note_bodies`). 회의 제목을
+    묻는 답은 검색 hit이 아니라 주입된 제목에만 있어서, 제목을 빼면 올바른 답이 근거 없는
+    claim으로 오판됩니다.
+    """
     if case.profile == "note" and case.note:
         return [str(line) for line in case.note.get("transcript", [])]
-    return [str(hit["text"]) for hit in case.search_hits]
+    contexts = [str(note["title"]) for note in case.workspace_notes if note.get("title")]
+    contexts += [str(hit["text"]) for hit in case.search_hits]
+    for body in case.note_bodies.values():
+        contexts += [str(line) for line in body.get("transcript", [])]
+    return contexts
 
 
 def _grounded_turns(
