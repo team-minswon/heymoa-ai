@@ -15,7 +15,7 @@ from .linear import Issue
 
 log = logging.getLogger(__name__)
 
-_PR_RE = re.compile(r"PR:\s*(https://github\.com/\S+)")
+_PR_RE = re.compile(r"^PR:\s*(https://github\.com/\S+)$")
 
 _PROMPT = """무인 워커 세션입니다. Linear 이슈 {identifier}({title})를 처리해 주세요.
 
@@ -61,9 +61,13 @@ def build_prompt(issue: Issue, repo_root: Path) -> str:
 
 
 def extract_pr_url(text: str | None) -> str | None:
+    """마지막 줄만 봅니다 — 본문 중간의 `PR: <url>`을 집으면 다른 PR을 성공 처리할 수 있습니다."""
     if not text:
         return None
-    m = _PR_RE.search(text)
+    lines = [line.strip() for line in text.splitlines() if line.strip()]
+    if not lines:
+        return None
+    m = _PR_RE.match(lines[-1])
     return m.group(1) if m else None
 
 
@@ -97,7 +101,10 @@ def _pr_url_from_branch(worktree: Path) -> str | None:
             return None
         out = subprocess.run(
             ["gh", "pr", "list", "--head", branch, "--json", "url", "--jq", ".[0].url"],
-            check=True, capture_output=True, text=True, cwd=worktree,
+            check=True,
+            capture_output=True,
+            text=True,
+            cwd=worktree,
         ).stdout.strip()
         return out or None
     except subprocess.CalledProcessError:
@@ -105,7 +112,10 @@ def _pr_url_from_branch(worktree: Path) -> str | None:
 
 
 async def run_issue(issue: Issue, repo_root: Path, timeout_s: int) -> RunResult:
-    wt = add_worktree(repo_root, issue.identifier)
+    try:
+        wt = add_worktree(repo_root, issue.identifier)
+    except (subprocess.CalledProcessError, RuntimeError) as exc:
+        return RunResult(issue, False, None, f"worktree 생성 실패: {exc}")
     log.info("%s: worktree %s, 세션 시작", issue.identifier, wt)
     last: ResultMessage | None = None
     try:
@@ -126,11 +136,19 @@ async def run_issue(issue: Issue, repo_root: Path, timeout_s: int) -> RunResult:
         return RunResult(issue, False, None, f"세션 예외: {exc!r} — worktree 보존: {wt}")
 
     if last is None or last.is_error:
-        detail = f"세션 에러({last.subtype if last else '결과 없음'}): {last.errors if last else ''}"
+        detail = (
+            f"세션 에러({last.subtype if last else '결과 없음'}): {last.errors if last else ''}"
+        )
         return RunResult(issue, False, None, f"{detail} — worktree 보존: {wt}")
 
     pr_url = extract_pr_url(last.result) or _pr_url_from_branch(wt)
     if pr_url is None:
         return RunResult(issue, False, None, f"PR을 찾지 못했습니다 — worktree 보존: {wt}")
-    remove_worktree(repo_root, wt)
-    return RunResult(issue, True, pr_url, f"{last.num_turns} turns, ${last.total_cost_usd}")
+
+    detail = f"{last.num_turns} turns, ${last.total_cost_usd}"
+    try:
+        remove_worktree(repo_root, wt)
+    except (subprocess.CalledProcessError, RuntimeError) as exc:
+        log.warning("%s: worktree 정리 실패 — 보존: %s (%r)", issue.identifier, wt, exc)
+        detail = f"{detail}, worktree 정리 실패 — 보존: {wt}"
+    return RunResult(issue, True, pr_url, detail)
