@@ -33,8 +33,8 @@ flowchart TD
 | 결정 | 근거 | 되돌리려면 |
 |---|---|---|
 | 이슈가 제안한 **upstream 판정(`@{u}`가 origin/dev·origin/main인가)을 채택하지 않는다** | 실측: `git checkout -b fix/app-178/... origin/dev` 하자 git이 `branch.autoSetupMerge` 기본값으로 upstream을 자동 `origin/dev`로 설정했다. 즉 하네스 표준 흐름으로 만든 **모든 작업 브랜치가 origin/dev를 추적**한다. upstream 판정은 규약을 강제해야 할 작업 브랜치 전부를 건너뛴다 — 이슈 "조심할 것"이 경고한 함정 그 자체다 | (해당 없음. 이 판정을 되살리지 않는다) |
-| 대신 **이름 글롭 `*/main · */dev`** 로 skip | 실측된 문제 사례(`LeeSwallow/dev`)를 정확히 덮고 작업 브랜치는 남긴다. hook은 "빨리 알려주는 장치"이고 강제는 CI 몫이므로 글롭의 느슨함은 허용 범위 | slug가 문자 그대로 `dev`/`main`인 작업 브랜치(`feat/app-1/dev`)를 검사하려면 글롭을 정밀 정규식으로 교체 |
-| slug가 `dev`/`main`인 병리적 예외는 **무시** | `feat/app-1/dev` 같은 이름이 실제로 생길 이유가 없고, 생겨도 CI가 잡는다. 이 예외를 막으려 정규식을 복잡하게 하면 hook이 읽히지 않는다 | 위와 동일 |
+| 대신 **이름 글롭 `*/main · */dev`** 로 skip | 실측된 문제 사례(`LeeSwallow/dev`)를 정확히 덮고 작업 브랜치는 남긴다. hook은 "빨리 알려주는 장치"이고 강제는 CI 몫이므로 글롭의 느슨함은 허용 범위 | 글롭을 정밀 정규식으로 교체 |
+| skip을 **한 세그먼트 접두로 제한** (`*/*/*` 빈 arm을 skip 앞에 둠) | 리뷰 회차 1 P2. `case`의 `*`는 `/`도 매칭해 `feature/app-1/dev` 같은 규약 밖 3세그먼트 브랜치까지 skip됐다. 통합 브랜치는 `<이름>/dev` 한 세그먼트 접두뿐이다 | `*/*/*` arm 제거 — 단 세그먼트 셋 이상인 통합 브랜치가 실재해야 함 |
 | pre-commit skip 로직에 **통합 테스트를 추가**한다 | 지금 이 skip 로직은 테스트가 0이다. 임시 저장소에 `.githooks`+`scripts`를 복사해 `core.hooksPath`를 걸고 실제 커밋을 시도하는 테스트로 ①의 회귀와 과도한 넓힘을 동시에 잡는다 | 테스트가 flaky하면 skip 사유를 기록하고 제거 |
 
 ## 범위 밖

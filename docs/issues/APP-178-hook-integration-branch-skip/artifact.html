@@ -106,17 +106,17 @@ README가 이 사실을 말하지 않고 있었습니다.
 <h2>무엇이 바뀌었나</h2>
 <p><code>.githooks/pre-commit</code>의 skip 목록을 통합 브랜치 계열로 넓혔습니다. 딱 한 줄입니다.</p>
 
-<pre><code><span class="diff-del">-    main | dev) exit 0 ;;</span><span class="diff-add">+    main | dev | */main | */dev) exit 0 ;;</span></code></pre>
+<pre><code><span class="diff-del">-    main | dev) exit 0 ;;</span><span class="diff-add">+    */*/*) ;;  # 세그먼트 셋 이상은 작업 브랜치 — 아래 규약 검사로</span><span class="diff-add">+    main | dev | */main | */dev) exit 0 ;;</span></code></pre>
 
 <div class="flow">
   <div class="lane">
-    <div class="node ok"><b>main · dev · &lt;이름&gt;/dev · &lt;이름&gt;/main</b><small>통합 브랜치 계열 → 검사 없이 통과</small></div>
+    <div class="node ok"><b>main · dev · &lt;이름&gt;/dev · &lt;이름&gt;/main</b><small>통합 브랜치 계열 (한 세그먼트 접두만) → 검사 없이 통과</small></div>
   </div>
   <div class="lane">
     <div class="node"><b>&lt;type&gt;/app-N/&lt;slug&gt;</b><small>작업 브랜치 → 규약 검사 (변화 없음)</small></div>
   </div>
   <div class="lane">
-    <div class="node bad"><b>그 밖의 이름</b><small>규약 위반 → 여전히 차단 (변화 없음)</small></div>
+    <div class="node bad"><b>그 밖의 이름 (세그먼트 셋 이상 포함)</b><small>규약 위반 → 여전히 차단</small></div>
   </div>
 </div>
 
@@ -139,6 +139,7 @@ README가 이 사실을 말하지 않고 있었습니다.
 <table>
   <tr><th>결정</th><th>근거</th></tr>
   <tr><td>이름 글롭 <code>*/main · */dev</code>로 skip</td><td>실측 사례(<code>LeeSwallow/dev</code>)를 정확히 덮고 작업 브랜치는 계속 검사됨</td></tr>
+  <tr><td>skip을 한 세그먼트 접두로 제한 (리뷰 회차 1 P2)</td><td><code>case</code>의 <code>*</code>는 <code>/</code>도 매칭해 <code>feature/app-1/dev</code> 같은 3세그먼트 브랜치까지 skip됐음. <code>*/*/*</code> 빈 arm으로 제외</td></tr>
   <tr><td>upstream 판정 배제</td><td>모든 작업 브랜치가 origin/dev를 추적해 hook이 무의미해짐 (실측)</td></tr>
   <tr><td>hooksPath는 코드가 아니라 README로 막음</td><td>워커 코드에 hooksPath를 켜는 자리가 없음 (수동 세션 동작이었음)</td></tr>
   <tr><td>임시 저장소 통합 테스트 2개 추가</td><td>skip 로직이 무커버리지였음. 회귀(차단)와 과도한 넓힘(작업 브랜치 누수)을 한 쌍으로 잡음</td></tr>
@@ -149,7 +150,7 @@ README가 이 사실을 말하지 않고 있었습니다.
 <table>
   <tr><th>확인</th><th>결과</th></tr>
   <tr><td><code>LeeSwallow/dev</code>·<code>someone/main</code>에서 커밋</td><td>통과 (신규 테스트, RED→GREEN 확인)</td></tr>
-  <tr><td>규약 밖 작업 브랜치(<code>bogus-branch</code> 등)에서 커밋</td><td>여전히 차단 (신규 테스트)</td></tr>
+  <tr><td>규약 밖 작업 브랜치(<code>bogus-branch</code>·<code>feature/app-1/x</code>·<code>feature/app-1/dev</code>)에서 커밋</td><td>여전히 차단 (신규 테스트)</td></tr>
   <tr><td>ruff · mypy(strict) · lint-imports · pytest×2</td><td>전부 통과 (272 passed, 두 번 연속 동일)</td></tr>
 </table>
 
