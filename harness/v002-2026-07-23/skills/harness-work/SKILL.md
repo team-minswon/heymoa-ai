@@ -18,7 +18,9 @@ Linear 도구(계정 OAuth)로 만지니 `LINEAR_API_KEY`가 필요 없습니다
 
 1. Linear 도구로 label `heymoa-ai` · **status `Todo`만** 조회합니다. Backlog는 절대 집지 않습니다
 2. 우선순위(Urgent 먼저) 다음 오래된 순으로 하나를 고릅니다. 이번 run에서 실패한 이슈는 다시 집지 않습니다
-3. 이슈를 **In Progress**로 옮깁니다. 워커에는 Linear 도구가 없을 수 있어 상태 전이는 여기서 합니다
+3. 이슈를 **In Progress**로 옮기고 **① 착수 댓글**을 답니다. 무엇부터 볼지 3~5줄이면 됩니다.
+   워커는 Linear에 닿지 못하니 이 댓글도 여기서 남겨야 합니다. 안 남기면 이슈만 보는 사람은
+   무슨 일이 벌어지는지 알 수 없습니다(`issue-tracking` rule의 다섯 순간 중 ①)
 
 ## 중 — 드라이버가 워커 세션을 돌립니다
 
@@ -53,6 +55,27 @@ uv run python -m scripts.harness_loop run-one APP-<번호> --title "<이슈 제�
 (PR 링크 + 된 것/안 된 것/설계와 달라진 것. PR 본문에 있으면 인용합니다) → 그 이슈의
 `harness-loop/<이슈>-try-*` worktree 정리 → 원장(`harness/findings-ledger.md`)에
 워커가 append한 행이 있으면 dev에서 chore 커밋·push합니다.
+
+## 중간에 사람이 이어받을 때
+
+무인으로 돌던 것을 사람이 이어받을 수 있습니다. 실패한 worktree를 지우지 않고 남기는
+이유가 이것입니다.
+
+```bash
+ls ../harness-loop/                       # 남아 있는 시도를 봅니다
+cd ../harness-loop/app-<번호>-try-<NN>    # 가장 큰 번호가 마지막 시도입니다
+git log --oneline origin/dev..HEAD        # 어디까지 갔는지 봅니다
+git status --short                        # 커밋 안 한 것이 있는지 봅니다
+```
+
+들어가서 `working-an-issue`를 **이어서** 따릅니다. 처음부터 다시 하지 않습니다.
+브랜치가 이미 있으면 그 브랜치에서 계속하고, detach 상태면 거기서 브랜치를 팝니다.
+
+끝냈으면 이 skill의 "후"로 돌아옵니다. merge 판정은 같습니다.
+
+**반대 방향은 안 됩니다.** 사람이 절반 한 것을 `run-one`에 넘길 수는 없습니다.
+`run-one`은 항상 `origin/dev`에서 worktree를 새로 팝니다. 이어받을 인자가 없습니다.
+필요해지면 그때 `--worktree` 인자를 만듭니다. 아직 필요했던 적이 없습니다.
 
 ## 반복과 종료
 

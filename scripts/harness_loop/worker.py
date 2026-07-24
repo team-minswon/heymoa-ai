@@ -140,6 +140,24 @@ def _pr_url_from_branch(worktree: Path, identifier: str) -> str | None:
         return None
 
 
+def _log_progress(identifier: str, message: object) -> None:
+    """세션이 무엇을 하고 있는지 한 줄씩 로그로 냅니다.
+
+    이게 없으면 최대 1시간 도는 동안 로그에 시작과 끝 두 줄만 남습니다.
+    `tail -f`로 봐도 빈 화면이라 멈춘 것과 일하는 것을 구분할 수 없습니다.
+    """
+    for block in getattr(message, "content", None) or []:
+        text = getattr(block, "text", None)
+        if text:
+            first = text.strip().splitlines()[0] if text.strip() else ""
+            if first:
+                log.info("%s | %s", identifier, first[:160])
+            continue
+        name = getattr(block, "name", None)
+        if name:
+            log.info("%s | 도구 %s", identifier, name)
+
+
 async def run_issue_solo(issue: Issue, repo_root: Path, timeout_s: int) -> RunResult:
     """run-one용 — 워커의 Linear 접근을 금지한 채 실행합니다."""
     return await run_issue(issue, repo_root, timeout_s, linear_in_worker=False)
@@ -164,6 +182,7 @@ async def run_issue(
                     model="claude-fable-5",  # orchestrator는 fable — 모델 정책 (spec 결정 표)
                 ),
             ):
+                _log_progress(issue.identifier, message)
                 if isinstance(message, ResultMessage):
                     last = message
     except TimeoutError:
