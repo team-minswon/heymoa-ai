@@ -11,3 +11,6 @@ codex 리뷰 지적을 누적합니다. **append만 하고 규칙화하지 않�
 | 2026-07-24 | APP-151 | - | scripts/harness_loop/worker.py | P1 | 예외 격리 누락 | worktree 생성 실패가 무인 루프를 종료시킴 |
 | 2026-07-24 | APP-151 | - | scripts/harness_loop/worker.py | P2 | 파싱 규약 불일치 | PR URL을 마지막 줄이 아니라 첫 매치로 추출 |
 | 2026-07-24 | APP-151 | - | scripts/harness_loop/worker.py | P2 | 예외 격리 누락 | worktree 제거 실패가 무인 루프를 종료시킴 |
+| 2026-07-24 | APP-151 | - | scripts/harness_loop/worker.py | P1 | 예외 격리 누락 | OSError가 격리 목록에 빠져 루프 종료 가능 |
+| 2026-07-24 | APP-151 | - | scripts/harness_loop/worker.py | P2 | 예외 격리 누락 | worktree 제거의 OSError 미격리 |
+| 2026-07-24 | APP-151 | - | scripts/harness_loop/worker.py | P2 | 파싱 규약 불일치 | PR URL 정규식이 pull 경로 외 URL도 허용 |
