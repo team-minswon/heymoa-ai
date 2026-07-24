@@ -1,0 +1,188 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>APP-140 · 규약 검사를 로컬 hook으로 앞당김</title>
+<style>
+  :root {
+    --bg: #f7f8fa; --card: #fff; --ink: #1c2024; --muted: #5b6470;
+    --line: #e3e6ea; --accent: #2f6feb; --good: #1a7f4b; --bad: #c23b3b;
+    --code-bg: #f0f2f5;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--bg); color: var(--ink);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    line-height: 1.6; font-size: 15px;
+  }
+  .wrap { max-width: 880px; margin: 0 auto; padding: 32px 20px 64px; }
+  header h1 { font-size: 24px; margin: 0 0 4px; }
+  header .sub { color: var(--muted); font-size: 14px; }
+  .tag { display: inline-block; font-size: 12px; font-weight: 600; color: var(--accent);
+         background: #eaf1fe; border-radius: 999px; padding: 2px 10px; margin-bottom: 10px; }
+  section { background: var(--card); border: 1px solid var(--line); border-radius: 12px;
+            padding: 20px 22px; margin: 18px 0; }
+  section > h2 { font-size: 16px; margin: 0 0 12px; display: flex; align-items: center; gap: 8px; }
+  .n { display: inline-flex; width: 22px; height: 22px; border-radius: 6px; background: var(--accent);
+       color: #fff; font-size: 13px; align-items: center; justify-content: center; flex: 0 0 auto; }
+  p { margin: 8px 0; }
+  code { background: var(--code-bg); padding: 1px 6px; border-radius: 5px; font-size: 13px;
+         font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+  .lead { font-size: 15px; }
+  .flow { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  @media (max-width: 640px) { .flow { grid-template-columns: 1fr; } }
+  .flowcard { border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px; }
+  .flowcard.before { background: #fdf6f4; border-color: #f0d9d3; }
+  .flowcard.after { background: #f2f9f5; border-color: #cfe8da; }
+  .flowcard h3 { margin: 0 0 10px; font-size: 14px; }
+  .flowcard.before h3 { color: var(--bad); }
+  .flowcard.after h3 { color: var(--good); }
+  .steps { list-style: none; margin: 0; padding: 0; }
+  .steps li { position: relative; padding: 4px 0 4px 20px; font-size: 13.5px; }
+  .steps li::before { content: "→"; position: absolute; left: 0; color: var(--muted); }
+  .steps li.hit { font-weight: 600; }
+  .flowcard.before li.hit { color: var(--bad); }
+  .flowcard.after li.hit { color: var(--good); }
+  table { border-collapse: collapse; width: 100%; font-size: 13.5px; }
+  th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { color: var(--muted); font-weight: 600; background: #fafbfc; }
+  .callout { background: #eaf1fe; border: 1px solid #d3e0fb; border-radius: 10px; padding: 12px 16px;
+             font-size: 13.5px; }
+  .warn { background: #fdf6f4; border-color: #f0d9d3; }
+  .warn b { color: var(--bad); }
+  svg { display: block; max-width: 100%; height: auto; margin: 4px auto 0; }
+  .muted { color: var(--muted); font-size: 13px; }
+  .pill { font-size: 12px; padding: 1px 8px; border-radius: 999px; background: var(--code-bg); }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<header>
+  <span class="tag">APP-140 · ci/app-140/local-convention-hook</span>
+  <h1>규약 검사를 로컬 hook으로 앞당김</h1>
+  <div class="sub">브랜치명·커밋 제목 검사를 커밋 직전에 로컬에서 잡습니다. 코드를 안 열어도 이 한 장으로 무엇이 달라졌는지 알 수 있게 정리했습니다.</div>
+</header>
+
+<section>
+  <h2><span class="n">1</span>요지</h2>
+  <p class="lead">브랜치명과 커밋 제목이 조직 표준에 맞는지, 그동안은 push한 뒤 CI에서만 잡았다. 이제 <b>커밋 직전 로컬 git hook</b>이 같은 검사를 먼저 돌린다.</p>
+  <ul>
+    <li>CI의 <code>convention</code> 잡은 <b>강제 게이트로 그대로 유지</b>한다. 로컬 hook은 조기 피드백일 뿐, 통과 없이는 병합되지 않는다.</li>
+    <li>정규식의 원본은 <code>scripts/check-conventions.sh</code> <b>한 곳뿐</b>이다. CI와 hook이 이 스크립트를 공용으로 부르므로 규칙이 두 벌로 갈라지지 않는다.</li>
+  </ul>
+</section>
+
+<section>
+  <h2><span class="n">2</span>전 / 후 흐름</h2>
+  <div class="flow">
+    <div class="flowcard before">
+      <h3>전 — push하고서야 안다</h3>
+      <ul class="steps">
+        <li>커밋 여러 개를 쌓는다</li>
+        <li>push한다</li>
+        <li class="hit">CI convention 잡이 실패한다</li>
+        <li>브랜치를 다시 파거나 rebase로 제목을 고친다</li>
+        <li>다시 push → 재검사</li>
+      </ul>
+      <p class="muted">되돌리는 비용이 커밋 여러 개 쌓인 뒤에야 발생한다.</p>
+    </div>
+    <div class="flowcard after">
+      <h3>후 — 커밋 순간에 안다</h3>
+      <ul class="steps">
+        <li>커밋을 시도한다</li>
+        <li class="hit">hook이 즉시 실패하고 이유를 알려준다</li>
+        <li>제목/브랜치명을 고친다</li>
+        <li>다시 커밋 → 통과</li>
+      </ul>
+      <p class="muted">잘못된 커밋이 애초에 만들어지지 않는다. push·CI 왕복이 사라진다.</p>
+    </div>
+  </div>
+</section>
+
+<section>
+  <h2><span class="n">3</span>구조 — 정규식은 한 곳, 부르는 곳은 넷</h2>
+  <svg viewBox="0 0 720 260" role="img" aria-label="check-conventions.sh를 CI 두 step과 githooks 두 hook이 공용으로 부른다">
+    <defs>
+      <marker id="arw" markerWidth="9" markerHeight="9" refX="7" refY="4" orient="auto">
+        <path d="M0,0 L8,4 L0,8 Z" fill="#8a94a2"/>
+      </marker>
+    </defs>
+    <!-- center script -->
+    <rect x="250" y="100" width="220" height="60" rx="10" fill="#eaf1fe" stroke="#2f6feb"/>
+    <text x="360" y="126" text-anchor="middle" font-size="13" font-weight="600" fill="#1c2024">scripts/check-conventions.sh</text>
+    <text x="360" y="145" text-anchor="middle" font-size="11" fill="#5b6470">정규식 원본 · branch / commits / message</text>
+
+    <!-- left: CI -->
+    <rect x="30" y="30" width="180" height="46" rx="8" fill="#fff" stroke="#e3e6ea"/>
+    <text x="120" y="49" text-anchor="middle" font-size="12" fill="#1c2024">CI · Branch name step</text>
+    <text x="120" y="65" text-anchor="middle" font-size="11" fill="#5b6470">branch</text>
+    <rect x="30" y="184" width="180" height="46" rx="8" fill="#fff" stroke="#e3e6ea"/>
+    <text x="120" y="203" text-anchor="middle" font-size="12" fill="#1c2024">CI · Commit messages step</text>
+    <text x="120" y="219" text-anchor="middle" font-size="11" fill="#5b6470">commits</text>
+
+    <!-- right: hooks -->
+    <rect x="510" y="30" width="180" height="46" rx="8" fill="#fff" stroke="#e3e6ea"/>
+    <text x="600" y="49" text-anchor="middle" font-size="12" fill="#1c2024">.githooks/pre-commit</text>
+    <text x="600" y="65" text-anchor="middle" font-size="11" fill="#5b6470">branch</text>
+    <rect x="510" y="184" width="180" height="46" rx="8" fill="#fff" stroke="#e3e6ea"/>
+    <text x="600" y="203" text-anchor="middle" font-size="12" fill="#1c2024">.githooks/commit-msg</text>
+    <text x="600" y="219" text-anchor="middle" font-size="11" fill="#5b6470">message</text>
+
+    <!-- arrows -->
+    <path d="M210,53 C250,60 250,110 250,120" fill="none" stroke="#8a94a2" marker-end="url(#arw)"/>
+    <path d="M210,207 C250,200 250,150 250,140" fill="none" stroke="#8a94a2" marker-end="url(#arw)"/>
+    <path d="M510,53 C470,60 470,110 470,120" fill="none" stroke="#8a94a2" marker-end="url(#arw)"/>
+    <path d="M510,207 C470,200 470,150 470,140" fill="none" stroke="#8a94a2" marker-end="url(#arw)"/>
+
+    <text x="120" y="18" text-anchor="middle" font-size="11" fill="#c23b3b" font-weight="600">강제 게이트 (원격)</text>
+    <text x="600" y="18" text-anchor="middle" font-size="11" fill="#1a7f4b" font-weight="600">조기 피드백 (로컬)</text>
+  </svg>
+  <p class="muted" style="text-align:center">네 호출부는 서브커맨드만 다를 뿐 같은 정규식을 본다. 규칙을 바꾸려면 스크립트 한 곳만 고친다.</p>
+</section>
+
+<section>
+  <h2><span class="n">4</span>활성화</h2>
+  <p>hook 경로 설정은 <code>.git/config</code>에 쓰는 로컬 값이라 커밋되지 않는다. <b>클론마다 한 번</b> 실행한다.</p>
+  <div class="callout">
+    <code>git config core.hooksPath .githooks</code>
+  </div>
+  <p style="margin-top:12px">급할 때는 <code>git commit --no-verify</code>로 로컬 hook을 건너뛸 수 있다. 우회해도 <b>강제는 CI 몫</b>이라 잘못된 규약은 병합 전에 다시 걸린다.</p>
+</section>
+
+<section>
+  <h2><span class="n">5</span>검사 규칙 요약</h2>
+  <table>
+    <tr><th>무엇</th><th>형식</th><th>예</th></tr>
+    <tr>
+      <td>브랜치명</td>
+      <td><code>&lt;type&gt;/app-&lt;번호&gt;/&lt;영문-slug&gt;</code><br><span class="muted">type: build·chore·ci·docs·feat·fix·perf·refactor·revert·style·test</span></td>
+      <td><code>feat/app-69/fastapi-scaffold</code></td>
+    </tr>
+    <tr>
+      <td>커밋 제목</td>
+      <td><code>&lt;type&gt;(scope 선택): 제목</code></td>
+      <td><code>fix(chat): SSE 종료 이벤트</code></td>
+    </tr>
+  </table>
+  <div style="height:14px"></div>
+  <table>
+    <tr><th>skip / 통과 조건</th><th>이유</th></tr>
+    <tr><td>브랜치 검사: <span class="pill">detached HEAD</span></td><td>하네스 worktree가 detached로 시작한다</td></tr>
+    <tr><td>브랜치 검사: <span class="pill">main</span> <span class="pill">dev</span></td><td>land가 dev에 직접 커밋한다</td></tr>
+    <tr><td>제목 검사: <span class="pill">Merge …</span> <span class="pill">fixup!…</span> <span class="pill">squash!…</span></td><td>git이 자동 생성하거나 rebase가 소비할 제목이다</td></tr>
+  </table>
+</section>
+
+<section>
+  <h2><span class="n">6</span>안 된 것</h2>
+  <div class="callout warn">
+    <p style="margin-top:0"><b>CLAUDE.md 한 줄 추가는 남겨두었다.</b> 명령어 블록에 활성화 안내 한 줄을 넣으려 했으나, 하네스 훅이 워커의 <code>CLAUDE.md</code> 편집을 막는다. 사람 승인이 필요한 파일이라 손대지 않았다.</p>
+    <p style="margin-bottom:0">대신 활성화 방법은 <code>.githooks/README.md</code>로 남기는 것이 대안이다. <span class="muted">(CLAUDE.md 반영은 사람 몫으로 이관)</span></p>
+  </div>
+</section>
+
+</div>
+</body>
+</html>
