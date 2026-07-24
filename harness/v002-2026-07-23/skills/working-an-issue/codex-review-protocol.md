@@ -32,7 +32,7 @@ flowchart TB
 ```
 
 1. PR을 열면 `codex review --base dev`로 브랜치를 리뷰합니다. 리뷰어는
-   [`code-review` skill](../code-review/SKILL.md)을 따르고, 지적마다 심각도(P1/P2)와
+   [`code-review` skill](../code-review/SKILL.md)을 따르고, 지적마다 심각도(P1/P2/P3)와
    위험도(blast/blocking/local/speculative)를 답니다. GitHub 봇은 부르지 않습니다
 2. 이력을 먼저 봅니다. 같은 자리, 같은 종류가 다시 나왔으면 [재귀 끊기](#재귀-끊기)로
    갑니다

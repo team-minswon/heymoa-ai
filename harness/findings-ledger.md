@@ -61,3 +61,4 @@ codex 리뷰 지적을 누적합니다. **append만 하고 규칙화하지 않�
 | 2026-07-25 | APP-167 | 26 | docs/issues/APP-151-self-improving-harness-loop/plan.md | P2 | 문서 정합 | 계획 머리말이 옛 단독 실행 결정을 유지 |
 | 2026-07-25 | APP-167 | 26 | harness/v002-2026-07-23/agents/issue-writer.md | P2 | 도구 부재 | 이슈 생성 수단 없이 이슈 생성 직군을 정의 |
 | 2026-07-25 | APP-167 | 26 | harness/v002-2026-07-23/hooks/ | P2 | 강제 부재 | 편집 금지가 프롬프트 지시뿐이고 hook이 없음 |
+| 2026-07-25 | APP-167 | 26 | harness/v002-2026-07-23/skills/code-review/SKILL.md | P2 | 문서 정합 | P3 원장 기록 규칙이 프로토콜·워커 행 형식(P1/P2)과 불일치 |
