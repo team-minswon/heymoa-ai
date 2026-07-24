@@ -54,3 +54,4 @@ codex 리뷰 지적을 누적합니다. **append만 하고 규칙화하지 않�
 | 2026-07-24 | APP-163 | 24 | scripts/harness_loop/land.py | P1 | 게이트 우회 | .codex/(리뷰어 skill 선택)가 사람 게이트에서 누락 |
 | 2026-07-24 | APP-163 | 24 | harness/v002-2026-07-23/skills/harness-work/SKILL.md | P2 | 문서 정합 | 판정에 필요한 headRefName이 조회 필드에서 누락 |
 | 2026-07-24 | APP-163 | 24 | scripts/harness_loop/land.py | P1 | 게이트 우회 | 병합 게이트가 회차 범위(전체/증분)를 확인하지 않음 |
+| 2026-07-24 | APP-163 | 24 | scripts/harness_loop/worker.py | P1 | 검증 누락 | PR 브랜치가 처리 중인 이슈의 것인지 미확인 |

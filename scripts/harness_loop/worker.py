@@ -104,11 +104,23 @@ def remove_worktree(repo_root: Path, path: Path) -> None:
     _git(repo_root, "worktree", "remove", "--force", str(path))
 
 
-def _pr_url_from_branch(worktree: Path) -> str | None:
-    """세션이 마지막 줄 규약을 어겼을 때의 대비 — 브랜치명으로 PR을 찾습니다."""
+def _pr_url_from_branch(worktree: Path, identifier: str) -> str | None:
+    """PR 성공 판정 — 그 이슈의 브랜치에 dev 대상 PR이 있는지 확인합니다.
+
+    브랜치가 **처리 중인 이슈의 것**인지도 봅니다. 워커가 지시를 어기고 다른 번호로
+    브랜치를 파면 land가 브랜치명에서 그 번호를 뽑아 엉뚱한 이슈를 Done으로 닫습니다.
+    """
     try:
         branch = _git(worktree, "rev-parse", "--abbrev-ref", "HEAD")
         if branch == "HEAD":
+            return None
+        number = identifier.rsplit("-", 1)[-1]
+        if not re.search(rf"\bapp-{number}\b", branch):
+            log.warning(
+                "%s: 브랜치(%s)가 이 이슈의 것이 아니라 PR로 인정하지 않습니다",
+                identifier,
+                branch,
+            )
             return None
         out = subprocess.run(
             # --base dev: main 등 다른 브랜치 대상 PR을 성공으로 오인하면 land가 못 찾습니다
@@ -162,7 +174,7 @@ async def run_issue(
 
     # 성공 판정은 gh 브랜치 조회(사실)로만 합니다. 세션이 보고한 URL은 다른 저장소·브랜치의
     # PR일 수 있어 검증 불가면 실패 detail의 참고 정보로만 남깁니다
-    pr_url = _pr_url_from_branch(wt)
+    pr_url = _pr_url_from_branch(wt, issue.identifier)
     if pr_url is None:
         claimed = extract_pr_url(last.result)
         hint = f" (세션 주장: {claimed} — 검증 불가)" if claimed else ""

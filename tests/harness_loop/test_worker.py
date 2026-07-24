@@ -89,3 +89,10 @@ def test_run_one용_프롬프트는_Linear_접근을_금지한다() -> None:
 
     default = build_prompt(_issue(), Path("/repo"))
     assert "scripts.harness_loop.linear" in default  # 기존 work 경로는 그대로입니다
+
+
+def test_다른_이슈_번호의_브랜치는_PR로_인정하지_않는다(monkeypatch) -> None:  # type: ignore[no-untyped-def]
+    from scripts.harness_loop import worker
+
+    monkeypatch.setattr(worker, "_git", lambda *a, **k: "feat/app-999/other")
+    assert worker._pr_url_from_branch(Path("/wt"), "APP-151") is None
