@@ -1,0 +1,802 @@
+<title>하네스 v003 청사진 — 자기개선 루프</title>
+<style>
+  :root {
+    --bg: #F6F5F1;
+    --surface: #FFFFFF;
+    --ink: #22272B;
+    --muted: #5C6670;
+    --line: #E3E1DA;
+    --accent: #0E7490;
+    --accent-ink: #0B5C73;
+    --accent-soft: rgba(14, 116, 144, 0.09);
+    --human: #B45309;
+    --human-soft: rgba(180, 83, 9, 0.10);
+    --p1: #BE123C;
+    --ok: #15803D;
+    --code-bg: #F0EFEA;
+    --shadow: 0 1px 2px rgba(30, 35, 40, 0.05), 0 4px 16px rgba(30, 35, 40, 0.05);
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #14171B;
+      --surface: #1C2127;
+      --ink: #E6E9EC;
+      --muted: #9AA4AE;
+      --line: #2B323B;
+      --accent: #41BDD6;
+      --accent-ink: #6BD0E4;
+      --accent-soft: rgba(65, 189, 214, 0.10);
+      --human: #D9A24A;
+      --human-soft: rgba(217, 162, 74, 0.12);
+      --p1: #E97490;
+      --ok: #57B77A;
+      --code-bg: #23292F;
+      --shadow: 0 1px 2px rgba(0, 0, 0, 0.3), 0 4px 16px rgba(0, 0, 0, 0.25);
+    }
+  }
+  :root[data-theme="dark"] {
+    --bg: #14171B; --surface: #1C2127; --ink: #E6E9EC; --muted: #9AA4AE;
+    --line: #2B323B; --accent: #41BDD6; --accent-ink: #6BD0E4;
+    --accent-soft: rgba(65, 189, 214, 0.10); --human: #D9A24A;
+    --human-soft: rgba(217, 162, 74, 0.12); --p1: #E97490; --ok: #57B77A;
+    --code-bg: #23292F;
+    --shadow: 0 1px 2px rgba(0, 0, 0, 0.3), 0 4px 16px rgba(0, 0, 0, 0.25);
+  }
+  :root[data-theme="light"] {
+    --bg: #F6F5F1; --surface: #FFFFFF; --ink: #22272B; --muted: #5C6670;
+    --line: #E3E1DA; --accent: #0E7490; --accent-ink: #0B5C73;
+    --accent-soft: rgba(14, 116, 144, 0.09); --human: #B45309;
+    --human-soft: rgba(180, 83, 9, 0.10); --p1: #BE123C; --ok: #15803D;
+    --code-bg: #F0EFEA;
+    --shadow: 0 1px 2px rgba(30, 35, 40, 0.05), 0 4px 16px rgba(30, 35, 40, 0.05);
+  }
+
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--ink);
+    font-family: "Pretendard Variable", Pretendard, -apple-system, BlinkMacSystemFont,
+      "Apple SD Gothic Neo", "Noto Sans KR", "Segoe UI", sans-serif;
+    line-height: 1.65;
+    font-size: 16px;
+    -webkit-font-smoothing: antialiased;
+  }
+  .wrap { max-width: 940px; margin: 0 auto; padding: 48px 24px 96px; }
+
+  .eyebrow {
+    font-size: 12px; font-weight: 700; letter-spacing: 0.14em;
+    text-transform: uppercase; color: var(--accent);
+    display: flex; align-items: center; gap: 10px; margin-bottom: 10px;
+  }
+  .eyebrow::before { content: ""; width: 22px; height: 2px; background: var(--accent); }
+
+  h1 {
+    font-size: clamp(28px, 4.5vw, 40px); font-weight: 800; line-height: 1.25;
+    letter-spacing: -0.02em; margin: 0 0 14px; text-wrap: balance;
+  }
+  .lede { font-size: 17px; color: var(--muted); max-width: 62ch; margin: 0 0 8px; }
+  .lede strong { color: var(--ink); font-weight: 700; }
+
+  section { margin-top: 72px; }
+  h2 {
+    font-size: 23px; font-weight: 800; letter-spacing: -0.01em;
+    margin: 0 0 6px; text-wrap: balance;
+  }
+  .sub { color: var(--muted); margin: 0 0 22px; max-width: 68ch; }
+  .sub code, p code, li code, td code {
+    font-family: ui-monospace, "SF Mono", SFMono-Regular, Menlo, monospace;
+    font-size: 0.86em; background: var(--code-bg);
+    padding: 1px 6px; border-radius: 5px; white-space: nowrap;
+  }
+
+  .card {
+    background: var(--surface); border: 1px solid var(--line);
+    border-radius: 14px; box-shadow: var(--shadow);
+  }
+
+  /* ── 히어로 루프 다이어그램 ─────────────────────────── */
+  .loop-stage { padding: 22px 18px 10px; overflow-x: auto; }
+  .loop-stage svg { display: block; min-width: 720px; width: 100%; height: auto; }
+  .loop-foot {
+    display: flex; flex-wrap: wrap; gap: 16px; align-items: center;
+    padding: 12px 20px 16px; border-top: 1px solid var(--line);
+  }
+  .legend { display: flex; gap: 16px; flex-wrap: wrap; font-size: 13px; color: var(--muted); }
+  .legend span { display: inline-flex; align-items: center; gap: 7px; }
+  .dot { width: 10px; height: 10px; border-radius: 50%; flex: none; }
+  .dot.auto { background: var(--accent); }
+  .dot.human { background: var(--human); }
+  .dot.mem { background: var(--muted); }
+  button.play {
+    margin-left: auto; border: 1px solid var(--line); background: var(--surface);
+    color: var(--ink); font: inherit; font-size: 13px; font-weight: 600;
+    padding: 7px 16px; border-radius: 999px; cursor: pointer;
+  }
+  button.play:hover { border-color: var(--accent); color: var(--accent-ink); }
+  button.play:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+  svg .box { fill: var(--surface); stroke: var(--line); stroke-width: 1.4; rx: 10; }
+  svg .box.hl { stroke: var(--accent); stroke-width: 1.8; }
+  svg .box.humanbox { stroke: var(--human); stroke-dasharray: none; fill: var(--human-soft); }
+  svg .box.membox { stroke-dasharray: 4 4; }
+  svg text { font-family: inherit; fill: var(--ink); }
+  svg .t { font-size: 14px; font-weight: 700; }
+  svg .d { font-size: 11px; fill: var(--muted); font-weight: 500; }
+  svg .flow { stroke: var(--accent); stroke-width: 1.8; fill: none; opacity: 0.55; }
+  svg .flow.dash { stroke: var(--muted); stroke-dasharray: 5 5; opacity: 0.7; }
+  svg .flow.humanflow { stroke: var(--human); }
+  svg .lbl { font-size: 11px; fill: var(--muted); font-weight: 600; }
+  svg .token { fill: var(--accent); }
+  svg .token-halo { fill: var(--accent); opacity: 0.25; }
+  svg .row { fill: var(--accent); opacity: 0.55; }
+
+  /* ── 레이어 스택 ────────────────────────────────────── */
+  .layers { display: grid; gap: 10px; }
+  .layer {
+    display: grid; grid-template-columns: 118px 1fr; gap: 4px 18px;
+    padding: 16px 20px; align-items: baseline;
+  }
+  .layer .lv {
+    font-family: ui-monospace, "SF Mono", Menlo, monospace;
+    font-size: 12px; font-weight: 700; color: var(--accent-ink);
+    letter-spacing: 0.06em;
+  }
+  .layer .name { font-weight: 800; font-size: 15.5px; }
+  .layer .desc { grid-column: 2; color: var(--muted); font-size: 14px; }
+  .layer .desc b { color: var(--ink); font-weight: 600; }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; grid-column: 2; }
+  .chip {
+    font-size: 12px; font-weight: 600; padding: 3px 10px; border-radius: 999px;
+    background: var(--accent-soft); color: var(--accent-ink);
+    border: 1px solid transparent;
+  }
+  .chip.ext { background: transparent; border-color: var(--line); color: var(--muted); }
+  .chip.new { background: var(--human-soft); color: var(--human); }
+
+  /* ── 역할 카드 ─────────────────────────────────────── */
+  .roles { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 12px; }
+  .role { padding: 18px 20px; display: flex; flex-direction: column; gap: 8px; }
+  .role header { display: flex; align-items: center; gap: 10px; }
+  .role .rname { font-weight: 800; font-size: 15.5px; }
+  .role .tag {
+    font-size: 11px; font-weight: 700; padding: 2px 9px; border-radius: 999px;
+    background: var(--accent-soft); color: var(--accent-ink); letter-spacing: 0.03em;
+  }
+  .role .tag.main { background: var(--human-soft); color: var(--human); }
+  .role p { margin: 0; font-size: 13.5px; color: var(--muted); }
+  .role .meta {
+    font-family: ui-monospace, "SF Mono", Menlo, monospace;
+    font-size: 11.5px; color: var(--muted); border-top: 1px dashed var(--line);
+    padding-top: 8px; line-height: 1.8;
+  }
+  .role .meta b { color: var(--accent-ink); font-weight: 600; }
+
+  .decision {
+    margin-top: 14px; padding: 16px 20px;
+    border-left: 3px solid var(--human); background: var(--human-soft);
+    border-radius: 0 12px 12px 0; font-size: 14px;
+  }
+  .decision b { font-weight: 700; }
+  .decision .why { color: var(--muted); display: block; margin-top: 4px; font-size: 13.5px; }
+
+  /* ── 파이프라인 스테퍼 ─────────────────────────────── */
+  .stepper { padding: 22px 20px 18px; }
+  .steps { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 6px; }
+  .step {
+    flex: 1 1 0; min-width: 138px; padding: 13px 14px; border-radius: 11px;
+    border: 1.4px solid var(--line); background: var(--surface);
+    transition: border-color 0.35s, background 0.35s, transform 0.35s;
+  }
+  .step .n {
+    font-family: ui-monospace, "SF Mono", Menlo, monospace;
+    font-size: 11px; font-weight: 700; color: var(--muted);
+  }
+  .step .sname { font-weight: 800; font-size: 14px; margin: 2px 0 3px; }
+  .step .sdesc { font-size: 12px; color: var(--muted); line-height: 1.5; }
+  .step.parallel .sname::after {
+    content: "병렬"; font-size: 10px; font-weight: 700; color: var(--accent-ink);
+    background: var(--accent-soft); border-radius: 999px; padding: 1px 7px;
+    margin-left: 6px; vertical-align: 2px;
+  }
+  .step.loopback .sname::after {
+    content: "반복"; font-size: 10px; font-weight: 700; color: var(--human);
+    background: var(--human-soft); border-radius: 999px; padding: 1px 7px;
+    margin-left: 6px; vertical-align: 2px;
+  }
+  .step.active {
+    border-color: var(--accent); background: var(--accent-soft);
+    transform: translateY(-2px);
+  }
+  .step-caption {
+    margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--line);
+    font-size: 13.5px; color: var(--muted); min-height: 44px;
+  }
+  .step-caption b { color: var(--ink); }
+
+  /* ── 표 ────────────────────────────────────────────── */
+  .tbl-wrap { overflow-x: auto; }
+  table { border-collapse: collapse; width: 100%; font-size: 14px; }
+  th {
+    text-align: left; font-size: 12px; letter-spacing: 0.06em; text-transform: uppercase;
+    color: var(--muted); font-weight: 700; padding: 10px 14px;
+    border-bottom: 2px solid var(--line); white-space: nowrap;
+  }
+  td { padding: 12px 14px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  td:first-child { font-weight: 700; white-space: nowrap; }
+  tr:last-child td { border-bottom: none; }
+  td .src { display: block; font-size: 12px; color: var(--muted); font-weight: 500; }
+
+  /* ── 로드맵 ────────────────────────────────────────── */
+  .phases { display: grid; gap: 0; position: relative; }
+  .phase {
+    display: grid; grid-template-columns: 44px 1fr; gap: 0 16px;
+    position: relative; padding: 0 0 26px;
+  }
+  .phase:last-child { padding-bottom: 0; }
+  .phase::before {
+    content: ""; position: absolute; left: 21px; top: 34px; bottom: -6px;
+    width: 2px; background: var(--line);
+  }
+  .phase:last-child::before { display: none; }
+  .ph-dot {
+    width: 44px; height: 44px; border-radius: 50%; flex: none;
+    background: var(--surface); border: 2px solid var(--accent);
+    display: grid; place-items: center;
+    font-family: ui-monospace, "SF Mono", Menlo, monospace;
+    font-size: 13px; font-weight: 700; color: var(--accent-ink); z-index: 1;
+  }
+  .phase.now .ph-dot { background: var(--accent); color: #fff; }
+  .phase.hold .ph-dot { border-color: var(--line); color: var(--muted); border-style: dashed; }
+  .ph-body { padding-top: 6px; }
+  .ph-title { font-weight: 800; font-size: 16px; }
+  .ph-title .pill {
+    font-size: 11px; font-weight: 700; padding: 2px 9px; border-radius: 999px;
+    margin-left: 8px; vertical-align: 2px;
+  }
+  .phase.now .pill { background: var(--accent-soft); color: var(--accent-ink); }
+  .phase.hold .pill { background: var(--code-bg); color: var(--muted); }
+  .ph-body p { margin: 5px 0 0; font-size: 14px; color: var(--muted); max-width: 66ch; }
+  .ph-body p b { color: var(--ink); font-weight: 600; }
+
+  .qa {
+    display: grid; gap: 12px; margin-top: 18px;
+  }
+  .q {
+    padding: 16px 20px; border-left: 3px solid var(--accent);
+    border-radius: 0 12px 12px 0; background: var(--accent-soft); font-size: 14px;
+  }
+  .q b { display: block; margin-bottom: 3px; }
+  .q span { color: var(--muted); font-size: 13.5px; }
+
+  footer {
+    margin-top: 80px; padding-top: 20px; border-top: 1px solid var(--line);
+    font-size: 12.5px; color: var(--muted);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .step { transition: none; }
+  }
+</style>
+
+<div class="wrap">
+
+  <header>
+    <div class="eyebrow">heymoa-agent harness v003 blueprint</div>
+    <h1>이슈 큐를 스스로 소진하고,<br>실수를 원장에 남기는 하네스</h1>
+    <p class="lede">
+      <strong>ralph의 바깥 루프</strong> × <strong>mattpocock의 단계 규율</strong> ×
+      <strong>autoresearch의 결정론 게이트</strong>를 이 레포의 하네스 버전 체계 위에 얹습니다.
+      반복마다 세션을 새로 할당해 컨텍스트를 격리하고, orchestrator가 이슈마다
+      <strong>전문 직군 에이전트를 선발</strong>해 위임하며, PR 생산(work)과
+      merge(land)는 <strong>각각 무인으로 도는 별개 flow</strong>입니다. 사람은
+      하네스 편집 게이트 하나만 지킵니다.
+    </p>
+  </header>
+
+  <!-- ═══════════ 1. 바깥 루프 ═══════════ -->
+  <section>
+    <div class="eyebrow">outer loop</div>
+    <h2>바깥 루프 — 이슈 하나가 도는 길</h2>
+    <p class="sub">
+      파란 점이 <b>이슈 하나</b>입니다. Linear Todo 큐에서 나와 새 worktree·새 세션을 배정받고,
+      PR이 되어 사람의 <code>land</code>를 기다립니다. 도는 동안 codex 리뷰 지적은
+      findings 원장에 쌓입니다 — 이게 자기개선의 원료입니다.
+    </p>
+    <div class="card">
+      <div class="loop-stage">
+        <svg id="loopSvg" viewBox="0 0 940 330" role="img"
+             aria-label="바깥 루프: Linear Todo 큐에서 이슈를 꺼내 worktree와 새 세션을 배정하고, PR을 만들고, 사람이 land 명령으로 merge하면 Done이 되어 다음 이슈로 반복. 세션이 남긴 codex findings는 원장에 누적되고, 같은 클래스가 3회 재발하면 정원사 이슈를 사람 승인 게이트와 함께 연다.">
+
+          <!-- 흐름 경로 (본선) -->
+          <path class="flow" d="M 96 96 H 850 C 906 96 906 30 850 30 H 96 C 40 30 40 96 96 96" />
+          <!-- 원장 방향 -->
+          <path class="flow dash" d="M 468 128 V 176" />
+          <!-- 정원사 방향 -->
+          <path class="flow dash" d="M 352 218 H 232" />
+          <path class="flow dash humanflow" d="M 156 190 C 156 150 90 160 78 100" />
+
+          <!-- 화살촉 -->
+          <polygon points="468,180 463,171 473,171" style="fill: var(--muted); opacity: 0.7;" />
+          <polygon points="228,218 237,213 237,223" style="fill: var(--muted); opacity: 0.7;" />
+          <polygon points="80,104 72,98 82,92" style="fill: var(--human); opacity: 0.8;" />
+
+          <!-- 스테이션 -->
+          <g>
+            <rect class="box" x="36" y="64" width="120" height="64" rx="10" />
+            <text class="t" x="96" y="91" text-anchor="middle">Linear 큐</text>
+            <text class="d" x="96" y="109" text-anchor="middle">Todo만 · Backlog 금지</text>
+          </g>
+          <g>
+            <rect class="box" x="196" y="64" width="130" height="64" rx="10" />
+            <text class="t" x="261" y="91" text-anchor="middle">worktree</text>
+            <text class="d" x="261" y="109" text-anchor="middle">이슈마다 새로 파고 정리</text>
+          </g>
+          <g>
+            <rect class="box hl" x="366" y="58" width="204" height="76" rx="10" />
+            <text class="t" x="468" y="84" text-anchor="middle">새 세션 — 안쪽 파이프라인</text>
+            <text class="d" x="468" y="102" text-anchor="middle">orchestrator가 전문가 선발</text>
+            <text class="d" x="468" y="117" text-anchor="middle">설계 → 구현 → 게이트 → 리뷰</text>
+          </g>
+          <g>
+            <rect class="box" x="610" y="64" width="96" height="64" rx="10" />
+            <text class="t" x="658" y="91" text-anchor="middle">PR</text>
+            <text class="d" x="658" y="109" text-anchor="middle">P1·P2 0건까지</text>
+          </g>
+          <g>
+            <rect class="box hl" x="746" y="64" width="150" height="64" rx="10" />
+            <text class="t" x="821" y="91" text-anchor="middle">land — merge flow</text>
+            <text class="d" x="821" y="109" text-anchor="middle">리뷰 통과 PR 자동 · 하네스만 🔒</text>
+          </g>
+          <text class="lbl" x="470" y="20" text-anchor="middle">다음 Todo로 — 큐가 비면 종료</text>
+
+          <!-- 기억 계층 -->
+          <g>
+            <rect class="box membox" x="356" y="180" width="224" height="76" rx="10" />
+            <text class="t" x="468" y="204" text-anchor="middle">findings 원장</text>
+            <text class="d" x="468" y="221" text-anchor="middle">append만 · 규칙화 안 함</text>
+            <!-- 쌓이는 행 -->
+            <g id="ledgerRows">
+              <rect class="row" x="380" y="234" width="30" height="6" rx="2" />
+              <rect class="row" x="416" y="234" width="30" height="6" rx="2" />
+              <rect class="row" x="452" y="234" width="30" height="6" rx="2" />
+              <rect class="row" x="488" y="234" width="30" height="6" rx="2" />
+              <rect class="row" x="524" y="234" width="30" height="6" rx="2" />
+            </g>
+          </g>
+          <g>
+            <rect class="box membox" x="76" y="186" width="152" height="64" rx="10" />
+            <text class="t" x="152" y="210" text-anchor="middle">전문가 증원 🔒</text>
+            <text class="d" x="152" y="228" text-anchor="middle">재발 단계에 새 agent · 사람 승인</text>
+          </g>
+          <text class="lbl" x="292" y="210" text-anchor="middle">같은 클래스</text>
+          <text class="lbl" x="292" y="224" text-anchor="middle">3회 재발 시</text>
+
+          <!-- 도는 토큰 -->
+          <circle class="token-halo" r="11">
+            <animateMotion dur="14s" repeatCount="indefinite"
+              path="M 96 96 H 850 C 906 96 906 30 850 30 H 96 C 40 30 40 96 96 96" />
+          </circle>
+          <circle class="token" r="6">
+            <animateMotion dur="14s" repeatCount="indefinite"
+              path="M 96 96 H 850 C 906 96 906 30 850 30 H 96 C 40 30 40 96 96 96" />
+          </circle>
+          <!-- 원장으로 떨어지는 finding -->
+          <rect class="row" x="-5" y="-3" width="10" height="6" rx="2">
+            <animateMotion dur="14s" repeatCount="indefinite"
+              keyPoints="0;0;1;1" keyTimes="0;0.42;0.55;1" calcMode="linear"
+              path="M 468 130 V 172" />
+            <animate attributeName="opacity" dur="14s" repeatCount="indefinite"
+              values="0;0;1;1;0;0" keyTimes="0;0.42;0.45;0.53;0.56;1" />
+          </rect>
+        </svg>
+      </div>
+      <div class="loop-foot">
+        <div class="legend">
+          <span><span class="dot auto"></span>무인 — 드라이버가 진행</span>
+          <span><span class="dot human"></span>🔒 사람 게이트: 하네스 편집 PR만</span>
+          <span><span class="dot mem"></span>점선 상자 — 세션 밖에 남는 기억</span>
+        </div>
+        <button class="play" id="loopToggle" type="button">⏸ 일시정지</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- ═══════════ 2. 4계층 ═══════════ -->
+  <section>
+    <div class="eyebrow">structure</div>
+    <h2>하네스 4계층 — 무엇이 어디에 사나</h2>
+    <p class="sub">
+      아래 두 층은 이미 있고(외부 팩·레포 규약), 위 두 층이 이번에 새로 생깁니다.
+      원본은 전부 <code>harness/v003-&lt;날짜&gt;/</code>에 두고 <code>.claude/</code>는
+      심링크 포인터만 갖는 기존 버전 체계를 그대로 따릅니다.
+    </p>
+    <div class="layers">
+      <div class="layer card">
+        <span class="lv">L3 · 신설</span>
+        <span class="name">workflow 드라이버 — 바깥 루프</span>
+        <span class="desc"><b><code>scripts/harness_loop</code></b> (Claude Agent SDK).
+          <code>work</code>는 큐→PR을 무인 반복, <code>land</code>는 리뷰 통과 PR을 자동
+          merge·Done(하네스 편집 PR만 사람 확인). 시도마다 <code>query()</code> 새 세션 + git worktree.</span>
+        <span class="chips"><span class="chip new">APP-151에서 구현</span><span class="chip">ralph 차용</span></span>
+      </div>
+      <div class="layer card">
+        <span class="lv">L2 · 신설</span>
+        <span class="name">전문가 길드 agents — 안쪽 파이프라인</span>
+        <span class="desc"><b><code>.claude/agents/*.md</code></b> 커스텀 subagent 7장:
+          상비군(planner · implementer · evaluator · reviewer) + 도메인 전문가
+          (qa · langgraph · llmops). orchestrator는 별도 agent가 아니라
+          <b>메인 세션 그 자체</b>가 맡고, 이슈마다 필요한 전문가를 선발합니다.</span>
+        <span class="chips"><span class="chip new">v003 컷 기준</span><span class="chip">autoresearch 차용</span></span>
+      </div>
+      <div class="layer card">
+        <span class="lv">L1 · 유지</span>
+        <span class="name">레포 rules · skills — 도메인 규약</span>
+        <span class="desc">v002의 rules 5(경로·이슈·시각화·무인 규칙)와 skills 5
+          (<code>working-an-issue</code>·<code>committing</code> 등). 이 레포에서만 통하는
+          지식이라 직접 소유하고, 실제로 밟은 지뢰만 적습니다.</span>
+        <span class="chips"><span class="chip">v002 그대로</span></span>
+      </div>
+      <div class="layer card">
+        <span class="lv">L0 · 확장</span>
+        <span class="name">외부 skill 팩 — marketplace 플러그인</span>
+        <span class="desc">범용 프로세스는 만들지 않고 <b>설치</b>합니다. 버전·SHA는
+          <code>installed_plugins.json</code>이 추적하고, 마켓별 auto-update 토글로 갱신.
+          프로젝트 <code>.claude/settings.json</code>의 <code>enabledPlugins</code>로 켜고 끕니다.</span>
+        <span class="chips">
+          <span class="chip ext">superpowers 6.1.1</span>
+          <span class="chip ext">ponytail 4.8.4</span>
+          <span class="chip ext">rtk (user hook)</span>
+          <span class="chip new">+ mattpocock/skills</span>
+        </span>
+      </div>
+    </div>
+  </section>
+
+  <!-- ═══════════ 2.5 플러그인 scope ═══════════ -->
+  <section>
+    <div class="eyebrow">plugin scope</div>
+    <h2>플러그인 명세 — 무엇이 어느 범위에서 어느 직군을 덮나</h2>
+    <p class="sub">
+      이 하네스는 <b>이 레포를 개발하는 워크플로 전용</b>입니다 — 런타임 서비스(<code>src/heymoa_ai</code>)와는
+      별개입니다. 범용 프로세스는 플러그인으로 설치하고, scope(user/project)로 적용 범위를 통제합니다.
+    </p>
+    <div class="card tbl-wrap">
+      <table>
+        <thead><tr><th>플러그인</th><th>scope</th><th>직군</th><th>역할</th></tr></thead>
+        <tbody>
+          <tr><td>superpowers</td><td>project</td><td>plan · 개발</td><td>brainstorming→writing-plans→SDD→TDD 프로세스 골격</td></tr>
+          <tr><td>ponytail</td><td>project</td><td>개발</td><td>과설계 억제(YAGNI 사다리). 모든 코딩 작업에 상시</td></tr>
+          <tr><td>rtk</td><td>user (PreToolUse hook)</td><td>공통</td><td>Bash 출력 토큰 절약 프록시 — 워커 세션에도 자동 적용</td></tr>
+          <tr><td>context7</td><td>user + 레포 <code>.mcp.json</code></td><td>공통</td><td>라이브러리 문서 — LangGraph·SDK API는 기억으로 답하지 않음</td></tr>
+          <tr><td>linear</td><td>user</td><td>이슈</td><td>사람 세션의 Linear 조회. 무인 세션은 GraphQL 헬퍼 CLI 사용</td></tr>
+          <tr><td>code-review · security-guidance</td><td>project</td><td>리뷰 보조</td><td>참고용 — <b>게이트는 codex CLI</b>(구현자와 다른 agent)</td></tr>
+          <tr><td>commit-commands</td><td>project</td><td>개발</td><td>커밋·PR 보조 명령</td></tr>
+          <tr><td>skill-creator · claude-md-management</td><td>project</td><td>하네스 정비</td><td>전문가 증원(정원사) 단계에서 agent·skill을 만들 때</td></tr>
+          <tr><td>ralph-loop</td><td>project</td><td>—</td><td>드라이버(scripts/harness_loop)가 대체 — 관찰 후 비활성 후보</td></tr>
+          <tr><td>mattpocock/skills</td><td><b>P3 도입 예정</b> (project)</td><td>plan · 개발</td><td>스펙→티켓→구현 규율. superpowers 중복 매핑 후 선별 활성</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <!-- ═══════════ 3. 역할 ═══════════ -->
+  <section>
+    <div class="eyebrow">specialist guild</div>
+    <h2>전문가 길드 — 최소로 시작하고, 관측이 채용합니다</h2>
+    <p class="sub">
+      <b>처음부터 확정인 것은 둘뿐입니다: orchestrator(메인 세션)와 reviewer(codex).</b>
+      나머지는 전부 <b>증원 후보 카탈로그</b>입니다 — 미리 만들면 상상 전문가가 되어 선발
+      규칙만 흐립니다(트리거 전에 만들지 않는다는 roadmap 원칙). findings 원장의 재발이
+      최소 개입 사다리의 마지막 단에 도달했을 때, 카탈로그의 설계대로 채용합니다.
+      직군마다 도구·모델·프리로드 skill을 frontmatter로 고정하는 것이 분리의 실익입니다.
+    </p>
+    <div class="roles">
+      <div class="role card">
+        <header><span class="rname">orchestrator</span><span class="tag main">메인 세션</span></header>
+        <p>별도 agent 파일이 아니라 드라이버가 띄운 세션 본체입니다. 이슈를 읽고
+          전문가를 선발하고, 순차·병렬 분장을 결정하고, 산출물을 잇습니다.</p>
+        <div class="meta">model <b>fable (고정)</b> · tools <b>전체</b> · 무인 시 <b>bypassPermissions</b> + autonomous-run rule · <b>계정 credential만 (API key 금지)</b></div>
+      </div>
+      <div class="role card">
+        <header><span class="rname">planner</span><span class="tag main">증원 후보</span></header>
+        <p>설계 전문. spec·plan을 씁니다. 편집 도구가 없어 코드를 건드릴 수 없고,
+          산출물은 <code>docs/issues/APP-N-*/</code>에만 남습니다.</p>
+        <div class="meta">tools <b>Read·Glob·Grep·Bash(ro)</b> · model <b>opus (문서 작성자)</b> · skills <b>writing-plans 프리로드</b></div>
+      </div>
+      <div class="role card">
+        <header><span class="rname">implementer</span><span class="tag main">증원 후보</span></header>
+        <p>구현 전문. plan의 태스크 단위로 구현하고 커밋합니다. 독립 태스크는 병렬 디스패치.
+          <code>harness/</code>·<code>.claude/</code>는 편집 금지(화이트리스트).</p>
+        <div class="meta">tools <b>전체 편집</b> · model <b>opus (구현자)</b> · skills <b>TDD 프리로드</b></div>
+      </div>
+      <div class="role card">
+        <header><span class="rname">evaluator</span><span class="tag main">증원 후보</span></header>
+        <p>평가 전문. ruff · mypy · lint-imports · pytest×2를 돌려 <b>종료 코드로 판정</b>하고,
+          프롬프트가 바뀌었으면 <code>pytest -m eval</code>을 1회 돌립니다.</p>
+        <div class="meta">tools <b>Bash·Read</b> · model <b>sonnet (아주 간단한 작업)</b> · 판정문을 파일로 기록</div>
+      </div>
+      <div class="role card">
+        <header><span class="rname">reviewer</span><span class="tag">확정 — codex</span></header>
+        <p>리뷰 전문. <code>codex review --base dev</code> CLI 회차를 돌리고 지적을 구조화해
+          반환합니다. P1·P2가 남으면 orchestrator가 구현으로 되돌립니다.</p>
+        <div class="meta">실행 주체 <b>codex CLI — 구현자(Claude)와 다른 agent</b> · tools <b>Bash·Read</b> · findings → 원장 append</div>
+      </div>
+      <div class="role card">
+        <header><span class="rname">qa-engineer</span><span class="tag main">증원 후보</span></header>
+        <p>테스트 전문. 테스트 설계 · testcontainers · 회귀 시나리오 · 2회 실행 규율.
+          implementer가 못 푸는 테스트 실패를 넘겨받습니다.</p>
+        <div class="meta">tools <b>전체 편집(tests/ 중심)</b> · model <b>inherit</b> · skills <b>TDD 프리로드</b></div>
+      </div>
+      <div class="role card">
+        <header><span class="rname">langgraph-engineer</span><span class="tag main">증원 후보</span></header>
+        <p>LangGraph · LangChain 전문. 상태 설계 · checkpointer · SSE 스트리밍 · 도구 호출.
+          <b>기억으로 답하지 않고 context7로 문서를 당기는 규율</b>이 프롬프트에 박힙니다.</p>
+        <div class="meta">tools <b>전체 편집</b> · model <b>inherit</b> · mcp <b>context7</b></div>
+      </div>
+      <div class="role card">
+        <header><span class="rname">llmops-engineer</span><span class="tag main">증원 후보</span></header>
+        <p>LLMOps 전문. Langfuse 프롬프트 관리 · 토큰 비용 · 관측성 · 평가 데이터셋.
+          <code>register_prompts</code> 멱등 규약과 코드-Langfuse 정합을 지킵니다.</p>
+        <div class="meta">tools <b>전체 편집</b> · model <b>opus</b> · skills <b>langfuse 프리로드</b></div>
+      </div>
+      <div class="role card">
+        <header><span class="rname">issue-writer</span><span class="tag main">증원 후보</span></header>
+        <p>이슈 전문. 작업 중 발견한 후속·블로커를 <code>creating-issues</code> 규격
+          (네 덩어리, spec 링크)으로 Linear에 팝니다. 발견한 그 자리에서 선발됩니다.</p>
+        <div class="meta">tools <b>Read·Bash(Linear 헬퍼)</b> · model <b>opus (문서 작성자)</b> · skills <b>creating-issues 프리로드</b></div>
+      </div>
+    </div>
+    <div class="card tbl-wrap" style="margin-top: 14px;">
+      <table>
+        <thead><tr><th>채용 트리거 (원장에서 관측되면)</th><th>카탈로그에서 채용</th></tr></thead>
+        <tbody>
+          <tr><td>결정론 검사로 잡히는 재발</td><td><b>채용 없음</b> — evaluator 게이트에 검사만 추가 (사다리 1단)</td></tr>
+          <tr><td>설계 단계 결함의 판단형 재발</td><td>planner</td></tr>
+          <tr><td>구현 결함의 판단형 재발</td><td>implementer (또는 그 클래스 전담 전문가)</td></tr>
+          <tr><td>테스트 품질 문제 반복</td><td>qa-engineer</td></tr>
+          <tr><td>그래프(chat·analysis) 경로 결함 재발</td><td>langgraph-engineer</td></tr>
+          <tr><td>프롬프트 · Langfuse · 비용 결함 재발</td><td>llmops-engineer</td></tr>
+          <tr><td>후속·블로커 이슈 누락 반복</td><td>issue-writer</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="decision">
+      <b>Agent Teams는 채택하지 않고 보류합니다.</b>
+      <span class="why">teammate 간 직접 통신·공유 task list가 매력적이지만, 실험 플래그
+      (<code>CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS=1</code>) 뒤에 있고 세션 resume 시 복원이 안 되며
+      토큰 비용이 subagent보다 높습니다. 무인 루프는 재현성이 생명이라 지금은 부적합 —
+      <b>되돌림 조건: Teams가 GA되고, 이슈 간 병렬 처리가 실제 병목으로 관측될 때.</b></span>
+    </div>
+  </section>
+
+  <!-- ═══════════ 4. 안쪽 파이프라인 ═══════════ -->
+  <section>
+    <div class="eyebrow">inner pipeline</div>
+    <h2>안쪽 파이프라인 — 세션 하나가 이슈를 처리하는 순서</h2>
+    <p class="sub">
+      순차가 기본이고, 병렬은 한 곳뿐입니다 — plan이 독립이라고 표시한 구현 태스크.
+      아래는 자동 재생됩니다(카드에 마우스를 올리면 멈춥니다).
+    </p>
+    <div class="card stepper" id="stepper">
+      <div class="steps">
+        <div class="step" data-cap="<b>orchestrator</b>가 이슈 본문을 코드와 대조하고(이미 구현됐을 수 있음), origin/dev에서 브랜치를 따고, 선발 규칙에 따라 <b>이 이슈에 필요한 전문가를 선발</b>합니다. Linear는 In Progress로.">
+          <div class="n">STEP 1</div>
+          <div class="sname">착수 · 선발</div>
+          <div class="sdesc">이슈 대조 · 브랜치 · 전문가 선발</div>
+        </div>
+        <div class="step" data-cap="<b>planner</b>가 spec.md와 plan.md를 씁니다. 편집 도구가 없으니 설계가 코드로 새지 않습니다. 무인 구간에선 승인 게이트를 autonomous-run 규칙으로 통과시키고 decisions.md에 기록합니다.">
+          <div class="n">STEP 2</div>
+          <div class="sname">planner</div>
+          <div class="sdesc">spec · plan · decisions 기록</div>
+        </div>
+        <div class="step parallel" data-cap="<b>implementer</b>가 plan의 태스크를 하나씩 구현하고, 경로에 걸린 도메인 전문가(<b>langgraph · llmops · qa</b>)가 함께 투입됩니다. 의존이 없는 태스크는 병렬 디스패치, 태스크 하나가 커밋 하나.">
+          <div class="n">STEP 3</div>
+          <div class="sname">구현 + 전문가</div>
+          <div class="sdesc">태스크 병렬 · 도메인 전문가 투입</div>
+        </div>
+        <div class="step" data-cap="<b>evaluator</b>가 ruff·mypy·lint-imports·pytest(2회)를 돌립니다. 종료 코드가 곧 판정 — 실패면 implementer로 되돌아갑니다. ralph의 story별 passes 게이트와 같은 원리입니다.">
+          <div class="n">STEP 4</div>
+          <div class="sname">evaluator</div>
+          <div class="sdesc">결정론 게이트 · passes 판정</div>
+        </div>
+        <div class="step loopback" data-cap="<b>reviewer</b>가 codex CLI 리뷰를 돌리고, P1·P2가 0건이 될 때까지 수정 회차를 반복합니다. 회차는 PR 코멘트로, 지적은 <b>findings 원장에 append</b> — 여기서 자기개선 원료가 나옵니다.">
+          <div class="n">STEP 5</div>
+          <div class="sname">reviewer</div>
+          <div class="sdesc">codex 회차 · 원장 append</div>
+        </div>
+        <div class="step" data-cap="PR 오픈(Closes APP-N, 명사형 제목). 세션은 여기서 끝 — <b>merge는 land flow</b>에서 사람이 합니다. 컨텍스트는 버려지고, 남는 건 git·Linear·원장뿐입니다.">
+          <div class="n">STEP 6</div>
+          <div class="sname">PR → 종료</div>
+          <div class="sdesc">세션 폐기 · 기억은 밖에</div>
+        </div>
+      </div>
+      <div class="step-caption" id="stepCaption">재생 중 —</div>
+    </div>
+  </section>
+
+  <!-- ═══════════ 5. 차용 매핑 ═══════════ -->
+  <section>
+    <div class="eyebrow">borrowed ideas</div>
+    <h2>어디서 무엇을 가져왔나</h2>
+    <p class="sub">만들 것과 설치할 것을 구분합니다 — 범용 프로세스는 설치하고, 이 레포의 판단만 만듭니다.</p>
+    <div class="card tbl-wrap">
+      <table>
+        <thead><tr><th>출처</th><th>가져오는 것</th><th>우리 구현</th></tr></thead>
+        <tbody>
+          <tr>
+            <td>ralph<span class="src">snarktank/ralph</span></td>
+            <td>반복마다 새 인스턴스 + 외부 상태 파일 + 반복당 정확히 1단위 + 명시적 완료 신호</td>
+            <td>드라이버의 <code>query()</code> 세션 재할당, 기억은 git·Linear·원장으로, 반복당 이슈 1개, 큐가 비면 종료</td>
+          </tr>
+          <tr>
+            <td>mattpocock/skills<span class="src">marketplace 설치</span></td>
+            <td>스펙→티켓→구현→리뷰 단계 규율, <code>diagnosing-bugs</code> 고정 절차</td>
+            <td>플러그인으로 설치(만들지 않음). superpowers와 겹치는 skill은 매핑표로 정리해 한쪽만 활성</td>
+          </tr>
+          <tr>
+            <td>autoresearch<span class="src">karpathy/autoresearch</span></td>
+            <td>편집 파일 화이트리스트 + 결정론 메트릭 게이트 + 사람이 관리하는 방향 파일</td>
+            <td>워커의 <code>harness/</code>·<code>.claude/</code> 편집 금지(hook 강제), evaluator는 종료 코드 판정, 방향은 Linear 이슈 본문이 담당</td>
+          </tr>
+          <tr>
+            <td>superpowers<span class="src">이미 설치됨</span></td>
+            <td>brainstorming · writing-plans · SDD · TDD 프로세스</td>
+            <td>역할 agents가 frontmatter <code>skills</code>로 프리로드</td>
+          </tr>
+          <tr>
+            <td>ponytail · rtk<span class="src">이미 설치됨</span></td>
+            <td>과설계 억제 · 토큰 절약 hook</td>
+            <td>현행 유지 — 워커 세션에도 사용자 레벨 hook이 그대로 걸립니다</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <!-- ═══════════ 5.5 자기개선 ═══════════ -->
+  <section>
+    <div class="eyebrow">self-improvement</div>
+    <h2>자기개선 — 최소 개입 사다리, 증원은 마지막 단</h2>
+    <p class="sub">
+      reviewer(codex)가 <b>같은 클래스의 P1·P2를 3회 이상</b> 잡으면 개선이 발동합니다.
+      단 <b>전문가 증원이 기본값이 아닙니다</b> — 더 싼 개입부터 시도합니다:
+      결정론 게이트로 잡히면 검사 한 줄이 전문가보다 확실하고, 프롬프트 한 줄로 잡히면
+      기존 agent 보강이 낫습니다. <b>판단이 필요한 재발만</b> 카탈로그에서 채용합니다.
+      재발 카운트가 성립하려면 원장의 클래스는 <b>제한 vocabulary(10개 내외)</b>여야 하고,
+      이는 P4에서 실데이터로 확정합니다. 증원·퇴출 모두 사람 승인 PR입니다.
+    </p>
+    <div class="card" style="padding: 20px 22px;">
+      <pre class="mermaid">
+flowchart LR
+    원장["findings 원장"] -->|"같은 클래스<br/>P1·P2 3회 재발"| L1{"① 결정론 검사로<br/>잡히나"}
+    L1 -->|예| G1["evaluator 게이트에<br/>검사 추가"]
+    L1 -->|아니오| L2{"② 기존 agent<br/>프롬프트 한 줄로 되나"}
+    L2 -->|예| G2["기존 agent 보강"]
+    L2 -->|아니오| G3["③ 전문가 증원<br/>(카탈로그에서 채용)"]
+    사용량["호출·기여 기록"] -->|"빈도 0 장기 지속<br/>+ 기여 없음"| G4["전문가 퇴출"]
+    G1 --> H["🔒 사람 승인 PR"]
+    G2 --> H
+    G3 --> H
+    G4 --> H
+      </pre>
+    </div>
+  </section>
+
+  <!-- ═══════════ 6. 로드맵 ═══════════ -->
+  <section>
+    <div class="eyebrow">roadmap</div>
+    <h2>구현 순서 — 이슈 단위 4단계</h2>
+    <p class="sub">
+      각 단계가 Linear 이슈 1~2개입니다. 앞 단계가 없으면 뒷 단계는 관측할 데이터가 없어
+      상상 설계가 됩니다 — 그래서 이 순서입니다.
+    </p>
+    <div class="phases">
+      <div class="phase now">
+        <div class="ph-dot">P1</div>
+        <div class="ph-body">
+          <div class="ph-title">바깥 루프 <span class="pill">APP-151 · 설계 중</span></div>
+          <p><code>scripts/harness_loop</code>(work·land) + Linear GraphQL 헬퍼 + findings 원장 +
+          worktree 격리. <b>성공 기준: Todo 1개가 사람 개입 없이 PR까지.</b>
+          역할 분리는 아직 없이 orchestrator 혼자 다 합니다 — 그래야 P2에서 분리의 실익을 잴 수 있습니다.</p>
+        </div>
+      </div>
+      <div class="phase">
+        <div class="ph-dot">P2</div>
+        <div class="ph-body">
+          <div class="ph-title">증원 파이프라인 <span class="pill">v003 컷</span></div>
+          <p><b>agent를 미리 만들지 않습니다.</b> 증원 후보 카탈로그(위 카드들)를 하네스 문서로
+          옮기고, 원장 클래스 vocabulary 초안과 최소 개입 사다리를 AGENTS.md에 규약으로 적습니다.
+          <code>.claude/agents</code> 심링크 검증(<code>claude --debug</code>)과 호출·기여 기록
+          방식은 <b>첫 채용이 발생할 때</b> 확정합니다.</p>
+        </div>
+      </div>
+      <div class="phase">
+        <div class="ph-dot">P3</div>
+        <div class="ph-body">
+          <div class="ph-title">외부 skill 팩 정식화</div>
+          <p>mattpocock/skills 마켓 추가(프로젝트 스코프), superpowers와 <b>중복 매핑표</b>를 만들어
+          겹치는 skill은 한쪽만 활성. 업데이트 정책: 공식 마켓 auto-update 유지, 서드파티는
+          수동 + 버전 pin. 갱신 시 <code>/reload-plugins</code>.</p>
+        </div>
+      </div>
+      <div class="phase">
+        <div class="ph-dot">P4</div>
+        <div class="ph-body">
+          <div class="ph-title">게이트 강화</div>
+          <p>이슈 성공 기준 체크박스를 evaluator가 기계 판정(ralph의 <code>passes</code>),
+          워커의 하네스 편집 금지를 hook으로 강제, 원장에 클래스 재발 카운트 표시.
+          <b>P1~P3를 돌려본 관측이 입력입니다.</b></p>
+        </div>
+      </div>
+      <div class="phase hold">
+        <div class="ph-dot">⏸</div>
+        <div class="ph-body">
+          <div class="ph-title">보류 — 트리거가 올 때까지 <span class="pill">상상 금지</span></div>
+          <p><b>정원사 = 전문가 증원</b>: 같은 클래스 P1·P2 3회 재발이 원장에 실제로 보일 때,
+          그 단계(plan/개발/검증)의 전문가 agent를 추가하는 이슈를 팝니다 — 사람 승인 PR.
+          <b>Agent Teams</b>: GA + 이슈 간 병렬이 실제 병목일 때.
+          트리거 전에 만들면 상상 전문가가 되어 선발 규칙만 흐립니다.</p>
+        </div>
+      </div>
+    </div>
+
+    <div class="qa">
+      <div class="q">
+        <b>정해진 것</b>
+        <span>역할은 전문 직군으로 나누되 <b>로스터는 최소로 시작</b>(확정: orchestrator + codex reviewer),
+        나머지는 관측이 채용하는 증원 후보. PR flow와 merge flow 분리, 드라이버는
+        <code>scripts/</code> + dev 의존성, worktree는 <b>시도당 1개</b>(일련번호, 시도마다 새 세션).
+        모델은 orchestrator=fable · 판단형 구현·문서=opus · 전사형·간단=sonnet.
+        리뷰 게이트는 <b>codex</b>(무인 루프는 PR 직전 반복, per-task는 하네스 편집 등 고위험만),
+        Claude 인증은 <b>계정 credential만</b>(API key 금지).</span>
+      </div>
+      <div class="q">
+        <b>제안 (계획 승인 시 이대로)</b>
+        <span>APP-151은 현행 범위(바깥 루프)로 P1을 담당하고, 전문가 길드는 P2 후속 이슈로
+        팝니다 — P1을 돌려본 관측이 있어야 P2의 선발 규칙이 상상이 아니게 됩니다.</span>
+      </div>
+    </div>
+  </section>
+
+  <footer>
+    heymoa-agent · harness v003 청사진 · 2026-07-24 · 근거: harness/v002 README ·
+    docs/archive/2026-07-22-repo-knowledge-structure.md · Claude Code sub-agents/plugins/teams 공식 문서 ·
+    snarktank/ralph · mattpocock/skills · karpathy/autoresearch
+  </footer>
+</div>
+
+<script>
+  (function () {
+    var reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+    /* 루프 SVG 재생/정지 */
+    var svg = document.getElementById("loopSvg");
+    var btn = document.getElementById("loopToggle");
+    var paused = false;
+    function setPaused(p) {
+      paused = p;
+      if (p) { svg.pauseAnimations(); btn.textContent = "▶ 재생"; }
+      else { svg.unpauseAnimations(); btn.textContent = "⏸ 일시정지"; }
+    }
+    btn.addEventListener("click", function () { setPaused(!paused); });
+    if (reduced) setPaused(true);
+
+    /* 스테퍼 */
+    var steps = Array.prototype.slice.call(document.querySelectorAll("#stepper .step"));
+    var caption = document.getElementById("stepCaption");
+    var idx = 0, timer = null, hover = false;
+    function show(i) {
+      steps.forEach(function (s, j) { s.classList.toggle("active", i === j); });
+      caption.innerHTML = steps[i].getAttribute("data-cap");
+    }
+    function tick() { if (!hover) { idx = (idx + 1) % steps.length; show(idx); } }
+    show(0);
+    steps.forEach(function (s, j) {
+      s.addEventListener("mouseenter", function () { hover = true; idx = j; show(j); });
+      s.addEventListener("mouseleave", function () { hover = false; });
+      s.addEventListener("click", function () { idx = j; show(j); });
+    });
+    if (!reduced) timer = setInterval(tick, 3200);
+  })();
+</script>
