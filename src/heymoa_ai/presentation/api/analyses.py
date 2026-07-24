@@ -1,7 +1,9 @@
 import logging
 
 from fastapi import Request, status
+from fastapi.exceptions import RequestValidationError
 
+from heymoa_ai.infrastructure.heymoa_server.origin import same_origin
 from heymoa_ai.presentation.api import internal_router
 from heymoa_ai.presentation.schemas.analyses import (
     AnalysisAcceptedResponse,
@@ -23,6 +25,21 @@ router = internal_router(tags=["Analyses"])
 async def create_analysis(
     payload: CreateAnalysisRequest, request: Request
 ) -> AnalysisAcceptedResponse:
+    # **callbackUrl은 요청이 주는 값입니다.** scheme·netloc은 pydantic이 봤지만 origin까지는
+    # settings가 필요해 여기서 봅니다. 신뢰 origin이 아니면 회의 요약이 임의 서버로 발송되므로
+    # (APP-160), 분석을 시작하기 전에 막습니다. RequestValidationError로 던져 pydantic 검증과
+    # 같은 400(INVALID_REQUEST) 응답으로 나갑니다.
+    trusted = request.app.state.settings.heymoa_server_base_url
+    if not same_origin(payload.callbackUrl, trusted):
+        raise RequestValidationError(
+            [
+                {
+                    "loc": ("body", "callbackUrl"),
+                    "msg": "heymoa-server origin이 아니다",
+                    "type": "value_error",
+                }
+            ]
+        )
     # 접수 시각과 완료 로그의 소요를 빼면 큐에서 얼마나 기다렸는지 나옵니다.
     logger.info(
         "분석을 접수했습니다: analysis_id=%s note_id=%s segments=%d",
