@@ -98,3 +98,5 @@ codex 리뷰 지적을 누적합니다. **append만 하고 규칙화하지 않�
 | 2026-07-25 | APP-168 | 35 | harness/v003-2026-07-25/skills/diagnosing-bugs/SKILL.md | P2 | 절차 결함 | eval 1회 제한이 수정 뒤 검증을 막음 |
 | 2026-07-25 | APP-168 | 35 | harness/v003-2026-07-25/hooks/block-harness-edits.sh | P2 | 게이트 우회 | hook이 Bash를 못 막음 (반려 — 병합 게이트가 경로로 잡음, 한계는 문서화) |
 | 2026-07-25 | APP-168 | 35 | harness/v003-2026-07-25/skills/working-an-issue/codex-review-protocol.md | P2 | 문서 정합 | 리뷰 명령이 --base와 프롬프트 전달 두 형태로 갈림 (4곳) |
+| 2026-07-25 | APP-178 | 37 | .githooks/pre-commit | P2 | 게이트 우회 | 통합 브랜치 글롭 */dev·*/main이 여러 슬래시 작업 브랜치(feature/app-1/dev)까지 검사 우회 |
+| 2026-07-25 | APP-178 | 37 | docs/issues/APP-178-hook-integration-branch-skip/plan.md | P2 | 문서 정합 | 회차 1 수정(*/*/* 방어 arm) 뒤 spec·artifact는 갱신했으나 plan Step 3 case 블록은 옛 넓은 글롭 그대로 |
