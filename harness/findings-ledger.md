@@ -42,3 +42,5 @@ codex 리뷰 지적을 누적합니다. **append만 하고 규칙화하지 않�
 | 2026-07-24 | APP-151 | 23 | scripts/harness_loop/worker.py | P2 | 검증 누락 | PR 조회에 --base dev가 없어 main 대상 PR을 성공 오인 |
 | 2026-07-24 | APP-151 | 23 | docs/issues/APP-151-self-improving-harness-loop/plan.md | P2 | 문서 정합 | 계획 머리말의 SDD 지시가 spec의 단독 세션과 충돌 |
 | 2026-07-24 | APP-151 | 23 | scripts/harness_loop/land.py | P2 | 요구사항 누락 | 무인 land가 원장 커밋을 push하지 않아 환경 간 미공유 |
+| 2026-07-24 | APP-151 | 23 | scripts/harness_loop/land.py | P1 | 파싱 규약 불일치 | 통과 문구를 부분 문자열로 판정해 위조 가능 |
+| 2026-07-24 | APP-151 | 23 | scripts/harness_loop/worker.py | P2 | 문서 정합 | 워커 프롬프트가 skill의 SDD 지시와 P1 단독 세션 결정 사이 모순 |

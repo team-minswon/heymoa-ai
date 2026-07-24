@@ -92,9 +92,17 @@ def review_clean(round_bodies: list[str], head_oid: str) -> bool:
     회차 코멘트가 적은 SHA와 headRefOid를 대조해, 리뷰 통과 후 새로 push된
     커밋이 검증 없이 merge되는 것을 막습니다.
     """
-    if not round_bodies or "P1·P2 없음" not in round_bodies[-1]:
+    if not round_bodies:
         return False
-    m = _ROUND_SHA_RE.search(round_bodies[-1])
+    last = round_bodies[-1]
+    lines = [line.strip() for line in last.splitlines()]
+    # 정확한 결과 줄이어야 합니다 — 본문 어딘가의 부분 문자열('아직 P1·P2 없음 상태가
+    # 아닙니다' 같은 문장)로는 통과할 수 없고, P1/P2 지적 줄이 하나라도 있으면 탈락합니다
+    if "- P1·P2 없음" not in lines:
+        return False
+    if any(re.match(r"-\s*P[12]\b\s*:", line) for line in lines):
+        return False
+    m = _ROUND_SHA_RE.search(last)
     return m is not None and head_oid.startswith(m.group(1))
 
 

@@ -42,6 +42,8 @@ def test_리뷰_통과는_마지막_회차와_현재_HEAD를_함께_본다() -> 
     head = "abc1234def5678900000000000000000000000ff"
     clean = "codex CLI 리뷰 회차 2 — HEAD `abc1234`\n- P1·P2 없음"
     assert review_clean([clean], head)
+    spoof = "codex CLI 리뷰 회차 2 — HEAD `abc1234`\n- P1: 오류\n- 아직 P1·P2 없음 상태가 아닙니다"
+    assert not review_clean([spoof], head)                              # 부분 문자열·지적 줄 위조
     assert not review_clean([], head)                                   # 회차 없음
     assert not review_clean([clean, "codex CLI 리뷰 회차 3 — HEAD `abc1234`\n- P1: 문제"], head)
     assert not review_clean([clean], "0000000" + head[7:])              # 리뷰 후 새 push
