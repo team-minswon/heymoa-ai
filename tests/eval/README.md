@@ -19,6 +19,37 @@ Langfuse 환경은 실사용과 분리한다. 안 나누면 평가 실행이 실
 LANGFUSE_ENVIRONMENT=eval uv run pytest -m eval
 ```
 
+## 검색 품질은 실물 pgvector로 잰다
+
+`test_retrieval_quality.py`만 **가짜 임베딩을 안 쓴다.** 나머지는 전부 대역이다 —
+`integration/test_embeddings`는 차원만 맞는 벡터라 멱등성만 보고, `test_chat_quality`는
+`_FakeStore`로 pgvector를 우회한다. 그래서 청킹·임베딩·코사인 검색이 깨져도 안 걸렸다.
+
+`retrieval_data/*.json` 한 파일이 워크스페이스 하나다 — 노트 여러 개와 (질문 → 기대 노트).
+**노트는 주제가 다르되 어휘가 겹치고**(예산·롤백·면접), **질문 일부는 정답 노트의 표면 어휘를
+아예 안 쓴다** — "가입자가 내는 월 부담"의 답은 요금제 노트인데, '부담'은 채용 노트에만
+'가입'은 캠페인 노트에만 있다. 어휘로 푸는 검색은 여기서 걸린다. 주제까지 뚜렷하고 질문이
+본문 단어를 반복하면 무엇을 심어도 맞혀서 아무것도 재지 못한다.
+
+`outsideNotes`는 같은 DB에 심되 워크스페이스 밖이라, `note_ids` 필터가 빠지면 그 노트가
+답을 뺏는 상황이 실제로 만들어진다. 그 앞의 배선(도구 → `workspace_notes` → `note_ids`)은
+`integration/test_chat_tools_loop.py`가 실제 도구로 본다 — 경계는 벡터와 무관해서 과금되는
+여기서 반복하지 않는다.
+
+`OPENAI_API_KEY` 외에 **docker가 필요하다** (`schema` fixture가 pgvector를 띄운다).
+
+```bash
+uv run pytest -m eval -k retrieval
+```
+
+기준은 **질문별**이다. 데이터의 `baseline`이 측정 결과이고(`hit` 8개 · `miss` 2개),
+`hit`이던 질문이 하나라도 빗나가면 실패한다. 비율 하한을 안 쓰는 이유는 **상쇄** 때문이다 —
+총합만 보면 맞던 질문이 깨지고 빗나가던 질문이 고쳐졌을 때 같은 8/10이라 통과한다.
+
+`miss` 둘("면접은 몇 라운드", "새 팀원이 첫 출근하면")은 그대로 둔다. **빗나가는 질문을 쉽게
+고치지 않는다** — 고치는 순간 골든셋이 아무것도 안 잰다. 그것들이 맞게 되면 `baseline`을
+`hit`으로 올려 기준선을 조인다.
+
 ## 골든 데이터셋
 
 `data/*.json` 한 파일이 회의 하나다. 전부 **합성**이다 — 실제 녹취를 넣지 마라.
