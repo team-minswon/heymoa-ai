@@ -91,8 +91,9 @@
   <ul>
     <li><b>선점 시점</b> — 워커(과금)를 띄우기 직전, 드라이버(<code>work</code>)에서 합니다.</li>
     <li><b><code>LinearClient.claim</code></b> — 이슈 상태를 fresh하게 재조회해 Todo가 아니면 <code>False</code>(다른 run이 잡은 것), Todo면 In Progress로 전이하고 <code>True</code>.</li>
-    <li><b>claim 실패(<code>False</code>·예외)</b> — 그 이슈만 건너뛰고 다음 이슈로 갑니다. 이 run의 실패로 세지 않아 limit과 리포트를 왜곡하지 않습니다.</li>
-    <li><b>선점 해제</b> — 워커가 실패하면 기존 실패 경로가 이슈를 Todo로 되돌립니다. 새 코드가 아니라 원래 있던 동작입니다.</li>
+    <li><b>claim이 <code>False</code></b> (다른 run의 정상 선점) — 그 이슈만 건너뛰고 다음 이슈로 갑니다. 이 run의 실패로 세지 않아 limit과 리포트를 왜곡하지 않습니다.</li>
+    <li><b>claim 예외</b> (Linear 장애) — 실패로 집계해 리포트와 exit code에 남깁니다. 삼키면 전건 실패가 exit 0(거짓 성공)이 됩니다. Todo 복귀·댓글은 하지 않습니다 — 전이 성공 여부가 불확실해 복귀가 다른 run의 선점을 밟을 수 있습니다.</li>
+    <li><b>선점 해제</b> — 워커가 실패하면 <b>드라이버가 단독으로</b> 이슈를 Todo로 되돌립니다. 워커 세션의 복귀는 프롬프트로 금지합니다. 복귀가 두 곳에서 일어나면 그 사이 다른 run이 재선점한 것을 뒤늦은 복귀가 풀어버립니다.</li>
   </ul>
 
   <h2>일부러 하지 않은 것</h2>
@@ -105,12 +106,12 @@
 
   <h2>검증</h2>
   <ul>
-    <li>단위 테스트 6개 추가 — claim의 3분기(Todo/비Todo/전이 실패), work 루프의 skip·예외 격리·호출 순서</li>
-    <li>검사 4종 통과 — ruff · mypy(strict) · lint-imports · pytest 250 passed (2회 동일)</li>
+    <li>단위 테스트 9개 추가 — claim의 3분기(Todo/비Todo/전이 실패), work 루프의 skip·예외 집계·호출 순서, 워커 프롬프트의 복귀 금지 지시</li>
+    <li>검사 4종 통과 — ruff · mypy(strict) · lint-imports · pytest 252 passed (2회 동일)</li>
   </ul>
 
   <div class="foot">
-    변경: <code>scripts/harness_loop/linear.py</code> +14 · <code>scripts/harness_loop/__main__.py</code> +13 · 테스트 +125 ·
+    변경: <code>scripts/harness_loop/linear.py</code> · <code>scripts/harness_loop/__main__.py</code> · <code>scripts/harness_loop/worker.py</code>(프롬프트) · 테스트 ·
     설계: <code>docs/issues/APP-165-work-claim/</code>
   </div>
 </div>

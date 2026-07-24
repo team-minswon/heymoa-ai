@@ -22,11 +22,12 @@ Todo → 전이 호출되고 True / In Progress → 전이 없이 False.
 ## Task 2 — work 루프 배선 (`scripts/harness_loop/__main__.py`)
 
 - `LinearPort`에 `def claim(self, identifier: str) -> bool: ...` 추가
-- `work()`에서 `runner` 호출 **전에**:
-  - `claim` 예외 → `log.exception`, `skipped.add`, `continue`
-  - `False` → `log.info`(다른 run이 잡음), `skipped.add`, `continue`
-  - 둘 다 `results`에 세지 않는다 (limit을 소모하지 않는다)
-- 실패 시 Todo 복귀(기존 코드)는 그대로 — 그게 선점 해제다
+- `work()`에서 `runner` 호출 **전에** (리뷰 1회차 P1 반영):
+  - `claim` 예외 → 실패 `RunResult`로 `results`에 집계 후 `skipped.add`, `continue`.
+    Todo 복귀·댓글은 안 한다 (전이 성공 불확실 — 복귀가 남의 선점을 밟을 수 있다)
+  - `False` → `log.info`(다른 run이 잡음), `skipped.add`, `continue`. `results`에 세지 않는다
+- 실패 run의 Todo 복귀는 **드라이버가 단독으로** 한다 — 그게 선점 해제다.
+  work 워커 세션의 복귀는 `_LINEAR_BLOCK_WORKER` 프롬프트로 금지한다 (이중 복귀가 새 선점을 푼다)
 
 테스트(`tests/harness_loop/test_main.py`): `FakeLinear`에 `claim` 추가(기본 True, 기록).
 
