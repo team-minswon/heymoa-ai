@@ -16,3 +16,4 @@ codex 리뷰 지적을 누적합니다. **append만 하고 규칙화하지 않�
 | 2026-07-24 | APP-151 | - | scripts/harness_loop/worker.py | P2 | 파싱 규약 불일치 | PR URL 정규식이 pull 경로 외 URL도 허용 |
 | 2026-07-24 | APP-151 | - | scripts/harness_loop/worker.py | P2 | 예외 격리 누락 | gh 부재 시 FileNotFoundError가 fallback에서 전파 |
 | 2026-07-24 | APP-151 | - | scripts/harness_loop/worker.py | P2 | 자기 보고 신뢰 | 세션이 보고한 PR URL을 브랜치 사실과 대조 없이 신뢰 |
+| 2026-07-24 | APP-151 | - | scripts/harness_loop/worker.py | P2 | 자기 보고 신뢰 | 브랜치 조회 실패 시 세션 주장 URL이 성공 경로로 우회 |

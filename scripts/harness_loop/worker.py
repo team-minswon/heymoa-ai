@@ -141,11 +141,13 @@ async def run_issue(issue: Issue, repo_root: Path, timeout_s: int) -> RunResult:
         )
         return RunResult(issue, False, None, f"{detail} — worktree 보존: {wt}")
 
-    # 세션의 자기 보고보다 사실을 우선합니다 — worktree 브랜치로 gh에서 직접 조회하고,
-    # 조회가 안 될 때만 마지막 줄 규약(extract_pr_url)을 fallback으로 씁니다
-    pr_url = _pr_url_from_branch(wt) or extract_pr_url(last.result)
+    # 성공 판정은 gh 브랜치 조회(사실)로만 합니다. 세션이 보고한 URL은 다른 저장소·브랜치의
+    # PR일 수 있어 검증 불가면 실패 detail의 참고 정보로만 남깁니다
+    pr_url = _pr_url_from_branch(wt)
     if pr_url is None:
-        return RunResult(issue, False, None, f"PR을 찾지 못했습니다 — worktree 보존: {wt}")
+        claimed = extract_pr_url(last.result)
+        hint = f" (세션 주장: {claimed} — 검증 불가)" if claimed else ""
+        return RunResult(issue, False, None, f"PR을 확인하지 못했습니다{hint} — worktree 보존: {wt}")
 
     detail = f"{last.num_turns} turns, ${last.total_cost_usd}"
     try:
