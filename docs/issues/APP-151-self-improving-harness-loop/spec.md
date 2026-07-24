@@ -58,6 +58,9 @@ sequenceDiagram
 | 실패 처리 | Todo 복귀 + ④ 댓글 + worktree 보존 + 같은 run에서 재선택 안 함 | issue-tracking rule의 "손 뗐으면 Todo+이유" |
 | 큐 빔 | 종료 + run 리포트(stdout, 로그는 `.cache/harness-loop/`) | 이슈 요구 |
 | 하네스 편집 PR | land에서 `harness/`·`.claude/` 변경 감지 시 경고 + 재확인 | 무인 자동 머지 금지 (이슈 요구) |
+| Claude credential | **API key 금지** — 계정 credential(claude CLI 로그인)만. 드라이버가 `ANTHROPIC_API_KEY`를 env에서 제거해 강제 | 사용자 확정 |
+| 모델 배정 | 워커 세션(orchestrator)=**fable**. 구현·문서=opus, 아주 간단한 작업만 sonnet | 사용자 확정 |
+| 리뷰어 분리 | 리뷰는 **codex CLI** — 구현자(Claude)와 다른 agent | 사용자 확정. 자기 채점 방지 |
 
 원장 행 형식(표 한 줄 = finding 하나, 규칙화·집계는 하지 않음):
 

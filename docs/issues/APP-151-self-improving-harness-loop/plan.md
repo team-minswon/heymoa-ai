@@ -572,6 +572,7 @@ async def run_issue(issue: Issue, repo_root: Path, timeout_s: int) -> RunResult:
                 options=ClaudeAgentOptions(
                     cwd=str(wt),
                     permission_mode="bypassPermissions",
+                    model="claude-fable-5",  # orchestrator는 fable — 모델 정책 (spec 결정 표)
                 ),
             ):
                 if isinstance(message, ResultMessage):
@@ -714,6 +715,7 @@ from __future__ import annotations
 import argparse
 import asyncio
 import logging
+import os
 import sys
 import time
 from collections.abc import Awaitable, Callable
@@ -802,6 +804,10 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("prs", nargs="+", type=int, help="merge할 PR 번호")
     p.add_argument("--yes", action="store_true", help="하네스 변경 경고를 건너뜁니다")
     args = parser.parse_args(argv)
+
+    # Claude 인증은 계정 credential(claude CLI 로그인)만 씁니다 — API key가 있으면
+    # SDK가 그걸 집어가므로 여기서 제거해 강제합니다 (spec 결정 표)
+    os.environ.pop("ANTHROPIC_API_KEY", None)
 
     repo_root = Path(__file__).resolve().parents[2]
     logfile = _setup_logging(repo_root)
