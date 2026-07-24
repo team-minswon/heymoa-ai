@@ -29,6 +29,7 @@ skill이 아니라 rule에 두는 기준: **skill을 안 열어도 걸려야 하
 | [`working-an-issue`](skills/working-an-issue/SKILL.md) | 이슈를 시작할 때 | 안정 | — |
 | [`committing`](skills/committing/SKILL.md) | 커밋을 자를 때 | 안정 | — |
 | [`creating-issues`](skills/creating-issues/SKILL.md) | 후속·블로커를 발견해 이슈를 만들 때 | 안정 | — |
+| [`harness-work`](skills/harness-work/SKILL.md) | 키 없이 바깥 루프를 세션이 돌릴 때 | 안정 | — |
 | [`reviewing-before-commit`](skills/reviewing-before-commit/SKILL.md) | 커밋 직전 | **시험** | 3이슈 연속 Critical/High 0건, 또는 codex가 잡은 걸 사전에 못 잡음 |
 | [`explaining-with-artifact`](skills/explaining-with-artifact/SKILL.md) | merge 전 (런타임 변경 시) | **시험** | 5 PR 동안 아무도 아티팩트를 참조·언급 안 함 |
 
