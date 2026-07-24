@@ -49,7 +49,7 @@ sequenceDiagram
 | 무엇 | 결정 | 근거 |
 |---|---|---|
 | 드라이버 위치 | `scripts/harness_loop/` 패키지 + dev 의존성 `claude-agent-sdk` | 계속 자랄 도구라 uv.lock·mypy strict 아래 둠 (사용자 확정) |
-| flow 분리 | work(큐→PR 무인) / land(사람이 PR 번호 지정) | merge는 사람 게이트 (사용자 확정) |
+| flow 분리 | work(큐→PR) / land(merge) — **둘 다 무인 실행 가능한 별개 flow** | PR 생산과 merge의 관심사 분리 (사용자 확정). land는 번호 생략 시 리뷰 통과(P1·P2 없음) PR을 자동 발견 |
 | 리뷰 위치 | codex 리뷰·수정 반복은 work(세션 안) | 컨텍스트가 있을 때 고치는 게 싸다 (사용자 확정) |
 | 세션 격리 | **시도(attempt)마다** `query()` 1회 = 새 세션, cwd=그 시도의 worktree | SDK 문서 확인. 재시도도 새 세션 — 이전 시도의 컨텍스트를 물려받지 않음 (사용자 확정) |
 | worktree 네이밍 | 시도당 새 worktree `harness-loop/<이슈소문자>-try-<NN>` (일련번호), 생성 직후 검증(`.git` 존재) 후 세션 시작 | 실패 보존분과 재시도가 같은 경로에서 안 섞임 (사용자 확정) |
@@ -58,7 +58,7 @@ sequenceDiagram
 | 원장 | `harness/findings-ledger.md` — work는 append만, **커밋은 land가 dev에 chore로** | PR에 실으면 append 지점 충돌. land는 사람이 실행하므로 직접 커밋 게이트 통과 |
 | 실패 처리 | Todo 복귀 + ④ 댓글 + worktree 보존 + 같은 run에서 재선택 안 함 | issue-tracking rule의 "손 뗐으면 Todo+이유" |
 | 큐 빔 | 종료 + run 리포트(stdout, 로그는 `.cache/harness-loop/`) | 이슈 요구 |
-| 하네스 편집 PR | land에서 `harness/`·`.claude/` 변경 감지 시 경고 + 재확인 | 무인 자동 머지 금지 (이슈 요구) |
+| 하네스 편집 PR | **유일한 사람 게이트** — 무인 land는 건너뛰고, 번호 명시 실행에서만 'yes' 재확인 후 merge | 무인 자동 머지 금지 (이슈 요구) |
 | Claude credential | **API key 금지** — 계정 credential(claude CLI 로그인)만. 드라이버가 `ANTHROPIC_API_KEY`를 env에서 제거해 강제 | 사용자 확정 |
 | 모델 배정 | 워커 세션(orchestrator)=**fable**. 판단형 구현·문서=opus, 전사형(코드 완비)·간단=sonnet | 사용자 확정 |
 | 리뷰어 분리 | 리뷰는 **codex CLI** — 구현자(Claude)와 다른 agent | 사용자 확정. 자기 채점 방지 |

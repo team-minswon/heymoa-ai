@@ -107,8 +107,13 @@ def main(argv: list[str] | None = None) -> int:
     p = sub.add_parser("work", help="Todo 큐를 무인으로 소진합니다 (큐→PR)")
     p.add_argument("--limit", type=int, default=100, help="이번 run 최대 이슈 수")
     p.add_argument("--timeout", type=int, default=3600, help="이슈당 세션 타임아웃(초)")
-    p = sub.add_parser("land", help="리뷰 통과한 PR을 내립니다 (merge→Done→원장 커밋)")
-    p.add_argument("prs", nargs="+", type=int, help="merge할 PR 번호")
+    p = sub.add_parser("land", help="merge flow — 리뷰 통과 PR을 내립니다 (merge→Done→원장 커밋)")
+    p.add_argument(
+        "prs",
+        nargs="*",
+        type=int,
+        help="merge할 PR 번호. 생략하면 리뷰 통과 PR을 자동 발견합니다 (하네스 편집 PR 제외)",
+    )
     args = parser.parse_args(argv)
 
     # Claude 인증은 계정 credential(claude CLI 로그인)만 씁니다 — API key가 있으면

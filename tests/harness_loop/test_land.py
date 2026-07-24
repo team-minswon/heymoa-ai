@@ -34,3 +34,13 @@ def test_PR_본문에_규약_섹션이_없으면_최소_형식을_채운다() ->
     assert comment.count("PR 본문에 명시되지 않았습니다 — 확인이 필요합니다") == 2
     assert "**안 된 것**" in comment
     assert "**설계와 달라진 것**" in comment
+
+
+def test_마지막_회차가_깨끗해야_리뷰_통과다() -> None:
+    from scripts.harness_loop.land import latest_round_clean
+
+    assert latest_round_clean(["codex CLI 리뷰 회차 1\n- P1·P2 없음"])
+    assert not latest_round_clean([])
+    assert not latest_round_clean(
+        ["codex CLI 리뷰 회차 1\n- P1·P2 없음", "codex CLI 리뷰 회차 2\n- P1: 문제"]
+    )

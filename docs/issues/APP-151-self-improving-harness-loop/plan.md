@@ -821,7 +821,7 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--limit", type=int, default=100, help="이번 run 최대 이슈 수")
     p.add_argument("--timeout", type=int, default=3600, help="이슈당 세션 타임아웃(초)")
     p = sub.add_parser("land", help="리뷰 통과한 PR을 내립니다 (merge→Done→원장 커밋)")
-    p.add_argument("prs", nargs="+", type=int, help="merge할 PR 번호")
+    p.add_argument("prs", nargs="*", type=int, help="merge할 PR 번호 (생략 시 자동 발견)")
     args = parser.parse_args(argv)
 
     # Claude 인증은 계정 credential(claude CLI 로그인)만 씁니다 — API key가 있으면
@@ -871,7 +871,7 @@ git commit -m "feat(harness): work 루프와 실패 격리·run 리포트 추가
 
 **Interfaces:**
 - Consumes: `LinearPort` (Task 4), gh CLI
-- Produces: `land(client, repo_root, prs: list[int]) -> int`,
+- Produces: `land(client, repo_root, prs: list[int]) -> int` — prs가 비면 리뷰 통과 PR 자동 발견(`discover_reviewed_prs`), 하네스 편집 PR은 번호 명시 실행에서만 재확인 후 merge,
   `pr_touches_harness(files: list[str]) -> bool`, `identifier_from_branch(branch: str) -> str | None`
 
 - [ ] **Step 1: 실패하는 테스트 작성**

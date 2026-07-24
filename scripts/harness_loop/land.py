@@ -75,7 +75,42 @@ def _commit_ledger(repo_root: Path) -> None:
     log.info("원장을 dev에 커밋했습니다 — push를 잊지 마세요.")
 
 
+def latest_round_clean(round_bodies: list[str]) -> bool:
+    """codex 회차 코멘트들 중 마지막 회차가 P1·P2 없음인지 판정합니다."""
+    return bool(round_bodies) and "P1·P2 없음" in round_bodies[-1]
+
+
+def discover_reviewed_prs(repo_root: Path) -> list[int]:
+    """dev 대상 열린 PR 중 마지막 codex 회차 코멘트가 'P1·P2 없음'인 것을 찾습니다."""
+    items = json.loads(_gh(
+        "pr", "list", "--base", "dev", "--state", "open", "--json", "number", cwd=repo_root
+    ))
+    numbers: list[int] = []
+    for item in items:
+        comments = json.loads(_gh(
+            "pr", "view", str(item["number"]), "--json", "comments", cwd=repo_root
+        ))["comments"]
+        rounds = [c["body"] for c in comments if c["body"].startswith("codex CLI 리뷰 회차")]
+        if latest_round_clean(rounds):
+            numbers.append(item["number"])
+    return numbers
+
+
 def land(client: LinearPort, repo_root: Path, prs: list[int]) -> int:
+    """merge flow — PR 생산(work)과 별개로 도는 flow입니다. 무인 실행이 기본입니다.
+
+    번호를 생략하면 리뷰 통과 PR을 스스로 찾아 내립니다. 사람 확인은
+    하네스 편집 PR(무인 자동 머지 금지)에만 남습니다 — 번호를 명시해 실행할 때만
+    'yes' 재확인으로 통과할 수 있습니다.
+    """
+    explicit = bool(prs)
+    if not prs:
+        prs = discover_reviewed_prs(repo_root)
+        if not prs:
+            log.info("리뷰 통과(P1·P2 없음) 상태의 열린 PR이 없습니다.")
+            _commit_ledger(repo_root)
+            return 0
+        log.info("리뷰 통과 PR 자동 발견: %s", prs)
     failed = 0
     for number in prs:
         try:
@@ -102,8 +137,16 @@ def land(client: LinearPort, repo_root: Path, prs: list[int]) -> int:
                 )
                 failed += 1
                 continue
-            # 하네스 변경 재확인은 우회 경로를 두지 않습니다 (spec의 사람 게이트)
+            # 하네스 편집 PR은 무인 자동 머지 금지 — 유일한 사람 게이트입니다
             if pr_touches_harness(files):
+                if not explicit:
+                    log.warning(
+                        "PR #%s는 하네스를 건드려 무인 merge 대상에서 뺍니다 — "
+                        "확인 후 번호를 명시해 실행해 주세요: %s",
+                        number,
+                        [f for f in files if f.startswith(_HARNESS_PREFIXES)],
+                    )
+                    continue
                 answer = input(
                     f"⚠️  PR #{number}가 하네스를 건드립니다: "
                     f"{[f for f in files if f.startswith(_HARNESS_PREFIXES)]}\n"
