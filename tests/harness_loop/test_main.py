@@ -140,7 +140,7 @@ async def test_claim이_False면_runner를_띄우지_않고_넘어간다() -> No
     assert query_failed is False
 
 
-async def test_claim이_예외를_던져도_루프가_계속된다() -> None:
+async def test_claim이_예외를_던지면_실패로_집계하되_복귀_댓글은_없다() -> None:
     class ClaimBoom(FakeLinear):
         def claim(self, identifier: str) -> bool:
             self.claimed.append(identifier)
@@ -157,8 +157,30 @@ async def test_claim이_예외를_던져도_루프가_계속된다() -> None:
         return RunResult(issue, True, "https://github.com/o/r/pull/2", "")
 
     results, query_failed = await work(fake, Path("/repo"), limit=10, timeout_s=1, runner=runner)
-    assert attempted == ["APP-2"]  # claim 예외가 루프를 죽이지 않습니다
-    assert [r.issue.identifier for r in results] == ["APP-2"]
+    assert attempted == ["APP-2"]  # claim 예외 이슈는 runner가 뜨지 않습니다
+    # 실패로 집계해야 all([]) 참으로 인한 거짓 성공 보고를 막습니다
+    app1 = next(r for r in results if r.issue.identifier == "APP-1")
+    assert app1.ok is False and "claim 예외" in app1.detail
+    # 전이 성공 여부가 불확실하므로 복귀·댓글을 하지 않습니다 (다른 run 선점 밟기 방지)
+    assert ("APP-1", "Todo") not in fake.states
+    assert not any(c[0] == "APP-1" for c in fake.comments)
+    assert query_failed is False
+
+
+async def test_전건_claim_예외면_실패가_results에_남는다() -> None:
+    class AllBoom(FakeLinear):
+        def claim(self, identifier: str) -> bool:
+            self.claimed.append(identifier)
+            raise RuntimeError("linear down")
+
+    fake = AllBoom([_issue(1), _issue(2)])
+
+    async def runner(issue: Issue, repo_root: Path, timeout_s: int) -> RunResult:
+        raise AssertionError("runner가 뜨면 안 됩니다")
+
+    results, query_failed = await work(fake, Path("/repo"), limit=10, timeout_s=1, runner=runner)
+    # 빈 results가 아니라 실패 result가 남아야 exit이 성공으로 오보되지 않습니다
+    assert results and all(r.ok is False for r in results)
     assert query_failed is False
 
 

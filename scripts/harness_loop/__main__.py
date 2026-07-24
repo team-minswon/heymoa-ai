@@ -54,15 +54,21 @@ async def work(
             log.info("Todo 큐가 비었습니다 — 종료합니다.")
             break
         issue = queue[0]
-        # 워커(과금)를 띄우기 전에 선점합니다. 실패(예외·False)는 이 run의 실패가 아니라
-        # 다른 run의 정상 진행이므로 results에 세지 않고 다음 이슈로 넘어갑니다 (limit 미소모).
+        # 워커(과금)를 띄우기 전에 선점합니다.
         try:
             claimed = client.claim(issue.identifier)
-        except Exception:  # claim 예외가 루프를 죽이면 안 됩니다 — skip하고 다음 이슈로
-            log.exception("%s: claim 예외 — 건너뜁니다", issue.identifier)
+        except Exception as exc:  # claim 예외는 루프를 죽이지 않되 실패로 집계합니다
+            # results에 실패를 남겨야 all([]) 참으로 인한 거짓 성공(exit 0) 보고를 막습니다.
+            # 단 Todo 복귀·댓글은 하지 않습니다 — 전이 성공 여부가 불확실해(응답만 유실됐을
+            # 수 있음) 복귀하면 다른 run의 선점을 밟을 수 있고, Linear가 방금 던졌으니 댓글도
+            # 대개 실패합니다.
+            log.exception("%s: claim 예외 — 실패로 집계하고 건너뜁니다", issue.identifier)
+            results.append(RunResult(issue, False, None, f"claim 예외: {exc!r}"))
             skipped.add(issue.identifier)
             continue
         if not claimed:
+            # 다른 run의 정상 선점입니다 — 이 run의 실패가 아니므로 results에 세지 않고
+            # 조용히 skip합니다 (limit 미소모).
             log.info("%s: 다른 run이 선점했습니다 — 건너뜁니다", issue.identifier)
             skipped.add(issue.identifier)
             continue

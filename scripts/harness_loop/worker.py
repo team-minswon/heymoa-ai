@@ -48,7 +48,8 @@ _BRANCH_RESUME = """- **이어받는 작업입니다.** 이 worktree는 이미 �
 _LINEAR_BLOCK_WORKER = """- Linear 상태 전이와 다섯 순간 댓글은 이렇게 합니다.
   **세션에 Linear 도구가 보이면 그것을 쓰세요**(계정 OAuth).
   없으면 `uv run python -m scripts.harness_loop.linear show|comment|set-state {identifier} …` CLI를 씁니다(LINEAR_API_KEY가 필요합니다).
-  둘 다 안 되면 남길 내용을 PR 본문에 담으세요. 착수와 마무리를 맡은 세션이 대신 남깁니다."""
+  둘 다 안 되면 남길 내용을 PR 본문에 담으세요. 착수와 마무리를 맡은 세션이 대신 남깁니다.
+  - **실패로 손을 뗄 때 Todo 복귀는 하지 마세요 — 드라이버가 합니다.** 복귀가 두 곳에서 일어나면 다른 run의 선점을 밟습니다."""
 
 _LINEAR_BLOCK_NONE = """- **Linear를 만지지 마세요.** 상태 전이와 다섯 순간 댓글은 바깥 세션이 처리합니다.
   설계를 정한 것, 설계와 달라진 것, 막힌 것을 전부 PR 본문에 담으세요."""
