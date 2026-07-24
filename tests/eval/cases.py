@@ -30,24 +30,32 @@ class Case:
         return bool(self.expect["action_items"] == "present")
 
 
+def build_transcript(raw: dict[str, Any]) -> Transcript:
+    """raw dict를 Transcript로 복원합니다. 업로드·실행·로딩이 함께 씁니다.
+
+    `start_ms`는 실제 값이 아니라 순서를 만들기 위한 자리표시입니다 (`SEGMENT_MS` 간격).
+    """
+    return Transcript(
+        segments=tuple(
+            TranscriptSegment(
+                text=text,
+                start_ms=i * SEGMENT_MS,
+                end_ms=(i + 1) * SEGMENT_MS,
+                speaker=speaker,
+            )
+            for i, (speaker, text) in enumerate(raw["segments"])
+        ),
+        language=raw["language"],
+        participants=tuple(raw["participants"]),
+    )
+
+
 def _load(path: Path) -> Case:
     raw = json.loads(path.read_text(encoding="utf-8"))
     return Case(
         name=path.stem,
         why=raw["why"],
-        transcript=Transcript(
-            segments=tuple(
-                TranscriptSegment(
-                    text=text,
-                    start_ms=i * SEGMENT_MS,
-                    end_ms=(i + 1) * SEGMENT_MS,
-                    speaker=speaker,
-                )
-                for i, (speaker, text) in enumerate(raw["segments"])
-            ),
-            language=raw["language"],
-            participants=tuple(raw["participants"]),
-        ),
+        transcript=build_transcript(raw),
         expect=raw["expect"],
     )
 
