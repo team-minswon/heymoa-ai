@@ -61,3 +61,12 @@ codex 리뷰 지적을 누적합니다. **append만 하고 규칙화하지 않�
 | 2026-07-25 | APP-167 | 26 | docs/issues/APP-151-self-improving-harness-loop/plan.md | P2 | 문서 정합 | 계획 머리말이 옛 단독 실행 결정을 유지 |
 | 2026-07-25 | APP-167 | 26 | harness/v002-2026-07-23/agents/issue-writer.md | P2 | 도구 부재 | 이슈 생성 수단 없이 이슈 생성 직군을 정의 |
 | 2026-07-25 | APP-167 | 26 | harness/v002-2026-07-23/hooks/ | P2 | 강제 부재 | 편집 금지가 프롬프트 지시뿐이고 hook이 없음 |
+| 2026-07-25 | APP-167 | 26 | harness/v002-2026-07-23/skills/code-review/SKILL.md | P2 | 문서 정합 | P3 원장 기록 규칙이 프로토콜·워커 행 형식(P1/P2)과 불일치 |
+| 2026-07-25 | APP-167 | 27 | harness/v002-2026-07-23/skills/working-an-issue/codex-review-prompt.md | P2 | 문서 정합 | 리뷰 진입 프롬프트만 심각도 P1/P2로 남아 P3 라벨을 요구 못 함 |
+| 2026-07-25 | APP-167 | 27 | harness/v002-2026-07-23/skills/working-an-issue/codex-review-protocol.md | P2 | 문서 정합 | 결과 줄 조건을 두 문서가 각자 정의해 P3 전용 회차가 게이트에 막힘 (같은 종류 3회째, 설계로 해결) |
+| 2026-07-25 | APP-167 | 27 | harness/v002-2026-07-23/skills/harness-work/SKILL.md | P3 | 문서 정합 | merge 판정 절차가 결과 줄 조건을 재서술해 단일 소유가 덜 됨 (후속) |
+| 2026-07-25 | APP-139 | 31 | harness/v002-2026-07-23/skills/committing/SKILL.md | P2 | 문서 정합 | 같은 skill 안에서 허용 규칙과 중단 조건이 반대 |
+| 2026-07-25 | APP-165 | 28 | scripts/harness_loop/__main__.py | P1 | 실패 은폐 | claim 예외가 skip으로만 처리돼 Linear 장애 시 exit 0으로 은폐 |
+| 2026-07-25 | APP-165 | 28 | scripts/harness_loop/__main__.py | P1 | 선점 경합 | 실패 run의 무조건 Todo 복귀가 뒤늦게 새 선점을 해제해 중복 PR 재허용 |
+| 2026-07-25 | APP-170 | 30 | src/heymoa_ai/presentation/api/agent_chats.py | P1 | 자원 누수 | 이벤트 전달 직후 절단 시 소스 iterator를 aclose 안 해 Lock·승인 등록이 GC까지 남음 |
+| 2026-07-25 | APP-165 | 28 | docs/issues/APP-165-work-claim/plan.md | P2 | 문서 정합 | 1회차 수정 스윕이 plan.md·artifact.html을 빠뜨려 claim 예외 집계 설명이 구현과 반대 |
