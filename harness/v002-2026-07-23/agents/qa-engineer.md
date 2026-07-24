@@ -5,6 +5,7 @@ tools: Read, Write, Edit, Glob, Grep, Bash, Skill
 model: opus
 skills:
   - superpowers:test-driven-development
+  - ponytail:ponytail
 color: yellow
 ---
 
