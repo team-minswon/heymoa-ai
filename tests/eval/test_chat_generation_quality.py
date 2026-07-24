@@ -60,15 +60,28 @@ def _grounded_turns(case: ChatCase, runs: list[_TurnRun]) -> Iterator[tuple[Turn
     코퍼스입니다. 골든 케이스에서 재구성하지 않아서 주입 배선이 바뀌어도 코퍼스가 조용히
     어긋나지 않습니다(1회차 P1의 근본 원인).
 
-    거절 턴(`signals_unknown`)과 근거가 없는 메타 턴은 뺍니다 — faithfulness는 올바른 거절을
-    '근거 없음'으로 낮게 매겨 오히려 오도합니다(spec 핵심 흐름). 캡처로 바뀌면서 워크스페이스
-    메타 턴은 주입된 노트 제목이 코퍼스에 잡혀 채점 대상이 됩니다 — 목록을 묻고 제목으로
-    답하는 턴이라 제목 코퍼스가 정확히 그 답의 근거입니다(6개 케이스 대조 확인).
+    거절 턴(`signals_unknown`)과 검증할 사실이 없는 턴(`must_mention`이 빈 턴)은 뺍니다 —
+    faithfulness는 올바른 거절을 '근거 없음'으로 낮게 매겨 오히려 오도합니다(spec 핵심 흐름).
+    캡처로 바뀌면서 워크스페이스 메타 턴은 주입된 노트 제목이 코퍼스에 잡혀 채점 대상이
+    됩니다 — 목록을 묻고 제목으로 답하는 턴이라 제목 코퍼스가 정확히 그 답의 근거입니다.
+
+    **빈 캡처는 건너뛰지 않고 실패시킵니다.** 채점 대상 턴인데 코퍼스가 비었다면 주입이나
+    캡처 배선이 깨진 것이고, 건너뛰면 채점 0건으로 초록불이 됩니다. 케이스 전체에서 채점한
+    턴이 하나도 없는 경우도 같은 이유로 실패입니다(3회차 P1).
     """
+    scored = 0
     for turn, run in zip(case.turns, runs, strict=True):
-        if turn.signals_unknown or not turn.must_mention or not run.contexts:
+        if turn.signals_unknown or not turn.must_mention:
             continue
+        # 캡처가 비면 건너뛰지 않고 실패시킵니다. 배선이 깨져 코퍼스가 통째로 비어도
+        # 건너뛰면 채점 0건으로 초록불이 됩니다 — 게이트가 있으나 마나 해집니다.
+        assert run.contexts, (
+            f"'{turn.user}' 턴의 근거 캡처가 비었습니다. "
+            "컨텍스트 주입이나 캡처 배선이 깨졌을 수 있습니다"
+        )
+        scored += 1
         yield turn, run
+    assert scored, f"{case.name}: 채점한 턴이 하나도 없습니다. 케이스나 캡처 배선을 확인하세요"
 
 
 @pytest.mark.parametrize("case", CHAT_CASES, ids=CHAT_IDS)
