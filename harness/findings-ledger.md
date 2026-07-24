@@ -70,3 +70,8 @@ codex 리뷰 지적을 누적합니다. **append만 하고 규칙화하지 않�
 | 2026-07-25 | APP-165 | 28 | scripts/harness_loop/__main__.py | P1 | 선점 경합 | 실패 run의 무조건 Todo 복귀가 뒤늦게 새 선점을 해제해 중복 PR 재허용 |
 | 2026-07-25 | APP-170 | 30 | src/heymoa_ai/presentation/api/agent_chats.py | P1 | 자원 누수 | 이벤트 전달 직후 절단 시 소스 iterator를 aclose 안 해 Lock·승인 등록이 GC까지 남음 |
 | 2026-07-25 | APP-165 | 28 | docs/issues/APP-165-work-claim/plan.md | P2 | 문서 정합 | 1회차 수정 스윕이 plan.md·artifact.html을 빠뜨려 claim 예외 집계 설명이 구현과 반대 |
+| 2026-07-25 | APP-161 | 29 | tests/e2e/test_analyses.py | P2 | 검증 무력화 | 새 경로 검사가 먼저 걸려 origin 검증 테스트가 회귀를 못 잡음 |
+| 2026-07-25 | APP-165 | 28 | scripts/harness_loop/linear.py | P1 | 설계 범위(반려) | claim의 check-then-set 경합으로 동시 run 중복 선점 가능 — spec이 CAS 미도입으로 명시 수용, 반려 |
+| 2026-07-25 | APP-170 | 30 | src/heymoa_ai/presentation/api/agent_chats.py | P1 | 자원 누수 | AnyIO 취소 스코프 안 aclose가 재취소돼 절단 시 소스 정리 미완 (spec_version<2.4 경로, 같은 자리 2회차) |
+| 2026-07-25 | APP-170 | 30 | docs/issues/APP-170-sse-keepalive/artifact.html | P2 | 문서 정합 | 정리 설명이 pending 취소만 기술해 aclose 추가·shield 수정 누락 |
+| 2026-07-25 | APP-171 | 32 | harness/v002-2026-07-23/skills/working-an-issue/SKILL.md | P2 | 문서 정합 | hook에 막혀 뺀 편집이 실행 진입점에 옛 계약 경로를 남김 |
