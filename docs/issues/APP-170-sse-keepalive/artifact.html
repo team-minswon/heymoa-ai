@@ -108,7 +108,8 @@
       <tr><td>형식</td><td><code>: keepalive\n\n</code> — <code>:</code>로 시작하는 SSE comment. <code>event:</code> 줄이 없어 server 행 파서가 이벤트로 읽지 않고 타임아웃만 갱신합니다</td></tr>
       <tr><td>간격</td><td><code>KEEPALIVE_INTERVAL_SECONDS = 15.0</code>. 계약(<code>asyncapi-server-ai.yml</code> keepalive 절)이 server read timeout 60초에 여유를 두려고 정한 값입니다</td></tr>
       <tr><td>대기 방식</td><td><code>asyncio.wait({task}, timeout=…)</code>. <code>wait_for</code>는 타임아웃에 태스크를 취소해서 승인 interrupt를 기다리는 소스 제너레이터까지 죽입니다. <code>wait</code>는 취소하지 않아 같은 대기를 이어갈 수 있습니다</td></tr>
-      <tr><td>정리</td><td>클라이언트가 끊어 제너레이터가 닫히면 <code>finally</code>가 pending 태스크를 취소합니다. 태스크 누수가 없습니다</td></tr>
+      <tr><td>정리</td><td>클라이언트가 끊어 제너레이터가 닫히면 <code>finally</code>가 pending 태스크를 취소해 완료를 기다린 뒤 소스 제너레이터를 <strong>항상</strong> <code>aclose()</code>합니다. 채팅 Lock 해제와 승인 레지스트리 정리가 GC를 기다리지 않고 그 자리에서 돕니다</td></tr>
+      <tr><td>취소 보호</td><td>이 정리 전체를 <code>anyio.CancelScope(shield=true)</code>로 감쌉니다. 구형 ASGI(<code>spec_version &lt; 2.4</code>) 절단은 취소 스코프 안에서 정리를 돌려서, shield가 없으면 정리 중 await가 다시 취소돼 완주하지 못합니다</td></tr>
     </table>
   </div>
 
@@ -120,7 +121,8 @@
       <tr><td>이벤트로 해석되지 않는다</td><td>keepalive 프레임에 <code>event:</code>·<code>data:</code> 줄이 없음을 assert. 행 단위 파서를 쓰는 기존 통합 테스트도 전부 통과</td></tr>
       <tr><td>스트림이 제때 끝난다</td><td>소스 소진과 함께 <code>_frames</code>도 종료. keepalive가 무한히 나오지 않음</td></tr>
       <tr><td>평상시엔 조용하다</td><td>이벤트가 간격 안에 오면 keepalive 0개</td></tr>
-      <tr><td>회귀 없음</td><td>ruff · mypy(strict) · lint-imports · pytest 2회 (248 passed × 2)</td></tr>
+      <tr><td>절단 시 정리가 완주한다</td><td>회귀 테스트 3건: yield에 멈춘 상태의 절단, 대기 중 취소, 취소 스코프 안 절단 — 세 경로 모두 소스 finally 완주를 assert</td></tr>
+      <tr><td>회귀 없음</td><td>ruff · mypy(strict) · lint-imports · pytest 2회 (251 passed × 2)</td></tr>
     </table>
   </div>
 </main>
