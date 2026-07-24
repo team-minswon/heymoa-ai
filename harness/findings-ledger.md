@@ -75,3 +75,9 @@ codex 리뷰 지적을 누적합니다. **append만 하고 규칙화하지 않�
 | 2026-07-25 | APP-170 | 30 | src/heymoa_ai/presentation/api/agent_chats.py | P1 | 자원 누수 | AnyIO 취소 스코프 안 aclose가 재취소돼 절단 시 소스 정리 미완 (spec_version<2.4 경로, 같은 자리 2회차) |
 | 2026-07-25 | APP-170 | 30 | docs/issues/APP-170-sse-keepalive/artifact.html | P2 | 문서 정합 | 정리 설명이 pending 취소만 기술해 aclose 추가·shield 수정 누락 |
 | 2026-07-25 | APP-171 | 32 | harness/v002-2026-07-23/skills/working-an-issue/SKILL.md | P2 | 문서 정합 | hook에 막혀 뺀 편집이 실행 진입점에 옛 계약 경로를 남김 |
+| 2026-07-25 | APP-140 | 33 | scripts/check-conventions.sh | P2 | 문체 규약 | 로컬 hook 오류 메시지가 평어라 사용자 표면 존댓말 규칙 위반 (plan.md:17에 반대 결정 기록됨) |
+| 2026-07-25 | APP-150 | 34 | tests/eval/test_chat_generation_quality.py | P1 | 검증 무력화 | 워크스페이스 채점 근거를 search hit 본문으로만 제한해 정상 답변도 faithfulness 오탐 실패 |
+| 2026-07-25 | APP-140 | 33 | docs/issues/APP-140-local-convention-hook/plan.md | P2 | 문서 정합 | 회차 1 존댓말 정정이 plan.md embedded 코드 예시를 빠뜨려 결정 줄(17행)과 갈라짐 (같은 클래스 2회차) |
+| 2026-07-25 | APP-140 | 33 | scripts/check-conventions.sh | P1 | 게이트 우회 | git log 실패가 exit 0이 되어 규약 검사가 통째로 건너뛰어짐 |
+| 2026-07-25 | APP-140 | 33 | docs/issues/APP-140-local-convention-hook/plan.md | P2 | 문서 정합 | 계획의 코드 전문과 실물이 갈라져 한쪽만 정정됨 |
+| 2026-07-25 | APP-140 | 33 | scripts/check-conventions.sh | P2 | 판정 분기 | fixup·squash 예외가 message에만 있어 CI와 로컬 hook이 다르게 판정 |
