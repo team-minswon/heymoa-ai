@@ -38,7 +38,11 @@ async def work(
     results: list[RunResult] = []
     skipped: set[str] = set()
     while len(results) < limit:
-        queue = [i for i in client.todo_issues() if i.identifier not in skipped]
+        try:
+            queue = [i for i in client.todo_issues() if i.identifier not in skipped]
+        except Exception:  # Linear 조회 실패로 run이 죽으면 안 됩니다 — 리포트를 내고 끝냅니다
+            log.exception("Todo 큐 조회 실패 — run을 종료합니다")
+            break
         if not queue:
             log.info("Todo 큐가 비었습니다 — 종료합니다.")
             break
