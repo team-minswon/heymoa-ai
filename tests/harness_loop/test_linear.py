@@ -31,12 +31,18 @@ def _issue_node(num: int, priority: int, created: str, state: str = "Todo") -> d
 
 
 def test_todo_issues는_우선순위_먼저_같으면_오래된_순() -> None:
-    payload = {"data": {"issues": {"nodes": [
-        _issue_node(1, 0, "2026-07-01"),   # priority 0(None)은 맨 뒤
-        _issue_node(2, 1, "2026-07-03"),   # Urgent
-        _issue_node(3, 3, "2026-07-02"),
-        _issue_node(4, 3, "2026-07-01"),
-    ]}}}
+    payload = {
+        "data": {
+            "issues": {
+                "nodes": [
+                    _issue_node(1, 0, "2026-07-01"),  # priority 0(None)은 맨 뒤
+                    _issue_node(2, 1, "2026-07-03"),  # Urgent
+                    _issue_node(3, 3, "2026-07-02"),
+                    _issue_node(4, 3, "2026-07-01"),
+                ]
+            }
+        }
+    }
     client = LinearClient(api_key="k", transport=_transport([payload]))
     got = [i.identifier for i in client.todo_issues()]
     assert got == ["APP-2", "APP-4", "APP-3", "APP-1"]
@@ -57,13 +63,25 @@ def test_todo_issues_필터가_Todo와_라벨을_고정한다() -> None:
 
 
 def test_set_state는_식별자를_uuid와_stateId로_푼다() -> None:
-    resolve = {"data": {"issues": {"nodes": [{
-        **_issue_node(151, 0, "2026-07-01"),
-        "team": {"states": {"nodes": [
-            {"id": "st-todo", "name": "Todo"},
-            {"id": "st-done", "name": "Done"},
-        ]}},
-    }]}}}
+    resolve = {
+        "data": {
+            "issues": {
+                "nodes": [
+                    {
+                        **_issue_node(151, 0, "2026-07-01"),
+                        "team": {
+                            "states": {
+                                "nodes": [
+                                    {"id": "st-todo", "name": "Todo"},
+                                    {"id": "st-done", "name": "Done"},
+                                ]
+                            }
+                        },
+                    }
+                ]
+            }
+        }
+    }
     update = {"data": {"issueUpdate": {"success": True}}}
     captured: list[dict[str, Any]] = []
 
@@ -78,14 +96,22 @@ def test_set_state는_식별자를_uuid와_stateId로_푼다() -> None:
 
 
 def test_todo_issues는_다음_페이지까지_합쳐서_정렬한다() -> None:
-    page1 = {"data": {"issues": {
-        "nodes": [_issue_node(1, 3, "2026-07-01")],
-        "pageInfo": {"hasNextPage": True, "endCursor": "cursor-1"},
-    }}}
-    page2 = {"data": {"issues": {
-        "nodes": [_issue_node(2, 1, "2026-07-03")],  # Urgent, 다음 페이지에만 존재
-        "pageInfo": {"hasNextPage": False, "endCursor": None},
-    }}}
+    page1 = {
+        "data": {
+            "issues": {
+                "nodes": [_issue_node(1, 3, "2026-07-01")],
+                "pageInfo": {"hasNextPage": True, "endCursor": "cursor-1"},
+            }
+        }
+    }
+    page2 = {
+        "data": {
+            "issues": {
+                "nodes": [_issue_node(2, 1, "2026-07-03")],  # Urgent, 다음 페이지에만 존재
+                "pageInfo": {"hasNextPage": False, "endCursor": None},
+            }
+        }
+    }
     captured: list[dict[str, Any]] = []
 
     def handler(request: httpx.Request) -> httpx.Response:
@@ -101,13 +127,25 @@ def test_todo_issues는_다음_페이지까지_합쳐서_정렬한다() -> None:
 
 
 def test_set_state는_issueUpdate_success가_false면_LinearError() -> None:
-    resolve = {"data": {"issues": {"nodes": [{
-        **_issue_node(151, 0, "2026-07-01"),
-        "team": {"states": {"nodes": [
-            {"id": "st-todo", "name": "Todo"},
-            {"id": "st-done", "name": "Done"},
-        ]}},
-    }]}}}
+    resolve = {
+        "data": {
+            "issues": {
+                "nodes": [
+                    {
+                        **_issue_node(151, 0, "2026-07-01"),
+                        "team": {
+                            "states": {
+                                "nodes": [
+                                    {"id": "st-todo", "name": "Todo"},
+                                    {"id": "st-done", "name": "Done"},
+                                ]
+                            }
+                        },
+                    }
+                ]
+            }
+        }
+    }
     update = {"data": {"issueUpdate": {"success": False}}}
 
     def handler(request: httpx.Request) -> httpx.Response:

@@ -97,10 +97,16 @@ class LinearClient:
         issues: list[Issue] = []
         after: str | None = None
         while True:
-            data = self._gql(_ISSUES_QUERY, {"filter": {
-                "labels": {"name": {"eq": label}},
-                "state": {"name": {"eq": "Todo"}},
-            }, "after": after})
+            data = self._gql(
+                _ISSUES_QUERY,
+                {
+                    "filter": {
+                        "labels": {"name": {"eq": label}},
+                        "state": {"name": {"eq": "Todo"}},
+                    },
+                    "after": after,
+                },
+            )
             page = data["issues"]
             issues.extend(self._parse(n) for n in page["nodes"])
             page_info = page.get("pageInfo", {})
@@ -112,10 +118,16 @@ class LinearClient:
 
     def _resolve(self, identifier: str) -> dict[str, Any]:
         team_key, _, number = identifier.partition("-")
-        data = self._gql(_ISSUES_QUERY, {"filter": {
-            "team": {"key": {"eq": team_key}},
-            "number": {"eq": int(number)},
-        }, "after": None})
+        data = self._gql(
+            _ISSUES_QUERY,
+            {
+                "filter": {
+                    "team": {"key": {"eq": team_key}},
+                    "number": {"eq": int(number)},
+                },
+                "after": None,
+            },
+        )
         nodes = data["issues"]["nodes"]
         if not nodes:
             raise LinearError(f"{identifier} 이슈를 찾지 못했습니다.")

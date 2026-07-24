@@ -44,7 +44,8 @@ def identifier_from_branch(branch: str) -> str | None:
 
 
 _DONE_SECTION_RES = tuple(
-    re.compile(rf"^\*\*{s}\*\*\s*$", re.MULTILINE) for s in ("된 것", "안 된 것", "설계와 달라진 것")
+    re.compile(rf"^\*\*{s}\*\*\s*$", re.MULTILINE)
+    for s in ("된 것", "안 된 것", "설계와 달라진 것")
 )
 
 
@@ -63,9 +64,7 @@ def build_done_comment(url: str, body: str) -> str:
 
 
 def _gh(*args: str, cwd: Path) -> str:
-    return subprocess.run(
-        ["gh", *args], check=True, capture_output=True, text=True, cwd=cwd
-    ).stdout
+    return subprocess.run(["gh", *args], check=True, capture_output=True, text=True, cwd=cwd).stdout
 
 
 def _git(repo: Path, *args: str) -> str:
@@ -135,9 +134,9 @@ def _round_bodies(repo_root: Path, number: int) -> list[str]:
     통과시킬 수 있습니다. 다만 워커 세션은 운영자와 같은 gh 자격증명을 쓰므로 이 검사로
     걸러지지 않습니다 — 워커의 자기 인증은 프롬프트 금지와 하네스 게이트가 막습니다.
     """
-    comments = json.loads(_gh(
-        "pr", "view", str(number), "--json", "comments", cwd=repo_root
-    ))["comments"]
+    comments = json.loads(_gh("pr", "view", str(number), "--json", "comments", cwd=repo_root))[
+        "comments"
+    ]
     return [
         c["body"]
         for c in comments
@@ -147,11 +146,21 @@ def _round_bodies(repo_root: Path, number: int) -> list[str]:
 
 
 def open_dev_prs(repo_root: Path) -> list[int]:
-    items = json.loads(_gh(
-        "pr", "list", "--base", "dev", "--state", "open", "--json", "number",
-        "--limit", "200",  # gh 기본 한도(30)에 잘려 뒤쪽 PR이 영구 누락되는 것을 막습니다
-        cwd=repo_root,
-    ))
+    items = json.loads(
+        _gh(
+            "pr",
+            "list",
+            "--base",
+            "dev",
+            "--state",
+            "open",
+            "--json",
+            "number",
+            "--limit",
+            "200",  # gh 기본 한도(30)에 잘려 뒤쪽 PR이 영구 누락되는 것을 막습니다
+            cwd=repo_root,
+        )
+    )
     return [item["number"] for item in items]
 
 
@@ -173,11 +182,16 @@ def land(client: LinearPort, repo_root: Path, prs: list[int], unattended: bool =
     failed = 0
     for number in prs:
         try:
-            data = json.loads(_gh(
-                "pr", "view", str(number), "--json",
-                "url,title,headRefName,headRefOid,baseRefName,files,body",
-                cwd=repo_root,
-            ))
+            data = json.loads(
+                _gh(
+                    "pr",
+                    "view",
+                    str(number),
+                    "--json",
+                    "url,title,headRefName,headRefOid,baseRefName,files,body",
+                    cwd=repo_root,
+                )
+            )
             # 명시·자동 발견 어느 경로든, 현재 HEAD에 대한 리뷰 통과 기록이 있어야 내립니다
             if not review_clean(_round_bodies(repo_root, number), data["headRefOid"]):
                 if explicit:

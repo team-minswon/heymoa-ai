@@ -3,8 +3,13 @@
 이슈 하나를 받아 PR까지 끝내는 데 필요한 것만 남긴 하네스입니다.
 skill 5개, rule 5개, agent 7개, hook 1개입니다.
 
-시험으로 얹었던 skill 둘은 폐기했습니다. 폐기 조건에 걸렸고, 근거는
+시험으로 얹었던 skill 둘은 별도 skill로 남기지 않았습니다. `reviewing-before-commit`은
+폐기했고(아무도 안 열었습니다), `explaining-with-artifact`는 **폐기했다가 뒤집어**
+`working-an-issue` 5단계·워커 프롬프트·`harness-work` 후 단계로 옮겼습니다. 근거는
 [ADR](../../docs/decisions/2026-07-23-experimental-review-artifact-skills.md)에 적었습니다.
+
+**아티팩트는 이슈마다 한 장씩 남깁니다.** 원본은 `docs/issues/APP-<번호>-<slug>/artifact.html`로
+레포에 커밋하고, publish한 URL은 편의입니다. URL은 만료되지만 레포는 남습니다.
 
 ## rule — 매 세션 읽힌다
 
