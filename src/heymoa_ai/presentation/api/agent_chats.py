@@ -5,8 +5,9 @@
 """
 
 import asyncio
+import contextlib
 import logging
-from collections.abc import AsyncIterator
+from collections.abc import AsyncGenerator, AsyncIterator
 
 from fastapi import Request, Response, status
 from fastapi.responses import JSONResponse, StreamingResponse
@@ -100,14 +101,18 @@ async def resolve_approval(
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
-async def _frames(events: AsyncIterator[object]) -> AsyncIterator[str]:
+async def _frames(events: AsyncIterator[object]) -> AsyncGenerator[str, None]:
     """이벤트 사이가 비면 SSE comment keepalive를 흘려 연결을 살려 둡니다.
 
     **`asyncio.wait_for(anext(...))`를 쓰지 않습니다.** 타임아웃이 pending `__anext__`
     태스크를 취소하고, 그 `CancelledError`가 승인 interrupt를 기다리는 소스 제너레이터로
     전파돼 턴이 죽습니다. `asyncio.wait({task}, timeout=...)`은 타임아웃에 태스크를
-    취소하지 않으므로 이 패턴을 씁니다. 클라이언트가 끊어 제너레이터가 닫히면 `finally`가
-    pending 태스크를 취소해 누수를 막습니다.
+    취소하지 않으므로 이 패턴을 씁니다.
+
+    **클라이언트가 끊어 제너레이터가 닫힐 때 소스를 반드시 정리합니다.** 수동 태스크 관리라
+    바깥의 `async for`가 주던 전파(소스 제너레이터의 finally로 Lock 해제·승인 정리)가
+    사라졌습니다. 그래서 `finally`가 pending 태스크를 취소·회수하고, yield에 멈춰 있어
+    pending이 없더라도 소스를 명시적으로 `aclose`해 소스의 finally가 그 자리에서 돌게 합니다.
     """
     iterator = aiter(events)
     pending: asyncio.Task[object] | None = None
@@ -126,8 +131,16 @@ async def _frames(events: AsyncIterator[object]) -> AsyncIterator[str]:
                 return
             yield to_sse(to_wire(event))  # type: ignore[arg-type]
     finally:
-        if pending is not None:
-            pending.cancel()
+        # pending 회수와 소스 aclose가 서로를 막지 않게 감쌉니다. 바깥 취소 상태에서
+        # 첫 await가 CancelledError를 다시 낼 수 있어서, aclose는 finally에서 항상 돕니다.
+        try:
+            if pending is not None:
+                pending.cancel()
+                with contextlib.suppress(asyncio.CancelledError, Exception):
+                    await pending
+        finally:
+            if isinstance(iterator, AsyncGenerator):
+                await iterator.aclose()
 
 
 __all__ = ["router"]
