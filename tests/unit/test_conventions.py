@@ -95,3 +95,27 @@ def test_commits는_범위를_못_읽으면_실패한다(tmp_path: Path) -> None
     )
     assert got.returncode == 1
     assert "커밋 범위를 읽지 못했습니다" in got.stderr
+
+
+def test_commits도_fixup_제목을_통과시킨다(tmp_path: Path) -> None:
+    """예외가 message에만 있으면 로컬 hook을 통과한 커밋이 CI에서 막힙니다."""
+    repo = tmp_path / "r"
+    repo.mkdir()
+
+    def git(*a: str) -> None:
+        subprocess.run(  # noqa: S603 — 인자가 전부 이 파일의 상수입니다
+            ["git", "-C", str(repo), *a], check=True, capture_output=True
+        )
+
+    git("init", "-q")
+    git("config", "user.email", "t@t")
+    git("config", "user.name", "t")
+    git("commit", "--allow-empty", "-q", "-m", "feat: 첫 커밋")
+    git("commit", "--allow-empty", "-q", "-m", "fixup! feat: 첫 커밋")
+    got = subprocess.run(  # noqa: S603 — 인자가 전부 이 파일의 상수입니다
+        ["sh", SCRIPT, "commits", "HEAD~1..HEAD"],
+        cwd=repo,
+        capture_output=True,
+        text=True,
+    )
+    assert got.returncode == 0, got.stderr

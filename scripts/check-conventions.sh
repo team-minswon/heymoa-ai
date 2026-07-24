@@ -8,6 +8,12 @@ BRANCH_RE='^(build|chore|ci|docs|feat|fix|perf|refactor|revert|style|test)/app-[
 
 check_title() {
     # $1: 검사할 제목. 통과 0, 위반 1(+stderr).
+    # git이 만드는 제목(merge·fixup·squash)은 형식을 못 지키므로 통과시킵니다.
+    # 이 예외는 여기 한 곳에만 둡니다 — message와 commits가 다르게 판정하면
+    # 로컬 hook을 통과한 커밋이 CI에서 막힙니다.
+    case "$1" in
+        "Merge "* | "fixup!"* | "squash!"*) return 0 ;;
+    esac
     if printf '%s' "$1" | grep -qE "$TITLE_RE"; then
         return 0
     fi
@@ -47,9 +53,6 @@ EOF
         ;;
     message)
         subject=$(sed -n '1p' "${2:?메시지 파일 경로가 필요합니다}")
-        case "$subject" in
-            "Merge "* | "fixup!"* | "squash!"*) exit 0 ;;
-        esac
         check_title "$subject" || {
             echo "형식은 <type>(scope 선택): 제목입니다. 예) feat: fastapi 스캐폴드" >&2
             exit 1
