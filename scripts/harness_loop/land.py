@@ -125,11 +125,25 @@ def review_clean(round_bodies: list[str], head_oid: str) -> bool:
     return m is not None and head_oid.startswith(m.group(1))
 
 
+_TRUSTED_ASSOCIATIONS = frozenset({"OWNER", "MEMBER", "COLLABORATOR"})
+
+
 def _round_bodies(repo_root: Path, number: int) -> list[str]:
+    """회차 코멘트를 모읍니다 — **레포에 쓰기 권한이 있는 사람이 남긴 것만** 봅니다.
+
+    누구나 다는 PR 댓글을 리뷰 결과로 신뢰하면, 회차 형식만 흉내 낸 댓글로 무인 병합을
+    통과시킬 수 있습니다. 다만 워커 세션은 운영자와 같은 gh 자격증명을 쓰므로 이 검사로
+    걸러지지 않습니다 — 워커의 자기 인증은 프롬프트 금지와 하네스 게이트가 막습니다.
+    """
     comments = json.loads(_gh(
         "pr", "view", str(number), "--json", "comments", cwd=repo_root
     ))["comments"]
-    return [c["body"] for c in comments if c["body"].startswith("codex CLI 리뷰 회차")]
+    return [
+        c["body"]
+        for c in comments
+        if c["body"].startswith("codex CLI 리뷰 회차")
+        and c.get("authorAssociation") in _TRUSTED_ASSOCIATIONS
+    ]
 
 
 def open_dev_prs(repo_root: Path) -> list[int]:
