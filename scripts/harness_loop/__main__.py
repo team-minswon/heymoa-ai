@@ -25,6 +25,7 @@ class LinearPort(Protocol):
     """work 루프가 쓰는 Linear 동작 — 테스트에서 가짜로 대체합니다."""
 
     def todo_issues(self, label: str = "heymoa-ai") -> list[Issue]: ...
+    def claim(self, identifier: str) -> bool: ...
     def set_state(self, identifier: str, state: str) -> None: ...
     def comment(self, identifier: str, body: str) -> None: ...
 
@@ -53,6 +54,18 @@ async def work(
             log.info("Todo 큐가 비었습니다 — 종료합니다.")
             break
         issue = queue[0]
+        # 워커(과금)를 띄우기 전에 선점합니다. 실패(예외·False)는 이 run의 실패가 아니라
+        # 다른 run의 정상 진행이므로 results에 세지 않고 다음 이슈로 넘어갑니다 (limit 미소모).
+        try:
+            claimed = client.claim(issue.identifier)
+        except Exception:  # claim 예외가 루프를 죽이면 안 됩니다 — skip하고 다음 이슈로
+            log.exception("%s: claim 예외 — 건너뜁니다", issue.identifier)
+            skipped.add(issue.identifier)
+            continue
+        if not claimed:
+            log.info("%s: 다른 run이 선점했습니다 — 건너뜁니다", issue.identifier)
+            skipped.add(issue.identifier)
+            continue
         log.info("=== %s: %s ===", issue.identifier, issue.title)
         try:
             result = await runner(issue, repo_root, timeout_s)
