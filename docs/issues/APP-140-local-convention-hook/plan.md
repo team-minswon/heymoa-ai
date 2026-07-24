@@ -46,117 +46,20 @@ Task 2·3은 서로 독립이고 둘 다 Task 1(스크립트)에 의존한다. T
 
 - [ ] **Step 1: 실패 테스트를 쓴다**
 
-`tests/unit/test_conventions.py` (tests/unit/ 배치 → conftest가 `unit` 마커 자동 부여, 기본 `-m 'not eval'`에서 돈다):
+실물은 `tests/unit/test_conventions.py`입니다. `tests/unit/` 아래라 conftest가 `unit` 마커를 붙이고 기본 `-m 'not eval'`에서 돕니다.
 
-```python
-"""규약 검사 스크립트가 좋은/나쁜 브랜치명·커밋 제목을 가른다. CI와 git hook이 이 스크립트를 공용한다."""
+케이스는 여섯입니다.
 
-import subprocess
-from pathlib import Path
+| 무엇 | 기대 |
+|---|---|
+| 규약을 지킨 브랜치명 | exit 0 |
+| 규약을 어긴 브랜치명 | exit 1 + stderr |
+| 규약을 지킨 커밋 제목 | exit 0 |
+| 규약을 어긴 커밋 제목 | exit 1 + stderr |
+| `Merge`·`fixup!`·`squash!` 접두 | exit 0 (git이 만드는 제목이라 통과시킵니다) |
+| 범위 안에 나쁜 제목이 섞인 `commits` | exit 1 |
 
-SCRIPT = str(Path(__file__).resolve().parents[2] / "scripts" / "check-conventions.sh")
-
-
-def _run(*args: str, stdin: str | None = None) -> subprocess.CompletedProcess[str]:
-    return subprocess.run(  # noqa: S603 — 인자가 전부 이 파일의 상수입니다
-        ["sh", SCRIPT, *args],
-        capture_output=True,
-        text=True,
-        input=stdin,
-    )
-
-
-def test_좋은_브랜치명은_통과한다() -> None:
-    for name in ("feat/app-69/fastapi-scaffold", "ci/app-140/local-convention-hook"):
-        assert _run("branch", name).returncode == 0, name
-
-
-def test_나쁜_브랜치명은_막는다() -> None:
-    for name in (
-        "feature/app-1/x",  # type 오타
-        "feat/1/x",  # app- 접두 없음
-        "feat/app-1/UpperCase",  # 대문자
-        "feat/app-x/y",  # 번호가 숫자 아님
-        "main",
-    ):
-        assert _run("branch", name).returncode == 1, name
-
-
-def test_좋은_커밋_제목은_통과한다(tmp_path: Path) -> None:
-    for subject in ("feat: fastapi 스캐폴드", "fix(chat): SSE 종료 이벤트", "revert: 되돌림"):
-        f = tmp_path / "msg"
-        f.write_text(subject + "\n")
-        assert _run("message", str(f)).returncode == 0, subject
-
-
-def test_나쁜_커밋_제목은_막는다(tmp_path: Path) -> None:
-    for subject in ("제목만 있음", "feat 콜론 없음", "Feat: 대문자 type"):
-        f = tmp_path / "msg"
-        f.write_text(subject + "\n")
-        assert _run("message", str(f)).returncode == 1, subject
-
-
-def test_merge와_fixup_squash_접두는_통과한다(tmp_path: Path) -> None:
-    for subject in ("Merge branch 'dev'", "fixup! feat: 스캐폴드", "squash! fix: 버그"):
-        f = tmp_path / "msg"
-        f.write_text(subject + "\n")
-        assert _run("message", str(f)).returncode == 0, subject
-
-
-def test_commits는_범위의_나쁜_제목을_잡는다(tmp_path: Path) -> None:
-    """commits는 message와 같은 제목 정규식을 쓰지만 git log 순회(heredoc, 빈 줄 skip)를 따로 검증한다."""
-    repo = tmp_path / "r"
-    repo.mkdir()
-
-    def git(*a: str) -> None:
-        subprocess.run(  # noqa: S603 — 인자가 전부 이 파일의 상수입니다
-            ["git", "-C", str(repo), *a], check=True, capture_output=True
-        )
-
-    git("init", "-q")
-    git("config", "user.email", "t@t")
-    git("config", "user.name", "t")
-    git("commit", "--allow-empty", "-q", "-m", "feat: 첫 커밋")
-    assert _run("commits", "HEAD~1..HEAD").returncode == 0  # cwd 아님: repo에서 실행해야
-    # 나쁜 커밋을 얹고 repo 안에서 범위를 검사
-    git("commit", "--allow-empty", "-q", "-m", "제목만 있음")
-    got = subprocess.run(  # noqa: S603 — 인자가 전부 이 파일의 상수입니다
-        ["sh", SCRIPT, "commits", "HEAD~1..HEAD"],
-        cwd=repo,
-        capture_output=True,
-        text=True,
-    )
-    assert got.returncode == 1
-    assert "제목만 있음" in got.stderr
-```
-
-주의: `commits`는 현재 디렉토리의 git 저장소를 본다. 첫 assert는 이 리포에서 도는데 `HEAD~1..HEAD`가 이 리포의 마지막 커밋을 검사하므로 규약을 지킨 커밋이어야 통과한다 — 불안정하다. **Step 1에서 그 첫 assert 줄은 지우고**, `commits` 검증은 마지막 블록(별도 tmp repo에서 `cwd=repo`로 실행)만 남긴다. 아래 최종본이 그렇게 정리된 형태다:
-
-```python
-def test_commits는_범위의_나쁜_제목을_잡는다(tmp_path: Path) -> None:
-    """commits는 message와 같은 제목 정규식을 쓰지만 git log 순회(heredoc, 빈 줄 skip)를 따로 검증한다."""
-    repo = tmp_path / "r"
-    repo.mkdir()
-
-    def git(*a: str) -> None:
-        subprocess.run(  # noqa: S603 — 인자가 전부 이 파일의 상수입니다
-            ["git", "-C", str(repo), *a], check=True, capture_output=True
-        )
-
-    git("init", "-q")
-    git("config", "user.email", "t@t")
-    git("config", "user.name", "t")
-    git("commit", "--allow-empty", "-q", "-m", "feat: 첫 커밋")
-    git("commit", "--allow-empty", "-q", "-m", "제목만 있음")
-    got = subprocess.run(  # noqa: S603 — 인자가 전부 이 파일의 상수입니다
-        ["sh", SCRIPT, "commits", "HEAD~1..HEAD"],
-        cwd=repo,
-        capture_output=True,
-        text=True,
-    )
-    assert got.returncode == 1
-    assert "제목만 있음" in got.stderr
-```
+`commits` 검증은 **별도 tmp 저장소**를 만들어 그 안에서 돌립니다. 이 리포에서 `HEAD~1..HEAD`를 검사하면 마지막 커밋이 무엇이냐에 따라 결과가 바뀌어 불안정합니다.
 
 - [ ] **Step 2: 테스트가 실패하는지 확인한다**
 
@@ -165,66 +68,13 @@ Expected: FAIL — 스크립트가 없어 모든 케이스가 exit 127 등으로
 
 - [ ] **Step 3: 스크립트를 쓴다**
 
-`scripts/check-conventions.sh`:
+실물은 `scripts/check-conventions.sh`입니다. 여기 전문을 옮겨 적지 않습니다.
 
-```sh
-#!/bin/sh
-# 브랜치명·커밋 제목이 조직 표준(docs pm/github/README.md)에 맞는지 검사한다.
-# CI convention 잡과 로컬 git hook이 같은 이 스크립트를 부른다. 정규식은 여기 한 곳에만 산다.
-set -eu
+정한 것만 적습니다.
 
-TITLE_RE='^(build|chore|ci|docs|feat|fix|perf|refactor|revert|style|test)(\([a-z0-9-]+\))?: .+'
-BRANCH_RE='^(build|chore|ci|docs|feat|fix|perf|refactor|revert|style|test)/app-[0-9]+/[a-z0-9-]+$'
-
-check_title() {
-    # $1: 검사할 제목. 통과 0, 위반 1(+stderr).
-    if printf '%s' "$1" | grep -qE "$TITLE_RE"; then
-        return 0
-    fi
-    echo "커밋 제목 형식 위반: $1" >&2
-    return 1
-}
-
-case "${1:-}" in
-    branch)
-        name=${2:-}
-        if printf '%s' "$name" | grep -qE "$BRANCH_RE"; then
-            exit 0
-        fi
-        echo "브랜치명이 규칙에 안 맞는다: $name" >&2
-        echo "형식은 <type>/app-<번호>/<영문-slug>. 예) feat/app-69/fastapi-scaffold" >&2
-        echo "app- 접두가 없으면 Linear가 PR을 못 잡는다." >&2
-        exit 1
-        ;;
-    commits)
-        # heredoc으로 while을 현재 셸에서 돌린다 — CI의 `< <(...)`(bash 전용)를 POSIX로 이식.
-        # 파이프였다면 서브셸이라 fail·exit이 새어나가지 않는다.
-        fail=0
-        while IFS= read -r subject; do
-            [ -z "$subject" ] && continue
-            check_title "$subject" || fail=1
-        done <<EOF
-$(git log --no-merges --format='%s' "${2:-}")
-EOF
-        exit "$fail"
-        ;;
-    message)
-        subject=$(sed -n '1p' "${2:?메시지 파일 경로가 필요하다}")
-        case "$subject" in
-            "Merge "* | "fixup!"* | "squash!"*) exit 0 ;;
-        esac
-        check_title "$subject" || {
-            echo "형식은 <type>(scope 선택): 제목. 예) feat: fastapi 스캐폴드" >&2
-            exit 1
-        }
-        exit 0
-        ;;
-    *)
-        echo "usage: check-conventions.sh {branch <이름>|commits <rev-range>|message <파일>}" >&2
-        exit 2
-        ;;
-esac
-```
+- 정규식 두 개(`TITLE_RE`·`BRANCH_RE`)가 이 스크립트에만 삽니다. CI와 hook이 같은 것을 부릅니다
+- `commits`는 heredoc으로 while을 현재 셸에서 돌립니다. CI가 쓰던 `< <(...)`는 bash 전용이고, 파이프로 바꾸면 서브셸이라 `fail` 값이 새어나가지 않습니다
+- 서브커맨드가 없거나 오타면 exit 2로 위반(exit 1)과 구분합니다
 
 - [ ] **Step 4: 테스트가 통과하는지 확인한다**
 
@@ -250,28 +100,15 @@ git commit -m "ci: 브랜치·커밋 규약 검사 스크립트와 테스트 추
 **Interfaces:**
 - Consumes: Task 1의 `scripts/check-conventions.sh` (`branch`, `message` 서브커맨드). 경로는 `git rev-parse --show-toplevel`으로 worktree 루트에서 찾는다.
 
-- [ ] **Step 1: `.githooks/pre-commit`을 쓴다**
+- [ ] **Step 1~2: hook 두 개를 쓴다**
 
-```sh
-#!/bin/sh
-# 커밋 전에 현재 브랜치명이 규약에 맞는지 본다. --no-verify로 우회 가능(강제는 CI 몫).
-# detached HEAD(하네스 worktree)·main·dev는 검사하지 않는다.
-branch=$(git symbolic-ref --quiet --short HEAD) || exit 0
-case "$branch" in
-    main | dev) exit 0 ;;
-esac
-exec sh "$(git rev-parse --show-toplevel)/scripts/check-conventions.sh" branch "$branch"
-```
+실물은 `.githooks/pre-commit`과 `.githooks/commit-msg`입니다. 여기 전문을 옮겨 적지 않습니다 — 두 곳에 두면 갈라집니다.
 
-`git symbolic-ref --quiet --short HEAD`는 detached HEAD에서 비-0을 반환한다. `|| exit 0`이 그때 skip한다.
+정한 것만 적습니다.
 
-- [ ] **Step 2: `.githooks/commit-msg`를 쓴다**
-
-```sh
-#!/bin/sh
-# 커밋 메시지 첫 줄이 제목 규약에 맞는지 본다. $1은 git이 넘기는 메시지 파일 경로.
-exec sh "$(git rev-parse --show-toplevel)/scripts/check-conventions.sh" message "$1"
-```
+- `pre-commit`은 현재 브랜치명을 봅니다. `git symbolic-ref --quiet --short HEAD`가 detached HEAD(하네스 worktree)에서 비-0을 반환하므로 `|| exit 0`으로 건너뜁니다. `main`·`dev`도 검사하지 않습니다
+- `commit-msg`는 git이 넘기는 메시지 파일(`$1`)의 첫 줄을 봅니다
+- 둘 다 `git rev-parse --show-toplevel`로 worktree 루트를 찾아 같은 스크립트를 부릅니다
 
 - [ ] **Step 3: 실행 비트를 주고 동작을 확인한다**
 
