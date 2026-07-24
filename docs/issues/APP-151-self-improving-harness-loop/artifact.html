@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name=viewport content="width=device-width,initial-scale=1"><style>:root{color-scheme:light}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#faf9f5;color:#141413}img{max-width:100%}</style></head><body>
-<title>하네스 v003 청사진 — 자기개선 루프</title>
+<title>하네스 v003 청사진</title>
 <style>
   :root {
     --bg: #F6F5F1;
@@ -301,12 +301,12 @@
 
   <!-- ═══════════ 1. 바깥 루프 ═══════════ -->
   <section>
-    <div class="eyebrow">outer loop</div>
-    <h2>바깥 루프 — 이슈 하나가 도는 길</h2>
+    <div class="eyebrow">바깥 루프</div>
+    <h2>이슈 하나가 도는 길</h2>
     <p class="sub">
       파란 점이 <b>이슈 하나</b>입니다. Linear Todo 큐에서 나와 새 worktree·새 세션을 배정받고,
       PR이 되어 사람의 <code>land</code>를 기다립니다. 도는 동안 codex 리뷰 지적은
-      findings 원장에 쌓입니다 — 이게 자기개선의 원료입니다.
+      findings 원장에 쌓입니다. 이게 자기개선의 원료입니다.
     </p>
     <div class="card">
       <div class="loop-stage">
@@ -339,7 +339,7 @@
           </g>
           <g>
             <rect class="box hl" x="366" y="58" width="204" height="76" rx="10" />
-            <text class="t" x="468" y="84" text-anchor="middle">새 세션 — 안쪽 파이프라인</text>
+            <text class="t" x="468" y="84" text-anchor="middle">새 세션 (안쪽 파이프라인)</text>
             <text class="d" x="468" y="102" text-anchor="middle">orchestrator가 전문가 선발</text>
             <text class="d" x="468" y="117" text-anchor="middle">설계 → 구현 → 게이트 → 리뷰</text>
           </g>
@@ -350,10 +350,10 @@
           </g>
           <g>
             <rect class="box hl" x="746" y="64" width="150" height="64" rx="10" />
-            <text class="t" x="821" y="91" text-anchor="middle">land — merge flow</text>
+            <text class="t" x="821" y="91" text-anchor="middle">land (merge flow)</text>
             <text class="d" x="821" y="109" text-anchor="middle">리뷰 통과 PR 자동 · 하네스만 🔒</text>
           </g>
-          <text class="lbl" x="470" y="20" text-anchor="middle">다음 Todo로 — 큐가 비면 종료</text>
+          <text class="lbl" x="470" y="20" text-anchor="middle">다음 Todo로. 큐가 비면 종료</text>
 
           <!-- 기억 계층 -->
           <g>
@@ -398,9 +398,9 @@
       </div>
       <div class="loop-foot">
         <div class="legend">
-          <span><span class="dot auto"></span>무인 — 드라이버가 진행</span>
+          <span><span class="dot auto"></span>무인 (드라이버가 진행)</span>
           <span><span class="dot human"></span>🔒 사람 게이트: 하네스 편집 PR만</span>
-          <span><span class="dot mem"></span>점선 상자 — 세션 밖에 남는 기억</span>
+          <span><span class="dot mem"></span>점선 상자는 세션 밖에 남는 기억</span>
         </div>
         <button class="play" id="loopToggle" type="button">⏸ 일시정지</button>
       </div>
@@ -409,8 +409,8 @@
 
   <!-- ═══════════ 2. 4계층 ═══════════ -->
   <section>
-    <div class="eyebrow">structure</div>
-    <h2>하네스 4계층 — 무엇이 어디에 사나</h2>
+    <div class="eyebrow">구조</div>
+    <h2>하네스 4계층</h2>
     <p class="sub">
       아래 두 층은 이미 있고(외부 팩·레포 규약), 위 두 층이 이번에 새로 생깁니다.
       원본은 전부 <code>harness/v003-&lt;날짜&gt;/</code>에 두고 <code>.claude/</code>는
@@ -419,7 +419,7 @@
     <div class="layers">
       <div class="layer card">
         <span class="lv">L3 · 신설</span>
-        <span class="name">workflow 드라이버 — 바깥 루프</span>
+        <span class="name">workflow 드라이버 (바깥 루프)</span>
         <span class="desc"><b><code>scripts/harness_loop</code></b> (Claude Agent SDK).
           <code>work</code>는 큐→PR을 무인 반복, <code>land</code>는 리뷰 통과 PR을 자동
           merge·Done(하네스 편집 PR만 사람 확인). 시도마다 <code>query()</code> 새 세션 + git worktree.</span>
@@ -427,7 +427,7 @@
       </div>
       <div class="layer card">
         <span class="lv">L2 · 신설</span>
-        <span class="name">전문가 길드 agents — 안쪽 파이프라인</span>
+        <span class="name">전문가 길드 agents (안쪽 파이프라인)</span>
         <span class="desc"><b><code>.claude/agents/*.md</code></b> 커스텀 subagent 7장:
           상비군(planner · implementer · evaluator · reviewer) + 도메인 전문가
           (qa · langgraph · llmops). orchestrator는 별도 agent가 아니라
@@ -436,7 +436,7 @@
       </div>
       <div class="layer card">
         <span class="lv">L1 · 유지</span>
-        <span class="name">레포 rules · skills — 도메인 규약</span>
+        <span class="name">레포 rules · skills (도메인 규약)</span>
         <span class="desc">v002의 rules 5(경로·이슈·시각화·무인 규칙)와 skills 5
           (<code>working-an-issue</code>·<code>committing</code> 등). 이 레포에서만 통하는
           지식이라 직접 소유하고, 실제로 밟은 지뢰만 적습니다.</span>
@@ -444,7 +444,7 @@
       </div>
       <div class="layer card">
         <span class="lv">L0 · 확장</span>
-        <span class="name">외부 skill 팩 — marketplace 플러그인</span>
+        <span class="name">외부 skill 팩 (marketplace 플러그인)</span>
         <span class="desc">범용 프로세스는 만들지 않고 <b>설치</b>합니다. 버전·SHA는
           <code>installed_plugins.json</code>이 추적하고, 마켓별 auto-update 토글로 갱신.
           프로젝트 <code>.claude/settings.json</code>의 <code>enabledPlugins</code>로 켜고 끕니다.</span>
@@ -460,10 +460,10 @@
 
   <!-- ═══════════ 2.5 플러그인 scope ═══════════ -->
   <section>
-    <div class="eyebrow">plugin scope</div>
-    <h2>플러그인 명세 — 무엇이 어느 범위에서 어느 직군을 덮나</h2>
+    <div class="eyebrow">플러그인</div>
+    <h2>플러그인 명세와 적용 범위</h2>
     <p class="sub">
-      이 하네스는 <b>이 레포를 개발하는 워크플로 전용</b>입니다 — 런타임 서비스(<code>src/heymoa_ai</code>)와는
+      이 하네스는 <b>이 레포를 개발하는 워크플로 전용</b>입니다. 런타임 서비스(<code>src/heymoa_ai</code>)와는
       별개입니다. 범용 프로세스는 플러그인으로 설치하고, scope(user/project)로 적용 범위를 통제합니다.
     </p>
     <div class="card tbl-wrap">
@@ -472,13 +472,13 @@
         <tbody>
           <tr><td>superpowers</td><td>project</td><td>plan · 개발</td><td>brainstorming→writing-plans→SDD→TDD 프로세스 골격</td></tr>
           <tr><td>ponytail</td><td>project</td><td>개발</td><td>과설계 억제(YAGNI 사다리). 모든 코딩 작업에 상시</td></tr>
-          <tr><td>rtk</td><td>user (PreToolUse hook)</td><td>공통</td><td>Bash 출력 토큰 절약 프록시 — 워커 세션에도 자동 적용</td></tr>
-          <tr><td>context7</td><td>user + 레포 <code>.mcp.json</code></td><td>공통</td><td>라이브러리 문서 — LangGraph·SDK API는 기억으로 답하지 않음</td></tr>
+          <tr><td>rtk</td><td>user (PreToolUse hook)</td><td>공통</td><td>Bash 출력 토큰 절약 프록시. 워커 세션에도 자동 적용</td></tr>
+          <tr><td>context7</td><td>user + 레포 <code>.mcp.json</code></td><td>공통</td><td>라이브러리 문서. LangGraph·SDK API는 기억으로 답하지 않음</td></tr>
           <tr><td>linear</td><td>user</td><td>이슈</td><td>사람 세션의 Linear 조회. 무인 세션은 GraphQL 헬퍼 CLI 사용</td></tr>
-          <tr><td>code-review · security-guidance</td><td>project</td><td>리뷰 보조</td><td>참고용 — <b>게이트는 codex CLI</b>(구현자와 다른 agent)</td></tr>
+          <tr><td>code-review · security-guidance</td><td>project</td><td>리뷰 보조</td><td>참고용. <b>게이트는 codex CLI</b>(구현자와 다른 agent)</td></tr>
           <tr><td>commit-commands</td><td>project</td><td>개발</td><td>커밋·PR 보조 명령</td></tr>
           <tr><td>skill-creator · claude-md-management</td><td>project</td><td>하네스 정비</td><td>전문가 증원(정원사) 단계에서 agent·skill을 만들 때</td></tr>
-          <tr><td>ralph-loop</td><td>project</td><td>—</td><td>드라이버(scripts/harness_loop)가 대체 — 관찰 후 비활성 후보</td></tr>
+          <tr><td>ralph-loop</td><td>project</td><td>없음</td><td>드라이버(scripts/harness_loop)가 대체. 관찰 후 비활성 후보</td></tr>
           <tr><td>mattpocock/skills</td><td><b>P3 도입 예정</b> (project)</td><td>plan · 개발</td><td>스펙→티켓→구현 규율. superpowers 중복 매핑 후 선별 활성</td></tr>
         </tbody>
       </table>
@@ -487,11 +487,11 @@
 
   <!-- ═══════════ 3. 역할 ═══════════ -->
   <section>
-    <div class="eyebrow">specialist guild</div>
-    <h2>전문가 길드 — 최소로 시작하고, 관측이 채용합니다</h2>
+    <div class="eyebrow">전문가 길드</div>
+    <h2>최소로 시작하는 로스터와 증원 후보</h2>
     <p class="sub">
       <b>처음부터 확정인 것은 둘뿐입니다: orchestrator(메인 세션)와 reviewer(codex).</b>
-      나머지는 전부 <b>증원 후보 카탈로그</b>입니다 — 미리 만들면 상상 전문가가 되어 선발
+      나머지는 전부 <b>증원 후보 카탈로그</b>입니다. 미리 만들면 상상 전문가가 되어 선발
       규칙만 흐립니다(트리거 전에 만들지 않는다는 roadmap 원칙). findings 원장의 재발이
       최소 개입 사다리의 마지막 단에 도달했을 때, 카탈로그의 설계대로 채용합니다.
       직군마다 도구·모델·프리로드 skill을 frontmatter로 고정하는 것이 분리의 실익입니다.
@@ -522,10 +522,10 @@
         <div class="meta">tools <b>Bash·Read</b> · model <b>sonnet (아주 간단한 작업)</b> · 판정문을 파일로 기록</div>
       </div>
       <div class="role card">
-        <header><span class="rname">reviewer</span><span class="tag">확정 — codex</span></header>
+        <header><span class="rname">reviewer</span><span class="tag">확정: codex</span></header>
         <p>리뷰 전문. <code>codex review --base dev</code> CLI 회차를 돌리고 지적을 구조화해
           반환합니다. P1·P2가 남으면 orchestrator가 구현으로 되돌립니다.</p>
-        <div class="meta">실행 주체 <b>codex CLI — 구현자(Claude)와 다른 agent</b> · tools <b>Bash·Read</b> · findings → 원장 append</div>
+        <div class="meta">실행 주체 <b>codex CLI. 구현자(Claude)와 다른 agent</b> · tools <b>Bash·Read</b> · findings → 원장 append</div>
       </div>
       <div class="role card">
         <header><span class="rname">qa-engineer</span><span class="tag main">증원 후보</span></header>
@@ -556,7 +556,7 @@
       <table>
         <thead><tr><th>채용 트리거 (원장에서 관측되면)</th><th>카탈로그에서 채용</th></tr></thead>
         <tbody>
-          <tr><td>결정론 검사로 잡히는 재발</td><td><b>채용 없음</b> — evaluator 게이트에 검사만 추가 (사다리 1단)</td></tr>
+          <tr><td>결정론 검사로 잡히는 재발</td><td><b>채용 없음</b>. evaluator 게이트에 검사만 추가 (사다리 1단)</td></tr>
           <tr><td>설계 단계 결함의 판단형 재발</td><td>planner</td></tr>
           <tr><td>구현 결함의 판단형 재발</td><td>implementer (또는 그 클래스 전담 전문가)</td></tr>
           <tr><td>테스트 품질 문제 반복</td><td>qa-engineer</td></tr>
@@ -570,17 +570,17 @@
       <b>Agent Teams는 채택하지 않고 보류합니다.</b>
       <span class="why">teammate 간 직접 통신·공유 task list가 매력적이지만, 실험 플래그
       (<code>CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS=1</code>) 뒤에 있고 세션 resume 시 복원이 안 되며
-      토큰 비용이 subagent보다 높습니다. 무인 루프는 재현성이 생명이라 지금은 부적합 —
+      토큰 비용이 subagent보다 높습니다. 무인 루프는 재현성이 생명이라 지금은 부적합합니다.
       <b>되돌림 조건: Teams가 GA되고, 이슈 간 병렬 처리가 실제 병목으로 관측될 때.</b></span>
     </div>
   </section>
 
   <!-- ═══════════ 4. 안쪽 파이프라인 ═══════════ -->
   <section>
-    <div class="eyebrow">inner pipeline</div>
-    <h2>안쪽 파이프라인 — 세션 하나가 이슈를 처리하는 순서</h2>
+    <div class="eyebrow">안쪽 파이프라인</div>
+    <h2>세션 하나가 이슈를 처리하는 순서</h2>
     <p class="sub">
-      순차가 기본이고, 병렬은 한 곳뿐입니다 — plan이 독립이라고 표시한 구현 태스크.
+      순차가 기본이고, 병렬은 한 곳뿐입니다. plan이 독립이라고 표시한 구현 태스크.
       아래는 자동 재생됩니다(카드에 마우스를 올리면 멈춥니다).
     </p>
     <div class="card stepper" id="stepper">
@@ -600,31 +600,31 @@
           <div class="sname">구현 + 전문가</div>
           <div class="sdesc">태스크 병렬 · 도메인 전문가 투입</div>
         </div>
-        <div class="step" data-cap="<b>evaluator</b>가 ruff·mypy·lint-imports·pytest(2회)를 돌립니다. 종료 코드가 곧 판정 — 실패면 implementer로 되돌아갑니다. ralph의 story별 passes 게이트와 같은 원리입니다.">
+        <div class="step" data-cap="<b>evaluator</b>가 ruff·mypy·lint-imports·pytest(2회)를 돌립니다. 종료 코드가 곧 판정입니다. 실패면 implementer로 되돌아갑니다. ralph의 story별 passes 게이트와 같은 원리입니다.">
           <div class="n">STEP 4</div>
           <div class="sname">evaluator</div>
           <div class="sdesc">결정론 게이트 · passes 판정</div>
         </div>
-        <div class="step loopback" data-cap="<b>reviewer</b>가 codex CLI 리뷰를 돌리고, P1·P2가 0건이 될 때까지 수정 회차를 반복합니다. 회차는 PR 코멘트로, 지적은 <b>findings 원장에 append</b> — 여기서 자기개선 원료가 나옵니다.">
+        <div class="step loopback" data-cap="<b>reviewer</b>가 codex CLI 리뷰를 돌리고, P1·P2가 0건이 될 때까지 수정 회차를 반복합니다. 회차는 PR 코멘트로, 지적은 <b>findings 원장에 append</b>. 여기서 자기개선 원료가 나옵니다.">
           <div class="n">STEP 5</div>
           <div class="sname">reviewer</div>
           <div class="sdesc">codex 회차 · 원장 append</div>
         </div>
-        <div class="step" data-cap="PR 오픈(Closes APP-N, 명사형 제목). 세션은 여기서 끝 — <b>merge는 land flow</b>에서 사람이 합니다. 컨텍스트는 버려지고, 남는 건 git·Linear·원장뿐입니다.">
+        <div class="step" data-cap="PR 오픈(Closes APP-N, 명사형 제목). 세션은 여기서 끝나고 <b>merge는 land flow</b>에서 사람이 합니다. 컨텍스트는 버려지고, 남는 건 git·Linear·원장뿐입니다.">
           <div class="n">STEP 6</div>
           <div class="sname">PR → 종료</div>
           <div class="sdesc">세션 폐기 · 기억은 밖에</div>
         </div>
       </div>
-      <div class="step-caption" id="stepCaption">재생 중 —</div>
+      <div class="step-caption" id="stepCaption">재생 중</div>
     </div>
   </section>
 
   <!-- ═══════════ 5. 차용 매핑 ═══════════ -->
   <section>
-    <div class="eyebrow">borrowed ideas</div>
+    <div class="eyebrow">차용</div>
     <h2>어디서 무엇을 가져왔나</h2>
-    <p class="sub">만들 것과 설치할 것을 구분합니다 — 범용 프로세스는 설치하고, 이 레포의 판단만 만듭니다.</p>
+    <p class="sub">만들 것과 설치할 것을 구분합니다. 범용 프로세스는 설치하고, 이 레포의 판단만 만듭니다.</p>
     <div class="card tbl-wrap">
       <table>
         <thead><tr><th>출처</th><th>가져오는 것</th><th>우리 구현</th></tr></thead>
@@ -652,7 +652,7 @@
           <tr>
             <td>ponytail · rtk<span class="src">이미 설치됨</span></td>
             <td>과설계 억제 · 토큰 절약 hook</td>
-            <td>현행 유지 — 워커 세션에도 사용자 레벨 hook이 그대로 걸립니다</td>
+            <td>현행 유지. 워커 세션에도 사용자 레벨 hook이 그대로 걸립니다</td>
           </tr>
         </tbody>
       </table>
@@ -661,11 +661,11 @@
 
   <!-- ═══════════ 5.5 자기개선 ═══════════ -->
   <section>
-    <div class="eyebrow">self-improvement</div>
-    <h2>자기개선 — 최소 개입 사다리, 증원은 마지막 단</h2>
+    <div class="eyebrow">자기개선</div>
+    <h2>최소 개입 사다리</h2>
     <p class="sub">
       reviewer(codex)가 <b>같은 클래스의 P1·P2를 3회 이상</b> 잡으면 개선이 발동합니다.
-      단 <b>전문가 증원이 기본값이 아닙니다</b> — 더 싼 개입부터 시도합니다:
+      단 <b>전문가 증원이 기본값이 아닙니다</b>. 더 싼 개입부터 시도합니다:
       결정론 게이트로 잡히면 검사 한 줄이 전문가보다 확실하고, 프롬프트 한 줄로 잡히면
       기존 agent 보강이 낫습니다. <b>판단이 필요한 재발만</b> 카탈로그에서 채용합니다.
       재발 카운트가 성립하려면 원장의 클래스는 <b>제한 vocabulary(10개 내외)</b>여야 하고,
@@ -690,11 +690,11 @@ flowchart LR
 
   <!-- ═══════════ 6. 로드맵 ═══════════ -->
   <section>
-    <div class="eyebrow">roadmap</div>
-    <h2>구현 순서 — 이슈 단위 4단계</h2>
+    <div class="eyebrow">구현 순서</div>
+    <h2>이슈 단위 4단계</h2>
     <p class="sub">
       각 단계가 Linear 이슈 1~2개입니다. 앞 단계가 없으면 뒷 단계는 관측할 데이터가 없어
-      상상 설계가 됩니다 — 그래서 이 순서입니다.
+      상상 설계가 됩니다. 그래서 이 순서입니다.
     </p>
     <div class="phases">
       <div class="phase now">
@@ -703,7 +703,7 @@ flowchart LR
           <div class="ph-title">바깥 루프 <span class="pill">APP-151 · 설계 중</span></div>
           <p><code>scripts/harness_loop</code>(work·land) + Linear GraphQL 헬퍼 + findings 원장 +
           worktree 격리. <b>성공 기준: Todo 1개가 사람 개입 없이 PR까지.</b>
-          역할 분리는 아직 없이 orchestrator 혼자 다 합니다 — 그래야 P2에서 분리의 실익을 잴 수 있습니다.</p>
+          역할 분리는 아직 없이 orchestrator 혼자 다 합니다. 그래야 P2에서 분리의 실익을 잴 수 있습니다.</p>
         </div>
       </div>
       <div class="phase">
@@ -737,9 +737,9 @@ flowchart LR
       <div class="phase hold">
         <div class="ph-dot">⏸</div>
         <div class="ph-body">
-          <div class="ph-title">보류 — 트리거가 올 때까지 <span class="pill">상상 금지</span></div>
+          <div class="ph-title">보류. 트리거가 올 때까지 <span class="pill">상상 금지</span></div>
           <p><b>정원사 = 전문가 증원</b>: 같은 클래스 P1·P2 3회 재발이 원장에 실제로 보일 때,
-          그 단계(plan/개발/검증)의 전문가 agent를 추가하는 이슈를 팝니다 — 사람 승인 PR.
+          그 단계(plan/개발/검증)의 전문가 agent를 추가하는 이슈를 팝니다. 사람 승인 PR입니다.
           <b>Agent Teams</b>: GA + 이슈 간 병렬이 실제 병목일 때.
           트리거 전에 만들면 상상 전문가가 되어 선발 규칙만 흐립니다.</p>
         </div>
@@ -759,7 +759,7 @@ flowchart LR
       <div class="q">
         <b>제안 (계획 승인 시 이대로)</b>
         <span>APP-151은 현행 범위(바깥 루프)로 P1을 담당하고, 전문가 길드는 P2 후속 이슈로
-        팝니다 — P1을 돌려본 관측이 있어야 P2의 선발 규칙이 상상이 아니게 됩니다.</span>
+        팝니다. P1을 돌려본 관측이 있어야 P2의 선발 규칙이 상상이 아니게 됩니다.</span>
       </div>
     </div>
   </section>

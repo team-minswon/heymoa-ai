@@ -47,7 +47,7 @@ uv run python -m scripts.harness_loop land   # merge flow: 리뷰 통과 PR 자�
 - **식별자(브랜치명·파일명)는 영어만.** 문서 본문·이슈 제목·커밋 메시지는 한글
 - **제목(PR·squash·커밋)은 명사형으로 끝낸다.** 서술어는 본문에. Linear가 PR 제목을 이슈에
   붙여서 서술어 제목은 목록에서 튄다. `feat: … checkpointer 추가`(O), `… 붙입니다`(X).
-  `working-an-issue` skill의 "제목은 명사형입니다"에 표가 있다
+  `working-an-issue` skill의 "명사형 제목"에 표가 있다
 - 기본 브랜치는 **`dev`**다. feature는 dev로 PR을 올리고, dev에서 main으로는 배포할 때 올린다(heymoa-server와 같다)
 - **Linear 키를 커밋 메시지에 넣지 않는다** (heymoa-server는 넣지만 우리는 안 넣는다).
   브랜치명과 PR 본문 `Closes APP-69`로 연결된다
