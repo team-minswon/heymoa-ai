@@ -18,3 +18,7 @@ codex 리뷰 지적을 누적합니다. **append만 하고 규칙화하지 않�
 | 2026-07-24 | APP-151 | - | scripts/harness_loop/worker.py | P2 | 자기 보고 신뢰 | 세션이 보고한 PR URL을 브랜치 사실과 대조 없이 신뢰 |
 | 2026-07-24 | APP-151 | - | scripts/harness_loop/worker.py | P2 | 자기 보고 신뢰 | 브랜치 조회 실패 시 세션 주장 URL이 성공 경로로 우회 |
 | 2026-07-24 | APP-151 | - | scripts/harness_loop/__main__.py | P2 | 예외 격리 누락 | Todo 큐 조회 실패가 run 전체를 죽임 |
+| 2026-07-24 | APP-151 | - | scripts/harness_loop/__main__.py | P1 | 예외 격리 누락 | runner 예외가 루프와 리포트를 종료시킴 |
+| 2026-07-24 | APP-151 | - | scripts/harness_loop/__main__.py | P1 | 요구사항 누락 | 계획에 명시된 ANTHROPIC_API_KEY 제거가 구현에서 빠짐 |
+| 2026-07-24 | APP-151 | - | scripts/harness_loop/__main__.py | P2 | 예외 격리 누락 | Todo 복귀 실패가 ④댓글까지 막음 |
+| 2026-07-24 | APP-151 | - | scripts/harness_loop/__main__.py | P2 | 실패 은폐 | 큐 조회 실패 run이 종료 코드 0으로 성공 처리 |
