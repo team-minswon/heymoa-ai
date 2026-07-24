@@ -59,3 +59,5 @@ codex 리뷰 지적을 누적합니다. **append만 하고 규칙화하지 않�
 | 2026-07-25 | APP-167 | 26 | harness/v002-2026-07-23/agents/planner.md | P2 | 게이트 우회 | Bash를 열어둔 채 편집 불가를 주장 |
 | 2026-07-25 | APP-167 | 26 | harness/v002-2026-07-23/README.md | P2 | 문서 정합 | agent 연결 행이 중복·모순 상태로 남음 |
 | 2026-07-25 | APP-167 | 26 | docs/issues/APP-151-self-improving-harness-loop/plan.md | P2 | 문서 정합 | 계획 머리말이 옛 단독 실행 결정을 유지 |
+| 2026-07-25 | APP-167 | 26 | harness/v002-2026-07-23/agents/issue-writer.md | P2 | 도구 부재 | 이슈 생성 수단 없이 이슈 생성 직군을 정의 |
+| 2026-07-25 | APP-167 | 26 | harness/v002-2026-07-23/hooks/ | P2 | 강제 부재 | 편집 금지가 프롬프트 지시뿐이고 hook이 없음 |

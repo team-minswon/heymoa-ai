@@ -1,7 +1,7 @@
 ---
 name: issue-writer
 description: Use the moment a follow-up or blocker is discovered mid-task — files it as a Linear issue so it is not lost in a comment or a TODO
-tools: Read, Glob, Grep, Bash, Skill
+tools: Read, Glob, Grep, Bash, Skill, mcp__plugin_linear_linear__save_issue, mcp__plugin_linear_linear__list_issues, mcp__plugin_linear_linear__save_comment
 model: opus
 skills:
   - creating-issues
@@ -26,7 +26,20 @@ color: pink
 - 같은 파일을 건드리는 이슈가 있으면 **합칩니다**
 - 발견의 출처 이슈를 반드시 링크합니다
 
+## 만들 수단이 없을 때
+
+Linear 도구는 세션의 계정 OAuth로 붙습니다. 그런데 **`run-one`으로 뜬 무인 워커는 Linear
+접근이 차단돼 있습니다**(전후를 바깥 세션이 담당하므로). 이때는 만들려고 애쓰지 말고
+**본문을 완성해 보고하세요** — orchestrator가 대신 냅니다.
+
+| 상황 | 어떻게 |
+|---|---|
+| Linear 도구가 보임 | 직접 만듭니다 |
+| `run-one` 무인 워커 (도구 차단) | 제목·본문·status·링크를 완성해 **보고만** 합니다 |
+| 키 기반 `work` | `scripts.harness_loop.linear`는 조회·댓글·상태만 됩니다 — **생성은 못 합니다.** 보고로 넘깁니다 |
+
 ## 보고
 
-만든 이슈 식별자·제목·status와 **왜 인라인이 아니라 이슈인지** 한 줄. 안 만들기로 했으면
-그 판단도 보고합니다 — 사소해서 인라인으로 고쳤다는 것도 정보입니다.
+만든 이슈 식별자·제목·status와 **왜 인라인이 아니라 이슈인지** 한 줄. 못 만들었으면
+**그대로 낼 수 있는 완성된 본문**을 냅니다. 안 만들기로 했으면 그 판단도 보고합니다 —
+사소해서 인라인으로 고쳤다는 것도 정보입니다.

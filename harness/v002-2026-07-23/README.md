@@ -62,10 +62,19 @@ skill이 아니라 rule에 두는 기준: **skill을 안 열어도 걸려야 하
 로스터에 없는 직군은 사람 승인 PR로만 늘어납니다. 근거·되돌림 조건은
 [전문가 로스터 ADR](../../docs/decisions/2026-07-25-specialist-roster.md).
 
-## hook이 비어 있는 이유
+## hook — 지시가 아니라 강제
 
-superpowers(프로세스)와 ponytail(과설계 억제)이 지금 필요한 걸 덮습니다.
-넣을 후보와 각각의 트리거는 [`docs/roadmap.md`](../../docs/roadmap.md)에 있습니다.
+| hook | 언제 | 무엇을 |
+|---|---|---|
+| [`block-harness-edits`](hooks/block-harness-edits.sh) | `PreToolUse(Write\|Edit)` | 무인 워커가 `harness/`·`.claude/`·`.codex/`·`CLAUDE.md`·`AGENTS.md`를 편집하면 **차단**합니다 |
+
+**워커만 막습니다.** 판단 기준은 cwd가 워커 worktree(`harness-loop/<이슈>-try-NN`)인가입니다 —
+사람·orchestrator 세션은 메인 워크트리라 안 걸리고, **이 hook 자신을 고치는 PR도 막히지 않습니다.**
+
+프롬프트로 금지하던 것을 hook으로 올린 이유는, 리뷰가 두 번 같은 것을 지적했기 때문입니다 —
+"도구를 열어둔 채 못 한다고 주장한다"는 지적입니다. 주장은 강제가 아닙니다.
+
+나머지 hook 후보와 트리거는 [`docs/roadmap.md`](../../docs/roadmap.md)에 있습니다.
 
 ## 어떻게 연결되나
 
