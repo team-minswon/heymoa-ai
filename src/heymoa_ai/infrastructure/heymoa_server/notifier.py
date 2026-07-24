@@ -2,11 +2,15 @@
 
 재시도하지 않습니다. server 워치독이 타임아웃을 보고 재요청하면 멱등성 캐시가
 결과를 다시 보냅니다. 여기 재시도를 두면 같은 일을 두 곳에서 하게 됩니다.
+
+callback도 `/internal` 경로라 `X-Internal-Token`을 실어야 합니다 — 조회 client와
+같은 시크릿입니다. 빠뜨리면 401이라 결과가 저장되지 않습니다 (APP-122).
 """
 
 import httpx
 
 from heymoa_ai.domain.entities.analysis import AnalysisResult
+from heymoa_ai.infrastructure.heymoa_server.context_client import HEADER
 from heymoa_ai.infrastructure.heymoa_server.schemas import (
     AnalysisError,
     FailedCallback,
@@ -17,8 +21,9 @@ __all__ = ["HttpNotifier"]
 
 
 class HttpNotifier:
-    def __init__(self, client: httpx.AsyncClient) -> None:
+    def __init__(self, client: httpx.AsyncClient, token: str) -> None:
         self._client = client
+        self._token = token
 
     async def succeeded(self, callback_url: str, analysis_id: str, result: AnalysisResult) -> None:
         await self._post(callback_url, SucceededCallback.of(analysis_id, result))
@@ -30,5 +35,7 @@ class HttpNotifier:
         await self._post(callback_url, payload)
 
     async def _post(self, url: str, payload: SucceededCallback | FailedCallback) -> None:
-        response = await self._client.post(url, json=payload.model_dump())
+        response = await self._client.post(
+            url, json=payload.model_dump(), headers={HEADER: self._token}
+        )
         response.raise_for_status()
