@@ -170,7 +170,7 @@ def test_pre_commit_통합브랜치_계열은_검사를_건너뛴다(tmp_path: P
 
 def test_pre_commit_규약밖_작업브랜치는_계속_막는다(tmp_path: Path) -> None:
     """skip을 넓혀도 PR로 올라갈 규약 밖 브랜치는 hook이 잡아야 한다."""
-    for name in ("bogus-branch", "feature/app-1/x"):
+    for name in ("bogus-branch", "feature/app-1/x", "feature/app-1/dev"):
         repo, git = _repo_with_hook(tmp_path / name.replace("/", "_"))
         git("checkout", "-q", "-b", name)
         r = _commit(repo, "chore: 무언가")
