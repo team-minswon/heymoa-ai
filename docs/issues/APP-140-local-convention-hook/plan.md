@@ -14,7 +14,7 @@
   - 브랜치: `^(build|chore|ci|docs|feat|fix|perf|refactor|revert|style|test)/app-[0-9]+/[a-z0-9-]+$`
   - 커밋 제목: `^(build|chore|ci|docs|feat|fix|perf|refactor|revert|style|test)(\([a-z0-9-]+\))?: .+`
 - 스택 비종속. POSIX sh만 쓴다(`#!/bin/sh`). bash 전용 문법 금지 — CI의 `< <(...)` 프로세스 치환은 bash 전용이라 heredoc으로 이식한다.
-- 에러 메시지는 한글, 사람에게 보이는 표면이라 존댓말이 아닌 현행 CI 문체(평어 지시문)를 그대로 옮긴다. `::error::` GitHub 애노테이션 접두는 버린다 — 로컬에선 노이즈고, CI는 실패 step + stderr로 충분하다.
+- 에러 메시지는 한글, 메시지는 존댓말(규칙 5의 사용자 표면). 리뷰 1회차 P2로 정정. `::error::` GitHub 애노테이션 접두는 버린다 — 로컬에선 노이즈고, CI는 실패 step + stderr로 충분하다.
 - 브랜치 검사는 detached HEAD·`main`·`dev`에서 skip. 하네스 worktree가 detached로 시작하고 land가 dev에 직접 커밋하기 때문. 근거는 [`decisions.md`](decisions.md).
 - 문서 규칙: compact, 평어. 결정 근거는 한 줄.
 

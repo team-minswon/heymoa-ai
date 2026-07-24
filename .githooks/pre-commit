@@ -1,6 +1,6 @@
 #!/bin/sh
-# 커밋 전에 현재 브랜치명이 규약에 맞는지 본다. --no-verify로 우회 가능(강제는 CI 몫).
-# detached HEAD(하네스 worktree)·main·dev는 검사하지 않는다.
+# 커밋 전에 현재 브랜치명이 규약에 맞는지 봅니다. --no-verify로 우회 가능(강제는 CI 몫).
+# detached HEAD(하네스 worktree)·main·dev는 검사하지 않습니다.
 branch=$(git symbolic-ref --quiet --short HEAD) || exit 0
 case "$branch" in
     main | dev) exit 0 ;;
