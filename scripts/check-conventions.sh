@@ -27,6 +27,13 @@ case "${1:-}" in
         exit 1
         ;;
     commits)
+        # git log를 먼저 돌려 실패를 잡습니다. heredoc 안에서 치환하면 fatal이 나도
+        # 빈 입력을 순회한 뒤 exit 0이 되어 규약 게이트가 통째로 우회됩니다.
+        if ! subjects=$(git log --no-merges --format='%s' "${2:-}" 2>&1); then
+            echo "커밋 범위를 읽지 못했습니다: ${2:-}" >&2
+            echo "$subjects" >&2
+            exit 1
+        fi
         # heredoc으로 while을 현재 셸에서 돌립니다 — CI의 `< <(...)`(bash 전용)를 POSIX로 옮긴 것입니다.
         # 파이프였다면 서브셸이라 fail·exit이 새어나가지 않습니다.
         fail=0
@@ -34,7 +41,7 @@ case "${1:-}" in
             [ -z "$subject" ] && continue
             check_title "$subject" || fail=1
         done <<EOF
-$(git log --no-merges --format='%s' "${2:-}")
+$subjects
 EOF
         exit "$fail"
         ;;

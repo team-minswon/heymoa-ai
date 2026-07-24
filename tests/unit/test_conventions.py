@@ -75,3 +75,23 @@ def test_commits는_범위의_나쁜_제목을_잡는다(tmp_path: Path) -> None
     )
     assert got.returncode == 1
     assert "제목만 있음" in got.stderr
+
+
+def test_commits는_범위를_못_읽으면_실패한다(tmp_path: Path) -> None:
+    """git log 실패를 통과로 처리하면 규약 게이트가 통째로 우회됩니다.
+
+    CI에서 `origin/$BASE`를 못 가져온 경우가 정확히 이 경로입니다.
+    """
+    repo = tmp_path / "r"
+    repo.mkdir()
+    subprocess.run(  # noqa: S603 — 인자가 전부 이 파일의 상수입니다
+        ["git", "-C", str(repo), "init", "-q"], check=True, capture_output=True
+    )
+    got = subprocess.run(  # noqa: S603 — 인자가 전부 이 파일의 상수입니다
+        ["sh", SCRIPT, "commits", "origin/없는브랜치..HEAD"],
+        cwd=repo,
+        capture_output=True,
+        text=True,
+    )
+    assert got.returncode == 1
+    assert "커밋 범위를 읽지 못했습니다" in got.stderr
