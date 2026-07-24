@@ -107,3 +107,20 @@ async def test_큐_조회_실패는_query_failed로_보고된다() -> None:
     results, query_failed = await work(fake, Path("/repo"), limit=10, timeout_s=1, runner=runner)
     assert results == []
     assert query_failed is True
+
+
+async def test_run_one은_Linear_없이_이슈를_합성해_실행한다() -> None:
+    from scripts.harness_loop.__main__ import run_one
+
+    seen: list[Issue] = []
+
+    async def runner(issue: Issue, repo_root: Path, timeout_s: int) -> RunResult:
+        seen.append(issue)
+        return RunResult(issue, True, "https://github.com/o/r/pull/7", "")
+
+    result = await run_one("APP-9", "제목", Path("/repo"), 1, runner=runner)
+    assert result.ok and result.pr_url == "https://github.com/o/r/pull/7"
+    assert seen[0].identifier == "APP-9" and seen[0].title == "제목"
+
+    result = await run_one("APP-9", "", Path("/repo"), 1, runner=runner)
+    assert seen[1].title == "APP-9"  # 제목 생략 시 식별자로 대체합니다
