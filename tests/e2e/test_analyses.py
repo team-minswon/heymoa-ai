@@ -191,9 +191,34 @@ def test_callbackUrl이_heymoa_server_origin이_아니면_400이다(url: str, cl
     assert response.json()["code"] == "INVALID_REQUEST"
 
 
-def test_callbackUrl이_같은_origin이면_202다(client: TestClient) -> None:
-    """포트·경로가 달라도 origin(scheme+host+port)이 같으면 통과합니다."""
-    payload = {**PAYLOAD, "callbackUrl": "http://server/internal/v1/callbacks/analyses/OTHER"}
+@pytest.mark.parametrize(
+    "url",
+    [
+        "http://server/not-found",  # 경로 오타
+        "http://server/internal/v1/callbacks/analyses/OTHER",  # analysisId 불일치
+        "http://server/internal/v1/callbacks/analyses/01JABCDEFGHIJ?x=1",  # query 부착
+        "http://server/internal/v1/callbacks/analyses/01JABCDEFGHIJ/",  # trailing slash
+    ],
+)
+def test_callbackUrl_경로가_계약과_다르면_400이다(url: str, client: TestClient) -> None:
+    """origin은 맞아도 경로가 틀리면 notifier가 404를 받아 성공·실패 callback이 모두 유실됩니다.
+
+    202 전에 막아 분석 비용도 안 쓰게 합니다.
+    """
+    payload = {**PAYLOAD, "callbackUrl": url}
+    with client:
+        response = client.post("/internal/v1/analyses", json=payload)
+
+    assert response.status_code == 400
+    assert response.json()["code"] == "INVALID_REQUEST"
+
+
+def test_callbackUrl이_계약_경로와_일치하면_202다(client: TestClient) -> None:
+    """origin 표기(포트 생략/명시)만 달라도 계약 경로와 analysisId가 일치하면 통과합니다."""
+    payload = {
+        **PAYLOAD,
+        "callbackUrl": "http://server:80/internal/v1/callbacks/analyses/01JABCDEFGHIJ",
+    }
     with client:
         response = client.post("/internal/v1/analyses", json=payload)
 
