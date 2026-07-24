@@ -37,7 +37,8 @@ uv run python -m scripts.harness_loop run-one APP-<번호> --title "<이슈 제�
 **PR이면:** merge 판정은 `land`와 같은 3중 기준입니다 —
 `gh pr view <N> --json comments,headRefOid,baseRefName,files`로 확인합니다.
 
-1. base가 `dev`인가
+1. base가 `dev`이고, **`headRefName`이 방금 고른 이슈(`app-<번호>`)의 브랜치인가** —
+   워커가 엉뚱한 브랜치의 PR을 보고했는데 다른 이슈를 Done으로 닫는 일을 막습니다
 2. 마지막 `codex CLI 리뷰 회차` 코멘트가 **정확한 결과 줄** `- P1·P2 없음`을 갖고,
    P1/P2 지적 줄이 없고, 코멘트의 HEAD SHA가 현재 `headRefOid`와 일치하는가
 3. **`harness/`·`.claude/`·`CLAUDE.md`·`AGENTS.md`를 건드리는 PR은 무인 반복에서 merge하지
