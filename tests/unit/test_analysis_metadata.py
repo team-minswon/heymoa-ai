@@ -2,7 +2,12 @@
 
 from typing import Any
 
+from langchain_core.callbacks import BaseCallbackHandler
+from langchain_core.language_models.fake_chat_models import GenericFakeChatModel
+from langchain_core.messages import AIMessage
+
 from heymoa_ai.domain.entities.analysis import Transcript, TranscriptSegment
+from heymoa_ai.infrastructure.analysis import graph as analysis_graph
 from heymoa_ai.infrastructure.analysis.graph import LangGraphAnalyzer
 
 TRANSCRIPT = Transcript(
@@ -42,3 +47,35 @@ async def test_실행에_feature와_run_key가_실린다() -> None:
         "run_key": "01JABCDEFGHIJ",
         "langfuse_tags": ["analysis"],
     }
+
+
+class _Probe(BaseCallbackHandler):
+    def __init__(self) -> None:
+        self.metadatas: list[dict[str, Any]] = []
+
+    def on_chain_start(
+        self, serialized: Any, inputs: Any, *, metadata: Any = None, **kwargs: Any
+    ) -> None:
+        if metadata:
+            self.metadatas.append(metadata)
+
+
+async def test_langfuse_prompt가_있으면_노드가_template_metadata로_실어_보낸다(
+    monkeypatch: Any,
+) -> None:
+    from heymoa_ai.infrastructure.prompts import ResolvedPrompt
+
+    sentinel = object()
+    monkeypatch.setattr(
+        analysis_graph, "resolve_prompt", lambda *a: ResolvedPrompt("지시문", sentinel)
+    )
+    # 링크 경로는 실제 Runnable을 씁니다 — 세 섹션이 세 번 부르니 답도 셋.
+    model = GenericFakeChatModel(
+        messages=iter([AIMessage("개요"), AIMessage("- 할 일"), AIMessage("- 인사이트")])
+    )
+    probe = _Probe()
+
+    await LangGraphAnalyzer(model, callbacks=[probe]).analyze(TRANSCRIPT, run_key="t")
+
+    linked = [m for m in probe.metadatas if m.get("langfuse_prompt") is sentinel]
+    assert linked, "노드가 langfuse_prompt를 metadata로 싣지 않았습니다"
