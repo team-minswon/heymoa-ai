@@ -127,7 +127,9 @@ def main(argv: list[str] | None = None) -> int:
             print("\n큐 조회 실패로 중단했습니다.")
             return 1
         return 0 if all(r.ok for r in results) else 1
-    raise SystemExit("land는 Task 5에서 구현됩니다")
+    from .land import land  # gh CLI가 없는 환경에서 work만 쓸 수 있게 지연 import
+
+    return land(LinearClient(), repo_root, args.prs, assume_yes=args.yes)
 
 
 if __name__ == "__main__":
