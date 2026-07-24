@@ -43,10 +43,12 @@ PR이면 merge해도 되는지를 `land`와 같은 세 가지로 판단합니다
 
 1. base가 `dev`이고, `headRefName`이 방금 고른 이슈(`app-<번호>`)의 브랜치인가.
    워커가 엉뚱한 브랜치의 PR을 보고해서 다른 이슈를 Done으로 닫는 일을 막습니다
-2. 마지막 `codex CLI 리뷰 회차` 코멘트가 정확한 결과 줄 `- P1·P2 없음`을 갖고, 지적 줄이
-   하나도 없고(현재 형식 `- [P1][blast] …`, 예전 형식 `- P1: …` 둘 다), `범위: 전체`인
-   회차이고(증분 회차 0건으로는 병합하지 않습니다), 코멘트의 HEAD SHA가 현재
-   `headRefOid`와 일치하는가
+2. 마지막 `codex CLI 리뷰 회차` 코멘트가 정확한 결과 줄 `- P1·P2 없음`을 갖고,
+   **P1·P2 지적 줄이** 하나도 없고(현재 형식 `- [P1][blast] …`·`- [P2][local] …`,
+   예전 형식 `- P1: …`·`- P2: …` 둘 다), `범위: 전체`인 회차이고(증분 회차 0건으로는
+   병합하지 않습니다), 코멘트의 HEAD SHA가 현재 `headRefOid`와 일치하는가.
+   **`- [P3]…` 줄은 있어도 막지 않습니다.** P3는 원장에만 남고 병합 게이트가 아닙니다
+   ([`code-review` skill](../code-review/SKILL.md)의 "결과 줄"이 이 조건의 원본입니다)
 3. 하네스를 건드리는 PR은 무인 반복에서 merge하지 않습니다. `harness/`, `.claude/`,
    `.codex/`, `CLAUDE.md`, `AGENTS.md`, 그리고 드라이버 자신(`scripts/harness_loop/`,
    `tests/harness_loop/`, `pyproject.toml`)이 여기 해당합니다. 루프가 스스로를 검증 없이
