@@ -59,8 +59,10 @@ async def work(
             log.exception("%s: runner 예외", issue.identifier)
             result = RunResult(issue, False, None, f"runner 예외: {exc!r}")
         results.append(result)
+        # 성공·실패 무관하게 이번 run에서는 다시 안 집습니다 — 세션이 Linear 전이를
+        # 빠뜨려 이슈가 Todo에 남아 있어도 중복 PR·과금이 나지 않게 합니다
+        skipped.add(issue.identifier)
         if not result.ok:
-            skipped.add(issue.identifier)
             try:
                 client.set_state(issue.identifier, "Todo")
             except Exception:  # Todo 복귀 실패가 ④ 댓글까지 막으면 안 됩니다
@@ -107,7 +109,6 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--timeout", type=int, default=3600, help="이슈당 세션 타임아웃(초)")
     p = sub.add_parser("land", help="리뷰 통과한 PR을 내립니다 (merge→Done→원장 커밋)")
     p.add_argument("prs", nargs="+", type=int, help="merge할 PR 번호")
-    p.add_argument("--yes", action="store_true", help="하네스 변경 경고를 건너뜁니다")
     args = parser.parse_args(argv)
 
     # Claude 인증은 계정 credential(claude CLI 로그인)만 씁니다 — API key가 있으면
@@ -129,7 +130,7 @@ def main(argv: list[str] | None = None) -> int:
         return 0 if all(r.ok for r in results) else 1
     from .land import land  # gh CLI가 없는 환경에서 work만 쓸 수 있게 지연 import
 
-    return land(LinearClient(), repo_root, args.prs, assume_yes=args.yes)
+    return land(LinearClient(), repo_root, args.prs)
 
 
 if __name__ == "__main__":

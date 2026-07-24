@@ -32,12 +32,14 @@ def identifier_from_branch(branch: str) -> str | None:
     return f"APP-{m.group(1)}" if m else None
 
 
-_DONE_SECTIONS = ("**된 것**", "**안 된 것**", "**설계와 달라진 것**")
+_DONE_SECTION_RES = tuple(
+    re.compile(rf"^\*\*{s}\*\*\s*$", re.MULTILINE) for s in ("된 것", "안 된 것", "설계와 달라진 것")
+)
 
 
 def build_done_comment(url: str, body: str) -> str:
-    """⑤ 완료 댓글 최소 형식. PR 본문에 세 규약 섹션이 전부 있으면 그대로 인용합니다."""
-    if all(section in body for section in _DONE_SECTIONS):
+    """⑤ 완료 댓글 최소 형식. PR 본문에 세 규약 섹션이 독립 제목 줄로 전부 있으면 그대로 인용합니다."""
+    if all(section.search(body) for section in _DONE_SECTION_RES):
         return f"PR: {url}\n\n{body}"
     return (
         f"PR: {url}\n\n"
@@ -73,7 +75,7 @@ def _commit_ledger(repo_root: Path) -> None:
     log.info("원장을 dev에 커밋했습니다 — push를 잊지 마세요.")
 
 
-def land(client: LinearPort, repo_root: Path, prs: list[int], assume_yes: bool = False) -> int:
+def land(client: LinearPort, repo_root: Path, prs: list[int]) -> int:
     failed = 0
     for number in prs:
         try:
@@ -91,7 +93,8 @@ def land(client: LinearPort, repo_root: Path, prs: list[int], assume_yes: bool =
                 )
                 failed += 1
                 continue
-            if pr_touches_harness(files) and not assume_yes:
+            # 하네스 변경 재확인은 우회 경로를 두지 않습니다 (spec의 사람 게이트)
+            if pr_touches_harness(files):
                 answer = input(
                     f"⚠️  PR #{number}가 하네스를 건드립니다: "
                     f"{[f for f in files if f.startswith(_HARNESS_PREFIXES)]}\n"
