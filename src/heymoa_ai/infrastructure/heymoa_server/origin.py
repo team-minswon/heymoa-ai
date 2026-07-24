@@ -16,8 +16,9 @@ def _origin(url: str) -> tuple[str, str | None, int | None] | None:
     """scheme·host·port로 정규화합니다. 경로·쿼리는 안 봅니다 — callback 경로는 analysisId로 바뀝니다.
 
     `netloc` 문자열을 그대로 비교하면 HTTP 기준 같은 origin(`host`와 `host:443`, 호스트
-    대소문자)도 다르다고 봅니다. `hostname`은 urlsplit이 소문자로 주고, 포트는 생략 시
-    scheme 기본값(80/443)으로 채웁니다.
+    대소문자)도 다르다고 봅니다. `hostname`은 urlsplit이 소문자로 주고, 포트는 **생략됐을
+    때만**(`None`) scheme 기본값(80/443)으로 채웁니다 — `port or 기본값`은 명시된 `:0`도
+    삼켜서 `http://server:0`을 `http://server`와 같은 origin으로 오판합니다.
 
     포트가 숫자가 아니거나 범위 밖이면 `.port`가 ValueError를 던집니다. 그대로 새면 라우트가
     400 대신 500을 내므로, 파싱 불가 URL은 `None`(어떤 origin과도 안 같음)으로 좁힙니다.
@@ -28,7 +29,7 @@ def _origin(url: str) -> tuple[str, str | None, int | None] | None:
         port = parts.port
     except ValueError:
         return None
-    return (scheme, parts.hostname, port or _DEFAULT_PORTS.get(scheme))
+    return (scheme, parts.hostname, _DEFAULT_PORTS.get(scheme) if port is None else port)
 
 
 def same_origin(a: str, b: str) -> bool:

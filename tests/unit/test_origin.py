@@ -29,6 +29,7 @@ def test_같은_origin으로_본다(a: str, b: str) -> None:
         ("https://server", "http://server:443/cb"),  # 443이어도 scheme이 다르면 다름
         ("http://server", "http://server:abc/cb"),  # 포트가 숫자가 아님
         ("http://server", "http://server:99999/cb"),  # 포트 범위 밖
+        ("http://server", "http://server:0/cb"),  # 명시된 0은 기본포트가 아님
     ],
 )
 def test_다른_origin으로_본다(a: str, b: str) -> None:
