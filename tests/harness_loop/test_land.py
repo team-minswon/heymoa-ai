@@ -11,6 +11,9 @@ def test_하네스_경로_변경을_감지한다() -> None:
     assert pr_touches_harness(["harness/v002-2026-07-23/rules/a.md"])
     assert pr_touches_harness([".claude/settings.json"])
     assert pr_touches_harness(["CLAUDE.md"])
+    assert pr_touches_harness(["scripts/harness_loop/land.py"])   # 드라이버 자신
+    assert pr_touches_harness(["tests/harness_loop/test_land.py"])
+    assert pr_touches_harness(["pyproject.toml"])
     assert not pr_touches_harness(["src/heymoa_ai/app.py", "tests/test_a.py"])
 
 

@@ -41,9 +41,11 @@ uv run python -m scripts.harness_loop run-one APP-<번호> --title "<이슈 제�
    워커가 엉뚱한 브랜치의 PR을 보고했는데 다른 이슈를 Done으로 닫는 일을 막습니다
 2. 마지막 `codex CLI 리뷰 회차` 코멘트가 **정확한 결과 줄** `- P1·P2 없음`을 갖고,
    P1/P2 지적 줄이 없고, 코멘트의 HEAD SHA가 현재 `headRefOid`와 일치하는가
-3. **`harness/`·`.claude/`·`CLAUDE.md`·`AGENTS.md`를 건드리는 PR은 무인 반복에서 merge하지
-   않습니다** — 사람에게 보고하고 다음 이슈로 넘어갑니다. 사람이 명시적으로 승인하면 그때
-   내립니다 — `land <번호>` + 'yes' 확인과 같은 경로입니다 (land의 명시 승인과 동일 기준)
+3. **하네스를 건드리는 PR은 무인 반복에서 merge하지 않습니다** — `harness/` · `.claude/` ·
+   `CLAUDE.md` · `AGENTS.md` · **드라이버 자신**(`scripts/harness_loop/` · `tests/harness_loop/` ·
+   `pyproject.toml`). 루프가 스스로를 무검증으로 개편하는 것을 막는 게이트입니다.
+   사람에게 보고하고 다음 이슈로 넘어갑니다. 사람이 명시적으로 승인하면 그때 내립니다 —
+   `land <번호>` + 'yes' 확인과 같은 경로입니다 (land의 명시 승인과 동일 기준)
 
 통과하면: `gh pr merge <N> --squash --delete-branch` → 이슈 **Done** + **⑤ 완료 댓글**
 (PR 링크 + 된 것/안 된 것/설계와 달라진 것 — PR 본문에 있으면 인용) → 그 이슈의

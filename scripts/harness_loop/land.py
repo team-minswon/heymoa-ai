@@ -18,7 +18,17 @@ if TYPE_CHECKING:
 
 log = logging.getLogger("harness_loop.land")
 
-_HARNESS_PREFIXES = ("harness/", ".claude/", "CLAUDE.md", "AGENTS.md")
+# 루프가 자기 자신을 무검증으로 개편하지 못하게, 드라이버 코드·테스트·의존성도
+# 하네스 변경으로 봅니다 (사람 확인 대상)
+_HARNESS_PREFIXES = (
+    "harness/",
+    ".claude/",
+    "CLAUDE.md",
+    "AGENTS.md",
+    "scripts/harness_loop/",
+    "tests/harness_loop/",
+    "pyproject.toml",
+)
 _BRANCH_RE = re.compile(r"\bapp-(\d+)\b")
 _LEDGER = "harness/findings-ledger.md"
 
