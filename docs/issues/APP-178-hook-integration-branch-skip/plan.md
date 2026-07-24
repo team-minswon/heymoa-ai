@@ -80,7 +80,7 @@ def test_pre_commit_통합브랜치_계열은_검사를_건너뛴다(tmp_path: P
 
 def test_pre_commit_규약밖_작업브랜치는_계속_막는다(tmp_path: Path) -> None:
     """skip을 넓혀도 PR로 올라갈 규약 밖 브랜치는 hook이 잡아야 한다."""
-    for name in ("bogus-branch", "feature/app-1/x"):
+    for name in ("bogus-branch", "feature/app-1/x", "feature/app-1/dev"):
         repo, git = _repo_with_hook(tmp_path / name.replace("/", "_"))
         git("checkout", "-q", "-b", name)
         r = _commit(repo, "chore: 무언가")
@@ -95,12 +95,17 @@ Expected: FAIL. 현재 hook은 `LeeSwallow/dev`를 `main|dev` 문자열과 못 �
 
 - [ ] **Step 3: skip case를 넓힌다**
 
-`.githooks/pre-commit`의 5~7행을 다음으로 바꾼다. 주석도 통합 브랜치를 짚게 고친다.
+`.githooks/pre-commit`의 skip case를 다음으로 바꾼다. 주석도 통합 브랜치를 짚게 고친다.
+(리뷰 회차 1 P2 반영: `case`의 `*`는 `/`도 매칭하므로 `*/*/*` 빈 arm을 앞에 두어
+skip을 한 세그먼트 접두로 제한한다.)
 
 ```sh
 # detached HEAD(하네스 worktree)·main·dev·통합 브랜치(<이름>/dev·<이름>/main)는 검사하지 않습니다.
+# 세그먼트 3개 이상(feature/app-1/dev 등 규약 밖 작업 브랜치)은 첫 arm의 빈 본문을 타고
+# 아래 규약 검사로 내려갑니다. skip은 한 세그먼트 접두만 덮습니다.
 branch=$(git symbolic-ref --quiet --short HEAD) || exit 0
 case "$branch" in
+    */*/*) ;;
     main | dev | */main | */dev) exit 0 ;;
 esac
 ```

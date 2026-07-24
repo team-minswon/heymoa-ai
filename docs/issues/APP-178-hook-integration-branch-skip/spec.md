@@ -23,7 +23,7 @@ flowchart TD
     style P2 fill:#d6f5d6
 ```
 
-- `.githooks/pre-commit`의 skip case를 `main | dev | */main | */dev`로 넓힌다. `LeeSwallow/dev`·`someone/main`을 정확히 덮고, 작업 브랜치(`type/app-N/slug`)는 계속 검사한다.
+- `.githooks/pre-commit`의 skip case를 `main | dev | */main | */dev`로 넓힌다. 단 `*/*/*` 빈 arm을 앞에 두어 skip은 한 세그먼트 접두만 덮는다. `LeeSwallow/dev`·`someone/main`을 정확히 덮고, 작업 브랜치(`type/app-N/slug`)와 세그먼트 셋 이상은 계속 검사한다.
 - `.githooks/README.md`에 (1) `core.hooksPath`가 worktree 전체에 걸린다는 경고와 "워커(무인 세션)는 이 설정을 켜지 말라", (2) 일회성 검증은 `git -c core.hooksPath=.githooks commit …`으로 그 명령에만 거는 법을 적는다.
 
 ②는 코드 변경이 없다. 워커에 hooksPath를 설정하는 코드는 없고(수동 세션 동작), README 문서로만 막는다.
