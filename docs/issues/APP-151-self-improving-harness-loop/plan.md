@@ -60,8 +60,8 @@ uv add --group dev claude-agent-sdk
 
 ```toml
 "scripts/harness_loop/**" = [
-    "S603",                      # subprocess 인자는 코드가 구성한다 (셸 미사용)
-    "S607",                      # git·gh·uv는 PATH로 찾는다
+    "S603",                      # subprocess 인자는 코드가 구성합니다 (셸 미사용)
+    "S607",                      # git·gh·uv는 PATH로 찾습니다
 ]
 ```
 
