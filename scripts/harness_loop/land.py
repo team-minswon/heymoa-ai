@@ -125,9 +125,6 @@ def land(client: LinearPort, repo_root: Path, prs: list[int]) -> int:
             except Exception:
                 aftercare_failed = True
                 log.exception("PR #%s (%s) 완료 댓글 작성 실패", number, identifier)
-            if aftercare_failed:
-                # merge는 됐지만 Linear 후처리가 남았습니다 — 성공으로 은폐하지 않습니다
-                failed += 1
             # 이 이슈의 모든 시도 worktree를 정리합니다 (try-01, try-02, …)
             for wt in sorted(
                 (repo_root.parent / "harness-loop").glob(f"{identifier.lower()}-try-*")
@@ -135,7 +132,11 @@ def land(client: LinearPort, repo_root: Path, prs: list[int]) -> int:
                 try:
                     remove_worktree(repo_root, wt)
                 except Exception:
+                    aftercare_failed = True
                     log.exception("worktree 정리 실패: %s", wt)
+            if aftercare_failed:
+                # merge는 됐지만 후처리(Linear·정리)가 남았습니다 — 성공으로 은폐하지 않습니다
+                failed += 1
             log.info("PR #%s merge 완료 (%s)", number, identifier)
         except Exception:  # PR 하나의 실패가 나머지 PR 처리를 막으면 안 됩니다
             log.exception("PR #%s 처리 실패 — 다음 PR로 넘어갑니다", number)
