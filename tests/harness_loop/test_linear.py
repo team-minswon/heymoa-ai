@@ -4,7 +4,8 @@ import json
 from typing import Any
 
 import httpx
-from scripts.harness_loop.linear import LinearClient
+import pytest
+from scripts.harness_loop.linear import LinearClient, LinearError
 
 
 def _transport(payloads: list[dict[str, Any]]) -> httpx.MockTransport:
@@ -74,3 +75,45 @@ def test_set_state는_식별자를_uuid와_stateId로_푼다() -> None:
     client = LinearClient(api_key="k", transport=httpx.MockTransport(handler))
     client.set_state("APP-151", "Done")
     assert captured[-1]["variables"] == {"id": "uuid-151", "stateId": "st-done"}
+
+
+def test_todo_issues는_다음_페이지까지_합쳐서_정렬한다() -> None:
+    page1 = {"data": {"issues": {
+        "nodes": [_issue_node(1, 3, "2026-07-01")],
+        "pageInfo": {"hasNextPage": True, "endCursor": "cursor-1"},
+    }}}
+    page2 = {"data": {"issues": {
+        "nodes": [_issue_node(2, 1, "2026-07-03")],  # Urgent, 다음 페이지에만 존재
+        "pageInfo": {"hasNextPage": False, "endCursor": None},
+    }}}
+    captured: list[dict[str, Any]] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        body = json.loads(request.content)
+        captured.append(body)
+        return httpx.Response(200, json=page1 if len(captured) == 1 else page2)
+
+    client = LinearClient(api_key="k", transport=httpx.MockTransport(handler))
+    got = [i.identifier for i in client.todo_issues()]
+    assert got == ["APP-2", "APP-1"]  # 두 페이지 이슈가 합쳐져 우선순위 순으로 정렬됨
+    assert captured[0]["variables"]["after"] is None
+    assert captured[1]["variables"]["after"] == "cursor-1"
+
+
+def test_set_state는_issueUpdate_success가_false면_LinearError() -> None:
+    resolve = {"data": {"issues": {"nodes": [{
+        **_issue_node(151, 0, "2026-07-01"),
+        "team": {"states": {"nodes": [
+            {"id": "st-todo", "name": "Todo"},
+            {"id": "st-done", "name": "Done"},
+        ]}},
+    }]}}}
+    update = {"data": {"issueUpdate": {"success": False}}}
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        body = json.loads(request.content)
+        return httpx.Response(200, json=resolve if "issues(" in body["query"] else update)
+
+    client = LinearClient(api_key="k", transport=httpx.MockTransport(handler))
+    with pytest.raises(LinearError):
+        client.set_state("APP-151", "Done")

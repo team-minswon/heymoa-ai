@@ -18,13 +18,14 @@ from dotenv import load_dotenv
 API_URL = "https://api.linear.app/graphql"
 
 _ISSUES_QUERY = """
-query Issues($filter: IssueFilter!) {
-  issues(filter: $filter, first: 50) {
+query Issues($filter: IssueFilter!, $after: String) {
+  issues(filter: $filter, first: 50, after: $after) {
     nodes {
       id identifier title description priority createdAt
       state { name }
       team { states { nodes { id name } } }
     }
+    pageInfo { hasNextPage endCursor }
   }
 }
 """
@@ -92,12 +93,20 @@ class LinearClient:
         )
 
     def todo_issues(self, label: str = "heymoa-ai") -> list[Issue]:
-        """Todo 상태만 집습니다 — Backlog는 쿼리 자체가 배제합니다."""
-        data = self._gql(_ISSUES_QUERY, {"filter": {
-            "labels": {"name": {"eq": label}},
-            "state": {"name": {"eq": "Todo"}},
-        }})
-        issues = [self._parse(n) for n in data["issues"]["nodes"]]
+        """Todo 상태만 집습니다 — Backlog는 쿼리 자체가 배제합니다. 50건 넘으면 다음 페이지도 돕니다."""
+        issues: list[Issue] = []
+        after: str | None = None
+        while True:
+            data = self._gql(_ISSUES_QUERY, {"filter": {
+                "labels": {"name": {"eq": label}},
+                "state": {"name": {"eq": "Todo"}},
+            }, "after": after})
+            page = data["issues"]
+            issues.extend(self._parse(n) for n in page["nodes"])
+            page_info = page.get("pageInfo", {})
+            if not page_info.get("hasNextPage"):
+                break
+            after = page_info.get("endCursor")
         # priority: 1=Urgent … 4=Low, 0=None은 맨 뒤로
         return sorted(issues, key=lambda i: (i.priority or 5, i.created_at))
 
@@ -106,7 +115,7 @@ class LinearClient:
         data = self._gql(_ISSUES_QUERY, {"filter": {
             "team": {"key": {"eq": team_key}},
             "number": {"eq": int(number)},
-        }})
+        }, "after": None})
         nodes = data["issues"]["nodes"]
         if not nodes:
             raise LinearError(f"{identifier} 이슈를 찾지 못했습니다.")
@@ -121,11 +130,15 @@ class LinearClient:
         states = {s["name"]: s["id"] for s in node["team"]["states"]["nodes"]}
         if state_name not in states:
             raise LinearError(f"상태 '{state_name}'가 없습니다. 가능: {sorted(states)}")
-        self._gql(_UPDATE_MUTATION, {"id": node["id"], "stateId": states[state_name]})
+        result = self._gql(_UPDATE_MUTATION, {"id": node["id"], "stateId": states[state_name]})
+        if not result.get("issueUpdate", {}).get("success"):
+            raise LinearError(f"{identifier} 상태 변경에 실패했습니다: {result}")
 
     def comment(self, identifier: str, body: str) -> None:
         node = self._resolve(identifier)
-        self._gql(_COMMENT_MUTATION, {"id": node["id"], "body": body})
+        result = self._gql(_COMMENT_MUTATION, {"id": node["id"], "body": body})
+        if not result.get("commentCreate", {}).get("success"):
+            raise LinearError(f"{identifier} 댓글 작성에 실패했습니다: {result}")
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -145,7 +158,8 @@ def main(argv: list[str] | None = None) -> int:
     client = LinearClient()
     if args.cmd == "todo-list":
         for issue in client.todo_issues():
-            print(f"{issue.identifier}\tP{issue.priority}\t{issue.title}")
+            priority = "P-" if issue.priority == 0 else f"P{issue.priority}"
+            print(f"{issue.identifier}\t{priority}\t{issue.title}")
     elif args.cmd == "show":
         issue = client.show(args.identifier)
         print(f"{issue.identifier} [{issue.state}] {issue.title}\n\n{issue.description}")
