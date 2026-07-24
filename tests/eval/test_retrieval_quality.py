@@ -33,13 +33,18 @@ NOTE_IDS: list[str] = [note["noteId"] for note in DATA["notes"]]
 OUTSIDE_IDS: list[str] = [note["noteId"] for note in DATA["outsideNotes"]]
 BOUNDARY_QUERY: str = DATA["boundaryQuery"]
 
-HIT_AT_1_MIN = 0.8
-"""**측정한 기준선 그대로입니다** (열 질문 중 여덟). 여유를 더 두지 않았습니다.
+BASELINE_HITS: list[dict[str, str]] = [q for q in DATA["queries"] if q["baseline"] == "hit"]
+"""**측정해서 맞았던 질문들입니다. 하나라도 빗나가면 회귀입니다.**
 
-100%로 못 박지 않는 이유는 두 질문이 지금도 빗나가기 때문이고 — 그게 실제 검색의 한계입니다 —
-거기서 더 낮추지 않는 이유는 **한 건이 더 빗나가는 회귀가 조용히 통과하면 안 되기** 때문입니다.
-임베딩은 온도가 없어 같은 모델·같은 문장이면 순위가 흔들리지 않습니다. 흔들린다면 그건
-모델 스냅샷이 바뀐 것이고, 임계를 낮출 게 아니라 알아야 할 신호입니다.
+비율(hit@1) 하한을 안 쓰는 이유는 **상쇄** 때문입니다 — 총합만 보면 맞던 질문이 깨지고
+빗나가던 질문이 고쳐졌을 때 같은 8/10이라 통과합니다. 질문별로 봐야 회귀가 걸립니다.
+
+100%를 요구하지 않는 이유는 `baseline: "miss"` 둘이 지금도 빗나가기 때문입니다 — 그게 실제
+검색의 한계이고, 질문을 쉽게 고치면 골든셋이 그때부터 아무것도 안 잽니다. 그것들이 맞게 되면
+데이터의 `baseline`을 `hit`으로 올려서 기준선을 조입니다.
+
+임베딩은 온도가 없어 같은 모델·같은 문장이면 순위가 흔들리지 않습니다. 흔들린다면 모델
+스냅샷이 바뀐 것이고, 기준선을 낮출 게 아니라 알아야 할 신호입니다.
 """
 
 SEARCH_LIMIT = 20
@@ -106,17 +111,22 @@ def retrieval(schema: str) -> _Ranked:
     return asyncio.run(_embed_and_search(settings))
 
 
-def test_질문이_올바른_노트를_top_1로_찾는다(retrieval: _Ranked) -> None:
-    """노트들은 주제가 다르되 **어휘가 겹칩니다**(예산·롤백·면접). 단어로 고르면 빗나갑니다."""
-    misses = [
+def test_기준선에서_맞던_질문은_계속_top_1이다(retrieval: _Ranked) -> None:
+    """노트들은 주제가 다르되 **어휘가 겹칩니다**(예산·롤백·면접). 단어로 고르면 빗나갑니다.
+
+    질문 중 셋은 정답 노트의 표면 어휘를 아예 안 쓰고 **오답 노트의 어휘**를 씁니다 —
+    "가입자가 내는 월 부담"의 답은 요금제 노트인데 '부담'은 채용 노트에만, '가입'은 캠페인
+    노트에만 있습니다. 어휘 일치로 푸는 검색은 여기서 걸립니다.
+    """
+    regressed = [
         f"  {query['q']}\n    기대 {query['expect']} / 실제 {retrieval.inside[query['q']] or '(없음)'}"
-        for query in DATA["queries"]
+        for query in BASELINE_HITS
         if retrieval.inside[query["q"]][:1] != [query["expect"]]
     ]
-    hit_at_1 = 1 - len(misses) / len(DATA["queries"])
 
-    assert hit_at_1 >= HIT_AT_1_MIN, (
-        f"hit@1 {hit_at_1:.2f} < {HIT_AT_1_MIN} — 빗나간 질문:\n" + "\n".join(misses)
+    assert not regressed, (
+        f"기준선({len(BASELINE_HITS)}/{len(DATA['queries'])})에서 맞던 질문이 "
+        f"{len(regressed)}건 빗나갔습니다:\n" + "\n".join(regressed)
     )
 
 

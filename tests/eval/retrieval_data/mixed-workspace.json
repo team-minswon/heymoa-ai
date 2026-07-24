@@ -69,16 +69,56 @@
     }
   ],
   "queries": [
-    { "q": "롤백 스크립트는 누가 언제까지 정리하기로 했나요?", "expect": "0NOTEDEPLOY01" },
-    { "q": "새벽에 서비스가 얼마나 멈췄나요?", "expect": "0NOTEINFRA001" },
-    { "q": "커넥션 풀 상한을 얼마로 올리나요?", "expect": "0NOTEINFRA001" },
-    { "q": "프로 요금제 가격이 얼마로 바뀌었나요?", "expect": "0NOTEPRICE001" },
-    { "q": "연간 결제 할인율은 그대로인가요?", "expect": "0NOTEPRICE001" },
-    { "q": "캠페인 집행 예산이 얼마인가요?", "expect": "0NOTEMKT00001" },
-    { "q": "면접은 몇 라운드로 보나요?", "expect": "0NOTEHIRE0001" },
-    { "q": "신규 입사자 계정은 언제까지 발급하나요?", "expect": "0NOTEONBRD001" },
-    { "q": "가입자가 내는 월 부담은 어떻게 달라지나요?", "expect": "0NOTEPRICE001" },
-    { "q": "새 팀원이 첫 출근하면 무엇부터 챙기나요?", "expect": "0NOTEONBRD001" }
+    {
+      "q": "롤백 스크립트는 누가 언제까지 정리하기로 했나요?",
+      "expect": "0NOTEDEPLOY01",
+      "baseline": "hit"
+    },
+    {
+      "q": "새벽에 서비스가 얼마나 멈췄나요?",
+      "expect": "0NOTEINFRA001",
+      "baseline": "hit"
+    },
+    {
+      "q": "커넥션 풀 상한을 얼마로 올리나요?",
+      "expect": "0NOTEINFRA001",
+      "baseline": "hit"
+    },
+    {
+      "q": "프로 요금제 가격이 얼마로 바뀌었나요?",
+      "expect": "0NOTEPRICE001",
+      "baseline": "hit"
+    },
+    {
+      "q": "연간 결제 할인율은 그대로인가요?",
+      "expect": "0NOTEPRICE001",
+      "baseline": "hit"
+    },
+    {
+      "q": "캠페인 집행 예산이 얼마인가요?",
+      "expect": "0NOTEMKT00001",
+      "baseline": "hit"
+    },
+    {
+      "q": "면접은 몇 라운드로 보나요?",
+      "expect": "0NOTEHIRE0001",
+      "baseline": "miss"
+    },
+    {
+      "q": "신규 입사자 계정은 언제까지 발급하나요?",
+      "expect": "0NOTEONBRD001",
+      "baseline": "hit"
+    },
+    {
+      "q": "가입자가 내는 월 부담은 어떻게 달라지나요?",
+      "expect": "0NOTEPRICE001",
+      "baseline": "hit"
+    },
+    {
+      "q": "새 팀원이 첫 출근하면 무엇부터 챙기나요?",
+      "expect": "0NOTEONBRD001",
+      "baseline": "miss"
+    }
   ],
   "boundaryQuery": "카나리 배포는 어떻게 하나요?"
 }
