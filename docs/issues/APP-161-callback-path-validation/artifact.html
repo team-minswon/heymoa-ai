@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>APP-161 · callbackUrl 경로·analysisId 계약 일치 검증</title>
+<style>
+  :root {
+    --bg: #f7f7f8; --card: #ffffff; --ink: #1a1a2e; --muted: #6b7280;
+    --line: #e5e7eb; --ok: #16803c; --ok-bg: #e8f5ee; --bad: #b42318; --bad-bg: #fdecea;
+    --accent: #3730a3; --accent-bg: #eef2ff; --code-bg: #f3f4f6;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #111318; --card: #1b1e27; --ink: #e7e9ee; --muted: #9aa1ad;
+      --line: #2c3040; --ok: #4ade80; --ok-bg: #12291c; --bad: #f87171; --bad-bg: #331715;
+      --accent: #a5b4fc; --accent-bg: #23264a; --code-bg: #262a36;
+    }
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; padding: 32px 16px; background: var(--bg); color: var(--ink);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Apple SD Gothic Neo", "Noto Sans KR", sans-serif;
+    line-height: 1.6;
+  }
+  main { max-width: 860px; margin: 0 auto; }
+  h1 { font-size: 1.5rem; margin: 0 0 4px; }
+  h2 { font-size: 1.05rem; margin: 0 0 12px; }
+  .sub { color: var(--muted); font-size: .9rem; margin-bottom: 28px; }
+  .card {
+    background: var(--card); border: 1px solid var(--line); border-radius: 12px;
+    padding: 20px 24px; margin-bottom: 20px;
+  }
+  code, .code {
+    font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+    font-size: .85em; background: var(--code-bg); border-radius: 4px; padding: 1px 5px;
+  }
+  .flow { display: flex; align-items: stretch; gap: 8px; flex-wrap: wrap; margin: 8px 0; }
+  .step {
+    flex: 1 1 140px; border: 1px solid var(--line); border-radius: 8px;
+    padding: 10px 12px; font-size: .85rem; text-align: center; background: var(--card);
+  }
+  .step b { display: block; font-size: .9rem; }
+  .step small { color: var(--muted); }
+  .arrow { align-self: center; color: var(--muted); font-size: 1.1rem; }
+  .step.new { border-color: var(--accent); background: var(--accent-bg); }
+  .step.dead { border-style: dashed; color: var(--muted); }
+  .tag { display: inline-block; border-radius: 999px; padding: 1px 10px; font-size: .75rem; font-weight: 600; }
+  .tag.ok { color: var(--ok); background: var(--ok-bg); }
+  .tag.bad { color: var(--bad); background: var(--bad-bg); }
+  .tag.new { color: var(--accent); background: var(--accent-bg); }
+  table { width: 100%; border-collapse: collapse; font-size: .88rem; }
+  th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { color: var(--muted); font-weight: 600; font-size: .8rem; }
+  tr:last-child td { border-bottom: none; }
+  .note { font-size: .85rem; color: var(--muted); margin-top: 10px; }
+  ul { margin: 8px 0 0; padding-left: 20px; font-size: .9rem; }
+</style>
+</head>
+<body>
+<main>
+  <h1>APP-161 · callbackUrl 경로·analysisId를 계약과 일치 검증</h1>
+  <p class="sub">origin은 맞고 경로만 틀린 callbackUrl이 202로 접수돼 분석 결과가 유실되던 구멍을 접수 시점에 막았습니다.</p>
+
+  <div class="card">
+    <h2>이전 — 경로가 틀려도 접수되고, 결과가 조용히 유실됩니다</h2>
+    <div class="flow">
+      <div class="step"><b>heymoa-server</b><small>callbackUrl 경로 오타</small></div>
+      <div class="arrow">→</div>
+      <div class="step"><b>접수 검증</b><small>origin만 확인 (APP-160)</small><span class="tag ok">202</span></div>
+      <div class="arrow">→</div>
+      <div class="step"><b>분석 실행</b><small>LLM 비용 지출</small></div>
+      <div class="arrow">→</div>
+      <div class="step dead"><b>callback POST</b><small>404 — 성공·실패 모두 유실</small><span class="tag bad">유실</span></div>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>이후 — 계약 경로가 아니면 202 전에 400</h2>
+    <div class="flow">
+      <div class="step"><b>heymoa-server</b><small>분석 요청</small></div>
+      <div class="arrow">→</div>
+      <div class="step new"><b>경로·analysisId 검증</b><small><span class="code">CreateAnalysisRequest</span> model_validator</small><span class="tag new">추가</span></div>
+      <div class="arrow">→</div>
+      <div class="step"><b>origin 검증</b><small>APP-160 그대로</small></div>
+      <div class="arrow">→</div>
+      <div class="step"><b>202 + 분석</b><small>callback 도달 보장</small><span class="tag ok">정상</span></div>
+    </div>
+    <p class="note">불일치면 기존 핸들러 그대로 <span class="code">400 INVALID_REQUEST</span>. 새 배선 없음.</p>
+  </div>
+
+  <div class="card">
+    <h2>검증 규칙</h2>
+    <table>
+      <tr><th>callbackUrl (origin은 전부 신뢰 origin)</th><th>판정</th><th>이유</th></tr>
+      <tr><td><span class="code">…/internal/v1/callbacks/analyses/01JABCDEFGHIJ</span></td><td><span class="tag ok">202</span></td><td>계약 경로 + analysisId 일치</td></tr>
+      <tr><td><span class="code">…/not-found</span></td><td><span class="tag bad">400</span></td><td>경로 오타</td></tr>
+      <tr><td><span class="code">…/analyses/OTHER</span></td><td><span class="tag bad">400</span></td><td>analysisId 불일치</td></tr>
+      <tr><td><span class="code">…/analyses/01JABCDEFGHIJ?x=1</span></td><td><span class="tag bad">400</span></td><td>계약이 고정한 URL 형태 밖 (query)</td></tr>
+      <tr><td><span class="code">…/analyses/01JABCDEFGHIJ/</span></td><td><span class="tag bad">400</span></td><td>trailing slash도 불일치</td></tr>
+    </table>
+    <p class="note">경로 패턴의 출처는 상수 <span class="code">CALLBACK_PATH</span> 한 곳입니다. 계약(<span class="code">contracts/openapi3-ai.yml</span>)이 바뀌면 이 한 줄만 고칩니다. 검증·Field 설명·OpenAPI 예시가 전부 여기서 나옵니다.</p>
+  </div>
+
+  <div class="card">
+    <h2>바뀐 것</h2>
+    <ul>
+      <li><span class="code">presentation/schemas/analyses.py</span> — <span class="code">CALLBACK_PATH</span> 상수 + <span class="code">_check_callback_path</span> model_validator (+24줄)</li>
+      <li><span class="code">tests/e2e/test_analyses.py</span> — 경로 불일치 400 e2e 4케이스 추가, analysisId 불일치 URL로 202를 기대하던 기존 테스트를 계약 일치 케이스로 교체</li>
+      <li>라우트의 origin 검증(APP-160)·notifier는 그대로. ruff·mypy·lint-imports·pytest(2회, 248 passed) 통과</li>
+    </ul>
+  </div>
+</main>
+</body>
+</html>
