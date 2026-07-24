@@ -13,7 +13,8 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  # 규칙을 문장이 아니라 기계가 막는다. CLAUDE.md의 컨벤션과 짝이다.
+  # 규칙을 문장이 아니라 기계가 막는다. 조직 표준(docs `pm/github/README.md`)과 짝이다.
+  # 커밋의 APP 키는 표준이 "선택"으로 두므로 검사하지 않는다.
   convention:
     name: Branch and commit convention
     if: github.event_name == 'pull_request'
@@ -44,10 +45,6 @@ jobs:
             [ -z "$subject" ] && continue
             if ! echo "$subject" | grep -qE '^(build|chore|ci|docs|feat|fix|perf|refactor|revert|style|test)(\([a-z0-9-]+\))?: .+'; then
               echo "::error::커밋 제목 형식 위반: $subject"
-              fail=1
-            fi
-            if echo "$subject" | grep -qE '\bAPP-[0-9]+\b'; then
-              echo "::error::커밋 메시지에 Linear 키를 넣지 않는다: $subject"
               fail=1
             fi
           done < <(git log --no-merges --format='%s' "origin/$BASE..HEAD")

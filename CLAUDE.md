@@ -52,8 +52,9 @@ uv run python -m scripts.harness_loop land   # merge flow: 리뷰 통과 PR 자�
   붙여서 서술어 제목은 목록에서 튄다. `feat: … checkpointer 추가`(O), `… 붙입니다`(X).
   `working-an-issue` skill의 "명사형 제목"에 표가 있다
 - 기본 브랜치는 **`dev`**다. feature는 dev로 PR을 올리고, dev에서 main으로는 배포할 때 올린다(heymoa-server와 같다)
-- **Linear 키를 커밋 메시지에 넣지 않는다** (heymoa-server는 넣지만 우리는 안 넣는다).
-  브랜치명과 PR 본문 `Closes APP-69`로 연결된다
+- **Linear 키는 브랜치와 PR에 필수, 커밋에는 선택이다.** 조직 표준(docs `pm/github/README.md`)이
+  세 리포에 그렇게 정했다. PR 제목은 `[APP-69] 제목`, 브랜치는 `<type>/app-69/<영문-slug>`,
+  본문은 `Closes APP-69`로 닫는다. 커밋 제목에 키를 넣어도 CI가 막지 않는다
 - **LangGraph·LangChain API는 기억으로 답하지 않는다.** context7으로 문서를 당겨서 확인한다.
   API가 자주 바뀌어서 기억은 대체로 틀리다
 
