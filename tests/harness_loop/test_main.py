@@ -9,8 +9,13 @@ from scripts.harness_loop.worker import RunResult
 
 def _issue(num: int) -> Issue:
     return Issue(
-        id=f"uuid-{num}", identifier=f"APP-{num}", title=f"이슈 {num}", description="",
-        priority=3, state="Todo", created_at=f"2026-07-0{num}",
+        id=f"uuid-{num}",
+        identifier=f"APP-{num}",
+        title=f"이슈 {num}",
+        description="",
+        priority=3,
+        state="Todo",
+        created_at=f"2026-07-0{num}",
     )
 
 
@@ -57,8 +62,8 @@ async def test_실패한_이슈는_Todo로_복귀하고_같은_run에서_재선�
         return RunResult(issue, True, "https://github.com/o/r/pull/2", "")
 
     await work(fake, Path("/repo"), limit=10, timeout_s=1, runner=runner)
-    assert attempted == ["APP-1", "APP-2"]          # APP-1을 다시 집지 않습니다
-    assert ("APP-1", "Todo") in fake.states          # 상태 복귀
+    assert attempted == ["APP-1", "APP-2"]  # APP-1을 다시 집지 않습니다
+    assert ("APP-1", "Todo") in fake.states  # 상태 복귀
     assert fake.comments and fake.comments[0][0] == "APP-1"  # ④ 댓글
 
 
@@ -113,14 +118,22 @@ async def test_run_one은_Linear_없이_이슈를_합성해_실행한다() -> No
     from scripts.harness_loop.__main__ import run_one
 
     seen: list[Issue] = []
+    branches: list[str | None] = []
 
-    async def runner(issue: Issue, repo_root: Path, timeout_s: int) -> RunResult:
+    async def runner(
+        issue: Issue, repo_root: Path, timeout_s: int, branch: str | None = None
+    ) -> RunResult:
         seen.append(issue)
+        branches.append(branch)
         return RunResult(issue, True, "https://github.com/o/r/pull/7", "")
 
     result = await run_one("APP-9", "제목", Path("/repo"), 1, runner=runner)
     assert result.ok and result.pr_url == "https://github.com/o/r/pull/7"
     assert seen[0].identifier == "APP-9" and seen[0].title == "제목"
+    assert branches[0] is None  # 기본은 origin/dev에서 새로 팝니다
 
     result = await run_one("APP-9", "", Path("/repo"), 1, runner=runner)
     assert seen[1].title == "APP-9"  # 제목 생략 시 식별자로 대체합니다
+
+    await run_one("APP-9", "제목", Path("/repo"), 1, runner=runner, branch="feat/app-9/x")
+    assert branches[2] == "feat/app-9/x"  # 사람이 하던 브랜치를 그대로 넘깁니다

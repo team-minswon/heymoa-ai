@@ -91,6 +91,46 @@ def test_run_one용_프롬프트는_Linear_접근을_금지한다() -> None:
     assert "scripts.harness_loop.linear" in default  # 기존 work 경로는 그대로입니다
 
 
+def test_브랜치를_주면_새로_파지_않고_이어받는_프롬프트가_된다() -> None:
+    resume = build_prompt(_issue(), Path("/repo"), branch="feat/app-9/slug")
+    assert "이어받는 작업입니다" in resume
+    assert "feat/app-9/slug" in resume
+    assert "git checkout -b" not in resume  # 새로 파라는 지시가 남으면 브랜치가 갈라집니다
+
+    fresh = build_prompt(_issue(), Path("/repo"))
+    assert "git checkout -b" in fresh
+    assert "이어받는 작업입니다" not in fresh
+
+
+def test_아티팩트_지시가_프롬프트에_들어간다() -> None:
+    prompt = build_prompt(_issue(), Path("/repo"))
+    assert "artifact.html" in prompt
+    assert "커밋합니다" in prompt  # URL이 아니라 파일이 원본입니다
+    assert "공유 필요" in prompt  # 비공개로 생성되니 사람이 전환해야 합니다
+
+
+def test_이어받을_때는_그_브랜치로_worktree를_판다(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from scripts.harness_loop import worker
+
+    calls: list[tuple[str, ...]] = []
+    monkeypatch.setattr(worker, "_git", lambda repo, *a: calls.append(a) or "")  # type: ignore[func-returns-value]
+    # `Path.exists`를 통째로 참으로 만들면 next_attempt의 while이 안 끝납니다. 함수를 갈아끼웁니다
+    monkeypatch.setattr(worker, "next_attempt", lambda repo, ident: 1)
+    monkeypatch.setattr(worker, "worktree_path", lambda repo, ident, n: tmp_path / "wt")
+    (tmp_path / "wt" / ".git").mkdir(parents=True)
+
+    worker.add_worktree(Path("/repo"), "APP-9", branch="feat/app-9/slug")
+    assert ("fetch", "origin", "feat/app-9/slug") in calls
+    assert any(a[0] == "worktree" and "--detach" not in a for a in calls)
+
+    calls.clear()
+    worker.add_worktree(Path("/repo"), "APP-9")
+    assert ("fetch", "origin", "dev") in calls
+    assert any("--detach" in a for a in calls)  # 새로 팔 때는 detach가 유지됩니다
+
+
 def test_다른_이슈_번호의_브랜치는_PR로_인정하지_않는다(monkeypatch) -> None:  # type: ignore[no-untyped-def]
     from scripts.harness_loop import worker
 

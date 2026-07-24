@@ -1,24 +1,24 @@
 # heymoa-agent
 
-heymoa의 AI 서비스. 설계 스펙에서는 **heymoa-ai**라 부른다 — 이름만 다르고 같은 것이다.
+heymoa의 AI 서비스다. 설계 스펙에서는 **heymoa-ai**라 부른다. 이름만 다르고 같은 것이다.
 FastAPI + LangGraph, **내부 전용**. 브라우저는 절대 여기 직접 닿지 않는다 (auth·CORS 없음).
 
 책임은 둘뿐이다:
 
-1. `POST /internal/v1/analyses` — 전사 전체를 받아 202 반환 후 비동기 분석 → heymoa-server로 callback
-2. `POST /internal/v1/agent-chats/{chatId}/messages` — LangGraph 루프를 SSE로 스트리밍
+1. `POST /internal/v1/analyses`. 전사 전체를 받아 202로 끊고, 분석이 끝나면 heymoa-server로 callback
+2. `POST /internal/v1/agent-chats/{chatId}/messages`. LangGraph 루프를 SSE로 스트리밍
 
 ## 규칙 5개
 
 1. **의존은 안쪽으로만.** LangGraph도 FastAPI도 infrastructure이고 port(Protocol) 뒤에 숨는다.
-   금지 모듈 목록과 강제는 `pyproject.toml`의 import-linter 계약이 갖는다 — `uv run lint-imports`
+   무엇을 import하면 안 되는지는 `pyproject.toml`의 import-linter 계약이 갖는다. `uv run lint-imports`로 확인한다
 2. **API 공통 스펙의 원본은 `../docs`의 `origin/main`이다.** 여기로 복사하지 않는다.
-   **워킹 트리를 그냥 읽지 마라** — 그 리포는 남의 작업 브랜치에 체크아웃돼 있을 수 있고,
-   실제로 그것 때문에 낡은 스키마로 설계를 한 번 썼다:
+   **워킹 트리를 그냥 읽지 마라.** 그 리포는 남의 작업 브랜치에 체크아웃돼 있을 수 있다.
+   실제로 그것 때문에 낡은 스키마로 설계를 한 번 썼다.
    `git -C ../docs show origin/main:contracts/heymoa-ai.openapi.yml`
 3. **`toolCredentials`는 LangGraph `context=`(runtime context)로만 흐른다.** state는 물론
-   **`configurable`에 문자열로 넣어도 checkpoint metadata에 영속화된다** — `get_checkpoint_metadata`가
-   스칼라를 전부 복사한다. 로그로 나갈 땐 마스킹된 형태로만 존재한다
+   **`configurable`에 문자열로 넣어도 checkpoint metadata에 영속화된다.**
+   `get_checkpoint_metadata`가 스칼라를 전부 복사하기 때문이다. 로그에는 마스킹된 형태만 남는다
 4. **main에서 직접 구현하지 않는다.** 이슈 1개 = worktree 1개 = 브랜치 1개 = PR 1개
 5. **한국어는 전부 존댓말로 씁니다.** 문서·이슈·커밋 메시지·PR 본문·리뷰·대화·코드 주석
    전부입니다. 영어를 직역한 말투를 쓰지 않습니다
@@ -43,24 +43,24 @@ uv run python -m scripts.harness_loop land   # merge flow: 리뷰 통과 PR 자�
 
 항상 걸리는 것만 남긴다.
 
-- 이슈는 Linear(label `heymoa-ai`), PR은 GitHub. **status `Todo`인 것만 착수한다** — `Backlog`는 아직 막힌 것
+- 이슈는 Linear(label `heymoa-ai`), PR은 GitHub. **status `Todo`인 것만 착수한다.** `Backlog`는 아직 막힌 것이다
 - **식별자(브랜치명·파일명)는 영어만.** 문서 본문·이슈 제목·커밋 메시지는 한글
 - **제목(PR·squash·커밋)은 명사형으로 끝낸다.** 서술어는 본문에. Linear가 PR 제목을 이슈에
-  붙여서 서술어 제목은 목록에서 튄다 — `feat: … checkpointer 추가`(O) / `… 붙입니다`(X).
-  `working-an-issue` skill의 "제목은 명사형입니다"에 표가 있다
-- 기본 브랜치는 **`dev`** — feature → dev PR, dev → main은 배포 시점 (heymoa-server와 동일)
+  붙여서 서술어 제목은 목록에서 튄다. `feat: … checkpointer 추가`(O), `… 붙입니다`(X).
+  `working-an-issue` skill의 "명사형 제목"에 표가 있다
+- 기본 브랜치는 **`dev`**다. feature는 dev로 PR을 올리고, dev에서 main으로는 배포할 때 올린다(heymoa-server와 같다)
 - **Linear 키를 커밋 메시지에 넣지 않는다** (heymoa-server는 넣지만 우리는 안 넣는다).
   브랜치명과 PR 본문 `Closes APP-69`로 연결된다
-- **LangGraph·LangChain API는 기억으로 답하지 않는다.** context7으로 문서를 당겨서 확인한다 —
+- **LangGraph·LangChain API는 기억으로 답하지 않는다.** context7으로 문서를 당겨서 확인한다.
   API가 자주 바뀌어서 기억은 대체로 틀리다
 
 ## 문서
 
 - **compact가 기본.** 결정과 근거 한 줄이면 충분하다. 설명이 코드보다 길면 설명을 지운다.
-  같은 사실을 두 문서에 적지 않는다 — 링크한다
+  같은 사실을 두 문서에 적지 않는다. 링크한다
 - **결정을 남길 땐 `docs/decisions/`에 ADR 한 장.** frontmatter에 `scope`(harness|service)와
-  `status`(active|superseded|reverted). **되돌리는 조건**을 반드시 적는다 — 그게 없으면
-  잠정 결정이 영구 규칙처럼 굳는다. 색인 파일은 만들지 않는다, `ls`와 `grep`이 색인이다
+  `status`(active|superseded|reverted). **되돌리는 조건**을 반드시 적는다.
+  그게 없으면 잠정 결정이 영구 규칙처럼 굳는다. 색인 파일은 만들지 않는다. `ls`와 `grep`이 색인이다
 
 | 무엇을 알고 싶은가 | 어디 |
 |---|---|

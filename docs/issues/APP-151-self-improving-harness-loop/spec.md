@@ -3,8 +3,13 @@
 이 이슈는 **바깥 루프(드라이버)만** 다룹니다. 전문가 길드 agents(P2)·외부 skill 팩
 정식화(P3)·게이트 강화(P4)는 후속 이슈입니다 — 전체 청사진은
 [하네스 v003 계획 아티팩트](https://claude.ai/code/artifact/b9bb3f7e-b510-4d16-b89f-fec4fb68ea2b).
-P1에서는 역할 분리 없이 orchestrator(세션 본체) 혼자 이슈를 처리합니다. 그래야 P2에서
-분리의 실익을 관측으로 잴 수 있습니다.
+같은 내용을 [`artifact.html`](artifact.html)로 이 폴더에 커밋해 뒀다. URL이 죽어도 남는다.
+워커 세션(orchestrator)은 로스터에서 필요한 직군을 선발해 위임합니다 —
+[전문가 로스터 ADR](../../decisions/2026-07-25-specialist-roster.md).
+
+> 이 문단은 원래 "P1에서는 역할 분리 없이 orchestrator 혼자 처리한다"였습니다. 상의된 적 없는
+> 문장이었는데 codex의 정합성 지적을 거쳐 워커 프롬프트의 subagent 금지로 굳었습니다.
+> APP-167에서 되돌렸고, 경위는 위 ADR에 있습니다.
 
 ## 구조
 

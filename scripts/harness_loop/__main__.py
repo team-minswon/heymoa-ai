@@ -18,6 +18,7 @@ from .worker import RunResult, run_issue, run_issue_solo
 log = logging.getLogger("harness_loop")
 
 Runner = Callable[[Issue, Path, int], Awaitable[RunResult]]
+SoloRunner = Callable[[Issue, Path, int, str | None], Awaitable[RunResult]]
 
 
 class LinearPort(Protocol):
@@ -84,12 +85,15 @@ async def run_one(
     title: str,
     repo_root: Path,
     timeout_s: int,
-    runner: Runner = run_issue_solo,
+    runner: SoloRunner = run_issue_solo,
+    branch: str | None = None,
 ) -> RunResult:
     """이슈 하나만 실행합니다 — 드라이버도 워커도 Linear에 접촉하지 않습니다.
 
     전후(큐 선택·실패 복구·merge·Done)는 harness-work skill을 따르는 세션이
     Linear 플러그인(OAuth)으로 담당합니다. 그래서 이 경로는 LINEAR_API_KEY가 필요 없습니다.
+
+    branch를 주면 사람이 설계·구현하다 만 브랜치를 워커가 이어받습니다.
     """
     issue = Issue(
         id="",
@@ -100,7 +104,7 @@ async def run_one(
         state="Todo",
         created_at="",
     )
-    return await runner(issue, repo_root, timeout_s)
+    return await runner(issue, repo_root, timeout_s, branch)
 
 
 def _report(results: list[RunResult]) -> str:
@@ -140,6 +144,12 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("identifier", help="이슈 식별자 (예: APP-42)")
     p.add_argument("--title", default="", help="이슈 제목 (세션 프롬프트에 담깁니다)")
     p.add_argument("--timeout", type=int, default=3600, help="세션 타임아웃(초)")
+    p.add_argument(
+        "--branch",
+        default=None,
+        help="이어받을 브랜치. 사람이 설계·구현하다 만 것을 워커에게 넘길 때 씁니다 "
+        "(생략하면 origin/dev에서 새로 팝니다)",
+    )
     p = sub.add_parser("land", help="merge flow — 리뷰 통과 PR을 내립니다 (merge→Done→원장 커밋)")
     p.add_argument(
         "prs",
@@ -167,7 +177,9 @@ def main(argv: list[str] | None = None) -> int:
             return 1
         return 0 if all(r.ok for r in results) else 1
     if args.cmd == "run-one":
-        result = asyncio.run(run_one(args.identifier, args.title, repo_root, args.timeout))
+        result = asyncio.run(
+            run_one(args.identifier, args.title, repo_root, args.timeout, branch=args.branch)
+        )
         print(f"PR: {result.pr_url}" if result.ok else f"FAILED: {result.detail}")
         return 0 if result.ok else 1
     from .land import land  # gh CLI가 없는 환경에서 work만 쓸 수 있게 지연 import

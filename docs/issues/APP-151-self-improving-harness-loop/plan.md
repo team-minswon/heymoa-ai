@@ -1,9 +1,10 @@
 # APP-151 바깥 루프 구현 계획
 
 > **For agentic workers:** 이 문서를 태스크 단위로 실행할 때는 superpowers:subagent-driven-development
-> 또는 superpowers:executing-plans를 씁니다 — 이는 **이 이슈(드라이버)를 개발하는 세션**의 실행
-> 방식입니다. 완성된 무인 루프(P1)의 워커 세션 자체는 spec대로 **orchestrator 단독**이며 역할
-> subagent 분리는 P2 이후입니다. Steps use checkbox (`- [ ]`) syntax for tracking.
+> 또는 superpowers:executing-plans를 씁니다. 워커 세션도 마찬가지로 **로스터에서 필요한 직군을
+> 선발**해 위임합니다 — 근거는 [전문가 로스터 ADR](../../decisions/2026-07-25-specialist-roster.md).
+> (이 문단은 원래 "워커는 orchestrator 단독"이었고, APP-167에서 되돌렸습니다.)
+> Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** Linear Todo 큐를 무인으로 소진하는 드라이버(`work`)와, 리뷰 통과 PR을 자동으로 내리는 별개의 merge flow(`land`)를 만듭니다 (하네스 편집 PR만 사람 확인).
 

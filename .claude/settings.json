@@ -1,21 +1,35 @@
 {
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Write|Edit",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "${CLAUDE_PROJECT_DIR}/harness/v002-2026-07-23/hooks/block-harness-edits.sh",
+            "timeout": 5
+          }
+        ]
+      }
+    ]
+  },
+  "enabledMcpjsonServers": [
+    "context7"
+  ],
   "enabledPlugins": {
     "superpowers@claude-plugins-official": true,
     "ponytail@ponytail": true,
     "frontend-design@claude-plugins-official": false,
-    "code-review@claude-plugins-official": false,
-    "code-simplifier@claude-plugins-official": false,
-    "skill-creator@claude-plugins-official": false,
+    "code-review@claude-plugins-official": true,
+    "code-simplifier@claude-plugins-official": true,
+    "skill-creator@claude-plugins-official": true,
     "github@claude-plugins-official": false,
-    "claude-md-management@claude-plugins-official": false,
-    "security-guidance@claude-plugins-official": false,
-    "pydantic-ai@claude-plugins-official": false,
-    "commit-commands@claude-plugins-official": false,
-    "ralph-loop@claude-plugins-official": false,
-    "claude-code-setup@claude-plugins-official": false,
+    "claude-md-management@claude-plugins-official": true,
+    "security-guidance@claude-plugins-official": true,
+    "pydantic-ai@claude-plugins-official": true,
+    "commit-commands@claude-plugins-official": true,
+    "ralph-loop@claude-plugins-official": true,
+    "claude-code-setup@claude-plugins-official": true,
     "ecc@ecc": false
-  },
-  "enabledMcpjsonServers": [
-    "context7"
-  ]
+  }
 }
