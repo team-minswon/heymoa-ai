@@ -5,7 +5,12 @@ skill 8개, rule 5개, agent 8개, hook 1개입니다.
 
 v002를 스냅샷으로 잇고, 하네스 자기수정 직군 하나와 skill 셋을 더했습니다. 신규는
 `harness-workflow-engineer` agent와 completion-gate·decomposing-issues·diagnosing-bugs
-skill입니다. rule·hook은 v002 그대로입니다.
+skill입니다.
+
+hook은 v002 그대로입니다. rule은 둘이 한 줄씩 바뀌었습니다 — `autonomous-run`과
+`issue-tracking`의 codex 리뷰 명령이 `--base dev`에서 프롬프트를 넘기는 형태로 바뀌었습니다.
+`--base`는 프롬프트와 같이 못 쓰는데 문서 네 곳이 그렇게 적고 있었고, 그 자리를 함께
+정정했습니다(리뷰 회차 6).
 
 시험으로 얹었던 skill 둘은 별도 skill로 남기지 않았습니다. `reviewing-before-commit`은
 아무도 안 열어서 폐기했고, `explaining-with-artifact`는 폐기했다가 뒤집어
