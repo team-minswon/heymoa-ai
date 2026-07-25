@@ -100,3 +100,5 @@ codex 리뷰 지적을 누적합니다. **append만 하고 규칙화하지 않�
 | 2026-07-25 | APP-168 | 35 | harness/v003-2026-07-25/skills/working-an-issue/codex-review-protocol.md | P2 | 문서 정합 | 리뷰 명령이 --base와 프롬프트 전달 두 형태로 갈림 (4곳) |
 | 2026-07-25 | APP-178 | 37 | .githooks/pre-commit | P2 | 게이트 우회 | 통합 브랜치 글롭 */dev·*/main이 여러 슬래시 작업 브랜치(feature/app-1/dev)까지 검사 우회 |
 | 2026-07-25 | APP-178 | 37 | docs/issues/APP-178-hook-integration-branch-skip/plan.md | P2 | 문서 정합 | 회차 1 수정(*/*/* 방어 arm) 뒤 spec·artifact는 갱신했으나 plan Step 3 case 블록은 옛 넓은 글롭 그대로 |
+| 2026-07-25 | APP-165 | 28 | harness/v002-2026-07-23/skills/working-an-issue/SKILL.md | P2 | 문서 정합 | 선점이 In Progress로 옮기는데 skill은 Todo만 착수라 워커 조건과 충돌 |
+| 2026-07-25 | APP-168 | 35 | harness/v003-2026-07-25/README.md | P3 | 문서 정합 | rule이 v002 그대로라는 요약이 실제 스냅샷과 다름 |
