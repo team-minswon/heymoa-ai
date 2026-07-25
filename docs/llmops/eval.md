@@ -68,6 +68,16 @@ LLM-as-judge는 아직 없다. 판정에 또 LLM을 부르면 비용이 두 배�
 전사 하나당 LLM 호출 3회, 케이스 6개 = 18회. `analyze` fixture가 전사 단위로 캐시해서
 검사가 늘어도 호출은 안 늘어난다.
 
+## 데이터셋 실행으로 델타를 본다
+
+규칙 pytest는 pass/fail만 준다. "프롬프트를 고쳤더니 어느 규칙이 얼마나 달라졌나"는
+Langfuse 데이터셋 실행으로 본다. `scripts/register_datasets.py`가 골든셋 6건을 데이터셋으로
+올리고, `scripts/run_analysis_eval.py`가 `dataset.run_experiment`로 돌려 규칙을 0/1 스코어로
+남긴다. run 이름에 세 섹션 프롬프트의 production 버전이 들어가서, 버전을 바꿔 두 번 돌리면
+UI에서 규칙별 델타가 나란히 비교된다. 규칙 본체는 `tests/eval/analysis_rules.py` 한 곳에
+있고 pytest 게이트와 평가자가 함께 쓴다. 키가 없으면 두 스크립트는 아무것도 안 한다.
+챗봇 eval도 나중에 같은 패턴으로 옮긴다.
+
 ## 첫 실행에서 걸린 것
 
 셋이 실패했고 **전부 기대값이 잘못 쓰인 경우**였다.

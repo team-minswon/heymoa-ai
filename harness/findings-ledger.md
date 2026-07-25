@@ -81,3 +81,22 @@ codex 리뷰 지적을 누적합니다. **append만 하고 규칙화하지 않�
 | 2026-07-25 | APP-140 | 33 | scripts/check-conventions.sh | P1 | 게이트 우회 | git log 실패가 exit 0이 되어 규약 검사가 통째로 건너뛰어짐 |
 | 2026-07-25 | APP-140 | 33 | docs/issues/APP-140-local-convention-hook/plan.md | P2 | 문서 정합 | 계획의 코드 전문과 실물이 갈라져 한쪽만 정정됨 |
 | 2026-07-25 | APP-140 | 33 | scripts/check-conventions.sh | P2 | 판정 분기 | fixup·squash 예외가 message에만 있어 CI와 로컬 hook이 다르게 판정 |
+| 2026-07-25 | APP-150 | 34 | tests/eval/test_chat_generation_quality.py | P3 | 검증 무력화 | 워크스페이스 코퍼스가 미전달 note_bodies를 무조건 합쳐 환각을 근거로 인정할 여지 (같은 파일·클래스 2회차, 비차단) |
+| 2026-07-25 | APP-150 | 34 | tests/eval/test_chat_generation_quality.py | P1 | 실패 은폐 | 근거 캡처가 비면 건너뛰어 채점 0건으로 초록불 |
+| 2026-07-25 | APP-150 | 34 | tests/eval/conftest.py | P2 | 캡처 불일치 | 목록 캡처가 제목만 담아 날짜·상태를 짚은 정상 답이 오탐 실패 |
+| 2026-07-25 | APP-150 | 34 | tests/eval/conftest.py | P2 | 캡처 불일치 | 전사를 자르기 전 전문으로 캡처해 모델이 못 본 뒤쪽이 근거로 인정됨 |
+| 2026-07-25 | APP-150 | 34 | tests/eval/conftest.py | P2 | 캡처 불일치 | WholeNote 전문 경로까지 잘라 캡처 (반려 — 재현 불가, APP-179로 이관) |
+| 2026-07-25 | APP-168 | 35 | harness/v003-2026-07-25/skills/working-an-issue/codex-review-prompt.md | P2 | 문서 정합 | v003 활성 리뷰 프롬프트가 v002 code-review SKILL 경로를 참조 (버전 이관 잔재, APP-171과 같은 클래스) |
+| 2026-07-25 | APP-168 | 35 | harness/v003-2026-07-25/skills/completion-gate/SKILL.md | P2 | 문서 정합 | completion-gate가 working-an-issue 5단계(내리기)에 미연결, 주 흐름 자동 호출 없음 (blocking→local 재조정) |
+| 2026-07-25 | APP-168 | 35 | harness/v003-2026-07-25/agents/harness-workflow-engineer.md | P2 | 문서 정합 | 담당 범위 서술이 edit hook 실제 차단 집합보다 넓고 _HARNESS_PREFIXES를 hook 소유로 오기 |
+| 2026-07-25 | APP-168 | 35 | harness/v003-2026-07-25/skills/completion-gate/SKILL.md | P2 | 문서 정합 | '불가' 기준이 있을 때 게이트 종료 상태 미정의 (completion-gate 2회째 지적, 클래스 상이) |
+| 2026-07-25 | APP-150 | 34 | docs/issues/APP-150-ragas-generation-quality-eval/spec.md | P2 | 문서 정합 | 빈 캡처 처리를 구현은 실패로 바꿨는데 spec·아티팩트는 건너뛴다고 남음 |
+| 2026-07-25 | APP-150 | 34 | tests/eval/test_chat_generation_quality.py | P1 | 과잉 가드 | 케이스 수준 최소 1턴 강제가 거절 전용 케이스를 항상 실패시킴 |
+| 2026-07-25 | APP-150 | 34 | tests/eval/conftest.py | P2 | 캡처 불일치 | notes.read는 insights를 안 넣는데 캡처는 넣음 (4회째 — APP-179로 이관) |
+| 2026-07-25 | APP-168 | 35 | harness/v003-2026-07-25/skills/completion-gate/SKILL.md | P2 | 게이트 우회 | all-'불가' 기준이 기계 검증 0으로 done 도달 (completion-gate 3회째, 재귀 신호) — 반려: land가 completion-gate done을 병합에 안 씀(land.py:198)·하네스 PR 사람 게이트(land.py:229)라 무인 자동병합 경로 재현 불가, 잔여 설계 엣지는 후속 |
+| 2026-07-25 | APP-168 | 35 | harness/v003-2026-07-25/skills/completion-gate/SKILL.md | P2 | 실패 은폐 | 기준이 전부 불가여도 아무것도 판정 않고 done 처리 |
+| 2026-07-25 | APP-168 | 35 | harness/v003-2026-07-25/skills/diagnosing-bugs/SKILL.md | P2 | 절차 결함 | eval 1회 제한이 수정 뒤 검증을 막음 |
+| 2026-07-25 | APP-168 | 35 | harness/v003-2026-07-25/hooks/block-harness-edits.sh | P2 | 게이트 우회 | hook이 Bash를 못 막음 (반려 — 병합 게이트가 경로로 잡음, 한계는 문서화) |
+| 2026-07-25 | APP-168 | 35 | harness/v003-2026-07-25/skills/working-an-issue/codex-review-protocol.md | P2 | 문서 정합 | 리뷰 명령이 --base와 프롬프트 전달 두 형태로 갈림 (4곳) |
+| 2026-07-25 | APP-178 | 37 | .githooks/pre-commit | P2 | 게이트 우회 | 통합 브랜치 글롭 */dev·*/main이 여러 슬래시 작업 브랜치(feature/app-1/dev)까지 검사 우회 |
+| 2026-07-25 | APP-178 | 37 | docs/issues/APP-178-hook-integration-branch-skip/plan.md | P2 | 문서 정합 | 회차 1 수정(*/*/* 방어 arm) 뒤 spec·artifact는 갱신했으나 plan Step 3 case 블록은 옛 넓은 글롭 그대로 |

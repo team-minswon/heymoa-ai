@@ -1,0 +1,114 @@
+"""분석 골든셋을 Langfuse 데이터셋 실행으로 돌려 규칙을 스코어로 남깁니다.
+
+키가 없으면 아무것도 안 합니다. 수동 실행 전용입니다 (LLM 호출이라 과금됩니다).
+CI에 넣지 않습니다 (`docs/llmops/eval.md`).
+
+run 이름에 세 섹션 프롬프트의 production 버전을 담습니다. 프롬프트를 UI에서 고쳐
+버전을 올린 뒤 다시 돌리면, Langfuse UI에서 두 실행의 규칙별 점수 델타가 보입니다.
+
+실행:
+  LANGFUSE_ENVIRONMENT=eval uv run python -m scripts.run_analysis_eval
+"""
+
+import json
+from collections.abc import Callable
+from typing import Any
+
+from heymoa_ai.infrastructure.analysis.sections import SECTIONS
+from heymoa_ai.infrastructure.config import Settings
+
+DATASET_NAME = "analysis-golden"
+
+
+def _run_name(versions: dict[str, int]) -> str:
+    """섹션 버전을 `SECTIONS` 순서로 이어 붙입니다. 예: analysis-v2.1.3"""
+    return "analysis-v" + ".".join(str(versions[s.key]) for s in SECTIONS)
+
+
+def _evaluators() -> list[Callable[..., Any]]:
+    """`RULES`를 Langfuse 평가자로 감쌉니다. 규칙이 `None`이면 스코어를 안 남깁니다.
+
+    평가자는 `output`(분석 필드 dict)과 `expected_output`(케이스 expect dict)을 받습니다.
+    """
+    from langfuse import Evaluation
+    from tests.eval.analysis_rules import RULES
+
+    def make(name: str, rule: Callable[..., bool | None]) -> Callable[..., Any]:
+        def evaluator(
+            *,
+            output: dict[str, str],
+            expected_output: dict[str, Any],
+            **_: Any,
+        ) -> Any:
+            verdict = rule(output, expected_output)
+            if verdict is None:
+                return []  # 해당 없음 — 스코어를 안 남깁니다.
+            return Evaluation(
+                name=name,
+                value=1.0 if verdict else 0.0,
+                comment=None if verdict else "규칙 위반",
+            )
+
+        return evaluator
+
+    return [make(name, rule) for name, rule in RULES]
+
+
+def _fetch_versions(client: Any) -> dict[str, int]:
+    """세 섹션의 production 프롬프트 버전을 조회합니다. 캐시를 건너뜁니다."""
+    versions: dict[str, int] = {}
+    for section in SECTIONS:
+        prompt = client.get_prompt(
+            section.prompt_name, label="production", type="text", cache_ttl_seconds=0
+        )
+        versions[section.key] = prompt.version
+    return versions
+
+
+def main() -> None:
+    settings = Settings()
+    if not settings.langfuse_public_key.get_secret_value():
+        print("Langfuse 키가 없습니다. 아무것도 안 합니다.")
+        return
+    if not settings.openai_api_key.get_secret_value():
+        print("OPENAI_API_KEY가 없습니다. 분석을 못 돌립니다.")
+        return
+
+    from langfuse import get_client
+    from tests.eval.cases import build_transcript
+
+    from heymoa_ai.infrastructure.analysis.graph import LangGraphAnalyzer
+    from heymoa_ai.infrastructure.llm import build_chat_model
+    from heymoa_ai.infrastructure.tracing import build_tracing_callbacks, flush_tracing
+
+    # build_tracing_callbacks가 전역 Langfuse 클라이언트를 초기화합니다.
+    analyzer = LangGraphAnalyzer(
+        build_chat_model(settings), build_tracing_callbacks(settings), settings=settings
+    )
+    client = get_client()
+
+    async def task(*, item: Any, **_: Any) -> dict[str, str]:
+        transcript = build_transcript(item.input)
+        result = await analyzer.analyze(transcript, run_key=f"eval-{item.id}")
+        return {
+            "overview": result.overview,
+            "action_items": result.action_items,
+            "insights": result.insights,
+        }
+
+    versions = _fetch_versions(client)
+    dataset = client.get_dataset(DATASET_NAME)
+    result = dataset.run_experiment(
+        name=_run_name(versions),
+        description="분석 규칙 스코어",
+        task=task,
+        evaluators=_evaluators(),
+        max_concurrency=2,  # LLM 호출 폭주를 막습니다.
+        metadata={"prompt_versions": json.dumps(versions)},
+    )
+    print(result.format())
+    flush_tracing()
+
+
+if __name__ == "__main__":
+    main()

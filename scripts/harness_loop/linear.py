@@ -146,6 +146,20 @@ class LinearClient:
         if not result.get("issueUpdate", {}).get("success"):
             raise LinearError(f"{identifier} 상태 변경에 실패했습니다: {result}")
 
+    def claim(self, identifier: str) -> bool:
+        """워커를 띄우기 전에 선점합니다. fresh 상태를 재조회해 Todo가 아니면 `False`
+        (다른 run이 잡음), Todo면 In Progress로 전이하고 `True`. 전이 실패는 `LinearError`."""
+        node = self._resolve(identifier)
+        if node["state"]["name"] != "Todo":
+            return False
+        states = {s["name"]: s["id"] for s in node["team"]["states"]["nodes"]}
+        if "In Progress" not in states:
+            raise LinearError(f"상태 'In Progress'가 없습니다. 가능: {sorted(states)}")
+        result = self._gql(_UPDATE_MUTATION, {"id": node["id"], "stateId": states["In Progress"]})
+        if not result.get("issueUpdate", {}).get("success"):
+            raise LinearError(f"{identifier} 선점(In Progress 전이)에 실패했습니다: {result}")
+        return True
+
     def comment(self, identifier: str, body: str) -> None:
         node = self._resolve(identifier)
         result = self._gql(_COMMENT_MUTATION, {"id": node["id"], "body": body})

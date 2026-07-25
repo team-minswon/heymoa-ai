@@ -126,6 +126,62 @@ def test_todo_issues는_다음_페이지까지_합쳐서_정렬한다() -> None:
     assert captured[1]["variables"]["after"] == "cursor-1"
 
 
+def _resolve_node(num: int, state: str) -> dict[str, Any]:
+    return {
+        **_issue_node(num, 0, "2026-07-01", state=state),
+        "team": {
+            "states": {
+                "nodes": [
+                    {"id": "st-todo", "name": "Todo"},
+                    {"id": "st-progress", "name": "In Progress"},
+                ]
+            }
+        },
+    }
+
+
+def test_claim은_Todo면_In_Progress로_전이하고_True() -> None:
+    resolve = {"data": {"issues": {"nodes": [_resolve_node(165, "Todo")]}}}
+    update = {"data": {"issueUpdate": {"success": True}}}
+    captured: list[dict[str, Any]] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        body = json.loads(request.content)
+        captured.append(body)
+        return httpx.Response(200, json=resolve if "issues(" in body["query"] else update)
+
+    client = LinearClient(api_key="k", transport=httpx.MockTransport(handler))
+    assert client.claim("APP-165") is True
+    assert captured[-1]["variables"] == {"id": "uuid-165", "stateId": "st-progress"}
+
+
+def test_claim은_이미_In_Progress면_전이_없이_False() -> None:
+    resolve = {"data": {"issues": {"nodes": [_resolve_node(165, "In Progress")]}}}
+    captured: list[dict[str, Any]] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        body = json.loads(request.content)
+        captured.append(body)
+        return httpx.Response(200, json=resolve)
+
+    client = LinearClient(api_key="k", transport=httpx.MockTransport(handler))
+    assert client.claim("APP-165") is False
+    assert len(captured) == 1  # 재조회만, 전이 mutation은 부르지 않습니다
+
+
+def test_claim은_전이_실패면_LinearError() -> None:
+    resolve = {"data": {"issues": {"nodes": [_resolve_node(165, "Todo")]}}}
+    update = {"data": {"issueUpdate": {"success": False}}}
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        body = json.loads(request.content)
+        return httpx.Response(200, json=resolve if "issues(" in body["query"] else update)
+
+    client = LinearClient(api_key="k", transport=httpx.MockTransport(handler))
+    with pytest.raises(LinearError):
+        client.claim("APP-165")
+
+
 def test_set_state는_issueUpdate_success가_false면_LinearError() -> None:
     resolve = {
         "data": {

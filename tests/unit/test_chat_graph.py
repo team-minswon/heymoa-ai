@@ -8,6 +8,7 @@ from typing import Any
 import httpx
 import openai
 import pytest
+from langchain_core.callbacks import BaseCallbackHandler
 from langchain_core.language_models.fake_chat_models import GenericFakeChatModel
 from langchain_core.messages import AIMessage
 
@@ -18,6 +19,7 @@ from heymoa_ai.domain.entities.chat import (
     TurnFinished,
     TurnStarted,
 )
+from heymoa_ai.infrastructure.chat import graph as chat_graph
 from heymoa_ai.infrastructure.chat.context import NoteIndex, WholeNote
 from heymoa_ai.infrastructure.chat.graph import LangGraphChatAgent
 from heymoa_ai.infrastructure.chat.profiles import PROFILES, select_profile
@@ -197,3 +199,54 @@ async def test_LLM이_아닌_실패는_INTERNAL이고_예외_원문이_안_나�
     assert isinstance(events[-1], TurnFailed)
     assert events[-1].code == "INTERNAL"
     assert "connection is closed" not in events[-1].message
+
+
+# ── 프롬프트 링크 ─────────────────────────────────────────────────────────
+
+
+class _Probe(BaseCallbackHandler):
+    """`on_chain_start`의 metadata를 모읍니다 — langfuse가 링크를 등록하는 바로 그 자리입니다."""
+
+    def __init__(self) -> None:
+        self.metadatas: list[dict[str, Any]] = []
+
+    def on_chain_start(
+        self, serialized: Any, inputs: Any, *, metadata: Any = None, **kwargs: Any
+    ) -> None:
+        if metadata:
+            self.metadatas.append(metadata)
+
+
+async def test_langfuse_prompt가_있으면_노드가_template_metadata로_실어_보낸다(
+    monkeypatch: Any,
+) -> None:
+    from heymoa_ai.infrastructure.prompts import ResolvedPrompt
+
+    sentinel = object()
+    monkeypatch.setattr(
+        chat_graph, "resolve_prompt", lambda *a: ResolvedPrompt("시스템 지시문", sentinel)
+    )
+    probe = _Probe()
+    agent = LangGraphChatAgent(_model("안녕하세요"), _client(_route), callbacks=[probe])
+
+    async for _ in agent.stream(_turn()):
+        pass
+
+    linked = [m for m in probe.metadatas if m.get("langfuse_prompt") is sentinel]
+    assert linked, "노드가 langfuse_prompt를 metadata로 싣지 않았습니다"
+
+
+async def test_langfuse_prompt가_없으면_template를_끼우지_않는다(monkeypatch: Any) -> None:
+    """비-Runnable fake·fallback 경로가 그대로 돌아야 합니다 — 링크가 없으면 direct ainvoke."""
+    from heymoa_ai.infrastructure.prompts import ResolvedPrompt
+
+    monkeypatch.setattr(
+        chat_graph, "resolve_prompt", lambda *a: ResolvedPrompt("시스템 지시문", None)
+    )
+    probe = _Probe()
+    agent = LangGraphChatAgent(_model("안녕하세요"), _client(_route), callbacks=[probe])
+
+    async for _ in agent.stream(_turn()):
+        pass
+
+    assert not any("langfuse_prompt" in m for m in probe.metadatas)

@@ -1,9 +1,12 @@
 import asyncio
 import logging
-from typing import Any, Protocol, TypedDict
+from typing import Any, Protocol, TypedDict, cast
 
 import httpx
 import openai
+from langchain_core.messages import HumanMessage
+from langchain_core.prompts import ChatPromptTemplate
+from langchain_core.runnables import Runnable
 from langgraph.errors import NodeTimeoutError
 from langgraph.graph import END, START, StateGraph
 from langgraph.types import RetryPolicy
@@ -208,11 +211,20 @@ class LangGraphAnalyzer:
         async def node(state: _State) -> dict[str, str]:
             # 동기 SDK 호출입니다. `to_thread`로 빼야 냉시작·캐시 미스에서 Langfuse 조회가
             # 이벤트 루프를 붙들지 않습니다 — 섹션 셋이 병렬로 돌 때 특히 중요합니다.
-            instruction = await asyncio.to_thread(
+            resolved = await asyncio.to_thread(
                 resolve_prompt, section.prompt_name, section.instruction, self._settings
             )
-            prompt = CachedPrompt(prefix=state["transcript"], instruction=instruction).render()
-            message = await self._model.ainvoke(prompt)
+            prompt = CachedPrompt(prefix=state["transcript"], instruction=resolved.text).render()
+            if resolved.langfuse_prompt is not None:
+                # 링크는 template의 on_chain_start에서만 등록됩니다 (LLM config metadata는 strip만 됨).
+                # `from_template`이 아니라 메시지 인스턴스를 쓰는 이유: content의 `{}`(전사 중괄호)를
+                # 변수로 오해하지 않고, `from_template`의 과거 링크 파손(langfuse#5374)을 피합니다.
+                template = ChatPromptTemplate.from_messages([HumanMessage(content=prompt)])
+                template.metadata = {"langfuse_prompt": resolved.langfuse_prompt}
+                # 링크 경로의 model은 항상 실제 Runnable(ChatOpenAI)입니다. Protocol을 좁힙니다.
+                message = await (template | cast(Runnable[Any, Any], self._model)).ainvoke({})
+            else:
+                message = await self._model.ainvoke(prompt)
             return {section.key: str(message.content).strip()}
 
         node.__name__ = section.key
