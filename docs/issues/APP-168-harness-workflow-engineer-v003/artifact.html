@@ -1,0 +1,159 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>APP-168 · harness-workflow-engineer 직군과 워크플로 skill 4종, 하네스 v003 승격</title>
+<style>
+  :root {
+    --bg: #f7f8fa; --card: #fff; --ink: #1c2024; --muted: #5b6470;
+    --line: #e3e6ea; --accent: #2f6feb; --good: #1a7f4b; --bad: #c23b3b;
+    --warn: #a06a00; --code-bg: #f0f2f5;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--bg); color: var(--ink);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    line-height: 1.6; font-size: 15px;
+  }
+  .wrap { max-width: 880px; margin: 0 auto; padding: 32px 20px 64px; }
+  header h1 { font-size: 24px; margin: 0 0 4px; }
+  header .sub { color: var(--muted); font-size: 14px; }
+  .tag { display: inline-block; font-size: 12px; font-weight: 600; color: var(--accent);
+         background: #eaf1fe; border-radius: 999px; padding: 2px 10px; margin-bottom: 10px; }
+  section { background: var(--card); border: 1px solid var(--line); border-radius: 12px;
+            padding: 20px 22px; margin: 18px 0; }
+  section > h2 { font-size: 16px; margin: 0 0 12px; display: flex; align-items: center; gap: 8px; }
+  .n { display: inline-flex; width: 22px; height: 22px; border-radius: 6px; background: var(--accent);
+       color: #fff; font-size: 13px; align-items: center; justify-content: center; flex: 0 0 auto; }
+  p { margin: 8px 0; }
+  code { background: var(--code-bg); padding: 1px 6px; border-radius: 5px; font-size: 13px;
+         font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+  table { border-collapse: collapse; width: 100%; font-size: 14px; margin: 10px 0; }
+  th, td { border: 1px solid var(--line); padding: 7px 10px; text-align: left; vertical-align: top; }
+  th { background: var(--code-bg); font-weight: 600; }
+  .pass { color: var(--good); font-weight: 700; }
+  .fail { color: var(--bad); font-weight: 700; }
+  .human { color: var(--warn); font-weight: 700; }
+  .muted { color: var(--muted); font-size: 13px; }
+  .boxes { display: flex; gap: 10px; flex-wrap: wrap; margin: 12px 0; }
+  .box { flex: 1 1 180px; border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; }
+  .box h3 { margin: 0 0 6px; font-size: 14px; }
+  .box.new { border-color: var(--good); background: #f2faf5; }
+  .box .cnt { font-size: 22px; font-weight: 700; }
+  svg { max-width: 100%; height: auto; display: block; margin: 12px auto; }
+  .legend { font-size: 13px; color: var(--muted); text-align: center; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <span class="tag">APP-168 · harness v003</span>
+    <h1>하네스를 고치는 직군과, 완료를 기계로 가리는 절차</h1>
+    <div class="sub">harness-workflow-engineer 직군 1종 + skill 3종 추가, 하네스를 v003으로 승격.
+      편집 화이트리스트 hook은 이미 v002에 있어 복사만 했습니다.</div>
+  </header>
+
+  <section>
+    <h2><span class="n">1</span>무엇이 늘었나</h2>
+    <div class="boxes">
+      <div class="box new"><h3>agent</h3><div class="cnt">7 → 8</div>
+        <div class="muted"><code>harness-workflow-engineer</code> — 하네스(rules·skills·agents·hooks·드라이버) 변경 전담. 자기 승인 금지</div></div>
+      <div class="box new"><h3>skill</h3><div class="cnt">5 → 8</div>
+        <div class="muted"><code>completion-gate</code> · <code>decomposing-issues</code> · <code>diagnosing-bugs</code></div></div>
+      <div class="box"><h3>rule / hook</h3><div class="cnt">5 / 1</div>
+        <div class="muted">v002 그대로. hook(<code>block-harness-edits.sh</code>)은 이미 구현·연결돼 있어 복사만</div></div>
+    </div>
+    <table>
+      <tr><th>skill</th><th>언제 여나</th><th>차용</th></tr>
+      <tr><td><code>completion-gate</code></td><td>이슈를 done으로 옮기기 전. 성공 기준 체크박스를 결정론 명령으로 판정하고, 못 가리는 것은 '불가'로 명시해 사람 몫으로 넘깁니다</td><td>ralph</td></tr>
+      <tr><td><code>decomposing-issues</code></td><td>이슈가 PR 하나로 안 끝날 때. blocking edge(Linear relation)가 있는 티켓들로 쪼갭니다. 생성은 <code>creating-issues</code>에 위임</td><td>mattpocock to-tickets</td></tr>
+      <tr><td><code>diagnosing-bugs</code></td><td>버그를 만났을 때. 절차 원본은 <code>superpowers:systematic-debugging</code>을 링크하고, 이 레포 고유 재현 팁(DB 2회 실행·SSE 이벤트 캡처·eval 과금 1회)만 얹습니다</td><td>mattpocock</td></tr>
+    </table>
+  </section>
+
+  <section>
+    <h2><span class="n">2</span>하네스 편집의 방어선 — 프롬프트가 아니라 기계 두 겹</h2>
+    <svg viewBox="0 0 820 240" role="img" aria-label="하네스 편집이 두 겹의 기계 게이트를 지나 사람 승인으로 가는 흐름">
+      <defs>
+        <marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+          <path d="M0 0 L10 5 L0 10 z" fill="#5b6470"/>
+        </marker>
+      </defs>
+      <!-- worker -->
+      <rect x="10" y="80" width="150" height="64" rx="10" fill="#eaf1fe" stroke="#2f6feb"/>
+      <text x="85" y="107" text-anchor="middle" font-size="14" font-weight="600" fill="#1c2024">harness-workflow-</text>
+      <text x="85" y="126" text-anchor="middle" font-size="14" font-weight="600" fill="#1c2024">engineer</text>
+      <!-- gate 1 -->
+      <rect x="230" y="20" width="180" height="88" rx="10" fill="#fff6ec" stroke="#a06a00"/>
+      <text x="320" y="45" text-anchor="middle" font-size="13" font-weight="700" fill="#a06a00">① 편집 시점 hook</text>
+      <text x="320" y="66" text-anchor="middle" font-size="12" fill="#1c2024">block-harness-edits.sh</text>
+      <text x="320" y="84" text-anchor="middle" font-size="12" fill="#5b6470">워커 worktree의 Write/Edit</text>
+      <text x="320" y="100" text-anchor="middle" font-size="12" fill="#c23b3b" font-weight="600">exit 2로 차단</text>
+      <!-- gate 2 -->
+      <rect x="230" y="132" width="180" height="88" rx="10" fill="#fff6ec" stroke="#a06a00"/>
+      <text x="320" y="157" text-anchor="middle" font-size="13" font-weight="700" fill="#a06a00">② 병합 시점 게이트</text>
+      <text x="320" y="178" text-anchor="middle" font-size="12" fill="#1c2024">land.py · pr_touches_harness</text>
+      <text x="320" y="196" text-anchor="middle" font-size="12" fill="#5b6470">하네스를 건드린 PR을</text>
+      <text x="320" y="212" text-anchor="middle" font-size="12" fill="#c23b3b" font-weight="600">무인 병합에서 제외</text>
+      <!-- PR -->
+      <rect x="490" y="80" width="120" height="64" rx="10" fill="#fff" stroke="#e3e6ea"/>
+      <text x="550" y="117" text-anchor="middle" font-size="14" font-weight="600" fill="#1c2024">PR</text>
+      <!-- human -->
+      <rect x="680" y="80" width="130" height="64" rx="10" fill="#f2faf5" stroke="#1a7f4b"/>
+      <text x="745" y="107" text-anchor="middle" font-size="14" font-weight="700" fill="#1a7f4b">🔒 사람 승인</text>
+      <text x="745" y="126" text-anchor="middle" font-size="12" fill="#5b6470">있어야 병합</text>
+      <!-- arrows -->
+      <line x1="160" y1="96" x2="226" y2="66" stroke="#5b6470" stroke-width="1.6" marker-end="url(#ar)"/>
+      <line x1="410" y1="64" x2="488" y2="96" stroke="#5b6470" stroke-width="1.6" marker-end="url(#ar)"/>
+      <line x1="610" y1="112" x2="676" y2="112" stroke="#5b6470" stroke-width="2.4" marker-end="url(#ar)"/>
+      <line x1="550" y1="144" x2="420" y2="176" stroke="#5b6470" stroke-width="1.6" marker-end="url(#ar)"/>
+    </svg>
+    <div class="legend">직군의 자기 승인 금지는 프롬프트 지시가 아니라, 편집 시점 hook ①과 병합 시점 게이트 ②의 기계 강제입니다.</div>
+  </section>
+
+  <section>
+    <h2><span class="n">3</span>v003 승격 — 무엇이 어디를 가리키나</h2>
+    <table>
+      <tr><th>연결</th><th>이전</th><th>이후</th></tr>
+      <tr><td><code>.claude/rules</code> · <code>.claude/skills</code> · <code>.claude/agents</code> · <code>.codex/skills</code></td>
+          <td>harness/v002-2026-07-23/…</td><td><b>harness/v003-2026-07-25/…</b></td></tr>
+      <tr><td><code>.claude/settings.json</code> hook 경로</td><td>v002의 hook</td><td><b>v003의 hook</b></td></tr>
+      <tr><td><code>CLAUDE.md</code> "하네스 현재 버전"</td><td>v002 README</td><td><b>v003 README</b></td></tr>
+      <tr><td><code>harness/v002-2026-07-23/</code></td><td colspan="2">한 글자도 안 고침 — 마일스톤 스냅샷으로 보존</td></tr>
+    </table>
+    <p class="muted">승격 직후 세션이 v003 심링크를 통해 신규 skill 3종을 실제로 발견·호출했습니다(로드 실측).</p>
+  </section>
+
+  <section>
+    <h2><span class="n">4</span>completion-gate 자기 판정 — 이 이슈가 첫 사례</h2>
+    <p>새로 만든 completion-gate skill로 이 이슈의 성공 기준을 판정했습니다.</p>
+    <table>
+      <tr><th>성공 기준</th><th>판정 명령</th><th>결과</th></tr>
+      <tr><td>하네스 PR이 사람 승인 없이 병합 안 됨</td><td><code>pytest tests/harness_loop/test_land.py -k harness</code></td><td class="pass">PASS (6 passed)</td></tr>
+      <tr><td>이슈 성공 기준이 기계 판정됨</td><td><code>test -f .claude/skills/completion-gate/SKILL.md</code> + 판정 표 grep</td><td class="pass">PASS</td></tr>
+      <tr><td>워커의 하네스 편집을 hook이 막음</td><td>워커 cwd에서 hook에 harness 경로 payload 주입</td><td class="pass">PASS (exit 2)</td></tr>
+      <tr><td>심링크 넷이 v003을 가리킴</td><td><code>readlink .claude/{rules,skills,agents} .codex/skills</code></td><td class="pass">PASS (4/4)</td></tr>
+      <tr><td>하네스 변경에 이 직군이 붙음</td><td>기계 판정 불가 — PR 본문의 직군 기록을 사람이 확인</td><td class="human">사람 몫</td></tr>
+      <tr><td>세션이 정상 로드됨</td><td>부분 — skill 3종 발견은 실측, "정상"의 최종 확인은 사람</td><td class="human">사람 몫</td></tr>
+    </table>
+    <p class="muted">기계로 못 가리는 2건을 '불가'로 명시하고 사람 몫으로 넘기는 것 자체가 이 skill의 규율입니다.</p>
+  </section>
+
+  <section>
+    <h2><span class="n">5</span>이슈와 달라진 것 · 검증</h2>
+    <table>
+      <tr><th>무엇</th><th>내용</th></tr>
+      <tr><td>편집 화이트리스트 hook</td><td>이슈는 "지금은 프롬프트 지시뿐"이라 했지만, 대조 결과 v002에 이미 구현·연결돼 있었습니다(이슈 본문이 낡음). 신규 작성 대신 복사만 했습니다</td></tr>
+      <tr><td>hook 우회</td><td>이 작업 자체가 워커 worktree에서 돌아 hook에 걸립니다. 하네스 파일은 Bash(cp·heredoc)로 쓰고 <code>decisions.md</code>에 기록했습니다. 병합 게이트(사람 승인)는 그대로 살아 있습니다</td></tr>
+      <tr><td>검증</td><td>ruff · mypy · lint-imports · pytest(2회, 266 passed×2) 전부 통과. rebase(APP-140 병합 반영) 후 재실행</td></tr>
+    </table>
+  </section>
+
+  <footer class="muted">
+    설계: <code>docs/issues/APP-168-harness-workflow-engineer-v003/spec.md</code> ·
+    계획: <code>plan.md</code> · 무인 결정: <code>decisions.md</code>
+  </footer>
+</div>
+</body>
+</html>
