@@ -28,27 +28,12 @@ jobs:
       - name: Branch name
         env:
           BRANCH: ${{ github.head_ref }}
-        run: |
-          if ! echo "$BRANCH" | grep -qE '^(build|chore|ci|docs|feat|fix|perf|refactor|revert|style|test)/app-[0-9]+/[a-z0-9-]+$'; then
-            echo "::error::브랜치명이 규칙에 안 맞는다: $BRANCH"
-            echo "형식은 <type>/app-<번호>/<영문-slug>. 예) feat/app-69/fastapi-scaffold"
-            echo "app- 접두가 없으면 Linear가 PR을 못 잡는다."
-            exit 1
-          fi
+        run: sh scripts/check-conventions.sh branch "$BRANCH"
 
       - name: Commit messages
         env:
           BASE: ${{ github.base_ref }}
-        run: |
-          fail=0
-          while IFS= read -r subject; do
-            [ -z "$subject" ] && continue
-            if ! echo "$subject" | grep -qE '^(build|chore|ci|docs|feat|fix|perf|refactor|revert|style|test)(\([a-z0-9-]+\))?: .+'; then
-              echo "::error::커밋 제목 형식 위반: $subject"
-              fail=1
-            fi
-          done < <(git log --no-merges --format='%s' "origin/$BASE..HEAD")
-          exit $fail
+        run: sh scripts/check-conventions.sh commits "origin/$BASE..HEAD"
 
   check:
     name: Lint, types, layers, tests

@@ -1,6 +1,6 @@
 """heymoa-server 내부 조회 API 클라이언트.
 
-계약: `heymoa-server.v2-draft.openapi.yml`의 `InternalAgentContext` 두 경로입니다.
+계약: `openapi3-server.yml`의 `InternalAgentContext` 두 경로입니다.
 둘 다 `X-Internal-Token` 공유 시크릿을 요구합니다 — 빠뜨리면 401입니다.
 
 **모든 실패를 `ContextUnavailableError`로 좁힙니다.** httpx 예외가 그래프 밖까지 새면

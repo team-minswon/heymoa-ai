@@ -10,16 +10,19 @@ from heymoa_ai.infrastructure.prompts import resolve_prompt
 
 
 def test_settings가_None이면_fallback을_그대로_돌려준다() -> None:
-    assert resolve_prompt("chat/meeting", "코드-상수", None) == "코드-상수"
+    resolved = resolve_prompt("chat/meeting", "코드-상수", None)
+    assert resolved.text == "코드-상수"
+    assert resolved.langfuse_prompt is None
 
 
 def test_키가_없으면_fallback을_그대로_돌려준다() -> None:
     settings = Settings(langfuse_public_key=SecretStr(""))
+    resolved = resolve_prompt("chat/meeting", "코드-상수", settings)
+    assert resolved.text == "코드-상수"
+    assert resolved.langfuse_prompt is None
 
-    assert resolve_prompt("chat/meeting", "코드-상수", settings) == "코드-상수"
 
-
-def test_키가_있으면_langfuse에서_당긴다(monkeypatch: Any) -> None:
+def test_키가_있으면_langfuse에서_당기고_client를_링크로_준다(monkeypatch: Any) -> None:
     settings = Settings(
         langfuse_public_key=SecretStr("pk-lf-test"),
         langfuse_secret_key=SecretStr("sk-lf-test"),
@@ -28,25 +31,51 @@ def test_키가_있으면_langfuse에서_당긴다(monkeypatch: Any) -> None:
 
     class _Prompt:
         prompt = "langfuse-에서-온-값"
+        is_fallback = False
+
+    client = _Prompt()
 
     class _Client:
         def get_prompt(self, name: str, /, **kwargs: Any) -> _Prompt:
             seen["name"] = name
             seen.update(kwargs)
-            return _Prompt()
+            return client
 
     monkeypatch.setattr(prompts_module, "get_client", lambda: _Client())
 
-    result = resolve_prompt("chat/meeting", "코드-상수", settings)
+    resolved = resolve_prompt("chat/meeting", "코드-상수", settings)
 
-    assert result == "langfuse-에서-온-값"
-    # fallback을 반드시 넘겨야 Langfuse 장애가 챗봇 장애가 안 됩니다.
+    assert resolved.text == "langfuse-에서-온-값"
+    # 링크를 걸려면 client 객체 그대로를 넘겨야 합니다 (텍스트가 아니라).
+    assert resolved.langfuse_prompt is client
     assert seen["fallback"] == "코드-상수"
     assert seen["label"] == "production"
     assert seen["type"] == "text"
-    # Langfuse 장애가 요청 지연으로 번지지 않게 상한을 겁니다 (SDK 기본은 5s×3회).
     assert seen["fetch_timeout_seconds"] == prompts_module.FETCH_TIMEOUT_SECONDS
     assert seen["max_retries"] == prompts_module.MAX_RETRIES
+
+
+def test_fallback이_쓰이면_링크를_만들지_않는다(monkeypatch: Any) -> None:
+    """Langfuse가 죽어 fallback으로 답하면 그 텍스트는 코드 상수라 링크할 버전이 없습니다."""
+    settings = Settings(
+        langfuse_public_key=SecretStr("pk-lf-test"),
+        langfuse_secret_key=SecretStr("sk-lf-test"),
+    )
+
+    class _Prompt:
+        prompt = "코드-상수"
+        is_fallback = True
+
+    monkeypatch.setattr(
+        prompts_module,
+        "get_client",
+        lambda: type("C", (), {"get_prompt": lambda self, name, /, **kw: _Prompt()})(),
+    )
+
+    resolved = resolve_prompt("chat/meeting", "코드-상수", settings)
+
+    assert resolved.text == "코드-상수"
+    assert resolved.langfuse_prompt is None
 
 
 def test_섹션과_프로필에_prompt_name이_다_있다() -> None:

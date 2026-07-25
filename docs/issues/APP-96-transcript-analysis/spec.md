@@ -2,14 +2,14 @@
 
 **상태**: 승인됨 · 2026-07-22
 **이슈**: [APP-96](https://linear.app/minswon/issue/APP-96)
-**계약**: [`contracts/heymoa-ai.openapi.yml`](https://github.com/team-minswon/docs/blob/main/contracts/heymoa-ai.openapi.yml) — `POST /internal/v1/analyses`
+**계약**: [`contracts/openapi3-ai.yml`](https://github.com/team-minswon/docs/blob/main/contracts/openapi3-ai.yml) — `POST /internal/v1/analyses`
 
 회의 전사 전체를 받아 개요·할 일·인사이트를 만들고 heymoa-server로 돌려준다.
 요청은 즉시 202로 끊고 결과는 callback으로 보낸다.
 
 > **계약은 `origin/main`에서 읽는다.** 로컬 `../docs`는 작업 브랜치에 있을 수 있다.
 > 이 설계도 한 번 낡은 브랜치의 스키마를 보고 쓰였다가 고쳤다 —
-> `git -C ../docs show origin/main:contracts/heymoa-ai.openapi.yml`
+> `git -C ../docs show origin/main:contracts/openapi3-ai.yml`
 
 **결과 3종은 전부 markdown 문자열이다.** 오브젝트 배열이 아니다(`840acee`에서 바뀌었다).
 server는 파싱 없이 그대로 저장하고 web이 markdown으로 렌더한다. 그래서 우리도 structured

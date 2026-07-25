@@ -1,7 +1,7 @@
 """server → 우리 요청의 wire 포맷. analysisId·noteId는 13자 TSID 문자열입니다."""
 
 from typing import Literal
-from urllib.parse import urlparse
+from urllib.parse import urlparse, urlsplit
 
 from pydantic import Field, field_validator, model_validator
 
@@ -9,6 +9,12 @@ from heymoa_ai.application.dto.analysis import AnalysisJob, JobSegment
 from heymoa_ai.presentation.schemas.base import Wire
 
 __all__ = ["AnalysisAcceptedResponse", "CreateAnalysisRequest", "TranscriptSegmentIn"]
+
+CALLBACK_PATH = "/internal/v1/callbacks/analyses/{analysis_id}"
+"""callbackUrl의 경로 형태. 계약(`../docs` origin/main `contracts/openapi3-ai.yml`)이 원본입니다.
+
+계약이 바뀌면 이 상수 한 줄만 고칩니다. Field description·예시·검증이 모두 여기서 나옵니다.
+"""
 
 ID_MAX_LENGTH = 32
 """`analysis_results.analysis_id` 컬럼 폭과 맞춥니다.
@@ -51,7 +57,8 @@ class CreateAnalysisRequest(Wire):
                 {
                     "analysisId": "01JABCDEFGHIJ",
                     "noteId": "01JKLMNOPQRST",
-                    "callbackUrl": "http://heymoa-server/internal/v1/callbacks/analyses/01JABCDEFGHIJ",
+                    "callbackUrl": "http://heymoa-server"
+                    + CALLBACK_PATH.format(analysis_id="01JABCDEFGHIJ"),
                     "language": "ko",
                     "participants": ["민수", "지원"],
                     "segments": [
@@ -76,7 +83,7 @@ class CreateAnalysisRequest(Wire):
         min_length=1, max_length=ID_MAX_LENGTH, description="분석 대상 노트 id (13자 TSID)"
     )
     callbackUrl: str = Field(  # noqa: N815
-        description="결과를 POST할 heymoa-server URL (/internal/v1/callbacks/analyses/{analysisId})"
+        description=f"결과를 POST할 heymoa-server URL (경로는 {CALLBACK_PATH})"
     )
     language: str | None = Field(default=None, description="전사 언어 코드 (예: ko, en)")
     participants: list[str] = Field(default_factory=list, description="참석자 표시 이름 목록")
@@ -95,6 +102,20 @@ class CreateAnalysisRequest(Wire):
         if parsed.scheme not in ("http", "https") or not parsed.netloc:
             raise ValueError(f"http(s) 절대 URL이 아니다: {value!r}")
         return value
+
+    @model_validator(mode="after")
+    def _check_callback_path(self) -> "CreateAnalysisRequest":
+        """경로·analysisId가 계약과 다르면 notifier가 404를 받아 성공·실패 callback이 모두 유실됩니다.
+
+        origin은 라우트(APP-160)가 봅니다. 여기선 경로가 계약대로인지만 봅니다 — 경로에
+        analysisId가 박혀 있어 payload만으로 판정됩니다. query·fragment가 붙으면 계약이
+        고정한 URL 형태를 벗어나므로 거절합니다.
+        """
+        parts = urlsplit(self.callbackUrl)
+        expected = CALLBACK_PATH.format(analysis_id=self.analysisId)
+        if parts.path != expected or parts.query or parts.fragment:
+            raise ValueError(f"callback 경로가 계약과 다르다: {self.callbackUrl!r}")
+        return self
 
     def to_job(self) -> AnalysisJob:
         return AnalysisJob(

@@ -4,7 +4,7 @@
 파싱이 터집니다. 계약도 `type: string`입니다.
 
 
-계약: ../docs/contracts/agent-chat.components.asyncapi.yml — 이벤트 정의의 단일 출처입니다.
+계약: contracts/asyncapi-web-server.yml — 이벤트 정의의 단일 출처입니다.
 
 OpenAPI는 스트림 이벤트의 스키마를 표현하지 못해서 schemathesis가 SSE를 검증하지 못합니다.
 그래서 이 모델들이 계약 준수의 유일한 강제 지점입니다. 직렬화도 테스트 검증도 여기를 거칩니다.

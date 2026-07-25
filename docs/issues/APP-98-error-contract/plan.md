@@ -9,7 +9,7 @@
 **Tech Stack:** FastAPI, pydantic v2, pytest
 
 설계: `docs/issues/APP-98-error-contract/spec.md`
-계약 원본: `git -C ../docs show origin/main:contracts/heymoa-ai.openapi.yml`
+계약 원본: `git -C ../docs show origin/main:contracts/openapi3-ai.yml`
 
 ## Global Constraints
 
@@ -125,7 +125,7 @@ Expected: FAIL — `ModuleNotFoundError: No module named 'heymoa_ai.presentation
 ```python
 """계약이 정하는 에러 코드. presentation과 application이 같은 문자열을 쓰게 한다.
 
-계약: ../docs/contracts/heymoa-ai.openapi.yml
+계약: ../docs/contracts/openapi3-ai.yml
 """
 
 __all__ = ["INVALID_REQUEST", "LLM_PROVIDER_ERROR", "TIMEOUT"]

@@ -78,4 +78,9 @@ uv run pytest -m eval -k retrieval
 케이스를 추가할 땐 **이 규칙들이 실제로 실패할 수 있는** 전사를 쓴다. 짧고 깨끗한 전사는
 무엇을 넣어도 통과해서 아무것도 재지 못한다.
 
+Langfuse 키가 있으면 같은 골든셋을 데이터셋 실행으로 돌려 규칙을 스코어로 남길 수 있다.
+
+    uv run python -m scripts.register_datasets
+    LANGFUSE_ENVIRONMENT=eval uv run python -m scripts.run_analysis_eval
+
 전략과 한계는 [`docs/llmops/eval.md`](../../docs/llmops/eval.md).

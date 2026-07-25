@@ -1,0 +1,11 @@
+#!/bin/sh
+# 커밋 전에 현재 브랜치명이 규약에 맞는지 봅니다. --no-verify로 우회 가능(강제는 CI 몫).
+# detached HEAD(하네스 worktree)·main·dev·통합 브랜치(<이름>/dev·<이름>/main)는 검사하지 않습니다.
+# 세그먼트 3개 이상(feature/app-1/dev 등 규약 밖 작업 브랜치)은 첫 arm의 빈 본문을 타고
+# 아래 규약 검사로 내려갑니다. skip은 한 세그먼트 접두만 덮습니다.
+branch=$(git symbolic-ref --quiet --short HEAD) || exit 0
+case "$branch" in
+    */*/*) ;;
+    main | dev | */main | */dev) exit 0 ;;
+esac
+exec sh "$(git rev-parse --show-toplevel)/scripts/check-conventions.sh" branch "$branch"
