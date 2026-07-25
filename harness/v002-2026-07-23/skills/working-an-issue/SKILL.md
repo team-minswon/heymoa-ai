@@ -16,6 +16,11 @@ description: Use when starting work on a Linear issue in this repo (label heymoa
 Linear에서 label `heymoa-ai`, status `Todo`인 것만 고릅니다. `Backlog`는 선행 조건이 아직
 안 풀린 것입니다.
 
+**이미 배정받은 이슈로 시작했다면 이 절을 건너뜁니다.** 무인 루프(`work`)와 `harness-work`
+세션은 Todo에서 고른 뒤 **워커를 띄우기 전에 In Progress로 옮겨 선점합니다**. 그래서 워커가
+받는 이슈는 이미 In Progress이고, 그것이 정상입니다. 상태가 Todo가 아니라고 되돌리거나
+다른 이슈를 찾지 마세요.
+
 고르고 나서 본문을 다 읽고 코드와 대조합니다. 이슈는 며칠 전 상태를 적어둔 것이라 이미
 구현돼 있을 수 있습니다. 실제로 APP-99와 APP-100은 다른 이슈를 하다가 이미 닫혔고,
 APP-101은 절반만 남아 있었습니다.

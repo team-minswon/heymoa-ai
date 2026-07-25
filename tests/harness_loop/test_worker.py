@@ -91,6 +91,12 @@ def test_run_one용_프롬프트는_Linear_접근을_금지한다() -> None:
     assert "scripts.harness_loop.linear" in default  # 기존 work 경로는 그대로입니다
 
 
+def test_work_워커는_실패시_Todo_복귀를_드라이버에_맡긴다() -> None:
+    # 세션과 드라이버가 둘 다 복귀하면 다른 run의 선점을 밟습니다 — 복귀 소유권을 드라이버로 단일화
+    prompt = build_prompt(_issue(), Path("/repo"))
+    assert "Todo 복귀는 하지 마세요" in prompt
+
+
 def test_브랜치를_주면_새로_파지_않고_이어받는_프롬프트가_된다() -> None:
     resume = build_prompt(_issue(), Path("/repo"), branch="feat/app-9/slug")
     assert "이어받는 작업입니다" in resume
