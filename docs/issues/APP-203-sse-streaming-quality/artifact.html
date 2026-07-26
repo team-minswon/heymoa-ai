@@ -1,0 +1,125 @@
+<title>APP-203 SSE 스트리밍 품질 테스트</title>
+<style>
+  :root {
+    --bg:#fbfbfa; --fg:#1d1d1b; --muted:#6b6b66; --line:#e3e2dd; --card:#fff;
+    --bad:#b3261e; --good:#1f6f3f; --warn:#8a6100; --badbg:#fdf0ef; --goodbg:#eef6f1; --accent:#4a3fb8;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg:#16161a; --fg:#ecece8; --muted:#9d9d97; --line:#2e2e34; --card:#1e1e23;
+      --bad:#f2857c; --good:#7fca9f; --warn:#e0b25f; --badbg:#2a1d1c; --goodbg:#1a2620; --accent:#a99cf5; }
+  }
+  :root[data-theme="dark"] { --bg:#16161a; --fg:#ecece8; --muted:#9d9d97; --line:#2e2e34; --card:#1e1e23;
+    --bad:#f2857c; --good:#7fca9f; --warn:#e0b25f; --badbg:#2a1d1c; --goodbg:#1a2620; --accent:#a99cf5; }
+  :root[data-theme="light"] { --bg:#fbfbfa; --fg:#1d1d1b; --muted:#6b6b66; --line:#e3e2dd; --card:#fff;
+    --bad:#b3261e; --good:#1f6f3f; --warn:#8a6100; --badbg:#fdf0ef; --goodbg:#eef6f1; --accent:#4a3fb8; }
+  body { margin:0; padding:2.5rem 1.25rem 4rem; background:var(--bg); color:var(--fg);
+    font:16px/1.65 ui-sans-serif,-apple-system,"Pretendard","Apple SD Gothic Neo",sans-serif; }
+  main { max-width:52rem; margin:0 auto; }
+  h1 { font-size:1.55rem; margin:0 0 .3rem; letter-spacing:-.02em; }
+  .sub { color:var(--muted); margin:0 0 2.5rem; font-size:.95rem; }
+  h2 { font-size:1.05rem; margin:2.75rem 0 .9rem; padding-bottom:.4rem; border-bottom:1px solid var(--line); }
+  p { margin:0 0 1rem; }
+  code { font-family:ui-monospace,"SF Mono",Menlo,monospace; font-size:.87em;
+    background:color-mix(in srgb,var(--accent) 10%,transparent); padding:.1em .35em; border-radius:3px; }
+  .wrap { overflow-x:auto; margin:1rem 0 1.5rem; }
+  table { border-collapse:collapse; width:100%; font-size:.9rem; min-width:32rem; }
+  th,td { text-align:left; padding:.55rem .7rem; border-bottom:1px solid var(--line); vertical-align:top; }
+  th { font-size:.75rem; text-transform:uppercase; letter-spacing:.06em; color:var(--muted); font-weight:600; }
+  td.bad { color:var(--bad); font-weight:600; white-space:nowrap; }
+  td.good { color:var(--good); font-weight:600; white-space:nowrap; }
+  .note { border-left:3px solid var(--warn); background:color-mix(in srgb,var(--warn) 7%,transparent);
+    padding:.8rem 1rem; margin:1.5rem 0; border-radius:0 5px 5px 0; font-size:.92rem; }
+  .note b { color:var(--warn); }
+  .tl { background:var(--card); border:1px solid var(--line); border-radius:7px; padding:1rem 1.1rem; margin:1rem 0 1.5rem; }
+  .tl h4 { margin:0 0 .7rem; font-size:.8rem; text-transform:uppercase; letter-spacing:.06em; color:var(--muted); }
+  .row { display:flex; align-items:center; gap:.6rem; margin-bottom:.4rem; font-size:.85rem; }
+  .row span.t { font-family:ui-monospace,monospace; color:var(--muted); width:4.2rem; flex:none; font-size:.8rem; }
+  .bar { height:.65rem; border-radius:3px; flex:none; }
+  .tl.broken { border-color:var(--bad); background:var(--badbg); }
+  .tl.fixed { border-color:var(--good); background:var(--goodbg); }
+  ul { margin:0 0 1rem; padding-left:1.2rem; } li { margin-bottom:.4rem; }
+  footer { margin-top:3.5rem; padding-top:1rem; border-top:1px solid var(--line); color:var(--muted); font-size:.82rem; }
+</style>
+
+<main>
+  <h1>SSE가 <em>언제</em> 오는지를 재는 테스트</h1>
+  <p class="sub">APP-203 · heymoa-ai · 시나리오 기반 스트리밍 품질 회귀 테스트</p>
+
+  <h2>왜 기존 테스트가 못 잡았나</h2>
+  <p>
+    "웹에서 SSE가 한꺼번에 온다"는 제보가 있었는데, 기존 테스트는 이벤트가 <strong>무엇</strong>인지만
+    보고 <strong>언제</strong> 오는지는 안 봤습니다. 토큰을 전부 모아 마지막에 내보내도 초록입니다.
+  </p>
+  <p>
+    그런데 더 근본적인 이유가 있었습니다. 기존 SSE 테스트가 쓰는 <code>httpx.ASGITransport</code>는
+    앱을 끝까지 돌려 응답을 <code>body_parts</code>에 전부 모은 뒤에야 <code>Response</code>를 만듭니다.
+    <strong>뭉침을 원리상 감지할 수 없는 도구로 스트리밍을 검증하고 있었습니다.</strong>
+  </p>
+
+  <div class="tl broken">
+    <h4>ASGITransport 위에서 실측한 도착 시각</h4>
+    <div class="row"><span class="t">0.2527s</span><div class="bar" style="width:88%;background:var(--bad)"></div><span>message_start · token ×3 · message_end</span></div>
+    <p style="margin:.7rem 0 0;font-size:.85rem;color:var(--muted)">모든 프레임이 같은 시각. 앱이 아무리 잘 흘려도 이렇게 보입니다.</p>
+  </div>
+
+  <div class="tl fixed">
+    <h4>uvicorn 임시 포트 · 진짜 소켓</h4>
+    <div class="row"><span class="t">0.00s</span><div class="bar" style="width:6%;background:var(--good)"></div><span>message_start</span></div>
+    <div class="row"><span class="t">0.00s</span><div class="bar" style="width:6%;background:var(--good)"></div><span>token "액션"</span></div>
+    <div class="row"><span class="t">0.12s</span><div class="bar" style="width:22%;background:var(--good)"></div><span>token "아이템은"</span></div>
+    <div class="row"><span class="t">0.24s</span><div class="bar" style="width:38%;background:var(--good)"></div><span>token " 배포 수정"</span></div>
+    <div class="row"><span class="t">0.24s</span><div class="bar" style="width:38%;background:var(--good)"></div><span>message_end</span></div>
+    <p style="margin:.7rem 0 0;font-size:.85rem;color:var(--muted)">heymoa-ai 자체는 제대로 흘립니다. 이제 그것을 증명할 수 있습니다.</p>
+  </div>
+
+  <h2>흔들리지 않게 판정하는 법</h2>
+  <p>벽시계 절대값을 단정하지 않습니다. 느린 CI는 모든 시각을 같이 밀기 때문입니다.</p>
+  <div class="wrap">
+    <table>
+      <thead><tr><th>이렇게 쓰면</th><th>판정</th><th>왜</th></tr></thead>
+      <tbody>
+        <tr><td><code>첫 토큰이 0.5초 안에</code></td><td class="bad">깨짐</td><td>기계가 느려지면 실패합니다</td></tr>
+        <tr><td><code>첫 토큰과 마지막 토큰의 간격 ≥ TICK</code></td><td class="good">안전</td><td>느린 기계는 간격을 <em>늘릴</em> 뿐입니다</td></tr>
+        <tr><td><code>message_start 최초 · message_end 최후</code></td><td class="good">안전</td><td>순서는 속도와 무관합니다</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p>3회 반복 실행에서 5.30 / 5.30 / 5.33초로 안정적이었습니다.</p>
+
+  <h2>이 테스트가 진짜로 잡는지 실증했습니다</h2>
+  <p>테스트를 넣고 초록인 것은 아무것도 증명하지 않습니다. 코드를 일부러 망가뜨려 확인했습니다.</p>
+  <div class="wrap">
+    <table>
+      <thead><tr><th>돌연변이</th><th>결과</th></tr></thead>
+      <tbody>
+        <tr><td><code>_frames</code>가 프레임을 모았다가 마지막에 한꺼번에 yield</td><td class="good">2건 실패 — 잡음</td></tr>
+        <tr><td>keepalive comment 발행 제거</td><td class="good">1건 실패 — 잡음</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <div class="note">
+    <b>이 테스트가 못 잡는 것</b> — 실제 3분 지연입니다. mock은 전송 계층만 봅니다.
+    3분은 gpt-5 추론과 전사 통째 주입에서 나오는 것이라 프로덕션 계측(APP-199)이 답합니다.
+    이 이슈가 그것을 대체한다고 착각하면 안 됩니다.
+  </div>
+
+  <h2>재는 지표</h2>
+  <div class="wrap">
+    <table>
+      <thead><tr><th>지표</th><th>정의</th></tr></thead>
+      <tbody>
+        <tr><td>TTFT</td><td>요청 → <strong>내용이 있는 첫</strong> <code>token</code>. <code>message_start</code>는 LLM을 부르기 전이라 무의미합니다</td></tr>
+        <tr><td>총 소요</td><td>요청 → <code>message_end</code></td></tr>
+        <tr><td>이벤트 총개수</td><td>keepalive comment 제외</td></tr>
+        <tr><td>완결 여부</td><td><code>message_end</code> · <code>error</code> · <strong>무종료</strong> 셋을 가릅니다. <code>[DONE]</code>은 우리 계약에 없습니다</td></tr>
+        <tr><td>순서</td><td><code>message_start</code> 최초, <code>message_end</code> 최후, 토큰은 그 사이</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <footer>
+    검증: 307개 통과(2회 반복) · 타이밍 3회 반복 안정 · 돌연변이 2종 모두 검출 ·
+    ruff · mypy(strict) · lint-imports 전부 통과.
+  </footer>
+</main>

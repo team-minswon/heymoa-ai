@@ -29,8 +29,8 @@ router = internal_router(tags=["AgentChats"])
 
 MEDIA_TYPE = "text/event-stream"
 
-# 계약 ../docs contracts/asyncapi-server-ai.yml keepalive 절 — server의 유휴 read timeout이
-# 60초라 계약이 15초 이하로 정했습니다.
+# 계약 ../docs develop/MVP1/contracts/asyncapi-server-ai.yml keepalive 절 — server의 유휴
+# read timeout이 60초라 계약이 15초 이하로 정했습니다. 상한과 같은 값이라 여유가 없습니다.
 KEEPALIVE_INTERVAL_SECONDS = 15.0
 
 HEADERS = {
