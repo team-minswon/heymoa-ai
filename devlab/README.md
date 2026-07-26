@@ -12,7 +12,29 @@ flowchart LR
     AI -->|"분석 callback"| devlab
 ```
 
-## 띄우기
+## 띄우기 — compose 한 줄
+
+postgres·migrate·app·devlab이 같이 뜹니다.
+
+```bash
+docker compose -f docker-compose.yml -f docker-compose.devlab.yml up --build
+```
+
+`.env`에 `COMPOSE_FILE=docker-compose.yml:docker-compose.devlab.yml`을 적어 두면
+`docker compose up`만 쳐도 됩니다(`.env.example` 참고).
+
+http://localhost:8080 을 엽니다. 호스트 8080이 이미 쓰이고 있으면 `DEVLAB_PORT=8090`처럼
+옮깁니다 — 컨테이너 안쪽 주소는 그대로라 callback도 그대로입니다.
+
+`.env`에 `OPENAI_API_KEY`가 없으면 app이 뜨다가 죽습니다(기본 compose의 주석과 같은 이유).
+
+> `docker compose`가 예전 docker-compose 1.x로 붙는 환경에서는 이 레포의 `env_file`
+> 형식(`path`·`required`)을 못 읽습니다. Compose v2를 쓰거나 `podman-compose`로 같은
+> `-f` 두 개를 넘기세요.
+
+## 띄우기 — 프로세스로 직접
+
+app을 고치면서 볼 때는 이쪽이 빠릅니다.
 
 ```bash
 docker compose up -d postgres && uv run alembic upgrade head
@@ -20,8 +42,6 @@ uv run uvicorn devlab.server:app --port 8080 --reload
 HEYMOA_SERVER_BASE_URL=http://localhost:8080 INTERNAL_TOKEN=devlab \
   uv run uvicorn heymoa_ai.presentation.app:app --port 8000 --reload
 ```
-
-http://localhost:8080 을 엽니다. `OPENAI_API_KEY`가 있어야 채팅과 분석이 돕니다.
 
 ## 무엇을 보는가
 
