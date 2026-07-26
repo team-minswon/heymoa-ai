@@ -1,0 +1,41 @@
+# 운영용입니다. 로컬은 리포 루트의 `docker-compose.yml`을 씁니다.
+# 여기에는 시크릿을 적지 않습니다 — 앱이 기동할 때 Secrets Manager에서 직접 읽습니다.
+services:
+  app:
+    build:
+      context: ..
+      dockerfile: Dockerfile
+    image: heymoa-ai:local
+    container_name: heymoa-ai
+    restart: unless-stopped
+    environment:
+      APP_ENV: prod
+      AWS_REGION: ap-northeast-2
+
+      APP_SECRET_ID: heymoa/ai/prod
+      # RDS 관리형 시크릿입니다. 7일마다 회전하므로 값을 복사해두지 않습니다.
+      RDS_SECRET_ID: "rds!db-6e699368-28b6-44df-a65c-203c66dc1d32"
+      # 자격증명만 시크릿에서 채웁니다. 주소와 DB 이름은 비밀이 아닙니다.
+      # `{user}`·`{password}`는 앱이 채우는 자리라 따옴표로 묶어 YAML flow mapping을 막습니다.
+      DATABASE_URL_TEMPLATE: "postgresql+psycopg://{user}:{password}@heymoa-postgres.cb8mcs8m8yru.ap-northeast-2.rds.amazonaws.com:5432/heymoa_ai"
+
+      # server의 8080은 자기 호스트의 127.0.0.1에만 묶여 있어 private IP로는 못 붙습니다.
+      # nginx가 이미 443을 프록시하므로 도메인으로 갑니다.
+      HEYMOA_SERVER_BASE_URL: https://api.heymoa.app
+      LANGFUSE_ENVIRONMENT: production
+      LOG_LEVEL: INFO
+    ports:
+      # 0.0.0.0인 이유는 heymoa-server가 **다른 EC2**에서 붙기 때문입니다.
+      # 인터넷 노출은 heymoa-ai-sg가 막습니다 (8000은 heymoa-app-sg에서만 허용).
+      - "0.0.0.0:8000:8000"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health')"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
+    logging:
+      driver: json-file
+      options:
+        max-size: "20m"
+        max-file: "5"

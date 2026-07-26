@@ -1,0 +1,99 @@
+# 운영 배포
+
+`dev`에 push하면 CD가 EC2에서 `deploy.sh`를 돌린다. 여기 적는 것은 CD가 못 하는 최초 준비와
+사람이 손댈 때 쓰는 명령이다. 왜 이런 구조인지는
+[spec](../docs/issues/APP-192-prod-deployment/spec.md)에 있다.
+
+리소스 ID와 네트워크는 Linear 「AWS (아키텍처 / 비용 / 성능 / 권한)」 문서가 갖는다.
+
+## 최초 한 번
+
+EC2에 리포가 없으면 CD가 돌 자리가 없다. private 리포라 clone에 인증이 필요한데, 이
+한 번만 사람이 한다.
+
+```bash
+aws ssm start-session --profile swn --target i-08691b15dcf1359d5
+```
+
+붙은 뒤 deploy key를 만들어 GitHub에 등록한다.
+
+```bash
+sudo -u ubuntu ssh-keygen -t ed25519 -N '' -f /home/ubuntu/.ssh/id_ed25519
+sudo cat /home/ubuntu/.ssh/id_ed25519.pub
+```
+
+출력된 공개키를 GitHub의 `team-minswon/heymoa-ai` → Settings → Deploy keys에 붙인다.
+쓰기 권한은 주지 않는다. 그다음 clone한다.
+
+```bash
+sudo -u ubuntu bash -lc '
+  ssh-keyscan github.com >> ~/.ssh/known_hosts
+  git clone git@github.com:team-minswon/heymoa-ai.git ~/heymoa-agent
+'
+```
+
+DB도 한 번 만들어야 한다. 마스터 자격증명은 EC2가 IAM 역할로 읽는다.
+
+```bash
+H=heymoa-postgres.cb8mcs8m8yru.ap-northeast-2.rds.amazonaws.com
+S=$(aws secretsmanager get-secret-value --region ap-northeast-2 \
+      --secret-id 'rds!db-6e699368-28b6-44df-a65c-203c66dc1d32' \
+      --query SecretString --output text)
+export PGPASSWORD=$(echo "$S" | jq -r .password)
+U=$(echo "$S" | jq -r .username); S=
+p() { sudo docker run --rm -e PGPASSWORD="$PGPASSWORD" postgres:18-alpine \
+        psql -h "$H" -U "$U" -d "$1" "${@:2}"; }
+p postgres -c "CREATE DATABASE heymoa_ai"
+p heymoa_ai -c "CREATE EXTENSION IF NOT EXISTS vector"
+unset PGPASSWORD
+```
+
+`CREATE EXTENSION`을 여기서 미리 하는 이유는 그것만 `rds_superuser` 권한을 요구하기
+때문이다. alembic의 `0001`은 `IF NOT EXISTS`라 그냥 통과한다.
+
+## 배포
+
+CD가 자동으로 한다. 직접 돌릴 때는 이렇게 한다.
+
+```bash
+sudo -u ubuntu bash -lc 'cd ~/heymoa-agent && ./deploy/deploy.sh'
+```
+
+`deploy.sh`는 받기·빌드·마이그레이션·교체·헬스체크를 순서대로 한다. 빌드가 실패하면
+거기서 멈추고 기존 컨테이너는 계속 돈다.
+
+## 시크릿
+
+`heymoa/ai/prod`에 JSON 하나로 있다. 앱이 **기동할 때마다** 읽으므로 값을 바꾼 뒤에는
+재시작만 하면 된다.
+
+```bash
+docker restart heymoa-ai
+```
+
+DB 자격증명은 여기 없다. RDS 관리형 시크릿(`rds!db-…`)이 7일마다 회전하고, 앱이 그것도
+기동할 때 읽는다. 회전 뒤 DB 연결이 깨지면 같은 `docker restart` 하나로 회복된다.
+
+## 상태
+
+```bash
+docker ps --filter name=heymoa-ai
+docker logs --tail 200 -f heymoa-ai
+curl --fail http://127.0.0.1:8000/health
+```
+
+heymoa-server에서 닿는지 보려면 heymoa-app EC2에서 확인한다.
+
+```bash
+curl --fail http://10.30.16.181:8000/health
+```
+
+## 막혔을 때
+
+| 증상 | 볼 곳 |
+|---|---|
+| `AccessDeniedException` | EC2 IAM 역할 `heymoa-ai-ec2-role`의 시크릿 두 개 읽기 권한 |
+| DB 인증 실패 | 회전 직후일 수 있다. `docker restart` 먼저 |
+| server가 못 붙음 | `heymoa-ai-sg`의 8000 인바운드, compose의 `0.0.0.0` 바인딩 |
+| CD가 SSM에서 멈춤 | SSM Agent가 Online인지. `aws ssm describe-instance-information` |
+| 빌드 중 OOM | swap이 붙어 있는지. `free -m` |
