@@ -17,6 +17,7 @@ from heymoa_ai.infrastructure.analysis.embedding import TranscriptEmbedder
 from heymoa_ai.infrastructure.analysis.sections import SECTIONS, Section
 from heymoa_ai.infrastructure.config import Settings
 from heymoa_ai.infrastructure.llm import CachedPrompt
+from heymoa_ai.infrastructure.metrics import TurnMetrics
 from heymoa_ai.infrastructure.prompts import resolve_prompt
 
 __all__ = ["LangGraphAnalyzer"]
@@ -142,18 +143,18 @@ class LangGraphAnalyzer:
             "metadata": {"feature": FEATURE, "run_key": run_key, "langfuse_tags": [FEATURE]},
             "callbacks": self._callbacks,
         }
+        metrics = TurnMetrics(feature=FEATURE, run_key=run_key)
+        outcome = "error"
         try:
-            final = await self._graph.ainvoke(
-                {
-                    "transcript": transcript.to_markdown(),
-                    "segments": transcript.segments,
-                    "note_id": note_id,
-                },
-                config=config,
-            )
+            final = await self._collect(transcript, note_id, config, metrics)
+            outcome = "ok"
         except Exception as exc:
-            failure = AnalysisTimeoutError if _is_timeout(exc) else AnalysisFailedError
-            raise failure(str(exc)) from exc
+            # 이름을 `failure`로 두지 않습니다 — 아래 임베딩 실패 walrus가 같은 이름을 써서
+            # 타입이 섞입니다.
+            failure_type = AnalysisTimeoutError if _is_timeout(exc) else AnalysisFailedError
+            raise failure_type(str(exc)) from exc
+        finally:
+            metrics.done(outcome)
         # 임베딩 실패는 여기서만 로그로 나갑니다. 노드는 사실만 state에 담습니다.
         if failure := final.get("embedding_error"):
             logger.warning(
@@ -164,6 +165,42 @@ class LangGraphAnalyzer:
             action_items=final.get("action_items", ""),
             insights=final.get("insights", ""),
         )
+
+    async def _collect(
+        self,
+        transcript: Transcript,
+        note_id: str,
+        config: dict[str, Any],
+        metrics: TurnMetrics,
+    ) -> dict[str, Any]:
+        """`ainvoke` 대신 `astream(updates)`로 받습니다.
+
+        **섹션 셋이 병렬이라 첫 섹션은 훨씬 먼저 끝납니다.** `ainvoke`는 셋이 다 끝나야
+        돌아와서 그 시각을 알 수 없었습니다. `updates`는 노드가 끝나는 대로 흘려줍니다
+        (0.30s / 1.01s / 1.80s로 실측했습니다 — APP-203).
+
+        섹션이 아닌 노드(임베딩)는 첫 산출물로 세지 않습니다. 그건 부산물이라 유저가
+        화면에서 보는 것과 무관합니다.
+
+        모아서 돌려주는 값은 `ainvoke`가 주던 것과 같습니다 — 각 노드의 출력을 합칩니다.
+        """
+        merged: dict[str, Any] = {}
+        payload = {
+            "transcript": transcript.to_markdown(),
+            "segments": transcript.segments,
+            "note_id": note_id,
+        }
+        async for update in self._graph.astream(payload, config=config, stream_mode="updates"):
+            if not isinstance(update, dict):
+                continue
+            for node, produced in update.items():
+                if not isinstance(produced, dict):
+                    continue
+                merged.update(produced)
+                if node != EMBED_NODE:
+                    metrics.mark_output()
+                    metrics.count_event()
+        return merged
 
     def _build(self) -> Any:
         graph = StateGraph(_State, output_schema=_Output)
