@@ -2,7 +2,7 @@
 
 import re
 from collections import Counter
-from typing import Literal
+from typing import Any, Literal
 from urllib.parse import urlparse, urlsplit, urlunsplit
 
 from pydantic import Field, field_validator, model_validator
@@ -18,6 +18,17 @@ REVERSED_SPAN = "시각 역전"
 """폐기 사유입니다. 로그에서 사유별로 세므로 문구가 바뀌면 집계가 끊깁니다."""
 
 _REPEATED_SLASH = re.compile(r"/{2,}")
+
+NON_NEGATIVE: dict[str, Any] = {"minimum": 0}
+"""**발행하는 스키마는 계약대로 엄격하고, 런타임은 관대합니다.** 그 비대칭이 의도입니다.
+
+계약(`TranscriptSegment.startMs/endMs`)이 `minimum: 0`이라 우리 OpenAPI도 그대로 내야
+합니다 — server가 무엇을 보내야 하는지는 안 바뀌었습니다. 하지만 `ge=0`으로 **검증**까지
+걸면 음수 행 하나가 요청 전체를 400으로 만들고, 그게 APP-195가 없앤 실패 모드입니다.
+
+그래서 제약은 문서에만 싣고 판정은 `unusable_reason()`이 합니다. 계약을 어긴 행은
+받아서 버립니다.
+"""
 
 CALLBACK_PATH = "/internal/v1/callbacks/analyses/{analysis_id}"
 """callbackUrl의 경로 형태. 계약(`../docs` origin/main `develop/MVP1/contracts/openapi3-ai.yml`)이 원본입니다.
@@ -45,8 +56,13 @@ class TranscriptSegmentIn(Wire):
     """
 
     text: str = Field(description="세그먼트 발화 내용. 공백만 있으면 이 행을 버립니다")
-    startMs: int = Field(description="세션 시작 기준 offset (밀리초)")  # noqa: N815 — 계약이 camelCase입니다
-    endMs: int = Field(description="세그먼트 끝 offset. startMs보다 앞서면 이 행을 버립니다")  # noqa: N815
+    startMs: int = Field(  # noqa: N815 — 계약이 camelCase입니다
+        json_schema_extra=NON_NEGATIVE, description="세션 시작 기준 offset (밀리초)"
+    )
+    endMs: int = Field(  # noqa: N815
+        json_schema_extra=NON_NEGATIVE,
+        description="세그먼트 끝 offset. startMs보다 앞서면 이 행을 버립니다",
+    )
     speaker: str | None = Field(default=None, description="화자 식별자. 없으면 생략합니다")
 
     def unusable_reason(self) -> str | None:

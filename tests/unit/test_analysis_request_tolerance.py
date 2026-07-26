@@ -8,7 +8,7 @@ heymoa-server는 STT가 낸 행을 그대로 보냅니다. 공백 행이나 시�
 import pytest
 from pydantic import ValidationError
 
-from heymoa_ai.presentation.schemas.analyses import CreateAnalysisRequest
+from heymoa_ai.presentation.schemas.analyses import CreateAnalysisRequest, TranscriptSegmentIn
 
 ANALYSIS_ID = "01JABCDEFGHIJ"
 GOOD = {"text": "배포 스크립트 고치자", "startMs": 0, "endMs": 1200}
@@ -85,6 +85,21 @@ def test_callback_경로의_중복_슬래시를_정규화한다() -> None:
     request = CreateAnalysisRequest.model_validate(_payload([GOOD], base="http://server/"))
 
     assert request.callbackUrl == f"http://server/internal/v1/callbacks/analyses/{ANALYSIS_ID}"
+
+
+def test_발행_스키마는_계약의_minimum을_유지한다() -> None:
+    """**검증을 풀었다고 문서까지 풀면 안 됩니다.**
+
+    계약은 `startMs`·`endMs`가 `minimum: 0`입니다. server가 무엇을 보내야 하는지는
+    안 바뀌었으니 우리 OpenAPI도 그대로 내야 합니다. 런타임이 음수 행을 받아 버리는 것과
+    별개입니다 — 그건 계약을 어긴 요청을 살려주는 관용이지 계약 완화가 아닙니다.
+
+    파리티 테스트는 경로·operationId·응답만 봐서 필드 제약 유실을 못 잡습니다.
+    """
+    schema = TranscriptSegmentIn.model_json_schema()["properties"]
+
+    assert schema["startMs"]["minimum"] == 0
+    assert schema["endMs"]["minimum"] == 0
 
 
 def test_경로가_계약과_다르면_여전히_거절한다() -> None:
