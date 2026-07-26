@@ -19,9 +19,20 @@ services:
       # `{user}`·`{password}`는 앱이 채우는 자리라 따옴표로 묶어 YAML flow mapping을 막습니다.
       DATABASE_URL_TEMPLATE: "postgresql+psycopg://{user}:{password}@heymoa-postgres.cb8mcs8m8yru.ap-northeast-2.rds.amazonaws.com:5432/heymoa_ai"
 
-      # server의 8080은 자기 호스트의 127.0.0.1에만 묶여 있어 private IP로는 못 붙습니다.
-      # nginx가 이미 443을 프록시하므로 도메인으로 갑니다.
-      HEYMOA_SERVER_BASE_URL: https://api.heymoa.app
+      # heymoa-server의 **사설 IP**입니다. 공개 도메인이 아닙니다 (APP-225).
+      #
+      # 이 값은 두 곳에 동시에 쓰입니다 — 컨텍스트 조회 클라이언트의 base_url이자,
+      # 분석 요청의 `callbackUrl`이 신뢰 origin인지 보는 기준(APP-160)입니다. 후자 때문에
+      # **heymoa-server의 `ANALYSIS_AI_CALLBACK_BASE_URL`과 scheme·host·port가 정확히
+      # 같아야 합니다.** 어긋나면 분석 요청이 400으로 전부 거절됩니다.
+      #
+      # 예전에는 여기가 `https://api.heymoa.app`이었고 "server의 8080이 127.0.0.1에만
+      # 묶여 있다"는 것이 근거였습니다. **그 전제는 더 이상 사실이 아닙니다** — server는
+      # heymoa-ai가 붙어야 해서 8080을 루프백에 묶지 않고, 인터넷 노출은 heymoa-app-sg가
+      # 막습니다(그 레포 `deploy/app/README.md`). 사설 IP로 실제 도달을 확인했습니다.
+      #
+      # EC2를 재생성하면 사설 IP가 바뀝니다. 그때 이 값과 server 쪽 두 값을 같이 맞춰야 합니다.
+      HEYMOA_SERVER_BASE_URL: http://10.30.12.229:8080
       LANGFUSE_ENVIRONMENT: production
       LOG_LEVEL: INFO
     ports:
