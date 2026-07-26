@@ -1,0 +1,193 @@
+<title>APP-195 전사 세그먼트 검증 완화</title>
+<style>
+  :root {
+    --bg: #fbfbfa; --fg: #1d1d1b; --muted: #6b6b66; --line: #e3e2dd;
+    --card: #ffffff; --bad: #b3261e; --good: #1f6f3f; --warn: #8a6100;
+    --badbg: #fdf0ef; --goodbg: #eef6f1; --accent: #4a3fb8;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #16161a; --fg: #eceCe8; --muted: #9d9d97; --line: #2e2e34;
+      --card: #1e1e23; --bad: #f2857c; --good: #7fca9f; --warn: #e0b25f;
+      --badbg: #2a1d1c; --goodbg: #1a2620; --accent: #a99cf5;
+    }
+  }
+  :root[data-theme="dark"] {
+    --bg: #16161a; --fg: #ececE8; --muted: #9d9d97; --line: #2e2e34;
+    --card: #1e1e23; --bad: #f2857c; --good: #7fca9f; --warn: #e0b25f;
+    --badbg: #2a1d1c; --goodbg: #1a2620; --accent: #a99cf5;
+  }
+  :root[data-theme="light"] {
+    --bg: #fbfbfa; --fg: #1d1d1b; --muted: #6b6b66; --line: #e3e2dd;
+    --card: #ffffff; --bad: #b3261e; --good: #1f6f3f; --warn: #8a6100;
+    --badbg: #fdf0ef; --goodbg: #eef6f1; --accent: #4a3fb8;
+  }
+  body {
+    margin: 0; padding: 2.5rem 1.25rem 4rem; background: var(--bg); color: var(--fg);
+    font: 16px/1.65 ui-sans-serif, -apple-system, "Pretendard", "Apple SD Gothic Neo", sans-serif;
+  }
+  main { max-width: 52rem; margin: 0 auto; }
+  h1 { font-size: 1.55rem; margin: 0 0 .3rem; letter-spacing: -.02em; }
+  .sub { color: var(--muted); margin: 0 0 2.5rem; font-size: .95rem; }
+  h2 {
+    font-size: 1.05rem; margin: 2.75rem 0 .9rem; padding-bottom: .4rem;
+    border-bottom: 1px solid var(--line); letter-spacing: -.01em;
+  }
+  p { margin: 0 0 1rem; }
+  code {
+    font-family: ui-monospace, "SF Mono", Menlo, monospace; font-size: .87em;
+    background: color-mix(in srgb, var(--accent) 10%, transparent);
+    padding: .1em .35em; border-radius: 3px;
+  }
+  .flow { display: flex; flex-wrap: wrap; gap: .5rem; align-items: stretch; margin: 1rem 0 1.5rem; }
+  .step {
+    flex: 1 1 8rem; background: var(--card); border: 1px solid var(--line);
+    border-radius: 7px; padding: .7rem .8rem; font-size: .85rem;
+  }
+  .step b { display: block; font-size: .72rem; text-transform: uppercase;
+    letter-spacing: .07em; color: var(--muted); margin-bottom: .25rem; font-weight: 600; }
+  .step.bad { border-color: var(--bad); background: var(--badbg); }
+  .step.good { border-color: var(--good); background: var(--goodbg); }
+  .arrow { align-self: center; color: var(--muted); font-size: 1.1rem; }
+  .wrap { overflow-x: auto; margin: 1rem 0 1.5rem; }
+  table { border-collapse: collapse; width: 100%; font-size: .9rem; min-width: 34rem; }
+  th, td { text-align: left; padding: .55rem .7rem; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { font-size: .75rem; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); font-weight: 600; }
+  td.was { color: var(--bad); white-space: nowrap; font-weight: 600; }
+  td.now { color: var(--good); white-space: nowrap; font-weight: 600; }
+  td.same { color: var(--muted); white-space: nowrap; }
+  .note {
+    border-left: 3px solid var(--warn); background: color-mix(in srgb, var(--warn) 7%, transparent);
+    padding: .8rem 1rem; margin: 1.5rem 0; border-radius: 0 5px 5px 0; font-size: .92rem;
+  }
+  .note b { color: var(--warn); }
+  ul { margin: 0 0 1rem; padding-left: 1.2rem; }
+  li { margin-bottom: .4rem; }
+  footer { margin-top: 3.5rem; padding-top: 1rem; border-top: 1px solid var(--line);
+    color: var(--muted); font-size: .82rem; }
+</style>
+
+<main>
+  <h1>전사 행 하나가 회의 전체를 죽이던 것</h1>
+  <p class="sub">APP-195 · heymoa-ai · 분석 요청 세그먼트 검증의 행 단위 완화</p>
+
+  <h2>무엇이 벌어지고 있었나</h2>
+  <p>
+    STT가 공백 행이나 시각이 뒤집힌 행을 내는 것은 예외가 아니라 흔한 일입니다.
+    그런데 검증이 <strong>행 단위가 아니라 요청 단위</strong>라서, 그런 행이 하나라도 섞이면
+    회의 전체 분석이 400으로 거절됐습니다.
+  </p>
+  <div class="flow">
+    <div class="step">
+      <b>heymoa-server</b>전사 120행 전송<br>(그중 1행이 공백)
+    </div>
+    <span class="arrow">→</span>
+    <div class="step bad">
+      <b>heymoa-ai</b>400<br>요청 전체 거절
+    </div>
+    <span class="arrow">→</span>
+    <div class="step bad">
+      <b>server</b>400을 삼킴<br>잡은 살아 있음
+    </div>
+    <span class="arrow">→</span>
+    <div class="step bad">
+      <b>워치독</b>1분마다 같은 payload<br>10분간 같은 400
+    </div>
+    <span class="arrow">→</span>
+    <div class="step bad">
+      <b>유저</b>요약을 영영<br>못 받음
+    </div>
+  </div>
+  <p>
+    재시도해도 payload가 같으니 결과도 같습니다. 되살아날 방법이 없는 루프였습니다.
+  </p>
+
+  <h2>무엇이 달라졌나</h2>
+  <div class="wrap">
+    <table>
+      <thead>
+        <tr><th>들어온 것</th><th>전</th><th>후</th><th>왜</th></tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td>공백·빈 문자열 행이 섞임</td>
+          <td class="was">400</td><td class="now">202</td>
+          <td>그 행만 버리고 진행합니다</td>
+        </tr>
+        <tr>
+          <td><code>endMs &lt; startMs</code> 행이 섞임</td>
+          <td class="was">400</td><td class="now">202</td>
+          <td>STT 타임스탬프는 흔들립니다</td>
+        </tr>
+        <tr>
+          <td>음수 offset 행이 섞임</td>
+          <td class="was">400</td><td class="now">202</td>
+          <td>같은 이유입니다</td>
+        </tr>
+        <tr>
+          <td><code>callbackUrl</code>에 중복 슬래시</td>
+          <td class="was">400</td><td class="now">202</td>
+          <td>설정 끝의 슬래시 하나로 분석이 죽지 않게</td>
+        </tr>
+        <tr>
+          <td>쓸 수 있는 행이 하나도 없음</td>
+          <td class="same">400</td><td class="same">400</td>
+          <td>분석할 게 없으니 LLM을 안 부릅니다</td>
+        </tr>
+        <tr>
+          <td>행이 아예 0개</td>
+          <td class="same">400</td><td class="same">400</td>
+          <td>위와 <strong>다른 메시지</strong>를 냅니다</td>
+        </tr>
+        <tr>
+          <td><code>startMs</code>가 정수가 아님</td>
+          <td class="same">400</td><td class="same">400</td>
+          <td>계약 위반이지 "빈 행"이 아닙니다</td>
+        </tr>
+        <tr>
+          <td>경로 접두사 <code>/api/internal/…</code></td>
+          <td class="same">400</td><td class="same">400</td>
+          <td>표기 차이가 아니라 다른 배포 형태입니다</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+
+  <div class="note">
+    <b>일부러 안 바꾼 것</b> — <code>callbackUrl</code>의 origin 검증(APP-160)은 그대로입니다.
+    그건 보안 경계이고, 느슨해지면 회의 요약이 임의 서버로 발송됩니다.
+    완화한 것은 <em>의미 판정</em>(공백·시각 역전·음수)과 <em>경로 표기</em>뿐입니다.
+  </div>
+
+  <h2>버린 행은 어디로 가나</h2>
+  <p>
+    조용히 버리면 요약이 왜 짧은지 나중에 아무도 못 밝힙니다. 사유별 개수를 세어
+    라우트가 <code>WARNING</code>으로 남깁니다. 전사 본문은 개인정보라 남기지 않고
+    개수만 남깁니다.
+  </p>
+  <div class="wrap">
+    <table>
+      <thead><tr><th>사유</th><th>판정</th></tr></thead>
+      <tbody>
+        <tr><td><code>빈 세그먼트</code></td><td><code>text.strip()</code>이 비었을 때</td></tr>
+        <tr><td><code>음수 offset</code></td><td><code>startMs</code> 또는 <code>endMs</code>가 0 미만</td></tr>
+        <tr><td><code>시각 역전</code></td><td><code>endMs &lt; startMs</code></td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h2>이것으로 안 끝나는 것</h2>
+  <ul>
+    <li><strong>APP-196</strong> — server가 4xx를 재시도 대상에서 빼고 즉시 FAILED로 확정해야
+      합니다. 지금은 400이 아니어도 실패면 10분을 헛돕니다. <code>speaker</code> 전달도 같이 갑니다</li>
+    <li><strong>APP-197 → APP-198</strong> — 섹션별 부분 결과 전송. 지금은 셋 다 끝나야 한 번에
+      오고, 하나가 실패하면 나머지 둘까지 버립니다</li>
+    <li><strong>APP-199</strong> — 최초 응답 시간 메트릭. 이게 없으면 위 작업이 체감을
+      줄였는지 판정할 수 없습니다</li>
+  </ul>
+
+  <footer>
+    검증: 단위·통합·e2e 300개 통과(2회 반복) · ruff · mypy(strict) · lint-imports 전부 통과.
+    새 e2e 두 건은 fix 이전 코드에서 실패하는 것을 확인하고 넣었습니다.
+  </footer>
+</main>

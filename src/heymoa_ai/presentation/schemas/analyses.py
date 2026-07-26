@@ -1,7 +1,9 @@
 """server → 우리 요청의 wire 포맷. analysisId·noteId는 13자 TSID 문자열입니다."""
 
-from typing import Literal
-from urllib.parse import urlparse, urlsplit
+import re
+from collections import Counter
+from typing import Any, Literal
+from urllib.parse import urlparse, urlsplit, urlunsplit
 
 from pydantic import Field, field_validator, model_validator
 
@@ -10,8 +12,26 @@ from heymoa_ai.presentation.schemas.base import Wire
 
 __all__ = ["AnalysisAcceptedResponse", "CreateAnalysisRequest", "TranscriptSegmentIn"]
 
+BLANK_TEXT = "빈 세그먼트"
+NEGATIVE_OFFSET = "음수 offset"
+REVERSED_SPAN = "시각 역전"
+"""폐기 사유입니다. 로그에서 사유별로 세므로 문구가 바뀌면 집계가 끊깁니다."""
+
+_REPEATED_SLASH = re.compile(r"/{2,}")
+
+NON_NEGATIVE: dict[str, Any] = {"minimum": 0}
+"""**발행하는 스키마는 계약대로 엄격하고, 런타임은 관대합니다.** 그 비대칭이 의도입니다.
+
+계약(`TranscriptSegment.startMs/endMs`)이 `minimum: 0`이라 우리 OpenAPI도 그대로 내야
+합니다 — server가 무엇을 보내야 하는지는 안 바뀌었습니다. 하지만 `ge=0`으로 **검증**까지
+걸면 음수 행 하나가 요청 전체를 400으로 만들고, 그게 APP-195가 없앤 실패 모드입니다.
+
+그래서 제약은 문서에만 싣고 판정은 `unusable_reason()`이 합니다. 계약을 어긴 행은
+받아서 버립니다.
+"""
+
 CALLBACK_PATH = "/internal/v1/callbacks/analyses/{analysis_id}"
-"""callbackUrl의 경로 형태. 계약(`../docs` origin/main `contracts/openapi3-ai.yml`)이 원본입니다.
+"""callbackUrl의 경로 형태. 계약(`../docs` origin/main `develop/MVP1/contracts/openapi3-ai.yml`)이 원본입니다.
 
 계약이 바뀌면 이 상수 한 줄만 고칩니다. Field description·예시·검증이 모두 여기서 나옵니다.
 """
@@ -25,27 +45,35 @@ ID_MAX_LENGTH = 32
 
 
 class TranscriptSegmentIn(Wire):
-    """전사 세그먼트 하나입니다."""
+    """전사 세그먼트 하나입니다.
 
-    text: str = Field(description="세그먼트 발화 내용. 공백만 있으면 거절합니다")
-    startMs: int = Field(ge=0, description="세션 시작 기준 offset (밀리초)")  # noqa: N815 — 계약이 camelCase입니다
-    endMs: int = Field(ge=0, description="세그먼트 끝 offset. startMs보다 앞설 수 없습니다")  # noqa: N815
+    **의미 판정으로 예외를 던지지 않습니다.** 던지면 행 하나가 요청 전체를 거절시키고,
+    server가 그 400을 삼켜 워치독이 같은 payload로 재시도합니다 (APP-195). 판정은
+    `unusable_reason()`으로 내놓고 버리는 것은 요청 수준에서 합니다.
+
+    타입 오류는 여전히 pydantic이 거절합니다. `startMs`가 정수가 아닌 것은 계약 위반이지
+    "내용이 빈 행"이 아닙니다.
+    """
+
+    text: str = Field(description="세그먼트 발화 내용. 공백만 있으면 이 행을 버립니다")
+    startMs: int = Field(  # noqa: N815 — 계약이 camelCase입니다
+        json_schema_extra=NON_NEGATIVE, description="세션 시작 기준 offset (밀리초)"
+    )
+    endMs: int = Field(  # noqa: N815
+        json_schema_extra=NON_NEGATIVE,
+        description="세그먼트 끝 offset. startMs보다 앞서면 이 행을 버립니다",
+    )
     speaker: str | None = Field(default=None, description="화자 식별자. 없으면 생략합니다")
 
-    @field_validator("text")
-    @classmethod
-    def _reject_blank(cls, value: str) -> str:
-        """공백만 있는 세그먼트는 전사가 아닙니다. LLM까지 보내면 비용만 듭니다."""
-        if not value.strip():
-            raise ValueError("빈 세그먼트")
-        return value
-
-    @model_validator(mode="after")
-    def _check_span(self) -> "TranscriptSegmentIn":
-        """끝이 시작보다 앞이면 전사가 깨진 겁니다. 각각 0 이상인지만 봐서는 못 잡습니다."""
+    def unusable_reason(self) -> str | None:
+        """쓸 수 없으면 사유, 쓸 수 있으면 `None`입니다. 사유는 로그 집계 키라 고정 문구입니다."""
+        if not self.text.strip():
+            return BLANK_TEXT
+        if self.startMs < 0 or self.endMs < 0:
+            return NEGATIVE_OFFSET
         if self.endMs < self.startMs:
-            raise ValueError(f"endMs({self.endMs})가 startMs({self.startMs})보다 앞이다")
-        return self
+            return REVERSED_SPAN
+        return None
 
 
 class CreateAnalysisRequest(Wire):
@@ -104,20 +132,50 @@ class CreateAnalysisRequest(Wire):
         return value
 
     @model_validator(mode="after")
+    def _require_usable_segment(self) -> "CreateAnalysisRequest":
+        """행은 왔는데 전부 못 쓰는 경우입니다. 분석할 게 없으니 LLM을 돌리지 않습니다.
+
+        `segments`의 `min_length`(행이 0개)와 **다른 메시지를 냅니다.** 둘을 같은 말로
+        묶으면 server 로그만 보고 무엇을 고쳐야 하는지 못 가립니다 — 전자는 STT 품질,
+        후자는 전사가 통째로 안 붙은 것입니다.
+        """
+        if all(segment.unusable_reason() is not None for segment in self.segments):
+            raise ValueError("쓸 수 있는 전사 세그먼트가 하나도 없다")
+        return self
+
+    @model_validator(mode="after")
     def _check_callback_path(self) -> "CreateAnalysisRequest":
         """경로·analysisId가 계약과 다르면 notifier가 404를 받아 성공·실패 callback이 모두 유실됩니다.
 
         origin은 라우트(APP-160)가 봅니다. 여기선 경로가 계약대로인지만 봅니다 — 경로에
         analysisId가 박혀 있어 payload만으로 판정됩니다. query·fragment가 붙으면 계약이
         고정한 URL 형태를 벗어나므로 거절합니다.
+
+        **중복 슬래시는 표기 차이로 보고 흡수합니다.** `callbackBaseUrl` 끝에 슬래시가
+        붙은 설정 하나로 회의 분석이 통째로 죽는 건 과합니다. 정규화한 경로로 URL을 다시
+        조립해 두는 이유는, 상대가 `//internal/...`을 정규화해 준다는 보장이 없어서입니다.
+        접두사가 붙은 경로(`/api/internal/...`)는 여전히 거절합니다 — 표기 차이가 아니라
+        다른 배포 형태이고, 추측으로 열어두면 결과가 엉뚱한 경로로 나갑니다.
         """
         parts = urlsplit(self.callbackUrl)
+        normalized = _REPEATED_SLASH.sub("/", parts.path)
         expected = CALLBACK_PATH.format(analysis_id=self.analysisId)
-        if parts.path != expected or parts.query or parts.fragment:
+        if normalized != expected or parts.query or parts.fragment:
             raise ValueError(f"callback 경로가 계약과 다르다: {self.callbackUrl!r}")
+        self.callbackUrl = urlunsplit(parts._replace(path=normalized))
         return self
 
+    def dropped(self) -> Counter[str]:
+        """버린 행을 사유별로 셉니다. 라우트가 로그에 남깁니다.
+
+        조용히 버리면 전사가 왜 짧아졌는지 나중에 아무도 못 밝힙니다.
+        """
+        return Counter(
+            reason for segment in self.segments if (reason := segment.unusable_reason()) is not None
+        )
+
     def to_job(self) -> AnalysisJob:
+        usable = [s for s in self.segments if s.unusable_reason() is None]
         return AnalysisJob(
             analysis_id=self.analysisId,
             note_id=self.noteId,
@@ -128,7 +186,7 @@ class CreateAnalysisRequest(Wire):
             # 정렬하는 이유는 화자가 겹치는 구간에서 순서가 흔들리는 게 정상이기 때문입니다.
             segments=tuple(
                 JobSegment(text=s.text, start_ms=s.startMs, end_ms=s.endMs, speaker=s.speaker)
-                for s in sorted(self.segments, key=lambda s: (s.startMs, s.endMs))
+                for s in sorted(usable, key=lambda s: (s.startMs, s.endMs))
             ),
         )
 
