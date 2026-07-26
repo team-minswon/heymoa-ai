@@ -1,9 +1,12 @@
 """환경변수 설정."""
 
+import os
 from typing import Literal
 
 from pydantic import Field, SecretStr, field_validator
-from pydantic_settings import BaseSettings, SettingsConfigDict
+from pydantic_settings import BaseSettings, PydanticBaseSettingsSource, SettingsConfigDict
+
+from heymoa_ai.infrastructure.aws_secrets import AwsSecretsSource
 
 DEFAULT_DATABASE_URL = "postgresql+psycopg://heymoa:heymoa@localhost:5432/heymoa_ai"
 
@@ -16,6 +19,40 @@ class Settings(BaseSettings):
     """
 
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
+
+    app_env: Literal["local", "dev", "prod"] = "local"
+    """`prod`일 때만 Secrets Manager를 읽습니다. 기본이 `local`이라 안 정하면 지금 그대로입니다.
+
+    `dev`는 CI와 통합테스트 자리입니다. 서버가 따로 없고 환경변수로만 설정합니다 —
+    dev 인스턴스를 띄우는 순간이 이 구분을 다시 볼 시점입니다.
+    """
+
+    @classmethod
+    def settings_customise_sources(
+        cls,
+        settings_cls: type[BaseSettings],
+        init_settings: PydanticBaseSettingsSource,
+        env_settings: PydanticBaseSettingsSource,
+        dotenv_settings: PydanticBaseSettingsSource,
+        file_secret_settings: PydanticBaseSettingsSource,
+    ) -> tuple[PydanticBaseSettingsSource, ...]:
+        """`prod`에서만 Secrets Manager를 끼웁니다.
+
+        `app_env` 필드가 아니라 `os.environ`을 직접 보는 이유는, 소스를 정하는 이 시점에는
+        아직 어떤 소스도 평가되지 않아서 필드 값을 알 수 없기 때문입니다.
+
+        시크릿을 환경변수보다 **아래**에 둡니다. 잘못된 값이 시크릿에 들어갔을 때
+        재배포 없이 환경변수로 덮을 자리를 남겨둬야 합니다.
+        """
+        if os.environ.get("APP_ENV") != "prod":
+            return (init_settings, env_settings, dotenv_settings, file_secret_settings)
+        return (
+            init_settings,
+            env_settings,
+            AwsSecretsSource(settings_cls),
+            dotenv_settings,
+            file_secret_settings,
+        )
 
     database_url: str = DEFAULT_DATABASE_URL
     db_echo: bool = False
