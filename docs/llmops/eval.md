@@ -3,10 +3,10 @@
 프롬프트를 고쳤을 때 **무엇이 나빠졌는지**를 알기 위한 층. 돌리는 법과 데이터 형식은
 [`tests/eval/README.md`](../../tests/eval/README.md)에 있다. 여기는 왜 이렇게 하는지만 적는다.
 
-## 규칙 기반으로 시작한다
+## 규칙 기반이 기본이다
 
-LLM-as-judge는 아직 없다. 판정에 또 LLM을 부르면 비용이 두 배가 되고, judge가 틀렸는지
-피평가자가 틀렸는지를 가르는 일이 새로 생긴다. 지금 잡히는 문제는 전부 규칙으로 잡힌다.
+판정은 규칙이 먼저다. 규칙은 싸고 결과가 일정하고, judge가 틀렸는지 피평가자가 틀렸는지를
+가리는 일이 새로 생기지 않는다. 지금 잡히는 문제는 대부분 규칙으로 잡힌다.
 
 | 잡는 것 | 어떻게 |
 |---|---|
@@ -16,8 +16,22 @@ LLM-as-judge는 아직 없다. 판정에 또 LLM을 부르면 비용이 두 배�
 | 누락 | 본론의 핵심어가 요약에서 사라졌는가 |
 | 주제 오염 | 잡담이 요약에 올라왔는가 |
 
-**못 잡는 것**: "요약이 읽을 만한가", "중요한 순서로 정렬됐는가". judge가 필요하고,
-도입 트리거는 [roadmap](../roadmap.md)에 있다 — 규칙으로 못 잡는 품질 문제가 실제로 나올 때.
+**규칙이 못 잡는 것**: "요약이 읽을 만한가", "중요한 순서로 정렬됐는가"는 여전히 규칙 밖이고,
+도입 트리거는 [roadmap](../roadmap.md)에 있다.
+
+## judge는 규칙이 못 보는 층에만 얹는다
+
+챗봇의 생성 품질에 한해 ragas judge(Faithfulness·AnswerRelevancy)를 들였다.
+substring은 표기가 갈리거나 패러프레이즈된 환각을 놓치는데("결제 모듈을 리팩터링했다"를
+"지불 로직을 손봤다"로 지어내면 어떤 substring도 안 걸린다), 이 층은 semantic 신호가 유일하다.
+`test_chat_generation_quality.py`가 `pytest -m eval`에서만 돌고 `OPENAI_API_KEY`가 없으면 skip한다.
+
+- **기존 substring 검사는 하나도 안 지웠다.** faithfulness는 기존 규칙을 대체하는 게 아니라
+  아무 규칙도 안 보던 차원(grounded 턴의 패러프레이즈 환각)을 새로 본다.
+- **거절 턴은 채점에서 뺀다.** faithfulness는 올바른 거절("기록되어 있지 않습니다")을 근거에
+  없는 문장이라 낮게 매기므로, `signals_unknown` 턴과 근거 없는 메타 턴은 게이트로 거른다.
+
+근거·임계값·되돌리는 조건은 [`docs/issues/APP-150-ragas-generation-quality-eval/spec.md`](../issues/APP-150-ragas-generation-quality-eval/spec.md).
 
 ## 검색 품질은 대역으로 못 잰다
 

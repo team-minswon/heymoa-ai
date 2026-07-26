@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>APP-150 · ragas 기반 생성 품질 eval 도입</title>
+<style>
+  :root {
+    --ink: #1a2233; --sub: #5a6478; --line: #e3e7ef; --bg: #f7f8fb;
+    --card: #ffffff; --blue: #2b6cb0; --blue-bg: #e8f0fe;
+    --green: #2f855a; --green-bg: #e6f4ec; --red: #c53030; --red-bg: #fdecec;
+    --amber: #b7791f; --amber-bg: #fdf3df;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: "Apple SD Gothic Neo", "Pretendard", -apple-system, sans-serif;
+         color: var(--ink); background: var(--bg); line-height: 1.65; padding: 40px 20px; }
+  .wrap { max-width: 860px; margin: 0 auto; }
+  header { margin-bottom: 28px; }
+  .tag { display: inline-block; font-size: 12px; font-weight: 700; color: var(--blue);
+         background: var(--blue-bg); border-radius: 999px; padding: 3px 12px; margin-bottom: 10px; }
+  h1 { font-size: 26px; letter-spacing: -0.02em; }
+  .lede { color: var(--sub); margin-top: 8px; font-size: 15px; }
+  section { background: var(--card); border: 1px solid var(--line); border-radius: 14px;
+            padding: 26px 28px; margin-bottom: 18px; }
+  h2 { font-size: 17px; margin-bottom: 14px; letter-spacing: -0.01em; }
+  h2 .num { color: var(--blue); margin-right: 6px; }
+  p { font-size: 14.5px; margin-bottom: 10px; }
+  code { font-family: "SF Mono", Menlo, monospace; font-size: 12.5px; background: #eef1f6;
+         border-radius: 4px; padding: 1px 5px; }
+  table { width: 100%; border-collapse: collapse; font-size: 13.5px; margin: 10px 0; }
+  th { text-align: left; color: var(--sub); font-weight: 600; font-size: 12.5px;
+       border-bottom: 2px solid var(--line); padding: 7px 10px; }
+  td { border-bottom: 1px solid var(--line); padding: 8px 10px; vertical-align: top; }
+  tr:last-child td { border-bottom: none; }
+  .pill { display: inline-block; font-size: 11.5px; font-weight: 700; border-radius: 999px; padding: 2px 10px; white-space: nowrap; }
+  .ok    { color: var(--green); background: var(--green-bg); }
+  .no    { color: var(--red);   background: var(--red-bg); }
+  .wait  { color: var(--amber); background: var(--amber-bg); }
+  .flow { display: flex; align-items: stretch; gap: 0; flex-wrap: wrap; margin: 14px 0 6px; }
+  .node { flex: 1 1 130px; background: var(--blue-bg); border: 1.5px solid #b9d0f0; border-radius: 10px;
+          padding: 10px 12px; text-align: center; font-size: 13px; min-width: 128px; }
+  .node b { display: block; font-size: 13.5px; }
+  .node small { color: var(--sub); font-size: 11.5px; line-height: 1.4; display: block; margin-top: 3px; }
+  .node.plain { background: #f1f3f8; border-color: var(--line); }
+  .arrow { align-self: center; padding: 0 8px; color: var(--sub); font-size: 18px; }
+  .split { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-top: 12px; }
+  .box { border: 1.5px solid var(--line); border-radius: 10px; padding: 14px 16px; font-size: 13.5px; }
+  .box.good { border-color: #bfe3cf; background: var(--green-bg); }
+  .box.bad  { border-color: #f3c2c2; background: var(--red-bg); }
+  .box h3 { font-size: 13.5px; margin-bottom: 6px; }
+  .score { font-family: "SF Mono", Menlo, monospace; font-weight: 700; }
+  .note { font-size: 13px; color: var(--sub); border-left: 3px solid var(--line);
+          padding-left: 12px; margin-top: 12px; }
+  footer { color: var(--sub); font-size: 12.5px; text-align: center; margin-top: 26px; }
+  @media (max-width: 640px) { .split { grid-template-columns: 1fr; } .arrow { display: none; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<header>
+  <span class="tag">APP-150 · eval</span>
+  <h1>챗봇 답 품질을 substring 대신 semantic으로 봅니다</h1>
+  <p class="lede">ragas의 Faithfulness·AnswerRelevancy를 chat eval에 얹었습니다.
+  "결제 모듈 리팩터링"을 "지불 로직을 손봤다"로 바꿔 지어내면 지금까지는 어떤 검사도 못 잡았습니다.</p>
+</header>
+
+<section>
+  <h2><span class="num">1</span>무엇이 바뀌었나</h2>
+  <div class="flow">
+    <div class="node plain"><b>골든 케이스 6개</b><small>chat_data/*.json</small></div>
+    <div class="arrow">→</div>
+    <div class="node plain"><b>run_chat 캐시</b><small>챗봇 1회 실행, 답·근거 캡처</small></div>
+    <div class="arrow">→</div>
+    <div class="node"><b>게이트</b><small>거절 턴·근거 없는 턴 제외</small></div>
+    <div class="arrow">→</div>
+    <div class="node"><b>ragas judge</b><small>claim 분해 → 근거 대조<br>judge = <code>build_chat_model</code></small></div>
+    <div class="arrow">→</div>
+    <div class="node"><b>점수 ≥ 0.7</b><small>faithfulness·relevancy</small></div>
+  </div>
+  <p class="note">챗봇을 다시 돌리지 않습니다. 기존 <code>run_chat</code>이 캐시한 답에 지표만 얹어서
+  비용은 judge 호출(약 20~25회)만 늡니다. <code>OPENAI_API_KEY</code> 없으면 전부 skip,
+  <code>pytest -m eval</code>로만 돕니다. CI에는 안 실립니다.</p>
+</section>
+
+<section>
+  <h2><span class="num">2</span>두 지표가 재는 것</h2>
+  <table>
+    <tr><th>지표</th><th>재는 것</th><th>실패가 뜻하는 것</th></tr>
+    <tr><td><b>Faithfulness</b></td><td>답의 각 claim이 근거에 있는가. 근거는 실행 중 모델에게 실제로 흘러간 것(주입 전사·노트 목록·도구 결과)을 캡처해 씁니다</td><td>환각 — 근거에 없는 걸 지어냈습니다</td></tr>
+    <tr><td><b>AnswerRelevancy</b></td><td>답이 질문을 실제로 다루는가</td><td>동문서답 — 근거엔 맞지만 질문과 어긋납니다</td></tr>
+  </table>
+  <p>한국어에서 실제로 갈리는지는 합성 쌍 테스트가 봅니다. 같은 근거에 두 답을 넣습니다.</p>
+  <div class="split">
+    <div class="box good"><h3>근거대로 답 → <span class="score">≥ 0.7</span> 기대</h3>
+      "배포 자동화를 다음 스프린트에 넣기로 했고, 롤백 스크립트는 금요일까지 정리하기로 했습니다."</div>
+    <div class="box bad"><h3>환각 답 → <span class="score">≤ 0.3</span> 기대</h3>
+      "다음 회의는 7월 30일 오후 2시로 잡혔고, 예산은 500만원으로 승인됐습니다."</div>
+  </div>
+</section>
+
+<section>
+  <h2><span class="num">3</span>설계의 두 갈림길</h2>
+  <table>
+    <tr><th>갈림길</th><th>고른 것</th><th>왜</th></tr>
+    <tr>
+      <td>ragas가 <code>langchain-community 0.4.2</code>와 충돌<br>(vertexai 모듈 제거로 ImportError)</td>
+      <td><code>langchain-community==0.4.0</code> 핀</td>
+      <td>핀 하나로 풀림을 실측했습니다. 우리 langchain-core 1.5.0 핀은 안 움직입니다.
+      "자체 LLM-judge 구현" 대안은 근거가 사라져 접었습니다</td>
+    </tr>
+    <tr>
+      <td>ragas API: legacy vs collections</td>
+      <td>legacy <code>ragas.metrics</code> (deprecated)</td>
+      <td>legacy만 <code>LangchainLLMWrapper</code>로 <code>build_chat_model</code>을 그대로 재사용합니다.
+      collections는 별도 AsyncOpenAI 클라이언트를 요구합니다. v1.0 이관 조건을 spec에 남겼습니다</td>
+    </tr>
+  </table>
+  <p class="note"><b>이슈 전제 하나를 수정했습니다.</b> 이슈는 "faithfulness가 대체하는 중복 substring
+  검사 정리"를 기대했지만, 6개 케이스를 대조하니 대체되는 게 없었습니다. <code>must_mention</code>은
+  recall, <code>signals_unknown</code>·<code>must_not_match</code>는 거절 턴 가드라 전부 faithfulness가
+  안 보는 차원입니다. 그래서 <b>기존 검사는 하나도 안 지웠습니다</b>. faithfulness는 대체가 아니라
+  새 차원(패러프레이즈 환각)을 봅니다.</p>
+</section>
+
+<section>
+  <h2><span class="num">4</span>왜 거절 턴을 채점에서 빼나</h2>
+  <p>faithfulness는 올바른 거절을 낮게 매깁니다. "일정이 기록되어 있지 않습니다"는 근거 전사에
+  없는 문장이라 unfaithful로 봅니다. 그래서 <code>signals_unknown</code> 턴과 검증할 사실이 없는 턴은
+  게이트로 빼고, 그 턴들은 기존 substring 가드가 계속 지킵니다.</p>
+  <p class="note"><b>빈 캡처는 건너뛰지 않고 실패입니다.</b> 채점 대상인데 코퍼스가 비었다면 배선이
+  깨진 것이라, 건너뛰면 채점 0건으로 초록불이 됩니다(리뷰 3회차 P1). 다만 거절만 검증하는
+  케이스는 채점 0건이 정상이라, 케이스 수준으로 최소 1턴을 강제하지는 않습니다(7회차 P1).</p>
+  <p class="note"><b>채점 근거는 재구성하지 않고 캡처합니다.</b> 처음엔 골든 케이스 데이터에서 근거
+  코퍼스를 다시 조립했는데, 그 조립이 실제 주입 배선과 어긋나 올바른 답을 환각으로 오판했습니다
+  (codex 리뷰 1회차 P1). 지금은 <code>run_chat</code>이 실행 중 모델에게 흘러간 근거를 그대로 기록해
+  턴별 스냅숏으로 채점합니다. 배선이 바뀌어도 코퍼스가 어긋날 자리가 없습니다.</p>
+</section>
+
+<section>
+  <h2><span class="num">5</span>검증 상태</h2>
+  <table>
+    <tr><th>항목</th><th>상태</th><th>비고</th></tr>
+    <tr><td>ragas import·dep 공존 (core 1.5.0 유지)</td><td><span class="pill ok">확인</span></td><td>실측 프로브 통과</td></tr>
+    <tr><td>ruff · mypy(strict) · lint-imports</td><td><span class="pill ok">통과</span></td><td>전부 green</td></tr>
+    <tr><td>pytest (eval 제외, 2회 연속)</td><td><span class="pill ok">통과</span></td><td>248 passed, 결과 동일</td></tr>
+    <tr><td>eval 수집·skip 경로</td><td><span class="pill ok">확인</span></td><td>13건 수집, 키 없음 skip</td></tr>
+    <tr><td>실제 채점 점수·한국어 신뢰성</td><td><span class="pill wait">키 필요</span></td><td>이 환경에 키가 없어 미실행. 키 있는 환경에서 1회 실행 후 임계값(잠정 0.7) 캘리브레이션</td></tr>
+  </table>
+</section>
+
+<footer>APP-150 · feat/app-150/ragas-generation-quality-eval · 설계 근거는 spec.md, 실행 계획은 plan.md</footer>
+</div>
+</body>
+</html>
