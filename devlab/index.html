@@ -1,0 +1,343 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>devlab — heymoa-ai 데이터 흐름</title>
+<style>
+  :root {
+    --bg: #12141a; --panel: #191c24; --line: #2a2f3a; --text: #e6e8ee;
+    --dim: #8b93a7; --accent: #7aa2f7; --ok: #9ece6a; --warn: #e0af68; --bad: #f7768e;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--bg); color: var(--text);
+    font: 14px/1.5 "Pretendard", -apple-system, "Segoe UI", sans-serif;
+  }
+  header {
+    display: flex; gap: 12px; align-items: center; flex-wrap: wrap;
+    padding: 10px 16px; border-bottom: 1px solid var(--line); background: var(--panel);
+  }
+  header .title { font-weight: 600; }
+  header .grow { flex: 1; }
+  button {
+    background: #232734; color: var(--text); border: 1px solid var(--line);
+    border-radius: 6px; padding: 5px 10px; cursor: pointer; font: inherit;
+  }
+  button:hover { border-color: var(--accent); }
+  button.primary { background: var(--accent); color: #10121a; border-color: var(--accent); }
+  select, input, textarea {
+    background: #0f1116; color: var(--text); border: 1px solid var(--line);
+    border-radius: 6px; padding: 5px 8px; font: inherit;
+  }
+  main { display: grid; grid-template-columns: 1fr 1fr 1.2fr; gap: 12px; padding: 12px; }
+  section { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; display: flex; flex-direction: column; min-height: 0; }
+  section > h2 {
+    margin: 0; padding: 9px 12px; font-size: 13px; font-weight: 600; color: var(--dim);
+    border-bottom: 1px solid var(--line); display: flex; gap: 8px; align-items: center;
+  }
+  section > .body { padding: 10px 12px; overflow-y: auto; max-height: calc(100vh - 140px); }
+  .line { padding: 3px 0; border-bottom: 1px dashed #23262f; }
+  .dim { color: var(--dim); }
+  .tag { font-size: 11px; padding: 1px 6px; border-radius: 999px; border: 1px solid var(--line); color: var(--dim); }
+  .tag.live { color: var(--warn); border-color: var(--warn); }
+  .tag.ended { color: var(--dim); }
+  .tag.has { color: var(--ok); border-color: var(--ok); }
+  pre { margin: 6px 0 0; padding: 8px; background: #0f1116; border-radius: 6px; overflow-x: auto; font-size: 12px; }
+  details > summary { cursor: pointer; }
+  .note { display: flex; gap: 8px; align-items: center; padding: 5px 0; border-bottom: 1px dashed #23262f; }
+  .note .grow { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .msg { margin: 8px 0; padding: 8px 10px; border-radius: 8px; background: #0f1116; white-space: pre-wrap; }
+  .msg.user { background: #1b2030; }
+  .msg.err { border: 1px solid var(--bad); color: var(--bad); }
+  .tool { margin: 6px 0; padding: 6px 8px; border-left: 2px solid var(--accent); background: #0f1116; font-size: 13px; }
+  .tool.error { border-left-color: var(--bad); }
+  .card { margin: 8px 0; padding: 10px; border: 1px solid var(--warn); border-radius: 8px; background: #1d1a12; }
+  .card .row { display: flex; gap: 8px; margin-top: 8px; }
+  .fb { display: flex; gap: 6px; margin: 4px 0 12px; }
+  .fb input { flex: 1; }
+  .kind { color: var(--accent); font-weight: 600; }
+</style>
+</head>
+<body>
+<header>
+  <span class="title">devlab</span>
+  <span class="dim" id="ws"></span>
+  <span class="grow"></span>
+  <button id="play">▶ 재생</button>
+  <button id="pause">⏸ 정지</button>
+  <button id="end">⏹ 회의 종료</button>
+  <button id="reset">↺ 리셋</button>
+  <button id="newchat">새 대화</button>
+  <span class="dim" id="chatid"></span>
+</header>
+
+<main>
+  <section>
+    <h2>전사 <span class="tag" id="mstatus"></span><span class="dim" id="mcount"></span></h2>
+    <div class="body">
+      <div id="mtitle" class="dim" style="margin-bottom:6px"></div>
+      <div id="transcript"></div>
+    </div>
+  </section>
+
+  <section>
+    <h2>노트와 백엔드 호출</h2>
+    <div class="body">
+      <div id="notes"></div>
+      <h3 style="font-size:12px;color:var(--dim);margin:14px 0 4px">ai가 당겨간 것</h3>
+      <div id="log"></div>
+    </div>
+  </section>
+
+  <section>
+    <h2>채팅</h2>
+    <div class="body">
+      <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px">
+        <select id="scope"><option value="note">note</option><option value="workspace">workspace</option></select>
+        <select id="kind"><option value="personal">personal</option><option value="shared">shared</option></select>
+        <select id="note"></select>
+      </div>
+      <details style="margin-bottom:8px">
+        <summary class="dim">toolCredentials</summary>
+        <textarea id="creds" rows="3" style="width:100%" placeholder='{"linear": "lin_api_..."}'></textarea>
+      </details>
+      <div id="stream"></div>
+      <div style="display:flex;gap:6px;margin-top:10px">
+        <input id="msg" style="flex:1" placeholder="질문을 쓰고 Enter" />
+        <button class="primary" id="send">보내기</button>
+      </div>
+    </div>
+  </section>
+</main>
+
+<script>
+const $ = (id) => document.getElementById(id);
+const TSID = () => [...crypto.getRandomValues(new Uint8Array(13))]
+  .map((b) => "0123456789ABCDEFGHJKMNPQRSTVWXYZ"[b % 32]).join("");
+
+let chatId = TSID();
+let state = null;
+let streaming = false;
+$("chatid").textContent = "chatId " + chatId;
+
+const post = (url, body) =>
+  fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body ?? {}) });
+
+/* ── 상태 폴링. 전사·노트·호출 기록이 한 응답에 옵니다 ───────────────── */
+async function poll() {
+  try {
+    state = await (await fetch("/dev/state")).json();
+    paint();
+  } catch (e) {
+    $("ws").textContent = "devlab 서버 응답 없음";
+  }
+}
+
+function paint() {
+  const m = state.meeting;
+  $("ws").textContent = `workspace ${state.workspaceId}`;
+  $("mtitle").textContent = m.title;
+  $("mstatus").textContent = m.status;
+  $("mstatus").className = "tag " + (m.status === "IN_PROGRESS" ? "live" : "ended");
+  $("mcount").textContent = ` ${m.revealed.length} / ${m.total}줄` + (m.playing ? " · 재생 중" : "");
+  $("transcript").innerHTML = m.revealed.map((l) => `<div class="line">${esc(l)}</div>`).join("")
+    || `<div class="dim">아직 공개된 전사가 없습니다. 재생을 누르세요.</div>`;
+
+  $("notes").innerHTML = state.notes.map((n) => `
+    <div class="note">
+      <span class="grow">${esc(n.title)}</span>
+      <span class="tag ${n.hasAnalysis ? "has" : ""}">${n.hasAnalysis ? "요약 있음" : "요약 없음"}</span>
+      <button data-analyze="${n.noteId}">분석 요청</button>
+    </div>`).join("");
+  for (const b of document.querySelectorAll("[data-analyze]")) {
+    b.onclick = async () => {
+      b.disabled = true;
+      const r = await (await post(`/dev/notes/${b.dataset.analyze}/analyze`, {})).json();
+      b.textContent = r.ok ? "요청됨" : (r.detail || "실패");
+      setTimeout(() => { b.disabled = false; b.textContent = "분석 요청"; }, 4000);
+    };
+  }
+
+  $("log").innerHTML = state.log.map((e, i) => `
+    <div class="line">
+      <span class="dim">${e.at}</span> <span class="kind">${esc(e.kind)}</span>
+      <span>${esc(e.summary)}</span>
+      <div class="dim" style="font-size:12px">${esc(e.path)}</div>
+      ${e.body ? `<details><summary class="dim">본문</summary><pre>${esc(JSON.stringify(e.body, null, 2))}</pre></details>` : ""}
+    </div>`).join("");
+
+  const sel = $("note");
+  if (sel.dataset.filled !== String(state.notes.length)) {
+    sel.dataset.filled = String(state.notes.length);
+    sel.innerHTML = state.notes.map((n) => `<option value="${n.noteId}">${esc(n.title)}</option>`).join("");
+    sel.value = m.noteId;
+  }
+}
+
+const esc = (s) => String(s).replace(/[&<>]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" }[c]));
+
+for (const [id, action] of [["play", "play"], ["pause", "pause"], ["end", "end"], ["reset", "reset"]]) {
+  $(id).onclick = async () => { await post("/dev/meeting", { action }); poll(); };
+}
+$("newchat").onclick = () => {
+  chatId = TSID();
+  $("chatid").textContent = "chatId " + chatId;
+  add("dim", `── 새 대화 (${chatId}) ──`);
+};
+
+/* ── 채팅. POST여서 EventSource를 못 쓰고 fetch 스트림을 직접 읽습니다 ─── */
+function add(cls, text) {
+  const el = document.createElement("div");
+  el.className = cls === "dim" ? "line dim" : "msg " + cls;
+  el.textContent = text;
+  $("stream").append(el);
+  el.scrollIntoView({ block: "nearest" });
+  return el;
+}
+
+async function send() {
+  if (streaming) return;
+  const message = $("msg").value.trim();
+  if (!message) return;
+  $("msg").value = "";
+  add("user", message);
+
+  let creds = {};
+  try { creds = JSON.parse($("creds").value || "{}"); }
+  catch { add("err", "toolCredentials가 JSON이 아닙니다"); return; }
+
+  const scope = $("scope").value;
+  const payload = {
+    message, scope, chatKind: $("kind").value,
+    workspaceId: state?.workspaceId ?? "",
+    noteId: scope === "note" ? $("note").value : null,
+    requestedBy: "devlab", toolCredentials: creds,
+  };
+
+  streaming = true;
+  const ctx = { bubble: null, content: "", tools: {}, message };
+  try {
+    const res = await fetch(`/v1/agent-chats/${chatId}/messages`, {
+      method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload),
+    });
+    const reader = res.body.getReader();
+    const dec = new TextDecoder();
+    let buf = "";
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      buf += dec.decode(value, { stream: true });
+      let cut;
+      while ((cut = buf.indexOf("\n\n")) >= 0) {
+        frame(buf.slice(0, cut), ctx);
+        buf = buf.slice(cut + 2);
+      }
+    }
+  } catch (e) {
+    add("err", "스트림이 끊겼습니다: " + e);
+  } finally {
+    streaming = false;
+    poll();
+  }
+}
+
+function frame(raw, ctx) {
+  let name = "", data = "";
+  for (const line of raw.split("\n")) {
+    if (line.startsWith(":")) { keepalive(ctx); continue; }
+    if (line.startsWith("event:")) name = line.slice(6).trim();
+    else if (line.startsWith("data:")) data = line.slice(5).trim();
+  }
+  if (!name) return;
+  let payload = {};
+  try { payload = data ? JSON.parse(data) : {}; } catch { /* 원문을 그대로 보여줍니다 */ }
+  event(name, payload, data, ctx);
+}
+
+function keepalive(ctx) {
+  if (!ctx.ka) ctx.ka = add("dim", "");
+  ctx.kaN = (ctx.kaN || 0) + 1;
+  ctx.ka.textContent = `keepalive ×${ctx.kaN} — 이벤트가 없는 구간입니다 (도구 실행·승인 대기)`;
+}
+
+function event(name, p, raw, ctx) {
+  if (name === "message_start") {
+    ctx.bubble = add("assistant", "");
+    ctx.messageId = p.messageId;
+  } else if (name === "token") {
+    ctx.content += p.delta ?? "";
+    if (ctx.bubble) ctx.bubble.textContent = ctx.content;
+  } else if (name === "tool_call_start") {
+    const el = document.createElement("div");
+    el.className = "tool";
+    el.textContent = `▸ ${p.tool} ${p.summary ?? ""}`;
+    $("stream").append(el);
+    ctx.tools[p.toolCallId] = el;
+    ctx.ka = null; ctx.kaN = 0;
+  } else if (name === "tool_call_result") {
+    const el = ctx.tools[p.toolCallId];
+    if (el) {
+      el.className = "tool" + (p.status === "error" ? " error" : "");
+      el.textContent += `\n  ${p.status} · ${p.summary ?? ""}${p.url ? " · " + p.url : ""}`;
+    }
+  } else if (name === "tool_approval_request") {
+    approvalCard(p);
+  } else if (name === "tool_approval_resolved") {
+    const card = document.querySelector(`[data-approval="${p.approvalId}"]`);
+    if (card) card.querySelector(".row").textContent = `→ ${p.decision}`;
+  } else if (name === "message_end") {
+    if (ctx.bubble) ctx.bubble.textContent = p.content || ctx.content;
+    feedbackRow(ctx, p);
+  } else if (name === "error") {
+    add("err", `${p.code}: ${p.message}`);
+  } else {
+    add("dim", `${name} ${raw}`);
+  }
+}
+
+function approvalCard(p) {
+  const card = document.createElement("div");
+  card.className = "card";
+  card.dataset.approval = p.approvalId;
+  card.innerHTML = `<b>승인이 필요합니다</b><div>${esc(p.tool)}</div>
+    <div class="dim">${esc(p.summary ?? "")}</div>
+    <div class="dim" style="font-size:12px">approvalId ${esc(p.approvalId)}</div>
+    <div class="row"><button class="primary">승인</button><button>거절</button></div>`;
+  const [ok, no] = card.querySelectorAll("button");
+  const decide = (decision) => post(`/v1/agent-chats/${chatId}/approvals/${p.approvalId}`, { decision });
+  ok.onclick = () => { ok.disabled = no.disabled = true; decide("APPROVED"); };
+  no.onclick = () => { ok.disabled = no.disabled = true; decide("REJECTED"); };
+  $("stream").append(card);
+  card.scrollIntoView({ block: "nearest" });
+}
+
+function feedbackRow(ctx, p) {
+  const row = document.createElement("div");
+  row.className = "fb";
+  row.innerHTML = `<button>👍</button><button>👎</button><input placeholder="무엇이 이상했는지 (선택)" />`;
+  const [up, down] = row.querySelectorAll("button");
+  const memo = row.querySelector("input");
+  const send = (verdict) => {
+    post("/dev/feedback", {
+      chatId, messageId: p.messageId, verdict, memo: memo.value,
+      scope: $("scope").value, chatKind: $("kind").value, noteId: $("note").value,
+      question: ctx.message, answer: p.content ?? ctx.content,
+      transcriptLines: state?.meeting?.revealed?.length ?? 0,
+    });
+    row.innerHTML = `<span class="dim">기록했습니다 (${verdict})</span>`;
+  };
+  up.onclick = () => send("good");
+  down.onclick = () => send("bad");
+  $("stream").append(row);
+}
+
+$("send").onclick = send;
+$("msg").addEventListener("keydown", (e) => { if (e.key === "Enter") send(); });
+$("scope").addEventListener("change", () => { $("note").disabled = $("scope").value === "workspace"; });
+
+poll();
+setInterval(poll, 1000);
+</script>
+</body>
+</html>
