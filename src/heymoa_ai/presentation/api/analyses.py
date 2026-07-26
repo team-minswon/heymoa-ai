@@ -41,11 +41,21 @@ async def create_analysis(
             ]
         )
     # 접수 시각과 완료 로그의 소요를 빼면 큐에서 얼마나 기다렸는지 나옵니다.
+    job = payload.to_job()
     logger.info(
         "분석을 접수했습니다: analysis_id=%s note_id=%s segments=%d",
         payload.analysisId,
         payload.noteId,
-        len(payload.segments),
+        len(job.segments),
     )
-    await request.app.state.queue.enqueue(payload.to_job())
+    # **버린 행은 반드시 남깁니다.** 조용히 버리면 요약이 왜 짧은지 나중에 못 밝힙니다.
+    # 사유별 개수만 남기고 본문은 남기지 않습니다 — 전사는 개인정보입니다.
+    if dropped := payload.dropped():
+        logger.warning(
+            "쓸 수 없는 전사 행을 버렸습니다: analysis_id=%s dropped=%d %s",
+            payload.analysisId,
+            sum(dropped.values()),
+            dict(dropped),
+        )
+    await request.app.state.queue.enqueue(job)
     return AnalysisAcceptedResponse(analysisId=payload.analysisId)
