@@ -1,5 +1,6 @@
 """Langfuse에서 trace를 찾으려면 실행에 도메인 키와 이름 규칙이 실려야 합니다."""
 
+from collections.abc import AsyncIterator
 from typing import Any
 
 from langchain_core.callbacks import BaseCallbackHandler
@@ -20,12 +21,23 @@ TRANSCRIPT = Transcript(
 
 
 class SpyGraph:
+    """`astream(updates)`를 흉내 냅니다.
+
+    분석이 `ainvoke`에서 `astream`으로 바뀌었습니다(APP-199) — 섹션 셋이 병렬이라
+    첫 섹션 완료 시각을 알려면 노드가 끝나는 대로 받아야 합니다. `updates`는 노드
+    이름을 키로 감싼 dict를 흘리므로 그 모양 그대로 냅니다.
+    """
+
     def __init__(self) -> None:
         self.config: dict[str, Any] | None = None
 
-    async def ainvoke(self, state: dict[str, Any], config: Any = None) -> dict[str, str]:
+    async def astream(
+        self, state: dict[str, Any], config: Any = None, **kwargs: Any
+    ) -> AsyncIterator[dict[str, dict[str, str]]]:
         self.config = config
-        return {"overview": "개요", "action_items": "- 할 일", "insights": "- 인사이트"}
+        yield {"generate-overview": {"overview": "개요"}}
+        yield {"generate-action-items": {"action_items": "- 할 일"}}
+        yield {"generate-insights": {"insights": "- 인사이트"}}
 
 
 class StubModel:
