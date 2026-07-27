@@ -53,6 +53,14 @@ services:
       # 보내면서 로컬 조회를 잃지 않습니다. 그게 아니었으면 이 변경이 운영 습관을
       # 망가뜨렸을 겁니다.
       driver: awslogs
+      # **로그가 앱을 막지 못하게 합니다.** 기본 전달 모드는 blocking이라, CloudWatch가
+      # 느려지거나 PutLogEvents가 throttling되면 daemon이 드라이버에서 막히고 컨테이너
+      # stdout 파이프가 찹니다. 그러면 요청을 처리하며 로그를 쓰는 앱이 같이 멈춥니다.
+      # 관측이 관측 대상을 죽이는 구조를 만들지 않습니다.
+      #
+      # 대신 버퍼가 차면 로그를 버립니다. 그 한계를 명시해 운영자가 알 수 있게 둡니다.
+      mode: non-blocking
+      max-buffer-size: 4m
       options:
         awslogs-region: ap-northeast-2
         awslogs-group: /heymoa/app
@@ -60,5 +68,8 @@ services:
         # **인스턴스가 둘 이상이 되면 두 컨테이너가 같은 스트림에 써서 섞입니다.**
         # 그때는 뒤에 인스턴스 ID를 붙이세요.
         awslogs-stream: heymoa-ai
-        # 그룹은 이미 있습니다(보관 30일). 없으면 만들도록 두면 권한이 하나 더 필요합니다.
-        awslogs-create-group: "false"
+        # **`false`로 두면 안 됩니다.** 그룹이 없거나 권한이 빠진 상태로 배포하면 Docker가
+        # 로깅 드라이버 초기화에서 컨테이너 생성을 실패시키고, `container_name`이 고정이라
+        # 기존 컨테이너를 교체하다 멈춥니다. 로그 설정 하나로 앱이 내려갑니다.
+        # 만들 수 있게 두면 그 경로가 사라집니다.
+        awslogs-create-group: "true"

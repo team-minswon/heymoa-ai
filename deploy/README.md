@@ -109,6 +109,9 @@ CloudWatch 로그 그룹 **`/heymoa/app`**, 스트림 **`heymoa-ai`**로 나간�
 
 `docker logs`도 그대로 된다 — Docker의 dual logging이 원격 전송과 로컬 조회를 같이 유지한다.
 
+**전달은 non-blocking이다.** CloudWatch가 느려져도 앱이 멈추지 않는 대신, 버퍼(4MB)가 차면
+로그를 버린다. 관측이 관측 대상을 죽이지 않게 한 대가다.
+
 **인스턴스가 둘 이상이 되면** 두 컨테이너가 같은 스트림에 써서 섞인다. 그때는
 `awslogs-stream`에 인스턴스 ID를 붙인다.
 

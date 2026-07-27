@@ -78,16 +78,28 @@ echo "== 마이그레이션"
 compose run --rm --no-deps app alembic upgrade head
 
 echo "== 컨테이너를 교체합니다"
-compose up -d app
+# **`set -e`에 맡기지 않습니다.** 여기서 그냥 죽으면 아래 롤백 분기에 도달하지 못합니다.
+# `up`은 이미지 문제만이 아니라 로깅 드라이버 초기화·포트 충돌·디스크로도 실패하고,
+# `container_name`이 고정이라 그 시점엔 기존 컨테이너가 이미 사라진 뒤일 수 있습니다.
+# 실패를 잡아서 헬스체크 실패와 같은 경로로 보냅니다.
+replaced=1
+if compose up -d app; then
+    replaced=0
+else
+    echo "컨테이너 교체가 실패했습니다. 되돌릴 수 있으면 되돌립니다." >&2
+fi
 
 echo "== 헬스체크"
-if wait_for_health; then
+if [ "${replaced}" -eq 0 ] && wait_for_health; then
     compose ps app
     exit 0
 fi
 
-echo "헬스체크가 60초 안에 통과하지 못했습니다. 최근 로그입니다." >&2
-compose logs --tail 50 app >&2
+if [ "${replaced}" -eq 0 ]; then
+    echo "헬스체크가 60초 안에 통과하지 못했습니다." >&2
+fi
+echo "최근 로그입니다." >&2
+compose logs --tail 50 app >&2 || true
 
 if [ -z "${previous_image}" ]; then
     echo "되돌릴 이전 이미지가 없습니다 (도는 컨테이너가 없었습니다). 그대로 두고 끝냅니다." >&2
