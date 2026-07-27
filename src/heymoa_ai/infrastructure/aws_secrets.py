@@ -23,10 +23,15 @@ def _load(secret_id: str) -> dict[str, str]:
 
     boto3를 함수 안에서 import하는 이유는 `local`·`dev`에서는 이 경로를 아예 타지 않기
     때문입니다. 모듈 최상단에 두면 쓰지도 않는 곳에서 import 비용을 냅니다.
+
+    **region을 명시해 넘깁니다.** botocore는 region을 `AWS_DEFAULT_REGION`에서만 읽고
+    `AWS_REGION`은 보지 않습니다(1.43.56의 조회 순서를 확인했습니다). 그런데 운영 compose가
+    주는 것은 `AWS_REGION` 쪽이라, 명시하지 않으면 `NoRegionError`로 마이그레이션과 기동이
+    **둘 다 시작 전에** 실패합니다. 값이 없으면 `None`을 넘겨 boto3의 평소 탐색에 맡깁니다.
     """
     import boto3
 
-    client = boto3.client("secretsmanager")
+    client = boto3.client("secretsmanager", region_name=os.environ.get("AWS_REGION") or None)
     response = client.get_secret_value(SecretId=secret_id)
     parsed: dict[str, str] = json.loads(response["SecretString"])
     return parsed

@@ -102,3 +102,37 @@ def test_환경변수가_시크릿을_덮는다(monkeypatch: pytest.MonkeyPatch,
     """시크릿에 잘못된 값이 들어갔을 때 재배포 없이 손쓸 자리입니다."""
     monkeypatch.setenv("OPENAI_API_KEY", "sk-override")
     assert Settings().openai_api_key.get_secret_value() == "sk-override"
+
+
+def test_시크릿_클라이언트가_AWS_REGION을_명시해서_만든다(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """**region이 없으면 boto3가 `NoRegionError`로 죽고 앱이 아예 안 뜹니다.**
+
+    botocore는 region을 `AWS_DEFAULT_REGION`에서만 읽습니다 — `AWS_REGION`은 안 봅니다
+    (`botocore 1.43.56`의 조회 순서를 확인했습니다). 그런데 운영 compose가 주는 것은
+    `AWS_REGION` 쪽이라, 코드가 명시해 넘기지 않으면 기동·마이그레이션이 모두 실패합니다.
+    """
+    import boto3
+
+    captured: dict[str, object] = {}
+
+    def fake_client(service: str, **kwargs: object) -> object:
+        captured["service"] = service
+        captured.update(kwargs)
+
+        class _Stub:
+            @staticmethod
+            def get_secret_value(SecretId: str) -> dict[str, str]:  # noqa: N803 — boto3 시그니처입니다
+                return {"SecretString": "{}"}
+
+        return _Stub()
+
+    monkeypatch.setattr(boto3, "client", fake_client)
+    monkeypatch.setenv("AWS_REGION", "ap-northeast-2")
+    monkeypatch.delenv("AWS_DEFAULT_REGION", raising=False)
+
+    aws_secrets._load("heymoa/ai/prod")  # noqa: SLF001 — 이 함수가 클라이언트를 만드는 자리입니다
+
+    assert captured["service"] == "secretsmanager"
+    assert captured["region_name"] == "ap-northeast-2"

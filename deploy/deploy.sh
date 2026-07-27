@@ -19,6 +19,8 @@ readonly COMPOSE_FILE="${SCRIPT_DIR}/compose.yml"
 readonly BRANCH="${DEPLOY_BRANCH:-dev}"
 # compose.yml의 `image:`와 같아야 합니다. 다르면 롤백이 엉뚱한 이미지를 되살립니다.
 readonly IMAGE="heymoa-ai:local"
+# compose.yml의 `container_name:`과 같아야 합니다. 롤백 기준을 여기서 읽습니다.
+readonly CONTAINER="heymoa-ai"
 readonly HEALTH_URL="http://127.0.0.1:8000/health"
 readonly HEALTH_ATTEMPTS=30
 
@@ -53,14 +55,18 @@ git reset --hard "origin/${BRANCH}"
 echo "   $(git rev-parse --short HEAD) $(git log -1 --format=%s)"
 
 echo "== 되돌릴 지점을 잡습니다"
-# **빌드 전에 잡아야 합니다.** `compose build`가 같은 태그를 덮어써서, 빌드 뒤에는
-# 이전 이미지를 가리킬 이름이 남지 않습니다. 태그가 아니라 이미지 ID로 붙잡습니다.
+# **태그가 아니라 실행 중인 컨테이너에서 잡습니다.** `${IMAGE}` 태그는 "지금 도는 것"이
+# 아니라 "마지막으로 빌드한 것"입니다. 빌드가 성공하고 마이그레이션이 실패하면 컨테이너는
+# 이전 이미지로 계속 도는데 태그만 새 이미지로 옮겨가서, 다음 배포가 그 검증 안 된 이미지를
+# 롤백 대상으로 삼습니다. 되돌렸는데 더 깨지는 최악의 경우입니다.
+#
+# 빌드 전에 잡는 것도 필요합니다 — `compose build`가 같은 태그를 덮어쓰기 때문입니다.
 previous_image=""
-if previous_image="$(docker image inspect --format '{{.Id}}' "${IMAGE}" 2>/dev/null)"; then
-    echo "   ${previous_image:7:12}"
+if previous_image="$(docker inspect --format '{{.Image}}' "${CONTAINER}" 2>/dev/null)"; then
+    echo "   실행 중인 컨테이너의 이미지: ${previous_image:7:12}"
 else
     previous_image=""
-    echo "   첫 배포입니다. 되돌릴 이미지가 없습니다"
+    echo "   도는 컨테이너가 없습니다. 되돌릴 지점 없이 진행합니다"
 fi
 
 echo "== 이미지를 만듭니다"
@@ -84,7 +90,7 @@ echo "헬스체크가 60초 안에 통과하지 못했습니다. 최근 로그�
 compose logs --tail 50 app >&2
 
 if [ -z "${previous_image}" ]; then
-    echo "되돌릴 이전 이미지가 없습니다 (첫 배포). 컨테이너를 그대로 두고 끝냅니다." >&2
+    echo "되돌릴 이전 이미지가 없습니다 (도는 컨테이너가 없었습니다). 그대로 두고 끝냅니다." >&2
     echo "이전에 뜬 것이 없으므로 이 실패로 끊긴 트래픽은 없습니다." >&2
     exit 1
 fi
