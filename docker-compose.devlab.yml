@@ -1,25 +1,55 @@
-# devlab을 함께 띄우는 오버레이다. 기본 compose는 손대지 않고 여기서만 얹는다.
+# devlab 스택. 이 파일 하나로 postgres·heymoa-ai·devlab이 함께 뜬다.
 #
-#   docker compose -f docker-compose.yml -f docker-compose.devlab.yml up --build
+#   docker compose -f docker-compose.devlab.yml up --build     # http://localhost:8090
 #
-# 매번 -f 두 개를 쓰기 싫으면 .env에 COMPOSE_FILE을 적어 둔다 (.env.example 참고).
+# **기본 `docker-compose.yml`에 얹는 오버레이가 아니라 독립 스택이다.** 오버레이로 두면
+# `-f` 두 개를 매번 넘겨야 하고, 기본 파일의 `depends_on`(한 번 돌고 끝나는 migrate)이
+# podman에서 의존 그래프를 못 만들어 app이 아예 안 뜬다. 여기서는 순서를 compose에
+# 맡기지 않고 ai가 뜰 때 직접 마이그레이션을 돌린다 — postgres가 늦게 떠도 기다린다.
+#
+# 겹치는 것은 postgres 정의뿐이다. 그 대신 `docker compose` 구현이 무엇이든(podman-compose,
+# 예전 docker-compose 포함) 한 줄로 뜬다.
 services:
-  app:
+  postgres:
+    image: pgvector/pgvector:pg17
     environment:
+      POSTGRES_USER: heymoa
+      POSTGRES_PASSWORD: heymoa
+      POSTGRES_DB: heymoa_ai
+    ports:
+      - "${DEVLAB_PG_PORT:-5432}:5432"
+
+  ai:
+    build: .
+    # `.env`가 있어야 한다 (`cp .env.example .env`). OPENAI_API_KEY가 없으면 lifespan에서
+    # ChatOpenAI를 만들다 죽는다 — 채팅도 분석도 그 키로 돈다.
+    env_file:
+      - .env
+    environment:
+      DATABASE_URL: postgresql+psycopg://heymoa:heymoa@postgres:5432/heymoa_ai
       # 컨테이너 안에서 heymoa-server 자리는 devlab이다. .env의 localhost를 덮는다 —
-      # 안 덮으면 app이 자기 자신을 heymoa-server로 알고 컨텍스트 조회가 전부 실패한다.
+      # 안 덮으면 ai가 자기 자신을 heymoa-server로 알고 컨텍스트 조회가 전부 실패한다.
       HEYMOA_SERVER_BASE_URL: http://devlab:8080
       INTERNAL_TOKEN: devlab
+    # postgres를 기다렸다가 마이그레이션하고 뜬다. 여러 인스턴스로 띄우는 곳이 아니라
+    # 여기서 마이그레이션을 돌려도 서로 밟을 일이 없다.
+    command:
+      - sh
+      - -c
+      - "until alembic upgrade head; do echo 'postgres를 기다립니다'; sleep 2; done &&
+         uvicorn heymoa_ai.presentation.app:app --host 0.0.0.0 --port 8000"
+    ports:
+      - "${DEVLAB_AI_PORT:-8000}:8000"
 
   devlab:
     build: .
-    # app 이미지에는 devlab도 tests/도 없다 (운영 이미지에 목데이터를 넣지 않는다).
-    # 그래서 소스를 얹고 PYTHONPATH만 그쪽으로 돌린다. --reload까지 붙어서 index.html을
-    # 고치면 새로고침만 하면 된다. devlab 쪽은 쓰기 가능해야 한다 — 피드백이 여기 쌓인다.
+    # ai 이미지에는 devlab도 tests/도 없다 (운영 이미지에 목데이터를 넣지 않는다). 그래서
+    # 소스를 얹고 PYTHONPATH만 그쪽으로 돌린다. --reload가 붙어서 index.html을 고치면
+    # 새로고침이면 된다. devlab 쪽은 쓰기 가능해야 한다 — 피드백이 여기 쌓인다.
     working_dir: /lab
     environment:
       PYTHONPATH: /lab
-      HEYMOA_AI_BASE_URL: http://app:8000
+      HEYMOA_AI_BASE_URL: http://ai:8000
       DEVLAB_BASE_URL: http://devlab:8080
       INTERNAL_TOKEN: devlab
       DEVLAB_SPEED: "3"
@@ -29,7 +59,6 @@ services:
     command: ["uvicorn", "devlab.server:app", "--host", "0.0.0.0", "--port", "8080", "--reload"]
     ports:
       # 호스트 8080이 이미 쓰이고 있으면 DEVLAB_PORT로 옮긴다. 컨테이너 안쪽은 늘 8080이라
-      # app이 보는 주소(http://devlab:8080)와 callbackUrl은 그대로다 — 브라우저 주소만 바뀐다.
+      # ai가 보는 주소(http://devlab:8080)와 callbackUrl은 그대로다 — 브라우저 주소만 바뀐다.
       - "${DEVLAB_PORT:-8080}:8080"
-    depends_on:
-      - app
+    # depends_on을 걸지 않는다. devlab은 ai가 없어도 뜨고, 없으면 화면에 error로 알린다.
