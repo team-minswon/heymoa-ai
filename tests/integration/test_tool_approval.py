@@ -31,11 +31,14 @@ GITHUB_TOKEN = "github-token"  # noqa: S105 — 테스트용 더미입니다
 class _External:
     """Linear·GitHub 대역. **호출 횟수가 이 파일의 핵심 assert입니다.**"""
 
-    def __init__(self, status: int = 200) -> None:
+    def __init__(self, status: int = 200, null_data: bool = False) -> None:
         self.calls: list[str] = []
         self.auth: list[str] = []
         self.bodies: list[dict[str, Any]] = []
         self.status = status
+        # GraphQL이 request-level 에러에서 `data` 키를 `null` 값으로 실어 보내는 경로입니다.
+        # `.get("data", {})`는 키가 있으면(값이 None이어도) 기본값을 안 씁니다 — 이걸 재현합니다.
+        self.null_data = null_data
 
     def __call__(self, request: httpx.Request) -> httpx.Response:
         self.calls.append(str(request.url))
@@ -53,6 +56,10 @@ class _External:
             )
         body: dict[str, Any] = json.loads(request.content or b"{}")
         self.bodies.append(body)
+        if self.null_data:
+            return httpx.Response(
+                200, json={"errors": [{"message": "Argument Validation Error"}], "data": None}
+            )
         query = str(body.get("query", ""))
         # 검사어 "projects"와 "teams"는 지금 안 겹칩니다. 프로젝트 쿼리에는
         # 단수 team만 있기 때문입니다. 하지만 검사어를 단수로 바꾸면 겹치니 주의합니다.
@@ -488,6 +495,24 @@ async def test_프로젝트_조회는_승인_없이_실행된다(approval_db: st
     assert "HeyMoa MVP 개발" in "".join(str(m.content) for m in model.prompts[1])
     assert not any(e["event"] == "tool_approval_request" for e in events), "조회는 승인 대상이 아닙니다"
     assert events[-1]["event"] == "message_end"
+
+
+async def test_프로젝트_조회의_data가_null이어도_스트림을_안_끊는다(approval_db: str) -> None:
+    """**GraphQL이 request-level 에러에서 `data`를 `null`로 실어 보내는 경로입니다.**
+
+    `body.get("data", {})`는 키가 있으면 값이 `None`이어도 기본값을 안 써서 `.get("team")`이
+    `AttributeError`를 냅니다. `_post`의 try/except 밖(응답을 이미 파싱한 뒤)이라 안 잡히고
+    `ToolNode`가 다시 던져서 턴이 죽습니다. `team_id`에 잘못된 값(예: UUID 대신 팀 키)이
+    들어가면 Linear가 실제로 이 형태로 답합니다.
+    """
+    external = _External(null_data=True)
+    app = _app(approval_db, _listing_projects_model(), external)
+
+    async with app.router.lifespan_context(app):
+        events = await _run(app, client_timeout=10, decision=None)
+
+    assert events[-1]["event"] == "message_end"
+    assert not any(e["event"] == "error" for e in events)
 
 
 def _creating_with_project_model() -> ScriptedChatModel:

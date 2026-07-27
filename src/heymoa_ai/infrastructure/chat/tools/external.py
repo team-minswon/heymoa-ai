@@ -142,7 +142,7 @@ def build_linear_list_teams(deps: ChatDeps) -> BaseTool:
         )
         if isinstance(body, str):
             return body
-        nodes = body.get("data", {}).get("teams", {}).get("nodes", [])
+        nodes = (body.get("data") or {}).get("teams", {}).get("nodes", [])
         if not nodes:
             return "연동된 Linear 워크스페이스에 팀이 없습니다."
         return "\n".join(f"- {n['name']} ({n['key']}) · id: {n['id']}" for n in nodes)
@@ -156,7 +156,7 @@ def build_linear_list_projects(deps: ChatDeps) -> BaseTool:
         """팀 하나의 Linear 프로젝트 목록을 돌려줍니다.
 
         `team_id`는 `linear_list_teams` 결과에서 고릅니다. 프로젝트가 하나면 그것을 쓰고,
-        여럿이면 사용자에게 **이름으로** 물어봅니다.
+        여럿이면 사용자에게 **이름으로** 물어봅니다. id는 사용자에게 보여주지 않습니다.
         """
         body = await _post(
             deps,
@@ -166,7 +166,7 @@ def build_linear_list_projects(deps: ChatDeps) -> BaseTool:
         )
         if isinstance(body, str):
             return body
-        team = body.get("data", {}).get("team") or {}
+        team = (body.get("data") or {}).get("team") or {}
         nodes = team.get("projects", {}).get("nodes", [])
         if not nodes:
             return "그 팀에는 프로젝트가 없습니다. 프로젝트 없이 이슈를 만들 수 있습니다."
@@ -187,7 +187,7 @@ def build_linear_search_issues(deps: ChatDeps) -> BaseTool:
         )
         if isinstance(body, str):
             return body
-        nodes = body.get("data", {}).get("issueSearch", {}).get("nodes", [])
+        nodes = (body.get("data") or {}).get("issueSearch", {}).get("nodes", [])
         if not nodes:
             return "그 제목으로 찾은 이슈가 없습니다."
         return "\n".join(
@@ -229,7 +229,7 @@ def build_linear_create_issue(deps: ChatDeps) -> BaseTool:
         )
         if isinstance(body, str):
             return body
-        issue = body.get("data", {}).get("issueCreate", {}).get("issue")
+        issue = (body.get("data") or {}).get("issueCreate", {}).get("issue")
         if not issue:
             return tool_error("이슈를 만들지 못했습니다.")
         return f"{issue['identifier']} 이슈를 만들었습니다: {issue['url']}"
