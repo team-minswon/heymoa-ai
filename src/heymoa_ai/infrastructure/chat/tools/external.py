@@ -299,9 +299,16 @@ def build_github_list_repos(deps: ChatDeps) -> BaseTool:
     async def github_list_repos(runtime: ToolRuntime[ChatContext], query: str = "") -> str:
         """접근 가능한 GitHub 레포 목록을 돌려줍니다.
 
-        이슈를 만들기 전에 이 도구로 `repo`(`owner/name`)를 고릅니다. `query`를 주면 이름에
-        그 문자열이 든 것만 돌려주고, 비우면 최근에 수정된 순으로 돌려줍니다.
+        이슈를 만들기 전에 이 도구로 `repo`(`owner/name`)를 고릅니다. `query`를 비우면
+        조직 레포만 돌려줍니다 — 연동 토큰은 워크스페이스가 아니라 **연결한 사람 개인의
+        것**이라, 빈 조회를 그대로 넘기면 그 사람의 개인 레포 이름이 공유 대화의
+        checkpoint에 그대로 남기 때문입니다. `query`를 주면 접근 가능한 전체(개인 레포
+        포함)에서 이름으로 찾습니다 — 사용자가 이름을 직접 말한 것은 의도적인 지목이라
+        다르게 취급합니다.
         """
+        params = {"sort": "updated", "per_page": "100"}
+        if not query:
+            params["affiliation"] = "organization_member"
         body = await _get(
             deps,
             f"{GITHUB_API}/user/repos",
@@ -309,7 +316,7 @@ def build_github_list_repos(deps: ChatDeps) -> BaseTool:
                 "Authorization": _token(runtime, "github"),
                 "Accept": "application/vnd.github+json",
             },
-            {"sort": "updated", "per_page": "100"},
+            params,
         )
         if isinstance(body, str):
             return body
@@ -317,7 +324,9 @@ def build_github_list_repos(deps: ChatDeps) -> BaseTool:
         if query:
             names = [name for name in names if query.lower() in name.lower()]
         if not names:
-            return "그 이름으로 찾은 레포가 없습니다." if query else "접근 가능한 레포가 없습니다."
+            return (
+                "그 이름으로 찾은 레포가 없습니다." if query else "연동된 조직에 레포가 없습니다."
+            )
         return "\n".join(f"- {name}" for name in names[:MAX_REPOS])
 
     return github_list_repos
