@@ -44,6 +44,19 @@ class _External:
         body: dict[str, Any] = json.loads(request.content or b"{}")
         self.bodies.append(body)
         query = str(body.get("query", ""))
+        if "projects" in query:
+            return httpx.Response(
+                200,
+                json={
+                    "data": {
+                        "team": {
+                            "projects": {
+                                "nodes": [{"id": "P1", "name": "HeyMoa MVP 개발", "state": "started"}]
+                            }
+                        }
+                    }
+                },
+            )
         if "teams" in query:
             return httpx.Response(
                 200,
@@ -435,4 +448,31 @@ async def test_팀_조회는_승인_없이_실행되고_생성으로_이어진�
     model: ScriptedChatModel = app.state.chat_model_override
     assert "App" in "".join(str(m.content) for m in model.prompts[1]), "팀 목록이 프롬프트에 없습니다"
     assert any(e["event"] == "tool_approval_request" for e in events), "생성은 여전히 승인 대상입니다"
+    assert events[-1]["event"] == "message_end"
+
+
+def _listing_projects_model() -> ScriptedChatModel:
+    return ScriptedChatModel(
+        replies=[
+            AIMessage(
+                content="",
+                tool_calls=[ToolCall(name="linear_list_projects", args={"team_id": "T1"}, id="p1")],
+            ),
+            AIMessage(content="HeyMoa MVP 개발 프로젝트가 있습니다"),
+        ],
+        prompts=[],
+    )
+
+
+async def test_프로젝트_조회는_승인_없이_실행된다(approval_db: str) -> None:
+    """프로젝트도 팀과 같은 규칙입니다 — 하나면 자동, 여럿이면 이름으로 묻습니다."""
+    external = _External()
+    app = _app(approval_db, _listing_projects_model(), external)
+
+    async with app.router.lifespan_context(app):
+        events = await _run(app, client_timeout=10, decision=None)
+
+    model: ScriptedChatModel = app.state.chat_model_override
+    assert "HeyMoa MVP 개발" in "".join(str(m.content) for m in model.prompts[1])
+    assert not any(e["event"] == "tool_approval_request" for e in events), "조회는 승인 대상이 아닙니다"
     assert events[-1]["event"] == "message_end"

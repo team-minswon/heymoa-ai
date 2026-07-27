@@ -18,6 +18,7 @@ from heymoa_ai.infrastructure.chat.tools.types import ChatDeps
 __all__ = [
     "build_github_create_issue",
     "build_linear_create_issue",
+    "build_linear_list_projects",
     "build_linear_list_teams",
     "build_linear_search_issues",
     "strip_error_mark",
@@ -50,6 +51,12 @@ GITHUB_API = "https://api.github.com"
 TEAMS_QUERY = """
 query Teams {
   teams(first: 50) { nodes { id key name } }
+}
+"""
+
+PROJECTS_QUERY = """
+query Projects($teamId: String!) {
+  team(id: $teamId) { projects(first: 50) { nodes { id name state } } }
 }
 """
 
@@ -120,6 +127,31 @@ def build_linear_list_teams(deps: ChatDeps) -> BaseTool:
         return "\n".join(f"- {n['name']} ({n['key']}) · id: {n['id']}" for n in nodes)
 
     return linear_list_teams
+
+
+def build_linear_list_projects(deps: ChatDeps) -> BaseTool:
+    @tool("linear_list_projects")
+    async def linear_list_projects(team_id: str, runtime: ToolRuntime[ChatContext]) -> str:
+        """팀 하나의 Linear 프로젝트 목록을 돌려줍니다.
+
+        `team_id`는 `linear_list_teams` 결과에서 고릅니다. 프로젝트가 하나면 그것을 쓰고,
+        여럿이면 사용자에게 **이름으로** 물어봅니다.
+        """
+        body = await _post(
+            deps,
+            LINEAR_API,
+            {"Authorization": _token(runtime, "linear")},
+            {"query": PROJECTS_QUERY, "variables": {"teamId": team_id}},
+        )
+        if isinstance(body, str):
+            return body
+        team = body.get("data", {}).get("team") or {}
+        nodes = team.get("projects", {}).get("nodes", [])
+        if not nodes:
+            return "그 팀에는 프로젝트가 없습니다. 프로젝트 없이 이슈를 만들 수 있습니다."
+        return "\n".join(f"- {n['name']} ({n['state']}) · id: {n['id']}" for n in nodes)
+
+    return linear_list_projects
 
 
 def build_linear_search_issues(deps: ChatDeps) -> BaseTool:

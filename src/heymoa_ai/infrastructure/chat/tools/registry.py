@@ -17,6 +17,7 @@ from langchain_core.tools import BaseTool
 from heymoa_ai.infrastructure.chat.tools.external import (
     build_github_create_issue,
     build_linear_create_issue,
+    build_linear_list_projects,
     build_linear_list_teams,
     build_linear_search_issues,
 )
@@ -65,6 +66,12 @@ TOOLS: tuple[ToolSpec, ...] = (
         kind="read",
         credential="linear",
         build=build_linear_list_teams,
+    ),
+    ToolSpec(
+        name="linear.list_projects",
+        kind="read",
+        credential="linear",
+        build=build_linear_list_projects,
     ),
     ToolSpec(
         name="linear.search_issues",
