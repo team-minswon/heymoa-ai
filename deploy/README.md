@@ -98,6 +98,23 @@ docker logs --tail 200 -f heymoa-ai
 curl --fail http://127.0.0.1:8000/health
 ```
 
+Session Manager로 붙으면 `ssm-user`이고, 이 계정은 docker 그룹에 있어 위 명령이 `sudo` 없이
+된다. 소스는 `/home/ubuntu/heymoa-agent`에 있고 `ssm-user`는 들어갈 수 없다 — 배포가 CD로
+도니 소스를 직접 볼 일은 없다.
+
+## 로그
+
+CloudWatch 로그 그룹 **`/heymoa/app`**, 스트림 **`heymoa-ai`**로 나간다. heymoa-server가
+쓰는 그룹을 같이 쓰고 스트림 이름으로 갈린다. 보관은 30일이다.
+
+`docker logs`도 그대로 된다 — Docker의 dual logging이 원격 전송과 로컬 조회를 같이 유지한다.
+
+**전달은 non-blocking이다.** CloudWatch가 느려져도 앱이 멈추지 않는 대신, 버퍼(4MB)가 차면
+로그를 버린다. 관측이 관측 대상을 죽이지 않게 한 대가다.
+
+**인스턴스가 둘 이상이 되면** 두 컨테이너가 같은 스트림에 써서 섞인다. 그때는
+`awslogs-stream`에 인스턴스 ID를 붙인다.
+
 heymoa-server에서 닿는지 보려면 heymoa-app EC2에서 확인한다.
 
 ```bash
