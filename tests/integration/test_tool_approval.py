@@ -44,6 +44,8 @@ class _External:
         body: dict[str, Any] = json.loads(request.content or b"{}")
         self.bodies.append(body)
         query = str(body.get("query", ""))
+        # 검사어 "projects"와 "teams"는 지금 안 겹칩니다. 프로젝트 쿼리에는
+        # 단수 team만 있기 때문입니다. 하지만 검사어를 단수로 바꾸면 겹치니 주의합니다.
         if "projects" in query:
             return httpx.Response(
                 200,
