@@ -25,6 +25,7 @@ from heymoa_ai.presentation.app import create_app
 CHAT_ID = "0K9APPROVAL01"
 WORKSPACE_ID = "0WS0000000001"
 LINEAR_TOKEN = "linear-token-do-not-persist"  # noqa: S105 — 테스트용 더미입니다
+GITHUB_TOKEN = "github-token"  # noqa: S105 — 테스트용 더미입니다
 
 
 class _External:
@@ -41,6 +42,15 @@ class _External:
         self.auth.append(request.headers.get("Authorization", ""))
         if self.status != 200:
             return httpx.Response(self.status, json={})
+        if request.method == "GET":
+            return httpx.Response(
+                200,
+                json=[
+                    {"full_name": "team-minswon/heymoa-ai"},
+                    {"full_name": "team-minswon/heymoa-server"},
+                    {"full_name": "wldnjs8022/private-memo"},
+                ],
+            )
         body: dict[str, Any] = json.loads(request.content or b"{}")
         self.bodies.append(body)
         query = str(body.get("query", ""))
@@ -148,7 +158,7 @@ async def _run(app: Any, client_timeout: float, decision: str | None) -> list[di
                     "message": "이거 Linear 이슈로 만들어 주세요",
                     "scope": "workspace",
                     "workspaceId": WORKSPACE_ID,
-                    "toolCredentials": {"linear": LINEAR_TOKEN},
+                    "toolCredentials": {"linear": LINEAR_TOKEN, "github": GITHUB_TOKEN},
                 },
             ) as response:
                 assert response.status_code == 200
@@ -522,3 +532,58 @@ async def test_프로젝트를_안_지정하면_null이_나간다(approval_db: s
 
     created = next(b for b in external.bodies if "issueCreate" in str(b.get("query", "")))
     assert created["variables"]["projectId"] is None
+
+
+def _listing_repos_model(query: str) -> ScriptedChatModel:
+    return ScriptedChatModel(
+        replies=[
+            AIMessage(
+                content="",
+                tool_calls=[ToolCall(name="github_list_repos", args={"query": query}, id="g1")],
+            ),
+            AIMessage(content="레포를 확인했습니다"),
+        ],
+        prompts=[],
+    )
+
+
+async def test_레포_검색어가_목록을_좁힌다(approval_db: str) -> None:
+    """`repo` scope라 개인 레포까지 다 나옵니다. 검색어가 그것을 걸러야 합니다."""
+    external = _External()
+    app = _app(approval_db, _listing_repos_model("heymoa-server"), external)
+
+    async with app.router.lifespan_context(app):
+        await _run(app, client_timeout=10, decision=None)
+
+    model: ScriptedChatModel = app.state.chat_model_override
+    tool_output = "".join(str(m.content) for m in model.prompts[1])
+    assert "team-minswon/heymoa-server" in tool_output
+    assert "private-memo" not in tool_output, "검색어가 목록을 안 좁혔습니다"
+
+
+async def test_검색어가_없으면_전체를_돌려준다(approval_db: str) -> None:
+    """이름을 모를 때도 고를 수 있어야 합니다."""
+    external = _External()
+    app = _app(approval_db, _listing_repos_model(""), external)
+
+    async with app.router.lifespan_context(app):
+        await _run(app, client_timeout=10, decision=None)
+
+    model: ScriptedChatModel = app.state.chat_model_override
+    tool_output = "".join(str(m.content) for m in model.prompts[1])
+    assert "team-minswon/heymoa-ai" in tool_output
+    assert "private-memo" in tool_output
+
+
+async def test_레포_조회_401도_스트림을_안_끊는다(approval_db: str) -> None:
+    """`_get`이 `_post`와 같은 401 규약을 지켜야 합니다. 예외를 올리면 턴이 죽습니다."""
+    external = _External(status=401)
+    app = _app(approval_db, _listing_repos_model(""), external)
+
+    async with app.router.lifespan_context(app):
+        events = await _run(app, client_timeout=10, decision=None)
+
+    model: ScriptedChatModel = app.state.chat_model_override
+    assert "다시 연결해 주세요" in "".join(str(m.content) for m in model.prompts[1])
+    assert events[-1]["event"] == "message_end"
+    assert not any(e["event"] == "error" for e in events)
