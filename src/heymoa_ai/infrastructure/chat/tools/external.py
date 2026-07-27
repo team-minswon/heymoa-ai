@@ -18,6 +18,7 @@ from heymoa_ai.infrastructure.chat.tools.types import ChatDeps
 __all__ = [
     "build_github_create_issue",
     "build_linear_create_issue",
+    "build_linear_list_teams",
     "build_linear_search_issues",
     "strip_error_mark",
     "tool_error",
@@ -45,6 +46,12 @@ def strip_error_mark(text: str) -> tuple[bool, str]:
 
 LINEAR_API = "https://api.linear.app/graphql"
 GITHUB_API = "https://api.github.com"
+
+TEAMS_QUERY = """
+query Teams {
+  teams(first: 50) { nodes { id key name } }
+}
+"""
 
 SEARCH_QUERY = """
 query Search($term: String!) {
@@ -89,6 +96,30 @@ async def _post(
     except Exception as exc:
         return tool_error(f"외부 도구 호출에 실패했습니다: {type(exc).__name__}")
     return body
+
+
+def build_linear_list_teams(deps: ChatDeps) -> BaseTool:
+    @tool("linear_list_teams")
+    async def linear_list_teams(runtime: ToolRuntime[ChatContext]) -> str:
+        """Linear 팀 목록을 돌려줍니다.
+
+        이슈를 만들기 전에 이 도구로 `team_id`를 고릅니다. 팀이 하나면 그것을 쓰고,
+        여럿이면 사용자에게 **이름으로** 물어봅니다. id는 사용자에게 보여주지 않습니다.
+        """
+        body = await _post(
+            deps,
+            LINEAR_API,
+            {"Authorization": _token(runtime, "linear")},
+            {"query": TEAMS_QUERY},
+        )
+        if isinstance(body, str):
+            return body
+        nodes = body.get("data", {}).get("teams", {}).get("nodes", [])
+        if not nodes:
+            return "연동된 Linear 워크스페이스에 팀이 없습니다."
+        return "\n".join(f"- {n['name']} ({n['key']}) · id: {n['id']}" for n in nodes)
+
+    return linear_list_teams
 
 
 def build_linear_search_issues(deps: ChatDeps) -> BaseTool:

@@ -33,6 +33,7 @@ class _External:
     def __init__(self, status: int = 200) -> None:
         self.calls: list[str] = []
         self.auth: list[str] = []
+        self.bodies: list[dict[str, Any]] = []
         self.status = status
 
     def __call__(self, request: httpx.Request) -> httpx.Response:
@@ -40,6 +41,14 @@ class _External:
         self.auth.append(request.headers.get("Authorization", ""))
         if self.status != 200:
             return httpx.Response(self.status, json={})
+        body: dict[str, Any] = json.loads(request.content or b"{}")
+        self.bodies.append(body)
+        query = str(body.get("query", ""))
+        if "teams" in query:
+            return httpx.Response(
+                200,
+                json={"data": {"teams": {"nodes": [{"id": "T1", "key": "APP", "name": "App"}]}}},
+            )
         return httpx.Response(
             200,
             json={"data": {"issueCreate": {"issue": {"identifier": "APP-1", "url": "http://x/1"}}}},
@@ -388,3 +397,42 @@ async def test_지난_턴의_승인_카드는_현재_대기를_못_푼다(approv
 
     assert second_ids and second_ids[0] != stale, "턴마다 approvalId가 달라야 합니다"
     assert external.calls == []
+
+
+def _listing_then_creating_model() -> ScriptedChatModel:
+    """조회 도구를 먼저 부르고, 그 결과의 id로 이슈를 만드는 대본입니다."""
+    return ScriptedChatModel(
+        replies=[
+            AIMessage(content="", tool_calls=[ToolCall(name="linear_list_teams", args={}, id="l1")]),
+            AIMessage(
+                content="",
+                tool_calls=[
+                    ToolCall(
+                        name="linear_create_issue",
+                        args={"team_id": "T1", "title": "배포 스크립트 수정"},
+                        id="c1",
+                    )
+                ],
+            ),
+            AIMessage(content="APP-1 이슈를 만들었습니다"),
+        ],
+        prompts=[],
+    )
+
+
+async def test_팀_조회는_승인_없이_실행되고_생성으로_이어진다(approval_db: str) -> None:
+    """**팀 id를 사용자에게 되묻지 않는 경로입니다.**
+
+    조회 도구가 승인 게이트에 걸리면 여기서 멈추고, 결과가 프롬프트에 안 실리면
+    모델이 team_id를 지어냅니다.
+    """
+    external = _External()
+    app = _app(approval_db, _listing_then_creating_model(), external)
+
+    async with app.router.lifespan_context(app):
+        events = await _run(app, client_timeout=10, decision="APPROVED")
+
+    model: ScriptedChatModel = app.state.chat_model_override
+    assert "App" in "".join(str(m.content) for m in model.prompts[1]), "팀 목록이 프롬프트에 없습니다"
+    assert any(e["event"] == "tool_approval_request" for e in events), "생성은 여전히 승인 대상입니다"
+    assert events[-1]["event"] == "message_end"
