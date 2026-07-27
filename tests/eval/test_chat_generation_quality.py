@@ -8,6 +8,7 @@
 """
 
 from collections.abc import Awaitable, Callable, Iterator
+from typing import Any
 
 import pytest
 from ragas import SingleTurnSample
@@ -37,18 +38,35 @@ def gen_settings() -> Settings:
     return settings
 
 
+def _judge_model(settings: Settings) -> Any:
+    """**판정자는 튜닝 손잡이에서 떼어냅니다** (APP-236).
+
+    judge 모델을 피평가 모델과 같은 것으로 써도 되는 이유는 claim 추출과 NLI가 별개
+    프롬프트라 자기 답을 관대히 보지 않기 때문입니다. 그건 여전히 맞습니다.
+
+    하지만 `llm_reasoning_effort`처럼 **우리가 바꿔가며 재는 값**까지 같이 물려 있으면
+    자와 대상이 함께 움직여서 비교가 무의미해집니다. effort를 낮춘 답을 effort를 낮춘
+    판정자가 재면 점수가 안 떨어질 수 있는데, 그건 답이 좋아서가 아니라 자가 무뎌져서입니다.
+
+    그래서 판정자만 provider 기본값으로 고정합니다.
+    """
+    return build_chat_model(
+        settings.model_copy(
+            update={"llm_reasoning_effort": None, "llm_chat_reasoning_effort": None}
+        )
+    )
+
+
 @pytest.fixture(scope="session")
 def faithfulness(gen_settings: Settings) -> Faithfulness:
-    # judge 모델은 피평가 모델과 같은 것을 써도 됩니다. claim 추출과 NLI는 별개 프롬프트라
-    # 자기 답을 관대히 보지 않습니다.
-    return Faithfulness(llm=LangchainLLMWrapper(build_chat_model(gen_settings)))
+    return Faithfulness(llm=LangchainLLMWrapper(_judge_model(gen_settings)))
 
 
 @pytest.fixture(scope="session")
 def relevancy(gen_settings: Settings) -> ResponseRelevancy:
     # AnswerRelevancy는 답에서 역질문을 생성해 원 질문과의 임베딩 유사도를 봅니다. 임베딩이 필요합니다.
     return ResponseRelevancy(
-        llm=LangchainLLMWrapper(build_chat_model(gen_settings)),
+        llm=LangchainLLMWrapper(_judge_model(gen_settings)),
         embeddings=LangchainEmbeddingsWrapper(build_embeddings(gen_settings)),
     )
 

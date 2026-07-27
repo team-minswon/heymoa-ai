@@ -1,4 +1,5 @@
 from dataclasses import dataclass
+from typing import Any
 
 from langchain_openai import ChatOpenAI, OpenAIEmbeddings
 
@@ -26,13 +27,28 @@ class CachedPrompt:
         return f"{self.prefix}\n\n---\n\n{self.instruction}"
 
 
-def build_chat_model(settings: Settings) -> ChatOpenAI:
-    """vLLM은 OpenAI 호환이라 base_url만 다릅니다. bedrock은 캐시 지점을 직접 넣어야 합니다."""
+def build_chat_model(settings: Settings, *, for_chat: bool = False) -> ChatOpenAI:
+    """vLLM은 OpenAI 호환이라 base_url만 다릅니다. bedrock은 캐시 지점을 직접 넣어야 합니다.
+
+    `for_chat`이면 채팅용 추론 강도를 씁니다. **분석과 갈라놓는 이유는 기다리는 사람이
+    다르기 때문입니다** — 분석은 배치라 아무도 안 보고 있고, 채팅은 사람이 빈 화면을
+    보며 기다립니다 (APP-236).
+    """
     if settings.llm_provider == "bedrock":
         raise NotImplementedError("Bedrock 어댑터가 아직 없다 — docs/roadmap.md 참고")
     fallback_key = VLLM_DUMMY_KEY if settings.llm_provider == "vllm" else None
+    # **설정했을 때만 넘깁니다.** 빈 문자열을 보내면 요청이 거절되고, 우리가 임의의
+    # 기본값을 정하면 모델을 바꿀 때 그 값이 조용히 따라다닙니다. 안 넘기면 provider가
+    # 자기 기본값을 씁니다.
+    tuning: dict[str, Any] = {}
+    effort = settings.llm_reasoning_effort
+    if for_chat:
+        effort = settings.llm_chat_reasoning_effort or effort
+    if effort:
+        tuning["reasoning_effort"] = effort
     return ChatOpenAI(
         model=settings.llm_model,
+        **tuning,
         # `.env.example`을 그대로 복사하면 빈 문자열로 들어옵니다. 그대로 넘기면
         # 기본 엔드포인트로 못 돌아가고 빈 주소로 붙으려 합니다.
         base_url=settings.llm_base_url or None,

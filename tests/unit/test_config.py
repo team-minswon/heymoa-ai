@@ -136,3 +136,58 @@ def test_시크릿_클라이언트가_AWS_REGION을_명시해서_만든다(
 
     assert captured["service"] == "secretsmanager"
     assert captured["region_name"] == "ap-northeast-2"
+
+
+def test_reasoning_effort는_설정했을_때만_모델에_실린다(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """**추론 모델의 첫 토큰 지연을 조절하는 유일한 손잡이입니다** (APP-236).
+
+    실측에서 무거운 질문의 TTFT가 8.8초, 총 11.5초였고 그중 대부분이 첫 토큰 전
+    대기였습니다. 이 값을 낮추면 그 구간이 줄어듭니다.
+
+    설정을 안 했을 때 빈 값을 넘기면 안 됩니다. provider가 기본값을 쓰도록 아예
+    빼야 합니다 — 빈 문자열을 보내면 요청이 거절됩니다.
+    """
+    from heymoa_ai.infrastructure.llm import build_chat_model
+
+    monkeypatch.delenv("LLM_REASONING_EFFORT", raising=False)
+    plain = build_chat_model(Settings(openai_api_key="sk-test"))  # type: ignore[arg-type]
+    assert plain.reasoning_effort is None
+
+    tuned = build_chat_model(
+        Settings(openai_api_key="sk-test", llm_reasoning_effort="low")  # type: ignore[arg-type]
+    )
+    assert tuned.reasoning_effort == "low"
+
+
+def test_채팅은_분석과_다른_추론_강도를_쓴다(monkeypatch: pytest.MonkeyPatch) -> None:
+    """**기다리는 사람이 다릅니다** (APP-236).
+
+    분석은 배치라 몇십 초가 더 걸려도 아무도 안 보고 있고 품질이 우선입니다. 채팅은
+    사람이 화면 앞에서 빈 칸을 보며 기다립니다. 전역 하나로 묶으면 채팅을 빠르게 하려다
+    회의 요약이 같이 얕아집니다.
+    """
+    from heymoa_ai.infrastructure.llm import build_chat_model
+
+    monkeypatch.delenv("LLM_REASONING_EFFORT", raising=False)
+    monkeypatch.delenv("LLM_CHAT_REASONING_EFFORT", raising=False)
+    settings = Settings(openai_api_key="sk-test")  # type: ignore[arg-type]
+
+    assert build_chat_model(settings).reasoning_effort is None, "분석은 기본값을 씁니다"
+    assert build_chat_model(settings, for_chat=True).reasoning_effort == "low"
+
+
+def test_채팅_강도를_비우면_전역_값을_따른다(monkeypatch: pytest.MonkeyPatch) -> None:
+    """둘을 따로 두되 하나만 정하고 싶은 경우가 있습니다."""
+    from heymoa_ai.infrastructure.llm import build_chat_model
+
+    monkeypatch.delenv("LLM_REASONING_EFFORT", raising=False)
+    monkeypatch.delenv("LLM_CHAT_REASONING_EFFORT", raising=False)
+    settings = Settings(
+        openai_api_key="sk-test",  # type: ignore[arg-type]
+        llm_reasoning_effort="high",
+        llm_chat_reasoning_effort=None,
+    )
+
+    assert build_chat_model(settings, for_chat=True).reasoning_effort == "high"
