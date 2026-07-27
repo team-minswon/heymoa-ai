@@ -70,7 +70,9 @@ class _External:
                     "data": {
                         "team": {
                             "projects": {
-                                "nodes": [{"id": "P1", "name": "HeyMoa MVP 개발", "state": "started"}]
+                                "nodes": [
+                                    {"id": "P1", "name": "HeyMoa MVP 개발", "state": "started"}
+                                ]
                             }
                         }
                     }
@@ -435,7 +437,9 @@ def _listing_then_creating_model() -> ScriptedChatModel:
     """조회 도구를 먼저 부르고, 그 결과의 id로 이슈를 만드는 대본입니다."""
     return ScriptedChatModel(
         replies=[
-            AIMessage(content="", tool_calls=[ToolCall(name="linear_list_teams", args={}, id="l1")]),
+            AIMessage(
+                content="", tool_calls=[ToolCall(name="linear_list_teams", args={}, id="l1")]
+            ),
             AIMessage(
                 content="",
                 tool_calls=[
@@ -465,8 +469,12 @@ async def test_팀_조회는_승인_없이_실행되고_생성으로_이어진�
         events = await _run(app, client_timeout=10, decision="APPROVED")
 
     model: ScriptedChatModel = app.state.chat_model_override
-    assert "App" in "".join(str(m.content) for m in model.prompts[1]), "팀 목록이 프롬프트에 없습니다"
-    assert any(e["event"] == "tool_approval_request" for e in events), "생성은 여전히 승인 대상입니다"
+    assert "App" in "".join(str(m.content) for m in model.prompts[1]), (
+        "팀 목록이 프롬프트에 없습니다"
+    )
+    assert any(e["event"] == "tool_approval_request" for e in events), (
+        "생성은 여전히 승인 대상입니다"
+    )
     assert events[-1]["event"] == "message_end"
 
 
@@ -493,7 +501,9 @@ async def test_프로젝트_조회는_승인_없이_실행된다(approval_db: st
 
     model: ScriptedChatModel = app.state.chat_model_override
     assert "HeyMoa MVP 개발" in "".join(str(m.content) for m in model.prompts[1])
-    assert not any(e["event"] == "tool_approval_request" for e in events), "조회는 승인 대상이 아닙니다"
+    assert not any(e["event"] == "tool_approval_request" for e in events), (
+        "조회는 승인 대상이 아닙니다"
+    )
     assert events[-1]["event"] == "message_end"
 
 
