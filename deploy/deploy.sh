@@ -1,16 +1,43 @@
 #!/usr/bin/env bash
 # EC2 heymoa-ai에서 도는 배포 스크립트입니다. CD가 SSM으로 이걸 부르고, 사람이 직접 돌려도 됩니다.
 # 시크릿은 만지지 않습니다 — 앱이 기동할 때 Secrets Manager에서 직접 읽습니다.
+#
+# **새 컨테이너가 헬스체크를 못 넘기면 이전 이미지로 되돌립니다.** 안 그러면 기동에 실패한
+# 컨테이너가 운영에 남아 heymoa-server의 AI 호출이 통째로 끊깁니다. CD가 빨갛게 되는 것과
+# 서비스가 죽는 것은 다른 문제입니다.
+#
+# **되돌아가는 것은 앱뿐입니다.** 마이그레이션은 이미 적용된 채로 남습니다 — alembic에
+# downgrade를 자동으로 걸면 데이터가 사라질 수 있어서 그건 사람이 판단합니다. 우리
+# 마이그레이션은 컬럼·테이블 추가가 대부분이라 이전 앱이 새 스키마 위에서 대체로 돕니다.
+# 파괴적 마이그레이션(컬럼 삭제·타입 변경)을 넣을 때는 이 전제가 깨지므로, 그런 변경은
+# 앱 배포와 분리해서 두 번에 나눠 올리세요.
 set -Eeuo pipefail
 
 readonly SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 readonly PROJECT_DIR="$(cd -- "${SCRIPT_DIR}/.." && pwd)"
 readonly COMPOSE_FILE="${SCRIPT_DIR}/compose.yml"
 readonly BRANCH="${DEPLOY_BRANCH:-dev}"
+# compose.yml의 `image:`와 같아야 합니다. 다르면 롤백이 엉뚱한 이미지를 되살립니다.
+readonly IMAGE="heymoa-ai:local"
+readonly HEALTH_URL="http://127.0.0.1:8000/health"
+readonly HEALTH_ATTEMPTS=30
 
 compose() { docker compose -f "${COMPOSE_FILE}" "$@"; }
 
-for command_name in git docker; do
+# 통과하면 0, 60초 안에 못 넘기면 1입니다.
+wait_for_health() {
+    local attempt
+    for attempt in $(seq 1 "${HEALTH_ATTEMPTS}"); do
+        if curl --fail --silent --max-time 3 "${HEALTH_URL}" >/dev/null; then
+            echo "   정상 (${attempt}회째)"
+            return 0
+        fi
+        sleep 2
+    done
+    return 1
+}
+
+for command_name in git docker curl; do
     if ! command -v "${command_name}" >/dev/null 2>&1; then
         echo "필요한 명령이 없습니다: ${command_name}" >&2
         exit 1
@@ -25,6 +52,17 @@ git checkout "${BRANCH}"
 git reset --hard "origin/${BRANCH}"
 echo "   $(git rev-parse --short HEAD) $(git log -1 --format=%s)"
 
+echo "== 되돌릴 지점을 잡습니다"
+# **빌드 전에 잡아야 합니다.** `compose build`가 같은 태그를 덮어써서, 빌드 뒤에는
+# 이전 이미지를 가리킬 이름이 남지 않습니다. 태그가 아니라 이미지 ID로 붙잡습니다.
+previous_image=""
+if previous_image="$(docker image inspect --format '{{.Id}}' "${IMAGE}" 2>/dev/null)"; then
+    echo "   ${previous_image:7:12}"
+else
+    previous_image=""
+    echo "   첫 배포입니다. 되돌릴 이미지가 없습니다"
+fi
+
 echo "== 이미지를 만듭니다"
 # 빌드가 실패하면 여기서 멈춥니다. 기존 컨테이너는 계속 돕니다.
 compose build app
@@ -37,15 +75,32 @@ echo "== 컨테이너를 교체합니다"
 compose up -d app
 
 echo "== 헬스체크"
-for attempt in $(seq 1 30); do
-    if curl --fail --silent --max-time 3 http://127.0.0.1:8000/health >/dev/null; then
-        echo "   정상 (${attempt}회째)"
-        compose ps app
-        exit 0
-    fi
-    sleep 2
-done
+if wait_for_health; then
+    compose ps app
+    exit 0
+fi
 
 echo "헬스체크가 60초 안에 통과하지 못했습니다. 최근 로그입니다." >&2
+compose logs --tail 50 app >&2
+
+if [ -z "${previous_image}" ]; then
+    echo "되돌릴 이전 이미지가 없습니다 (첫 배포). 컨테이너를 그대로 두고 끝냅니다." >&2
+    echo "이전에 뜬 것이 없으므로 이 실패로 끊긴 트래픽은 없습니다." >&2
+    exit 1
+fi
+
+echo "== 이전 이미지로 되돌립니다: ${previous_image:7:12}" >&2
+docker tag "${previous_image}" "${IMAGE}"
+compose up -d --force-recreate app
+
+echo "== 되돌린 뒤 헬스체크" >&2
+if wait_for_health; then
+    echo "이전 버전으로 복구했습니다. 배포는 실패입니다." >&2
+    exit 1
+fi
+
+# 여기까지 오면 이전 이미지도 안 뜹니다. 앱이 아니라 바깥(DB·시크릿·네트워크)이 문제일
+# 가능성이 큽니다. 사람이 봐야 합니다.
+echo "되돌린 뒤에도 헬스체크가 실패합니다. 앱 밖(DB·시크릿·네트워크)을 확인하세요." >&2
 compose logs --tail 50 app >&2
 exit 1
