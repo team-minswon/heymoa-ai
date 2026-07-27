@@ -1,9 +1,12 @@
 """환경변수 설정."""
 
+import os
 from typing import Literal
 
 from pydantic import Field, SecretStr, field_validator
-from pydantic_settings import BaseSettings, SettingsConfigDict
+from pydantic_settings import BaseSettings, PydanticBaseSettingsSource, SettingsConfigDict
+
+from heymoa_ai.infrastructure.aws_secrets import AwsSecretsSource
 
 DEFAULT_DATABASE_URL = "postgresql+psycopg://heymoa:heymoa@localhost:5432/heymoa_ai"
 
@@ -16,6 +19,40 @@ class Settings(BaseSettings):
     """
 
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
+
+    app_env: Literal["local", "dev", "prod"] = "local"
+    """`prod`일 때만 Secrets Manager를 읽습니다. 기본이 `local`이라 안 정하면 지금 그대로입니다.
+
+    `dev`는 CI와 통합테스트 자리입니다. 서버가 따로 없고 환경변수로만 설정합니다 —
+    dev 인스턴스를 띄우는 순간이 이 구분을 다시 볼 시점입니다.
+    """
+
+    @classmethod
+    def settings_customise_sources(
+        cls,
+        settings_cls: type[BaseSettings],
+        init_settings: PydanticBaseSettingsSource,
+        env_settings: PydanticBaseSettingsSource,
+        dotenv_settings: PydanticBaseSettingsSource,
+        file_secret_settings: PydanticBaseSettingsSource,
+    ) -> tuple[PydanticBaseSettingsSource, ...]:
+        """`prod`에서만 Secrets Manager를 끼웁니다.
+
+        `app_env` 필드가 아니라 `os.environ`을 직접 보는 이유는, 소스를 정하는 이 시점에는
+        아직 어떤 소스도 평가되지 않아서 필드 값을 알 수 없기 때문입니다.
+
+        시크릿을 환경변수보다 **아래**에 둡니다. 잘못된 값이 시크릿에 들어갔을 때
+        재배포 없이 환경변수로 덮을 자리를 남겨둬야 합니다.
+        """
+        if os.environ.get("APP_ENV") != "prod":
+            return (init_settings, env_settings, dotenv_settings, file_secret_settings)
+        return (
+            init_settings,
+            env_settings,
+            AwsSecretsSource(settings_cls),
+            dotenv_settings,
+            file_secret_settings,
+        )
 
     database_url: str = DEFAULT_DATABASE_URL
     db_echo: bool = False
@@ -39,6 +76,36 @@ class Settings(BaseSettings):
     llm_model: str = "gpt-5"
     llm_base_url: str | None = None
     """vLLM일 때만 씁니다. OpenAI 호환 엔드포인트라 주소만 바꾸면 됩니다."""
+    llm_reasoning_effort: str | None = None
+    """추론 모델이 답하기 전에 얼마나 생각하나. `minimal`·`low`·`medium`·`high`입니다.
+
+    **첫 토큰 지연을 조절하는 유일한 손잡이입니다.** gpt-5는 추론이 끝날 때까지 토큰을
+    하나도 안 내서, 이 구간이 곧 유저가 빈 화면을 보는 시간입니다.
+
+    **기본은 `None`이고 그때는 provider에 아예 안 보냅니다.** 빈 문자열을 보내면 요청이
+    거절되고, 임의의 기본값을 우리가 정하면 모델을 바꿀 때 그 값이 조용히 따라다닙니다.
+
+    이 값은 **분석**에 걸립니다. 채팅은 아래 `llm_chat_reasoning_effort`가 따로 정합니다.
+    """
+    llm_chat_reasoning_effort: str | None = "low"
+    """채팅만의 추론 강도. 비우면 위 값을 따릅니다.
+
+    **분석과 갈라놓는 이유는 기다리는 사람이 다르기 때문입니다.** 분석은 배치라 몇십 초가
+    더 걸려도 아무도 안 보고 있고 품질이 우선입니다. 채팅은 사람이 화면 앞에서 빈 칸을
+    보며 기다립니다.
+
+    같은 질문·같은 전사(300줄)로 잰 값입니다 (APP-236).
+
+    | effort | TTFT | 총 |
+    |---|---|---|
+    | 기본값(medium) | 15.7s | 18.6s |
+    | `low` | **3.6s** | 8.1s |
+    | `minimal` | 1.6s | 3.7s |
+
+    `low`를 기본으로 둡니다. `minimal`이 더 빠르지만 여러 단계를 밟아야 하는 질문에서
+    답이 얕아질 위험이 있고, 그것을 잡아줄 semantic 품질 게이트가 지금 skip 상태입니다
+    (APP-179). 게이트가 살아나면 `minimal`을 다시 재보세요.
+    """
     openai_api_key: SecretStr = SecretStr("")
     """`SecretStr`인 이유 — 평문 `str`이면 `Settings`를 찍는 순간 키가 그대로 나옵니다.
 

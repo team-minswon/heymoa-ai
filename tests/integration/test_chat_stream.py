@@ -7,6 +7,11 @@
 3. **매 턴 컨텍스트를 다시 당긴다** — 진행 중 회의 스냅숏 갱신의 근거입니다
 
 LLM은 가짜, heymoa-server는 `MockTransport`입니다. 진짜인 것은 앱과 DB입니다.
+
+**여기서 타이밍을 재려 하지 마세요.** `ASGITransport`는 앱을 끝까지 돌려 응답 본문을
+전부 모은 뒤에야 돌려줍니다 — 프레임이 언제 나갔든 클라이언트에는 마지막에 한꺼번에
+도착합니다. 스트리밍이 실제로 흐르는지는 진짜 소켓이 필요하고,
+`test_chat_stream_timing.py`가 uvicorn을 띄워서 봅니다 (APP-203).
 """
 
 import json
@@ -14,7 +19,6 @@ from collections.abc import AsyncIterator
 from typing import Any
 
 import httpx
-import pytest
 from fastapi import FastAPI
 from httpx import ASGITransport
 from langchain_core.language_models.fake_chat_models import GenericFakeChatModel
@@ -55,22 +59,6 @@ class _Server:
         if self.status != 200:
             return httpx.Response(self.status, json={})
         return httpx.Response(200, json=NOTE_BODY)
-
-
-@pytest.fixture
-def checkpoint_db(schema: str) -> str:
-    """지난 실행이 남긴 checkpoint를 지웁니다.
-
-    `TEST_DATABASE_URL`로 같은 DB를 재사용하면 여기가 없을 때 **두 번째 실행부터** 깨집니다 —
-    1턴이라고 믿은 자리에 이전 실행의 턴이 이미 쌓여 있습니다.
-    """
-    engine = create_engine(schema)
-    with engine.begin() as conn:
-        for table in ("checkpoint_writes", "checkpoint_blobs", "checkpoints"):
-            conn.execute(text(f"DROP TABLE IF EXISTS {table} CASCADE"))
-        conn.execute(text("DROP TABLE IF EXISTS checkpoint_migrations CASCADE"))
-    engine.dispose()
-    return schema
 
 
 def _checkpoint_dump(url: str) -> bytes:

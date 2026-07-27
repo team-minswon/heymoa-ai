@@ -66,6 +66,7 @@ from heymoa_ai.infrastructure.chat.tools.types import ChatDeps
 from heymoa_ai.infrastructure.config import Settings
 from heymoa_ai.infrastructure.heymoa_server.context_client import HttpContextClient
 from heymoa_ai.infrastructure.llm import CachedPrompt
+from heymoa_ai.infrastructure.metrics import TurnMetrics
 from heymoa_ai.infrastructure.prompts import resolve_prompt
 from heymoa_ai.infrastructure.tsid import tsid
 
@@ -118,6 +119,35 @@ class LangGraphChatAgent:
         self._graph = self._build(checkpointer)
 
     async def stream(self, turn: ChatTurn) -> AsyncIterator[ChatTurnEvent]:
+        """한 턴을 흘리면서 **얼마나 걸렸는지 잽니다** (APP-199).
+
+        측정을 `_events` 바깥에 두는 이유는 그 안이 성공·실패·승인 대기로 여러 곳에서
+        끝나기 때문입니다. `finally`로 감싸면 **모든 종료 경로가 한 자리를 지나갑니다** —
+        클라이언트가 끊어 제너레이터가 닫히는 경우까지 포함해서요. 그 경우가 오히려
+        "얼마나 기다리다 떠났나"라 값이 나갑니다.
+        """
+        metrics = TurnMetrics(feature=FEATURE, run_key=turn.chat_id)
+        # 기본값이 `aborted`입니다. 종료 이벤트를 못 보고 끝나면 그게 사실입니다.
+        outcome = "aborted"
+        try:
+            async for event in self._events(turn):
+                metrics.count_event()
+                if isinstance(event, TextDelta):
+                    # **내용이 있는 것만 첫 산출물로 셉니다.** `message_start`는 LLM을
+                    # 부르기도 전에 나가서 항상 0에 가깝고 아무것도 안 알려줍니다.
+                    if event.delta:
+                        metrics.mark_output()
+                elif isinstance(event, ToolStarted):
+                    metrics.count_tool()
+                elif isinstance(event, TurnFailed):
+                    outcome = "error"
+                elif isinstance(event, TurnFinished):
+                    outcome = "ok"
+                yield event
+        finally:
+            metrics.done(outcome)
+
+    async def _events(self, turn: ChatTurn) -> AsyncIterator[ChatTurnEvent]:
         """토큰을 흘리고 마지막에 전문을 한 번 더 냅니다.
 
         `stream_mode="messages"` 하나만 씁니다. `updates`를 같이 켜면 같은 텍스트가
