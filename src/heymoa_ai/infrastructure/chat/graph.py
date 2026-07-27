@@ -21,6 +21,7 @@ ponytail: 도구 결과를 안 자릅니다. 대화가 길어지면 프롬프트
 
 import asyncio
 import logging
+import re
 from collections.abc import AsyncIterator, Iterator
 from typing import Annotated, Any, TypedDict
 from uuid import uuid4
@@ -420,6 +421,26 @@ def _demark(message: Any) -> Any:
     )
 
 
+_UUID = r"[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}"
+_ID_LABEL_PATTERN = re.compile(rf"\s*[·,]?\s*\S*id\s*[:=]\s*{_UUID}", re.IGNORECASE)
+_UUID_PATTERN = re.compile(_UUID)
+
+
+def _redact_ids(text: str) -> str:
+    """SSE로 나가는 요약에서 UUID 형태의 내부 id를 지웁니다.
+
+    `linear_list_teams`·`linear_list_projects`는 모델이 다음 도구 호출(`team_id` 등)에
+    써야 해서 `ToolMessage.content`에는 id를 그대로 담습니다 — 여기서 건드리는 건 그 문자열이
+    아니라 `_finished`가 SSE `summary`로 잘라내는 **복사본**입니다. spec의 성공 기준
+    "UUID를 사용자에게 노출하지 않는다"를 요약 쪽에서만 지킵니다.
+
+    `· id: <uuid>` 형태를 통째로 지우고, 그 라벨 없이 UUID만 박혀 있어도 한 번 더 지웁니다 —
+    다음에 추가되는 조회 도구가 라벨을 안 붙여도 안전하도록 표준 UUID 형식 자체를 봅니다.
+    이슈 identifier(`APP-1`)·URL은 이 형식이 아니라 그대로 남습니다.
+    """
+    return _UUID_PATTERN.sub("", _ID_LABEL_PATTERN.sub("", text))
+
+
 def _finished(message: ToolMessage) -> ToolFinished:
     """도구가 실패해도 **스트림은 계속됩니다.** 401이 여기로 옵니다.
 
@@ -429,6 +450,6 @@ def _finished(message: ToolMessage) -> ToolFinished:
     return ToolFinished(
         tool_call_id=str(message.tool_call_id),
         status="error" if message.status == "error" else "success",
-        summary=body[:200],
+        summary=_redact_ids(body)[:200],
         url=next((word for word in body.split() if word.startswith("http")), None),
     )

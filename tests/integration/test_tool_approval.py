@@ -478,6 +478,59 @@ async def test_팀_조회는_승인_없이_실행되고_생성으로_이어진�
     assert events[-1]["event"] == "message_end"
 
 
+UUID_TEAM_ID = "d64901ac-1111-4a2b-8c3d-000000000099"
+"""실제 Linear team id의 형태(UUID)입니다. `_External`의 `T1`은 짧은 대역값이라 이
+UUID 가림 검사에는 안 맞아서 이 값을 따로 씁니다."""
+
+
+class _ExternalUuidTeam(_External):
+    """`_External`과 같은 흐름이지만 팀 id를 실제 Linear처럼 UUID 형태로 돌려줍니다."""
+
+    def __call__(self, request: httpx.Request) -> httpx.Response:
+        self.calls.append(str(request.url))
+        self.auth.append(request.headers.get("Authorization", ""))
+        body: dict[str, Any] = json.loads(request.content or b"{}")
+        self.bodies.append(body)
+        query = str(body.get("query", ""))
+        if "teams" in query:
+            return httpx.Response(
+                200,
+                json={
+                    "data": {
+                        "teams": {"nodes": [{"id": UUID_TEAM_ID, "key": "APP", "name": "App"}]}
+                    }
+                },
+            )
+        return httpx.Response(
+            200,
+            json={"data": {"issueCreate": {"issue": {"identifier": "APP-1", "url": "http://x/1"}}}},
+        )
+
+
+async def test_조회_결과의_UUID는_summary에_없고_모델에게는_간다(approval_db: str) -> None:
+    """codex 2회차 지적 — `linear_list_teams`가 돌려준 UUID가 SSE summary로 새면 안 됩니다.
+
+    모델은 다음 도구 호출(`linear_create_issue`의 `team_id`)에 UUID가 그대로 필요해서
+    `ToolMessage`(=모델 프롬프트)에는 남아야 하고, 사용자에게 나가는 `tool_call_result`
+    이벤트에서만 빠져야 합니다 — spec 성공 기준 "UUID를 사용자에게 노출하지 않는다".
+    """
+    app = _app(approval_db, _listing_then_creating_model(), _ExternalUuidTeam())
+
+    async with app.router.lifespan_context(app):
+        events = await _run(app, client_timeout=10, decision="APPROVED")
+
+    results = [e for e in events if e["event"] == "tool_call_result"]
+    assert results, "tool_call_result 이벤트가 없습니다"
+    for result in results:
+        assert UUID_TEAM_ID not in json.dumps(result), (
+            f"summary에 UUID가 그대로 나갔습니다: {result}"
+        )
+
+    model: ScriptedChatModel = app.state.chat_model_override
+    prompt_text = "".join(str(m.content) for m in model.prompts[1])
+    assert UUID_TEAM_ID in prompt_text, "모델이 받는 ToolMessage에서 UUID가 빠졌습니다"
+
+
 def _listing_projects_model() -> ScriptedChatModel:
     return ScriptedChatModel(
         replies=[

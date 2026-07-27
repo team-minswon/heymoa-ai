@@ -10,7 +10,7 @@ import openai
 import pytest
 from langchain_core.callbacks import BaseCallbackHandler
 from langchain_core.language_models.fake_chat_models import GenericFakeChatModel
-from langchain_core.messages import AIMessage
+from langchain_core.messages import AIMessage, ToolMessage
 
 from heymoa_ai.domain.entities.chat import (
     ChatTurn,
@@ -234,6 +234,57 @@ async def test_langfuse_prompt가_있으면_노드가_template_metadata로_실�
 
     linked = [m for m in probe.metadatas if m.get("langfuse_prompt") is sentinel]
     assert linked, "노드가 langfuse_prompt를 metadata로 싣지 않았습니다"
+
+
+# ── 도구 결과 요약에서 UUID 가리기 ─────────────────────────────────────────
+
+
+def test_finished_summary는_UUID를_가린다() -> None:
+    """`linear_list_teams`류가 돌려주는 `· id: <uuid>`가 SSE summary에 안 나가야 합니다.
+
+    spec 성공 기준 "UUID를 사용자에게 노출하지 않는다"를 지키는 지점입니다 — codex 2회차가
+    `graph.py:428-433`(현재 `_finished`)에서 `body[:200]`을 그대로 summary로 실어 UUID가
+    새는 것을 지적했습니다.
+    """
+    message = ToolMessage(
+        content="- App (APP) · id: d64901ac-1111-4a2b-8c3d-000000000001",
+        tool_call_id="c1",
+        name="linear_list_teams",
+    )
+
+    result = chat_graph._finished(message)
+
+    assert result.summary is not None
+    assert "d64901ac-1111-4a2b-8c3d-000000000001" not in result.summary
+    assert "App" in result.summary
+
+
+def test_finished_summary는_라벨_없는_UUID도_가린다() -> None:
+    """`· id:` 라벨을 안 붙인 새 도구가 와도 표준 UUID 형식이면 가려져야 합니다."""
+    message = ToolMessage(
+        content="team d64901ac-1111-4a2b-8c3d-000000000001 선택됨",
+        tool_call_id="c1",
+        name="linear_list_teams",
+    )
+
+    result = chat_graph._finished(message)
+
+    assert result.summary is not None
+    assert "d64901ac-1111-4a2b-8c3d-000000000001" not in result.summary
+
+
+def test_finished_url과_identifier는_안_지워진다() -> None:
+    """이슈 생성 결과(`APP-1 이슈를 만들었습니다: http://…`)는 UUID 형식이 아니라 그대로 남아야 합니다."""
+    message = ToolMessage(
+        content="APP-1 이슈를 만들었습니다: http://x/1",
+        tool_call_id="c1",
+        name="linear_create_issue",
+    )
+
+    result = chat_graph._finished(message)
+
+    assert result.summary == "APP-1 이슈를 만들었습니다: http://x/1"
+    assert result.url == "http://x/1"
 
 
 async def test_langfuse_prompt가_없으면_template를_끼우지_않는다(monkeypatch: Any) -> None:
