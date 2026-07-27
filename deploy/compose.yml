@@ -46,7 +46,19 @@ services:
       retries: 3
       start_period: 20s
     logging:
-      driver: json-file
+      # **CloudWatch로 보냅니다.** 로그가 인스턴스에만 있으면 박스에 붙어야 볼 수 있고,
+      # 인스턴스를 갈면 사라집니다. 그룹은 heymoa-server가 이미 쓰는 것을 같이 씁니다.
+      #
+      # Docker 29의 dual logging이 기본이라 `docker logs`도 그대로 됩니다 — 원격으로
+      # 보내면서 로컬 조회를 잃지 않습니다. 그게 아니었으면 이 변경이 운영 습관을
+      # 망가뜨렸을 겁니다.
+      driver: awslogs
       options:
-        max-size: "20m"
-        max-file: "5"
+        awslogs-region: ap-northeast-2
+        awslogs-group: /heymoa/app
+        # 인스턴스 ID가 아니라 서비스 이름입니다. 콘솔에서 heymoa-server와 바로 갈립니다.
+        # **인스턴스가 둘 이상이 되면 두 컨테이너가 같은 스트림에 써서 섞입니다.**
+        # 그때는 뒤에 인스턴스 ID를 붙이세요.
+        awslogs-stream: heymoa-ai
+        # 그룹은 이미 있습니다(보관 30일). 없으면 만들도록 두면 권한이 하나 더 필요합니다.
+        awslogs-create-group: "false"
