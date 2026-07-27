@@ -59,9 +59,11 @@ services:
       # 관측이 관측 대상을 죽이는 구조를 만들지 않습니다.
       #
       # 대신 버퍼가 차면 로그를 버립니다. 그 한계를 명시해 운영자가 알 수 있게 둡니다.
-      mode: non-blocking
-      max-buffer-size: 4m
       options:
+        # **`options` 아래여야 합니다.** `driver`와 같은 깊이에 두면 compose 스키마가
+        # 거부해서 `compose build`부터 실패합니다 — 배포가 통째로 막힙니다.
+        mode: non-blocking
+        max-buffer-size: 4m
         awslogs-region: ap-northeast-2
         awslogs-group: /heymoa/app
         # 인스턴스 ID가 아니라 서비스 이름입니다. 콘솔에서 heymoa-server와 바로 갈립니다.
@@ -72,4 +74,8 @@ services:
         # 로깅 드라이버 초기화에서 컨테이너 생성을 실패시키고, `container_name`이 고정이라
         # 기존 컨테이너를 교체하다 멈춥니다. 로그 설정 하나로 앱이 내려갑니다.
         # 만들 수 있게 두면 그 경로가 사라집니다.
+        #
+        # 다만 여기서 만들어진 그룹은 **보관 기간이 무기한**입니다 — Docker는 그룹만 만들고
+        # retention을 안 겁니다. 지금 그룹은 이미 있고 30일이라 해당 없지만, 이 경로로
+        # 만들어진 적이 있으면 콘솔에서 보관 기간을 확인하세요.
         awslogs-create-group: "true"

@@ -63,6 +63,16 @@ jobs:
           enable-cache: true
       - run: uv sync --frozen
 
+      - name: Deploy compose schema
+        # **compose는 YAML로만 검사하면 안 됩니다.** 파싱은 되는데 스키마가 틀린 경우가
+        # 있습니다 — `logging.mode`를 `options` 밖에 뒀다가 배포가 통째로 막힐 뻔했습니다.
+        # 그때 `yaml.safe_load`는 통과했고 `compose config`만 잡아냈습니다.
+        #
+        # 운영 파일만 봅니다. 루트의 `docker-compose.yml`은 `env_file` 최신 문법을 써서
+        # 낡은 compose provider에서 거짓 실패가 납니다. 배포를 막는 것은 이 파일이라
+        # 여기만 게이트로 둡니다.
+        run: docker compose -f deploy/compose.yml config --quiet
+
       - name: Lint
         run: uv run ruff check .
       - name: Format
