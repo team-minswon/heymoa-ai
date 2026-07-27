@@ -90,11 +90,16 @@ profile instruction은 APP-130에서 Langfuse로 이관돼 저장소 밖에 있�
 
 ## 검증
 
-**단위** — 도구 3개씩 정상 응답 파싱, 빈 목록 문구, 401이 `tool_error`로 나오는지.
+**단위** — 레지스트리와 바인딩 규칙만 본다(`tests/unit/test_chat_tools.py`). 새 도구의
+`@tool` 이름과 `ToolSpec.name`이 짝을 이루는지, 미연동 provider에서 안 보이는지는 기존
+테스트가 `TOOLS`를 훑어서 자동으로 잡는다.
 
-**통합** — 도구 루프 시나리오 하나. 가짜 모델이 `list_teams` → `create_issue(team_id=조회한 값,
-project_id=…)` 순으로 부르고, 쓰기 도구라 **승인 interrupt가 여전히 걸리는지**까지 본다.
-조회 도구가 승인 없이 지나가는 것도 같은 테스트에서 확인한다.
+**통합** — 도구 동작은 여기서 본다(`tests/integration/test_tool_approval.py`). 이 레포가
+외부 도구를 이미 그렇게 검증하고 있고, 도구가 `runtime`을 그래프에서 주입받아야 실행되기
+때문이다. 가짜 모델이 `list_teams` → `create_issue(team_id=조회한 값, project_id=…)` 순으로
+부르고, 쓰기 도구라 **승인 interrupt가 여전히 걸리는지**까지 본다. 조회 도구가 승인 없이
+지나가는 것, 검색어가 레포 목록을 좁히는 것, `_get`의 401이 스트림을 안 끊는 것도 같은
+파일에서 확인한다.
 
 **수동** — 실제 Linear 연동으로 한 번 끝까지 돌려보고 결과를 이슈 댓글에 남긴다. 이 설계의
 가정("모델이 순서를 밟는다")은 진짜 모델로만 검증된다.
