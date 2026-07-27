@@ -621,3 +621,26 @@ async def test_프로젝트를_안_지정하면_null이_나간다(approval_db: s
 
     created = next(b for b in external.bodies if "issueCreate" in str(b.get("query", "")))
     assert created["variables"]["projectId"] is None
+
+
+async def test_생성_실패가_조회_실패로_보이지_않는다(approval_db: str) -> None:
+    """codex 5회차 지적 — `_linear_data`는 조회 도구 셋과 `linear_create_issue`가 함께 씁니다.
+
+    승인 뒤 팀·프로젝트가 삭제되는 등으로 `issueCreate`가 `errors`를 돌려주면, 문구가
+    "조회"로 고정돼 있으면 사용자가 이슈가 안 만들어진 것을 조회 장애로 오인합니다.
+    """
+    external = _External(null_data=True)
+    app = _app(approval_db, _creating_model(), external)
+
+    async with app.router.lifespan_context(app):
+        events = await _run(app, client_timeout=10, decision="APPROVED")
+
+    result = next(e for e in events if e["event"] == "tool_call_result")
+    assert result["status"] == "error"
+    assert events[-1]["event"] == "message_end"
+    assert not any(e["event"] == "error" for e in events)
+
+    model: ScriptedChatModel = app.state.chat_model_override
+    tool_output = "".join(str(m.content) for m in model.prompts[1])
+    assert "요청에 실패했습니다" in tool_output
+    assert "조회에 실패했습니다" not in tool_output

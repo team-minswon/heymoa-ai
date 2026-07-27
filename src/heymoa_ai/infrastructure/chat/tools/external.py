@@ -112,11 +112,15 @@ def _linear_data(body: dict[str, Any]) -> str | dict[str, Any]:
     `data`를 빈 딕셔너리로 치환하면 "팀이 없습니다" 같은 **거짓 빈 결과**가 나가서,
     `linear_list_teams`는 이슈 생성 흐름을 막고 `linear_list_projects`는 모델이
     프로젝트를 생략하게 만듭니다. `errors`가 있으면 그 내용을 담아 실패로 돌려줍니다.
+
+    **이 헬퍼는 조회 도구 셋과 `linear_create_issue`가 함께 씁니다.** 그래서 문구를
+    "조회"로 고정하면 안 됩니다 — 승인 사이에 프로젝트가 삭제되는 등으로 `issueCreate`가
+    `errors`를 돌려주면, 실제로는 생성이 실패한 것인데 사용자에게는 조회 실패로 보입니다.
     """
     errors = body.get("errors")
     if errors:
         detail = "; ".join(str(e.get("message", e)) for e in errors if isinstance(e, dict))
-        return tool_error(f"Linear 조회에 실패했습니다: {detail or '알 수 없는 오류'}"[:200])
+        return tool_error(f"Linear 요청에 실패했습니다: {detail or '알 수 없는 오류'}"[:200])
     return body.get("data") or {}
 
 
