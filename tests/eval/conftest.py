@@ -238,7 +238,10 @@ def run_chat(chat_settings: Settings):  # type: ignore[no-untyped-def]
     안 부르면 그래프 내부 trace가 버퍼에 남은 채 pytest가 죽어 Langfuse에 안 남습니다.
     """
     # 실제 임베딩은 안 씁니다 — 검색은 `_FakeStore`가 미리 심은 hit로 답합니다.
-    model = build_chat_model(chat_settings)
+    # **운영 채팅과 같은 설정으로 답을 만듭니다** (APP-236). `for_chat`을 빠뜨리면 eval이
+    # 분석용 추론 강도로 답을 만들어 채점하게 되고, 채팅 강도를 낮췄을 때 생기는 품질
+    # 저하가 여기서 초록불로 남습니다 — 재는 대상이 운영과 다른 것입니다.
+    model = build_chat_model(chat_settings, for_chat=True)
     callbacks = build_tracing_callbacks(chat_settings)
     cache: dict[str, list[_TurnRun]] = {}
 

@@ -50,7 +50,11 @@ def _judge_model(settings: Settings) -> Any:
 
     그래서 판정자만 provider 기본값으로 고정합니다.
     """
-    return build_chat_model(settings.model_copy(update={"llm_reasoning_effort": None}))
+    return build_chat_model(
+        settings.model_copy(
+            update={"llm_reasoning_effort": None, "llm_chat_reasoning_effort": None}
+        )
+    )
 
 
 @pytest.fixture(scope="session")
