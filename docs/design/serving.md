@@ -1,0 +1,120 @@
+# 무엇이 앱을 띄우는가
+
+FastAPI는 프레임워크지 서버가 아니다. 누군가 소켓을 열고 ASGI 앱을 호출해야 하는데, 그
+"누군가"를 고르는 자리다. 결론부터: **uvicorn 단독, 워커 하나, Docker가 감싼다.**
+
+## 층이 몇 개인가
+
+혼동은 대개 층을 헷갈려서 생긴다. 셋은 서로 다른 일을 한다.
+
+```mermaid
+flowchart TB
+    subgraph L3["프로세스 관리 — 죽으면 살린다"]
+        direction LR
+        docker["Docker restart"]
+        systemd["systemd"]
+        gunicorn_pm["gunicorn"]
+    end
+    subgraph L2["ASGI 서버 — 소켓을 열고 앱을 호출한다"]
+        direction LR
+        uvicorn["uvicorn"]
+        granian["granian"]
+        hypercorn["hypercorn"]
+    end
+    subgraph L1["앱 — 요청을 처리한다"]
+        fastapi["FastAPI"]
+    end
+    L3 --> L2 --> L1
+```
+
+`gunicorn -k uvicorn.workers.UvicornWorker`가 헷갈리는 이유는 gunicorn이 3층에,
+uvicorn이 2층에 동시에 있기 때문이다. gunicorn은 ASGI를 모른다. 워커 프로세스를 띄우고
+감시할 뿐이고, 실제 요청은 그 안의 uvicorn이 처리한다.
+
+## 셋의 차이
+
+| | uvicorn 단독 | gunicorn + UvicornWorker | granian |
+|---|---|---|---|
+| 구현 | Python (uvloop/httptools) | Python | **Rust** |
+| 역할 | ASGI 서버 | 프로세스 관리 + ASGI 서버 | ASGI/WSGI/RSGI 서버 |
+| 멀티 워커 | `--workers N` | `-w N` | `--workers N` |
+| graceful restart | 없음 | **있음** (`HUP`으로 무중단 교체) | 제한적 |
+| 메모리 | 워커당 기준선 | uvicorn + 마스터 프로세스 | 가장 작음 |
+| 의존성 | 이미 있음 | gunicorn 추가 | granian 추가 |
+
+granian 문서는 워커를 CPU 코어 수에 맞추거나 **컨테이너당 하나**를 권한다. 스레드 옵션은
+기본값을 그대로 쓰라고 못 박는다 — gunicorn·uvicorn의 숫자를 그대로 옮기지 말라는 경고가
+README에 따로 붙어 있다.
+
+## 왜 uvicorn 단독인가
+
+**3층이 이미 있다.** Docker의 `restart: unless-stopped`가 죽은 컨테이너를 살린다. 여기에
+gunicorn을 얹으면 관리자가 둘이 되고, 컨테이너가 살아 있는데 안의 워커만 죽은 상태를
+Docker가 못 본다. 헬스체크로 다시 메워야 하는데 그건 Docker가 이미 하던 일이다.
+
+**워커를 늘릴 이유가 없다.** t4g.micro는 1 GiB다. 이 앱은 워커당 200~300 MiB를 쓰고, 하는
+일은 LLM 응답을 기다리는 것이라 CPU가 아니라 이벤트 루프가 병목을 정한다. 초 단위로 걸리는
+LLM 호출 앞에서 서버의 요청 처리 오버헤드는 반올림하면 사라진다. 동시성은 이미
+`ANALYSIS_WORKERS`가 앱 안에서 조절한다.
+
+**granian의 이득이 우리 병목에 안 닿는다.** 벤치마크 차이는 요청당 수백 마이크로초 수준인데
+우리 응답은 초 단위다. 새 의존성과 새 실패 모드를 사는 값으로는 비싸다.
+
+## 언제 이 결정을 뒤집나
+
+| 신호 | 그때 무엇을 |
+|---|---|
+| CPU가 이벤트 루프에서 포화 (LLM 대기가 아니라) | 워커를 코어 수만큼. 먼저 인스턴스를 키운다 |
+| 무중단 배포가 필요해짐 | 컨테이너를 둘 띄우고 앞에 프록시. gunicorn이 아니라 |
+| 인스턴스가 여러 대가 됨 | 그때는 서버가 아니라 로드밸런서 문제다 |
+
+셋 다 지금은 아니다. 인스턴스 한 대에 내부 트래픽만 받는다.
+
+## Docker를 안 쓴다면
+
+물어볼 만한 질문이라 적어둔다. Docker 없이 EC2에서 직접 띄운다면 3층을 systemd가 맡는다.
+
+```ini
+# /etc/systemd/system/heymoa-ai.service
+[Service]
+User=ubuntu
+WorkingDirectory=/home/ubuntu/heymoa-agent
+ExecStart=/home/ubuntu/heymoa-agent/.venv/bin/uvicorn \
+    heymoa_ai.presentation.app:app --host 0.0.0.0 --port 8000
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target
+```
+
+`systemctl enable --now heymoa-ai`로 켜고 `journalctl -u heymoa-ai -f`로 본다. 2층은
+그대로 uvicorn이다. 바뀌는 건 3층뿐이다.
+
+그런데도 Docker를 쓰는 이유는 이렇다.
+
+| | Docker | systemd + venv |
+|---|---|---|
+| Python 버전 | 이미지가 고정 | 호스트에 3.12를 따로 깔아야 함 |
+| 의존성 격리 | 이미지 안 | venv. 호스트 apt와 섞일 여지 |
+| 롤백 | 이전 이미지로 | git checkout 후 재설치 |
+| 로컬과 운영의 동일성 | 같은 이미지 | 호스트마다 다름 |
+| 비용 | 빌드 시간·디스크 | 없음 |
+
+heymoa-server가 이미 Docker로 돌고 배포 방식이 같아지는 것까지 더하면 Docker가 낫다.
+`uv sync --frozen`이 lock 파일대로 설치하니 이미지가 재현 가능하다.
+
+## 지금 구성
+
+```
+Docker (restart: unless-stopped)
+  └ uvicorn --host 0.0.0.0 --port 8000   워커 1
+      └ FastAPI
+```
+
+`0.0.0.0`인 이유는 heymoa-server가 **다른 EC2**에서 붙기 때문이다. 인터넷 노출은
+`heymoa-ai-sg`가 막는다 — 8000 인바운드가 `heymoa-app-sg`에서만 열려 있다. 로컬 compose를
+따라 `127.0.0.1`로 묶으면 server가 영영 못 붙는다.
+
+`--proxy-headers`는 안 쓴다. 앞에 리버스 프록시가 없어서 `X-Forwarded-*`를 신뢰할 근거가
+없다. 프록시 없이 켜면 클라이언트가 헤더를 위조해 `scope["client"]`를 바꿀 수 있다.
