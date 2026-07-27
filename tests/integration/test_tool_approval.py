@@ -25,21 +25,55 @@ from heymoa_ai.presentation.app import create_app
 CHAT_ID = "0K9APPROVAL01"
 WORKSPACE_ID = "0WS0000000001"
 LINEAR_TOKEN = "linear-token-do-not-persist"  # noqa: S105 — 테스트용 더미입니다
+GITHUB_TOKEN = "github-token"  # noqa: S105 — 테스트용 더미입니다
 
 
 class _External:
     """Linear·GitHub 대역. **호출 횟수가 이 파일의 핵심 assert입니다.**"""
 
-    def __init__(self, status: int = 200) -> None:
+    def __init__(self, status: int = 200, null_data: bool = False) -> None:
         self.calls: list[str] = []
         self.auth: list[str] = []
+        self.bodies: list[dict[str, Any]] = []
         self.status = status
+        # GraphQL이 request-level 에러에서 `data` 키를 `null` 값으로 실어 보내는 경로입니다.
+        # `.get("data", {})`는 키가 있으면(값이 None이어도) 기본값을 안 씁니다 — 이걸 재현합니다.
+        self.null_data = null_data
 
     def __call__(self, request: httpx.Request) -> httpx.Response:
         self.calls.append(str(request.url))
         self.auth.append(request.headers.get("Authorization", ""))
         if self.status != 200:
             return httpx.Response(self.status, json={})
+        body: dict[str, Any] = json.loads(request.content or b"{}")
+        self.bodies.append(body)
+        if self.null_data:
+            return httpx.Response(
+                200, json={"errors": [{"message": "Argument Validation Error"}], "data": None}
+            )
+        query = str(body.get("query", ""))
+        # 검사어 "projects"와 "teams"는 지금 안 겹칩니다. 프로젝트 쿼리에는
+        # 단수 team만 있기 때문입니다. 하지만 검사어를 단수로 바꾸면 겹치니 주의합니다.
+        if "projects" in query:
+            return httpx.Response(
+                200,
+                json={
+                    "data": {
+                        "team": {
+                            "projects": {
+                                "nodes": [
+                                    {"id": "P1", "name": "HeyMoa MVP 개발", "state": "started"}
+                                ]
+                            }
+                        }
+                    }
+                },
+            )
+        if "teams" in query:
+            return httpx.Response(
+                200,
+                json={"data": {"teams": {"nodes": [{"id": "T1", "key": "APP", "name": "App"}]}}},
+            )
         return httpx.Response(
             200,
             json={"data": {"issueCreate": {"issue": {"identifier": "APP-1", "url": "http://x/1"}}}},
@@ -124,7 +158,7 @@ async def _run(app: Any, client_timeout: float, decision: str | None) -> list[di
                     "message": "이거 Linear 이슈로 만들어 주세요",
                     "scope": "workspace",
                     "workspaceId": WORKSPACE_ID,
-                    "toolCredentials": {"linear": LINEAR_TOKEN},
+                    "toolCredentials": {"linear": LINEAR_TOKEN, "github": GITHUB_TOKEN},
                 },
             ) as response:
                 assert response.status_code == 200
@@ -388,3 +422,225 @@ async def test_지난_턴의_승인_카드는_현재_대기를_못_푼다(approv
 
     assert second_ids and second_ids[0] != stale, "턴마다 approvalId가 달라야 합니다"
     assert external.calls == []
+
+
+def _listing_then_creating_model() -> ScriptedChatModel:
+    """조회 도구를 먼저 부르고, 그 결과의 id로 이슈를 만드는 대본입니다."""
+    return ScriptedChatModel(
+        replies=[
+            AIMessage(
+                content="", tool_calls=[ToolCall(name="linear_list_teams", args={}, id="l1")]
+            ),
+            AIMessage(
+                content="",
+                tool_calls=[
+                    ToolCall(
+                        name="linear_create_issue",
+                        args={"team_id": "T1", "title": "배포 스크립트 수정"},
+                        id="c1",
+                    )
+                ],
+            ),
+            AIMessage(content="APP-1 이슈를 만들었습니다"),
+        ],
+        prompts=[],
+    )
+
+
+async def test_팀_조회는_승인_없이_실행되고_생성으로_이어진다(approval_db: str) -> None:
+    """**팀 id를 사용자에게 되묻지 않는 경로입니다.**
+
+    조회 도구가 승인 게이트에 걸리면 여기서 멈추고, 결과가 프롬프트에 안 실리면
+    모델이 team_id를 지어냅니다.
+    """
+    external = _External()
+    app = _app(approval_db, _listing_then_creating_model(), external)
+
+    async with app.router.lifespan_context(app):
+        events = await _run(app, client_timeout=10, decision="APPROVED")
+
+    model: ScriptedChatModel = app.state.chat_model_override
+    assert "App" in "".join(str(m.content) for m in model.prompts[1]), (
+        "팀 목록이 프롬프트에 없습니다"
+    )
+    assert any(e["event"] == "tool_approval_request" for e in events), (
+        "생성은 여전히 승인 대상입니다"
+    )
+    assert events[-1]["event"] == "message_end"
+
+
+UUID_TEAM_ID = "d64901ac-1111-4a2b-8c3d-000000000099"
+"""실제 Linear team id의 형태(UUID)입니다. `_External`의 `T1`은 짧은 대역값이라 이
+UUID 가림 검사에는 안 맞아서 이 값을 따로 씁니다."""
+
+
+class _ExternalUuidTeam(_External):
+    """`_External`과 같은 흐름이지만 팀 id를 실제 Linear처럼 UUID 형태로 돌려줍니다."""
+
+    def __call__(self, request: httpx.Request) -> httpx.Response:
+        self.calls.append(str(request.url))
+        self.auth.append(request.headers.get("Authorization", ""))
+        body: dict[str, Any] = json.loads(request.content or b"{}")
+        self.bodies.append(body)
+        query = str(body.get("query", ""))
+        if "teams" in query:
+            return httpx.Response(
+                200,
+                json={
+                    "data": {
+                        "teams": {"nodes": [{"id": UUID_TEAM_ID, "key": "APP", "name": "App"}]}
+                    }
+                },
+            )
+        return httpx.Response(
+            200,
+            json={"data": {"issueCreate": {"issue": {"identifier": "APP-1", "url": "http://x/1"}}}},
+        )
+
+
+async def test_조회_결과의_UUID는_summary에_없고_모델에게는_간다(approval_db: str) -> None:
+    """codex 2회차 지적 — `linear_list_teams`가 돌려준 UUID가 SSE summary로 새면 안 됩니다.
+
+    모델은 다음 도구 호출(`linear_create_issue`의 `team_id`)에 UUID가 그대로 필요해서
+    `ToolMessage`(=모델 프롬프트)에는 남아야 하고, 사용자에게 나가는 `tool_call_result`
+    이벤트에서만 빠져야 합니다 — spec 성공 기준 "UUID를 사용자에게 노출하지 않는다".
+    """
+    app = _app(approval_db, _listing_then_creating_model(), _ExternalUuidTeam())
+
+    async with app.router.lifespan_context(app):
+        events = await _run(app, client_timeout=10, decision="APPROVED")
+
+    results = [e for e in events if e["event"] == "tool_call_result"]
+    assert results, "tool_call_result 이벤트가 없습니다"
+    for result in results:
+        assert UUID_TEAM_ID not in json.dumps(result), (
+            f"summary에 UUID가 그대로 나갔습니다: {result}"
+        )
+
+    model: ScriptedChatModel = app.state.chat_model_override
+    prompt_text = "".join(str(m.content) for m in model.prompts[1])
+    assert UUID_TEAM_ID in prompt_text, "모델이 받는 ToolMessage에서 UUID가 빠졌습니다"
+
+
+def _listing_projects_model() -> ScriptedChatModel:
+    return ScriptedChatModel(
+        replies=[
+            AIMessage(
+                content="",
+                tool_calls=[ToolCall(name="linear_list_projects", args={"team_id": "T1"}, id="p1")],
+            ),
+            AIMessage(content="HeyMoa MVP 개발 프로젝트가 있습니다"),
+        ],
+        prompts=[],
+    )
+
+
+async def test_프로젝트_조회는_승인_없이_실행된다(approval_db: str) -> None:
+    """프로젝트도 팀과 같은 규칙입니다 — 하나면 자동, 여럿이면 이름으로 묻습니다."""
+    external = _External()
+    app = _app(approval_db, _listing_projects_model(), external)
+
+    async with app.router.lifespan_context(app):
+        events = await _run(app, client_timeout=10, decision=None)
+
+    model: ScriptedChatModel = app.state.chat_model_override
+    assert "HeyMoa MVP 개발" in "".join(str(m.content) for m in model.prompts[1])
+    assert not any(e["event"] == "tool_approval_request" for e in events), (
+        "조회는 승인 대상이 아닙니다"
+    )
+    assert events[-1]["event"] == "message_end"
+
+
+async def test_프로젝트_조회의_data가_null이어도_스트림을_안_끊는다(approval_db: str) -> None:
+    """**GraphQL이 request-level 에러에서 `data`를 `null`로 실어 보내는 경로입니다.**
+
+    `body.get("data", {})`는 키가 있으면 값이 `None`이어도 기본값을 안 써서 `.get("team")`이
+    `AttributeError`를 냅니다. `_post`의 try/except 밖(응답을 이미 파싱한 뒤)이라 안 잡히고
+    `ToolNode`가 다시 던져서 턴이 죽습니다. `team_id`에 잘못된 값(예: UUID 대신 팀 키)이
+    들어가면 Linear가 실제로 이 형태로 답합니다.
+
+    **스트림이 안 끊기는 것만으로는 부족합니다.** `errors`를 무시하고 `data`를 빈 딕셔너리로
+    치환하면 스트림은 안 끊기지만 모델은 "그 팀에는 프로젝트가 없습니다"라는 **거짓 응답**을
+    받습니다 — 이슈 생성 흐름에서 프로젝트가 조용히 생략됩니다. 모델에게 실제로 간 도구
+    결과가 빈 목록이 아니라 오류 문구인지 확인합니다.
+    """
+    external = _External(null_data=True)
+    app = _app(approval_db, _listing_projects_model(), external)
+
+    async with app.router.lifespan_context(app):
+        events = await _run(app, client_timeout=10, decision=None)
+
+    assert events[-1]["event"] == "message_end"
+    assert not any(e["event"] == "error" for e in events)
+
+    model: ScriptedChatModel = app.state.chat_model_override
+    tool_output = "".join(str(m.content) for m in model.prompts[1])
+    assert "프로젝트가 없습니다" not in tool_output, "GraphQL 오류가 빈 목록으로 둔갑했습니다"
+    assert "Argument Validation Error" in tool_output, "Linear가 준 오류 내용이 빠졌습니다"
+
+
+def _creating_with_project_model() -> ScriptedChatModel:
+    return ScriptedChatModel(
+        replies=[
+            AIMessage(
+                content="",
+                tool_calls=[
+                    ToolCall(
+                        name="linear_create_issue",
+                        args={"team_id": "T1", "project_id": "P1", "title": "배포 스크립트 수정"},
+                        id="c1",
+                    )
+                ],
+            ),
+            AIMessage(content="APP-1 이슈를 만들었습니다"),
+        ],
+        prompts=[],
+    )
+
+
+async def test_프로젝트를_지정하면_생성_요청에_실린다(approval_db: str) -> None:
+    """`projectId`를 안 실으면 이슈가 팀 백로그에 프로젝트 없이 떨어집니다."""
+    external = _External()
+    app = _app(approval_db, _creating_with_project_model(), external)
+
+    async with app.router.lifespan_context(app):
+        await _run(app, client_timeout=10, decision="APPROVED")
+
+    created = next(b for b in external.bodies if "issueCreate" in str(b.get("query", "")))
+    assert created["variables"]["projectId"] == "P1"
+    assert created["variables"]["teamId"] == "T1"
+
+
+async def test_프로젝트를_안_지정하면_null이_나간다(approval_db: str) -> None:
+    """프로젝트 없이 만드는 것은 정상 경로입니다. 빈 문자열이 아니라 null이어야 합니다."""
+    external = _External()
+    app = _app(approval_db, _creating_model(), external)
+
+    async with app.router.lifespan_context(app):
+        await _run(app, client_timeout=10, decision="APPROVED")
+
+    created = next(b for b in external.bodies if "issueCreate" in str(b.get("query", "")))
+    assert created["variables"]["projectId"] is None
+
+
+async def test_생성_실패가_조회_실패로_보이지_않는다(approval_db: str) -> None:
+    """codex 5회차 지적 — `_linear_data`는 조회 도구 셋과 `linear_create_issue`가 함께 씁니다.
+
+    승인 뒤 팀·프로젝트가 삭제되는 등으로 `issueCreate`가 `errors`를 돌려주면, 문구가
+    "조회"로 고정돼 있으면 사용자가 이슈가 안 만들어진 것을 조회 장애로 오인합니다.
+    """
+    external = _External(null_data=True)
+    app = _app(approval_db, _creating_model(), external)
+
+    async with app.router.lifespan_context(app):
+        events = await _run(app, client_timeout=10, decision="APPROVED")
+
+    result = next(e for e in events if e["event"] == "tool_call_result")
+    assert result["status"] == "error"
+    assert events[-1]["event"] == "message_end"
+    assert not any(e["event"] == "error" for e in events)
+
+    model: ScriptedChatModel = app.state.chat_model_override
+    tool_output = "".join(str(m.content) for m in model.prompts[1])
+    assert "요청에 실패했습니다" in tool_output
+    assert "조회에 실패했습니다" not in tool_output

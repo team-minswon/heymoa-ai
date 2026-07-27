@@ -18,6 +18,8 @@ from heymoa_ai.infrastructure.chat.tools.types import ChatDeps
 __all__ = [
     "build_github_create_issue",
     "build_linear_create_issue",
+    "build_linear_list_projects",
+    "build_linear_list_teams",
     "build_linear_search_issues",
     "strip_error_mark",
     "tool_error",
@@ -46,6 +48,18 @@ def strip_error_mark(text: str) -> tuple[bool, str]:
 LINEAR_API = "https://api.linear.app/graphql"
 GITHUB_API = "https://api.github.com"
 
+TEAMS_QUERY = """
+query Teams {
+  teams(first: 50) { nodes { id key name } }
+}
+"""
+
+PROJECTS_QUERY = """
+query Projects($teamId: String!) {
+  team(id: $teamId) { projects(first: 50) { nodes { id name state } } }
+}
+"""
+
 SEARCH_QUERY = """
 query Search($term: String!) {
   issueSearch(filter: {title: {containsIgnoreCase: $term}}, first: 10) {
@@ -55,8 +69,8 @@ query Search($term: String!) {
 """
 
 CREATE_MUTATION = """
-mutation Create($teamId: String!, $title: String!, $description: String) {
-  issueCreate(input: {teamId: $teamId, title: $title, description: $description}) {
+mutation Create($teamId: String!, $projectId: String, $title: String!, $description: String) {
+  issueCreate(input: {teamId: $teamId, projectId: $projectId, title: $title, description: $description}) {
     issue { identifier url }
   }
 }
@@ -91,6 +105,80 @@ async def _post(
     return body
 
 
+def _linear_data(body: dict[str, Any]) -> str | dict[str, Any]:
+    """GraphQL 응답에서 `errors`를 먼저 보고, 있으면 `tool_error`로 돌려줍니다.
+
+    Linear는 request-level 실패를 `{"errors": [...], "data": null}`로 돌려줍니다.
+    `data`를 빈 딕셔너리로 치환하면 "팀이 없습니다" 같은 **거짓 빈 결과**가 나가서,
+    `linear_list_teams`는 이슈 생성 흐름을 막고 `linear_list_projects`는 모델이
+    프로젝트를 생략하게 만듭니다. `errors`가 있으면 그 내용을 담아 실패로 돌려줍니다.
+
+    **이 헬퍼는 조회 도구 셋과 `linear_create_issue`가 함께 씁니다.** 그래서 문구를
+    "조회"로 고정하면 안 됩니다 — 승인 사이에 프로젝트가 삭제되는 등으로 `issueCreate`가
+    `errors`를 돌려주면, 실제로는 생성이 실패한 것인데 사용자에게는 조회 실패로 보입니다.
+    """
+    errors = body.get("errors")
+    if errors:
+        detail = "; ".join(str(e.get("message", e)) for e in errors if isinstance(e, dict))
+        return tool_error(f"Linear 요청에 실패했습니다: {detail or '알 수 없는 오류'}"[:200])
+    return body.get("data") or {}
+
+
+def build_linear_list_teams(deps: ChatDeps) -> BaseTool:
+    @tool("linear_list_teams")
+    async def linear_list_teams(runtime: ToolRuntime[ChatContext]) -> str:
+        """Linear 팀 목록을 돌려줍니다.
+
+        이슈를 만들기 전에 이 도구로 `team_id`를 고릅니다. 팀이 하나면 그것을 쓰고,
+        여럿이면 사용자에게 **이름으로** 물어봅니다. id는 사용자에게 보여주지 않습니다.
+        """
+        body = await _post(
+            deps,
+            LINEAR_API,
+            {"Authorization": _token(runtime, "linear")},
+            {"query": TEAMS_QUERY},
+        )
+        if isinstance(body, str):
+            return body
+        data = _linear_data(body)
+        if isinstance(data, str):
+            return data
+        nodes = data.get("teams", {}).get("nodes", [])
+        if not nodes:
+            return "연동된 Linear 워크스페이스에 팀이 없습니다."
+        return "\n".join(f"- {n['name']} ({n['key']}) · id: {n['id']}" for n in nodes)
+
+    return linear_list_teams
+
+
+def build_linear_list_projects(deps: ChatDeps) -> BaseTool:
+    @tool("linear_list_projects")
+    async def linear_list_projects(team_id: str, runtime: ToolRuntime[ChatContext]) -> str:
+        """팀 하나의 Linear 프로젝트 목록을 돌려줍니다.
+
+        `team_id`는 `linear_list_teams` 결과에서 고릅니다. 프로젝트가 하나면 그것을 쓰고,
+        여럿이면 사용자에게 **이름으로** 물어봅니다. id는 사용자에게 보여주지 않습니다.
+        """
+        body = await _post(
+            deps,
+            LINEAR_API,
+            {"Authorization": _token(runtime, "linear")},
+            {"query": PROJECTS_QUERY, "variables": {"teamId": team_id}},
+        )
+        if isinstance(body, str):
+            return body
+        data = _linear_data(body)
+        if isinstance(data, str):
+            return data
+        team = data.get("team") or {}
+        nodes = team.get("projects", {}).get("nodes", [])
+        if not nodes:
+            return "그 팀에는 프로젝트가 없습니다. 프로젝트 없이 이슈를 만들 수 있습니다."
+        return "\n".join(f"- {n['name']} ({n['state']}) · id: {n['id']}" for n in nodes)
+
+    return linear_list_projects
+
+
 def build_linear_search_issues(deps: ChatDeps) -> BaseTool:
     @tool("linear_search_issues")
     async def linear_search_issues(term: str, runtime: ToolRuntime[ChatContext]) -> str:
@@ -103,7 +191,10 @@ def build_linear_search_issues(deps: ChatDeps) -> BaseTool:
         )
         if isinstance(body, str):
             return body
-        nodes = body.get("data", {}).get("issueSearch", {}).get("nodes", [])
+        data = _linear_data(body)
+        if isinstance(data, str):
+            return data
+        nodes = data.get("issueSearch", {}).get("nodes", [])
         if not nodes:
             return "그 제목으로 찾은 이슈가 없습니다."
         return "\n".join(
@@ -116,21 +207,39 @@ def build_linear_search_issues(deps: ChatDeps) -> BaseTool:
 def build_linear_create_issue(deps: ChatDeps) -> BaseTool:
     @tool("linear_create_issue")
     async def linear_create_issue(
-        team_id: str, title: str, runtime: ToolRuntime[ChatContext], description: str = ""
+        team_id: str,
+        title: str,
+        runtime: ToolRuntime[ChatContext],
+        description: str = "",
+        project_id: str = "",
     ) -> str:
-        """Linear 이슈를 만듭니다. **승인이 필요한 도구입니다.**"""
+        """Linear 이슈를 만듭니다. **승인이 필요한 도구입니다.**
+
+        `team_id`는 `linear_list_teams`, `project_id`는 `linear_list_projects` 결과에서
+        고릅니다. 프로젝트가 하나면 그것을 붙이고, 여럿이면 사용자에게 이름으로 물어봅니다.
+        프로젝트 없이 만들어도 됩니다 — 그때는 `project_id`를 비웁니다.
+        """
         body = await _post(
             deps,
             LINEAR_API,
             {"Authorization": _token(runtime, "linear")},
             {
                 "query": CREATE_MUTATION,
-                "variables": {"teamId": team_id, "title": title, "description": description},
+                "variables": {
+                    "teamId": team_id,
+                    # 빈 문자열을 그대로 보내면 Linear가 없는 프로젝트로 읽고 거절합니다.
+                    "projectId": project_id or None,
+                    "title": title,
+                    "description": description,
+                },
             },
         )
         if isinstance(body, str):
             return body
-        issue = body.get("data", {}).get("issueCreate", {}).get("issue")
+        data = _linear_data(body)
+        if isinstance(data, str):
+            return data
+        issue = data.get("issueCreate", {}).get("issue")
         if not issue:
             return tool_error("이슈를 만들지 못했습니다.")
         return f"{issue['identifier']} 이슈를 만들었습니다: {issue['url']}"
