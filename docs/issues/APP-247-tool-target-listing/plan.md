@@ -3,10 +3,10 @@
 > **에이전트 작업자에게:** 이 계획은 `superpowers:subagent-driven-development`(권장) 또는
 > `superpowers:executing-plans`로 task 단위로 실행한다. 단계는 체크박스(`- [ ]`)로 추적한다.
 
-**목표:** 챗봇이 Linear 팀·프로젝트와 GitHub 레포를 스스로 조회해서, 사용자에게 UUID나
-`owner/name`을 되묻지 않고 이슈를 만든다.
+**목표:** 챗봇이 Linear 팀·프로젝트를 스스로 조회해서, 사용자에게 UUID를 되묻지 않고
+이슈를 만든다.
 
-**접근:** `external.py`에 조회 도구 3개를 더하고 `registry.py`의 `TOOLS`에 등록한다.
+**접근:** `external.py`에 조회 도구 2개를 더하고 `registry.py`의 `TOOLS`에 등록한다.
 순서는 코드가 강제하지 않고 docstring이 유도한다. 배선은 기존 `tools_for()`·`WRITE_TOOLS`가
 `TOOLS`에서 파생하므로 새로 할 것이 없다.
 
@@ -739,7 +739,7 @@ git commit -m "feat: GitHub 레포 목록 조회 도구와 GET 헬퍼 추가"
 **Files:** 없음. 코드는 안 고치고 검증만 한다. 결과는 Linear 이슈 댓글에 남긴다
 
 **Interfaces:**
-- Consumes: Task 1~4의 도구 4개
+- Consumes: Task 1~3의 도구 3개
 - Produces: 없음 (검증만)
 
 - [ ] **Step 1: 네 검사를 전부 돌린다**
@@ -787,7 +787,7 @@ gh pr create --base dev --title "[APP-247] 외부 도구 대상 조회"
 PR 본문은 `.github/pull_request_template.md` 구조를 따른다. 담을 것:
 
 - `Closes APP-247`
-- 도구 4개 변경(조회 3 + 생성 1)과 각각이 무엇을 없앴는지
+- 도구 3개 변경(조회 2 + 생성 1)과 각각이 무엇을 없앴는지
 - Step 3 수동 확인의 실제 결과 — 무엇을 확인했고 무엇을 못 봤는지 구분해서
 - 범위 밖으로 남긴 것: 라벨·담당자 등 부가 필드, 연동 시 기본 대상 저장, GitHub App 전환
 
