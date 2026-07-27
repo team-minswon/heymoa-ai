@@ -58,7 +58,12 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     embedder = app.state.embedder_override or OpenAIEmbedder(embeddings, store)
     # 모델 override는 분석과 채팅이 같이 씁니다. `analyzer_override`와 다릅니다 —
     # 이건 그래프 배선을 그대로 두고 LLM만 갈아끼웁니다.
+    #
+    # **추론 강도만 갈라 둡니다** (APP-236). 분석은 배치라 품질이 우선이고, 채팅은 사람이
+    # 화면 앞에서 기다립니다. override가 있으면 둘 다 그것을 씁니다 — 테스트가 갈아끼우는
+    # 자리라 거기서까지 나누면 무엇을 재는지 흐려집니다.
     model = app.state.chat_model_override or build_chat_model(settings)
+    chat_model = app.state.chat_model_override or build_chat_model(settings, for_chat=True)
     analyzer = app.state.analyzer_override or LangGraphAnalyzer(
         model, callbacks, embedder, settings
     )
@@ -88,7 +93,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     approvals = InProcessApprovalRegistry(settings.approval_timeout_seconds)
     app.state.approvals = approvals
     app.state.send_chat_message = build_send_chat_message(
-        settings, model, server_client, saver, callbacks, deps, approvals
+        settings, chat_model, server_client, saver, callbacks, deps, approvals
     )
     # ponytail: 기동 시 DB가 죽어 있으면 테이블을 못 만들고, 살아난 뒤에도 다시 안 만듭니다.
     # 그때는 재기동이 필요합니다 — 배포 스텝으로 옮기면 같이 해결됩니다.
