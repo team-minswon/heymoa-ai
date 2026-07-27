@@ -69,8 +69,8 @@ query Search($term: String!) {
 """
 
 CREATE_MUTATION = """
-mutation Create($teamId: String!, $title: String!, $description: String) {
-  issueCreate(input: {teamId: $teamId, title: $title, description: $description}) {
+mutation Create($teamId: String!, $projectId: String, $title: String!, $description: String) {
+  issueCreate(input: {teamId: $teamId, projectId: $projectId, title: $title, description: $description}) {
     issue { identifier url }
   }
 }
@@ -179,16 +179,31 @@ def build_linear_search_issues(deps: ChatDeps) -> BaseTool:
 def build_linear_create_issue(deps: ChatDeps) -> BaseTool:
     @tool("linear_create_issue")
     async def linear_create_issue(
-        team_id: str, title: str, runtime: ToolRuntime[ChatContext], description: str = ""
+        team_id: str,
+        title: str,
+        runtime: ToolRuntime[ChatContext],
+        description: str = "",
+        project_id: str = "",
     ) -> str:
-        """Linear 이슈를 만듭니다. **승인이 필요한 도구입니다.**"""
+        """Linear 이슈를 만듭니다. **승인이 필요한 도구입니다.**
+
+        `team_id`는 `linear_list_teams`, `project_id`는 `linear_list_projects` 결과에서
+        고릅니다. 프로젝트가 하나면 그것을 붙이고, 여럿이면 사용자에게 이름으로 물어봅니다.
+        프로젝트 없이 만들어도 됩니다 — 그때는 `project_id`를 비웁니다.
+        """
         body = await _post(
             deps,
             LINEAR_API,
             {"Authorization": _token(runtime, "linear")},
             {
                 "query": CREATE_MUTATION,
-                "variables": {"teamId": team_id, "title": title, "description": description},
+                "variables": {
+                    "teamId": team_id,
+                    # 빈 문자열을 그대로 보내면 Linear가 없는 프로젝트로 읽고 거절합니다.
+                    "projectId": project_id or None,
+                    "title": title,
+                    "description": description,
+                },
             },
         )
         if isinstance(body, str):

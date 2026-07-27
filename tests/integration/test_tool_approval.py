@@ -478,3 +478,47 @@ async def test_프로젝트_조회는_승인_없이_실행된다(approval_db: st
     assert "HeyMoa MVP 개발" in "".join(str(m.content) for m in model.prompts[1])
     assert not any(e["event"] == "tool_approval_request" for e in events), "조회는 승인 대상이 아닙니다"
     assert events[-1]["event"] == "message_end"
+
+
+def _creating_with_project_model() -> ScriptedChatModel:
+    return ScriptedChatModel(
+        replies=[
+            AIMessage(
+                content="",
+                tool_calls=[
+                    ToolCall(
+                        name="linear_create_issue",
+                        args={"team_id": "T1", "project_id": "P1", "title": "배포 스크립트 수정"},
+                        id="c1",
+                    )
+                ],
+            ),
+            AIMessage(content="APP-1 이슈를 만들었습니다"),
+        ],
+        prompts=[],
+    )
+
+
+async def test_프로젝트를_지정하면_생성_요청에_실린다(approval_db: str) -> None:
+    """`projectId`를 안 실으면 이슈가 팀 백로그에 프로젝트 없이 떨어집니다."""
+    external = _External()
+    app = _app(approval_db, _creating_with_project_model(), external)
+
+    async with app.router.lifespan_context(app):
+        await _run(app, client_timeout=10, decision="APPROVED")
+
+    created = next(b for b in external.bodies if "issueCreate" in str(b.get("query", "")))
+    assert created["variables"]["projectId"] == "P1"
+    assert created["variables"]["teamId"] == "T1"
+
+
+async def test_프로젝트를_안_지정하면_null이_나간다(approval_db: str) -> None:
+    """프로젝트 없이 만드는 것은 정상 경로입니다. 빈 문자열이 아니라 null이어야 합니다."""
+    external = _External()
+    app = _app(approval_db, _creating_model(), external)
+
+    async with app.router.lifespan_context(app):
+        await _run(app, client_timeout=10, decision="APPROVED")
+
+    created = next(b for b in external.bodies if "issueCreate" in str(b.get("query", "")))
+    assert created["variables"]["projectId"] is None
