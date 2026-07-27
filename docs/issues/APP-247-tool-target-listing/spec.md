@@ -1,4 +1,4 @@
-# APP-247 대상 조회 도구 — 팀·프로젝트·레포를 사용자에게 묻지 않기
+# APP-247 대상 조회 도구 — 팀·프로젝트를 사용자에게 묻지 않기
 
 ## 무엇이 막혀 있나
 
@@ -11,42 +11,27 @@
 전부 실행형이고 `linear.search_issues`는 이슈 제목 검색이라 대상 정보를 주지 않는다.
 Linear GraphQL의 `issueCreate`는 `teamId`(UUID)를 필수로 요구하고, 사용자는 그 값을 모른다.
 
-GitHub은 증상이 약할 뿐 원인이 같다. `owner/name`은 사람이 아는 문자열이라 답할 수는 있지만
-매번 타이핑해야 한다.
+GitHub도 증상이 약할 뿐 원인이 같다. `owner/name`은 사람이 아는 문자열이라 답할 수는 있지만
+매번 타이핑해야 한다. 다만 이 PR은 GitHub 레포 조회를 다루지 않는다 — 이유는 아래
+"일부러 안 하는 것" 참조.
 
 프로젝트는 세 번째 얼굴이다. `issueCreate`에 `projectId`를 안 실어서 생성된 이슈가 팀
 백로그에 프로젝트 없이 떨어진다. optional이라 에러는 안 나고 조용히 빈다.
 
 권한은 이미 있다 — Linear `read,write,issues:create`, GitHub `repo`. **부를 코드만 없다.**
 
-## 조회 도구 3개
+## 조회 도구 2개
 
 전부 `kind="read"`다. 승인 게이트에 안 걸리고 자동 실행되며, `credential` 필터가 미연동
 provider에서 알아서 숨긴다. 반환은 사람이 읽는 문자열로 기존 도구와 같다.
 
-결과는 `ToolMessage`로 checkpoint에 영속화되므로 **개수 상한을 둔다.** `notes_read`가
-`MAX_TRANSCRIPT_CHARS`로 막는 것과 같은 이유다.
+결과는 `ToolMessage`로 checkpoint에 영속화되므로 개수를 GraphQL 쪽(`first: 50`)에서
+상한을 둔다.
 
 | 도구 | 인자 | 호출 |
 |---|---|---|
 | `linear.list_teams` | 없음 | `{ teams { nodes { id key name } } }` |
 | `linear.list_projects` | `team_id` | `{ team(id:) { projects { nodes { id name state } } } }` |
-| `github.list_repos` | `query`(선택) | `GET /user/repos?sort=updated&per_page=100` |
-
-### GitHub은 왜 검색인가
-
-`repo` scope라 `/user/repos`가 개인 레포까지 전부 준다. Linear 팀·프로젝트는 개수가 적어
-전체 목록이 맞지만 레포는 수가 많고, 사용자는 대개 이름을 안다. `query`가 있으면 이름으로
-거르고 없으면 최근 수정 순 상위 20개를 준다. 검색 결과도 20개에서 자른다.
-
-**100개 fetch가 상한이다.** 그보다 뒤에 있는 레포는 검색어로도 안 잡힌다. 되돌리는 조건:
-레포가 많은 조직에서 못 찾는다는 제보가 오면 GitHub search API로 올린다.
-
-### `_get` 헬퍼가 새로 필요하다
-
-`external.py`에는 `_post`밖에 없다. Linear는 GraphQL이라 전부 POST고 GitHub 이슈 생성도
-POST여서 GET을 쓸 일이 없었다. `github.list_repos`는 GET이라 헬퍼를 하나 더 만든다 —
-예외 처리와 401·403 규약은 `_post`와 같다.
 
 ## 프로젝트는 팀과 같은 규칙
 
@@ -77,7 +62,7 @@ profile instruction은 APP-130에서 Langfuse로 이관돼 저장소 밖에 있�
 
 ## 배선할 것이 없다
 
-`registry.py`의 `TOOLS`에 `ToolSpec` 세 줄이 전부다. `WRITE_TOOLS`·`CONTRACT_NAMES`는
+`registry.py`의 `TOOLS`에 `ToolSpec` 두 줄이 전부다. `WRITE_TOOLS`·`CONTRACT_NAMES`는
 `TOOLS`에서 파생되고, 점→밑줄 변환은 `ToolSpec.model_name`이, 미연동 필터는 `tools_for()`가
 이미 한다.
 
@@ -98,14 +83,21 @@ profile instruction은 APP-130에서 Langfuse로 이관돼 저장소 밖에 있�
 외부 도구를 이미 그렇게 검증하고 있고, 도구가 `runtime`을 그래프에서 주입받아야 실행되기
 때문이다. 가짜 모델이 `list_teams` → `create_issue(team_id=조회한 값, project_id=…)` 순으로
 부르고, 쓰기 도구라 **승인 interrupt가 여전히 걸리는지**까지 본다. 조회 도구가 승인 없이
-지나가는 것, 검색어가 레포 목록을 좁히는 것, `_get`의 401이 스트림을 안 끊는 것도 같은
-파일에서 확인한다.
+지나가는 것도 같은 파일에서 확인한다.
 
 **수동** — 실제 Linear 연동으로 한 번 끝까지 돌려보고 결과를 이슈 댓글에 남긴다. 이 설계의
 가정("모델이 순서를 밟는다")은 진짜 모델로만 검증된다.
 
 ## 일부러 안 하는 것
 
+- **GitHub 레포 조회(`github.list_repos`).** codex 리뷰 3·4회차에서 연속으로 P1이 났다.
+  빈 조회는 연동자(워크스페이스 ADMIN) 개인의 레포 이름을 공유 대화 checkpoint에 남기고,
+  검색어를 실어도 마찬가지다 — 검색어를 짓는 건 사용자가 아니라 모델이라 "사용자가
+  지목했다"는 근거가 안 선다. `affiliation` 필터로도 못 가린다: 개인 계정으로 만들고
+  팀원에게 권한만 준 레포가 실제로는 팀 레포인 경우가 있는데, GitHub에 "이 워크스페이스의
+  레포"라는 개념이 없어서 조직 소속 여부로 못 가른다. 제대로 된 답은 연동할 때 레포를
+  고르게 하고 저장하는 것이고, 그건 아래 "연동 시 기본 대상 저장"과 같은 이슈다. 되돌리는
+  조건: 그 이슈에서 대상 저장이 들어오면, 저장된 레포 안에서만 고르는 조회로 다시 본다
 - **eval 케이스.** 모델이 실제로 조회를 먼저 하는지는 `tests/eval/`이 볼 자리다. 넣으면
   "도구가 없다"는 명확한 문제를 고치는 작업에 모델 품질 검증이 얹혀 범위가 흐려진다.
   되돌리는 조건: 수동 확인에서 순서를 못 밟으면 그때 케이스를 넣는다
@@ -120,7 +112,6 @@ profile instruction은 APP-130에서 Langfuse로 이관돼 저장소 밖에 있�
 - [ ] team ID 없이 "이슈 만들어줘" → 승인 카드 → 생성까지 완주
 - [ ] 대상이 하나면 안 묻고, 여럿이면 이름으로 묻는다. UUID를 사용자에게 노출하지 않는다
 - [ ] 생성된 Linear 이슈가 지정한 프로젝트에 붙는다
-- [ ] GitHub도 레포명을 되묻지 않고 목록에서 고른다
 - [ ] 미연동 provider의 도구는 모델에게 안 보인다
 - [ ] 401·403은 예외를 올리지 않고 `tool_error`로 돌려준다
 - [ ] `ruff` · `mypy` · `lint-imports` · `pytest` 네 검사 통과

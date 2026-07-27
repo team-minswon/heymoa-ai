@@ -513,6 +513,11 @@ git commit -m "feat: Linear 이슈 생성에 프로젝트 지정 추가"
 
 ### Task 4: `_get` 헬퍼와 `github_list_repos`
 
+> **이 부분은 리뷰 결과 제거됨.** codex 리뷰 3·4회차 P1 — 빈 조회도, 검색어를 실은 조회도
+> 연동자 개인 레포를 공유 checkpoint에 남긴다. `affiliation` 필터로 못 가리는 이유와
+> 되돌리는 조건은 [`spec.md`의 "일부러 안 하는 것"](spec.md#일부러-안-하는-것) 참조.
+> 아래 스텝은 기록으로만 남기고 실행하지 않았다.
+
 **Files:**
 - Modify: `src/heymoa_ai/infrastructure/chat/tools/external.py`
 - Modify: `src/heymoa_ai/infrastructure/chat/tools/registry.py`

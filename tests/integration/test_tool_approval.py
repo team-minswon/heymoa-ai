@@ -35,7 +35,6 @@ class _External:
         self.calls: list[str] = []
         self.auth: list[str] = []
         self.bodies: list[dict[str, Any]] = []
-        self.params: list[dict[str, str]] = []
         self.status = status
         # GraphQL이 request-level 에러에서 `data` 키를 `null` 값으로 실어 보내는 경로입니다.
         # `.get("data", {})`는 키가 있으면(값이 None이어도) 기본값을 안 씁니다 — 이걸 재현합니다.
@@ -46,20 +45,6 @@ class _External:
         self.auth.append(request.headers.get("Authorization", ""))
         if self.status != 200:
             return httpx.Response(self.status, json={})
-        if request.method == "GET":
-            self.params.append(dict(request.url.params))
-            # 실제 GitHub `/user/repos`가 `affiliation=organization_member`일 때 개인 레포를
-            # 빼고 돌려주는 동작을 흉내냅니다 — 안 그러면 이 대역은 도구가 파라미터를 실제로
-            # 실었는지와 무관하게 항상 같은 목록을 돌려줘서, 실어야 할 때 안 실어도 테스트가
-            # 안 빨개집니다.
-            repos = [
-                {"full_name": "team-minswon/heymoa-ai"},
-                {"full_name": "team-minswon/heymoa-server"},
-                {"full_name": "wldnjs8022/private-memo"},
-            ]
-            if request.url.params.get("affiliation") == "organization_member":
-                repos = [r for r in repos if not r["full_name"].startswith("wldnjs8022/")]
-            return httpx.Response(200, json=repos)
         body: dict[str, Any] = json.loads(request.content or b"{}")
         self.bodies.append(body)
         if self.null_data:
@@ -636,71 +621,3 @@ async def test_프로젝트를_안_지정하면_null이_나간다(approval_db: s
 
     created = next(b for b in external.bodies if "issueCreate" in str(b.get("query", "")))
     assert created["variables"]["projectId"] is None
-
-
-def _listing_repos_model(query: str) -> ScriptedChatModel:
-    return ScriptedChatModel(
-        replies=[
-            AIMessage(
-                content="",
-                tool_calls=[ToolCall(name="github_list_repos", args={"query": query}, id="g1")],
-            ),
-            AIMessage(content="레포를 확인했습니다"),
-        ],
-        prompts=[],
-    )
-
-
-async def test_레포_검색어가_목록을_좁힌다(approval_db: str) -> None:
-    """`repo` scope라 개인 레포까지 다 나옵니다. 검색어가 그것을 걸러야 합니다.
-
-    검색어가 있을 때는 사용자가 이름을 직접 지목한 것이라, `affiliation` 없이 접근
-    가능한 전체에서 이름으로 찾습니다.
-    """
-    external = _External()
-    app = _app(approval_db, _listing_repos_model("heymoa-server"), external)
-
-    async with app.router.lifespan_context(app):
-        await _run(app, client_timeout=10, decision=None)
-
-    model: ScriptedChatModel = app.state.chat_model_override
-    tool_output = "".join(str(m.content) for m in model.prompts[1])
-    assert "team-minswon/heymoa-server" in tool_output
-    assert "private-memo" not in tool_output, "검색어가 목록을 안 좁혔습니다"
-    assert "affiliation" not in external.params[-1], "검색어가 있는데 affiliation을 실었습니다"
-
-
-async def test_검색어가_없으면_조직_레포만_돌려준다(approval_db: str) -> None:
-    """codex 3회차 지적 — 빈 조회가 연결한 사람의 개인 레포까지 공유 대화 checkpoint에 남겼습니다.
-
-    연동 토큰은 연결한 사람 개인 것이라, 빈 조회는 `affiliation=organization_member`로
-    좁혀서 조직 레포만 돌려줘야 합니다. 이름을 몰라 개인 레포를 찾으려면 `query`로 직접
-    지목해야 합니다(위 테스트).
-    """
-    external = _External()
-    app = _app(approval_db, _listing_repos_model(""), external)
-
-    async with app.router.lifespan_context(app):
-        await _run(app, client_timeout=10, decision=None)
-
-    model: ScriptedChatModel = app.state.chat_model_override
-    tool_output = "".join(str(m.content) for m in model.prompts[1])
-    assert "team-minswon/heymoa-ai" in tool_output
-    assert "private-memo" not in tool_output, "빈 조회에 개인 레포가 남았습니다"
-    assert external.params[-1].get("affiliation") == "organization_member", (
-        "빈 조회인데 affiliation을 안 실었습니다"
-    )
-
-
-async def test_레포_조회_401도_스트림을_안_끊는다(approval_db: str) -> None:
-    """`_get`이 `_post`와 같은 401 규약을 지켜야 합니다. 예외를 올리면 턴이 죽습니다."""
-    external = _External(status=401)
-    app = _app(approval_db, _listing_repos_model(""), external)
-
-    async with app.router.lifespan_context(app):
-        events = await _run(app, client_timeout=10, decision=None)
-
-    model: ScriptedChatModel = app.state.chat_model_override
-    assert "다시 연결해 주세요" in "".join(str(m.content) for m in model.prompts[1])
-    assert events[-1]["event"] == "message_end"
-    assert not any(e["event"] == "error" for e in events)

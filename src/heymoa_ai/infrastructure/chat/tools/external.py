@@ -17,7 +17,6 @@ from heymoa_ai.infrastructure.chat.tools.types import ChatDeps
 
 __all__ = [
     "build_github_create_issue",
-    "build_github_list_repos",
     "build_linear_create_issue",
     "build_linear_list_projects",
     "build_linear_list_teams",
@@ -101,26 +100,6 @@ async def _post(
             return tool_error("연동이 만료됐습니다. 워크스페이스 설정에서 다시 연결해 주세요.")
         response.raise_for_status()
         body: dict[str, Any] = response.json()
-    except Exception as exc:
-        return tool_error(f"외부 도구 호출에 실패했습니다: {type(exc).__name__}")
-    return body
-
-
-async def _get(
-    deps: ChatDeps, url: str, headers: dict[str, str], params: dict[str, str]
-) -> str | list[dict[str, Any]]:
-    """실패를 문자열로 돌려줍니다 — 예외를 올리면 턴이 죽습니다.
-
-    `_post`와 나뉜 이유는 GitHub 목록만 GET이기 때문입니다. Linear는 GraphQL이라 전부
-    POST입니다.
-    """
-    try:
-        async with deps.external_client() as client:
-            response = await client.get(url, headers=headers, params=params)
-        if response.status_code in (401, 403):
-            return tool_error("연동이 만료됐습니다. 워크스페이스 설정에서 다시 연결해 주세요.")
-        response.raise_for_status()
-        body: list[dict[str, Any]] = response.json()
     except Exception as exc:
         return tool_error(f"외부 도구 호출에 실패했습니다: {type(exc).__name__}")
     return body
@@ -284,49 +263,3 @@ def build_github_create_issue(deps: ChatDeps) -> BaseTool:
         return f"이슈 #{result.get('number')}를 만들었습니다: {result.get('html_url')}"
 
     return github_create_issue
-
-
-MAX_REPOS = 20
-"""도구 결과는 `ToolMessage`로 checkpoint에 영속화돼서 개수를 막습니다.
-
-**100개를 받아 그중 20개를 돌려줍니다.** 레포가 100개를 넘는 계정에서는 뒤쪽이 검색어로도
-안 잡힙니다 — 그때는 GitHub search API로 올립니다.
-"""
-
-
-def build_github_list_repos(deps: ChatDeps) -> BaseTool:
-    @tool("github_list_repos")
-    async def github_list_repos(runtime: ToolRuntime[ChatContext], query: str = "") -> str:
-        """접근 가능한 GitHub 레포 목록을 돌려줍니다.
-
-        이슈를 만들기 전에 이 도구로 `repo`(`owner/name`)를 고릅니다. `query`를 비우면
-        조직 레포만 돌려줍니다 — 연동 토큰은 워크스페이스가 아니라 **연결한 사람 개인의
-        것**이라, 빈 조회를 그대로 넘기면 그 사람의 개인 레포 이름이 공유 대화의
-        checkpoint에 그대로 남기 때문입니다. `query`를 주면 접근 가능한 전체(개인 레포
-        포함)에서 이름으로 찾습니다 — 사용자가 이름을 직접 말한 것은 의도적인 지목이라
-        다르게 취급합니다.
-        """
-        params = {"sort": "updated", "per_page": "100"}
-        if not query:
-            params["affiliation"] = "organization_member"
-        body = await _get(
-            deps,
-            f"{GITHUB_API}/user/repos",
-            {
-                "Authorization": _token(runtime, "github"),
-                "Accept": "application/vnd.github+json",
-            },
-            params,
-        )
-        if isinstance(body, str):
-            return body
-        names = [str(repo["full_name"]) for repo in body]
-        if query:
-            names = [name for name in names if query.lower() in name.lower()]
-        if not names:
-            return (
-                "그 이름으로 찾은 레포가 없습니다." if query else "연동된 조직에 레포가 없습니다."
-            )
-        return "\n".join(f"- {name}" for name in names[:MAX_REPOS])
-
-    return github_list_repos
