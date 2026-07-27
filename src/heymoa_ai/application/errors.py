@@ -1,6 +1,6 @@
 """계약이 정하는 에러 코드. presentation과 application이 같은 문자열을 쓰게 합니다.
 
-계약: `git -C ../docs show origin/main:contracts/openapi3-ai.yml`
+계약: `git -C ../docs show origin/main:develop/MVP1/contracts/openapi3-ai.yml`
 """
 
 __all__ = [

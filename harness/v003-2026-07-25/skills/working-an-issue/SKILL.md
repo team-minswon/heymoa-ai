@@ -28,7 +28,7 @@ APP-101은 절반만 남아 있었습니다.
 | 확인 | 어떻게 |
 |---|---|
 | 이미 구현됐나 | 이슈의 "할 일" 항목을 하나씩 `grep`으로 짚습니다 |
-| 계약이 바뀌었나 | `git -C ../docs show origin/main:contracts/openapi3-ai.yml`을 씁니다. 워킹 트리를 읽지 마세요 |
+| 계약이 바뀌었나 | `git -C ../docs show origin/main:develop/MVP1/contracts/openapi3-ai.yml`을 씁니다. 워킹 트리를 읽지 마세요 |
 | 부모·형제 이슈가 겹치나 | `parentId`를 따라가 봅니다. 같은 파일을 두 이슈가 건드리면 하나로 합칩니다 |
 
 남은 게 이슈 제목과 다르면 이슈를 먼저 고쳐 씁니다. 틀린 이슈를 그대로 두고 구현하면

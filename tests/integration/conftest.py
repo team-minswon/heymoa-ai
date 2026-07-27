@@ -4,15 +4,18 @@
 테스트 파일끼리 import하면 mypy가 모듈을 못 찾습니다 (`__init__.py`가 없습니다).
 """
 
+import asyncio
 import json
-from collections.abc import Iterator, Sequence
+from collections.abc import AsyncIterator, Callable, Iterator, Sequence
 from typing import Any
 
 import httpx
-from langchain_core.callbacks import CallbackManagerForLLMRun
+import pytest
+from langchain_core.callbacks import AsyncCallbackManagerForLLMRun, CallbackManagerForLLMRun
 from langchain_core.language_models import BaseChatModel
 from langchain_core.messages import AIMessage, AIMessageChunk, BaseMessage
 from langchain_core.outputs import ChatGenerationChunk
+from sqlalchemy import create_engine, text
 
 from heymoa_ai.infrastructure.store.embeddings import DIMENSIONS
 
@@ -76,6 +79,75 @@ class ScriptedChatModel(BaseChatModel):
         body = str(reply.content)
         for i in range(0, len(body), 3):
             yield ChatGenerationChunk(message=AIMessageChunk(content=body[i : i + 3]))
+
+
+class TimedChatModel(BaseChatModel):
+    """시나리오대로 **시간을 두고** 흘립니다 (APP-203).
+
+    `ScriptedChatModel`은 무엇을 뱉을지는 정하지만 언제 뱉을지는 안 정합니다. 그래서
+    토큰이 전부 마지막에 몰려 나와도 기존 테스트는 통과합니다 — 실시간성이 깨진 것을
+    잡아낼 시간 축이 없습니다.
+
+    `script`는 `(지연초, 텍스트)` 목록입니다. 각 청크 **앞에** 그만큼 쉽니다. 첫 항목의
+    지연이 곧 "모델이 답하기까지 조용한 구간"이라 keepalive 검증에 씁니다.
+
+    `_astream`을 직접 구현합니다. 동기 `_stream`만 두면 LangChain이 그것을 스레드로
+    돌려서 `time.sleep`이 이벤트 루프 밖에서 자고, 우리가 재려는 것이 스트리밍 지연인지
+    스레드 전환인지 흐려집니다.
+    """
+
+    script: list[tuple[float, str]] = []
+    fail_with: str = ""
+    """비어 있지 않으면 청크를 다 흘린 뒤 이 메시지로 터집니다. 무종료 경로 검증용입니다."""
+
+    @property
+    def _llm_type(self) -> str:
+        return "timed"
+
+    def _generate(self, *args: Any, **kwargs: Any) -> Any:
+        raise NotImplementedError("스트리밍만 씁니다")
+
+    async def _astream(
+        self,
+        messages: list[BaseMessage],
+        stop: list[str] | None = None,
+        run_manager: AsyncCallbackManagerForLLMRun | None = None,
+        **kwargs: Any,
+    ) -> AsyncIterator[ChatGenerationChunk]:
+        for delay, chunk in self.script:
+            await asyncio.sleep(delay)
+            yield ChatGenerationChunk(message=AIMessageChunk(content=chunk))
+        if self.fail_with:
+            raise RuntimeError(self.fail_with)
+
+
+@pytest.fixture
+def timed_model() -> Callable[..., BaseChatModel]:
+    """`TimedChatModel`을 fixture로 건넵니다. **테스트 파일이 conftest를 import하면 안 됩니다** —
+    `__init__.py`가 없어서 mypy가 같은 파일을 `conftest`와 `tests.integration.conftest`
+    두 모듈로 보고 검사를 통째로 멈춥니다. 가짜들이 여기 모여 있는 이유가 그것입니다.
+    """
+
+    def build(script: list[tuple[float, str]], fail_with: str = "") -> BaseChatModel:
+        return TimedChatModel(script=script, fail_with=fail_with)
+
+    return build
+
+
+@pytest.fixture
+def checkpoint_db(schema: str) -> str:
+    """지난 실행이 남긴 checkpoint를 지웁니다.
+
+    `TEST_DATABASE_URL`로 같은 DB를 재사용하면 여기가 없을 때 **두 번째 실행부터** 깨집니다 —
+    1턴이라고 믿은 자리에 이전 실행의 턴이 이미 쌓여 있습니다.
+    """
+    engine = create_engine(schema)
+    with engine.begin() as conn:
+        for table in ("checkpoint_writes", "checkpoint_blobs", "checkpoints"):
+            conn.execute(text(f"DROP TABLE IF EXISTS {table} CASCADE"))
+        conn.execute(text("DROP TABLE IF EXISTS checkpoint_migrations CASCADE"))
+    engine.dispose()
+    return schema
 
 
 class _FakeEmbeddings:

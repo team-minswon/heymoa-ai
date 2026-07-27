@@ -19,7 +19,13 @@ from fastapi import FastAPI
 from heymoa_ai.infrastructure.config import Settings
 from heymoa_ai.presentation.app import create_app
 
-CONTRACT = "contracts/openapi3-ai.yml"
+CONTRACT = "develop/MVP1/contracts/openapi3-ai.yml"
+"""`../docs`가 계약을 `develop/MVP1/` 아래로 옮겼습니다 (APP-171 이후 두 번째 이동입니다).
+
+CI는 이 레포만 체크아웃해서 아래 `skip`으로 빠집니다. 그래서 경로가 낡아도 CI는 초록이고
+로컬에서만 빨갛습니다 — 이 상수가 틀리면 계약 대조가 통째로 안 도는 것과 같습니다.
+"""
+
 DOCS_REPO = "../docs"
 
 
