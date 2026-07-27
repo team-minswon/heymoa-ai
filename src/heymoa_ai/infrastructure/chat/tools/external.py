@@ -126,6 +126,21 @@ async def _get(
     return body
 
 
+def _linear_data(body: dict[str, Any]) -> str | dict[str, Any]:
+    """GraphQL 응답에서 `errors`를 먼저 보고, 있으면 `tool_error`로 돌려줍니다.
+
+    Linear는 request-level 실패를 `{"errors": [...], "data": null}`로 돌려줍니다.
+    `data`를 빈 딕셔너리로 치환하면 "팀이 없습니다" 같은 **거짓 빈 결과**가 나가서,
+    `linear_list_teams`는 이슈 생성 흐름을 막고 `linear_list_projects`는 모델이
+    프로젝트를 생략하게 만듭니다. `errors`가 있으면 그 내용을 담아 실패로 돌려줍니다.
+    """
+    errors = body.get("errors")
+    if errors:
+        detail = "; ".join(str(e.get("message", e)) for e in errors if isinstance(e, dict))
+        return tool_error(f"Linear 조회에 실패했습니다: {detail or '알 수 없는 오류'}"[:200])
+    return body.get("data") or {}
+
+
 def build_linear_list_teams(deps: ChatDeps) -> BaseTool:
     @tool("linear_list_teams")
     async def linear_list_teams(runtime: ToolRuntime[ChatContext]) -> str:
@@ -142,7 +157,10 @@ def build_linear_list_teams(deps: ChatDeps) -> BaseTool:
         )
         if isinstance(body, str):
             return body
-        nodes = (body.get("data") or {}).get("teams", {}).get("nodes", [])
+        data = _linear_data(body)
+        if isinstance(data, str):
+            return data
+        nodes = data.get("teams", {}).get("nodes", [])
         if not nodes:
             return "연동된 Linear 워크스페이스에 팀이 없습니다."
         return "\n".join(f"- {n['name']} ({n['key']}) · id: {n['id']}" for n in nodes)
@@ -166,7 +184,10 @@ def build_linear_list_projects(deps: ChatDeps) -> BaseTool:
         )
         if isinstance(body, str):
             return body
-        team = (body.get("data") or {}).get("team") or {}
+        data = _linear_data(body)
+        if isinstance(data, str):
+            return data
+        team = data.get("team") or {}
         nodes = team.get("projects", {}).get("nodes", [])
         if not nodes:
             return "그 팀에는 프로젝트가 없습니다. 프로젝트 없이 이슈를 만들 수 있습니다."
@@ -187,7 +208,10 @@ def build_linear_search_issues(deps: ChatDeps) -> BaseTool:
         )
         if isinstance(body, str):
             return body
-        nodes = (body.get("data") or {}).get("issueSearch", {}).get("nodes", [])
+        data = _linear_data(body)
+        if isinstance(data, str):
+            return data
+        nodes = data.get("issueSearch", {}).get("nodes", [])
         if not nodes:
             return "그 제목으로 찾은 이슈가 없습니다."
         return "\n".join(
@@ -229,7 +253,10 @@ def build_linear_create_issue(deps: ChatDeps) -> BaseTool:
         )
         if isinstance(body, str):
             return body
-        issue = (body.get("data") or {}).get("issueCreate", {}).get("issue")
+        data = _linear_data(body)
+        if isinstance(data, str):
+            return data
+        issue = data.get("issueCreate", {}).get("issue")
         if not issue:
             return tool_error("이슈를 만들지 못했습니다.")
         return f"{issue['identifier']} 이슈를 만들었습니다: {issue['url']}"

@@ -514,6 +514,11 @@ async def test_프로젝트_조회의_data가_null이어도_스트림을_안_끊
     `AttributeError`를 냅니다. `_post`의 try/except 밖(응답을 이미 파싱한 뒤)이라 안 잡히고
     `ToolNode`가 다시 던져서 턴이 죽습니다. `team_id`에 잘못된 값(예: UUID 대신 팀 키)이
     들어가면 Linear가 실제로 이 형태로 답합니다.
+
+    **스트림이 안 끊기는 것만으로는 부족합니다.** `errors`를 무시하고 `data`를 빈 딕셔너리로
+    치환하면 스트림은 안 끊기지만 모델은 "그 팀에는 프로젝트가 없습니다"라는 **거짓 응답**을
+    받습니다 — 이슈 생성 흐름에서 프로젝트가 조용히 생략됩니다. 모델에게 실제로 간 도구
+    결과가 빈 목록이 아니라 오류 문구인지 확인합니다.
     """
     external = _External(null_data=True)
     app = _app(approval_db, _listing_projects_model(), external)
@@ -523,6 +528,11 @@ async def test_프로젝트_조회의_data가_null이어도_스트림을_안_끊
 
     assert events[-1]["event"] == "message_end"
     assert not any(e["event"] == "error" for e in events)
+
+    model: ScriptedChatModel = app.state.chat_model_override
+    tool_output = "".join(str(m.content) for m in model.prompts[1])
+    assert "프로젝트가 없습니다" not in tool_output, "GraphQL 오류가 빈 목록으로 둔갑했습니다"
+    assert "Argument Validation Error" in tool_output, "Linear가 준 오류 내용이 빠졌습니다"
 
 
 def _creating_with_project_model() -> ScriptedChatModel:
