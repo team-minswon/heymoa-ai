@@ -22,7 +22,7 @@ from heymoa_ai.infrastructure.heymoa_server.context_client import HttpContextCli
 from heymoa_ai.infrastructure.llm import build_chat_model, build_embeddings
 from heymoa_ai.infrastructure.store.analysis_result import PgResultStore
 from heymoa_ai.infrastructure.store.embeddings import PgEmbeddingStore
-from heymoa_ai.infrastructure.tracing import build_tracing_callbacks, flush_tracing
+from heymoa_ai.infrastructure.tracing import build_tracing_callback_factory, flush_tracing
 from heymoa_ai.presentation.api import agent_chats, analyses, health
 from heymoa_ai.presentation.di import (
     build_analysis_queue,
@@ -52,7 +52,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
 
     client = build_http_client(settings, app.state.transport_override)
     app.state.http_client = client
-    callbacks = build_tracing_callbacks(settings)
+    callback_factory = build_tracing_callback_factory(settings)
     embeddings = build_embeddings(settings)
     store = PgEmbeddingStore(app.state.session_factory)
     embedder = app.state.embedder_override or OpenAIEmbedder(embeddings, store)
@@ -65,7 +65,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     model = app.state.chat_model_override or build_chat_model(settings)
     chat_model = app.state.chat_model_override or build_chat_model(settings, for_chat=True)
     analyzer = app.state.analyzer_override or LangGraphAnalyzer(
-        model, callbacks, embedder, settings
+        model, callback_factory, embedder, settings
     )
     results = PgResultStore(app.state.session_factory)
     queue = build_analysis_queue(settings, analyzer, client, results)
@@ -93,7 +93,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     approvals = InProcessApprovalRegistry(settings.approval_timeout_seconds)
     app.state.approvals = approvals
     app.state.send_chat_message = build_send_chat_message(
-        settings, chat_model, server_client, saver, callbacks, deps, approvals
+        settings, chat_model, server_client, saver, callback_factory, deps, approvals
     )
     # ponytail: 기동 시 DB가 죽어 있으면 테이블을 못 만들고, 살아난 뒤에도 다시 안 만듭니다.
     # 그때는 재기동이 필요합니다 — 배포 스텝으로 옮기면 같이 해결됩니다.

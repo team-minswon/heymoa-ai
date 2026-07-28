@@ -1,5 +1,6 @@
 import asyncio
 import logging
+from collections.abc import Callable
 from typing import Any, Protocol, TypedDict, cast
 
 import httpx
@@ -124,12 +125,14 @@ class LangGraphAnalyzer:
     def __init__(
         self,
         model: ChatModel,
-        callbacks: list[Any] | None = None,
+        callback_factory: Callable[[], list[Any]] | None = None,
         embedder: TranscriptEmbedder | None = None,
         settings: Settings | None = None,
     ) -> None:
         self._model = model
-        self._callbacks = callbacks or []
+        # 실행마다 새 핸들러입니다. 하나를 나눠 쓰면 `last_trace_id`가 남의 실행을
+        # 가리켜서 지연 점수가 엉뚱한 trace에 붙습니다.
+        self._callback_factory = callback_factory or list
         self._embedder = embedder
         self._settings = settings
         self._graph = self._build()
@@ -138,10 +141,12 @@ class LangGraphAnalyzer:
         self, transcript: Transcript, *, run_key: str, note_id: str = ""
     ) -> AnalysisResult:
         """`run_key`는 로그와 trace를 잇는 열쇠입니다. 없으면 trace가 익명 실행 더미가 됩니다."""
+        # 이 실행 전용 콜백입니다. 끝난 뒤 여기서 trace id를 되받습니다.
+        callbacks = self._callback_factory()
         config = {
             "run_name": RUN_NAME,
             "metadata": {"feature": FEATURE, "run_key": run_key, "langfuse_tags": [FEATURE]},
-            "callbacks": self._callbacks,
+            "callbacks": callbacks,
         }
         metrics = TurnMetrics(feature=FEATURE, run_key=run_key)
         outcome = "error"
@@ -154,6 +159,7 @@ class LangGraphAnalyzer:
             failure_type = AnalysisTimeoutError if _is_timeout(exc) else AnalysisFailedError
             raise failure_type(str(exc)) from exc
         finally:
+            metrics.bind_trace(callbacks)
             metrics.done(outcome)
         # 임베딩 실패는 여기서만 로그로 나갑니다. 노드는 사실만 state에 담습니다.
         if failure := final.get("embedding_error"):

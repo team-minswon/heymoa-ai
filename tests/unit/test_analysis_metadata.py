@@ -87,7 +87,9 @@ async def test_langfuse_prompt가_있으면_노드가_template_metadata로_실�
     )
     probe = _Probe()
 
-    await LangGraphAnalyzer(model, callbacks=[probe]).analyze(TRANSCRIPT, run_key="t")
+    await LangGraphAnalyzer(model, callback_factory=lambda: [probe]).analyze(
+        TRANSCRIPT, run_key="t"
+    )
 
     linked = [m for m in probe.metadatas if m.get("langfuse_prompt") is sentinel]
     assert linked, "노드가 langfuse_prompt를 metadata로 싣지 않았습니다"

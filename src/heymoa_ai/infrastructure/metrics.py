@@ -42,6 +42,24 @@ class TurnMetrics:
     events: int = 0
     tools: int = 0
     outcome: str = "unknown"
+    trace_id: str | None = None
+    """이 턴이 만든 Langfuse trace입니다. 없으면 점수를 안 남깁니다 (키가 없는 환경)."""
+
+    def bind_trace(self, callbacks: list[Any]) -> None:
+        """이 턴이 만든 Langfuse trace를 콜백 핸들러에서 받아둡니다.
+
+        핸들러가 **턴마다 새로 만들어지므로** `last_trace_id`는 이 턴의 것입니다
+        (`build_tracing_callback_factory` 참고). 핸들러를 나눠 쓰면 이 값이 남의 턴을
+        가리킬 수 있습니다.
+
+        `getattr`로 꺼내는 이유는 콜백이 Langfuse 것이 아닐 수도 있어서입니다. 이 모듈이
+        핸들러 타입을 알 필요는 없습니다.
+        """
+        for callback in callbacks:
+            trace_id = getattr(callback, "last_trace_id", None)
+            if trace_id:
+                self.trace_id = trace_id
+                return
 
     def mark_output(self) -> None:
         """첫 산출물에만 반응합니다. 이후 호출은 무시합니다."""
@@ -84,25 +102,32 @@ class TurnMetrics:
         self._score(total)
 
     def _score(self, total: float) -> None:
-        """Langfuse에도 남겨 분포를 봅니다. **실패해도 조용히 넘어갑니다.**
+        """Langfuse trace에도 남겨 분포를 봅니다. **실패해도 조용히 넘어갑니다.**
 
-        키가 없으면(대부분의 테스트·로컬) 클라이언트가 비활성이라 아무 일도 안 합니다.
+        `trace_id`가 없으면(키가 없는 로컬·테스트) 아무 일도 안 합니다.
         여기서 예외가 새면 관측이 채팅을 죽입니다.
+
+        **`score_current_trace`를 쓰지 않습니다.** 이 메서드는 턴이 끝난 뒤 `finally`에서
+        불리는데, 그 시점엔 그래프 실행이 이미 끝나서 활성 span이 없습니다. 그래서
+        SDK가 매 턴 "No active span" 경고를 뱉었고 점수는 하나도 안 붙었습니다.
+        turn 중에 잡아둔 `trace_id`로 직접 붙이면 문맥이 필요 없습니다.
         """
+        if self.trace_id is None:
+            return
         try:
             from langfuse import get_client
 
             client = get_client()
-            # **활성 trace가 없으면 부르지 않습니다.** 그냥 부르면 SDK가 "No active span"
-            # 경고를 stderr로 뱉어서, 키가 없는 환경(테스트·로컬)의 로그가 매 턴 더러워집니다.
-            if not client.get_current_trace_id():
-                return
             if self.first_output is not None:
-                client.score_current_trace(
-                    name="ttft_seconds", value=self.first_output - self.started
+                client.create_score(
+                    name="ttft_seconds",
+                    value=self.first_output - self.started,
+                    trace_id=self.trace_id,
                 )
-            client.score_current_trace(name="total_seconds", value=total)
-            client.score_current_trace(name="tool_roundtrips", value=float(self.tools))
+            client.create_score(name="total_seconds", value=total, trace_id=self.trace_id)
+            client.create_score(
+                name="tool_roundtrips", value=float(self.tools), trace_id=self.trace_id
+            )
         except Exception as exc:  # noqa: BLE001 — 관측이 본 기능을 끊으면 안 됩니다.
             logger.debug("턴 지표를 Langfuse에 못 남겼습니다: %s", exc)
 
