@@ -123,3 +123,6 @@ codex 리뷰 지적을 누적합니다. **append만 하고 규칙화하지 않�
 | 2026-07-28 | APP-268 | 60 | src/heymoa_ai/infrastructure/chat/tools/providers/github.py | P2 | 재귀 끊기 | 3~5회차 연속 "모양 틀린 응답을 성공으로 은폐" 종류. 패치 대신 설계로 — rows()가 경계에서 항목까지 검사하고 렌더 자리의 isinstance 필터를 없앰 |
 | 2026-07-28 | APP-269 | 61 | src/heymoa_ai/infrastructure/chat/graph.py | P2 | 무효 방어 | content만 자르고 artifact.text에 원문이 남아 checkpoint 상한이 실제로 동작 안 함 (수용) |
 | 2026-07-28 | APP-269 | 61 | src/heymoa_ai/infrastructure/chat/tools/registry.py | P2 | 논리 오류 | 한 행이 상한을 넘으면 결과가 통째로 사라짐. 줄바꿈 없는 전사가 해당 (수용 — 그때만 글자로 자름) |
+| 2026-07-29 | APP-253 | 64 | src/heymoa_ai/infrastructure/chat/tools/providers/linear.py | P1 | 데이터 손실 | labels(first: 20) 잘림을 안 알려서, 라벨 21개 이슈에 하나 추가하면 안 보인 라벨이 교체로 삭제됨 (수용 — 두 쿼리 다 pageInfo, 잘리면 라벨 변경 자체를 금지) |
+| 2026-07-29 | APP-253 | 64 | src/heymoa_ai/infrastructure/chat/tools/providers/linear.py | P2 | 무효 방어 | 네 섹션을 한 문자열로 렌더하는데 clamp가 뒤에서 잘라 상태·라벨이 통째로 사라짐 (수용 — 섹션별 예산) |
+| 2026-07-29 | APP-253 | 64 | src/heymoa_ai/infrastructure/chat/tools/providers/linear.py | P2 | 오류 은폐 | 식별자 조회가 모든 GraphQL 오류를 "이슈 없음"으로 둔갑 (수용 — not-found 마커만 매핑, 나머지는 원문) |
