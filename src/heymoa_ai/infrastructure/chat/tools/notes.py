@@ -44,9 +44,7 @@ def build_notes_list(deps: ChatDeps) -> BaseTool:
 
 def build_notes_read(deps: ChatDeps) -> BaseTool:
     @tool("notes_read", response_format="content_and_artifact")
-    async def notes_read(
-        note_id: str, runtime: ToolRuntime[ChatContext]
-    ) -> tuple[str, ToolResult]:
+    async def notes_read(note_id: str, runtime: ToolRuntime[ChatContext]) -> tuple[str, ToolResult]:
         """노트 하나의 전사와 요약을 통째로 읽습니다.
 
         `note_id`는 `notes_list`나 `transcripts_search` 결과에서 고릅니다.
