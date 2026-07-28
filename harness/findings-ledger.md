@@ -115,3 +115,4 @@ codex 리뷰 지적을 누적합니다. **append만 하고 규칙화하지 않�
 | 2026-07-28 | APP-258 | 56 | docs/issues/APP-258-architecture-restructure/spec.md | P2 | 문서 정합 | "동작을 안 바꾼다" 선언이 APP-270의 insights 의존 추가와 충돌 (수용 — 이슈별로 갈라 적음) |
 | 2026-07-28 | APP-258 | 56 | harness/v003-2026-07-25/rules/writing-code.md | P2 | 문서 정합 | 폴더 승격 조건이 흐름도(셋이면)와 목록(셋을 다 만족)으로 갈림 (수용 — 조건 하나 + 신호 둘로) |
 | 2026-07-28 | APP-258 | 56 | docs/issues/APP-258-architecture-restructure/spec.md | P2 | 반려 | api→adapters 계층이 의존 방향을 깬다는 지적. 지금 계약이 presentation→infrastructure로 같은 모양이라 유지가 맞음 |
+| 2026-07-28 | APP-267 | 59 | src/heymoa_ai/infrastructure/chat/tools/result.py | P2 | 자가발견 | checkpoint 직렬화가 ToolResult를 dict로 바꿔 isinstance가 조용히 실패 (리뷰가 아니라 직접 확인 — ToolResult.of로 Mapping도 받게) |
