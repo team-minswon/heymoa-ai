@@ -23,9 +23,18 @@ API = "https://api.github.com"
 CREDENTIAL = "github"
 ACCEPT = "application/vnd.github+json"
 
-PAGE_SIZE = "30"
-"""한 번에 가져올 개수입니다. 도구 결과는 checkpoint에 남아 후속 턴마다 실리므로
-목록을 무한정 키우지 않습니다."""
+PAGE_SIZE = 100
+"""저장소 목록 상한입니다. GitHub이 한 요청에 허용하는 최대이기도 합니다.
+
+**전부 긁어오지 않습니다.** 도구 결과는 `ToolMessage`로 checkpoint에 남아 그 chat의
+모든 후속 턴 프롬프트에 계속 실립니다. 저장소가 수백 개인 계정에서 전체를 담으면
+대화가 이어질수록 프롬프트가 커집니다.
+
+대신 **잘렸을 때 잘렸다고 말합니다.** 목록에 없으면 사용자가 `owner/name`을 직접
+알려주면 되고 `github_create_issue`가 그것을 그대로 받습니다.
+"""
+
+TRUNCATED = "\n\n(최근 갱신순 {n}개만 실었습니다. 여기 없으면 `owner/name`을 알려 주세요)"
 
 
 def describe(status: int, body: Any) -> str:
@@ -59,10 +68,13 @@ def _headers(runtime: ToolRuntime[ChatContext]) -> dict[str, str]:
 def build_list_repos(deps: ChatDeps) -> BaseTool:
     @tool("github_list_repos", response_format="content_and_artifact")
     async def github_list_repos(runtime: ToolRuntime[ChatContext]) -> ToolReturn:
-        """접근할 수 있는 GitHub 저장소 목록을 최근 갱신순으로 돌려줍니다.
+        """접근할 수 있는 GitHub 저장소를 **최근 갱신순으로** 돌려줍니다.
 
         이슈를 만들기 전에 이 도구로 `repo`(`owner/name`)를 고릅니다.
         **저장소 이름을 지어내지 마세요.** 여럿이면 사용자에게 물어봅니다.
+
+        목록이 잘렸다고 나오는데 원하는 저장소가 없으면 사용자에게 `owner/name`을
+        물어보세요. `github_create_issue`가 그 값을 그대로 받습니다.
         """
         try:
             repos = await request(
@@ -70,20 +82,23 @@ def build_list_repos(deps: ChatDeps) -> BaseTool:
                 "GET",
                 f"{API}/user/repos",
                 headers=_headers(runtime),
-                params={"sort": "updated", "per_page": PAGE_SIZE},
+                params={"sort": "updated", "per_page": str(PAGE_SIZE)},
                 describe=describe,
             )
         except FailureError as exc:
             return failure(str(exc))
         if not isinstance(repos, list) or not repos:
             return success("접근할 수 있는 GitHub 저장소가 없습니다.")
-        return success(
-            "\n".join(
-                f"- {r.get('full_name')} ({'private' if r.get('private') else 'public'})"
-                for r in repos
-                if isinstance(r, dict)
-            )
+        listed = "\n".join(
+            f"- {r.get('full_name')} ({'private' if r.get('private') else 'public'})"
+            for r in repos
+            if isinstance(r, dict)
         )
+        # 한 페이지가 꽉 찼으면 뒤에 더 있을 수 있습니다. 모델이 "전부다"라고 믿으면
+        # 목록에 없는 저장소를 요청받았을 때 이름을 지어냅니다.
+        if len(repos) >= PAGE_SIZE:
+            listed += TRUNCATED.format(n=PAGE_SIZE)
+        return success(listed)
 
     return github_list_repos
 

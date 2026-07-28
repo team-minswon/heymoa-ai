@@ -118,3 +118,4 @@ codex 리뷰 지적을 누적합니다. **append만 하고 규칙화하지 않�
 | 2026-07-28 | APP-267 | 59 | src/heymoa_ai/infrastructure/chat/tools/result.py | P2 | 자가발견 | checkpoint 직렬화가 ToolResult를 dict로 바꿔 isinstance가 조용히 실패 (리뷰가 아니라 직접 확인 — ToolResult.of로 Mapping도 받게) |
 | 2026-07-28 | APP-268 | 60 | src/heymoa_ai/infrastructure/chat/tools/providers/github.py | P2 | 논리 오류 | 404 권한 안내가 message가 빌 때만 붙는데 GitHub 표준 본문은 항상 "Not Found" (수용 — 항상 덧붙이고 테스트의 or 단언도 강화) |
 | 2026-07-28 | APP-268 | 60 | src/heymoa_ai/infrastructure/chat/tools/http.py | P2 | 오류 은폐 | 성공 응답의 JSON 파싱 실패를 None으로 삼켜 외부 장애가 빈 결과로 둔갑 (수용 — 성공 경로는 안 삼키고 회귀 테스트 추가) |
+| 2026-07-28 | APP-268 | 60 | src/heymoa_ai/infrastructure/chat/tools/providers/github.py | P2 | 불완전 구현 | 저장소 목록이 30개로 잘리는데 도구 설명은 전체라고 안내 (부분 수용 — 상한 100으로 올리고 잘림을 명시. 전체 페이지네이션은 반려) |

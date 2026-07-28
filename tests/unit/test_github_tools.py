@@ -213,3 +213,26 @@ async def test_200인데_JSON이_아니면_빈_결과로_안_둔갑한다() -> N
 
     assert result.failed, f"장애가 정상 빈 결과로 둔갑했습니다: {result.text}"
     assert "실패" in result.text
+
+
+async def test_저장소가_많으면_잘렸다고_말한다() -> None:
+    """**모델이 "전부다"라고 믿으면 목록에 없는 저장소 이름을 지어냅니다.**
+
+    전부 긁어오지 않는 이유는 도구 결과가 checkpoint에 남아 후속 턴마다 실리기
+    때문입니다. 대신 잘렸다는 것과 사용자에게 물어보라는 것을 알려줍니다.
+    """
+    full_page = [{"full_name": f"team/repo{i}", "private": False} for i in range(100)]
+
+    result = await _run(github.build_list_repos, lambda _: httpx.Response(200, json=full_page))
+
+    assert not result.failed
+    assert "owner/name" in result.text, "잘렸을 때 무엇을 해야 하는지 안 알려줍니다"
+
+
+async def test_저장소가_적으면_잘렸다는_말을_안_붙인다() -> None:
+    result = await _run(
+        github.build_list_repos,
+        lambda _: httpx.Response(200, json=[{"full_name": "team/a", "private": False}]),
+    )
+
+    assert "owner/name" not in result.text
