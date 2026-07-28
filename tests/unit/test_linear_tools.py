@@ -432,7 +432,7 @@ async def test_없는_이슈가_아닌_graphql_오류는_원문이_나온다() -
 
 async def test_식별자_조회의_401은_못_찾음으로_안_둔갑한다() -> None:
     """**GraphQL `errors`만 "못 찾았다"로 바꿉니다.** HTTP 실패까지 같이 삼키면
-    만료된 연동이 "그 이슈가 없다"로 보여서 유저가 영영 원인을 못 찾습니다."""
+    만료된 연동이 "그 이슈가 없다"로 보여서 사용자가 영영 원인을 못 찾습니다."""
     result = await _run(
         linear.build_search_issues,
         lambda _: httpx.Response(401, json={"message": "Unauthorized"}),
@@ -500,7 +500,7 @@ async def test_생성이_범위_밖_우선순위를_거부한다() -> None:
     assert result.failed
 
 
-async def test_생성이_센티넬_우선순위를_통과시킨다() -> None:
+async def test_생성이_sentinel_우선순위를_통과시킨다() -> None:
     """`-1`은 "지정하지 않음"이라 `0`과 같이 `null`로 나가야 합니다. 거부하면
     수정 도구의 관습을 그대로 쓴 모델이 생성에서 막힙니다."""
     sent: list[dict[str, Any]] = []

@@ -40,7 +40,7 @@ def failed(chat_id: str, exc: BaseException) -> TurnFailed:
     """실패를 계약 코드로 옮깁니다.
 
     **예외 원문을 `message`에 넣지 않습니다.** 계약이 "UI 표시 가능한 사유"라고 정했는데
-    `the connection is closed` 같은 영문이 그대로 유저 화면에 뜹니다. 원문은 로그에만.
+    `the connection is closed` 같은 영문이 그대로 사용자 화면에 뜹니다. 원문은 로그에만.
     """
     if isinstance(exc, GraphRecursionError):
         logger.warning("도구 루프가 한계를 넘었습니다: chat_id=%s", chat_id)

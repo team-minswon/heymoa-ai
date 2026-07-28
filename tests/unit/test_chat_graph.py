@@ -193,7 +193,7 @@ async def test_LLM이_아닌_실패는_INTERNAL이고_예외_원문이_안_나�
     """checkpoint DB 장애가 `LLM_PROVIDER_ERROR`로 나가면 server가 원인을 잘못 읽습니다.
 
     `message`는 계약이 "UI 표시 가능한 사유"로 정의합니다 — `the connection is closed`
-    같은 영문이 그대로 유저 화면에 뜨면 안 됩니다.
+    같은 영문이 그대로 사용자 화면에 뜨면 안 됩니다.
     """
 
     class Broken:
@@ -359,7 +359,7 @@ def test_update_issue_승인_카드가_지우는_변경도_보여준다() -> Non
 
 
 def test_update_issue_승인_카드가_우선순위_유지는_안_보여준다() -> None:
-    """`priority=-1`은 "그대로 둠" 센티넬입니다. 다른 필드(`label_ids`)가 바뀌어도
+    """`priority=-1`은 "그대로 둠" sentinel입니다. 다른 필드(`label_ids`)가 바뀌어도
     우선순위 자체는 안 바뀌었으니 카드에 나오면 안 됩니다."""
     call = ToolCall(
         name="linear_update_issue",
@@ -369,7 +369,7 @@ def test_update_issue_승인_카드가_우선순위_유지는_안_보여준다()
 
     summary = approval_gate.summarize(call)
 
-    assert "우선순위" not in summary, "센티넬(-1)인데 변경 필드로 나왔습니다"
+    assert "우선순위" not in summary, "sentinel(-1)인데 변경 필드로 나왔습니다"
     assert "라벨" in summary
 
 
