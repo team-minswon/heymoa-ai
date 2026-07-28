@@ -51,14 +51,21 @@ def _env_names(cls: type[EnvSettings]) -> set[str]:
     return names
 
 
-def test_env_example이_모든_키를_담는다() -> None:
-    """`architecture.md`가 `.env.example`을 전체 목록의 원본이라고 가리킵니다.
+DIRECT_ENV = {"AWS_REGION", "APP_SECRET_ID", "RDS_SECRET_ID", "DATABASE_URL_TEMPLATE"}
+"""`Settings` 필드가 아니라 `aws_secrets.py`가 `os.environ`에서 직접 읽는 것들입니다.
 
-    빠진 키가 있으면 운영자가 그 설정의 존재를 모릅니다 — 실제로 셋이 빠져 있었습니다
-    (PR #70 리뷰 1회차 P2).
+설정 표에 안 나와서 빠뜨리기 쉬운데, 없으면 **운영 기동이 조용히 로컬 기본값으로 돕니다.**
+"""
+
+
+def test_env_example이_모든_키를_담는다() -> None:
+    """운영자가 이 파일만 보고 설정을 다 알 수 있어야 합니다.
+
+    빠진 키가 있으면 그 설정의 존재를 모릅니다 — 실제로 일곱이 빠져 있었습니다
+    (PR #70 리뷰 1·4회차 P2).
     """
     example = (pathlib.Path(__file__).resolve().parents[2] / ".env.example").read_text()
-    missing = {name for name in ENV_NAMES if f"{name}=" not in example}
+    missing = {name for name in ENV_NAMES | DIRECT_ENV if f"{name}=" not in example}
 
     assert not missing
 
