@@ -56,7 +56,11 @@ services:
       OTEL_EXPORTER_OTLP_HEADERS: Authorization=Basic ${GRAFANA_CLOUD_OTLP_TOKEN:?GRAFANA_CLOUD_OTLP_TOKEN is required}
       # 무료 티어의 10k active series 방어. 기본 explicit bucket은 (라우트 × 메서드 ×
       # 응답코드) 조합마다 18 series를 만들어 한도를 금방 태웁니다.
-      OTEL_EXPORTER_OTLP_METRICS_DEFAULT_HISTOGRAM_AGGREGATION: BASE2_EXPONENTIAL_BUCKET_HISTOGRAM
+      #
+      # **소문자여야 합니다.** Python SDK는 대문자를 유효하지 않다고 경고만 하고 explicit
+      # bucket으로 되돌아가서, 막으려던 series 증가가 그대로 납니다. heymoa-server(Java)는
+      # 같은 변수를 대문자로 받습니다 — 두 언어가 다릅니다.
+      OTEL_EXPORTER_OTLP_METRICS_DEFAULT_HISTOGRAM_AGGREGATION: base2_exponential_bucket_histogram
       OTEL_LOGS_EXPORTER: otlp
       # 로그 레코드에 trace_id를 심습니다. **켜지 않으면 파일 로그와 트레이스를 이을 수
       # 없습니다** — 기본값이 꺼짐이라 명시가 필요합니다.

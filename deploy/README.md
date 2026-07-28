@@ -87,6 +87,18 @@ sudo -u ubuntu bash -lc 'cd ~/heymoa-agent && ./deploy/deploy.sh'
 docker restart heymoa-ai
 ```
 
+⚠️ **`GRAFANA_CLOUD_OTLP_TOKEN`만 예외다. 재시작으로는 안 바뀐다.** 이 값은 앱이 아니라
+`deploy.sh`가 읽어 컨테이너 환경변수로 넣으므로, `docker restart`는 기존 컨테이너의 낡은
+값을 그대로 들고 다시 뜬다. **OTLP가 계속 401로 실패하는데 앱은 멀쩡히 도는** 모양이 되고,
+관측이 죽은 것을 관측할 방법이 없다. 이 토큰을 바꿨으면 재배포한다.
+
+```bash
+./deploy/deploy.sh
+```
+
+이렇게 갈린 이유는 `opentelemetry-instrument`가 **프로세스 시작 시점에** 그 값을 읽기
+때문이다. 앱이 lifespan에서 읽는 것으로는 이미 늦다.
+
 DB 자격증명은 여기 없다. RDS 관리형 시크릿(`rds!db-…`)이 7일마다 회전하고, 앱이 그것도
 기동할 때 읽는다. 회전 뒤 DB 연결이 깨지면 같은 `docker restart` 하나로 회복된다.
 

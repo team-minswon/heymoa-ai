@@ -14,9 +14,9 @@ RUN uv sync --frozen --no-dev
 
 ENV PATH="/app/.venv/bin:$PATH"
 
-# 설치된 라이브러리를 보고 필요한 OTel 계측 패키지를 채운다 (APP-255).
-# `uv sync` 뒤에 와야 한다 — 무엇이 깔렸는지를 보고 정하기 때문이다.
-RUN opentelemetry-bootstrap -a install
+# OTel 계측 패키지는 `pyproject.toml`이 갖는다. 여기서 `opentelemetry-bootstrap -a install`을
+# 부르지 않는다 — 그것은 `python -m pip`을 부르는데 이 venv에는 pip이 없어서 전부 실패하고,
+# bootstrap이 종료 코드를 안 봐서 **빌드는 성공한 채 계측이 하나도 없는 이미지가 나온다.**
 
 EXPOSE 8000
 
