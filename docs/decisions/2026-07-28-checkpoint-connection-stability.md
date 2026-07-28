@@ -55,11 +55,12 @@ sequenceDiagram
 `check`의 `SELECT 1`도 죽은 소켓에서는 같이 매달린다 — 그래서 `tcp_user_timeout` 없이
 `check`만 켜는 구성은 의미가 없다.
 
-**정확한 감지 시각을 이 문서에 적지 않는다.** `tcp_user_timeout`이 0보다 크면 리눅스가
-`TCP_KEEPCNT`를 덮어써서(`tcp(7)`), 감지 시각이 `keepalives_idle + tcp_user_timeout`쯤이 되지
-`keepalives_count`를 곱한 값이 아니다. 이 상호작용을 우리가 실측한 적이 없다. **값을 조정할
-사람은 숫자를 여기서 베끼지 말고 대상 환경에서 직접 재라.** 실측한 것은 APP-192의 표
-하나뿐이고(수정 전 952초 정지 → 수정 후 8~17초 정상), 그것이 이 결정을 지지하는 근거의 전부다.
+**감지에 걸리는 시각은 이 문서에 적지 않는다.** `tcp_user_timeout`과 keepalive는 서로
+영향을 주는데(`tcp(7)`), 그 결과 시각을 우리가 잰 적이 없다. 설정값에서 산술로 유도한
+숫자를 적어두면 다음 사람이 재보지 않고 그것을 믿는다.
+
+**값을 조정할 사람은 대상 환경에서 직접 재라.** 우리가 실측한 것은 APP-192의 표 하나뿐이고
+(수정 전 952초 정지 → 수정 후 8~17초 정상), 그것이 이 결정을 지지하는 근거의 전부다.
 
 `autocommit`·`prepare_threshold`·`row_factory` 셋은 LangGraph가 요구하는 값이고
 `from_conn_string`이 쓰는 것과 같다.
