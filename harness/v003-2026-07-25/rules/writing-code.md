@@ -53,7 +53,7 @@ flowchart TD
 | | 원전 | 이 레포에서 |
 |---|---|---|
 | S | "Gather together the things that change for the same reasons. Separate things that change for different reasons." | 위 배치 규칙이 이것입니다. 파일 하나가 여러 이유로 바뀌면 쪼갭니다 |
-| O | "A module should be open for extension but closed for modification." | 새 분석 섹션은 `SECTIONS`에 한 줄, 새 profile은 `PROFILES`에 한 줄입니다. 노드를 늘리지 않습니다 |
+| O | "A module should be open for extension but closed for modification." | 새 분석 섹션은 `SECTIONS`에 한 줄, 새 profile은 `PROFILES`에 한 줄입니다. 그래프 빌드 코드는 안 고칩니다 |
 | L | "A program that uses an interface must not be confused by an implementation of that interface." | port 구현이 port가 약속한 것과 다르게 굴면 안 됩니다. 약속은 port의 docstring입니다 |
 | I | "Keep interfaces small so that users don't end up depending on things they don't need." | port는 부르는 쪽이 실제로 쓰는 메서드만 갖습니다 |
 | D | "Depend in the direction of abstraction. High level modules should not depend upon low level details." | use case는 `TranscriptAnalyzer`를 알지 `LangGraphAnalyzer`를 모릅니다 |

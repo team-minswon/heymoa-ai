@@ -108,3 +108,6 @@ codex 리뷰 지적을 누적합니다. **append만 하고 규칙화하지 않�
 | 2026-07-28 | APP-258 | 56 | harness/v003-2026-07-25/README.md | P2 | 문서 정합 | rule을 여섯 번째로 추가하고 README의 "rule 5개"와 표를 안 고침 (수용) |
 | 2026-07-28 | APP-258 | 56 | docs/issues/APP-258-architecture-restructure/spec.md | P2 | 문서 정합 | 이행 표·그래프에 APP-274가 빠지고 APP-273의 선행 269 간선이 없음 (수용) |
 | 2026-07-28 | APP-258 | 56 | docs/issues/APP-258-architecture-restructure/spec.md | P2 | 문서 정합 | 자식 이슈 수와 커밋 상태 기록이 실제와 어긋남 (수용 — 3회차) |
+| 2026-07-28 | APP-258 | 56 | docs/issues/APP-258-architecture-restructure/spec.md | P2 | 문서 정합 | 목표 구조가 APP-267이 없앨 실패 마커를 base.py 책임으로 되살림 (수용 — 4회차) |
+| 2026-07-28 | APP-258 | 56 | docs/issues/APP-258-architecture-restructure/spec.md | P2 | 문서 정합 | platform 규칙이 "두 슬라이스가 다 쓰는 것만"이라 composition root를 담을 자리가 없음 (수용 — 책임 둘로 명시) |
+| 2026-07-28 | APP-258 | 56 | harness/v003-2026-07-25/rules/writing-code.md | P2 | 사실 오류 | OCP 사례를 "노드를 늘리지 않습니다"로 적었으나 SECTIONS 추가는 실제로 노드를 늘림 (수용) |

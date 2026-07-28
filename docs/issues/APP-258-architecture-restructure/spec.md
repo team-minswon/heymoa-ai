@@ -57,7 +57,7 @@ src/heymoa_ai/
 │   │   ├── graph.py  runtime.py  approval.py  context.py
 │   │   ├── profiles/            profile 하나 = 파일 하나
 │   │   └── tools/
-│   │       ├── base.py          ToolSpec · HTTP · 실패 마커
+│   │       ├── base.py          ToolSpec · HTTP · ToolResult
 │   │       └── providers/       연동 하나 = 파일 하나
 │   │           ├── linear.py  github.py  notes.py  transcripts.py
 │   └── api/                     SSE 라우트 · 이벤트 스키마 · 매퍼
@@ -68,8 +68,12 @@ src/heymoa_ai/
     └── app.py  di.py  health.py  errors.py
 ```
 
-`platform/`이 다시 잡동사니가 되지 않게 규칙 하나를 건다. **두 슬라이스가 다 쓰는 것만
-들어간다.** 한쪽만 쓰면 그 슬라이스로 내린다.
+`platform/`이 다시 잡동사니가 되지 않게 책임을 둘로 못박는다.
+
+1. **두 슬라이스가 다 쓰는 기반**(설정 · DB · LLM · 관측 · id). 한쪽만 쓰면 그 슬라이스로 내린다
+2. **조립 지점**(`app.py` · `di.py` · `health.py`). 슬라이스를 엮는 것이라 어느 슬라이스에도 안 속한다
+
+둘 중 어디에도 안 들어가면 `platform/`에 둘 수 없다.
 
 ## 확장점
 
@@ -102,8 +106,9 @@ flowchart LR
 수집이 암묵적이면 오타 하나로 도구가 조용히 사라진다. 그래서 **`providers/`의 모든 모듈이
 `SPECS`를 내놓는지 검사하는 테스트를 같이 둔다.** 이 테스트가 없으면 이 설계를 쓰지 않는다.
 
-`_post` · `_token` · `tool_error` · `strip_error_mark`는 `base.py`로 내린다.
-`_linear_data`는 Linear GraphQL 응답 규칙이라 `linear.py`에 남는다.
+`_post` · `_token`은 `base.py`로 내린다. `_linear_data`는 Linear GraphQL 응답 규칙이라
+`linear.py`에 남는다. **마커 문자열(`tool_error` · `strip_error_mark`)은 옮기지 않는다** —
+APP-267이 `ToolResult`로 없애고, 이 작업은 그 뒤다.
 
 ### SSE 이벤트
 
