@@ -31,7 +31,7 @@ DOCS_REPO = "../docs"
 
 def _contract() -> dict[str, Any]:
     if not os.path.isdir(DOCS_REPO):
-        pytest.skip(f"{DOCS_REPO}가 없다. CI에서는 이 레포만 체크아웃한다")
+        pytest.skip(f"{DOCS_REPO}가 없습니다. CI에서는 이 레포만 체크아웃합니다 (APP-277)")
     result = subprocess.run(  # noqa: S603 — 인자가 전부 이 파일의 상수입니다
         ["git", "-C", DOCS_REPO, "show", f"origin/main:{CONTRACT}"],
         capture_output=True,
@@ -39,7 +39,7 @@ def _contract() -> dict[str, Any]:
     )
     if result.returncode != 0:
         pytest.fail(
-            f"git show origin/main:{CONTRACT} 실패 (파일명이 또 바뀌었나): {result.stderr.strip()}"
+            f"계약을 읽지 못했습니다. 파일명이 또 바뀌었는지 확인해 주세요: {result.stderr.strip()}"
         )
     return yaml.safe_load(result.stdout)  # type: ignore[no-any-return]
 
