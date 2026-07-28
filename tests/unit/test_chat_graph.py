@@ -361,11 +361,11 @@ def test_update_issue_승인_카드가_지우는_변경도_보여준다() -> Non
 def test_update_issue_승인_카드가_우선순위_유지는_안_보여준다() -> None:
     """`priority=-1`은 "그대로 둠" 센티넬입니다. 다른 필드(`label_ids`)가 바뀌어도
     우선순위 자체는 안 바뀌었으니 카드에 나오면 안 됩니다."""
-    call = {
-        "name": "linear_update_issue",
-        "id": "c1",
-        "args": {"issue_id": "x", "priority": -1, "label_ids": ["L1"]},
-    }
+    call = ToolCall(
+        name="linear_update_issue",
+        id="c1",
+        args={"issue_id": "x", "priority": -1, "label_ids": ["L1"]},
+    )
 
     summary = approval_gate.summarize(call)
 
