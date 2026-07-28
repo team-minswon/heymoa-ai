@@ -171,9 +171,10 @@ class CreateAnalysisRequest(Wire):
             callback_url=self.callbackUrl,
             language=self.language,
             participants=tuple(self.participants),
+            # 순서는 여기서 안 정합니다. `Transcript`가 세워서 갖습니다.
             segments=tuple(
                 JobSegment(text=s.text, start_ms=s.startMs, end_ms=s.endMs, speaker=s.speaker)
-                for s in sorted(usable, key=lambda s: rules.ordering_key(s.startMs, s.endMs))
+                for s in usable
             ),
         )
 

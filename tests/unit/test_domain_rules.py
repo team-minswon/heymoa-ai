@@ -6,12 +6,12 @@
 
 import pytest
 
+from heymoa_ai.domain.entities.analysis import Transcript, TranscriptSegment
 from heymoa_ai.domain.rules.chat import profile_key
 from heymoa_ai.domain.rules.transcript import (
     BLANK_TEXT,
     NEGATIVE_OFFSET,
     REVERSED_SPAN,
-    ordering_key,
     unusable_reason,
 )
 
@@ -43,16 +43,21 @@ def test_사유_문구는_로그_집계_키다() -> None:
     )
 
 
-def test_전사는_시작_시각_순으로_선다() -> None:
-    rows = [(300, 400), (0, 100), (100, 200)]
+def _seg(start: int, end: int) -> TranscriptSegment:
+    return TranscriptSegment(text=f"{start}", start_ms=start, end_ms=end)
 
-    assert sorted(rows, key=lambda r: ordering_key(*r)) == [(0, 100), (100, 200), (300, 400)]
+
+def test_전사는_만들어질_때_시작_시각_순으로_선다() -> None:
+    """**어떻게 만들어도 그렇습니다.** 정렬이 호출부에 있으면 새 경로가 그것을 빠뜨립니다."""
+    transcript = Transcript(segments=(_seg(300, 400), _seg(0, 100), _seg(100, 200)))
+
+    assert [s.start_ms for s in transcript.segments] == [0, 100, 300]
 
 
 def test_시작이_같으면_끝이_이른_것이_앞이다() -> None:
-    rows = [(0, 500), (0, 100)]
+    transcript = Transcript(segments=(_seg(0, 500), _seg(0, 100)))
 
-    assert sorted(rows, key=lambda r: ordering_key(*r)) == [(0, 100), (0, 500)]
+    assert [s.end_ms for s in transcript.segments] == [100, 500]
 
 
 @pytest.mark.parametrize(

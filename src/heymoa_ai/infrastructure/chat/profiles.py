@@ -8,7 +8,7 @@ agent도 그래프도 하나입니다. 다른 것은 시스템 프롬프트와 �
 from dataclasses import dataclass
 
 from heymoa_ai.domain.entities.chat import ChatKind, ChatScope
-from heymoa_ai.domain.rules.chat import profile_key
+from heymoa_ai.domain.rules.chat import ProfileKey, profile_key
 from heymoa_ai.infrastructure.chat.context import ContextStrategy, NoteIndex, WholeNote
 from heymoa_ai.infrastructure.chat.tools.registry import PROVIDERS
 
@@ -47,7 +47,7 @@ class AgentProfile:
     **도구 인자가 아니라 여기 있는 이유**는 모델이 뒤집을 수 없어야 하기 때문입니다."""
 
 
-PROFILES: dict[str, AgentProfile] = {
+PROFILES: dict[ProfileKey, AgentProfile] = {
     "meeting": AgentProfile(
         key="meeting",
         prompt_name="chat/meeting",

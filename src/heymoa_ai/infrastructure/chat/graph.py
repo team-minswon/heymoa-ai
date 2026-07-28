@@ -56,6 +56,7 @@ from heymoa_ai.domain.entities.chat import (
     TurnStarted,
 )
 from heymoa_ai.domain.ports.chat import ApprovalRegistry
+from heymoa_ai.domain.rules.chat import ProfileKey
 from heymoa_ai.infrastructure.chat.approval import InProcessApprovalRegistry
 from heymoa_ai.infrastructure.chat.approval_gate import ApprovalRequest, approve, needs_approval
 from heymoa_ai.infrastructure.chat.events import clamped, failed, mark_failure, text_of, tool_events
@@ -108,7 +109,9 @@ class ChatState(TypedDict):
     """**checkpoint에 남는 전부입니다.** 여기 넣는 것은 DB에 쓴다는 뜻입니다."""
 
     messages: Annotated[list[AnyMessage], add_messages]
-    profile_key: str
+    profile_key: ProfileKey
+    """`Literal`이라 `PROFILES` 키와 갈라지면 mypy가 잡습니다. 런타임 값은 그대로 문자열이라
+    기존 checkpoint가 그대로 읽힙니다."""
 
 
 type _Graph = CompiledStateGraph[ChatState, ChatContext, ChatInput, ChatState]
