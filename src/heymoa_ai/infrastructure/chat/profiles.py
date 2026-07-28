@@ -26,7 +26,7 @@ COMMON = (
 
 @dataclass(frozen=True, slots=True)
 class AgentProfile:
-    key: str
+    key: ProfileKey
     instruction: str
     prompt_name: str
     context: ContextStrategy

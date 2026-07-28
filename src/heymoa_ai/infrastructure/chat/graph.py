@@ -114,6 +114,12 @@ class ChatState(TypedDict):
     기존 checkpoint가 그대로 읽힙니다."""
 
 
+class _ProfileChosen(TypedDict):
+    """`select-profile` 노드가 상태에 적는 것 전부입니다."""
+
+    profile_key: ProfileKey
+
+
 type _Graph = CompiledStateGraph[ChatState, ChatContext, ChatInput, ChatState]
 type _Payload = ChatInput | Command[str]
 """첫 실행은 메시지를, 승인 재개는 `Command`를 넣습니다."""
@@ -366,7 +372,7 @@ class LangGraphChatAgent:
         return {"messages": [reply]}
 
 
-def _route_profile(state: ChatState, runtime: Runtime[ChatContext]) -> dict[str, str]:
+def _route_profile(state: ChatState, runtime: Runtime[ChatContext]) -> _ProfileChosen:
     """`(chatKind, scope)`로 profile을 정합니다. **그래프의 첫 단계입니다.**
 
     규칙 자체는 `profiles.select_profile`에 있습니다. 여기는 그것을 상태에 적을 뿐이라
