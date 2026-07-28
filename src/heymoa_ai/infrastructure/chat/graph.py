@@ -23,6 +23,7 @@ import asyncio
 import logging
 import re
 from collections.abc import AsyncIterator, Callable, Iterator
+from dataclasses import replace
 from typing import Annotated, Any, TypedDict
 from uuid import uuid4
 
@@ -61,7 +62,12 @@ from heymoa_ai.domain.ports.chat import ApprovalRegistry
 from heymoa_ai.infrastructure.chat.approval import InProcessApprovalRegistry
 from heymoa_ai.infrastructure.chat.profiles import PROFILES, select_profile
 from heymoa_ai.infrastructure.chat.runtime import ChatContext
-from heymoa_ai.infrastructure.chat.tools.registry import WRITE_TOOLS, contract_name, tools_for
+from heymoa_ai.infrastructure.chat.tools.registry import (
+    WRITE_TOOLS,
+    clamp,
+    contract_name,
+    tools_for,
+)
 from heymoa_ai.infrastructure.chat.tools.result import ToolResult
 from heymoa_ai.infrastructure.chat.tools.types import ChatDeps
 from heymoa_ai.infrastructure.config import Settings
@@ -265,7 +271,7 @@ class LangGraphChatAgent:
         profile = PROFILES[state["profile_key"]]
         if not profile.tools or self._deps is None:
             return []
-        return tools_for(self._deps, turn.credentials)
+        return tools_for(self._deps, turn.credentials, profile.tools)
 
     async def _tools(self, state: ChatState, runtime: Runtime[ChatContext]) -> dict[str, Any]:
         """이 턴에 허용된 도구만 달아 실행합니다. **쓰기 도구는 여기서 멈춥니다.**
@@ -296,7 +302,7 @@ class LangGraphChatAgent:
             result: dict[str, Any] = await node.ainvoke(
                 {**state, "messages": [*state["messages"][:-1], trimmed]}
             )
-            messages.extend(_mark_failure(m) for m in result.get("messages", []))
+            messages.extend(_mark_failure(_clamped(m)) for m in result.get("messages", []))
         return {"messages": messages}
 
     async def _agent(self, state: ChatState, runtime: Runtime[ChatContext]) -> dict[str, Any]:
@@ -408,6 +414,31 @@ def _tool_events(update: Any, seen: set[str]) -> Iterator[ChatTurnEvent]:
                 )
             if node == TOOLS_NODE and isinstance(message, ToolMessage):
                 yield _finished(message)
+
+
+def _clamped(message: Any) -> Any:
+    """도구 결과를 그 도구의 상한까지 줄입니다.
+
+    **한 곳에서 합니다.** 예전에는 `notes_read`만 자기 안에서 8000자로 잘랐고 나머지는
+    무제한이었습니다. 도구가 늘 때마다 자르는 것을 기억해야 하면 언젠가 빠뜨립니다.
+
+    **`artifact`도 같이 줄입니다.** `content`만 줄이면 `ToolResult.text`에 원문이 남고,
+    그것도 checkpoint에 저장돼서 크기 상한이 실제로는 동작하지 않습니다.
+    """
+    if not isinstance(message, ToolMessage):
+        return message
+    content = str(message.content)
+    shortened = clamp(str(message.name or ""), content)
+    if shortened == content:
+        return message
+    result = ToolResult.of(message.artifact)
+    return ToolMessage(
+        content=shortened,
+        tool_call_id=message.tool_call_id,
+        name=message.name,
+        artifact=replace(result, text=shortened) if result is not None else message.artifact,
+        status=message.status,
+    )
 
 
 def _mark_failure(message: Any) -> Any:

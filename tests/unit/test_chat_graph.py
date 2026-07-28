@@ -23,7 +23,7 @@ from heymoa_ai.infrastructure.chat import graph as chat_graph
 from heymoa_ai.infrastructure.chat.context import NoteIndex, WholeNote
 from heymoa_ai.infrastructure.chat.graph import LangGraphChatAgent
 from heymoa_ai.infrastructure.chat.profiles import PROFILES, select_profile
-from heymoa_ai.infrastructure.chat.tools.result import success
+from heymoa_ai.infrastructure.chat.tools.result import ToolResult, success
 from heymoa_ai.infrastructure.heymoa_server.context_client import HttpContextClient
 
 NOTE_BODY: dict[str, Any] = {
@@ -312,3 +312,20 @@ async def test_langfuse_prompt가_없으면_template를_끼우지_않는다(monk
         pass
 
     assert not any("langfuse_prompt" in m for m in probe.metadatas)
+
+
+def test_상한을_넘으면_artifact도_같이_줄인다() -> None:
+    """**`content`만 줄이면 checkpoint 상한이 동작하지 않습니다.**
+
+    `ToolResult.text`에 원문이 남고 그것도 함께 저장됩니다.
+    """
+    long_text = "\n".join(["가" * 200] * 200)
+    content, artifact = success(long_text)
+    message = ToolMessage(content=content, tool_call_id="c1", name="notes_read", artifact=artifact)
+
+    clamped = chat_graph._clamped(message)
+    restored = ToolResult.of(clamped.artifact)
+
+    assert len(str(clamped.content)) < len(long_text)
+    assert restored is not None
+    assert restored.text == clamped.content, "artifact에 원문이 남았습니다"
