@@ -9,7 +9,11 @@ import pytest
 from pydantic import ValidationError
 
 from heymoa_ai.infrastructure.config import Settings
-from heymoa_ai.infrastructure.logging_config import LOG_FORMAT, _OtelIdsFilter
+from heymoa_ai.infrastructure.logging_config import (
+    LOG_FORMAT,
+    UVICORN_LOGGERS,
+    _OtelIdsFilter,
+)
 from heymoa_ai.presentation.app import create_app
 
 
@@ -106,6 +110,26 @@ def test_log_dir이_없으면_파일_핸들러를_안_붙인다() -> None:
 
     handlers = logging.getLogger().handlers
     assert not any(isinstance(handler, RotatingFileHandler) for handler in handlers)
+
+
+@pytest.mark.parametrize("name", UVICORN_LOGGERS)
+def test_uvicorn_로그도_파일에_남는다(name: str, tmp_path: Path) -> None:
+    """uvicorn은 `propagate=False`에 자기 핸들러를 씁니다.
+
+    그대로 두면 **기동 오류와 접근 로그가 파일에도 OTLP에도 안 남고** Docker json-file에만
+    남는데, 그건 배포가 컨테이너를 교체하면 사라집니다. 앱이 왜 못 떴는지가 배포와 함께
+    없어지는 셈입니다.
+    """
+    uvicorn_logger = logging.getLogger(name)
+    uvicorn_logger.addHandler(logging.NullHandler())
+    uvicorn_logger.propagate = False
+
+    create_app(Settings(log_dir=str(tmp_path / "logs")))
+    uvicorn_logger.warning("기동에 실패했습니다")
+
+    written = (tmp_path / "logs" / "app.log").read_text(encoding="utf-8")
+    assert "기동에 실패했습니다" in written
+    assert not uvicorn_logger.handlers, "자기 핸들러가 남으면 같은 줄이 두 번 찍힙니다"
 
 
 @pytest.mark.parametrize("given", ["debug", " Debug ", "DEBUG"])

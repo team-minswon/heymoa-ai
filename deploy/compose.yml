@@ -103,5 +103,13 @@ services:
       # 실패를 잡아 이전 이미지로 되돌립니다.
       driver: json-file
       options:
+        # **`non-blocking`을 유지합니다.** 드라이버를 바꿨다고 이 방어를 놓치면 안 됩니다 —
+        # 기본 blocking 전달에서 디스크가 느려지면 컨테이너 stdout 파이프가 차고, 로그를
+        # 쓰며 요청을 처리하는 앱이 같이 멈춥니다. 관측이 관측 대상을 죽이는 구조입니다.
+        # `max-size` 회전은 이 backpressure를 막지 못합니다.
+        #
+        # 대신 버퍼가 차면 이 경로의 로그를 버립니다. 그 손실은 OTLP와 파일이 메웁니다.
+        mode: non-blocking
+        max-buffer-size: 4m
         max-size: "10m"
         max-file: "3"

@@ -50,6 +50,28 @@ class _OtelIdsFilter(logging.Filter):
         return True
 
 
+UVICORN_LOGGERS = ("uvicorn", "uvicorn.error", "uvicorn.access")
+"""uvicorn이 자기 핸들러를 붙이고 `propagate=False`로 잠가두는 로거들입니다."""
+
+
+def _route_uvicorn_to_root() -> None:
+    """uvicorn 로그를 루트로 흘려보냅니다.
+
+    **이게 없으면 기동 오류와 접근 로그가 파일에도 OTLP에도 안 남습니다.** uvicorn은
+    자기 핸들러로 stdout에만 쓰고 `propagate=False`라 루트를 거치지 않는데, 파일 핸들러와
+    OTel 핸들러는 둘 다 루트에 붙습니다. 그러면 그 로그가 갈 곳은 Docker `json-file`뿐이고,
+    그건 배포가 컨테이너를 교체하면 사라집니다 — **앱이 왜 못 떴는지가 배포와 함께
+    없어집니다.**
+
+    자기 핸들러를 떼고 전파를 켭니다. 남겨두면 같은 줄이 두 번 찍힙니다.
+    """
+    for name in UVICORN_LOGGERS:
+        logger = logging.getLogger(name)
+        for handler in list(logger.handlers):
+            logger.removeHandler(handler)
+        logger.propagate = True
+
+
 def configure(level: str, log_dir: str | None = None) -> None:
     """루트 로거에 형식·레벨·필터를 걸고, `log_dir`이 있으면 회전 파일 핸들러를 붙입니다.
 
@@ -63,6 +85,7 @@ def configure(level: str, log_dir: str | None = None) -> None:
 
     root = logging.getLogger()
     root.setLevel(level)
+    _route_uvicorn_to_root()
 
     otel_ids = _OtelIdsFilter()
     for handler in root.handlers:
