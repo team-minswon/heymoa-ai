@@ -9,27 +9,38 @@
 from typing import Protocol
 
 from heymoa_ai.domain.entities.chat import ChatTurn
-from heymoa_ai.infrastructure.heymoa_server.context_client import HttpContextClient
+from heymoa_ai.infrastructure.heymoa_server.schemas import NoteContext, WorkspaceNote
 
-__all__ = ["ContextStrategy", "NoteIndex", "WholeNote"]
+__all__ = ["ContextReader", "ContextStrategy", "NoteIndex", "WholeNote"]
 
 NO_SUMMARY = "이 회의는 아직 진행 중이라 요약이 없습니다. 아래 전사는 지금까지 확정된 부분입니다."
 
 
+class ContextReader(Protocol):
+    """전략이 실제로 부르는 두 가지입니다.
+
+    구체 클라이언트를 받으면 그 HTTP 구현에 묶여서 Protocol을 만든 이유가 사라집니다.
+    """
+
+    async def note_context(self, note_id: str) -> NoteContext: ...
+
+    async def workspace_notes(self, workspace_id: str) -> list[WorkspaceNote]: ...
+
+
 class ContextStrategy(Protocol):
-    """상태가 없습니다 — 클라이언트를 인자로 받습니다.
+    """상태가 없습니다 — 읽는 쪽을 인자로 받습니다.
 
     필드로 들고 있으면 `PROFILES`를 import 시점에 만들 수 없어서, 배선이 모듈 수준에서
     한 번 더 갈라집니다.
     """
 
-    async def assemble(self, client: HttpContextClient, turn: ChatTurn) -> str: ...
+    async def assemble(self, client: ContextReader, turn: ChatTurn) -> str: ...
 
 
 class WholeNote:
     """노트 하나의 전사와 요약을 통째로 넣습니다."""
 
-    async def assemble(self, client: HttpContextClient, turn: ChatTurn) -> str:
+    async def assemble(self, client: ContextReader, turn: ChatTurn) -> str:
         if not turn.note_id:
             return "노트가 지정되지 않았습니다."
         note = await client.note_context(turn.note_id)
@@ -47,7 +58,7 @@ class WholeNote:
 class NoteIndex:
     """워크스페이스의 노트 목록만 넣습니다. 본문은 도구가 필요할 때 읽습니다(APP-108)."""
 
-    async def assemble(self, client: HttpContextClient, turn: ChatTurn) -> str:
+    async def assemble(self, client: ContextReader, turn: ChatTurn) -> str:
         notes = await client.workspace_notes(turn.workspace_id)
         if not notes:
             return "# 워크스페이스 노트 목록\n\n(아직 노트가 없습니다)"
