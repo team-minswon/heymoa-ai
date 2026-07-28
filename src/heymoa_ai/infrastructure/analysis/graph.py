@@ -1,7 +1,6 @@
 import asyncio
 import logging
-from collections.abc import Callable
-from typing import Any, Protocol, TypedDict, cast
+from typing import Any, TypedDict, cast
 
 import httpx
 import openai
@@ -16,10 +15,9 @@ from heymoa_ai.domain.entities.analysis import AnalysisResult, Transcript, Trans
 from heymoa_ai.domain.errors import AnalysisFailedError, AnalysisTimeoutError
 from heymoa_ai.infrastructure.analysis.embedding import TranscriptEmbedder
 from heymoa_ai.infrastructure.analysis.sections import SECTIONS, Section
-from heymoa_ai.infrastructure.config import Settings
+from heymoa_ai.infrastructure.graph_runtime import ChatModel, GraphRuntime
 from heymoa_ai.infrastructure.llm import CachedPrompt
 from heymoa_ai.infrastructure.metrics import TurnMetrics
-from heymoa_ai.infrastructure.prompts import resolve_prompt
 
 __all__ = ["LangGraphAnalyzer"]
 
@@ -78,12 +76,6 @@ RUN_NAME = "analyze-transcript"
 그런 값(`run_key` 등)은 `metadata`로 보냅니다."""
 
 
-class ChatModel(Protocol):
-    """LangChain 쪽 시그니처가 넓어서 positional-only + kwargs로 열어야 `ChatOpenAI`가 맞습니다."""
-
-    async def ainvoke(self, input: Any, /, *args: Any, **kwargs: Any) -> Any: ...
-
-
 class _State(TypedDict, total=False):
     transcript: str
     """요약 노드 셋이 쓰는 markdown입니다.
@@ -130,17 +122,12 @@ class _Output(TypedDict, total=False):
 class LangGraphAnalyzer:
     def __init__(
         self,
-        model: ChatModel,
-        callback_factory: Callable[[], list[Any]] | None = None,
+        runtime: GraphRuntime[ChatModel],
         embedder: TranscriptEmbedder | None = None,
-        settings: Settings | None = None,
     ) -> None:
-        self._model = model
-        # 실행마다 새 핸들러입니다. 하나를 나눠 쓰면 `last_trace_id`가 남의 실행을
-        # 가리켜서 지연 점수가 엉뚱한 trace에 붙습니다.
-        self._callback_factory = callback_factory or list
+        self._runtime = runtime
+        self._model = runtime.model
         self._embedder = embedder
-        self._settings = settings
         self._graph = self._build()
 
     async def analyze(
@@ -148,7 +135,7 @@ class LangGraphAnalyzer:
     ) -> AnalysisResult:
         """`run_key`는 로그와 trace를 잇는 열쇠입니다. 없으면 trace가 익명 실행 더미가 됩니다."""
         # 이 실행 전용 콜백입니다. 끝난 뒤 여기서 trace id를 되받습니다.
-        callbacks = self._callback_factory()
+        callbacks = self._runtime.callback_factory()
         config = {
             "run_name": RUN_NAME,
             "metadata": {"feature": FEATURE, "run_key": run_key, "langfuse_tags": [FEATURE]},
@@ -270,11 +257,7 @@ class LangGraphAnalyzer:
                 f"\n\n---\n\n## 이미 뽑아 둔 {key}\n{state.get(key, '')}"
                 for key in section.depends_on
             )
-            # 동기 SDK 호출입니다. `to_thread`로 빼야 냉시작·캐시 미스에서 Langfuse 조회가
-            # 이벤트 루프를 붙들지 않습니다 — 섹션 셋이 병렬로 돌 때 특히 중요합니다.
-            resolved = await asyncio.to_thread(
-                resolve_prompt, section.prompt_name, section.instruction, self._settings
-            )
+            resolved = await self._runtime.resolve(section.prompt_name, section.instruction)
             prompt = CachedPrompt(prefix=prefix, instruction=resolved.text).render()
             if resolved.langfuse_prompt is not None:
                 # 링크는 template의 on_chain_start에서만 등록됩니다 (LLM config metadata는 strip만 됨).

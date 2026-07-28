@@ -11,8 +11,10 @@ import pytest
 from heymoa_ai.domain.entities.analysis import AnalysisResult, Transcript
 from heymoa_ai.infrastructure.analysis.graph import LangGraphAnalyzer
 from heymoa_ai.infrastructure.config import Settings
+from heymoa_ai.infrastructure.graph_runtime import GraphRuntime
 from heymoa_ai.infrastructure.llm import build_chat_model
 from heymoa_ai.infrastructure.tracing import build_tracing_callback_factory, flush_tracing
+from heymoa_ai.presentation.di import build_prompt_source
 
 from .cases import CASES
 
@@ -36,12 +38,16 @@ def analyzer() -> Iterator[LangGraphAnalyzer]:
     """
     # 환경변수만 보면 `.env`에만 키를 넣은 사람은 이유도 모른 채 건너뛰게 됩니다.
     settings = Settings()
-    if not settings.openai_api_key.get_secret_value():
+    if not settings.llm.api_key.get_secret_value():
         pytest.skip("OPENAI_API_KEY가 없다")
-    # settings를 넘겨야 eval이 Langfuse production 프롬프트를 검증합니다. 키가 없으면
-    # resolve_prompt가 코드 상수 fallback으로 빠지므로 키 없는 eval은 지금과 동일합니다.
+    # 프롬프트 소스를 넘겨야 eval이 Langfuse production 프롬프트를 검증합니다.
+    # 키가 없으면 `StaticPrompts`라 코드 상수로 도는, 지금과 같은 동작입니다.
     yield LangGraphAnalyzer(
-        build_chat_model(settings), build_tracing_callback_factory(settings), settings=settings
+        GraphRuntime(
+            build_chat_model(settings.llm, settings.llm.reasoning_effort),
+            prompts=build_prompt_source(settings),
+            callback_factory=build_tracing_callback_factory(settings.observability),
+        )
     )
     flush_tracing()
 
@@ -224,7 +230,7 @@ class _FakeEmbeddings:
 @pytest.fixture(scope="session")
 def chat_settings() -> Settings:
     settings = Settings()
-    if not settings.openai_api_key.get_secret_value():
+    if not settings.llm.api_key.get_secret_value():
         pytest.skip("OPENAI_API_KEY가 없다")
     return settings
 
@@ -238,11 +244,14 @@ def run_chat(chat_settings: Settings):  # type: ignore[no-untyped-def]
     안 부르면 그래프 내부 trace가 버퍼에 남은 채 pytest가 죽어 Langfuse에 안 남습니다.
     """
     # 실제 임베딩은 안 씁니다 — 검색은 `_FakeStore`가 미리 심은 hit로 답합니다.
-    # **운영 채팅과 같은 설정으로 답을 만듭니다** (APP-236). `for_chat`을 빠뜨리면 eval이
+    # **운영 채팅과 같은 설정으로 답을 만듭니다** (APP-236). `chat_effort`를 빠뜨리면 eval이
     # 분석용 추론 강도로 답을 만들어 채점하게 되고, 채팅 강도를 낮췄을 때 생기는 품질
     # 저하가 여기서 초록불로 남습니다 — 재는 대상이 운영과 다른 것입니다.
-    model = build_chat_model(chat_settings, for_chat=True)
-    callback_factory = build_tracing_callback_factory(chat_settings)
+    runtime = GraphRuntime(
+        build_chat_model(chat_settings.llm, chat_settings.llm.chat_effort),
+        prompts=build_prompt_source(chat_settings),
+        callback_factory=build_tracing_callback_factory(chat_settings.observability),
+    )
     cache: dict[str, list[_TurnRun]] = {}
 
     async def run(case: ChatCase) -> list[_TurnRun]:
@@ -266,15 +275,7 @@ def run_chat(chat_settings: Settings):  # type: ignore[no-untyped-def]
             embeddings=_FakeEmbeddings([str(h["text"]) for h in case.search_hits]),
             store=_FakeStore(case.search_hits, capture),  # type: ignore[arg-type]
         )
-        # settings로 Langfuse production 프롬프트를 검증합니다 (키 없으면 fallback, 지금과 동일).
-        agent = LangGraphChatAgent(
-            model,
-            context_client,
-            InMemorySaver(),
-            callback_factory,
-            deps,
-            settings=chat_settings,
-        )
+        agent = LangGraphChatAgent(runtime, context_client, InMemorySaver(), deps)
 
         runs: list[_TurnRun] = []
         for turn in case.turns:

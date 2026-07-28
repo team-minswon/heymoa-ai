@@ -20,10 +20,10 @@ from httpx import ASGITransport
 from langchain_core.messages import AIMessage, ToolCall
 from sqlalchemy import create_engine, text
 
-from conftest import ScriptedChatModel, _FakeEmbeddings, _Server, compose_fake
+from conftest import ScriptedChatModel, _FakeEmbeddings, _Server, app_settings, compose_fake
 from heymoa_ai.domain.entities.analysis import TranscriptSegment
 from heymoa_ai.infrastructure.analysis.embedding import OpenAIEmbedder
-from heymoa_ai.infrastructure.config import Settings
+from heymoa_ai.infrastructure.config import DatabaseSettings
 from heymoa_ai.infrastructure.db import create_engine as create_async_engine
 from heymoa_ai.infrastructure.db import create_session_factory
 from heymoa_ai.infrastructure.store.embeddings import PgEmbeddingStore
@@ -52,7 +52,7 @@ def tools_db(schema: str) -> Iterator[str]:
 @pytest.fixture
 async def seeded(tools_db: str) -> AsyncIterator[str]:
     """두 워크스페이스의 전사를 심습니다. 하나는 우리 것, 하나는 남의 것입니다."""
-    engine = create_async_engine(Settings(database_url=tools_db))
+    engine = create_async_engine(DatabaseSettings(url=tools_db))
     store = PgEmbeddingStore(create_session_factory(engine))
     embedder = OpenAIEmbedder(_FakeEmbeddings(), store)
     for note_id, body in ((OUR_NOTE, OUR_TEXT), (OTHER_NOTE, OTHER_TEXT)):
@@ -70,12 +70,7 @@ def _app(
     transport: httpx.AsyncBaseTransport | None = None,
 ) -> Any:
     return create_app(
-        Settings(
-            database_url=db,
-            heymoa_server_base_url="http://server",
-            internal_token="internal-token",  # type: ignore[arg-type]  # noqa: S106
-            openai_api_key="sk-test",  # type: ignore[arg-type]
-        ),
+        app_settings(db),
         build=compose_fake(
             chat_model=model,
             embeddings=_FakeEmbeddings(),

@@ -8,7 +8,7 @@ from pathlib import Path
 import pytest
 from pydantic import ValidationError
 
-from heymoa_ai.infrastructure.config import Settings
+from heymoa_ai.infrastructure.config import ObservabilitySettings, Settings
 from heymoa_ai.infrastructure.logging_config import (
     LOG_FORMAT,
     UVICORN_LOGGERS,
@@ -34,7 +34,7 @@ def restore_root_level() -> Iterator[None]:
 
 
 def test_설정한_레벨이_루트_로거에_먹는다() -> None:
-    create_app(Settings(log_level="WARNING"))
+    create_app(Settings(observability=ObservabilitySettings(log_level="WARNING")))
 
     assert logging.getLogger().level == logging.WARNING
 
@@ -96,7 +96,7 @@ def test_계측이_있으면_trace_id가_그대로_찍힌다() -> None:
 
 def test_log_dir을_주면_파일에도_쓴다(tmp_path: Path) -> None:
     """운영에서 이 파일이 유일한 포렌식 사본입니다. 안 생기면 유실 시 볼 것이 없습니다."""
-    create_app(Settings(log_dir=str(tmp_path / "logs")))
+    create_app(Settings(observability=ObservabilitySettings(log_dir=str(tmp_path / "logs"))))
 
     logging.getLogger("heymoa_ai.test").info("분석을 마쳤습니다")
 
@@ -124,7 +124,7 @@ def test_uvicorn_로그도_파일에_남는다(name: str, tmp_path: Path) -> Non
     uvicorn_logger.addHandler(logging.NullHandler())
     uvicorn_logger.propagate = False
 
-    create_app(Settings(log_dir=str(tmp_path / "logs")))
+    create_app(Settings(observability=ObservabilitySettings(log_dir=str(tmp_path / "logs"))))
     uvicorn_logger.warning("기동에 실패했습니다")
 
     written = (tmp_path / "logs" / "app.log").read_text(encoding="utf-8")
@@ -135,7 +135,7 @@ def test_uvicorn_로그도_파일에_남는다(name: str, tmp_path: Path) -> Non
 @pytest.mark.parametrize("given", ["debug", " Debug ", "DEBUG"])
 def test_레벨은_소문자로_줘도_받는다(given: str) -> None:
     """환경변수를 소문자로 쓰는 관행이 흔합니다. 그대로 넘기면 기동에서 터집니다."""
-    create_app(Settings(log_level=given))
+    create_app(Settings(observability=ObservabilitySettings(log_level=given)))
 
     assert logging.getLogger().level == logging.DEBUG
 
@@ -143,4 +143,4 @@ def test_레벨은_소문자로_줘도_받는다(given: str) -> None:
 def test_레벨이_아닌_값은_기동을_막는다() -> None:
     """오타를 조용히 무시하면 로그가 안 나오는 이유를 못 찾습니다."""
     with pytest.raises(ValidationError):
-        Settings(log_level="verbose")
+        Settings(observability=ObservabilitySettings(log_level="verbose"))

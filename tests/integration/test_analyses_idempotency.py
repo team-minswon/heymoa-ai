@@ -10,9 +10,8 @@ import httpx
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
-from conftest import compose_fake
+from conftest import app_settings, compose_fake
 from heymoa_ai.domain.entities.analysis import AnalysisResult
-from heymoa_ai.infrastructure.config import Settings
 from heymoa_ai.presentation.app import create_app
 
 RESULT = AnalysisResult(
@@ -49,11 +48,7 @@ def _build(migrated: str, analyzer: CountingAnalyzer, callbacks: list[httpx.Requ
     # 채팅 agent가 붙은 뒤로 lifespan이 LLM 클라이언트를 만듭니다. 키가 없으면 기동에서
     # 죽습니다 — 여기 테스트는 분석만 보고 LLM을 부르지 않으니 더미로 채웁니다.
     app = create_app(
-        Settings(
-            database_url=migrated,
-            openai_api_key="sk-test",  # type: ignore[arg-type]
-            heymoa_server_base_url="http://server",  # callbackUrl origin과 같아야 202입니다
-        ),
+        app_settings(migrated),
         build=compose_fake(analyzer=analyzer, callback=httpx.MockTransport(handler)),
     )
     return app

@@ -19,10 +19,9 @@ ponytail: 도구 결과를 안 자릅니다. 대화가 길어지면 프롬프트
 턴 수나 토큰이 문제로 관측되면 오래된 `ToolMessage`를 요약으로 접습니다
 """
 
-import asyncio
 import logging
-from collections.abc import AsyncIterator, Callable
-from typing import Annotated, Any, TypedDict
+from collections.abc import AsyncIterator
+from typing import Annotated, Any, TypedDict, cast
 from uuid import uuid4
 
 from langchain_core.messages import (
@@ -32,6 +31,7 @@ from langchain_core.messages import (
     ToolMessage,
 )
 from langchain_core.prompts import ChatPromptTemplate, MessagesPlaceholder
+from langchain_core.runnables import Runnable
 from langgraph.checkpoint.base import BaseCheckpointSaver
 from langgraph.graph import END, START, StateGraph
 from langgraph.graph.message import add_messages
@@ -59,11 +59,10 @@ from heymoa_ai.infrastructure.chat.profiles import PROFILES, select_profile
 from heymoa_ai.infrastructure.chat.runtime import ChatContext
 from heymoa_ai.infrastructure.chat.tools.registry import tools_for
 from heymoa_ai.infrastructure.chat.tools.types import ChatDeps
-from heymoa_ai.infrastructure.config import Settings
+from heymoa_ai.infrastructure.graph_runtime import GraphRuntime, ToolCallingModel
 from heymoa_ai.infrastructure.heymoa_server.context_client import HttpContextClient
 from heymoa_ai.infrastructure.llm import CachedPrompt
 from heymoa_ai.infrastructure.metrics import TurnMetrics
-from heymoa_ai.infrastructure.prompts import resolve_prompt
 
 __all__ = ["ChatContext", "ChatState", "LangGraphChatAgent"]
 
@@ -101,22 +100,17 @@ class ChatState(TypedDict):
 class LangGraphChatAgent:
     def __init__(
         self,
-        model: Any,
+        runtime: GraphRuntime[ToolCallingModel],
         context_client: HttpContextClient,
         checkpointer: BaseCheckpointSaver[Any] | None = None,
-        callback_factory: Callable[[], list[Any]] | None = None,
         deps: ChatDeps | None = None,
         approvals: ApprovalRegistry | None = None,
-        settings: Settings | None = None,
     ) -> None:
-        self._model = model
+        self._runtime = runtime
+        self._model = runtime.model
         self._context = context_client
-        # **턴마다 새 핸들러를 받습니다.** 하나를 나눠 쓰면 `last_trace_id`가 남의
-        # 턴을 가리켜서 지연 점수가 엉뚱한 trace에 붙습니다.
-        self._callback_factory = callback_factory or list
         self._deps = deps
         self._approvals = approvals or InProcessApprovalRegistry()
-        self._settings = settings
         # checkpointer가 없으면 `interrupt()`가 아예 못 돕니다 — 상태를 저장할 곳이 없습니다.
         # 그래서 승인 확인도 건너뜁니다 (`aget_state`가 터집니다).
         self._can_interrupt = checkpointer is not None
@@ -132,7 +126,7 @@ class LangGraphChatAgent:
         """
         metrics = TurnMetrics(feature=FEATURE, run_key=turn.chat_id)
         # 이 턴 전용 콜백입니다. 끝난 뒤 여기서 trace id를 되받습니다.
-        callbacks = self._callback_factory()
+        callbacks = self._runtime.callback_factory()
         # 기본값이 `aborted`입니다. 종료 이벤트를 못 보고 끝나면 그게 사실입니다.
         outcome = "aborted"
         try:
@@ -326,11 +320,7 @@ class LangGraphChatAgent:
         turn = runtime.context.turn
         profile = PROFILES[state["profile_key"]]
         prefix = await profile.context.assemble(self._context, turn)
-        # 동기 SDK 호출입니다. `to_thread`로 빼야 냉시작·캐시 미스에서 Langfuse 조회가
-        # 이벤트 루프를 붙들어 같은 워커의 다른 SSE 응답을 지연시키지 않습니다.
-        resolved = await asyncio.to_thread(
-            resolve_prompt, profile.prompt_name, profile.instruction, self._settings
-        )
+        resolved = await self._runtime.resolve(profile.prompt_name, profile.instruction)
         system = CachedPrompt(prefix=prefix, instruction=resolved.text).render()
         model = self._model
         # **연동 안 된 도구는 모델에게 아예 안 보입니다.** 없는 도구를 부르고 실패하는 것보다
@@ -347,7 +337,9 @@ class LangGraphChatAgent:
                 [SystemMessage(system), MessagesPlaceholder("messages")]
             )
             template.metadata = {"langfuse_prompt": resolved.langfuse_prompt}
-            reply = await (template | model).ainvoke({"messages": state["messages"]})
+            # 링크 경로의 model은 항상 실제 Runnable(ChatOpenAI)입니다. Protocol을 좁힙니다.
+            chain = template | cast(Runnable[Any, Any], model)
+            reply = await chain.ainvoke({"messages": state["messages"]})
         else:
             reply = await model.ainvoke([SystemMessage(system), *state["messages"]])
         return {"messages": [reply]}

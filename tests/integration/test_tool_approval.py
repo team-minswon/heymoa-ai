@@ -18,8 +18,7 @@ from httpx import ASGITransport
 from langchain_core.messages import AIMessage, ToolCall
 from sqlalchemy import create_engine, text
 
-from conftest import ScriptedChatModel, _FakeEmbeddings, _Server, compose_fake
-from heymoa_ai.infrastructure.config import Settings
+from conftest import ScriptedChatModel, _FakeEmbeddings, _Server, app_settings, compose_fake
 from heymoa_ai.presentation.app import create_app
 
 CHAT_ID = "0K9APPROVAL01"
@@ -119,14 +118,8 @@ def _creating_model(rounds: int = 1) -> ScriptedChatModel:
 
 def _app(db: str, model: ScriptedChatModel, external: _External) -> Any:
     app = create_app(
-        Settings(
-            database_url=db,
-            heymoa_server_base_url="http://server",
-            internal_token="internal-token",  # type: ignore[arg-type]  # noqa: S106
-            openai_api_key="sk-test",  # type: ignore[arg-type]
-            # 승인이 안 오는 경로를 테스트가 300초 기다릴 수는 없습니다.
-            approval_timeout_seconds=0.3,
-        ),
+        # 승인이 안 오는 경로를 테스트가 300초 기다릴 수는 없습니다.
+        app_settings(db, approval_timeout_seconds=0.3),
         build=compose_fake(
             chat_model=model,
             embeddings=_FakeEmbeddings(),

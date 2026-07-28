@@ -25,8 +25,7 @@ from langchain_core.language_models.fake_chat_models import GenericFakeChatModel
 from langchain_core.messages import AIMessage
 from sqlalchemy import create_engine, text
 
-from conftest import compose_fake
-from heymoa_ai.infrastructure.config import Settings
+from conftest import app_settings, compose_fake
 from heymoa_ai.presentation.app import create_app
 
 CHAT_ID = "0K9GVJT2C4Q2A"
@@ -102,12 +101,7 @@ def _app(db: str, server: _Server, *replies: str) -> FastAPI:
     이 테스트가 프롬프트를 되읽으려고 잡아두는 자리입니다."""
     spy = _SpyModel(messages=iter([AIMessage(content=r) for r in replies]), prompts=[])
     app = create_app(
-        Settings(
-            database_url=db,
-            heymoa_server_base_url="http://server",
-            internal_token="internal-token",  # type: ignore[arg-type]  # noqa: S106
-            openai_api_key="sk-test",  # type: ignore[arg-type]
-        ),
+        app_settings(db),
         build=compose_fake(chat_model=spy, server=httpx.MockTransport(server)),
     )
     app.state.spy = spy

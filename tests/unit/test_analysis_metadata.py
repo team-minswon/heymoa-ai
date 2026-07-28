@@ -8,8 +8,9 @@ from langchain_core.language_models.fake_chat_models import GenericFakeChatModel
 from langchain_core.messages import AIMessage
 
 from heymoa_ai.domain.entities.analysis import Transcript, TranscriptSegment
-from heymoa_ai.infrastructure.analysis import graph as analysis_graph
 from heymoa_ai.infrastructure.analysis.graph import LangGraphAnalyzer
+from heymoa_ai.infrastructure.graph_runtime import GraphRuntime
+from heymoa_ai.infrastructure.prompts import ResolvedPrompt
 
 TRANSCRIPT = Transcript(
     segments=(
@@ -46,7 +47,7 @@ class StubModel:
 
 
 async def test_실행에_feature와_run_key가_실린다() -> None:
-    analyzer = LangGraphAnalyzer(StubModel())
+    analyzer = LangGraphAnalyzer(GraphRuntime(StubModel()))
     spy = SpyGraph()
     analyzer._graph = spy  # noqa: SLF001 — 넘어가는 config를 보는 게 이 테스트의 전부입니다
 
@@ -61,6 +62,16 @@ async def test_실행에_feature와_run_key가_실린다() -> None:
     }
 
 
+class _StubPrompts:
+    """정해진 결과만 돌려주는 프롬프트 소스입니다. Langfuse를 안 탑니다."""
+
+    def __init__(self, langfuse_prompt: object | None) -> None:
+        self._langfuse_prompt = langfuse_prompt
+
+    def resolve(self, name: str, fallback: str) -> ResolvedPrompt:
+        return ResolvedPrompt(fallback, self._langfuse_prompt)
+
+
 class _Probe(BaseCallbackHandler):
     def __init__(self) -> None:
         self.metadatas: list[dict[str, Any]] = []
@@ -72,24 +83,17 @@ class _Probe(BaseCallbackHandler):
             self.metadatas.append(metadata)
 
 
-async def test_langfuse_prompt가_있으면_노드가_template_metadata로_실어_보낸다(
-    monkeypatch: Any,
-) -> None:
-    from heymoa_ai.infrastructure.prompts import ResolvedPrompt
-
+async def test_langfuse_prompt가_있으면_노드가_template_metadata로_실어_보낸다() -> None:
     sentinel = object()
-    monkeypatch.setattr(
-        analysis_graph, "resolve_prompt", lambda *a: ResolvedPrompt("지시문", sentinel)
-    )
     # 링크 경로는 실제 Runnable을 씁니다 — 세 섹션이 세 번 부르니 답도 셋.
     model = GenericFakeChatModel(
         messages=iter([AIMessage("개요"), AIMessage("- 할 일"), AIMessage("- 인사이트")])
     )
     probe = _Probe()
 
-    await LangGraphAnalyzer(model, callback_factory=lambda: [probe]).analyze(
-        TRANSCRIPT, run_key="t"
-    )
+    await LangGraphAnalyzer(
+        GraphRuntime(model, prompts=_StubPrompts(sentinel), callback_factory=lambda: [probe])
+    ).analyze(TRANSCRIPT, run_key="t")
 
     linked = [m for m in probe.metadatas if m.get("langfuse_prompt") is sentinel]
     assert linked, "노드가 langfuse_prompt를 metadata로 싣지 않았습니다"

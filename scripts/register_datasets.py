@@ -40,17 +40,17 @@ def _upsert_item(client: Any, name: str, raw: dict[str, Any]) -> None:
 
 def main() -> None:
     settings = Settings()
-    if not settings.langfuse_public_key.get_secret_value():
+    if not settings.observability.langfuse_public_key.get_secret_value():
         print("Langfuse 키가 없습니다. 아무것도 안 합니다.")
         return
 
     from langfuse import Langfuse
 
     client = Langfuse(
-        public_key=settings.langfuse_public_key.get_secret_value(),
-        secret_key=settings.langfuse_secret_key.get_secret_value(),
-        base_url=settings.langfuse_base_url,
-        environment=settings.langfuse_environment,
+        public_key=settings.observability.langfuse_public_key.get_secret_value(),
+        secret_key=settings.observability.langfuse_secret_key.get_secret_value(),
+        base_url=settings.observability.langfuse_base_url,
+        environment=settings.observability.langfuse_environment,
     )
     # 같은 이름 재호출은 멱등입니다. 이미 있으면 그대로 씁니다.
     try:

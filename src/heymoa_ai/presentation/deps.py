@@ -12,19 +12,19 @@ from fastapi import Depends, Request
 from heymoa_ai.application.ports.queue import AnalysisQueue
 from heymoa_ai.application.use_cases.send_chat_message import SendChatMessage
 from heymoa_ai.domain.ports.chat import ApprovalRegistry
-from heymoa_ai.infrastructure.config import Settings
+from heymoa_ai.infrastructure.config import ServerSettings
 from heymoa_ai.presentation.services import Services
 
 __all__ = [
     "ApprovalsDep",
     "QueueDep",
     "SendChatMessageDep",
-    "SettingsDep",
+    "ServerSettingsDep",
     "get_approvals",
     "get_queue",
     "get_send_chat_message",
+    "get_server_settings",
     "get_services",
-    "get_settings",
 ]
 
 
@@ -37,8 +37,8 @@ def get_services(request: Request) -> Services:
 ServicesDep = Annotated[Services, Depends(get_services)]
 
 
-def get_settings(services: ServicesDep) -> Settings:
-    return services.settings
+def get_server_settings(services: ServicesDep) -> ServerSettings:
+    return services.server
 
 
 def get_queue(services: ServicesDep) -> AnalysisQueue:
@@ -53,7 +53,7 @@ def get_send_chat_message(services: ServicesDep) -> SendChatMessage:
     return services.send_chat_message
 
 
-SettingsDep = Annotated[Settings, Depends(get_settings)]
+ServerSettingsDep = Annotated[ServerSettings, Depends(get_server_settings)]
 QueueDep = Annotated[AnalysisQueue, Depends(get_queue)]
 ApprovalsDep = Annotated[ApprovalRegistry, Depends(get_approvals)]
 SendChatMessageDep = Annotated[SendChatMessage, Depends(get_send_chat_message)]

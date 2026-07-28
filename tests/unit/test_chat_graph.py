@@ -20,12 +20,13 @@ from heymoa_ai.domain.entities.chat import (
     TurnStarted,
 )
 from heymoa_ai.infrastructure.chat import events as chat_events
-from heymoa_ai.infrastructure.chat import graph as chat_graph
 from heymoa_ai.infrastructure.chat.context import NoteIndex, WholeNote
 from heymoa_ai.infrastructure.chat.graph import LangGraphChatAgent
 from heymoa_ai.infrastructure.chat.profiles import PROFILES, select_profile
 from heymoa_ai.infrastructure.chat.tools.result import ToolResult, success
+from heymoa_ai.infrastructure.graph_runtime import GraphRuntime
 from heymoa_ai.infrastructure.heymoa_server.context_client import HttpContextClient
+from heymoa_ai.infrastructure.prompts import ResolvedPrompt
 
 NOTE_BODY: dict[str, Any] = {
     "success": True,
@@ -142,7 +143,7 @@ async def test_워크스페이스_컨텍스트는_노트_목록이다() -> None:
 
 
 async def test_토큰을_순서대로_흘리고_끝낸다() -> None:
-    agent = LangGraphChatAgent(_model("안녕하세요 반갑습니다"), _client(_route))
+    agent = LangGraphChatAgent(GraphRuntime(_model("안녕하세요 반갑습니다")), _client(_route))
 
     events = [event async for event in agent.stream(_turn())]
 
@@ -157,7 +158,7 @@ async def test_토큰을_순서대로_흘리고_끝낸다() -> None:
 async def test_컨텍스트_조회_실패는_TurnFailed로_끝난다() -> None:
     """헤더가 이미 나간 뒤라 400을 못 돌려줍니다. 그래서 스트림 안에서 끝냅니다."""
     agent = LangGraphChatAgent(
-        _model("안 불립니다"), _client(lambda _: httpx.Response(500, json={}))
+        GraphRuntime(_model("안 불립니다")), _client(lambda _: httpx.Response(500, json={}))
     )
 
     events = [event async for event in agent.stream(_turn())]
@@ -172,10 +173,13 @@ async def test_LLM_장애는_다른_코드로_끝난다() -> None:
     """server가 "AI가 죽었나"와 "내가 안 줬나"를 로그에서 갈라 봅니다."""
 
     class Broken:
+        def bind_tools(self, tools: object, *args: object, **kwargs: object) -> "Broken":
+            return self
+
         async def ainvoke(self, *args: object, **kwargs: object) -> object:
             raise openai.APIConnectionError(request=httpx.Request("POST", "http://openai"))
 
-    agent = LangGraphChatAgent(Broken(), _client(_route))
+    agent = LangGraphChatAgent(GraphRuntime(Broken()), _client(_route))
 
     events = [event async for event in agent.stream(_turn())]
 
@@ -191,10 +195,13 @@ async def test_LLM이_아닌_실패는_INTERNAL이고_예외_원문이_안_나�
     """
 
     class Broken:
+        def bind_tools(self, tools: object, *args: object, **kwargs: object) -> "Broken":
+            return self
+
         async def ainvoke(self, *args: object, **kwargs: object) -> object:
             raise RuntimeError("the connection is closed")
 
-    agent = LangGraphChatAgent(Broken(), _client(_route))
+    agent = LangGraphChatAgent(GraphRuntime(Broken()), _client(_route))
 
     events = [event async for event in agent.stream(_turn())]
 
@@ -204,6 +211,16 @@ async def test_LLM이_아닌_실패는_INTERNAL이고_예외_원문이_안_나�
 
 
 # ── 프롬프트 링크 ─────────────────────────────────────────────────────────
+
+
+class _StubPrompts:
+    """정해진 결과만 돌려주는 프롬프트 소스입니다. Langfuse를 안 탑니다."""
+
+    def __init__(self, langfuse_prompt: object | None) -> None:
+        self._langfuse_prompt = langfuse_prompt
+
+    def resolve(self, name: str, fallback: str) -> ResolvedPrompt:
+        return ResolvedPrompt(fallback, self._langfuse_prompt)
 
 
 class _Probe(BaseCallbackHandler):
@@ -219,18 +236,16 @@ class _Probe(BaseCallbackHandler):
             self.metadatas.append(metadata)
 
 
-async def test_langfuse_prompt가_있으면_노드가_template_metadata로_실어_보낸다(
-    monkeypatch: Any,
-) -> None:
-    from heymoa_ai.infrastructure.prompts import ResolvedPrompt
-
+async def test_langfuse_prompt가_있으면_노드가_template_metadata로_실어_보낸다() -> None:
     sentinel = object()
-    monkeypatch.setattr(
-        chat_graph, "resolve_prompt", lambda *a: ResolvedPrompt("시스템 지시문", sentinel)
-    )
     probe = _Probe()
     agent = LangGraphChatAgent(
-        _model("안녕하세요"), _client(_route), callback_factory=lambda: [probe]
+        GraphRuntime(
+            _model("안녕하세요"),
+            prompts=_StubPrompts(sentinel),
+            callback_factory=lambda: [probe],
+        ),
+        _client(_route),
     )
 
     async for _ in agent.stream(_turn()):
@@ -297,16 +312,14 @@ def test_finished_url과_identifier는_안_지워진다() -> None:
     assert result.url == "http://x/1"
 
 
-async def test_langfuse_prompt가_없으면_template를_끼우지_않는다(monkeypatch: Any) -> None:
+async def test_langfuse_prompt가_없으면_template를_끼우지_않는다() -> None:
     """비-Runnable fake·fallback 경로가 그대로 돌아야 합니다 — 링크가 없으면 direct ainvoke."""
-    from heymoa_ai.infrastructure.prompts import ResolvedPrompt
-
-    monkeypatch.setattr(
-        chat_graph, "resolve_prompt", lambda *a: ResolvedPrompt("시스템 지시문", None)
-    )
     probe = _Probe()
     agent = LangGraphChatAgent(
-        _model("안녕하세요"), _client(_route), callback_factory=lambda: [probe]
+        GraphRuntime(
+            _model("안녕하세요"), prompts=_StubPrompts(None), callback_factory=lambda: [probe]
+        ),
+        _client(_route),
     )
 
     async for _ in agent.stream(_turn()):

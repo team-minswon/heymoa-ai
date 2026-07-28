@@ -18,8 +18,7 @@ from fastapi import FastAPI
 from httpx import ASGITransport
 from langchain_core.language_models import BaseChatModel
 
-from conftest import compose_fake
-from heymoa_ai.infrastructure.config import Settings
+from conftest import app_settings, compose_fake
 from heymoa_ai.presentation.app import create_app
 
 CHAT_ID = "0K9GVJT2C4Q2A"
@@ -50,12 +49,7 @@ def _server(request: httpx.Request) -> httpx.Response:
 
 def _app(db: str, model: BaseChatModel) -> FastAPI:
     app = create_app(
-        Settings(
-            database_url=db,
-            heymoa_server_base_url="http://server",
-            internal_token="internal-token",  # type: ignore[arg-type]  # noqa: S106
-            openai_api_key="sk-test",  # type: ignore[arg-type]
-        ),
+        app_settings(db),
         build=compose_fake(chat_model=model, server=httpx.MockTransport(_server)),
     )
     return app

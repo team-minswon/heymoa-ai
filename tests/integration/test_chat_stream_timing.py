@@ -26,8 +26,7 @@ import uvicorn
 from fastapi import FastAPI
 from langchain_core.language_models import BaseChatModel
 
-from conftest import compose_fake
-from heymoa_ai.infrastructure.config import Settings
+from conftest import app_settings, compose_fake
 from heymoa_ai.presentation.api import agent_chats
 from heymoa_ai.presentation.app import create_app
 
@@ -163,12 +162,7 @@ async def _collect(client: httpx.AsyncClient, message: str) -> Stream:
 
 def _app(db: str, model: BaseChatModel) -> FastAPI:
     app = create_app(
-        Settings(
-            database_url=db,
-            heymoa_server_base_url="http://server",
-            internal_token="internal-token",  # type: ignore[arg-type]  # noqa: S106
-            openai_api_key="sk-test",  # type: ignore[arg-type]
-        ),
+        app_settings(db),
         build=compose_fake(chat_model=model, server=httpx.MockTransport(_server)),
     )
     return app

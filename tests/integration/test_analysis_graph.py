@@ -11,6 +11,7 @@ from heymoa_ai.domain.entities.analysis import Transcript, TranscriptSegment
 from heymoa_ai.domain.errors import AnalysisFailedError, AnalysisTimeoutError
 from heymoa_ai.infrastructure.analysis import graph
 from heymoa_ai.infrastructure.analysis.graph import LangGraphAnalyzer
+from heymoa_ai.infrastructure.graph_runtime import GraphRuntime
 
 TRANSCRIPT = Transcript(
     segments=(
@@ -57,7 +58,7 @@ class FakeModel:
 
 
 async def test_세_항목이_전부_채워진다() -> None:
-    result = await LangGraphAnalyzer(FakeModel()).analyze(TRANSCRIPT, run_key="test")
+    result = await LangGraphAnalyzer(GraphRuntime(FakeModel())).analyze(TRANSCRIPT, run_key="test")
 
     assert result.overview == ANSWERS["overview"]
     assert result.action_items == ANSWERS["action_items"]
@@ -69,7 +70,7 @@ async def test_세_노드가_동시에_돈다() -> None:
 
     loop = asyncio.get_running_loop()
     started = loop.time()
-    await LangGraphAnalyzer(model).analyze(TRANSCRIPT, run_key="test")
+    await LangGraphAnalyzer(GraphRuntime(model)).analyze(TRANSCRIPT, run_key="test")
     elapsed = loop.time() - started
 
     assert len(model.calls) == 3
@@ -80,7 +81,7 @@ async def test_일시적_실패는_그_항목만_다시_시도한다() -> None:
     model = FakeModel(fail_on="insights")
 
     with pytest.raises(AnalysisFailedError):
-        await LangGraphAnalyzer(model).analyze(TRANSCRIPT, run_key="test")
+        await LangGraphAnalyzer(GraphRuntime(model)).analyze(TRANSCRIPT, run_key="test")
 
     assert model.calls.count("insights") == 3, "max_attempts만큼 다시 시도한다"
     assert model.calls.count("overview") == 1, "성공한 항목은 다시 안 돈다"
@@ -96,7 +97,7 @@ async def test_코드_버그는_다시_시도하지_않는다() -> None:
 
     model = Buggy()
     with pytest.raises(AnalysisFailedError, match="코드 버그"):
-        await LangGraphAnalyzer(model).analyze(TRANSCRIPT, run_key="test")
+        await LangGraphAnalyzer(GraphRuntime(model)).analyze(TRANSCRIPT, run_key="test")
 
     assert model.calls.count("insights") == 1
 
@@ -109,7 +110,7 @@ async def test_provider_타임아웃은_AnalysisTimeoutError으로_올라온다(
             raise openai.APITimeoutError(request=httpx.Request("POST", "http://x"))
 
     with pytest.raises(AnalysisTimeoutError):
-        await LangGraphAnalyzer(TimingOut()).analyze(TRANSCRIPT, run_key="test")
+        await LangGraphAnalyzer(GraphRuntime(TimingOut())).analyze(TRANSCRIPT, run_key="test")
 
 
 async def test_노드_제한_시간이_실제로_발동해도_AnalysisTimeoutError다(
@@ -128,7 +129,7 @@ async def test_노드_제한_시간이_실제로_발동해도_AnalysisTimeoutErr
     monkeypatch.setattr(graph, "NODE_TIMEOUT", 0.05)
 
     with pytest.raises(AnalysisTimeoutError):
-        await LangGraphAnalyzer(Slow()).analyze(TRANSCRIPT, run_key="test")
+        await LangGraphAnalyzer(GraphRuntime(Slow())).analyze(TRANSCRIPT, run_key="test")
 
 
 async def test_asyncio_타임아웃도_AnalysisTimeoutError다() -> None:
@@ -137,7 +138,7 @@ async def test_asyncio_타임아웃도_AnalysisTimeoutError다() -> None:
             raise TimeoutError("180s")
 
     with pytest.raises(AnalysisTimeoutError):
-        await LangGraphAnalyzer(TimingOut()).analyze(TRANSCRIPT, run_key="test")
+        await LangGraphAnalyzer(GraphRuntime(TimingOut())).analyze(TRANSCRIPT, run_key="test")
 
 
 async def test_원인_체인에_숨은_타임아웃도_잡는다() -> None:
@@ -151,13 +152,13 @@ async def test_원인_체인에_숨은_타임아웃도_잡는다() -> None:
                 raise RuntimeError("호출 실패") from exc
 
     with pytest.raises(AnalysisTimeoutError):
-        await LangGraphAnalyzer(Wrapped()).analyze(TRANSCRIPT, run_key="test")
+        await LangGraphAnalyzer(GraphRuntime(Wrapped())).analyze(TRANSCRIPT, run_key="test")
 
 
 async def test_타임아웃이_아닌_실패는_AnalysisError다() -> None:
     model = FakeModel(fail_on="insights")
 
     with pytest.raises(AnalysisFailedError) as caught:
-        await LangGraphAnalyzer(model).analyze(TRANSCRIPT, run_key="test")
+        await LangGraphAnalyzer(GraphRuntime(model)).analyze(TRANSCRIPT, run_key="test")
 
     assert not isinstance(caught.value, AnalysisTimeoutError)

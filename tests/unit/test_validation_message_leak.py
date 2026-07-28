@@ -26,7 +26,7 @@ BASE = {
 
 def _message(**overrides: object) -> str:
     with pytest.raises(ValidationError) as caught:
-        CreateAnalysisRequest(**{**BASE, **overrides})  # type: ignore[arg-type]
+        CreateAnalysisRequest(**{**BASE, **overrides})
     return "; ".join(error["msg"] for error in caught.value.errors())
 
 

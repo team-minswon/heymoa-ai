@@ -10,6 +10,7 @@ from contextlib import AbstractAsyncContextManager, asynccontextmanager
 from typing import Any
 
 import httpx
+from langgraph.checkpoint.base import BaseCheckpointSaver
 from langgraph.checkpoint.postgres.aio import AsyncPostgresSaver
 from psycopg.rows import dict_row
 from psycopg_pool import AsyncConnectionPool
@@ -17,16 +18,19 @@ from psycopg_pool import AsyncConnectionPool
 from heymoa_ai.application.use_cases.run_analysis import RunAnalysis
 from heymoa_ai.application.use_cases.send_chat_message import SendChatMessage
 from heymoa_ai.domain.ports.analysis import AnalysisResultStore, TranscriptAnalyzer
+from heymoa_ai.domain.ports.chat import ApprovalRegistry
 from heymoa_ai.infrastructure.analysis.embedding import OpenAIEmbedder
 from heymoa_ai.infrastructure.analysis.graph import LangGraphAnalyzer
 from heymoa_ai.infrastructure.chat.approval import InProcessApprovalRegistry
 from heymoa_ai.infrastructure.chat.graph import LangGraphChatAgent
 from heymoa_ai.infrastructure.chat.tools.types import ChatDeps
-from heymoa_ai.infrastructure.config import Settings
+from heymoa_ai.infrastructure.config import DatabaseSettings, ServerSettings, Settings
 from heymoa_ai.infrastructure.db import create_engine, create_session_factory, psycopg_url
+from heymoa_ai.infrastructure.graph_runtime import GraphRuntime, ToolCallingModel
 from heymoa_ai.infrastructure.heymoa_server.context_client import HttpContextClient
 from heymoa_ai.infrastructure.heymoa_server.notifier import HttpNotifier
 from heymoa_ai.infrastructure.llm import build_chat_model, build_embeddings
+from heymoa_ai.infrastructure.prompts import LangfusePrompts, PromptSource, StaticPrompts
 from heymoa_ai.infrastructure.queue import InProcessQueue
 from heymoa_ai.infrastructure.store.analysis_result import PgResultStore
 from heymoa_ai.infrastructure.store.embeddings import PgEmbeddingStore
@@ -38,6 +42,7 @@ __all__ = [
     "build_analysis_queue",
     "build_checkpoint_pool",
     "build_http_client",
+    "build_prompt_source",
     "build_send_chat_message",
     "build_server_client",
     "compose",
@@ -56,39 +61,51 @@ async def compose(settings: Settings) -> AsyncGenerator[Services, None]:
     **기동이 DB에 안 묶입니다.** 엔진도 checkpoint 풀도 여기서 커넥션을 열지 않습니다.
     DB 순간 장애에 헬스체크와 분석 접수까지 같이 죽으면 안 됩니다.
     """
-    engine = create_engine(settings)
+    engine = create_engine(settings.database)
     session_factory = create_session_factory(engine)
-    callback_factory = build_tracing_callback_factory(settings)
+    callback_factory = build_tracing_callback_factory(settings.observability)
+    prompts = build_prompt_source(settings)
 
-    client = build_http_client(settings)
-    server_client = build_server_client(settings)
+    client = build_http_client(settings.server)
+    server_client = build_server_client(settings.server)
 
-    embeddings = build_embeddings(settings)
+    embeddings = build_embeddings(settings.llm)
     store = PgEmbeddingStore(session_factory)
     # **추론 강도만 갈라 둡니다** (APP-236). 분석은 배치라 품질이 우선이고,
     # 채팅은 사람이 화면 앞에서 기다립니다.
-    analyzer = LangGraphAnalyzer(
-        build_chat_model(settings), callback_factory, OpenAIEmbedder(embeddings, store), settings
+    analysis_runtime = GraphRuntime(
+        model=build_chat_model(settings.llm, settings.llm.reasoning_effort),
+        prompts=prompts,
+        callback_factory=callback_factory,
     )
-    queue = build_analysis_queue(settings, analyzer, client, PgResultStore(session_factory))
+    analyzer = LangGraphAnalyzer(analysis_runtime, OpenAIEmbedder(embeddings, store))
+    queue = build_analysis_queue(
+        settings.server,
+        settings.runtime.analysis_workers,
+        analyzer,
+        client,
+        PgResultStore(session_factory),
+    )
     await queue.start()
 
-    pool = build_checkpoint_pool(settings)
+    pool = build_checkpoint_pool(settings.database)
     # `wait=False`라 여기서 커넥션을 안 엽니다. 엔진과 같은 이유입니다.
     await pool.open(wait=False)
     saver = AsyncPostgresSaver(pool)
-    approvals = InProcessApprovalRegistry(settings.approval_timeout_seconds)
+    approvals = InProcessApprovalRegistry(settings.runtime.approval_timeout_seconds)
+    chat_runtime = GraphRuntime(
+        model=build_chat_model(settings.llm, settings.llm.chat_effort),
+        prompts=prompts,
+        callback_factory=callback_factory,
+    )
     send_chat_message = build_send_chat_message(
-        settings,
-        build_chat_model(settings, for_chat=True),
+        settings.server,
+        chat_runtime,
         server_client,
         saver,
-        callback_factory,
         # 요청 스코프인 `ChatContext`와 달리 앱 수명 동안 삽니다.
         ChatDeps(
-            context_client=HttpContextClient(
-                server_client, token=settings.internal_token.get_secret_value()
-            ),
+            context_client=HttpContextClient(server_client, token=settings.server.token),
             embeddings=embeddings,
             store=store,
         ),
@@ -103,7 +120,7 @@ async def compose(settings: Settings) -> AsyncGenerator[Services, None]:
 
     try:
         yield Services(
-            settings=settings,
+            server=settings.server,
             queue=queue,
             approvals=approvals,
             send_chat_message=send_chat_message,
@@ -118,27 +135,31 @@ async def compose(settings: Settings) -> AsyncGenerator[Services, None]:
         flush_tracing()  # 컨테이너가 내려갈 때 안 보낸 trace가 남습니다.
 
 
+def build_prompt_source(settings: Settings) -> PromptSource:
+    """키가 곧 스위치입니다. 어느 구현을 쓸지는 여기서 한 번만 정합니다."""
+    return LangfusePrompts() if settings.observability.tracing_enabled else StaticPrompts()
+
+
 def build_http_client(
-    settings: Settings, transport: httpx.AsyncBaseTransport | None = None
+    settings: ServerSettings, transport: httpx.AsyncBaseTransport | None = None
 ) -> httpx.AsyncClient:
     return httpx.AsyncClient(timeout=settings.callback_timeout_seconds, transport=transport)
 
 
 def build_analysis_queue(
-    settings: Settings,
+    settings: ServerSettings,
+    workers: int,
     analyzer: TranscriptAnalyzer,
     client: httpx.AsyncClient,
     results: AnalysisResultStore,
 ) -> InProcessQueue:
-    notifier = HttpNotifier(
-        client, settings.internal_token.get_secret_value(), settings.heymoa_server_base_url
-    )
+    notifier = HttpNotifier(client, settings.token, settings.base_url)
     use_case = RunAnalysis(analyzer=analyzer, results=results, notifier=notifier)
-    return InProcessQueue(use_case, workers=settings.analysis_workers)
+    return InProcessQueue(use_case, workers=workers)
 
 
 def build_server_client(
-    settings: Settings, transport: httpx.AsyncBaseTransport | None = None
+    settings: ServerSettings, transport: httpx.AsyncBaseTransport | None = None
 ) -> httpx.AsyncClient:
     """heymoa-server 내부 조회 API 전용 클라이언트입니다.
 
@@ -146,32 +167,27 @@ def build_server_client(
     쏘고, 이쪽은 우리가 아는 상대 경로로 붙습니다.
     """
     return httpx.AsyncClient(
-        base_url=settings.heymoa_server_base_url,
+        base_url=settings.base_url,
         timeout=settings.callback_timeout_seconds,
         transport=transport,
     )
 
 
 def build_send_chat_message(
-    settings: Settings,
-    model: Any,
+    settings: ServerSettings,
+    runtime: GraphRuntime[ToolCallingModel],
     server_client: httpx.AsyncClient,
-    checkpointer: Any,
-    callback_factory: Callable[[], list[Any]] | None = None,
+    checkpointer: BaseCheckpointSaver[Any] | None = None,
     deps: ChatDeps | None = None,
-    approvals: Any = None,
+    approvals: ApprovalRegistry | None = None,
 ) -> SendChatMessage:
     """`deps`가 없으면 도구 없이 돕니다 — APP-76까지의 구성입니다."""
-    context_client = HttpContextClient(
-        server_client, token=settings.internal_token.get_secret_value()
-    )
-    agent = LangGraphChatAgent(
-        model, context_client, checkpointer, callback_factory, deps, approvals, settings
-    )
+    context_client = HttpContextClient(server_client, token=settings.token)
+    agent = LangGraphChatAgent(runtime, context_client, checkpointer, deps, approvals)
     return SendChatMessage(agent)
 
 
-def build_checkpoint_pool(settings: Settings) -> AsyncConnectionPool[Any]:
+def build_checkpoint_pool(settings: DatabaseSettings) -> AsyncConnectionPool[Any]:
     """LangGraph checkpointer용 커넥션 풀입니다.
 
     **커넥션 하나로 쓰면 안 됩니다.** `AsyncPostgresSaver.from_conn_string`은 커넥션 하나를
@@ -195,7 +211,7 @@ def build_checkpoint_pool(settings: Settings) -> AsyncConnectionPool[Any]:
     - `check`: 꺼내주기 전에 확인하고, 죽었으면 버리고 새로 뽑습니다. 사용자는 못 느낍니다
     """
     return AsyncConnectionPool(
-        psycopg_url(settings.database_url),
+        psycopg_url(settings.url),
         open=False,
         # 죽은 커넥션을 사용자 요청에 물리지 않고 여기서 걸러냅니다.
         check=AsyncConnectionPool.check_connection,
