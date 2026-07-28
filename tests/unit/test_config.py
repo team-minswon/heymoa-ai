@@ -7,6 +7,7 @@ pydantic 자체 동작(기본값이 있다·타입을 강제한다·환경변수
 """
 
 import pathlib
+import re
 
 import pytest
 from pydantic import ValidationError
@@ -67,9 +68,11 @@ def test_env_example이_모든_키를_담는다() -> None:
     (PR #70 리뷰 1·4회차 P2).
     """
     example = (pathlib.Path(__file__).resolve().parents[2] / ".env.example").read_text()
-    missing = {name for name in ENV_NAMES | DIRECT_ENV if f"{name}=" not in example}
+    # **줄 통째로 봅니다.** `f"{name}=" in example`이면 `REGION`이 `AWS_REGION=`에
+    # 걸려서 있는 것으로 판정됩니다 (PR #70 리뷰 6회차 P3).
+    written = set(re.findall(r"^#?\s*([A-Z][A-Z0-9_]*)=", example, re.MULTILINE))
 
-    assert not missing
+    assert (ENV_NAMES | DIRECT_ENV) - written == set()
 
 
 def test_영역을_나눠도_환경변수_이름이_그대로다() -> None:
