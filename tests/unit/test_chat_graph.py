@@ -19,6 +19,7 @@ from heymoa_ai.domain.entities.chat import (
     TurnFinished,
     TurnStarted,
 )
+from heymoa_ai.infrastructure.chat import events as chat_events
 from heymoa_ai.infrastructure.chat import graph as chat_graph
 from heymoa_ai.infrastructure.chat.context import NoteIndex, WholeNote
 from heymoa_ai.infrastructure.chat.graph import LangGraphChatAgent
@@ -255,7 +256,7 @@ def test_finished_summary는_UUID를_가린다() -> None:
         name="linear_list_teams",
     )
 
-    result = chat_graph._finished(message)
+    result = chat_events._finished(message)
 
     assert result.summary is not None
     assert "d64901ac-1111-4a2b-8c3d-000000000001" not in result.summary
@@ -270,7 +271,7 @@ def test_finished_summary는_라벨_없는_UUID도_가린다() -> None:
         name="linear_list_teams",
     )
 
-    result = chat_graph._finished(message)
+    result = chat_events._finished(message)
 
     assert result.summary is not None
     assert "d64901ac-1111-4a2b-8c3d-000000000001" not in result.summary
@@ -290,7 +291,7 @@ def test_finished_url과_identifier는_안_지워진다() -> None:
         artifact=artifact,
     )
 
-    result = chat_graph._finished(message)
+    result = chat_events._finished(message)
 
     assert result.summary == "APP-1 이슈를 만들었습니다: http://x/1"
     assert result.url == "http://x/1"
@@ -323,7 +324,7 @@ def test_상한을_넘으면_artifact도_같이_줄인다() -> None:
     content, artifact = success(long_text)
     message = ToolMessage(content=content, tool_call_id="c1", name="notes_read", artifact=artifact)
 
-    clamped = chat_graph._clamped(message)
+    clamped = chat_events.clamped(message)
     restored = ToolResult.of(clamped.artifact)
 
     assert len(str(clamped.content)) < len(long_text)
