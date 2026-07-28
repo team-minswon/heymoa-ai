@@ -35,15 +35,16 @@ flowchart LR
 
 ## 우리가 구현하는 엔드포인트
 
-| 엔드포인트 | 응답 | 상태 |
+| 엔드포인트 | 응답 | 무엇 |
 |---|---|---|
-| `POST /internal/v1/analyses` | 202 + callback | 구현됨 (APP-96) |
-| `POST /internal/v1/agent-chats/{chatId}/messages` | SSE 스트림 | 구현됨 (APP-76·102·108) |
-| `POST /internal/v1/agent-chats/{chatId}/approvals/{approvalId}` | 204 | 구현됨 (APP-79) |
-| `GET /health` | 200 | 구현됨 |
+| `POST /internal/v1/analyses` | `202` | 접수만 하고 결과는 callback으로 (APP-96) |
+| `POST /internal/v1/agent-chats/{chatId}/messages` | `200` | SSE 스트림 (APP-76·102·108) |
+| `POST /internal/v1/agent-chats/{chatId}/approvals/{approvalId}` | `204` | 쓰기 도구 승인·거절 (APP-79) |
+| `GET /health` | `200` | — |
 
-계약과 대조하는 것은 `tests/unit/test_contract_parity.py`(REST)와
-`tests/unit/test_chat_event_contract.py`(SSE 이벤트)다.
+**이 표는 `tests/unit/test_architecture_doc.py`가 지킵니다** — 메서드·경로·성공 상태코드
+셋을 앱이 실제로 여는 것과 맞춥니다. 에러 응답까지는 안 봅니다. 그건 계약 대조가 할 일이고
+`tests/unit/test_contract_parity.py`(REST)·`test_chat_event_contract.py`(SSE)에 있습니다.
 
 ## 레이어
 
@@ -127,8 +128,11 @@ flowchart LR
 ## 설정
 
 영역별로 나뉘어 있고(APP-272) 각 영역이 자기 이름으로 환경변수를 직접 읽는다.
-전체 목록과 기본값은 [`.env.example`](../../.env.example)이 원본이고, 이름이 바뀌지 않는지는
-`tests/unit/test_config.py`가 지킨다.
+
+**기본값의 원본은 코드다** (`infrastructure/config.py`). [`.env.example`](../../.env.example)은
+운영자가 복사해 시작하는 파일이고 **키를 하나도 빠뜨리지 않는 것까지만** 보장한다 —
+그 보장은 `tests/unit/test_config.py`가 지킨다. 값이 갈릴 수 있으니 기본값을 확인할 때는
+코드를 봐라.
 
 | 영역 | 무엇 |
 |---|---|

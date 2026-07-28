@@ -63,19 +63,36 @@ def _endpoint_table() -> str:
     return DOC.read_text().split("## 우리가 구현하는 엔드포인트")[1].split("\n## ")[0]
 
 
-def _documented_routes() -> set[tuple[str, str]]:
-    found = re.findall(r"`(GET|POST|PUT|PATCH|DELETE) ([^`]+)`", _endpoint_table())
-    return {(method.lower(), path) for method, path in found}
+_ROW = re.compile(r"`(GET|POST|PUT|PATCH|DELETE) ([^`]+)`\s*\|\s*`(\d{3})`")
 
 
-def _actual_routes() -> set[tuple[str, str]]:
-    """앱이 실제로 여는 것입니다. lifespan을 안 열어서 DB도 LLM도 안 건드립니다."""
+def _documented_routes() -> set[tuple[str, str, str]]:
+    """표 한 줄에서 `(메서드, 경로, 성공 상태코드)`를 뽑습니다."""
+    return {
+        (method.lower(), path, status) for method, path, status in _ROW.findall(_endpoint_table())
+    }
+
+
+def _actual_routes() -> set[tuple[str, str, str]]:
+    """앱이 실제로 여는 것입니다. lifespan을 안 열어서 DB도 LLM도 안 건드립니다.
+
+    **성공 응답만 봅니다.** 에러 응답까지 여기서 대조하면 계약 대조 테스트와 두 벌이 됩니다.
+    """
     schema = create_app(Settings()).openapi()
-    return {(method, path) for path, operations in schema["paths"].items() for method in operations}
+    return {
+        (method, path, status)
+        for path, operations in schema["paths"].items()
+        for method, spec in operations.items()
+        for status in spec["responses"]
+        if status.startswith("2")
+    }
 
 
-def test_엔드포인트_표가_실제_경로와_같다() -> None:
-    """**메서드까지 봅니다.** 경로만 맞추면 `POST`를 `GET`으로 잘못 적어도 안 걸립니다."""
+def test_엔드포인트_표가_실제와_같다() -> None:
+    """**메서드와 성공 상태코드까지 봅니다.**
+
+    경로만 맞추면 `POST`를 `GET`으로 적어도, `202`를 `200`으로 바꿔도 안 걸립니다.
+    """
     assert _documented_routes() == _actual_routes()
 
 
