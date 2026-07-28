@@ -132,6 +132,17 @@ LABELS_TRUNCATED = (
 그래서 잘렸다는 사실을 모델이 읽는 본문에 싣고, 경고가 아니라 금지로 씁니다.
 """
 
+SECTION_CHARS = 900
+"""`list_team_options`의 섹션 하나가 쓸 수 있는 글자 수입니다.
+
+**섹션마다 따로 묶습니다.** 통짜로 `ToolSpec.max_chars`(4000)를 쓰면 프로젝트·담당자가
+예산을 다 먹고, 끝에서부터 자르는 `clamp`가 뒤의 `[상태]`·`[라벨]`을 통째로 지웁니다.
+모델은 상태 id도 라벨 id도 못 보고, 빠졌다는 것조차 모릅니다. 넷을 합쳐도 4000 안이라
+`clamp`와 싸우지 않습니다.
+"""
+
+SECTION_CUT = "- (뒤는 생략했습니다. 여기 없는 것을 찾는다면 사용자에게 이름을 물어봐 주세요)"
+
 
 class LinearError(FailureError):
     """Linear가 GraphQL `errors`로 돌려준 실패입니다.
@@ -183,6 +194,19 @@ def _nodes(container: Any, key: str) -> list[dict[str, Any]]:
 def _has_more(container: Any, key: str) -> bool:
     """`{key: {pageInfo: {hasNextPage}}}`를 읽습니다. 중간이 `null`이어도 `False`입니다."""
     return bool((((container or {}).get(key) or {}).get("pageInfo") or {}).get("hasNextPage"))
+
+
+def _section(title: str, lines: list[str]) -> str:
+    """`[제목]` 아래에 `SECTION_CHARS`까지만 싣고, 잘랐으면 그 사실을 섹션 안에 적습니다."""
+    kept: list[str] = []
+    used = 0
+    for line in lines:
+        if used + len(line) + 1 > SECTION_CHARS:
+            kept.append(SECTION_CUT)
+            break
+        kept.append(line)
+        used += len(line) + 1
+    return "\n".join([f"[{title}]", *kept])
 
 
 def _priority_error(priority: int) -> str | None:
@@ -258,25 +282,25 @@ def build_list_team_options(deps: ChatDeps) -> BaseTool:
         id는 사용자에게 보여주지 않습니다.
 
         프로젝트는 상태가 함께 나옵니다. `completed`인 프로젝트에는 새 이슈를 넣지 않습니다.
+
+        섹션 끝에 `(뒤는 생략했습니다)`가 있으면 그 목록이 잘린 것입니다. 찾는 이름이
+        안 보이면 없다고 단정하지 말고 사용자에게 물어봅니다.
         """
         try:
             data = await _query(deps, runtime, TEAM_OPTIONS_QUERY, {"teamId": team_id})
         except FailureError as exc:
             return failure(str(exc))
         team = data.get("team") or {}
-        parts: list[str] = []
-        projects = _nodes(team, "projects")
-        if projects:
-            rendered = "\n".join(f"- {n['name']} ({n['state']}) · id: {n['id']}" for n in projects)
-            parts.append(f"[프로젝트]\n{rendered}")
-        for title, nodes in (
-            ("담당자", _nodes(team, "members")),
-            ("상태", _nodes(team, "states")),
-            ("라벨", _nodes(data, "issueLabels")),
-        ):
-            if nodes:
-                rendered = "\n".join(f"- {n['name']} · id: {n['id']}" for n in nodes)
-                parts.append(f"[{title}]\n{rendered}")
+        sections = (
+            (
+                "프로젝트",
+                [f"- {n['name']} ({n['state']}) · id: {n['id']}" for n in _nodes(team, "projects")],
+            ),
+            ("담당자", [f"- {n['name']} · id: {n['id']}" for n in _nodes(team, "members")]),
+            ("상태", [f"- {n['name']} · id: {n['id']}" for n in _nodes(team, "states")]),
+            ("라벨", [f"- {n['name']} · id: {n['id']}" for n in _nodes(data, "issueLabels")]),
+        )
+        parts = [_section(title, lines) for title, lines in sections if lines]
         if not parts:
             return success("그 팀에서 찾은 항목이 없습니다. 프로젝트·담당자 없이 만들 수 있습니다.")
         return success("\n".join(parts))

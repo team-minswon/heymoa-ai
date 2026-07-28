@@ -15,6 +15,7 @@ from heymoa_ai.domain.entities.chat import ChatTurn
 from heymoa_ai.infrastructure.chat.events import _redact_ids
 from heymoa_ai.infrastructure.chat.runtime import ChatContext
 from heymoa_ai.infrastructure.chat.tools.providers import linear
+from heymoa_ai.infrastructure.chat.tools.registry import clamp
 from heymoa_ai.infrastructure.chat.tools.result import ToolResult
 from heymoa_ai.infrastructure.chat.tools.types import ChatDeps
 from heymoa_ai.infrastructure.heymoa_server.context_client import HttpContextClient
@@ -104,6 +105,50 @@ async def test_팀_옵션이_네_묶음을_한_번에_돌려준다() -> None:
     assert sent[0]["variables"] == {"teamId": "T1"}
     for expected in ("Sprint 2", "한지원", "Todo", "heymoa-ai"):
         assert expected in result.text
+
+
+async def test_긴_앞_섹션이_상태와_라벨을_밀어내지_않는다() -> None:
+    """**`clamp`는 끝에서부터 자릅니다.** 섹션마다 예산을 나눠 갖지 않으면 프로젝트·담당자가
+    4000자를 다 먹고 `[상태]`·`[라벨]`이 통째로 사라져서, 모델이 상태 id도 라벨 id도
+    못 고르고 빠졌다는 것조차 모릅니다."""
+    long = "긴프로젝트이름" * 8
+    body: dict[str, Any] = {
+        "data": {
+            "team": {
+                "projects": {
+                    "nodes": [{"id": f"P{i}", "name": long, "state": "planned"} for i in range(50)]
+                },
+                "members": {"nodes": [{"id": f"U{i}", "name": long} for i in range(50)]},
+                "states": {"nodes": [{"id": "S1", "name": "Todo"}]},
+            },
+            "issueLabels": {"nodes": [{"id": "L1", "name": "heymoa-ai"}]},
+        }
+    }
+
+    result = await _run(linear.build_list_team_options, _replies(body, []), team_id="T1")
+    delivered = clamp("linear_list_team_options", result.text)
+
+    for section in ("[프로젝트]", "[담당자]", "[상태]", "[라벨]"):
+        assert section in delivered, f"{section}이 예산에 밀려 사라졌습니다: {delivered[-200:]}"
+
+
+async def test_잘린_섹션이_잘렸다고_말한다() -> None:
+    """목록이 잘렸는데 조용하면 모델이 "없는 것"으로 읽고 사용자에게 안 물어봅니다."""
+    long = "긴프로젝트이름" * 8
+    body: dict[str, Any] = {
+        "data": {
+            "team": {
+                "projects": {
+                    "nodes": [{"id": f"P{i}", "name": long, "state": "planned"} for i in range(50)]
+                }
+            },
+            "issueLabels": {"nodes": [{"id": "L1", "name": "heymoa-ai"}]},
+        }
+    }
+
+    result = await _run(linear.build_list_team_options, _replies(body, []), team_id="T1")
+
+    assert "생략했습니다" in result.text
 
 
 async def test_전역_라벨이_팀_라벨과_함께_나온다() -> None:
