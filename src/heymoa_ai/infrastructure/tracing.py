@@ -1,11 +1,8 @@
 """Langfuse 콜백 배선.
 
-**키가 곧 스위치입니다.** 키가 비어 있으면 아무것도 만들지 않습니다. 키 없이
-`CallbackHandler()`를 만들면 stderr로 "Client will be disabled" 경고가 뜨기 때문에,
-별도 on/off 플래그 대신 키의 유무로 가릅니다.
-
-`langfuse` import를 함수 안에 둔 이유 — 키가 없는 환경(대부분의 테스트·로컬 개발)에서
-OpenTelemetry 의존까지 끌어오는 무거운 import를 피하기 위해서입니다.
+**키가 곧 스위치입니다.** 키 없이 `CallbackHandler()`를 만들면 stderr로 경고가 떠서
+별도 플래그 대신 키의 유무로 가릅니다. `langfuse` import가 함수 안에 있는 것은 키가 없는
+환경에서 OpenTelemetry까지 끌어오지 않으려는 것입니다.
 """
 
 from collections.abc import Callable
@@ -17,15 +14,11 @@ __all__ = ["build_tracing_callback_factory", "flush_tracing"]
 
 
 def build_tracing_callback_factory(settings: ObservabilitySettings) -> Callable[[], list[Any]]:
-    """키가 없으면 빈 목록을 내는 팩토리, 있으면 **턴마다 새 핸들러**를 내는 팩토리입니다.
+    """키가 없으면 빈 목록을, 있으면 **턴마다 새 핸들러**를 내는 팩토리입니다.
 
-    전역 `Langfuse` 클라이언트는 여기서 한 번만 초기화합니다 — `CallbackHandler()`는
-    인자를 받지 않고 이 전역 클라이언트를 찾아 씁니다.
-
-    **목록이 아니라 팩토리인 이유는 `last_trace_id` 때문입니다.** 핸들러 하나를 모든 턴이
-    나눠 쓰면 그 속성이 "가장 마지막에 만들어진 trace"라, 동시에 도는 두 턴이 서로의
-    trace를 집습니다. 그러면 A 턴의 지연 점수가 B 턴의 trace에 붙는데, 예외도 안 나고
-    숫자만 조용히 틀립니다. 관측이 거짓말을 하는 것이 관측이 없는 것보다 나쁩니다.
+    **목록이 아니라 팩토리인 이유는 `last_trace_id` 때문입니다.** 핸들러를 나눠 쓰면
+    동시에 도는 두 턴이 서로의 trace를 집어서, 지연 점수가 엉뚱한 trace에 붙습니다.
+    예외도 안 나고 숫자만 조용히 틀립니다.
     """
     if not settings.tracing_enabled:
         return list

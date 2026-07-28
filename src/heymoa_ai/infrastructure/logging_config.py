@@ -1,12 +1,8 @@
 """로그 형식과 파일 출력 (APP-255).
 
-모듈 이름을 `logging`으로 두지 않은 이유 — 패키지 안에 그 이름이 있으면 읽는 사람이 표준
-라이브러리와 헷갈립니다. 동작에는 문제가 없지만(파이썬 3의 절대 import) 여기서 아낄 이유가
-없습니다.
-
-**파일은 포렌식 사본이지 Grafana로 백필되는 경로가 아닙니다.** OTLP로 보내던 로그가
-유실되면 이 파일을 ssh로 읽는 것이 유일한 복구 수단이고, 그 구간은 Loki 검색·대시보드·알럿에서
-영영 비어 있습니다. 안전망의 범위를 이 선에서 이해하세요 (APP-248 항목 2).
+**파일은 포렌식 사본이지 Grafana로 백필되는 경로가 아닙니다.** OTLP가 유실된 구간은
+Loki 검색·대시보드·알럿에서 영영 비어 있고, ssh로 이 파일을 읽는 것이 유일한 복구
+수단입니다 (APP-248 항목 2).
 """
 
 import logging
@@ -16,31 +12,24 @@ from pathlib import Path
 __all__ = ["LOG_FORMAT", "configure"]
 
 LOG_FORMAT = "%(asctime)s [%(otelTraceID)s,%(otelSpanID)s] %(levelname)-7s %(name)s  %(message)s"
-"""사람이 읽는 형식입니다. JSON으로 가지 않습니다 — 이 파일은 ssh로 읽는 용도이고 구조화된
-사본은 OTLP가 따로 보냅니다. 둘은 독립이라 한쪽 형식이 다른 쪽을 제약하지 않습니다.
+"""사람이 읽는 형식입니다. 구조화된 사본은 OTLP가 따로 보내서 JSON으로 안 갑니다.
 
-`otelTraceID`·`otelSpanID`는 OTel의 `LoggingInstrumentor`가 심습니다. 없을 때는 아래 필터가
-메웁니다.
+`otelTraceID`·`otelSpanID`는 `LoggingInstrumentor`가 심고, 없을 때는 아래 필터가 메웁니다.
 """
 
 MAX_BYTES = 50 * 1024 * 1024
 BACKUP_COUNT = 20
-"""50MB × 20 ≈ 1GB. heymoa-server의 logback `totalSizeCap`과 같은 수준으로 맞춥니다.
+"""50MB × 20 ≈ 1GB (heymoa-server logback과 같은 수준).
 
-상한이 지금 디스크를 지키는 유일한 장치입니다 — EC2의 디스크 사용률을 볼 수단이 없습니다
-(APP-248 항목 4).
+**디스크를 지키는 유일한 장치입니다** — EC2 사용률을 볼 수단이 없습니다 (APP-248 항목 4).
 """
 
 
 class _OtelIdsFilter(logging.Filter):
     """`otelTraceID`·`otelSpanID`가 없는 레코드를 `-`로 메웁니다.
 
-    **이게 없으면 계측이 없는 환경에서 모든 로그가 깨집니다.** 두 속성을 심는
-    `LoggingInstrumentor`는 `opentelemetry-instrument`로 띄웠을 때만 붙습니다. 로컬 개발과
-    테스트는 그냥 `uvicorn`·`pytest`라 속성이 없고, 포맷이 그것을 참조하면 파이썬 logging이
-    줄마다 `--- Logging error ---`를 냅니다.
-
-    포맷을 환경별로 둘로 나누지 않는 이유는 그 순간 둘이 갈라지기 때문입니다.
+    **이게 없으면 계측 없는 환경(로컬·pytest)에서 모든 로그가 `--- Logging error ---`가
+    됩니다.** 포맷을 환경별로 나누지 않는 이유는 그 순간 둘이 갈라지기 때문입니다.
     """
 
     def filter(self, record: logging.LogRecord) -> bool:

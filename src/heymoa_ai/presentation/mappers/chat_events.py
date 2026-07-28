@@ -1,10 +1,7 @@
 """도메인 이벤트 → 계약 wire 이벤트.
 
-변환이 이쪽에 있는 이유는 레이어 계약입니다 — infrastructure가 presentation을 import할 수
-없습니다.
-
-**이 파일은 새 이벤트가 생겨도 안 고칩니다.** 짝은 wire 모델이 `source`로 선언하고
-필드 이름은 snake → camel로 기계 변환합니다.
+**새 이벤트가 생겨도 이 파일은 안 고칩니다.** 짝은 wire 모델이 `source`로 선언하고
+필드는 snake → camel로 기계 변환합니다.
 """
 
 from dataclasses import fields
@@ -24,10 +21,6 @@ def wire_name(field_name: str) -> str:
 
 
 def to_wire(event: ChatTurnEvent) -> AnyChatEvent:
-    """도메인 이벤트를 계약 형식으로 옮깁니다.
-
-    짝이 없으면 `KeyError`가 납니다 — 도메인 이벤트만 더하고 wire 모델을 안 만든 경우인데,
-    그 이벤트를 처음 흘리기 전에 `test_chat_event_contract`가 먼저 잡습니다.
-    """
+    """짝이 없으면 `KeyError`입니다. 흘리기 전에 `test_chat_event_contract`가 먼저 잡습니다."""
     wire = _BY_SOURCE[type(event)]
     return wire(**{wire_name(f.name): getattr(event, f.name) for f in fields(event)})

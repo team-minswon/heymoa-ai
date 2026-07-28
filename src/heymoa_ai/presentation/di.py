@@ -190,25 +190,9 @@ def build_send_chat_message(
 def build_checkpoint_pool(settings: DatabaseSettings) -> AsyncConnectionPool[Any]:
     """LangGraph checkpointer용 커넥션 풀입니다.
 
-    **커넥션 하나로 쓰면 안 됩니다.** `AsyncPostgresSaver.from_conn_string`은 커넥션 하나를
-    열고 재연결이 없어서, Postgres 재시작이나 idle timeout으로 한 번 끊기면 프로세스가
-    살아 있는 내내 채팅이 죽습니다. 헬스체크는 정상이라 재기동도 안 걸립니다.
-    풀은 끊긴 커넥션을 버리고 새로 뽑고, 덤으로 채팅끼리의 직렬화도 사라집니다.
-
-    앞의 세 kwargs는 LangGraph가 요구하는 값입니다. `from_conn_string`이 쓰는 것과 같습니다.
-
-    **풀만으로는 부족합니다.** 프로덕션에서 채팅이 통째로 멈춰 있었습니다. 앱은 커넥션을
-    `ESTAB`으로 보는데 Postgres 쪽 `pg_stat_activity`에는 그 커넥션이 없었습니다.
-    중간 장비가 유휴 흐름을 조용히 버려서 소켓이 한쪽만 살아 있는 상태였습니다.
-    이 소켓에 checkpoint를 쓰면 ACK이 안 오고, TCP 재전송이 끝날 때까지(십수 분) 그냥
-    멈춥니다. 예외도 타임아웃도 없어서 로그에 아무것도 안 남고 SSE는 keepalive만 흘립니다.
-
-    그래서 세 가지를 겹칩니다. 하나만으로는 못 막습니다.
-
-    - `keepalives*`: 유휴 중에 죽은 흐름을 60초 안에 알아냅니다
-    - `tcp_user_timeout`: 이미 보낸 데이터가 ACK을 못 받을 때의 상한입니다.
-      `Send-Q`에 쌓인 채 매달리던 그 경우를 끊는 것은 이 값뿐입니다
-    - `check`: 꺼내주기 전에 확인하고, 죽었으면 버리고 새로 뽑습니다. 사용자는 못 느낍니다
+    **아래 kwargs를 줄이지 마세요.** 풀·keepalive·`tcp_user_timeout` 셋을 겹쳐야
+    프로덕션에서 채팅이 십수 분 멈추던 경우가 막힙니다. 근거와 되돌리는 조건은
+    [ADR](../../../docs/decisions/2026-07-28-checkpoint-connection-stability.md)에 있습니다.
     """
     return AsyncConnectionPool(
         psycopg_url(settings.url),
