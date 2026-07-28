@@ -23,6 +23,7 @@ import asyncio
 import logging
 import re
 from collections.abc import AsyncIterator, Callable, Iterator
+from dataclasses import replace
 from typing import Annotated, Any, TypedDict
 from uuid import uuid4
 
@@ -420,6 +421,9 @@ def _clamped(message: Any) -> Any:
 
     **한 곳에서 합니다.** 예전에는 `notes_read`만 자기 안에서 8000자로 잘랐고 나머지는
     무제한이었습니다. 도구가 늘 때마다 자르는 것을 기억해야 하면 언젠가 빠뜨립니다.
+
+    **`artifact`도 같이 줄입니다.** `content`만 줄이면 `ToolResult.text`에 원문이 남고,
+    그것도 checkpoint에 저장돼서 크기 상한이 실제로는 동작하지 않습니다.
     """
     if not isinstance(message, ToolMessage):
         return message
@@ -427,11 +431,12 @@ def _clamped(message: Any) -> Any:
     shortened = clamp(str(message.name or ""), content)
     if shortened == content:
         return message
+    result = ToolResult.of(message.artifact)
     return ToolMessage(
         content=shortened,
         tool_call_id=message.tool_call_id,
         name=message.name,
-        artifact=message.artifact,
+        artifact=replace(result, text=shortened) if result is not None else message.artifact,
         status=message.status,
     )
 

@@ -121,3 +121,5 @@ codex 리뷰 지적을 누적합니다. **append만 하고 규칙화하지 않�
 | 2026-07-28 | APP-268 | 60 | src/heymoa_ai/infrastructure/chat/tools/providers/github.py | P2 | 불완전 구현 | 저장소 목록이 30개로 잘리는데 도구 설명은 전체라고 안내 (부분 수용 — 상한 100으로 올리고 잘림을 명시. 전체 페이지네이션은 반려) |
 | 2026-07-28 | APP-268 | 60 | src/heymoa_ai/infrastructure/chat/tools/providers/github.py | P2 | 오류 은폐 | 모양이 틀린 200 응답을 빈 목록으로 치환해 장애가 정상 결과로 둔갑 (수용 — as_list·as_dict를 도입해 provider 세 곳 전부) |
 | 2026-07-28 | APP-268 | 60 | src/heymoa_ai/infrastructure/chat/tools/providers/github.py | P2 | 재귀 끊기 | 3~5회차 연속 "모양 틀린 응답을 성공으로 은폐" 종류. 패치 대신 설계로 — rows()가 경계에서 항목까지 검사하고 렌더 자리의 isinstance 필터를 없앰 |
+| 2026-07-28 | APP-269 | 61 | src/heymoa_ai/infrastructure/chat/graph.py | P2 | 무효 방어 | content만 자르고 artifact.text에 원문이 남아 checkpoint 상한이 실제로 동작 안 함 (수용) |
+| 2026-07-28 | APP-269 | 61 | src/heymoa_ai/infrastructure/chat/tools/registry.py | P2 | 논리 오류 | 한 행이 상한을 넘으면 결과가 통째로 사라짐. 줄바꿈 없는 전사가 해당 (수용 — 그때만 글자로 자름) |

@@ -260,3 +260,17 @@ def test_모든_도구에_상한이_있다() -> None:
     """
     for spec in TOOLS:
         assert spec.max_chars > 0, f"{spec.name}에 상한이 없습니다"
+
+
+def test_한_행이_상한을_넘으면_그_행을_글자로_자른다() -> None:
+    """**줄바꿈 없는 전사가 그렇습니다.**
+
+    행 단위로만 자르면 결과가 통째로 사라져서 도구를 부른 의미가 없어집니다.
+    """
+    one_line = "가" * 50000
+
+    clamped = clamp("notes_read", one_line)
+
+    assert clamped.startswith("가"), f"결과가 통째로 사라졌습니다: {clamped!r}"
+    assert len(clamped) < len(one_line)
+    assert "앞부분만" in clamped

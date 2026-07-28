@@ -64,10 +64,16 @@ def clamp(model_name: str, text: str) -> str:
     kept: list[str] = []
     used = 0
     for line in text.splitlines():
-        if used + len(line) + 1 > limit:
-            break
-        kept.append(line)
-        used += len(line) + 1
+        if used + len(line) + 1 <= limit:
+            kept.append(line)
+            used += len(line) + 1
+            continue
+        # **한 행이 통째로 상한을 넘는 경우입니다.** 줄바꿈 없는 전사가 그렇습니다.
+        # 여기서 멈추기만 하면 결과가 통째로 사라져서 도구를 부른 의미가 없어집니다.
+        # 그때만 글자 수로 자릅니다.
+        if not kept:
+            kept.append(line[:limit])
+        break
     return "\n".join(kept) + TRUNCATED
 
 
