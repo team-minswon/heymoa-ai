@@ -151,6 +151,22 @@ async def test_잘린_섹션이_잘렸다고_말한다() -> None:
     assert "생략했습니다" in result.text
 
 
+async def test_프로젝트_nodes가_깨져도_실패로_돌아온다() -> None:
+    """`_nodes`가 항목 모양을 안 보던 예전 코드는 `projects.nodes`에 딕셔너리가 아닌
+    값이 섞여도 그대로 통과시켜 `n['name']`에서 `TypeError`를 냈습니다. `sections`
+    구성이 `_query`의 `try` 밖에 있어서 그 예외가 도구 밖으로 새 나갔습니다."""
+    body: dict[str, Any] = {
+        "data": {
+            "team": {"projects": {"nodes": ["upstream error"]}},
+            "issueLabels": {"nodes": []},
+        }
+    }
+
+    result = await _run(linear.build_list_team_options, _replies(body, []), team_id="T1")
+
+    assert result.failed
+
+
 async def test_전역_라벨이_팀_라벨과_함께_나온다() -> None:
     """`Bug`·`Improvement`·`Feature`는 팀에 안 걸린 전역 라벨입니다. `team { labels }`로 짜면
     이 셋을 못 봅니다. 그래서 라벨만 루트 `issueLabels`에서 가져옵니다."""
@@ -247,6 +263,19 @@ async def test_라벨이_더_있으면_검색이_잘렸다고_알린다() -> Non
     # 대역이 `pageInfo`를 지어내 줘도, 쿼리가 그걸 안 물으면 실제로는 영영 안 옵니다.
     assert "pageInfo { hasNextPage }" in sent[0]["query"]
     assert "label_ids를 절대 보내지 마세요" in result.text, f"잘림이 안 보입니다: {result.text}"
+
+
+async def test_라벨_nodes가_깨져도_실패로_돌아온다() -> None:
+    """Linear(또는 프록시)가 200과 함께 `labels.nodes`에 딕셔너리가 아닌 항목을
+    섞어 주면 `_label_text`의 `n['name']`이 `TypeError`를 냅니다. 렌더링이 `_query`의
+    `try` 밖에 있던 예전 코드는 이걸 그대로 올려서 `ToolNode`가 다시 던지고 SSE
+    스트림 전체가 죽었습니다. 실패한 `ToolResult`로 돌아와야 턴이 안 죽습니다."""
+    body = json.loads(json.dumps(SEARCH_BODY))
+    body["data"]["issueSearch"]["nodes"][0]["labels"] = {"nodes": ["upstream error"]}
+
+    result = await _run(linear.build_search_issues, _replies(body, []), term="루프백")
+
+    assert result.failed
 
 
 async def test_라벨이_다_나오면_경고를_안_붙인다() -> None:

@@ -7,7 +7,7 @@
 고칠 때는 `search_issues` → `update_issue`입니다. 모델이 id를 지어내지 않게
 각 단계가 다음 단계의 인자를 줍니다.
 
-**코드 310줄 남짓으로 250줄 선을 넘었지만 아직 안 쪼갭니다.** 그중 70줄이 GraphQL 문서라
+**코드 316줄 남짓으로 250줄 선을 넘었지만 아직 안 쪼갭니다.** 그중 70줄이 GraphQL 문서라
 로직은 선 안이고, 뗄 수 있는 건 그 70줄뿐인데 쿼리와 렌더 함수는 항상 같이 바뀝니다
 (라벨 잘림을 알리려고 `pageInfo`를 쿼리에 더하니 `_label_text`도 같이 바뀌었습니다).
 도구가 하나 더 늘거나 여기서 20줄이 더 붙으면 그때 쪼갭니다.
@@ -20,7 +20,7 @@ from langchain.tools import ToolRuntime, tool
 from langchain_core.tools import BaseTool
 
 from heymoa_ai.chat.adapters.runtime import ChatContext
-from heymoa_ai.chat.adapters.tools.http import FailureError, as_dict, bearer, request
+from heymoa_ai.chat.adapters.tools.http import FailureError, as_dict, bearer, request, rows
 from heymoa_ai.chat.adapters.tools.result import failure, success
 from heymoa_ai.chat.adapters.tools.spec import ToolReturn, ToolSpec
 from heymoa_ai.chat.adapters.tools.types import ChatDeps
@@ -195,8 +195,14 @@ async def _query(
 
 
 def _nodes(container: Any, key: str) -> list[dict[str, Any]]:
-    """`{key: {nodes: [...]}}`를 꺼냅니다. 중간이 `null`이어도 빈 목록입니다."""
-    return ((container or {}).get(key) or {}).get("nodes") or []
+    """`{key: {nodes: [...]}}`를 꺼냅니다. 중간이 `null`이어도 빈 목록입니다.
+
+    **모양 검증은 `rows()`에 맡깁니다.** `nodes`가 리스트가 아니거나 항목에
+    딕셔너리가 아닌 게 섞여 있으면(프록시가 200과 함께 `["upstream error"]`를 주는
+    경우) `FailureError`로 올립니다 — GitHub provider가 APP-268에서 같은 결함을
+    `rows()`로 막은 것과 같은 경계입니다.
+    """
+    return rows(((container or {}).get(key) or {}).get("nodes") or [])
 
 
 def _has_more(container: Any, key: str) -> bool:
@@ -267,9 +273,9 @@ def build_list_teams(deps: ChatDeps) -> BaseTool:
         """
         try:
             data = await _query(deps, runtime, TEAMS_QUERY)
+            nodes = _nodes(data, "teams")
         except FailureError as exc:
             return failure(str(exc))
-        nodes = _nodes(data, "teams")
         if not nodes:
             return success("연동된 Linear 워크스페이스에 팀이 없습니다.")
         return success("\n".join(f"- {n['name']} ({n['key']}) · id: {n['id']}" for n in nodes))
@@ -296,18 +302,21 @@ def build_list_team_options(deps: ChatDeps) -> BaseTool:
         """
         try:
             data = await _query(deps, runtime, TEAM_OPTIONS_QUERY, {"teamId": team_id})
+            team = data.get("team") or {}
+            sections = (
+                (
+                    "프로젝트",
+                    [
+                        f"- {n['name']} ({n['state']}) · id: {n['id']}"
+                        for n in _nodes(team, "projects")
+                    ],
+                ),
+                ("담당자", [f"- {n['name']} · id: {n['id']}" for n in _nodes(team, "members")]),
+                ("상태", [f"- {n['name']} · id: {n['id']}" for n in _nodes(team, "states")]),
+                ("라벨", [f"- {n['name']} · id: {n['id']}" for n in _nodes(data, "issueLabels")]),
+            )
         except FailureError as exc:
             return failure(str(exc))
-        team = data.get("team") or {}
-        sections = (
-            (
-                "프로젝트",
-                [f"- {n['name']} ({n['state']}) · id: {n['id']}" for n in _nodes(team, "projects")],
-            ),
-            ("담당자", [f"- {n['name']} · id: {n['id']}" for n in _nodes(team, "members")]),
-            ("상태", [f"- {n['name']} · id: {n['id']}" for n in _nodes(team, "states")]),
-            ("라벨", [f"- {n['name']} · id: {n['id']}" for n in _nodes(data, "issueLabels")]),
-        )
         parts = [_section(title, lines) for title, lines in sections if lines]
         if not parts:
             return success("그 팀에서 찾은 항목이 없습니다. 프로젝트·담당자 없이 만들 수 있습니다.")
@@ -340,7 +349,10 @@ async def _issue_by_identifier(
     issue = data.get("issue")
     if not issue:
         return failure("그 이슈를 찾지 못했습니다.")
-    return success(_issue_line(issue))
+    try:
+        return success(_issue_line(issue))
+    except FailureError as exc:
+        return failure(str(exc))
 
 
 def build_search_issues(deps: ChatDeps) -> BaseTool:
@@ -364,12 +376,12 @@ def build_search_issues(deps: ChatDeps) -> BaseTool:
             return await _issue_by_identifier(deps, runtime, term)
         try:
             data = await _query(deps, runtime, SEARCH_QUERY, {"term": term})
+            nodes = _nodes(data, "issueSearch")
+            if not nodes:
+                return success("그 제목으로 찾은 이슈가 없습니다.")
+            return success("\n".join(_issue_line(n) for n in nodes))
         except FailureError as exc:
             return failure(str(exc))
-        nodes = _nodes(data, "issueSearch")
-        if not nodes:
-            return success("그 제목으로 찾은 이슈가 없습니다.")
-        return success("\n".join(_issue_line(n) for n in nodes))
 
     return linear_search_issues
 
