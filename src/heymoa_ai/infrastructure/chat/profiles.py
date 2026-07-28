@@ -8,6 +8,7 @@ agent도 그래프도 하나입니다. 다른 것은 시스템 프롬프트와 �
 from dataclasses import dataclass
 
 from heymoa_ai.domain.entities.chat import ChatKind, ChatScope
+from heymoa_ai.domain.rules.chat import ProfileKey, profile_key
 from heymoa_ai.infrastructure.chat.context import ContextStrategy, NoteIndex, WholeNote
 from heymoa_ai.infrastructure.chat.tools.registry import PROVIDERS
 
@@ -25,7 +26,7 @@ COMMON = (
 
 @dataclass(frozen=True, slots=True)
 class AgentProfile:
-    key: str
+    key: ProfileKey
     instruction: str
     prompt_name: str
     context: ContextStrategy
@@ -46,7 +47,7 @@ class AgentProfile:
     **도구 인자가 아니라 여기 있는 이유**는 모델이 뒤집을 수 없어야 하기 때문입니다."""
 
 
-PROFILES: dict[str, AgentProfile] = {
+PROFILES: dict[ProfileKey, AgentProfile] = {
     "meeting": AgentProfile(
         key="meeting",
         prompt_name="chat/meeting",
@@ -89,12 +90,8 @@ PROFILES: dict[str, AgentProfile] = {
 
 
 def select_profile(chat_kind: ChatKind, scope: ChatScope) -> AgentProfile:
-    """`(chatKind, scope)` 조합이 profile을 정합니다.
+    """판정은 `domain`이 하고 여기는 그 키로 profile을 찾습니다.
 
-    **`scope`만으로는 안 갈립니다** — 공유 챗봇과 노트 스코프 개인 챗봇이 둘 다
-    `scope=note`로 옵니다. 기획 §3.2가 "진행 중인 회의에 대한 개인 챗봇 질문도 가능하다"고
-    정해서 `meetingStatus`로 대신 가를 수도 없습니다.
+    profile 본문(프롬프트·도구 집합)이 infrastructure라 조회가 이쪽에 남습니다.
     """
-    if scope == "workspace":
-        return PROFILES["workspace"]
-    return PROFILES["meeting" if chat_kind == "shared" else "note"]
+    return PROFILES[profile_key(chat_kind, scope)]

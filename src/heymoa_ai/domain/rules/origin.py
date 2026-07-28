@@ -1,4 +1,6 @@
-"""heymoa-server origin 비교. callback URL이 신뢰 origin인지 판단하는 **한 곳**입니다.
+"""origin 비교. callback URL이 신뢰 origin인지 판단하는 **한 곳**입니다.
+
+`urllib`만 씁니다 — heymoa-server도 HTTP도 모르는 순수 규칙이라 domain에 있습니다.
 
 토큰을 실을지(notifier)와 요청을 받을지(검증)가 같은 판단을 써야 합니다. 두 벌로 두면
 한쪽만 정규화가 어긋나 검증은 통과했는데 토큰이 안 실리는 식으로 갈립니다.
