@@ -35,10 +35,55 @@ services:
       HEYMOA_SERVER_BASE_URL: http://10.30.12.229:8080
       LANGFUSE_ENVIRONMENT: production
       LOG_LEVEL: INFO
+
+      # 파일 로깅(APP-255). 아래 바인드 마운트와 같은 경로여야 합니다.
+      # **이 파일은 포렌식 사본이지 Grafana로 백필되는 경로가 아닙니다** — OTLP로 보내던
+      # 로그가 유실되면 ssh로 이것을 읽는 수밖에 없습니다 (APP-248 항목 2).
+      LOG_DIR: /var/log/heymoa-ai
+
+      # OTel → Grafana Cloud (APP-255). Collector를 두지 않고 앱이 직접 push합니다.
+      # 그 결정으로 무엇을 감수하는지는 APP-248에 있습니다.
+      OTEL_SERVICE_NAME: heymoa-ai
+      # `deployment.environment`는 구 semconv, `.name`이 신 semconv입니다. Grafana의 환경
+      # 필터가 어느 쪽을 보는지 버전에 따라 갈려서 둘 다 줍니다.
+      OTEL_RESOURCE_ATTRIBUTES: service.namespace=heymoa,deployment.environment=production,deployment.environment.name=production
+      OTEL_EXPORTER_OTLP_ENDPOINT: https://otlp-gateway-prod-ap-northeast-0.grafana.net/otlp
+      # gRPC가 아닙니다. Grafana Cloud의 OTLP 게이트웨이는 http/protobuf만 받습니다.
+      OTEL_EXPORTER_OTLP_PROTOCOL: http/protobuf
+      # 값은 base64("인스턴스ID:glc_토큰")입니다. `glc_` 토큰을 그대로 넣으면 401입니다.
+      # **`deploy.sh`가 시크릿에서 꺼내 넘깁니다.** 앱이 lifespan에서 읽는 것으로는 늦습니다 —
+      # `opentelemetry-instrument`가 프로세스 시작 시점에 이 값을 읽기 때문입니다.
+      OTEL_EXPORTER_OTLP_HEADERS: Authorization=Basic ${GRAFANA_CLOUD_OTLP_TOKEN:?GRAFANA_CLOUD_OTLP_TOKEN is required}
+      # 무료 티어의 10k active series 방어. 기본 explicit bucket은 (라우트 × 메서드 ×
+      # 응답코드) 조합마다 18 series를 만들어 한도를 금방 태웁니다.
+      #
+      # **소문자여야 합니다.** Python SDK는 대문자를 유효하지 않다고 경고만 하고 explicit
+      # bucket으로 되돌아가서, 막으려던 series 증가가 그대로 납니다. heymoa-server(Java)는
+      # 같은 변수를 대문자로 받습니다 — 두 언어가 다릅니다.
+      OTEL_EXPORTER_OTLP_METRICS_DEFAULT_HISTOGRAM_AGGREGATION: base2_exponential_bucket_histogram
+      OTEL_LOGS_EXPORTER: otlp
+      # 로그 레코드에 trace_id를 심습니다. **켜지 않으면 파일 로그와 트레이스를 이을 수
+      # 없습니다** — 기본값이 꺼짐이라 명시가 필요합니다.
+      OTEL_PYTHON_LOG_CORRELATION: "true"
+      # 기본 2048. 큐가 차면 로그를 조용히 버리므로 유실 창을 줄여둡니다.
+      OTEL_BLRP_MAX_QUEUE_SIZE: "8192"
+      #
+      # `OTEL_EXPORTER_OTLP_METRICS_TEMPORALITY_PREFERENCE`를 **넣지 않습니다.** `delta`를
+      # 주면 계측 자체 메트릭이 게이트웨이가 거부하는 조합으로 나가고, OTLP는 메트릭을 배치
+      # 하나로 보내므로 그 배치의 HTTP 메트릭까지 통째로 400으로 버려집니다. heymoa-server에서
+      # 실제로 메트릭이 전량 유실됐습니다 (APP-254).
+      #
+      # 트레이스 샘플러도 기본값(100%)을 그대로 둡니다. 비율을 낮추면 에러 트레이스도 같이
+      # 깎이므로 실측 후에 정합니다 (APP-257).
     ports:
       # 0.0.0.0인 이유는 heymoa-server가 **다른 EC2**에서 붙기 때문입니다.
       # 인터넷 노출은 heymoa-ai-sg가 막습니다 (8000은 heymoa-app-sg에서만 허용).
       - "0.0.0.0:8000:8000"
+    volumes:
+      # 컨테이너가 교체돼도 호스트에 남습니다. 배포가 컨테이너를 갈아치우므로 이게 없으면
+      # 배포 이전의 로그를 볼 방법이 사라집니다. 상한은 앱이 겁니다(50MB × 20 ≈ 1GB) —
+      # EC2의 디스크 사용률을 볼 수단이 없어서 그 상한이 유일한 방어입니다 (APP-248 항목 4).
+      - /var/log/heymoa-ai:/var/log/heymoa-ai
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health')"]
       interval: 30s
@@ -46,36 +91,25 @@ services:
       retries: 3
       start_period: 20s
     logging:
-      # **CloudWatch로 보냅니다.** 로그가 인스턴스에만 있으면 박스에 붙어야 볼 수 있고,
-      # 인스턴스를 갈면 사라집니다. 그룹은 heymoa-server가 이미 쓰는 것을 같이 씁니다.
+      # 실시간 확인(`docker logs`)용입니다. 원격 전송은 위 OTLP가, 배포를 넘겨 보존하는 것은
+      # `/var/log/heymoa-ai`의 파일이 담당하므로 여기 상한은 낮게 둡니다.
       #
-      # Docker 29의 dual logging이 기본이라 `docker logs`도 그대로 됩니다 — 원격으로
-      # 보내면서 로컬 조회를 잃지 않습니다. 그게 아니었으면 이 변경이 운영 습관을
-      # 망가뜨렸을 겁니다.
-      driver: awslogs
-      # **로그가 앱을 막지 못하게 합니다.** 기본 전달 모드는 blocking이라, CloudWatch가
-      # 느려지거나 PutLogEvents가 throttling되면 daemon이 드라이버에서 막히고 컨테이너
-      # stdout 파이프가 찹니다. 그러면 요청을 처리하며 로그를 쓰는 앱이 같이 멈춥니다.
-      # 관측이 관측 대상을 죽이는 구조를 만들지 않습니다.
+      # **예전에는 `awslogs`로 CloudWatch에 직접 보냈습니다(APP-192).** APP-255에서 교체합니다.
+      # 그 설정은 `mode: non-blocking, max-buffer-size: 4m`이라 버퍼가 차면 로그를 버렸고,
+      # 지금은 같은 로그가 OTLP와 파일 두 경로로 갑니다. CloudWatch 쪽 잔여 정리는 APP-256입니다.
       #
-      # 대신 버퍼가 차면 로그를 버립니다. 그 한계를 명시해 운영자가 알 수 있게 둡니다.
+      # 드라이버를 바꾸는 것 자체가 위험한 변경입니다 — `container_name`이 고정이라 로깅
+      # 드라이버 초기화가 실패하면 기존 컨테이너를 교체하다 멈춥니다. `deploy.sh`가 그
+      # 실패를 잡아 이전 이미지로 되돌립니다.
+      driver: json-file
       options:
-        # **`options` 아래여야 합니다.** `driver`와 같은 깊이에 두면 compose 스키마가
-        # 거부해서 `compose build`부터 실패합니다 — 배포가 통째로 막힙니다.
+        # **`non-blocking`을 유지합니다.** 드라이버를 바꿨다고 이 방어를 놓치면 안 됩니다 —
+        # 기본 blocking 전달에서 디스크가 느려지면 컨테이너 stdout 파이프가 차고, 로그를
+        # 쓰며 요청을 처리하는 앱이 같이 멈춥니다. 관측이 관측 대상을 죽이는 구조입니다.
+        # `max-size` 회전은 이 backpressure를 막지 못합니다.
+        #
+        # 대신 버퍼가 차면 이 경로의 로그를 버립니다. 그 손실은 OTLP와 파일이 메웁니다.
         mode: non-blocking
         max-buffer-size: 4m
-        awslogs-region: ap-northeast-2
-        awslogs-group: /heymoa/app
-        # 인스턴스 ID가 아니라 서비스 이름입니다. 콘솔에서 heymoa-server와 바로 갈립니다.
-        # **인스턴스가 둘 이상이 되면 두 컨테이너가 같은 스트림에 써서 섞입니다.**
-        # 그때는 뒤에 인스턴스 ID를 붙이세요.
-        awslogs-stream: heymoa-ai
-        # **`false`로 두면 안 됩니다.** 그룹이 없거나 권한이 빠진 상태로 배포하면 Docker가
-        # 로깅 드라이버 초기화에서 컨테이너 생성을 실패시키고, `container_name`이 고정이라
-        # 기존 컨테이너를 교체하다 멈춥니다. 로그 설정 하나로 앱이 내려갑니다.
-        # 만들 수 있게 두면 그 경로가 사라집니다.
-        #
-        # 다만 여기서 만들어진 그룹은 **보관 기간이 무기한**입니다 — Docker는 그룹만 만들고
-        # retention을 안 겁니다. 지금 그룹은 이미 있고 30일이라 해당 없지만, 이 경로로
-        # 만들어진 적이 있으면 콘솔에서 보관 기간을 확인하세요.
-        awslogs-create-group: "true"
+        max-size: "10m"
+        max-file: "3"

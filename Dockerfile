@@ -13,8 +13,19 @@ COPY alembic.ini ./
 RUN uv sync --frozen --no-dev
 
 ENV PATH="/app/.venv/bin:$PATH"
+
+# OTel 계측 패키지는 `pyproject.toml`이 갖는다. 여기서 `opentelemetry-bootstrap -a install`을
+# 부르지 않는다 — 그것은 `python -m pip`을 부르는데 이 venv에는 pip이 없어서 전부 실패하고,
+# bootstrap이 종료 코드를 안 봐서 **빌드는 성공한 채 계측이 하나도 없는 이미지가 나온다.**
+
 EXPOSE 8000
 
 # 마이그레이션은 여기서 돌리지 않는다 — compose/배포의 별도 스텝이다.
 # 인스턴스가 여러 개면 동시에 마이그레이션이 돌아 서로를 밟는다.
-CMD ["uvicorn", "heymoa_ai.presentation.app:app", "--host", "0.0.0.0", "--port", "8000"]
+#
+# `opentelemetry-instrument`로 감싼다. 이 래퍼가 프로세스 시작 시점에 OTEL_* 환경변수를
+# 읽어 exporter와 계측을 세운다 — 앱 코드에는 계측 코드가 없다.
+#
+# uvicorn `--workers`를 쓰지 않는다. fork 때문에 계측이 깨진다. 늘려야 하면 워커가 아니라
+# 컨테이너를 늘린다.
+CMD ["opentelemetry-instrument", "uvicorn", "heymoa_ai.presentation.app:app", "--host", "0.0.0.0", "--port", "8000"]

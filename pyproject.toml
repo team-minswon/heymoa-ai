@@ -14,6 +14,22 @@ dependencies = [
     "langfuse>=4.14.1",
     "langgraph>=1.2.9",
     "langgraph-checkpoint-postgres>=3.1.0",
+    # OTel zero-code 계측 (APP-255). `opentelemetry-instrument`로 띄우면 아래 계측들이
+    # 자동으로 붙습니다. 앱 코드에는 계측 코드가 없습니다.
+    "opentelemetry-distro>=0.50b0",
+    "opentelemetry-exporter-otlp>=1.29.0",
+    # **계측 패키지를 여기 명시합니다.** `opentelemetry-bootstrap -a install`에 맡기지
+    # 않습니다 — 그것은 `python -m pip`을 부르는데 `uv sync`가 만든 venv에는 pip이 없어서
+    # 전부 실패하고, bootstrap이 종료 코드를 안 봐서 **빌드는 성공한 채 계측이 하나도 없는
+    # 이미지가 나옵니다.** 실제로 그 상태를 확인했습니다(APP-255 리뷰).
+    # 여기 두면 uv.lock에 버전이 박혀 빌드가 재현되기도 합니다.
+    "opentelemetry-instrumentation-fastapi>=0.50b0",
+    "opentelemetry-instrumentation-sqlalchemy>=0.50b0",
+    "opentelemetry-instrumentation-psycopg>=0.50b0",
+    "opentelemetry-instrumentation-httpx>=0.50b0",
+    # 로그 레코드에 trace_id를 심습니다. `OTEL_PYTHON_LOG_CORRELATION=true`와 짝입니다 —
+    # 둘 중 하나만 있으면 파일 로그와 트레이스를 이을 수 없습니다.
+    "opentelemetry-instrumentation-logging>=0.50b0",
     "pgvector>=0.5.0",
     "psycopg[binary]>=3.3.4",
     "pydantic>=2.13.4",

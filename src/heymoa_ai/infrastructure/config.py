@@ -64,6 +64,16 @@ class Settings(BaseSettings):
     그대로 넘기면 `setLevel`이 `Unknown level`로 터져서 **로그 수준을 바꾸려다 기동이 죽습니다.**
     """
 
+    log_dir: str | None = None
+    """비면 파일 로깅을 하지 않습니다. 운영에서만 채웁니다 (`/var/log/heymoa-ai`).
+
+    이 파일은 **포렌식 사본**입니다. OTLP로 보내던 로그가 유실되면 ssh로 이것을 읽는 것이
+    유일한 복구 수단이고, **Grafana로 백필되지는 않습니다** (APP-248 항목 2).
+
+    로컬·테스트에서 기본이 `None`인 이유는 `/var/log`에 쓰려다 권한으로 죽는 것이 기본
+    동작이 되면 안 되기 때문입니다.
+    """
+
     @field_validator("log_level")
     @classmethod
     def _normalize_level(cls, value: str) -> str:
