@@ -7,25 +7,40 @@
 고칠 때는 `search_issues` → `update_issue`입니다. 모델이 id를 지어내지 않게
 각 단계가 다음 단계의 인자를 줍니다.
 
-**코드 316줄 남짓으로 250줄 선을 넘었지만 아직 안 쪼갭니다.** 그중 70줄이 GraphQL 문서라
+**코드 321줄로 250줄 선을 넘었지만 아직 안 쪼갭니다.** 그중 70줄이 GraphQL 문서라
 로직은 선 안이고, 뗄 수 있는 건 그 70줄뿐인데 쿼리와 렌더 함수는 항상 같이 바뀝니다
 (라벨 잘림을 알리려고 `pageInfo`를 쿼리에 더하니 `_label_text`도 같이 바뀌었습니다).
+`_linear_tool`과 `_child`·`_nodes`·`_has_more`도 seam이 아닙니다 — GraphQL relay 모양
+(`nodes`·`pageInfo`)에 붙어 있어서 provider 공용으로 올릴 것이 아니고, 도구 선언과
+같은 파일에 있어야 "`@tool`을 직접 쓰지 말라"가 읽힙니다.
 도구가 하나 더 늘거나 여기서 20줄이 더 붙으면 그때 쪼갭니다.
 """
 
+import functools
+import logging
 import re
+from collections.abc import Awaitable, Callable
 from typing import Any
 
 from langchain.tools import ToolRuntime, tool
 from langchain_core.tools import BaseTool
 
 from heymoa_ai.chat.adapters.runtime import ChatContext
-from heymoa_ai.chat.adapters.tools.http import FailureError, as_dict, bearer, request, rows
+from heymoa_ai.chat.adapters.tools.http import (
+    MALFORMED,
+    FailureError,
+    as_dict,
+    bearer,
+    request,
+    rows,
+)
 from heymoa_ai.chat.adapters.tools.result import failure, success
 from heymoa_ai.chat.adapters.tools.spec import ToolReturn, ToolSpec
 from heymoa_ai.chat.adapters.tools.types import ChatDeps
 
 __all__ = ["SPECS"]
+
+logger = logging.getLogger(__name__)
 
 API = "https://api.linear.app/graphql"
 CREDENTIAL = "linear"
@@ -161,6 +176,45 @@ class LinearError(FailureError):
     """
 
 
+type _Body = Callable[..., Awaitable[ToolReturn]]
+"""도구 본문입니다. 서명은 `@tool`이 원본에서 다시 읽으므로 여기서는 안 좁힙니다."""
+
+
+def _linear_tool(name: str) -> Callable[[_Body], BaseTool]:
+    """도구 하나를 선언합니다. **이 파일에서 `@tool`을 직접 쓰지 마세요.**
+
+    요청부터 렌더링까지 본문 전체가 이 경계 안에서 돕니다. 예전에는 도구마다 손으로
+    `try/except FailureError`를 쳤고 그 폭이 제각각이라 렌더링이 자꾸 경계 밖에
+    남았습니다. 그 결함(모양이 틀린 200이 렌더 자리에서 `TypeError`를 내고, 도구 밖으로
+    나간 예외를 `ToolNode`가 다시 던져 턴이 통째로 죽음)이 리뷰 **세 회차 연속** 이
+    파일에서 나왔습니다. 자리를 하나씩 막으면 다음 회차에 네 번째 자리가 나옵니다.
+    그래서 도구를 만드는 길 자체를 경계로 바꿨습니다 — 도구가 하나 늘어도, 렌더 줄이
+    하나 늘어도 이 안입니다. **도구별 `try`로 되돌리지 마세요.**
+
+    **잡는 범위는 좁혀 뒀습니다.** `FailureError`는 사용자에게 보일 문구를 이미 갖고
+    있으니 그대로 싣고, `TypeError`·`AttributeError`·`LookupError`는 응답을 인덱싱하거나
+    속성 접근할 때 모양이 틀리면 나오는 것들이라 여기서 받습니다. 그 밖의 예외는 안
+    잡습니다 — 우리 로직의 버그까지 실패한 `ToolResult`로 덮으면 영영 안 보입니다.
+    받은 것도 **스택 트레이스를 통째로 로그에 남깁니다.** 사용자에게는 문구 하나만
+    가지만, 진짜 원인이 우리 코드였는지는 로그로 가려낼 수 있어야 합니다.
+    """
+
+    def bind(body: _Body) -> BaseTool:
+        @functools.wraps(body)
+        async def guarded(*args: Any, **kwargs: Any) -> ToolReturn:
+            try:
+                return await body(*args, **kwargs)
+            except FailureError as exc:
+                return failure(str(exc))
+            except (TypeError, AttributeError, LookupError):
+                logger.exception("Linear 응답을 읽지 못했습니다: tool=%s", name)
+                return failure(MALFORMED)
+
+        return tool(name, response_format="content_and_artifact")(guarded)
+
+    return bind
+
+
 async def _query(
     deps: ChatDeps,
     runtime: ToolRuntime[ChatContext],
@@ -190,24 +244,35 @@ async def _query(
     if errors:
         detail = "; ".join(str(e.get("message", e)) for e in errors if isinstance(e, dict))
         raise LinearError(f"Linear 요청에 실패했습니다: {detail or '알 수 없는 오류'}"[:200])
-    data: dict[str, Any] = body.get("data") or {}
-    return data
+    data = body.get("data")
+    return {} if data is None else as_dict(data)
 
 
-def _nodes(container: Any, key: str) -> list[dict[str, Any]]:
+def _child(container: dict[str, Any] | None, key: str) -> dict[str, Any] | None:
+    """`{key: {...}}`의 안쪽 객체를 꺼냅니다. `null`이면 `None`, 객체가 아니면 실패입니다.
+
+    **`or {}`로 넘기지 않습니다.** 그러면 `{"labels": "upstream error"}`가 "라벨이
+    없는 이슈"와 똑같이 보입니다. 없는 것과 틀린 것은 다른 결과여야 합니다.
+    """
+    inner = as_dict(container).get(key) if container is not None else None
+    return None if inner is None else as_dict(inner)
+
+
+def _nodes(container: dict[str, Any] | None, key: str) -> list[dict[str, Any]]:
     """`{key: {nodes: [...]}}`를 꺼냅니다. 중간이 `null`이어도 빈 목록입니다.
 
-    **모양 검증은 `rows()`에 맡깁니다.** `nodes`가 리스트가 아니거나 항목에
+    **모양 검증은 `as_dict()`·`rows()`에 맡깁니다.** `nodes`가 리스트가 아니거나 항목에
     딕셔너리가 아닌 게 섞여 있으면(프록시가 200과 함께 `["upstream error"]`를 주는
     경우) `FailureError`로 올립니다 — GitHub provider가 APP-268에서 같은 결함을
     `rows()`로 막은 것과 같은 경계입니다.
     """
-    return rows(((container or {}).get(key) or {}).get("nodes") or [])
+    nodes = (_child(container, key) or {}).get("nodes")
+    return [] if nodes is None else rows(nodes)
 
 
-def _has_more(container: Any, key: str) -> bool:
+def _has_more(container: dict[str, Any] | None, key: str) -> bool:
     """`{key: {pageInfo: {hasNextPage}}}`를 읽습니다. 중간이 `null`이어도 `False`입니다."""
-    return bool((((container or {}).get(key) or {}).get("pageInfo") or {}).get("hasNextPage"))
+    return bool((_child(_child(container, key), "pageInfo") or {}).get("hasNextPage"))
 
 
 def _section(title: str, lines: list[str]) -> str:
@@ -264,18 +329,14 @@ def _issue_line(n: dict[str, Any]) -> str:
 
 
 def build_list_teams(deps: ChatDeps) -> BaseTool:
-    @tool("linear_list_teams", response_format="content_and_artifact")
+    @_linear_tool("linear_list_teams")
     async def linear_list_teams(runtime: ToolRuntime[ChatContext]) -> ToolReturn:
         """Linear 팀 목록을 돌려줍니다.
 
         이슈를 만들기 전에 이 도구로 `team_id`를 고릅니다. 팀이 하나면 그것을 쓰고,
         여럿이면 사용자에게 **이름으로** 물어봅니다. id는 사용자에게 보여주지 않습니다.
         """
-        try:
-            data = await _query(deps, runtime, TEAMS_QUERY)
-            nodes = _nodes(data, "teams")
-        except FailureError as exc:
-            return failure(str(exc))
+        nodes = _nodes(await _query(deps, runtime, TEAMS_QUERY), "teams")
         if not nodes:
             return success("연동된 Linear 워크스페이스에 팀이 없습니다.")
         return success("\n".join(f"- {n['name']} ({n['key']}) · id: {n['id']}" for n in nodes))
@@ -284,7 +345,7 @@ def build_list_teams(deps: ChatDeps) -> BaseTool:
 
 
 def build_list_team_options(deps: ChatDeps) -> BaseTool:
-    @tool("linear_list_team_options", response_format="content_and_artifact")
+    @_linear_tool("linear_list_team_options")
     async def linear_list_team_options(
         team_id: str, runtime: ToolRuntime[ChatContext]
     ) -> ToolReturn:
@@ -300,23 +361,17 @@ def build_list_team_options(deps: ChatDeps) -> BaseTool:
         섹션 끝에 `(뒤는 생략했습니다)`가 있으면 그 목록이 잘린 것입니다. 찾는 이름이
         안 보이면 없다고 단정하지 말고 사용자에게 물어봅니다.
         """
-        try:
-            data = await _query(deps, runtime, TEAM_OPTIONS_QUERY, {"teamId": team_id})
-            team = data.get("team") or {}
-            sections = (
-                (
-                    "프로젝트",
-                    [
-                        f"- {n['name']} ({n['state']}) · id: {n['id']}"
-                        for n in _nodes(team, "projects")
-                    ],
-                ),
-                ("담당자", [f"- {n['name']} · id: {n['id']}" for n in _nodes(team, "members")]),
-                ("상태", [f"- {n['name']} · id: {n['id']}" for n in _nodes(team, "states")]),
-                ("라벨", [f"- {n['name']} · id: {n['id']}" for n in _nodes(data, "issueLabels")]),
-            )
-        except FailureError as exc:
-            return failure(str(exc))
+        data = await _query(deps, runtime, TEAM_OPTIONS_QUERY, {"teamId": team_id})
+        team = _child(data, "team")
+        sections = (
+            (
+                "프로젝트",
+                [f"- {n['name']} ({n['state']}) · id: {n['id']}" for n in _nodes(team, "projects")],
+            ),
+            ("담당자", [f"- {n['name']} · id: {n['id']}" for n in _nodes(team, "members")]),
+            ("상태", [f"- {n['name']} · id: {n['id']}" for n in _nodes(team, "states")]),
+            ("라벨", [f"- {n['name']} · id: {n['id']}" for n in _nodes(data, "issueLabels")]),
+        )
         parts = [_section(title, lines) for title, lines in sections if lines]
         if not parts:
             return success("그 팀에서 찾은 항목이 없습니다. 프로젝트·담당자 없이 만들 수 있습니다.")
@@ -336,27 +391,23 @@ async def _issue_by_identifier(
     원문을 그대로 내보냅니다. `Argument Validation Error`처럼 우리 쿼리가 깨진 경우까지
     "그 이슈가 없다"로 바꾸면 진짜 원인이 사라집니다.
     **HTTP 실패도 여기서 안 삼킵니다** — 401을 "그 이슈가 없다"로 바꾸면 유저가
-    만료된 연동을 영영 못 찾습니다.
+    만료된 연동을 영영 못 찾습니다. 분류가 안 되는 것은 다시 올려서 `_linear_tool`
+    경계가 원문 그대로 내보내게 합니다.
     """
     try:
         data = await _query(deps, runtime, ISSUE_BY_IDENTIFIER_QUERY, {"id": term.upper()})
     except LinearError as exc:
         if any(marker in str(exc).lower() for marker in NOT_FOUND_MARKERS):
             return failure("그 이슈를 찾지 못했습니다.")
-        return failure(str(exc))
-    except FailureError as exc:
-        return failure(str(exc))
-    issue = data.get("issue")
+        raise
+    issue = _child(data, "issue")
     if not issue:
         return failure("그 이슈를 찾지 못했습니다.")
-    try:
-        return success(_issue_line(issue))
-    except FailureError as exc:
-        return failure(str(exc))
+    return success(_issue_line(issue))
 
 
 def build_search_issues(deps: ChatDeps) -> BaseTool:
-    @tool("linear_search_issues", response_format="content_and_artifact")
+    @_linear_tool("linear_search_issues")
     async def linear_search_issues(term: str, runtime: ToolRuntime[ChatContext]) -> ToolReturn:
         """Linear 이슈를 찾습니다.
 
@@ -374,20 +425,17 @@ def build_search_issues(deps: ChatDeps) -> BaseTool:
         """
         if _ISSUE_IDENTIFIER.match(term):
             return await _issue_by_identifier(deps, runtime, term)
-        try:
-            data = await _query(deps, runtime, SEARCH_QUERY, {"term": term})
-            nodes = _nodes(data, "issueSearch")
-            if not nodes:
-                return success("그 제목으로 찾은 이슈가 없습니다.")
-            return success("\n".join(_issue_line(n) for n in nodes))
-        except FailureError as exc:
-            return failure(str(exc))
+        data = await _query(deps, runtime, SEARCH_QUERY, {"term": term})
+        nodes = _nodes(data, "issueSearch")
+        if not nodes:
+            return success("그 제목으로 찾은 이슈가 없습니다.")
+        return success("\n".join(_issue_line(n) for n in nodes))
 
     return linear_search_issues
 
 
 def build_create_issue(deps: ChatDeps) -> BaseTool:
-    @tool("linear_create_issue", response_format="content_and_artifact")
+    @_linear_tool("linear_create_issue")
     async def linear_create_issue(
         team_id: str,
         title: str,
@@ -414,30 +462,27 @@ def build_create_issue(deps: ChatDeps) -> BaseTool:
         error = _priority_error(priority)
         if error:
             return failure(error)
-        try:
-            data = await _query(
-                deps,
-                runtime,
-                CREATE_MUTATION,
-                {
-                    "teamId": team_id,
-                    # **안 준 값은 `null`로 보냅니다.** 빈 문자열을 그대로 보내면 Linear가
-                    # 없는 대상으로 읽고 거절합니다. 수정과 정반대인 이유는 새 이슈에는
-                    # `null`이 지울 기존 값이 없기 때문입니다.
-                    "projectId": project_id or None,
-                    "title": title,
-                    "description": description,
-                    "assigneeId": assignee_id or None,
-                    # 0과 -1 둘 다 Linear에서 "없음"이라 안 보내는 것과 같습니다.
-                    "priority": priority if priority > 0 else None,
-                    "labelIds": label_ids or None,
-                    "stateId": state_id or None,
-                    "dueDate": due_date or None,
-                },
-            )
-        except FailureError as exc:
-            return failure(str(exc))
-        issue = (data.get("issueCreate") or {}).get("issue")
+        data = await _query(
+            deps,
+            runtime,
+            CREATE_MUTATION,
+            {
+                "teamId": team_id,
+                # **안 준 값은 `null`로 보냅니다.** 빈 문자열을 그대로 보내면 Linear가
+                # 없는 대상으로 읽고 거절합니다. 수정과 정반대인 이유는 새 이슈에는
+                # `null`이 지울 기존 값이 없기 때문입니다.
+                "projectId": project_id or None,
+                "title": title,
+                "description": description,
+                "assigneeId": assignee_id or None,
+                # 0과 -1 둘 다 Linear에서 "없음"이라 안 보내는 것과 같습니다.
+                "priority": priority if priority > 0 else None,
+                "labelIds": label_ids or None,
+                "stateId": state_id or None,
+                "dueDate": due_date or None,
+            },
+        )
+        issue = _child(_child(data, "issueCreate"), "issue")
         if not issue:
             return failure("이슈를 만들지 못했습니다.")
         return success(
@@ -448,7 +493,7 @@ def build_create_issue(deps: ChatDeps) -> BaseTool:
 
 
 def build_update_issue(deps: ChatDeps) -> BaseTool:
-    @tool("linear_update_issue", response_format="content_and_artifact")
+    @_linear_tool("linear_update_issue")
     async def linear_update_issue(
         issue_id: str,
         runtime: ToolRuntime[ChatContext],
@@ -508,11 +553,8 @@ def build_update_issue(deps: ChatDeps) -> BaseTool:
             variables["projectId"] = project_id or None
         if len(variables) == 1:
             return failure("바꿀 내용이 없습니다. 무엇을 바꿀지 알려 주세요.")
-        try:
-            data = await _query(deps, runtime, UPDATE_MUTATION, variables)
-        except FailureError as exc:
-            return failure(str(exc))
-        issue = (data.get("issueUpdate") or {}).get("issue")
+        data = await _query(deps, runtime, UPDATE_MUTATION, variables)
+        issue = _child(_child(data, "issueUpdate"), "issue")
         if not issue:
             return failure("이슈를 수정하지 못했습니다.")
         return success(

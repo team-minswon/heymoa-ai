@@ -265,6 +265,71 @@ async def test_라벨이_더_있으면_검색이_잘렸다고_알린다() -> Non
     assert "label_ids를 절대 보내지 마세요" in result.text, f"잘림이 안 보입니다: {result.text}"
 
 
+async def test_라벨_컨테이너가_깨져도_실패로_돌아온다() -> None:
+    """`labels.nodes`가 아니라 **`labels` 자체**가 틀린 경우입니다.
+
+    `{"labels": ["upstream error"]}`는 리스트에 `.get("nodes")`를 걸어서
+    `AttributeError`를 냅니다. `nodes` 항목만 검사하던 코드는 여기까지 못 왔습니다 —
+    중간 컨테이너도 `as_dict()` 경계를 지나야 합니다.
+    """
+    body = json.loads(json.dumps(SEARCH_BODY))
+    body["data"]["issueSearch"]["nodes"][0]["labels"] = ["upstream error"]
+
+    result = await _run(linear.build_search_issues, _replies(body, []), term="루프백")
+
+    assert result.failed
+
+
+async def test_틀린_라벨_컨테이너를_라벨_없음으로_안_적는다() -> None:
+    """**틀린 모양과 비어 있는 것이 같아 보이면 안 됩니다.**
+
+    `or []`로 넘기던 코드는 `{"labels": ""}`를 빈 목록으로 바꿔서 `라벨: 없음`이라고
+    적었습니다. 모델은 그 이슈에 라벨이 없다고 믿고 `label_ids`를 새로 보내며, 실제로
+    달려 있던 라벨이 교체로 지워집니다.
+    """
+    body = json.loads(json.dumps(SEARCH_BODY))
+    body["data"]["issueSearch"]["nodes"][0]["labels"] = ""
+
+    result = await _run(linear.build_search_issues, _replies(body, []), term="루프백")
+
+    assert result.failed, f"틀린 모양이 빈 라벨로 둔갑했습니다: {result.text}"
+
+
+async def test_상태_모양이_틀려도_실패로_돌아온다() -> None:
+    """검증자가 아직 안 걸어둔 자리도 도구 밖으로 안 새야 합니다.
+
+    `state`가 `{"name": ...}`이 아니라 문자열이면 `n['state']['name']`이 `TypeError`를
+    냅니다. 이 자리를 `as_dict()`로 감싼 적은 없습니다 — 그래도 실패로 돌아오는 것이
+    `_linear_tool` 경계가 주는 보장입니다.
+    """
+    body = json.loads(json.dumps(SEARCH_BODY))
+    body["data"]["issueSearch"]["nodes"][0]["state"] = "In Progress"
+
+    result = await _run(linear.build_search_issues, _replies(body, []), term="루프백")
+
+    assert result.failed
+
+
+async def test_식별자_조회의_이슈_모양이_틀려도_실패로_돌아온다() -> None:
+    """`issue`가 객체가 아니면 `_issue_line`의 `n['identifier']`가 터집니다."""
+    result = await _run(
+        linear.build_search_issues,
+        _replies({"data": {"issue": ["upstream error"]}}, []),
+        term="APP-249",
+    )
+
+    assert result.failed
+
+
+async def test_팀_컨테이너가_깨져도_실패로_돌아온다() -> None:
+    """`teams`가 객체가 아닌 경우입니다. `nodes`까지 가기 전에 걸려야 합니다."""
+    result = await _run(
+        linear.build_list_teams, _replies({"data": {"teams": "upstream error"}}, [])
+    )
+
+    assert result.failed
+
+
 async def test_라벨_nodes가_깨져도_실패로_돌아온다() -> None:
     """Linear(또는 프록시)가 200과 함께 `labels.nodes`에 딕셔너리가 아닌 항목을
     섞어 주면 `_label_text`의 `n['name']`이 `TypeError`를 냅니다. 렌더링이 `_query`의
@@ -636,6 +701,83 @@ async def test_수정이_빈_결과를_실패로_돌린다() -> None:
     )
 
     assert result.failed
+
+
+async def test_수정_응답의_issueUpdate가_깨져도_실패로_돌아온다() -> None:
+    """**승인까지 받은 쓰기 뒤에 턴이 죽던 자리입니다.**
+
+    `issueUpdate`가 객체가 아니면 `.get("issue")`가 `AttributeError`를 냈고, 그 파싱이
+    `try` 밖에 있어서 예외가 도구 밖으로 나가 SSE 스트림이 통째로 끊겼습니다. 사용자는
+    자기가 승인한 수정이 됐는지 안 됐는지도 못 봅니다.
+    """
+    result = await _run(
+        linear.build_update_issue,
+        _replies({"data": {"issueUpdate": ["upstream error"]}}, []),
+        issue_id="6deed810",
+        assignee_id="U1",
+    )
+
+    assert result.failed
+
+
+async def test_생성_응답의_issueCreate가_깨져도_실패로_돌아온다() -> None:
+    """수정과 같은 자리입니다. 한쪽만 고치면 나머지가 다음 회차에 나옵니다."""
+    result = await _run(
+        linear.build_create_issue,
+        _replies({"data": {"issueCreate": "upstream error"}}, []),
+        team_id="T1",
+        title="제목",
+    )
+
+    assert result.failed
+
+
+# ── 경계 자체: 도구가 늘어도 예외가 안 샌다 ──────────────────────────
+
+
+MALFORMED_DATA: dict[str, Any] = {
+    key: ["upstream error"]
+    for key in (
+        "teams",
+        "team",
+        "issueLabels",
+        "issueSearch",
+        "issue",
+        "issueCreate",
+        "issueUpdate",
+    )
+}
+"""GraphQL `data`의 모든 자리에 객체 대신 리스트가 온 200 응답입니다."""
+
+MINIMAL_ARGS: dict[str, dict[str, Any]] = {
+    "linear.list_teams": {},
+    "linear.list_team_options": {"team_id": "T1"},
+    "linear.search_issues": {"term": "루프백"},
+    "linear.create_issue": {"team_id": "T1", "title": "제목"},
+    "linear.update_issue": {"issue_id": "6deed810", "assignee_id": "U1"},
+}
+
+
+def test_모든_linear_도구가_이_파일에서_검사된다() -> None:
+    """도구가 늘면 아래 성질 테스트도 같이 늘어야 합니다. 안 그러면 새 도구만 무방비입니다."""
+    assert {spec.name for spec in linear.SPECS} == set(MINIMAL_ARGS)
+
+
+async def test_모양이_틀린_200이_어떤_도구에서도_예외로_안_샌다() -> None:
+    """**이 파일이 세 회차 연속 어긴 계약입니다.** 도구는 예외를 올리지 않습니다 —
+    `ToolNode`가 그대로 다시 던져서 채팅 턴이 통째로 죽기 때문입니다.
+
+    자리를 하나씩 막는 대신 도구를 만드는 길(`_linear_tool`)을 경계로 바꿨습니다.
+    그래서 성질을 도구별이 아니라 `SPECS` 전체로 겁니다 — 새 도구가 이 성질을
+    안 갖는 유일한 방법은 `@tool`을 직접 쓰는 것뿐이고, 그건 이 테스트가 잡습니다.
+    """
+    for spec in linear.SPECS:
+        # 예외가 새면 여기서 테스트가 error로 끝납니다 — 그게 곧 턴이 죽는 상황입니다.
+        result = await _run(
+            spec.build, _replies({"data": MALFORMED_DATA}, []), **MINIMAL_ARGS[spec.name]
+        )
+
+        assert result.failed, f"{spec.name}이 모양 틀린 응답을 성공으로 돌려줬습니다"
 
 
 async def test_수정_성공이_이슈_링크를_싣는다() -> None:
