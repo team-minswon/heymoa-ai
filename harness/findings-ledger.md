@@ -135,3 +135,5 @@ codex 리뷰 지적을 누적합니다. **append만 하고 규칙화하지 않�
 | 2026-07-29 | APP-253 | 64 | src/heymoa_ai/infrastructure/chat/tools/providers/linear.py | P2 | 무효 방어 | url이 문자열이 아니면 도구는 성공인데 SSE 변환에서 스트림이 끊김 (수용 — _write_success()로 모으고 링크만 버림, 쓰기는 이미 끝난 뒤라 실패로 안 뒤집음) |
 | 2026-07-29 | APP-253 | 64 | src/heymoa_ai/infrastructure/chat/approval_gate.py | P2 | 승인 카드 은폐 | 생성 카드가 제목만 보여 담당자·우선순위가 숨겨짐 (수용). 같은 성질 3회째 — 회차1 수정 카드, 회차2 지움 판정, 회차4 생성 카드 |
 | 2026-07-29 | APP-253 | 64 | src/heymoa_ai/infrastructure/chat/tools/providers/linear.py | P3 | 문체 규약 | 음차 용어(스택 트레이스·유저·센티넬) (수용 — 브랜치가 건드린 파일 전체) |
+| 2026-07-29 | APP-253 | 64 | src/heymoa_ai/infrastructure/chat/tools/providers/linear.py | P2 | 무효 방어 | url·identifier 키 누락이 KeyError→LookupError로 잡혀 이미 끝난 쓰기를 실패로 보고, 재시도가 이슈를 중복 (수용 — 없는 것과 모양 틀린 것을 같게) |
+| 2026-07-29 | APP-253 | 64 | src/heymoa_ai/infrastructure/chat/approval_gate.py | P2 | 재귀 끊기 | summarize가 4회차. 검증 전 JSON에 도구 필드 시맨틱을 복제해 카드와 실제 요청이 어긋나고 타입이 다르면 가드 밖에서 턴이 죽음. 패치 대신 설계 — 카드가 linear.py의 create_variables/update_variables를 읽어 단일 출처가 됨 |
