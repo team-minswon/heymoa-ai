@@ -323,16 +323,20 @@ def _label_text(node: dict[str, Any]) -> str:
 def _write_success(issue: dict[str, Any], verb: str) -> ToolReturn:
     """생성·수정 성공을 `ToolResult`로 만듭니다. `verb`는 `"만들었습니다"`·`"수정했습니다"`.
 
-    **`url`이 문자열이 아니면 담지 않습니다.** Linear가 200과 함께 모양이 깨진
-    `url`(예: `{}`)을 주면, 그 값을 그대로 `ToolResult.url`에 실었던 예전 코드는
-    `_linear_tool`도 못 잡는 성공 결과를 내보냈고, 진짜 실패는 한참 뒤 SSE 매핑의
-    url 검증에서야 터져 스트림이 끊겼습니다. **이 시점엔 쓰기가 이미 Linear에
-    반영된 뒤라** 도구를 실패로 뒤집으면 사용자가 이미 끝난 요청을 중복으로 다시
-    보냅니다. 그래서 링크만 빼고 성공으로 알립니다.
+    **`url`·`identifier`가 없거나 문자열이 아니어도 성공은 성공입니다.** 이 시점엔
+    쓰기가 이미 Linear에 반영된 뒤라, 응답 모양 하나로 도구를 실패로 뒤집으면 모델이
+    같은 쓰기를 다시 보내 이슈가 둘이 됩니다. 없는 것과 깨진 것을 똑같이 다룹니다 —
+    `issue["url"]`처럼 인덱싱하면 키가 빠졌을 때 `KeyError`가 나고, `_linear_tool`이
+    그것을 실패 `ToolResult`로 바꿔 정확히 그 중복 쓰기를 부릅니다.
+
+    빠진 것만 빼고 알립니다. `identifier`가 없으면 이슈 이름을 못 대지만, 쓰기가
+    끝났다는 사실 자체는 알려야 사용자와 모델이 다시 시도하지 않습니다.
     """
-    url = issue["url"]
+    identifier = issue.get("identifier")
+    url = issue.get("url")
     link = url if isinstance(url, str) else None
-    text = f"{issue['identifier']} 이슈를 {verb}"
+    named = f"{identifier} 이슈를" if isinstance(identifier, str) and identifier else "이슈를"
+    text = f"{named} {verb}"
     return success(text + f": {link}" if link else text, url=link)
 
 

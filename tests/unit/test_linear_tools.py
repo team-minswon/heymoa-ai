@@ -813,3 +813,49 @@ async def test_수정_url이_문자열이_아니면_링크_없이_성공한다()
 
     assert not result.failed
     assert result.url is None
+
+
+async def test_생성_url_키가_없어도_링크_없이_성공한다() -> None:
+    """**없는 것과 깨진 것을 똑같이 다뤄야 합니다.** `url` 값이 이상할 때는 성공으로
+    두면서 키가 아예 없을 때만 `KeyError` → `_linear_tool` → 실패로 뒤집히면, 이미
+    만들어진 이슈를 모델이 다시 만들어 두 개가 됩니다.
+    """
+    body = {"data": {"issueCreate": {"issue": {"identifier": "APP-1"}}}}
+
+    result = await _run(linear.build_create_issue, _replies(body, []), team_id="T1", title="제목")
+
+    assert not result.failed, f"이미 만들어진 이슈인데 실패로 알렸습니다: {result.text}"
+    assert "APP-1" in result.text
+
+
+async def test_수정_url_키가_없어도_링크_없이_성공한다() -> None:
+    body = {"data": {"issueUpdate": {"issue": {"identifier": "APP-1"}}}}
+
+    result = await _run(
+        linear.build_update_issue, _replies(body, []), issue_id="6deed810", assignee_id="U1"
+    )
+
+    assert not result.failed, f"이미 반영된 수정인데 실패로 알렸습니다: {result.text}"
+    assert "APP-1" in result.text
+
+
+async def test_생성_identifier가_없어도_성공으로_알린다() -> None:
+    """이슈 이름을 못 대지만 **쓰기가 끝났다는 사실은 알려야** 모델이 다시 안 만듭니다.
+    실패로 돌리면 사용자에게 이슈가 둘 생깁니다."""
+    body = {"data": {"issueCreate": {"issue": {"url": "https://linear.app/x"}}}}
+
+    result = await _run(linear.build_create_issue, _replies(body, []), team_id="T1", title="제목")
+
+    assert not result.failed, f"이미 만들어진 이슈인데 실패로 알렸습니다: {result.text}"
+    assert result.text == "이슈를 만들었습니다: https://linear.app/x"
+
+
+async def test_수정_identifier가_없어도_성공으로_알린다() -> None:
+    body = {"data": {"issueUpdate": {"issue": {"url": "https://linear.app/y"}}}}
+
+    result = await _run(
+        linear.build_update_issue, _replies(body, []), issue_id="6deed810", assignee_id="U1"
+    )
+
+    assert not result.failed, f"이미 반영된 수정인데 실패로 알렸습니다: {result.text}"
+    assert result.text == "이슈를 수정했습니다: https://linear.app/y"
