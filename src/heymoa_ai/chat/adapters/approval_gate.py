@@ -14,7 +14,7 @@ from heymoa_ai.chat.adapters.tools.registry import WRITE_TOOLS, contract_name
 from heymoa_ai.chat.adapters.tools.spec import ToolSpec  # noqa: F401 — 재수출 아님
 from heymoa_ai.chat.adapters.tsid import tsid
 
-__all__ = ["UPDATE_ISSUE_FIELDS", "ApprovalRequest", "approve", "needs_approval", "summarize"]
+__all__ = ["ISSUE_FIELDS", "ApprovalRequest", "approve", "needs_approval", "summarize"]
 
 
 @dataclass(frozen=True, slots=True)
@@ -70,7 +70,7 @@ def approve(call: ToolCall) -> bool:
     return bool(interrupt(asdict(request)) == "APPROVED")
 
 
-UPDATE_ISSUE_FIELDS: tuple[tuple[str, str], ...] = (
+ISSUE_FIELDS: tuple[tuple[str, str], ...] = (
     ("assignee_id", "담당자"),
     ("priority", "우선순위"),
     ("label_ids", "라벨"),
@@ -78,7 +78,9 @@ UPDATE_ISSUE_FIELDS: tuple[tuple[str, str], ...] = (
     ("due_date", "마감일"),
     ("project_id", "프로젝트"),
 )
-"""`linear_update_issue`의 인자 → 승인 카드에 보여줄 한글 이름."""
+"""`linear_update_issue`·`linear_create_issue`가 같이 쓰는 인자 이름입니다 →
+승인 카드에 보여줄 한글 이름. 두 도구 다 같은 여섯 필드로 담당자·우선순위·라벨·
+마감일 등을 지정할 수 있어서, 카드도 같은 이름 목록을 씁니다."""
 
 
 def summarize(call: ToolCall) -> str:
@@ -94,13 +96,20 @@ def summarize(call: ToolCall) -> str:
         # `title`도 `term`도 없는 도구입니다. 아래 아무것도 안 하면 카드에 도구 이름만
         # 떠서, 사용자가 라벨을 통째로 갈아치우는 쓰기를 이름만 보고 승인합니다.
         # id 값 대신 **바뀌는 필드 이름**을 이어 붙입니다.
-        fields = [label for key, label in UPDATE_ISSUE_FIELDS if _changes(args, key)]
+        fields = [label for key, label in ISSUE_FIELDS if _update_sets(args, key)]
         return f"{name}: {', '.join(fields)}" if fields else name
     title = args.get("title") or args.get("term") or ""
+    if call["name"] == "linear_create_issue":
+        # 생성도 담당자·우선순위 등 같은 여섯 필드를 받습니다. title만 보여주면
+        # 사용자가 못 본 담당자·우선순위를 승인하게 됩니다 — 제목은 그대로 두고
+        # 지정한 필드 이름을 이어 붙입니다.
+        fields = [label for key, label in ISSUE_FIELDS if _create_sets(args, key)]
+        parts = ([title] if title else []) + fields
+        return f"{name}: {', '.join(parts)}" if parts else name
     return f"{name}: {title}" if title else name
 
 
-def _changes(args: dict[str, Any], key: str) -> bool:
+def _update_sets(args: dict[str, Any], key: str) -> bool:
     """`linear_update_issue`가 GraphQL 변수를 조립할 때와 **같은 판정**입니다.
 
     `priority`는 `-1`이 "그대로 둠"이고 `0`은 "지움"이라 변경입니다. `label_ids`·
@@ -116,3 +125,16 @@ def _changes(args: dict[str, Any], key: str) -> bool:
     if key == "state_id":
         return bool(value)
     return value is not None
+
+
+def _create_sets(args: dict[str, Any], key: str) -> bool:
+    """`linear_create_issue`가 GraphQL 변수를 조립할 때와 **같은 판정**입니다.
+
+    생성에는 "그대로 둠"이 없습니다 — 새 이슈라 지울 기존 값도 없어서, 값이 있으면
+    (진위 판정) 곧 그 필드를 지정한 것입니다. `priority`만 `0`과 `-1` 둘 다 "지정
+    안 함"이라 그 밖의 양수만 셉니다.
+    """
+    value = args.get(key)
+    if key == "priority":
+        return bool(value) and value > 0
+    return bool(value)

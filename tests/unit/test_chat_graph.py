@@ -440,6 +440,45 @@ def test_생성_카드는_여전히_제목을_보여준다() -> None:
     assert approval_gate.summarize(call) == "linear.create_issue: 배포 스크립트 수정"
 
 
+def test_create_issue_승인_카드가_담당자_우선순위도_보여준다() -> None:
+    """생성도 담당자·우선순위·라벨·마감일·상태를 지정할 수 있는데, 예전 `summarize`는
+    제목만 찍는 분기로 떨어져서 사용자가 못 본 담당자·우선순위를 승인했습니다.
+
+    카드에는 제목도 그대로 남아야 하고(생성에서 가장 쓸모 있는 식별자), id 값은
+    한 글자도 실리면 안 됩니다.
+    """
+    call = ToolCall(
+        name="linear_create_issue",
+        id="c1",
+        args={
+            "team_id": "d64901ac-1111-4a2b-8c3d-000000000001",
+            "title": "배포 스크립트 수정",
+            "assignee_id": "d64901ac-1111-4a2b-8c3d-000000000002",
+            "priority": 2,
+        },
+    )
+
+    summary = approval_gate.summarize(call)
+
+    assert "배포 스크립트 수정" in summary
+    assert "담당자" in summary
+    assert "우선순위" in summary
+    assert "라벨" not in summary, "안 지정한 필드는 카드에 나오면 안 됩니다"
+    assert not chat_events._UUID_PATTERN.search(summary), f"카드에 id가 남았습니다: {summary}"
+
+
+def test_create_issue_승인_카드가_우선순위_sentinel은_안_보여준다() -> None:
+    """`-1`은 생성에서도 "지정 안 함" sentinel입니다. 진위 판정만 쓰면 `-1`이
+    참이라 카드에 잘못 나옵니다."""
+    call = ToolCall(
+        name="linear_create_issue",
+        id="c1",
+        args={"title": "제목", "priority": -1},
+    )
+
+    assert "우선순위" not in approval_gate.summarize(call)
+
+
 async def test_langfuse_prompt가_없으면_template를_끼우지_않는다() -> None:
     """비-Runnable fake·fallback 경로가 그대로 돌아야 합니다 — 링크가 없으면 direct ainvoke."""
     probe = _Probe()
