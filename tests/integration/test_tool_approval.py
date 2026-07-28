@@ -189,16 +189,26 @@ async def _run(app: Any, client_timeout: float, decision: str | None) -> list[di
     return events
 
 
+async def _events(
+    db: str,
+    *,
+    decision: str | None = None,
+    external: _External | None = None,
+    model: ScriptedChatModel | None = None,
+) -> tuple[list[dict[str, Any]], _External]:
+    """앱을 세우고 한 턴을 끝까지 돌린 뒤 이벤트와 외부 호출 기록을 돌려줍니다."""
+    external = external or _External()
+    app = _app(db, model or _creating_model(), external)
+    async with app.router.lifespan_context(app):
+        return await _run(app, client_timeout=10, decision=decision), external
+
+
 async def test_승인_전에는_외부_호출이_0회다(approval_db: str) -> None:
     """**이 파일에서 가장 값이 나가는 검사입니다.**
 
     `interrupt()`가 도구 실행보다 뒤에 있으면 이미 이슈가 생긴 뒤에 승인을 묻게 됩니다.
     """
-    external = _External()
-    app = _app(approval_db, _creating_model(), external)
-
-    async with app.router.lifespan_context(app):
-        events = await _run(app, client_timeout=10, decision=None)
+    events, external = await _events(approval_db, decision=None)
 
     kinds = [e["event"] for e in events]
     assert "tool_approval_request" in kinds
@@ -207,11 +217,7 @@ async def test_승인_전에는_외부_호출이_0회다(approval_db: str) -> No
 
 async def test_타임아웃은_거절이고_message_end로_끝난다(approval_db: str) -> None:
     """**`error`가 아닙니다.** 계약이 그렇게 정했습니다."""
-    external = _External()
-    app = _app(approval_db, _creating_model(), external)
-
-    async with app.router.lifespan_context(app):
-        events = await _run(app, client_timeout=10, decision=None)
+    events, external = await _events(approval_db, decision=None)
 
     resolved = next(e for e in events if e["event"] == "tool_approval_resolved")
     assert resolved["decision"] == "REJECTED"
@@ -226,11 +232,7 @@ async def test_승인하면_외부_도구가_정확히_한_번_돕니다(approva
     이 테스트가 없으면 `resolve()`를 통째로 `return False`로 죽여도 전부 초록입니다 —
     나머지가 전부 타임아웃 경로만 보기 때문입니다.
     """
-    external = _External()
-    app = _app(approval_db, _creating_model(), external)
-
-    async with app.router.lifespan_context(app):
-        events = await _run(app, client_timeout=10, decision="APPROVED")
+    events, external = await _events(approval_db, decision="APPROVED")
 
     resolved = next(e for e in events if e["event"] == "tool_approval_resolved")
     assert resolved["decision"] == "APPROVED"
@@ -246,10 +248,7 @@ async def test_승인하면_도구_이벤트가_짝을_이룬다(approval_db: st
 
     이게 없으면 web은 도구가 돌았다는 사실도, 생성된 이슈의 링크도 못 받습니다.
     """
-    app = _app(approval_db, _creating_model(), _External())
-
-    async with app.router.lifespan_context(app):
-        events = await _run(app, client_timeout=10, decision="APPROVED")
+    events, _ = await _events(approval_db, decision="APPROVED")
 
     started = [e for e in events if e["event"] == "tool_call_start"]
     finished = [e for e in events if e["event"] == "tool_call_result"]
@@ -262,10 +261,7 @@ async def test_승인하면_도구_이벤트가_짝을_이룬다(approval_db: st
 
 async def test_도구_401은_스트림을_안_끊는다(approval_db: str) -> None:
     """**계약이 못박은 경로입니다** — 401은 `error`가 아니라 `tool_call_result`로 갑니다."""
-    app = _app(approval_db, _creating_model(), _External(status=401))
-
-    async with app.router.lifespan_context(app):
-        events = await _run(app, client_timeout=10, decision="APPROVED")
+    events, _ = await _events(approval_db, decision="APPROVED", external=_External(status=401))
 
     result = next(e for e in events if e["event"] == "tool_call_result")
     assert result["status"] == "error"

@@ -7,7 +7,6 @@ server 소유 데이터(note·user·workspace)는 API payload로만 들어옵니
 이 DB가 통째로 소실돼도 server 데이터로 전부 재구성할 수 있어야 합니다.
 """
 
-from collections.abc import AsyncIterator
 
 from pgvector.sqlalchemy import Vector
 from sqlalchemy.ext.asyncio import (
@@ -26,7 +25,6 @@ __all__ = [
     "create_engine",
     "create_session_factory",
     "psycopg_url",
-    "session_scope",
 ]
 
 
@@ -52,10 +50,3 @@ def create_engine(settings: DatabaseSettings) -> AsyncEngine:
 def create_session_factory(engine: AsyncEngine) -> async_sessionmaker[AsyncSession]:
     return async_sessionmaker(engine, expire_on_commit=False)
 
-
-async def session_scope(
-    factory: async_sessionmaker[AsyncSession],
-) -> AsyncIterator[AsyncSession]:
-    """요청 스코프 세션. FastAPI 의존성으로 씁니다."""
-    async with factory() as session:
-        yield session

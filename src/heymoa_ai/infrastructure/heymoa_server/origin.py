@@ -28,6 +28,8 @@ def _origin(url: str) -> tuple[str, str | None, int | None] | None:
     try:
         port = parts.port
     except ValueError:
+        # 포트가 숫자가 아니면(`http://x:abc`) `parts.port`가 터집니다. 여기서 안 잡으면
+        # 요청이 준 callbackUrl 하나로 접수가 500이 됩니다 — 400으로 거절할 자리입니다.
         return None
     return (scheme, parts.hostname, _DEFAULT_PORTS.get(scheme) if port is None else port)
 
