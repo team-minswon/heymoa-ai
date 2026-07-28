@@ -63,7 +63,7 @@ flowchart TB
 | `linear.create_issue` | write | 인자 다섯 추가 |
 | `linear.update_issue` | **write** | 신규 |
 
-도구는 8개에서 9개가 된다. APP-102가 정한 MCP 전환선(도구 15개 또는 provider 3개)에 아직
+Linear 도구가 4개에서 5개가 되고 전체는 11개다. APP-102가 정한 MCP 전환선(도구 15개 또는 provider 3개)에 아직
 안 닿는다.
 
 계약 이름 하나가 바뀐다(`linear.list_projects` → `linear.list_team_options`). SSE
