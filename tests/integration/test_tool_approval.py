@@ -570,7 +570,8 @@ async def test_팀_옵션_조회의_data가_null이어도_스트림을_안_끊�
 
     model: ScriptedChatModel = app.state.model
     tool_output = "".join(str(m.content) for m in model.prompts[1])
-    assert "프로젝트가 없습니다" not in tool_output, "GraphQL 오류가 빈 목록으로 둔갑했습니다"
+    # 오류가 빈 목록으로 둔갑했다면 이 문구 대신 "찾은 항목이 없습니다"류 메시지가 왔을
+    # 것입니다 — 실제 Linear 오류 문구가 왔는지 하나로 두 경우를 함께 잡습니다.
     assert "Argument Validation Error" in tool_output, "Linear가 준 오류 내용이 빠졌습니다"
 
 

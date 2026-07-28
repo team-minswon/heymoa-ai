@@ -217,6 +217,9 @@ async def test_식별자로_검색하면_그_이슈를_정확히_찾는다() -> 
     assert "issueSearch" not in sent[0]["query"]
     assert sent[0]["variables"] == {"id": "APP-249"}
     assert "6deed810-feda-4d43-aca7-dfcdabb4d400" in result.text
+    # 라벨의 id 자체가 나와야 합니다 — `labelIds`는 교체 시맨틱이라 모델이 이 id를
+    # 그대로 재전송해야 기존 라벨이 안 지워집니다. 이름만 있고 id가 빠지는 회귀를 잡습니다.
+    assert "id: L1" in result.text
 
 
 async def test_제목_모양_검색어는_여전히_제목_검색을_쓴다() -> None:
