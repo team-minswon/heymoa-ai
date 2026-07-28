@@ -7,10 +7,10 @@
 고칠 때는 `search_issues` → `update_issue`입니다. 모델이 id를 지어내지 않게
 각 단계가 다음 단계의 인자를 줍니다.
 
-**코드 290줄 남짓으로 250줄 선을 넘었지만 안 쪼갭니다.** 그중 70줄이 GraphQL 문서라
+**코드 310줄 남짓으로 250줄 선을 넘었지만 아직 안 쪼갭니다.** 그중 70줄이 GraphQL 문서라
 로직은 선 안이고, 뗄 수 있는 건 그 70줄뿐인데 쿼리와 렌더 함수는 항상 같이 바뀝니다
-(`labels`를 쿼리에 더하면 `_label_text`도 같이 바뀝니다). 도구가 하나 더 늘면 그때
-쪼갭니다.
+(라벨 잘림을 알리려고 `pageInfo`를 쿼리에 더하니 `_label_text`도 같이 바뀌었습니다).
+도구가 하나 더 늘거나 여기서 20줄이 더 붙으면 그때 쪼갭니다.
 """
 
 import re
@@ -130,6 +130,14 @@ LABELS_TRUNCATED = (
 **상한을 올리는 것으로는 안 됩니다.** `labelIds`가 교체 시맨틱이라, 못 본 라벨이
 하나라도 있으면 모델이 보내는 "전체 목록"이 전체가 아니고 나머지는 지워집니다.
 그래서 잘렸다는 사실을 모델이 읽는 본문에 싣고, 경고가 아니라 금지로 씁니다.
+"""
+
+NOT_FOUND_MARKERS = ("entity not found", "could not find referenced")
+"""식별자 조회에서 "없는 이슈"로 볼 GraphQL 오류 문구입니다.
+
+**여기 안 걸리는 오류는 원문 그대로 내보냅니다.** `Argument Validation Error`처럼
+우리 쿼리가 깨진 경우까지 "그 이슈가 없습니다"로 바꾸면 사용자는 멀쩡한 이슈를
+없다고 듣고, 우리는 진짜 원인을 잃습니다.
 """
 
 SECTION_CHARS = 900
@@ -315,13 +323,18 @@ async def _issue_by_identifier(
 
     `issue(id:)`는 non-null 타입이라 없는 이슈는 값이 아니라 GraphQL `errors`로 옵니다.
     그 원문(`Entity not found`)을 그대로 보여주지 않고 "못 찾았다"로 통일합니다.
-    **HTTP 실패는 여기서 안 삼킵니다** — 401을 "그 이슈가 없다"로 바꾸면 유저가
+    **`errors`라고 다 없는 이슈는 아닙니다** — `NOT_FOUND_MARKERS`에 안 걸리는 것은
+    원문을 그대로 내보냅니다. `Argument Validation Error`처럼 우리 쿼리가 깨진 경우까지
+    "그 이슈가 없다"로 바꾸면 진짜 원인이 사라집니다.
+    **HTTP 실패도 여기서 안 삼킵니다** — 401을 "그 이슈가 없다"로 바꾸면 유저가
     만료된 연동을 영영 못 찾습니다.
     """
     try:
         data = await _query(deps, runtime, ISSUE_BY_IDENTIFIER_QUERY, {"id": term.upper()})
-    except LinearError:
-        return failure("그 이슈를 찾지 못했습니다.")
+    except LinearError as exc:
+        if any(marker in str(exc).lower() for marker in NOT_FOUND_MARKERS):
+            return failure("그 이슈를 찾지 못했습니다.")
+        return failure(str(exc))
     except FailureError as exc:
         return failure(str(exc))
     issue = data.get("issue")

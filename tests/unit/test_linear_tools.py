@@ -324,6 +324,18 @@ async def test_없는_식별자는_실패로_돌아온다() -> None:
     assert "Entity not found" not in result.text
 
 
+async def test_없는_이슈가_아닌_graphql_오류는_원문이_나온다() -> None:
+    """**`errors`를 전부 "못 찾았다"로 바꾸면 안 됩니다.** 쿼리가 깨져서 온
+    `Argument Validation Error`가 "그 이슈가 없습니다"로 보이면, 사용자는 멀쩡한 이슈를
+    없다고 듣고 우리는 진짜 원인을 잃습니다. 분류가 안 되는 것은 그대로 내보냅니다."""
+    body = {"errors": [{"message": "Argument Validation Error"}], "data": None}
+
+    result = await _run(linear.build_search_issues, _replies(body, []), term="APP-249")
+
+    assert result.failed
+    assert "Argument Validation Error" in result.text, f"원인이 사라졌습니다: {result.text}"
+
+
 async def test_식별자_조회의_401은_못_찾음으로_안_둔갑한다() -> None:
     """**GraphQL `errors`만 "못 찾았다"로 바꿉니다.** HTTP 실패까지 같이 삼키면
     만료된 연동이 "그 이슈가 없다"로 보여서 유저가 영영 원인을 못 찾습니다."""
