@@ -440,17 +440,23 @@ def build_update_issue(deps: ChatDeps) -> BaseTool:
     async def linear_update_issue(
         issue_id: str,
         runtime: ToolRuntime[ChatContext],
-        assignee_id: str = "",
+        assignee_id: str | None = None,
         priority: int = UNCHANGED,
         label_ids: list[str] | None = None,
         state_id: str = "",
-        due_date: str = "",
-        project_id: str = "",
+        due_date: str | None = None,
+        project_id: str | None = None,
     ) -> ToolReturn:
         """Linear 이슈를 고칩니다. **승인이 필요한 도구입니다.**
 
         `issue_id`는 `linear_search_issues` 결과의 `id`(UUID)입니다. 나머지 id는
-        `linear_list_team_options` 결과에서 고릅니다. 안 넘긴 값은 그대로 둡니다.
+        `linear_list_team_options` 결과에서 고릅니다.
+
+        **안 넘긴 값은 그대로 둡니다.** `assignee_id`·`due_date`·`project_id`는 안
+        넘기면(기본값) 그대로 두고, **빈 문자열 `""`을 보내면 그 필드를 지웁니다** —
+        담당자를 빼거나 마감일·프로젝트를 없애 달라는 요청이 이 모양입니다. `due_date`는
+        `2026-08-03` 형식입니다. `state_id`는 지울 수 없습니다 — 이슈는 항상 상태가
+        있어야 해서, 안 넘기면 그대로 두고 값을 보내면 그 상태로 바꿉니다.
 
         **`label_ids`는 전체 목록입니다.** 라벨 하나를 더하려면 `linear_search_issues`가
         보여준 현재 라벨 id를 전부 담고 새 id를 더해서 보냅니다. 새 id만 보내면
@@ -462,7 +468,6 @@ def build_update_issue(deps: ChatDeps) -> BaseTool:
 
         `priority`는 `0` 없음, `1` 긴급, `2` 높음, `3` 보통, `4` 낮음입니다.
         **기본값 `-1`(또는 안 넘김)은 그대로 두고, `0`을 보내면 우선순위를 지웁니다.**
-        `due_date`는 `2026-08-03` 형식입니다.
         """
         error = _priority_error(priority)
         if error:
@@ -472,20 +477,23 @@ def build_update_issue(deps: ChatDeps) -> BaseTool:
         # 붙이려는 요청에 `projectId: null`이 실리면 이슈가 프로젝트에서 떨어집니다.
         #
         # 진위 판정을 쓰면 안 됩니다. `priority=0`은 "우선순위를 지워라",
-        # `label_ids=[]`는 "라벨을 전부 지워라"인데 둘 다 조용히 빠집니다.
+        # `label_ids=[]`는 "라벨을 전부 지워라"인데 둘 다 조용히 빠집니다. 같은 이유로
+        # `assignee_id`·`due_date`·`project_id`도 기본값을 `None`("그대로 둠")으로 두고
+        # `is not None`으로 판정합니다 — `""`("지워라")까지 조용히 빠지면 안 됩니다.
+        # `""`은 Linear가 이해하는 값이 아니라서 `or None`으로 실제 `null`로 바꿔 보냅니다.
         variables: dict[str, object] = {"id": issue_id}
-        if assignee_id:
-            variables["assigneeId"] = assignee_id
+        if assignee_id is not None:
+            variables["assigneeId"] = assignee_id or None
         if priority != UNCHANGED:
             variables["priority"] = priority
         if label_ids is not None:
             variables["labelIds"] = label_ids
         if state_id:
             variables["stateId"] = state_id
-        if due_date:
-            variables["dueDate"] = due_date
-        if project_id:
-            variables["projectId"] = project_id
+        if due_date is not None:
+            variables["dueDate"] = due_date or None
+        if project_id is not None:
+            variables["projectId"] = project_id or None
         if len(variables) == 1:
             return failure("바꿀 내용이 없습니다. 무엇을 바꿀지 알려 주세요.")
         try:

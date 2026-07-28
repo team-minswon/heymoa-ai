@@ -515,6 +515,55 @@ async def test_수정이_빈_라벨도_보낸다() -> None:
     assert sent[0]["variables"] == {"id": "6deed810", "labelIds": []}
 
 
+async def test_수정이_담당자_지우기를_null로_보낸다() -> None:
+    """`assignee_id=""`는 담당자를 없애 달라는 요청입니다. `priority`·`label_ids`와
+    같은 자리에서 진위 판정을 쓰면 빈 문자열이 "안 넘김"과 같아져서 지우는 요청이
+    조용히 사라지고 담당자가 그대로 남습니다."""
+    sent: list[dict[str, Any]] = []
+
+    await _run(
+        linear.build_update_issue, _replies(UPDATE_BODY, sent), issue_id="6deed810", assignee_id=""
+    )
+
+    assert sent[0]["variables"] == {"id": "6deed810", "assigneeId": None}
+
+
+async def test_수정이_마감일_지우기를_null로_보낸다() -> None:
+    """`due_date=""`는 마감일을 없애 달라는 요청입니다."""
+    sent: list[dict[str, Any]] = []
+
+    await _run(
+        linear.build_update_issue, _replies(UPDATE_BODY, sent), issue_id="6deed810", due_date=""
+    )
+
+    assert sent[0]["variables"] == {"id": "6deed810", "dueDate": None}
+
+
+async def test_수정이_프로젝트_지우기를_null로_보낸다() -> None:
+    """`project_id=""`는 프로젝트에서 빼 달라는 요청입니다."""
+    sent: list[dict[str, Any]] = []
+
+    await _run(
+        linear.build_update_issue, _replies(UPDATE_BODY, sent), issue_id="6deed810", project_id=""
+    )
+
+    assert sent[0]["variables"] == {"id": "6deed810", "projectId": None}
+
+
+async def test_수정이_안_넘긴_담당자_마감일_프로젝트는_변수에서_뺀다() -> None:
+    """안 넘기면(기본값 `None`) 그대로 둡니다 — 키 자체가 변수에서 빠져야 합니다.
+    `assignee_id`·`due_date`·`project_id`를 `""` 기본값으로 되돌리는 회귀를 잡습니다."""
+    sent: list[dict[str, Any]] = []
+
+    await _run(
+        linear.build_update_issue, _replies(UPDATE_BODY, sent), issue_id="6deed810", priority=2
+    )
+
+    variables = sent[0]["variables"]
+    for key in ("assigneeId", "dueDate", "projectId"):
+        assert key not in variables, f"안 넘긴 {key}가 변수에 실렸습니다: {variables}"
+
+
 async def test_바꿀_게_없으면_호출하지_않는다() -> None:
     """빈 `issueUpdate`는 Linear에 왕복만 하고 아무것도 안 바꿉니다. 승인까지 받은 뒤라
     사용자에게는 "됐다"로 보입니다."""
