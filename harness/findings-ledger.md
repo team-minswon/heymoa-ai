@@ -104,3 +104,5 @@ codex 리뷰 지적을 누적합니다. **append만 하고 규칙화하지 않�
 | 2026-07-25 | APP-168 | 35 | harness/v003-2026-07-25/README.md | P3 | 문서 정합 | rule이 v002 그대로라는 요약이 실제 스냅샷과 다름 |
 | 2026-07-26 | APP-195 | 40 | src/heymoa_ai/presentation/schemas/analyses.py | P2 | 계약 정합 | 검증 완화(ge=0 제거)가 생성 OpenAPI의 minimum:0까지 지워 계약과 어긋남 (수용 — 제약은 json_schema_extra로 문서에만, 판정은 런타임으로 분리) |
 | 2026-07-28 | APP-250 | 54 | src/heymoa_ai/presentation/errors.py | P1 | 시크릿 유출 | 검증 실패를 로그로 내면서 msg에 입력값이 없다고 단정했으나 analyses.py validator 둘이 callbackUrl 전문을 {value!r}로 끼움 (수용 — validator 문구에서 값 제거, 회귀 테스트 추가) |
+| 2026-07-28 | APP-258 | 56 | harness/v003-2026-07-25/rules/writing-code.md | P2 | 문서 정합 | 상시 rule의 레이어 매핑이 같은 PR의 목표 구조(슬라이스별 api/adapters)와 충돌 (수용 — 표에 APP-263 뒤 열 추가) |
+| 2026-07-28 | APP-258 | 56 | harness/v003-2026-07-25/README.md | P2 | 문서 정합 | rule을 여섯 번째로 추가하고 README의 "rule 5개"와 표를 안 고침 (수용) |

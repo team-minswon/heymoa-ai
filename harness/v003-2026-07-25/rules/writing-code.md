@@ -20,12 +20,16 @@ Clean Architecture의 유일한 절대 규칙입니다.
 
 원전의 네 원과 이 레포의 폴더는 이렇게 맞습니다.
 
-| 원전 | 여기 | 무엇이 들어가나 |
-|---|---|---|
-| Entities | `domain/` | 기술이 없어도 참인 규칙과 그 규칙이 다루는 것 |
-| Use Cases | `application/` | 요청 하나가 오면 무슨 순서로 일이 벌어지는가 |
-| Interface Adapters | `presentation/`, `infrastructure/`의 어댑터 | 안팎의 모양을 바꾸는 변환 |
-| Frameworks & Drivers | `infrastructure/` | LangGraph, FastAPI, Postgres, httpx |
+| 원전 | 지금 | APP-263 뒤 | 무엇이 들어가나 |
+|---|---|---|---|
+| Entities | `domain/` | `<슬라이스>/domain/` | 기술이 없어도 참인 규칙과 그 규칙이 다루는 것 |
+| Use Cases | `application/` | `<슬라이스>/application/` | 요청 하나가 오면 무슨 순서로 일이 벌어지는가 |
+| Interface Adapters | `presentation/`, `infrastructure/`의 어댑터 | `<슬라이스>/api/`, `<슬라이스>/adapters/` | 안팎의 모양을 바꾸는 변환 |
+| Frameworks & Drivers | `infrastructure/` | `<슬라이스>/adapters/`, `platform/` | LangGraph, FastAPI, Postgres, httpx |
+
+**폴더 이름은 바뀌어도 책임은 안 바뀝니다.** APP-263이 관심 영역(`analysis` · `chat` ·
+`platform`)을 최상위로 올리면서 이름만 옮깁니다. 어느 칸에 넣을지는 아래 판정으로 정하고,
+그때 쓰는 폴더 이름만 위 표에서 고릅니다.
 
 `uv run lint-imports`가 이 방향을 강제합니다. 계약은 `pyproject.toml`에 있습니다.
 
@@ -40,8 +44,8 @@ flowchart TD
     B -->|예| C{무엇이 바뀔 때<br/>같이 바뀌나}
     C -->|우리 서비스의 정의| D[domain]
     C -->|처리 순서와 정책| E[application]
-    F -->|예| G[presentation]
-    F -->|아니오| H[infrastructure]
+    F -->|예| G["presentation<br/>(APP-263 뒤 api)"]
+    F -->|아니오| H["infrastructure<br/>(APP-263 뒤 adapters)"]
 ```
 
 ## SOLID
