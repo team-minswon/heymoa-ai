@@ -8,21 +8,29 @@ disabled" 경고가 뜨기 때문에, 별도 on/off 플래그 대신 키의 유�
 OpenTelemetry 의존까지 끌어오는 무거운 import를 피하기 위해서입니다.
 """
 
+from collections.abc import Callable
 from typing import Any
 
 from heymoa_ai.infrastructure.config import Settings
 
-__all__ = ["build_tracing_callbacks", "flush_tracing"]
+__all__ = ["build_tracing_callback_factory", "flush_tracing"]
 
 
-def build_tracing_callbacks(settings: Settings) -> list[Any]:
-    """공개 키가 없으면 빈 목록, 있으면 Langfuse 콜백 핸들러 하나를 돌려줍니다.
+def build_tracing_callback_factory(settings: Settings) -> Callable[[], list[Any]]:
+    """공개 키가 없으면 빈 목록을 내는 팩토리, 있으면 **턴마다 새 핸들러**를 내는 팩토리입니다.
 
-    전역 `Langfuse` 클라이언트를 여기서 초기화합니다 — `CallbackHandler()`는 인자를
-    받지 않고 이 전역 클라이언트를 찾아 씁니다.
+    전역 `Langfuse` 클라이언트는 여기서 한 번만 초기화합니다 — `CallbackHandler()`는
+    인자를 받지 않고 이 전역 클라이언트를 찾아 씁니다.
+
+    **목록이 아니라 팩토리인 이유는 `last_trace_id` 때문입니다.** 핸들러 하나를 모든 턴이
+    나눠 쓰면 그 속성이 "가장 마지막에 만들어진 trace"라, 동시에 도는 두 턴이 서로의
+    trace를 집습니다. 그러면 A 턴의 지연 점수가 B 턴의 trace에 붙는데, 예외도 안 나고
+    숫자만 조용히 틀립니다. 관측이 거짓말을 하는 것이 관측이 없는 것보다 나쁩니다.
+
+    핸들러 생성은 전역 클라이언트를 참조만 하므로 턴마다 만들어도 비용이 없습니다.
     """
     if not settings.langfuse_public_key.get_secret_value():
-        return []
+        return list
 
     from langfuse import Langfuse
     from langfuse.langchain import CallbackHandler
@@ -33,7 +41,7 @@ def build_tracing_callbacks(settings: Settings) -> list[Any]:
         base_url=settings.langfuse_base_url,
         environment=settings.langfuse_environment,
     )
-    return [CallbackHandler()]
+    return lambda: [CallbackHandler()]
 
 
 def flush_tracing() -> None:

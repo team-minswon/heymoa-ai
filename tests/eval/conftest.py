@@ -12,7 +12,7 @@ from heymoa_ai.domain.entities.analysis import AnalysisResult, Transcript
 from heymoa_ai.infrastructure.analysis.graph import LangGraphAnalyzer
 from heymoa_ai.infrastructure.config import Settings
 from heymoa_ai.infrastructure.llm import build_chat_model
-from heymoa_ai.infrastructure.tracing import build_tracing_callbacks, flush_tracing
+from heymoa_ai.infrastructure.tracing import build_tracing_callback_factory, flush_tracing
 
 from .cases import CASES
 
@@ -41,7 +41,7 @@ def analyzer() -> Iterator[LangGraphAnalyzer]:
     # settings를 넘겨야 eval이 Langfuse production 프롬프트를 검증합니다. 키가 없으면
     # resolve_prompt가 코드 상수 fallback으로 빠지므로 키 없는 eval은 지금과 동일합니다.
     yield LangGraphAnalyzer(
-        build_chat_model(settings), build_tracing_callbacks(settings), settings=settings
+        build_chat_model(settings), build_tracing_callback_factory(settings), settings=settings
     )
     flush_tracing()
 
@@ -242,7 +242,7 @@ def run_chat(chat_settings: Settings):  # type: ignore[no-untyped-def]
     # 분석용 추론 강도로 답을 만들어 채점하게 되고, 채팅 강도를 낮췄을 때 생기는 품질
     # 저하가 여기서 초록불로 남습니다 — 재는 대상이 운영과 다른 것입니다.
     model = build_chat_model(chat_settings, for_chat=True)
-    callbacks = build_tracing_callbacks(chat_settings)
+    callback_factory = build_tracing_callback_factory(chat_settings)
     cache: dict[str, list[_TurnRun]] = {}
 
     async def run(case: ChatCase) -> list[_TurnRun]:
@@ -268,7 +268,12 @@ def run_chat(chat_settings: Settings):  # type: ignore[no-untyped-def]
         )
         # settings로 Langfuse production 프롬프트를 검증합니다 (키 없으면 fallback, 지금과 동일).
         agent = LangGraphChatAgent(
-            model, context_client, InMemorySaver(), callbacks, deps, settings=chat_settings
+            model,
+            context_client,
+            InMemorySaver(),
+            callback_factory,
+            deps,
+            settings=chat_settings,
         )
 
         runs: list[_TurnRun] = []

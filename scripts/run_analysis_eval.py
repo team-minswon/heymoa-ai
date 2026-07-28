@@ -79,11 +79,11 @@ def main() -> None:
 
     from heymoa_ai.infrastructure.analysis.graph import LangGraphAnalyzer
     from heymoa_ai.infrastructure.llm import build_chat_model
-    from heymoa_ai.infrastructure.tracing import build_tracing_callbacks, flush_tracing
+    from heymoa_ai.infrastructure.tracing import build_tracing_callback_factory, flush_tracing
 
-    # build_tracing_callbacks가 전역 Langfuse 클라이언트를 초기화합니다.
+    # build_tracing_callback_factory가 전역 Langfuse 클라이언트를 초기화합니다.
     analyzer = LangGraphAnalyzer(
-        build_chat_model(settings), build_tracing_callbacks(settings), settings=settings
+        build_chat_model(settings), build_tracing_callback_factory(settings), settings=settings
     )
     client = get_client()
 

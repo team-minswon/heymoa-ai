@@ -1,5 +1,6 @@
 """구현을 정하는 곳. 실행 수단이나 저장소를 바꿀 때 고칠 파일은 여기 하나입니다."""
 
+from collections.abc import Callable
 from typing import Any
 
 import httpx
@@ -65,7 +66,7 @@ def build_send_chat_message(
     model: Any,
     server_client: httpx.AsyncClient,
     checkpointer: Any,
-    callbacks: list[Any] | None = None,
+    callback_factory: Callable[[], list[Any]] | None = None,
     deps: ChatDeps | None = None,
     approvals: Any = None,
 ) -> SendChatMessage:
@@ -74,7 +75,7 @@ def build_send_chat_message(
         server_client, token=settings.internal_token.get_secret_value()
     )
     agent = LangGraphChatAgent(
-        model, context_client, checkpointer, callbacks, deps, approvals, settings
+        model, context_client, checkpointer, callback_factory, deps, approvals, settings
     )
     return SendChatMessage(agent)
 

@@ -22,7 +22,7 @@ ponytail: 도구 결과를 안 자릅니다. 대화가 길어지면 프롬프트
 import asyncio
 import logging
 import re
-from collections.abc import AsyncIterator, Iterator
+from collections.abc import AsyncIterator, Callable, Iterator
 from typing import Annotated, Any, TypedDict
 from uuid import uuid4
 
@@ -103,14 +103,16 @@ class LangGraphChatAgent:
         model: Any,
         context_client: HttpContextClient,
         checkpointer: BaseCheckpointSaver[Any] | None = None,
-        callbacks: list[Any] | None = None,
+        callback_factory: Callable[[], list[Any]] | None = None,
         deps: ChatDeps | None = None,
         approvals: ApprovalRegistry | None = None,
         settings: Settings | None = None,
     ) -> None:
         self._model = model
         self._context = context_client
-        self._callbacks = callbacks or []
+        # **턴마다 새 핸들러를 받습니다.** 하나를 나눠 쓰면 `last_trace_id`가 남의
+        # 턴을 가리켜서 지연 점수가 엉뚱한 trace에 붙습니다.
+        self._callback_factory = callback_factory or list
         self._deps = deps
         self._approvals = approvals or InProcessApprovalRegistry()
         self._settings = settings
@@ -128,10 +130,12 @@ class LangGraphChatAgent:
         "얼마나 기다리다 떠났나"라 값이 나갑니다.
         """
         metrics = TurnMetrics(feature=FEATURE, run_key=turn.chat_id)
+        # 이 턴 전용 콜백입니다. 끝난 뒤 여기서 trace id를 되받습니다.
+        callbacks = self._callback_factory()
         # 기본값이 `aborted`입니다. 종료 이벤트를 못 보고 끝나면 그게 사실입니다.
         outcome = "aborted"
         try:
-            async for event in self._events(turn):
+            async for event in self._events(turn, callbacks):
                 metrics.count_event()
                 if isinstance(event, TextDelta):
                     # **내용이 있는 것만 첫 산출물로 셉니다.** `message_start`는 LLM을
@@ -146,9 +150,10 @@ class LangGraphChatAgent:
                     outcome = "ok"
                 yield event
         finally:
+            metrics.bind_trace(callbacks)
             metrics.done(outcome)
 
-    async def _events(self, turn: ChatTurn) -> AsyncIterator[ChatTurnEvent]:
+    async def _events(self, turn: ChatTurn, callbacks: list[Any]) -> AsyncIterator[ChatTurnEvent]:
         """토큰을 흘리고 마지막에 전문을 한 번 더 냅니다.
 
         `stream_mode="messages"` 하나만 씁니다. `updates`를 같이 켜면 같은 텍스트가
@@ -168,7 +173,7 @@ class LangGraphChatAgent:
                 "profile": profile.key,
                 "langfuse_tags": [FEATURE],
             },
-            "callbacks": self._callbacks,
+            "callbacks": callbacks,
         }
         parts: list[str] = []
         seen_calls: set[str] = set()

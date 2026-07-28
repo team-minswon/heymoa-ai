@@ -227,7 +227,9 @@ async def test_langfuse_prompt가_있으면_노드가_template_metadata로_실�
         chat_graph, "resolve_prompt", lambda *a: ResolvedPrompt("시스템 지시문", sentinel)
     )
     probe = _Probe()
-    agent = LangGraphChatAgent(_model("안녕하세요"), _client(_route), callbacks=[probe])
+    agent = LangGraphChatAgent(
+        _model("안녕하세요"), _client(_route), callback_factory=lambda: [probe]
+    )
 
     async for _ in agent.stream(_turn()):
         pass
@@ -295,7 +297,9 @@ async def test_langfuse_prompt가_없으면_template를_끼우지_않는다(monk
         chat_graph, "resolve_prompt", lambda *a: ResolvedPrompt("시스템 지시문", None)
     )
     probe = _Probe()
-    agent = LangGraphChatAgent(_model("안녕하세요"), _client(_route), callbacks=[probe])
+    agent = LangGraphChatAgent(
+        _model("안녕하세요"), _client(_route), callback_factory=lambda: [probe]
+    )
 
     async for _ in agent.stream(_turn()):
         pass
