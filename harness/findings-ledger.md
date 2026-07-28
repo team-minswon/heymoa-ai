@@ -126,3 +126,7 @@ codex 리뷰 지적을 누적합니다. **append만 하고 규칙화하지 않�
 | 2026-07-29 | APP-253 | 64 | src/heymoa_ai/infrastructure/chat/tools/providers/linear.py | P1 | 데이터 손실 | labels(first: 20) 잘림을 안 알려서, 라벨 21개 이슈에 하나 추가하면 안 보인 라벨이 교체로 삭제됨 (수용 — 두 쿼리 다 pageInfo, 잘리면 라벨 변경 자체를 금지) |
 | 2026-07-29 | APP-253 | 64 | src/heymoa_ai/infrastructure/chat/tools/providers/linear.py | P2 | 무효 방어 | 네 섹션을 한 문자열로 렌더하는데 clamp가 뒤에서 잘라 상태·라벨이 통째로 사라짐 (수용 — 섹션별 예산) |
 | 2026-07-29 | APP-253 | 64 | src/heymoa_ai/infrastructure/chat/tools/providers/linear.py | P2 | 오류 은폐 | 식별자 조회가 모든 GraphQL 오류를 "이슈 없음"으로 둔갑 (수용 — not-found 마커만 매핑, 나머지는 원문) |
+| 2026-07-29 | APP-253 | 64 | src/heymoa_ai/infrastructure/chat/tools/providers/linear.py | P2 | 무효 방어 | assignee_id·due_date·project_id가 빈 문자열 기본값이라 "생략"과 "지움"이 한 값. 마감일 제거 요청이 "바꿀 내용 없음"으로 실패 (수용 — None/"" 로 분리, 여섯 필드 규약 통일) |
+| 2026-07-29 | APP-253 | 64 | src/heymoa_ai/infrastructure/chat/tools/providers/linear.py | P2 | 오류 은폐 | _nodes가 항목 타입을 안 봐서 모양 틀린 200이 TypeError로 턴 전체를 죽임 (수용 — APP-268이 만든 http.rows()에 위임. 같은 클래스 2번째 재발) |
+| 2026-07-29 | APP-253 | 64 | src/heymoa_ai/infrastructure/chat/approval_gate.py | P2 | 파생 결함 | 위 수정이 _changes를 낡게 만들어 "지움"이 승인 카드에 안 뜸 — 사람이 안 보이는 쓰기를 승인 (수용, 지적 밖이지만 같은 회차에서) |
+| 2026-07-29 | APP-253 | 64 | src/heymoa_ai/infrastructure/chat/tools/providers/linear.py | P2 | 재귀 끊기 | 팀 옵션 섹션 잘림이 2회차 연속 같은 자리. 반려 — 실측상 재현 없음(멤버 3·프로젝트 2·라벨 6), 근본은 네 목록을 한 문자열에 담는 설계 |
