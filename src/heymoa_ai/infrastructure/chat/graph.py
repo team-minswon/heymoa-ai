@@ -61,8 +61,8 @@ from heymoa_ai.domain.ports.chat import ApprovalRegistry
 from heymoa_ai.infrastructure.chat.approval import InProcessApprovalRegistry
 from heymoa_ai.infrastructure.chat.profiles import PROFILES, select_profile
 from heymoa_ai.infrastructure.chat.runtime import ChatContext
-from heymoa_ai.infrastructure.chat.tools.external import strip_error_mark
 from heymoa_ai.infrastructure.chat.tools.registry import WRITE_TOOLS, contract_name, tools_for
+from heymoa_ai.infrastructure.chat.tools.result import ToolResult
 from heymoa_ai.infrastructure.chat.tools.types import ChatDeps
 from heymoa_ai.infrastructure.config import Settings
 from heymoa_ai.infrastructure.heymoa_server.context_client import HttpContextClient
@@ -296,7 +296,7 @@ class LangGraphChatAgent:
             result: dict[str, Any] = await node.ainvoke(
                 {**state, "messages": [*state["messages"][:-1], trimmed]}
             )
-            messages.extend(_demark(m) for m in result.get("messages", []))
+            messages.extend(_mark_failure(m) for m in result.get("messages", []))
         return {"messages": messages}
 
     async def _agent(self, state: ChatState, runtime: Runtime[ChatContext]) -> dict[str, Any]:
@@ -410,19 +410,24 @@ def _tool_events(update: Any, seen: set[str]) -> Iterator[ChatTurnEvent]:
                 yield _finished(message)
 
 
-def _demark(message: Any) -> Any:
-    """도구 실패 마커를 벗겨 `ToolMessage.status`로 옮깁니다.
+def _mark_failure(message: Any) -> Any:
+    """도구가 알린 실패를 `ToolMessage.status`로 옮깁니다.
 
-    **마커가 content에 남으면 안 됩니다** — 그 content는 다음 모델 호출과 checkpoint로
-    그대로 갑니다. 마커는 여기서 사라지고, 모델은 깨끗한 실패 문구만 봅니다.
+    **`ToolNode`는 예외를 잡았을 때만 status를 error로 둡니다.** 우리 도구는 실패를
+    반환값으로 알리므로(예외로 올리면 턴이 죽습니다) 여기서 한 번 더 표시합니다.
+    성패는 `artifact`에 있고 `content`는 모델이 읽을 문구뿐입니다.
     """
     if not isinstance(message, ToolMessage):
         return message
-    marked, clean = strip_error_mark(str(message.content))
-    if not marked:
+    result = message.artifact
+    if not isinstance(result, ToolResult) or not result.failed:
         return message
     return ToolMessage(
-        content=clean, tool_call_id=message.tool_call_id, name=message.name, status="error"
+        content=message.content,
+        tool_call_id=message.tool_call_id,
+        name=message.name,
+        artifact=result,
+        status="error",
     )
 
 
@@ -449,12 +454,16 @@ def _redact_ids(text: str) -> str:
 def _finished(message: ToolMessage) -> ToolFinished:
     """도구가 실패해도 **스트림은 계속됩니다.** 401이 여기로 옵니다.
 
-    `ToolNode`는 예외를 다시 던지므로, 여기 오는 실패는 도구가 문자열로 돌려준 것뿐입니다.
+    `ToolNode`는 예외를 다시 던지므로, 여기 오는 실패는 도구가 반환값으로 알린 것뿐입니다.
+
+    **`url`을 본문에서 찾지 않습니다.** 예전에는 `http`로 시작하는 첫 단어를 집었는데,
+    조회 결과에 섞인 남의 링크가 "만든 리소스"로 나갔습니다. 이제 도구가 명시합니다.
     """
-    body = str(message.content)
+    result = message.artifact if isinstance(message.artifact, ToolResult) else None
+    failed = message.status == "error" or (result is not None and result.failed)
     return ToolFinished(
         tool_call_id=str(message.tool_call_id),
-        status="error" if message.status == "error" else "success",
-        summary=_redact_ids(body)[:200],
-        url=next((word for word in body.split() if word.startswith("http")), None),
+        status="error" if failed else "success",
+        summary=_redact_ids(str(message.content))[:200],
+        url=result.url if result is not None else None,
     )

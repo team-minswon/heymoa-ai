@@ -10,12 +10,8 @@ from httpx import ASGITransport
 from langchain_core.messages import ToolMessage
 
 from heymoa_ai.domain.errors import ContextUnavailableError
-from heymoa_ai.infrastructure.chat.graph import _demark, _finished
-from heymoa_ai.infrastructure.chat.tools.external import (
-    TOOL_ERROR_MARK,
-    strip_error_mark,
-    tool_error,
-)
+from heymoa_ai.infrastructure.chat.graph import _finished, _mark_failure
+from heymoa_ai.infrastructure.chat.tools.result import ToolResult, failure, success
 from heymoa_ai.infrastructure.config import Settings
 from heymoa_ai.infrastructure.heymoa_server.context_client import HttpContextClient
 from heymoa_ai.infrastructure.llm import build_embeddings
@@ -60,31 +56,43 @@ def test_vllm은_키_없이_임베딩_클라이언트를_만든다() -> None:
 
 
 # ── PR#7-b: 실패한 도구 결과가 error로 나간다 ─────────────────────────
-def test_도구_실패_마커가_error_status로_바뀐다() -> None:
-    """문자열 접두 대신 마커 하나로 성패를 가립니다 — 실패 문구가 늘어도 안 놓칩니다."""
-    failed = ToolMessage(content=tool_error("이슈를 만들지 못했습니다."), tool_call_id="c1")
+def _message(payload: tuple[str, ToolResult]) -> ToolMessage:
+    """`ToolNode`가 `content_and_artifact` 도구 결과로 만드는 것과 같은 모양입니다."""
+    content, artifact = payload
+    return ToolMessage(content=content, tool_call_id="c1", artifact=artifact)
 
-    demarked = _demark(failed)
 
-    assert demarked.status == "error"
-    assert TOOL_ERROR_MARK not in str(demarked.content), "마커가 모델·checkpoint로 샙니다"
-    assert _finished(demarked).status == "error"
+def test_도구가_알린_실패가_error_status로_바뀐다() -> None:
+    """성패가 타입에 있습니다 — 실패 문구가 늘어도 안 놓칩니다."""
+    failed = _message(failure("이슈를 만들지 못했습니다."))
+
+    marked = _mark_failure(failed)
+
+    assert marked.status == "error"
+    assert str(marked.content) == "이슈를 만들지 못했습니다.", "모델은 깨끗한 문구만 봅니다"
+    assert _finished(marked).status == "error"
 
 
 def test_정상_도구_결과는_success다() -> None:
-    ok = ToolMessage(content="APP-1 이슈를 만들었습니다: http://x/1", tool_call_id="c1")
+    ok = _message(success("APP-1 이슈를 만들었습니다: http://x/1", url="http://x/1"))
 
-    assert _demark(ok).status != "error"
+    assert _mark_failure(ok).status != "error"
     assert _finished(ok).status == "success"
     assert _finished(ok).url == "http://x/1"
 
 
-def test_빈_결과는_실패가_아니다() -> None:
-    """ "그 제목으로 찾은 이슈가 없습니다"는 정상 응답입니다 — 마커가 없습니다."""
-    marked, text = strip_error_mark("그 제목으로 찾은 이슈가 없습니다.")
+def test_url은_본문_추측이_아니라_도구가_정한다() -> None:
+    """조회 결과에 남의 링크가 섞여 있어도 "만든 리소스"로 나가면 안 됩니다."""
+    listing = _message(success("- APP-1 배포 수정 (Todo) http://x/1"))
 
-    assert marked is False
-    assert text == "그 제목으로 찾은 이슈가 없습니다."
+    assert _finished(listing).url is None
+
+
+def test_빈_결과는_실패가_아니다() -> None:
+    """ "그 제목으로 찾은 이슈가 없습니다"는 정상 응답입니다."""
+    empty = _message(success("그 제목으로 찾은 이슈가 없습니다."))
+
+    assert _finished(empty).status == "success"
 
 
 # ── PR#7-a: 404가 계약의 ErrorResponse 형식이다 ──────────────────────
