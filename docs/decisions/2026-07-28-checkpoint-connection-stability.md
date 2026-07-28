@@ -3,7 +3,7 @@ scope: service
 status: active
 ---
 
-# checkpoint 커넥션은 풀 + keepalive + tcp_user_timeout 셋을 겹친다
+# checkpoint 커넥션은 풀 · keepalive · tcp_user_timeout · check 넷을 겹친다
 
 LangGraph checkpointer가 붙는 Postgres 커넥션 이야기다. 코드는
 `presentation/di.py`의 `build_checkpoint_pool` 하나뿐이고, 이 문서가 그 kwargs의 근거다.
@@ -41,12 +41,13 @@ sequenceDiagram
     Note over A: ACK 없음 · 예외 없음<br/>TCP 재전송이 끝날 때까지 정지
 ```
 
-## 그래서 셋을 겹친다
+## 그래서 넷을 겹친다
 
-**셋이 서로 다른 구간을 덮는다.** 하나가 다른 하나를 대신하지 못한다.
+**넷이 서로 다른 구간을 덮는다.** 하나가 다른 하나를 대신하지 못한다.
 
 | 무엇 | 어느 구간 | 무엇을 막나 |
 |---|---|---|
+| 풀 자체 | **커넥션이 끊긴 뒤** | 재연결이 없어 프로세스가 사는 내내 채팅이 죽던 것을 막는다 |
 | `keepalives*` | **아무것도 안 보내는 동안** | 유휴 흐름이 죽은 것을 30 + 10×3 = 60초 안에 알아낸다. 이미 보낸 데이터의 ACK 지연에는 관여하지 않는다 |
 | `tcp_user_timeout` | **보낸 뒤 ACK을 기다리는 동안** | `Send-Q`에 쌓인 채 매달리던 경우를 끊는 것은 이 값뿐이다. keepalive는 송신 중에는 안 나간다 |
 | `check` | **풀에서 꺼내는 순간** | 죽은 커넥션을 사용자 요청에 물리지 않는다. 사용자는 못 느낀다 |
