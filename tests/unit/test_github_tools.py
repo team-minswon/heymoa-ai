@@ -165,7 +165,11 @@ async def test_422의_검증_메시지가_사용자에게_닿는다() -> None:
 
 
 async def test_404는_권한_없음도_함께_말한다() -> None:
-    """GitHub은 접근 권한이 없는 저장소도 404로 가립니다. 그대로 옮기면 유저가 오타를 찾습니다."""
+    """GitHub은 접근 권한이 없는 저장소도 404로 가립니다.
+
+    **표준 본문이 `{"message": "Not Found"}` 하나입니다.** 그대로 옮기면 유저가
+    있지도 않은 오타를 찾습니다. `or`로 느슨하게 단언하면 이 결함을 못 잡습니다.
+    """
     result = await _run(
         github.build_create_issue,
         lambda _: httpx.Response(404, json={"message": "Not Found"}),
@@ -174,7 +178,8 @@ async def test_404는_권한_없음도_함께_말한다() -> None:
     )
 
     assert result.failed
-    assert "권한" in result.text or "Not Found" in result.text
+    assert "권한" in result.text, f"권한 가능성을 안 알려줍니다: {result.text}"
+    assert "Not Found" in result.text, "GitHub이 준 문구도 남겨야 원인을 좁힐 수 있습니다"
 
 
 async def test_401은_다시_연결하라고_말한다() -> None:

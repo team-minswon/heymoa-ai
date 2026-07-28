@@ -44,10 +44,11 @@ def describe(status: int, body: Any) -> str:
         if isinstance(e, dict)
     ]
     detail = "; ".join(d for d in details if d)
-    if status == 404:
-        # GitHub은 권한이 없는 저장소도 404로 가립니다. 그대로 옮기면 유저가 오타를 찾습니다.
-        message = message or "그런 저장소가 없거나 접근 권한이 없습니다."
     joined = f"{message} ({detail})" if message and detail else message or detail
+    if status == 404:
+        # **GitHub은 권한이 없는 저장소도 404로 가립니다.** 표준 본문이 `Not Found` 하나라
+        # 그대로 옮기면 유저가 있지도 않은 오타를 찾습니다. 항상 덧붙입니다.
+        joined = f"{joined + ' — ' if joined else ''}그런 저장소가 없거나 접근 권한이 없습니다."
     return f"GitHub 요청에 실패했습니다: {joined}"[:200] if joined else ""
 
 
