@@ -15,10 +15,10 @@ from heymoa_ai.infrastructure.chat.tools.types import ChatDeps
 __all__ = ["MAX_TRANSCRIPT_CHARS", "SPECS"]
 
 MAX_TRANSCRIPT_CHARS = 8000
-"""도구 결과는 `ToolMessage`로 **checkpoint에 영속화됩니다.**
+"""`notes.read`의 결과 상한입니다. 전사 전문이 오므로 다른 도구보다 넉넉합니다.
 
-도구 루프를 쓰는 이상 피할 수 없어서, 대신 크기를 막습니다. 안 막으면 긴 회의 하나를
-읽는 것만으로 그 chat의 모든 후속 턴 프롬프트가 영원히 커집니다.
+**자르는 것은 이 도구가 아니라 공통 경로가 합니다** (`registry.clamp`). 도구마다
+자기 안에서 자르면 도구가 늘 때 빠뜨리고, 실제로 다른 도구는 전부 무제한이었습니다.
 """
 
 
@@ -49,6 +49,7 @@ def build_notes_read(deps: ChatDeps) -> BaseTool:
         """노트 하나의 전사와 요약을 통째로 읽습니다.
 
         `note_id`는 `notes_list`나 `transcripts_search` 결과에서 고릅니다.
+        **전사가 길면 앞부분만 옵니다.** 뒤쪽이 필요하면 `transcripts_search`로 찾으세요.
         """
         # **우리가 경계를 겁니다.** 계약의 `getInternalNoteContext`는 파라미터가
         # `noteId`와 내부 토큰 둘뿐이라 **server는 호출자 워크스페이스를 모릅니다** —
@@ -59,12 +60,6 @@ def build_notes_read(deps: ChatDeps) -> BaseTool:
             return success("그 노트는 이 워크스페이스에 없습니다.")
         note = await deps.context_client.note_context(note_id)
         transcript = "\n".join(line.text for line in note.transcript) or "(전사가 아직 없습니다)"
-        if len(transcript) > MAX_TRANSCRIPT_CHARS:
-            transcript = (
-                transcript[:MAX_TRANSCRIPT_CHARS]
-                + "\n\n(전사가 길어 앞부분만 실었습니다. 뒤쪽이 필요하면 "
-                "`transcripts_search`로 찾으세요)"
-            )
         summary = (
             f"요약: {note.analysis.overview}\n액션아이템: {note.analysis.actionItems}"
             if note.analysis
@@ -77,5 +72,11 @@ def build_notes_read(deps: ChatDeps) -> BaseTool:
 
 SPECS: tuple[ToolSpec, ...] = (
     ToolSpec(name="notes.list", kind="read", credential=None, build=build_notes_list),
-    ToolSpec(name="notes.read", kind="read", credential=None, build=build_notes_read),
+    ToolSpec(
+        name="notes.read",
+        kind="read",
+        credential=None,
+        build=build_notes_read,
+        max_chars=MAX_TRANSCRIPT_CHARS,
+    ),
 )

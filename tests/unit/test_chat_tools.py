@@ -13,9 +13,11 @@ from langchain_openai import ChatOpenAI
 from heymoa_ai.infrastructure.chat.profiles import PROFILES
 from heymoa_ai.infrastructure.chat.tools.registry import (
     MODEL_NAME_PATTERN,
+    PROVIDERS,
     TOOLS,
     WRITE_TOOLS,
     ToolSpec,
+    clamp,
     contract_name,
     tools_for,
 )
@@ -62,7 +64,7 @@ def _deps(handler: Any = _route) -> ChatDeps:
 def _model_sees() -> dict[str, Any]:
     """**모델에게 실제로 나가는 JSON**을 돌려줍니다. 우리 타입이 아니라 provider가 보는 것입니다."""
     bound = ChatOpenAI(model="gpt-5", api_key="x").bind_tools(  # type: ignore[arg-type]
-        tools_for(_deps(), {})
+        tools_for(_deps(), {}, PROVIDERS)
     )
     tools: list[dict[str, Any]] = bound.kwargs["tools"]  # type: ignore[attr-defined]
     return {t["function"]["name"]: t["function"]["parameters"] for t in tools}
@@ -99,7 +101,7 @@ def test_notes_read만_note_id를_인자로_받는다() -> None:
 
 def test_연동이_없으면_내부_도구_셋만_보인다() -> None:
     """외부 도구는 `credential`이 있어서 `toolCredentials`가 비면 안 보입니다."""
-    assert {t.name for t in tools_for(_deps(), {})} == {
+    assert {t.name for t in tools_for(_deps(), {}, PROVIDERS)} == {
         "notes_list",
         "notes_read",
         "transcripts_search",
@@ -117,7 +119,7 @@ def test_연동_안_된_provider의_도구는_안_보인다() -> None:
 
     with pytest.MonkeyPatch.context() as patch:
         patch.setattr("heymoa_ai.infrastructure.chat.tools.registry.TOOLS", (*TOOLS, linear))
-        without = {t.name for t in tools_for(_deps(), {})}
+        without = {t.name for t in tools_for(_deps(), {}, PROVIDERS)}
 
     assert "linear.search" not in without
 
@@ -138,15 +140,23 @@ def test_연동된_provider의_도구는_보인다() -> None:
 
     with pytest.MonkeyPatch.context() as patch:
         patch.setattr("heymoa_ai.infrastructure.chat.tools.registry.TOOLS", (*TOOLS, linear))
-        names = {t.name for t in tools_for(_deps(), {"linear": "token"})}
+        names = {t.name for t in tools_for(_deps(), {"linear": "token"}, PROVIDERS)}
 
     assert "linear_search" in names
 
 
 def test_note_profile은_도구를_안_쓴다() -> None:
     """그 노트를 이미 통째로 갖고 있어서 검색이 컨텍스트를 중복시킵니다. 기획의 "즉답"입니다."""
-    assert PROFILES["note"].tools is False
-    assert PROFILES["workspace"].tools is True
+    assert PROFILES["note"].tools == frozenset()
+    assert PROFILES["workspace"].tools
+    assert PROFILES["meeting"].tools
+
+
+def test_profile의_provider가_실재하는_것뿐이다() -> None:
+    """**오타 하나로 그 provider의 도구가 통째로 사라집니다.** 불리언일 때는 없던 위험입니다."""
+    for key, profile in PROFILES.items():
+        unknown = profile.tools - PROVIDERS
+        assert not unknown, f"{key} profile이 없는 provider를 가리킵니다: {unknown}"
 
 
 def test_쓰기_도구는_외부_provider_것뿐이다() -> None:
@@ -185,7 +195,7 @@ def test_모든_도구의_실제_이름이_선언과_같다() -> None:
     외부 도구까지 포함해 **전부** 봅니다. 자격을 다 주고 바인딩합니다.
     """
     credentials = {spec.credential: "t" for spec in TOOLS if spec.credential}
-    built = {tool.name for tool in tools_for(_deps(), credentials)}
+    built = {tool.name for tool in tools_for(_deps(), credentials, PROVIDERS)}
 
     assert built == {spec.model_name for spec in TOOLS}
     assert WRITE_TOOLS <= built, "승인 게이트가 대조할 이름이 실제로 바인딩되지 않았습니다"
@@ -197,7 +207,56 @@ def test_모델이_읽는_설명에_점_이름이_없다() -> None:
     """**docstring이 도구를 점 이름(`notes.read`)으로 안내하면** 모델이 그걸 부르는데,
     바인딩된 이름은 밑줄(`notes_read`)이라 `ToolNode`가 실행하지 않습니다. 설명은
     provider가 받는 이름과 같아야 합니다."""
-    for tool in tools_for(_deps(), {"linear": "t", "github": "t"}):
+    for tool in tools_for(_deps(), {"linear": "t", "github": "t"}, PROVIDERS):
         text = f"{tool.description}"
         for dotted in ("notes.list", "notes.read", "transcripts.search"):
             assert dotted not in text, f"{tool.name} 설명이 점 이름 {dotted}를 안내합니다"
+
+
+# ── 결과 상한 ─────────────────────────────────────────────────────────
+
+
+def test_상한을_넘으면_행_단위로_자른다() -> None:
+    """**글자 수로 자르면 id를 품은 행이 반토막 납니다.**
+
+    `- App (APP) · id: abc123`이 `- App (APP) · id: ab`가 되면 모델이 다음 도구
+    호출에 쓸 id를 잃고, 그걸로 이슈를 만들면 Linear가 거절합니다.
+    """
+    lines = [f"- 팀{i} (T{i}) · id: {'x' * 30}{i}" for i in range(200)]
+
+    clamped = clamp("linear_list_teams", "\n".join(lines))
+
+    kept = [line for line in clamped.splitlines() if line.startswith("- ")]
+    assert kept, "전부 잘렸습니다"
+    assert len(kept) < len(lines), "안 잘렸습니다"
+    for line in kept:
+        assert line in lines, f"행이 반토막 났습니다: {line!r}"
+
+
+def test_상한_안이면_그대로_둔다() -> None:
+    text = "- 팀 하나 · id: abc"
+
+    assert clamp("linear_list_teams", text) == text
+
+
+def test_잘리면_잘렸다고_말한다() -> None:
+    """모델이 "이게 전부다"라고 믿으면 없는 것을 없다고 단정합니다."""
+    clamped = clamp("linear_list_teams", "\n".join(["x" * 100] * 200))
+
+    assert "앞부분만" in clamped
+
+
+def test_모르는_도구_이름은_안_자른다() -> None:
+    """모델이 지어낸 이름은 실행되지 않아서 결과가 없습니다."""
+    text = "y" * 50000
+
+    assert clamp("지어낸_도구", text) == text
+
+
+def test_모든_도구에_상한이_있다() -> None:
+    """**`notes_read`만 8000자를 걸고 나머지는 무제한이었습니다.**
+
+    도구 결과는 checkpoint에 남아 그 chat의 모든 후속 턴 프롬프트에 계속 실립니다.
+    """
+    for spec in TOOLS:
+        assert spec.max_chars > 0, f"{spec.name}에 상한이 없습니다"

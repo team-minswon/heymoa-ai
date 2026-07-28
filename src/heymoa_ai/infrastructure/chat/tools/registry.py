@@ -14,7 +14,16 @@ from heymoa_ai.infrastructure.chat.tools.providers import collect
 from heymoa_ai.infrastructure.chat.tools.spec import MODEL_NAME_PATTERN, ToolSpec
 from heymoa_ai.infrastructure.chat.tools.types import ChatDeps
 
-__all__ = ["MODEL_NAME_PATTERN", "TOOLS", "WRITE_TOOLS", "ToolSpec", "contract_name", "tools_for"]
+__all__ = [
+    "MODEL_NAME_PATTERN",
+    "PROVIDERS",
+    "TOOLS",
+    "WRITE_TOOLS",
+    "ToolSpec",
+    "clamp",
+    "contract_name",
+    "tools_for",
+]
 
 TOOLS: tuple[ToolSpec, ...] = collect()
 
@@ -34,14 +43,46 @@ def contract_name(model_name: str) -> str:
     return CONTRACT_NAMES.get(model_name, model_name)
 
 
-def tools_for(deps: ChatDeps, credentials: Mapping[str, str]) -> list[BaseTool]:
-    """**연동 안 된 도구는 모델에게 아예 안 보입니다.**
+PROVIDERS: frozenset[str] = frozenset(spec.provider for spec in TOOLS)
+"""쓸 수 있는 provider 이름입니다. profile이 이 중에서 고릅니다."""
 
-    없는 도구를 부르고 실패하는 것보다 낫습니다. Linear·GitHub 도구가 여기 걸립니다 —
-    `toolCredentials`에 그 provider가 없으면 목록에서 빠집니다.
+LIMITS: dict[str, int] = {spec.model_name: spec.max_chars for spec in TOOLS}
+
+TRUNCATED = "\n\n(결과가 길어 앞부분만 실었습니다)"
+
+
+def clamp(model_name: str, text: str) -> str:
+    """도구 결과를 그 도구의 상한까지 줄입니다. **행 단위로 자릅니다.**
+
+    글자 수로 자르면 `- App (APP) · id: abc123` 같은 행이 반토막 나서 모델이 다음
+    도구 호출에 쓸 id를 잃습니다. 모르는 이름(모델이 지어낸 것)은 안 자릅니다 —
+    그건 실행되지 않아서 결과가 없습니다.
+    """
+    limit = LIMITS.get(model_name)
+    if limit is None or len(text) <= limit:
+        return text
+    kept: list[str] = []
+    used = 0
+    for line in text.splitlines():
+        if used + len(line) + 1 > limit:
+            break
+        kept.append(line)
+        used += len(line) + 1
+    return "\n".join(kept) + TRUNCATED
+
+
+def tools_for(
+    deps: ChatDeps, credentials: Mapping[str, str], providers: frozenset[str]
+) -> list[BaseTool]:
+    """**연동 안 됐거나 이 대화가 안 쓰는 도구는 모델에게 아예 안 보입니다.**
+
+    둘을 함께 봅니다. `providers`는 profile이 정한 범위이고 `credentials`는 유저가
+    실제로 연동한 것입니다. 자격만 보면 Linear를 연동한 순간 모든 대화가 Linear
+    도구 전부를 보고, 범위만 보면 연동 안 된 도구를 부르고 실패합니다.
     """
     return [
         spec.build(deps)
         for spec in TOOLS
-        if spec.credential is None or spec.credential in credentials
+        if spec.provider in providers
+        and (spec.credential is None or spec.credential in credentials)
     ]

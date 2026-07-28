@@ -9,8 +9,13 @@ from dataclasses import dataclass
 
 from heymoa_ai.domain.entities.chat import ChatKind, ChatScope
 from heymoa_ai.infrastructure.chat.context import ContextStrategy, NoteIndex, WholeNote
+from heymoa_ai.infrastructure.chat.tools.registry import PROVIDERS
 
 __all__ = ["PROFILES", "AgentProfile", "select_profile"]
+
+ALL_PROVIDERS = PROVIDERS
+"""쓸 수 있는 provider 전부입니다. **레지스트리에서 가져옵니다** — 여기 이름을 손으로
+적어두면 새 provider를 붙였을 때 어느 profile도 그것을 못 봅니다."""
 
 COMMON = (
     "당신은 heymoa의 회의 비서입니다. 한국어 존댓말로 답합니다.\n"
@@ -24,9 +29,16 @@ class AgentProfile:
     instruction: str
     prompt_name: str
     context: ContextStrategy
-    tools: bool = False
-    """도구를 바인딩하나. **`note`는 안 붙입니다** — 그 노트를 이미 통째로 갖고 있어서
-    검색이 컨텍스트를 중복시킵니다. 기획의 "즉답"이 이것입니다."""
+    tools: frozenset[str] = frozenset()
+    """**어느 provider의 도구를 쓰나.** 비우면 도구가 없습니다.
+
+    불리언이 아닌 이유는 provider가 늘어나기 때문입니다. 전부 아니면 전무로 두면
+    Linear를 연동한 순간 모든 대화가 Linear 도구 전부를 보고, provider가 넷이 되면
+    도구 30~40개가 매 턴 프롬프트에 실립니다.
+
+    **`note`는 비어 있습니다** — 그 노트를 이미 통째로 갖고 있어서 검색이 컨텍스트를
+    중복시킵니다. 기획의 "즉답"이 이것입니다.
+    """
     excludes_current_note: bool = False
     """검색에서 현재 노트를 빼나. `meeting`은 이미 전사를 통째로 들고 있어서
     검색으로 다시 가져오면 컨텍스트가 중복됩니다.
@@ -45,7 +57,7 @@ PROFILES: dict[str, AgentProfile] = {
             "이슈를 만들어 달라는 요청이 오면 도구를 씁니다 — 실행 전에 입력자 승인을 받습니다."
         ),
         context=WholeNote(),
-        tools=True,
+        tools=ALL_PROVIDERS,
         excludes_current_note=True,
     ),
     "note": AgentProfile(
@@ -68,7 +80,10 @@ PROFILES: dict[str, AgentProfile] = {
             "어느 노트를 봐야 하는지 말합니다."
         ),
         context=NoteIndex(),
-        tools=True,
+        # **지금은 `meeting`과 같습니다.** 좁히는 것은 제품 판단이고, 워크스페이스
+        # 질의에서 이슈를 만드는 흐름을 이미 쓰고 있습니다(승인 통합 테스트).
+        # 구조는 갈라 둘 수 있게 열어 뒀습니다.
+        tools=ALL_PROVIDERS,
     ),
 }
 
