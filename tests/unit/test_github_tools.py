@@ -199,3 +199,17 @@ async def test_오류_본문이_JSON이_아니어도_안_터진다() -> None:
 
     assert result.failed
     assert "502" in result.text
+
+
+async def test_200인데_JSON이_아니면_빈_결과로_안_둔갑한다() -> None:
+    """**외부 장애가 "저장소가 없습니다"로 보이면 안 됩니다.**
+
+    프록시가 200과 함께 HTML을 주는 경우입니다. `None`으로 삼키면 호출부가 빈 목록으로
+    치환해서 정상 응답처럼 보입니다. Linear의 거짓 빈 결과와 같은 종류입니다.
+    """
+    result = await _run(
+        github.build_list_repos, lambda _: httpx.Response(200, text="<html>proxy</html>")
+    )
+
+    assert result.failed, f"장애가 정상 빈 결과로 둔갑했습니다: {result.text}"
+    assert "실패" in result.text

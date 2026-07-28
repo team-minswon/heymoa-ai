@@ -117,3 +117,4 @@ codex 리뷰 지적을 누적합니다. **append만 하고 규칙화하지 않�
 | 2026-07-28 | APP-258 | 56 | docs/issues/APP-258-architecture-restructure/spec.md | P2 | 반려 | api→adapters 계층이 의존 방향을 깬다는 지적. 지금 계약이 presentation→infrastructure로 같은 모양이라 유지가 맞음 |
 | 2026-07-28 | APP-267 | 59 | src/heymoa_ai/infrastructure/chat/tools/result.py | P2 | 자가발견 | checkpoint 직렬화가 ToolResult를 dict로 바꿔 isinstance가 조용히 실패 (리뷰가 아니라 직접 확인 — ToolResult.of로 Mapping도 받게) |
 | 2026-07-28 | APP-268 | 60 | src/heymoa_ai/infrastructure/chat/tools/providers/github.py | P2 | 논리 오류 | 404 권한 안내가 message가 빌 때만 붙는데 GitHub 표준 본문은 항상 "Not Found" (수용 — 항상 덧붙이고 테스트의 or 단언도 강화) |
+| 2026-07-28 | APP-268 | 60 | src/heymoa_ai/infrastructure/chat/tools/http.py | P2 | 오류 은폐 | 성공 응답의 JSON 파싱 실패를 None으로 삼켜 외부 장애가 빈 결과로 둔갑 (수용 — 성공 경로는 안 삼키고 회귀 테스트 추가) |

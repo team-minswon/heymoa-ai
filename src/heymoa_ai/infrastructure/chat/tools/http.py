@@ -55,18 +55,22 @@ async def request(
         if response.status_code in (401, 403):
             raise FailureError(EXPIRED)
         if response.status_code >= 400:
-            body = _body(response)
-            detail = describe(response.status_code, body) if describe else ""
+            detail = describe(response.status_code, _lenient(response)) if describe else ""
             raise FailureError(detail or f"외부 도구가 {response.status_code}를 돌려줬습니다.")
-        return _body(response)
+        # **성공 응답의 파싱 실패는 삼키지 않습니다.** `None`으로 돌려주면 호출부가
+        # 빈 객체·목록으로 치환해서, 프록시가 200과 함께 HTML을 준 상황이
+        # "팀이 없습니다"·"저장소가 없습니다"로 보입니다. 외부 장애가 정상 응답으로
+        # 둔갑하는 것이 Linear의 거짓 빈 결과와 같은 종류입니다.
+        return response.json()
     except FailureError:
         raise
     except Exception as exc:
         raise FailureError(f"외부 도구 호출에 실패했습니다: {type(exc).__name__}") from exc
 
 
-def _body(response: Any) -> Any:
-    """본문이 JSON이 아니어도 여기서 안 터집니다. 오류 응답이 HTML인 경우가 있습니다."""
+def _lenient(response: Any) -> Any:
+    """오류 응답만 관대하게 읽습니다. 여기서는 본문이 HTML이어도 `describe`가
+    빈 문자열을 내고 상태 코드 문구로 떨어지면 됩니다."""
     try:
         return response.json()
     except Exception:
