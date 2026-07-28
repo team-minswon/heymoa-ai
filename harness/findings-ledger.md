@@ -132,3 +132,6 @@ codex 리뷰 지적을 누적합니다. **append만 하고 규칙화하지 않�
 | 2026-07-29 | APP-253 | 64 | src/heymoa_ai/infrastructure/chat/tools/providers/linear.py | P2 | 재귀 끊기 | 팀 옵션 섹션 잘림이 2회차 연속 같은 자리. 반려 — 실측상 재현 없음(멤버 3·프로젝트 2·라벨 6), 근본은 네 목록을 한 문자열에 담는 설계 |
 | 2026-07-29 | APP-253 | 64 | src/heymoa_ai/infrastructure/chat/tools/providers/linear.py | P2 | 재귀 끊기 | 모양 틀린 200이 예외로 도구를 빠져나가 턴을 죽이는 클래스가 3회차 연속. 회차2의 rows() 위임이 안 덮은 두 자리를 회차3이 찾음. 패치 대신 설계 — _linear_tool()이 파일의 유일한 도구 선언 경로가 되어 요청+렌더를 통째로 감쌈. 새 도구·새 렌더 줄이 재발시킬 수 없음 |
 | 2026-07-29 | APP-253 | 64 | src/heymoa_ai/infrastructure/chat/tools/providers/github.py | P3 | 후속 | github.py는 rows()/as_dict()로 현재 안전하지만 linear.py 같은 구조적 가드가 없어 같은 클래스가 재발 가능 (범위 밖, 후속) |
+| 2026-07-29 | APP-253 | 64 | src/heymoa_ai/infrastructure/chat/tools/providers/linear.py | P2 | 무효 방어 | url이 문자열이 아니면 도구는 성공인데 SSE 변환에서 스트림이 끊김 (수용 — _write_success()로 모으고 링크만 버림, 쓰기는 이미 끝난 뒤라 실패로 안 뒤집음) |
+| 2026-07-29 | APP-253 | 64 | src/heymoa_ai/infrastructure/chat/approval_gate.py | P2 | 승인 카드 은폐 | 생성 카드가 제목만 보여 담당자·우선순위가 숨겨짐 (수용). 같은 성질 3회째 — 회차1 수정 카드, 회차2 지움 판정, 회차4 생성 카드 |
+| 2026-07-29 | APP-253 | 64 | src/heymoa_ai/infrastructure/chat/tools/providers/linear.py | P3 | 문체 규약 | 음차 용어(스택 트레이스·유저·센티넬) (수용 — 브랜치가 건드린 파일 전체) |
