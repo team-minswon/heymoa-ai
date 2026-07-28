@@ -23,6 +23,7 @@ from heymoa_ai.infrastructure.chat import graph as chat_graph
 from heymoa_ai.infrastructure.chat.context import NoteIndex, WholeNote
 from heymoa_ai.infrastructure.chat.graph import LangGraphChatAgent
 from heymoa_ai.infrastructure.chat.profiles import PROFILES, select_profile
+from heymoa_ai.infrastructure.chat.tools.result import success
 from heymoa_ai.infrastructure.heymoa_server.context_client import HttpContextClient
 
 NOTE_BODY: dict[str, Any] = {
@@ -276,11 +277,17 @@ def test_finished_summary는_라벨_없는_UUID도_가린다() -> None:
 
 
 def test_finished_url과_identifier는_안_지워진다() -> None:
-    """이슈 생성 결과(`APP-1 이슈를 만들었습니다: http://…`)는 UUID 형식이 아니라 그대로 남아야 합니다."""
+    """이슈 생성 결과(`APP-1 이슈를 만들었습니다: http://…`)는 UUID 형식이 아니라 그대로 남아야 합니다.
+
+    **`url`은 도구가 정합니다.** 본문에서 `http`로 시작하는 단어를 집던 방식은
+    조회 결과에 섞인 남의 링크를 "만든 리소스"로 내보냈습니다.
+    """
+    content, artifact = success("APP-1 이슈를 만들었습니다: http://x/1", url="http://x/1")
     message = ToolMessage(
-        content="APP-1 이슈를 만들었습니다: http://x/1",
+        content=content,
         tool_call_id="c1",
         name="linear_create_issue",
+        artifact=artifact,
     )
 
     result = chat_graph._finished(message)

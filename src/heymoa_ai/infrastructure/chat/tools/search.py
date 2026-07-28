@@ -9,6 +9,7 @@ from langchain.tools import ToolRuntime, tool
 from langchain_core.tools import BaseTool
 
 from heymoa_ai.infrastructure.chat.runtime import ChatContext
+from heymoa_ai.infrastructure.chat.tools.result import ToolResult, success
 from heymoa_ai.infrastructure.chat.tools.types import ChatDeps
 
 __all__ = ["build_transcripts_search"]
@@ -17,10 +18,10 @@ MAX_LIMIT = 10
 
 
 def build_transcripts_search(deps: ChatDeps) -> BaseTool:
-    @tool("transcripts_search")
+    @tool("transcripts_search", response_format="content_and_artifact")
     async def transcripts_search(
         query: str, runtime: ToolRuntime[ChatContext], limit: int = 5
-    ) -> str:
+    ) -> tuple[str, ToolResult]:
         """회의 전사를 의미로 검색합니다.
 
         제목·요약에 없는 본문 얘기를 찾을 때 씁니다 (예: "결제 모듈 리팩터링 얘기 언제 나왔어?").
@@ -34,15 +35,17 @@ def build_transcripts_search(deps: ChatDeps) -> BaseTool:
             # 같은 내용이 컨텍스트에 두 번 들어갑니다. **모델이 못 뒤집는 자리입니다.**
             note_ids = [n for n in note_ids if n != turn.note_id]
         if not note_ids:
-            return "이 워크스페이스에는 아직 노트가 없습니다."
+            return success("이 워크스페이스에는 아직 노트가 없습니다.")
         titles = {n.noteId: n.title for n in notes}
         vector = await deps.embeddings.aembed_query(query)
         hits = await deps.store.search(note_ids, vector, limit=min(limit, MAX_LIMIT))
         if not hits:
-            return "검색된 전사가 없습니다. 아직 분석되지 않은 회의일 수 있습니다."
-        return "\n\n".join(
-            f"[`{h.note_id}` {titles.get(h.note_id, '')} {h.start_ms // 60000}분]\n{h.text}"
-            for h in hits
+            return success("검색된 전사가 없습니다. 아직 분석되지 않은 회의일 수 있습니다.")
+        return success(
+            "\n\n".join(
+                f"[`{h.note_id}` {titles.get(h.note_id, '')} {h.start_ms // 60000}분]\n{h.text}"
+                for h in hits
+            )
         )
 
     return transcripts_search
