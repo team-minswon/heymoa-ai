@@ -21,12 +21,12 @@ flowchart LR
 
 ```mermaid
 flowchart TB
-    C["create_app(settings, compose=...)"] --> L["lifespan<br/>compose를 열고 닫는다"]
+    C["create_app(settings, build=...)"] --> L["lifespan<br/>조립 함수를 열고 닫는다"]
     L --> S["Services<br/>settings · queue · approvals · send_chat_message"]
     S --> D["get_queue · get_approvals<br/>get_send_chat_message · get_settings"]
     D --> R["라우트"]
-    P["compose (프로덕션 기본값)"] -.-> C
-    F["compose_fake (테스트)"] -.-> C
+    P["di.compose (프로덕션 기본값)"] -.-> C
+    F["conftest.compose_fake (테스트)"] -.-> C
 ```
 
 | 새로 | 무엇 |
@@ -35,7 +35,8 @@ flowchart TB
 | `presentation/di.py`의 `compose` | `asynccontextmanager`. 자원을 만들고 `Services`를 내고 역순으로 닫는다 |
 | `presentation/deps.py` | `Depends` provider 넷 |
 
-`create_app(settings, *, compose=compose)`. `compose`가 유일한 seam이고 프로덕션 기본값이 있다.
+`create_app(settings, *, build=compose)`. 인자 이름은 `build`이고 기본값이 `di.compose`다.
+이 인자가 유일한 seam이다.
 
 ## 단계
 
@@ -63,7 +64,7 @@ flowchart TB
 맞고, 프로덕션 코드에서 훅이 사라지는 것이 이 이슈의 요점이다.
 
 각 테스트 파일의 앱 fixture는 `app.state.X = ...` 두세 줄이
-`create_app(settings, compose=compose_fake(...))` 한 줄로 바뀐다.
+`create_app(settings, build=compose_fake(...))` 한 줄로 바뀐다.
 
 ## 안 하는 것
 
