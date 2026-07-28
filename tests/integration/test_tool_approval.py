@@ -18,7 +18,7 @@ from httpx import ASGITransport
 from langchain_core.messages import AIMessage, ToolCall
 from sqlalchemy import create_engine, text
 
-from conftest import ScriptedChatModel, _FakeEmbeddings, _Server
+from conftest import ScriptedChatModel, _FakeEmbeddings, _Server, compose_fake
 from heymoa_ai.infrastructure.config import Settings
 from heymoa_ai.presentation.app import create_app
 
@@ -126,12 +126,16 @@ def _app(db: str, model: ScriptedChatModel, external: _External) -> Any:
             openai_api_key="sk-test",  # type: ignore[arg-type]
             # 승인이 안 오는 경로를 테스트가 300초 기다릴 수는 없습니다.
             approval_timeout_seconds=0.3,
-        )
+        ),
+        build=compose_fake(
+            chat_model=model,
+            embeddings=_FakeEmbeddings(),
+            server=httpx.MockTransport(_Server()),
+            external=httpx.MockTransport(external),
+        ),
     )
-    app.state.server_transport_override = httpx.MockTransport(_Server())
-    app.state.chat_model_override = model
-    app.state.embeddings_override = _FakeEmbeddings()
-    app.state.external_transport_override = httpx.MockTransport(external)
+    # 대본 모델을 테스트가 되읽는 자리입니다. 프로덕션 코드는 이 키를 모릅니다.
+    app.state.model = model
     return app
 
 
@@ -176,7 +180,7 @@ async def _run(app: Any, client_timeout: float, decision: str | None) -> list[di
             transport=ASGITransport(app=app), base_url="http://ai", timeout=client_timeout
         ) as client:
             for _ in range(400):
-                for approval_id in app.state.approvals.pending:
+                for approval_id in app.state.services.approvals.pending:
                     response = await client.post(
                         f"/internal/v1/agent-chats/{CHAT_ID}/approvals/{approval_id}",
                         json={"decision": decision},
@@ -402,7 +406,7 @@ async def test_지난_턴의_승인_카드는_현재_대기를_못_푼다(approv
 
         async def watch() -> None:
             for _ in range(400):
-                if ids := app.state.approvals.pending:
+                if ids := app.state.services.approvals.pending:
                     second_ids.extend(ids)
                     return
                 await asyncio.sleep(0.01)
@@ -459,7 +463,7 @@ async def test_팀_조회는_승인_없이_실행되고_생성으로_이어진�
     async with app.router.lifespan_context(app):
         events = await _run(app, client_timeout=10, decision="APPROVED")
 
-    model: ScriptedChatModel = app.state.chat_model_override
+    model: ScriptedChatModel = app.state.model
     assert "App" in "".join(str(m.content) for m in model.prompts[1]), (
         "팀 목록이 프롬프트에 없습니다"
     )
@@ -517,7 +521,7 @@ async def test_조회_결과의_UUID는_summary에_없고_모델에게는_간다
             f"summary에 UUID가 그대로 나갔습니다: {result}"
         )
 
-    model: ScriptedChatModel = app.state.chat_model_override
+    model: ScriptedChatModel = app.state.model
     prompt_text = "".join(str(m.content) for m in model.prompts[1])
     assert UUID_TEAM_ID in prompt_text, "모델이 받는 ToolMessage에서 UUID가 빠졌습니다"
 
@@ -543,7 +547,7 @@ async def test_프로젝트_조회는_승인_없이_실행된다(approval_db: st
     async with app.router.lifespan_context(app):
         events = await _run(app, client_timeout=10, decision=None)
 
-    model: ScriptedChatModel = app.state.chat_model_override
+    model: ScriptedChatModel = app.state.model
     assert "HeyMoa MVP 개발" in "".join(str(m.content) for m in model.prompts[1])
     assert not any(e["event"] == "tool_approval_request" for e in events), (
         "조회는 승인 대상이 아닙니다"
@@ -573,7 +577,7 @@ async def test_프로젝트_조회의_data가_null이어도_스트림을_안_끊
     assert events[-1]["event"] == "message_end"
     assert not any(e["event"] == "error" for e in events)
 
-    model: ScriptedChatModel = app.state.chat_model_override
+    model: ScriptedChatModel = app.state.model
     tool_output = "".join(str(m.content) for m in model.prompts[1])
     assert "프로젝트가 없습니다" not in tool_output, "GraphQL 오류가 빈 목록으로 둔갑했습니다"
     assert "Argument Validation Error" in tool_output, "Linear가 준 오류 내용이 빠졌습니다"
@@ -640,7 +644,7 @@ async def test_생성_실패가_조회_실패로_보이지_않는다(approval_db
     assert events[-1]["event"] == "message_end"
     assert not any(e["event"] == "error" for e in events)
 
-    model: ScriptedChatModel = app.state.chat_model_override
+    model: ScriptedChatModel = app.state.model
     tool_output = "".join(str(m.content) for m in model.prompts[1])
     assert "요청에 실패했습니다" in tool_output
     assert "조회에 실패했습니다" not in tool_output

@@ -25,6 +25,7 @@ from langchain_core.language_models.fake_chat_models import GenericFakeChatModel
 from langchain_core.messages import AIMessage
 from sqlalchemy import create_engine, text
 
+from conftest import compose_fake
 from heymoa_ai.infrastructure.config import Settings
 from heymoa_ai.presentation.app import create_app
 
@@ -97,18 +98,19 @@ class _SpyModel(GenericFakeChatModel):
 
 
 def _app(db: str, server: _Server, *replies: str) -> FastAPI:
+    """가짜 모델은 `app.state.spy`에 둡니다. 프로덕션 코드가 아는 자리가 아니라
+    이 테스트가 프롬프트를 되읽으려고 잡아두는 자리입니다."""
+    spy = _SpyModel(messages=iter([AIMessage(content=r) for r in replies]), prompts=[])
     app = create_app(
         Settings(
             database_url=db,
             heymoa_server_base_url="http://server",
             internal_token="internal-token",  # type: ignore[arg-type]  # noqa: S106
             openai_api_key="sk-test",  # type: ignore[arg-type]
-        )
+        ),
+        build=compose_fake(chat_model=spy, server=httpx.MockTransport(server)),
     )
-    app.state.server_transport_override = httpx.MockTransport(server)
-    app.state.chat_model_override = _SpyModel(
-        messages=iter([AIMessage(content=r) for r in replies]), prompts=[]
-    )
+    app.state.spy = spy
     return app
 
 
@@ -193,7 +195,7 @@ async def test_2턴이_이어지고_턴마다_컨텍스트를_다시_당긴다(c
     assert len(server.calls) == 2
 
     # **이게 이 테스트의 본론입니다.** 두 번째 프롬프트에 첫 턴이 실려 있어야 이어진 것입니다.
-    second_prompt = "".join(str(m.content) for m in app.state.chat_model_override.prompts[1])
+    second_prompt = "".join(str(m.content) for m in app.state.spy.prompts[1])
     assert "첫 질문입니다" in second_prompt
     assert "첫 번째 답입니다" in second_prompt
 

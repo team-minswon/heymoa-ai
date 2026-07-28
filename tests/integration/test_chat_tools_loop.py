@@ -20,7 +20,7 @@ from httpx import ASGITransport
 from langchain_core.messages import AIMessage, ToolCall
 from sqlalchemy import create_engine, text
 
-from conftest import ScriptedChatModel, _FakeEmbeddings, _Server
+from conftest import ScriptedChatModel, _FakeEmbeddings, _Server, compose_fake
 from heymoa_ai.domain.entities.analysis import TranscriptSegment
 from heymoa_ai.infrastructure.analysis.embedding import OpenAIEmbedder
 from heymoa_ai.infrastructure.config import Settings
@@ -63,19 +63,25 @@ async def seeded(tools_db: str) -> AsyncIterator[str]:
     yield tools_db
 
 
-def _app(db: str, server: _Server, model: ScriptedChatModel) -> Any:
-    app = create_app(
+def _app(
+    db: str,
+    server: _Server,
+    model: ScriptedChatModel,
+    transport: httpx.AsyncBaseTransport | None = None,
+) -> Any:
+    return create_app(
         Settings(
             database_url=db,
             heymoa_server_base_url="http://server",
             internal_token="internal-token",  # type: ignore[arg-type]  # noqa: S106
             openai_api_key="sk-test",  # type: ignore[arg-type]
-        )
+        ),
+        build=compose_fake(
+            chat_model=model,
+            embeddings=_FakeEmbeddings(),
+            server=transport or httpx.MockTransport(server),
+        ),
     )
-    app.state.server_transport_override = httpx.MockTransport(server)
-    app.state.chat_model_override = model
-    app.state.embeddings_override = _FakeEmbeddings()
-    return app
 
 
 async def _send(app: Any, message: str) -> list[dict[str, Any]]:
@@ -262,8 +268,7 @@ async def test_긴_전사를_읽어도_프롬프트가_무한히_안_커진다(s
         return httpx.Response(200, json=body)
 
     model = _reading_model(OUR_NOTE)
-    app = _app(seeded, server, model)
-    app.state.server_transport_override = httpx.MockTransport(handler)
+    app = _app(seeded, server, model, transport=httpx.MockTransport(handler))
 
     async with app.router.lifespan_context(app):
         await _send(app, f"{OUR_NOTE} 요약해 주세요")

@@ -2,14 +2,28 @@
 
 import asyncio
 import json
+from collections.abc import AsyncGenerator
+from contextlib import asynccontextmanager
 
 import httpx
 import pytest
 from fastapi.testclient import TestClient
 
 from heymoa_ai.domain.entities.analysis import AnalysisResult, Transcript, TranscriptSegment
+from heymoa_ai.domain.ports.analysis import TranscriptAnalyzer
+from heymoa_ai.infrastructure.chat.approval import InProcessApprovalRegistry
 from heymoa_ai.infrastructure.config import Settings
+from heymoa_ai.infrastructure.db import create_engine, create_session_factory
+from heymoa_ai.infrastructure.store.analysis_result import PgResultStore
 from heymoa_ai.presentation.app import create_app
+from heymoa_ai.presentation.di import (
+    Compose,
+    build_analysis_queue,
+    build_http_client,
+    build_send_chat_message,
+    build_server_client,
+)
+from heymoa_ai.presentation.services import Services
 
 RESULT = AnalysisResult(
     overview="이번 회의는 배포 개선을 다뤘다.",
@@ -41,6 +55,39 @@ class StubAnalyzer:
         return RESULT
 
 
+def _compose_analysis_only(
+    analyzer: TranscriptAnalyzer, callback: httpx.AsyncBaseTransport
+) -> Compose:
+    """분석 경로만 실물로 세웁니다.
+
+    **채팅은 안 씁니다.** checkpoint 풀과 LLM을 안 만들어서 이 파일이 분석만 봅니다.
+    `send_chat_message`는 `Services`가 요구해서 배선만 해 둡니다 — 부르지 않습니다.
+    """
+
+    @asynccontextmanager
+    async def build(settings: Settings) -> AsyncGenerator[Services, None]:
+        engine = create_engine(settings)
+        session_factory = create_session_factory(engine)
+        client = build_http_client(settings, callback)
+        server_client = build_server_client(settings)
+        queue = build_analysis_queue(settings, analyzer, client, PgResultStore(session_factory))
+        await queue.start()
+        try:
+            yield Services(
+                settings=settings,
+                queue=queue,
+                approvals=InProcessApprovalRegistry(settings.approval_timeout_seconds),
+                send_chat_message=build_send_chat_message(settings, None, server_client, None),
+            )
+        finally:
+            await queue.stop()
+            await server_client.aclose()
+            await client.aclose()
+            await engine.dispose()
+
+    return build
+
+
 @pytest.fixture
 def callbacks() -> list[httpx.Request]:
     return []
@@ -60,18 +107,15 @@ def client(callbacks: list[httpx.Request], analyzer: StubAnalyzer, migrated: str
         callbacks.append(request)
         return httpx.Response(204)
 
-    # 채팅 agent가 붙은 뒤로 lifespan이 LLM 클라이언트를 만듭니다. 키가 없으면 기동에서
-    # 죽습니다 — 여기 테스트는 분석만 보고 LLM을 부르지 않으니 더미로 채웁니다.
     app = create_app(
         Settings(
             database_url=migrated,
             openai_api_key="sk-test",  # type: ignore[arg-type]
             internal_token="shared-secret",  # type: ignore[arg-type]  # noqa: S106
             heymoa_server_base_url="http://server",  # callbackUrl origin과 같아야 토큰이 실립니다
-        )
+        ),
+        build=_compose_analysis_only(analyzer, httpx.MockTransport(handler)),
     )
-    app.state.analyzer_override = analyzer
-    app.state.transport_override = httpx.MockTransport(handler)
     return TestClient(app)
 
 

@@ -6,7 +6,8 @@
 
 import asyncio
 import json
-from collections.abc import AsyncIterator, Callable, Iterator, Sequence
+from collections.abc import AsyncGenerator, AsyncIterator, Callable, Iterator, Sequence
+from contextlib import asynccontextmanager
 from typing import Any
 
 import httpx
@@ -15,12 +16,106 @@ from langchain_core.callbacks import AsyncCallbackManagerForLLMRun, CallbackMana
 from langchain_core.language_models import BaseChatModel
 from langchain_core.messages import AIMessage, AIMessageChunk, BaseMessage
 from langchain_core.outputs import ChatGenerationChunk
+from langgraph.checkpoint.postgres.aio import AsyncPostgresSaver
 from sqlalchemy import create_engine, text
 
-from heymoa_ai.infrastructure.store.embeddings import DIMENSIONS
+from heymoa_ai.domain.ports.analysis import TranscriptAnalyzer
+from heymoa_ai.infrastructure.analysis.embedding import OpenAIEmbedder, TranscriptEmbedder
+from heymoa_ai.infrastructure.analysis.graph import LangGraphAnalyzer
+from heymoa_ai.infrastructure.chat.approval import InProcessApprovalRegistry
+from heymoa_ai.infrastructure.chat.tools.types import ChatDeps
+from heymoa_ai.infrastructure.config import Settings
+from heymoa_ai.infrastructure.db import create_engine as create_async_engine
+from heymoa_ai.infrastructure.db import create_session_factory
+from heymoa_ai.infrastructure.heymoa_server.context_client import HttpContextClient
+from heymoa_ai.infrastructure.llm import build_chat_model, build_embeddings
+from heymoa_ai.infrastructure.store.analysis_result import PgResultStore
+from heymoa_ai.infrastructure.store.embeddings import DIMENSIONS, PgEmbeddingStore
+from heymoa_ai.presentation.di import (
+    Compose,
+    build_analysis_queue,
+    build_checkpoint_pool,
+    build_http_client,
+    build_send_chat_message,
+    build_server_client,
+)
+from heymoa_ai.presentation.services import Services
 
 OUR_NOTE = "0NOTE00000001"
 OUR_TEXT = "결제 모듈 리팩터링을 다음 스프린트에 넣기로 했습니다"
+
+
+def compose_fake(
+    *,
+    analyzer: TranscriptAnalyzer | None = None,
+    chat_model: BaseChatModel | None = None,
+    embedder: TranscriptEmbedder | None = None,
+    embeddings: Any = None,
+    callback: httpx.AsyncBaseTransport | None = None,
+    server: httpx.AsyncBaseTransport | None = None,
+    external: httpx.AsyncBaseTransport | None = None,
+) -> Compose:
+    """가짜를 끼운 조립 함수를 만듭니다. `create_app(settings, build=compose_fake(...))`.
+
+    **프로덕션 `compose`에 갈아끼우기 인자를 두지 않으려고 여기 있습니다.** 대역은 테스트가
+    갖는 것이 맞습니다. 배선 자체는 `di`의 `build_*`를 그대로 써서 프로덕션과 안 갈라집니다.
+
+    비운 인자는 설정대로 실제 구현을 만듭니다. LLM은 키만 있으면 만들어지고 부르지 않으면
+    네트워크를 안 탑니다.
+    """
+
+    @asynccontextmanager
+    async def build(settings: Settings) -> AsyncGenerator[Services, None]:
+        engine = create_async_engine(settings)
+        session_factory = create_session_factory(engine)
+        client = build_http_client(settings, callback)
+        server_client = build_server_client(settings, server)
+
+        vectors = embeddings if embeddings is not None else build_embeddings(settings)
+        store = PgEmbeddingStore(session_factory)
+        model = chat_model or build_chat_model(settings)
+        graph = analyzer or LangGraphAnalyzer(
+            model, None, embedder or OpenAIEmbedder(vectors, store), settings
+        )
+        queue = build_analysis_queue(settings, graph, client, PgResultStore(session_factory))
+        await queue.start()
+
+        pool = build_checkpoint_pool(settings)
+        await pool.open(wait=False)
+        saver = AsyncPostgresSaver(pool)
+        approvals = InProcessApprovalRegistry(settings.approval_timeout_seconds)
+        send_chat_message = build_send_chat_message(
+            settings,
+            model,
+            server_client,
+            saver,
+            None,
+            ChatDeps(
+                context_client=HttpContextClient(
+                    server_client, token=settings.internal_token.get_secret_value()
+                ),
+                embeddings=vectors,
+                store=store,
+                external_transport=external,
+            ),
+            approvals,
+        )
+        await saver.setup()
+        try:
+            yield Services(
+                settings=settings,
+                queue=queue,
+                approvals=approvals,
+                send_chat_message=send_chat_message,
+            )
+        finally:
+            await queue.stop()
+            await pool.close()
+            await server_client.aclose()
+            await client.aclose()
+            await engine.dispose()
+
+    return build
 
 
 class ScriptedChatModel(BaseChatModel):

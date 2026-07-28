@@ -13,6 +13,7 @@ import pytest
 from sqlalchemy import create_engine, text
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
+from conftest import compose_fake
 from heymoa_ai.domain.entities.analysis import TranscriptSegment
 from heymoa_ai.infrastructure.analysis.embedding import OpenAIEmbedder
 from heymoa_ai.infrastructure.config import Settings
@@ -155,44 +156,37 @@ async def test_앱이_임베더를_그래프에_실제로_문다(embeddings_db: 
     """**여기가 배선의 나머지 절반입니다.**
 
     `app.py`에서 `LangGraphAnalyzer(...)`의 `embedder` 인자를 지워도 다른 테스트는 전부
-    초록입니다 — `embedder`가 optional이라 mypy도 못 잡습니다. 그래서 `analyzer_override`를
-    **안 쓰고** 실제 그래프를 태워 행이 쌓이는지 봅니다.
+    초록입니다 — `embedder`가 optional이라 mypy도 못 잡습니다. 그래서 **analyzer를 안
+    갈아끼우고** 실제 그래프를 태워 행이 쌓이는지 봅니다.
     """
+    import httpx
     from httpx import ASGITransport, AsyncClient
     from langchain_core.language_models.fake_chat_models import GenericFakeChatModel
     from langchain_core.messages import AIMessage
 
     from heymoa_ai.presentation.app import create_app
 
+    callbacks: list[dict[str, object]] = []
+
+    def server(request: httpx.Request) -> httpx.Response:
+        callbacks.append(json.loads(request.content))
+        return httpx.Response(204)
+
+    engine = create_async_engine(Settings(database_url=embeddings_db))
     app = create_app(
         Settings(
             database_url=embeddings_db,
             openai_api_key="sk-test",  # type: ignore[arg-type]
             analysis_workers=1,
             heymoa_server_base_url="http://server",  # callbackUrl origin과 같아야 202입니다
-        )
+        ),
+        build=compose_fake(
+            # analyzer는 안 갈아끼웁니다. 실제 LangGraphAnalyzer가 돌아야 배선이 검증됩니다.
+            chat_model=GenericFakeChatModel(messages=iter([AIMessage(content="요약입니다")] * 10)),
+            embeddings=_FakeEmbeddings(),
+            callback=httpx.MockTransport(server),
+        ),
     )
-    engine = create_async_engine(Settings(database_url=embeddings_db))
-    embeddings = _FakeEmbeddings()
-    app.state.embedder_override = OpenAIEmbedder(
-        embeddings, PgEmbeddingStore(create_session_factory(engine))
-    )
-    # analyzer는 안 갈아끼웁니다. 실제 LangGraphAnalyzer가 돌아야 배선이 검증됩니다.
-    app.state.chat_model_override = GenericFakeChatModel(
-        messages=iter([AIMessage(content="요약입니다")] * 10)
-    )
-
-    callbacks: list[dict[str, object]] = []
-
-    def server(request: object) -> object:
-        import httpx
-
-        callbacks.append(json.loads(request.content))  # type: ignore[attr-defined]
-        return httpx.Response(204)
-
-    import httpx
-
-    app.state.transport_override = httpx.MockTransport(server)  # type: ignore[arg-type]
 
     async with app.router.lifespan_context(app):
         async with AsyncClient(transport=ASGITransport(app=app), base_url="http://ai") as client:
