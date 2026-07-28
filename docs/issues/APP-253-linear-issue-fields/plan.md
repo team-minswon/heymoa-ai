@@ -819,15 +819,17 @@ Expected: `Contracts: N kept, 0 broken.`
 
 - [ ] **Step 4: 전체 테스트 — 첫 번째**
 
+**사전 실패 3건이 있다.** `tests/unit/test_contract_parity.py`의 세 건은 `../docs`가 이 머신에서 git 저장소가 아니라 실패한다(`git show origin/main:...`이 죽는다). 우리 변경과 무관하고 브랜치를 파기 전부터 그랬다 — 기준선은 `213 passed, 3 failed`였다. 이 셋 말고 실패가 생기면 그것이 우리 것이다.
+
 Run: `uv run pytest`
-Expected: PASS
+Expected: `test_contract_parity.py` 3건만 실패, 나머지 전부 통과
 
 - [ ] **Step 5: 전체 테스트 — 두 번째**
 
 같은 `TEST_DATABASE_URL`을 재사용하면 지난 실행이 남긴 행 때문에 두 번째부터 깨지는 것이 있다. 한 번만 돌리면 못 본다.
 
 Run: `uv run pytest`
-Expected: PASS
+Expected: 첫 번째와 같은 결과 (`test_contract_parity.py` 3건만 실패)
 
 - [ ] **Step 6: 프롬프트를 안 고쳤는지 확인**
 
