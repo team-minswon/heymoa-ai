@@ -373,6 +373,66 @@ def test_update_issue_승인_카드가_우선순위_유지는_안_보여준다()
     assert "라벨" in summary
 
 
+def test_update_issue_승인_카드가_담당자_지우기도_보여준다() -> None:
+    """`assignee_id=""`은 담당자를 지우라는 요청입니다. 진위 판정을 쓰면 빈 문자열이
+    거짓이라 카드에서 사라집니다."""
+    call = ToolCall(
+        name="linear_update_issue",
+        id="c1",
+        args={"issue_id": "x", "assignee_id": ""},
+    )
+
+    summary = approval_gate.summarize(call)
+
+    assert "담당자" in summary
+
+
+def test_update_issue_승인_카드가_마감일_지우기도_보여준다() -> None:
+    call = ToolCall(
+        name="linear_update_issue",
+        id="c1",
+        args={"issue_id": "x", "due_date": ""},
+    )
+
+    summary = approval_gate.summarize(call)
+
+    assert "마감일" in summary
+
+
+def test_update_issue_승인_카드가_프로젝트_지우기도_보여준다() -> None:
+    call = ToolCall(
+        name="linear_update_issue",
+        id="c1",
+        args={"issue_id": "x", "project_id": ""},
+    )
+
+    summary = approval_gate.summarize(call)
+
+    assert "프로젝트" in summary
+
+
+def test_update_issue_승인_카드가_담당자_마감일_프로젝트_유지는_안_보여준다() -> None:
+    """안 넘긴 값(`None`)은 "그대로 둠"이라 카드에 나오면 안 됩니다."""
+    call = ToolCall(
+        name="linear_update_issue",
+        id="c1",
+        args={
+            "issue_id": "x",
+            "assignee_id": None,
+            "due_date": None,
+            "project_id": None,
+            "label_ids": ["L1"],
+        },
+    )
+
+    summary = approval_gate.summarize(call)
+
+    assert "담당자" not in summary
+    assert "마감일" not in summary
+    assert "프로젝트" not in summary
+    assert "라벨" in summary
+
+
 def test_생성_카드는_여전히_제목을_보여준다() -> None:
     """수정 분기가 나머지 도구의 요약을 바꾸면 안 됩니다."""
     call = ToolCall(name="linear_create_issue", id="c1", args={"title": "배포 스크립트 수정"})

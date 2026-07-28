@@ -103,15 +103,16 @@ def summarize(call: ToolCall) -> str:
 def _changes(args: dict[str, Any], key: str) -> bool:
     """`linear_update_issue`가 GraphQL 변수를 조립할 때와 **같은 판정**입니다.
 
-    `priority`는 `-1`이 "그대로 둠"이고 `0`은 "지움"이라 변경입니다. `label_ids`는
-    `None`이 "그대로 둠"이고 `[]`는 "전부 지움"이라 변경입니다. 진위 판정을 쓰면
-    지우는 요청이 카드에서 사라집니다.
+    `priority`는 `-1`이 "그대로 둠"이고 `0`은 "지움"이라 변경입니다. `label_ids`·
+    `assignee_id`·`due_date`·`project_id`는 `None`이 "그대로 둠"이고 빈 값(`""`·`[]`)이
+    "지움"이라 변경입니다. `state_id`만 빈 문자열이 "그대로 둠"이라 진위 판정을 그대로
+    씁니다. 나머지에 진위 판정을 쓰면 지우는 요청이 카드에서 사라집니다.
     """
     if key not in args:
         return False
     value = args[key]
     if key == "priority":
         return bool(value != -1)
-    if key == "label_ids":
-        return value is not None
-    return bool(value)
+    if key == "state_id":
+        return bool(value)
+    return value is not None
