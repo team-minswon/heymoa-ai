@@ -9,9 +9,10 @@ from langchain_core.tools import BaseTool
 
 from heymoa_ai.infrastructure.chat.runtime import ChatContext
 from heymoa_ai.infrastructure.chat.tools.result import ToolResult, success
+from heymoa_ai.infrastructure.chat.tools.spec import ToolSpec
 from heymoa_ai.infrastructure.chat.tools.types import ChatDeps
 
-__all__ = ["MAX_TRANSCRIPT_CHARS", "build_notes_list", "build_notes_read"]
+__all__ = ["MAX_TRANSCRIPT_CHARS", "SPECS"]
 
 MAX_TRANSCRIPT_CHARS = 8000
 """도구 결과는 `ToolMessage`로 **checkpoint에 영속화됩니다.**
@@ -72,3 +73,9 @@ def build_notes_read(deps: ChatDeps) -> BaseTool:
         return success(f"# {note.title}\n\n{summary}\n\n## 전사\n{transcript}")
 
     return notes_read
+
+
+SPECS: tuple[ToolSpec, ...] = (
+    ToolSpec(name="notes.list", kind="read", credential=None, build=build_notes_list),
+    ToolSpec(name="notes.read", kind="read", credential=None, build=build_notes_read),
+)

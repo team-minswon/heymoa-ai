@@ -10,9 +10,10 @@ from langchain_core.tools import BaseTool
 
 from heymoa_ai.infrastructure.chat.runtime import ChatContext
 from heymoa_ai.infrastructure.chat.tools.result import ToolResult, success
+from heymoa_ai.infrastructure.chat.tools.spec import ToolSpec
 from heymoa_ai.infrastructure.chat.tools.types import ChatDeps
 
-__all__ = ["build_transcripts_search"]
+__all__ = ["SPECS"]
 
 MAX_LIMIT = 10
 
@@ -49,3 +50,10 @@ def build_transcripts_search(deps: ChatDeps) -> BaseTool:
         )
 
     return transcripts_search
+
+
+SPECS: tuple[ToolSpec, ...] = (
+    ToolSpec(
+        name="transcripts.search", kind="read", credential=None, build=build_transcripts_search
+    ),
+)

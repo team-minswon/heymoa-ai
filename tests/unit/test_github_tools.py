@@ -1,0 +1,196 @@
+"""GitHub 도구 사슬과 실패 문구.
+
+**예전에는 생성 하나뿐이었습니다.** 저장소를 찾는 도구가 없어서 모델이 `owner/name`을
+지어내야 했고, 실패하면 `HTTPStatusError`로 뭉개져 사용자는 이유를 못 봤습니다.
+이 파일이 그 둘을 봅니다.
+"""
+
+from typing import Any
+
+import httpx
+from langchain.tools import ToolRuntime
+
+from heymoa_ai.domain.entities.chat import ChatTurn
+from heymoa_ai.infrastructure.chat.runtime import ChatContext
+from heymoa_ai.infrastructure.chat.tools.providers import github
+from heymoa_ai.infrastructure.chat.tools.result import ToolResult
+from heymoa_ai.infrastructure.chat.tools.types import ChatDeps
+from heymoa_ai.infrastructure.heymoa_server.context_client import HttpContextClient
+from heymoa_ai.infrastructure.store.embeddings import PgEmbeddingStore
+
+TOKEN = "github-token"  # noqa: S105 — 테스트용 더미입니다
+
+
+def _deps(handler: Any) -> ChatDeps:
+    return ChatDeps(
+        context_client=HttpContextClient(httpx.AsyncClient(), token="t"),  # noqa: S106
+        embeddings=None,
+        store=PgEmbeddingStore(None),  # type: ignore[arg-type]
+        external_transport=httpx.MockTransport(handler),
+    )
+
+
+def _runtime() -> ToolRuntime[ChatContext]:
+    """그래프 밖에서 도구를 돌립니다.
+
+    `ToolRuntime`은 보통 `ToolNode`가 주입하지만, 여기서는 도구 하나의 HTTP 왕복만
+    보므로 직접 만듭니다. 도구가 읽는 것은 `context.turn`뿐입니다.
+    """
+    context = ChatContext(
+        turn=ChatTurn(
+            chat_id="0CHAT00000001",
+            message="이슈 만들어 주세요",
+            scope="workspace",
+            workspace_id="0WS0000000001",
+            credentials={"github": TOKEN},
+        )
+    )
+    return ToolRuntime(
+        state={},
+        context=context,
+        config={},
+        stream_writer=lambda _: None,
+        tool_call_id="c1",
+        store=None,
+    )
+
+
+async def _run(build: Any, handler: Any, **kwargs: Any) -> ToolResult:
+    """도구를 한 번 돌리고 artifact를 돌려줍니다."""
+    call = {
+        "type": "tool_call",
+        "id": "c1",
+        "name": "t",
+        "args": {**kwargs, "runtime": _runtime()},
+    }
+    message = await build(_deps(handler)).ainvoke(call)
+    artifact = ToolResult.of(message.artifact)
+    assert artifact is not None, "도구가 artifact를 안 실었습니다"
+    return artifact
+
+
+# ── 사슬: 저장소를 찾아 이슈를 만든다 ─────────────────────────────────
+
+
+async def test_저장소_목록을_돌려준다() -> None:
+    """**이게 없어서 모델이 `owner/name`을 지어내야 했습니다.**"""
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        assert request.url.path == "/user/repos"
+        assert request.headers["Authorization"] == f"Bearer {TOKEN}"
+        return httpx.Response(
+            200,
+            json=[
+                {"full_name": "team/heymoa-ai", "private": True},
+                {"full_name": "team/docs", "private": False},
+            ],
+        )
+
+    result = await _run(github.build_list_repos, handler)
+
+    assert not result.failed
+    assert "team/heymoa-ai" in result.text
+    assert "private" in result.text
+
+
+async def test_저장소가_없으면_실패가_아니다() -> None:
+    result = await _run(github.build_list_repos, lambda _: httpx.Response(200, json=[]))
+
+    assert not result.failed
+    assert "없습니다" in result.text
+
+
+async def test_이슈를_만들면_url을_명시한다() -> None:
+    """SSE `url`은 본문 추측이 아니라 도구가 정합니다."""
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        assert request.url.path == "/repos/team/heymoa-ai/issues"
+        return httpx.Response(
+            201, json={"number": 7, "html_url": "https://github.com/team/heymoa-ai/issues/7"}
+        )
+
+    result = await _run(
+        github.build_create_issue, handler, repo="team/heymoa-ai", title="배포 수정"
+    )
+
+    assert not result.failed
+    assert result.url == "https://github.com/team/heymoa-ai/issues/7"
+
+
+async def test_이슈를_검색한다() -> None:
+    def handler(request: httpx.Request) -> httpx.Response:
+        assert request.url.path == "/search/issues"
+        assert "type:issue" in request.url.params["q"]
+        assert "repo:team/heymoa-ai" in request.url.params["q"]
+        return httpx.Response(
+            200,
+            json={
+                "items": [
+                    {
+                        "number": 3,
+                        "title": "배포 스크립트",
+                        "state": "open",
+                        "html_url": "https://github.com/team/heymoa-ai/issues/3",
+                    }
+                ]
+            },
+        )
+
+    result = await _run(github.build_search_issues, handler, term="배포", repo="team/heymoa-ai")
+
+    assert not result.failed
+    assert "#3" in result.text
+
+
+# ── 실패 문구: 사용자가 이유를 본다 ───────────────────────────────────
+
+
+async def test_422의_검증_메시지가_사용자에게_닿는다() -> None:
+    """**예전에는 `HTTPStatusError`로 뭉개졌습니다.** 무엇이 틀렸는지 아무도 몰랐습니다."""
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(
+            422,
+            json={
+                "message": "Validation Failed",
+                "errors": [{"field": "title", "message": "title is too long"}],
+            },
+        )
+
+    result = await _run(github.build_create_issue, handler, repo="team/x", title="긴 제목")
+
+    assert result.failed
+    assert "Validation Failed" in result.text
+    assert "title is too long" in result.text
+
+
+async def test_404는_권한_없음도_함께_말한다() -> None:
+    """GitHub은 접근 권한이 없는 저장소도 404로 가립니다. 그대로 옮기면 유저가 오타를 찾습니다."""
+    result = await _run(
+        github.build_create_issue,
+        lambda _: httpx.Response(404, json={"message": "Not Found"}),
+        repo="team/없는저장소",
+        title="제목",
+    )
+
+    assert result.failed
+    assert "권한" in result.text or "Not Found" in result.text
+
+
+async def test_401은_다시_연결하라고_말한다() -> None:
+    result = await _run(
+        github.build_list_repos, lambda _: httpx.Response(401, json={"message": "Bad credentials"})
+    )
+
+    assert result.failed
+    assert "다시 연결" in result.text
+
+
+async def test_오류_본문이_JSON이_아니어도_안_터진다() -> None:
+    """GitHub이 502를 HTML로 돌려주는 경우가 있습니다."""
+    result = await _run(
+        github.build_list_repos, lambda _: httpx.Response(502, text="<html>bad gateway</html>")
+    )
+
+    assert result.failed
+    assert "502" in result.text

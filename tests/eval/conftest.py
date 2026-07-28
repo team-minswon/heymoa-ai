@@ -73,7 +73,7 @@ from heymoa_ai.domain.entities.chat import (  # noqa: E402
     ToolStarted,
 )
 from heymoa_ai.infrastructure.chat.graph import LangGraphChatAgent  # noqa: E402
-from heymoa_ai.infrastructure.chat.tools.notes import MAX_TRANSCRIPT_CHARS  # noqa: E402
+from heymoa_ai.infrastructure.chat.tools.providers.notes import MAX_TRANSCRIPT_CHARS  # noqa: E402
 from heymoa_ai.infrastructure.chat.tools.types import ChatDeps  # noqa: E402
 from heymoa_ai.infrastructure.heymoa_server.context_client import HttpContextClient  # noqa: E402
 from heymoa_ai.infrastructure.store.embeddings import SearchHit  # noqa: E402

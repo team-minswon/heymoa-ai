@@ -254,7 +254,7 @@ async def test_긴_전사를_읽어도_프롬프트가_무한히_안_커진다(s
     """**도구 결과는 checkpoint에 영속화됩니다.** 도구 루프를 쓰는 이상 피할 수 없어서,
     대신 크기를 막습니다. 안 막으면 긴 회의 하나를 읽는 것만으로 그 chat의 모든 후속 턴
     프롬프트가 영원히 커집니다."""
-    from heymoa_ai.infrastructure.chat.tools.notes import MAX_TRANSCRIPT_CHARS
+    from heymoa_ai.infrastructure.chat.tools.providers.notes import MAX_TRANSCRIPT_CHARS
 
     long_line = "아주 긴 발화입니다 " * 2000
     server = _Server()
