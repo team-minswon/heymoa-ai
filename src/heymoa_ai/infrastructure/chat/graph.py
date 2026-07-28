@@ -46,6 +46,7 @@ from langgraph.types import Command, interrupt
 
 from heymoa_ai.application.errors import CONTEXT_UNAVAILABLE, INTERNAL, LLM_PROVIDER_ERROR
 from heymoa_ai.domain.entities.chat import (
+    ApprovalDecision,
     ApprovalRequested,
     ApprovalResolved,
     ChatTurn,
@@ -87,6 +88,13 @@ FEATURE = "chat"
 RUN_NAME = "chat-turn"
 
 TOOLS_NODE = "tools"
+
+ROUTE_NODE = "select-profile"
+"""**profile 선택이 그래프 안에 있습니다.**
+
+밖에서 정해 payload로 넣으면 trace에 단계로 안 남아서, 어느 profile로 돌았는지 보려면
+로그를 따로 봐야 합니다. profile마다 흐름을 다르게 줘야 할 때 붙일 자리도 없습니다.
+"""
 
 RECURSION_LIMIT = 12
 """**LangGraph 기본값은 25가 아니라 10007입니다** (`LANGGRAPH_DEFAULT_RECURSION_LIMIT`).
@@ -168,6 +176,8 @@ class LangGraphChatAgent:
         message_id = uuid4().hex
         yield TurnStarted(chat_id=turn.chat_id, message_id=message_id)
 
+        # 같은 순수 함수를 trace 태그용으로 한 번 더 부릅니다. **판정의 주인은
+        # `select-profile` 노드**이고 여기는 Langfuse에서 거를 이름만 씁니다.
         profile = select_profile(turn.chat_kind, turn.scope)
         config = {
             "configurable": {"thread_id": turn.chat_id},
@@ -182,78 +192,97 @@ class LangGraphChatAgent:
             "callbacks": callbacks,
         }
         parts: list[str] = []
-        seen_calls: set[str] = set()
+        seen: set[str] = set()
         context = ChatContext(turn=turn, excludes_current_note=profile.excludes_current_note)
-        payload: Any = {"messages": [HumanMessage(turn.message)], "profile_key": profile.key}
+        # `profile_key`를 안 넣습니다. `select-profile` 노드가 정합니다.
+        payload: Any = {"messages": [HumanMessage(turn.message)]}
         try:
             # **승인 때문에 루프입니다.** 쓰기 도구가 `interrupt()`를 부르면 astream이 조용히
             # 끝나므로, 승인을 받아 `Command(resume=…)`로 다시 돌립니다.
             while True:
-                async for mode, item in self._graph.astream(
-                    payload,
-                    config=config,
-                    context=context,
-                    stream_mode=["messages", "updates"],
-                ):
-                    # **두 모드가 서로 다른 것을 봅니다.** 텍스트는 `messages`에서만,
-                    # 도구 사건은 `updates`에서만 가져옵니다 — 같은 값이 두 경로로 들어오지
-                    # 않아서 APP-76이 걱정한 "어느 쪽이 맞나"가 생기지 않습니다.
-                    if mode == "messages":
-                        delta = _text_of(item[0])
-                        if delta:
-                            parts.append(delta)
-                            yield TextDelta(delta=delta)
-                        continue
-                    for event in _tool_events(item, seen_calls):
-                        yield event
-
-                if not self._can_interrupt:
+                async for event in self._stream_once(payload, config, context, parts, seen):
+                    yield event
+                approval = await self._pending_approval(config)
+                if approval is None:
                     break
-                # `interrupt`는 `messages` 모드에 안 나옵니다 — 상태에서 꺼냅니다.
-                # `updates`를 켜지 않는 이유는 APP-76 결정 그대로입니다.
-                pending = (await self._graph.aget_state(config)).interrupts
-                if not pending:
-                    break
-                request = dict(pending[0].value)
-                # **알리기 전에 자리를 잡습니다.** 순서가 반대면 먼저 온 승인이 404입니다.
-                self._approvals.register(turn.chat_id, str(request["approvalId"]))
-                yield ApprovalRequested(
-                    approval_id=str(request["approvalId"]),
-                    tool_call_id=str(request["toolCallId"]),
-                    tool=str(request["tool"]),
-                    summary=request.get("summary"),
-                )
-                decision = await self._approvals.wait(turn.chat_id, str(request["approvalId"]))
-                yield ApprovalResolved(approval_id=str(request["approvalId"]), decision=decision)
+                decision: ApprovalDecision = "REJECTED"
+                async for event in self._await_decision(turn.chat_id, approval):
+                    if isinstance(event, ApprovalResolved):
+                        decision = event.decision
+                    yield event
                 payload = Command(resume=decision)
-        except GraphRecursionError:
-            logger.warning("도구 루프가 한계를 넘었습니다: chat_id=%s", turn.chat_id)
-            yield TurnFailed(code=INTERNAL, message="자료를 너무 많이 찾다가 멈췄습니다")
-            return
-        except ContextUnavailableError as exc:
-            logger.warning("컨텍스트를 못 가져왔습니다: chat_id=%s %s", turn.chat_id, exc)
-            yield TurnFailed(
-                code=CONTEXT_UNAVAILABLE, message="회의 컨텍스트를 가져오지 못했습니다"
-            )
-            return
         except Exception as exc:
-            # 예외 원문을 `message`에 넣지 않습니다. 계약이 "UI 표시 가능한 사유"라고 정했는데
-            # `the connection is closed` 같은 영문이 그대로 유저 화면에 뜹니다. 원문은 로그에만.
-            logger.exception("채팅 턴이 실패했습니다: chat_id=%s", turn.chat_id)
-            llm_failed = isinstance(exc, openai.OpenAIError)
-            yield TurnFailed(
-                code=LLM_PROVIDER_ERROR if llm_failed else INTERNAL,
-                message="답변을 만들지 못했습니다" if llm_failed else "일시적인 오류가 났습니다",
-            )
+            yield _failed(turn.chat_id, exc)
             return
 
         yield TurnFinished(message_id=message_id, content="".join(parts))
 
+    async def _stream_once(
+        self,
+        payload: Any,
+        config: dict[str, Any],
+        context: ChatContext,
+        parts: list[str],
+        seen: set[str],
+    ) -> AsyncIterator[ChatTurnEvent]:
+        """그래프를 한 번 돌리며 토큰과 도구 사건을 흘립니다.
+
+        **두 모드가 서로 다른 것을 봅니다.** 텍스트는 `messages`에서만, 도구 사건은
+        `updates`에서만 가져옵니다 — 같은 값이 두 경로로 들어오지 않아서 APP-76이
+        걱정한 "어느 쪽이 맞나"가 생기지 않습니다.
+
+        `seen`을 호출자가 들고 있는 이유는 **승인 재개 때 노드가 처음부터 다시
+        실행되기 때문**입니다. 여기서 만들면 같은 tool_call이 두 번 흘러갑니다.
+        """
+        async for mode, item in self._graph.astream(
+            payload, config=config, context=context, stream_mode=["messages", "updates"]
+        ):
+            if mode == "messages":
+                delta = _text_of(item[0])
+                if delta:
+                    parts.append(delta)
+                    yield TextDelta(delta=delta)
+                continue
+            for event in _tool_events(item, seen):
+                yield event
+
+    async def _pending_approval(self, config: dict[str, Any]) -> dict[str, Any] | None:
+        """승인 대기가 있으면 그 payload를, 없으면 `None`을 돌려줍니다.
+
+        `interrupt`는 `messages` 모드에 안 나옵니다 — 상태에서 꺼냅니다.
+        `updates`를 켜지 않는 이유는 APP-76 결정 그대로입니다.
+        """
+        if not self._can_interrupt:
+            return None
+        pending = (await self._graph.aget_state(config)).interrupts
+        return dict(pending[0].value) if pending else None
+
+    async def _await_decision(
+        self, chat_id: str, request: dict[str, Any]
+    ) -> AsyncIterator[ChatTurnEvent]:
+        """승인 카드를 흘리고 결정을 기다립니다.
+
+        **알리기 전에 자리를 잡습니다.** 순서가 반대면 먼저 온 승인이 404를 받고,
+        스트림은 그걸 모른 채 타임아웃을 다 기다린 뒤 거절로 끝냅니다.
+        """
+        approval_id = str(request["approvalId"])
+        self._approvals.register(chat_id, approval_id)
+        yield ApprovalRequested(
+            approval_id=approval_id,
+            tool_call_id=str(request["toolCallId"]),
+            tool=str(request["tool"]),
+            summary=request.get("summary"),
+        )
+        decision = await self._approvals.wait(chat_id, approval_id)
+        yield ApprovalResolved(approval_id=approval_id, decision=decision)
+
     def _build(self, checkpointer: BaseCheckpointSaver[Any] | None) -> Any:
         graph = StateGraph(ChatState, context_schema=ChatContext)
+        graph.add_node(ROUTE_NODE, _route_profile)
         graph.add_node("agent", self._agent)
         graph.add_node(TOOLS_NODE, self._tools)
-        graph.add_edge(START, "agent")
+        graph.add_edge(START, ROUTE_NODE)
+        graph.add_edge(ROUTE_NODE, "agent")
         graph.add_conditional_edges("agent", _route, {TOOLS_NODE: TOOLS_NODE, END: END})
         graph.add_edge(TOOLS_NODE, "agent")
         return graph.compile(checkpointer=checkpointer)
@@ -335,6 +364,34 @@ class LangGraphChatAgent:
         else:
             reply = await model.ainvoke([SystemMessage(system), *state["messages"]])
         return {"messages": [reply]}
+
+
+def _failed(chat_id: str, exc: BaseException) -> TurnFailed:
+    """실패를 계약 코드로 옮깁니다.
+
+    **예외 원문을 `message`에 넣지 않습니다.** 계약이 "UI 표시 가능한 사유"라고 정했는데
+    `the connection is closed` 같은 영문이 그대로 유저 화면에 뜹니다. 원문은 로그에만.
+    """
+    if isinstance(exc, GraphRecursionError):
+        logger.warning("도구 루프가 한계를 넘었습니다: chat_id=%s", chat_id)
+        return TurnFailed(code=INTERNAL, message="자료를 너무 많이 찾다가 멈췄습니다")
+    if isinstance(exc, ContextUnavailableError):
+        logger.warning("컨텍스트를 못 가져왔습니다: chat_id=%s %s", chat_id, exc)
+        return TurnFailed(code=CONTEXT_UNAVAILABLE, message="회의 컨텍스트를 가져오지 못했습니다")
+    logger.exception("채팅 턴이 실패했습니다: chat_id=%s", chat_id, exc_info=exc)
+    if isinstance(exc, openai.OpenAIError):
+        return TurnFailed(code=LLM_PROVIDER_ERROR, message="답변을 만들지 못했습니다")
+    return TurnFailed(code=INTERNAL, message="일시적인 오류가 났습니다")
+
+
+def _route_profile(state: ChatState, runtime: Runtime[ChatContext]) -> dict[str, str]:
+    """`(chatKind, scope)`로 profile을 정합니다. **그래프의 첫 단계입니다.**
+
+    규칙 자체는 `profiles.select_profile`에 있습니다. 여기는 그것을 상태에 적을 뿐이라
+    판정이 두 벌이 되지 않습니다.
+    """
+    turn = runtime.context.turn
+    return {"profile_key": select_profile(turn.chat_kind, turn.scope).key}
 
 
 def _text_of(chunk: Any) -> str:
