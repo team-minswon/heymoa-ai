@@ -136,5 +136,5 @@ def _create_sets(args: dict[str, Any], key: str) -> bool:
     """
     value = args.get(key)
     if key == "priority":
-        return bool(value) and value > 0
+        return isinstance(value, int) and value > 0
     return bool(value)
