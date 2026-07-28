@@ -130,3 +130,5 @@ codex 리뷰 지적을 누적합니다. **append만 하고 규칙화하지 않�
 | 2026-07-29 | APP-253 | 64 | src/heymoa_ai/infrastructure/chat/tools/providers/linear.py | P2 | 오류 은폐 | _nodes가 항목 타입을 안 봐서 모양 틀린 200이 TypeError로 턴 전체를 죽임 (수용 — APP-268이 만든 http.rows()에 위임. 같은 클래스 2번째 재발) |
 | 2026-07-29 | APP-253 | 64 | src/heymoa_ai/infrastructure/chat/approval_gate.py | P2 | 파생 결함 | 위 수정이 _changes를 낡게 만들어 "지움"이 승인 카드에 안 뜸 — 사람이 안 보이는 쓰기를 승인 (수용, 지적 밖이지만 같은 회차에서) |
 | 2026-07-29 | APP-253 | 64 | src/heymoa_ai/infrastructure/chat/tools/providers/linear.py | P2 | 재귀 끊기 | 팀 옵션 섹션 잘림이 2회차 연속 같은 자리. 반려 — 실측상 재현 없음(멤버 3·프로젝트 2·라벨 6), 근본은 네 목록을 한 문자열에 담는 설계 |
+| 2026-07-29 | APP-253 | 64 | src/heymoa_ai/infrastructure/chat/tools/providers/linear.py | P2 | 재귀 끊기 | 모양 틀린 200이 예외로 도구를 빠져나가 턴을 죽이는 클래스가 3회차 연속. 회차2의 rows() 위임이 안 덮은 두 자리를 회차3이 찾음. 패치 대신 설계 — _linear_tool()이 파일의 유일한 도구 선언 경로가 되어 요청+렌더를 통째로 감쌈. 새 도구·새 렌더 줄이 재발시킬 수 없음 |
+| 2026-07-29 | APP-253 | 64 | src/heymoa_ai/infrastructure/chat/tools/providers/github.py | P3 | 후속 | github.py는 rows()/as_dict()로 현재 안전하지만 linear.py 같은 구조적 가드가 없어 같은 클래스가 재발 가능 (범위 밖, 후속) |
