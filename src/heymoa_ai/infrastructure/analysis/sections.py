@@ -10,6 +10,15 @@ class Section:
     key: str
     instruction: str
     prompt_name: str
+    depends_on: tuple[str, ...] = ()
+    """이 섹션이 읽어야 하는 다른 섹션의 키입니다.
+
+    **비어 있으면 START에서 바로 갈라져 병렬로 돕니다.** 비우는 것이 기본입니다 —
+    의존을 걸면 그 섹션의 도착이 늦어집니다.
+
+    걸어야 하는 경우는 지시가 다른 섹션의 결과를 전제할 때입니다. `insights`가
+    "액션아이템과 겹치지 마라"고 하는데 그 결과를 못 보면 **지시가 지켜질 수 없습니다.**
+    """
 
 
 OVERVIEW = Section(
@@ -35,11 +44,12 @@ ACTION_ITEMS = Section(
 INSIGHTS = Section(
     key="insights",
     prompt_name="analysis/insights",
+    depends_on=("action_items",),
     instruction=(
         "위 회의에서 나중에 다시 볼 가치가 있는 것을 markdown 목록으로 뽑아라.\n"
         "`- `로 시작하는 한 줄 항목으로 쓴다.\n"
         "드러난 문제, 리스크, 결정을 내린 근거 같은 것이다.\n"
-        "실행 항목과 겹치는 내용은 넣지 않는다. 없으면 아무것도 쓰지 마라."
+        "**위에 이미 뽑아 둔 실행 항목과 겹치는 내용은 넣지 않는다.** 없으면 아무것도 쓰지 마라."
     ),
 )
 

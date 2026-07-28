@@ -10,7 +10,7 @@ from httpx import ASGITransport
 from langchain_core.messages import ToolMessage
 
 from heymoa_ai.domain.errors import ContextUnavailableError
-from heymoa_ai.infrastructure.chat.graph import _finished, _mark_failure
+from heymoa_ai.infrastructure.chat.events import _finished, mark_failure
 from heymoa_ai.infrastructure.chat.tools.result import ToolResult, failure, success
 from heymoa_ai.infrastructure.config import Settings
 from heymoa_ai.infrastructure.heymoa_server.context_client import HttpContextClient
@@ -66,7 +66,7 @@ def test_도구가_알린_실패가_error_status로_바뀐다() -> None:
     """성패가 타입에 있습니다 — 실패 문구가 늘어도 안 놓칩니다."""
     failed = _message(failure("이슈를 만들지 못했습니다."))
 
-    marked = _mark_failure(failed)
+    marked = mark_failure(failed)
 
     assert marked.status == "error"
     assert str(marked.content) == "이슈를 만들지 못했습니다.", "모델은 깨끗한 문구만 봅니다"
@@ -76,7 +76,7 @@ def test_도구가_알린_실패가_error_status로_바뀐다() -> None:
 def test_정상_도구_결과는_success다() -> None:
     ok = _message(success("APP-1 이슈를 만들었습니다: http://x/1", url="http://x/1"))
 
-    assert _mark_failure(ok).status != "error"
+    assert mark_failure(ok).status != "error"
     assert _finished(ok).status == "success"
     assert _finished(ok).url == "http://x/1"
 
@@ -136,4 +136,4 @@ def test_artifact가_checkpoint_왕복으로_dict가_돼도_실패를_읽는다(
 
     assert not isinstance(restored.artifact, ToolResult), "전제가 깨졌으면 이 테스트가 무의미합니다"
     assert _finished(restored).status == "error"
-    assert _mark_failure(restored).status == "error"
+    assert mark_failure(restored).status == "error"

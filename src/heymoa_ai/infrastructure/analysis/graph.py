@@ -34,6 +34,12 @@ server가 재시도할 가치를 판단하지 못합니다.
 """
 
 
+def _node_name(key: str) -> str:
+    """노드 이름은 상태 키와 다릅니다. trace에서 무엇을 하는 단계인지 읽히게 동사를
+    앞에 둡니다 — 상태 키(`overview`)를 그대로 쓰면 명사가 됩니다."""
+    return f"generate-{key.replace('_', '-')}"
+
+
 def _is_timeout(exc: BaseException) -> bool:
     """LangChain이 원인을 감싸서 올려보내는 경우가 있어 체인을 따라갑니다."""
     seen: set[int] = set()
@@ -210,14 +216,20 @@ class LangGraphAnalyzer:
 
     def _build(self) -> Any:
         graph = StateGraph(_State, output_schema=_Output)
+        depended_on = {key for section in SECTIONS for key in section.depends_on}
         for section in SECTIONS:
-            # 노드 이름은 상태 키와 다릅니다. trace에서 무엇을 하는 단계인지 읽히게
-            # 동사를 앞에 둡니다 — 상태 키(`overview`)를 그대로 쓰면 명사가 됩니다.
-            name = f"generate-{section.key.replace('_', '-')}"
+            name = _node_name(section.key)
             graph.add_node(name, self._make_node(section), retry_policy=RETRY, timeout=NODE_TIMEOUT)
-            # START에서 각각 이어야 동시에 돕니다. 체인으로 이으면 순차가 됩니다.
-            graph.add_edge(START, name)
-            graph.add_edge(name, END)
+            if section.depends_on:
+                # 의존이 있으면 그 섹션 뒤에 붙습니다. 지시가 그 결과를 전제하기 때문입니다.
+                for dependency in section.depends_on:
+                    graph.add_edge(_node_name(dependency), name)
+            else:
+                # START에서 각각 이어야 동시에 돕니다. 체인으로 이으면 순차가 됩니다.
+                graph.add_edge(START, name)
+            # 뒤에 오는 것이 있으면 END로 안 잇습니다. 잇는 것은 잎뿐입니다.
+            if section.key not in depended_on:
+                graph.add_edge(name, END)
         # 재시도도 노드 타임아웃도 안 겁니다. 둘 다 실패를 우리 손 밖으로 내보냅니다 —
         # 재시도는 지연만 만들고, 노드 타임아웃은 예외를 노드 밖에서 올립니다.
         graph.add_node(EMBED_NODE, self._embed)
@@ -252,12 +264,18 @@ class LangGraphAnalyzer:
 
     def _make_node(self, section: Section) -> Any:
         async def node(state: _State) -> dict[str, str]:
+            # 의존이 있으면 그 결과를 전사 뒤에 붙입니다. **지시가 그것을 전제합니다** —
+            # `insights`의 "액션아이템과 겹치지 마라"는 액션아이템을 못 보면 못 지킵니다.
+            prefix = state["transcript"] + "".join(
+                f"\n\n---\n\n## 이미 뽑아 둔 {key}\n{state.get(key, '')}"
+                for key in section.depends_on
+            )
             # 동기 SDK 호출입니다. `to_thread`로 빼야 냉시작·캐시 미스에서 Langfuse 조회가
             # 이벤트 루프를 붙들지 않습니다 — 섹션 셋이 병렬로 돌 때 특히 중요합니다.
             resolved = await asyncio.to_thread(
                 resolve_prompt, section.prompt_name, section.instruction, self._settings
             )
-            prompt = CachedPrompt(prefix=state["transcript"], instruction=resolved.text).render()
+            prompt = CachedPrompt(prefix=prefix, instruction=resolved.text).render()
             if resolved.langfuse_prompt is not None:
                 # 링크는 template의 on_chain_start에서만 등록됩니다 (LLM config metadata는 strip만 됨).
                 # `from_template`이 아니라 메시지 인스턴스를 쓰는 이유: content의 `{}`(전사 중괄호)를
