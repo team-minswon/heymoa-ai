@@ -18,7 +18,7 @@ from sqlalchemy.ext.asyncio import (
 )
 from sqlalchemy.orm import DeclarativeBase
 
-from heymoa_ai.infrastructure.config import Settings
+from heymoa_ai.infrastructure.config import DatabaseSettings
 
 __all__ = [
     "Base",
@@ -44,9 +44,9 @@ class Base(DeclarativeBase):
     그쪽은 checkpointer가 자기 마이그레이션으로 만듭니다."""
 
 
-def create_engine(settings: Settings) -> AsyncEngine:
+def create_engine(settings: DatabaseSettings) -> AsyncEngine:
     """엔진은 커넥션을 즉시 열지 않습니다. 덕분에 앱 기동이 DB 상태에 묶이지 않습니다."""
-    return create_async_engine(settings.database_url, echo=settings.db_echo, pool_pre_ping=True)
+    return create_async_engine(settings.url, echo=settings.echo, pool_pre_ping=True)
 
 
 def create_session_factory(engine: AsyncEngine) -> async_sessionmaker[AsyncSession]:

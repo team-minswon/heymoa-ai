@@ -71,7 +71,7 @@ def test_계약에_없는_필드는_거부한다() -> None:
 
 def test_status는_success와_error만_받는다() -> None:
     with pytest.raises(ValidationError):
-        ToolCallResult(toolCallId="c1", status="pending")  # type: ignore[arg-type]
+        ToolCallResult(toolCallId="c1", status="pending")
 
 
 def test_event_이름으로_역직렬화된다() -> None:

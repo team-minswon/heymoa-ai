@@ -13,6 +13,7 @@ from langchain_core.messages import AIMessage
 from heymoa_ai.domain.entities.analysis import Transcript, TranscriptSegment
 from heymoa_ai.infrastructure.analysis import graph as graph_module
 from heymoa_ai.infrastructure.analysis.graph import LangGraphAnalyzer
+from heymoa_ai.infrastructure.graph_runtime import GraphRuntime
 
 TRANSCRIPT = Transcript(
     segments=(TranscriptSegment(text="배포 스크립트를 고칩시다", start_ms=0, end_ms=1000),)
@@ -41,7 +42,7 @@ class _Broken:
 
 
 async def test_임베딩이_터져도_요약은_돌아온다() -> None:
-    analyzer = LangGraphAnalyzer(_Model(), embedder=_Broken())
+    analyzer = LangGraphAnalyzer(GraphRuntime(_Model()), _Broken())
 
     result = await analyzer.analyze(TRANSCRIPT, run_key="0ANALYSIS0001", note_id="0NOTE00000001")
 
@@ -56,7 +57,7 @@ async def test_임베딩은_analysis_id가_아니라_note_id를_받는다() -> N
     `run_key`로 지우면 재분석마다 행이 쌓입니다. 여기가 그 배선을 지키는 자리입니다.
     """
     embedder = _Recording()
-    analyzer = LangGraphAnalyzer(_Model(), embedder=embedder)
+    analyzer = LangGraphAnalyzer(GraphRuntime(_Model()), embedder)
 
     await analyzer.analyze(TRANSCRIPT, run_key="0ANALYSIS0001", note_id="0NOTE00000001")
 
@@ -66,7 +67,7 @@ async def test_임베딩은_analysis_id가_아니라_note_id를_받는다() -> N
 async def test_note_id가_없으면_임베딩을_건너뛴다() -> None:
     """`note_id` 없이 부르는 경로(eval 등)에서 빈 키로 행을 쌓으면 안 됩니다."""
     embedder = _Recording()
-    analyzer = LangGraphAnalyzer(_Model(), embedder=embedder)
+    analyzer = LangGraphAnalyzer(GraphRuntime(_Model()), embedder)
 
     await analyzer.analyze(TRANSCRIPT, run_key="0ANALYSIS0001")
 
@@ -75,7 +76,9 @@ async def test_note_id가_없으면_임베딩을_건너뛴다() -> None:
 
 async def test_임베더가_없어도_그래프가_돈다() -> None:
     """임베딩을 안 붙인 구성에서도 그래프 모양이 같아야 합니다."""
-    result = await LangGraphAnalyzer(_Model()).analyze(TRANSCRIPT, run_key="0ANALYSIS0001")
+    result = await LangGraphAnalyzer(GraphRuntime(_Model())).analyze(
+        TRANSCRIPT, run_key="0ANALYSIS0001"
+    )
 
     assert result.overview == "요약입니다"
 
@@ -94,7 +97,7 @@ async def test_임베딩이_느려도_요약은_돌아온다(monkeypatch: Any) -
             return 0
 
     monkeypatch.setattr(graph_module, "EMBED_TIMEOUT", 0.05)
-    analyzer = LangGraphAnalyzer(_Model(), embedder=_Slow())
+    analyzer = LangGraphAnalyzer(GraphRuntime(_Model()), _Slow())
 
     result = await analyzer.analyze(TRANSCRIPT, run_key="0ANALYSIS0001", note_id="0NOTE00000001")
 

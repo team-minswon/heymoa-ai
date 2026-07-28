@@ -18,7 +18,7 @@ import pytest
 
 from heymoa_ai.domain.entities.analysis import TranscriptSegment
 from heymoa_ai.infrastructure.analysis.embedding import OpenAIEmbedder
-from heymoa_ai.infrastructure.config import Settings
+from heymoa_ai.infrastructure.config import DatabaseSettings, Settings
 from heymoa_ai.infrastructure.db import create_engine, create_session_factory
 from heymoa_ai.infrastructure.llm import build_embeddings
 from heymoa_ai.infrastructure.store.embeddings import PgEmbeddingStore, SearchHit
@@ -73,9 +73,9 @@ def _notes(ranked: list[SearchHit]) -> list[str]:
 
 
 async def _embed_and_search(settings: Settings) -> _Ranked:
-    engine = create_engine(settings)
+    engine = create_engine(settings.database)
     try:
-        embeddings = build_embeddings(settings)  # 진짜 text-embedding-3-small
+        embeddings = build_embeddings(settings.llm)  # 진짜 text-embedding-3-small
         store = PgEmbeddingStore(create_session_factory(engine))
         embedder = OpenAIEmbedder(embeddings, store)
         for note in [*DATA["notes"], *DATA["outsideNotes"]]:
@@ -109,10 +109,10 @@ def retrieval(request: pytest.FixtureRequest) -> _Ranked:
     먼저 컨테이너를 띄우고 마이그레이션을 돌려서, 키도 docker도 없는 환경이 건너뛰는 대신
     실패합니다. 키가 있을 때만 DB를 세웁니다.
     """
-    if not Settings().openai_api_key.get_secret_value():
+    if not Settings().llm.api_key.get_secret_value():
         pytest.skip("OPENAI_API_KEY가 없다")
     schema: str = request.getfixturevalue("schema")
-    return asyncio.run(_embed_and_search(Settings(database_url=schema)))
+    return asyncio.run(_embed_and_search(Settings(database=DatabaseSettings(url=schema))))
 
 
 def test_기준선에서_맞던_질문은_계속_top_1이다(retrieval: _Ranked) -> None:

@@ -9,9 +9,10 @@ from typing import Any
 
 import httpx
 import pytest
+from pydantic import SecretStr
 
 from heymoa_ai.domain.errors import ContextUnavailableError
-from heymoa_ai.infrastructure.config import Settings
+from heymoa_ai.infrastructure.config import ServerSettings
 from heymoa_ai.infrastructure.db import psycopg_url
 from heymoa_ai.infrastructure.heymoa_server.context_client import HttpContextClient
 
@@ -111,7 +112,7 @@ def test_checkpointer가_읽을_수_있게_방언을_뗀다() -> None:
 
 def test_내부_토큰은_찍어도_안_샌다() -> None:
     """`SecretStr`이 아니면 `Settings`를 로그에 한 번 찍는 것으로 끝납니다."""
-    settings = Settings(internal_token="super-secret")  # type: ignore[arg-type]  # noqa: S106
+    settings = ServerSettings(internal_token=SecretStr("super-secret"))
 
     assert "super-secret" not in repr(settings)
     assert settings.internal_token.get_secret_value() == "super-secret"

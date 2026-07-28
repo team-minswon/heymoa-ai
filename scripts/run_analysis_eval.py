@@ -67,10 +67,10 @@ def _fetch_versions(client: Any) -> dict[str, int]:
 
 def main() -> None:
     settings = Settings()
-    if not settings.langfuse_public_key.get_secret_value():
+    if not settings.observability.langfuse_public_key.get_secret_value():
         print("Langfuse 키가 없습니다. 아무것도 안 합니다.")
         return
-    if not settings.openai_api_key.get_secret_value():
+    if not settings.llm.api_key.get_secret_value():
         print("OPENAI_API_KEY가 없습니다. 분석을 못 돌립니다.")
         return
 
@@ -78,12 +78,18 @@ def main() -> None:
     from tests.eval.cases import build_transcript
 
     from heymoa_ai.infrastructure.analysis.graph import LangGraphAnalyzer
+    from heymoa_ai.infrastructure.graph_runtime import GraphRuntime
     from heymoa_ai.infrastructure.llm import build_chat_model
     from heymoa_ai.infrastructure.tracing import build_tracing_callback_factory, flush_tracing
+    from heymoa_ai.presentation.di import build_prompt_source
 
     # build_tracing_callback_factory가 전역 Langfuse 클라이언트를 초기화합니다.
     analyzer = LangGraphAnalyzer(
-        build_chat_model(settings), build_tracing_callback_factory(settings), settings=settings
+        GraphRuntime(
+            build_chat_model(settings.llm, settings.llm.reasoning_effort),
+            prompts=build_prompt_source(settings),
+            callback_factory=build_tracing_callback_factory(settings.observability),
+        )
     )
     client = get_client()
 

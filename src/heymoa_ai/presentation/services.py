@@ -9,14 +9,15 @@ from dataclasses import dataclass
 from heymoa_ai.application.ports.queue import AnalysisQueue
 from heymoa_ai.application.use_cases.send_chat_message import SendChatMessage
 from heymoa_ai.domain.ports.chat import ApprovalRegistry
-from heymoa_ai.infrastructure.config import Settings
+from heymoa_ai.infrastructure.config import ServerSettings
 
 __all__ = ["Services"]
 
 
 @dataclass(frozen=True, slots=True)
 class Services:
-    settings: Settings
+    server: ServerSettings
+    """라우트가 설정에서 보는 것은 heymoa-server 연동값뿐입니다."""
     queue: AnalysisQueue
     approvals: ApprovalRegistry
     """**엔드포인트 둘이 같은 인스턴스를 봐야 합니다.** SSE가 `wait`하고 승인 API가

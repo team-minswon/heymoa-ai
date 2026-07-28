@@ -63,9 +63,7 @@ def _deps(handler: Any = _route) -> ChatDeps:
 
 def _model_sees() -> dict[str, Any]:
     """**모델에게 실제로 나가는 JSON**을 돌려줍니다. 우리 타입이 아니라 provider가 보는 것입니다."""
-    bound = ChatOpenAI(model="gpt-5", api_key="x").bind_tools(  # type: ignore[arg-type]
-        tools_for(_deps(), {}, PROVIDERS)
-    )
+    bound = ChatOpenAI(model="gpt-5", api_key="x").bind_tools(tools_for(_deps(), {}, PROVIDERS))
     tools: list[dict[str, Any]] = bound.kwargs["tools"]  # type: ignore[attr-defined]
     return {t["function"]["name"]: t["function"]["parameters"] for t in tools}
 

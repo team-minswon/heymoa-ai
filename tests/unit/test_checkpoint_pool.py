@@ -11,12 +11,12 @@ from typing import Any
 
 from psycopg_pool import AsyncConnectionPool
 
-from heymoa_ai.infrastructure.config import Settings
+from heymoa_ai.infrastructure.config import DatabaseSettings
 from heymoa_ai.presentation.di import build_checkpoint_pool
 
 
 def _pool() -> AsyncConnectionPool[Any]:
-    return build_checkpoint_pool(Settings(database_url="postgresql+psycopg://u:p@localhost/db"))
+    return build_checkpoint_pool(DatabaseSettings(url="postgresql+psycopg://u:p@localhost/db"))
 
 
 def _kwargs() -> dict[str, Any]:

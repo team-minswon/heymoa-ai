@@ -14,7 +14,7 @@ from pathlib import Path
 import pytest
 from sqlalchemy import create_engine, text
 
-from heymoa_ai.infrastructure.config import Settings
+from heymoa_ai.infrastructure.config import EnvSettings
 
 LAYERS = ("unit", "integration", "e2e", "eval")
 ROOT = Path(__file__).resolve().parents[1]
@@ -44,10 +44,20 @@ def _ignore_developer_dotenv(monkeypatch: pytest.MonkeyPatch) -> None:
     (계약 대조가 `../docs`를 봅니다). cwd를 옮기면 그쪽이 대신 깨집니다.
 
     진짜 환경변수는 그대로 둡니다. 그건 CI가 의도적으로 넣는 것입니다.
+
+    **영역별 설정을 하나씩 끕니다.** 각각이 `BaseSettings`라 자기 `.env`를 따로 읽습니다 —
+    `Settings`만 끄면 `settings.llm`이 여전히 개발자 `.env`를 봅니다.
     """
-    monkeypatch.setattr(
-        Settings, "model_config", Settings.model_config | {"env_file": None}, raising=False
-    )
+    for cls in _env_settings_classes():
+        monkeypatch.setattr(cls, "model_config", cls.model_config | {"env_file": None})
+
+
+def _env_settings_classes() -> Iterator[type[EnvSettings]]:
+    stack = [EnvSettings]
+    while stack:
+        cls = stack.pop()
+        yield cls
+        stack.extend(cls.__subclasses__())
 
 
 @pytest.fixture(scope="session")

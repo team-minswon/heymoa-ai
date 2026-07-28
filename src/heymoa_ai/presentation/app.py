@@ -25,7 +25,7 @@ def create_app(settings: Settings | None = None, *, build: Compose = compose) ->
     settings = settings or Settings()
     # 지금은 진입점이 `create_app` 하나뿐이라 이걸로 충분합니다. 채팅 agent 때문에
     # 이 함수를 거치지 않는 워커나 CLI가 생기면, 그쪽엔 로그 설정이 없어서 이 방식이 깨집니다.
-    logging_config.configure(settings.log_level, settings.log_dir)
+    logging_config.configure(settings.observability.log_level, settings.observability.log_dir)
 
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:

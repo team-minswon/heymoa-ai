@@ -10,13 +10,20 @@ import json
 from collections.abc import AsyncIterator, Iterator
 
 import pytest
+from pydantic import SecretStr
 from sqlalchemy import create_engine, text
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from conftest import compose_fake
 from heymoa_ai.domain.entities.analysis import TranscriptSegment
 from heymoa_ai.infrastructure.analysis.embedding import OpenAIEmbedder
-from heymoa_ai.infrastructure.config import Settings
+from heymoa_ai.infrastructure.config import (
+    DatabaseSettings,
+    LlmSettings,
+    RuntimeSettings,
+    ServerSettings,
+    Settings,
+)
 from heymoa_ai.infrastructure.db import create_engine as create_async_engine
 from heymoa_ai.infrastructure.db import create_session_factory
 from heymoa_ai.infrastructure.store.embeddings import DIMENSIONS, PgEmbeddingStore
@@ -47,7 +54,7 @@ def embeddings_db(schema: str) -> Iterator[str]:
 
 @pytest.fixture
 async def factory(embeddings_db: str) -> AsyncIterator[async_sessionmaker[AsyncSession]]:
-    engine = create_async_engine(Settings(database_url=embeddings_db))
+    engine = create_async_engine(DatabaseSettings(url=embeddings_db))
     yield create_session_factory(engine)
     await engine.dispose()
 
@@ -172,13 +179,14 @@ async def test_앱이_임베더를_그래프에_실제로_문다(embeddings_db: 
         callbacks.append(json.loads(request.content))
         return httpx.Response(204)
 
-    engine = create_async_engine(Settings(database_url=embeddings_db))
+    engine = create_async_engine(DatabaseSettings(url=embeddings_db))
     app = create_app(
         Settings(
-            database_url=embeddings_db,
-            openai_api_key="sk-test",  # type: ignore[arg-type]
-            analysis_workers=1,
-            heymoa_server_base_url="http://server",  # callbackUrl origin과 같아야 202입니다
+            database=DatabaseSettings(url=embeddings_db),
+            llm=LlmSettings(api_key=SecretStr("sk-test")),
+            runtime=RuntimeSettings(analysis_workers=1),
+            # callbackUrl origin과 같아야 202입니다
+            server=ServerSettings(base_url="http://server"),
         ),
         build=compose_fake(
             # analyzer는 안 갈아끼웁니다. 실제 LangGraphAnalyzer가 돌아야 배선이 검증됩니다.
@@ -222,7 +230,7 @@ async def test_같은_노트에_두_분석이_동시에_와도_최신이_남는�
     """
     import asyncio
 
-    engine = create_async_engine(Settings(database_url=embeddings_db))
+    engine = create_async_engine(DatabaseSettings(url=embeddings_db))
     store = PgEmbeddingStore(create_session_factory(engine))
     embedder = OpenAIEmbedder(_FakeEmbeddings(), store)
 

@@ -8,11 +8,12 @@ import pytest
 from fastapi import FastAPI
 from httpx import ASGITransport
 from langchain_core.messages import ToolMessage
+from pydantic import SecretStr
 
 from heymoa_ai.domain.errors import ContextUnavailableError
 from heymoa_ai.infrastructure.chat.events import _finished, mark_failure
 from heymoa_ai.infrastructure.chat.tools.result import ToolResult, failure, success
-from heymoa_ai.infrastructure.config import Settings
+from heymoa_ai.infrastructure.config import LlmSettings, Settings
 from heymoa_ai.infrastructure.heymoa_server.context_client import HttpContextClient
 from heymoa_ai.infrastructure.llm import build_embeddings
 from heymoa_ai.presentation.app import create_app
@@ -44,10 +45,10 @@ def test_vllm은_키_없이_임베딩_클라이언트를_만든다() -> None:
     임베딩이 아니라 **앱 기동이** 죽습니다."""
     # **키를 명시적으로 비웁니다.** 안 그러면 `.env`의 실제 키가 새어 들어와 무의미해집니다
     # (실제 vLLM 배포에는 OPENAI_API_KEY가 없습니다).
-    settings = Settings(
-        llm_provider="vllm",
-        llm_base_url="http://vllm/v1",
-        openai_api_key="",  # type: ignore[arg-type]
+    settings = LlmSettings(
+        provider="vllm",
+        base_url="http://vllm/v1",
+        api_key=SecretStr(""),
     )
 
     embeddings = build_embeddings(settings)  # 안 터지면 통과
@@ -97,7 +98,7 @@ def test_빈_결과는_실패가_아니다() -> None:
 
 # ── PR#7-a: 404가 계약의 ErrorResponse 형식이다 ──────────────────────
 def _app() -> FastAPI:
-    app = create_app(Settings(openai_api_key="sk-test"))  # type: ignore[arg-type]
+    app = create_app(Settings(llm=LlmSettings(api_key=SecretStr("sk-test"))))
     return app
 
 

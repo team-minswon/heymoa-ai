@@ -2,18 +2,18 @@
 
 from pydantic import SecretStr
 
-from heymoa_ai.infrastructure.config import Settings
+from heymoa_ai.infrastructure.config import ObservabilitySettings
 from heymoa_ai.infrastructure.tracing import build_tracing_callback_factory, flush_tracing
 
 
 def test_공개_키가_없으면_빈_목록이다() -> None:
-    settings = Settings(langfuse_public_key=SecretStr(""))
+    settings = ObservabilitySettings(langfuse_public_key=SecretStr(""))
 
     assert build_tracing_callback_factory(settings)() == []
 
 
 def test_공개_키가_있으면_핸들러가_하나_붙는다() -> None:
-    settings = Settings(
+    settings = ObservabilitySettings(
         langfuse_public_key=SecretStr("pk-lf-test"),
         langfuse_secret_key=SecretStr("sk-lf-test"),
     )
@@ -27,7 +27,7 @@ def test_턴마다_다른_핸들러를_준다() -> None:
     동시에 도는 두 턴이 같은 핸들러를 보면 지연 점수가 엉뚱한 trace에 붙고, 예외도 안 나서
     숫자만 조용히 틀립니다. 그래서 목록이 아니라 팩토리입니다.
     """
-    settings = Settings(
+    settings = ObservabilitySettings(
         langfuse_public_key=SecretStr("pk-lf-test"),
         langfuse_secret_key=SecretStr("sk-lf-test"),
     )

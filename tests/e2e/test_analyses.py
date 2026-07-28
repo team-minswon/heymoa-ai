@@ -8,12 +8,19 @@ from contextlib import asynccontextmanager
 import httpx
 import pytest
 from fastapi.testclient import TestClient
+from pydantic import SecretStr
 
 from heymoa_ai.domain.entities.analysis import AnalysisResult, Transcript, TranscriptSegment
 from heymoa_ai.domain.ports.analysis import TranscriptAnalyzer
 from heymoa_ai.infrastructure.chat.approval import InProcessApprovalRegistry
-from heymoa_ai.infrastructure.config import Settings
+from heymoa_ai.infrastructure.config import (
+    DatabaseSettings,
+    LlmSettings,
+    ServerSettings,
+    Settings,
+)
 from heymoa_ai.infrastructure.db import create_engine, create_session_factory
+from heymoa_ai.infrastructure.graph_runtime import GraphRuntime
 from heymoa_ai.infrastructure.store.analysis_result import PgResultStore
 from heymoa_ai.presentation.app import create_app
 from heymoa_ai.presentation.di import (
@@ -55,6 +62,16 @@ class StubAnalyzer:
         return RESULT
 
 
+class _UnusedModel:
+    """채팅을 안 쓰는 파일이라 배선만 채웁니다. 부르면 그것이 버그입니다."""
+
+    def bind_tools(self, tools: object, *args: object, **kwargs: object) -> "_UnusedModel":
+        raise AssertionError("이 파일은 채팅을 쓰지 않습니다")
+
+    async def ainvoke(self, value: object, /, *args: object, **kwargs: object) -> object:
+        raise AssertionError("이 파일은 채팅을 쓰지 않습니다")
+
+
 def _compose_analysis_only(
     analyzer: TranscriptAnalyzer, callback: httpx.AsyncBaseTransport
 ) -> Compose:
@@ -66,18 +83,26 @@ def _compose_analysis_only(
 
     @asynccontextmanager
     async def build(settings: Settings) -> AsyncGenerator[Services, None]:
-        engine = create_engine(settings)
+        engine = create_engine(settings.database)
         session_factory = create_session_factory(engine)
-        client = build_http_client(settings, callback)
-        server_client = build_server_client(settings)
-        queue = build_analysis_queue(settings, analyzer, client, PgResultStore(session_factory))
+        client = build_http_client(settings.server, callback)
+        server_client = build_server_client(settings.server)
+        queue = build_analysis_queue(
+            settings.server,
+            settings.runtime.analysis_workers,
+            analyzer,
+            client,
+            PgResultStore(session_factory),
+        )
         await queue.start()
         try:
             yield Services(
-                settings=settings,
+                server=settings.server,
                 queue=queue,
-                approvals=InProcessApprovalRegistry(settings.approval_timeout_seconds),
-                send_chat_message=build_send_chat_message(settings, None, server_client, None),
+                approvals=InProcessApprovalRegistry(settings.runtime.approval_timeout_seconds),
+                send_chat_message=build_send_chat_message(
+                    settings.server, GraphRuntime(_UnusedModel()), server_client
+                ),
             )
         finally:
             await queue.stop()
@@ -109,10 +134,12 @@ def client(callbacks: list[httpx.Request], analyzer: StubAnalyzer, migrated: str
 
     app = create_app(
         Settings(
-            database_url=migrated,
-            openai_api_key="sk-test",  # type: ignore[arg-type]
-            internal_token="shared-secret",  # type: ignore[arg-type]  # noqa: S106
-            heymoa_server_base_url="http://server",  # callbackUrl origin과 같아야 토큰이 실립니다
+            database=DatabaseSettings(url=migrated),
+            llm=LlmSettings(api_key=SecretStr("sk-test")),
+            # callbackUrl origin과 같아야 토큰이 실립니다
+            server=ServerSettings(
+                base_url="http://server", internal_token=SecretStr("shared-secret")
+            ),
         ),
         build=_compose_analysis_only(analyzer, httpx.MockTransport(handler)),
     )

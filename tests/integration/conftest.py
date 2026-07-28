@@ -17,6 +17,7 @@ from langchain_core.language_models import BaseChatModel
 from langchain_core.messages import AIMessage, AIMessageChunk, BaseMessage
 from langchain_core.outputs import ChatGenerationChunk
 from langgraph.checkpoint.postgres.aio import AsyncPostgresSaver
+from pydantic import SecretStr
 from sqlalchemy import create_engine, text
 
 from heymoa_ai.domain.ports.analysis import TranscriptAnalyzer
@@ -24,9 +25,16 @@ from heymoa_ai.infrastructure.analysis.embedding import OpenAIEmbedder, Transcri
 from heymoa_ai.infrastructure.analysis.graph import LangGraphAnalyzer
 from heymoa_ai.infrastructure.chat.approval import InProcessApprovalRegistry
 from heymoa_ai.infrastructure.chat.tools.types import ChatDeps
-from heymoa_ai.infrastructure.config import Settings
+from heymoa_ai.infrastructure.config import (
+    DatabaseSettings,
+    LlmSettings,
+    RuntimeSettings,
+    ServerSettings,
+    Settings,
+)
 from heymoa_ai.infrastructure.db import create_engine as create_async_engine
 from heymoa_ai.infrastructure.db import create_session_factory
+from heymoa_ai.infrastructure.graph_runtime import GraphRuntime
 from heymoa_ai.infrastructure.heymoa_server.context_client import HttpContextClient
 from heymoa_ai.infrastructure.llm import build_chat_model, build_embeddings
 from heymoa_ai.infrastructure.store.analysis_result import PgResultStore
@@ -43,6 +51,31 @@ from heymoa_ai.presentation.services import Services
 
 OUR_NOTE = "0NOTE00000001"
 OUR_TEXT = "결제 모듈 리팩터링을 다음 스프린트에 넣기로 했습니다"
+
+
+def app_settings(
+    database_url: str,
+    *,
+    server_base_url: str = "http://server",
+    approval_timeout_seconds: float = 300.0,
+) -> Settings:
+    """통합 테스트가 쓰는 설정입니다.
+
+    설정이 영역별로 나뉘어서 매번 세 겹을 쓰면 무엇을 검증하는 테스트인지가 조립에 묻힙니다.
+    `server_base_url`은 요청의 `callbackUrl` origin과 같아야 202가 나옵니다.
+
+    LLM 키는 더미입니다 — lifespan이 클라이언트를 항상 만드는데 키가 비면 기동이 죽고,
+    테스트는 그 클라이언트를 부르지 않아 네트워크를 안 탑니다.
+    """
+    return Settings(
+        database=DatabaseSettings(url=database_url),
+        server=ServerSettings(
+            base_url=server_base_url,
+            internal_token=SecretStr("internal-token"),
+        ),
+        llm=LlmSettings(api_key=SecretStr("sk-test")),
+        runtime=RuntimeSettings(approval_timeout_seconds=approval_timeout_seconds),
+    )
 
 
 def compose_fake(
@@ -66,34 +99,37 @@ def compose_fake(
 
     @asynccontextmanager
     async def build(settings: Settings) -> AsyncGenerator[Services, None]:
-        engine = create_async_engine(settings)
+        engine = create_async_engine(settings.database)
         session_factory = create_session_factory(engine)
-        client = build_http_client(settings, callback)
-        server_client = build_server_client(settings, server)
+        client = build_http_client(settings.server, callback)
+        server_client = build_server_client(settings.server, server)
 
-        vectors = embeddings if embeddings is not None else build_embeddings(settings)
+        vectors = embeddings if embeddings is not None else build_embeddings(settings.llm)
         store = PgEmbeddingStore(session_factory)
-        model = chat_model or build_chat_model(settings)
+        model = chat_model or build_chat_model(settings.llm)
         graph = analyzer or LangGraphAnalyzer(
-            model, None, embedder or OpenAIEmbedder(vectors, store), settings
+            GraphRuntime(model), embedder or OpenAIEmbedder(vectors, store)
         )
-        queue = build_analysis_queue(settings, graph, client, PgResultStore(session_factory))
+        queue = build_analysis_queue(
+            settings.server,
+            settings.runtime.analysis_workers,
+            graph,
+            client,
+            PgResultStore(session_factory),
+        )
         await queue.start()
 
-        pool = build_checkpoint_pool(settings)
+        pool = build_checkpoint_pool(settings.database)
         await pool.open(wait=False)
         saver = AsyncPostgresSaver(pool)
-        approvals = InProcessApprovalRegistry(settings.approval_timeout_seconds)
+        approvals = InProcessApprovalRegistry(settings.runtime.approval_timeout_seconds)
         send_chat_message = build_send_chat_message(
-            settings,
-            model,
+            settings.server,
+            GraphRuntime(model),
             server_client,
             saver,
-            None,
             ChatDeps(
-                context_client=HttpContextClient(
-                    server_client, token=settings.internal_token.get_secret_value()
-                ),
+                context_client=HttpContextClient(server_client, token=settings.server.token),
                 embeddings=vectors,
                 store=store,
                 external_transport=external,
@@ -103,7 +139,7 @@ def compose_fake(
         await saver.setup()
         try:
             yield Services(
-                settings=settings,
+                server=settings.server,
                 queue=queue,
                 approvals=approvals,
                 send_chat_message=send_chat_message,

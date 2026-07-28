@@ -13,6 +13,7 @@ import pytest
 
 from heymoa_ai.domain.entities.analysis import Transcript, TranscriptSegment
 from heymoa_ai.infrastructure.analysis.graph import LangGraphAnalyzer
+from heymoa_ai.infrastructure.graph_runtime import GraphRuntime
 
 METRIC_LOGGER = "heymoa_ai.infrastructure.metrics"
 
@@ -54,7 +55,9 @@ async def test_첫_섹션_완료가_전체_완료보다_먼저_기록된다(
 ) -> None:
     caplog.set_level(logging.INFO, logger=METRIC_LOGGER)
 
-    await LangGraphAnalyzer(_StaggeredModel()).analyze(TRANSCRIPT, run_key="01JANALYSIS01")
+    await LangGraphAnalyzer(GraphRuntime(_StaggeredModel())).analyze(
+        TRANSCRIPT, run_key="01JANALYSIS01"
+    )
 
     line = _metric_line(caplog)
     assert "feature=analysis" in line
@@ -71,7 +74,9 @@ async def test_분석이_실패해도_지표가_남는다(caplog: pytest.LogCapt
             raise RuntimeError("provider가 끊겼습니다")
 
     with pytest.raises(Exception, match="provider가 끊겼습니다"):
-        await LangGraphAnalyzer(_Broken()).analyze(TRANSCRIPT, run_key="01JANALYSIS02")
+        await LangGraphAnalyzer(GraphRuntime(_Broken())).analyze(
+            TRANSCRIPT, run_key="01JANALYSIS02"
+        )
 
     line = _metric_line(caplog)
     assert "outcome=error" in line
