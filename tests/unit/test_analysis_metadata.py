@@ -1,7 +1,7 @@
 """Langfuse에서 trace를 찾으려면 실행에 도메인 키와 이름 규칙이 실려야 합니다."""
 
 from collections.abc import AsyncIterator
-from typing import Any
+from typing import Any, cast
 
 from langchain_core.callbacks import BaseCallbackHandler
 from langchain_core.language_models.fake_chat_models import GenericFakeChatModel
@@ -49,7 +49,8 @@ class StubModel:
 async def test_실행에_feature와_run_key가_실린다() -> None:
     analyzer = LangGraphAnalyzer(GraphRuntime(StubModel()))
     spy = SpyGraph()
-    analyzer._graph = spy  # noqa: SLF001 — 넘어가는 config를 보는 게 이 테스트의 전부입니다
+    # 스파이는 `astream`만 구현합니다. 컴파일된 그래프 자리에 끼우는 테스트 전용 주입입니다.
+    analyzer._graph = cast(Any, spy)  # noqa: SLF001 — 넘어가는 config를 보는 게 이 테스트의 전부입니다
 
     await analyzer.analyze(TRANSCRIPT, run_key="01JABCDEFGHIJ")
 

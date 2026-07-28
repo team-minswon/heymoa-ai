@@ -8,10 +8,10 @@ import logging
 import re
 from collections.abc import Iterator
 from dataclasses import replace
-from typing import Any
+from typing import Any, overload
 
 import openai
-from langchain_core.messages import AIMessageChunk, ToolMessage
+from langchain_core.messages import AIMessageChunk, BaseMessage, ToolMessage
 from langgraph.errors import GraphRecursionError
 
 from heymoa_ai.application.errors import CONTEXT_UNAVAILABLE, INTERNAL, LLM_PROVIDER_ERROR
@@ -81,7 +81,15 @@ def tool_events(update: Any, seen: set[str], tools_node: str) -> Iterator[ChatTu
                 yield _finished(message)
 
 
-def clamped(message: Any) -> Any:
+@overload
+def clamped(message: ToolMessage) -> ToolMessage: ...
+
+
+@overload
+def clamped(message: BaseMessage) -> BaseMessage: ...
+
+
+def clamped(message: BaseMessage) -> BaseMessage:
     """도구 결과를 그 도구의 상한까지 줄입니다.
 
     **한 곳에서 합니다.** 예전에는 `notes_read`만 자기 안에서 8000자로 잘랐고 나머지는
@@ -106,7 +114,15 @@ def clamped(message: Any) -> Any:
     )
 
 
-def mark_failure(message: Any) -> Any:
+@overload
+def mark_failure(message: ToolMessage) -> ToolMessage: ...
+
+
+@overload
+def mark_failure(message: BaseMessage) -> BaseMessage: ...
+
+
+def mark_failure(message: BaseMessage) -> BaseMessage:
     """도구가 알린 실패를 `ToolMessage.status`로 옮깁니다.
 
     **`ToolNode`는 예외를 잡았을 때만 status를 error로 둡니다.** 우리 도구는 실패를

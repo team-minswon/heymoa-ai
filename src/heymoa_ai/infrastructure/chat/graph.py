@@ -21,20 +21,24 @@ ponytail: 도구 결과를 안 자릅니다. 대화가 길어지면 프롬프트
 
 import logging
 from collections.abc import AsyncIterator
-from typing import Annotated, Any, TypedDict, cast
+from typing import Annotated, Any, TypedDict
 from uuid import uuid4
 
 from langchain_core.messages import (
     AnyMessage,
+    BaseMessage,
     HumanMessage,
     SystemMessage,
     ToolMessage,
 )
+from langchain_core.messages.tool import ToolCall
 from langchain_core.prompts import ChatPromptTemplate, MessagesPlaceholder
-from langchain_core.runnables import Runnable
+from langchain_core.runnables import Runnable, RunnableConfig
+from langchain_core.tools import BaseTool
 from langgraph.checkpoint.base import BaseCheckpointSaver
 from langgraph.graph import END, START, StateGraph
 from langgraph.graph.message import add_messages
+from langgraph.graph.state import CompiledStateGraph
 from langgraph.prebuilt import ToolNode
 from langgraph.runtime import Runtime
 from langgraph.types import Command
@@ -53,7 +57,7 @@ from heymoa_ai.domain.entities.chat import (
 )
 from heymoa_ai.domain.ports.chat import ApprovalRegistry
 from heymoa_ai.infrastructure.chat.approval import InProcessApprovalRegistry
-from heymoa_ai.infrastructure.chat.approval_gate import approve, needs_approval
+from heymoa_ai.infrastructure.chat.approval_gate import ApprovalRequest, approve, needs_approval
 from heymoa_ai.infrastructure.chat.events import clamped, failed, mark_failure, text_of, tool_events
 from heymoa_ai.infrastructure.chat.profiles import PROFILES, select_profile
 from heymoa_ai.infrastructure.chat.runtime import ChatContext
@@ -64,7 +68,7 @@ from heymoa_ai.infrastructure.heymoa_server.context_client import HttpContextCli
 from heymoa_ai.infrastructure.llm import CachedPrompt
 from heymoa_ai.infrastructure.metrics import TurnMetrics
 
-__all__ = ["ChatContext", "ChatState", "LangGraphChatAgent"]
+__all__ = ["ChatContext", "ChatInput", "ChatState", "LangGraphChatAgent"]
 
 logger = logging.getLogger(__name__)
 
@@ -90,11 +94,26 @@ RECURSION_LIMIT = 12
 """
 
 
+class ChatInput(TypedDict):
+    """그래프를 부를 때 넣는 것입니다.
+
+    `profile_key`가 없는 것이 핵심입니다 — **`select-profile` 노드가 정합니다.**
+    밖에서 넣을 수 있게 두면 판정이 두 벌이 됩니다.
+    """
+
+    messages: list[AnyMessage]
+
+
 class ChatState(TypedDict):
     """**checkpoint에 남는 전부입니다.** 여기 넣는 것은 DB에 쓴다는 뜻입니다."""
 
     messages: Annotated[list[AnyMessage], add_messages]
     profile_key: str
+
+
+type _Graph = CompiledStateGraph[ChatState, ChatContext, ChatInput, ChatState]
+type _Payload = ChatInput | Command[str]
+"""첫 실행은 메시지를, 승인 재개는 `Command`를 넣습니다."""
 
 
 class LangGraphChatAgent:
@@ -160,7 +179,7 @@ class LangGraphChatAgent:
         # 같은 순수 함수를 trace 태그용으로 한 번 더 부릅니다. **판정의 주인은
         # `select-profile` 노드**이고 여기는 Langfuse에서 거를 이름만 씁니다.
         profile = select_profile(turn.chat_kind, turn.scope)
-        config = {
+        config: RunnableConfig = {
             "configurable": {"thread_id": turn.chat_id},
             "recursion_limit": RECURSION_LIMIT,
             "run_name": RUN_NAME,
@@ -176,7 +195,7 @@ class LangGraphChatAgent:
         seen: set[str] = set()
         context = ChatContext(turn=turn, excludes_current_note=profile.excludes_current_note)
         # `profile_key`를 안 넣습니다. `select-profile` 노드가 정합니다.
-        payload: Any = {"messages": [HumanMessage(turn.message)]}
+        payload: _Payload = {"messages": [HumanMessage(turn.message)]}
         try:
             # **승인 때문에 루프입니다.** 쓰기 도구가 `interrupt()`를 부르면 astream이 조용히
             # 끝나므로, 승인을 받아 `Command(resume=…)`로 다시 돌립니다.
@@ -200,8 +219,8 @@ class LangGraphChatAgent:
 
     async def _stream_once(
         self,
-        payload: Any,
-        config: dict[str, Any],
+        payload: _Payload,
+        config: RunnableConfig,
         context: ChatContext,
         parts: list[str],
         seen: set[str],
@@ -227,7 +246,7 @@ class LangGraphChatAgent:
             for event in tool_events(item, seen, TOOLS_NODE):
                 yield event
 
-    async def _pending_approval(self, config: dict[str, Any]) -> dict[str, Any] | None:
+    async def _pending_approval(self, config: RunnableConfig) -> ApprovalRequest | None:
         """승인 대기가 있으면 그 payload를, 없으면 `None`을 돌려줍니다.
 
         `interrupt`는 `messages` 모드에 안 나옵니다 — 상태에서 꺼냅니다.
@@ -236,29 +255,28 @@ class LangGraphChatAgent:
         if not self._can_interrupt:
             return None
         pending = (await self._graph.aget_state(config)).interrupts
-        return dict(pending[0].value) if pending else None
+        return ApprovalRequest.of(dict(pending[0].value)) if pending else None
 
     async def _await_decision(
-        self, chat_id: str, request: dict[str, Any]
+        self, chat_id: str, request: ApprovalRequest
     ) -> AsyncIterator[ChatTurnEvent]:
         """승인 카드를 흘리고 결정을 기다립니다.
 
         **알리기 전에 자리를 잡습니다.** 순서가 반대면 먼저 온 승인이 404를 받고,
         스트림은 그걸 모른 채 타임아웃을 다 기다린 뒤 거절로 끝냅니다.
         """
-        approval_id = str(request["approvalId"])
-        self._approvals.register(chat_id, approval_id)
+        self._approvals.register(chat_id, request.approvalId)
         yield ApprovalRequested(
-            approval_id=approval_id,
-            tool_call_id=str(request["toolCallId"]),
-            tool=str(request["tool"]),
-            summary=request.get("summary"),
+            approval_id=request.approvalId,
+            tool_call_id=request.toolCallId,
+            tool=request.tool,
+            summary=request.summary,
         )
-        decision = await self._approvals.wait(chat_id, approval_id)
-        yield ApprovalResolved(approval_id=approval_id, decision=decision)
+        decision = await self._approvals.wait(chat_id, request.approvalId)
+        yield ApprovalResolved(approval_id=request.approvalId, decision=decision)
 
-    def _build(self, checkpointer: BaseCheckpointSaver[Any] | None) -> Any:
-        graph = StateGraph(ChatState, context_schema=ChatContext)
+    def _build(self, checkpointer: BaseCheckpointSaver[Any] | None) -> _Graph:
+        graph = StateGraph(ChatState, context_schema=ChatContext, input_schema=ChatInput)
         graph.add_node(ROUTE_NODE, _route_profile)
         graph.add_node("agent", self._agent)
         graph.add_node(TOOLS_NODE, self._tools)
@@ -268,7 +286,7 @@ class LangGraphChatAgent:
         graph.add_edge(TOOLS_NODE, "agent")
         return graph.compile(checkpointer=checkpointer)
 
-    def _allowed(self, state: ChatState, turn: ChatTurn) -> list[Any]:
+    def _allowed(self, state: ChatState, turn: ChatTurn) -> list[BaseTool]:
         """**바인딩과 실행이 같은 집합을 봐야 합니다.**
 
         `ToolNode`에 도구를 통째로 달아두면 모델이 바인딩 안 된 이름을 불러도 실행됩니다.
@@ -293,11 +311,11 @@ class LangGraphChatAgent:
         `bind_tools`에 걸면 모델이 도구 이름을 지어내 부르는 경로로 그대로 우회됩니다.
         """
         last = state["messages"][-1]
-        calls = list(getattr(last, "tool_calls", []) or [])
+        calls: list[ToolCall] = list(getattr(last, "tool_calls", None) or [])
         rejected = [c for c in calls if needs_approval(c) and not approve(c)]
         allowed_calls = [c for c in calls if c["id"] not in {r["id"] for r in rejected}]
 
-        messages: list[Any] = [
+        messages: list[BaseMessage] = [
             ToolMessage(
                 content="입력자가 이 작업을 거절했습니다. 실행하지 않았습니다.",
                 tool_call_id=str(call["id"]),
@@ -328,7 +346,7 @@ class LangGraphChatAgent:
         # 같은 집합을 `_tools`가 실행에서도 씁니다 — 둘이 갈라지면 게이트가 뚫립니다.
         if bound := self._allowed(state, turn):
             model = self._model.bind_tools(bound)
-        if resolved.langfuse_prompt is not None:
+        if resolved.langfuse_prompt is not None and isinstance(model, Runnable):
             # 링크는 template의 on_chain_start에서만 등록됩니다 (LLM config metadata는 strip만 됨).
             # `from_template`이 아니라 `from_messages`+메시지 인스턴스를 쓰는 이유:
             #   `from_template`은 과거 링크를 깨뜨린 이슈(langfuse#5374)가 있고,
@@ -337,9 +355,7 @@ class LangGraphChatAgent:
                 [SystemMessage(system), MessagesPlaceholder("messages")]
             )
             template.metadata = {"langfuse_prompt": resolved.langfuse_prompt}
-            # 링크 경로의 model은 항상 실제 Runnable(ChatOpenAI)입니다. Protocol을 좁힙니다.
-            chain = template | cast(Runnable[Any, Any], model)
-            reply = await chain.ainvoke({"messages": state["messages"]})
+            reply = await (template | model).ainvoke({"messages": state["messages"]})
         else:
             reply = await model.ainvoke([SystemMessage(system), *state["messages"]])
         return {"messages": [reply]}

@@ -53,4 +53,6 @@ def hide_default_422(app: FastAPI) -> None:
         app.openapi_schema = schema
         return schema
 
+    # FastAPI가 스키마를 바꾸는 자리로 인스턴스 메서드 교체만 제공합니다. 서브클래싱은
+    # `create_app`이 내는 타입을 바꾸고, 미들웨어로는 이미 만들어진 스키마를 못 고칩니다.
     app.openapi = openapi  # type: ignore[method-assign]

@@ -1,14 +1,15 @@
 import asyncio
 import logging
-from typing import Any, TypedDict, cast
+from typing import TypedDict, cast
 
 import httpx
 import openai
 from langchain_core.messages import HumanMessage
 from langchain_core.prompts import ChatPromptTemplate
-from langchain_core.runnables import Runnable
+from langchain_core.runnables import Runnable, RunnableConfig
 from langgraph.errors import NodeTimeoutError
 from langgraph.graph import END, START, StateGraph
+from langgraph.graph.state import CompiledStateGraph, StateNode
 from langgraph.types import RetryPolicy
 
 from heymoa_ai.domain.entities.analysis import AnalysisResult, Transcript, TranscriptSegment
@@ -119,6 +120,15 @@ class _Output(TypedDict, total=False):
     embedding_error: str
 
 
+type _Graph = CompiledStateGraph[_State, None, _State, _Output]
+type _Node = StateNode[_State, None]
+"""LangGraph가 노드로 받아주는 모양입니다.
+
+`Callable[[_State], ...]`로 직접 쓰면 `add_node`가 안 받습니다 — 그쪽 Protocol이
+인자 이름까지(`state`) 요구해서 위치 인자 Callable과 안 맞습니다.
+"""
+
+
 class LangGraphAnalyzer:
     def __init__(
         self,
@@ -136,7 +146,7 @@ class LangGraphAnalyzer:
         """`run_key`는 로그와 trace를 잇는 열쇠입니다. 없으면 trace가 익명 실행 더미가 됩니다."""
         # 이 실행 전용 콜백입니다. 끝난 뒤 여기서 trace id를 되받습니다.
         callbacks = self._runtime.callback_factory()
-        config = {
+        config: RunnableConfig = {
             "run_name": RUN_NAME,
             "metadata": {"feature": FEATURE, "run_key": run_key, "langfuse_tags": [FEATURE]},
             "callbacks": callbacks,
@@ -169,9 +179,9 @@ class LangGraphAnalyzer:
         self,
         transcript: Transcript,
         note_id: str,
-        config: dict[str, Any],
+        config: RunnableConfig,
         metrics: TurnMetrics,
-    ) -> dict[str, Any]:
+    ) -> _Output:
         """`ainvoke` 대신 `astream(updates)`로 받습니다.
 
         **섹션 셋이 병렬이라 첫 섹션은 훨씬 먼저 끝납니다.** `ainvoke`는 셋이 다 끝나야
@@ -183,8 +193,8 @@ class LangGraphAnalyzer:
 
         모아서 돌려주는 값은 `ainvoke`가 주던 것과 같습니다 — 각 노드의 출력을 합칩니다.
         """
-        merged: dict[str, Any] = {}
-        payload = {
+        merged: _Output = {}
+        payload: _State = {
             "transcript": transcript.to_markdown(),
             "segments": transcript.segments,
             "note_id": note_id,
@@ -195,13 +205,13 @@ class LangGraphAnalyzer:
             for node, produced in update.items():
                 if not isinstance(produced, dict):
                     continue
-                merged.update(produced)
+                merged.update(cast(_Output, produced))
                 if node != EMBED_NODE:
                     metrics.mark_output()
                     metrics.count_event()
         return merged
 
-    def _build(self) -> Any:
+    def _build(self) -> _Graph:
         graph = StateGraph(_State, output_schema=_Output)
         depended_on = {key for section in SECTIONS for key in section.depends_on}
         for section in SECTIONS:
@@ -249,7 +259,7 @@ class LangGraphAnalyzer:
             return {"embedding_error": f"{type(exc).__name__}: {exc}"}
         return {}
 
-    def _make_node(self, section: Section) -> Any:
+    def _make_node(self, section: Section) -> _Node:
         async def node(state: _State) -> dict[str, str]:
             # 의존이 있으면 그 결과를 전사 뒤에 붙입니다. **지시가 그것을 전제합니다** —
             # `insights`의 "액션아이템과 겹치지 마라"는 액션아이템을 못 보면 못 지킵니다.
@@ -259,14 +269,13 @@ class LangGraphAnalyzer:
             )
             resolved = await self._runtime.resolve(section.prompt_name, section.instruction)
             prompt = CachedPrompt(prefix=prefix, instruction=resolved.text).render()
-            if resolved.langfuse_prompt is not None:
+            if resolved.langfuse_prompt is not None and isinstance(self._model, Runnable):
                 # 링크는 template의 on_chain_start에서만 등록됩니다 (LLM config metadata는 strip만 됨).
                 # `from_template`이 아니라 메시지 인스턴스를 쓰는 이유: content의 `{}`(전사 중괄호)를
                 # 변수로 오해하지 않고, `from_template`의 과거 링크 파손(langfuse#5374)을 피합니다.
                 template = ChatPromptTemplate.from_messages([HumanMessage(content=prompt)])
                 template.metadata = {"langfuse_prompt": resolved.langfuse_prompt}
-                # 링크 경로의 model은 항상 실제 Runnable(ChatOpenAI)입니다. Protocol을 좁힙니다.
-                message = await (template | cast(Runnable[Any, Any], self._model)).ainvoke({})
+                message = await (template | self._model).ainvoke({})
             else:
                 message = await self._model.ainvoke(prompt)
             return {section.key: str(message.content).strip()}

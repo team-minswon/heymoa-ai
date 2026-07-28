@@ -10,54 +10,21 @@
 from typing import TypeVar
 
 import httpx
-from pydantic import BaseModel, Field
+from pydantic import BaseModel
 
 from heymoa_ai.domain.errors import ContextUnavailableError
+from heymoa_ai.infrastructure.heymoa_server.schemas import (
+    NoteContext,
+    WorkspaceNote,
+    WorkspaceNotes,
+)
 
-__all__ = ["HttpContextClient", "NoteContext", "NoteSummary", "WorkspaceNote"]
+__all__ = ["HttpContextClient"]
+"""wire 모델은 `schemas`에 있습니다. 여기는 클라이언트만 냅니다."""
 
 HEADER = "X-Internal-Token"
 
 T = TypeVar("T", bound=BaseModel)
-
-
-class TranscriptLine(BaseModel):
-    """조회 응답의 전사 한 줄입니다.
-
-    **`endMs`도 `speaker`도 없습니다.** 분석 payload(`TranscriptSegment`)와 다릅니다 —
-    그쪽은 회의가 끝난 뒤의 확정 전사고 이쪽은 진행 중일 수 있는 조회 응답입니다.
-    """
-
-    text: str
-    startMs: int = 0  # noqa: N815 — 계약이 camelCase입니다
-
-
-class NoteSummary(BaseModel):
-    """분석 결과 셋입니다. 회의가 진행 중이면 통째로 `null`로 옵니다."""
-
-    overview: str = ""
-    actionItems: str = ""  # noqa: N815
-    insights: str = ""
-
-
-class NoteContext(BaseModel):
-    noteId: str  # noqa: N815
-    title: str = ""
-    meetingStatus: str = ""  # noqa: N815 — IN_PROGRESS | PAUSED | ENDED
-    transcript: list[TranscriptLine] = Field(default_factory=list)
-    analysis: NoteSummary | None = None
-
-
-class WorkspaceNote(BaseModel):
-    noteId: str  # noqa: N815
-    title: str = ""
-    meetingStatus: str = ""  # noqa: N815
-    createdAt: str = ""  # noqa: N815
-    hasAnalysis: bool = False  # noqa: N815
-
-
-class _Notes(BaseModel):
-    notes: list[WorkspaceNote] = Field(default_factory=list)
 
 
 class HttpContextClient:
@@ -71,7 +38,9 @@ class HttpContextClient:
         return await self._get(f"/internal/v1/notes/{note_id}/context", NoteContext)
 
     async def workspace_notes(self, workspace_id: str) -> list[WorkspaceNote]:
-        return (await self._get(f"/internal/v1/workspaces/{workspace_id}/notes", _Notes)).notes
+        return (
+            await self._get(f"/internal/v1/workspaces/{workspace_id}/notes", WorkspaceNotes)
+        ).notes
 
     async def _get(self, path: str, model: type[T]) -> T:
         """**모델 검증도 이 경계 안에 있어야 합니다.**

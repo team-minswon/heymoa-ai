@@ -7,12 +7,25 @@
 from collections.abc import Callable
 from typing import Any
 
+import httpx
 from langchain.tools import ToolRuntime
 
 from heymoa_ai.infrastructure.chat.runtime import ChatContext
 from heymoa_ai.infrastructure.chat.tools.types import ChatDeps
 
-__all__ = ["EXPIRED", "MALFORMED", "FailureError", "as_dict", "bearer", "request", "rows"]
+type Json = dict[str, "Json"] | list["Json"] | str | int | float | bool | None
+"""JSON 본문입니다. provider마다 모양이 달라서 이 이상 좁힐 수 없습니다."""
+
+__all__ = [
+    "EXPIRED",
+    "MALFORMED",
+    "FailureError",
+    "Json",
+    "as_dict",
+    "bearer",
+    "request",
+    "rows",
+]
 
 MALFORMED = "외부 도구가 예상과 다른 응답을 줬습니다."
 """**모양이 틀린 성공 응답을 빈 결과로 만들지 않습니다.**
@@ -49,8 +62,8 @@ async def request(
     headers: dict[str, str],
     json: dict[str, object] | None = None,
     params: dict[str, str] | None = None,
-    describe: Callable[[int, Any], str] | None = None,
-) -> Any:
+    describe: Callable[[int, Json], str] | None = None,
+) -> Json:
     """HTTP 한 번. 성공 본문만 돌려주고 실패는 `FailureError`로 올립니다.
 
     `describe`는 **provider가 자기 오류 본문을 사람 말로 옮기는 자리**입니다. 없으면
@@ -68,18 +81,22 @@ async def request(
         # 빈 객체·목록으로 치환해서, 프록시가 200과 함께 HTML을 준 상황이
         # "팀이 없습니다"·"저장소가 없습니다"로 보입니다. 외부 장애가 정상 응답으로
         # 둔갑하는 것이 Linear의 거짓 빈 결과와 같은 종류입니다.
-        return response.json()
+        # `httpx`가 `Any`를 주므로 여기서 우리 타입으로 좁힙니다. 실제 모양은
+        # provider가 정하고, 꺼내 쓰는 쪽(`as_dict`·`rows`)이 다시 확인합니다.
+        parsed: Json = response.json()
+        return parsed
     except FailureError:
         raise
     except Exception as exc:
         raise FailureError(f"외부 도구 호출에 실패했습니다: {type(exc).__name__}") from exc
 
 
-def _lenient(response: Any) -> Any:
+def _lenient(response: httpx.Response) -> Json:
     """오류 응답만 관대하게 읽습니다. 여기서는 본문이 HTML이어도 `describe`가
     빈 문자열을 내고 상태 코드 문구로 떨어지면 됩니다."""
     try:
-        return response.json()
+        parsed: Json = response.json()
+        return parsed
     except Exception:
         return None
 
