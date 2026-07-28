@@ -479,6 +479,64 @@ def test_create_issue_승인_카드가_우선순위_sentinel은_안_보여준다
     assert "우선순위" not in approval_gate.summarize(call)
 
 
+def test_카드가_문자열이_아닌_제목도_보여준다() -> None:
+    """`summarize`는 **JSON schema 검증 전에** 돕니다. 모델이 `title`을 객체로 보내면
+    문자열을 가정한 코드가 `TypeError`를 내고, 이 함수는 도구 경계 밖이라 승인 카드
+    대신 턴이 `INTERNAL`로 죽었습니다."""
+    call = ToolCall(name="linear_create_issue", id="c1", args={"title": {"text": "제목"}})
+
+    summary = approval_gate.summarize(call)
+
+    assert "제목" in summary, f"제목을 통째로 잃었습니다: {summary}"
+
+
+@pytest.mark.parametrize("priority", ["2", 2.0])
+def test_카드가_타입이_다른_우선순위도_보여준다(priority: object) -> None:
+    """Pydantic이 `"2"`·`2.0`을 `2`로 바꿔서 Linear에는 우선순위 2가 나갑니다.
+    카드가 파이썬 타입으로 판정하면(`isinstance(value, int)`) 그 변경을 안 보여준 채
+    사용자가 승인하게 됩니다 — 카드와 실제로 나가는 요청이 어긋나면 안 됩니다."""
+    call = ToolCall(
+        name="linear_create_issue", id="c1", args={"title": "제목", "priority": priority}
+    )
+
+    assert "우선순위" in approval_gate.summarize(call)
+
+
+HOSTILE_ARGS: tuple[object, ...] = (
+    None,
+    [],
+    "문자열",
+    {"title": {"text": "제목"}},
+    {"title": ["가", "나"]},
+    {"title": 12345},
+    {"title": "제목", "priority": "2"},
+    {"title": "제목", "priority": 2.0},
+    {"priority": {"값": 1}},
+    {"label_ids": {}},
+    {"state_id": []},
+    {"due_date": 20260803},
+    {"title": "가" * 500},
+    {"title": "여러\n줄\n제목"},
+)
+"""모델이 실제로 낼 수 있는 인자 모양들입니다. 검증이 아직 안 돌아서 무엇이든 옵니다."""
+
+
+@pytest.mark.parametrize("name", ["linear_create_issue", "linear_update_issue", "github_x"])
+@pytest.mark.parametrize("args", HOSTILE_ARGS)
+def test_카드_요약은_어떤_인자에도_한_줄_문자열이다(name: str, args: object) -> None:
+    """**성질로 겁니다.** 타입 하나씩 막으면 다음 회차에 다음 타입이 나옵니다
+    (`title`이 3회차, `priority`가 5회차였습니다). 예외가 새면 승인 카드 대신 턴이
+    죽으므로, 여기서 error로 끝나는 것 자체가 그 사고입니다.
+    """
+    call = ToolCall(name=name, id="c1", args=args)  # type: ignore[typeddict-item]
+
+    summary = approval_gate.summarize(call)
+
+    assert isinstance(summary, str) and "\n" not in summary and len(summary) < 200, (
+        f"카드 한 줄이 아닙니다: {summary!r}"
+    )
+
+
 async def test_langfuse_prompt가_없으면_template를_끼우지_않는다() -> None:
     """비-Runnable fake·fallback 경로가 그대로 돌아야 합니다 — 링크가 없으면 direct ainvoke."""
     probe = _Probe()

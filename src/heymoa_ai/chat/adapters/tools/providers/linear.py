@@ -7,19 +7,23 @@
 고칠 때는 `search_issues` → `update_issue`입니다. 모델이 id를 지어내지 않게
 각 단계가 다음 단계의 인자를 줍니다.
 
-**코드 321줄로 250줄 선을 넘었지만 아직 안 쪼갭니다.** 그중 70줄이 GraphQL 문서라
-로직은 선 안이고, 뗄 수 있는 건 그 70줄뿐인데 쿼리와 렌더 함수는 항상 같이 바뀝니다
-(라벨 잘림을 알리려고 `pageInfo`를 쿼리에 더하니 `_label_text`도 같이 바뀌었습니다).
+**코드 355줄로 250줄 선을 넘었지만 아직 안 쪼갭니다.** 그중 70줄이 GraphQL 문서라
+로직은 285줄이고, 쿼리와 렌더 함수는 항상 같이 바뀝니다 (라벨 잘림을 알리려고
+`pageInfo`를 쿼리에 더하니 `_label_text`도 같이 바뀌었습니다).
 `_linear_tool`과 `_child`·`_nodes`·`_has_more`도 seam이 아닙니다 — GraphQL relay 모양
 (`nodes`·`pageInfo`)에 붙어 있어서 provider 공용으로 올릴 것이 아니고, 도구 선언과
 같은 파일에 있어야 "`@tool`을 직접 쓰지 말라"가 읽힙니다.
-도구가 하나 더 늘거나 여기서 20줄이 더 붙으면 그때 쪼갭니다.
+
+**`ISSUE_FIELDS`와 `create_variables`·`update_variables`는 밖에서도 읽습니다**
+(승인 카드). 그래도 여기 둡니다 — 무엇을 보낼지 정하는 판정이라 mutation 바로 옆에
+있어야 하고, `providers/`는 "연동 하나가 파일 하나"라서 Linear만 두 파일이 되면
+그 규약이 깨집니다. 도구가 하나 더 늘면 그때 `providers/linear/` 폴더로 쪼갭니다.
 """
 
 import functools
 import logging
 import re
-from collections.abc import Awaitable, Callable
+from collections.abc import Awaitable, Callable, Mapping
 from typing import Any
 
 from langchain.tools import ToolRuntime, tool
@@ -38,7 +42,7 @@ from heymoa_ai.chat.adapters.tools.result import failure, success
 from heymoa_ai.chat.adapters.tools.spec import ToolReturn, ToolSpec
 from heymoa_ai.chat.adapters.tools.types import ChatDeps
 
-__all__ = ["SPECS"]
+__all__ = ["ISSUE_FIELDS", "SPECS", "create_variables", "update_variables"]
 
 logger = logging.getLogger(__name__)
 
@@ -133,6 +137,25 @@ PRIORITIES = "0 없음, 1 긴급, 2 높음, 3 보통, 4 낮음"
 UNCHANGED = -1
 """수정에서 "그대로 둠", 생성에서 "지정하지 않음"입니다. `0`은 **우선순위 없음으로
 지우라는 값**이라 이 자리를 못 씁니다."""
+
+NO_PRIORITY: tuple[object, ...] = (None, 0, UNCHANGED)
+"""생성에서 "우선순위를 지정하지 않음"인 값들입니다. Linear에서 `0`도 "없음"이라
+`UNCHANGED`와 같이 안 보내는 것과 같습니다."""
+
+ISSUE_FIELDS: tuple[tuple[str, str, str], ...] = (
+    ("assignee_id", "assigneeId", "담당자"),
+    ("priority", "priority", "우선순위"),
+    ("label_ids", "labelIds", "라벨"),
+    ("state_id", "stateId", "상태"),
+    ("due_date", "dueDate", "마감일"),
+    ("project_id", "projectId", "프로젝트"),
+)
+"""생성·수정이 함께 받는 여섯 필드입니다: 인자 이름, GraphQL 변수 이름, 승인 카드에 쓸 한글 이름.
+
+**이 표와 아래 두 함수가 "어떤 필드를 건드리는가"의 유일한 출처입니다.** 승인 카드
+(`approval_gate.summarize`)가 같은 판정을 따로 구현했다가, 카드에 안 뜬 우선순위가
+실제로는 나가는 결함이 리뷰에서 나왔습니다. 카드도 이 함수들에게 물어봅니다.
+"""
 
 LABELS_TRUNCATED = (
     " · [경고] 라벨이 더 있는데 목록이 여기서 잘렸습니다."
@@ -300,6 +323,54 @@ def _priority_error(priority: int) -> str | None:
     return (
         f"priority 값이 올바르지 않습니다: {priority}. {PRIORITIES} 중 하나로 다시 시도해 주세요."
     )
+
+
+def create_variables(args: Mapping[str, Any]) -> dict[str, Any]:
+    """생성이 보낼 여섯 필드입니다. 지정 안 한 것은 키를 빼지 않고 `null`로 둡니다.
+
+    **안 준 값을 빈 문자열로 보내면 안 됩니다.** Linear가 없는 대상으로 읽고 거절합니다.
+    수정과 정반대인 이유는 새 이슈에는 `null`이 지울 기존 값이 없기 때문입니다.
+
+    **모델이 보낸 검증 전 값에도 안전해야 합니다** — 승인 카드가 Pydantic 변환 **전에**
+    이 함수를 부릅니다. 타입 검사(`isinstance`)나 크기 비교(`> 0`)를 쓰지 마세요.
+    """
+    variables: dict[str, Any] = {}
+    for arg, variable, _ in ISSUE_FIELDS:
+        value = args.get(arg)
+        if arg == "priority" and value in NO_PRIORITY:
+            value = None
+        variables[variable] = value or None
+    return variables
+
+
+def update_variables(args: Mapping[str, Any]) -> dict[str, Any]:
+    """수정이 보낼 GraphQL 변수입니다 (`id` 제외). **그대로 두는 필드는 키째로 뺍니다.**
+
+    GraphQL은 변수에 값이 없으면 입력 객체에서 그 필드를 빼지만, `null`을 주면
+    "지워라"가 됩니다. 담당자만 붙이려는 요청에 `projectId: null`이 실리면 이슈가
+    프로젝트에서 떨어집니다.
+
+    진위 판정을 쓰면 안 됩니다. `priority=0`은 "우선순위를 지워라", `label_ids=[]`는
+    "라벨을 전부 지워라"인데 둘 다 조용히 빠집니다. `assignee_id`·`due_date`·
+    `project_id`도 `None`이 "그대로 둠"이라 `is not None`으로 봅니다 — `""`("지워라")까지
+    조용히 빠지면 안 됩니다. `state_id`만 지울 수 없어서 빈 값이 "그대로 둠"입니다.
+
+    `create_variables`와 같은 이유로 **검증 전 값에도 안전해야 합니다.**
+    """
+    variables: dict[str, Any] = {}
+    for arg, variable, _ in ISSUE_FIELDS:
+        value = args.get(arg)
+        if arg == "priority":
+            if value is not None and value != UNCHANGED:
+                variables[variable] = value
+        elif arg == "state_id":
+            if value:
+                variables[variable] = value
+        elif value is not None:
+            # `[]`("라벨 전부 지우기")는 그대로 보냅니다. 나머지는 `""`("지워라")을
+            # Linear가 이해하는 `null`로 바꿔 보냅니다.
+            variables[variable] = value if arg == "label_ids" else value or None
+    return variables
 
 
 def _label_text(node: dict[str, Any]) -> str:
@@ -488,18 +559,20 @@ def build_create_issue(deps: ChatDeps) -> BaseTool:
             CREATE_MUTATION,
             {
                 "teamId": team_id,
-                # **안 준 값은 `null`로 보냅니다.** 빈 문자열을 그대로 보내면 Linear가
-                # 없는 대상으로 읽고 거절합니다. 수정과 정반대인 이유는 새 이슈에는
-                # `null`이 지울 기존 값이 없기 때문입니다.
-                "projectId": project_id or None,
                 "title": title,
                 "description": description,
-                "assigneeId": assignee_id or None,
-                # 0과 -1 둘 다 Linear에서 "없음"이라 안 보내는 것과 같습니다.
-                "priority": priority if priority > 0 else None,
-                "labelIds": label_ids or None,
-                "stateId": state_id or None,
-                "dueDate": due_date or None,
+                # 여섯 필드의 판정은 `create_variables`가 갖습니다 — 승인 카드도 같은
+                # 함수를 봐야 카드와 실제로 나가는 요청이 안 어긋납니다.
+                **create_variables(
+                    {
+                        "assignee_id": assignee_id,
+                        "priority": priority,
+                        "label_ids": label_ids,
+                        "state_id": state_id,
+                        "due_date": due_date,
+                        "project_id": project_id,
+                    }
+                ),
             },
         )
         issue = _child(_child(data, "issueCreate"), "issue")
@@ -547,31 +620,21 @@ def build_update_issue(deps: ChatDeps) -> BaseTool:
         error = _priority_error(priority)
         if error:
             return failure(error)
-        # **키를 빼는 것과 `null`을 넣는 것이 다릅니다.** GraphQL은 변수에 값이 없으면
-        # 입력 객체에서 그 필드를 빼지만, `null`을 주면 "지워라"가 됩니다. 담당자만
-        # 붙이려는 요청에 `projectId: null`이 실리면 이슈가 프로젝트에서 떨어집니다.
-        #
-        # 진위 판정을 쓰면 안 됩니다. `priority=0`은 "우선순위를 지워라",
-        # `label_ids=[]`는 "라벨을 전부 지워라"인데 둘 다 조용히 빠집니다. 같은 이유로
-        # `assignee_id`·`due_date`·`project_id`도 기본값을 `None`("그대로 둠")으로 두고
-        # `is not None`으로 판정합니다 — `""`("지워라")까지 조용히 빠지면 안 됩니다.
-        # `""`은 Linear가 이해하는 값이 아니라서 `or None`으로 실제 `null`로 바꿔 보냅니다.
-        variables: dict[str, object] = {"id": issue_id}
-        if assignee_id is not None:
-            variables["assigneeId"] = assignee_id or None
-        if priority != UNCHANGED:
-            variables["priority"] = priority
-        if label_ids is not None:
-            variables["labelIds"] = label_ids
-        if state_id:
-            variables["stateId"] = state_id
-        if due_date is not None:
-            variables["dueDate"] = due_date or None
-        if project_id is not None:
-            variables["projectId"] = project_id or None
-        if len(variables) == 1:
+        # 무엇을 보낼지는 `update_variables`가 정합니다 — 승인 카드도 같은 함수를
+        # 봐야 "무엇이 바뀝니다"가 실제로 나가는 요청과 안 어긋납니다.
+        changes = update_variables(
+            {
+                "assignee_id": assignee_id,
+                "priority": priority,
+                "label_ids": label_ids,
+                "state_id": state_id,
+                "due_date": due_date,
+                "project_id": project_id,
+            }
+        )
+        if not changes:
             return failure("바꿀 내용이 없습니다. 무엇을 바꿀지 알려 주세요.")
-        data = await _query(deps, runtime, UPDATE_MUTATION, variables)
+        data = await _query(deps, runtime, UPDATE_MUTATION, {"id": issue_id, **changes})
         issue = _child(_child(data, "issueUpdate"), "issue")
         if not issue:
             return failure("이슈를 수정하지 못했습니다.")
