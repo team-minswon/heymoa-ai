@@ -102,6 +102,13 @@ explicit_package_bases = true
 module = ["ragas.*"]
 ignore_missing_imports = true
 
+# `StateNode`는 `langgraph.graph._node`에 정의되고 `state`가 재수출한다. strict의
+# no_implicit_reexport가 그 공개 경로를 막아서 비공개 모듈을 직접 가리키게 되는데,
+# 그쪽이 이동하면 기동이 통째로 깨진다 (PR #65 codex 리뷰 1회차 P2).
+[[tool.mypy.overrides]]
+module = ["langgraph.graph.state"]
+implicit_reexport = true
+
 # boto3는 py.typed를 싣지 않는다. 스텁(boto3-stubs)은 서비스별로 무거워서
 # 시크릿 조회 한 곳 때문에 들이지 않는다.
 [[tool.mypy.overrides]]

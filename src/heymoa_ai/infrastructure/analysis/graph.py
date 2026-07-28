@@ -9,8 +9,7 @@ from langchain_core.prompts import ChatPromptTemplate
 from langchain_core.runnables import Runnable, RunnableConfig
 from langgraph.errors import NodeTimeoutError
 from langgraph.graph import END, START, StateGraph
-from langgraph.graph._node import StateNode
-from langgraph.graph.state import CompiledStateGraph
+from langgraph.graph.state import CompiledStateGraph, StateNode
 from langgraph.types import RetryPolicy
 
 from heymoa_ai.domain.entities.analysis import AnalysisResult, Transcript, TranscriptSegment
