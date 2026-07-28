@@ -14,8 +14,8 @@ callback도 `/internal` 경로라 `X-Internal-Token`을 실어야 합니다 — 
 import httpx
 
 from heymoa_ai.domain.entities.analysis import AnalysisResult
+from heymoa_ai.domain.rules.origin import same_origin
 from heymoa_ai.infrastructure.heymoa_server.context_client import HEADER
-from heymoa_ai.infrastructure.heymoa_server.origin import same_origin
 from heymoa_ai.infrastructure.heymoa_server.schemas import (
     AnalysisError,
     FailedCallback,

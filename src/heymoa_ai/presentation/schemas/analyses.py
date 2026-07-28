@@ -8,14 +8,10 @@ from urllib.parse import urlparse, urlsplit, urlunsplit
 from pydantic import Field, field_validator, model_validator
 
 from heymoa_ai.application.dto.analysis import AnalysisJob, JobSegment
+from heymoa_ai.domain.rules import transcript as rules
 from heymoa_ai.presentation.schemas.base import Wire
 
 __all__ = ["AnalysisAcceptedResponse", "CreateAnalysisRequest", "TranscriptSegmentIn"]
-
-BLANK_TEXT = "빈 세그먼트"
-NEGATIVE_OFFSET = "음수 offset"
-REVERSED_SPAN = "시각 역전"
-"""폐기 사유입니다. 로그에서 사유별로 세므로 문구가 바뀌면 집계가 끊깁니다."""
 
 _REPEATED_SLASH = re.compile(r"/{2,}")
 
@@ -59,14 +55,8 @@ class TranscriptSegmentIn(Wire):
     speaker: str | None = Field(default=None, description="화자 식별자. 없으면 생략합니다")
 
     def unusable_reason(self) -> str | None:
-        """쓸 수 없으면 사유, 쓸 수 있으면 `None`입니다. 사유는 로그 집계 키라 고정 문구입니다."""
-        if not self.text.strip():
-            return BLANK_TEXT
-        if self.startMs < 0 or self.endMs < 0:
-            return NEGATIVE_OFFSET
-        if self.endMs < self.startMs:
-            return REVERSED_SPAN
-        return None
+        """판정은 `domain`이 합니다. 여기는 wire 필드를 그 규칙에 넘길 뿐입니다."""
+        return rules.unusable_reason(self.text, self.startMs, self.endMs)
 
 
 class CreateAnalysisRequest(Wire):
@@ -181,11 +171,9 @@ class CreateAnalysisRequest(Wire):
             callback_url=self.callbackUrl,
             language=self.language,
             participants=tuple(self.participants),
-            # 순서가 어긋난 전사를 그대로 넘기면 LLM이 뒤섞인 대화를 읽습니다. 거절하지 않고
-            # 정렬하는 이유는 화자가 겹치는 구간에서 순서가 흔들리는 게 정상이기 때문입니다.
             segments=tuple(
                 JobSegment(text=s.text, start_ms=s.startMs, end_ms=s.endMs, speaker=s.speaker)
-                for s in sorted(usable, key=lambda s: (s.startMs, s.endMs))
+                for s in sorted(usable, key=lambda s: rules.ordering_key(s.startMs, s.endMs))
             ),
         )
 

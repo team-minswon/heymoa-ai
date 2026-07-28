@@ -3,7 +3,7 @@ import logging
 from fastapi import status
 from fastapi.exceptions import RequestValidationError
 
-from heymoa_ai.infrastructure.heymoa_server.origin import same_origin
+from heymoa_ai.domain.rules.origin import same_origin
 from heymoa_ai.presentation.api import internal_router
 from heymoa_ai.presentation.deps import QueueDep, ServerSettingsDep
 from heymoa_ai.presentation.schemas.analyses import (
