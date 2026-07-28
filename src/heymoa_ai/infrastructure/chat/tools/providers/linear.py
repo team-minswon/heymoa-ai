@@ -13,7 +13,7 @@ from langchain.tools import ToolRuntime, tool
 from langchain_core.tools import BaseTool
 
 from heymoa_ai.infrastructure.chat.runtime import ChatContext
-from heymoa_ai.infrastructure.chat.tools.http import FailureError, bearer, request
+from heymoa_ai.infrastructure.chat.tools.http import FailureError, as_dict, bearer, request
 from heymoa_ai.infrastructure.chat.tools.result import failure, success
 from heymoa_ai.infrastructure.chat.tools.spec import ToolReturn, ToolSpec
 from heymoa_ai.infrastructure.chat.tools.types import ChatDeps
@@ -71,14 +71,16 @@ async def _query(
     payload: dict[str, object] = {"query": query}
     if variables is not None:
         payload["variables"] = variables
-    body = await request(
-        deps, "POST", API, headers={"Authorization": bearer(runtime, CREDENTIAL)}, json=payload
+    body = as_dict(
+        await request(
+            deps, "POST", API, headers={"Authorization": bearer(runtime, CREDENTIAL)}, json=payload
+        )
     )
-    errors = (body or {}).get("errors")
+    errors = body.get("errors")
     if errors:
         detail = "; ".join(str(e.get("message", e)) for e in errors if isinstance(e, dict))
         raise FailureError(f"Linear 요청에 실패했습니다: {detail or '알 수 없는 오류'}"[:200])
-    data: dict[str, Any] = (body or {}).get("data") or {}
+    data: dict[str, Any] = body.get("data") or {}
     return data
 
 

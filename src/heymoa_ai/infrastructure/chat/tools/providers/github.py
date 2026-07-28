@@ -12,7 +12,13 @@ from langchain.tools import ToolRuntime, tool
 from langchain_core.tools import BaseTool
 
 from heymoa_ai.infrastructure.chat.runtime import ChatContext
-from heymoa_ai.infrastructure.chat.tools.http import FailureError, bearer, request
+from heymoa_ai.infrastructure.chat.tools.http import (
+    FailureError,
+    as_dict,
+    as_list,
+    bearer,
+    request,
+)
 from heymoa_ai.infrastructure.chat.tools.result import failure, success
 from heymoa_ai.infrastructure.chat.tools.spec import ToolReturn, ToolSpec
 from heymoa_ai.infrastructure.chat.tools.types import ChatDeps
@@ -77,17 +83,19 @@ def build_list_repos(deps: ChatDeps) -> BaseTool:
         물어보세요. `github_create_issue`가 그 값을 그대로 받습니다.
         """
         try:
-            repos = await request(
-                deps,
-                "GET",
-                f"{API}/user/repos",
-                headers=_headers(runtime),
-                params={"sort": "updated", "per_page": str(PAGE_SIZE)},
-                describe=describe,
+            repos = as_list(
+                await request(
+                    deps,
+                    "GET",
+                    f"{API}/user/repos",
+                    headers=_headers(runtime),
+                    params={"sort": "updated", "per_page": str(PAGE_SIZE)},
+                    describe=describe,
+                )
             )
         except FailureError as exc:
             return failure(str(exc))
-        if not isinstance(repos, list) or not repos:
+        if not repos:
             return success("접근할 수 있는 GitHub 저장소가 없습니다.")
         listed = "\n".join(
             f"- {r.get('full_name')} ({'private' if r.get('private') else 'public'})"
@@ -115,17 +123,19 @@ def build_search_issues(deps: ChatDeps) -> BaseTool:
         """
         query = f"{term} type:issue" + (f" repo:{repo}" if repo else "")
         try:
-            body = await request(
-                deps,
-                "GET",
-                f"{API}/search/issues",
-                headers=_headers(runtime),
-                params={"q": query, "per_page": "10"},
-                describe=describe,
+            body = as_dict(
+                await request(
+                    deps,
+                    "GET",
+                    f"{API}/search/issues",
+                    headers=_headers(runtime),
+                    params={"q": query, "per_page": "10"},
+                    describe=describe,
+                )
             )
         except FailureError as exc:
             return failure(str(exc))
-        items = (body or {}).get("items", [])
+        items = body.get("items", [])
         if not items:
             return success("그 조건으로 찾은 GitHub 이슈가 없습니다.")
         return success(
@@ -149,17 +159,19 @@ def build_create_issue(deps: ChatDeps) -> BaseTool:
         `repo`는 `owner/name` 형식이고 `github_list_repos` 결과에서 고릅니다.
         """
         try:
-            created = await request(
-                deps,
-                "POST",
-                f"{API}/repos/{repo}/issues",
-                headers=_headers(runtime),
-                json={"title": title, "body": body},
-                describe=describe,
+            created = as_dict(
+                await request(
+                    deps,
+                    "POST",
+                    f"{API}/repos/{repo}/issues",
+                    headers=_headers(runtime),
+                    json={"title": title, "body": body},
+                    describe=describe,
+                )
             )
         except FailureError as exc:
             return failure(str(exc))
-        if not isinstance(created, dict) or not created.get("html_url"):
+        if not created.get("html_url"):
             return failure("이슈를 만들지 못했습니다.")
         url = str(created["html_url"])
         return success(f"이슈 #{created.get('number')}를 만들었습니다: {url}", url=url)

@@ -236,3 +236,16 @@ async def test_저장소가_적으면_잘렸다는_말을_안_붙인다() -> Non
     )
 
     assert "owner/name" not in result.text
+
+
+async def test_목록_자리에_딕셔너리가_오면_실패다() -> None:
+    """프록시가 200과 함께 `{"message": "upstream error"}`를 주는 경우입니다.
+
+    빈 목록으로 치환하면 외부 장애가 "저장소가 없습니다"로 보입니다.
+    """
+    result = await _run(
+        github.build_list_repos,
+        lambda _: httpx.Response(200, json={"message": "upstream error"}),
+    )
+
+    assert result.failed, f"장애가 정상 빈 결과로 둔갑했습니다: {result.text}"

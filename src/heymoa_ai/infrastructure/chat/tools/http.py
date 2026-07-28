@@ -12,7 +12,14 @@ from langchain.tools import ToolRuntime
 from heymoa_ai.infrastructure.chat.runtime import ChatContext
 from heymoa_ai.infrastructure.chat.tools.types import ChatDeps
 
-__all__ = ["EXPIRED", "FailureError", "bearer", "request"]
+__all__ = ["EXPIRED", "MALFORMED", "FailureError", "as_dict", "as_list", "bearer", "request"]
+
+MALFORMED = "외부 도구가 예상과 다른 응답을 줬습니다."
+"""**모양이 틀린 성공 응답을 빈 결과로 만들지 않습니다.**
+
+프록시가 200과 함께 `{"message": "upstream error"}`를 주면 목록 자리에 딕셔너리가
+옵니다. 그걸 빈 목록으로 치환하면 외부 장애가 "저장소가 없습니다"로 보입니다.
+"""
 
 EXPIRED = "연동이 만료됐습니다. 워크스페이스 설정에서 다시 연결해 주세요."
 """401·403의 사용자 문구입니다. **어느 provider든 같습니다** — 유저가 할 일이 같습니다."""
@@ -75,3 +82,17 @@ def _lenient(response: Any) -> Any:
         return response.json()
     except Exception:
         return None
+
+
+def as_list(body: Any) -> list[Any]:
+    """목록을 기대한 자리입니다. 아니면 `FailureError`로 올립니다."""
+    if not isinstance(body, list):
+        raise FailureError(MALFORMED)
+    return body
+
+
+def as_dict(body: Any) -> dict[str, Any]:
+    """딕셔너리를 기대한 자리입니다. 아니면 `FailureError`로 올립니다."""
+    if not isinstance(body, dict):
+        raise FailureError(MALFORMED)
+    return body
