@@ -515,12 +515,14 @@ async def test_조회_결과의_UUID는_summary에_없고_모델에게는_간다
     assert UUID_TEAM_ID in prompt_text, "모델이 받는 ToolMessage에서 UUID가 빠졌습니다"
 
 
-def _listing_projects_model() -> ScriptedChatModel:
+def _listing_team_options_model() -> ScriptedChatModel:
     return ScriptedChatModel(
         replies=[
             AIMessage(
                 content="",
-                tool_calls=[ToolCall(name="linear_list_projects", args={"team_id": "T1"}, id="p1")],
+                tool_calls=[
+                    ToolCall(name="linear_list_team_options", args={"team_id": "T1"}, id="p1")
+                ],
             ),
             AIMessage(content="HeyMoa MVP 개발 프로젝트가 있습니다"),
         ],
@@ -528,10 +530,10 @@ def _listing_projects_model() -> ScriptedChatModel:
     )
 
 
-async def test_프로젝트_조회는_승인_없이_실행된다(approval_db: str) -> None:
+async def test_팀_옵션_조회는_승인_없이_실행된다(approval_db: str) -> None:
     """프로젝트도 팀과 같은 규칙입니다 — 하나면 자동, 여럿이면 이름으로 묻습니다."""
     external = _External()
-    app = _app(approval_db, _listing_projects_model(), external)
+    app = _app(approval_db, _listing_team_options_model(), external)
 
     async with app.router.lifespan_context(app):
         events = await _run(app, client_timeout=10, decision=None)
@@ -544,7 +546,7 @@ async def test_프로젝트_조회는_승인_없이_실행된다(approval_db: st
     assert events[-1]["event"] == "message_end"
 
 
-async def test_프로젝트_조회의_data가_null이어도_스트림을_안_끊는다(approval_db: str) -> None:
+async def test_팀_옵션_조회의_data가_null이어도_스트림을_안_끊는다(approval_db: str) -> None:
     """**GraphQL이 request-level 에러에서 `data`를 `null`로 실어 보내는 경로입니다.**
 
     `body.get("data", {})`는 키가 있으면 값이 `None`이어도 기본값을 안 써서 `.get("team")`이
@@ -558,7 +560,7 @@ async def test_프로젝트_조회의_data가_null이어도_스트림을_안_끊
     결과가 빈 목록이 아니라 오류 문구인지 확인합니다.
     """
     external = _External(null_data=True)
-    app = _app(approval_db, _listing_projects_model(), external)
+    app = _app(approval_db, _listing_team_options_model(), external)
 
     async with app.router.lifespan_context(app):
         events = await _run(app, client_timeout=10, decision=None)

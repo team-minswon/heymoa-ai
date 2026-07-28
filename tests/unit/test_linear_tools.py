@@ -1,0 +1,474 @@
+"""Linear 도구가 GraphQL로 실제로 무엇을 보내는지 봅니다.
+
+`test_chat_tools.py`는 **모델에게 보이는 스키마**를 봅니다. 이 파일은 **네트워크로 나가는
+payload**를 봅니다. 생성과 수정이 정반대 규약(`null`을 보낸다 vs 키를 뺀다)을 쓰기 때문에
+반환 문자열만 봐서는 둘의 차이를 못 잡습니다.
+"""
+
+import json
+from typing import Any
+
+import httpx
+from langchain.tools import ToolRuntime
+
+from heymoa_ai.domain.entities.chat import ChatTurn
+from heymoa_ai.infrastructure.chat.events import _redact_ids
+from heymoa_ai.infrastructure.chat.runtime import ChatContext
+from heymoa_ai.infrastructure.chat.tools.providers import linear
+from heymoa_ai.infrastructure.chat.tools.result import ToolResult
+from heymoa_ai.infrastructure.chat.tools.types import ChatDeps
+from heymoa_ai.infrastructure.heymoa_server.context_client import HttpContextClient
+from heymoa_ai.infrastructure.store.embeddings import PgEmbeddingStore
+
+TOKEN = "linear-token"  # noqa: S105 — 테스트용 더미입니다
+
+
+def _deps(handler: Any) -> ChatDeps:
+    return ChatDeps(
+        context_client=HttpContextClient(httpx.AsyncClient(), token="t"),  # noqa: S106
+        embeddings=None,
+        store=PgEmbeddingStore(None),  # type: ignore[arg-type]
+        external_transport=httpx.MockTransport(handler),
+    )
+
+
+def _runtime() -> ToolRuntime[ChatContext]:
+    """`ToolNode`가 주입하는 것을 손으로 만듭니다. 도구가 읽는 것은 `context.turn`뿐입니다."""
+    context = ChatContext(
+        turn=ChatTurn(
+            chat_id="0CHAT00000001",
+            message="이슈로 만들어 주세요",
+            scope="workspace",
+            workspace_id="0WS0000000001",
+            credentials={"linear": TOKEN},
+        )
+    )
+    return ToolRuntime(
+        state={},
+        context=context,
+        config={},
+        stream_writer=lambda _: None,
+        tool_call_id="c1",
+        store=None,
+    )
+
+
+def _replies(body: dict[str, Any], sent: list[dict[str, Any]]) -> Any:
+    """`body`를 그대로 돌려주고 보낸 payload를 `sent`에 쌓는 대역입니다."""
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        sent.append(json.loads(request.content))
+        return httpx.Response(200, json=body)
+
+    return handler
+
+
+async def _run(build: Any, handler: Any, **kwargs: Any) -> ToolResult:
+    """도구를 한 번 돌리고 artifact를 돌려줍니다."""
+    call = {
+        "type": "tool_call",
+        "id": "c1",
+        "name": "t",
+        "args": {**kwargs, "runtime": _runtime()},
+    }
+    message = await build(_deps(handler)).ainvoke(call)
+    artifact = ToolResult.of(message.artifact)
+    assert artifact is not None, "도구가 artifact를 안 실었습니다"
+    return artifact
+
+
+# ── 팀 옵션: 네 묶음을 한 번에 ────────────────────────────────────────
+
+
+TEAM_OPTIONS_BODY: dict[str, Any] = {
+    "data": {
+        "team": {
+            "projects": {"nodes": [{"id": "P1", "name": "Sprint 2", "state": "planned"}]},
+            "members": {"nodes": [{"id": "U1", "name": "한지원"}]},
+            "states": {"nodes": [{"id": "S1", "name": "Todo"}]},
+        },
+        "issueLabels": {"nodes": [{"id": "L1", "name": "heymoa-ai"}, {"id": "L2", "name": "Bug"}]},
+    }
+}
+
+
+async def test_팀_옵션이_네_묶음을_한_번에_돌려준다() -> None:
+    """**호출은 한 번입니다.** 사람·라벨·상태를 도구 셋으로 쪼개면 모델 왕복이 세 번이 됩니다."""
+    sent: list[dict[str, Any]] = []
+
+    result = await _run(
+        linear.build_list_team_options, _replies(TEAM_OPTIONS_BODY, sent), team_id="T1"
+    )
+
+    assert len(sent) == 1
+    assert sent[0]["variables"] == {"teamId": "T1"}
+    for expected in ("Sprint 2", "한지원", "Todo", "heymoa-ai"):
+        assert expected in result.text
+
+
+async def test_전역_라벨이_팀_라벨과_함께_나온다() -> None:
+    """`Bug`·`Improvement`·`Feature`는 팀에 안 걸린 전역 라벨입니다. `team { labels }`로 짜면
+    이 셋을 못 봅니다. 그래서 라벨만 루트 `issueLabels`에서 가져옵니다."""
+    sent: list[dict[str, Any]] = []
+
+    result = await _run(
+        linear.build_list_team_options, _replies(TEAM_OPTIONS_BODY, sent), team_id="T1"
+    )
+
+    assert "issueLabels" in sent[0]["query"]
+    assert "Bug" in result.text
+
+
+# ── 검색: UUID와 현재 라벨을 준다 ─────────────────────────────────────
+
+
+SEARCH_BODY: dict[str, Any] = {
+    "data": {
+        "issueSearch": {
+            "nodes": [
+                {
+                    "id": "6deed810-feda-4d43-aca7-dfcdabb4d400",
+                    "identifier": "APP-249",
+                    "title": "루프백 전사 조사",
+                    "state": {"name": "In Progress"},
+                    "url": "https://linear.app/minswon/issue/APP-249",
+                    "labels": {"nodes": [{"id": "L1", "name": "heymoa-ai"}]},
+                }
+            ]
+        }
+    }
+}
+
+
+async def test_검색이_uuid와_현재_라벨을_같이_돌려준다() -> None:
+    """**`issueUpdate(id:)`가 UUID를 받는지 identifier를 받는지 스키마가 안 알려줍니다.**
+
+    확실한 쪽(UUID)을 확보해 둡니다. 라벨은 `labelIds`가 교체 시맨틱이라 모델이 합칠
+    재료로 필요합니다 — 현재 라벨을 모르면 새 라벨만 보내서 기존 라벨이 지워집니다.
+    """
+    result = await _run(linear.build_search_issues, _replies(SEARCH_BODY, []), term="루프백")
+
+    assert "6deed810-feda-4d43-aca7-dfcdabb4d400" in result.text
+    assert "APP-249" in result.text
+    # 라벨의 id 자체가 나와야 합니다 — `labelIds`는 교체 시맨틱이라 모델이 이 id를
+    # 그대로 재전송해야 기존 라벨이 안 지워집니다. 이름만 있고 id가 빠지는 회귀를 잡습니다.
+    assert "heymoa-ai · id: L1" in result.text
+
+
+async def test_라벨이_없으면_없음으로_적는다() -> None:
+    """빈 목록을 그냥 빼면 모델이 "못 읽은 것"과 "없는 것"을 구분하지 못합니다."""
+    body = json.loads(json.dumps(SEARCH_BODY))
+    body["data"]["issueSearch"]["nodes"][0]["labels"] = {"nodes": []}
+
+    result = await _run(linear.build_search_issues, _replies(body, []), term="루프백")
+
+    assert "라벨: 없음" in result.text
+
+
+async def test_라벨_형식이_sse_마스킹을_통과해도_이름이_남는다() -> None:
+    """SSE `tool_call_result` 요약은 `events._redact_ids`로 UUID를 지운 사본입니다.
+
+    라벨을 `이름(id: <uuid>)`처럼 붙여 쓰면 `_ID_LABEL_PATTERN`의 `\\S*id`가 괄호까지
+    비어있지 않은 문자로 보고 이름째로 삼켜서, 사용자가 보는 요약에서 라벨명이 통째로
+    사라집니다(회귀 사례: `라벨: heymoa-ai(id: <uuid>), Bug(id: <uuid>)` → `라벨:))`).
+    **라벨 id는 스텁(`L1`)이 아니라 실제 UUID 모양이어야** 이 정규식에 걸립니다.
+    """
+    label_id_1 = "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa"
+    label_id_2 = "bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb"
+    body = json.loads(json.dumps(SEARCH_BODY))
+    body["data"]["issueSearch"]["nodes"][0]["labels"] = {
+        "nodes": [{"id": label_id_1, "name": "heymoa-ai"}, {"id": label_id_2, "name": "Bug"}]
+    }
+
+    result = await _run(linear.build_search_issues, _replies(body, []), term="루프백")
+    masked = _redact_ids(result.text)
+
+    assert "heymoa-ai" in masked, f"라벨 이름이 마스킹에 함께 지워졌습니다: {masked}"
+    assert "Bug" in masked, f"라벨 이름이 마스킹에 함께 지워졌습니다: {masked}"
+    assert label_id_1 not in masked
+    assert label_id_2 not in masked
+
+
+ISSUE_BY_ID_BODY: dict[str, Any] = {
+    "data": {
+        "issue": {
+            "id": "6deed810-feda-4d43-aca7-dfcdabb4d400",
+            "identifier": "APP-249",
+            "title": "루프백 전사 조사",
+            "state": {"name": "In Progress"},
+            "url": "https://linear.app/minswon/issue/APP-249",
+            "labels": {"nodes": [{"id": "L1", "name": "heymoa-ai"}]},
+        }
+    }
+}
+
+
+async def test_식별자로_검색하면_그_이슈를_정확히_찾는다() -> None:
+    """`APP-249`처럼 팀 키-숫자 식별자 모양이면 제목 검색이 아니라 `issue(id:)`로
+    바로 찾아야 합니다. 제목 검색은 identifier를 매칭 대상으로 안 봐서 있는 이슈를
+    없다고 답하는 문제가 있었습니다."""
+    sent: list[dict[str, Any]] = []
+
+    result = await _run(
+        linear.build_search_issues, _replies(ISSUE_BY_ID_BODY, sent), term="APP-249"
+    )
+
+    assert len(sent) == 1
+    assert "issueSearch" not in sent[0]["query"]
+    assert sent[0]["variables"] == {"id": "APP-249"}
+    assert "6deed810-feda-4d43-aca7-dfcdabb4d400" in result.text
+
+
+async def test_제목_모양_검색어는_여전히_제목_검색을_쓴다() -> None:
+    """식별자 모양이 아니면 기존 제목 검색 경로가 그대로 돌아야 합니다."""
+    sent: list[dict[str, Any]] = []
+
+    await _run(linear.build_search_issues, _replies(SEARCH_BODY, sent), term="루프백")
+
+    assert "issueSearch" in sent[0]["query"]
+
+
+async def test_없는_식별자는_실패로_돌아온다() -> None:
+    """`issue(id:)`는 non-null이라 없는 이슈는 값이 아니라 GraphQL `errors`로 옵니다.
+    그 원문을 그대로 보여주지 않고 "못 찾았다"로 통일해서 돌려줘야 합니다."""
+    body = {"errors": [{"message": "Entity not found"}], "data": None}
+
+    result = await _run(linear.build_search_issues, _replies(body, []), term="APP-999")
+
+    assert result.failed
+    assert "찾지 못했습니다" in result.text
+    assert "Entity not found" not in result.text
+
+
+async def test_식별자_조회의_401은_못_찾음으로_안_둔갑한다() -> None:
+    """**GraphQL `errors`만 "못 찾았다"로 바꿉니다.** HTTP 실패까지 같이 삼키면
+    만료된 연동이 "그 이슈가 없다"로 보여서 유저가 영영 원인을 못 찾습니다."""
+    result = await _run(
+        linear.build_search_issues,
+        lambda _: httpx.Response(401, json={"message": "Unauthorized"}),
+        term="APP-249",
+    )
+
+    assert result.failed
+    assert "다시 연결" in result.text, f"401이 못 찾음으로 둔갑했습니다: {result.text}"
+
+
+# ── 생성: 안 준 값을 null로 보낸다 ────────────────────────────────────
+
+
+CREATE_BODY: dict[str, Any] = {
+    "data": {"issueCreate": {"issue": {"identifier": "APP-300", "url": "https://linear.app/x"}}}
+}
+
+
+async def test_생성이_지정한_필드를_전부_싣는다() -> None:
+    sent: list[dict[str, Any]] = []
+
+    await _run(
+        linear.build_create_issue,
+        _replies(CREATE_BODY, sent),
+        team_id="T1",
+        title="제목",
+        assignee_id="U1",
+        priority=2,
+        label_ids=["L1", "L2"],
+        due_date="2026-08-03",
+        state_id="S1",
+    )
+
+    assert sent[0]["variables"] == {
+        "teamId": "T1",
+        "projectId": None,
+        "title": "제목",
+        "description": "",
+        "assigneeId": "U1",
+        "priority": 2,
+        "labelIds": ["L1", "L2"],
+        "stateId": "S1",
+        "dueDate": "2026-08-03",
+    }
+
+
+async def test_생성이_범위_밖_우선순위를_거부한다() -> None:
+    """`update_issue`와 같은 규칙입니다 — `-1`은 "지정 안 함"으로 봐주지만, `9`처럼
+    `0~4` 밖인 값은 HTTP 호출 전에 거부해야 합니다.
+
+    `update_issue`가 이미 배운 "`-1`은 우선순위를 안 건드린다"를 모델이 `create_issue`에도
+    그대로 옮겨 쓸 수 있어서, `-1`은 통과시키고 그 밖의 범위 밖 값만 걸러야 합니다.
+    """
+    sent: list[dict[str, Any]] = []
+
+    result = await _run(
+        linear.build_create_issue,
+        _replies(CREATE_BODY, sent),
+        team_id="T1",
+        title="제목",
+        priority=9,
+    )
+
+    assert sent == [], "잘못된 값인데 HTTP가 나갔습니다 — 나머지 필드만 반영됩니다"
+    assert result.failed
+
+
+async def test_생성이_센티넬_우선순위를_통과시킨다() -> None:
+    """`-1`은 "지정하지 않음"이라 `0`과 같이 `null`로 나가야 합니다. 거부하면
+    수정 도구의 관습을 그대로 쓴 모델이 생성에서 막힙니다."""
+    sent: list[dict[str, Any]] = []
+
+    result = await _run(
+        linear.build_create_issue,
+        _replies(CREATE_BODY, sent),
+        team_id="T1",
+        title="제목",
+        priority=-1,
+    )
+
+    assert not result.failed
+    assert sent[0]["variables"]["priority"] is None
+
+
+async def test_안_준_값은_빈_문자열이_아니라_null로_나간다() -> None:
+    """**빈 문자열을 그대로 보내면 Linear가 없는 대상으로 읽고 거절합니다.**
+
+    `project_id`에서 이미 밟은 함정입니다. 새로 더한 다섯 인자가 같은 함정을 반복하지
+    않는지 봅니다. `priority`는 0이 "없음"이라 0도 `null`로 보냅니다.
+    """
+    sent: list[dict[str, Any]] = []
+
+    await _run(linear.build_create_issue, _replies(CREATE_BODY, sent), team_id="T1", title="제목")
+
+    variables = sent[0]["variables"]
+    for key in ("projectId", "assigneeId", "priority", "labelIds", "stateId", "dueDate"):
+        assert variables[key] is None, f"{key}가 빈 값으로 나갑니다"
+
+
+# ── 수정: 안 준 값은 키째로 뺀다 ──────────────────────────────────────
+
+
+UPDATE_BODY: dict[str, Any] = {
+    "data": {"issueUpdate": {"issue": {"identifier": "APP-249", "url": "https://linear.app/y"}}}
+}
+
+
+async def test_수정이_안_준_필드를_아예_안_보낸다() -> None:
+    """**생성과 정반대입니다.** `null`을 보내면 Linear가 "지워라"로 읽습니다.
+
+    담당자만 붙이려는 요청에 `projectId: null`이 실리면 이슈가 프로젝트에서 떨어집니다.
+    GraphQL은 변수에 값을 안 주면 입력 객체에서 그 필드를 아예 뺍니다 — 그래서 `None`을
+    넣는 게 아니라 **키를 안 넣습니다.**
+    """
+    sent: list[dict[str, Any]] = []
+
+    await _run(
+        linear.build_update_issue,
+        _replies(UPDATE_BODY, sent),
+        issue_id="6deed810",
+        assignee_id="U1",
+    )
+
+    assert sent[0]["variables"] == {"id": "6deed810", "assigneeId": "U1"}
+
+
+async def test_수정이_준_필드는_전부_싣는다() -> None:
+    sent: list[dict[str, Any]] = []
+
+    await _run(
+        linear.build_update_issue,
+        _replies(UPDATE_BODY, sent),
+        issue_id="6deed810",
+        assignee_id="U1",
+        priority=2,
+        label_ids=["L1", "L2"],
+        state_id="S1",
+        due_date="2026-08-03",
+        project_id="P1",
+    )
+
+    assert sent[0]["variables"] == {
+        "id": "6deed810",
+        "assigneeId": "U1",
+        "priority": 2,
+        "labelIds": ["L1", "L2"],
+        "stateId": "S1",
+        "dueDate": "2026-08-03",
+        "projectId": "P1",
+    }
+
+
+async def test_수정이_우선순위_없음도_보낸다() -> None:
+    """`priority=0`은 "없음"으로 지우라는 값입니다. 진위 판정이면 0이 빠지고
+    변경이 조용히 사라집니다."""
+    sent: list[dict[str, Any]] = []
+
+    await _run(
+        linear.build_update_issue, _replies(UPDATE_BODY, sent), issue_id="6deed810", priority=0
+    )
+
+    assert sent[0]["variables"] == {"id": "6deed810", "priority": 0}
+
+
+async def test_수정이_빈_라벨도_보낸다() -> None:
+    """`label_ids=[]`는 라벨을 전부 지우라는 값입니다. 진위 판정이면 빈 리스트가
+    빠지고 라벨 제거가 조용히 사라집니다."""
+    sent: list[dict[str, Any]] = []
+
+    await _run(
+        linear.build_update_issue, _replies(UPDATE_BODY, sent), issue_id="6deed810", label_ids=[]
+    )
+
+    assert sent[0]["variables"] == {"id": "6deed810", "labelIds": []}
+
+
+async def test_바꿀_게_없으면_호출하지_않는다() -> None:
+    """빈 `issueUpdate`는 Linear에 왕복만 하고 아무것도 안 바꿉니다. 승인까지 받은 뒤라
+    사용자에게는 "됐다"로 보입니다."""
+    sent: list[dict[str, Any]] = []
+
+    result = await _run(linear.build_update_issue, _replies(UPDATE_BODY, sent), issue_id="6deed810")
+
+    assert sent == []
+    assert "바꿀 내용" in result.text
+
+
+async def test_수정이_범위_밖_우선순위를_거부한다() -> None:
+    """`priority=5`처럼 `0~4` 밖의 값은 조용히 버리면 안 됩니다.
+
+    예전엔 `0 <= priority <= 4`만 걸러서 통과시켰더니, 같이 온 `assignee_id`만
+    반영되고 잘못된 `priority`는 그냥 무시된 채 도구가 성공 메시지를 돌려줬습니다.
+    이제는 HTTP 호출 전에 실패로 돌려서 아무것도 부분 적용되지 않아야 합니다.
+    """
+    sent: list[dict[str, Any]] = []
+
+    result = await _run(
+        linear.build_update_issue,
+        _replies(UPDATE_BODY, sent),
+        issue_id="6deed810",
+        assignee_id="U1",
+        priority=5,
+    )
+
+    assert sent == [], "잘못된 값인데 담당자만 반영됐습니다"
+    assert result.failed
+
+
+async def test_수정이_빈_결과를_실패로_돌린다() -> None:
+    """`errors` 없이 `issue`가 비는 경우입니다. 성공으로 나가면 `_finished`가
+    성공으로 셉니다."""
+    result = await _run(
+        linear.build_update_issue,
+        _replies({"data": {"issueUpdate": {"issue": None}}}, []),
+        issue_id="6deed810",
+        assignee_id="U1",
+    )
+
+    assert result.failed
+
+
+async def test_수정_성공이_이슈_링크를_싣는다() -> None:
+    """`ToolResult.url`은 "만들거나 고친 리소스" 자리입니다. 비워두면 SSE
+    `tool_call_result`에 링크가 안 실려서 사용자가 결과를 바로 못 엽니다."""
+    result = await _run(
+        linear.build_update_issue, _replies(UPDATE_BODY, []), issue_id="6deed810", assignee_id="U1"
+    )
+
+    assert result.url == "https://linear.app/y"

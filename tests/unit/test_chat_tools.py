@@ -160,7 +160,11 @@ def test_profile의_provider가_실재하는_것뿐이다() -> None:
 def test_쓰기_도구는_외부_provider_것뿐이다() -> None:
     """**내부 도구는 전부 read여야 합니다.** 우리 DB를 고치는 도구가 생기면 승인 게이트를
     다시 봐야 합니다 — 지금은 외부에 무언가를 만드는 것만 승인 대상입니다."""
-    assert WRITE_TOOLS == {"linear_create_issue", "github_create_issue"}
+    assert WRITE_TOOLS == {
+        "linear_create_issue",
+        "linear_update_issue",
+        "github_create_issue",
+    }
     assert {s.kind for s in TOOLS if s.credential is None} == {"read"}
 
 

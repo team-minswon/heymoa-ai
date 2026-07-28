@@ -3,10 +3,17 @@
 **SDK를 안 씁니다.** 엔드포인트 하나에 GraphQL 한 번이면 끝이고, SDK를 붙이면
 의존성이 늘고 인증 방식이 갈립니다.
 
-탐색에서 생성으로 이어지는 사슬입니다. `list_teams` → `list_projects` → `create_issue`.
-모델이 id를 지어내지 않게 각 단계가 다음 단계의 인자를 줍니다.
+두 사슬입니다. 만들 때는 `list_teams` → `list_team_options` → `create_issue`,
+고칠 때는 `search_issues` → `update_issue`입니다. 모델이 id를 지어내지 않게
+각 단계가 다음 단계의 인자를 줍니다.
+
+**코드 290줄 남짓으로 250줄 선을 넘었지만 안 쪼갭니다.** 그중 70줄이 GraphQL 문서라
+로직은 선 안이고, 뗄 수 있는 건 그 70줄뿐인데 쿼리와 렌더 함수는 항상 같이 바뀝니다
+(`labels`를 쿼리에 더하면 `_label_text`도 같이 바뀝니다). 도구가 하나 더 늘면 그때
+쪼갭니다.
 """
 
+import re
 from typing import Any
 
 from langchain.tools import ToolRuntime, tool
@@ -29,27 +36,97 @@ query Teams {
 }
 """
 
-PROJECTS_QUERY = """
-query Projects($teamId: String!) {
-  team(id: $teamId) { projects(first: 50) { nodes { id name state } } }
+TEAM_OPTIONS_QUERY = """
+query TeamOptions($teamId: String!) {
+  team(id: $teamId) {
+    projects(first: 50) { nodes { id name state } }
+    members(first: 50) { nodes { id name } }
+    states(first: 20) { nodes { id name } }
+  }
+  issueLabels(first: 50) { nodes { id name } }
 }
+"""
+"""라벨만 루트 `issueLabels`에서 가져옵니다. **`team { labels }`는 전역 라벨을 못 봅니다** —
+이 워크스페이스의 `Improvement`·`Bug`·`Feature`가 팀에 안 걸린 전역 라벨입니다.
 """
 
 SEARCH_QUERY = """
 query Search($term: String!) {
   issueSearch(filter: {title: {containsIgnoreCase: $term}}, first: 10) {
-    nodes { identifier title state { name } url }
+    nodes {
+      id
+      identifier
+      title
+      state { name }
+      url
+      labels(first: 20) { nodes { id name } }
+    }
+  }
+}
+"""
+
+ISSUE_BY_IDENTIFIER_QUERY = """
+query IssueByIdentifier($id: String!) {
+  issue(id: $id) {
+    id
+    identifier
+    title
+    state { name }
+    url
+    labels(first: 20) { nodes { id name } }
   }
 }
 """
 
 CREATE_MUTATION = """
-mutation Create($teamId: String!, $projectId: String, $title: String!, $description: String) {
-  issueCreate(input: {teamId: $teamId, projectId: $projectId, title: $title, description: $description}) {
+mutation Create(
+  $teamId: String!, $projectId: String, $title: String!, $description: String,
+  $assigneeId: String, $priority: Int, $labelIds: [String!], $stateId: String,
+  $dueDate: TimelessDate
+) {
+  issueCreate(input: {
+    teamId: $teamId, projectId: $projectId, title: $title, description: $description,
+    assigneeId: $assigneeId, priority: $priority, labelIds: $labelIds, stateId: $stateId,
+    dueDate: $dueDate
+  }) {
     issue { identifier url }
   }
 }
 """
+
+UPDATE_MUTATION = """
+mutation Update(
+  $id: String!, $assigneeId: String, $priority: Int, $labelIds: [String!],
+  $stateId: String, $dueDate: TimelessDate, $projectId: String
+) {
+  issueUpdate(id: $id, input: {
+    assigneeId: $assigneeId, priority: $priority, labelIds: $labelIds,
+    stateId: $stateId, dueDate: $dueDate, projectId: $projectId
+  }) {
+    issue { identifier url }
+  }
+}
+"""
+
+_ISSUE_IDENTIFIER = re.compile(r"^[a-z]+-\d+$", re.IGNORECASE)
+"""`APP-249` 같은 팀 키-숫자 식별자 모양입니다. 이 모양이면 제목 검색이 아니라
+`issue(id:)`로 그 이슈 하나를 정확히 찾습니다.
+"""
+
+PRIORITIES = "0 없음, 1 긴급, 2 높음, 3 보통, 4 낮음"
+
+UNCHANGED = -1
+"""수정에서 "그대로 둠", 생성에서 "지정하지 않음"입니다. `0`은 **우선순위 없음으로
+지우라는 값**이라 이 자리를 못 씁니다."""
+
+
+class LinearError(FailureError):
+    """Linear가 GraphQL `errors`로 돌려준 실패입니다.
+
+    **HTTP 실패와 구분해야 합니다.** 식별자 조회는 "없는 이슈"를 `errors`로 받아서
+    "못 찾았습니다"로 바꿔야 하는데, 같은 자리에서 401까지 삼키면 만료된 연동이
+    "그 이슈가 없다"로 보입니다.
+    """
 
 
 async def _query(
@@ -58,13 +135,14 @@ async def _query(
     query: str,
     variables: dict[str, object] | None = None,
 ) -> dict[str, Any]:
-    """GraphQL 한 번. `errors`가 있으면 `FailureError`로 올립니다.
+    """GraphQL 한 번. `errors`가 있으면 `LinearError`로 올립니다.
 
     Linear는 request-level 실패를 **200과 함께** `{"errors": [...], "data": null}`로
     돌려줍니다. `data`를 빈 딕셔너리로 치환하면 "팀이 없습니다" 같은 거짓 빈 결과가 나가서,
-    `list_teams`는 이슈 생성 흐름을 막고 `list_projects`는 모델이 프로젝트를 생략하게 만듭니다.
+    `list_teams`는 이슈 생성 흐름을 막고 `list_team_options`는 모델이 프로젝트를 생략하게
+    만듭니다.
 
-    **조회 도구 셋과 `create_issue`가 함께 씁니다.** 그래서 문구를 "조회"로 고정하면
+    **조회 도구 셋과 쓰기 도구 둘이 함께 씁니다.** 그래서 문구를 "조회"로 고정하면
     안 됩니다 — 승인 사이에 프로젝트가 삭제되는 등으로 `issueCreate`가 `errors`를
     돌려주면, 실제로는 생성이 실패한 것인데 사용자에게는 조회 실패로 보입니다.
     """
@@ -79,9 +157,53 @@ async def _query(
     errors = body.get("errors")
     if errors:
         detail = "; ".join(str(e.get("message", e)) for e in errors if isinstance(e, dict))
-        raise FailureError(f"Linear 요청에 실패했습니다: {detail or '알 수 없는 오류'}"[:200])
+        raise LinearError(f"Linear 요청에 실패했습니다: {detail or '알 수 없는 오류'}"[:200])
     data: dict[str, Any] = body.get("data") or {}
     return data
+
+
+def _nodes(container: Any, key: str) -> list[dict[str, Any]]:
+    """`{key: {nodes: [...]}}`를 꺼냅니다. 중간이 `null`이어도 빈 목록입니다."""
+    return ((container or {}).get(key) or {}).get("nodes") or []
+
+
+def _priority_error(priority: int) -> str | None:
+    """유효하면 `None`을, 아니면 사용자에게 보일 오류 문구를 돌려줍니다.
+
+    **범위 밖 값을 조용히 버리면 안 됩니다.** 다른 필드와 같이 온 잘못된 priority가
+    무시된 채 나머지만 반영되고 성공 메시지가 나가면, 사용자는 실제로는 부분 실패한
+    요청을 성공으로 압니다. 생성·수정 둘 다 HTTP 호출 **전에** 이걸 봅니다.
+    """
+    if priority == UNCHANGED or 0 <= priority <= 4:
+        return None
+    return (
+        f"priority 값이 올바르지 않습니다: {priority}. {PRIORITIES} 중 하나로 다시 시도해 주세요."
+    )
+
+
+def _label_text(node: dict[str, Any]) -> str:
+    """`labelIds`가 교체 시맨틱이라 모델이 **전체 목록**을 다시 보내야 합니다.
+
+    그래서 이름만이 아니라 id까지 같이 보여줍니다. id가 없으면 모델이 라벨을 유지하려고
+    이름을 그대로 보내고, Linear가 그것을 거절합니다.
+
+    **`이름 · id: <id>` 형식을 씁니다** — `linear_list_teams`·`linear_list_team_options`와
+    같은 모양이고, `events._ID_LABEL_PATTERN`이 그 모양만 지우도록 짜여 있습니다.
+    `이름(id: <id>)`처럼 붙여 쓰면 그 정규식의 `\\S*id`가 이름까지 함께 삼켜서 SSE
+    요약에서 라벨명이 통째로 사라집니다.
+    """
+    nodes = _nodes(node, "labels")
+    if not nodes:
+        return "없음"
+    return ", ".join(f"{n['name']} · id: {n['id']}" for n in nodes)
+
+
+def _issue_line(n: dict[str, Any]) -> str:
+    """이슈 하나를 한 줄로 씁니다. 식별자 조회와 제목 검색이 같은 모양을 씁니다."""
+    return (
+        f"- {n['identifier']} {n['title']} ({n['state']['name']}) {n['url']}"
+        f" · id: {n['id']} · 라벨: {_label_text(n)}"
+    )
 
 
 def build_list_teams(deps: ChatDeps) -> BaseTool:
@@ -96,7 +218,7 @@ def build_list_teams(deps: ChatDeps) -> BaseTool:
             data = await _query(deps, runtime, TEAMS_QUERY)
         except FailureError as exc:
             return failure(str(exc))
-        nodes = data.get("teams", {}).get("nodes", [])
+        nodes = _nodes(data, "teams")
         if not nodes:
             return success("연동된 Linear 워크스페이스에 팀이 없습니다.")
         return success("\n".join(f"- {n['name']} ({n['key']}) · id: {n['id']}" for n in nodes))
@@ -104,42 +226,89 @@ def build_list_teams(deps: ChatDeps) -> BaseTool:
     return linear_list_teams
 
 
-def build_list_projects(deps: ChatDeps) -> BaseTool:
-    @tool("linear_list_projects", response_format="content_and_artifact")
-    async def linear_list_projects(team_id: str, runtime: ToolRuntime[ChatContext]) -> ToolReturn:
-        """팀 하나의 Linear 프로젝트 목록을 돌려줍니다.
+def build_list_team_options(deps: ChatDeps) -> BaseTool:
+    @tool("linear_list_team_options", response_format="content_and_artifact")
+    async def linear_list_team_options(
+        team_id: str, runtime: ToolRuntime[ChatContext]
+    ) -> ToolReturn:
+        """팀 하나의 프로젝트·담당자 후보·상태·라벨을 한 번에 돌려줍니다.
 
-        `team_id`는 `linear_list_teams` 결과에서 고릅니다. 프로젝트가 하나면 그것을 쓰고,
-        여럿이면 사용자에게 **이름으로** 물어봅니다. id는 사용자에게 보여주지 않습니다.
+        `team_id`는 `linear_list_teams` 결과에서 고릅니다. 이슈를 만들거나 고치기 전에
+        이 도구로 `project_id`·`assignee_id`·`state_id`·`label_ids`를 고릅니다.
+        후보가 하나면 그것을 쓰고, 여럿이면 사용자에게 **이름으로** 물어봅니다.
+        id는 사용자에게 보여주지 않습니다.
+
+        프로젝트는 상태가 함께 나옵니다. `completed`인 프로젝트에는 새 이슈를 넣지 않습니다.
         """
         try:
-            data = await _query(deps, runtime, PROJECTS_QUERY, {"teamId": team_id})
+            data = await _query(deps, runtime, TEAM_OPTIONS_QUERY, {"teamId": team_id})
         except FailureError as exc:
             return failure(str(exc))
-        nodes = (data.get("team") or {}).get("projects", {}).get("nodes", [])
-        if not nodes:
-            return success("그 팀에는 프로젝트가 없습니다. 프로젝트 없이 이슈를 만들 수 있습니다.")
-        return success("\n".join(f"- {n['name']} ({n['state']}) · id: {n['id']}" for n in nodes))
+        team = data.get("team") or {}
+        parts: list[str] = []
+        projects = _nodes(team, "projects")
+        if projects:
+            rendered = "\n".join(f"- {n['name']} ({n['state']}) · id: {n['id']}" for n in projects)
+            parts.append(f"[프로젝트]\n{rendered}")
+        for title, nodes in (
+            ("담당자", _nodes(team, "members")),
+            ("상태", _nodes(team, "states")),
+            ("라벨", _nodes(data, "issueLabels")),
+        ):
+            if nodes:
+                rendered = "\n".join(f"- {n['name']} · id: {n['id']}" for n in nodes)
+                parts.append(f"[{title}]\n{rendered}")
+        if not parts:
+            return success("그 팀에서 찾은 항목이 없습니다. 프로젝트·담당자 없이 만들 수 있습니다.")
+        return success("\n".join(parts))
 
-    return linear_list_projects
+    return linear_list_team_options
+
+
+async def _issue_by_identifier(
+    deps: ChatDeps, runtime: ToolRuntime[ChatContext], term: str
+) -> ToolReturn:
+    """`APP-249` 같은 식별자로 이슈 하나를 찾습니다.
+
+    `issue(id:)`는 non-null 타입이라 없는 이슈는 값이 아니라 GraphQL `errors`로 옵니다.
+    그 원문(`Entity not found`)을 그대로 보여주지 않고 "못 찾았다"로 통일합니다.
+    **HTTP 실패는 여기서 안 삼킵니다** — 401을 "그 이슈가 없다"로 바꾸면 유저가
+    만료된 연동을 영영 못 찾습니다.
+    """
+    try:
+        data = await _query(deps, runtime, ISSUE_BY_IDENTIFIER_QUERY, {"id": term.upper()})
+    except LinearError:
+        return failure("그 이슈를 찾지 못했습니다.")
+    except FailureError as exc:
+        return failure(str(exc))
+    issue = data.get("issue")
+    if not issue:
+        return failure("그 이슈를 찾지 못했습니다.")
+    return success(_issue_line(issue))
 
 
 def build_search_issues(deps: ChatDeps) -> BaseTool:
     @tool("linear_search_issues", response_format="content_and_artifact")
     async def linear_search_issues(term: str, runtime: ToolRuntime[ChatContext]) -> ToolReturn:
-        """Linear 이슈를 제목으로 찾습니다."""
+        """Linear 이슈를 찾습니다.
+
+        `term`이 `APP-249`처럼 팀 키-숫자 식별자 모양이면 그 이슈 하나를 정확히
+        찾습니다. 그 모양이 아니면 제목에 `term`이 들어간 이슈를 찾습니다
+        (대소문자 구분 없음).
+
+        이슈를 고치기 전에 이 도구로 `issue_id`(UUID)와 **현재 라벨**을 확인합니다.
+        라벨을 바꿀 때 현재 라벨을 빠뜨리면 지워집니다.
+        """
+        if _ISSUE_IDENTIFIER.match(term):
+            return await _issue_by_identifier(deps, runtime, term)
         try:
             data = await _query(deps, runtime, SEARCH_QUERY, {"term": term})
         except FailureError as exc:
             return failure(str(exc))
-        nodes = data.get("issueSearch", {}).get("nodes", [])
+        nodes = _nodes(data, "issueSearch")
         if not nodes:
             return success("그 제목으로 찾은 이슈가 없습니다.")
-        return success(
-            "\n".join(
-                f"- {n['identifier']} {n['title']} ({n['state']['name']}) {n['url']}" for n in nodes
-            )
-        )
+        return success("\n".join(_issue_line(n) for n in nodes))
 
     return linear_search_issues
 
@@ -152,13 +321,26 @@ def build_create_issue(deps: ChatDeps) -> BaseTool:
         runtime: ToolRuntime[ChatContext],
         description: str = "",
         project_id: str = "",
+        assignee_id: str = "",
+        priority: int = 0,
+        label_ids: list[str] | None = None,
+        state_id: str = "",
+        due_date: str = "",
     ) -> ToolReturn:
         """Linear 이슈를 만듭니다. **승인이 필요한 도구입니다.**
 
-        `team_id`는 `linear_list_teams`, `project_id`는 `linear_list_projects` 결과에서
-        고릅니다. 프로젝트가 하나면 그것을 붙이고, 여럿이면 사용자에게 이름으로 물어봅니다.
-        프로젝트 없이 만들어도 됩니다 — 그때는 `project_id`를 비웁니다.
+        `team_id`는 `linear_list_teams`에서, 나머지 id는 전부
+        `linear_list_team_options` 결과에서 고릅니다. 프로젝트가 하나면 그것을 붙이고,
+        여럿이면 사용자에게 이름으로 물어봅니다. 프로젝트 없이 만들어도 됩니다.
+
+        `priority`는 `0` 없음, `1` 긴급, `2` 높음, `3` 보통, `4` 낮음입니다.
+        `-1`(또는 안 넘김)은 `0`과 똑같이 "지정하지 않음"으로 처리됩니다. 그 밖의 값은
+        거부됩니다.
+        `due_date`는 `2026-08-03` 형식입니다.
         """
+        error = _priority_error(priority)
+        if error:
+            return failure(error)
         try:
             data = await _query(
                 deps,
@@ -166,15 +348,23 @@ def build_create_issue(deps: ChatDeps) -> BaseTool:
                 CREATE_MUTATION,
                 {
                     "teamId": team_id,
-                    # 빈 문자열을 그대로 보내면 Linear가 없는 프로젝트로 읽고 거절합니다.
+                    # **안 준 값은 `null`로 보냅니다.** 빈 문자열을 그대로 보내면 Linear가
+                    # 없는 대상으로 읽고 거절합니다. 수정과 정반대인 이유는 새 이슈에는
+                    # `null`이 지울 기존 값이 없기 때문입니다.
                     "projectId": project_id or None,
                     "title": title,
                     "description": description,
+                    "assigneeId": assignee_id or None,
+                    # 0과 -1 둘 다 Linear에서 "없음"이라 안 보내는 것과 같습니다.
+                    "priority": priority if priority > 0 else None,
+                    "labelIds": label_ids or None,
+                    "stateId": state_id or None,
+                    "dueDate": due_date or None,
                 },
             )
         except FailureError as exc:
             return failure(str(exc))
-        issue = data.get("issueCreate", {}).get("issue")
+        issue = (data.get("issueCreate") or {}).get("issue")
         if not issue:
             return failure("이슈를 만들지 못했습니다.")
         return success(
@@ -184,15 +374,84 @@ def build_create_issue(deps: ChatDeps) -> BaseTool:
     return linear_create_issue
 
 
+def build_update_issue(deps: ChatDeps) -> BaseTool:
+    @tool("linear_update_issue", response_format="content_and_artifact")
+    async def linear_update_issue(
+        issue_id: str,
+        runtime: ToolRuntime[ChatContext],
+        assignee_id: str = "",
+        priority: int = UNCHANGED,
+        label_ids: list[str] | None = None,
+        state_id: str = "",
+        due_date: str = "",
+        project_id: str = "",
+    ) -> ToolReturn:
+        """Linear 이슈를 고칩니다. **승인이 필요한 도구입니다.**
+
+        `issue_id`는 `linear_search_issues` 결과의 `id`(UUID)입니다. 나머지 id는
+        `linear_list_team_options` 결과에서 고릅니다. 안 넘긴 값은 그대로 둡니다.
+
+        **`label_ids`는 전체 목록입니다.** 라벨 하나를 더하려면 `linear_search_issues`가
+        보여준 현재 라벨 id를 전부 담고 새 id를 더해서 보냅니다. 새 id만 보내면
+        기존 라벨이 지워집니다. **빈 리스트 `[]`를 보내면 라벨을 전부 지웁니다.**
+
+        `priority`는 `0` 없음, `1` 긴급, `2` 높음, `3` 보통, `4` 낮음입니다.
+        **기본값 `-1`(또는 안 넘김)은 그대로 두고, `0`을 보내면 우선순위를 지웁니다.**
+        `due_date`는 `2026-08-03` 형식입니다.
+        """
+        error = _priority_error(priority)
+        if error:
+            return failure(error)
+        # **키를 빼는 것과 `null`을 넣는 것이 다릅니다.** GraphQL은 변수에 값이 없으면
+        # 입력 객체에서 그 필드를 빼지만, `null`을 주면 "지워라"가 됩니다. 담당자만
+        # 붙이려는 요청에 `projectId: null`이 실리면 이슈가 프로젝트에서 떨어집니다.
+        #
+        # 진위 판정을 쓰면 안 됩니다. `priority=0`은 "우선순위를 지워라",
+        # `label_ids=[]`는 "라벨을 전부 지워라"인데 둘 다 조용히 빠집니다.
+        variables: dict[str, object] = {"id": issue_id}
+        if assignee_id:
+            variables["assigneeId"] = assignee_id
+        if priority != UNCHANGED:
+            variables["priority"] = priority
+        if label_ids is not None:
+            variables["labelIds"] = label_ids
+        if state_id:
+            variables["stateId"] = state_id
+        if due_date:
+            variables["dueDate"] = due_date
+        if project_id:
+            variables["projectId"] = project_id
+        if len(variables) == 1:
+            return failure("바꿀 내용이 없습니다. 무엇을 바꿀지 알려 주세요.")
+        try:
+            data = await _query(deps, runtime, UPDATE_MUTATION, variables)
+        except FailureError as exc:
+            return failure(str(exc))
+        issue = (data.get("issueUpdate") or {}).get("issue")
+        if not issue:
+            return failure("이슈를 수정하지 못했습니다.")
+        return success(
+            f"{issue['identifier']} 이슈를 수정했습니다: {issue['url']}", url=issue["url"]
+        )
+
+    return linear_update_issue
+
+
 SPECS: tuple[ToolSpec, ...] = (
     ToolSpec(name="linear.list_teams", kind="read", credential=CREDENTIAL, build=build_list_teams),
     ToolSpec(
-        name="linear.list_projects", kind="read", credential=CREDENTIAL, build=build_list_projects
+        name="linear.list_team_options",
+        kind="read",
+        credential=CREDENTIAL,
+        build=build_list_team_options,
     ),
     ToolSpec(
         name="linear.search_issues", kind="read", credential=CREDENTIAL, build=build_search_issues
     ),
     ToolSpec(
         name="linear.create_issue", kind="write", credential=CREDENTIAL, build=build_create_issue
+    ),
+    ToolSpec(
+        name="linear.update_issue", kind="write", credential=CREDENTIAL, build=build_update_issue
     ),
 )
