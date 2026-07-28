@@ -8,7 +8,9 @@ LangChain의 `content_and_artifact` 규약에 실어 나릅니다. 도구가 `(t
 모델은 `content`만 보고, 우리는 `artifact`로 성패와 링크를 읽습니다.
 """
 
+from collections.abc import Mapping
 from dataclasses import dataclass
+from typing import Any
 
 __all__ = ["ToolResult", "failure", "success"]
 
@@ -29,6 +31,24 @@ class ToolResult:
     def as_tool_return(self) -> tuple[str, "ToolResult"]:
         """`response_format="content_and_artifact"` 도구가 돌려줄 형태입니다."""
         return self.text, self
+
+    @classmethod
+    def of(cls, artifact: Any) -> "ToolResult | None":
+        """`ToolMessage.artifact`를 읽습니다. 우리 것이 아니면 `None`입니다.
+
+        **`isinstance`만으로는 안 됩니다.** checkpoint 직렬화가 dataclass를 dict로
+        바꿔 놓습니다 (`JsonPlusSerializer` 왕복 확인). 재개된 대화의 메시지를 읽을 때
+        `isinstance`가 조용히 실패해서 실패한 도구가 success로 보입니다.
+        """
+        if isinstance(artifact, cls):
+            return artifact
+        if isinstance(artifact, Mapping) and "text" in artifact:
+            return cls(
+                text=str(artifact["text"]),
+                failed=bool(artifact.get("failed", False)),
+                url=artifact.get("url"),
+            )
+        return None
 
 
 def success(text: str, *, url: str | None = None) -> tuple[str, ToolResult]:

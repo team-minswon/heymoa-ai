@@ -120,3 +120,20 @@ async def test_승인_404가_code_message_본문이다() -> None:
     assert body["code"] == "NOT_FOUND"
     assert "detail" not in body
     assert isinstance(body["message"], str)
+
+
+# ── APP-267: checkpoint 왕복 뒤에도 성패를 읽는다 ──────────────────────
+def test_artifact가_checkpoint_왕복으로_dict가_돼도_실패를_읽는다() -> None:
+    """`JsonPlusSerializer`가 dataclass를 dict로 바꿉니다.
+
+    `isinstance`만 보면 재개된 대화에서 실패한 도구가 조용히 success로 보입니다.
+    """
+    from langgraph.checkpoint.serde.jsonplus import JsonPlusSerializer
+
+    failed = _message(failure("이슈를 만들지 못했습니다."))
+    serializer = JsonPlusSerializer()
+    restored = serializer.loads_typed(serializer.dumps_typed([failed]))[0]
+
+    assert not isinstance(restored.artifact, ToolResult), "전제가 깨졌으면 이 테스트가 무의미합니다"
+    assert _finished(restored).status == "error"
+    assert _mark_failure(restored).status == "error"

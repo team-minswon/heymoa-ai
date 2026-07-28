@@ -419,8 +419,8 @@ def _mark_failure(message: Any) -> Any:
     """
     if not isinstance(message, ToolMessage):
         return message
-    result = message.artifact
-    if not isinstance(result, ToolResult) or not result.failed:
+    result = ToolResult.of(message.artifact)
+    if result is None or not result.failed:
         return message
     return ToolMessage(
         content=message.content,
@@ -459,7 +459,7 @@ def _finished(message: ToolMessage) -> ToolFinished:
     **`url`을 본문에서 찾지 않습니다.** 예전에는 `http`로 시작하는 첫 단어를 집었는데,
     조회 결과에 섞인 남의 링크가 "만든 리소스"로 나갔습니다. 이제 도구가 명시합니다.
     """
-    result = message.artifact if isinstance(message.artifact, ToolResult) else None
+    result = ToolResult.of(message.artifact)
     failed = message.status == "error" or (result is not None and result.failed)
     return ToolFinished(
         tool_call_id=str(message.tool_call_id),
