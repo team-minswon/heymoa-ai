@@ -27,7 +27,7 @@ def to_wire(event: ChatTurnEvent) -> AnyChatEvent:
     """도메인 이벤트를 계약 형식으로 옮깁니다.
 
     짝이 없으면 `KeyError`가 납니다 — 도메인 이벤트만 더하고 wire 모델을 안 만든 경우인데,
-    그 이벤트를 처음 흘리기 전에 `test_chat_events`가 먼저 잡습니다.
+    그 이벤트를 처음 흘리기 전에 `test_chat_event_contract`가 먼저 잡습니다.
     """
     wire = _BY_SOURCE[type(event)]
     return wire(**{wire_name(f.name): getattr(event, f.name) for f in fields(event)})
