@@ -1,6 +1,10 @@
 #!/usr/bin/env bash
 # EC2 heymoa-ai에서 도는 배포 스크립트입니다. CD가 SSM으로 이걸 부르고, 사람이 직접 돌려도 됩니다.
-# 시크릿은 만지지 않습니다 — 앱이 기동할 때 Secrets Manager에서 직접 읽습니다.
+#
+# 시크릿은 앱이 기동할 때 Secrets Manager에서 직접 읽습니다. **딱 하나만 예외입니다** —
+# OTel의 `GRAFANA_CLOUD_OTLP_TOKEN`은 여기서 꺼내 환경으로 넘깁니다(APP-255).
+# `opentelemetry-instrument`가 **프로세스 시작 시점에** 그 값을 읽어서, 앱이 lifespan에서
+# 읽는 것으로는 이미 늦기 때문입니다.
 #
 # **새 컨테이너가 헬스체크를 못 넘기면 이전 이미지로 되돌립니다.** 안 그러면 기동에 실패한
 # 컨테이너가 운영에 남아 heymoa-server의 AI 호출이 통째로 끊깁니다. CD가 빨갛게 되는 것과
@@ -39,7 +43,7 @@ wait_for_health() {
     return 1
 }
 
-for command_name in git docker curl; do
+for command_name in git docker curl aws jq; do
     if ! command -v "${command_name}" >/dev/null 2>&1; then
         echo "필요한 명령이 없습니다: ${command_name}" >&2
         exit 1
@@ -47,6 +51,26 @@ for command_name in git docker curl; do
 done
 
 cd "${PROJECT_DIR}"
+
+echo "== OTel 토큰을 시크릿에서 꺼냅니다"
+# 값이 프로세스 인자나 셸 히스토리에 남지 않게 파이프로만 흘립니다.
+# `jq -e`가 키가 없거나 null이면 실패시킵니다 — 없는 채로 진행하면 compose의 `:?`가
+# 뒤늦게 막고, 그때는 컨테이너가 이미 교체되던 중일 수 있습니다.
+export GRAFANA_CLOUD_OTLP_TOKEN
+if ! GRAFANA_CLOUD_OTLP_TOKEN="$(
+    aws secretsmanager get-secret-value \
+        --region "${AWS_REGION:-ap-northeast-2}" \
+        --secret-id "${APP_SECRET_ID:-heymoa/ai/prod}" \
+        --query SecretString --output text --no-cli-pager |
+        jq -er '.GRAFANA_CLOUD_OTLP_TOKEN'
+)"; then
+    echo "시크릿에서 GRAFANA_CLOUD_OTLP_TOKEN을 읽지 못했습니다." >&2
+    echo "값은 base64(\"인스턴스ID:glc_토큰\")이고 glc_ 토큰 자체가 아닙니다." >&2
+    exit 1
+fi
+# 배포가 끝나거나 중간에 죽어도 환경에 남기지 않습니다.
+trap 'unset GRAFANA_CLOUD_OTLP_TOKEN' EXIT
+echo "   읽었습니다 (${#GRAFANA_CLOUD_OTLP_TOKEN}자)"
 
 echo "== 코드를 받습니다 (${BRANCH})"
 git fetch --prune origin "${BRANCH}"
