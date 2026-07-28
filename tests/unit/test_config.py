@@ -7,6 +7,7 @@ pydantic 자체 동작(기본값이 있다·타입을 강제한다·환경변수
 """
 
 import pathlib
+import re
 
 import pytest
 from pydantic import ValidationError
@@ -49,6 +50,29 @@ def _env_names(cls: type[EnvSettings]) -> set[str]:
         else:
             names.add(field.alias or name.upper())
     return names
+
+
+DIRECT_ENV = {"AWS_REGION", "APP_SECRET_ID", "RDS_SECRET_ID", "DATABASE_URL_TEMPLATE"}
+"""`Settings` 필드가 아니라 `aws_secrets.py`가 `os.environ`에서 직접 읽는 것들입니다.
+
+설정 표에 안 나와서 빠뜨리기 쉽고, **빠졌을 때의 결과가 넷 다 다릅니다** — region은
+기동을 죽이고, 앱 시크릿 ID는 기본값으로 돌고, RDS 둘은 DB URL을 로컬로 남깁니다.
+그래서 예시 파일이 넷을 다 보여줘야 합니다.
+"""
+
+
+def test_env_example이_모든_키를_담는다() -> None:
+    """운영자가 이 파일만 보고 설정을 다 알 수 있어야 합니다.
+
+    빠진 키가 있으면 그 설정의 존재를 모릅니다 — 실제로 일곱이 빠져 있었습니다
+    (PR #70 리뷰 1·4회차 P2).
+    """
+    example = (pathlib.Path(__file__).resolve().parents[2] / ".env.example").read_text()
+    # **줄 통째로 봅니다.** `f"{name}=" in example`이면 `REGION`이 `AWS_REGION=`에
+    # 걸려서 있는 것으로 판정됩니다 (PR #70 리뷰 6회차 P3).
+    written = set(re.findall(r"^#?\s*([A-Z][A-Z0-9_]*)=", example, re.MULTILINE))
+
+    assert (ENV_NAMES | DIRECT_ENV) - written == set()
 
 
 def test_영역을_나눠도_환경변수_이름이_그대로다() -> None:
