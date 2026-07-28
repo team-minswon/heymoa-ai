@@ -788,3 +788,28 @@ async def test_수정_성공이_이슈_링크를_싣는다() -> None:
     )
 
     assert result.url == "https://linear.app/y"
+
+
+async def test_생성_url이_문자열이_아니면_링크_없이_성공한다() -> None:
+    """Linear가 200과 함께 모양이 깨진 `url`(`{}`)을 줘도 그 시점에 이슈는 이미
+    만들어진 뒤입니다. 여기서 도구를 실패로 뒤집으면 사용자가 이미 끝난 요청을
+    중복으로 다시 보냅니다 — 링크만 빼고 성공으로 보고해야 합니다."""
+    body = {"data": {"issueCreate": {"issue": {"identifier": "APP-1", "url": {}}}}}
+
+    result = await _run(linear.build_create_issue, _replies(body, []), team_id="T1", title="제목")
+
+    assert not result.failed
+    assert result.url is None
+
+
+async def test_수정_url이_문자열이_아니면_링크_없이_성공한다() -> None:
+    """생성과 같은 결함이 수정 경로에도 있었습니다 — 같은 모양으로 만드는 함수를
+    같이 씁니다."""
+    body = {"data": {"issueUpdate": {"issue": {"identifier": "APP-1", "url": 123}}}}
+
+    result = await _run(
+        linear.build_update_issue, _replies(body, []), issue_id="6deed810", assignee_id="U1"
+    )
+
+    assert not result.failed
+    assert result.url is None

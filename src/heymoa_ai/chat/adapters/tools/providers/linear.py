@@ -320,6 +320,22 @@ def _label_text(node: dict[str, Any]) -> str:
     return listed + LABELS_TRUNCATED if _has_more(node, "labels") else listed
 
 
+def _write_success(issue: dict[str, Any], verb: str) -> ToolReturn:
+    """생성·수정 성공을 `ToolResult`로 만듭니다. `verb`는 `"만들었습니다"`·`"수정했습니다"`.
+
+    **`url`이 문자열이 아니면 담지 않습니다.** Linear가 200과 함께 모양이 깨진
+    `url`(예: `{}`)을 주면, 그 값을 그대로 `ToolResult.url`에 실었던 예전 코드는
+    `_linear_tool`도 못 잡는 성공 결과를 내보냈고, 진짜 실패는 한참 뒤 SSE 매핑의
+    url 검증에서야 터져 스트림이 끊겼습니다. **이 시점엔 쓰기가 이미 Linear에
+    반영된 뒤라** 도구를 실패로 뒤집으면 사용자가 이미 끝난 요청을 중복으로 다시
+    보냅니다. 그래서 링크만 빼고 성공으로 알립니다.
+    """
+    url = issue["url"]
+    link = url if isinstance(url, str) else None
+    text = f"{issue['identifier']} 이슈를 {verb}"
+    return success(text + f": {link}" if link else text, url=link)
+
+
 def _issue_line(n: dict[str, Any]) -> str:
     """이슈 하나를 한 줄로 씁니다. 식별자 조회와 제목 검색이 같은 모양을 씁니다."""
     return (
@@ -485,9 +501,7 @@ def build_create_issue(deps: ChatDeps) -> BaseTool:
         issue = _child(_child(data, "issueCreate"), "issue")
         if not issue:
             return failure("이슈를 만들지 못했습니다.")
-        return success(
-            f"{issue['identifier']} 이슈를 만들었습니다: {issue['url']}", url=issue["url"]
-        )
+        return _write_success(issue, "만들었습니다")
 
     return linear_create_issue
 
@@ -557,9 +571,7 @@ def build_update_issue(deps: ChatDeps) -> BaseTool:
         issue = _child(_child(data, "issueUpdate"), "issue")
         if not issue:
             return failure("이슈를 수정하지 못했습니다.")
-        return success(
-            f"{issue['identifier']} 이슈를 수정했습니다: {issue['url']}", url=issue["url"]
-        )
+        return _write_success(issue, "수정했습니다")
 
     return linear_update_issue
 
