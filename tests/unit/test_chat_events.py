@@ -1,4 +1,8 @@
-"""SSE 이벤트가 계약을 지키는지. schemathesis가 스트림을 못 보므로 여기가 유일한 강제 지점입니다."""
+"""SSE 이벤트의 직렬화와 검증 규칙.
+
+계약 원본과의 대조(이름·필드·optional 여부)는 [`test_chat_event_contract.py`]에 있습니다.
+여기는 그 모델이 실제로 어떻게 직렬화되고 무엇을 거절하는지를 봅니다.
+"""
 
 import json
 
@@ -9,12 +13,9 @@ from heymoa_ai.presentation.schemas.agent_chats import AgentChatMessageRequest
 from heymoa_ai.presentation.schemas.chat_events import (
     AnyChatEvent,
     ChatEvent,
-    ErrorEvent,
     MessageEnd,
     MessageStart,
     Token,
-    ToolApprovalRequest,
-    ToolApprovalResolved,
     ToolCallResult,
     ToolCallStart,
     to_sse,
@@ -25,32 +26,6 @@ pytestmark = pytest.mark.unit
 CHAT_ID = "0K9GVJT2C4Q2A"
 """**13자 TSID입니다.** server가 실제로 보내는 값이라 `UUID`로 두면 첫 요청에서 파싱이 터집니다."""
 MESSAGE_ID = "0K9GVJT2C4Q2B"
-
-
-def test_계약의_여덟_이벤트가_전부_있다() -> None:
-    names = {
-        e.model_fields["event"].default
-        for e in (
-            MessageStart,
-            Token,
-            ToolCallStart,
-            ToolApprovalRequest,
-            ToolApprovalResolved,
-            ToolCallResult,
-            MessageEnd,
-            ErrorEvent,
-        )
-    }
-    assert names == {
-        "message_start",
-        "token",
-        "tool_call_start",
-        "tool_approval_request",
-        "tool_approval_resolved",
-        "tool_call_result",
-        "message_end",
-        "error",
-    }
 
 
 def test_sse_프레임은_event와_data_두_줄이다() -> None:
