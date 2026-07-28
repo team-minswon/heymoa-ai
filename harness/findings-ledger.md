@@ -107,3 +107,4 @@ codex 리뷰 지적을 누적합니다. **append만 하고 규칙화하지 않�
 | 2026-07-28 | APP-258 | 56 | harness/v003-2026-07-25/rules/writing-code.md | P2 | 문서 정합 | 상시 rule의 레이어 매핑이 같은 PR의 목표 구조(슬라이스별 api/adapters)와 충돌 (수용 — 표에 APP-263 뒤 열 추가) |
 | 2026-07-28 | APP-258 | 56 | harness/v003-2026-07-25/README.md | P2 | 문서 정합 | rule을 여섯 번째로 추가하고 README의 "rule 5개"와 표를 안 고침 (수용) |
 | 2026-07-28 | APP-258 | 56 | docs/issues/APP-258-architecture-restructure/spec.md | P2 | 문서 정합 | 이행 표·그래프에 APP-274가 빠지고 APP-273의 선행 269 간선이 없음 (수용) |
+| 2026-07-28 | APP-258 | 56 | docs/issues/APP-258-architecture-restructure/spec.md | P2 | 문서 정합 | 자식 이슈 수와 커밋 상태 기록이 실제와 어긋남 (수용 — 3회차) |
