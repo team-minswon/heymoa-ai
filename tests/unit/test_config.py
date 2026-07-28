@@ -54,7 +54,9 @@ def _env_names(cls: type[EnvSettings]) -> set[str]:
 DIRECT_ENV = {"AWS_REGION", "APP_SECRET_ID", "RDS_SECRET_ID", "DATABASE_URL_TEMPLATE"}
 """`Settings` 필드가 아니라 `aws_secrets.py`가 `os.environ`에서 직접 읽는 것들입니다.
 
-설정 표에 안 나와서 빠뜨리기 쉬운데, 없으면 **운영 기동이 조용히 로컬 기본값으로 돕니다.**
+설정 표에 안 나와서 빠뜨리기 쉽고, **빠졌을 때의 결과가 넷 다 다릅니다** — region은
+기동을 죽이고, 앱 시크릿 ID는 기본값으로 돌고, RDS 둘은 DB URL을 로컬로 남깁니다.
+그래서 예시 파일이 넷을 다 보여줘야 합니다.
 """
 
 
