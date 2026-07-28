@@ -1,0 +1,361 @@
+<title>APP-253 · Linear 이슈 필드 지정</title>
+<style>
+  :root {
+    --ground: #FBFAFC;
+    --panel: #F3F1F6;
+    --ink: #1C1B22;
+    --muted: #6E6A7C;
+    --rule: #DAD6E2;
+    --rule-strong: #3D3A66;
+    --wrong: #A8443A;
+    --wrong-bg: #F7EAE8;
+    --right: #2F6B4F;
+    --right-bg: #E7F0EA;
+    --code-bg: #ECE9F1;
+
+    --mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, monospace;
+    --sans: "Apple SD Gothic Neo", Pretendard, "Noto Sans KR", "Malgun Gothic", system-ui, sans-serif;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --ground: #15141A;
+      --panel: #1D1B24;
+      --ink: #E8E6EF;
+      --muted: #948FA6;
+      --rule: #302D3C;
+      --rule-strong: #8B86C4;
+      --wrong: #E08B80;
+      --wrong-bg: #2C1E1C;
+      --right: #7FBF9C;
+      --right-bg: #17281F;
+      --code-bg: #23212C;
+    }
+  }
+  :root[data-theme="dark"] {
+    --ground: #15141A;
+    --panel: #1D1B24;
+    --ink: #E8E6EF;
+    --muted: #948FA6;
+    --rule: #302D3C;
+    --rule-strong: #8B86C4;
+    --wrong: #E08B80;
+    --wrong-bg: #2C1E1C;
+    --right: #7FBF9C;
+    --right-bg: #17281F;
+    --code-bg: #23212C;
+  }
+  :root[data-theme="light"] {
+    --ground: #FBFAFC;
+    --panel: #F3F1F6;
+    --ink: #1C1B22;
+    --muted: #6E6A7C;
+    --rule: #DAD6E2;
+    --rule-strong: #3D3A66;
+    --wrong: #A8443A;
+    --wrong-bg: #F7EAE8;
+    --right: #2F6B4F;
+    --right-bg: #E7F0EA;
+    --code-bg: #ECE9F1;
+  }
+
+  body {
+    background: var(--ground);
+    color: var(--ink);
+    font-family: var(--sans);
+    line-height: 1.65;
+    -webkit-font-smoothing: antialiased;
+    /* 한국어는 어절 단위로 끊어야 읽힙니다. 기본값은 글자 중간에서 끊습니다. */
+    word-break: keep-all;
+    overflow-wrap: break-word;
+  }
+  .wrap {
+    max-width: 52rem;
+    margin: 0 auto;
+    padding: 3.5rem 1.5rem 6rem;
+    display: flex;
+    flex-direction: column;
+    gap: 3.25rem;
+  }
+
+  .eyebrow {
+    font-family: var(--mono);
+    font-size: 0.7rem;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--muted);
+  }
+
+  header { display: flex; flex-direction: column; gap: 0.75rem; }
+  header h1 {
+    font-size: clamp(1.7rem, 4vw, 2.4rem);
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    line-height: 1.2;
+    text-wrap: balance;
+  }
+  header .lede { color: var(--muted); max-width: 42ch; }
+  .meta {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.4rem 1.25rem;
+    font-family: var(--mono);
+    font-size: 0.75rem;
+    color: var(--muted);
+    border-top: 1px solid var(--rule);
+    padding-top: 0.85rem;
+    margin-top: 0.4rem;
+  }
+  .meta b { color: var(--ink); font-weight: 600; }
+
+  section { display: flex; flex-direction: column; gap: 1.1rem; }
+  section > h2 {
+    font-size: 1.05rem;
+    font-weight: 650;
+    letter-spacing: -0.01em;
+    padding-bottom: 0.55rem;
+    border-bottom: 2px solid var(--rule-strong);
+  }
+  p { max-width: 62ch; }
+  code {
+    font-family: var(--mono);
+    font-size: 0.85em;
+    background: var(--code-bg);
+    padding: 0.1em 0.35em;
+    border-radius: 3px;
+  }
+
+  .compare { display: grid; grid-template-columns: 1fr 1fr; gap: 1px; background: var(--rule); border: 1px solid var(--rule); }
+  @media (max-width: 34rem) { .compare { grid-template-columns: 1fr; } }
+  .compare > div { background: var(--panel); padding: 1.1rem 1.2rem; display: flex; flex-direction: column; gap: 0.7rem; }
+  .compare .tag { font-family: var(--mono); font-size: 0.7rem; letter-spacing: 0.1em; text-transform: uppercase; }
+  .before .tag { color: var(--wrong); }
+  .after .tag { color: var(--right); }
+  .fieldrow { display: flex; justify-content: space-between; gap: 1rem; font-family: var(--mono); font-size: 0.8rem; border-bottom: 1px dotted var(--rule); padding-bottom: 0.3rem; }
+  .fieldrow span:first-child { color: var(--muted); }
+  .fieldrow .empty { color: var(--wrong); }
+  .fieldrow .set { color: var(--right); }
+  .note { font-size: 0.82rem; color: var(--muted); }
+
+  .flow { display: flex; flex-direction: column; gap: 0.6rem; }
+  .flowrow { display: flex; align-items: stretch; gap: 0.5rem; flex-wrap: wrap; }
+  .step {
+    font-family: var(--mono);
+    font-size: 0.76rem;
+    border: 1px solid var(--rule);
+    background: var(--panel);
+    padding: 0.5rem 0.7rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.15rem;
+  }
+  .step b { font-weight: 600; }
+  .step em { font-style: normal; font-size: 0.68rem; color: var(--muted); font-family: var(--sans); }
+  .step.gated { border-color: var(--rule-strong); border-left-width: 3px; }
+  .arrow { align-self: center; color: var(--muted); font-family: var(--mono); font-size: 0.9rem; }
+  .flowcap { font-size: 0.78rem; color: var(--muted); font-family: var(--mono); }
+
+  .tablewrap { overflow-x: auto; border: 1px solid var(--rule); }
+  table { border-collapse: collapse; width: 100%; font-size: 0.85rem; min-width: 34rem; }
+  th, td { text-align: left; padding: 0.65rem 0.85rem; border-bottom: 1px solid var(--rule); vertical-align: top; }
+  th { font-family: var(--mono); font-size: 0.7rem; letter-spacing: 0.1em; text-transform: uppercase; color: var(--muted); background: var(--panel); font-weight: 500; }
+  tbody tr:last-child td { border-bottom: none; }
+  td.num { font-family: var(--mono); font-variant-numeric: tabular-nums; white-space: nowrap; }
+
+  .errata { display: flex; flex-direction: column; gap: 0; border: 1px solid var(--rule); }
+  .item { display: grid; grid-template-columns: 2.2rem 1fr; border-bottom: 1px solid var(--rule); }
+  .item:last-child { border-bottom: none; }
+  .item .idx { font-family: var(--mono); font-size: 0.75rem; color: var(--muted); background: var(--panel); display: flex; justify-content: center; padding-top: 1rem; border-right: 1px solid var(--rule); }
+  .item .body { padding: 0.95rem 1.1rem; display: flex; flex-direction: column; gap: 0.5rem; }
+  .item h3 { font-size: 0.95rem; font-weight: 640; }
+  .pair { display: flex; flex-direction: column; gap: 0.3rem; font-family: var(--mono); font-size: 0.76rem; }
+  .pair span { padding: 0.32rem 0.55rem; }
+  .pair .was { background: var(--wrong-bg); color: var(--wrong); }
+  .pair .now { background: var(--right-bg); color: var(--right); }
+
+  ul { display: flex; flex-direction: column; gap: 0.4rem; padding-left: 1.1rem; max-width: 62ch; }
+  li::marker { color: var(--muted); }
+
+  .callout { border: 1px solid var(--rule-strong); padding: 1rem 1.15rem; display: flex; flex-direction: column; gap: 0.6rem; background: var(--panel); }
+  .callout .eyebrow { color: var(--rule-strong); }
+
+  footer { border-top: 1px solid var(--rule); padding-top: 1rem; font-family: var(--mono); font-size: 0.72rem; color: var(--muted); }
+  a { color: inherit; text-underline-offset: 3px; }
+  a:focus-visible, :focus-visible { outline: 2px solid var(--rule-strong); outline-offset: 2px; }
+</style>
+
+<div class="wrap">
+
+  <header>
+    <div class="eyebrow">APP-253 · heymoa-ai</div>
+    <h1>회의 중에 말한 담당자와 우선순위가, 이제 진짜 필드로 들어갑니다</h1>
+    <p class="lede">지금까지는 설명란에 글자로만 적혔습니다. 이미 만든 이슈를 고칠 방법도 없었습니다.</p>
+    <div class="meta">
+      <span>브랜치 <b>feat/app-253/linear-issue-fields</b></span>
+      <span>커밋 <b>15</b></span>
+      <span>도구 <b>8 → 9</b></span>
+    </div>
+  </header>
+
+  <section>
+    <h2>무엇이 문제였나</h2>
+    <p>
+      챗봇이 Linear에 보내던 것은 팀·프로젝트·제목·설명 넷뿐이었습니다. "담당자 한지원, 우선순위 높음"이라고
+      말해도 그 값은 설명란 텍스트가 됐습니다. 실제로 <code>APP-249</code>가 그렇게 만들어졌습니다.
+    </p>
+    <div class="compare">
+      <div class="before">
+        <div class="tag">이전 — APP-249</div>
+        <div class="fieldrow"><span>Assignee</span><span class="empty">비어 있음</span></div>
+        <div class="fieldrow"><span>Priority</span><span class="empty">비어 있음</span></div>
+        <div class="fieldrow"><span>Labels</span><span class="empty">비어 있음</span></div>
+        <p class="note">값은 설명란에 문장으로만 남았습니다. 목록에서 걸러지지도, 정렬되지도 않습니다.</p>
+      </div>
+      <div class="after">
+        <div class="tag">이후</div>
+        <div class="fieldrow"><span>Assignee</span><span class="set">한지원</span></div>
+        <div class="fieldrow"><span>Priority</span><span class="set">High</span></div>
+        <div class="fieldrow"><span>Labels</span><span class="set">heymoa-ai</span></div>
+        <p class="note">마감일·상태·프로젝트도 같이 지정됩니다. 이미 만든 이슈도 고칠 수 있습니다.</p>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <h2>도구가 어떻게 움직이나</h2>
+    <div class="flow">
+      <div class="flowrow">
+        <div class="step"><b>linear_list_teams</b><em>팀 고르기</em></div>
+        <div class="arrow">→</div>
+        <div class="step"><b>linear_list_team_options</b><em>프로젝트·담당자·상태·라벨을 한 번에</em></div>
+        <div class="arrow">→</div>
+        <div class="step gated"><b>linear_create_issue</b><em>승인 필요</em></div>
+      </div>
+      <div class="flowrow">
+        <div class="step"><b>linear_search_issues</b><em>제목 또는 APP-249로 찾기</em></div>
+        <div class="arrow">→</div>
+        <div class="step gated"><b>linear_update_issue</b><em>승인 필요 · 신규</em></div>
+      </div>
+      <p class="flowcap">굵은 왼쪽 선 = 사람이 승인해야 실행됩니다</p>
+    </div>
+    <p>
+      조회 도구를 새로 만드는 대신 기존 <code>linear_list_projects</code>를 넓혔습니다. 같은 팀을 두 도구가
+      나눠 조회하면 모델이 둘 다 부르거나 잘못 고릅니다. 라벨은 팀이 아니라 워크스페이스 전역에도 있어서
+      (<code>Improvement</code>·<code>Bug</code>·<code>Feature</code>) 루트 쿼리에서 가져옵니다.
+    </p>
+  </section>
+
+  <section>
+    <h2>리뷰가 잡은 것</h2>
+    <p>
+      네 가지 모두 <b>문서에 적힌 동작과 실제 코드가 달랐던</b> 경우입니다. 테스트는 초록이었고, 사용자에게는
+      성공으로 보였을 것들입니다.
+    </p>
+    <div class="errata">
+      <div class="item">
+        <div class="idx">01</div>
+        <div class="body">
+          <h3>라벨 이름이 승인 화면에서 사라졌다</h3>
+          <p class="note">id를 가리는 정규식이 탐욕적이라 붙어 있던 라벨 이름까지 함께 삼켰습니다.</p>
+          <div class="pair">
+            <span class="was">· 라벨: heymoa-ai(id: …), Bug(id: …)  →  · 라벨:))</span>
+            <span class="now">· 라벨: heymoa-ai, Bug</span>
+          </div>
+        </div>
+      </div>
+      <div class="item">
+        <div class="idx">02</div>
+        <div class="body">
+          <h3>"우선순위 없애줘"가 조용히 무시됐다</h3>
+          <p class="note">빈 값을 "안 준 것"으로 처리해서, 담당자와 함께 요청하면 담당자만 바뀌고 성공이라고 답했습니다. 라벨 전체 제거도 같은 이유로 막혀 있었습니다.</p>
+          <div class="pair">
+            <span class="was">priority=0 · label_ids=[] → 무시, 성공 보고</span>
+            <span class="now">둘 다 반영. 범위 밖 값은 실패로 알림</span>
+          </div>
+        </div>
+      </div>
+      <div class="item">
+        <div class="idx">03</div>
+        <div class="body">
+          <h3>이슈 번호로는 찾을 수가 없었다</h3>
+          <p class="note">검색이 제목만 보는데, 수정 도구가 필요로 하는 id를 얻을 유일한 통로였습니다. 가장 흔한 요청이 실패했습니다.</p>
+          <div class="pair">
+            <span class="was">"APP-249에 라벨 붙여줘" → 그 제목으로 찾은 이슈가 없습니다</span>
+            <span class="now">이슈 번호는 바로 조회, 나머지는 제목 검색</span>
+          </div>
+        </div>
+      </div>
+      <div class="item">
+        <div class="idx">04</div>
+        <div class="body">
+          <h3>승인 화면이 무엇을 바꾸는지 안 알려줬다</h3>
+          <p class="note">라벨 전체를 갈아치울 수 있는 쓰기인데 도구 이름 한 줄만 떴습니다. 이제 바뀌는 필드를 적습니다. 내부 id는 화면에 나가지 않습니다.</p>
+          <div class="pair">
+            <span class="was">linear.update_issue</span>
+            <span class="now">linear.update_issue: 담당자, 라벨</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <h2>검증 상태</h2>
+    <div class="tablewrap">
+      <table>
+        <thead>
+          <tr><th>성공 기준</th><th>판정</th><th>결과</th></tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>지정한 담당자·우선순위·라벨이 실제 필드로 들어간다</td>
+            <td class="num">단위 테스트</td>
+            <td>전송 내용 통과 · 화면 확인은 사람 몫</td>
+          </tr>
+          <tr>
+            <td>기존 이슈 수정이 승인 게이트를 거친다</td>
+            <td class="num">통합 테스트 18건</td>
+            <td>통과</td>
+          </tr>
+          <tr>
+            <td>수정 도구가 승인 대상 목록에 있다</td>
+            <td class="num">단정 1건</td>
+            <td>통과</td>
+          </tr>
+          <tr>
+            <td>라벨을 더해도 기존 라벨이 남는다</td>
+            <td class="num">단위 테스트 5건</td>
+            <td>도구 계약 통과 · 모델 동작은 사람 몫</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="note">
+      전체 <b>363 통과 · 3 실패</b>(두 번 실행, 동일). 실패 3건은 이 브랜치 이전부터 있던 것으로,
+      계약 문서 저장소가 이 머신에 체크아웃돼 있지 않아서입니다. 린트·타입·레이어 검사는 모두 통과했습니다.
+    </p>
+    <div class="callout">
+      <div class="eyebrow">사람이 확인해야 하는 것</div>
+      <p>
+        실제 Linear 워크스페이스에 대고 두 가지를 확인해야 합니다. 담당자·우선순위·라벨을 지정해 만든 이슈가
+        Linear 화면에서 그 필드로 보이는지, 그리고 라벨을 하나 더할 때 모델이 기존 라벨을 함께 보내 유지하는지.
+        둘 다 자동으로 판정할 수 없어 통과 처리하지 않았습니다.
+      </p>
+    </div>
+  </section>
+
+  <section>
+    <h2>남겨둔 것</h2>
+    <ul>
+      <li>도구가 라벨을 대신 합치지 않습니다. 그렇게 하면 채팅으로 라벨을 뗄 수 없어집니다.</li>
+      <li>이슈 번호 인식 규칙이 <code>utf-8</code> 같은 검색어를 이슈 번호로 오인합니다.</li>
+      <li>담당자·상태·마감일·프로젝트는 "비우기"가 안 됩니다. 우선순위와 라벨만 됩니다.</li>
+      <li>추정치·상위 이슈·사이클, 그리고 GitHub 쪽 같은 확장은 범위 밖입니다.</li>
+    </ul>
+    <p class="note">전체 목록은 진행 원장에 있습니다. 전부 병합을 막지 않는 항목입니다.</p>
+  </section>
+
+  <footer>
+    설계 docs/issues/APP-253-linear-issue-fields/spec.md · 계획 plan.md
+  </footer>
+
+</div>
