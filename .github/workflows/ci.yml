@@ -71,6 +71,12 @@ jobs:
         # 운영 파일만 봅니다. 루트의 `docker-compose.yml`은 `env_file` 최신 문법을 써서
         # 낡은 compose provider에서 거짓 실패가 납니다. 배포를 막는 것은 이 파일이라
         # 여기만 게이트로 둡니다.
+        #
+        # `${VAR:?}`로 필수를 표시한 값에는 더미를 줍니다. 이 잡이 보는 것은 스키마이지
+        # 시크릿의 존재가 아닙니다. 실제 값은 `deploy.sh`가 Secrets Manager에서 읽고,
+        # 없으면 거기서 배포를 끊습니다.
+        env:
+          GRAFANA_CLOUD_OTLP_TOKEN: ci-schema-check
         run: docker compose -f deploy/compose.yml config --quiet
 
       - name: Lint
