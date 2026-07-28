@@ -105,3 +105,13 @@ codex 리뷰 지적을 누적합니다. **append만 하고 규칙화하지 않�
 | 2026-07-26 | APP-195 | 40 | src/heymoa_ai/presentation/schemas/analyses.py | P2 | 계약 정합 | 검증 완화(ge=0 제거)가 생성 OpenAPI의 minimum:0까지 지워 계약과 어긋남 (수용 — 제약은 json_schema_extra로 문서에만, 판정은 런타임으로 분리) |
 | 2026-07-28 | APP-250 | 54 | src/heymoa_ai/presentation/errors.py | P1 | 시크릿 유출 | 검증 실패를 로그로 내면서 msg에 입력값이 없다고 단정했으나 analyses.py validator 둘이 callbackUrl 전문을 {value!r}로 끼움 (수용 — validator 문구에서 값 제거, 회귀 테스트 추가) |
 | 2026-07-28 | APP-266 | 57 | docs/issues/APP-266-depends-wiring/plan.md | P2 | 문서 정합 | 계획서가 주입 인자를 compose=로 안내했으나 실제 이름은 build= (수용 — 같은 오기 2곳 전부 수정) |
+| 2026-07-28 | APP-258 | 56 | harness/v003-2026-07-25/rules/writing-code.md | P2 | 문서 정합 | 상시 rule의 레이어 매핑이 같은 PR의 목표 구조(슬라이스별 api/adapters)와 충돌 (수용 — 표에 APP-263 뒤 열 추가) |
+| 2026-07-28 | APP-258 | 56 | harness/v003-2026-07-25/README.md | P2 | 문서 정합 | rule을 여섯 번째로 추가하고 README의 "rule 5개"와 표를 안 고침 (수용) |
+| 2026-07-28 | APP-258 | 56 | docs/issues/APP-258-architecture-restructure/spec.md | P2 | 문서 정합 | 이행 표·그래프에 APP-274가 빠지고 APP-273의 선행 269 간선이 없음 (수용) |
+| 2026-07-28 | APP-258 | 56 | docs/issues/APP-258-architecture-restructure/spec.md | P2 | 문서 정합 | 자식 이슈 수와 커밋 상태 기록이 실제와 어긋남 (수용 — 3회차) |
+| 2026-07-28 | APP-258 | 56 | docs/issues/APP-258-architecture-restructure/spec.md | P2 | 문서 정합 | 목표 구조가 APP-267이 없앨 실패 마커를 base.py 책임으로 되살림 (수용 — 4회차) |
+| 2026-07-28 | APP-258 | 56 | docs/issues/APP-258-architecture-restructure/spec.md | P2 | 문서 정합 | platform 규칙이 "두 슬라이스가 다 쓰는 것만"이라 composition root를 담을 자리가 없음 (수용 — 책임 둘로 명시) |
+| 2026-07-28 | APP-258 | 56 | harness/v003-2026-07-25/rules/writing-code.md | P2 | 사실 오류 | OCP 사례를 "노드를 늘리지 않습니다"로 적었으나 SECTIONS 추가는 실제로 노드를 늘림 (수용) |
+| 2026-07-28 | APP-258 | 56 | docs/issues/APP-258-architecture-restructure/spec.md | P2 | 문서 정합 | "동작을 안 바꾼다" 선언이 APP-270의 insights 의존 추가와 충돌 (수용 — 이슈별로 갈라 적음) |
+| 2026-07-28 | APP-258 | 56 | harness/v003-2026-07-25/rules/writing-code.md | P2 | 문서 정합 | 폴더 승격 조건이 흐름도(셋이면)와 목록(셋을 다 만족)으로 갈림 (수용 — 조건 하나 + 신호 둘로) |
+| 2026-07-28 | APP-258 | 56 | docs/issues/APP-258-architecture-restructure/spec.md | P2 | 반려 | api→adapters 계층이 의존 방향을 깬다는 지적. 지금 계약이 presentation→infrastructure로 같은 모양이라 유지가 맞음 |

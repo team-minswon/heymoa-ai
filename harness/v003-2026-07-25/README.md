@@ -1,7 +1,7 @@
 # harness v003 (2026-07-25)
 
 이슈 하나를 받아 PR까지 끝내는 데 필요한 것만 남긴 하네스입니다.
-skill 8개, rule 5개, agent 8개, hook 1개입니다.
+skill 8개, rule 6개, agent 8개, hook 1개입니다.
 
 v002를 스냅샷으로 잇고, 하네스 자기수정 직군 하나와 skill 셋을 더했습니다. 신규는
 `harness-workflow-engineer` agent와 completion-gate·decomposing-issues·diagnosing-bugs
@@ -29,6 +29,7 @@ hook은 v002 그대로입니다. rule은 둘이 한 줄씩 바뀌었습니다 �
 | [`writing-issues`](rules/writing-issues.md) | 이슈는 설계 문서가 아닙니다. 네 덩어리로 짧게 쓰고 spec을 링크합니다 |
 | [`issue-tracking`](rules/issue-tracking.md) | 상태 전이 시점과 댓글을 다는 다섯 순간 |
 | [`autonomous-run`](rules/autonomous-run.md) | 사용자가 자리를 비운 구간에서 승인 게이트를 스스로 통과하고 기록합니다 |
+| [`writing-code`](rules/writing-code.md) | Clean Architecture·SOLID·Clean Code 원전과 이 레포의 배치·쪼개는 기준 |
 
 `.claude/rules/`는 CLAUDE.md와 같은 우선순위로 launch 때 전부 로드됩니다. 그래서 CLAUDE.md를
 안 건드리고도 항상 걸리는 규칙을 하네스가 가질 수 있습니다. 대신 매번 컨텍스트를 먹으니
