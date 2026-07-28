@@ -9,8 +9,8 @@ class AnalysisFailedError(Exception):
 
 
 class AnalysisTimeoutError(AnalysisFailedError):
-    """provider 타임아웃이거나 노드 제한 시간 초과. server가 재시도할 신호로 씁니다."""
+    """provider 타임아웃이거나 노드 제한 시간을 넘겼습니다. server가 재시도할 신호입니다."""
 
 
 class ContextUnavailableError(Exception):
-    """컨텍스트 조회 실패. server가 "AI가 죽었나"와 "내가 안 줬나"를 갈라 보려고 나눕니다."""
+    """컨텍스트를 못 가져왔습니다. server가 "AI가 죽었나"와 "내가 안 줬나"를 갈라 봅니다."""

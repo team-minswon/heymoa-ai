@@ -27,7 +27,7 @@ Langfuse trace가 그림을 다 보여줬다.
 | 게이트 | 고른 것 | 왜 | 되돌리려면 |
 |---|---|---|---|
 | 프로덕션 컨테이너 파일 직접 수정 | 했다 | 재현 조건(낡은 풀)이 프로덕션에만 있었다. 이미지 재빌드로는 그 상태를 못 만든다 | 컨테이너 recreate하면 사라진다. 그래서 같은 내용을 리포에 반영해 뒀다 |
-| 수정 범위 | keepalive + `tcp_user_timeout` + `check` 셋 다 | 하나씩으로는 안 막힌다. `check`의 `SELECT 1`도 죽은 소켓에서 같이 매달린다 | `di.py`의 `build_checkpoint_pool` 하나만 되돌리면 된다 |
+| 수정 범위 | keepalive + `tcp_user_timeout` + `check` 셋 다 | 하나씩으로는 안 막힌다. `check`의 `SELECT 1`도 죽은 소켓에서 같이 매달린다 | **되돌리는 조건은 [ADR](../../decisions/2026-07-28-checkpoint-connection-stability.md)이 갖는다.** 여기 적으면 둘이 갈라진다 |
 | 검증 실패 이유를 로그로 | 남기기로 했다 | `/internal/v1/analyses` 400의 이유를 접근 로그만 보고는 못 알아냈다. 넣자마자 `body: Field required`가 나왔다 | `errors.py`의 `logger.warning` 한 줄 |
 | Langfuse 프롬프트 등록 | 했다 (`register_prompts`) | 매 턴 경고 두 줄이 찍히고 Langfuse에서 프롬프트를 고쳐도 반영되지 않았다. 스크립트가 멱등이고 코드 상수를 그대로 올린다 | Langfuse에서 `production` 라벨을 떼면 된다 |
 | `LANGFUSE_BASE_URL`을 compose에 | compose에 넣었다 (Secrets Manager 아님) | 비밀이 아니고, env가 시크릿보다 우선이라 두 곳에 두면 헷갈린다 | compose에서 한 줄 지우면 기본값 US로 돌아간다 |

@@ -36,13 +36,13 @@ class ToolSpec:
     build: Callable[[ChatDeps], BaseTool]
     """함수인 이유는 `SPECS`가 모듈 상수라 클라이언트·저장소를 import 시점에 못 알아서입니다."""
     max_chars: int = 4000
-    """결과 상한. **도구 결과는 checkpoint에 남아 후속 턴 프롬프트에 계속 실립니다** —
+    """결과 상한입니다. **도구 결과는 checkpoint에 남아 후속 턴 프롬프트에 계속 실립니다** —
     긴 회의 하나를 읽는 것만으로 이후가 영원히 커집니다. 자를 때는 행 단위입니다.
     """
 
     @property
     def provider(self) -> str:
-        """계약 이름의 앞부분 (`linear.create_issue` → `linear`). profile이 이 단위로 고릅니다.
+        """계약 이름의 앞부분입니다 (`linear.create_issue` → `linear`). profile이 이 단위로 고릅니다.
 
         **`ToolSpec`은 profile 이름을 모릅니다** — 알면 도구가 대화 종류에 묶입니다.
         """

@@ -19,7 +19,7 @@ LOG_FORMAT = "%(asctime)s [%(otelTraceID)s,%(otelSpanID)s] %(levelname)-7s %(nam
 
 MAX_BYTES = 50 * 1024 * 1024
 BACKUP_COUNT = 20
-"""50MB × 20 ≈ 1GB (heymoa-server logback과 같은 수준).
+"""50MB × 20 ≈ 1GB입니다. heymoa-server의 logback과 같은 수준으로 맞춥니다.
 
 **디스크를 지키는 유일한 장치입니다** — EC2 사용률을 볼 수단이 없습니다 (APP-248 항목 4).
 """

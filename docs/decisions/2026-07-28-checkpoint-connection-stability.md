@@ -8,6 +8,10 @@ status: active
 LangGraph checkpointer가 붙는 Postgres 커넥션 이야기다. 코드는
 `presentation/di.py`의 `build_checkpoint_pool` 하나뿐이고, 이 문서가 그 kwargs의 근거다.
 
+**장애 기록의 원본은 [APP-192](../issues/APP-192-prod-deployment/decisions.md)다.**
+실측치(952초 정지, `Send-Q` 1059바이트, `tcp_retries2=15`)와 당시 판단은 그쪽에 있다.
+이 문서는 그 결과로 굳은 규칙과 되돌리는 조건만 담는다.
+
 ## 왜 커넥션 하나로 안 쓰나
 
 `AsyncPostgresSaver.from_conn_string`은 커넥션을 하나 열고 재연결이 없다. Postgres
@@ -39,21 +43,24 @@ sequenceDiagram
 
 ## 그래서 셋을 겹친다
 
-하나만으로는 못 막는다.
+**셋이 서로 다른 구간을 덮는다.** 하나가 다른 하나를 대신하지 못한다.
 
-| 무엇 | 무엇을 막나 |
-|---|---|
-| `keepalives*` | 유휴 중에 죽은 흐름을 60초 안에 알아낸다 |
-| `tcp_user_timeout` | 이미 보낸 데이터가 ACK을 못 받을 때의 상한. **`Send-Q`에 쌓인 채 매달리던 그 경우를 끊는 것은 이 값뿐이다** |
-| `check` | 꺼내주기 전에 확인하고 죽었으면 버리고 새로 뽑는다. 사용자는 못 느낀다 |
+| 무엇 | 어느 구간 | 무엇을 막나 |
+|---|---|---|
+| `keepalives*` | **아무것도 안 보내는 동안** | 유휴 흐름이 죽은 것을 30 + 10×3 = 60초 안에 알아낸다. 이미 보낸 데이터의 ACK 지연에는 관여하지 않는다 |
+| `tcp_user_timeout` | **보낸 뒤 ACK을 기다리는 동안** | `Send-Q`에 쌓인 채 매달리던 경우를 끊는 것은 이 값뿐이다. keepalive는 송신 중에는 안 나간다 |
+| `check` | **풀에서 꺼내는 순간** | 죽은 커넥션을 사용자 요청에 물리지 않는다. 사용자는 못 느낀다 |
+
+`check`의 `SELECT 1`도 죽은 소켓에서는 같이 매달린다 — 그래서 `tcp_user_timeout` 없이
+`check`만 켜는 구성은 의미가 없다.
 
 `autocommit`·`prepare_threshold`·`row_factory` 셋은 LangGraph가 요구하는 값이고
 `from_conn_string`이 쓰는 것과 같다.
 
 ## 되돌리는 조건
 
-중간 장비가 사라지거나(같은 VPC 안으로 들어오거나) Postgres가 서버 쪽 keepalive를 확실히
-보내는 구성이 되면 `tcp_user_timeout`을 뺄 수 있다. **그 전에는 빼지 마라** — 이 값이
-없으면 `check`의 `SELECT 1`도 같이 매달린다.
+중간 장비가 사라지면(같은 VPC 안으로 들어오면) `tcp_user_timeout`을 뺄 수 있다.
+**그 전에는 빼지 마라.** Postgres 쪽 keepalive는 대안이 아니다 — 서버가 보내는 probe는
+우리가 이미 보낸 데이터의 ACK 상한을 만들어주지 않는다.
 
 풀 자체를 되돌리는 조건은 없다. 커넥션 하나 구성으로 돌아갈 이유가 없다.

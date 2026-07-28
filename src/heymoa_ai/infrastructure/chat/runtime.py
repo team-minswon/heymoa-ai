@@ -1,7 +1,10 @@
 """LangGraph runtime context.
 
 **여기 담긴 것은 checkpoint에 안 남습니다.** 크리덴셜이 이 길로만 흐르는 이유는
-CLAUDE.md 규칙 3에 있습니다. `graph.py`와 나눠 둔 것은 도구가 이 모듈을 가리키기 때문입니다.
+CLAUDE.md 규칙 3에 있습니다.
+
+`graph.py`에 합치면 **import가 순환합니다** — `graph.py` → registry → provider → 도구가
+다시 `ChatContext`를 가리킵니다. 그래서 별도 모듈입니다.
 """
 
 from dataclasses import dataclass

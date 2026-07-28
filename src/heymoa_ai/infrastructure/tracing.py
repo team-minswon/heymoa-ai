@@ -16,6 +16,10 @@ __all__ = ["build_tracing_callback_factory", "flush_tracing"]
 def build_tracing_callback_factory(settings: ObservabilitySettings) -> Callable[[], list[Any]]:
     """키가 없으면 빈 목록을, 있으면 **턴마다 새 핸들러**를 내는 팩토리입니다.
 
+    **수명이 둘로 갈립니다.** 전역 `Langfuse` 클라이언트는 여기서 기동 때 한 번만 만들고,
+    `CallbackHandler`만 턴마다 만듭니다 — 핸들러는 인자를 안 받고 그 전역 클라이언트를
+    찾아 씁니다. 클라이언트 생성까지 팩토리 안으로 옮기면 턴마다 다시 초기화됩니다.
+
     **목록이 아니라 팩토리인 이유는 `last_trace_id` 때문입니다.** 핸들러를 나눠 쓰면
     동시에 도는 두 턴이 서로의 trace를 집어서, 지연 점수가 엉뚱한 trace에 붙습니다.
     예외도 안 나고 숫자만 조용히 틀립니다.
