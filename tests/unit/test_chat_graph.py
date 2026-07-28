@@ -11,7 +11,9 @@ import pytest
 from langchain_core.callbacks import BaseCallbackHandler
 from langchain_core.language_models.fake_chat_models import GenericFakeChatModel
 from langchain_core.messages import AIMessage, ToolMessage
+from langchain_core.messages.tool import ToolCall
 
+from heymoa_ai.chat.adapters import approval_gate
 from heymoa_ai.chat.adapters import events as chat_events
 from heymoa_ai.chat.adapters.context import NoteIndex, WholeNote
 from heymoa_ai.chat.adapters.graph import LangGraphChatAgent
@@ -310,6 +312,57 @@ def test_finished_url과_identifier는_안_지워진다() -> None:
 
     assert result.summary == "APP-1 이슈를 만들었습니다: http://x/1"
     assert result.url == "http://x/1"
+
+
+# ── 승인 카드 요약 ────────────────────────────────────────────────────────
+
+
+def test_update_issue_승인_카드가_바뀌는_필드를_보여준다() -> None:
+    """`linear_update_issue`는 `title`도 `term`도 없어서 예전 `summarize`는
+    `linear.update_issue`만 찍었습니다 — 사용자가 무엇을 승인하는지 몰랐습니다.
+
+    **`summarize`의 출력은 `_redact_ids`를 안 거치고** `interrupt()` payload로 그대로
+    승인 카드가 됩니다 — 그래서 UUID인 `issue_id`·`assignee_id` 대신 바뀌는 필드
+    이름만 보여줘야 합니다.
+    """
+    call = ToolCall(
+        name="linear_update_issue",
+        id="c1",
+        args={
+            "issue_id": "d64901ac-1111-4a2b-8c3d-000000000001",
+            "assignee_id": "d64901ac-1111-4a2b-8c3d-000000000002",
+            "label_ids": ["L1", "L2"],
+        },
+    )
+
+    summary = approval_gate.summarize(call)
+
+    assert "담당자" in summary
+    assert "라벨" in summary
+    assert "우선순위" not in summary, "안 바뀌는 필드는 카드에 나오면 안 됩니다"
+    assert not chat_events._UUID_PATTERN.search(summary), f"카드에 UUID가 남았습니다: {summary}"
+
+
+def test_update_issue_승인_카드가_지우는_변경도_보여준다() -> None:
+    """`priority=0`은 "우선순위를 지워라", `label_ids=[]`는 "라벨을 전부 지워라"입니다.
+    진위 판정으로 고르면 지우는 승인이 카드에서 사라집니다."""
+    call = ToolCall(
+        name="linear_update_issue",
+        id="c1",
+        args={"issue_id": "x", "priority": 0, "label_ids": []},
+    )
+
+    summary = approval_gate.summarize(call)
+
+    assert "우선순위" in summary
+    assert "라벨" in summary
+
+
+def test_생성_카드는_여전히_제목을_보여준다() -> None:
+    """수정 분기가 나머지 도구의 요약을 바꾸면 안 됩니다."""
+    call = ToolCall(name="linear_create_issue", id="c1", args={"title": "배포 스크립트 수정"})
+
+    assert approval_gate.summarize(call) == "linear.create_issue: 배포 스크립트 수정"
 
 
 async def test_langfuse_prompt가_없으면_template를_끼우지_않는다() -> None:

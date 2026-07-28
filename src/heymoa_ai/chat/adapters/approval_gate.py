@@ -14,7 +14,7 @@ from heymoa_ai.chat.adapters.tools.registry import WRITE_TOOLS, contract_name
 from heymoa_ai.chat.adapters.tools.spec import ToolSpec  # noqa: F401 — 재수출 아님
 from heymoa_ai.chat.adapters.tsid import tsid
 
-__all__ = ["ApprovalRequest", "approve", "needs_approval", "summarize"]
+__all__ = ["UPDATE_ISSUE_FIELDS", "ApprovalRequest", "approve", "needs_approval", "summarize"]
 
 
 @dataclass(frozen=True, slots=True)
@@ -70,9 +70,48 @@ def approve(call: ToolCall) -> bool:
     return bool(interrupt(asdict(request)) == "APPROVED")
 
 
+UPDATE_ISSUE_FIELDS: tuple[tuple[str, str], ...] = (
+    ("assignee_id", "담당자"),
+    ("priority", "우선순위"),
+    ("label_ids", "라벨"),
+    ("state_id", "상태"),
+    ("due_date", "마감일"),
+    ("project_id", "프로젝트"),
+)
+"""`linear_update_issue`의 인자 → 승인 카드에 보여줄 한글 이름."""
+
+
 def summarize(call: ToolCall) -> str:
-    """승인 카드에 뜨는 한 줄입니다. 인자를 통째로 보여주면 카드가 읽히지 않습니다."""
+    """승인 카드에 뜨는 한 줄입니다. 인자를 통째로 보여주면 카드가 읽히지 않습니다.
+
+    **이 함수의 출력은 `events._redact_ids`를 안 거칩니다.** `approve()`가 만든
+    `interrupt()` payload와 `ToolStarted.summary`로 그대로 나갑니다 — 마스킹은
+    `_finished`가 도구 **결과**에만 겁니다. 그래서 여기서 UUID를 안 실어야 합니다.
+    """
     args = call["args"] or {}
-    title = args.get("title") or args.get("term") or ""
     name = contract_name(call["name"])
+    if call["name"] == "linear_update_issue":
+        # `title`도 `term`도 없는 도구입니다. 아래 아무것도 안 하면 카드에 도구 이름만
+        # 떠서, 사용자가 라벨을 통째로 갈아치우는 쓰기를 이름만 보고 승인합니다.
+        # id 값 대신 **바뀌는 필드 이름**을 이어 붙입니다.
+        fields = [label for key, label in UPDATE_ISSUE_FIELDS if _changes(args, key)]
+        return f"{name}: {', '.join(fields)}" if fields else name
+    title = args.get("title") or args.get("term") or ""
     return f"{name}: {title}" if title else name
+
+
+def _changes(args: dict[str, Any], key: str) -> bool:
+    """`linear_update_issue`가 GraphQL 변수를 조립할 때와 **같은 판정**입니다.
+
+    `priority`는 `-1`이 "그대로 둠"이고 `0`은 "지움"이라 변경입니다. `label_ids`는
+    `None`이 "그대로 둠"이고 `[]`는 "전부 지움"이라 변경입니다. 진위 판정을 쓰면
+    지우는 요청이 카드에서 사라집니다.
+    """
+    if key not in args:
+        return False
+    value = args[key]
+    if key == "priority":
+        return bool(value != -1)
+    if key == "label_ids":
+        return value is not None
+    return bool(value)
