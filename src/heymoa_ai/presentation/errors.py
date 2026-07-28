@@ -30,7 +30,12 @@ async def validation_error_handler(request: Request, exc: Exception) -> JSONResp
     reason = _describe(validation)
     # **이유를 로그에도 남깁니다.** 응답 본문으로만 나가면 400을 받은 쪽만 이유를 알고,
     # 우리는 접근 로그의 `400`만 보고 무엇이 틀렸는지 추측하게 됩니다.
-    # `msg`와 `loc`만 담기고 입력값은 안 담겨서 전사나 시크릿이 새지 않습니다.
+    #
+    # **`loc`과 `msg`만 담습니다. 그래서 validator가 메시지에 값을 끼우면 안 됩니다.**
+    # pydantic은 입력값을 `msg`가 아니라 `input`에 따로 담으므로 내장 오류는 안전한데,
+    # 우리가 쓰는 `ValueError`는 우리가 문구를 정합니다. 여기 로그는 CloudWatch에 30일
+    # 남으므로 `?token=…`이 붙은 URL이 한 번 새면 회수할 방법이 없습니다.
+    # `schemas/analyses.py`의 두 validator가 실제로 그랬습니다.
     logger.warning("요청 검증에 실패했습니다: %s %s %s", request.method, request.url.path, reason)
     body = ErrorResponse(code=INVALID_REQUEST, message=reason)
     return JSONResponse(status_code=HTTP_400_BAD_REQUEST, content=body.model_dump())
