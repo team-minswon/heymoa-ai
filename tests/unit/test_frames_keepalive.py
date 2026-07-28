@@ -10,11 +10,11 @@ from collections.abc import AsyncIterator
 import anyio
 import pytest
 
-from heymoa_ai.domain.entities.chat import TextDelta
+from heymoa_ai.domain.entities.chat import ChatTurnEvent, TextDelta
 from heymoa_ai.presentation.api import agent_chats
 
 
-async def _source(gaps: list[float]) -> AsyncIterator[object]:
+async def _source(gaps: list[float]) -> AsyncIterator[ChatTurnEvent]:
     """gap[i]만큼 자고 i번째 이벤트를 냅니다. 마지막 gap 뒤 소스가 끝납니다."""
     for i, gap in enumerate(gaps):
         await asyncio.sleep(gap)
@@ -67,7 +67,7 @@ class _Flag:
         self.closed = False
 
 
-async def _tracking_source(flag: _Flag, gaps: list[float]) -> AsyncIterator[object]:
+async def _tracking_source(flag: _Flag, gaps: list[float]) -> AsyncIterator[ChatTurnEvent]:
     """gap마다 이벤트를 내고, 소진 뒤에도 안 끝나게 오래 대기합니다.
 
     finally에서 flag를 세워 Lock 해제·승인 정리 같은 소스 자원 정리를 대신합니다.

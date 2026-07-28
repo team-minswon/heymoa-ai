@@ -10,11 +10,13 @@ import logging
 from collections.abc import AsyncGenerator, AsyncIterator
 
 import anyio
-from fastapi import Request, Response, status
+from fastapi import Response, status
 from fastapi.responses import JSONResponse, StreamingResponse
 
 from heymoa_ai.application.errors import NOT_FOUND
+from heymoa_ai.domain.entities.chat import ChatTurnEvent
 from heymoa_ai.presentation.api import internal_router
+from heymoa_ai.presentation.deps import ApprovalsDep, SendChatMessageDep
 from heymoa_ai.presentation.mappers.chat_events import to_wire
 from heymoa_ai.presentation.schemas.agent_chats import (
     AgentChatMessageRequest,
@@ -57,7 +59,7 @@ HEADERS = {
 async def send_message(
     chatId: str,  # noqa: N803 — 계약이 camelCase입니다
     payload: AgentChatMessageRequest,
-    request: Request,
+    send: SendChatMessageDep,
 ) -> StreamingResponse:
     # 메시지 본문과 toolCredentials는 남기지 않습니다. 전자는 개인정보, 후자는 비밀입니다.
     logger.info(
@@ -67,7 +69,6 @@ async def send_message(
         payload.chatKind,
         sorted(payload.toolCredentials),
     )
-    send = request.app.state.send_chat_message
     return StreamingResponse(
         _frames(send(payload.to_turn(chatId))),
         media_type=MEDIA_TYPE,
@@ -86,7 +87,7 @@ async def resolve_approval(
     chatId: str,  # noqa: N803 — 계약이 camelCase입니다
     approvalId: str,  # noqa: N803
     payload: ResolveToolApprovalRequest,
-    request: Request,
+    approvals: ApprovalsDep,
 ) -> Response:
     """대기 중인 SSE 스트림을 깨웁니다.
 
@@ -99,7 +100,7 @@ async def resolve_approval(
         approvalId,
         payload.decision,
     )
-    if not request.app.state.approvals.resolve(chatId, approvalId, payload.decision):
+    if not approvals.resolve(chatId, approvalId, payload.decision):
         # **계약이 404 본문을 `ErrorResponse`(`{code, message}`)로 정했습니다.**
         # `HTTPException`을 그냥 던지면 FastAPI 기본 `{detail}`이 나가서, server가
         # 이 엔드포인트의 에러 모델대로 파싱하지 못합니다. 400 경로가 `ErrorResponse`로
@@ -109,49 +110,69 @@ async def resolve_approval(
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
-async def _frames(events: AsyncIterator[object]) -> AsyncGenerator[str, None]:
-    """이벤트 사이가 비면 SSE comment keepalive를 흘려 연결을 살려 둡니다.
+KEEPALIVE_FRAME = ": keepalive\n\n"
 
-    **`asyncio.wait_for(anext(...))`를 쓰지 않습니다.** 타임아웃이 pending `__anext__`
-    태스크를 취소하고, 그 `CancelledError`가 승인 interrupt를 기다리는 소스 제너레이터로
-    전파돼 턴이 죽습니다. `asyncio.wait({task}, timeout=...)`은 타임아웃에 태스크를
-    취소하지 않으므로 이 패턴을 씁니다.
 
-    **클라이언트가 끊어 제너레이터가 닫힐 때 소스를 반드시 정리합니다.** 수동 태스크 관리라
-    바깥의 `async for`가 주던 전파(소스 제너레이터의 finally로 Lock 해제·승인 정리)가
-    사라졌습니다. 그래서 `finally`가 pending 태스크를 취소·회수하고, yield에 멈춰 있어
-    pending이 없더라도 소스를 명시적으로 `aclose`해 소스의 finally가 그 자리에서 돌게 합니다.
+class _Source:
+    """소스에서 하나씩 꺼내되 **타임아웃에 소스를 취소하지 않습니다.**
+
+    `asyncio.wait_for(anext(...))`를 쓰면 타임아웃이 pending `__anext__` 태스크를
+    취소하고, 그 `CancelledError`가 승인 interrupt를 기다리는 소스 제너레이터로 전파돼
+    턴이 죽습니다. `asyncio.wait({task}, timeout=...)`은 태스크를 취소하지 않습니다.
     """
-    iterator = aiter(events)
-    pending: asyncio.Task[object] | None = None
-    try:
-        while True:
-            if pending is None:
-                pending = asyncio.ensure_future(anext(iterator))
-            done, _ = await asyncio.wait({pending}, timeout=KEEPALIVE_INTERVAL_SECONDS)
-            if not done:
-                yield ": keepalive\n\n"
-                continue
-            task, pending = pending, None
-            try:
-                event = task.result()
-            except StopAsyncIteration:
-                return
-            yield to_sse(to_wire(event))  # type: ignore[arg-type]
-    finally:
-        # shield: 구형 ASGI(<2.4) 절단은 취소 스코프 **안**에서 aclose를 돌립니다.
-        # level-triggered 취소는 스코프 안 모든 await에서 CancelledError를 다시 내
-        # 정리를 완주 전에 끊습니다. shield로 감싸 pending 회수와 aclose가 끝까지 돕니다.
+
+    def __init__(self, events: AsyncIterator[ChatTurnEvent]) -> None:
+        self._iterator = aiter(events)
+        self._pending: asyncio.Task[ChatTurnEvent] | None = None
+
+    async def next(self, idle_seconds: float) -> ChatTurnEvent | None:
+        """다음 이벤트, 또는 그 시간 안에 아무것도 안 오면 `None`입니다.
+
+        소스가 끝나면 `StopAsyncIteration`이 그대로 올라갑니다.
+        """
+        if self._pending is None:
+            self._pending = asyncio.ensure_future(anext(self._iterator))
+        done, _ = await asyncio.wait({self._pending}, timeout=idle_seconds)
+        if not done:
+            return None
+        task, self._pending = self._pending, None
+        return task.result()
+
+    async def aclose(self) -> None:
+        """클라이언트가 끊었을 때 소스를 반드시 정리합니다.
+
+        수동 태스크 관리라 바깥 `async for`가 주던 전파(소스 `finally`의 Lock 해제·승인
+        정리)가 없습니다. pending을 회수하고, yield에 멈춰 있어 pending이 없더라도
+        소스를 명시적으로 `aclose`해 소스의 `finally`가 그 자리에서 돌게 합니다.
+
+        **shield가 필요합니다.** 구형 ASGI(<2.4) 절단은 취소 스코프 **안**에서 이 정리를
+        돌립니다. level-triggered 취소는 스코프 안 모든 await에서 `CancelledError`를 다시
+        내서 정리를 완주 전에 끊습니다.
+        """
         with anyio.CancelScope(shield=True):
             # pending 회수와 소스 aclose가 서로를 막지 않게 감쌉니다.
             try:
-                if pending is not None:
-                    pending.cancel()
+                if self._pending is not None:
+                    self._pending.cancel()
                     with contextlib.suppress(asyncio.CancelledError, Exception):
-                        await pending
+                        await self._pending
             finally:
-                if isinstance(iterator, AsyncGenerator):
-                    await iterator.aclose()
+                if isinstance(self._iterator, AsyncGenerator):
+                    await self._iterator.aclose()
+
+
+async def _frames(events: AsyncIterator[ChatTurnEvent]) -> AsyncGenerator[str, None]:
+    """이벤트 사이가 비면 SSE comment keepalive를 흘려 연결을 살려 둡니다."""
+    source = _Source(events)
+    try:
+        while True:
+            try:
+                event = await source.next(KEEPALIVE_INTERVAL_SECONDS)
+            except StopAsyncIteration:
+                return
+            yield KEEPALIVE_FRAME if event is None else to_sse(to_wire(event))
+    finally:
+        await source.aclose()
 
 
 __all__ = ["router"]
