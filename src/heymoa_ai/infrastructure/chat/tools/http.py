@@ -12,7 +12,7 @@ from langchain.tools import ToolRuntime
 from heymoa_ai.infrastructure.chat.runtime import ChatContext
 from heymoa_ai.infrastructure.chat.tools.types import ChatDeps
 
-__all__ = ["EXPIRED", "MALFORMED", "FailureError", "as_dict", "as_list", "bearer", "request"]
+__all__ = ["EXPIRED", "MALFORMED", "FailureError", "as_dict", "bearer", "request", "rows"]
 
 MALFORMED = "외부 도구가 예상과 다른 응답을 줬습니다."
 """**모양이 틀린 성공 응답을 빈 결과로 만들지 않습니다.**
@@ -84,9 +84,15 @@ def _lenient(response: Any) -> Any:
         return None
 
 
-def as_list(body: Any) -> list[Any]:
-    """목록을 기대한 자리입니다. 아니면 `FailureError`로 올립니다."""
-    if not isinstance(body, list):
+def rows(body: Any) -> list[dict[str, Any]]:
+    """딕셔너리 목록을 기대한 자리입니다. 하나라도 아니면 `FailureError`로 올립니다.
+
+    **항목을 조용히 거르지 않습니다.** 렌더 자리에서 `if isinstance(item, dict)`로
+    걸러내면 `["upstream error"]` 같은 응답이 빈 문자열 성공으로 나가서, 모델이
+    "결과가 없다"로 읽습니다. 바깥 목록만 보고 안쪽을 안 보면 같은 은폐가 한 겹
+    안쪽에 남습니다 — 리뷰에서 세 회차 연속으로 같은 종류가 나온 자리입니다.
+    """
+    if not isinstance(body, list) or any(not isinstance(item, dict) for item in body):
         raise FailureError(MALFORMED)
     return body
 

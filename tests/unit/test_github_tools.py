@@ -249,3 +249,26 @@ async def test_목록_자리에_딕셔너리가_오면_실패다() -> None:
     )
 
     assert result.failed, f"장애가 정상 빈 결과로 둔갑했습니다: {result.text}"
+
+
+async def test_목록_항목이_딕셔너리가_아니면_실패다() -> None:
+    """**바깥 목록만 보면 은폐가 한 겹 안쪽에 남습니다.**
+
+    `["upstream error"]`를 항목 필터로 걸러내면 빈 문자열 성공이 되어 모델이
+    "결과가 없다"로 읽습니다. 렌더 자리에서 거르지 않고 경계에서 한 번에 봅니다.
+    """
+    result = await _run(
+        github.build_list_repos, lambda _: httpx.Response(200, json=["upstream error"])
+    )
+
+    assert result.failed, f"장애가 빈 목록으로 둔갑했습니다: {result.text!r}"
+
+
+async def test_검색_항목이_딕셔너리가_아니면_실패다() -> None:
+    result = await _run(
+        github.build_search_issues,
+        lambda _: httpx.Response(200, json={"items": ["upstream error"]}),
+        term="배포",
+    )
+
+    assert result.failed

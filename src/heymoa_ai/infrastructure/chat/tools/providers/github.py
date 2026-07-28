@@ -15,9 +15,9 @@ from heymoa_ai.infrastructure.chat.runtime import ChatContext
 from heymoa_ai.infrastructure.chat.tools.http import (
     FailureError,
     as_dict,
-    as_list,
     bearer,
     request,
+    rows,
 )
 from heymoa_ai.infrastructure.chat.tools.result import failure, success
 from heymoa_ai.infrastructure.chat.tools.spec import ToolReturn, ToolSpec
@@ -83,7 +83,7 @@ def build_list_repos(deps: ChatDeps) -> BaseTool:
         물어보세요. `github_create_issue`가 그 값을 그대로 받습니다.
         """
         try:
-            repos = as_list(
+            repos = rows(
                 await request(
                     deps,
                     "GET",
@@ -98,9 +98,7 @@ def build_list_repos(deps: ChatDeps) -> BaseTool:
         if not repos:
             return success("접근할 수 있는 GitHub 저장소가 없습니다.")
         listed = "\n".join(
-            f"- {r.get('full_name')} ({'private' if r.get('private') else 'public'})"
-            for r in repos
-            if isinstance(r, dict)
+            f"- {r.get('full_name')} ({'private' if r.get('private') else 'public'})" for r in repos
         )
         # 한 페이지가 꽉 찼으면 뒤에 더 있을 수 있습니다. 모델이 "전부다"라고 믿으면
         # 목록에 없는 저장소를 요청받았을 때 이름을 지어냅니다.
@@ -133,16 +131,15 @@ def build_search_issues(deps: ChatDeps) -> BaseTool:
                     describe=describe,
                 )
             )
+            items = rows(body.get("items", []))
         except FailureError as exc:
             return failure(str(exc))
-        items = body.get("items", [])
         if not items:
             return success("그 조건으로 찾은 GitHub 이슈가 없습니다.")
         return success(
             "\n".join(
                 f"- #{i.get('number')} {i.get('title')} ({i.get('state')}) {i.get('html_url')}"
                 for i in items
-                if isinstance(i, dict)
             )
         )
 
