@@ -128,7 +128,10 @@ class CreateAnalysisRequest(Wire):
         """
         parsed = urlparse(value)
         if parsed.scheme not in ("http", "https") or not parsed.netloc:
-            raise ValueError(f"http(s) 절대 URL이 아니다: {value!r}")
+            # **값을 메시지에 넣지 않습니다.** 이 문구는 400 응답 본문이자 경고 로그로
+            # 나가는데(`errors.py`), URL에는 `?token=…` 같은 것이 붙을 수 있습니다.
+            # 로그는 CloudWatch에 30일 남습니다. 어느 필드인지는 `loc`이 이미 말해 줍니다.
+            raise ValueError("http(s) 절대 URL이 아니다")
         return value
 
     @model_validator(mode="after")
@@ -161,7 +164,10 @@ class CreateAnalysisRequest(Wire):
         normalized = _REPEATED_SLASH.sub("/", parts.path)
         expected = CALLBACK_PATH.format(analysis_id=self.analysisId)
         if normalized != expected or parts.query or parts.fragment:
-            raise ValueError(f"callback 경로가 계약과 다르다: {self.callbackUrl!r}")
+            # 같은 이유로 값을 안 넣습니다 — 위 `_require_http_url` 주석을 보세요.
+            # 여기가 특히 위험합니다. query가 붙었다는 것이 곧 거절 사유라, 이 분기에
+            # 도달한 URL은 **query를 달고 있을 가능성이 높습니다.**
+            raise ValueError("callback 경로가 계약과 다르다")
         self.callbackUrl = urlunsplit(parts._replace(path=normalized))
         return self
 
