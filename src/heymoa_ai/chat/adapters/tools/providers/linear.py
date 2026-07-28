@@ -59,7 +59,7 @@ query Search($term: String!) {
       title
       state { name }
       url
-      labels(first: 20) { nodes { id name } }
+      labels(first: 20) { nodes { id name } pageInfo { hasNextPage } }
     }
   }
 }
@@ -73,7 +73,7 @@ query IssueByIdentifier($id: String!) {
     title
     state { name }
     url
-    labels(first: 20) { nodes { id name } }
+    labels(first: 20) { nodes { id name } pageInfo { hasNextPage } }
   }
 }
 """
@@ -118,6 +118,19 @@ PRIORITIES = "0 없음, 1 긴급, 2 높음, 3 보통, 4 낮음"
 UNCHANGED = -1
 """수정에서 "그대로 둠", 생성에서 "지정하지 않음"입니다. `0`은 **우선순위 없음으로
 지우라는 값**이라 이 자리를 못 씁니다."""
+
+LABELS_TRUNCATED = (
+    " · [경고] 라벨이 더 있는데 목록이 여기서 잘렸습니다."
+    " 안 보이는 라벨이 있으므로 **이 이슈에는 label_ids를 절대 보내지 마세요** —"
+    " 보내면 여기 안 적힌 라벨이 지워집니다."
+    " 라벨을 바꿔야 하면 사용자에게 Linear에서 직접 바꿔 달라고 안내해 주세요."
+)
+"""`labels(first: 20)` 뒤가 남았을 때 붙습니다.
+
+**상한을 올리는 것으로는 안 됩니다.** `labelIds`가 교체 시맨틱이라, 못 본 라벨이
+하나라도 있으면 모델이 보내는 "전체 목록"이 전체가 아니고 나머지는 지워집니다.
+그래서 잘렸다는 사실을 모델이 읽는 본문에 싣고, 경고가 아니라 금지로 씁니다.
+"""
 
 
 class LinearError(FailureError):
@@ -167,6 +180,11 @@ def _nodes(container: Any, key: str) -> list[dict[str, Any]]:
     return ((container or {}).get(key) or {}).get("nodes") or []
 
 
+def _has_more(container: Any, key: str) -> bool:
+    """`{key: {pageInfo: {hasNextPage}}}`를 읽습니다. 중간이 `null`이어도 `False`입니다."""
+    return bool((((container or {}).get(key) or {}).get("pageInfo") or {}).get("hasNextPage"))
+
+
 def _priority_error(priority: int) -> str | None:
     """유효하면 `None`을, 아니면 사용자에게 보일 오류 문구를 돌려줍니다.
 
@@ -191,11 +209,12 @@ def _label_text(node: dict[str, Any]) -> str:
     같은 모양이고, `events._ID_LABEL_PATTERN`이 그 모양만 지우도록 짜여 있습니다.
     `이름(id: <id>)`처럼 붙여 쓰면 그 정규식의 `\\S*id`가 이름까지 함께 삼켜서 SSE
     요약에서 라벨명이 통째로 사라집니다.
+
+    **뒤가 남았으면 반드시 그 사실까지 씁니다** — `LABELS_TRUNCATED`를 보세요.
     """
     nodes = _nodes(node, "labels")
-    if not nodes:
-        return "없음"
-    return ", ".join(f"{n['name']} · id: {n['id']}" for n in nodes)
+    listed = ", ".join(f"{n['name']} · id: {n['id']}" for n in nodes) if nodes else "없음"
+    return listed + LABELS_TRUNCATED if _has_more(node, "labels") else listed
 
 
 def _issue_line(n: dict[str, Any]) -> str:
@@ -298,6 +317,11 @@ def build_search_issues(deps: ChatDeps) -> BaseTool:
 
         이슈를 고치기 전에 이 도구로 `issue_id`(UUID)와 **현재 라벨**을 확인합니다.
         라벨을 바꿀 때 현재 라벨을 빠뜨리면 지워집니다.
+
+        **라벨 줄에 `[경고]`가 붙어 있으면 라벨 목록이 잘린 것입니다.** 그때는
+        `linear_update_issue`에 `label_ids`를 넣지 마세요. 안 보이는 라벨이 지워집니다.
+        라벨을 바꿔야 하는 요청이면 사용자에게 Linear에서 직접 바꿔 달라고 안내하고,
+        나머지 필드만 고칩니다.
         """
         if _ISSUE_IDENTIFIER.match(term):
             return await _issue_by_identifier(deps, runtime, term)
@@ -394,6 +418,10 @@ def build_update_issue(deps: ChatDeps) -> BaseTool:
         **`label_ids`는 전체 목록입니다.** 라벨 하나를 더하려면 `linear_search_issues`가
         보여준 현재 라벨 id를 전부 담고 새 id를 더해서 보냅니다. 새 id만 보내면
         기존 라벨이 지워집니다. **빈 리스트 `[]`를 보내면 라벨을 전부 지웁니다.**
+
+        **`linear_search_issues`의 라벨 줄에 `[경고]`가 있었으면 `label_ids`를 아예
+        빼고 부릅니다.** 목록이 잘려 있어서 전체 목록을 만들 수가 없고, 보내면 안 보인
+        라벨이 지워집니다. 사용자에게 Linear에서 직접 바꿔 달라고 안내해 주세요.
 
         `priority`는 `0` 없음, `1` 긴급, `2` 높음, `3` 보통, `4` 낮음입니다.
         **기본값 `-1`(또는 안 넘김)은 그대로 두고, `0`을 보내면 우선순위를 지웁니다.**

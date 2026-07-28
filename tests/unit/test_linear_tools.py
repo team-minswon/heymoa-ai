@@ -189,6 +189,29 @@ async def test_라벨_형식이_sse_마스킹을_통과해도_이름이_남는�
     assert label_id_2 not in masked
 
 
+async def test_라벨이_더_있으면_검색이_잘렸다고_알린다() -> None:
+    """**`labelIds`는 교체 시맨틱입니다.** 21번째 라벨이 목록에서 빠진 줄 모르는 모델은
+    보여준 20개에 새 것 하나를 더해 보내고, 21번째는 그대로 지워집니다. 잘렸다는 사실을
+    모델이 읽는 본문에 실어야만 그 파괴적 교체를 막을 수 있습니다."""
+    sent: list[dict[str, Any]] = []
+    body = json.loads(json.dumps(SEARCH_BODY))
+    body["data"]["issueSearch"]["nodes"][0]["labels"]["pageInfo"] = {"hasNextPage": True}
+
+    result = await _run(linear.build_search_issues, _replies(body, sent), term="루프백")
+
+    # 대역이 `pageInfo`를 지어내 줘도, 쿼리가 그걸 안 물으면 실제로는 영영 안 옵니다.
+    assert "pageInfo { hasNextPage }" in sent[0]["query"]
+    assert "label_ids를 절대 보내지 마세요" in result.text, f"잘림이 안 보입니다: {result.text}"
+
+
+async def test_라벨이_다_나오면_경고를_안_붙인다() -> None:
+    """`hasNextPage`가 거짓인 평상시에는 경고가 없어야 합니다. 늘 붙으면 모델이 라벨을
+    영영 못 고칩니다."""
+    result = await _run(linear.build_search_issues, _replies(SEARCH_BODY, []), term="루프백")
+
+    assert "[경고]" not in result.text
+
+
 ISSUE_BY_ID_BODY: dict[str, Any] = {
     "data": {
         "issue": {
@@ -220,6 +243,19 @@ async def test_식별자로_검색하면_그_이슈를_정확히_찾는다() -> 
     # 라벨의 id 자체가 나와야 합니다 — `labelIds`는 교체 시맨틱이라 모델이 이 id를
     # 그대로 재전송해야 기존 라벨이 안 지워집니다. 이름만 있고 id가 빠지는 회귀를 잡습니다.
     assert "id: L1" in result.text
+
+
+async def test_식별자_조회도_라벨_잘림을_알린다() -> None:
+    """**두 쿼리가 같은 `labels(first: 20)`를 씁니다.** 제목 검색만 고치면 식별자로
+    들어온 이슈에서는 라벨이 그대로 지워집니다."""
+    sent: list[dict[str, Any]] = []
+    body = json.loads(json.dumps(ISSUE_BY_ID_BODY))
+    body["data"]["issue"]["labels"]["pageInfo"] = {"hasNextPage": True}
+
+    result = await _run(linear.build_search_issues, _replies(body, sent), term="APP-249")
+
+    assert "pageInfo { hasNextPage }" in sent[0]["query"]
+    assert "label_ids를 절대 보내지 마세요" in result.text, f"잘림이 안 보입니다: {result.text}"
 
 
 async def test_제목_모양_검색어는_여전히_제목_검색을_쓴다() -> None:
