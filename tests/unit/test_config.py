@@ -51,6 +51,18 @@ def _env_names(cls: type[EnvSettings]) -> set[str]:
     return names
 
 
+def test_env_example이_모든_키를_담는다() -> None:
+    """`architecture.md`가 `.env.example`을 전체 목록의 원본이라고 가리킵니다.
+
+    빠진 키가 있으면 운영자가 그 설정의 존재를 모릅니다 — 실제로 셋이 빠져 있었습니다
+    (PR #70 리뷰 1회차 P2).
+    """
+    example = (pathlib.Path(__file__).resolve().parents[2] / ".env.example").read_text()
+    missing = {name for name in ENV_NAMES if f"{name}=" not in example}
+
+    assert not missing
+
+
 def test_영역을_나눠도_환경변수_이름이_그대로다() -> None:
     """**이 분해가 깨뜨릴 수 있는 유일한 운영 계약입니다.**
 

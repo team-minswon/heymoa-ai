@@ -44,8 +44,27 @@ def test_실재하는_폴더가_전부_문서에_있다() -> None:
     assert _actual() <= _documented()
 
 
+def _documented_routes() -> set[str]:
+    """엔드포인트 표의 경로를 뽑습니다. 백틱 안의 `METHOD /path` 꼴입니다."""
+    table = DOC.read_text().split("## 우리가 구현하는 엔드포인트")[1].split("\n## ")[0]
+    return set(re.findall(r"`(?:GET|POST|PUT|PATCH|DELETE) ([^`]+)`", table))
+
+
+def _actual_routes() -> set[str]:
+    """앱이 실제로 여는 경로입니다. lifespan을 안 열어서 DB도 LLM도 안 건드립니다."""
+    from heymoa_ai.infrastructure.config import Settings
+    from heymoa_ai.presentation.app import create_app
+
+    return set(create_app(Settings()).openapi()["paths"])
+
+
+def test_엔드포인트_표가_실제_경로와_같다() -> None:
+    """**문자열 부재만 보면 다섯째가 생겨도 안 걸립니다.** 앱이 여는 경로와 직접 맞춥니다."""
+    assert _documented_routes() == _actual_routes()
+
+
 def test_엔드포인트_표에_미구현이_없다() -> None:
     """넷 다 동작합니다. '미구현'이 남아 있으면 문서가 첫날에 멈춘 신호입니다."""
-    endpoints = DOC.read_text().split("## 우리가 구현하는 엔드포인트")[1].split("\n## ")[0]
+    table = DOC.read_text().split("## 우리가 구현하는 엔드포인트")[1].split("\n## ")[0]
 
-    assert "미구현" not in endpoints
+    assert "미구현" not in table
