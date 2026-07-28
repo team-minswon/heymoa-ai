@@ -1,9 +1,8 @@
-"""운영 설정을 AWS Secrets Manager에서 읽습니다.
+"""운영 설정을 AWS Secrets Manager에서 읽습니다. `APP_ENV=prod`일 때만 붙습니다.
 
-`APP_ENV=prod`일 때만 `Settings`에 붙습니다. 파일로 떨구지 않고 **기동할 때마다** 읽는
-이유는 RDS 마스터 비밀번호가 7일마다 회전하기 때문입니다. 배포 시점에 읽어 환경변수로
-박아두면 회전 뒤 재연결하는 순간 인증이 깨지고, 그때는 재배포 말고는 손쓸 자리가 없습니다.
-기동할 때 읽으면 `docker restart` 하나로 회복됩니다.
+**배포가 아니라 기동할 때마다 읽습니다.** RDS 마스터 비밀번호가 7일마다 회전해서,
+환경변수로 박아두면 회전 뒤 재배포 말고는 손쓸 자리가 없습니다. 기동 때 읽으면
+`docker restart` 하나로 회복됩니다.
 """
 
 import json
@@ -23,17 +22,12 @@ DEFAULT_APP_SECRET_ID = "heymoa/ai/prod"  # noqa: S105
 def _load(secret_id: str) -> dict[str, str]:
     """시크릿 하나를 읽어 JSON으로 풉니다.
 
-    boto3를 함수 안에서 import하는 이유는 `local`·`dev`에서는 이 경로를 아예 타지 않기
-    때문입니다. 모듈 최상단에 두면 쓰지도 않는 곳에서 import 비용을 냅니다.
+    **region을 명시해 넘깁니다.** botocore는 `AWS_DEFAULT_REGION`만 보고 `AWS_REGION`은
+    안 보는데(1.43.56 확인), 운영 compose가 주는 것은 후자입니다. 명시하지 않으면
+    `NoRegionError`로 기동과 마이그레이션이 둘 다 시작 전에 실패합니다.
 
-    **캐시가 필요합니다.** 설정이 영역별로 나뉘어 있어서 이 소스가 기동 한 번에 다섯 번
-    붙습니다. 캐시가 없으면 같은 시크릿을 다섯 번 읽습니다. 프로세스가 기동할 때 한 번
-    읽는다는 성질은 그대로입니다 — 회전한 값은 재기동으로 받습니다.
-
-    **region을 명시해 넘깁니다.** botocore는 region을 `AWS_DEFAULT_REGION`에서만 읽고
-    `AWS_REGION`은 보지 않습니다(1.43.56의 조회 순서를 확인했습니다). 그런데 운영 compose가
-    주는 것은 `AWS_REGION` 쪽이라, 명시하지 않으면 `NoRegionError`로 마이그레이션과 기동이
-    **둘 다 시작 전에** 실패합니다. 값이 없으면 `None`을 넘겨 boto3의 평소 탐색에 맡깁니다.
+    캐시는 설정이 영역별로 나뉘어 이 소스가 기동 한 번에 다섯 번 붙기 때문입니다.
+    boto3 import가 함수 안에 있는 것은 `local`·`dev`가 이 경로를 안 타서입니다.
     """
     import boto3
 
@@ -44,13 +38,10 @@ def _load(secret_id: str) -> dict[str, str]:
 
 
 class AwsSecretsSource(PydanticBaseSettingsSource):
-    """시크릿 둘을 읽어 `Settings` 필드로 만듭니다.
+    """시크릿 둘(앱·RDS)을 읽어 설정 필드로 만듭니다.
 
-    - 앱 시크릿(`APP_SECRET_ID`): 키를 환경변수 이름 그대로 씁니다 (필드 alias와 같습니다)
-    - RDS 관리형 시크릿(`RDS_SECRET_ID`): 자격증명만 꺼내 `DATABASE_URL_TEMPLATE`에 채웁니다
-
-    주소와 DB 이름을 시크릿에 넣지 않는 이유는 그것이 비밀이 아니기 때문입니다. 템플릿은
-    compose에 커밋하고, 회전하는 자격증명만 시크릿에서 가져옵니다.
+    주소와 DB 이름은 비밀이 아니라 시크릿에 안 넣습니다 — 템플릿을 compose에 커밋하고
+    회전하는 자격증명만 가져와 채웁니다.
     """
 
     def __init__(self, settings_cls: type[BaseSettings]) -> None:

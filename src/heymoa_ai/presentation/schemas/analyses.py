@@ -20,14 +20,10 @@ REVERSED_SPAN = "시각 역전"
 _REPEATED_SLASH = re.compile(r"/{2,}")
 
 NON_NEGATIVE: dict[str, Any] = {"minimum": 0}
-"""**발행하는 스키마는 계약대로 엄격하고, 런타임은 관대합니다.** 그 비대칭이 의도입니다.
+"""**발행하는 스키마는 엄격하고 런타임은 관대합니다.** 그 비대칭이 의도입니다.
 
-계약(`TranscriptSegment.startMs/endMs`)이 `minimum: 0`이라 우리 OpenAPI도 그대로 내야
-합니다 — server가 무엇을 보내야 하는지는 안 바뀌었습니다. 하지만 `ge=0`으로 **검증**까지
-걸면 음수 행 하나가 요청 전체를 400으로 만들고, 그게 APP-195가 없앤 실패 모드입니다.
-
-그래서 제약은 문서에만 싣고 판정은 `unusable_reason()`이 합니다. 계약을 어긴 행은
-받아서 버립니다.
+`ge=0`으로 검증까지 걸면 음수 행 하나가 요청 전체를 400으로 만듭니다. 근거는
+[APP-195](../../../../docs/issues/APP-195-segment-validation-per-row/spec.md)에 있습니다.
 """
 
 CALLBACK_PATH = "/internal/v1/callbacks/analyses/{analysis_id}"
@@ -47,12 +43,9 @@ ID_MAX_LENGTH = 32
 class TranscriptSegmentIn(Wire):
     """전사 세그먼트 하나입니다.
 
-    **의미 판정으로 예외를 던지지 않습니다.** 던지면 행 하나가 요청 전체를 거절시키고,
-    server가 그 400을 삼켜 워치독이 같은 payload로 재시도합니다 (APP-195). 판정은
-    `unusable_reason()`으로 내놓고 버리는 것은 요청 수준에서 합니다.
-
-    타입 오류는 여전히 pydantic이 거절합니다. `startMs`가 정수가 아닌 것은 계약 위반이지
-    "내용이 빈 행"이 아닙니다.
+    **의미 판정으로 예외를 던지지 않습니다** — 던지면 행 하나가 요청 전체를 거절시킵니다
+    (APP-195). 판정은 `unusable_reason()`이 내놓고 버리는 것은 요청 수준에서 합니다.
+    타입 오류는 여전히 pydantic이 거절합니다.
     """
 
     text: str = Field(description="세그먼트 발화 내용. 공백만 있으면 이 행을 버립니다")

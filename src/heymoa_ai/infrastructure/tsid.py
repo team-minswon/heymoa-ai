@@ -1,11 +1,8 @@
-"""13자 TSID 발급 — server의 hypersistence `@Tsid`와 같은 Crockford Base32 형식입니다.
+"""13자 TSID 발급 — server의 hypersistence `@Tsid`와 같은 Crockford Base32입니다.
 
-`approvalId`처럼 server 승인 API path·공유 챗봇 조회 응답에 **공개 식별자로 노출되는** 값에 씁니다.
-server는 `^[0-9A-HJKMNP-TV-Z]{13}$`만 검증하고 디코드하지 않으므로, 시간순으로 정렬되는
-64비트 값을 그대로 인코딩합니다 — 상위 42비트는 epoch 이후 경과 밀리초, 하위 22비트는 난수입니다.
-
-난수 22비트만으로는 같은 밀리초에 몰아 발급하면 생일 문제로 겹칩니다. 그래서 hypersistence처럼
-**직전 발급값보다 반드시 큰 값**을 내보내 프로세스 안에서 유니크를 보장합니다.
+계약이 `^[0-9A-HJKMNP-TV-Z]{13}$`로 정했고 server는 디코드하지 않습니다. 상위 42비트가
+경과 밀리초, 하위 22비트가 난수입니다. **난수 22비트만으로는 같은 밀리초에 겹쳐서**,
+직전 발급값보다 반드시 큰 값을 내보내 프로세스 안에서 유니크를 보장합니다.
 """
 
 import secrets
