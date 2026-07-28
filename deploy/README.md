@@ -90,6 +90,11 @@ docker restart heymoa-ai
 DB 자격증명은 여기 없다. RDS 관리형 시크릿(`rds!db-…`)이 7일마다 회전하고, 앱이 그것도
 기동할 때 읽는다. 회전 뒤 DB 연결이 깨지면 같은 `docker restart` 하나로 회복된다.
 
+**`LANGFUSE_BASE_URL`은 비밀이 아니지만 여기 둔다.** 설정 소스 순서가
+`환경변수 → Secrets Manager`(`config.py`)라 compose에 같은 키를 넣으면 시크릿을 조용히
+덮는다. 그러면 시크릿에서 리전을 바꿔도 안 먹고, `docker restart` 하나로 끝날 일이
+재배포가 된다. 한 값은 한 곳에만 둔다. compose에 넣으려다 되돌린 적이 있다 (APP-250).
+
 ## 상태
 
 ```bash
