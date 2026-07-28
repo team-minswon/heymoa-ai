@@ -10,6 +10,7 @@ import httpx
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
+from conftest import compose_fake
 from heymoa_ai.domain.entities.analysis import AnalysisResult
 from heymoa_ai.infrastructure.config import Settings
 from heymoa_ai.presentation.app import create_app
@@ -52,10 +53,9 @@ def _build(migrated: str, analyzer: CountingAnalyzer, callbacks: list[httpx.Requ
             database_url=migrated,
             openai_api_key="sk-test",  # type: ignore[arg-type]
             heymoa_server_base_url="http://server",  # callbackUrl origin과 같아야 202입니다
-        )
+        ),
+        build=compose_fake(analyzer=analyzer, callback=httpx.MockTransport(handler)),
     )
-    app.state.analyzer_override = analyzer
-    app.state.transport_override = httpx.MockTransport(handler)
     return app
 
 

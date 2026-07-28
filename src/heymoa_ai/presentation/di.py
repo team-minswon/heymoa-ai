@@ -1,30 +1,121 @@
-"""구현을 정하는 곳. 실행 수단이나 저장소를 바꿀 때 고칠 파일은 여기 하나입니다."""
+"""구현을 정하는 곳. 실행 수단이나 저장소를 바꿀 때 고칠 파일은 여기 하나입니다.
 
-from collections.abc import Callable
+`compose`가 조립의 전부입니다. **`create_app`은 이 함수를 인자로 받습니다** — 그래서
+프로덕션 코드에 테스트용 갈아끼우기 구멍이 없고, 테스트는 자기 조립 함수를 넘깁니다.
+"""
+
+import logging
+from collections.abc import AsyncGenerator, Callable
+from contextlib import AbstractAsyncContextManager, asynccontextmanager
 from typing import Any
 
 import httpx
+from langgraph.checkpoint.postgres.aio import AsyncPostgresSaver
 from psycopg.rows import dict_row
 from psycopg_pool import AsyncConnectionPool
 
 from heymoa_ai.application.use_cases.run_analysis import RunAnalysis
 from heymoa_ai.application.use_cases.send_chat_message import SendChatMessage
 from heymoa_ai.domain.ports.analysis import AnalysisResultStore, TranscriptAnalyzer
+from heymoa_ai.infrastructure.analysis.embedding import OpenAIEmbedder
+from heymoa_ai.infrastructure.analysis.graph import LangGraphAnalyzer
+from heymoa_ai.infrastructure.chat.approval import InProcessApprovalRegistry
 from heymoa_ai.infrastructure.chat.graph import LangGraphChatAgent
 from heymoa_ai.infrastructure.chat.tools.types import ChatDeps
 from heymoa_ai.infrastructure.config import Settings
-from heymoa_ai.infrastructure.db import psycopg_url
+from heymoa_ai.infrastructure.db import create_engine, create_session_factory, psycopg_url
 from heymoa_ai.infrastructure.heymoa_server.context_client import HttpContextClient
 from heymoa_ai.infrastructure.heymoa_server.notifier import HttpNotifier
+from heymoa_ai.infrastructure.llm import build_chat_model, build_embeddings
 from heymoa_ai.infrastructure.queue import InProcessQueue
+from heymoa_ai.infrastructure.store.analysis_result import PgResultStore
+from heymoa_ai.infrastructure.store.embeddings import PgEmbeddingStore
+from heymoa_ai.infrastructure.tracing import build_tracing_callback_factory, flush_tracing
+from heymoa_ai.presentation.services import Services
 
 __all__ = [
+    "Compose",
     "build_analysis_queue",
     "build_checkpoint_pool",
     "build_http_client",
     "build_send_chat_message",
     "build_server_client",
+    "compose",
 ]
+
+logger = logging.getLogger(__name__)
+
+Compose = Callable[[Settings], AbstractAsyncContextManager[Services]]
+"""조립 함수의 모양입니다. 열면 `Services`를 주고, 닫으면 자원을 정리합니다."""
+
+
+@asynccontextmanager
+async def compose(settings: Settings) -> AsyncGenerator[Services, None]:
+    """자원을 만들고 배선한 뒤 `Services`를 냅니다. 닫을 때 만든 역순으로 정리합니다.
+
+    **기동이 DB에 안 묶입니다.** 엔진도 checkpoint 풀도 여기서 커넥션을 열지 않습니다.
+    DB 순간 장애에 헬스체크와 분석 접수까지 같이 죽으면 안 됩니다.
+    """
+    engine = create_engine(settings)
+    session_factory = create_session_factory(engine)
+    callback_factory = build_tracing_callback_factory(settings)
+
+    client = build_http_client(settings)
+    server_client = build_server_client(settings)
+
+    embeddings = build_embeddings(settings)
+    store = PgEmbeddingStore(session_factory)
+    # **추론 강도만 갈라 둡니다** (APP-236). 분석은 배치라 품질이 우선이고,
+    # 채팅은 사람이 화면 앞에서 기다립니다.
+    analyzer = LangGraphAnalyzer(
+        build_chat_model(settings), callback_factory, OpenAIEmbedder(embeddings, store), settings
+    )
+    queue = build_analysis_queue(settings, analyzer, client, PgResultStore(session_factory))
+    await queue.start()
+
+    pool = build_checkpoint_pool(settings)
+    # `wait=False`라 여기서 커넥션을 안 엽니다. 엔진과 같은 이유입니다.
+    await pool.open(wait=False)
+    saver = AsyncPostgresSaver(pool)
+    approvals = InProcessApprovalRegistry(settings.approval_timeout_seconds)
+    send_chat_message = build_send_chat_message(
+        settings,
+        build_chat_model(settings, for_chat=True),
+        server_client,
+        saver,
+        callback_factory,
+        # 요청 스코프인 `ChatContext`와 달리 앱 수명 동안 삽니다.
+        ChatDeps(
+            context_client=HttpContextClient(
+                server_client, token=settings.internal_token.get_secret_value()
+            ),
+            embeddings=embeddings,
+            store=store,
+        ),
+        approvals,
+    )
+    # ponytail: 기동 시 DB가 죽어 있으면 테이블을 못 만들고, 살아난 뒤에도 다시 안 만듭니다.
+    # 그때는 재기동이 필요합니다 — 배포 스텝으로 옮기면 같이 해결됩니다.
+    try:
+        await saver.setup()
+    except Exception:
+        logger.exception("checkpoint 테이블을 만들지 못했습니다. 채팅이 안 됩니다")
+
+    try:
+        yield Services(
+            settings=settings,
+            queue=queue,
+            approvals=approvals,
+            send_chat_message=send_chat_message,
+        )
+    finally:
+        # 쓰는 쪽을 먼저 닫습니다.
+        await queue.stop()
+        await pool.close()
+        await server_client.aclose()
+        await client.aclose()
+        await engine.dispose()
+        flush_tracing()  # 컨테이너가 내려갈 때 안 보낸 trace가 남습니다.
 
 
 def build_http_client(
