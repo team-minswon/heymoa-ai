@@ -1,4 +1,3 @@
-import asyncio
 import logging
 import time
 
@@ -50,10 +49,9 @@ class RunAnalysis:
             result = await self._analyzer.analyze(
                 job.to_transcript(), run_key=job.analysis_id, note_id=job.note_id
             )
-        except asyncio.CancelledError:
-            # shutdown입니다. callback을 보내면 안 됩니다. server가 재요청하면 그때 처리합니다.
-            raise
         # 어떤 이유로 실패했든 server는 결과를 기다립니다. 조용히 끝내면 안 됩니다.
+        # **shutdown은 여기 안 걸립니다** — `CancelledError`가 `BaseException`이라
+        # 그대로 위로 올라가고, 그래서 종료 중에 callback을 보내지 않습니다.
         except Exception as exc:  # noqa: BLE001
             logger.exception(
                 "분석이 실패했습니다: analysis_id=%s elapsed=%.1fs",

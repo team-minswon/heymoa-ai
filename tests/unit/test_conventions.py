@@ -17,6 +17,30 @@ def _run(*args: str, stdin: str | None = None) -> subprocess.CompletedProcess[st
     )
 
 
+def _repo(tmp_path: Path, *subjects: str) -> Path:
+    """빈 커밋으로 이력을 만든 임시 저장소입니다. `commits` 검사가 git log를 읽습니다."""
+    repo = tmp_path / "r"
+    repo.mkdir(parents=True, exist_ok=True)
+
+    def git(*a: str) -> None:
+        subprocess.run(  # noqa: S603 — 인자가 전부 이 파일의 상수입니다
+            ["git", "-C", str(repo), *a], check=True, capture_output=True
+        )
+
+    git("init", "-q")
+    git("config", "user.email", "t@t")
+    git("config", "user.name", "t")
+    for subject in subjects:
+        git("commit", "--allow-empty", "-q", "-m", subject)
+    return repo
+
+
+def _commits(repo: Path, rev_range: str) -> subprocess.CompletedProcess[str]:
+    return subprocess.run(  # noqa: S603 — 인자가 전부 이 파일의 상수입니다
+        ["sh", SCRIPT, "commits", rev_range], cwd=repo, capture_output=True, text=True
+    )
+
+
 def test_좋은_브랜치명은_통과한다() -> None:
     for name in ("feat/app-69/fastapi-scaffold", "ci/app-140/local-convention-hook"):
         assert _run("branch", name).returncode == 0, name
@@ -56,25 +80,8 @@ def test_merge와_fixup_squash_접두는_통과한다(tmp_path: Path) -> None:
 
 def test_commits는_범위의_나쁜_제목을_잡는다(tmp_path: Path) -> None:
     """commits는 message와 같은 제목 정규식을 쓰지만 git log 순회(heredoc, 빈 줄 skip)를 따로 검증한다."""
-    repo = tmp_path / "r"
-    repo.mkdir()
+    got = _commits(_repo(tmp_path, "feat: 첫 커밋", "제목만 있음"), "HEAD~1..HEAD")
 
-    def git(*a: str) -> None:
-        subprocess.run(  # noqa: S603 — 인자가 전부 이 파일의 상수입니다
-            ["git", "-C", str(repo), *a], check=True, capture_output=True
-        )
-
-    git("init", "-q")
-    git("config", "user.email", "t@t")
-    git("config", "user.name", "t")
-    git("commit", "--allow-empty", "-q", "-m", "feat: 첫 커밋")
-    git("commit", "--allow-empty", "-q", "-m", "제목만 있음")
-    got = subprocess.run(  # noqa: S603 — 인자가 전부 이 파일의 상수입니다
-        ["sh", SCRIPT, "commits", "HEAD~1..HEAD"],
-        cwd=repo,
-        capture_output=True,
-        text=True,
-    )
     assert got.returncode == 1
     assert "제목만 있음" in got.stderr
 
@@ -84,42 +91,16 @@ def test_commits는_범위를_못_읽으면_실패한다(tmp_path: Path) -> None
 
     CI에서 `origin/$BASE`를 못 가져온 경우가 정확히 이 경로입니다.
     """
-    repo = tmp_path / "r"
-    repo.mkdir()
-    subprocess.run(  # noqa: S603 — 인자가 전부 이 파일의 상수입니다
-        ["git", "-C", str(repo), "init", "-q"], check=True, capture_output=True
-    )
-    got = subprocess.run(  # noqa: S603 — 인자가 전부 이 파일의 상수입니다
-        ["sh", SCRIPT, "commits", "origin/없는브랜치..HEAD"],
-        cwd=repo,
-        capture_output=True,
-        text=True,
-    )
+    got = _commits(_repo(tmp_path), "origin/없는브랜치..HEAD")
+
     assert got.returncode == 1
     assert "커밋 범위를 읽지 못했습니다" in got.stderr
 
 
 def test_commits도_fixup_제목을_통과시킨다(tmp_path: Path) -> None:
     """예외가 message에만 있으면 로컬 hook을 통과한 커밋이 CI에서 막힙니다."""
-    repo = tmp_path / "r"
-    repo.mkdir()
+    got = _commits(_repo(tmp_path, "feat: 첫 커밋", "fixup! feat: 첫 커밋"), "HEAD~1..HEAD")
 
-    def git(*a: str) -> None:
-        subprocess.run(  # noqa: S603 — 인자가 전부 이 파일의 상수입니다
-            ["git", "-C", str(repo), *a], check=True, capture_output=True
-        )
-
-    git("init", "-q")
-    git("config", "user.email", "t@t")
-    git("config", "user.name", "t")
-    git("commit", "--allow-empty", "-q", "-m", "feat: 첫 커밋")
-    git("commit", "--allow-empty", "-q", "-m", "fixup! feat: 첫 커밋")
-    got = subprocess.run(  # noqa: S603 — 인자가 전부 이 파일의 상수입니다
-        ["sh", SCRIPT, "commits", "HEAD~1..HEAD"],
-        cwd=repo,
-        capture_output=True,
-        text=True,
-    )
     assert got.returncode == 0, got.stderr
 
 

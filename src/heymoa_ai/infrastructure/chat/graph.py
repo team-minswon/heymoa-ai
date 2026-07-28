@@ -212,6 +212,8 @@ class LangGraphChatAgent:
                     yield event
                 payload = Command(resume=decision)
         except Exception as exc:
+            # 여기서 안 잡으면 SSE가 종료 이벤트 없이 끊깁니다. web은 응답을 기다리다
+            # 타임아웃으로만 알게 되고, server는 무엇이 실패했는지 못 받습니다.
             yield failed(turn.chat_id, exc)
             return
 
