@@ -1,0 +1,74 @@
+<title>APP-296 — 조립 루트와 채팅 이벤트 루프의 함수 길이</title>
+<style>
+  :root { --bg:#fff; --fg:#1a1a1a; --dim:#666; --line:#e3e3e3; --accent:#0f766e; --ok:#15803d; --bad:#b91c1c; --card:#fafafa; }
+  @media (prefers-color-scheme: dark) { :root { --bg:#16181d; --fg:#e8e8ea; --dim:#9a9aa2; --line:#2e323a; --accent:#5eead4; --ok:#4ade80; --bad:#f87171; --card:#1e2127; } }
+  :root[data-theme="dark"] { --bg:#16181d; --fg:#e8e8ea; --dim:#9a9aa2; --line:#2e323a; --accent:#5eead4; --ok:#4ade80; --bad:#f87171; --card:#1e2127; }
+  :root[data-theme="light"] { --bg:#fff; --fg:#1a1a1a; --dim:#666; --line:#e3e3e3; --accent:#0f766e; --ok:#15803d; --bad:#b91c1c; --card:#fafafa; }
+  body { background:var(--bg); color:var(--fg); font:16px/1.75 -apple-system,"Pretendard","Noto Sans KR",sans-serif; margin:0; padding:3rem 1.25rem 5rem; }
+  main { max-width:46rem; margin:0 auto; }
+  h1 { font-size:1.6rem; line-height:1.4; margin:0 0 .25rem; letter-spacing:-.02em; }
+  .sub { color:var(--dim); margin:0 0 2.5rem; font-size:.95rem; }
+  h2 { font-size:1.12rem; margin:2.75rem 0 .75rem; letter-spacing:-.01em; }
+  code { background:var(--card); border:1px solid var(--line); border-radius:4px; padding:.1em .35em; font-size:.87em; }
+  pre { background:var(--card); border:1px solid var(--line); border-radius:8px; padding:1rem; overflow-x:auto; font-size:.85rem; line-height:1.6; }
+  pre code { background:none; border:none; padding:0; }
+  .scroll { overflow-x:auto; }
+  table { border-collapse:collapse; width:100%; font-size:.92rem; }
+  th,td { border-bottom:1px solid var(--line); padding:.6rem .7rem; text-align:left; vertical-align:top; }
+  th { color:var(--dim); font-weight:600; font-size:.85rem; }
+  .bad { color:var(--bad); font-weight:600; } .ok { color:var(--ok); font-weight:600; }
+  .bars { display:grid; grid-template-columns:auto 1fr; gap:.4rem .8rem; align-items:center; margin:1rem 0; }
+  .bar { height:1.35rem; border-radius:3px; display:flex; align-items:center; padding-left:.5rem; font-size:.78rem; color:#fff; white-space:nowrap; }
+  footer { margin-top:3.5rem; padding-top:1.25rem; border-top:1px solid var(--line); color:var(--dim); font-size:.87rem; }
+</style>
+<main>
+  <h1>조립 루트와 채팅 이벤트 루프의 함수 길이</h1>
+  <p class="sub">APP-296 · 동작 변화 없음 · 테스트를 안 고치고 717 passed</p>
+
+  <h2>왜 아무도 몰랐나</h2>
+  <p><code>writing-code</code> 규칙은 함수 30줄, 파일 250줄을 쪼개는 선으로 정해 뒀습니다. 그런데 <strong>그 규칙이 문서에만 있어서 아무도 재지 않았습니다.</strong> APP-258 계열을 다 내린 뒤 코드 줄(주석·docstring 제외)로 실제로 재 보니 두 함수가 넘어 있었습니다.</p>
+
+  <div class="bars">
+    <span><code>compose</code></span>
+    <span><span class="bar" style="width:100%;background:#b91c1c">59줄 &nbsp;→&nbsp; 23줄</span></span>
+    <span><code>_events</code></span>
+    <span><span class="bar" style="width:61%;background:#b45309">36줄 &nbsp;→&nbsp; 25줄</span></span>
+  </div>
+
+  <h2>둘 다 "한 함수가 두 가지를 한다"였습니다</h2>
+  <div class="scroll">
+  <table>
+    <tr><th>함수</th><th>섞여 있던 것</th><th>어떻게 갈랐나</th></tr>
+    <tr>
+      <td><code>di.py::compose</code></td>
+      <td>자원의 수명 관리 + 두 슬라이스의 배선</td>
+      <td><code>compose</code>에는 만들기→<code>yield</code>→역순 정리만. 무엇을 무엇에 물리는지는 <code>_analysis_queue</code>·<code>_chat_services</code>가 갖습니다</td>
+    </tr>
+    <tr>
+      <td><code>graph.py::_events</code></td>
+      <td>실행 설정 조립 + 승인 재개 루프</td>
+      <td><code>RunnableConfig</code> 17줄을 <code>_run_config</code>로. 승인 루프가 바로 보입니다</td>
+    </tr>
+  </table>
+  </div>
+
+  <p>두 배선 함수가 함께 쓰는 재료는 <code>_Shared</code>로 묶었습니다. 펴서 넘기면 함수마다 인자가 다섯이고, 하나를 더할 때 서명 셋을 고치게 됩니다.</p>
+  <p><strong><code>GraphRuntime</code>은 <code>_Shared</code>에 안 넣었습니다.</strong> 추론 강도가 슬라이스마다 다릅니다(APP-236) — 분석은 배치라 품질이 우선이고 채팅은 사람이 화면 앞에서 기다립니다. 공유하는 것은 그 <em>재료</em>(프롬프트 출처·trace 콜백)까지입니다.</p>
+
+  <h2>유일한 위험은 정리 순서였습니다</h2>
+  <p>배선을 빼내면서 <code>finally</code>의 순서가 흐트러지면 커넥션 풀이 먼저 닫혀 큐 워커가 죽은 커넥션을 잡습니다. <strong>쓰는 쪽(큐)을 먼저 닫고 만든 역순으로</strong>가 그대로입니다.</p>
+  <pre><code>finally:
+    await queue.stop()          # 쓰는 쪽을 먼저
+    await pool.close()
+    await server_client.aclose()
+    await client.aclose()
+    await engine.dispose()
+    flush_tracing()</code></pre>
+
+  <h2>규칙을 검사로 만들었습니다</h2>
+  <p>같은 일이 다시 벌어지지 않게 <code>tests/unit/test_code_size.py</code>를 뒀습니다. 세는 방법은 규칙과 같습니다 — 주석과 docstring을 뺀 코드 줄입니다. <strong>설명을 늘려서 선을 넘기는 일이 없게</strong> 하려는 것입니다.</p>
+  <p><strong>예외를 금지하지 않습니다.</strong> 규칙 자체가 "쪼개거나, 왜 안 쪼갰는지를 남긴다"입니다. <code>ALLOWED</code>에 사유와 함께 적게 해서 <em>넘긴 것이 판단이었는지 방치였는지</em>가 보이게 했습니다. 지금 예외는 셋이고 전부 사유가 붙어 있습니다.</p>
+  <p>한도를 22·150으로 낮춰 <strong>실제로 10건이 잡히는 것</strong>을 확인했습니다. 안 그러면 검사가 있으나 마나입니다.</p>
+
+  <footer>heymoa-ai · <code>docs/issues/APP-296-function-length/artifact.html</code></footer>
+</main>
