@@ -188,18 +188,7 @@ class LangGraphChatAgent:
         # 같은 순수 함수를 trace 태그용으로 한 번 더 부릅니다. **판정의 주인은
         # `select-profile` 노드**이고 여기는 Langfuse에서 거를 이름만 씁니다.
         profile = select_profile(turn.chat_kind, turn.scope)
-        config: RunnableConfig = {
-            "configurable": {"thread_id": turn.chat_id},
-            "recursion_limit": RECURSION_LIMIT,
-            "run_name": RUN_NAME,
-            "metadata": {
-                "feature": FEATURE,
-                "chat_id": turn.chat_id,
-                "profile": profile.key,
-                "langfuse_tags": [FEATURE],
-            },
-            "callbacks": callbacks,
-        }
+        config = _run_config(turn, profile.key, callbacks)
         parts: list[str] = []
         seen: set[str] = set()
         context = ChatContext(turn=turn, excludes_current_note=profile.excludes_current_note)
@@ -370,6 +359,27 @@ class LangGraphChatAgent:
         else:
             reply = await model.ainvoke([SystemMessage(system), *state["messages"]])
         return {"messages": [reply]}
+
+
+def _run_config(turn: ChatTurn, profile_key: ProfileKey, callbacks: list[Any]) -> RunnableConfig:
+    """한 턴을 어떻게 돌릴지입니다. 승인으로 재개할 때도 **같은 설정을 다시 씁니다** —
+    `thread_id`가 달라지면 대화가 갈라집니다.
+
+    `toolCredentials`는 여기 안 들어갑니다. `configurable`에 문자열로 넣어도
+    checkpoint metadata에 영속화됩니다 — 크리덴셜은 runtime context로만 흐릅니다.
+    """
+    return {
+        "configurable": {"thread_id": turn.chat_id},
+        "recursion_limit": RECURSION_LIMIT,
+        "run_name": RUN_NAME,
+        "metadata": {
+            "feature": FEATURE,
+            "chat_id": turn.chat_id,
+            "profile": profile_key,
+            "langfuse_tags": [FEATURE],
+        },
+        "callbacks": callbacks,
+    }
 
 
 def _route_profile(state: ChatState, runtime: Runtime[ChatContext]) -> _ProfileChosen:
