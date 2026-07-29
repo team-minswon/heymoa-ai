@@ -7,7 +7,7 @@ __all__ = ["ApprovalDecision", "ApprovalRequest"]
 class ApprovalDecision(StrEnum):
     APPROVED = "APPROVED"
     REJECTED = "REJECTED"
-    """타임아웃 만료가 여기 포함됩니다. 오류가 아닙니다."""
+    """대기 시간이 지난 것도 거절입니다."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -16,3 +16,7 @@ class ApprovalRequest:
     tool_call_id: str
     tool: str
     summary: str | None = None
+
+    def __post_init__(self) -> None:
+        if not (self.approval_id and self.tool_call_id and self.tool):
+            raise ValueError("승인 요청에 빈 식별자가 있습니다")
