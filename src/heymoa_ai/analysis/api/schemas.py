@@ -102,10 +102,11 @@ class CreateAnalysisRequest(Wire):
         min_length=1,
         description="전사 세그먼트 전체 (시간순). 비어 있으면 분석할 게 없습니다",
     )
-    """**계약이 `minItems: 1`로 정했습니다** (APP-234). 우리가 임의로 엄격한 것이 아닙니다.
+    """빈 전사는 분석할 것이 없어 거절합니다. server가 이미 사전 차단합니다 (APP-196).
 
-    server가 빈 전사를 사전 차단하고(APP-196) 계약이 그 사실을 적었습니다. 이 제약을 풀려면
-    계약을 먼저 고쳐야 하고, 그러면 `test_필드_제약이_계약과_같다`가 빨개져서 알려줍니다.
+    **계약에는 아직 `minItems`가 없습니다.** 그래서 지금은 우리가 계약보다 엄격한 상태이고,
+    그것을 맞추는 PR이 team-minswon/docs#5로 올라가 있습니다 (APP-234). 병합되면
+    `test_필드_제약이_계약과_같다`의 `AHEAD_OF_CONTRACT`에서 이 줄이 빠집니다.
     """
 
     @field_validator("callbackUrl")

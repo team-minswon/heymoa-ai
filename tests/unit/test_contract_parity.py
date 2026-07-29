@@ -107,13 +107,23 @@ def _constraints(schema: dict[str, Any]) -> dict[str, dict[str, Any]]:
     }
 
 
-AHEAD_OF_CONTRACT: dict[str, dict[str, dict[str, Any]]] = {
-    "CreateAnalysisRequest": {
-        "analysisId": {"minLength": 1, "maxLength": 32},
-        "noteId": {"minLength": 1, "maxLength": 32},
-        "segments": {"minItems": 1},
-    },
-    "AgentChatMessageRequest": {"message": {"minLength": 1}},
+ALIASES = {"TranscriptSegment": "TranscriptSegmentIn"}
+"""계약과 구현의 이름이 다른 것입니다.
+
+**이 표가 없으면 그 스키마가 대조에서 통째로 빠집니다** — `name in ours`가 거짓이라
+조용히 건너뜁니다 (PR #74 리뷰 2회차 P2).
+"""
+
+AHEAD_OF_CONTRACT: dict[str, tuple[dict[str, Any], dict[str, Any]]] = {
+    "CreateAnalysisRequest": (
+        {
+            "analysisId": {"minLength": 1, "maxLength": 32},
+            "noteId": {"minLength": 1, "maxLength": 32},
+            "segments": {"minItems": 1},
+        },
+        {},
+    ),
+    "AgentChatMessageRequest": ({"message": {"minLength": 1}}, {}),
 }
 """계약보다 엄격한 채로 **아직 남아 있는** 제약입니다. 값까지 적습니다.
 
@@ -123,8 +133,11 @@ AHEAD_OF_CONTRACT: dict[str, dict[str, dict[str, Any]]] = {
 계약 쪽 PR(team-minswon/docs#5)이 병합되면 이 표가 비어야 합니다. **영구 예외가 아니라
 진행 중이라는 표시입니다** (APP-234).
 
-**다만 이 청소는 로컬에서만 강제됩니다.** CI에는 `../docs`가 없어 계약을 읽는 검사가
-통째로 skip되기 때문입니다 (APP-277). 그것이 풀리기 전까지는 사람이 봐야 합니다.
+**양쪽을 다 적습니다.** 우리 것만 적으면 계약 쪽이 바뀌어도(예: `minItems: 2`가 생겨도)
+안 걸립니다 — 예외가 계약 변경을 가리게 됩니다 (PR #74 리뷰 2회차 P2).
+
+**이 청소는 로컬에서만 강제됩니다.** CI에는 `../docs`가 없어 계약을 읽는 검사가 통째로
+skip되기 때문입니다 (APP-277). 그것이 풀리기 전까지는 사람이 봐야 합니다.
 """
 
 
@@ -138,10 +151,11 @@ def test_필드_제약이_계약과_같다(app: FastAPI) -> None:
     **이 검사를 붙이자 같은 종류가 넷 더 나왔습니다** — id 둘의 길이 제약과 메시지 최소 길이.
     """
     contracted, ours = _schemas(_contract()), _schemas(_ours(app))
-    mismatched = {
-        name: _constraints(ours[name])
+    pairs = {
+        name: (_constraints(ours[ours_name]), _constraints(schema))
         for name, schema in contracted.items()
-        if name in ours and _constraints(ours[name]) != _constraints(schema)
+        if (ours_name := ALIASES.get(name, name)) in ours
     }
+    mismatched = {name: pair for name, pair in pairs.items() if pair[0] != pair[1]}
 
     assert mismatched == {k: v for k, v in AHEAD_OF_CONTRACT.items() if k in contracted}
