@@ -27,6 +27,8 @@ readonly IMAGE="heymoa-ai:local"
 readonly CONTAINER="heymoa-ai"
 readonly HEALTH_URL="http://127.0.0.1:8000/health"
 readonly HEALTH_ATTEMPTS=30
+# 앱은 정상인데 프롬프트만 못 올린 경우입니다. 롤백 실패(1)와 구분해야 대응이 갈립니다.
+readonly EXIT_PROMPTS_FAILED=2
 
 compose() { docker compose -f "${COMPOSE_FILE}" "$@"; }
 
@@ -36,15 +38,17 @@ compose() { docker compose -f "${COMPOSE_FILE}" "$@"; }
 # **헬스체크를 통과한 뒤에 합니다.** 되돌릴 배포에서 프롬프트만 앞서가면 되살아난 옛 코드가
 # 새 지시를 받습니다.
 #
-# **실패해도 배포를 되돌리지 않습니다.** Langfuse 장애로 앱을 내릴 이유가 없습니다.
-# 대신 크게 남깁니다 — 그 상태는 "배포는 됐는데 지시는 옛것"이라 조용하면 안 됩니다.
+# **실패해도 앱을 되돌리지 않습니다.** Langfuse 장애로 서비스를 내릴 이유가 없습니다.
+# **다만 배포는 실패로 보고합니다** — 되돌리지 않는 것과 성공이라고 말하는 것은 다릅니다.
+# 그 상태는 "앱은 새것, 지시는 옛것"이라 사람이 봐야 합니다.
 register_prompts() {
     echo "== 프롬프트 등록"
     if compose run --rm --no-deps app python -m scripts.register_prompts; then
         return 0
     fi
-    echo "프롬프트 등록에 실패했습니다. **배포는 정상이지만 모델은 옛 지시로 돕니다.**" >&2
+    echo "프롬프트 등록에 실패했습니다. **앱은 새것인데 모델은 옛 지시로 돕니다.**" >&2
     echo "고친 뒤 'python -m scripts.register_prompts'를 직접 돌리세요." >&2
+    return 1
 }
 
 # 통과하면 0, 60초 안에 못 넘기면 1입니다.
@@ -132,8 +136,8 @@ fi
 
 echo "== 헬스체크"
 if [ "${replaced}" -eq 0 ] && wait_for_health; then
-    register_prompts
     compose ps app
+    register_prompts || exit "${EXIT_PROMPTS_FAILED}"
     exit 0
 fi
 
