@@ -15,7 +15,9 @@ from typing import Any
 import pytest
 import yaml
 from fastapi import FastAPI
+from pydantic import BaseModel
 
+from heymoa_ai.analysis.adapters.callbacks import AnalysisError, FailedCallback, SucceededCallback
 from heymoa_ai.platform.bootstrap.app import create_app
 from heymoa_ai.platform.config.settings import Settings
 
@@ -98,6 +100,14 @@ def _schemas(document: dict[str, Any]) -> dict[str, Any]:
     return schemas
 
 
+def _ours_schemas(app: FastAPI) -> dict[str, Any]:
+    """생성 스키마에 우리가 **보내는** 모델을 얹습니다. 계약 이름으로 담습니다."""
+    return {
+        **_schemas(_ours(app)),
+        **{name: model.model_json_schema() for name, model in OUTBOUND.items()},
+    }
+
+
 def _constraints(schema: dict[str, Any]) -> dict[str, dict[str, Any]]:
     """`필드 → {제약: 값}`으로 폅니다. 제약이 없는 필드는 안 담습니다."""
     return {
@@ -113,6 +123,20 @@ ALIASES = {"TranscriptSegment": "TranscriptSegmentIn"}
 **이 표가 없으면 그 스키마가 대조에서 통째로 빠집니다** — `name in ours`가 거짓이라
 조용히 건너뜁니다 (PR #74 리뷰 2회차 P2).
 """
+
+OUTBOUND: dict[str, type[BaseModel]] = {
+    "AnalysisSucceededCallback": SucceededCallback,
+    "AnalysisFailedCallback": FailedCallback,
+    "AnalysisError": AnalysisError,
+}
+"""**우리가 보내는** 것이라 OpenAPI에 안 나옵니다. pydantic 모델이 그 자리를 대신합니다.
+
+우리가 서비스하는 경로가 아니라서 생성 스키마에 없을 뿐, 계약이 정한 모양은 있습니다.
+빼두면 server가 파싱하는 본문이 검사 밖에 남습니다.
+"""
+
+NOT_A_SHAPE = {"AnalysisResultCallback"}
+"""`oneOf` 묶음이라 자기 필드가 없습니다. 대조할 제약이 없습니다."""
 
 AHEAD_OF_CONTRACT: dict[str, tuple[dict[str, Any], dict[str, Any]]] = {
     "CreateAnalysisRequest": (
@@ -150,12 +174,25 @@ def test_필드_제약이_계약과_같다(app: FastAPI) -> None:
 
     **이 검사를 붙이자 같은 종류가 넷 더 나왔습니다** — id 둘의 길이 제약과 메시지 최소 길이.
     """
-    contracted, ours = _schemas(_contract()), _schemas(_ours(app))
+    contracted, ours = _schemas(_contract()), _ours_schemas(app)
     pairs = {
-        name: (_constraints(ours[ours_name]), _constraints(schema))
+        name: (_constraints(ours[ALIASES.get(name, name)]), _constraints(schema))
         for name, schema in contracted.items()
-        if (ours_name := ALIASES.get(name, name)) in ours
+        if ALIASES.get(name, name) in ours
     }
     mismatched = {name: pair for name, pair in pairs.items() if pair[0] != pair[1]}
 
     assert mismatched == {k: v for k, v in AHEAD_OF_CONTRACT.items() if k in contracted}
+
+
+def test_계약의_모든_스키마가_대조된다() -> None:
+    """**조용히 건너뛰는 것이 없어야 합니다.**
+
+    구현 쪽 이름을 바꾸고 `ALIASES`를 안 고치면, 그 스키마의 제약이 검사에서 통째로
+    빠지는데 테스트는 초록입니다 (PR #74 리뷰 3회차 P2). 뺄 것은 명시적으로만 뺍니다.
+    """
+    contracted = set(_schemas(_contract()))
+    ours = set(_ours_schemas(create_app(Settings())))
+    unmapped = {name for name in contracted if ALIASES.get(name, name) not in ours}
+
+    assert unmapped == NOT_A_SHAPE & contracted
