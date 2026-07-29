@@ -90,6 +90,15 @@ class _SpyModel(GenericFakeChatModel):
     """
 
     prompts: list[list[Any]] = []
+    bound: list[str] = []
+
+    def bind_tools(self, tools: Any, **kwargs: Any) -> "_SpyModel":
+        """**무엇이 바인딩됐는지만 적어둡니다.** 부모는 여기서 `NotImplementedError`를 냅니다.
+
+        `note` profile에 외부 연동 도구가 붙으면서(APP-291) 이 경로를 실제로 타게 됐습니다.
+        """
+        self.bound.extend(getattr(t, "name", str(t)) for t in tools)
+        return self
 
     async def ainvoke(self, input: Any, *args: Any, **kwargs: Any) -> Any:  # noqa: A002
         self.prompts.append(list(input))
@@ -99,7 +108,7 @@ class _SpyModel(GenericFakeChatModel):
 def _app(db: str, server: _Server, *replies: str) -> FastAPI:
     """가짜 모델은 `app.state.spy`에 둡니다. 프로덕션 코드가 아는 자리가 아니라
     이 테스트가 프롬프트를 되읽으려고 잡아두는 자리입니다."""
-    spy = _SpyModel(messages=iter([AIMessage(content=r) for r in replies]), prompts=[])
+    spy = _SpyModel(messages=iter([AIMessage(content=r) for r in replies]), prompts=[], bound=[])
     app = create_app(
         app_settings(db),
         build=compose_fake(chat_model=spy, server=httpx.MockTransport(server)),
@@ -108,7 +117,9 @@ def _app(db: str, server: _Server, *replies: str) -> FastAPI:
     return app
 
 
-async def _send(client: httpx.AsyncClient, message: str) -> list[dict[str, Any]]:
+async def _send(
+    client: httpx.AsyncClient, message: str, chat_kind: str = "personal"
+) -> list[dict[str, Any]]:
     """SSE 프레임을 이벤트 목록으로 되돌립니다."""
     events: list[dict[str, Any]] = []
     async with client.stream(
@@ -117,7 +128,7 @@ async def _send(client: httpx.AsyncClient, message: str) -> list[dict[str, Any]]
         json={
             "message": message,
             "scope": "note",
-            "chatKind": "personal",
+            "chatKind": chat_kind,
             "workspaceId": WORKSPACE_ID,
             "noteId": NOTE_ID,
             "requestedBy": "이민형",
@@ -207,3 +218,39 @@ async def test_컨텍스트_조회_실패는_error로_끝난다(checkpoint_db: s
     assert events[-1]["event"] == "error"
     assert events[-1]["code"] == "CONTEXT_UNAVAILABLE"
     assert not any(e["event"] == "message_end" for e in events)
+
+
+async def test_공유_챗봇은_meeting_profile로_돈다(checkpoint_db: str) -> None:
+    """**`chatKind`가 profile을 가릅니다.** `scope=note`만으로는 안 갈립니다 — 공유 챗봇과
+    노트 개인 챗봇이 둘 다 `note`로 옵니다.
+
+    이 경로가 통합 테스트에 통째로 비어 있었습니다 (APP-291). `meeting`은 검색에서 현재
+    노트를 빼므로 `note`와 다르게 돌아야 합니다.
+    """
+    server = _Server()
+    app = _app(checkpoint_db, server, "진행 중인 회의 내용입니다")
+
+    async with app.router.lifespan_context(app):
+        async for client in _client(app):
+            events = await _send(client, "지금까지 뭐가 정해졌나요", chat_kind="shared")
+
+    assert events[-1]["event"] == "message_end"
+    # `meeting`은 전사를 통째로 들고도 검색을 씁니다 — 다른 노트를 찾을 수 있어야 합니다.
+    assert "transcripts_search" in set(app.state.spy.bound)
+
+
+async def test_노트_개인_챗봇은_외부_연동만_바인딩한다(checkpoint_db: str) -> None:
+    """**중복 걱정은 검색에만 해당합니다** (APP-291).
+
+    이슈 생성은 컨텍스트와 무관해서 붙이고, 내부 검색은 그 노트를 이미 갖고 있어 뺍니다.
+    """
+    server = _Server()
+    app = _app(checkpoint_db, server, "네 처리하겠습니다")
+
+    async with app.router.lifespan_context(app):
+        async for client in _client(app):
+            await _send(client, "이 회의 내용으로 이슈 만들어 주세요")
+
+    bound = set(app.state.spy.bound)
+    assert any(name.startswith("linear_") for name in bound), f"외부 연동이 없습니다: {bound}"
+    assert not bound & {"notes_list", "transcripts_search"}, f"내부 검색이 붙었습니다: {bound}"
