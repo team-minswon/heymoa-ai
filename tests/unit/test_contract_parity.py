@@ -107,11 +107,24 @@ def _constraints(schema: dict[str, Any]) -> dict[str, dict[str, Any]]:
     }
 
 
-AHEAD_OF_CONTRACT = {"CreateAnalysisRequest", "AgentChatMessageRequest"}
-"""계약보다 엄격한 채로 **아직 남아 있는** 모델입니다.
+AHEAD_OF_CONTRACT: dict[str, dict[str, dict[str, Any]]] = {
+    "CreateAnalysisRequest": {
+        "analysisId": {"minLength": 1, "maxLength": 32},
+        "noteId": {"minLength": 1, "maxLength": 32},
+        "segments": {"minItems": 1},
+    },
+    "AgentChatMessageRequest": {"message": {"minLength": 1}},
+}
+"""계약보다 엄격한 채로 **아직 남아 있는** 제약입니다. 값까지 적습니다.
 
-계약 쪽 PR(team-minswon/docs#5)이 병합되면 이 집합이 비어야 하고, 안 비우면 아래 테스트가
-빨개져서 알려줍니다. **영구 예외가 아니라 진행 중이라는 표시입니다** (APP-234).
+모델 이름만 적으면 그 모델 안에서 제약이 바뀌어도(예: `maxLength`를 31로) 안 걸립니다 —
+예외가 회귀를 가리게 됩니다 (PR #74 리뷰 1회차 P2).
+
+계약 쪽 PR(team-minswon/docs#5)이 병합되면 이 표가 비어야 합니다. **영구 예외가 아니라
+진행 중이라는 표시입니다** (APP-234).
+
+**다만 이 청소는 로컬에서만 강제됩니다.** CI에는 `../docs`가 없어 계약을 읽는 검사가
+통째로 skip되기 때문입니다 (APP-277). 그것이 풀리기 전까지는 사람이 봐야 합니다.
 """
 
 
@@ -126,9 +139,9 @@ def test_필드_제약이_계약과_같다(app: FastAPI) -> None:
     """
     contracted, ours = _schemas(_contract()), _schemas(_ours(app))
     mismatched = {
-        name
+        name: _constraints(ours[name])
         for name, schema in contracted.items()
         if name in ours and _constraints(ours[name]) != _constraints(schema)
     }
 
-    assert mismatched == AHEAD_OF_CONTRACT & set(contracted)
+    assert mismatched == {k: v for k, v in AHEAD_OF_CONTRACT.items() if k in contracted}
