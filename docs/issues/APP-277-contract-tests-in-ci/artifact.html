@@ -1,0 +1,76 @@
+<title>APP-277 — 계약 대조 테스트를 CI에서 실제로 돌게</title>
+<style>
+  :root { --bg:#fff; --fg:#1a1a1a; --dim:#666; --line:#e3e3e3; --accent:#b45309; --ok:#15803d; --bad:#b91c1c; --card:#fafafa; }
+  @media (prefers-color-scheme: dark) { :root { --bg:#16181d; --fg:#e8e8ea; --dim:#9a9aa2; --line:#2e323a; --accent:#f0b429; --ok:#4ade80; --bad:#f87171; --card:#1e2127; } }
+  :root[data-theme="dark"] { --bg:#16181d; --fg:#e8e8ea; --dim:#9a9aa2; --line:#2e323a; --accent:#f0b429; --ok:#4ade80; --bad:#f87171; --card:#1e2127; }
+  :root[data-theme="light"] { --bg:#fff; --fg:#1a1a1a; --dim:#666; --line:#e3e3e3; --accent:#b45309; --ok:#15803d; --bad:#b91c1c; --card:#fafafa; }
+  body { background:var(--bg); color:var(--fg); font:16px/1.75 -apple-system,"Pretendard","Noto Sans KR",sans-serif; margin:0; padding:3rem 1.25rem 5rem; }
+  main { max-width: 46rem; margin: 0 auto; }
+  h1 { font-size:1.6rem; line-height:1.4; margin:0 0 .25rem; letter-spacing:-.02em; }
+  .sub { color:var(--dim); margin:0 0 2.5rem; font-size:.95rem; }
+  h2 { font-size:1.12rem; margin:2.75rem 0 .75rem; letter-spacing:-.01em; }
+  p { margin:.75rem 0; }
+  code { background:var(--card); border:1px solid var(--line); border-radius:4px; padding:.1em .35em; font-size:.87em; }
+  pre { background:var(--card); border:1px solid var(--line); border-radius:8px; padding:1rem; overflow-x:auto; font-size:.85rem; line-height:1.6; }
+  pre code { background:none; border:none; padding:0; }
+  table { border-collapse:collapse; width:100%; font-size:.92rem; }
+  .scroll { overflow-x:auto; }
+  th,td { border-bottom:1px solid var(--line); padding:.6rem .7rem; text-align:left; vertical-align:top; }
+  th { color:var(--dim); font-weight:600; font-size:.85rem; }
+  .bad { color:var(--bad); font-weight:600; } .ok { color:var(--ok); font-weight:600; }
+  .call { border-left:3px solid var(--accent); background:var(--card); padding:.9rem 1.1rem; border-radius:0 8px 8px 0; margin:1.5rem 0; }
+  .call strong { color:var(--accent); }
+  footer { margin-top:3.5rem; padding-top:1.25rem; border-top:1px solid var(--line); color:var(--dim); font-size:.87rem; }
+</style>
+<main>
+  <h1>계약 대조 테스트를 CI에서 실제로 돌게</h1>
+  <p class="sub">APP-277 · PR #77 · 검사 넷 통과, pytest 2회 각 537 passed</p>
+
+  <h2>무엇이 문제였나</h2>
+  <p>계약 대조 테스트 둘이 <strong>CI에서 한 번도 안 돌았습니다.</strong> 계약 원본은 옆 리포 <code>../docs</code>의 <code>origin/main</code>에 있는데, CI는 이 리포만 체크아웃합니다. 원본이 없으니 테스트가 스스로 skip하고, 초록불이 뜹니다.</p>
+  <p>skip은 로컬에서는 옳습니다 — 옆 리포가 없는 사람도 <code>pytest</code>를 돌려야 하니까요. 문제는 <strong>CI에서도 같은 skip이 나면서 계약 갈림을 아무도 못 막는다</strong>는 것이었습니다.</p>
+
+  <h2>토큰이 있을 때만 강제합니다</h2>
+  <div class="scroll">
+  <pre class="mermaid">
+flowchart TD
+    A["PR이 올라옴"] --> B{"DOCS_TOKEN<br/>시크릿이 있나"}
+    B -->|아니오| C["체크아웃 스텝을 건너뜀"]
+    C --> D["테스트는 예전처럼 skip<br/>실행 요약에 경고를 남김"]
+    B -->|예| E["team-minswon/docs를 받음"]
+    E --> F["REQUIRE_CONTRACT_TESTS=1"]
+    F --> G["skip이 곧 실패가 됨"]
+  </pre>
+  </div>
+  <p><code>docs</code>가 private이라 기본 <code>GITHUB_TOKEN</code>으로는 못 받습니다. 그래서 토큰이 없으면 <strong>지금과 완전히 같게</strong> 돕니다. 받았을 때만 강제 모드로 갑니다 — <em>받아두고도 조용히 건너뛰면</em> 검사가 도는 줄 알면서 안 도는 상태가 되기 때문입니다.</p>
+
+  <h2>계약을 읽는 코드가 두 벌이었습니다</h2>
+  <p><code>test_contract_parity.py</code>와 <code>test_chat_event_contract.py</code>가 같은 <code>git show</code> 호출과 skip 분기를 복사하고 있었습니다. <code>tests/contracts.py</code> 한 자리로 모았습니다. 강제 모드 분기가 두 벌이면 한쪽만 고치게 됩니다.</p>
+
+  <h2>리뷰에서 제가 시크릿 노출 면을 넓혔습니다</h2>
+  <div class="scroll">
+  <table>
+    <tr><th>회차</th><th>지적</th><th>판정</th><th>처리</th></tr>
+    <tr><td>1</td><td>fork PR이 검사를 우회함</td><td class="bad">반려</td><td><code>allow_forking: false</code>인 private 리포입니다. 다만 "조용히 꺼진다"는 걱정은 맞아서 실행 요약 경고를 넣었습니다</td></tr>
+    <tr><td>1</td><td><code>secrets</code>를 스텝 <code>if</code>에서 못 씀</td><td class="ok">수용</td><td>워크플로가 통째로 검증 실패해서 <strong>잡이 0개</strong>였습니다</td></tr>
+    <tr><td>2</td><td>토큰이 잡 전역 env라 PR 코드가 읽음</td><td class="ok">수용</td><td>아래</td></tr>
+    <tr><td>2</td><td>테스트 설명이 옛 흐름</td><td class="ok">수용</td><td>이 PR이 정확히 그 문장을 바꿉니다</td></tr>
+    <tr><td>3</td><td colspan="3">P1·P2 없음</td></tr>
+  </table>
+  </div>
+  <p>1회차를 고치면서 <strong>토큰을 통째로 잡 env에 올렸습니다.</strong> 그러면 뒤따르는 모든 스텝이 읽을 수 있고, <em>pytest가 도는 PR 코드가 그것을 밖으로 보낼 수 있습니다.</em></p>
+  <pre><code>env:
+  HAS_DOCS_TOKEN: ${{ secrets.DOCS_TOKEN != '' }}   # 조건용은 '있느냐'만
+...
+  with:
+    token: ${{ secrets.DOCS_TOKEN }}                 # 토큰은 이 스텝에만
+    persist-credentials: false                       # .git/config에도 안 남김</code></pre>
+
+  <div class="call">
+    <strong>당신이 해야 할 것 하나.</strong> org 시크릿 권한이 없어서 토큰은 제가 못 넣습니다.
+    <pre><code>gh secret set DOCS_TOKEN --repo team-minswon/heymoa-ai</code></pre>
+    넣기 전까지 이 PR은 아무것도 안 바꿉니다. 넣는 순간부터 계약 갈림이 CI에서 막힙니다.
+  </div>
+
+  <footer>heymoa-ai · <code>docs/issues/APP-277-contract-tests-in-ci/artifact.html</code></footer>
+</main>

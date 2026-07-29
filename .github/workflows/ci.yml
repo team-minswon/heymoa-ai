@@ -53,14 +53,47 @@ jobs:
           --health-cmd "pg_isready -U heymoa -d heymoa_ai"
           --health-interval 2s --health-timeout 3s --health-retries 15
 
+    defaults:
+      run:
+        working-directory: heymoa-ai
+
     env:
       TEST_DATABASE_URL: postgresql+psycopg://heymoa:heymoa@localhost:5432/heymoa_ai
+      # **`secrets`는 스텝의 `if`에서 못 씁니다.** 그래서 조건용 값을 여기로 올리는데,
+      # **토큰 자체가 아니라 있느냐만 올립니다** — 잡 전역 env에 두면 뒤따르는 모든
+      # 스텝(pytest 포함)이 읽을 수 있고, PR 코드가 그것을 밖으로 보낼 수 있습니다.
+      HAS_DOCS_TOKEN: ${{ secrets.DOCS_TOKEN != '' }}
 
     steps:
       - uses: actions/checkout@v4
+        with:
+          path: heymoa-ai
+
+      # 계약 원본은 `../docs`의 `origin/main`입니다. 이걸 안 받으면 계약 대조 테스트가
+      # 통째로 건너뛰어서 **wire 모델이 계약과 어긋난 PR도 초록이 됩니다** (APP-277).
+      #
+      # `docs`가 private이라 기본 `GITHUB_TOKEN`으로는 못 받습니다. `DOCS_TOKEN` 시크릿
+      # (그 리포 읽기 권한)이 있어야 하고, 없으면 이 스텝을 건너뛰고 테스트도 예전처럼
+      # skip합니다 — 토큰이 없다고 CI를 빨갛게 만들지는 않습니다.
+      - name: Checkout contracts
+        id: contracts
+        if: env.HAS_DOCS_TOKEN == 'true'
+        uses: actions/checkout@v4
+        with:
+          repository: team-minswon/docs
+          path: docs
+          token: ${{ secrets.DOCS_TOKEN }}
+          # 테스트가 `origin/main`을 읽으므로 그 ref가 있어야 합니다.
+          ref: main
+          # 토큰을 `.git/config`에 남기지 않습니다. 계약은 읽기만 하면 되고,
+          # 남겨두면 뒤따르는 스텝이 그 파일에서 꺼낼 수 있습니다.
+          persist-credentials: false
+
       - uses: astral-sh/setup-uv@v5
         with:
           enable-cache: true
+          # 체크아웃을 하위 폴더로 옮겨서(계약을 옆에 두려고) 락 파일 경로를 알려줍니다.
+          cache-dependency-glob: heymoa-ai/uv.lock
       - run: uv sync --frozen
 
       - name: Deploy compose schema
@@ -87,5 +120,19 @@ jobs:
         run: uv run mypy
       - name: Layer dependencies
         run: uv run lint-imports --cache-dir .cache/import-linter
+      # 게이트가 꺼져 있다는 사실이 실행 요약에 보여야 합니다. 조용히 skip되면 검사가
+      # 도는 줄 알게 됩니다 — 이 워크플로를 만든 이유가 정확히 그것입니다 (APP-277).
+      - name: Warn when contracts are missing
+        if: steps.contracts.outcome != 'success'
+        run: |
+          echo "> [!WARNING]" >> "$GITHUB_STEP_SUMMARY"
+          echo "> **계약 대조가 이번 실행에서 돌지 않았습니다.**" >> "$GITHUB_STEP_SUMMARY"
+          echo "> \`DOCS_TOKEN\` 시크릿이 없어 계약을 못 받았습니다." >> "$GITHUB_STEP_SUMMARY"
+          echo "> wire 모델이 계약과 어긋나도 이 CI는 잡지 못합니다 (APP-277)." >> "$GITHUB_STEP_SUMMARY"
+
       - name: Tests
+        # 계약을 받았으면 skip을 실패로 바꿉니다. 받아두고도 조용히 건너뛰면
+        # 검사가 도는 줄 알면서 안 도는 상태가 됩니다.
+        env:
+          REQUIRE_CONTRACT_TESTS: ${{ steps.contracts.outcome == 'success' && '1' || '' }}
         run: uv run pytest

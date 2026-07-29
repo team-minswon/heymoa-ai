@@ -12,14 +12,12 @@
 """
 
 import json
-import os.path
-import subprocess
 from typing import Any
 
 import pytest
-import yaml
 from fastapi import FastAPI
 from pydantic import BaseModel
+from tests.contracts import read_contract
 
 from heymoa_ai.analysis.adapters.callbacks import AnalysisError, FailedCallback, SucceededCallback
 from heymoa_ai.platform.bootstrap.app import create_app
@@ -32,22 +30,9 @@ CI는 이 레포만 체크아웃해서 아래 `skip`으로 빠집니다. 그래�
 로컬에서만 빨갛습니다 — 이 상수가 틀리면 계약 대조가 통째로 안 도는 것과 같습니다.
 """
 
-DOCS_REPO = "../docs"
-
 
 def _contract() -> dict[str, Any]:
-    if not os.path.isdir(DOCS_REPO):
-        pytest.skip(f"{DOCS_REPO}가 없습니다. CI에서는 이 레포만 체크아웃합니다 (APP-277)")
-    result = subprocess.run(  # noqa: S603 — 인자가 전부 이 파일의 상수입니다
-        ["git", "-C", DOCS_REPO, "show", f"origin/main:{CONTRACT}"],
-        capture_output=True,
-        text=True,
-    )
-    if result.returncode != 0:
-        pytest.fail(
-            f"계약을 읽지 못했습니다. 파일명이 또 바뀌었는지 확인해 주세요: {result.stderr.strip()}"
-        )
-    return yaml.safe_load(result.stdout)  # type: ignore[no-any-return]
+    return read_contract(CONTRACT)
 
 
 @pytest.fixture(scope="module")

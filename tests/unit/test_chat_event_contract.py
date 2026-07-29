@@ -8,44 +8,29 @@ wire 모델이 계약 준수의 유일한 강제 지점이고, 이 파일이 그
 **어느 이벤트가 채팅 것인지도 계약이 정합니다.** `agentChatStream` 채널이 나열한 것만 봅니다 —
 목록을 여기 적으면 계약에 이벤트가 늘어도 이 파일이 모르고 지나갑니다 (PR #66 리뷰 1회차 P2).
 
-`../docs`가 없으면 계약을 읽는 검사는 건너뜁니다. **CI가 이 레포만 체크아웃해서 거기서는
-안 돕니다** — 짝 맞추기와 필드 대조는 계약 없이도 도니까 CI에서 살아 있고, 계약 원본과의
-대조만 로컬·개발자 기계에서 돕니다 (APP-277).
+**CI는 `DOCS_TOKEN` 시크릿이 있을 때만 계약을 받습니다.** 받으면 `REQUIRE_CONTRACT_TESTS=1`로
+돌아서 건너뛰기가 실패가 되고, 없으면 예전처럼 건너뛰되 실행 요약에 경고가 남습니다
+(APP-277). 짝 맞추기와 필드 대조는 계약 없이도 도니까 어느 쪽이든 삽니다.
 """
 
-import os.path
-import subprocess
 from dataclasses import fields
 from typing import Any, get_args
 
 import pytest
-import yaml
+from tests.contracts import read_contract
 
 from heymoa_ai.chat.api.events import AnyChatEvent, ChatEventWire
 from heymoa_ai.chat.api.mappers import to_wire, wire_name
 from heymoa_ai.chat.domain.entities import ChatTurnEvent
 
 CONTRACT = "develop/MVP1/contracts/asyncapi-web-server.yml"
-DOCS_REPO = "../docs"
 
 CHANNEL = "agentChatStream"
 """채팅 스트림 채널입니다. 계약에는 전사 WebSocket 메시지도 함께 있어서 이 채널로 거릅니다."""
 
 
 def _contract() -> dict[str, Any]:
-    if not os.path.isdir(DOCS_REPO):
-        pytest.skip(f"{DOCS_REPO}가 없습니다. CI에서는 이 레포만 체크아웃합니다 (APP-277)")
-    result = subprocess.run(  # noqa: S603 — 인자가 전부 이 파일의 상수입니다
-        ["git", "-C", DOCS_REPO, "show", f"origin/main:{CONTRACT}"],
-        capture_output=True,
-        text=True,
-    )
-    if result.returncode != 0:
-        pytest.fail(
-            f"계약을 읽지 못했습니다. 파일명이 또 바뀌었는지 확인해 주세요: {result.stderr.strip()}"
-        )
-    loaded: dict[str, Any] = yaml.safe_load(result.stdout)
-    return loaded
+    return read_contract(CONTRACT)
 
 
 def _contract_messages() -> dict[str, dict[str, Any]]:

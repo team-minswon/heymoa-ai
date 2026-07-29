@@ -1,0 +1,47 @@
+"""계약 원본을 읽는 한 자리.
+
+계약은 `../docs`의 `origin/main`입니다. **워킹 트리는 남의 브랜치일 수 있어서 안 읽습니다** —
+실제로 그것 때문에 낡은 스키마로 설계를 한 번 썼습니다 (CLAUDE.md 규칙 2).
+
+**`REQUIRE_CONTRACT_TESTS`가 켜져 있으면 건너뛰지 않고 실패합니다.** CI는 `DOCS_TOKEN`
+시크릿이 있을 때 계약을 받고 이 값을 켭니다 — 받아두고도 조용히 건너뛰면 검사가 도는 줄
+알면서 안 도는 상태가 됩니다. 토큰이 없으면 예전처럼 건너뛰고 실행 요약에 경고가 남습니다
+(APP-277).
+"""
+
+import os
+import os.path
+import subprocess
+from typing import Any
+
+import pytest
+import yaml
+
+__all__ = ["DOCS_REPO", "read_contract"]
+
+DOCS_REPO = "../docs"
+REQUIRED = os.environ.get("REQUIRE_CONTRACT_TESTS") == "1"
+
+
+def _unavailable(reason: str) -> None:
+    """계약을 못 읽는 상황입니다. 강제 모드면 실패, 아니면 건너뜁니다."""
+    if REQUIRED:
+        pytest.fail(f"{reason} (REQUIRE_CONTRACT_TESTS=1이라 건너뛰지 않습니다)")
+    pytest.skip(f"{reason} — 계약 검사를 건너뜁니다 (APP-277)")
+
+
+def read_contract(path: str) -> dict[str, Any]:
+    """`../docs`의 `origin/main`에서 계약 하나를 읽어 파싱합니다."""
+    if not os.path.isdir(DOCS_REPO):
+        _unavailable(f"{DOCS_REPO}가 없습니다")
+    result = subprocess.run(  # noqa: S603 — 인자가 전부 호출부의 상수입니다
+        ["git", "-C", DOCS_REPO, "show", f"origin/main:{path}"],
+        capture_output=True,
+        text=True,
+    )
+    if result.returncode != 0:
+        _unavailable(
+            f"계약을 읽지 못했습니다. 파일명이 또 바뀌었는지 확인해 주세요: {result.stderr.strip()}"
+        )
+    loaded: dict[str, Any] = yaml.safe_load(result.stdout)
+    return loaded

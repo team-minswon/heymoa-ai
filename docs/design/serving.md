@@ -104,6 +104,22 @@ WantedBy=multi-user.target
 heymoa-server가 이미 Docker로 돌고 배포 방식이 같아지는 것까지 더하면 Docker가 낫다.
 `uv sync --frozen`이 lock 파일대로 설치하니 이미지가 재현 가능하다.
 
+## CI가 계약을 대조하려면 토큰이 필요하다
+
+계약 원본은 `../docs`의 `origin/main`이고 그 리포는 private이다. CI의 기본 `GITHUB_TOKEN`
+으로는 못 받아서, **`DOCS_TOKEN` 시크릿이 없으면 계약 대조 테스트가 통째로 건너뛴다** —
+wire 모델이 계약과 어긋난 PR도 초록이 된다 (APP-277).
+
+```bash
+# team-minswon/docs 읽기 권한만 있는 토큰을 만들어 넣는다
+gh secret set DOCS_TOKEN --repo team-minswon/heymoa-ai
+```
+
+넣으면 CI가 계약을 받고 `REQUIRE_CONTRACT_TESTS=1`로 돈다. 그때부터 skip은 실패다 —
+**받아두고도 조용히 건너뛰면 검사가 도는 줄 알면서 안 도는 상태**가 되기 때문이다.
+
+토큰이 없어도 CI는 빨개지지 않는다. 계약 검사만 예전처럼 빠진다.
+
 ## 프롬프트는 배포가 같이 올린다
 
 코드의 `instruction` 상수는 **fallback일 뿐이다.** Langfuse에 등록된 production이 이겨서,
