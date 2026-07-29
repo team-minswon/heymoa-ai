@@ -13,82 +13,247 @@
 
 도구를 좁히면 역할도 좁아지고 프리필도 준다. 하나를 고치면 셋이 풀린다.
 
-## 계층 넷
+## 계층
 
 ```mermaid
 flowchart TD
     A["대화 한 턴"] --> B{"어떤 역할로 답하나<br/>scope · kind"}
     B --> C["profile<br/>`profiles.yml`"]
-    C --> D["최상위 agent<br/>허용된 lane만 본다"]
-    D --> E1["하위 agent<br/>이슈"]
-    D --> E2["하위 agent<br/>노트 검색"]
-    D --> E3["하위 agent<br/>PR"]
-    E1 --> F1["도구 3~6개"]
-    E2 --> F2["도구 1~2개"]
-    E3 --> F3["도구 3~6개"]
+    C --> D["오케스트레이터"]
+    D -->|"직결 도구 (읽기만)"| S["검색<br/>`notes.search` 등"]
+    S --> D
+    D -->|"linear(intent, task)"| E1["linear agent"]
+    D -->|"github(intent, task)"| E2["github agent"]
+    E1 --> F1["intent가 고른 묶음<br/>도구 3~6개"]
+    E2 --> F2["intent가 고른 묶음"]
 ```
 
 | 층 | 무엇이 정하나 | 무엇을 보나 |
 |---|---|---|
 | profile | `scope` + `chat_kind`. `when:`으로 데이터가 판정한다 | 어떤 역할로 답하나 |
-| 최상위 agent | profile의 `orchestrator:` | 허용된 lane 목록만 |
-| 하위 agent (lane) | profile의 `lanes:` | 자기 도구 3~6개만 |
-| 도구 | lane의 `tools:` | 자기 인자만 |
+| 오케스트레이터 | profile의 `orchestrator:` | 직결 도구 + provider 핸드오프 |
+| provider agent | profile의 `providers:` | intent가 고른 묶음 3~6개만 |
+| 도구 | intent의 `tools:` | 자기 인자만 |
 
-lane을 provider가 아니라 **일의 단위**로 자른다. Linear 하나가 이슈와 프로젝트로 갈리는 것이
-그 예다. 한 provider의 도구를 통째로 묶으면 lane 안에서 다시 넓어진다.
+**도구를 붙이는 방식이 둘이다.** 검색은 provider가 아니다.
+
+| | 직결 도구 (`profile.tools:`) | provider 핸드오프 (`providers:`) |
+|---|---|---|
+| 무엇 | 검색류. 답의 일부 | 행위류. 밖에 뭘 만든다 |
+| 승인 | 없다. **그래서 읽기 전용만** | 쓰기 도구는 승인 게이트를 지난다 |
+| 왕복 | 오케스트레이터 → 도구 → 답. LLM 2회 | 서브그래프 루프. 3회 이상 |
+| 결과 | 자기 이력에 들어온다. 세 겹 규칙이 자른다 | 요약만 올라온다 |
+
+검색을 서브그래프로 두면 가장 흔한 도구 턴이 서브에이전트 세금(질의 작성 + 요약, LLM
+2회)을 문다. 일반 대화는 구조가 더 필요 없다 — 도구를 안 부르면 즉답인 경로가 그것이다.
+
+서브그래프는 **provider 단위**이고, 일의 단위(이슈·프로젝트)는 그 안의 **intent**가
+가른다. 층을 늘리지 않고 도구 범위만 세 번 좁히는 것이다 — intent는 별도 호출이 아니라
+핸드오프 도구의 인자라서, Linear에 도구가 서른 개여도 오케스트레이터의 프리필은 그대로다.
+일 단위로 서브그래프를 쪼개는 것은 intent끼리 프롬프트가 실제로 갈라질 때다. 품질이
+측정으로 떨어질 때 `linear`를 `linear_issue`·`linear_project`로 나눈다.
 
 ## 한 턴
+
+턴의 대부분은 즉답이다. "뭐 얘기했지", "결론이 뭐야"는 컨텍스트만으로 끝나고, 특히
+`note`·`meeting`은 노트를 통째로 들고 있어 더 그렇다. 그래서 가장 흔한 턴이
+**호출 1회**여야 하고, 구조가 그것을 보장한다.
 
 ```mermaid
 sequenceDiagram
     participant 사용자
     participant 최상위 as 최상위 agent
-    participant 프리앰블
     participant 하위 as 하위 agent
 
     사용자->>최상위: 질문
-    par 동시에 출발한다
-        최상위->>프리앰블: 도구를 안 본다
-        프리앰블-->>사용자: 첫 텍스트 토큰
-    and
-        최상위->>최상위: 어느 lane인지 정한다
+    alt 즉답 (대부분의 턴)
+        최상위-->>사용자: 답 (호출 1회)
+    else 도구가 필요한 턴
+        최상위-->>사용자: 핸드오프 앞의 한 문장 (첫 토큰)
+        최상위->>하위: linear(intent, task)
+        loop 탈출까지
+            하위->>하위: 도구 호출
+            하위-->>사용자: 도구 사건
+        end
+        하위-->>최상위: 결과 요약
+        최상위-->>사용자: 최종 답
     end
-    최상위->>하위: 넘긴다
-    loop 탈출까지
-        하위->>하위: 도구 호출
-        하위-->>사용자: 도구 사건
-    end
-    하위-->>최상위: 결과 요약
-    최상위-->>사용자: 최종 답
 ```
 
-프리앰블 노드는 도구 스키마를 하나도 안 본다. 프리필이 질문과 짧은 지시뿐이라 여기서
-첫 토큰이 난다. 최상위가 핸드오프 스키마를 읽는 동안 이미 흐르고 있다.
-**호출은 하나 늘지만 병렬이라 벽시계로는 거의 안 는다.**
-
-START에서만 갈라지므로 lane이 도구를 네 번 불러도 프리앰블은 한 번이다.
+**별도 프리앰블 노드는 없다.** 모델은 tool_call 앞에 텍스트를 흘릴 수 있으므로,
+"넘기기 전에 한 문장"은 프롬프트 지시로 얻는다. 도구를 안 부르면 그 텍스트가 곧 답이다.
+프리앰블 노드를 뺀 계산은 이렇다. 프리필을 지배하는 것은 전사(1시간 회의 약 2만 토큰)이지
+핸드오프 스키마(300~600 토큰)가 아니라서, 스키마를 피하려고 호출 하나를 더 쓰는 것은
+가장 흔한 즉답 턴에 세금을 얹는 일이다.
 
 ## TTFT를 무엇으로 버나
 
 | 무엇 | 어떻게 | 크기 |
 |---|---|---|
-| 프리필 축소 | 최상위가 도구 대신 lane 핸드오프만 본다 | 30~40개 → 2~5개 |
-| profile별 축소 | `note`는 lane이 둘뿐이다 | profile마다 다르다 |
-| 프리앰블 병렬 | 도구를 안 보는 노드가 첫 토큰을 낸다 | 호출 +1, 벽시계 ~0 |
-| 프롬프트 캐시 | 노드별로 도구를 **고정**한다 | 도구를 동적으로 고르면 캐시가 통째로 깨진다 |
+| 전사 프롬프트 캐시 | 전사를 이력 앞에 둔다 (아래) | 프리필의 90%가 캐시로 |
+| 프리필 축소 | 최상위가 도구 대신 provider 핸드오프만 본다 | 30~40개 → 2~5개 |
+| profile별 축소 | `note`는 provider가 둘뿐이다 | profile마다 다르다 |
+| 도구 묶음 고정 | intent가 정하므로 턴마다 안 바뀐다 | 동적으로 고르면 캐시가 통째로 깨진다 |
+| 핸드오프 앞의 한 문장 | 프롬프트 지시. 노드 추가 없음 | 도구 턴의 첫 토큰이 당겨진다 |
 
 캐시는 앞에서부터 일치하는 구간만 먹는다. 그래서 순서가 곧 TTFT다.
 
 ```
 [system + 도구 스키마]   고정. 흔들리면 뒤가 전부 미스
 [전사]                   회의 중에는 뒤에만 붙는다. 앞부분은 산다
-[대화 이력]
+[대화 이력]              매 턴 자란다. 어디 둬도 그 뒤는 미스라 맨 뒤가 맞다
 [이번 질문]
 ```
 
+전사와 이력이 **둘 다 자라는** 것이 함정이다. 이력을 전사 앞에 두면 이력이 한 줄 늘 때마다
+전사 2만 토큰이 통째로 미스가 된다. 이력은 매 턴 자라는 것이 숙명이라, 제일 큰 덩어리를
+그 앞에 둔다. 단 전사의 중간 수정(화자 정정)이 일어나면 그 지점부터 미스라, 캐시 적중률
+계측이 이 전제를 감시해야 한다.
+
 LLM 라우터를 첫 응답 경로에 두지 않는다. 왕복 하나가 통째로 첫 토큰 앞에 붙는다.
-최상위가 라우터이면서 최종 답을 쓰는 쪽인 것이 이 구조의 조건이다.
+최상위가 라우터이면서 최종 답을 쓰는 쪽인 것이 이 구조의 조건이다. 핸드오프는 structured
+output이 아니라 **일반 도구 호출**이다. 안 부르면 즉답, 부르기 전 텍스트는 먼저 나가는
+문장, 부르면 라우팅. 셋이 한 메커니즘에서 나온다.
+
+## 컨텍스트 설계
+
+컨텍스트는 네 종류이고 수명이 다 다르다. 배치와 자르기가 이 수명을 따라간다.
+
+| 종류 | 수명 | 어디 사나 |
+|---|---|---|
+| 시스템 프롬프트 | 고정 | Langfuse 조회. 변수를 심지 않는다 — 심으면 캐시가 죽는다 |
+| 전사·노트 | 턴마다 새로 | 매 턴 재조회. **checkpoint에 안 남긴다** |
+| 대화 이력 | 대화 내내 | checkpoint(messages) |
+| 도구 결과 | checkpoint에 영구 | ToolMessage. 상한 필수 |
+
+### 전사는 state가 아니라 조립 시점 주입
+
+전사를 messages에 넣으면 checkpoint에 영구히 남고 갱신도 안 된다. 모델 호출 직전에
+조립한다. 회의 중 전사 갱신이 공짜로 반영되고, 녹취가 checkpoint에 두 벌 실리지 않는다.
+
+```
+[SystemMessage: 지시 (고정)]
+[전사/노트 블록 (state 밖, 매 턴 재조회)]
+[state.messages: 이력 + 도구 결과]
+[이번 질문]
+```
+
+### provider에는 이력을 물려주지 않는다
+
+핸드오프의 `task` 인자에 필요한 것을 담아 넘기고, 서브그래프는 자기 messages를 새로
+시작한다. 전사 2만 토큰이 provider 호출마다 또 실리면 도구 턴 하나가 프리필 3배가 된다.
+**task 인자가 곧 컨텍스트 압축이다.** 뭘 추려 넘길지가 오케스트레이터의 품질이고, 그
+자리에 큰 모델을 두는 이유가 하나 더 생긴다. 돌아올 때도 요약 문자열만 온다 — provider
+안의 도구 원본 결과는 부모 이력에 안 올라간다.
+
+### 이력은 세 겹으로 자른다
+
+| 겹 | 무엇 | 언제 |
+|---|---|---|
+| 도구 결과 상한 | ToolMessage를 넣기 전에 자른다 | 항상 |
+| 오래된 도구 결과 강등 | N턴 지난 검색 결과는 "…를 검색했음" 한 줄로 | 조립 시점 |
+| 이력 요약 | 토큰 문턱을 넘으면 앞부분을 요약 메시지로 접는다 | 문턱 초과 시 |
+
+요약이 이력 맨 앞에 들어가도 전사 앞은 안 깨진다. [전사][이력] 순서가 여기서도 맞다.
+
+### 열린 문제 — 전사의 중간 수정
+
+append-only 전제는 화자 정정이 오면 깨진다. 확정 구간과 잠정 구간(최근 몇 분)을 갈라
+잠정만 캐시 뒤에 두는 방법이 있는데, server가 그 구분을 줘야 해서 계약 확인이 필요하다.
+지금은 캐시 적중률 계측으로 감시하는 것까지만 정한다.
+
+## 서브그래프 조립
+
+provider를 부모 그래프에 어떻게 끼우느냐가 재개 안전성을 정한다. 함수처럼 부르면
+재개할 때 **부른 부모 노드가 통째로 다시 돌므로**, 컴파일된 서브그래프를 노드로 직접
+끼우고 앞뒤에 얇은 변환 노드를 둔다.
+
+```mermaid
+flowchart LR
+    O["orchestrate<br/>직결 도구 + 핸드오프 바인딩"] -->|도구 없음| E((END))
+    O -->|검색 호출| RS["run_search"] --> O
+    O -->|핸드오프| P1["prep<br/>task·intent를 상태에"] --> SG["provider 서브그래프<br/>(컴파일된 노드)"] --> C1["collect<br/>요약 → ToolMessage"] --> O
+```
+
+| 노드 | 하는 일 | 재개 때 |
+|---|---|---|
+| `orchestrate` | 턴의 credentials로 **연동된 provider만** 핸드오프로 바인딩. 직결 검색 도구도 여기 | 완료됐으면 건너뜀 |
+| `prep` | `task`·`intent`를 공유 키에 쓰고 provider 메시지를 초기화 | 부수 효과가 없어 다시 돌아도 안전 |
+| provider 서브그래프 | 안에서 루프·승인. `interrupt`는 승인 노드 하나에만 | interrupt 노드만 재실행 |
+| `collect` | 서브그래프의 요약을 핸드오프 `tool_call_id`의 ToolMessage로 | 부수 효과 없음 |
+
+상태는 공유 키로만 넘나든다.
+
+| 키 | 누가 쓰나 | 성질 |
+|---|---|---|
+| `messages` | 부모만. checkpoint에 남는 대화 이력 | 서브그래프는 못 본다 — 이력 오염과 프리필 3배를 막는 격리다 |
+| `task` · `intent` | `prep`이 쓰고 서브그래프가 읽는다 | 턴마다 덮어쓴다 |
+| `provider_messages` | 서브그래프 전용 | **덮어쓰기 reducer.** `prep`이 초기화해서 핸드오프마다 새로 시작한다 |
+| `provider_summary` | 서브그래프가 쓰고 `collect`가 읽는다 | 요약 문자열 하나 |
+| credentials | 상태에 없다. runtime context로만 | checkpoint에 절대 안 남는다 |
+
+**credentials가 바인딩을 정한다.** profile이 linear를 허용해도 이 사용자가 Linear를 연동
+안 했으면 `orchestrate`가 그 핸드오프를 안 보여준다. 레거시 테스트
+(`test_연동_안_된_provider의_도구는_안_보인다`)가 지키던 동작이고, 도구 스키마가
+연동 상태에 따라 달라지므로 프롬프트 캐시는 대화 단위로 유지된다 — 연동은 대화 중에
+안 바뀐다.
+
+경계 값(`workspace_id`·`note_id`)은 모델 인자가 아니다. 도구 스키마에서 빼고 runtime
+context에서 주입한다. 모델이 남의 워크스페이스를 지정하는 경로를 스키마 수준에서 없앤다.
+
+## 프롬프트가 지켜야 하는 것
+
+프롬프트는 Langfuse가 원본이고 이름만 yml에 있다. 여기는 각 프롬프트가 반드시 담아야
+하는 것을 정한다. 이게 없으면 구조가 있어도 모델이 그 구조대로 안 움직인다.
+
+| 프롬프트 | 반드시 담는 것 |
+|---|---|
+| 오케스트레이터 (`chat/*`) | 즉답과 핸드오프를 가르는 기준. **넘기기 전에 무엇을 할지 한 문장을 먼저 쓸 것**. `task`에 담을 것(필요한 회의 내용 발췌, 식별자, 기대 결과) — provider는 이력을 못 보므로 task가 부실하면 provider가 헛돈다. 거절 통보를 받으면 사과 없이 대안을 제시할 것 |
+| provider (`providers/*`) | intent별 업무 범위. **도구를 부르기 전에 계획 한 문장을 쓸 것** — 이것이 사용자에게 중간 진행으로 보인다. 다 했으면 도구 없이 결과 요약만 낼 것. 할 수 없으면 지어내지 말고 사유를 낼 것. 같은 도구를 같은 인자로 다시 부르지 말 것 |
+| 거절 통보 (`chat/rejection`) | 거절 `ToolMessage`의 본문. "사용자가 이 작업을 거절했습니다. 실행하지 말고, 거절된 사실을 언급한 뒤 대안을 제안하세요." 빈 문자열로 두면 모델이 거절을 무시하고 같은 호출을 다시 시도한다 |
+| 분석 항목 (`analysis/*`) | 서로 배타적인 범위. 다른 항목의 결과를 전제하는 지시 금지 — 의존을 되살리게 된다 |
+
+공통 원칙 둘이다. **지시는 고정하고 변수는 뒤로 보낸다** — 지시에 변수를 심으면 캐시가
+죽는다. 그리고 계획·진행 문장은 장식이 아니라 스트림 계약의 일부다. 오케스트레이터의
+핸드오프 앞 문장과 provider의 도구 앞 문장이 없으면 사용자는 침묵 속에서 기다린다.
+
+### 중간 계획을 어디까지 흘리나
+
+`events.py`가 노드별로 가른다.
+
+| 텍스트 | 흘리나 | 이유 |
+|---|---|---|
+| 오케스트레이터의 모든 텍스트 | 흘린다 | 즉답이거나, 핸드오프 앞 문장이거나, 최종 답이다 |
+| provider의 도구 호출에 붙은 텍스트 | 흘린다 | 계획 문장. 중간 진행이 보이는 자리다 |
+| provider의 마지막 요약 (도구 없는 메시지) | **안 흘린다** | 오케스트레이터에게 주는 보고다. 흘리면 최종 답과 겹쳐 두 번 답한 것처럼 보인다 |
+
+델타 시점에는 그 메시지가 tool_call로 끝날지 모르므로, provider 텍스트는 메시지 단위로
+버퍼링했다가 tool_call이 확인되면 내보낸다. provider 안의 지연이라 TTFT에는 안 걸린다.
+
+## 분석의 재시도와 계측
+
+분석은 워크플로라서 재시도를 안 하는 게 아니라, **예산 안에서 하고 반드시 센다.**
+
+- 재시도는 `add_node(retry_policy=...)` 선언으로 하되 **1회**, 노드 타임아웃 25초.
+  기본 3회는 15~30초 예산과 양립하지 않는다
+- 시도 횟수는 콜백에서 센다. 섹션별로 `attempts`·지연·`cache_read`를 trace에 남긴다.
+  재시도가 늘고 있다는 것은 모델·프롬프트·전사 길이 중 무엇이 흔들린다는 신호인데,
+  안 세면 조용히 예산만 넘긴다
+- 재시도까지 실패한 섹션은 **분석 전체 실패**다. 부분 성공으로 내보내지 않는다 —
+  callback 계약에 부분이라는 상태가 없고, server 워치독의 재요청이 복구 경로다
+
+## 모델 선택
+
+최종 답을 쓰는 자리는 내리지 않고, 중간 판단은 계측이 생긴 뒤에 내린다. 처음부터 작은
+모델을 깔면 품질 문제가 모델 탓인지 구조 탓인지 못 가린다.
+
+| 자리 | 잘해야 하는 것 | 선택 |
+|---|---|---|
+| meeting 오케스트레이터 | 회의 내용 종합, 최종 답 | gpt-5 / low. 지연은 effort로 번다 |
+| note 오케스트레이터 | 눈앞의 근거로 즉답 | gpt-5-mini / low. 가장 흔한 턴이 가장 싸다 |
+| workspace 오케스트레이터 | 어디로 넘길지 판단 | gpt-5 / low. 잘못 넘기면 검색이 헛돈다 |
+| provider 루프 | 도구 인자 정확성 | gpt-5 / medium. 계측 후 mini 강등을 실험한다 |
+| notes 검색 | 질의어 뽑기 | gpt-5-mini / low |
 
 ## 코드와 데이터의 경계
 
@@ -101,56 +266,38 @@ LLM 라우터를 첫 응답 경로에 두지 않는다. 왕복 하나가 통째�
 가는 모양으로 늘어난다. 위상을 데이터로 내리지 않는 첫째 이유가 이것이다. 순환과
 조건부 되돌아가기는 표에 담기지 않는다.
 
-그래서 lane의 탈출 판정은 "끝낼지"가 아니라 **"끝낼지, 되돌아갈지, 다른 데로 넘길지"**를
-낸다. `lanes/loop.py`가 그 자리이고, 되돌아간 횟수는 상태가 들고 `max_steps`가 막는다.
-막지 않으면 실패가 무한히 재시도된다.
+그래서 provider의 탈출 판정은 "끝낼지"가 아니라 **"끝낼지, 되돌아갈지, 다른 데로
+넘길지"**를 낸다. 나가는 문은 다섯 종류다. 다 했다(도구를 더 안 부름), 걸음 초과
+(`max_steps`), 헛돎(같은 도구를 같은 인자로), 연속 실패, 못 하겠다(사유를 담아
+오케스트레이터로 반환). `max_steps`만 데이터이고 넷은 코드가 본다. `max_steps`는
+provider의 업무 정책이고, LangGraph recursion limit은 그래프 전체의 최후 안전장치라
+별개다 — 같은 숫자를 두 곳에 적지 않는다.
 
 ## profiles.yml
 
+원본은 `infrastructure/config/profiles.yml`이고 스키마는 `application/policies/chat.py`다.
+여기 예시를 복사해 두면 갈라지므로 구조만 적는다.
+
 ```yaml
-lanes:
-  linear_issue:
+providers:          # provider 하나 = 서브그래프 하나
+  linear:
     model: gpt-5
     effort: medium
-    prompt: lanes/linear_issue
-    tools: [linear.search_issues, linear.create_issue, linear.update_issue]
-    max_steps: 4
-  notes_search:
-    model: gpt-5-mini
-    effort: low
-    prompt: lanes/notes_search
-    tools: [notes.search]
-    max_steps: 2
+    max_steps: 6
+    intents:        # 핸드오프 인자. 도구 묶음을 좁힌다
+      issues:   { tools: [linear.issues] }
+      projects: { tools: [linear.projects] }
 
-profiles:
+profiles:           # when:이 판정, orchestrator가 라우팅과 최종 답
   meeting:
     when: { scope: note, kind: shared }
     context: whole_note
-    preamble:     { model: gpt-5-mini, effort: low, prompt: chat/preamble }
-    orchestrator: { model: gpt-5, effort: medium, prompt: chat/meeting }
-    lanes: [linear_issue, linear_project, github_pr, notes_search]
-    overrides:
-      notes_search: { excludes_current_note: true }
-
-  note:
-    when: { scope: note }
-    context: whole_note
-    preamble:     { model: gpt-5-mini, effort: low, prompt: chat/preamble }
-    orchestrator: { model: gpt-5-mini, effort: low, prompt: chat/note }
-    lanes: [linear_issue, github_pr]
-
-  workspace:
-    when: {}
-    context: note_index
-    preamble:     { model: gpt-5-mini, effort: low, prompt: chat/preamble }
-    orchestrator: { model: gpt-5, effort: medium, prompt: chat/workspace }
-    lanes: [notes_search, transcript_search, linear_issue]
+    orchestrator: { model: gpt-5, effort: low, prompt: chat/meeting }
+    providers: [linear, github, notes]
 ```
 
-lane 정의는 한 번 하고 profile이 목록으로 고른다. 같은 lane이 여러 profile에 재사용된다.
-
-`note`가 검색 lane을 안 갖는 이유가 데이터에 보인다. 노트를 이미 통째로 들고 있어서다.
-지금은 그 판단이 `profiles.py` 주석에만 있다.
+provider 정의는 한 번 하고 profile이 목록으로 고른다. `note`가 `notes` provider를 안
+갖는 이유가 데이터에 보인다 — 컨텍스트가 노트 통째라 검색할 것이 없다.
 
 ### `when:`의 규칙
 
@@ -161,12 +308,13 @@ lane 정의는 한 번 하고 profile이 목록으로 고른다. 같은 lane이 
 판정이 데이터가 되면 오타와 구멍이 런타임까지 간다. `scope` × `kind`가 네 조합뿐이라
 전부 돌려본다. 축이 늘어도 방식은 같고 조합 수만 커진다.
 
-| 검증 | 실패하면 |
-|---|---|
-| 네 조합이 전부 어딘가에 걸린다 | 기동 실패. 조건 없는 profile을 두라고 알린다 |
-| 같은 조합에 둘이 동점으로 걸리지 않는다 | 기동 실패. 겹치는 둘을 알린다 |
-| `lanes:`가 가리키는 lane이 정의돼 있다 | 기동 실패 |
-| `tools:`가 가리키는 도구가 카탈로그에 있다 | 기동 실패 |
+| 검증 | 어디서 | 실패하면 |
+|---|---|---|
+| 네 조합이 전부 어딘가에 걸린다 | `ChatPolicy` | 기동 실패. 조건 없는 profile을 두라고 알린다 |
+| 같은 조합에 둘이 동점으로 걸리지 않는다 | `ChatPolicy` | 기동 실패. 겹치는 둘을 알린다 |
+| `providers:`가 가리키는 provider가 정의돼 있다 | `ChatPolicy` | 기동 실패 |
+| 묶음 이름이 카탈로그에 있다 | 조립 루트 (카탈로그는 infrastructure다) | 기동 실패 |
+| **직결 `tools:`에 쓰기 묶음이 없다** | 조립 루트 | 기동 실패. 승인 게이트가 provider 루프에만 있어서, 여기 쓰기가 섞이면 승인 없이 실행된다 |
 
 `sections.yml`이 이미 같은 방식이고, 그 로드를 CI가 한 번 돌린다.
 
@@ -177,34 +325,29 @@ infrastructure/agent/
 ├── runner.py            profile → 컴파일된 그래프. profile마다 하나씩 캐시한다
 ├── builder.py           ProfileSpec → 그래프. 계층을 아는 유일한 파일
 ├── orchestrator/
-│   ├── graph.py         START fan-out. 프리앰블 ∥ 최상위
-│   ├── preamble.py      도구를 안 보는 노드. TTFT를 책임진다
-│   ├── handoff.py       허용된 lane만 도구 모양으로 노출
+│   ├── graph.py         라우팅과 최종 답. 직결 도구와 핸드오프를 같이 바인딩한다
+│   ├── handoff.py       허용된 provider만 도구 모양으로 노출. task 인자가 컨텍스트 압축
 │   └── state.py
-├── lanes/
-│   ├── registry.py      이름 → lane 빌더
-│   ├── loop.py          공통 골격: 바인딩 → 호출 → 승인 → 실행 → 탈출 판정
-│   ├── linear_issue.py  탈출 조건과 프롬프트만 다르다
-│   ├── linear_project.py
-│   ├── github_pr.py
-│   ├── notes_search.py
-│   └── transcript_search.py
+├── providers/
+│   ├── registry.py      이름 → provider 빌더
+│   ├── loop.py          공통 골격: 묶음 바인딩 → 호출 → 승인 → 실행 → 탈출 판정
+│   ├── linear.py        프롬프트와 탈출 조건만 다르다
+│   └── github.py
 ├── nodes/
 │   ├── call_model.py
-│   ├── run_tools.py     승인 게이트가 여기. 실행 **앞**이다
-│   └── approval.py      interrupt 페이로드
-├── state.py             lane 결과가 위로 합쳐지는 reducer
+│   ├── approval.py      interrupt만 한다. 다른 일을 섞으면 재개 때 두 번 돈다
+│   └── run_tools.py     승인된 호출만 실행한다
+├── state.py             provider 결과가 위로 합쳐지는 reducer
 ├── runtime.py           toolCredentials가 흐르는 유일한 통로
-└── events.py            스트림 → TurnEvent. 어느 텍스트를 흘릴지 여기서 가른다
+└── events.py            스트림 → TurnEvent. langgraph_node로 어느 텍스트를 흘릴지 가른다
 
 infrastructure/tools/
 ├── linear/
 │   ├── client.py        GraphQL 호출 한 자리
-│   ├── issues.py
+│   ├── issues.py        묶음 하나 = 파일 하나
 │   └── projects.py
 ├── github/
 ├── notes/
-├── transcripts/
 ├── spec.py
 └── result.py            결과 크기 상한. checkpoint에 남는다
 
@@ -214,53 +357,70 @@ infrastructure/llm/
 ├── prompts.py
 └── caching.py           위의 캐시 순서를 강제한다
 
-application/policies/chat.py   ProfileSpec · LaneSpec · NodeSpec · ChatPolicy
-domain/rules/profile.py        ProfileMatch. 조건 하나의 판정과 구체성
+application/policies/chat.py   ProviderSpec · IntentSpec · ProfileSpec · ChatPolicy
+domain/entities/chat.py        ProfileMatch. 조건 하나의 판정과 구체성
 ```
 
-`lanes/loop.py`가 핵심이다. lane 다섯이 전부 같은 골격이라 여기 모으면 lane 하나 추가가
-파일 하나와 yml 블록 하나가 된다.
+`nodes/`의 셋 분리가 재개 안전성이다. `interrupt`가 있는 노드는 재개 때 처음부터 다시
+실행되므로, 승인 노드에는 `interrupt` 말고 아무것도 두지 않는다. 부수 효과(감사 기록,
+외부 호출)를 승인 노드에 섞으면 재개할 때마다 반복된다.
 
-`builder.py`가 계층을 조립하는 유일한 자리다. `ProfileSpec` 하나를 받아 최상위를 세우고,
-허용된 lane만 서브그래프로 붙이고, override를 얹는다. 그래프가 profile 수만큼 컴파일되지만
-기동 때 한 번이다.
-
-`events.py`가 중요해진다. 프리앰블과 최상위가 동시에 텍스트를 낼 수 있어서 어느 쪽을
-사용자에게 보낼지 한 곳에서 정해야 한다. 최상위는 텍스트를 안 내고 핸드오프만 하게
-프롬프트로 묶는 것이 안전하다.
+`providers/loop.py`가 공통 골격이고, `builder.py`가 계층을 조립하는 유일한 자리다.
+그래프는 profile 수만큼 컴파일되고 기동 때 한 번이다.
 
 ## 늘릴 때 고치는 곳
 
 | 늘리는 것 | 고치는 파일 | 새로 만드는 파일 |
 |---|---|---|
 | 역할(profile) | `profiles.yml` 블록 하나 | 없음 |
-| 역할별 모델·강도 | 같은 블록의 한 줄 | 없음 |
-| 역할이 쓸 lane | 같은 블록의 `lanes:` 한 줄 | 없음 |
-| 도구 하나 | lane의 `tools:` 한 줄 | `tools/<provider>/` 파일 하나 |
-| lane 하나 | `registry.py` 한 줄 + yml 블록 | `lanes/` 파일 하나 |
-| 그래프 위상 | `builder.py` | `orchestrator/` 또는 `lanes/` 파일 |
+| 노드별 모델·강도 | 같은 블록의 한 줄 | 없음 |
+| 역할이 넘길 provider | 같은 블록의 `providers:` 한 줄 | 없음 |
+| intent 하나 | provider 블록의 `intents:` 한 줄 | 없음 |
+| 도구 묶음 하나 | intent의 `tools:` 한 줄 + 카탈로그 등록 | `tools/<provider>/` 파일 하나 |
+| provider 하나 | `registry.py` 한 줄 + yml 블록 | `providers/` 파일 하나 |
+| 그래프 위상 | `builder.py` | `orchestrator/` 또는 `providers/` 파일 |
 
-## 확인한 것
+## LangGraph에서 확인한 것 (codex 2회, 문서 인용 기준)
 
-- `subgraphs=True`로 서브그래프 안의 토큰과 업데이트가 부모 스트림에 나온다. `ns`에 어느
-  서브그래프인지 실린다
-- `interrupt`가 서브그래프 안에서 동작하고 `Command(resume=)`로 재개된다
-- **재개하면 interrupt가 있던 노드가 처음부터 다시 실행된다.** 그래서 승인은 도구 실행보다
-  반드시 앞이어야 한다. 뒤에 두면 재개 때 도구가 두 번 돈다
+- `subgraphs=True`로 서브그래프 안의 토큰이 부모 스트림에 나온다. `langgraph_node`
+  메타데이터로 어느 노드의 텍스트인지 가른다
+- **재개 범위**: `interrupt`가 있던 노드와, 그 서브그래프를 부른 부모 노드가 처음부터
+  다시 실행된다. 완료된 앞 노드들은 checkpoint가 건너뛴다. 그래서 승인 노드는
+  `interrupt`만 하고, 도구 실행은 별도 노드다. 단 "실행 성공 후 checkpoint 전에 죽는"
+  창은 남으므로 쓰기 도구에는 `tool_call_id` 기반 멱등 키를 단다
+- **거절 처리**: tool_call을 지우는 게 아니라 같은 `tool_call_id`로 거절
+  `ToolMessage`를 남긴다. 공식 human-in-the-loop 흐름이 이 방식이고, 지우는 방식은
+  대응 없는 tool_call이 남는 순간 깨진다. 모델이 거절 사실을 기억하는 부수 효과도 있다
+- **도구 호출 앞의 텍스트**: 모델이 tool_call 앞에 낸 content 델타는
+  `stream_mode="messages"`로 그대로 나온다. 다만 모델이 텍스트 없이 바로 tool_call만
+  낼 수 있어서 보장은 아니다. 프롬프트로 유도하고 계측으로 확인한다
+- **재시도**: `add_node(retry_policy=...)` 선언이 표준이다. 분석은 15~30초 예산이라
+  **1회 재시도 + 노드 타임아웃 25초**로 잡는다 (기본 3회는 목표와 양립 불가)
+- **계측**: 토큰·캐시 적중은 완성 메시지의 `usage_metadata`(`cache_read` 포함)에서,
+  운영 메트릭은 콜백에서 모은다. 스트림 청크로 세지 않는다
+- **노드 캐시**: `CachePolicy(ttl, key_func)` + `compile(cache=...)`가 있다. 같은 전사
+  재분석에 쓸 수 있으나 키를 전사 해시 + 섹션 + 프롬프트 버전 + 모델로 직접 짜야 한다.
+  지금은 안 넣고, 재분석 비용이 실측에서 유의미할 때 넣는다
+- **durability**: 분석 그래프에는 checkpointer를 아예 안 붙인다 (재개할 일이 없다).
+  채팅 그래프만 Postgres checkpointer를 쓴다
+- **병렬 섹션의 프롬프트 캐시 경쟁**: 동시 요청의 캐시 가시성은 provider가 보장하지
+  않는다. 15~30초 목표에는 전면 병렬이 안전하므로 **지금은 동시에 쏘고**, `cache_read`
+  실측에서 계단식(overview 뒤 fan-out)이 30초 안에 들면서 비용을 유의미하게 줄일 때만
+  바꾼다. `prompt_cache_key`를 지원하는 provider면 같은 키를 단다
 
 ## 아직 확인 안 한 것
 
-- lane 안에서 승인이 걸렸을 때 재실행 범위. lane 전체가 다시 도는지, lane의 checkpoint가
-  완료된 노드를 건너뛰는지. 틀리면 도구가 두 번 돈다
-- 프리앰블을 `TurnFinished.content`에 넣을지. 계약을 봐야 정한다
-- lane 이름을 SSE 사건에 실을지. 계약에 그 개념이 없으면 `events.py`에서 지운다
-
-셋 다 `../docs`의 `origin/main`과 LangGraph 문서를 봐야 한다.
+- 핸드오프 앞에 흘린 문장과 최종 답이 `MessageEnd`의 전문에 어떻게 합쳐지는지. 계약 대조
+- provider 이름을 SSE 사건에 실을지. 계약에 그 개념이 없으면 `events.py`에서 지운다
+- 전사 중간 수정(화자 정정)의 빈도. 캐시 전제가 실제로 얼마나 깨지는지 계측으로
 
 ## 되돌리는 조건
 
-- **프리앰블**: 즉답 턴에서 군더더기로 읽히거나, 호출 하나가 TTFT 이득보다 비싸면 뺀다.
-  빼도 나머지 구조는 안 바뀐다
-- **lane 분리**: lane 사이를 오가는 핸드오프가 잦아져서 왕복이 늘면, 그 둘은 한 lane이어야
-  했던 것이다. 합치기 전에 어떤 요청이 두 lane을 오갔는지 먼저 적는다
+- **프리앰블 노드 없음**: 도구 턴에서 tool_call 앞의 문장이 실측상 거의 안 나오고 그게
+  체감 문제가 되면, 그때 도구 없는 프리앰블 노드를 되살린다. 결정적이지만 즉답 턴에
+  호출 하나를 얹는 대가를 다시 치른다
+- **provider 단위 서브그래프**: intent끼리 프롬프트가 실제로 갈라지고 품질이 측정으로
+  떨어지면 일 단위(`linear_issue`)로 쪼갠다
 - **`when:` 데이터 판정**: 전수 검증이 못 잡는 구멍이 실제로 뚫리면 enum으로 되돌린다
+- **전면 병렬 분석**: `cache_read` 실측에서 계단식이 30초 안에 들면서 입력 비용을
+  유의미하게 줄이면 바꾼다

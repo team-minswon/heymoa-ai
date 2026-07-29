@@ -30,7 +30,7 @@
 | 바인딩과 실행이 **같은 도구 집합**을 봐야 한다. 갈라지면 게이트가 뚫린다 | `graph.py:290` | 테스트 |
 | `register`를 **알리기 전에** 부른다. 순서가 반대면 먼저 온 승인이 404 | `ports.py:27` | 테스트 |
 | 승인 타임아웃은 `REJECTED`다. 오류가 아니다 | `ports.py:31` | 확인 |
-| 거절된 호출을 뺀 메시지로 실행한다. 안 빼면 거절한 것까지 돈다 | `graph.py:327` | 확인 |
+| 거절된 도구는 실행되지 않는다. **지키는 방식이 바뀐다** — 옛 코드는 호출을 지웠지만, 새 구조는 같은 `tool_call_id`로 거절 `ToolMessage`를 남긴다. 지우면 대응 없는 tool_call이 남는 순간 깨지고, 남기면 모델이 거절을 기억한다 (agent-design.md) | `graph.py:327` | 확인 |
 | `ToolNode`는 이름이 틀리면 등록된 도구 목록 전체를 에러로 알려준다 | `graph.py:292` | 확인 |
 
 ## SSE 스트림
@@ -86,6 +86,24 @@
 | vLLM은 키를 안 보지만 클라이언트가 빈 값을 거절해서 더미가 필요하다 | `models.py:11` | 테스트 |
 | Langfuse 링크는 `from_messages` + 메시지 인스턴스로. `from_template`은 링크를 깨고 `{}`를 변수로 오해한다 | `graph.py:351` | 확인 |
 | 임베딩은 `base_url`을 안 넘긴다. vLLM에 임베딩 엔드포인트가 없으면 404가 조용히 삼켜진다 | `models.py:67` | 확인 |
+
+## 레거시 테스트가 지키고 있는 것 (주석에는 없던 것)
+
+위 표들은 주석에서 캐냈고, 아래는 **테스트에만** 있던 동작이다. 재작성 뒤에도 같은
+테스트가 있어야 한다.
+
+| 무엇 | 지금 어디에 | 상태 |
+|---|---|---|
+| **연동 안 된 provider의 도구는 모델에게 안 보인다.** credentials 유무가 턴마다 바인딩을 정한다 | `test_chat_tools.py` | 테스트 |
+| 모델은 `workspace_id`를 못 정한다. 경계 값은 도구 인자가 아니라 주입이다 | `test_chat_tools.py` | 테스트 |
+| 도구 출력(ToolMessage)은 토큰(TextDelta)으로 안 샌다 | `test_chat_tools_loop.py` | 테스트 |
+| 검색은 `note_ids` 경계 안에서만. 남의 워크스페이스 노트는 못 읽는다 | `test_chat_tools_loop.py` | 테스트 |
+| 조회 결과의 UUID는 카드 summary에 없고 모델에게는 간다 | `test_tool_approval.py` | 테스트 |
+| 승인 카드는 바뀌는 필드를 보여준다. 지움·담당자·우선순위 포함, 유지되는 것은 제외 | `test_chat_graph.py` | 테스트 |
+| 지난 턴의 승인 카드는 현재 대기를 못 푼다 | `test_tool_approval.py` | 테스트 |
+| 긴 전사를 반복해 읽어도 프롬프트가 무한히 안 커진다 | `test_chat_tools_loop.py` | 테스트 |
+| 2턴이 이어지고 턴마다 컨텍스트를 다시 당긴다 | `test_chat_stream.py` | 테스트 |
+| 진행 중 회의는 "요약이 없다"고 적는다 | `test_chat_graph.py` | 테스트 |
 
 ## 재작성이 새로 만든 약속
 
