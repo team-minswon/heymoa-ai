@@ -104,6 +104,24 @@ WantedBy=multi-user.target
 heymoa-server가 이미 Docker로 돌고 배포 방식이 같아지는 것까지 더하면 Docker가 낫다.
 `uv sync --frozen`이 lock 파일대로 설치하니 이미지가 재현 가능하다.
 
+## 배포할 때 같이 하는 것
+
+**프롬프트를 고쳤으면 `register_prompts`를 돌린다.**
+
+```bash
+uv run python -m scripts.register_prompts
+```
+
+코드의 `instruction` 상수는 **fallback일 뿐이다.** Langfuse 키가 있는 환경에서는 등록된
+production 프롬프트가 이깁니다 — 코드만 고치고 배포하면 **모델이 받는 지시가 안 바뀐다.**
+예외도 경고도 없이 옛 프롬프트로 계속 돈다.
+
+스크립트는 멱등이라 여러 번 돌려도 되고, production이 이미 같으면 건너뛴다. Langfuse 키가
+없는 환경에서는 아무것도 안 하고 끝난다.
+
+이 함정이 실제로 밟혔다 — APP-291에서 `note` 프롬프트를 고쳤는데 이 단계가 빠질 뻔했다
+(PR #73 리뷰 1회차 P1). 자동화는 APP-292가 다룬다.
+
 ## 지금 구성
 
 ```
