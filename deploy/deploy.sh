@@ -47,7 +47,9 @@ register_prompts() {
         return 0
     fi
     echo "프롬프트 등록에 실패했습니다. **앱은 새것인데 모델은 옛 지시로 돕니다.**" >&2
-    echo "고친 뒤 'python -m scripts.register_prompts'를 직접 돌리세요." >&2
+    echo "Langfuse를 고친 뒤 이 줄을 직접 돌리세요:" >&2
+    echo "  docker compose -f ${COMPOSE_FILE} run --rm --no-deps app \\" >&2
+    echo "      python -m scripts.register_prompts" >&2
     return 1
 }
 
