@@ -29,6 +29,12 @@
 마지막 항목 때문에 `linear.search_issues`가 UUID를 함께 돌려주게 한다. 확실한 쪽을 쓰면
 받는 형식을 추측하지 않아도 된다.
 
+**구현 중에 같은 종류의 미실측이 하나 더 생겼다.** 나중에 붙인 식별자 조회 경로가 루트
+`issue(id:)`에 `APP-249` 형태를 넘긴다. 스키마 주석이 "The identifier of the issue"라
+받을 것으로 보고 짰지만 **실제 호출로 확인하지 못했다.** 틀리면 이슈 번호로 찾는 경로가 항상
+실패하고 폴백이 없다 — 제목 검색은 그대로 동작하므로 기능 전체가 죽지는 않는다.
+실제 워크스페이스 확인 목록에 올려뒀다.
+
 워크스페이스 라벨도 실측했다. 팀 라벨은 `heymoa-ai`·`heymoa-server`·`heymoa-web`이고
 `Improvement`·`Bug`·`Feature`는 팀에 안 걸린 전역 라벨이다. `team { labels }`로 짜면
 전역 셋을 못 본다. 그래서 라벨만 루트 `issueLabels`에서 가져온다.
@@ -101,18 +107,32 @@ sequenceDiagram
 
 ## 오류 처리
 
-새로 만들 게 없다. `_post`가 401·403을 `tool_error`로 돌리고 `_linear_data`가 GraphQL
-`errors`를 `tool_error`로 돌린다. `update_issue`도 같은 헬퍼를 탄다.
+**여기는 착수 시점 판단이 틀렸다.** 처음에는 "새로 만들 게 없다 — 기존 헬퍼를 그대로 탄다"고
+적었는데, 구현과 리뷰 다섯 회차를 거치며 여덟 가지가 새로 생겼다. 아래가 실제로 shipped된
+것이고, 왜 늘었는지는 [이슈 ③ 댓글](https://linear.app/minswon/issue/APP-253)에 있다.
 
-새 경로는 하나다. `issueUpdate`가 `errors` 없이 빈 결과를 주면
-`tool_error("이슈를 수정하지 못했습니다")`로 돌린다. `create_issue`가 이미 같은 모양이다.
+| 무엇 | 왜 생겼나 |
+|---|---|
+| `_linear_tool(name)` 데코레이터 | 이 파일의 유일한 도구 선언 경로. 요청과 렌더링을 통째로 감싸 `FailureError`·`TypeError`·`AttributeError`·`LookupError`를 실패 `ToolResult`로 바꾼다 |
+| `LinearError(FailureError)` | `http.py`가 전송 실패와 GraphQL `errors`를 한 타입으로 모아서, 그대로 두면 401이 "이슈 없음"으로 보였다 |
+| `NOT_FOUND_MARKERS` | 식별자 조회가 모든 GraphQL 오류를 "못 찾음"으로 덮던 것을 갈랐다. 나머지는 원문을 보낸다 |
+| 식별자 조회 경로 (`issue(id:)`) | 제목 검색만으로는 `APP-249`를 못 찾아 수정 사슬 입구가 막혔다 |
+| `labels(first: 20)`의 `pageInfo` | 잘린 채로 재전송하면 안 보인 라벨이 삭제된다. 잘리면 라벨 변경 자체를 금지한다 |
+| 섹션별 예산 | 네 묶음을 한 문자열로 렌더하는데 뒤쪽이 상한에 잘려 상태·라벨이 통째로 사라졌다 |
+| `_write_success()` | `url`·`identifier`가 없거나 모양이 틀려도 링크만 버리고 성공은 유지한다. 쓰기가 이미 끝난 뒤라 실패로 뒤집으면 중복 이슈가 생긴다 |
+| 승인 카드가 `create_variables`·`update_variables`를 읽음 | 카드가 도구 시맨틱을 복제하다 네 회차를 돌았다. 값이 하나뿐이라 카드와 요청이 갈라질 수 없다 |
 
-UUID 노출은 이미 막혀 있다. APP-247이 `_finished`에 정규식 마스킹을 넣어서
-`list_team_options`가 사람 이름과 UUID를 같이 돌려줘도 SSE `tool_call_result`에는 안 나간다.
-`ToolMessage` 내용은 그대로라 모델은 UUID를 계속 받는다.
+**두 번은 패치가 아니라 설계로 끊었다.** 같은 결함 클래스가 세 번 이상 나온 자리다 —
+"모양 틀린 200이 예외로 도구를 빠져나감"(→ 도구 경계 일원화)과 "카드가 실제 요청과
+어긋남"(→ 판정 일원화). 근거는 `harness/findings-ledger.md`에 회차별로 있다.
 
-빈 문자열은 `None`으로 바꿔 보낸다. `project_id`에서 이미 밟은 함정이다 — 빈 문자열을 그대로
-보내면 Linear가 없는 대상으로 읽고 거절한다.
+UUID 노출은 그대로 막혀 있다. 마스킹은 APP-247이 넣었고 지금은 `chat/events.py`에 있다.
+`ToolMessage` 내용은 그대로라 모델은 UUID를 계속 받는다. 승인 카드는 마스킹을 안 거치므로
+값이 아니라 **필드 이름만** 싣는다.
+
+빈 문자열은 생성에서 `None`으로 바꿔 보낸다. 수정에서는 반대로 **키 자체를 뺀다** — GraphQL은
+값 없는 변수의 필드를 빼지만 명시적 `null`은 "지워라"다. 그래서 수정에서 `""`는 "지움"이고
+`None`이 "그대로 둠"이다.
 
 ## 테스트
 

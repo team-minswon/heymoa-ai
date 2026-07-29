@@ -1,5 +1,11 @@
 # Linear 이슈 필드 지정 구현 계획
 
+> **이 계획은 재구성 전 구조를 가리킵니다.** 착수 당시 Linear 도구는
+> `tools/external.py` 한 파일에 있었고 실패는 마커 문자열로 표시했습니다. 작업 중 dev가
+> APP-267·268·270으로 `tools/providers/linear.py` + `ToolResult`로 갈아엎어서, 구현은
+> 이 계획의 **판단**을 그대로 옮기되 파일과 헬퍼 이름은 전부 달라졌습니다. 실제로 shipped된
+> 모양은 [`spec.md`](spec.md)를 보세요. 아래 기준선 `213 passed / 3 failed`도 그 시점 값입니다.
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** 챗봇이 Linear 이슈를 만들거나 고칠 때 담당자·우선순위·라벨·상태·마감일·프로젝트를 실제 필드로 설정한다.
