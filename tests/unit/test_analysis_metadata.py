@@ -7,10 +7,10 @@ from langchain_core.callbacks import BaseCallbackHandler
 from langchain_core.language_models.fake_chat_models import GenericFakeChatModel
 from langchain_core.messages import AIMessage
 
-from heymoa_ai.domain.entities.analysis import Transcript, TranscriptSegment
-from heymoa_ai.infrastructure.analysis.graph import LangGraphAnalyzer
-from heymoa_ai.infrastructure.graph_runtime import GraphRuntime
-from heymoa_ai.infrastructure.prompts import ResolvedPrompt
+from heymoa_ai.analysis.adapters.graph import LangGraphAnalyzer
+from heymoa_ai.analysis.domain.entities import Transcript, TranscriptSegment
+from heymoa_ai.platform.llm.graph_runtime import GraphRuntime
+from heymoa_ai.platform.llm.prompts import ResolvedPrompt
 
 TRANSCRIPT = Transcript(
     segments=(

@@ -10,13 +10,13 @@ from httpx import ASGITransport
 from langchain_core.messages import ToolMessage
 from pydantic import SecretStr
 
-from heymoa_ai.domain.errors import ContextUnavailableError
-from heymoa_ai.infrastructure.chat.events import _finished, mark_failure
-from heymoa_ai.infrastructure.chat.tools.result import ToolResult, failure, success
-from heymoa_ai.infrastructure.config import LlmSettings, Settings
-from heymoa_ai.infrastructure.heymoa_server.context_client import HttpContextClient
-from heymoa_ai.infrastructure.llm import build_embeddings
-from heymoa_ai.presentation.app import create_app
+from heymoa_ai.chat.adapters.events import _finished, mark_failure
+from heymoa_ai.chat.adapters.server.client import HttpContextClient
+from heymoa_ai.chat.adapters.tools.result import ToolResult, failure, success
+from heymoa_ai.chat.domain.errors import ContextUnavailableError
+from heymoa_ai.platform.bootstrap.app import create_app
+from heymoa_ai.platform.config.settings import LlmSettings, Settings
+from heymoa_ai.platform.llm.models import build_embeddings
 
 
 # ── PR#4: 검증 예외 원문이 로그로 새지 않는다 ──────────────────────────

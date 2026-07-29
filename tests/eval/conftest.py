@@ -8,13 +8,13 @@ from typing import Any
 
 import pytest
 
-from heymoa_ai.domain.entities.analysis import AnalysisResult, Transcript
-from heymoa_ai.infrastructure.analysis.graph import LangGraphAnalyzer
-from heymoa_ai.infrastructure.config import Settings
-from heymoa_ai.infrastructure.graph_runtime import GraphRuntime
-from heymoa_ai.infrastructure.llm import build_chat_model
-from heymoa_ai.infrastructure.tracing import build_tracing_callback_factory, flush_tracing
-from heymoa_ai.presentation.di import build_prompt_source
+from heymoa_ai.analysis.adapters.graph import LangGraphAnalyzer
+from heymoa_ai.analysis.domain.entities import AnalysisResult, Transcript
+from heymoa_ai.platform.bootstrap.di import build_prompt_source
+from heymoa_ai.platform.config.settings import Settings
+from heymoa_ai.platform.llm.graph_runtime import GraphRuntime
+from heymoa_ai.platform.llm.models import build_chat_model
+from heymoa_ai.platform.observability.tracing import build_tracing_callback_factory, flush_tracing
 
 from .cases import CASES
 
@@ -72,17 +72,17 @@ def analyze(analyzer: LangGraphAnalyzer) -> Analyze:
 import httpx  # noqa: E402
 from langgraph.checkpoint.memory import InMemorySaver  # noqa: E402
 
-from heymoa_ai.domain.entities.chat import (  # noqa: E402
+from heymoa_ai.chat.adapters.graph import LangGraphChatAgent  # noqa: E402
+from heymoa_ai.chat.adapters.server.client import HttpContextClient  # noqa: E402
+from heymoa_ai.chat.adapters.tools.providers.notes import MAX_TRANSCRIPT_CHARS  # noqa: E402
+from heymoa_ai.chat.adapters.tools.types import ChatDeps  # noqa: E402
+from heymoa_ai.chat.domain.entities import (  # noqa: E402
     ChatTurn,
     TextDelta,
     ToolFinished,
     ToolStarted,
 )
-from heymoa_ai.infrastructure.chat.graph import LangGraphChatAgent  # noqa: E402
-from heymoa_ai.infrastructure.chat.tools.providers.notes import MAX_TRANSCRIPT_CHARS  # noqa: E402
-from heymoa_ai.infrastructure.chat.tools.types import ChatDeps  # noqa: E402
-from heymoa_ai.infrastructure.heymoa_server.context_client import HttpContextClient  # noqa: E402
-from heymoa_ai.infrastructure.store.embeddings import SearchHit  # noqa: E402
+from heymoa_ai.platform.db.embeddings import SearchHit  # noqa: E402
 
 from .chat_cases import ChatCase  # noqa: E402
 

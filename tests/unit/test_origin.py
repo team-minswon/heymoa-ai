@@ -2,7 +2,7 @@
 
 import pytest
 
-from heymoa_ai.domain.rules.origin import same_origin
+from heymoa_ai.analysis.domain.origin import same_origin
 
 
 @pytest.mark.parametrize(

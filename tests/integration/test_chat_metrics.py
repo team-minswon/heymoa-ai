@@ -19,7 +19,7 @@ from httpx import ASGITransport
 from langchain_core.language_models import BaseChatModel
 
 from conftest import app_settings, compose_fake
-from heymoa_ai.presentation.app import create_app
+from heymoa_ai.platform.bootstrap.app import create_app
 
 CHAT_ID = "0K9GVJT2C4Q2A"
 NOTE_ID = "0NOTE00000001"
@@ -39,7 +39,7 @@ NOTE_BODY: dict[str, Any] = {
     "error": None,
 }
 
-METRIC_LOGGER = "heymoa_ai.infrastructure.metrics"
+METRIC_LOGGER = "heymoa_ai.platform.observability.metrics"
 """지표는 전용 로거 하나로 냅니다. 분석과 채팅이 같은 이름으로 나와야 한 번에 grep됩니다."""
 
 
@@ -155,7 +155,7 @@ async def test_관측이_터져도_스트림은_정상으로_끝난다(
     지표는 `finally`에서 나갑니다. 거기서 예외가 새면 이미 다 만든 답변이 통째로
     사라집니다. 유저는 관측 코드 때문에 답을 잃습니다.
     """
-    from heymoa_ai.infrastructure import metrics as metrics_module
+    from heymoa_ai.platform.observability import metrics as metrics_module
 
     def explode(self: object, outcome: str) -> None:
         raise RuntimeError("관측이 터졌습니다")

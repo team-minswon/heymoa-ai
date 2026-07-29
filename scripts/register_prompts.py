@@ -9,9 +9,9 @@
 
 from typing import Any
 
-from heymoa_ai.infrastructure.analysis.sections import SECTIONS
-from heymoa_ai.infrastructure.chat.profiles import PROFILES
-from heymoa_ai.infrastructure.config import Settings
+from heymoa_ai.analysis.adapters.sections import SECTIONS
+from heymoa_ai.chat.adapters.profiles import PROFILES
+from heymoa_ai.platform.config.settings import Settings
 
 
 def _upsert(client: Any, name: str, content: str) -> str:

@@ -16,8 +16,8 @@ from ragas.embeddings import LangchainEmbeddingsWrapper
 from ragas.llms import LangchainLLMWrapper
 from ragas.metrics import Faithfulness, ResponseRelevancy
 
-from heymoa_ai.infrastructure.config import Settings
-from heymoa_ai.infrastructure.llm import build_chat_model, build_embeddings
+from heymoa_ai.platform.config.settings import Settings
+from heymoa_ai.platform.llm.models import build_chat_model, build_embeddings
 
 from .chat_cases import CHAT_CASES, CHAT_IDS, ChatCase, Turn
 from .conftest import _TurnRun

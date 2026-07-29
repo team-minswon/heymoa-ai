@@ -1,6 +1,6 @@
 """요청 wire 포맷이 job으로 넘어갈 때."""
 
-from heymoa_ai.presentation.schemas.analyses import CreateAnalysisRequest, TranscriptSegmentIn
+from heymoa_ai.analysis.api.schemas import CreateAnalysisRequest, TranscriptSegmentIn
 
 
 def test_세그먼트는_시간순으로_모델에게_간다() -> None:

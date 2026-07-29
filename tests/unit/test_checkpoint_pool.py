@@ -11,8 +11,8 @@ from typing import Any
 
 from psycopg_pool import AsyncConnectionPool
 
-from heymoa_ai.infrastructure.config import DatabaseSettings
-from heymoa_ai.presentation.di import build_checkpoint_pool
+from heymoa_ai.platform.bootstrap.di import build_checkpoint_pool
+from heymoa_ai.platform.config.settings import DatabaseSettings
 
 
 def _pool() -> AsyncConnectionPool[Any]:

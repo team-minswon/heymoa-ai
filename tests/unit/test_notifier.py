@@ -5,9 +5,10 @@ import json
 import httpx
 import pytest
 
-from heymoa_ai.domain.entities.analysis import AnalysisResult
-from heymoa_ai.infrastructure.heymoa_server.context_client import HEADER
-from heymoa_ai.infrastructure.heymoa_server.notifier import HttpNotifier
+from heymoa_ai.analysis.adapters.notifier import HttpNotifier
+from heymoa_ai.analysis.domain.entities import AnalysisResult
+from heymoa_ai.analysis.domain.errors import AnalysisFailedError, AnalysisTimeoutError
+from heymoa_ai.platform.web.internal_auth import HEADER
 
 URL = "http://server/internal/v1/callbacks/analyses/01JABCDEFGHIJ"
 ORIGIN = "http://server"
@@ -66,11 +67,22 @@ async def test_항목이_없으면_빈_문자열이다() -> None:
     assert body["insights"] == ""
 
 
+async def test_타임아웃은_TIMEOUT_코드로_나간다() -> None:
+    """**server가 재시도할 가치를 판단하는 근거입니다.** 다른 실패와 뭉개지면 안 됩니다."""
+    client, seen = capture()
+    async with client:
+        await HttpNotifier(client, TOKEN, ORIGIN).failed(
+            URL, "01JABCDEFGHIJ", AnalysisTimeoutError("180s")
+        )
+
+    assert json.loads(seen[0].content)["error"]["code"] == "TIMEOUT"
+
+
 async def test_실패_callback은_코드와_메시지를_보낸다() -> None:
     client, seen = capture()
     async with client:
         await HttpNotifier(client, TOKEN, ORIGIN).failed(
-            URL, "01JABCDEFGHIJ", "LLM_PROVIDER_ERROR", "429"
+            URL, "01JABCDEFGHIJ", AnalysisFailedError("429")
         )
 
     body = json.loads(seen[0].content)
@@ -107,7 +119,9 @@ async def test_실패_callback에도_토큰을_싣는다() -> None:
     """실패 callback도 `/internal` 경로라 헤더가 없으면 401입니다."""
     client, seen = capture()
     async with client:
-        await HttpNotifier(client, TOKEN, ORIGIN).failed(URL, "01JABCDEFGHIJ", "TIMEOUT", "느림")
+        await HttpNotifier(client, TOKEN, ORIGIN).failed(
+            URL, "01JABCDEFGHIJ", AnalysisTimeoutError("느림")
+        )
 
     assert seen[0].headers[HEADER] == TOKEN
 

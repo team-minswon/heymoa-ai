@@ -1,7 +1,7 @@
 """항목 정의와 프롬프트 조립."""
 
-from heymoa_ai.infrastructure.analysis.sections import SECTIONS
-from heymoa_ai.infrastructure.llm import CachedPrompt
+from heymoa_ai.analysis.adapters.sections import SECTIONS
+from heymoa_ai.platform.llm.models import CachedPrompt
 
 
 def test_전사가_앞이고_지시가_뒤다() -> None:

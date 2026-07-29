@@ -21,9 +21,9 @@ from typing import Any, get_args
 import pytest
 import yaml
 
-from heymoa_ai.domain.entities.chat import ChatTurnEvent
-from heymoa_ai.presentation.mappers.chat_events import to_wire, wire_name
-from heymoa_ai.presentation.schemas.chat_events import AnyChatEvent, ChatEventWire
+from heymoa_ai.chat.api.events import AnyChatEvent, ChatEventWire
+from heymoa_ai.chat.api.mappers import to_wire, wire_name
+from heymoa_ai.chat.domain.entities import ChatTurnEvent
 
 CONTRACT = "develop/MVP1/contracts/asyncapi-web-server.yml"
 DOCS_REPO = "../docs"

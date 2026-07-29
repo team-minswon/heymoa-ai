@@ -10,8 +10,8 @@ from collections.abc import AsyncIterator
 import anyio
 import pytest
 
-from heymoa_ai.domain.entities.chat import ChatTurnEvent, TextDelta
-from heymoa_ai.presentation.api import agent_chats
+from heymoa_ai.chat.api import routes as agent_chats
+from heymoa_ai.chat.domain.entities import ChatTurnEvent, TextDelta
 
 
 async def _source(gaps: list[float]) -> AsyncIterator[ChatTurnEvent]:

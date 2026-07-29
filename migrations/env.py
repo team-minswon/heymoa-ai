@@ -17,7 +17,7 @@ from typing import Any
 from alembic import context
 from sqlalchemy import create_engine, pool
 
-from heymoa_ai.infrastructure.config import Settings
+from heymoa_ai.platform.config.settings import Settings
 
 config = context.config
 

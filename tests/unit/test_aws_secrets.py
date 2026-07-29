@@ -8,8 +8,8 @@ import pathlib
 
 import pytest
 
-from heymoa_ai.infrastructure import aws_secrets
-from heymoa_ai.infrastructure.config import DEFAULT_DATABASE_URL, DatabaseSettings, Settings
+from heymoa_ai.platform.config import aws_secrets
+from heymoa_ai.platform.config.settings import DEFAULT_DATABASE_URL, DatabaseSettings, Settings
 
 APP_SECRET = {
     "OPENAI_API_KEY": "sk-from-secrets",

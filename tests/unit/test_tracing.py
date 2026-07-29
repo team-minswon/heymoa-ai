@@ -2,8 +2,8 @@
 
 from pydantic import SecretStr
 
-from heymoa_ai.infrastructure.config import ObservabilitySettings
-from heymoa_ai.infrastructure.tracing import build_tracing_callback_factory, flush_tracing
+from heymoa_ai.platform.config.settings import ObservabilitySettings
+from heymoa_ai.platform.observability.tracing import build_tracing_callback_factory, flush_tracing
 
 
 def test_공개_키가_없으면_빈_목록이다() -> None:

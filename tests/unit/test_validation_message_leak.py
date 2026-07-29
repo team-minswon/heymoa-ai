@@ -12,7 +12,7 @@
 import pytest
 from pydantic import ValidationError
 
-from heymoa_ai.presentation.schemas.analyses import CreateAnalysisRequest
+from heymoa_ai.analysis.api.schemas import CreateAnalysisRequest
 
 # 시크릿이 아니라 "로그에 나오면 안 되는 표식"입니다. S105가 이름만 보고 잡습니다.
 SECRET = "s3cr3t-do-not-log"  # noqa: S105

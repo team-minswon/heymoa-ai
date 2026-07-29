@@ -9,8 +9,7 @@ import json
 import pytest
 from pydantic import TypeAdapter, ValidationError
 
-from heymoa_ai.presentation.schemas.agent_chats import AgentChatMessageRequest
-from heymoa_ai.presentation.schemas.chat_events import (
+from heymoa_ai.chat.api.events import (
     AnyChatEvent,
     ChatEvent,
     MessageEnd,
@@ -20,6 +19,7 @@ from heymoa_ai.presentation.schemas.chat_events import (
     ToolCallStart,
     to_sse,
 )
+from heymoa_ai.chat.api.schemas import AgentChatMessageRequest
 
 pytestmark = pytest.mark.unit
 

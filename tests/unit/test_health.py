@@ -3,7 +3,7 @@
 import pytest
 from httpx import ASGITransport, AsyncClient
 
-from heymoa_ai.presentation.app import create_app
+from heymoa_ai.platform.bootstrap.app import create_app
 
 
 @pytest.fixture

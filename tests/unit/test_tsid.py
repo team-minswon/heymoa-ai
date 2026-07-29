@@ -2,7 +2,7 @@
 
 import re
 
-from heymoa_ai.infrastructure.tsid import tsid
+from heymoa_ai.chat.adapters.tsid import tsid
 
 # 계약(asyncapi-web-server.yml ToolApprovalRequest.approvalId)의 pattern입니다.
 _PATTERN = re.compile(r"^[0-9A-HJKMNP-TV-Z]{13}$")

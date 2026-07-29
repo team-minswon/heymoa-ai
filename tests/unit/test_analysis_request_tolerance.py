@@ -8,7 +8,7 @@ heymoa-server는 STT가 낸 행을 그대로 보냅니다. 공백 행이나 시�
 import pytest
 from pydantic import ValidationError
 
-from heymoa_ai.presentation.schemas.analyses import CreateAnalysisRequest, TranscriptSegmentIn
+from heymoa_ai.analysis.api.schemas import CreateAnalysisRequest, TranscriptSegmentIn
 
 ANALYSIS_ID = "01JABCDEFGHIJ"
 GOOD = {"text": "배포 스크립트 고치자", "startMs": 0, "endMs": 1200}

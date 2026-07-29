@@ -2,8 +2,8 @@
 
 import asyncio
 
-from heymoa_ai.application.dto.analysis import AnalysisJob, JobSegment
-from heymoa_ai.infrastructure.queue import InProcessQueue
+from heymoa_ai.analysis.adapters.queue import InProcessQueue
+from heymoa_ai.analysis.application.dto import AnalysisJob, JobSegment
 
 
 def make_job(analysis_id: str) -> AnalysisJob:

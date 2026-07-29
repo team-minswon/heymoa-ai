@@ -20,26 +20,16 @@ from langgraph.checkpoint.postgres.aio import AsyncPostgresSaver
 from pydantic import SecretStr
 from sqlalchemy import create_engine, text
 
-from heymoa_ai.domain.ports.analysis import TranscriptAnalyzer
-from heymoa_ai.infrastructure.analysis.embedding import OpenAIEmbedder, TranscriptEmbedder
-from heymoa_ai.infrastructure.analysis.graph import LangGraphAnalyzer
-from heymoa_ai.infrastructure.chat.approval import InProcessApprovalRegistry
-from heymoa_ai.infrastructure.chat.tools.types import ChatDeps
-from heymoa_ai.infrastructure.config import (
-    DatabaseSettings,
-    LlmSettings,
-    RuntimeSettings,
-    ServerSettings,
-    Settings,
-)
-from heymoa_ai.infrastructure.db import create_engine as create_async_engine
-from heymoa_ai.infrastructure.db import create_session_factory
-from heymoa_ai.infrastructure.graph_runtime import GraphRuntime
-from heymoa_ai.infrastructure.heymoa_server.context_client import HttpContextClient
-from heymoa_ai.infrastructure.llm import build_chat_model, build_embeddings
-from heymoa_ai.infrastructure.store.analysis_result import PgResultStore
-from heymoa_ai.infrastructure.store.embeddings import DIMENSIONS, PgEmbeddingStore
-from heymoa_ai.presentation.di import (
+from heymoa_ai.analysis.adapters.embedding import OpenAIEmbedder, TranscriptEmbedder
+from heymoa_ai.analysis.adapters.graph import LangGraphAnalyzer
+from heymoa_ai.analysis.adapters.result_store import PgResultStore
+from heymoa_ai.analysis.api.deps import AnalysisServices
+from heymoa_ai.analysis.domain.ports import TranscriptAnalyzer
+from heymoa_ai.chat.adapters.approval import InProcessApprovalRegistry
+from heymoa_ai.chat.adapters.server.client import HttpContextClient
+from heymoa_ai.chat.adapters.tools.types import ChatDeps
+from heymoa_ai.chat.api.deps import ChatServices
+from heymoa_ai.platform.bootstrap.di import (
     Compose,
     build_analysis_queue,
     build_checkpoint_pool,
@@ -47,7 +37,19 @@ from heymoa_ai.presentation.di import (
     build_send_chat_message,
     build_server_client,
 )
-from heymoa_ai.presentation.services import Services
+from heymoa_ai.platform.bootstrap.services import Services
+from heymoa_ai.platform.config.settings import (
+    DatabaseSettings,
+    LlmSettings,
+    RuntimeSettings,
+    ServerSettings,
+    Settings,
+)
+from heymoa_ai.platform.db.embeddings import DIMENSIONS, PgEmbeddingStore
+from heymoa_ai.platform.db.engine import create_engine as create_async_engine
+from heymoa_ai.platform.db.engine import create_session_factory
+from heymoa_ai.platform.llm.graph_runtime import GraphRuntime
+from heymoa_ai.platform.llm.models import build_chat_model, build_embeddings
 
 OUR_NOTE = "0NOTE00000001"
 OUR_TEXT = "결제 모듈 리팩터링을 다음 스프린트에 넣기로 했습니다"
@@ -139,10 +141,8 @@ def compose_fake(
         await saver.setup()
         try:
             yield Services(
-                server=settings.server,
-                queue=queue,
-                approvals=approvals,
-                send_chat_message=send_chat_message,
+                analysis=AnalysisServices(server=settings.server, queue=queue),
+                chat=ChatServices(approvals=approvals, send_chat_message=send_chat_message),
             )
         finally:
             await queue.stop()

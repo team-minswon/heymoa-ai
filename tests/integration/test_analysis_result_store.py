@@ -5,8 +5,8 @@ from collections.abc import AsyncIterator
 import pytest
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 
-from heymoa_ai.domain.entities.analysis import AnalysisResult
-from heymoa_ai.infrastructure.store.analysis_result import PgResultStore
+from heymoa_ai.analysis.adapters.result_store import PgResultStore
+from heymoa_ai.analysis.domain.entities import AnalysisResult
 
 RESULT = AnalysisResult(
     overview="이번 회의는 배포 개선을 다뤘다.",
