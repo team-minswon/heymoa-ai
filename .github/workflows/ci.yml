@@ -59,6 +59,9 @@ jobs:
 
     env:
       TEST_DATABASE_URL: postgresql+psycopg://heymoa:heymoa@localhost:5432/heymoa_ai
+      # **`secrets`는 스텝의 `if`에서 못 씁니다.** 여기로 올려야 `env.DOCS_TOKEN`으로
+      # 조건을 걸 수 있습니다 — 안 그러면 워크플로가 검증 단계에서 통째로 실패합니다.
+      DOCS_TOKEN: ${{ secrets.DOCS_TOKEN }}
 
     steps:
       - uses: actions/checkout@v4
@@ -73,12 +76,12 @@ jobs:
       # skip합니다 — 토큰이 없다고 CI를 빨갛게 만들지는 않습니다.
       - name: Checkout contracts
         id: contracts
-        if: ${{ secrets.DOCS_TOKEN != '' }}
+        if: env.DOCS_TOKEN != ''
         uses: actions/checkout@v4
         with:
           repository: team-minswon/docs
           path: docs
-          token: ${{ secrets.DOCS_TOKEN }}
+          token: ${{ env.DOCS_TOKEN }}
           # 테스트가 `origin/main`을 읽으므로 그 ref가 있어야 합니다.
           ref: main
 
