@@ -70,11 +70,11 @@ def analyze(analyzer: LangGraphAnalyzer) -> Analyze:
 # ── 챗봇 eval ────────────────────────────────────────────────────────────
 
 import httpx  # noqa: E402
+from langchain_core.callbacks import BaseCallbackHandler  # noqa: E402
 from langgraph.checkpoint.memory import InMemorySaver  # noqa: E402
 
 from heymoa_ai.chat.adapters.graph import LangGraphChatAgent  # noqa: E402
 from heymoa_ai.chat.adapters.server.client import HttpContextClient  # noqa: E402
-from heymoa_ai.chat.adapters.tools.providers.notes import MAX_TRANSCRIPT_CHARS  # noqa: E402
 from heymoa_ai.chat.adapters.tools.types import ChatDeps  # noqa: E402
 from heymoa_ai.chat.domain.entities import (  # noqa: E402
     ChatTurn,
@@ -85,6 +85,7 @@ from heymoa_ai.chat.domain.entities import (  # noqa: E402
 from heymoa_ai.platform.db.embeddings import SearchHit  # noqa: E402
 
 from .chat_cases import ChatCase  # noqa: E402
+from .evidence import evidence  # noqa: E402
 
 Capture = Callable[[str], None]
 """모델에게 흘러간 근거 한 조각을 기록합니다. 중복 제거·순서 유지는 호출부가 맡습니다."""
@@ -110,25 +111,16 @@ class _TurnRun:
         self.contexts = contexts
 
 
-def _context_transport(case: ChatCase, capture: Capture) -> httpx.MockTransport:
+def _context_transport(case: ChatCase) -> httpx.MockTransport:
     """heymoa-server 대역. 노트 컨텍스트와 워크스페이스 목록을 케이스대로 돌려줍니다.
 
-    서빙하면서 모델에게 흘러갈 근거를 `capture`로 기록합니다 — NoteIndex가 프롬프트에 넣는
-    노트 제목, WholeNote·`notes.read`가 넣는 노트 제목·전사·요약이 그 대상입니다.
+    **여기서 근거를 기록하지 않습니다.** 모델이 실제로 받은 것은 `_CapturingModel`이 잡습니다 —
+    이 자리에서 잡으려면 도구·컨텍스트 조립이 하는 변환(목록 포맷·전사 자르기)을 손으로
+    재현해야 하고, 변환이 하나 늘 때마다 어긋납니다 (APP-179).
     """
 
     def handler(request: httpx.Request) -> httpx.Response:
         if "/workspaces/" in request.url.path:
-            # NoteIndex·`notes.list`가 목록을 프롬프트에 넣습니다. 제목만 기록하면 날짜·상태·
-            # 요약 유무를 짚은 정상 답이 근거 없음으로 판정됩니다 — 프롬프트에 실리는 필드를
-            # 전부 기록합니다(`NoteIndex.assemble`과 같은 필드).
-            for note in case.workspace_notes:
-                fields = [
-                    str(note.get(key, ""))
-                    for key in ("title", "createdAt", "meetingStatus", "hasAnalysis")
-                ]
-                if any(fields):
-                    capture(" ".join(f for f in fields if f))
             return httpx.Response(
                 200,
                 json={
@@ -141,19 +133,6 @@ def _context_transport(case: ChatCase, capture: Capture) -> httpx.MockTransport:
         # 노트를 `notes.read`로 확인할 때, 요청한 노트를 돌려줘야 실제 서비스와 같습니다.
         note_id = request.url.path.rstrip("/").split("/")[-2]
         note = case.note_bodies.get(note_id, case.note or {})
-        # WholeNote와 `notes.read`가 이 응답으로 제목·전사·요약을 프롬프트에 넣습니다.
-        if title := note.get("title"):
-            capture(str(title))
-        # 도구가 전사를 `MAX_TRANSCRIPT_CHARS`에서 자릅니다. 자르기 전 전문을 기록하면
-        # 모델이 못 본 뒤쪽을 근거로 인정해 환각이 통과합니다 — 같은 길이로 자릅니다.
-        transcript = "\n".join(str(line) for line in note.get("transcript", []))
-        if transcript:
-            capture(transcript[:MAX_TRANSCRIPT_CHARS])
-        analysis = note.get("analysis")
-        if analysis:
-            for key in ("overview", "actionItems", "insights"):
-                if value := analysis.get(key):
-                    capture(str(value))
         return httpx.Response(
             200,
             json={
@@ -183,12 +162,11 @@ class _FakeStore:
     미리 심은 hit를 돌려줘서, 모델이 진짜 검색 결과를 받은 것처럼 굴게 합니다.
     """
 
-    def __init__(self, hits: list[dict[str, Any]], capture: Capture) -> None:
+    def __init__(self, hits: list[dict[str, Any]]) -> None:
         self._hits = [
             SearchHit(note_id=str(h["noteId"]), text=str(h["text"]), start_ms=int(h["startMs"]))
             for h in hits
         ]
-        self._capture = capture
 
     async def search(
         self, note_ids: Sequence[str], vector: list[float], limit: int = 5
@@ -199,11 +177,7 @@ class _FakeStore:
         ids = set(note_ids)
         # 실제 `PgEmbeddingStore.search`처럼 limit을 지킵니다 — 안 지키면 모델이 limit=0으로
         # 잘못 불러도 eval만 hit를 줘서 실제 경로와 갈라집니다.
-        returned = [hit for hit in self._hits if hit.note_id in ids][:limit]
-        # 요청받은 것이 아니라 실제 반환분만 기록합니다 — 모델이 본 검색 근거가 이것입니다.
-        for hit in returned:
-            self._capture(hit.text)
-        return returned
+        return [hit for hit in self._hits if hit.note_id in ids][:limit]
 
 
 class _FakeEmbeddings:
@@ -235,6 +209,29 @@ def chat_settings() -> Settings:
     return settings
 
 
+class _EvidenceCallback(BaseCallbackHandler):
+    """**모델이 실제로 받은 메시지**를 근거로 기록합니다.
+
+    모델을 감싸지 않고 콜백으로 붙는 이유는, 감싸면 `ChatOpenAI`의 `Runnable` 성질이
+    사라져서 Langfuse 프롬프트 링크 분기(`isinstance(model, Runnable)`)를 건너뛰기
+    때문입니다 (PR #75 리뷰 1회차 P2). 콜백은 모델 객체를 그대로 둡니다.
+
+    도구 결과든 주입된 컨텍스트든 모델에게 가려면 이 훅을 지나므로, 중간 변환이 몇 개든
+    근거가 자동으로 따라갑니다 (APP-179).
+    """
+
+    def __init__(self, capture: Capture) -> None:
+        super().__init__()
+        self._capture = capture
+
+    def on_chat_model_start(
+        self, serialized: dict[str, Any], messages: list[list[Any]], **kwargs: Any
+    ) -> None:
+        for batch in messages:
+            for text in evidence(batch):
+                self._capture(text)
+
+
 @pytest.fixture(scope="session")
 def run_chat(chat_settings: Settings):  # type: ignore[no-untyped-def]
     """케이스 하나를 멀티턴으로 돌리고 턴별 결과를 돌려줍니다.
@@ -247,11 +244,9 @@ def run_chat(chat_settings: Settings):  # type: ignore[no-untyped-def]
     # **운영 채팅과 같은 설정으로 답을 만듭니다** (APP-236). `chat_effort`를 빠뜨리면 eval이
     # 분석용 추론 강도로 답을 만들어 채점하게 되고, 채팅 강도를 낮췄을 때 생기는 품질
     # 저하가 여기서 초록불로 남습니다 — 재는 대상이 운영과 다른 것입니다.
-    runtime = GraphRuntime(
-        build_chat_model(chat_settings.llm, chat_settings.llm.chat_effort),
-        prompts=build_prompt_source(chat_settings),
-        callback_factory=build_tracing_callback_factory(chat_settings.observability),
-    )
+    model = build_chat_model(chat_settings.llm, chat_settings.llm.chat_effort)
+    prompts = build_prompt_source(chat_settings)
+    callback_factory = build_tracing_callback_factory(chat_settings.observability)
     cache: dict[str, list[_TurnRun]] = {}
 
     async def run(case: ChatCase) -> list[_TurnRun]:
@@ -266,14 +261,18 @@ def run_chat(chat_settings: Settings):  # type: ignore[no-untyped-def]
                 seen.add(text)
                 captured.append(text)
 
-        client = httpx.AsyncClient(
-            transport=_context_transport(case, capture), base_url="http://server"
-        )
+        client = httpx.AsyncClient(transport=_context_transport(case), base_url="http://server")
         context_client = HttpContextClient(client, token="eval")  # noqa: S106
         deps = ChatDeps(
             context_client=context_client,
             embeddings=_FakeEmbeddings([str(h["text"]) for h in case.search_hits]),
-            store=_FakeStore(case.search_hits, capture),  # type: ignore[arg-type]
+            store=_FakeStore(case.search_hits),  # type: ignore[arg-type]
+        )
+        # 트레이싱 콜백에 근거 캡처를 얹습니다. 모델은 그대로 둡니다.
+        runtime = GraphRuntime(
+            model,
+            prompts=prompts,
+            callback_factory=lambda: [*callback_factory(), _EvidenceCallback(capture)],
         )
         agent = LangGraphChatAgent(runtime, context_client, InMemorySaver(), deps)
 
