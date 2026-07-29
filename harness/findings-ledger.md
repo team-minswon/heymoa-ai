@@ -137,3 +137,7 @@ codex 리뷰 지적을 누적합니다. **append만 하고 규칙화하지 않�
 | 2026-07-29 | APP-253 | 64 | src/heymoa_ai/infrastructure/chat/tools/providers/linear.py | P3 | 문체 규약 | 음차 용어(스택 트레이스·유저·센티넬) (수용 — 브랜치가 건드린 파일 전체) |
 | 2026-07-29 | APP-253 | 64 | src/heymoa_ai/infrastructure/chat/tools/providers/linear.py | P2 | 무효 방어 | url·identifier 키 누락이 KeyError→LookupError로 잡혀 이미 끝난 쓰기를 실패로 보고, 재시도가 이슈를 중복 (수용 — 없는 것과 모양 틀린 것을 같게) |
 | 2026-07-29 | APP-253 | 64 | src/heymoa_ai/infrastructure/chat/approval_gate.py | P2 | 재귀 끊기 | summarize가 4회차. 검증 전 JSON에 도구 필드 시맨틱을 복제해 카드와 실제 요청이 어긋나고 타입이 다르면 가드 밖에서 턴이 죽음. 패치 대신 설계 — 카드가 linear.py의 create_variables/update_variables를 읽어 단일 출처가 됨 |
+| 2026-07-30 | APP-298 | (미커밋) | src/heymoa/domain/entities/transcript.py | P2 | 경계 계산 | 조각 상한이 발화 크기 합만 봐서 이어 붙이는 빈칸이 빠짐. max_size=3에 "a","b","c"가 한 조각 "a b c"(5)가 됨 (수용 — 이어 붙인 결과를 재도록 고침) |
+| 2026-07-30 | APP-298 | (미커밋) | pyproject.toml | P2 | 게이트 부재 | import-linter의 root가 heymoa_ai뿐이라 새 패키지 heymoa는 레이어 검사 밖. domain이 FastAPI를 import해도 통과 (수용 — 2단계 lint 재작성에서 처리) |
+| 2026-07-30 | APP-298 | (미커밋) | src/heymoa/application/interfaces/transcript_search.py | P2 | 능력 분리 | 색인과 검색을 한 인터페이스에 묶어 임베딩·저장 정책이 구현으로 밀림 (부분 수용 — 색인·검색은 한 능력이라 유지, 조각 크기를 재는 TextMeasure만 분리해 청킹을 도메인에 남김) |
+| 2026-07-30 | APP-298 | (미커밋) | src/heymoa/domain/entities/analysis.py | P3 | 계층 어휘 | 도메인 주석이 키 부재를 "섹션이 안 돌았다"는 실행 상태로 설명 (수용 — 결과의 뜻으로 고쳐 씀). 같은 클래스 반복 지적 |

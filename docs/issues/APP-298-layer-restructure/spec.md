@@ -7,16 +7,20 @@
 
 ## A. 이 시스템이 하는 일
 
-use case는 셋이다. 이게 전부다.
+밖에서 받는 요청은 셋이고 서비스는 넷이다.
 
-| use case | 입력 | 하는 일 |
+| 서비스 | 입력 | 하는 일 |
 |---|---|---|
-| `AnalyzeTranscript` | 전사 + callbackUrl | 캐시 확인 → 분석 → 저장 → 알림. 실패해도 반드시 알린다 |
-| `SendChatMessage` | 한 턴 | 잠금 → 턴 시작 → 실행·승인 반복 → 턴 종료 |
-| `ResolveApproval` | 결정 | 대기 중인 턴을 깨운다 |
+| `TranscriptAnalysisService` | 전사 + callbackUrl | 중복 거르기 → 보관분 확인 → 요약·색인 → 보관 → 알림. 실패해도 반드시 알린다 |
+| `TranscriptIndexingService` | 전사 | 조각으로 자르고 색인을 갈아끼운다 |
+| `ChatMessageService` | 한 턴 | 잠금 → 실행 → 승인 등록·대기 → 재개 |
+| `ApprovalService` | 결정 | 대기 중인 턴을 깨운다 |
 
-**지금 `application`이 24줄인 이유는 두 번째가 없어서다.** 흐름이 LangGraph 안에 있다.
-새 구조에서 이 셋이 흐름 전체를 소유하고, 그래서 시스템이 뭘 하는지 파일 셋으로 읽힌다.
+색인은 밖에서 받는 요청이 아니라 분석이 쓰는 안쪽 단계다. 파일을 가른 이유는 요약과
+결과를 주고받지 않아서다. 같은 전사를 읽을 뿐이라 한 그래프에 있을 이유가 없다.
+
+**지금 `application`이 24줄인 이유는 세 번째가 없어서다.** 흐름이 LangGraph 안에 있다.
+새 구조에서 이 넷이 흐름 전체를 소유하고, 그래서 시스템이 뭘 하는지 파일 넷으로 읽힌다.
 
 ```mermaid
 sequenceDiagram
@@ -43,21 +47,37 @@ sequenceDiagram
 지금 port는 `ChatAgent.stream(turn)` 하나다. 그래프를 통째로 바꾸는 것 말고는 아무것도
 못 바꾼다. 능력 단위로 자른다.
 
-| port | 무엇을 갈아끼우나 | 지금 |
-|---|---|---|
-| `LanguageModel` | OpenAI · vLLM · Bedrock | `ChatOpenAI` 직접 |
-| `TurnSession` / `AgentRunner` | 그래프 모양, 서브그래프 | 없음 (그래프가 곧 구현) |
-| `TranscriptAnalyzer` | 분석 그래프 | 있음 |
-| `ContextSource` | 컨텍스트 출처 | `HttpContextClient` 구체 타입 |
-| `ToolCatalog` | 역할에 허용된 도구 | `PROVIDERS` 전역 dict |
-| `ApprovalGate` | 인메모리 · Redis | 있음 |
-| `AnalysisNotifier` | callback 방식 | 있음 |
-| `JobQueue` | 인프로세스 · Redis · SQS | 있음 |
-| `AnalysisResults` (repository) | 멱등성 캐시 | 있음 |
-| `TranscriptEmbeddings` (repository) | pgvector · 다른 벡터 저장소 | **없음. 구체 클래스를 직접 씀** |
+**폴더 이름은 `interfaces/`, 흐름은 `services/`다.**
 
-`ContextSource`와 `ToolCatalog`, `TurnSession`이 새로 생기는 것이고, 이 셋이 없어서
-`graph.py` 한 클래스가 여섯 가지를 하고 있었다.
+| interface | 무엇을 갈아끼우나 | 지금 |
+|---|---|---|
+| `TranscriptAnalyzer` | 분석 그래프 | 있음 |
+| `TranscriptSearch` | 무엇으로 색인하고 무엇으로 찾나. 벡터든 아니든 | **없음. 구체 클래스를 직접 씀** |
+| `TextMeasure` | 조각 크기를 재는 자. 임베딩 모델이 바뀌면 같이 바뀐다 | 없음 |
+| `AnalysisArchive` | 끝낸 분석의 보관 | 있음 |
+| `AnalysisNotifier` | 알리는 방식 | 있음 |
+| `AgentRunner` | 그래프 모양, 서브그래프 | 없음 (그래프가 곧 구현) |
+| `ApprovalGate` | 인메모리 · Redis | 있음 |
+| `SingleFlight` · `TurnLock` | 겹침 방지. 분석은 버리고 채팅은 기다린다 | 프로세스 메모리 |
+| `ContextSource` | 컨텍스트 출처 | `HttpContextClient` 구체 타입 |
+
+`TranscriptSearch`가 색인과 조회를 같이 갖는 이유는 둘이 한 능력의 앞뒤이기 때문이다.
+무엇을 벡터로 넣었는지 모르는 검색은 없고, 색인 방식을 바꾸면 조회도 같이 바뀐다.
+**대신 조각을 어떤 크기로 자를지는 밖에 남긴다** — 그건 검색 기술이 아니라 "무엇을 한
+덩어리로 볼 것인가"라는 판단이라 `Transcript.chunks()`가 갖고, 크기를 재는 자만
+`TextMeasure`로 받는다.
+
+### 인터페이스를 안 씌우는 것
+
+감싸는 값은 갈아끼울 후보가 실제로 있거나, 그것 없이 테스트할 수 있을 때 난다.
+아래는 둘 다 아니라서 감싸면 사본만 생긴다.
+
+| 무엇 | 대신 |
+|---|---|
+| tool loop, 노드 구성, 상태 스키마 | LangGraph의 본업이다. `AgentRunner` 뒤에 통째로 둔다 |
+| 모델 생성 | LangChain의 `BaseChatModel`이 이미 추상화다. `llm/registry.py`가 조회만 한다 |
+| 도구 목록 | 인터페이스가 아니라 데이터다. `profiles.yml`이 이름으로 고른다 |
+| 작업 큐 | FastAPI `BackgroundTasks`가 한다. Redis를 붙일 때 그때 판다 |
 
 **인터페이스는 `abc.ABC`로 쓴다.** 구현체가 상속을 명시해서 파일 하나만 열어도 어느 계약을
 지키는 코드인지 보인다. `Protocol`은 그게 안 보인다. 되돌리는 조건은 한 구현체가
@@ -69,35 +89,17 @@ sequenceDiagram
 
 | 늘리고 싶은 것 | 고치는 곳 | 지금 |
 |---|---|---|
-| 역할(profile) | `config/profiles.yml`에 블록 하나 | 398줄 클래스를 열어야 함 |
-| 역할별 모델 | 같은 블록의 `model:` 한 줄 | **불가능.** 모델이 하나뿐 |
-| 역할별 추론 강도 | 같은 블록의 `effort:` 한 줄 | 분석/채팅 둘로만 갈림 |
-| 역할별 도구 | 같은 블록의 `tools:` 목록 | dict 안 `frozenset` |
-| 분석 섹션 | `config/sections.yml`에 블록 하나 | 코드 한 줄 (지금도 됨) |
-| 도구 하나 | `infrastructure/tools/`에 파일 + yml에 이름 | 파일 + registry 수정 |
-| **그래프 모양** | `infrastructure/graph/`에 빌더 + 블록의 `graph:` 한 줄 | 불가능 |
+| 역할(profile) | `profiles.yml`에 블록 하나 | 398줄 클래스를 열어야 함 |
+| 역할 판정 조건 | 같은 블록의 `when:` | 코드 분기 |
+| 노드별 모델·추론 강도 | 그 노드의 `model:` · `effort:` 한 줄 | **불가능.** 모델이 하나뿐 |
+| 역할이 쓸 하위 agent | 같은 블록의 `lanes:` 한 줄 | 없음 |
+| 하위 agent의 도구 | lane의 `tools:` 목록 | dict 안 `frozenset` |
+| 분석 섹션 | `sections.yml`에 블록 하나 | 코드 한 줄 (지금도 됨) |
+| 도구 하나 | `tools/<provider>/`에 파일 + yml에 이름 | 파일 + registry 수정 |
+| **하위 agent 하나** | `lanes/`에 파일 + `registry.py` 한 줄 | 불가능 |
 
-마지막 줄이 서브그래프 자리다. profile이 어느 그래프로 도는지를 데이터가 정하면,
-역할마다 다른 노드 구성을 붙일 수 있다. 지금은 셋 다 같은 루프를 강제로 쓴다.
-
-```yaml
-# config/profiles.yml
-meeting:
-  graph: tool_loop
-  model: gpt-5
-  effort: medium
-  prompt: chat/meeting
-  context: whole_note
-  tools: [linear, github, notes]
-  excludes_current_note: true
-note:
-  graph: tool_loop
-  model: gpt-5-mini
-  effort: low
-  prompt: chat/note
-  context: whole_note
-  tools: [linear, github]
-```
+마지막 둘이 서브그래프 자리다. 스키마와 계층, 왜 그렇게 잘랐는지는
+[`agent-design.md`](agent-design.md)에 있다.
 
 `.env`와 나누는 기준은 이렇다. **접속 주소·시크릿·환경마다 다른 값은 `.env`**,
 **역할 정의처럼 구조가 있고 환경과 무관한 것은 `yml`**이다. yml은 이미지에 같이 넣는다.
@@ -121,28 +123,27 @@ note:
 ## 결과 트리
 
 ```
-src/
-├── domain/                    프레임워크 zero
-│   ├── entities/              transcript · analysis · chat · approval
-│   ├── value_objects/         chunk · search_hit · error_code
-│   ├── rules/                 transcript · origin · profile
-│   ├── exceptions.py          DomainError 계열. 예외가 자기 코드를 안다
-│   └── repositories/          analysis_results · transcript_embeddings
+src/heymoa/
+├── domain/                    표준 라이브러리 말고 아무것도 안 쓴다
+│   ├── entities/              transcript · analysis · chat
+│   ├── value_objects/         approval · search · transcript_chunk · discard_reason
+│   └── exceptions.py          DomainError 계열
 ├── application/
-│   ├── use_cases/             셋 (A)
-│   ├── ports/                 열 (B)
-│   ├── policies/              yml 로더 + 스키마 (C)
-│   └── dto/
+│   ├── services/              넷 (A)
+│   ├── interfaces/            아홉 (B)
+│   ├── policies/              sections · callback · chat. yml 스키마와 검증 (C)
+│   └── dto/                   analysis_job · turn_events · credentials
 ├── infrastructure/
-│   ├── config/                settings · secrets · container
-│   ├── llm/                   모델 생성 · 프롬프트 조회
-│   ├── graph/                 LangGraph. 그래프별 빌더 + 스트림→이벤트 변환
-│   ├── tools/                 provider 구현
-│   ├── persistence/           engine · checkpointer · 두 repository
-│   ├── http/                  heymoa-server 클라이언트 하나
-│   └── observability/
+│   ├── config/                settings · secrets · 로더 · yml
+│   ├── llm/                   registry · models · prompts · caching
+│   ├── agent/                 LangGraph. 계층 넷 (agent-design.md)
+│   ├── tools/                 provider별 폴더
+│   ├── persistence/           engine · checkpointer · repository 둘 · locks
+│   ├── http/                  heymoa-server 클라이언트 · notifier
+│   ├── observability/
+│   └── container.py           조립 루트. 여기만 모든 구현을 안다
 └── presentation/
-    ├── api/v1/                라우트만
+    ├── api/v1/                라우트만. 분석은 BackgroundTasks에 넘긴다
     ├── schemas/               wire 모델
     ├── sse.py                 프레이밍 · keepalive · 취소
     ├── errors.py              DomainError → ErrorResponse 한 곳
@@ -151,6 +152,18 @@ src/
 ```
 
 `adapters`는 없다. `platform`도 없다. 둘 다 "다른 데 안 들어가는 것"의 통이었다.
+
+domain에 `events/`·`repositories/`·`rules/`도 없다. 셋 다 축이 "성질"이라 무엇에 관한
+것인지를 말해주지 않고, 넣을 것을 세어 보면 각각 이유가 따로 있다.
+
+| 안 만든 것 | 어디로 | 왜 |
+|---|---|---|
+| `events/` | `application/dto/turn_events.py` | 계약이 정한 여덟이다. 계약이 사라지면 같이 사라진다 |
+| `repositories/` | `application/interfaces/` | 도메인 규칙 중 저장소를 부르는 것이 없다. 서비스만 부른다 |
+| `rules/` | 엔티티의 메서드 | 규칙은 그 규칙이 다루는 것에 붙는다. `Transcript.chunks()`가 그 예다 |
+
+`infrastructure/agent/` 안은 [`agent-design.md`](agent-design.md)가 정한다. 이 서비스의
+본체이고 앞으로 복잡해지는 곳이라 따로 뒀다.
 
 ## 순서
 
@@ -176,6 +189,8 @@ flowchart LR
 
 ## 되돌리는 조건
 
-`application/use_cases/`가 다시 비고 `infrastructure/graph/`가 다시 400줄을 넘으면
-배치가 아니라 다른 것이 문제였던 것이다. 폴더를 되돌리기 전에 왜 흐름이 그래프로
+`application/services/`가 다시 비고 `infrastructure/agent/`의 한 파일이 다시 400줄을
+넘으면 배치가 아니라 다른 것이 문제였던 것이다. 폴더를 되돌리기 전에 왜 흐름이 그래프로
 다시 흘러들어갔는지를 먼저 적는다.
+
+agent 안의 되돌리는 조건은 [`agent-design.md`](agent-design.md)가 따로 갖는다.
