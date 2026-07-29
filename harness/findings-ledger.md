@@ -141,3 +141,7 @@ codex 리뷰 지적을 누적합니다. **append만 하고 규칙화하지 않�
 | 2026-07-30 | APP-298 | (미커밋) | pyproject.toml | P2 | 게이트 부재 | import-linter의 root가 heymoa_ai뿐이라 새 패키지 heymoa는 레이어 검사 밖. domain이 FastAPI를 import해도 통과 (수용 — 2단계 lint 재작성에서 처리) |
 | 2026-07-30 | APP-298 | (미커밋) | src/heymoa/application/interfaces/transcript_search.py | P2 | 능력 분리 | 색인과 검색을 한 인터페이스에 묶어 임베딩·저장 정책이 구현으로 밀림 (부분 수용 — 색인·검색은 한 능력이라 유지, 조각 크기를 재는 TextMeasure만 분리해 청킹을 도메인에 남김) |
 | 2026-07-30 | APP-298 | (미커밋) | src/heymoa/domain/entities/analysis.py | P3 | 계층 어휘 | 도메인 주석이 키 부재를 "섹션이 안 돌았다"는 실행 상태로 설명 (수용 — 결과의 뜻으로 고쳐 씀). 같은 클래스 반복 지적 |
+| 2026-07-30 | APP-298 | (미커밋) | src/heymoa/infrastructure/persistence/analysis_archive.py | P1 | 스키마 불일치 | JSONB 모델인데 마이그레이션은 옛 세 컬럼. 첫 호출에서 UndefinedColumn (수용 — 마이그레이션은 전환 단계 몫. spec 전환 체크리스트에 기록, 지금 돌리면 옛 코드가 깨짐) |
+| 2026-07-30 | APP-298 | (미커밋) | pyproject.toml | P2 | 빌드 누락 | wheel packages에 heymoa가 없어 배포 이미지에서 import 불가 (수용 — 즉시 추가) |
+| 2026-07-30 | APP-298 | (미커밋) | src/heymoa/infrastructure/http/turn_scoped.py | P2 | 자원 잔존 | 턴이 취소돼도 shield된 조회 Task가 남아 미회수 예외 (수용 — aclose 추가, 턴 소유자가 닫음) |
+| 2026-07-30 | APP-298 | (미커밋) | src/heymoa/infrastructure/persistence/analysis_archive.py | P3 | 무결성 | JSONB 값 형식을 DB가 보장 안 함 (반려 — 쓰기 경로가 우리뿐, speculative) |

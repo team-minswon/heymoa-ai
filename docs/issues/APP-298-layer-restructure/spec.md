@@ -176,6 +176,15 @@ flowchart LR
     C --> D["3. heymoa_ai 삭제<br/>빌드 설정 · 진입점"]
 ```
 
+3단계 전환 체크리스트다. 새 코드가 옛 스키마와 갈라진 곳이라, 빠뜨리면 기동 후
+첫 호출에서 죽는다.
+
+- [ ] `analysis_results`를 JSONB `sections` 한 컬럼으로 바꾸는 마이그레이션.
+  기존 세 컬럼(overview·action_items·insights)의 데이터를 옮기고 지운다.
+  **전환 전에 돌리면 안 된다** — 옛 코드가 아직 옛 컬럼에 쓴다
+- [ ] 진입점을 `heymoa.presentation.app`으로 교체
+- [ ] wheel `packages`에서 `src/heymoa_ai` 제거
+
 분석을 먼저 하는 이유는 더 작고(약 1000줄) `RunAnalysis`가 이미 제대로 된 use case라
 거기서 패턴을 만들어 채팅에 적용할 수 있어서다. 채팅부터 하면 제일 어려운 것을
 패턴 없이 시작하게 된다.
