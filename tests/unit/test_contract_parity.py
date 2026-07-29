@@ -138,32 +138,6 @@ OUTBOUND: dict[str, type[BaseModel]] = {
 NOT_A_SHAPE = {"AnalysisResultCallback"}
 """`oneOf` 묶음이라 자기 필드가 없습니다. 대조할 제약이 없습니다."""
 
-AHEAD_OF_CONTRACT: dict[str, tuple[dict[str, Any], dict[str, Any]]] = {
-    "CreateAnalysisRequest": (
-        {
-            "analysisId": {"minLength": 1, "maxLength": 32},
-            "noteId": {"minLength": 1, "maxLength": 32},
-            "segments": {"minItems": 1},
-        },
-        {},
-    ),
-    "AgentChatMessageRequest": ({"message": {"minLength": 1}}, {}),
-}
-"""계약보다 엄격한 채로 **아직 남아 있는** 제약입니다. 값까지 적습니다.
-
-모델 이름만 적으면 그 모델 안에서 제약이 바뀌어도(예: `maxLength`를 31로) 안 걸립니다 —
-예외가 회귀를 가리게 됩니다 (PR #74 리뷰 1회차 P2).
-
-계약 쪽 PR(team-minswon/docs#5)이 병합되면 이 표가 비어야 합니다. **영구 예외가 아니라
-진행 중이라는 표시입니다** (APP-234).
-
-**양쪽을 다 적습니다.** 우리 것만 적으면 계약 쪽이 바뀌어도(예: `minItems: 2`가 생겨도)
-안 걸립니다 — 예외가 계약 변경을 가리게 됩니다 (PR #74 리뷰 2회차 P2).
-
-**이 청소는 로컬에서만 강제됩니다.** CI에는 `../docs`가 없어 계약을 읽는 검사가 통째로
-skip되기 때문입니다 (APP-277). 그것이 풀리기 전까지는 사람이 봐야 합니다.
-"""
-
 
 def test_필드_제약이_계약과_같다(app: FastAPI) -> None:
     """**구현이 계약보다 엄격해도 계약 위반입니다.**
@@ -173,6 +147,7 @@ def test_필드_제약이_계약과_같다(app: FastAPI) -> None:
     이 파일이 그것을 못 잡았습니다.
 
     **이 검사를 붙이자 같은 종류가 넷 더 나왔습니다** — id 둘의 길이 제약과 메시지 최소 길이.
+    다섯을 team-minswon/docs#5로 계약에 반영해서 지금은 양쪽이 같습니다.
     """
     contracted, ours = _schemas(_contract()), _ours_schemas(app)
     pairs = {
@@ -182,7 +157,7 @@ def test_필드_제약이_계약과_같다(app: FastAPI) -> None:
     }
     mismatched = {name: pair for name, pair in pairs.items() if pair[0] != pair[1]}
 
-    assert mismatched == {k: v for k, v in AHEAD_OF_CONTRACT.items() if k in contracted}
+    assert not mismatched
 
 
 def test_계약의_모든_스키마가_대조된다() -> None:
