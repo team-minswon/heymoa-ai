@@ -7,7 +7,7 @@ import pytest
 from heymoa_ai.analysis.application.dto import AnalysisJob, JobSegment
 from heymoa_ai.analysis.application.run_analysis import RunAnalysis
 from heymoa_ai.analysis.domain.entities import AnalysisResult, Transcript
-from heymoa_ai.analysis.domain.errors import AnalysisTimeoutError
+from heymoa_ai.analysis.domain.errors import AnalysisFailedError, AnalysisTimeoutError
 
 RESULT = AnalysisResult(
     overview="이번 회의는 배포 개선을 다뤘다.",
@@ -63,13 +63,15 @@ class StubStore:
 class StubNotifier:
     def __init__(self) -> None:
         self.successes: list[tuple[str, AnalysisResult]] = []
-        self.failures: list[tuple[str, str, str]] = []
+        self.failures: list[tuple[str, AnalysisFailedError]] = []
 
     async def succeeded(self, callback_url: str, analysis_id: str, result: AnalysisResult) -> None:
         self.successes.append((analysis_id, result))
 
-    async def failed(self, callback_url: str, analysis_id: str, code: str, message: str) -> None:
-        self.failures.append((analysis_id, code, message))
+    async def failed(
+        self, callback_url: str, analysis_id: str, failure: AnalysisFailedError
+    ) -> None:
+        self.failures.append((analysis_id, failure))
 
 
 async def test_분석하고_저장하고_성공을_알린다() -> None:
@@ -100,17 +102,19 @@ async def test_분석이_실패하면_실패를_알리고_저장하지_않는다
 
     assert store.saved == {}
     assert notifier.successes == []
-    assert notifier.failures == [("01JABCDEFGHIJ", "LLM_PROVIDER_ERROR", "provider down")]
+    assert [(i, str(f)) for i, f in notifier.failures] == [("01JABCDEFGHIJ", "provider down")]
 
 
-async def test_타임아웃은_다른_코드로_알린다() -> None:
-    """server가 재시도할 가치가 있는지 판단할 수 있어야 합니다."""
+async def test_타임아웃은_타임아웃인_채로_넘어간다() -> None:
+    """**use case는 wire 코드를 모릅니다.** 계약 코드로 옮기는 것은 notifier가 하고,
+    그 매핑은 `test_notifier.py`가 봅니다. 여기서는 실패의 종류가 안 뭉개지는지만 봅니다.
+    """
     analyzer = StubAnalyzer(error=AnalysisTimeoutError("180s"))
     store, notifier = StubStore(), StubNotifier()
 
     await RunAnalysis(analyzer, store, notifier)(make_job())
 
-    assert notifier.failures == [("01JABCDEFGHIJ", "TIMEOUT", "180s")]
+    assert isinstance(notifier.failures[0][1], AnalysisTimeoutError)
 
 
 async def test_취소는_callback_없이_위로_올라간다() -> None:

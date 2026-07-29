@@ -19,7 +19,9 @@ from heymoa_ai.analysis.adapters.callbacks import (
     SucceededCallback,
 )
 from heymoa_ai.analysis.domain.entities import AnalysisResult
+from heymoa_ai.analysis.domain.errors import AnalysisFailedError, AnalysisTimeoutError
 from heymoa_ai.analysis.domain.origin import same_origin
+from heymoa_ai.platform.contract import LLM_PROVIDER_ERROR, TIMEOUT
 from heymoa_ai.platform.web.internal_auth import HEADER
 
 __all__ = ["HttpNotifier"]
@@ -34,9 +36,18 @@ class HttpNotifier:
     async def succeeded(self, callback_url: str, analysis_id: str, result: AnalysisResult) -> None:
         await self._post(callback_url, SucceededCallback.of(analysis_id, result))
 
-    async def failed(self, callback_url: str, analysis_id: str, code: str, message: str) -> None:
+    async def failed(
+        self, callback_url: str, analysis_id: str, failure: AnalysisFailedError
+    ) -> None:
+        """도메인 실패를 계약 코드로 옮깁니다.
+
+        **server가 재시도할 가치를 판단하는 근거입니다.** provider별 타임아웃 타입을 아는
+        것은 analyzer이고, 여기까지 올라올 땐 이미 `AnalysisTimeoutError`로 감싸여 있습니다.
+        `INVALID_TRANSCRIPT`는 안 옵니다 — 요청 검증에서 막힙니다.
+        """
+        code = TIMEOUT if isinstance(failure, AnalysisTimeoutError) else LLM_PROVIDER_ERROR
         payload = FailedCallback(
-            analysisId=analysis_id, error=AnalysisError(code=code, message=message)
+            analysisId=analysis_id, error=AnalysisError(code=code, message=str(failure))
         )
         await self._post(callback_url, payload)
 

@@ -1,6 +1,7 @@
 from typing import Protocol
 
 from heymoa_ai.analysis.domain.entities import AnalysisResult, Transcript
+from heymoa_ai.analysis.domain.errors import AnalysisFailedError
 
 __all__ = ["AnalysisNotifier", "AnalysisResultStore", "TranscriptAnalyzer"]
 
@@ -28,5 +29,9 @@ class AnalysisNotifier(Protocol):
     ) -> None: ...
 
     async def failed(
-        self, callback_url: str, analysis_id: str, code: str, message: str
+        self, callback_url: str, analysis_id: str, failure: AnalysisFailedError
     ) -> None: ...
+
+    """**wire 에러 코드는 여기 안 옵니다.** 도메인 실패를 그대로 넘기고 계약 코드로
+    옮기는 것은 어댑터가 합니다 — use case가 wire 어휘를 알면 그 계층을 못 갈아끼웁니다.
+    """

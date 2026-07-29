@@ -190,8 +190,6 @@ forbidden_modules = [
     "sqlalchemy",
     "httpx",
     "psycopg",
-    # 안쪽은 웹 계층도 모른다. 알면 web을 갈아끼울 때 use case까지 따라 바뀐다.
-    "heymoa_ai.platform.web",
-    "heymoa_ai.platform.bootstrap",
-    "heymoa_ai.platform.db",
+    # 안쪽은 platform도 통째로 모른다. 알면 그 계층을 갈아끼울 때 use case가 따라 바뀐다.
+    "heymoa_ai.platform",
 ]
