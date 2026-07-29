@@ -1,6 +1,7 @@
 __all__ = [
     "AnalysisFailedError",
     "AnalysisTimeoutError",
+    "ApprovalNotFoundError",
     "ContextUnavailableError",
     "DomainError",
 ]
@@ -20,3 +21,7 @@ class AnalysisTimeoutError(AnalysisFailedError):
 
 class ContextUnavailableError(DomainError):
     """대화에 필요한 노트 맥락을 가져오지 못했습니다."""
+
+
+class ApprovalNotFoundError(DomainError):
+    """기다리는 승인이 없습니다. 시간이 지났거나 대화가 이미 끊겼습니다."""

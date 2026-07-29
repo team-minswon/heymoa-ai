@@ -3,6 +3,7 @@
 from heymoa.domain.exceptions import (
     AnalysisFailedError,
     AnalysisTimeoutError,
+    ApprovalNotFoundError,
     ContextUnavailableError,
     DomainError,
 )
@@ -16,6 +17,7 @@ _CODES: tuple[tuple[type[DomainError], str], ...] = (
     (AnalysisTimeoutError, "TIMEOUT"),
     (AnalysisFailedError, "LLM_PROVIDER_ERROR"),
     (ContextUnavailableError, "CONTEXT_UNAVAILABLE"),
+    (ApprovalNotFoundError, "NOT_FOUND"),
 )
 
 

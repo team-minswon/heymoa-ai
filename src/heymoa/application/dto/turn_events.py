@@ -1,6 +1,4 @@
-"""한 턴이 밖으로 흘리는 사건 여덟입니다.
-
-계약(`asyncapi-server-ai.yml`)이 정한 것과 하나씩 짝이 맞습니다. 우리 어휘로 한 겹 두는
+"""계약(`asyncapi-server-ai.yml`)의 사건과 하나씩 짝이 맞습니다. 우리 어휘로 한 겹 두는
 이유는 계약이 바뀌어도 agent가 안 바뀌게 하려는 것입니다.
 """
 
@@ -32,7 +30,7 @@ class ToolStatus(StrEnum):
 
 @dataclass(frozen=True, slots=True)
 class TurnStarted:
-    """답변의 시작입니다. 턴당 한 번입니다."""
+    """턴당 한 번입니다."""
 
     message_id: str
 
@@ -72,7 +70,7 @@ class ApprovalResolved:
 
 @dataclass(frozen=True, slots=True)
 class TurnFinished:
-    """정상 종료입니다. `content`는 흘린 델타를 이어 붙인 전문입니다."""
+    """`content`는 흘린 델타를 이어 붙인 전문입니다."""
 
     message_id: str
     content: str

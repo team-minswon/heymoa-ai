@@ -48,13 +48,8 @@ class Transcript:
     def chunks(
         self, *, max_size: int, measure: Callable[[str], int]
     ) -> tuple[TranscriptChunk, ...]:
-        """찾아볼 수 있는 단위로 자릅니다.
-
-        발화 하나는 문장 하나여서 그대로는 찾아지지 않습니다. 한 화제쯤 되는 덩어리로
-        모아야 "그 얘기 언제 나왔지"에 답할 수 있습니다.
-
-        `measure`는 크기를 재는 자입니다. 무엇으로 재는지는 부르는 쪽이 정합니다.
-        """
+        """발화 하나는 문장 하나여서 그대로는 찾아지지 않습니다. 한 화제쯤 되는
+        덩어리로 모아야 "그 얘기 언제 나왔지"에 답할 수 있습니다."""
         return tuple(
             TranscriptChunk(index=index, text=text, start_ms=start_ms)
             for index, (text, start_ms) in enumerate(self._grouped(max_size, measure))

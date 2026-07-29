@@ -4,7 +4,12 @@ from collections.abc import Sequence
 from heymoa.domain.value_objects.search import NoteScope, SearchHit
 from heymoa.domain.value_objects.transcript_chunk import TranscriptChunk
 
-__all__ = ["TranscriptSearch"]
+__all__ = ["TextMeasure", "TranscriptSearch"]
+
+
+class TextMeasure(ABC):
+    @abstractmethod
+    def size_of(self, text: str) -> int: ...
 
 
 class TranscriptSearch(ABC):
