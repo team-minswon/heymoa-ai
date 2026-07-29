@@ -353,7 +353,7 @@ class LangGraphChatAgent:
         system = CachedPrompt(prefix=prefix, instruction=resolved.text).render()
         model = self._model
         # **연동 안 된 도구는 모델에게 아예 안 보입니다.** 없는 도구를 부르고 실패하는 것보다
-        # 낫습니다. `note` profile은 그 노트를 통째로 갖고 있어서 도구가 없습니다.
+        # 낫습니다. profile마다 범위가 다릅니다 — `note`는 외부 연동만 보고 내부 검색은 뺍니다.
         # 같은 집합을 `_tools`가 실행에서도 씁니다 — 둘이 갈라지면 게이트가 뚫립니다.
         if bound := self._allowed(state, turn):
             model = self._model.bind_tools(bound)

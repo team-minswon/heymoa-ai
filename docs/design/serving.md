@@ -104,23 +104,20 @@ WantedBy=multi-user.target
 heymoa-server가 이미 Docker로 돌고 배포 방식이 같아지는 것까지 더하면 Docker가 낫다.
 `uv sync --frozen`이 lock 파일대로 설치하니 이미지가 재현 가능하다.
 
-## 배포할 때 같이 하는 것
+## 프롬프트는 배포가 같이 올린다
 
-**프롬프트를 고쳤으면 `register_prompts`를 돌린다.**
+코드의 `instruction` 상수는 **fallback일 뿐이다.** Langfuse에 등록된 production이 이겨서,
+코드만 고치고 배포하면 **모델이 받는 지시가 안 바뀐다.** 예외도 경고도 없이 옛 프롬프트로
+계속 돈다.
 
-```bash
-uv run python -m scripts.register_prompts
-```
+그래서 `deploy.sh`가 **헬스체크를 통과한 뒤** `register_prompts`를 부른다. 순서가 그런
+이유는, 되돌릴 배포에서 프롬프트만 앞서가면 되살아난 옛 코드가 새 지시를 받기 때문이다.
 
-코드의 `instruction` 상수는 **fallback일 뿐이다.** Langfuse 키가 있는 환경에서는 등록된
-production 프롬프트가 이깁니다 — 코드만 고치고 배포하면 **모델이 받는 지시가 안 바뀐다.**
-예외도 경고도 없이 옛 프롬프트로 계속 돈다.
+등록이 실패해도 배포를 되돌리지 않는다 — Langfuse 장애로 앱을 내릴 이유가 없다. 대신
+로그에 크게 남긴다. "배포는 됐는데 지시는 옛것"인 상태가 조용하면 안 된다.
 
-스크립트는 멱등이라 여러 번 돌려도 되고, production이 이미 같으면 건너뛴다. Langfuse 키가
-없는 환경에서는 아무것도 안 하고 끝난다.
-
-이 함정이 실제로 밟혔다 — APP-291에서 `note` 프롬프트를 고쳤는데 이 단계가 빠질 뻔했다
-(PR #73 리뷰 1회차 P1). 자동화는 APP-292가 다룬다.
+손으로 돌릴 때는 `uv run python -m scripts.register_prompts`다. 멱등이라 여러 번 돌려도 되고,
+Langfuse 키가 없는 환경에서는 아무것도 안 하고 끝난다.
 
 ## 지금 구성
 
