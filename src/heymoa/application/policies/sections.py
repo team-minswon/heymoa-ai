@@ -4,16 +4,17 @@ from typing import Self
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
+from heymoa.application.policies.nodes import NodeSpec
+
 __all__ = ["AnalysisPolicy", "SectionPolicy"]
 
 
-class SectionPolicy(BaseModel):
-    model_config = ConfigDict(frozen=True)
-
+class SectionPolicy(NodeSpec):
     key: str = Field(min_length=1)
-    prompt: str = Field(min_length=1)
     instruction: str = Field(min_length=1)
     depends_on: tuple[str, ...] = ()
+    """**비우는 것이 기본입니다.** 걸면 그 항목이 끝날 때까지 기다려서 전체 시간이
+    가장 느린 항목 하나가 아니라 사슬의 합이 됩니다."""
 
 
 class AnalysisPolicy(BaseModel):

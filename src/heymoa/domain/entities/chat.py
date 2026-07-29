@@ -1,7 +1,7 @@
-from dataclasses import dataclass
+from dataclasses import dataclass, fields
 from enum import StrEnum
 
-__all__ = ["ChatKind", "ChatScope", "ChatTurn"]
+__all__ = ["ChatKind", "ChatScope", "ChatTurn", "ProfileMatch"]
 
 
 class ChatScope(StrEnum):
@@ -33,3 +33,21 @@ class ChatTurn:
             raise ValueError("workspace_id가 비었습니다")
         if self.scope is ChatScope.NOTE and not self.note_id:
             raise ValueError("scope가 note면 note_id가 있어야 합니다")
+
+
+@dataclass(frozen=True, slots=True)
+class ProfileMatch:
+    """어떤 대화에 이 역할이 걸리나. 비운 축은 안 따집니다."""
+
+    scope: ChatScope | None = None
+    kind: ChatKind | None = None
+
+    def matches(self, turn: ChatTurn) -> bool:
+        return (self.scope is None or self.scope is turn.scope) and (
+            self.kind is None or self.kind is turn.chat_kind
+        )
+
+    @property
+    def specificity(self) -> int:
+        """적어 둔 조건의 개수입니다. 겹치면 많은 쪽이 이깁니다."""
+        return sum(getattr(self, field.name) is not None for field in fields(self))

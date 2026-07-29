@@ -1,0 +1,65 @@
+# 어떤 역할로 답하고, 그 역할이 어디로 넘길 수 있는지.
+#
+# 노드가 어떻게 이어지는지는 여기 없습니다. 흐름이 되돌아가고 건너뛰는 모양이라
+# 표에 안 담깁니다. 그건 코드가 갖습니다.
+#
+# provider 하나 = 하위 agent 하나 = 서브그래프 하나입니다. 체인이 아니라 탈출 지점이
+# 있는 루프입니다. `intents`는 오케스트레이터가 넘길 때 고르는 값이고, 그 값이 도구
+# 범위를 좁힙니다. provider에 도구가 몇 개든 오케스트레이터가 읽는 것은 provider 목록뿐입니다.
+
+providers:
+  linear:
+    model: gpt-5
+    effort: medium
+    prompt: providers/linear
+    max_steps: 6
+    intents:
+      issues:
+        tools: [linear.issues]
+      projects:
+        tools: [linear.projects]
+      cycles:
+        tools: [linear.cycles]
+
+  github:
+    model: gpt-5
+    effort: medium
+    prompt: providers/github
+    max_steps: 6
+    intents:
+      pull_requests:
+        tools: [github.pull_requests]
+      issues:
+        tools: [github.issues]
+
+# 검색은 provider가 아닙니다. 읽기 전용이고 승인이 없고 답의 일부라, 오케스트레이터에
+# `tools:`로 직결합니다. 서브그래프를 거치면 가장 흔한 도구 턴이 호출 두 번을 더 뭅니다.
+#
+# 오케스트레이터 모델을 정한 기준입니다. 최종 답을 쓰는 자리는 내리지 않습니다.
+#   meeting    회의 내용을 종합해 답을 씁니다. 품질이 보이는 자리라 gpt-5, 지연은 effort로 법니다
+#   note       근거가 눈앞에 다 있는 즉답입니다. 가장 흔한 턴이 가장 싸야 합니다
+#   workspace  목록만 보고 검색할지 넘길지 정합니다. 잘못 고르면 헛돌아 판단이 품질입니다
+profiles:
+  # 다른 회의를 되짚는 질문이 있어 검색을 직결합니다. 현재 노트는 컨텍스트가 이미
+  # 통째로 들고 있으므로 검색에서 빠집니다 (context: whole_note가 그 뜻입니다).
+  meeting:
+    when: { scope: note, kind: shared }
+    context: whole_note
+    orchestrator: { model: gpt-5, effort: low, prompt: chat/meeting }
+    tools: [notes.search, transcripts.search]
+    providers: [linear, github]
+
+  # 노트 하나에 대한 질의라 검색이 없습니다. 근거가 눈앞에 다 있습니다.
+  note:
+    when: { scope: note }
+    context: whole_note
+    orchestrator: { model: gpt-5-mini, effort: low, prompt: chat/note }
+    providers: [linear, github]
+
+  # 조건이 없어서 나머지가 전부 여기로 옵니다. 컨텍스트가 목록뿐이라 검색이 주력입니다.
+  workspace:
+    when: {}
+    context: note_index
+    orchestrator: { model: gpt-5, effort: low, prompt: chat/workspace }
+    tools: [notes.search, transcripts.search]
+    providers: [linear, github]
