@@ -70,6 +70,7 @@ def analyze(analyzer: LangGraphAnalyzer) -> Analyze:
 # ── 챗봇 eval ────────────────────────────────────────────────────────────
 
 import httpx  # noqa: E402
+from langchain_core.callbacks import BaseCallbackHandler  # noqa: E402
 from langgraph.checkpoint.memory import InMemorySaver  # noqa: E402
 
 from heymoa_ai.chat.adapters.graph import LangGraphChatAgent  # noqa: E402
@@ -208,28 +209,27 @@ def chat_settings() -> Settings:
     return settings
 
 
-class _CapturingModel:
-    """**모델이 실제로 받은 것**을 근거로 기록합니다.
+class _EvidenceCallback(BaseCallbackHandler):
+    """**모델이 실제로 받은 메시지**를 근거로 기록합니다.
 
-    도구 결과든 프롬프트에 주입된 컨텍스트든, 모델에게 가려면 반드시 이 `ainvoke`를
-    지납니다. 그래서 중간에 자르기·포맷이 몇 개 끼든 근거가 자동으로 따라갑니다 —
-    대역 응답에서 잡으면 그 변환을 손으로 재현해야 하고, 변환이 하나 늘 때마다
-    어긋납니다 (APP-179).
+    모델을 감싸지 않고 콜백으로 붙는 이유는, 감싸면 `ChatOpenAI`의 `Runnable` 성질이
+    사라져서 Langfuse 프롬프트 링크 분기(`isinstance(model, Runnable)`)를 건너뛰기
+    때문입니다 (PR #75 리뷰 1회차 P2). 콜백은 모델 객체를 그대로 둡니다.
 
-    `bind_tools`가 새 객체를 내므로 캡처 함수를 그대로 물려줍니다.
+    도구 결과든 주입된 컨텍스트든 모델에게 가려면 이 훅을 지나므로, 중간 변환이 몇 개든
+    근거가 자동으로 따라갑니다 (APP-179).
     """
 
-    def __init__(self, inner: Any, capture: Capture) -> None:
-        self._inner = inner
+    def __init__(self, capture: Capture) -> None:
+        super().__init__()
         self._capture = capture
 
-    def bind_tools(self, tools: Any, **kwargs: Any) -> "_CapturingModel":
-        return _CapturingModel(self._inner.bind_tools(tools, **kwargs), self._capture)
-
-    async def ainvoke(self, input: Any, *args: Any, **kwargs: Any) -> Any:  # noqa: A002
-        for text in evidence(input):
-            self._capture(text)
-        return await self._inner.ainvoke(input, *args, **kwargs)
+    def on_chat_model_start(
+        self, serialized: dict[str, Any], messages: list[list[Any]], **kwargs: Any
+    ) -> None:
+        for batch in messages:
+            for text in evidence(batch):
+                self._capture(text)
 
 
 @pytest.fixture(scope="session")
@@ -268,10 +268,11 @@ def run_chat(chat_settings: Settings):  # type: ignore[no-untyped-def]
             embeddings=_FakeEmbeddings([str(h["text"]) for h in case.search_hits]),
             store=_FakeStore(case.search_hits),  # type: ignore[arg-type]
         )
+        # 트레이싱 콜백에 근거 캡처를 얹습니다. 모델은 그대로 둡니다.
         runtime = GraphRuntime(
-            _CapturingModel(model, capture),
+            model,
             prompts=prompts,
-            callback_factory=callback_factory,
+            callback_factory=lambda: [*callback_factory(), _EvidenceCallback(capture)],
         )
         agent = LangGraphChatAgent(runtime, context_client, InMemorySaver(), deps)
 
