@@ -15,6 +15,7 @@ from heymoa_ai.chat.adapters.tools.spec import MODEL_NAME_PATTERN, ToolSpec
 from heymoa_ai.chat.adapters.tools.types import ChatDeps
 
 __all__ = [
+    "EXTERNAL_PROVIDERS",
     "MODEL_NAME_PATTERN",
     "PROVIDERS",
     "TOOLS",
@@ -45,6 +46,15 @@ def contract_name(model_name: str) -> str:
 
 PROVIDERS: frozenset[str] = frozenset(spec.provider for spec in TOOLS)
 """쓸 수 있는 provider 이름입니다. profile이 이 중에서 고릅니다."""
+
+EXTERNAL_PROVIDERS: frozenset[str] = frozenset(
+    spec.provider for spec in TOOLS if spec.credential is not None
+)
+"""**유저 자격이 필요한 provider입니다** — 곧 우리 밖의 서비스입니다.
+
+`credential`이 있는지로 가릅니다. 이름을 손으로 나열하면 다음 연동(notion 등)이 조용히
+빠집니다. 내부 도구(`notes`·`transcripts`)는 자격이 없어서 자동으로 제외됩니다.
+"""
 
 LIMITS: dict[str, int] = {spec.model_name: spec.max_chars for spec in TOOLS}
 

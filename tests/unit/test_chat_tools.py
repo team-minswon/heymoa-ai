@@ -13,6 +13,7 @@ from langchain_openai import ChatOpenAI
 from heymoa_ai.chat.adapters.profiles import PROFILES
 from heymoa_ai.chat.adapters.server.client import HttpContextClient
 from heymoa_ai.chat.adapters.tools.registry import (
+    EXTERNAL_PROVIDERS,
     MODEL_NAME_PATTERN,
     PROVIDERS,
     TOOLS,
@@ -143,9 +144,27 @@ def test_연동된_provider의_도구는_보인다() -> None:
     assert "linear_search" in names
 
 
-def test_note_profile은_도구를_안_쓴다() -> None:
+def test_note_profile은_내부_검색을_안_쓴다() -> None:
     """그 노트를 이미 통째로 갖고 있어서 검색이 컨텍스트를 중복시킵니다. 기획의 "즉답"입니다."""
-    assert PROFILES["note"].tools == frozenset()
+    assert not PROFILES["note"].tools & {"notes", "transcripts"}
+
+
+def test_note_profile도_외부_연동은_쓴다() -> None:
+    """**이슈 생성은 컨텍스트와 무관합니다** (APP-291).
+
+    중복 걱정은 검색에만 해당하는데 `tools`가 provider 단위라 Linear·GitHub까지 같이
+    빠져 있었습니다. 노트 개인 챗봇에서 이슈를 못 만들던 원인입니다.
+    """
+    assert {"linear", "github"} <= PROFILES["note"].tools
+
+
+def test_외부_연동_집합을_레지스트리에서_유도한다() -> None:
+    """**손으로 나열하면 다음 연동이 조용히 빠집니다.** 자격이 필요한 것이 곧 외부입니다."""
+    assert EXTERNAL_PROVIDERS == {s.provider for s in TOOLS if s.credential is not None}
+    assert not EXTERNAL_PROVIDERS & {"notes", "transcripts"}
+
+
+def test_다른_profile은_그대로다() -> None:
     assert PROFILES["workspace"].tools
     assert PROFILES["meeting"].tools
 

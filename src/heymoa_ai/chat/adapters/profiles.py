@@ -8,7 +8,7 @@ agent도 그래프도 하나입니다. 다른 것은 시스템 프롬프트와 �
 from dataclasses import dataclass
 
 from heymoa_ai.chat.adapters.context import ContextStrategy, NoteIndex, WholeNote
-from heymoa_ai.chat.adapters.tools.registry import PROVIDERS
+from heymoa_ai.chat.adapters.tools.registry import EXTERNAL_PROVIDERS, PROVIDERS
 from heymoa_ai.chat.domain.entities import ChatKind, ChatScope
 from heymoa_ai.chat.domain.rules import ProfileKey, profile_key
 
@@ -37,8 +37,9 @@ class AgentProfile:
     Linear를 연동한 순간 모든 대화가 Linear 도구 전부를 보고, provider가 넷이 되면
     도구 30~40개가 매 턴 프롬프트에 실립니다.
 
-    **`note`는 비어 있습니다** — 그 노트를 이미 통째로 갖고 있어서 검색이 컨텍스트를
-    중복시킵니다. 기획의 "즉답"이 이것입니다.
+    **`note`는 외부 연동만 봅니다** — 그 노트를 이미 통째로 갖고 있어서 내부 검색이
+    컨텍스트를 중복시킵니다. 기획의 "즉답"이 그것이고, 중복 걱정은 검색에만 해당합니다.
+    이슈를 만드는 것은 컨텍스트와 무관합니다 (APP-291).
     """
     excludes_current_note: bool = False
     """검색에서 현재 노트를 빼나. `meeting`은 이미 전사를 통째로 들고 있어서
@@ -67,9 +68,12 @@ PROFILES: dict[ProfileKey, AgentProfile] = {
         instruction=(
             f"{COMMON}\n"
             "이 대화는 노트 하나에 대한 질의입니다. 전사와 요약이 전부 주어져 있으니 "
-            "찾아보지 말고 바로 답합니다."
+            "내용을 다시 찾아보지 말고 바로 답합니다.\n"
+            "다만 이슈 생성처럼 밖에 무언가를 만드는 요청은 도구로 실행합니다. "
+            "실행 전에 입력자 승인을 받으니 확인을 따로 묻지 말고 바로 도구를 부릅니다."
         ),
         context=WholeNote(),
+        tools=EXTERNAL_PROVIDERS,
     ),
     "workspace": AgentProfile(
         key="workspace",
