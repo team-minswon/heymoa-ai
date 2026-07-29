@@ -35,6 +35,8 @@ OUR_NOTE = "0NOTE00000001"
 OTHER_NOTE = "0NOTE99999999"
 OUR_TEXT = "결제 모듈 리팩터링을 다음 스프린트에 넣기로 했습니다"
 OTHER_TEXT = "남의 워크스페이스에서 결제 모듈 얘기를 했습니다"
+LINEAR_TOKEN = "linear-token"  # noqa: S105 — 테스트용 더미입니다
+"""도구를 **바인딩만** 하는 데 쓰는 값입니다. 실행되는 도구가 없어 실제 호출은 안 나갑니다."""
 
 
 @pytest.fixture
@@ -213,12 +215,15 @@ async def test_남의_워크스페이스_노트는_못_읽는다(seeded: str) ->
     assert "이 워크스페이스에 없습니다" in tool_output
 
 
-async def test_note_profile은_도구를_불러도_실행되지_않는다(seeded: str) -> None:
+async def test_note_profile은_안_붙인_도구를_실행하지_않는다(seeded: str) -> None:
     """**바인딩과 실행이 같은 집합을 봐야 합니다.**
 
-    `ToolNode`에 도구를 통째로 달아두면 `bind_tools`를 안 한 profile에서도 모델이
-    이름을 지어내 부르면 실행됩니다. APP-79에서 `kind="write"`가 들어오면 이 경로가
-    그대로 승인 게이트 우회로가 됩니다.
+    `ToolNode`에 도구를 통째로 달아두면 바인딩 안 된 이름을 모델이 지어내 불러도 실행되고,
+    `note`에 `kind="write"`가 붙은 지금 그 경로가 APP-79 승인 게이트의 우회로입니다.
+
+    **자격을 실어 보냅니다** (APP-293). 자격이 없으면 `tools_for`가 외부 연동을 전부 걸러
+    바인딩이 비고, 그러면 이 테스트는 profile 범위가 아니라 자격 없음을 확인하게 됩니다.
+    `note`가 도구 일부만 갖는 지금은 그 상태로 아무것도 안 지킵니다.
     """
     server = _Server()
     model = _reading_model(OUR_NOTE)
@@ -234,15 +239,18 @@ async def test_note_profile은_도구를_불러도_실행되지_않는다(seeded
                     "scope": "note",
                     "noteId": OUR_NOTE,
                     "workspaceId": WORKSPACE_ID,
+                    "toolCredentials": {"linear": LINEAR_TOKEN},
                 },
             ) as response:
                 assert response.status_code == 200
                 async for _ in response.aiter_lines():
                     pass
 
-    assert model.bound == [], "note profile인데 도구가 바인딩됐습니다"
+    # 외부 연동이 실제로 붙은 상태라야 "안 붙인 것만 거절된다"를 확인하는 것이 됩니다.
+    bound = set(model.bound)
+    assert any(name.startswith("linear_") for name in bound), f"외부 연동이 안 붙었습니다: {bound}"
     tool_output = "".join(str(m.content) for m in model.prompts[1])
-    assert "not a valid tool" in tool_output.lower(), "안 붙인 도구가 실행됐습니다"
+    assert "not a valid tool" in tool_output.lower(), f"안 붙인 도구가 실행됐습니다: {bound}"
 
 
 async def test_긴_전사를_읽어도_프롬프트가_무한히_안_커진다(seeded: str) -> None:
