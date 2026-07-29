@@ -134,7 +134,7 @@ src/heymoa_ai/
 ```mermaid
 flowchart LR
     S1[heymoa-server] -->|요청| P["analysis/api/schemas.py<br/>CreateAnalysisRequest"]
-    I["analysis/adapters/callbacks.py<br/>chat/adapters/server_schemas.py"] -->|"callback · 조회"| S2[heymoa-server]
+    I["analysis/adapters/callbacks.py<br/>chat/adapters/server/schemas.py"] -->|"callback · 조회"| S2[heymoa-server]
 ```
 
 우리가 **받는 요청**은 `api/`에, 우리가 **거는 호출**은 `adapters/`에 있다. 방향이 다르고
@@ -146,7 +146,7 @@ flowchart LR
 
 영역별로 나뉘어 있고(APP-272) 각 영역이 자기 이름으로 환경변수를 직접 읽는다.
 
-**기본값의 원본은 코드다** (`infrastructure/config.py`). [`.env.example`](../../.env.example)은
+**기본값의 원본은 코드다** (`platform/config/settings.py`). [`.env.example`](../../.env.example)은
 운영자가 복사해 시작하는 파일이고 **키를 하나도 빠뜨리지 않는 것까지만** 보장한다 —
 그 보장은 `tests/unit/test_config.py`가 지킨다. 값이 갈릴 수 있으니 기본값을 확인할 때는
 코드를 봐라.

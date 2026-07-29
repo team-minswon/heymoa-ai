@@ -1,6 +1,7 @@
-"""계약이 정하는 에러 코드. presentation과 application이 같은 문자열을 쓰게 합니다.
+"""계약이 정한 에러 코드입니다.
 
-계약: `git -C ../docs show origin/main:develop/MVP1/contracts/openapi3-ai.yml`
+**web 밖에 둡니다.** use case가 실패를 이 코드로 분류하는데, `platform/web` 아래 두면
+안쪽 레이어가 웹 계층을 알게 됩니다 (PR #72 리뷰 2회차 P2). 프레임워크를 안 씁니다.
 """
 
 __all__ = [

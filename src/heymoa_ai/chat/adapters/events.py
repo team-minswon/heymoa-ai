@@ -19,7 +19,7 @@ from heymoa_ai.chat.adapters.tools.registry import clamp, contract_name
 from heymoa_ai.chat.adapters.tools.result import ToolResult
 from heymoa_ai.chat.domain.entities import ChatTurnEvent, ToolFinished, ToolStarted, TurnFailed
 from heymoa_ai.chat.domain.errors import ContextUnavailableError
-from heymoa_ai.platform.web.errors.codes import CONTEXT_UNAVAILABLE, INTERNAL, LLM_PROVIDER_ERROR
+from heymoa_ai.platform.contract import CONTEXT_UNAVAILABLE, INTERNAL, LLM_PROVIDER_ERROR
 
 __all__ = ["clamped", "failed", "mark_failure", "text_of", "tool_events"]
 

@@ -9,7 +9,7 @@ from heymoa_ai.analysis.domain.ports import (
     AnalysisResultStore,
     TranscriptAnalyzer,
 )
-from heymoa_ai.platform.web.errors.codes import LLM_PROVIDER_ERROR, TIMEOUT
+from heymoa_ai.platform.contract import LLM_PROVIDER_ERROR, TIMEOUT
 
 __all__ = ["RunAnalysis"]
 

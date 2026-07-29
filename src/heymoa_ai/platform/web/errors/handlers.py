@@ -9,7 +9,7 @@ from fastapi.responses import JSONResponse
 from starlette.requests import Request
 from starlette.status import HTTP_400_BAD_REQUEST
 
-from heymoa_ai.platform.web.errors.codes import INVALID_REQUEST
+from heymoa_ai.platform.contract import INVALID_REQUEST
 from heymoa_ai.platform.web.errors.schemas import ErrorResponse
 
 __all__ = ["hide_default_422", "validation_error_handler"]

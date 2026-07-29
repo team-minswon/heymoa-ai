@@ -21,7 +21,7 @@ from heymoa_ai.chat.api.schemas import (
     ResolveToolApprovalRequest,
 )
 from heymoa_ai.chat.domain.entities import ChatTurnEvent
-from heymoa_ai.platform.web.errors.codes import NOT_FOUND
+from heymoa_ai.platform.contract import NOT_FOUND
 from heymoa_ai.platform.web.errors.schemas import ErrorResponse
 from heymoa_ai.platform.web.router import internal_router
 

@@ -192,7 +192,7 @@ def build_checkpoint_pool(settings: DatabaseSettings) -> AsyncConnectionPool[Any
 
     **아래 인자를 줄이지 마세요.** 풀·keepalive·`tcp_user_timeout`·`check` 넷을 겹쳐야
     프로덕션에서 채팅이 십수 분 멈추던 경우가 막힙니다. 근거와 되돌리는 조건은
-    [ADR](../../../docs/decisions/2026-07-28-checkpoint-connection-stability.md)에 있습니다.
+    [ADR](../../../../docs/decisions/2026-07-28-checkpoint-connection-stability.md)에 있습니다.
     """
     return AsyncConnectionPool(
         psycopg_url(settings.url),

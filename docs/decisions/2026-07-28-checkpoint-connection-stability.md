@@ -5,7 +5,7 @@ status: active
 
 # checkpoint 커넥션의 안정화 인자 넷을 줄이지 않는다
 
-`presentation/di.py`의 `build_checkpoint_pool` 하나에 대한 문서다.
+`platform/bootstrap/di.py`의 `build_checkpoint_pool` 하나에 대한 문서다.
 
 **장애 기록의 원본은 [APP-192](../issues/APP-192-prod-deployment/decisions.md)다.**
 실측치와 당시 판단은 그쪽에 있고, 이 문서는 그 결과로 굳은 규칙과 되돌리는 조건만 갖는다.
