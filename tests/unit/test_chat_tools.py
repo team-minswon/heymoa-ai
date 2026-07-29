@@ -10,8 +10,9 @@ import httpx
 import pytest
 from langchain_openai import ChatOpenAI
 
-from heymoa_ai.infrastructure.chat.profiles import PROFILES
-from heymoa_ai.infrastructure.chat.tools.registry import (
+from heymoa_ai.chat.adapters.profiles import PROFILES
+from heymoa_ai.chat.adapters.server.client import HttpContextClient
+from heymoa_ai.chat.adapters.tools.registry import (
     MODEL_NAME_PATTERN,
     PROVIDERS,
     TOOLS,
@@ -21,9 +22,8 @@ from heymoa_ai.infrastructure.chat.tools.registry import (
     contract_name,
     tools_for,
 )
-from heymoa_ai.infrastructure.chat.tools.types import ChatDeps
-from heymoa_ai.infrastructure.heymoa_server.context_client import HttpContextClient
-from heymoa_ai.infrastructure.store.embeddings import PgEmbeddingStore
+from heymoa_ai.chat.adapters.tools.types import ChatDeps
+from heymoa_ai.platform.db.embeddings import PgEmbeddingStore
 
 WORKSPACE_BODY: dict[str, Any] = {
     "success": True,
@@ -116,7 +116,7 @@ def test_연동_안_된_provider의_도구는_안_보인다() -> None:
     )
 
     with pytest.MonkeyPatch.context() as patch:
-        patch.setattr("heymoa_ai.infrastructure.chat.tools.registry.TOOLS", (*TOOLS, linear))
+        patch.setattr("heymoa_ai.chat.adapters.tools.registry.TOOLS", (*TOOLS, linear))
         without = {t.name for t in tools_for(_deps(), {}, PROVIDERS)}
 
     assert "linear.search" not in without
@@ -137,7 +137,7 @@ def test_연동된_provider의_도구는_보인다() -> None:
     )
 
     with pytest.MonkeyPatch.context() as patch:
-        patch.setattr("heymoa_ai.infrastructure.chat.tools.registry.TOOLS", (*TOOLS, linear))
+        patch.setattr("heymoa_ai.chat.adapters.tools.registry.TOOLS", (*TOOLS, linear))
         names = {t.name for t in tools_for(_deps(), {"linear": "token"}, PROVIDERS)}
 
     assert "linear_search" in names

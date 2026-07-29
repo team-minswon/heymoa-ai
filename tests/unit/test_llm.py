@@ -3,8 +3,8 @@
 import pytest
 from pydantic import SecretStr
 
-from heymoa_ai.infrastructure.config import LlmSettings
-from heymoa_ai.infrastructure.llm import VLLM_DUMMY_KEY, build_chat_model
+from heymoa_ai.platform.config.settings import LlmSettings
+from heymoa_ai.platform.llm.models import VLLM_DUMMY_KEY, build_chat_model
 
 
 def test_vllm은_키가_없어도_뜬다() -> None:

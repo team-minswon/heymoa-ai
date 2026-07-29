@@ -15,18 +15,18 @@ from sqlalchemy import create_engine, text
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from conftest import compose_fake
-from heymoa_ai.domain.entities.analysis import TranscriptSegment
-from heymoa_ai.infrastructure.analysis.embedding import OpenAIEmbedder
-from heymoa_ai.infrastructure.config import (
+from heymoa_ai.analysis.adapters.embedding import OpenAIEmbedder
+from heymoa_ai.analysis.domain.entities import TranscriptSegment
+from heymoa_ai.platform.config.settings import (
     DatabaseSettings,
     LlmSettings,
     RuntimeSettings,
     ServerSettings,
     Settings,
 )
-from heymoa_ai.infrastructure.db import create_engine as create_async_engine
-from heymoa_ai.infrastructure.db import create_session_factory
-from heymoa_ai.infrastructure.store.embeddings import DIMENSIONS, PgEmbeddingStore
+from heymoa_ai.platform.db.embeddings import DIMENSIONS, PgEmbeddingStore
+from heymoa_ai.platform.db.engine import create_engine as create_async_engine
+from heymoa_ai.platform.db.engine import create_session_factory
 
 NOTE_ID = "0NOTE00000001"
 OTHER_NOTE = "0NOTE00000002"
@@ -171,7 +171,7 @@ async def test_앱이_임베더를_그래프에_실제로_문다(embeddings_db: 
     from langchain_core.language_models.fake_chat_models import GenericFakeChatModel
     from langchain_core.messages import AIMessage
 
-    from heymoa_ai.presentation.app import create_app
+    from heymoa_ai.platform.web.app import create_app
 
     callbacks: list[dict[str, object]] = []
 

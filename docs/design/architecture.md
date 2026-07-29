@@ -51,17 +51,18 @@ flowchart LR
 
 ```mermaid
 flowchart TB
-    P["presentation<br/>FastAPI 라우터 · wire 스키마 · DI"]
-    I["infrastructure<br/>LangGraph · OpenAI · Postgres · httpx"]
-    AP["application<br/>use case · DTO · 큐 port"]
+    API["api<br/>FastAPI 라우터 · wire 스키마 · 의존"]
+    AD["adapters<br/>LangGraph · OpenAI · Postgres · httpx"]
+    AP["application<br/>use case · DTO"]
     D["domain<br/>엔티티 · port · 규칙"]
 
-    P --> I
-    P --> AP
-    I --> AP
-    AP --> D
-    I --> D
+    API --> AD --> AP --> D
+    API --> AP
+    AD --> D
 ```
+
+**레이어는 슬라이스 안에 있다.** `analysis`와 `chat`이 각자 네 겹을 갖고,
+계약이 슬라이스마다 따로 걸린다.
 
 의존은 안쪽으로만 흐른다. `pyproject.toml`의 import-linter 계약이 강제하고
 `uv run lint-imports`가 검사한다.
@@ -73,10 +74,12 @@ flowchart TB
 
 | 계약 | 무엇을 막나 |
 |---|---|
-| `layers` | 바깥 레이어가 안쪽에서 import되는 것 |
+| `독립` | `analysis`와 `chat`이 서로를 import하는 것 |
+| `layers` × 2 | 슬라이스 안에서 바깥 레이어가 안쪽에서 import되는 것 |
+| `platform은 슬라이스를 모른다` | 공용이 특정 슬라이스에 묶이는 것 |
 | `forbidden` | `domain`·`application`이 fastapi·langgraph·langchain_core·sqlalchemy·httpx·psycopg를 아는 것 |
 
-**둘째가 가장 값이 나간다.** LangGraph를 걷어내거나 FastAPI를 바꿔도 안쪽이 안 바뀐다.
+**마지막이 가장 값이 나간다.** LangGraph를 걷어내거나 FastAPI를 바꿔도 안쪽이 안 바뀐다.
 
 ## 모듈 배치
 
@@ -86,43 +89,51 @@ flowchart TB
 
 ```
 src/heymoa_ai/
-├── domain/
-│   ├── entities/      전사·분석 결과·채팅 턴과 이벤트
-│   ├── ports/         analyzer · 저장소 · notifier · 승인 레지스트리
-│   └── rules/         행 폐기 판정 · profile 선택 · origin 비교
-├── application/
-│   ├── dto/           큐에 실리는 payload
-│   ├── ports/         AnalysisQueue
-│   └── use_cases/     RunAnalysis · SendChatMessage
-├── infrastructure/
-│   ├── analysis/      분석 그래프 · 섹션 · 청킹 · 임베딩
-│   ├── chat/          채팅 그래프 · profile · 승인 · 이벤트
-│   │   └── tools/     도구 spec · 레지스트리 · HTTP 공용
+├── analysis/            전사를 받아 요약하고 callback으로 돌려준다
+│   ├── domain/          전사·결과 엔티티 · port · 행 폐기 판정 · origin 비교
+│   ├── application/     RunAnalysis · 큐 payload와 port
+│   ├── adapters/        LangGraph 그래프 · 섹션 · 청킹 · 임베딩 · 저장소 · notifier · 큐
+│   └── api/             라우터 · 요청 스키마 · 의존
+├── chat/                한 턴을 받아 SSE로 흘린다
+│   ├── domain/          턴·이벤트 엔티티 · 승인 port · profile 판정
+│   ├── application/     SendChatMessage
+│   ├── adapters/        LangGraph 그래프 · profile · 승인 · 컨텍스트 · TSID
+│   │   ├── server/      heymoa-server 내부 조회 클라이언트와 응답 모델
+│   │   └── tools/       도구 spec · 레지스트리 · HTTP 공용
 │   │       └── providers/   Linear · GitHub · 노트 · 전사
-│   ├── heymoa_server/ 내부 조회 클라이언트 · callback notifier · wire 모델
-│   └── store/         Postgres 저장소
-└── presentation/
-    ├── api/           라우터
-    ├── mappers/       도메인 이벤트 → wire 이벤트
-    └── schemas/       요청·응답·SSE 이벤트 wire 모델
+│   └── api/             라우터 · 스키마 · SSE 이벤트 · 매퍼 · 의존
+└── platform/            두 슬라이스가 다 쓰는 것만
+    ├── config/          설정 · AWS 시크릿
+    ├── db/              엔진 · 임베딩 저장소
+    ├── llm/             모델 클라이언트 · 프롬프트 · 그래프 실행 자원
+    ├── observability/   로그 · 메트릭 · 트레이싱
+    └── web/             FastAPI 앱 · 조립 · 라우터 공용 · 내부 인증 헤더
+        └── errors/      계약 에러 코드 · 응답 스키마 · 핸들러
 ```
 
-`infrastructure/` 직속에는 슬라이스에 안 속한 공용이 있다 — 설정·DB·LLM 클라이언트·
-관측(metrics·tracing·logging)·프롬프트·TSID·큐.
+**슬라이스는 서로를 모른다.** 채팅을 고칠 때 `chat/` 하나만 열면 되는 근거가 그것이고,
+`lint-imports`의 `독립` 계약이 강제한다. 슬라이스는 `platform`을 알지만 그 반대는 없다.
 
-**`AnalysisQueue`만 `application/ports/`에 있다.** `AnalysisJob`(application DTO)을 받으므로
-domain에 두면 domain이 application을 import하게 되어 방향이 뒤집힌다.
+**`platform/`에 한쪽만 쓰는 것이 셋 넘게 쌓이면 축이 틀린 것이다.** 그때는 파일을 옮기지
+말고 멈춰서 관심 영역을 다시 그어라.
+
+**`AnalysisQueue`가 `domain`이 아니라 `application`에 있다.** `AnalysisJob`(application DTO)을
+받으므로 domain에 두면 방향이 뒤집힌다.
+
+`chat/application/`에 파일이 하나뿐인데도 폴더로 둔다. **레이어는 개념 묶음이 아니라 계약의
+단위**라서, 슬라이스 둘이 같은 네 겹을 갖지 않으면 `lint-imports` 계약을 슬라이스마다
+다르게 읽어야 한다.
 
 ## wire 스키마가 두 곳에 있는 이유
 
 ```mermaid
 flowchart LR
-    S1[heymoa-server] -->|요청| P["presentation/schemas/<br/>CreateAnalysisRequest"]
-    I["infrastructure/heymoa_server/schemas.py<br/>SucceededCallback · NoteContext"] -->|"callback · 조회"| S2[heymoa-server]
+    S1[heymoa-server] -->|요청| P["analysis/api/schemas.py<br/>CreateAnalysisRequest"]
+    I["analysis/adapters/callbacks.py<br/>chat/adapters/server_schemas.py"] -->|"callback · 조회"| S2[heymoa-server]
 ```
 
-우리가 **받는 요청**과 우리가 **거는 호출**이 갈린다. callback을 보내고 컨텍스트를 조회하는
-것은 infrastructure인데 infrastructure는 presentation을 import할 수 없다.
+우리가 **받는 요청**은 `api/`에, 우리가 **거는 호출**은 `adapters/`에 있다. 방향이 다르고
+레이어가 다르다. 나가는 것은 슬라이스별로 갈라져 있다 — 분석은 callback, 채팅은 컨텍스트 조회.
 
 둘 다 원본은 [`../docs/contracts/`](https://github.com/team-minswon/docs/tree/main/develop/MVP1/contracts)다.
 

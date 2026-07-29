@@ -12,7 +12,7 @@ import re
 import pytest
 from pydantic import ValidationError
 
-from heymoa_ai.infrastructure.config import EnvSettings, LlmSettings, Settings
+from heymoa_ai.platform.config.settings import EnvSettings, LlmSettings, Settings
 
 ENV_NAMES = {
     "APP_ENV",

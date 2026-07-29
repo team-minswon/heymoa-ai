@@ -8,13 +8,13 @@ from pathlib import Path
 import pytest
 from pydantic import ValidationError
 
-from heymoa_ai.infrastructure.config import ObservabilitySettings, Settings
-from heymoa_ai.infrastructure.logging_config import (
+from heymoa_ai.platform.config.settings import ObservabilitySettings, Settings
+from heymoa_ai.platform.observability.logging import (
     LOG_FORMAT,
     UVICORN_LOGGERS,
     _OtelIdsFilter,
 )
-from heymoa_ai.presentation.app import create_app
+from heymoa_ai.platform.web.app import create_app
 
 
 @pytest.fixture(autouse=True)

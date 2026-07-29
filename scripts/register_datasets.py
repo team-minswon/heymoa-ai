@@ -12,7 +12,7 @@ from collections.abc import Iterator
 from pathlib import Path
 from typing import Any
 
-from heymoa_ai.infrastructure.config import Settings
+from heymoa_ai.platform.config.settings import Settings
 
 DATA = Path(__file__).resolve().parent.parent / "tests" / "eval" / "data"
 DATASET_NAME = "analysis-golden"

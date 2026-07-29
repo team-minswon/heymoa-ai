@@ -11,7 +11,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-from heymoa_ai.domain.entities.analysis import Transcript, TranscriptSegment
+from heymoa_ai.analysis.domain.entities import Transcript, TranscriptSegment
 
 DATA = Path(__file__).parent / "data"
 SEGMENT_MS = 3000

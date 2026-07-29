@@ -12,21 +12,21 @@ from langchain_core.callbacks import BaseCallbackHandler
 from langchain_core.language_models.fake_chat_models import GenericFakeChatModel
 from langchain_core.messages import AIMessage, ToolMessage
 
-from heymoa_ai.domain.entities.chat import (
+from heymoa_ai.chat.adapters import events as chat_events
+from heymoa_ai.chat.adapters.context import NoteIndex, WholeNote
+from heymoa_ai.chat.adapters.graph import LangGraphChatAgent
+from heymoa_ai.chat.adapters.profiles import PROFILES, select_profile
+from heymoa_ai.chat.adapters.server.client import HttpContextClient
+from heymoa_ai.chat.adapters.tools.result import ToolResult, success
+from heymoa_ai.chat.domain.entities import (
     ChatTurn,
     TextDelta,
     TurnFailed,
     TurnFinished,
     TurnStarted,
 )
-from heymoa_ai.infrastructure.chat import events as chat_events
-from heymoa_ai.infrastructure.chat.context import NoteIndex, WholeNote
-from heymoa_ai.infrastructure.chat.graph import LangGraphChatAgent
-from heymoa_ai.infrastructure.chat.profiles import PROFILES, select_profile
-from heymoa_ai.infrastructure.chat.tools.result import ToolResult, success
-from heymoa_ai.infrastructure.graph_runtime import GraphRuntime
-from heymoa_ai.infrastructure.heymoa_server.context_client import HttpContextClient
-from heymoa_ai.infrastructure.prompts import ResolvedPrompt
+from heymoa_ai.platform.llm.graph_runtime import GraphRuntime
+from heymoa_ai.platform.llm.prompts import ResolvedPrompt
 
 NOTE_BODY: dict[str, Any] = {
     "success": True,

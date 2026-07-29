@@ -27,8 +27,8 @@ from fastapi import FastAPI
 from langchain_core.language_models import BaseChatModel
 
 from conftest import app_settings, compose_fake
-from heymoa_ai.presentation.api import agent_chats
-from heymoa_ai.presentation.app import create_app
+from heymoa_ai.chat.api import routes as agent_chats
+from heymoa_ai.platform.web.app import create_app
 
 CHAT_ID = "0K9GVJT2C4Q2A"
 NOTE_ID = "0NOTE00000001"

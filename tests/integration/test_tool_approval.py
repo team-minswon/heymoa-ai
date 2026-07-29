@@ -19,7 +19,7 @@ from langchain_core.messages import AIMessage, ToolCall
 from sqlalchemy import create_engine, text
 
 from conftest import ScriptedChatModel, _FakeEmbeddings, _Server, app_settings, compose_fake
-from heymoa_ai.presentation.app import create_app
+from heymoa_ai.platform.web.app import create_app
 
 CHAT_ID = "0K9APPROVAL01"
 WORKSPACE_ID = "0WS0000000001"
@@ -173,7 +173,7 @@ async def _run(app: Any, client_timeout: float, decision: str | None) -> list[di
             transport=ASGITransport(app=app), base_url="http://ai", timeout=client_timeout
         ) as client:
             for _ in range(400):
-                for approval_id in app.state.services.approvals.pending:
+                for approval_id in app.state.chat_services.approvals.pending:
                     response = await client.post(
                         f"/internal/v1/agent-chats/{CHAT_ID}/approvals/{approval_id}",
                         json={"decision": decision},
@@ -350,8 +350,8 @@ async def test_동시에_두_턴이_안_겹친다() -> None:
     승인이 오래 걸리는 동안 두 번째 메시지가 들어오면, 잠금이 없으면 같은 checkpoint를
     두 실행이 같이 씁니다.
     """
-    from heymoa_ai.application.use_cases.send_chat_message import SendChatMessage
-    from heymoa_ai.domain.entities.chat import ChatTurn, TurnFinished
+    from heymoa_ai.chat.application.send_chat_message import SendChatMessage
+    from heymoa_ai.chat.domain.entities import ChatTurn, TurnFinished
 
     order: list[str] = []
 
@@ -395,7 +395,7 @@ async def test_지난_턴의_승인_카드는_현재_대기를_못_푼다(approv
 
         async def watch() -> None:
             for _ in range(400):
-                if ids := app.state.services.approvals.pending:
+                if ids := app.state.chat_services.approvals.pending:
                     second_ids.extend(ids)
                     return
                 await asyncio.sleep(0.01)

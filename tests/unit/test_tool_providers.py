@@ -9,14 +9,14 @@ import importlib
 
 import pytest
 
-from heymoa_ai.infrastructure.chat.tools import providers
-from heymoa_ai.infrastructure.chat.tools.registry import (
+from heymoa_ai.chat.adapters.tools import providers
+from heymoa_ai.chat.adapters.tools.registry import (
     MODEL_NAME_PATTERN,
     TOOLS,
     WRITE_TOOLS,
     contract_name,
 )
-from heymoa_ai.infrastructure.chat.tools.spec import ToolSpec
+from heymoa_ai.chat.adapters.tools.spec import ToolSpec
 
 
 def test_provider_폴더가_비어있지_않다() -> None:

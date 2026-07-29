@@ -5,9 +5,9 @@ import json
 import httpx
 import pytest
 
-from heymoa_ai.domain.entities.analysis import AnalysisResult
-from heymoa_ai.infrastructure.heymoa_server.context_client import HEADER
-from heymoa_ai.infrastructure.heymoa_server.notifier import HttpNotifier
+from heymoa_ai.analysis.adapters.notifier import HttpNotifier
+from heymoa_ai.analysis.domain.entities import AnalysisResult
+from heymoa_ai.platform.web.internal_auth import HEADER
 
 URL = "http://server/internal/v1/callbacks/analyses/01JABCDEFGHIJ"
 ORIGIN = "http://server"

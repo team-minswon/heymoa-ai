@@ -4,10 +4,10 @@ from typing import Any
 
 from pydantic import SecretStr
 
-from heymoa_ai.infrastructure import prompts as prompts_module
-from heymoa_ai.infrastructure.config import ObservabilitySettings, Settings
-from heymoa_ai.infrastructure.prompts import LangfusePrompts, StaticPrompts
-from heymoa_ai.presentation.di import build_prompt_source
+from heymoa_ai.platform.config.settings import ObservabilitySettings, Settings
+from heymoa_ai.platform.llm import prompts as prompts_module
+from heymoa_ai.platform.llm.prompts import LangfusePrompts, StaticPrompts
+from heymoa_ai.platform.web.di import build_prompt_source
 
 
 def test_키가_없으면_코드_상수를_쓴다() -> None:
@@ -78,8 +78,8 @@ def test_fallback이_쓰이면_링크를_만들지_않는다(monkeypatch: Any) -
 
 
 def test_섹션과_프로필에_prompt_name이_다_있다() -> None:
-    from heymoa_ai.infrastructure.analysis.sections import SECTIONS
-    from heymoa_ai.infrastructure.chat.profiles import PROFILES
+    from heymoa_ai.analysis.adapters.sections import SECTIONS
+    from heymoa_ai.chat.adapters.profiles import PROFILES
 
     section_names = {s.prompt_name for s in SECTIONS}
     profile_names = {p.prompt_name for p in PROFILES.values()}

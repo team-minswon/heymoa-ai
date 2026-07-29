@@ -12,7 +12,7 @@ from typing import Any
 
 import pytest
 
-from heymoa_ai.infrastructure.metrics import TurnMetrics
+from heymoa_ai.platform.observability.metrics import TurnMetrics
 
 
 class _Client:

@@ -10,8 +10,8 @@
 import re
 from pathlib import Path
 
-from heymoa_ai.infrastructure.config import Settings
-from heymoa_ai.presentation.app import create_app
+from heymoa_ai.platform.config.settings import Settings
+from heymoa_ai.platform.web.app import create_app
 
 ROOT = Path(__file__).resolve().parents[2]
 DOC = ROOT / "docs" / "design" / "architecture.md"

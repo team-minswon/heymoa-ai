@@ -4,10 +4,10 @@ import logging
 
 import pytest
 
-from heymoa_ai.application.dto.analysis import AnalysisJob, JobSegment
-from heymoa_ai.application.use_cases.run_analysis import RunAnalysis
-from heymoa_ai.domain.entities.analysis import AnalysisResult, Transcript
-from heymoa_ai.domain.errors import AnalysisTimeoutError
+from heymoa_ai.analysis.application.dto import AnalysisJob, JobSegment
+from heymoa_ai.analysis.application.run_analysis import RunAnalysis
+from heymoa_ai.analysis.domain.entities import AnalysisResult, Transcript
+from heymoa_ai.analysis.domain.errors import AnalysisTimeoutError
 
 RESULT = AnalysisResult(
     overview="이번 회의는 배포 개선을 다뤘다.",

@@ -11,8 +11,8 @@ from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
 from conftest import app_settings, compose_fake
-from heymoa_ai.domain.entities.analysis import AnalysisResult
-from heymoa_ai.presentation.app import create_app
+from heymoa_ai.analysis.domain.entities import AnalysisResult
+from heymoa_ai.platform.web.app import create_app
 
 RESULT = AnalysisResult(
     overview="이번 회의는 배포 개선을 다뤘다.",

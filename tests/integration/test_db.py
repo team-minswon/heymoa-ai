@@ -7,8 +7,8 @@
 import pytest
 from sqlalchemy import Column, Integer, MetaData, Table, select, text
 
-from heymoa_ai.infrastructure.config import DatabaseSettings
-from heymoa_ai.infrastructure.db import Vector, create_engine, create_session_factory
+from heymoa_ai.platform.config.settings import DatabaseSettings
+from heymoa_ai.platform.db.engine import Vector, create_engine, create_session_factory
 
 
 @pytest.fixture

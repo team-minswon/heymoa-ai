@@ -10,13 +10,13 @@ from typing import Any
 import httpx
 from langchain.tools import ToolRuntime
 
-from heymoa_ai.domain.entities.chat import ChatTurn
-from heymoa_ai.infrastructure.chat.runtime import ChatContext
-from heymoa_ai.infrastructure.chat.tools.providers import github
-from heymoa_ai.infrastructure.chat.tools.result import ToolResult
-from heymoa_ai.infrastructure.chat.tools.types import ChatDeps
-from heymoa_ai.infrastructure.heymoa_server.context_client import HttpContextClient
-from heymoa_ai.infrastructure.store.embeddings import PgEmbeddingStore
+from heymoa_ai.chat.adapters.runtime import ChatContext
+from heymoa_ai.chat.adapters.server.client import HttpContextClient
+from heymoa_ai.chat.adapters.tools.providers import github
+from heymoa_ai.chat.adapters.tools.result import ToolResult
+from heymoa_ai.chat.adapters.tools.types import ChatDeps
+from heymoa_ai.chat.domain.entities import ChatTurn
+from heymoa_ai.platform.db.embeddings import PgEmbeddingStore
 
 TOKEN = "github-token"  # noqa: S105 — 테스트용 더미입니다
 

@@ -6,14 +6,14 @@
 
 import pytest
 
-from heymoa_ai.domain.entities.analysis import Transcript, TranscriptSegment
-from heymoa_ai.domain.rules.chat import profile_key
-from heymoa_ai.domain.rules.transcript import (
+from heymoa_ai.analysis.domain.entities import Transcript, TranscriptSegment
+from heymoa_ai.analysis.domain.rules import (
     BLANK_TEXT,
     NEGATIVE_OFFSET,
     REVERSED_SPAN,
     unusable_reason,
 )
+from heymoa_ai.chat.domain.rules import profile_key
 
 
 def test_쓸_수_있는_행은_사유가_없다() -> None:

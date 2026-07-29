@@ -14,7 +14,7 @@ from pathlib import Path
 import pytest
 from sqlalchemy import create_engine, text
 
-from heymoa_ai.infrastructure.config import EnvSettings
+from heymoa_ai.platform.config.settings import EnvSettings
 
 LAYERS = ("unit", "integration", "e2e", "eval")
 ROOT = Path(__file__).resolve().parents[1]

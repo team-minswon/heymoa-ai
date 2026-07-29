@@ -4,8 +4,8 @@
 여기서 지키는 건 셋입니다 — 크기가 넘지 않는가, 시각을 잃지 않는가, 내용을 잃지 않는가.
 """
 
-from heymoa_ai.domain.entities.analysis import TranscriptSegment
-from heymoa_ai.infrastructure.analysis.chunking import MAX_TOKENS, chunk_segments, count_tokens
+from heymoa_ai.analysis.adapters.chunking import MAX_TOKENS, chunk_segments, count_tokens
+from heymoa_ai.analysis.domain.entities import TranscriptSegment
 
 
 def _segment(text: str, start_ms: int) -> TranscriptSegment:

@@ -16,8 +16,8 @@ import pytest
 import yaml
 from fastapi import FastAPI
 
-from heymoa_ai.infrastructure.config import Settings
-from heymoa_ai.presentation.app import create_app
+from heymoa_ai.platform.config.settings import Settings
+from heymoa_ai.platform.web.app import create_app
 
 CONTRACT = "develop/MVP1/contracts/openapi3-ai.yml"
 """`../docs`가 계약을 `develop/MVP1/` 아래로 옮겼습니다 (APP-171 이후 두 번째 이동입니다).

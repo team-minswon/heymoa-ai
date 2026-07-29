@@ -11,11 +11,11 @@ from typing import Any
 
 import pytest
 
-from heymoa_ai.domain.entities.analysis import Transcript, TranscriptSegment
-from heymoa_ai.infrastructure.analysis.graph import LangGraphAnalyzer
-from heymoa_ai.infrastructure.graph_runtime import GraphRuntime
+from heymoa_ai.analysis.adapters.graph import LangGraphAnalyzer
+from heymoa_ai.analysis.domain.entities import Transcript, TranscriptSegment
+from heymoa_ai.platform.llm.graph_runtime import GraphRuntime
 
-METRIC_LOGGER = "heymoa_ai.infrastructure.metrics"
+METRIC_LOGGER = "heymoa_ai.platform.observability.metrics"
 
 
 def _metric_line(caplog: pytest.LogCaptureFixture) -> str:

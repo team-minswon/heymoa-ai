@@ -16,12 +16,12 @@ from typing import Any
 
 import pytest
 
-from heymoa_ai.domain.entities.analysis import TranscriptSegment
-from heymoa_ai.infrastructure.analysis.embedding import OpenAIEmbedder
-from heymoa_ai.infrastructure.config import DatabaseSettings, Settings
-from heymoa_ai.infrastructure.db import create_engine, create_session_factory
-from heymoa_ai.infrastructure.llm import build_embeddings
-from heymoa_ai.infrastructure.store.embeddings import PgEmbeddingStore, SearchHit
+from heymoa_ai.analysis.adapters.embedding import OpenAIEmbedder
+from heymoa_ai.analysis.domain.entities import TranscriptSegment
+from heymoa_ai.platform.config.settings import DatabaseSettings, Settings
+from heymoa_ai.platform.db.embeddings import PgEmbeddingStore, SearchHit
+from heymoa_ai.platform.db.engine import create_engine, create_session_factory
+from heymoa_ai.platform.llm.models import build_embeddings
 
 DATA: dict[str, Any] = json.loads(
     (Path(__file__).parent / "retrieval_data" / "mixed-workspace.json").read_text(encoding="utf-8")

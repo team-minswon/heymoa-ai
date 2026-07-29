@@ -11,10 +11,10 @@ import httpx
 import pytest
 from pydantic import SecretStr
 
-from heymoa_ai.domain.errors import ContextUnavailableError
-from heymoa_ai.infrastructure.config import ServerSettings
-from heymoa_ai.infrastructure.db import psycopg_url
-from heymoa_ai.infrastructure.heymoa_server.context_client import HttpContextClient
+from heymoa_ai.chat.adapters.server.client import HttpContextClient
+from heymoa_ai.chat.domain.errors import ContextUnavailableError
+from heymoa_ai.platform.config.settings import ServerSettings
+from heymoa_ai.platform.db.engine import psycopg_url
 
 NOTE_CONTEXT: dict[str, Any] = {
     "success": True,

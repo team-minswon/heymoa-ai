@@ -21,13 +21,13 @@ from langchain_core.messages import AIMessage, ToolCall
 from sqlalchemy import create_engine, text
 
 from conftest import ScriptedChatModel, _FakeEmbeddings, _Server, app_settings, compose_fake
-from heymoa_ai.domain.entities.analysis import TranscriptSegment
-from heymoa_ai.infrastructure.analysis.embedding import OpenAIEmbedder
-from heymoa_ai.infrastructure.config import DatabaseSettings
-from heymoa_ai.infrastructure.db import create_engine as create_async_engine
-from heymoa_ai.infrastructure.db import create_session_factory
-from heymoa_ai.infrastructure.store.embeddings import PgEmbeddingStore
-from heymoa_ai.presentation.app import create_app
+from heymoa_ai.analysis.adapters.embedding import OpenAIEmbedder
+from heymoa_ai.analysis.domain.entities import TranscriptSegment
+from heymoa_ai.platform.config.settings import DatabaseSettings
+from heymoa_ai.platform.db.embeddings import PgEmbeddingStore
+from heymoa_ai.platform.db.engine import create_engine as create_async_engine
+from heymoa_ai.platform.db.engine import create_session_factory
+from heymoa_ai.platform.web.app import create_app
 
 CHAT_ID = "0K9GVJT2C4Q2A"
 WORKSPACE_ID = "0WS0000000001"
@@ -249,7 +249,7 @@ async def test_긴_전사를_읽어도_프롬프트가_무한히_안_커진다(s
     """**도구 결과는 checkpoint에 영속화됩니다.** 도구 루프를 쓰는 이상 피할 수 없어서,
     대신 크기를 막습니다. 안 막으면 긴 회의 하나를 읽는 것만으로 그 chat의 모든 후속 턴
     프롬프트가 영원히 커집니다."""
-    from heymoa_ai.infrastructure.chat.tools.providers.notes import MAX_TRANSCRIPT_CHARS
+    from heymoa_ai.chat.adapters.tools.providers.notes import MAX_TRANSCRIPT_CHARS
 
     long_line = "아주 긴 발화입니다 " * 2000
     server = _Server()

@@ -10,10 +10,10 @@ from typing import Any
 
 from langchain_core.messages import AIMessage
 
-from heymoa_ai.domain.entities.analysis import Transcript, TranscriptSegment
-from heymoa_ai.infrastructure.analysis import graph as graph_module
-from heymoa_ai.infrastructure.analysis.graph import LangGraphAnalyzer
-from heymoa_ai.infrastructure.graph_runtime import GraphRuntime
+from heymoa_ai.analysis.adapters import graph as graph_module
+from heymoa_ai.analysis.adapters.graph import LangGraphAnalyzer
+from heymoa_ai.analysis.domain.entities import Transcript, TranscriptSegment
+from heymoa_ai.platform.llm.graph_runtime import GraphRuntime
 
 TRANSCRIPT = Transcript(
     segments=(TranscriptSegment(text="배포 스크립트를 고칩시다", start_ms=0, end_ms=1000),)
