@@ -87,3 +87,48 @@ def test_계약에_없는_응답을_내보내지_않는다(app: FastAPI) -> None
                 assert set(spec["responses"]) == set(contracted), (
                     f"{method.upper()} {path}: {json.dumps(sorted(spec['responses']))}"
                 )
+
+
+CONSTRAINTS = ("minItems", "maxItems", "minLength", "maxLength", "minimum", "maximum")
+"""**우리가 실제로 쓰는 제약만 봅니다.** 전부 훑으면 계약이 안 쓰는 키워드까지 요구하게 됩니다."""
+
+
+def _schemas(document: dict[str, Any]) -> dict[str, Any]:
+    schemas: dict[str, Any] = document["components"]["schemas"]
+    return schemas
+
+
+def _constraints(schema: dict[str, Any]) -> dict[str, dict[str, Any]]:
+    """`필드 → {제약: 값}`으로 폅니다. 제약이 없는 필드는 안 담습니다."""
+    return {
+        name: found
+        for name, spec in schema.get("properties", {}).items()
+        if (found := {key: spec[key] for key in CONSTRAINTS if key in spec})
+    }
+
+
+AHEAD_OF_CONTRACT = {"CreateAnalysisRequest", "AgentChatMessageRequest"}
+"""계약보다 엄격한 채로 **아직 남아 있는** 모델입니다.
+
+계약 쪽 PR(team-minswon/docs#5)이 병합되면 이 집합이 비어야 하고, 안 비우면 아래 테스트가
+빨개져서 알려줍니다. **영구 예외가 아니라 진행 중이라는 표시입니다** (APP-234).
+"""
+
+
+def test_필드_제약이_계약과_같다(app: FastAPI) -> None:
+    """**구현이 계약보다 엄격해도 계약 위반입니다.**
+
+    `segments`에 `min_length=1`이 걸려 있는데 계약에는 `minItems`가 없어서, 계약상 유효한
+    payload를 우리가 400으로 거절하고 있었습니다 (APP-234). 경로·operationId·응답만 보던
+    이 파일이 그것을 못 잡았습니다.
+
+    **이 검사를 붙이자 같은 종류가 넷 더 나왔습니다** — id 둘의 길이 제약과 메시지 최소 길이.
+    """
+    contracted, ours = _schemas(_contract()), _schemas(_ours(app))
+    mismatched = {
+        name
+        for name, schema in contracted.items()
+        if name in ours and _constraints(ours[name]) != _constraints(schema)
+    }
+
+    assert mismatched == AHEAD_OF_CONTRACT & set(contracted)
