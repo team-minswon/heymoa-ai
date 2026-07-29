@@ -40,7 +40,7 @@ def failed(chat_id: str, exc: BaseException) -> TurnFailed:
     """실패를 계약 코드로 옮깁니다.
 
     **예외 원문을 `message`에 넣지 않습니다.** 계약이 "UI 표시 가능한 사유"라고 정했는데
-    `the connection is closed` 같은 영문이 그대로 유저 화면에 뜹니다. 원문은 로그에만.
+    `the connection is closed` 같은 영문이 그대로 사용자 화면에 뜹니다. 원문은 로그에만.
     """
     if isinstance(exc, GraphRecursionError):
         logger.warning("도구 루프가 한계를 넘었습니다: chat_id=%s", chat_id)
@@ -151,7 +151,7 @@ _UUID_PATTERN = re.compile(_UUID)
 def _redact_ids(text: str) -> str:
     """SSE로 나가는 요약에서 UUID 형태의 내부 id를 지웁니다.
 
-    `linear_list_teams`·`linear_list_projects`는 모델이 다음 도구 호출(`team_id` 등)에
+    `linear_list_teams`·`linear_list_team_options`는 모델이 다음 도구 호출(`team_id` 등)에
     써야 해서 `ToolMessage.content`에는 id를 그대로 담습니다 — 여기서 건드리는 건 그 문자열이
     아니라 `_finished`가 SSE `summary`로 잘라내는 **복사본**입니다. spec의 성공 기준
     "UUID를 사용자에게 노출하지 않는다"를 요약 쪽에서만 지킵니다.

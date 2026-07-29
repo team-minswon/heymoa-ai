@@ -123,3 +123,17 @@ codex 리뷰 지적을 누적합니다. **append만 하고 규칙화하지 않�
 | 2026-07-28 | APP-268 | 60 | src/heymoa_ai/infrastructure/chat/tools/providers/github.py | P2 | 재귀 끊기 | 3~5회차 연속 "모양 틀린 응답을 성공으로 은폐" 종류. 패치 대신 설계로 — rows()가 경계에서 항목까지 검사하고 렌더 자리의 isinstance 필터를 없앰 |
 | 2026-07-28 | APP-269 | 61 | src/heymoa_ai/infrastructure/chat/graph.py | P2 | 무효 방어 | content만 자르고 artifact.text에 원문이 남아 checkpoint 상한이 실제로 동작 안 함 (수용) |
 | 2026-07-28 | APP-269 | 61 | src/heymoa_ai/infrastructure/chat/tools/registry.py | P2 | 논리 오류 | 한 행이 상한을 넘으면 결과가 통째로 사라짐. 줄바꿈 없는 전사가 해당 (수용 — 그때만 글자로 자름) |
+| 2026-07-29 | APP-253 | 64 | src/heymoa_ai/infrastructure/chat/tools/providers/linear.py | P1 | 데이터 손실 | labels(first: 20) 잘림을 안 알려서, 라벨 21개 이슈에 하나 추가하면 안 보인 라벨이 교체로 삭제됨 (수용 — 두 쿼리 다 pageInfo, 잘리면 라벨 변경 자체를 금지) |
+| 2026-07-29 | APP-253 | 64 | src/heymoa_ai/infrastructure/chat/tools/providers/linear.py | P2 | 무효 방어 | 네 섹션을 한 문자열로 렌더하는데 clamp가 뒤에서 잘라 상태·라벨이 통째로 사라짐 (수용 — 섹션별 예산) |
+| 2026-07-29 | APP-253 | 64 | src/heymoa_ai/infrastructure/chat/tools/providers/linear.py | P2 | 오류 은폐 | 식별자 조회가 모든 GraphQL 오류를 "이슈 없음"으로 둔갑 (수용 — not-found 마커만 매핑, 나머지는 원문) |
+| 2026-07-29 | APP-253 | 64 | src/heymoa_ai/infrastructure/chat/tools/providers/linear.py | P2 | 무효 방어 | assignee_id·due_date·project_id가 빈 문자열 기본값이라 "생략"과 "지움"이 한 값. 마감일 제거 요청이 "바꿀 내용 없음"으로 실패 (수용 — None/"" 로 분리, 여섯 필드 규약 통일) |
+| 2026-07-29 | APP-253 | 64 | src/heymoa_ai/infrastructure/chat/tools/providers/linear.py | P2 | 오류 은폐 | _nodes가 항목 타입을 안 봐서 모양 틀린 200이 TypeError로 턴 전체를 죽임 (수용 — APP-268이 만든 http.rows()에 위임. 같은 클래스 2번째 재발) |
+| 2026-07-29 | APP-253 | 64 | src/heymoa_ai/infrastructure/chat/approval_gate.py | P2 | 파생 결함 | 위 수정이 _changes를 낡게 만들어 "지움"이 승인 카드에 안 뜸 — 사람이 안 보이는 쓰기를 승인 (수용, 지적 밖이지만 같은 회차에서) |
+| 2026-07-29 | APP-253 | 64 | src/heymoa_ai/infrastructure/chat/tools/providers/linear.py | P2 | 재귀 끊기 | 팀 옵션 섹션 잘림이 2회차 연속 같은 자리. 반려 — 실측상 재현 없음(멤버 3·프로젝트 2·라벨 6), 근본은 네 목록을 한 문자열에 담는 설계 |
+| 2026-07-29 | APP-253 | 64 | src/heymoa_ai/infrastructure/chat/tools/providers/linear.py | P2 | 재귀 끊기 | 모양 틀린 200이 예외로 도구를 빠져나가 턴을 죽이는 클래스가 3회차 연속. 회차2의 rows() 위임이 안 덮은 두 자리를 회차3이 찾음. 패치 대신 설계 — _linear_tool()이 파일의 유일한 도구 선언 경로가 되어 요청+렌더를 통째로 감쌈. 새 도구·새 렌더 줄이 재발시킬 수 없음 |
+| 2026-07-29 | APP-253 | 64 | src/heymoa_ai/infrastructure/chat/tools/providers/github.py | P3 | 후속 | github.py는 rows()/as_dict()로 현재 안전하지만 linear.py 같은 구조적 가드가 없어 같은 클래스가 재발 가능 (범위 밖, 후속) |
+| 2026-07-29 | APP-253 | 64 | src/heymoa_ai/infrastructure/chat/tools/providers/linear.py | P2 | 무효 방어 | url이 문자열이 아니면 도구는 성공인데 SSE 변환에서 스트림이 끊김 (수용 — _write_success()로 모으고 링크만 버림, 쓰기는 이미 끝난 뒤라 실패로 안 뒤집음) |
+| 2026-07-29 | APP-253 | 64 | src/heymoa_ai/infrastructure/chat/approval_gate.py | P2 | 승인 카드 은폐 | 생성 카드가 제목만 보여 담당자·우선순위가 숨겨짐 (수용). 같은 성질 3회째 — 회차1 수정 카드, 회차2 지움 판정, 회차4 생성 카드 |
+| 2026-07-29 | APP-253 | 64 | src/heymoa_ai/infrastructure/chat/tools/providers/linear.py | P3 | 문체 규약 | 음차 용어(스택 트레이스·유저·센티넬) (수용 — 브랜치가 건드린 파일 전체) |
+| 2026-07-29 | APP-253 | 64 | src/heymoa_ai/infrastructure/chat/tools/providers/linear.py | P2 | 무효 방어 | url·identifier 키 누락이 KeyError→LookupError로 잡혀 이미 끝난 쓰기를 실패로 보고, 재시도가 이슈를 중복 (수용 — 없는 것과 모양 틀린 것을 같게) |
+| 2026-07-29 | APP-253 | 64 | src/heymoa_ai/infrastructure/chat/approval_gate.py | P2 | 재귀 끊기 | summarize가 4회차. 검증 전 JSON에 도구 필드 시맨틱을 복제해 카드와 실제 요청이 어긋나고 타입이 다르면 가드 밖에서 턴이 죽음. 패치 대신 설계 — 카드가 linear.py의 create_variables/update_variables를 읽어 단일 출처가 됨 |
