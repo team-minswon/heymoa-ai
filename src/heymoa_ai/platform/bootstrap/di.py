@@ -7,13 +7,16 @@
 import logging
 from collections.abc import AsyncGenerator, Callable
 from contextlib import AbstractAsyncContextManager, asynccontextmanager
+from dataclasses import dataclass
 from typing import Any
 
 import httpx
+from langchain_openai import OpenAIEmbeddings
 from langgraph.checkpoint.base import BaseCheckpointSaver
 from langgraph.checkpoint.postgres.aio import AsyncPostgresSaver
 from psycopg.rows import dict_row
 from psycopg_pool import AsyncConnectionPool
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from heymoa_ai.analysis.adapters.embedding import OpenAIEmbedder
 from heymoa_ai.analysis.adapters.graph import LangGraphAnalyzer
@@ -56,74 +59,63 @@ Compose = Callable[[Settings], AbstractAsyncContextManager[Services]]
 """조립 함수의 모양입니다. 열면 `Services`를 주고, 닫으면 자원을 정리합니다."""
 
 
+@dataclass(frozen=True, slots=True)
+class _Shared:
+    """두 슬라이스가 함께 쓰는 것입니다.
+
+    묶는 이유는 배선 함수의 인자 수입니다. 펴서 넘기면 함수마다 다섯을 늘어놓게 되고,
+    하나를 더할 때 서명 셋을 고치게 됩니다.
+
+    **`GraphRuntime`은 여기 없습니다.** 추론 강도가 슬라이스마다 다르고(APP-236),
+    공유하는 것은 그 재료(프롬프트 출처·trace 콜백)까지입니다.
+    """
+
+    settings: Settings
+    prompts: PromptSource
+    callback_factory: Callable[[], list[Any]]
+    embeddings: OpenAIEmbeddings
+    store: PgEmbeddingStore
+
+    @classmethod
+    def of(cls, settings: Settings, session_factory: async_sessionmaker[AsyncSession]) -> "_Shared":
+        return cls(
+            settings=settings,
+            prompts=build_prompt_source(settings),
+            callback_factory=build_tracing_callback_factory(settings.observability),
+            embeddings=build_embeddings(settings.llm),
+            store=PgEmbeddingStore(session_factory),
+        )
+
+
 @asynccontextmanager
 async def compose(settings: Settings) -> AsyncGenerator[Services, None]:
     """자원을 만들고 배선한 뒤 `Services`를 냅니다. 닫을 때 만든 역순으로 정리합니다.
+
+    **여기가 갖는 것은 자원의 수명뿐입니다.** 무엇을 무엇에 물리는지는 슬라이스별
+    배선 함수가 갖습니다 — 그래야 연동 하나를 더할 때 이 함수를 안 봐도 됩니다.
 
     **기동이 DB에 안 묶입니다.** 엔진도 checkpoint 풀도 여기서 커넥션을 열지 않습니다.
     DB 순간 장애에 헬스체크와 분석 접수까지 같이 죽으면 안 됩니다.
     """
     engine = create_engine(settings.database)
     session_factory = create_session_factory(engine)
-    callback_factory = build_tracing_callback_factory(settings.observability)
-    prompts = build_prompt_source(settings)
-
+    shared = _Shared.of(settings, session_factory)
     client = build_http_client(settings.server)
     server_client = build_server_client(settings.server)
 
-    embeddings = build_embeddings(settings.llm)
-    store = PgEmbeddingStore(session_factory)
-    # **추론 강도만 갈라 둡니다** (APP-236). 분석은 배치라 품질이 우선이고,
-    # 채팅은 사람이 화면 앞에서 기다립니다.
-    analysis_runtime = GraphRuntime(
-        model=build_chat_model(settings.llm, settings.llm.reasoning_effort),
-        prompts=prompts,
-        callback_factory=callback_factory,
-    )
-    analyzer = LangGraphAnalyzer(analysis_runtime, OpenAIEmbedder(embeddings, store))
-    queue = build_analysis_queue(
-        settings.server,
-        settings.runtime.analysis_workers,
-        analyzer,
-        client,
-        PgResultStore(session_factory),
-    )
+    queue = _analysis_queue(shared, session_factory, client)
     await queue.start()
 
     pool = build_checkpoint_pool(settings.database)
     # `wait=False`라 여기서 커넥션을 안 엽니다. 엔진과 같은 이유입니다.
     await pool.open(wait=False)
     saver = AsyncPostgresSaver(pool)
-    approvals = InProcessApprovalRegistry(settings.runtime.approval_timeout_seconds)
-    chat_runtime = GraphRuntime(
-        model=build_chat_model(settings.llm, settings.llm.chat_effort),
-        prompts=prompts,
-        callback_factory=callback_factory,
-    )
-    send_chat_message = build_send_chat_message(
-        settings.server,
-        chat_runtime,
-        server_client,
-        saver,
-        # 요청 스코프인 `ChatContext`와 달리 앱 수명 동안 삽니다.
-        ChatDeps(
-            context_client=HttpContextClient(server_client, token=settings.server.token),
-            embeddings=embeddings,
-            store=store,
-        ),
-        approvals,
-    )
-    # ponytail: 기동 시 DB가 죽어 있으면 테이블을 못 만들고, 살아난 뒤에도 다시 안 만듭니다.
-    # 그때는 재기동이 필요합니다 — 배포 스텝으로 옮기면 같이 해결됩니다.
-    try:
-        await saver.setup()
-    except Exception:
-        logger.exception("checkpoint 테이블을 만들지 못했습니다. 채팅이 안 됩니다")
+    await _prepare_checkpoints(saver)
 
     try:
         yield Services(
             analysis=AnalysisServices(server=settings.server, queue=queue),
-            chat=ChatServices(approvals=approvals, send_chat_message=send_chat_message),
+            chat=_chat_services(shared, saver, server_client),
         )
     finally:
         # 쓰는 쪽을 먼저 닫습니다.
@@ -133,6 +125,66 @@ async def compose(settings: Settings) -> AsyncGenerator[Services, None]:
         await client.aclose()
         await engine.dispose()
         flush_tracing()  # 컨테이너가 내려갈 때 안 보낸 trace가 남습니다.
+
+
+def _analysis_queue(
+    shared: _Shared, session_factory: async_sessionmaker[AsyncSession], client: httpx.AsyncClient
+) -> InProcessQueue:
+    """분석은 배치라 품질이 우선입니다. **추론 강도가 채팅과 다른 것이 여기입니다** (APP-236)."""
+    settings = shared.settings
+    runtime = GraphRuntime(
+        model=build_chat_model(settings.llm, settings.llm.reasoning_effort),
+        prompts=shared.prompts,
+        callback_factory=shared.callback_factory,
+    )
+    analyzer = LangGraphAnalyzer(runtime, OpenAIEmbedder(shared.embeddings, shared.store))
+    return build_analysis_queue(
+        settings.server,
+        settings.runtime.analysis_workers,
+        analyzer,
+        client,
+        PgResultStore(session_factory),
+    )
+
+
+def _chat_services(
+    shared: _Shared, saver: BaseCheckpointSaver[Any], server_client: httpx.AsyncClient
+) -> ChatServices:
+    """채팅은 사람이 화면 앞에서 기다립니다. 그래서 추론 강도를 분석보다 낮게 씁니다."""
+    settings = shared.settings
+    approvals = InProcessApprovalRegistry(settings.runtime.approval_timeout_seconds)
+    runtime = GraphRuntime(
+        model=build_chat_model(settings.llm, settings.llm.chat_effort),
+        prompts=shared.prompts,
+        callback_factory=shared.callback_factory,
+    )
+    send_chat_message = build_send_chat_message(
+        settings.server,
+        runtime,
+        server_client,
+        saver,
+        # 요청 스코프인 `ChatContext`와 달리 앱 수명 동안 삽니다.
+        ChatDeps(
+            context_client=HttpContextClient(server_client, token=settings.server.token),
+            embeddings=shared.embeddings,
+            store=shared.store,
+        ),
+        approvals,
+    )
+    return ChatServices(approvals=approvals, send_chat_message=send_chat_message)
+
+
+async def _prepare_checkpoints(saver: AsyncPostgresSaver) -> None:
+    """테이블이 없으면 만듭니다. **실패해도 기동은 계속합니다** — 분석과 헬스체크는
+    checkpoint 없이도 돌아야 합니다.
+
+    ponytail: 기동 시 DB가 죽어 있으면 살아난 뒤에도 다시 안 만듭니다. 그때는 재기동이
+    필요합니다 — 배포 스텝으로 옮기면 같이 해결됩니다.
+    """
+    try:
+        await saver.setup()
+    except Exception:
+        logger.exception("checkpoint 테이블을 만들지 못했습니다. 채팅이 안 됩니다")
 
 
 def build_prompt_source(settings: Settings) -> PromptSource:
