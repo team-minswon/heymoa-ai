@@ -99,8 +99,14 @@ class CreateAnalysisRequest(Wire):
     language: str | None = Field(default=None, description="전사 언어 코드 (예: ko, en)")
     participants: list[str] = Field(default_factory=list, description="참석자 표시 이름 목록")
     segments: list[TranscriptSegmentIn] = Field(
-        min_length=1, description="전사 세그먼트 전체 (시간순). 비어 있으면 분석할 게 없습니다"
+        min_length=1,
+        description="전사 세그먼트 전체 (시간순). 비어 있으면 분석할 게 없습니다",
     )
+    """**계약이 `minItems: 1`로 정했습니다** (APP-234). 우리가 임의로 엄격한 것이 아닙니다.
+
+    빈 전사는 분석할 것이 없고 server가 이미 사전 차단합니다 (APP-196). 이 값을 풀려면
+    계약을 먼저 고쳐야 하고, 안 그러면 `test_필드_제약이_계약과_같다`가 빨개집니다.
+    """
 
     @field_validator("callbackUrl")
     @classmethod
