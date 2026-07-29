@@ -116,6 +116,16 @@ jobs:
         run: uv run mypy
       - name: Layer dependencies
         run: uv run lint-imports --cache-dir .cache/import-linter
+      # 게이트가 꺼져 있다는 사실이 실행 요약에 보여야 합니다. 조용히 skip되면 검사가
+      # 도는 줄 알게 됩니다 — 이 워크플로를 만든 이유가 정확히 그것입니다 (APP-277).
+      - name: Warn when contracts are missing
+        if: steps.contracts.outcome != 'success'
+        run: |
+          echo "> [!WARNING]" >> "$GITHUB_STEP_SUMMARY"
+          echo "> **계약 대조가 이번 실행에서 돌지 않았습니다.**" >> "$GITHUB_STEP_SUMMARY"
+          echo "> \`DOCS_TOKEN\` 시크릿이 없어 계약을 못 받았습니다." >> "$GITHUB_STEP_SUMMARY"
+          echo "> wire 모델이 계약과 어긋나도 이 CI는 잡지 못합니다 (APP-277)." >> "$GITHUB_STEP_SUMMARY"
+
       - name: Tests
         # 계약을 받았으면 skip을 실패로 바꿉니다. 받아두고도 조용히 건너뛰면
         # 검사가 도는 줄 알면서 안 도는 상태가 됩니다.
