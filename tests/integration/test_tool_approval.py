@@ -19,7 +19,7 @@ from langchain_core.messages import AIMessage, ToolCall
 from sqlalchemy import create_engine, text
 
 from conftest import ScriptedChatModel, _FakeEmbeddings, _Server, app_settings, compose_fake
-from heymoa_ai.platform.web.app import create_app
+from heymoa_ai.platform.bootstrap.app import create_app
 
 CHAT_ID = "0K9APPROVAL01"
 WORKSPACE_ID = "0WS0000000001"

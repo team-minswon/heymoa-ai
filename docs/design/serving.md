@@ -80,7 +80,7 @@ LLM 호출 앞에서 서버의 요청 처리 오버헤드는 반올림하면 사
 User=ubuntu
 WorkingDirectory=/home/ubuntu/heymoa-agent
 ExecStart=/home/ubuntu/heymoa-agent/.venv/bin/uvicorn \
-    heymoa_ai.presentation.app:app --host 0.0.0.0 --port 8000
+    heymoa_ai.platform.bootstrap.app:app --host 0.0.0.0 --port 8000
 Restart=always
 RestartSec=5
 

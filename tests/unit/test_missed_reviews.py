@@ -14,9 +14,9 @@ from heymoa_ai.chat.adapters.events import _finished, mark_failure
 from heymoa_ai.chat.adapters.server.client import HttpContextClient
 from heymoa_ai.chat.adapters.tools.result import ToolResult, failure, success
 from heymoa_ai.chat.domain.errors import ContextUnavailableError
+from heymoa_ai.platform.bootstrap.app import create_app
 from heymoa_ai.platform.config.settings import LlmSettings, Settings
 from heymoa_ai.platform.llm.models import build_embeddings
-from heymoa_ai.platform.web.app import create_app
 
 
 # ── PR#4: 검증 예외 원문이 로그로 새지 않는다 ──────────────────────────

@@ -23,11 +23,11 @@ from sqlalchemy import create_engine, text
 from conftest import ScriptedChatModel, _FakeEmbeddings, _Server, app_settings, compose_fake
 from heymoa_ai.analysis.adapters.embedding import OpenAIEmbedder
 from heymoa_ai.analysis.domain.entities import TranscriptSegment
+from heymoa_ai.platform.bootstrap.app import create_app
 from heymoa_ai.platform.config.settings import DatabaseSettings
 from heymoa_ai.platform.db.embeddings import PgEmbeddingStore
 from heymoa_ai.platform.db.engine import create_engine as create_async_engine
 from heymoa_ai.platform.db.engine import create_session_factory
-from heymoa_ai.platform.web.app import create_app
 
 CHAT_ID = "0K9GVJT2C4Q2A"
 WORKSPACE_ID = "0WS0000000001"

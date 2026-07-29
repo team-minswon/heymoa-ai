@@ -171,7 +171,7 @@ async def test_앱이_임베더를_그래프에_실제로_문다(embeddings_db: 
     from langchain_core.language_models.fake_chat_models import GenericFakeChatModel
     from langchain_core.messages import AIMessage
 
-    from heymoa_ai.platform.web.app import create_app
+    from heymoa_ai.platform.bootstrap.app import create_app
 
     callbacks: list[dict[str, object]] = []
 

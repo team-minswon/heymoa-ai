@@ -27,7 +27,7 @@ docker compose up --build      # http://localhost:8000
 ```bash
 docker compose up -d postgres
 uv run alembic upgrade head                                    # 스키마
-uv run uvicorn heymoa_ai.presentation.app:app --reload         # http://localhost:8000
+uv run uvicorn heymoa_ai.platform.bootstrap.app:app --reload         # http://localhost:8000
 ```
 
 문서는 <http://localhost:8000/docs>, liveness는 `curl localhost:8000/health`.
@@ -60,8 +60,8 @@ curl -X POST localhost:8000/internal/v1/analyses \
 로그는 서비스 흐름을 본다 — 접수·완료·실패. `analysis_id`로 이어진다.
 
 ```
-2026-07-22 21:40:11 INFO    heymoa_ai.presentation.api.analyses  분석을 접수했습니다: analysis_id=01JABC ...
-2026-07-22 21:40:38 INFO    heymoa_ai.application.use_cases.run_analysis  분석을 마쳤습니다: analysis_id=01JABC elapsed=12.3s ...
+2026-07-22 21:40:11 INFO    heymoa_ai.analysis.api.routes  분석을 접수했습니다: analysis_id=01JABC ...
+2026-07-22 21:40:38 INFO    heymoa_ai.analysis.application.run_analysis  분석을 마쳤습니다: analysis_id=01JABC elapsed=12.3s ...
 ```
 
 접수와 완료의 시각 차이에서 `elapsed`를 빼면 큐에서 기다린 시간이다.

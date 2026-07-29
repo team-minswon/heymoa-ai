@@ -78,13 +78,13 @@ def main() -> None:
     from tests.eval.cases import build_transcript
 
     from heymoa_ai.analysis.adapters.graph import LangGraphAnalyzer
+    from heymoa_ai.platform.bootstrap.di import build_prompt_source
     from heymoa_ai.platform.llm.graph_runtime import GraphRuntime
     from heymoa_ai.platform.llm.models import build_chat_model
     from heymoa_ai.platform.observability.tracing import (
         build_tracing_callback_factory,
         flush_tracing,
     )
-    from heymoa_ai.platform.web.di import build_prompt_source
 
     # build_tracing_callback_factory가 전역 Langfuse 클라이언트를 초기화합니다.
     analyzer = LangGraphAnalyzer(

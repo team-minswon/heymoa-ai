@@ -10,11 +10,11 @@ import pytest
 
 from heymoa_ai.analysis.adapters.graph import LangGraphAnalyzer
 from heymoa_ai.analysis.domain.entities import AnalysisResult, Transcript
+from heymoa_ai.platform.bootstrap.di import build_prompt_source
 from heymoa_ai.platform.config.settings import Settings
 from heymoa_ai.platform.llm.graph_runtime import GraphRuntime
 from heymoa_ai.platform.llm.models import build_chat_model
 from heymoa_ai.platform.observability.tracing import build_tracing_callback_factory, flush_tracing
-from heymoa_ai.platform.web.di import build_prompt_source
 
 from .cases import CASES
 

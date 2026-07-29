@@ -29,6 +29,15 @@ from heymoa_ai.chat.adapters.approval import InProcessApprovalRegistry
 from heymoa_ai.chat.adapters.server.client import HttpContextClient
 from heymoa_ai.chat.adapters.tools.types import ChatDeps
 from heymoa_ai.chat.api.deps import ChatServices
+from heymoa_ai.platform.bootstrap.di import (
+    Compose,
+    build_analysis_queue,
+    build_checkpoint_pool,
+    build_http_client,
+    build_send_chat_message,
+    build_server_client,
+)
+from heymoa_ai.platform.bootstrap.services import Services
 from heymoa_ai.platform.config.settings import (
     DatabaseSettings,
     LlmSettings,
@@ -41,15 +50,6 @@ from heymoa_ai.platform.db.engine import create_engine as create_async_engine
 from heymoa_ai.platform.db.engine import create_session_factory
 from heymoa_ai.platform.llm.graph_runtime import GraphRuntime
 from heymoa_ai.platform.llm.models import build_chat_model, build_embeddings
-from heymoa_ai.platform.web.di import (
-    Compose,
-    build_analysis_queue,
-    build_checkpoint_pool,
-    build_http_client,
-    build_send_chat_message,
-    build_server_client,
-)
-from heymoa_ai.platform.web.services import Services
 
 OUR_NOTE = "0NOTE00000001"
 OUR_TEXT = "결제 모듈 리팩터링을 다음 스프린트에 넣기로 했습니다"

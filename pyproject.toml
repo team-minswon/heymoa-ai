@@ -160,6 +160,8 @@ layers = [
 
 [[tool.importlinter.contracts]]
 # platform은 공용이라 슬라이스를 몰라야 한다. 알면 그건 공용이 아니다.
+# `bootstrap`만 빠진다 — 조립 루트는 둘을 다 알아야 조립할 수 있다. 그것만 예외로 두는
+# 이유는, `web` 전체를 빼면 공용 web 모듈이 슬라이스를 import해도 계약이 안 잡기 때문이다.
 name = "platform은 슬라이스를 모른다"
 type = "forbidden"
 source_modules = [
@@ -167,6 +169,7 @@ source_modules = [
     "heymoa_ai.platform.db",
     "heymoa_ai.platform.llm",
     "heymoa_ai.platform.observability",
+    "heymoa_ai.platform.web",
 ]
 forbidden_modules = ["heymoa_ai.analysis", "heymoa_ai.chat"]
 

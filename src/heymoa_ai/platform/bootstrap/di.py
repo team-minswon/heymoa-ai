@@ -30,6 +30,7 @@ from heymoa_ai.chat.adapters.tools.types import ChatDeps
 from heymoa_ai.chat.api.deps import ChatServices
 from heymoa_ai.chat.application.send_chat_message import SendChatMessage
 from heymoa_ai.chat.domain.ports import ApprovalRegistry
+from heymoa_ai.platform.bootstrap.services import Services
 from heymoa_ai.platform.config.settings import DatabaseSettings, ServerSettings, Settings
 from heymoa_ai.platform.db.embeddings import PgEmbeddingStore
 from heymoa_ai.platform.db.engine import create_engine, create_session_factory, psycopg_url
@@ -37,7 +38,6 @@ from heymoa_ai.platform.llm.graph_runtime import GraphRuntime, ToolCallingModel
 from heymoa_ai.platform.llm.models import build_chat_model, build_embeddings
 from heymoa_ai.platform.llm.prompts import LangfusePrompts, PromptSource, StaticPrompts
 from heymoa_ai.platform.observability.tracing import build_tracing_callback_factory, flush_tracing
-from heymoa_ai.platform.web.services import Services
 
 __all__ = [
     "Compose",

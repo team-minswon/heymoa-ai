@@ -16,6 +16,15 @@ from heymoa_ai.analysis.domain.entities import AnalysisResult, Transcript, Trans
 from heymoa_ai.analysis.domain.ports import TranscriptAnalyzer
 from heymoa_ai.chat.adapters.approval import InProcessApprovalRegistry
 from heymoa_ai.chat.api.deps import ChatServices
+from heymoa_ai.platform.bootstrap.app import create_app
+from heymoa_ai.platform.bootstrap.di import (
+    Compose,
+    build_analysis_queue,
+    build_http_client,
+    build_send_chat_message,
+    build_server_client,
+)
+from heymoa_ai.platform.bootstrap.services import Services
 from heymoa_ai.platform.config.settings import (
     DatabaseSettings,
     LlmSettings,
@@ -24,15 +33,6 @@ from heymoa_ai.platform.config.settings import (
 )
 from heymoa_ai.platform.db.engine import create_engine, create_session_factory
 from heymoa_ai.platform.llm.graph_runtime import GraphRuntime
-from heymoa_ai.platform.web.app import create_app
-from heymoa_ai.platform.web.di import (
-    Compose,
-    build_analysis_queue,
-    build_http_client,
-    build_send_chat_message,
-    build_server_client,
-)
-from heymoa_ai.platform.web.services import Services
 
 RESULT = AnalysisResult(
     overview="이번 회의는 배포 개선을 다뤘다.",

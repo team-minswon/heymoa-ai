@@ -17,10 +17,10 @@ from heymoa_ai.analysis.api import deps as analysis_deps
 from heymoa_ai.analysis.api import routes as analyses
 from heymoa_ai.chat.api import deps as chat_deps
 from heymoa_ai.chat.api import routes as agent_chats
+from heymoa_ai.platform.bootstrap.di import Compose, compose
 from heymoa_ai.platform.config.settings import Settings
 from heymoa_ai.platform.observability import logging as logging_config
 from heymoa_ai.platform.web import health
-from heymoa_ai.platform.web.di import Compose, compose
 from heymoa_ai.platform.web.errors.handlers import hide_default_422, validation_error_handler
 
 

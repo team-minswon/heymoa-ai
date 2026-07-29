@@ -4,10 +4,10 @@ from typing import Any
 
 from pydantic import SecretStr
 
+from heymoa_ai.platform.bootstrap.di import build_prompt_source
 from heymoa_ai.platform.config.settings import ObservabilitySettings, Settings
 from heymoa_ai.platform.llm import prompts as prompts_module
 from heymoa_ai.platform.llm.prompts import LangfusePrompts, StaticPrompts
-from heymoa_ai.platform.web.di import build_prompt_source
 
 
 def test_키가_없으면_코드_상수를_쓴다() -> None:
