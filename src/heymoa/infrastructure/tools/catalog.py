@@ -6,7 +6,9 @@
 
 from collections.abc import Collection, Iterable
 from dataclasses import dataclass
+from typing import Any
 
+import httpx
 from langchain_core.tools import BaseTool
 
 from heymoa.application.interfaces.transcript_search import TranscriptSearch
@@ -15,6 +17,8 @@ from heymoa.infrastructure.tools.spec import ToolSpec
 __all__ = ["ToolCatalog", "ToolDeps"]
 
 TRUNCATED = "\n\n(결과가 길어 앞부분만 실었습니다)"
+
+EXTERNAL_TIMEOUT_SECONDS = 15.0
 
 
 @dataclass(frozen=True, slots=True)
@@ -25,6 +29,12 @@ class ToolDeps:
     """
 
     search: TranscriptSearch
+    external_transport: Any = None
+    """외부 provider 호출을 갈아끼우는 자리입니다. 테스트가 씁니다."""
+
+    def external_client(self) -> httpx.AsyncClient:
+        """provider마다 인증이 달라서 클라이언트를 공유하지 않습니다."""
+        return httpx.AsyncClient(timeout=EXTERNAL_TIMEOUT_SECONDS, transport=self.external_transport)
 
 
 class ToolCatalog:
