@@ -1,8 +1,8 @@
-"""무엇을 분석할지 정하는 데이터입니다. 원본은 `config/sections.yml`입니다."""
+"""무엇을 분석할지 정하는 데이터입니다."""
 
 from typing import Self
 
-from pydantic import BaseModel, ConfigDict, model_validator
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 __all__ = ["AnalysisPolicy", "SectionPolicy"]
 
@@ -10,16 +10,16 @@ __all__ = ["AnalysisPolicy", "SectionPolicy"]
 class SectionPolicy(BaseModel):
     model_config = ConfigDict(frozen=True)
 
-    key: str
-    prompt: str
-    instruction: str
+    key: str = Field(min_length=1)
+    prompt: str = Field(min_length=1)
+    instruction: str = Field(min_length=1)
     depends_on: tuple[str, ...] = ()
 
 
 class AnalysisPolicy(BaseModel):
     model_config = ConfigDict(frozen=True)
 
-    sections: tuple[SectionPolicy, ...]
+    sections: tuple[SectionPolicy, ...] = Field(min_length=1)
 
     @model_validator(mode="after")
     def _dependencies_resolve(self) -> Self:
