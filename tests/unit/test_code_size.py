@@ -20,14 +20,18 @@ SRC = Path(__file__).resolve().parents[2] / "src"
 FUNCTION_LIMIT = 30
 FILE_LIMIT = 250
 
+LINEAR = "heymoa_ai/chat/adapters/tools/providers/linear.py"
+
 ALLOWED_FUNCTIONS: dict[str, str] = {
-    "linear.py::build_create_issue": "길이의 대부분이 도구 선언 서명과 인자 딕셔너리입니다",
-    "linear.py::build_update_issue": "같은 이유입니다. 쪼개면 인자와 그 판정이 갈라집니다",
+    f"{LINEAR}::build_create_issue": "길이의 대부분이 도구 선언 서명과 인자 딕셔너리입니다",
+    f"{LINEAR}::build_update_issue": "같은 이유입니다. 쪼개면 인자와 그 판정이 갈라집니다",
 }
 
 ALLOWED_FILES: dict[str, str] = {
-    "linear.py": "70줄이 GraphQL 문서이고, 쿼리와 렌더 함수는 항상 같이 바뀝니다 (파일 상단 참고)",
+    LINEAR: "70줄이 GraphQL 문서이고, 쿼리와 렌더 함수는 항상 같이 바뀝니다 (파일 상단 참고)",
 }
+"""**키는 `src` 기준 상대 경로입니다.** 파일명만으로 걸면 다른 폴더의 같은 이름까지
+면제됩니다 — `providers/` 아래 이름은 연동 이름이라 다른 곳에서 겹치기 쉽습니다."""
 
 
 def _code_lines(
@@ -76,22 +80,24 @@ IDS = [str(p.relative_to(SRC)) for p in MODULES]
 
 @pytest.mark.parametrize("path", MODULES, ids=IDS)
 def test_함수가_쪼개는_선을_넘지_않는다(path: Path) -> None:
+    module = str(path.relative_to(SRC))
     _, functions = _measure(path)
     over = [
         f"{name} ({size}줄)"
         for name, size in functions
-        if size > FUNCTION_LIMIT and f"{path.name}::{name}" not in ALLOWED_FUNCTIONS
+        if size > FUNCTION_LIMIT and f"{module}::{name}" not in ALLOWED_FUNCTIONS
     ]
     assert not over, (
-        f"{path.name}의 함수가 {FUNCTION_LIMIT}줄을 넘었습니다: {', '.join(over)}\n"
+        f"{module}의 함수가 {FUNCTION_LIMIT}줄을 넘었습니다: {', '.join(over)}\n"
         "쪼개거나, 왜 안 쪼갰는지를 이 파일의 ALLOWED_FUNCTIONS에 한 줄로 적어 주세요."
     )
 
 
 @pytest.mark.parametrize("path", MODULES, ids=IDS)
 def test_파일이_쪼개는_선을_넘지_않는다(path: Path) -> None:
+    module = str(path.relative_to(SRC))
     size, _ = _measure(path)
-    assert size <= FILE_LIMIT or path.name in ALLOWED_FILES, (
-        f"{path.name}이 {size}줄로 {FILE_LIMIT}줄을 넘었습니다.\n"
+    assert size <= FILE_LIMIT or module in ALLOWED_FILES, (
+        f"{module}이 {size}줄로 {FILE_LIMIT}줄을 넘었습니다.\n"
         "쪼개거나, 왜 안 쪼갰는지를 이 파일의 ALLOWED_FILES에 한 줄로 적어 주세요."
     )
