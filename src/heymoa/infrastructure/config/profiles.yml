@@ -46,7 +46,7 @@ profiles:
     when: { scope: note, kind: shared }
     context: whole_note
     orchestrator: { model: gpt-5, effort: low, prompt: chat/meeting }
-    tools: [notes.search, transcripts.search]
+    tools: [notes.read, transcripts.search]
     providers: [linear, github]
 
   # 노트 하나에 대한 질의라 검색이 없습니다. 근거가 눈앞에 다 있습니다.
@@ -61,5 +61,5 @@ profiles:
     when: {}
     context: note_index
     orchestrator: { model: gpt-5, effort: low, prompt: chat/workspace }
-    tools: [notes.search, transcripts.search]
+    tools: [notes.read, transcripts.search]
     providers: [linear, github]
