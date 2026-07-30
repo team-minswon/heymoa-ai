@@ -144,8 +144,11 @@ class ObservabilitySettings(EnvSettings):
     @field_validator("log_level")
     @classmethod
     def _known_level(cls, value: str) -> str:
-        """오타를 기동 때 잡습니다. 안 잡으면 로그가 통째로 안 나가고 아무도 모릅니다."""
-        upper = value.upper()
+        """오타를 기동 때 잡습니다. 안 잡으면 로그가 통째로 안 나가고 아무도 모릅니다.
+
+        공백은 털어냅니다. `.env`와 compose에 딸려 오는 것을 오타로 셀 이유가 없습니다.
+        """
+        upper = value.strip().upper()
         if upper not in LOG_LEVELS:
             raise ValueError(
                 f"모르는 로그 수준입니다: {value}. {sorted(LOG_LEVELS)} 중 하나여야 합니다"

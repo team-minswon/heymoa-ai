@@ -121,11 +121,6 @@ def test_영역이_각자_환경변수를_읽는다(
     assert ServerSettings().base_url == "http://server:9090"
 
 
-def test_로그_레벨을_소문자로_줘도_받는다() -> None:
-    """`setLevel`이 `Unknown level`로 터지면 로그 수준을 바꾸려다 기동이 죽습니다."""
-    assert ObservabilitySettings(LOG_LEVEL="debug").log_level == "DEBUG"
-
-
 def test_로그_레벨이_아니면_거절한다() -> None:
     with pytest.raises(ValidationError):
         ObservabilitySettings(LOG_LEVEL="verbose")
@@ -156,4 +151,27 @@ def test_모델_이름은_설정이_아니다() -> None:
     """
     assert not {"LLM_MODEL", "LLM_PROVIDER", "LLM_REASONING_EFFORT"} & set(
         field.alias or name for name, field in LlmSettings.model_fields.items()
+    )
+
+
+@pytest.mark.parametrize("given", ["debug", " Debug ", "DEBUG"])
+def test_로그_레벨의_공백과_대소문자를_털어낸다(given: str) -> None:
+    """`.env`와 compose에 공백이 딸려 옵니다. 그것을 오타로 셀 이유가 없습니다.
+
+    `setLevel`이 `Unknown level`로 터지면 로그 수준을 바꾸려다 기동이 죽습니다.
+    """
+    assert ObservabilitySettings(LOG_LEVEL=given).log_level == "DEBUG"
+
+
+def test_내부_토큰은_찍어도_안_샌다() -> None:
+    """`SecretStr`이 아니면 설정을 로그에 한 번 찍는 것으로 끝납니다."""
+    settings = ServerSettings(INTERNAL_API_TOKEN="super-secret")
+
+    assert "super-secret" not in repr(settings)
+
+
+def test_내부_토큰은_꺼내면_원문이다() -> None:
+    assert (
+        ServerSettings(INTERNAL_API_TOKEN="super-secret").internal_token.get_secret_value()
+        == "super-secret"
     )

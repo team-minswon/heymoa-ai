@@ -2,14 +2,14 @@
 
 from pydantic import SecretStr
 
-from heymoa_ai.platform.config.settings import ObservabilitySettings
-from heymoa_ai.platform.observability.tracing import build_tracing_callback_factory, flush_tracing
+from heymoa.infrastructure.config.settings import ObservabilitySettings
+from heymoa.infrastructure.observability.tracing import build_callback_factory, flush
 
 
 def test_공개_키가_없으면_빈_목록이다() -> None:
     settings = ObservabilitySettings(langfuse_public_key=SecretStr(""))
 
-    assert build_tracing_callback_factory(settings)() == []
+    assert build_callback_factory(settings)() == []
 
 
 def test_공개_키가_있으면_핸들러가_하나_붙는다() -> None:
@@ -18,7 +18,7 @@ def test_공개_키가_있으면_핸들러가_하나_붙는다() -> None:
         langfuse_secret_key=SecretStr("sk-lf-test"),
     )
 
-    assert len(build_tracing_callback_factory(settings)()) == 1
+    assert len(build_callback_factory(settings)()) == 1
 
 
 def test_턴마다_다른_핸들러를_준다() -> None:
@@ -31,10 +31,10 @@ def test_턴마다_다른_핸들러를_준다() -> None:
         langfuse_public_key=SecretStr("pk-lf-test"),
         langfuse_secret_key=SecretStr("sk-lf-test"),
     )
-    factory = build_tracing_callback_factory(settings)
+    factory = build_callback_factory(settings)
 
     assert factory()[0] is not factory()[0]
 
 
 def test_클라이언트가_없어도_flush는_안_터진다() -> None:
-    flush_tracing()
+    flush()
