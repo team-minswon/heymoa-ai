@@ -54,10 +54,11 @@ def build_section_node(
                 response = await call_linked(
                     model,
                     prompt,
-                    # 섹션 지시까지 지시입니다. 섹션마다 다르지만 실행 중에는 안 바뀝니다.
-                    [SystemMessage(prompt.text), SystemMessage(section.instruction)],
+                    [SystemMessage(prompt.text)],
                     [HumanMessage(state[TRANSCRIPT])],
-                    [],
+                    # **섹션마다 다른 것은 맨 뒤입니다.** 앞에 두면 셋이 같은 전사를 쓰고도
+                    # 캐시가 한 번도 안 걸립니다. 지시문이 "위 회의에서"로 시작하는 이유입니다.
+                    [HumanMessage(section.instruction)],
                     _trace(section.key, attempt, runtime.context.run_key),
                 )
         # **분석의 첫 산출물은 첫 섹션 완료입니다.** 셋이 같이 도니 가장 빠른 것이 여기를
