@@ -32,6 +32,7 @@ class ToolStatus(StrEnum):
 class TurnStarted:
     """턴당 한 번입니다."""
 
+    chat_id: str
     message_id: str
 
 

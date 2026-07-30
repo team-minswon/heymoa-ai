@@ -2,36 +2,35 @@
 
 from typing import Literal
 
-from pydantic import BaseModel
-
 from heymoa.domain.entities.analysis import AnalysisResult
+from heymoa.infrastructure.server.schemas.base import ServerBody
 
 __all__ = ["AnalysisErrorBody", "FailedCallback", "SucceededCallback"]
 
 
-class SucceededCallback(BaseModel):
-    analysisId: str  # noqa: N815
+class SucceededCallback(ServerBody):
+    analysis_id: str
     status: Literal["SUCCEEDED"] = "SUCCEEDED"
     overview: str
-    actionItems: str  # noqa: N815
+    action_items: str
     insights: str
 
     @classmethod
     def of(cls, analysis_id: str, result: AnalysisResult) -> "SucceededCallback":
         return cls(
-            analysisId=analysis_id,
+            analysis_id=analysis_id,
             overview=result.sections.get("overview", ""),
-            actionItems=result.sections.get("action_items", ""),
+            action_items=result.sections.get("action_items", ""),
             insights=result.sections.get("insights", ""),
         )
 
 
-class AnalysisErrorBody(BaseModel):
+class AnalysisErrorBody(ServerBody):
     code: str
     message: str
 
 
-class FailedCallback(BaseModel):
-    analysisId: str  # noqa: N815
+class FailedCallback(ServerBody):
+    analysis_id: str
     status: Literal["FAILED"] = "FAILED"
     error: AnalysisErrorBody

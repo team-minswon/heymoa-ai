@@ -110,11 +110,16 @@ class RuntimeSettings(EnvSettings):
     """한 요청이 어떻게 돌지입니다. 역할 정의가 아니라 운영 값이라 여기 있습니다."""
 
     approval_timeout_seconds: float = Field(
-        default=180.0,
+        default=300.0,
         gt=0,
         alias="APPROVAL_TIMEOUT_SECONDS",
-        description="지나면 거절입니다. 오류가 아닙니다.",
+        description="지나면 거절입니다. 오류가 아닙니다. 계약이 정한 값이라 혼자 못 바꿉니다.",
     )
+    """계약(`interfaces/common-conventions.md` §8)이 300초로 고정했습니다.
+
+    heymoa-server의 SSE 수명이 이 값을 근거로 잡혀 있습니다. 줄이면 우리가 먼저 거절하고,
+    그 뒤 도착한 승인은 404인데 화면에는 카드가 그대로 떠 있습니다.
+    """
     max_chunk_size: int = Field(
         default=500,
         gt=0,

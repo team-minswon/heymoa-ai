@@ -142,11 +142,20 @@ include_external_packages = true  # forbidden 계약이 외부 패키지를 가�
 name = "heymoa의 의존은 안쪽으로만"
 type = "layers"
 layers = [
+    "heymoa.main",
     "heymoa.presentation",
     "heymoa.infrastructure",
     "heymoa.application",
     "heymoa.domain",
 ]
+
+[[tool.importlinter.contracts]]
+# 웹 표면은 어느 구현이 들어오는지 모른다. 엮는 것은 `main`뿐이다.
+# 이 계약이 없으면 라우트가 `Container`를 직접 받기 시작하고, 조립이 바뀔 때 따라 바뀐다.
+name = "웹 표면은 조립을 모른다"
+type = "forbidden"
+source_modules = ["heymoa.presentation"]
+forbidden_modules = ["heymoa.infrastructure"]
 
 [[tool.importlinter.contracts]]
 # 이 계약이 순환을 잡는다. agent는 tools를 알고, tools는 external을 알고,

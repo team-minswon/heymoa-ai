@@ -59,7 +59,7 @@ class GraphSession(AgentSession):
         config = self._config()
         if resume is None:
             self._message_id = uuid4().hex
-            yield TurnStarted(self._message_id)
+            yield TurnStarted(self._context.turn.chat_id, self._message_id)
         try:
             async for event in self._run(config, self._payload(resume)):
                 yield self._counted(event)

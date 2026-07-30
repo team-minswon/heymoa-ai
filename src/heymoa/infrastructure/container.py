@@ -23,6 +23,7 @@ import httpx
 from langgraph.checkpoint.postgres.aio import AsyncPostgresSaver
 from sqlalchemy.ext.asyncio import AsyncEngine
 
+from heymoa.application.policies.callback import TrustedOrigins
 from heymoa.application.services.approval import ApprovalService
 from heymoa.application.services.chat_message import ChatMessageService
 from heymoa.application.services.transcript_analysis import TranscriptAnalysisService
@@ -100,6 +101,8 @@ class Container:
     analyze: TranscriptAnalysisService
     chat: ChatMessageService
     approve: ApprovalService
+    callback_origins: TrustedOrigins
+    """어느 주소로 알려도 되는지입니다. 라우트가 접수 단계에서 이것으로 거릅니다."""
 
 
 @asynccontextmanager
@@ -109,9 +112,8 @@ async def container(settings: Settings | None = None) -> AsyncGenerator[Containe
     FastAPI `lifespan`이 이것을 씁니다. 테스트도 같은 자리를 씁니다.
     """
     resolved = settings or Settings.from_env()
-    # **로그 설정이 첫 줄입니다.** 뒤에 두면 조립 중에 터진 이유가 형식 없이 나가거나
-    # 파일에 아예 안 남습니다. 앱이 왜 못 떴는지가 그 한 줄에 있습니다.
-    observability.configure(resolved.observability.log_level, resolved.observability.log_dir)
+    # 로그 설정은 여기서 하지 않습니다. 이 함수는 lifespan에서 열리는데 그때는 uvicorn이
+    # 이미 기동 로그를 찍었습니다. 진입점이 import 시점에 겁니다 (`presentation/app.py`).
     engine = create_engine(resolved.database.url, echo=resolved.database.echo)
     pool = create_checkpoint_pool(resolved.database.url)
     server = _server_client(resolved.server)
@@ -141,8 +143,30 @@ def _assemble(
     models = ModelRegistry(settings.llm.api_key.get_secret_value(), settings.llm.api_base)
     prompts = _prompts(settings.observability)
     search = _search(settings, engine)
-    # 하나를 만들어 둘에 같이 넘깁니다. 전역 Langfuse 클라이언트가 한 벌이어야 합니다.
-    callbacks = observability.build_callback_factory(settings.observability)
+    # 하나를 만들어 둘에 같이 넘깁니다. Langfuse 연결이 한 벌이어야 합니다.
+    tracing = observability.build_callback_factory(settings.observability)
+    return Container(
+        settings=settings,
+        analyze=_analysis(settings, engine, server, models, prompts, search, tracing),
+        chat=_chat(settings, engine, server, models, prompts, search, checkpointer, tracing, gate),
+        approve=ApprovalService(gate),
+        callback_origins=TrustedOrigins.of(
+            settings.server.callback_origins, settings.server.internal_token.get_secret_value()
+        ),
+    )
+
+
+def _chat(
+    settings: Settings,
+    engine: AsyncEngine,
+    server: httpx.AsyncClient,
+    models: ModelRegistry,
+    prompts: PromptSource,
+    search: PgVectorTranscriptSearch,
+    checkpointer: AsyncPostgresSaver,
+    tracing: observability.Callbacks,
+    gate: InMemoryApprovalGate,
+) -> ChatMessageService:
     runner = LangGraphAgentRunner(
         load_chat_policy(),
         models,
@@ -153,19 +177,10 @@ def _assemble(
             HttpContextSource(server, settings.server.internal_token.get_secret_value())
         ),
         checkpointer,
-        callbacks,
+        tracing,
     )
-    chat = ChatMessageService(
-        runner,
-        gate,
-        PgTurnLock(engine),
-        settings.runtime.approval_timeout_seconds,
-    )
-    return Container(
-        settings=settings,
-        analyze=_analysis(settings, engine, server, models, prompts, search, callbacks),
-        chat=chat,
-        approve=ApprovalService(gate),
+    return ChatMessageService(
+        runner, gate, PgTurnLock(engine), settings.runtime.approval_timeout_seconds
     )
 
 
@@ -176,7 +191,7 @@ def _analysis(
     models: ModelRegistry,
     prompts: PromptSource,
     search: PgVectorTranscriptSearch,
-    callbacks: observability.Callbacks,
+    tracing: observability.Callbacks,
 ) -> TranscriptAnalysisService:
     indexing = TranscriptIndexingService(
         search,
@@ -184,7 +199,7 @@ def _analysis(
         settings.runtime.max_chunk_size,
     )
     return TranscriptAnalysisService(
-        LangGraphAnalyzer(load_analysis_policy(), models, prompts, callbacks),
+        LangGraphAnalyzer(load_analysis_policy(), models, prompts, tracing),
         PgAnalysisArchive(create_session_factory(engine)),
         HttpAnalysisNotifier(server),
         indexing,

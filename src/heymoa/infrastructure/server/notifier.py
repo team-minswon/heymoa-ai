@@ -6,8 +6,9 @@ import httpx
 
 from heymoa.application.interfaces.notifier import AnalysisNotifier
 from heymoa.application.policies.callback import CallbackTarget
+from heymoa.application.policies.failures import code_of
 from heymoa.domain.entities.analysis import AnalysisResult
-from heymoa.domain.exceptions import AnalysisFailedError, AnalysisTimeoutError
+from heymoa.domain.exceptions import AnalysisFailedError
 from heymoa.infrastructure.server.auth import INTERNAL_TOKEN_HEADER
 from heymoa.infrastructure.server.schemas import (
     AnalysisErrorBody,
@@ -30,13 +31,12 @@ class HttpAnalysisNotifier(AnalysisNotifier):
     async def failed(
         self, target: CallbackTarget, analysis_id: str, failure: AnalysisFailedError
     ) -> None:
-        # server가 재시도할 가치를 판단하는 코드입니다. 타임아웃만 갈라 보냅니다.
-        code = "TIMEOUT" if isinstance(failure, AnalysisTimeoutError) else "LLM_PROVIDER_ERROR"
+        # server가 재시도할 가치를 이 코드로 판단합니다.
         await self._post(
             target,
             FailedCallback(
-                analysisId=analysis_id,
-                error=AnalysisErrorBody(code=code, message=str(failure)),
+                analysis_id=analysis_id,
+                error=AnalysisErrorBody(code=code_of(failure), message=str(failure)),
             ),
         )
 

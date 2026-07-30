@@ -55,8 +55,21 @@ class TrustedOrigins:
             raise ValueError("신뢰할 출처가 하나도 없습니다")
         return cls(frozenset(origins), token)
 
+    def trusts(self, url: str) -> bool:
+        """받아도 되는 주소인가.
+
+        **여기서 안 막으면 회의 요약이 임의 서버로 발송됩니다.** 토큰을 안 싣는 것으로는
+        모자랍니다. 내용 자체가 나가기 때문입니다.
+        """
+        origin = parse_origin(url)
+        return origin is not None and origin in self.origins
+
     def target_for(self, url: str) -> CallbackTarget | None:
-        """주소를 못 읽으면 None입니다. 읽히기만 하면 토큰 없이라도 보냅니다."""
+        """주소를 못 읽으면 None입니다. 읽히기만 하면 토큰 없이라도 보냅니다.
+
+        받을지 말지는 `trusts`가 정합니다. 이 메서드는 받기로 한 것을 어떻게 보낼지만
+        봅니다. 신뢰 목록이 설정에서 어긋나도 알림이 통째로 끊기지는 않게 둡니다.
+        """
         origin = parse_origin(url)
         if origin is None:
             return None
