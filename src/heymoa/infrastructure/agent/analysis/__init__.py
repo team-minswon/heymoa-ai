@@ -1,21 +1,7 @@
-"""분석 그래프. **섹션이 `START`에서 갈라져 독립으로 돕니다.**
+"""분석 그래프. 섹션마다 노드 하나이고 서로를 안 기다립니다.
 
-```
-        ┌──→ generate-overview ──────┐
-START ──┼──→ generate-action-items ──┼──→ END
-        └──→ generate-insights ──────┘
-```
-
-전체 시간이 "가장 느린 섹션 하나"입니다. 사슬로 이으면 "합"이 되고, 15~30초 예산이
-그 차이에서 갈립니다. 그래서 `depends_on`을 비우는 것이 기본입니다(`sections.yml`).
-
-**재시도가 섹션마다 독립입니다.** `retry_policy`를 노드에 답니다. 흔들린 섹션 하나만
-다시 부르고, 이미 성공한 섹션의 돈은 다시 쓰지 않습니다. 횟수와 시간도 섹션마다
-다르게 둘 수 있습니다 — Langfuse가 어느 섹션이 흔들리는지 알려주면 `sections.yml`의
-그 블록에 `retry:` 한 줄을 적습니다. 전체를 올리지 않습니다.
-
-**부분 성공이 없습니다.** 재시도까지 실패한 섹션은 분석 전체 실패입니다. callback 계약에
-부분이라는 상태가 없고, server 워치독의 재요청이 복구 경로입니다.
+재시도도 섹션마다 독립입니다. 예산은 `sections.yml`이 갖습니다.
+설계 근거는 `docs/issues/APP-298-layer-restructure/agent-design.md`에 있습니다.
 """
 
 from langgraph.graph import END, START, StateGraph

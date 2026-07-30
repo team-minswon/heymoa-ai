@@ -20,6 +20,19 @@ SRC = Path(__file__).resolve().parents[2] / "src"
 FUNCTION_LIMIT = 30
 FILE_LIMIT = 250
 
+PROSE_LIMIT = 1.0
+"""설명 줄 ÷ 코드 줄입니다. 규칙이 "코드보다 많으면"이라 1.0입니다."""
+
+PROSE_FLOOR = 20
+"""이 아래는 안 봅니다. 필드 선언만 있는 파일은 비율이 항상 넘습니다."""
+
+DOCSTRING_LIMIT = 10
+"""모듈 docstring의 줄 수입니다.
+
+**비율로는 안 잡히는 것을 잡습니다.** 코드 45줄짜리 모듈에 ASCII 그림과 예산 계산과
+나중에 튜닝하는 방법이 20줄로 들어 있어도 비율은 0.44입니다. 그건 `docs/`의 몫입니다.
+"""
+
 LINEAR = "heymoa_ai/chat/adapters/tools/providers/linear.py"
 LINEAR_ISSUES = "heymoa/infrastructure/tools/linear/issues.py"
 
@@ -57,6 +70,23 @@ def _docstring_lines(tree: ast.AST) -> set[int]:
             if isinstance(node.value.value, str):
                 found.update(range(node.lineno, (node.end_lineno or node.lineno) + 1))
     return found
+
+
+def _prose_lines(path: Path) -> tuple[int, int]:
+    """설명 줄과 코드 줄. docstring과 `#` 주석이 설명입니다."""
+    source = path.read_text()
+    lines = source.splitlines()
+    docstrings = _docstring_lines(ast.parse(source))
+    prose = code = 0
+    for i, line in enumerate(lines, 1):
+        stripped = line.strip()
+        if not stripped:
+            continue
+        if i in docstrings or stripped.startswith("#"):
+            prose += 1
+        else:
+            code += 1
+    return prose, code
 
 
 def _measure(path: Path) -> tuple[int, list[tuple[str, int]]]:
@@ -103,4 +133,40 @@ def test_파일이_쪼개는_선을_넘지_않는다(path: Path) -> None:
     assert size <= FILE_LIMIT or module in ALLOWED_FILES, (
         f"{module}이 {size}줄로 {FILE_LIMIT}줄을 넘었습니다.\n"
         "쪼개거나, 왜 안 쪼갰는지를 이 파일의 ALLOWED_FILES에 한 줄로 적어 주세요."
+    )
+
+
+OLD_PACKAGE = "heymoa_ai/"
+"""옛 패키지는 제거 예정입니다. 새로 쓰지 않는 코드에 산문 규칙을 뒤늦게 걸지 않습니다."""
+
+ALLOWED_PROSE: dict[str, str] = {}
+"""설명이 코드보다 많아도 되는 파일입니다. 지금은 없습니다."""
+
+
+@pytest.mark.parametrize("path", MODULES, ids=IDS)
+def test_설명이_코드보다_많지_않다(path: Path) -> None:
+    """설명이 코드보다 길면 그건 주석이 아니라 문서입니다."""
+    module = str(path.relative_to(SRC))
+    prose, code = _prose_lines(path)
+    if code < PROSE_FLOOR or module.startswith(OLD_PACKAGE) or module in ALLOWED_PROSE:
+        return
+
+    assert prose / code <= PROSE_LIMIT, (
+        f"{module}의 설명이 {prose}줄, 코드가 {code}줄입니다.\n"
+        "설명을 줄이거나 docs로 옮기세요. 정말 필요하면 ALLOWED_PROSE에 이유를 적어 주세요."
+    )
+
+
+@pytest.mark.parametrize("path", MODULES, ids=IDS)
+def test_모듈_설명이_길지_않다(path: Path) -> None:
+    """모듈 docstring이 길면 설계 메모입니다. 근거는 `docs/`로, 경위는 git으로 보냅니다."""
+    module = str(path.relative_to(SRC))
+    if module.startswith(OLD_PACKAGE):
+        return
+    doc = ast.get_docstring(ast.parse(path.read_text()), clean=False)
+    size = len(doc.strip().splitlines()) if doc else 0
+
+    assert size <= DOCSTRING_LIMIT, (
+        f"{module}의 모듈 설명이 {size}줄입니다 (상한 {DOCSTRING_LIMIT}줄).\n"
+        "무엇을 하는 모듈인지만 남기고 근거는 docs로 옮기세요."
     )

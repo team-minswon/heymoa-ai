@@ -1,15 +1,10 @@
 """그래프가 주고받는 상태와 그 키.
 
 **키를 문자열로 흩지 않습니다.** `Final`이면 mypy가 `Literal`로 좁혀서 TypedDict
-검사가 그대로 삽니다 — 오타도 타입 불일치도 잡힙니다. 리터럴로 두면 43곳 중 하나를
-잘못 써도 런타임까지 갑니다.
+검사가 삽니다. 리터럴로 두면 하나를 잘못 써도 런타임까지 갑니다.
 
-**키를 쓰는 노드 쪽에 두지 않은 이유**는 순환입니다. `HANDOFF`는 `branches/handoff`의
-`prep`이 쓰고 `providers/nodes`가 읽는데, `branches/handoff`는 이미 `providers`를
-import합니다. 반대 방향이 생기면 두 패키지가 서로를 물게 됩니다. `MESSAGES`와
-`PROVIDER_MESSAGES`는 애초에 임자가 여럿인 채널이라 어느 노드의 것도 아닙니다.
-
-그래서 스키마와 키를 한 자리에 두고, **누가 쓰는지를 주석이 말합니다.**
+키를 쓰는 노드 쪽에 두면 `branches`와 `providers`가 서로를 물게 되고, 임자가 여럿인
+채널은 어느 노드의 것도 아닙니다. 그래서 한 자리에 모으고 임자를 아래 주석이 답니다.
 """
 
 from collections.abc import Callable

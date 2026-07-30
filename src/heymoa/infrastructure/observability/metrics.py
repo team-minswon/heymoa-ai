@@ -1,19 +1,9 @@
-"""한 실행이 어디서 얼마나 걸렸나.
+"""한 실행이 어디서 얼마나 걸렸나. 실행마다 한 줄을 냅니다.
 
-실행마다 한 줄을 냅니다. 재는 것은 여섯입니다.
-
-```
-context_fetch_ms · assemble_ms       조회와 조립
-prefill_tokens · cache_read_tokens   프리필 크기와 캐시 적중
-first_token_ms · model_ms            모델 구간
-```
-
-`first_token_ms`와 `cache_read_tokens`를 같이 봐야 원인이 갈립니다. 캐시 미스가 많으면
-프롬프트 순서가 흔들린 것이고, 적중인데도 느리면 컨텍스트가 큰 것입니다.
-
+무엇을 왜 재는지는 `agent-design.md`의 "렌더 순서와 조회 계측"에 있습니다.
 답의 품질은 안 봅니다. 그쪽은 `tests/eval`입니다.
 
-이 모듈의 어떤 실패도 스트림이나 분석을 끊지 않습니다.
+**이 모듈의 어떤 실패도 스트림이나 분석을 끊지 않습니다.**
 """
 
 import logging

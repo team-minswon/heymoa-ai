@@ -1,15 +1,8 @@
 """핸드오프 갈래. provider 하나로 넘기고 요약을 받아 옵니다.
 
 **자기 서브그래프를 자기가 조립합니다.** 부르는 쪽은 컴파일된 provider 루프만 주고
-prep·collect가 있는지 모릅니다.
-
-```
-START → prep → <provider 루프> → collect → END
-```
-
-셋을 오케스트레이터에 형제 노드로 늘어놓지 않는 이유는 둘입니다. provider가 늘 때
-오케스트레이터의 노드가 셋씩 늘고, prep↔collect가 짝이라는 사실이 위상에만 남아서
-읽는 사람이 그 짝을 모릅니다.
+`prep`·`collect`가 있는지 모릅니다. 오케스트레이터에 형제로 늘어놓으면 provider가
+늘 때 최상위 노드가 셋씩 늘고, 짝이라는 사실이 위상에만 남습니다.
 """
 
 from langgraph.graph import END, START, StateGraph
