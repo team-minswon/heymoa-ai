@@ -169,3 +169,10 @@ def _formats(schema: dict[str, Any]) -> dict[str, str]:
         for name, spec in schema.get("properties", {}).items()
         if "format" in spec
     }
+
+
+def test_내부_전용이라_cors_미들웨어가_없다(app: FastAPI) -> None:
+    """브라우저는 heymoa-server를 거쳐서만 옵니다. CORS가 붙으면 경계가 무너진 것입니다."""
+    names = {getattr(middleware.cls, "__name__", "") for middleware in app.user_middleware}
+
+    assert "CORSMiddleware" not in names

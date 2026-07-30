@@ -5,9 +5,11 @@ OpenAPI가 스트림 이벤트를 표현하지 못해서 계약 준수를 강제
 """
 
 import json
+from typing import Any, get_args
 
 import pytest
-from pydantic import ValidationError
+from pydantic import TypeAdapter, ValidationError
+from tests.contracts import read_contract
 
 from heymoa.application.dto.turn_events import (
     ApprovalRequested,
@@ -23,7 +25,16 @@ from heymoa.application.dto.turn_events import (
 )
 from heymoa.domain.exceptions import AnalysisTimeoutError, ContextUnavailableError, DomainError
 from heymoa.domain.value_objects.approval import ApprovalDecision, ApprovalRequest
-from heymoa.presentation.schemas.events import EVENT_WIRES, FAILED, to_wire
+from heymoa.presentation.schemas.events import (
+    EVENT_WIRES,
+    FAILED,
+    AnyChatEvent,
+    ChatEvent,
+    MessageEnd,
+    Token,
+    ToolCallResult,
+    to_wire,
+)
 from heymoa.presentation.sse import to_frame
 
 APPROVAL = ApprovalRequest(
@@ -123,3 +134,119 @@ def test_TSID가_아닌_승인_id는_거절한다() -> None:
 
     with pytest.raises(ValidationError):
         to_wire(ApprovalRequested(bad))
+
+
+CONTRACT = "develop/MVP1/contracts/asyncapi-web-server.yml"
+
+CHANNEL = "agentChatStream"
+"""채팅 스트림 채널입니다. 계약에는 전사 WebSocket 메시지도 함께 있어서 이 채널로 거릅니다."""
+
+
+def _contract_messages() -> dict[str, dict[str, Any]]:
+    """`agentChatStream`이 나르는 메시지를 `event 이름 → 정의`로 풉니다.
+
+    **목록을 여기 적지 않습니다.** 적으면 계약에 이벤트가 늘어도 이 파일이 모르고 지나갑니다.
+    """
+    contract = read_contract(CONTRACT)
+    components = contract["components"]["messages"]
+    keys = [
+        str(ref["$ref"]).rsplit("/", 1)[-1]
+        for ref in contract["channels"][CHANNEL]["messages"].values()
+    ]
+    return {components[key]["name"]: components[key] for key in keys}
+
+
+def _ours() -> dict[str, type[AnyChatEvent]]:
+    return {wire.model_fields["event"].default: wire for wire in EVENT_WIRES}
+
+
+def _payload_names(wire: type[AnyChatEvent]) -> set[str]:
+    """계약 표기의 필드 이름입니다. `event`는 프레임의 이름 줄로 나가서 payload에 없습니다."""
+    return {
+        info.alias or name for name, info in wire.model_fields.items() if name != "event"
+    }
+
+
+def test_계약의_채팅_이벤트를_전부_구현했다() -> None:
+    """계약에 있는데 우리가 안 내보내면 web이 기다리다 못 받습니다."""
+    assert set(_contract_messages()) == set(_ours())
+
+
+def test_이벤트의_필드가_계약과_같다() -> None:
+    """**우리 필드는 snake_case이고 계약은 camelCase입니다.** alias로 대조합니다."""
+    ours = _ours()
+    mismatched = {
+        name: (_payload_names(ours[name]), set(spec["payload"]["properties"]))
+        for name, spec in _contract_messages().items()
+        if name in ours and _payload_names(ours[name]) != set(spec["payload"]["properties"])
+    }
+
+    assert not mismatched
+
+
+def test_계약이_optional로_둔_필드는_우리도_optional이다() -> None:
+    """필수로 좁히면 계약상 유효한 응답을 우리가 만들지 못합니다."""
+    ours = _ours()
+    mismatched = {}
+    for name, spec in _contract_messages().items():
+        if name not in ours:
+            continue
+        contracted = set(spec["payload"]["properties"]) - set(spec["payload"].get("required", []))
+        loose = {
+            info.alias or field
+            for field, info in ours[name].model_fields.items()
+            if not info.is_required() and field != "event"
+        }
+        if loose != contracted:
+            mismatched[name] = (loose, contracted)
+
+    assert not mismatched
+
+
+def test_사건의_종류마다_짝이_하나다() -> None:
+    """**이 테스트가 단일화를 지킵니다.**
+
+    사건을 더하고 wire 모델을 안 만들면 `to_wire`가 그 사건을 처음 흘릴 때 터집니다.
+    """
+    assert set(get_args(TurnEvent.__value__)) == {wire.source for wire in EVENT_WIRES}
+
+
+def test_계약에_없는_필드는_거부한다() -> None:
+    """`extra="forbid"`가 없으면 오타 난 필드가 조용히 사라져서 web이 값을 못 받습니다."""
+    with pytest.raises(ValidationError):
+        Token(delta="안녕", extra="계약에 없다")  # type: ignore[call-arg]
+
+
+def test_event_이름으로_역직렬화된다() -> None:
+    """server 쪽 계약 테스트와 프레임을 주고받을 때 쓰는 방향입니다."""
+    parsed = TypeAdapter(ChatEvent).validate_python(
+        {"event": "message_end", "messageId": "0K9GVJT2C4Q2B", "content": "완성된 응답"}
+    )
+
+    assert isinstance(parsed, MessageEnd)
+
+
+def test_도구_상태는_계약의_둘만_받는다() -> None:
+    with pytest.raises(ValidationError):
+        ToolCallResult(toolCallId="c1", status="pending")  # type: ignore[arg-type]
+
+
+def test_정상_스트림은_열고_닫는_이벤트가_짝을_이룬다() -> None:
+    """`message_start`로 열고 `message_end`로 닫는 것이 계약입니다."""
+    frames = "".join(to_frame(to_wire(event)) for event in EVENTS[:-1])
+
+    assert frames.startswith("event: message_start\n")
+    assert frames.rstrip().rsplit("event: ", 1)[1].startswith("message_end")
+
+
+def test_도구_시작과_결과가_같은_id로_짝을_이룬다() -> None:
+    """짝이 안 맞으면 web이 진행 중 카드를 영영 못 닫습니다."""
+    frames = "".join(
+        to_frame(to_wire(event))
+        for event in (
+            ToolStarted("call_09", "linear.create_issue"),
+            ToolFinished("call_09", ToolStatus.SUCCESS),
+        )
+    )
+
+    assert frames.count('"toolCallId":"call_09"') == 2
