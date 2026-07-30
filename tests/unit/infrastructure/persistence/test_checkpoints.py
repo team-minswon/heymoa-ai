@@ -11,12 +11,13 @@ from typing import Any
 
 from psycopg_pool import AsyncConnectionPool
 
-from heymoa_ai.platform.bootstrap.di import build_checkpoint_pool
-from heymoa_ai.platform.config.settings import DatabaseSettings
+from heymoa.infrastructure.persistence.checkpoints import create_checkpoint_pool
+
+URL = "postgresql+psycopg://u:p@localhost/db"
 
 
 def _pool() -> AsyncConnectionPool[Any]:
-    return build_checkpoint_pool(DatabaseSettings(url="postgresql+psycopg://u:p@localhost/db"))
+    return create_checkpoint_pool(URL)
 
 
 def _kwargs() -> dict[str, Any]:
@@ -27,27 +28,37 @@ def _kwargs() -> dict[str, Any]:
 
 def test_커넥션을_꺼내주기_전에_확인한다() -> None:
     """`check`가 없으면 죽은 커넥션이 사용자 요청에 그대로 물립니다."""
-    assert _pool()._check is AsyncConnectionPool.check_connection
+    assert _pool()._check is AsyncConnectionPool.check_connection  # noqa: SLF001 — psycopg가 공개면을 안 줍니다
 
 
 def test_keepalive로_유휴_커넥션의_죽음을_알아낸다() -> None:
     """유휴 흐름을 30초마다 두드려서 중간 장비가 버리지 못하게 합니다."""
     kwargs = _kwargs()
-    assert kwargs["keepalives"] == 1
-    assert kwargs["keepalives_idle"] == 30
-    assert kwargs["keepalives_interval"] == 10
-    assert kwargs["keepalives_count"] == 3
+
+    assert (
+        kwargs["keepalives"],
+        kwargs["keepalives_idle"],
+        kwargs["keepalives_interval"],
+        kwargs["keepalives_count"],
+    ) == (1, 30, 10, 3)
 
 
 def test_보낸_데이터가_ACK를_못_받을_때의_상한이_있다() -> None:
     """이 값이 없으면 `check`의 `SELECT 1`도 같이 매달려서 확인이 무용지물입니다."""
-    timeout = _kwargs()["tcp_user_timeout"]
-    assert 0 < timeout <= 30_000, "십수 분씩 매달리지 않도록 짧게 둡니다"
+    assert 0 < _kwargs()["tcp_user_timeout"] <= 30_000, "십수 분씩 매달리지 않도록 짧게 둡니다"
 
 
 def test_LangGraph가_요구하는_kwargs를_그대로_유지한다() -> None:
     """`from_conn_string`이 쓰는 값들입니다. 빠지면 checkpointer가 깨집니다."""
     kwargs = _kwargs()
-    assert kwargs["autocommit"] is True
-    assert kwargs["prepare_threshold"] == 0
-    assert kwargs["row_factory"] is not None
+
+    assert (kwargs["autocommit"], kwargs["prepare_threshold"], kwargs["row_factory"] is not None) == (
+        True,
+        0,
+        True,
+    )
+
+
+def test_기동을_막지_않고_만든다() -> None:
+    """`open=False`가 아니면 생성자가 커넥션을 열어서, DB가 늦게 뜨는 환경에서 기동이 깨집니다."""
+    assert _pool().closed

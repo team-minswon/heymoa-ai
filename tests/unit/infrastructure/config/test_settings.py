@@ -1,0 +1,159 @@
+"""`config/settings.py`가 **우리 규칙**대로 읽는가.
+
+pydantic 자체 동작(기본값이 있다·타입을 강제한다·환경변수가 기본값을 덮는다)은 검증하지
+않습니다. 그건 라이브러리가 보장하고 우리가 깨뜨릴 수 없습니다.
+"""
+
+import pathlib
+import re
+
+import pytest
+from pydantic import ValidationError
+
+from heymoa.infrastructure.config.settings import (
+    EnvSettings,
+    LlmSettings,
+    ObservabilitySettings,
+    ServerSettings,
+)
+from tests.paths import ROOT
+
+AREAS = (
+    "heymoa.infrastructure.config.settings.DatabaseSettings",
+    "heymoa.infrastructure.config.settings.LlmSettings",
+    "heymoa.infrastructure.config.settings.ServerSettings",
+    "heymoa.infrastructure.config.settings.RuntimeSettings",
+    "heymoa.infrastructure.config.settings.ObservabilitySettings",
+)
+
+ENV_NAMES = {
+    "DATABASE_URL",
+    "DB_ECHO",
+    "LLM_API_KEY",
+    "LLM_BASE_URL",
+    "EMBEDDING_MODEL",
+    "EMBEDDING_BASE_URL",
+    "SERVER_BASE_URL",
+    "INTERNAL_API_TOKEN",
+    "SERVER_TIMEOUT_SECONDS",
+    "TRUSTED_CALLBACK_ORIGINS",
+    "APPROVAL_TIMEOUT_SECONDS",
+    "MAX_CHUNK_SIZE",
+    "LOG_LEVEL",
+    "LOG_DIR",
+    "LANGFUSE_PUBLIC_KEY",
+    "LANGFUSE_SECRET_KEY",
+    "LANGFUSE_BASE_URL",
+    "LANGFUSE_ENVIRONMENT",
+}
+"""배포와 `.env.example`이 아는 이름 전부입니다. 여기서 빠지면 운영 설정이 조용히 무시됩니다."""
+
+DIRECT_ENV = {"APP_ENV", "AWS_REGION", "APP_SECRET_ID", "RDS_SECRET_ID", "DATABASE_URL_TEMPLATE"}
+"""설정 필드가 아니라 `os.environ`에서 직접 읽는 것들입니다.
+
+설정 표에 안 나와서 빠뜨리기 쉽고, **빠졌을 때의 결과가 다 다릅니다** — region은 기동을
+죽이고, 앱 시크릿 ID는 기본값으로 돌고, RDS 둘은 DB URL을 로컬로 남깁니다.
+그래서 예시 파일이 전부 보여줘야 합니다.
+"""
+
+HARNESS_ENV = {"LINEAR_API_KEY", "TEST_DATABASE_URL"}
+"""서비스가 아니라 하네스와 테스트가 읽습니다. 예시 파일에는 있어야 합니다."""
+
+
+def _env_names() -> set[str]:
+    """영역들이 실제로 읽는 환경변수 이름 전부입니다."""
+    return {
+        field.alias or name.upper()
+        for area in _areas()
+        for name, field in area.model_fields.items()
+    }
+
+
+def _areas() -> list[type[EnvSettings]]:
+    return [cls for cls in EnvSettings.__subclasses__() if f"{cls.__module__}.{cls.__qualname__}" in AREAS]
+
+
+def test_영역이_다섯_다_잡힌다() -> None:
+    """이름을 문자열로 적어서 영역이 늘거나 이름이 바뀌면 아래 대조가 조용히 헐거워집니다."""
+    assert len(_areas()) == len(AREAS)
+
+
+def test_읽는_이름이_배포가_아는_이름과_같다() -> None:
+    """**이 분해가 깨뜨릴 수 있는 유일한 운영 계약입니다.**
+
+    이름이 바뀌면 배포가 조용히 기본값으로 돕니다. 예외도 안 나고 로그도 안 남아서
+    DB만 엉뚱한 곳을 보고 있게 됩니다. 실제로 APP-298에서 넷이 어긋났습니다.
+    """
+    assert _env_names() == ENV_NAMES
+
+
+def test_env_example이_모든_키를_담는다() -> None:
+    """운영자가 이 파일만 보고 설정을 다 알 수 있어야 합니다.
+
+    빠진 키가 있으면 그 설정의 존재를 모릅니다.
+    """
+    example = (ROOT / ".env.example").read_text()
+    # **줄 통째로 봅니다.** `f"{name}=" in example`이면 `REGION`이 `AWS_REGION=`에
+    # 걸려서 있는 것으로 판정됩니다.
+    written = set(re.findall(r"^#?\s*([A-Z][A-Z0-9_]*)=", example, re.MULTILINE))
+
+    assert (ENV_NAMES | DIRECT_ENV | HARNESS_ENV) - written == set()
+
+
+def test_env_example에_안_읽는_키가_없다() -> None:
+    """남아 있으면 운영자가 채워 넣고 왜 안 먹는지를 찾습니다."""
+    example = (ROOT / ".env.example").read_text()
+    written = set(re.findall(r"^#?\s*([A-Z][A-Z0-9_]*)=", example, re.MULTILINE))
+
+    assert written - (ENV_NAMES | DIRECT_ENV | HARNESS_ENV) == set()
+
+
+def test_영역이_각자_환경변수를_읽는다(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: pathlib.Path
+) -> None:
+    """중첩 모델이 아니라 영역마다 `BaseSettings`인 이유입니다.
+
+    중첩이면 `DB__URL` 같은 이름을 요구해서 배포를 다 고쳐야 합니다.
+    """
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setenv("SERVER_BASE_URL", "http://server:9090")
+
+    assert ServerSettings().base_url == "http://server:9090"
+
+
+def test_로그_레벨을_소문자로_줘도_받는다() -> None:
+    """`setLevel`이 `Unknown level`로 터지면 로그 수준을 바꾸려다 기동이 죽습니다."""
+    assert ObservabilitySettings(LOG_LEVEL="debug").log_level == "DEBUG"
+
+
+def test_로그_레벨이_아니면_거절한다() -> None:
+    with pytest.raises(ValidationError):
+        ObservabilitySettings(LOG_LEVEL="verbose")
+
+
+def test_langfuse는_키가_둘_다_있어야_켜진다() -> None:
+    """하나만 있으면 Langfuse가 조용히 버립니다. 켜진 줄 알고 trace를 찾게 됩니다."""
+    assert not ObservabilitySettings(LANGFUSE_PUBLIC_KEY="pk-lf-x").tracing_enabled
+
+
+def test_callback_출처를_비우면_server_주소만_믿는다() -> None:
+    """기본값이 "아무나"가 되면 안 됩니다."""
+    settings = ServerSettings(SERVER_BASE_URL="http://server:8080", TRUSTED_CALLBACK_ORIGINS="")
+
+    assert settings.callback_origins == ("http://server:8080",)
+
+
+def test_callback_출처를_쉼표로_나눈다() -> None:
+    settings = ServerSettings(TRUSTED_CALLBACK_ORIGINS=" http://a:1 , http://b:2 ")
+
+    assert settings.callback_origins == ("http://a:1", "http://b:2")
+
+
+def test_모델_이름은_설정이_아니다() -> None:
+    """모델·추론 강도는 `profiles.yml`이 갖습니다. 여기 있는 것은 접속 정보뿐입니다.
+
+    환경변수로 두면 역할마다 다른 모델을 쓸 수가 없습니다.
+    """
+    assert not {"LLM_MODEL", "LLM_PROVIDER", "LLM_REASONING_EFFORT"} & set(
+        field.alias or name for name, field in LlmSettings.model_fields.items()
+    )

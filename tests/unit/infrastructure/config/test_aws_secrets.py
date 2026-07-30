@@ -8,15 +8,22 @@ import pathlib
 
 import pytest
 
-from heymoa_ai.platform.config import aws_secrets
-from heymoa_ai.platform.config.settings import DEFAULT_DATABASE_URL, DatabaseSettings, Settings
+from heymoa.infrastructure.config import aws_secrets
+from heymoa.infrastructure.config.settings import (
+    DEFAULT_DATABASE_URL,
+    DatabaseSettings,
+    LlmSettings,
+    ObservabilitySettings,
+)
 
 APP_SECRET = {
-    "OPENAI_API_KEY": "sk-from-secrets",
-    "INTERNAL_TOKEN": "",
+    "LLM_API_KEY": "sk-from-secrets",
+    "INTERNAL_API_TOKEN": "",
     "LANGFUSE_PUBLIC_KEY": "",
     "LANGFUSE_SECRET_KEY": "",
 }
+"""키 이름이 곧 환경변수 이름입니다. APP-298에서 둘이 바뀌었습니다 (`.env.example` 참고)."""
+
 # RDS가 만드는 비밀번호에는 URL을 깨는 문자가 들어갈 수 있습니다.
 RDS_SECRET = {"username": "heymoa_admin", "password": "p@ss/word#1"}
 
@@ -30,7 +37,7 @@ def prod_env(monkeypatch: pytest.MonkeyPatch, tmp_path: pathlib.Path) -> None:
         "DATABASE_URL_TEMPLATE",
         "postgresql+psycopg://{user}:{password}@db.example.com:5432/heymoa_ai",
     )
-    monkeypatch.delenv("OPENAI_API_KEY", raising=False)
+    monkeypatch.delenv("LLM_API_KEY", raising=False)
     monkeypatch.delenv("DATABASE_URL", raising=False)
 
     def fake_load(secret_id: str) -> dict[str, str]:
@@ -56,13 +63,13 @@ def test_prod가_아니면_시크릿을_읽지_않는다(
 
 @pytest.mark.usefixtures("prod_env")
 def test_prod는_시크릿에서_값을_읽는다() -> None:
-    assert Settings().llm.api_key.get_secret_value() == "sk-from-secrets"
+    assert LlmSettings().api_key.get_secret_value() == "sk-from-secrets"
 
 
 @pytest.mark.usefixtures("prod_env")
 def test_비밀번호의_URL_특수문자를_인코딩한다() -> None:
     """`/`나 `@`를 그대로 끼우면 파서가 호스트 경계를 엉뚱한 곳에서 끊습니다."""
-    assert Settings().database.url == (
+    assert DatabaseSettings().url == (
         "postgresql+psycopg://heymoa_admin:p%40ss%2Fword%231@db.example.com:5432/heymoa_ai"
     )
 
@@ -70,14 +77,23 @@ def test_비밀번호의_URL_특수문자를_인코딩한다() -> None:
 @pytest.mark.usefixtures("prod_env")
 def test_시크릿의_빈_값은_기본값을_덮지_않는다() -> None:
     """자리만 만들어둔 키가 덮으면 Langfuse가 켜진 것처럼 보입니다."""
-    assert Settings().observability.langfuse_public_key.get_secret_value() == ""
+    assert ObservabilitySettings().langfuse_public_key.get_secret_value() == ""
 
 
 @pytest.mark.usefixtures("prod_env")
 def test_환경변수가_시크릿을_덮는다(monkeypatch: pytest.MonkeyPatch) -> None:
     """시크릿에 잘못된 값이 들어갔을 때 재배포 없이 손쓸 자리입니다."""
-    monkeypatch.setenv("OPENAI_API_KEY", "sk-override")
-    assert Settings().llm.api_key.get_secret_value() == "sk-override"
+    monkeypatch.setenv("LLM_API_KEY", "sk-override")
+
+    assert LlmSettings().api_key.get_secret_value() == "sk-override"
+
+
+class _Stub:
+    """boto3 클라이언트 자리입니다. 시크릿 본문은 이 테스트들의 관심이 아닙니다."""
+
+    @staticmethod
+    def get_secret_value(SecretId: str) -> dict[str, str]:  # noqa: N803 — boto3 시그니처입니다
+        return {"SecretString": "{}"}
 
 
 def test_같은_시크릿을_영역마다_다시_읽지_않는다(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -91,12 +107,6 @@ def test_같은_시크릿을_영역마다_다시_읽지_않는다(monkeypatch: p
 
     def fake_client(service: str, **kwargs: object) -> object:
         created.append(service)
-
-        class _Stub:
-            @staticmethod
-            def get_secret_value(SecretId: str) -> dict[str, str]:  # noqa: N803 — boto3 시그니처입니다
-                return {"SecretString": "{}"}
-
         return _Stub()
 
     monkeypatch.setattr(boto3, "client", fake_client)
@@ -113,30 +123,23 @@ def test_시크릿_클라이언트가_AWS_REGION을_명시해서_만든다(
 ) -> None:
     """**region이 없으면 boto3가 `NoRegionError`로 죽고 앱이 아예 안 뜹니다.**
 
-    botocore는 region을 `AWS_DEFAULT_REGION`에서만 읽습니다 — `AWS_REGION`은 안 봅니다
-    (`botocore 1.43.56`의 조회 순서를 확인했습니다). 그런데 운영 compose가 주는 것은
-    `AWS_REGION` 쪽이라, 코드가 명시해 넘기지 않으면 기동·마이그레이션이 모두 실패합니다.
+    botocore는 region을 `AWS_DEFAULT_REGION`에서만 읽고 `AWS_REGION`은 안 봅니다.
+    그런데 운영 compose가 주는 것은 후자라, 코드가 명시해 넘기지 않으면 기동과
+    마이그레이션이 모두 시작 전에 실패합니다.
     """
     import boto3
 
     captured: dict[str, object] = {}
 
     def fake_client(service: str, **kwargs: object) -> object:
-        captured["service"] = service
         captured.update(kwargs)
-
-        class _Stub:
-            @staticmethod
-            def get_secret_value(SecretId: str) -> dict[str, str]:  # noqa: N803 — boto3 시그니처입니다
-                return {"SecretString": "{}"}
-
         return _Stub()
 
     monkeypatch.setattr(boto3, "client", fake_client)
     monkeypatch.setenv("AWS_REGION", "ap-northeast-2")
     monkeypatch.delenv("AWS_DEFAULT_REGION", raising=False)
-
     aws_secrets._load.cache_clear()  # noqa: SLF001 — 캐시가 살아 있으면 클라이언트를 안 만듭니다
+
     aws_secrets._load("heymoa/ai/prod")  # noqa: SLF001 — 이 함수가 클라이언트를 만드는 자리입니다
 
     assert captured["region_name"] == "ap-northeast-2"
