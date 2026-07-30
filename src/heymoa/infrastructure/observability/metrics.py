@@ -1,10 +1,6 @@
-"""한 실행이 얼마나 걸렸나를 재는 자리.
+"""한 실행이 어디서 얼마나 걸렸나.
 
-**남는 지연 수치가 접수→완료 하나뿐이면 아무것도 못 고칩니다.** 유저가 느끼는 것은
-완료까지가 아니라 화면에 뭔가 처음 뜨기까지인데, 그 값이 없으면 "3분 걸린다"는 제보를
-숫자로 확인할 방법이 없습니다.
-
-`agent-design.md`가 요구하는 내역이 여섯입니다.
+실행마다 한 줄을 냅니다. 재는 것은 여섯입니다.
 
 ```
 context_fetch_ms · assemble_ms       조회와 조립
@@ -12,13 +8,12 @@ prefill_tokens · cache_read_tokens   프리필 크기와 캐시 적중
 first_token_ms · model_ms            모델 구간
 ```
 
-병목이 모델 호출이라 `first_token_ms`를 `cache_read_tokens`와 붙여 봐야 원인이 갈립니다.
-캐시 미스가 많으면 프롬프트 순서가 흔들린 것이고, 적중인데도 느리면 컨텍스트 크기 자체를
-줄일 차례입니다.
+`first_token_ms`와 `cache_read_tokens`를 같이 봐야 원인이 갈립니다. 캐시 미스가 많으면
+프롬프트 순서가 흔들린 것이고, 적중인데도 느리면 컨텍스트가 큰 것입니다.
 
-내용 품질(`tests/eval`)과 섞지 않습니다. 여기는 **언제**와 **얼마나**만 봅니다.
+답의 품질은 안 봅니다. 그쪽은 `tests/eval`입니다.
 
-관측이 본 기능을 죽이면 안 됩니다. 이 모듈의 어떤 실패도 스트림이나 분석을 끊지 않습니다.
+이 모듈의 어떤 실패도 스트림이나 분석을 끊지 않습니다.
 """
 
 import logging
@@ -45,66 +40,61 @@ logger = logging.getLogger(__name__)
 
 CHAT = "chat"
 ANALYSIS = "analysis"
-"""Langfuse 프로젝트 하나에 둘이 같이 쌓입니다. 이 값으로 갈라 봅니다."""
+"""채팅과 분석이 한 곳에 쌓입니다. 이 값으로 갈라 봅니다."""
 
 OK = "ok"
 ERROR = "error"
 ABORTED = "aborted"
-"""**기본값이 `aborted`입니다.** 종료 사건을 못 보고 끝났으면 그게 사실입니다 —
-클라이언트가 끊고 간 턴을 `ok`로 세면 이탈률이 지표에서 사라집니다.
-"""
+"""기본값입니다. 끝을 못 보고 닫혔으면 그게 사실입니다. 끊고 간 턴을 `ok`로 세지 않습니다."""
 
 CONTEXT_FETCH = "context_fetch"
 ASSEMBLE = "assemble"
 MODEL = "model"
-"""단계 이름이 곧 로그 필드 이름입니다 — `context_fetch`는 `context_fetch_ms`로 나갑니다.
+"""단계 이름이 로그 필드 이름이 됩니다. `context_fetch`는 `context_fetch_ms`로 나갑니다.
 
-단계를 늘리려면 이름 하나를 더하고 그 구간을 `stage()`로 감쌉니다. 이 파일의 나머지도
-호출부도 안 고칩니다.
+늘릴 때는 이름 하나를 더하고 그 구간을 `stage()`로 감쌉니다.
 """
 
 NONE = "없음"
-"""**0으로 남기지 않습니다.** 0은 "즉시"로 읽혀서 분포가 거짓말을 합니다."""
+"""아직 안 나온 값입니다. 0으로 남기면 "즉시"로 읽혀서 분포가 거짓말을 합니다."""
 
 
 @dataclass(slots=True)
 class TurnMetrics:
-    """한 실행의 시각과 토큰을 모읍니다. 시작할 때 만들고 끝에서 한 줄로 냅니다.
+    """한 실행의 시각과 토큰. 시작할 때 만들고 끝에서 한 줄로 냅니다.
 
-    실행 하나에 모델 호출이 여러 번입니다(도구 왕복). 그래서 단계 시간과 토큰은
-    **누적**이고, 첫 산출물 시각만 처음 것을 지킵니다.
+    도구 왕복 때문에 실행 하나에 모델 호출이 여러 번입니다. 단계 시간과 토큰은 그래서
+    누적이고, 첫 산출물 시각만 처음 것을 지킵니다.
     """
 
     feature: str
     run_key: str
-    """로그와 trace를 잇는 열쇠입니다. 없으면 trace가 익명 실행 더미가 됩니다."""
+    """로그와 trace를 잇는 열쇠입니다. 비면 어느 실행의 것인지 알 수 없습니다."""
 
     started: float = field(default_factory=time.perf_counter)
     first_output: float | None = None
-    """**내용이 있는 첫 산출물**이 나온 시각입니다.
+    """사용자가 처음 뭔가 볼 수 있게 된 시각입니다.
 
-    채팅은 첫 토큰, 분석은 첫 섹션 완료입니다. `message_start`처럼 모델을 부르기도 전에
-    나가는 것은 세지 않습니다 — 항상 0에 가까워서 아무것도 안 알려줍니다.
+    채팅은 첫 토큰, 분석은 첫 섹션 완료입니다. 모델을 부르기도 전에 나가는 사건은
+    안 셉니다. 항상 0에 가까워서 아무것도 안 알려줍니다.
     """
 
     stages: dict[str, float] = field(default_factory=dict)
-    """단계 이름 → 누적 초. `stage()`만 여기 씁니다."""
+    """단계 이름 → 누적 초. `stage()`만 씁니다."""
 
     prefill_tokens: int = 0
     cache_read_tokens: int = 0
     events: int = 0
     tools: int = 0
     outcome: str = ABORTED
-    """끝을 본 쪽이 덮어씁니다. 안 덮이면 끊긴 것입니다."""
+    """끝을 본 쪽이 덮어씁니다."""
 
     trace_id: str | None = None
-    """이 실행이 만든 Langfuse trace입니다. 없으면 점수를 안 남깁니다 (키가 없는 환경)."""
+    """이 실행이 만든 trace입니다. 못 잡았으면 점수를 안 남깁니다."""
 
     @contextmanager
     def stage(self, name: str) -> Generator[None]:
-        """그 구간에 쓴 시간을 누적합니다. **실패한 구간도 셉니다** — 느려서 터진 것인지를
-        보려면 그 시간이 필요합니다.
-        """
+        """그 구간에 쓴 시간을 누적합니다. 실패한 구간도 셉니다."""
         start = time.perf_counter()
         try:
             yield
@@ -112,7 +102,7 @@ class TurnMetrics:
             self.stages[name] = self.stages.get(name, 0.0) + (time.perf_counter() - start)
 
     def mark_output(self) -> None:
-        """첫 산출물에만 반응합니다. 이후 호출은 무시합니다."""
+        """처음 부른 것만 남습니다."""
         if self.first_output is None:
             self.first_output = time.perf_counter()
 
@@ -135,10 +125,7 @@ class TurnMetrics:
         self.tools += 1
 
     def bind_trace(self, callbacks: list[Any]) -> None:
-        """이 실행이 만든 trace를 콜백에서 받아둡니다. 없으면 그냥 넘어갑니다.
-
-        콜백이 trace를 남기는 종류가 아닐 수도 있어서 있으면 쓰고 없으면 안 씁니다.
-        """
+        """콜백이 남긴 trace id를 받아둡니다. 없으면 넘어갑니다."""
         for callback in callbacks:
             trace_id = getattr(callback, "last_trace_id", None)
             if trace_id:
@@ -146,23 +133,21 @@ class TurnMetrics:
                 return
 
     def done(self) -> None:
-        """끝났음을 알리고 한 줄을 냅니다. **성공·실패 양쪽에서 부릅니다** —
-        실패한 실행이야말로 얼마나 기다렸는지가 궁금합니다.
+        """한 줄을 냅니다. 성공한 실행도 실패한 실행도 부릅니다.
 
-        결과를 인자로 안 받습니다. 승인 때문에 실행이 여러 조각으로 나뉘어서, 끝을 본
-        조각과 이것을 부르는 자리가 다릅니다. 본 쪽이 `outcome`을 덮어씁니다.
+        결과를 인자로 안 받습니다. 승인이 끼면 실행이 조각으로 나뉘어서, 끝을 본 조각과
+        이것을 부르는 자리가 다릅니다.
 
-        **이 메서드는 절대 예외를 올리지 않습니다.** 호출부가 `finally`라, 여기서 예외가
-        새면 관측이 채팅 스트림과 분석을 통째로 죽입니다. 부가 기능이 본 기능을 끌고
-        내려가는 구조를 만들지 않습니다.
+        **예외를 올리지 않습니다.** 부르는 자리가 `finally`라, 새면 계측이 채팅과 분석을
+        통째로 죽입니다.
         """
         try:
             self._emit()
-        except Exception as exc:  # noqa: BLE001 — 관측이 본 기능을 끊으면 안 됩니다.
+        except Exception as exc:  # noqa: BLE001 — 계측이 본 기능을 끊으면 안 됩니다.
             logger.debug("실행 지표를 남기지 못했습니다: %s", exc)
 
     def as_metadata(self) -> dict[str, Any]:
-        """trace metadata에 실을 형태입니다. 로그와 같은 사실을 같은 이름으로 냅니다."""
+        """trace에 실을 형태입니다. 로그와 같은 이름을 씁니다."""
         return {"feature": self.feature, "run_key": self.run_key}
 
     def _emit(self) -> None:
@@ -190,10 +175,10 @@ class TurnMetrics:
         )
 
     def _score(self, total: float) -> None:
-        """분포로 봐야 하는 값은 trace에도 남깁니다. **실패해도 조용히 넘어갑니다.**
+        """분포로 봐야 하는 값은 trace에도 남깁니다. 실패하면 조용히 넘어갑니다.
 
-        trace를 못 잡았으면 아무 일도 안 합니다. 실행이 이미 끝난 뒤라 "지금 이 trace"로
-        붙이는 방법은 안 씁니다. 잡아둔 id로 직접 붙입니다.
+        실행이 이미 끝난 뒤라 "지금 이 trace"로 붙는 방법은 안 씁니다. 잡아둔 id로
+        직접 붙입니다.
         """
         if self.trace_id is None:
             return
@@ -203,12 +188,11 @@ class TurnMetrics:
             client = get_client()
             for name, value in self._scores(total):
                 client.create_score(name=name, value=value, trace_id=self.trace_id)
-        except Exception as exc:  # noqa: BLE001 — 관측이 본 기능을 끊으면 안 됩니다.
-            logger.debug("실행 지표를 Langfuse에 못 남겼습니다: %s", exc)
+        except Exception as exc:  # noqa: BLE001 — 계측이 본 기능을 끊으면 안 됩니다.
+            logger.debug("실행 지표를 trace에 못 남겼습니다: %s", exc)
 
     def _scores(self, total: float) -> list[tuple[str, float]]:
-        """점수로 남길 것들입니다. 캐시 적중률을 여기서 내는 이유는 분포로 봐야 하는 값이라
-        로그 한 줄로는 추세가 안 보이기 때문입니다."""
+        """점수로 남길 것들입니다. 캐시 적중률은 추세로 봐야 해서 로그로는 안 보입니다."""
         scores = [("total_seconds", total), ("tool_roundtrips", float(self.tools))]
         if self.first_output is not None:
             scores.append(("ttft_seconds", self.first_output - self.started))
@@ -219,14 +203,13 @@ class TurnMetrics:
 
 @contextmanager
 def measure(feature: str, run_key: str, callbacks: list[Any]) -> Generator[TurnMetrics]:
-    """실행 하나를 재는 구간입니다. **끝을 여기가 책임집니다.**
+    """실행 하나를 재는 구간입니다. 끝을 여기가 책임집니다.
 
-    `bind_trace` → `done` 짝을 부르는 쪽이 들고 있으면, 새로 재기 시작하는 자리가
-    생길 때 한쪽을 빠뜨립니다. 그러면 그 실행은 지표에도 trace 점수에도 안 남고,
-    빠뜨렸다는 사실을 알려주는 것이 아무것도 없습니다.
+    부르는 쪽이 마무리를 들고 있으면 새로 재는 자리가 생길 때 빠뜨립니다. 그 실행은
+    지표에도 trace에도 안 남고, 빠뜨렸다는 것을 알려주는 것이 없습니다.
 
-    `async`가 아닌 이유는 안에서 기다리는 것이 없어서입니다. `async with` 블록을 감싸는
-    자리에서도 `with`로 그냥 씁니다.
+    안에서 기다리는 것이 없어서 `async`가 아닙니다. `async with`를 감싸는 자리에서도
+    `with`로 씁니다.
     """
     metrics = TurnMetrics(feature=feature, run_key=run_key)
     try:

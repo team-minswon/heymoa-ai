@@ -51,19 +51,18 @@ class LangGraphAgentRunner(AgentRunner):
     async def session(
         self, turn: ChatTurn, credentials: ToolCredentials
     ) -> AsyncGenerator[AgentSession]:
-        """**계측의 수명이 세션입니다.** 승인이 끼면 `stream()`이 여러 번 불리는데,
-        사용자가 기다린 시간은 그 조각들의 합이 아니라 세션 전체입니다.
+        """계측의 수명이 세션입니다. 승인이 끼면 `stream()`이 여러 번 불리는데,
+        사용자가 기다린 시간은 조각들의 합이 아니라 세션 전체입니다.
 
-        `finally`라 모든 종료 경로가 여기를 지나갑니다 — 클라이언트가 끊어 이
-        컨텍스트가 닫히는 경우까지요. 그 경우가 오히려 "얼마나 기다리다 떠났나"라
-        값이 나갑니다.
+        클라이언트가 끊어 이 컨텍스트가 닫히는 경우도 여기를 지나갑니다. 얼마나
+        기다리다 떠났나가 그때 남습니다.
         """
         profile = self._policy.select(turn)
         graph = self._graph_for(profile)
         # 조회 창구의 수명은 `TurnContext`가 갖습니다. 여기서 만들고 닫으면 그
         # 뒷정리가 그래프 코드에 섞입니다.
         retriever = for_kind(profile.spec.context)
-        # 이 턴 전용 콜백입니다. 끝난 뒤 `measure`가 여기서 trace id를 되받습니다.
+        # 이 턴 전용 콜백입니다. `measure`가 끝날 때 여기서 trace id를 받아 갑니다.
         callbacks = self._callbacks()
         with measure(CHAT, turn.chat_id, callbacks) as metrics:
             async with self._contexts.session() as sources:

@@ -13,11 +13,17 @@ EMBEDDING_TIMEOUT_SECONDS = 20
 
 def build_embeddings(model: str, api_key: str, base_url: str | None = None) -> OpenAIEmbeddings:
     """`base_url`은 임베딩 엔드포인트가 정말 있을 때만 넘기세요. 채팅 게이트웨이
-    주소로 붙으면 404가 나고 그것이 색인 실패로 조용히 삼켜집니다."""
-    # mypy는 필드 이름을, Pylance는 별칭을 원합니다. 런타임은 둘 다 받아서 mypy를 따릅니다.
-    return OpenAIEmbeddings(  # pyright: ignore[reportCallIssue]
-        model=model,
-        openai_api_key=SecretStr(api_key or DUMMY_KEY),
-        openai_api_base=base_url or None,
-        request_timeout=EMBEDDING_TIMEOUT_SECONDS,
+    주소로 붙으면 404가 나고 그것이 색인 실패로 조용히 삼켜집니다.
+
+    생성자에 직접 넘기지 않는 이유는 이 클래스의 인자 이름이 검사 도구마다 다르게
+    보여서, 어느 쪽으로 적어도 한쪽이 막기 때문입니다. 이름이 틀리면 기동 때 바로
+    터집니다.
+    """
+    return OpenAIEmbeddings.model_validate(
+        {
+            "model": model,
+            "api_key": SecretStr(api_key or DUMMY_KEY),
+            "base_url": base_url or None,
+            "timeout": EMBEDDING_TIMEOUT_SECONDS,
+        }
     )

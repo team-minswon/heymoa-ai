@@ -44,9 +44,8 @@ def build_model_node(
         with metrics.stage(CONTEXT_FETCH):
             prompt = await prompts.resolve(spec.prompt)
         bound = model.bind_tools(tools, parallel_tool_calls=False)
-        # 여기도 같은 단계 이름을 씁니다. 갈래마다 이름을 나누면 `model_ms`가 턴의 모델
-        # 구간이 아니라 오케스트레이터의 것만 가리키게 되고, 병목이 provider 안에 있을 때
-        # 그 시간이 어디에도 안 남습니다.
+        # 오케스트레이터와 같은 단계 이름입니다. 나누면 `model_ms`가 턴 전체의 모델
+        # 구간을 못 가리킵니다.
         with metrics.stage(MODEL):
             # 근거가 없습니다. provider는 `task` 하나만 보고 이력을 안 봅니다.
             response = await call_linked(

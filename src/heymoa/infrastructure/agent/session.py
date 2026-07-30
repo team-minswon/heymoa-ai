@@ -75,17 +75,15 @@ class GraphSession(AgentSession):
             yield self._counted(TurnFailed(DomainError(TEMPORARY)))
 
     def _counted(self, event: TurnEvent) -> TurnEvent:
-        """흘리는 것을 그대로 돌려주면서 계측만 합니다.
+        """흘리는 것을 그대로 돌려주면서 세기만 합니다.
 
-        **모든 종료 경로가 이 한 자리를 지나갑니다.** 사건을 내는 자리가 넷(정상·도메인
-        실패·한도 초과·그 밖)이라, 각 자리에 세는 코드를 두면 새 경로가 생길 때 하나가
-        빠지고 그 턴은 지표에서 조용히 사라집니다.
+        사건을 내는 자리가 넷입니다. 자리마다 세는 코드를 두면 새 경로가 생길 때
+        하나가 빠지고, 그 턴이 지표에서 사라집니다.
         """
         metrics = self._context.metrics
         metrics.count_event()
         if isinstance(event, TextDelta):
-            # **내용이 있는 것만 첫 산출물로 셉니다.** `TurnStarted`는 모델을 부르기도 전에
-            # 나가서 항상 0에 가깝고 아무것도 안 알려줍니다.
+            # 빈 델타는 안 셉니다. 화면에 아무것도 안 뜹니다.
             if event.delta:
                 metrics.mark_output()
         elif isinstance(event, ToolStarted):
@@ -136,11 +134,10 @@ class GraphSession(AgentSession):
         return payload
 
     def _config(self) -> RunnableConfig:
-        # `configurable`에는 thread_id만 둡니다. 여기 넣은 스칼라는 checkpoint
-        # metadata로 영속화돼서, 크리덴셜이 섞이면 DB에 남습니다.
+        # `configurable`에는 thread_id만 둡니다. 여기 넣은 스칼라는 checkpoint에
+        # 영속화돼서, 크리덴셜이 섞이면 DB에 남습니다.
         #
-        # `metadata`는 영속화돼도 되는 것뿐입니다 — feature와 run_key로 Langfuse에서
-        # 갈라 봅니다. 콜백은 턴 하나짜리라 `runner`가 만들어 넘깁니다.
+        # `metadata`에는 남아도 되는 것만 넣습니다. feature와 run_key입니다.
         return {
             "configurable": {"thread_id": self._context.turn.chat_id},
             "recursion_limit": self._max_steps,

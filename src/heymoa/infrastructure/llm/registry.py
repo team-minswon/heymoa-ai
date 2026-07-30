@@ -1,6 +1,6 @@
 """같은 조합은 한 번만 만듭니다.
 
-**어떻게 만드는지는 여기 없습니다** (`models.py`). 여기는 몇 개 만드는지만 봅니다.
+어떻게 만드는지는 `models.py`에 있습니다. 여기는 몇 개 만드는지만 봅니다.
 """
 
 from langchain_litellm import ChatLiteLLM
