@@ -14,7 +14,7 @@ from pydantic import SecretStr
 from sqlalchemy import create_engine, text
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
-from conftest import compose_fake
+from tests.integration.conftest import compose_fake
 from heymoa_ai.analysis.adapters.embedding import OpenAIEmbedder
 from heymoa_ai.analysis.domain.entities import TranscriptSegment
 from heymoa_ai.platform.config.settings import (

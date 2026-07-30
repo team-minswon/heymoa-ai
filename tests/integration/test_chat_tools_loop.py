@@ -20,7 +20,7 @@ from httpx import ASGITransport
 from langchain_core.messages import AIMessage, ToolCall
 from sqlalchemy import create_engine, text
 
-from conftest import ScriptedChatModel, _FakeEmbeddings, _Server, app_settings, compose_fake
+from tests.integration.conftest import ScriptedChatModel, _FakeEmbeddings, _Server, app_settings, compose_fake
 from heymoa_ai.analysis.adapters.embedding import OpenAIEmbedder
 from heymoa_ai.analysis.domain.entities import TranscriptSegment
 from heymoa_ai.platform.bootstrap.app import create_app

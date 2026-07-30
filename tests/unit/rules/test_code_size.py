@@ -15,7 +15,7 @@ from pathlib import Path
 
 import pytest
 
-SRC = Path(__file__).resolve().parents[2] / "src"
+from tests.paths import SRC
 
 FUNCTION_LIMIT = 30
 FILE_LIMIT = 250

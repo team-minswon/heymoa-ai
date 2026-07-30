@@ -18,7 +18,7 @@ from fastapi import FastAPI
 from httpx import ASGITransport
 from langchain_core.language_models import BaseChatModel
 
-from conftest import app_settings, compose_fake
+from tests.integration.conftest import app_settings, compose_fake
 from heymoa_ai.platform.bootstrap.app import create_app
 
 CHAT_ID = "0K9GVJT2C4Q2A"

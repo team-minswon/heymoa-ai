@@ -25,7 +25,7 @@ from langchain_core.language_models.fake_chat_models import GenericFakeChatModel
 from langchain_core.messages import AIMessage
 from sqlalchemy import create_engine, text
 
-from conftest import app_settings, compose_fake
+from tests.integration.conftest import app_settings, compose_fake
 from heymoa_ai.platform.bootstrap.app import create_app
 
 CHAT_ID = "0K9GVJT2C4Q2A"

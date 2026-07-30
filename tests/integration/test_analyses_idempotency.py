@@ -10,7 +10,7 @@ import httpx
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
-from conftest import app_settings, compose_fake
+from tests.integration.conftest import app_settings, compose_fake
 from heymoa_ai.analysis.domain.entities import AnalysisResult
 from heymoa_ai.platform.bootstrap.app import create_app
 

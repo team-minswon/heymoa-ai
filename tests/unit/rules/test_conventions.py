@@ -5,7 +5,9 @@ import subprocess
 from collections.abc import Callable
 from pathlib import Path
 
-SCRIPT = str(Path(__file__).resolve().parents[2] / "scripts" / "check-conventions.sh")
+from tests.paths import ROOT, SCRIPTS
+
+SCRIPT = str(SCRIPTS / "check-conventions.sh")
 
 
 def _run(*args: str, stdin: str | None = None) -> subprocess.CompletedProcess[str]:
@@ -104,7 +106,7 @@ def test_commits도_fixup_제목을_통과시킨다(tmp_path: Path) -> None:
     assert got.returncode == 0, got.stderr
 
 
-REPO_ROOT = Path(__file__).resolve().parents[2]
+REPO_ROOT = ROOT
 
 
 def _repo_with_hook(tmp_path: Path) -> tuple[Path, Callable[..., None]]:

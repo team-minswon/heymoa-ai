@@ -8,14 +8,14 @@
 """
 
 import re
-from pathlib import Path
 
 from heymoa_ai.platform.bootstrap.app import create_app
 from heymoa_ai.platform.config.settings import Settings
+from tests.paths import DOCS
+from tests.paths import SRC as SRC_ROOT
 
-ROOT = Path(__file__).resolve().parents[2]
-DOC = ROOT / "docs" / "design" / "architecture.md"
-SRC = ROOT / "src" / "heymoa_ai"
+DOC = DOCS / "design" / "architecture.md"
+SRC = SRC_ROOT / "heymoa_ai"
 
 _BRANCH = re.compile(r"^((?:[│ ]   )*)[├└]── ([a-z_]+)/")
 
