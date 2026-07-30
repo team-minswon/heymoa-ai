@@ -15,7 +15,13 @@ FastAPI + LangGraph, **내부 전용**. 브라우저는 절대 여기 직접 닿
 2. **API 공통 스펙의 원본은 `../docs`의 `origin/main`이다.** 여기로 복사하지 않는다.
    **워킹 트리를 그냥 읽지 마라.** 그 리포는 남의 작업 브랜치에 체크아웃돼 있을 수 있다.
    실제로 그것 때문에 낡은 스키마로 설계를 한 번 썼다.
-   `git -C ../docs show origin/main:develop/MVP1/contracts/openapi3-ai.yml`
+   **`origin/main` ref 자체도 낡는다. 읽기 전에 fetch한다.** 안 하면 병합된 계약 변경이
+   안 보여서, 우리 코드가 계약을 어긴 것처럼 보인다. 실제로 그렇게 진단해서 없는 문제를
+   남의 리포에 이슈로 팔 뻔했다
+   ```bash
+   git -C ../docs fetch origin -q
+   git -C ../docs show origin/main:develop/MVP1/contracts/openapi3-ai.yml
+   ```
 3. **`toolCredentials`는 LangGraph `context=`(runtime context)로만 흐른다.** state는 물론
    **`configurable`에 문자열로 넣어도 checkpoint metadata에 영속화된다.**
    `get_checkpoint_metadata`가 스칼라를 전부 복사하기 때문이다. 로그에는 마스킹된 형태만 남는다
@@ -34,6 +40,7 @@ uv run ruff check .        # 린트   (uv run ruff format . 로 포맷)
 uv run mypy                # 타입   (strict)
 uv run lint-imports --cache-dir .cache/import-linter   # 레이어 의존 방향
 uv run pytest              # 전체   (eval 제외. 돌리려면 uv run pytest -m eval)
+uv run pytest -m "not eval and not integration and not e2e"   # 단위만. not eval을 반드시 적는다
 uv run python -m scripts.harness_loop work   # 무인 루프: Todo 큐→PR (LINEAR_API_KEY 필요)
 uv run python -m scripts.harness_loop land   # merge flow: 리뷰 통과 PR 자동 merge (키 필요, 하네스 PR은 번호 명시)
 # 키 없이 세션에서 돌릴 땐 harness-work skill (전후는 세션, 중간만 run-one)
@@ -46,6 +53,13 @@ uv run python -m scripts.harness_loop land   # merge flow: 리뷰 통과 PR 자�
 
 항상 걸리는 것만 남긴다.
 
+- **주석은 그 코드가 사는 계층의 말로만 쓴다.** 타입 체커·린터·라이브러리 내부 사정을
+  코드 옆에 옮겨 적지 않는다. mypy가 왜 못 좁히는지, 어느 오버로드가 안 맞는지는
+  코드를 읽는 사람에게 필요한 정보가 아니다. 그 자리에는 **이 코드가 무엇을 하려는지**를
+  한 줄로 적는다. 설계 근거는 `docs/`로, 경위는 git으로 보낸다.
+  라이브러리 문서를 인용하지 않는다. 설명이 코드보다 길면 주석이 아니라 문서다
+- **`pytest -m`을 직접 주면 `addopts`의 `not eval`이 풀려서 과금되는 eval이 같이 돈다.**
+  마커를 줄 때는 `not eval`을 항상 같이 적는다 (위 명령어 참고)
 - 이슈는 Linear(label `heymoa-ai`), PR은 GitHub. **status `Todo`인 것만 착수한다.** `Backlog`는 아직 막힌 것이다
 - **식별자(브랜치명·파일명)는 영어만.** 문서 본문·이슈 제목·커밋 메시지는 한글
 - **제목(PR·squash·커밋)은 명사형으로 끝낸다.** 서술어는 본문에. Linear가 PR 제목을 이슈에

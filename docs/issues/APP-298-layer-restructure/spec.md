@@ -92,14 +92,22 @@ sequenceDiagram
 | 역할(profile) | `profiles.yml`에 블록 하나 | 398줄 클래스를 열어야 함 |
 | 역할 판정 조건 | 같은 블록의 `when:` | 코드 분기 |
 | 노드별 모델·추론 강도 | 그 노드의 `model:` · `effort:` 한 줄 | **불가능.** 모델이 하나뿐 |
-| 역할이 쓸 하위 agent | 같은 블록의 `lanes:` 한 줄 | 없음 |
-| 하위 agent의 도구 | lane의 `tools:` 목록 | dict 안 `frozenset` |
+| 역할이 쓸 하위 agent | 같은 블록의 `providers:` 한 줄 | 없음 |
+| 하위 agent의 도구 | intent의 `tools:` 목록 | dict 안 `frozenset` |
 | 분석 섹션 | `sections.yml`에 블록 하나 | 코드 한 줄 (지금도 됨) |
 | 도구 하나 | `tools/<provider>/`에 파일 + yml에 이름 | 파일 + registry 수정 |
-| **하위 agent 하나** | `lanes/`에 파일 + `registry.py` 한 줄 | 불가능 |
+| **하위 agent 하나** | `providers/`에 파일 + `registry.py` 한 줄 | 불가능 |
 
 마지막 둘이 서브그래프 자리다. 스키마와 계층, 왜 그렇게 잘랐는지는
 [`agent-design.md`](agent-design.md)에 있다.
+
+**하위 agent를 부르는 말은 `provider`다.** 이 문서가 처음에 `lane`이라 썼는데
+`agent-design.md`와 yml이 `provider`로 갔다. `lane`은 코드에 없다 — 오케스트레이터가
+고르는 갈래는 `branch`다.
+
+**턴 예산도 데이터다.** 이력을 언제 접나(`demote_after`·`max_chars`)와 오케스트레이터가
+갈래를 몇 번 오가나(`orchestrator_steps`)가 `profiles.yml`의 `limits:`에 있다.
+코드에 두면 회의 길이나 모델이 바뀔 때마다 배포해야 한다.
 
 `.env`와 나누는 기준은 이렇다. **접속 주소·시크릿·환경마다 다른 값은 `.env`**,
 **역할 정의처럼 구조가 있고 환경과 무관한 것은 `yml`**이다. yml은 이미지에 같이 넣는다.
@@ -135,9 +143,14 @@ src/heymoa/
 │   └── dto/                   analysis_job · turn_events · credentials
 ├── infrastructure/
 │   ├── config/                settings · secrets · 로더 · yml
-│   ├── llm/                   registry · models · prompts · caching
-│   ├── agent/                 LangGraph. 계층 넷 (agent-design.md)
-│   ├── tools/                 provider별 폴더
+│   ├── llm/                   registry · prompts · embeddings · measure
+│   ├── runtime.py             AgentContext. 그래프도 도구도 읽는다
+│   ├── context.py             턴 하나짜리 조회 창구
+│   ├── approvals.py           승인 대기. 프로세스 메모리 (D)
+│   ├── rendering/             우리 데이터 → 모델이 읽는 텍스트
+│   ├── agent/                 LangGraph (agent-design.md)
+│   ├── external/              외부 provider 호출만. langchain을 모른다
+│   ├── tools/                 모델에게 보이는 표면. 선언 · 렌더 · 상한
 │   ├── persistence/           engine · checkpointer · repository 둘 · locks
 │   ├── http/                  heymoa-server 클라이언트 · notifier
 │   ├── observability/
@@ -152,6 +165,14 @@ src/heymoa/
 ```
 
 `adapters`는 없다. `platform`도 없다. 둘 다 "다른 데 안 들어가는 것"의 통이었다.
+
+`external/`과 `tools/`를 가른 것은 이 문서를 쓴 뒤에 정했다. 외부 호출과 도구 선언이
+한 파일에 있어서 provider 호출을 테스트하려면 langchain 런타임까지 세워야 했다.
+지금 `external/`은 토큰을 문자열로 받고 응답을 `dict`로 돌려준다.
+
+`runtime.py`가 `agent/` 밖에 있는 이유는 순환이다. `AgentContext`가 `agent/`에 있는
+동안 `tools → agent`와 `agent → tools`가 서로를 import했다. import-linter 계약이
+새 패키지에도 걸려서 이제 CI가 막는다.
 
 domain에 `events/`·`repositories/`·`rules/`도 없다. 셋 다 축이 "성질"이라 무엇에 관한
 것인지를 말해주지 않고, 넣을 것을 세어 보면 각각 이유가 따로 있다.

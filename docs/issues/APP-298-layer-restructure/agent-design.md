@@ -267,9 +267,11 @@ flowchart LR
 | 키 | 누가 쓰나 | 성질 |
 |---|---|---|
 | `messages` | 부모만. checkpoint에 남는 대화 이력 | 서브그래프는 못 본다 — 이력 오염과 프리필 3배를 막는 격리다 |
-| `task` · `intent` | `prep`이 쓰고 서브그래프가 읽는다 | 턴마다 덮어쓴다 |
-| `provider_messages` | 서브그래프 전용 | **덮어쓰기 reducer.** `prep`이 초기화해서 핸드오프마다 새로 시작한다 |
+| `handoff` | `prep`이 쓰고 서브그래프와 `collect`가 읽는다 | `provider`·`intent`·`task`·`tool_call_id` 넷을 한 덩어리로 |
+| `provider_messages` | 서브그래프 전용 | `add_messages` reducer. `prep`이 `RemoveMessage(__remove_all__)`로 비워 핸드오프마다 새로 시작한다 |
 | `provider_summary` | 서브그래프가 쓰고 `collect`가 읽는다 | 요약 문자열 하나 |
+| `provider_approvals` | 승인 노드가 쓰고 실행 노드가 읽는다 | `tool_call_id` → 결정. `==`으로 본다 |
+| `provider_steps` | 모델 노드가 올리고 라우팅이 읽는다 | `max_steps` 판정용 |
 | credentials | 상태에 없다. runtime context로만 | checkpoint에 절대 안 남는다 |
 
 **credentials가 바인딩을 정한다.** profile이 linear를 허용해도 이 사용자가 Linear를 연동
@@ -373,11 +375,13 @@ profiles:           # when:이 판정, orchestrator가 라우팅과 최종 답
     when: { scope: note, kind: shared }
     context: whole_note
     orchestrator: { model: gpt-5, effort: low, prompt: chat/meeting }
-    providers: [linear, github, notes]
+    tools: [notes.read, transcripts.search]   # 직결. 읽기만
+    providers: [linear, github]               # 핸드오프. 밖에 뭘 만든다
 ```
 
-provider 정의는 한 번 하고 profile이 목록으로 고른다. `note`가 `notes` provider를 안
-갖는 이유가 데이터에 보인다 — 컨텍스트가 노트 통째라 검색할 것이 없다.
+provider 정의는 한 번 하고 profile이 목록으로 고른다. **검색은 provider가 아니라
+직결 도구다** — 위 "직결 도구" 표의 근거가 그대로 여기 적용된다. 검색을 서브그래프로
+올리면 가장 흔한 도구 턴이 LLM 2회를 더 문다.
 
 ### `when:`의 규칙
 
@@ -403,20 +407,36 @@ provider 정의는 한 번 하고 profile이 목록으로 고른다. `note`가 `
 ```
 infrastructure/agent/
 ├── runner.py            profile → 컴파일된 그래프. profile마다 하나씩 캐시한다
-├── builder.py           ProfileSpec → 그래프. 계층을 아는 유일한 파일
+├── session.py           턴 하나 스트리밍. 승인에서 멈추고 같은 세션에서 이어진다
+├── builder.py           재료를 나눠 주고 갈래 목록을 만든다. 계층을 아는 유일한 파일
 ├── orchestrator/
-│   ├── graph.py         라우팅과 최종 답. 직결 도구와 핸드오프를 같이 바인딩한다
-│   ├── handoff.py       허용된 provider만 도구 모양으로 노출. task 인자가 컨텍스트 압축
-│   └── state.py
+│   ├── __init__.py      위상만. 갈래를 목록으로 받고 무엇이 있는지 모른다
+│   ├── model.py         라우터이면서 최종 답을 쓴다
+│   ├── binding.py       연동된 provider만 핸드오프로 노출한다
+│   ├── routing.py       누가 맡나만 묻는다. 갈래 이름이 하나도 없다
+│   └── branch.py        갈래가 지키는 계약 (이름·그래프·claims)
+├── branches/            갈래 하나 = 모듈 하나. 늘려도 라우터가 안 바뀐다
+│   ├── handoff/         __init__(prep → provider → collect) · tool · prep · collect
+│   ├── direct_tools.py  검색류. 승인 게이트가 없어서 읽기 전용만
+│   └── refusal.py       아무도 안 맡은 호출에 답한다. 도구 목록을 같이 준다
 ├── providers/
-│   ├── registry.py      이름 → provider 빌더
-│   ├── loop.py          공통 골격: 묶음 바인딩 → 호출 → 승인 → 실행 → 탈출 판정
-│   ├── linear.py        프롬프트와 탈출 조건만 다르다
-│   └── github.py
-├── nodes/
-│   ├── call_model.py
-│   ├── approval.py      interrupt만 한다. 다른 일을 섞으면 재개 때 두 번 돈다
-│   └── run_tools.py     승인된 호출만 실행한다
+│   ├── registry.py      이름 → 그 provider의 규칙. 등록은 한 줄
+│   ├── loop.py          공통 골격: 호출 → 승인 → 실행 → 탈출 판정
+│   ├── exits.py         탈출 판정 (헛돎·연속 실패·한도)
+│   ├── guard.py         provider별 규칙의 계약
+│   ├── linear.py        한 작업에 이슈 생성 한 번
+│   ├── github.py        생성 전 검색 강제 (REST에 멱등 키가 없다)
+│   └── nodes/
+│       ├── model.py
+│       ├── approval.py  interrupt만 한다. 다른 일을 섞으면 재개 때 두 번 돈다
+│       ├── tools.py     승인된 호출만 실행한다
+│       ├── routing.py   다음 노드 이름
+│       └── summary.py   위로 올려보내는 한 줄
+├── context/             모델에 무엇을 실을까
+│   ├── history.py       이력 세 겹 중 뒤 둘 (강등·요약)
+│   └── retrievers/      근거 방식 하나 = 모듈 하나 (whole_note · note_index)
+├── stream/              events(스트림 → 사건) · roles(노드 역할)
+├── tool_output.py       도구 결과 다듬기. 직결과 provider가 같이 쓴다
 ├── state.py             provider 결과가 위로 합쳐지는 reducer
 ├── runtime.py           toolCredentials가 흐르는 유일한 통로
 └── events.py            스트림 → TurnEvent. langgraph_node로 어느 텍스트를 흘릴지 가른다
@@ -447,6 +467,15 @@ domain/entities/chat.py        ProfileMatch. 조건 하나의 판정과 구체�
 
 `providers/loop.py`가 공통 골격이고, `builder.py`가 계층을 조립하는 유일한 자리다.
 그래프는 profile 수만큼 컴파일되고 기동 때 한 번이다.
+
+**핸드오프는 서브그래프 하나다.** `prep`·provider·`collect`를 오케스트레이터에 형제
+노드로 늘어놓지 않는다. 늘어놓으면 provider가 늘 때 최상위 노드가 셋씩 늘고,
+`prep`과 `collect`가 짝이라는 사실이 위상에만 남는다. 2단 중첩에서도 재개는 안전하다 —
+`interrupt`가 최상위 snapshot에 올라오고 `prep`은 다시 돌지 않는다 (실측 확인).
+
+중첩이 하나를 요구한다. 부모가 받는 서브그래프 업데이트에는 그 서브그래프의 **상태
+전체**가 실린다. 누적된 이력이 통째로 들어 있어서, `events`가 노드를 화이트리스트로
+보지 않으면 지난 턴의 도구 사건이 이번 턴에 다시 나간다. 그 목록이 `NodeRoles`다.
 
 ## 늘릴 때 고치는 곳
 
