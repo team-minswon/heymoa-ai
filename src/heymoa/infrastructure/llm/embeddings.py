@@ -11,9 +11,7 @@ EMBEDDING_TIMEOUT_SECONDS = 20
 바깥 상한에 먼저 닿고, 그러면 어디서 막혔는지 안 남습니다."""
 
 
-def build_embeddings(
-    model: str, api_key: str, base_url: str | None = None
-) -> OpenAIEmbeddings:
+def build_embeddings(model: str, api_key: str, base_url: str | None = None) -> OpenAIEmbeddings:
     """`base_url`은 임베딩 엔드포인트가 정말 있을 때만 넘기세요. 채팅 게이트웨이
     주소로 붙으면 404가 나고 그것이 색인 실패로 조용히 삼켜집니다."""
     # mypy는 필드 이름을, Pylance는 별칭을 원합니다. 런타임은 둘 다 받아서 mypy를 따릅니다.

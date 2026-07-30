@@ -5,20 +5,18 @@
 """
 
 from collections.abc import Collection, Iterable
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Any
 
-import httpx
 from langchain_core.tools import BaseTool
 
 from heymoa.application.interfaces.transcript_search import TranscriptSearch
+from heymoa.infrastructure.external.http import Transport
 from heymoa.infrastructure.tools.spec import ToolSpec
 
 __all__ = ["ToolCatalog", "ToolDeps"]
 
 TRUNCATED = "\n\n(결과가 길어 앞부분만 실었습니다)"
-
-EXTERNAL_TIMEOUT_SECONDS = 15.0
 
 
 @dataclass(frozen=True, slots=True)
@@ -29,12 +27,8 @@ class ToolDeps:
     """
 
     search: TranscriptSearch
-    external_transport: Any = None
-    """외부 provider 호출을 갈아끼우는 자리입니다. 테스트가 씁니다."""
-
-    def external_client(self) -> httpx.AsyncClient:
-        """provider마다 인증이 달라서 클라이언트를 공유하지 않습니다."""
-        return httpx.AsyncClient(timeout=EXTERNAL_TIMEOUT_SECONDS, transport=self.external_transport)
+    external: Transport = field(default_factory=Transport)
+    """외부 provider 호출을 낼 자리입니다. 테스트가 transport를 갈아끼웁니다."""
 
 
 class ToolCatalog:
@@ -50,14 +44,42 @@ class ToolCatalog:
         """승인 게이트가 실행 직전에 대조하는 집합입니다."""
         return frozenset(spec.model_name for spec in self._specs if spec.kind == "write")
 
+    def is_write(self, model_name: str) -> bool:
+        spec = self._by_model_name.get(model_name)
+        return spec is not None and spec.kind == "write"
+
     def contract_name(self, model_name: str) -> str:
         """모르는 이름(모델이 지어낸 것)은 그대로 돌려줍니다."""
         spec = self._by_model_name.get(model_name)
         return spec.name if spec else model_name
 
+    def summarize(self, model_name: str, args: Any) -> str | None:
+        """승인 카드 한 줄입니다. 모르는 도구나 잘못된 JSON도 실행을 막지 않습니다.
+
+        `Exception`을 통째로 잡습니다. 카드를 못 만드는 것이 승인을 못 받는 것보다
+        가벼운데, 좁게 잡으면 어느 provider가 새 예외를 내는 날 턴이 죽습니다.
+        """
+        spec = self._by_model_name.get(model_name)
+        if spec is None or spec.summarize is None or not isinstance(args, dict):
+            return None
+        try:
+            return spec.summarize(args)
+        except Exception:
+            return None
+
     def has_write(self, bundles: Collection[str]) -> bool:
         """직결 도구 검증용입니다. 승인 게이트 밖에 쓰기가 섞이면 기동을 막아야 합니다."""
         return any(spec.kind == "write" for spec in self._for_bundles(bundles))
+
+    def needs_credentials(self, bundles: Collection[str]) -> frozenset[str]:
+        """이 묶음들이 요구하는 연동입니다.
+
+        직결 도구 검증이 씁니다. 직결은 연동 필터 없이 통째로 바인딩되므로, 연동이
+        필요한 도구가 섞이면 안 연결한 사용자에게도 보이고 부르면 401로 끝납니다.
+        """
+        return frozenset(
+            spec.credential for spec in self._for_bundles(bundles) if spec.credential is not None
+        )
 
     def unknown_bundles(self, bundles: Collection[str]) -> frozenset[str]:
         return frozenset(bundles) - self.bundle_names
@@ -75,6 +97,23 @@ class ToolCatalog:
             for spec in self._for_bundles(bundles)
             if spec.credential is None or spec.credential in integrations
         ]
+
+    def build_all(self, bundles: Collection[str], deps: ToolDeps) -> list[BaseTool]:
+        """연동을 안 보고 전부 폅니다. 실행 노드가 씁니다.
+
+        실행 쪽은 무엇이 올지 몰라서 다 들고 있어야 하고, 부를 수 있는지는
+        `model_names`가 호출 직전에 다시 봅니다.
+        """
+        return [spec.build(deps) for spec in self._for_bundles(bundles)]
+
+    def model_names(
+        self, bundles: Collection[str], integrations: Collection[str]
+    ) -> frozenset[str]:
+        return frozenset(
+            spec.model_name
+            for spec in self._for_bundles(bundles)
+            if spec.credential is None or spec.credential in integrations
+        )
 
     def clamp(self, model_name: str, text: str) -> str:
         """결과를 그 도구의 상한까지 줄입니다. 행 단위로 자릅니다.

@@ -1,17 +1,18 @@
 """외부 provider를 부르는 공통 경로.
 
-실패는 `FailureError`로 올리고 각 도구가 경계에서 잡아 `ToolResult`로 바꿉니다.
-밖으로 새면 도구 실패 하나가 턴 전체를 죽입니다.
+이 계층은 **langchain도 LangGraph도 모릅니다.** 토큰을 문자열로 받고 응답을 `dict`로
+돌려줍니다. 도구 선언과 렌더는 `tools/`가 갖습니다. 갈라 두면 provider 호출을
+httpx transport 하나만 세워서 테스트할 수 있습니다.
+
+실패는 `FailureError`로 올립니다. 사용자에게 보여줄 문구를 이미 들고 있고,
+`tools/`의 경계가 그것을 `ToolResult`로 바꿉니다.
 """
 
 from collections.abc import Callable
+from dataclasses import dataclass
 from typing import Any
 
 import httpx
-from langchain.tools import ToolRuntime
-
-from heymoa.infrastructure.agent.runtime import AgentContext
-from heymoa.infrastructure.tools.catalog import ToolDeps
 
 type Json = dict[str, "Json"] | list["Json"] | str | int | float | bool | None
 """JSON 본문입니다. provider마다 모양이 달라서 이 이상 못 좁힙니다."""
@@ -19,8 +20,10 @@ type Json = dict[str, "Json"] | list["Json"] | str | int | float | bool | None
 __all__ = [
     "EXPIRED",
     "MALFORMED",
+    "TIMEOUT_SECONDS",
     "FailureError",
     "Json",
+    "Transport",
     "as_dict",
     "bearer",
     "request",
@@ -34,27 +37,39 @@ MALFORMED = "외부 도구가 예상과 다른 응답을 줬습니다."
 EXPIRED = "연동이 만료됐습니다. 워크스페이스 설정에서 다시 연결해 주세요."
 """401·403의 사용자 문구입니다. 어느 provider든 유저가 할 일이 같아서 하나입니다."""
 
+TIMEOUT_SECONDS = 15.0
+
 
 class FailureError(Exception):
-    """사용자에게 보여줄 실패입니다. provider 모듈 밖으로 나가지 않습니다."""
+    """사용자에게 보여줄 실패입니다. 이 계층 밖으로 나가지 않습니다."""
 
 
-def bearer(runtime: ToolRuntime[AgentContext], provider: str) -> str:
-    """`toolCredentials`에서 꺼내 `Bearer`를 붙입니다. server는 접두 없는 토큰을 줍니다.
+@dataclass(frozen=True, slots=True)
+class Transport:
+    """외부 호출을 낼 클라이언트입니다. provider마다 인증이 달라 공유하지 않습니다."""
+
+    transport: Any = None
+    """테스트가 갈아끼우는 자리입니다."""
+
+    def client(self) -> httpx.AsyncClient:
+        return httpx.AsyncClient(timeout=TIMEOUT_SECONDS, transport=self.transport)
+
+
+def bearer(token: str) -> str:
+    """`Bearer`를 붙입니다. server는 접두 없는 토큰을 줍니다.
 
     안 붙이면 승인까지 받은 쓰기가 401로 끝납니다.
     """
-    token = runtime.context.credentials.values.get(provider, "")
     return f"Bearer {token}" if token else ""
 
 
 async def request(
-    deps: ToolDeps,
+    transport: Transport,
     method: str,
     url: str,
     *,
     headers: dict[str, str],
-    json: dict[str, object] | None = None,
+    json: dict[str, Any] | None = None,
     params: dict[str, str] | None = None,
     describe: Callable[[int, Json], str] | None = None,
 ) -> Json:
@@ -64,7 +79,7 @@ async def request(
     상태 코드만 나가서 사용자가 무엇을 고쳐야 하는지 모릅니다.
     """
     try:
-        async with deps.external_client() as client:
+        async with transport.client() as client:
             response = await client.request(method, url, headers=headers, json=json, params=params)
         if response.status_code in (401, 403):
             raise FailureError(EXPIRED)

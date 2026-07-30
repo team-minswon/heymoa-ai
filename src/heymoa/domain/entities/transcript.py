@@ -55,9 +55,7 @@ class Transcript:
             for index, (text, start_ms) in enumerate(self._grouped(max_size, measure))
         )
 
-    def _grouped(
-        self, max_size: int, measure: Callable[[str], int]
-    ) -> Iterator[tuple[str, int]]:
+    def _grouped(self, max_size: int, measure: Callable[[str], int]) -> Iterator[tuple[str, int]]:
         # 이어 붙인 결과를 잽니다. 발화 크기만 더하면 사이에 들어가는 빈칸이 빠져서
         # 한도를 넘긴 조각이 나옵니다.
         joiner = measure(JOINER)

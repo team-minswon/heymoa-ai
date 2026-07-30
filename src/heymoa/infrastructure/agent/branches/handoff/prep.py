@@ -1,0 +1,53 @@
+"""이력을 `task` 하나로 좁히는 노드.
+
+부수 효과가 없어서 재개 때 다시 돌아도 안전합니다. **provider가 이력을 못 보는
+격리가 여기서 생깁니다** — 이력 오염과 프리필 3배를 막습니다.
+"""
+
+from typing import Any
+
+from langchain_core.messages import AIMessage, HumanMessage, RemoveMessage
+from langgraph.graph.message import REMOVE_ALL_MESSAGES
+
+from heymoa.infrastructure.agent.branches.handoff import tool
+from heymoa.infrastructure.agent.state import (
+    APPROVALS,
+    HANDOFF,
+    MESSAGES,
+    PROVIDER_MESSAGES,
+    STEPS,
+    SUMMARY,
+    AgentState,
+    Handoff,
+    Node,
+)
+
+__all__ = ["build_prep_node"]
+
+
+def build_prep_node(provider: str) -> Node:
+    """라우터가 이 갈래를 골랐다는 것은 인자가 이미 `tool.valid`를 통과했다는 뜻입니다."""
+
+    def prep(state: AgentState) -> dict[str, Any]:
+        message = state[MESSAGES][-1]
+        if not isinstance(message, AIMessage):
+            raise TypeError("handoff 앞 메시지가 AIMessage가 아닙니다")
+        call = message.tool_calls[0]
+        intent, task = tool.task_of(call)
+        handoff: Handoff = {
+            "provider": provider,
+            "intent": intent,
+            "task": task,
+            "tool_call_id": str(call["id"]),
+        }
+        return {
+            HANDOFF: handoff,
+            # 핸드오프마다 새로 시작합니다. 비우지 않으면 지난 작업의 도구 결과가
+            # 다음 provider 호출에 실려서 모델이 이미 한 일을 또 합니다.
+            PROVIDER_MESSAGES: [RemoveMessage(id=REMOVE_ALL_MESSAGES), HumanMessage(task)],
+            APPROVALS: {},
+            SUMMARY: "",
+            STEPS: 0,
+        }
+
+    return prep

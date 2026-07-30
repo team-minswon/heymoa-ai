@@ -3,8 +3,8 @@
 from langchain.tools import ToolRuntime, tool
 from langchain_core.tools import BaseTool
 
-from heymoa.application.dto.notes import NoteSnapshot
-from heymoa.infrastructure.agent.runtime import AgentContext
+from heymoa.infrastructure.rendering import notes
+from heymoa.infrastructure.runtime import AgentContext
 from heymoa.infrastructure.tools.catalog import ToolDeps
 from heymoa.infrastructure.tools.result import ToolResult, success
 from heymoa.infrastructure.tools.spec import ToolSpec
@@ -15,21 +15,6 @@ MAX_NOTE_CHARS = 8000
 """전사 전문이 오는 도구라 다른 도구보다 넉넉합니다."""
 
 NOT_IN_WORKSPACE = "그 노트는 이 워크스페이스에 없습니다."
-NO_TRANSCRIPT = "(전사가 아직 없습니다)"
-NO_SUMMARY = "이 회의는 아직 진행 중이라 요약이 없습니다."
-
-
-def render_note(note: NoteSnapshot) -> str:
-    """제목, 요약, 전사 순서입니다. 자라는 것이 맨 뒤여야 프롬프트 캐시가 삽니다."""
-    summary = (
-        f"## 요약\n{note.summary.overview}\n\n"
-        f"## 액션아이템\n{note.summary.action_items}\n\n"
-        f"## 인사이트\n{note.summary.insights}"
-        if note.summary
-        else NO_SUMMARY
-    )
-    transcript = "\n".join(line.text for line in note.lines) or NO_TRANSCRIPT
-    return f"# {note.title}\n\n{summary}\n\n## 전사\n{transcript}"
 
 
 def build_notes_read(deps: ToolDeps) -> BaseTool:
@@ -47,8 +32,7 @@ def build_notes_read(deps: ToolDeps) -> BaseTool:
         allowed = await context.sources.workspace_notes(context.turn.workspace_id)
         if not allowed.allows(note_id):
             return success(NOT_IN_WORKSPACE)
-        note = await context.sources.note(note_id)
-        return success(render_note(note))
+        return success(notes.note(await context.sources.note(note_id)))
 
     return notes_read
 

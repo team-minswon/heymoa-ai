@@ -1,0 +1,108 @@
+"""이력을 모델에게 넘기기 전에 접습니다.
+
+`agent-design.md`가 정한 세 겹 중 뒤 둘입니다. 첫 겹(도구 결과 상한)은 상태에 넣기
+전에 `tool_output.normalize`가 이미 잘랐습니다.
+
+| 겹 | 무엇 | 어디 |
+|---|---|---|
+| 1 | 도구 결과 상한 | `tool_output.normalize`. 상태에 넣기 전 |
+| 2 | 오래된 도구 결과 강등 | 여기. 조립 시점 |
+| 3 | 문턱 넘으면 앞부분 요약 | 여기. 조립 시점 |
+
+**checkpoint는 안 건드립니다.** 접는 것은 이 호출에 실을 사본이고 상태는 그대로
+둡니다. 상태를 접으면 되돌릴 수 없고, 다음 턴에 더 접을 수도 없습니다.
+
+접은 결과가 이력 맨 앞에 들어가도 전사 블록 앞은 안 깨집니다. `[지시][전사][이력]`
+순서가 여기서도 맞습니다.
+"""
+
+from collections.abc import Sequence
+
+from langchain_core.messages import AnyMessage, SystemMessage, ToolMessage
+
+__all__ = ["DEMOTE_AFTER", "MAX_HISTORY_CHARS", "fold"]
+
+DEMOTE_AFTER = 4
+"""이만큼 뒤로 밀린 도구 결과는 한 줄로 강등합니다.
+
+모델이 방금 부른 결과는 온전히 봐야 하고, 넷쯤 지난 검색 결과는 "무엇을 찾았다"만
+남으면 됩니다. 온전히 두면 checkpoint에 쌓인 결과가 매 턴 프리필에 다시 실립니다.
+"""
+
+DEMOTED = "({tool} 결과는 오래돼서 접었습니다. 필요하면 다시 부르세요)"
+
+MAX_HISTORY_CHARS = 24_000
+"""이력이 이 크기를 넘으면 앞부분을 한 메시지로 접습니다.
+
+전사(약 2만 토큰)와 따로 셉니다. 이력만으로 이 크기를 넘는 대화는 앞쪽이 이미
+답에 안 쓰이는 구간입니다.
+"""
+
+FOLDED = "(앞선 대화 {count}개는 길어서 접었습니다. 이어지는 내용만 남겼습니다)"
+
+
+def fold(
+    messages: Sequence[AnyMessage],
+    *,
+    demote_after: int = DEMOTE_AFTER,
+    max_chars: int = MAX_HISTORY_CHARS,
+) -> list[AnyMessage]:
+    """이 호출에 실을 이력입니다. 원본은 안 바뀝니다."""
+    return _summarize(_demote(messages, demote_after), max_chars)
+
+
+def _demote(messages: Sequence[AnyMessage], after: int) -> list[AnyMessage]:
+    """뒤에서 `after`개 안에 든 도구 결과만 온전히 남깁니다."""
+    kept: list[AnyMessage] = []
+    seen_tools = 0
+    for message in reversed(messages):
+        if isinstance(message, ToolMessage):
+            seen_tools += 1
+            if seen_tools > after:
+                kept.append(_one_line(message))
+                continue
+        kept.append(message)
+    kept.reverse()
+    return kept
+
+
+def _one_line(message: ToolMessage) -> ToolMessage:
+    """같은 `tool_call_id`를 지킵니다. 지우면 대응 없는 `tool_call`이 남습니다."""
+    return ToolMessage(
+        content=DEMOTED.format(tool=message.name or "도구"),
+        tool_call_id=message.tool_call_id,
+        name=message.name,
+        status=message.status,
+    )
+
+
+def _summarize(messages: list[AnyMessage], max_chars: int) -> list[AnyMessage]:
+    """앞에서부터 접어서 문턱 아래로 내립니다.
+
+    **자르는 자리를 사용자 발화로 맞춥니다.** 도구 결과 중간에서 자르면 대응 없는
+    `tool_call`이 남아 다음 모델 호출이 400으로 죽습니다.
+    """
+    if _size(messages) <= max_chars:
+        return messages
+    for cut in _boundaries(messages):
+        tail = messages[cut:]
+        if _size(tail) <= max_chars:
+            return [SystemMessage(FOLDED.format(count=cut)), *tail]
+    return messages
+
+
+def _boundaries(messages: Sequence[AnyMessage]) -> list[int]:
+    """자를 수 있는 자리입니다. 도구 호출 사슬을 끊지 않는 지점만 고릅니다."""
+    return [
+        index
+        for index, message in enumerate(messages)
+        if index > 0 and not isinstance(message, ToolMessage) and not _has_calls(message)
+    ]
+
+
+def _has_calls(message: AnyMessage) -> bool:
+    return bool(getattr(message, "tool_calls", None))
+
+
+def _size(messages: Sequence[AnyMessage]) -> int:
+    return sum(len(str(message.content)) for message in messages)

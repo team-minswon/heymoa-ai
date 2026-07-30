@@ -1,16 +1,14 @@
-"""모델은 여기서만 만듭니다.
+"""같은 조합은 한 번만 만듭니다.
 
-litellm이 provider를 가립니다. 모델 이름에 provider를 담고(`gpt-5`는 OpenAI,
-`bedrock/...`은 Bedrock), 코드는 갈라지지 않습니다.
+**어떻게 만드는지는 여기 없습니다** (`models.py`). 여기는 몇 개 만드는지만 봅니다.
 """
 
 from langchain_litellm import ChatLiteLLM
 
 from heymoa.application.policies.nodes import NodeSpec
+from heymoa.infrastructure.llm import models
 
 __all__ = ["ModelRegistry"]
-
-REQUEST_TIMEOUT_SECONDS = 120
 
 
 class ModelRegistry:
@@ -24,11 +22,5 @@ class ModelRegistry:
     def chat_model(self, spec: NodeSpec) -> ChatLiteLLM:
         key = (spec.model, spec.effort.value)
         if key not in self._models:
-            self._models[key] = ChatLiteLLM(
-                model=spec.model,
-                api_key=self._api_key,
-                api_base=self._api_base,
-                model_kwargs={"reasoning_effort": spec.effort.value},
-                request_timeout=REQUEST_TIMEOUT_SECONDS,
-            )
+            self._models[key] = models.build(spec, self._api_key, self._api_base)
         return self._models[key]

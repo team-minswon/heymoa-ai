@@ -1,16 +1,16 @@
 """도구 하나의 선언. provider 모듈이 `SPECS`로 내놓고 카탈로그가 모읍니다."""
 
 import re
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass
-from typing import TYPE_CHECKING, Literal
+from typing import TYPE_CHECKING, Any, Literal
 
 from langchain_core.tools import BaseTool
 
 if TYPE_CHECKING:
     from heymoa.infrastructure.tools.catalog import ToolDeps
 
-__all__ = ["MODEL_NAME_PATTERN", "ToolSpec"]
+__all__ = ["MODEL_NAME_PATTERN", "ToolSpec", "one_line"]
 
 MODEL_NAME_PATTERN = re.compile(r"^[a-zA-Z0-9_-]+$")
 """모델에게 보이는 이름의 허용 형태입니다. 점이 있으면 첫 요청부터 400입니다."""
@@ -36,7 +36,26 @@ class ToolSpec:
     """결과 상한입니다. 도구 결과는 checkpoint에 남아 이후 턴에 계속 실리므로
     상한이 없으면 긴 조회 하나가 대화를 영원히 무겁게 합니다."""
 
+    summarize: Callable[[Mapping[str, Any]], str] | None = None
+    """승인 카드 한 줄을 만듭니다. 쓰기 도구가 자기 것을 갖습니다.
+
+    받는 인자는 모델이 만든 **검증 전** JSON입니다. 타입을 가정하지 말고, 어떤 값이
+    와도 문자열을 내야 합니다.
+    """
+
     @property
     def model_name(self) -> str:
         """모델에게 보이는 이름입니다. 점을 밑줄로 바꿉니다."""
         return self.name.replace(".", "_")
+
+
+TITLE_CHARS = 60
+"""카드에 실을 제목 길이입니다. 카드는 한 줄이고 제목은 아직 검증 전입니다."""
+
+
+def one_line(value: Any) -> str:
+    """무엇이 와도 카드 한 줄에 들어가는 문자열로 만듭니다.
+
+    모양이 이상한 값도 그대로 보여줍니다. 승인하는 사람에게는 그것도 정보입니다.
+    """
+    return " ".join(str(value).split())[:TITLE_CHARS] if value else ""

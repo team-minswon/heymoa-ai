@@ -7,6 +7,13 @@
 # 있는 루프입니다. `intents`는 오케스트레이터가 넘길 때 고르는 값이고, 그 값이 도구
 # 범위를 좁힙니다. provider에 도구가 몇 개든 오케스트레이터가 읽는 것은 provider 목록뿐입니다.
 
+# 한 턴이 태울 예산입니다. 코드에 두면 회의 길이나 모델이 바뀔 때마다 배포해야 합니다.
+limits:
+  history:
+    demote_after: 4      # 이만큼 뒤로 밀린 도구 결과는 한 줄로 접는다
+    max_chars: 24000     # 이력만의 예산. 전사 블록은 context:가 정한다
+  orchestrator_steps: 50 # 갈래를 몇 번 갔다 오나. provider의 max_steps와 다르다
+
 # intent가 가리키는 묶음은 카탈로그에 실재해야 합니다. 없는 것을 적으면 기동이 막힙니다.
 # projects·cycles·pull_requests는 그 도구가 생길 때 한 줄씩 늘립니다.
 providers:
@@ -15,6 +22,7 @@ providers:
     effort: medium
     prompt: providers/linear
     max_steps: 6
+    max_failures: 2
     intents:
       issues:
         tools: [linear.issues]
@@ -24,6 +32,7 @@ providers:
     effort: medium
     prompt: providers/github
     max_steps: 6
+    max_failures: 2
     intents:
       issues:
         tools: [github.issues]

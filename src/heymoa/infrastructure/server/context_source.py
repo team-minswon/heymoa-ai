@@ -4,8 +4,8 @@ from pydantic import BaseModel
 from heymoa.application.dto.notes import NoteSnapshot, WorkspaceNotes
 from heymoa.application.interfaces.context import ContextSource
 from heymoa.domain.exceptions import ContextUnavailableError
-from heymoa.infrastructure.http.auth import INTERNAL_TOKEN_HEADER
-from heymoa.infrastructure.http.schemas import NoteContextBody, WorkspaceNotesBody
+from heymoa.infrastructure.server.auth import INTERNAL_TOKEN_HEADER
+from heymoa.infrastructure.server.schemas import NoteContextBody, WorkspaceNotesBody
 
 __all__ = ["HttpContextSource"]
 
@@ -22,9 +22,7 @@ class HttpContextSource(ContextSource):
         return body.to_snapshot()
 
     async def workspace_notes(self, workspace_id: str) -> WorkspaceNotes:
-        body = await self._get(
-            f"/internal/v1/workspaces/{workspace_id}/notes", WorkspaceNotesBody
-        )
+        body = await self._get(f"/internal/v1/workspaces/{workspace_id}/notes", WorkspaceNotesBody)
         return WorkspaceNotes(
             workspace_id=workspace_id,
             notes=tuple(note.to_brief() for note in body.notes),

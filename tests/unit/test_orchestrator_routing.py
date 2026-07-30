@@ -1,0 +1,75 @@
+"""오케스트레이터가 어느 갈래로 가나.
+
+**갈래를 늘려도 라우터가 안 바뀌는 것**이 여기서 지켜집니다. 판정은 각 갈래의
+`claims`가 갖고 라우터는 "누가 맡나"만 묻습니다.
+
+답 없는 `tool_call`이 남으면 다음 모델 호출이 400으로 죽습니다. 그래서 섞인 호출은
+쪼개지 않고 통째로 거절 갈래가 받습니다.
+"""
+
+from langchain_core.messages import AIMessage, HumanMessage
+from langgraph.graph import END
+
+from heymoa.infrastructure.agent.orchestrator.branch import Branch, ToolCall
+from heymoa.infrastructure.agent.orchestrator.routing import route, route_map
+
+
+def _branch(name: str, owns: str) -> Branch:
+    return Branch(name=name, graph=object(), claims=lambda call: call.get("name") == owns)
+
+
+def _state(*names: str) -> dict[str, object]:
+    calls = [{"name": name, "args": {}, "id": f"c{i}"} for i, name in enumerate(names)]
+    return {"messages": [HumanMessage("질문"), AIMessage("", tool_calls=calls)]}
+
+
+SEARCH = _branch("direct_tools", "transcripts_search")
+LINEAR = _branch("handoff_linear", "handoff_linear")
+REFUSAL = Branch(name="refusal", graph=object(), claims=lambda call: False)
+
+
+def test_도구를_안_부르면_그게_답이다() -> None:
+    state = {"messages": [HumanMessage("질문"), AIMessage("답입니다")]}
+    assert route(state, [SEARCH, LINEAR], REFUSAL) == END  # type: ignore[arg-type]
+
+
+def test_맡는_갈래로_보낸다() -> None:
+    assert route(_state("handoff_linear"), [SEARCH, LINEAR], REFUSAL) == "handoff_linear"  # type: ignore[arg-type]
+
+
+def test_한_갈래가_여러_호출을_다_맡으면_그리로_보낸다() -> None:
+    state = _state("transcripts_search", "transcripts_search")
+    assert route(state, [SEARCH, LINEAR], REFUSAL) == "direct_tools"  # type: ignore[arg-type]
+
+
+def test_서로_다른_갈래가_섞이면_거절이_통째로_받는다() -> None:
+    """쪼개서 보내면 한 갈래가 답하지 않은 호출이 남고 다음 호출이 400으로 죽습니다."""
+    state = _state("handoff_linear", "transcripts_search")
+    assert route(state, [SEARCH, LINEAR], REFUSAL) == "refusal"  # type: ignore[arg-type]
+
+
+def test_지어낸_이름은_거절로_간다() -> None:
+    assert route(_state("notion_create"), [SEARCH, LINEAR], REFUSAL) == "refusal"  # type: ignore[arg-type]
+
+
+def test_라우트_표에_END와_모든_갈래가_들어간다() -> None:
+    routes = route_map([SEARCH, LINEAR], REFUSAL)
+    assert set(routes) == {END, "direct_tools", "handoff_linear", "refusal"}
+
+
+def test_갈래를_늘려도_라우터_코드가_안_바뀐다() -> None:
+    """새 갈래를 목록에 넣기만 하면 라우팅이 따라옵니다."""
+    notion = _branch("handoff_notion", "handoff_notion")
+    state = _state("handoff_notion")
+    assert route(state, [SEARCH, LINEAR, notion], REFUSAL) == "handoff_notion"  # type: ignore[arg-type]
+
+
+def test_인자가_틀린_핸드오프는_그_갈래가_안_맡는다() -> None:
+    """맡아 놓고 안에서 터지면 prep이 예외를 내고 턴이 통째로 죽습니다."""
+
+    def strict(call: ToolCall) -> bool:
+        args = call.get("args")
+        return call.get("name") == "handoff_linear" and isinstance(args, dict) and bool(args)
+
+    picky = Branch(name="handoff_linear", graph=object(), claims=strict)
+    assert route(_state("handoff_linear"), [picky], REFUSAL) == "refusal"  # type: ignore[arg-type]

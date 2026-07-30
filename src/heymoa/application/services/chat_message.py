@@ -29,12 +29,16 @@ class ChatMessageService:
     async def __call__(
         self, turn: ChatTurn, credentials: ToolCredentials
     ) -> AsyncIterator[TurnEvent]:
-        async with self._lock.hold(turn.chat_id), self._gate.session(turn.chat_id) as approvals:
+        async with (
+            self._lock.hold(turn.chat_id),
+            self._gate.session(turn.chat_id) as approvals,
+            self._runner.session(turn, credentials) as agent,
+        ):
             resume: ApprovalDecision | None = None
             while True:
                 pending: ApprovalRequest | None = None
                 # `async for`만 쓰면 우리가 중간에 닫힐 때 이 스트림이 미아가 됩니다.
-                async with aclosing(self._runner.stream(turn, credentials, resume)) as events:
+                async with aclosing(agent.stream(resume)) as events:
                     async for event in events:
                         if isinstance(event, ApprovalRequested):
                             await approvals.expect(event.request.approval_id)

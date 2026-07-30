@@ -17,10 +17,12 @@ from heymoa.domain.entities.chat import ChatKind, ChatScope, ChatTurn, ProfileMa
 __all__ = [
     "ChatPolicy",
     "ContextKind",
+    "HistoryLimits",
     "IntentSpec",
     "ProfileSpec",
     "ProviderSpec",
     "ResolvedProfile",
+    "TurnLimits",
 ]
 
 
@@ -33,6 +35,33 @@ class ContextKind(StrEnum):
 
     NOTE_INDEX = "note_index"
     """노트 목록만 넣습니다. 본문은 도구가 필요할 때 읽습니다."""
+
+
+class HistoryLimits(BaseModel):
+    """이력을 언제 접나. 세 겹 중 뒤 둘의 문턱입니다.
+
+    코드에 두면 회의 길이나 모델이 바뀔 때마다 배포를 해야 합니다. 늘어나는 축이라
+    데이터입니다.
+    """
+
+    model_config = ConfigDict(frozen=True)
+
+    demote_after: int = Field(gt=0)
+    """이만큼 뒤로 밀린 도구 결과는 한 줄로 접습니다. 방금 부른 것은 온전히 봐야 합니다."""
+
+    max_chars: int = Field(gt=0)
+    """이력만의 예산입니다. 전사 블록과 따로 셉니다 — 그쪽은 컨텍스트가 정합니다."""
+
+
+class TurnLimits(BaseModel):
+    """한 턴이 태울 수 있는 예산입니다. 역할 정의의 일부라 환경이 아니라 yml에 있습니다."""
+
+    model_config = ConfigDict(frozen=True)
+
+    history: HistoryLimits
+    orchestrator_steps: int = Field(gt=0)
+    """오케스트레이터가 갈래를 오갈 수 있는 횟수입니다. provider의 `max_steps`와 다릅니다 —
+    이쪽은 갈래를 몇 번 갔다 오나이고, 넘으면 그 턴을 실패로 끊습니다."""
 
 
 class IntentSpec(BaseModel):
@@ -55,11 +84,16 @@ class ProviderSpec(NodeSpec):
     """오케스트레이터가 핸드오프할 때 고르는 값입니다. 도구 범위를 여기서 좁힙니다."""
 
     max_steps: int = Field(gt=0)
-    """루프를 여기서 끊습니다. 없으면 헛도는 호출이 계속됩니다.
+    """모델 호출을 이만큼까지 합니다. 없으면 헛도는 호출이 계속됩니다."""
 
-    나머지 탈출은 코드가 봅니다. 도구를 더 안 부르거나, 같은 인자로 같은 도구를 다시
-    부르거나, 오류가 이어지거나, 자기 일이 아니라고 되돌릴 때입니다.
+    max_failures: int = Field(gt=0, default=2)
+    """도구가 이만큼 잇달아 실패하면 남은 단계를 안 태우고 끊습니다.
+
+    거절은 실패가 아닙니다. 사용자가 막은 작업을 provider가 설명할 기회는 남깁니다.
     """
+
+    """탈출 넷 중 둘이 데이터입니다. 나머지 둘(도구를 더 안 부름, 같은 인자로 같은
+    도구를 다시 부름)은 판정이 표현식이라 코드가 봅니다."""
 
 
 class ProfileSpec(BaseModel):
@@ -89,6 +123,7 @@ class ResolvedProfile(BaseModel):
     key: str
     spec: ProfileSpec
     providers: Mapping[str, ProviderSpec]
+    limits: TurnLimits
 
     def connected(self, integrations: Collection[str]) -> Mapping[str, ProviderSpec]:
         """연동된 provider만 남깁니다. 연동 안 된 핸드오프는 모델에게 안 보입니다.
@@ -101,13 +136,16 @@ class ResolvedProfile(BaseModel):
 class ChatPolicy(BaseModel):
     model_config = ConfigDict(frozen=True)
 
+    limits: TurnLimits
     providers: Mapping[str, ProviderSpec] = Field(min_length=1)
     profiles: Mapping[str, ProfileSpec] = Field(min_length=1)
 
     def select(self, turn: ChatTurn) -> ResolvedProfile:
         key = _winner(self.profiles, turn)
         spec = self.profiles[key]
-        return ResolvedProfile(key=key, spec=spec, providers=self._providers_of(spec))
+        return ResolvedProfile(
+            key=key, spec=spec, providers=self._providers_of(spec), limits=self.limits
+        )
 
     def _providers_of(self, spec: ProfileSpec) -> Mapping[str, ProviderSpec]:
         return {
@@ -141,10 +179,19 @@ def _reject_unknown_providers(
 def _reject_unreachable_conversations(profiles: Mapping[str, ProfileSpec]) -> None:
     """대화의 모든 모양을 넣어 봅니다. 축이 늘어도 방식은 같고 조합만 커집니다."""
     for scope, kind in product(ChatScope, ChatKind):
-        probe = ChatTurn(chat_id="probe", message="probe", scope=scope, workspace_id="probe",
-                         chat_kind=kind, note_id="probe")
-        matched = [(key, spec.when.specificity) for key, spec in profiles.items()
-                   if spec.when.matches(probe)]
+        probe = ChatTurn(
+            chat_id="probe",
+            message="probe",
+            scope=scope,
+            workspace_id="probe",
+            chat_kind=kind,
+            note_id="probe",
+        )
+        matched = [
+            (key, spec.when.specificity)
+            for key, spec in profiles.items()
+            if spec.when.matches(probe)
+        ]
         if not matched:
             raise ValueError(
                 f"`scope={scope} kind={kind}`인 대화가 갈 역할이 없습니다. "

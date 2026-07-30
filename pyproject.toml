@@ -131,8 +131,73 @@ markers = [
 ]
 
 [tool.importlinter]
-root_package = "heymoa_ai"
+root_packages = ["heymoa", "heymoa_ai"]
 include_external_packages = true  # forbidden 계약이 외부 패키지를 가리키므로 필수
+
+# ── heymoa (새 패키지) ────────────────────────────────────────────────
+# 옛 패키지만 계약에 걸려 있어서 새 패키지의 순환을 아무도 안 잡고 있었다.
+# 실제로 tools ↔ agent가 서로를 import하고 있었고 리뷰에서야 발견됐다 (APP-298).
+
+[[tool.importlinter.contracts]]
+name = "heymoa의 의존은 안쪽으로만"
+type = "layers"
+layers = [
+    "heymoa.presentation",
+    "heymoa.infrastructure",
+    "heymoa.application",
+    "heymoa.domain",
+]
+
+[[tool.importlinter.contracts]]
+# 이 계약이 순환을 잡는다. agent는 tools를 알고, tools는 external을 알고,
+# external은 둘 다 모른다. AgentContext가 `agent/`에 있던 동안은 이게 불가능했다.
+name = "그래프 → 도구 → 외부 호출 한 방향"
+type = "layers"
+layers = [
+    "heymoa.infrastructure.agent",
+    "heymoa.infrastructure.tools",
+    "heymoa.infrastructure.external",
+]
+
+[[tool.importlinter.contracts]]
+# 외부 provider 호출 계층은 langchain을 모른다. 알면 도구 선언과 호출이 다시 엉킨다.
+name = "외부 호출 계층에 프레임워크 금지"
+type = "forbidden"
+source_modules = ["heymoa.infrastructure.external"]
+forbidden_modules = ["langchain", "langchain_core", "langgraph", "fastapi"]
+
+[[tool.importlinter.contracts]]
+# 계측이 그래프를 물면 모델 계층을 갈아끼울 때 계측이 따라 바뀐다. `record_usage`가
+# `usage_metadata`를 Mapping으로 받는 이유가 이 계약이고, 계약이 없으면 그 약속이 말뿐이다.
+name = "계측 계층에 그래프 프레임워크 금지"
+type = "forbidden"
+source_modules = ["heymoa.infrastructure.observability"]
+forbidden_modules = ["langchain", "langchain_core", "langgraph", "fastapi"]
+
+[[tool.importlinter.contracts]]
+name = "heymoa의 안쪽 레이어에 프레임워크 금지"
+type = "forbidden"
+source_modules = ["heymoa.domain", "heymoa.application"]
+forbidden_modules = [
+    "fastapi",
+    "langgraph",
+    "langchain",
+    "langchain_core",
+    "sqlalchemy",
+    "httpx",
+    "psycopg",
+    "heymoa.infrastructure",
+    "heymoa.presentation",
+]
+
+[[tool.importlinter.contracts]]
+# domain은 pydantic도 모른다. 스키마 검증은 application 이후의 일이다.
+name = "domain은 표준 라이브러리만"
+type = "forbidden"
+source_modules = ["heymoa.domain"]
+forbidden_modules = ["pydantic", "heymoa.application"]
+
+# ── heymoa_ai (옛 패키지. 지울 때까지 유지) ───────────────────────────
 
 [[tool.importlinter.contracts]]
 # 슬라이스가 서로를 모른다. 채팅을 고칠 때 chat/ 하나만 열 수 있는 근거가 이 계약이다.

@@ -21,10 +21,13 @@ FUNCTION_LIMIT = 30
 FILE_LIMIT = 250
 
 LINEAR = "heymoa_ai/chat/adapters/tools/providers/linear.py"
+LINEAR_ISSUES = "heymoa/infrastructure/tools/linear/issues.py"
 
 ALLOWED_FUNCTIONS: dict[str, str] = {
     f"{LINEAR}::build_create_issue": "길이의 대부분이 도구 선언 서명과 인자 딕셔너리입니다",
     f"{LINEAR}::build_update_issue": "같은 이유입니다. 쪼개면 인자와 그 판정이 갈라집니다",
+    f"{LINEAR_ISSUES}::build_create_issue": "여섯 인자의 기본값이 곧 계약입니다. 쪼개면 인자와 그 판정이 갈라집니다",
+    f"{LINEAR_ISSUES}::build_update_issue": "같은 이유입니다. GraphQL 호출은 이미 external로 나갔습니다",
 }
 
 ALLOWED_FILES: dict[str, str] = {

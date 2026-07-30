@@ -15,7 +15,7 @@
 import asyncio
 import json
 import time
-from collections.abc import AsyncIterator, Callable
+from collections.abc import AsyncGenerator, Callable
 from contextlib import asynccontextmanager
 from dataclasses import dataclass, field
 from typing import Any
@@ -169,7 +169,7 @@ def _app(db: str, model: BaseChatModel) -> FastAPI:
 
 
 @asynccontextmanager
-async def _serving(app: FastAPI) -> AsyncIterator[httpx.AsyncClient]:
+async def _serving(app: FastAPI) -> AsyncGenerator[httpx.AsyncClient]:
     """**진짜 소켓 위에서 재야 합니다.**
 
     `httpx.ASGITransport`로는 이 파일의 판정이 원리상 불가능합니다. 그 transport는

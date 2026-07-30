@@ -1,0 +1,49 @@
+"""아무 갈래도 맡지 않은 호출에 답하는 갈래.
+
+**맡을 갈래가 없는 것과 답을 안 하는 것은 다릅니다.** 답 없는 `tool_call`이 이력에
+남으면 다음 모델 호출이 400으로 죽습니다. 여기가 마지막 그물입니다.
+
+여기로 오는 경우는 셋입니다. 모델이 지어낸 이름, 인자가 틀린 핸드오프, 서로 다른
+갈래의 호출을 한 메시지에 섞은 것입니다.
+"""
+
+from collections.abc import Sequence
+from typing import Any
+
+from langchain_core.messages import AIMessage
+
+from heymoa.infrastructure.agent.orchestrator.branch import Branch, ToolCall
+from heymoa.infrastructure.agent.state import MESSAGES, AgentState, Node
+from heymoa.infrastructure.agent.tool_output import refuse
+
+__all__ = ["NODE", "REFUSED", "branch"]
+
+NODE = "refusal"
+
+REFUSED = (
+    "그 도구는 지금 부를 수 없습니다. 아래 이름으로 하나씩, 필요한 인자를 채워"
+    " 다시 불러 주세요.\n부를 수 있는 도구: {known}"
+)
+"""**목록을 같이 줍니다.** 이름이 틀렸다고만 알리면 모델이 다음 턴에 또 지어냅니다.
+레거시 `ToolNode`가 하던 일이라 갈래로 옮기면서 같이 옮겼습니다."""
+
+
+def branch(known: Sequence[str]) -> Branch:
+    """아무것도 맡지 않습니다. 라우터가 남은 것을 여기로 보냅니다."""
+    return Branch(name=NODE, graph=_node(known), claims=_claims_nothing)
+
+
+def _claims_nothing(call: ToolCall) -> bool:
+    return False
+
+
+def _node(known: Sequence[str]) -> Node:
+    content = REFUSED.format(known=", ".join(known) or "없습니다")
+
+    def refusal(state: AgentState) -> dict[str, Any]:
+        message = state[MESSAGES][-1]
+        if not isinstance(message, AIMessage) or not message.tool_calls:
+            return {}
+        return {MESSAGES: [refuse(call, content, status="error") for call in message.tool_calls]}
+
+    return refusal

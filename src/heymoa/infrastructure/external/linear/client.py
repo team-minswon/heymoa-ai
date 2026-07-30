@@ -1,51 +1,23 @@
 """Linear GraphQL 호출의 공통 경로.
 
 SDK를 안 씁니다. 엔드포인트 하나에 문서 한 번이면 되고, SDK는 의존과 인증 방식만
-늘립니다. 이 패키지의 도구는 전부 `linear_tool`로 선언합니다. `@tool`을 직접 쓰면
-렌더 실패가 경계 밖으로 새서 턴이 통째로 죽습니다.
+늘립니다.
 """
 
-import functools
-import logging
-from collections.abc import Awaitable, Callable
 from typing import Any
 
-from langchain.tools import ToolRuntime, tool
-from langchain_core.tools import BaseTool
-
-from heymoa.infrastructure.agent.runtime import AgentContext
-from heymoa.infrastructure.tools.catalog import ToolDeps
-from heymoa.infrastructure.tools.http import (
-    MALFORMED,
+from heymoa.infrastructure.external.http import (
     FailureError,
+    Transport,
     as_dict,
     bearer,
     request,
     rows,
 )
-from heymoa.infrastructure.tools.result import ToolResult, failure
 
-__all__ = [
-    "API",
-    "BUNDLE",
-    "CREDENTIAL",
-    "LinearError",
-    "ToolReturn",
-    "child",
-    "execute",
-    "has_more",
-    "linear_tool",
-    "nodes",
-]
-
-logger = logging.getLogger(__name__)
+__all__ = ["API", "LinearError", "child", "execute", "has_more", "nodes"]
 
 API = "https://api.linear.app/graphql"
-CREDENTIAL = "linear"
-BUNDLE = "linear.issues"
-
-type ToolReturn = tuple[str, ToolResult]
-type ToolBody = Callable[..., Awaitable[ToolReturn]]
 
 
 class LinearError(FailureError):
@@ -55,36 +27,11 @@ class LinearError(FailureError):
     """
 
 
-def linear_tool(name: str) -> Callable[[ToolBody], BaseTool]:
-    """요청부터 렌더까지 본문 전체를 한 경계 안에서 돌립니다.
-
-    도구마다 try를 손으로 치면 폭이 제각각이 되어 렌더가 경계 밖에 남습니다.
-    잡는 범위는 좁습니다. `FailureError`는 보여줄 문구를 이미 갖고 있고,
-    `TypeError`·`AttributeError`·`LookupError`는 응답 모양이 틀릴 때 나는 것들입니다.
-    그 밖은 우리 버그라 덮지 않고, 잡은 것도 traceback을 로그로 남깁니다.
-    """
-
-    def bind(body: ToolBody) -> BaseTool:
-        @functools.wraps(body)
-        async def guarded(*args: Any, **kwargs: Any) -> ToolReturn:
-            try:
-                return await body(*args, **kwargs)
-            except FailureError as exc:
-                return failure(str(exc))
-            except (TypeError, AttributeError, LookupError):
-                logger.exception("Linear 응답을 읽지 못했습니다: tool=%s", name)
-                return failure(MALFORMED)
-
-        return tool(name, response_format="content_and_artifact")(guarded)
-
-    return bind
-
-
 async def execute(
-    deps: ToolDeps,
-    runtime: ToolRuntime[AgentContext],
+    transport: Transport,
+    token: str,
     document: str,
-    variables: dict[str, object] | None = None,
+    variables: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     """GraphQL 한 번. `errors`가 있으면 `LinearError`로 올립니다.
 
@@ -92,12 +39,12 @@ async def execute(
     `data`를 빈 값으로 바꾸면 "팀이 없습니다" 같은 거짓 빈 결과가 나갑니다.
     조회와 쓰기가 같이 쓰는 길이라 문구를 조회로 고정하지 않습니다.
     """
-    payload: dict[str, object] = {"query": document}
+    payload: dict[str, Any] = {"query": document}
     if variables is not None:
         payload["variables"] = variables
     body = as_dict(
         await request(
-            deps, "POST", API, headers={"Authorization": bearer(runtime, CREDENTIAL)}, json=payload
+            transport, "POST", API, headers={"Authorization": bearer(token)}, json=payload
         )
     )
     errors = body.get("errors")

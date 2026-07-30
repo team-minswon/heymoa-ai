@@ -14,6 +14,7 @@ from pathlib import Path
 import pytest
 from sqlalchemy import create_engine, text
 
+from heymoa.infrastructure.config.settings import EnvSettings as NewEnvSettings
 from heymoa_ai.platform.config.settings import EnvSettings
 
 LAYERS = ("unit", "integration", "e2e", "eval")
@@ -31,7 +32,9 @@ def pytest_collection_modifyitems(items: list[pytest.Item]) -> None:
 
 
 @pytest.fixture(autouse=True)
-def _ignore_developer_dotenv(monkeypatch: pytest.MonkeyPatch) -> None:
+def _ignore_developer_dotenv(
+    monkeypatch: pytest.MonkeyPatch, request: pytest.FixtureRequest
+) -> None:
     """**개발자 로컬 `.env`가 테스트 결과를 바꾸지 않게 합니다.**
 
     `Settings`의 `env_file=".env"`가 리포 루트의 파일을 읽습니다. 그래서 키를 채워둔
@@ -47,17 +50,42 @@ def _ignore_developer_dotenv(monkeypatch: pytest.MonkeyPatch) -> None:
 
     **영역별 설정을 하나씩 끕니다.** 각각이 `BaseSettings`라 자기 `.env`를 따로 읽습니다 —
     `Settings`만 끄면 `settings.llm`이 여전히 개발자 `.env`를 봅니다.
+
+    **`env_file`을 끄는 것으로는 부족합니다.** litellm이 `import` 시점에
+    `load_dotenv()`를 불러서 `.env`를 `os.environ`에 통째로 넣습니다
+    (`litellm/__init__.py:27`). 그러면 진짜 환경변수가 되어 `env_file`과 무관하게
+    읽힙니다. 그래서 `.env`에 적힌 키를 **unit에서만** 지웁니다.
+
+    unit으로 좁히는 이유는 통합·e2e가 `DATABASE_URL`을 정당하게 쓰기 때문입니다.
+    아무것도 안 띄우는 unit만 개발자 환경과 무관해야 합니다.
     """
     for cls in _env_settings_classes():
         monkeypatch.setattr(cls, "model_config", cls.model_config | {"env_file": None})
+    # 키 삭제는 unit에만 겁니다. 통합·e2e는 `DATABASE_URL` 같은 것을 정당하게 씁니다.
+    if "unit" in Path(str(request.node.fspath)).parts:
+        for key in _dotenv_keys():
+            monkeypatch.delenv(key, raising=False)
 
 
-def _env_settings_classes() -> Iterator[type[EnvSettings]]:
-    stack = [EnvSettings]
+def _env_settings_classes() -> Iterator[type[EnvSettings] | type[NewEnvSettings]]:
+    """옛 패키지와 새 패키지가 각자 `EnvSettings`를 갖습니다. 둘 다 걸어야 합니다."""
+    stack: list[type[EnvSettings] | type[NewEnvSettings]] = [EnvSettings, NewEnvSettings]
     while stack:
         cls = stack.pop()
         yield cls
         stack.extend(cls.__subclasses__())
+
+
+def _dotenv_keys() -> tuple[str, ...]:
+    """개발자 `.env`가 정의한 이름들입니다. 값은 안 봅니다."""
+    path = ROOT / ".env"
+    if not path.exists():
+        return ()
+    return tuple(
+        line.split("=", 1)[0].strip()
+        for line in path.read_text(encoding="utf-8").splitlines()
+        if "=" in line and not line.lstrip().startswith("#")
+    )
 
 
 @pytest.fixture(scope="session")

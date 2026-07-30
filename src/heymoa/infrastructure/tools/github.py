@@ -3,76 +3,36 @@
 목록 없이 생성만 주면 모델이 `owner/name`을 지어냅니다.
 """
 
+from collections.abc import Mapping
 from typing import Any
 
-from langchain.tools import ToolRuntime, tool
+from langchain.tools import ToolRuntime
 from langchain_core.tools import BaseTool
 
-from heymoa.infrastructure.agent.runtime import AgentContext
+from heymoa.infrastructure.external import github
+from heymoa.infrastructure.runtime import AgentContext
+from heymoa.infrastructure.tools.boundary import ToolReturn, external_tool
 from heymoa.infrastructure.tools.catalog import ToolDeps
-from heymoa.infrastructure.tools.http import FailureError, as_dict, bearer, request, rows
-from heymoa.infrastructure.tools.result import ToolResult, failure, success
-from heymoa.infrastructure.tools.spec import ToolSpec
+from heymoa.infrastructure.tools.result import failure, success
+from heymoa.infrastructure.tools.spec import ToolSpec, one_line
 
-__all__ = ["SPECS", "describe"]
+__all__ = ["BUNDLE", "CREDENTIAL", "SPECS"]
 
-API = "https://api.github.com"
 CREDENTIAL = "github"
 BUNDLE = "github.issues"
-ACCEPT = "application/vnd.github+json"
-
-PAGE_SIZE = 100
-"""저장소 목록 상한입니다. 전부 긁지 않습니다. 도구 결과는 checkpoint에 남아 이후
-턴에 계속 실려서, 수백 개 계정을 통째로 담으면 대화가 이어질수록 무거워집니다."""
 
 TRUNCATED = "\n\n(최근 갱신순 {n}개만 실었습니다. 여기 없으면 `owner/name`을 알려 주세요)"
 
-type ToolReturn = tuple[str, ToolResult]
-
-
-def describe(status: int, body: Any) -> str:
-    """GitHub 오류 본문을 사람 말로 옮깁니다. 무엇이 왜 틀렸는지가 `errors[]`에 있습니다."""
-    if not isinstance(body, dict):
-        return ""
-    message = str(body.get("message", "")).strip()
-    details = [
-        str(error.get("message") or error.get("field") or "")
-        for error in body.get("errors", [])
-        if isinstance(error, dict)
-    ]
-    detail = "; ".join(d for d in details if d)
-    joined = f"{message} ({detail})" if message and detail else message or detail
-    if status == 404:
-        # 권한 없는 저장소도 404로 옵니다. 그대로 옮기면 유저가 있지도 않은 오타를 찾습니다.
-        joined = f"{joined + ' — ' if joined else ''}그런 저장소가 없거나 접근 권한이 없습니다."
-    return f"GitHub 요청에 실패했습니다: {joined}"[:200] if joined else ""
-
-
-def _headers(runtime: ToolRuntime[AgentContext]) -> dict[str, str]:
-    return {"Authorization": bearer(runtime, CREDENTIAL), "Accept": ACCEPT}
-
 
 def build_list_repos(deps: ToolDeps) -> BaseTool:
-    @tool("github_list_repos", response_format="content_and_artifact")
+    @external_tool("github_list_repos")
     async def github_list_repos(runtime: ToolRuntime[AgentContext]) -> ToolReturn:
         """접근할 수 있는 GitHub 저장소를 최근 갱신순으로 돌려줍니다.
 
         이슈를 만들기 전에 이 목록에서 `repo`(`owner/name`)를 고릅니다. 이름을
         지어내지 마세요. 목록에 없으면 사용자에게 `owner/name`을 물어보세요.
         """
-        try:
-            repos = rows(
-                await request(
-                    deps,
-                    "GET",
-                    f"{API}/user/repos",
-                    headers=_headers(runtime),
-                    params={"sort": "updated", "per_page": str(PAGE_SIZE)},
-                    describe=describe,
-                )
-            )
-        except FailureError as exc:
-            return failure(str(exc))
+        repos = await github.list_repos(deps.external, runtime.context.token(CREDENTIAL))
         if not repos:
             return success("접근할 수 있는 GitHub 저장소가 없습니다.")
         listed = "\n".join(
@@ -81,15 +41,15 @@ def build_list_repos(deps: ToolDeps) -> BaseTool:
         )
         # 한 페이지가 꽉 찼으면 뒤에 더 있을 수 있습니다. 잘렸다고 말해야 모델이
         # 목록에 없는 저장소의 이름을 지어내지 않습니다.
-        if len(repos) >= PAGE_SIZE:
-            listed += TRUNCATED.format(n=PAGE_SIZE)
+        if len(repos) >= github.PAGE_SIZE:
+            listed += TRUNCATED.format(n=github.PAGE_SIZE)
         return success(listed)
 
     return github_list_repos
 
 
 def build_search_issues(deps: ToolDeps) -> BaseTool:
-    @tool("github_search_issues", response_format="content_and_artifact")
+    @external_tool("github_search_issues")
     async def github_search_issues(
         term: str, runtime: ToolRuntime[AgentContext], repo: str = ""
     ) -> ToolReturn:
@@ -98,62 +58,48 @@ def build_search_issues(deps: ToolDeps) -> BaseTool:
         `repo`는 `owner/name`이고 비우면 접근 가능한 전체에서 찾습니다.
         같은 이슈를 두 번 만들지 않게 생성 전에 이걸로 확인합니다.
         """
-        query = f"{term} type:issue" + (f" repo:{repo}" if repo else "")
-        try:
-            body = as_dict(
-                await request(
-                    deps,
-                    "GET",
-                    f"{API}/search/issues",
-                    headers=_headers(runtime),
-                    params={"q": query, "per_page": "10"},
-                    describe=describe,
-                )
-            )
-            items = rows(body.get("items", []))
-        except FailureError as exc:
-            return failure(str(exc))
+        items = await github.search_issues(
+            deps.external, runtime.context.token(CREDENTIAL), term, repo
+        )
         if not items:
             return success("그 조건으로 찾은 GitHub 이슈가 없습니다.")
-        return success(
-            "\n".join(
-                f"- #{item.get('number')} {item.get('title')} ({item.get('state')}) "
-                f"{item.get('html_url')}"
-                for item in items
-            )
-        )
+        return success("\n".join(_issue_line(item) for item in items))
 
     return github_search_issues
 
 
 def build_create_issue(deps: ToolDeps) -> BaseTool:
-    @tool("github_create_issue", response_format="content_and_artifact")
+    @external_tool("github_create_issue")
     async def github_create_issue(
         repo: str, title: str, runtime: ToolRuntime[AgentContext], body: str = ""
     ) -> ToolReturn:
         """GitHub 이슈를 만듭니다. 실행 전에 사용자 승인을 받습니다.
 
-        `repo`는 `owner/name`이고 저장소 목록에서 고릅니다.
+        `repo`는 `owner/name`이고 저장소 목록에서 고릅니다. 만들기 전에
+        `github_search_issues`로 같은 제목이 이미 있는지 확인해 주세요.
         """
-        try:
-            created = as_dict(
-                await request(
-                    deps,
-                    "POST",
-                    f"{API}/repos/{repo}/issues",
-                    headers=_headers(runtime),
-                    json={"title": title, "body": body},
-                    describe=describe,
-                )
-            )
-        except FailureError as exc:
-            return failure(str(exc))
+        # GitHub REST에는 멱등 키가 없습니다. Linear처럼 재개 중복을 API로 막지
+        # 못해서 생성 전 검색으로만 줄입니다. 남은 창은 handover에 적혀 있습니다.
+        created = await github.create_issue(
+            deps.external, runtime.context.token(CREDENTIAL), repo, title, body
+        )
         if not created.get("html_url"):
             return failure("이슈를 만들지 못했습니다.")
         url = str(created["html_url"])
         return success(f"이슈 #{created.get('number')}를 만들었습니다: {url}", url=url)
 
     return github_create_issue
+
+
+def _issue_line(item: Mapping[str, Any]) -> str:
+    return (
+        f"- #{item.get('number')} {item.get('title')} ({item.get('state')}) {item.get('html_url')}"
+    )
+
+
+def summarize_create_issue(args: Mapping[str, Any]) -> str:
+    title = one_line(args.get("title"))
+    return f"github.create_issue: {title}" if title else "github.create_issue"
 
 
 SPECS: tuple[ToolSpec, ...] = (
@@ -177,5 +123,6 @@ SPECS: tuple[ToolSpec, ...] = (
         kind="write",
         credential=CREDENTIAL,
         build=build_create_issue,
+        summarize=summarize_create_issue,
     ),
 )

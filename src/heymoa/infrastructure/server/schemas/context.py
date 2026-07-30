@@ -1,6 +1,4 @@
-"""heymoa-server와 주고받는 wire 포맷입니다. 원본은 계약(`openapi3-*.yml`)입니다."""
-
-from typing import Literal
+"""노트 조회 계약의 wire 모델. 원본은 `openapi3-ai.yml`의 `getInternalNoteContext`다."""
 
 from pydantic import BaseModel, Field
 
@@ -11,15 +9,8 @@ from heymoa.application.dto.notes import (
     NoteSummary,
     SpokenLine,
 )
-from heymoa.domain.entities.analysis import AnalysisResult
 
-__all__ = [
-    "AnalysisErrorBody",
-    "FailedCallback",
-    "NoteContextBody",
-    "SucceededCallback",
-    "WorkspaceNotesBody",
-]
+__all__ = ["NoteContextBody", "WorkspaceNoteBody", "WorkspaceNotesBody"]
 
 
 def _status(value: str) -> MeetingStatus:
@@ -80,31 +71,3 @@ class WorkspaceNoteBody(BaseModel):
 
 class WorkspaceNotesBody(BaseModel):
     notes: list[WorkspaceNoteBody] = Field(default_factory=list)
-
-
-class SucceededCallback(BaseModel):
-    analysisId: str  # noqa: N815
-    status: Literal["SUCCEEDED"] = "SUCCEEDED"
-    overview: str
-    actionItems: str  # noqa: N815
-    insights: str
-
-    @classmethod
-    def of(cls, analysis_id: str, result: AnalysisResult) -> "SucceededCallback":
-        return cls(
-            analysisId=analysis_id,
-            overview=result.sections.get("overview", ""),
-            actionItems=result.sections.get("action_items", ""),
-            insights=result.sections.get("insights", ""),
-        )
-
-
-class AnalysisErrorBody(BaseModel):
-    code: str
-    message: str
-
-
-class FailedCallback(BaseModel):
-    analysisId: str  # noqa: N815
-    status: Literal["FAILED"] = "FAILED"
-    error: AnalysisErrorBody

@@ -8,8 +8,8 @@ from heymoa.application.interfaces.notifier import AnalysisNotifier
 from heymoa.application.policies.callback import CallbackTarget
 from heymoa.domain.entities.analysis import AnalysisResult
 from heymoa.domain.exceptions import AnalysisFailedError, AnalysisTimeoutError
-from heymoa.infrastructure.http.auth import INTERNAL_TOKEN_HEADER
-from heymoa.infrastructure.http.schemas import (
+from heymoa.infrastructure.server.auth import INTERNAL_TOKEN_HEADER
+from heymoa.infrastructure.server.schemas import (
     AnalysisErrorBody,
     FailedCallback,
     SucceededCallback,
