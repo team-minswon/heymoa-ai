@@ -150,3 +150,4 @@ codex 리뷰 지적을 누적합니다. **append만 하고 규칙화하지 않�
 | 2026-07-30 | APP-298 | (미커밋) | src/heymoa/application/services/transcript_analysis.py | P2 | 파생 결함 | 회차1의 순서 뒤집기가 낳음. `succeeded()` 예외가 뒤의 `_keep`·회수를 막아서 callback 500이면 보관분이 없고 워치독 재요청이 분석을 처음부터 다시 돎 (수용) |
 | 2026-07-30 | APP-298 | (미커밋) | src/heymoa/application/services/transcript_analysis.py | P2 | 파생 결함 | 같은 수정이 `finally` 회수를 없애서 취소 경로의 색인 태스크가 최대 1분 남음. `except Exception`은 CancelledError를 안 잡음 (수용) |
 | 2026-07-30 | APP-298 | (미커밋) | src/heymoa/application/services/transcript_analysis.py | - | 재귀 끊기 | `_fulfil`이 2회차 연속. 순서 제약 넷을 손으로 엮으니 하나를 고칠 때 다른 하나가 빠짐. 패치 대신 설계 — 색인 수명을 `_alongside` 컨텍스트 매니저로 옮겨 어떤 경로로 나가도 회수가 보장되고, callback 격리를 `_tell_succeeded` 한 자리로 모음 |
+| 2026-07-31 | APP-298 | #80 | skills-lock.json | P2 | 범위 오염 | `git add -A`가 무관한 외부 skill 묶음(`.agents/` 1.5MB, 211파일)을 딸려 커밋. diff가 641파일로 부풀어 리뷰 범위가 흐려짐 (수용 — 추적 해제 + .gitignore) |
