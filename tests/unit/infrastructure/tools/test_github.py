@@ -2,72 +2,18 @@
 
 **예전에는 생성 하나뿐이었습니다.** 저장소를 찾는 도구가 없어서 모델이 `owner/name`을
 지어내야 했고, 실패하면 `HTTPStatusError`로 뭉개져 사용자는 이유를 못 봤습니다.
-이 파일이 그 둘을 봅니다.
 """
 
 from typing import Any
 
 import httpx
-from langchain.tools import ToolRuntime
 
-from heymoa_ai.chat.adapters.runtime import ChatContext
-from heymoa_ai.chat.adapters.server.client import HttpContextClient
-from heymoa_ai.chat.adapters.tools.providers import github
-from heymoa_ai.chat.adapters.tools.result import ToolResult
-from heymoa_ai.chat.adapters.tools.types import ChatDeps
-from heymoa_ai.chat.domain.entities import ChatTurn
-from heymoa_ai.platform.db.embeddings import PgEmbeddingStore
+from heymoa.infrastructure.tools import github
+from tests.unit.infrastructure.tools.harness import replies as _replies
+from tests.unit.infrastructure.tools.harness import run as _run
+from tests.unit.infrastructure.tools.harness import token_for
 
-TOKEN = "github-token"  # noqa: S105 — 테스트용 더미입니다
-
-
-def _deps(handler: Any) -> ChatDeps:
-    return ChatDeps(
-        context_client=HttpContextClient(httpx.AsyncClient(), token="t"),  # noqa: S106
-        embeddings=None,
-        store=PgEmbeddingStore(None),  # type: ignore[arg-type]
-        external_transport=httpx.MockTransport(handler),
-    )
-
-
-def _runtime() -> ToolRuntime[ChatContext]:
-    """그래프 밖에서 도구를 돌립니다.
-
-    `ToolRuntime`은 보통 `ToolNode`가 주입하지만, 여기서는 도구 하나의 HTTP 왕복만
-    보므로 직접 만듭니다. 도구가 읽는 것은 `context.turn`뿐입니다.
-    """
-    context = ChatContext(
-        turn=ChatTurn(
-            chat_id="0CHAT00000001",
-            message="이슈 만들어 주세요",
-            scope="workspace",
-            workspace_id="0WS0000000001",
-            credentials={"github": TOKEN},
-        )
-    )
-    return ToolRuntime(
-        state={},
-        context=context,
-        config={},
-        stream_writer=lambda _: None,
-        tool_call_id="c1",
-        store=None,
-    )
-
-
-async def _run(build: Any, handler: Any, **kwargs: Any) -> ToolResult:
-    """도구를 한 번 돌리고 artifact를 돌려줍니다."""
-    call = {
-        "type": "tool_call",
-        "id": "c1",
-        "name": "t",
-        "args": {**kwargs, "runtime": _runtime()},
-    }
-    message = await build(_deps(handler)).ainvoke(call)
-    artifact = ToolResult.of(message.artifact)
-    assert artifact is not None, "도구가 artifact를 안 실었습니다"
-    return artifact
-
+TOKEN = token_for("github")
 
 # ── 사슬: 저장소를 찾아 이슈를 만든다 ─────────────────────────────────
 
