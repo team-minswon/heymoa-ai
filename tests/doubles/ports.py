@@ -8,13 +8,16 @@ import asyncio
 from collections.abc import AsyncGenerator, Sequence
 from contextlib import asynccontextmanager
 
+from heymoa.application.dto.notes import NoteSnapshot, WorkspaceNotes
 from heymoa.application.interfaces.analysis_archive import AnalysisArchive
+from heymoa.application.interfaces.context import ContextSource
 from heymoa.application.interfaces.locking import SingleFlight
 from heymoa.domain.entities.analysis import AnalysisResult
+from heymoa.domain.exceptions import ContextUnavailableError
 from heymoa.domain.value_objects.transcript_chunk import TranscriptChunk
 from heymoa.infrastructure.llm.prompts import PromptSource, ResolvedPrompt
 
-__all__ = ["Archive", "Blocking", "Measure", "Prompts", "Running", "Search"]
+__all__ = ["Archive", "Blocking", "Measure", "Prompts", "Running", "Search", "Sources"]
 
 
 class Blocking:
@@ -113,3 +116,34 @@ class Running(SingleFlight):
     @asynccontextmanager
     async def claim(self, key: str) -> AsyncGenerator[bool]:
         yield not self._taken
+
+
+class Sources(ContextSource):
+    """조회 창구입니다. 무엇을 물었는지만 남깁니다.
+
+    `breaks`면 조회가 실패합니다 — 컨텍스트가 없는 것과 못 읽는 것은 다른 실패 코드입니다.
+    """
+
+    def __init__(
+        self,
+        note: NoteSnapshot | None = None,
+        notes: WorkspaceNotes | None = None,
+        *,
+        breaks: bool = False,
+    ) -> None:
+        self._note = note
+        self._notes = notes
+        self.breaks = breaks
+        self.asked: list[str] = []
+
+    async def note(self, note_id: str) -> NoteSnapshot:
+        self.asked.append(note_id)
+        if self.breaks or self._note is None:
+            raise ContextUnavailableError(f"노트를 못 읽었습니다: {note_id}")
+        return self._note
+
+    async def workspace_notes(self, workspace_id: str) -> WorkspaceNotes:
+        self.asked.append(workspace_id)
+        if self.breaks or self._notes is None:
+            raise ContextUnavailableError(f"목록을 못 읽었습니다: {workspace_id}")
+        return self._notes

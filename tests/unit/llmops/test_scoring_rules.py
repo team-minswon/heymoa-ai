@@ -1,6 +1,6 @@
 """규칙은 LLM 없이 합성 필드로 검증된다."""
 
-from tests.eval.analysis_rules import RULES, rule_no_invented_actions
+from tests.evaluation.analysis_rules import RULES, rule_no_invented_actions
 
 _RULE_NAMES = {name for name, _ in RULES}
 

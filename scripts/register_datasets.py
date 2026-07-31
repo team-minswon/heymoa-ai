@@ -14,7 +14,7 @@ from typing import Any
 
 from heymoa_ai.platform.config.settings import Settings
 
-DATA = Path(__file__).resolve().parent.parent / "tests" / "eval" / "data"
+DATA = Path(__file__).resolve().parent.parent / "tests" / "evaluation" / "data"
 DATASET_NAME = "analysis-golden"
 
 

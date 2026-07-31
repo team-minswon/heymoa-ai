@@ -5,7 +5,7 @@ eval 자체는 과금돼서 기본 실행에서 빠집니다(`-m eval`). 그래�
 """
 
 from langchain_core.messages import AIMessage, HumanMessage, SystemMessage, ToolMessage
-from tests.eval.evidence import evidence
+from tests.evaluation.evidence import evidence
 
 SYSTEM = "# 노트: 배포 회의\n\n## 전사\n스크립트를 고치기로 했습니다"
 TOOL = "- `0NOTE1` 배포 회의 (2026-07-01, ENDED, 요약 있음)"

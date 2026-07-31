@@ -1,6 +1,6 @@
 """build_transcript는 raw dict를 Transcript로 복원한다."""
 
-from tests.eval.cases import build_transcript
+from tests.evaluation.cases import build_transcript
 
 
 def test_세그먼트와_화자를_복원한다() -> None:
