@@ -37,7 +37,10 @@ from heymoa.infrastructure.persistence.checkpoints import (
 )
 from heymoa.infrastructure.persistence.engine import create_engine, create_session_factory
 from heymoa.infrastructure.persistence.locks import PgSingleFlight, PgTurnLock
-from heymoa.infrastructure.persistence.transcript_search import PgVectorTranscriptSearch
+from heymoa.infrastructure.persistence.transcript_search import (
+    DIMENSIONS,
+    PgVectorTranscriptSearch,
+)
 from heymoa.infrastructure.server.auth import INTERNAL_TOKEN_HEADER
 from heymoa.infrastructure.server.context_source import HttpContextSource
 from heymoa.infrastructure.server.notifier import HttpAnalysisNotifier
@@ -46,7 +49,38 @@ from heymoa.infrastructure.tools.catalog import ToolDeps
 from heymoa.presentation.app import create_app
 from heymoa.presentation.services import Services
 
-__all__ = ["APPROVAL_TIMEOUT", "MAX_CHUNK_SIZE", "SERVER_ORIGIN", "TOKEN", "assembled", "test_app"]
+__all__ = [
+    "APPROVAL_TIMEOUT",
+    "MAX_CHUNK_SIZE",
+    "SERVER_ORIGIN",
+    "TOKEN",
+    "FakeEmbeddings",
+    "assembled",
+    "test_app",
+]
+
+
+class FakeEmbeddings:
+    """질문과 문서를 같은 규칙으로 벡터화합니다. 실제 임베딩 API는 과금됩니다.
+
+    "결제"가 든 텍스트만 첫 차원을 1로 둬서 검색이 그것을 위로 올립니다.
+    """
+
+    def __init__(self) -> None:
+        self.batches: list[list[str]] = []
+        """부른 횟수를 봅니다. 빈 배치도 과금 대상이라 안 부르는 것이 규칙입니다."""
+
+    async def aembed_documents(self, texts: list[str]) -> list[list[float]]:
+        self.batches.append(list(texts))
+        return [self._vector(t) for t in texts]
+
+    async def aembed_query(self, text: str) -> list[float]:
+        return self._vector(text)
+
+    @staticmethod
+    def _vector(text: str) -> list[float]:
+        return [1.0 if "결제" in text else 0.0, 1.0, *([0.0] * (DIMENSIONS - 2))]
+
 
 SERVER_ORIGIN = "http://server"
 TOKEN = "internal-token"  # noqa: S105 — 테스트용 자리표시자입니다
@@ -70,7 +104,7 @@ async def assembled(
     database_url: str,
     *,
     model: Any,
-    embeddings: Any,
+    embeddings: Any = None,
     server: httpx.AsyncBaseTransport | None = None,
     callback: httpx.AsyncBaseTransport | None = None,
     external: httpx.AsyncBaseTransport | None = None,
@@ -122,7 +156,9 @@ def _services(
     gate = InMemoryApprovalGate()
     models = _FixedRegistry(model)
     prompts = StaticPrompts(load_prompts())
-    search = PgVectorTranscriptSearch(create_session_factory(engine), embeddings)
+    search = PgVectorTranscriptSearch(
+        create_session_factory(engine), embeddings or FakeEmbeddings()
+    )
     runner = LangGraphAgentRunner(
         load_chat_policy(),
         models,
@@ -133,7 +169,9 @@ def _services(
         checkpointer,
         list,
     )
-    indexing = TranscriptIndexingService(search, TiktokenMeasure("text-embedding-3-small"), MAX_CHUNK_SIZE)
+    indexing = TranscriptIndexingService(
+        search, TiktokenMeasure("text-embedding-3-small"), MAX_CHUNK_SIZE
+    )
     return Services(
         analyze=TranscriptAnalysisService(
             analyzer or LangGraphAnalyzer(load_analysis_policy(), models, prompts),

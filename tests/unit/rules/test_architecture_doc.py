@@ -8,20 +8,28 @@
 """
 
 import re
+from collections.abc import AsyncGenerator
+from contextlib import asynccontextmanager
+from typing import Any
 
-from heymoa_ai.platform.bootstrap.app import create_app
-from heymoa.infrastructure.container import Settings
+from heymoa.presentation.app import create_app
 from tests.paths import DOCS
 from tests.paths import SRC as SRC_ROOT
 
 DOC = DOCS / "design" / "architecture.md"
-SRC = SRC_ROOT / "heymoa_ai"
+SRC = SRC_ROOT / "heymoa"
 
-_BRANCH = re.compile(r"^((?:[│ ]   )*)[├└]── ([a-z_]+)/")
+_BRANCH = re.compile(r"^((?:[│ ]   )*)[├└]── ([a-z0-9_]+)/")
+
+
+@asynccontextmanager
+async def _nothing() -> AsyncGenerator[Any]:
+    """조립 없이 라우트만 세웁니다. 엔드포인트 표만 보므로 서비스가 필요 없습니다."""
+    yield None
 
 
 def _tree() -> str:
-    return DOC.read_text().split("```\nsrc/heymoa_ai/")[1].split("```")[0]
+    return DOC.read_text().split("```\nsrc/heymoa/")[1].split("```")[0]
 
 
 def _documented_dirs() -> set[str]:
@@ -78,7 +86,8 @@ def _actual_routes() -> set[tuple[str, str, str]]:
 
     **성공 응답만 봅니다.** 에러 응답까지 여기서 대조하면 계약 대조 테스트와 두 벌이 됩니다.
     """
-    schema = create_app(Settings()).openapi()
+    # lifespan을 안 엽니다. 조립을 안 해서 DB도 LLM도 안 건드립니다.
+    schema = create_app(_nothing).openapi()
     return {
         (method, path, status)
         for path, operations in schema["paths"].items()

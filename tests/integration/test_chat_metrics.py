@@ -89,7 +89,9 @@ def _metric_line(caplog: pytest.LogCaptureFixture) -> str:
         for r in caplog.records
         if r.name == METRIC_LOGGER and "first_token_ms" in r.getMessage()
     ]
-    assert lines, f"실행 지표 로그가 없습니다. 남은 로그: {[r.getMessage() for r in caplog.records]}"
+    assert lines, (
+        f"실행 지표 로그가 없습니다. 남은 로그: {[r.getMessage() for r in caplog.records]}"
+    )
     return lines[-1]
 
 

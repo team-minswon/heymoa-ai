@@ -17,7 +17,7 @@ from typing import Any
 from alembic import context
 from sqlalchemy import create_engine, pool
 
-from heymoa_ai.platform.config.settings import Settings
+from heymoa.infrastructure.config.settings import DatabaseSettings
 
 config = context.config
 
@@ -25,7 +25,7 @@ config = context.config
 # BasicInterpolation이 %를 문법으로 읽어서, 생성된 비밀번호에 %가 들어간 URL
 # (pa%40ss 같은 것)이 ValueError로 터진다. 여기서 config가 줄 게 없다 —
 # alembic.ini에는 sqlalchemy.url 플레이스홀더 말고 sqlalchemy.* 옵션이 없다.
-DATABASE_URL = Settings().database.url
+DATABASE_URL = DatabaseSettings().url
 
 if config.config_file_name is not None:
     fileConfig(config.config_file_name)

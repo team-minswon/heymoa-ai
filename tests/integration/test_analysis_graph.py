@@ -140,7 +140,9 @@ async def test_노드_제한_시간이_실제로_발동해도_AnalysisTimeoutErr
             return await super().ainvoke(prompt)
 
     # 상한은 정책이 갖습니다. 테스트가 5초를 기다릴 수는 없으니 그 값만 줄입니다.
-    quick = POLICY.model_copy(update={"limits": POLICY.limits.model_copy(update={"timeout_seconds": 0.05})})
+    quick = POLICY.model_copy(
+        update={"limits": POLICY.limits.model_copy(update={"timeout_seconds": 0.05})}
+    )
 
     with pytest.raises(AnalysisTimeoutError):
         await _analyzer(Slow(), quick).analyze(TRANSCRIPT, run_key="test")

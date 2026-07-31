@@ -19,29 +19,18 @@ from heymoa.infrastructure.llm.measure import TiktokenMeasure
 from heymoa.infrastructure.persistence.engine import create_engine as create_async_engine
 from heymoa.infrastructure.persistence.engine import create_session_factory
 from heymoa.infrastructure.persistence.transcript_search import (
-    DIMENSIONS,
-    TranscriptEmbeddingRow,
-)
-from heymoa.infrastructure.persistence.transcript_search import (
     PgVectorTranscriptSearch as PgEmbeddingStore,
 )
+from heymoa.infrastructure.persistence.transcript_search import (
+    TranscriptEmbeddingRow,
+)
+from tests.doubles.assembly import FakeEmbeddings
 from tests.integration.conftest import chat_app
 
 EMBEDDING_MODEL = "text-embedding-3-small"
 
 NOTE_ID = "0NOTE00000001"
 OTHER_NOTE = "0NOTE00000002"
-
-
-class _FakeEmbeddings:
-    """차원만 맞는 벡터를 돌려줍니다. 값은 안 봅니다 — 검색은 APP-108 몫입니다."""
-
-    def __init__(self) -> None:
-        self.batches: list[list[str]] = []
-
-    async def aembed_documents(self, texts: list[str]) -> list[list[float]]:
-        self.batches.append(texts)
-        return [[0.01 * (i + 1)] * DIMENSIONS for i in range(len(texts))]
 
 
 @pytest.fixture
@@ -65,17 +54,20 @@ MAX_CHUNK_SIZE = 500
 
 def _indexing(factory: async_sessionmaker[AsyncSession]) -> TranscriptIndexingService:
     """진짜 검색 구현에 가짜 벡터만 끼웁니다. 조각을 나누는 규칙은 도메인이 갖습니다."""
-    search = PgEmbeddingStore(factory, _FakeEmbeddings())
+    search = PgEmbeddingStore(factory, FakeEmbeddings())
     return TranscriptIndexingService(search, TiktokenMeasure(EMBEDDING_MODEL), MAX_CHUNK_SIZE)
 
 
 async def _count(factory: async_sessionmaker[AsyncSession], note_id: str) -> int:
     async with factory() as session:
-        return await session.scalar(
-            select(func.count()).select_from(TranscriptEmbeddingRow).where(
-                TranscriptEmbeddingRow.note_id == note_id
+        return (
+            await session.scalar(
+                select(func.count())
+                .select_from(TranscriptEmbeddingRow)
+                .where(TranscriptEmbeddingRow.note_id == note_id)
             )
-        ) or 0
+            or 0
+        )
 
 
 def _transcript(count: int, prefix: str = "발화") -> Transcript:
@@ -145,7 +137,7 @@ async def test_다른_노트의_임베딩은_안_건드린다(
 async def test_전사가_비면_행이_남지_않는다(
     factory: async_sessionmaker[AsyncSession],
 ) -> None:
-    embeddings = _FakeEmbeddings()
+    embeddings = FakeEmbeddings()
     search = PgEmbeddingStore(factory, embeddings)
     index = TranscriptIndexingService(search, TiktokenMeasure(EMBEDDING_MODEL), MAX_CHUNK_SIZE)
     await index(NOTE_ID, _transcript(8))
@@ -202,7 +194,7 @@ async def test_앱이_색인을_분석에_실제로_문다(embeddings_db: str) -
     app = chat_app(
         embeddings_db,
         GenericFakeChatModel(messages=iter([AIMessage(content="요약입니다")] * 10)),
-        embeddings=_FakeEmbeddings(),
+        embeddings=FakeEmbeddings(),
         callback=httpx.MockTransport(server),
     )
 

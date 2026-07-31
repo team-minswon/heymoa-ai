@@ -23,17 +23,18 @@ depends_on: str | Sequence[str] | None = None
 
 COLUMNS = ("overview", "action_items", "insights")
 
+# 칼럼 이름이 이 파일의 상수라 밖에서 온 값이 섞이지 않습니다.
+_PAIRS = ", ".join(f"'{name}', {name}" for name in COLUMNS)
+TO_JSONB = f"UPDATE analysis_results SET sections = jsonb_build_object({_PAIRS})"  # noqa: S608
+FROM_JSONB = "UPDATE analysis_results SET {name} = COALESCE(sections->>'{name}', '')"  # noqa: S608
+
 
 def upgrade() -> None:
     op.add_column(
         "analysis_results",
         sa.Column("sections", postgresql.JSONB(), nullable=False, server_default="{}"),
     )
-    op.execute(
-        "UPDATE analysis_results SET sections = jsonb_build_object("
-        + ", ".join(f"'{name}', {name}" for name in COLUMNS)
-        + ")"
-    )
+    op.execute(TO_JSONB)
     for name in COLUMNS:
         op.drop_column("analysis_results", name)
 
@@ -45,5 +46,5 @@ def downgrade() -> None:
             sa.Column(name, sa.Text(), nullable=False, server_default=""),
         )
     for name in COLUMNS:
-        op.execute(f"UPDATE analysis_results SET {name} = COALESCE(sections->>'{name}', '')")
+        op.execute(FROM_JSONB.format(name=name))
     op.drop_column("analysis_results", "sections")

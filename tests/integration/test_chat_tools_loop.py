@@ -28,9 +28,9 @@ from heymoa.infrastructure.persistence.engine import create_session_factory
 from heymoa.infrastructure.persistence.transcript_search import (
     PgVectorTranscriptSearch as PgEmbeddingStore,
 )
+from tests.doubles.assembly import FakeEmbeddings
 from tests.integration.conftest import (
     ScriptedChatModel,
-    _FakeEmbeddings,
     _Server,
     chat_app,
 )
@@ -64,7 +64,7 @@ def tools_db(schema: str) -> Iterator[str]:
 async def seeded(tools_db: str) -> AsyncIterator[str]:
     """두 워크스페이스의 전사를 심습니다. 하나는 우리 것, 하나는 남의 것입니다."""
     engine = create_async_engine(tools_db)
-    search = PgEmbeddingStore(create_session_factory(engine), _FakeEmbeddings())
+    search = PgEmbeddingStore(create_session_factory(engine), FakeEmbeddings())
     index = TranscriptIndexingService(search, TiktokenMeasure(EMBEDDING_MODEL), MAX_CHUNK_SIZE)
     for note_id, body in ((OUR_NOTE, OUR_TEXT), (OTHER_NOTE, OTHER_TEXT)):
         await index(
@@ -84,7 +84,7 @@ def _app(
     return chat_app(
         db,
         model=model,
-        embeddings=_FakeEmbeddings(),
+        embeddings=FakeEmbeddings(),
         server=transport or httpx.MockTransport(server),
     )
 

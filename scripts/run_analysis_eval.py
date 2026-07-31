@@ -14,10 +14,13 @@ import json
 from collections.abc import Callable
 from typing import Any
 
-from heymoa_ai.analysis.adapters.sections import SECTIONS
-from heymoa_ai.platform.config.settings import Settings
+from heymoa.infrastructure.config.policies import load_analysis_policy
+from heymoa.infrastructure.container import Settings
 
 DATASET_NAME = "analysis-golden"
+
+SECTIONS = load_analysis_policy().sections
+"""분석 항목입니다. 원본은 `sections.yml`이고 순서가 run 이름을 정합니다."""
 
 
 def _run_name(versions: dict[str, int]) -> str:
@@ -59,14 +62,14 @@ def _fetch_versions(client: Any) -> dict[str, int]:
     versions: dict[str, int] = {}
     for section in SECTIONS:
         prompt = client.get_prompt(
-            section.prompt_name, label="production", type="text", cache_ttl_seconds=0
+            section.prompt, label="production", type="text", cache_ttl_seconds=0
         )
         versions[section.key] = prompt.version
     return versions
 
 
 def main() -> None:
-    settings = Settings()
+    settings = Settings.from_env()
     if not settings.observability.langfuse_public_key.get_secret_value():
         print("Langfuse 키가 없습니다. 아무것도 안 합니다.")
         return
@@ -77,33 +80,28 @@ def main() -> None:
     from langfuse import get_client
     from tests.evaluation.analysis.loading import build_transcript
 
-    from heymoa_ai.analysis.adapters.graph import LangGraphAnalyzer
-    from heymoa_ai.platform.bootstrap.di import build_prompt_source
-    from heymoa_ai.platform.llm.graph_runtime import GraphRuntime
-    from heymoa_ai.platform.llm.models import build_chat_model
-    from heymoa_ai.platform.observability.tracing import (
-        build_tracing_callback_factory,
-        flush_tracing,
-    )
+    from heymoa.infrastructure import observability
+    from heymoa.infrastructure.agent.analysis.analyzer import LangGraphAnalyzer
+    from heymoa.infrastructure.config.policies import load_prompts
+    from heymoa.infrastructure.llm.prompts import LangfusePrompts, StaticPrompts
+    from heymoa.infrastructure.llm.registry import ModelRegistry
 
-    # build_tracing_callback_factory가 전역 Langfuse 클라이언트를 초기화합니다.
+    # 콜백 팩토리가 전역 Langfuse 클라이언트를 초기화합니다.
+    fallbacks = load_prompts()
     analyzer = LangGraphAnalyzer(
-        GraphRuntime(
-            build_chat_model(settings.llm, settings.llm.reasoning_effort),
-            prompts=build_prompt_source(settings),
-            callback_factory=build_tracing_callback_factory(settings.observability),
-        )
+        load_analysis_policy(),
+        ModelRegistry(settings.llm.api_key.get_secret_value(), settings.llm.api_base),
+        LangfusePrompts(fallbacks)
+        if settings.observability.tracing_enabled
+        else StaticPrompts(fallbacks),
+        observability.build_callback_factory(settings.observability),
     )
     client = get_client()
 
     async def task(*, item: Any, **_: Any) -> dict[str, str]:
         transcript = build_transcript(item.input)
         result = await analyzer.analyze(transcript, run_key=f"eval-{item.id}")
-        return {
-            "overview": result.overview,
-            "action_items": result.action_items,
-            "insights": result.insights,
-        }
+        return dict(result.sections)
 
     versions = _fetch_versions(client)
     dataset = client.get_dataset(DATASET_NAME)
@@ -116,7 +114,7 @@ def main() -> None:
         metadata={"prompt_versions": json.dumps(versions)},
     )
     print(result.format())
-    flush_tracing()
+    observability.flush()
 
 
 if __name__ == "__main__":

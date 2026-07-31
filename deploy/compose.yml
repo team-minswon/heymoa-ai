@@ -32,7 +32,7 @@ services:
       # 막습니다(그 레포 `deploy/app/README.md`). 사설 IP로 실제 도달을 확인했습니다.
       #
       # EC2를 재생성하면 사설 IP가 바뀝니다. 그때 이 값과 server 쪽 두 값을 같이 맞춰야 합니다.
-      HEYMOA_SERVER_BASE_URL: http://10.30.12.229:8080
+      SERVER_BASE_URL: http://10.30.12.229:8080
       LANGFUSE_ENVIRONMENT: production
       LOG_LEVEL: INFO
 

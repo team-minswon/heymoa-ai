@@ -13,17 +13,18 @@ from heymoa.domain.entities.transcript import Transcript
 from tests.evaluation.analysis.loading import CASES, IDS, Case
 from tests.evaluation.analysis.rules import RULES, Fields
 
+SECTION_KEYS = ("overview", "action_items", "insights")
+"""채점 규칙이 보는 항목입니다. 순서가 곧 표의 열입니다."""
+
 Analyze = Callable[[Transcript], Awaitable[AnalysisResult]]
 
 pytestmark = pytest.mark.parametrize("case", CASES, ids=IDS)
 
 
 def _fields(result: AnalysisResult) -> Fields:
-    return {
-        "overview": result.overview,
-        "action_items": result.action_items,
-        "insights": result.insights,
-    }
+    # 안 준 섹션은 빈 문자열로 봅니다. 규칙이 "없으면 아무것도 쓰지 마라"라서
+    # 비는 것이 정상 결과입니다.
+    return {key: result.sections.get(key, "") for key in SECTION_KEYS}
 
 
 @pytest.mark.parametrize("rule_name,rule", RULES, ids=[name for name, _ in RULES])

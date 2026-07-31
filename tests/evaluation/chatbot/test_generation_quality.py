@@ -16,10 +16,16 @@ from ragas.embeddings import LangchainEmbeddingsWrapper
 from ragas.llms import LangchainLLMWrapper
 from ragas.metrics import Faithfulness, ResponseRelevancy
 
+from heymoa.application.policies.nodes import NodeSpec
 from heymoa.infrastructure.container import Settings
+from heymoa.infrastructure.llm import models
 from heymoa.infrastructure.llm.embeddings import build_embeddings
 from tests.evaluation.chatbot.loading import CHAT_CASES, CHAT_IDS, ChatCase, Turn
 from tests.evaluation.conftest import _TurnRun
+
+JUDGE_MODEL = "gpt-5"
+"""**판정자는 정책을 안 따릅니다.** 우리가 바꿔가며 재는 값이 자에도 물리면
+자와 대상이 함께 움직여서 비교가 무의미해집니다."""
 
 RunChat = Callable[[ChatCase], Awaitable[list[_TurnRun]]]
 
@@ -31,7 +37,7 @@ RELEVANCY_FLOOR = 0.7
 
 @pytest.fixture(scope="session")
 def gen_settings() -> Settings:
-    settings = Settings()
+    settings = Settings.from_env()
     if not settings.llm.api_key.get_secret_value():
         pytest.skip("OPENAI_API_KEY가 없습니다")
     return settings
@@ -49,7 +55,11 @@ def _judge_model(settings: Settings) -> Any:
 
     그래서 판정자만 provider 기본값으로 고정합니다.
     """
-    return build_chat_model(settings.llm)
+    return models.build(
+        NodeSpec(model=JUDGE_MODEL, prompt="judge"),
+        settings.llm.api_key.get_secret_value(),
+        settings.llm.api_base,
+    )
 
 
 @pytest.fixture(scope="session")
@@ -62,7 +72,13 @@ def relevancy(gen_settings: Settings) -> ResponseRelevancy:
     # AnswerRelevancy는 답에서 역질문을 생성해 원 질문과의 임베딩 유사도를 봅니다. 임베딩이 필요합니다.
     return ResponseRelevancy(
         llm=LangchainLLMWrapper(_judge_model(gen_settings)),
-        embeddings=LangchainEmbeddingsWrapper(build_embeddings(gen_settings.llm)),
+        embeddings=LangchainEmbeddingsWrapper(
+            build_embeddings(
+                gen_settings.llm.embedding_model,
+                gen_settings.llm.api_key.get_secret_value(),
+                gen_settings.llm.embedding_api_base,
+            )
+        ),
     )
 
 

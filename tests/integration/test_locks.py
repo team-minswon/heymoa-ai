@@ -4,6 +4,7 @@
 """
 
 import asyncio
+from collections.abc import AsyncGenerator
 
 import pytest
 from sqlalchemy.ext.asyncio import AsyncEngine
@@ -16,7 +17,7 @@ CHAT_ID = "0K9GVJT2C4Q2A"
 
 
 @pytest.fixture
-async def engine(schema: str) -> AsyncEngine:
+async def engine(schema: str) -> AsyncGenerator[AsyncEngine]:
     made = create_engine(schema)
     yield made
     await made.dispose()

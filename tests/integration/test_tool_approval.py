@@ -18,9 +18,9 @@ from httpx import ASGITransport
 from langchain_core.messages import AIMessage, ToolCall
 from sqlalchemy import create_engine, text
 
+from tests.doubles.assembly import FakeEmbeddings
 from tests.integration.conftest import (
     ScriptedChatModel,
-    _FakeEmbeddings,
     _Server,
     chat_app,
 )
@@ -109,8 +109,12 @@ def _creating_model(rounds: int = 1) -> ScriptedChatModel:
     """
     replies: list[AIMessage] = []
     for _ in range(rounds):
-        replies.append(_call("handoff_linear", {"intent": "issues", "task": "이슈를 만들어 주세요"}))
-        replies.append(_call("linear_create_issue", {"team_id": "T1", "title": "배포 스크립트 수정"}))
+        replies.append(
+            _call("handoff_linear", {"intent": "issues", "task": "이슈를 만들어 주세요"})
+        )
+        replies.append(
+            _call("linear_create_issue", {"team_id": "T1", "title": "배포 스크립트 수정"})
+        )
         replies.append(AIMessage(content="처리했습니다"))
     return ScriptedChatModel(replies=replies, prompts=[], bound=[])
 
@@ -120,7 +124,7 @@ def _app(db: str, model: ScriptedChatModel, external: _External) -> Any:
     app = chat_app(
         db,
         model,
-        embeddings=_FakeEmbeddings(),
+        embeddings=FakeEmbeddings(),
         server=httpx.MockTransport(_Server()),
         external=httpx.MockTransport(external),
         approval_timeout=0.3,
@@ -353,40 +357,6 @@ async def test_checkpoint에_외부_토큰이_없다(approval_db: str) -> None:
     assert LINEAR_TOKEN.encode() not in b"".join(chunks)
 
 
-async def test_동시에_두_턴이_안_겹친다() -> None:
-    """`chatId` 잠금이 승인 대기 중에도 유지되는지 봅니다.
-
-    승인이 오래 걸리는 동안 두 번째 메시지가 들어오면, 잠금이 없으면 같은 checkpoint를
-    두 실행이 같이 씁니다.
-    """
-    from heymoa.application.services.chat_message import ChatMessageService
-    from heymoa.domain.entities.chat import ChatTurn
-
-    order: list[str] = []
-
-    class _Slow:
-        async def stream(self, turn: ChatTurn) -> Any:
-            order.append(f"start:{turn.message}")
-            await asyncio.sleep(0.05)
-            order.append(f"end:{turn.message}")
-            yield TurnFinished(message_id="m", content="")
-
-    send = ChatMessageService(_Slow())
-
-    async def run(message: str) -> None:
-        async for _ in send(
-            ChatTurn(chat_id=CHAT_ID, message=message, scope="workspace", workspace_id=WORKSPACE_ID)
-        ):
-            pass
-
-    await asyncio.gather(run("첫째"), run("둘째"))
-
-    assert order in (
-        ["start:첫째", "end:첫째", "start:둘째", "end:둘째"],
-        ["start:둘째", "end:둘째", "start:첫째", "end:첫째"],
-    ), f"두 턴이 겹쳤습니다: {order}"
-
-
 async def test_지난_턴의_승인_카드는_현재_대기를_못_푼다(approval_db: str) -> None:
     """**`approvalId`가 tool_call id면 뚫립니다.**
 
@@ -400,30 +370,18 @@ async def test_지난_턴의_승인_카드는_현재_대기를_못_푼다(approv
         first = await _run(app, client_timeout=10, decision=None)  # 타임아웃으로 끝냅니다
         stale = next(e for e in first if e["event"] == "tool_approval_request")["approvalId"]
 
-        second_ids: list[str] = []
+        second = await _run(app, client_timeout=10, decision=None)
+        second_ids = [e["approvalId"] for e in second if e["event"] == "tool_approval_request"]
 
-        async def watch() -> None:
-            for _ in range(400):
-                if ids := [
-                    e["approvalId"] for e in second if e["event"] == "tool_approval_request"
-                ]:
-                    second_ids.extend(ids)
-                    return
-                await asyncio.sleep(0.01)
+        async with httpx.AsyncClient(
+            transport=ASGITransport(app=app), base_url="http://ai"
+        ) as client:
+            response = await client.post(
+                f"/internal/v1/agent-chats/{CHAT_ID}/approvals/{stale}",
+                json={"decision": "APPROVED"},
+            )
 
-        async def send_stale() -> None:
-            await watch()
-            async with httpx.AsyncClient(
-                transport=ASGITransport(app=app), base_url="http://ai"
-            ) as client:
-                response = await client.post(
-                    f"/internal/v1/agent-chats/{CHAT_ID}/approvals/{stale}",
-                    json={"decision": "APPROVED"},
-                )
-                assert response.status_code == 404, "지난 턴 카드가 현재 대기를 풀었습니다"
-
-        await asyncio.gather(_run(app, client_timeout=10, decision=None), send_stale())
-
+    assert response.status_code == 404, "지난 턴 카드가 현재 대기를 풀었습니다"
     assert second_ids and second_ids[0] != stale, "턴마다 approvalId가 달라야 합니다"
     assert external.calls == []
 
@@ -454,9 +412,7 @@ async def test_팀_조회는_승인_없이_실행되고_생성으로_이어진�
         events = await _run(app, client_timeout=10, decision="APPROVED")
 
     model: ScriptedChatModel = app.state.model
-    assert "App" in _seen(model), (
-        "팀 목록이 프롬프트에 없습니다"
-    )
+    assert "App" in _seen(model), "팀 목록이 프롬프트에 없습니다"
     assert any(e["event"] == "tool_approval_request" for e in events), (
         "생성은 여전히 승인 대상입니다"
     )

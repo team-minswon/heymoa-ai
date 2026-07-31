@@ -1,7 +1,7 @@
 """의미 검색이 올바른 노트를 찾는가 — 실물 pgvector + 진짜 `OpenAIEmbeddings`.
 
 **여기 말고는 검색 품질을 재는 곳이 없습니다.** `integration/test_embeddings`는 차원만 맞는
-가짜 벡터라 멱등성만 보고, `test_chat_quality`는 `_FakeStore`로 pgvector를 우회합니다.
+가짜 벡터라 멱등성만 보고, `chatbot/test_quality`는 `_FakeSearch`로 pgvector를 우회합니다.
 그래서 청킹·임베딩·코사인 검색이 깨져도 지금까지는 전부 초록이었습니다.
 
 돈이 들고 결과가 매번 같지 않습니다. `-m eval` + `OPENAI_API_KEY`가 있어야 돌고,
@@ -16,12 +16,16 @@ from typing import Any
 
 import pytest
 
-from heymoa.domain.entities.transcript import TranscriptSegment
+from heymoa.application.services.transcript_indexing import TranscriptIndexingService
+from heymoa.domain.entities.transcript import Transcript, TranscriptSegment
+from heymoa.domain.value_objects.search import NoteScope, SearchHit
 from heymoa.infrastructure.container import Settings
-from heymoa.domain.value_objects.search import SearchHit
-from heymoa.infrastructure.persistence.transcript_search import PgVectorTranscriptSearch as PgEmbeddingStore
-from heymoa.infrastructure.persistence.engine import create_engine, create_session_factory
 from heymoa.infrastructure.llm.embeddings import build_embeddings
+from heymoa.infrastructure.llm.measure import TiktokenMeasure
+from heymoa.infrastructure.persistence.engine import create_engine, create_session_factory
+from heymoa.infrastructure.persistence.transcript_search import (
+    PgVectorTranscriptSearch as PgEmbeddingStore,
+)
 
 CASES: dict[str, Any] = json.loads(
     (Path(__file__).parent / "cases" / "mixed-workspace.json").read_text(encoding="utf-8")
@@ -67,30 +71,44 @@ def _segments(lines: list[str]) -> tuple[TranscriptSegment, ...]:
     )
 
 
+def _scope(note_ids: list[str]) -> NoteScope:
+    """검색 범위입니다. 목록 밖 노트는 결과에 못 나옵니다."""
+    return NoteScope(workspace_id="0WSEVAL000001", note_ids=tuple(note_ids))
+
+
 def _notes(ranked: list[SearchHit]) -> list[str]:
     """청크 단위 결과를 노트 순위로 접습니다. 순서는 유지합니다."""
     return list(dict.fromkeys(hit.note_id for hit in ranked))
 
 
-async def _embed_and_search(settings: Settings) -> _Ranked:
-    engine = create_engine(settings.database)
+async def _embed_and_search(database_url: str) -> _Ranked:
+    settings = Settings.from_env()
+    engine = create_engine(database_url)
     try:
-        embeddings = build_embeddings(settings.llm)  # 진짜 text-embedding-3-small
-        store = PgEmbeddingStore(create_session_factory(engine))
-        embedder = OpenAIEmbedder(embeddings, store)
+        # 진짜 text-embedding-3-small입니다. 여기 말고는 검색 품질을 재는 곳이 없습니다.
+        embeddings = build_embeddings(
+            settings.llm.embedding_model,
+            settings.llm.api_key.get_secret_value(),
+            settings.llm.embedding_api_base,
+        )
+        search = PgEmbeddingStore(create_session_factory(engine), embeddings)
+        index = TranscriptIndexingService(
+            search, TiktokenMeasure(settings.llm.embedding_model), settings.runtime.max_chunk_size
+        )
         for note in [*CASES["notes"], *CASES["outsideNotes"]]:
-            await embedder.embed(note["noteId"], _segments(note["segments"]))
+            await index(note["noteId"], Transcript(segments=_segments(note["segments"])))
 
         inside: dict[str, list[str]] = {}
         boundary_all: list[str] = []
         for query in [*(q["q"] for q in CASES["queries"]), BOUNDARY_QUERY]:
-            vector = await embeddings.aembed_query(query)
-            inside[query] = _notes(await store.search(NOTE_IDS, vector, limit=SEARCH_LIMIT))
+            inside[query] = _notes(await search.find_similar(_scope(NOTE_IDS), query, SEARCH_LIMIT))
             if query == BOUNDARY_QUERY:
                 # 경계 질문만 밖 노트까지 열고 한 번 더 봅니다. 벡터는 방금 것을 다시 씁니다 —
                 # 같은 문장을 두 번 임베딩할 이유가 없습니다.
                 boundary_all = _notes(
-                    await store.search([*NOTE_IDS, *OUTSIDE_IDS], vector, SEARCH_LIMIT)
+                    await search.find_similar(
+                        _scope([*NOTE_IDS, *OUTSIDE_IDS]), query, SEARCH_LIMIT
+                    )
                 )
         return _Ranked(inside=inside, boundary_all=boundary_all)
     finally:
@@ -109,10 +127,10 @@ def retrieval(request: pytest.FixtureRequest) -> _Ranked:
     먼저 컨테이너를 띄우고 마이그레이션을 돌려서, 키도 docker도 없는 환경이 건너뛰는 대신
     실패합니다. 키가 있을 때만 DB를 세웁니다.
     """
-    if not Settings().llm.api_key.get_secret_value():
+    if not Settings.from_env().llm.api_key.get_secret_value():
         pytest.skip("OPENAI_API_KEY가 없다")
     schema: str = request.getfixturevalue("schema")
-    return asyncio.run(_embed_and_search(Settings(database=schema)))
+    return asyncio.run(_embed_and_search(schema))
 
 
 def test_기준선에서_맞던_질문은_계속_top_1이다(retrieval: _Ranked) -> None:

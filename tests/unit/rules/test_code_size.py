@@ -33,19 +33,14 @@ DOCSTRING_LIMIT = 10
 나중에 튜닝하는 방법이 20줄로 들어 있어도 비율은 0.44입니다. 그건 `docs/`의 몫입니다.
 """
 
-LINEAR = "heymoa_ai/chat/adapters/tools/providers/linear.py"
 LINEAR_ISSUES = "heymoa/infrastructure/tools/linear/issues.py"
 
 ALLOWED_FUNCTIONS: dict[str, str] = {
-    f"{LINEAR}::build_create_issue": "길이의 대부분이 도구 선언 서명과 인자 딕셔너리입니다",
-    f"{LINEAR}::build_update_issue": "같은 이유입니다. 쪼개면 인자와 그 판정이 갈라집니다",
     f"{LINEAR_ISSUES}::build_create_issue": "여섯 인자의 기본값이 곧 계약입니다. 쪼개면 인자와 그 판정이 갈라집니다",
     f"{LINEAR_ISSUES}::build_update_issue": "같은 이유입니다. GraphQL 호출은 이미 external로 나갔습니다",
 }
 
-ALLOWED_FILES: dict[str, str] = {
-    LINEAR: "70줄이 GraphQL 문서이고, 쿼리와 렌더 함수는 항상 같이 바뀝니다 (파일 상단 참고)",
-}
+ALLOWED_FILES: dict[str, str] = {}
 """**키는 `src` 기준 상대 경로입니다.** 파일명만으로 걸면 다른 폴더의 같은 이름까지
 면제됩니다 — `providers/` 아래 이름은 연동 이름이라 다른 곳에서 겹치기 쉽습니다."""
 
@@ -136,9 +131,6 @@ def test_파일이_쪼개는_선을_넘지_않는다(path: Path) -> None:
     )
 
 
-OLD_PACKAGE = "heymoa_ai/"
-"""옛 패키지는 제거 예정입니다. 새로 쓰지 않는 코드에 산문 규칙을 뒤늦게 걸지 않습니다."""
-
 ALLOWED_PROSE: dict[str, str] = {}
 """설명이 코드보다 많아도 되는 파일입니다. 지금은 없습니다."""
 
@@ -148,7 +140,7 @@ def test_설명이_코드보다_많지_않다(path: Path) -> None:
     """설명이 코드보다 길면 그건 주석이 아니라 문서입니다."""
     module = str(path.relative_to(SRC))
     prose, code = _prose_lines(path)
-    if code < PROSE_FLOOR or module.startswith(OLD_PACKAGE) or module in ALLOWED_PROSE:
+    if code < PROSE_FLOOR or module in ALLOWED_PROSE:
         return
 
     assert prose / code <= PROSE_LIMIT, (
@@ -161,8 +153,6 @@ def test_설명이_코드보다_많지_않다(path: Path) -> None:
 def test_모듈_설명이_길지_않다(path: Path) -> None:
     """모듈 docstring이 길면 설계 메모입니다. 근거는 `docs/`로, 경위는 git으로 보냅니다."""
     module = str(path.relative_to(SRC))
-    if module.startswith(OLD_PACKAGE):
-        return
     doc = ast.get_docstring(ast.parse(path.read_text()), clean=False)
     size = len(doc.strip().splitlines()) if doc else 0
 

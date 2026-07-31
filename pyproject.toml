@@ -63,7 +63,7 @@ requires = ["hatchling"]
 build-backend = "hatchling.build"
 
 [tool.hatch.build.targets.wheel]
-packages = ["src/heymoa_ai", "src/heymoa"]
+packages = ["src/heymoa"]
 
 [tool.ruff]
 cache-dir = ".cache/ruff"
@@ -129,7 +129,7 @@ markers = [
 ]
 
 [tool.importlinter]
-root_packages = ["heymoa", "heymoa_ai"]
+root_packages = ["heymoa"]
 include_external_packages = true  # forbidden 계약이 외부 패키지를 가리키므로 필수
 
 # ── heymoa (새 패키지) ────────────────────────────────────────────────
@@ -204,66 +204,3 @@ type = "forbidden"
 source_modules = ["heymoa.domain"]
 forbidden_modules = ["pydantic", "heymoa.application"]
 
-# ── heymoa_ai (옛 패키지. 지울 때까지 유지) ───────────────────────────
-
-[[tool.importlinter.contracts]]
-# 슬라이스가 서로를 모른다. 채팅을 고칠 때 chat/ 하나만 열 수 있는 근거가 이 계약이다.
-name = "슬라이스는 서로 독립"
-type = "independence"
-modules = ["heymoa_ai.analysis", "heymoa_ai.chat"]
-
-[[tool.importlinter.contracts]]
-name = "analysis 슬라이스의 의존은 안쪽으로만"
-type = "layers"
-layers = [
-    "heymoa_ai.analysis.api",
-    "heymoa_ai.analysis.adapters",
-    "heymoa_ai.analysis.application",
-    "heymoa_ai.analysis.domain",
-]
-
-[[tool.importlinter.contracts]]
-name = "chat 슬라이스의 의존은 안쪽으로만"
-type = "layers"
-layers = [
-    "heymoa_ai.chat.api",
-    "heymoa_ai.chat.adapters",
-    "heymoa_ai.chat.application",
-    "heymoa_ai.chat.domain",
-]
-
-[[tool.importlinter.contracts]]
-# platform은 공용이라 슬라이스를 몰라야 한다. 알면 그건 공용이 아니다.
-# `bootstrap`만 빠진다 — 조립 루트는 둘을 다 알아야 조립할 수 있다. 그것만 예외로 두는
-# 이유는, `web` 전체를 빼면 공용 web 모듈이 슬라이스를 import해도 계약이 안 잡기 때문이다.
-name = "platform은 슬라이스를 모른다"
-type = "forbidden"
-source_modules = [
-    "heymoa_ai.platform.config",
-    "heymoa_ai.platform.db",
-    "heymoa_ai.platform.llm",
-    "heymoa_ai.platform.observability",
-    "heymoa_ai.platform.web",
-]
-forbidden_modules = ["heymoa_ai.analysis", "heymoa_ai.chat"]
-
-[[tool.importlinter.contracts]]
-# 이 계약이 가장 값이 나간다 — 그래프나 웹 프레임워크를 갈아엎어도 안쪽이 안 바뀐다
-name = "안쪽 레이어에 프레임워크 금지"
-type = "forbidden"
-source_modules = [
-    "heymoa_ai.analysis.domain",
-    "heymoa_ai.analysis.application",
-    "heymoa_ai.chat.domain",
-    "heymoa_ai.chat.application",
-]
-forbidden_modules = [
-    "fastapi",
-    "langgraph",
-    "langchain_core",
-    "sqlalchemy",
-    "httpx",
-    "psycopg",
-    # 안쪽은 platform도 통째로 모른다. 알면 그 계층을 갈아끼울 때 use case가 따라 바뀐다.
-    "heymoa_ai.platform",
-]

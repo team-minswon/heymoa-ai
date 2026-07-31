@@ -18,8 +18,7 @@ from langchain_core.messages import AIMessage, AIMessageChunk, BaseMessage
 from langchain_core.outputs import ChatGenerationChunk
 from sqlalchemy import create_engine, text
 
-from heymoa.infrastructure.persistence.transcript_search import DIMENSIONS
-from tests.doubles.assembly import test_app
+from tests.doubles.assembly import FakeEmbeddings, test_app
 
 OUR_NOTE = "0NOTE00000001"
 OUR_TEXT = "결제 모듈 리팩터링을 다음 스프린트에 넣기로 했습니다"
@@ -41,16 +40,17 @@ def chat_app(
     **프로덕션 `container`에 갈아끼우기 인자를 두지 않으려고** 조립을 대역 쪽에 뒀고,
     둘이 갈라지지 않는지는 `tests/unit/rules/test_assembly_parity.py`가 봅니다.
     """
-    return test_app(
+    app: FastAPI = test_app(
         database_url,
         model=model,
-        embeddings=embeddings if embeddings is not None else _FakeEmbeddings(),
+        embeddings=embeddings if embeddings is not None else FakeEmbeddings(),
         server=server,
         callback=callback,
         external=external,
         approval_timeout=approval_timeout,
         analyzer=analyzer,
     )
+    return app
 
 
 class ScriptedChatModel(BaseChatModel):
@@ -178,24 +178,6 @@ def checkpoint_db(schema: str) -> str:
         conn.execute(text("DROP TABLE IF EXISTS checkpoint_migrations CASCADE"))
     engine.dispose()
     return schema
-
-
-class _FakeEmbeddings:
-    """질문과 문서를 같은 규칙으로 벡터화합니다.
-
-    "결제"가 들어간 텍스트만 첫 차원을 1로 둬서, 검색이 그것을 위로 올립니다.
-    """
-
-    async def aembed_documents(self, texts: list[str]) -> list[list[float]]:
-        return [self._vector(t) for t in texts]
-
-    async def aembed_query(self, text: str) -> list[float]:
-        return self._vector(text)
-
-    @staticmethod
-    def _vector(text: str) -> list[float]:
-        head = 1.0 if "결제" in text else 0.0
-        return [head, 1.0, *([0.0] * (DIMENSIONS - 2))]
 
 
 def notes_body(note_ids: Sequence[str]) -> dict[str, Any]:

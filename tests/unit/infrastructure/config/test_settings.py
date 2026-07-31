@@ -10,6 +10,12 @@ import re
 import pytest
 from pydantic import ValidationError
 
+from heymoa.infrastructure.config.settings import (
+    EnvSettings,
+    LlmSettings,
+    ObservabilitySettings,
+    ServerSettings,
+)
 from tests.paths import ROOT
 
 AREAS = (
