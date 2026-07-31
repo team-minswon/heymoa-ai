@@ -27,5 +27,5 @@ def build(spec: NodeSpec, api_key: str | None, api_base: str | None) -> ChatLite
         model_kwargs={"reasoning_effort": spec.effort.value},
         request_timeout=REQUEST_TIMEOUT_SECONDS,
         # 안 켜면 스트리밍 응답에 토큰 사용량이 안 실립니다. 캐시 적중률이 안 보입니다.
-        stream_usage=True,
+        stream_options={"include_usage": True},
     )
