@@ -92,3 +92,67 @@ def test_접을_자리가_없으면_그대로_둔다() -> None:
     """자를 수 있는 지점이 없으면 400을 내는 것보다 예산을 넘기는 편이 낫습니다."""
     history: list[AnyMessage] = [HumanMessage("가" * 5000)]
     assert fold(history, max_chars=10) == history
+
+
+def _cut_off(index: int = 9) -> list[AnyMessage]:
+    """도구 호출을 내놓은 직후 끊긴 턴입니다. 답 메시지가 없습니다."""
+    call = {"name": "linear_create_issue", "args": {}, "id": f"c{index}"}
+    return [HumanMessage(f"질문{index}"), AIMessage("", tool_calls=[call])]
+
+
+def test_답_없는_도구_호출에_답을_채운다() -> None:
+    """**이게 없으면 그 대화가 영구히 죽습니다.**
+
+    모델이 도구 호출을 내놓은 직후 스트림이 끊기면 checkpoint에 답 없는 `tool_call`이
+    남고, 다음 턴부터 첫 모델 호출이 400으로 끝납니다. 운영에서 실제로 났습니다.
+    """
+    answered = fold(_cut_off())
+
+    assert [t.tool_call_id for t in _tools(answered)] == ["c9"]
+
+
+def test_채운_답은_실패로_표시된다() -> None:
+    """성공으로 두면 모델이 이슈가 만들어진 줄 알고 다음 얘기를 합니다."""
+    assert _tools(fold(_cut_off()))[0].status == "error"
+
+
+def test_채운_답이_호출_바로_뒤에_온다() -> None:
+    """계약이 요구하는 자리입니다. 뒤에 몰아 두면 순서가 어긋나 400이 그대로 납니다."""
+    answered = fold([*_cut_off(), HumanMessage("다음 질문")])
+
+    assert isinstance(answered[2], ToolMessage)
+
+
+def test_이미_답이_있으면_안_채운다() -> None:
+    """정상 이력에 가짜 답을 더하면 모델이 같은 도구를 두 번 본 것으로 읽습니다."""
+    assert len(_tools(fold(_round(0)))) == 1
+
+
+def test_한_메시지의_호출_여럿을_다_채운다() -> None:
+    """병렬 호출 중 일부만 끊길 수 있습니다. 하나라도 남으면 400은 그대로입니다."""
+    calls = [{"name": "a", "args": {}, "id": "x1"}, {"name": "b", "args": {}, "id": "x2"}]
+    history: list[AnyMessage] = [
+        HumanMessage("질문"),
+        AIMessage("", tool_calls=calls),
+        ToolMessage("됨", tool_call_id="x1", name="a"),
+    ]
+
+    assert {t.tool_call_id for t in _tools(fold(history))} == {"x1", "x2"}
+
+
+def test_같은_id가_뒤에_다시_와도_고친다() -> None:
+    """**답을 자리로 짝지어야 합니다.**
+
+    이력 전체에서 `tool_call_id`를 모으면, 같은 id가 뒤에서 다시 쓰였을 때 앞선 답을
+    이번 호출의 답으로 잘못 읽고 그냥 지나칩니다. 그러면 400이 그대로 납니다.
+    """
+    call = {"name": "notes_read", "args": {}, "id": "same"}
+    history: list[AnyMessage] = [
+        HumanMessage("첫 질문"),
+        AIMessage("", tool_calls=[call]),
+        ToolMessage("본문", tool_call_id="same", name="notes_read"),
+        HumanMessage("둘째 질문"),
+        AIMessage("", tool_calls=[call]),
+    ]
+
+    assert len(_tools(fold(history))) == 2

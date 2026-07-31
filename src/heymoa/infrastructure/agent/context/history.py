@@ -7,11 +7,23 @@
 되돌릴 수 없고 다음 턴에 더 접을 수도 없습니다.
 """
 
-from collections.abc import Sequence
+from collections.abc import Iterator, Sequence
+from typing import Any
 
 from langchain_core.messages import AnyMessage, SystemMessage, ToolMessage
 
-__all__ = ["DEMOTE_AFTER", "MAX_HISTORY_CHARS", "fold"]
+__all__ = ["ABORTED", "DEMOTE_AFTER", "MAX_HISTORY_CHARS", "fold"]
+
+ABORTED = "(이 도구는 실행되지 않았습니다. 앞선 대화가 중간에 끊겼습니다)"
+"""답 없는 `tool_call`에 채워 넣는 답입니다.
+
+**이게 없으면 그 대화가 영구히 죽습니다.** 모델이 도구 호출을 내놓은 직후 스트림이
+끊기면 checkpoint에 답 없는 `tool_call`이 남고, 다음 턴부터 첫 모델 호출이
+`400 An assistant message with 'tool_calls' must be followed by tool messages`로
+끝납니다. 사용자에게는 복구할 방법이 없습니다.
+
+지우는 대신 채우는 이유는 무엇을 하려다 끊겼는지가 이력에 남아야 하기 때문입니다.
+"""
 
 DEMOTE_AFTER = 4
 """이만큼 뒤로 밀린 도구 결과는 한 줄로 강등합니다.
@@ -38,8 +50,50 @@ def fold(
     demote_after: int = DEMOTE_AFTER,
     max_chars: int = MAX_HISTORY_CHARS,
 ) -> list[AnyMessage]:
-    """이 호출에 실을 이력입니다. 원본은 안 바뀝니다."""
-    return _summarize(_demote(messages, demote_after), max_chars)
+    """이 호출에 실을 이력입니다. 원본은 안 바뀝니다.
+
+    **고치는 것이 접는 것보다 먼저입니다.** 채워 넣은 답도 접기 대상이어야 예산 계산이
+    맞습니다.
+    """
+    return _summarize(_demote(_answered(messages), demote_after), max_chars)
+
+
+def _answered(messages: Sequence[AnyMessage]) -> list[AnyMessage]:
+    """답 없는 `tool_call`마다 답을 채웁니다. 이유는 `ABORTED`에 있습니다.
+
+    **답을 자리로 짝짓습니다.** 이력 전체에서 `tool_call_id`를 모아 두면, 같은 id가
+    뒤에서 다시 쓰였을 때 앞선 답을 이번 호출의 답으로 잘못 읽습니다. 그러면 고쳐야 할
+    호출을 그냥 지나칩니다.
+    """
+    answered: list[AnyMessage] = []
+    index = 0
+    while index < len(messages):
+        message = messages[index]
+        answered.append(message)
+        index += 1
+        calls = getattr(message, "tool_calls", None) or []
+        if not calls:
+            continue
+        # 호출 바로 뒤에 붙은 답들만 이 호출의 것입니다.
+        block: list[ToolMessage] = []
+        while index < len(messages):
+            following = messages[index]
+            if not isinstance(following, ToolMessage):
+                break
+            block.append(following)
+            index += 1
+        answered.extend(block)
+        answered.extend(_missing(calls, {item.tool_call_id for item in block}))
+    return answered
+
+
+def _missing(calls: Sequence[Any], responded: set[str]) -> Iterator[ToolMessage]:
+    for call in calls:
+        call_id = str(call.get("id") or "")
+        if call_id and call_id not in responded:
+            yield ToolMessage(
+                content=ABORTED, tool_call_id=call_id, name=call.get("name"), status="error"
+            )
 
 
 def _demote(messages: Sequence[AnyMessage], after: int) -> list[AnyMessage]:
