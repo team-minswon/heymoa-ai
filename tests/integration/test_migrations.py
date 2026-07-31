@@ -68,6 +68,33 @@ def test_checkpoint_테이블은_alembic이_만들지_않는다(migrated: str) -
     assert rows == []
 
 
+def test_되돌린_앱이_읽는_칼럼이_살아_있다(migrated: str) -> None:
+    """**파괴적 마이그레이션은 앱 배포와 분리해 두 번에 나눠 올립니다** (`deploy/README.md`).
+
+    `deploy.sh`는 컨테이너 교체보다 먼저 `alembic upgrade head`를 돌리고, 헬스체크가
+    실패하면 **앱만** 되돌립니다. 같은 배포에서 칼럼을 지우면 되살아난 옛 앱이 없는
+    칼럼을 읽습니다.
+
+    지우는 것은 새 앱이 운영에서 확인된 다음 배포의 몫입니다 (APP-316). 그때 이 검사도
+    같이 지웁니다.
+    """
+    engine = create_engine(migrated)
+    with engine.connect() as conn:
+        columns = {
+            row[0]
+            for row in conn.execute(
+                text(
+                    "SELECT column_name FROM information_schema.columns "
+                    "WHERE table_name = 'analysis_results'"
+                )
+            ).fetchall()
+        }
+    engine.dispose()
+
+    assert {"overview", "action_items", "insights"} <= columns
+    assert "sections" in columns
+
+
 def test_비밀번호에_퍼센트가_있어도_마이그레이션이_뜬다() -> None:
     """URL을 alembic config에 넣으면 ConfigParser가 %를 문법으로 읽어서 터집니다.
 
