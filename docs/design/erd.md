@@ -57,6 +57,7 @@ erDiagram
 | `0002` | `analysis_results` | APP-96 |
 | `0003` | `transcript_embeddings` + hnsw 인덱스 | APP-78 |
 | `0004` | `sections` JSONB 추가와 옛 행 이관 (옛 칼럼은 남김) | APP-298 |
+| `0005` | 옛 `0004`가 지웠던 칼럼 복구. 이미 있으면 아무것도 안 한다 | APP-298 |
 
 `0001`은 되돌리지 않는다. 확장을 지우면 그걸 쓰는 다른 스키마까지 깨진다.
 

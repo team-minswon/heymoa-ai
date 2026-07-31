@@ -12,10 +12,14 @@ from heymoa.infrastructure.persistence.engine import Base
 __all__ = ["LEGACY_COLUMNS", "AnalysisResultRow", "PgAnalysisArchive"]
 
 LEGACY_COLUMNS = ("overview", "action_items", "insights")
-"""`sections` 이전의 칼럼들입니다. **되돌린 앱이 읽는 자리라 같이 씁니다.**
+"""`sections` 이전의 칼럼들입니다. **안 쓰면 저장이 아예 안 됩니다.**
 
-`deploy.sh`는 헬스체크가 실패하면 앱만 되돌리고 마이그레이션은 둡니다. 여기 안 쓰면
-되살아난 옛 앱이 빈 문자열을 "끝난 결과"로 읽고 빈 분석을 callback으로 보냅니다.
+`0002`가 셋을 `NOT NULL`에 기본값 없이 만들었습니다. 빼고 INSERT하면
+`NotNullViolation`입니다.
+
+값도 맞춰 넣습니다. `deploy.sh`는 헬스체크가 실패하면 앱만 되돌리고 마이그레이션은
+두는데, 여기가 비어 있으면 되살아난 옛 앱이 빈 문자열을 "끝난 결과"로 읽고 빈 분석을
+callback으로 보냅니다.
 
 지우는 시점: 새 앱이 운영에서 확인된 뒤 (APP-316).
 """
