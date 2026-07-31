@@ -29,45 +29,48 @@ classDiagram
         <<Protocol>>
         +analyze(Transcript, run_key) AnalysisResult
     }
-    class AnalysisResultStore {
-        <<Protocol>>
+    class AnalysisArchive {
+        <<ABC>>
         +get(str) AnalysisResult
         +save(str, AnalysisResult)
     }
     class AnalysisNotifier {
-        <<Protocol>>
-        +succeeded(str, str, AnalysisResult)
-        +failed(str, str, str, str)
+        <<ABC>>
+        +succeeded(CallbackTarget, str, AnalysisResult)
+        +failed(CallbackTarget, str, AnalysisFailedError)
     }
-    class AnalysisQueue {
-        <<Protocol>>
-        +enqueue(AnalysisJob)
+    class SingleFlight {
+        <<ABC>>
+        +claim(str) bool
     }
 
-    class RunAnalysis {
+    class TranscriptAnalysisService {
         +__call__(AnalysisJob)
     }
     class LangGraphAnalyzer
-    class PgResultStore
-    class HttpNotifier
-    class InProcessQueue
+    class PgAnalysisArchive
+    class HttpAnalysisNotifier
+    class PgSingleFlight
 
-    RunAnalysis ..> TranscriptAnalyzer
-    RunAnalysis ..> AnalysisResultStore
-    RunAnalysis ..> AnalysisNotifier
-    RunAnalysis ..> AnalysisJob
+    TranscriptAnalysisService ..> TranscriptAnalyzer
+    TranscriptAnalysisService ..> AnalysisArchive
+    TranscriptAnalysisService ..> AnalysisNotifier
+    TranscriptAnalysisService ..> SingleFlight
+    TranscriptAnalysisService ..> AnalysisJob
     AnalysisJob ..> Transcript
     TranscriptAnalyzer ..> AnalysisResult
 
     LangGraphAnalyzer ..|> TranscriptAnalyzer
-    PgResultStore ..|> AnalysisResultStore
-    HttpNotifier ..|> AnalysisNotifier
-    InProcessQueue ..|> AnalysisQueue
-    InProcessQueue ..> RunAnalysis : handler로 주입받는다
+    PgAnalysisArchive ..|> AnalysisArchive
+    HttpAnalysisNotifier ..|> AnalysisNotifier
+    PgSingleFlight ..|> SingleFlight
 ```
 
-점선 삼각형이 구현, 점선 화살표가 사용이다. `RunAnalysis`는 Protocol만 알아서
-테스트에 DB도 HTTP도 LLM도 필요 없다.
+점선 삼각형이 구현, 점선 화살표가 사용이다. `TranscriptAnalysisService`는 인터페이스만
+알아서 테스트에 DB도 HTTP도 LLM도 필요 없다.
+
+**색인은 여기 없다.** 요약이 본체이고 색인은 곁가지라, 서비스가 곁에서 돌리고 어떻게
+끝나든 회수한다. 요약이 죽으면 접는다.
 
 ## 정상 흐름
 
@@ -75,26 +78,29 @@ classDiagram
 sequenceDiagram
     participant S as heymoa-server
     participant R as AnalysisRouter
-    participant Q as InProcessQueue
-    participant U as RunAnalysis
-    participant St as PgResultStore
+    participant B as BackgroundTasks
+    participant U as TranscriptAnalysisService
+    participant L as PgSingleFlight
+    participant St as PgAnalysisArchive
     participant G as LangGraphAnalyzer
-    participant N as HttpNotifier
+    participant N as HttpAnalysisNotifier
 
     S->>R: POST /internal/v1/analyses
     R->>R: CreateAnalysisRequest 검증
-    R->>Q: enqueue(AnalysisJob)
+    R->>B: add_task(analyze, job)
     R-->>S: 202 ACCEPTED
     Note over S,R: 요청은 여기서 끝난다
 
-    Q->>U: 소비자가 꺼내서 호출
+    B->>U: 응답을 보낸 뒤 호출
+    U->>L: claim(analysis_id)
+    L-->>U: 잡았다
     U->>St: get(analysis_id)
     St-->>U: None
     U->>G: analyze(Transcript, run_key)
     G-->>U: AnalysisResult
-    U->>St: save(analysis_id, result)
     U->>N: succeeded(...)
     N->>S: POST callback_url
+    U->>St: save(analysis_id, result)
 ```
 
 ## 분석 그래프 안쪽
@@ -110,22 +116,24 @@ flowchart LR
 ```
 
 `START`에서 세 노드로 각각 이어서 같은 super-step에 들어간다. 체인으로 이으면 순차가 된다.
-노드마다 `RetryPolicy(max_attempts=3)`와 180초 타임아웃이 붙는다.
+재시도와 타임아웃은 `sections.yml`이 정하고 **섹션마다 다르게 줄 수 있다** — 흔들리는
+섹션 하나만 올리면 되지 전체를 올릴 이유가 없다.
 
 노드 이름은 상태 키(`overview`)와 다르다. 관측 도구에서 무엇을 하는 단계인지 읽히도록
 동사를 앞에 뒀다. 그래프 출력도 상태 전체가 아니라 결과 3종만 돌려준다(`output_schema`) —
 안 그러면 전사가 trace 출력에 한 번 더 실린다.
 
-전사 본문이 프롬프트 앞, 항목별 지시가 뒤에 온다. 그래야 세 호출이 캐시 접두를 공유한다.
+역할 프롬프트와 전사가 앞, 항목별 지시가 뒤에 온다. **섹션마다 다른 것이 맨 뒤여야**
+세 호출이 캐시 접두를 공유한다. 앞에 두면 셋이 같은 전사를 쓰고도 캐시가 한 번도 안 걸린다.
 
 ## 같은 요청이 다시 왔을 때
 
 ```mermaid
 sequenceDiagram
     participant S as heymoa-server
-    participant U as RunAnalysis
-    participant St as PgResultStore
-    participant N as HttpNotifier
+    participant U as TranscriptAnalysisService
+    participant St as PgAnalysisArchive
+    participant N as HttpAnalysisNotifier
 
     Note over S: 워치독이 응답 없음을 감지 (APP-73)
     S->>U: 같은 analysisId로 재요청
@@ -151,7 +159,7 @@ flowchart TD
 ```
 
 노드 재시도가 rate limit 같은 일시적 장애를 먼저 흡수한다. 그래도 실패하면
-그래프 전체가 예외로 끝나고 `RunAnalysis`가 `FAILED` callback을 보낸다.
+그래프 전체가 예외로 끝나고 `TranscriptAnalysisService`가 `FAILED` callback을 보낸다.
 
 **계약상 결과 셋이 전부 required라 부분 성공이 없다.** 하나가 끝내 실패하면 전체가 실패다.
 
@@ -160,8 +168,12 @@ flowchart TD
 
 ## 잡 유실
 
-프로세스가 죽으면 큐에 있던 요청이 사라진다. 감수하는 이유는 재시도와 워치독이
-heymoa-server 소유이기 때문이다 — server가 다시 보내고 멱등성 캐시가 중복을 막는다.
+프로세스가 죽으면 돌던 분석이 사라진다. 감수하는 이유는 재시도와 워치독이
+heymoa-server 소유이기 때문이다 — server가 다시 보내고 보관분이 중복을 막는다.
 여기서 워커를 띄우면 server가 하는 일을 한 번 더 하게 된다.
+
+**동시 실행에 상한을 두지 않는다.** 겹침은 `PgSingleFlight`가 막고, provider rate limit은
+아직 잰 적이 없어서 숫자를 정할 근거가 없다. 되돌리는 조건은
+[ADR](../decisions/2026-07-31-no-analysis-concurrency-cap.md)에 있다.
 
 바꿀 시점은 [`docs/roadmap.md`](../roadmap.md)에 적어뒀다.

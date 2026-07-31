@@ -1,0 +1,210 @@
+"""한 실행이 어디서 얼마나 걸렸나, 그리고 그 값이 trace에 붙나.
+
+**프로덕션에서 점수가 하나도 안 쌓이고 있었습니다.** `_score`가 `score_current_trace`를
+썼는데, 이 메서드는 실행이 끝난 뒤 `finally`에서 불려서 그 시점엔 활성 span이 없습니다.
+SDK는 매번 "No active span" 경고만 뱉고 조용히 아무것도 안 했습니다. 경고가 stderr로만
+나가서 아무도 안 봤습니다. 그래서 값까지 못박습니다.
+"""
+
+import logging
+from typing import Any
+
+import pytest
+
+from heymoa.infrastructure.observability.metrics import (
+    ABORTED,
+    CHAT,
+    MODEL,
+    OK,
+    TurnMetrics,
+    measure,
+)
+
+
+class _Client:
+    """`create_score` 호출만 받아 적는 가짜입니다."""
+
+    def __init__(self) -> None:
+        self.scores: list[dict[str, Any]] = []
+
+    def create_score(self, **kwargs: Any) -> None:
+        self.scores.append(kwargs)
+
+    def score_current_trace(self, **kwargs: Any) -> None:
+        raise AssertionError(
+            "`score_current_trace`를 쓰면 안 됩니다. 실행이 끝난 뒤라 활성 span이 없습니다"
+        )
+
+
+class _Handler:
+    def __init__(self, trace_id: str | None) -> None:
+        self.last_trace_id = trace_id
+
+
+@pytest.fixture
+def client(monkeypatch: pytest.MonkeyPatch) -> _Client:
+    fake = _Client()
+    monkeypatch.setattr("langfuse.get_client", lambda: fake, raising=False)
+    return fake
+
+
+def _metrics() -> TurnMetrics:
+    return TurnMetrics(feature=CHAT, run_key="chat-1")
+
+
+def _finished(trace_id: str | None) -> TurnMetrics:
+    metrics = _metrics()
+    metrics.mark_output()
+    metrics.count_tool()
+    metrics.outcome = OK
+    metrics.bind_trace([_Handler(trace_id)])
+    metrics.done()
+    return metrics
+
+
+def test_실행의_trace에_점수_셋이_붙는다(client: _Client) -> None:
+    _finished("trace-abc")
+
+    assert {score["name"] for score in client.scores} == {
+        "ttft_seconds",
+        "total_seconds",
+        "tool_roundtrips",
+    }
+
+
+def test_점수가_그_실행의_trace에_붙는다(client: _Client) -> None:
+    _finished("trace-abc")
+
+    assert {score["trace_id"] for score in client.scores} == {"trace-abc"}
+
+
+def test_도구_왕복_수가_그대로_실린다(client: _Client) -> None:
+    _finished("trace-abc")
+
+    assert next(s for s in client.scores if s["name"] == "tool_roundtrips")["value"] == 1.0
+
+
+def test_trace가_없으면_아무것도_안_남긴다(client: _Client) -> None:
+    """키가 없는 로컬·테스트입니다. 여기서 호출하면 경고만 쌓입니다."""
+    _finished(None)
+
+    assert client.scores == []
+
+
+def test_첫_산출물이_없으면_ttft를_빼고_남긴다(client: _Client) -> None:
+    """**0으로 남기지 않습니다.** 0은 즉시 응답으로 읽혀서 분포가 거짓말을 합니다."""
+    metrics = _metrics()
+    metrics.bind_trace([_Handler("trace-abc")])
+    metrics.done()
+
+    assert "ttft_seconds" not in {score["name"] for score in client.scores}
+
+
+def test_프리필이_있으면_캐시_적중률도_남긴다(client: _Client) -> None:
+    """추세로 봐야 하는 값이라 로그로는 안 보입니다. 프리필 순서가 뒤집혔을 때 여기서 드러납니다."""
+    metrics = _metrics()
+    metrics.record_usage({"input_tokens": 1000, "input_token_details": {"cache_read": 400}})
+    metrics.bind_trace([_Handler("trace-abc")])
+    metrics.done()
+
+    assert next(s for s in client.scores if s["name"] == "cache_hit_ratio")["value"] == 0.4
+
+
+def test_프리필이_없으면_적중률을_안_남긴다(client: _Client) -> None:
+    """0으로 나누게 되고, 0%로 남기면 캐시가 안 걸린 것으로 읽힙니다."""
+    metrics = _metrics()
+    metrics.bind_trace([_Handler("trace-abc")])
+    metrics.done()
+
+    assert "cache_hit_ratio" not in {score["name"] for score in client.scores}
+
+
+def test_langfuse_실패가_실행을_끊지_않는다(monkeypatch: pytest.MonkeyPatch) -> None:
+    """관측이 본 기능을 끌고 내려가면 안 됩니다."""
+
+    class _Broken:
+        def create_score(self, **kwargs: Any) -> None:
+            raise RuntimeError("Langfuse가 죽었습니다")
+
+    monkeypatch.setattr("langfuse.get_client", lambda: _Broken(), raising=False)
+
+    _finished("trace-abc")  # 예외가 새면 여기서 터집니다
+
+
+def test_콜백이_langfuse가_아니면_trace를_안_잡는다(client: _Client) -> None:
+    """콜백 목록에 남의 핸들러가 섞여도 터지지 않아야 합니다."""
+    metrics = _metrics()
+    metrics.bind_trace([object()])
+
+    assert metrics.trace_id is None
+
+
+def test_모델_호출이_여러_번이면_단계_시간이_누적된다() -> None:
+    """도구 왕복 때문에 실행 하나에 모델 호출이 여러 번입니다."""
+    metrics = _metrics()
+    with metrics.stage(MODEL):
+        pass
+    with metrics.stage(MODEL):
+        pass
+
+    assert len(metrics.stages) == 1 and metrics.stages[MODEL] > 0
+
+
+def test_실패한_단계도_시간을_센다() -> None:
+    """터진 구간이 안 세지면 느린 원인이 어디인지 로그에서 사라집니다."""
+    metrics = _metrics()
+
+    with pytest.raises(RuntimeError), metrics.stage(MODEL):
+        raise RuntimeError("모델이 죽었습니다")
+
+    assert MODEL in metrics.stages
+
+
+def test_첫_산출물은_처음_부른_것만_남는다() -> None:
+    metrics = _metrics()
+    metrics.mark_output()
+    first = metrics.first_output
+    metrics.mark_output()
+
+    assert metrics.first_output == first
+
+
+def test_토큰_정보가_없으면_0으로_센다() -> None:
+    """provider마다 안 주는 값이 있습니다. 없다고 터지면 안 됩니다."""
+    metrics = _metrics()
+    metrics.record_usage(None)
+
+    assert (metrics.prefill_tokens, metrics.cache_read_tokens) == (0, 0)
+
+
+def test_끝을_못_본_실행은_ok가_아니다(caplog: pytest.LogCaptureFixture) -> None:
+    """**끊고 간 실행을 성공으로 세면 성공률이 거짓말을 합니다.** 기본값이 그것을 막습니다."""
+    with caplog.at_level(logging.INFO), measure(CHAT, "chat-1", []):
+        pass
+
+    assert f"outcome={ABORTED}" in caplog.records[-1].getMessage()
+
+
+def test_구간을_나가면_한_줄이_남는다(caplog: pytest.LogCaptureFixture) -> None:
+    """마무리를 부르는 쪽이 들고 있으면 새로 재는 자리가 생길 때 빠뜨립니다."""
+    with caplog.at_level(logging.INFO), measure(CHAT, "chat-1", []) as metrics:
+        metrics.outcome = OK
+
+    assert "실행 지표" in caplog.records[-1].getMessage()
+
+
+def test_예외로_나가도_한_줄이_남는다(caplog: pytest.LogCaptureFixture) -> None:
+    with caplog.at_level(logging.INFO), pytest.raises(RuntimeError):
+        with measure(CHAT, "chat-1", []):
+            raise RuntimeError("실행이 죽었습니다")
+
+    assert "실행 지표" in caplog.records[-1].getMessage()
+
+
+def test_단계_이름이_로그_필드_이름이_된다(caplog: pytest.LogCaptureFixture) -> None:
+    """`context_fetch`는 `context_fetch_ms`로 나갑니다. 이름이 곧 대시보드 쿼리입니다."""
+    with caplog.at_level(logging.INFO), measure(CHAT, "chat-1", []) as metrics:
+        with metrics.stage(MODEL):
+            pass
+
+    assert f"{MODEL}_ms=" in caplog.records[-1].getMessage()

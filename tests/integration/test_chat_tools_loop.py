@@ -20,17 +20,27 @@ from httpx import ASGITransport
 from langchain_core.messages import AIMessage, ToolCall
 from sqlalchemy import create_engine, text
 
-from conftest import ScriptedChatModel, _FakeEmbeddings, _Server, app_settings, compose_fake
-from heymoa_ai.analysis.adapters.embedding import OpenAIEmbedder
-from heymoa_ai.analysis.domain.entities import TranscriptSegment
-from heymoa_ai.platform.bootstrap.app import create_app
-from heymoa_ai.platform.config.settings import DatabaseSettings
-from heymoa_ai.platform.db.embeddings import PgEmbeddingStore
-from heymoa_ai.platform.db.engine import create_engine as create_async_engine
-from heymoa_ai.platform.db.engine import create_session_factory
+from heymoa.application.services.transcript_indexing import TranscriptIndexingService
+from heymoa.domain.entities.transcript import Transcript, TranscriptSegment
+from heymoa.infrastructure.agent.branches.refusal import REFUSED
+from heymoa.infrastructure.llm.measure import TiktokenMeasure
+from heymoa.infrastructure.persistence.engine import create_engine as create_async_engine
+from heymoa.infrastructure.persistence.engine import create_session_factory
+from heymoa.infrastructure.persistence.transcript_search import (
+    PgVectorTranscriptSearch as PgEmbeddingStore,
+)
+from tests.doubles.assembly import FakeEmbeddings
+from tests.integration.conftest import (
+    ScriptedChatModel,
+    _Server,
+    chat_app,
+)
 
 CHAT_ID = "0K9GVJT2C4Q2A"
 WORKSPACE_ID = "0WS0000000001"
+EMBEDDING_MODEL = "text-embedding-3-small"
+MAX_CHUNK_SIZE = 500
+
 OUR_NOTE = "0NOTE00000001"
 OTHER_NOTE = "0NOTE99999999"
 OUR_TEXT = "결제 모듈 리팩터링을 다음 스프린트에 넣기로 했습니다"
@@ -54,12 +64,13 @@ def tools_db(schema: str) -> Iterator[str]:
 @pytest.fixture
 async def seeded(tools_db: str) -> AsyncIterator[str]:
     """두 워크스페이스의 전사를 심습니다. 하나는 우리 것, 하나는 남의 것입니다."""
-    engine = create_async_engine(DatabaseSettings(url=tools_db))
-    store = PgEmbeddingStore(create_session_factory(engine))
-    embedder = OpenAIEmbedder(_FakeEmbeddings(), store)
+    engine = create_async_engine(tools_db)
+    search = PgEmbeddingStore(create_session_factory(engine), FakeEmbeddings())
+    index = TranscriptIndexingService(search, TiktokenMeasure(EMBEDDING_MODEL), MAX_CHUNK_SIZE)
     for note_id, body in ((OUR_NOTE, OUR_TEXT), (OTHER_NOTE, OTHER_TEXT)):
-        await embedder.embed(
-            note_id, (TranscriptSegment(text=body, start_ms=120000, end_ms=125000),)
+        await index(
+            note_id,
+            Transcript(segments=(TranscriptSegment(text=body, start_ms=120000, end_ms=125000),)),
         )
     await engine.dispose()
     yield tools_db
@@ -71,13 +82,11 @@ def _app(
     model: ScriptedChatModel,
     transport: httpx.AsyncBaseTransport | None = None,
 ) -> Any:
-    return create_app(
-        app_settings(db),
-        build=compose_fake(
-            chat_model=model,
-            embeddings=_FakeEmbeddings(),
-            server=transport or httpx.MockTransport(server),
-        ),
+    return chat_app(
+        db,
+        model=model,
+        embeddings=FakeEmbeddings(),
+        server=transport or httpx.MockTransport(server),
     )
 
 
@@ -123,6 +132,15 @@ def _searching_model() -> ScriptedChatModel:
     )
 
 
+def _seen(model: ScriptedChatModel) -> str:
+    """모델이 받은 것 전부입니다.
+
+    **순번을 안 씁니다.** 핸드오프가 끼면서 오케스트레이터와 provider의 호출이 섞여서,
+    고정 번호는 흐름이 한 단계 바뀔 때마다 어긋납니다.
+    """
+    return "".join(str(m.content) for batch in model.prompts for m in batch)
+
+
 async def test_검색해서_답까지_이어진다(seeded: str) -> None:
     server, model = _Server(), _searching_model()
     app = _app(seeded, server, model)
@@ -134,7 +152,7 @@ async def test_검색해서_답까지_이어진다(seeded: str) -> None:
     assert events[-1]["event"] == "message_end"
     assert events[-1]["content"] == "결제 모듈 리팩터링은 다음 스프린트에 들어갑니다"
     # 두 번째 프롬프트에 도구 결과가 실려야 "검색 → 답변"이 이어진 것입니다
-    assert OUR_TEXT in "".join(str(m.content) for m in model.prompts[1])
+    assert OUR_TEXT in _seen(model)
 
 
 async def test_다른_워크스페이스_전사는_안_잡힌다(seeded: str) -> None:
@@ -149,7 +167,7 @@ async def test_다른_워크스페이스_전사는_안_잡힌다(seeded: str) ->
     async with app.router.lifespan_context(app):
         await _send(app, "결제 얘기 있었나요?")
 
-    tool_output = "".join(str(m.content) for m in model.prompts[1])
+    tool_output = _seen(model)
     assert OUR_TEXT in tool_output
     assert OTHER_TEXT not in tool_output, "남의 워크스페이스 전사가 샜습니다"
 
@@ -180,7 +198,7 @@ async def test_노트가_없는_워크스페이스도_안_터진다(seeded: str)
         events = await _send(app, "결제 얘기 있었나요?")
 
     assert events[-1]["event"] == "message_end"
-    assert "노트가 없습니다" in "".join(str(m.content) for m in model.prompts[1])
+    assert "노트가 없습니다" in _seen(model)
 
 
 def _reading_model(note_id: str) -> ScriptedChatModel:
@@ -210,7 +228,7 @@ async def test_남의_워크스페이스_노트는_못_읽는다(seeded: str) ->
     async with app.router.lifespan_context(app):
         await _send(app, f"{OTHER_NOTE} 이 회의 요약해 주세요")
 
-    tool_output = "".join(str(m.content) for m in model.prompts[1])
+    tool_output = _seen(model)
     assert OTHER_TEXT not in tool_output, "남의 워크스페이스 노트를 읽었습니다"
     assert "이 워크스페이스에 없습니다" in tool_output
 
@@ -248,16 +266,18 @@ async def test_note_profile은_안_붙인_도구를_실행하지_않는다(seede
 
     # 외부 연동이 실제로 붙은 상태라야 "안 붙인 것만 거절된다"를 확인하는 것이 됩니다.
     bound = set(model.bound)
-    assert any(name.startswith("linear_") for name in bound), f"외부 연동이 안 붙었습니다: {bound}"
-    tool_output = "".join(str(m.content) for m in model.prompts[1])
-    assert "not a valid tool" in tool_output.lower(), f"안 붙인 도구가 실행됐습니다: {bound}"
+    # 오케스트레이터에는 핸드오프만 붙습니다. `linear_*`는 provider 안에서 붙습니다.
+    assert any(name.startswith("handoff_") for name in bound), f"외부 연동이 안 붙었습니다: {bound}"
+    tool_output = _seen(model)
+    # 거절 문구는 `branches/refusal.py`가 갖습니다. 여기 베껴 적으면 문구를 고칠 때 갈라집니다.
+    assert REFUSED.split("{")[0] in tool_output, f"안 붙인 도구가 실행됐습니다: {bound}"
 
 
 async def test_긴_전사를_읽어도_프롬프트가_무한히_안_커진다(seeded: str) -> None:
     """**도구 결과는 checkpoint에 영속화됩니다.** 도구 루프를 쓰는 이상 피할 수 없어서,
     대신 크기를 막습니다. 안 막으면 긴 회의 하나를 읽는 것만으로 그 chat의 모든 후속 턴
     프롬프트가 영원히 커집니다."""
-    from heymoa_ai.chat.adapters.tools.providers.notes import MAX_TRANSCRIPT_CHARS
+    from heymoa.infrastructure.tools.notes import MAX_NOTE_CHARS
 
     long_line = "아주 긴 발화입니다 " * 2000
     server = _Server()
@@ -277,7 +297,10 @@ async def test_긴_전사를_읽어도_프롬프트가_무한히_안_커진다(s
         await _send(app, f"{OUR_NOTE} 요약해 주세요")
 
     tool_output = next(
-        str(m.content) for m in model.prompts[1] if type(m).__name__ == "ToolMessage"
+        str(m.content)
+        for batch in model.prompts
+        for m in batch
+        if type(m).__name__ == "ToolMessage"
     )
-    assert len(tool_output) < MAX_TRANSCRIPT_CHARS + 500
+    assert len(tool_output) < MAX_NOTE_CHARS + 500
     assert "앞부분만" in tool_output

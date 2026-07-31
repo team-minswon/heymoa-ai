@@ -10,19 +10,24 @@ status: active
 
 ## 결정 넷
 
-1. 비동기 실행은 `AnalysisQueue` port 뒤의 `asyncio.Queue`. 워커는 안 띄운다
+1. ~~비동기 실행은 `AnalysisQueue` port 뒤의 `asyncio.Queue`. 워커는 안 띄운다~~
+   **APP-298에서 뒤집혔다.** 큐도 소비자도 없고 `BackgroundTasks`가 응답 뒤에 돌린다.
+   겹치는 잡은 `PgSingleFlight`의 advisory lock이 막는다 —
+   [동시 실행 상한 ADR](2026-07-31-no-analysis-concurrency-cap.md)
 2. 분석 엔진은 LangGraph fan-out 3노드. checkpointer 없음
 3. LLM은 OpenAI. vLLM은 어댑터 없이 `base_url`만 다름
 4. 캐시 경계는 `CachedPrompt(prefix, instruction)`로 데이터에 표현한다
+
+**나머지 셋은 그대로다.** 결정 1만 뒤집혀서 문서 전체를 `superseded`로 두지 않는다.
 
 ## 되돌리는 조건
 
 | 결정 | 뒤집을 때 |
 |---|---|
-| in-process 큐 | 분석 유실이 실제로 관측되거나, 분석 시간이 배포 주기보다 길어질 때 → `ArqQueue`로 교체. port와 payload는 그대로 |
+| ~~in-process 큐~~ | 뒤집혔다. 별도 워커로 가는 트리거는 그대로다 — 분석 유실이 관측되거나 분석 시간이 배포 주기보다 길어질 때 |
 | LangGraph fan-out | 병렬을 접고 단일 호출 + structured output으로 가면 그래프가 무의미해진다. 그때는 `TranscriptAnalyzer` 구현만 갈아낀다 |
 | OpenAI | Bedrock으로 갈 때 — LangChain이 `cachePoint`를 벗겨내면([deepagents#917](https://github.com/langchain-ai/deepagents/issues/917)) boto3 Converse 직접 호출로 내려간다. Bedrock 캐싱은 Claude·Nova만 지원 |
-| 소비자 2개 | provider rate limit에 걸리면. 동시 LLM 요청은 소비자 × 3이다 |
+| ~~소비자 2개~~ | 소비자가 없어졌다. 동시 실행을 다시 조일 조건은 위 ADR에 있다 |
 
 ## LangGraph 결정은 한 번 뒤집혔다
 

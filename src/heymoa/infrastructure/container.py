@@ -1,0 +1,235 @@
+"""조립 루트. **여기만 모든 구현을 압니다.**
+
+지키는 것 둘입니다. **엮기만 하고 판단은 안 합니다** — 무엇을 고를지는 `.env`와 yml이
+정합니다. **수명이 `container()` 하나입니다** — 여는 자리가 하나여야 닫는 자리도 하나고,
+흩어지면 종료 때 새는 것이 생깁니다.
+
+async인 이유는 `AsyncPostgresSaver`가 만들 때 실행 중인 루프를 요구해서입니다.
+"""
+
+import logging
+from collections.abc import AsyncGenerator
+from contextlib import asynccontextmanager
+from dataclasses import dataclass
+
+import httpx
+from langgraph.checkpoint.postgres.aio import AsyncPostgresSaver
+from sqlalchemy.ext.asyncio import AsyncEngine
+
+from heymoa.application.policies.callback import TrustedOrigins
+from heymoa.application.services.approval import ApprovalService
+from heymoa.application.services.chat_message import ChatMessageService
+from heymoa.application.services.transcript_analysis import TranscriptAnalysisService
+from heymoa.application.services.transcript_indexing import TranscriptIndexingService
+from heymoa.infrastructure import observability
+from heymoa.infrastructure.agent.analysis.analyzer import LangGraphAnalyzer
+from heymoa.infrastructure.agent.runner import LangGraphAgentRunner
+from heymoa.infrastructure.approvals import InMemoryApprovalGate
+from heymoa.infrastructure.config.policies import (
+    load_analysis_policy,
+    load_chat_policy,
+    load_prompts,
+)
+from heymoa.infrastructure.config.settings import (
+    DatabaseSettings,
+    LlmSettings,
+    ObservabilitySettings,
+    RuntimeSettings,
+    ServerSettings,
+)
+from heymoa.infrastructure.context import TurnScopedContexts
+from heymoa.infrastructure.llm.embeddings import build_embeddings
+from heymoa.infrastructure.llm.measure import TiktokenMeasure
+from heymoa.infrastructure.llm.prompts import LangfusePrompts, PromptSource, StaticPrompts
+from heymoa.infrastructure.llm.registry import ModelRegistry
+from heymoa.infrastructure.persistence.analysis_archive import PgAnalysisArchive
+from heymoa.infrastructure.persistence.checkpoints import (
+    create_checkpoint_pool,
+    create_checkpointer,
+)
+from heymoa.infrastructure.persistence.engine import create_engine, create_session_factory
+from heymoa.infrastructure.persistence.locks import PgSingleFlight, PgTurnLock
+from heymoa.infrastructure.persistence.transcript_search import PgVectorTranscriptSearch
+from heymoa.infrastructure.server.auth import INTERNAL_TOKEN_HEADER
+from heymoa.infrastructure.server.context_source import HttpContextSource
+from heymoa.infrastructure.server.notifier import HttpAnalysisNotifier
+from heymoa.infrastructure.tools import default_catalog
+from heymoa.infrastructure.tools.catalog import ToolDeps
+
+__all__ = ["Container", "Settings", "container"]
+
+logger = logging.getLogger(__name__)
+
+
+@dataclass(frozen=True, slots=True)
+class Settings:
+    """영역별 설정을 한 덩어리로 나릅니다. 환경변수를 읽는 자리는 이 파일뿐입니다."""
+
+    database: DatabaseSettings
+    llm: LlmSettings
+    server: ServerSettings
+    runtime: RuntimeSettings
+    observability: ObservabilitySettings
+
+    @classmethod
+    def from_env(cls) -> "Settings":
+        return cls(
+            database=DatabaseSettings(),
+            llm=LlmSettings(),
+            server=ServerSettings(),
+            runtime=RuntimeSettings(),
+            observability=ObservabilitySettings(),
+        )
+
+
+@dataclass(frozen=True, slots=True)
+class Container:
+    """presentation이 꺼내 쓰는 것입니다. **서비스뿐입니다.**
+
+    자원(연결 풀·클라이언트)을 안 담습니다. 담으면 라우트가 그것을 꺼내 쓰기 시작하고
+    수명이 다시 흩어집니다.
+    """
+
+    settings: Settings
+    analyze: TranscriptAnalysisService
+    chat: ChatMessageService
+    approve: ApprovalService
+    callback_origins: TrustedOrigins
+    """어느 주소로 알려도 되는지입니다. 라우트가 접수 단계에서 이것으로 거릅니다."""
+
+
+@asynccontextmanager
+async def container(settings: Settings | None = None) -> AsyncGenerator[Container]:
+    """자원을 열고 서비스를 엮고, 나갈 때 역순으로 닫습니다.
+
+    FastAPI `lifespan`이 이것을 씁니다. 테스트도 같은 자리를 씁니다.
+    """
+    resolved = settings or Settings.from_env()
+    # 로그 설정은 여기서 하지 않습니다. 이 함수는 lifespan에서 열리는데 그때는 uvicorn이
+    # 이미 기동 로그를 찍었습니다. 진입점이 import 시점에 겁니다 (`presentation/app.py`).
+    engine = create_engine(resolved.database.url, echo=resolved.database.echo)
+    pool = create_checkpoint_pool(resolved.database.url)
+    server = _server_client(resolved.server)
+    try:
+        await pool.open(wait=True)
+        checkpointer = create_checkpointer(pool)
+        # checkpoint 테이블을 만듭니다. 안 부르면 첫 채팅 요청에서 죽습니다.
+        await checkpointer.setup()
+        logger.info("조립을 마쳤습니다: db=%s", _host_of(resolved.database.url))
+        yield _assemble(resolved, engine, server, checkpointer)
+    finally:
+        # 안 보낸 trace를 밀어냅니다. 안 부르면 마지막 몇 실행이 Langfuse에 안 뜹니다.
+        observability.flush()
+        await server.aclose()
+        await pool.close()
+        await engine.dispose()
+
+
+def _assemble(
+    settings: Settings,
+    engine: AsyncEngine,
+    server: httpx.AsyncClient,
+    checkpointer: AsyncPostgresSaver,
+) -> Container:
+    """엮기만 합니다. 여기에 조건 분기가 늘어나면 판단이 새어 들어온 것입니다."""
+    gate = InMemoryApprovalGate()
+    models = ModelRegistry(settings.llm.api_key.get_secret_value(), settings.llm.api_base)
+    prompts = _prompts(settings.observability)
+    search = _search(settings, engine)
+    # 하나를 만들어 둘에 같이 넘깁니다. Langfuse 연결이 한 벌이어야 합니다.
+    tracing = observability.build_callback_factory(settings.observability)
+    return Container(
+        settings=settings,
+        analyze=_analysis(settings, engine, server, models, prompts, search, tracing),
+        chat=_chat(settings, engine, server, models, prompts, search, checkpointer, tracing, gate),
+        approve=ApprovalService(gate),
+        callback_origins=TrustedOrigins.of(
+            settings.server.callback_origins, settings.server.internal_token.get_secret_value()
+        ),
+    )
+
+
+def _chat(
+    settings: Settings,
+    engine: AsyncEngine,
+    server: httpx.AsyncClient,
+    models: ModelRegistry,
+    prompts: PromptSource,
+    search: PgVectorTranscriptSearch,
+    checkpointer: AsyncPostgresSaver,
+    tracing: observability.Callbacks,
+    gate: InMemoryApprovalGate,
+) -> ChatMessageService:
+    runner = LangGraphAgentRunner(
+        load_chat_policy(),
+        models,
+        prompts,
+        default_catalog(),
+        ToolDeps(search=search),
+        TurnScopedContexts(
+            HttpContextSource(server, settings.server.internal_token.get_secret_value())
+        ),
+        checkpointer,
+        tracing,
+    )
+    return ChatMessageService(
+        runner, gate, PgTurnLock(engine), settings.runtime.approval_timeout_seconds
+    )
+
+
+def _analysis(
+    settings: Settings,
+    engine: AsyncEngine,
+    server: httpx.AsyncClient,
+    models: ModelRegistry,
+    prompts: PromptSource,
+    search: PgVectorTranscriptSearch,
+    tracing: observability.Callbacks,
+) -> TranscriptAnalysisService:
+    indexing = TranscriptIndexingService(
+        search,
+        TiktokenMeasure(settings.llm.embedding_model),
+        settings.runtime.max_chunk_size,
+    )
+    return TranscriptAnalysisService(
+        LangGraphAnalyzer(load_analysis_policy(), models, prompts, tracing),
+        PgAnalysisArchive(create_session_factory(engine)),
+        HttpAnalysisNotifier(server),
+        indexing,
+        PgSingleFlight(engine),
+    )
+
+
+def _search(settings: Settings, engine: AsyncEngine) -> PgVectorTranscriptSearch:
+    return PgVectorTranscriptSearch(
+        create_session_factory(engine),
+        build_embeddings(
+            settings.llm.embedding_model,
+            settings.llm.api_key.get_secret_value(),
+            settings.llm.embedding_api_base,
+        ),
+    )
+
+
+def _server_client(settings: ServerSettings) -> httpx.AsyncClient:
+    """heymoa-server 전용입니다. **외부 provider와 클라이언트를 공유하지 않습니다** —
+    인증이 다르고, 공유하면 내부 토큰이 남의 호스트로 나갈 길이 생깁니다."""
+    return httpx.AsyncClient(
+        base_url=settings.base_url,
+        timeout=settings.timeout_seconds,
+        headers={INTERNAL_TOKEN_HEADER: settings.internal_token.get_secret_value()},
+    )
+
+
+def _prompts(settings: ObservabilitySettings) -> PromptSource:
+    """Langfuse를 안 켰으면 yml의 값이 곧 프롬프트입니다.
+
+    켰으면 yml이 fallback이 됩니다. 조회가 실패해도 기동이 안 막히는 이유입니다.
+    """
+    fallbacks = load_prompts()
+    return LangfusePrompts(fallbacks) if settings.tracing_enabled else StaticPrompts(fallbacks)
+
+
+def _host_of(url: str) -> str:
+    """로그에 자격증명을 싣지 않습니다. `@` 뒤만 남깁니다."""
+    return url.rsplit("@", 1)[-1]

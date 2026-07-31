@@ -15,7 +15,7 @@
 import asyncio
 import json
 import time
-from collections.abc import AsyncIterator, Callable
+from collections.abc import AsyncGenerator, Callable
 from contextlib import asynccontextmanager
 from dataclasses import dataclass, field
 from typing import Any
@@ -26,9 +26,8 @@ import uvicorn
 from fastapi import FastAPI
 from langchain_core.language_models import BaseChatModel
 
-from conftest import app_settings, compose_fake
-from heymoa_ai.chat.api import routes as agent_chats
-from heymoa_ai.platform.bootstrap.app import create_app
+from heymoa.presentation import sse as agent_chats
+from tests.integration.conftest import chat_app
 
 CHAT_ID = "0K9GVJT2C4Q2A"
 NOTE_ID = "0NOTE00000001"
@@ -161,15 +160,16 @@ async def _collect(client: httpx.AsyncClient, message: str) -> Stream:
 
 
 def _app(db: str, model: BaseChatModel) -> FastAPI:
-    app = create_app(
-        app_settings(db),
-        build=compose_fake(chat_model=model, server=httpx.MockTransport(_server)),
+    app = chat_app(
+        db,
+        model=model,
+        server=httpx.MockTransport(_server),
     )
     return app
 
 
 @asynccontextmanager
-async def _serving(app: FastAPI) -> AsyncIterator[httpx.AsyncClient]:
+async def _serving(app: FastAPI) -> AsyncGenerator[httpx.AsyncClient]:
     """**진짜 소켓 위에서 재야 합니다.**
 
     `httpx.ASGITransport`로는 이 파일의 판정이 원리상 불가능합니다. 그 transport는

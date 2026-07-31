@@ -156,11 +156,22 @@ PR과 squash, 커밋 제목은 명사형으로 끝냅니다. 서술어(`~한다`
 | 자리 | 형식 |
 |---|---|
 | 커밋 제목 | `<type>(scope): 한글 명사형`. PR 번호를 안 붙입니다 (커밋 시점엔 PR이 없습니다) |
-| PR 제목 | `[APP-번호] 한글 명사형`. type 접두는 커밋에만 씁니다 |
-| squash 제목 | `[APP-번호] 한글 명사형 (#PR번호)`. 병합 시점이라 번호가 있습니다 |
+| PR 제목 | `[APP-번호] 한글 명사형`. type 접두를 안 붙입니다 |
+| squash 제목 | `<type>: [APP-번호] 한글 명사형 (#PR번호)` |
+| squash 본문 | 무엇이 왜 달라졌나 3~6줄. 병합 뒤 손으로 할 것이 있으면 반드시 |
 
-PR 제목의 `[APP-번호]`는 조직 표준(docs `pm/github/README.md`)이 세 리포에 정한 형식이고
-heymoa-server와 같습니다. Linear 키는 브랜치와 PR에 필수, 커밋에는 선택입니다.
+**squash 제목에만 type이 PR 제목과 다르게 붙습니다.** 조직 표준(docs
+`pm/tools/github/README.md`)이 "PR 제목은 `[APP-69] 제목`, commit은 conventional commit으로
+통일한다"고 정했는데, `dev`에 실제로 남는 커밋은 squash 하나뿐입니다. GitHub이 PR 제목을
+그대로 채워주는 대로 두면 그 하나가 type을 잃고, `git log --oneline dev`에서 무엇이
+기능이고 무엇이 문서·수정인지 안 보입니다. 병합 화면에서 제목 앞에 type을 손으로 답니다.
+
+**squash 본문을 GitHub 기본값으로 두지 않습니다.** 기본은 그 PR의 커밋 메시지를 전부 이어
+붙인 것이라, 커밋이 서른을 넘으면 `git log`에서 읽을 수가 없습니다. `dev`의 커밋 하나가
+그 작업 전체를 설명하는 유일한 자리이니 거기서 다시 씁니다.
+
+PR 제목의 `[APP-번호]`는 같은 조직 표준이 세 리포에 정한 형식이고 heymoa-server와
+같습니다. Linear 키는 브랜치와 PR에 필수, 커밋에는 선택입니다.
 
 ### CLI만 쓰는 codex 리뷰
 

@@ -56,7 +56,9 @@ PR이면 merge해도 되는지를 `land`와 같은 세 가지로 판단합니다
    명시적으로 승인하면 그때 내립니다. `land <번호>` + 'yes' 확인과 같은 경로이고 기준도
    같습니다
 
-통과하면 `gh pr merge <N> --squash --delete-branch`를 돌리고, 이슈를 Done으로 옮기며
+통과하면 `gh pr merge <N> --squash --delete-branch`를 `--subject`·`--body`와 함께
+돌리고(형식은 [`working-an-issue`](../working-an-issue/SKILL.md#명사형-제목)의 표),
+이슈를 Done으로 옮기며
 ⑤ 완료 댓글(PR 링크와 된 것·안 된 것·설계와 달라진 것. PR 본문에 있으면 인용합니다)을
 답니다. 그다음 아티팩트를 Linear에 붙이고, 그 이슈의 `harness-loop/<이슈>-try-*` worktree를
 정리하고, 원장(`harness/findings-ledger.md`)에 워커가 append한 행이 있으면 dev에서

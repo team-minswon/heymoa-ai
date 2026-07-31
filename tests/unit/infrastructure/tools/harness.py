@@ -1,0 +1,92 @@
+"""외부 도구를 진짜 네트워크 없이 한 번 돌리는 자리.
+
+Linear도 GitHub도 같은 것을 요구합니다 — `ToolDeps` 하나, 턴 맥락 하나, 그리고 나간
+요청을 볼 자리. provider마다 다른 것은 자격 키 이름뿐이라 그것만 인자로 받습니다.
+"""
+
+import json
+from collections.abc import Callable
+from typing import Any
+
+import httpx
+from langchain.tools import ToolRuntime
+from langchain_core.tools import BaseTool
+
+from heymoa.infrastructure.external.http import Transport
+from heymoa.infrastructure.runtime import AgentContext
+from heymoa.infrastructure.tools.catalog import ToolDeps
+from heymoa.infrastructure.tools.result import ToolResult
+from tests.factories.chat import context, token_for
+
+__all__ = ["Handler", "echoing", "failing", "replies", "run", "token_for"]
+
+type Handler = Callable[[httpx.Request], httpx.Response]
+
+
+def _runtime(providers: tuple[str, ...]) -> ToolRuntime[AgentContext]:
+    """`ToolNode`가 주입하는 것을 손으로 만듭니다. 도구가 읽는 것은 맥락뿐입니다."""
+    return ToolRuntime(
+        state={},
+        context=context(*providers),
+        config={},
+        stream_writer=lambda _: None,
+        tool_call_id="c1",
+        store=None,
+    )
+
+
+def replies(body: Any, sent: list[dict[str, Any]] | None = None, status: int = 200) -> Handler:
+    """`body`를 그대로 돌려주고, `sent`를 주면 보낸 본문을 거기 쌓습니다."""
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        if sent is not None:
+            sent.append(json.loads(request.content) if request.content else {})
+        return httpx.Response(status, json=body)
+
+    return handler
+
+
+def echoing(sent: list[httpx.Request]) -> Handler:
+    """요청 자체를 쌓습니다. 헤더나 URL을 봐야 할 때 씁니다."""
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        sent.append(request)
+        return httpx.Response(200, json={})
+
+    return handler
+
+
+def failing(exc: Exception) -> Handler:
+    """전송 자체가 실패하는 상황입니다."""
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        raise exc
+
+    return handler
+
+
+PROVIDERS = ("linear", "github")
+"""연동된 것으로 치는 provider들입니다. 도구가 자격을 못 찾으면 401로 끝나서 검사가 흐려집니다."""
+
+
+async def run(
+    build: Callable[[ToolDeps], BaseTool],
+    handler: Handler,
+    **kwargs: Any,
+) -> ToolResult:
+    """도구를 한 번 돌리고 artifact를 돌려줍니다.
+
+    artifact가 없으면 실패로 봅니다 — 도구는 성패를 문자열이 아니라 타입으로 알립니다.
+    """
+    deps = ToolDeps(search=None, external=Transport(httpx.MockTransport(handler)))  # type: ignore[arg-type]
+    message = await build(deps).ainvoke(
+        {
+            "type": "tool_call",
+            "id": "c1",
+            "name": "t",
+            "args": {**kwargs, "runtime": _runtime(PROVIDERS)},
+        }
+    )
+    artifact = ToolResult.of(message.artifact)
+    assert artifact is not None, "도구가 artifact를 안 실었습니다"
+    return artifact

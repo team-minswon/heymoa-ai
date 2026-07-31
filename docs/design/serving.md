@@ -54,8 +54,11 @@ Docker가 못 본다. 헬스체크로 다시 메워야 하는데 그건 Docker�
 
 **워커를 늘릴 이유가 없다.** t4g.micro는 1 GiB다. 이 앱은 워커당 200~300 MiB를 쓰고, 하는
 일은 LLM 응답을 기다리는 것이라 CPU가 아니라 이벤트 루프가 병목을 정한다. 초 단위로 걸리는
-LLM 호출 앞에서 서버의 요청 처리 오버헤드는 반올림하면 사라진다. 동시성은 이미
-`ANALYSIS_WORKERS`가 앱 안에서 조절한다.
+LLM 호출 앞에서 서버의 요청 처리 오버헤드는 반올림하면 사라진다.
+
+**앱 안에도 동시 실행 상한이 없다.** 겹치는 잡은 Postgres advisory lock이 막고,
+provider rate limit은 아직 잰 적이 없다 —
+[ADR](../decisions/2026-07-31-no-analysis-concurrency-cap.md)에 되돌리는 조건이 있다.
 
 **granian의 이득이 우리 병목에 안 닿는다.** 벤치마크 차이는 요청당 수백 마이크로초 수준인데
 우리 응답은 초 단위다. 새 의존성과 새 실패 모드를 사는 값으로는 비싸다.
@@ -80,7 +83,7 @@ LLM 호출 앞에서 서버의 요청 처리 오버헤드는 반올림하면 사
 User=ubuntu
 WorkingDirectory=/home/ubuntu/heymoa-agent
 ExecStart=/home/ubuntu/heymoa-agent/.venv/bin/uvicorn \
-    heymoa_ai.platform.bootstrap.app:app --host 0.0.0.0 --port 8000
+    heymoa.main:app --host 0.0.0.0 --port 8000
 Restart=always
 RestartSec=5
 

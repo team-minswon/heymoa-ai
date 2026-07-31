@@ -9,9 +9,8 @@
 
 from typing import Any
 
-from heymoa_ai.analysis.adapters.sections import SECTIONS
-from heymoa_ai.chat.adapters.profiles import PROFILES
-from heymoa_ai.platform.config.settings import Settings
+from heymoa.infrastructure.config.policies import load_prompts
+from heymoa.infrastructure.config.settings import ObservabilitySettings
 
 
 def _upsert(client: Any, name: str, content: str) -> str:
@@ -28,22 +27,23 @@ def _upsert(client: Any, name: str, content: str) -> str:
 
 
 def main() -> None:
-    settings = Settings()
-    if not settings.observability.langfuse_public_key.get_secret_value():
+    settings = ObservabilitySettings()
+    if not settings.langfuse_public_key.get_secret_value():
         print("Langfuse 키가 없습니다. 아무것도 안 합니다.")
         return
 
     from langfuse import Langfuse
 
     client = Langfuse(
-        public_key=settings.observability.langfuse_public_key.get_secret_value(),
-        secret_key=settings.observability.langfuse_secret_key.get_secret_value(),
-        base_url=settings.observability.langfuse_base_url,
-        environment=settings.observability.langfuse_environment,
+        public_key=settings.langfuse_public_key.get_secret_value(),
+        secret_key=settings.langfuse_secret_key.get_secret_value(),
+        base_url=settings.langfuse_base_url,
+        environment=settings.langfuse_environment,
     )
 
-    items = [(s.prompt_name, s.instruction) for s in SECTIONS]
-    items += [(p.prompt_name, p.instruction) for p in PROFILES.values()]
+    # **원본은 `prompts.yml`입니다.** 이름과 본문이 거기 한 벌로 있어서, 올리는 쪽이
+    # 목록을 따로 갖지 않습니다. 갖는 순간 둘이 갈라집니다.
+    items = sorted(load_prompts().items())
     for name, content in items:
         result = _upsert(client, name, content)
         print(f"{result:>7}  {name}")

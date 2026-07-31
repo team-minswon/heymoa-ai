@@ -7,11 +7,13 @@ import httpx
 import openai
 import pytest
 
-from heymoa_ai.analysis.adapters import graph
-from heymoa_ai.analysis.adapters.graph import LangGraphAnalyzer
-from heymoa_ai.analysis.domain.entities import Transcript, TranscriptSegment
-from heymoa_ai.analysis.domain.errors import AnalysisFailedError, AnalysisTimeoutError
-from heymoa_ai.platform.llm.graph_runtime import GraphRuntime
+from heymoa.application.policies.sections import AnalysisPolicy
+from heymoa.domain.entities.transcript import Transcript, TranscriptSegment
+from heymoa.domain.exceptions import AnalysisFailedError, AnalysisTimeoutError
+from heymoa.infrastructure.agent.analysis.analyzer import LangGraphAnalyzer
+from heymoa.infrastructure.config.policies import load_analysis_policy
+from tests.doubles.assembly import _FixedRegistry
+from tests.doubles.ports import Prompts
 
 TRANSCRIPT = Transcript(
     segments=(
@@ -26,6 +28,19 @@ ANSWERS = {
     "action_items": "- 민수: 배포 스크립트 수정",
     "insights": "- 배포가 수동이다",
 }
+
+
+POLICY = load_analysis_policy()
+"""**진짜 `sections.yml`입니다.** 예산과 재시도가 코드가 아니라 여기 있어서,
+값을 테스트에 베껴 적으면 yml을 고칠 때 조용히 갈라집니다."""
+
+ATTEMPTS = POLICY.limits.retry + 1
+"""첫 시도를 포함한 횟수입니다. `retry`는 다시 하는 횟수만 셉니다."""
+
+
+def _analyzer(model: Any, policy: AnalysisPolicy | None = None) -> LangGraphAnalyzer:
+    """정책은 진짜, 모델만 가짜입니다. 배선이 검증돼야 하는 자리라 그래프를 실제로 씁니다."""
+    return LangGraphAnalyzer(policy or POLICY, _FixedRegistry(model), Prompts())
 
 
 class RateLimitedError(Exception):
@@ -58,11 +73,11 @@ class FakeModel:
 
 
 async def test_세_항목이_전부_채워진다() -> None:
-    result = await LangGraphAnalyzer(GraphRuntime(FakeModel())).analyze(TRANSCRIPT, run_key="test")
+    result = await _analyzer(FakeModel()).analyze(TRANSCRIPT, run_key="test")
 
-    assert result.overview == ANSWERS["overview"]
-    assert result.action_items == ANSWERS["action_items"]
-    assert result.insights == ANSWERS["insights"]
+    assert result.sections["overview"] == ANSWERS["overview"]
+    assert result.sections["action_items"] == ANSWERS["action_items"]
+    assert result.sections["insights"] == ANSWERS["insights"]
 
 
 async def test_세_노드가_동시에_돈다() -> None:
@@ -70,10 +85,10 @@ async def test_세_노드가_동시에_돈다() -> None:
 
     loop = asyncio.get_running_loop()
     started = loop.time()
-    await LangGraphAnalyzer(GraphRuntime(model)).analyze(TRANSCRIPT, run_key="test")
+    await _analyzer(model).analyze(TRANSCRIPT, run_key="test")
     elapsed = loop.time() - started
 
-    assert len(model.calls) == 3
+    assert len(model.calls) == len(POLICY.sections)
     assert elapsed < 0.5, f"순차로 돌면 0.6초를 넘는다 (실제 {elapsed:.2f}s)"
 
 
@@ -81,9 +96,9 @@ async def test_일시적_실패는_그_항목만_다시_시도한다() -> None:
     model = FakeModel(fail_on="insights")
 
     with pytest.raises(AnalysisFailedError):
-        await LangGraphAnalyzer(GraphRuntime(model)).analyze(TRANSCRIPT, run_key="test")
+        await _analyzer(model).analyze(TRANSCRIPT, run_key="test")
 
-    assert model.calls.count("insights") == 3, "max_attempts만큼 다시 시도한다"
+    assert model.calls.count("insights") == ATTEMPTS, "정책이 정한 횟수만큼 다시 시도한다"
     assert model.calls.count("overview") == 1, "성공한 항목은 다시 안 돈다"
 
 
@@ -97,7 +112,7 @@ async def test_코드_버그는_다시_시도하지_않는다() -> None:
 
     model = Buggy()
     with pytest.raises(AnalysisFailedError, match="코드 버그"):
-        await LangGraphAnalyzer(GraphRuntime(model)).analyze(TRANSCRIPT, run_key="test")
+        await _analyzer(model).analyze(TRANSCRIPT, run_key="test")
 
     assert model.calls.count("insights") == 1
 
@@ -110,12 +125,10 @@ async def test_provider_타임아웃은_AnalysisTimeoutError으로_올라온다(
             raise openai.APITimeoutError(request=httpx.Request("POST", "http://x"))
 
     with pytest.raises(AnalysisTimeoutError):
-        await LangGraphAnalyzer(GraphRuntime(TimingOut())).analyze(TRANSCRIPT, run_key="test")
+        await _analyzer(TimingOut()).analyze(TRANSCRIPT, run_key="test")
 
 
-async def test_노드_제한_시간이_실제로_발동해도_AnalysisTimeoutError다(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
+async def test_노드_제한_시간이_실제로_발동해도_AnalysisTimeoutError다() -> None:
     """LangGraph는 NodeTimeoutError를 던집니다. 그것도 TimeoutError 하위가 아닙니다.
 
     모델이 TimeoutError를 직접 던지게 하면 이 경로를 지나지 않아서 못 잡습니다.
@@ -126,10 +139,13 @@ async def test_노드_제한_시간이_실제로_발동해도_AnalysisTimeoutErr
             await asyncio.sleep(5)
             return await super().ainvoke(prompt)
 
-    monkeypatch.setattr(graph, "NODE_TIMEOUT", 0.05)
+    # 상한은 정책이 갖습니다. 테스트가 5초를 기다릴 수는 없으니 그 값만 줄입니다.
+    quick = POLICY.model_copy(
+        update={"limits": POLICY.limits.model_copy(update={"timeout_seconds": 0.05})}
+    )
 
     with pytest.raises(AnalysisTimeoutError):
-        await LangGraphAnalyzer(GraphRuntime(Slow())).analyze(TRANSCRIPT, run_key="test")
+        await _analyzer(Slow(), quick).analyze(TRANSCRIPT, run_key="test")
 
 
 async def test_asyncio_타임아웃도_AnalysisTimeoutError다() -> None:
@@ -138,7 +154,7 @@ async def test_asyncio_타임아웃도_AnalysisTimeoutError다() -> None:
             raise TimeoutError("180s")
 
     with pytest.raises(AnalysisTimeoutError):
-        await LangGraphAnalyzer(GraphRuntime(TimingOut())).analyze(TRANSCRIPT, run_key="test")
+        await _analyzer(TimingOut()).analyze(TRANSCRIPT, run_key="test")
 
 
 async def test_원인_체인에_숨은_타임아웃도_잡는다() -> None:
@@ -152,13 +168,13 @@ async def test_원인_체인에_숨은_타임아웃도_잡는다() -> None:
                 raise RuntimeError("호출 실패") from exc
 
     with pytest.raises(AnalysisTimeoutError):
-        await LangGraphAnalyzer(GraphRuntime(Wrapped())).analyze(TRANSCRIPT, run_key="test")
+        await _analyzer(Wrapped()).analyze(TRANSCRIPT, run_key="test")
 
 
 async def test_타임아웃이_아닌_실패는_AnalysisError다() -> None:
     model = FakeModel(fail_on="insights")
 
     with pytest.raises(AnalysisFailedError) as caught:
-        await LangGraphAnalyzer(GraphRuntime(model)).analyze(TRANSCRIPT, run_key="test")
+        await _analyzer(model).analyze(TRANSCRIPT, run_key="test")
 
     assert not isinstance(caught.value, AnalysisTimeoutError)

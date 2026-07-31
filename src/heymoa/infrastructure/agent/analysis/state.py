@@ -1,0 +1,25 @@
+"""분석 그래프의 상태와 그 키.
+
+섹션이 서로를 안 봐서 상태가 얇습니다. 전사 하나와 섹션들이 각자 쓰는 칸입니다.
+채팅 상태와 합치지 않는 이유는 `agent-design.md`에 있습니다.
+"""
+
+from typing import Annotated, Final, TypedDict
+
+__all__ = ["SECTIONS", "TRANSCRIPT", "AnalysisState", "merge"]
+
+TRANSCRIPT: Final = "transcript"
+"""섹션 노드들이 읽는 markdown입니다. 그래프가 만들지 않고 부르는 쪽이 넣습니다."""
+
+SECTIONS: Final = "sections"
+"""`섹션 키` → 그 섹션의 결과. 노드마다 자기 칸 하나만 씁니다."""
+
+
+def merge(left: dict[str, str], right: dict[str, str]) -> dict[str, str]:
+    """섹션이 동시에 끝나므로 덮어쓰면 하나만 남습니다. 키가 노드마다 하나라 충돌은 없습니다."""
+    return {**left, **right}
+
+
+class AnalysisState(TypedDict, total=False):
+    transcript: str
+    sections: Annotated[dict[str, str], merge]

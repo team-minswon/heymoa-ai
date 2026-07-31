@@ -1,0 +1,188 @@
+"""그래프의 출력이 사용자에게 무엇으로 보이나.
+
+**사용자에게 보일 자리에 내부 식별자를 싣지 않습니다.** 모델은 `id`가 필요해서
+`ToolMessage.content`에는 그대로 담기고, 여기서 만드는 요약이 그 사본입니다.
+"""
+
+from langchain_core.messages import AIMessage, ToolMessage
+
+from heymoa.application.dto.turn_events import TextDelta, ToolFinished, ToolStarted, ToolStatus
+from heymoa.infrastructure.agent.state import MESSAGES
+from heymoa.infrastructure.agent.stream.events import SUMMARY_CHARS, GraphEvents
+from heymoa.infrastructure.agent.stream.roles import NodeRoles
+from heymoa.infrastructure.tools import default_catalog
+from heymoa.infrastructure.tools.result import success
+
+ANSWERS = "orchestrator"
+NARRATES = "provider"
+RUNS_TOOLS = "tools"
+
+ROLES = NodeRoles(
+    answers=frozenset({ANSWERS}),
+    narrates=frozenset({NARRATES}),
+    runs_tools=frozenset({RUNS_TOOLS}),
+)
+
+UUID = "d64901ac-1111-4a2b-8c3d-000000000001"
+ROOT: tuple[str, ...] = ()
+
+
+def _events(skips: tuple[str, ...] = ()) -> GraphEvents:
+    return GraphEvents(default_catalog(), ROLES, lambda name: name in skips)
+
+
+def _tool_message(
+    content: str, name: str = "linear_list_teams", artifact: object = None
+) -> ToolMessage:
+    return ToolMessage(content=content, tool_call_id="c1", name=name, artifact=artifact)
+
+
+def _finished(message: ToolMessage) -> ToolFinished:
+    found = list(_events().updates(ROOT, {RUNS_TOOLS: {MESSAGES: [message]}}))
+    assert len(found) == 1 and isinstance(found[0], ToolFinished)
+    return found[0]
+
+
+def test_요약에서_UUID를_가린다() -> None:
+    """`linear_list_teams`류가 돌려주는 `· id: <uuid>`가 SSE로 나가면 안 됩니다."""
+    event = _finished(_tool_message(f"- App (APP) · id: {UUID}"))
+
+    assert UUID not in str(event.summary)
+
+
+def test_UUID를_가려도_이름은_남는다() -> None:
+    """이름째로 삼키면 사용자가 무엇을 봤는지 모릅니다."""
+    event = _finished(_tool_message(f"- App (APP) · id: {UUID}"))
+
+    assert "App" in str(event.summary)
+
+
+def test_라벨_없는_UUID도_가린다() -> None:
+    """`· id:` 라벨을 안 붙인 새 도구가 와도 표준 UUID 형식이면 가려야 합니다."""
+    event = _finished(_tool_message(f"team {UUID} 선택됨"))
+
+    assert UUID not in str(event.summary)
+
+
+def test_이슈_식별자와_링크는_안_지운다() -> None:
+    """`APP-1`도 URL도 UUID 형식이 아니라 그대로 남아야 합니다."""
+    event = _finished(_tool_message("APP-1 이슈를 만들었습니다: http://x/1"))
+
+    assert event.summary == "APP-1 이슈를 만들었습니다: http://x/1"
+
+
+def test_링크는_도구가_정한다() -> None:
+    """**본문에서 `http`로 시작하는 단어를 집으면** 조회 결과에 섞인 남의 링크를 집습니다."""
+    content, artifact = success("APP-1 이슈를 만들었습니다: http://x/1", url="http://x/1")
+
+    event = _finished(_tool_message(content, "linear_create_issue", artifact))
+
+    assert event.url == "http://x/1"
+
+
+def test_요약이_길면_자른다() -> None:
+    """SSE 프레임 하나가 조회 결과 전문을 실어 나르면 안 됩니다."""
+    event = _finished(_tool_message("가" * 1000))
+
+    assert len(str(event.summary)) == SUMMARY_CHARS
+
+
+def test_도구가_실패하면_상태가_error다() -> None:
+    message = ToolMessage(
+        content="401", tool_call_id="c1", name="linear_list_teams", status="error"
+    )
+
+    assert _finished(message).status is ToolStatus.ERROR
+
+
+def test_같은_도구_결과를_두_번_안_흘린다() -> None:
+    """**부모가 받는 업데이트에 서브그래프 상태 전체가 실립니다.** 안 막으면 카드가 두 번 뜹니다."""
+    events = _events()
+    message = _tool_message("결과")
+    update = {RUNS_TOOLS: {MESSAGES: [message]}}
+
+    first = list(events.updates(ROOT, update))
+    second = list(events.updates(ROOT, update))
+
+    assert len(first) == 1 and second == []
+
+
+def test_도구를_부르면_시작을_알린다() -> None:
+    message = AIMessage(
+        content="",
+        tool_calls=[{"name": "linear_list_teams", "id": "c1", "args": {}}],
+    )
+
+    found = list(_events().updates(ROOT, {ANSWERS: {MESSAGES: [message]}}))
+
+    assert [type(event) for event in found] == [ToolStarted]
+
+
+def test_계약_이름으로_알린다() -> None:
+    """모델이 보는 이름은 `linear_list_teams`이고 계약은 `linear.list_teams`입니다."""
+    message = AIMessage(
+        content="", tool_calls=[{"name": "linear_list_teams", "id": "c1", "args": {}}]
+    )
+
+    found = list(_events().updates(ROOT, {ANSWERS: {MESSAGES: [message]}}))
+
+    assert found[0].tool == "linear.list_teams"  # type: ignore[union-attr]
+
+
+def test_핸드오프는_도구로_안_보인다() -> None:
+    """도구로 생겼지만 사용자에게는 도구가 아닙니다. 그 안에서 불린 것이 따로 나갑니다."""
+    message = AIMessage(content="", tool_calls=[{"name": "handoff", "id": "c1", "args": {}}])
+
+    found = list(_events(skips=("handoff",)).updates(ROOT, {ANSWERS: {MESSAGES: [message]}}))
+
+    assert found == []
+
+
+def test_답을_쓰는_노드의_텍스트는_바로_흘린다() -> None:
+    from langchain_core.messages import AIMessageChunk
+
+    found = list(
+        _events().messages(ROOT, (AIMessageChunk(content="답"), {"langgraph_node": ANSWERS}))
+    )
+
+    assert found == [TextDelta("답")]
+
+
+def test_계획_문장은_호출이_확정될_때_흘린다() -> None:
+    """**모아 뒀다 냅니다.** 도구를 안 부르면 계획이 아니라 그냥 답입니다."""
+    from langchain_core.messages import AIMessageChunk
+
+    events = _events()
+    list(
+        events.messages(ROOT, (AIMessageChunk(content="찾아볼게요"), {"langgraph_node": NARRATES}))
+    )
+    message = AIMessage(
+        content="", tool_calls=[{"name": "linear_list_teams", "id": "c1", "args": {}}]
+    )
+
+    found = list(events.updates(ROOT, {NARRATES: {MESSAGES: [message]}}))
+
+    assert found[0] == TextDelta("찾아볼게요")
+
+
+def test_모르는_노드의_출력은_무시한다() -> None:
+    """**목록이 비면 지난 턴의 도구 사건이 이번 턴에 다시 나갑니다.**"""
+    found = list(_events().updates(ROOT, {"모르는노드": {MESSAGES: [_tool_message("결과")]}}))
+
+    assert found == []
+
+
+def test_빈_결과는_실패가_아니다() -> None:
+    """ "그 제목으로 찾은 이슈가 없습니다"는 정상 응답입니다. 실패로 세면 provider가 일찍 끊깁니다."""
+    event = _finished(_tool_message("그 제목으로 찾은 이슈가 없습니다.", "linear_search_issues"))
+
+    assert event.status is ToolStatus.SUCCESS
+
+
+def test_조회_결과에_섞인_링크는_안_집는다() -> None:
+    """**본문에서 `http`로 시작하는 단어를 집던 방식은** 남의 링크를 "만든 리소스"로 내보냈습니다."""
+    content, artifact = success("- APP-1 배포 수정 (Todo) http://x/1")
+
+    event = _finished(_tool_message(content, "linear_search_issues", artifact))
+
+    assert event.url is None

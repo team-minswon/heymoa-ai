@@ -1,0 +1,94 @@
+"""이력을 모델에 넘기기 전에 접습니다.
+
+`agent-design.md`의 세 겹 중 뒤 둘입니다. 없으면 checkpoint에 쌓인 도구 결과가 매 턴
+프리필에 다시 실려서 대화가 길어질수록 TTFT가 무너집니다.
+
+**자르는 자리가 도구 호출 사슬을 끊으면 안 됩니다.** 답 없는 `tool_call`이 남으면
+다음 모델 호출이 400입니다.
+"""
+
+from langchain_core.messages import AIMessage, AnyMessage, HumanMessage, ToolMessage
+
+from heymoa.infrastructure.agent.context.history import FOLDED, fold
+
+DEMOTED_MARK = "오래돼서 접었습니다"
+"""강등된 결과를 알아보는 표식입니다. 포맷 전 문자열을 자르면 못 맞습니다."""
+
+
+def _round(index: int, size: int = 40) -> list[AnyMessage]:
+    call = {"name": "notes_read", "args": {"note_id": str(index)}, "id": f"c{index}"}
+    return [
+        HumanMessage(f"질문{index}"),
+        AIMessage("", tool_calls=[call]),
+        ToolMessage("본문" * size, tool_call_id=f"c{index}", name="notes_read"),
+        AIMessage(f"답{index}"),
+    ]
+
+
+def _tools(messages: list[AnyMessage]) -> list[ToolMessage]:
+    return [m for m in messages if isinstance(m, ToolMessage)]
+
+
+def test_최근_도구_결과는_온전히_남는다() -> None:
+    history = [m for i in range(6) for m in _round(i)]
+    kept = [t for t in _tools(fold(history, demote_after=2)) if DEMOTED_MARK not in t.content]
+    assert len(kept) == 2
+
+
+def test_오래된_도구_결과는_한_줄로_접힌다() -> None:
+    history = [m for i in range(6) for m in _round(i)]
+    folded = [t for t in _tools(fold(history, demote_after=2)) if DEMOTED_MARK in t.content]
+    assert len(folded) == 4
+
+
+def test_접어도_tool_call_id는_지킨다() -> None:
+    """지우면 대응 없는 `tool_call`이 남아 다음 호출이 400으로 죽습니다."""
+    history = [m for i in range(3) for m in _round(i)]
+    assert [t.tool_call_id for t in _tools(fold(history, demote_after=1))] == ["c0", "c1", "c2"]
+
+
+def test_원본은_안_바뀐다() -> None:
+    history = [m for i in range(3) for m in _round(i)]
+    before = [str(m.content) for m in history]
+    fold(history, demote_after=1)
+    assert [str(m.content) for m in history] == before
+
+
+def test_예산_안이면_아무것도_접지_않는다() -> None:
+    history: list[AnyMessage] = [HumanMessage("짧은 질문"), AIMessage("짧은 답")]
+    assert fold(history, max_chars=1000) == history
+
+
+def test_예산을_넘으면_앞부분을_접는다() -> None:
+    history: list[AnyMessage] = [
+        HumanMessage("가" * 600),
+        AIMessage("나" * 600),
+        HumanMessage("다" * 100),
+        AIMessage("라" * 100),
+    ]
+    folded = fold(history, max_chars=500)
+    assert FOLDED[:6] in str(folded[0].content)
+
+
+def test_접은_뒤에는_예산_안에_들어온다() -> None:
+    history: list[AnyMessage] = [
+        HumanMessage("가" * 600),
+        AIMessage("나" * 600),
+        HumanMessage("다" * 100),
+        AIMessage("라" * 100),
+    ]
+    folded = fold(history, max_chars=500)
+    assert sum(len(str(m.content)) for m in folded[1:]) <= 500
+
+
+def test_도구_사슬_중간에서_자르지_않는다() -> None:
+    """`ToolMessage`로 시작하는 이력을 넘기면 그 호출의 AIMessage가 없어서 400입니다."""
+    history = [m for i in range(4) for m in _round(i, size=200)]
+    folded = fold(history, demote_after=99, max_chars=800)
+    assert not isinstance(folded[1], ToolMessage)
+
+
+def test_접을_자리가_없으면_그대로_둔다() -> None:
+    """자를 수 있는 지점이 없으면 400을 내는 것보다 예산을 넘기는 편이 낫습니다."""
+    history: list[AnyMessage] = [HumanMessage("가" * 5000)]
+    assert fold(history, max_chars=10) == history

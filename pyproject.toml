@@ -38,6 +38,8 @@ dependencies = [
     "sqlalchemy>=2.0.51",
     "tiktoken>=0.13.0",
     "uvicorn[standard]>=0.51.0",
+    "tsidpy>=1.1.5",
+    "langchain-litellm>=0.7.0",
 ]
 
 [dependency-groups]
@@ -61,7 +63,7 @@ requires = ["hatchling"]
 build-backend = "hatchling.build"
 
 [tool.hatch.build.targets.wheel]
-packages = ["src/heymoa_ai"]
+packages = ["src/heymoa"]
 
 [tool.ruff]
 cache-dir = ".cache/ruff"
@@ -92,10 +94,8 @@ cache_dir = ".cache/mypy"
 python_version = "3.12"
 strict = true
 files = ["src", "tests", "scripts"]
-# src는 패키지 루트, .은 tests 루트 — conftest.py가 계층마다 있어 모듈명이 겹친다.
-# tests/integration은 그 conftest의 가짜 모델·대역을 두 테스트 파일이 같이 import해서 넣는다
-# (pytest는 rootdir 기준으로 찾지만 mypy는 못 찾는다).
-mypy_path = "src:.:tests/integration"
+# src는 패키지 루트, .은 tests 루트다. tests는 패키지라 conftest도 정규 경로로 import한다.
+mypy_path = "src:."
 explicit_package_bases = true
 
 [[tool.mypy.overrides]]
@@ -129,67 +129,78 @@ markers = [
 ]
 
 [tool.importlinter]
-root_package = "heymoa_ai"
+root_packages = ["heymoa"]
 include_external_packages = true  # forbidden 계약이 외부 패키지를 가리키므로 필수
 
-[[tool.importlinter.contracts]]
-# 슬라이스가 서로를 모른다. 채팅을 고칠 때 chat/ 하나만 열 수 있는 근거가 이 계약이다.
-name = "슬라이스는 서로 독립"
-type = "independence"
-modules = ["heymoa_ai.analysis", "heymoa_ai.chat"]
+# ── heymoa (새 패키지) ────────────────────────────────────────────────
+# 옛 패키지만 계약에 걸려 있어서 새 패키지의 순환을 아무도 안 잡고 있었다.
+# 실제로 tools ↔ agent가 서로를 import하고 있었고 리뷰에서야 발견됐다 (APP-298).
 
 [[tool.importlinter.contracts]]
-name = "analysis 슬라이스의 의존은 안쪽으로만"
+name = "heymoa의 의존은 안쪽으로만"
 type = "layers"
 layers = [
-    "heymoa_ai.analysis.api",
-    "heymoa_ai.analysis.adapters",
-    "heymoa_ai.analysis.application",
-    "heymoa_ai.analysis.domain",
+    "heymoa.main",
+    "heymoa.presentation",
+    "heymoa.infrastructure",
+    "heymoa.application",
+    "heymoa.domain",
 ]
 
 [[tool.importlinter.contracts]]
-name = "chat 슬라이스의 의존은 안쪽으로만"
+# 웹 표면은 어느 구현이 들어오는지 모른다. 엮는 것은 `main`뿐이다.
+# 이 계약이 없으면 라우트가 `Container`를 직접 받기 시작하고, 조립이 바뀔 때 따라 바뀐다.
+name = "웹 표면은 조립을 모른다"
+type = "forbidden"
+source_modules = ["heymoa.presentation"]
+forbidden_modules = ["heymoa.infrastructure"]
+
+[[tool.importlinter.contracts]]
+# 이 계약이 순환을 잡는다. agent는 tools를 알고, tools는 external을 알고,
+# external은 둘 다 모른다. AgentContext가 `agent/`에 있던 동안은 이게 불가능했다.
+name = "그래프 → 도구 → 외부 호출 한 방향"
 type = "layers"
 layers = [
-    "heymoa_ai.chat.api",
-    "heymoa_ai.chat.adapters",
-    "heymoa_ai.chat.application",
-    "heymoa_ai.chat.domain",
+    "heymoa.infrastructure.agent",
+    "heymoa.infrastructure.tools",
+    "heymoa.infrastructure.external",
 ]
 
 [[tool.importlinter.contracts]]
-# platform은 공용이라 슬라이스를 몰라야 한다. 알면 그건 공용이 아니다.
-# `bootstrap`만 빠진다 — 조립 루트는 둘을 다 알아야 조립할 수 있다. 그것만 예외로 두는
-# 이유는, `web` 전체를 빼면 공용 web 모듈이 슬라이스를 import해도 계약이 안 잡기 때문이다.
-name = "platform은 슬라이스를 모른다"
+# 외부 provider 호출 계층은 langchain을 모른다. 알면 도구 선언과 호출이 다시 엉킨다.
+name = "외부 호출 계층에 프레임워크 금지"
 type = "forbidden"
-source_modules = [
-    "heymoa_ai.platform.config",
-    "heymoa_ai.platform.db",
-    "heymoa_ai.platform.llm",
-    "heymoa_ai.platform.observability",
-    "heymoa_ai.platform.web",
-]
-forbidden_modules = ["heymoa_ai.analysis", "heymoa_ai.chat"]
+source_modules = ["heymoa.infrastructure.external"]
+forbidden_modules = ["langchain", "langchain_core", "langgraph", "fastapi"]
 
 [[tool.importlinter.contracts]]
-# 이 계약이 가장 값이 나간다 — 그래프나 웹 프레임워크를 갈아엎어도 안쪽이 안 바뀐다
-name = "안쪽 레이어에 프레임워크 금지"
+# 계측이 그래프를 물면 모델 계층을 갈아끼울 때 계측이 따라 바뀐다. `record_usage`가
+# `usage_metadata`를 Mapping으로 받는 이유가 이 계약이고, 계약이 없으면 그 약속이 말뿐이다.
+name = "계측 계층에 그래프 프레임워크 금지"
 type = "forbidden"
-source_modules = [
-    "heymoa_ai.analysis.domain",
-    "heymoa_ai.analysis.application",
-    "heymoa_ai.chat.domain",
-    "heymoa_ai.chat.application",
-]
+source_modules = ["heymoa.infrastructure.observability"]
+forbidden_modules = ["langchain", "langchain_core", "langgraph", "fastapi"]
+
+[[tool.importlinter.contracts]]
+name = "heymoa의 안쪽 레이어에 프레임워크 금지"
+type = "forbidden"
+source_modules = ["heymoa.domain", "heymoa.application"]
 forbidden_modules = [
     "fastapi",
     "langgraph",
+    "langchain",
     "langchain_core",
     "sqlalchemy",
     "httpx",
     "psycopg",
-    # 안쪽은 platform도 통째로 모른다. 알면 그 계층을 갈아끼울 때 use case가 따라 바뀐다.
-    "heymoa_ai.platform",
+    "heymoa.infrastructure",
+    "heymoa.presentation",
 ]
+
+[[tool.importlinter.contracts]]
+# domain은 pydantic도 모른다. 스키마 검증은 application 이후의 일이다.
+name = "domain은 표준 라이브러리만"
+type = "forbidden"
+source_modules = ["heymoa.domain"]
+forbidden_modules = ["pydantic", "heymoa.application"]
+

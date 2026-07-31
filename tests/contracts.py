@@ -9,6 +9,7 @@
 (APP-277).
 """
 
+import contextlib
 import os
 import os.path
 import subprocess
@@ -30,10 +31,36 @@ def _unavailable(reason: str) -> None:
     pytest.skip(f"{reason} — 계약 검사를 건너뜁니다 (APP-277)")
 
 
+FETCH_TIMEOUT_SECONDS = 20
+
+_fetched = False
+
+
+def _fetch_once() -> None:
+    """**`origin/main` ref 자체도 낡습니다.** 안 당기면 병합된 계약 변경이 안 보여서,
+    우리 코드가 계약을 어긴 것처럼 보입니다. 실제로 그렇게 진단해서 없는 문제를 남의
+    리포에 이슈로 팔 뻔했습니다 (CLAUDE.md 규칙 2).
+
+    실패는 무시합니다. 네트워크가 없는 곳에서 계약 검사가 통째로 죽으면 안 됩니다.
+    """
+    global _fetched
+    if _fetched:
+        return
+    _fetched = True
+    with contextlib.suppress(OSError, subprocess.SubprocessError):
+        subprocess.run(  # noqa: S603 — 인자가 전부 이 모듈의 상수입니다
+            ["git", "-C", DOCS_REPO, "fetch", "origin", "--quiet"],
+            capture_output=True,
+            text=True,
+            timeout=FETCH_TIMEOUT_SECONDS,
+        )
+
+
 def read_contract(path: str) -> dict[str, Any]:
     """`../docs`의 `origin/main`에서 계약 하나를 읽어 파싱합니다."""
     if not os.path.isdir(DOCS_REPO):
         _unavailable(f"{DOCS_REPO}가 없습니다")
+    _fetch_once()
     result = subprocess.run(  # noqa: S603 — 인자가 전부 호출부의 상수입니다
         ["git", "-C", DOCS_REPO, "show", f"origin/main:{path}"],
         capture_output=True,

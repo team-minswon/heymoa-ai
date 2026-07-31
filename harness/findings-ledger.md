@@ -137,3 +137,17 @@ codex 리뷰 지적을 누적합니다. **append만 하고 규칙화하지 않�
 | 2026-07-29 | APP-253 | 64 | src/heymoa_ai/infrastructure/chat/tools/providers/linear.py | P3 | 문체 규약 | 음차 용어(스택 트레이스·유저·센티넬) (수용 — 브랜치가 건드린 파일 전체) |
 | 2026-07-29 | APP-253 | 64 | src/heymoa_ai/infrastructure/chat/tools/providers/linear.py | P2 | 무효 방어 | url·identifier 키 누락이 KeyError→LookupError로 잡혀 이미 끝난 쓰기를 실패로 보고, 재시도가 이슈를 중복 (수용 — 없는 것과 모양 틀린 것을 같게) |
 | 2026-07-29 | APP-253 | 64 | src/heymoa_ai/infrastructure/chat/approval_gate.py | P2 | 재귀 끊기 | summarize가 4회차. 검증 전 JSON에 도구 필드 시맨틱을 복제해 카드와 실제 요청이 어긋나고 타입이 다르면 가드 밖에서 턴이 죽음. 패치 대신 설계 — 카드가 linear.py의 create_variables/update_variables를 읽어 단일 출처가 됨 |
+| 2026-07-30 | APP-298 | (미커밋) | src/heymoa/domain/entities/transcript.py | P2 | 경계 계산 | 조각 상한이 발화 크기 합만 봐서 이어 붙이는 빈칸이 빠짐. max_size=3에 "a","b","c"가 한 조각 "a b c"(5)가 됨 (수용 — 이어 붙인 결과를 재도록 고침) |
+| 2026-07-30 | APP-298 | (미커밋) | pyproject.toml | P2 | 게이트 부재 | import-linter의 root가 heymoa_ai뿐이라 새 패키지 heymoa는 레이어 검사 밖. domain이 FastAPI를 import해도 통과 (수용 — 2단계 lint 재작성에서 처리) |
+| 2026-07-30 | APP-298 | (미커밋) | src/heymoa/application/interfaces/transcript_search.py | P2 | 능력 분리 | 색인과 검색을 한 인터페이스에 묶어 임베딩·저장 정책이 구현으로 밀림 (부분 수용 — 색인·검색은 한 능력이라 유지, 조각 크기를 재는 TextMeasure만 분리해 청킹을 도메인에 남김) |
+| 2026-07-30 | APP-298 | (미커밋) | src/heymoa/domain/entities/analysis.py | P3 | 계층 어휘 | 도메인 주석이 키 부재를 "섹션이 안 돌았다"는 실행 상태로 설명 (수용 — 결과의 뜻으로 고쳐 씀). 같은 클래스 반복 지적 |
+| 2026-07-30 | APP-298 | (미커밋) | src/heymoa/infrastructure/persistence/analysis_archive.py | P1 | 스키마 불일치 | JSONB 모델인데 마이그레이션은 옛 세 컬럼. 첫 호출에서 UndefinedColumn (수용 — 마이그레이션은 전환 단계 몫. spec 전환 체크리스트에 기록, 지금 돌리면 옛 코드가 깨짐) |
+| 2026-07-30 | APP-298 | (미커밋) | pyproject.toml | P2 | 빌드 누락 | wheel packages에 heymoa가 없어 배포 이미지에서 import 불가 (수용 — 즉시 추가) |
+| 2026-07-30 | APP-298 | (미커밋) | src/heymoa/infrastructure/http/turn_scoped.py | P2 | 자원 잔존 | 턴이 취소돼도 shield된 조회 Task가 남아 미회수 예외 (수용 — aclose 추가, 턴 소유자가 닫음) |
+| 2026-07-30 | APP-298 | (미커밋) | src/heymoa/infrastructure/persistence/analysis_archive.py | P3 | 무결성 | JSONB 값 형식을 DB가 보장 안 함 (반려 — 쓰기 경로가 우리뿐, speculative) |
+| 2026-07-30 | APP-298 | (미커밋) | src/heymoa/application/services/transcript_analysis.py | P1 | callback 보장 | 성공 callback이 `archive.save()` 뒤에 있어서 보관이 멈추면 요약이 끝났는데도 맡긴 쪽 Job이 계속 대기. `_keep`이 예외는 삼키지만 멈추는 것은 안 막음 (수용 — 알린 뒤에 보관) |
+| 2026-07-30 | APP-298 | (미커밋) | src/heymoa/application/services/transcript_analysis.py | P2 | 예산 위반 | `_produce`의 `finally`가 성공 경로에서도 색인을 `gather`해서 callback이 INDEXING_TIMEOUT(60초)만큼 늦어짐. 설계의 15~30초 예산과 "색인은 곁가지"에 어긋남 (수용 — 알린 뒤에 회수, 실패 시엔 취소) |
+| 2026-07-30 | APP-298 | (미커밋) | src/heymoa/application/services/transcript_analysis.py | P2 | 파생 결함 | 회차1의 순서 뒤집기가 낳음. `succeeded()` 예외가 뒤의 `_keep`·회수를 막아서 callback 500이면 보관분이 없고 워치독 재요청이 분석을 처음부터 다시 돎 (수용) |
+| 2026-07-30 | APP-298 | (미커밋) | src/heymoa/application/services/transcript_analysis.py | P2 | 파생 결함 | 같은 수정이 `finally` 회수를 없애서 취소 경로의 색인 태스크가 최대 1분 남음. `except Exception`은 CancelledError를 안 잡음 (수용) |
+| 2026-07-30 | APP-298 | (미커밋) | src/heymoa/application/services/transcript_analysis.py | - | 재귀 끊기 | `_fulfil`이 2회차 연속. 순서 제약 넷을 손으로 엮으니 하나를 고칠 때 다른 하나가 빠짐. 패치 대신 설계 — 색인 수명을 `_alongside` 컨텍스트 매니저로 옮겨 어떤 경로로 나가도 회수가 보장되고, callback 격리를 `_tell_succeeded` 한 자리로 모음 |
+| 2026-07-31 | APP-298 | #80 | skills-lock.json | P2 | 범위 오염 | `git add -A`가 무관한 외부 skill 묶음(`.agents/` 1.5MB, 211파일)을 딸려 커밋. diff가 641파일로 부풀어 리뷰 범위가 흐려짐 (수용 — 추적 해제 + .gitignore) |

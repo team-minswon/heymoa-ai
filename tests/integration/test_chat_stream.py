@@ -25,8 +25,7 @@ from langchain_core.language_models.fake_chat_models import GenericFakeChatModel
 from langchain_core.messages import AIMessage
 from sqlalchemy import create_engine, text
 
-from conftest import app_settings, compose_fake
-from heymoa_ai.platform.bootstrap.app import create_app
+from tests.integration.conftest import chat_app
 
 CHAT_ID = "0K9GVJT2C4Q2A"
 NOTE_ID = "0NOTE00000001"
@@ -109,9 +108,10 @@ def _app(db: str, server: _Server, *replies: str) -> FastAPI:
     """가짜 모델은 `app.state.spy`에 둡니다. 프로덕션 코드가 아는 자리가 아니라
     이 테스트가 프롬프트를 되읽으려고 잡아두는 자리입니다."""
     spy = _SpyModel(messages=iter([AIMessage(content=r) for r in replies]), prompts=[], bound=[])
-    app = create_app(
-        app_settings(db),
-        build=compose_fake(chat_model=spy, server=httpx.MockTransport(server)),
+    app = chat_app(
+        db,
+        model=spy,
+        server=httpx.MockTransport(server),
     )
     app.state.spy = spy
     return app
@@ -252,5 +252,7 @@ async def test_노트_개인_챗봇은_외부_연동만_바인딩한다(checkpoi
             await _send(client, "이 회의 내용으로 이슈 만들어 주세요")
 
     bound = set(app.state.spy.bound)
-    assert any(name.startswith("linear_") for name in bound), f"외부 연동이 없습니다: {bound}"
+    # **오케스트레이터에는 핸드오프만 붙습니다.** 실제 `linear_*`는 provider 안에서
+    # 붙습니다 — 그래야 승인 게이트가 그 앞에 설 수 있습니다.
+    assert any(name.startswith("handoff_") for name in bound), f"외부 연동이 없습니다: {bound}"
     assert not bound & {"notes_list", "transcripts_search"}, f"내부 검색이 붙었습니다: {bound}"

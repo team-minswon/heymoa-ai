@@ -2,42 +2,23 @@
 
 import asyncio
 import json
-from collections.abc import AsyncGenerator
-from contextlib import asynccontextmanager
 
 import httpx
 import pytest
 from fastapi.testclient import TestClient
-from pydantic import SecretStr
+from langchain_core.language_models.fake_chat_models import GenericFakeChatModel
+from langchain_core.messages import AIMessage
 
-from heymoa_ai.analysis.adapters.result_store import PgResultStore
-from heymoa_ai.analysis.api.deps import AnalysisServices
-from heymoa_ai.analysis.domain.entities import AnalysisResult, Transcript, TranscriptSegment
-from heymoa_ai.analysis.domain.ports import TranscriptAnalyzer
-from heymoa_ai.chat.adapters.approval import InProcessApprovalRegistry
-from heymoa_ai.chat.api.deps import ChatServices
-from heymoa_ai.platform.bootstrap.app import create_app
-from heymoa_ai.platform.bootstrap.di import (
-    Compose,
-    build_analysis_queue,
-    build_http_client,
-    build_send_chat_message,
-    build_server_client,
-)
-from heymoa_ai.platform.bootstrap.services import Services
-from heymoa_ai.platform.config.settings import (
-    DatabaseSettings,
-    LlmSettings,
-    ServerSettings,
-    Settings,
-)
-from heymoa_ai.platform.db.engine import create_engine, create_session_factory
-from heymoa_ai.platform.llm.graph_runtime import GraphRuntime
+from heymoa.domain.entities.analysis import AnalysisResult
+from heymoa.domain.entities.transcript import Transcript, TranscriptSegment
+from tests.doubles.assembly import TOKEN, test_app
 
 RESULT = AnalysisResult(
-    overview="이번 회의는 배포 개선을 다뤘다.",
-    action_items="- 민수: 배포 스크립트 수정",
-    insights="- 배포가 수동이다",
+    sections={
+        "overview": "이번 회의는 배포 개선을 다뤘다.",
+        "action_items": "- 민수: 배포 스크립트 수정",
+        "insights": "- 배포가 수동이다",
+    }
 )
 
 PAYLOAD = {
@@ -74,48 +55,6 @@ class _UnusedModel:
         raise AssertionError("이 파일은 채팅을 쓰지 않습니다")
 
 
-def _compose_analysis_only(
-    analyzer: TranscriptAnalyzer, callback: httpx.AsyncBaseTransport
-) -> Compose:
-    """분석 경로만 실물로 세웁니다.
-
-    **채팅은 안 씁니다.** checkpoint 풀과 LLM을 안 만들어서 이 파일이 분석만 봅니다.
-    `send_chat_message`는 `Services`가 요구해서 배선만 해 둡니다 — 부르지 않습니다.
-    """
-
-    @asynccontextmanager
-    async def build(settings: Settings) -> AsyncGenerator[Services, None]:
-        engine = create_engine(settings.database)
-        session_factory = create_session_factory(engine)
-        client = build_http_client(settings.server, callback)
-        server_client = build_server_client(settings.server)
-        queue = build_analysis_queue(
-            settings.server,
-            settings.runtime.analysis_workers,
-            analyzer,
-            client,
-            PgResultStore(session_factory),
-        )
-        await queue.start()
-        try:
-            yield Services(
-                analysis=AnalysisServices(server=settings.server, queue=queue),
-                chat=ChatServices(
-                    approvals=InProcessApprovalRegistry(settings.runtime.approval_timeout_seconds),
-                    send_chat_message=build_send_chat_message(
-                        settings.server, GraphRuntime(_UnusedModel()), server_client
-                    ),
-                ),
-            )
-        finally:
-            await queue.stop()
-            await server_client.aclose()
-            await client.aclose()
-            await engine.dispose()
-
-    return build
-
-
 @pytest.fixture
 def callbacks() -> list[httpx.Request]:
     return []
@@ -135,18 +74,15 @@ def client(callbacks: list[httpx.Request], analyzer: StubAnalyzer, migrated: str
         callbacks.append(request)
         return httpx.Response(204)
 
-    app = create_app(
-        Settings(
-            database=DatabaseSettings(url=migrated),
-            llm=LlmSettings(api_key=SecretStr("sk-test")),
-            # callbackUrl origin과 같아야 토큰이 실립니다
-            server=ServerSettings(
-                base_url="http://server", internal_token=SecretStr("shared-secret")
-            ),
-        ),
-        build=_compose_analysis_only(analyzer, httpx.MockTransport(handler)),
+    return TestClient(
+        test_app(
+            migrated,
+            # 분석기가 대역이라 모델까지 가지 않습니다. 나머지는 전부 실물입니다.
+            model=GenericFakeChatModel(messages=iter([AIMessage(content="안 부릅니다")])),
+            analyzer=analyzer,
+            callback=httpx.MockTransport(handler),
+        )
     )
-    return TestClient(app)
 
 
 def test_전사를_보내면_202가_즉시_돌아온다(client: TestClient) -> None:
@@ -178,7 +114,7 @@ def test_callback에_내부_토큰이_실린다(client: TestClient, callbacks: l
     with client:
         client.post("/internal/v1/analyses", json=PAYLOAD)
 
-    assert callbacks[0].headers["X-Internal-Token"] == "shared-secret"
+    assert callbacks[0].headers["X-Internal-Token"] == TOKEN
 
 
 def test_계약에_없는_필드는_400이다(client: TestClient) -> None:

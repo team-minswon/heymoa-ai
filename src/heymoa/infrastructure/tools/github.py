@@ -1,0 +1,128 @@
+"""GitHub 도구 묶음. 목록 → 검색 → 생성 사슬입니다.
+
+목록 없이 생성만 주면 모델이 `owner/name`을 지어냅니다.
+"""
+
+from collections.abc import Mapping
+from typing import Any
+
+from langchain.tools import ToolRuntime
+from langchain_core.tools import BaseTool
+
+from heymoa.infrastructure.external import github
+from heymoa.infrastructure.runtime import AgentContext
+from heymoa.infrastructure.tools.boundary import ToolReturn, external_tool
+from heymoa.infrastructure.tools.catalog import ToolDeps
+from heymoa.infrastructure.tools.result import failure, success
+from heymoa.infrastructure.tools.spec import ToolSpec, one_line
+
+__all__ = ["BUNDLE", "CREDENTIAL", "SPECS"]
+
+CREDENTIAL = "github"
+BUNDLE = "github.issues"
+
+TRUNCATED = "\n\n(최근 갱신순 {n}개만 실었습니다. 여기 없으면 `owner/name`을 알려 주세요)"
+
+
+def build_list_repos(deps: ToolDeps) -> BaseTool:
+    @external_tool("github_list_repos")
+    async def github_list_repos(runtime: ToolRuntime[AgentContext]) -> ToolReturn:
+        """접근할 수 있는 GitHub 저장소를 최근 갱신순으로 돌려줍니다.
+
+        이슈를 만들기 전에 이 목록에서 `repo`(`owner/name`)를 고릅니다. 이름을
+        지어내지 마세요. 목록에 없으면 사용자에게 `owner/name`을 물어보세요.
+        """
+        repos = await github.list_repos(deps.external, runtime.context.token(CREDENTIAL))
+        if not repos:
+            return success("접근할 수 있는 GitHub 저장소가 없습니다.")
+        listed = "\n".join(
+            f"- {repo.get('full_name')} ({'private' if repo.get('private') else 'public'})"
+            for repo in repos
+        )
+        # 한 페이지가 꽉 찼으면 뒤에 더 있을 수 있습니다. 잘렸다고 말해야 모델이
+        # 목록에 없는 저장소의 이름을 지어내지 않습니다.
+        if len(repos) >= github.PAGE_SIZE:
+            listed += TRUNCATED.format(n=github.PAGE_SIZE)
+        return success(listed)
+
+    return github_list_repos
+
+
+def build_search_issues(deps: ToolDeps) -> BaseTool:
+    @external_tool("github_search_issues")
+    async def github_search_issues(
+        term: str, runtime: ToolRuntime[AgentContext], repo: str = ""
+    ) -> ToolReturn:
+        """GitHub 이슈를 제목과 본문으로 찾습니다.
+
+        `repo`는 `owner/name`이고 비우면 접근 가능한 전체에서 찾습니다.
+        같은 이슈를 두 번 만들지 않게 생성 전에 이걸로 확인합니다.
+        """
+        items = await github.search_issues(
+            deps.external, runtime.context.token(CREDENTIAL), term, repo
+        )
+        if not items:
+            return success("그 조건으로 찾은 GitHub 이슈가 없습니다.")
+        return success("\n".join(_issue_line(item) for item in items))
+
+    return github_search_issues
+
+
+def build_create_issue(deps: ToolDeps) -> BaseTool:
+    @external_tool("github_create_issue")
+    async def github_create_issue(
+        repo: str, title: str, runtime: ToolRuntime[AgentContext], body: str = ""
+    ) -> ToolReturn:
+        """GitHub 이슈를 만듭니다. 실행 전에 사용자 승인을 받습니다.
+
+        `repo`는 `owner/name`이고 저장소 목록에서 고릅니다. 만들기 전에
+        `github_search_issues`로 같은 제목이 이미 있는지 확인해 주세요.
+        """
+        # GitHub REST에는 멱등 키가 없습니다. Linear처럼 재개 중복을 API로 막지
+        # 못해서 생성 전 검색으로만 줄입니다. 남은 창은 handover에 적혀 있습니다.
+        created = await github.create_issue(
+            deps.external, runtime.context.token(CREDENTIAL), repo, title, body
+        )
+        if not created.get("html_url"):
+            return failure("이슈를 만들지 못했습니다.")
+        url = str(created["html_url"])
+        return success(f"이슈 #{created.get('number')}를 만들었습니다: {url}", url=url)
+
+    return github_create_issue
+
+
+def _issue_line(item: Mapping[str, Any]) -> str:
+    return (
+        f"- #{item.get('number')} {item.get('title')} ({item.get('state')}) {item.get('html_url')}"
+    )
+
+
+def summarize_create_issue(args: Mapping[str, Any]) -> str:
+    title = one_line(args.get("title"))
+    return f"github.create_issue: {title}" if title else "github.create_issue"
+
+
+SPECS: tuple[ToolSpec, ...] = (
+    ToolSpec(
+        name="github.list_repos",
+        bundle=BUNDLE,
+        kind="read",
+        credential=CREDENTIAL,
+        build=build_list_repos,
+    ),
+    ToolSpec(
+        name="github.search_issues",
+        bundle=BUNDLE,
+        kind="read",
+        credential=CREDENTIAL,
+        build=build_search_issues,
+    ),
+    ToolSpec(
+        name="github.create_issue",
+        bundle=BUNDLE,
+        kind="write",
+        credential=CREDENTIAL,
+        build=build_create_issue,
+        summarize=summarize_create_issue,
+    ),
+)

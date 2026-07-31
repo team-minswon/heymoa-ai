@@ -18,8 +18,7 @@ from fastapi import FastAPI
 from httpx import ASGITransport
 from langchain_core.language_models import BaseChatModel
 
-from conftest import app_settings, compose_fake
-from heymoa_ai.platform.bootstrap.app import create_app
+from tests.integration.conftest import chat_app
 
 CHAT_ID = "0K9GVJT2C4Q2A"
 NOTE_ID = "0NOTE00000001"
@@ -39,7 +38,7 @@ NOTE_BODY: dict[str, Any] = {
     "error": None,
 }
 
-METRIC_LOGGER = "heymoa_ai.platform.observability.metrics"
+METRIC_LOGGER = "heymoa.infrastructure.observability.metrics"
 """지표는 전용 로거 하나로 냅니다. 분석과 채팅이 같은 이름으로 나와야 한 번에 grep됩니다."""
 
 
@@ -48,9 +47,10 @@ def _server(request: httpx.Request) -> httpx.Response:
 
 
 def _app(db: str, model: BaseChatModel) -> FastAPI:
-    app = create_app(
-        app_settings(db),
-        build=compose_fake(chat_model=model, server=httpx.MockTransport(_server)),
+    app = chat_app(
+        db,
+        model=model,
+        server=httpx.MockTransport(_server),
     )
     return app
 
@@ -87,9 +87,11 @@ def _metric_line(caplog: pytest.LogCaptureFixture) -> str:
     lines = [
         r.getMessage()
         for r in caplog.records
-        if r.name == METRIC_LOGGER and "ttft" in r.getMessage()
+        if r.name == METRIC_LOGGER and "first_token_ms" in r.getMessage()
     ]
-    assert lines, f"턴 지표 로그가 없습니다. 남은 로그: {[r.getMessage() for r in caplog.records]}"
+    assert lines, (
+        f"실행 지표 로그가 없습니다. 남은 로그: {[r.getMessage() for r in caplog.records]}"
+    )
     return lines[-1]
 
 
@@ -102,8 +104,8 @@ async def test_한_턴이_끝나면_ttft와_총소요가_로그에_남는다(
     await _send(checkpoint_db, timed_model([(0.0, "네"), (0.05, " 알겠습니다")]))
 
     line = _metric_line(caplog)
-    assert "ttft=" in line
-    assert "total=" in line
+    assert "first_token_ms=" in line
+    assert "total_ms=" in line
     assert CHAT_ID in line
 
 
@@ -144,7 +146,7 @@ async def test_토큰이_하나도_없으면_ttft가_없음으로_남는다(
     await _send(checkpoint_db, timed_model([], fail_with="한 글자도 못 냈습니다"))
 
     line = _metric_line(caplog)
-    assert "ttft=없음" in line
+    assert "first_token_ms=없음" in line
 
 
 async def test_관측이_터져도_스트림은_정상으로_끝난다(
@@ -155,7 +157,7 @@ async def test_관측이_터져도_스트림은_정상으로_끝난다(
     지표는 `finally`에서 나갑니다. 거기서 예외가 새면 이미 다 만든 답변이 통째로
     사라집니다. 유저는 관측 코드 때문에 답을 잃습니다.
     """
-    from heymoa_ai.platform.observability import metrics as metrics_module
+    from heymoa.infrastructure.observability import metrics as metrics_module
 
     def explode(self: object, outcome: str) -> None:
         raise RuntimeError("관측이 터졌습니다")

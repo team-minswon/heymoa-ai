@@ -1,7 +1,7 @@
 # 평가 전략
 
 프롬프트를 고쳤을 때 **무엇이 나빠졌는지**를 알기 위한 층. 돌리는 법과 데이터 형식은
-[`tests/eval/README.md`](../../tests/eval/README.md)에 있다. 여기는 왜 이렇게 하는지만 적는다.
+[`tests/evaluation/README.md`](../../tests/evaluation/README.md)에 있다. 여기는 왜 이렇게 하는지만 적는다.
 
 ## 규칙 기반이 기본이다
 
@@ -24,7 +24,7 @@
 챗봇의 생성 품질에 한해 ragas judge(Faithfulness·AnswerRelevancy)를 들였다.
 substring은 표기가 갈리거나 패러프레이즈된 환각을 놓치는데("결제 모듈을 리팩터링했다"를
 "지불 로직을 손봤다"로 지어내면 어떤 substring도 안 걸린다), 이 층은 semantic 신호가 유일하다.
-`test_chat_generation_quality.py`가 `pytest -m eval`에서만 돌고 `OPENAI_API_KEY`가 없으면 skip한다.
+`chatbot/test_generation_quality.py`가 `pytest -m eval`에서만 돌고 `LLM_API_KEY`가 없으면 skip한다.
 
 - **기존 substring 검사는 하나도 안 지웠다.** faithfulness는 기존 규칙을 대체하는 게 아니라
   아무 규칙도 안 보던 차원(grounded 턴의 패러프레이즈 환각)을 새로 본다.
@@ -36,8 +36,8 @@ substring은 표기가 갈리거나 패러프레이즈된 환각을 놓치는데
 ## 검색 품질은 대역으로 못 잰다
 
 생성 품질과 달리 검색은 **가짜 임베딩으로 재는 시늉조차 안 된다.** 차원만 맞는 벡터는
-순위를 만들지 않고, 미리 심은 hit를 돌려주는 `_FakeStore`는 검색이 아니라 모델의 행동을
-잰다. 그래서 `test_retrieval_quality`만 실물 pgvector + 진짜 `OpenAIEmbeddings`를 태운다.
+순위를 만들지 않고, 미리 심은 hit를 돌려주는 `_FakeSearch`는 검색이 아니라 모델의 행동을
+잰다. 그래서 `retrieval/test_quality.py`만 실물 pgvector + 진짜 `OpenAIEmbeddings`를 태운다.
 
 | 재는 것 | 하한 |
 |---|---|
@@ -47,7 +47,7 @@ substring은 표기가 갈리거나 패러프레이즈된 환각을 놓치는데
 비율(hit@1) 하한을 안 쓴다. 총합은 **상쇄된다** — 맞던 질문이 깨지고 빗나가던 질문이 고쳐지면
 같은 8/10이라 회귀가 통과한다. MRR도 같은 이유로 안 넣는다. 어느 질문이 깨졌는지가 판단에
 필요한 전부다.
-데이터 형식과 첫 실행 결과는 [`tests/eval/README.md`](../../tests/eval/README.md).
+데이터 형식과 첫 실행 결과는 [`tests/evaluation/README.md`](../../tests/evaluation/README.md).
 
 ## 전사는 합성이다
 
@@ -88,7 +88,7 @@ substring은 표기가 갈리거나 패러프레이즈된 환각을 놓치는데
 Langfuse 데이터셋 실행으로 본다. `scripts/register_datasets.py`가 골든셋 6건을 데이터셋으로
 올리고, `scripts/run_analysis_eval.py`가 `dataset.run_experiment`로 돌려 규칙을 0/1 스코어로
 남긴다. run 이름에 세 섹션 프롬프트의 production 버전이 들어가서, 버전을 바꿔 두 번 돌리면
-UI에서 규칙별 델타가 나란히 비교된다. 규칙 본체는 `tests/eval/analysis_rules.py` 한 곳에
+UI에서 규칙별 델타가 나란히 비교된다. 규칙 본체는 `tests/evaluation/analysis/rules.py` 한 곳에
 있고 pytest 게이트와 평가자가 함께 쓴다. 키가 없으면 두 스크립트는 아무것도 안 한다.
 챗봇 eval도 나중에 같은 패턴으로 옮긴다.
 

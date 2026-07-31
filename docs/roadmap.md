@@ -7,8 +7,8 @@ agent serving에 필요하지만 지금 만들면 안 되는 것들. 각 항목�
 
 | 무엇 | 수단 | 트리거 | 왜 지금은 아닌가 |
 |---|---|---|---|
-| 비결정적 테스트 전략 | skill (superpowers `test-driven-development`를 같은 이름으로 덮어씀) | 골든셋 규칙으로 못 잡는 회귀가 실제로 나올 때 | 첫 LLM 호출은 이미 넘겼다. `tests/eval/`의 규칙 기반이 지금은 이 자리를 메운다 |
-| LangGraph 상태 규율 | skill | 채팅 agent의 첫 노드 | 분석 그래프는 상태가 4필드라 규율이 필요 없었다. 도구 호출·승인·memory 압축이 들어오면 달라진다 |
+| 비결정적 테스트 전략 | skill (superpowers `test-driven-development`를 같은 이름으로 덮어씀) | 골든셋 규칙으로 못 잡는 회귀가 실제로 나올 때 | 첫 LLM 호출은 이미 넘겼다. `tests/evaluation/`의 규칙 기반이 지금은 이 자리를 메운다 |
+| LangGraph 상태 규율 | skill | 상태 키를 잘못 써서 생긴 버그가 실제로 나올 때 | **트리거는 이미 지났고 코드가 대신 맡았다.** `agent/state.py`가 키를 `Final`로 모아서 mypy가 TypedDict를 검사하고, 채널마다 임자를 docstring이 적는다. skill이 더 필요해지는 것은 그러고도 틀릴 때다 |
 | LLM-as-judge | skill + CI 잡 | 규칙으로 못 잡는 품질 문제가 실제로 나올 때 | 지금은 형식·환각만 규칙으로 잡는다. "요약이 좋은가"는 judge가 필요하다 |
 | 토큰 비용 델타 | hook 또는 CI 잡 | 프롬프트 변경이 잦아져서 비용 추이를 봐야 할 때 | Langfuse가 실행별 비용을 이미 보여준다. 델타는 그걸 보고도 부족하면 |
 
@@ -21,9 +21,8 @@ superpowers의 스킬이 이 도메인에 안 맞으면 같은 이름으로 덮�
 |---|---|---|
 | 별도 워커(arq) — 잡 유실 방지 | 분석 유실이 관측되거나 분석 시간이 배포 주기보다 길어질 때 | 재시도·워치독이 heymoa-server 소유다. 지금 넣으면 기능 중복 |
 | Bedrock 어댑터 | Bedrock으로 갈 때 | 경계(`CachedPrompt` + 어댑터 Protocol)는 이미 그어뒀다. 붙이는 건 구현 하나 |
-| 로그 마스킹 | `toolCredentials`가 들어오는 채팅 기능 | 마스킹할 비밀이 아직 없다 |
 | 전사 길이 상한 | 컨텍스트 초과가 실제로 나거나 실제 전사 길이를 측정한 뒤 | 지금 정하면 추측 숫자가 된다. 3시간 회의가 몇 토큰인지 본 적이 없다 |
-| graceful shutdown 검증 | 첫 배포 | 코드가 아니라 운영 환경에서 확인할 문제다. `stop()`은 `join()`을 하지만 uvicorn이 SIGTERM에서 lifespan을 제대로 부르는지는 미확인 |
+| 진행 중 분석의 종료 처리 | 첫 배포 | `BackgroundTasks`는 응답 뒤에 도는 것이라 SIGTERM이 오면 그냥 잘린다. 잘린 잡은 server의 워치독이 재요청하지만 그 경로를 운영에서 본 적이 없다 |
 
 근거는 [분석 실행 엔진 ADR](decisions/2026-07-22-analysis-execution-engine.md).
 
@@ -32,11 +31,11 @@ superpowers의 스킬이 이 도메인에 안 맞으면 같은 이름으로 덮�
 | 무엇 | 어디 | 트리거 |
 |---|---|---|
 | PRD · userflow | `docs/design/` | 제품 요구가 이슈보다 커질 때 |
-| LangGraph 상태 정의 · 최적화 | `docs/llmops/` | 채팅 agent의 상태가 4필드를 넘을 때 |
+| LangGraph 상태 정의 · 최적화 | `docs/llmops/` | 상태를 코드 밖에서 설명해야 할 때. 지금은 `agent/state.py`가 채널과 임자를 다 적어서 옮겨 적으면 두 곳이 갈라진다 |
 
 ## 코드
 
 | 무엇 | 트리거 |
 |---|---|
-| `tests/eval/`의 전사를 실제 회의로 교체 | 실제 전사를 한 번이라도 확보하면. 지금은 합성이라 실제 회의의 지저분함을 다 담지 못한다 ([평가 전략](llmops/eval.md)) |
+| `tests/evaluation/`의 전사를 실제 회의로 교체 | 실제 전사를 한 번이라도 확보하면. 지금은 합성이라 실제 회의의 지저분함을 다 담지 못한다 ([평가 전략](llmops/eval.md)) |
 | CI의 eval 잡 | 프롬프트를 자주 고치게 될 때. 매 PR에 돌리면 돈이 든다 |

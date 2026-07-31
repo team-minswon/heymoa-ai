@@ -1,0 +1,47 @@
+"""외부 도구 하나의 경계.
+
+요청부터 렌더까지 본문 전체를 여기 안에서 돌립니다. 도구마다 try를 손으로 치면
+폭이 제각각이 되어 렌더가 경계 밖에 남고, 그러면 도구 하나의 실패가 턴을 죽입니다.
+"""
+
+import functools
+import logging
+from collections.abc import Awaitable, Callable
+from typing import Any
+
+from langchain.tools import tool
+from langchain_core.tools import BaseTool
+
+from heymoa.infrastructure.external.http import MALFORMED, FailureError
+from heymoa.infrastructure.tools.result import ToolResult, failure
+
+__all__ = ["ToolReturn", "external_tool"]
+
+logger = logging.getLogger(__name__)
+
+type ToolReturn = tuple[str, ToolResult]
+type ToolBody = Callable[..., Awaitable[ToolReturn]]
+
+
+def external_tool(name: str) -> Callable[[ToolBody], BaseTool]:
+    """`@tool` 선언과 실패 격리를 한 번에 합니다.
+
+    잡는 범위는 좁습니다. `FailureError`는 보여줄 문구를 이미 갖고 있고,
+    `TypeError`·`AttributeError`·`LookupError`는 응답 모양이 틀릴 때 나는 것들입니다.
+    그 밖은 우리 버그라 덮지 않고, 잡은 것도 traceback을 로그로 남깁니다.
+    """
+
+    def bind(body: ToolBody) -> BaseTool:
+        @functools.wraps(body)
+        async def guarded(*args: Any, **kwargs: Any) -> ToolReturn:
+            try:
+                return await body(*args, **kwargs)
+            except FailureError as exc:
+                return failure(str(exc))
+            except (TypeError, AttributeError, LookupError):
+                logger.exception("외부 도구 응답을 읽지 못했습니다: tool=%s", name)
+                return failure(MALFORMED)
+
+        return tool(name, response_format="content_and_artifact")(guarded)
+
+    return bind

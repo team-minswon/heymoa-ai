@@ -1,0 +1,206 @@
+"""승인 게이트. **바인딩이 아니라 실행 노드에 있습니다.**
+
+바인딩에 걸면 모델이 이름을 지어내 우회합니다. 그래서 실행 직전에 다시 봅니다
+(`behaviors.md`). 이 파일은 그 실행 노드를 실제 그래프로 돌립니다.
+"""
+
+from collections.abc import Sequence
+from typing import Any
+
+import pytest
+from langchain_core.messages import AIMessage, AnyMessage, HumanMessage, ToolMessage
+from langchain_core.tools import tool
+from langgraph.graph import END, START, StateGraph
+
+from heymoa.application.dto.credentials import ToolCredentials
+from heymoa.application.dto.notes import NoteSnapshot, WorkspaceNotes
+from heymoa.application.interfaces.context import ContextSource
+from heymoa.application.interfaces.transcript_search import TranscriptSearch
+from heymoa.domain.entities.chat import ChatKind, ChatScope, ChatTurn
+from heymoa.domain.value_objects.approval import ApprovalDecision
+from heymoa.domain.value_objects.search import NoteScope, SearchHit
+from heymoa.domain.value_objects.transcript_chunk import TranscriptChunk
+from heymoa.infrastructure.agent.providers.guard import allow_all
+from heymoa.infrastructure.agent.providers.nodes.tools import NOT_ALLOWED, build_tools_node
+from heymoa.infrastructure.agent.state import ProviderState
+from heymoa.infrastructure.observability import CHAT, TurnMetrics
+from heymoa.infrastructure.runtime import AgentContext
+from heymoa.infrastructure.tools.catalog import ToolCatalog, ToolDeps
+from heymoa.infrastructure.tools.result import ToolResult, success
+from heymoa.infrastructure.tools.spec import ToolSpec
+
+REJECTED = "사용자가 거절했습니다"
+EXECUTED = "실행됐습니다"
+
+
+@tool("danger_write", response_format="content_and_artifact")
+def _danger_write(what: str) -> tuple[str, ToolResult]:
+    """쓰기 도구입니다."""
+    return success(EXECUTED)
+
+
+@tool("safe_read", response_format="content_and_artifact")
+def _safe_read(what: str) -> tuple[str, ToolResult]:
+    """읽기 도구입니다."""
+    return success(EXECUTED)
+
+
+def _catalog() -> ToolCatalog:
+    return ToolCatalog(
+        (
+            ToolSpec(
+                name="danger.write",
+                bundle="danger",
+                kind="write",
+                credential=None,
+                build=lambda deps: _danger_write,
+            ),
+            ToolSpec(
+                name="safe.read",
+                bundle="safe",
+                kind="read",
+                credential=None,
+                build=lambda deps: _safe_read,
+            ),
+        )
+    )
+
+
+def _context() -> AgentContext:
+    turn = ChatTurn(
+        chat_id="chat-1",
+        message="안녕",
+        scope=ChatScope.NOTE,
+        workspace_id="ws-1",
+        chat_kind=ChatKind.SHARED,
+        note_id="note-1",
+    )
+    return AgentContext(
+        turn=turn,
+        credentials=ToolCredentials({}),
+        sources=_NoSources(),
+        metrics=TurnMetrics(feature=CHAT, run_key=turn.chat_id),
+    )
+
+
+class _NoSources(ContextSource):
+    """이 테스트의 도구는 컨텍스트를 안 봅니다. 부르면 그게 회귀입니다."""
+
+    async def note(self, note_id: str) -> NoteSnapshot:
+        raise AssertionError("도구가 컨텍스트를 부르지 않아야 합니다")
+
+    async def workspace_notes(self, workspace_id: str) -> WorkspaceNotes:
+        raise AssertionError("도구가 컨텍스트를 부르지 않아야 합니다")
+
+
+async def _run(
+    tool_name: str,
+    approvals: dict[str, ApprovalDecision],
+    *,
+    guard: Any = allow_all,
+) -> list[AnyMessage]:
+    """실행 노드 하나만 그래프에 올려서 돌립니다."""
+    catalog = _catalog()
+    node = build_tools_node(
+        {"work": ("danger", "safe")},
+        catalog,
+        ToolDeps(search=_NoSearch()),
+        _rejection,
+        guard,
+    )
+    graph = StateGraph(ProviderState, context_schema=AgentContext, input_schema=ProviderState)
+    graph.add_node("tools", node)
+    graph.add_edge(START, "tools")
+    graph.add_edge("tools", END)
+    compiled = graph.compile()
+    state: ProviderState = {
+        "handoff": {"provider": "test", "intent": "work", "task": "일", "tool_call_id": "h1"},
+        "provider_messages": [
+            HumanMessage("일"),
+            AIMessage("", tool_calls=[{"name": tool_name, "args": {"what": "x"}, "id": "c1"}]),
+        ],
+        "provider_approvals": approvals,
+    }
+    result = await compiled.ainvoke(state, context=_context())
+    return list(result["provider_messages"])
+
+
+class _NoSearch(TranscriptSearch):
+    """검색 도구를 안 부르는 테스트라 빈 구현입니다."""
+
+    async def reindex(self, note_id: str, chunks: Sequence[TranscriptChunk]) -> None:
+        return None
+
+    async def find_similar(self, scope: NoteScope, query: str, limit: int) -> list[SearchHit]:
+        return []
+
+
+async def _rejection() -> str:
+    return REJECTED
+
+
+async def test_승인이_없으면_쓰기가_실행되지_않는다() -> None:
+    messages = await _run("danger_write", {})
+    assert EXECUTED not in str(messages[-1].content)
+
+
+async def test_승인이_없으면_거절_문구가_답으로_남는다() -> None:
+    """호출을 지우지 않습니다. 지우면 대응 없는 tool_call이 남습니다."""
+    messages = await _run("danger_write", {})
+    assert messages[-1].content == REJECTED
+
+
+async def test_거절도_같은_tool_call_id로_답한다() -> None:
+    messages = await _run("danger_write", {})
+    assert isinstance(messages[-1], ToolMessage) and messages[-1].tool_call_id == "c1"
+
+
+@pytest.mark.parametrize("decision", [ApprovalDecision.REJECTED, ApprovalDecision("REJECTED")])
+async def test_거절_결정이면_실행되지_않는다(decision: ApprovalDecision) -> None:
+    messages = await _run("danger_write", {"c1": decision})
+    assert messages[-1].content == REJECTED
+
+
+async def test_승인하면_쓰기가_실행된다() -> None:
+    messages = await _run("danger_write", {"c1": ApprovalDecision.APPROVED})
+    assert EXECUTED in str(messages[-1].content)
+
+
+async def test_문자열로_돌아온_승인도_통과한다() -> None:
+    """checkpoint 역직렬화가 StrEnum을 순수 str로 돌려줄 수 있습니다. `is`로 보면
+    승인이 조용히 거절로 뒤집힙니다."""
+    messages = await _run("danger_write", {"c1": "APPROVED"})  # type: ignore[dict-item]
+    assert EXECUTED in str(messages[-1].content)
+
+
+async def test_읽기는_승인_없이_실행된다() -> None:
+    messages = await _run("safe_read", {})
+    assert EXECUTED in str(messages[-1].content)
+
+
+async def test_intent에_없는_도구는_실행되지_않는다() -> None:
+    catalog = _catalog()
+    node = build_tools_node(
+        {"work": ("safe",)}, catalog, ToolDeps(search=_NoSearch()), _rejection, allow_all
+    )
+    graph = StateGraph(ProviderState, context_schema=AgentContext, input_schema=ProviderState)
+    graph.add_node("tools", node)
+    graph.add_edge(START, "tools")
+    graph.add_edge("tools", END)
+    state: ProviderState = {
+        "handoff": {"provider": "t", "intent": "work", "task": "일", "tool_call_id": "h1"},
+        "provider_messages": [
+            AIMessage("", tool_calls=[{"name": "danger_write", "args": {"what": "x"}, "id": "c1"}])
+        ],
+        "provider_approvals": {"c1": ApprovalDecision.APPROVED},
+    }
+    result = await graph.compile().ainvoke(state, context=_context())
+    assert result["provider_messages"][-1].content == NOT_ALLOWED
+
+
+async def test_provider_규칙이_막으면_승인해도_실행되지_않는다() -> None:
+    def block(call: dict[str, Any], messages: Sequence[AnyMessage]) -> str | None:
+        return "이 작업에서는 안 됩니다"
+
+    messages = await _run("danger_write", {"c1": ApprovalDecision.APPROVED}, guard=block)
+    assert messages[-1].content == "이 작업에서는 안 됩니다"

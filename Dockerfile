@@ -30,4 +30,4 @@ EXPOSE 8000
 #
 # uvicorn `--workers`를 쓰지 않는다. fork 때문에 계측이 깨진다. 늘려야 하면 워커가 아니라
 # 컨테이너를 늘린다.
-CMD ["opentelemetry-instrument", "uvicorn", "heymoa_ai.platform.bootstrap.app:app", "--host", "0.0.0.0", "--port", "8000"]
+CMD ["opentelemetry-instrument", "uvicorn", "heymoa.main:app", "--host", "0.0.0.0", "--port", "8000"]

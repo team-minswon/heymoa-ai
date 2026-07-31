@@ -14,9 +14,21 @@ from pathlib import Path
 import pytest
 from sqlalchemy import create_engine, text
 
-from heymoa_ai.platform.config.settings import EnvSettings
+from heymoa.infrastructure.config.settings import EnvSettings
 
-LAYERS = ("unit", "integration", "e2e", "eval")
+MARKERS = {
+    "unit": "unit",
+    "integration": "integration",
+    "e2e": "e2e",
+    "evaluation": "eval",
+}
+"""폴더 이름 → 마커 이름입니다.
+
+**둘이 같다고 가정하지 않습니다.** `tests/eval`을 `tests/evaluation`으로 옮겼을 때
+자동 판정이 조용히 멈춰서, 과금되는 111개가 기본 실행에 그대로 걸렸습니다.
+`tests/unit/rules/test_markers.py`가 이 표와 실제 폴더를 대조합니다.
+"""
+
 ROOT = Path(__file__).resolve().parents[1]
 IMAGE = "pgvector/pgvector:pg17"
 
@@ -24,14 +36,16 @@ IMAGE = "pgvector/pgvector:pg17"
 def pytest_collection_modifyitems(items: list[pytest.Item]) -> None:
     for item in items:
         parts = Path(str(item.fspath)).parts
-        for layer in LAYERS:
-            if layer in parts:
-                item.add_marker(getattr(pytest.mark, layer))
+        for folder, marker in MARKERS.items():
+            if folder in parts:
+                item.add_marker(getattr(pytest.mark, marker))
                 break
 
 
 @pytest.fixture(autouse=True)
-def _ignore_developer_dotenv(monkeypatch: pytest.MonkeyPatch) -> None:
+def _ignore_developer_dotenv(
+    monkeypatch: pytest.MonkeyPatch, request: pytest.FixtureRequest
+) -> None:
     """**개발자 로컬 `.env`가 테스트 결과를 바꾸지 않게 합니다.**
 
     `Settings`의 `env_file=".env"`가 리포 루트의 파일을 읽습니다. 그래서 키를 채워둔
@@ -46,18 +60,43 @@ def _ignore_developer_dotenv(monkeypatch: pytest.MonkeyPatch) -> None:
     진짜 환경변수는 그대로 둡니다. 그건 CI가 의도적으로 넣는 것입니다.
 
     **영역별 설정을 하나씩 끕니다.** 각각이 `BaseSettings`라 자기 `.env`를 따로 읽습니다 —
-    `Settings`만 끄면 `settings.llm`이 여전히 개발자 `.env`를 봅니다.
+    하나만 끄면 나머지가 여전히 개발자 `.env`를 봅니다.
+
+    **`env_file`을 끄는 것으로는 부족합니다.** litellm이 `import` 시점에
+    `load_dotenv()`를 불러서 `.env`를 `os.environ`에 통째로 넣습니다
+    (`litellm/__init__.py:27`). 그러면 진짜 환경변수가 되어 `env_file`과 무관하게
+    읽힙니다. 그래서 `.env`에 적힌 키를 **unit에서만** 지웁니다.
+
+    unit으로 좁히는 이유는 통합·e2e가 `DATABASE_URL`을 정당하게 쓰기 때문입니다.
+    아무것도 안 띄우는 unit만 개발자 환경과 무관해야 합니다.
     """
     for cls in _env_settings_classes():
         monkeypatch.setattr(cls, "model_config", cls.model_config | {"env_file": None})
+    # 키 삭제는 unit에만 겁니다. 통합·e2e는 `DATABASE_URL` 같은 것을 정당하게 씁니다.
+    if "unit" in Path(str(request.node.fspath)).parts:
+        for key in _dotenv_keys():
+            monkeypatch.delenv(key, raising=False)
 
 
 def _env_settings_classes() -> Iterator[type[EnvSettings]]:
-    stack = [EnvSettings]
+    """영역별 설정 전부입니다. 각각이 자기 `.env`를 따로 읽습니다."""
+    stack: list[type[EnvSettings]] = [EnvSettings]
     while stack:
         cls = stack.pop()
         yield cls
         stack.extend(cls.__subclasses__())
+
+
+def _dotenv_keys() -> tuple[str, ...]:
+    """개발자 `.env`가 정의한 이름들입니다. 값은 안 봅니다."""
+    path = ROOT / ".env"
+    if not path.exists():
+        return ()
+    return tuple(
+        line.split("=", 1)[0].strip()
+        for line in path.read_text(encoding="utf-8").splitlines()
+        if "=" in line and not line.lstrip().startswith("#")
+    )
 
 
 @pytest.fixture(scope="session")

@@ -1,6 +1,6 @@
 # 골든 데이터셋 작성 의뢰
 
-`tests/eval/data/`에 들어갈 회의 전사와 기대값을 만든다. 검사 코드와 로더는 이미 있고,
+`tests/evaluation/analysis/cases/`에 들어갈 회의 전사와 기대값을 만든다. 검사 코드와 로더는 이미 있고,
 **데이터만** 만들면 된다.
 
 ## 왜 너에게 맡기는가
@@ -8,16 +8,17 @@
 우리 요약 프롬프트를 쓴 사람이 데이터셋까지 쓰면, 프롬프트가 이미 잘하는 것만 물어보게 된다.
 그래서 이 의뢰에는 제약이 하나 붙는다.
 
-> **`src/heymoa_ai/infrastructure/analysis/` 아래를 읽지 마라.** 프롬프트도 노드 구성도 보지 마라.
-> "회의록 요약이라면 이 정도는 해야 한다"를 기준으로 만들어라. 우리 구현이 무엇을 하는지가
-> 아니라 무엇을 해야 하는지가 기준이다.
+> **`src/heymoa/infrastructure/agent/analysis/`와 `infrastructure/config/prompts.yml`을
+> 읽지 마라.** 프롬프트도 노드 구성도 보지 마라. "회의록 요약이라면 이 정도는 해야 한다"를
+> 기준으로 만들어라. 우리 구현이 무엇을 하는지가 아니라 무엇을 해야 하는지가 기준이다.
 
-읽어도 되는 것: `tests/eval/`(README·`cases.py`·`conftest.py`·`test_analysis_quality.py`),
-`src/heymoa_ai/domain/entities/analysis.py`, `docs/llmops/eval.md`.
+읽어도 되는 것: `tests/evaluation/`(README·`analysis/loading.py`·`analysis/rules.py`·
+`analysis/test_quality.py`·`conftest.py`), `src/heymoa/domain/entities/analysis.py`,
+`docs/llmops/eval.md`.
 
 ## 만드는 것
 
-회의 전사 **6개**. 한 회의 = JSON 파일 하나 = `tests/eval/data/<영문-slug>.json`.
+회의 전사 **6개**. 한 회의 = JSON 파일 하나 = `tests/evaluation/analysis/cases/<영문-slug>.json`.
 
 ```json
 {
@@ -40,7 +41,7 @@
 }
 ```
 
-스키마와 각 키의 의미는 `tests/eval/README.md`에 있다. 그대로 따른다.
+스키마와 각 키의 의미는 `tests/evaluation/README.md`에 있다. 그대로 따른다.
 `insights_must_mention`은 없으면 생략한다(그 검사를 건너뛴다).
 
 ## 회의 상황 — 6개를 각각 다르게
@@ -110,13 +111,13 @@
 - **전부 합성이어야 한다.** 실제 회의 녹취, 실제 인물, 실제 회사 내부 정보를 넣지 마라
 - 이름은 흔한 한국 이름으로. 실존 인물을 연상시키는 조합을 피한다
 - `uv run pytest`(eval 제외)가 그대로 통과해야 한다. `uv run ruff check .`도
-- 검사 코드(`test_analysis_quality.py`)나 로더(`cases.py`)는 고치지 마라.
+- 검사 코드(`analysis/test_quality.py`·`analysis/rules.py`)나 로더(`analysis/loading.py`)는 고치지 마라.
   스키마에 없는 검사가 필요하다고 판단되면 **고치지 말고 보고**해라
 - API 키가 필요한 명령(`pytest -m eval`)은 돌리지 마라. 데이터만 만들면 우리가 돌린다
 
 ## 끝나면
 
-`tests/eval/data/`에 JSON 6개를 두고, 다음을 보고해라.
+`tests/evaluation/analysis/cases/`에 JSON 6개를 두고, 다음을 보고해라.
 
 1. 6개 회의가 각각 어떤 상황이고 어떤 실패를 잡는가
 2. 기대값을 정할 때 애매했던 지점과 어떻게 판단했는가

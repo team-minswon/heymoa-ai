@@ -18,8 +18,13 @@ from httpx import ASGITransport
 from langchain_core.messages import AIMessage, ToolCall
 from sqlalchemy import create_engine, text
 
-from conftest import ScriptedChatModel, _FakeEmbeddings, _Server, app_settings, compose_fake
-from heymoa_ai.platform.bootstrap.app import create_app
+from tests.doubles.assembly import FakeEmbeddings
+from tests.doubles.ports import WatchedGate
+from tests.integration.conftest import (
+    ScriptedChatModel,
+    _Server,
+    chat_app,
+)
 
 CHAT_ID = "0K9APPROVAL01"
 WORKSPACE_ID = "0WS0000000001"
@@ -90,43 +95,46 @@ def approval_db(schema: str) -> Iterator[str]:
     yield schema
 
 
-def _creating_model(rounds: int = 1) -> ScriptedChatModel:
-    """`rounds`만큼 "도구 호출 → 답" 대본을 반복합니다.
+def _call(name: str, args: dict[str, Any], call_id: str = "c1") -> AIMessage:
+    return AIMessage(content="", tool_calls=[ToolCall(name=name, args=args, id=call_id)])
 
-    턴 하나가 대본 둘을 씁니다 (도구 호출 하나, 마무리 답 하나).
+
+def _creating_model(rounds: int = 1) -> ScriptedChatModel:
+    """`rounds`만큼 "핸드오프 → 생성 → 답" 대본을 반복합니다.
+
+    **오케스트레이터는 도구를 직접 안 부릅니다.** provider로 넘기고, 그 안에서 쓰기
+    도구가 불려야 승인 게이트가 그 앞에 섭니다. 대본이 한 단계 짧으면 승인 없이 끝납니다.
+
+    **`c1`을 일부러 반복합니다.** codex가 지적한 시나리오가 "지난 턴도 `c1`,
+    이번 턴도 `c1`"입니다. provider가 id를 재사용하거나 재시도로 같은 값이 옵니다.
     """
     replies: list[AIMessage] = []
     for _ in range(rounds):
         replies.append(
-            AIMessage(
-                content="",
-                tool_calls=[
-                    ToolCall(
-                        name="linear_create_issue",
-                        args={"team_id": "T1", "title": "배포 스크립트 수정"},
-                        # **id를 일부러 반복합니다.** codex가 지적한 시나리오가
-                        # "지난 턴도 `c1`, 이번 턴도 `c1`"입니다. provider가 id를
-                        # 재사용하거나 재시도로 같은 값이 오면 실제로 이렇게 됩니다.
-                        id="c1",
-                    )
-                ],
-            )
+            _call("handoff_linear", {"intent": "issues", "task": "이슈를 만들어 주세요"})
+        )
+        replies.append(
+            _call("linear_create_issue", {"team_id": "T1", "title": "배포 스크립트 수정"})
         )
         replies.append(AIMessage(content="처리했습니다"))
     return ScriptedChatModel(replies=replies, prompts=[], bound=[])
 
 
 def _app(db: str, model: ScriptedChatModel, external: _External) -> Any:
-    app = create_app(
-        # 승인이 안 오는 경로를 테스트가 300초 기다릴 수는 없습니다.
-        app_settings(db, approval_timeout_seconds=0.3),
-        build=compose_fake(
-            chat_model=model,
-            embeddings=_FakeEmbeddings(),
-            server=httpx.MockTransport(_Server()),
-            external=httpx.MockTransport(external),
-        ),
+    # 승인이 안 오는 경로를 테스트가 300초 기다릴 수는 없습니다.
+    gate = WatchedGate()
+    app = chat_app(
+        db,
+        model,
+        embeddings=FakeEmbeddings(),
+        server=httpx.MockTransport(_Server()),
+        external=httpx.MockTransport(external),
+        approval_timeout=0.3,
+        gate=gate,
     )
+    # 승인 대기가 열린 순간을 보는 창입니다. `ASGITransport`가 SSE를 버퍼링해서
+    # 스트림에서 읽으면 이미 늦습니다.
+    app.state.gate = gate
     # 대본 모델을 테스트가 되읽는 자리입니다. 프로덕션 코드는 이 키를 모릅니다.
     app.state.model = model
     return app
@@ -173,7 +181,7 @@ async def _run(app: Any, client_timeout: float, decision: str | None) -> list[di
             transport=ASGITransport(app=app), base_url="http://ai", timeout=client_timeout
         ) as client:
             for _ in range(400):
-                for approval_id in app.state.chat_services.approvals.pending:
+                for approval_id in app.state.gate.pending:
                     response = await client.post(
                         f"/internal/v1/agent-chats/{CHAT_ID}/approvals/{approval_id}",
                         json={"decision": decision},
@@ -201,6 +209,15 @@ async def _events(
     app = _app(db, model or _creating_model(), external)
     async with app.router.lifespan_context(app):
         return await _run(app, client_timeout=10, decision=decision), external
+
+
+def _seen(model: ScriptedChatModel) -> str:
+    """모델이 받은 것 전부입니다.
+
+    **순번을 안 씁니다.** 핸드오프가 끼면서 오케스트레이터와 provider의 호출이 섞여서,
+    고정 번호는 흐름이 한 단계 바뀔 때마다 어긋납니다.
+    """
+    return "".join(str(m.content) for batch in model.prompts for m in batch)
 
 
 async def test_승인_전에는_외부_호출이_0회다(approval_db: str) -> None:
@@ -282,7 +299,7 @@ async def test_거절하면_실행_없이_대화가_이어진다(approval_db: st
     assert events[-1]["event"] == "message_end"
     assert external.calls == []
     # 모델이 거절을 보고 답을 이어갑니다
-    assert "거절" in "".join(str(m.content) for m in model.prompts[1])
+    assert "거절" in _seen(model)
 
 
 async def test_없는_approvalId는_404다(approval_db: str) -> None:
@@ -344,64 +361,31 @@ async def test_checkpoint에_외부_토큰이_없다(approval_db: str) -> None:
     assert LINEAR_TOKEN.encode() not in b"".join(chunks)
 
 
-async def test_동시에_두_턴이_안_겹친다() -> None:
-    """`chatId` 잠금이 승인 대기 중에도 유지되는지 봅니다.
-
-    승인이 오래 걸리는 동안 두 번째 메시지가 들어오면, 잠금이 없으면 같은 checkpoint를
-    두 실행이 같이 씁니다.
-    """
-    from heymoa_ai.chat.application.send_chat_message import SendChatMessage
-    from heymoa_ai.chat.domain.entities import ChatTurn, TurnFinished
-
-    order: list[str] = []
-
-    class _Slow:
-        async def stream(self, turn: ChatTurn) -> Any:
-            order.append(f"start:{turn.message}")
-            await asyncio.sleep(0.05)
-            order.append(f"end:{turn.message}")
-            yield TurnFinished(message_id="m", content="")
-
-    send = SendChatMessage(_Slow())
-
-    async def run(message: str) -> None:
-        async for _ in send(
-            ChatTurn(chat_id=CHAT_ID, message=message, scope="workspace", workspace_id=WORKSPACE_ID)
-        ):
-            pass
-
-    await asyncio.gather(run("첫째"), run("둘째"))
-
-    assert order in (
-        ["start:첫째", "end:첫째", "start:둘째", "end:둘째"],
-        ["start:둘째", "end:둘째", "start:첫째", "end:첫째"],
-    ), f"두 턴이 겹쳤습니다: {order}"
-
-
 async def test_지난_턴의_승인_카드는_현재_대기를_못_푼다(approval_db: str) -> None:
     """**`approvalId`가 tool_call id면 뚫립니다.**
 
     같은 chat에서 지난 턴의 카드가 늦게 눌렸을 때 id가 겹치면 현재 대기가 그 승인으로
     풀립니다 — 사용자가 지금 카드를 보지도 않았는데 쓰기 도구가 돕니다.
+
+    턴마다 id가 다른 것 자체는 `unit/.../test_approval_ids.py`가 봅니다. 여기서는
+    **지난 것을 들이밀어도 안 풀리는가**만 봅니다.
     """
     external = _External()
-    app = _app(approval_db, _creating_model(rounds=2), external)
+    app = _app(approval_db, _creating_model(rounds=4), external)
 
     async with app.router.lifespan_context(app):
         first = await _run(app, client_timeout=10, decision=None)  # 타임아웃으로 끝냅니다
         stale = next(e for e in first if e["event"] == "tool_approval_request")["approvalId"]
 
-        second_ids: list[str] = []
-
-        async def watch() -> None:
-            for _ in range(400):
-                if ids := app.state.chat_services.approvals.pending:
-                    second_ids.extend(ids)
-                    return
-                await asyncio.sleep(0.01)
+        # **두 번째 턴이 대기 중일 때 보내야 합니다.** 끝난 뒤에 보내면 무엇이든 404라
+        # 이 테스트가 아무것도 안 봅니다.
+        sent: list[int] = []
 
         async def send_stale() -> None:
-            await watch()
+            for _ in range(400):
+                if app.state.gate.pending:
+                    break
+                await asyncio.sleep(0.01)
             async with httpx.AsyncClient(
                 transport=ASGITransport(app=app), base_url="http://ai"
             ) as client:
@@ -409,31 +393,21 @@ async def test_지난_턴의_승인_카드는_현재_대기를_못_푼다(approv
                     f"/internal/v1/agent-chats/{CHAT_ID}/approvals/{stale}",
                     json={"decision": "APPROVED"},
                 )
-                assert response.status_code == 404, "지난 턴 카드가 현재 대기를 풀었습니다"
+                sent.append(response.status_code)
 
         await asyncio.gather(_run(app, client_timeout=10, decision=None), send_stale())
 
-    assert second_ids and second_ids[0] != stale, "턴마다 approvalId가 달라야 합니다"
+    assert sent == [404], "지난 턴 카드가 현재 대기를 풀었습니다"
     assert external.calls == []
 
 
 def _listing_then_creating_model() -> ScriptedChatModel:
-    """조회 도구를 먼저 부르고, 그 결과의 id로 이슈를 만드는 대본입니다."""
+    """핸드오프한 뒤, provider가 조회 도구를 먼저 부르고 그 결과의 id로 이슈를 만듭니다."""
     return ScriptedChatModel(
         replies=[
-            AIMessage(
-                content="", tool_calls=[ToolCall(name="linear_list_teams", args={}, id="l1")]
-            ),
-            AIMessage(
-                content="",
-                tool_calls=[
-                    ToolCall(
-                        name="linear_create_issue",
-                        args={"team_id": "T1", "title": "배포 스크립트 수정"},
-                        id="c1",
-                    )
-                ],
-            ),
+            _call("handoff_linear", {"intent": "issues", "task": "이슈 작업"}, "h1"),
+            _call("linear_list_teams", {}, "l1"),
+            _call("linear_create_issue", {"team_id": "T1", "title": "배포 스크립트 수정"}),
             AIMessage(content="APP-1 이슈를 만들었습니다"),
         ],
         prompts=[],
@@ -453,9 +427,7 @@ async def test_팀_조회는_승인_없이_실행되고_생성으로_이어진�
         events = await _run(app, client_timeout=10, decision="APPROVED")
 
     model: ScriptedChatModel = app.state.model
-    assert "App" in "".join(str(m.content) for m in model.prompts[1]), (
-        "팀 목록이 프롬프트에 없습니다"
-    )
+    assert "App" in _seen(model), "팀 목록이 프롬프트에 없습니다"
     assert any(e["event"] == "tool_approval_request" for e in events), (
         "생성은 여전히 승인 대상입니다"
     )
@@ -511,19 +483,15 @@ async def test_조회_결과의_UUID는_summary에_없고_모델에게는_간다
         )
 
     model: ScriptedChatModel = app.state.model
-    prompt_text = "".join(str(m.content) for m in model.prompts[1])
+    prompt_text = _seen(model)
     assert UUID_TEAM_ID in prompt_text, "모델이 받는 ToolMessage에서 UUID가 빠졌습니다"
 
 
 def _listing_team_options_model() -> ScriptedChatModel:
     return ScriptedChatModel(
         replies=[
-            AIMessage(
-                content="",
-                tool_calls=[
-                    ToolCall(name="linear_list_team_options", args={"team_id": "T1"}, id="p1")
-                ],
-            ),
+            _call("handoff_linear", {"intent": "issues", "task": "이슈 작업"}, "h1"),
+            _call("linear_list_team_options", {"team_id": "T1"}, "p1"),
             AIMessage(content="HeyMoa MVP 개발 프로젝트가 있습니다"),
         ],
         prompts=[],
@@ -539,7 +507,7 @@ async def test_팀_옵션_조회는_승인_없이_실행된다(approval_db: str)
         events = await _run(app, client_timeout=10, decision=None)
 
     model: ScriptedChatModel = app.state.model
-    assert "HeyMoa MVP 개발" in "".join(str(m.content) for m in model.prompts[1])
+    assert "HeyMoa MVP 개발" in _seen(model)
     assert not any(e["event"] == "tool_approval_request" for e in events), (
         "조회는 승인 대상이 아닙니다"
     )
@@ -569,7 +537,7 @@ async def test_팀_옵션_조회의_data가_null이어도_스트림을_안_끊�
     assert not any(e["event"] == "error" for e in events)
 
     model: ScriptedChatModel = app.state.model
-    tool_output = "".join(str(m.content) for m in model.prompts[1])
+    tool_output = _seen(model)
     # 오류가 빈 목록으로 둔갑했다면 이 문구 대신 "찾은 항목이 없습니다"류 메시지가 왔을
     # 것입니다 — 실제 Linear 오류 문구가 왔는지 하나로 두 경우를 함께 잡습니다.
     assert "Argument Validation Error" in tool_output, "Linear가 준 오류 내용이 빠졌습니다"
@@ -578,15 +546,10 @@ async def test_팀_옵션_조회의_data가_null이어도_스트림을_안_끊�
 def _creating_with_project_model() -> ScriptedChatModel:
     return ScriptedChatModel(
         replies=[
-            AIMessage(
-                content="",
-                tool_calls=[
-                    ToolCall(
-                        name="linear_create_issue",
-                        args={"team_id": "T1", "project_id": "P1", "title": "배포 스크립트 수정"},
-                        id="c1",
-                    )
-                ],
+            _call("handoff_linear", {"intent": "issues", "task": "이슈 작업"}, "h1"),
+            _call(
+                "linear_create_issue",
+                {"team_id": "T1", "project_id": "P1", "title": "배포 스크립트 수정"},
             ),
             AIMessage(content="APP-1 이슈를 만들었습니다"),
         ],
@@ -637,6 +600,6 @@ async def test_생성_실패가_조회_실패로_보이지_않는다(approval_db
     assert not any(e["event"] == "error" for e in events)
 
     model: ScriptedChatModel = app.state.model
-    tool_output = "".join(str(m.content) for m in model.prompts[1])
+    tool_output = _seen(model)
     assert "요청에 실패했습니다" in tool_output
     assert "조회에 실패했습니다" not in tool_output

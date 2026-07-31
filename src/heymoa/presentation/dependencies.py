@@ -1,0 +1,56 @@
+"""라우트가 의존을 받는 자리. `app.state`를 아는 곳은 여기뿐입니다.
+
+라우트는 `Request`에서 값을 꺼내지 않습니다. 시그니처가 무엇에 의존하는지 말해야 라우트
+하나만 보고 읽히고, 테스트가 갈아끼울 수 있습니다.
+"""
+
+from typing import Annotated
+
+from fastapi import Depends, Request
+
+from heymoa.application.policies.callback import TrustedOrigins
+from heymoa.application.services.approval import ApprovalService
+from heymoa.application.services.chat_message import ChatMessageService
+from heymoa.application.services.transcript_analysis import TranscriptAnalysisService
+from heymoa.presentation.services import Services
+
+__all__ = [
+    "STATE_KEY",
+    "AnalyzeDep",
+    "ApproveDep",
+    "ChatDep",
+    "TrustedOriginsDep",
+    "get_services",
+]
+
+STATE_KEY = "services"
+
+
+def get_services(request: Request) -> Services:
+    services: Services = getattr(request.app.state, STATE_KEY)
+    return services
+
+
+ServicesDep = Annotated[Services, Depends(get_services)]
+
+
+def get_analyze(services: ServicesDep) -> TranscriptAnalysisService:
+    return services.analyze
+
+
+def get_chat(services: ServicesDep) -> ChatMessageService:
+    return services.chat
+
+
+def get_approve(services: ServicesDep) -> ApprovalService:
+    return services.approve
+
+
+def get_callback_origins(services: ServicesDep) -> TrustedOrigins:
+    return services.callback_origins
+
+
+AnalyzeDep = Annotated[TranscriptAnalysisService, Depends(get_analyze)]
+ChatDep = Annotated[ChatMessageService, Depends(get_chat)]
+ApproveDep = Annotated[ApprovalService, Depends(get_approve)]
+TrustedOriginsDep = Annotated[TrustedOrigins, Depends(get_callback_origins)]

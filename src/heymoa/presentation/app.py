@@ -1,0 +1,39 @@
+"""FastAPI 앱을 만듭니다.
+
+내부 전용이라 CORS를 붙이지 않습니다. 브라우저는 heymoa-server를 거쳐서만 옵니다.
+
+무엇을 쓸지는 부르는 쪽이 넣어 줍니다. 그래서 이 파일은 어떤 구현도 모릅니다.
+"""
+
+from collections.abc import AsyncGenerator, Callable
+from contextlib import AbstractAsyncContextManager, asynccontextmanager
+
+from fastapi import FastAPI
+
+from heymoa.presentation.api import ROUTERS
+from heymoa.presentation.dependencies import STATE_KEY
+from heymoa.presentation.handlers import install
+from heymoa.presentation.services import Services
+
+__all__ = ["DESCRIPTION", "TITLE", "VERSION", "Open", "create_app"]
+
+type Open = Callable[[], AbstractAsyncContextManager[Services]]
+"""서비스를 열고 닫는 것입니다."""
+
+TITLE = "Heymoa AI Internal API"
+VERSION = "1.0.0"
+DESCRIPTION = "heymoa-server → heymoa-ai 내부 API. 브라우저·외부 트래픽은 도달하지 않는다."
+
+
+def create_app(open_services: Open) -> FastAPI:
+    @asynccontextmanager
+    async def lifespan(app: FastAPI) -> AsyncGenerator[None]:
+        async with open_services() as services:
+            setattr(app.state, STATE_KEY, services)
+            yield
+
+    app = FastAPI(title=TITLE, version=VERSION, description=DESCRIPTION, lifespan=lifespan)
+    install(app)
+    for router in ROUTERS:
+        app.include_router(router)
+    return app

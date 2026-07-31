@@ -1,0 +1,93 @@
+import asyncio
+from abc import ABC, abstractmethod
+from collections.abc import Mapping, Sequence
+from typing import Any, NamedTuple
+
+from langchain_core.messages import AnyMessage, BaseMessage
+from langchain_core.prompts import ChatPromptTemplate, MessagesPlaceholder
+from langchain_core.runnables import Runnable, RunnableConfig
+from langfuse import get_client
+
+from heymoa.infrastructure.llm.caching import prefill
+
+__all__ = [
+    "LangfusePrompts",
+    "PromptSource",
+    "ResolvedPrompt",
+    "StaticPrompts",
+    "call_linked",
+]
+
+FETCH_TIMEOUT_SECONDS = 2
+MAX_RETRIES = 1
+
+HISTORY = "messages"
+
+
+class ResolvedPrompt(NamedTuple):
+    text: str
+    langfuse_prompt: Any | None
+
+
+class PromptSource(ABC):
+    """프롬프트 원본. `Protocol`이 아니라 `ABC`입니다 (`spec.md` B절)."""
+
+    @abstractmethod
+    async def resolve(self, name: str) -> ResolvedPrompt:
+        """이름으로 찾습니다. 없으면 올립니다 — 조용히 빈 지시로 돌면 안 됩니다."""
+
+
+class StaticPrompts(PromptSource):
+    def __init__(self, prompts: Mapping[str, str]) -> None:
+        self._prompts = prompts
+
+    async def resolve(self, name: str) -> ResolvedPrompt:
+        return ResolvedPrompt(self._prompts[name], None)
+
+
+class LangfusePrompts(PromptSource):
+    def __init__(self, fallbacks: Mapping[str, str]) -> None:
+        self._fallbacks = fallbacks
+
+    async def resolve(self, name: str) -> ResolvedPrompt:
+        return await asyncio.to_thread(self._resolve, name)
+
+    def _resolve(self, name: str) -> ResolvedPrompt:
+        prompt = get_client().get_prompt(
+            name,
+            label="production",
+            type="text",
+            fallback=self._fallbacks[name],
+            max_retries=MAX_RETRIES,
+            fetch_timeout_seconds=FETCH_TIMEOUT_SECONDS,
+        )
+        return ResolvedPrompt(prompt.prompt, None if prompt.is_fallback else prompt)
+
+
+async def call_linked(
+    model: Runnable[Any, Any],
+    resolved: ResolvedPrompt,
+    instructions: Sequence[BaseMessage],
+    grounding: Sequence[BaseMessage],
+    history: Sequence[AnyMessage],
+    config: RunnableConfig | None = None,
+) -> Any:
+    """이 호출을 Langfuse의 프롬프트 버전에 붙여서 부릅니다.
+
+    지시와 근거를 갈라 받습니다. 프리필 순서가 캐시 적중을 정해서 부르는 쪽이 그것을
+    고르면 안 됩니다 — 이유는 `caching.py`에 있습니다.
+
+    `config`는 이 호출에만 붙는 것입니다. 섹션별 시도 횟수처럼 trace에서 갈라 봐야
+    하는 값이 여기로 옵니다.
+
+    링크는 template의 `on_chain_start`에서만 등록됩니다. 모델 config의 metadata로
+    넣으면 벗겨집니다. `from_template`이 아니라 `from_messages` + 메시지 인스턴스를
+    쓰는 이유는 둘입니다 — `from_template`이 과거 링크를 깨뜨린 이력이 있고
+    (langfuse#5374), 메시지 인스턴스는 전사에 섞인 `{}`를 변수로 오해하지 않습니다.
+    """
+    prefix = prefill(instructions, grounding)
+    if resolved.langfuse_prompt is None:
+        return await model.ainvoke([*prefix, *history], config=config)
+    template = ChatPromptTemplate.from_messages([*prefix, MessagesPlaceholder(HISTORY)])
+    template.metadata = {"langfuse_prompt": resolved.langfuse_prompt}
+    return await (template | model).ainvoke({HISTORY: list(history)}, config=config)

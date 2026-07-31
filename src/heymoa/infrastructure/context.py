@@ -1,0 +1,71 @@
+"""턴 하나짜리 조회 창구. HTTP도 LangGraph도 모릅니다.
+
+같은 자원을 한 번만 당기고 턴이 끝나면 통째로 버리는 것이 전부입니다. 실제로
+어디서 당기는지는 감싼 `ContextSource`가 압니다.
+"""
+
+import asyncio
+from collections.abc import AsyncGenerator
+from contextlib import asynccontextmanager
+from typing import Any
+
+from heymoa.application.dto.notes import NoteSnapshot, WorkspaceNotes
+from heymoa.application.interfaces.context import ContextSource, TurnContext
+
+__all__ = ["TurnScopedContext", "TurnScopedContexts"]
+
+
+class TurnScopedContexts(TurnContext):
+    """턴마다 새 창구를 내주고 나갈 때 닫습니다.
+
+    수명 관리를 여기 모아서 부르는 쪽(agent)이 `aclose`를 챌 필요가 없게 합니다.
+    """
+
+    def __init__(self, source: ContextSource) -> None:
+        self._source = source
+
+    @asynccontextmanager
+    async def session(self) -> AsyncGenerator[ContextSource]:
+        scoped = TurnScopedContext(self._source)
+        try:
+            yield scoped
+        finally:
+            await scoped.aclose()
+
+
+class TurnScopedContext(ContextSource):
+    """한 턴짜리입니다. 같은 자원은 한 번만 당기고, 턴이 끝나면 통째로 버립니다.
+
+    조립과 도구가 같은 것을 두세 번 당기지 않게 하고, 같은 경계를 보게 합니다.
+    """
+
+    def __init__(self, source: ContextSource) -> None:
+        self._source = source
+        self._notes: dict[str, asyncio.Task[NoteSnapshot]] = {}
+        self._workspaces: dict[str, asyncio.Task[WorkspaceNotes]] = {}
+
+    async def note(self, note_id: str) -> NoteSnapshot:
+        # shield는 기다리던 한쪽이 취소돼도 나머지의 조회를 살리려는 것입니다.
+        if note_id not in self._notes:
+            self._notes[note_id] = asyncio.ensure_future(self._source.note(note_id))
+        return await asyncio.shield(self._notes[note_id])
+
+    async def workspace_notes(self, workspace_id: str) -> WorkspaceNotes:
+        if workspace_id not in self._workspaces:
+            self._workspaces[workspace_id] = asyncio.ensure_future(
+                self._source.workspace_notes(workspace_id)
+            )
+        return await asyncio.shield(self._workspaces[workspace_id])
+
+    async def aclose(self) -> None:
+        """턴이 끝나면 부릅니다. 안 부르면 취소된 턴의 조회가 혼자 남아 계속 돕니다."""
+        # 취소하고 비우기만 하니 무엇을 조회하던 것인지는 안 봅니다.
+        pending: list[asyncio.Task[Any]] = [
+            *self._notes.values(),
+            *self._workspaces.values(),
+        ]
+        for task in pending:
+            task.cancel()
+        await asyncio.gather(*pending, return_exceptions=True)
+        self._notes.clear()
+        self._workspaces.clear()
