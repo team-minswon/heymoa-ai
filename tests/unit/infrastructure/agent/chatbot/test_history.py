@@ -138,3 +138,21 @@ def test_한_메시지의_호출_여럿을_다_채운다() -> None:
     ]
 
     assert {t.tool_call_id for t in _tools(fold(history))} == {"x1", "x2"}
+
+
+def test_같은_id가_뒤에_다시_와도_고친다() -> None:
+    """**답을 자리로 짝지어야 합니다.**
+
+    이력 전체에서 `tool_call_id`를 모으면, 같은 id가 뒤에서 다시 쓰였을 때 앞선 답을
+    이번 호출의 답으로 잘못 읽고 그냥 지나칩니다. 그러면 400이 그대로 납니다.
+    """
+    call = {"name": "notes_read", "args": {}, "id": "same"}
+    history: list[AnyMessage] = [
+        HumanMessage("첫 질문"),
+        AIMessage("", tool_calls=[call]),
+        ToolMessage("본문", tool_call_id="same", name="notes_read"),
+        HumanMessage("둘째 질문"),
+        AIMessage("", tool_calls=[call]),
+    ]
+
+    assert len(_tools(fold(history))) == 2

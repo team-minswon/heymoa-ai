@@ -8,6 +8,7 @@
 """
 
 from collections.abc import Iterator, Sequence
+from typing import Any
 
 from langchain_core.messages import AnyMessage, SystemMessage, ToolMessage
 
@@ -58,14 +59,36 @@ def fold(
 
 
 def _answered(messages: Sequence[AnyMessage]) -> list[AnyMessage]:
-    """답 없는 `tool_call`마다 답을 채웁니다. 이유는 `ABORTED`에 있습니다."""
-    responded = {message.tool_call_id for message in messages if isinstance(message, ToolMessage)}
-    return [item for message in messages for item in _with_answers(message, responded)]
+    """답 없는 `tool_call`마다 답을 채웁니다. 이유는 `ABORTED`에 있습니다.
+
+    **답을 자리로 짝짓습니다.** 이력 전체에서 `tool_call_id`를 모아 두면, 같은 id가
+    뒤에서 다시 쓰였을 때 앞선 답을 이번 호출의 답으로 잘못 읽습니다. 그러면 고쳐야 할
+    호출을 그냥 지나칩니다.
+    """
+    answered: list[AnyMessage] = []
+    index = 0
+    while index < len(messages):
+        message = messages[index]
+        answered.append(message)
+        index += 1
+        calls = getattr(message, "tool_calls", None) or []
+        if not calls:
+            continue
+        # 호출 바로 뒤에 붙은 답들만 이 호출의 것입니다.
+        block: list[ToolMessage] = []
+        while index < len(messages):
+            following = messages[index]
+            if not isinstance(following, ToolMessage):
+                break
+            block.append(following)
+            index += 1
+        answered.extend(block)
+        answered.extend(_missing(calls, {item.tool_call_id for item in block}))
+    return answered
 
 
-def _with_answers(message: AnyMessage, responded: set[str]) -> Iterator[AnyMessage]:
-    yield message
-    for call in getattr(message, "tool_calls", None) or []:
+def _missing(calls: Sequence[Any], responded: set[str]) -> Iterator[ToolMessage]:
+    for call in calls:
         call_id = str(call.get("id") or "")
         if call_id and call_id not in responded:
             yield ToolMessage(
