@@ -8,11 +8,11 @@ from typing import Any
 
 import pytest
 
-from heymoa_ai.analysis.adapters.graph import LangGraphAnalyzer
-from heymoa_ai.analysis.domain.entities import AnalysisResult, Transcript
+from heymoa.infrastructure.agent.analysis.analyzer import LangGraphAnalyzer
+from heymoa.domain.entities.analysis import AnalysisResult
+from heymoa.domain.entities.transcript import Transcript
 from heymoa_ai.platform.bootstrap.di import build_prompt_source
-from heymoa_ai.platform.config.settings import Settings
-from heymoa_ai.platform.llm.graph_runtime import GraphRuntime
+from heymoa.infrastructure.container import Settings
 from heymoa_ai.platform.llm.models import build_chat_model
 from heymoa_ai.platform.observability.tracing import build_tracing_callback_factory, flush_tracing
 from tests.evaluation.analysis.loading import CASES
@@ -81,7 +81,7 @@ from heymoa_ai.chat.domain.entities import (  # noqa: E402
     ToolFinished,
     ToolStarted,
 )
-from heymoa_ai.platform.db.embeddings import SearchHit  # noqa: E402
+from heymoa.domain.value_objects.search import SearchHit  # noqa: E402
 from tests.evaluation.chatbot.evidence import evidence  # noqa: E402
 from tests.evaluation.chatbot.loading import ChatCase  # noqa: E402
 

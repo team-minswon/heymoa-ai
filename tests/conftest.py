@@ -14,8 +14,7 @@ from pathlib import Path
 import pytest
 from sqlalchemy import create_engine, text
 
-from heymoa.infrastructure.config.settings import EnvSettings as NewEnvSettings
-from heymoa_ai.platform.config.settings import EnvSettings
+from heymoa.infrastructure.config.settings import EnvSettings
 
 MARKERS = {
     "unit": "unit",
@@ -61,7 +60,7 @@ def _ignore_developer_dotenv(
     진짜 환경변수는 그대로 둡니다. 그건 CI가 의도적으로 넣는 것입니다.
 
     **영역별 설정을 하나씩 끕니다.** 각각이 `BaseSettings`라 자기 `.env`를 따로 읽습니다 —
-    `Settings`만 끄면 `settings.llm`이 여전히 개발자 `.env`를 봅니다.
+    하나만 끄면 나머지가 여전히 개발자 `.env`를 봅니다.
 
     **`env_file`을 끄는 것으로는 부족합니다.** litellm이 `import` 시점에
     `load_dotenv()`를 불러서 `.env`를 `os.environ`에 통째로 넣습니다
@@ -79,9 +78,9 @@ def _ignore_developer_dotenv(
             monkeypatch.delenv(key, raising=False)
 
 
-def _env_settings_classes() -> Iterator[type[EnvSettings] | type[NewEnvSettings]]:
-    """옛 패키지와 새 패키지가 각자 `EnvSettings`를 갖습니다. 둘 다 걸어야 합니다."""
-    stack: list[type[EnvSettings] | type[NewEnvSettings]] = [EnvSettings, NewEnvSettings]
+def _env_settings_classes() -> Iterator[type[EnvSettings]]:
+    """영역별 설정 전부입니다. 각각이 자기 `.env`를 따로 읽습니다."""
+    stack: list[type[EnvSettings]] = [EnvSettings]
     while stack:
         cls = stack.pop()
         yield cls

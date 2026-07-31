@@ -5,10 +5,13 @@
 """
 
 import pytest
+from pgvector.sqlalchemy import Vector
 from sqlalchemy import Column, Integer, MetaData, Table, select, text
 
-from heymoa_ai.platform.config.settings import DatabaseSettings
-from heymoa_ai.platform.db.engine import Vector, create_engine, create_session_factory
+from heymoa.infrastructure.persistence.engine import (
+    create_engine as create_async_engine,
+)
+from heymoa.infrastructure.persistence.engine import create_session_factory
 
 
 @pytest.fixture
@@ -18,7 +21,7 @@ def anyio_backend() -> str:
 
 @pytest.mark.anyio
 async def test_비동기_세션이_pgvector_값을_왕복시킨다(migrated: str) -> None:
-    engine = create_engine(DatabaseSettings(url=migrated))
+    engine = create_async_engine(migrated)
     metadata = MetaData()
     embeddings = Table(
         "test_embeddings",
@@ -52,5 +55,5 @@ async def test_비동기_세션이_pgvector_값을_왕복시킨다(migrated: str
 @pytest.mark.anyio
 async def test_엔진_생성은_커넥션을_열지_않는다() -> None:
     """DB가 죽어 있어도 앱은 뜹니다. 기동이 DB 상태에 묶이면 배포 순서가 꼬입니다."""
-    engine = create_engine(DatabaseSettings(url="postgresql+psycopg://nobody@127.0.0.1:1/none"))
+    engine = create_async_engine("postgresql+psycopg://nobody@127.0.0.1:1/none")
     await engine.dispose()

@@ -6,152 +6,51 @@
 
 import asyncio
 import json
-from collections.abc import AsyncGenerator, AsyncIterator, Callable, Iterator, Sequence
-from contextlib import asynccontextmanager
+from collections.abc import AsyncIterator, Callable, Iterator, Sequence
 from typing import Any
 
 import httpx
 import pytest
+from fastapi import FastAPI
 from langchain_core.callbacks import AsyncCallbackManagerForLLMRun, CallbackManagerForLLMRun
 from langchain_core.language_models import BaseChatModel
 from langchain_core.messages import AIMessage, AIMessageChunk, BaseMessage
 from langchain_core.outputs import ChatGenerationChunk
-from langgraph.checkpoint.postgres.aio import AsyncPostgresSaver
-from pydantic import SecretStr
 from sqlalchemy import create_engine, text
 
-from heymoa_ai.analysis.adapters.embedding import OpenAIEmbedder, TranscriptEmbedder
-from heymoa_ai.analysis.adapters.graph import LangGraphAnalyzer
-from heymoa_ai.analysis.adapters.result_store import PgResultStore
-from heymoa_ai.analysis.api.deps import AnalysisServices
-from heymoa_ai.analysis.domain.ports import TranscriptAnalyzer
-from heymoa_ai.chat.adapters.approval import InProcessApprovalRegistry
-from heymoa_ai.chat.adapters.server.client import HttpContextClient
-from heymoa_ai.chat.adapters.tools.types import ChatDeps
-from heymoa_ai.chat.api.deps import ChatServices
-from heymoa_ai.platform.bootstrap.di import (
-    Compose,
-    build_analysis_queue,
-    build_checkpoint_pool,
-    build_http_client,
-    build_send_chat_message,
-    build_server_client,
-)
-from heymoa_ai.platform.bootstrap.services import Services
-from heymoa_ai.platform.config.settings import (
-    DatabaseSettings,
-    LlmSettings,
-    RuntimeSettings,
-    ServerSettings,
-    Settings,
-)
-from heymoa_ai.platform.db.embeddings import DIMENSIONS, PgEmbeddingStore
-from heymoa_ai.platform.db.engine import create_engine as create_async_engine
-from heymoa_ai.platform.db.engine import create_session_factory
-from heymoa_ai.platform.llm.graph_runtime import GraphRuntime
-from heymoa_ai.platform.llm.models import build_chat_model, build_embeddings
+from heymoa.infrastructure.persistence.transcript_search import DIMENSIONS
+from tests.doubles.assembly import test_app
 
 OUR_NOTE = "0NOTE00000001"
 OUR_TEXT = "결제 모듈 리팩터링을 다음 스프린트에 넣기로 했습니다"
 
 
-def app_settings(
+def chat_app(
     database_url: str,
+    model: BaseChatModel,
     *,
-    server_base_url: str = "http://server",
-    approval_timeout_seconds: float = 300.0,
-) -> Settings:
-    """통합 테스트가 쓰는 설정입니다.
-
-    설정이 영역별로 나뉘어서 매번 세 겹을 쓰면 무엇을 검증하는 테스트인지가 조립에 묻힙니다.
-    `server_base_url`은 요청의 `callbackUrl` origin과 같아야 202가 나옵니다.
-
-    LLM 키는 더미입니다 — lifespan이 클라이언트를 항상 만드는데 키가 비면 기동이 죽고,
-    테스트는 그 클라이언트를 부르지 않아 네트워크를 안 탑니다.
-    """
-    return Settings(
-        database=DatabaseSettings(url=database_url),
-        server=ServerSettings(
-            base_url=server_base_url,
-            internal_token=SecretStr("internal-token"),
-        ),
-        llm=LlmSettings(api_key=SecretStr("sk-test")),
-        runtime=RuntimeSettings(approval_timeout_seconds=approval_timeout_seconds),
-    )
-
-
-def compose_fake(
-    *,
-    analyzer: TranscriptAnalyzer | None = None,
-    chat_model: BaseChatModel | None = None,
-    embedder: TranscriptEmbedder | None = None,
-    embeddings: Any = None,
-    callback: httpx.AsyncBaseTransport | None = None,
     server: httpx.AsyncBaseTransport | None = None,
+    callback: httpx.AsyncBaseTransport | None = None,
     external: httpx.AsyncBaseTransport | None = None,
-) -> Compose:
-    """가짜를 끼운 조립 함수를 만듭니다. `create_app(settings, build=compose_fake(...))`.
+    embeddings: Any = None,
+    approval_timeout: float = 300.0,
+    analyzer: Any = None,
+) -> FastAPI:
+    """대역을 끼운 앱입니다. 배선은 `tests/doubles/assembly.py`가 갖습니다.
 
-    **프로덕션 `compose`에 갈아끼우기 인자를 두지 않으려고 여기 있습니다.** 대역은 테스트가
-    갖는 것이 맞습니다. 배선 자체는 `di`의 `build_*`를 그대로 써서 프로덕션과 안 갈라집니다.
-
-    비운 인자는 설정대로 실제 구현을 만듭니다. LLM은 키만 있으면 만들어지고 부르지 않으면
-    네트워크를 안 탑니다.
+    **프로덕션 `container`에 갈아끼우기 인자를 두지 않으려고** 조립을 대역 쪽에 뒀고,
+    둘이 갈라지지 않는지는 `tests/unit/rules/test_assembly_parity.py`가 봅니다.
     """
-
-    @asynccontextmanager
-    async def build(settings: Settings) -> AsyncGenerator[Services, None]:
-        engine = create_async_engine(settings.database)
-        session_factory = create_session_factory(engine)
-        client = build_http_client(settings.server, callback)
-        server_client = build_server_client(settings.server, server)
-
-        vectors = embeddings if embeddings is not None else build_embeddings(settings.llm)
-        store = PgEmbeddingStore(session_factory)
-        model = chat_model or build_chat_model(settings.llm)
-        graph = analyzer or LangGraphAnalyzer(
-            GraphRuntime(model), embedder or OpenAIEmbedder(vectors, store)
-        )
-        queue = build_analysis_queue(
-            settings.server,
-            settings.runtime.analysis_workers,
-            graph,
-            client,
-            PgResultStore(session_factory),
-        )
-        await queue.start()
-
-        pool = build_checkpoint_pool(settings.database)
-        await pool.open(wait=False)
-        saver = AsyncPostgresSaver(pool)
-        approvals = InProcessApprovalRegistry(settings.runtime.approval_timeout_seconds)
-        send_chat_message = build_send_chat_message(
-            settings.server,
-            GraphRuntime(model),
-            server_client,
-            saver,
-            ChatDeps(
-                context_client=HttpContextClient(server_client, token=settings.server.token),
-                embeddings=vectors,
-                store=store,
-                external_transport=external,
-            ),
-            approvals,
-        )
-        await saver.setup()
-        try:
-            yield Services(
-                analysis=AnalysisServices(server=settings.server, queue=queue),
-                chat=ChatServices(approvals=approvals, send_chat_message=send_chat_message),
-            )
-        finally:
-            await queue.stop()
-            await pool.close()
-            await server_client.aclose()
-            await client.aclose()
-            await engine.dispose()
-
-    return build
+    return test_app(
+        database_url,
+        model=model,
+        embeddings=embeddings if embeddings is not None else _FakeEmbeddings(),
+        server=server,
+        callback=callback,
+        external=external,
+        approval_timeout=approval_timeout,
+        analyzer=analyzer,
+    )
 
 
 class ScriptedChatModel(BaseChatModel):

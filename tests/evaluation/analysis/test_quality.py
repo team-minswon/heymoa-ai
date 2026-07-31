@@ -8,7 +8,8 @@ from collections.abc import Awaitable, Callable
 
 import pytest
 
-from heymoa_ai.analysis.domain.entities import AnalysisResult, Transcript
+from heymoa.domain.entities.analysis import AnalysisResult
+from heymoa.domain.entities.transcript import Transcript
 from tests.evaluation.analysis.loading import CASES, IDS, Case
 from tests.evaluation.analysis.rules import RULES, Fields
 

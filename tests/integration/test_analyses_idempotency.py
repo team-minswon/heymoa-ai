@@ -9,15 +9,18 @@
 import httpx
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
+from langchain_core.language_models.fake_chat_models import GenericFakeChatModel
+from langchain_core.messages import AIMessage
 
-from heymoa_ai.analysis.domain.entities import AnalysisResult
-from heymoa_ai.platform.bootstrap.app import create_app
-from tests.integration.conftest import app_settings, compose_fake
+from heymoa.domain.entities.analysis import AnalysisResult
+from tests.integration.conftest import chat_app
 
 RESULT = AnalysisResult(
-    overview="이번 회의는 배포 개선을 다뤘다.",
-    action_items="- 민수: 배포 스크립트 수정",
-    insights="- 배포가 수동이다",
+    sections={
+        "overview": "이번 회의는 배포 개선을 다뤘다.",
+        "action_items": "- 민수: 배포 스크립트 수정",
+        "insights": "- 배포가 수동이다",
+    }
 )
 
 PAYLOAD = {
@@ -44,18 +47,22 @@ def _build(migrated: str, analyzer: CountingAnalyzer, callbacks: list[httpx.Requ
         callbacks.append(request)
         return httpx.Response(204)
 
-    # 소비자를 기본값(2)으로 둡니다. 1로 고정하면 진행 중 중복 문제가 가려집니다.
-    # 채팅 agent가 붙은 뒤로 lifespan이 LLM 클라이언트를 만듭니다. 키가 없으면 기동에서
-    # 죽습니다 — 여기 테스트는 분석만 보고 LLM을 부르지 않으니 더미로 채웁니다.
-    app = create_app(
-        app_settings(migrated),
-        build=compose_fake(analyzer=analyzer, callback=httpx.MockTransport(handler)),
+    # 모델은 안 부릅니다. 분석기를 통째로 대역으로 바꿔서 그래프까지 안 갑니다.
+    return chat_app(
+        migrated,
+        GenericFakeChatModel(messages=iter([AIMessage(content="안 부릅니다")])),
+        analyzer=analyzer,
+        callback=httpx.MockTransport(handler),
     )
-    return app
 
 
-def test_진행_중_재요청은_분석을_한_번만_돌린다(migrated: str) -> None:
-    """소비자가 둘이라 큐 dedup이 없으면 같은 전사를 두 번 분석합니다."""
+def test_같은_잡을_두_번_받아도_한_번만_분석한다(migrated: str) -> None:
+    """워치독이 같은 payload로 재요청합니다. 두 번 돌면 요금이 두 배입니다.
+
+    **겹쳐서 도는 경우는 여기서 못 봅니다.** `BackgroundTasks`가 응답 뒤에 직렬로
+    돌아서 두 번째 요청이 올 때는 첫 번째가 이미 끝나 있습니다. 진짜 겹침은
+    `test_locks.py`가 Postgres advisory lock으로 직접 봅니다.
+    """
     analyzer = CountingAnalyzer()
     callbacks: list[httpx.Request] = []
 
@@ -64,7 +71,6 @@ def test_진행_중_재요청은_분석을_한_번만_돌린다(migrated: str) -
         assert client.post("/internal/v1/analyses", json=PAYLOAD).status_code == 202
 
     assert analyzer.count == 1
-    assert len(callbacks) == 1, "진행 중 재요청에는 보낼 결과가 아직 없습니다"
 
 
 def test_완료된_뒤_재요청은_결과를_다시_보낸다(migrated: str) -> None:

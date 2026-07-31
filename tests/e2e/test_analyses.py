@@ -10,10 +10,11 @@ import pytest
 from fastapi.testclient import TestClient
 from pydantic import SecretStr
 
-from heymoa_ai.analysis.adapters.result_store import PgResultStore
+from heymoa.infrastructure.persistence.analysis_archive import PgAnalysisArchive as PgResultStore
 from heymoa_ai.analysis.api.deps import AnalysisServices
-from heymoa_ai.analysis.domain.entities import AnalysisResult, Transcript, TranscriptSegment
-from heymoa_ai.analysis.domain.ports import TranscriptAnalyzer
+from heymoa.domain.entities.analysis import AnalysisResult
+from heymoa.domain.entities.transcript import Transcript, TranscriptSegment
+from heymoa.application.interfaces.analyzer import TranscriptAnalyzer
 from heymoa_ai.chat.adapters.approval import InProcessApprovalRegistry
 from heymoa_ai.chat.api.deps import ChatServices
 from heymoa_ai.platform.bootstrap.app import create_app
@@ -31,13 +32,14 @@ from heymoa_ai.platform.config.settings import (
     ServerSettings,
     Settings,
 )
-from heymoa_ai.platform.db.engine import create_engine, create_session_factory
-from heymoa_ai.platform.llm.graph_runtime import GraphRuntime
+from heymoa.infrastructure.persistence.engine import create_engine, create_session_factory
 
 RESULT = AnalysisResult(
-    overview="이번 회의는 배포 개선을 다뤘다.",
-    action_items="- 민수: 배포 스크립트 수정",
-    insights="- 배포가 수동이다",
+    sections={
+        "overview": "이번 회의는 배포 개선을 다뤘다.",
+        "action_items": "- 민수: 배포 스크립트 수정",
+        "insights": "- 배포가 수동이다",
+    }
 )
 
 PAYLOAD = {
@@ -137,7 +139,7 @@ def client(callbacks: list[httpx.Request], analyzer: StubAnalyzer, migrated: str
 
     app = create_app(
         Settings(
-            database=DatabaseSettings(url=migrated),
+            database=migrated,
             llm=LlmSettings(api_key=SecretStr("sk-test")),
             # callbackUrl origin과 같아야 토큰이 실립니다
             server=ServerSettings(

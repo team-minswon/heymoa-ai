@@ -10,7 +10,7 @@
 import re
 
 from heymoa_ai.platform.bootstrap.app import create_app
-from heymoa_ai.platform.config.settings import Settings
+from heymoa.infrastructure.container import Settings
 from tests.paths import DOCS
 from tests.paths import SRC as SRC_ROOT
 

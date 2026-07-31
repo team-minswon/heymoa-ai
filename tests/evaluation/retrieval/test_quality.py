@@ -16,12 +16,12 @@ from typing import Any
 
 import pytest
 
-from heymoa_ai.analysis.adapters.embedding import OpenAIEmbedder
-from heymoa_ai.analysis.domain.entities import TranscriptSegment
-from heymoa_ai.platform.config.settings import DatabaseSettings, Settings
-from heymoa_ai.platform.db.embeddings import PgEmbeddingStore, SearchHit
-from heymoa_ai.platform.db.engine import create_engine, create_session_factory
-from heymoa_ai.platform.llm.models import build_embeddings
+from heymoa.domain.entities.transcript import TranscriptSegment
+from heymoa.infrastructure.container import Settings
+from heymoa.domain.value_objects.search import SearchHit
+from heymoa.infrastructure.persistence.transcript_search import PgVectorTranscriptSearch as PgEmbeddingStore
+from heymoa.infrastructure.persistence.engine import create_engine, create_session_factory
+from heymoa.infrastructure.llm.embeddings import build_embeddings
 
 CASES: dict[str, Any] = json.loads(
     (Path(__file__).parent / "cases" / "mixed-workspace.json").read_text(encoding="utf-8")
@@ -112,7 +112,7 @@ def retrieval(request: pytest.FixtureRequest) -> _Ranked:
     if not Settings().llm.api_key.get_secret_value():
         pytest.skip("OPENAI_API_KEY가 없다")
     schema: str = request.getfixturevalue("schema")
-    return asyncio.run(_embed_and_search(Settings(database=DatabaseSettings(url=schema))))
+    return asyncio.run(_embed_and_search(Settings(database=schema)))
 
 
 def test_기준선에서_맞던_질문은_계속_top_1이다(retrieval: _Ranked) -> None:
