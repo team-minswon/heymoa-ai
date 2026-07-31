@@ -43,6 +43,37 @@ def identifier_from_branch(branch: str) -> str | None:
     return f"APP-{m.group(1)}" if m else None
 
 
+_TYPE_RE = re.compile(r"^([a-z]+)/")
+_FALLBACK_TYPE = "chore"
+
+
+def squash_subject(title: str, branch: str, number: int) -> str:
+    """`<type>: [APP-번호] 제목 (#PR번호)`.
+
+    type은 브랜치 앞머리에서 옵니다. `dev`에 남는 커밋은 이것 하나뿐이라, GitHub이
+    PR 제목을 그대로 채워주는 대로 두면 `git log`에서 무엇이 기능이고 무엇이 문서인지
+    안 보입니다.
+    """
+    m = _TYPE_RE.match(branch)
+    return f"{m.group(1) if m else _FALLBACK_TYPE}: {title} (#{number})"
+
+
+_NOT_PROSE = ("#", "Closes ", "Fixes ", "Resolves ", "|", "```")
+
+
+def squash_body(url: str, body: str) -> str:
+    """PR 본문에서 사람이 읽는 첫 문단입니다.
+
+    GitHub 기본값은 커밋 메시지를 전부 이어 붙인 것이라, 커밋이 서른을 넘으면
+    `git log`에서 읽을 수가 없습니다.
+
+    `Closes APP-N`은 규약상 항상 맨 앞이라 그냥 첫 문단을 집으면 그것만 남습니다.
+    """
+    paragraphs = (p.strip() for p in body.split("\n\n"))
+    lead = next((p for p in paragraphs if p and not p.startswith(_NOT_PROSE)), "")
+    return f"{lead}\n\n{url}".strip()
+
+
 _DONE_SECTION_RES = tuple(
     re.compile(rf"^\*\*{s}\*\*\s*$", re.MULTILINE)
     for s in ("된 것", "안 된 것", "설계와 달라진 것")
@@ -244,7 +275,18 @@ def land(client: LinearPort, repo_root: Path, prs: list[int], unattended: bool =
                     log.info("PR #%s 건너뜀", number)
                     failed += 1
                     continue
-            _gh("pr", "merge", str(number), "--squash", "--delete-branch", cwd=repo_root)
+            _gh(
+                "pr",
+                "merge",
+                str(number),
+                "--squash",
+                "--delete-branch",
+                "--subject",
+                squash_subject(data["title"], data["headRefName"], number),
+                "--body",
+                squash_body(data["url"], data["body"]),
+                cwd=repo_root,
+            )
             aftercare_failed = False
             try:
                 client.set_state(identifier, "Done")
