@@ -49,12 +49,35 @@ async def execute(
     )
     errors = body.get("errors")
     if errors:
-        detail = "; ".join(
-            str(error.get("message", error)) for error in errors if isinstance(error, dict)
-        )
-        raise LinearError(f"Linear 요청에 실패했습니다: {detail or '알 수 없는 오류'}"[:200])
+        detail = "; ".join(_reason(error) for error in errors if isinstance(error, dict))
+        raise LinearError(f"Linear 요청에 실패했습니다: {detail or '알 수 없는 오류'}"[:400])
     data = body.get("data")
     return {} if data is None else as_dict(data)
+
+
+def _reason(error: dict[str, Any]) -> str:
+    """`message`만으로는 무엇을 고쳐야 할지 알 수 없습니다.
+
+    Linear는 입력이 틀리면 `message`에 "Argument Validation Error"만 담고 **어느 필드가
+    왜 틀렸는지는 `extensions`에 둡니다.** 그것을 버리면 모델도 사용자도 우리도 원인을
+    못 봅니다. 운영에서 이슈 생성이 계속 실패하는데 로그에 그 한 줄뿐이었습니다.
+    """
+    message = str(error.get("message", "")) or "알 수 없는 오류"
+    extensions = error.get("extensions")
+    if not isinstance(extensions, dict):
+        return message
+    said = extensions.get("userPresentableMessage")
+    meta = extensions.get("meta")
+    parts = [str(said)] if said else []
+    parts += [f"{key}: {value}" for key, value in _fields(meta)]
+    return f"{message} ({', '.join(parts)})" if parts else message
+
+
+def _fields(meta: object) -> list[tuple[str, str]]:
+    """`meta`가 필드별 사유를 담을 때 그것을 폅니다. 모양은 Linear가 정합니다."""
+    if not isinstance(meta, dict):
+        return []
+    return [(str(key), str(value)) for key, value in meta.items()]
 
 
 def child(container: dict[str, Any] | None, key: str) -> dict[str, Any] | None:

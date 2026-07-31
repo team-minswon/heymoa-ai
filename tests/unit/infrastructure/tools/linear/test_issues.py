@@ -527,3 +527,37 @@ async def test_생성_응답의_issueCreate가_깨져도_실패로_돌아온다(
     )
 
     assert result.failed
+
+
+async def test_거절_사유가_문구에_실린다() -> None:
+    """**`message`만으로는 무엇을 고쳐야 할지 모릅니다.**
+
+    Linear는 입력이 틀리면 `message`에 "Argument Validation Error"만 담고 어느 필드가
+    왜 틀렸는지는 `extensions`에 둡니다. 운영에서 이슈 생성이 계속 실패하는데 로그에
+    그 한 줄뿐이라 원인을 못 짚었습니다.
+    """
+    body = {
+        "errors": [
+            {
+                "message": "Argument Validation Error",
+                "extensions": {
+                    "userPresentableMessage": "description가 너무 깁니다",
+                    "meta": {"description": "too long"},
+                },
+            }
+        ],
+        "data": None,
+    }
+
+    result = await _run(build_search_issues, _replies(body, []), term="APP-249")
+
+    assert "description가 너무 깁니다" in result.text, f"사유가 사라졌습니다: {result.text}"
+
+
+async def test_extensions가_없어도_문구는_그대로다() -> None:
+    """확장이 없는 오류가 더 흔합니다. 거기서 모양이 깨지면 안 됩니다."""
+    body = {"errors": [{"message": "Entity not found"}], "data": None}
+
+    result = await _run(build_search_issues, _replies(body, []), term="APP-999")
+
+    assert result.failed
