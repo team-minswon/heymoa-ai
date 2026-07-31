@@ -70,7 +70,11 @@ def _env_names() -> set[str]:
 
 
 def _areas() -> list[type[EnvSettings]]:
-    return [cls for cls in EnvSettings.__subclasses__() if f"{cls.__module__}.{cls.__qualname__}" in AREAS]
+    return [
+        cls
+        for cls in EnvSettings.__subclasses__()
+        if f"{cls.__module__}.{cls.__qualname__}" in AREAS
+    ]
 
 
 def test_영역이_다섯_다_잡힌다() -> None:
@@ -149,9 +153,9 @@ def test_모델_이름은_설정이_아니다() -> None:
 
     환경변수로 두면 역할마다 다른 모델을 쓸 수가 없습니다.
     """
-    assert not {"LLM_MODEL", "LLM_PROVIDER", "LLM_REASONING_EFFORT"} & set(
+    assert not {"LLM_MODEL", "LLM_PROVIDER", "LLM_REASONING_EFFORT"} & {
         field.alias or name for name, field in LlmSettings.model_fields.items()
-    )
+    }
 
 
 @pytest.mark.parametrize("given", ["debug", " Debug ", "DEBUG"])
@@ -163,15 +167,15 @@ def test_로그_레벨의_공백과_대소문자를_털어낸다(given: str) -> 
     assert ObservabilitySettings(LOG_LEVEL=given).log_level == "DEBUG"
 
 
+LEAK = "s3cr3t-do-not-log"  # noqa: S105 — 시크릿이 아니라 로그에 나오면 안 되는 표식입니다
+
+
 def test_내부_토큰은_찍어도_안_샌다() -> None:
     """`SecretStr`이 아니면 설정을 로그에 한 번 찍는 것으로 끝납니다."""
-    settings = ServerSettings(INTERNAL_API_TOKEN="super-secret")
+    settings = ServerSettings(INTERNAL_API_TOKEN=LEAK)
 
-    assert "super-secret" not in repr(settings)
+    assert LEAK not in repr(settings)
 
 
 def test_내부_토큰은_꺼내면_원문이다() -> None:
-    assert (
-        ServerSettings(INTERNAL_API_TOKEN="super-secret").internal_token.get_secret_value()
-        == "super-secret"
-    )
+    assert ServerSettings(INTERNAL_API_TOKEN=LEAK).internal_token.get_secret_value() == LEAK

@@ -52,7 +52,11 @@ def test_사유_값은_로그_집계_키다() -> None:
 def test_전사는_만들어질_때_시작_시각_순으로_선다() -> None:
     """**어떻게 만들어도 그렇습니다.** 정렬이 호출부에 있으면 새 경로가 그것을 빠뜨립니다."""
     transcript = Transcript(
-        segments=(_segment(start_ms=300, end_ms=400), _segment(), _segment(start_ms=100, end_ms=200))
+        segments=(
+            _segment(start_ms=300, end_ms=400),
+            _segment(),
+            _segment(start_ms=100, end_ms=200),
+        )
     )
 
     assert [s.start_ms for s in transcript.segments] == [0, 100, 300]

@@ -12,7 +12,9 @@ from heymoa.infrastructure.llm.models import REQUEST_TIMEOUT_SECONDS, build
 SPEC = NodeSpec(model="gpt-5", effort=Effort.LOW, prompt="chat/meeting")
 
 
-def _model(spec: NodeSpec = SPEC, key: str | None = "sk-test", base: str | None = None):  # noqa: ANN202
+def _model(
+    spec: NodeSpec = SPEC, key: str | None = "sk-test", base: str | None = None
+) -> ChatLiteLLM:
     return build(spec, key, base)
 
 

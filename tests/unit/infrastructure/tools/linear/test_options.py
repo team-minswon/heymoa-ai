@@ -6,26 +6,23 @@
 
 from typing import Any
 
-from heymoa.infrastructure.tools import default_catalog, linear
-from tests.unit.infrastructure.tools.linear.bodies import TEAM_OPTIONS_BODY
+from heymoa.infrastructure.tools import default_catalog
+from heymoa.infrastructure.tools.linear.options import build_list_team_options
+from tests.factories.chat import token_for
 from tests.unit.infrastructure.tools.harness import replies as _replies
 from tests.unit.infrastructure.tools.harness import run as _run
-from tests.factories.chat import token_for
+from tests.unit.infrastructure.tools.linear.bodies import TEAM_OPTIONS_BODY
 
 TOKEN = token_for("linear")
 
 # ── 팀 옵션: 네 묶음을 한 번에 ────────────────────────────────────────
 
 
-
-
 async def test_팀_옵션이_네_묶음을_한_번에_돌려준다() -> None:
     """**호출은 한 번입니다.** 사람·라벨·상태를 도구 셋으로 쪼개면 모델 왕복이 세 번이 됩니다."""
     sent: list[dict[str, Any]] = []
 
-    result = await _run(
-        linear.build_list_team_options, _replies(TEAM_OPTIONS_BODY, sent), team_id="T1"
-    )
+    result = await _run(build_list_team_options, _replies(TEAM_OPTIONS_BODY, sent), team_id="T1")
 
     assert len(sent) == 1
     assert sent[0]["variables"] == {"teamId": "T1"}
@@ -51,7 +48,7 @@ async def test_긴_앞_섹션이_상태와_라벨을_밀어내지_않는다() ->
         }
     }
 
-    result = await _run(linear.build_list_team_options, _replies(body, []), team_id="T1")
+    result = await _run(build_list_team_options, _replies(body, []), team_id="T1")
     delivered = default_catalog().clamp("linear_list_team_options", result.text)
 
     for section in ("[프로젝트]", "[담당자]", "[상태]", "[라벨]"):
@@ -72,7 +69,7 @@ async def test_잘린_섹션이_잘렸다고_말한다() -> None:
         }
     }
 
-    result = await _run(linear.build_list_team_options, _replies(body, []), team_id="T1")
+    result = await _run(build_list_team_options, _replies(body, []), team_id="T1")
 
     assert "생략했습니다" in result.text
 
@@ -88,7 +85,7 @@ async def test_프로젝트_nodes가_깨져도_실패로_돌아온다() -> None:
         }
     }
 
-    result = await _run(linear.build_list_team_options, _replies(body, []), team_id="T1")
+    result = await _run(build_list_team_options, _replies(body, []), team_id="T1")
 
     assert result.failed
 
@@ -98,9 +95,7 @@ async def test_전역_라벨이_팀_라벨과_함께_나온다() -> None:
     이 셋을 못 봅니다. 그래서 라벨만 루트 `issueLabels`에서 가져옵니다."""
     sent: list[dict[str, Any]] = []
 
-    result = await _run(
-        linear.build_list_team_options, _replies(TEAM_OPTIONS_BODY, sent), team_id="T1"
-    )
+    result = await _run(build_list_team_options, _replies(TEAM_OPTIONS_BODY, sent), team_id="T1")
 
     assert "issueLabels" in sent[0]["query"]
     assert "Bug" in result.text

@@ -14,7 +14,6 @@ from typing import Any
 import pytest
 from fastapi import FastAPI
 from pydantic import BaseModel
-from tests.contracts import read_contract
 
 from heymoa.infrastructure.server.schemas.callback import (
     AnalysisErrorBody,
@@ -22,6 +21,7 @@ from heymoa.infrastructure.server.schemas.callback import (
     SucceededCallback,
 )
 from heymoa.main import build
+from tests.contracts import read_contract
 
 CONTRACT = "develop/MVP1/contracts/openapi3-ai.yml"
 

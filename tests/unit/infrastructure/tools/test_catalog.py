@@ -3,10 +3,10 @@
 갈라지면 모델이 이름을 지어내 승인 게이트를 우회하는 길이 생깁니다.
 """
 
+from collections.abc import Mapping
 from typing import Any
 
-import pytest
-from langchain_core.tools import BaseTool, tool
+from langchain_core.tools import tool
 
 from heymoa.infrastructure.tools.catalog import TRUNCATED, ToolCatalog, ToolDeps
 from heymoa.infrastructure.tools.spec import ToolSpec
@@ -93,9 +93,14 @@ def test_모르는_이름은_쓰기가_아니다() -> None:
     assert not CATALOG.is_write("지어낸_도구")
 
 
+def _boom(args: Mapping[str, Any]) -> str:
+    """카드를 만들다 터지는 provider입니다."""
+    raise RuntimeError("요약이 죽었습니다")
+
+
 def test_잘못된_인자로도_카드를_만들다_안_터진다() -> None:
     """**카드를 못 만드는 것이 승인을 못 받는 것보다 가볍습니다.**"""
-    broken = _spec("linear.x", "b", "write", summarize=lambda args: 1 / 0)  # type: ignore[arg-type,misc]
+    broken = _spec("linear.x", "b", "write", summarize=_boom)
 
     assert ToolCatalog((broken,)).summarize("linear_x", {"a": 1}) is None
 

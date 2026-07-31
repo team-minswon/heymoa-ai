@@ -14,12 +14,12 @@ from typing import Any
 
 from heymoa_ai.platform.config.settings import Settings
 
-DATA = Path(__file__).resolve().parent.parent / "tests" / "evaluation" / "data"
+CASES = Path(__file__).resolve().parent.parent / "tests" / "evaluation" / "analysis" / "cases"
 DATASET_NAME = "analysis-golden"
 
 
 def _items() -> Iterator[tuple[str, dict[str, Any]]]:
-    for path in sorted(DATA.glob("*.json")):
+    for path in sorted(CASES.glob("*.json")):
         yield path.stem, json.loads(path.read_text(encoding="utf-8"))
 
 

@@ -15,8 +15,7 @@ from heymoa_ai.platform.config.settings import Settings
 from heymoa_ai.platform.llm.graph_runtime import GraphRuntime
 from heymoa_ai.platform.llm.models import build_chat_model
 from heymoa_ai.platform.observability.tracing import build_tracing_callback_factory, flush_tracing
-
-from .cases import CASES
+from tests.evaluation.analysis.loading import CASES
 
 Analyze = Callable[[Transcript], Awaitable[AnalysisResult]]
 
@@ -83,9 +82,8 @@ from heymoa_ai.chat.domain.entities import (  # noqa: E402
     ToolStarted,
 )
 from heymoa_ai.platform.db.embeddings import SearchHit  # noqa: E402
-
-from .chat_cases import ChatCase  # noqa: E402
-from .evidence import evidence  # noqa: E402
+from tests.evaluation.chatbot.evidence import evidence  # noqa: E402
+from tests.evaluation.chatbot.loading import ChatCase  # noqa: E402
 
 Capture = Callable[[str], None]
 """모델에게 흘러간 근거 한 조각을 기록합니다. 중복 제거·순서 유지는 호출부가 맡습니다."""

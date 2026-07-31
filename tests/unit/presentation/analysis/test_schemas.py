@@ -33,7 +33,9 @@ def _payload(segments: list[dict[str, object]], base: str = "http://server") -> 
     }
 
 
-def _request(segments: list[dict[str, object]], base: str = "http://server") -> CreateAnalysisRequest:
+def _request(
+    segments: list[dict[str, object]], base: str = "http://server"
+) -> CreateAnalysisRequest:
     return CreateAnalysisRequest.model_validate(_payload(segments, base))
 
 

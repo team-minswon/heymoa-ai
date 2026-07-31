@@ -52,7 +52,11 @@ def test_LangGraph가_요구하는_kwargs를_그대로_유지한다() -> None:
     """`from_conn_string`이 쓰는 값들입니다. 빠지면 checkpointer가 깨집니다."""
     kwargs = _kwargs()
 
-    assert (kwargs["autocommit"], kwargs["prepare_threshold"], kwargs["row_factory"] is not None) == (
+    assert (
+        kwargs["autocommit"],
+        kwargs["prepare_threshold"],
+        kwargs["row_factory"] is not None,
+    ) == (
         True,
         0,
         True,

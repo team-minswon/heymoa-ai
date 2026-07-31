@@ -20,7 +20,6 @@ from tests.doubles.ports import Prompts
 from tests.factories.policies import SECTION_KEYS, analysis_policy
 from tests.factories.transcripts import transcript
 
-
 TRANSCRIPT = transcript()
 
 
@@ -124,7 +123,9 @@ async def test_섹션_이름이_trace_태그로_나간다() -> None:
 
     await analyzer.analyze(TRANSCRIPT, run_key="r-1")
 
-    assert {config["tags"][0] for config in registry.seen} == {f"section:{key}" for key in SECTION_KEYS}
+    assert {config["tags"][0] for config in registry.seen} == {
+        f"section:{key}" for key in SECTION_KEYS
+    }
 
 
 async def test_첫_시도는_attempt가_1이다() -> None:

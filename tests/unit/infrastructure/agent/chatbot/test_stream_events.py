@@ -31,7 +31,9 @@ def _events(skips: tuple[str, ...] = ()) -> GraphEvents:
     return GraphEvents(default_catalog(), ROLES, lambda name: name in skips)
 
 
-def _tool_message(content: str, name: str = "linear_list_teams", artifact: object = None) -> ToolMessage:
+def _tool_message(
+    content: str, name: str = "linear_list_teams", artifact: object = None
+) -> ToolMessage:
     return ToolMessage(content=content, tool_call_id="c1", name=name, artifact=artifact)
 
 
@@ -86,7 +88,9 @@ def test_요약이_길면_자른다() -> None:
 
 
 def test_도구가_실패하면_상태가_error다() -> None:
-    message = ToolMessage(content="401", tool_call_id="c1", name="linear_list_teams", status="error")
+    message = ToolMessage(
+        content="401", tool_call_id="c1", name="linear_list_teams", status="error"
+    )
 
     assert _finished(message).status is ToolStatus.ERROR
 
@@ -149,7 +153,9 @@ def test_계획_문장은_호출이_확정될_때_흘린다() -> None:
     from langchain_core.messages import AIMessageChunk
 
     events = _events()
-    list(events.messages(ROOT, (AIMessageChunk(content="찾아볼게요"), {"langgraph_node": NARRATES})))
+    list(
+        events.messages(ROOT, (AIMessageChunk(content="찾아볼게요"), {"langgraph_node": NARRATES}))
+    )
     message = AIMessage(
         content="", tool_calls=[{"name": "linear_list_teams", "id": "c1", "args": {}}]
     )
@@ -167,7 +173,7 @@ def test_모르는_노드의_출력은_무시한다() -> None:
 
 
 def test_빈_결과는_실패가_아니다() -> None:
-    """"그 제목으로 찾은 이슈가 없습니다"는 정상 응답입니다. 실패로 세면 provider가 일찍 끊깁니다."""
+    """ "그 제목으로 찾은 이슈가 없습니다"는 정상 응답입니다. 실패로 세면 provider가 일찍 끊깁니다."""
     event = _finished(_tool_message("그 제목으로 찾은 이슈가 없습니다.", "linear_search_issues"))
 
     assert event.status is ToolStatus.SUCCESS

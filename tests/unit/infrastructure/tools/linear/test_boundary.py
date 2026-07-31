@@ -6,10 +6,11 @@
 from typing import Any
 
 from heymoa.infrastructure.tools import linear
-from tests.unit.infrastructure.tools.linear.bodies import UPDATE_BODY
+from heymoa.infrastructure.tools.linear.issues import build_create_issue, build_update_issue
+from tests.factories.chat import token_for
 from tests.unit.infrastructure.tools.harness import replies as _replies
 from tests.unit.infrastructure.tools.harness import run as _run
-from tests.factories.chat import token_for
+from tests.unit.infrastructure.tools.linear.bodies import UPDATE_BODY
 
 TOKEN = token_for("linear")
 
@@ -65,7 +66,7 @@ async def test_수정_성공이_이슈_링크를_싣는다() -> None:
     """`ToolResult.url`은 "만들거나 고친 리소스" 자리입니다. 비워두면 SSE
     `tool_call_result`에 링크가 안 실려서 사용자가 결과를 바로 못 엽니다."""
     result = await _run(
-        linear.build_update_issue, _replies(UPDATE_BODY, []), issue_id="6deed810", assignee_id="U1"
+        build_update_issue, _replies(UPDATE_BODY, []), issue_id="6deed810", assignee_id="U1"
     )
 
     assert result.url == "https://linear.app/y"
@@ -77,7 +78,7 @@ async def test_생성_url이_문자열이_아니면_링크_없이_성공한다()
     중복으로 다시 보냅니다 — 링크만 빼고 성공으로 보고해야 합니다."""
     body = {"data": {"issueCreate": {"issue": {"identifier": "APP-1", "url": {}}}}}
 
-    result = await _run(linear.build_create_issue, _replies(body, []), team_id="T1", title="제목")
+    result = await _run(build_create_issue, _replies(body, []), team_id="T1", title="제목")
 
     assert not result.failed
     assert result.url is None
@@ -89,7 +90,7 @@ async def test_수정_url이_문자열이_아니면_링크_없이_성공한다()
     body = {"data": {"issueUpdate": {"issue": {"identifier": "APP-1", "url": 123}}}}
 
     result = await _run(
-        linear.build_update_issue, _replies(body, []), issue_id="6deed810", assignee_id="U1"
+        build_update_issue, _replies(body, []), issue_id="6deed810", assignee_id="U1"
     )
 
     assert not result.failed
@@ -103,7 +104,7 @@ async def test_생성_url_키가_없어도_링크_없이_성공한다() -> None:
     """
     body = {"data": {"issueCreate": {"issue": {"identifier": "APP-1"}}}}
 
-    result = await _run(linear.build_create_issue, _replies(body, []), team_id="T1", title="제목")
+    result = await _run(build_create_issue, _replies(body, []), team_id="T1", title="제목")
 
     assert not result.failed, f"이미 만들어진 이슈인데 실패로 알렸습니다: {result.text}"
     assert "APP-1" in result.text
@@ -113,7 +114,7 @@ async def test_수정_url_키가_없어도_링크_없이_성공한다() -> None:
     body = {"data": {"issueUpdate": {"issue": {"identifier": "APP-1"}}}}
 
     result = await _run(
-        linear.build_update_issue, _replies(body, []), issue_id="6deed810", assignee_id="U1"
+        build_update_issue, _replies(body, []), issue_id="6deed810", assignee_id="U1"
     )
 
     assert not result.failed, f"이미 반영된 수정인데 실패로 알렸습니다: {result.text}"
@@ -125,7 +126,7 @@ async def test_생성_identifier가_없어도_성공으로_알린다() -> None:
     실패로 돌리면 사용자에게 이슈가 둘 생깁니다."""
     body = {"data": {"issueCreate": {"issue": {"url": "https://linear.app/x"}}}}
 
-    result = await _run(linear.build_create_issue, _replies(body, []), team_id="T1", title="제목")
+    result = await _run(build_create_issue, _replies(body, []), team_id="T1", title="제목")
 
     assert not result.failed, f"이미 만들어진 이슈인데 실패로 알렸습니다: {result.text}"
     assert result.text == "이슈를 만들었습니다: https://linear.app/x"
@@ -135,7 +136,7 @@ async def test_수정_identifier가_없어도_성공으로_알린다() -> None:
     body = {"data": {"issueUpdate": {"issue": {"url": "https://linear.app/y"}}}}
 
     result = await _run(
-        linear.build_update_issue, _replies(body, []), issue_id="6deed810", assignee_id="U1"
+        build_update_issue, _replies(body, []), issue_id="6deed810", assignee_id="U1"
     )
 
     assert not result.failed, f"이미 반영된 수정인데 실패로 알렸습니다: {result.text}"

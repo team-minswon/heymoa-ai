@@ -3,26 +3,30 @@
 여기서 보는 것은 **어느 창구에 무엇을 묻는가**와 **검색에서 무엇을 빼는가**입니다.
 """
 
+from dataclasses import replace
+
 import pytest
 
-from heymoa.domain.entities.chat import ChatScope
 from heymoa.application.policies.chat import ContextKind
+from heymoa.domain.entities.chat import ChatScope
 from heymoa.infrastructure.agent.context.retrievers import for_kind
+from heymoa.infrastructure.runtime import AgentContext
 from tests.doubles.ports import Sources
 from tests.factories.chat import NOTE_ID, WORKSPACE_ID, context, turn
 from tests.factories.notes import SPOKEN, snapshot, workspace
 
 
-def _context(sources: Sources, scope: ChatScope = ChatScope.NOTE) -> object:
-    from dataclasses import replace
-
-    return replace(context(), sources=sources, turn=turn(scope=scope))
+def _context(
+    sources: Sources, scope: ChatScope = ChatScope.NOTE, *, note_id: str | None = NOTE_ID
+) -> AgentContext:
+    """조회 창구만 갈아끼운 실행 맥락입니다."""
+    return replace(context(), sources=sources, turn=turn(scope=scope, note_id=note_id))
 
 
 async def test_노트_근거는_그_노트를_통째로_읽는다() -> None:
     sources = Sources(note=snapshot(NOTE_ID))
 
-    block = await for_kind(ContextKind.WHOLE_NOTE).block(_context(sources))  # type: ignore[arg-type]
+    block = await for_kind(ContextKind.WHOLE_NOTE).block(_context(sources))
 
     assert SPOKEN in block
 
@@ -30,18 +34,17 @@ async def test_노트_근거는_그_노트를_통째로_읽는다() -> None:
 async def test_노트_근거는_턴의_노트를_묻는다() -> None:
     sources = Sources(note=snapshot(NOTE_ID))
 
-    await for_kind(ContextKind.WHOLE_NOTE).block(_context(sources))  # type: ignore[arg-type]
+    await for_kind(ContextKind.WHOLE_NOTE).block(_context(sources))
 
     assert sources.asked == [NOTE_ID]
 
 
 async def test_노트가_없으면_근거를_못_만든다() -> None:
     """`scope=note`인데 `note_id`가 없는 요청은 여기 오기 전에 막혀야 합니다."""
-    ctx = _context(Sources(note=snapshot()), ChatScope.WORKSPACE)
-    from dataclasses import replace
+    ctx = _context(Sources(note=snapshot()), ChatScope.WORKSPACE, note_id=None)
 
     with pytest.raises(ValueError, match="note_id"):
-        await for_kind(ContextKind.WHOLE_NOTE).block(replace(ctx, turn=turn(note_id=None)))  # type: ignore[arg-type,attr-defined]
+        await for_kind(ContextKind.WHOLE_NOTE).block(ctx)
 
 
 def test_통째로_읽은_노트는_검색에서_뺀다() -> None:
@@ -55,14 +58,16 @@ def test_통째로_읽은_노트는_검색에서_뺀다() -> None:
 async def test_목록_근거는_워크스페이스를_묻는다() -> None:
     sources = Sources(notes=workspace())
 
-    await for_kind(ContextKind.NOTE_INDEX).block(_context(sources, ChatScope.WORKSPACE))  # type: ignore[arg-type]
+    await for_kind(ContextKind.NOTE_INDEX).block(_context(sources, ChatScope.WORKSPACE))
 
     assert sources.asked == [WORKSPACE_ID]
 
 
 async def test_목록_근거에_노트_id가_들어간다() -> None:
     """본문은 도구가 필요할 때 읽습니다. 목록에는 무엇을 읽을지 고를 값이 있어야 합니다."""
-    block = await for_kind(ContextKind.NOTE_INDEX).block(_context(Sources(notes=workspace()), ChatScope.WORKSPACE))  # type: ignore[arg-type]
+    block = await for_kind(ContextKind.NOTE_INDEX).block(
+        _context(Sources(notes=workspace()), ChatScope.WORKSPACE)
+    )
 
     assert "0NOTE00000001" in block
 

@@ -11,7 +11,6 @@ from heymoa.domain.entities.chat import ChatKind, ChatScope
 from tests.factories.chat import turn as _turn
 from tests.factories.policies import chat_policy, profile
 
-
 ALL_AXES = chat_policy()
 """지금 `profiles.yml`과 같은 모양입니다. 조건 개수가 0·1·2로 갈립니다."""
 
@@ -25,9 +24,7 @@ ALL_AXES = chat_policy()
         (ChatScope.NOTE, ChatKind.PERSONAL, "note"),
     ],
 )
-def test_역할은_scope와_kind가_함께_정한다(
-    scope: ChatScope, kind: ChatKind, expected: str
-) -> None:
+def test_역할은_scope와_kind가_함께_정한다(scope: ChatScope, kind: ChatKind, expected: str) -> None:
     """**`scope`만으로는 안 갈립니다** — 공유 챗봇과 노트 개인 챗봇이 둘 다 `note`로 옵니다."""
     assert ALL_AXES.select(_turn(scope, kind)).key == expected
 
@@ -72,9 +69,10 @@ def test_역할별_override가_provider에_얹힌다() -> None:
         workspace=profile(when={}, providers=["linear"], overrides={"linear": {"max_steps": 2}})
     )
 
-    assert policy.select(_turn(ChatScope.WORKSPACE, ChatKind.PERSONAL)).providers[
-        "linear"
-    ].max_steps == 2
+    assert (
+        policy.select(_turn(ChatScope.WORKSPACE, ChatKind.PERSONAL)).providers["linear"].max_steps
+        == 2
+    )
 
 
 def test_override가_원본을_바꾸지_않는다() -> None:

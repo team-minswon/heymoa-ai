@@ -9,7 +9,6 @@ from typing import Any, get_args
 
 import pytest
 from pydantic import TypeAdapter, ValidationError
-from tests.contracts import read_contract
 
 from heymoa.application.dto.turn_events import (
     ApprovalRequested,
@@ -36,6 +35,7 @@ from heymoa.presentation.schemas.events import (
     to_wire,
 )
 from heymoa.presentation.sse import to_frame
+from tests.contracts import read_contract
 
 APPROVAL = ApprovalRequest(
     approval_id="0K9GVJT2C4Q7F",
@@ -162,9 +162,7 @@ def _ours() -> dict[str, type[AnyChatEvent]]:
 
 def _payload_names(wire: type[AnyChatEvent]) -> set[str]:
     """계약 표기의 필드 이름입니다. `event`는 프레임의 이름 줄로 나가서 payload에 없습니다."""
-    return {
-        info.alias or name for name, info in wire.model_fields.items() if name != "event"
-    }
+    return {info.alias or name for name, info in wire.model_fields.items() if name != "event"}
 
 
 def test_계약의_채팅_이벤트를_전부_구현했다() -> None:
@@ -219,7 +217,7 @@ def test_계약에_없는_필드는_거부한다() -> None:
 
 def test_event_이름으로_역직렬화된다() -> None:
     """server 쪽 계약 테스트와 프레임을 주고받을 때 쓰는 방향입니다."""
-    parsed = TypeAdapter(ChatEvent).validate_python(
+    parsed: AnyChatEvent = TypeAdapter(ChatEvent).validate_python(
         {"event": "message_end", "messageId": "0K9GVJT2C4Q2B", "content": "완성된 응답"}
     )
 
@@ -228,7 +226,7 @@ def test_event_이름으로_역직렬화된다() -> None:
 
 def test_도구_상태는_계약의_둘만_받는다() -> None:
     with pytest.raises(ValidationError):
-        ToolCallResult(toolCallId="c1", status="pending")  # type: ignore[arg-type]
+        ToolCallResult(toolCallId="c1", status="pending")  # type: ignore[call-arg]
 
 
 def test_정상_스트림은_열고_닫는_이벤트가_짝을_이룬다() -> None:

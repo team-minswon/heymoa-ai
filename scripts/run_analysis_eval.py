@@ -31,7 +31,7 @@ def _evaluators() -> list[Callable[..., Any]]:
     평가자는 `output`(분석 필드 dict)과 `expected_output`(케이스 expect dict)을 받습니다.
     """
     from langfuse import Evaluation
-    from tests.evaluation.analysis_rules import RULES
+    from tests.evaluation.analysis.rules import RULES
 
     def make(name: str, rule: Callable[..., bool | None]) -> Callable[..., Any]:
         def evaluator(
@@ -75,7 +75,7 @@ def main() -> None:
         return
 
     from langfuse import get_client
-    from tests.evaluation.cases import build_transcript
+    from tests.evaluation.analysis.loading import build_transcript
 
     from heymoa_ai.analysis.adapters.graph import LangGraphAnalyzer
     from heymoa_ai.platform.bootstrap.di import build_prompt_source

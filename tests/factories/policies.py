@@ -12,7 +12,9 @@ __all__ = ["SECTION_KEYS", "analysis_policy", "chat_policy", "profile"]
 SECTION_KEYS = ("overview", "action_items", "insights")
 
 
-def analysis_policy(retry: int = 1, timeout_seconds: float = 25, **per_section: int) -> AnalysisPolicy:
+def analysis_policy(
+    retry: int = 1, timeout_seconds: float = 25, **per_section: int
+) -> AnalysisPolicy:
     """섹션 셋짜리입니다. `per_section`으로 그 섹션만 재시도를 다르게 줍니다."""
     return AnalysisPolicy(
         limits=AnalysisLimits(retry=retry, timeout_seconds=timeout_seconds),

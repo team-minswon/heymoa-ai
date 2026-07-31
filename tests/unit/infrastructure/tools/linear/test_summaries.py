@@ -15,7 +15,9 @@ from heymoa.infrastructure.tools import default_catalog
 
 CATALOG = default_catalog()
 
-UUID_PATTERN = re.compile(r"[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}")
+UUID_PATTERN = re.compile(
+    r"[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}"
+)
 
 
 def _summarize(call: ToolCall) -> str:
@@ -241,5 +243,3 @@ def test_카드_요약은_어떤_인자에도_한_줄_문자열이다(name: str,
     assert isinstance(summary, str) and "\n" not in summary and len(summary) < 200, (
         f"카드 한 줄이 아닙니다: {summary!r}"
     )
-
-

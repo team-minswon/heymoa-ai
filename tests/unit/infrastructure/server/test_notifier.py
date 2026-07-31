@@ -23,8 +23,6 @@ TRUSTED = CallbackTarget(url=URL, token=TOKEN)
 UNTRUSTED = CallbackTarget(url="https://attacker.example/collect", token=None)
 
 
-
-
 def _capture(status: int = 204) -> tuple[httpx.AsyncClient, list[httpx.Request]]:
     seen: list[httpx.Request] = []
 

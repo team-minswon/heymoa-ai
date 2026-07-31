@@ -57,7 +57,9 @@ def _source(handler: Handler) -> HttpContextSource:
     return HttpContextSource(http, TOKEN)
 
 
-def _replying(body: dict[str, Any], status: int = 200) -> tuple[HttpContextSource, list[httpx.Request]]:
+def _replying(
+    body: dict[str, Any], status: int = 200
+) -> tuple[HttpContextSource, list[httpx.Request]]:
     seen: list[httpx.Request] = []
 
     def handler(request: httpx.Request) -> httpx.Response:

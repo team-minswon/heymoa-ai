@@ -24,7 +24,9 @@ def test_상한을_넘으면_본문을_줄인다() -> None:
     long_text = "\n".join(["가" * 200] * 200)
     content, artifact = success(long_text)
 
-    clamped = _normalized(ToolMessage(content=content, tool_call_id="c1", name="notes_read", artifact=artifact))
+    clamped = _normalized(
+        ToolMessage(content=content, tool_call_id="c1", name="notes_read", artifact=artifact)
+    )
 
     assert len(str(clamped.content)) < len(long_text)
 
@@ -34,7 +36,9 @@ def test_상한을_넘으면_artifact도_같이_줄인다() -> None:
     long_text = "\n".join(["가" * 200] * 200)
     content, artifact = success(long_text)
 
-    clamped = _normalized(ToolMessage(content=content, tool_call_id="c1", name="notes_read", artifact=artifact))
+    clamped = _normalized(
+        ToolMessage(content=content, tool_call_id="c1", name="notes_read", artifact=artifact)
+    )
     restored = ToolResult.of(clamped.artifact)
 
     assert restored is not None and restored.text == clamped.content
@@ -44,7 +48,9 @@ def test_성패를_status에_싣는다() -> None:
     """성패가 문자열 규약이 아니라 타입에 있습니다. 상태로 옮겨야 모델이 읽습니다."""
     content, artifact = failure("401입니다")
 
-    normalized = _normalized(ToolMessage(content=content, tool_call_id="c1", name="notes_read", artifact=artifact))
+    normalized = _normalized(
+        ToolMessage(content=content, tool_call_id="c1", name="notes_read", artifact=artifact)
+    )
 
     assert normalized.status == "error"
 

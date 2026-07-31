@@ -10,8 +10,6 @@
 
 import asyncio
 import logging
-from collections.abc import AsyncGenerator, Sequence
-from contextlib import asynccontextmanager
 
 import pytest
 
@@ -27,6 +25,7 @@ from heymoa.domain.entities.transcript import Transcript
 from heymoa.domain.exceptions import AnalysisFailedError, AnalysisTimeoutError
 from tests.doubles.ports import Archive, Blocking, Measure, Running, Search
 from tests.factories.transcripts import RESULT, transcript
+
 
 class _Notifier(AnalysisNotifier):
     def __init__(self, breaks: bool = False) -> None:

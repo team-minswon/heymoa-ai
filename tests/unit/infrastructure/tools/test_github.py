@@ -4,14 +4,11 @@
 지어내야 했고, 실패하면 `HTTPStatusError`로 뭉개져 사용자는 이유를 못 봤습니다.
 """
 
-from typing import Any
-
 import httpx
 
 from heymoa.infrastructure.tools import github
-from tests.unit.infrastructure.tools.harness import replies as _replies
-from tests.unit.infrastructure.tools.harness import run as _run
 from tests.factories.chat import token_for
+from tests.unit.infrastructure.tools.harness import run as _run
 
 TOKEN = token_for("github")
 

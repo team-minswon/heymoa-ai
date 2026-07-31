@@ -6,7 +6,8 @@
 import logging
 
 import pytest
-from httpx import ASGITransport, AsyncClient
+from fastapi import FastAPI
+from httpx import ASGITransport, AsyncClient, Response
 
 from tests.doubles.app import SERVER_ORIGIN, Analyze, app_with
 
@@ -14,7 +15,9 @@ ANALYSIS_ID = "01JABCDEFGHIJ"
 GOOD = {"text": "배포 스크립트 고치자", "startMs": 0, "endMs": 1200}
 
 
-def _payload(base: str = SERVER_ORIGIN, segments: list[dict[str, object]] | None = None) -> dict:
+def _payload(
+    base: str = SERVER_ORIGIN, segments: list[dict[str, object]] | None = None
+) -> dict[str, object]:
     return {
         "analysisId": ANALYSIS_ID,
         "noteId": "01JNOTE000001",
@@ -23,9 +26,8 @@ def _payload(base: str = SERVER_ORIGIN, segments: list[dict[str, object]] | None
     }
 
 
-async def _post(app: object, payload: dict) -> object:
-    transport = ASGITransport(app=app)  # type: ignore[arg-type]
-    async with AsyncClient(transport=transport, base_url="http://test") as client:
+async def _post(app: FastAPI, payload: dict[str, object]) -> Response:
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
         return await client.post("/internal/v1/analyses", json=payload)
 
 
@@ -37,14 +39,14 @@ def analyze() -> Analyze:
 async def test_접수하면_202다(analyze: Analyze) -> None:
     response = await _post(app_with(analyze=analyze), _payload())
 
-    assert response.status_code == 202  # type: ignore[attr-defined]
+    assert response.status_code == 202
 
 
 async def test_202가_받은_id를_그대로_돌려준다(analyze: Analyze) -> None:
     """server가 이 값으로 잡을 잇습니다. 새로 만들면 짝이 끊깁니다."""
     response = await _post(app_with(analyze=analyze), _payload())
 
-    assert response.json() == {"analysisId": ANALYSIS_ID, "status": "ACCEPTED"}  # type: ignore[attr-defined]
+    assert response.json() == {"analysisId": ANALYSIS_ID, "status": "ACCEPTED"}
 
 
 async def test_응답을_보낸_뒤에_분석한다(analyze: Analyze) -> None:
@@ -58,7 +60,7 @@ async def test_신뢰하지_않는_출처로는_안_보낸다(analyze: Analyze) 
     """**회의 요약이 임의 서버로 발송됩니다.** 분석을 시작하기 전에 막습니다."""
     response = await _post(app_with(analyze=analyze), _payload(base="https://attacker.example"))
 
-    assert response.status_code == 400  # type: ignore[attr-defined]
+    assert response.status_code == 400
 
 
 async def test_막힌_요청은_분석도_안_한다(analyze: Analyze) -> None:
@@ -72,7 +74,7 @@ async def test_거절_본문이_계약의_모양이다(analyze: Analyze) -> None
     """server가 `code`로 갈라 봅니다."""
     response = await _post(app_with(analyze=analyze), _payload(base="https://attacker.example"))
 
-    assert set(response.json()) == {"code", "message"}  # type: ignore[attr-defined]
+    assert set(response.json()) == {"code", "message"}
 
 
 async def test_버린_행을_사유별로_로그에_남긴다(
@@ -94,4 +96,4 @@ async def test_로그에_전사_본문을_안_남긴다(
     with caplog.at_level(logging.INFO):
         await _post(app_with(analyze=analyze), _payload())
 
-    assert not any(GOOD["text"] in record.getMessage() for record in caplog.records)
+    assert not any(str(GOOD["text"]) in record.getMessage() for record in caplog.records)

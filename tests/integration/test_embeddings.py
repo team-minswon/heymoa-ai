@@ -14,7 +14,6 @@ from pydantic import SecretStr
 from sqlalchemy import create_engine, text
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
-from tests.integration.conftest import compose_fake
 from heymoa_ai.analysis.adapters.embedding import OpenAIEmbedder
 from heymoa_ai.analysis.domain.entities import TranscriptSegment
 from heymoa_ai.platform.config.settings import (
@@ -27,6 +26,7 @@ from heymoa_ai.platform.config.settings import (
 from heymoa_ai.platform.db.embeddings import DIMENSIONS, PgEmbeddingStore
 from heymoa_ai.platform.db.engine import create_engine as create_async_engine
 from heymoa_ai.platform.db.engine import create_session_factory
+from tests.integration.conftest import compose_fake
 
 NOTE_ID = "0NOTE00000001"
 OTHER_NOTE = "0NOTE00000002"

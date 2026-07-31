@@ -23,7 +23,6 @@ __all__ = ["Handler", "echoing", "failing", "replies", "run", "token_for"]
 type Handler = Callable[[httpx.Request], httpx.Response]
 
 
-
 def _runtime(providers: tuple[str, ...]) -> ToolRuntime[AgentContext]:
     """`ToolNode`가 주입하는 것을 손으로 만듭니다. 도구가 읽는 것은 맥락뿐입니다."""
     return ToolRuntime(
@@ -66,11 +65,13 @@ def failing(exc: Exception) -> Handler:
     return handler
 
 
+PROVIDERS = ("linear", "github")
+"""연동된 것으로 치는 provider들입니다. 도구가 자격을 못 찾으면 401로 끝나서 검사가 흐려집니다."""
+
+
 async def run(
     build: Callable[[ToolDeps], BaseTool],
     handler: Handler,
-    *,
-    providers: tuple[str, ...] = ("linear", "github"),
     **kwargs: Any,
 ) -> ToolResult:
     """도구를 한 번 돌리고 artifact를 돌려줍니다.
@@ -83,7 +84,7 @@ async def run(
             "type": "tool_call",
             "id": "c1",
             "name": "t",
-            "args": {**kwargs, "runtime": _runtime(providers)},
+            "args": {**kwargs, "runtime": _runtime(PROVIDERS)},
         }
     )
     artifact = ToolResult.of(message.artifact)

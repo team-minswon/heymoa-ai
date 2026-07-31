@@ -17,7 +17,19 @@ from sqlalchemy import create_engine, text
 from heymoa.infrastructure.config.settings import EnvSettings as NewEnvSettings
 from heymoa_ai.platform.config.settings import EnvSettings
 
-LAYERS = ("unit", "integration", "e2e", "eval")
+MARKERS = {
+    "unit": "unit",
+    "integration": "integration",
+    "e2e": "e2e",
+    "evaluation": "eval",
+}
+"""폴더 이름 → 마커 이름입니다.
+
+**둘이 같다고 가정하지 않습니다.** `tests/eval`을 `tests/evaluation`으로 옮겼을 때
+자동 판정이 조용히 멈춰서, 과금되는 111개가 기본 실행에 그대로 걸렸습니다.
+`tests/unit/rules/test_markers.py`가 이 표와 실제 폴더를 대조합니다.
+"""
+
 ROOT = Path(__file__).resolve().parents[1]
 IMAGE = "pgvector/pgvector:pg17"
 
@@ -25,9 +37,9 @@ IMAGE = "pgvector/pgvector:pg17"
 def pytest_collection_modifyitems(items: list[pytest.Item]) -> None:
     for item in items:
         parts = Path(str(item.fspath)).parts
-        for layer in LAYERS:
-            if layer in parts:
-                item.add_marker(getattr(pytest.mark, layer))
+        for folder, marker in MARKERS.items():
+            if folder in parts:
+                item.add_marker(getattr(pytest.mark, marker))
                 break
 
 

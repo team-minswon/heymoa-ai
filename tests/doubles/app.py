@@ -58,9 +58,9 @@ def app_with(
     맡기면 라우트가 빈 상태를 봅니다. 조립이 서비스를 어떻게 채우는지는 여기 관심이 아닙니다.
     """
     services = Services(
-        analyze=analyze or Analyze(),
+        analyze=analyze or Analyze(),  # type: ignore[arg-type]
         chat=chat,
-        approve=approve or Approve(),
+        approve=approve or Approve(),  # type: ignore[arg-type]
         callback_origins=TrustedOrigins.of(origins, TOKEN),
     )
 
