@@ -1,0 +1,498 @@
+<title>APP-298 · 레이어 기준 재작성</title>
+<style>
+  :root {
+    --ink: #12161d;
+    --paper: #f6f7f9;
+    --panel: #ffffff;
+    --rule: #d2d7de;
+    --rule-soft: #e5e9ee;
+    --text: #1c222c;
+    --dim: #5d6874;
+    --accent: #2f6f7e;
+    --accent-soft: #dcebee;
+    --warn: #a8622a;
+    --warn-soft: #f4e6d9;
+    --shadow: 0 1px 2px rgba(18, 22, 29, .05);
+
+    --serif: "Nanum Myeongjo", AppleMyungjo, "Noto Serif KR", "Songti SC", serif;
+    --sans: Pretendard, "Apple SD Gothic Neo", "Noto Sans KR", "Malgun Gothic", system-ui, sans-serif;
+    --mono: "SF Mono", "JetBrains Mono", "D2Coding", ui-monospace, monospace;
+  }
+
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --ink: #e7ebf0;
+      --paper: #10141a;
+      --panel: #171d25;
+      --rule: #2c3540;
+      --rule-soft: #222a33;
+      --text: #d5dbe3;
+      --dim: #8a95a2;
+      --accent: #6fb3c2;
+      --accent-soft: #1c3138;
+      --warn: #d08b4f;
+      --warn-soft: #33251a;
+      --shadow: none;
+    }
+  }
+  :root[data-theme="dark"] {
+    --ink: #e7ebf0;
+    --paper: #10141a;
+    --panel: #171d25;
+    --rule: #2c3540;
+    --rule-soft: #222a33;
+    --text: #d5dbe3;
+    --dim: #8a95a2;
+    --accent: #6fb3c2;
+    --accent-soft: #1c3138;
+    --warn: #d08b4f;
+    --warn-soft: #33251a;
+    --shadow: none;
+  }
+  :root[data-theme="light"] {
+    --ink: #12161d;
+    --paper: #f6f7f9;
+    --panel: #ffffff;
+    --rule: #d2d7de;
+    --rule-soft: #e5e9ee;
+    --text: #1c222c;
+    --dim: #5d6874;
+    --accent: #2f6f7e;
+    --accent-soft: #dcebee;
+    --warn: #a8622a;
+    --warn-soft: #f4e6d9;
+    --shadow: 0 1px 2px rgba(18, 22, 29, .05);
+  }
+
+  body {
+    background: var(--paper);
+    color: var(--text);
+    font-family: var(--sans);
+    font-size: 16px;
+    line-height: 1.75;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  .page {
+    max-width: 54rem;
+    margin: 0 auto;
+    padding: 4rem 1.5rem 6rem;
+    display: flex;
+    flex-direction: column;
+    gap: 3.5rem;
+  }
+
+  .label {
+    font-family: var(--mono);
+    font-size: .72rem;
+    letter-spacing: .16em;
+    color: var(--dim);
+    display: flex;
+    align-items: center;
+    gap: .75rem;
+  }
+  .label::after {
+    content: "";
+    flex: 1;
+    height: 1px;
+    background: var(--rule);
+  }
+
+  h1 {
+    font-family: var(--serif);
+    font-size: clamp(2rem, 5vw, 3rem);
+    line-height: 1.25;
+    font-weight: 400;
+    color: var(--ink);
+    text-wrap: balance;
+    letter-spacing: -.01em;
+  }
+  h2 {
+    font-family: var(--serif);
+    font-size: 1.5rem;
+    font-weight: 400;
+    color: var(--ink);
+    text-wrap: balance;
+    line-height: 1.4;
+  }
+  h3 {
+    font-size: .95rem;
+    font-weight: 600;
+    color: var(--ink);
+  }
+
+  .lede {
+    font-size: 1.1rem;
+    color: var(--dim);
+    max-width: 40rem;
+  }
+  p { max-width: 42rem; }
+  section { display: flex; flex-direction: column; gap: 1.25rem; }
+  header { display: flex; flex-direction: column; gap: 1rem; }
+
+  .meta {
+    display: flex;
+    flex-wrap: wrap;
+    gap: .5rem 1.5rem;
+    font-family: var(--mono);
+    font-size: .78rem;
+    color: var(--dim);
+  }
+  .meta b { color: var(--accent); font-weight: 600; }
+
+  /* 무게 비교 — 이 문서의 논지 */
+  .weights { display: flex; flex-direction: column; gap: 1.5rem; }
+  .weight-row { display: flex; flex-direction: column; gap: .5rem; }
+  .weight-head {
+    display: flex;
+    justify-content: space-between;
+    font-family: var(--mono);
+    font-size: .78rem;
+    color: var(--dim);
+  }
+  .bar {
+    display: flex;
+    height: 2.5rem;
+    border-radius: 2px;
+    overflow: hidden;
+    background: var(--rule-soft);
+  }
+  .seg {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-family: var(--mono);
+    font-size: .72rem;
+    font-variant-numeric: tabular-nums;
+    color: var(--paper);
+    white-space: nowrap;
+    overflow: hidden;
+    min-width: 0;
+  }
+  .seg-dom { background: color-mix(in oklab, var(--accent) 92%, black); }
+  .seg-app { background: var(--accent); }
+  .seg-inf { background: color-mix(in oklab, var(--accent) 30%, var(--rule)); color: var(--text); }
+  .seg-pre { background: color-mix(in oklab, var(--accent) 60%, var(--rule)); color: var(--text); }
+  .legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 1rem;
+    font-family: var(--mono);
+    font-size: .72rem;
+    color: var(--dim);
+  }
+  .legend span { display: flex; align-items: center; gap: .4rem; }
+  .swatch { width: .7rem; height: .7rem; border-radius: 1px; }
+
+  .callout {
+    border-left: 2px solid var(--accent);
+    background: var(--accent-soft);
+    padding: 1rem 1.25rem;
+    border-radius: 0 3px 3px 0;
+    font-size: .95rem;
+  }
+  .callout.warn { border-left-color: var(--warn); background: var(--warn-soft); }
+  .callout p { max-width: none; margin: 0; }
+
+  .scroll { overflow-x: auto; }
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: .9rem;
+    min-width: 34rem;
+  }
+  th {
+    text-align: left;
+    font-family: var(--mono);
+    font-size: .72rem;
+    letter-spacing: .1em;
+    font-weight: 500;
+    color: var(--dim);
+    padding: 0 .75rem .6rem;
+    border-bottom: 1px solid var(--rule);
+  }
+  td {
+    padding: .85rem .75rem;
+    border-bottom: 1px solid var(--rule-soft);
+    vertical-align: top;
+  }
+  tbody tr:last-child td { border-bottom: none; }
+  td.num {
+    font-family: var(--mono);
+    font-variant-numeric: tabular-nums;
+    color: var(--dim);
+    white-space: nowrap;
+  }
+  td.what { color: var(--ink); font-weight: 500; }
+
+  .defects td:first-child {
+    border-left: 2px solid var(--warn);
+    font-family: var(--mono);
+    color: var(--warn);
+    font-size: .8rem;
+    padding-left: .9rem;
+  }
+
+  .cards {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr));
+    gap: 1rem;
+  }
+  .card {
+    background: var(--panel);
+    border: 1px solid var(--rule);
+    border-radius: 4px;
+    padding: 1.1rem 1.25rem;
+    box-shadow: var(--shadow);
+    display: flex;
+    flex-direction: column;
+    gap: .5rem;
+  }
+  .card p { font-size: .88rem; color: var(--dim); margin: 0; max-width: none; }
+  .card code { font-family: var(--mono); font-size: .82rem; color: var(--accent); }
+
+  pre {
+    background: var(--panel);
+    border: 1px solid var(--rule);
+    border-radius: 4px;
+    padding: 1rem 1.25rem;
+    overflow-x: auto;
+    font-family: var(--mono);
+    font-size: .8rem;
+    line-height: 1.7;
+    color: var(--text);
+  }
+  code { font-family: var(--mono); font-size: .88em; }
+  p code, li code, td code { color: var(--accent); }
+
+  ul { display: flex; flex-direction: column; gap: .5rem; padding-left: 1.1rem; max-width: 42rem; }
+  li::marker { color: var(--accent); }
+
+  .checks {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr));
+    gap: .75rem;
+  }
+  .check {
+    border: 1px solid var(--rule);
+    border-radius: 4px;
+    padding: .9rem 1rem;
+    background: var(--panel);
+    display: flex;
+    flex-direction: column;
+    gap: .2rem;
+  }
+  .check .k { font-family: var(--mono); font-size: .74rem; color: var(--dim); }
+  .check .v {
+    font-family: var(--mono);
+    font-size: 1.15rem;
+    font-variant-numeric: tabular-nums;
+    color: var(--accent);
+  }
+
+  footer {
+    border-top: 1px solid var(--rule);
+    padding-top: 1.5rem;
+    font-family: var(--mono);
+    font-size: .76rem;
+    color: var(--dim);
+    display: flex;
+    flex-wrap: wrap;
+    gap: .4rem 1.5rem;
+  }
+</style>
+
+<div class="page">
+
+  <header>
+    <div class="label">APP-298 · refactor/app-298/layer-restructure</div>
+    <h1>흐름이 그래프 안에 살고 있었다</h1>
+    <p class="lede">
+      폴더는 나뉘어 있었지만 무게가 전부 바깥에 있었습니다. 이 작업은 폴더를 옮긴 것이
+      아니라, 요청 하나가 어떤 순서로 처리되는지를 LangGraph 밖으로 꺼낸 것입니다.
+    </p>
+    <div class="meta">
+      <span>커밋 <b>37</b></span>
+      <span>파일 <b>641</b></span>
+      <span>+48,612 / −11,400</span>
+      <span>부모 APP-258</span>
+    </div>
+  </header>
+
+  <section>
+    <div class="label">무게가 어디에 있었나</div>
+    <p>
+      빈 줄을 뺀 코드 줄의 <strong>비중</strong>입니다. 총량이 늘어서 절대값 비교는
+      뜻이 없고, 어느 층이 시스템을 지고 있었는지는 비중이 말합니다.
+    </p>
+
+    <div class="weights">
+      <div class="weight-row">
+        <div class="weight-head"><span>전</span><span>3,576줄</span></div>
+        <div class="bar">
+          <div class="seg seg-dom" style="width:6.8%" title="domain 244줄"></div>
+          <div class="seg seg-app" style="width:3.8%" title="application 135줄"></div>
+          <div class="seg seg-pre" style="width:17.4%" title="api 623줄">api 17%</div>
+          <div class="seg seg-inf" style="width:72.0%" title="adapters 2,574줄">adapters 72%</div>
+        </div>
+      </div>
+      <div class="weight-row">
+        <div class="weight-head"><span>후</span><span>6,439줄</span></div>
+        <div class="bar">
+          <div class="seg seg-dom" style="width:3.1%" title="domain 199줄"></div>
+          <div class="seg seg-app" style="width:12.4%" title="application 796줄">app 12%</div>
+          <div class="seg seg-pre" style="width:12.9%" title="presentation 830줄">pres 13%</div>
+          <div class="seg seg-inf" style="width:71.2%" title="infrastructure 4,586줄">infrastructure 71%</div>
+        </div>
+      </div>
+      <div class="legend">
+        <span><i class="swatch seg-dom"></i>domain</span>
+        <span><i class="swatch seg-app"></i>application</span>
+        <span><i class="swatch seg-pre"></i>presentation · api</span>
+        <span><i class="swatch seg-inf"></i>infrastructure · adapters</span>
+      </div>
+    </div>
+
+    <div class="callout">
+      <p>
+        <strong>application이 3.8%에서 12.4%가 됐습니다.</strong> 채팅 쪽만 보면 24줄이었습니다.
+        요청 하나가 무슨 순서로 처리되는지가 어디에도 안 적혀 있었다는 뜻입니다.
+        <br><br>
+        <strong>infrastructure 비중은 안 움직였습니다.</strong> 그래프가 거기 사는 게 맞기 때문입니다.
+        달라진 것은 크기가 아니라 <em>무엇이</em> 거기 있느냐입니다. 흐름은 나갔고 어댑터만 남았습니다.
+      </p>
+    </div>
+  </section>
+
+  <section>
+    <div class="label">드러난 결함 일곱</div>
+    <p>
+      전부 구조를 바꾸는 과정에서 나왔습니다. <strong>바꾸기 전에는 하나도 안 보였고, 테스트는
+      전부 초록이었습니다.</strong>
+    </p>
+    <div class="scroll">
+      <table class="defects">
+        <thead>
+          <tr><th>영향</th><th>무엇이 깨져 있었나</th><th>왜 안 보였나</th></tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>치명</td>
+            <td class="what"><code>analysis_results</code>에 <code>sections</code> 칼럼이 없어 분석 결과를 저장할 수가 없었습니다</td>
+            <td>단위 테스트가 보관소를 대역으로 씁니다. 실물 Postgres에 붙이고서야 나왔습니다</td>
+          </tr>
+          <tr>
+            <td>치명</td>
+            <td class="what"><code>analysis/*</code> 프롬프트 셋이 <code>prompts.yml</code>에 없어 세 섹션 노드가 전부 죽었습니다</td>
+            <td>프롬프트 소스도 대역이었습니다</td>
+          </tr>
+          <tr>
+            <td>비용</td>
+            <td class="what"><code>stream_usage=True</code>가 조용히 버려져 토큰 사용량이 계속 안 찍혔습니다</td>
+            <td><code>ChatLiteLLM</code>이 <code>extra="ignore"</code>입니다. 모르는 인자를 받고도 아무 말을 안 합니다</td>
+          </tr>
+          <tr>
+            <td>비용</td>
+            <td class="what">프리필 순서가 뒤집혀 세 섹션이 같은 전사를 쓰고도 캐시가 한 번도 안 걸렸습니다</td>
+            <td>동작은 정상입니다. 돈만 세 배로 나갑니다</td>
+          </tr>
+          <tr>
+            <td>비용</td>
+            <td class="what"><code>tests/eval</code>을 <code>tests/evaluation</code>으로 옮기며 마커 자동 판정이 멈췄습니다</td>
+            <td>과금되는 111개가 기본 <code>pytest</code> 실행에 그대로 걸렸습니다</td>
+          </tr>
+          <tr>
+            <td>배포</td>
+            <td class="what">환경변수 이름이 <code>.env.example</code>과 갈라져 있었습니다</td>
+            <td>앱이 안 죽습니다. 기본값으로 조용히 뜨는 게 더 나쁩니다</td>
+          </tr>
+          <tr>
+            <td>기동</td>
+            <td class="what">로그 레벨에서 <code>.strip()</code>이 빠져 <code>.env</code>에 공백이 섞이면 기동이 죽었습니다</td>
+            <td>사람 손으로 쓰는 값이라 언젠가는 밟습니다</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section>
+    <div class="label">배포 전에 손으로 해야 할 것</div>
+    <div class="callout warn">
+      <p>
+        <strong>운영 AWS 시크릿의 JSON 키 이름은 코드로 못 바꿉니다.</strong>
+        안 바꾸면 앱이 죽지 않고 <strong>기본값으로 뜹니다.</strong>
+      </p>
+    </div>
+    <div class="cards">
+      <div class="card">
+        <h3>시크릿 키 이름</h3>
+        <p><code>OPENAI_API_KEY</code> → <code>LLM_API_KEY</code><br>
+           <code>INTERNAL_TOKEN</code> → <code>INTERNAL_API_TOKEN</code><br>
+           <code>HEYMOA_SERVER_BASE_URL</code> → <code>SERVER_BASE_URL</code></p>
+      </div>
+      <div class="card">
+        <h3>마이그레이션 0004</h3>
+        <p>섹션 셋이 칼럼에서 <code>sections</code> JSONB로 합쳐졌습니다. 안 돌리면 분석은 끝나는데 보관에서 실패합니다.</p>
+      </div>
+      <div class="card">
+        <h3>eval 한 번 돌리기</h3>
+        <p>프롬프트를 두 곳 고쳤는데 과금돼서 안 돌렸습니다. <code>pytest -m eval</code>을 한 번은 봐야 합니다.</p>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <div class="label">테스트를 다시 나눴다</div>
+    <p>
+      기준은 <strong>소스 모듈 하나에 테스트 파일 하나</strong>입니다. 그 모듈만 태우고 그래프를
+      통째로 끌고 오지 않습니다. 평평하던 55개가 계층과 도메인을 따라 갈라졌습니다.
+    </p>
+    <pre>tests/
+├── paths.py          리포 루트 상수. parents[N] 세다 깨지는 것을 막는다
+├── factories/        테스트 데이터 — transcripts · chat · policies · notes
+├── doubles/          port 대역 · 앱 조립 대역(assembly.py)
+├── unit/             소스 트리를 그대로 비춘다. 63 파일
+│   ├── rules/        문서·마커·조립 대역이 실제와 같은가
+│   └── llmops/       프롬프트와 정책 yml
+├── integration/      실물 Postgres. docker 필요
+├── e2e/              라우트에서 DB까지
+└── evaluation/       출력이 충분히 좋은가. -m eval 로만 돈다</pre>
+    <p>
+      <code>doubles/assembly.py</code>가 <code>container.py</code>를 흉내 내는데, 둘이 갈라지면 테스트가
+      없는 배선을 검증하게 됩니다. <code>test_assembly_parity.py</code>가 양쪽 import를 대조하고
+      일부러 다른 것만 표에 이름으로 적힙니다.
+    </p>
+  </section>
+
+  <section>
+    <div class="label">문서도 코드에 맞췄다</div>
+    <ul>
+      <li><code>docs/README.md</code>를 색인으로 두고 <code>test_docs_index.py</code>가 지킵니다. 문서 누락·죽은 링크·ADR 누락·표와 frontmatter 불일치 넷을 막습니다</li>
+      <li>README가 없어진 패키지의 진입점을 안내하고 있었습니다. 채팅은 "스키마만 있다"로 남아 있었습니다</li>
+      <li>ERD가 마이그레이션 넷 중 둘만 적고 있었습니다</li>
+      <li>in-process 큐 ADR은 결정 넷 중 하나가 뒤집힌 채 <code>active</code>였습니다. 나머지 셋이 살아 있어 본문에 표시했습니다</li>
+    </ul>
+  </section>
+
+  <section>
+    <div class="label">검사</div>
+    <div class="checks">
+      <div class="check"><span class="k">ruff</span><span class="v">통과</span></div>
+      <div class="check"><span class="k">mypy strict</span><span class="v">301 파일</span></div>
+      <div class="check"><span class="k">lint-imports</span><span class="v">7 / 0</span></div>
+      <div class="check"><span class="k">pytest</span><span class="v">1,419</span></div>
+    </div>
+    <p>
+      integration과 e2e를 Docker를 띄운 채 포함해서 돌렸습니다. <code>-m eval</code>은 과금돼서
+      뺐습니다.
+    </p>
+  </section>
+
+  <footer>
+    <span>설계 <code>docs/issues/APP-298-layer-restructure/spec.md</code></span>
+    <span>결함 <code>defects.md</code></span>
+    <span>동작 <code>behaviors.md</code></span>
+  </footer>
+
+</div>
