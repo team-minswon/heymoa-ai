@@ -1,6 +1,6 @@
 """실제 모델로 도는 평가. 돈이 들고 결과가 매번 다릅니다.
 
-`OPENAI_API_KEY`가 없으면 통째로 건너뜁니다. `-m 'not eval'`이 기본이라 명시해야만 돕니다.
+`LLM_API_KEY`가 없으면 통째로 건너뜁니다. `-m 'not eval'`이 기본이라 명시해야만 돕니다.
 """
 
 from collections.abc import Awaitable, Callable, Iterator, Sequence
@@ -204,7 +204,7 @@ class _FakeSearch:
 def chat_settings() -> Settings:
     settings = Settings.from_env()
     if not settings.llm.api_key.get_secret_value():
-        pytest.skip("OPENAI_API_KEY가 없다")
+        pytest.skip("LLM_API_KEY가 없다")
     return settings
 
 

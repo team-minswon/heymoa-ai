@@ -4,7 +4,7 @@
 우리 `build_chat_model`을 그대로 감쌉니다. collections API는 별도 `AsyncOpenAI` 클라이언트를
 요구해 builder 재사용이 안 됩니다. 되돌리는 조건은 spec 결정 1을 보세요.
 
-기존 chat eval과 같이 `OPENAI_API_KEY`가 없으면 통째로 skip합니다.
+기존 chat eval과 같이 `LLM_API_KEY`가 없으면 통째로 skip합니다.
 """
 
 from collections.abc import Awaitable, Callable, Iterator
@@ -39,7 +39,7 @@ RELEVANCY_FLOOR = 0.7
 def gen_settings() -> Settings:
     settings = Settings.from_env()
     if not settings.llm.api_key.get_secret_value():
-        pytest.skip("OPENAI_API_KEY가 없습니다")
+        pytest.skip("LLM_API_KEY가 없습니다")
     return settings
 
 

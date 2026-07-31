@@ -83,7 +83,7 @@ provider rate limit은 아직 잰 적이 없다 —
 User=ubuntu
 WorkingDirectory=/home/ubuntu/heymoa-agent
 ExecStart=/home/ubuntu/heymoa-agent/.venv/bin/uvicorn \
-    heymoa_ai.platform.bootstrap.app:app --host 0.0.0.0 --port 8000
+    heymoa.main:app --host 0.0.0.0 --port 8000
 Restart=always
 RestartSec=5
 

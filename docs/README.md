@@ -1,0 +1,88 @@
+# 문서 색인
+
+무엇을 알고 싶은지로 찾는다. 폴더 이름으로 찾지 않는다.
+
+> **이 파일은 목록이지 설명이 아니다.** 내용을 여기 옮겨 적으면 두 곳이 갈라진다.
+> 한 줄 요약과 링크까지만 적고, 목록이 실제 파일과 같은지는
+> `tests/unit/rules/test_docs_index.py`가 지킨다.
+>
+> `docs/issues/`는 여기 안 적는다. 이슈마다 폴더가 하나씩 늘어서 적는 순간 낡는다.
+> 경로가 `docs/issues/APP-<번호>-<영문-slug>/`로 정해져 있으니 번호로 찾으면 된다.
+
+## 질문으로 찾기
+
+| 알고 싶은 것 | 어디 |
+|---|---|
+| 시스템이 어떻게 생겼나, 레이어와 폴더는 무엇인가 | [design/architecture.md](design/architecture.md) |
+| 분석 요청 하나가 어떤 순서로 도나 | [design/analysis-sequence.md](design/analysis-sequence.md) |
+| 테이블과 마이그레이션 | [design/erd.md](design/erd.md) |
+| 무엇이 앱을 띄우나, 배포는 어떻게 되나 | [design/serving.md](design/serving.md) |
+| 출력 품질을 어떻게 재나 | [llmops/eval.md](llmops/eval.md) |
+| 왜 그렇게 정했나, 언제 뒤집나 | [decisions/](decisions/) — 아래 표 |
+| 지금 안 만드는 것과 만들 때의 신호 | [roadmap.md](roadmap.md) |
+| 우리가 구현할 API·SSE 계약 | [`../docs/contracts/`](https://github.com/team-minswon/docs/tree/main/develop/MVP1/contracts) — 이 리포로 복사하지 않는다 |
+| 이슈를 어떻게 진행하나 | [`harness/`](../harness/v003-2026-07-25/README.md)의 rules와 skills |
+| 평가를 어떻게 돌리나 | [`tests/evaluation/README.md`](../tests/evaluation/README.md) |
+
+## 폴더의 수명이 다르다
+
+섞으면 안 고쳐도 될 것을 고치게 되거나, 고쳐야 할 것이 안 고쳐진다.
+
+```mermaid
+flowchart LR
+    D["design · llmops<br/>지금 시스템이 어떻게 생겼나"] -->|코드가 바뀌면 같이| D
+    C["decisions<br/>왜 그렇게 정했나"] -->|뒤집힐 때까지 산다| C
+    I["issues<br/>그 이슈를 어떻게 판단했나"] -->|작업과 함께 굳는다| I
+    A["archive<br/>이슈 체계 이전의 설계"] -->|안 고친다. 읽기만| A
+```
+
+## design — 지금 시스템
+
+| 문서 | 무엇 |
+|---|---|
+| [architecture.md](design/architecture.md) | 3-서비스 구도, 우리가 여는 엔드포인트, 레이어와 모듈 배치, 설정 영역 |
+| [analysis-sequence.md](design/analysis-sequence.md) | 접수부터 callback까지의 순서와 그 자리에 사는 클래스들 |
+| [erd.md](design/erd.md) | `analysis_results` · `transcript_embeddings` · checkpoint 테이블, 마이그레이션 넷 |
+| [serving.md](design/serving.md) | uvicorn 단독을 고른 이유, 배포 종료 코드, 프롬프트를 배포가 같이 올리는 이유 |
+
+## llmops — 품질과 비용
+
+| 문서 | 무엇 |
+|---|---|
+| [eval.md](llmops/eval.md) | 규칙이 먼저이고 judge는 규칙이 못 보는 층에만 얹는 이유, 되돌리는 조건 |
+| [golden-dataset-brief.md](llmops/golden-dataset-brief.md) | 골든셋을 우리가 안 쓰고 codex에 맡길 때 주는 의뢰서 |
+
+## decisions — 왜 그렇게 정했나
+
+되돌리는 조건이 각 문서 안에 있다. `scope`는 `service`(제품 코드)와 `harness`(작업 방식)로 갈린다.
+
+| 날짜 | 결정 | scope | status |
+|---|---|---|---|
+| 2026-07-22 | [분석은 in-process 큐 + LangGraph fan-out으로 돌린다](decisions/2026-07-22-analysis-execution-engine.md) | service | active |
+| 2026-07-22 | [하네스를 버전 폴더로 나눈다](decisions/2026-07-22-harness-layout.md) | harness | active |
+| 2026-07-22 | [관측은 Langfuse로 한다](decisions/2026-07-22-observability-tool.md) | service | active |
+| 2026-07-22 | [이른 하네스를 걷어낸다](decisions/2026-07-22-strip-premature-harness.md) | harness | active |
+| 2026-07-23 | [임베딩을 MVP에 넣는다](decisions/2026-07-23-embedding-in-mvp.md) | service | active |
+| 2026-07-23 | [리뷰·아티팩트 skill은 실험으로 둔다](decisions/2026-07-23-experimental-review-artifact-skills.md) | harness | active |
+| 2026-07-25 | [전문가 agent 명단](decisions/2026-07-25-specialist-roster.md) | harness | active |
+| 2026-07-26 | [운영 배포 구성](decisions/2026-07-26-prod-deployment.md) | service | active |
+| 2026-07-28 | [checkpoint 커넥션 안정화](decisions/2026-07-28-checkpoint-connection-stability.md) | service | active |
+| 2026-07-31 | [분석 동시 실행에 상한을 두지 않는다](decisions/2026-07-31-no-analysis-concurrency-cap.md) | service | active |
+
+첫 번째는 결정 넷 중 하나(in-process 큐)가 APP-298에서 뒤집혔다. 나머지 셋이 살아 있어서
+문서 전체를 `superseded`로 두지 않고 본문에 표시했다.
+
+## archive — 안 고치는 것
+
+| 문서 | 무엇 |
+|---|---|
+| [2026-07-22-repo-knowledge-structure.md](archive/2026-07-22-repo-knowledge-structure.md) | 레포 지식 구조와 하네스 버전 관리를 정한 경위 |
+
+## 여기 없는 것
+
+| 무엇 | 어디 | 왜 여기 없나 |
+|---|---|---|
+| API·SSE 계약 원본 | `team-minswon/docs`의 `origin/main` | 복사하면 갈라진다. 읽기 전에 `git -C ../docs fetch origin`을 먼저 한다 |
+| 작업 방식 규칙과 skill | [`harness/v003-2026-07-25/`](../harness/v003-2026-07-25/README.md) | 문서가 아니라 실행되는 규칙이다 |
+| 각 레이어에 무엇을 넣나 | [`writing-code.md`](../harness/v003-2026-07-25/rules/writing-code.md) | 판정 흐름도가 원본이고 `architecture.md`가 링크한다 |
+| 명령어와 레포 규칙 다섯 | [`CLAUDE.md`](../CLAUDE.md) | 항상 읽히는 자리라 짧게 유지한다 |

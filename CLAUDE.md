@@ -78,18 +78,19 @@ uv run python -m scripts.harness_loop land   # merge flow: 리뷰 통과 PR 자�
   같은 사실을 두 문서에 적지 않는다. 링크한다
 - **결정을 남길 땐 `docs/decisions/`에 ADR 한 장.** frontmatter에 `scope`(harness|service)와
   `status`(active|superseded|reverted). **되돌리는 조건**을 반드시 적는다.
-  그게 없으면 잠정 결정이 영구 규칙처럼 굳는다. 색인 파일은 만들지 않는다. `ls`와 `grep`이 색인이다
+  그게 없으면 잠정 결정이 영구 규칙처럼 굳는다. **ADR을 더하면 `docs/README.md`의 결정 표에도
+  한 줄을 더한다.** 검사가 표와 frontmatter의 `scope`·`status`를 대조해서, 안 더하면 빨개진다.
+  손으로 지키는 색인은 안 만들지만 검사가 지키는 색인은 만든다
+
+**색인은 [`docs/README.md`](docs/README.md)다.** 무엇을 알고 싶은지로 찾게 되어 있고,
+목록이 실제 파일과 같은지는 `tests/unit/rules/test_docs_index.py`가 지킨다.
+여기에 같은 목록을 두 벌 두지 않는다.
+
+`docs/` 밖에 있는 둘만 적는다.
 
 | 무엇을 알고 싶은가 | 어디 |
 |---|---|
 | 우리가 구현할 API·SSE 이벤트 | [`../docs/contracts/`](../docs/contracts/README.md) |
-| 나중에 도입할 것과 트리거 | [`docs/roadmap.md`](docs/roadmap.md) |
-| 왜 이렇게 결정했나 | [`docs/decisions/`](docs/decisions/) |
-| 레포 지식 구조·하네스 버전 관리 | [지식 구조 재설계](docs/archive/2026-07-22-repo-knowledge-structure.md) |
-| 시스템 구도·레이어·모듈 배치 | [`docs/design/architecture.md`](docs/design/architecture.md) |
-| 분석 흐름 (class·sequence) | [`docs/design/analysis-sequence.md`](docs/design/analysis-sequence.md) |
-| 테이블과 마이그레이션 | [`docs/design/erd.md`](docs/design/erd.md) |
-| LangGraph 상태·평가·토큰 비용 | [`docs/llmops/`](docs/llmops/) |
 | 하네스 현재 버전 | [`harness/v003-2026-07-25/`](harness/v003-2026-07-25/README.md) |
 
 우리가 소유하지 않는 것: public edge, 유저 인증, 비즈니스 데이터 원본(note·user·workspace),

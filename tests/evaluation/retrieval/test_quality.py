@@ -4,7 +4,7 @@
 가짜 벡터라 멱등성만 보고, `chatbot/test_quality`는 `_FakeSearch`로 pgvector를 우회합니다.
 그래서 청킹·임베딩·코사인 검색이 깨져도 지금까지는 전부 초록이었습니다.
 
-돈이 들고 결과가 매번 같지 않습니다. `-m eval` + `OPENAI_API_KEY`가 있어야 돌고,
+돈이 들고 결과가 매번 같지 않습니다. `-m eval` + `LLM_API_KEY`가 있어야 돌고,
 스키마 fixture가 docker로 pgvector를 띄웁니다.
 """
 
@@ -128,7 +128,7 @@ def retrieval(request: pytest.FixtureRequest) -> _Ranked:
     실패합니다. 키가 있을 때만 DB를 세웁니다.
     """
     if not Settings.from_env().llm.api_key.get_secret_value():
-        pytest.skip("OPENAI_API_KEY가 없다")
+        pytest.skip("LLM_API_KEY가 없다")
     schema: str = request.getfixturevalue("schema")
     return asyncio.run(_embed_and_search(schema))
 

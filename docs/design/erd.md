@@ -12,9 +12,16 @@ server와 같은 Postgres 인스턴스를 쓰지만 database가 다르고, **cro
 erDiagram
     analysis_results {
         varchar analysis_id PK "heymoa-server가 발급한 13자 TSID (32자 제한)"
-        text overview "회의 개요 (markdown)"
-        text action_items "할 일 목록 (markdown). 없으면 빈 문자열"
-        text insights "인사이트 목록 (markdown). 없으면 빈 문자열"
+        jsonb sections "섹션 키 → markdown. 기본값 {}"
+        timestamptz created_at "기본값 now()"
+    }
+    transcript_embeddings {
+        bigint id PK
+        varchar note_id "server의 노트 id. 워크스페이스 경계를 이걸로 건다"
+        int chunk_index "0부터. note_id와 묶어 UNIQUE"
+        text text "조각 원문"
+        bigint start_ms "언제 나온 얘기인가"
+        vector embedding "1536차원. hnsw + vector_cosine_ops"
         timestamptz created_at "기본값 now()"
     }
     alembic_version {
@@ -32,8 +39,11 @@ erDiagram
 | 상태 컬럼이 없음 | 끝난 것만 들어온다. 진행 중은 저장하지 않는다 |
 | `varchar(32)` | TSID는 13자지만 형식이 바뀔 여지를 남겼다 |
 | 저장은 upsert | server 재요청과 원래 요청이 겹쳐 둘 다 끝날 수 있다 |
+| 섹션이 **칼럼이 아니라 JSONB** | 무엇을 분석할지는 `sections.yml`이 정한다. 섹션을 하나 더할 때 마이그레이션을 쓰게 되면 yml이 확장점인 의미가 없다 (`0004`) |
 
-`pgvector` 확장은 `0001`에서 설치했지만 쓰는 테이블은 아직 없다.
+`transcript_embeddings`의 `UNIQUE (note_id, chunk_index)`는 재적재 경로를 지킨다. 재적재는
+`note_id`로 지우고 다시 넣는 것이라, DELETE가 빠진 경로가 생기면 조용히 중복되는 대신
+여기서 터진다.
 
 ## 마이그레이션
 
@@ -41,16 +51,18 @@ erDiagram
 |---|---|---|
 | `0001` | `CREATE EXTENSION vector` | APP-69 |
 | `0002` | `analysis_results` | APP-96 |
+| `0003` | `transcript_embeddings` + hnsw 인덱스 | APP-78 |
+| `0004` | 섹션 칼럼 셋을 `sections` JSONB로 | APP-298 |
 
 `0001`은 되돌리지 않는다. 확장을 지우면 그걸 쓰는 다른 스키마까지 깨진다.
+
+`0004`는 **양방향으로 옛 행을 옮긴다.** 보관분은 워치독 재요청의 복구 경로라, 버리면 그
+분석들이 처음부터 다시 돈다.
 
 ## 앞으로 들어올 것
 
 ```mermaid
 erDiagram
-    analysis_results {
-        varchar analysis_id PK
-    }
     checkpoints {
         text thread_id PK "chatId. LangGraph가 만든다"
     }
@@ -60,10 +72,6 @@ erDiagram
     checkpoint_writes {
         text thread_id FK
     }
-    transcript_embeddings {
-        bigint id PK
-        vector embedding "pgvector"
-    }
     checkpoints ||--o{ checkpoint_blobs : "thread_id"
     checkpoints ||--o{ checkpoint_writes : "thread_id"
 ```
@@ -71,7 +79,6 @@ erDiagram
 | 테이블 | 만드는 주체 | 언제 |
 |---|---|---|
 | `checkpoint*` | **LangGraph가 자기 마이그레이션으로 만든다** | agent 채팅 |
-| `transcript_embeddings` | 우리 Alembic | 전사 임베딩 (APP-78) |
 
 **checkpoint 테이블을 Alembic으로 감싸지 않는다.** LangGraph가 `checkpoint_migrations`
 테이블로 자기 버전을 관리해서, 두 시스템이 같은 테이블을 건드리면 충돌한다.
