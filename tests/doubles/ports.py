@@ -15,9 +15,19 @@ from heymoa.application.interfaces.locking import SingleFlight
 from heymoa.domain.entities.analysis import AnalysisResult
 from heymoa.domain.exceptions import ContextUnavailableError
 from heymoa.domain.value_objects.transcript_chunk import TranscriptChunk
+from heymoa.infrastructure.approvals import InMemoryApprovalGate
 from heymoa.infrastructure.llm.prompts import PromptSource, ResolvedPrompt
 
-__all__ = ["Archive", "Blocking", "Measure", "Prompts", "Running", "Search", "Sources"]
+__all__ = [
+    "Archive",
+    "Blocking",
+    "Measure",
+    "Prompts",
+    "Running",
+    "Search",
+    "Sources",
+    "WatchedGate",
+]
 
 
 class Blocking:
@@ -147,3 +157,22 @@ class Sources(ContextSource):
         if self.breaks or self._notes is None:
             raise ContextUnavailableError(f"목록을 못 읽었습니다: {workspace_id}")
         return self._notes
+
+
+class WatchedGate(InMemoryApprovalGate):
+    """대기 중인 승인 id를 밖에서 볼 수 있는 게이트입니다.
+
+    **`ASGITransport`가 SSE를 통째로 버퍼링합니다.** 그래서 스트림을 읽으며 그 안에서
+    승인을 보내면 이미 턴이 끝난 뒤라 404를 받습니다. 실제 서버에서는 안 그렇지만,
+    통합 테스트가 그 경로를 보려면 승인 대기가 열린 순간을 알아야 합니다.
+
+    프로덕션 게이트를 상속만 합니다 — 판정은 그대로 두고 보는 창만 냅니다.
+    """
+
+    @property
+    def pending(self) -> list[str]:
+        return [
+            approval_id
+            for _, approval_id in self._waiting
+            if not self._waiting[(_, approval_id)].done()
+        ]  # noqa: SLF001

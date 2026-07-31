@@ -110,6 +110,7 @@ async def assembled(
     external: httpx.AsyncBaseTransport | None = None,
     approval_timeout: float = APPROVAL_TIMEOUT,
     analyzer: Any = None,
+    gate: Any = None,
 ) -> AsyncGenerator[Services]:
     """`container()`가 엮는 것을 같은 순서로 엮습니다. 밖으로 나가는 넷만 대역입니다."""
     engine = create_engine(database_url)
@@ -134,6 +135,7 @@ async def assembled(
             external,
             approval_timeout,
             analyzer,
+            gate,
         )
     finally:
         await notifier_client.aclose()
@@ -152,8 +154,9 @@ def _services(
     external: httpx.AsyncBaseTransport | None,
     approval_timeout: float,
     analyzer: Any,
+    gate: Any,
 ) -> Services:
-    gate = InMemoryApprovalGate()
+    gate = gate or InMemoryApprovalGate()
     models = _FixedRegistry(model)
     prompts = StaticPrompts(load_prompts())
     search = PgVectorTranscriptSearch(

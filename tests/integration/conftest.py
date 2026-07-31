@@ -34,6 +34,7 @@ def chat_app(
     embeddings: Any = None,
     approval_timeout: float = 300.0,
     analyzer: Any = None,
+    gate: Any = None,
 ) -> FastAPI:
     """대역을 끼운 앱입니다. 배선은 `tests/doubles/assembly.py`가 갖습니다.
 
@@ -49,6 +50,7 @@ def chat_app(
         external=external,
         approval_timeout=approval_timeout,
         analyzer=analyzer,
+        gate=gate,
     )
     return app
 

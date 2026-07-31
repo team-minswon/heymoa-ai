@@ -22,6 +22,7 @@ from sqlalchemy import create_engine, text
 
 from heymoa.application.services.transcript_indexing import TranscriptIndexingService
 from heymoa.domain.entities.transcript import Transcript, TranscriptSegment
+from heymoa.infrastructure.agent.branches.refusal import REFUSED
 from heymoa.infrastructure.llm.measure import TiktokenMeasure
 from heymoa.infrastructure.persistence.engine import create_engine as create_async_engine
 from heymoa.infrastructure.persistence.engine import create_session_factory
@@ -268,7 +269,8 @@ async def test_note_profile은_안_붙인_도구를_실행하지_않는다(seede
     # 오케스트레이터에는 핸드오프만 붙습니다. `linear_*`는 provider 안에서 붙습니다.
     assert any(name.startswith("handoff_") for name in bound), f"외부 연동이 안 붙었습니다: {bound}"
     tool_output = _seen(model)
-    assert "not a valid tool" in tool_output.lower(), f"안 붙인 도구가 실행됐습니다: {bound}"
+    # 거절 문구는 `branches/refusal.py`가 갖습니다. 여기 베껴 적으면 문구를 고칠 때 갈라집니다.
+    assert REFUSED.split("{")[0] in tool_output, f"안 붙인 도구가 실행됐습니다: {bound}"
 
 
 async def test_긴_전사를_읽어도_프롬프트가_무한히_안_커진다(seeded: str) -> None:

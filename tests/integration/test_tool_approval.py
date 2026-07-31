@@ -19,6 +19,7 @@ from langchain_core.messages import AIMessage, ToolCall
 from sqlalchemy import create_engine, text
 
 from tests.doubles.assembly import FakeEmbeddings
+from tests.doubles.ports import WatchedGate
 from tests.integration.conftest import (
     ScriptedChatModel,
     _Server,
@@ -121,6 +122,7 @@ def _creating_model(rounds: int = 1) -> ScriptedChatModel:
 
 def _app(db: str, model: ScriptedChatModel, external: _External) -> Any:
     # 승인이 안 오는 경로를 테스트가 300초 기다릴 수는 없습니다.
+    gate = WatchedGate()
     app = chat_app(
         db,
         model,
@@ -128,7 +130,11 @@ def _app(db: str, model: ScriptedChatModel, external: _External) -> Any:
         server=httpx.MockTransport(_Server()),
         external=httpx.MockTransport(external),
         approval_timeout=0.3,
+        gate=gate,
     )
+    # 승인 대기가 열린 순간을 보는 창입니다. `ASGITransport`가 SSE를 버퍼링해서
+    # 스트림에서 읽으면 이미 늦습니다.
+    app.state.gate = gate
     # 대본 모델을 테스트가 되읽는 자리입니다. 프로덕션 코드는 이 키를 모릅니다.
     app.state.model = model
     return app
@@ -174,12 +180,10 @@ async def _run(app: Any, client_timeout: float, decision: str | None) -> list[di
         async with httpx.AsyncClient(
             transport=ASGITransport(app=app), base_url="http://ai", timeout=client_timeout
         ) as client:
-            # **승인 id는 스트림이 흘려 줍니다.** 실제 클라이언트가 그것을 쓰므로
-            # 여기서도 같은 값을 씁니다 — 내부를 들여다보면 계약 밖 경로가 됩니다.
             for _ in range(400):
-                for card in [e for e in events if e["event"] == "tool_approval_request"]:
+                for approval_id in app.state.gate.pending:
                     response = await client.post(
-                        f"/internal/v1/agent-chats/{CHAT_ID}/approvals/{card['approvalId']}",
+                        f"/internal/v1/agent-chats/{CHAT_ID}/approvals/{approval_id}",
                         json={"decision": decision},
                     )
                     sent.append(response.status_code)
@@ -362,27 +366,38 @@ async def test_지난_턴의_승인_카드는_현재_대기를_못_푼다(approv
 
     같은 chat에서 지난 턴의 카드가 늦게 눌렸을 때 id가 겹치면 현재 대기가 그 승인으로
     풀립니다 — 사용자가 지금 카드를 보지도 않았는데 쓰기 도구가 돕니다.
+
+    턴마다 id가 다른 것 자체는 `unit/.../test_approval_ids.py`가 봅니다. 여기서는
+    **지난 것을 들이밀어도 안 풀리는가**만 봅니다.
     """
     external = _External()
-    app = _app(approval_db, _creating_model(rounds=2), external)
+    app = _app(approval_db, _creating_model(rounds=4), external)
 
     async with app.router.lifespan_context(app):
         first = await _run(app, client_timeout=10, decision=None)  # 타임아웃으로 끝냅니다
         stale = next(e for e in first if e["event"] == "tool_approval_request")["approvalId"]
 
-        second = await _run(app, client_timeout=10, decision=None)
-        second_ids = [e["approvalId"] for e in second if e["event"] == "tool_approval_request"]
+        # **두 번째 턴이 대기 중일 때 보내야 합니다.** 끝난 뒤에 보내면 무엇이든 404라
+        # 이 테스트가 아무것도 안 봅니다.
+        sent: list[int] = []
 
-        async with httpx.AsyncClient(
-            transport=ASGITransport(app=app), base_url="http://ai"
-        ) as client:
-            response = await client.post(
-                f"/internal/v1/agent-chats/{CHAT_ID}/approvals/{stale}",
-                json={"decision": "APPROVED"},
-            )
+        async def send_stale() -> None:
+            for _ in range(400):
+                if app.state.gate.pending:
+                    break
+                await asyncio.sleep(0.01)
+            async with httpx.AsyncClient(
+                transport=ASGITransport(app=app), base_url="http://ai"
+            ) as client:
+                response = await client.post(
+                    f"/internal/v1/agent-chats/{CHAT_ID}/approvals/{stale}",
+                    json={"decision": "APPROVED"},
+                )
+                sent.append(response.status_code)
 
-    assert response.status_code == 404, "지난 턴 카드가 현재 대기를 풀었습니다"
-    assert second_ids and second_ids[0] != stale, "턴마다 approvalId가 달라야 합니다"
+        await asyncio.gather(_run(app, client_timeout=10, decision=None), send_stale())
+
+    assert sent == [404], "지난 턴 카드가 현재 대기를 풀었습니다"
     assert external.calls == []
 
 
