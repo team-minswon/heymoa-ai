@@ -12,7 +12,10 @@ server와 같은 Postgres 인스턴스를 쓰지만 database가 다르고, **cro
 erDiagram
     analysis_results {
         varchar analysis_id PK "heymoa-server가 발급한 13자 TSID (32자 제한)"
-        jsonb sections "섹션 키 → markdown. 기본값 {}"
+        jsonb sections "섹션 키 → markdown. 읽을 때는 이것만 본다"
+        text overview "옛 칼럼. 되돌린 앱이 읽어서 같이 쓴다"
+        text action_items "옛 칼럼"
+        text insights "옛 칼럼"
         timestamptz created_at "기본값 now()"
     }
     transcript_embeddings {
@@ -40,6 +43,7 @@ erDiagram
 | `varchar(32)` | TSID는 13자지만 형식이 바뀔 여지를 남겼다 |
 | 저장은 upsert | server 재요청과 원래 요청이 겹쳐 둘 다 끝날 수 있다 |
 | 섹션이 **칼럼이 아니라 JSONB** | 무엇을 분석할지는 `sections.yml`이 정한다. 섹션을 하나 더할 때 마이그레이션을 쓰게 되면 yml이 확장점인 의미가 없다 (`0004`) |
+| 옛 칼럼 셋이 **아직 남아 있음** | `deploy.sh`가 마이그레이션을 컨테이너 교체보다 먼저 돌리고 실패하면 앱만 되돌린다. 같은 배포에서 지우면 되살아난 옛 앱이 없는 칼럼을 읽는다. 앱이 둘 다 쓰고, 지우는 것은 다음 배포다 (APP-316) |
 
 `transcript_embeddings`의 `UNIQUE (note_id, chunk_index)`는 재적재 경로를 지킨다. 재적재는
 `note_id`로 지우고 다시 넣는 것이라, DELETE가 빠진 경로가 생기면 조용히 중복되는 대신
@@ -52,12 +56,15 @@ erDiagram
 | `0001` | `CREATE EXTENSION vector` | APP-69 |
 | `0002` | `analysis_results` | APP-96 |
 | `0003` | `transcript_embeddings` + hnsw 인덱스 | APP-78 |
-| `0004` | 섹션 칼럼 셋을 `sections` JSONB로 | APP-298 |
+| `0004` | `sections` JSONB 추가와 옛 행 이관 (옛 칼럼은 남김) | APP-298 |
+| `0005` | 옛 `0004`가 지웠던 칼럼 복구. 이미 있으면 아무것도 안 한다 | APP-298 |
 
 `0001`은 되돌리지 않는다. 확장을 지우면 그걸 쓰는 다른 스키마까지 깨진다.
 
-`0004`는 **양방향으로 옛 행을 옮긴다.** 보관분은 워치독 재요청의 복구 경로라, 버리면 그
-분석들이 처음부터 다시 돈다.
+**파괴적 마이그레이션은 앱 배포와 분리해 두 번에 나눠 올린다** ([`deploy/README.md`](../../deploy/README.md)).
+`deploy.sh`가 마이그레이션을 컨테이너 교체보다 먼저 돌리고 헬스체크가 실패하면 앱만
+되돌리기 때문이다. 그래서 `0004`는 더하기만 하고, 옛 칼럼을 지우는 마이그레이션은 새 앱이
+운영에서 확인된 뒤에 따로 올린다.
 
 ## 앞으로 들어올 것
 

@@ -3,9 +3,11 @@
 from collections.abc import AsyncIterator
 
 import pytest
+from sqlalchemy import text
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 
 from heymoa.domain.entities.analysis import AnalysisResult
+from heymoa.infrastructure.persistence.analysis_archive import LEGACY_COLUMNS
 from heymoa.infrastructure.persistence.analysis_archive import PgAnalysisArchive as PgResultStore
 
 RESULT = AnalysisResult(
@@ -54,3 +56,23 @@ async def test_빈_문자열도_그대로_보관된다(store: PgResultStore) -> 
     await store.save("01JCCCCCCCCCC", empty)
 
     assert await store.get("01JCCCCCCCCCC") == empty
+
+
+@pytest.mark.parametrize("column", LEGACY_COLUMNS)
+async def test_옛_칼럼에도_같이_쓴다(migrated: str, store: PgResultStore, column: str) -> None:
+    """**되돌린 앱이 읽는 자리입니다.**
+
+    `deploy.sh`는 헬스체크가 실패하면 앱만 되돌리고 마이그레이션은 둡니다. 여기 안 쓰면
+    되살아난 옛 앱이 빈 문자열을 "끝난 결과"로 읽고 빈 분석을 callback으로 보냅니다.
+    """
+    await store.save("01JDDDDDDDDDD", RESULT)
+
+    engine = create_async_engine(migrated)
+    async with engine.connect() as conn:
+        stored = await conn.scalar(
+            text(f"SELECT {column} FROM analysis_results WHERE analysis_id = :id"),  # noqa: S608
+            {"id": "01JDDDDDDDDDD"},
+        )
+    await engine.dispose()
+
+    assert stored == RESULT.sections[column]

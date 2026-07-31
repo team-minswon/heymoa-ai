@@ -8,9 +8,20 @@ from sqlalchemy import create_engine, text
 
 ROOT = Path(__file__).resolve().parents[2]
 
-LATEST_REVISION = "0004"
+LATEST_REVISION = "0005"
 """마이그레이션을 더하면 여기도 올립니다. 하드코딩이 의도입니다.
 "head까지 갔다"만 보면 마이그레이션이 하나 빠져도 통과합니다."""
+
+
+def _alembic(url: str, *command: str) -> None:
+    result = subprocess.run(  # noqa: S603 — 인자가 전부 이 파일의 상수입니다
+        ["uv", "run", "alembic", *command],
+        cwd=ROOT,
+        env={**os.environ, "DATABASE_URL": url},
+        capture_output=True,
+        text=True,
+    )
+    assert result.returncode == 0, result.stderr
 
 
 def test_마이그레이션이_적용되고_pgvector가_설치된다(migrated: str) -> None:
@@ -34,17 +45,7 @@ def test_checkpoint_테이블은_alembic이_만들지_않는다(migrated: str) -
     바닥까지 내렸다가 다시 올려서 **Alembic이 만드는 것만** 봅니다.
     """
 
-    def alembic(*command: str) -> None:
-        result = subprocess.run(  # noqa: S603 — 인자가 전부 이 파일의 상수입니다
-            ["uv", "run", "alembic", *command],
-            cwd=ROOT,
-            env={**os.environ, "DATABASE_URL": migrated},
-            capture_output=True,
-            text=True,
-        )
-        assert result.returncode == 0, result.stderr
-
-    alembic("downgrade", "base")
+    _alembic(migrated, "downgrade", "base")
     engine = create_engine(migrated)
     with engine.begin() as conn:
         # LangGraph가 만든 것을 먼저 치웁니다. 이걸 남겨두면 Alembic이 만든 것과 안 갈립니다.
@@ -56,7 +57,7 @@ def test_checkpoint_테이블은_alembic이_만들지_않는다(migrated: str) -
         ):
             conn.execute(text(f"DROP TABLE IF EXISTS {table} CASCADE"))  # noqa: S608 — 상수입니다
     engine.dispose()
-    alembic("upgrade", "head")
+    _alembic(migrated, "upgrade", "head")
 
     engine = create_engine(migrated)
     with engine.connect() as conn:
@@ -66,6 +67,76 @@ def test_checkpoint_테이블은_alembic이_만들지_않는다(migrated: str) -
     engine.dispose()
 
     assert rows == []
+
+
+def test_되돌린_앱이_읽는_칼럼이_살아_있다(migrated: str) -> None:
+    """**파괴적 마이그레이션은 앱 배포와 분리해 두 번에 나눠 올립니다** (`deploy/README.md`).
+
+    `deploy.sh`는 컨테이너 교체보다 먼저 `alembic upgrade head`를 돌리고, 헬스체크가
+    실패하면 **앱만** 되돌립니다. 같은 배포에서 칼럼을 지우면 되살아난 옛 앱이 없는
+    칼럼을 읽습니다.
+
+    지우는 것은 새 앱이 운영에서 확인된 다음 배포의 몫입니다 (APP-316). 그때 이 검사도
+    같이 지웁니다.
+    """
+    engine = create_engine(migrated)
+    with engine.connect() as conn:
+        columns = {
+            row[0]
+            for row in conn.execute(
+                text(
+                    "SELECT column_name FROM information_schema.columns "
+                    "WHERE table_name = 'analysis_results'"
+                )
+            ).fetchall()
+        }
+    engine.dispose()
+
+    assert {"overview", "action_items", "insights"} <= columns
+    assert "sections" in columns
+
+
+def test_옛_0004가_지운_칼럼을_0005가_되살린다(migrated: str) -> None:
+    """**alembic은 같은 revision을 다시 실행하지 않습니다.**
+
+    `0004`가 한때 옛 칼럼을 drop했습니다. 그 판을 적용한 DB는 파일을 고쳐도 칼럼이 안
+    돌아오고, 새 앱이 그 칼럼을 포함한 SQL을 보내면 `UndefinedColumn`으로 죽습니다.
+    여기서 그 상황을 그대로 만들어 `0005`가 고치는지 봅니다.
+    """
+    engine = create_engine(migrated)
+    with engine.begin() as conn:
+        # 옛 칼럼은 `0002`가 NOT NULL에 기본값 없이 만들어서 채워야 들어갑니다.
+        conn.execute(
+            text(
+                "INSERT INTO analysis_results"
+                " (analysis_id, sections, overview, action_items, insights)"
+                " VALUES (:id, :s, '', '', '')"
+            ),
+            {"id": "01JMIGRATE001", "s": '{"overview": "되살아나야 하는 값"}'},
+        )
+        for name in ("overview", "action_items", "insights"):
+            conn.execute(text(f"ALTER TABLE analysis_results DROP COLUMN {name}"))  # noqa: S608
+        conn.execute(text("UPDATE alembic_version SET version_num = '0004'"))
+    engine.dispose()
+
+    _alembic(migrated, "upgrade", "head")
+
+    engine = create_engine(migrated)
+    with engine.connect() as conn:
+        restored = conn.scalar(
+            text("SELECT overview FROM analysis_results WHERE analysis_id = :id"),
+            {"id": "01JMIGRATE001"},
+        )
+    engine.dispose()
+
+    assert restored == "되살아나야 하는 값", "sections에서 역이관해야 합니다"
+
+
+def test_멀쩡한_DB에서_0005는_아무것도_안_한다(migrated: str) -> None:
+    """`0004`를 고친 뒤에 세운 DB에는 칼럼이 이미 있습니다. 두 번 더하면 터집니다."""
+    _alembic(migrated, "downgrade", "0004")
+
+    _alembic(migrated, "upgrade", "head")
 
 
 def test_비밀번호에_퍼센트가_있어도_마이그레이션이_뜬다() -> None:

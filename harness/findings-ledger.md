@@ -152,3 +152,4 @@ codex 리뷰 지적을 누적합니다. **append만 하고 규칙화하지 않�
 | 2026-07-30 | APP-298 | (미커밋) | src/heymoa/application/services/transcript_analysis.py | - | 재귀 끊기 | `_fulfil`이 2회차 연속. 순서 제약 넷을 손으로 엮으니 하나를 고칠 때 다른 하나가 빠짐. 패치 대신 설계 — 색인 수명을 `_alongside` 컨텍스트 매니저로 옮겨 어떤 경로로 나가도 회수가 보장되고, callback 격리를 `_tell_succeeded` 한 자리로 모음 |
 | 2026-07-31 | APP-298 | #80 | skills-lock.json | P2 | 범위 오염 | `git add -A`가 무관한 외부 skill 묶음(`.agents/` 1.5MB, 211파일)을 딸려 커밋. diff가 641파일로 부풀어 리뷰 범위가 흐려짐 (수용 — 추적 해제 + .gitignore) |
 | 2026-07-31 | APP-298 | #81 | tests/evaluation/chatbot/test_generation_quality.py | P3 | 구현 불일치 | 판정자만 폐기 예정 `langchain_community.chat_models.ChatLiteLLM`을 import. 실제 모델 경로는 `langchain_litellm` (수용 — 통일) |
+| 2026-07-31 | APP-298 | #82 | migrations/versions/0004_analysis_sections.py | P1 | 스키마 복구 누락 | 옛 `0004`가 drop한 칼럼을 파일 수정으로 되살릴 수 없음. alembic이 같은 revision을 재실행 안 해서 그 DB는 `UndefinedColumn`으로 죽음 (수용 — `0005` 복구 리비전 추가) |
