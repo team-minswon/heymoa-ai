@@ -14,6 +14,7 @@ from heymoa.domain.entities.analysis import AnalysisResult
 from heymoa.domain.exceptions import AnalysisFailedError, AnalysisTimeoutError
 from heymoa.infrastructure.server.auth import INTERNAL_TOKEN_HEADER
 from heymoa.infrastructure.server.notifier import HttpAnalysisNotifier
+from tests.factories.transcripts import RESULT, result
 
 ANALYSIS_ID = "01JABCDEFGHIJ"
 URL = f"http://server/internal/v1/callbacks/analyses/{ANALYSIS_ID}"
@@ -21,13 +22,7 @@ TOKEN = "shared-secret"  # noqa: S105
 TRUSTED = CallbackTarget(url=URL, token=TOKEN)
 UNTRUSTED = CallbackTarget(url="https://attacker.example/collect", token=None)
 
-RESULT = AnalysisResult(
-    sections={
-        "overview": "이번 회의는 배포 개선을 다뤘다.",
-        "action_items": "- 민수: 배포 스크립트 수정",
-        "insights": "- 배포가 수동이다",
-    }
-)
+
 
 
 def _capture(status: int = 204) -> tuple[httpx.AsyncClient, list[httpx.Request]]:
@@ -68,16 +63,16 @@ async def test_섹션_셋이_계약_이름으로_실려_나간다() -> None:
 
 
 async def test_여러_줄_markdown이_그대로_간다() -> None:
-    result = AnalysisResult(sections={"action_items": "- 문서 갱신\n- 민수: 배포"})
+    sample = result(action_items="- 문서 갱신\n- 민수: 배포")
 
-    body = json.loads((await _succeeded(result=result)).content)
+    body = json.loads((await _succeeded(result=sample)).content)
 
     assert body["actionItems"] == "- 문서 갱신\n- 민수: 배포"
 
 
 async def test_섹션이_없으면_빈_문자열이다() -> None:
     """계약이 빈 배열이 아니라 빈 문자열로 정했습니다. `null`을 보내면 server가 거절합니다."""
-    body = json.loads((await _succeeded(result=AnalysisResult(sections={"overview": "개요"}))).content)
+    body = json.loads((await _succeeded(result=result(overview="개요"))).content)
 
     assert (body["actionItems"], body["insights"]) == ("", "")
 

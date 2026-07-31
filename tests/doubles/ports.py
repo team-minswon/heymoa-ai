@@ -1,0 +1,115 @@
+"""안쪽이 정의한 인터페이스의 대역. DB도 HTTP도 LLM도 없이 돌립니다.
+
+**하나가 여러 상황을 겸합니다.** 상황마다 클래스를 만들면 같은 대역이 파일마다 조금씩
+다르게 생겨서, 어느 테스트가 무엇을 가정하는지 읽을 수 없게 됩니다.
+"""
+
+import asyncio
+from collections.abc import AsyncGenerator, Sequence
+from contextlib import asynccontextmanager
+
+from heymoa.application.interfaces.analysis_archive import AnalysisArchive
+from heymoa.application.interfaces.locking import SingleFlight
+from heymoa.domain.entities.analysis import AnalysisResult
+from heymoa.domain.value_objects.transcript_chunk import TranscriptChunk
+from heymoa.infrastructure.llm.prompts import PromptSource, ResolvedPrompt
+
+__all__ = ["Archive", "Blocking", "Measure", "Prompts", "Running", "Search"]
+
+
+class Blocking:
+    """멈춘 협력자입니다. 부르면 깨울 때까지 돌아오지 않습니다.
+
+    **멈추는 것과 실패하는 것은 다릅니다.** 실패를 삼키는 것만으로는 "요약이 끝났는데
+    맡긴 쪽 Job이 계속 기다린다"를 못 잡습니다.
+    """
+
+    def __init__(self) -> None:
+        self.entered = asyncio.Event()
+        self.release = asyncio.Event()
+
+    async def block(self) -> None:
+        self.entered.set()
+        await self.release.wait()
+
+
+class Prompts(PromptSource):
+    """언제나 같은 지시를 냅니다. `linked`를 주면 Langfuse 링크가 붙은 것처럼 굽니다."""
+
+    def __init__(self, text: str = "지시", linked: object | None = None) -> None:
+        self._text = text
+        self._linked = linked
+
+    async def resolve(self, name: str) -> ResolvedPrompt:
+        return ResolvedPrompt(self._text, self._linked)
+
+
+class Measure:
+    """글자 수로 셉니다. 실제 토큰 계산은 `TiktokenMeasure`가 갖습니다."""
+
+    def size_of(self, text: str) -> int:
+        return len(text)
+
+
+class Search:
+    """색인과 검색 창구입니다. 부른 기록만 남깁니다."""
+
+    def __init__(self, blocking: Blocking | None = None, *, breaks: bool = False) -> None:
+        self.blocking = blocking
+        self.breaks = breaks
+        self.calls: list[tuple[str, tuple[TranscriptChunk, ...]]] = []
+
+    @property
+    def indexed(self) -> bool:
+        return bool(self.calls)
+
+    @property
+    def note_ids(self) -> list[str]:
+        return [note_id for note_id, _ in self.calls]
+
+    async def reindex(self, note_id: str, chunks: Sequence[TranscriptChunk]) -> None:
+        if self.blocking is not None:
+            await self.blocking.block()
+        if self.breaks:
+            raise ConnectionError("임베딩이 죽었습니다")
+        self.calls.append((note_id, tuple(chunks)))
+
+    async def find_similar(self, scope: object, query: str, limit: int) -> list[object]:
+        return []
+
+
+class Archive(AnalysisArchive):
+    """보관소입니다. `kept`를 주면 이미 끝난 잡이 됩니다."""
+
+    def __init__(
+        self,
+        blocking: Blocking | None = None,
+        *,
+        kept: AnalysisResult | None = None,
+        breaks_on_get: bool = False,
+    ) -> None:
+        self.blocking = blocking
+        self.kept = kept
+        self.breaks_on_get = breaks_on_get
+        self.saved: list[str] = []
+
+    async def get(self, analysis_id: str) -> AnalysisResult | None:
+        if self.breaks_on_get:
+            raise ConnectionError("DB가 죽었습니다")
+        return self.kept
+
+    async def save(self, analysis_id: str, result: AnalysisResult) -> None:
+        if self.blocking is not None:
+            await self.blocking.block()
+        self.saved.append(analysis_id)
+
+
+class Running(SingleFlight):
+    """겹침 판정입니다. `taken`이면 같은 잡이 이미 돌고 있는 상황입니다."""
+
+    def __init__(self, *, taken: bool = False) -> None:
+        self._taken = taken
+
+    @asynccontextmanager
+    async def claim(self, key: str) -> AsyncGenerator[bool]:
+        yield not self._taken

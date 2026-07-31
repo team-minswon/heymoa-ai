@@ -10,7 +10,7 @@ from heymoa.infrastructure.tools import default_catalog, linear
 from tests.unit.infrastructure.tools.linear.bodies import TEAM_OPTIONS_BODY
 from tests.unit.infrastructure.tools.harness import replies as _replies
 from tests.unit.infrastructure.tools.harness import run as _run
-from tests.unit.infrastructure.tools.harness import token_for
+from tests.factories.chat import token_for
 
 TOKEN = token_for("linear")
 

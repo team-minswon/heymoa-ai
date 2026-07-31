@@ -12,40 +12,23 @@ import httpx
 from langchain.tools import ToolRuntime
 from langchain_core.tools import BaseTool
 
-from heymoa.application.dto.credentials import ToolCredentials
-from heymoa.domain.entities.chat import ChatScope, ChatTurn
 from heymoa.infrastructure.external.http import Transport
-from heymoa.infrastructure.observability import CHAT, TurnMetrics
 from heymoa.infrastructure.runtime import AgentContext
 from heymoa.infrastructure.tools.catalog import ToolDeps
 from heymoa.infrastructure.tools.result import ToolResult
+from tests.factories.chat import context, token_for
 
 __all__ = ["Handler", "echoing", "failing", "replies", "run", "token_for"]
 
 type Handler = Callable[[httpx.Request], httpx.Response]
 
 
-def token_for(provider: str) -> str:
-    """그 provider의 자격 자리표시자입니다. 값 자체는 아무 의미가 없습니다."""
-    return f"{provider}-token"
-
 
 def _runtime(providers: tuple[str, ...]) -> ToolRuntime[AgentContext]:
     """`ToolNode`가 주입하는 것을 손으로 만듭니다. 도구가 읽는 것은 맥락뿐입니다."""
-    context = AgentContext(
-        turn=ChatTurn(
-            chat_id="0CHAT00000001",
-            message="이슈로 만들어 주세요",
-            scope=ChatScope.WORKSPACE,
-            workspace_id="0WS0000000001",
-        ),
-        credentials=ToolCredentials({name: token_for(name) for name in providers}),
-        sources=None,  # type: ignore[arg-type]
-        metrics=TurnMetrics(feature=CHAT, run_key="t"),
-    )
     return ToolRuntime(
         state={},
-        context=context,
+        context=context(*providers),
         config={},
         stream_writer=lambda _: None,
         tool_call_id="c1",
