@@ -28,6 +28,19 @@ def test_추론_강도를_모델_인자로_내린다() -> None:
     assert _model().model_kwargs["reasoning_effort"] == "low"
 
 
+def test_토큰을_흘린다() -> None:
+    """**안 켜면 채팅 답이 사용자에게 한 글자도 안 갑니다.**
+
+    노드가 `ainvoke`로 부르는데, 이 값이 없으면 모델이 토큰 콜백을 하나도 안 냅니다.
+    그러면 그래프의 messages 스트림이 비어서 `TextDelta`가 한 번도 안 나갑니다.
+    답은 정상으로 만들어지고 도구도 도는데 화면만 빈 채로 턴이 끝납니다.
+
+    **단위 테스트로는 여기가 유일한 방어선입니다.** 대본 모델은 청크를 직접 내서
+    이 값과 무관하게 초록입니다. 실제로 eval을 돌리고서야 드러났습니다.
+    """
+    assert _model().streaming is True
+
+
 def test_토큰_사용량을_켠다() -> None:
     """**안 켜면 스트리밍 응답에 사용량이 안 실립니다.** 캐시 적중률이 통째로 안 보입니다."""
     assert _model().stream_options == {"include_usage": True}

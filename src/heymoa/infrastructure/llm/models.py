@@ -26,6 +26,10 @@ def build(spec: NodeSpec, api_key: str | None, api_base: str | None) -> ChatLite
         # 추론 강도. OpenAI 계열의 이름이라 그쪽으로만 내려갑니다.
         model_kwargs={"reasoning_effort": spec.effort.value},
         request_timeout=REQUEST_TIMEOUT_SECONDS,
+        # **안 켜면 채팅 답이 사용자에게 한 글자도 안 갑니다.** 노드가 `ainvoke`로 부르는데,
+        # 이 값이 없으면 모델이 토큰 콜백을 하나도 안 내서 그래프의 messages 스트림이 빕니다.
+        # 답은 정상으로 만들어지고 도구도 도는데 화면만 빈 채로 턴이 끝납니다.
+        streaming=True,
         # 안 켜면 스트리밍 응답에 토큰 사용량이 안 실립니다. 캐시 적중률이 안 보입니다.
         stream_options={"include_usage": True},
     )

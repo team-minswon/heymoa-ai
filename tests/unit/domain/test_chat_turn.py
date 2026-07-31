@@ -73,6 +73,18 @@ def test_적어_둔_축이_다르면_안_걸린다() -> None:
     assert not ProfileMatch(kind=ChatKind.PERSONAL).matches(NOTE_SHARED)
 
 
+def test_값이_문자열로_와도_걸린다() -> None:
+    """**`is`로 비교하면 여기서 조용히 어긋납니다.**
+
+    `StrEnum`이라 같은 값이 문자열로 들어올 수 있습니다. 그러면 아무 역할도 안 걸려서
+    노트 대화가 워크스페이스 역할로 떨어지고, 모델은 노트 본문 대신 빈 목록을 받아
+    "노트가 없습니다"라고 답합니다. eval을 실제 모델로 돌리고서야 드러났습니다.
+    """
+    plain = _turn(scope="note", note_id="n1", chat_kind="shared")
+
+    assert ProfileMatch(scope=ChatScope.NOTE, kind=ChatKind.SHARED).matches(plain)
+
+
 @pytest.mark.parametrize(
     ("match", "count"),
     [

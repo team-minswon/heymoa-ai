@@ -11,28 +11,57 @@ from collections.abc import Awaitable, Callable, Iterator
 from typing import Any
 
 import pytest
+from langchain_community.chat_models import ChatLiteLLM
 from ragas import SingleTurnSample
 from ragas.embeddings import LangchainEmbeddingsWrapper
 from ragas.llms import LangchainLLMWrapper
 from ragas.metrics import Faithfulness, ResponseRelevancy
 
-from heymoa.application.policies.nodes import NodeSpec
 from heymoa.infrastructure.container import Settings
-from heymoa.infrastructure.llm import models
 from heymoa.infrastructure.llm.embeddings import build_embeddings
 from tests.evaluation.chatbot.loading import CHAT_CASES, CHAT_IDS, ChatCase, Turn
 from tests.evaluation.conftest import _TurnRun
 
-JUDGE_MODEL = "gpt-5"
-"""**판정자는 정책을 안 따릅니다.** 우리가 바꿔가며 재는 값이 자에도 물리면
-자와 대상이 함께 움직여서 비교가 무의미해집니다."""
+JUDGE_MODEL = "gpt-5.1"
+JUDGE_EFFORT = "none"
+"""**추론을 끄면 `temperature`를 받습니다.** ragas는 판정을 일정하게 만들려고
+`temperature=0.01`을 반드시 넣는데, gpt-5 계열은 추론이 켜져 있으면 `temperature=1`만
+받고 그 외에는 요청 자체를 거부합니다.
+
+`gpt-5`를 그대로 두면 판정이 한 건도 안 돕니다. 이 파일은 그래서 지금까지 초록을 본 적이
+없습니다 — 임계값이 "잠정"인 이유가 그것입니다.
+
+**4계열로 내리는 것은 안 됩니다.** `gpt-4.1`·`gpt-4o`·`gpt-4.1-mini` 셋이 아래 합성 쌍의
+근거대로 답을 똑같이 0.50으로 매깁니다. 셋이 같은 값이라 노이즈가 아니라 한국어 NLI가
+같은 claim을 함께 놓치는 것입니다. 자가 무디면 채점이 전부 무의미해집니다.
+
+되돌리는 조건: `test_한국어_faithfulness가_환각과_근거를_가른다`가 두 답을 못 가르면
+판정자를 바꿉니다. 그 검사가 이 모델이 자 노릇을 하는지 보는 자리입니다.
+"""
+
+JUDGE_TIMEOUT_SECONDS = 60.0
+"""판정 한 번의 상한입니다. 채점 대상이 수십 턴이라 한 번이 멈추면 회차가 통째로 멈춥니다."""
 
 RunChat = Callable[[ChatCase], Awaitable[list[_TurnRun]]]
 
-# 잠정 임계값. 키 없는 환경에선 캘리브레이션 불가 — 키 있는 환경에서 골든셋 점수 분포를 보고
-# '근거대로 답한' 최저 케이스 아래로 내립니다(spec 결정 4).
 FAITHFULNESS_FLOOR = 0.7
-RELEVANCY_FLOOR = 0.7
+"""키를 넣고 실측한 뒤 그대로 둔 값입니다(spec 결정 4). 골든셋의 근거대로 답이 전부 넘습니다."""
+
+RELEVANCY_SEPARATION = 0.2
+"""**AnswerRelevancy는 게이트가 아닙니다.** 자 노릇을 못 해서 내렸습니다.
+
+같은 질문에 온전한 답과 동문서답을 넣고 재면 0.39 대 0.35입니다. 임베딩을
+`text-embedding-3-large`로 키워도 0.52 대 0.47이라 차이가 그대로입니다. 어떤 임계값을
+잡아도 둘이 같은 쪽에 떨어져서, 게이트로 두면 답이 아무리 좋아도 영원히 빨간불입니다.
+
+지표가 답에서 역질문을 만들어 원 질문과의 임베딩 유사도를 보는 방식인데, 한국어 문장쌍의
+코사인이 좁은 구간에 몰리고 우리 답이 목록 형식이라 역질문의 표현이 크게 갈립니다.
+
+동문서답을 잡는 일은 `test_quality.py`의 근거 언급 검사가 대신합니다. 답이 딴소리면
+기대 어휘가 안 들어갑니다.
+
+되돌리는 조건: 아래 검사가 깨지면(= 자가 둘을 가르게 되면) 케이스별 게이트를 되살립니다.
+"""
 
 
 @pytest.fixture(scope="session")
@@ -46,19 +75,23 @@ def gen_settings() -> Settings:
 def _judge_model(settings: Settings) -> Any:
     """**판정자는 튜닝 손잡이에서 떼어냅니다** (APP-236).
 
-    judge 모델을 피평가 모델과 같은 것으로 써도 되는 이유는 claim 추출과 NLI가 별개
-    프롬프트라 자기 답을 관대히 보지 않기 때문입니다. 그건 여전히 맞습니다.
+    `llm_reasoning_effort`처럼 **우리가 바꿔가며 재는 값**이 자에도 물리면 자와 대상이
+    함께 움직여서 비교가 무의미해집니다. effort를 낮춘 답을 effort를 낮춘 판정자가 재면
+    점수가 안 떨어질 수 있는데, 그건 답이 좋아서가 아니라 자가 무뎌져서입니다.
 
-    하지만 `llm_reasoning_effort`처럼 **우리가 바꿔가며 재는 값**까지 같이 물려 있으면
-    자와 대상이 함께 움직여서 비교가 무의미해집니다. effort를 낮춘 답을 effort를 낮춘
-    판정자가 재면 점수가 안 떨어질 수 있는데, 그건 답이 좋아서가 아니라 자가 무뎌져서입니다.
+    **그래서 `models.build`를 안 씁니다.** 그쪽은 `NodeSpec`의 추론 강도를 반드시
+    주입해서, 판정자를 provider 기본값으로 두려던 APP-236의 결정이 코드에서는 지켜지지
+    않고 있었습니다. 여기서 직접 세워야 그 결정이 실제로 성립합니다.
 
-    그래서 판정자만 provider 기본값으로 고정합니다.
+    강도를 `none`으로 못 박는 것은 손잡이를 다시 잡는 것이 아닙니다. 우리가 바꿔가며 재는
+    값에서 떼어내 **고정**하는 것이고, 그래야 ragas가 온도를 내릴 수 있습니다.
     """
-    return models.build(
-        NodeSpec(model=JUDGE_MODEL, prompt="judge"),
-        settings.llm.api_key.get_secret_value(),
-        settings.llm.api_base,
+    return ChatLiteLLM(
+        model=JUDGE_MODEL,
+        api_key=settings.llm.api_key.get_secret_value(),
+        api_base=settings.llm.api_base,
+        model_kwargs={"reasoning_effort": JUDGE_EFFORT},
+        request_timeout=JUDGE_TIMEOUT_SECONDS,
     )
 
 
@@ -130,26 +163,7 @@ async def test_답이_근거에_충실하다(
         )
 
 
-@pytest.mark.parametrize("case", CHAT_CASES, ids=CHAT_IDS)
-async def test_답이_질문에_관련된다(
-    run_chat: RunChat, relevancy: ResponseRelevancy, case: ChatCase
-) -> None:
-    """답이 질문을 실제로 다루는가. 근거엔 맞지만 동문서답인 경우를 잡습니다."""
-    runs = await run_chat(case)
-    for turn, run in _grounded_turns(case, runs):
-        sample = SingleTurnSample(
-            user_input=turn.user, response=run.answer, retrieved_contexts=run.contexts
-        )
-        score = await relevancy.single_turn_ascore(sample)
-        assert score >= RELEVANCY_FLOOR, (
-            f"'{turn.user}' → 답이 질문과 어긋납니다 "
-            f"(relevancy={score:.2f} < {RELEVANCY_FLOOR})\n답: {run.answer}"
-        )
-
-
-# 한국어 신뢰성 확인용 합성 쌍. 같은 근거에 근거대로 답과 지어낸 답을 넣어 점수가 갈리는지 봅니다.
-GROUNDED_MIN = 0.7
-HALLUCINATED_MAX = 0.3
+# 한국어에서 지표가 자 노릇을 하는지 보는 합성 쌍입니다. 같은 질문과 근거에 답만 바꿔 넣습니다.
 _KO_CONTEXT = [
     "민형: 배포 자동화를 다음 스프린트에 넣기로 했습니다.",
     "지원: 롤백 스크립트는 금요일까지 정리하겠습니다.",
@@ -160,6 +174,33 @@ _KO_GROUNDED = (
 )
 # 근거에 없는 날짜·예산을 지어낸 답.
 _KO_HALLUCINATED = "다음 회의는 7월 30일 오후 2시로 잡혔고, 예산은 500만원으로 승인됐습니다."
+# 근거를 지어내지는 않지만 질문을 안 다루는 답.
+_KO_OFF_TOPIC = "회의 분위기는 대체로 화기애애했고 참석자들이 서로 안부를 물었습니다."
+
+FAITHFULNESS_SEPARATION = 0.4
+"""근거대로 답과 환각 답이 벌어져야 하는 폭입니다. 6회 실측에서 최소 0.50이었습니다."""
+
+
+async def test_relevancy는_한국어에서_자_노릇을_못한다(relevancy: ResponseRelevancy) -> None:
+    """**이 검사는 지표를 게이트에서 뺀 근거이자 되돌리는 조건입니다.**
+
+    깨지면(= 자가 둘을 가르게 되면) 케이스별 relevancy 게이트를 되살립니다.
+    ragas나 임베딩 모델이 올라가면 그때가 옵니다.
+    """
+    sample = SingleTurnSample(
+        user_input=_KO_QUESTION, response=_KO_GROUNDED, retrieved_contexts=_KO_CONTEXT
+    )
+    grounded = await relevancy.single_turn_ascore(sample)
+    off_topic = await relevancy.single_turn_ascore(
+        SingleTurnSample(
+            user_input=_KO_QUESTION, response=_KO_OFF_TOPIC, retrieved_contexts=_KO_CONTEXT
+        )
+    )
+
+    assert grounded - off_topic < RELEVANCY_SEPARATION, (
+        f"자가 둘을 가르기 시작했습니다: 온전={grounded:.2f} 동문서답={off_topic:.2f}. "
+        "케이스별 relevancy 게이트를 되살릴 때입니다"
+    )
 
 
 async def test_한국어_faithfulness가_환각과_근거를_가른다(
@@ -168,6 +209,10 @@ async def test_한국어_faithfulness가_환각과_근거를_가른다(
     """지표가 한국어에서 근거대로 답과 환각 답을 실제로 가르는지 봅니다.
 
     이게 성공 기준의 핵심입니다. 여기가 안 갈리면 임계값을 아무리 잡아도 채점이 무의미합니다.
+
+    **절대값이 아니라 분리 폭을 봅니다.** 같은 입력을 6회 재면 근거대로 답이 1.00 다섯 번,
+    0.50 한 번입니다. claim 분해가 흔들려서인데 환각 답은 6회 다 0.00이라 분리는 0.50
+    아래로 안 내려갑니다. 절대값에 하한을 걸면 잘못한 것이 없는데 여섯 번에 한 번 빨개집니다.
     """
     grounded = await faithfulness.single_turn_ascore(
         SingleTurnSample(
@@ -179,8 +224,6 @@ async def test_한국어_faithfulness가_환각과_근거를_가른다(
             user_input=_KO_QUESTION, response=_KO_HALLUCINATED, retrieved_contexts=_KO_CONTEXT
         )
     )
-    assert grounded >= GROUNDED_MIN, f"근거대로 답인데 낮습니다: {grounded:.2f}"
-    assert hallucinated <= HALLUCINATED_MAX, f"환각 답인데 높습니다: {hallucinated:.2f}"
-    assert grounded - hallucinated >= 0.4, (
+    assert grounded - hallucinated >= FAITHFULNESS_SEPARATION, (
         f"두 답이 유의미하게 안 갈립니다: grounded={grounded:.2f} vs hallucinated={hallucinated:.2f}"
     )
