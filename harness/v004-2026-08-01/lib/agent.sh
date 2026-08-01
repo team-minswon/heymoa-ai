@@ -11,6 +11,14 @@
 
 _agent_repo() { git rev-parse --show-toplevel 2>/dev/null; }
 
+# 모델과 추론 강도는 직군이 정합니다. AGENT.md frontmatter의 `model`·`effort`를
+# 그대로 넘깁니다 — 읽기만 하는 직군에 옵스를 태울 이유가 없습니다.
+_agent_front() {
+  awk -v k="$2" -F': *' '
+    /^---$/ { n++; if (n == 2) exit; next }
+    n == 1 && $1 == k { print $2; exit }' "$1" 2>/dev/null
+}
+
 # 사람이 없는 구간은 격리 안에서만 돕니다. 메인 워크트리에서 무인으로 돌면
 # 되돌릴 수 없는 것을 되돌릴 수 없이 만듭니다.
 _agent_require_sandbox() {
@@ -22,7 +30,7 @@ _agent_require_sandbox() {
 
 _agent_prompt() {
   local name=$1 issue=$2 mode=$3 task=$4
-  printf '%s\n' "Linear 이슈 $issue를 맡습니다. 당신은 $name 입니다."
+  printf '%s\n' "Linear 이슈 ${issue}를 맡습니다. 당신은 $name 입니다."
   printf '%s\n' "무엇을 내야 하는지와 형식은 당신의 AGENT.md에 있습니다. 절 이름을 바꾸지 마세요."
   printf '%s\n' "낸 뒤에 checks.sh가 형식을 판정합니다. 통과하지 못하면 되돌아옵니다."
   if [ "$mode" = unattended ]; then
@@ -46,17 +54,32 @@ agent_run() {
   mkdir -p "$work" || return 1
 
   _agent_prompt "$name" "$issue" "$mode" "$task" >"$work/prompt.md"
-  claude -p --agent "$name" --permission-mode acceptEdits "$(cat "$work/prompt.md")" \
-    >"$work/report.md" 2>&1
+
+  local model effort opts=()
+  model=$(_agent_front "$dir/AGENT.md" model)
+  effort=$(_agent_front "$dir/AGENT.md" effort)
+  [ -n "$model" ] && opts+=(--model "$model")
+  [ -n "$effort" ] && opts+=(--effort "$effort")
+
+  # 이 세션이 대화가 아니라 직군이라는 것을 hook에 알립니다. 안 넘기면 관측에
+  # `main`으로 잡혀서 누가 도는지가 사라집니다
+  local t0 t1
+  t0=$(date +%s)
+  HARNESS_AGENT="$name" \
+    claude -p --agent "$name" --permission-mode acceptEdits "${opts[@]}" \
+    "$(cat "$work/prompt.md")" >"$work/report.md" 2>&1
   local rc=$?
+  t1=$(date +%s)
   if [ $rc -ne 0 ]; then
-    printf 'fail\t%s\tclaude 종료 코드 %s\n' "$mode" "$rc" >"$work/status"
+    printf 'fail\t%s\t%s\t%s\tclaude 종료 코드 %s\n' \
+      "$mode" "$((t1 - t0))" "${model:-기본}" "$rc" >"$work/status"
     return 1
   fi
 
   "$dir/checks.sh" "$issue" >"$work/checks.txt" 2>&1
   rc=$?
   cat "$work/checks.txt"
-  printf '%s\t%s\n' "$([ $rc -eq 0 ] && echo ok || echo fail)" "$mode" >"$work/status"
+  printf '%s\t%s\t%s\t%s\n' \
+    "$([ $rc -eq 0 ] && echo ok || echo fail)" "$mode" "$((t1 - t0))" "${model:-기본}" >"$work/status"
   return $rc
 }

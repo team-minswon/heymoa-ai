@@ -48,6 +48,8 @@ IFS=$'\t' read -r ev agent spawn tool arg sid aid tpath < <(
 # tmux 안에서는 `WEZTERM_PANE`을 쓰면 안 됩니다. tmux 서버가 뜰 때 값이 굳어서
 # 모든 tmux pane이 같은 값을 보고, 실행이 한 파일에 섞입니다. `TMUX_PANE`이
 # pane마다 다릅니다. 둘 다 없으면(cron·CI) 세션으로 가릅니다
+# 물려받은 값은 덮어쓰기 전에 챙깁니다. 이게 있으면 러너 안에서 불린 세션입니다
+inner="${WF_RUN:-}"
 export WF_RUN="${TMUX_PANE:-${WEZTERM_PANE:-$sid}}"
 WF_RUN="${WF_RUN#%}"
 
@@ -62,12 +64,63 @@ _agent_row() {
     "$(date +%H:%M:%S)" "$1" "$agent" "$aid" "$tpath" >>"$WF_DIR/agents.tsv" 2>/dev/null || true
 }
 
+# 이 세션이 무엇인가. 러너가 띄운 직군이면 그 이름, 사람과 대화하는 세션이면 `main`.
+# 관측에서 둘이 안 갈리면 누가 도는지가 사라집니다
+self="${HARNESS_AGENT:-main}"
+
+# 대화하는 세션과 워크플로가 부른 직군은 규칙이 다릅니다. 양쪽 다 CLAUDE.md를 읽으므로
+# 어느 쪽인지를 세션 시작에 알려 줍니다 (CLAUDE.md 규칙 6이 원본입니다)
+_scope_context() {
+  if [ "$self" = main ]; then
+    printf '%s' "이 세션은 사람과 대화하는 세션입니다. CLAUDE.md 규칙 6이 걸립니다 — 기본값은 말만 하는 것이고, 파일을 만들거나 고치는 것은 사용자가 반영을 지시했을 때만 합니다. \"논의해보자\"·\"필요할 것 같아\"·\"만들어야 할 것 같아\"는 반영 지시가 아닙니다."
+  else
+    printf '%s' "이 세션은 워크플로가 부른 직군 ${self} 입니다. 파일을 고치는 것이 일이므로 CLAUDE.md 규칙 6(반영은 말할 때만)은 걸리지 않습니다. 무엇을 낼지는 당신의 AGENT.md가 정하고, 냈는지는 checks.sh가 판정합니다."
+  fi
+}
+
 # shellcheck source=../lib/wf.sh
 source "$(dirname "${BASH_SOURCE[0]}")/../lib/wf.sh" 2>/dev/null || exit 0
 
+# 사람이 앉은 세션에만 화면을 붙입니다. 무인 게이트가 `main`을 부를 때 그 세션도
+# 여기를 지나가는데, 러너가 켜 둔 `WF_RUN`이 그것을 가릅니다. 안 가르면 게이트마다
+# pane이 넷씩 늘어납니다
+_attach_board() {
+  [ "$self" = main ] || return 0
+  [ -z "$inner" ] || return 0
+  [ -z "${HARNESS_NO_PANES:-}" ] || return 0
+  [ -n "${TMUX_PANE:-${WEZTERM_PANE:-}}" ] || return 0
+  bash "$root/scripts/wf-watch.sh" >/dev/null 2>&1 || true
+}
+
+# 한 직군이 얼마나 썼나. hook은 토큰을 안 주므로 transcript 원본을 봅니다.
+# 끝난 줄에만 붙습니다 — 도는 중에는 usage가 아직 다 안 쌓였습니다
+_usage() {
+  [ -f "${1:-}" ] || return 0
+  jq -rs '
+    ([.[] | .message.usage? // empty]) as $u
+    | ([.[] | .timestamp? // empty | sub("\\.[0-9]+Z$"; "Z") | fromdateiso8601] | sort) as $t
+    | [ (if ($t | length) > 1 then ($t[-1] - $t[0]) else 0 end),
+        ($u | map((.input_tokens // 0) + (.cache_read_input_tokens // 0)
+                  + (.cache_creation_input_tokens // 0)) | add // 0),
+        ($u | map(.output_tokens // 0) | add // 0)
+      ] | @tsv' "$1" 2>/dev/null
+}
+
+_actor_done() {
+  local secs inb outb
+  IFS=$'\t' read -r secs inb outb < <(_usage "$tpath")
+  wf_actor "$1" ok "${secs:-0}" "${inb:-0}/${outb:-0}"
+}
+
 case "$ev" in
   SessionStart)
-    wf_init "$WF_RUN" --label "claude · ${root##*/}"
+    # 보드는 대화 세션이 소유합니다. 직군이 wf_init 을 부르면 상태 파일이
+    # 비워져서 그때까지의 액터와 라벨이 통째로 날아갑니다
+    [ "$self" = main ] && wf_init "$WF_RUN" --label "${self} · ${root##*/}"
+    wf_actor "$self" running
+    _attach_board
+    jq -nc --arg c "$(_scope_context)" \
+      '{hookSpecificOutput:{hookEventName:"SessionStart", additionalContext:$c}}'
     ;;
   SubagentStart)
     wf_actor "$agent" running
@@ -75,13 +128,13 @@ case "$ev" in
     _agent_row start
     ;;
   SubagentStop)
-    wf_actor "$agent" ok
+    _actor_done "$agent"
     wf_log "◀ $agent 끝"
     _agent_row stop
     ;;
   PreToolUse)
-    # 누가 불렀는지가 핵심입니다. 최상위 세션이면 `·`, 직군 안이면 그 직군 이름
-    [ "$agent" = "-" ] && who="·" || who="$agent"
+    # 누가 불렀는지가 핵심입니다. 직군 안이면 그 직군, 아니면 이 세션 자신
+    [ "$agent" = "-" ] && who="$self" || who="$agent"
     if [ "$spawn" != "-" ]; then
       wf_log "$who ⇢ $spawn${arg:+ — }${arg#-}"
     elif [ "$arg" = "-" ]; then
@@ -91,10 +144,15 @@ case "$ev" in
     fi
     ;;
   Stop)
-    wf_log "· 턴 끝"
+    wf_log "$self 턴 끝"
     ;;
   SessionEnd)
+    _actor_done "$self"
+    # 끝났다고 표시하는 것도 대화 세션만 합니다. 직군이 끝난 것과 판이 끝난 것은 다릅니다
+    [ "$self" = main ] || exit 0
     wf_done ok
+    # 세션이 끝나면 화면도 거둡니다. 안 거두면 죽은 상태 파일을 가리키는 pane 이 남습니다
+    [ -z "$inner" ] && bash "$root/scripts/wf-pane.sh" close-all >/dev/null 2>&1
     ;;
 esac
 
