@@ -2,6 +2,7 @@
 # wf 상태판. pane 하나가 한 섹션을 그린다.
 #
 #   wf-board.sh stages     단계 진행 (분기·게이트 포함)
+#   wf-board.sh menu       돌릴 수 있는 워크플로 목록 (놀고 있을 때 stages 가 이걸로 바뀐다)
 #   wf-board.sh actors     지금 붙어 있는 것들
 #   wf-board.sh log        진행 로그
 #   wf-board.sh all        셋을 한 pane 에
@@ -14,6 +15,7 @@ set -u
 MODE="${1:-all}"
 WF_DIR="${WF_DIR:-${TMPDIR:-/tmp}/wf}"
 WF_RUN="${2:-${WF_RUN:-}}"
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 
 DIM=$'\033[38;5;246m'
 GOLD=$'\033[38;5;180m'
@@ -111,10 +113,42 @@ num_fmt() {
 
 # --- 섹션 ------------------------------------------------------------------
 
+# 놀고 있을 때 무엇을 돌릴 수 있는지. 빈 진행률을 보여주는 것보다 쓸모 있다.
+sec_menu() {
+  local out="" d name n about last n_all=0
+  out+="  ${LAV}${B}WORKFLOWS${N}${EL}"$'\n'
+  out+="  ${DIM}────────────────────${N}${EL}"$'\n'
+  for d in "$ROOT"/harness/v*/workflows/*/; do
+    [ -d "$d/stages" ] || continue
+    name=${d%/}; name=${name##*/}
+    n=$(find "$d/stages" -maxdepth 1 -type f -perm -u+x 2>/dev/null | wc -l | tr -d ' ')
+    about=$(head -n1 "${d}about" 2>/dev/null)
+    out+="  ${SILV}${B}${name}${N} ${DIM}${n}단계${N}"
+    # 지난 실행이 어떻게 끝났나. 어제 깨진 것이 목록에 보여야 다시 안 밟는다
+    last=$(field "$ROOT/.harness/runs/$name/$name.state" meta status)
+    case "$last" in
+      ok) out+=" ${SAGE}✓${N}" ;;
+      fail) out+=" ${ROSE}✗${N}" ;;
+      gate) out+=" ${LAV}⏸${N}" ;;
+      running) out+=" ${GOLD}${sp}${N}" ;;
+    esac
+    out+="${EL}"$'\n'
+    [ -n "$about" ] && out+="    ${DIM}${about}${N}${EL}"$'\n'
+    n_all=$((n_all + 1))
+  done
+  ((n_all == 0)) && out+="  ${DIM}아직 없음${N}${EL}"$'\n'
+  out+="${EL}"$'\n'
+  out+="  ${DIM}scripts/wf.sh <이름>${N}${EL}"$'\n'
+  printf '%s' "$out"
+}
+
 sec_stages() {
   local f=$1 out="" kind name st dur note n_ok=0 n_all=0 label status memo
   label=$(field "$f" meta label)
   status=$(field "$f" meta status)
+
+  # 도는 것이 없으면 목록을 대신 그린다
+  grep -q '^stage	' "$f" 2>/dev/null || { sec_menu; return; }
 
   out+="  ${LAV}${B}PIPELINE${N}"
   [ -n "$label" ] && out+=" ${DIM}${label}${N}"
@@ -239,6 +273,7 @@ while :; do
     out+="  ${DIM}대기 중…${N}${EL}"$'\n'
   else
     case "$MODE" in
+      menu) out+=$(sec_menu) ;;
       stages) out+=$(sec_stages "$sf") ;;
       actors | agents) out+=$(sec_actors "$f") ;;
       log) out+=$(sec_log "$run") ;;
@@ -248,7 +283,7 @@ while :; do
         out+=$(sec_actors "$f")
         out+=$(sec_links "$f")
         ;;
-      *) out+="  usage: wf-board.sh [stages|actors|log|all] [실행이름]" ;;
+      *) out+="  usage: wf-board.sh [stages|menu|actors|log|all] [실행이름]" ;;
     esac
   fi
 
