@@ -1,0 +1,1 @@
+../../harness/v003-2026-07-25/agents/issue-writer.md
