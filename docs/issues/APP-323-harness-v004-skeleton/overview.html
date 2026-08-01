@@ -1,0 +1,366 @@
+<title>v004 큰 그림과 정리할 것</title>
+
+<style>
+  :root {
+    --paper: #EDF0EE; --paper-2: #E4E9E6; --ink: #14201C; --ink-2: #3D4E48;
+    --muted: #6A7A74; --rule: #C9D5D0; --rule-soft: #DAE2DE;
+    --signal: #A83A22; --signal-bg: #F3E2DD; --trace: #2C6B5E; --trace-bg: #DDE9E5;
+    --gold: #8A6A1F; --gold-bg: #F0E8D4;
+    --col: 40rem; --wide: 58rem;
+    --f-display: ui-serif, Georgia, "Times New Roman", serif;
+    --f-body: system-ui, -apple-system, "Segoe UI", "Helvetica Neue", sans-serif;
+    --f-data: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --paper: #0B1310; --paper-2: #111C18; --ink: #DDE6E2; --ink-2: #A9BAB4;
+      --muted: #7C8F88; --rule: #22332D; --rule-soft: #182721;
+      --signal: #E27A5E; --signal-bg: #2A1712; --trace: #63B39F; --trace-bg: #10241E;
+      --gold: #D4B268; --gold-bg: #241D0E;
+    }
+  }
+  :root[data-theme="dark"] {
+    --paper: #0B1310; --paper-2: #111C18; --ink: #DDE6E2; --ink-2: #A9BAB4;
+    --muted: #7C8F88; --rule: #22332D; --rule-soft: #182721;
+    --signal: #E27A5E; --signal-bg: #2A1712; --trace: #63B39F; --trace-bg: #10241E;
+    --gold: #D4B268; --gold-bg: #241D0E;
+  }
+  :root[data-theme="light"] {
+    --paper: #EDF0EE; --paper-2: #E4E9E6; --ink: #14201C; --ink-2: #3D4E48;
+    --muted: #6A7A74; --rule: #C9D5D0; --rule-soft: #DAE2DE;
+    --signal: #A83A22; --signal-bg: #F3E2DD; --trace: #2C6B5E; --trace-bg: #DDE9E5;
+    --gold: #8A6A1F; --gold-bg: #F0E8D4;
+  }
+
+  body {
+    background-color: var(--paper);
+    background-image: repeating-linear-gradient(to bottom, var(--rule-soft) 0 1px, transparent 1px 2.5rem);
+    color: var(--ink); font-family: var(--f-body); line-height: 1.65;
+    -webkit-font-smoothing: antialiased;
+  }
+  .sheet { max-width: var(--wide); margin: 0 auto; padding: 3.5rem 1.5rem 6rem;
+           display: flex; flex-direction: column; gap: 3rem; }
+  .col { max-width: var(--col); }
+
+  .eyebrow { font-family: var(--f-data); font-size: .72rem; letter-spacing: .14em;
+             text-transform: uppercase; color: var(--muted);
+             display: flex; flex-wrap: wrap; gap: .5rem 1.25rem; }
+  h1 { font-family: var(--f-display); font-size: clamp(2rem, 5vw, 2.9rem); font-weight: 600;
+       line-height: 1.12; letter-spacing: -.015em; text-wrap: balance; margin: 0; }
+  .standfirst { font-size: 1.05rem; color: var(--ink-2); max-width: var(--col); text-wrap: pretty; }
+  hr.heavy { border: 0; border-top: 2px solid var(--ink); margin: 0; }
+  hr.hair  { border: 0; border-top: 1px solid var(--rule); margin: 0; }
+
+  section { display: flex; flex-direction: column; gap: 1.25rem; }
+  h2 { font-family: var(--f-display); font-size: clamp(1.4rem, 3vw, 1.85rem); font-weight: 600;
+       line-height: 1.2; text-wrap: balance; margin: 0; }
+  h3 { font-family: var(--f-data); font-size: .75rem; font-weight: 600; letter-spacing: .12em;
+       text-transform: uppercase; color: var(--muted); margin: 0; }
+  p { margin: 0; max-width: var(--col); text-wrap: pretty; }
+  strong { font-weight: 650; }
+
+  code { font-family: var(--f-data); font-size: .87em; background: var(--paper-2);
+         border: 1px solid var(--rule); padding: .05em .35em; }
+
+  .tw { overflow-x: auto; border: 1px solid var(--rule); background: var(--paper-2); }
+  table { border-collapse: collapse; width: 100%; font-size: .9rem; min-width: 24rem; }
+  caption { caption-side: top; text-align: left; font-family: var(--f-data); font-size: .72rem;
+            letter-spacing: .1em; text-transform: uppercase; color: var(--muted);
+            padding: .8rem 1rem .1rem; }
+  th, td { padding: .55rem 1rem; text-align: left; border-bottom: 1px solid var(--rule);
+           vertical-align: top; }
+  thead th { font-family: var(--f-data); font-size: .72rem; font-weight: 600; letter-spacing: .08em;
+             text-transform: uppercase; color: var(--muted); border-bottom: 1px solid var(--ink-2); }
+  tbody tr:last-child td { border-bottom: 0; }
+  td.n { text-align: right; font-family: var(--f-data); font-variant-numeric: tabular-nums; }
+  td.path, .path { font-family: var(--f-data); font-size: .82rem; }
+
+  .pill { display: inline-block; font-family: var(--f-data); font-size: .68rem; font-weight: 600;
+          letter-spacing: .06em; padding: .1em .5em; border: 1px solid currentColor; }
+  .now  { color: var(--trace); }
+  .soon { color: var(--gold); }
+  .none { color: var(--signal); }
+
+  pre.mermaid { background: var(--paper-2); border: 1px solid var(--rule); padding: 1.25rem;
+                overflow-x: auto; margin: 0; }
+  pre.tree { margin: 0; overflow-x: auto; background: var(--paper-2); border: 1px solid var(--rule);
+             padding: 1rem 1.15rem; font-family: var(--f-data); font-size: .82rem; line-height: 1.7;
+             color: var(--ink-2); }
+  pre.tree b { color: var(--ink); font-weight: 650; }
+  pre.tree i { color: var(--muted); font-style: normal; }
+
+  .fix { border: 1px solid var(--rule); background: var(--paper-2); }
+  .fix > div { display: grid; grid-template-columns: 5.5rem 1fr; gap: 1rem;
+               padding: .9rem 1.15rem; border-bottom: 1px solid var(--rule); }
+  .fix > div:last-child { border-bottom: 0; }
+  .fix .tag { font-family: var(--f-data); font-size: .7rem; font-weight: 600; letter-spacing: .06em;
+              padding-top: .2rem; }
+  .fix .t-a { color: var(--signal); }
+  .fix .t-b { color: var(--gold); }
+  .fix .t-c { color: var(--trace); }
+  .fix p { max-width: none; }
+  .fix .why { color: var(--muted); font-size: .88rem; margin-top: .25rem; }
+
+  ul.tight { margin: 0; padding-left: 1.15rem; display: flex; flex-direction: column;
+             gap: .4rem; max-width: var(--col); }
+
+  @media (max-width: 34rem) {
+    body { background-image: none; }
+    .sheet { padding: 2.25rem 1.1rem 4rem; gap: 2.25rem; }
+    .fix > div { grid-template-columns: 1fr; gap: .35rem; }
+  }
+</style>
+
+<div class="sheet">
+
+  <header style="display:flex;flex-direction:column;gap:1.1rem">
+    <div class="eyebrow">
+      <span>heymoa-agent</span><span>harness v004</span>
+      <span>2026-08-01</span><span>APP-323</span>
+    </div>
+    <hr class="heavy" />
+    <h1>설계에 값을 치르고 구현에서 회수한다</h1>
+    <p class="standfirst">
+      v003은 적대적 리뷰를 코드에만 썼다. 원장 149건 중 46건이 한 번도 안 돈 코드에 붙었고,
+      한 함수가 네 회차를 돌았다. v004는 같은 적대성을 <strong>설계로 옮긴다.</strong>
+      그리고 옮긴 것이 실제로 값을 하는지 <strong>토큰과 리뷰 횟수로 센다.</strong>
+    </p>
+  </header>
+
+  <!-- 큰 그림 -->
+  <section>
+    <hr class="hair" />
+    <h2>두 단계가 가르는 축이 다르다</h2>
+    <p class="col">
+      설계는 <strong>도메인</strong>으로 가른다 — 그 코드를 아는 사람이 쓴다.
+      구현은 <strong>활동</strong>으로 가른다 — 짓는 것과 판정하는 것을 떼어 놓는다.
+    </p>
+
+<pre class="mermaid">
+flowchart TD
+    I["이슈"] --> S["surveyor<br/>지금 어떻게 생겼나"]
+    S --> E["도메인 엔지니어<br/>무엇을 바꾸나 · 어떻게 도나 · plan/"]
+    E --> C["challenger<br/>반박"]
+    C --> R{"반박을 전부<br/>다뤘나"}
+    R -->|아니오| E
+    R -->|예| G1["게이트<br/>gates/spec.sh"]
+    G1 --> M["implementer<br/>코드 + 테스트"]
+    M --> K["검사 넷<br/>workflows/checks"]
+    K -->|실패| M
+    K -->|통과| Q["qa-engineer<br/>테스트가 진짜인가"]
+    Q --> D["docs-engineer<br/>문서·주석이 따라왔나"]
+    D --> V["reviewer<br/>적대적 코드 리뷰"]
+    V --> G2["게이트<br/>gates/merge.sh"]
+</pre>
+
+    <div class="tw">
+      <table>
+        <caption>직군</caption>
+        <thead><tr><th>단계</th><th>직군</th><th>무엇</th><th>무엇이 판정하나</th></tr></thead>
+        <tbody>
+          <tr><td rowspan="3">설계</td><td class="path">surveyor</td>
+              <td>지금 무엇이 어떻게 생겼나. 설계하지 않는다</td>
+              <td>적은 경로가 <strong>전부 실재하나</strong></td></tr>
+          <tr><td class="path">도메인 엔지니어</td>
+              <td>무엇을 바꾸나 · 어떻게 도나 · <code>plan/</code></td>
+              <td>spec 절 5개 · 그림 2 · 성공 기준 3 · 태스크마다 검증</td></tr>
+          <tr><td class="path">challenger</td>
+              <td>이 설계가 왜 틀릴 수 있나. 고치지 않는다</td>
+              <td>반박 ≥1 · 심각도가 전부 붙었나</td></tr>
+          <tr><td rowspan="4">구현</td><td class="path">implementer</td>
+              <td>태스크 하나의 코드와 테스트</td>
+              <td>검사 넷</td></tr>
+          <tr><td class="path">qa-engineer</td>
+              <td><strong>테스트가 구색인가 진짜인가.</strong> 성공 기준을 명령으로 판정</td>
+              <td>기준마다 명령이 0으로 끝나나</td></tr>
+          <tr><td class="path">docs-engineer</td>
+              <td>문서·주석이 따라왔나. 주석 문체와 계층 어휘</td>
+              <td>문서 정합 검사</td></tr>
+          <tr><td class="path">reviewer</td>
+              <td>적대적 코드 리뷰 (codex)</td>
+              <td>원장 append · P1·P2 0</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <p class="col">
+      <code>planner</code>는 없앤다. 무엇을 아는 사람인지가 없어서 형식만 채우게 된다.
+      APP-151의 spec 93줄에 plan 1,069줄이 그 모양이었고, 지적을 39건 받았다.
+    </p>
+  </section>
+
+  <!-- 게이트 -->
+  <section>
+    <hr class="hair" />
+    <h2>게이트는 켜고 끄는 것이 아니라 누가 판정하나다</h2>
+    <p class="col">
+      v003의 <code>autonomous-run</code>은 "무인이면 게이트를 스스로 통과"였다.
+      끄는 것이 공짜라 항상 꺼졌고, 그게 APP-263이다.
+    </p>
+    <div class="tw">
+      <table>
+        <thead><tr><th></th><th>플래그 방식 (v003)</th><th>판정자 방식 (v004)</th></tr></thead>
+        <tbody>
+          <tr><td>무인에서 사람 게이트</td><td><code>--unattended</code>면 통과</td>
+              <td>대체 판정자를 <strong>써야</strong> 통과</td></tr>
+          <tr><td>안 쓰면</td><td>그냥 지나감</td><td><strong>막힘</strong></td></tr>
+          <tr><td>무엇이 판정했나</td><td>안 남음</td><td>판정자 이름이 로그에</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="col">
+      사람이 없을수록 산출물 명세가 <strong>빡세진다.</strong> 무인 구간은 격리된 워크트리
+      안에서만 돈다 — <code>lib/agent.sh</code>가 메인 워크트리면 거절한다.
+    </p>
+  </section>
+
+  <!-- 지금 있는 것 -->
+  <section>
+    <hr class="hair" />
+    <h2>지금 있는 것</h2>
+<pre class="tree">harness/v004-2026-08-01/          <i>1,120줄 · 파일 20개 · 전부 커밋 안 됨</i>
+  <b>lib/</b>
+    wf.sh          303   <i>상태 쓰기      데모 사본</i>
+    wf-run.sh      238   <i>러너·게이트    데모 사본 + 판정자 방식으로 고침</i>
+    agent.sh        62   <i>직군 실행 절차  새로</i>
+    assert.sh       53   <i>산출물 단언     새로</i>
+  <b>hooks/</b>
+    record.sh      101   <i>직군·도구 기록  새로</i>
+  <b>agents/</b>
+    surveyor/      AGENT.md · run.sh · checks.sh   <i>판정 확인함</i>
+    challenger/    AGENT.md · run.sh · checks.sh   <i>판정 확인함</i>
+    planner/       AGENT.md · run.sh · checks.sh   <i>없앨 것</i>
+  <b>workflows/</b>
+    checks/stages/ 10-ruff 20-mypy 30-imports 40-pytest 90-report   <i>돌려봄 1·2·0·47초</i>
+
+scripts/
+  wf-board.sh      225   <i>상태판         데모 사본</i>
+  wf-metrics.sh     81   <i>토큰·리뷰 세기  새로</i>
+  wf-watch.sh       57   <i>pane에 붙이기   새로</i>
+harness/metrics.tsv      <i>이슈 27 · 직군 68행</i></pre>
+    <p class="col">
+      <span class="pill now">확인함</span> 검사 워크플로가 끝까지 돈다 ·
+      hook이 재시작 없이 붙는다 · 산출물 판정이 통과와 거절 양쪽을 낸다 ·
+      메트릭이 과거 27개 이슈까지 복원한다
+    </p>
+  </section>
+
+  <!-- 정리할 것 -->
+  <section>
+    <hr class="hair" />
+    <h2>정리하고 고칠 것</h2>
+    <div class="fix">
+
+      <div><span class="tag t-c">고침</span><div>
+        <p><strong>진단 문서와 아티팩트의 "드라이버는 0회 실행"</strong> — 정정했다</p>
+        <p class="why">worktree 세션 12개의 transcript가 있었다(이슈 10개, 17MB).
+           <code>worker.py</code>는 돌았고 증거가 없는 것은 <code>land.py</code>(지적 21건)뿐이다.
+           <span class="path">diagnosis.md</span>와 <span class="path">artifact.html</span>에
+           정정 문단을 남겼다 — 지우지 않는 이유는 무엇을 왜 틀렸는지가 다음 진단에 쓰이기 때문이다.</p>
+      </div></div>
+
+      <div><span class="tag t-c">고침</span><div>
+        <p><strong>v004 README의 "관측층 하나"</strong> — 「워크플로 실행기」로 다시 썼다</p>
+        <p class="why">러너·직군·워크플로·관측·메트릭 다섯 층을 표로 적고, 게이트 판정자
+           방식과 아직 아닌 것을 절로 나눴다.</p>
+      </div></div>
+
+      <div><span class="tag t-a">삭제</span><div>
+        <p><strong><code>agents/planner/</code>를 지운다</strong></p>
+        <p class="why">도메인 엔지니어가 대신한다. 파일 셋과 <code>checks.sh</code>의
+           spec·plan 판정은 도메인 엔지니어 쪽으로 옮긴다 — 버리지 않는다.</p>
+      </div></div>
+
+      <div><span class="tag t-b">두 벌</span><div>
+        <p><strong><code>lib/wf.sh</code>·<code>wf-run.sh</code>·<code>scripts/wf-board.sh</code>가 데모 사본이다</strong></p>
+        <p class="why">게이트 판정자 방식은 여기서만 고쳤다. 원본
+           <span class="path">~/Workspace/wezterm-demo</span>와 이미 갈라졌다.
+           어느 쪽이 원본인지 정해야 한다.</p>
+      </div></div>
+
+      <div><span class="tag t-b">두 벌</span><div>
+        <p><strong>검사 넷이 <code>workflows/checks/</code>와 CLAUDE.md 양쪽에 있다</strong></p>
+        <p class="why">v003 진단에서 "검사 넷이 6곳에" 라고 지적한 바로 그것이다.
+           스크립트를 원본으로 두고 CLAUDE.md는 링크로 바꾼다.</p>
+      </div></div>
+
+      <div><span class="tag t-c">없음</span><div>
+        <p><strong>게이트 판정자 스크립트가 하나도 없다</strong></p>
+        <p class="why">러너는 <code># wf:gate gates/spec.sh</code>를 지원하는데 실물이 없다.
+           설계가 도는지 확인이 안 된 상태다.</p>
+      </div></div>
+
+      <div><span class="tag t-c">없음</span><div>
+        <p><strong>구현 쪽 직군 넷이 아직 v003 markdown이다</strong></p>
+        <p class="why"><code>implementer</code>·<code>qa-engineer</code>·<code>reviewer</code>는
+           폴더·<code>run.sh</code>·<code>checks.sh</code>가 없고, <code>docs-engineer</code>는
+           아예 없다. 도메인 엔지니어의 설계 역할도 안 붙었다.</p>
+      </div></div>
+
+      <div><span class="tag t-c">없음</span><div>
+        <p><strong><code>work</code> 워크플로가 없다</strong></p>
+        <p class="why">설계→구현 전체를 도는 단계 파일들. 지금은 <code>checks</code> 하나뿐이라
+           직군을 이어 돌릴 수가 없다.</p>
+      </div></div>
+
+      <div><span class="tag t-b">규칙</span><div>
+        <p><strong><code>docs-layout</code> rule이 "spec.md와 plan.md 둘"이라고 못박고 있다</strong></p>
+        <p class="why"><code>plan/</code> 폴더와 <code>challenge.md</code>가 생겼다. rule을 고치지 않으면
+           산문과 검사가 서로 다른 말을 한다.</p>
+      </div></div>
+
+      <div><span class="tag t-b">못미더움</span><div>
+        <p><strong>리뷰 카운트가 <code>codex review</code> Bash 호출만 잡는다</strong></p>
+        <p class="why">APP-151이 46인데 APP-150은 2다. 다른 방식으로 부르면 놓친다.
+           측정할 지표라서 이게 틀리면 실험이 무의미하다.</p>
+      </div></div>
+
+      <div><span class="tag t-b">못미더움</span><div>
+        <p><strong><code>transcript_path</code>가 진짜 subagent 것인지 확인 못 했다</strong></p>
+        <p class="why">문서에는 <code>SubagentStop</code> 필드로 적혀 있지만 실제 직군을
+           안 띄워봤다. <code>agents.tsv</code>의 값이 최상위 세션 경로일 수 있다.</p>
+      </div></div>
+
+      <div><span class="tag t-c">미정</span><div>
+        <p><strong><code>.harness/runs/</code>가 gitignore다</strong></p>
+        <p class="why">v003이 로그를 <code>.cache/</code>에 두고 전부 잃은 것과 같은 자리다.
+           raw는 커밋 안 하는 게 맞지만 무엇을 요약해 남길지 안 정했다.</p>
+      </div></div>
+
+      <div><span class="tag t-c">미정</span><div>
+        <p><strong>spec의 뼈대를 누가 쓰나</strong></p>
+        <p class="why">도메인 엔지니어는 자기 영역만 쓴다. 왜 하나·안 하는 것·성공 기준·
+           되돌리는 조건이 빈다. orchestrator가 쓰고 challenger가 치는 안이 유력하다.</p>
+      </div></div>
+
+    </div>
+  </section>
+
+  <!-- 다음 -->
+  <section>
+    <hr class="hair" />
+    <h2>가설과 그것을 재는 자</h2>
+    <p class="col">
+      <strong>설계를 두껍게 하면 구현 단계의 리뷰 회차와 토큰이 준다.</strong>
+      이슈 크기가 제각각이라 수만 보면 결론이 안 난다. 그래서 클래스 비율을 같이 본다.
+    </p>
+    <div class="tw">
+      <table>
+        <caption>기준선 · 원장 149건과 transcript 27개 이슈</caption>
+        <thead><tr><th>지표</th><th class="n">지금</th><th>줄어야 가설이 맞다</th></tr></thead>
+        <tbody>
+          <tr><td>방어 덧대기 (예외 격리·무효 방어·과잉 가드)</td><td class="n">11%</td><td>예</td></tr>
+          <tr><td>문서 정합</td><td class="n">25%</td><td>예</td></tr>
+          <tr><td>이슈당 지적 (중앙값)</td><td class="n">5</td><td>예. 다만 크기에 흔들림</td></tr>
+          <tr><td>설계 : 구현 : 리뷰 토큰</td><td class="n">35 : 35 : 30</td><td><strong>아니오 — 설계가 늘어야 한다</strong></td></tr>
+          <tr><td>논리 오류 · 경계 계산</td><td class="n">3</td><td><strong>아니오 — 같이 줄면 리뷰가 게을러진 것</strong></td></tr>
+        </tbody>
+      </table>
+    </div>
+    <ul class="tight">
+      <li>다음 이슈 하나를 새 방식으로 돌리고 위 다섯을 다시 잰다.</li>
+      <li><code>scripts/wf-metrics.sh</code>는 언제 돌려도 현재까지를 다시 계산한다.</li>
+    </ul>
+  </section>
+
+</div>
