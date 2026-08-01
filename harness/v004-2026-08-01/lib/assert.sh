@@ -58,14 +58,17 @@ at_least() {
   [ "${n:-0}" -ge "$min" ] && ok "${what} ${n}개" || bad "${what}이 ${n}개 (최소 ${min})"
 }
 
-# 백틱 안 경로가 전부 실재하나. 실재하지 않는 경로를 적었다는 것은 코드를 안 열었다는 뜻입니다
+# 백틱 안 경로가 전부 실재하나. 실재하지 않는 경로를 적었다면 코드를 안 열었다는 뜻입니다.
+#
+# 슬래시가 있는 것만 봅니다. `__init__.py` 처럼 이름만 적은 것은 자리를 주장하는 게
+# 아니라 일반명사로 쓴 것입니다. 최소 개수 조건이 있어서 이름만 나열해 빠져나갈 수는 없습니다.
 paths_exist() {
   local file="$1" repo missing=() n=0 p
   repo=$(git rev-parse --show-toplevel 2>/dev/null) || return 1
   while IFS= read -r p; do
     n=$((n + 1))
     [ -e "$repo/$p" ] || missing+=("$p")
-  done < <(grep -oE '`[a-zA-Z0-9_./-]+\.(py|sh|md|toml|yml|yaml|json)`' "$file" 2>/dev/null |
+  done < <(grep -oE '`[a-zA-Z0-9_.-]+(/[a-zA-Z0-9_.-]+)+\.(py|sh|md|toml|yml|yaml|json)`' "$file" 2>/dev/null |
     tr -d '`' | sort -u)
   if [ "$n" -lt "${2:-3}" ]; then
     bad "실재 확인용 경로가 ${n}개 (최소 ${2:-3})"
