@@ -62,6 +62,8 @@ mkdir -p "$trees"
 # 일 하나를 자기 worktree에서 끝까지 돌립니다.
 _one() {
   local pair=$1 name issue slug tree log
+  # 콜론이 없으면 이슈 없는 워크플로입니다. 그대로 두면 이름이 이슈로 읽힙니다
+  case "$pair" in *:*) ;; *) pair="$pair:" ;; esac
   name=${pair%%:*}
   issue=${pair#*:}
   slug=$(printf '%s-%s' "$name" "${issue:-solo}" | tr 'A-Z' 'a-z')

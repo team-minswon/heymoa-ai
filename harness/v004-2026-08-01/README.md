@@ -14,6 +14,7 @@ harness/current -> v004-2026-08-01     버전 갈이는 이 심링크 한 줄
 bin/      사람이 이름으로 부른다
   wf            워크플로 목록과 실행
   wf-par        여럿을 각자 worktree 에서 동시에
+  wf-score      목표의 A·B·C 성적표
   wf-answer     게이트에 답한다
   wf-watch      보드 pane 을 붙이고 거둔다
   wf-metrics    이슈 하나에 얼마나 들었나
@@ -104,11 +105,16 @@ FE 와 같은 갈래다. 레이아웃은 `panes` 파일이고, 컴포넌트는 �
 `wf-par` 가 이슈마다 worktree 를 파고 각자 세션에서 돌린다. pane 을 안 쓴다.
 
 ```bash
-harness/current/bin/wf-par work APP-327 APP-332 APP-333
+harness/current/bin/wf-par work APP-327 APP-332 APP-333   # 같은 워크플로를 이슈 셋에
+harness/current/bin/wf-par work:APP-327 build:APP-332 diagnose  # 서로 달라도 된다
 harness/current/bin/wf-par --jobs 2 build APP-327 APP-332
 harness/current/bin/wf-par --list       # 도는 것
 harness/current/bin/wf-par --clean      # 끝난 worktree 를 거둔다
 ```
+
+**워크트리에는 커밋된 것만 간다.** 안 커밋한 워크플로는 거기서 없는 것이 된다.
+실제로 `.gitignore` 의 `build/` 한 줄이 워크플로 폴더를 통째로 삼켰고,
+병렬로 돌리기 전까지 아무도 몰랐다.
 
 같은 폴더에서 둘이 돌면 브랜치와 워킹 트리를 서로 덮는다.
 무인에서 `writes: repo` 인 직군은 격리가 강제이기도 하다.
@@ -197,6 +203,24 @@ v003의 `autonomous-run`은 "무인이면 스스로 통과"였고, 끄는 것이
 | `challenge.md` | Pre-mortem (호랑이 · 종이호랑이 · 코끼리) |
 | `plan.md` | 태스크마다 검증 명령 |
 | `review.md` | 이 레포의 P1·P2·P3와 blast·blocking·local·speculative |
+
+## 지표
+
+```bash
+harness/current/bin/wf-metrics          # 이슈별 시간·토큰
+harness/current/bin/wf-metrics --agents # 이슈 × 직군별
+harness/current/bin/wf-score            # 목표의 A·B·C
+```
+
+원장이 둘이다. 둘 다 레포에 남는다. `.harness/runs/` 는 gitignore 라
+거기만 두면 다음 세션이 지난 값을 못 본다.
+
+| 원장 | 무엇이 쌓이나 |
+|---|---|
+| `harness/findings-ledger.md` | codex 리뷰 지적 한 건이 한 행 |
+| `harness/gates-ledger.tsv` | 게이트에서 누가 무엇을 물었고 뭐라 답했나 |
+
+`wf-score` 는 **못 재는 것을 못 잰다고 적는다.** 빈칸을 0으로 쓰면 좋아 보인다.
 
 ## 관측
 
