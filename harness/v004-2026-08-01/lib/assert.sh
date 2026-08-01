@@ -35,7 +35,9 @@ sections_of() {
   while IFS= read -r want; do
     [ -n "$want" ] || continue
     n=$((n + 1))
-    grep -qE "^##+ +${want} *\$" "$file" 2>/dev/null || missing+=("$want")
+    # 템플릿의 `<!-- 직군 -->` 표시가 남아 있어도 통과입니다.
+    # 누가 그 절을 썼는지가 산출물에 보이는 편이 낫습니다
+    grep -qE "^##+ +${want} *(<!--.*-->)? *\$" "$file" 2>/dev/null || missing+=("$want")
   done < <(grep -oE "^##+ +[^<]+<!-- *${owner} *-->" "$tpl" 2>/dev/null |
     sed -E 's/^##+ +//; s/ *<!--.*//')
 

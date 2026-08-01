@@ -3,7 +3,7 @@ name: qa-engineer
 description: Use after the implementation lands — covers the test cases the spec listed, especially the boundary and failure ones, and reports what each test would catch
 tools: Read, Write, Edit, Glob, Grep, Bash, Skill
 model: opus
-effort: high
+effort: medium
 skills:
   - superpowers:test-driven-development
 color: yellow

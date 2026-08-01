@@ -3,7 +3,8 @@ name: reviewer
 description: Use to run a codex review round on the issue branch — records the round, judges accept/reject by risk, appends findings to the ledger, and reports what must be fixed
 tools: Read, Glob, Grep, Bash, Skill
 model: opus
-effort: medium
+effort: low
+writes: work
 color: purple
 ---
 

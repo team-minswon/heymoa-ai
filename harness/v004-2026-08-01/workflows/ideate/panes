@@ -1,0 +1,3 @@
+# 이름   위치     퍼센트  무엇
+후보     left     55     @cards 후보
+진행     bottom   35     @log

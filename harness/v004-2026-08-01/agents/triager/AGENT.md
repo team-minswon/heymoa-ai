@@ -3,7 +3,8 @@ name: triager
 description: Use before any work starts on an issue — checks the issue is still real, splits it when too large, merges duplicates, and fixes the issue body when it no longer matches the code
 tools: Read, Glob, Grep, Bash, Skill, mcp__plugin_linear_linear__get_issue, mcp__plugin_linear_linear__list_issues, mcp__plugin_linear_linear__save_issue, mcp__plugin_linear_linear__save_comment, mcp__plugin_linear_linear__list_comments
 model: opus
-effort: high
+effort: medium
+writes: work
 color: orange
 ---
 

@@ -84,6 +84,24 @@ sec_stages() {
   printf '%s' "$out"
 }
 
+# 워크플로가 자기 화면을 짤 때 쓰는 자유 섹션.
+# 상태 파일의 `card` 줄을 그립니다. 무엇을 담을지는 그 워크플로가 정합니다.
+sec_cards() {
+  local f=$1 title=${2:-CARDS} out="" kind key body mark n=0
+  out+="  ${LAV}${B}${title}${N}${EL}"$'\n'
+  out+="  ${DIM}────────────────────${N}${EL}"$'\n'
+  if [ -f "$f" ]; then
+    while IFS=$'\t' read -r kind key body mark; do
+      [ "$kind" = "card" ] || continue
+      n=$((n + 1))
+      out+="  ${STEEL}${B}${key}${N} ${SILV}${body}${N}${EL}"$'\n'
+      [ -n "${mark:-}" ] && out+="    ${DIM}${mark}${N}${EL}"$'\n'
+    done <"$f"
+  fi
+  ((n == 0)) && out+="  ${DIM}아직 없음${N}${EL}"$'\n'
+  printf '%s' "$out"
+}
+
 sec_actors() {
   local f=$1 out="" kind name st dur use n=0
   out+="  ${LAV}${B}AGENTS${N}${EL}"$'\n'

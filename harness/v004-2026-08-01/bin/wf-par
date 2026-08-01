@@ -1,0 +1,81 @@
+#!/usr/bin/env bash
+# 워크플로 여럿을 각자 worktree에서 동시에 돌립니다.
+#
+#   wf-par work APP-327 APP-332 APP-333        셋을 동시에
+#   wf-par --jobs 2 work APP-327 APP-332       둘씩만
+#   wf-par --list                              지금 도는 것
+#   wf-par --clean                             끝난 worktree를 거둡니다
+#
+# 하나가 worktree 하나이고 세션 하나입니다. pane 을 안 씁니다.
+# 화면이 아니라 상태 파일이 진실이라 `wf-watch` 없이도 다 남습니다.
+#
+# 왜 worktree인가: 같은 폴더에서 둘이 돌면 브랜치와 워킹 트리를 서로 덮어씁니다.
+# 무인 구간에서 직군이 `writes: repo` 이면 격리가 강제이기도 합니다.
+
+set -uo pipefail
+here="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+repo="$(cd "$here/../.." && pwd)"
+trees="${HARNESS_TREES:-$repo/../.heymoa-trees}"
+mode="${WF_MODE:-unattended}"
+jobs=4
+
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --jobs) jobs=$2; shift 2 ;;
+    --mode) mode=$2; shift 2 ;;
+    --list)
+      git -C "$repo" worktree list | grep -F "$(basename "$trees")" || echo "도는 것이 없습니다."
+      exit 0 ;;
+    --clean)
+      for d in "$trees"/*/; do
+        [ -d "$d" ] || continue
+        [ -f "${d}.busy" ] && { echo "도는 중이라 둡니다: ${d%/}"; continue; }
+        git -C "$repo" worktree remove --force "$d" 2>/dev/null && echo "거뒀습니다: ${d%/}"
+      done
+      git -C "$repo" worktree prune
+      exit 0 ;;
+    *) break ;;
+  esac
+done
+
+name="${1:-}"; shift 2>/dev/null
+[ -n "$name" ] || { echo "사용법: wf-par [--jobs N] <워크플로> <이슈…>" >&2; exit 1; }
+[ $# -gt 0 ] || { echo "이슈를 하나 이상 주세요." >&2; exit 1; }
+
+mkdir -p "$trees"
+
+# 이슈 하나를 자기 worktree에서 끝까지 돌립니다.
+_one() {
+  local issue=$1 slug tree log
+  slug=$(printf '%s' "$issue" | tr 'A-Z' 'a-z')
+  tree="$trees/$slug"
+  log="$repo/.harness/runs/par/$slug.log"
+  mkdir -p "$(dirname "$log")"
+
+  if [ ! -d "$tree" ]; then
+    git -C "$repo" worktree add -q --detach "$tree" 2>>"$log" || {
+      echo "✗ $issue worktree 실패" >&2; return 1; }
+  fi
+  : >"$tree/.busy"
+
+  (
+    cd "$tree" || exit 1
+    HARNESS_RUNS="$repo/.harness/runs/par/$slug" \
+      WF_ISSUE="$issue" \
+      "$here/bin/wf" "$name" "$issue" --mode "$mode"
+  ) >>"$log" 2>&1
+  local rc=$?
+  rm -f "$tree/.busy"
+  [ $rc -eq 0 ] && echo "✓ $issue" || echo "✗ $issue (log: ${log#"$repo"/})"
+  return $rc
+}
+
+echo "worktree $#개를 ${jobs}개씩 돌립니다 · 모드 $mode"
+running=0
+for issue in "$@"; do
+  _one "$issue" &
+  running=$((running + 1))
+  if [ "$running" -ge "$jobs" ]; then wait -n 2>/dev/null || wait; running=$((running - 1)); fi
+done
+wait
+echo "끝났습니다. 거두려면 wf-par --clean"

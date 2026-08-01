@@ -37,7 +37,9 @@ case "${1:-}" in
   APP-*) export WF_ISSUE=$1; shift ;;
 esac
 
-# 상태는 레포 안에 둡니다. TMPDIR 에 두면 노트북을 껐을 때 지난 실행이 사라집니다
-export WF_DIR="${WF_DIR:-$repo/.harness/runs/$name}"
+# 상태는 레포 안에 둡니다. TMPDIR 에 두면 노트북을 껐을 때 지난 실행이 사라집니다.
+# 물려받은 값을 쓰지 않습니다. 워크플로가 워크플로를 부르면 부모 자리에 겹쳐 씁니다
+export WF_DIR="${HARNESS_RUNS:-$repo/.harness/runs}/$name"
+unset WF_WORK   # 부모의 작업 자리를 물려받으면 산출물이 섞입니다
 
 exec bash "$here/lib/run.sh" "$dir" --name "$name" "$@"

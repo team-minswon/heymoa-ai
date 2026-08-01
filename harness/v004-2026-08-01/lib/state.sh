@@ -140,6 +140,11 @@ wf_log() {
     >>"$WF_DIR/$WF_RUN.log" 2>/dev/null || true
 }
 
+# wf_card <키> <내용> [덧말]  — 워크플로가 자기 화면에 띄우는 것.
+# 진행률로 표현 안 되는 것을 담는다. 후보 목록·근거·발견 같은 것이다.
+wf_card() { _wf_put card "$1" "$2" "${3:-}"; }
+wf_card_clear() { _wf_drop card "$1"; }
+
 # wf_link <라벨> <url>
 wf_link() { _wf_put link "$1" "$2"; }
 

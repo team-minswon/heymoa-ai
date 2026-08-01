@@ -3,7 +3,7 @@ name: docs-engineer
 description: Use after code and tests land — updates the documents the change made stale and rewrites comments that drifted out of their layer's vocabulary
 tools: Read, Write, Edit, Glob, Grep, Bash, Skill
 model: opus
-effort: medium
+effort: low
 color: cyan
 ---
 

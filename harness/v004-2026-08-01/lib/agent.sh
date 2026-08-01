@@ -19,22 +19,29 @@ _agent_front() {
     n == 1 && $1 == k { print $2; exit }' "$1" 2>/dev/null
 }
 
-# 사람이 없는 구간은 격리 안에서만 돕니다. 메인 워크트리에서 무인으로 돌면
-# 되돌릴 수 없는 것을 되돌릴 수 없이 만듭니다.
+# 사람이 없는 구간에서 **레포를 고치는** 직군은 격리 안에서만 돕니다.
+# 자기 작업 자리에만 쓰는 직군(`writes: work`)은 메인에서 돌아도 되돌릴 것이 없습니다.
+# 선언이 없으면 레포를 고치는 것으로 봅니다. 조심하는 쪽이 기본입니다.
 _agent_require_sandbox() {
-  local repo=$1
+  local repo=$1 dir=$2
+  [ "$(_agent_front "$dir/AGENT.md" writes)" = work ] && return 0
   [ "$(git -C "$repo" rev-parse --git-common-dir)" != "$(git -C "$repo" rev-parse --git-dir)" ] && return 0
   echo "무인 구간은 워크트리 안에서만 돕니다. 지금은 메인입니다: $repo" >&2
   return 1
 }
 
 _agent_prompt() {
-  local name=$1 issue=$2 mode=$3 task=$4
+  local name=$1 issue=$2 mode=$3 task=$4 last=$5
   printf '%s\n' "Linear 이슈 ${issue}를 맡습니다. 당신은 $name 입니다."
   printf '%s\n' "무엇을 내야 하는지와 형식은 당신의 AGENT.md에 있습니다. 절 이름을 바꾸지 마세요."
   printf '%s\n' "낸 뒤에 checks.sh가 형식을 판정합니다. 통과하지 못하면 되돌아옵니다."
   if [ "$mode" = unattended ]; then
     printf '%s\n' "사람이 보지 않습니다. 경로는 실제로 열어보고 적고, 판정 명령을 댈 수 있는 문장만 쓰세요."
+  fi
+  # 지난 판정을 그대로 돌려줍니다. 안 주면 같은 것을 다시 내고 같은 이유로 또 거절됩니다
+  if [ -n "$last" ] && [ -f "$last" ]; then
+    printf '\n---\n%s\n' "지난번에 낸 것이 아래 이유로 거절됐습니다. 그 자리부터 고치세요."
+    cat "$last"
   fi
   [ -n "$task" ] && [ -f "$task" ] && { printf '\n---\n'; cat "$task"; }
   return 0
@@ -48,12 +55,15 @@ agent_run() {
 
   repo=$(_agent_repo) || { echo "git 저장소가 아닙니다." >&2; return 1; }
   mode="${WF_MODE:-attended}"
-  [ "$mode" = unattended ] && { _agent_require_sandbox "$repo" || return 1; }
+  [ "$mode" = unattended ] && { _agent_require_sandbox "$repo" "$dir" || return 1; }
 
   work="${WF_WORK:-$repo/.harness/runs/adhoc}/$name"
   mkdir -p "$work" || return 1
 
-  _agent_prompt "$name" "$issue" "$mode" "$task" >"$work/prompt.md"
+  # 앞 회차의 판정이 남아 있으면 그것을 프롬프트에 실어 보냅니다
+  local last=""
+  [ -s "$work/checks.txt" ] && grep -q '거절' "$work/checks.txt" && last="$work/checks.txt"
+  _agent_prompt "$name" "$issue" "$mode" "$task" "$last" >"$work/prompt.md"
 
   local model effort opts=()
   model=$(_agent_front "$dir/AGENT.md" model)
@@ -81,5 +91,28 @@ agent_run() {
   cat "$work/checks.txt"
   printf '%s\t%s\t%s\t%s\n' \
     "$([ $rc -eq 0 ] && echo ok || echo fail)" "$mode" "$((t1 - t0))" "${model:-기본}" >"$work/status"
+  return $rc
+}
+
+
+# 직군 여럿을 동시에 돌립니다. 서로 안 기대는 것만 여기 넣으세요.
+#
+#   agent_par <이슈키> <직군> <직군>…
+#
+# 러너에 DAG를 넣지 않는 이유: 실제로 병렬인 자리가 몇 곳뿐인데
+# 스케줄러를 만들면 그 몇 곳보다 스케줄러가 큽니다.
+agent_par() {
+  local issue=$1; shift
+  local dir names=("$@") pids=() rc=0 i=0
+  dir="$(cd "$(dirname "${BASH_SOURCE[1]}")" && pwd)"
+
+  for n in "${names[@]}"; do
+    "$WF_AGENTS/$n/run.sh" "$issue" &
+    pids+=($!)
+  done
+  for p in "${pids[@]}"; do
+    wait "$p" || rc=1
+    i=$((i + 1))
+  done
   return $rc
 }

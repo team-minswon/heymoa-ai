@@ -13,6 +13,7 @@ harness/current -> v004-2026-08-01     버전 갈이는 이 심링크 한 줄
 
 bin/      사람이 이름으로 부른다
   wf            워크플로 목록과 실행
+  wf-par        여럿을 각자 worktree 에서 동시에
   wf-answer     게이트에 답한다
   wf-watch      보드 pane 을 붙이고 거둔다
   wf-metrics    이슈 하나에 얼마나 들었나
@@ -24,6 +25,7 @@ lib/      bin 이 쓴다. 사람이 직접 부르지 않는다
   stages.sh     파이프라인 정의 읽기
   gate.sh       상태에 물음을 걸고 답을 받기
   judge.sh      판정자를 부르는 절차
+  screen.sh     워크플로가 선언한 화면을 여닫기
   run.sh        순서와 분기
   agent.sh      직군 하나를 돌리는 공통 절차
   assert.sh     산출물이 계약을 지켰나
@@ -55,6 +57,61 @@ harness/current/bin/wf design APP-327        # 이슈를 넘긴다
 harness/current/bin/wf build APP-327 --mode unattended
 harness/current/bin/wf-watch                 # 화면을 붙인다 (--off 로 거둔다)
 ```
+
+## 워크플로는 세 층이다
+
+무엇이 필요한지가 층마다 다르다. 얕은 것에 깊은 기계를 얹으면 안 쓰인다.
+
+| 층 | 무엇으로 되나 | 파일 | 워크플로 |
+|---|---|---|---|
+| ① 선언 | 화면 · skill · 초기 프롬프트 | `panes` · `brief.md` | `ideate` · `diagnose` |
+| ② 판정 | 단계 · 게이트 · `checks.sh` | `stages/` · `gates/` | `work` · `design` · `build` · `review` · `pick` |
+| ③ 명령 | 스크립트뿐. LLM 도 사람도 없다 | `stages/` | `checks` |
+
+①은 사람이 붙어 있어서 판단을 사람이 한다. 스크립트는 상만 차리고 넘긴다.
+②는 사람이 없으니 기계가 갈라야 한다. 그래서 판정자와 계약이 있다.
+
+`about` 의 둘째 줄이 `자동` 인지 `협업` 인지를 말한다. 협업이면 끝나도 화면을 남긴다.
+
+## 화면을 선언으로 짠다
+
+FE 와 같은 갈래다. 레이아웃은 `panes` 파일이고, 컴포넌트는 보드 섹션이고,
+데이터는 상태 파일이다.
+
+```
+# workflows/<이름>/panes
+# 이름     위치     퍼센트  무엇
+단계       left     55     @stages
+진행       bottom   35     @log
+# 서버로그  bottom   30     docker compose logs -f api
+# 배포      bottom   30     aws logs tail /aws/heymoa-ai --follow
+# PR        bottom   30     gh pr checks --watch
+```
+
+`@stages`·`@cards <제목>`·`@log` 는 보드 섹션이고 나머지는 그대로 셸에서 돈다.
+그래서 `aws`·`docker`·`gh` 무엇이든 붙는다. 명령이 없는 도구를 적으면 그 pane 만 안 뜬다.
+
+| 컴포넌트 | 무엇을 그리나 | 데이터 |
+|---|---|---|
+| `@stages` | 단계 진행과 게이트 물음 | `stage` · `gate` |
+| `@cards` | 워크플로가 올린 것 (후보 · 발견) | `card` |
+| `@log` | 시간순으로 무엇을 했나 | 로그 파일 |
+| `actors` | 붙어 있는 직군과 쓴 토큰 | `actor` |
+| `menu` | 돌릴 수 있는 워크플로 | 파일 시스템 |
+
+## 병렬
+
+`wf-par` 가 이슈마다 worktree 를 파고 각자 세션에서 돌린다. pane 을 안 쓴다.
+
+```bash
+harness/current/bin/wf-par work APP-327 APP-332 APP-333
+harness/current/bin/wf-par --jobs 2 build APP-327 APP-332
+harness/current/bin/wf-par --list       # 도는 것
+harness/current/bin/wf-par --clean      # 끝난 worktree 를 거둔다
+```
+
+같은 폴더에서 둘이 돌면 브랜치와 워킹 트리를 서로 덮는다.
+무인에서 `writes: repo` 인 직군은 격리가 강제이기도 하다.
 
 ## 파이프라인
 
@@ -111,10 +168,22 @@ v003의 `autonomous-run`은 "무인이면 스스로 통과"였고, 끄는 것이
 
 | 직군 | 무엇을 내나 | `checks.sh`가 보는 것 |
 |---|---|---|
+| `triager` | 이 이슈가 아직 맞나 | 갈래를 골랐나, 근거를 댔나 |
 | `surveyor` | spec의 조사 절 | 적은 경로가 실재하나 |
 | `challenger` | pre-mortem 반박 | 반박 ≥1, 심각도가 붙었나 |
+| `designer` | 설계 절과 `plan.md` | 테스트 케이스에 경계와 실패가 있나 |
 | `implementer` | 코드·테스트·커밋 | 검사 넷, 하네스 미접촉, 워킹 트리 |
+| `qa-engineer` | 회귀 테스트 | 케이스 수만큼 단언이 늘었나 |
+| `docs-engineer` | 문서와 주석 | 배치가 바뀌었는데 문서가 그대로인가 |
 | `reviewer` | 리뷰 회차 | 남은 P1·P2가 숫자인가, 원장에 남았나 |
+| `approver` | 게이트 답 한 줄 | 러너가 직접 받는다 |
+| `scout` | 브레인스토밍 후보 | 후보 ≥3, 숫자나 경로를 댔나 |
+| `analyst` | 관측에서 나온 발견 | 숫자를 댔나, 「못 본 것」이 있나 |
+| `issue-writer` | 만든 이슈 키 | 키나 `없음` 이 적혔나 |
+
+규칙은 [`writing-agents`](rules/writing-agents.md)에 있고
+`tests/unit/rules/test_agents.py` 가 계약을 검사한다. 절차는
+[`creating-agents`](skills/creating-agents/SKILL.md) skill 이다.
 
 ## 템플릿
 
@@ -170,10 +239,10 @@ tmux면 `tmux split-window`, wezterm이면 `wezterm cli split-pane`을 쓴다.
 
 ## 아직 안 된 것
 
-- 워크플로가 `checks` 하나뿐이다. `pick`·`design`·`build`·`review`가 없다
-- 판정자 스크립트가 하나도 없다. `gates/` 폴더가 비어 있다
-- 직군 넷이 아직 v003이다 (`qa-engineer`·`langgraph-engineer`·`llmops-engineer`·`issue-writer`)
-- skill 셋이 아직 v003이다 (`working-an-issue`·`harness-work`·`completion-gate`)
+- 직군 셋이 아직 v003이다 (`harness-workflow-engineer`·`langgraph-engineer`·`llmops-engineer`)
+- skill 셋이 아직 v003이다 (`working-an-issue`·`harness-work`·`completion-gate`).
+  `work` 파이프라인이 대체하지만 아직 끝까지 안 돌려봤다
+- `work`·`build`·`review` 를 실제 이슈로 끝까지 안 돌려봤다
 
 못 미더운 것 둘도 적어 둔다.
 

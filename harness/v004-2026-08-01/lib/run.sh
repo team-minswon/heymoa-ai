@@ -35,6 +35,7 @@ set -u
 DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "$DIR/wf.sh"
 source "$DIR/judge.sh"
+source "$DIR/screen.sh"
 
 PIPE=".wf"
 FROM=""
@@ -64,10 +65,12 @@ export WF_MODE="$MODE"
 export WF_STAGES="$PIPE/stages"
 export WF_LIB="$DIR/wf.sh"        # 단계 스크립트가 source 해서 wf_log 등을 쓴다
 export WF_AGENTS="$DIR/../agents"  # 단계가 직군을 부르는 자리
+export WF_BIN="$DIR/../bin"        # 단계가 다른 워크플로를 부르는 자리
 export WF_RUN="${NAME:-$(basename "$(cd "$PIPE/.." && pwd)")}"
 
-# 이슈를 받는 파이프라인은 이슈 없이 돌면 안 된다. 없이 돌면 직군이 무엇을 맡는지 모른다
-if grep -rql 'WF_ISSUE' "$PIPE/stages" 2>/dev/null && [ -z "${WF_ISSUE:-}" ]; then
+# 이슈가 있어야 도는 파이프라인은 `needs-issue` 파일로 선언한다.
+# 스크립트를 grep 하면 `${WF_ISSUE:-none}` 처럼 없어도 되는 자리까지 걸린다
+if [ -f "$PIPE/needs-issue" ] && [ -z "${WF_ISSUE:-}" ]; then
   echo "이 워크플로는 이슈가 필요합니다: wf $WF_RUN APP-<번호>" >&2
   exit 1
 fi
@@ -83,13 +86,14 @@ _session_state() {
     "${HARNESS_RUNS:-${CLAUDE_PROJECT_DIR:-$PWD}/.harness/runs}" "$pane" "$pane"
 }
 
-# 끝난 워크플로를 보드가 계속 가리키지 않게 거둔다
+# 링크는 스택이다. 워크플로가 워크플로를 부르면 안쪽 것을 보여줘야 한다.
+# 보드는 첫 줄만 읽으므로 새로 시작한 것이 맨 앞에 온다.
 _unlink_session() {
   local f tmp
   f=$(_session_state) || return 0
   [ -f "$f" ] || return 0
   tmp="$f.$$"
-  grep -v '^meta	wf	' "$f" >"$tmp" 2>/dev/null &&
+  grep -v "^meta	wf	$WF_RUN	" "$f" >"$tmp" 2>/dev/null &&
     mv -f "$tmp" "$f" 2>/dev/null || rm -f "$tmp" 2>/dev/null
 }
 
@@ -98,7 +102,8 @@ _link_session() {
   f=$(_session_state) || return 0
   [ -f "$f" ] || return 0
   tmp="$f.$$"
-  { grep -v '^meta	wf	' "$f"; printf 'meta\twf\t%s\t%s\n' "$WF_RUN" "$WF_DIR"; } >"$tmp" 2>/dev/null &&
+  { printf 'meta\twf\t%s\t%s\n' "$WF_RUN" "$WF_DIR"
+    grep -v "^meta	wf	$WF_RUN	" "$f"; } >"$tmp" 2>/dev/null &&
     mv -f "$tmp" "$f" 2>/dev/null || rm -f "$tmp" 2>/dev/null
 }
 
@@ -134,6 +139,7 @@ mkdir -p "$WF_WORK"
 wf_clear
 wf_init "$WF_RUN" --label "${WF_LABEL:-$WF_RUN}" --stages-dir "$WF_STAGES"
 _link_session
+screen_open "$PIPE"
 
 CUR="${FROM:-$(first_stage)}"
 [ -n "$CUR" ] || {
@@ -247,6 +253,14 @@ done < <(wf_stage_files "$WF_STAGES")
 
 unset WF_STAGE
 _unlink_session
+# 협업형은 화면을 남깁니다. 사람이 이어서 봐야 하는 것이 거기 떠 있습니다
+[ "$(sed -n 2p "$PIPE/about" 2>/dev/null)" = "협업" ] || screen_close "$PIPE"
+
+# 협업형은 마지막에 main 에게 무엇을 이어받으라고 알려 줍니다.
+# 스크립트가 대화를 몰아갈 수는 없으므로 상만 차리고 넘깁니다
+if [ -f "$PIPE/brief.md" ] && [ "$FAILED" -eq 0 ]; then
+  printf '\n'; cat "$PIPE/brief.md"
+fi
 if [ "$FAILED" -eq 0 ]; then
   wf_done ok
   exit 0

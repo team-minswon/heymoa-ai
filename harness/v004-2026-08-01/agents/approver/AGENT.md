@@ -4,6 +4,7 @@ description: Use only at a gate when no human is present — answers the gate qu
 tools: Read, Glob, Grep, Bash, mcp__plugin_linear_linear__get_issue, mcp__plugin_linear_linear__list_comments
 model: opus
 effort: high
+writes: work
 color: red
 ---
 

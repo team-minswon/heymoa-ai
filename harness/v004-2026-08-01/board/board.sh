@@ -74,6 +74,7 @@ while :; do
   else
     case "$MODE" in
       menu) out+=$(sec_menu) ;;
+      cards) out+=$(sec_cards "$f" "${3:-CARDS}") ;;
       stages) out+=$(sec_stages "$sf") ;;
       actors | agents) out+=$(sec_actors "$f") ;;
       log) out+=$(sec_log "$run") ;;
@@ -83,7 +84,7 @@ while :; do
         out+=$(sec_actors "$f")
         out+=$(sec_links "$f")
         ;;
-      *) out+="  usage: board.sh [stages|menu|actors|log|all] [실행이름]" ;;
+      *) out+="  usage: board.sh [stages|menu|cards|actors|log|all] [실행이름]" ;;
     esac
   fi
 
