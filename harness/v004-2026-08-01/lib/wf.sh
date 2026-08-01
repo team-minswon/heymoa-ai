@@ -222,22 +222,30 @@ wf_goto() {
   wf_log "→ $1 로 분기"
 }
 
-# wf_gate <사유>  — 사람을 부른다. 러너가 여기서 멈춘다.
+# wf_gate <물음> [선택지…]  — 사람을 부른다. 러너가 여기서 멈춘다.
+# 선택지를 주면 객관식이고, 안 주면 서술식이다. 예/아니오만 물을 수 있으면
+# 갈림길에서 "둘 다 아니고 다시"를 말할 방법이 없다.
 wf_gate() {
-  local stage="${WF_STAGE:-${1:-gate}}"
-  local reason="${1:-사람 확인이 필요합니다}"
-  _wf_put gate "$stage" "$reason"
+  local stage="${WF_STAGE:-gate}"
+  local reason="${1:-사람 확인이 필요합니다}" opts=""
+  [ $# -gt 0 ] && shift
+  if [ $# -gt 0 ]; then
+    opts=$(printf '%s|' "$@")
+    opts=${opts%|}
+  fi
+  _wf_put gate "$stage" "$reason" "$opts"
   _wf_put stage "$stage" gate 0
   _wf_put meta status gate
   _wf_put meta stage "$stage"
   wf_log "⏸ $stage — $reason"
 }
 
-# 게이트 통과 신호. 상태 정리는 러너가 한다 — 승인 경로가 여럿이어도
+# 게이트에 답을 넣는다. 상태 정리는 러너가 한다 — 승인 경로가 여럿이어도
 # 뒷정리가 한 곳이어야 어긋나지 않는다.
-#   wf_gate_pass [실행이름]   생략하면 게이트가 걸린 것을 찾는다
+#   wf_gate_pass [실행이름] [답]   실행이름을 생략하면 게이트가 걸린 것을 찾는다
+# 답은 판정자에게 `WF_ANSWER` 로 돌아간다. 비우면 그냥 통과다.
 wf_gate_pass() {
-  local run="${1:-}"
+  local run="${1:-}" answer="${2:-}"
   if [ -z "$run" ]; then
     local f b
     for f in "$WF_DIR"/*.state; do
@@ -250,8 +258,8 @@ wf_gate_pass() {
     done
   fi
   [ -n "$run" ] || { echo "대기 중인 게이트가 없습니다." >&2; return 1; }
-  : >"$WF_DIR/$run.pass" 2>/dev/null
-  echo "통과: $run"
+  printf '%s' "$answer" >"$WF_DIR/$run.pass" 2>/dev/null
+  echo "답했습니다: $run${answer:+ — $answer}"
 }
 
 # wf_log <메시지>  — 사람이 읽는 진행 기록.
