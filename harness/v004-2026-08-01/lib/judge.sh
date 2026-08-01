@@ -24,16 +24,20 @@ _gate_answer() {
 
 # 사람 없이 고른 것은 아침에 한 곳에서 봐야 합니다.
 # 답이 안 나오면 막습니다. 게이트가 조용히 열리면 없는 것만 못합니다.
+#
+# 무엇을 저울질할지는 `approver` 의 AGENT.md 가 갖습니다. 여기에 판단 기준을 적으면
+# 프롬프트가 두 곳으로 갈립니다.
 _decide() {
   local q=$1 opts=$2 ans
-  ans=$(claude -p "게이트 물음에 답하세요. 고른 것만 한 줄로 씁니다. 설명하지 마세요.
-고를 근거가 없으면 '막힘'이라고 답하세요.
+  ans=$(HARNESS_AGENT=approver claude -p --agent approver \
+    "게이트 물음에 답하세요.
 
 물음: $q${opts:+
 선택지: ${opts//|/, }}" 2>/dev/null | head -n1)
   ans=${ans:-막힘}
   printf '%s' "$ans"
-  printf '| %s | %s | 사람 없이 골랐습니다 |\n' "$q" "$ans" >>"$WF_WORK/decisions.md" 2>/dev/null
+  printf '| %s | %s | approver 가 사람 없이 골랐습니다 |\n' \
+    "$q" "$ans" >>"$WF_WORK/decisions.md" 2>/dev/null
 }
 
 # 사람이 직접 판정하는 자리입니다.
