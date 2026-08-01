@@ -75,10 +75,13 @@ wf_init() {
   done
   [ -n "$sdir" ] && WF_STAGES=$sdir
 
-  mkdir -p "$WF_DIR" 2>/dev/null || return 0
+  # 여기서만 크게 실패합니다. `_wf_put` 은 hook 에서도 불리므로 조용히 지나가야
+  # 하는데, 그 조용함이 `WF_DIR` 이 깨진 것을 오래 감췄습니다. 파이프라인은 도는데
+  # 화면과 판정이 아무것도 못 보는 상태였습니다. 시작할 때 한 번은 소리를 냅니다
+  mkdir -p "$WF_DIR" || { echo "상태 폴더를 못 만듭니다: $WF_DIR" >&2; return 1; }
   local f
   f=$(_wf_file)
-  : >"$f" 2>/dev/null || return 0
+  : >"$f" || { echo "상태 파일을 못 씁니다: $f" >&2; return 1; }
 
   {
     printf 'meta\tname\t%s\n' "$WF_RUN"

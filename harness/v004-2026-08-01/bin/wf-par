@@ -81,6 +81,8 @@ _one() {
   # 밖으로 쓰려다 막힙니다. 끝난 뒤에 산출물만 걷어옵니다
   (
     cd "$tree" || exit 1
+    # 병렬 실행은 화면을 안 씁니다. 안 지우면 여럿이 같은 pane 을 서로 갈아끼웁니다
+    unset TMUX_PANE WEZTERM_PANE TMUX
     [ -n "$issue" ] && export WF_ISSUE="$issue"
     "$here/bin/wf" "$name" ${issue:+"$issue"} --mode "$mode"
   ) >>"$log" 2>&1

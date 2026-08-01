@@ -137,7 +137,10 @@ export WF_WORK="${WF_WORK:-$WF_DIR/$WF_RUN.work}"
 mkdir -p "$WF_WORK"
 
 wf_clear
-wf_init "$WF_RUN" --label "${WF_LABEL:-$WF_RUN}" --stages-dir "$WF_STAGES"
+wf_init "$WF_RUN" --label "${WF_LABEL:-$WF_RUN}" --stages-dir "$WF_STAGES" || {
+  echo "상태를 못 씁니다. 이대로 돌면 화면도 판정도 아무것도 못 봅니다." >&2
+  exit 1
+}
 _link_session
 # 바깥 워크플로가 없으면 이 실행이 화면 주인이다. 자식은 화면에 손대지 않는다
 WF_SCREEN_OWNER=0
