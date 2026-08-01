@@ -1,0 +1,53 @@
+#!/usr/bin/env bash
+# 산출물이 계약을 지켰는지 보는 단언들. 직군의 `checks.sh`가 source 합니다.
+#
+# 판정은 전부 "셀 수 있는 것"입니다. 좋은 설계인지는 여기서 안 봅니다 — 그건
+# 사람이나 판정 에이전트의 몫이고, 여기는 그 앞에서 형식을 거릅니다.
+
+_FAIL=0
+
+ok()   { printf '  ✓ %s\n' "$*"; }
+bad()  { printf '  ✗ %s\n' "$*"; _FAIL=1; }
+done_() { [ "$_FAIL" -eq 0 ] && printf '통과\n' || printf '거절\n'; return "$_FAIL"; }
+
+# 이슈 폴더. 없으면 빈 문자열
+issue_dir() {
+  local repo
+  repo=$(git rev-parse --show-toplevel 2>/dev/null) || return 1
+  find "$repo/docs/issues" -maxdepth 1 -type d -name "$1-*" 2>/dev/null | head -1
+}
+
+have_file() {
+  [ -f "$1" ] && ok "$2 있음" || bad "$2 없음: $1"
+}
+
+# `## <이름>` 절이 있나
+have_section() {
+  local file="$1" name="$2"
+  grep -qE "^##+ +${name} *\$" "$file" 2>/dev/null && ok "「${name}」 절" || bad "「${name}」 절이 없음"
+}
+
+# 패턴이 최소 몇 번 나오나
+at_least() {
+  local file="$1" pat="$2" min="$3" what="$4" n
+  n=$(grep -cE "$pat" "$file" 2>/dev/null || true)
+  [ "${n:-0}" -ge "$min" ] && ok "${what} ${n}개" || bad "${what}이 ${n}개 (최소 ${min})"
+}
+
+# 백틱 안 경로가 전부 실재하나. 실재하지 않는 경로를 적었다는 것은 코드를 안 열었다는 뜻입니다
+paths_exist() {
+  local file="$1" repo missing=() n=0 p
+  repo=$(git rev-parse --show-toplevel 2>/dev/null) || return 1
+  while IFS= read -r p; do
+    n=$((n + 1))
+    [ -e "$repo/$p" ] || missing+=("$p")
+  done < <(grep -oE '`[a-zA-Z0-9_./-]+\.(py|sh|md|toml|yml|yaml|json)`' "$file" 2>/dev/null |
+    tr -d '`' | sort -u)
+  if [ "$n" -lt "${2:-3}" ]; then
+    bad "실재 확인용 경로가 ${n}개 (최소 ${2:-3})"
+  elif [ ${#missing[@]} -gt 0 ]; then
+    bad "없는 경로를 적었습니다: ${missing[*]}"
+  else
+    ok "적힌 경로 ${n}개가 전부 실재"
+  fi
+}
