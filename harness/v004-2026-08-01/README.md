@@ -239,10 +239,10 @@ tmux면 `tmux split-window`, wezterm이면 `wezterm cli split-pane`을 쓴다.
 
 ## 아직 안 된 것
 
-- 직군 셋이 아직 v003이다 (`harness-workflow-engineer`·`langgraph-engineer`·`llmops-engineer`)
-- skill 셋이 아직 v003이다 (`working-an-issue`·`harness-work`·`completion-gate`).
-  `work` 파이프라인이 대체하지만 아직 끝까지 안 돌려봤다
-- `work`·`build`·`review` 를 실제 이슈로 끝까지 안 돌려봤다
+- `work`·`build`·`review` 를 실제 이슈로 끝까지 안 돌려봤다.
+  `design` 은 `20-challenge` 까지 갔고 `diagnose` 는 끝까지 돌았다
+- `ideate` 를 사람과 함께 안 돌려봤다. 대화가 산출물이라 혼자서는 못 본다
+- v003 은 `harness/v003-2026-07-25/` 에 얼어 있다. 심링크는 하나도 안 남았다
 
 못 미더운 것 둘도 적어 둔다.
 

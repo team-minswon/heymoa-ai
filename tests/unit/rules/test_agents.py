@@ -6,6 +6,7 @@ v003은 직군을 markdown 한 장으로만 두었고, 여덟 중 셋은 한 번
 여기서 보는 것은 계약뿐입니다. 좋은 프롬프트인지는 안 봅니다. 그건 사람의 몫입니다.
 """
 
+import re
 from pathlib import Path
 
 import pytest
@@ -114,10 +115,10 @@ def test_AGENT_md가_길지_않다(folder: Path) -> None:
 @pytest.mark.parametrize("folder", FOLDERS, ids=IDS)
 def test_부르는_자리가_있다(folder: Path) -> None:
     """정의만 있고 아무도 안 부르면 그 직군은 없는 것과 같습니다."""
-    # 직접 부르는 것과 `agent_par` 로 동시에 띄우는 것을 둘 다 봅니다
-    needles = (f"{folder.name}/run.sh", f" {folder.name}")
+    # `run.sh` 로 직접 부르는 것과 `agent_par` 에 이름만 주는 것을 둘 다 봅니다
+    needle = re.compile(rf"(?<![\w-]){re.escape(folder.name)}(?![\w-])")
     called = any(
-        any(n in p.read_text(encoding="utf-8") for n in needles)
+        needle.search(p.read_text(encoding="utf-8"))
         for p in WORKFLOWS.rglob("*")
         if p.is_file() and not p.is_symlink()
     )

@@ -1,1 +1,0 @@
-../../harness/v003-2026-07-25/agents/llmops-engineer.md

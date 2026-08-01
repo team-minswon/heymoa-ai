@@ -65,8 +65,9 @@ uv run python -m scripts.harness_loop work # v003 무인 루프. v004가 대체�
 
 ## 작업 방식
 
-**이슈 하나를 시작하면 `working-an-issue` skill을 연다.** 선택·브랜치·설계·구현·병합의
-순서와 각 단계에서 확인할 것이 전부 거기 있다. 여기 적지 않는 이유는 두 곳에 적으면 갈라지기 때문이다.
+**이슈 하나를 시작하면 `harness/current/bin/wf work APP-<번호>`를 돌린다.** 정리·브랜치·
+설계·구현·리뷰의 순서와 각 단계에서 확인할 것을 러너가 갖는다. 산문으로 시키던 것을
+스크립트가 돌리는 것이 v004다. 내리는 절차만 사람의 몫이라 `landing-a-pr` skill에 있다.
 
 항상 걸리는 것만 남긴다.
 
@@ -81,7 +82,7 @@ uv run python -m scripts.harness_loop work # v003 무인 루프. v004가 대체�
 - **식별자(브랜치명·파일명)는 영어만.** 문서 본문·이슈 제목·커밋 메시지는 한글
 - **제목(PR·squash·커밋)은 명사형으로 끝낸다.** 서술어는 본문에. Linear가 PR 제목을 이슈에
   붙여서 서술어 제목은 목록에서 튄다. `feat: … checkpointer 추가`(O), `… 붙입니다`(X).
-  `working-an-issue` skill의 "명사형 제목"에 표가 있다
+  `landing-a-pr` skill의 "명사형 제목"에 표가 있다
 - 기본 브랜치는 **`dev`**다. feature는 dev로 PR을 올리고, dev에서 main으로는 배포할 때 올린다(heymoa-server와 같다)
 - **Linear 키는 브랜치와 PR에 필수, 커밋에는 선택이다.** 조직 표준(docs `pm/github/README.md`)이
   세 리포에 그렇게 정했다. PR 제목은 `[APP-69] 제목`, 브랜치는 `<type>/app-69/<영문-slug>`,
