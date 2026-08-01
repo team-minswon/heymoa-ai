@@ -139,7 +139,11 @@ mkdir -p "$WF_WORK"
 wf_clear
 wf_init "$WF_RUN" --label "${WF_LABEL:-$WF_RUN}" --stages-dir "$WF_STAGES"
 _link_session
+# 바깥 워크플로가 없으면 이 실행이 화면 주인이다. 자식은 화면에 손대지 않는다
+WF_SCREEN_OWNER=0
+[ -z "${WF_PARENT:-}" ] && WF_SCREEN_OWNER=1
 screen_open "$PIPE"
+export WF_PARENT="${WF_PARENT:-$WF_RUN}"
 
 CUR="${FROM:-$(first_stage)}"
 [ -n "$CUR" ] || {
@@ -254,6 +258,7 @@ done < <(wf_stage_files "$WF_STAGES")
 unset WF_STAGE
 _unlink_session
 # 협업형은 화면을 남깁니다. 사람이 이어서 봐야 하는 것이 거기 떠 있습니다
+# 협업형은 사람이 이어서 봐야 하는 것이 떠 있으므로 그대로 둡니다
 [ "$(sed -n 2p "$PIPE/about" 2>/dev/null)" = "협업" ] || screen_close "$PIPE"
 
 # 협업형은 마지막에 main 에게 무엇을 이어받으라고 알려 줍니다.

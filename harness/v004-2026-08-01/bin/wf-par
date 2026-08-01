@@ -77,13 +77,17 @@ _one() {
   fi
   : >"$tree/.busy"
 
+  # 상태는 그 워크트리 안에 씁니다. 밖에 쓰면 직군 세션이 자기 프로젝트 폴더
+  # 밖으로 쓰려다 막힙니다. 끝난 뒤에 산출물만 걷어옵니다
   (
     cd "$tree" || exit 1
-    export HARNESS_RUNS="$repo/.harness/runs/par/$slug"
     [ -n "$issue" ] && export WF_ISSUE="$issue"
     "$here/bin/wf" "$name" ${issue:+"$issue"} --mode "$mode"
   ) >>"$log" 2>&1
   local rc=$?
+  local keep="$repo/.harness/runs/par/$slug"
+  mkdir -p "$keep" 2>/dev/null
+  cp -R "$tree/.harness/runs/." "$keep/" 2>/dev/null
   rm -f "$tree/.busy"
   [ $rc -eq 0 ] && echo "✓ $pair" || echo "✗ $pair (log: ${log#"$repo"/})"
   return $rc

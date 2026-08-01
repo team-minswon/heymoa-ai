@@ -20,9 +20,12 @@ self="${TMUX_PANE:-${WEZTERM_PANE:-}}"
 self="${self#%}"
 [ -n "$self" ] || { echo "터미널 pane 밖입니다." >&2; exit 1; }
 
-WF_DIR="${WF_DIR:-$root/.harness/runs/$self}"
-reg="$WF_DIR/panes.tsv"
-mkdir -p "$WF_DIR" 2>/dev/null
+# 등록부는 **세션** 것입니다. `WF_DIR` 을 쓰면 러너가 그것을 워크플로 자리로 바꿔서
+# 세션 등록부와 갈립니다. 그러면 갱신이 안 되고 pane 이 늘기만 합니다.
+# pane 은 터미널에 붙어 있지 실행에 붙어 있지 않습니다
+runs="${HARNESS_RUNS:-$root/.harness/runs}"
+reg="$runs/$self/panes.tsv"
+mkdir -p "$runs/$self" 2>/dev/null
 
 _id_of() { [ -f "$reg" ] && awk -F'\t' -v k="$1" '$1==k{print $3; exit}' "$reg"; }
 _kind_of() { [ -f "$reg" ] && awk -F'\t' -v k="$1" '$1==k{print $2; exit}' "$reg"; }
@@ -46,7 +49,7 @@ _close() {
 # 살아 있는 세션 것까지 죽이지 않게, 모든 등록부를 합쳐서 빼고 남은 것만 봅니다
 _sweep() {
   local live id title
-  live=$(cat "$(dirname "$WF_DIR")"/*/panes.tsv 2>/dev/null | cut -f3 | tr '\n' ' ')
+  live=$(cat "$runs"/*/panes.tsv 2>/dev/null | cut -f3 | tr '\n' ' ')
   if command -v wezterm >/dev/null 2>&1; then
     while IFS=$'\t' read -r id title; do
       case "$title" in wf:*) ;; *) continue ;; esac
