@@ -22,17 +22,19 @@ projects="$HOME/.claude/projects"
 
 command -v jq >/dev/null || { echo "jq가 필요합니다." >&2; exit 1; }
 
-# 파일 하나 → `이슈 직군 리뷰 입력 출력 캐시읽기 캐시생성` 한 줄
+# 파일 하나 → `이슈 직군 리뷰 초 입력 출력 캐시읽기 캐시생성` 한 줄
 scan_one() {
   jq -rs '
     ( [ .[] | .gitBranch? // empty | capture("app-(?<n>[0-9]+)"; "i").n ] | first ) as $issue
     | ( [ .[] | .attributionAgent? // empty ] | first // "·" ) as $agent
     | [ .[] | .message.usage? // empty ] as $u
+    | ( [ .[] | .timestamp? // empty | sub("\\.[0-9]+Z$"; "Z") | fromdateiso8601 ] | sort ) as $t
     | ( [ .[] | select(.type=="assistant") | .message.content? // [] | .[]?
               | select(.type=="tool_use" and .name=="Bash") | .input.command? // empty ]
         | map(select(test("(^|[;&|] *)codex +review"))) | length ) as $rv
     | if $issue == null then empty else
         [ $issue, $agent, $rv,
+          (if ($t | length) > 1 then ($t[-1] - $t[0]) else 0 end),
           ($u | map(.input_tokens // 0)                 | add // 0),
           ($u | map(.output_tokens // 0)                | add // 0),
           ($u | map(.cache_read_input_tokens // 0)      | add // 0),
@@ -54,21 +56,25 @@ rows=$(
 
 by_issue() {
   printf '%s\n' "$rows" | awk -F'\t' '
-    { s[$1]++; rv[$1]+=$3; i[$1]+=$4; o[$1]+=$5; cr[$1]+=$6; cc[$1]+=$7 }
-    END { for (k in s) printf "APP-%s\t%d\t%d\t%d\t%d\t%d\t%d\n", k, s[k], rv[k], i[k], o[k], cr[k], cc[k] }
+    { s[$1]++; rv[$1]+=$3; d[$1]+=$4; i[$1]+=$5; o[$1]+=$6; cr[$1]+=$7; cc[$1]+=$8 }
+    END { for (k in s) printf "APP-%s\t%d\t%d\t%d\t%d\t%d\t%d\t%d\n",
+            k, s[k], rv[k], d[k], i[k], o[k], cr[k], cc[k] }
   ' | sort -t- -k2 -n
 }
 
 by_agent() {
   printf '%s\n' "$rows" | awk -F'\t' '
-    { k=$1 SUBSEP $2; s[k]++; rv[k]+=$3; i[k]+=$4; o[k]+=$5; cr[k]+=$6; cc[k]+=$7 }
+    { k=$1 SUBSEP $2; s[k]++; rv[k]+=$3; d[k]+=$4; i[k]+=$5; o[k]+=$6; cr[k]+=$7; cc[k]+=$8 }
     END { for (k in s) { split(k, p, SUBSEP)
-            printf "APP-%s\t%s\t%d\t%d\t%d\t%d\t%d\t%d\n", p[1], p[2], s[k], rv[k], i[k], o[k], cr[k], cc[k] } }
+            printf "APP-%s\t%s\t%d\t%d\t%d\t%d\t%d\t%d\t%d\n",
+              p[1], p[2], s[k], rv[k], d[k], i[k], o[k], cr[k], cc[k] } }
   ' | sort -t- -k2 -n
 }
 
-H_ISSUE=$'이슈\t파일\t리뷰\t입력\t출력\t캐시읽기\t캐시생성'
-H_AGENT=$'이슈\t직군\t파일\t리뷰\t입력\t출력\t캐시읽기\t캐시생성'
+# 초는 파일별 첫 줄과 마지막 줄의 차이를 더한 것입니다. 동시에 돈 세션이 있으면
+# 벽시계보다 커집니다 — 사람이 기다린 시간이 아니라 들어간 시간입니다
+H_ISSUE=$'이슈\t파일\t리뷰\t초\t입력\t출력\t캐시읽기\t캐시생성'
+H_AGENT=$'이슈\t직군\t파일\t리뷰\t초\t입력\t출력\t캐시읽기\t캐시생성'
 
 case "${1:-}" in
   --write)
