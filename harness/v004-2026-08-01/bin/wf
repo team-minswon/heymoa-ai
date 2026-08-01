@@ -10,7 +10,9 @@
 
 set -uo pipefail
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"   # 이 하네스 버전
-repo="$(cd "$here/../.." && pwd)"                          # 레포
+# 레포는 지금 있는 자리로 잡습니다. 하네스 위치로 잡으면 워크트리에서 돌 때
+# 상태가 원본 레포로 가고, 직군이 자기 프로젝트 폴더 밖으로 쓰려다 막힙니다
+repo="$(git rev-parse --show-toplevel 2>/dev/null || cd "$here/../.." && pwd)"
 
 _dirs() { find "$here/workflows" -maxdepth 1 -mindepth 1 -type d 2>/dev/null | sort; }
 _about() { head -n1 "$1/about" 2>/dev/null; }

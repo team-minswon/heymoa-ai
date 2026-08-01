@@ -16,7 +16,7 @@
 # 리뷰 횟수와 토큰을 같이 봅니다. 하나만 보면 한쪽으로 옮긴 것을 아낀 것으로 착각합니다.
 
 set -uo pipefail
-repo="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)"
+repo="$(git rev-parse --show-toplevel 2>/dev/null || cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)"
 out="$repo/harness/metrics.tsv"
 projects="$HOME/.claude/projects"
 

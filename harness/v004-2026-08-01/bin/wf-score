@@ -15,7 +15,7 @@
 #   git                        revert·손으로 고친 커밋
 
 set -uo pipefail
-repo="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)"
+repo="$(git rev-parse --show-toplevel 2>/dev/null || cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)"
 cd "$repo" || exit 1
 
 since=323
