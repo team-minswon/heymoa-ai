@@ -10,7 +10,8 @@
 # 인자 없이 부르면 지금 걸린 물음을 보여주고 그대로 통과시킵니다.
 
 set -uo pipefail
-repo="$(git rev-parse --show-toplevel 2>/dev/null || cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)"
+repo="$(git rev-parse --show-toplevel 2>/dev/null)"
+[ -n "$repo" ] || repo="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)"
 runs="${HARNESS_RUNS:-$repo/.harness/runs}"
 
 # 어느 실행이 걸려 있는지는 상태 파일이 안다. 세션 링크를 따라갈 필요가 없다
