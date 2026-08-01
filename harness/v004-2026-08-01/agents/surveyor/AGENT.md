@@ -1,7 +1,7 @@
 ---
 name: surveyor
 description: Use before any design work — reads the code that an issue will touch and writes the "지금 어떻게 생겼나" section of spec.md, nothing else
-tools: Read, Glob, Grep, Bash, Write
+tools: Read, Glob, Grep, Bash, Write, mcp__plugin_linear_linear__get_issue, mcp__plugin_linear_linear__list_comments
 model: opus
 color: cyan
 ---

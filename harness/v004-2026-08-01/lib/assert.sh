@@ -51,6 +51,42 @@ sections_of() {
 # 템플릿 자리. 직군의 checks.sh 와 run.sh 가 같은 곳을 봐야 한다
 templates_dir() { printf '%s/../templates' "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"; }
 
+# 검사 넷. 한 파이프라인에서 직군마다 돌리면 47초짜리가 세 번 돕니다.
+# 트리가 그대로면 결과도 그대로이므로 트리 해시로 캐시합니다.
+_tree_id() {
+  git write-tree 2>/dev/null || git rev-parse HEAD 2>/dev/null || printf 'unknown'
+}
+
+verify_four() {
+  local cache id
+  id=$(_tree_id)
+  cache="${WF_WORK:-${TMPDIR:-/tmp}}/verify-$id"
+  if [ -f "$cache" ]; then
+    cat "$cache"
+    grep -q '^  ✗' "$cache" && return 1 || return 0
+  fi
+
+  local out="" rc=0
+  _one() {
+    if "${@:2}" >/dev/null 2>&1; then
+      out+="  ✓ $1"$'\n'
+    else
+      out+="  ✗ $1 실패"$'\n'
+      rc=1
+    fi
+  }
+  _one "ruff" uv run ruff check .
+  _one "포맷" uv run ruff format --check .
+  _one "mypy" uv run mypy
+  _one "lint-imports" uv run lint-imports --cache-dir .cache/import-linter
+  _one "pytest" uv run pytest -q
+
+  mkdir -p "$(dirname "$cache")" 2>/dev/null
+  printf '%s' "$out" | tee "$cache"
+  [ "$rc" -eq 0 ] || _FAIL=1
+  return "$rc"
+}
+
 # 패턴이 최소 몇 번 나오나
 at_least() {
   local file="$1" pat="$2" min="$3" what="$4" n

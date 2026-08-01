@@ -1,7 +1,7 @@
 ---
 name: approver
 description: Use only at a gate when no human is present — answers the gate question with evidence, and blocks when it cannot cite any
-tools: Read, Glob, Grep, Bash
+tools: Read, Glob, Grep, Bash, mcp__plugin_linear_linear__get_issue, mcp__plugin_linear_linear__list_comments
 model: opus
 effort: high
 color: red

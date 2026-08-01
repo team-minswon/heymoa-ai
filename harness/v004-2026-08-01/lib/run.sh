@@ -62,8 +62,15 @@ export WF_MODE="$MODE"
 }
 
 export WF_STAGES="$PIPE/stages"
-export WF_LIB="$DIR/wf.sh"   # 단계 스크립트가 source 해서 wf_log 등을 쓴다
+export WF_LIB="$DIR/wf.sh"        # 단계 스크립트가 source 해서 wf_log 등을 쓴다
+export WF_AGENTS="$DIR/../agents"  # 단계가 직군을 부르는 자리
 export WF_RUN="${NAME:-$(basename "$(cd "$PIPE/.." && pwd)")}"
+
+# 이슈를 받는 파이프라인은 이슈 없이 돌면 안 된다. 없이 돌면 직군이 무엇을 맡는지 모른다
+if grep -rql 'WF_ISSUE' "$PIPE/stages" 2>/dev/null && [ -z "${WF_ISSUE:-}" ]; then
+  echo "이 워크플로는 이슈가 필요합니다: wf $WF_RUN APP-<번호>" >&2
+  exit 1
+fi
 
 # hook은 pane 단위로 쓰고 러너는 이름 단위로 써서 상태 자리가 갈린다.
 # 세션 상태에 "지금 이 워크플로가 돈다"를 한 줄 남겨 보드가 따라오게 한다.

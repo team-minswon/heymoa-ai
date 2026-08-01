@@ -28,9 +28,5 @@ empty=$(git diff -U0 "$base..HEAD" -- 'tests/**' 2>/dev/null |
   grep -cE '^\+ *assert (True|1)\b' || echo 0)
 [ "$empty" -eq 0 ] && ok "빈 단언 없음" || bad "assert True가 ${empty}개 있습니다"
 
-if uv run pytest -q -m "not eval and not integration and not e2e" >/dev/null 2>&1; then
-  ok "테스트 통과"
-else
-  bad "테스트가 실패합니다"
-fi
+verify_four
 done_
