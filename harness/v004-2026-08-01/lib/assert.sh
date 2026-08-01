@@ -27,6 +27,30 @@ have_section() {
   grep -qE "^##+ +${name} *\$" "$file" 2>/dev/null && ok "「${name}」 절" || bad "「${name}」 절이 없음"
 }
 
+# 템플릿이 그 직군에게 요구한 절이 산출물에 전부 있나.
+# 절 목록을 여기 적지 않는 이유: 적으면 템플릿과 검사가 갈라지고, 갈라지면
+# 템플릿을 고쳐도 판정이 안 따라온다. 템플릿의 `<!-- 직군 -->` 표시가 원본이다.
+sections_of() {
+  local tpl="$1" file="$2" owner="$3" want n=0 missing=()
+  while IFS= read -r want; do
+    [ -n "$want" ] || continue
+    n=$((n + 1))
+    grep -qE "^##+ +${want} *\$" "$file" 2>/dev/null || missing+=("$want")
+  done < <(grep -oE "^##+ +[^<]+<!-- *${owner} *-->" "$tpl" 2>/dev/null |
+    sed -E 's/^##+ +//; s/ *<!--.*//')
+
+  if [ "$n" -eq 0 ]; then
+    bad "템플릿이 ${owner}에게 요구하는 절이 없습니다: $tpl"
+  elif [ ${#missing[@]} -gt 0 ]; then
+    bad "빠진 절: ${missing[*]}"
+  else
+    ok "템플릿이 요구한 ${n}개 절"
+  fi
+}
+
+# 템플릿 자리. 직군의 checks.sh 와 run.sh 가 같은 곳을 봐야 한다
+templates_dir() { printf '%s/../templates' "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"; }
+
 # 패턴이 최소 몇 번 나오나
 at_least() {
   local file="$1" pat="$2" min="$3" what="$4" n

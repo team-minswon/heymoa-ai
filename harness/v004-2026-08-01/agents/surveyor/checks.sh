@@ -10,7 +10,7 @@ spec="$d/spec.md"
 have_file "$spec" "spec.md"
 [ -f "$spec" ] || { done_; exit; }
 
-have_section "$spec" "지금 어떻게 생겼나"
+sections_of "$(templates_dir)/spec.md" "$spec" surveyor
 at_least "$spec" '^[^#]' 3 "본문 줄"
 paths_exist "$spec" 3
 done_
