@@ -71,9 +71,17 @@ _one() {
   log="$repo/.harness/runs/par/$slug.log"
   mkdir -p "$(dirname "$log")"
 
+  # 이슈가 있으면 브랜치를 답니다. detached 로 두면 transcript 의 `gitBranch` 에
+  # 이슈 번호가 안 남아서 `wf-metrics` 가 그 실행을 아무 이슈에도 못 붙입니다
   if [ ! -d "$tree" ]; then
-    git -C "$repo" worktree add -q --detach "$tree" 2>>"$log" || {
-      echo "✗ $issue worktree 실패" >&2; return 1; }
+    if [ -n "$issue" ]; then
+      local br="chore/$(printf '%s' "$issue" | tr 'A-Z' 'a-z')/$name"
+      git -C "$repo" worktree add -q -B "$br" "$tree" 2>>"$log" || {
+        echo "✗ $pair worktree 실패" >&2; return 1; }
+    else
+      git -C "$repo" worktree add -q --detach "$tree" 2>>"$log" || {
+        echo "✗ $pair worktree 실패" >&2; return 1; }
+    fi
   fi
   : >"$tree/.busy"
 

@@ -1,0 +1,6 @@
+날짜	이슈	워크플로	단계	모드	답한이	물음	답
+2026-08-02	APP-327	design	30-design	unattended	approver	조사에 확인 못 한 것이 5건, 호랑이 반박이 4건입니다. 설계로 갈까요?	다시 조사
+2026-08-02	APP-327	design	30-design	unattended	approver	조사에 확인 못 한 것이 5건, 호랑이 반박이 5건입니다. 설계로 갈까요?	다시 조사
+2026-08-02	APP-327	design	30-design	unattended	approver	확인 못 한 것 6건, 호랑이 반박 4건입니다 (되돌리기 0/2회). 설계로 갈까요?	다시 조사
+2026-08-02	APP-327	design	30-design	unattended	approver	확인 못 한 것 7건, 호랑이 반박 4건입니다 (되돌리기 1/2회). 설계로 갈까요?	진행
+2026-08-02	APP-327	design	40-settle	unattended	approver	테스트 케이스 24건(실패 경로 13건), 검토한 다른 안 6건입니다 (되돌리기 0/2회). 이 설계로 갈까요?	승인
