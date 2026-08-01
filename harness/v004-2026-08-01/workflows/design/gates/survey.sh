@@ -10,18 +10,24 @@ d=$(ls -d "$PWD"/docs/issues/"$WF_ISSUE"-* 2>/dev/null | head -1)
 unknown=$(sed -n '/^## 확인 못 한 것/,/^## /p' "$d/spec.md" 2>/dev/null | grep -c '^- ')
 tigers=$(grep -c '갈래\*\*: *호랑이' "$d/challenge.md" 2>/dev/null || echo 0)
 
+# 되돌리기에 예산을 둡니다. 없으면 조사가 계속 얕을 때 무한히 돕니다.
+# 리뷰 회차가 3회인 것과 같은 이유입니다
+budget=2
+n=$(cat "$WF_WORK/survey-rounds" 2>/dev/null || echo 0)
+
 case "$WF_ANSWER" in
   "") ;;
   진행) exit 0 ;;
-  "다시 조사") wf_goto 10-survey; exit 0 ;;
+  "다시 조사")
+    if [ "$n" -ge "$budget" ]; then
+      wf_log "되돌리기 예산 ${budget}회를 다 썼습니다. 남은 것을 spec 에 적고 갑니다"
+      exit 0
+    fi
+    printf '%s' "$((n + 1))" > "$WF_WORK/survey-rounds"
+    wf_goto 10-survey
+    exit 0 ;;
   *) exit 1 ;;
 esac
 
-if [ "${WF_MODE:-attended}" = unattended ]; then
-  # 사람이 없으면 approver 가 답합니다. 못 본 것이 많으면 되돌립니다
-  wf_gate "조사에 확인 못 한 것이 ${unknown}건, 호랑이 반박이 ${tigers}건입니다. 설계로 갈까요?" \
-    "진행" "다시 조사"
-  exit 0
-fi
-wf_gate "확인 못 한 것 ${unknown}건, 호랑이 반박 ${tigers}건. 설계로 갈까요?" \
+wf_gate "확인 못 한 것 ${unknown}건, 호랑이 반박 ${tigers}건입니다 (되돌리기 ${n}/${budget}회). 설계로 갈까요?" \
   "진행" "다시 조사"
