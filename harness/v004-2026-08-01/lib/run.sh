@@ -25,7 +25,7 @@
 #     wf_goto <단계>                  → 이 단계를 건너뛰고 그리로 간다 ("다시 짜와")
 #
 #   물으면 답이 `WF_ANSWER` 로 돌아온다. attended 면 사람이 대화창에서 답하고
-#   (`scripts/wf-pass.sh`), unattended 면 main 이 골라서 `decisions.md` 에 남긴다.
+#   (`bin/wf-answer`), unattended 면 main 이 골라서 `decisions.md` 에 남긴다.
 #   판정자는 `WF_MODE` 를 보고 갈라 쓴다.
 #
 # 재시도
@@ -34,6 +34,7 @@
 set -u
 DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "$DIR/wf.sh"
+source "$DIR/judge.sh"
 
 PIPE=".wf"
 FROM=""
@@ -94,35 +95,6 @@ _link_session() {
     mv -f "$tmp" "$f" 2>/dev/null || rm -f "$tmp" 2>/dev/null
 }
 
-# 게이트에 걸린 물음의 답을 받는다.
-# 사람이 있으면 기다리고, 없으면 main 이 고른다. 무인에서 그냥 통과시키면
-# 게이트가 있으나 마나가 되고, 그냥 막으면 밤새 아무것도 안 굴러간다.
-_gate_answer() {
-  local f q opts
-  f=$(_wf_file)
-  q=$(awk -F'\t' -v k="$1" '$1=="gate" && $2==k{print $3; exit}' "$f" 2>/dev/null)
-  opts=$(awk -F'\t' -v k="$1" '$1=="gate" && $2==k{print $4; exit}' "$f" 2>/dev/null)
-  [ "$WF_MODE" = unattended ] && _decide "$q" "$opts" >"$WF_DIR/$WF_RUN.pass"
-  # 신호를 만드는 방법은 여럿이고 전부 이 파일로 모인다: wf-pass.sh · wf_gate_pass
-  while [ ! -e "$WF_DIR/$WF_RUN.pass" ]; do sleep 0.5; done
-  cat "$WF_DIR/$WF_RUN.pass"
-  rm -f "$WF_DIR/$WF_RUN.pass" 2>/dev/null
-}
-
-# 사람이 대신 고른 것은 아침에 한 곳에서 봐야 한다.
-# 답이 안 나오면 막는다 — 게이트가 조용히 열리면 없는 것만 못하다
-_decide() {
-  local q=$1 opts=$2 ans
-  ans=$(claude -p "게이트 물음에 답하세요. 고른 것만 한 줄로 씁니다. 설명하지 마세요.
-고를 근거가 없으면 '막힘'이라고 답하세요.
-
-물음: $q${opts:+
-선택지: ${opts//|/, }}" 2>/dev/null | head -n1)
-  ans=${ans:-막힘}
-  printf '%s' "$ans"
-  printf '| %s | %s | 사람 없이 골랐습니다 |\n' "$q" "$ans" >>"$WF_WORK/decisions.md" 2>/dev/null
-}
-
 # 이름 → 파일 경로
 path_of() {
   local want=$1 f
@@ -177,62 +149,19 @@ while [ -n "$CUR" ]; do
   # --- 게이트: 실행 전에 누가 판정한다 ---------------------------------------
   GATE=$(wf_meta_word "$FILE" gate)
   if [ -n "$GATE" ]; then
-    REASON=$(wf_meta_of "$FILE" desc)
-    _wf_drop gate "$CUR" 2>/dev/null
-    rm -f "$WF_DIR/$WF_RUN.pass" 2>/dev/null
-    _wf_put meta goto "" 2>/dev/null
-
-    export WF_ANSWER=""
-    grc=0
-
-    if [ "$GATE" = "human" ]; then
-      wf_gate "${REASON:-$CUR 승인이 필요합니다}"
-      WF_ANSWER=$(_gate_answer "$CUR")
-      # 뒷정리는 러너가 한다 — 신호만 받으면 어느 경로로 왔든 같은 상태가 된다
-      _wf_drop gate "$CUR"
-      _wf_put meta status running
-      [ "$WF_ANSWER" = "막힘" ] && grc=1
-      wf_log "게이트 ${WF_ANSWER:-통과} · $CUR"
+    if run_gate "$CUR" "$FILE" "$GATE"; then
+      if [ -n "$GATE_NEXT" ]; then
+        wf_stage "$CUR" skip 0
+        [ "$GATE_NEXT" = "end" ] && break
+        CUR="$GATE_NEXT"
+        continue
+      fi
     else
-      JUDGE="$PIPE/$GATE"
-      [ -x "$JUDGE" ] || { wf_log "✗ 판정자를 찾지 못했습니다: $GATE"; FAILED=1; break; }
-      # 판정자가 물으면 답을 주고 다시 부른다. 되물어도 된다 —
-      # 한 번에 답이 나오는 갈림길만 있는 게 아니다
-      while :; do
-        wf_log "판정 · $GATE ($WF_MODE)"
-        "$JUDGE"
-        grc=$?
-        grep -q "^gate	$CUR	" "$(_wf_file)" 2>/dev/null || break
-        WF_ANSWER=$(_gate_answer "$CUR")
-        _wf_drop gate "$CUR"
-        _wf_put meta status running
-        wf_log "게이트 답 · $CUR — ${WF_ANSWER:-통과}"
-        # 예약어. 판정자마다 따로 기억하게 두면 하나만 빠뜨려도 게이트가 열린다
-        [ "$WF_ANSWER" = "막힘" ] && { grc=1; break; }
-      done
-    fi
-
-    if [ "$grc" -ne 0 ]; then
-      # 판정자가 막았다. 통과가 아니다 — 대체 판정이 비어 있어도 여기로 온다
-      wf_stage "$CUR" fail 0 "게이트 거절"
-      wf_log "✗ 게이트 거절 · $CUR (exit $grc)"
-      _wf_out $'\a'
       FAILED=1
       NEXT=$(wf_meta_word "$FILE" on_fail)
       [ -n "$NEXT" ] || break
       [ "$NEXT" = "end" ] && break
       CUR="$NEXT"
-      continue
-    fi
-    [ "$GATE" = "human" ] || wf_log "게이트 통과 · $CUR (판정자)"
-
-    # 판정자가 갈 곳을 정했으면 이 단계는 돌지 않는다. "다시 짜와"가 그 경우다
-    GOTO=$(awk -F'\t' '$1=="meta" && $2=="goto"{print $3; exit}' "$(_wf_file)" 2>/dev/null)
-    if [ -n "$GOTO" ]; then
-      _wf_put meta goto ""
-      wf_stage "$CUR" skip 0
-      [ "$GOTO" = "end" ] && break
-      CUR="$GOTO"
       continue
     fi
   fi

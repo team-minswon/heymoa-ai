@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
 # 이름 붙은 pane 하나를 열고 닫습니다. 화면 구성을 작업에 맞춰 바꾸는 손잡이입니다.
 #
-#   wf-pane.sh open <이름> [--right|--left|--top|--bottom] [--of <이름>] [--percent N] -- <명령…>
-#   wf-pane.sh close <이름>
-#   wf-pane.sh close-all
-#   wf-pane.sh sweep           등록부에 없는 떠돌이만 줍는다
-#   wf-pane.sh list
+#   pane.sh open <이름> [--right|--left|--top|--bottom] [--of <이름>] [--percent N] -- <명령…>
+#   pane.sh close <이름>
+#   pane.sh close-all
+#   pane.sh sweep           등록부에 없는 떠돌이만 줍는다
+#   pane.sh list
 #
 # 같은 이름으로 다시 열면 먼저 닫습니다 — 두 번 불러도 하나만 남습니다.
 # `--of`를 생략하면 지금 이 pane 을 가릅니다.
@@ -14,7 +14,7 @@
 # 터미널이 죽으면 등록부만 남는데, 닫기가 실패해도 조용히 지나갑니다.
 
 set -uo pipefail
-root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)"   # 레포. 새 pane 의 작업 폴더
 
 self="${TMUX_PANE:-${WEZTERM_PANE:-}}"
 self="${self#%}"
@@ -72,7 +72,7 @@ case "$cmd" in
     exit 0
     ;;
   close)
-    [ -n "${1:-}" ] || { echo "사용법: wf-pane.sh close <이름>" >&2; exit 1; }
+    [ -n "${1:-}" ] || { echo "사용법: pane.sh close <이름>" >&2; exit 1; }
     _close "$1"; echo "닫았습니다: $1"; exit 0
     ;;
   close-all)
@@ -85,11 +85,11 @@ case "$cmd" in
     ;;
   sweep) _sweep; exit 0 ;;
   open) ;;
-  *) echo "사용법: wf-pane.sh {open|close|close-all|sweep|list}" >&2; exit 1 ;;
+  *) echo "사용법: pane.sh {open|close|close-all|sweep|list}" >&2; exit 1 ;;
 esac
 
 name="${1:-}"; shift 2>/dev/null
-[ -n "$name" ] || { echo "사용법: wf-pane.sh open <이름> [옵션…] -- <명령…>" >&2; exit 1; }
+[ -n "$name" ] || { echo "사용법: pane.sh open <이름> [옵션…] -- <명령…>" >&2; exit 1; }
 
 dir=right; of=""; pct=50
 while [ $# -gt 0 ]; do

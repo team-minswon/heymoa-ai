@@ -8,7 +8,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "${CLAUDE_PROJECT_DIR}/harness/v004-2026-08-01/hooks/record.sh",
+            "command": "${CLAUDE_PROJECT_DIR}/harness/current/hooks/record.sh",
             "timeout": 5
           }
         ]
@@ -19,7 +19,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "${CLAUDE_PROJECT_DIR}/harness/v004-2026-08-01/hooks/record.sh",
+            "command": "${CLAUDE_PROJECT_DIR}/harness/current/hooks/record.sh",
             "timeout": 5
           }
         ]
@@ -30,7 +30,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "${CLAUDE_PROJECT_DIR}/harness/v004-2026-08-01/hooks/record.sh",
+            "command": "${CLAUDE_PROJECT_DIR}/harness/current/hooks/record.sh",
             "timeout": 5
           }
         ]
@@ -41,7 +41,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "${CLAUDE_PROJECT_DIR}/harness/v004-2026-08-01/hooks/record.sh",
+            "command": "${CLAUDE_PROJECT_DIR}/harness/current/hooks/record.sh",
             "timeout": 5
           }
         ]
@@ -52,7 +52,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "${CLAUDE_PROJECT_DIR}/harness/v004-2026-08-01/hooks/record.sh",
+            "command": "${CLAUDE_PROJECT_DIR}/harness/current/hooks/record.sh",
             "timeout": 5
           }
         ]
@@ -63,7 +63,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "${CLAUDE_PROJECT_DIR}/harness/v004-2026-08-01/hooks/record.sh",
+            "command": "${CLAUDE_PROJECT_DIR}/harness/current/hooks/record.sh",
             "timeout": 5
           }
         ]
@@ -73,7 +73,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "${CLAUDE_PROJECT_DIR}/harness/v003-2026-07-25/hooks/block-harness-edits.sh",
+            "command": "${CLAUDE_PROJECT_DIR}/harness/current/hooks/block-harness-edits.sh",
             "timeout": 5
           }
         ]

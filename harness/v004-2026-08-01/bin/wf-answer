@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # 게이트에 답을 넣습니다.
 #
-#   scripts/wf-pass.sh            그냥 통과
-#   scripts/wf-pass.sh "A안"      골라서 답
+#   harness/current/bin/wf-answer            그냥 통과
+#   harness/current/bin/wf-answer "A안"      골라서 답
 #
 # attended 모드에서 사람의 입력 통로입니다. pane은 읽기 전용이라 물음만 뜨고,
 # 답은 사람이 대화창에서 말하면 여기로 옮깁니다.
@@ -10,8 +10,8 @@
 # 인자 없이 부르면 지금 걸린 물음을 보여주고 그대로 통과시킵니다.
 
 set -uo pipefail
-root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-runs="${HARNESS_RUNS:-$root/.harness/runs}"
+repo="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)"
+runs="${HARNESS_RUNS:-$repo/.harness/runs}"
 
 # 어느 실행이 걸려 있는지는 상태 파일이 안다. 세션 링크를 따라갈 필요가 없다
 state=""

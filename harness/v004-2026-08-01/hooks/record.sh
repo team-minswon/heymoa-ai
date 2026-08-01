@@ -89,7 +89,7 @@ _attach_board() {
   [ -z "$inner" ] || return 0
   [ -z "${HARNESS_NO_PANES:-}" ] || return 0
   [ -n "${TMUX_PANE:-${WEZTERM_PANE:-}}" ] || return 0
-  bash "$root/scripts/wf-watch.sh" >/dev/null 2>&1 || true
+  bash "$root/harness/current/bin/wf-watch" >/dev/null 2>&1 || true
 }
 
 # 한 직군이 얼마나 썼나. hook은 토큰을 안 주므로 transcript 원본을 봅니다.
@@ -170,7 +170,7 @@ case "$ev" in
     wf_done ok
     rm -f "$(_owner_file)" 2>/dev/null
     # 화면도 같이 거둡니다. 안 거두면 죽은 상태 파일을 가리키는 pane 이 남습니다
-    bash "$root/scripts/wf-pane.sh" close-all >/dev/null 2>&1
+    bash "$root/harness/current/lib/pane.sh" close-all >/dev/null 2>&1
     ;;
 esac
 

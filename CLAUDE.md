@@ -57,9 +57,10 @@ uv run mypy                # 타입   (strict)
 uv run lint-imports --cache-dir .cache/import-linter   # 레이어 의존 방향
 uv run pytest              # 전체   (eval 제외. 돌리려면 uv run pytest -m eval)
 uv run pytest -m "not eval and not integration and not e2e"   # 단위만. not eval을 반드시 적는다
-uv run python -m scripts.harness_loop work   # 무인 루프: Todo 큐→PR (LINEAR_API_KEY 필요)
-uv run python -m scripts.harness_loop land   # merge flow: 리뷰 통과 PR 자동 merge (키 필요, 하네스 PR은 번호 명시)
-# 키 없이 세션에서 돌릴 땐 harness-work skill (전후는 세션, 중간만 run-one)
+harness/current/bin/wf                     # 돌릴 수 있는 워크플로 목록
+harness/current/bin/wf checks              # 검사 넷을 파이프라인으로
+harness/current/bin/wf-watch               # 보드 pane을 붙인다 (--off로 거둔다)
+uv run python -m scripts.harness_loop work # v003 무인 루프. v004가 대체하는 중이다
 ```
 
 ## 작업 방식
@@ -107,7 +108,7 @@ uv run python -m scripts.harness_loop land   # merge flow: 리뷰 통과 PR 자�
 | 무엇을 알고 싶은가 | 어디 |
 |---|---|
 | 우리가 구현할 API·SSE 이벤트 | [`../docs/contracts/`](../docs/contracts/README.md) |
-| 하네스 현재 버전 | [`harness/v003-2026-07-25/`](harness/v003-2026-07-25/README.md) |
+| 하네스 현재 버전 | [`harness/current/`](harness/current/README.md) |
 
 우리가 소유하지 않는 것: public edge, 유저 인증, 비즈니스 데이터 원본(note·user·workspace),
 OAuth refresh token, 잡 상태·재시도·워치독. 전부 heymoa-server 소유다.
