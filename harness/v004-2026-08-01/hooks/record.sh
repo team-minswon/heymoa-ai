@@ -107,18 +107,35 @@ _usage() {
 }
 
 _actor_done() {
+  [ "${1:-}" = "-" ] && return 0
   local secs inb outb
   IFS=$'\t' read -r secs inb outb < <(_usage "$tpath")
   wf_actor "$1" ok "${secs:-0}" "${inb:-0}/${outb:-0}"
 }
 
+# 보드를 시작한 세션만 보드를 끝냅니다.
+# 이름(`HARNESS_AGENT`)으로 가르면 `claude -p`를 직접 부른 세션이 자기를 `main`으로 보고
+# 남의 보드를 닫습니다. 실제로 pane 이 통째로 사라졌습니다. 주인은 세션 id 로 박습니다
+_owner_file() { printf '%s/owner' "$WF_DIR"; }
+_own_board() { mkdir -p "$WF_DIR" 2>/dev/null && printf '%s' "$sid" >"$(_owner_file)"; }
+_owns_board() { [ "$(cat "$(_owner_file)" 2>/dev/null)" = "$sid" ]; }
+
+# `claude -p`로 띄운 자식 세션도 `HARNESS_AGENT`가 비어서 이름이 `main`이 됩니다.
+# 그대로 두면 대화 세션의 액터 줄을 덮어씁니다. 보드 주인이 아니면 갈라 부릅니다
+if [ "$self" = main ] && [ -f "$(_owner_file)" ] && ! _owns_board; then
+  self="자식 claude"
+fi
+
 case "$ev" in
   SessionStart)
-    # 보드는 대화 세션이 소유합니다. 직군이 wf_init 을 부르면 상태 파일이
-    # 비워져서 그때까지의 액터와 라벨이 통째로 날아갑니다
-    [ "$self" = main ] && wf_init "$WF_RUN" --label "${self} · ${root##*/}"
+    # 보드는 먼저 뜬 대화 세션이 갖습니다. 뒤에 붙는 세션이 wf_init 을 부르면
+    # 상태 파일이 비워져서 그때까지의 액터와 라벨이 통째로 날아갑니다
+    if [ "$self" = main ] && [ -z "$inner" ] && [ ! -f "$(_owner_file)" ]; then
+      wf_init "$WF_RUN" --label "${self} · ${root##*/}"
+      _own_board
+      _attach_board
+    fi
     wf_actor "$self" running
-    _attach_board
     jq -nc --arg c "$(_scope_context)" \
       '{hookSpecificOutput:{hookEventName:"SessionStart", additionalContext:$c}}'
     ;;
@@ -148,11 +165,12 @@ case "$ev" in
     ;;
   SessionEnd)
     _actor_done "$self"
-    # 끝났다고 표시하는 것도 대화 세션만 합니다. 직군이 끝난 것과 판이 끝난 것은 다릅니다
-    [ "$self" = main ] || exit 0
+    # 직군 하나가 끝난 것과 판이 끝난 것은 다릅니다
+    _owns_board || exit 0
     wf_done ok
-    # 세션이 끝나면 화면도 거둡니다. 안 거두면 죽은 상태 파일을 가리키는 pane 이 남습니다
-    [ -z "$inner" ] && bash "$root/scripts/wf-pane.sh" close-all >/dev/null 2>&1
+    rm -f "$(_owner_file)" 2>/dev/null
+    # 화면도 같이 거둡니다. 안 거두면 죽은 상태 파일을 가리키는 pane 이 남습니다
+    bash "$root/scripts/wf-pane.sh" close-all >/dev/null 2>&1
     ;;
 esac
 
