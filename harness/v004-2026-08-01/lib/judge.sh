@@ -18,8 +18,24 @@ _gate_answer() {
   [ "${WF_MODE:-attended}" = unattended ] && _decide "$q" "$opts" >"$WF_DIR/$WF_RUN.pass"
   # 답을 넣는 길은 여럿이고 전부 이 파일로 모입니다: `wf-answer` · `wf_gate_pass`
   while [ ! -e "$WF_DIR/$WF_RUN.pass" ]; do sleep 0.5; done
-  cat "$WF_DIR/$WF_RUN.pass"
+  local ans
+  ans=$(cat "$WF_DIR/$WF_RUN.pass")
   rm -f "$WF_DIR/$WF_RUN.pass" 2>/dev/null
+  _gate_ledger "$1" "$q" "$ans"
+  printf '%s' "$ans"
+}
+
+# 누가 몇 번 답했는지는 지표입니다. `.harness/runs/` 는 gitignore 라 거기만 두면
+# 다음 세션이 지난 값을 못 봅니다. 원장은 레포에 남깁니다.
+_gate_ledger() {
+  local f repo
+  repo=$(git rev-parse --show-toplevel 2>/dev/null) || return 0
+  f="$repo/harness/gates-ledger.tsv"
+  [ -s "$f" ] || printf '날짜\t이슈\t워크플로\t단계\t모드\t답한이\t물음\t답\n' >"$f"
+  printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n' \
+    "$(date +%Y-%m-%d)" "${WF_ISSUE:-none}" "$WF_RUN" "$1" "${WF_MODE:-attended}" \
+    "$([ "${WF_MODE:-attended}" = unattended ] && echo approver || echo 사람)" \
+    "$2" "$3" >>"$f" 2>/dev/null || true
 }
 
 # 사람 없이 고른 것은 아침에 한 곳에서 봐야 합니다.

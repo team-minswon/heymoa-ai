@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # 워크플로 여럿을 각자 worktree에서 동시에 돌립니다.
 #
-#   wf-par work APP-327 APP-332 APP-333        셋을 동시에
+#   wf-par work APP-327 APP-332 APP-333        같은 워크플로를 이슈 셋에
+#   wf-par work:APP-327 build:APP-332 diagnose  워크플로가 서로 달라도 됩니다
 #   wf-par --jobs 2 work APP-327 APP-332       둘씩만
 #   wf-par --list                              지금 도는 것
 #   wf-par --clean                             끝난 worktree를 거둡니다
@@ -38,16 +39,32 @@ while [ $# -gt 0 ]; do
   esac
 done
 
-name="${1:-}"; shift 2>/dev/null
-[ -n "$name" ] || { echo "사용법: wf-par [--jobs N] <워크플로> <이슈…>" >&2; exit 1; }
-[ $# -gt 0 ] || { echo "이슈를 하나 이상 주세요." >&2; exit 1; }
+# 인자를 `워크플로:이슈` 쌍으로 폅니다.
+# `wf-par work A B` 처럼 워크플로를 한 번만 주는 형태도 그대로 받습니다
+jobs_list=()
+if [ $# -gt 0 ] && [ "${1#*:}" = "$1" ] && [ "${1#APP-}" = "$1" ]; then
+  head=$1; shift
+  if [ $# -eq 0 ]; then
+    jobs_list+=("$head:")
+  else
+    for i in "$@"; do jobs_list+=("$head:$i"); done
+  fi
+else
+  jobs_list=("$@")
+fi
+[ ${#jobs_list[@]} -gt 0 ] || {
+  echo "사용법: wf-par [--jobs N] <워크플로> <이슈…>  또는  wf-par <워크플로>:<이슈>…" >&2
+  exit 1
+}
 
 mkdir -p "$trees"
 
-# 이슈 하나를 자기 worktree에서 끝까지 돌립니다.
+# 일 하나를 자기 worktree에서 끝까지 돌립니다.
 _one() {
-  local issue=$1 slug tree log
-  slug=$(printf '%s' "$issue" | tr 'A-Z' 'a-z')
+  local pair=$1 name issue slug tree log
+  name=${pair%%:*}
+  issue=${pair#*:}
+  slug=$(printf '%s-%s' "$name" "${issue:-solo}" | tr 'A-Z' 'a-z')
   tree="$trees/$slug"
   log="$repo/.harness/runs/par/$slug.log"
   mkdir -p "$(dirname "$log")"
@@ -60,20 +77,20 @@ _one() {
 
   (
     cd "$tree" || exit 1
-    HARNESS_RUNS="$repo/.harness/runs/par/$slug" \
-      WF_ISSUE="$issue" \
-      "$here/bin/wf" "$name" "$issue" --mode "$mode"
+    export HARNESS_RUNS="$repo/.harness/runs/par/$slug"
+    [ -n "$issue" ] && export WF_ISSUE="$issue"
+    "$here/bin/wf" "$name" ${issue:+"$issue"} --mode "$mode"
   ) >>"$log" 2>&1
   local rc=$?
   rm -f "$tree/.busy"
-  [ $rc -eq 0 ] && echo "✓ $issue" || echo "✗ $issue (log: ${log#"$repo"/})"
+  [ $rc -eq 0 ] && echo "✓ $pair" || echo "✗ $pair (log: ${log#"$repo"/})"
   return $rc
 }
 
-echo "worktree $#개를 ${jobs}개씩 돌립니다 · 모드 $mode"
+echo "worktree ${#jobs_list[@]}개를 ${jobs}개씩 돌립니다 · 모드 $mode"
 running=0
-for issue in "$@"; do
-  _one "$issue" &
+for pair in "${jobs_list[@]}"; do
+  _one "$pair" &
   running=$((running + 1))
   if [ "$running" -ge "$jobs" ]; then wait -n 2>/dev/null || wait; running=$((running - 1)); fi
 done
