@@ -47,6 +47,21 @@ _agent_prompt() {
   if [ "$mode" = unattended ]; then
     printf '%s\n' "사람이 보지 않습니다. 경로는 실제로 열어보고 적고, 판정 명령을 댈 수 있는 문장만 쓰세요."
   fi
+  # **무엇이 바뀌었는지 먼저 보여 줍니다.** 도구를 줘도 어디를 볼지 모르면
+  # 레포를 처음부터 훑습니다. 변경 위치는 git 이 이미 알고 있습니다
+  local base="${WF_BASE:-dev}"
+  if git rev-parse --verify -q "$base" >/dev/null 2>&1; then
+    local stat
+    stat=$(git diff --stat "$base..HEAD" 2>/dev/null | tail -40)
+    if [ -n "$stat" ]; then
+      printf '\n---\n%s\n' "이 브랜치가 ${base} 대비 바꾼 것입니다. 자세한 것은 \`git diff ${base}..HEAD -- <경로>\` 로 보세요."
+      printf '%s\n' "$stat"
+    fi
+    local dirty
+    dirty=$(git status --porcelain 2>/dev/null | head -20)
+    [ -n "$dirty" ] && printf '\n%s\n%s\n' "아직 커밋 안 한 것:" "$dirty"
+  fi
+
   # **앞 단계가 이미 읽은 것을 실어 보냅니다.** 안 주면 같은 레포를 처음부터
   # 다시 읽습니다. 실제로 `surveyor`·`challenger`·`designer` 가 같은 파일을
   # 세 번 읽었고 그것이 설계 24분의 대부분이었습니다.
