@@ -34,6 +34,24 @@ _forget() {
   grep -v "^$1	" "$reg" >"$reg.$$" 2>/dev/null && mv -f "$reg.$$" "$reg" || rm -f "$reg.$$"
 }
 
+# 등록부에 죽은 pane 이 남으면 배치가 어긋납니다. 실제로 살아 있는 것만 남깁니다.
+# 사람이 손으로 닫거나 워크플로가 죽으면 등록부만 남습니다
+_prune_dead() {
+  [ -f "$reg" ] || return 0
+  local alive n k i tmp
+  if command -v wezterm >/dev/null 2>&1; then
+    alive=" $(wezterm cli list --format json 2>/dev/null |
+      sed -n 's/.*"pane_id": *\([0-9]*\).*/\1/p' | tr '\n' ' ')"
+  fi
+  [ -n "${TMUX:-}" ] && alive="$alive $(tmux list-panes -a -F '#{pane_id}' 2>/dev/null | tr '\n' ' ')"
+  [ -n "${alive// /}" ] || return 0
+  tmp="$reg.$$"
+  while IFS=$'\t' read -r n k i; do
+    case " $alive " in *" $i "*) printf '%s\t%s\t%s\n' "$n" "$k" "$i" ;; esac
+  done <"$reg" >"$tmp" 2>/dev/null
+  mv -f "$tmp" "$reg" 2>/dev/null || rm -f "$tmp" 2>/dev/null
+}
+
 _close() {
   local id kind
   id=$(_id_of "$1"); kind=$(_kind_of "$1")
@@ -68,6 +86,7 @@ for p in json.load(sys.stdin): print(p["pane_id"], p["title"], sep="\t")' 2>/dev
 }
 
 cmd="${1:-list}"; shift 2>/dev/null
+_prune_dead
 
 case "$cmd" in
   list)
