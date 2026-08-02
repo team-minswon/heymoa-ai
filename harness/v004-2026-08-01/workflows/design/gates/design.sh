@@ -12,8 +12,8 @@ d=$(ls -d "$PWD"/docs/issues/"$WF_ISSUE"-* 2>/dev/null | head -1)
   exit 1
 }
 
-cases=$(grep -cE '^\| *[0-9]+ *\|' "$d/spec.md" 2>/dev/null || echo 0)
-fails=$(grep -cE '\| *실패 *\|?$' "$d/spec.md" 2>/dev/null || echo 0)
+cases=$(grep -cE '^\| *[0-9]+ *\|' "$d/spec.md" 2>/dev/null || true)
+fails=$(grep -cE '\| *실패 *\|?$' "$d/spec.md" 2>/dev/null || true)
 alts=$(sed -n '/^## 검토한 다른 안/,/^## /p' "$d/spec.md" 2>/dev/null | grep -cE '^\| [^-]')
 
 # 되돌리기에 예산을 둡니다. 없으면 설계가 계속 얕을 때 무한히 돕니다

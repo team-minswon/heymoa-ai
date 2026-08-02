@@ -50,6 +50,25 @@ sections_of() {
   fi
 }
 
+# 몇 줄이 걸리나. `grep -c` 는 0건이어도 `0` 을 찍고 종료 코드 1을 내므로
+# `|| echo 0` 을 붙이면 `0` 이 두 줄이 되고 산술이 깨집니다. 실제로 열 자리에서 그랬습니다.
+count_in() { grep -cE "$2" "$1" 2>/dev/null || true; }
+count_of() { grep -cE "$1" 2>/dev/null || true; }
+
+# 하네스를 건드렸나. 하네스는 사람이 승인해야 바뀝니다.
+# hook 이 `Write`·`Edit` 을 막지만 `Bash` 로 쓰면 지나가므로 여기서 한 번 더 봅니다.
+no_harness_edits() {
+  local base="${1:-${WF_BASE:-dev}}" n
+  n=$(git diff --name-only "$base..HEAD" 2>/dev/null |
+    grep -cE '^(harness/|\.claude/|\.codex/|CLAUDE\.md|AGENTS\.md)' || true)
+  if [ "${n:-0}" -eq 0 ]; then
+    ok "하네스 밖만 건드림"
+  else
+    bad "하네스를 ${n}개 건드렸습니다: $(git diff --name-only "$base..HEAD" |
+      grep -E '^(harness/|\.claude/|CLAUDE\.md)' | head -3 | tr '\n' ' ')…"
+  fi
+}
+
 # 템플릿 자리. 직군의 checks.sh 와 run.sh 가 같은 곳을 봐야 한다
 templates_dir() { printf '%s/../templates' "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"; }
 

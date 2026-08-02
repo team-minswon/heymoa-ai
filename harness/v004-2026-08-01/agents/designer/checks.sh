@@ -42,8 +42,8 @@ fi
 # challenge가 있으면 답하지 않은 반박이 없어야 합니다
 ch="$d/challenge.md"
 if [ -f "$ch" ]; then
-  n=$(grep -cE '^### [0-9]+\.' "$ch" 2>/dev/null || echo 0)
-  answered=$(grep -cE '^\| [^-|].*\|' "$d/plan.md" 2>/dev/null || echo 0)
+  n=$(grep -cE '^### [0-9]+\.' "$ch" 2>/dev/null || true)
+  answered=$(grep -cE '^\| [^-|].*\|' "$d/plan.md" 2>/dev/null || true)
   [ "$answered" -ge "$n" ] &&
     ok "반박 ${n}건에 답함" || bad "반박 ${n}건 중 답이 ${answered}건입니다"
 fi

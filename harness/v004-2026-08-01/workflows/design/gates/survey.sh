@@ -8,7 +8,7 @@ d=$(ls -d "$PWD"/docs/issues/"$WF_ISSUE"-* 2>/dev/null | head -1)
 [ -n "$d" ] || { wf_log "이슈 폴더가 없습니다"; exit 1; }
 
 unknown=$(sed -n '/^## 확인 못 한 것/,/^## /p' "$d/spec.md" 2>/dev/null | grep -c '^- ')
-tigers=$(grep -c '갈래\*\*: *호랑이' "$d/challenge.md" 2>/dev/null || echo 0)
+tigers=$(grep -c '갈래\*\*: *호랑이' "$d/challenge.md" 2>/dev/null || true)
 
 # 되돌리기에 예산을 둡니다. 없으면 조사가 계속 얕을 때 무한히 돕니다.
 # 리뷰 회차가 3회인 것과 같은 이유입니다

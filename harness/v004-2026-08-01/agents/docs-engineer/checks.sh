@@ -13,7 +13,7 @@ docs=$(changed 'docs/**')
 
 # 폴더가 생기거나 사라졌으면 배치 문서가 같이 바뀌어야 합니다
 moved=$(git diff --name-status "$base..HEAD" -- 'src/**' 2>/dev/null |
-  grep -cE '^(A|D|R)' || echo 0)
+  grep -cE '^(A|D|R)' || true)
 if [ "$moved" -gt 0 ] && [ "$(changed 'docs/design/**')" -eq 0 ]; then
   bad "파일이 ${moved}개 생기거나 옮겨졌는데 docs/design/이 그대로입니다"
 elif [ "$moved" -gt 0 ]; then
@@ -30,7 +30,7 @@ fi
 
 # 주석 처리된 코드를 남기지 않습니다
 zombie=$(git diff -U0 "$base..HEAD" -- 'src/**' 2>/dev/null |
-  grep -cE '^\+ *# *(def |class |return |if |for |import |from )' || echo 0)
+  grep -cE '^\+ *# *(def |class |return |if |for |import |from )' || true)
 [ "$zombie" -eq 0 ] && ok "주석 처리된 코드 없음" || bad "주석 처리된 코드가 ${zombie}줄 있습니다"
 
 if uv run pytest -q tests/unit/rules >/dev/null 2>&1; then
@@ -38,4 +38,5 @@ if uv run pytest -q tests/unit/rules >/dev/null 2>&1; then
 else
   bad "규칙 검사가 실패합니다 (문서 색인·배치 표를 보세요)"
 fi
+no_harness_edits "$base"
 done_
