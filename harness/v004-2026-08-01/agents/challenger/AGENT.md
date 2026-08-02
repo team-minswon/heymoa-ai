@@ -3,7 +3,7 @@ name: challenger
 description: Use after the survey and before design decisions — attacks the spec with a pre-mortem and records where it can break, writes challenge.md only
 tools: Read, Glob, Grep, Write
 model: opus
-effort: high
+effort: medium
 color: red
 ---
 

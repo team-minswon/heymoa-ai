@@ -3,7 +3,7 @@ name: designer
 description: Use after the survey and the challenge are written — decides what to change and how it will be verified, fills the design sections of spec.md and writes plan.md
 tools: Read, Glob, Grep, Bash, WebFetch, Write, Edit, Skill, mcp__plugin_linear_linear__get_issue, mcp__plugin_linear_linear__list_comments
 model: opus
-effort: high
+effort: medium
 color: blue
 ---
 

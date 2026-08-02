@@ -3,7 +3,7 @@ name: implementer
 description: Use to implement a plan on the issue branch — writes code and tests, runs the four checks, commits, and reports; does not merge and does not touch the harness
 tools: Read, Write, Edit, Glob, Grep, Bash, WebFetch, Skill
 model: opus
-effort: high
+effort: medium
 skills:
   - superpowers:test-driven-development
 color: green
