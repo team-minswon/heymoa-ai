@@ -28,6 +28,16 @@ DESCRIPTION_PREFIX = "Use "
 AGENT_MD_LIMIT = 120
 """넘으면 형식 설명이 섞인 것입니다. 형식은 templates/가 갖습니다."""
 
+CALLED_ELSEWHERE: dict[str, str] = {
+    "approver": "게이트 판정자입니다. `lib/judge.sh`가 `--agent approver`로 부릅니다",
+    "issue-writer": "`ideate`의 brief가 main에게 넘깁니다. 대화가 산출물이라 단계로 못 만듭니다",
+}
+"""워크플로 단계가 아닌 곳에서 불리는 직군입니다.
+
+**예외를 금지하지 않고 남기는 자리를 만듭니다.** 비어 있으면 부르는 자리가
+없다는 뜻이고, 여기 적혀 있으면 어디서 부르는지가 보입니다.
+"""
+
 
 def _folders() -> list[Path]:
     if not AGENTS.exists():
@@ -115,18 +125,22 @@ def test_AGENT_md가_길지_않다(folder: Path) -> None:
 @pytest.mark.parametrize("folder", FOLDERS, ids=IDS)
 def test_부르는_자리가_있다(folder: Path) -> None:
     """정의만 있고 아무도 안 부르면 그 직군은 없는 것과 같습니다."""
+    if folder.name in CALLED_ELSEWHERE:
+        pytest.skip(CALLED_ELSEWHERE[folder.name])
+
+    # **돌아가는 파일만 봅니다.** `about`·`panes`·`brief.md` 는 산문이라
+    # 이름이 스쳐도 부르는 것이 아닙니다. 실제로 그것 때문에 안 불리는 직군이
+    # 통과했습니다.
+    runnable = [
+        p
+        for p in WORKFLOWS.rglob("*")
+        if p.is_file() and not p.is_symlink() and p.stat().st_mode & 0o100
+    ]
     # `run.sh` 로 직접 부르는 것과 `agent_par` 에 이름만 주는 것을 둘 다 봅니다
     needle = re.compile(rf"(?<![\w-]){re.escape(folder.name)}(?![\w-])")
-    called = any(
-        needle.search(p.read_text(encoding="utf-8"))
-        for p in WORKFLOWS.rglob("*")
-        if p.is_file() and not p.is_symlink()
-    )
-    called = called or any(
-        f"--agent {folder.name}" in p.read_text(encoding="utf-8")
-        for p in (ROOT / "harness" / "current" / "lib").glob("*.sh")
-    )
+    called = any(needle.search(p.read_text(encoding="utf-8")) for p in runnable)
     assert called, (
         f"{folder.name}을 부르는 워크플로 단계가 없습니다. "
-        "직군보다 부르는 자리를 먼저 만들어 주세요."
+        "직군보다 부르는 자리를 먼저 만들거나, 다른 데서 부른다면 "
+        "CALLED_ELSEWHERE에 어디서 부르는지 적어 주세요."
     )
