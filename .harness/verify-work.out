@@ -25,3 +25,6 @@
 Terminated: 15             harness/current/bin/wf work APP-327 --mode unattended
 work rc=143
 Terminated: 15             "$WF_BIN/wf" design "$WF_ISSUE" --mode "${WF_MODE:-attended}"
+/Users/min/Projects/HeyMoa/.heymoa-trees/work-327/harness/current/lib/agent.sh: line 92: /Users/min/Projects/HeyMoa/.heymoa-trees/work-327/.harness/runs/design/design.work/designer/checks.txt: No such file or directory
+cat: /Users/min/Projects/HeyMoa/.heymoa-trees/work-327/.harness/runs/design/design.work/designer/checks.txt: No such file or directory
+/Users/min/Projects/HeyMoa/.heymoa-trees/work-327/harness/current/lib/agent.sh: line 95: /Users/min/Projects/HeyMoa/.heymoa-trees/work-327/.harness/runs/design/design.work/designer/status: No such file or directory
