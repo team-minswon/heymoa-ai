@@ -15,7 +15,9 @@ set -u
 MODE="${1:-all}"
 WF_DIR="${WF_DIR:-${TMPDIR:-/tmp}/wf}"
 WF_RUN="${2:-${WF_RUN:-}}"
-ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+HARNESS="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"   # 이 하네스 버전
+REPO="$(cd "$HARNESS/../.." && pwd)"
+TREES="${HARNESS_TREES:-$REPO/../.heymoa-trees}"
 
 _board_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # shellcheck source=style.sh
@@ -31,12 +33,24 @@ trap resize WINCH
 # hook은 pane 단위로, 러너는 이름 단위로 상태를 써서 자리가 갈리는데,
 # 러너가 세션 상태에 `meta wf <이름> <디렉터리>` 한 줄을 남겨 둔다.
 # stages 는 그 줄을 따라가고 나머지 섹션은 세션 자리를 그대로 본다.
+# 러너가 죽으면 링크가 남습니다(`pkill`, 터미널 종료). 살아 있는 것만 따라갑니다.
+# 죽은 것을 가리키면 화면이 끝난 실행을 영원히 "도는 중" 으로 보여줍니다.
 follow_wf() {
-  local f=$WF_DIR/$1.state line
+  local f=$WF_DIR/$1.state line dir name sf age
   [ -f "$f" ] || return 1
-  line=$(awk -F'\t' '$1=="meta" && $2=="wf"{print $3"\t"$4; exit}' "$f" 2>/dev/null)
-  [ -n "$line" ] || return 1
-  printf '%s' "$line"
+  while IFS= read -r line; do
+    name=${line%%$'\t'*}; dir=${line#*$'\t'}
+    sf="$dir/$name.state"
+    [ -f "$sf" ] || continue
+    # 상태가 아직 running 인데 한참 안 갱신됐으면 죽은 것입니다
+    if grep -q '^meta	status	running' "$sf" 2>/dev/null; then
+      age=$(( $(date +%s) - $(awk -F'\t' '$1=="meta"&&$2=="updated"{print $3}' "$sf" 2>/dev/null || echo 0) ))
+      [ "$age" -gt 90 ] && continue
+    fi
+    printf '%s\t%s' "$name" "$dir"
+    return 0
+  done < <(awk -F'\t' '$1=="meta" && $2=="wf"{print $3"\t"$4}' "$f" 2>/dev/null)
+  return 1
 }
 
 # 실행 이름을 안 주면 가장 최근에 갱신된 것을 따라간다.
@@ -75,6 +89,7 @@ while :; do
     case "$MODE" in
       menu) out+=$(sec_menu) ;;
       cards) out+=$(sec_cards "$f" "${3:-CARDS}") ;;
+      par) out+=$(sec_par) ;;
       stages) out+=$(sec_stages "$sf") ;;
       actors | agents) out+=$(sec_actors "$f") ;;
       log) out+=$(sec_log "$run") ;;
@@ -84,10 +99,29 @@ while :; do
         out+=$(sec_actors "$f")
         out+=$(sec_links "$f")
         ;;
-      *) out+="  usage: board.sh [stages|menu|cards|actors|log|all] [실행이름]" ;;
+      *) out+="  usage: board.sh [stages|menu|cards|par|actors|log|all] [실행이름]" ;;
     esac
   fi
 
   printf '%s%s\n\033[J' "$HOME_" "$out"
-  sleep 0.12
+
+  # pane 은 자기 tty 를 가지므로 키를 받을 수 있습니다. 목록에서 번호를 누르면 돕니다.
+  # 게이트 답은 여기서 받지 않습니다 — 그건 대화창의 몫입니다
+  key=""
+  read -rsn1 -t 0.12 key 2>/dev/null || true
+  case "$key" in
+    [1-9])
+      pick=$(find "$HARNESS/workflows" -maxdepth 2 -name stages -type d 2>/dev/null |
+        sed 's#/stages$##; s#.*/##' | sort | sed -n "${key}p")
+      if [ -z "$pick" ]; then
+        MENU_MSG="그런 번호가 없습니다"
+      elif [ -f "$HARNESS/workflows/$pick/needs-issue" ]; then
+        MENU_MSG="$pick 은 이슈가 필요합니다 — 대화창에서 부르세요"
+      else
+        MENU_MSG="$pick 시작"
+        ( cd "$REPO" && nohup "$HARNESS/bin/wf" "$pick" >/dev/null 2>&1 & )
+      fi
+      ;;
+    q) break ;;
+  esac
 done

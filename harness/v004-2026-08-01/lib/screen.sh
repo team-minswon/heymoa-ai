@@ -9,7 +9,7 @@
 #   서버로그 bottom  30   docker compose logs -f api
 #   배포     bottom  30   aws logs tail /aws/heymoa-ai --follow
 #
-# `@stages`·`@cards <제목>`·`@log`·`@agents` 는 보드 섹션의 줄임말입니다.
+# `@stages`·`@cards <제목>`·`@log`·`@agents`·`@par` 는 보드 섹션의 줄임말입니다.
 # 나머지는 그대로 셸에서 돕니다. 그래서 `aws`·`docker`·`gh` 무엇이든 붙습니다.
 #
 # **화면은 갱신입니다. 추가가 아닙니다.** 워크플로가 시작하면 지금 떠 있는 것을
@@ -33,7 +33,7 @@ _screen_on() {
 _screen_cmd() {
   local board; board=$(_screen_board)
   case "$1" in
-    @stages | @log | @agents)
+    @stages | @log | @agents | @par)
       printf 'env WF_DIR=%s WF_RUN=%s bash %s %s %s' \
         "$WF_DIR" "$WF_RUN" "$board" "${1#@}" "$WF_RUN" ;;
     @cards)

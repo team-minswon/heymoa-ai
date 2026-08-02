@@ -45,5 +45,6 @@ bash "$pane" close-all >/dev/null
 bash "$pane" open agents --right --percent 46 -- $(sec agents) >/dev/null || exit 1
 bash "$pane" open log --bottom --percent 55 --of agents -- $(sec log) >/dev/null
 bash "$pane" open pipeline --left --percent 55 --of agents -- $(sec stages) >/dev/null
+bash "$pane" open 병렬 --bottom --percent 45 --of agents -- $(sec par) >/dev/null
 
 echo "붙였습니다 — $WF_DIR/$run.{state,log}"

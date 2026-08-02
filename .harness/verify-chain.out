@@ -1,1 +1,177 @@
 ===== build =====
+  ✓ 브랜치 chore/app-327/verify
+  ✓ 커밋 2개
+  ✓ 워킹 트리 깨끗
+  ✓ 하네스 밖만 건드림
+  ✓ ruff
+  ✓ 포맷
+  ✓ mypy
+  ✓ lint-imports
+  ✓ pytest
+통과
+  ✓ 배치 변경 없음
+  ✓ 코드 0개 · 문서 2개
+  ✓ 주석 처리된 코드 없음
+  ✓ 규칙 검사 통과
+  ✓ 하네스 밖만 건드림
+통과
+  ✓ 테스트 파일 4개
+  ✓ 케이스 24개에 단언 44개
+  ✓ 빈 단언 없음
+  ✓ ruff
+  ✓ 포맷
+  ✓ mypy
+  ✓ lint-imports
+  ✓ pytest
+  ✓ 하네스 밖만 건드림
+통과
+All checks passed!
+308 files already formatted
+Success: no issues found in 302 source files
+
+╔══╗─────────▶╔╗ ╔╗      ╔╗◀───┐
+╚╣╠╝◀─────┐  ╔╝╚╗║║────▶╔╝╚╗   │
+ ║║   ╔══╦══╦╩╗╔╝║║  ╔╦═╩╗╔╝╔═╦══╗
+ ║║╔══╣╔╗║╔╗║╔╣║ ║║ ╔╬╣╔╗║║ ║│║╔═╝
+╔╣╠╣║║║╚╝║╚╝║║║╚╗║╚═╝║║║║║╚╗║═╣║
+╚══╩╩╩╣╔═╩══╩╝╚═╝╚═══╩╩╝╚╩═╩╩═╩╝
+  └──▶║║                    ▲ 
+      ╚╝────────────────────┘
+
+
+---------
+Contracts
+---------
+
+Analyzed 192 files, 686 dependencies.
+-------------------------------------
+
+heymoa의 의존은 안쪽으로만 KEPT
+웹 표면은 조립을 모른다 KEPT
+그래프 → 도구 → 외부 호출 한 방향 KEPT
+외부 호출 계층에 프레임워크 금지 KEPT
+계측 계층에 그래프 프레임워크 금지 KEPT
+heymoa의 안쪽 레이어에 프레임워크 금지 KEPT
+domain은 표준 라이브러리만 KEPT
+
+Contracts: 7 kept, 0 broken.
+........................................................................ [  4%]
+........................................................................ [  8%]
+........................................................................ [ 12%]
+........................................................................ [ 16%]
+........................................................................ [ 20%]
+........................................................................ [ 24%]
+........................................................................ [ 28%]
+........................................................................ [ 32%]
+........................................................................ [ 36%]
+........................................................................ [ 40%]
+.................................................................sss.... [ 45%]
+........sssssss......................................................... [ 49%]
+........................................................................ [ 53%]
+........................................................................ [ 57%]
+........................................................................ [ 61%]
+........................................................................ [ 65%]
+........................................................................ [ 69%]
+........................................................................ [ 73%]
+........................................................................ [ 77%]
+........................................................................ [ 81%]
+........................................................................ [ 85%]
+........................................................................ [ 90%]
+........................................................................ [ 94%]
+............ssssss.s.sssssssssss.sssssssss.s...................sssssssss [ 98%]
+s..sssssssssssss.ssssss........                                          [100%]
+=============================== warnings summary ===============================
+.venv/lib/python3.12/site-packages/fastapi/testclient.py:1
+  /Users/min/Projects/HeyMoa/.heymoa-trees/verify-327/.venv/lib/python3.12/site-packages/fastapi/testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.
+    from starlette.testclient import TestClient as TestClient  # noqa
+
+tests/evaluation/chatbot/test_generation_quality.py:18
+tests/evaluation/chatbot/test_generation_quality.py:18
+  /Users/min/Projects/HeyMoa/.heymoa-trees/verify-327/tests/evaluation/chatbot/test_generation_quality.py:18: DeprecationWarning: Importing Faithfulness from 'ragas.metrics' is deprecated and will be removed in v1.0. Please use 'ragas.metrics.collections' instead. Example: from ragas.metrics.collections import Faithfulness
+    from ragas.metrics import Faithfulness, ResponseRelevancy
+
+tests/evaluation/chatbot/test_generation_quality.py:18
+tests/evaluation/chatbot/test_generation_quality.py:18
+  /Users/min/Projects/HeyMoa/.heymoa-trees/verify-327/tests/evaluation/chatbot/test_generation_quality.py:18: DeprecationWarning: Importing ResponseRelevancy from 'ragas.metrics' is deprecated and will be removed in v1.0. Please use 'ragas.metrics.collections' instead. Example: from ragas.metrics.collections import ResponseRelevancy
+    from ragas.metrics import Faithfulness, ResponseRelevancy
+
+.venv/lib/python3.12/site-packages/_pytest/compat.py:248
+.venv/lib/python3.12/site-packages/_pytest/compat.py:248
+  /Users/min/Projects/HeyMoa/.heymoa-trees/verify-327/.venv/lib/python3.12/site-packages/_pytest/compat.py:248: DeprecationWarning: LangchainEmbeddingsWrapper is deprecated and will be removed in a future version. Use the modern embedding providers instead: embedding_factory('openai', model='text-embedding-3-small', client=openai_client) or from ragas.embeddings import OpenAIEmbeddings, GoogleEmbeddings, HuggingFaceEmbeddings
+    return getattr(object, name, default)
+
+.venv/lib/python3.12/site-packages/_pytest/unittest.py:67
+.venv/lib/python3.12/site-packages/_pytest/unittest.py:67
+  /Users/min/Projects/HeyMoa/.heymoa-trees/verify-327/.venv/lib/python3.12/site-packages/_pytest/unittest.py:67: DeprecationWarning: LangchainEmbeddingsWrapper is deprecated and will be removed in a future version. Use the modern embedding providers instead: embedding_factory('openai', model='text-embedding-3-small', client=openai_client) or from ragas.embeddings import OpenAIEmbeddings, GoogleEmbeddings, HuggingFaceEmbeddings
+    if not issubclass(obj, ut.TestCase):  # type: ignore
+
+.venv/lib/python3.12/site-packages/_pytest/compat.py:248
+.venv/lib/python3.12/site-packages/_pytest/compat.py:248
+  /Users/min/Projects/HeyMoa/.heymoa-trees/verify-327/.venv/lib/python3.12/site-packages/_pytest/compat.py:248: DeprecationWarning: LangchainLLMWrapper is deprecated and will be removed in a future version. Use llm_factory instead: from openai import OpenAI; from ragas.llms import llm_factory; llm = llm_factory('gpt-4o-mini', client=OpenAI(api_key='...'))
+    return getattr(object, name, default)
+
+.venv/lib/python3.12/site-packages/_pytest/unittest.py:67
+.venv/lib/python3.12/site-packages/_pytest/unittest.py:67
+  /Users/min/Projects/HeyMoa/.heymoa-trees/verify-327/.venv/lib/python3.12/site-packages/_pytest/unittest.py:67: DeprecationWarning: LangchainLLMWrapper is deprecated and will be removed in a future version. Use llm_factory instead: from openai import OpenAI; from ragas.llms import llm_factory; llm = llm_factory('gpt-4o-mini', client=OpenAI(api_key='...'))
+    if not issubclass(obj, ut.TestCase):  # type: ignore
+
+tests/e2e/test_analyses.py::test_app
+  /Users/min/Projects/HeyMoa/.heymoa-trees/verify-327/.venv/lib/python3.12/site-packages/_pytest/python.py:171: PytestReturnNotNoneWarning: Test functions should return None, but tests/e2e/test_analyses.py::test_app returned <class 'fastapi.applications.FastAPI'>.
+  Did you mean to use `assert` instead of `return`?
+  See https://docs.pytest.org/en/stable/how-to/assert.html#return-not-none for more information.
+    warnings.warn(
+
+tests/integration/test_chat_tools_loop.py::test_검색해서_답까지_이어진다
+tests/integration/test_chat_tools_loop.py::test_다른_워크스페이스_전사는_안_잡힌다
+tests/integration/test_chat_tools_loop.py::test_도구_출력이_토큰으로_안_샌다
+tests/integration/test_chat_tools_loop.py::test_노트가_없는_워크스페이스도_안_터진다
+tests/integration/test_chat_tools_loop.py::test_남의_워크스페이스_노트는_못_읽는다
+tests/integration/test_chat_tools_loop.py::test_긴_전사를_읽어도_프롬프트가_무한히_안_커진다
+  /Users/min/Projects/HeyMoa/.heymoa-trees/verify-327/.venv/lib/python3.12/site-packages/pydantic/functional_validators.py:835: UserWarning: Pydantic serializer warnings:
+    PydanticSerializationUnexpectedValue(Expected `dict[str, str]` - serialized value may not be as expected [field_name='values', input_value=mappingproxy({}), input_type=mappingproxy])
+    function=lambda v, h: h(v), schema=original_schema
+
+tests/integration/test_chat_tools_loop.py::test_검색해서_답까지_이어진다
+tests/integration/test_chat_tools_loop.py::test_다른_워크스페이스_전사는_안_잡힌다
+tests/integration/test_chat_tools_loop.py::test_도구_출력이_토큰으로_안_샌다
+tests/integration/test_chat_tools_loop.py::test_노트가_없는_워크스페이스도_안_터진다
+tests/integration/test_chat_tools_loop.py::test_남의_워크스페이스_노트는_못_읽는다
+tests/integration/test_chat_tools_loop.py::test_긴_전사를_읽어도_프롬프트가_무한히_안_커진다
+  /Users/min/Projects/HeyMoa/.heymoa-trees/verify-327/.venv/lib/python3.12/site-packages/pydantic/main.py:475: UserWarning: Pydantic serializer warnings:
+    PydanticSerializationUnexpectedValue(Expected `dict[str, str]` - serialized value may not be as expected [field_name='values', input_value=mappingproxy({}), input_type=mappingproxy])
+    return self.__pydantic_serializer__.to_python(
+
+tests/integration/test_tool_approval.py: 12 warnings
+  /Users/min/Projects/HeyMoa/.heymoa-trees/verify-327/.venv/lib/python3.12/site-packages/pydantic/functional_validators.py:835: UserWarning: Pydantic serializer warnings:
+    PydanticSerializationUnexpectedValue(Expected `dict[str, str]` - serialized value may not be as expected [field_name='values', input_value=mappingproxy({'linear': '...ithub': 'github-token'}), input_type=mappingproxy])
+    function=lambda v, h: h(v), schema=original_schema
+
+tests/integration/test_tool_approval.py: 12 warnings
+tests/unit/infrastructure/tools/linear/test_boundary.py: 12 warnings
+tests/unit/infrastructure/tools/linear/test_issues.py: 38 warnings
+tests/unit/infrastructure/tools/linear/test_options.py: 5 warnings
+tests/unit/infrastructure/tools/test_github.py: 14 warnings
+  /Users/min/Projects/HeyMoa/.heymoa-trees/verify-327/.venv/lib/python3.12/site-packages/pydantic/main.py:475: UserWarning: Pydantic serializer warnings:
+    PydanticSerializationUnexpectedValue(Expected `dict[str, str]` - serialized value may not be as expected [field_name='values', input_value=mappingproxy({'linear': '...ithub': 'github-token'}), input_type=mappingproxy])
+    return self.__pydantic_serializer__.to_python(
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+1692 passed, 67 skipped, 106 deselected, 119 warnings in 42.40s
+build rc=0
+===== review =====
+  ✓ review.md 있음
+  ✓ 회차 1개
+  ✓ 숫자로 적힌 남은 P1·P2 1개
+  ✓ 원장에 APP-327 행 있음
+통과
+  ✓ review.md 있음
+  ✓ 회차 2개
+  ✓ 숫자로 적힌 남은 P1·P2 2개
+  ✓ 원장에 APP-327 행 있음
+통과
+  ✓ review.md 있음
+  ✓ 회차 3개
+  ✓ 숫자로 적힌 남은 P1·P2 3개
+  ✓ 원장에 APP-327 행 있음
+통과
+review rc=0

@@ -19,15 +19,20 @@ case "$WF_ANSWER" in
   "") ;;
   진행) exit 0 ;;
   "다시 조사")
-    if [ "$n" -ge "$budget" ]; then
-      wf_log "되돌리기 예산 ${budget}회를 다 썼습니다. 남은 것을 spec 에 적고 갑니다"
-      exit 0
-    fi
     printf '%s' "$((n + 1))" > "$WF_WORK/survey-rounds"
     wf_goto 10-survey
     exit 0 ;;
+  "사람에게")
+    wf_log "조사가 예산 안에 안 끝났습니다. 사람이 봐야 합니다"
+    exit 1 ;;
   *) exit 1 ;;
 esac
 
-wf_gate "확인 못 한 것 ${unknown}건, 호랑이 반박 ${tigers}건입니다 (되돌리기 ${n}/${budget}회). 설계로 갈까요?" \
-  "진행" "다시 조사"
+# 예산이 찼으면 못 지킬 선택지를 내밀지 않습니다. 물음 자체가 달라집니다
+if [ "$n" -ge "$budget" ]; then
+  wf_gate "조사를 ${budget}회 되돌렸는데 확인 못 한 것이 ${unknown}건 남았습니다. 이대로 설계할까요?" \
+    "진행" "사람에게"
+else
+  wf_gate "확인 못 한 것 ${unknown}건, 호랑이 반박 ${tigers}건입니다 (되돌리기 ${n}/${budget}회). 설계로 갈까요?" \
+    "진행" "다시 조사"
+fi

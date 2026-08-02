@@ -6,16 +6,19 @@
 # 놀고 있을 때 무엇을 돌릴 수 있는지. 빈 진행률을 보여주는 것보다 쓸모 있다.
 sec_menu() {
   local out="" d name n about last n_all=0
+  MENU=()
   out+="  ${LAV}${B}WORKFLOWS${N}${EL}"$'\n'
   out+="  ${DIM}────────────────────${N}${EL}"$'\n'
-  for d in "$ROOT"/harness/v*/workflows/*/; do
+  for d in "$HARNESS"/workflows/*/; do
     [ -d "$d/stages" ] || continue
     name=${d%/}; name=${name##*/}
+    n_all=$((n_all + 1))
     n=$(find "$d/stages" -maxdepth 1 -type f -perm -u+x 2>/dev/null | wc -l | tr -d ' ')
     about=$(head -n1 "${d}about" 2>/dev/null)
-    out+="  ${SILV}${B}${name}${N} ${DIM}${n}단계${N}"
+    MENU+=("$name")
+    out+="  ${DIM}${n_all}${N} ${SILV}${B}${name}${N} ${DIM}${n}단계${N}"
     # 지난 실행이 어떻게 끝났나. 어제 깨진 것이 목록에 보여야 다시 안 밟는다
-    last=$(field "$ROOT/.harness/runs/$name/$name.state" meta status)
+    last=$(field "$(dirname "$WF_DIR")/$name/$name.state" meta status)
     case "$last" in
       ok) out+=" ${SAGE}✓${N}" ;;
       fail) out+=" ${ROSE}✗${N}" ;;
@@ -24,11 +27,35 @@ sec_menu() {
     esac
     out+="${EL}"$'\n'
     [ -n "$about" ] && out+="    ${DIM}${about}${N}${EL}"$'\n'
-    n_all=$((n_all + 1))
   done
   ((n_all == 0)) && out+="  ${DIM}아직 없음${N}${EL}"$'\n'
   out+="${EL}"$'\n'
-  out+="  ${DIM}harness/current/bin/wf <이름>${N}${EL}"$'\n'
+  out+="  ${DIM}번호를 누르면 돕니다${N}${EL}"$'\n'
+  [ -n "${MENU_MSG:-}" ] && out+="  ${GOLD}${MENU_MSG}${N}${EL}"$'\n'
+  printf '%s' "$out"
+}
+
+# 워크트리에서 도는 것들. `wf-par` 는 pane 을 안 쓰므로 여기서만 보입니다.
+# 상태 파일이 진실이라 화면 없이도 다 남고, 이 섹션이 그것을 모아 그립니다.
+sec_par() {
+  local out="" f name st stage dur n=0
+  out+="  ${LAV}${B}PARALLEL${N}${EL}"$'\n'
+  out+="  ${DIM}────────────────────${N}${EL}"$'\n'
+  for f in "$TREES"/*/.harness/runs/*/*.state; do
+    [ -e "$f" ] || continue
+    name=${f##*/}; name=${name%.state}
+    # 세션 상태(숫자 이름)는 워크플로가 아닙니다
+    case "$name" in [0-9]* | ????????) continue ;; esac
+    st=$(field "$f" meta status)
+    stage=$(awk -F'\t' '$1=="stage" && $3=="running"{print $2; exit}' "$f" 2>/dev/null)
+    dur=$(awk -F'\t' '$1=="stage" && $3=="running"{print $4; exit}' "$f" 2>/dev/null)
+    n=$((n + 1))
+    out+="  $(mark_of "$st") $(col_of "$st")${name}${N}"
+    [ -n "$stage" ] && out+=" ${DIM}${stage}${N}"
+    [ -n "$dur" ] && [ "$dur" != 0 ] && out+=" ${DIM}$(secs_fmt "$dur")${N}"
+    out+="${EL}"$'\n'
+  done
+  ((n == 0)) && out+="  ${DIM}없음${N}${EL}"$'\n'
   printf '%s' "$out"
 }
 
