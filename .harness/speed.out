@@ -3,3 +3,10 @@
   ✓ 본문 줄 213개
   ✗ 없는 경로를 적었습니다: agents/issue-writer/AGENT.md workflows/review/gates/clean.sh
 거절
+  ✓ spec.md 있음
+  ✓ 템플릿이 요구한 2개 절
+  ✓ 본문 줄 215개
+  ✓ 적힌 경로 12개가 전부 실재
+통과
+Terminated: 15             harness/current/bin/wf design APP-327 --mode unattended
+design 총 311초

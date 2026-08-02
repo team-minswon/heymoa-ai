@@ -22,3 +22,6 @@
   ✓ 반박 5개
   ✓ 심각도가 붙은 반박 5개
 통과
+Terminated: 15             harness/current/bin/wf work APP-327 --mode unattended
+work rc=143
+Terminated: 15             "$WF_BIN/wf" design "$WF_ISSUE" --mode "${WF_MODE:-attended}"

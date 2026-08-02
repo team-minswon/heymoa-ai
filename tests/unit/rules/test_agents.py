@@ -136,6 +136,13 @@ def test_부르는_자리가_있다(folder: Path) -> None:
         for p in WORKFLOWS.rglob("*")
         if p.is_file() and not p.is_symlink() and p.stat().st_mode & 0o100
     ]
+    # 다른 직군이 `Agent` 도구로 부르는 것도 부르는 자리입니다.
+    # 한 세션이 전문가를 동시에 띄우는 편이 세션을 나누는 것보다 쌉니다
+    runnable += [
+        p / "AGENT.md"
+        for p in AGENTS.iterdir()
+        if p.is_dir() and "Agent" in _front(p / "AGENT.md").get("tools", "")
+    ]
     # `run.sh` 로 직접 부르는 것과 `agent_par` 에 이름만 주는 것을 둘 다 봅니다
     needle = re.compile(rf"(?<![\w-]){re.escape(folder.name)}(?![\w-])")
     called = any(needle.search(p.read_text(encoding="utf-8")) for p in runnable)
