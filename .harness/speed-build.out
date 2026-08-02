@@ -1,0 +1,9 @@
+  ✓ 브랜치 chore/app-327/design
+  ✓ 커밋 3개
+  ✗ 커밋 안 한 변경이 남았습니다
+  ✗ 하네스를 1개 건드렸습니다: harness/gates-ledger.tsv …
+  ✓ 케이스 24개에 단언 30개
+  ✓ 빈 단언 없음
+거절
+Terminated: 15             harness/current/bin/wf build APP-327 --mode unattended
+build 총 1465초

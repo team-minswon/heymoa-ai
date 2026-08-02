@@ -59,12 +59,16 @@ count_of() { grep -cE "$1" 2>/dev/null || true; }
 # hook 이 `Write`·`Edit` 을 막지만 `Bash` 로 쓰면 지나가므로 여기서 한 번 더 봅니다.
 no_harness_edits() {
   local base="${1:-${WF_BASE:-dev}}" n
+  # 원장 둘은 뺍니다. 리뷰 지적과 게이트 판단이 쌓이는 자리라 직군이 쓰는 것이
+  # 정상이고, 하네스 규칙이 아닙니다
   n=$(git diff --name-only "$base..HEAD" 2>/dev/null |
+    grep -vE '^harness/(findings-ledger\.md|gates-ledger\.tsv|metrics\.tsv)$' |
     grep -cE '^(harness/|\.claude/|\.codex/|CLAUDE\.md|AGENTS\.md)' || true)
   if [ "${n:-0}" -eq 0 ]; then
     ok "하네스 밖만 건드림"
   else
     bad "하네스를 ${n}개 건드렸습니다: $(git diff --name-only "$base..HEAD" |
+      grep -vE '^harness/(findings-ledger\.md|gates-ledger\.tsv|metrics\.tsv)$' |
       grep -E '^(harness/|\.claude/|CLAUDE\.md)' | head -3 | tr '\n' ' ')…"
   fi
 }

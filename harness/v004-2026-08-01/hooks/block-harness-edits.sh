@@ -56,6 +56,11 @@ print(data.get("tool_input", {}).get("file_path", ""))
 rel=${path#"$PWD"/}
 
 case "$rel" in
+# 원장은 쌓이는 기록이라 직군이 씁니다. 하네스 규칙이 아닙니다
+harness/findings-ledger.md | harness/gates-ledger.tsv | harness/metrics.tsv) exit 0 ;;
+esac
+
+case "$rel" in
 harness/* | .claude/* | .codex/* | CLAUDE.md | AGENTS.md)
     echo "하네스 파일은 직군이 편집할 수 없습니다: $rel" >&2
     echo "하네스는 사람이 승인해야 바뀝니다. 고치지 말고 보고하세요." >&2
