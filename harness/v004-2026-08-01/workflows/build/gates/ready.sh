@@ -11,4 +11,4 @@ d=$(ls -d "$PWD"/docs/issues/"$WF_ISSUE"-* 2>/dev/null | head -1)
   wf_log "설계가 안 섰습니다. design 을 먼저 돌리세요"
   exit 1
 }
-wf_log "계획이 있습니다 — ${d#"$PWD"/}plan.md"
+wf_log "계획이 있습니다 — ${d#"$PWD"/}/plan.md"
