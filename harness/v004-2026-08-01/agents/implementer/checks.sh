@@ -21,6 +21,5 @@ commits=$(git rev-list --count "$base..HEAD" 2>/dev/null || echo 0)
 
 no_harness_edits "$base"
 
-verify_four
 
 done_

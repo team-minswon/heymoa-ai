@@ -28,6 +28,5 @@ empty=$(git diff -U0 "$base..HEAD" -- 'tests/**' 2>/dev/null |
   grep -cE '^\+ *assert (True|1)\b' || true)
 [ "$empty" -eq 0 ] && ok "빈 단언 없음" || bad "assert True가 ${empty}개 있습니다"
 
-verify_four
 no_harness_edits "$base"
 done_

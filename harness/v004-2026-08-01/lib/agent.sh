@@ -47,6 +47,21 @@ _agent_prompt() {
   if [ "$mode" = unattended ]; then
     printf '%s\n' "사람이 보지 않습니다. 경로는 실제로 열어보고 적고, 판정 명령을 댈 수 있는 문장만 쓰세요."
   fi
+  # **앞 단계가 이미 읽은 것을 실어 보냅니다.** 안 주면 같은 레포를 처음부터
+  # 다시 읽습니다. 실제로 `surveyor`·`challenger`·`designer` 가 같은 파일을
+  # 세 번 읽었고 그것이 설계 24분의 대부분이었습니다.
+  local d
+  d=$(find "$PWD/docs/issues" -maxdepth 1 -type d -name "${issue}-*" 2>/dev/null | head -1)
+  if [ -n "$d" ]; then
+    local prior
+    for prior in spec.md challenge.md plan.md; do
+      [ -f "$d/$prior" ] || continue
+      printf '\n---\n%s\n' "이미 나와 있는 것입니다. 다시 조사하지 마세요. 여기 없는 것만 확인하세요."
+      printf '# %s\n' "${d#"$PWD"/}/$prior"
+      cat "$d/$prior"
+    done
+  fi
+
   # 지난 판정을 그대로 돌려줍니다. 안 주면 같은 것을 다시 내고 같은 이유로 또 거절됩니다
   if [ -n "$last" ] && [ -f "$last" ]; then
     printf '\n---\n%s\n' "지난번에 낸 것이 아래 이유로 거절됐습니다. 그 자리부터 고치세요."
@@ -85,6 +100,7 @@ agent_run() {
   local t0 t1
   t0=$(date +%s)
   HARNESS_AGENT="$name" \
+    HARNESS_READONLY="$([ "$(_agent_front "$dir/AGENT.md" writes)" = work ] && echo 1)" \
     claude -p --agent "$name" --permission-mode acceptEdits "${opts[@]}" \
     "$(cat "$work/prompt.md")" >"$work/report.md" 2>&1
   local rc=$?

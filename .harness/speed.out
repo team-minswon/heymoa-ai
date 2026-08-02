@@ -1,0 +1,5 @@
+  ✓ spec.md 있음
+  ✓ 템플릿이 요구한 2개 절
+  ✓ 본문 줄 213개
+  ✗ 없는 경로를 적었습니다: agents/issue-writer/AGENT.md workflows/review/gates/clean.sh
+거절

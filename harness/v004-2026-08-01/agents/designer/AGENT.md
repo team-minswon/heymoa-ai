@@ -1,7 +1,7 @@
 ---
 name: designer
 description: Use after the survey and the challenge are written — decides what to change and how it will be verified, fills the design sections of spec.md and writes plan.md
-tools: Read, Glob, Grep, Bash, WebFetch, Write, Edit, Skill, mcp__plugin_linear_linear__get_issue, mcp__plugin_linear_linear__list_comments
+tools: Read, Glob, Grep, Bash, WebFetch, Write, Edit, Skill, Agent, mcp__plugin_linear_linear__get_issue, mcp__plugin_linear_linear__list_comments
 model: opus
 effort: medium
 color: blue
@@ -35,6 +35,22 @@ APP-263은 계획 없이 시작해서 목표와 전혀 다른 구조가 나왔�
 종류가 `구현` 이 아닌 이슈는 `plan.md` 를 안 냅니다. spec 으로 끝납니다.
 
 절 이름을 바꾸지 마세요. `checks.sh` 가 템플릿을 읽어서 대조합니다.
+
+`spec.md` 와 `challenge.md` 가 **프롬프트에 이미 실려 옵니다.** 다시 읽지 마세요.
+조사와 반박은 끝난 것으로 보고, 판단만 하세요.
+
+## 모르면 물어봅니다
+
+혼자 다시 조사하지 말고 **좁은 질문 하나로 전문가를 부르세요.** `Agent` 도구가 있습니다.
+
+| 언제 | 누구에게 |
+|---|---|
+| 그래프·SSE·checkpointer 가 어떻게 도는지 모르겠다 | `langgraph-engineer` |
+| 프롬프트·평가·토큰 비용이 걸린다 | `llmops-engineer` |
+| 이 자리를 건드리면 무엇이 깨지는지 모르겠다 | `surveyor` |
+
+**질문을 좁게 던집니다.** "이 설계 어때요" 는 그 직군이 레포를 다시 다 읽게 만듭니다.
+"`build_chat_graph` 에 노드를 하나 더 넣으면 checkpoint 스키마가 바뀌나요" 처럼 묻습니다.
 
 ## 판단할 것
 

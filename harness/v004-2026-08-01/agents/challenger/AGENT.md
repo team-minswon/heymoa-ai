@@ -1,7 +1,7 @@
 ---
 name: challenger
 description: Use after the survey and before design decisions — attacks the spec with a pre-mortem and records where it can break, writes challenge.md only
-tools: Read, Glob, Grep, Write
+tools: Read, Glob, Grep, Bash, Write
 model: opus
 effort: medium
 color: red
@@ -33,6 +33,9 @@ color: red
 
 형식과 갈래(호랑이·종이호랑이·코끼리)는 템플릿에 있습니다. 여기 다시 쓰지 않습니다.
 절 이름을 바꾸지 마세요. `checks.sh` 가 템플릿을 읽어서 대조합니다.
+
+`spec.md` 의 조사 절이 **프롬프트에 이미 실려 옵니다.** 다시 조사하지 마세요.
+거기 없는 것만 열어 봅니다. 같은 파일을 다시 읽는 것이 이 판의 가장 큰 낭비였습니다.
 
 ## 어디를 보나
 
