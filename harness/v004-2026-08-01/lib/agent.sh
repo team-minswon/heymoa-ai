@@ -37,6 +37,12 @@ _agent_prompt() {
   # 자기 자리를 절대 경로로 알려 줍니다. AGENT.md 의 `$WF_WORK` 는 셸 변수라
   # 그대로 읽으면 상대 경로에 씁니다. 워크트리에서 돌면 엉뚱한 곳에 남습니다
   printf '%s\n' "당신의 작업 폴더는 ${work} 입니다. AGENT.md 가 \$WF_WORK/${name}/ 라고 적은 자리가 여기입니다."
+  # 게이트 판정자는 물음과 선택지를 받습니다
+  [ -n "${WF_GATE_QUESTION:-}" ] && {
+    printf '\n%s\n' "물음: ${WF_GATE_QUESTION}"
+    [ -n "${WF_GATE_OPTIONS:-}" ] && printf '%s\n' "선택지: ${WF_GATE_OPTIONS//|/, }"
+    printf '%s\n' "고른 것을 ${work}/answer.txt 에 한 줄로 쓰세요. 설명도 제목도 붙이지 마세요."
+  }
   printf '%s\n' "낸 뒤에 checks.sh가 형식을 판정합니다. 통과하지 못하면 되돌아옵니다."
   if [ "$mode" = unattended ]; then
     printf '%s\n' "사람이 보지 않습니다. 경로는 실제로 열어보고 적고, 판정 명령을 댈 수 있는 문장만 쓰세요."

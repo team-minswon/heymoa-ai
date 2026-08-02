@@ -12,5 +12,5 @@ have_file "$spec" "spec.md"
 
 sections_of "$(templates_dir)/spec.md" "$spec" surveyor
 at_least "$spec" '^[^#]' 3 "본문 줄"
-paths_exist "$spec" 3
+paths_exist "$spec"
 done_

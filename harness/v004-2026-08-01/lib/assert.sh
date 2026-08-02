@@ -127,8 +127,10 @@ paths_exist() {
     [ -e "$repo/$p" ] || missing+=("$p")
   done < <(grep -oE '`[a-zA-Z0-9_.-]+(/[a-zA-Z0-9_.-]+)+\.(py|sh|md|toml|yml|yaml|json)`' "$file" 2>/dev/null |
     tr -d '`' | sort -u)
-  if [ "$n" -lt "${2:-3}" ]; then
-    bad "실재 확인용 경로가 ${n}개 (최소 ${2:-3})"
+  # 개수는 안 봅니다. 한 줄 고치는 이슈에 경로 셋을 요구하면 안 연 파일을 적게 됩니다.
+  # 본질은 **적은 것이 실재하나** 입니다
+  if [ "$n" -eq 0 ]; then
+    bad "백틱 안에 경로가 하나도 없습니다. 무엇을 건드릴지 적어 주세요"
   elif [ ${#missing[@]} -gt 0 ]; then
     bad "없는 경로를 적었습니다: ${missing[*]}"
   else
