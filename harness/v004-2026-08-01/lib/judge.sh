@@ -44,12 +44,26 @@ _gate_ledger() {
 # 무엇을 저울질할지는 `approver` 의 AGENT.md 가 갖습니다. 여기에 판단 기준을 적으면
 # 프롬프트가 두 곳으로 갈립니다.
 _decide() {
-  local q=$1 opts=$2 ans
-  ans=$(HARNESS_AGENT=approver claude -p --agent approver \
+  local q=$1 opts=$2 raw ans=""
+  raw=$(HARNESS_AGENT=approver claude -p --agent approver \
     "게이트 물음에 답하세요.
 
 물음: $q${opts:+
-선택지: ${opts//|/, }}" 2>/dev/null | head -n1)
+선택지: ${opts//|/, }}" 2>/dev/null)
+
+  # 답 안에서 선택지를 찾습니다. 첫 줄만 보면 마크다운 제목 같은 것에 걸립니다.
+  # 실제로 `## 답` 을 골라 파이프라인이 죽은 적이 있습니다
+  if [ -n "$opts" ]; then
+    local o
+    # 마지막 줄에 개행이 없으면 `read` 가 그 줄을 버립니다
+    while IFS= read -r o || [ -n "$o" ]; do
+      [ -n "$o" ] || continue
+      printf '%s' "$raw" | grep -qF "$o" && { ans=$o; break; }
+    done < <(printf '%s' "$opts" | tr '|' '\n')
+  fi
+  # 선택지가 없는 물음이면 뜻이 있는 첫 줄을 씁니다
+  [ -n "$ans" ] && : || ans=$(printf '%s' "$raw" |
+    grep -vE '^\s*(#|-|\*|>|\||$)' | head -n1 | sed 's/^ *//; s/ *$//')
   ans=${ans:-막힘}
   printf '%s' "$ans"
   printf '| %s | %s | approver 가 사람 없이 골랐습니다 |\n' \
