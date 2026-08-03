@@ -62,8 +62,14 @@ def _evaluator() -> Any:
         raw = kwargs.get("input") or {}
         if not output or not raw:
             return []
+        # 아이템 하나가 터져도 회차는 계속 돕니다.
+        try:
+            scored = _turn_scores(output, raw)
+        except Exception as error:  # noqa: BLE001
+            print(f"채점 실패  {raw.get('name', '?')}  {error}")
+            return []
         found = []
-        for name, values in _turn_scores(output, raw).items():
+        for name, values in scored.items():
             value = case_score(values)
             if value is not None:
                 found.append(Evaluation(name=name, value=value, comment=f"턴별 {values}"))

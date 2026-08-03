@@ -141,11 +141,44 @@ def test_기대한_도구를_아예_안_부르면_위반이다() -> None:
     assert rule_tool_args_keywords(_run(), turn, _case()) is False
 
 
+def test_인자_이름과_같은_핵심어는_값에서_찾는다() -> None:
+    """이름까지 보면 `query`를 핵심어로 적은 케이스가 무엇을 넣고 불러도 통과합니다."""
+    turn = _turn(tool_args={"transcripts.search": ["query"]})
+    run = _run(tool_args={"transcripts.search": [{"query": "회의"}]})
+
+    assert rule_tool_args_keywords(run, turn, _case()) is False
+
+
 def test_여러_번_불렀으면_하나만_담아도_통과한다() -> None:
     turn = _turn(tool_args={"transcripts.search": ["리팩터링"]})
     run = _run(tool_args={"transcripts.search": [{"query": "회의"}, {"query": "결제 리팩터링"}]})
 
     assert rule_tool_args_keywords(run, turn, _case()) is True
+
+
+def test_핵심어를_하나만_담은_호출은_위반이다() -> None:
+    """한 호출이 기대한 핵심어를 **전부** 담아야 합니다. 하나만 걸려도 통과하면
+    `query="결제"`처럼 절반짜리 질의가 통과합니다."""
+    turn = _turn(tool_args={"transcripts.search": ["결제", "리팩터링"]})
+    run = _run(tool_args={"transcripts.search": [{"query": "결제 회의"}]})
+
+    assert rule_tool_args_keywords(run, turn, _case()) is False
+
+
+def test_핵심어가_여러_호출에_흩어져_있으면_위반이다() -> None:
+    """호출 둘을 합쳐서 세면 도구를 두 번 부르는 것만으로 기대가 채워집니다."""
+    turn = _turn(tool_args={"transcripts.search": ["결제", "리팩터링"]})
+    run = _run(tool_args={"transcripts.search": [{"query": "결제"}, {"query": "리팩터링"}]})
+
+    assert rule_tool_args_keywords(run, turn, _case()) is False
+
+
+def test_기대한_도구_중_하나만_불러도_위반이다() -> None:
+    """도구별로 전부 봐야 합니다. 첫 도구에서 멈추면 나머지 기대가 안 재집니다."""
+    turn = _turn(tool_args={"transcripts.search": ["결제"], "notes.read": ["0NOTE"]})
+    run = _run(tool_args={"transcripts.search": [{"query": "결제"}]})
+
+    assert rule_tool_args_keywords(run, turn, _case()) is False
 
 
 def test_인자_기대가_없으면_해당없음이다() -> None:
@@ -218,6 +251,65 @@ def test_잰_턴이_없으면_남길_스코어가_없다() -> None:
     from scripts.run_chatbot_eval import case_score
 
     assert case_score([]) is None
+
+
+_TWO_TURN_CASE: dict[str, Any] = {
+    "name": "합성 케이스",
+    "why": "규칙 검증",
+    "profile": "workspace",
+    "turns": [
+        {"user": "무엇이 정해졌나요?", "expect": {"must_mention": ["배포", "롤백"]}},
+        {"user": "결제는요?", "expect": {"must_mention": ["결제"]}},
+    ],
+}
+
+
+def test_한_턴만_어겨도_케이스_스코어가_0으로_내려간다() -> None:
+    """`case_score`가 아니라 평가자가 실제로 내보내는 값을 봅니다.
+
+    평균으로 바꾸면 여기가 0.5가 되어 빨개집니다.
+    """
+    from scripts.run_chatbot_eval import _evaluator
+
+    output = [asdict(_run("배포와 롤백입니다.")), asdict(_run("모르겠습니다."))]
+
+    found = {e.name: e.value for e in _evaluator()(output=output, input=_TWO_TURN_CASE)}
+
+    assert found["mention_coverage"] == 0.0
+
+
+def test_케이스_스코어_코멘트에_턴별_값이_남는다() -> None:
+    """대표값만 남기면 어느 턴이 떨어뜨렸는지가 회차 비교에서 안 보입니다."""
+    from scripts.run_chatbot_eval import _evaluator
+
+    output = [asdict(_run("배포와 롤백입니다.")), asdict(_run("모르겠습니다."))]
+
+    found = {e.name: e.comment for e in _evaluator()(output=output, input=_TWO_TURN_CASE)}
+
+    assert found["mention_coverage"] == "턴별 [1.0, 0.0]"
+
+
+def test_턴을_덜_채점했으면_아무_스코어도_안_남긴다() -> None:
+    """대표값이 최솟값이라 빠진 턴이 있으면 어긴 턴이 빠진 채 만점으로 보고됩니다."""
+    from scripts.run_chatbot_eval import _turn_scores
+
+    assert _turn_scores([asdict(_run("배포와 롤백입니다."))], _TWO_TURN_CASE) == {}
+
+
+def test_케이스가_실패해_빈_결과가_오면_스코어를_안_만든다() -> None:
+    """`run_case`가 터진 아이템은 빈 출력으로 남습니다. 0점으로 세면 회차 평균이 왜곡됩니다."""
+    from scripts.run_chatbot_eval import _evaluator
+
+    assert _evaluator()(output=[], input=_TWO_TURN_CASE) == []
+
+
+def test_출력_모양이_어긋난_아이템이_회차를_멈추지_않는다() -> None:
+    """채점이 터지면 그 아이템만 스코어 없이 넘어가야 합니다. 새면 회차가 멈춥니다."""
+    from scripts.run_chatbot_eval import _evaluator
+
+    output = [{"없는필드": 1}, {"없는필드": 2}]
+
+    assert _evaluator()(output=output, input=_TWO_TURN_CASE) == []
 
 
 @pytest.mark.parametrize("path", _CASE_PATHS, ids=[p.stem for p in _CASE_PATHS])

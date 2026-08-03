@@ -49,7 +49,7 @@ class ToolStarted:
     tool: str
     summary: str | None = None
     args: Mapping[str, Any] | None = None
-    """모델이 이 도구에 넘긴 인자입니다. 사용자에게 나가지 않고 평가만 읽습니다."""
+    """모델이 이 도구를 무엇으로 불렀는지입니다. SSE 계약에는 안 싣습니다."""
 
 
 @dataclass(frozen=True, slots=True)

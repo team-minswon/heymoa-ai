@@ -34,7 +34,7 @@ analysis/    cases/ · loading.py · rules.py · test_quality.py
 chatbot/     cases/ · loading.py · evidence.py · harness.py · rules.py
              test_quality.py · test_generation_quality.py
 retrieval/   cases/ · test_quality.py
-conftest.py  세 폴더가 같이 쓰는 fixture
+conftest.py  답을 만드는 fixture (`analyze` · `run_chat`)
 ```
 
 `rules.py`는 pytest 게이트와 Langfuse 평가자가 함께 쓴다. 규칙 본체가 두 벌이 되면

@@ -106,8 +106,11 @@ def rule_tool_choice(run: TurnRun, turn: Turn, case: ChatCase) -> bool | None:
 def rule_tool_args_keywords(run: TurnRun, turn: Turn, case: ChatCase) -> bool | None:
     """도구를 핵심어가 담긴 인자로 불렀는가.
 
-    기대가 있는데 그 도구를 아예 안 불렀으면 위반입니다 — 해당 없음으로 넘기면 도구를
+    기대가 있는데 그 도구를 아예 안 불렀으면 위반입니다. 해당 없음으로 넘기면 도구를
     안 부른 것이 통과합니다. 같은 도구를 여러 번 불렀으면 한 번만 담아도 됩니다.
+
+    핵심어는 인자의 **값**에서만 찾습니다. 인자 이름까지 보면 케이스가 `query`를
+    핵심어로 적었을 때 무엇을 넣고 불러도 통과합니다.
     """
     if not turn.tool_args:
         return None
@@ -115,7 +118,7 @@ def rule_tool_args_keywords(run: TurnRun, turn: Turn, case: ChatCase) -> bool | 
         calls = run.tool_args.get(tool, [])
         if not calls:
             return False
-        texts = [json.dumps(args, ensure_ascii=False).lower() for args in calls]
+        texts = [json.dumps(list(args.values()), ensure_ascii=False).lower() for args in calls]
         if not any(all(word.lower() in text for word in keywords) for text in texts):
             return False
     return True
