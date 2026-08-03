@@ -18,7 +18,7 @@ wheels/
 # wf 라이브 상태 — 지금 무엇이 도는가. 세션마다 갈리므로 커밋하지 않는다.
 # 남겨야 하는 기록은 이슈 폴더로 따로 뽑는다 (docs/issues/APP-323-…/diagnosis.md 참고)
 .harness/runs/
-.harness/*.out
+.harness*.out
 
 # worktree (superpowers/Claude Code가 생성)
 .worktrees/
