@@ -8,6 +8,7 @@
 값이 있는 실패에서 재시도가 한 번도 안 일어납니다.
 """
 
+import asyncio
 from typing import Any
 
 import pytest
@@ -34,30 +35,35 @@ class _Reply:
 
 
 class _Model:
-    """`fails`에 적힌 시도 번호에서만 던집니다."""
+    """`fails`에 적힌 시도 번호에서만 던지고, `delay`만큼 걸립니다."""
 
-    def __init__(self, key: str, calls: dict[str, int], fails: dict[str, set[int]]) -> None:
+    def __init__(
+        self, key: str, calls: dict[str, int], fails: dict[str, set[int]], delay: float
+    ) -> None:
         self.key = key
         self.calls = calls
         self.fails = fails
+        self.delay = delay
 
     async def ainvoke(self, messages: object, config: object = None) -> _Reply:
         self.calls[self.key] = self.calls.get(self.key, 0) + 1
+        await asyncio.sleep(self.delay)
         if self.calls[self.key] in self.fails.get(self.key, set()):
             raise TimeoutError(f"{self.key} 시도 {self.calls[self.key]} 실패")
         return _Reply(f"{self.key} 결과")
 
 
 class _Registry:
-    def __init__(self, calls: dict[str, int], fails: dict[str, set[int]]) -> None:
+    def __init__(self, calls: dict[str, int], fails: dict[str, set[int]], delay: float) -> None:
         self.calls = calls
         self.fails = fails
+        self.delay = delay
 
     def chat_model(self, spec: SectionPolicy) -> _Model:
-        return _Model(spec.key, self.calls, self.fails)
+        return _Model(spec.key, self.calls, self.fails, self.delay)
 
 
-def _policy(**retries: int) -> AnalysisPolicy:
+def _policy(timeouts: dict[str, float] | None = None, **retries: int) -> AnalysisPolicy:
     return AnalysisPolicy(
         limits=AnalysisLimits(retry=1, timeout_seconds=25),
         sections=tuple(
@@ -67,6 +73,7 @@ def _policy(**retries: int) -> AnalysisPolicy:
                 model="m",
                 instruction="i",
                 retry=retries.get(key),
+                timeout_seconds=(timeouts or {}).get(key),
             )
             for key in KEYS
         ),
@@ -74,10 +81,12 @@ def _policy(**retries: int) -> AnalysisPolicy:
 
 
 async def _run(
-    policy: AnalysisPolicy, fails: dict[str, set[int]] | None = None
+    policy: AnalysisPolicy,
+    fails: dict[str, set[int]] | None = None,
+    delay: float = 0.0,
 ) -> tuple[dict[str, Any], dict[str, int], AnalysisContext]:
     calls: dict[str, int] = {}
-    graph = build_analysis_graph(policy, _Registry(calls, fails or {}), _Prompts())  # type: ignore[arg-type]
+    graph = build_analysis_graph(policy, _Registry(calls, fails or {}, delay), _Prompts())  # type: ignore[arg-type]
     context = AnalysisContext(run_key="r-1", metrics=TurnMetrics(feature=ANALYSIS, run_key="r-1"))
     result = await graph.ainvoke({TRANSCRIPT: "회의 전사"}, context=context)
     return result, calls, context
@@ -109,6 +118,18 @@ async def test_섹션마다_재시도_횟수를_다르게_준다() -> None:
     """Langfuse에서 그 섹션만 흔들리는 게 보일 때 여기만 올립니다."""
     _, calls, _ = await _run(_policy(insights=2), fails={"insights": {1, 2}})
     assert calls["insights"] == 3
+
+
+async def test_넉넉한_예산이면_오래_걸려도_섹션이_다_찬다() -> None:
+    """아래 테스트와 짝입니다. 같은 지연에서 예산만 달라지는 것을 봅니다."""
+    result, _, _ = await _run(_policy(), delay=0.2)
+    assert sorted(result[SECTIONS]) == sorted(KEYS)
+
+
+async def test_섹션마다_제한_시간을_다르게_준다() -> None:
+    """**예산이 정책에서 끝나지 않고 노드까지 닿습니다.** 짧게 준 섹션만 잘립니다."""
+    with pytest.raises(TimeoutError):
+        await _run(_policy(timeouts={"insights": 0.05}, insights=0), delay=0.2)
 
 
 async def test_재시도를_0으로_두면_한_번만_부른다() -> None:
