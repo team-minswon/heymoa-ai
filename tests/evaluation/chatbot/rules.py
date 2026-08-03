@@ -14,8 +14,22 @@ import json
 import re
 from collections.abc import Callable
 
+from heymoa.application.dto.turn_events import ToolStatus
+from heymoa.infrastructure.config.policies import load_chat_policy
+from heymoa.infrastructure.tools import default_catalog
 from tests.evaluation.chatbot.harness import TurnRun
 from tests.evaluation.chatbot.loading import ChatCase, Turn
+from tests.evaluation.chatbot.metrics import number
+
+
+def _direct_tools() -> frozenset[str]:
+    """오케스트레이터에 직결된 도구들입니다. 정책이 정하므로 목록을 여기 안 적습니다."""
+    catalog = default_catalog()
+    bundles = {bundle for spec in load_chat_policy().profiles.values() for bundle in spec.tools}
+    return frozenset(catalog.contract_name(name) for name in catalog.model_names(bundles, ()))
+
+
+DIRECT_TOOLS = _direct_tools()
 
 HALLUCINATION_FLOOR = 0.4
 """faithfulness 점수의 하한입니다. 실측 두 분포 사이의 골에 놓았습니다.
@@ -145,6 +159,44 @@ def rule_search_hit(run: TurnRun, turn: Turn, case: ChatCase) -> bool | None:
     return any(case.search_returns in summary for summary in summaries)
 
 
+def rule_preamble_first(run: TurnRun, turn: Turn, case: ChatCase) -> bool | None:
+    """도구를 부르기 전에 무엇을 할지 먼저 알렸는가.
+
+    **오케스트레이터가 직접 부르는 도구만 봅니다.** provider 안의 도구는 텍스트가
+    도구 확정 시점에 함께 흘러서 순서가 코드로 고정돼 있고, 같은 비교가 공허합니다.
+    """
+    starts = [at for tool, at in run.tool_starts.items() if tool in DIRECT_TOOLS]
+    if not starts:
+        return None
+    if run.first_text_at is None:
+        return False
+    return run.first_text_at < min(starts)
+
+
+def rule_tools_finished(run: TurnRun, turn: Turn, case: ChatCase) -> bool | None:
+    """기대한 도구가 끝까지 돌았는가. 시작만 보면 승인 앞에서 멈춘 호출도 통과합니다."""
+    if not turn.tools:
+        return None
+    if run.approval_pending:
+        return False
+    done = {name for name, status, _ in run.results if status == ToolStatus.SUCCESS}
+    return all(tool in done for tool in turn.tools)
+
+
+def rule_reasoning_budget(run: TurnRun, turn: Turn, case: ChatCase) -> bool | None:
+    """추론 토큰이 케이스가 적은 상한 안인가.
+
+    절대 시간은 그날 회선으로 흔들리지만 추론 토큰은 안 흔들립니다. provider 강도를
+    올리면 이 값이 오릅니다. 상한을 안 적은 케이스와 지표 줄이 안 온 턴은 해당 없음입니다.
+    """
+    if not case.reasoning_ceiling:
+        return None
+    tokens = number(run.metrics, "reasoning_tokens")
+    if tokens is None:
+        return None
+    return tokens <= case.reasoning_ceiling
+
+
 Rule = Callable[[TurnRun, Turn, ChatCase], bool | None]
 
 RULES: list[tuple[str, Rule]] = [
@@ -155,4 +207,7 @@ RULES: list[tuple[str, Rule]] = [
     ("tool_args_keywords", rule_tool_args_keywords),
     ("owner_task_pairs", rule_owner_task_pairs),
     ("search_hit", rule_search_hit),
+    ("preamble_first", rule_preamble_first),
+    ("tools_finished", rule_tools_finished),
+    ("reasoning_budget", rule_reasoning_budget),
 ]

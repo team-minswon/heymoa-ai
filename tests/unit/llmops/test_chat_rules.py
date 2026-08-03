@@ -18,9 +18,12 @@ from tests.evaluation.chatbot.rules import (
     faithful,
     mention_coverage,
     missing_mentions,
+    rule_preamble_first,
+    rule_reasoning_budget,
     rule_search_hit,
     rule_tool_args_keywords,
     rule_tool_choice,
+    rule_tools_finished,
 )
 
 _CASE_PATHS = sorted(CASE_DIR.glob("*.json"))
@@ -49,6 +52,10 @@ def _run(answer: str = "", **kwargs: Any) -> TurnRun:
         "failed": None,
         "contexts": ["근거"],
         "tool_args": {},
+        "first_text_at": None,
+        "tool_starts": {},
+        "approval_pending": None,
+        "metrics": None,
     }
     return TurnRun(**(base | kwargs))
 
@@ -58,6 +65,11 @@ def _case(**kwargs: Any) -> ChatCase:
         "name": "합성 케이스",
         "why": "규칙 검증",
         "profile": "workspace",
+        "kind": "personal",
+        "integrations": (),
+        "external": (),
+        "approves": False,
+        "reasoning_ceiling": 0,
         "note": None,
         "note_bodies": {},
         "workspace_notes": [],
@@ -235,6 +247,95 @@ def test_검색이_빈_결과였으면_위반이다() -> None:
     run = _run(tools=["transcripts.search"], results=[("transcripts.search", "success", "0건")])
 
     assert rule_search_hit(run, _turn(), case) is False
+
+
+# ── 프리앰블 (케이스 12~14) ─────────────────────────────────────────────
+
+
+def test_도구를_부르기_전에_알렸으면_통과다() -> None:
+    run = _run("먼저 찾아볼게요.", first_text_at=1, tool_starts={"transcripts.search": 3})
+
+    assert rule_preamble_first(run, _turn(), _case()) is True
+
+
+def test_도구_뒤에야_말했으면_위반이다() -> None:
+    """프리앰블 지시를 지우면 첫 텍스트가 도구 뒤 최종 답으로 밀립니다."""
+    run = _run("찾아보니 이렇습니다.", first_text_at=6, tool_starts={"transcripts.search": 3})
+
+    assert rule_preamble_first(run, _turn(), _case()) is False
+
+
+def test_텍스트를_한_줄도_안_내고_도구를_불렀으면_위반이다() -> None:
+    run = _run(tools=["transcripts.search"], tool_starts={"transcripts.search": 3})
+
+    assert rule_preamble_first(run, _turn(), _case()) is False
+
+
+def test_도구를_안_부른_턴은_해당없음이다() -> None:
+    assert rule_preamble_first(_run("바로 답합니다.", first_text_at=1), _turn(), _case()) is None
+
+
+def test_provider_안에서만_부른_도구는_해당없음이다() -> None:
+    """provider 텍스트는 도구 확정 시점에 같이 흘러서 순서 비교가 공허합니다."""
+    run = _run("이슈를 찾아볼게요.", first_text_at=4, tool_starts={"linear.search_issues": 2})
+
+    assert rule_preamble_first(run, _turn(), _case()) is None
+
+
+# ── 도구가 끝까지 돌았나 ────────────────────────────────────────────────
+
+
+def test_승인_대기로_남은_턴은_도구를_돈_것이_아니다() -> None:
+    """시작만 보면 승인 앞에서 멈춘 호출도 "불렀다"로 통과합니다."""
+    turn = _turn(tools=["linear.create_issue"])
+    run = _run(tools=["linear.create_issue"], approval_pending="linear.create_issue")
+
+    assert rule_tools_finished(run, turn, _case()) is False
+
+
+def test_도구가_성공으로_끝났으면_통과다() -> None:
+    turn = _turn(tools=["linear.search_issues"])
+    run = _run(results=[("linear.search_issues", "success", "이슈 2건")])
+
+    assert rule_tools_finished(run, turn, _case()) is True
+
+
+def test_도구가_실패로_끝났으면_위반이다() -> None:
+    """대역이 모르는 요청을 받으면 여기로 떨어집니다."""
+    turn = _turn(tools=["linear.search_issues"])
+    run = _run(results=[("linear.search_issues", "error", "외부 도구 호출에 실패했습니다")])
+
+    assert rule_tools_finished(run, turn, _case()) is False
+
+
+def test_기대한_도구가_없으면_해당없음이다() -> None:
+    assert rule_tools_finished(_run(), _turn(), _case()) is None
+
+
+# ── 추론 토큰 상한 ──────────────────────────────────────────────────────
+
+
+def test_상한을_넘은_추론_토큰은_위반이다() -> None:
+    """provider 강도를 올리면 이 값이 오릅니다. 절대 시간과 달리 회선에 안 흔들립니다."""
+    run = _run(metrics={"first_token_ms": "1200", "reasoning_tokens": "900"})
+
+    assert rule_reasoning_budget(run, _turn(), _case(reasoning_ceiling=600)) is False
+
+
+def test_상한_안이면_통과다() -> None:
+    run = _run(metrics={"first_token_ms": "1200", "reasoning_tokens": "384"})
+
+    assert rule_reasoning_budget(run, _turn(), _case(reasoning_ceiling=600)) is True
+
+
+def test_지표_줄이_안_온_턴은_통과로_위조하지_않는다() -> None:
+    assert rule_reasoning_budget(_run(), _turn(), _case(reasoning_ceiling=600)) is None
+
+
+def test_상한을_안_적은_케이스는_해당없음이다() -> None:
+    run = _run(metrics={"first_token_ms": "1200", "reasoning_tokens": "900"})
+
+    assert rule_reasoning_budget(run, _turn(), _case()) is None
 
 
 # ── 케이스 대표값 (케이스 20) ────────────────────────────────────────────
