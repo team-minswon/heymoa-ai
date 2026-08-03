@@ -1,0 +1,308 @@
+<title>무인 실행 리포트 — 2026-08-04 아침</title>
+<style>
+  :root {
+    --ground: #f5f6f7;
+    --surface: #ffffff;
+    --ink: #16191c;
+    --ink-soft: #5f6a72;
+    --hairline: #dde2e6;
+    --accent: #1f5f8b;
+    --accent-soft: #dde9f2;
+    --warn: #9a5b17;
+    --warn-soft: #f4e7d5;
+    --danger: #8f2d2d;
+    --danger-soft: #f4dede;
+    --ok: #1f6b4a;
+    --ok-soft: #dbeee5;
+    --rail: #e6eaee;
+
+    --sans: system-ui, -apple-system, "Apple SD Gothic Neo", "Segoe UI", sans-serif;
+    --mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, monospace;
+    --serif: ui-serif, Georgia, "Times New Roman", serif;
+  }
+
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --ground: #0f1417; --surface: #161c20; --ink: #e2e8ec; --ink-soft: #8b98a1;
+      --hairline: #283137; --accent: #6fb2dd; --accent-soft: #142633;
+      --warn: #d29a55; --warn-soft: #2f2618; --danger: #d98484; --danger-soft: #331f1f;
+      --ok: #62bb92; --ok-soft: #163024; --rail: #212a30;
+    }
+  }
+  :root[data-theme="dark"] {
+    --ground: #0f1417; --surface: #161c20; --ink: #e2e8ec; --ink-soft: #8b98a1;
+    --hairline: #283137; --accent: #6fb2dd; --accent-soft: #142633;
+    --warn: #d29a55; --warn-soft: #2f2618; --danger: #d98484; --danger-soft: #331f1f;
+    --ok: #62bb92; --ok-soft: #163024; --rail: #212a30;
+  }
+  :root[data-theme="light"] {
+    --ground: #f5f6f7; --surface: #ffffff; --ink: #16191c; --ink-soft: #5f6a72;
+    --hairline: #dde2e6; --accent: #1f5f8b; --accent-soft: #dde9f2;
+    --warn: #9a5b17; --warn-soft: #f4e7d5; --danger: #8f2d2d; --danger-soft: #f4dede;
+    --ok: #1f6b4a; --ok-soft: #dbeee5; --rail: #e6eaee;
+  }
+
+  body {
+    margin: 0; background: var(--ground); color: var(--ink);
+    font-family: var(--sans); font-size: 16px; line-height: 1.65;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  .page {
+    max-width: 54rem; margin: 0 auto; padding: 3.5rem 1.5rem 6rem;
+    display: flex; flex-direction: column; gap: 3.25rem;
+  }
+
+  .eyebrow {
+    font-family: var(--mono); font-size: 0.74rem; letter-spacing: 0.15em;
+    text-transform: uppercase; color: var(--accent); margin: 0;
+  }
+
+  h1 {
+    font-size: clamp(1.8rem, 4.5vw, 2.5rem); line-height: 1.15;
+    letter-spacing: -0.02em; font-weight: 660; text-wrap: balance; margin: 0.4rem 0 0;
+  }
+
+  .lede { font-size: 1.05rem; color: var(--ink-soft); max-width: 40rem; margin: 0.85rem 0 0; }
+
+  h2 {
+    font-size: 1.15rem; font-weight: 640; letter-spacing: -0.01em;
+    margin: 0 0 1.05rem; padding-bottom: 0.5rem; border-bottom: 1px solid var(--hairline);
+  }
+
+  section > p { margin: 0 0 0.95rem; max-width: 42rem; }
+  section > p:last-child { margin-bottom: 0; }
+
+  .landed {
+    display: grid; grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
+    gap: 1px; background: var(--hairline); border: 1px solid var(--hairline);
+    border-radius: 3px; overflow: hidden;
+  }
+
+  .card { background: var(--surface); padding: 1.2rem 1.15rem; display: flex; flex-direction: column; gap: 0.3rem; }
+  .card .pr { font-family: var(--mono); font-size: 0.75rem; color: var(--accent); letter-spacing: 0.04em; }
+  .card .what { font-weight: 620; font-size: 0.97rem; line-height: 1.35; }
+  .card .num {
+    font-family: var(--serif); font-size: 1.5rem; color: var(--ink);
+    font-variant-numeric: tabular-nums; margin-top: 0.25rem;
+  }
+  .card .sub { font-family: var(--mono); font-size: 0.76rem; color: var(--ink-soft); font-variant-numeric: tabular-nums; }
+
+  .scroller { overflow-x: auto; }
+  table { border-collapse: collapse; width: 100%; font-size: 0.9rem; min-width: 30rem; }
+  th, td { text-align: left; padding: 0.55rem 0.9rem 0.55rem 0; border-bottom: 1px solid var(--hairline); vertical-align: top; }
+  th { font-size: 0.73rem; letter-spacing: 0.07em; text-transform: uppercase; color: var(--ink-soft); font-weight: 600; }
+  td.num, th.num { text-align: right; font-family: var(--mono); font-variant-numeric: tabular-nums; padding-right: 0; white-space: nowrap; }
+
+  code {
+    font-family: var(--mono); font-size: 0.875em; background: var(--accent-soft);
+    color: var(--ink); padding: 0.08em 0.36em; border-radius: 2px;
+  }
+
+  .chip { display: inline-block; font-family: var(--mono); font-size: 0.72rem; padding: 0.1rem 0.45rem; border-radius: 2px; white-space: nowrap; }
+  .chip.ok { background: var(--ok-soft); color: var(--ok); }
+  .chip.warn { background: var(--warn-soft); color: var(--warn); }
+  .chip.bad { background: var(--danger-soft); color: var(--danger); }
+
+  .note {
+    background: var(--surface); border: 1px solid var(--hairline);
+    border-left: 2px solid var(--warn); border-radius: 2px; padding: 1rem 1.15rem; font-size: 0.93rem;
+  }
+  .note.decide { border-left-color: var(--accent); }
+  .note p { margin: 0 0 0.65rem; }
+  .note p:last-child { margin-bottom: 0; }
+  .note strong { color: var(--warn); }
+  .note.decide strong { color: var(--accent); }
+
+  ol, ul { padding-left: 1.2rem; margin: 0; max-width: 42rem; }
+  li { margin-bottom: 0.55rem; }
+  li:last-child { margin-bottom: 0; }
+
+  .todo { counter-reset: none; }
+  .todo li { font-size: 0.97rem; }
+  .todo li strong { display: block; }
+
+  footer {
+    border-top: 1px solid var(--hairline); padding-top: 1.05rem;
+    font-family: var(--mono); font-size: 0.76rem; color: var(--ink-soft); line-height: 1.8;
+  }
+
+  pre.mermaid { background: transparent; overflow-x: auto; }
+</style>
+
+<div class="page">
+
+  <header>
+    <p class="eyebrow">무인 실행 · 2026-08-04</p>
+    <h1>세 갈래가 dev에 들어갔습니다</h1>
+    <p class="lede">
+      모델 이관에서 시작해 테스트 체계 재편까지 갔습니다. 다 끝났지만
+      <strong>결정하실 것이 둘</strong> 남았습니다 — 수집 상한을 넘긴 것과, 늘린 eval이 드러낸 실패 셋입니다.
+    </p>
+  </header>
+
+  <section>
+    <h2>내려간 것</h2>
+    <div class="landed">
+      <div class="card">
+        <span class="pr">#102 · APP-367</span>
+        <span class="what">gpt-5.6-luna 전면 이관</span>
+        <span class="num">3.1–9.3초</span>
+        <span class="sub">분석 한 건 · 전 79–151초</span>
+      </div>
+      <div class="card">
+        <span class="pr">#103 · APP-368</span>
+        <span class="what">unit 테스트 정리</span>
+        <span class="num">1,977 → 992</span>
+        <span class="sub">수집 건수</span>
+      </div>
+      <div class="card">
+        <span class="pr">#104 · APP-352</span>
+        <span class="what">eval 미검증 영역 커버</span>
+        <span class="num">빈 곳 0</span>
+        <span class="sub">meeting · provider · 도구 루프</span>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <h2>어떻게 여기까지 왔나</h2>
+    <pre class="mermaid">
+flowchart TD
+    A["긴 전사가 계속 실패한다"] --> B["섹션별로 시간을 재봄"]
+    B --> C["action_items가 gpt-5에서 21.2초<br/>예산 25초 바로 아래"]
+    C --> D["APP-367 · luna로 옮기고<br/>예산 12초"]
+    D --> E["eval이 8실패 559초 →<br/>0실패 113초"]
+    E --> F["그런데 바꾼 자리의<br/>절반을 eval이 안 덮는다"]
+    F --> G["APP-352 · 빈 곳을 채움"]
+    G --> H["채우자 실패 13건이<br/>드러남 → APP-372"]
+    A2["테스트가 2,104건인데<br/>기능은 둘"] --> B2["절반이 린터였다<br/>162줄 파일 → 632건"]
+    B2 --> C2["APP-368 · 접고 지움"]
+    C2 --> D2["992건"]
+    D2 --> I["APP-352가 76건 더함<br/>→ 1,068"]
+    H --> J{결정할 것}
+    I --> J
+    </pre>
+  </section>
+
+  <section>
+    <h2>결정하실 것 ①  수집 1,068건</h2>
+    <div class="note decide">
+      <p>
+        <strong>상한 1,000을 68건 넘겼습니다.</strong> APP-368이 992로 맞춘 뒤 APP-352가 76건을 더했습니다.
+      </p>
+      <p>
+        늘어난 76건은 부풀린 것이 아니라 <strong>eval harness를 모듈화하면서 생긴 모듈들의 unit 테스트</strong>입니다.
+        "eval은 비용이 드니 모듈화 꼼꼼히"라고 하신 그 모듈들입니다. 접을 여지도 없습니다 —
+        <code>test_chat_rules.py</code>가 45함수에 54건이라 파라미터 곱이 9건뿐입니다.
+      </p>
+      <p>
+        <strong>68건을 맞추려면 방금 만든 검증을 지워야 합니다.</strong> APP-368에서 이미 한 번
+        "안전해서 지운 것이 아니라 값이 상한보다 싸서 지운 것"을 기록했습니다. 그걸 반복하는 대신
+        1,068로 두고 판단하실 자리를 남겼습니다. 지우는 건 언제든 되지만 되살리는 건 이유를 다시 찾아야 합니다.
+      </p>
+    </div>
+  </section>
+
+  <section>
+    <h2>결정하실 것 ②  eval 실패 13건</h2>
+    <p>
+      늘린 eval이 문제를 드러냈습니다. <strong>전에는 이 셋이 보이지 않았습니다.</strong>
+      APP-352에서 안 고치고 <strong>APP-372</strong>로 뗐습니다 — 커버리지를 늘린 PR에서 같이 고치면
+      범위가 무한정 늘어납니다.
+    </p>
+    <div class="scroller">
+      <table>
+        <thead><tr><th>무엇</th><th>재현</th><th>성격</th></tr></thead>
+        <tbody>
+          <tr>
+            <td><code>insights_are_not_todos</code><br /><span style="color:var(--ink-soft);font-size:0.85em">long-commerce-release</span></td>
+            <td><span class="chip bad">항상</span></td>
+            <td>insights에 할 일이 섞입니다. 프롬프트가 "할 일은 여기 넣지 않는다"를 이미 말하는데 luna가 안 지킵니다</td>
+          </tr>
+          <tr>
+            <td><code>campaign-with-scattered-chitchat</code> 11건</td>
+            <td><span class="chip warn">전체 실행에서만</span></td>
+            <td>단독·분석전용은 통과합니다. 섹션이 통째로 비면 규칙이 한꺼번에 실패하니 <strong>사실상 사건 하나</strong>입니다</td>
+          </tr>
+          <tr>
+            <td><code>provider-linear-issue-lookup</code><br /><span style="color:var(--ink-soft);font-size:0.85em">faithfulness</span></td>
+            <td><span class="chip warn">1회</span></td>
+            <td>새 케이스입니다. 케이스를 잘못 쓴 것인지 답이 근거를 벗어난 것인지 안 갈렸습니다</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="note" style="margin-top:1.3rem">
+      <p>
+        <strong>제가 정한 12초 예산이 부하 아래서 검증되지 않았습니다.</strong> APP-367에서 잰 것은
+        순차 단일 호출(가장 느린 섹션 5.2초)이고, eval 전체는 케이스 열의 캐시를 채우며 도니
+        동시 호출이 겹칩니다. <code>campaign</code>이 전체 실행에서만 깨지는 것이 그 신호일 수 있습니다.
+        확정 없이 값을 바꾸면 같은 실수를 반복하는 것이라 APP-372에 "부하 아래서 재고 정하라"고 적었습니다.
+      </p>
+    </div>
+  </section>
+
+  <section>
+    <h2>대신 내린 판단</h2>
+    <div class="scroller">
+      <table>
+        <thead><tr><th>게이트</th><th>고른 것</th><th>왜</th></tr></thead>
+        <tbody>
+          <tr>
+            <td>APP-352가 이미 있었다</td>
+            <td>새로 안 파고 흡수해서 다시 씀</td>
+            <td>그 이슈의 성공 기준("providers effort를 high로 올리면 빨개진다")이 provider 케이스 0개라 성립하지 않았습니다</td>
+          </tr>
+          <tr>
+            <td>triager가 인사말 한 줄로 두 번 거절됨</td>
+            <td>판정을 첫 헤딩 기준으로 고침</td>
+            <td>9분짜리 조사가 형식 하나로 버려졌습니다. 기계가 읽을 slug가 있어야 한다는 계약은 그대로입니다</td>
+          </tr>
+          <tr>
+            <td>하네스 수정을 별도 PR로 낼까</td>
+            <td>APP-352에 얹어서 같이</td>
+            <td>사용자가 "후자"로 정했습니다. 에이전트가 범위 밖이라고 되돌린 것을 revert로 되살렸습니다</td>
+          </tr>
+          <tr>
+            <td>eval 실패 13건을 여기서 고칠까</td>
+            <td>APP-372로 뗌</td>
+            <td>커버리지가 목적이었습니다. 드러난 것을 같이 고치면 범위가 무한정 늘어납니다</td>
+          </tr>
+          <tr>
+            <td>상한 68건 초과</td>
+            <td>지우지 않고 남김</td>
+            <td>지우는 건 언제든 되지만 되살리는 건 이유를 다시 찾아야 합니다. 위 ①</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section>
+    <h2>그 밖에 찾은 것</h2>
+    <ul>
+      <li><strong>평가 harness가 실패 원인을 <code>"?"</code>로만 찍고 있었습니다.</strong> <code>TurnFailed</code>에는 <code>code</code>가 없고 <code>cause</code>가 있는데 없는 속성을 읽었습니다. 고쳤습니다</li>
+      <li><strong>대역이 모든 요청을 삼키고 있었습니다.</strong> 통과할 수 없는 meeting 케이스가 조용히 통과했습니다. APP-352가 찾았습니다</li>
+      <li><strong>접기가 결함 하나를 드러냈습니다.</strong> <code>test_docs_index.py</code>가 <code>KeyError</code>로 함수를 끝내 뒤의 어긋난 ADR을 통째로 가렸습니다</li>
+      <li><strong><code>verify_four</code>의 캐시가 빈 파일로 남으면 다음 실행이 통과로 읽습니다.</strong> 실제로 빈 캐시가 한 번 생겼습니다. <span class="chip warn">아직 안 고침</span></li>
+      <li><strong>제가 <code>rtk</code>의 요약을 믿고 두 번 틀리게 보고했습니다.</strong> integration 97개 에러와 실제 수집 건수를 못 봤습니다. 원인은 Docker가 죽어 있던 것이었습니다</li>
+    </ul>
+  </section>
+
+  <section>
+    <h2>다음에 하실 것</h2>
+    <ol class="todo">
+      <li><strong>수집 1,068건을 그대로 둘지 정합니다.</strong> 68건을 맞추려면 APP-352가 만든 모듈 테스트를 지워야 합니다</li>
+      <li><strong>APP-372를 착수합니다.</strong> eval 실패 셋. insights 품질이 가장 먼저입니다 — 항상 재현됩니다</li>
+      <li><strong>아티팩트 둘을 공유 전환합니다.</strong> 비공개로 시작합니다</li>
+      <li><strong><code>verify_four</code> 빈 캐시를 고칩니다.</strong> 하네스 손잡이라 <code>chore/harness/</code>로 바로 냅니다</li>
+    </ol>
+  </section>
+
+  <footer>
+    dev · 5416c35 · PR #102 · #103 · #104 병합<br />
+    검사 넷 통과 · pytest 1,068 passed · eval 136 passed / 13 failed (APP-372)
+  </footer>
+
+</div>
