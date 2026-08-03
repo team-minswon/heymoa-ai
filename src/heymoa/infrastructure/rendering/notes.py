@@ -6,11 +6,28 @@
 
 from heymoa.application.dto.notes import NoteSnapshot, WorkspaceNotes
 
-__all__ = ["EMPTY_INDEX", "NO_SUMMARY", "NO_TRANSCRIPT", "note", "index"]
+__all__ = [
+    "EMPTY_INDEX",
+    "MAX_SUMMARY_CHARS",
+    "NO_SUMMARY",
+    "NO_TRANSCRIPT",
+    "SUMMARY_CLIPPED",
+    "note",
+    "index",
+]
 
 NO_TRANSCRIPT = "(전사가 아직 없습니다)"
 NO_SUMMARY = "이 회의는 아직 진행 중이라 요약이 없습니다."
 EMPTY_INDEX = "# 워크스페이스 노트 목록\n\n(아직 노트가 없습니다)"
+
+MAX_SUMMARY_CHARS = 4000
+"""요약 세 절을 합친 덩어리의 상한입니다.
+
+노트 도구 예산의 절반이라, 요약이 아무리 길어도 전사 자리가 그만큼 남습니다.
+"""
+
+SUMMARY_CLIPPED = "\n\n(요약은 여기까지가 전부입니다)"
+"""다시 읽어도 같은 텍스트가 오니 재시도를 유도하지 않습니다."""
 
 
 def note(snapshot: NoteSnapshot) -> str:
@@ -33,11 +50,31 @@ def index(notes: WorkspaceNotes) -> str:
 def _summary(snapshot: NoteSnapshot) -> str:
     if snapshot.summary is None:
         return NO_SUMMARY
-    return (
+    return _clip(
         f"## 요약\n{snapshot.summary.overview}\n\n"
         f"## 액션아이템\n{snapshot.summary.action_items}\n\n"
-        f"## 인사이트\n{snapshot.summary.insights}"
+        f"## 인사이트\n{snapshot.summary.insights}",
+        MAX_SUMMARY_CHARS,
     )
+
+
+def _clip(text: str, limit: int) -> str:
+    """요약이 길어도 전사를 밀어내지 못하게 뒤를 자릅니다. 행 단위입니다.
+
+    붙이는 문구가 매번 같아야 같은 노트가 매 턴 같은 텍스트로 실립니다.
+    """
+    if len(text) <= limit:
+        return text
+    kept: list[str] = []
+    used = 0
+    for line in text.splitlines():
+        if used + len(line) + 1 > limit:
+            break
+        kept.append(line)
+        used += len(line) + 1
+    if not kept:
+        kept.append(text[:limit])
+    return "\n".join(kept) + SUMMARY_CLIPPED
 
 
 def _transcript(snapshot: NoteSnapshot) -> str:
