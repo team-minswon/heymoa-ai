@@ -20,7 +20,7 @@ export WF_DIR="$root/.harness/runs"
 # 긴 값은 잘라 넣습니다. 원본이 필요하면 transcript로 갑니다.
 # `agent`는 지금 도는 직군이고 `spawn`은 이제 띄우려는 직군입니다. 섞으면
 # 누가 누구를 불렀는지가 사라집니다
-IFS=$'\t' read -r ev agent spawn tool arg sid aid tpath < <(
+IFS=$'\t' read -r ev agent spawn tool arg sid aid tpath tuid < <(
   printf '%s' "$payload" | jq -r '
     def cut($n): if type == "string" then .[0:$n] else . end;
     def blank: if . == null or . == "" then "-" else . end;
@@ -37,7 +37,8 @@ IFS=$'\t' read -r ev agent spawn tool arg sid aid tpath < <(
           else . end | blank),
       ((.session_id // "unknown") | cut(8)),
       (.agent_id | blank),
-      (.transcript_path | blank)
+      (.transcript_path | blank),
+      (.tool_use_id | blank)
     ] | @tsv' 2>/dev/null
 ) || exit 0
 
@@ -153,14 +154,24 @@ case "$ev" in
     # 누가 불렀는지가 핵심입니다. 직군 안이면 그 직군, 아니면 이 세션 자신
     [ "$agent" = "-" ] && who="$self" || who="$agent"
     if [ "$spawn" != "-" ]; then
-      wf_log "$who ⇢ $spawn${arg:+ — }${arg#-}"
+      what="⇢ $spawn${arg:+ — }${arg#-}"
     elif [ "$arg" = "-" ]; then
-      wf_log "$who $tool"
+      what="$tool"
     else
-      wf_log "$who $tool $arg"
+      what="$tool $arg"
     fi
+    wf_log "$who $what"
+    # 로그에 남는 것은 시작뿐입니다. 끝날 때까지 화면에 세워 둡니다
+    [ "$tuid" = "-" ] || wf_tool "$sid.$tuid" "$who" "$what"
+    ;;
+  # 실패한 호출은 `PostToolUse`가 아니라 `PostToolUseFailure`로 옵니다.
+  # 앞엣것만 받으면 실패한 줄이 턴이 끝날 때까지 도는 것처럼 서 있습니다
+  PostToolUse | PostToolUseFailure)
+    [ "$tuid" = "-" ] || wf_tool_clear "$sid.$tuid"
     ;;
   Stop)
+    # 거부되거나 중단된 호출은 끝 이벤트가 안 옵니다. 턴 경계에서 쓸어냅니다
+    wf_tool_reset "$sid"
     wf_log "$self 턴 끝"
     ;;
   SessionEnd)

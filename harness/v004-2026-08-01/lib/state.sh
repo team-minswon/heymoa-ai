@@ -4,10 +4,13 @@
 #   $WF_DIR/$WF_RUN.state   지금 어떤가 (덮어쓴다)
 #   $WF_DIR/$WF_RUN.log     무슨 일이 있었나 (쌓는다)
 #
-# 상태 줄은 `종류 \t 키 \t 값…` 세 칸 이상입니다. 종류는 여섯입니다.
+# 상태 줄은 `종류 \t 키 \t 값…` 세 칸 이상입니다. 종류는 일곱입니다.
 #   meta   실행 자체의 것        stage  단계 하나
 #   actor  지금 붙어 있는 것     note   단계에 붙는 짧은 메모
 #   gate   사람을 기다리는 물음  link   사람이 열어볼 주소
+#   card   워크플로가 띄우는 것
+#
+# 도는 도구 호출은 여기 안 넣습니다. `$WF_DIR/tools/<id>` 파일 하나가 호출 하나입니다.
 #
 # 의존성은 셸 내장뿐입니다. jq 를 쓰지 않습니다.
 
@@ -79,6 +82,8 @@ wf_init() {
   # 하는데, 그 조용함이 `WF_DIR` 이 깨진 것을 오래 감췄습니다. 파이프라인은 도는데
   # 화면과 판정이 아무것도 못 보는 상태였습니다. 시작할 때 한 번은 소리를 냅니다
   mkdir -p "$WF_DIR" || { echo "상태 폴더를 못 만듭니다: $WF_DIR" >&2; return 1; }
+  # 판을 새로 까는 자리입니다. 도중에 죽어 남은 호출 파일도 여기서 걷습니다
+  rm -rf "$(_wf_tools)" 2>/dev/null
   local f
   f=$(_wf_file)
   : >"$f" || { echo "상태 파일을 못 씁니다: $f" >&2; return 1; }
@@ -147,6 +152,21 @@ wf_log() {
 # 진행률로 표현 안 되는 것을 담는다. 후보 목록·근거·발견 같은 것이다.
 wf_card() { _wf_put card "$1" "$2" "${3:-}"; }
 wf_card_clear() { _wf_drop card "$1"; }
+
+# wf_tool <id> <누가> <무엇>  — 지금 도는 도구 호출.
+# 로그는 시작만 남기므로, 이게 없으면 오래 걸리는 호출과 죽은 호출이 화면에서 같습니다.
+#
+# 상태 파일이 아니라 호출 하나가 파일 하나입니다. hook 은 병렬로 돌고
+# `_wf_put` 은 통째로 읽어 통째로 쓰므로, 여기 섞으면 늦게 쓴 쪽이 앞의 갱신을 지웁니다.
+_wf_tools() { printf '%s/tools' "$WF_DIR"; }
+wf_tool() {
+  mkdir -p "$(_wf_tools)" 2>/dev/null || return 0
+  printf '%s\t%s\t%s\n' "$2" "$3" "$(_wf_now)" >"$(_wf_tools)/$1" 2>/dev/null || true
+}
+wf_tool_clear() { rm -f "$(_wf_tools)/$1" 2>/dev/null; }
+# wf_tool_reset <세션>  — 그 세션 것만 지웁니다. 한 pane 에 세션이 여럿일 수 있어서,
+# 통째로 지우면 자식 세션이 턴을 끝낼 때 부모가 도는 호출까지 화면에서 사라집니다.
+wf_tool_reset() { rm -f "$(_wf_tools)/$1."* 2>/dev/null; }
 
 # wf_link <라벨> <url>
 wf_link() { _wf_put link "$1" "$2"; }
