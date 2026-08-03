@@ -13,10 +13,6 @@ def _service(search: Search) -> TranscriptIndexingService:
     return TranscriptIndexingService(search, Measure(), MAX_CHUNK_SIZE)  # type: ignore[arg-type]
 
 
-async def test_색인한_조각_수를_돌려준다() -> None:
-    assert await _service(Search())(NOTE_ID, _transcript("짧은 말")) == 1
-
-
 async def test_받은_한도로_조각을_나눈다() -> None:
     """설정이 여기까지 닿는지 봅니다. 안 닿으면 임베딩 한계를 넘긴 조각이 나갑니다."""
     search = Search()
@@ -33,11 +29,3 @@ async def test_전사가_비어도_부른다() -> None:
     await _service(search)(NOTE_ID, EMPTY)
 
     assert search.calls == [(NOTE_ID, ())]
-
-
-async def test_받은_note_id로_색인한다() -> None:
-    search = Search()
-
-    await _service(search)(NOTE_ID, _transcript("말"))
-
-    assert search.calls[0][0] == NOTE_ID

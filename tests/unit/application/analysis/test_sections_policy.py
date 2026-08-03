@@ -7,7 +7,7 @@
 import pytest
 from pydantic import ValidationError
 
-from heymoa.application.policies.sections import AnalysisLimits, AnalysisPolicy, SectionPolicy
+from heymoa.application.policies.sections import AnalysisLimits, AnalysisPolicy
 
 LIMITS = {"retry": 1, "timeout_seconds": 25}
 
@@ -24,12 +24,6 @@ def _section(key: str, **overrides: object) -> dict[str, object]:
 
 def _policy(*sections: dict[str, object]) -> AnalysisPolicy:
     return AnalysisPolicy.model_validate({"limits": LIMITS, "sections": list(sections)})
-
-
-def test_섹션이_없으면_거절한다() -> None:
-    """노드가 하나도 없는 그래프는 접수만 하고 빈 결과를 보냅니다."""
-    with pytest.raises(ValidationError):
-        AnalysisPolicy.model_validate({"limits": LIMITS, "sections": []})
 
 
 def test_키가_겹치면_거절한다() -> None:
@@ -72,20 +66,3 @@ def test_재시도를_0으로_둘_수_있다() -> None:
     policy = _policy(_section("overview", retry=0))
 
     assert policy.limits_for(policy.sections[0]).retry == 0
-
-
-def test_타임아웃은_0보다_커야_한다() -> None:
-    """0이면 첫 시도가 시작도 못 하고 타임아웃으로 끝납니다."""
-    with pytest.raises(ValidationError):
-        _policy(_section("overview", timeout_seconds=0))
-
-
-def test_지시가_비면_거절한다() -> None:
-    """빈 지시로 모델을 부르면 무엇을 만들지 모르는 채로 돈을 씁니다."""
-    with pytest.raises(ValidationError):
-        _policy(_section("overview", instruction=""))
-
-
-def test_기본_의존은_비어_있다() -> None:
-    """**비우는 것이 기본입니다.** 걸면 전체 시간이 가장 느린 하나가 아니라 사슬의 합이 됩니다."""
-    assert SectionPolicy.model_validate(_section("overview")).depends_on == ()

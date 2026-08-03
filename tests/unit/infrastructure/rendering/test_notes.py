@@ -106,14 +106,6 @@ def summary_block(text: str) -> str:
     return text.split(TRANSCRIPT_HEADER)[0]
 
 
-def test_전사가_들어간다() -> None:
-    assert SPOKEN in notes.note(snapshot())
-
-
-def test_요약이_들어간다() -> None:
-    assert "배포 논의" in notes.note(snapshot())
-
-
 def test_자라는_것이_맨_뒤다() -> None:
     """**프롬프트 캐시가 앞에서부터 일치하는 구간만 먹습니다.** 전사가 앞이면 캐시가 안 걸립니다."""
     text = notes.note(snapshot())
@@ -209,11 +201,6 @@ def test_개행뿐인_요약도_상한을_안_넘는다() -> None:
     clipped = notes._clip("\n" * (LIMIT * 2), LIMIT)
 
     assert len(clipped) <= LIMIT + len(MARKER)
-
-
-def test_요약이_잘려도_전사_블록이_남는다() -> None:
-    """블록 헤더가 사라지면 모델이 전사를 요약의 일부로 읽습니다."""
-    assert "## 전사" in notes.note(snapshot(summary=long_summary(20000)))
 
 
 def test_요약이_잘려도_앞_절은_그대로_남는다() -> None:

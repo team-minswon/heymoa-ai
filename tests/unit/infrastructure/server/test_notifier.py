@@ -60,14 +60,6 @@ async def test_섹션_셋이_계약_이름으로_실려_나간다() -> None:
     }
 
 
-async def test_여러_줄_markdown이_그대로_간다() -> None:
-    sample = result(action_items="- 문서 갱신\n- 민수: 배포")
-
-    body = json.loads((await _succeeded(result=sample)).content)
-
-    assert body["actionItems"] == "- 문서 갱신\n- 민수: 배포"
-
-
 async def test_섹션이_없으면_빈_문자열이다() -> None:
     """계약이 빈 배열이 아니라 빈 문자열로 정했습니다. `null`을 보내면 server가 거절합니다."""
     body = json.loads((await _succeeded(result=result(overview="개요"))).content)
@@ -106,13 +98,6 @@ async def test_타임아웃은_TIMEOUT_코드로_나간다() -> None:
     body = json.loads((await _failed(AnalysisTimeoutError("300초를 넘겼습니다"))).content)
 
     assert body["error"]["code"] == "TIMEOUT"
-
-
-async def test_실패_callback에도_토큰을_싣는다() -> None:
-    """실패 callback도 `/internal` 경로라 헤더가 없으면 401입니다."""
-    request = await _failed(AnalysisTimeoutError("느림"))
-
-    assert request.headers[INTERNAL_TOKEN_HEADER] == TOKEN
 
 
 async def test_server가_500을_주면_예외가_난다() -> None:

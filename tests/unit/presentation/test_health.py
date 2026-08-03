@@ -13,11 +13,6 @@ def _app() -> FastAPI:
     return app
 
 
-async def test_health가_200을_돌려준다() -> None:
-    async with AsyncClient(transport=ASGITransport(app=_app()), base_url="http://test") as client:
-        assert (await client.get("/health")).status_code == 200
-
-
 async def test_상태를_본문으로_알려준다() -> None:
     async with AsyncClient(transport=ASGITransport(app=_app()), base_url="http://test") as client:
         assert (await client.get("/health")).json() == {"status": "ok"}

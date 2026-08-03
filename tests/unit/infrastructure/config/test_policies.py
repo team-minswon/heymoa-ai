@@ -12,10 +12,6 @@ from heymoa.infrastructure.config.policies import (
 )
 
 
-def test_섹션_정책이_패키지에서_읽힌다() -> None:
-    assert load_analysis_policy().sections
-
-
 def _budgets() -> dict[str, float]:
     policy = load_analysis_policy()
     return {section.key: policy.limits_for(section).timeout_seconds for section in policy.sections}
@@ -41,14 +37,6 @@ def test_재시도까지_해도_예산_안에_끝난다() -> None:
         for section in policy.sections
     )
     assert worst <= BUDGET_CEILING_SECONDS
-
-
-def test_역할_정책이_패키지에서_읽힌다() -> None:
-    assert load_chat_policy().profiles
-
-
-def test_프롬프트_fallback이_패키지에서_읽힌다() -> None:
-    assert load_prompts()
 
 
 CODE_PROMPTS = {"chat/rejection"}

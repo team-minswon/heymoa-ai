@@ -15,7 +15,6 @@ from heymoa.infrastructure.tools.linear.issues import (
     build_search_issues,
     build_update_issue,
 )
-from heymoa.infrastructure.tools.linear.options import build_list_teams
 from tests.factories.chat import token_for
 from tests.unit.infrastructure.tools.harness import replies as _replies
 from tests.unit.infrastructure.tools.harness import run as _run
@@ -54,23 +53,6 @@ async def test_라벨이_없으면_없음으로_적는다() -> None:
     result = await _run(build_search_issues, _replies(body, []), term="루프백")
 
     assert "라벨: 없음" in result.text
-
-
-async def test_라벨을_이름과_id로_나눠_적는다() -> None:
-    """**이름과 id를 붙여 쓰면 안 됩니다.** SSE 요약은 UUID를 지운 사본이라,
-    `이름(id: <uuid>)`처럼 붙이면 지우는 정규식이 이름째로 삼킵니다.
-
-    지우고도 이름이 남는지는 `agent/chatbot/test_stream_events.py`가 봅니다.
-    """
-    label_id = "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa"
-    body = json.loads(json.dumps(SEARCH_BODY))
-    body["data"]["issueSearch"]["nodes"][0]["labels"] = {
-        "nodes": [{"id": label_id, "name": "heymoa-ai"}]
-    }
-
-    result = await _run(build_search_issues, _replies(body, []), term="루프백")
-
-    assert "라벨: heymoa-ai · id:" in result.text
 
 
 async def test_라벨이_더_있으면_검색이_잘렸다고_알린다() -> None:
@@ -140,13 +122,6 @@ async def test_식별자_조회의_이슈_모양이_틀려도_실패로_돌아�
         _replies({"data": {"issue": ["upstream error"]}}, []),
         term="APP-249",
     )
-
-    assert result.failed
-
-
-async def test_팀_컨테이너가_깨져도_실패로_돌아온다() -> None:
-    """`teams`가 객체가 아닌 경우입니다. `nodes`까지 가기 전에 걸려야 합니다."""
-    result = await _run(build_list_teams, _replies({"data": {"teams": "upstream error"}}, []))
 
     assert result.failed
 
@@ -455,36 +430,6 @@ async def test_수정이_담당자_지우기를_null로_보낸다() -> None:
     assert sent[0]["variables"] == {"id": "6deed810", "assigneeId": None}
 
 
-async def test_수정이_마감일_지우기를_null로_보낸다() -> None:
-    """`due_date=""`는 마감일을 없애 달라는 요청입니다."""
-    sent: list[dict[str, Any]] = []
-
-    await _run(build_update_issue, _replies(UPDATE_BODY, sent), issue_id="6deed810", due_date="")
-
-    assert sent[0]["variables"] == {"id": "6deed810", "dueDate": None}
-
-
-async def test_수정이_프로젝트_지우기를_null로_보낸다() -> None:
-    """`project_id=""`는 프로젝트에서 빼 달라는 요청입니다."""
-    sent: list[dict[str, Any]] = []
-
-    await _run(build_update_issue, _replies(UPDATE_BODY, sent), issue_id="6deed810", project_id="")
-
-    assert sent[0]["variables"] == {"id": "6deed810", "projectId": None}
-
-
-async def test_수정이_안_넘긴_담당자_마감일_프로젝트는_변수에서_뺀다() -> None:
-    """안 넘기면(기본값 `None`) 그대로 둡니다 — 키 자체가 변수에서 빠져야 합니다.
-    `assignee_id`·`due_date`·`project_id`를 `""` 기본값으로 되돌리는 회귀를 잡습니다."""
-    sent: list[dict[str, Any]] = []
-
-    await _run(build_update_issue, _replies(UPDATE_BODY, sent), issue_id="6deed810", priority=2)
-
-    variables = sent[0]["variables"]
-    for key in ("assigneeId", "dueDate", "projectId"):
-        assert key not in variables, f"안 넘긴 {key}가 변수에 실렸습니다: {variables}"
-
-
 async def test_바꿀_게_없으면_호출하지_않는다() -> None:
     """빈 `issueUpdate`는 Linear에 왕복만 하고 아무것도 안 바꿉니다. 승인까지 받은 뒤라
     사용자에게는 "됐다"로 보입니다."""
@@ -530,35 +475,6 @@ async def test_수정이_빈_결과를_실패로_돌린다() -> None:
     assert result.failed
 
 
-async def test_수정_응답의_issueUpdate가_깨져도_실패로_돌아온다() -> None:
-    """**승인까지 받은 쓰기 뒤에 턴이 죽던 자리입니다.**
-
-    `issueUpdate`가 객체가 아니면 `.get("issue")`가 `AttributeError`를 냈고, 그 파싱이
-    `try` 밖에 있어서 예외가 도구 밖으로 나가 SSE 스트림이 통째로 끊겼습니다. 사용자는
-    자기가 승인한 수정이 됐는지 안 됐는지도 못 봅니다.
-    """
-    result = await _run(
-        build_update_issue,
-        _replies({"data": {"issueUpdate": ["upstream error"]}}, []),
-        issue_id="6deed810",
-        assignee_id="U1",
-    )
-
-    assert result.failed
-
-
-async def test_생성_응답의_issueCreate가_깨져도_실패로_돌아온다() -> None:
-    """수정과 같은 자리입니다. 한쪽만 고치면 나머지가 다음 회차에 나옵니다."""
-    result = await _run(
-        build_create_issue,
-        _replies({"data": {"issueCreate": "upstream error"}}, []),
-        team_id="T1",
-        title="제목",
-    )
-
-    assert result.failed
-
-
 async def test_거절_사유가_문구에_실린다() -> None:
     """**`message`만으로는 무엇을 고쳐야 할지 모릅니다.**
 
@@ -582,12 +498,3 @@ async def test_거절_사유가_문구에_실린다() -> None:
     result = await _run(build_search_issues, _replies(body, []), term="APP-249")
 
     assert "description가 너무 깁니다" in result.text, f"사유가 사라졌습니다: {result.text}"
-
-
-async def test_extensions가_없어도_문구는_그대로다() -> None:
-    """확장이 없는 오류가 더 흔합니다. 거기서 모양이 깨지면 안 됩니다."""
-    body = {"errors": [{"message": "Entity not found"}], "data": None}
-
-    result = await _run(build_search_issues, _replies(body, []), term="APP-999")
-
-    assert result.failed

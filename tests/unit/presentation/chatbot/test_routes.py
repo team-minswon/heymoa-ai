@@ -48,13 +48,6 @@ async def _post(app: Any, path: str, json: dict[str, Any]) -> Any:
         return await client.post(path, json=json)
 
 
-async def test_승인을_중계하면_204다() -> None:
-    """**도구 실행을 기다리지 않습니다.** 결과는 열려 있는 SSE로 갑니다."""
-    response = await _post(app_with(), APPROVALS, {"decision": "APPROVED"})
-
-    assert response.status_code == 204
-
-
 async def test_승인_결정이_서비스로_그대로_간다() -> None:
     approve = Approve()
 

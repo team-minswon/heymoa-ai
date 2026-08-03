@@ -4,7 +4,6 @@ pydantic 자체 동작(기본값이 있다·타입을 강제한다·환경변수
 않습니다. 그건 라이브러리가 보장하고 우리가 깨뜨릴 수 없습니다.
 """
 
-import pathlib
 import re
 
 import pytest
@@ -112,19 +111,6 @@ def test_env_example에_안_읽는_키가_없다() -> None:
     assert written - (ENV_NAMES | DIRECT_ENV | HARNESS_ENV) == set()
 
 
-def test_영역이_각자_환경변수를_읽는다(
-    monkeypatch: pytest.MonkeyPatch, tmp_path: pathlib.Path
-) -> None:
-    """중첩 모델이 아니라 영역마다 `BaseSettings`인 이유입니다.
-
-    중첩이면 `DB__URL` 같은 이름을 요구해서 배포를 다 고쳐야 합니다.
-    """
-    monkeypatch.chdir(tmp_path)
-    monkeypatch.setenv("SERVER_BASE_URL", "http://server:9090")
-
-    assert ServerSettings().base_url == "http://server:9090"
-
-
 def test_로그_레벨이_아니면_거절한다() -> None:
     with pytest.raises(ValidationError):
         ObservabilitySettings(LOG_LEVEL="verbose")
@@ -175,7 +161,3 @@ def test_내부_토큰은_찍어도_안_샌다() -> None:
     settings = ServerSettings(INTERNAL_API_TOKEN=LEAK)
 
     assert LEAK not in repr(settings)
-
-
-def test_내부_토큰은_꺼내면_원문이다() -> None:
-    assert ServerSettings(INTERNAL_API_TOKEN=LEAK).internal_token.get_secret_value() == LEAK

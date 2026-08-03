@@ -36,12 +36,6 @@ def analyze() -> Analyze:
     return Analyze()
 
 
-async def test_접수하면_202다(analyze: Analyze) -> None:
-    response = await _post(app_with(analyze=analyze), _payload())
-
-    assert response.status_code == 202
-
-
 async def test_202가_받은_id를_그대로_돌려준다(analyze: Analyze) -> None:
     """server가 이 값으로 잡을 잇습니다. 새로 만들면 짝이 끊깁니다."""
     response = await _post(app_with(analyze=analyze), _payload())

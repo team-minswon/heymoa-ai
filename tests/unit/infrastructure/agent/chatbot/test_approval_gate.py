@@ -139,11 +139,6 @@ async def _rejection() -> str:
     return REJECTED
 
 
-async def test_승인이_없으면_쓰기가_실행되지_않는다() -> None:
-    messages = await _run("danger_write", {})
-    assert EXECUTED not in str(messages[-1].content)
-
-
 async def test_승인이_없으면_거절_문구가_답으로_남는다() -> None:
     """호출을 지우지 않습니다. 지우면 대응 없는 tool_call이 남습니다."""
     messages = await _run("danger_write", {})

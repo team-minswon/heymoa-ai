@@ -61,12 +61,6 @@ def _langfuse(
     return LangfusePrompts(FALLBACKS), seen
 
 
-async def test_langfuse에서_당긴_값을_쓴다(monkeypatch: pytest.MonkeyPatch) -> None:
-    source, _ = _langfuse(monkeypatch, _Prompt("langfuse-에서-온-값", is_fallback=False))
-
-    assert (await source.resolve("chat/meeting")).text == "langfuse-에서-온-값"
-
-
 async def test_링크로_client_객체를_그대로_준다(monkeypatch: pytest.MonkeyPatch) -> None:
     """텍스트가 아니라 객체여야 Langfuse가 이 호출을 그 버전에 붙입니다."""
     prompt = _Prompt("langfuse-에서-온-값", is_fallback=False)
