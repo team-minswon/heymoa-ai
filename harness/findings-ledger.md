@@ -156,3 +156,7 @@ codex 리뷰 지적을 누적합니다. **append만 하고 규칙화하지 않�
 | 2026-07-31 | APP-317 | #84 | src/heymoa/infrastructure/agent/context/history.py | P1 | 짝짓기 오류 | 답 없는 `tool_call` 복구가 이력 전체에서 id를 모아, 같은 id가 뒤에 다시 오면 앞선 답을 이번 호출의 것으로 오인해 그냥 지나감 (수용 — 호출 바로 뒤 블록으로 자리 짝짓기) |
 | 2026-08-03 | APP-323 | #85 | harness/v004-2026-08-01/workflows/review/gates/clean.sh | P1 | 게이트 우회 | P1·P2가 남아도 종료를 성공으로 처리해 병합 게이트가 무력화됨 |
 | 2026-08-03 | APP-323 | #85 | harness/v004-2026-08-01/skills/code-review/codex-review-protocol.md | P2 | 문서와 구현 불일치 | 프로토콜이 review.md를 금지하는데 reviewer의 판정은 그 파일을 요구함 |
+| 2026-08-03 | APP-323 | #85 | harness/v004-2026-08-01/bin/wf-par | P1 | 실패 은폐 | 하위 워크플로가 실패해도 마지막 echo가 exit 0을 만들어 전체 성공으로 보고 |
+| 2026-08-03 | APP-323 | #85 | harness/v004-2026-08-01/workflows/design/gates/design.sh | P1 | 없는 단계로 분기 | design을 접으면서 사라진 30-design으로 wf_goto |
+| 2026-08-03 | APP-323 | #85 | harness/v004-2026-08-01/workflows/pick/stages/20-branch.sh | P1 | 안 하고 성공 | 브랜치를 안 파고 통과해 docs/issues/APP-N-dev 폴더가 생김 |
+| 2026-08-03 | APP-323 | #85 | harness/v004-2026-08-01/agents/reviewer/AGENT.md | P1 | 선언과 산출물 불일치 | writes: work인데 레포의 review.md와 원장을 고치라고 지시 |

@@ -29,7 +29,7 @@ case "$WF_ANSWER" in
       exit 1
     fi
     printf '%s' "$((n + 1))" > "$WF_WORK/design-rounds"
-    wf_goto 30-design
+    wf_goto 10-design
     exit 0 ;;
   *) exit 1 ;;
 esac

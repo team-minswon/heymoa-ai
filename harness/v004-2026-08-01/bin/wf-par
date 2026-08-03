@@ -104,11 +104,18 @@ _one() {
 }
 
 echo "worktree ${#jobs_list[@]}개를 ${jobs}개씩 돌립니다 · 모드 $mode"
-running=0
+# 하나라도 실패하면 전체가 실패입니다. 마지막 `echo` 가 성공을 만들면
+# 부르는 쪽이 다 됐다고 봅니다
+rc=0
+pids=()
 for pair in "${jobs_list[@]}"; do
   _one "$pair" &
-  running=$((running + 1))
-  if [ "$running" -ge "$jobs" ]; then wait -n 2>/dev/null || wait; running=$((running - 1)); fi
+  pids+=($!)
+  if [ "${#pids[@]}" -ge "$jobs" ]; then
+    wait "${pids[0]}" || rc=1
+    pids=("${pids[@]:1}")
+  fi
 done
-wait
+for p in "${pids[@]}"; do wait "$p" || rc=1; done
 echo "끝났습니다. 거두려면 wf-par --clean"
+exit "$rc"

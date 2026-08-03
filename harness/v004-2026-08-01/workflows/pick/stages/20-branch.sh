@@ -14,5 +14,15 @@ esac
   exit 1
 }
 git fetch origin -q && git checkout -q "$base" && git reset -q --hard "origin/$base" || exit 1
-wf_log "브랜치 이름을 정해야 합니다 — <type>/$n/<영문-slug>"
-wf_note "사람이 판다"
+
+# 이름을 못 정하면 여기서 멈춥니다. 그냥 통과시키면 다음 단계가 `$base` 를
+# slug 로 읽어 `docs/issues/APP-N-dev` 같은 폴더를 만듭니다
+slug="${WF_SLUG:-}"
+if [ -z "$slug" ]; then
+  wf_log "브랜치 이름이 필요합니다 — WF_SLUG 로 <영문-slug> 를 주세요"
+  wf_log "예: WF_SLUG=harness-loop-tests wf pick $WF_ISSUE"
+  exit 1
+fi
+type="${WF_TYPE:-chore}"
+git checkout -q -B "$type/$n/$slug" || exit 1
+wf_log "브랜치: $type/$n/$slug"

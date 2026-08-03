@@ -4,7 +4,6 @@ description: Use to run a codex review round on the issue branch — records the
 tools: Read, Glob, Grep, Bash, Skill
 model: opus
 effort: low
-writes: work
 color: purple
 ---
 
