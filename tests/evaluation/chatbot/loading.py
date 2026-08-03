@@ -54,8 +54,8 @@ class ChatCase:
     turns: tuple[Turn, ...]
 
 
-def _load(path: Path) -> ChatCase:
-    raw = json.loads(path.read_text(encoding="utf-8"))
+def build_case(raw: dict[str, Any]) -> ChatCase:
+    """케이스 JSON 한 벌을 읽습니다. 파일에서 읽는 쪽과 Langfuse 아이템에서 읽는 쪽이 같습니다."""
     turns = tuple(
         Turn(
             user=t["user"],
@@ -81,6 +81,10 @@ def _load(path: Path) -> ChatCase:
         search_returns=raw.get("search_returns", ""),
         turns=turns,
     )
+
+
+def _load(path: Path) -> ChatCase:
+    return build_case(json.loads(path.read_text(encoding="utf-8")))
 
 
 CHAT_CASES = tuple(_load(path) for path in sorted(CASE_DIR.glob("*.json")))

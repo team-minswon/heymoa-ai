@@ -139,9 +139,7 @@ def rule_search_hit(run: TurnRun, turn: Turn, case: ChatCase) -> bool | None:
     """검색이 빈 결과가 아니었는가. 주입된 목록 제목만으로 답했는지를 가릅니다."""
     if not case.search_returns:
         return None
-    summaries = [
-        summary for name, _status, summary in run.results if name == "transcripts.search"
-    ]
+    summaries = [summary for name, _status, summary in run.results if name == "transcripts.search"]
     if not summaries:
         return None
     return any(case.search_returns in summary for summary in summaries)

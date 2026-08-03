@@ -134,15 +134,29 @@ def test_기대한_도구를_아예_안_부르면_위반이다() -> None:
 
 def test_여러_번_불렀으면_하나만_담아도_통과한다() -> None:
     turn = _turn(tool_args={"transcripts.search": ["리팩터링"]})
-    run = _run(
-        tool_args={"transcripts.search": [{"query": "회의"}, {"query": "결제 리팩터링"}]}
-    )
+    run = _run(tool_args={"transcripts.search": [{"query": "회의"}, {"query": "결제 리팩터링"}]})
 
     assert rule_tool_args_keywords(run, turn, _case()) is True
 
 
 def test_인자_기대가_없으면_해당없음이다() -> None:
     assert rule_tool_args_keywords(_run(), _turn(), _case()) is None
+
+
+# ── 케이스 대표값 (케이스 20) ────────────────────────────────────────────
+
+
+def test_한_턴이_0이면_케이스_대표값도_0이다() -> None:
+    """평균을 쓰면 한 턴의 환각이 나머지 턴에 가려집니다."""
+    from scripts.run_chatbot_eval import case_score
+
+    assert case_score([1.0, 0.0, 1.0]) == 0.0
+
+
+def test_잰_턴이_없으면_남길_스코어가_없다() -> None:
+    from scripts.run_chatbot_eval import case_score
+
+    assert case_score([]) is None
 
 
 # ── 결정성 (케이스 18) ───────────────────────────────────────────────────
