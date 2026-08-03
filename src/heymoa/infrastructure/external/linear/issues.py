@@ -119,6 +119,9 @@ def create_variables(args: Mapping[str, Any]) -> dict[str, Any]:
     안 준 값을 빈 문자열로 보내면 Linear가 없는 대상으로 읽고 거절합니다. 수정과
     반대인 이유는 새 이슈에는 `null`이 지울 기존 값이 없어서입니다.
 
+    `label_ids`만 예외입니다. Linear가 `labelIds`에는 `null`을 안 받아서, 안 줄
+    때는 키째로 뺍니다. 라벨을 안 붙이는 평범한 생성이 전부 여기서 막혔습니다.
+
     승인 카드가 Pydantic 변환 전에 이 함수를 부르므로 검증 전 값에도 안전해야
     합니다. 타입 검사나 크기 비교를 쓰지 마세요.
     """
@@ -127,6 +130,8 @@ def create_variables(args: Mapping[str, Any]) -> dict[str, Any]:
         value = args.get(arg)
         if arg == "priority" and value in NO_PRIORITY:
             value = None
+        if arg == "label_ids" and not value:
+            continue
         variables[variable] = value or None
     return variables
 

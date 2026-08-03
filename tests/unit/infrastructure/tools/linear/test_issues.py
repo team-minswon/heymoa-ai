@@ -307,6 +307,19 @@ async def test_생성이_버전_4인_id를_싣는다() -> None:
     assert UUID(sent[0]["variables"]["id"]).version == 4
 
 
+async def test_생성이_라벨을_안_주면_키째로_뺀다() -> None:
+    """**`labelIds`만 `null`을 못 받습니다.** 다른 다섯 필드와 규약이 다릅니다.
+
+    운영에서 확인한 응답이 `labelIds should not be null`이었습니다. 라벨을 안 붙이는
+    평범한 생성이 전부 여기서 막힙니다.
+    """
+    sent: list[dict[str, Any]] = []
+
+    await _run(build_create_issue, _replies(CREATE_BODY, sent), team_id="T1", title="제목")
+
+    assert "labelIds" not in sent[0]["variables"]
+
+
 async def test_생성이_범위_밖_우선순위를_거부한다() -> None:
     """`update_issue`와 같은 규칙입니다 — `-1`은 "지정 안 함"으로 봐주지만, `9`처럼
     `0~4` 밖인 값은 HTTP 호출 전에 거부해야 합니다.
@@ -350,13 +363,16 @@ async def test_안_준_값은_빈_문자열이_아니라_null로_나간다() -> 
 
     `project_id`에서 이미 밟은 함정입니다. 새로 더한 다섯 인자가 같은 함정을 반복하지
     않는지 봅니다. `priority`는 0이 "없음"이라 0도 `null`로 보냅니다.
+
+    `labelIds`는 여기 없습니다. 그것만 `null`도 못 받아서 키째로 빠지고,
+    `test_생성이_라벨을_안_주면_키째로_뺀다`가 따로 봅니다.
     """
     sent: list[dict[str, Any]] = []
 
     await _run(build_create_issue, _replies(CREATE_BODY, sent), team_id="T1", title="제목")
 
     variables = sent[0]["variables"]
-    for key in ("projectId", "assigneeId", "priority", "labelIds", "stateId", "dueDate"):
+    for key in ("projectId", "assigneeId", "priority", "stateId", "dueDate"):
         assert variables[key] is None, f"{key}가 빈 값으로 나갑니다"
 
 
