@@ -15,6 +15,10 @@ from heymoa.infrastructure.agent import state
 
 AGENT = pathlib.Path(state.__file__).parent
 
+DECLARES = {"state.py", "events.py"}
+"""이름을 선언하는 자리입니다. `events.py`의 `"messages"`는 상태 키가 아니라 스트림
+모드 이름이고, 두 이름은 무관합니다."""
+
 DECLARED = {
     state.MESSAGES,
     state.MESSAGE_ID,
@@ -57,7 +61,7 @@ def test_노드가_상태_키를_문자열로_쓰지_않는다() -> None:
     offenders = {
         str(path.relative_to(AGENT)): sorted(found)
         for path in sorted(AGENT.rglob("*.py"))
-        if path.name != "state.py" and (found := _literals(path))
+        if path.name not in DECLARES and (found := _literals(path))
     }
     assert not offenders, (
         f"상태 키를 문자열로 쓴 자리가 있습니다: {offenders}\n"
