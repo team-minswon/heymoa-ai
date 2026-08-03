@@ -24,7 +24,7 @@ from heymoa.domain.exceptions import DomainError
 from heymoa.domain.value_objects.approval import ApprovalDecision, ApprovalRequest
 from heymoa.infrastructure.agent.orchestrator import AgentGraph
 from heymoa.infrastructure.agent.state import MESSAGE_ID, MESSAGES, TURN_CONTENT, AgentState
-from heymoa.infrastructure.agent.stream.events import GraphEvents
+from heymoa.infrastructure.agent.stream.events import MODES, GraphEvents
 from heymoa.infrastructure.observability import ERROR, OK
 from heymoa.infrastructure.runtime import AgentContext
 
@@ -101,11 +101,10 @@ class GraphSession(AgentSession):
             payload,
             config=config,
             context=self._context,
-            stream_mode=[MESSAGES, "updates"],
+            stream_mode=list(MODES),
             subgraphs=True,
         ):
-            translate = self._events.messages if mode == MESSAGES else self._events.updates
-            for event in translate(tuple(namespace), item):
+            for event in self._events.translate(str(mode), tuple(namespace), item):
                 yield event
 
     async def _conclude(self, config: RunnableConfig) -> AsyncGenerator[TurnEvent, None]:

@@ -20,6 +20,7 @@ from heymoa.application.policies.sections import AnalysisLimits, SectionPolicy
 from heymoa.infrastructure.agent.analysis.runtime import AnalysisContext
 from heymoa.infrastructure.agent.analysis.state import SECTIONS, TRANSCRIPT, AnalysisState
 from heymoa.infrastructure.agent.state import Node
+from heymoa.infrastructure.agent.text import text_of
 from heymoa.infrastructure.llm.prompts import PromptSource, call_linked
 from heymoa.infrastructure.observability import CONTEXT_FETCH, MODEL
 
@@ -66,7 +67,7 @@ def build_section_node(
         metrics.mark_output()
         metrics.count_event()
         metrics.record_usage(getattr(response, "usage_metadata", None))
-        return {SECTIONS: {section.key: _text(response)}}
+        return {SECTIONS: {section.key: text_of(getattr(response, "content", ""))}}
 
     return generate
 
@@ -99,10 +100,3 @@ def _trace(key: str, attempt: int, run_key: str) -> RunnableConfig:
         "metadata": {"section": key, "attempt": attempt, "run_key": run_key},
         "tags": [f"section:{key}"],
     }
-
-
-def _text(response: object) -> str:
-    content = getattr(response, "content", "")
-    if isinstance(content, str):
-        return content
-    return "".join(part for part in content if isinstance(part, str))

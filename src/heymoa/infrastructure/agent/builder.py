@@ -34,7 +34,6 @@ REJECTION_PROMPT = "chat/rejection"
 ROLES = NodeRoles(
     answers=frozenset({orchestrator.MODEL}),
     narrates=frozenset({providers.MODEL}),
-    runs_tools=frozenset({direct_tools.NODE, providers.TOOLS}),
 )
 """어느 노드의 출력이 사용자에게 무엇으로 보이나. `events`가 이름을 모르게 하려고
 여기서 채웁니다."""

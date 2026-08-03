@@ -4,11 +4,20 @@
 `ToolMessage.content`에는 그대로 담기고, 여기서 만드는 요약이 그 사본입니다.
 """
 
+from typing import cast
+
 from langchain_core.messages import AIMessage, ToolMessage
 
-from heymoa.application.dto.turn_events import TextDelta, ToolFinished, ToolStarted, ToolStatus
-from heymoa.infrastructure.agent.state import MESSAGES
-from heymoa.infrastructure.agent.stream.events import SUMMARY_CHARS, GraphEvents
+from heymoa.application.dto.turn_events import (
+    TextDelta,
+    ToolFinished,
+    ToolStarted,
+    ToolStatus,
+    TurnEvent,
+)
+from heymoa.infrastructure.agent.branches import refusal
+from heymoa.infrastructure.agent.state import MESSAGES, AgentState
+from heymoa.infrastructure.agent.stream.events import SUMMARY_CHARS, TOOL_FAILED, GraphEvents
 from heymoa.infrastructure.agent.stream.roles import NodeRoles
 from heymoa.infrastructure.tools import default_catalog
 from heymoa.infrastructure.tools.result import success
@@ -17,11 +26,7 @@ ANSWERS = "orchestrator"
 NARRATES = "provider"
 RUNS_TOOLS = "tools"
 
-ROLES = NodeRoles(
-    answers=frozenset({ANSWERS}),
-    narrates=frozenset({NARRATES}),
-    runs_tools=frozenset({RUNS_TOOLS}),
-)
+ROLES = NodeRoles(answers=frozenset({ANSWERS}), narrates=frozenset({NARRATES}))
 
 UUID = "d64901ac-1111-4a2b-8c3d-000000000001"
 ROOT: tuple[str, ...] = ()
@@ -31,14 +36,24 @@ def _events(skips: tuple[str, ...] = ()) -> GraphEvents:
     return GraphEvents(default_catalog(), ROLES, lambda name: name in skips)
 
 
+def _call(
+    events: GraphEvents, name: str = "linear_list_teams", call_id: str = "c1"
+) -> list[TurnEvent]:
+    """모델이 도구를 부른 것으로 칩니다. 끝을 내려면 시작이 먼저 나가야 합니다."""
+    message = AIMessage(content="", tool_calls=[{"name": name, "id": call_id, "args": {}}])
+    return list(events.updates(ROOT, {ANSWERS: {MESSAGES: [message]}}))
+
+
 def _tool_message(
     content: str, name: str = "linear_list_teams", artifact: object = None
 ) -> ToolMessage:
     return ToolMessage(content=content, tool_call_id="c1", name=name, artifact=artifact)
 
 
-def _finished(message: ToolMessage) -> ToolFinished:
-    found = list(_events().updates(ROOT, {RUNS_TOOLS: {MESSAGES: [message]}}))
+def _finished(message: ToolMessage, node: str = RUNS_TOOLS) -> ToolFinished:
+    events = _events()
+    _call(events)
+    found = list(events.updates(ROOT, {node: {MESSAGES: [message]}}))
     assert len(found) == 1 and isinstance(found[0], ToolFinished)
     return found[0]
 
@@ -98,13 +113,77 @@ def test_도구가_실패하면_상태가_error다() -> None:
 def test_같은_도구_결과를_두_번_안_흘린다() -> None:
     """**부모가 받는 업데이트에 서브그래프 상태 전체가 실립니다.** 안 막으면 카드가 두 번 뜹니다."""
     events = _events()
-    message = _tool_message("결과")
-    update = {RUNS_TOOLS: {MESSAGES: [message]}}
+    _call(events)
+    update = {RUNS_TOOLS: {MESSAGES: [_tool_message("결과")]}}
 
     first = list(events.updates(ROOT, update))
     second = list(events.updates(ROOT, update))
 
     assert len(first) == 1 and second == []
+
+
+def test_거절_노드의_결과도_카드를_닫는다() -> None:
+    """모델이 없는 이름을 지어내면 `refusal`이 답합니다. 안 닫으면 카드가 영영 남습니다."""
+    event = _finished(_tool_message("그 도구는 지금 부를 수 없습니다"), node="refusal")
+
+    assert event.tool_call_id == "c1"
+
+
+def test_핸드오프_잔여_호출도_카드를_닫는다() -> None:
+    """`collect`가 같은 메시지의 나머지 호출에 답합니다. 그 답도 카드를 닫아야 합니다."""
+    event = _finished(_tool_message("하나씩 불러 주세요"), node="collect")
+
+    assert event.tool_call_id == "c1"
+
+
+def test_시작을_안_낸_호출은_끝도_안_낸다() -> None:
+    """**지난 턴 이력이 부모 업데이트에 다시 실려 옵니다.** 시작을 낸 것만 끝을 냅니다."""
+    found = list(_events().updates(ROOT, {RUNS_TOOLS: {MESSAGES: [_tool_message("결과")]}}))
+
+    assert found == []
+
+
+def test_핸드오프_도구의_결과는_안_흘린다() -> None:
+    """핸드오프는 시작을 안 냈으니 `collect`가 되돌리는 답도 카드가 아닙니다."""
+    events = _events(skips=("handoff",))
+    _call(events, name="handoff")
+
+    found = list(events.updates(ROOT, {"collect": {MESSAGES: [_tool_message("요약", "handoff")]}}))
+
+    assert found == []
+
+
+def test_거절_카드에_도구_명단을_안_싣는다() -> None:
+    """`REFUSED`는 모델에게 주는 지시문입니다. 우리 도구 이름이 화면에 나가면 안 됩니다."""
+    refused = ToolMessage(
+        content="부를 수 있는 도구: linear_list_teams, handoff__notion",
+        tool_call_id="c1",
+        name="지어낸도구",
+        status="error",
+    )
+
+    event = _finished(refused)
+
+    assert "linear_list_teams" not in str(event.summary)
+
+
+def test_진짜_거절_노드의_답은_고정_문구가_된다() -> None:
+    """**손으로 만든 `ToolMessage`로만 보면 갈래가 바뀌어도 안 빨개집니다.**
+
+    거절 갈래가 `artifact`를 달거나 `status`를 안 실으면 고정 문구 자리가 지나가고
+    모델용 지시문이 그대로 카드로 나갑니다. 그것을 여기서 잡습니다.
+    """
+    events = _events()
+    call = {"name": "지어낸도구", "id": "c1", "args": {}}
+    asked = AIMessage(content="", tool_calls=[call])
+    list(events.updates(ROOT, {ANSWERS: {MESSAGES: [asked]}}))
+    refused = refusal.branch(["linear_list_teams", "handoff__notion"]).graph(
+        cast(AgentState, {MESSAGES: [asked]})
+    )
+
+    found = list(events.updates(ROOT, {refusal.NODE: refused}))
+
+    assert cast(ToolFinished, found[0]).summary == TOOL_FAILED
 
 
 def test_도구를_부르면_시작을_알린다() -> None:
@@ -165,11 +244,22 @@ def test_계획_문장은_호출이_확정될_때_흘린다() -> None:
     assert found[0] == TextDelta("찾아볼게요")
 
 
-def test_모르는_노드의_출력은_무시한다() -> None:
-    """**목록이 비면 지난 턴의 도구 사건이 이번 턴에 다시 나갑니다.**"""
-    found = list(_events().updates(ROOT, {"모르는노드": {MESSAGES: [_tool_message("결과")]}}))
+def test_완성된_메시지는_다시_안_흘린다() -> None:
+    """노드가 반환한 메시지도 이 스트림으로 옵니다. 같이 흘리면 답이 두 벌 나갑니다."""
+    found = list(_events().messages(ROOT, (AIMessage(content="답"), {"langgraph_node": ANSWERS})))
 
     assert found == []
+
+
+def test_블록_목록에서도_텍스트를_흘린다() -> None:
+    """`content`가 블록으로 오면 텍스트 블록만 흘립니다."""
+    from langchain_core.messages import AIMessageChunk
+
+    chunk = AIMessageChunk(content=[{"type": "text", "text": "답"}])
+
+    found = list(_events().messages(ROOT, (chunk, {"langgraph_node": ANSWERS})))
+
+    assert found == [TextDelta("답")]
 
 
 def test_빈_결과는_실패가_아니다() -> None:
