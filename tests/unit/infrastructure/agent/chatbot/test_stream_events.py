@@ -4,6 +4,8 @@
 `ToolMessage.content`에는 그대로 담기고, 여기서 만드는 요약이 그 사본입니다.
 """
 
+from typing import cast
+
 from langchain_core.messages import AIMessage, ToolMessage
 
 from heymoa.application.dto.turn_events import (
@@ -13,8 +15,9 @@ from heymoa.application.dto.turn_events import (
     ToolStatus,
     TurnEvent,
 )
-from heymoa.infrastructure.agent.state import MESSAGES
-from heymoa.infrastructure.agent.stream.events import SUMMARY_CHARS, GraphEvents
+from heymoa.infrastructure.agent.branches import refusal
+from heymoa.infrastructure.agent.state import MESSAGES, AgentState
+from heymoa.infrastructure.agent.stream.events import SUMMARY_CHARS, TOOL_FAILED, GraphEvents
 from heymoa.infrastructure.agent.stream.roles import NodeRoles
 from heymoa.infrastructure.tools import default_catalog
 from heymoa.infrastructure.tools.result import success
@@ -162,6 +165,25 @@ def test_거절_카드에_도구_명단을_안_싣는다() -> None:
     event = _finished(refused)
 
     assert "linear_list_teams" not in str(event.summary)
+
+
+def test_진짜_거절_노드의_답은_고정_문구가_된다() -> None:
+    """**손으로 만든 `ToolMessage`로만 보면 갈래가 바뀌어도 안 빨개집니다.**
+
+    거절 갈래가 `artifact`를 달거나 `status`를 안 실으면 고정 문구 자리가 지나가고
+    모델용 지시문이 그대로 카드로 나갑니다. 그것을 여기서 잡습니다.
+    """
+    events = _events()
+    call = {"name": "지어낸도구", "id": "c1", "args": {}}
+    asked = AIMessage(content="", tool_calls=[call])
+    list(events.updates(ROOT, {ANSWERS: {MESSAGES: [asked]}}))
+    refused = refusal.branch(["linear_list_teams", "handoff__notion"]).graph(
+        cast(AgentState, {MESSAGES: [asked]})
+    )
+
+    found = list(events.updates(ROOT, {refusal.NODE: refused}))
+
+    assert cast(ToolFinished, found[0]).summary == TOOL_FAILED
 
 
 def test_도구를_부르면_시작을_알린다() -> None:

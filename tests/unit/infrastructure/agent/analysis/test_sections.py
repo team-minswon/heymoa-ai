@@ -14,6 +14,7 @@ from typing import Any
 import httpx
 import openai
 import pytest
+from litellm import exceptions as litellm_errors
 
 from heymoa.application.policies.sections import AnalysisLimits, AnalysisPolicy, SectionPolicy
 from heymoa.infrastructure.agent.analysis import build_analysis_graph, retry_policy
@@ -253,6 +254,50 @@ def test_감싼_연결_실패도_알아본다() -> None:
 def test_400은_다시_부르지_않는다() -> None:
     """요청이 잘못된 것이라 두 번 불러도 같습니다. 과금만 늡니다."""
     assert not worth_retrying(_openai_error(openai.BadRequestError, 400))
+
+
+def _litellm_error(kind: type[Any], status: int) -> Exception:
+    """게이트웨이 응답이 `ChatLiteLLM`을 거쳐 도착하는 모양입니다."""
+    request = httpx.Request("POST", "http://gateway/v1/chat")
+    error: Exception = kind(
+        "게이트웨이", "openai", "gpt-5", response=httpx.Response(status, request=request)
+    )
+    return error
+
+
+def test_게이트웨이_429가_litellm_타입으로_와도_다시_부른다() -> None:
+    """**우리가 부르는 것은 `ChatLiteLLM`입니다.** 429가 litellm 타입으로 도착하는데
+    그것이 openai 타입의 하위가 아니면 목록이 통째로 헛돕니다."""
+    assert worth_retrying(_litellm_error(litellm_errors.RateLimitError, 429))
+
+
+@pytest.mark.xfail(
+    reason="litellm.ServiceUnavailableError가 openai.InternalServerError의 하위가 아닙니다",
+    strict=True,
+)
+def test_게이트웨이_503도_다시_부른다() -> None:
+    """503은 다시 해볼 값이 있는 실패인데 지금 목록이 못 알아봅니다.
+
+    litellm은 503을 `ServiceUnavailableError`로 올리고, 그것은
+    `openai.APIStatusError` 바로 아래라 `openai.InternalServerError`에 안 걸립니다.
+    """
+    assert worth_retrying(_litellm_error(litellm_errors.ServiceUnavailableError, 503))
+
+
+@pytest.mark.xfail(reason="원인을 지운 __context__까지 사슬로 셉니다", strict=True)
+def test_원인을_지운_400은_다시_부르지_않는다() -> None:
+    """**`from None`은 "이 원인은 내 것이 아니다"라는 선언입니다.**
+
+    429를 처리하다가 400을 올리는 자리(fallback·router)가 있고, 사슬이 그것을
+    같이 세면 같은 잘못된 요청에 과금이 세 번 납니다.
+    """
+    try:
+        try:
+            raise _openai_error(openai.RateLimitError, 429)
+        except openai.RateLimitError:
+            raise _openai_error(openai.BadRequestError, 400) from None
+    except openai.BadRequestError as exc:
+        assert not worth_retrying(exc)
 
 
 def test_감싼_타임아웃도_알아본다() -> None:
