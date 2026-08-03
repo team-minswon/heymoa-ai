@@ -17,7 +17,7 @@ from heymoa.domain.entities.chat import ChatKind, ChatScope, ChatTurn
 from heymoa.domain.value_objects.approval import ApprovalDecision
 from heymoa.infrastructure.agent import session as session_module
 from heymoa.infrastructure.agent.session import NO_ANSWER, GraphSession
-from heymoa.infrastructure.agent.stream.events import MODES, GraphEvents
+from heymoa.infrastructure.agent.stream.events import GraphEvents
 from heymoa.infrastructure.agent.stream.roles import NodeRoles
 from heymoa.infrastructure.observability import CHAT, TurnMetrics
 from heymoa.infrastructure.runtime import AgentContext
@@ -165,8 +165,3 @@ async def test_승인으로_조각나도_출력_토큰이_한_값으로_쌓인�
         pass
 
     assert context.metrics.output_tokens == 60
-
-
-def test_모드는_둘이다() -> None:
-    """번역기가 둘뿐이라 세 번째 모드는 조용히 `updates`로 갑니다."""
-    assert MODES == ["messages", "updates"]

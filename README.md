@@ -97,7 +97,8 @@ uv run pytest -m eval          # LLM 품질 평가. 과금된다
 uv run pytest -m "not eval and not integration and not e2e"
 ```
 
-- `unit` — 아무것도 안 띄운다. 소스 모듈 하나에 테스트 파일 하나다
+- `unit` — 아무것도 안 띄운다. `src/`의 모듈 하나에 테스트 파일 하나다.
+  `scripts/`는 사람이 직접 돌리는 자리라 여기 안 걸린다
 - `integration`·`e2e` — Postgres가 필요하다. `TEST_DATABASE_URL`이 있으면 그 DB를 쓰고,
   없으면 testcontainers가 컨테이너를 띄운다(Docker 데몬이 떠 있어야 한다).
   이미 `docker compose up -d postgres`로 띄워뒀다면 그걸 재사용하는 게 훨씬 빠르다:

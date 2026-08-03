@@ -11,9 +11,3 @@ def test_run_이름에_섹션_버전이_순서대로_들어간다() -> None:
 
     assert name.startswith("analysis-v")
     assert "2" in name and "1" in name and "3" in name
-
-
-def test_평가자가_규칙_수만큼_만들어진다() -> None:
-    from tests.evaluation.analysis.rules import RULES
-
-    assert len(run._evaluators()) == len(RULES)

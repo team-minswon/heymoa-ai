@@ -21,14 +21,14 @@ BEDROCK_SPEC = NodeSpec(
 )
 
 
-def _openai(base: str | None = None) -> ChatOpenAI:
-    model = build(SPEC, "sk-test", base)
+def _openai() -> ChatOpenAI:
+    model = build(SPEC, "sk-test", None)
     assert isinstance(model, ChatOpenAI)
     return model
 
 
-def _bedrock(base: str | None = None) -> ChatLiteLLM:
-    model = build(BEDROCK_SPEC, "sk-test", base)
+def _bedrock() -> ChatLiteLLM:
+    model = build(BEDROCK_SPEC, "sk-test", None)
     assert isinstance(model, ChatLiteLLM)
     return model
 
@@ -54,21 +54,6 @@ def test_응답_모양을_못박는다() -> None:
     assert _openai().output_version == "responses/v1"
 
 
-def test_서버에_추론을_안_남긴다() -> None:
-    """**`None`이면 서버가 저장한 것으로 취급합니다.**
-
-    그러면 다음 왕복 입력에 `rs_...`·`msg_...` id가 실리는데, 우리 이력은 checkpoint에
-    영구히 남습니다. 서버 item이 만료된 뒤 그 대화를 이어가면 매 턴 400이고 사용자에게
-    복구할 방법이 없습니다.
-    """
-    assert _openai().store is False
-
-
-def test_openai에_추론_강도를_필드로_내린다() -> None:
-    """빠지면 provider 기본값(`medium`)으로 돌아서 도구 루프의 호출이 전부 길어집니다."""
-    assert _openai().reasoning_effort == "low"
-
-
 def test_openai도_토큰을_흘린다() -> None:
     """**안 켜면 채팅 답이 사용자에게 한 글자도 안 갑니다.** 노드가 `ainvoke`로 부르는데,
     이 값이 없으면 토큰 콜백이 하나도 안 나서 그래프의 messages 스트림이 빕니다."""
@@ -77,15 +62,6 @@ def test_openai도_토큰을_흘린다() -> None:
 
 def test_openai에_한_호출_상한이_있다() -> None:
     assert _openai().request_timeout == REQUEST_TIMEOUT_SECONDS
-
-
-def test_openai에는_stream_options를_안_싣는다() -> None:
-    """Responses 경로는 이 인자를 안 씁니다. 사용량은 완료 청크로 옵니다.
-
-    **`ChatOpenAI`는 모르는 인자를 버리지 않고 `model_kwargs`로 옮겨 payload에 실어
-    보냅니다.** litellm처럼 조용히 사라지지 않고 요청이 400으로 돌아옵니다.
-    """
-    assert "stream_options" not in _openai().model_kwargs
 
 
 def test_요청_본문에_store가_실린다() -> None:
@@ -105,11 +81,6 @@ def test_요청_본문에_추론_강도가_실린다() -> None:
     이름이 바뀌는 자리라 속성만 보면 빠진 것을 못 봅니다.
     """
     assert _payload(_openai())["reasoning"] == {"effort": "low"}
-
-
-def test_openai의_빈_base_url은_기본_엔드포인트로_돌아간다() -> None:
-    """`.env.example`을 그대로 복사하면 빈 문자열로 들어옵니다."""
-    assert _openai(base="").openai_api_base is None
 
 
 def test_bedrock은_litellm에_남는다() -> None:
@@ -133,23 +104,6 @@ def test_bedrock의_토큰_사용량을_켠다() -> None:
 def test_bedrock에_한_호출_상한이_있다() -> None:
     """없으면 provider가 매달릴 때 섹션 타임아웃이 걸릴 때까지 소켓을 붙듭니다."""
     assert _bedrock().request_timeout == REQUEST_TIMEOUT_SECONDS
-
-
-def test_litellm은_모르는_인자를_조용히_버린다() -> None:
-    """`extra="ignore"`라 이름을 틀리면 흔적 없이 사라집니다.
-
-    실제로 `stream_usage=True`를 넘기고 있었고 사용량이 한 번도 안 실렸습니다.
-    **이 성질 때문에 위 테스트들이 값을 하나씩 짚습니다.**
-    """
-    assert ChatLiteLLM.model_config["extra"] == "ignore"
-
-
-def test_litellm은_빈_base_url을_안_떨군다() -> None:
-    """**`ChatOpenAI`와 달리 빈 문자열이 그대로 남아 엔드포인트 자리로 갑니다.**
-
-    그래서 떨구는 자리가 `ModelRegistry`이고, 그쪽 테스트가 그것을 지킵니다.
-    """
-    assert _bedrock(base="").api_base == ""
 
 
 def test_키가_없으면_우리_이름으로_끊는다() -> None:

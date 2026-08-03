@@ -74,7 +74,10 @@ GitHub CI는 2026-08-03에 지웠다. Actions 과금이 이유다. 되돌리려�
 
 | 파일 | 무엇을 막나 |
 |---|---|
-| `tests/unit/rules/test_code_size.py` | 함수 30줄 · 파일 250줄 · 설명이 코드보다 많음 · 모듈 docstring 10줄 |
+| `tests/unit/rules/test_code_size.py` | 함수 30줄 · 파일 250줄 · 설명이 코드보다 많음 · 모듈 docstring 10줄 · 선을 안 넘게 된 면제가 남아 있음 |
+| `tests/unit/rules/test_shell_size.py` | 하네스 셸 파일 250줄 · 설명이 코드보다 많음 · 낡은 면제 |
+| `tests/unit/rules/test_agents.py` | 직군 파일 셋 누락 · frontmatter 누락 · `AGENT.md` 120줄 · 부르는 자리 없음 · 낡은 면제 |
+| `tests/unit/rules/test_workflows.py` | 없는 단계로 분기 · 없거나 실행 불가인 게이트 판정자 · 아무도 안 주는 `WF_*` 요구 |
 | `tests/unit/rules/test_docs_index.py` | 색인에 없는 문서 · 없는 파일을 가리키는 색인 · ADR 표와 frontmatter 불일치 |
 | `tests/unit/rules/test_architecture_doc.py` | 문서의 폴더·엔드포인트 표가 실제와 다름 |
 | `tests/unit/rules/test_markers.py` | 계층 마커 누락 · **과금되는 계층이 기본 실행에 섞임** |
@@ -145,7 +148,7 @@ Actions가 과금으로 안 뜰 때는 사람이 `./deploy/send.sh`를 돌린다
 | **리뷰를 언제 부를지가 사람 판단이다** | 게이트에서 뗀 뒤로 "변경이 크면"이 기준이라 셀 수 없다. 회차 상한 3회도 산문이다 |
 | **테스트가 진짜인지 아무도 안 본다** | `assert True`도 검사 넷을 통과한다 |
 | **주석 문체·계층 어휘** | 셀 수 없어서 기계가 못 잡는다. 원장 최대 클래스가 문서 정합 37건이다 |
-| **`ALLOWED_FUNCTIONS`·`ALLOWED_FILES`** | `test_code_size.py`의 예외 목록. 늘어나는 것을 아무도 안 본다 |
+| **`ALLOWED_FUNCTIONS`·`ALLOWED_FILES`** | `test_code_size.py`의 예외 목록. 낡은 항목은 이제 검사가 잡지만, 새로 늘어나는 것은 아무도 안 본다 |
 
 ## 이 문서를 고치는 때
 

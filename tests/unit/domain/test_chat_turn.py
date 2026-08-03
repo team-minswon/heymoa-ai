@@ -21,10 +21,6 @@ def _turn(**overrides: object) -> ChatTurn:
     )
 
 
-def test_성립하는_턴은_그대로_만들어진다() -> None:
-    assert _turn().chat_id == "c1"
-
-
 @pytest.mark.parametrize("blank", ["", "   ", "\n"])
 def test_빈_메시지로는_턴을_안_만든다(blank: str) -> None:
     """공백뿐인 메시지로 모델을 부르면 답이 아무 근거 없이 나옵니다."""

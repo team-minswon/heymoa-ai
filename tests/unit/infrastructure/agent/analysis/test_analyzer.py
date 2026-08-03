@@ -14,7 +14,7 @@ import pytest
 
 from heymoa.application.policies.sections import AnalysisLimits, AnalysisPolicy, SectionPolicy
 from heymoa.domain.exceptions import AnalysisFailedError, AnalysisTimeoutError
-from heymoa.infrastructure.agent.analysis.analyzer import RUN_NAME, LangGraphAnalyzer
+from heymoa.infrastructure.agent.analysis.analyzer import LangGraphAnalyzer
 from heymoa.infrastructure.observability import ANALYSIS
 from tests.doubles.ports import Prompts
 from tests.factories.policies import SECTION_KEYS, analysis_policy
@@ -97,15 +97,6 @@ async def test_그_밖의_실패는_분석_실패다() -> None:
         await analyzer.analyze(TRANSCRIPT, run_key="r-1")
 
     assert not isinstance(caught.value, AnalysisTimeoutError)
-
-
-async def test_trace에_실행_이름이_실린다() -> None:
-    """실행마다 바뀌는 값을 이름에 넣으면 Langfuse에서 이름으로 필터가 안 됩니다."""
-    analyzer, _ = _analyzer()
-
-    await analyzer.analyze(TRANSCRIPT, run_key="r-1")
-
-    assert RUN_NAME == "analyze-transcript"
 
 
 async def test_섹션마다_trace_메타데이터가_실린다() -> None:

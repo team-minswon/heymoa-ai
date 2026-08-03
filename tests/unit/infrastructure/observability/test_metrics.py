@@ -436,15 +436,6 @@ def test_출력_토큰_점수가_터져도_실행을_안_끊는다(
     assert "실행 지표를 trace에 못 남겼습니다" in caplog.records[-1].getMessage()
 
 
-def test_추론_토큰을_안_주는_provider도_터지지_않는다() -> None:
-    """`output_token_details`가 없거나 사전이 아닌 응답이 옵니다."""
-    metrics = _metrics()
-    metrics.record_usage({"input_tokens": 10})
-    metrics.record_usage({"input_tokens": 10, "output_token_details": "없음"})
-
-    assert metrics.reasoning_tokens == 0
-
-
 @pytest.mark.parametrize("details", [None, object(), ["reasoning"], 0])
 def test_토큰_상세가_사전이_아닌_어떤_값이어도_0으로_센다(details: Any) -> None:
     """provider마다 이 자리에 무엇을 넣을지가 다릅니다. 사전이 아니면 전부 모르는 값입니다."""

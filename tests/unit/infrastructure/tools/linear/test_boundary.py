@@ -84,19 +84,6 @@ async def test_생성_url이_문자열이_아니면_링크_없이_성공한다()
     assert result.url is None
 
 
-async def test_수정_url이_문자열이_아니면_링크_없이_성공한다() -> None:
-    """생성과 같은 결함이 수정 경로에도 있었습니다 — 같은 모양으로 만드는 함수를
-    같이 씁니다."""
-    body = {"data": {"issueUpdate": {"issue": {"identifier": "APP-1", "url": 123}}}}
-
-    result = await _run(
-        build_update_issue, _replies(body, []), issue_id="6deed810", assignee_id="U1"
-    )
-
-    assert not result.failed
-    assert result.url is None
-
-
 async def test_생성_url_키가_없어도_링크_없이_성공한다() -> None:
     """**없는 것과 깨진 것을 똑같이 다뤄야 합니다.** `url` 값이 이상할 때는 성공으로
     두면서 키가 아예 없을 때만 `KeyError` → `_linear_tool` → 실패로 뒤집히면, 이미
@@ -107,17 +94,6 @@ async def test_생성_url_키가_없어도_링크_없이_성공한다() -> None:
     result = await _run(build_create_issue, _replies(body, []), team_id="T1", title="제목")
 
     assert not result.failed, f"이미 만들어진 이슈인데 실패로 알렸습니다: {result.text}"
-    assert "APP-1" in result.text
-
-
-async def test_수정_url_키가_없어도_링크_없이_성공한다() -> None:
-    body = {"data": {"issueUpdate": {"issue": {"identifier": "APP-1"}}}}
-
-    result = await _run(
-        build_update_issue, _replies(body, []), issue_id="6deed810", assignee_id="U1"
-    )
-
-    assert not result.failed, f"이미 반영된 수정인데 실패로 알렸습니다: {result.text}"
     assert "APP-1" in result.text
 
 

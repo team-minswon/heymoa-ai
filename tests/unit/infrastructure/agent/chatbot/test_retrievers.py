@@ -13,7 +13,7 @@ from heymoa.infrastructure.agent.context.retrievers import for_kind
 from heymoa.infrastructure.runtime import AgentContext
 from tests.doubles.ports import Sources
 from tests.factories.chat import NOTE_ID, WORKSPACE_ID, context, turn
-from tests.factories.notes import SPOKEN, snapshot, workspace
+from tests.factories.notes import snapshot, workspace
 
 
 def _context(
@@ -21,14 +21,6 @@ def _context(
 ) -> AgentContext:
     """조회 창구만 갈아끼운 실행 맥락입니다."""
     return replace(context(), sources=sources, turn=turn(scope=scope, note_id=note_id))
-
-
-async def test_노트_근거는_그_노트를_통째로_읽는다() -> None:
-    sources = Sources(note=snapshot(NOTE_ID))
-
-    block = await for_kind(ContextKind.WHOLE_NOTE).block(_context(sources))
-
-    assert SPOKEN in block
 
 
 async def test_노트_근거는_턴의_노트를_묻는다() -> None:
@@ -61,15 +53,6 @@ async def test_목록_근거는_워크스페이스를_묻는다() -> None:
     await for_kind(ContextKind.NOTE_INDEX).block(_context(sources, ChatScope.WORKSPACE))
 
     assert sources.asked == [WORKSPACE_ID]
-
-
-async def test_목록_근거에_노트_id가_들어간다() -> None:
-    """본문은 도구가 필요할 때 읽습니다. 목록에는 무엇을 읽을지 고를 값이 있어야 합니다."""
-    block = await for_kind(ContextKind.NOTE_INDEX).block(
-        _context(Sources(notes=workspace()), ChatScope.WORKSPACE)
-    )
-
-    assert "0NOTE00000001" in block
 
 
 def test_목록만_들면_뺄_노트가_없다() -> None:

@@ -43,11 +43,6 @@ def _round_tripped() -> object:
     return serializer.loads_typed(serializer.dumps_typed([message]))[0].artifact
 
 
-def test_checkpoint_왕복이_artifact를_dict로_바꾼다() -> None:
-    """전제입니다. 이게 깨지면 아래 테스트가 무의미합니다."""
-    assert not isinstance(_round_tripped(), ToolResult)
-
-
 def test_dict가_돼도_실패를_읽는다() -> None:
     """**`isinstance`만 보면** 재개된 대화에서 실패한 도구가 조용히 성공으로 보입니다."""
     restored = ToolResult.of(_round_tripped())

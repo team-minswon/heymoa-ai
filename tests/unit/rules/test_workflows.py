@@ -61,56 +61,110 @@ def _stage_names(pipe: Path) -> set[str]:
 
 
 PIPES = _pipelines()
-IDS = [p.name for p in PIPES]
 
 
-@pytest.mark.unit
-@pytest.mark.parametrize("pipe", PIPES, ids=IDS)
-def test_분기가_있는_단계를_가리킨다(pipe: Path) -> None:
-    stages = _stage_names(pipe)
+def _dangling_targets(pipes: list[Path]) -> list[str]:
+    """없는 단계로 분기하는 자리를 모읍니다."""
     missing: list[str] = []
-    for f in sorted(pipe.rglob("*")):
-        if not f.is_file() or f.suffix not in {".sh", ""}:
-            continue
-        for target in TARGET.findall(f.read_text(encoding="utf-8")):
-            if target not in stages and target not in RESERVED:
-                missing.append(f"{f.relative_to(pipe)} → {target}")
-    assert not missing, (
-        f"{pipe.name}이 없는 단계로 분기합니다: {', '.join(missing)}. "
-        f"있는 단계는 {', '.join(sorted(stages))}입니다."
-    )
-
-
-@pytest.mark.unit
-@pytest.mark.parametrize("pipe", PIPES, ids=IDS)
-def test_게이트가_실재한다(pipe: Path) -> None:
-    """`# wf:gate gates/x.sh` 가 가리키는 판정자가 있고 실행 가능한가."""
-    missing: list[str] = []
-    for f in sorted((pipe / "stages").iterdir()):
-        if not f.is_file():
-            continue
-        for gate in re.findall(r"#\s*wf:gate\s+(\S+)", f.read_text(encoding="utf-8")):
-            if gate == "human":
+    for pipe in pipes:
+        stages = _stage_names(pipe)
+        for f in sorted(pipe.rglob("*")):
+            if not f.is_file() or f.suffix not in {".sh", ""}:
                 continue
-            judge = pipe / gate
-            if not judge.is_file() or not judge.stat().st_mode & 0o100:
-                missing.append(f"{f.name} → {gate}")
-    assert not missing, f"{pipe.name}의 판정자가 없거나 실행 불가입니다: {', '.join(missing)}"
+            for target in TARGET.findall(f.read_text(encoding="utf-8")):
+                if target not in stages and target not in RESERVED:
+                    missing.append(f"{pipe.name}/{f.relative_to(pipe)} → {target}")
+    return missing
+
+
+def _missing_gates(pipes: list[Path]) -> list[str]:
+    """`# wf:gate` 가 가리키는데 없거나 실행 불가인 판정자를 모읍니다."""
+    missing: list[str] = []
+    for pipe in pipes:
+        for f in sorted((pipe / "stages").iterdir()):
+            if not f.is_file():
+                continue
+            for gate in re.findall(r"#\s*wf:gate\s+(\S+)", f.read_text(encoding="utf-8")):
+                if gate == "human":
+                    continue
+                judge = pipe / gate
+                if not judge.is_file() or not judge.stat().st_mode & 0o100:
+                    missing.append(f"{pipe.name}/{f.name} → {gate}")
+    return missing
+
+
+def _unknown_vars(pipes: list[Path]) -> list[str]:
+    """러너도 사람도 안 주는 `WF_*` 를 모읍니다."""
+    unknown: set[str] = set()
+    for pipe in pipes:
+        for f in sorted((pipe / "stages").iterdir()):
+            if not f.is_file():
+                continue
+            for name in re.findall(r"\$\{?(WF_[A-Z_]+)", f.read_text(encoding="utf-8")):
+                if name not in PROVIDED:
+                    unknown.add(f"{pipe.name}/{f.name}:{name}")
+    return sorted(unknown)
 
 
 @pytest.mark.unit
-@pytest.mark.parametrize("pipe", PIPES, ids=IDS)
-def test_모르는_환경변수를_요구하지_않는다(pipe: Path) -> None:
+def test_분기가_있는_단계를_가리킨다() -> None:
+    missing = _dangling_targets(PIPES)
+
+    assert not missing, f"{len(missing)}개 분기가 없는 단계를 가리킵니다: {', '.join(missing)}"
+
+
+@pytest.mark.unit
+def test_게이트가_실재한다() -> None:
+    """`# wf:gate gates/x.sh` 가 가리키는 판정자가 있고 실행 가능한가."""
+    missing = _missing_gates(PIPES)
+
+    assert not missing, f"{len(missing)}개 판정자가 없거나 실행 불가입니다: {', '.join(missing)}"
+
+
+@pytest.mark.unit
+def test_모르는_환경변수를_요구하지_않는다() -> None:
     """단계가 러너도 사람도 안 주는 값을 필수로 요구하면 표준 명령이 막힙니다."""
-    unknown: set[str] = set()
-    for f in sorted((pipe / "stages").iterdir()):
-        if not f.is_file():
-            continue
-        text = f.read_text(encoding="utf-8")
-        for name in re.findall(r"\$\{?(WF_[A-Z_]+)", text):
-            if name not in PROVIDED:
-                unknown.add(f"{f.name}:{name}")
+    unknown = _unknown_vars(PIPES)
+
     assert not unknown, (
-        f"{pipe.name}이 모르는 값을 씁니다: {', '.join(sorted(unknown))}. "
+        f"{len(unknown)}개 자리가 모르는 값을 씁니다: {', '.join(unknown)}. "
         "러너가 주거나 PROVIDED에 근거와 함께 더해 주세요."
     )
+
+
+def _pipe(root: Path, name: str, stage: str) -> Path:
+    """단계 하나짜리 가짜 파이프라인을 만듭니다."""
+    pipe = root / name
+    (pipe / "stages").mkdir(parents=True)
+    (pipe / "stages" / "10-first.sh").write_text(stage, encoding="utf-8")
+    return pipe
+
+
+@pytest.mark.unit
+def test_파이프라인_하나에서_안_멈춘다(tmp_path: Path) -> None:
+    """앞 파이프라인의 위반에서 끝나면 뒤쪽 파이프라인이 한 번도 안 보입니다."""
+    pipes = [_pipe(tmp_path, name, "wf_goto 99-없음\n") for name in ("가", "나")]
+
+    assert len(_dangling_targets(pipes)) == 2
+
+
+@pytest.mark.unit
+def test_없는_판정자를_찾아낸다(tmp_path: Path) -> None:
+    """앞 파이프라인에서 끝나면 뒤쪽 판정자가 한 번도 안 보입니다."""
+    pipes = [_pipe(tmp_path, n, "# wf:gate gates/없음.sh\nwf_goto end\n") for n in ("가", "나")]
+
+    assert _missing_gates(pipes) == [
+        "가/10-first.sh → gates/없음.sh",
+        "나/10-first.sh → gates/없음.sh",
+    ]
+
+
+@pytest.mark.unit
+def test_모르는_환경변수를_찾아낸다(tmp_path: Path) -> None:
+    """여기도 앞 파이프라인에서 끝나면 뒤쪽 자리가 안 보입니다."""
+    pipes = [_pipe(tmp_path, n, 'echo "${WF_NOBODY_GIVES}"\nwf_goto end\n') for n in ("가", "나")]
+
+    assert _unknown_vars(pipes) == [
+        "가/10-first.sh:WF_NOBODY_GIVES",
+        "나/10-first.sh:WF_NOBODY_GIVES",
+    ]

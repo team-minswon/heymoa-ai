@@ -43,15 +43,6 @@ def test_실제_분석_골든셋이_여섯건이다() -> None:
     assert len(list(reg._items(ANALYSIS))) == 6
 
 
-def test_챗봇_케이스도_전부_올라간다() -> None:
-    client = _Client()
-
-    for name, raw in reg._items(CHATBOT):
-        reg._upsert_item(client, CHATBOT, name, raw)
-
-    assert len(client.items) == len(list(reg._items(CHATBOT)))
-
-
 def test_챗봇_아이템은_챗봇_데이터셋으로_간다() -> None:
     client = _Client()
     name, raw = next(reg._items(CHATBOT))

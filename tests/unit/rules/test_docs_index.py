@@ -7,9 +7,8 @@
 """
 
 import re
+from collections.abc import Iterable, Mapping
 from pathlib import Path
-
-import pytest
 
 from tests.paths import DOCS
 
@@ -71,9 +70,33 @@ def test_모든_결정이_표에_있다() -> None:
     assert {p.resolve() for p in (DOCS / "decisions").glob("*.md")} == set(_decision_rows())
 
 
-@pytest.mark.parametrize("path", sorted((DOCS / "decisions").glob("*.md")))
-def test_표의_scope와_status가_문서와_같다(path: Path) -> None:
-    """**뒤집힌 결정이 표에서 `active`로 남는 것을 막습니다.** 그게 제일 비싼 거짓말입니다."""
-    front = _frontmatter(path)
+def _mismatched(paths: Iterable[Path], rows: Mapping[Path, tuple[str, str]]) -> list[str]:
+    """표와 문서가 어긋난 결정을 모읍니다. 표에 줄이 없는 것도 어긋난 것입니다."""
+    out: list[str] = []
+    for path in sorted(paths):
+        front = _frontmatter(path)
+        row = rows.get(path.resolve())
+        pair = (front.get("scope", ""), front.get("status", ""))
+        if row != pair:
+            out.append(f"{path.name}: 표 {row} ≠ 문서 {pair}")
+    return out
 
-    assert _decision_rows()[path.resolve()] == (front["scope"], front["status"])
+
+def test_표의_scope와_status가_문서와_같다() -> None:
+    """**뒤집힌 결정이 표에서 `active`로 남는 것을 막습니다.** 그게 제일 비싼 거짓말입니다."""
+    mismatched = _mismatched((DOCS / "decisions").glob("*.md"), _decision_rows())
+
+    assert not mismatched, f"{len(mismatched)}개 결정이 표와 다릅니다: {', '.join(mismatched)}"
+
+
+def test_표에_없는_결정에서_안_멈춘다(tmp_path: Path) -> None:
+    """표에 줄이 없는 ADR에서 터지면 뒤의 어긋난 결정이 한 번도 안 보입니다."""
+    for name in ("가.md", "나.md"):
+        (tmp_path / name).write_text("---\nscope: service\nstatus: active\n---\n", encoding="utf-8")
+
+    assert _mismatched(
+        tmp_path.glob("*.md"), {(tmp_path / "나.md").resolve(): ("service", "")}
+    ) == [
+        "가.md: 표 None ≠ 문서 ('service', 'active')",
+        "나.md: 표 ('service', '') ≠ 문서 ('service', 'active')",
+    ]
