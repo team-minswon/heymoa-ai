@@ -65,6 +65,9 @@ uv run python -m scripts.harness_loop work # v003 무인 루프. v004가 대체�
 
 ## 작업 방식
 
+**하네스 자체를 고칠 땐 `tuning-the-harness` skill을 연다.** 손잡이 하나 돌리는 것은
+개발 중에 바로 하고, 구조나 계약이 바뀌면 이슈를 판다. 가르는 기준은 거기 있다.
+
 **이슈 하나를 시작하면 `harness/current/bin/wf work APP-<번호>`를 돌린다.** 정리·브랜치·
 설계·구현·리뷰의 순서와 각 단계에서 확인할 것을 러너가 갖는다. 산문으로 시키던 것을
 스크립트가 돌리는 것이 v004다. 내리는 절차만 사람의 몫이라 `landing-a-pr` skill에 있다.
