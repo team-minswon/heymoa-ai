@@ -346,6 +346,47 @@ def test_추론에_태운_토큰을_센다() -> None:
     assert metrics.reasoning_tokens == 640
 
 
+def test_출력_토큰과_추론_토큰을_따로_센다() -> None:
+    """서술을 줄여서 무엇이 줄었는지는 출력 토큰이 말합니다. 추론과 겹쳐 세면 안 갈립니다."""
+    metrics = _metrics()
+    metrics.record_usage({"output_tokens": 120, "output_token_details": {"reasoning": 80}})
+
+    assert (metrics.output_tokens, metrics.reasoning_tokens) == (120, 80)
+
+
+def test_출력_토큰을_안_주는_provider도_0으로_센다() -> None:
+    metrics = _metrics()
+    metrics.record_usage({"input_tokens": 10})
+
+    assert metrics.output_tokens == 0
+
+
+def test_출력_토큰이_호출마다_누적된다() -> None:
+    """도구 왕복 때문에 실행 하나에 모델 호출이 여러 번입니다. 마지막 값으로 덮으면 안 됩니다."""
+    metrics = _metrics()
+    metrics.record_usage({"output_tokens": 30})
+    metrics.record_usage({"output_tokens": 12})
+
+    assert metrics.output_tokens == 42
+
+
+def test_출력_토큰이_로그_한_줄에_실린다(caplog: pytest.LogCaptureFixture) -> None:
+    """이 값이 로그에 없으면 서술 감축이 들었는지를 판정할 자리가 없습니다."""
+    with caplog.at_level(logging.INFO), measure(CHAT, "chat-1", []):
+        pass
+
+    assert _fields(caplog)["output_tokens"] == "0"
+
+
+def test_출력_토큰도_trace에_점수로_남는다(client: _Client) -> None:
+    metrics = _metrics()
+    metrics.record_usage({"output_tokens": 120})
+    metrics.bind_trace([_Handler("trace-abc")])
+    metrics.done()
+
+    assert next(s for s in client.scores if s["name"] == "output_tokens")["value"] == 120.0
+
+
 def test_추론_토큰을_안_주는_provider도_터지지_않는다() -> None:
     """`output_token_details`가 없거나 사전이 아닌 응답이 옵니다."""
     metrics = _metrics()
