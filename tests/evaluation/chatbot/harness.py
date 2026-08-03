@@ -165,7 +165,9 @@ def provider_transport(case: ChatCase) -> httpx.MockTransport:
     def handler(request: httpx.Request) -> httpx.Response:
         target = f"{request.method} {request.url} {request.content.decode('utf-8', 'replace')}"
         for stub in case.external:
-            if all(word in target for word in stub.match):
+            # 조각을 하나도 안 적은 stub은 아무것에도 안 맞습니다. 맞다고 보면 그것이
+            # 모든 요청을 삼켜서, 모르는 요청을 거르는 장치가 케이스 하나로 꺼집니다.
+            if stub.match and all(word in target for word in stub.match):
                 return httpx.Response(stub.status, json=stub.body)
         raise UnexpectedRequestError(f"대역이 모르는 요청입니다: {target[:300]}")
 

@@ -12,6 +12,22 @@
     ],
     "analysis": null
   },
+  "workspace_notes": [
+    {
+      "noteId": "0NOTEA0000001",
+      "title": "8월 1주차 스프린트 회의",
+      "meetingStatus": "ENDED",
+      "createdAt": "2026-08-01T00:00:00Z",
+      "hasAnalysis": false
+    },
+    {
+      "noteId": "0NOTEB0000002",
+      "title": "결제 모듈 설계 리뷰",
+      "meetingStatus": "ENDED",
+      "createdAt": "2026-07-20T00:00:00Z",
+      "hasAnalysis": false
+    }
+  ],
   "note_bodies": {
     "0NOTEB0000002": {
       "title": "결제 모듈 설계 리뷰",
