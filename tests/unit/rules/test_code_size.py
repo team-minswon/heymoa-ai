@@ -5,6 +5,7 @@
 
 **예외를 금지하지 않습니다.** 규칙 자체가 "쪼개거나, 왜 안 쪼갰는지를 남긴다"입니다.
 남기는 자리를 아래 `ALLOWED`로 정해서, 넘긴 것이 판단이었는지 방치였는지가 보이게 합니다.
+이제 선을 안 넘는데 남아 있는 면제는 `test_면제_목록이_낡지_않았다`가 알려 줍니다.
 
 세는 방법은 규칙과 같습니다 — **주석과 docstring을 뺀 코드 줄**입니다. 설명을 늘려서
 선을 넘기는 일이 없게 하려는 것입니다.
@@ -13,6 +14,8 @@
 import ast
 from collections.abc import Iterable, Mapping
 from pathlib import Path
+
+import pytest
 
 from tests.paths import SRC
 
@@ -231,20 +234,48 @@ def _module_with_long_function(root: Path, name: str) -> Path:
 
 
 def test_긴_함수를_잡는다(tmp_path: Path) -> None:
-    """케이스 1. 검사가 통과하는 상태에서도 정말 잡는지는 위반을 넣어 봐야 압니다."""
+    """검사가 통과하는 상태에서도 정말 잡는지는 위반을 넣어 봐야 압니다."""
     path = _module_with_long_function(tmp_path, "하나")
     assert _long_functions([path], tmp_path) == ["하나.py::긴_함수 (31줄)"]
 
 
 def test_위반이_둘이면_둘_다_모은다(tmp_path: Path) -> None:
-    """케이스 2. 첫 위반에서 멈추면 나머지가 안 보입니다."""
+    """첫 위반에서 멈추면 나머지가 안 보입니다."""
     paths = [_module_with_long_function(tmp_path, n) for n in ("하나", "둘")]
     assert len(_long_functions(paths, tmp_path)) == 2
 
 
 def test_낡은_면제를_잡는다(tmp_path: Path) -> None:
-    """케이스 4. 이제 선을 안 넘는데 면제에 남아 있는 키입니다."""
+    """이제 선을 안 넘는데 면제에 남아 있는 키입니다."""
     path = tmp_path / "짧다.py"
     path.write_text("def 짧은_함수() -> None:\n    pass\n", encoding="utf-8")
     stale = _stale_exemptions([path], tmp_path, {"짧다.py::짧은_함수": "옛날 사유"}, {}, {})
     assert stale == ["짧다.py::짧은_함수"]
+
+
+def test_낡은_면제를_파일과_설명에서도_잡는다(tmp_path: Path) -> None:
+    """낡은 면제의 나머지 두 갈래입니다. 함수만 재면 파일·설명 면제가 영영 안 걸립니다."""
+    path = tmp_path / "짧다.py"
+    path.write_text("def 짧은_함수() -> None:\n    pass\n", encoding="utf-8")
+    stale = _stale_exemptions(
+        [path], tmp_path, {}, {"짧다.py": "옛날 사유"}, {"짧다.py": "옛날 사유"}
+    )
+    assert stale == ["짧다.py", "짧다.py"]
+
+
+def test_실패_메시지가_위반_개수를_앞에_적는다(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """검사를 하나로 접은 뒤에는 `1 failed`가 규모를 감춥니다. 개수가 메시지에 있어야 합니다.
+
+    검사 함수를 직접 불러서 목록을 정말 메시지에 담는지까지 봅니다.
+    """
+    paths = [_module_with_long_function(tmp_path, name) for name in ("하나", "둘")]
+    monkeypatch.setitem(globals(), "MODULES", paths)
+    monkeypatch.setitem(globals(), "SRC", tmp_path)
+
+    with pytest.raises(
+        AssertionError,
+        match=rf"^2개 함수가 {FUNCTION_LIMIT}줄을 넘었습니다: 하나\.py::긴_함수 \(31줄\), 둘\.py::긴_함수",
+    ):
+        test_함수가_쪼개는_선을_넘지_않는다()

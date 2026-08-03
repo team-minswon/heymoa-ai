@@ -24,6 +24,7 @@ ALLOWED_FILES: dict[str, str] = {}
 """키는 `harness/` 기준 상대 경로입니다.
 
 넘긴 것이 판단이었는지 방치였는지가 보이게 하는 자리입니다.
+이제 선을 안 넘는데 남아 있는 면제는 `test_셸_면제_목록이_낡지_않았다`가 알려 줍니다.
 """
 
 FROZEN = "v003-2026-07-25"
@@ -112,10 +113,21 @@ def test_셸_면제_목록이_낡지_않았다() -> None:
 
 @pytest.mark.unit
 def test_짧은_셸을_건너뛰어도_긴_셸은_계속_잰다(tmp_path: Path) -> None:
-    """케이스 3. 짧은 것에서 함수가 통째로 끝나면 뒤의 위반이 안 보입니다."""
+    """짧은 것에서 순회가 통째로 끝나면 뒤의 위반이 안 보입니다."""
     short = tmp_path / "짧다.sh"
     short.write_text("# 설명\n" * 20 + "echo hi\n", encoding="utf-8")
     long = tmp_path / "길다.sh"
     long.write_text("# 설명\n" * 40 + "echo hi\n" * 30, encoding="utf-8")
 
     assert _prose_heavy([short, long], tmp_path) == ["길다.sh (설명 40줄, 코드 30줄)"]
+
+
+@pytest.mark.unit
+def test_긴_셸을_잡고_면제된_것만_뺀다(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """레포가 깨끗해서 이 검사는 늘 빈 목록만 봅니다. 위반을 넣어야 잡는지 알 수 있습니다."""
+    for name in ("길다.sh", "면제.sh"):
+        (tmp_path / name).write_text("echo hi\n" * (FILE_LIMIT + 1), encoding="utf-8")
+    monkeypatch.setitem(globals(), "ALLOWED_FILES", {"면제.sh": "사유가 여기 모입니다"})
+
+    scripts = [tmp_path / "길다.sh", tmp_path / "면제.sh"]
+    assert _long_files(scripts, tmp_path) == [f"길다.sh ({FILE_LIMIT + 1}줄)"]

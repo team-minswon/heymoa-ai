@@ -35,8 +35,10 @@ CALLED_ELSEWHERE: dict[str, str] = {
 }
 """워크플로 단계가 아닌 곳에서 불리는 직군입니다.
 
-**예외를 금지하지 않고 남기는 자리를 만듭니다.** 비어 있으면 부르는 자리가
-없다는 뜻이고, 여기 적혀 있으면 어디서 부르는지가 보입니다.
+**예외를 금지하지 않고 남기는 자리를 만듭니다.** 워크플로에도 없고 여기에도 없으면
+부르는 자리가 없다는 뜻이고, 여기 적혀 있으면 어디서 부르는지가 보입니다.
+반대로 워크플로가 직접 부르게 됐는데 남아 있는 줄은
+`test_CALLED_ELSEWHERE가_낡지_않았다`가 알려 줍니다.
 """
 
 
@@ -222,7 +224,7 @@ def test_CALLED_ELSEWHERE가_낡지_않았다() -> None:
 
 @pytest.mark.unit
 def test_면제된_직군이_뒤의_검사를_안_가린다() -> None:
-    """케이스 5. 면제가 루프를 끝내면 뒤 직군이 한 번도 안 돕니다."""
+    """면제에서 순회를 끝내면 뒤 직군이 한 번도 안 돕니다."""
     names = ["면제됨", "안_불림"]
     allowed = {"면제됨": "다른 데서 부릅니다"}
     assert _uncalled(names, [], allowed) == ["안_불림"]
@@ -230,7 +232,7 @@ def test_면제된_직군이_뒤의_검사를_안_가린다() -> None:
 
 @pytest.mark.unit
 def test_계약을_어긴_직군만_모은다(tmp_path: Path) -> None:
-    """케이스 6. 앞 폴더의 위반이 뒤 폴더를 가리면 안 됩니다."""
+    """앞 폴더의 위반이 뒤 폴더를 가리면 안 됩니다."""
     broken = tmp_path / "깨진직군"
     broken.mkdir()
     (broken / "AGENT.md").write_text("", encoding="utf-8")
@@ -241,3 +243,58 @@ def test_계약을_어긴_직군만_모은다(tmp_path: Path) -> None:
         (good / n).write_text("", encoding="utf-8")
 
     assert _missing_files([broken, good]) == ["깨진직군/run.sh"]
+
+
+def _broken_agent(root: Path) -> Path:
+    """계약을 한꺼번에 어기는 직군 폴더입니다."""
+    folder = root / "깨진직군"
+    folder.mkdir()
+    front = "---\nname: 다른이름\ndescription: Broken agent\n---\n"
+    (folder / "AGENT.md").write_text(front + "본문\n" * AGENT_MD_LIMIT, encoding="utf-8")
+    for name in ("run.sh", "checks.sh"):
+        (folder / name).write_text("", encoding="utf-8")
+    return folder
+
+
+@pytest.mark.unit
+def test_계약_위반을_검사마다_하나씩_잡는다(tmp_path: Path) -> None:
+    """레포가 깨끗해서 이 다섯은 늘 빈 목록만 봅니다. 위반을 넣어야 잡는지 알 수 있습니다."""
+    folders = [_broken_agent(tmp_path)]
+    assert {
+        "실행 권한": _not_executable(folders),
+        "frontmatter": _missing_front(folders),
+        "이름": _name_mismatch(folders),
+        "description": _bad_description(folders),
+        "길이": _long_agent_md(folders),
+    } == {
+        "실행 권한": ["깨진직군/run.sh", "깨진직군/checks.sh"],
+        "frontmatter": ["깨진직군/tools", "깨진직군/model"],
+        "이름": ["깨진직군 (name='다른이름')"],
+        "description": ["깨진직군 ('Broken agent')"],
+        "길이": [f"깨진직군 ({AGENT_MD_LIMIT + 4}줄)"],
+    }
+
+
+@pytest.mark.unit
+def test_안_불리는_직군이_실패_메시지에_담긴다(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """검사 함수가 helper를 실제로 쓰는지는 helper 단위 테스트로는 안 보입니다."""
+    ghost = tmp_path / "유령직군"
+    ghost.mkdir()
+    monkeypatch.setitem(globals(), "FOLDERS", [ghost])
+
+    with pytest.raises(
+        AssertionError, match=r"^1개 직군을 부르는 워크플로 단계가 없습니다: 유령직군"
+    ):
+        test_부르는_자리가_있다()
+
+
+@pytest.mark.unit
+def test_워크플로가_부르는_직군은_면제_목록에서_낡는다(monkeypatch: pytest.MonkeyPatch) -> None:
+    """면제 낡음 검사도 실제 워크플로 본문을 지나야 뜻이 있습니다."""
+    called = next(p.name for p in FOLDERS if p.name not in CALLED_ELSEWHERE)
+    monkeypatch.setitem(globals(), "CALLED_ELSEWHERE", {called: "면제 사유"})
+
+    with pytest.raises(AssertionError, match=rf"^1개 면제가 낡았습니다: {called}"):
+        test_CALLED_ELSEWHERE가_낡지_않았다()
