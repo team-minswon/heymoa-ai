@@ -8,8 +8,11 @@
 축은 한 번에 하나만 흔들고(OFAT), 회차는 섞어서 돕니다. 순서대로 돌리면 나중에 돈 축이
 프롬프트 캐시 덕을 봐서, 표가 그 이득을 축의 효과로 적습니다.
 
+**cold와 warm은 관측한 것으로 가릅니다.** 회차 번호로 정하지 않습니다. 축이 같은 노트를
+쓰면 두 번째 칸의 첫 회차는 이미 데워져 있어서, 번호로 적으면 그 행이 거짓말을 합니다.
+
 실행:
-  MEASURE_CHAT_ID=... MEASURE_WORKSPACE_ID=... MEASURE_NOTE_IDS=짧음:0N1,긺:0N2 \
+  MEASURE_WORKSPACE_ID=... MEASURE_NOTE_IDS=짧음:0N1,긺:0N2 \
     uv run python -m scripts.measure_chat_latency
 """
 
@@ -96,8 +99,9 @@ async def _turn(cell: Cell, workspace_id: str) -> None:
     from heymoa.infrastructure import container as container_module
 
     policy = _tweaked(load_chat_policy(), cell)
-    original = container_module.load_chat_policy
-    container_module.load_chat_policy = lambda *_, **__: policy  # type: ignore[assignment]
+    # 조립이 읽는 정책을 이 턴 동안만 갈아 끼웁니다. `profiles.yml`은 안 건드립니다.
+    original = getattr(container_module, "load_chat_policy")  # noqa: B009
+    setattr(container_module, "load_chat_policy", lambda *_, **__: policy)  # noqa: B010
     try:
         async with container_module.container() as deps:
             turn = ChatTurn(
@@ -111,7 +115,7 @@ async def _turn(cell: Cell, workspace_id: str) -> None:
             async for _ in deps.chat(turn, ToolCredentials({})):
                 pass
     finally:
-        container_module.load_chat_policy = original  # type: ignore[assignment]
+        setattr(container_module, "load_chat_policy", original)  # noqa: B010
 
 
 def _rounds(cells: list[Cell]) -> Iterator[tuple[int, Cell]]:
@@ -132,21 +136,26 @@ async def _collect(cells: list[Cell], workspace_id: str, rows: _Rows) -> None:
             print(f"  {cell.axis}={cell.label} {index}회차 실패: {cell.error}", file=sys.stderr)
             continue
         for row in rows.rows[before:]:
-            row["cold"] = "예" if index == 0 else "아니오"
+            row["cold"] = _cold(row)
             cell.rows.append(row)
 
 
-def _kept(cell: Cell) -> tuple[list[dict[str, str]], int]:
-    """cold라고 적은 행에 캐시 적중이 있으면 버립니다. cold가 아니었던 것입니다."""
-    kept = [
-        r for r in cell.rows if r["cold"] == "아니오" or int(r.get("cache_read_tokens", 0)) == 0
-    ]
-    return kept, len(cell.rows) - len(kept)
+def _cold(row: dict[str, str]) -> str:
+    """캐시에서 한 토큰도 안 읽었으면 cold입니다. 회차 번호로 정하지 않습니다."""
+    return "예" if _number(row.get("cache_read_tokens")) in (0, None) else "아니오"
+
+
+def _number(text: str | None) -> int | None:
+    """지표 값은 음수도 됩니다. `residual_ms`와 `ttft_model_ms`가 남은 몫이라 그렇습니다."""
+    try:
+        return int(text or "")
+    except ValueError:
+        return None
 
 
 def _stat(rows: list[dict[str, str]], column: str) -> str:
     """중앙값과 최소·최대입니다. 평균은 캐시가 갈린 회차를 한 칸에 뭉갭니다."""
-    values = [int(r[column]) for r in rows if column in r and r[column].isdigit()]
+    values = [n for n in (_number(r.get(column)) for r in rows) if n is not None]
     if not values:
         return "—"
     return f"{round(statistics.median(values))} ({min(values)}~{max(values)})"
@@ -159,11 +168,8 @@ def _table(cells: list[Cell]) -> str:
         if cell.error and not cell.rows:
             lines.append(f"| {cell.axis} | {cell.label} | — | 0 | " + "— | " * len(COLUMNS) + "— |")
             continue
-        kept, dropped = _kept(cell)
-        if dropped:
-            print(f"  {cell.axis}={cell.label}: cold 행 {dropped}개를 버렸습니다", file=sys.stderr)
         for cold in ("예", "아니오"):
-            rows = [r for r in kept if r["cold"] == cold]
+            rows = [r for r in cell.rows if r["cold"] == cold]
             if not rows:
                 continue
             stats = " | ".join(_stat(rows, column) for column in COLUMNS)
