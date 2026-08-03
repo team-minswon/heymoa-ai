@@ -31,13 +31,18 @@ LANGFUSE_ENVIRONMENT=eval uv run pytest -m eval
 
 ```
 analysis/    cases/ · loading.py · rules.py · test_quality.py
-chatbot/     cases/ · loading.py · evidence.py · test_quality.py · test_generation_quality.py
+chatbot/     cases/ · loading.py · evidence.py · harness.py · rules.py
+             test_quality.py · test_generation_quality.py
 retrieval/   cases/ · test_quality.py
-conftest.py  세 폴더가 같이 쓰는 fixture
+conftest.py  답을 만드는 fixture (`analyze` · `run_chat`)
 ```
 
 `rules.py`는 pytest 게이트와 Langfuse 평가자가 함께 쓴다. 규칙 본체가 두 벌이 되면
 스코어와 게이트가 서로 다른 것을 재게 된다.
+
+`chatbot/harness.py`는 같은 이유로 **답을 만드는 쪽**을 한 벌로 둔다. conftest의 fixture와
+`scripts/run_chatbot_eval.py`가 이 함수를 부른다. 두 곳이 답을 따로 만들면 게이트와 스코어가
+다른 실행을 재게 된다.
 
 ## 검색 품질은 실물 pgvector로 잰다
 
@@ -72,10 +77,11 @@ uv run pytest -m eval -k retrieval
 
 ## 생성 품질은 ragas judge로 잰다
 
-`chatbot/test_generation_quality.py`는 챗봇 답을 substring 대신 semantic하게 본다 —
-패러프레이즈된 환각(Faithfulness)과 동문서답(AnswerRelevancy). judge가 LLM을 부르므로
-`LLM_API_KEY`가 없으면 skip한다(다른 chat eval과 같다). 거절 턴은 채점에서 뺀다.
-전략과 임계값은 [`docs/llmops/eval.md`](../../docs/llmops/eval.md).
+`chatbot/test_generation_quality.py`는 챗봇 답을 substring 대신 semantic하게 본다.
+패러프레이즈된 환각을 Faithfulness로 잡는다. judge가 LLM을 부르므로 `LLM_API_KEY`가 없으면
+skip한다(다른 chat eval과 같다). 거절 턴은 채점에서 뺀다. 문턱은 `chatbot/rules.py`의
+`HALLUCINATION_FLOOR`이고, AnswerRelevancy는 한국어에서 자 노릇을 못 해 게이트가 아니다.
+전략과 근거는 [`docs/llmops/eval.md`](../../docs/llmops/eval.md).
 
 ```bash
 uv run pytest -m eval -k generation_quality
@@ -110,8 +116,10 @@ uv run pytest -m eval -k generation_quality
 무엇을 넣어도 통과해서 아무것도 재지 못한다.
 
 Langfuse 키가 있으면 같은 골든셋을 데이터셋 실행으로 돌려 규칙을 스코어로 남길 수 있다.
+등록 스크립트가 `analysis-golden`과 `chatbot-golden`을 같이 올린다.
 
     uv run python -m scripts.register_datasets
     LANGFUSE_ENVIRONMENT=eval uv run python -m scripts.run_analysis_eval
+    LANGFUSE_ENVIRONMENT=eval uv run python -m scripts.run_chatbot_eval
 
 전략과 한계는 [`docs/llmops/eval.md`](../../docs/llmops/eval.md).

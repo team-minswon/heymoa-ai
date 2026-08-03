@@ -126,6 +126,7 @@ class GraphEvents:
                 tool_call_id=call_id,
                 tool=self._catalog.contract_name(call["name"]),
                 summary=self._catalog.summarize(call["name"], call["args"]),
+                args=call["args"],
             )
 
     def _finished_event(self, message: ToolMessage) -> ToolFinished | None:

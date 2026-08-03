@@ -36,6 +36,11 @@
         "tools": [
           "transcripts.search"
         ],
+        "tool_args": {
+          "transcripts.search": [
+            "리팩터링"
+          ]
+        },
         "signals_unknown": false
       }
     }

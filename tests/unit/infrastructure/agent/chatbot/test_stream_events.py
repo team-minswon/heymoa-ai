@@ -208,6 +208,20 @@ def test_계약_이름으로_알린다() -> None:
     assert found[0].tool == "linear.list_teams"  # type: ignore[union-attr]
 
 
+def test_모델이_넘긴_인자를_그대로_싣는다() -> None:
+    """평가가 "무엇으로 검색했는가"를 보려면 인자가 사건에 남아야 합니다."""
+    message = AIMessage(
+        content="",
+        tool_calls=[
+            {"name": "transcripts_search", "id": "c1", "args": {"query": "리팩터링", "limit": 5}}
+        ],
+    )
+
+    found = list(_events().updates(ROOT, {ANSWERS: {MESSAGES: [message]}}))
+
+    assert found[0].args == {"query": "리팩터링", "limit": 5}  # type: ignore[union-attr]
+
+
 def test_핸드오프는_도구로_안_보인다() -> None:
     """도구로 생겼지만 사용자에게는 도구가 아닙니다. 그 안에서 불린 것이 따로 나갑니다."""
     message = AIMessage(content="", tool_calls=[{"name": "handoff", "id": "c1", "args": {}}])
