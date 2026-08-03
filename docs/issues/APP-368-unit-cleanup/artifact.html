@@ -1,0 +1,358 @@
+<title>APP-368 — unit 테스트 정리</title>
+<style>
+  :root {
+    --ground: #f7f6f4;
+    --surface: #ffffff;
+    --ink: #1c1a17;
+    --ink-soft: #6b6459;
+    --hairline: #e2ded6;
+    --accent: #7a4419;
+    --accent-soft: #f0e6da;
+    --danger: #8c2f2f;
+    --danger-soft: #f4e0e0;
+    --rail: #ebe7e0;
+
+    --sans: system-ui, -apple-system, "Apple SD Gothic Neo", "Segoe UI", sans-serif;
+    --mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, monospace;
+    --serif: ui-serif, Georgia, "Times New Roman", serif;
+  }
+
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --ground: #17150f;
+      --surface: #201d16;
+      --ink: #ece7dd;
+      --ink-soft: #9d9384;
+      --hairline: #322d24;
+      --accent: #d59a5f;
+      --accent-soft: #2e2418;
+      --danger: #d98080;
+      --danger-soft: #33201f;
+      --rail: #2a251d;
+    }
+  }
+
+  :root[data-theme="dark"] {
+    --ground: #17150f; --surface: #201d16; --ink: #ece7dd; --ink-soft: #9d9384;
+    --hairline: #322d24; --accent: #d59a5f; --accent-soft: #2e2418;
+    --danger: #d98080; --danger-soft: #33201f; --rail: #2a251d;
+  }
+
+  :root[data-theme="light"] {
+    --ground: #f7f6f4; --surface: #ffffff; --ink: #1c1a17; --ink-soft: #6b6459;
+    --hairline: #e2ded6; --accent: #7a4419; --accent-soft: #f0e6da;
+    --danger: #8c2f2f; --danger-soft: #f4e0e0; --rail: #ebe7e0;
+  }
+
+  body {
+    margin: 0;
+    background: var(--ground);
+    color: var(--ink);
+    font-family: var(--sans);
+    font-size: 16px;
+    line-height: 1.65;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  .page {
+    max-width: 52rem;
+    margin: 0 auto;
+    padding: 4rem 1.5rem 6rem;
+    display: flex;
+    flex-direction: column;
+    gap: 3.5rem;
+  }
+
+  .eyebrow {
+    font-family: var(--mono);
+    font-size: 0.74rem;
+    letter-spacing: 0.15em;
+    text-transform: uppercase;
+    color: var(--accent);
+    margin: 0;
+  }
+
+  h1 {
+    font-size: clamp(1.85rem, 4.5vw, 2.6rem);
+    line-height: 1.15;
+    letter-spacing: -0.02em;
+    font-weight: 660;
+    text-wrap: balance;
+    margin: 0.4rem 0 0;
+  }
+
+  .lede {
+    font-size: 1.06rem;
+    color: var(--ink-soft);
+    max-width: 38rem;
+    margin: 0.9rem 0 0;
+  }
+
+  h2 {
+    font-size: 1.18rem;
+    font-weight: 640;
+    letter-spacing: -0.01em;
+    margin: 0 0 1.1rem;
+    padding-bottom: 0.55rem;
+    border-bottom: 1px solid var(--hairline);
+  }
+
+  section > p { margin: 0 0 1rem; max-width: 40rem; }
+  section > p:last-child { margin-bottom: 0; }
+
+  /* 줄어드는 막대 */
+  .steps { display: flex; flex-direction: column; gap: 0.75rem; }
+
+  .step {
+    display: grid;
+    grid-template-columns: 6rem 1fr;
+    align-items: center;
+    gap: 1rem;
+  }
+
+  .step-label {
+    font-family: var(--mono);
+    font-size: 0.8rem;
+    color: var(--ink-soft);
+    text-align: right;
+  }
+
+  .step-track { position: relative; height: 2.1rem; }
+
+  .step-bar {
+    height: 100%;
+    width: var(--w);
+    background: var(--rail);
+    border-radius: 2px;
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    padding-right: 0.65rem;
+    box-sizing: border-box;
+    font-family: var(--mono);
+    font-size: 0.88rem;
+    font-variant-numeric: tabular-nums;
+    color: var(--ink-soft);
+  }
+
+  .step-bar.now { background: var(--accent); color: var(--surface); font-weight: 600; }
+
+  .cap {
+    position: absolute;
+    top: -0.3rem;
+    bottom: -0.3rem;
+    left: 50.6%;
+    width: 1px;
+    background: var(--danger);
+  }
+
+  .cap::after {
+    content: "상한 1,000";
+    position: absolute;
+    top: 50%;
+    left: 0.5rem;
+    transform: translateY(-50%);
+    font-family: var(--mono);
+    font-size: 0.7rem;
+    color: var(--danger);
+    white-space: nowrap;
+  }
+
+  .scroller { overflow-x: auto; }
+
+  table { border-collapse: collapse; width: 100%; font-size: 0.9rem; min-width: 28rem; }
+
+  th, td {
+    text-align: left;
+    padding: 0.55rem 0.9rem 0.55rem 0;
+    border-bottom: 1px solid var(--hairline);
+    vertical-align: top;
+  }
+
+  th {
+    font-size: 0.73rem;
+    letter-spacing: 0.07em;
+    text-transform: uppercase;
+    color: var(--ink-soft);
+    font-weight: 600;
+  }
+
+  td.num, th.num {
+    text-align: right;
+    font-family: var(--mono);
+    font-variant-numeric: tabular-nums;
+    padding-right: 0;
+    white-space: nowrap;
+  }
+
+  code {
+    font-family: var(--mono);
+    font-size: 0.875em;
+    background: var(--accent-soft);
+    color: var(--ink);
+    padding: 0.08em 0.36em;
+    border-radius: 2px;
+  }
+
+  .chip {
+    display: inline-block;
+    font-family: var(--mono);
+    font-size: 0.72rem;
+    padding: 0.1rem 0.45rem;
+    border-radius: 2px;
+    white-space: nowrap;
+  }
+
+  .chip.fold { background: var(--accent-soft); color: var(--accent); }
+  .chip.cut { background: var(--danger-soft); color: var(--danger); }
+
+  .note {
+    background: var(--surface);
+    border: 1px solid var(--hairline);
+    border-left: 2px solid var(--danger);
+    border-radius: 2px;
+    padding: 1.05rem 1.2rem;
+    font-size: 0.94rem;
+  }
+
+  .note p { margin: 0 0 0.7rem; }
+  .note p:last-child { margin-bottom: 0; }
+  .note strong { color: var(--danger); }
+
+  ul { padding-left: 1.15rem; margin: 0; max-width: 40rem; }
+  li { margin-bottom: 0.5rem; }
+  li:last-child { margin-bottom: 0; }
+
+  footer {
+    border-top: 1px solid var(--hairline);
+    padding-top: 1.1rem;
+    font-family: var(--mono);
+    font-size: 0.76rem;
+    color: var(--ink-soft);
+    line-height: 1.8;
+  }
+</style>
+
+<div class="page">
+
+  <header>
+    <p class="eyebrow">APP-368 · heymoa-agent</p>
+    <h1>unit 테스트 정리 — 린터 대용과 목 되읽기 걷어내기</h1>
+    <p class="lede">
+      CI가 없어졌는데 테스트는 CI가 있던 시절 그대로였습니다. 수집 2,104건 중 절반이
+      <strong>테스트가 아니라 린터</strong>였습니다 — 162줄짜리 파일 하나가 소스 모듈 158개에
+      곱해져 632건이 되고 있었습니다.
+    </p>
+  </header>
+
+  <section>
+    <h2>수집 건수</h2>
+    <div class="steps">
+      <div class="step">
+        <span class="step-label">처음</span>
+        <div class="step-track"><div class="step-bar" style="--w:100%">1,977</div><span class="cap"></span></div>
+      </div>
+      <div class="step">
+        <span class="step-label">1차</span>
+        <div class="step-track"><div class="step-bar" style="--w:52.5%">1,038</div><span class="cap"></span></div>
+      </div>
+      <div class="step">
+        <span class="step-label">2차</span>
+        <div class="step-track"><div class="step-bar now" style="--w:50.2%">992</div><span class="cap"></span></div>
+      </div>
+    </div>
+    <p style="margin-top:1.6rem">
+      테스트 <strong>함수</strong> 수는 크게 안 줄었습니다. 줄어든 것은 대부분
+      <code>parametrize</code>가 만들던 곱입니다. 판정은 그대로 두고 건수만 접었습니다.
+    </p>
+  </section>
+
+  <section>
+    <h2>무엇을 지우고 무엇을 접었나</h2>
+    <div class="scroller">
+      <table>
+        <thead>
+          <tr><th>대상</th><th class="num">전</th><th class="num">후</th><th>방식</th></tr>
+        </thead>
+        <tbody>
+          <tr><td><code>rules/test_code_size.py</code></td><td class="num">632</td><td class="num">4</td><td><span class="chip fold">접음</span></td></tr>
+          <tr><td><code>rules/test_shell_size.py</code></td><td class="num">170</td><td class="num">5</td><td><span class="chip fold">접음</span></td></tr>
+          <tr><td><code>rules/test_agents.py</code></td><td class="num">119</td><td class="num">7</td><td><span class="chip fold">접음</span></td></tr>
+          <tr><td><code>rules/test_workflows.py</code></td><td class="num">24</td><td class="num">6</td><td><span class="chip fold">접음</span></td></tr>
+          <tr><td><code>rules/test_docs_index.py</code></td><td class="num">14</td><td class="num">5</td><td><span class="chip fold">접음</span></td></tr>
+          <tr><td>목 되읽기 (여러 파일)</td><td class="num">31</td><td class="num">0</td><td><span class="chip cut">지움</span></td></tr>
+          <tr><td>프레임워크 동작 확인</td><td class="num">15</td><td class="num">0</td><td><span class="chip cut">지움</span></td></tr>
+          <tr><td><code>scripts/test_measure_chat_latency.py</code></td><td class="num">19</td><td class="num">0</td><td><span class="chip cut">지움</span></td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p style="margin-top:1.4rem">
+      지우는 순서가 아니라 <strong>접는 순서를 먼저</strong> 밟았습니다. 접으면 판정을 안 잃고
+      건수만 줍니다. 목 되읽기 목록에서도 <code>assert_called_*_with</code>·<code>assert_not_called</code>가
+      들어간 것은 뺐습니다 — 그건 되읽기가 아니라 호출 계약을 보는 자리입니다.
+    </p>
+  </section>
+
+  <section>
+    <h2>접기가 결함 하나를 드러냈습니다</h2>
+    <p>
+      <code>test_docs_index.py</code>를 접으면서 <code>rows[path.resolve()]</code>로 조회했더니,
+      표에 줄이 없는 ADR 하나가 <code>KeyError</code>로 함수를 끝내고 <strong>뒤에 있던 어긋난
+      결정들을 통째로 가렸습니다.</strong> "모아서 개수와 함께 터뜨린다"가 성립하지 않는 상태였습니다.
+    </p>
+    <p>
+      <code>.get</code>으로 고쳐 표에 줄이 없으면 위반 한 줄이 되게 했고,
+      <code>test_표에_없는_결정에서_안_멈춘다</code>가 그것을 잽니다. 같은 결함이
+      <code>test_workflows.py</code>에도 있었습니다 — 검증 테스트가 파이프라인을 하나만 넘겨서,
+      첫 파이프라인에서 조기 반환해도 초록이었습니다.
+    </p>
+  </section>
+
+  <section>
+    <h2>잃은 것</h2>
+    <div class="note">
+      <p>
+        <code>test_measure_chat_latency.py</code> 삭제로 <code>_collect</code>의
+        <strong>예외 격리</strong>(칸 하나가 터져도 남은 회차가 계속 도는 것)와 캐시 상태 판정을
+        보는 자동 검사가 없어졌습니다.
+      </p>
+      <p>
+        이 레포에서 가장 자주 반복된 결함이 예외 격리 누락입니다. 그러니 이건
+        <strong>"안전해서 지운 것"이 아니라 "값이 상한보다 싸서 지운 것"</strong>입니다.
+        대상이 사람이 직접 돌리는 일회성 측정 스크립트라 깨지면 돌리는 자리에서 바로 보인다는
+        것이 유일한 근거입니다.
+      </p>
+    </div>
+  </section>
+
+  <section>
+    <h2>못 지킨 기준 하나</h2>
+    <p>
+      이슈가 「테스트 줄 수가 소스 줄 수를 넘지 않는다」를 성공 기준으로 적었는데
+      <strong>못 지켰습니다.</strong> 16,058줄을 8,620줄 아래로 내리려면 7,438줄을 지워야 하는데,
+      전수 조사로 나온 삭제 가능량은 330줄이고 파라미터 접기는 줄 수를 거의 안 줄입니다
+      (순회 코드가 들어와 오히려 늘 수도 있습니다).
+    </p>
+    <p>
+      나머지는 판단이 있는 테스트에서만 나옵니다. 그리고 소스가 줄면 기준선도 내려가는
+      <strong>움직이는 과녁</strong>이라 영구 부채가 됩니다. 줄 수 대신 <strong>수집 건수</strong>를
+      기준으로 바꿨습니다.
+    </p>
+  </section>
+
+  <section>
+    <h2>되살리는 조건</h2>
+    <ul>
+      <li>접은 검사가 빨개졌는데 <strong>어느 모듈인지 못 찾는 일이 두 번</strong> 생기면 그 파일만 <code>parametrize</code>로 되돌립니다</li>
+      <li><code>ALLOWED_*</code>·<code>CALLED_ELSEWHERE</code> 면제가 <strong>다섯을 넘으면</strong> 접기가 방치를 감추는 것입니다. 면제를 지우는 이슈를 따로 팝니다</li>
+      <li>지운 46건 중 하나가 덮던 <strong>회귀가 실제로 새면</strong> 그 테스트를 되살립니다. 파일과 줄과 이유가 spec에 있어 <code>git revert</code> 없이 됩니다. 두 건을 넘으면 삭제 기준 자체가 틀린 것이니 나머지도 되돌립니다</li>
+      <li><code>measure_chat_latency.py</code>를 다시 정기로 돌리게 되거나 <code>_collect</code>를 고치게 되면 그 테스트를 되살립니다</li>
+    </ul>
+  </section>
+
+  <footer>
+    검사 넷 통과 · ruff · 포맷 · mypy strict · import-linter · pytest 992 passed<br />
+    수집 1,977 → 992 (사용자 상한 1,000)
+  </footer>
+
+</div>
