@@ -154,3 +154,5 @@ codex 리뷰 지적을 누적합니다. **append만 하고 규칙화하지 않�
 | 2026-07-31 | APP-298 | #81 | tests/evaluation/chatbot/test_generation_quality.py | P3 | 구현 불일치 | 판정자만 폐기 예정 `langchain_community.chat_models.ChatLiteLLM`을 import. 실제 모델 경로는 `langchain_litellm` (수용 — 통일) |
 | 2026-07-31 | APP-298 | #82 | migrations/versions/0004_analysis_sections.py | P1 | 스키마 복구 누락 | 옛 `0004`가 drop한 칼럼을 파일 수정으로 되살릴 수 없음. alembic이 같은 revision을 재실행 안 해서 그 DB는 `UndefinedColumn`으로 죽음 (수용 — `0005` 복구 리비전 추가) |
 | 2026-07-31 | APP-317 | #84 | src/heymoa/infrastructure/agent/context/history.py | P1 | 짝짓기 오류 | 답 없는 `tool_call` 복구가 이력 전체에서 id를 모아, 같은 id가 뒤에 다시 오면 앞선 답을 이번 호출의 것으로 오인해 그냥 지나감 (수용 — 호출 바로 뒤 블록으로 자리 짝짓기) |
+| 2026-08-03 | APP-323 | #85 | harness/v004-2026-08-01/workflows/review/gates/clean.sh | P1 | 게이트 우회 | P1·P2가 남아도 종료를 성공으로 처리해 병합 게이트가 무력화됨 |
+| 2026-08-03 | APP-323 | #85 | harness/v004-2026-08-01/skills/code-review/codex-review-protocol.md | P2 | 문서와 구현 불일치 | 프로토콜이 review.md를 금지하는데 reviewer의 판정은 그 파일을 요구함 |
