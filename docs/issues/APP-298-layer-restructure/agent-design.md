@@ -222,13 +222,21 @@ heymoa-server 쪽 일이라 이슈로 판다. 그전까지는 전체 조회 + �
 `NoteSnapshot` → 프롬프트 블록은 **[제목][요약][전사]** 순서다. 자라는 것이 블록의 맨
 뒤여야 회의 중 캐시가 산다. 요약은 회의가 끝날 때 한 번 생기니 앞에 둬도 한 번만 깨진다.
 
-계측을 처음부터 넣는다. 턴마다 남기는 것은 단계별 시간과 **모델 구간의 내역**이다.
+계측을 처음부터 넣는다. 턴마다 남기는 것은 층별 시간과 **모델 구간의 내역**이다.
 
 ```
+entry_ms                                      첫 단계 전 (세션 열기 · checkpoint 로드)
 context_fetch_ms · assemble_ms                조회와 조립
+tool_ms · model_ms                            도구 실행과 모델 구간
+ttft_<단계>_ms · ttft_model_ms                 첫 토큰 시점의 층별 스냅샷과 남은 몫
+residual_ms                                   잰 층의 합과 총소요의 차이
 prefill_tokens · cache_read_tokens            프리필 크기와 캐시 적중 (usage_metadata)
-first_token_ms · model_ms                     모델 구간
+reasoning_tokens                              추론에 태운 출력 토큰
 ```
+
+단계 시간은 누적이라 도구 왕복이 뒤에서 값을 더 쌓는다. 첫 토큰까지 무엇이 얼마나
+먹었나는 `ttft_*`가 얼려 둔 값으로 본다. `residual_ms`가 크면 아직 안 잰 구간이
+남은 것이고, 승인 대기와 checkpoint 저장이 거기 들어간다.
 
 병목이 모델 호출이므로 `first_token_ms`를 `cache_read_tokens`와 붙여 봐야 원인이
 갈린다. 캐시 미스가 많으면 순서가 흔들리는 것이고, 적중인데도 느리면 컨텍스트
