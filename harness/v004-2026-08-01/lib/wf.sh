@@ -20,11 +20,10 @@ wf_issue_title() {
   head -1 "$1" | sed -E 's/^[A-Za-z]+-[0-9]+ *(\[[^]]*\] *)?//'
 }
 
-#   wf_fetch_issue <이슈키> <출력 파일>
-# 못 받으면 실패입니다. 본문 없이 도는 파이프라인은 엉뚱한 것을 설계하고도 완주합니다
+#   wf_fetch_issue <이슈키> <출력 파일>   매번 새로 받습니다
+# 캐시는 Done 된 이슈를 Todo 로 보이게 하고, 본문이 없으면 엉뚱한 설계가 완주합니다
 wf_fetch_issue() {
   local issue=$1 out=$2 err="$2.err"
-  [ -s "$out" ] && return 0
   if ! uv run python -m scripts.harness_loop.linear show "$issue" >"$out" 2>"$err"; then
     rm -f "$out"
     wf_log "이슈 본문을 못 받았습니다. LINEAR_API_KEY 를 확인하세요"
