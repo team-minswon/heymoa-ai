@@ -11,17 +11,21 @@ flowchart LR
     B --> C["커밋"]
     C --> D["git hook"]
     D --> E["푸시 · PR"]
-    E --> F["CI"]
-    F --> G["리뷰"]
+    E --> G["리뷰"]
     G --> H["병합"]
     H --> I["CD"]
 
     B -.->|"우회: Bash로 쓰기"| C
     D -.->|"우회: --no-verify"| E
+
+    W["워크플로 판정<br/>`build` 마지막 단계"] --> C
 ```
 
-점선이 우회로다. **앞쪽은 전부 우회 가능하고, 실제로 막는 것은 CI부터다.**
-앞쪽은 빨리 알려주는 장치이지 강제가 아니다.
+점선이 우회로다. **GitHub CI를 지운 뒤로 우회 불가능한 자리가 없다.**
+
+실제로 막는 것은 이제 둘이다. 하네스를 거친 작업은 `build` 의 마지막 단계가 검사 넷을
+돌리고, 그 밖의 것은 사람이 병합할 때 본다. **손으로 커밋해서 바로 미는 경로는
+아무도 안 본다.** 그것이 지금의 값이다.
 
 ## 층별 목록
 
@@ -47,16 +51,9 @@ flowchart LR
 | `commit-msg` | 커밋 제목이 규약인가 | 막는다 |
 
 `main`·`dev`·`<이름>/dev`·`<이름>/main`과 detached HEAD는 건너뛴다.
-**`--no-verify`로 우회된다.** 강제는 CI 몫이다.
+**`--no-verify`로 우회된다.** CI를 지운 뒤로 이것을 강제하는 자리가 없다.
 
-### ③ PR을 올릴 때 — CI (`.github/workflows/ci.yml`)
-
-| 잡 | 무엇 | 언제 |
-|---|---|---|
-| `convention` | 브랜치명 · `origin/<base>..HEAD`의 커밋 제목 전부 | PR에서만 |
-| `check` | 아래 다섯 | push·PR |
-
-`check`가 도는 다섯이다.
+### ③ 워크플로가 돌 때 — `build` 의 마지막 단계
 
 | 무엇 | 명령 |
 |---|---|
@@ -66,11 +63,14 @@ flowchart LR
 | 레이어 의존 | `uv run lint-imports` |
 | 테스트 | `uv run pytest` |
 
-`docker compose config --quiet`로 배포 스키마도 본다.
+**하네스를 거친 작업만 걸린다.** 손으로 커밋하면 안 걸린다.
+
+GitHub CI는 2026-08-03에 지웠다. Actions 과금이 이유다. 되돌리려면
+`.github/workflows/ci.yml` 을 git 이력에서 되살리면 된다.
 
 ### ④ 테스트 안에서 — 규칙 검사
 
-`uv run pytest`가 돌리므로 CI에 딸려 들어간다. **막는 힘은 CI와 같다.**
+`uv run pytest`가 돌리므로 `build` 의 검사에 딸려 들어간다.
 
 | 파일 | 무엇을 막나 |
 |---|---|
@@ -128,8 +128,8 @@ flowchart LR
 
 | 무엇 | 왜 과한가 |
 |---|---|
-| 브랜치·커밋 규약이 **세 곳** | git hook · CI `convention` 잡 · `test_conventions.py`. 스크립트는 하나(`check-conventions.sh`)라 사실은 한 벌이지만, 실패를 세 번 본다 |
-| 검사 넷이 **세 곳** | CI `check` 잡 · `workflows/checks/stages/` · CLAUDE.md 명령표. **v004가 세 번째를 새로 만들었다** |
+| 브랜치·커밋 규약이 **두 곳** | git hook · `test_conventions.py`. CI 잡을 지워서 하나 줄었다 |
+| 검사 넷이 **두 곳** | `workflows/checks/stages/` · `build` 의 마지막 단계 |
 | 규칙 검사가 `pytest`에 섞임 | 코드 테스트가 깨진 건지 규약을 어긴 건지 출력만 봐서는 안 갈린다 |
 
 ## 빈 곳
@@ -137,6 +137,7 @@ flowchart LR
 | 무엇 | 지금 |
 |---|---|
 | **배포에 사람 게이트가 없다** | `dev` push → 자동 배포. 되돌리기 비싼데 아무도 안 본다 |
+| **손으로 커밋한 것을 아무도 안 본다** | CI를 지운 뒤 생겼다. 하네스 밖 경로에 판정이 없다 |
 | **계획 없이 구현이 시작된다** | spec·plan을 요구하는 것이 산문뿐. APP-263이 그렇게 나왔다 |
 | **리뷰 회차 상한이 강제가 아니다** | 프로토콜이 3회라 적었는데 APP-151 PR 하나가 원장에 16건을 남겼다 |
 | **테스트가 진짜인지 아무도 안 본다** | `assert True`도 검사 넷을 통과한다 |
