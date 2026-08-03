@@ -5,6 +5,7 @@
 """
 
 import asyncio
+from collections.abc import Iterator
 
 import httpx
 import openai
@@ -28,10 +29,9 @@ TIMEOUTS = (
 RETRYABLE = (
     openai.APIConnectionError,
     openai.RateLimitError,
-    openai.InternalServerError,
     httpx.TransportError,
 )
-"""타임아웃 말고 다시 해볼 값이 있는 실패입니다.
+"""타임아웃 말고 다시 해볼 값이 있는 실패입니다. 5xx는 아래에서 상태 코드로 봅니다.
 
 **429를 빼지 않습니다.** 재시도가 그것을 먹는다는 전제로 동시 실행에 상한을 안 두고
 있습니다 (`docs/decisions/2026-07-31-no-analysis-concurrency-cap.md`).
@@ -39,22 +39,36 @@ RETRYABLE = (
 """
 
 
-def _in_chain(exc: BaseException, kinds: tuple[type[BaseException], ...]) -> bool:
-    """원인 사슬을 따라갑니다. LangChain이 감싸서 올려보내는 경우가 있습니다."""
+def _chain(exc: BaseException) -> Iterator[BaseException]:
+    """원인 사슬을 따라갑니다. LangChain이 감싸서 올려보내는 경우가 있습니다.
+
+    `raise ... from None`으로 지운 원인은 안 따라갑니다. 지운 쪽이 "이건 저것과
+    무관하다"고 말한 것이라, 그걸 세면 400이 429의 사슬을 타고 재시도됩니다.
+    """
     seen: set[int] = set()
     current: BaseException | None = exc
     while current is not None and id(current) not in seen:
         seen.add(id(current))
-        if isinstance(current, kinds):
-            return True
-        current = current.__cause__ or current.__context__
-    return False
+        yield current
+        if current.__cause__ is not None:
+            current = current.__cause__
+        elif current.__suppress_context__:
+            current = None
+        else:
+            current = current.__context__
 
 
 def is_timeout(exc: BaseException) -> bool:
-    return _in_chain(exc, TIMEOUTS)
+    return any(isinstance(each, TIMEOUTS) for each in _chain(exc))
 
 
 def worth_retrying(exc: Exception) -> bool:
     """`retry_policy`가 다시 부를지 정합니다. 아는 것만 참입니다."""
-    return _in_chain(exc, TIMEOUTS + RETRYABLE)
+    return any(_retryable(each) for each in _chain(exc))
+
+
+def _retryable(exc: BaseException) -> bool:
+    if isinstance(exc, TIMEOUTS + RETRYABLE):
+        return True
+    # 게이트웨이가 낸 5xx입니다. 타입으로 보면 provider마다 다른 클래스라 샙니다.
+    return isinstance(exc, openai.APIStatusError) and exc.status_code >= 500

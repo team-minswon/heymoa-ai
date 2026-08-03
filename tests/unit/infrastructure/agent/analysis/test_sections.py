@@ -271,20 +271,15 @@ def test_게이트웨이_429가_litellm_타입으로_와도_다시_부른다() -
     assert worth_retrying(_litellm_error(litellm_errors.RateLimitError, 429))
 
 
-@pytest.mark.xfail(
-    reason="litellm.ServiceUnavailableError가 openai.InternalServerError의 하위가 아닙니다",
-    strict=True,
-)
 def test_게이트웨이_503도_다시_부른다() -> None:
-    """503은 다시 해볼 값이 있는 실패인데 지금 목록이 못 알아봅니다.
+    """**5xx는 타입이 아니라 상태 코드로 봅니다.**
 
-    litellm은 503을 `ServiceUnavailableError`로 올리고, 그것은
-    `openai.APIStatusError` 바로 아래라 `openai.InternalServerError`에 안 걸립니다.
+    litellm은 503을 `ServiceUnavailableError`로 올리고, 그것은 `openai.APIStatusError`
+    바로 아래라 `openai.InternalServerError`를 찾는 방식으로는 샙니다.
     """
     assert worth_retrying(_litellm_error(litellm_errors.ServiceUnavailableError, 503))
 
 
-@pytest.mark.xfail(reason="원인을 지운 __context__까지 사슬로 셉니다", strict=True)
 def test_원인을_지운_400은_다시_부르지_않는다() -> None:
     """**`from None`은 "이 원인은 내 것이 아니다"라는 선언입니다.**
 

@@ -22,5 +22,7 @@ def _block(part: Any) -> str:
     if isinstance(part, str):
         return part
     if isinstance(part, Mapping) and part.get("type") == "text":
-        return str(part.get("text", ""))
+        text = part.get("text")
+        # 자리만 잡아 둔 블록은 `text`가 비어 있습니다. 문자열로 찍으면 "None"이 화면에 나갑니다.
+        return text if isinstance(text, str) else ""
     return ""

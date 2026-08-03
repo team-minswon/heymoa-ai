@@ -4,8 +4,6 @@
 Responses API로 옮기면 옵니다 (APP-353). 그때 답이 빈 채로 턴이 성공하지 않게 합니다.
 """
 
-import pytest
-
 from heymoa.infrastructure.agent.text import text_of
 
 
@@ -39,11 +37,9 @@ def test_bytes는_텍스트가_아니다() -> None:
     assert text_of(b"\x80\x81") == ""
 
 
-@pytest.mark.xfail(reason="`text`가 문자열이 아니면 그 값을 문자열로 찍습니다", strict=True)
 def test_비어_있는_텍스트_블록은_아무것도_안_낸다() -> None:
-    """**`"None"`이 화면에 그대로 나갑니다.**
+    """자리만 잡아 둔 블록을 `text: null`로 보내는 provider가 있습니다.
 
-    자리만 잡아 둔 블록을 `text: null`로 보내는 provider가 있고, 그 값이 답에
-    붙으면 턴은 성공으로 끝나면서 사용자는 `None`을 읽습니다.
+    문자열로 찍으면 `None`이 화면에 나가고, 답이 안 빈 것으로 보여 턴은 성공으로 끝납니다.
     """
     assert text_of([{"type": "text", "text": None}]) == ""
