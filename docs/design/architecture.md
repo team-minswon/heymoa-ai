@@ -53,7 +53,7 @@ flowchart LR
 flowchart TB
     M["main<br/>진입점 — 조립과 웹 표면을 둘 다 안다"]
     PR["presentation<br/>FastAPI 라우터 · wire 스키마 · SSE 프레이밍"]
-    INF["infrastructure<br/>LangGraph · litellm · Postgres · httpx"]
+    INF["infrastructure<br/>LangGraph · OpenAI · litellm · Postgres · httpx"]
     APP["application<br/>서비스 · 정책 · 인터페이스 · DTO"]
     DOM["domain<br/>엔티티 · 값 객체 · 규칙"]
 
@@ -102,7 +102,7 @@ src/heymoa/
 │   ├── policies/        섹션 · 역할 · 콜백 대상 · 실패 코드
 │   ├── interfaces/      안쪽이 정의하고 바깥이 구현하는 것
 │   └── dto/             경계를 넘는 단순한 데이터
-├── infrastructure/      LangGraph · litellm · Postgres · httpx
+├── infrastructure/      LangGraph · OpenAI · litellm · Postgres · httpx
 │   ├── agent/           그래프 — 오케스트레이터 · provider · 갈래 · 컨텍스트 · 스트림
 │   │   ├── analysis/    섹션 노드와 분석기
 │   │   ├── branches/    갈래

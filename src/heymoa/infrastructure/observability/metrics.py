@@ -91,11 +91,7 @@ class TurnMetrics:
     prefill_tokens: int = 0
     cache_read_tokens: int = 0
     cache_write_tokens: int = 0
-    """캐시에 새로 써 넣은 몫입니다.
-
-    최신 모델부터 쓰기가 안 읽힌 입력의 1.25배로 과금됩니다. 적중률만 보면 요금이
-    올랐는지 내렸는지 판정이 안 됩니다.
-    """
+    """캐시에 새로 써 넣은 몫입니다. 적중률만으로는 캐시가 남는 장사였는지 안 갈립니다."""
 
     reasoning_tokens: int = 0
     events: int = 0
@@ -241,8 +237,8 @@ class TurnMetrics:
     def _scores(self, total: float) -> list[tuple[str, float]]:
         """점수로 남길 것들입니다. 캐시 비율은 추세로 봐야 해서 로그로는 안 보입니다.
 
-        적중과 쓰기를 같이 남깁니다. 쓰기가 안 읽힌 입력보다 비싸서, 적중률만으로는
-        전환이 요금을 올렸는지 내렸는지 못 가립니다.
+        적중과 쓰기를 같이 남깁니다. 되돌리는 기준이 두 비율에 걸려 있습니다
+        (`docs/decisions/2026-08-03-responses-api-without-server-state.md`).
         """
         scores = [("total_seconds", total), ("tool_roundtrips", float(self.tools))]
         if self.first_output is not None:
