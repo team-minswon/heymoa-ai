@@ -12,6 +12,8 @@ from typing import Any
 
 from langchain_core.messages import AnyMessage, SystemMessage, ToolMessage
 
+from heymoa.infrastructure.agent.text import text_of
+
 __all__ = ["ABORTED", "DEMOTE_AFTER", "MAX_HISTORY_CHARS", "fold"]
 
 ABORTED = "(이 도구는 실행되지 않았습니다. 앞선 대화가 중간에 끊겼습니다)"
@@ -150,4 +152,10 @@ def _has_calls(message: AnyMessage) -> bool:
 
 
 def _size(messages: Sequence[AnyMessage]) -> int:
-    return sum(len(str(message.content)) for message in messages)
+    """모델에게 실제로 실릴 텍스트만 셉니다.
+
+    답이 블록 목록으로 올 때 통째로 문자열로 찍으면 JSON 껍데기와 추론 블록까지
+    예산에 들어갑니다. 그러면 실제 대화보다 훨씬 일찍 앞부분을 접는데, 로그에는
+    아무것도 안 남고 답 품질만 떨어집니다.
+    """
+    return sum(len(text_of(message.content)) for message in messages)

@@ -5,7 +5,6 @@
 """
 
 import asyncio
-from collections.abc import Callable
 from typing import Any
 
 from langchain_core.language_models import BaseChatModel
@@ -16,14 +15,13 @@ from heymoa.application.policies.chat import HistoryLimits, ResolvedProfile
 from heymoa.infrastructure.agent.context.history import fold
 from heymoa.infrastructure.agent.context.retrievers import Retriever
 from heymoa.infrastructure.agent.orchestrator.binding import Binding
-from heymoa.infrastructure.agent.state import MESSAGES, TURN_CONTENT, AgentState
+from heymoa.infrastructure.agent.state import MESSAGES, TURN_CONTENT, AgentState, Node
+from heymoa.infrastructure.agent.text import text_of
 from heymoa.infrastructure.llm.prompts import PromptSource, call_linked
 from heymoa.infrastructure.observability import ASSEMBLE, CONTEXT_FETCH, MODEL
 from heymoa.infrastructure.runtime import AgentContext
 
 __all__ = ["build_model_node"]
-
-type Node = Callable[..., Any]
 
 
 def build_model_node(
@@ -59,13 +57,7 @@ def build_model_node(
         metrics.record_usage(response.usage_metadata)
         return {
             MESSAGES: [response],
-            TURN_CONTENT: state.get(TURN_CONTENT, "") + _text(response),
+            TURN_CONTENT: state.get(TURN_CONTENT, "") + text_of(response.content),
         }
 
     return call_model
-
-
-def _text(message: AIMessage) -> str:
-    if isinstance(message.content, str):
-        return message.content
-    return "".join(part for part in message.content if isinstance(part, str))

@@ -24,7 +24,7 @@ from heymoa.domain.exceptions import DomainError
 from heymoa.domain.value_objects.approval import ApprovalDecision, ApprovalRequest
 from heymoa.infrastructure.agent.orchestrator import AgentGraph
 from heymoa.infrastructure.agent.state import MESSAGE_ID, MESSAGES, TURN_CONTENT, AgentState
-from heymoa.infrastructure.agent.stream.events import GraphEvents
+from heymoa.infrastructure.agent.stream.events import MODES, GraphEvents
 from heymoa.infrastructure.observability import ERROR, OK
 from heymoa.infrastructure.runtime import AgentContext
 
@@ -83,8 +83,8 @@ class GraphSession(AgentSession):
         metrics = self._context.metrics
         metrics.count_event()
         if isinstance(event, TextDelta):
-            # 빈 델타는 안 셉니다. 화면에 아무것도 안 뜹니다.
-            if event.delta:
+            # 빈 델타와 공백만 있는 델타는 안 셉니다. 화면에 아무것도 안 뜹니다.
+            if event.delta.strip():
                 metrics.mark_output()
         elif isinstance(event, ToolStarted):
             metrics.count_tool()
@@ -101,11 +101,10 @@ class GraphSession(AgentSession):
             payload,
             config=config,
             context=self._context,
-            stream_mode=[MESSAGES, "updates"],
+            stream_mode=list(MODES),
             subgraphs=True,
         ):
-            translate = self._events.messages if mode == MESSAGES else self._events.updates
-            for event in translate(tuple(namespace), item):
+            for event in self._events.translate(str(mode), tuple(namespace), item):
                 yield event
 
     async def _conclude(self, config: RunnableConfig) -> AsyncGenerator[TurnEvent, None]:
@@ -118,7 +117,8 @@ class GraphSession(AgentSession):
             yield ApprovalRequested(_approval(snapshot.interrupts[0].value))
             return
         values = snapshot.values if isinstance(snapshot.values, Mapping) else {}
-        content = str(values.get(TURN_CONTENT, ""))
+        # 공백만 남은 답은 빈 답과 같게 다룹니다.
+        content = str(values.get(TURN_CONTENT, "")).strip()
         if not content:
             raise DomainError(NO_ANSWER)
         yield TurnFinished(str(values.get(MESSAGE_ID, self._message_id)), content)

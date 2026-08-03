@@ -3,7 +3,7 @@
 어떻게 만드는지는 `models.py`에 있습니다. 여기는 몇 개 만드는지만 봅니다.
 """
 
-from langchain_litellm import ChatLiteLLM
+from langchain_core.language_models import BaseChatModel
 
 from heymoa.application.policies.nodes import NodeSpec
 from heymoa.infrastructure.llm import models
@@ -17,9 +17,9 @@ class ModelRegistry:
     def __init__(self, api_key: str | None = None, api_base: str | None = None) -> None:
         self._api_key = api_key or None
         self._api_base = api_base or None
-        self._models: dict[tuple[str, str], ChatLiteLLM] = {}
+        self._models: dict[tuple[str, str], BaseChatModel] = {}
 
-    def chat_model(self, spec: NodeSpec) -> ChatLiteLLM:
+    def chat_model(self, spec: NodeSpec) -> BaseChatModel:
         key = (spec.model, spec.effort.value)
         if key not in self._models:
             self._models[key] = models.build(spec, self._api_key, self._api_base)

@@ -7,15 +7,19 @@ SDK는 매번 "No active span" 경고만 뱉고 조용히 아무것도 안 했�
 """
 
 import logging
+import time
 from typing import Any
 
 import pytest
 
 from heymoa.infrastructure.observability.metrics import (
     ABORTED,
+    ASSEMBLE,
     CHAT,
+    CONTEXT_FETCH,
     MODEL,
     OK,
+    TOOL,
     TurnMetrics,
     measure,
 )
@@ -119,6 +123,47 @@ def test_프리필이_없으면_적중률을_안_남긴다(client: _Client) -> N
     assert "cache_hit_ratio" not in {score["name"] for score in client.scores}
 
 
+def test_캐시_쓰기_토큰을_센다() -> None:
+    """**최신 모델부터 캐시 쓰기가 안 읽힌 입력보다 비쌉니다.**
+
+    적중률만 보면 프리픽스가 흔들려서 매 호출이 새로 쓰이고 있어도 안 보입니다.
+    """
+    metrics = _metrics()
+    metrics.record_usage(
+        {"input_tokens": 1000, "input_token_details": {"cache_read": 100, "cache_creation": 400}}
+    )
+
+    assert metrics.cache_write_tokens == 400
+
+
+def test_프리필이_있으면_캐시_쓰기_비율도_남긴다(client: _Client) -> None:
+    metrics = _metrics()
+    metrics.record_usage(
+        {"input_tokens": 1000, "input_token_details": {"cache_read": 100, "cache_creation": 400}}
+    )
+    metrics.bind_trace([_Handler("trace-abc")])
+    metrics.done()
+
+    assert next(s for s in client.scores if s["name"] == "cache_write_ratio")["value"] == 0.4
+
+
+def test_쓰기를_안_주는_provider도_그냥_센다() -> None:
+    """Bedrock과 구버전 응답에는 이 키가 없습니다. 없으면 0이고 예외가 아닙니다."""
+    metrics = _metrics()
+    metrics.record_usage({"input_tokens": 1000, "input_token_details": {"cache_read": 400}})
+
+    assert (metrics.cache_read_tokens, metrics.cache_write_tokens) == (400, 0)
+
+
+def test_프리필이_없으면_쓰기_비율을_안_남긴다(client: _Client) -> None:
+    """0으로 나누게 됩니다. 0%로 남기면 캐시를 안 쓴 것으로 읽힙니다."""
+    metrics = _metrics()
+    metrics.bind_trace([_Handler("trace-abc")])
+    metrics.done()
+
+    assert "cache_write_ratio" not in {score["name"] for score in client.scores}
+
+
 def test_langfuse_실패가_실행을_끊지_않는다(monkeypatch: pytest.MonkeyPatch) -> None:
     """관측이 본 기능을 끌고 내려가면 안 됩니다."""
 
@@ -208,3 +253,221 @@ def test_단계_이름이_로그_필드_이름이_된다(caplog: pytest.LogCaptu
             pass
 
     assert f"{MODEL}_ms=" in caplog.records[-1].getMessage()
+
+
+def _fields(caplog: pytest.LogCaptureFixture) -> dict[str, str]:
+    """지표 한 줄을 `이름=값` 사전으로 되돌립니다. 대시보드가 읽는 모양 그대로 봅니다."""
+    line = caplog.records[-1].getMessage().removeprefix("실행 지표: ")
+    return dict(part.split("=", 1) for part in line.split() if "=" in part)
+
+
+def _layered(metrics: TurnMetrics) -> None:
+    """모델 호출 한 번인 턴입니다. 조회 → 조립 → 첫 토큰 순으로 갑니다."""
+    with metrics.stage(CONTEXT_FETCH):
+        time.sleep(0.005)
+    with metrics.stage(ASSEMBLE):
+        time.sleep(0.002)
+    metrics.mark_output()
+
+
+def test_첫_토큰까지의_층을_더하면_ttft가_된다(caplog: pytest.LogCaptureFixture) -> None:
+    """**뺄셈으로 구하면 안 잰 시간이 전부 모델 몫으로 넘어갑니다.** 그래서 층이 딱 맞아야 합니다."""
+    with caplog.at_level(logging.INFO), measure(CHAT, "chat-1", []) as metrics:
+        _layered(metrics)
+
+    got = _fields(caplog)
+    layers = ("entry_ms", "ttft_context_fetch_ms", "ttft_assemble_ms", "ttft_model_ms")
+
+    assert sum(int(got[name]) for name in layers) == int(got["first_token_ms"])
+
+
+def test_그래프에_들어가기까지가_entry로_따로_남는다(caplog: pytest.LogCaptureFixture) -> None:
+    """세션 열기와 checkpoint 로드가 여기입니다. 안 재면 모델이 느린 것으로 읽힙니다."""
+    with caplog.at_level(logging.INFO), measure(CHAT, "chat-1", []) as metrics:
+        time.sleep(0.01)
+        _layered(metrics)
+
+    assert int(_fields(caplog)["entry_ms"]) >= 9
+
+
+def test_첫_토큰_뒤의_조회는_ttft_층을_안_흔든다(caplog: pytest.LogCaptureFixture) -> None:
+    """도구 왕복이 `context_fetch`를 더 쌓아도 첫 토큰까지의 값은 그 시점 그대로여야 합니다."""
+    with caplog.at_level(logging.INFO), measure(CHAT, "chat-1", []) as metrics:
+        _layered(metrics)
+        with metrics.stage(CONTEXT_FETCH):
+            time.sleep(0.02)
+
+    got = _fields(caplog)
+
+    assert int(got["context_fetch_ms"]) - int(got["ttft_context_fetch_ms"]) >= 19
+
+
+def test_첫_토큰이_없으면_층을_아예_안_낸다(caplog: pytest.LogCaptureFixture) -> None:
+    """0으로 내면 즉시 답한 턴으로 읽힙니다. 한 글자도 못 낸 턴과 구별이 안 됩니다."""
+    with caplog.at_level(logging.INFO), measure(CHAT, "chat-1", []) as metrics:
+        with metrics.stage(CONTEXT_FETCH):
+            time.sleep(0.005)
+
+    assert not [name for name in _fields(caplog) if name.startswith("ttft_")]
+
+
+def test_잰_층의_합과_총소요의_차이가_잔차로_남는다(caplog: pytest.LogCaptureFixture) -> None:
+    """승인 대기와 checkpoint 저장이 여기 앉습니다. 이것을 도구 시간이라고 부르지 않습니다."""
+    with caplog.at_level(logging.INFO), measure(CHAT, "chat-1", []) as metrics:
+        _layered(metrics)
+        time.sleep(0.02)
+
+    assert int(_fields(caplog)["residual_ms"]) >= 19
+
+
+def test_도구를_두_번_돌면_시간이_합쳐진다(caplog: pytest.LogCaptureFixture) -> None:
+    with caplog.at_level(logging.INFO), measure(CHAT, "chat-1", []) as metrics:
+        for _ in range(2):
+            with metrics.stage(TOOL):
+                time.sleep(0.01)
+
+    assert int(_fields(caplog)["tool_ms"]) >= 19
+
+
+def test_도구를_안_쓴_턴에는_도구_시간이_안_나온다(caplog: pytest.LogCaptureFixture) -> None:
+    """0으로 내면 도구가 순식간에 끝난 턴으로 읽혀서 진짜 도구 턴과 안 갈립니다."""
+    with caplog.at_level(logging.INFO), measure(CHAT, "chat-1", []) as metrics:
+        _layered(metrics)
+
+    assert "tool_ms" not in _fields(caplog)
+
+
+def test_추론에_태운_토큰을_센다() -> None:
+    """effort를 낮췄을 때 무엇이 줄었는지를 이 값이 설명합니다."""
+    metrics = _metrics()
+    metrics.record_usage({"input_tokens": 10, "output_token_details": {"reasoning": 512}})
+    metrics.record_usage({"input_tokens": 10, "output_token_details": {"reasoning": 128}})
+
+    assert metrics.reasoning_tokens == 640
+
+
+def test_출력_토큰과_추론_토큰을_따로_센다() -> None:
+    """서술을 줄여서 무엇이 줄었는지는 출력 토큰이 말합니다. 추론과 겹쳐 세면 안 갈립니다."""
+    metrics = _metrics()
+    metrics.record_usage({"output_tokens": 120, "output_token_details": {"reasoning": 80}})
+
+    assert (metrics.output_tokens, metrics.reasoning_tokens) == (120, 80)
+
+
+def test_출력_토큰을_안_주는_provider도_0으로_센다() -> None:
+    metrics = _metrics()
+    metrics.record_usage({"input_tokens": 10})
+
+    assert metrics.output_tokens == 0
+
+
+def test_출력_토큰이_호출마다_누적된다() -> None:
+    """도구 왕복 때문에 실행 하나에 모델 호출이 여러 번입니다. 마지막 값으로 덮으면 안 됩니다."""
+    metrics = _metrics()
+    metrics.record_usage({"output_tokens": 30})
+    metrics.record_usage({"output_tokens": 12})
+
+    assert metrics.output_tokens == 42
+
+
+def test_출력_토큰이_로그_한_줄에_실린다(caplog: pytest.LogCaptureFixture) -> None:
+    """이 값이 로그에 없으면 서술 감축이 들었는지를 판정할 자리가 없습니다."""
+    with caplog.at_level(logging.INFO), measure(CHAT, "chat-1", []):
+        pass
+
+    assert _fields(caplog)["output_tokens"] == "0"
+
+
+def test_출력_토큰도_trace에_점수로_남는다(client: _Client) -> None:
+    metrics = _metrics()
+    metrics.record_usage({"output_tokens": 120})
+    metrics.bind_trace([_Handler("trace-abc")])
+    metrics.done()
+
+    assert next(s for s in client.scores if s["name"] == "output_tokens")["value"] == 120.0
+
+
+@pytest.mark.parametrize("value", [None, "백이십", [], object(), float("nan")])
+def test_출력_토큰이_수가_아니면_0으로_세고_실행을_안_끊는다(value: Any) -> None:
+    """계측이 응답을 받은 **뒤에** 붙습니다. 여기서 터지면 이미 만든 답을 통째로 버립니다."""
+    metrics = _metrics()
+    metrics.record_usage({"output_tokens": value})
+
+    assert metrics.output_tokens == 0
+
+
+def test_출력_토큰이_0이면_점수를_안_남긴다(client: _Client) -> None:
+    """0은 "모델이 아무 토큰도 안 냈다"가 아니라 **usage를 못 받았다**는 뜻입니다.
+
+    분포에 0을 섞으면 중앙값이 내려가서, 서술을 줄인 효과와 구별이 안 됩니다.
+    되돌리는 기준이 그 중앙값에 걸려 있습니다 (`docs/issues/APP-355-preamble-trim/spec.md`).
+    """
+    metrics = _metrics()
+    metrics.record_usage({"input_tokens": 10, "output_tokens": 0})
+    metrics.bind_trace([_Handler("trace-abc")])
+    metrics.done()
+
+    assert "output_tokens" not in {score["name"] for score in client.scores}
+
+
+def test_출력_토큰_점수가_터져도_실행을_안_끊는다(
+    monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    """점수 하나가 는다고 관측이 본 기능을 끌고 내려갈 자리가 생기면 안 됩니다.
+
+    점수가 없던 시절의 예외 삼킴이 새 점수에도 그대로 걸리는지를 봅니다.
+    """
+
+    class _Picky:
+        """새 점수 하나만 거부합니다. 앞의 점수에서 터뜨리면 이 테스트가 아무것도 안 봅니다."""
+
+        def create_score(self, **kwargs: Any) -> None:
+            if kwargs["name"] == "output_tokens":
+                raise RuntimeError("Langfuse가 이 값을 거절했습니다")
+
+    monkeypatch.setattr("langfuse.get_client", lambda: _Picky(), raising=False)
+    metrics = _metrics()
+    metrics.record_usage({"output_tokens": 120})
+    metrics.bind_trace([_Handler("trace-abc")])
+
+    with caplog.at_level(logging.DEBUG, logger="heymoa.infrastructure.observability.metrics"):
+        metrics.done()  # 예외가 새면 여기서 터집니다
+
+    assert "실행 지표를 trace에 못 남겼습니다" in caplog.records[-1].getMessage()
+
+
+def test_추론_토큰을_안_주는_provider도_터지지_않는다() -> None:
+    """`output_token_details`가 없거나 사전이 아닌 응답이 옵니다."""
+    metrics = _metrics()
+    metrics.record_usage({"input_tokens": 10})
+    metrics.record_usage({"input_tokens": 10, "output_token_details": "없음"})
+
+    assert metrics.reasoning_tokens == 0
+
+
+@pytest.mark.parametrize("details", [None, object(), ["reasoning"], 0])
+def test_토큰_상세가_사전이_아닌_어떤_값이어도_0으로_센다(details: Any) -> None:
+    """provider마다 이 자리에 무엇을 넣을지가 다릅니다. 사전이 아니면 전부 모르는 값입니다."""
+    metrics = _metrics()
+    metrics.record_usage({"input_tokens": 10, "output_token_details": details})
+
+    assert metrics.reasoning_tokens == 0
+
+
+@pytest.mark.parametrize(
+    "usage",
+    [
+        {"input_tokens": None},
+        {"input_token_details": {"cache_read": None}},
+        {"output_token_details": {"reasoning": None}},
+        {"input_tokens": "열"},
+    ],
+)
+def test_토큰_값이_수가_아니면_0으로_세고_실행을_안_끊는다(usage: dict[str, Any]) -> None:
+    """계측이 모델 호출 뒤에 붙어 있어서, 여기서 터지면 이미 받은 응답을 통째로 버립니다."""
+    metrics = _metrics()
+    metrics.record_usage(usage)
+
+    counted = (metrics.prefill_tokens, metrics.cache_read_tokens, metrics.reasoning_tokens)
+
+    assert counted == (0, 0, 0)

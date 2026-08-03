@@ -43,8 +43,10 @@ def _analyzer(model: Any, policy: AnalysisPolicy | None = None) -> LangGraphAnal
     return LangGraphAnalyzer(policy or POLICY, _FixedRegistry(model), Prompts())
 
 
-class RateLimitedError(Exception):
-    """`RuntimeError`를 쓰면 안 됩니다. LangGraph 기본 정책이 그걸 코드 버그로 보고 넘깁니다."""
+def _rate_limited() -> openai.RateLimitError:
+    """게이트웨이가 내는 429입니다. 우리 재시도 판정이 아는 타입이라야 다시 돕니다."""
+    request = httpx.Request("POST", "http://gateway/v1/chat")
+    return openai.RateLimitError("429", response=httpx.Response(429, request=request), body=None)
 
 
 class FakeModel:
@@ -68,7 +70,7 @@ class FakeModel:
         self.calls.append(label)
         await asyncio.sleep(self.delay)
         if self.fail_on == label:
-            raise RateLimitedError("429")
+            raise _rate_limited()
         return type("Msg", (), {"content": ANSWERS[label]})()
 
 

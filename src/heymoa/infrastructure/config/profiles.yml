@@ -11,12 +11,14 @@
 limits:
   history:
     demote_after: 4      # 이만큼 뒤로 밀린 도구 결과는 한 줄로 접는다
-    max_chars: 24000     # 이력만의 예산. 전사 블록은 context:가 정한다
+    max_chars: 24000     # 이력만의 예산. 전사 블록에는 아직 상한이 없다
   orchestrator_steps: 50 # 갈래를 몇 번 갔다 오나. provider의 max_steps와 다르다
 
 # intent가 가리키는 묶음은 카탈로그에 실재해야 합니다. 없는 것을 적으면 기동이 막힙니다.
 # projects·cycles·pull_requests는 그 도구가 생길 때 한 줄씩 늘립니다.
 providers:
+  # gpt-5/medium: 도구 인자를 정확히 채워야 하는 자리다. 틀리면 왕복이 하나 더 붙어서
+  # 강도를 내려 번 시간이 그대로 없어진다. gpt-5.6-terra는 gpt-5보다 비싸고 자리별 실측이 없다
   linear:
     model: gpt-5
     effort: medium
@@ -27,6 +29,7 @@ providers:
       issues:
         tools: [linear.issues]
 
+  # gpt-5/medium: linear과 같은 이유다. 둘이 갈리면 어느 provider가 느린지 비교가 안 된다
   github:
     model: gpt-5
     effort: medium
@@ -47,6 +50,7 @@ providers:
 profiles:
   # 다른 회의를 되짚는 질문이 있어 검색을 직결합니다. 현재 노트는 컨텍스트가 이미
   # 통째로 들고 있으므로 검색에서 빠집니다 (context: whole_note가 그 뜻입니다).
+  # gpt-5/low: 최종 답을 쓰는 자리라 품질이 그대로 보인다. 지연은 강도로 벌고 모델은 안 내린다
   meeting:
     when: { scope: note, kind: shared }
     context: whole_note
@@ -55,13 +59,16 @@ profiles:
     providers: [linear, github]
 
   # 노트 하나에 대한 질의라 검색이 없습니다. 근거가 눈앞에 다 있습니다.
+  # gpt-5.6-luna/low: 가장 흔한 턴이라 가장 싸야 한다. gpt-5-mini보다 입력·출력 단가가 낮고
+  # 캐시 쓰기가 1.25배로 붙어도 입력 단가가 그것과 같아진다. 되돌리는 조건은 spec에 있다
   note:
     when: { scope: note }
     context: whole_note
-    orchestrator: { model: gpt-5-mini, effort: low, prompt: chat/note }
+    orchestrator: { model: gpt-5.6-luna, effort: low, prompt: chat/note }
     providers: [linear, github]
 
   # 조건이 없어서 나머지가 전부 여기로 옵니다. 컨텍스트가 목록뿐이라 검색이 주력입니다.
+  # gpt-5/low: 목록만 보고 검색할지 넘길지 정한다. 잘못 고르면 헛돌아서 판단 자체가 품질이다
   workspace:
     when: {}
     context: note_index

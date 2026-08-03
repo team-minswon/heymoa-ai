@@ -9,10 +9,11 @@ from heymoa.application.dto.notes import (
     WorkspaceNotes,
 )
 
-__all__ = ["SPOKEN", "TITLE", "brief", "snapshot", "workspace"]
+__all__ = ["DEFAULT_SUMMARY", "SPOKEN", "TITLE", "brief", "snapshot", "workspace"]
 
 TITLE = "7월 3주차 스프린트 회의"
 SPOKEN = "배포 스크립트를 고칩시다"
+DEFAULT_SUMMARY = NoteSummary(overview="배포 논의", action_items="- 고치기", insights="- 수동이다")
 
 
 def snapshot(
@@ -20,6 +21,7 @@ def snapshot(
     *,
     status: MeetingStatus = MeetingStatus.ENDED,
     summarized: bool = True,
+    summary: NoteSummary | None = None,
 ) -> NoteSnapshot:
     """끝난 회의의 노트입니다. 진행 중이면 요약이 `None`입니다 — 빈 요약과 다릅니다."""
     return NoteSnapshot(
@@ -27,9 +29,7 @@ def snapshot(
         title=TITLE,
         status=status,
         lines=(SpokenLine(SPOKEN, 0),),
-        summary=NoteSummary(overview="배포 논의", action_items="- 고치기", insights="- 수동이다")
-        if summarized
-        else None,
+        summary=(summary or DEFAULT_SUMMARY) if summarized else None,
     )
 
 

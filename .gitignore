@@ -18,7 +18,9 @@ wheels/
 # wf 라이브 상태 — 지금 무엇이 도는가. 세션마다 갈리므로 커밋하지 않는다.
 # 남겨야 하는 기록은 이슈 폴더로 따로 뽑는다 (docs/issues/APP-323-…/diagnosis.md 참고)
 .harness/runs/
+.harness*.out
 .harness/*.out
+/.harness-*.out
 
 # worktree (superpowers/Claude Code가 생성)
 .worktrees/
@@ -30,3 +32,6 @@ wheels/
 # 밖에서 받아오는 skill 묶음. 각자 자기 환경에 받는 것이지 레포가 나르는 게 아니다
 .agents/
 skills-lock.json
+
+# wf 러너가 프롬프트를 떨구는 자리
+.harness-work.out

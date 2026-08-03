@@ -3,15 +3,18 @@
 전체를 다시 도는 것과 다릅니다 — 그건 이미 성공한 섹션의 돈을 다시 씁니다. 흔들리는
 섹션이 어느 것인지는 Langfuse가 알려주고, 그때 그 섹션의 `retry:` 한 줄만 올립니다.
 
-**타임아웃이 재시도되는지 반드시 봅니다.** LangGraph 기본 `retry_on`은 `OSError` 하위를
-코드 버그로 보고 거르는데 `TimeoutError`가 거기 듭니다. 기본값으로 두면 가장 다시 해볼
-값이 있는 실패에서 재시도가 한 번도 안 일어납니다.
+**무엇을 다시 부르는지 반드시 봅니다.** 판정은 `timeouts.py`의 목록 둘이 갖습니다.
+타임아웃과 429가 빠지면 가장 다시 해볼 값이 있는 실패에서 재시도가 안 일어나고,
+400이 들어가면 같은 요청에 과금만 세 번 납니다.
 """
 
 import asyncio
 from typing import Any
 
+import httpx
+import openai
 import pytest
+from litellm import exceptions as litellm_errors
 
 from heymoa.application.policies.sections import AnalysisLimits, AnalysisPolicy, SectionPolicy
 from heymoa.infrastructure.agent.analysis import build_analysis_graph, retry_policy
@@ -226,8 +229,70 @@ def test_max_attempts는_첫_시도를_포함한다() -> None:
 
 
 def test_우리_버그는_다시_부르지_않는다() -> None:
-    """두 번 불러도 같습니다. LangGraph의 판정을 그대로 씁니다."""
+    """두 번 불러도 같습니다."""
     assert not worth_retrying(ValueError("우리 실수"))
+
+
+def _openai_error(kind: type[openai.APIStatusError], status: int) -> openai.APIStatusError:
+    request = httpx.Request("POST", "http://gateway/v1/chat")
+    return kind("오류", response=httpx.Response(status, request=request), body=None)
+
+
+def test_429는_다시_부른다() -> None:
+    """섹션 셋이 같이 돌면 게이트웨이가 이걸 냅니다. 안 부르면 섹션이 빈 채로 나갑니다."""
+    assert worth_retrying(_openai_error(openai.RateLimitError, 429))
+
+
+def test_감싼_연결_실패도_알아본다() -> None:
+    """LangChain이 원인을 감싸도 사슬을 걷습니다."""
+    wrapped = RuntimeError("모델 호출 실패")
+    wrapped.__cause__ = openai.APIConnectionError(request=httpx.Request("POST", "http://x"))
+
+    assert worth_retrying(wrapped)
+
+
+def test_400은_다시_부르지_않는다() -> None:
+    """요청이 잘못된 것이라 두 번 불러도 같습니다. 과금만 늡니다."""
+    assert not worth_retrying(_openai_error(openai.BadRequestError, 400))
+
+
+def _litellm_error(kind: type[Any], status: int) -> Exception:
+    """게이트웨이 응답이 `ChatLiteLLM`을 거쳐 도착하는 모양입니다. `bedrock/*` 경로입니다."""
+    request = httpx.Request("POST", "http://gateway/v1/chat")
+    error: Exception = kind(
+        "게이트웨이", "openai", "gpt-5", response=httpx.Response(status, request=request)
+    )
+    return error
+
+
+def test_게이트웨이_429가_litellm_타입으로_와도_다시_부른다() -> None:
+    """**`bedrock/*`는 `ChatLiteLLM`으로 나갑니다.** 그 경로의 429는 litellm 타입으로
+    도착하는데, 그것이 openai 타입의 하위가 아니면 목록이 통째로 헛돕니다."""
+    assert worth_retrying(_litellm_error(litellm_errors.RateLimitError, 429))
+
+
+def test_게이트웨이_503도_다시_부른다() -> None:
+    """**5xx는 타입이 아니라 상태 코드로 봅니다.**
+
+    litellm은 503을 `ServiceUnavailableError`로 올리고, 그것은 `openai.APIStatusError`
+    바로 아래라 `openai.InternalServerError`를 찾는 방식으로는 샙니다.
+    """
+    assert worth_retrying(_litellm_error(litellm_errors.ServiceUnavailableError, 503))
+
+
+def test_원인을_지운_400은_다시_부르지_않는다() -> None:
+    """**`from None`은 "이 원인은 내 것이 아니다"라는 선언입니다.**
+
+    429를 처리하다가 400을 올리는 자리(fallback·router)가 있고, 사슬이 그것을
+    같이 세면 같은 잘못된 요청에 과금이 세 번 납니다.
+    """
+    try:
+        try:
+            raise _openai_error(openai.RateLimitError, 429)
+        except openai.RateLimitError:
+            raise _openai_error(openai.BadRequestError, 400) from None
+    except openai.BadRequestError as exc:
+        assert not worth_retrying(exc)
 
 
 def test_감싼_타임아웃도_알아본다() -> None:
