@@ -264,6 +264,31 @@ def test_함수가_쪼개는_선을_넘지_않는다() -> None:
 `tests/unit/presentation/test_health.py`
 - 16행 `test_health가_200을_돌려준다` — 등록된 라우팅이다 → 21행이 같은 요청으로 본문을 보고, 200이 아니면 거기서 깨진다
 
+### 2차 — 상한까지 남은 38건
+
+1차가 1,977 → 1,038으로 줄였고 사용자 상한(1,000)까지 38건이 남았다. 이슈가 "먼저 접기를
+시도하고, 접어서 안 되면 그때 지운다"고 정해서 그 순서로 갔다.
+
+| 무엇 | 전 | 후 | 접었나 지웠나 |
+|---|---:|---:|---|
+| `tests/unit/rules/test_workflows.py` | 24 | 6 | **접었다.** 세 함수의 파이프라인 파라미터를 걷고, 순회 대상을 인자로 받는 `_dangling_targets` · `_missing_gates` · `_unknown_vars` 를 빼서 `tmp_path` 가짜 파이프라인으로 검증하는 테스트 셋을 새로 더했다 |
+| `tests/unit/rules/test_docs_index.py` | 14 | 4 | **접었다.** `test_표의_scope와_status가_문서와_같다` 의 ADR 파라미터를 걷고 어긋난 것을 모아 개수와 함께 터뜨린다 |
+| `tests/unit/scripts/test_measure_chat_latency.py` | 19 | 0 | **지웠다.** 아래 근거 |
+
+`test_measure_chat_latency.py` 는 접기를 먼저 재봤다. `parametrize` 가 하나도 없어서 접는다는 것이
+"한 테스트에 단언 여럿"으로 뭉치는 것뿐이고, 뭉칠 수 있는 자리(`_cold` 4 · `_stat` 3 · `_table` 3 ·
+`_rounds` 2 · 로그 파싱 2)를 다 뭉쳐도 9건이 준다. 위 둘을 접은 뒤 값이 1,008이라 상한을 못 넘긴다.
+그래서 지웠다. 대상이 `scripts/measure_chat_latency.py` 이고, 이슈가 적은 대로 이 스크립트는
+사람이 직접 돌리는 일회성 측정 도구라 깨지면 돌리는 그 자리에서 바로 보인다. 서비스 경로가 아니다.
+
+**여기서 잃은 것을 적어 둔다.** `_collect` 의 예외 격리(칸 하나가 터져도 남은 칸·회차가 계속 돈다,
+139·174행)와 캐시 상태 판정(`_cold`, 43~59행)을 보는 자동 검사가 없어졌다. 이 레포에서 가장 자주
+반복된 결함이 예외 격리 누락이라, 이건 "안전해서 지운 것"이 아니라 "값이 상한보다 싸서 지운 것"이다.
+
+**남긴 것.** `tests/unit/rules` 의 나머지 다섯(`test_conventions.py` 10 · `test_markers.py` 8 ·
+`test_squash_naming.py` 8 · `test_architecture_doc.py` 4 · `test_assembly_parity.py` 2)은
+곱이 실제 대상 수만큼이고 접어도 한 자릿수만 준다. 상한을 이미 넘겼으므로 안 건드렸다.
+
 ### 이상해 보여도 남기는 것
 
 세 가지 함정이 반복해서 나왔다. 이것을 모르고 지우면 회귀가 샌다.
@@ -391,6 +416,11 @@ def test_함수가_쪼개는_선을_넘지_않는다() -> None:
 - **지운 46건 중 하나가 덮던 회귀가 실제로 새면** 그 테스트를 되살린다. 위 목록이 파일과 줄과
   이유를 갖고 있어서 `git revert` 없이 되살릴 수 있다. 회귀가 두 건을 넘으면 삭제 판정 기준
   ("더 강한 형제가 있으면 지운다") 자체가 틀린 것이니 나머지 삭제도 되돌린다
+- **`scripts/measure_chat_latency.py` 의 표가 다시 필요해지면**
+  `tests/unit/scripts/test_measure_chat_latency.py` 를 되살린다.
+  `git show f0114df:tests/unit/scripts/test_measure_chat_latency.py` 로 통째로 나온다.
+  되살릴 조건은 셋 중 하나다. 그 스크립트를 다시 정기로 돌리게 됐다, `_collect` 를 고치게 됐다,
+  또는 예외 격리가 깨진 표를 한 번이라도 실제로 받았다
 - **`docs-engineer` 가 실제로는 거의 안 뜬다는 것이 확인되면** `tests/unit/rules` 를 도는 자리가
   `verify_four` 하나뿐이 된다. 그때는 접기와 별개로 "이 검사를 누가 돌리나"를 다시 정해야 한다
 
@@ -403,8 +433,8 @@ def test_함수가_쪼개는_선을_넘지_않는다() -> None:
 
 ## 성공 기준 <!-- designer -->
 
-- [ ] `tests/unit/rules` 수집이 100건 아래다 (지금 991, 접은 뒤 83 예상) — `uv run pytest tests/unit/rules --collect-only -q | tail -1`
-- [ ] `tests/unit` 전체 수집이 1,000건 아래다 (지금 1,866, 뒤 약 912 예상) — `uv run pytest tests/unit -m "not eval" --collect-only -q | tail -1`
+- [ ] `tests/unit/rules` 수집이 100건 아래다 (전 991, 후 60) — `uv run pytest tests/unit/rules --collect-only -q | tail -1`
+- [ ] 레포 전체 수집이 1,000건 아래다. 사용자가 정한 상한이다 (전 1,977, 후 991) — `uv run pytest --co -q | tail -1`
 - [ ] 한 파일이 60건 넘게 수집하지 않는다 — `uv run pytest tests/unit -m "not eval" --collect-only -q | sed 's/::.*//' | sort | uniq -c | sort -rn | head -3`
 - [ ] skip이 늘지 않는다. 접으면서 함수 전체가 skip으로 끝나는 자리가 없다 — `uv run pytest tests/unit/rules -q`
 - [ ] 위 삭제 목록 46건이 실제로 없다 — `uv run pytest tests/unit -m "not eval" --collect-only -q | grep -cE 'test_모드는_둘이다|test_health가_200을_돌려준다|test_litellm은_모르는_인자를_조용히_버린다'` 가 `0` 이다
