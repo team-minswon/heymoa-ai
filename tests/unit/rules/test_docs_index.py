@@ -9,8 +9,6 @@
 import re
 from pathlib import Path
 
-import pytest
-
 from tests.paths import DOCS
 
 INDEX = DOCS / "README.md"
@@ -71,9 +69,13 @@ def test_모든_결정이_표에_있다() -> None:
     assert {p.resolve() for p in (DOCS / "decisions").glob("*.md")} == set(_decision_rows())
 
 
-@pytest.mark.parametrize("path", sorted((DOCS / "decisions").glob("*.md")))
-def test_표의_scope와_status가_문서와_같다(path: Path) -> None:
+def test_표의_scope와_status가_문서와_같다() -> None:
     """**뒤집힌 결정이 표에서 `active`로 남는 것을 막습니다.** 그게 제일 비싼 거짓말입니다."""
-    front = _frontmatter(path)
+    rows = _decision_rows()
+    mismatched = []
+    for path in sorted((DOCS / "decisions").glob("*.md")):
+        front = _frontmatter(path)
+        if rows[path.resolve()] != (front["scope"], front["status"]):
+            mismatched.append(f"{path.name}: 표 {rows[path.resolve()]} ≠ 문서 {front}")
 
-    assert _decision_rows()[path.resolve()] == (front["scope"], front["status"])
+    assert not mismatched, f"{len(mismatched)}개 결정이 표와 다릅니다: {', '.join(mismatched)}"
