@@ -7,7 +7,7 @@
 기존 chat eval과 같이 `LLM_API_KEY`가 없으면 통째로 skip합니다.
 """
 
-from collections.abc import Awaitable, Callable, Iterator
+from collections.abc import Iterator
 from typing import Any
 
 import pytest
@@ -19,8 +19,10 @@ from ragas.metrics import Faithfulness, ResponseRelevancy
 
 from heymoa.infrastructure.container import Settings
 from heymoa.infrastructure.llm.embeddings import build_embeddings
+from tests.evaluation.chatbot.harness import TurnRun
 from tests.evaluation.chatbot.loading import CHAT_CASES, CHAT_IDS, ChatCase, Turn
-from tests.evaluation.conftest import _TurnRun
+from tests.evaluation.chatbot.rules import HALLUCINATION_FLOOR, faithful
+from tests.evaluation.conftest import RunChat
 
 JUDGE_MODEL = "gpt-5.1"
 JUDGE_EFFORT = "none"
@@ -41,11 +43,6 @@ JUDGE_EFFORT = "none"
 
 JUDGE_TIMEOUT_SECONDS = 60.0
 """판정 한 번의 상한입니다. 채점 대상이 수십 턴이라 한 번이 멈추면 회차가 통째로 멈춥니다."""
-
-RunChat = Callable[[ChatCase], Awaitable[list[_TurnRun]]]
-
-FAITHFULNESS_FLOOR = 0.7
-"""키를 넣고 실측한 뒤 그대로 둔 값입니다(spec 결정 4). 골든셋의 근거대로 답이 전부 넘습니다."""
 
 RELEVANCY_SEPARATION = 0.2
 """**AnswerRelevancy는 게이트가 아닙니다.** 자 노릇을 못 해서 내렸습니다.
@@ -115,7 +112,7 @@ def relevancy(gen_settings: Settings) -> ResponseRelevancy:
     )
 
 
-def _grounded_turns(case: ChatCase, runs: list[_TurnRun]) -> Iterator[tuple[Turn, _TurnRun]]:
+def _grounded_turns(case: ChatCase, runs: list[TurnRun]) -> Iterator[tuple[Turn, TurnRun]]:
     """근거대로 답해야 하는 턴만 냅니다.
 
     채점 근거는 `run.contexts` — `run_chat`이 실행 중에 모델로 흘려보낸 것을 그대로 캡처한
@@ -150,16 +147,21 @@ def _grounded_turns(case: ChatCase, runs: list[_TurnRun]) -> Iterator[tuple[Turn
 async def test_답이_근거에_충실하다(
     run_chat: RunChat, faithfulness: Faithfulness, case: ChatCase
 ) -> None:
-    """답의 각 claim이 근거에 있는가. 패러프레이즈된 환각을 substring 대신 semantic하게 잡습니다."""
+    """답의 각 claim이 근거에 있는가. 패러프레이즈된 환각을 substring 대신 semantic하게 잡습니다.
+
+    문턱 판정은 `rules.faithful`이 합니다. 점수 자체는 회차끼리 비교하는 숫자라
+    통과해도 실패해도 메시지에 남깁니다.
+    """
     runs = await run_chat(case)
     for turn, run in _grounded_turns(case, runs):
         sample = SingleTurnSample(
             user_input=turn.user, response=run.answer, retrieved_contexts=run.contexts
         )
         score = await faithfulness.single_turn_ascore(sample)
-        assert score >= FAITHFULNESS_FLOOR, (
+        print(f"faithfulness {score:.2f}  {case.name} / {turn.user}")  # noqa: T201
+        assert faithful(score), (
             f"'{turn.user}' → 근거에 없는 걸 답에 섞었습니다 "
-            f"(faithfulness={score:.2f} < {FAITHFULNESS_FLOOR})\n답: {run.answer}"
+            f"(faithfulness={score:.2f} < {HALLUCINATION_FLOOR})\n답: {run.answer}"
         )
 
 
@@ -181,6 +183,7 @@ FAITHFULNESS_SEPARATION = 0.4
 """근거대로 답과 환각 답이 벌어져야 하는 폭입니다. 6회 실측에서 최소 0.50이었습니다."""
 
 
+@pytest.mark.skip(reason="결론이 난 검사입니다. 근거와 되살리는 조건은 RELEVANCY_SEPARATION에")
 async def test_relevancy는_한국어에서_자_노릇을_못한다(relevancy: ResponseRelevancy) -> None:
     """**이 검사는 지표를 게이트에서 뺀 근거이자 되돌리는 조건입니다.**
 

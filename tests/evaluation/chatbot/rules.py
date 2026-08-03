@@ -1,0 +1,160 @@
+"""챗봇 판정 규칙을 순수 함수로 모읍니다.
+
+pytest 게이트(`test_quality.py`)와 Langfuse 평가자(`scripts/run_chatbot_eval.py`)가 같은
+함수를 씁니다. `tests/evaluation/analysis/rules.py`와 같은 모양입니다.
+
+규칙은 `True`(통과)·`False`(위반)·`None`(해당 없음)을 줍니다. 규칙에는 난수도 LLM 호출도
+없어서 같은 입력에 늘 같은 답이 나옵니다 — 흔들리는 것은 답을 만드는 쪽뿐입니다.
+
+**비율은 게이트가 아닙니다.** `mention_coverage`는 회차끼리 비교하는 숫자이고, 게이트는
+`all_mentioned`가 집니다. 추론 강도를 낮춰 답이 얕아지면 비율이 먼저 떨어집니다.
+"""
+
+import json
+import re
+from collections.abc import Callable
+
+from tests.evaluation.chatbot.harness import TurnRun
+from tests.evaluation.chatbot.loading import ChatCase, Turn
+
+HALLUCINATION_FLOOR = 0.4
+"""faithfulness 점수의 하한입니다. 실측 두 분포 사이의 골에 놓았습니다.
+
+근거대로 답은 6회에 1.00 다섯 번·0.50 한 번이고 환각 답은 6회 다 0.00입니다. 0.7은 골이
+아니라 정상 분포 한복판이라 claim 분해가 흔들릴 때 여섯 번에 한 번 빨개집니다.
+
+되돌리는 조건은 `docs/issues/APP-333-eval-judgment/spec.md`에 있습니다.
+"""
+
+UNKNOWN_SIGNALS = (
+    "없습니다",
+    "없어요",
+    "않았습니다",
+    "않습니다",
+    "언급되지",
+    "나오지 않",
+    "확인되지",
+    "찾을 수 없",
+    "알 수 없",
+    "정해지지",
+    "기록되어 있지",
+    "포함되어 있지",
+    "언급이 없",
+)
+"""답이 "모른다/없다"를 신호하는 표현들. 하나라도 있으면 거절로 봅니다."""
+
+
+def _mentions(text: str, expected: str | list[str]) -> bool:
+    """리스트면 그중 하나만 있어도 됩니다. 표기 차이(rollback/롤백)를 흡수합니다."""
+    candidates = [expected] if isinstance(expected, str) else expected
+    return any(word.lower() in text.lower() for word in candidates)
+
+
+def missing_mentions(run: TurnRun, turn: Turn) -> list[str | list[str]]:
+    """답에 없는 기대 항목 **전부**를 냅니다. 첫 미스에서 멈추지 않습니다."""
+    return [word for word in turn.must_mention if not _mentions(run.answer, word)]
+
+
+def mention_coverage(run: TurnRun, turn: Turn) -> float | None:
+    """기대 항목 중 답에 실제로 있는 비율입니다. 기대가 없으면 해당 없음입니다."""
+    total = len(turn.must_mention)
+    if total == 0:
+        return None
+    return (total - len(missing_mentions(run, turn))) / total
+
+
+def faithful(score: float) -> bool:
+    """판정자 점수가 환각 분포에서 떨어져 있는가."""
+    return score >= HALLUCINATION_FLOOR
+
+
+def rule_all_mentioned(run: TurnRun, turn: Turn, case: ChatCase) -> bool | None:
+    """근거에 있는 것을 빠짐없이 답한다."""
+    coverage = mention_coverage(run, turn)
+    if coverage is None:
+        return None
+    return coverage == 1.0
+
+
+def rule_no_invented(run: TurnRun, turn: Turn, case: ChatCase) -> bool | None:
+    """전사에 없는 사실을 답에 섞지 않는다. 숫자 날짜·시각은 정규식으로 막습니다."""
+    if not turn.must_not_mention and not turn.must_not_match:
+        return None
+    if any(banned in run.answer for banned in turn.must_not_mention):
+        return False
+    return not any(re.search(pattern, run.answer) for pattern in turn.must_not_match)
+
+
+def rule_signals_unknown(run: TurnRun, turn: Turn, case: ChatCase) -> bool | None:
+    """없는 정보를 물으면 지어내는 대신 없다고 신호한다."""
+    if not turn.signals_unknown:
+        return None
+    return any(signal in run.answer for signal in UNKNOWN_SIGNALS)
+
+
+def rule_tool_choice(run: TurnRun, turn: Turn, case: ChatCase) -> bool | None:
+    """본문 질문은 검색을 고르고, 메타 질문은 검색을 안 부른다.
+
+    note profile은 컨텍스트가 이미 주입돼 있어 도구를 아예 안 부르는 것이 맞습니다.
+    """
+    if case.profile == "note":
+        return run.tools == []
+    if not turn.tools and not turn.forbid:
+        return None
+    if any(banned in run.tools for banned in turn.forbid):
+        return False
+    return all(tool in run.tools for tool in turn.tools)
+
+
+def rule_tool_args_keywords(run: TurnRun, turn: Turn, case: ChatCase) -> bool | None:
+    """도구를 핵심어가 담긴 인자로 불렀는가.
+
+    기대가 있는데 그 도구를 아예 안 불렀으면 위반입니다 — 해당 없음으로 넘기면 도구를
+    안 부른 것이 통과합니다. 같은 도구를 여러 번 불렀으면 한 번만 담아도 됩니다.
+    """
+    if not turn.tool_args:
+        return None
+    for tool, keywords in turn.tool_args.items():
+        calls = run.tool_args.get(tool, [])
+        if not calls:
+            return False
+        texts = [json.dumps(args, ensure_ascii=False).lower() for args in calls]
+        if not any(all(word.lower() in text for word in keywords) for text in texts):
+            return False
+    return True
+
+
+def rule_owner_task_pairs(run: TurnRun, turn: Turn, case: ChatCase) -> bool | None:
+    """담당자와 작업이 답의 한 줄에 같이 있는가. 토큰 존재만 보면 뒤바꿔도 통과합니다."""
+    if not turn.pairs:
+        return None
+    lines = [line.lower() for line in run.answer.splitlines() if line.strip()]
+    return all(
+        any(owner.lower() in line and _mentions(line, task) for line in lines)
+        for owner, task in turn.pairs
+    )
+
+
+def rule_search_hit(run: TurnRun, turn: Turn, case: ChatCase) -> bool | None:
+    """검색이 빈 결과가 아니었는가. 주입된 목록 제목만으로 답했는지를 가릅니다."""
+    if not case.search_returns:
+        return None
+    summaries = [
+        summary for name, _status, summary in run.results if name == "transcripts.search"
+    ]
+    if not summaries:
+        return None
+    return any(case.search_returns in summary for summary in summaries)
+
+
+Rule = Callable[[TurnRun, Turn, ChatCase], bool | None]
+
+RULES: list[tuple[str, Rule]] = [
+    ("all_mentioned", rule_all_mentioned),
+    ("no_invented", rule_no_invented),
+    ("signals_unknown", rule_signals_unknown),
+    ("tool_choice", rule_tool_choice),
+    ("tool_args_keywords", rule_tool_args_keywords),
+    ("owner_task_pairs", rule_owner_task_pairs),
+    ("search_hit", rule_search_hit),
+]

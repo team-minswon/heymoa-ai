@@ -31,6 +31,13 @@ class Turn:
     signals_unknown: bool
     """답이 "모른다/없다"를 신호해야 하나. 없는 정보를 물었을 때 지어내면 안 됩니다."""
 
+    tool_args: dict[str, list[str]]
+    """계약 이름 → 그 도구를 부를 때 인자에 담겨야 하는 핵심어들.
+
+    도구를 **골랐는가**와 **무엇으로 불렀는가**는 다른 질문입니다. `query="회의"`처럼
+    핵심어 없는 값으로 불러도 도구 이름만 보면 통과합니다.
+    """
+
 
 @dataclass(frozen=True, slots=True)
 class ChatCase:
@@ -59,6 +66,7 @@ def _load(path: Path) -> ChatCase:
             forbid=t["expect"].get("forbid", []),
             pairs=[(p[0], p[1]) for p in t["expect"].get("pairs", [])],
             signals_unknown=t["expect"].get("signals_unknown", False),
+            tool_args={k: list(v) for k, v in t["expect"].get("tool_args", {}).items()},
         )
         for t in raw["turns"]
     )
