@@ -14,12 +14,25 @@
 #   stages.sh  파이프라인 정의 읽기
 #   gate.sh    사람을 부르고 답을 받기
 
-# 이슈 본문의 첫 줄에서 제목만 뽑습니다. `linear.py show` 가 내는 모양이
-# `APP-320 [Todo] 제목` 이라 키와 상태를 걷어냅니다.
-#   wf_issue_title <본문 파일>
+#   wf_issue_title <본문 파일>   첫 줄 `APP-320 [Todo] 제목` 에서 제목만
 wf_issue_title() {
   [ -f "${1:-}" ] || return 0
   head -1 "$1" | sed -E 's/^[A-Za-z]+-[0-9]+ *(\[[^]]*\] *)?//'
+}
+
+#   wf_fetch_issue <이슈키> <출력 파일>
+# 못 받으면 실패입니다. 본문 없이 도는 파이프라인은 엉뚱한 것을 설계하고도 완주합니다
+wf_fetch_issue() {
+  local issue=$1 out=$2 err="$2.err"
+  [ -s "$out" ] && return 0
+  if ! uv run python -m scripts.harness_loop.linear show "$issue" >"$out" 2>"$err"; then
+    rm -f "$out"
+    wf_log "이슈 본문을 못 받았습니다. LINEAR_API_KEY 를 확인하세요"
+    tail -3 "$err" >&2   # 파이썬 예외는 마지막 줄이 원인입니다
+    return 1
+  fi
+  [ -s "$out" ] || { rm -f "$out"; wf_log "이슈 본문이 비었습니다"; return 1; }
+  wf_log "본문을 받았습니다 — $(wf_issue_title "$out")"
 }
 
 _wf_lib="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
