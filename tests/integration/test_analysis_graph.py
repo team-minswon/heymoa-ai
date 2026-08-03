@@ -148,6 +148,23 @@ async def test_노드_제한_시간이_실제로_발동해도_AnalysisTimeoutErr
         await _analyzer(Slow(), quick).analyze(TRANSCRIPT, run_key="test")
 
 
+async def test_사유_없는_타임아웃도_사유를_싣는다() -> None:
+    """`asyncio.timeout`은 인자 없는 예외를 던집니다. 그대로 두면 server에 빈 사유만 남습니다."""
+
+    class Slow(FakeModel):
+        async def ainvoke(self, prompt: Any, /, *args: Any, **kwargs: Any) -> Any:
+            await asyncio.sleep(5)
+            return await super().ainvoke(prompt)
+
+    quick = POLICY.model_copy(
+        update={"limits": POLICY.limits.model_copy(update={"timeout_seconds": 0.05})}
+    )
+
+    with pytest.raises(AnalysisTimeoutError) as caught:
+        await _analyzer(Slow(), quick).analyze(TRANSCRIPT, run_key="test")
+    assert str(caught.value)
+
+
 async def test_한_섹션만_자기_예산에_잘려도_AnalysisTimeoutError다() -> None:
     """insights만 잘리고 나머지 둘은 끝나는, 프로덕션에서 실제로 나는 모양입니다.
 
