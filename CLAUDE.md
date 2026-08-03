@@ -25,7 +25,10 @@ FastAPI + LangGraph, **내부 전용**. 브라우저는 절대 여기 직접 닿
 3. **`toolCredentials`는 LangGraph `context=`(runtime context)로만 흐른다.** state는 물론
    **`configurable`에 문자열로 넣어도 checkpoint metadata에 영속화된다.**
    `get_checkpoint_metadata`가 스칼라를 전부 복사하기 때문이다. 로그에는 마스킹된 형태만 남는다
-4. **main에서 직접 구현하지 않는다.** 이슈 1개 = worktree 1개 = 브랜치 1개 = PR 1개
+4. **main에서 직접 구현하지 않는다.** 이슈 1개 = worktree 1개 = 브랜치 1개 = PR 1개.
+   **이슈 계층이 곧 브랜치 계층이다.** 자식 이슈의 PR은 `dev`가 아니라 부모 이슈의
+   브랜치로 올리고, 부모는 자식이 다 들어온 뒤 `dev`로 한 번 간다. 흡수된 자식 이슈는
+   병합 뒤 삭제하고 이름을 squash 본문에 남긴다 (`landing-a-pr` skill)
 5. **문체는 표면으로 가릅니다.** 사람에게 말을 거는 표면(이슈·PR 본문·커밋 메시지·리뷰·대화·
    코드 주석·docstring·사용자에게 보이는 문자열)은 **존댓말**입니다.
    `docs/`의 설명 산문(spec·plan·ADR·design·llmops·archive)은 **평어가 기본이고, 문체를
@@ -86,7 +89,8 @@ uv run python -m scripts.harness_loop work # v003 무인 루프. v004가 대체�
 - **제목(PR·squash·커밋)은 명사형으로 끝낸다.** 서술어는 본문에. Linear가 PR 제목을 이슈에
   붙여서 서술어 제목은 목록에서 튄다. `feat: … checkpointer 추가`(O), `… 붙입니다`(X).
   `landing-a-pr` skill의 "명사형 제목"에 표가 있다
-- 기본 브랜치는 **`dev`**다. feature는 dev로 PR을 올리고, dev에서 main으로는 배포할 때 올린다(heymoa-server와 같다)
+- 기본 브랜치는 **`dev`**다. 부모가 없는 이슈의 feature는 dev로 PR을 올리고(자식이 있으면
+  규칙 4), dev에서 main으로는 배포할 때 올린다(heymoa-server와 같다)
 - **Linear 키는 브랜치와 PR에 필수, 커밋에는 선택이다.** 조직 표준(docs `pm/github/README.md`)이
   세 리포에 그렇게 정했다. PR 제목은 `[APP-69] 제목`, 브랜치는 `<type>/app-69/<영문-slug>`,
   본문은 `Closes APP-69`로 닫는다. 커밋 제목에 키를 넣어도 CI가 막지 않는다

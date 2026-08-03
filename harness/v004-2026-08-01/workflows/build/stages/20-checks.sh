@@ -2,8 +2,6 @@
 # wf:desc 검사 넷
 # wf:on_ok end
 source "$WF_LIB"
-uv run ruff check . &&
-  uv run ruff format --check . &&
-  uv run mypy &&
-  uv run lint-imports --cache-dir .cache/import-linter &&
-  uv run pytest -q
+# 트리 해시로 캐시합니다. 같은 트리를 `wf checks`로 또 돌려도 다시 안 돕니다
+source "$(dirname "$WF_LIB")/assert.sh"
+verify_four
