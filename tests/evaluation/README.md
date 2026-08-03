@@ -6,11 +6,20 @@
 | `tests/evaluation` | 출력이 충분히 좋은가 | 통과 / 실패 (하한선) |
 
 돈이 들고 느리고 결정적이지 않다. `-m eval`로 격리했고 `pyproject.toml`의 `addopts`가
-기본 실행에서 뺀다. `LLM_API_KEY`가 없으면 통째로 건너뛴다.
+기본 실행에서 뺀다. **`LLM_API_KEY`가 없으면 건너뛰지 않고 실패한다.** 명시해야만 도는
+계층이라 명시했는데 키가 없는 것은 설정 실수다. 조용한 초록은 아무것도 안 돈 실행을
+통과로 읽게 한다. 판정은 `execution.py`의 `require_api_key`에 한 벌로 있다.
 
 ```bash
-uv run pytest -m eval
+uv run pytest -m eval                          # 전부
+uv run pytest tests/evaluation/chatbot -m eval  # 챗봇만
 ```
+
+**영역은 폴더 경로로 고른다. 영역용 마커를 새로 만들지 마라.** `-m <새마커>`는 `addopts`의
+`not eval`을 통째로 대체해서, 과금을 막는 유일한 방어선을 우회한다.
+
+케이스 하나는 회차당 한 번만 태운다. `execution.py`의 `Once`가 결과를 기억하고 **실패도
+결과로 기억한다.** 성공만 기억하면 실패한 케이스가 규칙 수만큼 다시 과금된다.
 
 **폴더 이름과 마커 이름이 다르다.** 폴더는 `evaluation`이고 마커는 `eval`이다.
 `tests/conftest.py`의 `MARKERS`가 그 대응을 갖고, `tests/unit/rules/test_markers.py`가
@@ -31,11 +40,15 @@ LANGFUSE_ENVIRONMENT=eval uv run pytest -m eval
 
 ```
 analysis/    cases/ · loading.py · rules.py · test_quality.py
-chatbot/     cases/ · loading.py · evidence.py · harness.py · rules.py
+chatbot/     cases/ · loading.py · evidence.py · harness.py · metrics.py · rules.py
              test_quality.py · test_generation_quality.py
 retrieval/   cases/ · test_quality.py
 conftest.py  답을 만드는 fixture (`analyze` · `run_chat`)
+execution.py 키 확인과 회차당 한 번 실행 (`require_api_key` · `Once`)
 ```
+
+`execution.py`는 conftest에 두지 않는다. 단위 테스트가 이걸 import하는데, conftest에 두면
+분석기와 챗봇 하네스가 통째로 딸려 온다.
 
 `rules.py`는 pytest 게이트와 Langfuse 평가자가 함께 쓴다. 규칙 본체가 두 벌이 되면
 스코어와 게이트가 서로 다른 것을 재게 된다.
@@ -78,8 +91,7 @@ uv run pytest -m eval -k retrieval
 ## 생성 품질은 ragas judge로 잰다
 
 `chatbot/test_generation_quality.py`는 챗봇 답을 substring 대신 semantic하게 본다.
-패러프레이즈된 환각을 Faithfulness로 잡는다. judge가 LLM을 부르므로 `LLM_API_KEY`가 없으면
-skip한다(다른 chat eval과 같다). 거절 턴은 채점에서 뺀다. 문턱은 `chatbot/rules.py`의
+패러프레이즈된 환각을 Faithfulness로 잡는다. 거절 턴은 채점에서 뺀다. 문턱은 `chatbot/rules.py`의
 `HALLUCINATION_FLOOR`이고, AnswerRelevancy는 한국어에서 자 노릇을 못 해 게이트가 아니다.
 전략과 근거는 [`docs/llmops/eval.md`](../../docs/llmops/eval.md).
 
@@ -115,8 +127,35 @@ uv run pytest -m eval -k generation_quality
 케이스를 추가할 땐 **이 규칙들이 실제로 실패할 수 있는** 전사를 쓴다. 짧고 깨끗한 전사는
 무엇을 넣어도 통과해서 아무것도 재지 못한다.
 
+### 챗봇 케이스
+
+`chatbot/cases/*.json` 한 파일이 대화 하나다. `profile`(scope)과 `kind`가 어떤 역할이
+걸릴지를 정하고, 나머지는 그 대화가 서는 무대를 세운다. 스키마는 `chatbot/loading.py`가 갖는다.
+
+| 키 | 기본값 | 무엇 |
+|---|---|---|
+| `kind` | `personal` | `personal`이면 개인 대화, `shared`면 공유 대화다 |
+| `integrations` | 없음 | 연동된 것으로 칠 provider 목록. 하네스가 가짜 토큰을 만들어 넣는다 |
+| `external` | 없음 | provider API 대역. 아래 참고 |
+| `approves` | `false` | 승인 요청이 오면 이어 줄 것인가. `false`면 그 턴은 승인 대기로 남는다 |
+| `reasoning_ceiling` | `0` | 추론 토큰 상한. `0`이면 안 본다. 실측한 값과 날짜를 `why`에 적는다 |
+
+`external` 한 항목이 대역 응답 하나다. `match`는 요청 문자열(메서드·URL·본문)에 **전부**
+들어가야 하는 조각들이고, `json`이 응답 본문, `status`는 기본 200이다. 어느 항목에도 안
+맞는 요청이 오면 대역이 실패를 낸다. 조용한 기본 응답을 주면 "빈 결과 성공"과 진짜
+실패가 안 갈리기 때문이다.
+
+```json
+"external": [
+  { "match": ["issueSearch"], "json": { "data": { "issueSearch": { "nodes": [] } } } }
+]
+```
+
+전체 예시는 [`chatbot/cases/provider-linear-issue-lookup.json`](chatbot/cases/provider-linear-issue-lookup.json)에 있다.
+
 Langfuse 키가 있으면 같은 골든셋을 데이터셋 실행으로 돌려 규칙을 스코어로 남길 수 있다.
 등록 스크립트가 `analysis-golden`과 `chatbot-golden`을 같이 올린다.
+**케이스를 더하거나 고쳤으면 등록 스크립트를 한 번 다시 돌려야** 데이터셋이 파일과 맞는다.
 
     uv run python -m scripts.register_datasets
     LANGFUSE_ENVIRONMENT=eval uv run python -m scripts.run_analysis_eval

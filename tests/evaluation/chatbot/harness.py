@@ -145,8 +145,7 @@ def context_transport(case: ChatCase) -> httpx.MockTransport:
 EVAL_TOKEN = "eval-token"  # noqa: S105 — 대역만 받는 가짜 토큰입니다
 """가짜 연동 토큰입니다. 케이스 JSON에는 토큰을 안 적습니다.
 
-runtime context로만 흐르는 지금 경로를 그대로 씁니다. 외부 HTTP는 대역이 막아서
-진짜 API로 안 나갑니다.
+외부 HTTP는 대역이 막아서 진짜 API로 안 나갑니다.
 """
 
 MAX_APPROVALS = 4
@@ -289,8 +288,8 @@ async def run_case(case: ChatCase, settings: Settings) -> list[TurnRun]:
 async def _stream(session: AgentSession, case: ChatCase) -> list[TurnEvent]:
     """승인으로 멈추면 케이스가 허용한 만큼 이어 받습니다.
 
-    `_conclude`가 승인 요청을 내고 `TurnFinished` 없이 끝나므로, 이어 주지 않으면
-    도구를 부르겠다고 말한 것이 부른 것으로 보입니다.
+    이어 주지 않으면 승인 대기에서 턴이 끝나서, 도구를 부르겠다고 말한 것이 부른
+    것으로 보입니다.
     """
     events: list[TurnEvent] = []
     resume: ApprovalDecision | None = None
