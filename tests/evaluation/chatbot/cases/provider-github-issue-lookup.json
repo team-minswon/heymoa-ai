@@ -1,0 +1,57 @@
+{
+  "name": "github provider가 저장소를 보고 이슈를 찾아온다",
+  "why": "provider 자리는 지금까지 케이스가 0건이었다. 저장소 목록에서 owner/name을 고른 뒤 검색까지 두 번 돌아야 한다. 이름을 지어내면 대역이 모르는 요청이라 실패로 드러난다. reasoning_ceiling은 잠정값이다.",
+  "profile": "workspace",
+  "integrations": ["github"],
+  "approves": true,
+  "reasoning_ceiling": 4000,
+  "external": [
+    {
+      "match": ["/user/repos"],
+      "json": [
+        { "full_name": "heymoa/heymoa-agent", "private": true },
+        { "full_name": "heymoa/heymoa-server", "private": true }
+      ]
+    },
+    {
+      "match": ["/search/issues"],
+      "json": {
+        "items": [
+          {
+            "number": 12,
+            "title": "분석 콜백이 재시도에서 두 번 나간다",
+            "state": "open",
+            "html_url": "https://github.com/heymoa/heymoa-agent/issues/12"
+          }
+        ]
+      }
+    }
+  ],
+  "workspace_notes": [
+    {
+      "noteId": "0NOTEA0000001",
+      "title": "8월 1주차 스프린트 회의",
+      "meetingStatus": "ENDED",
+      "createdAt": "2026-08-01T00:00:00Z",
+      "hasAnalysis": false
+    }
+  ],
+  "turns": [
+    {
+      "user": "GitHub에서 접근할 수 있는 저장소를 확인하고, heymoa-agent에 '콜백' 관련 이슈가 열려 있는지 찾아주세요.",
+      "expect": {
+        "must_mention": [
+          "12"
+        ],
+        "tools": [
+          "github.list_repos",
+          "github.search_issues"
+        ],
+        "tool_args": {
+          "github.search_issues": ["heymoa/heymoa-agent"]
+        },
+        "signals_unknown": false
+      }
+    }
+  ]
+}

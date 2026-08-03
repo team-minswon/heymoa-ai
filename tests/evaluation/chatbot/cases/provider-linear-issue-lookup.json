@@ -1,0 +1,69 @@
+{
+  "name": "linear provider가 팀을 확인하고 이슈를 찾아온다",
+  "why": "provider 자리는 지금까지 케이스가 0건이었다. 도구를 두 번 이상 돌아 끝내 이슈에 닿는지를 본다. 왕복 횟수는 max_steps 루프라 실행마다 달라서 안 본다. reasoning_ceiling은 아직 실측 전의 잠정값이고, 기준 회차를 돌린 뒤 그 값과 날짜로 좁힌다.",
+  "profile": "workspace",
+  "integrations": ["linear"],
+  "approves": true,
+  "reasoning_ceiling": 4000,
+  "external": [
+    {
+      "match": ["query Teams"],
+      "json": {
+        "data": {
+          "teams": {
+            "nodes": [
+              { "id": "0e7f6a1c-team", "key": "APP", "name": "App" }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "match": ["issueSearch"],
+      "json": {
+        "data": {
+          "issueSearch": {
+            "nodes": [
+              {
+                "id": "1b2c3d4e-issue",
+                "identifier": "APP-402",
+                "title": "SSE 재연결 시 중복 델타",
+                "state": { "name": "Todo" },
+                "url": "https://linear.app/heymoa/issue/APP-402",
+                "labels": { "nodes": [], "pageInfo": { "hasNextPage": false } }
+              }
+            ]
+          }
+        }
+      }
+    }
+  ],
+  "workspace_notes": [
+    {
+      "noteId": "0NOTEA0000001",
+      "title": "8월 1주차 스프린트 회의",
+      "meetingStatus": "ENDED",
+      "createdAt": "2026-08-01T00:00:00Z",
+      "hasAnalysis": false
+    }
+  ],
+  "turns": [
+    {
+      "user": "Linear에 어떤 팀이 있는지 확인하고, 제목에 'SSE'가 들어간 이슈를 찾아서 상태까지 알려주세요.",
+      "expect": {
+        "must_mention": [
+          "APP-402",
+          "Todo"
+        ],
+        "tools": [
+          "linear.list_teams",
+          "linear.search_issues"
+        ],
+        "tool_args": {
+          "linear.search_issues": ["sse"]
+        },
+        "signals_unknown": false
+      }
+    }
+  ]
+}
