@@ -164,8 +164,9 @@ flowchart TD
 
 **계약상 결과 셋이 전부 required라 부분 성공이 없다.** 하나가 끝내 실패하면 전체가 실패다.
 
-**LangGraph 기본 정책은 `RuntimeError`·`ValueError`를 재시도하지 않는다.** 코드 버그로 보기
-때문이고, 같은 버그를 세 번 반복해봐야 결과가 같다. rate limit이나 네트워크 장애만 다시 돈다.
+**무엇이 일시적인지는 우리 목록이 정한다.** `analysis/timeouts.py`의 `TIMEOUTS`와
+`RETRYABLE`에 적힌 것만 다시 돈다 — 타임아웃, 연결 실패, 429, 5xx다. 400과 인증 오류,
+우리 버그(`ValueError` 등)는 두 번 불러도 결과가 같으니 그대로 실패로 간다.
 
 ## 잡 유실
 

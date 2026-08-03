@@ -4,13 +4,14 @@ from typing import Any
 
 from heymoa.infrastructure.agent.providers import exits
 from heymoa.infrastructure.agent.state import PROVIDER_MESSAGES, SUMMARY, Node, ProviderState
+from heymoa.infrastructure.agent.text import text_of
 
 __all__ = ["build_stop", "finish"]
 
 
 def _finish(state: ProviderState) -> dict[str, Any]:
     """도구를 더 안 부르고 끝났습니다. 마지막 말이 곧 결과입니다."""
-    return {SUMMARY: _text(state[PROVIDER_MESSAGES][-1])}
+    return {SUMMARY: text_of(getattr(state[PROVIDER_MESSAGES][-1], "content", ""))}
 
 
 def build_stop(max_failures: int) -> Node:
@@ -23,13 +24,6 @@ def build_stop(max_failures: int) -> Node:
         return {SUMMARY: f"{reason}\n\n{done}" if done else reason}
 
     return stop
-
-
-def _text(message: object) -> str:
-    content = getattr(message, "content", "")
-    if isinstance(content, str):
-        return content
-    return "".join(part for part in content if isinstance(part, str))
 
 
 finish: Node = _finish

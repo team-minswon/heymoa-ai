@@ -1,4 +1,3 @@
-from collections.abc import Callable
 from typing import Any
 
 from langchain_core.language_models import BaseChatModel
@@ -11,16 +10,16 @@ from heymoa.infrastructure.agent.state import (
     PROVIDER_MESSAGES,
     STEPS,
     TURN_CONTENT,
+    Node,
     ProviderState,
 )
+from heymoa.infrastructure.agent.text import text_of
 from heymoa.infrastructure.llm.prompts import PromptSource, call_linked
 from heymoa.infrastructure.observability import ASSEMBLE, CONTEXT_FETCH, MODEL
 from heymoa.infrastructure.runtime import AgentContext
 from heymoa.infrastructure.tools.catalog import ToolCatalog, ToolDeps
 
 __all__ = ["build_model_node"]
-
-type Node = Callable[..., Any]
 
 
 def build_model_node(
@@ -56,7 +55,7 @@ def build_model_node(
         metrics.record_usage(response.usage_metadata)
         # 도구를 부를 때의 계획 문장만 사용자에게 흘립니다. 마지막 답은 오케스트레이터가
         # 다시 쓰므로 여기서 흘리면 같은 말이 두 번 나갑니다.
-        content = _text(response) if response.tool_calls else ""
+        content = text_of(response.content) if response.tool_calls else ""
         return {
             PROVIDER_MESSAGES: [response],
             STEPS: state.get(STEPS, 0) + 1,
@@ -64,9 +63,3 @@ def build_model_node(
         }
 
     return call_model
-
-
-def _text(message: AIMessage) -> str:
-    if isinstance(message.content, str):
-        return message.content
-    return "".join(part for part in message.content if isinstance(part, str))

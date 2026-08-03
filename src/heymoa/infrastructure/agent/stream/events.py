@@ -9,6 +9,7 @@ from collections.abc import Callable, Iterator, Mapping
 from typing import Any
 
 from langchain_core.messages import AIMessage, AIMessageChunk, ToolMessage
+from langgraph.types import StreamMode
 
 from heymoa.application.dto.turn_events import (
     TextDelta,
@@ -19,13 +20,21 @@ from heymoa.application.dto.turn_events import (
 )
 from heymoa.infrastructure.agent.state import MESSAGES, PROVIDER_MESSAGES
 from heymoa.infrastructure.agent.stream.roles import NodeRoles
+from heymoa.infrastructure.agent.text import text_of
 from heymoa.infrastructure.tools.catalog import ToolCatalog
 from heymoa.infrastructure.tools.result import ToolResult
 
-__all__ = ["SUMMARY_CHARS", "GraphEvents"]
+__all__ = ["MODES", "SUMMARY_CHARS", "TOOL_FAILED", "GraphEvents"]
+
+MODES: list[StreamMode] = ["messages", "updates"]
+"""이 파일이 번역하는 스트림 둘입니다. 하나만 요청하면 어느 스트림에서 온 것인지가
+같이 오지 않아서 `translate`가 가릴 수 없습니다."""
 
 SUMMARY_CHARS = 200
 """도구 결과 요약의 상한입니다. 카드 한 줄이고 전문은 모델만 봅니다."""
+
+TOOL_FAILED = "이 도구를 실행하지 못했습니다."
+"""우리 도구가 만들지 않은 실패에 쓰는 카드 문구입니다."""
 
 _UUID = re.compile(r"[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}")
 """요약에서 지웁니다. 사용자에게 보일 자리에 내부 식별자를 싣지 않습니다."""
@@ -50,13 +59,21 @@ class GraphEvents:
         self._started: set[str] = set()
         self._finished: set[str] = set()
 
+    def translate(self, mode: str, namespace: tuple[str, ...], item: Any) -> Iterator[TurnEvent]:
+        """어느 스트림에서 온 것인지로 번역기를 고릅니다. 부르는 쪽은 모드를 모릅니다."""
+        if mode == MODES[0]:
+            yield from self.messages(namespace, item)
+        else:
+            yield from self.updates(namespace, item)
+
     def messages(self, namespace: tuple[str, ...], item: Any) -> Iterator[TurnEvent]:
         if not isinstance(item, tuple) or len(item) != 2:
             return
         chunk, metadata = item
-        if not isinstance(metadata, Mapping):
+        # 조각만 흘립니다. 완성된 답도 같은 스트림으로 와서, 안 거르면 두 번 나갑니다.
+        if not isinstance(chunk, AIMessageChunk) or not isinstance(metadata, Mapping):
             return
-        text = _text(chunk)
+        text = text_of(chunk.content)
         if not text:
             return
         node = str(metadata.get("langgraph_node", ""))
@@ -84,7 +101,7 @@ class GraphEvents:
             ):
                 yield from self._flush(node, namespace, message)
                 yield from self._started_events(message)
-            elif isinstance(message, ToolMessage) and node in self._roles.runs_tools:
+            elif isinstance(message, ToolMessage):
                 event = self._finished_event(message)
                 if event is not None:
                     yield event
@@ -113,8 +130,13 @@ class GraphEvents:
             )
 
     def _finished_event(self, message: ToolMessage) -> ToolFinished | None:
+        """시작을 낸 호출만 끝을 냅니다.
+
+        지난 턴의 이력이 부모 업데이트에 다시 실려 와도, 핸드오프처럼 사용자에게
+        도구가 아닌 것이 답을 되돌려도 여기서 걸립니다.
+        """
         call_id = str(message.tool_call_id)
-        if call_id in self._finished:
+        if call_id not in self._started or call_id in self._finished:
             return None
         self._finished.add(call_id)
         result = ToolResult.of(message.artifact)
@@ -122,14 +144,16 @@ class GraphEvents:
         return ToolFinished(
             tool_call_id=call_id,
             status=ToolStatus.ERROR if failed else ToolStatus.SUCCESS,
-            summary=_UUID.sub("", str(message.content))[:SUMMARY_CHARS],
+            summary=_summary(message, result),
             url=result.url if result is not None else None,
         )
 
 
-def _text(message: object) -> str:
-    if not isinstance(message, AIMessageChunk):
-        return ""
-    if isinstance(message.content, str):
-        return message.content
-    return "".join(part for part in message.content if isinstance(part, str))
+def _summary(message: ToolMessage, result: ToolResult | None) -> str:
+    """카드에 쓸 한 줄입니다. 우리 도구가 만든 것이 아니면 본문을 안 싣습니다.
+
+    거절과 예외 본문은 모델에게 다시 시키려고 쓴 문장이라 도구 이름 목록이 들어 있습니다.
+    """
+    if result is None and message.status == "error":
+        return TOOL_FAILED
+    return _UUID.sub("", str(message.content))[:SUMMARY_CHARS]
