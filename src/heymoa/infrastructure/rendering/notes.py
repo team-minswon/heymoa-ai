@@ -21,10 +21,7 @@ NO_SUMMARY = "이 회의는 아직 진행 중이라 요약이 없습니다."
 EMPTY_INDEX = "# 워크스페이스 노트 목록\n\n(아직 노트가 없습니다)"
 
 MAX_SUMMARY_CHARS = 4000
-"""요약 세 절을 합친 덩어리의 상한입니다.
-
-노트 도구 예산의 절반이라, 요약이 아무리 길어도 전사 자리가 그만큼 남습니다.
-"""
+"""요약 세 절을 합친 덩어리의 상한입니다. 요약이 노트의 절반을 넘지 못하게 잡았습니다."""
 
 SUMMARY_CLIPPED = "\n\n(요약은 여기까지가 전부입니다)"
 """다시 읽어도 같은 텍스트가 오니 재시도를 유도하지 않습니다."""
@@ -68,12 +65,16 @@ def _clip(text: str, limit: int) -> str:
     kept: list[str] = []
     used = 0
     for line in text.splitlines():
-        if used + len(line) + 1 > limit:
-            break
-        kept.append(line)
-        used += len(line) + 1
-    if not kept:
-        kept.append(text[:limit])
+        if used + len(line) + 1 <= limit:
+            kept.append(line)
+            used += len(line) + 1
+            continue
+        # 한 행이 혼자서도 상한을 넘으면 남은 자리만큼 글자로 자릅니다. 통째로 버리면
+        # 개행 없이 이어 쓴 인사이트가 자리를 남겨 둔 채 0자로 갑니다.
+        head = line[: limit - used] if len(line) + 1 > limit else ""
+        if head:
+            kept.append(head)
+        break
     return "\n".join(kept) + SUMMARY_CLIPPED
 
 

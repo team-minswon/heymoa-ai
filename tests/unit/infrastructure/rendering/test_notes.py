@@ -4,18 +4,45 @@
 컨텍스트로 실릴 때 다른 모양이 됩니다.
 """
 
-from heymoa.application.dto.notes import MeetingStatus, NoteSummary, WorkspaceNotes
+from heymoa.application.dto.notes import (
+    MeetingStatus,
+    NoteSnapshot,
+    NoteSummary,
+    SpokenLine,
+    WorkspaceNotes,
+)
 from heymoa.infrastructure.rendering import notes
 from heymoa.infrastructure.tools.catalog import TRUNCATED, ToolCatalog
-from heymoa.infrastructure.tools.notes import SPECS
+from heymoa.infrastructure.tools.notes import MAX_NOTE_CHARS, SPECS
 from tests.factories.notes import SPOKEN, TITLE, brief, snapshot, workspace
 
 LIMIT = notes.MAX_SUMMARY_CHARS
+MARKER = notes.SUMMARY_CLIPPED
 
 
 def long_summary(insight_chars: int) -> NoteSummary:
     """인사이트만 길게 만든 요약입니다. 자라는 절이 거기라서입니다."""
     return NoteSummary(overview="배포 논의", action_items="- 고치기", insights="가" * insight_chars)
+
+
+def lined_summary(insight_lines: int) -> NoteSummary:
+    """행이 여럿인 긴 요약입니다. 인사이트 18개가 늘어난 모양이 이쪽입니다."""
+    return NoteSummary(
+        overview="배포 논의",
+        action_items="- 고치기",
+        insights="\n".join("- 배포가 아직 수동입니다" for _ in range(insight_lines)),
+    )
+
+
+def with_transcript(summary: NoteSummary, lines: int) -> NoteSnapshot:
+    """도구 예산을 넘길 만큼 긴 전사를 가진 노트입니다."""
+    return NoteSnapshot(
+        note_id="0NOTE00000001",
+        title=TITLE,
+        status=MeetingStatus.ENDED,
+        lines=tuple(SpokenLine(f"{SPOKEN} {each}", each) for each in range(lines)),
+        summary=summary,
+    )
 
 
 def test_전사가_들어간다() -> None:
@@ -79,6 +106,70 @@ def test_요약이_최악이어도_도구_결과에_전사가_남는다() -> Non
     catalog = ToolCatalog(SPECS)
 
     assert SPOKEN in catalog.clamp("notes_read", notes.note(snapshot(summary=long_summary(20000))))
+
+
+def test_첫_행이_상한과_같으면_그_행이_통째로_남는다() -> None:
+    """행 길이와 상한이 같을 때 한 글자 어긋나면 그 행이 통째로 사라집니다."""
+    clipped = notes._clip("가" * LIMIT + "\n뒤에 더 있습니다", LIMIT)
+
+    assert clipped.removesuffix(MARKER) == "가" * LIMIT
+
+
+def test_상한이_0이면_본문이_한_글자도_안_남는다() -> None:
+    """예산을 0으로 준 호출자가 있어도 인덱스 계산이 음수로 새지 않아야 합니다."""
+    assert notes._clip("가나다", 0) == MARKER
+
+
+def test_상한이_1이면_한_글자만_남는다() -> None:
+    assert notes._clip("가나다", 1) == "가" + MARKER
+
+
+def test_빈_요약에는_잘렸다는_표시가_안_붙는다() -> None:
+    """빈 요약에 표시가 붙으면 모델이 없는 내용이 잘린 것으로 읽습니다."""
+    assert notes._clip("", LIMIT) == ""
+
+
+def test_개행뿐인_요약도_상한을_안_넘는다() -> None:
+    """빈 행은 길이가 0이라, 개행 몫을 안 세면 행 수만큼 무한정 담깁니다."""
+    clipped = notes._clip("\n" * (LIMIT * 2), LIMIT)
+
+    assert len(clipped) <= LIMIT + len(MARKER)
+
+
+def test_요약이_잘려도_전사_블록이_남는다() -> None:
+    """블록 헤더가 사라지면 모델이 전사를 요약의 일부로 읽습니다."""
+    assert "## 전사" in notes.note(snapshot(summary=long_summary(20000)))
+
+
+def test_요약이_잘려도_앞_절은_그대로_남는다() -> None:
+    """뒤에서 자르니 인사이트가 먼저 없어지고 요약·액션아이템은 살아야 합니다."""
+    assert "배포 논의" in notes.note(snapshot(summary=long_summary(20000)))
+
+
+def test_개행_없는_인사이트도_잘린_채로_실린다() -> None:
+    """행 하나가 통째로 버려지면 예산이 남는데도 인사이트가 0자로 갑니다."""
+    text = notes.note(snapshot(summary=long_summary(20000)))
+
+    assert text.count("가") > LIMIT // 2
+
+
+def test_요약_상한이_도구_예산의_절반이다() -> None:
+    """한쪽 상수만 움직이면 전사 몫이 조용히 사라집니다."""
+    assert notes.MAX_SUMMARY_CHARS * 2 <= MAX_NOTE_CHARS
+
+
+def test_잘린_요약_덩어리가_도구_예산을_다_먹지_못한다() -> None:
+    """표시 문구까지 더한 최악의 요약이 예산을 넘으면 전사가 0자가 됩니다."""
+    assert LIMIT + len(MARKER) < MAX_NOTE_CHARS
+
+
+def test_요약이_최악이어도_도구_결과에_전사가_3000자_넘게_남는다() -> None:
+    """케이스 5는 첫 행만 봅니다. 전사가 몇 자 남는지는 아무도 안 봤습니다."""
+    clamped = ToolCatalog(SPECS).clamp(
+        "notes_read", notes.note(with_transcript(lined_summary(2000), 2000))
+    )
+
+    assert len(clamped[clamped.index("## 전사") :]) > 3000
 
 
 def test_요약이_없으면_자르기가_관여하지_않는다() -> None:

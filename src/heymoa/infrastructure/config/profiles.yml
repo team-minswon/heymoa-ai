@@ -11,7 +11,7 @@
 limits:
   history:
     demote_after: 4      # 이만큼 뒤로 밀린 도구 결과는 한 줄로 접는다
-    max_chars: 24000     # 이력만의 예산. 전사 블록은 context:가 정한다
+    max_chars: 24000     # 이력만의 예산. 전사 블록에는 아직 상한이 없다
   orchestrator_steps: 50 # 갈래를 몇 번 갔다 오나. provider의 max_steps와 다르다
 
 # intent가 가리키는 묶음은 카탈로그에 실재해야 합니다. 없는 것을 적으면 기동이 막힙니다.
