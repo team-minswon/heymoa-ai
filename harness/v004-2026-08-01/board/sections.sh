@@ -162,11 +162,27 @@ sec_links() {
   ((n > 0)) && printf '%s\n%s' "$EL" "$out"
 }
 
+# 아직 안 끝난 도구 호출. 로그는 시작만 찍으므로 이것이 없으면
+# 오래 걸리는 호출과 죽은 호출이 화면에서 똑같이 멈춰 보인다.
+sec_live() {
+  local f=$1 out="" kind id who what t0 now
+  [ -f "$f" ] || return 0
+  now=$(date +%s)
+  while IFS=$'\t' read -r kind id who what t0; do
+    [ "$kind" = "tool" ] || continue
+    out+="  ${LAV}⠙${N} ${STEEL}${who}${N} ${SILV}${what}${N}"
+    out+=" ${DIM}$(secs_fmt $((now - ${t0:-now})))${N}${EL}"$'\n'
+  done <"$f"
+  printf '%s' "$out"
+}
+
 # 진행 로그. tail -f 를 안 쓰는 이유: 실행이 바뀌면 따라가야 하고 마크에 색을 입힌다.
 sec_log() {
   local run=$1 out="" body="" n=0 ts stage msg mark
   local file="$WF_DIR/$run.log"
-  local room=$((ROWS - 4))
+  local live room
+  live=$(sec_live "$WF_DIR/$run.state")
+  room=$((ROWS - 4 - $(printf '%s' "$live" | grep -c .)))
   ((room < 3)) && room=3
 
   out+="  ${LAV}${B}LOG${N}${EL}"$'\n'
@@ -185,6 +201,6 @@ sec_log() {
   done < <(tail -n "$room" "$file" 2>/dev/null)
 
   ((n == 0)) && body="  ${DIM}아직 없음${N}${EL}"$'\n'
-  printf '%s%s' "$out" "$body"
+  printf '%s%s%s' "$out" "$body" "$live"
 }
 
