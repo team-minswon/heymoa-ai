@@ -11,7 +11,7 @@ v003 `working-an-issue`의 "5. 내리기"를 옮긴 것입니다. 설계·구현
 파이프라인이 돌리고, 여기 남은 것은 **기계가 판정할 수 없는 형식과 순서**뿐입니다.
 
 ```
-검사 넷 통과 → 아티팩트 → PR → codex 리뷰 (P1·P2 0까지) → squash merge → Linear Done
+검사 넷 통과 → 아티팩트 → PR → (변경이 크면 codex 리뷰) → squash merge → Linear Done
 ```
 
 ## PR
@@ -67,8 +67,10 @@ squash 하나뿐입니다. GitHub이 PR 제목을 그대로 채워주는 대로 
 
 ## 리뷰
 
-`codex review` CLI로 돌립니다. cloud 봇(`@codex review`)은 안 씁니다. 명령 형태와 회차,
-기록 형식은 [codex 리뷰 프로토콜](../code-review/codex-review-protocol.md)에 있습니다.
+변경이 여러 파일에 걸치거나 구조가 바뀌었으면 마지막에 한 번 돌립니다. **PR마다 도는
+게이트가 아닙니다.** 언제 부르는지와 명령 형태, 회차, 기록 형식은
+[codex 리뷰 프로토콜](../code-review/codex-review-protocol.md)에 있습니다.
+cloud 봇(`@codex review`)은 안 씁니다.
 
 지적이 틀렸으면 틀렸다고 적습니다. 고치는 게 항상 옳은 건 아닙니다. 절반만 맞으면
 나머지 절반도 같이 고치고 그렇게 적습니다.
