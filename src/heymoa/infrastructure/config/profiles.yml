@@ -17,10 +17,11 @@ limits:
 # intent가 가리키는 묶음은 카탈로그에 실재해야 합니다. 없는 것을 적으면 기동이 막힙니다.
 # projects·cycles·pull_requests는 그 도구가 생길 때 한 줄씩 늘립니다.
 providers:
-  # gpt-5/medium: 도구 인자를 정확히 채워야 하는 자리다. 틀리면 왕복이 하나 더 붙어서
-  # 강도를 내려 번 시간이 그대로 없어진다. gpt-5.6-terra는 gpt-5보다 비싸고 자리별 실측이 없다
+  # gpt-5.6-luna/medium: 도구 인자를 정확히 채워야 하는 자리라 강도는 medium을 지킨다.
+  # 모델만 내리는 것은 인자 정확도가 강도에 붙지 모델 등급에 붙는지 확인이 안 돼서다.
+  # 틀리면 왕복이 하나 더 붙으므로 eval의 도구 인자 검사가 되돌리는 신호다
   linear:
-    model: gpt-5
+    model: gpt-5.6-luna
     effort: medium
     prompt: providers/linear
     max_steps: 6
@@ -29,9 +30,9 @@ providers:
       issues:
         tools: [linear.issues]
 
-  # gpt-5/medium: linear과 같은 이유다. 둘이 갈리면 어느 provider가 느린지 비교가 안 된다
+  # gpt-5.6-luna/medium: linear과 같은 이유다. 둘이 갈리면 어느 provider가 느린지 비교가 안 된다
   github:
-    model: gpt-5
+    model: gpt-5.6-luna
     effort: medium
     prompt: providers/github
     max_steps: 6
@@ -43,18 +44,20 @@ providers:
 # 검색은 provider가 아닙니다. 읽기 전용이고 승인이 없고 답의 일부라, 오케스트레이터에
 # `tools:`로 직결합니다. 서브그래프를 거치면 가장 흔한 도구 턴이 호출 두 번을 더 뭅니다.
 #
-# 오케스트레이터 모델을 정한 기준입니다. 최종 답을 쓰는 자리는 내리지 않습니다.
-#   meeting    회의 내용을 종합해 답을 씁니다. 품질이 보이는 자리라 gpt-5, 지연은 effort로 법니다
+# 셋 다 gpt-5.6-luna입니다. 같은 전사로 잰 분석 섹션에서 luna가 gpt-5보다 네 배 빨랐고
+# 골든셋 채점은 안 떨어졌습니다 (APP-367). 자리별로 모델을 가르면 어디가 느린지 비교가
+# 안 되므로, 되돌릴 때도 자리 하나가 아니라 근거를 갖고 갈라야 합니다.
+#   meeting    회의 내용을 종합해 답을 씁니다. 품질이 가장 잘 보이는 자리입니다
 #   note       근거가 눈앞에 다 있는 즉답입니다. 가장 흔한 턴이 가장 싸야 합니다
 #   workspace  목록만 보고 검색할지 넘길지 정합니다. 잘못 고르면 헛돌아 판단이 품질입니다
 profiles:
   # 다른 회의를 되짚는 질문이 있어 검색을 직결합니다. 현재 노트는 컨텍스트가 이미
   # 통째로 들고 있으므로 검색에서 빠집니다 (context: whole_note가 그 뜻입니다).
-  # gpt-5/low: 최종 답을 쓰는 자리라 품질이 그대로 보인다. 지연은 강도로 벌고 모델은 안 내린다
+  # 되돌리는 신호는 eval의 근거 인용 규칙이다. 답이 회의 밖으로 나가기 시작하면 여기부터 올린다
   meeting:
     when: { scope: note, kind: shared }
     context: whole_note
-    orchestrator: { model: gpt-5, effort: low, prompt: chat/meeting }
+    orchestrator: { model: gpt-5.6-luna, effort: low, prompt: chat/meeting }
     tools: [notes.read, transcripts.search]
     providers: [linear, github]
 
@@ -68,10 +71,10 @@ profiles:
     providers: [linear, github]
 
   # 조건이 없어서 나머지가 전부 여기로 옵니다. 컨텍스트가 목록뿐이라 검색이 주력입니다.
-  # gpt-5/low: 목록만 보고 검색할지 넘길지 정한다. 잘못 고르면 헛돌아서 판단 자체가 품질이다
+  # 되돌리는 신호는 eval의 도구 선택 규칙이다. 엉뚱한 provider로 넘기기 시작하면 여기부터 올린다
   workspace:
     when: {}
     context: note_index
-    orchestrator: { model: gpt-5, effort: low, prompt: chat/workspace }
+    orchestrator: { model: gpt-5.6-luna, effort: low, prompt: chat/workspace }
     tools: [notes.read, transcripts.search]
     providers: [linear, github]

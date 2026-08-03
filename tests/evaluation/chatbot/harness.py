@@ -226,7 +226,9 @@ async def _run_turn(
             name = names.get(event.tool_call_id, "?")
             results.append((name, event.status, event.summary or ""))
         elif type(event).__name__ == "TurnFailed":
-            failed = getattr(event, "code", "?")
+            # 실패한 이유를 그대로 싣습니다. 이름만 남기면 어느 실패인지 알 수가 없습니다.
+            cause = getattr(event, "cause", None)
+            failed = f"{type(cause).__name__}: {cause}" if cause else type(event).__name__
     # 컨텍스트는 매 턴 다시 읽히고 이전 턴 도구 결과는 히스토리로 남습니다. 그래서 턴 i의
     # 근거는 턴 i까지 누적된 캡처입니다. 그 시점 스냅숏을 넣습니다 (이후 턴 캡처가 안 섞이게).
     return TurnRun("".join(answer), tools, results, failed, list(captured), tool_args)
