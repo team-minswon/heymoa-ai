@@ -162,16 +162,16 @@ case "$ev" in
     fi
     wf_log "$who $what"
     # 로그에 남는 것은 시작뿐입니다. 끝날 때까지 화면에 세워 둡니다
-    [ "$tuid" = "-" ] || wf_tool "$tuid" "$who" "$what"
+    [ "$tuid" = "-" ] || wf_tool "$sid.$tuid" "$who" "$what"
     ;;
   # 실패한 호출은 `PostToolUse`가 아니라 `PostToolUseFailure`로 옵니다.
   # 앞엣것만 받으면 실패한 줄이 턴이 끝날 때까지 도는 것처럼 서 있습니다
   PostToolUse | PostToolUseFailure)
-    [ "$tuid" = "-" ] || wf_tool_clear "$tuid"
+    [ "$tuid" = "-" ] || wf_tool_clear "$sid.$tuid"
     ;;
   Stop)
     # 거부되거나 중단된 호출은 끝 이벤트가 안 옵니다. 턴 경계에서 쓸어냅니다
-    wf_tool_reset
+    wf_tool_reset "$sid"
     wf_log "$self 턴 끝"
     ;;
   SessionEnd)

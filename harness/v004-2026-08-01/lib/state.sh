@@ -82,6 +82,8 @@ wf_init() {
   # 하는데, 그 조용함이 `WF_DIR` 이 깨진 것을 오래 감췄습니다. 파이프라인은 도는데
   # 화면과 판정이 아무것도 못 보는 상태였습니다. 시작할 때 한 번은 소리를 냅니다
   mkdir -p "$WF_DIR" || { echo "상태 폴더를 못 만듭니다: $WF_DIR" >&2; return 1; }
+  # 판을 새로 까는 자리입니다. 도중에 죽어 남은 호출 파일도 여기서 걷습니다
+  rm -rf "$(_wf_tools)" 2>/dev/null
   local f
   f=$(_wf_file)
   : >"$f" || { echo "상태 파일을 못 씁니다: $f" >&2; return 1; }
@@ -162,8 +164,9 @@ wf_tool() {
   printf '%s\t%s\t%s\n' "$2" "$3" "$(_wf_now)" >"$(_wf_tools)/$1" 2>/dev/null || true
 }
 wf_tool_clear() { rm -f "$(_wf_tools)/$1" 2>/dev/null; }
-# 턴이 끝나면 도는 것이 없습니다. 거부된 호출은 끝 이벤트가 안 와서 파일이 남습니다
-wf_tool_reset() { rm -rf "$(_wf_tools)" 2>/dev/null; }
+# wf_tool_reset <세션>  — 그 세션 것만 지웁니다. 한 pane 에 세션이 여럿일 수 있어서,
+# 통째로 지우면 자식 세션이 턴을 끝낼 때 부모가 도는 호출까지 화면에서 사라집니다.
+wf_tool_reset() { rm -f "$(_wf_tools)/$1."* 2>/dev/null; }
 
 # wf_link <라벨> <url>
 wf_link() { _wf_put link "$1" "$2"; }
