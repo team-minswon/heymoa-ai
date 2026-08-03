@@ -23,6 +23,9 @@ EMPTY_INDEX = "# 워크스페이스 노트 목록\n\n(아직 노트가 없습니
 MAX_SUMMARY_CHARS = 4000
 """요약 세 절을 합친 덩어리의 상한입니다. 요약이 노트의 절반을 넘지 못하게 잡았습니다."""
 
+MIN_CLIPPED_TAIL = 100
+"""행 중간에서 잘라 남길 조각의 최소 길이입니다. 이보다 짧으면 그 행을 통째로 뺍니다."""
+
 SUMMARY_CLIPPED = "\n\n(요약은 여기까지가 전부입니다)"
 """다시 읽어도 같은 텍스트가 오니 재시도를 유도하지 않습니다."""
 
@@ -69,11 +72,13 @@ def _clip(text: str, limit: int) -> str:
             kept.append(line)
             used += len(line) + 1
             continue
-        # 한 행이 혼자서도 상한을 넘으면 남은 자리만큼 글자로 자릅니다. 통째로 버리면
-        # 개행 없이 이어 쓴 인사이트가 자리를 남겨 둔 채 0자로 갑니다.
-        head = line[: limit - used] if len(line) + 1 > limit else ""
-        if head:
-            kept.append(head)
+        # 남은 자리가 조각을 남길 만하거나 아직 한 행도 못 담았으면 글자로 자릅니다.
+        # 통째로 버리면 개행 없이 이어 쓴 인사이트가 자리를 남겨 둔 채 0자로 갑니다.
+        room = limit - used
+        if room >= MIN_CLIPPED_TAIL or not kept:
+            head = line[:room]
+            if head:
+                kept.append(head)
         break
     return "\n".join(kept) + SUMMARY_CLIPPED
 

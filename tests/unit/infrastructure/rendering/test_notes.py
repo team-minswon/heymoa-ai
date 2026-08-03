@@ -4,6 +4,11 @@
 컨텍스트로 실릴 때 다른 모양이 됩니다.
 """
 
+from dataclasses import replace
+
+from langchain.tools import ToolRuntime
+from langchain_core.messages import ToolMessage
+
 from heymoa.application.dto.notes import (
     MeetingStatus,
     NoteSnapshot,
@@ -11,13 +16,19 @@ from heymoa.application.dto.notes import (
     SpokenLine,
     WorkspaceNotes,
 )
+from heymoa.application.interfaces.context import ContextSource
+from heymoa.infrastructure.agent.context.retrievers.whole_note import WholeNote
+from heymoa.infrastructure.agent.tool_output import normalize
 from heymoa.infrastructure.rendering import notes
-from heymoa.infrastructure.tools.catalog import TRUNCATED, ToolCatalog
-from heymoa.infrastructure.tools.notes import MAX_NOTE_CHARS, SPECS
+from heymoa.infrastructure.runtime import AgentContext
+from heymoa.infrastructure.tools.catalog import TRUNCATED, ToolCatalog, ToolDeps
+from heymoa.infrastructure.tools.notes import MAX_NOTE_CHARS, SPECS, build_notes_read
+from tests.factories.chat import context as turn_context
 from tests.factories.notes import SPOKEN, TITLE, brief, snapshot, workspace
 
 LIMIT = notes.MAX_SUMMARY_CHARS
 MARKER = notes.SUMMARY_CLIPPED
+TRANSCRIPT_HEADER = "## 전사"
 
 
 def long_summary(insight_chars: int) -> NoteSummary:
@@ -43,6 +54,56 @@ def with_transcript(summary: NoteSummary, lines: int) -> NoteSnapshot:
         lines=tuple(SpokenLine(f"{SPOKEN} {each}", each) for each in range(lines)),
         summary=summary,
     )
+
+
+class _OneNote(ContextSource):
+    """그 노트 하나만 아는 조회 창구입니다. 두 경로가 같은 스냅샷을 보게 합니다."""
+
+    def __init__(self, note: NoteSnapshot) -> None:
+        self._note = note
+
+    async def note(self, note_id: str) -> NoteSnapshot:
+        return self._note
+
+    async def workspace_notes(self, workspace_id: str) -> WorkspaceNotes:
+        return workspace(brief(self._note.note_id), workspace_id=workspace_id)
+
+
+def turn_for(note: NoteSnapshot) -> AgentContext:
+    return replace(turn_context(note_id=note.note_id), sources=_OneNote(note))
+
+
+async def tool_message(note: NoteSnapshot) -> ToolMessage:
+    """도구를 실제로 한 번 돌립니다. 워크스페이스 경계까지 그대로 탑니다."""
+    runtime: ToolRuntime[AgentContext] = ToolRuntime(
+        state={},
+        context=turn_for(note),
+        config={},
+        stream_writer=lambda _: None,
+        tool_call_id="c1",
+        store=None,
+    )
+    call = {
+        "type": "tool_call",
+        "id": "c1",
+        "name": "notes_read",
+        "args": {"note_id": note.note_id, "runtime": runtime},
+    }
+    message = await build_notes_read(ToolDeps(search=None)).ainvoke(call)  # type: ignore[arg-type]
+    assert isinstance(message, ToolMessage)
+    return message
+
+
+async def clamped_tool_text(note: NoteSnapshot) -> str:
+    """도구 경로가 모델에게 실제로 내놓는 텍스트입니다. 상한은 `normalize`가 겁니다."""
+    clamped = normalize(ToolCatalog(SPECS), await tool_message(note))
+    assert isinstance(clamped, ToolMessage)
+    return str(clamped.content)
+
+
+def summary_block(text: str) -> str:
+    """제목 다음부터 전사 헤더 앞까지입니다."""
+    return text.split(TRANSCRIPT_HEADER)[0]
 
 
 def test_전사가_들어간다() -> None:
@@ -99,6 +160,20 @@ def test_개행_없는_한_행도_상한_안에_들어간다() -> None:
     clipped = notes._clip("가" * 20000, LIMIT)
 
     assert 0 < len(clipped) <= LIMIT + len(notes.SUMMARY_CLIPPED)
+
+
+def test_인사이트가_짧다고_덜_실리지_않는다() -> None:
+    """남은 자리를 두고 행을 통째로 버리면 짧은 인사이트가 오히려 0자로 갑니다."""
+    앞_절이_큰_요약 = NoteSummary(overview="가" * 3000, action_items="- 고치기", insights="나" * 3900)
+
+    assert notes.note(snapshot(summary=앞_절이_큰_요약)).count("나") > notes.MIN_CLIPPED_TAIL
+
+
+def test_남은_자리가_조각을_못_남기면_행이_통째로_빠진다() -> None:
+    """몇 글자를 위해 문장을 반토막 내면 모델이 잘린 조각을 사실로 읽습니다."""
+    본문 = "가" * (LIMIT - 3) + "\n" + "나" * 50
+
+    assert "나" not in notes._clip(본문, LIMIT)
 
 
 def test_요약이_최악이어도_도구_결과에_전사가_남는다() -> None:
@@ -164,7 +239,7 @@ def test_잘린_요약_덩어리가_도구_예산을_다_먹지_못한다() -> N
 
 
 def test_요약이_최악이어도_도구_결과에_전사가_3000자_넘게_남는다() -> None:
-    """케이스 5는 첫 행만 봅니다. 전사가 몇 자 남는지는 아무도 안 봤습니다."""
+    """전사가 한 줄만 남는 것으로는 답을 못 만듭니다. 쓸 만큼 남는지를 봅니다."""
     clamped = ToolCatalog(SPECS).clamp(
         "notes_read", notes.note(with_transcript(lined_summary(2000), 2000))
     )
@@ -181,6 +256,92 @@ def test_요약이_없으면_자르기가_관여하지_않는다() -> None:
 def test_잘렸다는_표시가_다시_읽기를_유도하지_않는다() -> None:
     """`note` 프로필에는 도구가 없어서 다시 읽으라고 해도 할 수 있는 것이 없습니다."""
     assert notes.SUMMARY_CLIPPED != TRUNCATED
+
+
+def test_앞_절이_찬_뒤의_긴_행도_상한을_안_넘는다() -> None:
+    """남은 자리로 자르는 계산이 어긋나면 요약이 상한을 넘어 전사 몫을 먹습니다."""
+    clipped = notes._clip("## 인사이트\n" + "가" * 20000, LIMIT)
+
+    assert len(clipped.removesuffix(MARKER)) == LIMIT
+
+
+def test_마지막_행_자리만_모자라면_그_행만_빠진다() -> None:
+    """앞 행들이 상한을 딱 채우는 자리입니다. 셈이 한 칸 어긋나면 행이 하나 더 빠집니다."""
+    lines = ["한 줄입니다"] * 100
+    kept = "\n".join(lines[:-1])
+
+    assert notes._clip("\n".join(lines), len(kept) + 1) == kept + MARKER
+
+
+def test_행_구분자가_CRLF여도_상한을_안_넘는다() -> None:
+    """server가 보내는 본문에 `\\r\\n`이 섞여도 `splitlines`가 세는 몫은 같아야 합니다."""
+    clipped = notes._clip("\r\n".join("한 줄입니다" for _ in range(LIMIT)), LIMIT)
+
+    assert len(clipped.removesuffix(MARKER)) <= LIMIT
+
+
+def test_인사이트가_더_길어져도_요약_덩어리가_같다() -> None:
+    """**프리필 접두사가 흔들리면 프롬프트 캐시가 매 턴 새로 듭니다.**"""
+    text = notes.note(snapshot(summary=long_summary(20000)))
+
+    assert summary_block(text) == summary_block(notes.note(snapshot(summary=long_summary(50000))))
+
+
+def test_요약이_잘려도_절_순서가_그대로다() -> None:
+    """자르는 자리가 뒤가 아니면 전사가 요약 앞으로 올라옵니다."""
+    text = notes.note(snapshot(summary=long_summary(20000)))
+
+    assert text.index(TITLE) < text.index("## 요약") < text.index(TRANSCRIPT_HEADER)
+
+
+def test_요약이_잘려도_노트가_전사로_끝난다() -> None:
+    """표시 문구가 맨 뒤에 붙으면 전사가 잘린 요약의 일부로 읽힙니다."""
+    assert notes.note(snapshot(summary=long_summary(20000))).endswith(SPOKEN)
+
+
+def test_요약_세_절이_비어_있어도_전사_헤더가_남는다() -> None:
+    """빈 문자열 세 개는 요약이 없는 것과 다릅니다. 전사는 그대로 실려야 합니다."""
+    assert TRANSCRIPT_HEADER in notes.note(snapshot(summary=NoteSummary("", "", "")))
+
+
+def test_요약_세_절이_비어_있으면_잘렸다는_표시가_안_붙는다() -> None:
+    assert MARKER not in notes.note(snapshot(summary=NoteSummary("", "", "")))
+
+
+def test_전사가_없으면_없다고_적는다() -> None:
+    """빈 블록이면 모델이 전사를 못 받은 것인지 회의가 조용했던 것인지 못 가립니다."""
+    empty = NoteSnapshot(
+        note_id="0NOTE00000001",
+        title=TITLE,
+        status=MeetingStatus.ENDED,
+        lines=(),
+        summary=long_summary(20000),
+    )
+
+    assert notes.NO_TRANSCRIPT in notes.note(empty)
+
+
+async def test_도구와_리트리버가_같은_텍스트를_본다() -> None:
+    """자르는 자리가 둘로 갈리면 같은 노트가 경로마다 다른 모양으로 실립니다."""
+    note = with_transcript(long_summary(20000), 5)
+
+    assert str((await tool_message(note)).content) == await WholeNote().block(turn_for(note))
+
+
+async def test_도구_결과는_리트리버_텍스트의_앞부분이다() -> None:
+    """도구 쪽에서 한 번 더 자르면 요약이 경로마다 다른 자리에서 끊깁니다."""
+    note = with_transcript(lined_summary(2000), 2000)
+    clamped = await clamped_tool_text(note)
+
+    assert (await WholeNote().block(turn_for(note))).startswith(clamped.removesuffix(TRUNCATED))
+
+
+async def test_리트리버_경로에서도_인사이트가_상한을_넘겨_실리지_않는다() -> None:
+    """**이 경로에는 `clamp`가 없습니다.** 상한이 렌더에 없으면 인사이트가 통째로 실립니다."""
+    small = with_transcript(long_summary(20000), 5)
+    huge = with_transcript(long_summary(50000), 5)
+
+    assert await WholeNote().block(turn_for(small)) == await WholeNote().block(turn_for(huge))
 
 
 def test_목록에_노트_id가_들어간다() -> None:
