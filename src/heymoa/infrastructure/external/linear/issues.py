@@ -8,7 +8,7 @@
 import re
 from collections.abc import Mapping
 from typing import Any
-from uuid import NAMESPACE_URL, uuid5
+from uuid import NAMESPACE_URL, UUID, uuid5
 
 from heymoa.infrastructure.external.http import Transport
 from heymoa.infrastructure.external.linear.client import LinearError, child, execute, nodes
@@ -216,5 +216,10 @@ async def update_issue(
 
 
 def _replay_id(replay_key: str) -> str:
-    """같은 키에서 항상 같은 UUID가 나옵니다. Linear의 `id`는 UUID여야 합니다."""
-    return str(uuid5(NAMESPACE_URL, f"heymoa:linear:issue:{replay_key}"))
+    """같은 키에서 항상 같은 UUID가 나옵니다. Linear의 `id`는 버전 4여야 합니다.
+
+    해시로 만들어야 재개가 같은 값을 다시 내는데, 해시가 만드는 것은 버전 5입니다.
+    그래서 해시 그대로 두고 버전 자리만 4로 바꿉니다.
+    """
+    key = uuid5(NAMESPACE_URL, f"heymoa:linear:issue:{replay_key}")
+    return str(UUID(int=key.int, version=4))

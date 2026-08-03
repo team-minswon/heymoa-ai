@@ -6,6 +6,7 @@
 
 import json
 from typing import Any
+from uuid import UUID
 
 import httpx
 
@@ -291,6 +292,19 @@ async def test_생성이_같은_요청에_같은_id를_싣는다() -> None:
     await _run(build_create_issue, _replies(CREATE_BODY, sent), **args)
 
     assert sent[0]["variables"]["id"] == sent[1]["variables"]["id"]
+
+
+async def test_생성이_버전_4인_id를_싣는다() -> None:
+    """**Linear는 버전 4만 UUID로 봅니다.** 다른 버전은 형식이 완전해도 거절합니다.
+
+    운영에서 생성 8건 중 7건이 `id must be a UUID`로 거절됐습니다. 보내던 값은
+    8-4-4-4-12 hex를 다 갖춘 uuid5였고, 버전 자리 하나만 달랐습니다.
+    """
+    sent: list[dict[str, Any]] = []
+
+    await _run(build_create_issue, _replies(CREATE_BODY, sent), team_id="T1", title="제목")
+
+    assert UUID(sent[0]["variables"]["id"]).version == 4
 
 
 async def test_생성이_범위_밖_우선순위를_거부한다() -> None:
