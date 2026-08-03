@@ -7,6 +7,7 @@ pytest fixture(`tests/evaluation/conftest.py`)와 데이터셋 실행 스크립�
 전사·노트는 전부 합성입니다. `heymoa-server`와 검색은 대역으로 세웁니다.
 """
 
+import logging
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
 from typing import Any
@@ -16,14 +17,23 @@ from langchain_core.callbacks import BaseCallbackHandler
 from langgraph.checkpoint.memory import InMemorySaver
 
 from heymoa.application.dto.credentials import ToolCredentials
-from heymoa.application.dto.turn_events import TextDelta, ToolFinished, ToolStarted
-from heymoa.domain.entities.chat import ChatTurn
+from heymoa.application.dto.turn_events import (
+    ApprovalRequested,
+    TextDelta,
+    ToolFinished,
+    ToolStarted,
+    TurnEvent,
+)
+from heymoa.application.interfaces.agent import AgentSession
+from heymoa.domain.entities.chat import ChatKind, ChatTurn
+from heymoa.domain.value_objects.approval import ApprovalDecision
 from heymoa.domain.value_objects.search import SearchHit
 from heymoa.infrastructure import observability
 from heymoa.infrastructure.agent.runner import LangGraphAgentRunner
 from heymoa.infrastructure.config.policies import load_chat_policy, load_prompts
 from heymoa.infrastructure.container import Settings
 from heymoa.infrastructure.context import TurnScopedContexts
+from heymoa.infrastructure.external.http import Transport
 from heymoa.infrastructure.llm.prompts import LangfusePrompts, PromptSource, StaticPrompts
 from heymoa.infrastructure.llm.registry import ModelRegistry
 from heymoa.infrastructure.server.context_source import HttpContextSource
@@ -31,8 +41,18 @@ from heymoa.infrastructure.tools import default_catalog
 from heymoa.infrastructure.tools.catalog import ToolDeps
 from tests.evaluation.chatbot.evidence import evidence
 from tests.evaluation.chatbot.loading import ChatCase
+from tests.evaluation.chatbot.metrics import METRIC_LOGGER, MetricRows
 
-__all__ = ["TurnRun", "build_models", "build_prompts", "run_case"]
+__all__ = [
+    "TurnRun",
+    "UnexpectedRequestError",
+    "approval_resume",
+    "build_models",
+    "case_turn",
+    "build_prompts",
+    "provider_transport",
+    "run_case",
+]
 
 Capture = Callable[[str], None]
 """모델에게 흘러간 근거 한 조각을 기록합니다. 중복 제거·순서 유지는 호출부가 맡습니다."""
@@ -57,6 +77,18 @@ class TurnRun:
     """계약 이름 → 그 턴에 모델이 넘긴 인자들. **턴마다 새로 만듭니다** — 누적하면
     2턴이 1턴의 인자를 물려받아 도구를 안 불러도 통과합니다.
     """
+
+    first_text_at: int | None = None
+    """첫 텍스트가 몇 번째 사건이었나. 프리앰블이 도구보다 먼저 나갔는지를 봅니다."""
+
+    tool_starts: dict[str, int] = field(default_factory=dict)
+    """계약 이름 → 그 도구가 처음 시작된 사건 번호."""
+
+    approval_pending: str | None = None
+    """승인 대기로 끝난 도구입니다. 남아 있으면 그 턴은 도구를 실제로는 안 돌았습니다."""
+
+    metrics: dict[str, str] | None = None
+    """런타임이 낸 지표 한 줄입니다. 줄이 안 왔으면 해당 없음입니다."""
 
 
 def build_models(settings: Settings) -> ModelRegistry:
@@ -108,6 +140,56 @@ def context_transport(case: ChatCase) -> httpx.MockTransport:
         )
 
     return httpx.MockTransport(handler)
+
+
+EVAL_TOKEN = "eval-token"  # noqa: S105 — 대역만 받는 가짜 토큰입니다
+"""가짜 연동 토큰입니다. 케이스 JSON에는 토큰을 안 적습니다.
+
+runtime context로만 흐르는 지금 경로를 그대로 씁니다. 외부 HTTP는 대역이 막아서
+진짜 API로 안 나갑니다.
+"""
+
+MAX_APPROVALS = 4
+"""한 턴에서 승인을 이만큼까지 이어 줍니다. 없으면 승인 루프가 안 끝날 수 있습니다."""
+
+
+class UnexpectedRequestError(AssertionError):
+    """대역이 모르는 provider 요청입니다.
+
+    조용한 기본 응답을 주면 "빈 결과 성공"과 진짜 실패가 안 갈립니다.
+    """
+
+
+def provider_transport(case: ChatCase) -> httpx.MockTransport:
+    """Linear·GitHub 대역. 케이스가 적은 응답만 줍니다."""
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        target = f"{request.method} {request.url} {request.content.decode('utf-8', 'replace')}"
+        for stub in case.external:
+            if all(word in target for word in stub.match):
+                return httpx.Response(stub.status, json=stub.body)
+        raise UnexpectedRequestError(f"대역이 모르는 요청입니다: {target[:300]}")
+
+    return httpx.MockTransport(handler)
+
+
+def case_turn(case: ChatCase, message: str) -> ChatTurn:
+    """케이스가 말하는 대화 하나입니다. 어떤 역할이 걸릴지는 정책이 이걸 보고 정합니다."""
+    return ChatTurn(
+        chat_id=f"eval-{case.name}",
+        message=message,
+        scope=case.profile,  # type: ignore[arg-type]
+        chat_kind=ChatKind(case.kind),
+        workspace_id="0WSEVAL000001",
+        note_id="0NOTEA0000001" if case.profile == "note" else None,
+    )
+
+
+def approval_resume(case: ChatCase, requested: bool) -> ApprovalDecision | None:
+    """승인 요청이 왔을 때 이어 줄 것인가. 케이스가 허용해야 이어 줍니다."""
+    if not requested or not case.approves:
+        return None
+    return ApprovalDecision.APPROVED
 
 
 class FakeSearch:
@@ -185,29 +267,54 @@ async def run_case(case: ChatCase, settings: Settings) -> list[TurnRun]:
         build_models(settings),
         build_prompts(settings),
         default_catalog(),
-        ToolDeps(search=FakeSearch(case.search_hits)),  # type: ignore[arg-type]
+        ToolDeps(
+            search=FakeSearch(case.search_hits),  # type: ignore[arg-type]
+            external=Transport(transport=provider_transport(case)),
+        ),
         TurnScopedContexts(HttpContextSource(client, "eval")),
         InMemorySaver(),
         lambda: [*callback_factory(), EvidenceCallback(capture)],
     )
+    rows = MetricRows()
+    logger = logging.getLogger(METRIC_LOGGER)
+    logger.addHandler(rows)
+    logger.setLevel(logging.INFO)
     try:
-        return [await _run_turn(runner, case, turn.user, captured) for turn in case.turns]
+        return [await _run_turn(runner, case, turn.user, captured, rows) for turn in case.turns]
     finally:
+        logger.removeHandler(rows)
         await client.aclose()
 
 
+async def _stream(session: AgentSession, case: ChatCase) -> list[TurnEvent]:
+    """승인으로 멈추면 케이스가 허용한 만큼 이어 받습니다.
+
+    `_conclude`가 승인 요청을 내고 `TurnFinished` 없이 끝나므로, 이어 주지 않으면
+    도구를 부르겠다고 말한 것이 부른 것으로 보입니다.
+    """
+    events: list[TurnEvent] = []
+    resume: ApprovalDecision | None = None
+    for _ in range(MAX_APPROVALS + 1):
+        chunk = [event async for event in session.stream(resume)]
+        events += chunk
+        requested = any(isinstance(event, ApprovalRequested) for event in chunk)
+        resume = approval_resume(case, requested)
+        if resume is None:
+            return events
+    return events
+
+
 async def _run_turn(
-    runner: LangGraphAgentRunner, case: ChatCase, message: str, captured: list[str]
+    runner: LangGraphAgentRunner,
+    case: ChatCase,
+    message: str,
+    captured: list[str],
+    rows: MetricRows,
 ) -> TurnRun:
-    chat_turn = ChatTurn(
-        chat_id=f"eval-{case.name}",
-        message=message,
-        scope=case.profile,  # type: ignore[arg-type]
-        workspace_id="0WSEVAL000001",
-        note_id="0NOTEA0000001" if case.profile == "note" else None,
-    )
-    async with runner.session(chat_turn, ToolCredentials({})) as session:
-        events = [event async for event in session.stream(None)]
+    chat_turn = case_turn(case, message)
+    credentials = ToolCredentials(dict.fromkeys(case.integrations, EVAL_TOKEN))
+    async with runner.session(chat_turn, credentials) as session:
+        events = await _stream(session, case)
 
     answer: list[str] = []
     tools: list[str] = []
@@ -215,20 +322,40 @@ async def _run_turn(
     tool_args: dict[str, list[dict[str, Any]]] = {}
     names: dict[str, str] = {}  # 도구 호출 id → 이름. 끝난 이벤트에는 이름이 안 실립니다
     failed: str | None = None
-    for event in events:
+    first_text_at: int | None = None
+    tool_starts: dict[str, int] = {}
+    pending: dict[str, str] = {}  # 승인 요청이 온 도구 → 아직 안 끝난 것만 남습니다
+    for index, event in enumerate(events):
         if isinstance(event, TextDelta):
             answer.append(event.delta)
+            if first_text_at is None and event.delta.strip():
+                first_text_at = index
         elif isinstance(event, ToolStarted):
             tools.append(event.tool)
             names[event.tool_call_id] = event.tool
             tool_args.setdefault(event.tool, []).append(dict(event.args or {}))
+            tool_starts.setdefault(event.tool, index)
         elif isinstance(event, ToolFinished):
             name = names.get(event.tool_call_id, "?")
             results.append((name, event.status, event.summary or ""))
+            pending.pop(event.tool_call_id, None)
+        elif isinstance(event, ApprovalRequested):
+            pending[event.request.tool_call_id] = event.request.tool
         elif type(event).__name__ == "TurnFailed":
             # 실패한 이유를 그대로 싣습니다. 이름만 남기면 어느 실패인지 알 수가 없습니다.
             cause = getattr(event, "cause", None)
             failed = f"{type(cause).__name__}: {cause}" if cause else type(event).__name__
     # 컨텍스트는 매 턴 다시 읽히고 이전 턴 도구 결과는 히스토리로 남습니다. 그래서 턴 i의
     # 근거는 턴 i까지 누적된 캡처입니다. 그 시점 스냅숏을 넣습니다 (이후 턴 캡처가 안 섞이게).
-    return TurnRun("".join(answer), tools, results, failed, list(captured), tool_args)
+    return TurnRun(
+        "".join(answer),
+        tools,
+        results,
+        failed,
+        list(captured),
+        tool_args,
+        first_text_at,
+        tool_starts,
+        next(iter(pending.values()), None),
+        rows.last(),
+    )

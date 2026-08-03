@@ -40,10 +40,36 @@ class Turn:
 
 
 @dataclass(frozen=True, slots=True)
+class Stub:
+    """외부 provider 응답 하나입니다. 요청 문자열이 `match`를 전부 담으면 이것을 줍니다."""
+
+    match: tuple[str, ...]
+    status: int
+    body: Any
+
+
+@dataclass(frozen=True, slots=True)
 class ChatCase:
     name: str
     why: str
     profile: str
+    """실은 scope입니다. 이름을 갈면 이미 올라간 Langfuse 아이템이 안 읽힙니다."""
+
+    kind: str
+    """`personal`이면 개인 대화, `shared`면 공유 대화입니다. 안 적으면 개인입니다."""
+
+    integrations: tuple[str, ...]
+    """이 케이스가 연동된 것으로 칠 provider들. 하네스가 가짜 토큰을 만들어 넣습니다."""
+
+    external: tuple[Stub, ...]
+    """provider API 대역. 여기 없는 요청이 오면 대역이 실패를 냅니다."""
+
+    approves: bool
+    """승인 요청이 오면 승인할 것인가. 안 하면 그 턴이 승인 대기로 남습니다."""
+
+    reasoning_ceiling: int
+    """추론 토큰 상한입니다. 0이면 안 봅니다. 실측한 날짜와 값을 케이스 JSON에 적습니다."""
+
     note: dict[str, Any] | None
     note_bodies: dict[str, dict[str, Any]]
     """note_id → 노트 컨텍스트. workspace에서 notes.read가 맞는 노트를 받게 합니다."""
@@ -74,6 +100,14 @@ def build_case(raw: dict[str, Any]) -> ChatCase:
         name=raw["name"],
         why=raw["why"],
         profile=raw["profile"],
+        kind=raw.get("kind", "personal"),
+        integrations=tuple(raw.get("integrations", [])),
+        external=tuple(
+            Stub(match=tuple(s["match"]), status=int(s.get("status", 200)), body=s["json"])
+            for s in raw.get("external", [])
+        ),
+        approves=bool(raw.get("approves", False)),
+        reasoning_ceiling=int(raw.get("reasoning_ceiling", 0)),
         note=raw.get("note"),
         note_bodies=raw.get("note_bodies", {}),
         workspace_notes=raw.get("workspace_notes", []),
