@@ -387,6 +387,55 @@ def test_출력_토큰도_trace에_점수로_남는다(client: _Client) -> None:
     assert next(s for s in client.scores if s["name"] == "output_tokens")["value"] == 120.0
 
 
+@pytest.mark.parametrize("value", [None, "백이십", [], object(), float("nan")])
+def test_출력_토큰이_수가_아니면_0으로_세고_실행을_안_끊는다(value: Any) -> None:
+    """계측이 응답을 받은 **뒤에** 붙습니다. 여기서 터지면 이미 만든 답을 통째로 버립니다."""
+    metrics = _metrics()
+    metrics.record_usage({"output_tokens": value})
+
+    assert metrics.output_tokens == 0
+
+
+def test_출력_토큰이_0이면_점수를_안_남긴다(client: _Client) -> None:
+    """0은 "모델이 아무 토큰도 안 냈다"가 아니라 **usage를 못 받았다**는 뜻입니다.
+
+    분포에 0을 섞으면 중앙값이 내려가서, 서술을 줄인 효과와 구별이 안 됩니다.
+    되돌리는 기준이 그 중앙값에 걸려 있습니다 (`docs/issues/APP-355-preamble-trim/spec.md`).
+    """
+    metrics = _metrics()
+    metrics.record_usage({"input_tokens": 10, "output_tokens": 0})
+    metrics.bind_trace([_Handler("trace-abc")])
+    metrics.done()
+
+    assert "output_tokens" not in {score["name"] for score in client.scores}
+
+
+def test_출력_토큰_점수가_터져도_실행을_안_끊는다(
+    monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    """점수 하나가 는다고 관측이 본 기능을 끌고 내려갈 자리가 생기면 안 됩니다.
+
+    점수가 없던 시절의 예외 삼킴이 새 점수에도 그대로 걸리는지를 봅니다.
+    """
+
+    class _Picky:
+        """새 점수 하나만 거부합니다. 앞의 점수에서 터뜨리면 이 테스트가 아무것도 안 봅니다."""
+
+        def create_score(self, **kwargs: Any) -> None:
+            if kwargs["name"] == "output_tokens":
+                raise RuntimeError("Langfuse가 이 값을 거절했습니다")
+
+    monkeypatch.setattr("langfuse.get_client", lambda: _Picky(), raising=False)
+    metrics = _metrics()
+    metrics.record_usage({"output_tokens": 120})
+    metrics.bind_trace([_Handler("trace-abc")])
+
+    with caplog.at_level(logging.DEBUG, logger="heymoa.infrastructure.observability.metrics"):
+        metrics.done()  # 예외가 새면 여기서 터집니다
+
+    assert "실행 지표를 trace에 못 남겼습니다" in caplog.records[-1].getMessage()
+
+
 def test_추론_토큰을_안_주는_provider도_터지지_않는다() -> None:
     """`output_token_details`가 없거나 사전이 아닌 응답이 옵니다."""
     metrics = _metrics()

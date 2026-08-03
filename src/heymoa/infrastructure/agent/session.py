@@ -83,8 +83,8 @@ class GraphSession(AgentSession):
         metrics = self._context.metrics
         metrics.count_event()
         if isinstance(event, TextDelta):
-            # 빈 델타는 안 셉니다. 화면에 아무것도 안 뜹니다.
-            if event.delta:
+            # 빈 델타와 공백만 있는 델타는 안 셉니다. 화면에 아무것도 안 뜹니다.
+            if event.delta.strip():
                 metrics.mark_output()
         elif isinstance(event, ToolStarted):
             metrics.count_tool()
@@ -117,7 +117,8 @@ class GraphSession(AgentSession):
             yield ApprovalRequested(_approval(snapshot.interrupts[0].value))
             return
         values = snapshot.values if isinstance(snapshot.values, Mapping) else {}
-        content = str(values.get(TURN_CONTENT, ""))
+        # 공백만 남은 답은 화면에서 빈 답과 같습니다. 저장도 하지 않습니다.
+        content = str(values.get(TURN_CONTENT, "")).strip()
         if not content:
             raise DomainError(NO_ANSWER)
         yield TurnFinished(str(values.get(MESSAGE_ID, self._message_id)), content)

@@ -123,7 +123,7 @@ class TurnMetrics:
             self.ttft_stages = dict(self.stages)
 
     def record_usage(self, usage: Mapping[str, Any] | None) -> None:
-        """이 호출이 쓴 프리필과 그중 캐시에서 읽은 몫, 그리고 낸 출력 토큰을 더합니다.
+        """이 호출이 쓴 프리필과 그중 캐시에서 읽은 몫, 내놓은 출력 토큰을 더합니다.
 
         provider마다 안 주는 값이 있어서 없으면 0으로 셉니다.
         """

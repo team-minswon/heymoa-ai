@@ -14,6 +14,7 @@ from heymoa.application.dto.credentials import ToolCredentials
 from heymoa.application.dto.turn_events import TextDelta, TurnFailed
 from heymoa.application.interfaces.context import ContextSource
 from heymoa.domain.entities.chat import ChatKind, ChatScope, ChatTurn
+from heymoa.domain.value_objects.approval import ApprovalDecision
 from heymoa.infrastructure.agent import session as session_module
 from heymoa.infrastructure.agent.session import NO_ANSWER, GraphSession
 from heymoa.infrastructure.agent.stream.events import MODES, GraphEvents
@@ -35,31 +36,49 @@ class _NoSources(ContextSource):
         raise AssertionError("이 테스트는 컨텍스트를 안 씁니다")
 
 
-class _Snapshot:
-    interrupts: tuple[Any, ...] = ()
+class _Interrupt:
+    """승인으로 멈춘 자리입니다. 값의 모양만 맞춥니다."""
 
-    def __init__(self, content: str) -> None:
+    value = {"approval_id": "ap-1", "tool_call_id": "c1", "tool": "linear_create_issue"}
+
+
+class _Snapshot:
+    def __init__(self, content: str, interrupts: tuple[Any, ...] = ()) -> None:
         self.values = {"turn_content": content}
+        self.interrupts = interrupts
 
 
 class _FakeGraph:
     """`astream`이 무엇을 받았는지만 기록합니다."""
 
-    def __init__(self, content: str = "답") -> None:
+    def __init__(self, content: str = "답", usage: Any = None, approvals: int = 0) -> None:
         self.stream_mode: Any = None
         self._content = content
+        self._usage = usage
+        self._approvals = approvals
 
     def astream(self, payload: Any, **kwargs: Any) -> AsyncIterator[Any]:
         self.stream_mode = kwargs["stream_mode"]
         content = self._content
+        usage = self._usage
+        metrics = kwargs["context"].metrics
 
         async def items() -> AsyncIterator[Any]:
+            # 모델 노드가 하는 일입니다. 조각마다 한 번씩 지나갑니다.
+            metrics.record_usage(usage)
             if content:
-                yield ((), "messages", (AIMessageChunk(content=content), {"langgraph_node": ANSWERS}))
+                yield (
+                    (),
+                    "messages",
+                    (AIMessageChunk(content=content), {"langgraph_node": ANSWERS}),
+                )
 
         return items()
 
     async def aget_state(self, config: Any) -> _Snapshot:
+        if self._approvals:
+            self._approvals -= 1
+            return _Snapshot(self._content, (_Interrupt(),))
         return _Snapshot(self._content)
 
 
@@ -80,11 +99,15 @@ def _context() -> AgentContext:
     )
 
 
-async def _run(graph: _FakeGraph) -> list[Any]:
+def _session(graph: _FakeGraph, context: AgentContext) -> GraphSession:
     events = GraphEvents(
         default_catalog(), NodeRoles(answers=frozenset({ANSWERS})), lambda _: False
     )
-    session = GraphSession(cast(Any, graph), _context(), events, max_steps=10, callbacks=[])
+    return GraphSession(cast(Any, graph), context, events, max_steps=10, callbacks=[])
+
+
+async def _run(graph: _FakeGraph) -> list[Any]:
+    session = _session(graph, _context())
     return [event async for event in session.stream()]
 
 
@@ -119,6 +142,29 @@ async def test_아무_문장도_안_나온_턴은_실패로_끝난다() -> None:
     found = await _run(_FakeGraph(content=""))
 
     assert str(cast(TurnFailed, found[-1]).cause) == NO_ANSWER
+
+
+async def test_공백만_남은_턴도_실패로_끝난다() -> None:
+    """줄바꿈 한 글자는 화면에 아무것도 안 띄웁니다. 답이 아닌데 답으로 저장됩니다.
+
+    서술을 줄이면 provider가 문장 대신 빈 줄만 내는 경우가 늘어납니다.
+    """
+    found = await _run(_FakeGraph(content="\n  "))
+
+    assert str(cast(TurnFailed, found[-1]).cause) == NO_ANSWER
+
+
+async def test_승인으로_조각나도_출력_토큰이_한_값으로_쌓인다() -> None:
+    """사용자가 기다린 한 턴이 지표 두 줄로 갈리면 중앙값이 절반으로 읽힙니다."""
+    context = _context()
+    session = _session(_FakeGraph(usage={"output_tokens": 30}, approvals=1), context)
+
+    async for _ in session.stream():
+        pass
+    async for _ in session.stream(resume=ApprovalDecision.APPROVED):
+        pass
+
+    assert context.metrics.output_tokens == 60
 
 
 def test_모드는_둘이다() -> None:
