@@ -12,7 +12,6 @@
 # 기본을 1로 두는 이유는 한 시도 사슬이 아래 기본 예산 안에 들어야 해서입니다.
 # 어느 섹션이 흔들리는지는 Langfuse가 알려줍니다. 그때 그 섹션 블록에 retry나
 # timeout_seconds를 적으면 그 섹션만 달라집니다 — 전체를 올리지 않습니다.
-# 지금은 insights 하나가 그렇게 예외를 갖고 있습니다.
 limits:
   retry: 1
   timeout_seconds: 25
@@ -41,8 +40,7 @@ sections:
     prompt: analysis/insights
     model: gpt-5
     effort: low
-    # 이 섹션만 기본 예산으로는 실제 회의 전사를 못 끝냅니다. 근거와 되돌리는 조건은
-    # docs/issues/APP-328-insights-section-timeout/spec.md에 있습니다.
+    # 근거와 되돌리는 조건: docs/issues/APP-328-insights-section-timeout/spec.md
     timeout_seconds: 60
     instruction: |
       위 회의에서 나중에 다시 볼 가치가 있는 것을 markdown 목록으로 뽑아라.

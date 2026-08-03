@@ -149,7 +149,7 @@ async def test_노드_제한_시간이_실제로_발동해도_AnalysisTimeoutErr
 
 
 async def test_사유_없는_타임아웃도_사유를_싣는다() -> None:
-    """`asyncio.timeout`은 인자 없는 예외를 던집니다. 그대로 두면 server에 빈 사유만 남습니다."""
+    """사유가 빈 예외로 잘려도 실패에 사유가 실립니다."""
 
     class Slow(FakeModel):
         async def ainvoke(self, prompt: Any, /, *args: Any, **kwargs: Any) -> Any:

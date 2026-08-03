@@ -63,8 +63,6 @@ class LangGraphAnalyzer(TranscriptAnalyzer):
             except Exception as exc:
                 metrics.outcome = ERROR
                 failure = AnalysisTimeoutError if is_timeout(exc) else AnalysisFailedError
-                # 사유 없는 예외가 있습니다. `asyncio.timeout`이 그렇습니다.
-                # 그대로 내보내면 server에는 빈 사유만 남습니다.
                 raise failure(str(exc) or type(exc).__name__) from exc
             else:
                 metrics.outcome = OK
