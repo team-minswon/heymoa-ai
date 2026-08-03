@@ -140,6 +140,58 @@ def test_한_메시지의_호출_여럿을_다_채운다() -> None:
     assert {t.tool_call_id for t in _tools(fold(history))} == {"x1", "x2"}
 
 
+def _blocks(text: str, reasoning: int = 400) -> list[dict[str, object]]:
+    """Responses 응답의 content 모양입니다. 추론 블록이 텍스트 앞에 옵니다."""
+    return [
+        {"type": "reasoning", "id": "rs_1", "summary": ["숙" * reasoning]},
+        {"type": "text", "text": text},
+    ]
+
+
+def test_추론_블록은_예산에_안_들어간다() -> None:
+    """**통째로 문자열로 찍으면 JSON 껍데기까지 셉니다.**
+
+    그러면 실제 대화보다 훨씬 일찍 앞부분을 접습니다. 로그에는 아무것도 안 남고
+    답 품질만 떨어지는 자리입니다.
+    """
+    history: list[AnyMessage] = [
+        HumanMessage("가" * 80),
+        AIMessage(content=_blocks("짧은 답")),
+        HumanMessage("다음 질문"),
+    ]
+
+    assert fold(history, max_chars=100) == history
+
+
+def test_블록_목록도_문자열과_같은_지점에서_접힌다() -> None:
+    """같은 대화를 문자열로 받든 블록으로 받든 접는 자리가 같아야 합니다."""
+    blocks: list[AnyMessage] = [
+        HumanMessage("가" * 600),
+        AIMessage(content=_blocks("나" * 600)),
+        HumanMessage("다" * 100),
+        AIMessage(content=_blocks("라" * 100)),
+    ]
+    plain: list[AnyMessage] = [
+        HumanMessage("가" * 600),
+        AIMessage("나" * 600),
+        HumanMessage("다" * 100),
+        AIMessage("라" * 100),
+    ]
+
+    assert len(fold(blocks, max_chars=500)) == len(fold(plain, max_chars=500))
+
+
+def test_추론만_있는_답은_길이가_0이다() -> None:
+    """사용자에게 나갈 것이 없으면 예산도 안 씁니다."""
+    history: list[AnyMessage] = [
+        HumanMessage("질문"),
+        AIMessage(content=[_blocks("", reasoning=5000)[0]]),
+        HumanMessage("또"),
+    ]
+
+    assert fold(history, max_chars=10) == history
+
+
 def test_같은_id가_뒤에_다시_와도_고친다() -> None:
     """**답을 자리로 짝지어야 합니다.**
 
