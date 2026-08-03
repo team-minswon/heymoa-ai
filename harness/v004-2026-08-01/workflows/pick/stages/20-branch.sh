@@ -15,15 +15,22 @@ esac
 }
 git fetch origin -q && git checkout -q "$base" && git reset -q --hard "origin/$base" || exit 1
 
-# slug 는 `triager` 가 읽어 둔 이슈 제목에서 만듭니다. 사람에게 환경변수를
-# 요구하면 문서에 적힌 `wf work APP-N` 이 그냥 안 돕니다
+# slug 는 이슈 제목에서 만듭니다. 사람에게 환경변수를 요구하면 문서에 적힌
+# `wf work APP-N` 이 그냥 안 돕니다. 원천은 `12-issue.sh` 가 받아 둔 본문이고,
+# 그 첫 줄이 `APP-320 [Todo] 제목` 모양입니다
 slug="${WF_SLUG:-}"
 if [ -z "$slug" ]; then
-  slug=$(sed -n 's/^# *//p' "$WF_WORK/triager/report.md" 2>/dev/null | head -1)
-  slug=$(printf '%s' "$slug" | tr 'A-Z' 'a-z' |
+  # `triager` 가 영문으로 지어 둔 것이 첫째입니다. 제목이 한글이면 기계가 못 만듭니다
+  title=$(sed -n 's/^# *//p' "$WF_WORK/triager/report.md" 2>/dev/null | head -1)
+  [ -n "$title" ] || title=$(wf_issue_title "$WF_WORK/issue.md")
+  slug=$(printf '%s' "$title" | tr 'A-Z' 'a-z' |
     sed 's/APP-[0-9]*//I; s/[^a-z0-9]\{1,\}/-/g; s/^-*//; s/-*$//' | cut -c1-40)
 fi
-[ -n "$slug" ] || slug="issue"
+# 제목이 한글뿐이면 여기가 빕니다. 식별자는 영어만 쓰므로 사람이 정해야 합니다
+[ -n "$slug" ] || {
+  wf_log "제목에서 영문 slug 를 못 만들었습니다. WF_SLUG 로 주세요"
+  exit 1
+}
 type="${WF_TYPE:-chore}"
 
 # 있는 브랜치는 이어서 씁니다. `-B` 로 덮으면 중단한 작업의 커밋이 날아갑니다

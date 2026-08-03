@@ -14,6 +14,14 @@
 #   stages.sh  파이프라인 정의 읽기
 #   gate.sh    사람을 부르고 답을 받기
 
+# 이슈 본문의 첫 줄에서 제목만 뽑습니다. `linear.py show` 가 내는 모양이
+# `APP-320 [Todo] 제목` 이라 키와 상태를 걷어냅니다.
+#   wf_issue_title <본문 파일>
+wf_issue_title() {
+  [ -f "${1:-}" ] || return 0
+  head -1 "$1" | sed -E 's/^[A-Za-z]+-[0-9]+ *(\[[^]]*\] *)?//'
+}
+
 _wf_lib="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # shellcheck source=term.sh
 source "$_wf_lib/term.sh"
