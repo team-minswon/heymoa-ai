@@ -4,7 +4,8 @@
 set -eu
 
 TITLE_RE='^(build|chore|ci|docs|feat|fix|perf|refactor|revert|style|test)(\([a-z0-9-]+\))?: .+'
-BRANCH_RE='^(build|chore|ci|docs|feat|fix|perf|refactor|revert|style|test)/app-[0-9]+/[a-z0-9-]+$'
+# `harness`는 Linear 키 자리의 예외입니다. 하네스 구성은 이슈로 만들지 않습니다.
+BRANCH_RE='^(build|chore|ci|docs|feat|fix|perf|refactor|revert|style|test)/(app-[0-9]+|harness)/[a-z0-9-]+$'
 
 check_title() {
     # $1: 검사할 제목. 통과 0, 위반 1(+stderr).
