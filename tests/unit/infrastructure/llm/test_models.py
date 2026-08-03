@@ -5,6 +5,9 @@ Responses API로 갑니다. 갈래마다 인자 이름이 다르고, **틀려도
 그래서 값을 하나씩 짚습니다.
 """
 
+from typing import Any
+
+from langchain_core.messages import HumanMessage
 from langchain_litellm import ChatLiteLLM
 from langchain_openai import ChatOpenAI
 
@@ -27,6 +30,15 @@ def _bedrock(base: str | None = None) -> ChatLiteLLM:
     model = build(BEDROCK_SPEC, "sk-test", base)
     assert isinstance(model, ChatLiteLLM)
     return model
+
+
+def _payload(model: ChatOpenAI) -> dict[str, Any]:
+    """실제로 나갈 요청 본문입니다. 네트워크는 안 탑니다.
+
+    **인스턴스에 값이 붙어 있는 것과 그 값이 요청에 실리는 것은 다릅니다.** 아래 셋은
+    본문에 실려야만 의미가 있어서 속성 대신 여기를 봅니다.
+    """
+    return model._get_request_payload([HumanMessage("안녕하세요")], stop=None)  # noqa: SLF001
 
 
 def test_openai는_responses_api로_나간다() -> None:
@@ -75,6 +87,25 @@ def test_openai에는_stream_options를_안_싣는다() -> None:
     assert "stream_options" not in _openai().model_kwargs
 
 
+def test_요청_본문에_store가_실린다() -> None:
+    """**속성만 봐서는 이 값이 요청에 실리는지 모릅니다.** 안 실리면 서버가 저장한
+    것으로 취급하고, 만료된 item id를 든 스레드가 매 턴 400을 냅니다.
+    """
+    assert _payload(_openai())["store"] is False
+
+
+def test_요청_본문에_stream_options가_없다() -> None:
+    """실려 나가면 Responses 엔드포인트가 400으로 돌려보냅니다."""
+    assert "stream_options" not in _payload(_openai())
+
+
+def test_요청_본문에_추론_강도가_실린다() -> None:
+    """`reasoning_effort` 필드가 Responses 본문에서는 `reasoning.effort`가 됩니다.
+    이름이 바뀌는 자리라 속성만 보면 빠진 것을 못 봅니다.
+    """
+    assert _payload(_openai())["reasoning"] == {"effort": "low"}
+
+
 def test_openai의_빈_base_url은_기본_엔드포인트로_돌아간다() -> None:
     """`.env.example`을 그대로 복사하면 빈 문자열로 들어옵니다."""
     assert _openai(base="").openai_api_base is None
@@ -112,5 +143,9 @@ def test_litellm은_모르는_인자를_조용히_버린다() -> None:
     assert ChatLiteLLM.model_config["extra"] == "ignore"
 
 
-def test_bedrock의_빈_base_url은_기본_엔드포인트로_돌아간다() -> None:
-    assert _bedrock(base="") is not None
+def test_litellm은_빈_base_url을_안_떨군다() -> None:
+    """**`ChatOpenAI`와 달리 빈 문자열이 그대로 남아 엔드포인트 자리로 갑니다.**
+
+    그래서 떨구는 자리가 `ModelRegistry`이고, 그쪽 테스트가 그것을 지킵니다.
+    """
+    assert _bedrock(base="").api_base == ""

@@ -13,7 +13,7 @@ from typing import Any
 import pytest
 from langchain_core.messages import HumanMessage
 
-from heymoa.application.policies.nodes import Effort, NodeSpec
+from heymoa.application.policies.nodes import NodeSpec
 from heymoa.infrastructure.agent.text import text_of
 from heymoa.infrastructure.config.policies import load_chat_policy
 from heymoa.infrastructure.container import Settings
@@ -39,9 +39,14 @@ async def chunks(spec: NodeSpec) -> list[Any]:
     return [chunk async for chunk in model.astream([HumanMessage(PROMPT)])]
 
 
-def test_추론_강도가_거부되지_않는다(spec: NodeSpec) -> None:
-    """지원 안 하는 값이면 위 호출이 통째로 실패합니다. 조용히 무시되는지 여기서 드러납니다."""
-    assert spec.effort in set(Effort)
+async def test_추론_강도가_거부되지_않는다(chunks: list[Any]) -> None:
+    """**yml에 적힌 강도로 실제 호출이 끝까지 갔는지만 봅니다.**
+
+    지원 안 하는 값이면 위 fixture의 호출이 400으로 끝나서 여기 오지도 못합니다.
+    받아들이는 척하고 조용히 무시하는 경우는 이 층에서 못 가릅니다 — 그건 응답
+    토큰 수를 전후로 비교해야 보입니다.
+    """
+    assert chunks
 
 
 async def test_토큰이_두_번_넘게_흐른다(chunks: list[Any]) -> None:

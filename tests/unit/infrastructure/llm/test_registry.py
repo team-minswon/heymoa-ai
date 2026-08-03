@@ -1,5 +1,7 @@
 """같은 조합은 한 번만 만듭니다. 몇 개 만드는지만 봅니다."""
 
+from langchain_litellm import ChatLiteLLM
+
 from heymoa.application.policies.nodes import Effort, NodeSpec
 from heymoa.infrastructure.llm.registry import ModelRegistry
 
@@ -40,3 +42,13 @@ def test_프롬프트가_달라도_같은_인스턴스다() -> None:
 def test_빈_키는_없는_것으로_본다() -> None:
     """빈 문자열을 그대로 넘기면 클라이언트가 그것을 자격증명으로 씁니다."""
     assert ModelRegistry("")._api_key is None  # noqa: SLF001 — 정규화 자체가 검증 대상입니다
+
+
+def test_빈_주소는_없는_것으로_본다() -> None:
+    """**여기서 안 떨구면 litellm이 빈 문자열을 엔드포인트로 씁니다.**
+
+    `.env.example`을 그대로 복사하면 `LLM_BASE_URL`이 이 모양으로 들어옵니다.
+    OpenAI 쪽은 클라이언트가 스스로 떨구지만 Bedrock 쪽은 안 떨굽니다.
+    """
+    model = ModelRegistry("sk-test", "").chat_model(_spec(model="bedrock/anthropic.claude-3"))
+    assert isinstance(model, ChatLiteLLM) and model.api_base is None
