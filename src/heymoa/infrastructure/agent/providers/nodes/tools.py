@@ -17,6 +17,7 @@ from heymoa.domain.value_objects.approval import ApprovalDecision
 from heymoa.infrastructure.agent.providers.guard import Guard
 from heymoa.infrastructure.agent.state import APPROVALS, HANDOFF, PROVIDER_MESSAGES, ProviderState
 from heymoa.infrastructure.agent.tool_output import ToolOutput, normalize, refuse
+from heymoa.infrastructure.observability import TOOL
 from heymoa.infrastructure.runtime import AgentContext
 from heymoa.infrastructure.tools.catalog import ToolCatalog, ToolDeps
 
@@ -58,7 +59,10 @@ def build_tools_node(
         blocked = guard(dict(call), state.get(PROVIDER_MESSAGES, []))
         if blocked is not None:
             return refuse(call, blocked, status="error")
-        return normalize(catalog, await execute(request))
+        # 실행만 잽니다. 거절로 끝난 호출을 도구 시간으로 세면 안 됩니다.
+        with context.metrics.stage(TOOL):
+            output = await execute(request)
+        return normalize(catalog, output)
 
     return ToolNode(
         catalog.build_all(all_bundles, deps),

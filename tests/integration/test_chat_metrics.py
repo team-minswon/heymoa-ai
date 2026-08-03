@@ -17,8 +17,9 @@ import pytest
 from fastapi import FastAPI
 from httpx import ASGITransport
 from langchain_core.language_models import BaseChatModel
+from langchain_core.messages import AIMessage, ToolCall
 
-from tests.integration.conftest import chat_app
+from tests.integration.conftest import ScriptedChatModel, _Server, chat_app
 
 CHAT_ID = "0K9GVJT2C4Q2A"
 NOTE_ID = "0NOTE00000001"
@@ -187,3 +188,60 @@ async def test_관측이_터져도_스트림은_정상으로_끝난다(
                         events.append(line.removeprefix("event: "))
 
     assert events[-1] == "message_end", f"관측 예외가 스트림을 깨뜨렸습니다: {events}"
+
+
+def _calling(name: str) -> ScriptedChatModel:
+    """도구를 한 번 부르고 답을 쓰는 대본입니다."""
+    return ScriptedChatModel(
+        replies=[
+            AIMessage(
+                content="", tool_calls=[ToolCall(name=name, args={"note_id": NOTE_ID}, id="c1")]
+            ),
+            AIMessage(content="회의는 배포 스크립트 얘기였습니다"),
+        ],
+        prompts=[],
+    )
+
+
+async def _send_workspace(db: str, model: ScriptedChatModel) -> None:
+    """도구가 붙는 profile로 보냅니다. note scope에는 직결 도구가 없습니다."""
+    app = chat_app(db, model=model, server=httpx.MockTransport(_Server(note_ids=[NOTE_ID])))
+    async with app.router.lifespan_context(app):
+        async for client in _client(app):
+            async with client.stream(
+                "POST",
+                f"/internal/v1/agent-chats/{CHAT_ID}/messages",
+                json={
+                    "message": "무슨 회의였나요?",
+                    "scope": "workspace",
+                    "chatKind": "personal",
+                    "workspaceId": WORKSPACE_ID,
+                    "requestedBy": "이민형",
+                    "toolCredentials": {},
+                },
+            ) as response:
+                assert response.status_code == 200
+                async for _ in response.aiter_lines():
+                    pass
+
+
+async def test_도구를_돈_턴에는_도구_시간이_남는다(
+    checkpoint_db: str, caplog: pytest.LogCaptureFixture
+) -> None:
+    """도구가 먹은 시간이 안 갈리면 느린 턴의 원인이 전부 모델로 몰립니다."""
+    caplog.set_level(logging.INFO, logger=METRIC_LOGGER)
+
+    await _send_workspace(checkpoint_db, _calling("notes_read"))
+
+    assert "tool_ms=" in _metric_line(caplog)
+
+
+async def test_실행까지_못_간_도구_호출은_도구_시간이_아니다(
+    checkpoint_db: str, caplog: pytest.LogCaptureFixture
+) -> None:
+    """**거절도 시간을 씁니다.** 그것을 도구 시간으로 세면 도구가 느린 것으로 읽힙니다."""
+    caplog.set_level(logging.INFO, logger=METRIC_LOGGER)
+
+    await _send_workspace(checkpoint_db, _calling("없는_도구"))
+
+    assert "tool_ms=" not in _metric_line(caplog)
