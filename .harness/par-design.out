@@ -1,5 +1,0 @@
-worktree 1개를 4개씩 돌립니다 · 모드 unattended
-✗ design:APP-327 (log: .harness/runs/par/design-app-327.log)
-끝났습니다. 거두려면 wf-par --clean
-harness/current/bin/wf-par: line 105: syntax error near unexpected token `then'
-harness/current/bin/wf-par: line 105: ` "$running" -ge "$jobs" ]; then wait -n 2>/dev/null || wait; running=$((running - 1)); fi'

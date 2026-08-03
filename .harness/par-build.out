@@ -1,3 +1,0 @@
-worktree 1개를 4개씩 돌립니다 · 모드 unattended
-✗ build:APP-327 (log: .harness/runs/par/build-app-327.log)
-끝났습니다. 거두려면 wf-par --clean
