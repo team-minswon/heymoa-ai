@@ -82,3 +82,32 @@ def test_모든_프롬프트_이름에_fallback이_있다() -> None:
 def test_안_쓰는_fallback이_없다() -> None:
     """남아 있으면 프롬프트를 고치러 온 사람이 안 쓰는 것을 고칩니다."""
     assert set(load_prompts()) - _used_prompts() == set()
+
+
+PROVIDER_PROMPTS = ("providers/linear", "providers/github")
+"""도구를 여러 번 도는 자리입니다. 여기 서술 규칙만 본문까지 못박습니다.
+
+호출마다 한 문장씩 알리게 하면 한 handoff에 최대 `max_steps`번 나갑니다. 그것을 첫 호출
+앞 한 번과 국면 전환으로 줄인 것이 `docs/issues/APP-355-preamble-trim/spec.md`이고,
+이 변경의 회귀를 잡는 자동 검사가 아래 셋뿐입니다. eval에는 provider handoff 케이스가 없습니다.
+"""
+
+
+def _narration(name: str) -> list[str]:
+    """자리 설명인 첫 줄 뒤에 오는 서술 규칙입니다. 그 뒤는 자리마다 다릅니다."""
+    return load_prompts()[name].strip().splitlines()[1:3]
+
+
+def test_provider가_호출마다_알리라고_시키지_않는다() -> None:
+    assert not [name for name in PROVIDER_PROMPTS if "도구를 부르기 전에" in load_prompts()[name]]
+
+
+def test_provider가_첫_도구_앞에서는_알린다() -> None:
+    assert [name for name in PROVIDER_PROMPTS if "첫 도구" in load_prompts()[name]] == list(
+        PROVIDER_PROMPTS
+    )
+
+
+def test_provider_둘의_서술_규칙이_같다() -> None:
+    """두 자리가 같은 규칙을 씁니다. 갈리면 한쪽만 고친 것입니다."""
+    assert _narration("providers/linear") == _narration("providers/github")

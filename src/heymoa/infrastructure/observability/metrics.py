@@ -94,6 +94,9 @@ class TurnMetrics:
     """캐시에 새로 써 넣은 몫입니다. 적중률만으로는 캐시가 남는 장사였는지 안 갈립니다."""
 
     reasoning_tokens: int = 0
+    output_tokens: int = 0
+    """모델이 낸 토큰 전부입니다. 추론 몫과 겹칠 수 있어서 둘을 따로 남깁니다."""
+
     events: int = 0
     tools: int = 0
     outcome: str = ABORTED
@@ -120,7 +123,7 @@ class TurnMetrics:
             self.ttft_stages = dict(self.stages)
 
     def record_usage(self, usage: Mapping[str, Any] | None) -> None:
-        """이 호출이 쓴 프리필과 그중 캐시에서 읽은 몫, 추론에 태운 출력 토큰을 더합니다.
+        """이 호출이 쓴 프리필과 그중 캐시에서 읽은 몫, 내놓은 출력 토큰을 더합니다.
 
         provider마다 안 주는 값이 있어서 없으면 0으로 셉니다.
         """
@@ -131,6 +134,7 @@ class TurnMetrics:
         if isinstance(details, Mapping):
             self.cache_read_tokens += _count(details.get("cache_read"))
             self.cache_write_tokens += _count(details.get("cache_creation"))
+        self.output_tokens += _count(usage.get("output_tokens"))
         output = usage.get("output_token_details")
         if isinstance(output, Mapping):
             self.reasoning_tokens += _count(output.get("reasoning"))
@@ -172,7 +176,7 @@ class TurnMetrics:
         logger.info(
             "실행 지표: feature=%s run_key=%s first_token_ms=%s total_ms=%d entry_ms=%d %s %s"
             " residual_ms=%d prefill_tokens=%d cache_read_tokens=%d cache_write_tokens=%d"
-            " reasoning_tokens=%d events=%d tools=%d outcome=%s",
+            " reasoning_tokens=%d output_tokens=%d events=%d tools=%d outcome=%s",
             self.feature,
             self.run_key,
             NONE if self.first_output is None else _ms(self.first_output - self.started),
@@ -185,6 +189,7 @@ class TurnMetrics:
             self.cache_read_tokens,
             self.cache_write_tokens,
             self.reasoning_tokens,
+            self.output_tokens,
             self.events,
             self.tools,
             self.outcome,
@@ -243,6 +248,8 @@ class TurnMetrics:
         scores = [("total_seconds", total), ("tool_roundtrips", float(self.tools))]
         if self.first_output is not None:
             scores.append(("ttft_seconds", self.first_output - self.started))
+        if self.output_tokens:
+            scores.append(("output_tokens", float(self.output_tokens)))
         if self.prefill_tokens:
             scores.append(("cache_hit_ratio", self.cache_read_tokens / self.prefill_tokens))
             scores.append(("cache_write_ratio", self.cache_write_tokens / self.prefill_tokens))
