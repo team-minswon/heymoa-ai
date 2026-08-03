@@ -11,11 +11,11 @@ import pytest
 from langchain_core.messages import AIMessageChunk
 
 from heymoa.application.dto.credentials import ToolCredentials
-from heymoa.application.dto.turn_events import TextDelta
+from heymoa.application.dto.turn_events import TextDelta, TurnFailed
 from heymoa.application.interfaces.context import ContextSource
 from heymoa.domain.entities.chat import ChatKind, ChatScope, ChatTurn
 from heymoa.infrastructure.agent import session as session_module
-from heymoa.infrastructure.agent.session import GraphSession
+from heymoa.infrastructure.agent.session import NO_ANSWER, GraphSession
 from heymoa.infrastructure.agent.stream.events import MODES, GraphEvents
 from heymoa.infrastructure.agent.stream.roles import NodeRoles
 from heymoa.infrastructure.observability import CHAT, TurnMetrics
@@ -37,25 +37,30 @@ class _NoSources(ContextSource):
 
 class _Snapshot:
     interrupts: tuple[Any, ...] = ()
-    values = {"turn_content": "답"}
+
+    def __init__(self, content: str) -> None:
+        self.values = {"turn_content": content}
 
 
 class _FakeGraph:
     """`astream`이 무엇을 받았는지만 기록합니다."""
 
-    def __init__(self) -> None:
+    def __init__(self, content: str = "답") -> None:
         self.stream_mode: Any = None
+        self._content = content
 
     def astream(self, payload: Any, **kwargs: Any) -> AsyncIterator[Any]:
         self.stream_mode = kwargs["stream_mode"]
+        content = self._content
 
         async def items() -> AsyncIterator[Any]:
-            yield ((), "messages", (AIMessageChunk(content="답"), {"langgraph_node": ANSWERS}))
+            if content:
+                yield ((), "messages", (AIMessageChunk(content=content), {"langgraph_node": ANSWERS}))
 
         return items()
 
     async def aget_state(self, config: Any) -> _Snapshot:
-        return _Snapshot()
+        return _Snapshot(self._content)
 
 
 def _context() -> AgentContext:
@@ -107,6 +112,13 @@ async def test_상태_키를_바꿔도_모드는_그대로다(monkeypatch: pytes
     await _run(graph)
 
     assert graph.stream_mode == ["messages", "updates"]
+
+
+async def test_아무_문장도_안_나온_턴은_실패로_끝난다() -> None:
+    """서술을 줄이면 한 글자도 안 낸 턴이 생길 수 있습니다. 그때 조용히 빈 답을 저장하지 않습니다."""
+    found = await _run(_FakeGraph(content=""))
+
+    assert str(cast(TurnFailed, found[-1]).cause) == NO_ANSWER
 
 
 def test_모드는_둘이다() -> None:
