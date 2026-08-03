@@ -312,3 +312,31 @@ def test_추론_토큰을_안_주는_provider도_터지지_않는다() -> None:
     metrics.record_usage({"input_tokens": 10, "output_token_details": "없음"})
 
     assert metrics.reasoning_tokens == 0
+
+
+@pytest.mark.parametrize("details", [None, object(), ["reasoning"], 0])
+def test_토큰_상세가_사전이_아닌_어떤_값이어도_0으로_센다(details: Any) -> None:
+    """provider마다 이 자리에 무엇을 넣을지가 다릅니다. 사전이 아니면 전부 모르는 값입니다."""
+    metrics = _metrics()
+    metrics.record_usage({"input_tokens": 10, "output_token_details": details})
+
+    assert metrics.reasoning_tokens == 0
+
+
+@pytest.mark.parametrize(
+    "usage",
+    [
+        {"input_tokens": None},
+        {"input_token_details": {"cache_read": None}},
+        {"output_token_details": {"reasoning": None}},
+        {"input_tokens": "열"},
+    ],
+)
+def test_토큰_값이_수가_아니면_0으로_세고_실행을_안_끊는다(usage: dict[str, Any]) -> None:
+    """계측이 모델 호출 뒤에 붙어 있어서, 여기서 터지면 이미 받은 응답을 통째로 버립니다."""
+    metrics = _metrics()
+    metrics.record_usage(usage)
+
+    counted = (metrics.prefill_tokens, metrics.cache_read_tokens, metrics.reasoning_tokens)
+
+    assert counted == (0, 0, 0)

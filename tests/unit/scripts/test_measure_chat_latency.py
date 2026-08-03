@@ -54,6 +54,11 @@ def test_프리필_정보가_없는_행도_가른다() -> None:
     assert _cold({"first_token_ms": "8000"}) == "예"
 
 
+def test_캐시_토큰이_수로_안_읽히면_cold로_본다() -> None:
+    """읽어낸 캐시 토큰이 없다는 것까지가 아는 전부입니다. warm이라고 적을 근거가 없습니다."""
+    assert _cold({"first_token_ms": "8000", "cache_read_tokens": "없음"}) == "예"
+
+
 def test_cold와_warm을_다른_행으로_적는다() -> None:
     """한 칸에 뭉개면 표가 캐시 이득을 축의 효과로 읽습니다."""
     table = _table([_cell(_row(8000, 0, "예"), _row(3000, 1200, "아니오"))])
@@ -71,6 +76,28 @@ def test_통계는_중앙값과_최소_최대로_낸다() -> None:
 def test_값이_하나도_없는_칸은_통계를_비운다() -> None:
     """0으로 적으면 "즉시 답한 칸"으로 읽힙니다."""
     assert _stat([], "first_token_ms") == "—"
+
+
+def test_첫_토큰이_없는_행은_통계에서_뺀다() -> None:
+    """지표가 `first_token_ms=없음`을 냅니다. 이걸 0으로 세면 중앙값이 통째로 내려갑니다."""
+    rows = [_row(100, 0, "예"), {"first_token_ms": "없음", "cold": "예"}, _row(300, 0, "예")]
+
+    assert _stat(rows, "first_token_ms") == "200 (100~300)"
+
+
+def test_전부_실패한_표도_행을_낸다() -> None:
+    """칸이 통째로 비면 안 돌린 것인지 다 터진 것인지 표에서 안 갈립니다."""
+    cells = [Cell("effort", "minimal", error="boom"), Cell("model", "gpt-5", error="boom")]
+
+    assert _table(cells).count("| — | 0 |") == 2
+
+
+def test_행을_남긴_칸은_터졌어도_통계를_낸다() -> None:
+    """회차 하나가 터졌다고 앞서 모은 회차를 버리면 그 칸을 다시 처음부터 돌려야 합니다."""
+    cell = _cell(_row(8000, 0, "예"))
+    cell.error = "boom"
+
+    assert "| effort | minimal | 예 | 1 |" in _table([cell])
 
 
 def _order(*rounds: int) -> list[str]:
@@ -142,6 +169,58 @@ async def test_터진_칸은_실패_사유를_들고_있다(
     await _collect([minimal], WORKSPACE, rows)
 
     assert "UnsupportedParamsError" in minimal.error
+
+
+async def test_한_회차가_터져도_그_칸의_남은_회차는_돈다(
+    rows: _Rows, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """터진 칸을 통째로 접으면, 간헐적으로 실패하는 축은 표에서 영영 빈칸으로 남습니다."""
+    cell = Cell("effort", "minimal", effort=Effort.MINIMAL, rounds=3)
+    attempts = iter((True, False, False))
+
+    async def turn(target: Cell, workspace_id: str) -> None:
+        if next(attempts):
+            raise RuntimeError("첫 회차만 터집니다")
+        _emit(8000, 0)
+
+    monkeypatch.setattr("scripts.measure_chat_latency._turn", turn)
+
+    await _collect([cell], WORKSPACE, rows)
+
+    assert len(cell.rows) == 2
+
+
+async def test_터진_회차가_남긴_행은_다음_회차에_안_붙는다(
+    rows: _Rows, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """지표는 `finally`에서 나가서 턴이 터져도 한 줄이 남습니다. 그 줄을 다음 회차 것으로 세면 회차 수가 틀립니다."""
+    cell = Cell("effort", "low", effort=Effort.LOW, rounds=2)
+    attempts = iter((True, False))
+
+    async def turn(target: Cell, workspace_id: str) -> None:
+        _emit(9999, 0)
+        if next(attempts):
+            raise RuntimeError("지표를 내고 나서 터집니다")
+
+    monkeypatch.setattr("scripts.measure_chat_latency._turn", turn)
+
+    await _collect([cell], WORKSPACE, rows)
+
+    assert len(cell.rows) == 1
+
+
+def test_값에_등호가_들어_있어도_통째로_받는다(rows: _Rows) -> None:
+    """`=`로 한 번만 자릅니다. 두 번 자르면 run_key가 앞토막만 남아 trace를 못 찾습니다."""
+    logging.getLogger(METRIC_LOGGER).info("실행 지표: run_key=a=b first_token_ms=100")
+
+    assert rows.rows[0]["run_key"] == "a=b"
+
+
+def test_지표가_아닌_줄은_안_받는다(rows: _Rows) -> None:
+    """같은 로거에 다른 줄이 섞이면 표가 있지도 않은 회차를 셉니다."""
+    logging.getLogger(METRIC_LOGGER).info("실행 지표를 남기지 못했습니다: boom")
+
+    assert rows.rows == []
 
 
 async def test_모은_행마다_캐시_상태가_붙는다(rows: _Rows, monkeypatch: pytest.MonkeyPatch) -> None:

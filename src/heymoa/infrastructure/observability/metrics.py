@@ -123,13 +123,13 @@ class TurnMetrics:
         """
         if not usage:
             return
-        self.prefill_tokens += int(usage.get("input_tokens", 0))
+        self.prefill_tokens += _count(usage.get("input_tokens"))
         details = usage.get("input_token_details")
         if isinstance(details, Mapping):
-            self.cache_read_tokens += int(details.get("cache_read", 0))
+            self.cache_read_tokens += _count(details.get("cache_read"))
         output = usage.get("output_token_details")
         if isinstance(output, Mapping):
-            self.reasoning_tokens += int(output.get("reasoning", 0))
+            self.reasoning_tokens += _count(output.get("reasoning"))
 
     def count_event(self) -> None:
         self.events += 1
@@ -255,6 +255,14 @@ def measure(feature: str, run_key: str, callbacks: list[Any]) -> Generator[TurnM
     finally:
         metrics.bind_trace(callbacks)
         metrics.done()
+
+
+def _count(value: Any) -> int:
+    """모르는 값은 0으로 셉니다. 계측이 응답을 받은 뒤에 붙어서, 여기서 터지면 그 응답을 버립니다."""
+    try:
+        return int(value)
+    except (TypeError, ValueError):
+        return 0
 
 
 def _ms(seconds: float) -> int:
