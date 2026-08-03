@@ -7,6 +7,8 @@
 다음 모델 호출이 400입니다.
 """
 
+from typing import Any
+
 from langchain_core.messages import AIMessage, AnyMessage, HumanMessage, ToolMessage
 
 from heymoa.infrastructure.agent.context.history import FOLDED, fold
@@ -140,7 +142,7 @@ def test_한_메시지의_호출_여럿을_다_채운다() -> None:
     assert {t.tool_call_id for t in _tools(fold(history))} == {"x1", "x2"}
 
 
-def _blocks(text: str, reasoning: int = 400) -> list[dict[str, object]]:
+def _blocks(text: str, reasoning: int = 400) -> list[Any]:
     """Responses 응답의 content 모양입니다. 추론 블록이 텍스트 앞에 옵니다."""
     return [
         {"type": "reasoning", "id": "rs_1", "summary": ["숙" * reasoning]},

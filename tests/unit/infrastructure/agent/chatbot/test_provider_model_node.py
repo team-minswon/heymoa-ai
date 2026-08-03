@@ -59,19 +59,20 @@ def _runtime() -> Runtime[AgentContext]:
     context = AgentContext(
         turn=turn,
         credentials=ToolCredentials(values={"linear": "token"}),
-        sources=None,  # type: ignore[arg-type] — 이 노드는 조회 창구를 안 씁니다
+        # 이 노드는 조회 창구도 검색도 안 씁니다.
+        sources=None,  # type: ignore[arg-type]
         metrics=TurnMetrics(feature=CHAT, run_key="chat-1"),
     )
     return Runtime(context=context)
 
 
-async def _call(response: Any) -> dict[str, Any]:
+async def _call(response: Any) -> Any:
     node = build_model_node(
         SPEC,
-        _Model(response),  # type: ignore[arg-type] — 대본 모델입니다
+        _Model(response),  # type: ignore[arg-type]
         StaticPrompts({"providers/linear": "지시"}),
         ToolCatalog([]),
-        ToolDeps(search=None),  # type: ignore[arg-type] — 도구를 안 폅니다
+        ToolDeps(search=None),  # type: ignore[arg-type]
     )
     state = {
         HANDOFF: {"provider": "linear", "intent": "create_issue", "task": "이슈 생성"},
