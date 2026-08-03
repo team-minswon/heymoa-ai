@@ -66,15 +66,11 @@ _agent_prompt() {
   d=$(find "$PWD/docs/issues" -maxdepth 1 -type d -name "${issue}-*" 2>/dev/null | head -1)
 
   # **맡은 이슈가 무엇인지를 싣습니다.** 안 주면 직군이 이슈 키만 보고 판단합니다.
-  # APP-320 이 그렇게 완주했고, 이슈와 무관한 설계가 게이트를 만점으로 통과했습니다.
-  # `pick` 은 자기 작업 자리에서, 그 뒤 워크플로는 이슈 폴더에서 봅니다
-  local body
-  for body in "${WF_WORK:-}/issue.md" "${d:-}/issue.md"; do
-    [ -f "$body" ] || continue
+  # APP-320 이 그렇게 완주했고, 이슈와 무관한 설계가 게이트를 만점으로 통과했습니다
+  if [ -f "${WF_WORK:-}/issue.md" ]; then
     printf '\n---\n%s\n' "맡은 이슈의 본문입니다. 무엇을 하는 이슈인지는 여기가 원본입니다."
-    cat "$body"
-    break
-  done
+    cat "$WF_WORK/issue.md"
+  fi
 
   # **앞 단계가 이미 읽은 것을 실어 보냅니다.** 안 주면 같은 레포를 처음부터
   # 다시 읽습니다. 실제로 `surveyor`·`challenger`·`designer` 가 같은 파일을
