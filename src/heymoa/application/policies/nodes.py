@@ -8,6 +8,9 @@ __all__ = ["Effort", "NodeSpec"]
 
 
 class Effort(StrEnum):
+    """추론에 얼마나 태울지입니다. 모델마다 받는 값이 달라서, 안 받는 값을 주면 호출이 터집니다."""
+
+    MINIMAL = "minimal"
     LOW = "low"
     MEDIUM = "medium"
     HIGH = "high"

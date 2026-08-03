@@ -17,6 +17,7 @@ from heymoa.infrastructure.observability.metrics import (
     ERROR,
     MODEL,
     OK,
+    TOOL,
     TurnMetrics,
     measure,
 )
@@ -31,6 +32,7 @@ __all__ = [
     "ERROR",
     "MODEL",
     "OK",
+    "TOOL",
     "Callbacks",
     "TurnMetrics",
     "build_callback_factory",

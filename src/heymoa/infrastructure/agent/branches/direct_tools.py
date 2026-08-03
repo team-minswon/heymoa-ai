@@ -6,6 +6,7 @@
 """
 
 from collections.abc import Awaitable, Callable
+from typing import cast
 
 from langchain_core.tools import BaseTool
 from langgraph.prebuilt import ToolNode
@@ -14,6 +15,8 @@ from langgraph.prebuilt.tool_node import ToolCallRequest
 from heymoa.infrastructure.agent.orchestrator.branch import Branch, ToolCall
 from heymoa.infrastructure.agent.state import MESSAGES
 from heymoa.infrastructure.agent.tool_output import ToolOutput, normalize
+from heymoa.infrastructure.observability import TOOL
+from heymoa.infrastructure.runtime import AgentContext
 from heymoa.infrastructure.tools.catalog import ToolCatalog
 
 __all__ = ["NODE", "branch"]
@@ -35,6 +38,9 @@ def branch(tools: list[BaseTool], catalog: ToolCatalog) -> Branch:
 
 def _node(tools: list[BaseTool], catalog: ToolCatalog) -> ToolNode:
     async def wrap(request: ToolCallRequest, execute: ExecuteTool) -> ToolOutput:
-        return normalize(catalog, await execute(request))
+        context = cast(AgentContext, request.runtime.context)
+        with context.metrics.stage(TOOL):
+            output = await execute(request)
+        return normalize(catalog, output)
 
     return ToolNode(tools, messages_key=MESSAGES, awrap_tool_call=wrap)
