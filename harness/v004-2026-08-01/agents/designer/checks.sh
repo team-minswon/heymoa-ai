@@ -19,9 +19,12 @@ grep -qE '^- \[ \].*`.+`' "$spec" &&
   ok "성공 기준에 판정 명령" || bad "성공 기준에 판정 명령이 없습니다"
 
 # 판정 대상이 산출물 자신뿐이면 순환입니다. APP-320 의 성공 기준 첫 줄이
-# `test -f <자기 spec>` 이었고 "판정 명령 있음" 으로 초록이 됐습니다
-outward=$(grep -E '^- \[ \].*`.+`' "$spec" |
-  grep -cvE '`[^`]*(spec|plan|challenge|review)\.md' || true)
+# `test -f <자기 spec>` 이었고 "판정 명령 있음" 으로 초록이 됐습니다.
+# 한 줄에 여러 명령이 이어질 수 있어서 `&& ; |` 로 쪼갠 조각으로 셉니다
+outward=$(grep -E '^- \[ \]' "$spec" | grep -oE '`[^`]+`' | tr -d '`' |
+  tr '&;|' '\n\n\n' |
+  grep -vE '(spec|plan|challenge|review)\.md' |
+  grep -cE '[A-Za-z]' || true)
 [ "${outward:-0}" -gt 0 ] &&
   ok "산출물 밖을 판정하는 명령" || bad "성공 기준이 산출물 자신만 판정합니다"
 
