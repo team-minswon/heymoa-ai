@@ -21,27 +21,26 @@ def _budgets() -> dict[str, float]:
     return {section.key: policy.limits_for(section).timeout_seconds for section in policy.sections}
 
 
-def test_insights만_예산이_넉넉하다() -> None:
-    """25초로는 실제 회의 전사를 못 끝내서 이 섹션만 예외를 받았습니다.
+BUDGET_CEILING_SECONDS = 30
+"""분석 하나가 이보다 오래 걸리면 사용자가 기다리다 나갑니다."""
 
-    근거와 되돌리는 조건은 `docs/issues/APP-328-insights-section-timeout/spec.md`에 있습니다.
+
+def test_섹션이_모두_같은_예산을_쓴다() -> None:
+    """예외를 두면 그 섹션의 회귀만 늦게 드러납니다.
+
+    APP-328이 insights에 뒀던 예외는 되돌리는 조건을 채워서 걷었습니다.
     """
-    assert _budgets()["insights"] == 60
+    assert len(set(_budgets().values())) == 1
 
 
-def test_나머지_섹션은_기본_예산을_쓴다() -> None:
-    """올리면 이 둘의 회귀가 늦게 드러납니다. 예외는 insights 하나뿐입니다."""
-    assert {key: value for key, value in _budgets().items() if key != "insights"} == {
-        "overview": 25,
-        "action_items": 25,
-    }
-
-
-def test_insights의_재시도는_기본_그대로다() -> None:
-    """예산만 올렸습니다. 재시도를 같이 건드리면 최악 시간이 또 달라집니다."""
+def test_재시도까지_해도_예산_안에_끝난다() -> None:
+    """섹션은 같이 도니 가장 느린 하나의 사슬이 전체 시간입니다."""
     policy = load_analysis_policy()
-    insights = next(section for section in policy.sections if section.key == "insights")
-    assert policy.limits_for(insights).retry == policy.limits.retry
+    worst = max(
+        policy.limits_for(section).timeout_seconds * (policy.limits_for(section).retry + 1)
+        for section in policy.sections
+    )
+    assert worst <= BUDGET_CEILING_SECONDS
 
 
 def test_역할_정책이_패키지에서_읽힌다() -> None:

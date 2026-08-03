@@ -121,6 +121,10 @@ pythonpath = ["."]  # scripts/를 import 가능하게 — repo 루트를 sys.pat
 addopts = "--strict-markers -m 'not eval'"  # eval은 돈이 들어서 명시해야만 돈다
 testpaths = ["tests"]
 asyncio_mode = "auto"
+# OpenAI 클라이언트는 커넥션 풀을 프로세스 전역에 하나만 둡니다. 테스트마다 루프가
+# 바뀌면 앞 루프에서 만든 커넥션을 닫다가 그 실행이 통째로 죽습니다.
+asyncio_default_test_loop_scope = "session"
+asyncio_default_fixture_loop_scope = "session"
 markers = [
     "unit: 아무것도 띄우지 않는다",
     "integration: 앱 + Postgres 컨테이너",
