@@ -18,6 +18,7 @@ from heymoa.infrastructure.agent.text import text_of
 from heymoa.infrastructure.config.policies import load_chat_policy
 from heymoa.infrastructure.container import Settings
 from heymoa.infrastructure.llm.models import build
+from tests.evaluation.execution import require_api_key
 
 PROMPT = "한 문장으로 자기소개를 해 주세요."
 
@@ -33,8 +34,7 @@ async def chunks(spec: NodeSpec) -> list[Any]:
     """실물 호출은 여기 한 번뿐입니다. 아래 테스트들이 결과를 나눠 봅니다."""
     settings = Settings.from_env()
     key = settings.llm.api_key.get_secret_value()
-    if not key:
-        pytest.skip("LLM_API_KEY가 없다")
+    require_api_key(key)
     model = build(spec, key, settings.llm.api_base)
     return [chunk async for chunk in model.astream([HumanMessage(PROMPT)])]
 

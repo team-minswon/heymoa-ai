@@ -26,6 +26,7 @@ from heymoa.infrastructure.persistence.engine import create_engine, create_sessi
 from heymoa.infrastructure.persistence.transcript_search import (
     PgVectorTranscriptSearch as PgEmbeddingStore,
 )
+from tests.evaluation.execution import require_api_key
 
 CASES: dict[str, Any] = json.loads(
     (Path(__file__).parent / "cases" / "mixed-workspace.json").read_text(encoding="utf-8")
@@ -127,8 +128,7 @@ def retrieval(request: pytest.FixtureRequest) -> _Ranked:
     먼저 컨테이너를 띄우고 마이그레이션을 돌려서, 키도 docker도 없는 환경이 건너뛰는 대신
     실패합니다. 키가 있을 때만 DB를 세웁니다.
     """
-    if not Settings.from_env().llm.api_key.get_secret_value():
-        pytest.skip("LLM_API_KEY가 없다")
+    require_api_key(Settings.from_env().llm.api_key.get_secret_value())
     schema: str = request.getfixturevalue("schema")
     return asyncio.run(_embed_and_search(schema))
 
