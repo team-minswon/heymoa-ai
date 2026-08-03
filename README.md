@@ -125,4 +125,4 @@ uv run lint-imports --cache-dir .cache/import-linter         # 레이어 의존 
 | 문서 색인 | [docs/README.md](docs/README.md) |
 | 규약·명령어 | [CLAUDE.md](CLAUDE.md) |
 | 우리가 구현할 계약 | [../docs/contracts/](../docs/contracts/README.md) |
-| 개발 하네스 | [harness/v003-2026-07-25/](harness/v003-2026-07-25/README.md) |
+| 개발 하네스 | [harness/current/](harness/current/README.md) |

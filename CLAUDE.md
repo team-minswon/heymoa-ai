@@ -8,7 +8,7 @@ FastAPI + LangGraph, **내부 전용**. 브라우저는 절대 여기 직접 닿
 1. `POST /internal/v1/analyses`. 전사 전체를 받아 202로 끊고, 분석이 끝나면 heymoa-server로 callback
 2. `POST /internal/v1/agent-chats/{chatId}/messages`. LangGraph 루프를 SSE로 스트리밍
 
-## 규칙 5개
+## 규칙 6개
 
 1. **의존은 안쪽으로만.** LangGraph도 FastAPI도 infrastructure이고 port(Protocol) 뒤에 숨는다.
    무엇을 import하면 안 되는지는 `pyproject.toml`의 import-linter 계약이 갖는다. `uv run lint-imports`로 확인한다
@@ -31,6 +31,22 @@ FastAPI + LangGraph, **내부 전용**. 브라우저는 절대 여기 직접 닿
    `docs/`의 설명 산문(spec·plan·ADR·design·llmops·archive)은 **평어가 기본이고, 문체를
    리뷰에서 지적하지 않습니다** — 기존 문서가 섞여 있어 통일 재작성은 하지 않습니다.
    영어를 직역한 말투를 쓰지 않습니다
+6. **반영은 말할 때만 한다.** — **사람과 대화하는 세션에만 걸리는 규칙이다.**
+   워크플로가 `--agent`로 부른 직군은 파일을 고치는 것이 일이므로 여기 걸리지 않는다.
+   그쪽은 자기 `AGENT.md`가 무엇을 낼지 정하고 `checks.sh`가 냈는지 판정한다.
+
+   대화의 기본값은 **말만 하는 것**이다. 조사·읽기·설계안 제시까지가 기본이고,
+   파일을 만들거나 고치는 것은 **사용자가 반영을 지시했을 때만** 한다.
+
+   | | 말 |
+   |---|---|
+   | 반영 지시다 | **"반영해줘"** · "적용해" · "구현해" · "만들어줘" · "고쳐줘" |
+   | 반영 지시가 아니다 | "논의해보자" · "어떻게 하지" · "필요할 것 같아" · "해보고 싶어" · "만들어야 할 것 같아" · "정하고 싶어" |
+
+   애매하면 안 한다. 안 해서 드는 비용은 한 번 더 묻는 것이고, 해서 드는 비용은
+   **사용자가 이해하지 못한 코드가 쌓이는 것**이다. 후자가 이 레포가 고치려는 문제
+   자체다 — 하네스가 무인으로 만든 구조를 사용자가 납득하지 못해 APP-298이 통째로
+   되돌렸다. 브레인스토밍 중에 파일을 고치면 같은 일이 대화 단위로 벌어진다
 
 ## 명령어
 
@@ -41,15 +57,20 @@ uv run mypy                # 타입   (strict)
 uv run lint-imports --cache-dir .cache/import-linter   # 레이어 의존 방향
 uv run pytest              # 전체   (eval 제외. 돌리려면 uv run pytest -m eval)
 uv run pytest -m "not eval and not integration and not e2e"   # 단위만. not eval을 반드시 적는다
-uv run python -m scripts.harness_loop work   # 무인 루프: Todo 큐→PR (LINEAR_API_KEY 필요)
-uv run python -m scripts.harness_loop land   # merge flow: 리뷰 통과 PR 자동 merge (키 필요, 하네스 PR은 번호 명시)
-# 키 없이 세션에서 돌릴 땐 harness-work skill (전후는 세션, 중간만 run-one)
+harness/current/bin/wf                     # 돌릴 수 있는 워크플로 목록
+harness/current/bin/wf checks              # 검사 넷을 파이프라인으로
+harness/current/bin/wf-watch               # 보드 pane을 붙인다 (--off로 거둔다)
+uv run python -m scripts.harness_loop work # v003 무인 루프. v004가 대체하는 중이다
 ```
 
 ## 작업 방식
 
-**이슈 하나를 시작하면 `working-an-issue` skill을 연다.** 선택·브랜치·설계·구현·병합의
-순서와 각 단계에서 확인할 것이 전부 거기 있다. 여기 적지 않는 이유는 두 곳에 적으면 갈라지기 때문이다.
+**하네스 자체를 고칠 땐 `tuning-the-harness` skill을 연다.** 손잡이 하나 돌리는 것은
+개발 중에 바로 하고, 구조나 계약이 바뀌면 이슈를 판다. 가르는 기준은 거기 있다.
+
+**이슈 하나를 시작하면 `harness/current/bin/wf work APP-<번호>`를 돌린다.** 정리·브랜치·
+설계·구현·리뷰의 순서와 각 단계에서 확인할 것을 러너가 갖는다. 산문으로 시키던 것을
+스크립트가 돌리는 것이 v004다. 내리는 절차만 사람의 몫이라 `landing-a-pr` skill에 있다.
 
 항상 걸리는 것만 남긴다.
 
@@ -64,7 +85,7 @@ uv run python -m scripts.harness_loop land   # merge flow: 리뷰 통과 PR 자�
 - **식별자(브랜치명·파일명)는 영어만.** 문서 본문·이슈 제목·커밋 메시지는 한글
 - **제목(PR·squash·커밋)은 명사형으로 끝낸다.** 서술어는 본문에. Linear가 PR 제목을 이슈에
   붙여서 서술어 제목은 목록에서 튄다. `feat: … checkpointer 추가`(O), `… 붙입니다`(X).
-  `working-an-issue` skill의 "명사형 제목"에 표가 있다
+  `landing-a-pr` skill의 "명사형 제목"에 표가 있다
 - 기본 브랜치는 **`dev`**다. feature는 dev로 PR을 올리고, dev에서 main으로는 배포할 때 올린다(heymoa-server와 같다)
 - **Linear 키는 브랜치와 PR에 필수, 커밋에는 선택이다.** 조직 표준(docs `pm/github/README.md`)이
   세 리포에 그렇게 정했다. PR 제목은 `[APP-69] 제목`, 브랜치는 `<type>/app-69/<영문-slug>`,
@@ -91,7 +112,7 @@ uv run python -m scripts.harness_loop land   # merge flow: 리뷰 통과 PR 자�
 | 무엇을 알고 싶은가 | 어디 |
 |---|---|
 | 우리가 구현할 API·SSE 이벤트 | [`../docs/contracts/`](../docs/contracts/README.md) |
-| 하네스 현재 버전 | [`harness/v003-2026-07-25/`](harness/v003-2026-07-25/README.md) |
+| 하네스 현재 버전 | [`harness/current/`](harness/current/README.md) |
 
 우리가 소유하지 않는 것: public edge, 유저 인증, 비즈니스 데이터 원본(note·user·workspace),
 OAuth refresh token, 잡 상태·재시도·워치독. 전부 heymoa-server 소유다.

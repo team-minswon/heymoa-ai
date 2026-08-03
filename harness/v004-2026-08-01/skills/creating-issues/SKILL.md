@@ -1,0 +1,45 @@
+---
+name: creating-issues
+description: Use when you discover follow-up work or a blocker mid-task in this repo and need to file a Linear issue (label heymoa-ai)
+---
+
+# 이슈 만들기
+
+작업 중 후속이나 블로커를 발견했을 때 이슈를 일관되게 만듭니다. 이 skill은 만들고 연결하는
+절차만 갖습니다. 본문을 어떻게 쓰는지는 [`writing-issues`](../../rules/writing-issues.md)에,
+받아서 끝내는 흐름은 `work` 파이프라인에 있습니다.
+
+## 만들까, 말까
+
+되돌리기 어렵거나 지금 흐름을 끊는 후속이면 이슈로 만듭니다. 지금 흐름을 막는 블로커도
+이슈로 만들되, 선행이 안 풀렸으면 `Backlog`에 둡니다. 그 자리서 고치면 끝나는 사소한 것은
+이슈가 아니니 인라인으로 고칩니다.
+
+## 비우지 않는 필드
+
+team은 `App`, label은 `heymoa-ai`입니다.
+
+assignee는 비우지 않습니다. 기본은 자기 자신이고, 비어 있으면 아무도 안 하는 것으로
+읽힙니다([`issue-tracking`](../../rules/issue-tracking.md)).
+
+제목은 명사형입니다. 서술어는 본문에 씁니다
+([`landing-a-pr`](../landing-a-pr/SKILL.md)의 "명사형 제목").
+
+본문은 [`writing-issues`](../../rules/writing-issues.md)의 네 덩어리를 따릅니다.
+여기서 다시 적지 않습니다.
+
+## status와 연결
+
+지금 착수할 수 있으면 Todo, 선행 조건이 안 풀렸으면 Backlog입니다.
+
+큰 작업의 하위면 `parent`, 단순 참조면 `related`로 겁니다. 발견의 출처 이슈는 반드시
+링크합니다.
+
+## 하지 않는 것
+
+spec 폴더나 파일을 만들지 않습니다. 본문의 `설계:` 링크도 생략할 수 있습니다
+([`writing-issues`](../../rules/writing-issues.md)). spec은 `work` 파이프라인의 설계 단계가
+관례 경로에 만듭니다.
+
+브랜치도 파지 않습니다. 이슈를 만드는 것과 착수하는 것은 별개이고, 착수는
+`work` 파이프라인의 일입니다.

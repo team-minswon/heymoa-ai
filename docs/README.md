@@ -17,6 +17,7 @@
 | 분석 요청 하나가 어떤 순서로 도나 | [design/analysis-sequence.md](design/analysis-sequence.md) |
 | 테이블과 마이그레이션 | [design/erd.md](design/erd.md) |
 | 무엇이 앱을 띄우나, 배포는 어떻게 되나 | [design/serving.md](design/serving.md) |
+| 무엇이 무엇을 막나, 어디가 과하고 어디가 비었나 | [design/gates.md](design/gates.md) |
 | 출력 품질을 어떻게 재나 | [llmops/eval.md](llmops/eval.md) |
 | 왜 그렇게 정했나, 언제 뒤집나 | [decisions/](decisions/) — 아래 표 |
 | 지금 안 만드는 것과 만들 때의 신호 | [roadmap.md](roadmap.md) |
@@ -44,6 +45,7 @@ flowchart LR
 | [analysis-sequence.md](design/analysis-sequence.md) | 접수부터 callback까지의 순서와 그 자리에 사는 클래스들 |
 | [erd.md](design/erd.md) | `analysis_results` · `transcript_embeddings` · checkpoint 테이블, 마이그레이션 넷 |
 | [serving.md](design/serving.md) | uvicorn 단독을 고른 이유, 배포 종료 코드, 프롬프트를 배포가 같이 올리는 이유 |
+| [gates.md](design/gates.md) | 편집·커밋·CI·리뷰·배포에서 막는 지점 전부, 우회로, 과한 곳과 빈 곳 |
 
 ## llmops — 품질과 비용
 

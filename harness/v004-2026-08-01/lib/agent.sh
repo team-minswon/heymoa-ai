@@ -1,0 +1,158 @@
+#!/usr/bin/env bash
+# 직군 하나를 돌리는 공통 절차. 직군의 `run.sh`가 source 해서 `agent_run`을 부릅니다.
+#
+#   agent_run <직군> <이슈키> [작업 설명 파일]
+#
+#   0   냈고 계약을 지켰습니다
+#   1   못 냈거나 계약을 어겼습니다
+#
+# 직군마다 다른 것은 `AGENT.md`(무엇을 하나)와 `checks.sh`(무엇을 냈다고 할 수 있나)
+# 둘뿐입니다. 부르고 판정하는 절차는 여기 한 곳에 있습니다.
+
+_agent_repo() { git rev-parse --show-toplevel 2>/dev/null; }
+
+# 모델과 추론 강도는 직군이 정합니다. AGENT.md frontmatter의 `model`·`effort`를
+# 그대로 넘깁니다 — 읽기만 하는 직군에 옵스를 태울 이유가 없습니다.
+_agent_front() {
+  awk -v k="$2" -F': *' '
+    /^---$/ { n++; if (n == 2) exit; next }
+    n == 1 && $1 == k { print $2; exit }' "$1" 2>/dev/null
+}
+
+# 사람이 없는 구간에서 **레포를 고치는** 직군은 격리 안에서만 돕니다.
+# 자기 작업 자리에만 쓰는 직군(`writes: work`)은 메인에서 돌아도 되돌릴 것이 없습니다.
+# 선언이 없으면 레포를 고치는 것으로 봅니다. 조심하는 쪽이 기본입니다.
+_agent_require_sandbox() {
+  local repo=$1 dir=$2
+  [ "$(_agent_front "$dir/AGENT.md" writes)" = work ] && return 0
+  [ "$(git -C "$repo" rev-parse --git-common-dir)" != "$(git -C "$repo" rev-parse --git-dir)" ] && return 0
+  echo "무인 구간은 워크트리 안에서만 돕니다. 지금은 메인입니다: $repo" >&2
+  return 1
+}
+
+_agent_prompt() {
+  local name=$1 issue=$2 mode=$3 task=$4 last=$5 work=$6
+  printf '%s\n' "Linear 이슈 ${issue}를 맡습니다. 당신은 $name 입니다."
+  printf '%s\n' "무엇을 내야 하는지와 형식은 당신의 AGENT.md에 있습니다. 절 이름을 바꾸지 마세요."
+  # 자기 자리를 절대 경로로 알려 줍니다. AGENT.md 의 `$WF_WORK` 는 셸 변수라
+  # 그대로 읽으면 상대 경로에 씁니다. 워크트리에서 돌면 엉뚱한 곳에 남습니다
+  printf '%s\n' "당신의 작업 폴더는 ${work} 입니다. AGENT.md 가 \$WF_WORK/${name}/ 라고 적은 자리가 여기입니다."
+  # 게이트 판정자는 물음과 선택지를 받습니다
+  [ -n "${WF_GATE_QUESTION:-}" ] && {
+    printf '\n%s\n' "물음: ${WF_GATE_QUESTION}"
+    [ -n "${WF_GATE_OPTIONS:-}" ] && printf '%s\n' "선택지: ${WF_GATE_OPTIONS//|/, }"
+    printf '%s\n' "고른 것을 ${work}/answer.txt 에 한 줄로 쓰세요. 설명도 제목도 붙이지 마세요."
+  }
+  printf '%s\n' "낸 뒤에 checks.sh가 형식을 판정합니다. 통과하지 못하면 되돌아옵니다."
+  if [ "$mode" = unattended ]; then
+    printf '%s\n' "사람이 보지 않습니다. 경로는 실제로 열어보고 적고, 판정 명령을 댈 수 있는 문장만 쓰세요."
+  fi
+  # **무엇이 바뀌었는지 먼저 보여 줍니다.** 도구를 줘도 어디를 볼지 모르면
+  # 레포를 처음부터 훑습니다. 변경 위치는 git 이 이미 알고 있습니다
+  local base="${WF_BASE:-dev}"
+  if git rev-parse --verify -q "$base" >/dev/null 2>&1; then
+    local stat
+    stat=$(git diff --stat "$base..HEAD" 2>/dev/null | tail -40)
+    if [ -n "$stat" ]; then
+      printf '\n---\n%s\n' "이 브랜치가 ${base} 대비 바꾼 것입니다. 자세한 것은 \`git diff ${base}..HEAD -- <경로>\` 로 보세요."
+      printf '%s\n' "$stat"
+    fi
+    local dirty
+    dirty=$(git status --porcelain 2>/dev/null | head -20)
+    [ -n "$dirty" ] && printf '\n%s\n%s\n' "아직 커밋 안 한 것:" "$dirty"
+  fi
+
+  # **앞 단계가 이미 읽은 것을 실어 보냅니다.** 안 주면 같은 레포를 처음부터
+  # 다시 읽습니다. 실제로 `surveyor`·`challenger`·`designer` 가 같은 파일을
+  # 세 번 읽었고 그것이 설계 24분의 대부분이었습니다.
+  local d
+  d=$(find "$PWD/docs/issues" -maxdepth 1 -type d -name "${issue}-*" 2>/dev/null | head -1)
+  if [ -n "$d" ]; then
+    local prior
+    for prior in spec.md challenge.md plan.md; do
+      [ -f "$d/$prior" ] || continue
+      printf '\n---\n%s\n' "이미 나와 있는 것입니다. 다시 조사하지 마세요. 여기 없는 것만 확인하세요."
+      printf '# %s\n' "${d#"$PWD"/}/$prior"
+      cat "$d/$prior"
+    done
+  fi
+
+  # 지난 판정을 그대로 돌려줍니다. 안 주면 같은 것을 다시 내고 같은 이유로 또 거절됩니다
+  if [ -n "$last" ] && [ -f "$last" ]; then
+    printf '\n---\n%s\n' "지난번에 낸 것이 아래 이유로 거절됐습니다. 그 자리부터 고치세요."
+    cat "$last"
+  fi
+  [ -n "$task" ] && [ -f "$task" ] && { printf '\n---\n'; cat "$task"; }
+  return 0
+}
+
+agent_run() {
+  local name=$1 issue=${2:-} task=${3:-}
+  local dir repo mode work
+  dir="$(cd "$(dirname "${BASH_SOURCE[1]}")" && pwd)"
+  [ -n "$issue" ] || { echo "사용법: run.sh <이슈키> [작업 설명 파일]" >&2; return 1; }
+
+  repo=$(_agent_repo) || { echo "git 저장소가 아닙니다." >&2; return 1; }
+  mode="${WF_MODE:-attended}"
+  [ "$mode" = unattended ] && { _agent_require_sandbox "$repo" "$dir" || return 1; }
+
+  work="${WF_WORK:-$repo/.harness/runs/adhoc}/$name"
+  mkdir -p "$work" || return 1
+
+  # 앞 회차의 판정이 남아 있으면 그것을 프롬프트에 실어 보냅니다
+  local last=""
+  [ -s "$work/checks.txt" ] && grep -q '거절' "$work/checks.txt" && last="$work/checks.txt"
+  _agent_prompt "$name" "$issue" "$mode" "$task" "$last" "$work" >"$work/prompt.md"
+
+  local model effort opts=()
+  model=$(_agent_front "$dir/AGENT.md" model)
+  effort=$(_agent_front "$dir/AGENT.md" effort)
+  [ -n "$model" ] && opts+=(--model "$model")
+  [ -n "$effort" ] && opts+=(--effort "$effort")
+
+  # 이 세션이 대화가 아니라 직군이라는 것을 hook에 알립니다. 안 넘기면 관측에
+  # `main`으로 잡혀서 누가 도는지가 사라집니다
+  local t0 t1
+  t0=$(date +%s)
+  HARNESS_AGENT="$name" \
+    HARNESS_READONLY="$([ "$(_agent_front "$dir/AGENT.md" writes)" = work ] && echo 1)" \
+    claude -p --agent "$name" --permission-mode acceptEdits "${opts[@]}" \
+    "$(cat "$work/prompt.md")" >"$work/report.md" 2>&1
+  local rc=$?
+  t1=$(date +%s)
+  if [ $rc -ne 0 ]; then
+    printf 'fail\t%s\t%s\t%s\tclaude 종료 코드 %s\n' \
+      "$mode" "$((t1 - t0))" "${model:-기본}" "$rc" >"$work/status"
+    return 1
+  fi
+
+  "$dir/checks.sh" "$issue" >"$work/checks.txt" 2>&1
+  rc=$?
+  cat "$work/checks.txt"
+  printf '%s\t%s\t%s\t%s\n' \
+    "$([ $rc -eq 0 ] && echo ok || echo fail)" "$mode" "$((t1 - t0))" "${model:-기본}" >"$work/status"
+  return $rc
+}
+
+
+# 직군 여럿을 동시에 돌립니다. 서로 안 기대는 것만 여기 넣으세요.
+#
+#   agent_par <이슈키> <직군> <직군>…
+#
+# 러너에 DAG를 넣지 않는 이유: 실제로 병렬인 자리가 몇 곳뿐인데
+# 스케줄러를 만들면 그 몇 곳보다 스케줄러가 큽니다.
+agent_par() {
+  local issue=$1; shift
+  local dir names=("$@") pids=() rc=0 i=0
+  dir="$(cd "$(dirname "${BASH_SOURCE[1]}")" && pwd)"
+
+  for n in "${names[@]}"; do
+    "$WF_AGENTS/$n/run.sh" "$issue" &
+    pids+=($!)
+  done
+  for p in "${pids[@]}"; do
+    wait "$p" || rc=1
+    i=$((i + 1))
+  done
+  return $rc
+}

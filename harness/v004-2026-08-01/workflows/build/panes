@@ -1,0 +1,7 @@
+# 이름   위치     퍼센트  무엇
+단계     left     55     @stages
+진행     bottom   35     @log
+# 밖에서 무엇을 보고 싶으면 주석을 풀고 씁니다. 명령이 없으면 그 줄만 안 뜹니다
+# 서버로그  bottom  30  docker compose logs -f api
+# 배포      bottom  30  aws logs tail /aws/heymoa-ai --follow
+# PR        bottom  30  gh pr checks --watch

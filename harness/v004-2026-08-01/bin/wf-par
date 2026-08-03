@@ -1,0 +1,121 @@
+#!/usr/bin/env bash
+# 워크플로 여럿을 각자 worktree에서 동시에 돌립니다.
+#
+#   wf-par work APP-327 APP-332 APP-333        같은 워크플로를 이슈 셋에
+#   wf-par work:APP-327 build:APP-332 diagnose  워크플로가 서로 달라도 됩니다
+#   wf-par --jobs 2 work APP-327 APP-332       둘씩만
+#   wf-par --list                              지금 도는 것
+#   wf-par --clean                             끝난 worktree를 거둡니다
+#
+# 하나가 worktree 하나이고 세션 하나입니다. pane 을 안 씁니다.
+# 화면이 아니라 상태 파일이 진실이라 `wf-watch` 없이도 다 남습니다.
+#
+# 왜 worktree인가: 같은 폴더에서 둘이 돌면 브랜치와 워킹 트리를 서로 덮어씁니다.
+# 무인 구간에서 직군이 `writes: repo` 이면 격리가 강제이기도 합니다.
+
+set -uo pipefail
+here="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+repo="$(cd "$here/../.." && pwd)"
+trees="${HARNESS_TREES:-$repo/../.heymoa-trees}"
+mode="${WF_MODE:-unattended}"
+jobs=4
+
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --jobs) jobs=$2; shift 2 ;;
+    --mode) mode=$2; shift 2 ;;
+    --list)
+      git -C "$repo" worktree list | grep -F "$(basename "$trees")" || echo "도는 것이 없습니다."
+      exit 0 ;;
+    --clean)
+      for d in "$trees"/*/; do
+        [ -d "$d" ] || continue
+        [ -f "${d}.busy" ] && { echo "도는 중이라 둡니다: ${d%/}"; continue; }
+        git -C "$repo" worktree remove --force "$d" 2>/dev/null && echo "거뒀습니다: ${d%/}"
+      done
+      git -C "$repo" worktree prune
+      exit 0 ;;
+    *) break ;;
+  esac
+done
+
+# 인자를 `워크플로:이슈` 쌍으로 폅니다.
+# `wf-par work A B` 처럼 워크플로를 한 번만 주는 형태도 그대로 받습니다
+jobs_list=()
+if [ $# -gt 0 ] && [ "${1#*:}" = "$1" ] && [ "${1#APP-}" = "$1" ]; then
+  head=$1; shift
+  if [ $# -eq 0 ]; then
+    jobs_list+=("$head:")
+  else
+    for i in "$@"; do jobs_list+=("$head:$i"); done
+  fi
+else
+  jobs_list=("$@")
+fi
+[ ${#jobs_list[@]} -gt 0 ] || {
+  echo "사용법: wf-par [--jobs N] <워크플로> <이슈…>  또는  wf-par <워크플로>:<이슈>…" >&2
+  exit 1
+}
+
+mkdir -p "$trees"
+
+# 일 하나를 자기 worktree에서 끝까지 돌립니다.
+_one() {
+  local pair=$1 name issue slug tree log
+  # 콜론이 없으면 이슈 없는 워크플로입니다. 그대로 두면 이름이 이슈로 읽힙니다
+  case "$pair" in *:*) ;; *) pair="$pair:" ;; esac
+  name=${pair%%:*}
+  issue=${pair#*:}
+  slug=$(printf '%s-%s' "$name" "${issue:-solo}" | tr 'A-Z' 'a-z')
+  tree="$trees/$slug"
+  log="$repo/.harness/runs/par/$slug.log"
+  mkdir -p "$(dirname "$log")"
+
+  # 이슈가 있으면 브랜치를 답니다. detached 로 두면 transcript 의 `gitBranch` 에
+  # 이슈 번호가 안 남아서 `wf-metrics` 가 그 실행을 아무 이슈에도 못 붙입니다
+  if [ ! -d "$tree" ]; then
+    if [ -n "$issue" ]; then
+      local br="chore/$(printf '%s' "$issue" | tr 'A-Z' 'a-z')/$name"
+      git -C "$repo" worktree add -q -B "$br" "$tree" 2>>"$log" || {
+        echo "✗ $pair worktree 실패" >&2; return 1; }
+    else
+      git -C "$repo" worktree add -q --detach "$tree" 2>>"$log" || {
+        echo "✗ $pair worktree 실패" >&2; return 1; }
+    fi
+  fi
+  : >"$tree/.busy"
+
+  # 상태는 그 워크트리 안에 씁니다. 밖에 쓰면 직군 세션이 자기 프로젝트 폴더
+  # 밖으로 쓰려다 막힙니다. 끝난 뒤에 산출물만 걷어옵니다
+  (
+    cd "$tree" || exit 1
+    # 병렬 실행은 화면을 안 씁니다. 안 지우면 여럿이 같은 pane 을 서로 갈아끼웁니다
+    unset TMUX_PANE WEZTERM_PANE TMUX
+    [ -n "$issue" ] && export WF_ISSUE="$issue"
+    "$here/bin/wf" "$name" ${issue:+"$issue"} --mode "$mode"
+  ) >>"$log" 2>&1
+  local rc=$?
+  local keep="$repo/.harness/runs/par/$slug"
+  mkdir -p "$keep" 2>/dev/null
+  cp -R "$tree/.harness/runs/." "$keep/" 2>/dev/null
+  rm -f "$tree/.busy"
+  [ $rc -eq 0 ] && echo "✓ $pair" || echo "✗ $pair (log: ${log#"$repo"/})"
+  return $rc
+}
+
+echo "worktree ${#jobs_list[@]}개를 ${jobs}개씩 돌립니다 · 모드 $mode"
+# 하나라도 실패하면 전체가 실패입니다. 마지막 `echo` 가 성공을 만들면
+# 부르는 쪽이 다 됐다고 봅니다
+rc=0
+pids=()
+for pair in "${jobs_list[@]}"; do
+  _one "$pair" &
+  pids+=($!)
+  if [ "${#pids[@]}" -ge "$jobs" ]; then
+    wait "${pids[0]}" || rc=1
+    pids=("${pids[@]:1}")
+  fi
+done
+for p in "${pids[@]}"; do wait "$p" || rc=1; done
+echo "끝났습니다. 거두려면 wf-par --clean"
+exit "$rc"

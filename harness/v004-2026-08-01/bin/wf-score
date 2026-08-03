@@ -1,0 +1,102 @@
+#!/usr/bin/env bash
+# 목표의 A·B·C를 표로 냅니다.
+#
+#   wf-score              v004로 처리한 이슈만 (기본)
+#   wf-score --all        전부
+#   wf-score --since APP-323   그 번호부터
+#
+# 손으로 모으면 좋게 보이는 것만 고르게 됩니다. 그래서 명령 하나로 냅니다.
+# 못 재는 것은 못 잰다고 적습니다. 빈칸을 0으로 쓰면 좋아 보입니다.
+#
+# 원천은 넷입니다.
+#   harness/metrics.tsv        시간·토큰 (transcript 에서 옴)
+#   harness/findings-ledger.md 리뷰 지적
+#   harness/gates-ledger.tsv   게이트에서 누가 몇 번 답했나
+#   git                        revert·손으로 고친 커밋
+
+set -uo pipefail
+repo="$(git rev-parse --show-toplevel 2>/dev/null)"
+[ -n "$repo" ] || repo="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)"
+cd "$repo" || exit 1
+
+since=323
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --all) since=0; shift ;;
+    --since) since=${2#APP-}; shift 2 ;;
+    *) shift ;;
+  esac
+done
+
+# 하네스를 만든 작업 자체는 표본이 아닙니다. v004 로 **처리한** 이슈만 셉니다.
+# 안 빼면 하네스 제작비가 v004 의 성적으로 잡혀서 지표가 거짓말합니다
+SELF="${WF_SCORE_SELF:-APP-323}"
+
+M=harness/metrics.tsv
+L=harness/findings-ledger.md
+G=harness/gates-ledger.tsv
+DESIGN='surveyor|challenger|designer|langgraph-engineer|llmops-engineer|harness-workflow-engineer'
+
+_na() { printf '%s' "${1:-못 잼}"; }
+
+# --- A. 효율 ---------------------------------------------------------------
+# 중앙값은 셸에서 정렬해 뽑습니다. `asort` 는 gawk 전용이라 macOS 에서 조용히 0을 냅니다
+_rows() {
+  awk -F'\t' -v s="$since" -v self="$SELF" '/^# 이슈 × 직군별/{exit}
+    $1 == self { next }
+    $1 ~ /^APP-/ { split($1, a, "-"); if (a[2]+0 >= s) print $4"\t"$6 }' "$M" 2>/dev/null
+}
+_median() { sort -n | awk '{v[NR]=$1} END{ if (NR) print v[int((NR+1)/2)]; else print "" }'; }
+
+n=$(_rows | wc -l | tr -d ' ')
+med_sec=$(_rows | cut -f1 | _median)
+med_out=$(_rows | cut -f2 | _median)
+
+design_pct=$(awk -F'\t' -v s="$since" -v d="$DESIGN" '
+  /^# 이슈 × 직군별/{on=1; next} !on{next}
+  $1 ~ /^APP-/ { split($1, a, "-"); if (a[2]+0 < s) next
+                 if ($2 == "·") total += $5; else if ($2 ~ d) design += $5 }
+  END{ if (total > 0) printf "%.0f", design * 100 / total; else printf "-" }' "$M" 2>/dev/null)
+
+rounds=$(awk -F'|' -v s="$since" 'NF>6 && $3 ~ /APP-/ {
+  split($3, a, "-"); gsub(/ /, "", a[2]); if (a[2]+0 >= s) c++ } END{print c+0}' "$L")
+
+# --- B. 품질 ---------------------------------------------------------------
+reverts=$(git log --oneline --grep='revert' -i "dev..HEAD" 2>/dev/null | wc -l | tr -d ' ')
+left=$(grep -rhoE '남은 P1·P2\*\*: *[0-9]+' docs/issues/*/review.md 2>/dev/null |
+  grep -oE '[0-9]+$' | awk '{s+=$1} END{print s+0}')
+repeat=$(awk -F'|' 'NF>6 {gsub(/^ +| +$/, "", $7); if ($7 != "클래스") c[$7]++}
+  END{for (k in c) if (c[k] >= 3) n++; print n+0}' "$L")
+
+# --- C. 사람이 든 품 --------------------------------------------------------
+if [ -s "$G" ]; then
+  human=$(awk -F'\t' -v s="$since" 'NR>1 && $6=="사람" {
+    split($2, a, "-"); if (a[2]+0 >= s || $2 == "none") c++ } END{print c+0}' "$G")
+  auto=$(awk -F'\t' 'NR>1 && $6=="approver"{c++} END{print c+0}' "$G")
+  issues=$(awk -F'\t' 'NR>1 && $2 ~ /^APP-/{k[$2]++} END{print length(k)+0}' "$G")
+  per=$([ "$issues" -gt 0 ] && echo "$((human / issues))" || echo "-")
+else
+  human="-"; auto="-"; per="-"
+fi
+
+printf '\n표본: 이슈 %s개 (APP-%s 이후, %s 제외)\n' "$n" "$since" "$SELF"
+[ "$n" -lt 5 ] && printf '  %s\n' "표본이 다섯 미만이라 중앙값을 단정하지 않습니다"
+printf '\n'
+printf 'A. 효율\n'
+printf '  %-22s %-12s %-12s %s\n' 지표 기준선 지금 최종목표
+printf '  %-22s %-12s %-12s %s\n' '이슈당 초' 6052 "$(_na "$med_sec")" '≤ 4500'
+printf '  %-22s %-12s %-12s %s\n' '이슈당 출력 토큰' 275145 "$(_na "$med_out")" '≤ 220000'
+printf '  %-22s %-12s %-12s %s\n' '리뷰 지적 건수' 114 "$rounds" '적을수록'
+printf '  %-22s %-12s %-12s %s\n' '설계 단계 비중 %' '측정없음' "$(_na "$design_pct")" '≥ 35'
+printf '\nB. 품질\n'
+printf '  %-22s %-12s %s\n' 'revert (dev 대비)' "$reverts" '목표 0'
+printf '  %-22s %-12s %s\n' '남은 P1·P2' "$left" '목표 0'
+printf '  %-22s %-12s %s\n' '3회 이상 재발 클래스' "$repeat" '목표 0'
+printf '\nC. 사람이 든 품\n'
+printf '  %-22s %-12s %s\n' '사람이 답한 게이트' "$human" "이슈당 ${per} (목표 ≤3)"
+printf '  %-22s %-12s %s\n' 'approver 가 답한 것' "$auto" '무인 구간'
+[ -s "$G" ] || printf '  %s\n' '게이트 원장이 비어 있습니다. 아직 게이트를 안 지났습니다'
+printf '\n못 재는 것\n'
+printf '  %s\n' '손으로 고친 커밋 — 사람과 직군의 커밋을 아직 안 가릅니다'
+printf '  %s\n' '설계 비중은 직군별 초 합계입니다. 대화 세션은 안 셉니다'
+printf '\n'

@@ -1,0 +1,835 @@
+<title>v003 진단 — 세 가지 실패</title>
+
+<style>
+  :root {
+    --paper:      #EDF0EE;
+    --paper-2:    #E4E9E6;
+    --ink:        #14201C;
+    --ink-2:      #3D4E48;
+    --muted:      #6A7A74;
+    --rule:       #C9D5D0;
+    --rule-soft:  #DAE2DE;
+    --signal:     #A83A22;
+    --signal-bg:  #F3E2DD;
+    --trace:      #2C6B5E;
+    --trace-bg:   #DDE9E5;
+
+    --col: 40rem;
+    --wide: 54rem;
+
+    --f-display: ui-serif, Georgia, "Times New Roman", serif;
+    --f-body: system-ui, -apple-system, "Segoe UI", "Helvetica Neue", sans-serif;
+    --f-data: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  }
+
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --paper:      #0B1310;
+      --paper-2:    #111C18;
+      --ink:        #DDE6E2;
+      --ink-2:      #A9BAB4;
+      --muted:      #7C8F88;
+      --rule:       #22332D;
+      --rule-soft:  #182721;
+      --signal:     #E27A5E;
+      --signal-bg:  #2A1712;
+      --trace:      #63B39F;
+      --trace-bg:   #10241E;
+    }
+  }
+
+  :root[data-theme="dark"] {
+    --paper:      #0B1310;
+    --paper-2:    #111C18;
+    --ink:        #DDE6E2;
+    --ink-2:      #A9BAB4;
+    --muted:      #7C8F88;
+    --rule:       #22332D;
+    --rule-soft:  #182721;
+    --signal:     #E27A5E;
+    --signal-bg:  #2A1712;
+    --trace:      #63B39F;
+    --trace-bg:   #10241E;
+  }
+
+  :root[data-theme="light"] {
+    --paper:      #EDF0EE;
+    --paper-2:    #E4E9E6;
+    --ink:        #14201C;
+    --ink-2:      #3D4E48;
+    --muted:      #6A7A74;
+    --rule:       #C9D5D0;
+    --rule-soft:  #DAE2DE;
+    --signal:     #A83A22;
+    --signal-bg:  #F3E2DD;
+    --trace:      #2C6B5E;
+    --trace-bg:   #DDE9E5;
+  }
+
+  body {
+    background-color: var(--paper);
+    background-image:
+      repeating-linear-gradient(to bottom, var(--rule-soft) 0 1px, transparent 1px 2.5rem);
+    color: var(--ink);
+    font-family: var(--f-body);
+    font-size: 1rem;
+    line-height: 1.65;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  .sheet {
+    max-width: var(--wide);
+    margin: 0 auto;
+    padding: 3.5rem 1.5rem 6rem;
+    display: flex;
+    flex-direction: column;
+    gap: 3.25rem;
+  }
+
+  .col { max-width: var(--col); }
+
+  /* ---------- 머리 ---------- */
+
+  .masthead { display: flex; flex-direction: column; gap: 1.25rem; }
+
+  .eyebrow {
+    font-family: var(--f-data);
+    font-size: .72rem;
+    letter-spacing: .14em;
+    text-transform: uppercase;
+    color: var(--muted);
+    display: flex;
+    flex-wrap: wrap;
+    gap: .5rem 1.25rem;
+  }
+
+  h1 {
+    font-family: var(--f-display);
+    font-size: clamp(2.1rem, 5.5vw, 3.1rem);
+    font-weight: 600;
+    line-height: 1.12;
+    letter-spacing: -.015em;
+    text-wrap: balance;
+    margin: 0;
+  }
+
+  .standfirst {
+    font-size: 1.06rem;
+    color: var(--ink-2);
+    max-width: var(--col);
+    text-wrap: pretty;
+  }
+
+  .rule-heavy { border: 0; border-top: 2px solid var(--ink); margin: 0; }
+  .rule-hair  { border: 0; border-top: 1px solid var(--rule); margin: 0; }
+
+  /* ---------- 요약 계기 ---------- */
+
+  .gauges {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr));
+    gap: 1px;
+    background: var(--rule);
+    border: 1px solid var(--rule);
+  }
+
+  .gauge {
+    background: var(--paper-2);
+    padding: 1.25rem 1.25rem 1.4rem;
+    display: flex;
+    flex-direction: column;
+    gap: .5rem;
+    border-top: 3px solid var(--signal);
+  }
+
+  .gauge .idx {
+    font-family: var(--f-data);
+    font-size: .72rem;
+    letter-spacing: .1em;
+    color: var(--signal);
+  }
+
+  .gauge .num {
+    font-family: var(--f-data);
+    font-variant-numeric: tabular-nums;
+    font-size: 2.05rem;
+    line-height: 1;
+    letter-spacing: -.02em;
+  }
+
+  .gauge .cap { font-size: .86rem; color: var(--ink-2); }
+
+  /* ---------- 절 ---------- */
+
+  section { display: flex; flex-direction: column; gap: 1.5rem; }
+
+  .sec-head { display: flex; gap: 1rem; align-items: baseline; }
+
+  .sec-num {
+    font-family: var(--f-data);
+    font-size: 1.5rem;
+    color: var(--signal);
+    line-height: 1;
+    flex: none;
+  }
+
+  h2 {
+    font-family: var(--f-display);
+    font-size: clamp(1.5rem, 3.2vw, 2rem);
+    font-weight: 600;
+    line-height: 1.2;
+    letter-spacing: -.01em;
+    text-wrap: balance;
+    margin: 0;
+  }
+
+  h3 {
+    font-family: var(--f-data);
+    font-size: .75rem;
+    font-weight: 600;
+    letter-spacing: .12em;
+    text-transform: uppercase;
+    color: var(--muted);
+    margin: 0;
+  }
+
+  .block { display: flex; flex-direction: column; gap: .75rem; }
+
+  p { margin: 0; max-width: var(--col); text-wrap: pretty; }
+
+  strong { font-weight: 650; }
+
+  em.hl {
+    font-style: normal;
+    background: var(--signal-bg);
+    color: var(--signal);
+    padding: .05em .3em;
+    font-weight: 600;
+  }
+
+  code {
+    font-family: var(--f-data);
+    font-size: .87em;
+    background: var(--paper-2);
+    border: 1px solid var(--rule);
+    padding: .05em .35em;
+  }
+
+  /* ---------- 표 ---------- */
+
+  .tw { overflow-x: auto; border: 1px solid var(--rule); background: var(--paper-2); }
+
+  table {
+    border-collapse: collapse;
+    width: 100%;
+    font-size: .9rem;
+    min-width: 22rem;
+  }
+
+  caption {
+    caption-side: top;
+    text-align: left;
+    font-family: var(--f-data);
+    font-size: .72rem;
+    letter-spacing: .1em;
+    text-transform: uppercase;
+    color: var(--muted);
+    padding: .8rem 1rem .1rem;
+  }
+
+  th, td { padding: .55rem 1rem; text-align: left; border-bottom: 1px solid var(--rule); }
+
+  thead th {
+    font-family: var(--f-data);
+    font-size: .72rem;
+    font-weight: 600;
+    letter-spacing: .08em;
+    text-transform: uppercase;
+    color: var(--muted);
+    border-bottom: 1px solid var(--ink-2);
+  }
+
+  tbody tr:last-child td { border-bottom: 0; }
+
+  td.n, th.n {
+    text-align: right;
+    font-family: var(--f-data);
+    font-variant-numeric: tabular-nums;
+  }
+
+  td.path { font-family: var(--f-data); font-size: .82rem; }
+
+  tr.peak td { background: var(--signal-bg); }
+  tr.peak td.n { color: var(--signal); font-weight: 700; }
+
+  td.yes { color: var(--trace); font-weight: 600; }
+  td.no  { color: var(--signal); font-weight: 600; }
+
+  tfoot td {
+    font-weight: 650;
+    border-top: 1px solid var(--ink-2);
+    background: var(--trace-bg);
+  }
+
+  /* ---------- 인용 ---------- */
+
+  .quotes { display: flex; flex-direction: column; gap: 1px; background: var(--rule); border: 1px solid var(--rule); }
+
+  blockquote {
+    margin: 0;
+    background: var(--paper-2);
+    border-left: 3px solid var(--trace);
+    padding: 1rem 1.15rem;
+    font-size: .93rem;
+    color: var(--ink-2);
+  }
+
+  blockquote p + p { margin-top: .5rem; }
+
+  .src {
+    font-family: var(--f-data);
+    font-size: .72rem;
+    color: var(--muted);
+    letter-spacing: .04em;
+  }
+
+  /* ---------- 코드 ---------- */
+
+  pre.code {
+    margin: 0;
+    overflow-x: auto;
+    background: var(--paper-2);
+    border: 1px solid var(--rule);
+    padding: 1rem 1.15rem;
+    font-family: var(--f-data);
+    font-size: .82rem;
+    line-height: 1.6;
+    color: var(--ink-2);
+  }
+
+  pre.code .miss { color: var(--signal); font-weight: 600; }
+
+  pre.mermaid {
+    background: var(--paper-2);
+    border: 1px solid var(--rule);
+    padding: 1.25rem;
+    overflow-x: auto;
+    margin: 0;
+  }
+
+  /* ---------- 판정 ---------- */
+
+  .verdict {
+    border: 2px solid var(--ink);
+    background: var(--paper-2);
+    padding: 1.5rem 1.5rem 1.75rem;
+    display: flex;
+    flex-direction: column;
+    gap: 1rem;
+  }
+
+  .verdict h2 { font-size: 1.35rem; }
+
+  ul.tight { margin: 0; padding-left: 1.15rem; display: flex; flex-direction: column; gap: .45rem; max-width: var(--col); }
+
+  .kicker {
+    font-family: var(--f-data);
+    font-size: .78rem;
+    letter-spacing: .06em;
+    color: var(--signal);
+    border-top: 1px solid var(--rule);
+    padding-top: .9rem;
+  }
+
+  a { color: var(--trace); text-underline-offset: .18em; }
+  a:focus-visible { outline: 2px solid var(--signal); outline-offset: 3px; }
+
+  @media (prefers-reduced-motion: reduce) {
+    * { animation: none !important; transition: none !important; }
+  }
+
+  @media (max-width: 34rem) {
+    body { background-image: none; }
+    .sheet { padding: 2.25rem 1.1rem 4rem; gap: 2.5rem; }
+    .sec-head { flex-direction: column; gap: .25rem; }
+  }
+</style>
+
+<div class="sheet">
+
+  <header class="masthead">
+    <div class="eyebrow">
+      <span>heymoa-agent</span>
+      <span>harness v003</span>
+      <span>진단 · 2026-08-01</span>
+      <span>APP-323</span>
+    </div>
+    <hr class="rule-heavy" />
+    <h1>계측 장비가 자기를 계측하지 못했다</h1>
+    <p class="standfirst">
+      v004를 백지에서 다시 세우기 전에, v003이 실제로 무엇에 실패했는지를 증거로 고정한다.
+      증거는 셋이다 — codex 리뷰 지적 <strong>149건</strong>이 쌓인 원장,
+      <strong>47개</strong> 이슈 폴더의 계획 문서, 그리고 한 번도 실행된 적 없는
+      드라이버 <strong>1,001줄</strong>.
+    </p>
+  </header>
+
+  <div class="gauges">
+    <div class="gauge">
+      <span class="idx">① 계획</span>
+      <span class="num">34%</span>
+      <span class="cap">이슈 47개 중 spec과 plan을 둘 다 갖춘 것은 16개뿐</span>
+    </div>
+    <div class="gauge">
+      <span class="idx">② 리뷰</span>
+      <span class="num">21 : 0</span>
+      <span class="cap"><code>land.py</code>가 받은 리뷰 지적 21건. 그 파일이 실행된 횟수 0회</span>
+    </div>
+    <div class="gauge">
+      <span class="idx">③ 관측</span>
+      <span class="num">1</span>
+      <span class="cap">붙어 있는 hook의 수. 어떤 직군이 떴는지는 어디에도 안 남는다</span>
+    </div>
+  </div>
+
+  <p class="col">
+    셋은 독립된 병이 아니다. ①이 ②를 만들고, ③이 둘을 살려둔다.
+    그래서 번호는 심각도 순서가 아니라 <strong>인과 순서</strong>다.
+  </p>
+
+  <!-- ================= ① ================= -->
+  <section>
+    <hr class="rule-hair" />
+    <div class="sec-head">
+      <span class="sec-num">①</span>
+      <h2>계획 수립이 무성의했다</h2>
+    </div>
+
+    <div class="block">
+      <h3>증상</h3>
+      <p>
+        가장 큰 구조 변경이었던 APP-263(레이어 최상위를 슬라이스로 재배치)에
+        <em class="hl">이슈 폴더가 아예 없다</em>. spec도 plan도 없이 구현이 시작됐고,
+        결과는 APP-298이 통째로 되돌렸다.
+      </p>
+      <p>
+        되돌린 자리가 아직 남아 있다. <code>rules/writing-code.md</code>의 레이어 표는
+        지금도 "APP-263 뒤에는 슬라이스"라고 적혀 있어 표 전체가 거짓이다.
+        하네스가 자기가 만든 잔해를 못 치웠다.
+      </p>
+    </div>
+
+    <div class="block">
+      <h3>증거 — 계획 문서의 실제 분포</h3>
+      <div class="tw">
+        <table>
+          <caption>docs/issues 폴더 47개 기준</caption>
+          <thead>
+            <tr><th>상태</th><th class="n">개수</th><th class="n">비율</th></tr>
+          </thead>
+          <tbody>
+            <tr><td>spec이 있다</td><td class="n">33</td><td class="n">70%</td></tr>
+            <tr><td>plan이 있다</td><td class="n">28</td><td class="n">60%</td></tr>
+            <tr class="peak"><td>둘 다 있다</td><td class="n">16</td><td class="n">34%</td></tr>
+            <tr><td>둘 다 없다 — <code>APP-277</code> · <code>APP-296</code></td><td class="n">2</td><td class="n">4%</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p>
+        여기에 더해 <strong>원장에 지적이 있는데 폴더 자체가 없는 이슈가 5개</strong>다 —
+        <code>APP-139</code> · <code>APP-167</code> · <code>APP-250</code> ·
+        <code>APP-263</code> · <code>APP-317</code>. 계획을 안 쓴 게 아니라 자리를 안 만들었다.
+      </p>
+    </div>
+
+    <div class="block">
+      <h3>증거 — 설계는 얇고 계획만 두꺼웠다</h3>
+      <p>
+        spec은 "무엇을·왜"이고 plan은 "어떻게"다. 지적이 많은 이슈일수록 이 비율이 무너져 있다.
+      </p>
+      <div class="tw">
+        <table>
+          <caption>계획 두께 대 리뷰 지적 수</caption>
+          <thead>
+            <tr>
+              <th>이슈</th><th class="n">spec</th><th class="n">plan</th>
+              <th class="n">spec / plan</th><th class="n">지적</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr class="peak"><td>APP-151</td><td class="n">93</td><td class="n">1,069</td><td class="n">0.09</td><td class="n">39</td></tr>
+            <tr><td>APP-253</td><td class="n">163</td><td class="n">859</td><td class="n">0.19</td><td class="n">14</td></tr>
+            <tr><td>APP-150</td><td class="n">119</td><td class="n">431</td><td class="n">0.28</td><td class="n">9</td></tr>
+            <tr><td>APP-168</td><td class="n">104</td><td class="n">335</td><td class="n">0.31</td><td class="n">10</td></tr>
+            <tr><td>APP-165</td><td class="n">42</td><td class="n">42</td><td class="n">1.00</td><td class="n">5</td></tr>
+            <tr><td>APP-161</td><td class="n">51</td><td class="n">38</td><td class="n">1.34</td><td class="n">1</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p>
+        APP-151이 극단이다. 계획을 1,069줄 쓰는 동안 설계는 93줄이었다.
+        <strong>어떻게 만들지는 길게 적고, 무엇을 왜 만드는지는 안 적은 것</strong>이고
+        지적 39건이 그 결과다. 표본이 10개라 법칙이라 부를 수는 없다. 다만 방향은 한쪽이다.
+      </p>
+    </div>
+
+    <div class="block">
+      <h3>왜 생겼나</h3>
+      <p>
+        <code>working-an-issue</code> skill은 spec을 쓰라고 말한다. 그런데
+        <em class="hl">안 써도 구현이 시작된다</em>. 막는 것이 없기 때문이다.
+        무인 구간에서는 더 얇아진다.
+      </p>
+      <div class="quotes">
+        <blockquote>
+          <p>무인 구간에서는 기다리지 않고 직접 판단해서 통과시키되, 무엇을 판단했는지 남깁니다.</p>
+          <p class="src">rules/autonomous-run.md</p>
+        </blockquote>
+      </div>
+      <p>
+        계획을 두껍게 만드는 장치는 없는데, 승인 게이트를 스스로 통과시키는 규칙은 있다.
+      </p>
+    </div>
+  </section>
+
+  <!-- ================= ② ================= -->
+  <section>
+    <hr class="rule-hair" />
+    <div class="sec-head">
+      <span class="sec-num">②</span>
+      <h2>얕은 계획 위의 적대적 리뷰가 코드를 악화시켰다</h2>
+    </div>
+
+    <div class="block">
+      <h3>증상</h3>
+      <p>
+        리뷰는 "이 줄이 틀렸다"를 본다. "이 방향이 틀렸다"는 안 본다.
+        계획이 얕아 방향이 이미 어긋난 상태에서 리뷰를 반복하면
+        지역 최적화만 쌓이고 방향은 그대로 간다.
+      </p>
+    </div>
+
+    <div class="block">
+      <h3>증거 — 리뷰 비용이 어디로 갔나</h3>
+      <div class="tw">
+        <table>
+          <caption>원장 149건 — 파일별 상위</caption>
+          <thead>
+            <tr><th>파일</th><th class="n">지적</th></tr>
+          </thead>
+          <tbody>
+            <tr><td class="path">scripts/harness_loop/land.py</td><td class="n">21</td></tr>
+            <tr><td class="path">scripts/harness_loop/worker.py</td><td class="n">13</td></tr>
+            <tr><td class="path">scripts/harness_loop/__main__.py</td><td class="n">8</td></tr>
+            <tr><td class="path">scripts/harness_loop/linear.py</td><td class="n">4</td></tr>
+          </tbody>
+          <tfoot>
+            <tr><td>드라이버 4개 파일 합 — 전체의 31%</td><td class="n">46</td></tr>
+          </tfoot>
+        </table>
+      </div>
+      <p>
+        이슈 하나(APP-151, 드라이버 구현)가 <strong>39건</strong>을 가져갔다.
+        그리고 가장 많이 지적받은 <code>land.py</code>는
+        <em class="hl">한 번도 실행된 적이 없다</em>.
+      </p>
+      <div class="tw">
+        <table>
+          <caption>드라이버가 돌았다면 남았을 흔적</caption>
+          <thead>
+            <tr><th>흔적</th><th>어디</th><th>있나</th></tr>
+          </thead>
+          <tbody>
+            <tr><td>세션 transcript</td><td class="path">~/.claude/projects/…harness-loop-app-N-try-NN</td><td class="yes">이슈 10 · 세션 12 · 17MB</td></tr>
+            <tr><td>실행 로그</td><td class="path">.cache/harness-loop/</td><td class="no">없음 (gitignore)</td></tr>
+            <tr><td>워커 worktree</td><td class="path">../harness-loop/&lt;이슈&gt;-try-NN</td><td class="no">없음 (land가 지움)</td></tr>
+            <tr><td>원장 자동 커밋</td><td class="path">chore(harness): findings 원장 append</td><td class="no">origin 전체에 0건</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="quotes">
+        <blockquote>
+          <p>
+            <strong>정정.</strong> 이 문서는 처음에 드라이버 전체가 "0회 실행"이라고 적었다.
+            틀렸다. <code>worker.py</code>는 실제로 돌았고, transcript 첫 메시지가
+            <code>worker.py</code>의 <code>_PROMPT</code> 원문이다.
+            <code>.cache/</code>가 gitignore이고 worktree가 레포 밖이라 안 보였을 뿐이다.
+            증거가 없는 것은 <code>land.py</code>뿐이다.
+          </p>
+          <p class="src">2026-08-01 정정</p>
+        </blockquote>
+      </div>
+      <p>
+        리뷰 비용이 전액 손실은 아니다. 다만 <strong>가장 많이 지적받은 파일이 한 번도
+        안 돈 파일</strong>이라는 사실은 그대로다. 그리고 transcript는 남아 있었는데
+        <strong>하네스가 그것을 읽지 않는다</strong> — 실행이 돌았는지조차 이 진단을
+        쓰면서야 알았다.
+      </p>
+    </div>
+
+    <div class="block">
+      <h3>증거 — 패치가 다음 패치를 불렀다</h3>
+      <p>프로토콜 문서가 이 실패를 자기 입으로 기록해뒀다.</p>
+      <div class="quotes">
+        <blockquote>
+          <p>
+            <code>extract_pr_url</code>은 마지막 줄에서 pull 경로, 브랜치 대조, gh 단독으로
+            <strong>네 회차</strong>를 돌았고, <code>build_done_comment</code>는 부분 문자열에서
+            세 헤더, 제목 줄로 <strong>세 회차</strong>를 돌았습니다.
+            <strong>매번 지적은 맞았지만 패치가 다음 패치를 불렀습니다.</strong>
+          </p>
+          <p class="src">codex-review-protocol.md · 재귀 끊기</p>
+        </blockquote>
+        <blockquote>
+          <p>
+            비싼 건 리뷰 한 번(약 2분)이 아니라 회차 수입니다. 실제로 한 브랜치에서
+            <strong>20회를 돌았고 지적은 43건</strong>이었습니다. 회차당 2건씩 나오느라
+            <strong>왕복에만 45분</strong>을 썼습니다.
+          </p>
+          <p class="src">codex-review-protocol.md · 회차 예산 3회</p>
+        </blockquote>
+        <blockquote>
+          <p>
+            "예외 격리 누락"을 한 곳만 고치면 다음 회차에 옆 파일에서 같은 것이 나옵니다.
+            <strong>실제로 10번 나왔습니다.</strong>
+          </p>
+          <p class="src">codex-review-protocol.md · 한 회차에 몰아서 고치기</p>
+        </blockquote>
+      </div>
+    </div>
+
+    <div class="block">
+      <h3>증거 — 지적 클래스가 "방어 덧대기"다</h3>
+      <div class="tw">
+        <table>
+          <caption>리뷰가 유도한 방어 코드 클래스</caption>
+          <thead>
+            <tr><th>클래스</th><th class="n">건수</th></tr>
+          </thead>
+          <tbody>
+            <tr><td>예외 격리 누락</td><td class="n">10</td></tr>
+            <tr><td>무효 방어</td><td class="n">5</td></tr>
+            <tr><td>과잉 가드</td><td class="n">1</td></tr>
+          </tbody>
+          <tfoot>
+            <tr><td>합</td><td class="n">16</td></tr>
+          </tfoot>
+        </table>
+      </div>
+      <p>
+        리뷰가 "이 예외가 루프를 죽인다"고 지적하면 구현은 <code>try/except</code>를 하나 더
+        붙인다. 다음 회차에 옆 파일에서 같은 지적이 나온다. 이것이
+        <strong>"이상한 fallback을 무한으로 추가"의 정체</strong>다.
+        구현이 게을러서가 아니라 <em class="hl">리뷰 루프가 그 행동을 보상했다</em>.
+      </p>
+      <p>
+        여기에 문서가 따라오지 못한 것이 겹친다. 단일 최대 클래스는
+        <strong>문서 정합 37건</strong>이다. 회차마다 코드가 바뀌는데 산문이 못 따라왔다.
+      </p>
+    </div>
+
+    <div class="block">
+      <h3>왜 생겼나</h3>
+      <p>
+        프로토콜은 "회차 예산 3회"를 정해뒀다. "같은 파일·함수·결함 종류가 3회째 나오면
+        패치를 멈추고 설계를 바꾼다"는 규칙도 있다.
+        <em class="hl">둘 다 산문이라 강제가 없다.</em>
+        APP-151의 PR #23 하나가 원장에 16건을 남겼다 — 3회 예산으로는 나올 수 없는 수다.
+        회차를 세는 장치가 없으니 3회째인지 알 방법도 없다.
+      </p>
+    </div>
+  </section>
+
+  <!-- ================= ③ ================= -->
+  <section>
+    <hr class="rule-hair" />
+    <div class="sec-head">
+      <span class="sec-num">③</span>
+      <h2>worker 내부가 관측되지 않는다</h2>
+    </div>
+
+    <div class="block">
+      <h3>증상</h3>
+      <p>
+        어떤 도구가 쓰였는지, 어떤 직군이 떴는지 알 수 없다. 워커가 blackbox sandbox로
+        격리된 것까지는 맞다. 문제는 <strong>그 안에서 무슨 일이 벌어졌는지가 남지 않는다</strong>는 것이다.
+      </p>
+    </div>
+
+    <div class="block">
+      <h3>증거 — 관측의 전부</h3>
+      <pre class="code">for block in getattr(message, "content", None) or []:
+    text = getattr(block, "text", None)
+    if text:
+        log.info("%s | %s", identifier, first[:160])   <span class="miss"># 첫 줄 160자</span>
+        continue
+    name = getattr(block, "name", None)
+    if name:
+        log.info("%s | 도구 %s", identifier, name)      <span class="miss"># 도구 이름만</span></pre>
+      <p class="src">scripts/harness_loop/worker.py · _log_progress</p>
+      <div class="tw">
+        <table>
+          <caption>여기서 빠지는 것</caption>
+          <thead>
+            <tr><th>무엇</th><th>왜 안 남나</th></tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><strong>어떤 직군이 떴나</strong></td>
+              <td>subagent 호출은 <code>Task</code> 도구로 나타나는데 <code>도구 Task</code>만 찍고 <code>subagent_type</code>을 안 찍는다</td>
+            </tr>
+            <tr>
+              <td><strong>직군 안에서 무슨 일이 있었나</strong></td>
+              <td>SDK <code>query()</code> 스트림에는 최상위 세션 메시지만 온다. subagent 내부 턴은 아예 안 온다</td>
+            </tr>
+            <tr>
+              <td><strong>도구에 뭘 넘겼고 뭘 받았나</strong></td>
+              <td>이름만 찍는다. 인자도 결과도 안 남는다</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <p>
+        세션이 끝나고 회수하는 것은 <code>num_turns</code>와 <code>total_cost_usd</code>
+        두 개다. transcript는 어디에도 저장하지 않는다.
+      </p>
+    </div>
+
+    <div class="block">
+      <h3>증거 — 남는 것마저 사라진다</h3>
+      <p>
+        로그는 <code>.cache/harness-loop/</code>로 간다. 그런데 <code>.gitignore</code>
+        23번 줄이 <code>.cache/</code>를 통째로 무시한다. 노트북에서 돌면 그날로 사라진다.
+        <strong>하네스는 자기가 무엇을 했는지 다음 실행에 전달하지 못한다.</strong>
+      </p>
+    </div>
+
+    <div class="block">
+      <h3>증거 — 쓸 수 있는 것을 안 쓰고 있다</h3>
+      <p>
+        Claude Code가 제공하는 hook은 20종이 넘는다. v003은 그중
+        <em class="hl">하나</em>를 쓴다 — 워커의 하네스 편집을 막는
+        <code>PreToolUse(Write|Edit)</code>. ③을 그대로 푸는 것들이 놀고 있다.
+      </p>
+      <div class="tw">
+        <table>
+          <caption>붙이지 않은 hook과 그것이 주는 것</caption>
+          <thead>
+            <tr><th>hook</th><th>받는 것</th><th>③의 무엇을 푸나</th></tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td class="path">SubagentStart</td>
+              <td class="path">agent_type · agent_id</td>
+              <td>어떤 직군이 떴는지</td>
+            </tr>
+            <tr>
+              <td class="path">SubagentStop</td>
+              <td class="path">agent_type · last_assistant_message · transcript_path</td>
+              <td>그 직군이 무엇을 했고 뭐라고 보고했는지</td>
+            </tr>
+            <tr>
+              <td class="path">PostToolUse</td>
+              <td class="path">tool_name · tool_input · tool_output</td>
+              <td>어떤 도구에 뭘 넘겼고 뭘 받았는지</td>
+            </tr>
+            <tr>
+              <td class="path">Stop</td>
+              <td class="path">last_assistant_message · turn_number</td>
+              <td>턴마다 무엇을 주장했는지</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <p>
+        hook은 SDK 스트림과 달리 <strong>subagent 안에서도 발화한다</strong> —
+        <code>agent_id</code>·<code>agent_type</code> 필드가 그래서 있다.
+        SDK 스트림이 못 보던 자리를 hook이 본다.
+      </p>
+      <p>
+        같은 hook들이 ①②의 강제에도 그대로 쓰인다. <code>Stop</code>은
+        <code>decision:"block"</code>으로 세션이 끝나는 것을 막고,
+        <code>TaskCompleted</code>는 exit 2로 완료를 취소한다.
+        <strong>"말로 하는 것은 강제가 아니다"를 v003이 hook 하나로 이미 배웠는데,
+        그 교훈을 한 자리에만 적용했다.</strong>
+      </p>
+    </div>
+  </section>
+
+  <!-- ================= 연결 ================= -->
+  <section>
+    <hr class="rule-hair" />
+    <div class="sec-head">
+      <span class="sec-num">→</span>
+      <h2>세 문제는 하나의 고리다</h2>
+    </div>
+
+<pre class="mermaid">
+flowchart TD
+    A["① 계획이 얕다<br/>강제가 없어서"] --> B["구현이 목표에서 표류"]
+    B --> C["② 리뷰가 지역 결함을 지적"]
+    C --> D["방어를 덧댄다<br/>예외 격리·무효 방어 16건"]
+    D --> C
+    C --> E["회차가 20까지 늘어난다<br/>왕복 45분"]
+    F["③ 관측이 없다<br/>hook 1개"] -.->|"아무도 못 본다"| B
+    F -.->|"회차를 못 센다"| C
+    A --> G["APP-263: spec 없이 구조 변경"]
+    G --> H["APP-298이 전부 되돌림"]
+</pre>
+
+    <p class="col">
+      ②의 되먹임 고리를 끊으려면 회차를 세야 하고, 세려면 ③이 먼저 있어야 한다.
+      ①의 강제도 마찬가지다. "계획이 얕다"를 판정하려면 무엇이 산출됐는지가 남아야 한다.
+      <strong>③이 ①②의 전제다.</strong>
+    </p>
+  </section>
+
+  <!-- ================= 처방 ================= -->
+  <div class="verdict">
+    <h2>v004에 남기는 것</h2>
+    <div class="tw">
+      <table>
+        <thead>
+          <tr><th>문제</th><th>해야 할 것</th><th>어떻게</th></tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><strong>③ 관측</strong></td>
+            <td>각 단계에서 어떤 직군이 어떤 도구를 썼는지가 남는다</td>
+            <td>hook으로 append-only 기록. <code>.cache/</code> 밖에 둔다</td>
+          </tr>
+          <tr>
+            <td><strong>② 리뷰</strong></td>
+            <td>회차가 N을 넘으면 코드가 아니라 계획으로 되돌아간다</td>
+            <td>기록을 근거로 판정. 산문 규칙이 아니라 강제</td>
+          </tr>
+          <tr>
+            <td><strong>① 계획</strong></td>
+            <td>계획 없이 구현이 시작되지 않는다</td>
+            <td>산출물이 없으면 다음 단계로 못 간다</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+    <ul class="tight">
+      <li>
+        첫 층은 <strong>관측층</strong>이다. ③ 없이는 ①②를 판정할 근거가 없다.
+      </li>
+      <li>
+        <code>scripts/harness_loop/</code> <strong>1,001줄은 버린다.</strong>
+        원장 149건 중 46건이 그 코드를 리뷰해서 나왔고, 그중 21건이 붙은
+        <code>land.py</code>는 한 번도 안 돌았다. <code>worker.py</code>는 돌았지만
+        v004는 세션과 무인이 같은 워크플로를 도는 구조라 SDK 드라이버가 설 자리가 없다.
+      </li>
+      <li>
+        <strong>사람 게이트를 늘리는 방향이 아니다.</strong> 사람이 이해하는 것이 병목이다.
+        판정은 기록을 근거로 자동으로 이뤄져야 한다.
+      </li>
+    </ul>
+    <p class="kicker">
+      되돌리는 조건 — v004가 한 바퀴 돈 뒤에도 같은 클래스(계획 부재 · 회차 폭주 ·
+      관측 부재)가 재발하면 이 진단이 틀린 것이므로 다시 쓴다.
+    </p>
+  </div>
+
+</div>
