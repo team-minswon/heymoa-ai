@@ -169,3 +169,4 @@ codex 리뷰 지적을 누적합니다. **append만 하고 규칙화하지 않�
 | 2026-08-03 | APP-320 | #87 | harness/v004-2026-08-01/workflows/pick/stages/30-folder.sh | P2 | 소유자 없는 산출물 | 이슈 본문 사본을 git 추적 폴더에 남겨 완료 검사를 막음 (수용 — 복사를 없애고 워크플로별 작업 자리로) |
 | 2026-08-03 | APP-320 | #87 | harness/v004-2026-08-01/workflows/pick/stages/12-issue.sh | P1 | 안 막고 통과 | Done·Backlog 이슈도 착수됨 (수용 — 허용 목록으로 뒤집음) |
 | 2026-08-03 | APP-320 | #87 | harness/v004-2026-08-01/agents/designer/checks.sh | P2 | 게이트 우회 | `test -f <자기 spec> && true`로 순환 판정 검사 우회 가능 (반려 — 형식 검사로 의도적 우회는 못 막음. 게이트의 제목 대조가 맡음) |
+| 2026-08-03 | APP-320 | #87 | src/heymoa/infrastructure/external/linear/issues.py | P1 | 필드 규약 오판 | `labelIds`만 null을 못 받는데 다섯 필드와 같은 규약으로 null을 보내, 라벨 없는 생성이 전부 거절 (수용 — 안 줄 때 키째로 뺌. 실측으로 발견) |
