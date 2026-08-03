@@ -27,13 +27,14 @@ from heymoa.infrastructure.tools.result import ToolResult
 __all__ = ["MODES", "SUMMARY_CHARS", "TOOL_FAILED", "GraphEvents"]
 
 MODES: list[StreamMode] = ["messages", "updates"]
-"""LangGraph에게 요청하는 스트림 모드입니다. 목록으로 줘야 모드 이름이 같이 옵니다."""
+"""이 파일이 번역하는 스트림 둘입니다. 하나만 요청하면 어느 스트림에서 온 것인지가
+같이 오지 않아서 `translate`가 가릴 수 없습니다."""
 
 SUMMARY_CHARS = 200
 """도구 결과 요약의 상한입니다. 카드 한 줄이고 전문은 모델만 봅니다."""
 
 TOOL_FAILED = "이 도구를 실행하지 못했습니다."
-"""우리 도구가 아닌 실패의 카드 문구입니다."""
+"""우리 도구가 만들지 않은 실패에 쓰는 카드 문구입니다."""
 
 _UUID = re.compile(r"[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}")
 """요약에서 지웁니다. 사용자에게 보일 자리에 내부 식별자를 싣지 않습니다."""
@@ -59,7 +60,7 @@ class GraphEvents:
         self._finished: set[str] = set()
 
     def translate(self, mode: str, namespace: tuple[str, ...], item: Any) -> Iterator[TurnEvent]:
-        """모드 이름으로 번역기를 고릅니다. 부르는 쪽이 상태 키를 안 보게 합니다."""
+        """어느 스트림에서 온 것인지로 번역기를 고릅니다. 부르는 쪽은 모드를 모릅니다."""
         if mode == MODES[0]:
             yield from self.messages(namespace, item)
         else:
@@ -69,8 +70,7 @@ class GraphEvents:
         if not isinstance(item, tuple) or len(item) != 2:
             return
         chunk, metadata = item
-        # 조각만 흘립니다. 노드가 반환한 완성 메시지도 이 스트림으로 오는데, 그것까지
-        # 흘리면 같은 답이 두 번 나갑니다.
+        # 조각만 흘립니다. 완성된 답도 같은 스트림으로 와서, 안 거르면 두 번 나갑니다.
         if not isinstance(chunk, AIMessageChunk) or not isinstance(metadata, Mapping):
             return
         text = text_of(chunk.content)
@@ -151,8 +151,7 @@ class GraphEvents:
 def _summary(message: ToolMessage, result: ToolResult | None) -> str:
     """카드에 쓸 한 줄입니다. 우리 도구가 만든 것이 아니면 본문을 안 싣습니다.
 
-    거절과 예외는 모델에게 무엇을 다시 하라고 시키는 문장이고, 우리 도구 이름
-    목록이 거기 들어 있습니다.
+    거절과 예외 본문은 모델에게 다시 시키려고 쓴 문장이라 도구 이름 목록이 들어 있습니다.
     """
     if result is None and message.status == "error":
         return TOOL_FAILED
