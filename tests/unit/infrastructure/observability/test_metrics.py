@@ -7,15 +7,19 @@ SDK는 매번 "No active span" 경고만 뱉고 조용히 아무것도 안 했�
 """
 
 import logging
+import time
 from typing import Any
 
 import pytest
 
 from heymoa.infrastructure.observability.metrics import (
     ABORTED,
+    ASSEMBLE,
     CHAT,
+    CONTEXT_FETCH,
     MODEL,
     OK,
+    TOOL,
     TurnMetrics,
     measure,
 )
@@ -208,3 +212,103 @@ def test_단계_이름이_로그_필드_이름이_된다(caplog: pytest.LogCaptu
             pass
 
     assert f"{MODEL}_ms=" in caplog.records[-1].getMessage()
+
+
+def _fields(caplog: pytest.LogCaptureFixture) -> dict[str, str]:
+    """지표 한 줄을 `이름=값` 사전으로 되돌립니다. 대시보드가 읽는 모양 그대로 봅니다."""
+    line = caplog.records[-1].getMessage().removeprefix("실행 지표: ")
+    return dict(part.split("=", 1) for part in line.split() if "=" in part)
+
+
+def _layered(metrics: TurnMetrics) -> None:
+    """모델 호출 한 번인 턴입니다. 조회 → 조립 → 첫 토큰 순으로 갑니다."""
+    with metrics.stage(CONTEXT_FETCH):
+        time.sleep(0.005)
+    with metrics.stage(ASSEMBLE):
+        time.sleep(0.002)
+    metrics.mark_output()
+
+
+def test_첫_토큰까지의_층을_더하면_ttft가_된다(caplog: pytest.LogCaptureFixture) -> None:
+    """**뺄셈으로 구하면 안 잰 시간이 전부 모델 몫으로 넘어갑니다.** 그래서 층이 딱 맞아야 합니다."""
+    with caplog.at_level(logging.INFO), measure(CHAT, "chat-1", []) as metrics:
+        _layered(metrics)
+
+    got = _fields(caplog)
+    layers = ("entry_ms", "ttft_context_fetch_ms", "ttft_assemble_ms", "ttft_model_ms")
+
+    assert sum(int(got[name]) for name in layers) == int(got["first_token_ms"])
+
+
+def test_그래프에_들어가기까지가_entry로_따로_남는다(caplog: pytest.LogCaptureFixture) -> None:
+    """세션 열기와 checkpoint 로드가 여기입니다. 안 재면 모델이 느린 것으로 읽힙니다."""
+    with caplog.at_level(logging.INFO), measure(CHAT, "chat-1", []) as metrics:
+        time.sleep(0.01)
+        _layered(metrics)
+
+    assert int(_fields(caplog)["entry_ms"]) >= 9
+
+
+def test_첫_토큰_뒤의_조회는_ttft_층을_안_흔든다(caplog: pytest.LogCaptureFixture) -> None:
+    """도구 왕복이 `context_fetch`를 더 쌓아도 첫 토큰까지의 값은 그 시점 그대로여야 합니다."""
+    with caplog.at_level(logging.INFO), measure(CHAT, "chat-1", []) as metrics:
+        _layered(metrics)
+        with metrics.stage(CONTEXT_FETCH):
+            time.sleep(0.02)
+
+    got = _fields(caplog)
+
+    assert int(got["context_fetch_ms"]) - int(got["ttft_context_fetch_ms"]) >= 19
+
+
+def test_첫_토큰이_없으면_층을_아예_안_낸다(caplog: pytest.LogCaptureFixture) -> None:
+    """0으로 내면 즉시 답한 턴으로 읽힙니다. 한 글자도 못 낸 턴과 구별이 안 됩니다."""
+    with caplog.at_level(logging.INFO), measure(CHAT, "chat-1", []) as metrics:
+        with metrics.stage(CONTEXT_FETCH):
+            time.sleep(0.005)
+
+    assert not [name for name in _fields(caplog) if name.startswith("ttft_")]
+
+
+def test_잰_층의_합과_총소요의_차이가_잔차로_남는다(caplog: pytest.LogCaptureFixture) -> None:
+    """승인 대기와 checkpoint 저장이 여기 앉습니다. 이것을 도구 시간이라고 부르지 않습니다."""
+    with caplog.at_level(logging.INFO), measure(CHAT, "chat-1", []) as metrics:
+        _layered(metrics)
+        time.sleep(0.02)
+
+    assert int(_fields(caplog)["residual_ms"]) >= 19
+
+
+def test_도구를_두_번_돌면_시간이_합쳐진다(caplog: pytest.LogCaptureFixture) -> None:
+    with caplog.at_level(logging.INFO), measure(CHAT, "chat-1", []) as metrics:
+        for _ in range(2):
+            with metrics.stage(TOOL):
+                time.sleep(0.01)
+
+    assert int(_fields(caplog)["tool_ms"]) >= 19
+
+
+def test_도구를_안_쓴_턴에는_도구_시간이_안_나온다(caplog: pytest.LogCaptureFixture) -> None:
+    """0으로 내면 도구가 순식간에 끝난 턴으로 읽혀서 진짜 도구 턴과 안 갈립니다."""
+    with caplog.at_level(logging.INFO), measure(CHAT, "chat-1", []) as metrics:
+        _layered(metrics)
+
+    assert "tool_ms" not in _fields(caplog)
+
+
+def test_추론에_태운_토큰을_센다() -> None:
+    """effort를 낮췄을 때 무엇이 줄었는지를 이 값이 설명합니다."""
+    metrics = _metrics()
+    metrics.record_usage({"input_tokens": 10, "output_token_details": {"reasoning": 512}})
+    metrics.record_usage({"input_tokens": 10, "output_token_details": {"reasoning": 128}})
+
+    assert metrics.reasoning_tokens == 640
+
+
+def test_추론_토큰을_안_주는_provider도_터지지_않는다() -> None:
+    """`output_token_details`가 없거나 사전이 아닌 응답이 옵니다."""
+    metrics = _metrics()
+    metrics.record_usage({"input_tokens": 10})
+    metrics.record_usage({"input_tokens": 10, "output_token_details": "없음"})
+
+    assert metrics.reasoning_tokens == 0

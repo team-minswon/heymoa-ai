@@ -22,6 +22,7 @@ __all__ = [
     "ERROR",
     "MODEL",
     "OK",
+    "TOOL",
     "TurnMetrics",
     "measure",
 ]
@@ -40,6 +41,7 @@ ABORTED = "aborted"
 CONTEXT_FETCH = "context_fetch"
 ASSEMBLE = "assemble"
 MODEL = "model"
+TOOL = "tool"
 """단계 이름이 로그 필드 이름이 됩니다. `context_fetch`는 `context_fetch_ms`로 나갑니다.
 
 늘릴 때는 이름 하나를 더하고 그 구간을 `stage()`로 감쌉니다.
@@ -72,8 +74,23 @@ class TurnMetrics:
     stages: dict[str, float] = field(default_factory=dict)
     """단계 이름 → 누적 초. `stage()`만 씁니다."""
 
+    entry: float | None = None
+    """첫 단계가 시작되기까지 걸린 초입니다.
+
+    세션을 열고 그래프에 들어가기까지가 여기 들어갑니다. 안 재면 이 시간이 뺄셈에서
+    모델 몫으로 넘어가서, 느린 원인을 모델이라고 잘못 읽습니다.
+    """
+
+    ttft_stages: dict[str, float] = field(default_factory=dict)
+    """첫 산출물이 나온 **그 시점**의 `stages` 사본입니다.
+
+    `stages`는 누적이라 도구 왕복이 뒤에서 값을 더 쌓습니다. 첫 산출물까지 무엇이
+    얼마나 먹었나는 그 시점에 얼려 두지 않으면 나중에 흔들립니다.
+    """
+
     prefill_tokens: int = 0
     cache_read_tokens: int = 0
+    reasoning_tokens: int = 0
     events: int = 0
     tools: int = 0
     outcome: str = ABORTED
@@ -86,18 +103,21 @@ class TurnMetrics:
     def stage(self, name: str) -> Generator[None]:
         """그 구간에 쓴 시간을 누적합니다. 실패한 구간도 셉니다."""
         start = time.perf_counter()
+        if self.entry is None:
+            self.entry = start - self.started
         try:
             yield
         finally:
             self.stages[name] = self.stages.get(name, 0.0) + (time.perf_counter() - start)
 
     def mark_output(self) -> None:
-        """처음 부른 것만 남습니다."""
+        """처음 부른 것만 남습니다. 그 시점의 단계 시간도 같이 얼립니다."""
         if self.first_output is None:
             self.first_output = time.perf_counter()
+            self.ttft_stages = dict(self.stages)
 
     def record_usage(self, usage: Mapping[str, Any] | None) -> None:
-        """이 호출이 쓴 프리필과 그중 캐시에서 읽은 몫을 더합니다.
+        """이 호출이 쓴 프리필과 그중 캐시에서 읽은 몫, 추론에 태운 출력 토큰을 더합니다.
 
         provider마다 안 주는 값이 있어서 없으면 0으로 셉니다.
         """
@@ -107,6 +127,9 @@ class TurnMetrics:
         details = usage.get("input_token_details")
         if isinstance(details, Mapping):
             self.cache_read_tokens += int(details.get("cache_read", 0))
+        output = usage.get("output_token_details")
+        if isinstance(output, Mapping):
+            self.reasoning_tokens += int(output.get("reasoning", 0))
 
     def count_event(self) -> None:
         self.events += 1
@@ -143,15 +166,20 @@ class TurnMetrics:
     def _emit(self) -> None:
         total = time.perf_counter() - self.started
         logger.info(
-            "실행 지표: feature=%s run_key=%s first_token_ms=%s total_ms=%d %s"
-            " prefill_tokens=%d cache_read_tokens=%d events=%d tools=%d outcome=%s",
+            "실행 지표: feature=%s run_key=%s first_token_ms=%s total_ms=%d entry_ms=%d %s %s"
+            " residual_ms=%d prefill_tokens=%d cache_read_tokens=%d reasoning_tokens=%d"
+            " events=%d tools=%d outcome=%s",
             self.feature,
             self.run_key,
             NONE if self.first_output is None else _ms(self.first_output - self.started),
             _ms(total),
+            _ms(self.entry or 0.0),
             self._stage_fields(),
+            self._ttft_fields(),
+            _ms(total - (self.entry or 0.0) - sum(self.stages.values())),
             self.prefill_tokens,
             self.cache_read_tokens,
+            self.reasoning_tokens,
             self.events,
             self.tools,
             self.outcome,
@@ -163,6 +191,26 @@ class TurnMetrics:
         return " ".join(
             f"{name}_ms={_ms(seconds)}" for name, seconds in sorted(self.stages.items())
         )
+
+    def _ttft_fields(self) -> str:
+        """첫 산출물까지의 층입니다. `entry_ms`와 더하면 `first_token_ms`가 됩니다.
+
+        산출물이 없으면 아무것도 안 냅니다. 0으로 내면 "즉시"로 읽힙니다.
+
+        `ttft_model_ms`는 남은 몫입니다. 모델이 첫 토큰을 내기까지에 더해 노드 사이
+        오버헤드가 여기 섞입니다. 그래서 이 값만으로 모델을 탓하지 않습니다.
+        """
+        if self.first_output is None:
+            return ""
+        others = sorted((name, _ms(sec)) for name, sec in self.ttft_stages.items() if name != MODEL)
+        left = (
+            _ms(self.first_output - self.started)
+            - _ms(self.entry or 0.0)
+            - sum(ms for _, ms in others)
+        )
+        fields = [f"ttft_{name}_ms={ms}" for name, ms in others]
+        fields.append(f"ttft_{MODEL}_ms={left}")
+        return " ".join(fields)
 
     def _score(self, total: float) -> None:
         """분포로 봐야 하는 값은 trace에도 남깁니다. 실패하면 조용히 넘어갑니다.
