@@ -8,7 +8,7 @@
 import re
 from collections.abc import Mapping
 from typing import Any
-from uuid import NAMESPACE_URL, uuid5
+from uuid import NAMESPACE_URL, UUID, uuid5
 
 from heymoa.infrastructure.external.http import Transport
 from heymoa.infrastructure.external.linear.client import LinearError, child, execute, nodes
@@ -119,6 +119,9 @@ def create_variables(args: Mapping[str, Any]) -> dict[str, Any]:
     안 준 값을 빈 문자열로 보내면 Linear가 없는 대상으로 읽고 거절합니다. 수정과
     반대인 이유는 새 이슈에는 `null`이 지울 기존 값이 없어서입니다.
 
+    `label_ids`만 예외입니다. Linear가 `labelIds`에는 `null`을 안 받아서, 안 줄
+    때는 키째로 뺍니다. 라벨을 안 붙이는 평범한 생성이 전부 여기서 막혔습니다.
+
     승인 카드가 Pydantic 변환 전에 이 함수를 부르므로 검증 전 값에도 안전해야
     합니다. 타입 검사나 크기 비교를 쓰지 마세요.
     """
@@ -127,6 +130,8 @@ def create_variables(args: Mapping[str, Any]) -> dict[str, Any]:
         value = args.get(arg)
         if arg == "priority" and value in NO_PRIORITY:
             value = None
+        if arg == "label_ids" and not value:
+            continue
         variables[variable] = value or None
     return variables
 
@@ -216,5 +221,10 @@ async def update_issue(
 
 
 def _replay_id(replay_key: str) -> str:
-    """같은 키에서 항상 같은 UUID가 나옵니다. Linear의 `id`는 UUID여야 합니다."""
-    return str(uuid5(NAMESPACE_URL, f"heymoa:linear:issue:{replay_key}"))
+    """같은 키에서 항상 같은 UUID가 나옵니다. Linear의 `id`는 버전 4여야 합니다.
+
+    해시로 만들어야 재개가 같은 값을 다시 내는데, 해시가 만드는 것은 버전 5입니다.
+    그래서 해시 그대로 두고 버전 자리만 4로 바꿉니다.
+    """
+    key = uuid5(NAMESPACE_URL, f"heymoa:linear:issue:{replay_key}")
+    return str(UUID(int=key.int, version=4))

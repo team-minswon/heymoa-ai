@@ -29,16 +29,23 @@ _screen_on() {
   [ "${WF_SCREEN_OWNER:-0}" = 1 ]
 }
 
-# 보드 섹션 줄임말을 실제 명령으로 폅니다
+# 보드 섹션 줄임말을 실제 명령으로 폅니다.
+#
+# **보드는 세션 자리를 봅니다.** 자기 워크플로 자리를 주면 `follow_wf` 가 따라갈
+# `meta wf` 줄을 못 찾아서, `work` 를 돌리는 동안 자식(`pick`·`design`)의 진행이
+# 안 보이고 상위 네 단계만 남습니다. 이슈를 돌릴 때 화면이 오히려 멍청해집니다
 _screen_cmd() {
-  local board; board=$(_screen_board)
+  local board pane dir
+  board=$(_screen_board)
+  pane=${TMUX_PANE:-${WEZTERM_PANE:-}}; pane=${pane#%}
+  dir="${HARNESS_RUNS:-${CLAUDE_PROJECT_DIR:-$PWD}/.harness/runs}/$pane"
   case "$1" in
     @stages | @log | @agents | @par)
       printf 'env WF_DIR=%s WF_RUN=%s bash %s %s %s' \
-        "$WF_DIR" "$WF_RUN" "$board" "${1#@}" "$WF_RUN" ;;
+        "$dir" "$pane" "$board" "${1#@}" "$pane" ;;
     @cards)
       printf 'env WF_DIR=%s WF_RUN=%s bash %s cards %s %s' \
-        "$WF_DIR" "$WF_RUN" "$board" "$WF_RUN" "${2:-CARDS}" ;;
+        "$dir" "$pane" "$board" "$pane" "${2:-CARDS}" ;;
     *) printf '%s' "$*" ;;
   esac
 }

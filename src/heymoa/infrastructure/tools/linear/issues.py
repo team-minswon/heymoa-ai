@@ -182,7 +182,7 @@ def build_update_issue(deps: ToolDeps) -> BaseTool:
 def summarize_create_issue(args: Mapping[str, Any]) -> str:
     variables = issues.create_variables(args)
     fields = [
-        label for _, variable, label in issues.ISSUE_FIELDS if variables[variable] is not None
+        label for _, variable, label in issues.ISSUE_FIELDS if variables.get(variable) is not None
     ]
     title = one_line(args.get("title"))
     return _summary("linear.create_issue", ([title] if title else []) + fields)
