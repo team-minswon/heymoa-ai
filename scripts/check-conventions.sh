@@ -1,6 +1,8 @@
 #!/bin/sh
 # 브랜치명·커밋 제목이 조직 표준(docs pm/github/README.md)에 맞는지 검사합니다.
-# CI convention 잡과 로컬 git hook이 같은 이 스크립트를 부릅니다. 정규식은 여기 한 곳에만 삽니다.
+# 부르는 것은 로컬 git hook 하나뿐입니다. CI는 Actions 과금 때문에 `5d45f4b`에서 지웠고,
+# 그래서 이 검사는 `--no-verify` 한 번으로 우회됩니다. 강제가 아니라 실수 방지입니다.
+# 정규식은 여기 한 곳에만 삽니다.
 set -eu
 
 TITLE_RE='^(build|chore|ci|docs|feat|fix|perf|refactor|revert|style|test)(\([a-z0-9-]+\))?: .+'
