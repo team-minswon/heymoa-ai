@@ -164,16 +164,16 @@ def test_개행_없는_한_행도_상한_안에_들어간다() -> None:
 
 def test_인사이트가_짧다고_덜_실리지_않는다() -> None:
     """남은 자리를 두고 행을 통째로 버리면 짧은 인사이트가 오히려 0자로 갑니다."""
-    앞_절이_큰_요약 = NoteSummary(overview="가" * 3000, action_items="- 고치기", insights="나" * 3900)
+    heavy_head = NoteSummary(overview="가" * 3000, action_items="- 고치기", insights="나" * 3900)
 
-    assert notes.note(snapshot(summary=앞_절이_큰_요약)).count("나") > notes.MIN_CLIPPED_TAIL
+    assert notes.note(snapshot(summary=heavy_head)).count("나") > notes.MIN_CLIPPED_TAIL
 
 
 def test_남은_자리가_조각을_못_남기면_행이_통째로_빠진다() -> None:
     """몇 글자를 위해 문장을 반토막 내면 모델이 잘린 조각을 사실로 읽습니다."""
-    본문 = "가" * (LIMIT - 3) + "\n" + "나" * 50
+    text = "가" * (LIMIT - 3) + "\n" + "나" * 50
 
-    assert "나" not in notes._clip(본문, LIMIT)
+    assert "나" not in notes._clip(text, LIMIT)
 
 
 def test_요약이_최악이어도_도구_결과에_전사가_남는다() -> None:
