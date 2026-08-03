@@ -63,7 +63,20 @@ uv run pytest -m "not eval and not integration and not e2e"   # 단위만. not e
 harness/current/bin/wf                     # 돌릴 수 있는 워크플로 목록
 harness/current/bin/wf checks              # 검사 넷을 파이프라인으로
 harness/current/bin/wf-watch               # 보드 pane을 붙인다 (--off로 거둔다)
+harness/current/bin/wf work APP-<번호> --mode unattended   # 사람 없이. 워크트리 안에서만 돈다
 uv run python -m scripts.harness_loop work # v003 무인 루프. v004가 대체하는 중이다
+```
+
+**무인 실행은 워크트리를 먼저 판다.** `--mode unattended`는 CLI 플래그이고(`WF_MODE`
+환경변수로는 안 걸린다), 메인 레포에서 부르면 `agent.sh`가 "무인 구간은 워크트리 안에서만
+돕니다"로 거절한다. 직군이 레포를 고치는 것이 일이라 사람 작업물과 섞이면 안 되기
+때문이다. 자식 이슈는 부모 브랜치를 기준으로 판다.
+
+```bash
+git worktree add -b <type>/app-<번호>/<slug> ../heymoa-agent-<번호> <부모 브랜치>
+cp .env ../heymoa-agent-<번호>/.env
+cd ../heymoa-agent-<번호>
+WF_BASE=<부모 브랜치> harness/current/bin/wf work APP-<번호> --mode unattended
 ```
 
 ## 작업 방식
