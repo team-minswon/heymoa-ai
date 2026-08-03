@@ -1,0 +1,531 @@
+<title>APP-367 — gpt-5.6-luna 전면 이관</title>
+<style>
+  :root {
+    --ground: #f6f7f7;
+    --surface: #ffffff;
+    --ink: #171d1f;
+    --ink-soft: #5c6a6d;
+    --hairline: #dde3e3;
+    --accent: #0e6b60;
+    --accent-soft: #d6e9e6;
+    --warn: #a3521c;
+    --warn-soft: #f2e2d4;
+    --rail: #e6ebeb;
+
+    --sans: system-ui, -apple-system, "Apple SD Gothic Neo", "Segoe UI", sans-serif;
+    --mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, monospace;
+    --serif: ui-serif, Georgia, "Times New Roman", serif;
+  }
+
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --ground: #101416;
+      --surface: #171d1f;
+      --ink: #e3e9e9;
+      --ink-soft: #8fa0a3;
+      --hairline: #2a3336;
+      --accent: #4ec3b1;
+      --accent-soft: #16332f;
+      --warn: #d9944f;
+      --warn-soft: #33261a;
+      --rail: #222b2d;
+    }
+  }
+
+  :root[data-theme="dark"] {
+    --ground: #101416;
+    --surface: #171d1f;
+    --ink: #e3e9e9;
+    --ink-soft: #8fa0a3;
+    --hairline: #2a3336;
+    --accent: #4ec3b1;
+    --accent-soft: #16332f;
+    --warn: #d9944f;
+    --warn-soft: #33261a;
+    --rail: #222b2d;
+  }
+
+  :root[data-theme="light"] {
+    --ground: #f6f7f7;
+    --surface: #ffffff;
+    --ink: #171d1f;
+    --ink-soft: #5c6a6d;
+    --hairline: #dde3e3;
+    --accent: #0e6b60;
+    --accent-soft: #d6e9e6;
+    --warn: #a3521c;
+    --warn-soft: #f2e2d4;
+    --rail: #e6ebeb;
+  }
+
+  body {
+    margin: 0;
+    background: var(--ground);
+    color: var(--ink);
+    font-family: var(--sans);
+    font-size: 16px;
+    line-height: 1.65;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  .page {
+    max-width: 54rem;
+    margin: 0 auto;
+    padding: 4rem 1.5rem 6rem;
+    display: flex;
+    flex-direction: column;
+    gap: 3.5rem;
+  }
+
+  .eyebrow {
+    font-family: var(--mono);
+    font-size: 0.75rem;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--accent);
+    margin: 0;
+  }
+
+  h1 {
+    font-size: clamp(1.9rem, 4.5vw, 2.7rem);
+    line-height: 1.15;
+    letter-spacing: -0.02em;
+    font-weight: 660;
+    text-wrap: balance;
+    margin: 0.4rem 0 0;
+  }
+
+  .lede {
+    font-size: 1.075rem;
+    color: var(--ink-soft);
+    max-width: 40rem;
+    margin: 0.9rem 0 0;
+  }
+
+  h2 {
+    font-size: 1.2rem;
+    font-weight: 640;
+    letter-spacing: -0.01em;
+    margin: 0 0 1.1rem;
+    padding-bottom: 0.55rem;
+    border-bottom: 1px solid var(--hairline);
+  }
+
+  section > p { margin: 0 0 1rem; max-width: 42rem; }
+  section > p:last-child { margin-bottom: 0; }
+
+  /* 요약 지표 */
+  .headline {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr));
+    gap: 1px;
+    background: var(--hairline);
+    border: 1px solid var(--hairline);
+    border-radius: 3px;
+    overflow: hidden;
+  }
+
+  .figure {
+    background: var(--surface);
+    padding: 1.4rem 1.3rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.15rem;
+  }
+
+  .figure dt {
+    font-size: 0.78rem;
+    letter-spacing: 0.05em;
+    color: var(--ink-soft);
+    text-transform: uppercase;
+  }
+
+  .figure dd {
+    margin: 0;
+    font-family: var(--serif);
+    font-size: 2.1rem;
+    line-height: 1.1;
+    font-variant-numeric: tabular-nums;
+    color: var(--accent);
+  }
+
+  .figure .was {
+    font-family: var(--mono);
+    font-size: 0.8rem;
+    color: var(--ink-soft);
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* 예산 레일 */
+  .rail-set {
+    display: flex;
+    flex-direction: column;
+    gap: 0.1rem;
+    position: relative;
+  }
+
+  .rail-row {
+    display: grid;
+    grid-template-columns: 8.5rem 1fr;
+    align-items: center;
+    gap: 0.9rem;
+    padding: 0.42rem 0;
+  }
+
+  .rail-label {
+    font-family: var(--mono);
+    font-size: 0.8rem;
+    color: var(--ink-soft);
+    text-align: right;
+  }
+
+  .track {
+    position: relative;
+    height: 1.45rem;
+    background: var(--rail);
+    border-radius: 2px;
+  }
+
+  .bar {
+    position: absolute;
+    inset: 0 auto 0 0;
+    width: var(--w);
+    border-radius: 2px;
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    padding-right: 0.5rem;
+    box-sizing: border-box;
+    font-family: var(--mono);
+    font-size: 0.75rem;
+    font-variant-numeric: tabular-nums;
+    color: var(--surface);
+    background: var(--accent);
+  }
+
+  .bar.slow { background: var(--warn); }
+
+  .bar .outside {
+    position: absolute;
+    left: calc(100% + 0.45rem);
+    color: var(--ink-soft);
+  }
+
+  .limit {
+    position: absolute;
+    top: -0.35rem;
+    bottom: -0.35rem;
+    width: 1px;
+    background: var(--ink-soft);
+  }
+
+  .limit::after {
+    content: attr(data-label);
+    position: absolute;
+    top: -1.35rem;
+    left: 0;
+    transform: translateX(-50%);
+    font-family: var(--mono);
+    font-size: 0.68rem;
+    letter-spacing: 0.04em;
+    color: var(--ink-soft);
+    white-space: nowrap;
+  }
+
+  .rail-scale {
+    grid-column: 2;
+    position: relative;
+    height: 1.6rem;
+  }
+
+  /* 표 */
+  .scroller { overflow-x: auto; }
+
+  table {
+    border-collapse: collapse;
+    width: 100%;
+    font-size: 0.9rem;
+    min-width: 30rem;
+  }
+
+  th, td {
+    text-align: left;
+    padding: 0.55rem 0.9rem 0.55rem 0;
+    border-bottom: 1px solid var(--hairline);
+  }
+
+  th {
+    font-size: 0.74rem;
+    letter-spacing: 0.07em;
+    text-transform: uppercase;
+    color: var(--ink-soft);
+    font-weight: 600;
+  }
+
+  td.num, th.num {
+    text-align: right;
+    font-family: var(--mono);
+    font-variant-numeric: tabular-nums;
+    padding-right: 0;
+    white-space: nowrap;
+  }
+
+  td.num strong { color: var(--accent); font-weight: 620; }
+
+  code {
+    font-family: var(--mono);
+    font-size: 0.875em;
+    background: var(--accent-soft);
+    color: var(--ink);
+    padding: 0.08em 0.36em;
+    border-radius: 2px;
+  }
+
+  /* 상태 칩 */
+  .chip {
+    display: inline-block;
+    font-family: var(--mono);
+    font-size: 0.72rem;
+    letter-spacing: 0.04em;
+    padding: 0.1rem 0.45rem;
+    border-radius: 2px;
+    white-space: nowrap;
+  }
+
+  .chip.covered { background: var(--accent-soft); color: var(--accent); }
+  .chip.gap { background: var(--warn-soft); color: var(--warn); }
+
+  .note {
+    background: var(--surface);
+    border: 1px solid var(--hairline);
+    border-left: 2px solid var(--warn);
+    border-radius: 2px;
+    padding: 1.05rem 1.2rem;
+    font-size: 0.94rem;
+  }
+
+  .note p { margin: 0 0 0.7rem; }
+  .note p:last-child { margin-bottom: 0; }
+  .note strong { color: var(--warn); }
+
+  ul { padding-left: 1.15rem; margin: 0; max-width: 42rem; }
+  li { margin-bottom: 0.45rem; }
+  li:last-child { margin-bottom: 0; }
+
+  footer {
+    border-top: 1px solid var(--hairline);
+    padding-top: 1.1rem;
+    font-family: var(--mono);
+    font-size: 0.76rem;
+    color: var(--ink-soft);
+    line-height: 1.8;
+  }
+</style>
+
+<div class="page">
+
+  <header>
+    <p class="eyebrow">APP-367 · heymoa-agent</p>
+    <h1>gpt-5.6-luna 전면 이관과 섹션 예산 12초</h1>
+    <p class="lede">
+      골든셋에서 가장 긴 전사가 계속 실패하고 있었습니다. 원인은 모델 품질이 아니라
+      <strong>예산 대비 속도</strong>였습니다. 한 섹션이 타임아웃 바로 아래에서 돌고 있었고,
+      부분 성공이 없어서 그 하나가 결과 전체를 0으로 만들었습니다.
+    </p>
+  </header>
+
+  <section>
+    <h2>결과</h2>
+    <dl class="headline">
+      <div class="figure">
+        <dt>eval 소요</dt>
+        <dd>113<span style="font-size:1.1rem">초</span></dd>
+        <span class="was">기준선 559.8초 · 4.9배</span>
+      </div>
+      <div class="figure">
+        <dt>eval 실패</dt>
+        <dd>0</dd>
+        <span class="was">기준선 8건 · 110 통과</span>
+      </div>
+      <div class="figure">
+        <dt>분석 한 건</dt>
+        <dd>3.1–9.3<span style="font-size:1.1rem">초</span></dd>
+        <span class="was">목표 10–30초</span>
+      </div>
+      <div class="figure">
+        <dt>채팅 첫 토큰</dt>
+        <dd>0.9–2.4<span style="font-size:1.1rem">초</span></dd>
+        <span class="was">gpt-5에서 1.9–4.8초</span>
+      </div>
+    </dl>
+  </section>
+
+  <section>
+    <h2>무엇이 실패하고 있었나</h2>
+    <p>
+      같은 전사로 섹션마다 한 번씩 불러 벽시계 시간을 쟀습니다. <code>action_items</code>가
+      gpt-5에서 21.2초입니다. 타임아웃 25초 바로 아래라 조금만 흔들리면 넘고, 넘으면
+      재시도로 21초를 또 태우다 죽습니다.
+    </p>
+
+    <div class="rail-set">
+      <div class="rail-row">
+        <span class="rail-label">&nbsp;</span>
+        <div class="rail-scale">
+          <span class="limit" style="left:40%" data-label="예산 12초"></span>
+          <span class="limit" style="left:83.3%" data-label="옛 예산 25초"></span>
+        </div>
+      </div>
+
+      <div class="rail-row">
+        <span class="rail-label">overview</span>
+        <div class="track">
+          <span class="limit" style="left:40%"></span>
+          <span class="limit" style="left:83.3%"></span>
+          <span class="bar" style="--w:7.7%"><span class="outside">2.3초 · luna</span></span>
+        </div>
+      </div>
+      <div class="rail-row">
+        <span class="rail-label">&nbsp;</span>
+        <div class="track">
+          <span class="limit" style="left:40%"></span>
+          <span class="limit" style="left:83.3%"></span>
+          <span class="bar slow" style="--w:32.7%">9.8초 · gpt-5</span>
+        </div>
+      </div>
+
+      <div class="rail-row">
+        <span class="rail-label">action_items</span>
+        <div class="track">
+          <span class="limit" style="left:40%"></span>
+          <span class="limit" style="left:83.3%"></span>
+          <span class="bar" style="--w:17.3%"><span class="outside">5.2초 · luna</span></span>
+        </div>
+      </div>
+      <div class="rail-row">
+        <span class="rail-label">&nbsp;</span>
+        <div class="track">
+          <span class="limit" style="left:40%"></span>
+          <span class="limit" style="left:83.3%"></span>
+          <span class="bar slow" style="--w:70.7%">21.2초 · gpt-5</span>
+        </div>
+      </div>
+
+      <div class="rail-row">
+        <span class="rail-label">insights</span>
+        <div class="track">
+          <span class="limit" style="left:40%"></span>
+          <span class="limit" style="left:83.3%"></span>
+          <span class="bar" style="--w:14.3%"><span class="outside">4.3초 · luna</span></span>
+        </div>
+      </div>
+      <div class="rail-row">
+        <span class="rail-label">&nbsp;</span>
+        <div class="track">
+          <span class="limit" style="left:40%"></span>
+          <span class="limit" style="left:83.3%"></span>
+          <span class="bar slow" style="--w:36.3%">10.9초 · gpt-5</span>
+        </div>
+      </div>
+    </div>
+
+    <p style="margin-top:1.6rem">
+      셋은 같이 돕니다. 그래서 분석 하나의 시간은 합이 아니라 가장 느린 섹션 하나입니다.
+      <code>minimal</code> 강도는 luna가 안 받습니다 — <code>low</code>가 바닥입니다.
+    </p>
+  </section>
+
+  <section>
+    <h2>채팅도 같이 옮겼습니다</h2>
+    <p>
+      오케스트레이터만 바꿔가며 같은 케이스를 돌렸습니다. 첫 토큰과 턴 전체 둘 다 줄었습니다.
+    </p>
+    <div class="scroller">
+      <table>
+        <thead>
+          <tr>
+            <th>케이스</th>
+            <th class="num">gpt-5 첫토큰</th>
+            <th class="num">luna 첫토큰</th>
+            <th class="num">gpt-5 전체</th>
+            <th class="num">luna 전체</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr><td>액션아이템</td><td class="num">4.8</td><td class="num"><strong>1.0</strong></td><td class="num">5.5</td><td class="num"><strong>1.5</strong></td></tr>
+          <tr><td>잡담 무시</td><td class="num">3.6</td><td class="num"><strong>0.9</strong></td><td class="num">6.1</td><td class="num"><strong>1.7</strong></td></tr>
+          <tr><td>멀티턴 대명사 ①</td><td class="num">3.1</td><td class="num"><strong>1.0</strong></td><td class="num">4.7</td><td class="num"><strong>1.4</strong></td></tr>
+          <tr><td>멀티턴 대명사 ②</td><td class="num">2.3</td><td class="num"><strong>0.9</strong></td><td class="num">2.8</td><td class="num"><strong>1.1</strong></td></tr>
+          <tr><td>없는 것 거절</td><td class="num">3.4</td><td class="num"><strong>1.1</strong></td><td class="num">4.0</td><td class="num"><strong>1.2</strong></td></tr>
+          <tr><td>검색 도구 (1회)</td><td class="num">1.9</td><td class="num">2.4</td><td class="num">6.3</td><td class="num"><strong>2.8</strong></td></tr>
+          <tr><td>목록 도구</td><td class="num">2.5</td><td class="num"><strong>1.3</strong></td><td class="num">5.2</td><td class="num"><strong>1.8</strong></td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section>
+    <h2>측정이 닿지 않는 자리</h2>
+    <p>
+      바꾼 자리는 여섯인데 골든셋이 덮는 것은 셋뿐입니다. 나머지는 통과했다는 말을 할 수 없습니다.
+    </p>
+    <div class="scroller">
+      <table>
+        <thead>
+          <tr><th>바꾼 자리</th><th>eval 케이스</th><th>판정</th></tr>
+        </thead>
+        <tbody>
+          <tr><td><code>analysis/overview</code> · <code>action_items</code> · <code>insights</code></td><td class="num">6</td><td><span class="chip covered">덮임</span></td></tr>
+          <tr><td><code>chat/workspace</code></td><td class="num">2</td><td><span class="chip covered">덮임</span></td></tr>
+          <tr><td><code>chat/meeting</code></td><td class="num">0</td><td><span class="chip gap">빈 곳</span></td></tr>
+          <tr><td><code>providers/linear</code> · <code>providers/github</code></td><td class="num">0</td><td><span class="chip gap">빈 곳</span></td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="note" style="margin-top:1.5rem">
+      <p>
+        <strong>가장 느린 경로에 측정이 없습니다.</strong> APP-319가 잰 느린 턴은 전부 도구를
+        2~7회 돌았는데, 골든셋에서 도구를 부르는 케이스는 하나고 그것도 1회입니다.
+        위 채팅 숫자는 도구를 안 도는 짧은 턴의 숫자입니다.
+      </p>
+      <p>
+        <code>chat/meeting</code>은 <code>kind: shared</code>일 때만 잡히는데 평가 harness가
+        <code>chat_kind</code>를 안 넣습니다. 항상 개인 대화라 이 프로필은 한 번도 안 돕니다.
+      </p>
+    </div>
+  </section>
+
+  <section>
+    <h2>곁다리로 잡은 것</h2>
+    <p>
+      luna가 빨라지자 채팅 턴이 연결 오류로 죽기 시작했습니다. 파고드니
+      <code>RuntimeError: Event loop is closed</code>였습니다. OpenAI 클라이언트가 커넥션 풀을
+      프로세스 전역에 하나만 두는데 pytest는 테스트마다 이벤트 루프를 새로 만듭니다.
+      앞 루프의 커넥션이 살아 있는 채로 넘어가면 그걸 닫다가 터집니다. 원래 있던 문제가
+      속도 때문에 드러난 것이고, 운영은 루프가 하나라 해당 없습니다.
+    </p>
+    <p>
+      평가 harness가 실패 원인을 <code>"?"</code>로만 찍고 있던 것도 같이 고쳤습니다.
+      <code>TurnFailed</code>에는 <code>code</code>가 없고 <code>cause</code>가 있는데
+      없는 속성을 읽고 있었습니다.
+    </p>
+  </section>
+
+  <section>
+    <h2>되돌리는 신호</h2>
+    <p>품질이 떨어지면 전부가 아니라 그 자리만 올립니다. 자리마다 주석에 한 줄로 적었습니다.</p>
+    <ul>
+      <li><code>analysis/action_items</code> — eval의 실행 항목 규칙이 깨지면</li>
+      <li><code>chat/meeting</code> — 답이 회의 밖으로 나가기 시작하면</li>
+      <li><code>chat/workspace</code> — 엉뚱한 provider로 넘기기 시작하면</li>
+      <li><code>limits.timeout_seconds</code> — 재시도가 늘면 Langfuse가 섹션별로 알려줍니다</li>
+    </ul>
+  </section>
+
+  <footer>
+    검사 넷 통과 · ruff · mypy strict · import-linter 7 contracts · pytest 1894 passed<br />
+    eval 110 passed / 0 failed / 17 skipped · 113.3초
+  </footer>
+
+</div>
