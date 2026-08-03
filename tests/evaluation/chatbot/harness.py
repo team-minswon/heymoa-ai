@@ -145,9 +145,7 @@ class FakeSearch:
 class EvidenceCallback(BaseCallbackHandler):
     """**모델이 실제로 받은 메시지**를 근거로 기록합니다.
 
-    모델을 감싸지 않고 콜백으로 붙는 이유는, 감싸면 `ChatOpenAI`의 `Runnable` 성질이
-    사라져서 Langfuse 프롬프트 링크 분기(`isinstance(model, Runnable)`)를 건너뛰기
-    때문입니다 (PR #75 리뷰 1회차 P2). 콜백은 모델 객체를 그대로 둡니다.
+    모델을 감싸지 않고 콜백으로 붙습니다. 감싸면 Langfuse 프롬프트 링크가 끊깁니다.
 
     도구 결과든 주입된 컨텍스트든 모델에게 가려면 이 훅을 지나므로, 중간 변환이 몇 개든
     근거가 자동으로 따라갑니다 (APP-179).
@@ -182,7 +180,6 @@ async def run_case(case: ChatCase, settings: Settings) -> list[TurnRun]:
 
     callback_factory = observability.build_callback_factory(settings.observability)
     client = httpx.AsyncClient(transport=context_transport(case), base_url="http://server")
-    # 트레이싱 콜백에 근거 캡처를 얹습니다. 모델은 그대로 둡니다.
     runner = LangGraphAgentRunner(
         load_chat_policy(),
         build_models(settings),
@@ -216,7 +213,7 @@ async def _run_turn(
     tools: list[str] = []
     results: list[tuple[str, str, str]] = []
     tool_args: dict[str, list[dict[str, Any]]] = {}
-    names: dict[str, str] = {}  # toolCallId → 이름. ToolFinished엔 이름이 없다
+    names: dict[str, str] = {}  # 도구 호출 id → 이름. 끝난 이벤트에는 이름이 안 실립니다
     failed: str | None = None
     for event in events:
         if isinstance(event, TextDelta):

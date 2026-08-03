@@ -67,3 +67,16 @@ def test_금지어_규칙이_실제_케이스에_걸린다() -> None:
     filled = [e for e in _expects() if rule_no_banned_in_insights(_fields(), e) is not None]
 
     assert len(filled) >= 2
+
+
+def test_종결형_규칙이_실제_케이스_전부를_판정한다() -> None:
+    """형식 규칙이라 한 건도 해당 없음이 없어야 합니다. 하나라도 비면 그 케이스는 안 재집니다."""
+    expects = _expects()
+    judged = [e for e in expects if rule_insights_are_not_todos(_fields(), e) is not None]
+
+    assert len(judged) == len(expects)
+
+
+def test_실제_케이스가_여섯건이다() -> None:
+    """위 두 검사가 세는 모수입니다. 케이스가 줄면 여기가 먼저 빨개집니다."""
+    assert len(_expects()) == 6

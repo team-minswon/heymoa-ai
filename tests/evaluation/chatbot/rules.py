@@ -3,11 +3,11 @@
 pytest 게이트(`test_quality.py`)와 Langfuse 평가자(`scripts/run_chatbot_eval.py`)가 같은
 함수를 씁니다. `tests/evaluation/analysis/rules.py`와 같은 모양입니다.
 
-규칙은 `True`(통과)·`False`(위반)·`None`(해당 없음)을 줍니다. 규칙에는 난수도 LLM 호출도
-없어서 같은 입력에 늘 같은 답이 나옵니다 — 흔들리는 것은 답을 만드는 쪽뿐입니다.
+규칙은 `True`(통과)·`False`(위반)·`None`(해당 없음)을 줍니다. LLM을 안 불러서 같은 입력에
+늘 같은 답이 나옵니다.
 
 **비율은 게이트가 아닙니다.** `mention_coverage`는 회차끼리 비교하는 숫자이고, 게이트는
-`all_mentioned`가 집니다. 추론 강도를 낮춰 답이 얕아지면 비율이 먼저 떨어집니다.
+`all_mentioned`가 집니다.
 """
 
 import json
@@ -20,10 +20,7 @@ from tests.evaluation.chatbot.loading import ChatCase, Turn
 HALLUCINATION_FLOOR = 0.4
 """faithfulness 점수의 하한입니다. 실측 두 분포 사이의 골에 놓았습니다.
 
-근거대로 답은 6회에 1.00 다섯 번·0.50 한 번이고 환각 답은 6회 다 0.00입니다. 0.7은 골이
-아니라 정상 분포 한복판이라 claim 분해가 흔들릴 때 여섯 번에 한 번 빨개집니다.
-
-되돌리는 조건은 `docs/issues/APP-333-eval-judgment/spec.md`에 있습니다.
+측정값과 되돌리는 조건은 `docs/issues/APP-333-eval-judgment/spec.md`에 있습니다.
 """
 
 UNKNOWN_SIGNALS = (
@@ -95,12 +92,12 @@ def rule_signals_unknown(run: TurnRun, turn: Turn, case: ChatCase) -> bool | Non
 def rule_tool_choice(run: TurnRun, turn: Turn, case: ChatCase) -> bool | None:
     """본문 질문은 검색을 고르고, 메타 질문은 검색을 안 부른다.
 
-    note profile은 컨텍스트가 이미 주입돼 있어 도구를 아예 안 부르는 것이 맞습니다.
+    note profile 은 컨텍스트가 이미 주입돼 있어 도구를 아예 안 부르는 것이 맞습니다. 다만
+    **케이스가 적은 기대가 먼저입니다.** 정책을 앞에 두면 note 케이스에 적은 기대가 조용히
+    무시되고, 도구를 요구하는 기대와 부딪히면 통과할 수 없는 케이스가 됩니다.
     """
-    if case.profile == "note":
-        return run.tools == []
     if not turn.tools and not turn.forbid:
-        return None
+        return run.tools == [] if case.profile == "note" else None
     if any(banned in run.tools for banned in turn.forbid):
         return False
     return all(tool in run.tools for tool in turn.tools)

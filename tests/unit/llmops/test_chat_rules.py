@@ -3,18 +3,27 @@
 여기가 초록이면 규칙 축은 결정적입니다. 흔들리는 것은 답을 만드는 쪽뿐입니다.
 """
 
+import json
+from dataclasses import asdict
+from pathlib import Path
 from typing import Any
 
+import pytest
+
 from tests.evaluation.chatbot.harness import TurnRun
-from tests.evaluation.chatbot.loading import ChatCase, Turn
+from tests.evaluation.chatbot.loading import CASE_DIR, ChatCase, Turn
 from tests.evaluation.chatbot.rules import (
     HALLUCINATION_FLOOR,
     RULES,
     faithful,
     mention_coverage,
     missing_mentions,
+    rule_search_hit,
     rule_tool_args_keywords,
+    rule_tool_choice,
 )
+
+_CASE_PATHS = sorted(CASE_DIR.glob("*.json"))
 
 
 def _turn(**kwargs: Any) -> Turn:
@@ -143,6 +152,58 @@ def test_인자_기대가_없으면_해당없음이다() -> None:
     assert rule_tool_args_keywords(_run(), _turn(), _case()) is None
 
 
+# ── note profile 의 기본값 ───────────────────────────────────────────────
+
+
+def test_note는_아무_기대가_없으면_도구를_안_부르는_것이_맞다() -> None:
+    assert rule_tool_choice(_run("바로 답합니다."), _turn(), _case(profile="note")) is True
+
+
+def test_note_케이스가_적은_금지_기대가_무시되지_않는다() -> None:
+    """정책을 앞에 두면 케이스가 적은 것이 조용히 안 재집니다."""
+    turn = _turn(forbid=["transcripts.search"])
+    run = _run("검색했습니다.", tools=["transcripts.search"])
+
+    assert rule_tool_choice(run, turn, _case(profile="note")) is False
+
+
+def test_note_케이스가_도구를_요구하면_통과할_수_있다() -> None:
+    """정책과 기대가 부딪히면 통과 불가능한 케이스가 됩니다."""
+    turn = _turn(tools=["transcripts.search"])
+    run = _run("검색했습니다.", tools=["transcripts.search"])
+
+    assert rule_tool_choice(run, turn, _case(profile="note")) is True
+
+
+# ── 검색을 안 부른 턴은 누가 잡나 ────────────────────────────────────────
+#
+# `search_hit`은 "검색이 hit를 냈나"만 봅니다. "검색을 불렀어야 하나"는 케이스가 턴마다
+# 적는 기대(`tools`)의 몫이고 `tool_choice`가 집니다. 두 규칙의 책임이 갈리는 자리라
+# 한쪽을 고칠 때 다른 쪽이 비지 않는지 여기서 봅니다.
+
+
+def test_검색을_안_부른_턴은_search_hit이_해당없음이다() -> None:
+    turn = _turn(tools=["transcripts.search"])
+    case = _case(search_returns="트랜잭션 경계")
+
+    assert rule_search_hit(_run("목록입니다."), turn, case) is None
+
+
+def test_검색을_안_부른_것은_도구_선택_규칙이_잡는다() -> None:
+    """`search_hit`이 넘긴 것을 여기가 받습니다. 둘 다 비면 안 부른 것이 통과합니다."""
+    turn = _turn(tools=["transcripts.search"])
+
+    assert rule_tool_choice(_run("목록입니다."), turn, _case()) is False
+
+
+def test_검색이_빈_결과였으면_위반이다() -> None:
+    """주입된 목록 제목만으로 답한 것을 가릅니다."""
+    case = _case(search_returns="트랜잭션 경계")
+    run = _run(tools=["transcripts.search"], results=[("transcripts.search", "success", "0건")])
+
+    assert rule_search_hit(run, _turn(), case) is False
+
+
 # ── 케이스 대표값 (케이스 20) ────────────────────────────────────────────
 
 
@@ -157,6 +218,21 @@ def test_잰_턴이_없으면_남길_스코어가_없다() -> None:
     from scripts.run_chatbot_eval import case_score
 
     assert case_score([]) is None
+
+
+@pytest.mark.parametrize("path", _CASE_PATHS, ids=[p.stem for p in _CASE_PATHS])
+def test_실제_케이스마다_잴_수_있는_스코어가_하나는_있다(path: Path) -> None:
+    """전 규칙이 해당 없음이면 회차에 스코어가 한 줄도 안 남습니다.
+
+    빨간불이 아니라 **무음**이라 Langfuse에서는 회귀가 아니라 데이터 없음으로 보입니다.
+    등록된 아이템의 기대값이 조용히 비면 여기가 먼저 빨개집니다.
+    """
+    from scripts.run_chatbot_eval import _turn_scores
+
+    raw = json.loads(path.read_text(encoding="utf-8"))
+    output = [asdict(_run()) for _ in raw["turns"]]
+
+    assert _turn_scores(output, raw)
 
 
 # ── 결정성 (케이스 18) ───────────────────────────────────────────────────

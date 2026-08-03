@@ -14,24 +14,38 @@
 | 환각 | 전사에 없는 이름이 등장하는가 |
 | 과잉 생성 | 할 일이 없는 회의에서 할 일을 뽑았는가 |
 | 누락 | 본론의 핵심어가 요약에서 사라졌는가 |
-| 주제 오염 | 잡담이 요약에 올라왔는가 |
+| 주제 오염 | 잡담이 요약에 올라왔는가, 인사이트가 할 일 문장으로 새는가 |
+| 도구 선택 | 본문 질문에 검색을 골랐는가, 핵심어를 담아 불렀는가 |
+
+규칙 본체는 두 곳에 있다. 분석은 `tests/evaluation/analysis/rules.py`(11개), 챗봇은
+`tests/evaluation/chatbot/rules.py`(7개)다. 각각 pytest 게이트와 Langfuse 평가자가 같이 쓴다.
 
 **규칙이 못 잡는 것**: "요약이 읽을 만한가", "중요한 순서로 정렬됐는가"는 여전히 규칙 밖이고,
 도입 트리거는 [roadmap](../roadmap.md)에 있다.
 
 ## judge는 규칙이 못 보는 층에만 얹는다
 
-챗봇의 생성 품질에 한해 ragas judge(Faithfulness·AnswerRelevancy)를 들였다.
-substring은 표기가 갈리거나 패러프레이즈된 환각을 놓치는데("결제 모듈을 리팩터링했다"를
-"지불 로직을 손봤다"로 지어내면 어떤 substring도 안 걸린다), 이 층은 semantic 신호가 유일하다.
+챗봇의 생성 품질에 한해 ragas judge(Faithfulness)를 들였다. substring은 표기가 갈리거나
+패러프레이즈된 환각을 놓치는데("결제 모듈을 리팩터링했다"를 "지불 로직을 손봤다"로 지어내면
+어떤 substring도 안 걸린다), 이 층은 semantic 신호가 유일하다.
 `chatbot/test_generation_quality.py`가 `pytest -m eval`에서만 돌고 `LLM_API_KEY`가 없으면 skip한다.
 
 - **기존 substring 검사는 하나도 안 지웠다.** faithfulness는 기존 규칙을 대체하는 게 아니라
   아무 규칙도 안 보던 차원(grounded 턴의 패러프레이즈 환각)을 새로 본다.
 - **거절 턴은 채점에서 뺀다.** faithfulness는 올바른 거절("기록되어 있지 않습니다")을 근거에
   없는 문장이라 낮게 매기므로, `signals_unknown` 턴과 근거 없는 메타 턴은 게이트로 거른다.
+- **문턱은 `chatbot/rules.py`의 `HALLUCINATION_FLOOR`(0.4) 하나다.** 실측 두 분포 사이의
+  골에 놓았다. 근거와 되돌리는 조건은
+  [`APP-333 spec`](../issues/APP-333-eval-judgment/spec.md).
+- **AnswerRelevancy는 게이트가 아니다.** 한국어에서 온전한 답과 동문서답을 못 갈라서 내렸고,
+  그 사실을 증명하던 스모크도 결론이 나서 skip으로 내렸다. 되살리는 조건은
+  `test_generation_quality.py`의 `RELEVANCY_SEPARATION`에 있다.
 
-근거·임계값·되돌리는 조건은 [`docs/issues/APP-150-ragas-generation-quality-eval/spec.md`](../issues/APP-150-ragas-generation-quality-eval/spec.md).
+**게이트와 숫자를 갈라 놓는다.** 통과·실패는 규칙이 지고, 절대 점수(faithfulness ·
+`mention_coverage`)는 회차끼리 비교하는 숫자로만 남긴다. 비율을 게이트로 쓰면 상쇄되고,
+절대 점수를 게이트로 쓰면 판정자가 흔들릴 때마다 빨개진다.
+
+APP-150 시점의 근거는 [`spec`](../issues/APP-150-ragas-generation-quality-eval/spec.md).
 
 ## 검색 품질은 대역으로 못 잰다
 
@@ -82,15 +96,26 @@ substring은 표기가 갈리거나 패러프레이즈된 환각을 놓치는데
 전사 하나당 LLM 호출 3회, 케이스 6개 = 18회. `analyze` fixture가 전사 단위로 캐시해서
 검사가 늘어도 호출은 안 늘어난다.
 
+챗봇 판정자는 채점 대상 턴마다 한 번씩 부른다. relevancy 스모크를 skip으로 내리면서
+회차당 30회에서 24회로 줄었다.
+
 ## 데이터셋 실행으로 델타를 본다
 
 규칙 pytest는 pass/fail만 준다. "프롬프트를 고쳤더니 어느 규칙이 얼마나 달라졌나"는
-Langfuse 데이터셋 실행으로 본다. `scripts/register_datasets.py`가 골든셋 6건을 데이터셋으로
-올리고, `scripts/run_analysis_eval.py`가 `dataset.run_experiment`로 돌려 규칙을 0/1 스코어로
-남긴다. run 이름에 세 섹션 프롬프트의 production 버전이 들어가서, 버전을 바꿔 두 번 돌리면
-UI에서 규칙별 델타가 나란히 비교된다. 규칙 본체는 `tests/evaluation/analysis/rules.py` 한 곳에
-있고 pytest 게이트와 평가자가 함께 쓴다. 키가 없으면 두 스크립트는 아무것도 안 한다.
-챗봇 eval도 나중에 같은 패턴으로 옮긴다.
+Langfuse 데이터셋 실행으로 본다. `scripts/register_datasets.py`가 두 골든셋
+(`analysis-golden` · `chatbot-golden`)을 올리고, 실행 스크립트가 `dataset.run_experiment`로
+돌려 규칙을 0/1 스코어로 남긴다.
+
+| 데이터셋 | 실행 | 남기는 스코어 |
+|---|---|---|
+| `analysis-golden` | `scripts/run_analysis_eval.py` | 규칙 11개 |
+| `chatbot-golden` | `scripts/run_chatbot_eval.py` | 규칙 7개 + `mention_coverage` |
+
+분석 run 이름에는 세 섹션 프롬프트의 production 버전이 들어가서, 버전을 바꿔 두 번 돌리면
+UI에서 규칙별 델타가 나란히 비교된다. 챗봇은 아이템 하나가 케이스 하나이고 턴이 여럿이라,
+케이스 대표값으로 **턴 최솟값**을 쓴다. 평균을 쓰면 한 턴의 0.0이 가려진다.
+답을 만드는 하네스(`tests/evaluation/chatbot/harness.py`)도 pytest와 같은 것을 쓴다.
+키가 없으면 스크립트는 아무것도 안 한다.
 
 ## 첫 실행에서 걸린 것
 

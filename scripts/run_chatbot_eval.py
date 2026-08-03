@@ -29,14 +29,20 @@ def case_score(values: list[float]) -> float | None:
 
 
 def _turn_scores(output: list[dict[str, Any]], raw: dict[str, Any]) -> dict[str, list[float]]:
-    """턴마다 규칙을 돌려 스코어 이름별 값 목록을 냅니다. 0/1 규칙도 float로 통일합니다."""
+    """턴마다 규칙을 돌려 스코어 이름별 값 목록을 냅니다. 0/1 규칙도 float로 통일합니다.
+
+    **턴 수가 케이스와 다르면 아무것도 안 남깁니다.** 덜 채점하면 대표값이 최솟값이라
+    어긴 턴이 빠진 채 만점으로 보고됩니다. 실패가 성공으로 보이는 쪽이라 침묵을 고릅니다.
+    """
     from tests.evaluation.chatbot.harness import TurnRun
     from tests.evaluation.chatbot.loading import build_case
     from tests.evaluation.chatbot.rules import RULES, mention_coverage
 
     case = build_case(raw)
+    if len(output) != len(case.turns):
+        return {}
     scores: dict[str, list[float]] = {}
-    for turn, payload in zip(case.turns, output, strict=False):
+    for turn, payload in zip(case.turns, output, strict=True):
         run = TurnRun(**payload)
         coverage = mention_coverage(run, turn)
         if coverage is not None:
