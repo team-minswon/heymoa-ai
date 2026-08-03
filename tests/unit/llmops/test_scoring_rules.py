@@ -1,6 +1,14 @@
 """규칙은 LLM 없이 합성 필드로 검증된다."""
 
-from tests.evaluation.analysis.rules import RULES, rule_no_invented_actions
+import json
+
+from tests.evaluation.analysis.loading import CASE_DIR
+from tests.evaluation.analysis.rules import (
+    RULES,
+    rule_insights_are_not_todos,
+    rule_no_banned_in_insights,
+    rule_no_invented_actions,
+)
 
 _RULE_NAMES = {name for name, _ in RULES}
 
@@ -11,8 +19,15 @@ def _fields(
     return {"overview": overview, "action_items": action_items, "insights": insights}
 
 
-def test_규칙이_아홉개다() -> None:
-    assert len(RULES) == 9
+def _expects() -> list[dict[str, object]]:
+    return [
+        json.loads(path.read_text(encoding="utf-8"))["expect"]
+        for path in sorted(CASE_DIR.glob("*.json"))
+    ]
+
+
+def test_규칙이_열한개다() -> None:
+    assert len(RULES) == 11
 
 
 def test_할_일이_없어야_하는데_있으면_위반() -> None:
@@ -23,3 +38,32 @@ def test_할_일이_없어야_하는데_있으면_위반() -> None:
 def test_할_일이_있어야_하면_해당없음() -> None:
     expect = {"action_items": "present"}
     assert rule_no_invented_actions(_fields(), expect) is None
+
+
+def test_인사이트에_할_일_종결형이_있으면_위반() -> None:
+    fields = _fields(insights="- 민수: 배포 스크립트를 수정해야 한다")
+
+    assert rule_insights_are_not_todos(fields, {}) is False
+
+
+def test_종결형_규칙은_케이스_데이터가_없어도_판정한다() -> None:
+    """형식 규칙이라 해당 없음을 안 냅니다. 케이스가 안 적어도 늘 걸립니다."""
+    assert rule_insights_are_not_todos(_fields(), {}) is True
+
+
+def test_인사이트에_금지어가_있으면_위반() -> None:
+    expect = {"insights_must_not_mention": ["연간 전용으로 결정"]}
+    fields = _fields(insights="- 연간 전용으로 결정했다")
+
+    assert rule_no_banned_in_insights(fields, expect) is False
+
+
+def test_금지어를_안_적은_케이스는_해당없음() -> None:
+    assert rule_no_banned_in_insights(_fields(), {}) is None
+
+
+def test_금지어_규칙이_실제_케이스에_걸린다() -> None:
+    """케이스에 안 채우면 전 케이스가 해당 없음이라 재는 것이 안 늡니다."""
+    filled = [e for e in _expects() if rule_no_banned_in_insights(_fields(), e) is not None]
+
+    assert len(filled) >= 2
