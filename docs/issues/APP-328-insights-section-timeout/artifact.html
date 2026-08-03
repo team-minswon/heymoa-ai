@@ -1,0 +1,361 @@
+<title>APP-328 · insights 섹션 예산 60초</title>
+
+<style>
+  :root {
+    --ink:      #131c1f;
+    --ink-soft: #46585b;
+    --paper:    #e9eceb;
+    --card:     #f4f6f5;
+    --rule:     #ccd5d3;
+    --cut:      #93303b;
+    --ok:       #2d6a5c;
+    --mark:     #8a6d2f;
+    --grid:     #d8dfdd;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --ink:      #e4eae9;
+      --ink-soft: #94a6a5;
+      --paper:    #101718;
+      --card:     #182123;
+      --rule:     #2b393b;
+      --cut:      #c9636d;
+      --ok:       #63ab9a;
+      --mark:     #c19c4f;
+      --grid:     #24312f;
+    }
+  }
+  :root[data-theme="dark"] {
+    --ink:      #e4eae9;
+    --ink-soft: #94a6a5;
+    --paper:    #101718;
+    --card:     #182123;
+    --rule:     #2b393b;
+    --cut:      #c9636d;
+    --ok:       #63ab9a;
+    --mark:     #c19c4f;
+    --grid:     #24312f;
+  }
+  :root[data-theme="light"] {
+    --ink:      #131c1f;
+    --ink-soft: #46585b;
+    --paper:    #e9eceb;
+    --card:     #f4f6f5;
+    --rule:     #ccd5d3;
+    --cut:      #93303b;
+    --ok:       #2d6a5c;
+    --mark:     #8a6d2f;
+    --grid:     #d8dfdd;
+  }
+
+  body {
+    margin: 0;
+    background: var(--paper);
+    color: var(--ink);
+    font-family: "Apple SD Gothic Neo", "Pretendard", "Noto Sans KR", system-ui, sans-serif;
+    line-height: 1.68;
+    font-size: 16px;
+    -webkit-font-smoothing: antialiased;
+  }
+  .wrap {
+    max-width: 46rem;
+    margin: 0 auto;
+    padding: 4rem 1.5rem 6rem;
+    display: flex;
+    flex-direction: column;
+    gap: 3.25rem;
+  }
+  .eyebrow {
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 0.78rem;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--ink-soft);
+  }
+  h1 {
+    margin: 0.5rem 0 0;
+    font-size: clamp(1.75rem, 4.5vw, 2.4rem);
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    line-height: 1.24;
+    text-wrap: balance;
+  }
+  h2 {
+    margin: 0 0 0.9rem;
+    font-size: 1.06rem;
+    font-weight: 700;
+    letter-spacing: -0.01em;
+  }
+  p { margin: 0 0 0.9rem; max-width: 62ch; }
+  p:last-child { margin-bottom: 0; }
+  section { border-top: 1px solid var(--rule); padding-top: 1.6rem; }
+  code {
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 0.88em;
+    background: var(--card);
+    padding: 0.08em 0.34em;
+    border-radius: 3px;
+  }
+  strong { font-weight: 700; }
+
+  /* 시간 축 위의 예산 막대 — 0에서 130초까지 실제 비율로 */
+  .chart { display: flex; flex-direction: column; gap: 1.45rem; }
+  .band { display: flex; flex-direction: column; gap: 0.4rem; }
+  .band-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 1rem;
+    font-size: 0.85rem;
+  }
+  .band-name { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+  .band-note { color: var(--ink-soft); font-size: 0.8rem; }
+  .track {
+    position: relative;
+    height: 1.65rem;
+    background: linear-gradient(to right, var(--grid) 1px, transparent 1px) repeat-x;
+    background-size: 7.69% 100%;
+    border-bottom: 1px solid var(--rule);
+  }
+  .bar {
+    position: absolute;
+    inset-block: 0.28rem;
+    left: 0;
+    border-radius: 2px;
+    display: flex;
+    align-items: center;
+    padding-inline: 0.5rem;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 0.76rem;
+    font-variant-numeric: tabular-nums;
+    color: var(--paper);
+    white-space: nowrap;
+  }
+  .bar.ok  { background: var(--ok); }
+  .bar.cut { background: var(--cut); }
+  .bar.ghost {
+    background: repeating-linear-gradient(
+      135deg, var(--rule) 0 5px, transparent 5px 10px);
+    color: var(--ink-soft);
+    border: 1px dashed var(--rule);
+  }
+  .axis {
+    display: flex;
+    justify-content: space-between;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 0.72rem;
+    font-variant-numeric: tabular-nums;
+    color: var(--ink-soft);
+    padding-top: 0.35rem;
+  }
+
+  .scroller { overflow-x: auto; }
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.9rem;
+    min-width: 30rem;
+  }
+  th, td {
+    text-align: left;
+    padding: 0.6rem 0.8rem 0.6rem 0;
+    border-bottom: 1px solid var(--rule);
+    vertical-align: top;
+  }
+  th {
+    font-size: 0.76rem;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--ink-soft);
+    font-weight: 600;
+  }
+  td.n { font-variant-numeric: tabular-nums; white-space: nowrap; }
+
+  ul { margin: 0; padding-left: 1.1rem; }
+  li { margin-bottom: 0.4rem; }
+  li::marker { color: var(--ink-soft); }
+
+  .callout {
+    background: var(--card);
+    border-left: 3px solid var(--mark);
+    padding: 1rem 1.2rem;
+    font-size: 0.94rem;
+  }
+  .foot {
+    border-top: 1px solid var(--rule);
+    padding-top: 1.4rem;
+    font-size: 0.84rem;
+    color: var(--ink-soft);
+  }
+</style>
+
+<div class="wrap">
+
+  <header>
+    <div class="eyebrow">APP-328 · heymoa-ai</div>
+    <h1>insights 섹션 예산 60초</h1>
+    <p style="margin-top:0.9rem; font-size:1.05rem; color:var(--ink-soft);">
+      세 섹션이 25초를 공유하던 예산에서 insights 하나만 떼어냈습니다.
+      프로덕션 분석이 전량 실패하던 원인입니다.
+    </p>
+  </header>
+
+  <section>
+    <h2>무엇이 났나</h2>
+    <p>
+      분석은 세 섹션을 병렬로 돌리고 <strong>셋이 다 차야</strong> 성공 callback을 보냅니다.
+      셋의 예산이 <code>limits.timeout_seconds: 25</code> 하나로 묶여 있었는데,
+      insights만 그 안에 못 들어왔습니다. 한 섹션이 잘리면 분석 전체가 실패로 떨어집니다.
+      사용자는 나머지 두 섹션도 못 받습니다.
+    </p>
+
+    <div class="chart">
+      <div class="band">
+        <div class="band-head">
+          <span class="band-name">generate-overview</span>
+          <span class="band-note">예산 안에서 끝납니다</span>
+        </div>
+        <div class="track"><div class="bar ok" style="width:19.2%">25s</div></div>
+      </div>
+
+      <div class="band">
+        <div class="band-head">
+          <span class="band-name">generate-action-items</span>
+          <span class="band-note">같은 전사로 8초</span>
+        </div>
+        <div class="track"><div class="bar ok" style="width:19.2%">25s</div></div>
+      </div>
+
+      <div class="band">
+        <div class="band-head">
+          <span class="band-name">generate-insights</span>
+          <span class="band-note">25초에서 잘립니다 — 참 지연은 관측된 적이 없습니다</span>
+        </div>
+        <div class="track">
+          <div class="bar cut" style="width:19.2%">25s</div>
+          <div class="bar ghost" style="left:19.2%; width:26%">?</div>
+        </div>
+      </div>
+
+      <div class="axis">
+        <span>0s</span><span>30</span><span>60</span><span>90</span><span>130s</span>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <h2>무엇을 고쳤나</h2>
+    <p>
+      <code>sections.yml</code>의 <code>insights</code> 블록에 한 줄입니다.
+      섹션별 예산을 노드까지 나르는 배선은 <code>SectionPolicy.timeout_seconds</code>와
+      <code>AnalysisPolicy.limits_for</code>에 이미 있었습니다. 쓰이지 않고 있었을 뿐입니다.
+    </p>
+
+    <div class="chart" style="margin-top:1.4rem;">
+      <div class="band">
+        <div class="band-head">
+          <span class="band-name">generate-insights</span>
+          <span class="band-note">자기 예산 60초</span>
+        </div>
+        <div class="track"><div class="bar ok" style="width:46.2%">60s</div></div>
+      </div>
+      <div class="band">
+        <div class="band-head">
+          <span class="band-name">최악의 실행</span>
+          <span class="band-note">타임아웃 뒤 재시도 1회 — 실패하는 실행만 길어집니다</span>
+        </div>
+        <div class="track"><div class="bar cut" style="width:93%">121s</div></div>
+      </div>
+      <div class="axis">
+        <span>0s</span><span>30</span><span>60</span><span>90</span><span>130s</span>
+      </div>
+    </div>
+
+    <div class="scroller" style="margin-top:1.6rem;">
+      <table>
+        <thead>
+          <tr><th>파일</th><th>무엇</th></tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><code>infrastructure/config/sections.yml</code></td>
+            <td>insights에 <code>timeout_seconds: 60</code>. 머리 주석의 낡은 예산 전제 정정</td>
+          </tr>
+          <tr>
+            <td><code>agent/analysis/analyzer.py</code></td>
+            <td>사유 없는 예외에 타입 이름을 채웁니다. <code>asyncio.timeout</code>이 그렇고, 그대로 두면 server에 빈 실패 사유가 갑니다</td>
+          </tr>
+          <tr>
+            <td><code>tests/…/test_policies.py</code></td>
+            <td>배포되는 yml의 실효 예산을 단언합니다. 25로 되돌리면 빨개집니다</td>
+          </tr>
+          <tr>
+            <td><code>tests/…/test_sections.py</code></td>
+            <td>한 섹션에만 0.05초를 주고 <strong>그 섹션만</strong> 잘리는 것을 봅니다. 60초를 기다리지 않습니다</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section>
+    <h2>이 변경은 관측 도구이기도 합니다</h2>
+    <div class="callout">
+      25초 절단이 관측치를 자르고 있어서 <strong>insights의 참 지연 분포를 잰 적이 없습니다.</strong>
+      60을 고른 근거도 그래서 실측이 아닙니다. 절단이 걷히면 Langfuse에 지연이 처음으로 남고,
+      그 분포가 나온 뒤에 60을 다시 정하거나 원인을 프롬프트로 좁힙니다.
+    </div>
+  </section>
+
+  <section>
+    <h2>일부러 안 한 것</h2>
+    <ul>
+      <li><strong>재시도를 끄지 않았습니다.</strong> 섹션 재시도가 provider 429·5xx를 먹는 유일한 장치이고,
+        <em>분석 동시 실행 상한 없음</em> ADR이 상한을 안 두는 근거로 이것을 듭니다.
+        타임아웃 재시도의 성공률을 모르는 채 없애면 그 전제를 조용히 깹니다</li>
+      <li><strong>부분 성공 callback을 안 만들었습니다.</strong> 사용자가 두 섹션이라도 받게 하는 것이
+        근본이지만, 계약에 부분 상태가 없습니다. 콜백 스키마 변경은 이 이슈보다 큽니다</li>
+      <li><strong>전사 분할 요약을 안 했습니다.</strong> 원인이 전사 길이인지 프롬프트인지 아직 못 갈랐습니다.
+        action_items가 같은 전사로 8초입니다</li>
+      <li><strong>분석 전체 예산을 다시 세우지 않았습니다.</strong> 실측이 붙은 뒤에 합니다</li>
+    </ul>
+  </section>
+
+  <section>
+    <h2>되돌리는 조건</h2>
+    <div class="scroller">
+      <table>
+        <thead>
+          <tr><th>신호</th><th>어디로</th></tr>
+        </thead>
+        <tbody>
+          <tr><td class="n">insights 실패율 &gt; 10%</td><td>60으로 안 됩니다. 전사 분할 또는 프롬프트 교체로</td></tr>
+          <tr><td class="n">insights p95 &lt; 20초</td><td>예외를 걷고 셋을 다시 한 예산으로</td></tr>
+          <tr><td>타임아웃 재시도가 한 번도 성공한 적 없음</td><td><code>retry: 0</code>. 최악이 121초에서 60초로</td></tr>
+          <tr><td>워치독 재요청이 lock에 막히는 것이 관측됨</td><td>예산을 낮추고 부분 성공 계약을 먼저</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section>
+    <h2>무엇으로 됐다고 하나</h2>
+    <ul>
+      <li>배포되는 yml에서 insights만 60이고 나머지 둘은 25 — 단위 테스트 8건</li>
+      <li>섹션별 예산이 노드의 <code>asyncio.timeout</code>까지 닿음 — 단위 테스트 17건</li>
+      <li>예산을 넘긴 실행이 <code>TIMEOUT</code>으로 올라오고 부분 결과가 안 나감 — 통합 테스트 11건</li>
+      <li>ruff · mypy · import-linter 7계약 통과, codex 리뷰 2회차 P1·P2 0건</li>
+    </ul>
+    <p style="margin-top:1rem;">
+      <strong>명령으로 못 가리는 것이 하나 남습니다.</strong> 실제 회의 전사로 분석이 끝까지 도는지는
+      배포 뒤 Langfuse에서 <code>section:insights</code>의 성공률과 지연 p95를 3일 봐야 압니다.
+      우리 개발 전사는 중앙값 9.5초라 재현되지 않습니다.
+    </p>
+  </section>
+
+  <div class="foot">
+    설계 · <code>docs/issues/APP-328-insights-section-timeout/spec.md</code><br>
+    리뷰 회차 · <code>…/review.md</code>
+  </div>
+
+</div>
