@@ -165,14 +165,15 @@ sec_links() {
 # 아직 안 끝난 도구 호출. 로그는 시작만 찍으므로 이것이 없으면
 # 오래 걸리는 호출과 죽은 호출이 화면에서 똑같이 멈춰 보인다.
 sec_live() {
-  local f=$1 out="" kind id who what t0 now
-  [ -f "$f" ] || return 0
+  local dir=$1 out="" f who what t0 now
+  [ -d "$dir" ] || return 0
   now=$(date +%s)
-  while IFS=$'\t' read -r kind id who what t0; do
-    [ "$kind" = "tool" ] || continue
+  for f in "$dir"/*; do
+    [ -f "$f" ] || continue
+    IFS=$'\t' read -r who what t0 <"$f" || continue
     out+="  ${LAV}⠙${N} ${STEEL}${who}${N} ${SILV}${what}${N}"
     out+=" ${DIM}$(secs_fmt $((now - ${t0:-now})))${N}${EL}"$'\n'
-  done <"$f"
+  done
   printf '%s' "$out"
 }
 
@@ -181,7 +182,7 @@ sec_log() {
   local run=$1 out="" body="" n=0 ts stage msg mark
   local file="$WF_DIR/$run.log"
   local live room
-  live=$(sec_live "$WF_DIR/$run.state")
+  live=$(sec_live "$WF_DIR/tools")
   room=$((ROWS - 4 - $(printf '%s' "$live" | grep -c .)))
   ((room < 3)) && room=3
 

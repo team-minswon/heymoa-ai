@@ -4,11 +4,13 @@
 #   $WF_DIR/$WF_RUN.state   지금 어떤가 (덮어쓴다)
 #   $WF_DIR/$WF_RUN.log     무슨 일이 있었나 (쌓는다)
 #
-# 상태 줄은 `종류 \t 키 \t 값…` 세 칸 이상입니다. 종류는 여덟입니다.
+# 상태 줄은 `종류 \t 키 \t 값…` 세 칸 이상입니다. 종류는 일곱입니다.
 #   meta   실행 자체의 것        stage  단계 하나
 #   actor  지금 붙어 있는 것     note   단계에 붙는 짧은 메모
 #   gate   사람을 기다리는 물음  link   사람이 열어볼 주소
-#   card   워크플로가 띄우는 것  tool   지금 도는 도구 호출
+#   card   워크플로가 띄우는 것
+#
+# 도는 도구 호출은 여기 안 넣습니다. `$WF_DIR/tools/<id>` 파일 하나가 호출 하나입니다.
 #
 # 의존성은 셸 내장뿐입니다. jq 를 쓰지 않습니다.
 
@@ -51,13 +53,12 @@ _wf_put() {
   _wf_tick
 }
 
-_wf_drop() { # _wf_drop <종류> [키] — 키를 생략하면 그 종류를 전부 지웁니다
-  local f tmp pat
+_wf_drop() { # _wf_drop <종류> <키>
+  local f tmp
   f=$(_wf_file)
   [ -f "$f" ] || return 0
   tmp="${f}.$$"
-  if [ -n "${2:-}" ]; then pat="^$1	$2	"; else pat="^$1	"; fi
-  grep -v "$pat" "$f" >"$tmp" 2>/dev/null
+  grep -v "^$1	$2	" "$f" >"$tmp" 2>/dev/null
   mv -f "$tmp" "$f" 2>/dev/null || rm -f "$tmp" 2>/dev/null
   _wf_tick
 }
@@ -152,10 +153,17 @@ wf_card_clear() { _wf_drop card "$1"; }
 
 # wf_tool <id> <누가> <무엇>  — 지금 도는 도구 호출.
 # 로그는 시작만 남기므로, 이게 없으면 오래 걸리는 호출과 죽은 호출이 화면에서 같습니다.
-wf_tool() { _wf_put tool "$1" "$2" "$3" "$(_wf_now)"; }
-wf_tool_clear() { _wf_drop tool "$1"; }
-# 턴이 끝나면 도는 것이 없습니다. 거부된 호출은 끝 이벤트가 안 와서 줄이 남습니다
-wf_tool_reset() { _wf_drop tool; }
+#
+# 상태 파일이 아니라 호출 하나가 파일 하나입니다. hook 은 병렬로 돌고
+# `_wf_put` 은 통째로 읽어 통째로 쓰므로, 여기 섞으면 늦게 쓴 쪽이 앞의 갱신을 지웁니다.
+_wf_tools() { printf '%s/tools' "$WF_DIR"; }
+wf_tool() {
+  mkdir -p "$(_wf_tools)" 2>/dev/null || return 0
+  printf '%s\t%s\t%s\n' "$2" "$3" "$(_wf_now)" >"$(_wf_tools)/$1" 2>/dev/null || true
+}
+wf_tool_clear() { rm -f "$(_wf_tools)/$1" 2>/dev/null; }
+# 턴이 끝나면 도는 것이 없습니다. 거부된 호출은 끝 이벤트가 안 와서 파일이 남습니다
+wf_tool_reset() { rm -rf "$(_wf_tools)" 2>/dev/null; }
 
 # wf_link <라벨> <url>
 wf_link() { _wf_put link "$1" "$2"; }
