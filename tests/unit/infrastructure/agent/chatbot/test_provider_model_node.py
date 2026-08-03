@@ -1,0 +1,106 @@
+"""provider의 모델 노드가 응답을 어떻게 받나.
+
+Responses API로 옮기면서 응답 content가 문자열에서 블록 목록이 될 수 있습니다.
+**이 노드가 깨지는 방식은 전부 조용합니다** — 흘릴 텍스트가 빈 문자열이 되거나
+사용자에게 추론이 새거나입니다. 그래서 대본 응답으로 두 갈래를 짚습니다.
+"""
+
+from typing import Any
+
+import pytest
+from langchain_core.messages import AIMessage, HumanMessage
+from langgraph.runtime import Runtime
+
+from heymoa.application.dto.credentials import ToolCredentials
+from heymoa.application.policies.chat import IntentSpec, ProviderSpec
+from heymoa.application.policies.nodes import Effort
+from heymoa.domain.entities.chat import ChatKind, ChatScope, ChatTurn
+from heymoa.infrastructure.agent.providers.nodes.model import build_model_node
+from heymoa.infrastructure.agent.state import HANDOFF, PROVIDER_MESSAGES, TURN_CONTENT
+from heymoa.infrastructure.llm.prompts import StaticPrompts
+from heymoa.infrastructure.observability import CHAT, TurnMetrics
+from heymoa.infrastructure.runtime import AgentContext
+from heymoa.infrastructure.tools.catalog import ToolCatalog, ToolDeps
+
+SPEC = ProviderSpec(
+    model="gpt-5",
+    effort=Effort.MEDIUM,
+    prompt="providers/linear",
+    intents={"create_issue": IntentSpec(tools=("linear",))},
+    max_steps=6,
+)
+
+REASONING = {"type": "reasoning", "summary": [], "id": "rs_1"}
+"""Responses 응답에 섞여 오는 블록입니다. 사용자에게 나가면 안 됩니다."""
+
+
+class _Model:
+    """대본 하나를 돌려줍니다. `bind_tools`는 자기 자신을 돌려줍니다."""
+
+    def __init__(self, response: Any) -> None:
+        self._response = response
+
+    def bind_tools(self, tools: Any, **kwargs: Any) -> "_Model":
+        return self
+
+    async def ainvoke(self, messages: Any, config: Any = None) -> Any:
+        return self._response
+
+
+def _runtime() -> Runtime[AgentContext]:
+    turn = ChatTurn(
+        chat_id="c1",
+        message="이슈 만들어 주세요",
+        scope=ChatScope.WORKSPACE,
+        workspace_id="w1",
+        chat_kind=ChatKind.PERSONAL,
+        note_id="n1",
+    )
+    context = AgentContext(
+        turn=turn,
+        credentials=ToolCredentials(values={"linear": "token"}),
+        sources=None,  # type: ignore[arg-type] — 이 노드는 조회 창구를 안 씁니다
+        metrics=TurnMetrics(feature=CHAT, run_key="chat-1"),
+    )
+    return Runtime(context=context)
+
+
+async def _call(response: Any) -> dict[str, Any]:
+    node = build_model_node(
+        SPEC,
+        _Model(response),  # type: ignore[arg-type] — 대본 모델입니다
+        StaticPrompts({"providers/linear": "지시"}),
+        ToolCatalog([]),
+        ToolDeps(search=None),  # type: ignore[arg-type] — 도구를 안 폅니다
+    )
+    state = {
+        HANDOFF: {"provider": "linear", "intent": "create_issue", "task": "이슈 생성"},
+        PROVIDER_MESSAGES: [HumanMessage("이슈 생성")],
+    }
+    return await node(state, _runtime())
+
+
+@pytest.mark.asyncio
+async def test_AIMessage가_아니면_턴을_끊는다() -> None:
+    """빈 답으로 넘어가면 사용자는 아무 말도 없이 끝난 턴을 봅니다."""
+    with pytest.raises(TypeError):
+        await _call("문자열 응답")
+
+
+@pytest.mark.asyncio
+async def test_블록_목록에서도_계획_문장을_흘린다() -> None:
+    """`text` 블록만 이어 붙입니다. 통째로 버리면 핸드오프 중에 화면이 빕니다."""
+    response = AIMessage(
+        content=[REASONING, {"type": "text", "text": "이슈를 만들겠습니다"}],
+        tool_calls=[{"name": "linear_create_issue", "args": {}, "id": "t1"}],
+    )
+    assert (await _call(response))[TURN_CONTENT] == "이슈를 만들겠습니다"
+
+
+@pytest.mark.asyncio
+async def test_추론_블록은_사용자에게_안_샌다() -> None:
+    response = AIMessage(
+        content=[REASONING],
+        tool_calls=[{"name": "linear_create_issue", "args": {}, "id": "t1"}],
+    )
+    assert (await _call(response))[TURN_CONTENT] == ""
