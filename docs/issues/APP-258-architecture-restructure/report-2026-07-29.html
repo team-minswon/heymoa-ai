@@ -1,0 +1,132 @@
+<title>heymoa-ai 리팩터링 — 아침 리포트 (2026-07-29)</title>
+<style>
+  :root { --bg:#fff; --fg:#1a1a1a; --dim:#666; --line:#e3e3e3; --accent:#0f766e; --ok:#15803d; --warn:#b45309; --bad:#b91c1c; --card:#fafafa; }
+  @media (prefers-color-scheme: dark) { :root { --bg:#16181d; --fg:#e8e8ea; --dim:#9a9aa2; --line:#2e323a; --accent:#5eead4; --ok:#4ade80; --warn:#f0b429; --bad:#f87171; --card:#1e2127; } }
+  :root[data-theme="dark"] { --bg:#16181d; --fg:#e8e8ea; --dim:#9a9aa2; --line:#2e323a; --accent:#5eead4; --ok:#4ade80; --warn:#f0b429; --bad:#f87171; --card:#1e2127; }
+  :root[data-theme="light"] { --bg:#fff; --fg:#1a1a1a; --dim:#666; --line:#e3e3e3; --accent:#0f766e; --ok:#15803d; --warn:#b45309; --bad:#b91c1c; --card:#fafafa; }
+  body { background:var(--bg); color:var(--fg); font:16px/1.75 -apple-system,"Pretendard","Noto Sans KR",sans-serif; margin:0; padding:3rem 1.25rem 5rem; }
+  main { max-width:52rem; margin:0 auto; }
+  h1 { font-size:1.7rem; line-height:1.35; margin:0 0 .25rem; letter-spacing:-.02em; }
+  .sub { color:var(--dim); margin:0 0 2rem; font-size:.95rem; }
+  h2 { font-size:1.15rem; margin:3rem 0 .75rem; letter-spacing:-.01em; }
+  h3 { font-size:1rem; margin:1.75rem 0 .5rem; color:var(--dim); }
+  code { background:var(--card); border:1px solid var(--line); border-radius:4px; padding:.1em .35em; font-size:.87em; }
+  pre { background:var(--card); border:1px solid var(--line); border-radius:8px; padding:1rem; overflow-x:auto; font-size:.85rem; line-height:1.6; }
+  pre code { background:none; border:none; padding:0; }
+  .scroll { overflow-x:auto; }
+  table { border-collapse:collapse; width:100%; font-size:.9rem; }
+  th,td { border-bottom:1px solid var(--line); padding:.55rem .7rem; text-align:left; vertical-align:top; }
+  th { color:var(--dim); font-weight:600; font-size:.82rem; }
+  .ok { color:var(--ok); font-weight:600; } .bad { color:var(--bad); font-weight:600; } .warn { color:var(--warn); font-weight:600; }
+  .cards { display:grid; grid-template-columns:repeat(auto-fit,minmax(9rem,1fr)); gap:.75rem; margin:1.5rem 0; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:.9rem 1rem; }
+  .card b { display:block; font-size:1.5rem; line-height:1.2; letter-spacing:-.02em; }
+  .card span { color:var(--dim); font-size:.8rem; }
+  .todo { border-left:3px solid var(--warn); background:var(--card); padding:.9rem 1.1rem; border-radius:0 8px 8px 0; margin:1.25rem 0; }
+  .todo strong { color:var(--warn); }
+  ul { padding-left:1.2rem; } li { margin:.35rem 0; }
+  footer { margin-top:3.5rem; padding-top:1.25rem; border-top:1px solid var(--line); color:var(--dim); font-size:.87rem; }
+</style>
+<main>
+  <h1>리팩터링이 끝났습니다</h1>
+  <p class="sub">2026-07-28 오후 → 07-29 아침 · APP-258 계열 전부 병합 · 착수 가능한 큐가 비었습니다</p>
+
+  <div class="cards">
+    <div class="card"><b>22</b><span>병합된 PR</span></div>
+    <div class="card"><b>16</b><span>닫은 이슈</span></div>
+    <div class="card"><b>717</b><span>통과하는 테스트</span></div>
+    <div class="card"><b>1</b><span>남은 <code>type: ignore</code></span></div>
+  </div>
+
+  <h2>당신이 해야 할 것 셋</h2>
+  <div class="todo">
+    <strong>① <code>DOCS_TOKEN</code> 시크릿.</strong> org 시크릿 권한이 없어 제가 못 넣습니다. 넣기 전까지 계약 대조 검사는 CI에서 계속 건너뜁니다 (실행 요약에 경고는 남습니다).
+    <pre><code>gh secret set DOCS_TOKEN --repo team-minswon/heymoa-ai   # team-minswon/docs 읽기 권한만</code></pre>
+  </div>
+  <div class="todo">
+    <strong>② 아티팩트 공유 전환.</strong> 이슈마다 한 장씩 만들어 두었고 전부 비공개로 시작합니다. 각 PR 본문 끝에 <code>아티팩트 공유 필요:</code> 줄이 있습니다. 원본 파일은 <code>docs/issues/*/artifact.html</code>에 커밋돼 있어 링크가 만료돼도 남습니다.
+  </div>
+  <div class="todo">
+    <strong>③ heymoa-server PR #103.</strong> APP-289(노트 챗봇에서 이슈 생성)의 절반이 그 리포에 있습니다. AI 쪽(APP-291)은 병합했고, 서버가 <code>chatKind</code>를 실어 보내야 공유 챗봇이 <code>meeting</code> profile을 탑니다. 2026-07-24부터 열려 있습니다.
+  </div>
+
+  <h2>무엇이 달라졌나</h2>
+  <div class="scroll">
+  <pre class="mermaid">
+flowchart LR
+    subgraph 전["전 · 레이어가 최상위"]
+        direction TB
+        A1["domain"] ~~~ A2["application"] ~~~ A3["presentation"] ~~~ A4["infrastructure"]
+        N1["채팅 하나를 고치려면<br/>폴더 여섯을 오갑니다"]
+    end
+    subgraph 후["후 · 관심 영역이 최상위"]
+        direction TB
+        B1["analysis/<br/>domain · application · adapters · api"]
+        B2["chat/<br/>domain · application · adapters · api"]
+        B3["platform/<br/>config · db · llm · observability · bootstrap"]
+    end
+    전 --> 후
+  </pre>
+  </div>
+
+  <div class="scroll">
+  <table>
+    <tr><th>무엇이 문제였나</th><th>어떻게 됐나</th><th>이슈</th></tr>
+    <tr><td>기능 하나가 폴더 여섯에 흩어짐</td><td>슬라이스 셋으로 재배치. <code>lint-imports</code>가 슬라이스 간 독립을 강제합니다</td><td>APP-263</td></tr>
+    <tr><td>배선이 <code>app.state</code> 32곳, 테스트용 override 7개가 프로덕션 코드에</td><td><code>Depends</code> 배선. override 전부 제거</td><td>APP-266</td></tr>
+    <tr><td>도구 실패를 <code>\x00tool-error\x00</code> 마커 문자열로 표시</td><td><code>ToolResult</code> 타입. <code>isinstance(str)</code> 분기 11곳 소멸</td><td>APP-267</td></tr>
+    <tr><td>GitHub 도구가 하나뿐이라 모델이 <code>owner/name</code>을 지어냄</td><td>탐색→생성 사슬. provider 파일 분리</td><td>APP-268</td></tr>
+    <tr><td><code>profile.tools</code>가 불리언이라 전부 아니면 전무</td><td>provider 단위 선택 + 도구 결과 상한</td><td>APP-269</td></tr>
+    <tr><td>profile 선택이 그래프 밖이라 trace에 안 남음</td><td><code>select-profile</code> 노드로. 분석 섹션 의존도 그래프로</td><td>APP-270</td></tr>
+    <tr><td><code>Settings</code> 하나가 14곳에 통째로 주입</td><td>영역별 분해. 각자 자기 것만 받습니다</td><td>APP-272</td></tr>
+    <tr><td>SSE 이벤트 하나 더하려면 파일 셋 수정, 빠뜨려도 런타임까지 조용함</td><td>이벤트 정의에 wire 이름을 붙여 매퍼를 기계화. 계약 대조 테스트</td><td>APP-274</td></tr>
+    <tr><td>장애 사후 분석이 함수 docstring 25줄로</td><td>ADR로 옮기고 코드에는 링크 한 줄</td><td>APP-259</td></tr>
+    <tr><td>규칙이 문서에만 있어 아무도 재지 않음</td><td>함수 30줄·파일 250줄을 검사로. 예외는 사유와 함께</td><td>APP-296</td></tr>
+  </table>
+  </div>
+
+  <h2>대신 내린 결정</h2>
+  <div class="scroll">
+  <table>
+    <tr><th>게이트</th><th>고른 것</th><th>왜</th><th>되돌리려면</th></tr>
+    <tr><td>APP-263 슬라이스 축</td><td class="ok">당신이 승인했습니다</td><td>—</td><td>—</td></tr>
+    <tr><td>계약 검사 강제 조건</td><td>토큰이 있을 때만</td><td>없으면 모든 PR이 빨개집니다</td><td>CI에서 <code>REQUIRE_CONTRACT_TESTS</code>를 항상 켜기</td></tr>
+    <tr><td>크기 게이트의 예외</td><td>금지 대신 사유 기재</td><td>규칙 자체가 "쪼개거나 왜 안 쪼갰는지를 남긴다"입니다</td><td><code>ALLOWED</code>를 비우고 전부 쪼개기</td></tr>
+    <tr><td><code>note</code> profile의 도구</td><td>외부 연동만</td><td>중복 걱정은 검색에만 해당합니다. 이슈 생성은 컨텍스트와 무관합니다</td><td><code>tools=frozenset()</code>로 되돌리기</td></tr>
+    <tr><td><code>workspace</code> profile의 도구</td><td class="warn">전부 (좁히지 않음)</td><td><strong>제품 판단이라 안 정했습니다.</strong> 구조는 갈라 둘 수 있게 열어 뒀습니다</td><td><code>PROFILES</code>에서 한 줄</td></tr>
+  </table>
+  </div>
+
+  <h2>반려한 리뷰 지적</h2>
+  <p>전부 받지 않았습니다. 틀린 것은 근거를 적고 반려했습니다.</p>
+  <ul>
+    <li><strong>"fork PR이 계약 검사를 우회한다"</strong> — <code>allow_forking: false</code>인 private 리포입니다(<code>gh api</code>로 확인). 다만 "게이트가 조용히 꺼진다"는 걱정 자체는 맞아서 실행 요약 경고로 받았습니다.</li>
+  </ul>
+  <p>반대로 <strong>제가 틀린 것</strong>도 있었습니다. ADR에 재보지 않은 TCP 동작을 단정해 써서 8회차까지 갔고, 되돌리는 조건이 그 장애를 다시 부르는 것이었습니다. 측정한 사실만 남기고 메커니즘 주장을 전부 지웠습니다.</p>
+
+  <h2>안 된 것</h2>
+  <div class="scroll">
+  <table>
+    <tr><th>무엇</th><th>왜</th></tr>
+    <tr><td class="bad">eval을 한 번도 안 돌렸습니다</td><td><code>OPENAI_API_KEY</code>가 없고 과금됩니다. 프롬프트를 고친 이슈에서도 못 돌렸습니다 — <strong>돌려봐야 아는 것이 남아 있습니다</strong></td></tr>
+    <tr><td>heymoa-server의 spec 미러가 APP-234 반영 전</td><td>남의 리포입니다. 계약 원본과 우리 코드는 맞습니다</td></tr>
+    <tr><td><code>chat/application</code>이 파일 하나짜리 폴더</td><td>APP-263 기준에 어긋나지만 레이어가 계약의 단위라 남겼습니다</td></tr>
+  </table>
+  </div>
+
+  <h2>남은 큐</h2>
+  <p>착수 가능한(<code>Todo</code>) 이슈가 <strong>없습니다.</strong> 아래는 전부 <code>Backlog</code>이고, 규칙상 선행 조건이 안 풀린 것으로 봅니다.</p>
+  <div class="scroll">
+  <table>
+    <tr><th>이슈</th><th>무엇</th><th>무엇을 기다리나</th></tr>
+    <tr><td>APP-292</td><td>코드 프롬프트와 Langfuse production 드리프트 감지</td><td>Langfuse 운영 접근</td></tr>
+    <tr><td>APP-181</td><td>챗봇 평가 케이스를 Langfuse 데이터셋으로</td><td>같음</td></tr>
+    <tr><td>APP-198</td><td>분석 섹션별 부분 callback</td><td>heymoa-server APP-197</td></tr>
+    <tr><td>APP-257</td><td>관측 egress 실측과 샘플링률</td><td>운영 데이터 1~2주</td></tr>
+    <tr><td>APP-176 · 177 · 169</td><td>correlation 헤더 · 파일 락 · 하네스 문서 정리</td><td>막힌 것 없음. 우선순위가 낮아 Backlog</td></tr>
+  </table>
+  </div>
+  <p>APP-176·177·169는 <strong>기술적으로는 지금 착수할 수 있습니다.</strong> <code>Todo</code>로 올려 주시면 이어서 합니다.</p>
+
+  <footer>heymoa-ai · <code>docs/issues/APP-258-architecture-restructure/report-2026-07-29.html</code></footer>
+</main>
