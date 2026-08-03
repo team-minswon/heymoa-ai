@@ -1,6 +1,7 @@
 """실제 모델로 도는 평가. 돈이 들고 결과가 매번 다릅니다.
 
-`LLM_API_KEY`가 없으면 통째로 건너뜁니다. `-m 'not eval'`이 기본이라 명시해야만 돕니다.
+`-m 'not eval'`이 기본이라 명시해야만 돕니다. 명시했는데 `LLM_API_KEY`가 없으면
+건너뛰지 않고 실패합니다 — 조용한 초록이 가장 나쁩니다.
 """
 
 from collections.abc import Awaitable, Callable, Iterator
@@ -16,6 +17,7 @@ from heymoa.infrastructure.container import Settings
 from tests.evaluation.analysis.loading import CASES
 from tests.evaluation.chatbot.harness import TurnRun, build_models, build_prompts, run_case
 from tests.evaluation.chatbot.loading import ChatCase
+from tests.evaluation.execution import Once, require_api_key
 
 Analyze = Callable[[Transcript], Awaitable[AnalysisResult]]
 
@@ -35,10 +37,9 @@ def analyzer() -> Iterator[LangGraphAnalyzer]:
     끝에 `observability.flush()`을 부르는 이유 — pytest는 짧게 살다 죽어서, 배치가
     나가기 전에 프로세스가 끝나면 보낸 적이 없는 것과 같습니다.
     """
-    # 환경변수만 보면 `.env`에만 키를 넣은 사람은 이유도 모른 채 건너뛰게 됩니다.
+    # 환경변수만 보면 `.env`에만 키를 넣은 사람은 이유도 모른 채 멈추게 됩니다.
     settings = Settings.from_env()
-    if not settings.llm.api_key.get_secret_value():
-        pytest.skip("LLM_API_KEY가 없다")
+    require_api_key(settings.llm.api_key.get_secret_value())
     # 프롬프트 소스를 넘겨야 eval이 Langfuse production 프롬프트를 검증합니다.
     # 키가 없으면 `StaticPrompts`라 yml이 곧 프롬프트인, 지금과 같은 동작입니다.
     yield LangGraphAnalyzer(
@@ -53,14 +54,12 @@ def analyzer() -> Iterator[LangGraphAnalyzer]:
 @pytest.fixture(scope="session")
 def analyze(analyzer: LangGraphAnalyzer) -> Analyze:
     """전사 하나당 한 번만 호출합니다. 케이스마다 부르면 비용이 배로 듭니다."""
-    cache: dict[int, AnalysisResult] = {}
+    once: Once[int, AnalysisResult] = Once()
 
     async def run(transcript: Transcript) -> AnalysisResult:
         key = id(transcript)
-        if key not in cache:
-            name = _CASE_NAMES.get(key, "unknown")
-            cache[key] = await analyzer.analyze(transcript, run_key=f"eval-{name}")
-        return cache[key]
+        name = _CASE_NAMES.get(key, "unknown")
+        return await once.run(key, lambda: analyzer.analyze(transcript, run_key=f"eval-{name}"))
 
     return run
 
@@ -73,8 +72,7 @@ RunChat = Callable[[ChatCase], Awaitable[list[TurnRun]]]
 @pytest.fixture(scope="session")
 def chat_settings() -> Settings:
     settings = Settings.from_env()
-    if not settings.llm.api_key.get_secret_value():
-        pytest.skip("LLM_API_KEY가 없다")
+    require_api_key(settings.llm.api_key.get_secret_value())
     return settings
 
 
@@ -88,12 +86,10 @@ def run_chat(chat_settings: Settings) -> Iterator[RunChat]:
     **끝에 `observability.flush()`을 부릅니다** — analyzer fixture와 같은 이유입니다.
     안 부르면 그래프 내부 trace가 버퍼에 남은 채 pytest가 죽어 Langfuse에 안 남습니다.
     """
-    cache: dict[str, list[TurnRun]] = {}
+    once: Once[str, list[TurnRun]] = Once()
 
     async def run(case: ChatCase) -> list[TurnRun]:
-        if case.name not in cache:
-            cache[case.name] = await run_case(case, chat_settings)
-        return cache[case.name]
+        return await once.run(case.name, lambda: run_case(case, chat_settings))
 
     yield run
     observability.flush()

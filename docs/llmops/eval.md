@@ -17,8 +17,12 @@
 | 주제 오염 | 잡담이 요약에 올라왔는가, 인사이트가 할 일 문장으로 새는가 |
 | 도구 선택 | 본문 질문에 검색을 골랐는가, 핵심어를 담아 불렀는가 |
 
+| 프리앰블 | 도구를 부르기 전에 무엇을 할지 먼저 알렸는가 |
+| 도구 완주 | 부르겠다고 한 도구가 승인 앞에서 멈추지 않고 끝났는가 |
+| 추론 예산 | 추론 토큰이 케이스가 적은 상한 안인가 |
+
 규칙 본체는 두 곳에 있다. 분석은 `tests/evaluation/analysis/rules.py`(11개), 챗봇은
-`tests/evaluation/chatbot/rules.py`(7개)다. 각각 pytest 게이트와 Langfuse 평가자가 같이 쓴다.
+`tests/evaluation/chatbot/rules.py`(10개)다. 각각 pytest 게이트와 Langfuse 평가자가 같이 쓴다.
 
 **규칙이 못 잡는 것**: "요약이 읽을 만한가", "중요한 순서로 정렬됐는가"는 여전히 규칙 밖이고,
 도입 트리거는 [roadmap](../roadmap.md)에 있다.
@@ -28,7 +32,7 @@
 챗봇의 생성 품질에 한해 ragas judge(Faithfulness)를 들였다. substring은 표기가 갈리거나
 패러프레이즈된 환각을 놓치는데("결제 모듈을 리팩터링했다"를 "지불 로직을 손봤다"로 지어내면
 어떤 substring도 안 걸린다), 이 층은 semantic 신호가 유일하다.
-`chatbot/test_generation_quality.py`가 `pytest -m eval`에서만 돌고 `LLM_API_KEY`가 없으면 skip한다.
+`chatbot/test_generation_quality.py`가 `pytest -m eval`에서만 돈다.
 
 - **기존 substring 검사는 하나도 안 지웠다.** faithfulness는 기존 규칙을 대체하는 게 아니라
   아무 규칙도 안 보던 차원(grounded 턴의 패러프레이즈 환각)을 새로 본다.
@@ -79,6 +83,16 @@ APP-150 시점의 근거는 [`spec`](../issues/APP-150-ragas-generation-quality-
 
 짧고 깨끗한 전사는 무엇을 넣어도 통과해서 아무것도 재지 못한다.
 
+챗봇 케이스는 **역할이 갈리는 자리마다 하나 이상** 둔다. 자리가 비어 있으면 그 경로는
+아무도 안 잰다. 역할은 `profile`(scope)과 `kind`가 같이 정한다.
+
+| 자리 | 케이스 | 노리는 실패 |
+|---|---|---|
+| note · personal | `note-action-items` · `note-ignores-chitchat` · `note-multiturn-coref` · `note-refuses-absent` | 주입된 컨텍스트를 두고 도구를 부르는가, 없는 것을 지어내는가 |
+| workspace | `workspace-content-search` · `workspace-meta-list` | 본문 질문에 검색을 고르는가, 목록 질문에 검색을 부르는가 |
+| note · shared (회의) | `meeting-answers-from-current-note` · `meeting-searches-other-notes` | 들고 있는 노트로 답할 것을 검색하는가, 다른 회의를 되짚는 질문에 검색을 안 고르는가 |
+| provider 연동 | `provider-linear-issue-lookup` · `provider-github-issue-lookup` | 도구를 두 번 이상 돌아 끝내 이슈에 닿는가, 승인 앞에서 멈추는가 |
+
 ## 데이터셋은 우리가 쓰지 않는다
 
 프롬프트를 쓴 사람이 데이터셋까지 쓰면 프롬프트가 이미 잘하는 것만 물어보게 된다.
@@ -88,6 +102,21 @@ APP-150 시점의 근거는 [`spec`](../issues/APP-150-ragas-generation-quality-
 
 케이스를 추가할 때도 같은 방식을 쓴다. 의뢰서의 상황·페르소나 축만 바꾸면 된다.
 
+## 키가 없으면 건너뛰지 않고 실패한다
+
+예전에는 `LLM_API_KEY`가 없으면 skip이었다. 조용한 초록이 가장 나쁘다. 아무것도 안 돈
+실행을 통과로 읽기 때문이다. `-m eval`은 명시해야만 도는 계층이라, 명시했는데 키가 없는
+것은 설정 실수이지 건너뛸 상황이 아니다. 판정은 `tests/evaluation/execution.py`에 한 벌로 있다.
+
+**일부만 돌릴 때는 새 마커를 만들지 말고 폴더 경로로 고른다.**
+
+```bash
+uv run pytest tests/evaluation/chatbot -m eval
+```
+
+`-m <새마커>`는 `addopts`의 `not eval`을 통째로 대체한다. 과금을 막는 방어선이 그 하나뿐이라,
+영역용 마커를 하나 만드는 순간 기본 실행에서 eval이 새어 나갈 길이 생긴다.
+
 ## CI에 넣지 않는다
 
 매 PR에 돌리면 돈이 든다. 프롬프트를 자주 고치게 될 때 잡을 만든다 — 그때까지는
@@ -96,9 +125,13 @@ APP-150 시점의 근거는 [`spec`](../issues/APP-150-ragas-generation-quality-
 전사 하나당 LLM 호출 3회, 케이스 6개 = 18회. `analyze` fixture가 전사 단위로 캐시해서
 검사가 늘어도 호출은 안 늘어난다.
 
-챗봇은 회차당 24회다. 답을 만드는 데 8회(턴 7개 + 검색 케이스의 도구 왕복 1회), faithfulness
-판정에 12회(채점 대상 턴 6개 × claim 분해와 NLI), 합성 쌍 검사에 4회. relevancy 스모크를
-skip으로 내리면서 6회가 빠져 30회에서 24회가 됐다.
+챗봇은 턴이 11개(케이스 10건)라 답을 만드는 데 그만큼과 도구 왕복이 더 든다. faithfulness
+판정은 채점 대상 턴마다 claim 분해와 NLI 두 번이고, 합성 쌍 검사에 4회가 더 붙는다.
+케이스가 늘면 회차 비용도 같이 는다. 자리마다 하나면 충분하고 같은 자리에 더 쌓지 않는다.
+
+**케이스는 한 회차에 한 번만 태운다.** `tests/evaluation/execution.py`의 `Once`가
+케이스마다 결과를 한 벌만 만들고, **실패도 결과로 기억한다.** 성공만 기억하면 실패한
+케이스가 규칙 수만큼 다시 과금된다.
 
 ## 데이터셋 실행으로 델타를 본다
 
@@ -110,7 +143,7 @@ Langfuse 데이터셋 실행으로 본다. `scripts/register_datasets.py`가 두
 | 데이터셋 | 실행 | 남기는 스코어 |
 |---|---|---|
 | `analysis-golden` | `scripts/run_analysis_eval.py` | 규칙 11개 |
-| `chatbot-golden` | `scripts/run_chatbot_eval.py` | 규칙 7개 + `mention_coverage` |
+| `chatbot-golden` | `scripts/run_chatbot_eval.py` | 규칙 10개 + `mention_coverage` |
 
 분석 run 이름에는 세 섹션 프롬프트의 production 버전이 들어가서, 버전을 바꿔 두 번 돌리면
 UI에서 규칙별 델타가 나란히 비교된다. 챗봇은 아이템 하나가 케이스 하나이고 턴이 여럿이라,
