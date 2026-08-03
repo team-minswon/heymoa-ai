@@ -272,7 +272,7 @@ def test_함수가_쪼개는_선을_넘지_않는다() -> None:
 | 무엇 | 전 | 후 | 접었나 지웠나 |
 |---|---:|---:|---|
 | `tests/unit/rules/test_workflows.py` | 24 | 6 | **접었다.** 세 함수의 파이프라인 파라미터를 걷고, 순회 대상을 인자로 받는 `_dangling_targets` · `_missing_gates` · `_unknown_vars` 를 빼서 `tmp_path` 가짜 파이프라인으로 검증하는 테스트 셋을 새로 더했다 |
-| `tests/unit/rules/test_docs_index.py` | 14 | 4 | **접었다.** `test_표의_scope와_status가_문서와_같다` 의 ADR 파라미터를 걷고 어긋난 것을 모아 개수와 함께 터뜨린다 |
+| `tests/unit/rules/test_docs_index.py` | 14 | 5 | **접었다.** `test_표의_scope와_status가_문서와_같다` 의 ADR 파라미터를 걷고 어긋난 것을 모아 개수와 함께 터뜨린다. 아래 결함 하나가 여기서 나왔다 |
 | `tests/unit/scripts/test_measure_chat_latency.py` | 19 | 0 | **지웠다.** 아래 근거 |
 
 `test_measure_chat_latency.py` 는 접기를 먼저 재봤다. `parametrize` 가 하나도 없어서 접는다는 것이
@@ -284,6 +284,17 @@ def test_함수가_쪼개는_선을_넘지_않는다() -> None:
 **여기서 잃은 것을 적어 둔다.** `_collect` 의 예외 격리(칸 하나가 터져도 남은 칸·회차가 계속 돈다,
 139·174행)와 캐시 상태 판정(`_cold`, 43~59행)을 보는 자동 검사가 없어졌다. 이 레포에서 가장 자주
 반복된 결함이 예외 격리 누락이라, 이건 "안전해서 지운 것"이 아니라 "값이 상한보다 싸서 지운 것"이다.
+
+**접기가 실제로 낸 결함 하나.** `test_docs_index.py` 를 접으면서 `rows[path.resolve()]` 로 조회해서,
+표에 줄이 없는 ADR 하나가 `KeyError` 로 함수를 끝내고 뒤의 어긋난 결정을 통째로 가렸다.
+「모아서 개수와 함께」가 성립하지 않는 상태였다. `pytest.skip` 을 `continue` 로 바꾸라던 것과
+같은 결함이 예외로 나타난 것이다. `_mismatched(paths, rows)` 를 빼고 `.get` 으로 고쳐서 표에 줄이
+없으면 위반 한 줄이 되게 했고, `test_표에_없는_결정에서_안_멈춘다` 가 그것을 잰다.
+**접을 때는 루프를 끝내는 것이 `skip` 만이 아니다. 조회 예외도 같은 자리다.**
+
+`test_workflows.py` 의 `_missing_gates` · `_unknown_vars` 도 검증 테스트가 파이프라인을 하나만
+넘겨서, 첫 파이프라인에서 조기 반환해도 초록이었다. 수집 여유가 없어 테스트를 늘리지 않고
+기존 둘을 파이프라인 둘로 강화했다.
 
 **남긴 것.** `tests/unit/rules` 의 나머지 다섯(`test_conventions.py` 10 · `test_markers.py` 8 ·
 `test_squash_naming.py` 8 · `test_architecture_doc.py` 4 · `test_assembly_parity.py` 2)은
@@ -433,8 +444,8 @@ def test_함수가_쪼개는_선을_넘지_않는다() -> None:
 
 ## 성공 기준 <!-- designer -->
 
-- [ ] `tests/unit/rules` 수집이 100건 아래다 (전 991, 후 60) — `uv run pytest tests/unit/rules --collect-only -q | tail -1`
-- [ ] 레포 전체 수집이 1,000건 아래다. 사용자가 정한 상한이다 (전 1,977, 후 991) — `uv run pytest --co -q | tail -1`
+- [ ] `tests/unit/rules` 수집이 100건 아래다 (전 991, 후 71) — `uv run pytest tests/unit/rules --collect-only -q | tail -1`
+- [ ] 레포 전체 수집이 1,000건 아래다. 사용자가 정한 상한이다 (전 1,977, 후 992) — `uv run pytest --co -q | tail -1`
 - [ ] 한 파일이 60건 넘게 수집하지 않는다 — `uv run pytest tests/unit -m "not eval" --collect-only -q | sed 's/::.*//' | sort | uniq -c | sort -rn | head -3`
 - [ ] skip이 늘지 않는다. 접으면서 함수 전체가 skip으로 끝나는 자리가 없다 — `uv run pytest tests/unit/rules -q`
 - [ ] 위 삭제 목록 46건이 실제로 없다 — `uv run pytest tests/unit -m "not eval" --collect-only -q | grep -cE 'test_모드는_둘이다|test_health가_200을_돌려준다|test_litellm은_모르는_인자를_조용히_버린다'` 가 `0` 이다

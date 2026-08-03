@@ -150,13 +150,21 @@ def test_파이프라인_하나에서_안_멈춘다(tmp_path: Path) -> None:
 
 @pytest.mark.unit
 def test_없는_판정자를_찾아낸다(tmp_path: Path) -> None:
-    pipes = [_pipe(tmp_path, "가", "# wf:gate gates/없음.sh\nwf_goto end\n")]
+    """앞 파이프라인에서 끝나면 뒤쪽 판정자가 한 번도 안 보입니다."""
+    pipes = [_pipe(tmp_path, n, "# wf:gate gates/없음.sh\nwf_goto end\n") for n in ("가", "나")]
 
-    assert _missing_gates(pipes) == ["가/10-first.sh → gates/없음.sh"]
+    assert _missing_gates(pipes) == [
+        "가/10-first.sh → gates/없음.sh",
+        "나/10-first.sh → gates/없음.sh",
+    ]
 
 
 @pytest.mark.unit
 def test_모르는_환경변수를_찾아낸다(tmp_path: Path) -> None:
-    pipes = [_pipe(tmp_path, "가", 'echo "${WF_NOBODY_GIVES}"\nwf_goto end\n')]
+    """여기도 앞 파이프라인에서 끝나면 뒤쪽 자리가 안 보입니다."""
+    pipes = [_pipe(tmp_path, n, 'echo "${WF_NOBODY_GIVES}"\nwf_goto end\n') for n in ("가", "나")]
 
-    assert _unknown_vars(pipes) == ["가/10-first.sh:WF_NOBODY_GIVES"]
+    assert _unknown_vars(pipes) == [
+        "가/10-first.sh:WF_NOBODY_GIVES",
+        "나/10-first.sh:WF_NOBODY_GIVES",
+    ]

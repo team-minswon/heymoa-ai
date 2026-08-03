@@ -266,10 +266,7 @@ def test_낡은_면제를_파일과_설명에서도_잡는다(tmp_path: Path) ->
 def test_실패_메시지가_위반_개수를_앞에_적는다(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """검사를 하나로 접은 뒤에는 `1 failed`가 규모를 감춥니다. 개수가 메시지에 있어야 합니다.
-
-    검사 함수를 직접 불러서 목록을 정말 메시지에 담는지까지 봅니다.
-    """
+    """몇 개가 선을 넘었는지가 실패 메시지에 있어야 규모를 알 수 있습니다."""
     paths = [_module_with_long_function(tmp_path, name) for name in ("하나", "둘")]
     monkeypatch.setitem(globals(), "MODULES", paths)
     monkeypatch.setitem(globals(), "SRC", tmp_path)
