@@ -15,14 +15,23 @@ esac
 }
 git fetch origin -q && git checkout -q "$base" && git reset -q --hard "origin/$base" || exit 1
 
-# 이름을 못 정하면 여기서 멈춥니다. 그냥 통과시키면 다음 단계가 `$base` 를
-# slug 로 읽어 `docs/issues/APP-N-dev` 같은 폴더를 만듭니다
+# slug 는 `triager` 가 읽어 둔 이슈 제목에서 만듭니다. 사람에게 환경변수를
+# 요구하면 문서에 적힌 `wf work APP-N` 이 그냥 안 돕니다
 slug="${WF_SLUG:-}"
 if [ -z "$slug" ]; then
-  wf_log "브랜치 이름이 필요합니다 — WF_SLUG 로 <영문-slug> 를 주세요"
-  wf_log "예: WF_SLUG=harness-loop-tests wf pick $WF_ISSUE"
-  exit 1
+  slug=$(sed -n 's/^# *//p' "$WF_WORK/triager/report.md" 2>/dev/null | head -1)
+  slug=$(printf '%s' "$slug" | tr 'A-Z' 'a-z' |
+    sed 's/APP-[0-9]*//I; s/[^a-z0-9]\{1,\}/-/g; s/^-*//; s/-*$//' | cut -c1-40)
 fi
+[ -n "$slug" ] || slug="issue"
 type="${WF_TYPE:-chore}"
-git checkout -q -B "$type/$n/$slug" || exit 1
-wf_log "브랜치: $type/$n/$slug"
+
+# 있는 브랜치는 이어서 씁니다. `-B` 로 덮으면 중단한 작업의 커밋이 날아갑니다
+br="$type/$n/$slug"
+if git show-ref -q --verify "refs/heads/$br"; then
+  git checkout -q "$br" || exit 1
+  wf_log "브랜치를 이어 씁니다: $br"
+else
+  git checkout -q -b "$br" || exit 1
+  wf_log "브랜치: $br"
+fi

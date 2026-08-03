@@ -160,3 +160,5 @@ codex 리뷰 지적을 누적합니다. **append만 하고 규칙화하지 않�
 | 2026-08-03 | APP-323 | #85 | harness/v004-2026-08-01/workflows/design/gates/design.sh | P1 | 없는 단계로 분기 | design을 접으면서 사라진 30-design으로 wf_goto |
 | 2026-08-03 | APP-323 | #85 | harness/v004-2026-08-01/workflows/pick/stages/20-branch.sh | P1 | 안 하고 성공 | 브랜치를 안 파고 통과해 docs/issues/APP-N-dev 폴더가 생김 |
 | 2026-08-03 | APP-323 | #85 | harness/v004-2026-08-01/agents/reviewer/AGENT.md | P1 | 선언과 산출물 불일치 | writes: work인데 레포의 review.md와 원장을 고치라고 지시 |
+| 2026-08-03 | APP-323 | #85 | harness/v004-2026-08-01/workflows/pick/stages/20-branch.sh | P1 | 작업 유실 | checkout -B가 재개 시 기존 브랜치 커밋을 origin/dev로 되돌림 |
+| 2026-08-03 | APP-323 | #85 | harness/v004-2026-08-01/workflows/pick/stages/20-branch.sh | P1 | 표준 진입점 차단 | WF_SLUG를 필수로 요구했는데 아무도 안 넘겨줘 wf work가 항상 멈춤 |

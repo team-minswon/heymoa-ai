@@ -1,0 +1,2319 @@
+OpenAI Codex v0.146.0
+--------
+workdir: /Users/min/Projects/HeyMoa/heymoa-agent
+model: gpt-5.6-sol
+provider: openai
+approval: never
+sandbox: workspace-write [workdir, /tmp, $TMPDIR]
+reasoning effort: low
+reasoning summaries: none
+session id: 019fc511-8762-75c3-b397-b0b4de9a4438
+--------
+user
+`dev` 브랜치 대비 이 브랜치의 커밋 변경(diff)을 리뷰해 주세요. 이 레포는 heymoa-ai(FastAPI + LangGraph, 내부 전용)입니다.
+
+**먼저 `.claude/skills/code-review/SKILL.md`를 읽고 그대로 따르세요.**
+심각도(P1/P2/P3)와 위험도(blast/blocking/local/speculative) 라벨, 먼저 훑을 되풀이된 결함,
+"찾은 것을 전부 한 번에" 규칙, 출력 형식이 전부 거기 있습니다.
+
+리뷰 기준의 원본은 `AGENTS.md`와 `CLAUDE.md`입니다. 레이어 방향
+(domain ← application ← infra/presentation), `toolCredentials` 유출,
+계약 원본(`../docs`의 `origin/main`), 한국어 문체(말을 거는 표면은 존댓말.
+**`docs/` 설명 산문의 문체는 지적 대상이 아닙니다** — 평어도 존댓말도 위반이 아닙니다).
+
+추측이면 `speculative`로 표시해 주세요. 확인 안 된 지적을 단정으로 쓰면
+없는 함정을 피하는 구조가 생기고, 그건 되돌리기 비쌉니다.
+
+범위: 전체(dev 대비) — 마지막 회차입니다
+
+2회차에서 아래 넷을 지적받아 a2e2ebb에서 고쳤습니다. 그 수정이 옳은지도 같이 봐 주세요.
+- [P1][blast] bin/wf-par — 하위 실패를 종료 코드로 안 전파
+- [P1][blocking] workflows/design/gates/design.sh — 없는 단계 30-design으로 분기
+- [P1][blocking] workflows/pick/stages/20-branch.sh — 브랜치를 안 파고 성공
+- [P1][blocking] agents/reviewer/AGENT.md — writes: work 인데 레포를 고치라고 지시
+
+회귀를 막으려고 tests/unit/rules/test_workflows.py를 더했습니다. 그 검사가
+실제로 무엇을 놓치는지도 봐 주세요.
+warning: Skill descriptions were shortened to fit the 2% skills context budget. Codex can still see every skill, but some descriptions are shorter. Disable unused skills or plugins to leave more room for the rest.
+exec
+/bin/zsh -lc "sed -n '1,240p' .claude/skills/code-review/SKILL.md && printf '\\n--- CLAUDE ---\\n' && sed -n '1,260p' CLAUDE.md && printf '\\n--- MEMORY HITS ---\\n' && rg -n \"code-review|wf-par|test_workflows|design.sh|20-branch\" /Users/min/.codex/memories/MEMORY.md | head -30" in /Users/min/Projects/HeyMoa/heymoa-agent
+ succeeded in 0ms:
+---
+name: code-review
+description: Use when reviewing a diff in this repo (codex CLI or a review subagent) — defines the risk labels, recurring-defect lenses, and output format every review must follow
+metadata:
+  short-description: 이 레포의 코드 리뷰 방법
+---
+
+# 이 레포의 코드 리뷰 방법
+
+codex와 리뷰 subagent 전부가 이 방법을 씁니다. 무엇을 어디까지 리뷰할지는 부르는 쪽이
+정하고, 이 문서는 무엇을 어떤 라벨로 어떻게 적는지만 정합니다.
+
+지적 형식(무엇·어떻게·왜)과 이 레포에서 자주 걸리는 것은
+[`AGENTS.md`](../../../../AGENTS.md)가 원본입니다. 여기 다시 적지 않습니다.
+
+## 지적마다 붙이는 심각도와 위험도
+
+심각도는 "맞다면 얼마나 나쁜가"이고, 위험도는 "얼마나 확실하고 얼마나 번지는가"입니다.
+둘은 다른 것이라 따로 답니다. 확신 없는 P1이 확실한 P2보다 먼저 고쳐질 이유는 없습니다.
+
+| 심각도 | 뜻 | 병합 게이트 |
+|---|---|---|
+| `P1` | 병합하면 안 됩니다. 오동작·데이터 손실·시크릿 유출·계약 파괴 | 막습니다 |
+| `P2` | 고쳐야 합니다. 국소 결함·규약 위반·유지보수 손상 | 막습니다 |
+| `P3` | 개선 제안입니다. 더 나은 방법, 읽기 어려움, 나중에 물릴 설계 | 안 막습니다. 원장에 남기고 후속 후보로 |
+
+P3는 아끼지 마세요. 병합을 안 막으니 편하게 적되, 등급을 올려 P2로 적지는 마세요.
+등급을 올려야 말할 수 있게 되면 리뷰가 왜곡됩니다. 반대로 P3라고 안 적고 넘기면 아무도
+못 봅니다.
+
+| 위험도 | 뜻 | 처리 |
+|---|---|---|
+| `blast` | 실패가 루프·데이터·시크릿까지 번집니다 | 무조건 고칩니다 |
+| `blocking` | 그 기능이 실제로 안 됩니다 | 고칩니다 |
+| `local` | 국소적이고 되돌리기 쉽습니다 | 고치거나, 근거를 적고 반려합니다 |
+| `speculative` | 재현 경로를 못 짚었습니다 (추정) | 반려해도 됩니다. 반려 사유를 적습니다 |
+
+`speculative`를 확신처럼 쓰지 마세요. 없는 함정을 피하는 구조가 남고, 그건 되돌리기
+비쌉니다.
+
+## 먼저 보는 되풀이된 결함
+
+[findings 원장](../../../findings-ledger.md)에 실제로 다시 나타난 것들입니다.
+
+- 예외 격리 누락. 무인 경로의 외부 호출(subprocess·네트워크·파일)이 격리되지 않아 하나가
+  실패하면 루프 전체가 죽는 자리
+- 문서와 구현 불일치. spec·plan·skill·docstring이 실제 코드와 다른 말을 하는 자리
+- 자기 보고 신뢰. 세션이나 에이전트가 스스로 보고한 값을 사실 확인 없이 성공 판정에 쓰는 자리
+- 실패 은폐. 실패가 종료 코드나 리포트에 안 나타나는 자리 (`all([])`이 참인 것 포함)
+- 게이트 우회. 사람 승인이나 검증을 건너뛰는 경로가 남아 있는 자리
+
+## 전부 한 번에 내기
+
+가장 중요한 것만 골라 보고하지 마세요. 한 건씩 내면 수정하고 다시 리뷰하는 왕복이 그만큼
+늘어납니다. 실측으로 한 브랜치에서 20회차가 나온 적이 있습니다.
+
+`P1` → `P2` → `P3` 순으로 전부 나열하고, 같은 등급 안에서는 위험도 순으로 놓습니다.
+
+`harness/`의 skill과 rule은 에이전트에게 주는 실행 지시 마크다운입니다. 코드 버그를 찾지
+말고 지시가 일관되고 실행 가능한지를 보세요. 특히 두 문서가 같은 규칙을 다르게 말하는
+자리를 봅니다.
+
+## 출력 형식
+
+```markdown
+- [P1][blast] 한 줄 요약 — path/to/file.py:120-124
+  **무엇:** 무엇이 잘못됐나
+  **어떻게:** 어떤 입력·상태에서 터지나 (구체적으로)
+  **왜:** 그렇게 되는 원인 줄
+```
+
+### 결과 줄
+
+**이 규칙의 원본은 여기 하나입니다.** 프로토콜도 워커도 이 문서를 가리키고 조건을 다시
+적지 않습니다. 두 곳에 적어두면 심각도 등급이 하나 늘 때마다 갈라집니다.
+
+마지막 줄에 정확히 `- P1·P2 없음`을 적는 조건은 **게이트를 막는 지적이 하나도 없을
+때**입니다. "지적이 하나도 없을 때"가 아닙니다.
+
+- P1이나 P2가 하나라도 있으면 적지 않습니다
+- **`P3`만 남았으면 적습니다.** P3는 그 위에 나열하고, 결과 줄은 그대로 답니다.
+  P3는 병합을 막지 않고 원장에만 남습니다
+- 지적이 아예 없어도 적습니다
+
+`scripts/harness_loop/land.py`의 `review_clean`이 이 줄을 봅니다. 그쪽 정규식이 P3를
+일부러 안 잡는 것도 같은 이유입니다.
+
+흐름·구조·의존 관계를 짚을 땐 mermaid 한 장을 먼저 그립니다(`AGENTS.md`).
+`Artifact` 툴과 `artifact-design` skill은 이 런타임에 있습니다. 설정 파일에 안 보인다고
+없는 것으로 판단하지 마세요.
+
+--- CLAUDE ---
+# heymoa-agent
+
+heymoa의 AI 서비스다. 설계 스펙에서는 **heymoa-ai**라 부른다. 이름만 다르고 같은 것이다.
+FastAPI + LangGraph, **내부 전용**. 브라우저는 절대 여기 직접 닿지 않는다 (auth·CORS 없음).
+
+책임은 둘뿐이다:
+
+1. `POST /internal/v1/analyses`. 전사 전체를 받아 202로 끊고, 분석이 끝나면 heymoa-server로 callback
+2. `POST /internal/v1/agent-chats/{chatId}/messages`. LangGraph 루프를 SSE로 스트리밍
+
+## 규칙 6개
+
+1. **의존은 안쪽으로만.** LangGraph도 FastAPI도 infrastructure이고 port(Protocol) 뒤에 숨는다.
+   무엇을 import하면 안 되는지는 `pyproject.toml`의 import-linter 계약이 갖는다. `uv run lint-imports`로 확인한다
+2. **API 공통 스펙의 원본은 `../docs`의 `origin/main`이다.** 여기로 복사하지 않는다.
+   **워킹 트리를 그냥 읽지 마라.** 그 리포는 남의 작업 브랜치에 체크아웃돼 있을 수 있다.
+   실제로 그것 때문에 낡은 스키마로 설계를 한 번 썼다.
+   **`origin/main` ref 자체도 낡는다. 읽기 전에 fetch한다.** 안 하면 병합된 계약 변경이
+   안 보여서, 우리 코드가 계약을 어긴 것처럼 보인다. 실제로 그렇게 진단해서 없는 문제를
+   남의 리포에 이슈로 팔 뻔했다
+   ```bash
+   git -C ../docs fetch origin -q
+   git -C ../docs show origin/main:develop/MVP1/contracts/openapi3-ai.yml
+   ```
+3. **`toolCredentials`는 LangGraph `context=`(runtime context)로만 흐른다.** state는 물론
+   **`configurable`에 문자열로 넣어도 checkpoint metadata에 영속화된다.**
+   `get_checkpoint_metadata`가 스칼라를 전부 복사하기 때문이다. 로그에는 마스킹된 형태만 남는다
+4. **main에서 직접 구현하지 않는다.** 이슈 1개 = worktree 1개 = 브랜치 1개 = PR 1개
+5. **문체는 표면으로 가릅니다.** 사람에게 말을 거는 표면(이슈·PR 본문·커밋 메시지·리뷰·대화·
+   코드 주석·docstring·사용자에게 보이는 문자열)은 **존댓말**입니다.
+   `docs/`의 설명 산문(spec·plan·ADR·design·llmops·archive)은 **평어가 기본이고, 문체를
+   리뷰에서 지적하지 않습니다** — 기존 문서가 섞여 있어 통일 재작성은 하지 않습니다.
+   영어를 직역한 말투를 쓰지 않습니다
+6. **반영은 말할 때만 한다.** — **사람과 대화하는 세션에만 걸리는 규칙이다.**
+   워크플로가 `--agent`로 부른 직군은 파일을 고치는 것이 일이므로 여기 걸리지 않는다.
+   그쪽은 자기 `AGENT.md`가 무엇을 낼지 정하고 `checks.sh`가 냈는지 판정한다.
+
+   대화의 기본값은 **말만 하는 것**이다. 조사·읽기·설계안 제시까지가 기본이고,
+   파일을 만들거나 고치는 것은 **사용자가 반영을 지시했을 때만** 한다.
+
+   | | 말 |
+   |---|---|
+   | 반영 지시다 | **"반영해줘"** · "적용해" · "구현해" · "만들어줘" · "고쳐줘" |
+   | 반영 지시가 아니다 | "논의해보자" · "어떻게 하지" · "필요할 것 같아" · "해보고 싶어" · "만들어야 할 것 같아" · "정하고 싶어" |
+
+   애매하면 안 한다. 안 해서 드는 비용은 한 번 더 묻는 것이고, 해서 드는 비용은
+   **사용자가 이해하지 못한 코드가 쌓이는 것**이다. 후자가 이 레포가 고치려는 문제
+   자체다 — 하네스가 무인으로 만든 구조를 사용자가 납득하지 못해 APP-298이 통째로
+   되돌렸다. 브레인스토밍 중에 파일을 고치면 같은 일이 대화 단위로 벌어진다
+
+## 명령어
+
+```bash
+uv sync                    # 의존성
+uv run ruff check .        # 린트   (uv run ruff format . 로 포맷)
+uv run mypy                # 타입   (strict)
+uv run lint-imports --cache-dir .cache/import-linter   # 레이어 의존 방향
+uv run pytest              # 전체   (eval 제외. 돌리려면 uv run pytest -m eval)
+uv run pytest -m "not eval and not integration and not e2e"   # 단위만. not eval을 반드시 적는다
+harness/current/bin/wf                     # 돌릴 수 있는 워크플로 목록
+harness/current/bin/wf checks              # 검사 넷을 파이프라인으로
+harness/current/bin/wf-watch               # 보드 pane을 붙인다 (--off로 거둔다)
+uv run python -m scripts.harness_loop work # v003 무인 루프. v004가 대체하는 중이다
+```
+
+## 작업 방식
+
+**하네스 자체를 고칠 땐 `tuning-the-harness` skill을 연다.** 손잡이 하나 돌리는 것은
+개발 중에 바로 하고, 구조나 계약이 바뀌면 이슈를 판다. 가르는 기준은 거기 있다.
+
+**이슈 하나를 시작하면 `harness/current/bin/wf work APP-<번호>`를 돌린다.** 정리·브랜치·
+설계·구현·리뷰의 순서와 각 단계에서 확인할 것을 러너가 갖는다. 산문으로 시키던 것을
+스크립트가 돌리는 것이 v004다. 내리는 절차만 사람의 몫이라 `landing-a-pr` skill에 있다.
+
+항상 걸리는 것만 남긴다.
+
+- **주석은 그 코드가 사는 계층의 말로만 쓴다.** 타입 체커·린터·라이브러리 내부 사정을
+  코드 옆에 옮겨 적지 않는다. mypy가 왜 못 좁히는지, 어느 오버로드가 안 맞는지는
+  코드를 읽는 사람에게 필요한 정보가 아니다. 그 자리에는 **이 코드가 무엇을 하려는지**를
+  한 줄로 적는다. 설계 근거는 `docs/`로, 경위는 git으로 보낸다.
+  라이브러리 문서를 인용하지 않는다. 설명이 코드보다 길면 주석이 아니라 문서다
+- **`pytest -m`을 직접 주면 `addopts`의 `not eval`이 풀려서 과금되는 eval이 같이 돈다.**
+  마커를 줄 때는 `not eval`을 항상 같이 적는다 (위 명령어 참고)
+- 이슈는 Linear(label `heymoa-ai`), PR은 GitHub. **status `Todo`인 것만 착수한다.** `Backlog`는 아직 막힌 것이다
+- **식별자(브랜치명·파일명)는 영어만.** 문서 본문·이슈 제목·커밋 메시지는 한글
+- **제목(PR·squash·커밋)은 명사형으로 끝낸다.** 서술어는 본문에. Linear가 PR 제목을 이슈에
+  붙여서 서술어 제목은 목록에서 튄다. `feat: … checkpointer 추가`(O), `… 붙입니다`(X).
+  `landing-a-pr` skill의 "명사형 제목"에 표가 있다
+- 기본 브랜치는 **`dev`**다. feature는 dev로 PR을 올리고, dev에서 main으로는 배포할 때 올린다(heymoa-server와 같다)
+- **Linear 키는 브랜치와 PR에 필수, 커밋에는 선택이다.** 조직 표준(docs `pm/github/README.md`)이
+  세 리포에 그렇게 정했다. PR 제목은 `[APP-69] 제목`, 브랜치는 `<type>/app-69/<영문-slug>`,
+  본문은 `Closes APP-69`로 닫는다. 커밋 제목에 키를 넣어도 CI가 막지 않는다
+- **LangGraph·LangChain API는 기억으로 답하지 않는다.** context7으로 문서를 당겨서 확인한다.
+  API가 자주 바뀌어서 기억은 대체로 틀리다
+
+## 문서
+
+- **compact가 기본.** 결정과 근거 한 줄이면 충분하다. 설명이 코드보다 길면 설명을 지운다.
+  같은 사실을 두 문서에 적지 않는다. 링크한다
+- **결정을 남길 땐 `docs/decisions/`에 ADR 한 장.** frontmatter에 `scope`(harness|service)와
+  `status`(active|superseded|reverted). **되돌리는 조건**을 반드시 적는다.
+  그게 없으면 잠정 결정이 영구 규칙처럼 굳는다. **ADR을 더하면 `docs/README.md`의 결정 표에도
+  한 줄을 더한다.** 검사가 표와 frontmatter의 `scope`·`status`를 대조해서, 안 더하면 빨개진다.
+  손으로 지키는 색인은 안 만들지만 검사가 지키는 색인은 만든다
+
+**색인은 [`docs/README.md`](docs/README.md)다.** 무엇을 알고 싶은지로 찾게 되어 있고,
+목록이 실제 파일과 같은지는 `tests/unit/rules/test_docs_index.py`가 지킨다.
+여기에 같은 목록을 두 벌 두지 않는다.
+
+`docs/` 밖에 있는 둘만 적는다.
+
+| 무엇을 알고 싶은가 | 어디 |
+|---|---|
+| 우리가 구현할 API·SSE 이벤트 | [`../docs/contracts/`](../docs/contracts/README.md) |
+| 하네스 현재 버전 | [`harness/current/`](harness/current/README.md) |
+
+우리가 소유하지 않는 것: public edge, 유저 인증, 비즈니스 데이터 원본(note·user·workspace),
+OAuth refresh token, 잡 상태·재시도·워치독. 전부 heymoa-server 소유다.
+
+--- MEMORY HITS ---
+
+exec
+/bin/zsh -lc "git status --short --branch && git log --oneline --decorate --max-count=20 --all --date-order && printf '\\n--- DIFF STAT ---\\n' && git diff --stat dev...HEAD && printf '\\n--- CHANGED ---\\n' && git diff --name-status dev...HEAD" in /Users/min/Projects/HeyMoa/heymoa-agent
+ succeeded in 0ms:
+## refactor/app-323/harness-v004-skeleton...origin/refactor/app-323/harness-v004-skeleton
+?? .harness/codex-r3.out
+a2e2ebb (HEAD -> refactor/app-323/harness-v004-skeleton, origin/refactor/app-323/harness-v004-skeleton) fix(harness): codex 2회차 P1 넷과 분기 무결성 검사
+36ee978 fix(harness): P1·P2가 남으면 리뷰를 성공으로 끝내지 않음
+deaf4c3 feat(harness): 쓰면서 조이는 skill과 버전 경계
+16e55e0 chore: GitHub CI 삭제
+7c9aabf docs: [APP-323] build 측정을 마치고 결론을 적음
+f48561d (chore/app-327/design) docs: 낡은 하네스 버전 경로와 계층 밖 주석 정리
+a78cc00 fix(harness): 커서 없는 다음 페이지에서 무한 루프 차단
+473313a docs: v003 드라이버 존치 범위 ADR
+2a51341 test(harness): 무인 루프 드라이버 단위 테스트
+b5abd44 (wfbase/app-327) fix(harness): 원장을 하네스 편집 판정에서 뺌
+6db7add feat(harness): 모든 직군이 변경 위치를 프롬프트로 받음
+9e1b442 (tmpsync) perf(harness): build 도 한 세션과 병렬 subagent 로
+30892b7 perf(harness): design 을 한 세션과 병렬 subagent 로 접음
+f00f80d perf(harness): 중복 읽기 제거, git 기본 제공, 단계별 CI 걷어냄
+99fc6a5 perf(harness): design 을 24분에서 줄이는 셋
+1a6026a refactor(harness): 판정에서 분량 요구를 걷어냄
+dd85fb9 fix(harness): 게이트 답에서 선택지를 찾아냄
+dab0d55 feat(harness): 병렬 pane과 번호로 고르는 워크플로 목록
+4351df0 (chore/app-327/verify) test: harness_loop 실패 경로 단언 추가
+58729a3 docs(decisions): harness_loop 존치 범위를 파일 단위로 확정
+
+--- DIFF STAT ---
+ .claude/agents                                     |     1 -
+ .claude/agents/analyst                             |     1 +
+ .claude/agents/approver                            |     1 +
+ .claude/agents/build-lead                          |     1 +
+ .claude/agents/challenger                          |     1 +
+ .claude/agents/design-lead                         |     1 +
+ .claude/agents/designer                            |     1 +
+ .claude/agents/docs-engineer                       |     1 +
+ .claude/agents/harness-workflow-engineer           |     1 +
+ .claude/agents/implementer                         |     1 +
+ .claude/agents/issue-writer                        |     1 +
+ .claude/agents/langgraph-engineer                  |     1 +
+ .claude/agents/llmops-engineer                     |     1 +
+ .claude/agents/qa-engineer                         |     1 +
+ .claude/agents/reviewer                            |     1 +
+ .claude/agents/scout                               |     1 +
+ .claude/agents/surveyor                            |     1 +
+ .claude/agents/triager                             |     1 +
+ .claude/rules                                      |     1 -
+ .claude/rules/autonomous-run.md                    |     1 +
+ .claude/rules/docs-layout.md                       |     1 +
+ .claude/rules/issue-tracking.md                    |     1 +
+ .claude/rules/reading-fast.md                      |     1 +
+ .claude/rules/visualize.md                         |     1 +
+ .claude/rules/writing-agents.md                    |     1 +
+ .claude/rules/writing-code.md                      |     1 +
+ .claude/rules/writing-issues.md                    |     1 +
+ .claude/settings.json                              |    74 +-
+ .claude/skills                                     |     1 -
+ .claude/skills/code-review                         |     1 +
+ .claude/skills/committing                          |     1 +
+ .claude/skills/creating-agents                     |     1 +
+ .claude/skills/creating-issues                     |     1 +
+ .claude/skills/decomposing-issues                  |     1 +
+ .claude/skills/diagnosing-bugs                     |     1 +
+ .claude/skills/landing-a-pr                        |     1 +
+ .claude/skills/tuning-the-harness                  |     1 +
+ .github/workflows/ci.yml                           |   138 -
+ .gitignore                                         |     6 +-
+ .harness/codex-r1.out                              | 14190 +++++++++++++++++++
+ .harness/codex-r2.out                              |  3043 ++++
+ .harness/par-build.out                             |     3 +
+ .harness/par-design.out                            |     5 +
+ .harness/speed-build.out                           |   140 +
+ .harness/speed.out                                 |    28 +
+ .harness/verify-chain.out                          |   177 +
+ .harness/verify-ideate.out                         |    23 +
+ .harness/verify-pick.out                           |     5 +
+ .harness/verify-work.out                           |    30 +
+ CLAUDE.md                                          |    37 +-
+ README.md                                          |     2 +-
+ docs/README.md                                     |     2 +
+ docs/decisions/2026-07-25-specialist-roster.md     |    10 +-
+ docs/design/gates.md                               |   150 +
+ .../APP-323-harness-v004-skeleton/artifact.html    |   835 ++
+ .../APP-323-harness-v004-skeleton/decisions.md     |    15 +
+ .../APP-323-harness-v004-skeleton/diagnosis.md     |   278 +
+ docs/issues/APP-323-harness-v004-skeleton/goal.md  |   322 +
+ .../APP-323-harness-v004-skeleton/overview.html    |   366 +
+ .../issues/APP-323-harness-v004-skeleton/report.md |   133 +
+ docs/issues/APP-323-harness-v004-skeleton/spec.md  |   151 +
+ .../issues/APP-327-harness-loop-tests/challenge.md |   231 +
+ docs/issues/APP-327-harness-loop-tests/plan.md     |    65 +
+ docs/issues/APP-327-harness-loop-tests/spec.md     |   262 +
+ harness/current                                    |     1 +
+ harness/findings-ledger.md                         |     6 +
+ harness/gates-ledger.tsv                           |     6 +
+ harness/metrics.tsv                                |    96 +
+ harness/v004-2026-08-01/README.md                  |   296 +
+ harness/v004-2026-08-01/agents/analyst/AGENT.md    |    68 +
+ harness/v004-2026-08-01/agents/analyst/checks.sh   |    20 +
+ harness/v004-2026-08-01/agents/analyst/run.sh      |     5 +
+ harness/v004-2026-08-01/agents/approver/AGENT.md   |    66 +
+ harness/v004-2026-08-01/agents/approver/checks.sh  |    23 +
+ harness/v004-2026-08-01/agents/approver/run.sh     |     5 +
+ harness/v004-2026-08-01/agents/build-lead/AGENT.md |    74 +
+ .../v004-2026-08-01/agents/build-lead/checks.sh    |    37 +
+ harness/v004-2026-08-01/agents/build-lead/run.sh   |     5 +
+ harness/v004-2026-08-01/agents/challenger/AGENT.md |    68 +
+ .../v004-2026-08-01/agents/challenger/checks.sh    |    16 +
+ harness/v004-2026-08-01/agents/challenger/run.sh   |     5 +
+ .../v004-2026-08-01/agents/design-lead/AGENT.md    |    80 +
+ .../v004-2026-08-01/agents/design-lead/checks.sh   |    56 +
+ harness/v004-2026-08-01/agents/design-lead/run.sh  |     5 +
+ harness/v004-2026-08-01/agents/designer/AGENT.md   |    84 +
+ harness/v004-2026-08-01/agents/designer/checks.sh  |    54 +
+ harness/v004-2026-08-01/agents/designer/run.sh     |     5 +
+ .../v004-2026-08-01/agents/docs-engineer/AGENT.md  |    72 +
+ .../v004-2026-08-01/agents/docs-engineer/checks.sh |    42 +
+ .../v004-2026-08-01/agents/docs-engineer/run.sh    |     5 +
+ .../agents/harness-workflow-engineer/AGENT.md      |    53 +
+ .../agents/harness-workflow-engineer/checks.sh     |    13 +
+ .../agents/harness-workflow-engineer/run.sh        |     5 +
+ .../v004-2026-08-01/agents/implementer/AGENT.md    |    52 +
+ .../v004-2026-08-01/agents/implementer/checks.sh   |    25 +
+ harness/v004-2026-08-01/agents/implementer/run.sh  |     5 +
+ .../v004-2026-08-01/agents/issue-writer/AGENT.md   |    58 +
+ .../v004-2026-08-01/agents/issue-writer/checks.sh  |    18 +
+ harness/v004-2026-08-01/agents/issue-writer/run.sh |     5 +
+ .../agents/langgraph-engineer/AGENT.md             |    53 +
+ .../agents/langgraph-engineer/checks.sh            |    13 +
+ .../agents/langgraph-engineer/run.sh               |     5 +
+ .../agents/llmops-engineer/AGENT.md                |    53 +
+ .../agents/llmops-engineer/checks.sh               |    13 +
+ .../v004-2026-08-01/agents/llmops-engineer/run.sh  |     5 +
+ .../v004-2026-08-01/agents/qa-engineer/AGENT.md    |    62 +
+ .../v004-2026-08-01/agents/qa-engineer/checks.sh   |    32 +
+ harness/v004-2026-08-01/agents/qa-engineer/run.sh  |     5 +
+ harness/v004-2026-08-01/agents/reviewer/AGENT.md   |    55 +
+ harness/v004-2026-08-01/agents/reviewer/checks.sh  |    22 +
+ harness/v004-2026-08-01/agents/reviewer/run.sh     |     5 +
+ harness/v004-2026-08-01/agents/scout/AGENT.md      |    61 +
+ harness/v004-2026-08-01/agents/scout/checks.sh     |    14 +
+ harness/v004-2026-08-01/agents/scout/run.sh        |     5 +
+ harness/v004-2026-08-01/agents/surveyor/AGENT.md   |    48 +
+ harness/v004-2026-08-01/agents/surveyor/checks.sh  |    16 +
+ harness/v004-2026-08-01/agents/surveyor/run.sh     |     5 +
+ harness/v004-2026-08-01/agents/triager/AGENT.md    |    65 +
+ harness/v004-2026-08-01/agents/triager/checks.sh   |    22 +
+ harness/v004-2026-08-01/agents/triager/run.sh      |     5 +
+ harness/v004-2026-08-01/bin/wf                     |    48 +
+ harness/v004-2026-08-01/bin/wf-answer              |    34 +
+ harness/v004-2026-08-01/bin/wf-metrics             |    88 +
+ harness/v004-2026-08-01/bin/wf-par                 |   121 +
+ harness/v004-2026-08-01/bin/wf-score               |   102 +
+ harness/v004-2026-08-01/bin/wf-watch               |    50 +
+ harness/v004-2026-08-01/board/board.sh             |   127 +
+ harness/v004-2026-08-01/board/sections.sh          |   190 +
+ harness/v004-2026-08-01/board/style.sh             |    69 +
+ .../v004-2026-08-01/hooks/block-harness-edits.sh   |    71 +
+ harness/v004-2026-08-01/hooks/record.sh            |   177 +
+ harness/v004-2026-08-01/lib/agent.sh               |   158 +
+ harness/v004-2026-08-01/lib/assert.sh              |   143 +
+ harness/v004-2026-08-01/lib/gate.sh                |    46 +
+ harness/v004-2026-08-01/lib/judge.sh               |   122 +
+ harness/v004-2026-08-01/lib/pane.sh                |   156 +
+ harness/v004-2026-08-01/lib/run.sh                 |   278 +
+ harness/v004-2026-08-01/lib/screen.sh              |    76 +
+ harness/v004-2026-08-01/lib/stages.sh              |    44 +
+ harness/v004-2026-08-01/lib/state.sh               |   188 +
+ harness/v004-2026-08-01/lib/term.sh                |    41 +
+ harness/v004-2026-08-01/lib/wf.sh                  |    26 +
+ harness/v004-2026-08-01/rules/autonomous-run.md    |    63 +
+ harness/v004-2026-08-01/rules/docs-layout.md       |    28 +
+ harness/v004-2026-08-01/rules/issue-tracking.md    |    76 +
+ harness/v004-2026-08-01/rules/reading-fast.md      |    65 +
+ harness/v004-2026-08-01/rules/visualize.md         |    47 +
+ harness/v004-2026-08-01/rules/writing-agents.md    |   101 +
+ harness/v004-2026-08-01/rules/writing-code.md      |   143 +
+ harness/v004-2026-08-01/rules/writing-issues.md    |    45 +
+ .../v004-2026-08-01/skills/code-review/SKILL.md    |    90 +
+ .../skills/code-review/codex-review-prompt.md      |    13 +
+ .../skills/code-review/codex-review-protocol.md    |   193 +
+ harness/v004-2026-08-01/skills/committing/SKILL.md |    65 +
+ .../skills/creating-agents/SKILL.md                |    91 +
+ .../skills/creating-issues/SKILL.md                |    45 +
+ .../skills/decomposing-issues/SKILL.md             |    47 +
+ .../skills/diagnosing-bugs/SKILL.md                |    31 +
+ .../v004-2026-08-01/skills/landing-a-pr/SKILL.md   |    80 +
+ .../skills/tuning-the-harness/SKILL.md             |   116 +
+ harness/v004-2026-08-01/templates/challenge.md     |    38 +
+ harness/v004-2026-08-01/templates/plan.md          |    38 +
+ harness/v004-2026-08-01/templates/review.md        |    29 +
+ harness/v004-2026-08-01/templates/spec.md          |   107 +
+ harness/v004-2026-08-01/workflows/build/about      |     2 +
+ .../v004-2026-08-01/workflows/build/gates/ready.sh |    14 +
+ .../v004-2026-08-01/workflows/build/needs-issue    |     0
+ harness/v004-2026-08-01/workflows/build/panes      |     7 +
+ .../workflows/build/stages/10-build.sh             |     8 +
+ .../workflows/build/stages/20-checks.sh            |     9 +
+ harness/v004-2026-08-01/workflows/checks/about     |     2 +
+ harness/v004-2026-08-01/workflows/checks/panes     |     3 +
+ .../workflows/checks/stages/10-ruff.sh             |     5 +
+ .../workflows/checks/stages/20-mypy.sh             |     5 +
+ .../workflows/checks/stages/30-imports.sh          |     5 +
+ .../workflows/checks/stages/40-pytest.sh           |     7 +
+ .../workflows/checks/stages/90-report.sh           |     5 +
+ harness/v004-2026-08-01/workflows/design/about     |     2 +
+ .../workflows/design/gates/design.sh               |    38 +
+ .../v004-2026-08-01/workflows/design/needs-issue   |     0
+ harness/v004-2026-08-01/workflows/design/panes     |     3 +
+ .../workflows/design/stages/10-design.sh           |     7 +
+ .../workflows/design/stages/20-settle.sh           |     9 +
+ harness/v004-2026-08-01/workflows/diagnose/about   |     2 +
+ .../v004-2026-08-01/workflows/diagnose/brief.md    |    10 +
+ harness/v004-2026-08-01/workflows/diagnose/panes   |     3 +
+ .../workflows/diagnose/stages/10-sources.sh        |    17 +
+ .../workflows/diagnose/stages/20-analyze.sh        |    12 +
+ harness/v004-2026-08-01/workflows/ideate/about     |     2 +
+ harness/v004-2026-08-01/workflows/ideate/brief.md  |    16 +
+ harness/v004-2026-08-01/workflows/ideate/panes     |     3 +
+ .../workflows/ideate/stages/10-scan.sh             |    12 +
+ harness/v004-2026-08-01/workflows/pick/about       |     2 +
+ .../workflows/pick/gates/still-valid.sh            |    18 +
+ harness/v004-2026-08-01/workflows/pick/needs-issue |     0
+ harness/v004-2026-08-01/workflows/pick/panes       |     3 +
+ .../workflows/pick/stages/10-verify.sh             |    12 +
+ .../workflows/pick/stages/15-triage.sh             |     6 +
+ .../workflows/pick/stages/20-branch.sh             |    28 +
+ .../workflows/pick/stages/30-folder.sh             |    10 +
+ harness/v004-2026-08-01/workflows/review/about     |     2 +
+ .../workflows/review/gates/clean.sh                |    33 +
+ .../v004-2026-08-01/workflows/review/needs-issue   |     0
+ harness/v004-2026-08-01/workflows/review/panes     |     3 +
+ .../workflows/review/stages/10-review.sh           |     5 +
+ .../workflows/review/stages/20-settle.sh           |     6 +
+ harness/v004-2026-08-01/workflows/work/about       |     2 +
+ harness/v004-2026-08-01/workflows/work/needs-issue |     0
+ harness/v004-2026-08-01/workflows/work/panes       |     3 +
+ .../workflows/work/stages/10-pick.sh               |     4 +
+ .../workflows/work/stages/20-design.sh             |     4 +
+ .../workflows/work/stages/30-build.sh              |    11 +
+ .../workflows/work/stages/40-review.sh             |     5 +
+ tests/unit/rules/test_agents.py                    |   153 +
+ tests/unit/rules/test_shell_size.py                |    77 +
+ tests/unit/rules/test_workflows.py                 |    71 +
+ 216 files changed, 27169 insertions(+), 158 deletions(-)
+
+--- CHANGED ---
+D	.claude/agents
+A	.claude/agents/analyst
+A	.claude/agents/approver
+A	.claude/agents/build-lead
+A	.claude/agents/challenger
+A	.claude/agents/design-lead
+A	.claude/agents/designer
+A	.claude/agents/docs-engineer
+A	.claude/agents/harness-workflow-engineer
+A	.claude/agents/implementer
+A	.claude/agents/issue-writer
+A	.claude/agents/langgraph-engineer
+A	.claude/agents/llmops-engineer
+A	.claude/agents/qa-engineer
+A	.claude/agents/reviewer
+A	.claude/agents/scout
+A	.claude/agents/surveyor
+A	.claude/agents/triager
+D	.claude/rules
+A	.claude/rules/autonomous-run.md
+A	.claude/rules/docs-layout.md
+A	.claude/rules/issue-tracking.md
+A	.claude/rules/reading-fast.md
+A	.claude/rules/visualize.md
+A	.claude/rules/writing-agents.md
+A	.claude/rules/writing-code.md
+A	.claude/rules/writing-issues.md
+M	.claude/settings.json
+D	.claude/skills
+A	.claude/skills/code-review
+A	.claude/skills/committing
+A	.claude/skills/creating-agents
+A	.claude/skills/creating-issues
+A	.claude/skills/decomposing-issues
+A	.claude/skills/diagnosing-bugs
+A	.claude/skills/landing-a-pr
+A	.claude/skills/tuning-the-harness
+D	.github/workflows/ci.yml
+M	.gitignore
+A	.harness/codex-r1.out
+A	.harness/codex-r2.out
+A	.harness/par-build.out
+A	.harness/par-design.out
+A	.harness/speed-build.out
+A	.harness/speed.out
+A	.harness/verify-chain.out
+A	.harness/verify-ideate.out
+A	.harness/verify-pick.out
+A	.harness/verify-work.out
+M	CLAUDE.md
+M	README.md
+M	docs/README.md
+M	docs/decisions/2026-07-25-specialist-roster.md
+A	docs/design/gates.md
+A	docs/issues/APP-323-harness-v004-skeleton/artifact.html
+A	docs/issues/APP-323-harness-v004-skeleton/decisions.md
+A	docs/issues/APP-323-harness-v004-skeleton/diagnosis.md
+A	docs/issues/APP-323-harness-v004-skeleton/goal.md
+A	docs/issues/APP-323-harness-v004-skeleton/overview.html
+A	docs/issues/APP-323-harness-v004-skeleton/report.md
+A	docs/issues/APP-323-harness-v004-skeleton/spec.md
+A	docs/issues/APP-327-harness-loop-tests/challenge.md
+A	docs/issues/APP-327-harness-loop-tests/plan.md
+A	docs/issues/APP-327-harness-loop-tests/spec.md
+A	harness/current
+M	harness/findings-ledger.md
+A	harness/gates-ledger.tsv
+A	harness/metrics.tsv
+A	harness/v004-2026-08-01/README.md
+A	harness/v004-2026-08-01/agents/analyst/AGENT.md
+A	harness/v004-2026-08-01/agents/analyst/checks.sh
+A	harness/v004-2026-08-01/agents/analyst/run.sh
+A	harness/v004-2026-08-01/agents/approver/AGENT.md
+A	harness/v004-2026-08-01/agents/approver/checks.sh
+A	harness/v004-2026-08-01/agents/approver/run.sh
+A	harness/v004-2026-08-01/agents/build-lead/AGENT.md
+A	harness/v004-2026-08-01/agents/build-lead/checks.sh
+A	harness/v004-2026-08-01/agents/build-lead/run.sh
+A	harness/v004-2026-08-01/agents/challenger/AGENT.md
+A	harness/v004-2026-08-01/agents/challenger/checks.sh
+A	harness/v004-2026-08-01/agents/challenger/run.sh
+A	harness/v004-2026-08-01/agents/design-lead/AGENT.md
+A	harness/v004-2026-08-01/agents/design-lead/checks.sh
+A	harness/v004-2026-08-01/agents/design-lead/run.sh
+A	harness/v004-2026-08-01/agents/designer/AGENT.md
+A	harness/v004-2026-08-01/agents/designer/checks.sh
+A	harness/v004-2026-08-01/agents/designer/run.sh
+A	harness/v004-2026-08-01/agents/docs-engineer/AGENT.md
+A	harness/v004-2026-08-01/agents/docs-engineer/checks.sh
+A	harness/v004-2026-08-01/agents/docs-engineer/run.sh
+A	harness/v004-2026-08-01/agents/harness-workflow-engineer/AGENT.md
+A	harness/v004-2026-08-01/agents/harness-workflow-engineer/checks.sh
+A	harness/v004-2026-08-01/agents/harness-workflow-engineer/run.sh
+A	harness/v004-2026-08-01/agents/implementer/AGENT.md
+A	harness/v004-2026-08-01/agents/implementer/checks.sh
+A	harness/v004-2026-08-01/agents/implementer/run.sh
+A	harness/v004-2026-08-01/agents/issue-writer/AGENT.md
+A	harness/v004-2026-08-01/agents/issue-writer/checks.sh
+A	harness/v004-2026-08-01/agents/issue-writer/run.sh
+A	harness/v004-2026-08-01/agents/langgraph-engineer/AGENT.md
+A	harness/v004-2026-08-01/agents/langgraph-engineer/checks.sh
+A	harness/v004-2026-08-01/agents/langgraph-engineer/run.sh
+A	harness/v004-2026-08-01/agents/llmops-engineer/AGENT.md
+A	harness/v004-2026-08-01/agents/llmops-engineer/checks.sh
+A	harness/v004-2026-08-01/agents/llmops-engineer/run.sh
+A	harness/v004-2026-08-01/agents/qa-engineer/AGENT.md
+A	harness/v004-2026-08-01/agents/qa-engineer/checks.sh
+A	harness/v004-2026-08-01/agents/qa-engineer/run.sh
+A	harness/v004-2026-08-01/agents/reviewer/AGENT.md
+A	harness/v004-2026-08-01/agents/reviewer/checks.sh
+A	harness/v004-2026-08-01/agents/reviewer/run.sh
+A	harness/v004-2026-08-01/agents/scout/AGENT.md
+A	harness/v004-2026-08-01/agents/scout/checks.sh
+A	harness/v004-2026-08-01/agents/scout/run.sh
+A	harness/v004-2026-08-01/agents/surveyor/AGENT.md
+A	harness/v004-2026-08-01/agents/surveyor/checks.sh
+A	harness/v004-2026-08-01/agents/surveyor/run.sh
+A	harness/v004-2026-08-01/agents/triager/AGENT.md
+A	harness/v004-2026-08-01/agents/triager/checks.sh
+A	harness/v004-2026-08-01/agents/triager/run.sh
+A	harness/v004-2026-08-01/bin/wf
+A	harness/v004-2026-08-01/bin/wf-answer
+A	harness/v004-2026-08-01/bin/wf-metrics
+A	harness/v004-2026-08-01/bin/wf-par
+A	harness/v004-2026-08-01/bin/wf-score
+A	harness/v004-2026-08-01/bin/wf-watch
+A	harness/v004-2026-08-01/board/board.sh
+A	harness/v004-2026-08-01/board/sections.sh
+A	harness/v004-2026-08-01/board/style.sh
+A	harness/v004-2026-08-01/hooks/block-harness-edits.sh
+A	harness/v004-2026-08-01/hooks/record.sh
+A	harness/v004-2026-08-01/lib/agent.sh
+A	harness/v004-2026-08-01/lib/assert.sh
+A	harness/v004-2026-08-01/lib/gate.sh
+A	harness/v004-2026-08-01/lib/judge.sh
+A	harness/v004-2026-08-01/lib/pane.sh
+A	harness/v004-2026-08-01/lib/run.sh
+A	harness/v004-2026-08-01/lib/screen.sh
+A	harness/v004-2026-08-01/lib/stages.sh
+A	harness/v004-2026-08-01/lib/state.sh
+A	harness/v004-2026-08-01/lib/term.sh
+A	harness/v004-2026-08-01/lib/wf.sh
+A	harness/v004-2026-08-01/rules/autonomous-run.md
+A	harness/v004-2026-08-01/rules/docs-layout.md
+A	harness/v004-2026-08-01/rules/issue-tracking.md
+A	harness/v004-2026-08-01/rules/reading-fast.md
+A	harness/v004-2026-08-01/rules/visualize.md
+A	harness/v004-2026-08-01/rules/writing-agents.md
+A	harness/v004-2026-08-01/rules/writing-code.md
+A	harness/v004-2026-08-01/rules/writing-issues.md
+A	harness/v004-2026-08-01/skills/code-review/SKILL.md
+A	harness/v004-2026-08-01/skills/code-review/codex-review-prompt.md
+A	harness/v004-2026-08-01/skills/code-review/codex-review-protocol.md
+A	harness/v004-2026-08-01/skills/committing/SKILL.md
+A	harness/v004-2026-08-01/skills/creating-agents/SKILL.md
+A	harness/v004-2026-08-01/skills/creating-issues/SKILL.md
+A	harness/v004-2026-08-01/skills/decomposing-issues/SKILL.md
+A	harness/v004-2026-08-01/skills/diagnosing-bugs/SKILL.md
+A	harness/v004-2026-08-01/skills/landing-a-pr/SKILL.md
+A	harness/v004-2026-08-01/skills/tuning-the-harness/SKILL.md
+A	harness/v004-2026-08-01/templates/challenge.md
+A	harness/v004-2026-08-01/templates/plan.md
+A	harness/v004-2026-08-01/templates/review.md
+A	harness/v004-2026-08-01/templates/spec.md
+A	harness/v004-2026-08-01/workflows/build/about
+A	harness/v004-2026-08-01/workflows/build/gates/ready.sh
+A	harness/v004-2026-08-01/workflows/build/needs-issue
+A	harness/v004-2026-08-01/workflows/build/panes
+A	harness/v004-2026-08-01/workflows/build/stages/10-build.sh
+A	harness/v004-2026-08-01/workflows/build/stages/20-checks.sh
+A	harness/v004-2026-08-01/workflows/checks/about
+A	harness/v004-2026-08-01/workflows/checks/panes
+A	harness/v004-2026-08-01/workflows/checks/stages/10-ruff.sh
+A	harness/v004-2026-08-01/workflows/checks/stages/20-mypy.sh
+A	harness/v004-2026-08-01/workflows/checks/stages/30-imports.sh
+A	harness/v004-2026-08-01/workflows/checks/stages/40-pytest.sh
+A	harness/v004-2026-08-01/workflows/checks/stages/90-report.sh
+A	harness/v004-2026-08-01/workflows/design/about
+A	harness/v004-2026-08-01/workflows/design/gates/design.sh
+A	harness/v004-2026-08-01/workflows/design/needs-issue
+A	harness/v004-2026-08-01/workflows/design/panes
+A	harness/v004-2026-08-01/workflows/design/stages/10-design.sh
+A	harness/v004-2026-08-01/workflows/design/stages/20-settle.sh
+A	harness/v004-2026-08-01/workflows/diagnose/about
+A	harness/v004-2026-08-01/workflows/diagnose/brief.md
+A	harness/v004-2026-08-01/workflows/diagnose/panes
+A	harness/v004-2026-08-01/workflows/diagnose/stages/10-sources.sh
+A	harness/v004-2026-08-01/workflows/diagnose/stages/20-analyze.sh
+A	harness/v004-2026-08-01/workflows/ideate/about
+A	harness/v004-2026-08-01/workflows/ideate/brief.md
+A	harness/v004-2026-08-01/workflows/ideate/panes
+A	harness/v004-2026-08-01/workflows/ideate/stages/10-scan.sh
+A	harness/v004-2026-08-01/workflows/pick/about
+A	harness/v004-2026-08-01/workflows/pick/gates/still-valid.sh
+A	harness/v004-2026-08-01/workflows/pick/needs-issue
+A	harness/v004-2026-08-01/workflows/pick/panes
+A	harness/v004-2026-08-01/workflows/pick/stages/10-verify.sh
+A	harness/v004-2026-08-01/workflows/pick/stages/15-triage.sh
+A	harness/v004-2026-08-01/workflows/pick/stages/20-branch.sh
+A	harness/v004-2026-08-01/workflows/pick/stages/30-folder.sh
+A	harness/v004-2026-08-01/workflows/review/about
+A	harness/v004-2026-08-01/workflows/review/gates/clean.sh
+A	harness/v004-2026-08-01/workflows/review/needs-issue
+A	harness/v004-2026-08-01/workflows/review/panes
+A	harness/v004-2026-08-01/workflows/review/stages/10-review.sh
+A	harness/v004-2026-08-01/workflows/review/stages/20-settle.sh
+A	harness/v004-2026-08-01/workflows/work/about
+A	harness/v004-2026-08-01/workflows/work/needs-issue
+A	harness/v004-2026-08-01/workflows/work/panes
+A	harness/v004-2026-08-01/workflows/work/stages/10-pick.sh
+A	harness/v004-2026-08-01/workflows/work/stages/20-design.sh
+A	harness/v004-2026-08-01/workflows/work/stages/30-build.sh
+A	harness/v004-2026-08-01/workflows/work/stages/40-review.sh
+A	tests/unit/rules/test_agents.py
+A	tests/unit/rules/test_shell_size.py
+A	tests/unit/rules/test_workflows.py
+
+exec
+/bin/zsh -lc "export UV_CACHE_DIR=/tmp/uv-cache; uv run pytest -m 'not eval and not integration and not e2e' tests/unit/rules/test_workflows.py tests/unit/rules/test_agents.py tests/unit/rules/test_shell_size.py; printf '\\n--- PICK + RUNNER ---\\n'; sed -n '1,220p' harness/current/workflows/pick/stages/{10-verify.sh,15-triage.sh,20-branch.sh,30-folder.sh}; sed -n '1,340p' harness/current/lib/run.sh; printf '\\n--- SHELLCHECK ---\\n'; command -v shellcheck && shellcheck harness/current/bin/* harness/current/lib/*.sh harness/current/workflows/*/{stages,gates}/*.sh 2>&1 | head -200" in /Users/min/Projects/HeyMoa/heymoa-agent
+ exited 1 in 1077ms:
+============================= test session starts ==============================
+platform darwin -- Python 3.12.13, pytest-9.1.1, pluggy-1.6.0
+cachedir: .cache/pytest
+rootdir: /Users/min/Projects/HeyMoa/heymoa-agent
+configfile: pyproject.toml
+plugins: langsmith-0.10.9, asyncio-1.4.0, anyio-4.14.2
+asyncio: mode=Mode.AUTO, debug=False, asyncio_default_fixture_loop_scope=None, asyncio_default_test_loop_scope=function
+collected 301 items
+
+tests/unit/rules/test_workflows.py ................                      [  5%]
+tests/unit/rules/test_agents.py ........................................ [ 18%]
+...............................................................s.......s [ 42%]
+.......                                                                  [ 44%]
+tests/unit/rules/test_shell_size.py .................................... [ 56%]
+................................................ssss.sss.s.s.sssssssssss [ 80%]
+.sssssssss.s...................sssssssss.ssssssss.s.ssssss               [100%]
+
+======================= 245 passed, 56 skipped in 0.27s ========================
+
+--- PICK + RUNNER ---
+#!/usr/bin/env bash
+# wf:desc 이슈가 아직 유효한가
+source "$WF_LIB"
+# 이슈는 며칠 전 상태를 적어 둔 것이라 이미 구현돼 있을 수 있습니다.
+# APP-99와 APP-100이 실제로 다른 이슈를 하다가 닫혔습니다.
+d=$(ls -d "$PWD"/docs/issues/"$WF_ISSUE"-* 2>/dev/null | head -1)
+if [ -n "$d" ]; then
+  wf_log "이미 폴더가 있습니다 — ${d#"$PWD"/}"
+  wf_note "이어서 합니다"
+else
+  wf_log "새 이슈입니다"
+fi
+#!/usr/bin/env bash
+# wf:desc 이슈가 아직 맞는 이슈인가
+# wf:gate gates/still-valid.sh
+# wf:retry 1
+source "$WF_LIB"
+"$WF_AGENTS/triager/run.sh" "$WF_ISSUE"
+#!/usr/bin/env bash
+# wf:desc 브랜치를 판다
+source "$WF_LIB"
+base="${WF_BASE:-dev}"
+n=$(printf '%s' "$WF_ISSUE" | tr 'A-Z' 'a-z')
+
+cur=$(git rev-parse --abbrev-ref HEAD)
+case "$cur" in
+  */"$n"/*) wf_log "이미 그 브랜치입니다 — $cur"; exit 0 ;;
+esac
+
+[ -z "$(git status --porcelain)" ] || {
+  wf_log "커밋 안 한 변경이 있습니다. 먼저 정리하세요"
+  exit 1
+}
+git fetch origin -q && git checkout -q "$base" && git reset -q --hard "origin/$base" || exit 1
+
+# 이름을 못 정하면 여기서 멈춥니다. 그냥 통과시키면 다음 단계가 `$base` 를
+# slug 로 읽어 `docs/issues/APP-N-dev` 같은 폴더를 만듭니다
+slug="${WF_SLUG:-}"
+if [ -z "$slug" ]; then
+  wf_log "브랜치 이름이 필요합니다 — WF_SLUG 로 <영문-slug> 를 주세요"
+  wf_log "예: WF_SLUG=harness-loop-tests wf pick $WF_ISSUE"
+  exit 1
+fi
+type="${WF_TYPE:-chore}"
+git checkout -q -B "$type/$n/$slug" || exit 1
+wf_log "브랜치: $type/$n/$slug"
+#!/usr/bin/env bash
+# wf:desc 이슈 폴더와 spec 자리
+# wf:on_ok end
+source "$WF_LIB"
+branch=$(git rev-parse --abbrev-ref HEAD)
+slug=${branch##*/}
+d="docs/issues/${WF_ISSUE}-${slug}"
+mkdir -p "$d" || exit 1
+[ -f "$d/spec.md" ] || cp "$WF_AGENTS/../templates/spec.md" "$d/spec.md"
+wf_log "$d 를 만들었습니다"
+#!/usr/bin/env bash
+# wf 러너 — 단계 스크립트를 순서대로 실행하고, 선언된 대로 분기한다.
+#
+#   wf-run.sh [파이프라인디렉터리] [--from 단계] [--name 이름]
+#
+# 파이프라인 디렉터리 기본값은 `.wf` 이고, 단계는 그 아래 `stages/` 다.
+# 단계 파일은 실행 가능해야 한다(chmod +x). 번호 접두가 기본 순서다.
+#
+# 분기
+#   # wf:on_ok   <단계>   성공하면 여기로. 없으면 다음 번호
+#   # wf:on_fail <단계>   실패하면 여기로. 없으면 중단
+#   wf_goto <단계>        스크립트 안에서 런타임 분기 (선언을 덮는다)
+#
+#   `end` 는 예약어다 — 파이프라인을 끝낸다. 실패 전용 갈래(90-*)가
+#   번호순으로 딸려 들어오는 것을 막으려면 마지막 정상 단계에 `on_ok end` 를 준다.
+#
+# 게이트 — 켜고 끄는 플래그가 아니라 **누가 판정하나**다
+#   # wf:gate human             사람이 판정한다. wf_gate_pass 로 통과
+#   # wf:gate gates/spec.sh     그 스크립트가 판정한다
+#
+#   판정자는 넷 중 하나를 한다.
+#     그냥 exit 0                     → 통과
+#     exit != 0                       → 막힌다. on_fail 로 가거나 중단한다
+#     wf_gate <물음> [선택지…]         → 답을 받아 판정자를 다시 부른다
+#     wf_goto <단계>                  → 이 단계를 건너뛰고 그리로 간다 ("다시 짜와")
+#
+#   물으면 답이 `WF_ANSWER` 로 돌아온다. attended 면 사람이 대화창에서 답하고
+#   (`bin/wf-answer`), unattended 면 main 이 골라서 `decisions.md` 에 남긴다.
+#   판정자는 `WF_MODE` 를 보고 갈라 쓴다.
+#
+# 재시도
+#   # wf:retry 2          실패 시 두 번 더
+
+set -u
+DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+source "$DIR/wf.sh"
+source "$DIR/judge.sh"
+source "$DIR/screen.sh"
+
+PIPE=".wf"
+FROM=""
+NAME=""
+MODE="attended"
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --from) FROM=$2; shift 2 ;;
+    --name) NAME=$2; shift 2 ;;
+    --mode) MODE=$2; shift 2 ;;
+    -*) shift ;;
+    *) PIPE=$1; shift ;;
+  esac
+done
+
+case "$MODE" in
+  attended | unattended) ;;
+  *) echo "모드는 attended 나 unattended 입니다: $MODE" >&2; exit 1 ;;
+esac
+export WF_MODE="$MODE"
+
+[ -d "$PIPE/stages" ] || {
+  echo "단계 디렉터리가 없습니다: $PIPE/stages" >&2
+  exit 1
+}
+
+export WF_STAGES="$PIPE/stages"
+export WF_LIB="$DIR/wf.sh"        # 단계 스크립트가 source 해서 wf_log 등을 쓴다
+export WF_AGENTS="$DIR/../agents"  # 단계가 직군을 부르는 자리
+export WF_BIN="$DIR/../bin"        # 단계가 다른 워크플로를 부르는 자리
+export WF_RUN="${NAME:-$(basename "$(cd "$PIPE/.." && pwd)")}"
+
+# 이슈가 있어야 도는 파이프라인은 `needs-issue` 파일로 선언한다.
+# 스크립트를 grep 하면 `${WF_ISSUE:-none}` 처럼 없어도 되는 자리까지 걸린다
+if [ -f "$PIPE/needs-issue" ] && [ -z "${WF_ISSUE:-}" ]; then
+  echo "이 워크플로는 이슈가 필요합니다: wf $WF_RUN APP-<번호>" >&2
+  exit 1
+fi
+
+# hook은 pane 단위로 쓰고 러너는 이름 단위로 써서 상태 자리가 갈린다.
+# 세션 상태에 "지금 이 워크플로가 돈다"를 한 줄 남겨 보드가 따라오게 한다.
+# 세션 밖(cron·CI)이면 가리킬 자리가 없으므로 조용히 지나간다.
+_session_state() {
+  local pane=${TMUX_PANE:-${WEZTERM_PANE:-}}
+  pane=${pane#%}
+  [ -n "$pane" ] || return 1
+  printf '%s/%s/%s.state' \
+    "${HARNESS_RUNS:-${CLAUDE_PROJECT_DIR:-$PWD}/.harness/runs}" "$pane" "$pane"
+}
+
+# 링크는 스택이다. 워크플로가 워크플로를 부르면 안쪽 것을 보여줘야 한다.
+# 보드는 첫 줄만 읽으므로 새로 시작한 것이 맨 앞에 온다.
+_unlink_session() {
+  local f tmp
+  f=$(_session_state) || return 0
+  [ -f "$f" ] || return 0
+  tmp="$f.$$"
+  grep -v "^meta	wf	$WF_RUN	" "$f" >"$tmp" 2>/dev/null &&
+    mv -f "$tmp" "$f" 2>/dev/null || rm -f "$tmp" 2>/dev/null
+}
+
+_link_session() {
+  local f tmp
+  f=$(_session_state) || return 0
+  [ -f "$f" ] || return 0
+  tmp="$f.$$"
+  { printf 'meta\twf\t%s\t%s\n' "$WF_RUN" "$WF_DIR"
+    grep -v "^meta	wf	$WF_RUN	" "$f"; } >"$tmp" 2>/dev/null &&
+    mv -f "$tmp" "$f" 2>/dev/null || rm -f "$tmp" 2>/dev/null
+}
+
+# 이름 → 파일 경로
+path_of() {
+  local want=$1 f
+  while IFS= read -r f; do
+    [ "$(wf_stage_name "$f")" = "$want" ] && { printf '%s' "$f"; return 0; }
+  done < <(wf_stage_files "$WF_STAGES")
+  return 1
+}
+
+# 번호순 다음 단계
+next_of() {
+  local cur=$1 f seen=0
+  while IFS= read -r f; do
+    if [ "$seen" = 1 ]; then
+      wf_stage_name "$f"
+      return 0
+    fi
+    [ "$(wf_stage_name "$f")" = "$cur" ] && seen=1
+  done < <(wf_stage_files "$WF_STAGES")
+  return 1
+}
+
+first_stage() { wf_stage_files "$WF_STAGES" | head -n1 | while IFS= read -r f; do wf_stage_name "$f"; done; }
+
+# 단계들이 산출물을 주고받는 자리. 러너가 만들고 지우지 않는다 —
+# 실패했을 때 남아 있어야 무엇이 나왔는지 볼 수 있다.
+export WF_WORK="${WF_WORK:-$WF_DIR/$WF_RUN.work}"
+mkdir -p "$WF_WORK"
+
+wf_clear
+wf_init "$WF_RUN" --label "${WF_LABEL:-$WF_RUN}" --stages-dir "$WF_STAGES" || {
+  echo "상태를 못 씁니다. 이대로 돌면 화면도 판정도 아무것도 못 봅니다." >&2
+  exit 1
+}
+_link_session
+# 바깥 워크플로가 없으면 이 실행이 화면 주인이다. 자식은 화면에 손대지 않는다
+WF_SCREEN_OWNER=0
+[ -z "${WF_PARENT:-}" ] && WF_SCREEN_OWNER=1
+screen_open "$PIPE"
+export WF_PARENT="${WF_PARENT:-$WF_RUN}"
+
+CUR="${FROM:-$(first_stage)}"
+[ -n "$CUR" ] || {
+  echo "실행할 단계가 없습니다. 파일이 실행 가능한지(chmod +x) 확인하세요." >&2
+  wf_done fail
+  exit 1
+}
+
+FAILED=0
+
+while [ -n "$CUR" ]; do
+  FILE=$(path_of "$CUR") || {
+    wf_log "✗ 단계를 찾지 못했습니다: $CUR"
+    FAILED=1
+    break
+  }
+
+  export WF_STAGE="$CUR"
+
+  # --- 게이트: 실행 전에 누가 판정한다 ---------------------------------------
+  GATE=$(wf_meta_word "$FILE" gate)
+  if [ -n "$GATE" ]; then
+    if run_gate "$CUR" "$FILE" "$GATE"; then
+      if [ -n "$GATE_NEXT" ]; then
+        wf_stage "$CUR" skip 0
+        [ "$GATE_NEXT" = "end" ] && break
+        CUR="$GATE_NEXT"
+        continue
+      fi
+    else
+      FAILED=1
+      NEXT=$(wf_meta_word "$FILE" on_fail)
+      [ -n "$NEXT" ] || break
+      [ "$NEXT" = "end" ] && break
+      CUR="$NEXT"
+      continue
+    fi
+  fi
+
+  # --- 실행 ----------------------------------------------------------------
+  RETRY=$(wf_meta_word "$FILE" retry); RETRY=${RETRY:-0}
+  DESC=$(wf_meta_of "$FILE" desc)
+  attempt=0
+  rc=1
+  t0=$(date +%s)
+
+  while :; do
+    attempt=$((attempt + 1))
+    if [ "$attempt" -gt 1 ]; then
+      wf_stage "$CUR" running 0 "${attempt}회차"
+      wf_log "재시도 ${attempt}/$((RETRY + 1))"
+    else
+      wf_stage "$CUR" running 0 "$DESC"
+    fi
+    _wf_put meta goto "" 2>/dev/null
+    [ "$attempt" -eq 1 ] && _wf_drop note "$CUR" 2>/dev/null
+
+    # 경과 시간을 계속 갱신하는 백그라운드 하나. 없으면 화면이 멈춰 보인다.
+    (
+      s=0
+      while :; do
+        sleep 1
+        s=$((s + 1))
+        wf_stage "$CUR" running "$s" "$DESC" 2>/dev/null || exit 0
+      done
+    ) &
+    TICKER=$!
+
+    "$FILE"
+    rc=$?
+
+    kill "$TICKER" 2>/dev/null
+    wait "$TICKER" 2>/dev/null
+
+    [ "$rc" -eq 0 ] && break
+    [ "$attempt" -gt "$RETRY" ] && break
+  done
+
+  t1=$(date +%s)
+  DUR=$((t1 - t0))
+
+  # --- 다음 단계 결정 -------------------------------------------------------
+  GOTO=$(awk -F'\t' '$1=="meta" && $2=="goto"{print $3; exit}' "$(_wf_file)" 2>/dev/null)
+
+  if [ "$rc" -eq 0 ]; then
+    wf_stage "$CUR" ok "$DUR" "$DESC"
+    wf_log "✓ $CUR (${DUR}s)"
+    NEXT="${GOTO:-$(wf_meta_word "$FILE" on_ok)}"
+    [ -n "$NEXT" ] || NEXT=$(next_of "$CUR" || true)
+  else
+    wf_stage "$CUR" fail "$DUR" "exit $rc"
+    wf_log "✗ $CUR (${DUR}s, exit $rc)"
+    _wf_out $'\a'
+    # 실패 경로를 한 번이라도 타면 전체는 실패다. 리포트를 잘 썼다고
+    # 빌드가 성공한 것이 아니다.
+    FAILED=1
+    NEXT="${GOTO:-$(wf_meta_word "$FILE" on_fail)}"
+    [ -n "$NEXT" ] || break # on_fail 이 없으면 중단한다
+  fi
+
+  [ "$NEXT" = "end" ] && break
+  CUR="$NEXT"
+done
+
+# 안 지나간 단계는 skip 으로 남긴다 — 어느 갈래로 갔는지가 보인다
+while IFS= read -r f; do
+  n=$(wf_stage_name "$f")
+  st=$(awk -F'\t' -v k="$n" '$1=="stage" && $2==k{print $3; exit}' "$(_wf_file)" 2>/dev/null)
+  [ "$st" = "pending" ] && wf_stage "$n" skip 0
+done < <(wf_stage_files "$WF_STAGES")
+
+unset WF_STAGE
+_unlink_session
+# 협업형은 화면을 남깁니다. 사람이 이어서 봐야 하는 것이 거기 떠 있습니다
+# 협업형은 사람이 이어서 봐야 하는 것이 떠 있으므로 그대로 둡니다
+[ "$(sed -n 2p "$PIPE/about" 2>/dev/null)" = "협업" ] || screen_close "$PIPE"
+
+# 협업형은 마지막에 main 에게 무엇을 이어받으라고 알려 줍니다.
+# 스크립트가 대화를 몰아갈 수는 없으므로 상만 차리고 넘깁니다
+if [ -f "$PIPE/brief.md" ] && [ "$FAILED" -eq 0 ]; then
+  printf '\n'; cat "$PIPE/brief.md"
+fi
+if [ "$FAILED" -eq 0 ]; then
+  wf_done ok
+  exit 0
+else
+  wf_done fail
+  exit 1
+fi
+
+--- SHELLCHECK ---
+
+exec
+/bin/zsh -lc "printf '%s\\n' '--- bin ---'; for f in harness/current/bin/*; do echo ==="'$f; sed -n '"'1,220p' \""'$f"; done; printf '"'%s\\n' '--- workflow scripts ---'; for f in harness/current/workflows/*/{stages,gates}/*.sh; do echo ==="'$f; cat "$f"; done' in /Users/min/Projects/HeyMoa/heymoa-agent
+ exited 1 in 0ms:
+--- bin ---
+zsh:1: ==harness/current/bin/wf not found
+
+exec
+/bin/zsh -lc "for f in harness/current/bin/*; do printf '\\n=== %s\\n' \""'$f"; sed -n '"'1,220p' \""'$f"; done; for f in harness/current/workflows/*/{stages,gates}/*.sh; do printf '"'\\n=== %s\\n' \""'$f"; cat "$f"; done' in /Users/min/Projects/HeyMoa/heymoa-agent
+ succeeded in 0ms:
+
+=== harness/current/bin/wf
+#!/usr/bin/env bash
+# 워크플로를 이름으로 돌립니다.
+#
+#   harness/current/bin/wf                   돌릴 수 있는 것 목록
+#   harness/current/bin/wf checks            돌린다
+#   harness/current/bin/wf work APP-327      이슈를 넘긴다
+#   harness/current/bin/wf work APP-327 --mode unattended
+#
+# 경로를 외우지 않아도 되게 하려는 것입니다. 보드의 WORKFLOWS 목록이 이 이름을 씁니다.
+
+set -uo pipefail
+here="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"   # 이 하네스 버전
+# 레포는 지금 있는 자리로 잡습니다. 하네스 위치로 잡으면 워크트리에서 돌 때
+# 상태가 원본 레포로 가고, 직군이 자기 프로젝트 폴더 밖으로 쓰려다 막힙니다
+repo="$(git rev-parse --show-toplevel 2>/dev/null)"
+[ -n "$repo" ] || repo="$(cd "$here/../.." && pwd)"
+
+_dirs() { find "$here/workflows" -maxdepth 1 -mindepth 1 -type d 2>/dev/null | sort; }
+_about() { head -n1 "$1/about" 2>/dev/null; }
+_stages() { find "$1/stages" -maxdepth 1 -type f -perm -u+x 2>/dev/null | wc -l | tr -d ' '; }
+
+if [ $# -eq 0 ]; then
+  printf '%-14s %-8s %s\n' 이름 단계 설명
+  while IFS= read -r d; do
+    [ -d "$d/stages" ] || continue
+    printf '%-14s %-8s %s\n' "${d##*/}" "$(_stages "$d")단계" "$(_about "$d")"
+  done < <(_dirs)
+  exit 0
+fi
+
+name=$1; shift
+dir=""
+while IFS= read -r d; do
+  [ "${d##*/}" = "$name" ] && { dir=$d; break; }
+done < <(_dirs)
+[ -n "$dir" ] || { echo "그런 워크플로가 없습니다: $name" >&2; exit 1; }
+
+# 이슈 키가 첫 인자로 오면 단계들이 볼 수 있게 넘깁니다
+case "${1:-}" in
+  APP-*) export WF_ISSUE=$1; shift ;;
+esac
+
+# 상태는 레포 안에 둡니다. TMPDIR 에 두면 노트북을 껐을 때 지난 실행이 사라집니다.
+# 물려받은 값을 쓰지 않습니다. 워크플로가 워크플로를 부르면 부모 자리에 겹쳐 씁니다
+export WF_DIR="${HARNESS_RUNS:-$repo/.harness/runs}/$name"
+unset WF_WORK   # 부모의 작업 자리를 물려받으면 산출물이 섞입니다
+
+exec bash "$here/lib/run.sh" "$dir" --name "$name" "$@"
+
+=== harness/current/bin/wf-answer
+#!/usr/bin/env bash
+# 게이트에 답을 넣습니다.
+#
+#   harness/current/bin/wf-answer            그냥 통과
+#   harness/current/bin/wf-answer "A안"      골라서 답
+#
+# attended 모드에서 사람의 입력 통로입니다. pane은 읽기 전용이라 물음만 뜨고,
+# 답은 사람이 대화창에서 말하면 여기로 옮깁니다.
+#
+# 인자 없이 부르면 지금 걸린 물음을 보여주고 그대로 통과시킵니다.
+
+set -uo pipefail
+repo="$(git rev-parse --show-toplevel 2>/dev/null)"
+[ -n "$repo" ] || repo="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)"
+runs="${HARNESS_RUNS:-$repo/.harness/runs}"
+
+# 어느 실행이 걸려 있는지는 상태 파일이 안다. 세션 링크를 따라갈 필요가 없다
+state=""
+for f in "$runs"/*/*.state; do
+  [ -e "$f" ] || continue
+  grep -q '^gate	' "$f" 2>/dev/null && { state=$f; break; }
+done
+[ -n "$state" ] || { echo "대기 중인 게이트가 없습니다." >&2; exit 1; }
+
+dir=$(dirname "$state")
+base=${state##*/}
+run=${base%.state}
+
+IFS=$'\t' read -r _ stage question opts < <(grep -m1 '^gate	' "$state")
+printf '%s\n' "$stage — $question"
+[ -n "${opts:-}" ] && printf '  선택지: %s\n' "${opts//|/, }"
+
+printf '%s' "${1:-}" >"$dir/$run.pass"
+printf '답했습니다: %s\n' "${1:-통과}"
+
+=== harness/current/bin/wf-metrics
+#!/usr/bin/env bash
+# 이슈 하나에 무엇이 얼마나 들었는지 셉니다.
+#
+#   harness/current/bin/wf-metrics            이슈별
+#   harness/current/bin/wf-metrics --agents   이슈 × 직군별
+#   harness/current/bin/wf-metrics --write    harness/metrics.tsv 에 둘 다 씁니다
+#
+# 원천은 Claude Code transcript입니다. hook은 토큰을 안 주고 transcript에만 있습니다.
+#
+#   <프로젝트>/<세션>.jsonl                 본 세션
+#   <프로젝트>/<세션>/subagents/agent-*.jsonl  직군 하나가 파일 하나 (`attributionAgent`)
+#
+# 이슈는 `gitBranch`의 `app-<번호>`로 가릅니다.
+#
+# 무엇을 답하려는 셈인가: **설계를 두껍게 하면 구현이 싸지는가.**
+# 리뷰 횟수와 토큰을 같이 봅니다. 하나만 보면 한쪽으로 옮긴 것을 아낀 것으로 착각합니다.
+
+set -uo pipefail
+repo="$(git rev-parse --show-toplevel 2>/dev/null)"
+[ -n "$repo" ] || repo="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)"
+out="$repo/harness/metrics.tsv"
+projects="$HOME/.claude/projects"
+
+command -v jq >/dev/null || { echo "jq가 필요합니다." >&2; exit 1; }
+
+# 파일 하나 → `이슈 직군 리뷰 초 입력 출력 캐시읽기 캐시생성` 한 줄
+scan_one() {
+  jq -rs '
+    ( [ .[] | .gitBranch? // empty | capture("app-(?<n>[0-9]+)"; "i").n ] | first ) as $issue
+    | ( [ .[] | .attributionAgent? // empty ] | first // "·" ) as $agent
+    | [ .[] | .message.usage? // empty ] as $u
+    | ( [ .[] | .timestamp? // empty | sub("\\.[0-9]+Z$"; "Z") | fromdateiso8601 ] | sort ) as $t
+    | ( [ .[] | select(.type=="assistant") | .message.content? // [] | .[]?
+              | select(.type=="tool_use" and .name=="Bash") | .input.command? // empty ]
+        | map(select(test("(^|[;&|] *)codex +review"))) | length ) as $rv
+    | if $issue == null then empty else
+        [ $issue, $agent, $rv,
+          (if ($t | length) > 1 then ($t[-1] - $t[0]) else 0 end),
+          ($u | map(.input_tokens // 0)                 | add // 0),
+          ($u | map(.output_tokens // 0)                | add // 0),
+          ($u | map(.cache_read_input_tokens // 0)      | add // 0),
+          ($u | map(.cache_creation_input_tokens // 0)  | add // 0)
+        ] | @tsv
+      end' "$1" 2>/dev/null
+}
+
+rows=$(
+  for d in "$projects"/*heymoa-agent*; do
+    [ -d "$d" ] || continue
+    while IFS= read -r f; do
+      r=$(scan_one "$f")
+      [ -n "$r" ] && printf '%s\n' "$r"
+    done < <(find "$d" -name '*.jsonl' 2>/dev/null)
+  done
+)
+[ -n "$rows" ] || { echo "transcript를 찾지 못했습니다: $projects" >&2; exit 1; }
+
+by_issue() {
+  printf '%s\n' "$rows" | awk -F'\t' '
+    { s[$1]++; rv[$1]+=$3; d[$1]+=$4; i[$1]+=$5; o[$1]+=$6; cr[$1]+=$7; cc[$1]+=$8 }
+    END { for (k in s) printf "APP-%s\t%d\t%d\t%d\t%d\t%d\t%d\t%d\n",
+            k, s[k], rv[k], d[k], i[k], o[k], cr[k], cc[k] }
+  ' | sort -t- -k2 -n
+}
+
+by_agent() {
+  printf '%s\n' "$rows" | awk -F'\t' '
+    { k=$1 SUBSEP $2; s[k]++; rv[k]+=$3; d[k]+=$4; i[k]+=$5; o[k]+=$6; cr[k]+=$7; cc[k]+=$8 }
+    END { for (k in s) { split(k, p, SUBSEP)
+            printf "APP-%s\t%s\t%d\t%d\t%d\t%d\t%d\t%d\t%d\n",
+              p[1], p[2], s[k], rv[k], d[k], i[k], o[k], cr[k], cc[k] } }
+  ' | sort -t- -k2 -n
+}
+
+# 초는 파일별 첫 줄과 마지막 줄의 차이를 더한 것입니다. 동시에 돈 세션이 있으면
+# 벽시계보다 커집니다 — 사람이 기다린 시간이 아니라 들어간 시간입니다
+H_ISSUE=$'이슈\t파일\t리뷰\t초\t입력\t출력\t캐시읽기\t캐시생성'
+H_AGENT=$'이슈\t직군\t파일\t리뷰\t초\t입력\t출력\t캐시읽기\t캐시생성'
+
+case "${1:-}" in
+  --write)
+    { printf '# 이슈별\n%s\n%s\n\n# 이슈 × 직군별\n%s\n%s\n' \
+        "$H_ISSUE" "$(by_issue)" "$H_AGENT" "$(by_agent)"; } >"$out"
+    echo "$out 에 썼습니다."
+    ;;
+  --agents) printf '%s\n%s\n' "$H_AGENT" "$(by_agent)" | column -t -s$'\t' ;;
+  *)        printf '%s\n%s\n' "$H_ISSUE" "$(by_issue)" | column -t -s$'\t' ;;
+esac
+
+=== harness/current/bin/wf-par
+#!/usr/bin/env bash
+# 워크플로 여럿을 각자 worktree에서 동시에 돌립니다.
+#
+#   wf-par work APP-327 APP-332 APP-333        같은 워크플로를 이슈 셋에
+#   wf-par work:APP-327 build:APP-332 diagnose  워크플로가 서로 달라도 됩니다
+#   wf-par --jobs 2 work APP-327 APP-332       둘씩만
+#   wf-par --list                              지금 도는 것
+#   wf-par --clean                             끝난 worktree를 거둡니다
+#
+# 하나가 worktree 하나이고 세션 하나입니다. pane 을 안 씁니다.
+# 화면이 아니라 상태 파일이 진실이라 `wf-watch` 없이도 다 남습니다.
+#
+# 왜 worktree인가: 같은 폴더에서 둘이 돌면 브랜치와 워킹 트리를 서로 덮어씁니다.
+# 무인 구간에서 직군이 `writes: repo` 이면 격리가 강제이기도 합니다.
+
+set -uo pipefail
+here="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+repo="$(cd "$here/../.." && pwd)"
+trees="${HARNESS_TREES:-$repo/../.heymoa-trees}"
+mode="${WF_MODE:-unattended}"
+jobs=4
+
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --jobs) jobs=$2; shift 2 ;;
+    --mode) mode=$2; shift 2 ;;
+    --list)
+      git -C "$repo" worktree list | grep -F "$(basename "$trees")" || echo "도는 것이 없습니다."
+      exit 0 ;;
+    --clean)
+      for d in "$trees"/*/; do
+        [ -d "$d" ] || continue
+        [ -f "${d}.busy" ] && { echo "도는 중이라 둡니다: ${d%/}"; continue; }
+        git -C "$repo" worktree remove --force "$d" 2>/dev/null && echo "거뒀습니다: ${d%/}"
+      done
+      git -C "$repo" worktree prune
+      exit 0 ;;
+    *) break ;;
+  esac
+done
+
+# 인자를 `워크플로:이슈` 쌍으로 폅니다.
+# `wf-par work A B` 처럼 워크플로를 한 번만 주는 형태도 그대로 받습니다
+jobs_list=()
+if [ $# -gt 0 ] && [ "${1#*:}" = "$1" ] && [ "${1#APP-}" = "$1" ]; then
+  head=$1; shift
+  if [ $# -eq 0 ]; then
+    jobs_list+=("$head:")
+  else
+    for i in "$@"; do jobs_list+=("$head:$i"); done
+  fi
+else
+  jobs_list=("$@")
+fi
+[ ${#jobs_list[@]} -gt 0 ] || {
+  echo "사용법: wf-par [--jobs N] <워크플로> <이슈…>  또는  wf-par <워크플로>:<이슈>…" >&2
+  exit 1
+}
+
+mkdir -p "$trees"
+
+# 일 하나를 자기 worktree에서 끝까지 돌립니다.
+_one() {
+  local pair=$1 name issue slug tree log
+  # 콜론이 없으면 이슈 없는 워크플로입니다. 그대로 두면 이름이 이슈로 읽힙니다
+  case "$pair" in *:*) ;; *) pair="$pair:" ;; esac
+  name=${pair%%:*}
+  issue=${pair#*:}
+  slug=$(printf '%s-%s' "$name" "${issue:-solo}" | tr 'A-Z' 'a-z')
+  tree="$trees/$slug"
+  log="$repo/.harness/runs/par/$slug.log"
+  mkdir -p "$(dirname "$log")"
+
+  # 이슈가 있으면 브랜치를 답니다. detached 로 두면 transcript 의 `gitBranch` 에
+  # 이슈 번호가 안 남아서 `wf-metrics` 가 그 실행을 아무 이슈에도 못 붙입니다
+  if [ ! -d "$tree" ]; then
+    if [ -n "$issue" ]; then
+      local br="chore/$(printf '%s' "$issue" | tr 'A-Z' 'a-z')/$name"
+      git -C "$repo" worktree add -q -B "$br" "$tree" 2>>"$log" || {
+        echo "✗ $pair worktree 실패" >&2; return 1; }
+    else
+      git -C "$repo" worktree add -q --detach "$tree" 2>>"$log" || {
+        echo "✗ $pair worktree 실패" >&2; return 1; }
+    fi
+  fi
+  : >"$tree/.busy"
+
+  # 상태는 그 워크트리 안에 씁니다. 밖에 쓰면 직군 세션이 자기 프로젝트 폴더
+  # 밖으로 쓰려다 막힙니다. 끝난 뒤에 산출물만 걷어옵니다
+  (
+    cd "$tree" || exit 1
+    # 병렬 실행은 화면을 안 씁니다. 안 지우면 여럿이 같은 pane 을 서로 갈아끼웁니다
+    unset TMUX_PANE WEZTERM_PANE TMUX
+    [ -n "$issue" ] && export WF_ISSUE="$issue"
+    "$here/bin/wf" "$name" ${issue:+"$issue"} --mode "$mode"
+  ) >>"$log" 2>&1
+  local rc=$?
+  local keep="$repo/.harness/runs/par/$slug"
+  mkdir -p "$keep" 2>/dev/null
+  cp -R "$tree/.harness/runs/." "$keep/" 2>/dev/null
+  rm -f "$tree/.busy"
+  [ $rc -eq 0 ] && echo "✓ $pair" || echo "✗ $pair (log: ${log#"$repo"/})"
+  return $rc
+}
+
+echo "worktree ${#jobs_list[@]}개를 ${jobs}개씩 돌립니다 · 모드 $mode"
+# 하나라도 실패하면 전체가 실패입니다. 마지막 `echo` 가 성공을 만들면
+# 부르는 쪽이 다 됐다고 봅니다
+rc=0
+pids=()
+for pair in "${jobs_list[@]}"; do
+  _one "$pair" &
+  pids+=($!)
+  if [ "${#pids[@]}" -ge "$jobs" ]; then
+    wait "${pids[0]}" || rc=1
+    pids=("${pids[@]:1}")
+  fi
+done
+for p in "${pids[@]}"; do wait "$p" || rc=1; done
+echo "끝났습니다. 거두려면 wf-par --clean"
+exit "$rc"
+
+=== harness/current/bin/wf-score
+#!/usr/bin/env bash
+# 목표의 A·B·C를 표로 냅니다.
+#
+#   wf-score              v004로 처리한 이슈만 (기본)
+#   wf-score --all        전부
+#   wf-score --since APP-323   그 번호부터
+#
+# 손으로 모으면 좋게 보이는 것만 고르게 됩니다. 그래서 명령 하나로 냅니다.
+# 못 재는 것은 못 잰다고 적습니다. 빈칸을 0으로 쓰면 좋아 보입니다.
+#
+# 원천은 넷입니다.
+#   harness/metrics.tsv        시간·토큰 (transcript 에서 옴)
+#   harness/findings-ledger.md 리뷰 지적
+#   harness/gates-ledger.tsv   게이트에서 누가 몇 번 답했나
+#   git                        revert·손으로 고친 커밋
+
+set -uo pipefail
+repo="$(git rev-parse --show-toplevel 2>/dev/null)"
+[ -n "$repo" ] || repo="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)"
+cd "$repo" || exit 1
+
+since=323
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --all) since=0; shift ;;
+    --since) since=${2#APP-}; shift 2 ;;
+    *) shift ;;
+  esac
+done
+
+# 하네스를 만든 작업 자체는 표본이 아닙니다. v004 로 **처리한** 이슈만 셉니다.
+# 안 빼면 하네스 제작비가 v004 의 성적으로 잡혀서 지표가 거짓말합니다
+SELF="${WF_SCORE_SELF:-APP-323}"
+
+M=harness/metrics.tsv
+L=harness/findings-ledger.md
+G=harness/gates-ledger.tsv
+DESIGN='surveyor|challenger|designer|langgraph-engineer|llmops-engineer|harness-workflow-engineer'
+
+_na() { printf '%s' "${1:-못 잼}"; }
+
+# --- A. 효율 ---------------------------------------------------------------
+# 중앙값은 셸에서 정렬해 뽑습니다. `asort` 는 gawk 전용이라 macOS 에서 조용히 0을 냅니다
+_rows() {
+  awk -F'\t' -v s="$since" -v self="$SELF" '/^# 이슈 × 직군별/{exit}
+    $1 == self { next }
+    $1 ~ /^APP-/ { split($1, a, "-"); if (a[2]+0 >= s) print $4"\t"$6 }' "$M" 2>/dev/null
+}
+_median() { sort -n | awk '{v[NR]=$1} END{ if (NR) print v[int((NR+1)/2)]; else print "" }'; }
+
+n=$(_rows | wc -l | tr -d ' ')
+med_sec=$(_rows | cut -f1 | _median)
+med_out=$(_rows | cut -f2 | _median)
+
+design_pct=$(awk -F'\t' -v s="$since" -v d="$DESIGN" '
+  /^# 이슈 × 직군별/{on=1; next} !on{next}
+  $1 ~ /^APP-/ { split($1, a, "-"); if (a[2]+0 < s) next
+                 if ($2 == "·") total += $5; else if ($2 ~ d) design += $5 }
+  END{ if (total > 0) printf "%.0f", design * 100 / total; else printf "-" }' "$M" 2>/dev/null)
+
+rounds=$(awk -F'|' -v s="$since" 'NF>6 && $3 ~ /APP-/ {
+  split($3, a, "-"); gsub(/ /, "", a[2]); if (a[2]+0 >= s) c++ } END{print c+0}' "$L")
+
+# --- B. 품질 ---------------------------------------------------------------
+reverts=$(git log --oneline --grep='revert' -i "dev..HEAD" 2>/dev/null | wc -l | tr -d ' ')
+left=$(grep -rhoE '남은 P1·P2\*\*: *[0-9]+' docs/issues/*/review.md 2>/dev/null |
+  grep -oE '[0-9]+$' | awk '{s+=$1} END{print s+0}')
+repeat=$(awk -F'|' 'NF>6 {gsub(/^ +| +$/, "", $7); if ($7 != "클래스") c[$7]++}
+  END{for (k in c) if (c[k] >= 3) n++; print n+0}' "$L")
+
+# --- C. 사람이 든 품 --------------------------------------------------------
+if [ -s "$G" ]; then
+  human=$(awk -F'\t' -v s="$since" 'NR>1 && $6=="사람" {
+    split($2, a, "-"); if (a[2]+0 >= s || $2 == "none") c++ } END{print c+0}' "$G")
+  auto=$(awk -F'\t' 'NR>1 && $6=="approver"{c++} END{print c+0}' "$G")
+  issues=$(awk -F'\t' 'NR>1 && $2 ~ /^APP-/{k[$2]++} END{print length(k)+0}' "$G")
+  per=$([ "$issues" -gt 0 ] && echo "$((human / issues))" || echo "-")
+else
+  human="-"; auto="-"; per="-"
+fi
+
+printf '\n표본: 이슈 %s개 (APP-%s 이후, %s 제외)\n' "$n" "$since" "$SELF"
+[ "$n" -lt 5 ] && printf '  %s\n' "표본이 다섯 미만이라 중앙값을 단정하지 않습니다"
+printf '\n'
+printf 'A. 효율\n'
+printf '  %-22s %-12s %-12s %s\n' 지표 기준선 지금 최종목표
+printf '  %-22s %-12s %-12s %s\n' '이슈당 초' 6052 "$(_na "$med_sec")" '≤ 4500'
+printf '  %-22s %-12s %-12s %s\n' '이슈당 출력 토큰' 275145 "$(_na "$med_out")" '≤ 220000'
+printf '  %-22s %-12s %-12s %s\n' '리뷰 지적 건수' 114 "$rounds" '적을수록'
+printf '  %-22s %-12s %-12s %s\n' '설계 단계 비중 %' '측정없음' "$(_na "$design_pct")" '≥ 35'
+printf '\nB. 품질\n'
+printf '  %-22s %-12s %s\n' 'revert (dev 대비)' "$reverts" '목표 0'
+printf '  %-22s %-12s %s\n' '남은 P1·P2' "$left" '목표 0'
+printf '  %-22s %-12s %s\n' '3회 이상 재발 클래스' "$repeat" '목표 0'
+printf '\nC. 사람이 든 품\n'
+printf '  %-22s %-12s %s\n' '사람이 답한 게이트' "$human" "이슈당 ${per} (목표 ≤3)"
+printf '  %-22s %-12s %s\n' 'approver 가 답한 것' "$auto" '무인 구간'
+[ -s "$G" ] || printf '  %s\n' '게이트 원장이 비어 있습니다. 아직 게이트를 안 지났습니다'
+printf '\n못 재는 것\n'
+printf '  %s\n' '손으로 고친 커밋 — 사람과 직군의 커밋을 아직 안 가릅니다'
+printf '  %s\n' '설계 비중은 직군별 초 합계입니다. 대화 세션은 안 셉니다'
+printf '\n'
+
+=== harness/current/bin/wf-watch
+#!/usr/bin/env bash
+# 지금 이 세션이 무엇을 하는지 옆 pane에 띄웁니다. 개발 중에 보려는 것이고
+# 하네스 동작에는 관여하지 않습니다 — 상태 파일을 읽기만 합니다.
+#
+#   harness/current/bin/wf-watch          표준 셋을 붙인다
+#   harness/current/bin/wf-watch --off    붙인 것을 거둔다
+#
+#   ┌──────────┬──────────┬────────┐
+#   │          │ PIPELINE │ AGENTS │
+#   │   대화   ├──────────┴────────┤
+#   │          │        LOG        │
+#   └──────────┴───────────────────┘
+#
+# pane 하나를 더 붙이거나 갈아끼우려면 `wf-pane.sh`를 직접 씁니다. 여기는
+# 매번 같은 셋이고, 작업에 맞춘 구성은 그때그때 다릅니다.
+#
+# 기록하는 쪽은 `harness/v004-*/hooks/record.sh`입니다. 이 스크립트가 없어도
+# 기록은 그대로 쌓입니다.
+
+set -uo pipefail
+here="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"   # 이 하네스 버전
+repo="$(git rev-parse --show-toplevel 2>/dev/null)"
+[ -n "$repo" ] || repo="$(cd "$here/../.." && pwd)"
+
+# record.sh와 같은 규칙으로 실행을 가릅니다. 다르면 빈 화면을 봅니다
+run="${TMUX_PANE:-${WEZTERM_PANE:-}}"
+run="${run#%}"
+[ -n "$run" ] || { echo "터미널 pane 밖입니다. tmux나 wezterm 안에서 실행하세요." >&2; exit 1; }
+
+export WF_DIR="$repo/.harness/runs/$run"
+pane="$here/lib/pane.sh"
+board="$here/board/board.sh"
+
+if [ "${1:-}" = "--off" ]; then
+  bash "$pane" close-all
+  exit 0
+fi
+
+sec() { printf '%s' "env WF_DIR=$WF_DIR WF_RUN=$run bash $board $1 $run"; }
+
+# 하나씩 갈아끼우면 닫는 도중의 배치를 기준으로 비율이 잡힙니다. 빈 화면에서 시작합니다
+# (강제 종료로 SessionEnd 를 놓친 떠돌이도 close-all 이 같이 줍습니다)
+bash "$pane" close-all >/dev/null
+
+bash "$pane" open agents --right --percent 46 -- $(sec agents) >/dev/null || exit 1
+bash "$pane" open log --bottom --percent 55 --of agents -- $(sec log) >/dev/null
+bash "$pane" open pipeline --left --percent 55 --of agents -- $(sec stages) >/dev/null
+bash "$pane" open 병렬 --bottom --percent 45 --of agents -- $(sec par) >/dev/null
+
+echo "붙였습니다 — $WF_DIR/$run.{state,log}"
+
+=== harness/current/workflows/build/stages/10-build.sh
+#!/usr/bin/env bash
+# wf:desc 한 세션에서 구현·테스트·문서
+# wf:gate gates/ready.sh
+# wf:retry 1
+source "$WF_LIB"
+# 세션 셋으로 나누면 같은 계획을 세 번 읽습니다. 한 번 읽고
+# qa 와 docs 는 좁은 지시로 동시에 던집니다
+"$WF_AGENTS/build-lead/run.sh" "$WF_ISSUE"
+
+=== harness/current/workflows/build/stages/20-checks.sh
+#!/usr/bin/env bash
+# wf:desc 검사 넷
+# wf:on_ok end
+source "$WF_LIB"
+uv run ruff check . &&
+  uv run ruff format --check . &&
+  uv run mypy &&
+  uv run lint-imports --cache-dir .cache/import-linter &&
+  uv run pytest -q
+
+=== harness/current/workflows/checks/stages/10-ruff.sh
+#!/usr/bin/env bash
+# wf:desc 린트
+# wf:on_fail 90-report
+source "$WF_LIB"
+uv run ruff check .
+
+=== harness/current/workflows/checks/stages/20-mypy.sh
+#!/usr/bin/env bash
+# wf:desc 타입 (strict)
+# wf:on_fail 90-report
+source "$WF_LIB"
+uv run mypy
+
+=== harness/current/workflows/checks/stages/30-imports.sh
+#!/usr/bin/env bash
+# wf:desc 레이어 의존 방향
+# wf:on_fail 90-report
+source "$WF_LIB"
+uv run lint-imports --cache-dir .cache/import-linter
+
+=== harness/current/workflows/checks/stages/40-pytest.sh
+#!/usr/bin/env bash
+# wf:desc 테스트
+# wf:on_ok end
+# wf:on_fail 90-report
+source "$WF_LIB"
+# addopts의 `not eval`을 풀지 않습니다 — 마커를 직접 주면 과금되는 eval이 같이 돕니다
+uv run pytest
+
+=== harness/current/workflows/checks/stages/90-report.sh
+#!/usr/bin/env bash
+# wf:desc 무엇이 걸렸나
+source "$WF_LIB"
+wf_log "검사가 걸렸습니다 — 위 단계의 출력을 보세요"
+exit 1
+
+=== harness/current/workflows/design/stages/10-design.sh
+#!/usr/bin/env bash
+# wf:desc 한 세션에서 조사·공격·설계
+# wf:retry 1
+source "$WF_LIB"
+# 세 세션으로 나누면 같은 레포를 세 번 읽습니다. 한 번 읽고 못 답하는 것만
+# 전문가에게 동시에 던집니다
+"$WF_AGENTS/design-lead/run.sh" "$WF_ISSUE"
+
+=== harness/current/workflows/design/stages/20-settle.sh
+#!/usr/bin/env bash
+# wf:desc 설계 확정
+# wf:gate gates/design.sh
+# wf:on_ok end
+source "$WF_LIB"
+d=$(ls -d "$PWD"/docs/issues/"$WF_ISSUE"-* 2>/dev/null | head -1)
+wf_log "설계가 섰습니다 — ${d#"$PWD"/}"
+grep -qE '^\*\*종류\*\*: *구현' "$d/spec.md" 2>/dev/null &&
+  wf_log "다음은 build 입니다" || wf_log "구현 이슈가 아니라 여기서 끝납니다"
+
+=== harness/current/workflows/diagnose/stages/10-sources.sh
+#!/usr/bin/env bash
+# wf:desc 무엇을 볼 수 있나
+source "$WF_LIB"
+# 없는 원천을 있는 척하면 발견이 거짓말이 됩니다
+have=0
+look() {
+  if eval "$2" >/dev/null 2>&1; then wf_card "$1" "볼 수 있습니다"; have=$((have + 1))
+  else wf_card "$1" "못 봅니다" "$3"; fi
+}
+look Langfuse 'grep -q "^LANGFUSE_SECRET_KEY=" .env' '.env 에 키가 없습니다'
+look metrics  'test -s harness/metrics.tsv' '아직 안 쌓였습니다'
+look 원장     'test -s harness/findings-ledger.md' '아직 안 쌓였습니다'
+look OTel     'grep -q "^OTEL_EXPORTER_OTLP_ENDPOINT=" .env' '엔드포인트가 없습니다'
+look AWS      'aws sts get-caller-identity' 'aws login 이 필요합니다'
+look Docker   'docker compose ps' '띄운 것이 없습니다'
+wf_log "볼 수 있는 원천 ${have}개"
+[ "$have" -gt 0 ]
+
+=== harness/current/workflows/diagnose/stages/20-analyze.sh
+#!/usr/bin/env bash
+# wf:desc 아픈 자리를 찾는다
+# wf:on_ok end
+# wf:retry 1
+source "$WF_LIB"
+"$WF_AGENTS/analyst/run.sh" "${WF_ISSUE:-none}" || exit 1
+n=0
+while IFS= read -r line; do
+  n=$((n + 1))
+  wf_card "발견$n" "${line#\#\#\# *. }"
+done < <(grep -E '^### [0-9]+\.' "$WF_WORK/analyst/findings.md" 2>/dev/null | head -8)
+wf_log "발견 ${n}건"
+
+=== harness/current/workflows/ideate/stages/10-scan.sh
+#!/usr/bin/env bash
+# wf:desc 상을 차린다
+# wf:on_ok end
+# wf:retry 1
+source "$WF_LIB"
+"$WF_AGENTS/scout/run.sh" "${WF_ISSUE:-none}" || exit 1
+n=0
+while IFS= read -r line; do
+  n=$((n + 1))
+  wf_card "$n" "${line#\#\#\# *. }"
+done < <(grep -E '^### [0-9]+\.' "$WF_WORK/scout/candidates.md" 2>/dev/null | head -8)
+wf_log "후보 ${n}건"
+
+=== harness/current/workflows/pick/stages/10-verify.sh
+#!/usr/bin/env bash
+# wf:desc 이슈가 아직 유효한가
+source "$WF_LIB"
+# 이슈는 며칠 전 상태를 적어 둔 것이라 이미 구현돼 있을 수 있습니다.
+# APP-99와 APP-100이 실제로 다른 이슈를 하다가 닫혔습니다.
+d=$(ls -d "$PWD"/docs/issues/"$WF_ISSUE"-* 2>/dev/null | head -1)
+if [ -n "$d" ]; then
+  wf_log "이미 폴더가 있습니다 — ${d#"$PWD"/}"
+  wf_note "이어서 합니다"
+else
+  wf_log "새 이슈입니다"
+fi
+
+=== harness/current/workflows/pick/stages/15-triage.sh
+#!/usr/bin/env bash
+# wf:desc 이슈가 아직 맞는 이슈인가
+# wf:gate gates/still-valid.sh
+# wf:retry 1
+source "$WF_LIB"
+"$WF_AGENTS/triager/run.sh" "$WF_ISSUE"
+
+=== harness/current/workflows/pick/stages/20-branch.sh
+#!/usr/bin/env bash
+# wf:desc 브랜치를 판다
+source "$WF_LIB"
+base="${WF_BASE:-dev}"
+n=$(printf '%s' "$WF_ISSUE" | tr 'A-Z' 'a-z')
+
+cur=$(git rev-parse --abbrev-ref HEAD)
+case "$cur" in
+  */"$n"/*) wf_log "이미 그 브랜치입니다 — $cur"; exit 0 ;;
+esac
+
+[ -z "$(git status --porcelain)" ] || {
+  wf_log "커밋 안 한 변경이 있습니다. 먼저 정리하세요"
+  exit 1
+}
+git fetch origin -q && git checkout -q "$base" && git reset -q --hard "origin/$base" || exit 1
+
+# 이름을 못 정하면 여기서 멈춥니다. 그냥 통과시키면 다음 단계가 `$base` 를
+# slug 로 읽어 `docs/issues/APP-N-dev` 같은 폴더를 만듭니다
+slug="${WF_SLUG:-}"
+if [ -z "$slug" ]; then
+  wf_log "브랜치 이름이 필요합니다 — WF_SLUG 로 <영문-slug> 를 주세요"
+  wf_log "예: WF_SLUG=harness-loop-tests wf pick $WF_ISSUE"
+  exit 1
+fi
+type="${WF_TYPE:-chore}"
+git checkout -q -B "$type/$n/$slug" || exit 1
+wf_log "브랜치: $type/$n/$slug"
+
+=== harness/current/workflows/pick/stages/30-folder.sh
+#!/usr/bin/env bash
+# wf:desc 이슈 폴더와 spec 자리
+# wf:on_ok end
+source "$WF_LIB"
+branch=$(git rev-parse --abbrev-ref HEAD)
+slug=${branch##*/}
+d="docs/issues/${WF_ISSUE}-${slug}"
+mkdir -p "$d" || exit 1
+[ -f "$d/spec.md" ] || cp "$WF_AGENTS/../templates/spec.md" "$d/spec.md"
+wf_log "$d 를 만들었습니다"
+
+=== harness/current/workflows/review/stages/10-review.sh
+#!/usr/bin/env bash
+# wf:desc codex 회차를 돌린다
+# wf:retry 1
+source "$WF_LIB"
+"$WF_AGENTS/reviewer/run.sh" "$WF_ISSUE"
+
+=== harness/current/workflows/review/stages/20-settle.sh
+#!/usr/bin/env bash
+# wf:desc 남은 지적을 가른다
+# wf:gate gates/clean.sh
+# wf:on_ok end
+source "$WF_LIB"
+wf_log "리뷰가 끝났습니다. 내리는 절차는 landing-a-pr 에 있습니다"
+
+=== harness/current/workflows/work/stages/10-pick.sh
+#!/usr/bin/env bash
+# wf:desc 이슈를 정리하고 브랜치를 판다
+source "$WF_LIB"
+"$WF_BIN/wf" pick "$WF_ISSUE" --mode "${WF_MODE:-attended}"
+
+=== harness/current/workflows/work/stages/20-design.sh
+#!/usr/bin/env bash
+# wf:desc 조사하고 공격하고 설계한다
+source "$WF_LIB"
+"$WF_BIN/wf" design "$WF_ISSUE" --mode "${WF_MODE:-attended}"
+
+=== harness/current/workflows/work/stages/30-build.sh
+#!/usr/bin/env bash
+# wf:desc 구현하고 테스트와 문서를 맞춘다
+source "$WF_LIB"
+# 구현 이슈가 아니면 여기서 끝냅니다. 설계가 산출물인 이슈가 있습니다
+d=$(ls -d "$PWD"/docs/issues/"$WF_ISSUE"-* 2>/dev/null | head -1)
+if ! grep -qE '^\*\*종류\*\*: *구현' "$d/spec.md" 2>/dev/null; then
+  wf_log "구현 이슈가 아닙니다. 설계로 끝냅니다"
+  wf_goto end
+  exit 0
+fi
+"$WF_BIN/wf" build "$WF_ISSUE" --mode "${WF_MODE:-attended}"
+
+=== harness/current/workflows/work/stages/40-review.sh
+#!/usr/bin/env bash
+# wf:desc 리뷰 회차를 돌린다
+# wf:on_ok end
+source "$WF_LIB"
+"$WF_BIN/wf" review "$WF_ISSUE" --mode "${WF_MODE:-attended}"
+
+=== harness/current/workflows/build/gates/ready.sh
+#!/usr/bin/env bash
+# 구현을 시작해도 되나. 계획 없이 코드를 쓰는 것을 막는 자리입니다.
+#
+# APP-263이 계획 없이 시작해서 목표와 다른 구조를 만들었고 APP-298이 되돌렸습니다.
+# 여기는 사람을 안 부릅니다. 계획이 있으면 통과이고 없으면 막힘이라 판단이 필요 없습니다.
+source "$WF_LIB"
+d=$(ls -d "$PWD"/docs/issues/"$WF_ISSUE"-* 2>/dev/null | head -1)
+[ -n "$d" ] || { wf_log "이슈 폴더가 없습니다. design 을 먼저 돌리세요"; exit 1; }
+
+"$WF_AGENTS/designer/checks.sh" "$WF_ISSUE" >/dev/null 2>&1 || {
+  wf_log "설계가 안 섰습니다. design 을 먼저 돌리세요"
+  exit 1
+}
+wf_log "계획이 있습니다 — ${d#"$PWD"/}/plan.md"
+
+=== harness/current/workflows/design/gates/design.sh
+#!/usr/bin/env bash
+# 설계를 받아들일까. 사람이 봐야 하는 마지막 자리입니다.
+#
+# APP-263은 여기서 사람이 계획을 이해하지 못한 채 승인했고 결과가 목표와 달랐습니다.
+# 그래서 물음에 숫자를 실어 보냅니다. "괜찮아 보이나요"는 판정이 못 됩니다.
+source "$WF_LIB"
+d=$(ls -d "$PWD"/docs/issues/"$WF_ISSUE"-* 2>/dev/null | head -1)
+[ -n "$d" ] || { wf_log "이슈 폴더가 없습니다"; exit 1; }
+
+"$WF_AGENTS/designer/checks.sh" "$WF_ISSUE" || {
+  wf_log "설계가 형식을 못 지켰습니다"
+  exit 1
+}
+
+cases=$(grep -cE '^\| *[0-9]+ *\|' "$d/spec.md" 2>/dev/null || true)
+fails=$(grep -cE '\| *실패 *\|?$' "$d/spec.md" 2>/dev/null || true)
+alts=$(sed -n '/^## 검토한 다른 안/,/^## /p' "$d/spec.md" 2>/dev/null | grep -cE '^\| [^-]')
+
+# 되돌리기에 예산을 둡니다. 없으면 설계가 계속 얕을 때 무한히 돕니다
+budget=2
+n=$(cat "$WF_WORK/design-rounds" 2>/dev/null || echo 0)
+
+case "$WF_ANSWER" in
+  "") ;;
+  승인) exit 0 ;;
+  "다시 설계")
+    if [ "$n" -ge "$budget" ]; then
+      wf_log "되돌리기 예산 ${budget}회를 다 썼습니다. 사람이 봐야 합니다"
+      exit 1
+    fi
+    printf '%s' "$((n + 1))" > "$WF_WORK/design-rounds"
+    wf_goto 10-design
+    exit 0 ;;
+  *) exit 1 ;;
+esac
+
+wf_gate "테스트 케이스 ${cases}건(실패 경로 ${fails}건), 검토한 다른 안 ${alts}건입니다 (되돌리기 ${n}/${budget}회). 이 설계로 갈까요?" \
+  "승인" "다시 설계"
+
+=== harness/current/workflows/pick/gates/still-valid.sh
+#!/usr/bin/env bash
+# 착수해도 되나. triager 가 쪼개거나 닫았으면 이 이슈로는 더 갈 수 없습니다.
+source "$WF_LIB"
+r="${WF_WORK:-.harness/runs/adhoc}/triager/report.md"
+[ -f "$r" ] || exit 0   # 아직 안 돌았습니다
+
+case "$WF_ANSWER" in
+  "") ;;
+  진행) exit 0 ;;
+  중단) exit 1 ;;
+  *) exit 1 ;;
+esac
+
+if grep -qE '(쪼갬|합침|닫음)' "$r"; then
+  wf_gate "이 이슈가 쪼개지거나 합쳐졌습니다. 그래도 이대로 갈까요?" "중단" "진행"
+  exit 0
+fi
+wf_log "이슈가 그대로입니다"
+
+=== harness/current/workflows/review/gates/clean.sh
+#!/usr/bin/env bash
+# 남은 P1·P2가 없나. 숫자가 곧 판정이라 사람이 읽고 셀 필요가 없습니다.
+#
+# 회차 예산은 3회입니다. 넘으면 사람에게 넘깁니다. 같은 자리가 세 번째면
+# 패치가 아니라 설계를 고쳐야 한다는 신호입니다.
+source "$WF_LIB"
+d=$(ls -d "$PWD"/docs/issues/"$WF_ISSUE"-* 2>/dev/null | head -1)
+rv="$d/review.md"
+[ -f "$rv" ] || { wf_log "리뷰 기록이 없습니다"; exit 1; }
+
+left=$(grep -oE '남은 P1·P2\*\*: *[0-9]+' "$rv" | tail -1 | grep -oE '[0-9]+$')
+left=${left:-99}
+rounds=$(grep -cE '^## 회차 [0-9]+' "$rv")
+
+case "$WF_ANSWER" in
+  "") ;;
+  "한 회차 더") wf_goto 10-review; exit 0 ;;
+  "후속으로 넘긴다")
+    # 예산을 넘겨 사람이 후속으로 미뤘습니다. **그래도 성공은 아닙니다.**
+    # P1·P2 가 병합을 막는다는 규칙과 어긋나면 게이트가 있으나 마나입니다
+    wf_log "P1·P2 ${left}건을 후속으로 넘깁니다. 이 리뷰는 통과가 아닙니다"
+    exit 1 ;;
+  *) exit 1 ;;
+esac
+
+if [ "$left" -eq 0 ]; then
+  wf_log "남은 P1·P2가 없습니다 (${rounds}회차)"
+  exit 0
+fi
+[ "$rounds" -lt 3 ] && { wf_goto 10-review; exit 0; }
+
+wf_gate "회차 ${rounds}회를 돌았는데 P1·P2가 ${left}건 남았습니다. 예산을 넘었습니다" \
+  "한 회차 더" "후속으로 넘긴다"
+
+exec
+/bin/zsh -lc "sed -n '1,240p' harness/current/lib/agent.sh; cat harness/current/agents/reviewer/AGENT.md; cat harness/current/agents/reviewer/checks.sh; cat harness/current/agents/reviewer/run.sh; printf '\\n--- README workflow docs ---\\n'; rg -n \"WF_SLUG|wf work|wf pick|writes:\" harness/current README.md CLAUDE.md docs/issues/APP-323-harness-v004-skeleton | head -120; printf '\\n--- syntax ---\\n'; find harness/v004-2026-08-01 -type f \\( -name '*.sh' -o -path '*/bin/*' \\) -perm -u+x -print0 | xargs -0 -n1 bash -n" in /Users/min/Projects/HeyMoa/heymoa-agent
+ succeeded in 271ms:
+exec
+/bin/zsh -lc "sed -n '1,180p' tests/unit/rules/test_shell_size.py; sed -n '1,220p' tests/unit/rules/test_agents.py; printf '\\n--- recent review output findings ---\\n'; rg -n '"'^[- ]*'"\\[P[123]\\]' .harness/codex-r2.out | tail -30; printf '\\n--- changed scripts suspicious patterns ---\\n'; rg -n \"\\|\\| true|exit 0|head -1|ls -d|eval |git reset|checkout -q -B|all\\(|grep -q\" harness/v004-2026-08-01 --glob '*.sh' --glob 'bin/*' | head -250" in /Users/min/Projects/HeyMoa/heymoa-agent
+ succeeded in 0ms:
+"""하네스의 셸 스크립트에도 `writing-code`의 쪼개는 선을 적용합니다.
+
+파이썬만 재면 하네스가 자기 검사 밖에 남습니다. 실제로 그렇게 두는 동안
+러너가 320줄, 상태 모듈이 311줄, 보드가 292줄까지 자랐습니다.
+
+셸은 AST가 없어서 함수 단위로는 안 셉니다. 파일 크기와 설명 비율만 봅니다.
+그 둘만으로도 위 셋은 전부 걸립니다.
+"""
+
+from pathlib import Path
+
+import pytest
+
+from tests.paths import ROOT
+
+FILE_LIMIT = 250
+PROSE_LIMIT = 1.0
+PROSE_FLOOR = 20
+
+HARNESS = ROOT / "harness"
+
+ALLOWED_FILES: dict[str, str] = {}
+"""키는 `harness/` 기준 상대 경로입니다.
+
+넘긴 것이 판단이었는지 방치였는지가 보이게 하는 자리입니다.
+"""
+
+FROZEN = "v003-2026-07-25"
+"""지난 버전은 안 봅니다. 안 고치기로 한 것을 검사가 계속 두드리면 검사를 끕니다."""
+
+
+def _scripts() -> list[Path]:
+    found = [p for p in HARNESS.rglob("*.sh") if FROZEN not in p.parts]
+    found += [p for p in (HARNESS / "current" / "bin").glob("*") if p.is_file()]
+    return sorted({p.resolve() for p in found})
+
+
+def _counts(path: Path) -> tuple[int, int]:
+    """코드 줄과 설명 줄을 셉니다. 빈 줄과 shebang은 어느 쪽도 아닙니다."""
+    code = prose = 0
+    for raw in path.read_text(encoding="utf-8").splitlines():
+        line = raw.strip()
+        if not line or line.startswith("#!"):
+            continue
+        if line.startswith("#"):
+            prose += 1
+        else:
+            code += 1
+    return code, prose
+
+
+SCRIPTS = _scripts()
+IDS = [str(p.relative_to(HARNESS.resolve())) for p in SCRIPTS]
+
+
+@pytest.mark.unit
+@pytest.mark.parametrize("path", SCRIPTS, ids=IDS)
+def test_셸_파일이_쪼개는_선을_넘지_않는다(path: Path) -> None:
+    name = str(path.relative_to(HARNESS.resolve()))
+    code, _ = _counts(path)
+    assert code <= FILE_LIMIT or name in ALLOWED_FILES, (
+        f"{name}이 {code}줄입니다 (선은 {FILE_LIMIT}줄). "
+        "쪼개거나, 왜 안 쪼갰는지를 이 파일의 ALLOWED_FILES에 한 줄로 적어 주세요."
+    )
+
+
+@pytest.mark.unit
+@pytest.mark.parametrize("path", SCRIPTS, ids=IDS)
+def test_셸_설명이_코드보다_많지_않다(path: Path) -> None:
+    name = str(path.relative_to(HARNESS.resolve()))
+    code, prose = _counts(path)
+    if code < PROSE_FLOOR:
+        pytest.skip("코드가 짧아 비율이 뜻을 갖지 않습니다")
+    assert prose / code <= PROSE_LIMIT, (
+        f"{name}의 설명이 {prose}줄, 코드가 {code}줄입니다. "
+        "설명이 코드보다 길면 주석이 아니라 문서입니다. docs/로 옮겨 주세요."
+    )
+"""`writing-agents` 규칙을 검사로 만듭니다.
+
+v003은 직군을 markdown 한 장으로만 두었고, 여덟 중 셋은 한 번도 안 떴습니다.
+정의만 있고 부르는 자리도 판정도 없으면 그 직군은 없는 것과 같습니다.
+
+여기서 보는 것은 계약뿐입니다. 좋은 프롬프트인지는 안 봅니다. 그건 사람의 몫입니다.
+"""
+
+import re
+from pathlib import Path
+
+import pytest
+
+from tests.paths import ROOT
+
+AGENTS = ROOT / "harness" / "current" / "agents"
+WORKFLOWS = ROOT / "harness" / "current" / "workflows"
+
+REQUIRED = ("name", "description", "tools", "model")
+"""ECC와 Claude Code가 공통으로 요구하는 넷입니다."""
+
+DESCRIPTION_PREFIX = "Use "
+"""언제 부를지가 description으로 정해집니다. 무엇인지가 아니라 언제인지를 씁니다.
+
+뒤에 오는 말은 묶지 않습니다. `Use when`도 `Use at the start of`도 언제를 말합니다.
+"""
+
+AGENT_MD_LIMIT = 120
+"""넘으면 형식 설명이 섞인 것입니다. 형식은 templates/가 갖습니다."""
+
+CALLED_ELSEWHERE: dict[str, str] = {
+    "approver": "게이트 판정자입니다. `lib/judge.sh`가 `--agent approver`로 부릅니다",
+    "issue-writer": "`ideate`의 brief가 main에게 넘깁니다. 대화가 산출물이라 단계로 못 만듭니다",
+}
+"""워크플로 단계가 아닌 곳에서 불리는 직군입니다.
+
+**예외를 금지하지 않고 남기는 자리를 만듭니다.** 비어 있으면 부르는 자리가
+없다는 뜻이고, 여기 적혀 있으면 어디서 부르는지가 보입니다.
+"""
+
+
+def _folders() -> list[Path]:
+    if not AGENTS.exists():
+        return []
+    return sorted(p for p in AGENTS.iterdir() if p.is_dir())
+
+
+def _front(path: Path) -> dict[str, str]:
+    out: dict[str, str] = {}
+    lines = path.read_text(encoding="utf-8").splitlines()
+    if not lines or lines[0].strip() != "---":
+        return out
+    for line in lines[1:]:
+        if line.strip() == "---":
+            break
+        key, sep, value = line.partition(":")
+        if sep and not key.startswith((" ", "-")):
+            out[key.strip()] = value.strip()
+    return out
+
+
+FOLDERS = _folders()
+IDS = [p.name for p in FOLDERS]
+
+
+@pytest.mark.unit
+@pytest.mark.parametrize("folder", FOLDERS, ids=IDS)
+def test_직군은_파일_셋을_갖는다(folder: Path) -> None:
+    missing = [n for n in ("AGENT.md", "run.sh", "checks.sh") if not (folder / n).is_file()]
+    assert not missing, (
+        f"{folder.name}에 {', '.join(missing)}이 없습니다. "
+        "셋이 다 있어야 워크플로가 부를 수 있습니다."
+    )
+
+
+@pytest.mark.unit
+@pytest.mark.parametrize("folder", FOLDERS, ids=IDS)
+def test_진입점이_실행_가능하다(folder: Path) -> None:
+    not_exec = [
+        n
+        for n in ("run.sh", "checks.sh")
+        if (folder / n).is_file() and not (folder / n).stat().st_mode & 0o100
+    ]
+    assert not not_exec, f"{folder.name}의 {', '.join(not_exec)}에 실행 권한이 없습니다."
+
+
+@pytest.mark.unit
+@pytest.mark.parametrize("folder", FOLDERS, ids=IDS)
+def test_frontmatter가_넷을_갖는다(folder: Path) -> None:
+    front = _front(folder / "AGENT.md")
+    missing = [k for k in REQUIRED if k not in front]
+    assert not missing, f"{folder.name}의 frontmatter에 {', '.join(missing)}이 없습니다."
+
+
+@pytest.mark.unit
+@pytest.mark.parametrize("folder", FOLDERS, ids=IDS)
+def test_이름이_폴더와_같다(folder: Path) -> None:
+    name = _front(folder / "AGENT.md").get("name", "")
+    assert name == folder.name, (
+        f"{folder.name}의 name이 {name!r}입니다. `--agent`가 폴더가 아니라 이 값으로 찾습니다."
+    )
+
+
+@pytest.mark.unit
+@pytest.mark.parametrize("folder", FOLDERS, ids=IDS)
+def test_언제_부를지를_description이_말한다(folder: Path) -> None:
+    desc = _front(folder / "AGENT.md").get("description", "")
+    assert desc.startswith(DESCRIPTION_PREFIX), (
+        f"{folder.name}의 description이 {desc[:40]!r}로 시작합니다. "
+        "`Use …`로 시작해야 무엇인지가 아니라 언제 부를지가 정해집니다."
+    )
+
+
+@pytest.mark.unit
+@pytest.mark.parametrize("folder", FOLDERS, ids=IDS)
+def test_AGENT_md가_길지_않다(folder: Path) -> None:
+    n = len((folder / "AGENT.md").read_text(encoding="utf-8").splitlines())
+    assert n <= AGENT_MD_LIMIT, (
+        f"{folder.name}의 AGENT.md가 {n}줄입니다 (선은 {AGENT_MD_LIMIT}줄). "
+        "형식 설명이 섞였는지 보고 templates/로 옮겨 주세요."
+    )
+
+
+@pytest.mark.unit
+@pytest.mark.parametrize("folder", FOLDERS, ids=IDS)
+def test_부르는_자리가_있다(folder: Path) -> None:
+    """정의만 있고 아무도 안 부르면 그 직군은 없는 것과 같습니다."""
+    if folder.name in CALLED_ELSEWHERE:
+        pytest.skip(CALLED_ELSEWHERE[folder.name])
+
+    # **돌아가는 파일만 봅니다.** `about`·`panes`·`brief.md` 는 산문이라
+    # 이름이 스쳐도 부르는 것이 아닙니다. 실제로 그것 때문에 안 불리는 직군이
+    # 통과했습니다.
+    runnable = [
+        p
+        for p in WORKFLOWS.rglob("*")
+        if p.is_file() and not p.is_symlink() and p.stat().st_mode & 0o100
+    ]
+    # 다른 직군이 `Agent` 도구로 부르는 것도 부르는 자리입니다.
+    # 한 세션이 전문가를 동시에 띄우는 편이 세션을 나누는 것보다 쌉니다
+    runnable += [
+        p / "AGENT.md"
+        for p in AGENTS.iterdir()
+        if p.is_dir() and "Agent" in _front(p / "AGENT.md").get("tools", "")
+    ]
+    # `run.sh` 로 직접 부르는 것과 `agent_par` 에 이름만 주는 것을 둘 다 봅니다
+    needle = re.compile(rf"(?<![\w-]){re.escape(folder.name)}(?![\w-])")
+    called = any(needle.search(p.read_text(encoding="utf-8")) for p in runnable)
+    assert called, (
+        f"{folder.name}을 부르는 워크플로 단계가 없습니다. "
+        "직군보다 부르는 자리를 먼저 만들거나, 다른 데서 부른다면 "
+        "CALLED_ELSEWHERE에 어디서 부르는지 적어 주세요."
+    )
+
+--- recent review output findings ---
+30:- [P1][blocking] workflows/review/gates/clean.sh — P1·P2가 남아도 종료가 exit 0
+31:- [P2][local] skills/code-review/codex-review-protocol.md — review.md 금지와 요구가 충돌
+101:- [P1][blast] 한 줄 요약 — path/to/file.py:120-124
+3018:- [P1][blast] 병렬 작업 실패를 종료 코드로 전파하세요 — /Users/min/Projects/HeyMoa/heymoa-agent/harness/v004-2026-08-01/bin/wf-par:111-114
+3021:- [P1][blocking] 실제 설계 단계로 되돌리세요 — /Users/min/Projects/HeyMoa/heymoa-agent/harness/v004-2026-08-01/workflows/design/gates/design.sh:32-32
+3024:- [P1][blocking] 브랜치를 만든 뒤 pick 단계를 통과시키세요 — /Users/min/Projects/HeyMoa/heymoa-agent/harness/v004-2026-08-01/workflows/pick/stages/20-branch.sh:16-18
+3027:- [P1][blocking] reviewer의 저장 범위를 실제 산출물과 맞추세요 — /Users/min/Projects/HeyMoa/heymoa-agent/harness/v004-2026-08-01/agents/reviewer/AGENT.md:7-7
+3033:- [P1][blast] 병렬 작업 실패를 종료 코드로 전파하세요 — /Users/min/Projects/HeyMoa/heymoa-agent/harness/v004-2026-08-01/bin/wf-par:111-114
+3036:- [P1][blocking] 실제 설계 단계로 되돌리세요 — /Users/min/Projects/HeyMoa/heymoa-agent/harness/v004-2026-08-01/workflows/design/gates/design.sh:32-32
+3039:- [P1][blocking] 브랜치를 만든 뒤 pick 단계를 통과시키세요 — /Users/min/Projects/HeyMoa/heymoa-agent/harness/v004-2026-08-01/workflows/pick/stages/20-branch.sh:16-18
+3042:- [P1][blocking] reviewer의 저장 범위를 실제 산출물과 맞추세요 — /Users/min/Projects/HeyMoa/heymoa-agent/harness/v004-2026-08-01/agents/reviewer/AGENT.md:7-7
+
+--- changed scripts suspicious patterns ---
+harness/v004-2026-08-01/lib/assert.sh:17:  find "$repo/docs/issues" -maxdepth 1 -type d -name "$1-*" 2>/dev/null | head -1
+harness/v004-2026-08-01/lib/assert.sh:27:  grep -qE "^##+ +${name} *\$" "$file" 2>/dev/null && ok "「${name}」 절" || bad "「${name}」 절이 없음"
+harness/v004-2026-08-01/lib/assert.sh:40:    grep -qE "^##+ +${want} *(<!--.*-->)? *\$" "$file" 2>/dev/null || missing+=("$want")
+harness/v004-2026-08-01/lib/assert.sh:55:count_in() { grep -cE "$2" "$1" 2>/dev/null || true; }
+harness/v004-2026-08-01/lib/assert.sh:56:count_of() { grep -cE "$1" 2>/dev/null || true; }
+harness/v004-2026-08-01/lib/assert.sh:66:    grep -cE '^(harness/|\.claude/|\.codex/|CLAUDE\.md|AGENTS\.md)' || true)
+harness/v004-2026-08-01/lib/assert.sh:91:    grep -q '^  ✗' "$cache" && return 1 || return 0
+harness/v004-2026-08-01/lib/assert.sh:118:  n=$(grep -cE "$pat" "$file" 2>/dev/null || true)
+harness/v004-2026-08-01/workflows/pick/stages/10-verify.sh:6:d=$(ls -d "$PWD"/docs/issues/"$WF_ISSUE"-* 2>/dev/null | head -1)
+harness/v004-2026-08-01/agents/design-lead/checks.sh:20:grep -qE '^- \[ \].*`.+`' "$spec" &&
+harness/v004-2026-08-01/agents/design-lead/checks.sh:27:  n=$(sed -n "/^## ${sec}/,/^## /p" "$spec" 2>/dev/null | grep -cE '^[^#[:space:]]' || true)
+harness/v004-2026-08-01/agents/design-lead/checks.sh:32:if grep -qE '^\*\*종류\*\*: *구현' "$spec"; then
+harness/v004-2026-08-01/agents/design-lead/checks.sh:33:  grep -qE "^\|.*\| *실패 *\|?$" "$spec" &&
+harness/v004-2026-08-01/agents/design-lead/checks.sh:50:  n=$(grep -cE '^### [0-9]+\.' "$ch" 2>/dev/null || true)
+harness/v004-2026-08-01/agents/design-lead/checks.sh:51:  answered=$(grep -cE '^\| [^-|].*\|' "$d/plan.md" 2>/dev/null || true)
+harness/v004-2026-08-01/lib/pane.sh:94:    exit 0
+harness/v004-2026-08-01/lib/pane.sh:98:    _close "$1"; echo "닫았습니다: $1"; exit 0
+harness/v004-2026-08-01/lib/pane.sh:106:    echo "다 거뒀습니다."; exit 0
+harness/v004-2026-08-01/lib/pane.sh:108:  sweep) _sweep; exit 0 ;;
+harness/v004-2026-08-01/agents/reviewer/checks.sh:20:grep -q "$issue" "$ledger" 2>/dev/null &&
+harness/v004-2026-08-01/hooks/record.sh:8:# 어떤 이벤트가 와도 exit 0입니다. 기록이 세션을 막으면 안 됩니다.
+harness/v004-2026-08-01/hooks/record.sh:11:payload=$(cat) || exit 0
+harness/v004-2026-08-01/hooks/record.sh:12:command -v jq >/dev/null 2>&1 || exit 0
+harness/v004-2026-08-01/hooks/record.sh:42:) || exit 0
+harness/v004-2026-08-01/hooks/record.sh:44:[ -n "${ev:-}" ] || exit 0
+harness/v004-2026-08-01/hooks/record.sh:64:    "$(date +%H:%M:%S)" "$1" "$agent" "$aid" "$tpath" >>"$WF_DIR/agents.tsv" 2>/dev/null || true
+harness/v004-2026-08-01/hooks/record.sh:82:source "$(dirname "${BASH_SOURCE[0]}")/../lib/wf.sh" 2>/dev/null || exit 0
+harness/v004-2026-08-01/hooks/record.sh:92:  bash "$root/harness/current/bin/wf-watch" >/dev/null 2>&1 || true
+harness/v004-2026-08-01/hooks/record.sh:169:    _owns_board || exit 0
+harness/v004-2026-08-01/hooks/record.sh:177:exit 0
+harness/v004-2026-08-01/workflows/pick/stages/20-branch.sh:9:  */"$n"/*) wf_log "이미 그 브랜치입니다 — $cur"; exit 0 ;;
+harness/v004-2026-08-01/workflows/pick/stages/20-branch.sh:16:git fetch origin -q && git checkout -q "$base" && git reset -q --hard "origin/$base" || exit 1
+harness/v004-2026-08-01/workflows/pick/stages/20-branch.sh:27:git checkout -q -B "$type/$n/$slug" || exit 1
+harness/v004-2026-08-01/lib/term.sh:15:    (printf '%s' "$1" >/dev/tty) 2>/dev/null || true
+harness/v004-2026-08-01/agents/analyst/checks.sh:15:if grep -qE '(sk-lf-|pk-lf-)[0-9a-f]{8}' "$out"; then
+harness/v004-2026-08-01/board/board.sh:46:    if grep -q '^meta	status	running' "$sf" 2>/dev/null; then
+harness/v004-2026-08-01/board/board.sh:111:  read -rsn1 -t 0.12 key 2>/dev/null || true
+harness/v004-2026-08-01/board/sections.sh:68:  grep -q '^stage	' "$f" 2>/dev/null || { sec_menu; return; }
+harness/v004-2026-08-01/lib/gate.sh:32:      if grep -q '^gate	' "$f" 2>/dev/null; then
+harness/v004-2026-08-01/hooks/block-harness-edits.sh:23:    *) exit 0 ;;
+harness/v004-2026-08-01/hooks/block-harness-edits.sh:51:' 2>/dev/null) || exit 0
+harness/v004-2026-08-01/hooks/block-harness-edits.sh:53:[ -n "$path" ] || exit 0
+harness/v004-2026-08-01/hooks/block-harness-edits.sh:60:harness/findings-ledger.md | harness/gates-ledger.tsv | harness/metrics.tsv) exit 0 ;;
+harness/v004-2026-08-01/hooks/block-harness-edits.sh:71:exit 0
+harness/v004-2026-08-01/agents/qa-engineer/checks.sh:16:want=$(grep -cE '^\| *[0-9]+ *\|' "$d/spec.md" 2>/dev/null || true)
+harness/v004-2026-08-01/agents/qa-engineer/checks.sh:17:got=$(git diff -U0 "$base..HEAD" -- 'tests/**' 2>/dev/null | grep -cE '^\+ *(assert|with pytest\.raises)' || true)
+harness/v004-2026-08-01/agents/qa-engineer/checks.sh:28:  grep -cE '^\+ *assert (True|1)\b' || true)
+harness/v004-2026-08-01/lib/judge.sh:38:    "$2" "$3" >>"$f" 2>/dev/null || true
+harness/v004-2026-08-01/lib/judge.sh:80:    grep -q "^gate	$cur	" "$(_wf_file)" 2>/dev/null || return "$rc"
+harness/v004-2026-08-01/lib/run.sh:22:#     그냥 exit 0                     → 통과
+harness/v004-2026-08-01/lib/run.sh:213:        wf_stage "$CUR" running "$s" "$DESC" 2>/dev/null || exit 0
+harness/v004-2026-08-01/lib/run.sh:238:    [ -n "$NEXT" ] || NEXT=$(next_of "$CUR" || true)
+harness/v004-2026-08-01/lib/run.sh:274:  exit 0
+harness/v004-2026-08-01/workflows/pick/gates/still-valid.sh:5:[ -f "$r" ] || exit 0   # 아직 안 돌았습니다
+harness/v004-2026-08-01/workflows/pick/gates/still-valid.sh:9:  진행) exit 0 ;;
+harness/v004-2026-08-01/workflows/pick/gates/still-valid.sh:14:if grep -qE '(쪼갬|합침|닫음)' "$r"; then
+harness/v004-2026-08-01/workflows/pick/gates/still-valid.sh:16:  exit 0
+harness/v004-2026-08-01/agents/docs-engineer/checks.sh:16:  grep -cE '^(A|D|R)' || true)
+harness/v004-2026-08-01/agents/docs-engineer/checks.sh:33:  grep -cE '^\+ *# *(def |class |return |if |for |import |from )' || true)
+harness/v004-2026-08-01/lib/agent.sh:69:  d=$(find "$PWD/docs/issues" -maxdepth 1 -type d -name "${issue}-*" 2>/dev/null | head -1)
+harness/v004-2026-08-01/lib/agent.sh:104:  [ -s "$work/checks.txt" ] && grep -q '거절' "$work/checks.txt" && last="$work/checks.txt"
+harness/v004-2026-08-01/lib/state.sh:143:    >>"$WF_DIR/$WF_RUN.log" 2>/dev/null || true
+harness/v004-2026-08-01/agents/designer/checks.sh:18:grep -qE '^- \[ \].*`.+`' "$spec" &&
+harness/v004-2026-08-01/agents/designer/checks.sh:25:  n=$(sed -n "/^## ${sec}/,/^## /p" "$spec" 2>/dev/null | grep -cE '^[^#[:space:]]' || true)
+harness/v004-2026-08-01/agents/designer/checks.sh:30:if grep -qE '^\*\*종류\*\*: *구현' "$spec"; then
+harness/v004-2026-08-01/agents/designer/checks.sh:31:  grep -qE "^\|.*\| *실패 *\|?$" "$spec" &&
+harness/v004-2026-08-01/agents/designer/checks.sh:48:  n=$(grep -cE '^### [0-9]+\.' "$ch" 2>/dev/null || true)
+harness/v004-2026-08-01/agents/designer/checks.sh:49:  answered=$(grep -cE '^\| [^-|].*\|' "$d/plan.md" 2>/dev/null || true)
+harness/v004-2026-08-01/agents/triager/checks.sh:14:if grep -qE '(그대로|쪼갬|합침|닫음|본문 수정)' "$out"; then
+harness/v004-2026-08-01/agents/issue-writer/checks.sh:11:if grep -qE '^APP-[0-9]+' "$out"; then
+harness/v004-2026-08-01/agents/issue-writer/checks.sh:13:elif grep -qi '없음' "$out"; then
+harness/v004-2026-08-01/workflows/work/stages/30-build.sh:5:d=$(ls -d "$PWD"/docs/issues/"$WF_ISSUE"-* 2>/dev/null | head -1)
+harness/v004-2026-08-01/workflows/work/stages/30-build.sh:6:if ! grep -qE '^\*\*종류\*\*: *구현' "$d/spec.md" 2>/dev/null; then
+harness/v004-2026-08-01/workflows/work/stages/30-build.sh:9:  exit 0
+harness/v004-2026-08-01/workflows/review/gates/clean.sh:7:d=$(ls -d "$PWD"/docs/issues/"$WF_ISSUE"-* 2>/dev/null | head -1)
+harness/v004-2026-08-01/workflows/review/gates/clean.sh:17:  "한 회차 더") wf_goto 10-review; exit 0 ;;
+harness/v004-2026-08-01/workflows/review/gates/clean.sh:28:  exit 0
+harness/v004-2026-08-01/workflows/review/gates/clean.sh:30:[ "$rounds" -lt 3 ] && { wf_goto 10-review; exit 0; }
+harness/v004-2026-08-01/workflows/build/gates/ready.sh:7:d=$(ls -d "$PWD"/docs/issues/"$WF_ISSUE"-* 2>/dev/null | head -1)
+harness/v004-2026-08-01/workflows/diagnose/stages/10-sources.sh:7:  if eval "$2" >/dev/null 2>&1; then wf_card "$1" "볼 수 있습니다"; have=$((have + 1))
+harness/v004-2026-08-01/workflows/diagnose/stages/10-sources.sh:10:look Langfuse 'grep -q "^LANGFUSE_SECRET_KEY=" .env' '.env 에 키가 없습니다'
+harness/v004-2026-08-01/workflows/diagnose/stages/10-sources.sh:13:look OTel     'grep -q "^OTEL_EXPORTER_OTLP_ENDPOINT=" .env' '엔드포인트가 없습니다'
+harness/v004-2026-08-01/workflows/design/stages/20-settle.sh:6:d=$(ls -d "$PWD"/docs/issues/"$WF_ISSUE"-* 2>/dev/null | head -1)
+harness/v004-2026-08-01/workflows/design/stages/20-settle.sh:8:grep -qE '^\*\*종류\*\*: *구현' "$d/spec.md" 2>/dev/null &&
+harness/v004-2026-08-01/workflows/design/gates/design.sh:7:d=$(ls -d "$PWD"/docs/issues/"$WF_ISSUE"-* 2>/dev/null | head -1)
+harness/v004-2026-08-01/workflows/design/gates/design.sh:15:cases=$(grep -cE '^\| *[0-9]+ *\|' "$d/spec.md" 2>/dev/null || true)
+harness/v004-2026-08-01/workflows/design/gates/design.sh:16:fails=$(grep -cE '\| *실패 *\|?$' "$d/spec.md" 2>/dev/null || true)
+harness/v004-2026-08-01/workflows/design/gates/design.sh:25:  승인) exit 0 ;;
+harness/v004-2026-08-01/workflows/design/gates/design.sh:33:    exit 0 ;;
+
+exec
+/bin/zsh -lc "nl -ba CLAUDE.md | sed -n '67,75p'; nl -ba harness/v004-2026-08-01/workflows/pick/stages/20-branch.sh | sed -n '14,30p'; nl -ba tests/unit/rules/test_workflows.py | sed -n '29,71p'" in /Users/min/Projects/HeyMoa/heymoa-agent
+ succeeded in 0ms:
+    67	
+    68	**하네스 자체를 고칠 땐 `tuning-the-harness` skill을 연다.** 손잡이 하나 돌리는 것은
+    69	개발 중에 바로 하고, 구조나 계약이 바뀌면 이슈를 판다. 가르는 기준은 거기 있다.
+    70	
+    71	**이슈 하나를 시작하면 `harness/current/bin/wf work APP-<번호>`를 돌린다.** 정리·브랜치·
+    72	설계·구현·리뷰의 순서와 각 단계에서 확인할 것을 러너가 갖는다. 산문으로 시키던 것을
+    73	스크립트가 돌리는 것이 v004다. 내리는 절차만 사람의 몫이라 `landing-a-pr` skill에 있다.
+    74	
+    75	항상 걸리는 것만 남긴다.
+    14	  exit 1
+    15	}
+    16	git fetch origin -q && git checkout -q "$base" && git reset -q --hard "origin/$base" || exit 1
+    17	
+    18	# 이름을 못 정하면 여기서 멈춥니다. 그냥 통과시키면 다음 단계가 `$base` 를
+    19	# slug 로 읽어 `docs/issues/APP-N-dev` 같은 폴더를 만듭니다
+    20	slug="${WF_SLUG:-}"
+    21	if [ -z "$slug" ]; then
+    22	  wf_log "브랜치 이름이 필요합니다 — WF_SLUG 로 <영문-slug> 를 주세요"
+    23	  wf_log "예: WF_SLUG=harness-loop-tests wf pick $WF_ISSUE"
+    24	  exit 1
+    25	fi
+    26	type="${WF_TYPE:-chore}"
+    27	git checkout -q -B "$type/$n/$slug" || exit 1
+    28	wf_log "브랜치: $type/$n/$slug"
+    29	    return sorted(p for p in WORKFLOWS.iterdir() if (p / "stages").is_dir())
+    30	
+    31	
+    32	def _stage_names(pipe: Path) -> set[str]:
+    33	    return {p.name.removesuffix(".sh") for p in (pipe / "stages").iterdir() if p.is_file()}
+    34	
+    35	
+    36	PIPES = _pipelines()
+    37	IDS = [p.name for p in PIPES]
+    38	
+    39	
+    40	@pytest.mark.unit
+    41	@pytest.mark.parametrize("pipe", PIPES, ids=IDS)
+    42	def test_분기가_있는_단계를_가리킨다(pipe: Path) -> None:
+    43	    stages = _stage_names(pipe)
+    44	    missing: list[str] = []
+    45	    for f in sorted(pipe.rglob("*")):
+    46	        if not f.is_file() or f.suffix not in {".sh", ""}:
+    47	            continue
+    48	        for target in TARGET.findall(f.read_text(encoding="utf-8")):
+    49	            if target not in stages and target not in RESERVED:
+    50	                missing.append(f"{f.relative_to(pipe)} → {target}")
+    51	    assert not missing, (
+    52	        f"{pipe.name}이 없는 단계로 분기합니다: {', '.join(missing)}. "
+    53	        f"있는 단계는 {', '.join(sorted(stages))}입니다."
+    54	    )
+    55	
+    56	
+    57	@pytest.mark.unit
+    58	@pytest.mark.parametrize("pipe", PIPES, ids=IDS)
+    59	def test_게이트가_실재한다(pipe: Path) -> None:
+    60	    """`# wf:gate gates/x.sh` 가 가리키는 판정자가 있고 실행 가능한가."""
+    61	    missing: list[str] = []
+    62	    for f in sorted((pipe / "stages").iterdir()):
+    63	        if not f.is_file():
+    64	            continue
+    65	        for gate in re.findall(r"#\s*wf:gate\s+(\S+)", f.read_text(encoding="utf-8")):
+    66	            if gate == "human":
+    67	                continue
+    68	            judge = pipe / gate
+    69	            if not judge.is_file() or not judge.stat().st_mode & 0o100:
+    70	                missing.append(f"{f.name} → {gate}")
+    71	    assert not missing, f"{pipe.name}의 판정자가 없거나 실행 불가입니다: {', '.join(missing)}"
+
+codex
+브랜치 생성 수정이 표준 `wf work APP-<번호>` 경로를 막고, 기존 브랜치를 재개할 때 커밋을 초기화할 수 있습니다. 추가된 단위 검사는 정적 참조만 검사하므로 두 회귀를 발견하지 못합니다.
+
+Full review comments:
+
+- [P1][blast] 기존 브랜치를 강제로 초기화하지 마세요 — /Users/min/Projects/HeyMoa/heymoa-agent/harness/v004-2026-08-01/workflows/pick/stages/20-branch.sh:27-27
+  **무엇:** 같은 이름의 브랜치가 있으면 기존 커밋을 `origin/dev` 위치로 되돌립니다. **어떻게:** 이전에 중단한 이슈를 `dev`에서 동일한 `WF_SLUG`로 재개하면 `git checkout -B`가 해당 브랜치의 작업 커밋을 버립니다. **왜:** 27줄의 `-B`가 브랜치 존재 여부와 관계없이 시작점을 현재 `dev`로 재설정하기 때문입니다.
+
+- [P1][blocking] 표준 work 명령만으로 브랜치 이름을 결정하세요 — /Users/min/Projects/HeyMoa/heymoa-agent/harness/v004-2026-08-01/workflows/pick/stages/20-branch.sh:20-24
+  **무엇:** 문서화된 워크플로 진입 명령이 새 이슈에서 항상 중단됩니다. **어떻게:** 깨끗한 `dev`에서 `harness/current/bin/wf work APP-123`을 실행하면 `WF_SLUG`를 설정하는 단계가 없어서 여기서 exit 1이 됩니다. **왜:** 새 필수 환경변수를 추가했지만 상위 `work` 단계나 CLI가 값을 전달하거나 질문하지 않습니다. 이는 표준 진입점을 규정한 [CLAUDE.md:71-73](../../../../../CLAUDE.md#L71-L73)과 어긋나며, 추가된 구조 검사도 분기 대상과 게이트 파일만 확인하여 이 실행 경로를 놓칩니다.
+브랜치 생성 수정이 표준 `wf work APP-<번호>` 경로를 막고, 기존 브랜치를 재개할 때 커밋을 초기화할 수 있습니다. 추가된 단위 검사는 정적 참조만 검사하므로 두 회귀를 발견하지 못합니다.
+
+Full review comments:
+
+- [P1][blast] 기존 브랜치를 강제로 초기화하지 마세요 — /Users/min/Projects/HeyMoa/heymoa-agent/harness/v004-2026-08-01/workflows/pick/stages/20-branch.sh:27-27
+  **무엇:** 같은 이름의 브랜치가 있으면 기존 커밋을 `origin/dev` 위치로 되돌립니다. **어떻게:** 이전에 중단한 이슈를 `dev`에서 동일한 `WF_SLUG`로 재개하면 `git checkout -B`가 해당 브랜치의 작업 커밋을 버립니다. **왜:** 27줄의 `-B`가 브랜치 존재 여부와 관계없이 시작점을 현재 `dev`로 재설정하기 때문입니다.
+
+- [P1][blocking] 표준 work 명령만으로 브랜치 이름을 결정하세요 — /Users/min/Projects/HeyMoa/heymoa-agent/harness/v004-2026-08-01/workflows/pick/stages/20-branch.sh:20-24
+  **무엇:** 문서화된 워크플로 진입 명령이 새 이슈에서 항상 중단됩니다. **어떻게:** 깨끗한 `dev`에서 `harness/current/bin/wf work APP-123`을 실행하면 `WF_SLUG`를 설정하는 단계가 없어서 여기서 exit 1이 됩니다. **왜:** 새 필수 환경변수를 추가했지만 상위 `work` 단계나 CLI가 값을 전달하거나 질문하지 않습니다. 이는 표준 진입점을 규정한 [CLAUDE.md:71-73](../../../../../CLAUDE.md#L71-L73)과 어긋나며, 추가된 구조 검사도 분기 대상과 게이트 파일만 확인하여 이 실행 경로를 놓칩니다.

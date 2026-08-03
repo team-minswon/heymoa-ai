@@ -16,6 +16,33 @@ from tests.paths import ROOT
 
 WORKFLOWS = ROOT / "harness" / "current" / "workflows"
 
+PROVIDED = {
+    "WF_ISSUE",
+    "WF_BASE",
+    "WF_WORK",
+    "WF_LIB",
+    "WF_AGENTS",
+    "WF_BIN",
+    "WF_STAGE",
+    "WF_RUN",
+    "WF_DIR",
+    "WF_MODE",
+    "WF_ANSWER",
+    "WF_STAGES",
+    "WF_PARENT",
+    "WF_LABEL",
+    "WF_TYPE",
+    "WF_SLUG",
+    "WF_GATE_OPTIONS",
+    "WF_GATE_QUESTION",
+    "WF_SCREEN_OWNER",
+}
+"""러너나 사람이 줄 수 있는 것입니다.
+
+새 `WF_*` 를 필수로 만들면 문서에 적힌 `wf work APP-N` 이 그냥 안 돕니다.
+실제로 `WF_SLUG` 를 필수로 요구했다가 표준 진입점이 막혔습니다.
+"""
+
 RESERVED = {"end"}
 """파이프라인을 끝내는 예약어입니다. 단계 파일이 없어도 됩니다."""
 
@@ -69,3 +96,21 @@ def test_게이트가_실재한다(pipe: Path) -> None:
             if not judge.is_file() or not judge.stat().st_mode & 0o100:
                 missing.append(f"{f.name} → {gate}")
     assert not missing, f"{pipe.name}의 판정자가 없거나 실행 불가입니다: {', '.join(missing)}"
+
+
+@pytest.mark.unit
+@pytest.mark.parametrize("pipe", PIPES, ids=IDS)
+def test_모르는_환경변수를_요구하지_않는다(pipe: Path) -> None:
+    """단계가 러너도 사람도 안 주는 값을 필수로 요구하면 표준 명령이 막힙니다."""
+    unknown: set[str] = set()
+    for f in sorted((pipe / "stages").iterdir()):
+        if not f.is_file():
+            continue
+        text = f.read_text(encoding="utf-8")
+        for name in re.findall(r"\$\{?(WF_[A-Z_]+)", text):
+            if name not in PROVIDED:
+                unknown.add(f"{f.name}:{name}")
+    assert not unknown, (
+        f"{pipe.name}이 모르는 값을 씁니다: {', '.join(sorted(unknown))}. "
+        "러너가 주거나 PROVIDED에 근거와 함께 더해 주세요."
+    )
