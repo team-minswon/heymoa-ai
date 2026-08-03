@@ -8,9 +8,8 @@ import asyncio
 
 import httpx
 import openai
-from langgraph._internal._retry import default_retry_on
 
-__all__ = ["TIMEOUTS", "is_timeout", "worth_retrying"]
+__all__ = ["RETRYABLE", "TIMEOUTS", "is_timeout", "worth_retrying"]
 
 TIMEOUTS = (
     TimeoutError,
@@ -26,29 +25,38 @@ TIMEOUTS = (
 """
 
 
-def is_timeout(exc: BaseException) -> bool:
+RETRYABLE = (
+    openai.APIConnectionError,
+    openai.RateLimitError,
+    openai.InternalServerError,
+    httpx.TransportError,
+)
+"""타임아웃 말고 다시 해볼 값이 있는 실패입니다.
+
+429가 여기 있어야 합니다. 분석 섹션 셋이 같이 돌 때 게이트웨이가 그것을 내고,
+재시도가 그걸 먹는다는 전제로 동시 실행에 상한을 안 두고 있습니다
+(`docs/decisions/2026-07-31-no-analysis-concurrency-cap.md`).
+
+400과 인증 오류는 일부러 뺐습니다. 두 번 불러도 같고 과금만 늡니다.
+"""
+
+
+def _in_chain(exc: BaseException, kinds: tuple[type[BaseException], ...]) -> bool:
     """원인 사슬을 따라갑니다. LangChain이 감싸서 올려보내는 경우가 있습니다."""
     seen: set[int] = set()
     current: BaseException | None = exc
     while current is not None and id(current) not in seen:
         seen.add(id(current))
-        if isinstance(current, TIMEOUTS):
+        if isinstance(current, kinds):
             return True
         current = current.__cause__ or current.__context__
     return False
 
 
+def is_timeout(exc: BaseException) -> bool:
+    return _in_chain(exc, TIMEOUTS)
+
+
 def worth_retrying(exc: Exception) -> bool:
-    """`retry_policy`가 다시 부를지 정합니다.
-
-    **기본 정책을 그대로 쓰면 재시도가 한 번도 안 일어납니다.** LangGraph의
-    `default_retry_on`은 `OSError` 하위를 "코드 버그"로 보고 거르는데, `TimeoutError`가
-    바로 `OSError` 하위입니다. 우리가 노드에 건 `asyncio.timeout`이 내는 것이 그것이라,
-    가장 다시 해볼 값이 있는 실패가 걸러집니다.
-
-    우리 버그(`ValueError`·`TypeError` 등)는 여전히 안 부릅니다. 두 번 불러도 같습니다.
-    그 판정은 LangGraph의 것을 그대로 씁니다 — 목록을 우리가 또 관리하면 갈라집니다.
-    """
-    if is_timeout(exc):
-        return True
-    return bool(default_retry_on(exc))
+    """`retry_policy`가 다시 부를지 정합니다. 아는 것만 참입니다."""
+    return _in_chain(exc, TIMEOUTS + RETRYABLE)

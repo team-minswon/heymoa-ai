@@ -11,6 +11,8 @@
 import asyncio
 from typing import Any
 
+import httpx
+import openai
 import pytest
 
 from heymoa.application.policies.sections import AnalysisLimits, AnalysisPolicy, SectionPolicy
@@ -226,8 +228,31 @@ def test_max_attempts는_첫_시도를_포함한다() -> None:
 
 
 def test_우리_버그는_다시_부르지_않는다() -> None:
-    """두 번 불러도 같습니다. LangGraph의 판정을 그대로 씁니다."""
+    """두 번 불러도 같습니다."""
     assert not worth_retrying(ValueError("우리 실수"))
+
+
+def _openai_error(kind: type[openai.APIStatusError], status: int) -> openai.APIStatusError:
+    request = httpx.Request("POST", "http://gateway/v1/chat")
+    return kind("오류", response=httpx.Response(status, request=request), body=None)
+
+
+def test_429는_다시_부른다() -> None:
+    """섹션 셋이 같이 돌면 게이트웨이가 이걸 냅니다. 안 부르면 섹션이 빈 채로 나갑니다."""
+    assert worth_retrying(_openai_error(openai.RateLimitError, 429))
+
+
+def test_감싼_연결_실패도_알아본다() -> None:
+    """LangChain이 원인을 감싸도 사슬을 걷습니다."""
+    wrapped = RuntimeError("모델 호출 실패")
+    wrapped.__cause__ = openai.APIConnectionError(request=httpx.Request("POST", "http://x"))
+
+    assert worth_retrying(wrapped)
+
+
+def test_400은_다시_부르지_않는다() -> None:
+    """요청이 잘못된 것이라 두 번 불러도 같습니다. 과금만 늡니다."""
+    assert not worth_retrying(_openai_error(openai.BadRequestError, 400))
 
 
 def test_감싼_타임아웃도_알아본다() -> None:
