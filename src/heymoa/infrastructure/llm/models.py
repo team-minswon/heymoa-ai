@@ -30,14 +30,19 @@ def build(spec: NodeSpec, api_key: str | None, api_base: str | None) -> BaseChat
 
 
 def _openai(spec: NodeSpec, api_key: str | None, api_base: str | None) -> ChatOpenAI:
-    """**도구를 붙인 채로 최신 모델을 쓰려면 Responses API여야 합니다.**
+    """도구를 붙인 채로 최신 모델을 씁니다.
 
-    Chat Completions에서 함수 도구는 추론 강도가 `none`일 때만 안전한데, 우리는
-    오케스트레이터도 provider도 도구를 붙이고 강도를 낮음 이상으로 씁니다.
+    왜 Responses API이고 왜 상태를 안 남기는지는
+    `docs/decisions/2026-08-03-responses-api-without-server-state.md`에 있습니다.
 
-    `stream_options`는 여기 없습니다. Responses 경로가 안 쓰는 인자이고, 이 클래스는
-    모르는 인자를 버리지 않고 payload에 실어 보냅니다.
+    **`stream_options`를 여기 넣지 마세요.** 이 경로가 안 쓰는 인자인데 그대로 payload에
+    실려 나갑니다.
+
+    키가 없으면 여기서 끊습니다. 그래프를 기동 때 엮으므로 이 실패는 부팅 실패입니다.
+    끊지 않으면 우리가 안 쓰는 이름(`OPENAI_API_KEY`)을 대라는 남의 오류가 나갑니다.
     """
+    if not api_key:
+        raise ValueError("LLM_API_KEY가 비었습니다. OpenAI 모델을 만들 수 없습니다")
     return ChatOpenAI(
         model=spec.model,
         api_key=api_key,
@@ -50,9 +55,7 @@ def _openai(spec: NodeSpec, api_key: str | None, api_base: str | None) -> ChatOp
         use_responses_api=True,
         # 기본값이 환경변수를 읽습니다. 안 적으면 배포 환경마다 응답 content 모양이 갈립니다.
         output_version="responses/v1",
-        # **`None`이면 서버가 저장한 것으로 취급합니다.** 그러면 다음 왕복 입력에 서버
-        # item id가 실리는데, 우리 이력은 checkpoint에 영구히 남습니다. 그 item이 만료된
-        # 뒤 대화를 이어가면 매 턴 400이고 사용자가 복구할 수 없습니다.
+        # **안 적으면 이력이 만료되는 서버 item id를 물어서, 오래된 대화가 매 턴 400이 됩니다.**
         store=False,
     )
 

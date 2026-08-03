@@ -7,6 +7,7 @@ Responses API로 갑니다. 갈래마다 인자 이름이 다르고, **틀려도
 
 from typing import Any
 
+import pytest
 from langchain_core.messages import HumanMessage
 from langchain_litellm import ChatLiteLLM
 from langchain_openai import ChatOpenAI
@@ -149,3 +150,13 @@ def test_litellm은_빈_base_url을_안_떨군다() -> None:
     그래서 떨구는 자리가 `ModelRegistry`이고, 그쪽 테스트가 그것을 지킵니다.
     """
     assert _bedrock(base="").api_base == ""
+
+
+def test_키가_없으면_우리_이름으로_끊는다() -> None:
+    """**그래프를 기동 때 엮으므로 이 실패는 부팅 실패입니다.**
+
+    안 끊으면 우리가 안 쓰는 이름(`OPENAI_API_KEY`)을 대라는 남의 오류가 나가서,
+    `.env`를 고쳐야 하는 사람이 어느 변수인지 못 찾습니다.
+    """
+    with pytest.raises(ValueError, match="LLM_API_KEY"):
+        build(SPEC, None, None)
