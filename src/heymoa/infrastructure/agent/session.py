@@ -117,7 +117,7 @@ class GraphSession(AgentSession):
             yield ApprovalRequested(_approval(snapshot.interrupts[0].value))
             return
         values = snapshot.values if isinstance(snapshot.values, Mapping) else {}
-        # 공백만 남은 답은 화면에서 빈 답과 같습니다. 저장도 하지 않습니다.
+        # 공백만 남은 답은 빈 답과 같게 다룹니다.
         content = str(values.get(TURN_CONTENT, "")).strip()
         if not content:
             raise DomainError(NO_ANSWER)
