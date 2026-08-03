@@ -123,6 +123,47 @@ def test_프리필이_없으면_적중률을_안_남긴다(client: _Client) -> N
     assert "cache_hit_ratio" not in {score["name"] for score in client.scores}
 
 
+def test_캐시_쓰기_토큰을_센다() -> None:
+    """**최신 모델부터 캐시 쓰기가 안 읽힌 입력보다 비쌉니다.**
+
+    적중률만 보면 프리픽스가 흔들려서 매 호출이 새로 쓰이고 있어도 안 보입니다.
+    """
+    metrics = _metrics()
+    metrics.record_usage(
+        {"input_tokens": 1000, "input_token_details": {"cache_read": 100, "cache_creation": 400}}
+    )
+
+    assert metrics.cache_write_tokens == 400
+
+
+def test_프리필이_있으면_캐시_쓰기_비율도_남긴다(client: _Client) -> None:
+    metrics = _metrics()
+    metrics.record_usage(
+        {"input_tokens": 1000, "input_token_details": {"cache_read": 100, "cache_creation": 400}}
+    )
+    metrics.bind_trace([_Handler("trace-abc")])
+    metrics.done()
+
+    assert next(s for s in client.scores if s["name"] == "cache_write_ratio")["value"] == 0.4
+
+
+def test_쓰기를_안_주는_provider도_그냥_센다() -> None:
+    """Bedrock과 구버전 응답에는 이 키가 없습니다. 없으면 0이고 예외가 아닙니다."""
+    metrics = _metrics()
+    metrics.record_usage({"input_tokens": 1000, "input_token_details": {"cache_read": 400}})
+
+    assert (metrics.cache_read_tokens, metrics.cache_write_tokens) == (400, 0)
+
+
+def test_프리필이_없으면_쓰기_비율을_안_남긴다(client: _Client) -> None:
+    """0으로 나누게 됩니다. 0%로 남기면 캐시를 안 쓴 것으로 읽힙니다."""
+    metrics = _metrics()
+    metrics.bind_trace([_Handler("trace-abc")])
+    metrics.done()
+
+    assert "cache_write_ratio" not in {score["name"] for score in client.scores}
+
+
 def test_langfuse_실패가_실행을_끊지_않는다(monkeypatch: pytest.MonkeyPatch) -> None:
     """관측이 본 기능을 끌고 내려가면 안 됩니다."""
 
