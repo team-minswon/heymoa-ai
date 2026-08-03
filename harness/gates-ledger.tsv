@@ -10,3 +10,4 @@
 2026-08-03	APP-356	design	20-settle	unattended	approver	맡은 것: LangGraph 계약 위반 정리 — 도구 사건·사설 API·스트림 모드 / 설계한 것: LangGraph 계약 위반 정리 — 도구 사건·사설 API·스트림 모드. 테스트 케이스 13건(실패 경로 5건), 검토한 다른 안 6건입니다 (되돌리기 0/2회). 이 설계로 갈까요?	승인
 2026-08-03	APP-332	design	20-settle	unattended	approver	맡은 것: 인사이트 과잉이 채팅 컨텍스트로 번지는 되먹임 / 설계한 것: 인사이트 과잉이 채팅 컨텍스트로 번지는 되먹임. 테스트 케이스 8건(실패 경로 3건), 검토한 다른 안 6건입니다 (되돌리기 0/2회). 이 설계로 갈까요?	승인
 2026-08-03	APP-353	design	20-settle	unattended	approver	맡은 것: Responses API 전환과 gpt-5.6 이관 — 추론 강도·캐시·Fast mode / 설계한 것: Responses API 전환과 gpt-5.6 이관 — 추론 강도·캐시·Fast mode. 테스트 케이스 13건(실패 경로 4건), 검토한 다른 안 11건입니다 (되돌리기 0/2회). 이 설계로 갈까요?	승인
+2026-08-03	APP-355	design	20-settle	unattended	approver	맡은 것: provider 프롬프트의 도구 알림 감축과 출력 길이 제어 / 설계한 것: provider 프롬프트의 도구 알림 감축과 출력 길이 제어. 테스트 케이스 10건(실패 경로 3건), 검토한 다른 안 7건입니다 (되돌리기 0/2회). 이 설계로 갈까요?	승인
