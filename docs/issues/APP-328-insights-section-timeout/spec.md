@@ -79,7 +79,7 @@ flowchart LR
 
 ## 설계 <!-- designer -->
 
-`sections.yml`의 `insights` 블록에 한 줄을 더한다. 코드는 안 고친다 —
+`sections.yml`의 `insights` 블록에 한 줄을 더한다. 예산을 바꾸는 데는 코드가 안 필요하다 —
 `SectionPolicy.timeout_seconds`와 `AnalysisPolicy.limits_for`가 이미 그러라고 있는 조절점이고,
 `build_analysis_graph`가 그 결과를 노드와 재시도 정책 양쪽에 넘긴다.
 
@@ -87,6 +87,11 @@ flowchart LR
   - key: insights
     timeout_seconds: 60   # 여기 한 줄만 더한다
 ```
+
+**코드 한 줄이 같이 갔다.** 이 예산으로 잘린 실행을 테스트로 재현하다가, `asyncio.timeout`이
+사유 없는 예외를 던져서 server에 빈 실패 사유가 나가는 것을 발견했다. `analyzer.py`가
+`str(exc) or type(exc).__name__`으로 채운다. 예산과는 별개 결함이지만, 예산을 올려 놓고
+타임아웃 경로를 그대로 두면 이번 장애가 재발했을 때 사유가 또 비어 있게 된다.
 
 이 변경은 **그 자체로 관측 도구이기도 하다.** 25초 절단이 걷히면 Langfuse에 insights의 참
 지연이 처음으로 남는다. 그 분포가 나오면 60을 다시 정하거나 원인을 프롬프트로 좁힌다.
