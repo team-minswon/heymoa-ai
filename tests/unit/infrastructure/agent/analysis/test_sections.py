@@ -257,7 +257,7 @@ def test_400은_다시_부르지_않는다() -> None:
 
 
 def _litellm_error(kind: type[Any], status: int) -> Exception:
-    """게이트웨이 응답이 `ChatLiteLLM`을 거쳐 도착하는 모양입니다."""
+    """게이트웨이 응답이 `ChatLiteLLM`을 거쳐 도착하는 모양입니다. `bedrock/*` 경로입니다."""
     request = httpx.Request("POST", "http://gateway/v1/chat")
     error: Exception = kind(
         "게이트웨이", "openai", "gpt-5", response=httpx.Response(status, request=request)
@@ -266,8 +266,8 @@ def _litellm_error(kind: type[Any], status: int) -> Exception:
 
 
 def test_게이트웨이_429가_litellm_타입으로_와도_다시_부른다() -> None:
-    """**우리가 부르는 것은 `ChatLiteLLM`입니다.** 429가 litellm 타입으로 도착하는데
-    그것이 openai 타입의 하위가 아니면 목록이 통째로 헛돕니다."""
+    """**`bedrock/*`는 `ChatLiteLLM`으로 나갑니다.** 그 경로의 429는 litellm 타입으로
+    도착하는데, 그것이 openai 타입의 하위가 아니면 목록이 통째로 헛돕니다."""
     assert worth_retrying(_litellm_error(litellm_errors.RateLimitError, 429))
 
 

@@ -1,7 +1,7 @@
 """`content`에서 사용자에게 보일 텍스트만 뽑습니다.
 
-지금은 `ChatLiteLLM`이 `content`를 문자열로 정규화해서 블록 목록이 안 옵니다.
-Responses API로 옮기면 옵니다 (APP-353). 그때 답이 빈 채로 턴이 성공하지 않게 합니다.
+답이 블록 목록으로 옵니다. 텍스트만 골라내지 않으면 추론이 화면에 나가거나, 답이 빈 채로
+턴이 성공으로 끝납니다.
 """
 
 from heymoa.infrastructure.agent.text import text_of

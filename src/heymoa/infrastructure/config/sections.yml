@@ -17,14 +17,17 @@ limits:
   timeout_seconds: 25
 
 sections:
+  # gpt-5.6-luna/low: 전사를 그대로 줄이는 일이라 판단이 얕다. 셋 중 가장 싸도 되는 자리다
   - key: overview
     prompt: analysis/overview
-    model: gpt-5-mini
+    model: gpt-5.6-luna
     effort: low
     instruction: |
       위 회의에서 무엇을 다뤘고 무엇이 정해졌는지 3~5문장으로 요약하라.
       제목 없이 본문만 markdown으로 쓴다. 전사에 없는 내용을 지어내지 않는다.
 
+  # gpt-5/low: 논의만 한 것과 실제로 맡은 것을 갈라야 한다. 틀리면 사용자가 바로 알아본다.
+  # 셋이 동시에 도는데 이번에 이 자리를 안 올리는 것은 자리별 실측이 없어서다
   - key: action_items
     prompt: analysis/action_items
     model: gpt-5
@@ -36,6 +39,7 @@ sections:
       논의만 하고 끝난 것은 제외한다.
       할 일이 없으면 아무것도 쓰지 마라. 없는 일을 만들지 않는다.
 
+  # gpt-5/low: 셋 중 판단이 가장 깊고 타임아웃도 이 자리만 늘려 놨다. 모델을 내릴 자리가 아니다
   - key: insights
     prompt: analysis/insights
     model: gpt-5

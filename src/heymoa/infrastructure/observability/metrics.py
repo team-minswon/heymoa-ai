@@ -90,6 +90,9 @@ class TurnMetrics:
 
     prefill_tokens: int = 0
     cache_read_tokens: int = 0
+    cache_write_tokens: int = 0
+    """캐시에 새로 써 넣은 몫입니다. 적중률만으로는 캐시가 남는 장사였는지 안 갈립니다."""
+
     reasoning_tokens: int = 0
     events: int = 0
     tools: int = 0
@@ -127,6 +130,7 @@ class TurnMetrics:
         details = usage.get("input_token_details")
         if isinstance(details, Mapping):
             self.cache_read_tokens += _count(details.get("cache_read"))
+            self.cache_write_tokens += _count(details.get("cache_creation"))
         output = usage.get("output_token_details")
         if isinstance(output, Mapping):
             self.reasoning_tokens += _count(output.get("reasoning"))
@@ -167,8 +171,8 @@ class TurnMetrics:
         total = time.perf_counter() - self.started
         logger.info(
             "실행 지표: feature=%s run_key=%s first_token_ms=%s total_ms=%d entry_ms=%d %s %s"
-            " residual_ms=%d prefill_tokens=%d cache_read_tokens=%d reasoning_tokens=%d"
-            " events=%d tools=%d outcome=%s",
+            " residual_ms=%d prefill_tokens=%d cache_read_tokens=%d cache_write_tokens=%d"
+            " reasoning_tokens=%d events=%d tools=%d outcome=%s",
             self.feature,
             self.run_key,
             NONE if self.first_output is None else _ms(self.first_output - self.started),
@@ -179,6 +183,7 @@ class TurnMetrics:
             _ms(total - (self.entry or 0.0) - sum(self.stages.values())),
             self.prefill_tokens,
             self.cache_read_tokens,
+            self.cache_write_tokens,
             self.reasoning_tokens,
             self.events,
             self.tools,
@@ -230,12 +235,17 @@ class TurnMetrics:
             logger.debug("실행 지표를 trace에 못 남겼습니다: %s", exc)
 
     def _scores(self, total: float) -> list[tuple[str, float]]:
-        """점수로 남길 것들입니다. 캐시 적중률은 추세로 봐야 해서 로그로는 안 보입니다."""
+        """점수로 남길 것들입니다. 캐시 비율은 추세로 봐야 해서 로그로는 안 보입니다.
+
+        적중과 쓰기를 같이 남깁니다. 되돌리는 기준이 두 비율에 걸려 있습니다
+        (`docs/decisions/2026-08-03-responses-api-without-server-state.md`).
+        """
         scores = [("total_seconds", total), ("tool_roundtrips", float(self.tools))]
         if self.first_output is not None:
             scores.append(("ttft_seconds", self.first_output - self.started))
         if self.prefill_tokens:
             scores.append(("cache_hit_ratio", self.cache_read_tokens / self.prefill_tokens))
+            scores.append(("cache_write_ratio", self.cache_write_tokens / self.prefill_tokens))
         return scores
 
 
