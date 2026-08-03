@@ -19,6 +19,7 @@ wheels/
 # 남겨야 하는 기록은 이슈 폴더로 따로 뽑는다 (docs/issues/APP-323-…/diagnosis.md 참고)
 .harness/runs/
 .harness/*.out
+/.harness-*.out
 
 # worktree (superpowers/Claude Code가 생성)
 .worktrees/
