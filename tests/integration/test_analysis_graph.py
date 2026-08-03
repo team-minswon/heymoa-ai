@@ -148,6 +148,36 @@ async def test_노드_제한_시간이_실제로_발동해도_AnalysisTimeoutErr
         await _analyzer(Slow(), quick).analyze(TRANSCRIPT, run_key="test")
 
 
+async def test_한_섹션만_자기_예산에_잘려도_AnalysisTimeoutError다() -> None:
+    """insights만 잘리고 나머지 둘은 끝나는, 프로덕션에서 실제로 나는 모양입니다.
+
+    나머지가 채워진 채로 끊기면 `_complete`가 먼저 걸려 `LLM_PROVIDER_ERROR`로 나갈
+    수도 있는 자리입니다. 그러면 server가 재시도할 가치를 잘못 판단합니다.
+    """
+
+    class SlowInsights(FakeModel):
+        async def ainvoke(self, prompt: Any, /, *args: Any, **kwargs: Any) -> Any:
+            if "다시 볼 가치가" in str(prompt):
+                self.calls.append("insights")
+                await asyncio.sleep(5)
+            return await super().ainvoke(prompt)
+
+    # 섹션 하나에만 예산을 답니다. `sections.yml`의 insights가 60을 갖는 것과 같은 모양입니다.
+    cut = POLICY.model_copy(
+        update={
+            "sections": tuple(
+                section.model_copy(update={"timeout_seconds": 0.05})
+                if section.key == "insights"
+                else section
+                for section in POLICY.sections
+            )
+        }
+    )
+
+    with pytest.raises(AnalysisTimeoutError):
+        await _analyzer(SlowInsights(), cut).analyze(TRANSCRIPT, run_key="test")
+
+
 async def test_asyncio_타임아웃도_AnalysisTimeoutError다() -> None:
     class TimingOut(FakeModel):
         async def ainvoke(self, prompt: Any, /, *args: Any, **kwargs: Any) -> Any:

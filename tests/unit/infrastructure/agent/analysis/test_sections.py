@@ -54,13 +54,17 @@ class _Model:
 
 
 class _Registry:
-    def __init__(self, calls: dict[str, int], fails: dict[str, set[int]], delay: float) -> None:
+    """섹션마다 다른 지연을 줍니다. 빠른 섹션과 잘리는 섹션을 한 실행에 섞으려면 필요합니다."""
+
+    def __init__(
+        self, calls: dict[str, int], fails: dict[str, set[int]], delays: dict[str, float]
+    ) -> None:
         self.calls = calls
         self.fails = fails
-        self.delay = delay
+        self.delays = delays
 
     def chat_model(self, spec: SectionPolicy) -> _Model:
-        return _Model(spec.key, self.calls, self.fails, self.delay)
+        return _Model(spec.key, self.calls, self.fails, self.delays.get(spec.key, 0.0))
 
 
 def _policy(timeouts: dict[str, float] | None = None, **retries: int) -> AnalysisPolicy:
@@ -80,16 +84,48 @@ def _policy(timeouts: dict[str, float] | None = None, **retries: int) -> Analysi
     )
 
 
+def _context() -> AnalysisContext:
+    return AnalysisContext(run_key="r-1", metrics=TurnMetrics(feature=ANALYSIS, run_key="r-1"))
+
+
+def _graph(
+    policy: AnalysisPolicy,
+    calls: dict[str, int],
+    fails: dict[str, set[int]] | None = None,
+    delays: dict[str, float] | None = None,
+) -> Any:
+    return build_analysis_graph(policy, _Registry(calls, fails or {}, delays or {}), _Prompts())  # type: ignore[arg-type]
+
+
 async def _run(
     policy: AnalysisPolicy,
     fails: dict[str, set[int]] | None = None,
     delay: float = 0.0,
 ) -> tuple[dict[str, Any], dict[str, int], AnalysisContext]:
     calls: dict[str, int] = {}
-    graph = build_analysis_graph(policy, _Registry(calls, fails or {}, delay), _Prompts())  # type: ignore[arg-type]
-    context = AnalysisContext(run_key="r-1", metrics=TurnMetrics(feature=ANALYSIS, run_key="r-1"))
-    result = await graph.ainvoke({TRANSCRIPT: "회의 전사"}, context=context)
+    context = _context()
+    result = await _graph(policy, calls, fails, dict.fromkeys(KEYS, delay)).ainvoke(
+        {TRANSCRIPT: "회의 전사"}, context=context
+    )
     return result, calls, context
+
+
+async def _stream_into(
+    done: dict[str, str],
+    context: AnalysisContext,
+    policy: AnalysisPolicy,
+    delays: dict[str, float],
+    calls: dict[str, int] | None = None,
+) -> None:
+    """끝난 섹션을 끝나는 대로 `done`에 모읍니다.
+
+    한 노드가 던지면 `ainvoke`는 결과 dict 자체를 안 돌려줘서, 나머지 섹션이 자기 결과를
+    채웠는지를 볼 자리가 여기밖에 없습니다.
+    """
+    graph = _graph(policy, calls if calls is not None else {}, delays=delays)
+    async for chunk in graph.astream({TRANSCRIPT: "회의 전사"}, context=context):
+        for update in chunk.values():
+            done.update(update[SECTIONS])
 
 
 async def test_섹션이_전부_돈다() -> None:
@@ -130,6 +166,37 @@ async def test_섹션마다_제한_시간을_다르게_준다() -> None:
     """**예산이 정책에서 끝나지 않고 노드까지 닿습니다.** 짧게 준 섹션만 잘립니다."""
     with pytest.raises(TimeoutError):
         await _run(_policy(timeouts={"insights": 0.05}, insights=0), delay=0.2)
+
+
+async def test_잘린_섹션_말고_나머지는_자기_결과를_채운다() -> None:
+    """짧은 예산은 그 섹션만 끊습니다. 프로덕션에서 overview·action_items가 8초에 끝나고
+    insights만 60초에 잘리는 모양입니다."""
+    done: dict[str, str] = {}
+    with pytest.raises(TimeoutError):
+        await _stream_into(
+            done, _context(), _policy(timeouts={"insights": 0.05}, insights=0), {"insights": 0.3}
+        )
+    assert done == {"overview": "overview 결과", "action_items": "action_items 결과"}
+
+
+async def test_잘린_섹션은_산출물로_세지_않는다() -> None:
+    """`mark_output`·`record_usage`가 예산 안쪽에 있으면 안 받은 응답을 지표에 싣습니다."""
+    context = _context()
+    with pytest.raises(TimeoutError):
+        await _stream_into(
+            {}, context, _policy(timeouts={"insights": 0.05}, insights=0), {"insights": 0.3}
+        )
+    assert context.metrics.events == 2
+
+
+async def test_섹션별_예산으로_잘려도_재시도한다() -> None:
+    """insights 최악이 예산 두 배 + 백오프인 근거입니다. 여기서 1이 되면 최악은 절반입니다."""
+    calls: dict[str, int] = {}
+    with pytest.raises(TimeoutError):
+        await _stream_into(
+            {}, _context(), _policy(timeouts={"insights": 0.05}), {"insights": 0.3}, calls
+        )
+    assert calls == {"overview": 1, "action_items": 1, "insights": 2}
 
 
 async def test_재시도를_0으로_두면_한_번만_부른다() -> None:
