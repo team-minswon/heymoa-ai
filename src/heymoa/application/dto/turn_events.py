@@ -2,8 +2,10 @@
 이유는 계약이 바뀌어도 agent가 안 바뀌게 하려는 것입니다.
 """
 
+from collections.abc import Mapping
 from dataclasses import dataclass
 from enum import StrEnum
+from typing import Any
 
 from heymoa.domain.exceptions import DomainError
 from heymoa.domain.value_objects.approval import ApprovalDecision, ApprovalRequest
@@ -46,6 +48,8 @@ class ToolStarted:
     tool_call_id: str
     tool: str
     summary: str | None = None
+    args: Mapping[str, Any] | None = None
+    """모델이 이 도구를 무엇으로 불렀는지입니다. SSE 계약에는 안 싣습니다."""
 
 
 @dataclass(frozen=True, slots=True)

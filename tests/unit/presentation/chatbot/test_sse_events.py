@@ -107,6 +107,15 @@ def test_비운_값은_안_싣는다() -> None:
     assert "summary" not in frame
 
 
+def test_도구_인자는_밖으로_안_나간다() -> None:
+    """인자는 사용자가 쓴 원문입니다. 평가만 읽고 계약에는 없습니다."""
+    started = ToolStarted("call_01", "transcripts.search", "검색 중", {"query": "리팩터링"})
+
+    body = json.loads(to_wire(started).model_dump_json(exclude={"event"}))
+
+    assert body == {"toolCallId": "call_01", "tool": "transcripts.search", "summary": "검색 중"}
+
+
 @pytest.mark.parametrize(
     ("failure", "code"),
     [
