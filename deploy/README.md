@@ -53,10 +53,21 @@ unset PGPASSWORD
 
 ## 배포
 
-CD가 자동으로 한다. 직접 돌릴 때는 이렇게 한다.
+CD가 자동으로 한다. `dev`에 push하면 `cd.yml`이 `deploy/send.sh`를 부른다.
+
+**GitHub Actions가 안 뜰 때는 손으로 같은 것을 보낸다.** `send.sh`가 SSM 명령을 보내고
+끝날 때까지 기다린다 — CD와 같은 파일이라 둘이 갈라지지 않는다. 자격증명만 먼저 얻는다.
 
 ```bash
-sudo -u ubuntu bash -lc 'cd ~/heymoa-agent && ./deploy/deploy.sh'
+aws login            # 또는 AWS_PROFILE=...
+./deploy/send.sh
+```
+
+박스에 직접 들어가 있다면 스크립트를 바로 돌려도 된다. 이때는 `send.sh`가 하는 git 갱신을
+사람이 해야 한다.
+
+```bash
+sudo -u ubuntu bash -lc 'cd ~/heymoa-agent && git pull && ./deploy/deploy.sh'
 ```
 
 `deploy.sh`는 받기·빌드·마이그레이션·교체·헬스체크를 순서대로 한다. 빌드가 실패하면
