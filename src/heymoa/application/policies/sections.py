@@ -16,9 +16,9 @@ class AnalysisLimits(BaseModel):
     부르면 됩니다. 전체를 다시 도는 것과 다릅니다 — 그건 이미 성공한 섹션의 돈까지
     다시 씁니다.
 
-    기본을 1로 두는 이유는 한 번의 시도 사슬이 15~30초 예산 안에 들어야 해서입니다.
-    LangGraph 기본 3회는 그 예산과 양립하지 않습니다. **어느 섹션이 흔들리는지는
-    Langfuse가 알려주고, 그때 그 섹션만 `SectionPolicy`에서 올립니다.**
+    여기 값은 모든 섹션의 기본일 뿐이고 섹션이 자기 값으로 덮을 수 있습니다.
+    **어느 섹션이 흔들리는지는 Langfuse가 알려주고, 그때 그 섹션만
+    `SectionPolicy`에서 올립니다.**
     """
 
     model_config = ConfigDict(frozen=True)

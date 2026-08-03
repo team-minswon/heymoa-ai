@@ -16,6 +16,34 @@ def test_섹션_정책이_패키지에서_읽힌다() -> None:
     assert load_analysis_policy().sections
 
 
+def _budgets() -> dict[str, float]:
+    policy = load_analysis_policy()
+    return {section.key: policy.limits_for(section).timeout_seconds for section in policy.sections}
+
+
+def test_insights만_예산이_넉넉하다() -> None:
+    """25초로는 실제 회의 전사를 못 끝내서 이 섹션만 예외를 받았습니다.
+
+    근거와 되돌리는 조건은 `docs/issues/APP-328-insights-section-timeout/spec.md`에 있습니다.
+    """
+    assert _budgets()["insights"] == 60
+
+
+def test_나머지_섹션은_기본_예산을_쓴다() -> None:
+    """올리면 이 둘의 회귀가 늦게 드러납니다. 예외는 insights 하나뿐입니다."""
+    assert {key: value for key, value in _budgets().items() if key != "insights"} == {
+        "overview": 25,
+        "action_items": 25,
+    }
+
+
+def test_insights의_재시도는_기본_그대로다() -> None:
+    """예산만 올렸습니다. 재시도를 같이 건드리면 최악 시간이 또 달라집니다."""
+    policy = load_analysis_policy()
+    insights = next(section for section in policy.sections if section.key == "insights")
+    assert policy.limits_for(insights).retry == policy.limits.retry
+
+
 def test_역할_정책이_패키지에서_읽힌다() -> None:
     assert load_chat_policy().profiles
 

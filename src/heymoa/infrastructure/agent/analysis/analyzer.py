@@ -63,7 +63,7 @@ class LangGraphAnalyzer(TranscriptAnalyzer):
             except Exception as exc:
                 metrics.outcome = ERROR
                 failure = AnalysisTimeoutError if is_timeout(exc) else AnalysisFailedError
-                raise failure(str(exc)) from exc
+                raise failure(str(exc) or type(exc).__name__) from exc
             else:
                 metrics.outcome = OK
             finally:
