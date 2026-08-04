@@ -60,7 +60,7 @@ def test_결과_서술형_인사이트는_통과한다() -> None:
 
 
 def test_결과_서술형이_결정_규칙도_같이_만족한다() -> None:
-    """할 일 규칙을 초록으로 만들면서 결정 규칙을 깨면 안 됩니다."""
+    """할 일 규칙을 통과시키려다 결정 규칙을 깨면 안 됩니다."""
     fields = _fields(insights="- Redis 캐시가 없으면 검색 P95가 1초를 넘는다")
     expect = {"insights_must_mention": ["Redis"]}
 

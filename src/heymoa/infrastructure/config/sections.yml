@@ -44,8 +44,8 @@ sections:
 
   # gpt-5.6-luna/low: 셋 중 판단이 가장 깊지만 실측은 4.3초로 가장 빠른 축이다.
   # APP-328이 걸어둔 60초 예외는 되돌리는 조건(p95 20초 아래)을 채워서 걷었다.
-  # 되돌리는 신호는 eval의 인사이트 할 일 혼입 규칙이다. 아래 지시를 고쳤는데도
-  # insights_are_not_todos가 또 실패하면 이 자리만 effort를 medium으로 올린다 (APP-372)
+  # 되돌리는 신호는 eval의 인사이트 할 일 혼입 규칙이다. 아래 지시를 고치고도 또 걸리면
+  # 이 자리만 effort를 medium으로 올린다
   - key: insights
     prompt: analysis/insights
     model: gpt-5.6-luna

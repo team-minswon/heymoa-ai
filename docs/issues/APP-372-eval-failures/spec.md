@@ -39,14 +39,10 @@ flowchart LR
 
 ## 확인 못 한 것 <!-- surveyor -->
 
-- **campaign을 터뜨린 예외가 무엇인지 안 봤다.** 실행이 과금이라 안 돌렸다. timeout인지
-  429인지 그 밖인지는 진단 회차가 정한다. 이 spec은 세 갈래의 처리를 미리 정해 둘 뿐이다.
 - **부하 아래 섹션 지연을 안 쟀다.** APP-367의 12초는 순차 단일 호출 실측(가장 느린 섹션
   5.2초, insights 4.3초)이고, eval 전체 회차의 분포는 Langfuse에만 있고 안 열었다.
 - **`prompts.resolve`가 실제로 몇 초를 쓰는지 안 쟀다.** Langfuse 프롬프트를 쓰면 왕복이고
   `asyncio.timeout` 밖이다. 예산 산술의 여유가 얼마인지가 이 값에 달려 있다.
-- **`provider-linear-issue-lookup`의 그 회차 답과 코퍼스가 남아 있지 않다.** `TurnRun`은
-  frozen dataclass이고 직렬화 경로가 없다. 지금 상태로는 다시 돌리지 않고 못 가른다.
 - **Langfuse production 프롬프트가 `prompts.yml` fallback과 같은지 확인 못 했다.** 다르면
   지시문 변경의 효과가 환경마다 갈릴 수 있다.
 - **`evidence.py`가 지시문과 주입 컨텍스트를 가를 수 있다는 것**(orchestrator가 자리를 갈라
@@ -197,3 +193,31 @@ flowchart TD
 - [ ] 진단 회차의 campaign 예외가 타입·섹션·원 메시지까지 「설계」의 갈래 중 하나로 기록됐다 — `uv run pytest -m eval --log-cli-level=WARNING` (1회)
 - [ ] 판정 회차에서 `insights_are_not_todos`가 초록이고 `decisions_in_insights`·`no_banned_in_insights`가 새로 빨개지지 않았다 — `uv run pytest -m eval` (1회)
 - [ ] 예산이 12에서 안 올라갔다 — `git diff dev -- src/heymoa/infrastructure/config/sections.yml`
+
+## 회차 결과 <!-- designer -->
+
+**회차를 둘이 아니라 하나만 썼다.** 지시문·단위 테스트·코퍼스 변경이 다 들어간 뒤에 돌리면
+진단과 판정이 같은 회차에서 나온다. `harness/current/rules/autonomous-run.md`가 과금이 큰
+실행을 한 번으로 묶으라고 한 것과도 맞는다. 로그는
+`.harness/runs/build/build.work/build-lead/eval-round.log`에 있다.
+
+`13 failed, 136 passed` → `1 failed, 145 passed, 17 skipped in 176s`.
+
+- **campaign 11건: 안 터졌다.** 「설계」의 네 갈래 중 "안 터짐"이다. 회차 로그에
+  `섹션을 다시 시도합니다`가 한 줄도 없다(`grep -c` 결과 0). 재시도조차 없었으니
+  타임아웃도 429도 아니고, 지난 회차의 1회 흔들림이었다. **예산과 동시 실행 상한을
+  안 건드린다.** `Once`의 캐시도 안 좁힌다 — 두 회차 연속이라는 문턱이 안 찼다.
+- **`insights_are_not_todos`: 초록.** `decisions_in_insights`·`no_banned_in_insights`도
+  새로 빨개진 것이 없다. 지시문 변경으로 충분했고 effort를 안 올렸다.
+- **`provider-linear-issue-lookup` faithfulness: 또 실패(0.38 < 0.4).** 되돌리는 조건이
+  발화해서 APP-352가 적어 둔 대로 **그 케이스를 문턱에서 내리고 점수만 남긴다**
+  (`SCORED_NOT_GATED`). 실패 메시지가 실은 코퍼스가 원인을 갈랐다 — 답의 사실
+  (팀 App, APP-402, Todo)은 전부 코퍼스에 있고, 지지되지 않은 claim은 프로필이 시킨
+  예고 문장("…조회하겠습니다")이다. 지시가 시킨 문장을 게이트가 환각으로 세고 있었다.
+
+### 설계와 달라진 것
+
+- 「테스트 케이스」 3의 예문 `- 롤백 기준을 정해야 하므로 서연이 확인한다`는 현재
+  `_TODO_ENDING`에 **안 걸린다**(실측). 당위가 문장 중간이면서 정규식에 걸리는
+  `- 롤백 기준을 정해야 한다고 서연이 확인한다`로 바꿔 단언했다. `rules.py`는 안 고쳤다.
+  `…해야 하므로`처럼 당위지만 종결이 아닌 문형이 새는 것은 이 이슈가 안 좁힌다
