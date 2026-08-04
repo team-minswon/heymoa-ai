@@ -5,6 +5,7 @@ import json
 from tests.evaluation.analysis.loading import CASE_DIR
 from tests.evaluation.analysis.rules import (
     RULES,
+    rule_decisions_in_insights,
     rule_insights_are_not_todos,
     rule_no_banned_in_insights,
     rule_no_invented_actions,
@@ -49,6 +50,39 @@ def test_인사이트에_할_일_종결형이_있으면_위반() -> None:
 def test_종결형_규칙은_케이스_데이터가_없어도_판정한다() -> None:
     """형식 규칙이라 해당 없음을 안 냅니다. 케이스가 안 적어도 늘 걸립니다."""
     assert rule_insights_are_not_todos(_fields(), {}) is True
+
+
+def test_결과_서술형_인사이트는_통과한다() -> None:
+    """지시가 가르치는 문형입니다. 결정과 기준을 남겨도 할 일로 안 읽혀야 합니다."""
+    fields = _fields(insights="- 결제 실패율이 4%를 넘으면 롤백한다는 기준을 정했다")
+
+    assert rule_insights_are_not_todos(fields, {}) is True
+
+
+def test_결과_서술형이_결정_규칙도_같이_만족한다() -> None:
+    """할 일 규칙을 초록으로 만들면서 결정 규칙을 깨면 안 됩니다."""
+    fields = _fields(insights="- Redis 캐시가 없으면 검색 P95가 1초를 넘는다")
+    expect = {"insights_must_mention": ["Redis"]}
+
+    assert rule_decisions_in_insights(fields, expect) is True
+
+
+def test_당위가_문장_중간에_있어도_위반() -> None:
+    """종결형만 바꾸는 회피를 막습니다. 판정이 줄 어디에서든 걸립니다."""
+    fields = _fields(insights="- 롤백 기준을 정해야 한다고 서연이 확인한다")
+
+    assert rule_insights_are_not_todos(fields, {}) is False
+
+
+def test_인사이트가_비면_통과한다() -> None:
+    """남길 것이 없으면 아무것도 안 쓰는 것이 정상 결과입니다."""
+    assert rule_insights_are_not_todos(_fields(insights=""), {}) is True
+
+
+def test_의지형_문장은_위반() -> None:
+    fields = _fields(insights="- 지원이 금요일까지 롤백 스크립트를 정리하겠습니다")
+
+    assert rule_insights_are_not_todos(fields, {}) is False
 
 
 def test_인사이트에_금지어가_있으면_위반() -> None:
