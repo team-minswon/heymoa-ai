@@ -150,6 +150,9 @@ async def test_답이_근거에_충실하다(
 
     문턱 판정은 `rules.faithful`이 합니다. 점수 자체는 회차끼리 비교하는 숫자라
     통과해도 실패해도 메시지에 남깁니다.
+
+    실패 메시지에 근거까지 싣는 이유는, 케이스가 틀린 것인지 답이 근거를 벗어난 것인지를
+    다음 사람이 회차를 다시 돌리지 않고 가르게 하려는 것입니다.
     """
     runs = await run_chat(case)
     for turn, run in _grounded_turns(case, runs):
@@ -160,7 +163,8 @@ async def test_답이_근거에_충실하다(
         print(f"faithfulness {score:.2f}  {case.name} / {turn.user}")  # noqa: T201
         assert faithful(score), (
             f"'{turn.user}' → 근거에 없는 걸 답에 섞었습니다 "
-            f"(faithfulness={score:.2f} < {HALLUCINATION_FLOOR})\n답: {run.answer}"
+            f"(faithfulness={score:.2f} < {HALLUCINATION_FLOOR})\n답: {run.answer}\n"
+            f"근거: {run.contexts}"
         )
 
 
