@@ -86,7 +86,8 @@ verify_four() {
   local cache id
   id=$(_tree_id)
   cache="${WF_WORK:-${TMPDIR:-/tmp}}/verify-$id"
-  if [ -f "$cache" ]; then
+  # 빈 캐시는 없는 것으로 봅니다. 그대로 읽으면 "✗가 없다"가 되어 검사를 통째로 건너뜁니다
+  if [ -s "$cache" ]; then
     cat "$cache"
     grep -q '^  ✗' "$cache" && return 1 || return 0
   fi
@@ -106,8 +107,10 @@ verify_four() {
   _one "lint-imports" uv run lint-imports --cache-dir .cache/import-linter
   _one "pytest" uv run pytest -q
 
+  # 옆에 쓰고 옮깁니다. 쓰는 중에 죽으면 반쪽짜리 캐시가 남아 다음 실행이 그것을 믿습니다
   mkdir -p "$(dirname "$cache")" 2>/dev/null
-  printf '%s' "$out" | tee "$cache"
+  printf '%s' "$out" | tee "$cache.$$"
+  mv -f "$cache.$$" "$cache" 2>/dev/null
   [ "$rc" -eq 0 ] || _FAIL=1
   return "$rc"
 }
