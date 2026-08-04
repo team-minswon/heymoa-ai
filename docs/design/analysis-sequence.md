@@ -117,8 +117,9 @@ flowchart LR
 
 `START`에서 세 노드로 각각 이어서 같은 super-step에 들어간다. 체인으로 이으면 순차가 된다.
 재시도와 타임아웃은 `sections.yml`이 정하고 **섹션마다 기본 예산을 덮을 수 있다**.
-흔들리는 섹션 하나만 올리면 되지 전체를 올릴 이유가 없다. 지금은 insights가 자기
-타임아웃을 따로 갖는다. 근거는 [APP-328 spec](../issues/APP-328-insights-section-timeout/spec.md)에 있다.
+흔들리는 섹션 하나만 올리면 되지 전체를 올릴 이유가 없다. 지금은 셋 다 기본 예산(12초)을
+쓴다. insights가 갖고 있던 60초 예외는 되돌리는 조건을 채워서 걷었다. 그 예외를 왜 걸었는지는
+[APP-328 spec](../issues/APP-328-insights-section-timeout/spec.md)에 있다.
 
 노드 이름은 상태 키(`overview`)와 다르다. 관측 도구에서 무엇을 하는 단계인지 읽히도록
 동사를 앞에 뒀다. 그래프 출력도 상태 전체가 아니라 결과 3종만 돌려준다(`output_schema`) —
