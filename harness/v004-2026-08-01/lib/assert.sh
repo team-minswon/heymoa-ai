@@ -23,7 +23,14 @@ have_section() {
 # 검사 넷. 한 파이프라인에서 직군마다 돌리면 47초짜리가 세 번 돕니다.
 # 트리가 그대로면 결과도 그대로이므로 트리 해시로 캐시합니다.
 _tree_id() {
-  git write-tree 2>/dev/null || git rev-parse HEAD 2>/dev/null || printf 'unknown'
+  local staged dirty
+  staged=$(git write-tree 2>/dev/null || git rev-parse HEAD 2>/dev/null || printf 'unknown')
+  # `write-tree` 는 index 만 봅니다. **손대고 안 담은 것은 키에 안 들어갑니다.**
+  # 앞 직군이 통과시킨 캐시가 다음 직군의 변경에도 그대로 답해서, 마지막 검사가
+  # 새 코드를 한 번도 안 보고 지나갑니다
+  dirty=$({ git diff; git status --porcelain --untracked-files=all; } 2>/dev/null |
+    shasum 2>/dev/null | cut -c1-12)
+  printf '%s-%s' "$staged" "${dirty:-0}"
 }
 
 verify_four() {

@@ -182,3 +182,5 @@ codex 리뷰 지적을 누적합니다. **append만 하고 규칙화하지 않�
 | 2026-08-06 | APP-326 | #108 | harness/v004-2026-08-01/bin/worktrees | P1 | 되돌릴 수 없는 유실 | `--clean` 이 `worktree remove --force` 라 커밋 안 한 산출물을 통째로 지움 (수용 — `--force` 를 빼고 git 이 거절하게 둠) |
 | 2026-08-06 | APP-326 | #108 | harness/v004-2026-08-01/workflows/work-an-issue/stages/30-test.sh | P1 | 산출물이 안 남음 | tester 가 쓴 테스트를 아무도 커밋 안 해서 브랜치에 안 들어감 (수용 — tester 에게 커밋 책임을 줌) |
 | 2026-08-06 | APP-326 | #108 | harness/v004-2026-08-01/workflows/ideate-linear-issue/stages/10-scan.sh | P2 | 도달 불가 | `on_ok end` 가 남아 있어 뒤에 붙인 이슈 확정 게이트와 `20-spec` 이 한 번도 안 돎 (수용 — 분기를 걷어 다음 번호로) |
+| 2026-08-06 | APP-326 | #108 | harness/v004-2026-08-01/lib/assert.sh | P1 | 검사가 안 도는 자리 | 캐시 키가 `git write-tree` 라 손대고 안 담은 변경을 못 봐서, 앞 직군이 통과시킨 결과를 뒤 직군의 새 코드에도 그대로 씀 (수용 — 안 담은 diff 와 untracked 를 키에 넣음) |
+| 2026-08-06 | APP-326 | #108 | harness/v004-2026-08-01/lib/agent.sh | P1 | 자기 보고 신뢰 | 레포를 고치는 직군이 커밋 안 해도 성공으로 끝남 (일부 수용 — 지운 형식 판정을 되살리는 대신 시작·종료 시점 트리를 대조해 「커밋했나」만 봄) |

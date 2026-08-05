@@ -11,6 +11,11 @@
 
 _agent_repo() { git rev-parse --show-toplevel 2>/dev/null; }
 
+# 워킹 트리가 지금 어떤 모양인가. 안 담긴 것과 새로 생긴 것까지 봅니다
+_agent_tree() {
+  git -C "$1" status --porcelain --untracked-files=all 2>/dev/null | shasum 2>/dev/null
+}
+
 # 워크플로가 부른 것이면 진행을 그쪽 로그로 흘립니다. 직접 부르면 `flow_log` 가 없고,
 # 그때는 화면도 없으므로 조용히 지나갑니다
 # shellcheck source=flow.sh
@@ -130,6 +135,9 @@ agent_run() {
   work="${FLOW_WORK:-$repo/.harness/runs/adhoc}/$name"
   mkdir -p "$work" || return 1
 
+  # 이 직군이 무엇을 남겼는지 끝나고 대조할 기준입니다
+  local before; before=$(_agent_tree "$repo")
+
   # 앞 회차의 판정이 남아 있으면 그것을 프롬프트에 실어 보냅니다
   local last=""
   [ -s "$work/checks.txt" ] && grep -q '거절' "$work/checks.txt" && last="$work/checks.txt"
@@ -176,6 +184,15 @@ agent_run() {
     "$dir/checks.sh" "$issue" >"$work/checks.txt" 2>&1
     rc=$?
     cat "$work/checks.txt"
+  fi
+
+  # **레포를 고치는 직군은 커밋까지가 일입니다.** 안 하면 다음 직군이 그 위에 얹고,
+  # 워크트리를 거둘 때 같이 사라집니다. 자기 보고가 아니라 트리를 봅니다 —
+  # 시작할 때와 끝날 때가 다르면 안 담긴 것이 남은 것입니다
+  if [ "$rc" -eq 0 ] && [ "$(_agent_front "$dir/AGENT.md" writes)" != work ] &&
+    [ "$(_agent_tree "$repo")" != "$before" ]; then
+    printf '  ✗ 고친 것을 커밋하지 않았습니다\n' | tee -a "$work/checks.txt"
+    rc=1
   fi
   printf '%s\t%s\t%s\t%s\n' \
     "$([ $rc -eq 0 ] && echo ok || echo fail)" "$mode" "$((t1 - t0))" "${model:-기본}" >"$work/status"
