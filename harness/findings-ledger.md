@@ -173,3 +173,5 @@ codex 리뷰 지적을 누적합니다. **append만 하고 규칙화하지 않�
 | 2026-08-03 | APP-328 | - | docs/issues/APP-328-insights-section-timeout/spec.md | P2 | 문서와 구현 불일치 | spec이 "코드는 안 고친다"고 단정하는데 브랜치는 analyzer.py의 빈 실패 사유를 같이 고침 (수용 — spec에 그 한 줄을 반영) |
 | 2026-08-06 | APP-326 | #108 | harness/v004-2026-08-01/workflows/work-an-issue/stages/40-review.sh | P1 | 실패 은폐 | codex 실패도 P1·P2 지적도 종료 코드에 안 실려 리뷰 단계가 언제나 성공 (수용 — 셋 다 exit 1) |
 | 2026-08-06 | APP-326 | #108 | harness/v004-2026-08-01/workflows/work-an-issue/stages/40-review.sh | P2 | 파싱 규약 불일치 | 집계식이 `**P1**` 을 찾는데 실제 출력은 `- [P1][blast]` 라 늘 0건으로 기록 (수용 — 대괄호 라벨로 정정. 실제 출력 4건을 0건으로 세던 것을 확인) |
+| 2026-08-06 | APP-326 | #108 | harness/v004-2026-08-01/workflows/work-an-issue/stages/40-review.sh | P1 | 실패 은폐 | 집계식이 줄 앞 마크다운 목록만 봐서, 리뷰가 JSON 으로 오면 P1 이 있어도 0건 (수용 — 라벨을 줄 어디서든 잡고, 「없음」 결과 줄까지 확인해 못 읽은 것과 없는 것을 가름) |
+| 2026-08-06 | APP-326 | #108 | .eval-run.out | P3 | 소유자 없는 산출물 | 2,510줄 pytest 실패 로그가 소스와 함께 커밋됨 (수용 — 지우고 gitignore) |

@@ -35,3 +35,6 @@ skills-lock.json
 
 # wf 러너가 프롬프트를 떨구는 자리
 .harness-work.out
+
+# eval 실행 로그. 산출물이라 레포에 남기지 않습니다
+.eval-run.out
