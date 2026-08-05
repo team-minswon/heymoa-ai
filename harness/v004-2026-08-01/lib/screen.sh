@@ -82,7 +82,7 @@ screen_open() {
 # 그 위에 얹히고, 사람은 무엇이 지금 것인지 모릅니다.
 screen_close() {
   _screen_on || return 0
-  local watch; watch="$(dirname "${BASH_SOURCE[0]}")/../bin/wf-watch"
+  local watch; watch="$(dirname "${BASH_SOURCE[0]}")/../bin/flow-watch"
   bash "$(_screen_pane)" close-all >/dev/null 2>&1
   [ -x "$watch" ] && bash "$watch" >/dev/null 2>&1
   return 0

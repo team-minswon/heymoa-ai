@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Claude Code hook 이벤트를 wf 상태로 옮깁니다.
+# Claude Code hook 이벤트를 워크플로 상태로 옮깁니다.
 #
 # 어떤 직군이 떴고 그 안에서 어떤 도구를 썼는지가 여기에서만 남습니다.
 # SDK 스트림은 subagent 안을 못 보지만 hook은 그 안에서도 발화합니다
@@ -90,7 +90,7 @@ _attach_board() {
   [ -z "$inner" ] || return 0
   [ -z "${HARNESS_NO_PANES:-}" ] || return 0
   [ -n "${TMUX_PANE:-${WEZTERM_PANE:-}}" ] || return 0
-  bash "$root/harness/current/bin/wf-watch" >/dev/null 2>&1 || true
+  bash "$root/harness/current/bin/flow-watch" >/dev/null 2>&1 || true
 }
 
 # 한 직군이 얼마나 썼나. hook은 토큰을 안 주므로 transcript 원본을 봅니다.

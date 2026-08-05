@@ -16,7 +16,7 @@ _gate_answer() {
   q=$(awk -F'\t' -v k="$1" '$1=="gate" && $2==k{print $3; exit}' "$f" 2>/dev/null)
   opts=$(awk -F'\t' -v k="$1" '$1=="gate" && $2==k{print $4; exit}' "$f" 2>/dev/null)
   [ "${WF_MODE:-attended}" = unattended ] && _decide "$q" "$opts" >"$WF_DIR/$WF_RUN.pass"
-  # 답을 넣는 길은 여럿이고 전부 이 파일로 모입니다: `wf-answer` · `wf_gate_pass`
+  # 답을 넣는 길은 여럿이고 전부 이 파일로 모입니다: `flow-answer` · `wf_gate_pass`
   while [ ! -e "$WF_DIR/$WF_RUN.pass" ]; do sleep 0.5; done
   local ans
   ans=$(cat "$WF_DIR/$WF_RUN.pass")
@@ -101,7 +101,7 @@ run_gate() {
     _gate_human "$cur" "$reason"
     rc=$?
   else
-    judge="$PIPE/$gate"
+    judge="${WF_BASE_PIPE:-$PIPE}/$gate"
     [ -x "$judge" ] || { wf_log "✗ 판정자를 찾지 못했습니다: $gate"; return 1; }
     _gate_judge "$cur" "$judge"
     rc=$?

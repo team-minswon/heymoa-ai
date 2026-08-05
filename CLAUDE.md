@@ -60,21 +60,21 @@ uv run mypy                # 타입   (strict)
 uv run lint-imports --cache-dir .cache/import-linter   # 레이어 의존 방향
 uv run pytest              # 전체   (eval 제외. 돌리려면 uv run pytest -m eval)
 uv run pytest -m "not eval and not integration and not e2e"   # 단위만. not eval을 반드시 적는다
-harness/current/bin/checks                 # 검사 넷 (트리가 그대로면 캐시가 답한다)
-harness/current/bin/wf                     # 돌릴 수 있는 워크플로 목록
-harness/current/bin/wf work APP-<번호>       # 사람이 앉은 자리. 설계 뒤에 묻는다
-harness/current/bin/wf-auto work APP-<번호>  # 사람 없이. 워크트리를 자기가 판다
-harness/current/bin/wf-watch               # 보드 pane을 붙인다 (--off로 거둔다)
+harness/current/bin/checks                              # 검사 넷 (트리가 그대로면 캐시가 답한다)
+harness/current/bin/flow                                # 돌릴 수 있는 워크플로 목록
+harness/current/bin/flow work-an-issue APP-<번호>         # 사람이 앉은 자리. 설계 뒤에 묻는다
+harness/current/bin/flow work-an-issue-auto APP-<번호>    # 사람 없이. 워크트리를 자기가 판다
+harness/current/bin/flow-watch                          # 첫 화면을 붙인다 (--off로 거둔다)
 ```
 
-**진입점이 둘이고 모드 플래그는 없다.** `wf`는 사람이 앉은 자리라 게이트에서 묻고
-pane이 붙는다. `wf-auto`는 사람이 없는 자리라 워크트리·`.env`·부모 브랜치를 자기가
-챙기고, 게이트는 `approver`가 답해서 `harness/gates-ledger.tsv`에 남는다.
+**진입점은 `flow` 하나이고 모드 플래그는 없다.** 사람이 있고 없고는 **워크플로가
+정한다** — 폴더에 `unattended`가 있으면 워크트리·`.env`·부모 브랜치를 자기가 챙기고,
+게이트는 `approver`가 답해서 `harness/gates-ledger.tsv`에 남는다.
 
 ```bash
-harness/current/bin/wf-auto --base <부모 브랜치> work APP-<번호>
-harness/current/bin/wf-auto --list     # 지금 도는 것
-harness/current/bin/wf-auto --clean    # 끝난 워크트리를 거둔다
+WF_BASE=<부모 브랜치> harness/current/bin/flow work-an-issue-auto APP-<번호>
+harness/current/bin/worktrees          # 지금 도는 것
+harness/current/bin/worktrees --clean  # 끝난 워크트리를 거둔다
 ```
 
 ## 작업 방식
@@ -83,7 +83,7 @@ harness/current/bin/wf-auto --clean    # 끝난 워크트리를 거둔다
 개발 중에 바로 하고, 구조나 계약이 바뀌면 이슈를 판다. 가르는 기준은 거기 있다.
 
 **무엇을 할지 고르고 브랜치와 이슈 폴더를 만드는 것은 사람이 한다.** 그 다음
-`harness/current/bin/wf work APP-<번호>`를 돌리면 설계·구현·테스트·리뷰가 돈다.
+`harness/current/bin/flow work-an-issue APP-<번호>`를 돌리면 설계·구현·테스트·리뷰가 돈다.
 단계마다 직군 하나이고, 적대적 리뷰는 `codex review` CLI가 맡는다 — 다른 프로세스이고
 다른 모델이라 그것만으로 다른 눈이 된다. 내리는 절차는 `landing-a-pr` skill에 있다.
 

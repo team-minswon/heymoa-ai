@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 # 목표의 A·B·C를 표로 냅니다.
 #
-#   wf-score              v004로 처리한 이슈만 (기본)
-#   wf-score --all        전부
-#   wf-score --since APP-323   그 번호부터
+#   flow-score              v004로 처리한 이슈만 (기본)
+#   flow-score --all        전부
+#   flow-score --since APP-323   그 번호부터
 #
 # 손으로 모으면 좋게 보이는 것만 고르게 됩니다. 그래서 명령 하나로 냅니다.
 # 못 재는 것은 못 잰다고 적습니다. 빈칸을 0으로 쓰면 좋아 보입니다.

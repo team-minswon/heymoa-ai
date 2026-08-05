@@ -12,12 +12,13 @@ v003을 왜 버렸는지는 [진단](../../docs/issues/APP-323-harness-v004-skel
 harness/current -> v004-2026-08-01     버전 갈이는 이 심링크 한 줄
 
 bin/      사람이 이름으로 부른다
-  wf            워크플로 목록과 실행
-  wf-auto        여럿을 각자 worktree 에서 동시에
-  wf-score      목표의 A·B·C 성적표
-  wf-answer     게이트에 답한다
-  wf-watch      보드 pane 을 붙이고 거둔다
-  wf-metrics    이슈 하나에 얼마나 들었나
+  flow          워크플로 목록과 실행. **진입점은 이것 하나다**
+  flow-watch    첫 화면을 붙이고 거둔다
+  flow-answer   게이트에 답한다
+  flow-metrics  이슈 하나에 얼마나 들었나
+  flow-score    목표의 A·B·C 성적표
+  worktrees     무인이 판 워크트리를 보고 거둔다
+  checks        검사 넷
 
 lib/      bin 이 쓴다. 사람이 직접 부르지 않는다
   wf.sh         공개 진입점. 단계 스크립트와 hook 이 이것만 source 한다
@@ -51,15 +52,18 @@ rules/ skills/    매 세션 읽히는 것. `.claude/` 가 항목별로 건다
 ## 돌리는 법
 
 ```bash
-harness/current/bin/checks                   # 검사 넷. 트리가 그대로면 캐시가 답한다
-harness/current/bin/wf                       # 무엇을 돌릴 수 있나
-harness/current/bin/wf work APP-327          # 사람이 앉은 자리. 설계 뒤에 묻는다
-harness/current/bin/wf-auto work APP-327     # 사람 없이. 워크트리를 자기가 판다
-harness/current/bin/wf-watch                 # 화면을 붙인다 (--off 로 거둔다)
+harness/current/bin/checks                              # 검사 넷. 트리가 그대로면 캐시가 답한다
+harness/current/bin/flow                                # 무엇을 돌릴 수 있나
+harness/current/bin/flow work-an-issue APP-327          # 사람이 앉은 자리. 설계 뒤에 묻는다
+harness/current/bin/flow work-an-issue-auto APP-327     # 사람 없이. 워크트리를 자기가 판다
+harness/current/bin/flow-watch                          # 첫 화면을 붙인다 (--off 로 거둔다)
 ```
 
-**진입점이 둘이고 모드 플래그는 없다.** `wf` 가 유인이고 `wf-auto` 가 무인이다.
-플래그로만 받던 때는 "환경변수로는 안 걸린다" 를 매번 기억해야 했다.
+**진입점은 하나이고 모드 플래그는 없다.** 사람이 있고 없고는 **워크플로가 정한다** —
+폴더에 `unattended` 가 있으면 워크트리를 파고 게이트를 `approver` 가 답한다.
+
+진입점을 둘로 두고 플래그로 갈랐을 때는 같은 워크플로가 두 가지로 돌았고,
+어느 쪽으로 돌았는지를 나중에 로그로 되짚어야 했다.
 
 ## 워크플로는 독립적으로 시작하는 것만이다
 
@@ -73,9 +77,9 @@ harness/current/bin/wf-watch                 # 화면을 붙인다 (--off 로 �
 
 | 워크플로 | 무엇 |
 |---|---|
-| `ideate` | 무엇을 왜 할지 사람과 정한다 → 이슈 + `spec.md` |
-| `work` | 이슈 하나를 설계→구현→테스트→리뷰로 끌고 간다 |
-| `diagnose` | 운영에서 아픈 곳을 찾는다 |
+| `ideate-linear-issue` | 무엇을 왜 할지 사람과 정한다 → 이슈 + `spec.md` |
+| `work-an-issue` | 이슈 하나를 설계→구현→테스트→리뷰로 끌고 간다 |
+| `diagnose-monitoring` | 운영에서 아픈 곳을 찾는다 |
 
 **무엇을 할지 고르고 브랜치와 이슈 폴더를 만드는 것은 사람이 한다.** `pick` 이
 워크플로였을 때 `work/stages/` 가 그것을 다시 부르느라 러너가 자기를 세 번 불렀다.
@@ -113,7 +117,7 @@ FE 와 같은 갈래다. 레이아웃은 `panes` 파일이고, 컴포넌트는 �
 ```
 
 중첩 실행에서는 **바깥 것만 화면을 잡는다**(`WF_SCREEN_OWNER`).
-`work` 가 `design` 을 부를 때 자식이 부모 화면을 덮으면 사람이 무엇을 보는지 잃는다.
+`work-an-issue` 가 `design` 을 부를 때 자식이 부모 화면을 덮으면 사람이 무엇을 보는지 잃는다.
 
 등록부는 **세션** 것이다(`.harness/runs/<pane>/panes.tsv`). 실행 것으로 두면
 러너가 `WF_DIR` 을 바꿀 때 갈려서 갱신이 안 되고 쌓이기만 한다.
@@ -126,18 +130,18 @@ FE 와 같은 갈래다. 레이아웃은 `panes` 파일이고, 컴포넌트는 �
 | `actors` | 붙어 있는 직군과 쓴 토큰 | `actor` |
 | `menu` | 돌릴 수 있는 워크플로 | 파일 시스템 |
 
-## 병렬
+## 무인
 
-`wf-auto` 가 이슈마다 worktree 를 파고 각자 세션에서 돌린다. pane 을 안 쓴다.
+`unattended` 를 가진 워크플로는 자기 worktree 를 파고 거기서 돈다. pane 을 안 쓴다.
 
 ```bash
-harness/current/bin/wf-auto work APP-327 APP-332 APP-333   # 같은 워크플로를 이슈 셋에
-harness/current/bin/wf-auto work:APP-327 diagnose          # 서로 달라도 된다
-harness/current/bin/wf-auto --jobs 2 work APP-327 APP-332
-harness/current/bin/wf-auto --base dev work APP-327       # 부모 브랜치
-harness/current/bin/wf-auto --list       # 도는 것
-harness/current/bin/wf-auto --clean      # 끝난 worktree 를 거둔다
+WF_BASE=dev harness/current/bin/flow work-an-issue-auto APP-327
+harness/current/bin/worktrees          # 도는 것
+harness/current/bin/worktrees --clean  # 끝난 worktree 를 거둔다
 ```
+
+**한 번에 하나다.** 여럿을 동시에 돌리는 자리는 아직 없다. 진입점을 하나로 접으면서
+`--jobs` 를 뺐고, 필요해지면 러너가 이슈를 여럿 받는 쪽으로 다시 넣는다.
 
 **워크트리에는 커밋된 것만 간다.** 안 커밋한 워크플로는 거기서 없는 것이 된다.
 실제로 `.gitignore` 의 `build/` 한 줄이 워크플로 폴더를 통째로 삼켰고,
@@ -180,8 +184,8 @@ harness/current/bin/wf-auto --clean      # 끝난 worktree 를 거둔다
 | `wf_gate <물음> [선택지…]` | 답을 받아 판정자를 다시 부른다 |
 | `wf_goto <단계>` | 이 단계를 건너뛰고 그리로 간다 |
 
-답은 `WF_ANSWER`로 돌아온다. `wf` 로 돌면 사람이 대화창에서 답하고(`wf-answer`),
-`wf-auto` 로 돌면 `approver` 가 답한다. 어느 쪽이든 `harness/gates-ledger.tsv` 에 남는다.
+답은 `WF_ANSWER`로 돌아온다. 사람이 있는 워크플로면 대화창에서 답하고(`flow-answer`),
+`unattended` 면 `approver` 가 답한다. 어느 쪽이든 `harness/gates-ledger.tsv` 에 남는다.
 
 **`막힘`은 예약어다.** 근거를 못 대면 통과가 아니라 막힘이다.
 v003의 `autonomous-run`은 "무인이면 스스로 통과"였고, 끄는 것이 공짜라 항상 꺼졌다.
@@ -201,11 +205,11 @@ v003의 `autonomous-run`은 "무인이면 스스로 통과"였고, 끄는 것이
 
 | 직군 | 어디서 부르나 | 무엇을 내나 |
 |---|---|---|
-| `planner` | `work` 10-plan | `plan.md` (spec 은 `ideate` 것) |
-| `implementer` | `work` 20-implement | 코드 · 문서 · 커밋 |
-| `tester` | `work` 30-test | 경계와 실패를 덮는 테스트 |
-| `scout` | `ideate` | 무엇을 할지 후보 |
-| `analyst` | `diagnose` | 관측에서 나온 발견 |
+| `planner` | `work-an-issue` 10-plan | `plan.md` (spec 은 `ideate-linear-issue` 것) |
+| `implementer` | `work-an-issue` 20-implement | 코드 · 문서 · 커밋 |
+| `tester` | `work-an-issue` 30-test | 경계와 실패를 덮는 테스트 |
+| `scout` | `ideate-linear-issue` | 무엇을 할지 후보 |
+| `analyst` | `diagnose-monitoring` | 관측에서 나온 발견 |
 | `approver` | 무인 게이트 (`lib/judge.sh`) | 게이트 답 한 줄 |
 
 적대적 리뷰는 직군이 아니라 `codex review` CLI 가 맡는다. 다른 프로세스이고 다른
@@ -221,9 +225,9 @@ v003의 `autonomous-run`은 "무인이면 스스로 통과"였고, 끄는 것이
 ## 지표
 
 ```bash
-harness/current/bin/wf-metrics          # 이슈별 시간·토큰
-harness/current/bin/wf-metrics --agents # 이슈 × 직군별
-harness/current/bin/wf-score            # 목표의 A·B·C
+harness/current/bin/flow-metrics          # 이슈별 시간·토큰
+harness/current/bin/flow-metrics --agents # 이슈 × 직군별
+harness/current/bin/flow-score            # 목표의 A·B·C
 ```
 
 원장이 둘이다. 둘 다 레포에 남는다. `.harness/runs/` 는 gitignore 라
@@ -234,7 +238,7 @@ harness/current/bin/wf-score            # 목표의 A·B·C
 | `harness/findings-ledger.md` | codex 리뷰 지적 한 건이 한 행 |
 | `harness/gates-ledger.tsv` | 게이트에서 누가 무엇을 물었고 뭐라 답했나 |
 
-`wf-score` 는 **못 재는 것을 못 잰다고 적는다.** 빈칸을 0으로 쓰면 좋아 보인다.
+`flow-score` 는 **못 재는 것을 못 잰다고 적는다.** 빈칸을 0으로 쓰면 좋아 보인다.
 
 ## 관측
 
@@ -277,9 +281,9 @@ tmux면 `tmux split-window`, wezterm이면 `wezterm cli split-pane`을 쓴다.
 
 ## 아직 안 된 것
 
-- 접은 뒤의 `work` 를 실제 이슈로 끝까지 안 돌려봤다. 토큰이 줄었는지는 다음 한 판이 답한다
-- `ideate` 를 사람과 함께 안 돌려봤다. 대화가 산출물이라 혼자서는 못 본다
-- `ideate` 에 「무엇을 왜 골랐나」가 안 남는다. 기획을 이력화하는 자리가 비어 있다
+- 접은 뒤의 `work-an-issue` 를 실제 이슈로 끝까지 안 돌려봤다. 토큰이 줄었는지는 다음 한 판이 답한다
+- `ideate-linear-issue` 를 사람과 함께 안 돌려봤다. 대화가 산출물이라 혼자서는 못 본다
+- `ideate-linear-issue` 에 「무엇을 왜 골랐나」가 안 남는다. 기획을 이력화하는 자리가 비어 있다
 
 못 미더운 것 둘도 적어 둔다.
 

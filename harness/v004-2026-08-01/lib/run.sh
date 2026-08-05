@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
-# wf 러너 — 단계 스크립트를 순서대로 실행하고, 선언된 대로 분기한다.
+# 워크플로 러너 — 단계 스크립트를 순서대로 실행하고, 선언된 대로 분기한다.
 #
-#   wf-run.sh [파이프라인디렉터리] [--from 단계] [--name 이름]
+#   run.sh <워크플로 디렉터리> [--from 단계] [--name 이름]
 #
-# 파이프라인 디렉터리 기본값은 `.wf` 이고, 단계는 그 아래 `stages/` 다.
+# 단계는 그 아래 `stages/` 다. `extends` 가 있으면 그것이 가리키는 워크플로 것을 쓴다.
 # 단계 파일은 실행 가능해야 한다(chmod +x). 번호 접두가 기본 순서다.
 #
 # 분기
@@ -25,7 +25,7 @@
 #     wf_goto <단계>                  → 이 단계를 건너뛰고 그리로 간다 ("다시 짜와")
 #
 #   물으면 답이 `WF_ANSWER` 로 돌아온다. attended 면 사람이 대화창에서 답하고
-#   (`bin/wf-answer`), unattended 면 main 이 골라서 `decisions.md` 에 남긴다.
+#   (`bin/flow-answer`), unattended 면 main 이 골라서 `decisions.md` 에 남긴다.
 #   판정자는 `WF_MODE` 를 보고 갈라 쓴다.
 #
 # 재시도
@@ -40,8 +40,9 @@ source "$DIR/screen.sh"
 PIPE=".wf"
 FROM=""
 NAME=""
-# 모드는 진입점이 정합니다. `wf` 는 유인이고 `wf-auto` 가 환경변수로 무인을 켭니다.
-# 플래그로만 받던 때는 "환경변수로는 안 걸린다"를 매번 기억해야 했습니다
+# 모드는 **워크플로가 정합니다**. 폴더에 `unattended` 가 있으면 무인입니다.
+# 진입점이 플래그로 갈랐을 때는 같은 워크플로가 두 가지로 돌아서, 어느 쪽이었는지를
+# 나중에 로그로 되짚어야 했습니다
 MODE="${WF_MODE:-attended}"
 while [ $# -gt 0 ]; do
   case "$1" in
@@ -52,18 +53,31 @@ while [ $# -gt 0 ]; do
   esac
 done
 
+# 사람이 없는 워크플로는 폴더에 `unattended` 로 밝힙니다. 같은 워크플로를 모드
+# 플래그로 두 가지로 돌리면, 어느 쪽으로 돌았는지 나중에 로그를 봐야 압니다
+[ -f "$PIPE/unattended" ] && MODE=unattended
 case "$MODE" in
   attended | unattended) ;;
   *) echo "모드는 attended 나 unattended 입니다: $MODE" >&2; exit 1 ;;
 esac
 export WF_MODE="$MODE"
 
-[ -d "$PIPE/stages" ] || {
-  echo "단계 디렉터리가 없습니다: $PIPE/stages" >&2
+# 단계와 게이트를 다른 워크플로 것으로 쓰는 워크플로는 `extends` 한 줄로 밝힙니다.
+# 두 벌을 두면 한쪽만 고쳐지고, 갈라진 것은 돌려봐야만 보입니다
+export WF_BASE_PIPE="$PIPE"
+if [ -f "$PIPE/extends" ]; then
+  WF_BASE_PIPE=$(cd "$PIPE/../$(head -n1 "$PIPE/extends")" 2>/dev/null && pwd) || {
+    echo "extends 가 가리키는 워크플로가 없습니다: $(head -n1 "$PIPE/extends")" >&2
+    exit 1
+  }
+fi
+
+[ -d "$WF_BASE_PIPE/stages" ] || {
+  echo "단계 디렉터리가 없습니다: $WF_BASE_PIPE/stages" >&2
   exit 1
 }
 
-export WF_STAGES="$PIPE/stages"
+export WF_STAGES="$WF_BASE_PIPE/stages"
 export WF_LIB="$DIR/wf.sh"        # 단계 스크립트가 source 해서 wf_log 등을 쓴다
 export WF_AGENTS="$DIR/../agents"  # 단계가 직군을 부르는 자리
 export WF_BIN="$DIR/../bin"        # 단계가 다른 워크플로를 부르는 자리
@@ -72,7 +86,7 @@ export WF_RUN="${NAME:-$(basename "$(cd "$PIPE/.." && pwd)")}"
 # 이슈가 있어야 도는 파이프라인은 `needs-issue` 파일로 선언한다.
 # 스크립트를 grep 하면 `${WF_ISSUE:-none}` 처럼 없어도 되는 자리까지 걸린다
 if [ -f "$PIPE/needs-issue" ] && [ -z "${WF_ISSUE:-}" ]; then
-  echo "이 워크플로는 이슈가 필요합니다: wf $WF_RUN APP-<번호>" >&2
+  echo "이 워크플로는 이슈가 필요합니다: flow $WF_RUN APP-<번호>" >&2
   exit 1
 fi
 

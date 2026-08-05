@@ -4,16 +4,24 @@
 # --- 섹션 ------------------------------------------------------------------
 
 # 놀고 있을 때 무엇을 돌릴 수 있는지. 빈 진행률을 보여주는 것보다 쓸모 있다.
+# 단계는 자기 것이거나 `extends` 가 가리키는 워크플로 것입니다
+_menu_pipe() {
+  local d=$1
+  [ -f "$d/extends" ] && d="$d/../$(head -n1 "$d/extends")"
+  (cd "$d" 2>/dev/null && pwd)
+}
+
 sec_menu() {
-  local out="" d name n about last n_all=0
+  local out="" d name n about last n_all=0 pipe
   MENU=()
   out+="  ${LAV}${B}WORKFLOWS${N}${EL}"$'\n'
   out+="  ${DIM}────────────────────${N}${EL}"$'\n'
   for d in "$HARNESS"/workflows/*/; do
-    [ -d "$d/stages" ] || continue
+    pipe=$(_menu_pipe "${d%/}")
+    [ -d "$pipe/stages" ] || continue
     name=${d%/}; name=${name##*/}
     n_all=$((n_all + 1))
-    n=$(find "$d/stages" -maxdepth 1 -type f -perm -u+x 2>/dev/null | wc -l | tr -d ' ')
+    n=$(find "$pipe/stages" -maxdepth 1 -type f -perm -u+x 2>/dev/null | wc -l | tr -d ' ')
     about=$(head -n1 "${d}about" 2>/dev/null)
     MENU+=("$name")
     out+="  ${DIM}${n_all}${N} ${SILV}${B}${name}${N} ${DIM}${n}단계${N}"
@@ -35,7 +43,7 @@ sec_menu() {
   printf '%s' "$out"
 }
 
-# 워크트리에서 도는 것들. `wf-auto` 는 pane 을 안 쓰므로 여기서만 보입니다.
+# 워크트리에서 도는 것들. 무인 워크플로는 pane 을 안 쓰므로 여기서만 보입니다.
 # 상태 파일이 진실이라 화면 없이도 다 남고, 이 섹션이 그것을 모아 그립니다.
 sec_par() {
   local out="" f name st stage dur n=0

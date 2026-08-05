@@ -1,0 +1,6 @@
+# 이름    위치    퍼센트  기준     무엇
+# 러너가 띄운 직군은 hook 이 로그로 흘려보냅니다. pane 은 그것을 보여줄 뿐이고
+# 사람이 치는 자리는 이 세션(main) 하나입니다
+stages   right   35     -        @stages
+agents   bottom  45     stages   @agents
+log      bottom  25     -        @log

@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 # 이슈 하나에 무엇이 얼마나 들었는지 셉니다.
 #
-#   harness/current/bin/wf-metrics            이슈별
-#   harness/current/bin/wf-metrics --agents   이슈 × 직군별
-#   harness/current/bin/wf-metrics --write    harness/metrics.tsv 에 둘 다 씁니다
+#   harness/current/bin/flow-metrics            이슈별
+#   harness/current/bin/flow-metrics --agents   이슈 × 직군별
+#   harness/current/bin/flow-metrics --write    harness/metrics.tsv 에 둘 다 씁니다
 #
 # 원천은 Claude Code transcript입니다. hook은 토큰을 안 주고 transcript에만 있습니다.
 #

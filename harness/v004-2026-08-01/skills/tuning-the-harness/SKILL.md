@@ -15,27 +15,27 @@ metadata:
 ## 1. 먼저 잽니다
 
 ```bash
-harness/current/bin/wf-metrics --write   # transcript 에서 다시 셉니다
-harness/current/bin/wf-score             # A·B·C 성적표
-harness/current/bin/wf-metrics --agents  # 직군별로 어디에 들었나
+harness/current/bin/flow-metrics --write   # transcript 에서 다시 셉니다
+harness/current/bin/flow-score             # A·B·C 성적표
+harness/current/bin/flow-metrics --agents  # 직군별로 어디에 들었나
 ```
 
 기준선은 v003 이슈 27개입니다. 시간 중앙값 6,052초, 출력 275k, 리뷰 4.2회입니다.
 
-**표본이 다섯 미만이면 중앙값을 말하지 않습니다.** `wf-score` 가 그렇게 적습니다.
+**표본이 다섯 미만이면 중앙값을 말하지 않습니다.** `flow-score` 가 그렇게 적습니다.
 숫자가 나쁘면 나쁘다고 적는 것이 이 판의 성공 조건입니다.
 
 ## 2. 증상으로 손잡이를 찾습니다
 
 | 무엇이 보이나 | 어디를 보나 | 무엇을 돌리나 |
 |---|---|---|
-| 어떤 단계만 유난히 길다 | `wf-metrics --agents` 의 초 | 그 직군의 `effort`. `AGENT.md` frontmatter 한 줄 |
+| 어떤 단계만 유난히 길다 | `flow-metrics --agents` 의 초 | 그 직군의 `effort`. `AGENT.md` frontmatter 한 줄 |
 | 여러 직군이 같은 파일을 읽는다 | `.harness/runs/<pane>/<pane>.log` 의 `Read` | **세션을 접습니다.** 아래 참고 |
 | 판정이 자꾸 거절한다 | `<직군>/checks.txt` | 계약이 과한지 본다. 분량 요구면 걷는다 |
 | 사람이 게이트에 자주 불린다 | `harness/gates-ledger.tsv` | 그 게이트의 판정자에 대체 판정을 적는다 |
 | 같은 지적이 되풀이된다 | `harness/findings-ledger.md` 의 클래스 | 정원사 이슈를 판다. 패치를 반복하지 않는다 |
 | 되돌리기가 예산을 다 쓴다 | 게이트 로그의 `되돌리기 N/M` | 앞 단계 산출물이 얇은 것이다. 그쪽을 본다 |
-| 직군이 한 번도 안 뜬다 | `wf-metrics --agents` 에 없음 | 부르는 자리가 없는 것이다. 배선하거나 뺀다 |
+| 직군이 한 번도 안 뜬다 | `flow-metrics --agents` 에 없음 | 부르는 자리가 없는 것이다. 배선하거나 뺀다 |
 
 ## 3. 세션을 접을지 판단합니다
 
@@ -93,17 +93,17 @@ v002·v003 이 잘린 채로 남았고 아무도 안 돌렸습니다. 죽은 코
 | 형식 | `agents/<직군>/AGENT.md` 의 「내는 것」 | 판정이 절 이름을 안 셉니다 |
 | 게이트 물음과 예산 | `workflows/<이름>/gates/*.sh` | 못 지킬 선택지를 내밀지 않습니다 |
 | 화면 | `workflows/<이름>/panes` | 그 일에 볼 것만 |
-| 병렬 | 단계 안 `agent_par`, 이슈 간 `wf-auto` | 서로 안 기대는 것만 |
+| 병렬 | 단계 안 `agent_par`, 이슈 간 `work-an-issue-auto` | 서로 안 기대는 것만 |
 
 ## 6. 고친 뒤에 다시 잽니다
 
 같은 이슈로 다시 돌려 비교합니다. **안 줄었으면 안 줄었다고 적고 되돌립니다.**
 
 ```bash
-harness/current/bin/wf-auto work APP-<번호>
+harness/current/bin/flow work-an-issue APP-<번호>
 ```
 
-워크트리에서 돌면 메인이 안 더러워집니다. 끝나면 `wf-auto --clean` 입니다.
+워크트리에서 돌면 메인이 안 더러워집니다. 끝나면 `worktrees --clean` 입니다.
 
 ## 언제 그만 조이나
 
