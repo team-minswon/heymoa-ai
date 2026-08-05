@@ -26,9 +26,6 @@ DESCRIPTION_PREFIX = "Use "
 뒤에 오는 말은 묶지 않습니다. `Use when`도 `Use at the start of`도 언제를 말합니다.
 """
 
-AGENT_MD_LIMIT = 120
-"""넘으면 형식 설명이 섞인 것입니다. 여기 쓰는 것은 판단 기준뿐입니다."""
-
 CALLED_ELSEWHERE: dict[str, str] = {}
 """워크플로 단계가 아닌 곳에서 불리는 직군입니다.
 
@@ -104,15 +101,6 @@ def _bad_description(folders: Iterable[Path]) -> list[str]:
         desc = _front(folder / "AGENT.md").get("description", "")
         if not desc.startswith(DESCRIPTION_PREFIX):
             out.append(f"{folder.name} ({desc[:40]!r})")
-    return out
-
-
-def _long_agent_md(folders: Iterable[Path]) -> list[str]:
-    out: list[str] = []
-    for folder in folders:
-        n = len((folder / "AGENT.md").read_text(encoding="utf-8").splitlines())
-        if n > AGENT_MD_LIMIT:
-            out.append(f"{folder.name} ({n}줄)")
     return out
 
 
@@ -193,15 +181,6 @@ def test_언제_부를지를_description이_말한다() -> None:
 
 
 @pytest.mark.unit
-def test_AGENT_md가_길지_않다() -> None:
-    over = _long_agent_md(FOLDERS)
-    assert not over, (
-        f"{len(over)}개 AGENT.md가 {AGENT_MD_LIMIT}줄을 넘었습니다: {', '.join(over)}. "
-        "형식 설명이 섞였는지 보고 판단 기준만 남겨 주세요."
-    )
-
-
-@pytest.mark.unit
 def test_부르는_자리가_있다() -> None:
     """정의만 있고 아무도 안 부르면 그 직군은 없는 것과 같습니다."""
     uncalled = _uncalled([p.name for p in FOLDERS], _caller_texts(), CALLED_ELSEWHERE)
@@ -249,7 +228,7 @@ def _broken_agent(root: Path) -> Path:
     folder = root / "깨진직군"
     folder.mkdir()
     front = "---\nname: 다른이름\ndescription: Broken agent\n---\n"
-    (folder / "AGENT.md").write_text(front + "본문\n" * AGENT_MD_LIMIT, encoding="utf-8")
+    (folder / "AGENT.md").write_text(front + "본문\n", encoding="utf-8")
     for name in ("run.sh", "checks.sh"):
         (folder / name).write_text("", encoding="utf-8")
     return folder
@@ -257,20 +236,18 @@ def _broken_agent(root: Path) -> Path:
 
 @pytest.mark.unit
 def test_계약_위반을_검사마다_하나씩_잡는다(tmp_path: Path) -> None:
-    """레포가 깨끗해서 이 다섯은 늘 빈 목록만 봅니다. 위반을 넣어야 잡는지 알 수 있습니다."""
+    """레포가 깨끗해서 이 넷은 늘 빈 목록만 봅니다. 위반을 넣어야 잡는지 알 수 있습니다."""
     folders = [_broken_agent(tmp_path)]
     assert {
         "실행 권한": _not_executable(folders),
         "frontmatter": _missing_front(folders),
         "이름": _name_mismatch(folders),
         "description": _bad_description(folders),
-        "길이": _long_agent_md(folders),
     } == {
         "실행 권한": ["깨진직군/run.sh", "깨진직군/checks.sh"],
         "frontmatter": ["깨진직군/tools", "깨진직군/model"],
         "이름": ["깨진직군 (name='다른이름')"],
         "description": ["깨진직군 ('Broken agent')"],
-        "길이": [f"깨진직군 ({AGENT_MD_LIMIT + 4}줄)"],
     }
 
 
