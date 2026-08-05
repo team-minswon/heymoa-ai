@@ -8,7 +8,7 @@
 source "$WF_LIB"
 d=$(ls -d "$PWD"/docs/issues/"$WF_ISSUE"-* 2>/dev/null | head -1)
 [ -n "$d" ] || { wf_log "이슈 폴더가 없습니다"; exit 1; }
-[ -f "$d/spec.md" ] || { wf_log "설계가 안 섰습니다"; exit 1; }
+[ -f "$d/spec.md" ] || { wf_log "spec.md 가 없습니다. wf ideate 로 무엇을 왜 할지부터 정하세요"; exit 1; }
 
 # **무엇을 맡았는지와 무엇을 설계했는지를 나란히 놓습니다.** APP-320 은 이슈와
 # 무관한 설계가 형식 검사를 만점으로 통과했습니다. 주제가 어긋난 것은 세어서

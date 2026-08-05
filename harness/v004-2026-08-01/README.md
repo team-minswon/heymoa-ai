@@ -73,7 +73,7 @@ harness/current/bin/wf-watch                 # 화면을 붙인다 (--off 로 �
 
 | 워크플로 | 무엇 |
 |---|---|
-| `ideate` | 무엇을 할지 고른다 |
+| `ideate` | 무엇을 왜 할지 사람과 정한다 → 이슈 + `spec.md` |
 | `work` | 이슈 하나를 설계→구현→테스트→리뷰로 끌고 간다 |
 | `diagnose` | 운영에서 아픈 곳을 찾는다 |
 
@@ -198,7 +198,7 @@ v003의 `autonomous-run`은 "무인이면 스스로 통과"였고, 끄는 것이
 
 | 직군 | 어디서 부르나 | 무엇을 내나 |
 |---|---|---|
-| `planner` | `work` 10-plan | `spec.md` · `plan.md` |
+| `planner` | `work` 10-plan | `plan.md` (spec 은 `ideate` 것) |
 | `implementer` | `work` 20-implement | 코드 · 문서 · 커밋 |
 | `tester` | `work` 30-test | 경계와 실패를 덮는 테스트 |
 | `scout` | `ideate` | 무엇을 할지 후보 |
