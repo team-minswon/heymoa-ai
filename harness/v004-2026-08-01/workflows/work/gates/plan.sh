@@ -8,14 +8,19 @@
 source "$WF_LIB"
 d=$(ls -d "$PWD"/docs/issues/"$WF_ISSUE"-* 2>/dev/null | head -1)
 [ -n "$d" ] || { wf_log "이슈 폴더가 없습니다"; exit 1; }
-[ -f "$d/spec.md" ] || { wf_log "spec.md 가 없습니다. wf ideate 로 무엇을 왜 할지부터 정하세요"; exit 1; }
+[ -f "$d/plan.md" ] || { wf_log "계획이 안 섰습니다"; exit 1; }
 
 # **무엇을 맡았는지와 무엇을 설계했는지를 나란히 놓습니다.** APP-320 은 이슈와
 # 무관한 설계가 형식 검사를 만점으로 통과했습니다. 주제가 어긋난 것은 세어서
 # 못 잡고 두 제목을 나란히 놓으면 한눈에 보입니다
 asked=$(wf_issue_title "$WF_WORK/issue.md")
 [ -n "$asked" ] || { wf_log "이슈 본문이 없어 무엇을 맡았는지 대조할 수 없습니다"; exit 1; }
-made=$(sed -n '1s/^# *//p' "$d/spec.md" 2>/dev/null)
+made=$(sed -n '1s/^# *//p' "$d/plan.md" 2>/dev/null)
+
+# 무엇을 왜 하는지는 `ideate` 가 정해서 여기 남깁니다. 없으면 `planner` 가 혼자
+# 판단한 것이라 사람이 한 번 더 봐야 합니다
+why=$(ls "$PWD"/docs/ideation/"$WF_ISSUE"-*.md 2>/dev/null | head -1)
+[ -n "$why" ] || wf_log "docs/ideation/ 에 이력이 없습니다. planner 가 혼자 정했습니다"
 
 # 되돌리기에 예산을 둡니다. 없으면 설계가 계속 얕을 때 무한히 돕니다
 budget=2
@@ -35,5 +40,5 @@ case "$WF_ANSWER" in
   *) exit 1 ;;
 esac
 
-wf_gate "맡은 것: ${asked} / 설계한 것: ${made:-(제목 없음)}. 되돌리기 ${n}/${budget}회입니다. 이 설계로 구현할까요?" \
+wf_gate "맡은 것: ${asked} / 계획한 것: ${made:-(제목 없음)}. 이력 ${why:+있음}${why:-없음} · 되돌리기 ${n}/${budget}회. 이 계획으로 구현할까요?" \
   "승인" "다시 설계"
