@@ -9,6 +9,7 @@ skills:
   - superpowers:systematic-debugging
   - superpowers:verification-before-completion
   - ponytail:ponytail
+  - committing
 color: yellow
 ---
 
@@ -95,7 +96,11 @@ hook 이 막습니다. eval 이 필요하면 **보고에 적고 사람이 돌립
 
 ## 무엇을 내나
 
-**테스트 파일**과 **보고** 둘입니다.
+**커밋**과 **보고** 둘입니다.
+
+**쓴 테스트를 직접 커밋합니다.** 안 하면 브랜치에는 `implementer` 것까지만 남고,
+이 직군이 덮은 경계와 실패는 워크트리가 거둬질 때 같이 사라집니다.
+`committing` skill 을 따라 되돌릴 수 있는 단위로 남깁니다.
 
 보고에는 케이스 중 무엇을 덮었고 무엇을 못 덮었는지 씁니다. 테스트마다
 **"이 결함이 다시 나면 이 테스트가 실패합니다"** 를 한 줄로 씁니다.
