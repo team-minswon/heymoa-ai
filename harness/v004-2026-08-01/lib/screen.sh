@@ -60,11 +60,15 @@ screen_open() {
 
   bash "$pane" close-all >/dev/null 2>&1
 
-  while read -r name where pct rest; do
+  # `기준` 은 어느 pane 을 쪼갤지입니다. `-` 면 이 세션(main)을 쪼갭니다.
+  # 없으면 셋 다 main 을 다시 쪼개서 내 자리가 계속 줄고 비율이 의도와 달라집니다
+  local of
+  while read -r name where pct of rest; do
     case "$name" in '' | '#'*) continue ;; esac
     # shellcheck disable=SC2046  # 인자 배열이 아니라 명령 한 줄을 넘깁니다
     cmd=$(_screen_cmd $rest)
-    if bash "$pane" open "$name" "--$where" --percent "$pct" -- $cmd >/dev/null 2>&1; then
+    [ "$of" = "-" ] && of=""
+    if bash "$pane" open "$name" "--$where" --percent "$pct" ${of:+--of "$of"} -- $cmd >/dev/null 2>&1; then
       wf_log "화면 · $name"
     else
       wf_log "화면을 못 붙였습니다 · $name"

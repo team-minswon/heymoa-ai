@@ -153,11 +153,18 @@ wf_gate "맡은 것: ${asked} / 설계한 것: ${made}. 되돌리기 ${n}/${budg
 `panes` 한 줄이 pane 하나입니다.
 
 ```
-# 이름   위치     퍼센트  무엇
-단계     left     55     @stages
-직군     bottom   45     @agents
-진행     bottom   35     @log
+# 이름   위치    퍼센트  기준   무엇
+보드     right   35     -      @stages
+직군     bottom  45     보드    @agents
+진행     bottom  25     -      @log
 ```
+
+`기준` 은 어느 pane 을 쪼갤지입니다. `-` 면 이 세션(main)입니다.
+
+**pane 에 대화 세션을 띄우지 않습니다.** 러너가 띄운 직군은 hook 이 로그로
+흘려보내고 pane 은 그것을 보여줍니다. 사람이 치는 자리는 main 하나입니다.
+직군 pane 에서 사람이 직접 치면 hook 차단·관측 귀속·eval 차단이 그 경로에서만
+비고, 유인과 무인의 실행 방식이 갈립니다.
 
 `@stages`·`@log`·`@agents`·`@par`·`@cards <제목>`이 보드 섹션의 줄임말이고,
 그 밖에는 아무 명령이나 쓸 수 있습니다(`docker compose logs -f api` 같은 것).

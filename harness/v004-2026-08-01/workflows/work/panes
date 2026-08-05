@@ -1,5 +1,6 @@
-# 이름   위치     퍼센트  무엇
-# 직군이 단계마다 하나뿐이어도 `직군` 을 붙입니다. 토큰이 여기 보입니다
-단계     left     55     @stages
-직군     bottom   45     @agents
-진행     bottom   35     @log
+# 이름   위치    퍼센트  기준   무엇
+# 러너가 띄운 직군은 hook 이 로그로 흘려보냅니다. pane 은 그것을 보여줄 뿐이고
+# 사람이 치는 자리는 이 세션(main) 하나입니다
+보드     right   35     -      @stages
+직군     bottom  45     보드    @agents
+진행     bottom  25     -      @log

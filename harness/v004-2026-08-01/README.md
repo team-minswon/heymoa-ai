@@ -89,13 +89,16 @@ FE 와 같은 갈래다. 레이아웃은 `panes` 파일이고, 컴포넌트는 �
 
 ```
 # workflows/<이름>/panes
-# 이름     위치     퍼센트  무엇
-단계       left     55     @stages
-진행       bottom   35     @log
-# 서버로그  bottom   30     docker compose logs -f api
-# 배포      bottom   30     aws logs tail /aws/heymoa-ai --follow
-# PR        bottom   30     gh pr checks --watch
+# 이름     위치    퍼센트  기준   무엇
+보드       right   35     -      @stages
+직군       bottom  45     보드    @agents
+진행       bottom  25     -      @log
+# 서버로그  bottom  30     -      docker compose logs -f api
+# 배포      bottom  30     -      aws logs tail /aws/heymoa-ai --follow
 ```
+
+`기준` 은 어느 pane 을 쪼갤지다. `-` 면 이 세션(main)을 쪼갠다. 없으면 셋 다 main 을
+다시 쪼개서 내 자리가 계속 줄고 비율이 의도와 달라진다.
 
 `@stages`·`@cards <제목>`·`@log`·`@agents` 는 보드 섹션이고 나머지는 그대로 셸에서 돈다.
 그래서 `aws`·`docker`·`gh` 무엇이든 붙는다. 명령이 없는 도구를 적으면 그 pane 만 안 뜬다.
