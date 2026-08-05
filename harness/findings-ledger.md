@@ -187,3 +187,6 @@ codex 리뷰 지적을 누적합니다. **append만 하고 규칙화하지 않�
 | 2026-08-06 | APP-326 | #108 | harness/v004-2026-08-01/lib/judge.sh | P1 | 실패 은폐 | approver 가 답을 못 내도 지난 실행의 `answer.txt` 를 읽어 게이트가 통과됨 (수용 — 먼저 걷고, 못 냈으면 「막힘」) |
 | 2026-08-06 | APP-326 | #108 | harness/v004-2026-08-01/agents/tester/AGENT.md | P2 | 계약 불일치 | tester 는 `spec.md` 를 읽는데 planner 는 `plan.md` 에 테스트 케이스를 적음 (수용 — `plan.md` 로 맞춤) |
 | 2026-08-06 | APP-326 | #108 | harness/v004-2026-08-01/workflows/work-an-issue/stages/30-test.sh | P1 | - | tester 산출물을 강제로 검증하라 (반려 — 형식 판정을 되살리는 것이고 이번 변경이 걷어낸 자리. 덮을 것이 없을 때 의미 없는 테스트를 만들게 됩니다) |
+| 2026-08-06 | APP-326 | #108 | harness/v004-2026-08-01/workflows/work-an-issue/stages/40-review.sh | P1 | 무한 대기 | 리뷰를 시간 상한 없이 전경 실행해 응답 없는 회차가 무인 실행을 통째로 세움 (수용 — 10분 상한) |
+| 2026-08-06 | APP-326 | #108 | harness/v004-2026-08-01/workflows/work-an-issue/stages/40-review.sh | P1 | 되돌아갈 길 없음 | P1·P2 가 나오면 실패로 끝나고 고치러 돌아가지 않아 무인이 수렴 못 함 (수용 — 예산 2회로 `20-implement` 로 되돌리고 지적을 프롬프트에 실음) |
+| 2026-08-06 | APP-326 | #108 | harness/v004-2026-08-01/lib/agent.sh | P2 | 대조가 얕음 | 커밋 누락 검사가 파일 목록만 해시해 이미 고쳐진 파일의 추가 변경을 놓침 (수용 — diff 를 같이 넣음) |

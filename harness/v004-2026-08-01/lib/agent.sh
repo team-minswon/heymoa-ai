@@ -11,9 +11,13 @@
 
 _agent_repo() { git rev-parse --show-toplevel 2>/dev/null; }
 
-# 워킹 트리가 지금 어떤 모양인가. 안 담긴 것과 새로 생긴 것까지 봅니다
+# 워킹 트리가 지금 어떤 모양인가. 파일 목록만 보면 이미 고쳐져 있던 파일을 또
+# 고쳤을 때 같은 값이 나옵니다. 내용까지 넣습니다
 _agent_tree() {
-  git -C "$1" status --porcelain --untracked-files=all 2>/dev/null | shasum 2>/dev/null
+  { git -C "$1" status --porcelain --untracked-files=all
+    git -C "$1" diff
+    git -C "$1" diff --cached
+  } 2>/dev/null | shasum 2>/dev/null
 }
 
 # 워크플로가 부른 것이면 진행을 그쪽 로그로 흘립니다. 직접 부르면 `flow_log` 가 없고,
@@ -73,6 +77,13 @@ _agent_prompt() {
   if [ -f "${FLOW_WORK:-}/issue.md" ]; then
     printf '\n---\n%s\n' "맡은 이슈의 본문입니다. 무엇을 하는 이슈인지는 여기가 원본입니다."
     cat "$FLOW_WORK/issue.md"
+  fi
+
+  # 리뷰가 돌려보낸 것이면 무엇을 지적받았는지를 싣습니다. 안 주면 같은 것을
+  # 다시 냅니다
+  if [ -f "${FLOW_WORK:-}/review.md" ] && [ "$name" != approver ]; then
+    printf '\n---\n%s\n' "지난 회차 리뷰 지적입니다. 여기 적힌 것을 고치는 것이 이번 일입니다."
+    cat "$FLOW_WORK/review.md"
   fi
 
   # **앞 단계가 이미 읽은 것을 실어 보냅니다.** 안 주면 같은 레포를 처음부터

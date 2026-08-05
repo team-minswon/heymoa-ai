@@ -22,8 +22,11 @@ command -v codex >/dev/null 2>&1 || {
   exit 1
 }
 
-codex review "$(cat "$prompt")" >"$out" 2>&1 || {
-  flow_log "✗ codex 리뷰가 실패했습니다 — ${out#"$PWD"/}"
+# **상한을 겁니다.** 응답 없는 회차 하나가 무인 실행을 통째로 세웁니다.
+# 실측은 2~4분이라 그 두 배쯤 둡니다
+perl -e 'alarm(shift); exec(@ARGV)' "${FLOW_REVIEW_TIMEOUT:-600}" \
+  codex review "$(cat "$prompt")" >"$out" 2>&1 || {
+  flow_log "✗ codex 리뷰가 실패했거나 상한을 넘겼습니다 — ${out#"$PWD"/}"
   exit 1
 }
 
@@ -31,16 +34,26 @@ codex review "$(cat "$prompt")" >"$out" 2>&1 || {
 # 오든 JSON 필드 안에 오든 P1 은 P1 입니다
 n=$(grep -coE '\[(P1|P2)\]' "$out" 2>/dev/null || true)
 
-# P1·P2 는 병합을 막습니다. 여기서 통과시키면 게이트가 있으나 마나입니다
-[ "${n:-0}" -eq 0 ] || {
-  flow_log "✗ P1·P2 가 ${n}건 남았습니다 · ${out#"$PWD"/}"
-  exit 1
-}
+if [ "${n:-0}" -eq 0 ]; then
+  # **못 찾은 것과 없는 것은 다릅니다.** 형식이 바뀌어 아무것도 못 읽었을 때
+  # 0건으로 세면 그것이 곧 실패 은폐입니다. 없다고 적힌 것을 확인합니다
+  grep -q 'P1·P2 없음' "$out" || {
+    flow_log "✗ 리뷰 결과를 못 읽었습니다. 형식이 바뀌었는지 봅니다 — ${out#"$PWD"/}"
+    exit 1
+  }
+  flow_log "codex 리뷰 — P1·P2 없음 · ${out#"$PWD"/}"
+  exit 0
+fi
 
-# **못 찾은 것과 없는 것은 다릅니다.** 리뷰 형식이 바뀌어 아무것도 못 읽었을 때
-# 0건으로 세면, 그것이 곧 실패 은폐입니다. 없다고 적힌 것을 확인합니다
-grep -q 'P1·P2 없음' "$out" || {
-  flow_log "✗ 리뷰 결과를 못 읽었습니다. 형식이 바뀌었는지 봅니다 — ${out#"$PWD"/}"
+# **지적이 있으면 고치러 돌아갑니다.** 여기서 그냥 실패로 끝내면 무인 실행은
+# 고칠 기회가 없고, 사람은 아침에 「실패」 한 줄만 봅니다
+budget=2
+rounds=$(cat "$FLOW_WORK/review-rounds" 2>/dev/null || echo 0)
+if [ "$rounds" -ge "$budget" ]; then
+  flow_log "✗ P1·P2 ${n}건 · 되돌리기 ${budget}회를 다 썼습니다. 사람이 봐야 합니다"
   exit 1
-}
-flow_log "codex 리뷰 — P1·P2 없음 · ${out#"$PWD"/}"
+fi
+printf '%s' "$((rounds + 1))" >"$FLOW_WORK/review-rounds"
+flow_log "P1·P2 ${n}건 — 구현으로 돌아갑니다 (${rounds}/${budget}회)"
+flow_goto 20-implement
+exit 1
