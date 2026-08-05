@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# wf 상태판. pane 하나가 한 섹션을 그린다.
+# 워크플로 상태판. pane 하나가 한 섹션을 그린다.
 #
 #   board.sh stages     단계 진행 (분기·게이트 포함)
 #   board.sh menu       돌릴 수 있는 워크플로 목록 (놀고 있을 때 stages 가 이걸로 바뀐다)
@@ -109,17 +109,29 @@ while :; do
   # 게이트 답은 여기서 받지 않습니다 — 그건 대화창의 몫입니다
   key=""
   read -rsn1 -t 0.12 key 2>/dev/null || true
+  # 목록을 안 그리는 pane 에서는 번호가 아무 뜻이 없습니다. 받으면 옆 pane 의
+  # 번호로 엉뚱한 워크플로가 돕니다
+  [ "$MODE" = menu ] || key=""
   case "$key" in
     [1-9])
-      pick=$(find "$HARNESS/workflows" -maxdepth 2 -name stages -type d 2>/dev/null |
-        sed 's#/stages$##; s#.*/##' | sort | sed -n "${key}p")
+      # 그린 목록 그대로를 씁니다. 여기서 다시 찾으면 순서가 갈리고,
+      # 사람이 본 번호와 도는 것이 달라집니다
+      pick="${MENU[$((key - 1))]:-}"
       if [ -z "$pick" ]; then
         MENU_MSG="그런 번호가 없습니다"
-      elif [ -f "$HARNESS/workflows/$pick/needs-issue" ]; then
-        MENU_MSG="$pick 은 이슈가 필요합니다 — 대화창에서 부르세요"
       else
-        MENU_MSG="$pick 시작"
-        ( cd "$REPO" && nohup "$HARNESS/bin/wf" "$pick" >/dev/null 2>&1 & )
+        issue=""
+        if [ -f "$HARNESS/workflows/$pick/needs-issue" ]; then
+          printf '\r%s  %s · 이슈 키 (그냥 Enter 면 취소): ' "$EL" "$pick"
+          read -r issue
+          issue=$(printf '%s' "$issue" | tr -d '[:space:]' | tr 'a-z' 'A-Z')
+        fi
+        if [ -f "$HARNESS/workflows/$pick/needs-issue" ] && [ -z "$issue" ]; then
+          MENU_MSG="취소했습니다"
+        else
+          MENU_MSG="$pick 시작 ${issue}"
+          ( cd "$REPO" && nohup "$HARNESS/bin/flow" "$pick" ${issue:+"$issue"} >/dev/null 2>&1 & )
+        fi
       fi
       ;;
     q) break ;;

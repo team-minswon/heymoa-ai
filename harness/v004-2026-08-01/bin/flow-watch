@@ -2,17 +2,20 @@
 # 지금 이 세션이 무엇을 하는지 옆 pane에 띄웁니다. 개발 중에 보려는 것이고
 # 하네스 동작에는 관여하지 않습니다 — 상태 파일을 읽기만 합니다.
 #
-#   harness/current/bin/wf-watch          표준 셋을 붙인다
-#   harness/current/bin/wf-watch --off    붙인 것을 거둔다
+#   harness/current/bin/flow-watch          첫 화면을 붙인다
+#   harness/current/bin/flow-watch --off    붙인 것을 거둔다
 #
-#   ┌──────────┬──────────┬────────┐
-#   │          │ PIPELINE │ AGENTS │
-#   │   대화   ├──────────┴────────┤
-#   │          │        LOG        │
-#   └──────────┴───────────────────┘
+#   ┌──────────────┬───────────────┐
+#   │              │   WORKFLOWS   │
+#   │     대화     ├───────────────┤
+#   │              │      LOG      │
+#   └──────────────┴───────────────┘
 #
-# pane 하나를 더 붙이거나 갈아끼우려면 `wf-pane.sh`를 직접 씁니다. 여기는
-# 매번 같은 셋이고, 작업에 맞춘 구성은 그때그때 다릅니다.
+# **둘뿐입니다.** 무엇을 돌릴 수 있나와 무슨 일이 있었나입니다. 단계도 직군도
+# 워크플로에 들어가야 볼 것이 생기고, 그때는 그 워크플로의 `panes` 가 자기
+# 배치를 세웁니다. 아무것도 안 도는데 빈 칸 넷을 보여줄 이유가 없습니다.
+#
+# 워크플로가 끝나면 `screen_close` 가 여기로 되돌립니다.
 #
 # 기록하는 쪽은 `harness/v004-*/hooks/record.sh`입니다. 이 스크립트가 없어도
 # 기록은 그대로 쌓입니다.
@@ -42,9 +45,7 @@ sec() { printf '%s' "env WF_DIR=$WF_DIR WF_RUN=$run bash $board $1 $run"; }
 # (강제 종료로 SessionEnd 를 놓친 떠돌이도 close-all 이 같이 줍습니다)
 bash "$pane" close-all >/dev/null
 
-bash "$pane" open agents --right --percent 46 -- $(sec agents) >/dev/null || exit 1
-bash "$pane" open log --bottom --percent 55 --of agents -- $(sec log) >/dev/null
-bash "$pane" open pipeline --left --percent 55 --of agents -- $(sec stages) >/dev/null
-bash "$pane" open 병렬 --bottom --percent 45 --of agents -- $(sec par) >/dev/null
+bash "$pane" open workflows --right --percent 38 -- $(sec menu) >/dev/null || exit 1
+bash "$pane" open log --bottom --percent 45 --of workflows -- $(sec log) >/dev/null
 
 echo "붙였습니다 — $WF_DIR/$run.{state,log}"
