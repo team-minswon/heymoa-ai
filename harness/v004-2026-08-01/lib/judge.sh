@@ -44,12 +44,21 @@ _gate_ledger() {
 # 무엇을 저울질할지는 `approver` 의 AGENT.md 가 갖습니다. 여기에 판단 기준을 적으면
 # 프롬프트가 두 곳으로 갈립니다.
 _decide() {
-  local q=$1 opts=$2 ans
+  local q=$1 opts=$2 ans f="$FLOW_WORK/approver/answer.txt"
+  # **지난 답을 먼저 걷습니다.** 같은 워크플로를 다시 돌리면 앞 실행의 답이 남아
+  # 있고, 그것이 이번 물음의 답으로 읽힙니다
+  rm -f "$f" 2>/dev/null
   # 답을 산문에서 캐내지 않습니다. 다른 직군과 똑같이 **파일**로 받고
   # `checks.sh` 가 판정합니다. 그래야 틀렸을 때 재시도와 되먹임이 그대로 돕니다
   FLOW_GATE_OPTIONS="$opts" FLOW_GATE_QUESTION="$q" \
-    "$FLOW_AGENTS/approver/run.sh" "${FLOW_ISSUE:-none}" >/dev/null 2>&1
-  ans=$(head -n1 "$FLOW_WORK/approver/answer.txt" 2>/dev/null | sed 's/^ *//; s/ *$//')
+    "$FLOW_AGENTS/approver/run.sh" "${FLOW_ISSUE:-none}" >/dev/null 2>&1 || {
+    # 답을 못 냈으면 막습니다. 여기서 통과시키면 게이트가 조용히 열립니다
+    printf '막힘'
+    printf '| %s | 막힘 | approver 가 답을 못 냈습니다 |\n' \
+      "$q" >>"$FLOW_WORK/decisions.md" 2>/dev/null
+    return 0
+  }
+  ans=$(head -n1 "$f" 2>/dev/null | sed 's/^ *//; s/ *$//')
   ans=${ans:-막힘}
   printf '%s' "$ans"
   printf '| %s | %s | approver 가 사람 없이 골랐습니다 |\n' \
