@@ -40,12 +40,13 @@ source "$DIR/screen.sh"
 PIPE=".wf"
 FROM=""
 NAME=""
-MODE="attended"
+# 모드는 진입점이 정합니다. `wf` 는 유인이고 `wf-auto` 가 환경변수로 무인을 켭니다.
+# 플래그로만 받던 때는 "환경변수로는 안 걸린다"를 매번 기억해야 했습니다
+MODE="${WF_MODE:-attended}"
 while [ $# -gt 0 ]; do
   case "$1" in
     --from) FROM=$2; shift 2 ;;
     --name) NAME=$2; shift 2 ;;
-    --mode) MODE=$2; shift 2 ;;
     -*) shift ;;
     *) PIPE=$1; shift ;;
   esac

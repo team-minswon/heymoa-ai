@@ -30,37 +30,16 @@ _agent_require_sandbox() {
   return 1
 }
 
+# 프롬프트는 **안 변하는 것부터** 씁니다. 캐시는 접두사가 같아야 살아서,
+# `git diff` 를 앞에 두면 커밋 한 번에 뒤따르는 spec·plan 전문이 통째로 다시 실립니다.
+# 회차를 거듭할수록 그 값이 큽니다.
 _agent_prompt() {
   local name=$1 issue=$2 mode=$3 task=$4 last=$5 work=$6
   printf '%s\n' "Linear 이슈 ${issue}를 맡습니다. 당신은 $name 입니다."
-  printf '%s\n' "무엇을 내야 하는지와 형식은 당신의 AGENT.md에 있습니다. 절 이름을 바꾸지 마세요."
+  printf '%s\n' "무엇을 내야 하는지는 당신의 AGENT.md에 있습니다."
   # 자기 자리를 절대 경로로 알려 줍니다. AGENT.md 의 `$WF_WORK` 는 셸 변수라
   # 그대로 읽으면 상대 경로에 씁니다. 워크트리에서 돌면 엉뚱한 곳에 남습니다
   printf '%s\n' "당신의 작업 폴더는 ${work} 입니다. AGENT.md 가 \$WF_WORK/${name}/ 라고 적은 자리가 여기입니다."
-  # 게이트 판정자는 물음과 선택지를 받습니다
-  [ -n "${WF_GATE_QUESTION:-}" ] && {
-    printf '\n%s\n' "물음: ${WF_GATE_QUESTION}"
-    [ -n "${WF_GATE_OPTIONS:-}" ] && printf '%s\n' "선택지: ${WF_GATE_OPTIONS//|/, }"
-    printf '%s\n' "고른 것을 ${work}/answer.txt 에 한 줄로 쓰세요. 설명도 제목도 붙이지 마세요."
-  }
-  printf '%s\n' "낸 뒤에 checks.sh가 형식을 판정합니다. 통과하지 못하면 되돌아옵니다."
-  if [ "$mode" = unattended ]; then
-    printf '%s\n' "사람이 보지 않습니다. 경로는 실제로 열어보고 적고, 판정 명령을 댈 수 있는 문장만 쓰세요."
-  fi
-  # **무엇이 바뀌었는지 먼저 보여 줍니다.** 도구를 줘도 어디를 볼지 모르면
-  # 레포를 처음부터 훑습니다. 변경 위치는 git 이 이미 알고 있습니다
-  local base="${WF_BASE:-dev}"
-  if git rev-parse --verify -q "$base" >/dev/null 2>&1; then
-    local stat
-    stat=$(git diff --stat "$base..HEAD" 2>/dev/null | tail -40)
-    if [ -n "$stat" ]; then
-      printf '\n---\n%s\n' "이 브랜치가 ${base} 대비 바꾼 것입니다. 자세한 것은 \`git diff ${base}..HEAD -- <경로>\` 로 보세요."
-      printf '%s\n' "$stat"
-    fi
-    local dirty
-    dirty=$(git status --porcelain 2>/dev/null | head -20)
-    [ -n "$dirty" ] && printf '\n%s\n%s\n' "아직 커밋 안 한 것:" "$dirty"
-  fi
 
   local d
   d=$(find "$PWD/docs/issues" -maxdepth 1 -type d -name "${issue}-*" 2>/dev/null | head -1)
@@ -73,16 +52,41 @@ _agent_prompt() {
   fi
 
   # **앞 단계가 이미 읽은 것을 실어 보냅니다.** 안 주면 같은 레포를 처음부터
-  # 다시 읽습니다. 실제로 `surveyor`·`challenger`·`designer` 가 같은 파일을
-  # 세 번 읽었고 그것이 설계 24분의 대부분이었습니다.
+  # 다시 읽습니다. 실제로 설계 24분의 대부분이 같은 파일을 다시 읽는 시간이었습니다.
   if [ -n "$d" ]; then
     local prior
-    for prior in spec.md challenge.md plan.md; do
+    for prior in spec.md plan.md; do
       [ -f "$d/$prior" ] || continue
       printf '\n---\n%s\n' "이미 나와 있는 것입니다. 다시 조사하지 마세요. 여기 없는 것만 확인하세요."
       printf '# %s\n' "${d#"$PWD"/}/$prior"
       cat "$d/$prior"
     done
+  fi
+
+  # 여기부터가 회차마다 달라지는 것입니다.
+  if [ "$mode" = unattended ]; then
+    printf '\n%s\n' "사람이 보지 않습니다. 경로는 실제로 열어보고 적고, 판정 명령을 댈 수 있는 문장만 쓰세요."
+  fi
+  # 게이트 판정자는 물음과 선택지를 받습니다
+  [ -n "${WF_GATE_QUESTION:-}" ] && {
+    printf '\n%s\n' "물음: ${WF_GATE_QUESTION}"
+    [ -n "${WF_GATE_OPTIONS:-}" ] && printf '%s\n' "선택지: ${WF_GATE_OPTIONS//|/, }"
+    printf '%s\n' "고른 것을 ${work}/answer.txt 에 한 줄로 쓰세요. 설명도 제목도 붙이지 마세요."
+  }
+
+  # **무엇이 바뀌었는지 보여 줍니다.** 도구를 줘도 어디를 볼지 모르면
+  # 레포를 처음부터 훑습니다. 변경 위치는 git 이 이미 알고 있습니다
+  local base="${WF_BASE:-dev}"
+  if git rev-parse --verify -q "$base" >/dev/null 2>&1; then
+    local stat
+    stat=$(git diff --stat "$base..HEAD" 2>/dev/null | tail -40)
+    if [ -n "$stat" ]; then
+      printf '\n---\n%s\n' "이 브랜치가 ${base} 대비 바꾼 것입니다. 자세한 것은 \`git diff ${base}..HEAD -- <경로>\` 로 보세요."
+      printf '%s\n' "$stat"
+    fi
+    local dirty
+    dirty=$(git status --porcelain 2>/dev/null | head -20)
+    [ -n "$dirty" ] && printf '\n%s\n%s\n' "아직 커밋 안 한 것:" "$dirty"
   fi
 
   # 지난 판정을 그대로 돌려줍니다. 안 주면 같은 것을 다시 내고 같은 이유로 또 거절됩니다
@@ -134,9 +138,14 @@ agent_run() {
     return 1
   fi
 
-  "$dir/checks.sh" "$issue" >"$work/checks.txt" 2>&1
-  rc=$?
-  cat "$work/checks.txt"
+  # 판정은 있으면 겁니다. 절 이름과 분량을 세는 판정은 일한 것을 거절하기만 했고,
+  # 무엇이 됐는지는 검사 넷과 codex 리뷰가 봅니다
+  rc=0
+  if [ -x "$dir/checks.sh" ]; then
+    "$dir/checks.sh" "$issue" >"$work/checks.txt" 2>&1
+    rc=$?
+    cat "$work/checks.txt"
+  fi
   printf '%s\t%s\t%s\t%s\n' \
     "$([ $rc -eq 0 ] && echo ok || echo fail)" "$mode" "$((t1 - t0))" "${model:-기본}" >"$work/status"
   return $rc

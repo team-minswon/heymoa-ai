@@ -1,0 +1,17 @@
+#!/usr/bin/env bash
+# 검사 넷을 한 번에 돌립니다.
+#
+#   harness/current/bin/checks          트리가 그대로면 캐시가 답합니다
+#   harness/current/bin/checks --fresh  캐시를 버리고 다시 돕니다
+#
+# 워크플로가 아니라 명령입니다. 상태를 안 만들고 그냥 돕니다.
+set -uo pipefail
+cd "$(git rev-parse --show-toplevel)" || exit 1
+source harness/current/lib/assert.sh
+
+[ "${1:-}" = "--fresh" ] && rm -f "${WF_WORK:-${TMPDIR:-/tmp}}"/verify-* 2>/dev/null
+
+verify_four
+rc=$?
+[ "$rc" -eq 0 ] && echo "통과" || echo "거절"
+exit "$rc"
