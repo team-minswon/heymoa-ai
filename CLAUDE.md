@@ -72,7 +72,7 @@ harness/current/bin/flow-watch                          # 첫 화면을 붙인�
 게이트는 `approver`가 답해서 `harness/gates-ledger.tsv`에 남는다.
 
 ```bash
-FLOW_BASE=<부모 브랜치> harness/current/bin/flow work-an-issue-auto APP-<번호>
+FLOW_BASE=<부모 브랜치> harness/current/bin/flow work-an-issue-auto APP-<번호>   # 덮어쓸 때만
 harness/current/bin/worktrees          # 지금 도는 것
 harness/current/bin/worktrees --clean  # 끝난 워크트리를 거둔다
 ```

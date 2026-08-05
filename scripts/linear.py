@@ -29,6 +29,7 @@ query Issues($filter: IssueFilter!) {
     nodes {
       id identifier title description priority createdAt
       state { name }
+      parent { identifier }
     }
   }
 }
@@ -44,6 +45,8 @@ class Issue:
     priority: int
     state: str
     created_at: str
+    parent: str = ""
+    """부모 이슈 키. 브랜치를 어디서 갈라야 하는지가 여기서 정해집니다."""
 
 
 class LinearError(RuntimeError):
@@ -90,6 +93,7 @@ class LinearClient:
             priority=node["priority"],
             state=node["state"]["name"],
             created_at=node["createdAt"],
+            parent=(node.get("parent") or {}).get("identifier") or "",
         )
 
 
@@ -101,7 +105,9 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
 
     issue = LinearClient().show(args.identifier)
-    print(f"{issue.identifier} [{issue.state}] {issue.title}\n\n{issue.description}")
+    # 첫 줄은 그대로 둡니다. `flow_issue_title` 이 그 줄에서 제목을 떼어 갑니다
+    parent = f"parent: {issue.parent}\n" if issue.parent else ""
+    print(f"{issue.identifier} [{issue.state}] {issue.title}\n{parent}\n{issue.description}")
     return 0
 
 

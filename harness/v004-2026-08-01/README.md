@@ -134,8 +134,12 @@ FE 와 같은 갈래다. 레이아웃은 `panes` 파일이고, 컴포넌트는 �
 
 `unattended` 를 가진 워크플로는 자기 worktree 를 파고 거기서 돈다. pane 을 안 쓴다.
 
+**기준 브랜치는 이슈의 부모가 정한다.** 부모의 브랜치가 아직 살아 있으면 거기서 갈라지고,
+없으면 `dev` 다. `FLOW_BASE` 로 덮을 수 있다.
+
 ```bash
-FLOW_BASE=dev harness/current/bin/flow work-an-issue-auto APP-327
+harness/current/bin/flow work-an-issue-auto APP-327
+FLOW_BASE=dev harness/current/bin/flow work-an-issue-auto APP-327   # 덮어쓸 때만
 harness/current/bin/worktrees          # 도는 것
 harness/current/bin/worktrees --clean  # 끝난 worktree 를 거둔다
 ```
