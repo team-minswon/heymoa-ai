@@ -62,7 +62,7 @@ WF_DIR="$WF_DIR/$WF_RUN"
 _agent_row() {
   mkdir -p "$WF_DIR" 2>/dev/null || return 0
   printf '%s\t%s\t%s\t%s\t%s\n' \
-    "$(date +%H:%M:%S)" "$1" "$agent" "$aid" "$tpath" >>"$WF_DIR/agents.tsv" 2>/dev/null || true
+    "$(date +%H:%M:%S)" "$1" "${2:-$agent}" "$aid" "$tpath" >>"$WF_DIR/agents.tsv" 2>/dev/null || true
 }
 
 # 이 세션이 무엇인가. 러너가 띄운 직군이면 그 이름, 사람과 대화하는 세션이면 `main`.
@@ -137,6 +137,9 @@ case "$ev" in
       _attach_board
     fi
     wf_actor "$self" running
+    # 러너가 띄운 직군은 `SubagentStart`가 안 옵니다. 자기 세션으로 뜨기 때문입니다.
+    # 그래서 이 transcript가 누구 것인지를 아는 자리가 여기뿐입니다
+    [ -z "${HARNESS_AGENT:-}" ] || _agent_row session "$HARNESS_AGENT"
     jq -nc --arg c "$(_scope_context)" \
       '{hookSpecificOutput:{hookEventName:"SessionStart", additionalContext:$c}}'
     ;;

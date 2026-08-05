@@ -49,11 +49,24 @@ rows=$(
     [ -d "$d" ] || continue
     while IFS= read -r f; do
       r=$(scan_one "$f")
-      [ -n "$r" ] && printf '%s\n' "$r"
+      [ -n "$r" ] && printf '%s\t%s\n' "$r" "$f"
     done < <(find "$d" -name '*.jsonl' 2>/dev/null)
   done
 )
 [ -n "$rows" ] || { echo "transcript를 찾지 못했습니다: $projects" >&2; exit 1; }
+
+# 러너가 띄운 직군은 자기 세션으로 돌아서 transcript에 `attributionAgent`가 없습니다.
+# 누구 것인지는 hook이 `agents.tsv`에 적어 둔 `session` 행으로만 압니다.
+#
+# `start`·`stop` 행은 **쓰지 않습니다.** 그것은 `Agent` 도구가 띄운 subagent의
+# 것이고 경로가 부모 세션을 가리켜서, 부모가 한 일이 통째로 그 직군에 붙습니다.
+# 실제로 APP-350 세션 전체가 `langgraph-engineer`로 붙었습니다.
+#
+# `session` 행이 없던 회차는 `·`로 남습니다 — 소급되지 않습니다
+rows=$(awk -F'\t' -v OFS='\t' '
+  FNR == NR { if ($2 == "session" && $5 != "") m[$5] = $3; next }
+  { if ($2 == "·" && ($9 in m)) $2 = m[$9]; NF = 8; print }
+' <(find "$repo/.harness/runs" -name agents.tsv -exec cat {} + 2>/dev/null) <(printf '%s\n' "$rows"))
 
 by_issue() {
   printf '%s\n' "$rows" | awk -F'\t' '
