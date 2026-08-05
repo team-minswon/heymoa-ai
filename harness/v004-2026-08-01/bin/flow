@@ -43,6 +43,13 @@ _parent_branch() {
     --list "*/$parent/*" "origin/*/$parent/*" 2>/dev/null | head -1)
   printf '%s' "$br"
 }
+# 워크트리 안에서 다시 부를 진입점이 그 기준에 있나 봅니다. 부모 브랜치가 지금
+# 하네스보다 오래되면 거기엔 `bin/flow` 가 없고, 판 워크트리가 즉시 죽습니다
+_has_entrypoint() {
+  local ref=$1 version
+  version=$(git -C "$repo" show "$ref:harness/current" 2>/dev/null) || return 1
+  git -C "$repo" cat-file -e "$ref:harness/$version/bin/flow" 2>/dev/null
+}
 
 if [ $# -eq 0 ]; then
   printf '%-22s %-8s %s\n' 이름 단계 설명
@@ -80,6 +87,10 @@ if [ -f "$dir/unattended" ] && [ -z "${HARNESS_IN_TREE:-}" ]; then
   # 안쪽 실행에도 넘깁니다 — 직군에게 보여 주는 diff 가 같은 기준선을 써야 합니다
   if [ -z "${FLOW_BASE:-}" ]; then
     FLOW_BASE=$(_parent_branch "${FLOW_ISSUE:-}")
+    if [ -n "$FLOW_BASE" ] && ! _has_entrypoint "$FLOW_BASE"; then
+      echo "기준 브랜치 $FLOW_BASE 에 진입점이 없습니다. 버려진 부모로 보고 dev 로 갑니다" >&2
+      FLOW_BASE=""
+    fi
     [ -n "$FLOW_BASE" ] || FLOW_BASE=dev
   fi
   export FLOW_BASE
