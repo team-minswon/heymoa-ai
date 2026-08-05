@@ -131,7 +131,6 @@ wf_note() {
 
 # wf_actor <이름> <상태> [초]  — 지금 이 단계를 잡고 있는 것
 wf_actor() { _wf_put actor "$1" "${2:-running}" "${3:-0}"; }
-wf_actor_clear() { _wf_drop actor "$1"; }
 
 # wf_goto <단계>  — 런타임 분기. 선언된 on_ok/on_fail 을 덮는다.
 wf_goto() {
@@ -139,9 +138,7 @@ wf_goto() {
   wf_log "→ $1 로 분기"
 }
 
-# wf_gate <물음> [선택지…]  — 사람을 부른다. 러너가 여기서 멈춘다.
-# 선택지를 주면 객관식이고, 안 주면 서술식이다. 예/아니오만 물을 수 있으면
-# 갈림길에서 "둘 다 아니고 다시"를 말할 방법이 없다.
+# wf_log <말>  — 무슨 일이 있었나. 화면의 진행 칸이 이것을 읽는다.
 wf_log() {
   mkdir -p "$WF_DIR" 2>/dev/null || return 0
   printf '%s\t%s\t%s\n' "$(date +%H:%M:%S)" "${WF_STAGE:-·}" "$*" \
@@ -151,7 +148,6 @@ wf_log() {
 # wf_card <키> <내용> [덧말]  — 워크플로가 자기 화면에 띄우는 것.
 # 진행률로 표현 안 되는 것을 담는다. 후보 목록·근거·발견 같은 것이다.
 wf_card() { _wf_put card "$1" "$2" "${3:-}"; }
-wf_card_clear() { _wf_drop card "$1"; }
 
 # wf_tool <id> <누가> <무엇>  — 지금 도는 도구 호출.
 # 로그는 시작만 남기므로, 이게 없으면 오래 걸리는 호출과 죽은 호출이 화면에서 같습니다.
