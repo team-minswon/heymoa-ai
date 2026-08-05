@@ -20,7 +20,7 @@ API_URL = "https://api.linear.app/graphql"
 
 _ISSUES_QUERY = """
 query Issues($filter: IssueFilter!, $after: String) {
-  issues(filter: $filter, first: 50, after: $after) {
+  issues(filter: $filter, first: 50, after: $after, includeArchived: true) {
     nodes {
       id identifier title description priority createdAt
       state { name }

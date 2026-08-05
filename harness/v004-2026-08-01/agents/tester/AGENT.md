@@ -6,6 +6,9 @@ model: opus
 effort: medium
 skills:
   - superpowers:test-driven-development
+  - superpowers:systematic-debugging
+  - superpowers:verification-before-completion
+  - ponytail:ponytail
 color: yellow
 ---
 

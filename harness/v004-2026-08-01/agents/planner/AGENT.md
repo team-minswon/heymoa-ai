@@ -4,6 +4,12 @@ description: Use to turn a decided issue into an ordered plan in one session —
 tools: Read, Glob, Grep, Bash, Write, Edit, Skill, WebFetch, mcp__plugin_linear_linear__get_issue, mcp__plugin_linear_linear__list_comments
 model: opus
 effort: medium
+skills:
+  - superpowers:writing-plans
+  - superpowers:verification-before-completion
+  - ponytail:ponytail
+  - find-docs
+  - decomposing-issues
 color: blue
 ---
 

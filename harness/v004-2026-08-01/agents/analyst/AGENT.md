@@ -5,6 +5,9 @@ tools: Read, Glob, Grep, Bash, Write, WebFetch
 model: opus
 effort: medium
 writes: work
+skills:
+  - superpowers:systematic-debugging
+  - find-docs
 color: magenta
 ---
 

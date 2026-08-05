@@ -26,7 +26,8 @@ wf_fetch_issue() {
   local issue=$1 out=$2 err="$2.err"
   if ! uv run python -m scripts.linear show "$issue" >"$out" 2>"$err"; then
     rm -f "$out"
-    wf_log "이슈 본문을 못 받았습니다. LINEAR_API_KEY 를 확인하세요"
+    # 원인을 뭉개지 않습니다. 키가 없는 것과 이슈가 없는 것은 고치는 법이 다릅니다
+    wf_log "이슈 본문을 못 받았습니다 — $(tail -1 "$err" 2>/dev/null | tail -c 120)"
     tail -3 "$err" >&2   # 파이썬 예외는 마지막 줄이 원인입니다
     return 1
   fi

@@ -5,6 +5,10 @@ tools: Read, Glob, Grep, Bash, Write, mcp__plugin_linear_linear__list_issues, mc
 model: opus
 effort: low
 writes: work
+skills:
+  - superpowers:brainstorming
+  - creating-issues
+  - decomposing-issues
 color: green
 ---
 
