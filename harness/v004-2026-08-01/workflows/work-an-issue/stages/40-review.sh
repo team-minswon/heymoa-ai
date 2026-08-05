@@ -48,16 +48,19 @@ fi
 # **지적이 있으면 고치러 돌아갑니다.** 여기서 그냥 실패로 끝내면 무인 실행은
 # 고칠 기회가 없고, 사람은 아침에 「실패」 한 줄만 봅니다.
 #
-# 예산은 무인 자리에만 둡니다. 사람이 도는 회차에는 상한이 없지만, 사람이 안 보는
-# 자리에서 무한히 도는 것은 그대로 비용입니다. 무엇이 재귀인지는 셸이 못 가립니다
-budget=${FLOW_REVIEW_ROUNDS:-2}
+# **예산은 사람이 없는 자리에만 둡니다.** 사람이 앉아 있으면 몇 번째 회차든 보고
+# 멈출 수 있습니다. 없는 자리에서 무한히 도는 것만 비용이고, 무엇이 재귀인지는
+# 셸이 못 가립니다
 rounds=$(cat "$FLOW_WORK/review-rounds" 2>/dev/null || echo 0)
-if [ "$rounds" -ge "$budget" ]; then
-  flow_log "✗ P1·P2 ${n}건 · 되돌리기 ${budget}회를 다 썼습니다. 사람이 봐야 합니다"
-  exit 1
+if [ "${FLOW_MODE:-attended}" = unattended ]; then
+  budget=${FLOW_REVIEW_ROUNDS:-2}
+  if [ "$rounds" -ge "$budget" ]; then
+    flow_log "✗ P1·P2 ${n}건 · 되돌리기 ${budget}회를 다 썼습니다. 사람이 봐야 합니다"
+    exit 1
+  fi
 fi
 printf '%s' "$((rounds + 1))" >"$FLOW_WORK/review-rounds"
-flow_log "P1·P2 ${n}건 — 구현으로 돌아갑니다 ($((rounds + 1))/${budget}회)"
+flow_log "P1·P2 ${n}건 — 구현으로 돌아갑니다 ($((rounds + 1))회째)"
 # **되돌아가는 것은 정상 흐름입니다.** 실패로 반환하면 러너가 그것을 기억해서,
 # 고친 뒤 리뷰가 통과해도 워크플로 전체가 실패로 끝납니다
 flow_goto 20-implement
