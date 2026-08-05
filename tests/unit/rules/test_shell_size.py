@@ -27,12 +27,10 @@ ALLOWED_FILES: dict[str, str] = {}
 이제 선을 안 넘는데 남아 있는 면제는 `test_셸_면제_목록이_낡지_않았다`가 알려 줍니다.
 """
 
-FROZEN = "v003-2026-07-25"
-"""지난 버전은 안 봅니다. 안 고치기로 한 것을 검사가 계속 두드리면 검사를 끕니다."""
-
 
 def _scripts() -> list[Path]:
-    found = [p for p in HARNESS.rglob("*.sh") if FROZEN not in p.parts]
+    """버전 폴더는 하나뿐이라 전부 봅니다. 지난 버전을 얼려 두던 자리는 없앴습니다."""
+    found = list(HARNESS.rglob("*.sh"))
     found += [p for p in (HARNESS / "current" / "bin").glob("*") if p.is_file()]
     return sorted({p.resolve() for p in found})
 

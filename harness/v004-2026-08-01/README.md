@@ -37,9 +37,8 @@ board/    상태 파일만 읽는다. 아무것도 안 바꾼다
   sections.sh   섹션 하나가 pane 하나
   style.sh      색과 기호, 숫자 포맷
 
-agents/<직군>/    AGENT.md · run.sh · checks.sh
-templates/        산출물의 원본 형식
-workflows/<이름>/ about · stages/ · gates/
+agents/<직군>/    AGENT.md · run.sh (checks.sh 는 선택)
+workflows/<이름>/ about · panes · stages/ · gates/
 hooks/            Claude Code 이벤트를 상태로 옮긴다
 rules/ skills/    매 세션 읽히는 것. `.claude/` 가 항목별로 건다
 ```
@@ -130,8 +129,9 @@ FE 와 같은 갈래다. 레이아웃은 `panes` 파일이고, 컴포넌트는 �
 
 ```bash
 harness/current/bin/wf-auto work APP-327 APP-332 APP-333   # 같은 워크플로를 이슈 셋에
-harness/current/bin/wf-auto work:APP-327 build:APP-332 diagnose  # 서로 달라도 된다
-harness/current/bin/wf-auto --jobs 2 build APP-327 APP-332
+harness/current/bin/wf-auto work:APP-327 diagnose          # 서로 달라도 된다
+harness/current/bin/wf-auto --jobs 2 work APP-327 APP-332
+harness/current/bin/wf-auto --base dev work APP-327       # 부모 브랜치
 harness/current/bin/wf-auto --list       # 도는 것
 harness/current/bin/wf-auto --clean      # 끝난 worktree 를 거둔다
 ```
@@ -177,8 +177,8 @@ harness/current/bin/wf-auto --clean      # 끝난 worktree 를 거둔다
 | `wf_gate <물음> [선택지…]` | 답을 받아 판정자를 다시 부른다 |
 | `wf_goto <단계>` | 이 단계를 건너뛰고 그리로 간다 |
 
-답은 `WF_ANSWER`로 돌아온다. `attended`면 사람이 대화창에서 답하고,
-`unattended`면 사람 없이 고른 뒤 `decisions.md`에 남긴다.
+답은 `WF_ANSWER`로 돌아온다. `wf` 로 돌면 사람이 대화창에서 답하고(`wf-answer`),
+`wf-auto` 로 돌면 `approver` 가 답한다. 어느 쪽이든 `harness/gates-ledger.tsv` 에 남는다.
 
 **`막힘`은 예약어다.** 근거를 못 대면 통과가 아니라 막힘이다.
 v003의 `autonomous-run`은 "무인이면 스스로 통과"였고, 끄는 것이 공짜라 항상 꺼졌다.
@@ -274,10 +274,9 @@ tmux면 `tmux split-window`, wezterm이면 `wezterm cli split-pane`을 쓴다.
 
 ## 아직 안 된 것
 
-- `work`·`build`·`review` 를 실제 이슈로 끝까지 안 돌려봤다.
-  `design` 은 `20-challenge` 까지 갔고 `diagnose` 는 끝까지 돌았다
+- 접은 뒤의 `work` 를 실제 이슈로 끝까지 안 돌려봤다. 토큰이 줄었는지는 다음 한 판이 답한다
 - `ideate` 를 사람과 함께 안 돌려봤다. 대화가 산출물이라 혼자서는 못 본다
-- v003 은 `harness/v003-2026-07-25/` 에 얼어 있다. 심링크는 하나도 안 남았다
+- `ideate` 에 「무엇을 왜 골랐나」가 안 남는다. 기획을 이력화하는 자리가 비어 있다
 
 못 미더운 것 둘도 적어 둔다.
 

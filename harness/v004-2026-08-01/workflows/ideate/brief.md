@@ -8,7 +8,7 @@
 
 정해지면 이슈로 만듭니다.
 
-  harness/current/agents/issue-writer/run.sh <이슈키나 none> <주제를 적은 파일>
+  creating-issues skill 로 직접 만듭니다
 
 만든 뒤에 화면을 거둡니다.
 

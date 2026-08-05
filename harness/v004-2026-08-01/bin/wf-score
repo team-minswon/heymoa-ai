@@ -35,7 +35,7 @@ SELF="${WF_SCORE_SELF:-APP-323}"
 M=harness/metrics.tsv
 L=harness/findings-ledger.md
 G=harness/gates-ledger.tsv
-DESIGN='surveyor|challenger|designer|langgraph-engineer|llmops-engineer|harness-workflow-engineer'
+DESIGN='planner'
 
 _na() { printf '%s' "${1:-못 잼}"; }
 
