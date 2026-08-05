@@ -88,8 +88,6 @@ GitHub CI는 2026-08-03에 지웠다. Actions 과금이 이유다. 되돌리려�
 있었는데, 그러면 쪼갤 이유가 있어서가 아니라 검사를 통과하려고 쪼개게 됩니다.
 선을 넘은 것은 사람과 codex 리뷰가 봅니다. 기준은
 [`writing-code`](../../harness/current/rules/writing-code.md) 에 있습니다.
-| `tests/unit/rules/test_conventions.py` | 브랜치·커밋 규약 스크립트 자체의 회귀 |
-| `tests/unit/rules/test_squash_naming.py` | squash 제목·본문 형식 |
 
 ### ⑤ 레이어 — import-linter (`pyproject.toml`)
 
