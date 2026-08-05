@@ -60,23 +60,21 @@ uv run mypy                # 타입   (strict)
 uv run lint-imports --cache-dir .cache/import-linter   # 레이어 의존 방향
 uv run pytest              # 전체   (eval 제외. 돌리려면 uv run pytest -m eval)
 uv run pytest -m "not eval and not integration and not e2e"   # 단위만. not eval을 반드시 적는다
+harness/current/bin/checks                 # 검사 넷 (트리가 그대로면 캐시가 답한다)
 harness/current/bin/wf                     # 돌릴 수 있는 워크플로 목록
-harness/current/bin/wf checks              # 검사 넷을 파이프라인으로
+harness/current/bin/wf work APP-<번호>       # 사람이 앉은 자리. 설계 뒤에 묻는다
+harness/current/bin/wf-auto work APP-<번호>  # 사람 없이. 워크트리를 자기가 판다
 harness/current/bin/wf-watch               # 보드 pane을 붙인다 (--off로 거둔다)
-harness/current/bin/wf work APP-<번호> --mode unattended   # 사람 없이. 워크트리 안에서만 돈다
-uv run python -m scripts.harness_loop work # v003 무인 루프. v004가 대체하는 중이다
 ```
 
-**무인 실행은 워크트리를 먼저 판다.** `--mode unattended`는 CLI 플래그이고(`WF_MODE`
-환경변수로는 안 걸린다), 메인 레포에서 부르면 `agent.sh`가 "무인 구간은 워크트리 안에서만
-돕니다"로 거절한다. 직군이 레포를 고치는 것이 일이라 사람 작업물과 섞이면 안 되기
-때문이다. 자식 이슈는 부모 브랜치를 기준으로 판다.
+**진입점이 둘이고 모드 플래그는 없다.** `wf`는 사람이 앉은 자리라 게이트에서 묻고
+pane이 붙는다. `wf-auto`는 사람이 없는 자리라 워크트리·`.env`·부모 브랜치를 자기가
+챙기고, 게이트는 `approver`가 답해서 `harness/gates-ledger.tsv`에 남는다.
 
 ```bash
-git worktree add -b <type>/app-<번호>/<slug> ../heymoa-agent-<번호> <부모 브랜치>
-cp .env ../heymoa-agent-<번호>/.env
-cd ../heymoa-agent-<번호>
-WF_BASE=<부모 브랜치> harness/current/bin/wf work APP-<번호> --mode unattended
+harness/current/bin/wf-auto --base <부모 브랜치> work APP-<번호>
+harness/current/bin/wf-auto --list     # 지금 도는 것
+harness/current/bin/wf-auto --clean    # 끝난 워크트리를 거둔다
 ```
 
 ## 작업 방식
@@ -84,9 +82,10 @@ WF_BASE=<부모 브랜치> harness/current/bin/wf work APP-<번호> --mode unatt
 **하네스 자체를 고칠 땐 `tuning-the-harness` skill을 연다.** 손잡이 하나 돌리는 것은
 개발 중에 바로 하고, 구조나 계약이 바뀌면 이슈를 판다. 가르는 기준은 거기 있다.
 
-**이슈 하나를 시작하면 `harness/current/bin/wf work APP-<번호>`를 돌린다.** 정리·브랜치·
-설계·구현·리뷰의 순서와 각 단계에서 확인할 것을 러너가 갖는다. 산문으로 시키던 것을
-스크립트가 돌리는 것이 v004다. 내리는 절차만 사람의 몫이라 `landing-a-pr` skill에 있다.
+**무엇을 할지 고르고 브랜치와 이슈 폴더를 만드는 것은 사람이 한다.** 그 다음
+`harness/current/bin/wf work APP-<번호>`를 돌리면 설계·구현·테스트·리뷰가 돈다.
+단계마다 직군 하나이고, 적대적 리뷰는 `codex review` CLI가 맡는다 — 다른 프로세스이고
+다른 모델이라 그것만으로 다른 눈이 된다. 내리는 절차는 `landing-a-pr` skill에 있다.
 
 항상 걸리는 것만 남긴다.
 

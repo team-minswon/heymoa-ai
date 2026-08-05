@@ -22,7 +22,7 @@
 | 왜 그렇게 정했나, 언제 뒤집나 | [decisions/](decisions/) — 아래 표 |
 | 지금 안 만드는 것과 만들 때의 신호 | [roadmap.md](roadmap.md) |
 | 우리가 구현할 API·SSE 계약 | [`../docs/contracts/`](https://github.com/team-minswon/docs/tree/main/develop/MVP1/contracts) — 이 리포로 복사하지 않는다 |
-| 이슈를 어떻게 진행하나 | [`harness/`](../harness/v003-2026-07-25/README.md)의 rules와 skills |
+| 이슈를 어떻게 진행하나 | [`harness/`](../harness/current/README.md)의 rules와 skills |
 | 평가를 어떻게 돌리나 | [`tests/evaluation/README.md`](../tests/evaluation/README.md) |
 
 ## 폴더의 수명이 다르다
@@ -86,6 +86,6 @@ flowchart LR
 | 무엇 | 어디 | 왜 여기 없나 |
 |---|---|---|
 | API·SSE 계약 원본 | `team-minswon/docs`의 `origin/main` | 복사하면 갈라진다. 읽기 전에 `git -C ../docs fetch origin`을 먼저 한다 |
-| 작업 방식 규칙과 skill | [`harness/v003-2026-07-25/`](../harness/v003-2026-07-25/README.md) | 문서가 아니라 실행되는 규칙이다 |
-| 각 레이어에 무엇을 넣나 | [`writing-code.md`](../harness/v003-2026-07-25/rules/writing-code.md) | 판정 흐름도가 원본이고 `architecture.md`가 링크한다 |
+| 작업 방식 규칙과 skill | [`harness/current/`](../harness/current/README.md) | 문서가 아니라 실행되는 규칙이다 |
+| 각 레이어에 무엇을 넣나 | [`writing-code.md`](../harness/current/rules/writing-code.md) | 판정 흐름도가 원본이고 `architecture.md`가 링크한다 |
 | 명령어와 레포 규칙 다섯 | [`CLAUDE.md`](../CLAUDE.md) | 항상 읽히는 자리라 짧게 유지한다 |

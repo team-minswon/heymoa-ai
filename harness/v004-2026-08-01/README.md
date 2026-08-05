@@ -13,7 +13,7 @@ harness/current -> v004-2026-08-01     버전 갈이는 이 심링크 한 줄
 
 bin/      사람이 이름으로 부른다
   wf            워크플로 목록과 실행
-  wf-par        여럿을 각자 worktree 에서 동시에
+  wf-auto        여럿을 각자 worktree 에서 동시에
   wf-score      목표의 A·B·C 성적표
   wf-answer     게이트에 답한다
   wf-watch      보드 pane 을 붙이고 거둔다
@@ -52,25 +52,34 @@ rules/ skills/    매 세션 읽히는 것. `.claude/` 가 항목별로 건다
 ## 돌리는 법
 
 ```bash
+harness/current/bin/checks                   # 검사 넷. 트리가 그대로면 캐시가 답한다
 harness/current/bin/wf                       # 무엇을 돌릴 수 있나
-harness/current/bin/wf checks                # 검사 넷
-harness/current/bin/wf design APP-327        # 이슈를 넘긴다
-harness/current/bin/wf build APP-327 --mode unattended
+harness/current/bin/wf work APP-327          # 사람이 앉은 자리. 설계 뒤에 묻는다
+harness/current/bin/wf-auto work APP-327     # 사람 없이. 워크트리를 자기가 판다
 harness/current/bin/wf-watch                 # 화면을 붙인다 (--off 로 거둔다)
 ```
 
-## 워크플로는 세 층이다
+**진입점이 둘이고 모드 플래그는 없다.** `wf` 가 유인이고 `wf-auto` 가 무인이다.
+플래그로만 받던 때는 "환경변수로는 안 걸린다" 를 매번 기억해야 했다.
 
-무엇이 필요한지가 층마다 다르다. 얕은 것에 깊은 기계를 얹으면 안 쓰인다.
+## 워크플로는 독립적으로 시작하는 것만이다
 
-| 층 | 무엇으로 되나 | 파일 | 워크플로 |
-|---|---|---|---|
-| ① 선언 | 화면 · skill · 초기 프롬프트 | `panes` · `brief.md` | `ideate` · `diagnose` |
-| ② 판정 | 단계 · 게이트 · `checks.sh` | `stages/` · `gates/` | `work` · `design` · `build` · `review` · `pick` |
-| ③ 명령 | 스크립트뿐. LLM 도 사람도 없다 | `stages/` | `checks` |
+사람이 시작할 수 있고 끝나면 산출물이 남는 것만 워크플로다. 나머지는 단계이거나 명령이다.
 
-①은 사람이 붙어 있어서 판단을 사람이 한다. 스크립트는 상만 차리고 넘긴다.
-②는 사람이 없으니 기계가 갈라야 한다. 그래서 판정자와 계약이 있다.
+| | 조건 | 어디 사나 |
+|---|---|---|
+| 워크플로 | 사람이 독립적으로 시작한다 | `workflows/<이름>/` |
+| 작업 | 앞 단계 산출물을 받는다 | `stages/*.sh` |
+| 명령 | 상태를 안 만든다 | `bin/` |
+
+| 워크플로 | 무엇 |
+|---|---|
+| `ideate` | 무엇을 할지 고른다 |
+| `work` | 이슈 하나를 설계→구현→테스트→리뷰로 끌고 간다 |
+| `diagnose` | 운영에서 아픈 곳을 찾는다 |
+
+**무엇을 할지 고르고 브랜치와 이슈 폴더를 만드는 것은 사람이 한다.** `pick` 이
+워크플로였을 때 `work/stages/` 가 그것을 다시 부르느라 러너가 자기를 세 번 불렀다.
 
 `about` 의 둘째 줄이 `자동` 인지 `협업` 인지를 말한다. 협업이면 끝나도 화면을 남긴다.
 
@@ -117,14 +126,14 @@ FE 와 같은 갈래다. 레이아웃은 `panes` 파일이고, 컴포넌트는 �
 
 ## 병렬
 
-`wf-par` 가 이슈마다 worktree 를 파고 각자 세션에서 돌린다. pane 을 안 쓴다.
+`wf-auto` 가 이슈마다 worktree 를 파고 각자 세션에서 돌린다. pane 을 안 쓴다.
 
 ```bash
-harness/current/bin/wf-par work APP-327 APP-332 APP-333   # 같은 워크플로를 이슈 셋에
-harness/current/bin/wf-par work:APP-327 build:APP-332 diagnose  # 서로 달라도 된다
-harness/current/bin/wf-par --jobs 2 build APP-327 APP-332
-harness/current/bin/wf-par --list       # 도는 것
-harness/current/bin/wf-par --clean      # 끝난 worktree 를 거둔다
+harness/current/bin/wf-auto work APP-327 APP-332 APP-333   # 같은 워크플로를 이슈 셋에
+harness/current/bin/wf-auto work:APP-327 build:APP-332 diagnose  # 서로 달라도 된다
+harness/current/bin/wf-auto --jobs 2 build APP-327 APP-332
+harness/current/bin/wf-auto --list       # 도는 것
+harness/current/bin/wf-auto --clean      # 끝난 worktree 를 거둔다
 ```
 
 **워크트리에는 커밋된 것만 간다.** 안 커밋한 워크플로는 거기서 없는 것이 된다.
@@ -183,41 +192,28 @@ v003의 `autonomous-run`은 "무인이면 스스로 통과"였고, 끄는 것이
 
 | 파일 | 무엇 |
 |---|---|
-| `AGENT.md` | **판단 기준만.** 형식은 `templates/`가 갖는다. `model`·`effort`도 여기서 정한다 |
+| `AGENT.md` | **판단 기준만.** `model`·`effort`도 여기서 정한다 |
 | `run.sh` | 진입점. `agent_run`을 부르는 두 줄 |
-| `checks.sh` | **냈다고 할 수 있는 조건.** 좋은 설계인지가 아니라 형식을 거른다 |
+| `checks.sh` | **선택이다.** 있으면 걸고 없으면 넘어간다 |
 
-| 직군 | 무엇을 내나 | `checks.sh`가 보는 것 |
+| 직군 | 어디서 부르나 | 무엇을 내나 |
 |---|---|---|
-| `triager` | 이 이슈가 아직 맞나 | 갈래를 골랐나, 근거를 댔나 |
-| `surveyor` | spec의 조사 절 | 적은 경로가 실재하나 |
-| `challenger` | pre-mortem 반박 | 반박 ≥1, 심각도가 붙었나 |
-| `designer` | 설계 절과 `plan.md` | 테스트 케이스에 경계와 실패가 있나 |
-| `implementer` | 코드·테스트·커밋 | 검사 넷, 하네스 미접촉, 워킹 트리 |
-| `qa-engineer` | 회귀 테스트 | 케이스 수만큼 단언이 늘었나 |
-| `docs-engineer` | 문서와 주석 | 배치가 바뀌었는데 문서가 그대로인가 |
-| `reviewer` | 리뷰 회차 | 남은 P1·P2가 숫자인가, 원장에 남았나 |
-| `approver` | 게이트 답 한 줄 | 러너가 직접 받는다 |
-| `scout` | 브레인스토밍 후보 | 후보 ≥3, 숫자나 경로를 댔나 |
-| `analyst` | 관측에서 나온 발견 | 숫자를 댔나, 「못 본 것」이 있나 |
-| `issue-writer` | 만든 이슈 키 | 키나 `없음` 이 적혔나 |
+| `planner` | `work` 10-plan | `spec.md` · `plan.md` |
+| `implementer` | `work` 20-implement | 코드 · 문서 · 커밋 |
+| `tester` | `work` 30-test | 경계와 실패를 덮는 테스트 |
+| `scout` | `ideate` | 무엇을 할지 후보 |
+| `analyst` | `diagnose` | 관측에서 나온 발견 |
+| `approver` | 무인 게이트 (`lib/judge.sh`) | 게이트 답 한 줄 |
 
-규칙은 [`writing-agents`](rules/writing-agents.md)에 있고
-`tests/unit/rules/test_agents.py` 가 계약을 검사한다. 절차는
-[`creating-agents`](skills/creating-agents/SKILL.md) skill 이다.
+적대적 리뷰는 직군이 아니라 `codex review` CLI 가 맡는다. 다른 프로세스이고 다른
+모델이라 그것만으로 다른 눈이 된다. 자기가 짠 것을 자기가 판정하지 않는다.
 
-## 템플릿
+`tests/unit/rules/test_agents.py` 가 계약을 검사한다 — 파일 둘, frontmatter 넷,
+이름 일치, `Use …` 로 시작하는 description, 120줄 이하, 부르는 자리.
 
-산출물 형식의 원본이다. 절마다 `<!-- 직군 -->`으로 누가 쓰는지 표시하고,
-`assert.sh`의 `sections_of`가 그 표시를 읽어 판정한다.
-절 목록을 검사에 적지 않는 이유는 적으면 템플릿과 검사가 갈라지기 때문이다.
-
-| 템플릿 | 따르는 형식 |
-|---|---|
-| `spec.md` | Google Design Doc (Context → Goals/Non-goals → Design → Alternatives → Cross-cutting) |
-| `challenge.md` | Pre-mortem (호랑이 · 종이호랑이 · 코끼리) |
-| `plan.md` | 태스크마다 검증 명령 |
-| `review.md` | 이 레포의 P1·P2·P3와 blast·blocking·local·speculative |
+**형식 판정을 걷었다.** 절 이름과 분량을 세는 판정은 일한 것을 거절하기만 했다.
+검사 넷을 다 통과하고 `assert True` 가 0개인데 거절된 회차가 원장에 있다.
+무엇이 됐는지는 검사 넷과 codex 리뷰가 본다.
 
 ## 지표
 

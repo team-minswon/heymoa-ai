@@ -35,7 +35,7 @@ sec_menu() {
   printf '%s' "$out"
 }
 
-# 워크트리에서 도는 것들. `wf-par` 는 pane 을 안 쓰므로 여기서만 보입니다.
+# 워크트리에서 도는 것들. `wf-auto` 는 pane 을 안 쓰므로 여기서만 보입니다.
 # 상태 파일이 진실이라 화면 없이도 다 남고, 이 섹션이 그것을 모아 그립니다.
 sec_par() {
   local out="" f name st stage dur n=0
