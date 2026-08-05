@@ -68,11 +68,11 @@ harness/current/bin/flow-watch                          # 첫 화면을 붙인�
 ```
 
 **진입점은 `flow` 하나이고 모드 플래그는 없다.** 사람이 있고 없고는 **워크플로가
-정한다** — 폴더에 `unattended`가 있으면 워크트리·`.env`·부모 브랜치를 자기가 챙기고,
+정한다.** 폴더에 `unattended`가 있으면 워크트리·`.env`·부모 브랜치를 자기가 챙기고,
 게이트는 `approver`가 답해서 `harness/gates-ledger.tsv`에 남는다.
 
 ```bash
-WF_BASE=<부모 브랜치> harness/current/bin/flow work-an-issue-auto APP-<번호>
+FLOW_BASE=<부모 브랜치> harness/current/bin/flow work-an-issue-auto APP-<번호>
 harness/current/bin/worktrees          # 지금 도는 것
 harness/current/bin/worktrees --clean  # 끝난 워크트리를 거둔다
 ```

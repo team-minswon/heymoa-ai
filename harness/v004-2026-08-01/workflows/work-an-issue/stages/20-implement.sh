@@ -3,11 +3,7 @@
 # flow:gate gates/plan.sh
 # flow:retry 1
 source "$FLOW_LIB"
-# 설계가 산출물인 이슈는 여기서 끝납니다
-d=$(ls -d "$PWD"/docs/issues/"$FLOW_ISSUE"-* 2>/dev/null | head -1)
-[ -f "$d/plan.md" ] || {
-  flow_log "계획이 없습니다. 설계로 끝나는 이슈입니다"
-  flow_goto end
-  exit 0
-}
+
+# 이슈 폴더와 `plan.md` 는 게이트가 먼저 봅니다. 여기서 다시 보면 같은 조건을
+# 두 곳이 갖게 되고, 실제로 한쪽이 「없으면 끝」 다른 쪽이 「없으면 실패」로 갈렸습니다
 "$FLOW_AGENTS/implementer/run.sh" "$FLOW_ISSUE"
