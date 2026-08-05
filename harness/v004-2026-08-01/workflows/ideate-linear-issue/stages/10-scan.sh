@@ -1,6 +1,5 @@
 #!/usr/bin/env bash
 # flow:desc 상을 차린다
-# flow:on_ok end
 # flow:retry 1
 source "$FLOW_LIB"
 "$FLOW_AGENTS/scout/run.sh" "${FLOW_ISSUE:-none}" || exit 1

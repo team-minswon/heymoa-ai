@@ -181,3 +181,4 @@ codex 리뷰 지적을 누적합니다. **append만 하고 규칙화하지 않�
 | 2026-08-06 | APP-326 | #108 | harness/v004-2026-08-01/workflows/work-an-issue/stages/20-implement.sh | P2 | 같은 조건을 두 곳이 다르게 봄 | 게이트는 `plan.md` 부재를 실패로, 단계는 「설계로 끝나는 이슈」로 봐서 뒤쪽이 도달 불가 (수용 — planner 계약이 `plan.md` 를 항상 내는 것이므로 게이트가 맞고 단계의 분기를 걷음) |
 | 2026-08-06 | APP-326 | #108 | harness/v004-2026-08-01/bin/worktrees | P1 | 되돌릴 수 없는 유실 | `--clean` 이 `worktree remove --force` 라 커밋 안 한 산출물을 통째로 지움 (수용 — `--force` 를 빼고 git 이 거절하게 둠) |
 | 2026-08-06 | APP-326 | #108 | harness/v004-2026-08-01/workflows/work-an-issue/stages/30-test.sh | P1 | 산출물이 안 남음 | tester 가 쓴 테스트를 아무도 커밋 안 해서 브랜치에 안 들어감 (수용 — tester 에게 커밋 책임을 줌) |
+| 2026-08-06 | APP-326 | #108 | harness/v004-2026-08-01/workflows/ideate-linear-issue/stages/10-scan.sh | P2 | 도달 불가 | `on_ok end` 가 남아 있어 뒤에 붙인 이슈 확정 게이트와 `20-spec` 이 한 번도 안 돎 (수용 — 분기를 걷어 다음 번호로) |
