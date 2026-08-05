@@ -16,7 +16,9 @@ sec_menu() {
   MENU=()
   out+="  ${LAV}${B}WORKFLOWS${N}${EL}"$'\n'
   out+="  ${DIM}────────────────────${N}${EL}"$'\n'
-  for d in "$HARNESS"/workflows/*/; do
+  # 슬래시를 떼고 정렬합니다. 붙은 채로는 `work-an-issue-auto/` 가
+  # `work-an-issue/` 보다 앞서서, 목록 순서가 `flow` 것과 갈립니다
+  for d in $(printf "%s\n" "$HARNESS"/workflows/*/ | sed 's|/$||' | sort); do
     pipe=$(_menu_pipe "${d%/}")
     [ -d "$pipe/stages" ] || continue
     name=${d%/}; name=${name##*/}
