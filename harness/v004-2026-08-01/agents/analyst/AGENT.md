@@ -38,7 +38,7 @@ color: magenta
 
 ## 내는 것
 
-`$WF_WORK/analyst/findings.md` 한 장입니다.
+`$FLOW_WORK/analyst/findings.md` 한 장입니다.
 
 ```markdown
 ## 발견

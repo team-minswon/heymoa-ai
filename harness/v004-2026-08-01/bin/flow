@@ -48,12 +48,12 @@ done < <(_dirs)
 
 # 이슈 키가 첫 인자로 오면 단계들이 볼 수 있게 넘깁니다
 case "${1:-}" in
-  APP-*) export WF_ISSUE=$1; shift ;;
+  APP-*) export FLOW_ISSUE=$1; shift ;;
 esac
 
 # 이슈가 있어야 도는 워크플로는 여기서 막습니다. 러너도 같은 것을 보지만, 무인은
 # 러너에 닿기 전에 워크트리를 파므로 거기서 막으면 빈 워크트리가 남습니다
-if [ -f "$dir/needs-issue" ] && [ -z "${WF_ISSUE:-}" ]; then
+if [ -f "$dir/needs-issue" ] && [ -z "${FLOW_ISSUE:-}" ]; then
   echo "이 워크플로는 이슈가 필요합니다: flow $name APP-<번호>" >&2
   exit 1
 fi
@@ -62,13 +62,13 @@ fi
 # 워킹 트리를 서로 덮어씁니다. 무인에서 레포를 고치는 직군은 격리가 강제이기도 합니다
 if [ -f "$dir/unattended" ] && [ -z "${HARNESS_IN_TREE:-}" ]; then
   trees="${HARNESS_TREES:-$repo/../.heymoa-trees}"
-  tree="$trees/$(printf '%s-%s' "$name" "${WF_ISSUE:-solo}" | tr 'A-Z' 'a-z')"
+  tree="$trees/$(printf '%s-%s' "$name" "${FLOW_ISSUE:-solo}" | tr 'A-Z' 'a-z')"
   mkdir -p "$trees"
   if [ ! -d "$tree" ]; then
     # 브랜치를 답니다. detached 로 두면 transcript 의 `gitBranch` 에 이슈 번호가
     # 안 남아서 `flow-metrics` 가 그 실행을 아무 이슈에도 못 붙입니다
-    br="chore/$(printf '%s' "${WF_ISSUE:-solo}" | tr 'A-Z' 'a-z')/$name"
-    git -C "$repo" worktree add -q -B "$br" "$tree" "${WF_BASE:-dev}" || {
+    br="chore/$(printf '%s' "${FLOW_ISSUE:-solo}" | tr 'A-Z' 'a-z')/$name"
+    git -C "$repo" worktree add -q -B "$br" "$tree" "${FLOW_BASE:-dev}" || {
       echo "워크트리를 못 팠습니다: $tree" >&2
       exit 1
     }
@@ -80,7 +80,7 @@ if [ -f "$dir/unattended" ] && [ -z "${HARNESS_IN_TREE:-}" ]; then
   cd "$tree" || exit 1
   # 화면을 안 씁니다. 안 지우면 워크트리 실행이 사람이 보고 있는 pane 을 갈아끼웁니다
   unset TMUX_PANE WEZTERM_PANE TMUX
-  HARNESS_IN_TREE=1 "$tree/harness/current/bin/flow" "$name" ${WF_ISSUE:+"$WF_ISSUE"}
+  HARNESS_IN_TREE=1 "$tree/harness/current/bin/flow" "$name" ${FLOW_ISSUE:+"$FLOW_ISSUE"}
   rc=$?
   rm -f "$tree/.busy"
   exit "$rc"
@@ -88,7 +88,7 @@ fi
 
 # 상태는 레포 안에 둡니다. TMPDIR 에 두면 노트북을 껐을 때 지난 실행이 사라집니다.
 # 물려받은 값을 쓰지 않습니다. 워크플로가 워크플로를 부르면 부모 자리에 겹쳐 씁니다
-export WF_DIR="${HARNESS_RUNS:-$repo/.harness/runs}/$name"
-unset WF_WORK   # 부모의 작업 자리를 물려받으면 산출물이 섞입니다
+export FLOW_DIR="${HARNESS_RUNS:-$repo/.harness/runs}/$name"
+unset FLOW_WORK   # 부모의 작업 자리를 물려받으면 산출물이 섞입니다
 
 exec bash "$here/lib/run.sh" "$dir" --name "$name" "$@"

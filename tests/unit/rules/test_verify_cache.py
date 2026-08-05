@@ -14,7 +14,7 @@ set -uo pipefail
 source "{lib}"
 # 진짜 검사를 돌리지 않습니다. 캐시 판정만 봅니다
 uv() {{ return 0; }}
-export WF_WORK="{work}"
+export FLOW_WORK="{work}"
 verify_four >/dev/null 2>&1
 """
 

@@ -1,8 +1,8 @@
 ─────────────────────────────────────────────────────────
 설계와 구현이 섰습니다. 남은 것은 사람의 몫입니다.
 
-  docs/issues/$WF_ISSUE-*/spec.md   왜 그 방법인지
-  $WF_WORK/review.md                codex 가 남긴 지적
+  docs/issues/$FLOW_ISSUE-*/spec.md   왜 그 방법인지
+  $FLOW_WORK/review.md                codex 가 남긴 지적
 
 내리는 절차는 `landing-a-pr` 에 있습니다. merge 는 워크플로가 하지 않습니다.
 ─────────────────────────────────────────────────────────

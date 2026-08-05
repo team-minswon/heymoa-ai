@@ -36,7 +36,7 @@ color: green
 
 ## 내는 것
 
-`$WF_WORK/scout/candidates.md` 한 장입니다.
+`$FLOW_WORK/scout/candidates.md` 한 장입니다.
 
 ```markdown
 ## 후보

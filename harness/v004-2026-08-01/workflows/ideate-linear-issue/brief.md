@@ -1,7 +1,7 @@
 ─────────────────────────────────────────────────────────
 후보가 옆 pane 에 올라와 있습니다. 근거는 아래 파일에 있습니다.
 
-  $WF_WORK/scout/candidates.md
+  $FLOW_WORK/scout/candidates.md
 
 여기서부터는 대화입니다. `superpowers:brainstorming` 을 열고 사용자와 정하세요.
 스크립트가 할 일은 여기까지입니다.

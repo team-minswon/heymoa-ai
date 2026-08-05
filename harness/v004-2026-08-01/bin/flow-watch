@@ -30,7 +30,7 @@ run="${TMUX_PANE:-${WEZTERM_PANE:-}}"
 run="${run#%}"
 [ -n "$run" ] || { echo "터미널 pane 밖입니다. tmux나 wezterm 안에서 실행하세요." >&2; exit 1; }
 
-export WF_DIR="$repo/.harness/runs/$run"
+export FLOW_DIR="$repo/.harness/runs/$run"
 pane="$here/lib/pane.sh"
 board="$here/board/board.sh"
 
@@ -39,7 +39,7 @@ if [ "${1:-}" = "--off" ]; then
   exit 0
 fi
 
-sec() { printf '%s' "env WF_DIR=$WF_DIR WF_RUN=$run bash $board $1 $run"; }
+sec() { printf '%s' "env FLOW_DIR=$FLOW_DIR FLOW_RUN=$run bash $board $1 $run"; }
 
 # 하나씩 갈아끼우면 닫는 도중의 배치를 기준으로 비율이 잡힙니다. 빈 화면에서 시작합니다
 # (강제 종료로 SessionEnd 를 놓친 떠돌이도 close-all 이 같이 줍습니다)
@@ -48,4 +48,4 @@ bash "$pane" close-all >/dev/null
 bash "$pane" open workflows --right --percent 38 -- $(sec menu) >/dev/null || exit 1
 bash "$pane" open log --bottom --percent 45 --of workflows -- $(sec log) >/dev/null
 
-echo "붙였습니다 — $WF_DIR/$run.{state,log}"
+echo "붙였습니다 — $FLOW_DIR/$run.{state,log}"

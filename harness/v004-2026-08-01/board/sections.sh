@@ -28,7 +28,7 @@ sec_menu() {
     MENU+=("$name")
     out+="  ${DIM}${n_all}${N} ${SILV}${B}${name}${N} ${DIM}${n}단계${N}"
     # 지난 실행이 어떻게 끝났나. 어제 깨진 것이 목록에 보여야 다시 안 밟는다
-    last=$(field "$(dirname "$WF_DIR")/$name/$name.state" meta status)
+    last=$(field "$(dirname "$FLOW_DIR")/$name/$name.state" meta status)
     case "$last" in
       ok) out+=" ${SAGE}✓${N}" ;;
       fail) out+=" ${ROSE}✗${N}" ;;
@@ -190,9 +190,9 @@ sec_live() {
 # 진행 로그. tail -f 를 안 쓰는 이유: 실행이 바뀌면 따라가야 하고 마크에 색을 입힌다.
 sec_log() {
   local run=$1 out="" body="" n=0 ts stage msg mark
-  local file="$WF_DIR/$run.log"
+  local file="$FLOW_DIR/$run.log"
   local live room
-  live=$(sec_live "$WF_DIR/tools")
+  live=$(sec_live "$FLOW_DIR/tools")
   room=$((ROWS - 4 - $(printf '%s' "$live" | grep -c .)))
   ((room < 3)) && room=3
 

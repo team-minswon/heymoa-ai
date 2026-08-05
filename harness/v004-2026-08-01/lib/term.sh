@@ -8,7 +8,7 @@
 # 출력 대상: stdout 이 tty 면 그쪽, 아니면 /dev/tty.
 # 리다이렉션 실패는 명령 실행 전에 나므로 `2>/dev/null` 이 안 먹는다.
 # 서브셸로 감싸야 tty 가 없는 환경(cron·CI·파이프)에서 조용히 지나간다.
-_wf_out() {
+_flow_out() {
   if [ -t 1 ]; then
     printf '%s' "$1"
   else
@@ -17,7 +17,7 @@ _wf_out() {
 }
 
 # tmux / screen passthrough.
-_wf_wrap() {
+_flow_wrap() {
   local inner=$1
   if [ -n "${TMUX:-}" ]; then
     printf '\033Ptmux;%s\033\\' "${inner//$'\033'/$'\033\033'}"
@@ -29,12 +29,12 @@ _wf_wrap() {
 }
 
 # "바뀌었다" 신호. 값이 아니라 인터럽트다 — 플러그인은 이걸 받고 파일을 읽는다.
-_wf_tick() {
+_flow_tick() {
   command -v base64 >/dev/null 2>&1 || return 0
   local payload seq
-  payload=$(printf '%s:%s' "$WF_RUN" "$(_wf_now)" | base64 | tr -d '\n')
-  seq=$(printf '\033]1337;SetUserVar=wf_tick=%s\007' "$payload")
-  _wf_out "$(_wf_wrap "$seq")"
+  payload=$(printf '%s:%s' "$FLOW_RUN" "$(_flow_now)" | base64 | tr -d '\n')
+  seq=$(printf '\033]1337;SetUserVar=flow_tick=%s\007' "$payload")
+  _flow_out "$(_flow_wrap "$seq")"
 }
 
 # 기존 줄은 제자리에서 바꾼다. 지우고 끝에 붙이면 단계가 정의 순서가 아니라

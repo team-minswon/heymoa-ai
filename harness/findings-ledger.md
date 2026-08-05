@@ -161,7 +161,7 @@ codex 리뷰 지적을 누적합니다. **append만 하고 규칙화하지 않�
 | 2026-08-03 | APP-323 | #85 | harness/v004-2026-08-01/workflows/pick/stages/20-branch.sh | P1 | 안 하고 성공 | 브랜치를 안 파고 통과해 docs/issues/APP-N-dev 폴더가 생김 |
 | 2026-08-03 | APP-323 | #85 | harness/v004-2026-08-01/agents/reviewer/AGENT.md | P1 | 선언과 산출물 불일치 | writes: work인데 레포의 review.md와 원장을 고치라고 지시 |
 | 2026-08-03 | APP-323 | #85 | harness/v004-2026-08-01/workflows/pick/stages/20-branch.sh | P1 | 작업 유실 | checkout -B가 재개 시 기존 브랜치 커밋을 origin/dev로 되돌림 |
-| 2026-08-03 | APP-323 | #85 | harness/v004-2026-08-01/workflows/pick/stages/20-branch.sh | P1 | 표준 진입점 차단 | WF_SLUG를 필수로 요구했는데 아무도 안 넘겨줘 wf work가 항상 멈춤 |
+| 2026-08-03 | APP-323 | #85 | harness/v004-2026-08-01/workflows/pick/stages/20-branch.sh | P1 | 표준 진입점 차단 | FLOW_SLUG를 필수로 요구했는데 아무도 안 넘겨줘 wf work가 항상 멈춤 |
 | 2026-08-03 | APP-320 | #87 | harness/v004-2026-08-01/lib/agent.sh | P1 | 본문 없이 판단 | 러너가 직군에게 이슈 키만 넘겨, 파이프라인이 이슈와 무관한 것을 설계하고도 완주 (수용 — 본문을 프롬프트에 적재) |
 | 2026-08-03 | APP-320 | #87 | harness/v004-2026-08-01/agents/designer/checks.sh | P1 | 게이트 우회 | 성공 기준이 `test -f <자기 spec>`이어도 "판정 명령 있음"으로 초록 (수용 — 산출물 밖 판정을 요구) |
 | 2026-08-03 | APP-320 | #87 | harness/v004-2026-08-01/lib/screen.sh | P2 | 화면 퇴화 | 워크플로가 자기 자리를 보드에 넘겨 자식 진행이 안 보임. 이슈를 돌릴 때 화면이 오히려 멍청해짐 (수용 — 세션 자리로) |

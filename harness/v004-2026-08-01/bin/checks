@@ -9,7 +9,7 @@ set -uo pipefail
 cd "$(git rev-parse --show-toplevel)" || exit 1
 source harness/current/lib/assert.sh
 
-[ "${1:-}" = "--fresh" ] && rm -f "${WF_WORK:-${TMPDIR:-/tmp}}"/verify-* 2>/dev/null
+[ "${1:-}" = "--fresh" ] && rm -f "${FLOW_WORK:-${TMPDIR:-/tmp}}"/verify-* 2>/dev/null
 
 verify_four
 rc=$?

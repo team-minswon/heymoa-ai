@@ -11,21 +11,21 @@
 
 _agent_repo() { git rev-parse --show-toplevel 2>/dev/null; }
 
-# 워크플로가 부른 것이면 진행을 그쪽 로그로 흘립니다. 직접 부르면 `wf_log` 가 없고,
+# 워크플로가 부른 것이면 진행을 그쪽 로그로 흘립니다. 직접 부르면 `flow_log` 가 없고,
 # 그때는 화면도 없으므로 조용히 지나갑니다
-# shellcheck source=wf.sh
-[ -f "${WF_LIB:-}" ] && source "$WF_LIB" 2>/dev/null
+# shellcheck source=flow.sh
+[ -f "${FLOW_LIB:-}" ] && source "$FLOW_LIB" 2>/dev/null
 
 # 직군이 말하는 것을 한 줄씩 로그로 흘립니다. 안 흘리면 끝날 때까지 화면이 비어서
 # 무엇을 하는 중인지도, 막혔는지도 밖에서 알 수가 없습니다
 _agent_stream() {
-  command -v wf_log >/dev/null 2>&1 || { cat >/dev/null; return 0; }
+  command -v flow_log >/dev/null 2>&1 || { cat >/dev/null; return 0; }
   local line text
   while IFS= read -r line; do
     text=$(printf '%s' "$line" | jq -r '
       select(.type == "assistant") | .message.content[]?
       | select(.type == "text") | .text | gsub("\\s+"; " ") | .[0:100]' 2>/dev/null)
-    [ -n "$text" ] && wf_log "$1 · $text"
+    [ -n "$text" ] && flow_log "$1 · $text"
   done
   return 0
 }
@@ -56,18 +56,18 @@ _agent_prompt() {
   local name=$1 issue=$2 mode=$3 task=$4 last=$5 work=$6
   printf '%s\n' "Linear 이슈 ${issue}를 맡습니다. 당신은 $name 입니다."
   printf '%s\n' "무엇을 내야 하는지는 당신의 AGENT.md에 있습니다."
-  # 자기 자리를 절대 경로로 알려 줍니다. AGENT.md 의 `$WF_WORK` 는 셸 변수라
+  # 자기 자리를 절대 경로로 알려 줍니다. AGENT.md 의 `$FLOW_WORK` 는 셸 변수라
   # 그대로 읽으면 상대 경로에 씁니다. 워크트리에서 돌면 엉뚱한 곳에 남습니다
-  printf '%s\n' "당신의 작업 폴더는 ${work} 입니다. AGENT.md 가 \$WF_WORK/${name}/ 라고 적은 자리가 여기입니다."
+  printf '%s\n' "당신의 작업 폴더는 ${work} 입니다. AGENT.md 가 \$FLOW_WORK/${name}/ 라고 적은 자리가 여기입니다."
 
   local d
   d=$(find "$PWD/docs/issues" -maxdepth 1 -type d -name "${issue}-*" 2>/dev/null | head -1)
 
   # **맡은 이슈가 무엇인지를 싣습니다.** 안 주면 직군이 이슈 키만 보고 판단합니다.
   # APP-320 이 그렇게 완주했고, 이슈와 무관한 설계가 게이트를 만점으로 통과했습니다
-  if [ -f "${WF_WORK:-}/issue.md" ]; then
+  if [ -f "${FLOW_WORK:-}/issue.md" ]; then
     printf '\n---\n%s\n' "맡은 이슈의 본문입니다. 무엇을 하는 이슈인지는 여기가 원본입니다."
-    cat "$WF_WORK/issue.md"
+    cat "$FLOW_WORK/issue.md"
   fi
 
   # **앞 단계가 이미 읽은 것을 실어 보냅니다.** 안 주면 같은 레포를 처음부터
@@ -87,15 +87,15 @@ _agent_prompt() {
     printf '\n%s\n' "사람이 보지 않습니다. 경로는 실제로 열어보고 적고, 판정 명령을 댈 수 있는 문장만 쓰세요."
   fi
   # 게이트 판정자는 물음과 선택지를 받습니다
-  [ -n "${WF_GATE_QUESTION:-}" ] && {
-    printf '\n%s\n' "물음: ${WF_GATE_QUESTION}"
-    [ -n "${WF_GATE_OPTIONS:-}" ] && printf '%s\n' "선택지: ${WF_GATE_OPTIONS//|/, }"
+  [ -n "${FLOW_GATE_QUESTION:-}" ] && {
+    printf '\n%s\n' "물음: ${FLOW_GATE_QUESTION}"
+    [ -n "${FLOW_GATE_OPTIONS:-}" ] && printf '%s\n' "선택지: ${FLOW_GATE_OPTIONS//|/, }"
     printf '%s\n' "고른 것을 ${work}/answer.txt 에 한 줄로 쓰세요. 설명도 제목도 붙이지 마세요."
   }
 
   # **무엇이 바뀌었는지 보여 줍니다.** 도구를 줘도 어디를 볼지 모르면
   # 레포를 처음부터 훑습니다. 변경 위치는 git 이 이미 알고 있습니다
-  local base="${WF_BASE:-dev}"
+  local base="${FLOW_BASE:-dev}"
   if git rev-parse --verify -q "$base" >/dev/null 2>&1; then
     local stat
     stat=$(git diff --stat "$base..HEAD" 2>/dev/null | tail -40)
@@ -124,10 +124,10 @@ agent_run() {
   [ -n "$issue" ] || { echo "사용법: run.sh <이슈키> [작업 설명 파일]" >&2; return 1; }
 
   repo=$(_agent_repo) || { echo "git 저장소가 아닙니다." >&2; return 1; }
-  mode="${WF_MODE:-attended}"
+  mode="${FLOW_MODE:-attended}"
   [ "$mode" = unattended ] && { _agent_require_sandbox "$repo" "$dir" || return 1; }
 
-  work="${WF_WORK:-$repo/.harness/runs/adhoc}/$name"
+  work="${FLOW_WORK:-$repo/.harness/runs/adhoc}/$name"
   mkdir -p "$work" || return 1
 
   # 앞 회차의 판정이 남아 있으면 그것을 프롬프트에 실어 보냅니다
@@ -195,7 +195,7 @@ agent_par() {
   dir="$(cd "$(dirname "${BASH_SOURCE[1]}")" && pwd)"
 
   for n in "${names[@]}"; do
-    "$WF_AGENTS/$n/run.sh" "$issue" &
+    "$FLOW_AGENTS/$n/run.sh" "$issue" &
     pids+=($!)
   done
   for p in "${pids[@]}"; do

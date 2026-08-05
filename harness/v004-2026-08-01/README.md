@@ -21,7 +21,7 @@ bin/      사람이 이름으로 부른다
   checks        검사 넷
 
 lib/      bin 이 쓴다. 사람이 직접 부르지 않는다
-  wf.sh         공개 진입점. 단계 스크립트와 hook 이 이것만 source 한다
+  flow.sh         공개 진입점. 단계 스크립트와 hook 이 이것만 source 한다
   term.sh       터미널 신호
   state.sh      상태 파일 읽고 쓰기
   stages.sh     파이프라인 정의 읽기
@@ -116,11 +116,11 @@ FE 와 같은 갈래다. 레이아웃은 `panes` 파일이고, 컴포넌트는 �
                  협업형이면 남긴다
 ```
 
-중첩 실행에서는 **바깥 것만 화면을 잡는다**(`WF_SCREEN_OWNER`).
+중첩 실행에서는 **바깥 것만 화면을 잡는다**(`FLOW_SCREEN_OWNER`).
 `work-an-issue` 가 `design` 을 부를 때 자식이 부모 화면을 덮으면 사람이 무엇을 보는지 잃는다.
 
 등록부는 **세션** 것이다(`.harness/runs/<pane>/panes.tsv`). 실행 것으로 두면
-러너가 `WF_DIR` 을 바꿀 때 갈려서 갱신이 안 되고 쌓이기만 한다.
+러너가 `FLOW_DIR` 을 바꿀 때 갈려서 갱신이 안 되고 쌓이기만 한다.
 
 | 컴포넌트 | 무엇을 그리나 | 데이터 |
 |---|---|---|
@@ -135,7 +135,7 @@ FE 와 같은 갈래다. 레이아웃은 `panes` 파일이고, 컴포넌트는 �
 `unattended` 를 가진 워크플로는 자기 worktree 를 파고 거기서 돈다. pane 을 안 쓴다.
 
 ```bash
-WF_BASE=dev harness/current/bin/flow work-an-issue-auto APP-327
+FLOW_BASE=dev harness/current/bin/flow work-an-issue-auto APP-327
 harness/current/bin/worktrees          # 도는 것
 harness/current/bin/worktrees --clean  # 끝난 worktree 를 거둔다
 ```
@@ -157,11 +157,11 @@ harness/current/bin/worktrees --clean  # 끝난 worktree 를 거둔다
 단계를 옮길 때 두 곳을 고치게 되기 때문이다.
 
 ```bash
-# wf:desc    이미지 빌드
-# wf:on_ok   30-test        성공하면 여기로 (없으면 다음 번호)
-# wf:on_fail 90-rollback    실패하면 여기로 (없으면 중단)
-# wf:gate    gates/spec.sh  실행 전에 이 판정자가 통과시켜야 한다
-# wf:retry   2
+# flow:desc    이미지 빌드
+# flow:on_ok   30-test        성공하면 여기로 (없으면 다음 번호)
+# flow:on_fail 90-rollback    실패하면 여기로 (없으면 중단)
+# flow:gate    gates/spec.sh  실행 전에 이 판정자가 통과시켜야 한다
+# flow:retry   2
 ```
 
 `end`는 예약어다. 실패 전용 갈래가 번호순으로 딸려 들어오는 것을 막는다.
@@ -171,8 +171,8 @@ harness/current/bin/worktrees --clean  # 끝난 worktree 를 거둔다
 켜고 끄는 플래그가 아니라 **누가 판정하나**다.
 
 ```
-# wf:gate human             사람이 판정한다
-# wf:gate gates/spec.sh     그 스크립트가 판정한다
+# flow:gate human             사람이 판정한다
+# flow:gate gates/spec.sh     그 스크립트가 판정한다
 ```
 
 판정자는 넷 중 하나를 한다.
@@ -181,10 +181,10 @@ harness/current/bin/worktrees --clean  # 끝난 worktree 를 거둔다
 |---|---|
 | `exit 0` | 통과 |
 | `exit != 0` | 막힌다. `on_fail`로 가거나 중단한다 |
-| `wf_gate <물음> [선택지…]` | 답을 받아 판정자를 다시 부른다 |
-| `wf_goto <단계>` | 이 단계를 건너뛰고 그리로 간다 |
+| `flow_gate <물음> [선택지…]` | 답을 받아 판정자를 다시 부른다 |
+| `flow_goto <단계>` | 이 단계를 건너뛰고 그리로 간다 |
 
-답은 `WF_ANSWER`로 돌아온다. 사람이 있는 워크플로면 대화창에서 답하고(`flow-answer`),
+답은 `FLOW_ANSWER`로 돌아온다. 사람이 있는 워크플로면 대화창에서 답하고(`flow-answer`),
 `unattended` 면 `approver` 가 답한다. 어느 쪽이든 `harness/gates-ledger.tsv` 에 남는다.
 
 **`막힘`은 예약어다.** 근거를 못 대면 통과가 아니라 막힘이다.

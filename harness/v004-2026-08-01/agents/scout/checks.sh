@@ -3,7 +3,7 @@
 set -uo pipefail
 source "$(cd "$(dirname "${BASH_SOURCE[0]}")/../../lib" && pwd)/assert.sh"
 
-out="${WF_WORK:-.harness/runs/adhoc}/scout/candidates.md"
+out="${FLOW_WORK:-.harness/runs/adhoc}/scout/candidates.md"
 have_file "$out" "candidates.md"
 [ -f "$out" ] || { done_; exit; }
 

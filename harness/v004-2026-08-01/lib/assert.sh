@@ -29,7 +29,7 @@ _tree_id() {
 verify_four() {
   local cache id
   id=$(_tree_id)
-  cache="${WF_WORK:-${TMPDIR:-/tmp}}/verify-$id"
+  cache="${FLOW_WORK:-${TMPDIR:-/tmp}}/verify-$id"
   # 빈 캐시는 없는 것으로 봅니다. 그대로 읽으면 "✗가 없다"가 되어 검사를 통째로 건너뜁니다
   if [ -s "$cache" ]; then
     cat "$cache"
