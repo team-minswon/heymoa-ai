@@ -11,6 +11,25 @@
 
 _agent_repo() { git rev-parse --show-toplevel 2>/dev/null; }
 
+# 워크플로가 부른 것이면 진행을 그쪽 로그로 흘립니다. 직접 부르면 `wf_log` 가 없고,
+# 그때는 화면도 없으므로 조용히 지나갑니다
+# shellcheck source=wf.sh
+[ -f "${WF_LIB:-}" ] && source "$WF_LIB" 2>/dev/null
+
+# 직군이 말하는 것을 한 줄씩 로그로 흘립니다. 안 흘리면 끝날 때까지 화면이 비어서
+# 무엇을 하는 중인지도, 막혔는지도 밖에서 알 수가 없습니다
+_agent_stream() {
+  command -v wf_log >/dev/null 2>&1 || { cat >/dev/null; return 0; }
+  local line text
+  while IFS= read -r line; do
+    text=$(printf '%s' "$line" | jq -r '
+      select(.type == "assistant") | .message.content[]?
+      | select(.type == "text") | .text | gsub("\\s+"; " ") | .[0:100]' 2>/dev/null)
+    [ -n "$text" ] && wf_log "$1 · $text"
+  done
+  return 0
+}
+
 # 모델과 추론 강도는 직군이 정합니다. AGENT.md frontmatter의 `model`·`effort`를
 # 그대로 넘깁니다 — 읽기만 하는 직군에 옵스를 태울 이유가 없습니다.
 _agent_front() {
@@ -124,14 +143,26 @@ agent_run() {
 
   # 이 세션이 대화가 아니라 직군이라는 것을 hook에 알립니다. 안 넘기면 관측에
   # `main`으로 잡혀서 누가 도는지가 사라집니다
-  local t0 t1
+  # 세션 id 를 미리 정해 남깁니다. 끝난 뒤 `claude --resume $(cat <자리>/session)` 으로
+  # 그 대화를 이어받아 왜 그렇게 판단했는지 물을 수 있습니다
+  local t0 t1 sid
+  sid=$(uuidgen | tr 'A-Z' 'a-z')
+  printf '%s\n' "$sid" >"$work/session"
   t0=$(date +%s)
   HARNESS_AGENT="$name" \
     HARNESS_READONLY="$([ "$(_agent_front "$dir/AGENT.md" writes)" = work ] && echo 1)" \
-    claude -p --agent "$name" --permission-mode acceptEdits "${opts[@]}" \
-    "$(cat "$work/prompt.md")" >"$work/report.md" 2>&1
-  local rc=$?
+    claude -p --session-id "$sid" --output-format stream-json --verbose \
+    --agent "$name" --permission-mode acceptEdits "${opts[@]}" \
+    "$(cat "$work/prompt.md")" 2>"$work/stderr.log" |
+    tee "$work/stream.jsonl" |
+    _agent_stream "$name"
+  local rc=${PIPESTATUS[0]}
   t1=$(date +%s)
+
+  # 사람이 읽는 보고는 마지막 result 하나입니다. 원본은 stream.jsonl 에 남습니다
+  jq -r 'select(.type == "result") | .result // empty' \
+    "$work/stream.jsonl" >"$work/report.md" 2>/dev/null
+  [ -s "$work/report.md" ] || tail -5 "$work/stderr.log" >"$work/report.md" 2>/dev/null
   if [ $rc -ne 0 ]; then
     printf 'fail\t%s\t%s\t%s\tclaude 종료 코드 %s\n' \
       "$mode" "$((t1 - t0))" "${model:-기본}" "$rc" >"$work/status"
