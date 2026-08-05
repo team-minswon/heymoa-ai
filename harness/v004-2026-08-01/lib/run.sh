@@ -124,7 +124,7 @@ _link_session() {
   f=$(_session_state) || return 0
   [ -f "$f" ] || return 0
   tmp="$f.$$"
-  { printf 'meta\twf\t%s\t%s\n' "$FLOW_RUN" "$FLOW_DIR"
+  { printf 'meta\tflow\t%s\t%s\n' "$FLOW_RUN" "$FLOW_DIR"
     grep -v "^meta	flow	$FLOW_RUN	" "$f"; } >"$tmp" 2>/dev/null &&
     mv -f "$tmp" "$f" 2>/dev/null || rm -f "$tmp" 2>/dev/null
 }

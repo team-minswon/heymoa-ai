@@ -277,6 +277,32 @@
     갈라진 것은 돌려봐야만 보입니다.
   </p>
 
+  <h2>이름이 한 벌입니다</h2>
+  <p>
+    스크립트만 <code>flow</code> 로 바꾸고 안쪽을 그대로 뒀더니 개념이 둘로 갈렸습니다.
+    <code>flow</code> 를 치면 <code>WF_DIR</code> 이 나오고 <code>flow.sh</code> 안에
+    <code>wf_log</code> 가 있는 상태였습니다. 새로 오는 사람은 <code>wf</code> 가 무엇의
+    약자인지 다시 묻게 됩니다.
+  </p>
+
+  <div class="scroll">
+    <table>
+      <thead>
+        <tr><th>무엇</th><th>전</th><th>후</th></tr>
+      </thead>
+      <tbody>
+        <tr><td>환경변수 23종</td><td><code>WF_DIR</code></td><td><code>FLOW_DIR</code></td></tr>
+        <tr><td>셸 함수 24종</td><td><code>wf_log</code></td><td><code>flow_log</code></td></tr>
+        <tr><td>단계 지시자</td><td><code># wf:gate</code></td><td><code># flow:gate</code></td></tr>
+        <tr><td>공개 진입점</td><td><code>lib/wf.sh</code></td><td><code>lib/flow.sh</code></td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <p>
+    리뷰 지적이 쌓인 원장만 그대로 뒀습니다. 그때 그 파일이 그 이름이었던 것이 기록입니다.
+  </p>
+
   <h2>직군이 규약을 찾으러 다니지 않습니다</h2>
   <p>
     규약을 <code>rules/</code> 에 두고 링크를 따라가게 했는데, 따라가는 것 자체가

@@ -68,10 +68,20 @@ if [ -f "$dir/unattended" ] && [ -z "${HARNESS_IN_TREE:-}" ]; then
     # 브랜치를 답니다. detached 로 두면 transcript 의 `gitBranch` 에 이슈 번호가
     # 안 남아서 `flow-metrics` 가 그 실행을 아무 이슈에도 못 붙입니다
     br="chore/$(printf '%s' "${FLOW_ISSUE:-solo}" | tr 'A-Z' 'a-z')/$name"
-    git -C "$repo" worktree add -q -B "$br" "$tree" "${FLOW_BASE:-dev}" || {
-      echo "워크트리를 못 팠습니다: $tree" >&2
-      exit 1
-    }
+    # **이미 있는 브랜치는 그대로 붙입니다.** 워크트리만 거두고 같은 이슈를 다시
+    # 돌리는 것이 정상 경로인데, 여기서 기준 브랜치로 되감으면 앞선 실행이 쌓은
+    # 커밋이 사라집니다
+    if git -C "$repo" show-ref --verify --quiet "refs/heads/$br"; then
+      git -C "$repo" worktree add -q "$tree" "$br" || {
+        echo "워크트리를 못 팠습니다: $tree ($br 에 붙이는 중)" >&2
+        exit 1
+      }
+    else
+      git -C "$repo" worktree add -q -b "$br" "$tree" "${FLOW_BASE:-dev}" || {
+        echo "워크트리를 못 팠습니다: $tree ($br 을 ${FLOW_BASE:-dev} 에서 파는 중)" >&2
+        exit 1
+      }
+    fi
   fi
   # 새 워크트리에는 `.env` 가 없습니다. 안 옮기면 Langfuse·DB 키가 없어서 직군이
   # 절반쯤 가서 죽습니다
