@@ -38,6 +38,7 @@ PROVIDED = {
     "FLOW_SCREEN_OWNER",
     "FLOW_BASE_PIPE",
     "FLOW_REVIEW_TIMEOUT",
+    "FLOW_REVIEW_ROUNDS",
 }
 """러너나 사람이 줄 수 있는 것입니다.
 

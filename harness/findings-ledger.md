@@ -190,3 +190,5 @@ codex 리뷰 지적을 누적합니다. **append만 하고 규칙화하지 않�
 | 2026-08-06 | APP-326 | #108 | harness/v004-2026-08-01/workflows/work-an-issue/stages/40-review.sh | P1 | 무한 대기 | 리뷰를 시간 상한 없이 전경 실행해 응답 없는 회차가 무인 실행을 통째로 세움 (수용 — 10분 상한) |
 | 2026-08-06 | APP-326 | #108 | harness/v004-2026-08-01/workflows/work-an-issue/stages/40-review.sh | P1 | 되돌아갈 길 없음 | P1·P2 가 나오면 실패로 끝나고 고치러 돌아가지 않아 무인이 수렴 못 함 (수용 — 예산 2회로 `20-implement` 로 되돌리고 지적을 프롬프트에 실음) |
 | 2026-08-06 | APP-326 | #108 | harness/v004-2026-08-01/lib/agent.sh | P2 | 대조가 얕음 | 커밋 누락 검사가 파일 목록만 해시해 이미 고쳐진 파일의 추가 변경을 놓침 (수용 — diff 를 같이 넣음) |
+| 2026-08-06 | APP-326 | #108 | harness/v004-2026-08-01/workflows/work-an-issue/stages/40-review.sh | P1 | 실패가 남음 | 되돌아가면서 `exit 1` 을 내 러너가 `FAILED=1` 을 기억, 고친 뒤 통과해도 전체가 실패 (수용 — 되돌아가는 것은 정상 흐름이라 `exit 0`) |
+| 2026-08-06 | APP-326 | #108 | harness/v004-2026-08-01/skills/code-review/codex-review-protocol.md | P2 | 문서와 코드 불일치 | 프로토콜은 상한 없음인데 코드는 예산 2회 (수용 — 무인 자리의 예외를 프로토콜에 적어 둘을 맞춤) |
