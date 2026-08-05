@@ -5,6 +5,10 @@ tools: Read, Glob, Grep, Bash, Write, mcp__plugin_linear_linear__list_issues, mc
 model: opus
 effort: low
 writes: work
+skills:
+  - superpowers:brainstorming
+  - creating-issues
+  - decomposing-issues
 color: green
 ---
 
@@ -27,13 +31,12 @@ color: green
 | `harness/findings-ledger.md` | 되풀이되는 결함 클래스. 상위 셋과 건수 |
 | `harness/metrics.tsv` | 시간이나 토큰이 튀는 이슈. 중앙값의 세 배 넘는 것 |
 | `docs/decisions/` | `status: active` 인데 되돌리는 조건이 이미 충족된 것 |
-| `tests/unit/rules/` 의 예외 목록 | `ALLOWED_FUNCTIONS`·`ALLOWED_FILES` 가 늘고 있나 |
 | Linear (`heymoa-ai`) | `Backlog` 에서 블로커가 풀린 것. 서로 겹치는 이슈 |
 | 코드 | 250줄 넘는 파일, 30줄 넘는 함수, 계층을 어긴 import |
 
 ## 내는 것
 
-`$WF_WORK/scout/candidates.md` 한 장입니다.
+`$FLOW_WORK/scout/candidates.md` 한 장입니다.
 
 ```markdown
 ## 후보

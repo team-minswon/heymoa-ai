@@ -21,7 +21,7 @@ EL=$'\033[K'
 cleanup() { printf '%s' "$SHOW"; }
 trap cleanup EXIT
 printf '%s%s' "$HIDE" "$CLEAR"
-printf '\033]0;wf:%s\007' "$MODE"
+printf '\033]0;flow:%s\007' "$MODE"
 
 SPIN=('⠋' '⠙' '⠹' '⠸' '⠼' '⠴' '⠦' '⠧' '⠇' '⠏')
 frame=0

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Claude Code hook 이벤트를 wf 상태로 옮깁니다.
+# Claude Code hook 이벤트를 워크플로 상태로 옮깁니다.
 #
 # 어떤 직군이 떴고 그 안에서 어떤 도구를 썼는지가 여기에서만 남습니다.
 # SDK 스트림은 subagent 안을 못 보지만 hook은 그 안에서도 발화합니다
@@ -15,7 +15,7 @@ root="${CLAUDE_PROJECT_DIR:-$PWD}"
 
 # 상태는 레포 안에 둡니다. TMPDIR에 두면 노트북을 껐을 때 사라져서,
 # 다음 실행이 지난 실행을 못 봅니다 (v003이 그랬습니다).
-export WF_DIR="$root/.harness/runs"
+export FLOW_DIR="$root/.harness/runs"
 
 # 긴 값은 잘라 넣습니다. 원본이 필요하면 transcript로 갑니다.
 # `agent`는 지금 도는 직군이고 `spawn`은 이제 띄우려는 직군입니다. 섞으면
@@ -50,19 +50,19 @@ IFS=$'\t' read -r ev agent spawn tool arg sid aid tpath tuid < <(
 # 모든 tmux pane이 같은 값을 보고, 실행이 한 파일에 섞입니다. `TMUX_PANE`이
 # pane마다 다릅니다. 둘 다 없으면(cron·CI) 세션으로 가릅니다
 # 물려받은 값은 덮어쓰기 전에 챙깁니다. 이게 있으면 러너 안에서 불린 세션입니다
-inner="${WF_RUN:-}"
-export WF_RUN="${TMUX_PANE:-${WEZTERM_PANE:-$sid}}"
-WF_RUN="${WF_RUN#%}"
+inner="${FLOW_RUN:-}"
+export FLOW_RUN="${TMUX_PANE:-${WEZTERM_PANE:-$sid}}"
+FLOW_RUN="${FLOW_RUN#%}"
 
 # 실행 하나가 폴더 하나입니다. 평평하게 쌓으면 pane마다 파일이 늘어서 곧 안 읽힙니다
-WF_DIR="$WF_DIR/$WF_RUN"
+FLOW_DIR="$FLOW_DIR/$FLOW_RUN"
 
 # 직군이 뭘 했는지는 log에 시간순으로 섞여 남고(직군 이름이 줄 앞에 붙습니다),
 # 여기에는 직군 하나가 한 줄로 남습니다. transcript는 원본이라 파생이 안 됩니다
 _agent_row() {
-  mkdir -p "$WF_DIR" 2>/dev/null || return 0
+  mkdir -p "$FLOW_DIR" 2>/dev/null || return 0
   printf '%s\t%s\t%s\t%s\t%s\n' \
-    "$(date +%H:%M:%S)" "$1" "$agent" "$aid" "$tpath" >>"$WF_DIR/agents.tsv" 2>/dev/null || true
+    "$(date +%H:%M:%S)" "$1" "${2:-$agent}" "$aid" "$tpath" >>"$FLOW_DIR/agents.tsv" 2>/dev/null || true
 }
 
 # 이 세션이 무엇인가. 러너가 띄운 직군이면 그 이름, 사람과 대화하는 세션이면 `main`.
@@ -79,18 +79,18 @@ _scope_context() {
   fi
 }
 
-# shellcheck source=../lib/wf.sh
-source "$(dirname "${BASH_SOURCE[0]}")/../lib/wf.sh" 2>/dev/null || exit 0
+# shellcheck source=../lib/flow.sh
+source "$(dirname "${BASH_SOURCE[0]}")/../lib/flow.sh" 2>/dev/null || exit 0
 
 # 사람이 앉은 세션에만 화면을 붙입니다. 무인 게이트가 `main`을 부를 때 그 세션도
-# 여기를 지나가는데, 러너가 켜 둔 `WF_RUN`이 그것을 가릅니다. 안 가르면 게이트마다
+# 여기를 지나가는데, 러너가 켜 둔 `FLOW_RUN`이 그것을 가릅니다. 안 가르면 게이트마다
 # pane이 넷씩 늘어납니다
 _attach_board() {
   [ "$self" = main ] || return 0
   [ -z "$inner" ] || return 0
   [ -z "${HARNESS_NO_PANES:-}" ] || return 0
   [ -n "${TMUX_PANE:-${WEZTERM_PANE:-}}" ] || return 0
-  bash "$root/harness/current/bin/wf-watch" >/dev/null 2>&1 || true
+  bash "$root/harness/current/bin/flow-watch" >/dev/null 2>&1 || true
 }
 
 # 한 직군이 얼마나 썼나. hook은 토큰을 안 주므로 transcript 원본을 봅니다.
@@ -111,14 +111,14 @@ _actor_done() {
   [ "${1:-}" = "-" ] && return 0
   local secs inb outb
   IFS=$'\t' read -r secs inb outb < <(_usage "$tpath")
-  wf_actor "$1" ok "${secs:-0}" "${inb:-0}/${outb:-0}"
+  flow_actor "$1" ok "${secs:-0}" "${inb:-0}/${outb:-0}"
 }
 
 # 보드를 시작한 세션만 보드를 끝냅니다.
 # 이름(`HARNESS_AGENT`)으로 가르면 `claude -p`를 직접 부른 세션이 자기를 `main`으로 보고
 # 남의 보드를 닫습니다. 실제로 pane 이 통째로 사라졌습니다. 주인은 세션 id 로 박습니다
-_owner_file() { printf '%s/owner' "$WF_DIR"; }
-_own_board() { mkdir -p "$WF_DIR" 2>/dev/null && printf '%s' "$sid" >"$(_owner_file)"; }
+_owner_file() { printf '%s/owner' "$FLOW_DIR"; }
+_own_board() { mkdir -p "$FLOW_DIR" 2>/dev/null && printf '%s' "$sid" >"$(_owner_file)"; }
 _owns_board() { [ "$(cat "$(_owner_file)" 2>/dev/null)" = "$sid" ]; }
 
 # `claude -p`로 띄운 자식 세션도 `HARNESS_AGENT`가 비어서 이름이 `main`이 됩니다.
@@ -129,25 +129,28 @@ fi
 
 case "$ev" in
   SessionStart)
-    # 보드는 먼저 뜬 대화 세션이 갖습니다. 뒤에 붙는 세션이 wf_init 을 부르면
+    # 보드는 먼저 뜬 대화 세션이 갖습니다. 뒤에 붙는 세션이 flow_init 을 부르면
     # 상태 파일이 비워져서 그때까지의 액터와 라벨이 통째로 날아갑니다
     if [ "$self" = main ] && [ -z "$inner" ] && [ ! -f "$(_owner_file)" ]; then
-      wf_init "$WF_RUN" --label "${self} · ${root##*/}"
+      flow_init "$FLOW_RUN" --label "${self} · ${root##*/}"
       _own_board
       _attach_board
     fi
-    wf_actor "$self" running
+    flow_actor "$self" running
+    # 러너가 띄운 직군은 `SubagentStart`가 안 옵니다. 자기 세션으로 뜨기 때문입니다.
+    # 그래서 이 transcript가 누구 것인지를 아는 자리가 여기뿐입니다
+    [ -z "${HARNESS_AGENT:-}" ] || _agent_row session "$HARNESS_AGENT"
     jq -nc --arg c "$(_scope_context)" \
       '{hookSpecificOutput:{hookEventName:"SessionStart", additionalContext:$c}}'
     ;;
   SubagentStart)
-    wf_actor "$agent" running
-    wf_log "▶ $agent 시작"
+    flow_actor "$agent" running
+    flow_log "▶ $agent 시작"
     _agent_row start
     ;;
   SubagentStop)
     _actor_done "$agent"
-    wf_log "◀ $agent 끝"
+    flow_log "◀ $agent 끝"
     _agent_row stop
     ;;
   PreToolUse)
@@ -160,25 +163,25 @@ case "$ev" in
     else
       what="$tool $arg"
     fi
-    wf_log "$who $what"
+    flow_log "$who $what"
     # 로그에 남는 것은 시작뿐입니다. 끝날 때까지 화면에 세워 둡니다
-    [ "$tuid" = "-" ] || wf_tool "$sid.$tuid" "$who" "$what"
+    [ "$tuid" = "-" ] || flow_tool "$sid.$tuid" "$who" "$what"
     ;;
   # 실패한 호출은 `PostToolUse`가 아니라 `PostToolUseFailure`로 옵니다.
   # 앞엣것만 받으면 실패한 줄이 턴이 끝날 때까지 도는 것처럼 서 있습니다
   PostToolUse | PostToolUseFailure)
-    [ "$tuid" = "-" ] || wf_tool_clear "$sid.$tuid"
+    [ "$tuid" = "-" ] || flow_tool_clear "$sid.$tuid"
     ;;
   Stop)
     # 거부되거나 중단된 호출은 끝 이벤트가 안 옵니다. 턴 경계에서 쓸어냅니다
-    wf_tool_reset "$sid"
-    wf_log "$self 턴 끝"
+    flow_tool_reset "$sid"
+    flow_log "$self 턴 끝"
     ;;
   SessionEnd)
     _actor_done "$self"
     # 직군 하나가 끝난 것과 판이 끝난 것은 다릅니다
     _owns_board || exit 0
-    wf_done ok
+    flow_done ok
     rm -f "$(_owner_file)" 2>/dev/null
     # 화면도 같이 거둡니다. 안 거두면 죽은 상태 파일을 가리키는 pane 이 남습니다
     bash "$root/harness/current/lib/pane.sh" close-all >/dev/null 2>&1

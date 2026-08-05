@@ -22,18 +22,18 @@
 _screen_pane() { printf '%s/pane.sh' "$(dirname "${BASH_SOURCE[0]}")"; }
 _screen_board() { printf '%s/../board/board.sh' "$(dirname "${BASH_SOURCE[0]}")"; }
 # 터미널 안이고, 이 실행이 화면 주인일 때만 손댑니다.
-# 주인 여부는 러너가 `WF_SCREEN_OWNER` 로 정합니다. `work` 가 `design` 을 부르면
+# 주인 여부는 러너가 `FLOW_SCREEN_OWNER` 로 정합니다. `work` 가 `design` 을 부르면
 # 자식이 부모 화면을 덮어서 사람이 무엇을 보는지 잃습니다
 _screen_on() {
   [ -n "${TMUX_PANE:-${WEZTERM_PANE:-}}" ] || return 1
-  [ "${WF_SCREEN_OWNER:-0}" = 1 ]
+  [ "${FLOW_SCREEN_OWNER:-0}" = 1 ]
 }
 
 # 보드 섹션 줄임말을 실제 명령으로 폅니다.
 #
-# **보드는 세션 자리를 봅니다.** 자기 워크플로 자리를 주면 `follow_wf` 가 따라갈
-# `meta wf` 줄을 못 찾아서, `work` 를 돌리는 동안 자식(`pick`·`design`)의 진행이
-# 안 보이고 상위 네 단계만 남습니다. 이슈를 돌릴 때 화면이 오히려 멍청해집니다
+# **보드는 세션 자리를 봅니다.** 러너가 세션 상태에 `meta flow <이름> <자리>` 를
+# 남기고 보드가 그것을 따라가는 구조입니다. 워크플로 자리를 바로 주면 그 줄을
+# 못 찾아서 지금 무엇이 도는지를 잃습니다
 _screen_cmd() {
   local board pane dir
   board=$(_screen_board)
@@ -41,10 +41,10 @@ _screen_cmd() {
   dir="${HARNESS_RUNS:-${CLAUDE_PROJECT_DIR:-$PWD}/.harness/runs}/$pane"
   case "$1" in
     @stages | @log | @agents | @par)
-      printf 'env WF_DIR=%s WF_RUN=%s bash %s %s %s' \
+      printf 'env FLOW_DIR=%s FLOW_RUN=%s bash %s %s %s' \
         "$dir" "$pane" "$board" "${1#@}" "$pane" ;;
     @cards)
-      printf 'env WF_DIR=%s WF_RUN=%s bash %s cards %s %s' \
+      printf 'env FLOW_DIR=%s FLOW_RUN=%s bash %s cards %s %s' \
         "$dir" "$pane" "$board" "$pane" "${2:-CARDS}" ;;
     *) printf '%s' "$*" ;;
   esac
@@ -60,14 +60,20 @@ screen_open() {
 
   bash "$pane" close-all >/dev/null 2>&1
 
-  while read -r name where pct rest; do
+  # `기준` 은 어느 pane 을 쪼갤지입니다. `-` 면 이 세션(main)을 쪼갭니다.
+  # 없으면 셋 다 main 을 다시 쪼개서 내 자리가 계속 줄고 비율이 의도와 달라집니다
+  local of err
+  while read -r name where pct of rest; do
     case "$name" in '' | '#'*) continue ;; esac
     # shellcheck disable=SC2046  # 인자 배열이 아니라 명령 한 줄을 넘깁니다
     cmd=$(_screen_cmd $rest)
-    if bash "$pane" open "$name" "--$where" --percent "$pct" -- $cmd >/dev/null 2>&1; then
-      wf_log "화면 · $name"
+    case "$of" in -) of="" ;; esac
+    # 사유를 삼키면 "안 붙었다"만 남습니다. 무엇이 없어서인지는 실행해야만 보이는데,
+    # 그때 화면에 아무것도 안 남으면 다음 실행에서 다시 처음부터 짚어야 합니다
+    if err=$(bash "$pane" open "$name" "--$where" --percent "$pct" ${of:+--of "$of"} -- $cmd 2>&1); then
+      flow_log "화면 · $name"
     else
-      wf_log "화면을 못 붙였습니다 · $name"
+      flow_log "화면을 못 붙였습니다 · $name — ${err##*$'\n'}"
     fi
   done <"$f"
 }
@@ -76,7 +82,7 @@ screen_open() {
 # 그 위에 얹히고, 사람은 무엇이 지금 것인지 모릅니다.
 screen_close() {
   _screen_on || return 0
-  local watch; watch="$(dirname "${BASH_SOURCE[0]}")/../bin/wf-watch"
+  local watch; watch="$(dirname "${BASH_SOURCE[0]}")/../bin/flow-watch"
   bash "$(_screen_pane)" close-all >/dev/null 2>&1
   [ -x "$watch" ] && bash "$watch" >/dev/null 2>&1
   return 0

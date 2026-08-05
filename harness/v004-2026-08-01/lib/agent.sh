@@ -11,6 +11,34 @@
 
 _agent_repo() { git rev-parse --show-toplevel 2>/dev/null; }
 
+# 워킹 트리가 지금 어떤 모양인가. 파일 목록만 보면 이미 고쳐져 있던 파일을 또
+# 고쳤을 때 같은 값이 나옵니다. 내용까지 넣습니다
+_agent_tree() {
+  { git -C "$1" status --porcelain --untracked-files=all
+    git -C "$1" diff
+    git -C "$1" diff --cached
+  } 2>/dev/null | shasum 2>/dev/null
+}
+
+# 워크플로가 부른 것이면 진행을 그쪽 로그로 흘립니다. 직접 부르면 `flow_log` 가 없고,
+# 그때는 화면도 없으므로 조용히 지나갑니다
+# shellcheck source=flow.sh
+[ -f "${FLOW_LIB:-}" ] && source "$FLOW_LIB" 2>/dev/null
+
+# 직군이 말하는 것을 한 줄씩 로그로 흘립니다. 안 흘리면 끝날 때까지 화면이 비어서
+# 무엇을 하는 중인지도, 막혔는지도 밖에서 알 수가 없습니다
+_agent_stream() {
+  command -v flow_log >/dev/null 2>&1 || { cat >/dev/null; return 0; }
+  local line text
+  while IFS= read -r line; do
+    text=$(printf '%s' "$line" | jq -r '
+      select(.type == "assistant") | .message.content[]?
+      | select(.type == "text") | .text | gsub("\\s+"; " ") | .[0:100]' 2>/dev/null)
+    [ -n "$text" ] && flow_log "$1 · $text"
+  done
+  return 0
+}
+
 # 모델과 추론 강도는 직군이 정합니다. AGENT.md frontmatter의 `model`·`effort`를
 # 그대로 넘깁니다 — 읽기만 하는 직군에 옵스를 태울 이유가 없습니다.
 _agent_front() {
@@ -30,26 +58,60 @@ _agent_require_sandbox() {
   return 1
 }
 
+# 프롬프트는 **안 변하는 것부터** 씁니다. 캐시는 접두사가 같아야 살아서,
+# `git diff` 를 앞에 두면 커밋 한 번에 뒤따르는 spec·plan 전문이 통째로 다시 실립니다.
+# 회차를 거듭할수록 그 값이 큽니다.
 _agent_prompt() {
   local name=$1 issue=$2 mode=$3 task=$4 last=$5 work=$6
   printf '%s\n' "Linear 이슈 ${issue}를 맡습니다. 당신은 $name 입니다."
-  printf '%s\n' "무엇을 내야 하는지와 형식은 당신의 AGENT.md에 있습니다. 절 이름을 바꾸지 마세요."
-  # 자기 자리를 절대 경로로 알려 줍니다. AGENT.md 의 `$WF_WORK` 는 셸 변수라
+  printf '%s\n' "무엇을 내야 하는지는 당신의 AGENT.md에 있습니다."
+  # 자기 자리를 절대 경로로 알려 줍니다. AGENT.md 의 `$FLOW_WORK` 는 셸 변수라
   # 그대로 읽으면 상대 경로에 씁니다. 워크트리에서 돌면 엉뚱한 곳에 남습니다
-  printf '%s\n' "당신의 작업 폴더는 ${work} 입니다. AGENT.md 가 \$WF_WORK/${name}/ 라고 적은 자리가 여기입니다."
+  printf '%s\n' "당신의 작업 폴더는 ${work} 입니다. AGENT.md 가 \$FLOW_WORK/${name}/ 라고 적은 자리가 여기입니다."
+
+  local d
+  d=$(find "$PWD/docs/issues" -maxdepth 1 -type d -name "${issue}-*" 2>/dev/null | head -1)
+
+  # **맡은 이슈가 무엇인지를 싣습니다.** 안 주면 직군이 이슈 키만 보고 판단합니다.
+  # APP-320 이 그렇게 완주했고, 이슈와 무관한 설계가 게이트를 만점으로 통과했습니다
+  if [ -f "${FLOW_WORK:-}/issue.md" ]; then
+    printf '\n---\n%s\n' "맡은 이슈의 본문입니다. 무엇을 하는 이슈인지는 여기가 원본입니다."
+    cat "$FLOW_WORK/issue.md"
+  fi
+
+  # 리뷰가 돌려보낸 것이면 무엇을 지적받았는지를 싣습니다. 안 주면 같은 것을
+  # 다시 냅니다
+  if [ -f "${FLOW_WORK:-}/review.md" ] && [ "$name" != approver ]; then
+    printf '\n---\n%s\n' "지난 회차 리뷰 지적입니다. 여기 적힌 것을 고치는 것이 이번 일입니다."
+    cat "$FLOW_WORK/review.md"
+  fi
+
+  # **앞 단계가 이미 읽은 것을 실어 보냅니다.** 안 주면 같은 레포를 처음부터
+  # 다시 읽습니다. 실제로 설계 24분의 대부분이 같은 파일을 다시 읽는 시간이었습니다.
+  if [ -n "$d" ]; then
+    local prior
+    for prior in spec.md plan.md; do
+      [ -f "$d/$prior" ] || continue
+      printf '\n---\n%s\n' "이미 나와 있는 것입니다. 다시 조사하지 마세요. 여기 없는 것만 확인하세요."
+      printf '# %s\n' "${d#"$PWD"/}/$prior"
+      cat "$d/$prior"
+    done
+  fi
+
+  # 여기부터가 회차마다 달라지는 것입니다.
+  if [ "$mode" = unattended ]; then
+    printf '\n%s\n' "사람이 보지 않습니다. 경로는 실제로 열어보고 적고, 판정 명령을 댈 수 있는 문장만 쓰세요."
+  fi
   # 게이트 판정자는 물음과 선택지를 받습니다
-  [ -n "${WF_GATE_QUESTION:-}" ] && {
-    printf '\n%s\n' "물음: ${WF_GATE_QUESTION}"
-    [ -n "${WF_GATE_OPTIONS:-}" ] && printf '%s\n' "선택지: ${WF_GATE_OPTIONS//|/, }"
+  [ -n "${FLOW_GATE_QUESTION:-}" ] && {
+    printf '\n%s\n' "물음: ${FLOW_GATE_QUESTION}"
+    [ -n "${FLOW_GATE_OPTIONS:-}" ] && printf '%s\n' "선택지: ${FLOW_GATE_OPTIONS//|/, }"
     printf '%s\n' "고른 것을 ${work}/answer.txt 에 한 줄로 쓰세요. 설명도 제목도 붙이지 마세요."
   }
-  printf '%s\n' "낸 뒤에 checks.sh가 형식을 판정합니다. 통과하지 못하면 되돌아옵니다."
-  if [ "$mode" = unattended ]; then
-    printf '%s\n' "사람이 보지 않습니다. 경로는 실제로 열어보고 적고, 판정 명령을 댈 수 있는 문장만 쓰세요."
-  fi
-  # **무엇이 바뀌었는지 먼저 보여 줍니다.** 도구를 줘도 어디를 볼지 모르면
+
+  # **무엇이 바뀌었는지 보여 줍니다.** 도구를 줘도 어디를 볼지 모르면
   # 레포를 처음부터 훑습니다. 변경 위치는 git 이 이미 알고 있습니다
-  local base="${WF_BASE:-dev}"
+  local base="${FLOW_BASE:-dev}"
   if git rev-parse --verify -q "$base" >/dev/null 2>&1; then
     local stat
     stat=$(git diff --stat "$base..HEAD" 2>/dev/null | tail -40)
@@ -60,29 +122,6 @@ _agent_prompt() {
     local dirty
     dirty=$(git status --porcelain 2>/dev/null | head -20)
     [ -n "$dirty" ] && printf '\n%s\n%s\n' "아직 커밋 안 한 것:" "$dirty"
-  fi
-
-  local d
-  d=$(find "$PWD/docs/issues" -maxdepth 1 -type d -name "${issue}-*" 2>/dev/null | head -1)
-
-  # **맡은 이슈가 무엇인지를 싣습니다.** 안 주면 직군이 이슈 키만 보고 판단합니다.
-  # APP-320 이 그렇게 완주했고, 이슈와 무관한 설계가 게이트를 만점으로 통과했습니다
-  if [ -f "${WF_WORK:-}/issue.md" ]; then
-    printf '\n---\n%s\n' "맡은 이슈의 본문입니다. 무엇을 하는 이슈인지는 여기가 원본입니다."
-    cat "$WF_WORK/issue.md"
-  fi
-
-  # **앞 단계가 이미 읽은 것을 실어 보냅니다.** 안 주면 같은 레포를 처음부터
-  # 다시 읽습니다. 실제로 `surveyor`·`challenger`·`designer` 가 같은 파일을
-  # 세 번 읽었고 그것이 설계 24분의 대부분이었습니다.
-  if [ -n "$d" ]; then
-    local prior
-    for prior in spec.md challenge.md plan.md; do
-      [ -f "$d/$prior" ] || continue
-      printf '\n---\n%s\n' "이미 나와 있는 것입니다. 다시 조사하지 마세요. 여기 없는 것만 확인하세요."
-      printf '# %s\n' "${d#"$PWD"/}/$prior"
-      cat "$d/$prior"
-    done
   fi
 
   # 지난 판정을 그대로 돌려줍니다. 안 주면 같은 것을 다시 내고 같은 이유로 또 거절됩니다
@@ -101,11 +140,14 @@ agent_run() {
   [ -n "$issue" ] || { echo "사용법: run.sh <이슈키> [작업 설명 파일]" >&2; return 1; }
 
   repo=$(_agent_repo) || { echo "git 저장소가 아닙니다." >&2; return 1; }
-  mode="${WF_MODE:-attended}"
+  mode="${FLOW_MODE:-attended}"
   [ "$mode" = unattended ] && { _agent_require_sandbox "$repo" "$dir" || return 1; }
 
-  work="${WF_WORK:-$repo/.harness/runs/adhoc}/$name"
+  work="${FLOW_WORK:-$repo/.harness/runs/adhoc}/$name"
   mkdir -p "$work" || return 1
+
+  # 이 직군이 무엇을 남겼는지 끝나고 대조할 기준입니다
+  local before; before=$(_agent_tree "$repo")
 
   # 앞 회차의 판정이 남아 있으면 그것을 프롬프트에 실어 보냅니다
   local last=""
@@ -120,23 +162,49 @@ agent_run() {
 
   # 이 세션이 대화가 아니라 직군이라는 것을 hook에 알립니다. 안 넘기면 관측에
   # `main`으로 잡혀서 누가 도는지가 사라집니다
-  local t0 t1
+  # 세션 id 를 미리 정해 남깁니다. 끝난 뒤 `claude --resume $(cat <자리>/session)` 으로
+  # 그 대화를 이어받아 왜 그렇게 판단했는지 물을 수 있습니다
+  local t0 t1 sid
+  sid=$(uuidgen | tr 'A-Z' 'a-z')
+  printf '%s\n' "$sid" >"$work/session"
   t0=$(date +%s)
   HARNESS_AGENT="$name" \
     HARNESS_READONLY="$([ "$(_agent_front "$dir/AGENT.md" writes)" = work ] && echo 1)" \
-    claude -p --agent "$name" --permission-mode acceptEdits "${opts[@]}" \
-    "$(cat "$work/prompt.md")" >"$work/report.md" 2>&1
-  local rc=$?
+    claude -p --session-id "$sid" --output-format stream-json --verbose \
+    --agent "$name" --permission-mode acceptEdits "${opts[@]}" \
+    "$(cat "$work/prompt.md")" 2>"$work/stderr.log" |
+    tee "$work/stream.jsonl" |
+    _agent_stream "$name"
+  local rc=${PIPESTATUS[0]}
   t1=$(date +%s)
+
+  # 사람이 읽는 보고는 마지막 result 하나입니다. 원본은 stream.jsonl 에 남습니다
+  jq -r 'select(.type == "result") | .result // empty' \
+    "$work/stream.jsonl" >"$work/report.md" 2>/dev/null
+  [ -s "$work/report.md" ] || tail -5 "$work/stderr.log" >"$work/report.md" 2>/dev/null
   if [ $rc -ne 0 ]; then
     printf 'fail\t%s\t%s\t%s\tclaude 종료 코드 %s\n' \
       "$mode" "$((t1 - t0))" "${model:-기본}" "$rc" >"$work/status"
     return 1
   fi
 
-  "$dir/checks.sh" "$issue" >"$work/checks.txt" 2>&1
-  rc=$?
-  cat "$work/checks.txt"
+  # 판정은 있으면 겁니다. 절 이름과 분량을 세는 판정은 일한 것을 거절하기만 했고,
+  # 무엇이 됐는지는 검사 넷과 codex 리뷰가 봅니다
+  rc=0
+  if [ -x "$dir/checks.sh" ]; then
+    "$dir/checks.sh" "$issue" >"$work/checks.txt" 2>&1
+    rc=$?
+    cat "$work/checks.txt"
+  fi
+
+  # **레포를 고치는 직군은 커밋까지가 일입니다.** 안 하면 다음 직군이 그 위에 얹고,
+  # 워크트리를 거둘 때 같이 사라집니다. 자기 보고가 아니라 트리를 봅니다 —
+  # 시작할 때와 끝날 때가 다르면 안 담긴 것이 남은 것입니다
+  if [ "$rc" -eq 0 ] && [ "$(_agent_front "$dir/AGENT.md" writes)" != work ] &&
+    [ "$(_agent_tree "$repo")" != "$before" ]; then
+    printf '  ✗ 고친 것을 커밋하지 않았습니다\n' | tee -a "$work/checks.txt"
+    rc=1
+  fi
   printf '%s\t%s\t%s\t%s\n' \
     "$([ $rc -eq 0 ] && echo ok || echo fail)" "$mode" "$((t1 - t0))" "${model:-기본}" >"$work/status"
   return $rc
@@ -155,7 +223,7 @@ agent_par() {
   dir="$(cd "$(dirname "${BASH_SOURCE[1]}")" && pwd)"
 
   for n in "${names[@]}"; do
-    "$WF_AGENTS/$n/run.sh" "$issue" &
+    "$FLOW_AGENTS/$n/run.sh" "$issue" &
     pids+=($!)
   done
   for p in "${pids[@]}"; do

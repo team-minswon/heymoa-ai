@@ -82,9 +82,6 @@ P3는 아끼지 마세요. 병합을 안 막으니 편하게 적되, 등급을 �
   P3는 병합을 막지 않고 원장에만 남습니다
 - 지적이 아예 없어도 적습니다
 
-`scripts/harness_loop/land.py`의 `review_clean`이 이 줄을 봅니다. 그쪽 정규식이 P3를
-일부러 안 잡는 것도 같은 이유입니다.
-
 흐름·구조·의존 관계를 짚을 땐 mermaid 한 장을 먼저 그립니다(`AGENTS.md`).
 `Artifact` 툴과 `artifact-design` skill은 이 런타임에 있습니다. 설정 파일에 안 보인다고
 없는 것으로 판단하지 마세요.

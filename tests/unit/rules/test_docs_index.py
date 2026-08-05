@@ -3,7 +3,7 @@
 **낡은 색인은 없는 색인보다 나쁩니다.** 없으면 `ls`를 하지만, 있으면 믿고 그 목록에
 없는 문서를 안 읽습니다. 그래서 목록을 손으로 지키지 않고 여기서 대조합니다.
 
-`docs/issues/`는 뺍니다. 이슈마다 폴더가 하나씩 늘어서 색인에 적는 순간 낡습니다.
+`docs/issues/`와 `docs/ideation/`은 뺍니다. 이슈마다 하나씩 늘어서 색인에 적는 순간 낡습니다.
 """
 
 import re
@@ -27,11 +27,12 @@ def _linked_paths() -> set[Path]:
 
 
 def _indexable_docs() -> set[Path]:
-    """색인이 담당하는 문서입니다. 이슈 폴더와 색인 자신은 뺍니다."""
+    """색인이 담당하는 문서입니다. 이슈마다 느는 것과 색인 자신은 뺍니다."""
+    per_issue = {"issues", "ideation"}
     return {
         path.resolve()
         for path in DOCS.rglob("*.md")
-        if path != INDEX and "issues" not in path.relative_to(DOCS).parts
+        if path != INDEX and not per_issue & set(path.relative_to(DOCS).parts)
     }
 
 

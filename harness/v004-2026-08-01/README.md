@@ -12,15 +12,16 @@ v003을 왜 버렸는지는 [진단](../../docs/issues/APP-323-harness-v004-skel
 harness/current -> v004-2026-08-01     버전 갈이는 이 심링크 한 줄
 
 bin/      사람이 이름으로 부른다
-  wf            워크플로 목록과 실행
-  wf-par        여럿을 각자 worktree 에서 동시에
-  wf-score      목표의 A·B·C 성적표
-  wf-answer     게이트에 답한다
-  wf-watch      보드 pane 을 붙이고 거둔다
-  wf-metrics    이슈 하나에 얼마나 들었나
+  flow          워크플로 목록과 실행. **진입점은 이것 하나다**
+  flow-watch    첫 화면을 붙이고 거둔다
+  flow-answer   게이트에 답한다
+  flow-metrics  이슈 하나에 얼마나 들었나
+  flow-score    목표의 A·B·C 성적표
+  worktrees     무인이 판 워크트리를 보고 거둔다
+  checks        검사 넷
 
 lib/      bin 이 쓴다. 사람이 직접 부르지 않는다
-  wf.sh         공개 진입점. 단계 스크립트와 hook 이 이것만 source 한다
+  flow.sh         공개 진입점. 단계 스크립트와 hook 이 이것만 source 한다
   term.sh       터미널 신호
   state.sh      상태 파일 읽고 쓰기
   stages.sh     파이프라인 정의 읽기
@@ -37,40 +38,51 @@ board/    상태 파일만 읽는다. 아무것도 안 바꾼다
   sections.sh   섹션 하나가 pane 하나
   style.sh      색과 기호, 숫자 포맷
 
-agents/<직군>/    AGENT.md · run.sh · checks.sh
-templates/        산출물의 원본 형식
-workflows/<이름>/ about · stages/ · gates/
+agents/<직군>/    AGENT.md · run.sh (checks.sh 는 선택)
+workflows/<이름>/ about · panes · stages/ · gates/
 hooks/            Claude Code 이벤트를 상태로 옮긴다
 rules/ skills/    매 세션 읽히는 것. `.claude/` 가 항목별로 건다
 ```
 
 가르는 규칙은 하나다. **`bin`은 사람이 부르고, `lib`은 `bin`만 부르고, `board`는 읽기만 한다.**
 
-셸 파일도 `tests/unit/rules/test_shell_size.py`가 250줄 선으로 잰다.
-자기 코드를 자기 검사에서 빼두면 그 검사는 남을 벌주는 도구일 뿐이다.
+셸 파일에도 `writing-code` 의 쪼개는 선을 적용한다. 다만 **검사가 강제하지 않는다** —
+판단이 사라지고 숫자를 맞추게 된다. 넘은 것은 리뷰가 본다.
 
 ## 돌리는 법
 
 ```bash
-harness/current/bin/wf                       # 무엇을 돌릴 수 있나
-harness/current/bin/wf checks                # 검사 넷
-harness/current/bin/wf design APP-327        # 이슈를 넘긴다
-harness/current/bin/wf build APP-327 --mode unattended
-harness/current/bin/wf-watch                 # 화면을 붙인다 (--off 로 거둔다)
+harness/current/bin/checks                              # 검사 넷. 트리가 그대로면 캐시가 답한다
+harness/current/bin/flow                                # 무엇을 돌릴 수 있나
+harness/current/bin/flow work-an-issue APP-327          # 사람이 앉은 자리. 설계 뒤에 묻는다
+harness/current/bin/flow work-an-issue-auto APP-327     # 사람 없이. 워크트리를 자기가 판다
+harness/current/bin/flow-watch                          # 첫 화면을 붙인다 (--off 로 거둔다)
 ```
 
-## 워크플로는 세 층이다
+**진입점은 하나이고 모드 플래그는 없다.** 사람이 있고 없고는 **워크플로가 정한다** —
+폴더에 `unattended` 가 있으면 워크트리를 파고 게이트를 `approver` 가 답한다.
 
-무엇이 필요한지가 층마다 다르다. 얕은 것에 깊은 기계를 얹으면 안 쓰인다.
+진입점을 둘로 두고 플래그로 갈랐을 때는 같은 워크플로가 두 가지로 돌았고,
+어느 쪽으로 돌았는지를 나중에 로그로 되짚어야 했다.
 
-| 층 | 무엇으로 되나 | 파일 | 워크플로 |
-|---|---|---|---|
-| ① 선언 | 화면 · skill · 초기 프롬프트 | `panes` · `brief.md` | `ideate` · `diagnose` |
-| ② 판정 | 단계 · 게이트 · `checks.sh` | `stages/` · `gates/` | `work` · `design` · `build` · `review` · `pick` |
-| ③ 명령 | 스크립트뿐. LLM 도 사람도 없다 | `stages/` | `checks` |
+## 워크플로는 독립적으로 시작하는 것만이다
 
-①은 사람이 붙어 있어서 판단을 사람이 한다. 스크립트는 상만 차리고 넘긴다.
-②는 사람이 없으니 기계가 갈라야 한다. 그래서 판정자와 계약이 있다.
+사람이 시작할 수 있고 끝나면 산출물이 남는 것만 워크플로다. 나머지는 단계이거나 명령이다.
+
+| | 조건 | 어디 사나 |
+|---|---|---|
+| 워크플로 | 사람이 독립적으로 시작한다 | `workflows/<이름>/` |
+| 작업 | 앞 단계 산출물을 받는다 | `stages/*.sh` |
+| 명령 | 상태를 안 만든다 | `bin/` |
+
+| 워크플로 | 무엇 |
+|---|---|
+| `ideate-linear-issue` | 무엇을 왜 할지 사람과 정한다 → 이슈 + `spec.md` |
+| `work-an-issue` | 이슈 하나를 설계→구현→테스트→리뷰로 끌고 간다 |
+| `diagnose-monitoring` | 운영에서 아픈 곳을 찾는다 |
+
+**무엇을 할지 고르고 브랜치와 이슈 폴더를 만드는 것은 사람이 한다.** `pick` 이
+워크플로였을 때 `work/stages/` 가 그것을 다시 부르느라 러너가 자기를 세 번 불렀다.
 
 `about` 의 둘째 줄이 `자동` 인지 `협업` 인지를 말한다. 협업이면 끝나도 화면을 남긴다.
 
@@ -81,13 +93,16 @@ FE 와 같은 갈래다. 레이아웃은 `panes` 파일이고, 컴포넌트는 �
 
 ```
 # workflows/<이름>/panes
-# 이름     위치     퍼센트  무엇
-단계       left     55     @stages
-진행       bottom   35     @log
-# 서버로그  bottom   30     docker compose logs -f api
-# 배포      bottom   30     aws logs tail /aws/heymoa-ai --follow
-# PR        bottom   30     gh pr checks --watch
+# 이름     위치    퍼센트  기준   무엇
+보드       right   35     -      @stages
+직군       bottom  45     보드    @agents
+진행       bottom  25     -      @log
+# 서버로그  bottom  30     -      docker compose logs -f api
+# 배포      bottom  30     -      aws logs tail /aws/heymoa-ai --follow
 ```
+
+`기준` 은 어느 pane 을 쪼갤지다. `-` 면 이 세션(main)을 쪼갠다. 없으면 셋 다 main 을
+다시 쪼개서 내 자리가 계속 줄고 비율이 의도와 달라진다.
 
 `@stages`·`@cards <제목>`·`@log`·`@agents` 는 보드 섹션이고 나머지는 그대로 셸에서 돈다.
 그래서 `aws`·`docker`·`gh` 무엇이든 붙는다. 명령이 없는 도구를 적으면 그 pane 만 안 뜬다.
@@ -101,11 +116,11 @@ FE 와 같은 갈래다. 레이아웃은 `panes` 파일이고, 컴포넌트는 �
                  협업형이면 남긴다
 ```
 
-중첩 실행에서는 **바깥 것만 화면을 잡는다**(`WF_SCREEN_OWNER`).
-`work` 가 `design` 을 부를 때 자식이 부모 화면을 덮으면 사람이 무엇을 보는지 잃는다.
+중첩 실행에서는 **바깥 것만 화면을 잡는다**(`FLOW_SCREEN_OWNER`).
+`work-an-issue` 가 `design` 을 부를 때 자식이 부모 화면을 덮으면 사람이 무엇을 보는지 잃는다.
 
 등록부는 **세션** 것이다(`.harness/runs/<pane>/panes.tsv`). 실행 것으로 두면
-러너가 `WF_DIR` 을 바꿀 때 갈려서 갱신이 안 되고 쌓이기만 한다.
+러너가 `FLOW_DIR` 을 바꿀 때 갈려서 갱신이 안 되고 쌓이기만 한다.
 
 | 컴포넌트 | 무엇을 그리나 | 데이터 |
 |---|---|---|
@@ -115,17 +130,18 @@ FE 와 같은 갈래다. 레이아웃은 `panes` 파일이고, 컴포넌트는 �
 | `actors` | 붙어 있는 직군과 쓴 토큰 | `actor` |
 | `menu` | 돌릴 수 있는 워크플로 | 파일 시스템 |
 
-## 병렬
+## 무인
 
-`wf-par` 가 이슈마다 worktree 를 파고 각자 세션에서 돌린다. pane 을 안 쓴다.
+`unattended` 를 가진 워크플로는 자기 worktree 를 파고 거기서 돈다. pane 을 안 쓴다.
 
 ```bash
-harness/current/bin/wf-par work APP-327 APP-332 APP-333   # 같은 워크플로를 이슈 셋에
-harness/current/bin/wf-par work:APP-327 build:APP-332 diagnose  # 서로 달라도 된다
-harness/current/bin/wf-par --jobs 2 build APP-327 APP-332
-harness/current/bin/wf-par --list       # 도는 것
-harness/current/bin/wf-par --clean      # 끝난 worktree 를 거둔다
+FLOW_BASE=dev harness/current/bin/flow work-an-issue-auto APP-327
+harness/current/bin/worktrees          # 도는 것
+harness/current/bin/worktrees --clean  # 끝난 worktree 를 거둔다
 ```
+
+**한 번에 하나다.** 여럿을 동시에 돌리는 자리는 아직 없다. 진입점을 하나로 접으면서
+`--jobs` 를 뺐고, 필요해지면 러너가 이슈를 여럿 받는 쪽으로 다시 넣는다.
 
 **워크트리에는 커밋된 것만 간다.** 안 커밋한 워크플로는 거기서 없는 것이 된다.
 실제로 `.gitignore` 의 `build/` 한 줄이 워크플로 폴더를 통째로 삼켰고,
@@ -141,11 +157,11 @@ harness/current/bin/wf-par --clean      # 끝난 worktree 를 거둔다
 단계를 옮길 때 두 곳을 고치게 되기 때문이다.
 
 ```bash
-# wf:desc    이미지 빌드
-# wf:on_ok   30-test        성공하면 여기로 (없으면 다음 번호)
-# wf:on_fail 90-rollback    실패하면 여기로 (없으면 중단)
-# wf:gate    gates/spec.sh  실행 전에 이 판정자가 통과시켜야 한다
-# wf:retry   2
+# flow:desc    이미지 빌드
+# flow:on_ok   30-test        성공하면 여기로 (없으면 다음 번호)
+# flow:on_fail 90-rollback    실패하면 여기로 (없으면 중단)
+# flow:gate    gates/spec.sh  실행 전에 이 판정자가 통과시켜야 한다
+# flow:retry   2
 ```
 
 `end`는 예약어다. 실패 전용 갈래가 번호순으로 딸려 들어오는 것을 막는다.
@@ -155,8 +171,8 @@ harness/current/bin/wf-par --clean      # 끝난 worktree 를 거둔다
 켜고 끄는 플래그가 아니라 **누가 판정하나**다.
 
 ```
-# wf:gate human             사람이 판정한다
-# wf:gate gates/spec.sh     그 스크립트가 판정한다
+# flow:gate human             사람이 판정한다
+# flow:gate gates/spec.sh     그 스크립트가 판정한다
 ```
 
 판정자는 넷 중 하나를 한다.
@@ -165,11 +181,11 @@ harness/current/bin/wf-par --clean      # 끝난 worktree 를 거둔다
 |---|---|
 | `exit 0` | 통과 |
 | `exit != 0` | 막힌다. `on_fail`로 가거나 중단한다 |
-| `wf_gate <물음> [선택지…]` | 답을 받아 판정자를 다시 부른다 |
-| `wf_goto <단계>` | 이 단계를 건너뛰고 그리로 간다 |
+| `flow_gate <물음> [선택지…]` | 답을 받아 판정자를 다시 부른다 |
+| `flow_goto <단계>` | 이 단계를 건너뛰고 그리로 간다 |
 
-답은 `WF_ANSWER`로 돌아온다. `attended`면 사람이 대화창에서 답하고,
-`unattended`면 사람 없이 고른 뒤 `decisions.md`에 남긴다.
+답은 `FLOW_ANSWER`로 돌아온다. 사람이 있는 워크플로면 대화창에서 답하고(`flow-answer`),
+`unattended` 면 `approver` 가 답한다. 어느 쪽이든 `harness/gates-ledger.tsv` 에 남는다.
 
 **`막힘`은 예약어다.** 근거를 못 대면 통과가 아니라 막힘이다.
 v003의 `autonomous-run`은 "무인이면 스스로 통과"였고, 끄는 것이 공짜라 항상 꺼졌다.
@@ -183,48 +199,35 @@ v003의 `autonomous-run`은 "무인이면 스스로 통과"였고, 끄는 것이
 
 | 파일 | 무엇 |
 |---|---|
-| `AGENT.md` | **판단 기준만.** 형식은 `templates/`가 갖는다. `model`·`effort`도 여기서 정한다 |
+| `AGENT.md` | **판단 기준만.** `model`·`effort`도 여기서 정한다 |
 | `run.sh` | 진입점. `agent_run`을 부르는 두 줄 |
-| `checks.sh` | **냈다고 할 수 있는 조건.** 좋은 설계인지가 아니라 형식을 거른다 |
+| `checks.sh` | **선택이다.** 있으면 걸고 없으면 넘어간다 |
 
-| 직군 | 무엇을 내나 | `checks.sh`가 보는 것 |
+| 직군 | 어디서 부르나 | 무엇을 내나 |
 |---|---|---|
-| `triager` | 이 이슈가 아직 맞나 | 갈래를 골랐나, 근거를 댔나 |
-| `surveyor` | spec의 조사 절 | 적은 경로가 실재하나 |
-| `challenger` | pre-mortem 반박 | 반박 ≥1, 심각도가 붙었나 |
-| `designer` | 설계 절과 `plan.md` | 테스트 케이스에 경계와 실패가 있나 |
-| `implementer` | 코드·테스트·커밋 | 검사 넷, 하네스 미접촉, 워킹 트리 |
-| `qa-engineer` | 회귀 테스트 | 케이스 수만큼 단언이 늘었나 |
-| `docs-engineer` | 문서와 주석 | 배치가 바뀌었는데 문서가 그대로인가 |
-| `reviewer` | 리뷰 회차 | 남은 P1·P2가 숫자인가, 원장에 남았나 |
-| `approver` | 게이트 답 한 줄 | 러너가 직접 받는다 |
-| `scout` | 브레인스토밍 후보 | 후보 ≥3, 숫자나 경로를 댔나 |
-| `analyst` | 관측에서 나온 발견 | 숫자를 댔나, 「못 본 것」이 있나 |
-| `issue-writer` | 만든 이슈 키 | 키나 `없음` 이 적혔나 |
+| `planner` | `work-an-issue` 10-plan | `plan.md` (spec 은 `ideate-linear-issue` 것) |
+| `implementer` | `work-an-issue` 20-implement | 코드 · 문서 · 커밋 |
+| `tester` | `work-an-issue` 30-test | 경계와 실패를 덮는 테스트 |
+| `scout` | `ideate-linear-issue` | 무엇을 할지 후보 |
+| `analyst` | `diagnose-monitoring` | 관측에서 나온 발견 |
+| `approver` | 무인 게이트 (`lib/judge.sh`) | 게이트 답 한 줄 |
 
-규칙은 [`writing-agents`](rules/writing-agents.md)에 있고
-`tests/unit/rules/test_agents.py` 가 계약을 검사한다. 절차는
-[`creating-agents`](skills/creating-agents/SKILL.md) skill 이다.
+적대적 리뷰는 직군이 아니라 `codex review` CLI 가 맡는다. 다른 프로세스이고 다른
+모델이라 그것만으로 다른 눈이 된다. 자기가 짠 것을 자기가 판정하지 않는다.
 
-## 템플릿
+`tests/unit/rules/test_agents.py` 가 계약을 검사한다 — 파일 둘, frontmatter 넷,
+이름 일치, `Use …` 로 시작하는 description, 부르는 자리.
 
-산출물 형식의 원본이다. 절마다 `<!-- 직군 -->`으로 누가 쓰는지 표시하고,
-`assert.sh`의 `sections_of`가 그 표시를 읽어 판정한다.
-절 목록을 검사에 적지 않는 이유는 적으면 템플릿과 검사가 갈라지기 때문이다.
-
-| 템플릿 | 따르는 형식 |
-|---|---|
-| `spec.md` | Google Design Doc (Context → Goals/Non-goals → Design → Alternatives → Cross-cutting) |
-| `challenge.md` | Pre-mortem (호랑이 · 종이호랑이 · 코끼리) |
-| `plan.md` | 태스크마다 검증 명령 |
-| `review.md` | 이 레포의 P1·P2·P3와 blast·blocking·local·speculative |
+**형식 판정을 걷었다.** 절 이름과 분량을 세는 판정은 일한 것을 거절하기만 했다.
+검사 넷을 다 통과하고 `assert True` 가 0개인데 거절된 회차가 원장에 있다.
+무엇이 됐는지는 검사 넷과 codex 리뷰가 본다.
 
 ## 지표
 
 ```bash
-harness/current/bin/wf-metrics          # 이슈별 시간·토큰
-harness/current/bin/wf-metrics --agents # 이슈 × 직군별
-harness/current/bin/wf-score            # 목표의 A·B·C
+harness/current/bin/flow-metrics          # 이슈별 시간·토큰
+harness/current/bin/flow-metrics --agents # 이슈 × 직군별
+harness/current/bin/flow-score            # 목표의 A·B·C
 ```
 
 원장이 둘이다. 둘 다 레포에 남는다. `.harness/runs/` 는 gitignore 라
@@ -235,7 +238,7 @@ harness/current/bin/wf-score            # 목표의 A·B·C
 | `harness/findings-ledger.md` | codex 리뷰 지적 한 건이 한 행 |
 | `harness/gates-ledger.tsv` | 게이트에서 누가 무엇을 물었고 뭐라 답했나 |
 
-`wf-score` 는 **못 재는 것을 못 잰다고 적는다.** 빈칸을 0으로 쓰면 좋아 보인다.
+`flow-score` 는 **못 재는 것을 못 잰다고 적는다.** 빈칸을 0으로 쓰면 좋아 보인다.
 
 ## 관측
 
@@ -278,10 +281,9 @@ tmux면 `tmux split-window`, wezterm이면 `wezterm cli split-pane`을 쓴다.
 
 ## 아직 안 된 것
 
-- `work`·`build`·`review` 를 실제 이슈로 끝까지 안 돌려봤다.
-  `design` 은 `20-challenge` 까지 갔고 `diagnose` 는 끝까지 돌았다
-- `ideate` 를 사람과 함께 안 돌려봤다. 대화가 산출물이라 혼자서는 못 본다
-- v003 은 `harness/v003-2026-07-25/` 에 얼어 있다. 심링크는 하나도 안 남았다
+- 접은 뒤의 `work-an-issue` 를 실제 이슈로 끝까지 안 돌려봤다. 토큰이 줄었는지는 다음 한 판이 답한다
+- `ideate-linear-issue` 를 사람과 함께 안 돌려봤다. 대화가 산출물이라 혼자서는 못 본다
+- `ideate-linear-issue` 에 「무엇을 왜 골랐나」가 안 남는다. 기획을 이력화하는 자리가 비어 있다
 
 못 미더운 것 둘도 적어 둔다.
 

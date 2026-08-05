@@ -12,15 +12,15 @@
 # 무인에서 그냥 통과시키면 게이트가 있으나 마나가 되고, 그냥 막으면 밤새 안 굴러갑니다.
 _gate_answer() {
   local f q opts
-  f=$(_wf_file)
+  f=$(_flow_file)
   q=$(awk -F'\t' -v k="$1" '$1=="gate" && $2==k{print $3; exit}' "$f" 2>/dev/null)
   opts=$(awk -F'\t' -v k="$1" '$1=="gate" && $2==k{print $4; exit}' "$f" 2>/dev/null)
-  [ "${WF_MODE:-attended}" = unattended ] && _decide "$q" "$opts" >"$WF_DIR/$WF_RUN.pass"
-  # 답을 넣는 길은 여럿이고 전부 이 파일로 모입니다: `wf-answer` · `wf_gate_pass`
-  while [ ! -e "$WF_DIR/$WF_RUN.pass" ]; do sleep 0.5; done
+  [ "${FLOW_MODE:-attended}" = unattended ] && _decide "$q" "$opts" >"$FLOW_DIR/$FLOW_RUN.pass"
+  # 답을 넣는 길은 여럿이고 전부 이 파일로 모입니다: `flow-answer` · `flow_gate_pass`
+  while [ ! -e "$FLOW_DIR/$FLOW_RUN.pass" ]; do sleep 0.5; done
   local ans
-  ans=$(cat "$WF_DIR/$WF_RUN.pass")
-  rm -f "$WF_DIR/$WF_RUN.pass" 2>/dev/null
+  ans=$(cat "$FLOW_DIR/$FLOW_RUN.pass")
+  rm -f "$FLOW_DIR/$FLOW_RUN.pass" 2>/dev/null
   _gate_ledger "$1" "$q" "$ans"
   printf '%s' "$ans"
 }
@@ -33,8 +33,8 @@ _gate_ledger() {
   f="$repo/harness/gates-ledger.tsv"
   [ -s "$f" ] || printf '날짜\t이슈\t워크플로\t단계\t모드\t답한이\t물음\t답\n' >"$f"
   printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n' \
-    "$(date +%Y-%m-%d)" "${WF_ISSUE:-none}" "$WF_RUN" "$1" "${WF_MODE:-attended}" \
-    "$([ "${WF_MODE:-attended}" = unattended ] && echo approver || echo 사람)" \
+    "$(date +%Y-%m-%d)" "${FLOW_ISSUE:-none}" "$FLOW_RUN" "$1" "${FLOW_MODE:-attended}" \
+    "$([ "${FLOW_MODE:-attended}" = unattended ] && echo approver || echo 사람)" \
     "$2" "$3" >>"$f" 2>/dev/null || true
 }
 
@@ -44,28 +44,37 @@ _gate_ledger() {
 # 무엇을 저울질할지는 `approver` 의 AGENT.md 가 갖습니다. 여기에 판단 기준을 적으면
 # 프롬프트가 두 곳으로 갈립니다.
 _decide() {
-  local q=$1 opts=$2 ans
+  local q=$1 opts=$2 ans f="$FLOW_WORK/approver/answer.txt"
+  # **지난 답을 먼저 걷습니다.** 같은 워크플로를 다시 돌리면 앞 실행의 답이 남아
+  # 있고, 그것이 이번 물음의 답으로 읽힙니다
+  rm -f "$f" 2>/dev/null
   # 답을 산문에서 캐내지 않습니다. 다른 직군과 똑같이 **파일**로 받고
   # `checks.sh` 가 판정합니다. 그래야 틀렸을 때 재시도와 되먹임이 그대로 돕니다
-  WF_GATE_OPTIONS="$opts" WF_GATE_QUESTION="$q" \
-    "$WF_AGENTS/approver/run.sh" "${WF_ISSUE:-none}" >/dev/null 2>&1
-  ans=$(head -n1 "$WF_WORK/approver/answer.txt" 2>/dev/null | sed 's/^ *//; s/ *$//')
+  FLOW_GATE_OPTIONS="$opts" FLOW_GATE_QUESTION="$q" \
+    "$FLOW_AGENTS/approver/run.sh" "${FLOW_ISSUE:-none}" >/dev/null 2>&1 || {
+    # 답을 못 냈으면 막습니다. 여기서 통과시키면 게이트가 조용히 열립니다
+    printf '막힘'
+    printf '| %s | 막힘 | approver 가 답을 못 냈습니다 |\n' \
+      "$q" >>"$FLOW_WORK/decisions.md" 2>/dev/null
+    return 0
+  }
+  ans=$(head -n1 "$f" 2>/dev/null | sed 's/^ *//; s/ *$//')
   ans=${ans:-막힘}
   printf '%s' "$ans"
   printf '| %s | %s | approver 가 사람 없이 골랐습니다 |\n' \
-    "$q" "$ans" >>"$WF_WORK/decisions.md" 2>/dev/null
+    "$q" "$ans" >>"$FLOW_WORK/decisions.md" 2>/dev/null
 }
 
 # 사람이 직접 판정하는 자리입니다.
 _gate_human() {
   local cur=$1 reason=$2
-  wf_gate "${reason:-$cur 승인이 필요합니다}"
-  WF_ANSWER=$(_gate_answer "$cur")
+  flow_gate "${reason:-$cur 승인이 필요합니다}"
+  FLOW_ANSWER=$(_gate_answer "$cur")
   # 뒷정리는 러너가 합니다. 어느 길로 답이 왔든 같은 상태가 됩니다
-  _wf_drop gate "$cur"
-  _wf_put meta status running
-  wf_log "게이트 ${WF_ANSWER:-통과} · $cur"
-  [ "$WF_ANSWER" = "막힘" ] && return 1
+  _flow_drop gate "$cur"
+  _flow_put meta status running
+  flow_log "게이트 ${FLOW_ANSWER:-통과} · $cur"
+  [ "$FLOW_ANSWER" = "막힘" ] && return 1
   return 0
 }
 
@@ -74,49 +83,49 @@ _gate_human() {
 _gate_judge() {
   local cur=$1 judge=$2 rc
   while :; do
-    wf_log "판정 · ${judge##*/} (${WF_MODE:-attended})"
+    flow_log "판정 · ${judge##*/} (${FLOW_MODE:-attended})"
     "$judge"
     rc=$?
-    grep -q "^gate	$cur	" "$(_wf_file)" 2>/dev/null || return "$rc"
-    WF_ANSWER=$(_gate_answer "$cur")
-    _wf_drop gate "$cur"
-    _wf_put meta status running
-    wf_log "게이트 답 · $cur — ${WF_ANSWER:-통과}"
+    grep -q "^gate	$cur	" "$(_flow_file)" 2>/dev/null || return "$rc"
+    FLOW_ANSWER=$(_gate_answer "$cur")
+    _flow_drop gate "$cur"
+    _flow_put meta status running
+    flow_log "게이트 답 · $cur — ${FLOW_ANSWER:-통과}"
     # 예약어입니다. 판정자마다 따로 기억하게 두면 하나만 빠뜨려도 게이트가 열립니다
-    [ "$WF_ANSWER" = "막힘" ] && return 1
+    [ "$FLOW_ANSWER" = "막힘" ] && return 1
   done
 }
 
 run_gate() {
   local cur=$1 file=$2 gate=$3 reason judge rc
-  reason=$(wf_meta_of "$file" desc)
+  reason=$(flow_meta_of "$file" desc)
   GATE_NEXT=""
-  export WF_ANSWER=""
+  export FLOW_ANSWER=""
 
-  _wf_drop gate "$cur" 2>/dev/null
-  rm -f "$WF_DIR/$WF_RUN.pass" 2>/dev/null
-  _wf_put meta goto "" 2>/dev/null
+  _flow_drop gate "$cur" 2>/dev/null
+  rm -f "$FLOW_DIR/$FLOW_RUN.pass" 2>/dev/null
+  _flow_put meta goto "" 2>/dev/null
 
   if [ "$gate" = human ]; then
     _gate_human "$cur" "$reason"
     rc=$?
   else
-    judge="$PIPE/$gate"
-    [ -x "$judge" ] || { wf_log "✗ 판정자를 찾지 못했습니다: $gate"; return 1; }
+    judge="${FLOW_BASE_PIPE:-$PIPE}/$gate"
+    [ -x "$judge" ] || { flow_log "✗ 판정자를 찾지 못했습니다: $gate"; return 1; }
     _gate_judge "$cur" "$judge"
     rc=$?
-    [ "$rc" -eq 0 ] && wf_log "게이트 통과 · $cur (판정자)"
+    [ "$rc" -eq 0 ] && flow_log "게이트 통과 · $cur (판정자)"
   fi
 
   if [ "$rc" -ne 0 ]; then
-    wf_stage "$cur" fail 0 "게이트 거절"
-    wf_log "✗ 게이트 거절 · $cur (exit $rc)"
-    _wf_out $'\a'
+    flow_stage "$cur" fail 0 "게이트 거절"
+    flow_log "✗ 게이트 거절 · $cur (exit $rc)"
+    _flow_out $'\a'
     return 1
   fi
 
   # 판정자가 갈 곳을 정했으면 이 단계는 돌지 않습니다. "다시 짜와"가 그 경우입니다
-  GATE_NEXT=$(awk -F'\t' '$1=="meta" && $2=="goto"{print $3; exit}' "$(_wf_file)" 2>/dev/null)
-  [ -n "$GATE_NEXT" ] && _wf_put meta goto ""
+  GATE_NEXT=$(awk -F'\t' '$1=="meta" && $2=="goto"{print $3; exit}' "$(_flow_file)" 2>/dev/null)
+  [ -n "$GATE_NEXT" ] && _flow_put meta goto ""
   return 0
 }

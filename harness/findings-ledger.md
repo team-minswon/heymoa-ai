@@ -161,7 +161,7 @@ codex 리뷰 지적을 누적합니다. **append만 하고 규칙화하지 않�
 | 2026-08-03 | APP-323 | #85 | harness/v004-2026-08-01/workflows/pick/stages/20-branch.sh | P1 | 안 하고 성공 | 브랜치를 안 파고 통과해 docs/issues/APP-N-dev 폴더가 생김 |
 | 2026-08-03 | APP-323 | #85 | harness/v004-2026-08-01/agents/reviewer/AGENT.md | P1 | 선언과 산출물 불일치 | writes: work인데 레포의 review.md와 원장을 고치라고 지시 |
 | 2026-08-03 | APP-323 | #85 | harness/v004-2026-08-01/workflows/pick/stages/20-branch.sh | P1 | 작업 유실 | checkout -B가 재개 시 기존 브랜치 커밋을 origin/dev로 되돌림 |
-| 2026-08-03 | APP-323 | #85 | harness/v004-2026-08-01/workflows/pick/stages/20-branch.sh | P1 | 표준 진입점 차단 | WF_SLUG를 필수로 요구했는데 아무도 안 넘겨줘 wf work가 항상 멈춤 |
+| 2026-08-03 | APP-323 | #85 | harness/v004-2026-08-01/workflows/pick/stages/20-branch.sh | P1 | 표준 진입점 차단 | FLOW_SLUG를 필수로 요구했는데 아무도 안 넘겨줘 wf work가 항상 멈춤 |
 | 2026-08-03 | APP-320 | #87 | harness/v004-2026-08-01/lib/agent.sh | P1 | 본문 없이 판단 | 러너가 직군에게 이슈 키만 넘겨, 파이프라인이 이슈와 무관한 것을 설계하고도 완주 (수용 — 본문을 프롬프트에 적재) |
 | 2026-08-03 | APP-320 | #87 | harness/v004-2026-08-01/agents/designer/checks.sh | P1 | 게이트 우회 | 성공 기준이 `test -f <자기 spec>`이어도 "판정 명령 있음"으로 초록 (수용 — 산출물 밖 판정을 요구) |
 | 2026-08-03 | APP-320 | #87 | harness/v004-2026-08-01/lib/screen.sh | P2 | 화면 퇴화 | 워크플로가 자기 자리를 보드에 넘겨 자식 진행이 안 보임. 이슈를 돌릴 때 화면이 오히려 멍청해짐 (수용 — 세션 자리로) |
@@ -171,3 +171,28 @@ codex 리뷰 지적을 누적합니다. **append만 하고 규칙화하지 않�
 | 2026-08-03 | APP-320 | #87 | harness/v004-2026-08-01/agents/designer/checks.sh | P2 | 게이트 우회 | `test -f <자기 spec> && true`로 순환 판정 검사 우회 가능 (반려 — 형식 검사로 의도적 우회는 못 막음. 게이트의 제목 대조가 맡음) |
 | 2026-08-03 | APP-320 | #87 | src/heymoa/infrastructure/external/linear/issues.py | P1 | 필드 규약 오판 | `labelIds`만 null을 못 받는데 다섯 필드와 같은 규약으로 null을 보내, 라벨 없는 생성이 전부 거절 (수용 — 안 줄 때 키째로 뺌. 실측으로 발견) |
 | 2026-08-03 | APP-328 | - | docs/issues/APP-328-insights-section-timeout/spec.md | P2 | 문서와 구현 불일치 | spec이 "코드는 안 고친다"고 단정하는데 브랜치는 analyzer.py의 빈 실패 사유를 같이 고침 (수용 — spec에 그 한 줄을 반영) |
+| 2026-08-06 | APP-326 | #108 | harness/v004-2026-08-01/workflows/work-an-issue/stages/40-review.sh | P1 | 실패 은폐 | codex 실패도 P1·P2 지적도 종료 코드에 안 실려 리뷰 단계가 언제나 성공 (수용 — 셋 다 exit 1) |
+| 2026-08-06 | APP-326 | #108 | harness/v004-2026-08-01/workflows/work-an-issue/stages/40-review.sh | P2 | 파싱 규약 불일치 | 집계식이 `**P1**` 을 찾는데 실제 출력은 `- [P1][blast]` 라 늘 0건으로 기록 (수용 — 대괄호 라벨로 정정. 실제 출력 4건을 0건으로 세던 것을 확인) |
+| 2026-08-06 | APP-326 | #108 | harness/v004-2026-08-01/workflows/work-an-issue/stages/40-review.sh | P1 | 실패 은폐 | 집계식이 줄 앞 마크다운 목록만 봐서, 리뷰가 JSON 으로 오면 P1 이 있어도 0건 (수용 — 라벨을 줄 어디서든 잡고, 「없음」 결과 줄까지 확인해 못 읽은 것과 없는 것을 가름) |
+| 2026-08-06 | APP-326 | #108 | .eval-run.out | P3 | 소유자 없는 산출물 | 2,510줄 pytest 실패 로그가 소스와 함께 커밋됨 (수용 — 지우고 gitignore) |
+| 2026-08-06 | APP-326 | #108 | harness/v004-2026-08-01/bin/flow | P1 | 되돌릴 수 없는 유실 | 무인 재실행이 `worktree add -B` 로 기존 작업 브랜치를 기준으로 되감아 앞선 커밋이 사라짐 (수용 — 있으면 붙이고 없을 때만 만듦. 격리 레포로 유실을 재현하고 수정을 확인) |
+| 2026-08-06 | APP-326 | #108 | harness/v004-2026-08-01/lib/run.sh | P2 | 이름 치환 누락 | 세션 링크만 `meta wf` 로 쓰고 보드는 `meta flow` 를 읽어 워크플로 진행이 화면에 안 뜸 (수용 — `printf` 안의 탭 이스케이프라 일괄 치환에서 빠짐) |
+| 2026-08-06 | APP-326 | #108 | CLAUDE.md | P1 | 이름 치환 누락 | 문서가 없어진 `WF_BASE` 를 안내해 부모 브랜치 지정이 조용히 무시됨 (수용 — `FLOW_BASE`) |
+| 2026-08-06 | APP-326 | #108 | harness/v004-2026-08-01/workflows/work-an-issue/stages/20-implement.sh | P2 | 같은 조건을 두 곳이 다르게 봄 | 게이트는 `plan.md` 부재를 실패로, 단계는 「설계로 끝나는 이슈」로 봐서 뒤쪽이 도달 불가 (수용 — planner 계약이 `plan.md` 를 항상 내는 것이므로 게이트가 맞고 단계의 분기를 걷음) |
+| 2026-08-06 | APP-326 | #108 | harness/v004-2026-08-01/bin/worktrees | P1 | 되돌릴 수 없는 유실 | `--clean` 이 `worktree remove --force` 라 커밋 안 한 산출물을 통째로 지움 (수용 — `--force` 를 빼고 git 이 거절하게 둠) |
+| 2026-08-06 | APP-326 | #108 | harness/v004-2026-08-01/workflows/work-an-issue/stages/30-test.sh | P1 | 산출물이 안 남음 | tester 가 쓴 테스트를 아무도 커밋 안 해서 브랜치에 안 들어감 (수용 — tester 에게 커밋 책임을 줌) |
+| 2026-08-06 | APP-326 | #108 | harness/v004-2026-08-01/workflows/ideate-linear-issue/stages/10-scan.sh | P2 | 도달 불가 | `on_ok end` 가 남아 있어 뒤에 붙인 이슈 확정 게이트와 `20-spec` 이 한 번도 안 돎 (수용 — 분기를 걷어 다음 번호로) |
+| 2026-08-06 | APP-326 | #108 | harness/v004-2026-08-01/lib/assert.sh | P1 | 검사가 안 도는 자리 | 캐시 키가 `git write-tree` 라 손대고 안 담은 변경을 못 봐서, 앞 직군이 통과시킨 결과를 뒤 직군의 새 코드에도 그대로 씀 (수용 — 안 담은 diff 와 untracked 를 키에 넣음) |
+| 2026-08-06 | APP-326 | #108 | harness/v004-2026-08-01/lib/agent.sh | P1 | 자기 보고 신뢰 | 레포를 고치는 직군이 커밋 안 해도 성공으로 끝남 (일부 수용 — 지운 형식 판정을 되살리는 대신 시작·종료 시점 트리를 대조해 「커밋했나」만 봄) |
+| 2026-08-06 | APP-326 | #108 | harness/v004-2026-08-01/lib/judge.sh | P1 | 실패 은폐 | approver 가 답을 못 내도 지난 실행의 `answer.txt` 를 읽어 게이트가 통과됨 (수용 — 먼저 걷고, 못 냈으면 「막힘」) |
+| 2026-08-06 | APP-326 | #108 | harness/v004-2026-08-01/agents/tester/AGENT.md | P2 | 계약 불일치 | tester 는 `spec.md` 를 읽는데 planner 는 `plan.md` 에 테스트 케이스를 적음 (수용 — `plan.md` 로 맞춤) |
+| 2026-08-06 | APP-326 | #108 | harness/v004-2026-08-01/workflows/work-an-issue/stages/30-test.sh | P1 | - | tester 산출물을 강제로 검증하라 (반려 — 형식 판정을 되살리는 것이고 이번 변경이 걷어낸 자리. 덮을 것이 없을 때 의미 없는 테스트를 만들게 됩니다) |
+| 2026-08-06 | APP-326 | #108 | harness/v004-2026-08-01/workflows/work-an-issue/stages/40-review.sh | P1 | 무한 대기 | 리뷰를 시간 상한 없이 전경 실행해 응답 없는 회차가 무인 실행을 통째로 세움 (수용 — 10분 상한) |
+| 2026-08-06 | APP-326 | #108 | harness/v004-2026-08-01/workflows/work-an-issue/stages/40-review.sh | P1 | 되돌아갈 길 없음 | P1·P2 가 나오면 실패로 끝나고 고치러 돌아가지 않아 무인이 수렴 못 함 (수용 — 예산 2회로 `20-implement` 로 되돌리고 지적을 프롬프트에 실음) |
+| 2026-08-06 | APP-326 | #108 | harness/v004-2026-08-01/lib/agent.sh | P2 | 대조가 얕음 | 커밋 누락 검사가 파일 목록만 해시해 이미 고쳐진 파일의 추가 변경을 놓침 (수용 — diff 를 같이 넣음) |
+| 2026-08-06 | APP-326 | #108 | harness/v004-2026-08-01/workflows/work-an-issue/stages/40-review.sh | P1 | 실패가 남음 | 되돌아가면서 `exit 1` 을 내 러너가 `FAILED=1` 을 기억, 고친 뒤 통과해도 전체가 실패 (수용 — 되돌아가는 것은 정상 흐름이라 `exit 0`) |
+| 2026-08-06 | APP-326 | #108 | harness/v004-2026-08-01/skills/code-review/codex-review-protocol.md | P2 | 문서와 코드 불일치 | 프로토콜은 상한 없음인데 코드는 예산 2회 (수용 — 무인 자리의 예외를 프로토콜에 적어 둘을 맞춤) |
+| 2026-08-06 | APP-326 | #108 | harness/v004-2026-08-01/README.md | P2 | 문서와 구현 불일치 | 직군 계약에 `AGENT.md` 120줄 제한이 남아 있는데 그 검사는 이 브랜치가 지움 (수용) |
+| 2026-08-06 | APP-326 | #108 | docs/design/gates.md | P2 | 문서와 구현 불일치 | 게이트 표가 지운 검사 셋을 활성으로 안내하고 실재하는 둘은 빠짐 (수용 — 표를 실제와 맞추고 크기 판정을 왜 걷었는지 적음) |
+| 2026-08-06 | APP-326 | #108 | harness/v004-2026-08-01/workflows/work-an-issue/stages/40-review.sh | P2 | 문서와 코드 불일치 | 프로토콜은 무인만 예산이라 적었는데 코드는 모드를 안 보고 유인에도 2회로 막음 (수용 — `FLOW_MODE` 로 가름) |
+| 2026-08-06 | APP-326 | #108 | docs/design/gates.md | P2 | 문서와 구현 불일치 | 표 중간에 문단을 넣어 표가 깨지고 지운 검사 두 행이 밖에 남음 (수용 — 걷고 실제와 대조해 일치 확인) |

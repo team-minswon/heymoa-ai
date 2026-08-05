@@ -1,0 +1,5 @@
+# 이름    위치    퍼센트  기준     무엇
+# `무엇` 은 보드 섹션(`@stages`·`@log`·`@agents`·`@par`·`@cards`)이거나 아무 명령입니다.
+# 아픈 자리를 보는 판이라 `docker compose logs -f api` 같은 것을 여기 한 줄로 더합니다.
+findings right   40     -        @cards 발견
+log      bottom  30     findings @log

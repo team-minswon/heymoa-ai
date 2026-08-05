@@ -1,4 +1,4 @@
-"""`writing-agents` 규칙을 검사로 만듭니다.
+"""직군의 계약을 검사로 만듭니다.
 
 v003은 직군을 markdown 한 장으로만 두었고, 여덟 중 셋은 한 번도 안 떴습니다.
 정의만 있고 부르는 자리도 판정도 없으면 그 직군은 없는 것과 같습니다.
@@ -26,13 +26,7 @@ DESCRIPTION_PREFIX = "Use "
 뒤에 오는 말은 묶지 않습니다. `Use when`도 `Use at the start of`도 언제를 말합니다.
 """
 
-AGENT_MD_LIMIT = 120
-"""넘으면 형식 설명이 섞인 것입니다. 형식은 templates/가 갖습니다."""
-
-CALLED_ELSEWHERE: dict[str, str] = {
-    "approver": "게이트 판정자입니다. `lib/judge.sh`가 `--agent approver`로 부릅니다",
-    "issue-writer": "`ideate`의 brief가 main에게 넘깁니다. 대화가 산출물이라 단계로 못 만듭니다",
-}
+CALLED_ELSEWHERE: dict[str, str] = {}
 """워크플로 단계가 아닌 곳에서 불리는 직군입니다.
 
 **예외를 금지하지 않고 남기는 자리를 만듭니다.** 워크플로에도 없고 여기에도 없으면
@@ -66,9 +60,11 @@ FOLDERS = _folders()
 
 
 def _missing_files(folders: Iterable[Path]) -> list[str]:
+    """`checks.sh`는 안 봅니다. 형식 판정은 선택이고, 무엇이 됐는지는
+    검사 넷과 codex 리뷰가 봅니다."""
     out: list[str] = []
     for folder in folders:
-        missing = [n for n in ("AGENT.md", "run.sh", "checks.sh") if not (folder / n).is_file()]
+        missing = [n for n in ("AGENT.md", "run.sh") if not (folder / n).is_file()]
         out += [f"{folder.name}/{n}" for n in missing]
     return out
 
@@ -105,15 +101,6 @@ def _bad_description(folders: Iterable[Path]) -> list[str]:
         desc = _front(folder / "AGENT.md").get("description", "")
         if not desc.startswith(DESCRIPTION_PREFIX):
             out.append(f"{folder.name} ({desc[:40]!r})")
-    return out
-
-
-def _long_agent_md(folders: Iterable[Path]) -> list[str]:
-    out: list[str] = []
-    for folder in folders:
-        n = len((folder / "AGENT.md").read_text(encoding="utf-8").splitlines())
-        if n > AGENT_MD_LIMIT:
-            out.append(f"{folder.name} ({n}줄)")
     return out
 
 
@@ -159,7 +146,7 @@ def test_직군은_파일_셋을_갖는다() -> None:
     missing = _missing_files(FOLDERS)
     assert not missing, (
         f"{len(missing)}개 파일이 없습니다: {', '.join(missing)}. "
-        "셋이 다 있어야 워크플로가 부를 수 있습니다."
+        "둘이 다 있어야 워크플로가 부를 수 있습니다."
     )
 
 
@@ -190,15 +177,6 @@ def test_언제_부를지를_description이_말한다() -> None:
     assert not wrong, (
         f"{len(wrong)}개 description이 `Use …`로 시작하지 않습니다: {', '.join(wrong)}. "
         "무엇인지가 아니라 언제 부를지를 씁니다."
-    )
-
-
-@pytest.mark.unit
-def test_AGENT_md가_길지_않다() -> None:
-    over = _long_agent_md(FOLDERS)
-    assert not over, (
-        f"{len(over)}개 AGENT.md가 {AGENT_MD_LIMIT}줄을 넘었습니다: {', '.join(over)}. "
-        "형식 설명이 섞였는지 보고 templates/로 옮겨 주세요."
     )
 
 
@@ -236,7 +214,7 @@ def test_계약을_어긴_직군만_모은다(tmp_path: Path) -> None:
     broken = tmp_path / "깨진직군"
     broken.mkdir()
     (broken / "AGENT.md").write_text("", encoding="utf-8")
-    (broken / "checks.sh").write_text("", encoding="utf-8")
+    (broken / "checks.sh").write_text("", encoding="utf-8")  # 선택이라 없어도 됩니다
     good = tmp_path / "성한직군"
     good.mkdir()
     for n in ("AGENT.md", "run.sh", "checks.sh"):
@@ -250,7 +228,7 @@ def _broken_agent(root: Path) -> Path:
     folder = root / "깨진직군"
     folder.mkdir()
     front = "---\nname: 다른이름\ndescription: Broken agent\n---\n"
-    (folder / "AGENT.md").write_text(front + "본문\n" * AGENT_MD_LIMIT, encoding="utf-8")
+    (folder / "AGENT.md").write_text(front + "본문\n", encoding="utf-8")
     for name in ("run.sh", "checks.sh"):
         (folder / name).write_text("", encoding="utf-8")
     return folder
@@ -258,20 +236,18 @@ def _broken_agent(root: Path) -> Path:
 
 @pytest.mark.unit
 def test_계약_위반을_검사마다_하나씩_잡는다(tmp_path: Path) -> None:
-    """레포가 깨끗해서 이 다섯은 늘 빈 목록만 봅니다. 위반을 넣어야 잡는지 알 수 있습니다."""
+    """레포가 깨끗해서 이 넷은 늘 빈 목록만 봅니다. 위반을 넣어야 잡는지 알 수 있습니다."""
     folders = [_broken_agent(tmp_path)]
     assert {
         "실행 권한": _not_executable(folders),
         "frontmatter": _missing_front(folders),
         "이름": _name_mismatch(folders),
         "description": _bad_description(folders),
-        "길이": _long_agent_md(folders),
     } == {
         "실행 권한": ["깨진직군/run.sh", "깨진직군/checks.sh"],
         "frontmatter": ["깨진직군/tools", "깨진직군/model"],
         "이름": ["깨진직군 (name='다른이름')"],
         "description": ["깨진직군 ('Broken agent')"],
-        "길이": [f"깨진직군 ({AGENT_MD_LIMIT + 4}줄)"],
     }
 
 

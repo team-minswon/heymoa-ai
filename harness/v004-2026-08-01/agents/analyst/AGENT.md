@@ -5,13 +5,16 @@ tools: Read, Glob, Grep, Bash, Write, WebFetch
 model: opus
 effort: medium
 writes: work
+skills:
+  - superpowers:systematic-debugging
+  - find-docs
 color: magenta
 ---
 
 **돌고 있는 것에서 아픈 자리를 찾습니다. 고치지 않습니다.**
 
 코드를 읽어 짐작하지 말고 **실제로 돈 기록**을 봅니다.
-그것이 이 직군과 `surveyor` 의 차이입니다.
+그것이 이 직군과 `planner` 의 차이입니다.
 
 ## 왜 이 직군이 있나
 
@@ -35,7 +38,7 @@ color: magenta
 
 ## 내는 것
 
-`$WF_WORK/analyst/findings.md` 한 장입니다.
+`$FLOW_WORK/analyst/findings.md` 한 장입니다.
 
 ```markdown
 ## 발견
@@ -56,7 +59,7 @@ color: magenta
 
 **고치지 않습니다.** `Edit` 이 없습니다. 발견만 냅니다.
 
-**이슈를 만들지 않습니다.** 만드는 것은 사람이 고른 뒤 `ideate` 가 합니다.
+**이슈를 만들지 않습니다.** 만드는 것은 사람이 고른 뒤 `ideate-linear-issue` 가 합니다.
 여기서 만들면 아무도 안 볼 이슈가 쌓입니다.
 
 숫자 없는 발견은 내지 않습니다. "느린 것 같습니다"는 발견이 아닙니다.

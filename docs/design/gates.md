@@ -74,16 +74,20 @@ GitHub CI는 2026-08-03에 지웠다. Actions 과금이 이유다. 되돌리려�
 
 | 파일 | 무엇을 막나 |
 |---|---|
-| `tests/unit/rules/test_code_size.py` | 함수 30줄 · 파일 250줄 · 설명이 코드보다 많음 · 모듈 docstring 10줄 · 선을 안 넘게 된 면제가 남아 있음 |
-| `tests/unit/rules/test_shell_size.py` | 하네스 셸 파일 250줄 · 설명이 코드보다 많음 · 낡은 면제 |
-| `tests/unit/rules/test_agents.py` | 직군 파일 셋 누락 · frontmatter 누락 · `AGENT.md` 120줄 · 부르는 자리 없음 · 낡은 면제 |
-| `tests/unit/rules/test_workflows.py` | 없는 단계로 분기 · 없거나 실행 불가인 게이트 판정자 · 아무도 안 주는 `WF_*` 요구 |
+| `tests/unit/rules/test_agents.py` | 직군 파일 둘 누락 · frontmatter 누락 · 이름 불일치 · 부르는 자리 없음 · 낡은 면제 |
+| `tests/unit/rules/test_workflows.py` | 없는 단계로 분기 · 없거나 실행 불가인 게이트 판정자 · 없는 곳을 가리키는 `extends` · 아무도 안 주는 `FLOW_*` 요구 |
+| `tests/unit/rules/test_conventions.py` | 규약 밖 브랜치명 · 명사형이 아닌 커밋 제목 |
+| `tests/unit/rules/test_verify_cache.py` | 빈 캐시를 통과로 읽음 |
 | `tests/unit/rules/test_docs_index.py` | 색인에 없는 문서 · 없는 파일을 가리키는 색인 · ADR 표와 frontmatter 불일치 |
 | `tests/unit/rules/test_architecture_doc.py` | 문서의 폴더·엔드포인트 표가 실제와 다름 |
 | `tests/unit/rules/test_markers.py` | 계층 마커 누락 · **과금되는 계층이 기본 실행에 섞임** |
 | `tests/unit/rules/test_assembly_parity.py` | 프로덕션이 엮는 것을 테스트가 안 엮음 · 대역에 이유 없음 |
-| `tests/unit/rules/test_conventions.py` | 브랜치·커밋 규약 스크립트 자체의 회귀 |
-| `tests/unit/rules/test_squash_naming.py` | squash 제목·본문 형식 |
+
+**크기로 판정하던 검사는 걷었습니다.** 함수·파일·`AGENT.md` 줄 수를 세던 셋
+(`test_code_size.py` · `test_shell_size.py` 와 `test_agents.py` 의 분량 검사)이
+있었는데, 그러면 쪼갤 이유가 있어서가 아니라 검사를 통과하려고 쪼개게 됩니다.
+선을 넘은 것은 사람과 codex 리뷰가 봅니다. 기준은
+[`writing-code`](../../harness/current/rules/writing-code.md) 에 있습니다.
 
 ### ⑤ 레이어 — import-linter (`pyproject.toml`)
 

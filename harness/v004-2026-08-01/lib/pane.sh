@@ -10,7 +10,7 @@
 # 같은 이름으로 다시 열면 먼저 닫습니다 — 두 번 불러도 하나만 남습니다.
 # `--of`를 생략하면 지금 이 pane 을 가릅니다.
 #
-# 등록부는 `$WF_DIR/panes.tsv` 이고 `이름 · 종류 · id` 세 칸입니다.
+# 등록부는 `$FLOW_DIR/panes.tsv` 이고 `이름 · 종류 · id` 세 칸입니다.
 # 터미널이 죽으면 등록부만 남는데, 닫기가 실패해도 조용히 지나갑니다.
 
 set -uo pipefail
@@ -20,7 +20,7 @@ self="${TMUX_PANE:-${WEZTERM_PANE:-}}"
 self="${self#%}"
 [ -n "$self" ] || { echo "터미널 pane 밖입니다." >&2; exit 1; }
 
-# 등록부는 **세션** 것입니다. `WF_DIR` 을 쓰면 러너가 그것을 워크플로 자리로 바꿔서
+# 등록부는 **세션** 것입니다. `FLOW_DIR` 을 쓰면 러너가 그것을 워크플로 자리로 바꿔서
 # 세션 등록부와 갈립니다. 그러면 갱신이 안 되고 pane 이 늘기만 합니다.
 # pane 은 터미널에 붙어 있지 실행에 붙어 있지 않습니다
 runs="${HARNESS_RUNS:-$root/.harness/runs}"
@@ -63,14 +63,14 @@ _close() {
   _forget "$1"
 }
 
-# 등록부가 사라지면 pane이 샙니다. 보드 pane은 제목이 `wf:`로 시작하니 그걸로 줍습니다.
+# 등록부가 사라지면 pane이 샙니다. 보드 pane은 제목이 `flow:`로 시작하니 그걸로 줍습니다.
 # 살아 있는 세션 것까지 죽이지 않게, 모든 등록부를 합쳐서 빼고 남은 것만 봅니다
 _sweep() {
   local live id title
   live=$(cat "$runs"/*/panes.tsv 2>/dev/null | cut -f3 | tr '\n' ' ')
   if command -v wezterm >/dev/null 2>&1; then
     while IFS=$'\t' read -r id title; do
-      case "$title" in wf:*) ;; *) continue ;; esac
+      case "$title" in flow:*) ;; *) continue ;; esac
       case " $live " in *" $id "*) continue ;; esac
       wezterm cli kill-pane --pane-id "$id" 2>/dev/null && echo "떠돌던 것 정리: $id ($title)"
     done < <(wezterm cli list --format json 2>/dev/null |
@@ -79,7 +79,7 @@ for p in json.load(sys.stdin): print(p["pane_id"], p["title"], sep="\t")' 2>/dev
   fi
   [ -n "${TMUX:-}" ] || return 0
   while IFS=' ' read -r id title; do
-    case "$title" in wf:*) ;; *) continue ;; esac
+    case "$title" in flow:*) ;; *) continue ;; esac
     case " $live " in *" $id "*) continue ;; esac
     tmux kill-pane -t "$id" 2>/dev/null && echo "떠돌던 것 정리: $id ($title)"
   done < <(tmux list-panes -a -F '#{pane_id} #{pane_title}' 2>/dev/null)

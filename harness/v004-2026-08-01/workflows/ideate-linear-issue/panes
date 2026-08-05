@@ -1,0 +1,4 @@
+# 이름      위치   퍼센트 기준       무엇
+# 대화가 주인공입니다. 후보만 옆에 세웁니다
+candidates right 35    -          @cards 후보
+log        bottom 25    candidates @log
