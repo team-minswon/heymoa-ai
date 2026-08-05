@@ -31,9 +31,9 @@ _screen_on() {
 
 # 보드 섹션 줄임말을 실제 명령으로 폅니다.
 #
-# **보드는 세션 자리를 봅니다.** 자기 워크플로 자리를 주면 `follow_wf` 가 따라갈
-# `meta wf` 줄을 못 찾아서, `work` 를 돌리는 동안 자식(`pick`·`design`)의 진행이
-# 안 보이고 상위 네 단계만 남습니다. 이슈를 돌릴 때 화면이 오히려 멍청해집니다
+# **보드는 세션 자리를 봅니다.** 러너가 세션 상태에 `meta wf <이름> <자리>` 를
+# 남기고 보드가 그것을 따라가는 구조입니다. 워크플로 자리를 바로 주면 그 줄을
+# 못 찾아서 지금 무엇이 도는지를 잃습니다
 _screen_cmd() {
   local board pane dir
   board=$(_screen_board)
@@ -62,16 +62,18 @@ screen_open() {
 
   # `기준` 은 어느 pane 을 쪼갤지입니다. `-` 면 이 세션(main)을 쪼갭니다.
   # 없으면 셋 다 main 을 다시 쪼개서 내 자리가 계속 줄고 비율이 의도와 달라집니다
-  local of
+  local of err
   while read -r name where pct of rest; do
     case "$name" in '' | '#'*) continue ;; esac
     # shellcheck disable=SC2046  # 인자 배열이 아니라 명령 한 줄을 넘깁니다
     cmd=$(_screen_cmd $rest)
-    [ "$of" = "-" ] && of=""
-    if bash "$pane" open "$name" "--$where" --percent "$pct" ${of:+--of "$of"} -- $cmd >/dev/null 2>&1; then
+    case "$of" in -) of="" ;; esac
+    # 사유를 삼키면 "안 붙었다"만 남습니다. 무엇이 없어서인지는 실행해야만 보이는데,
+    # 그때 화면에 아무것도 안 남으면 다음 실행에서 다시 처음부터 짚어야 합니다
+    if err=$(bash "$pane" open "$name" "--$where" --percent "$pct" ${of:+--of "$of"} -- $cmd 2>&1); then
       wf_log "화면 · $name"
     else
-      wf_log "화면을 못 붙였습니다 · $name"
+      wf_log "화면을 못 붙였습니다 · $name — ${err##*$'\n'}"
     fi
   done <"$f"
 }
