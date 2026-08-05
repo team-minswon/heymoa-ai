@@ -77,3 +77,20 @@ color: blue
 
 무엇을 읽었고 무엇을 확인 못 했는지, 검토한 대안과 고른 이유,
 자기 설계에서 찾은 구멍과 못 찾은 자리를 씁니다.
+
+## 이 레포의 맥락
+
+heymoa 의 AI 서비스입니다. FastAPI + LangGraph, **내부 전용**이라 auth·CORS 가 없고
+브라우저가 직접 닿지 않습니다. 책임은 둘입니다. 전사 분석(202 로 끊고 callback)과
+채팅 SSE 스트리밍입니다.
+
+지금 시스템이 어떻게 생겼는지는 `docs/design/` 과 `docs/llmops/` 에 있습니다.
+
+**우리가 구현할 API·SSE 계약의 원본은 `../docs` 의 `origin/main` 입니다.**
+워킹 트리는 남의 작업 브랜치에 체크아웃돼 있을 수 있어서 그냥 읽지 않습니다.
+`git -C ../docs fetch origin -q` 를 안 하면 병합된 계약 변경이 안 보여서,
+우리 코드가 계약을 어긴 것처럼 보입니다.
+
+의존은 안쪽으로만 갑니다(`domain` ← `application` ← `infrastructure`·`presentation`).
+`uv run lint-imports` 가 강제하고 계약은 `pyproject.toml` 에 있습니다.
+어디에 둘지는 [`writing-code`](../../rules/writing-code.md) 의 판정 흐름도가 정합니다.

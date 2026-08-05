@@ -71,3 +71,14 @@ Status(`DONE` / `DONE_WITH_CONCERNS` / `BLOCKED`), 커밋 SHA 와 제목,
 프롬프트를 고쳤으면 **eval 이 필요하다고 적습니다.**
 
 확신이 없으면 `DONE_WITH_CONCERNS` 입니다. 조용히 넘기지 않습니다.
+
+## 이 레포의 함정
+
+| 무엇 | 조심할 것 |
+|---|---|
+| 계약 | 원본은 `../docs` 의 **`origin/main`**. 읽기 전에 `git -C ../docs fetch origin -q` |
+| 비동기 경계 | 202 로 끊고 큐에서 처리합니다. **`ContextVar` 가 큐를 못 건너갑니다** |
+| `toolCredentials` | LangGraph `context=` 로만 흐릅니다. `configurable` 에 넣으면 checkpoint 에 영속화됩니다 |
+| 관측성 | 로그는 서비스 흐름만, 그래프 내부는 Langfuse 가 봅니다. 노드 안에 로그를 넣지 않습니다 |
+| 레이어 | `uv run lint-imports` 가 방향을 강제합니다. 계약은 `pyproject.toml` |
+| 한국어 | 사람에게 보이는 표면(주석·docstring·커밋)은 존댓말입니다 |
