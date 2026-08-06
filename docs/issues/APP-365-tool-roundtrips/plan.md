@@ -228,6 +228,172 @@ uv run pytest -m "eval and not integration and not e2e" tests/evaluation/chatbot
 기본값이나 계약을 바꾼 것이 있으면 `docs/decisions/`에 ADR 한 장을 더하고
 `docs/README.md`의 결정 표에도 한 줄을 더한다 (안 더하면 `test_docs_index.py`가 빨개진다).
 
+## 리뷰 1회차: 병렬을 켠 자리의 세 구멍
+
+4단계(`parallel_tool_calls=True`)가 들어간 뒤 codex 리뷰가 셋을 냈다. 셋 다 **이 세션에서
+재현했다.** 아래 재현 명령과 출력이 근거다.
+
+| # | 무엇 | 재현 | 나온 값 |
+|---|---|---|---|
+| 6 | 호출 하나의 예외가 그 메시지의 결과 전부를 버린다 | `test_direct_parallel.py`의 strict xfail | `xfailed` (그 경로가 실재한다는 뜻) |
+| 7 | 한 메시지에 실린 같은 호출 둘이 **둘 다** 돈다 | `_once([("read","n1"),("read","n1")])` | `runs=['n1','n1']` |
+| 8 | 겹친 도구 시간이 두 번 더해져 `residual_ms`가 음수가 된다 | `stage(TOOL)` 100ms 둘을 `asyncio.gather` | `total_ms=101 tool_ms=201 residual_ms=-101` |
+
+```mermaid
+flowchart LR
+    A[6. 호출별 실패 격리<br/>`direct_tools`] --> B[7. 지문을 실행 전에 예약<br/>`direct_tools`]
+    B --> C[8. 겹친 구간을 한 번만 세기<br/>`metrics`]
+    C --> D[9. 문서 세 줄<br/>ADR · agent-design]
+```
+
+셋 다 병렬을 켜기 전에는 **드러나지 않던** 자리다. 6·7은 한 메시지에 호출이 하나뿐이면
+성립하지 않고, 8은 `stage()`가 겹치지 않으면 정확하다.
+
+### 6. 호출 하나의 실패를 그 호출에 가둔다
+
+`ToolNode`의 기본 `handle_tool_errors`는 `_default_handle_tool_errors`이고, 그것은
+`ToolInvocationError`(인자 검증 실패)가 아니면 **다시 올린다**
+(`langgraph/prebuilt/tool_node.py`). 직결 도구 `notes_read`·`transcripts_search`는
+`external_tool` 경계 밖이라 `context.sources`가 낸 `ContextUnavailableError`가 그대로
+올라가고, `GraphSession`이 그것을 `TurnFailed`로 바꾼다.
+
+**과장하지 않는다.** 병렬 전에도 이 예외 하나가 턴을 죽였다. 병렬이 바꾼 것은 **같이
+성공한 형제 호출의 결과까지 같이 버려진다**는 것이다. 노트 넷을 한 번에 읽는 턴에서
+서버가 하나에만 5xx를 내면, 성공한 셋의 본문이 이력에 남지 않고 사용자는 오류 문구만 본다.
+
+`branches/direct_tools.py`의 `wrap`에서 `execute(request)`를 감싸고, 잡은 것은
+`refuse(call, UNAVAILABLE, status="error")`로 그 호출에만 답한다.
+
+**잡는 범위는 `DomainError`까지다.** `tools/boundary.py`가 이미 같은 선을 그어 두었다 —
+외부가 낸 실패는 문구로 바꾸고 `TypeError` 같은 우리 버그는 안 덮는다. 직결 도구가 밖으로
+내는 실패는 `HttpContextSource._get`이 전부 `ContextUnavailableError`로 좁혀 놓았으므로
+이 선으로 실제 장애 경로가 덮인다. 문구는 코드 상수로 둔다(`UNAVAILABLE`). 프롬프트로
+빼지 않는 이유는 이것이 모델의 행동을 바꾸려는 지시가 아니라 실패 사실 통보이기 때문이다.
+잡을 때 `logger.warning`으로 도구 이름과 예외 타입을 남긴다. 본문은 안 남긴다 —
+전사가 로그에 섞인다.
+
+`GraphBubbleUp`(승인 `interrupt`)은 `ToolNode`가 우리 wrap 밖에서 먼저 다루고, 직결
+갈래에는 승인이 없다. 건드리지 않는다.
+
+판정:
+
+```bash
+uv run pytest tests/unit/infrastructure/agent/chatbot/test_direct_parallel.py -m "not eval"
+```
+
+`xfail(strict=True)` 마커를 지운다. 안 지우면 고친 순간 XPASS로 빨개진다.
+
+### 7. 지문을 실행 **전에** 예약한다
+
+지금은 `mark in executed_tools`를 보고 `await execute(...)` 뒤에 `add`한다. `_arun_one`이
+`asyncio.gather`로 도는 자리라 같은 메시지의 두 호출이 둘 다 검사를 통과한다. 위 표의
+`runs=['n1','n1']`이 그것이다.
+
+검사 직후 `add`하고, 실패했으면 `discard`한다. 검사와 예약 사이에 `await`가 없으므로
+이벤트 루프가 끼어들 자리가 없다.
+
+```
+mark = fingerprint(...)
+if mark in executed: return refuse(..., duplicate)
+executed.add(mark)                      # 예약
+try:    result = normalize(await execute(...))
+except: executed.discard(mark); raise   # 6단계의 격리가 여기서 받는다
+if 실패: executed.discard(mark)
+```
+
+**받아들이는 손실이 하나 있다.** 같은 메시지에 같은 호출이 둘 있고 첫째가 실패하면,
+둘째는 이미 「중복」으로 답한 뒤라 재시도가 그 왕복에서는 안 된다. 다음 왕복에서는
+`discard` 덕에 돈다. 반대로 예약을 안 하면 매번 두 번 부르게 되고, 그것이 이 이슈가
+줄이려던 것 자체다.
+
+**계약이 하나 바뀐다.** `test_direct_parallel.py`의
+`test_실패한_호출은_지문에_안_남아_다시_돌_수_있다`가 지금 `runs == ["n1","n1"]`을 기대한다.
+같은 메시지 안의 이야기라 이제 한 번만 돈다. 그 테스트는 **왕복을 넘긴 재시도**로 다시
+쓴다(첫 메시지에서 실패 → 둘째 메시지에서 같은 인자로 재시도 → 돈다). 실패 뒤 재시도가
+살아 있다는 것은 `test_direct_repeats.py`가 이미 순차로 지킨다.
+
+판정:
+
+```bash
+uv run pytest tests/unit/infrastructure/agent/chatbot -m "not eval"
+```
+
+### 8. 겹친 구간을 한 번만 센다
+
+`TurnMetrics.stage()`는 구간마다 지속 시간을 더한다. 순차일 때는 그것이 벽시계 분해와
+같지만 병렬에서는 아니다. 위 표의 `tool_ms=201 / total_ms=101 / residual_ms=-101`이다.
+`agent-design.md`가 `residual_ms`를 「잰 층의 합과 총소요의 차이」로 정의해 뒀으니
+이 값은 정의를 어긴다. 대시보드에서 음수 잔차는 「계측 못 한 구간」으로도 안 읽힌다.
+
+이름마다 **동시에 열려 있는 수**를 세고, 0 → 1에서 시각을 잡고 1 → 0에서만 더한다.
+겹친 구간의 합집합이라 벽시계와 같아진다.
+
+| 무엇 | 어디 |
+|---|---|
+| `stage_depth: dict[str, int]` · `stage_started: dict[str, float]` | `infrastructure/observability/metrics.py` |
+| `stage()` 진입·이탈 계산 | 같은 파일. `stages`·`ttft_stages`·`residual` 계산식은 안 바꾼다 |
+
+`entry`(첫 단계 전 시간)는 지금처럼 **가장 먼저 열린 단계**에서 정한다. `ttft_stages`는
+첫 산출물 시점에 닫혀 있는 구간까지만 갖는다 — 지금도 그렇다.
+
+판정:
+
+```bash
+uv run pytest tests/unit/infrastructure/observability/test_metrics.py -m "not eval"
+harness/current/bin/checks
+```
+
+### 9. 문서 세 줄
+
+| 어디 | 무엇 |
+|---|---|
+| `docs/decisions/2026-08-06-parallel-direct-tool-calls.md` | 「무엇을 잃을 수 있나」에 한 줄. **병렬은 호출별 실패 격리를 전제로 한다**. 격리가 빠지면 이득이 아니라 손실이다 |
+| `docs/issues/APP-298-layer-restructure/agent-design.md` | 계측 문단에 한 줄. 겹친 구간은 한 번만 센다(합집합) |
+| `findings.md` | 5단계 표의 「무엇을 잃나」 칸에 7단계의 손실(같은 메시지 안 실패 재시도 1회 유예)을 적는다 |
+
+새 ADR은 안 만든다. 셋 다 이미 있는 결정(병렬 허용)을 성립시키는 조건이라 그 ADR 안에
+있어야 같이 읽힌다. `docs/README.md`의 결정 표는 안 건드린다.
+
+## 리뷰 1회차 테스트 케이스
+
+### 실패 격리 (`test_direct_parallel.py`)
+
+| 무엇 | 기대 |
+|---|---|
+| 병렬 둘 중 하나가 `ContextUnavailableError`를 올림 | 답이 둘. 실패한 쪽만 `status="error"` |
+| 같은 상황에서 성공한 쪽 | 본문이 그대로 남는다. **버려지지 않는다** |
+| 병렬 둘 중 하나가 `RuntimeError`를 올림 | **그대로 올라간다.** 우리 버그를 문구로 덮지 않는다 |
+| 격리된 실패의 지문 | 안 남는다. 다음 왕복에 같은 인자로 다시 돈다 |
+
+### 예약 (`test_direct_parallel.py`)
+
+| 무엇 | 기대 |
+|---|---|
+| 한 메시지에 같은 인자 호출 둘 | 도구는 **한 번** 돈다. 답은 둘이고 둘째는 중복 안내 |
+| 한 메시지에 다른 인자 호출 둘 | 둘 다 돈다 |
+| 한 메시지의 첫째가 실패 · 둘째가 같은 인자 | 둘째는 중복 안내(그 왕복에서는 재시도 없음). **다음 메시지에서는 돈다** |
+
+### 겹친 계측 (`test_metrics.py`)
+
+| 무엇 | 기대 |
+|---|---|
+| 같은 이름 stage 둘을 겹쳐서 (각 100ms, 총 벽시계 100ms) | `tool_ms`가 약 100. 200이 아니다 |
+| 같은 상황의 `residual_ms` | **0 이상.** 음수면 정의를 어긴 것이다 |
+| 순차로 두 번 (각 50ms) | 약 100. 겹치지 않으면 지금과 같다 |
+| 서로 다른 이름 둘을 겹쳐서 | 각자 자기 벽시계. 이름끼리는 안 섞인다 |
+| 안쪽에 같은 이름을 한 번 더 (중첩) | 바깥 구간만큼만. 두 번 안 센다 |
+
+## 리뷰 1회차에서 검토했고 안 고른 것
+
+| 대안 | 왜 안 골랐나 |
+|---|---|
+| 6단계를 `ToolNode(handle_tool_errors=...)`로 | 한 줄로 끝나고 wrap이 낸 예외까지 덮는다. 하지만 그 경로는 `normalize()`를 안 거쳐서 상한·`artifact` 규약이 실패 답에만 갈린다. 잡는 범위도 「전부 아니면 타입 목록」이라 `boundary.py`가 그은 선과 다른 선이 하나 더 생긴다 |
+| 6단계에서 `Exception`을 통째로 잡기 | 장애는 다 덮이지만 우리 버그가 「도구를 지금 쓸 수 없습니다」로 조용히 나간다. `boundary.py`가 같은 이유로 좁게 잡고 있다. 실제 장애 경로(`ContextUnavailableError`)가 `DomainError` 안에 있어서 넓힐 이유가 없다 |
+| 7단계를 `asyncio.Lock`으로 | 검사와 예약 사이에 `await`가 없으면 락이 지키는 것이 없다. 없는 함정을 피하는 구조만 남는다 |
+| 7단계를 라우팅에서 중복 제거로 (같은 지문 호출을 모델 응답에서 미리 지운다) | 답 없는 `tool_call`이 남아 다음 모델 호출이 400으로 죽는다. 3-b가 라우팅을 안 쓴 이유와 같다 |
+| 8단계를 「병렬일 때 `tool_ms`를 안 잰다」로 | 도구가 총 소요의 몇 %인지가 이 이슈의 1단계 결론 자체다. 그 값을 버릴 수 없다 |
+| 8단계를 구간 목록(시작·끝 쌍)을 다 모아 마지막에 합집합 계산으로 | 정확도가 같은데 턴마다 리스트가 자란다. 깊이 세기로 같은 답이 나온다 |
+
 ## 검토했고 안 고른 것
 
 | 대안 | 왜 안 골랐나 |
@@ -294,6 +460,9 @@ uv run pytest -m "eval and not integration and not e2e" tests/evaluation/chatbot
 | 직결 + 핸드오프가 섞여서 | 거절 갈래. 지금 동작 그대로여야 한다 |
 | 병렬 둘 중 하나가 실패 | 나머지는 끝까지 간다 |
 
+이 표의 마지막 줄은 「결과가 실패로 오는 것」까지만 지켰다. **예외로 오는 것**은 안 지켰고
+그것이 리뷰 1회차의 6단계다. 나머지 케이스는 「리뷰 1회차 테스트 케이스」에 있다.
+
 ## 확인 못 한 것
 
 - **`gen_n / tool_n`은 위 6건에서만 냈다.** 2.40 · 1.50 · 1.67 · 2.00 · 1.50 · 2.00으로
@@ -310,6 +479,15 @@ uv run pytest -m "eval and not integration and not e2e" tests/evaluation/chatbot
   `outcome=aborted`로 갈리기를 기대하지만 검증 안 했다
 - **08-04 표본이 얇다.** luna 이관 뒤 `tools>=4` trace가 2건이다. 1단계 표가 "이미 빠르다"로
   나와도 그 결론이 2건에 얹혀 있다는 것을 `findings.md`에 적어야 한다
+- **6단계: 실제로 모델이 같은 메시지에 `notes_read`를 여러 개 싣는지 운영에서 확인 못 했다.**
+  병렬을 켠 뒤의 trace가 아직 없다. 재현은 전부 단위 테스트로 했다. `tool_seq`가 쌓이면
+  보이는데 그것은 배포 뒤다
+- **6단계: `ContextUnavailableError` 말고 어떤 것이 직결 도구에서 새어 나오는지 전수로 안 봤다.**
+  `HttpContextSource._get`이 좁히는 것까지 읽었고, `rendering.notes`가 무엇을 올릴 수 있는지는
+  안 봤다. 좁게 잡는 선택이라 못 잡은 것은 지금처럼 턴을 죽인다 — 나빠지지는 않는다
+- **8단계: `ttft_stages`가 병렬 구간과 만나면 무엇이 되는지 실측 안 했다.** 첫 토큰 시점에
+  열려 있던 구간이 스냅샷에 안 들어가는 것은 지금과 같지만, 병렬에서는 그 「열려 있는 구간」이
+  둘 이상일 수 있다. `ttft_model_ms`가 그만큼 커 보인다. 값의 방향만 알고 크기는 모른다
 
 ## 내 설계에서 찾은 구멍
 
@@ -326,6 +504,15 @@ uv run pytest -m "eval and not integration and not e2e" tests/evaluation/chatbot
   호출 6번이 각각 무엇을 기다리는지를 못 갈랐다. 프리필이 커져서인지, 강도 때문인지,
   네트워크인지 지금 데이터로 안 갈린다. 갈리려면 generation별 `input` 토큰과 latency의
   상관을 봐야 하는데 그것을 1단계 스크립트가 안 낸다. **이것이 다음에 팔 자리다**
+- **리뷰 1회차가 낸 셋을 내가 4단계 설계 때 못 봤다.** 셋 다 「병렬을 켠다」의 직접적인 귀결인데,
+  4단계의 테스트 표에 「병렬 둘 중 하나가 실패」를 적으면서 그 실패를 **결과**로만 상상했다.
+  예외·경쟁·계측 누적은 전부 「한 번에 하나」를 전제한 코드가 깨지는 자리이고, 그것을 세는
+  질문(「지금 이 코드에서 동시성을 전제한 곳이 어디인가」)을 안 던졌다
+- **7단계의 손실을 내가 스스로 받아들였다.** 같은 메시지 안 실패 재시도가 한 왕복 늦어지는
+  것을 「받아들인다」고 적었지만, 그 빈도를 재는 계측이 없다. `refusals`처럼 세는 값을 넣을
+  수도 있었는데 필드를 하나 더 늘리는 값이 그만하다고 판단했다. 틀렸으면 배포 뒤에도 안 보인다
+- **못 찾은 자리:** 8단계의 합집합 계산이 `stage()` 밖의 다른 누적(`record_usage`·`ttft_stages`)과
+  어긋나는 조합이 있는지 못 찾았다. 찾아본 것은 이름 하나의 겹침·중첩·순차 셋뿐이다
 
 ## 계획과 다르게 간 것
 
