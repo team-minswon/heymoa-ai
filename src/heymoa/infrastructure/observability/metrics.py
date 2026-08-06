@@ -111,6 +111,18 @@ class TurnMetrics:
 
     events: int = 0
     tools: int = 0
+    """실행된 도구 호출의 수입니다. **왕복 수가 아닙니다.**
+
+    한 모델 응답이 도구를 넷 부르면 여기는 4이고 왕복은 1입니다. 근거를 몇 개
+    읽었나가 이 값이고, 그것은 왕복을 줄여도 유지돼야 하는 값입니다.
+    """
+
+    tool_batches: int = 0
+    """도구를 부른 모델 응답의 수입니다. 사용자가 기다린 왕복이 이것입니다.
+
+    병렬 호출을 켠 이득이 여기서만 보입니다. `tools`로 재면 호출 넷을 한 번에 묶은
+    턴이 넷을 차례로 돈 턴과 같은 값으로 남습니다.
+    """
 
     tool_names: list[str] = field(default_factory=list)
     tool_marks: list[str] = field(default_factory=list)
@@ -197,6 +209,10 @@ class TurnMetrics:
         self.tool_names.append(name)
         self.tool_marks.append(fingerprint(name, args))
 
+    def count_tool_batch(self) -> None:
+        """도구를 부른 모델 응답 하나입니다. 그 응답에 호출이 몇 개든 왕복은 하나입니다."""
+        self.tool_batches += 1
+
     def count_refusal(self) -> None:
         self.refusals += 1
 
@@ -244,7 +260,7 @@ class TurnMetrics:
         logger.info(
             "실행 지표: feature=%s run_key=%s first_token_ms=%s total_ms=%d entry_ms=%d %s %s"
             " approval_wait_ms=%d residual_ms=%d prefill_tokens=%d cache_read_tokens=%d cache_write_tokens=%d"
-            " reasoning_tokens=%d output_tokens=%d events=%d tools=%d tool_seq=%s"
+            " reasoning_tokens=%d output_tokens=%d events=%d tools=%d tool_batches=%d tool_seq=%s"
             " tool_repeats=%d refusals=%d outcome=%s",
             self.feature,
             self.run_key,
@@ -262,6 +278,7 @@ class TurnMetrics:
             self.output_tokens,
             self.events,
             self.tools,
+            self.tool_batches,
             self._sequence(),
             self._repeats(),
             self.refusals,
@@ -333,7 +350,10 @@ class TurnMetrics:
             # 사람을 기다린 시간을 뺀 몫입니다. `total_seconds`는 안 건드립니다.
             # 그것을 고치면 이미 쌓인 분포와 비교가 끊깁니다.
             ("busy_seconds", total - self.approval_wait),
+            # 호출 수입니다. 이름과 달리 왕복이 아니지만 정의를 안 바꿉니다 —
+            # 바꾸면 이미 쌓인 분포와 비교가 끊깁니다. 왕복은 아래 값이 갖습니다.
             ("tool_roundtrips", float(self.tools)),
+            ("tool_batches", float(self.tool_batches)),
         ]
         if self.first_output is not None:
             scores.append(("ttft_seconds", self.first_output - self.started))

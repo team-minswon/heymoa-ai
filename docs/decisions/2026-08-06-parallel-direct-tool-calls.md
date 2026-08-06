@@ -45,6 +45,13 @@ APP-365에서 `orchestrator/model.py`의 `bind_tools(..., parallel_tool_calls=Fa
 받아들인 손실이 하나 있다 — 한 메시지 안에서 첫 호출이 실패하면 같은 인자의 형제 호출은
 그 왕복에서 재시도하지 못하고 다음 왕복으로 밀린다.
 
+## 이득을 어디서 보나
+
+`tool_batches`다. 도구를 부른 모델 응답의 수이고, 로그와 trace 점수에 같이 나간다.
+`tools`(=점수 `tool_roundtrips`)는 호출 수라 병렬로 묶어도 안 줄어든다. 노트 넷을 읽는
+턴은 병렬 전이 `tools=4 tool_batches=4`, 병렬 뒤가 `tools=4 tool_batches=1`이다.
+이 결정의 효과를 그 둘의 차로 본다.
+
 ## 되돌리는 조건
 
 하나라도 걸리면 `parallel_tool_calls=False`로 되돌린다.

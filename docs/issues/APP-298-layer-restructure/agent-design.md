@@ -233,9 +233,15 @@ approval_wait_ms                              사람이 승인 버튼을 누르�
 residual_ms                                   잰 층의 합과 총소요의 차이
 prefill_tokens · cache_read_tokens            프리필 크기와 캐시 적중 (usage_metadata)
 reasoning_tokens                              추론에 태운 출력 토큰
+tools · tool_batches                          실행된 도구 호출의 수와, 그것을 부른 모델 응답의 수
 tool_seq · tool_repeats                       무엇을 어떤 순서로 불렀나, 같은 것을 몇 번 (APP-365)
 refusals                                      맡을 갈래가 없어 거절로 답한 왕복 (APP-365)
 ```
+
+**`tools`는 왕복이 아니다.** 한 응답이 도구를 넷 부르면 `tools=4 tool_batches=1`이다.
+병렬 호출을 켠 이득은 `tool_batches`에서만 보인다 (APP-365). trace 점수의
+`tool_roundtrips`는 `tools`를 그대로 싣는다 — 이름이 왕복이지만 정의를 안 바꾼다.
+바꾸면 이미 쌓인 분포와 비교가 끊겨서, 왕복은 `tool_batches` 점수가 따로 갖는다.
 
 같은 이름의 구간이 겹쳐 열리면 겹친 몫을 한 번만 센다(합집합). 병렬 도구 호출 둘이
 각자 지속 시간을 더하면 벽시계보다 커져서 `residual_ms`가 음수가 된다 (APP-365).

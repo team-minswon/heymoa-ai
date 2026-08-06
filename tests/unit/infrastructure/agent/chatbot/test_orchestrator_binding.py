@@ -40,17 +40,24 @@ def _notes_read(note_id: str) -> tuple[str, None]:
 
 
 class _Model:
-    """`bind_tools`가 받은 인자만 받아 적습니다."""
+    """`bind_tools`가 받은 인자를 받아 적고, 시킨 만큼 도구를 부릅니다."""
 
-    def __init__(self) -> None:
+    def __init__(self, calls: int = 0) -> None:
         self.bound: dict[str, Any] = {}
+        self._calls = calls
 
     def bind_tools(self, tools: Any, **kwargs: Any) -> "_Model":
         self.bound = dict(kwargs)
         return self
 
     async def ainvoke(self, messages: Any, config: Any = None) -> Any:
-        return AIMessage(content="답입니다")
+        return AIMessage(
+            content="답입니다",
+            tool_calls=[
+                {"name": "notes_read", "args": {"note_id": f"n{index}"}, "id": f"c{index}"}
+                for index in range(self._calls)
+            ],
+        )
 
 
 class _NoContext(Retriever):
@@ -97,9 +104,10 @@ def _runtime() -> Runtime[AgentContext]:
     return Runtime(context=context)
 
 
-async def _bound() -> dict[str, Any]:
+async def _answered(calls: int, runtime: Runtime[AgentContext]) -> dict[str, Any]:
+    """모델 노드를 한 번 돌리고 `bind_tools`가 받은 인자를 냅니다."""
     profile = _profile()
-    model = _Model()
+    model = _Model(calls)
     node = build_model_node(
         profile,
         model,  # type: ignore[arg-type]
@@ -108,9 +116,27 @@ async def _bound() -> dict[str, Any]:
         _NoContext(),
         profile.limits.history,
     )
-    await node({MESSAGES: [HumanMessage("질문")]}, _runtime())
+    await node({MESSAGES: [HumanMessage("질문")]}, runtime)
     return model.bound
 
 
 async def test_한_번에_여러_도구를_부를_수_있다() -> None:
-    assert (await _bound())["parallel_tool_calls"] is True
+    assert (await _answered(0, _runtime()))["parallel_tool_calls"] is True
+
+
+async def test_도구_넷을_한_응답에_실어도_왕복은_하나다() -> None:
+    """왕복을 세는 자리가 모델 노드입니다. 도구가 시작되는 자리에서 세면 넷이 됩니다."""
+    runtime = _runtime()
+
+    await _answered(4, runtime)
+
+    assert runtime.context.metrics.tool_batches == 1
+
+
+async def test_도구를_안_부른_응답은_왕복이_아니다() -> None:
+    """그 응답이 최종 답입니다. 세면 도구 없는 턴이 왕복 하나로 남습니다."""
+    runtime = _runtime()
+
+    await _answered(0, runtime)
+
+    assert runtime.context.metrics.tool_batches == 0

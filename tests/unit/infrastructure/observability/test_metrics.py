@@ -68,7 +68,7 @@ def _finished(trace_id: str | None) -> TurnMetrics:
     return metrics
 
 
-def test_실행의_trace에_점수_넷이_붙는다(client: _Client) -> None:
+def test_실행의_trace에_점수_다섯이_붙는다(client: _Client) -> None:
     _finished("trace-abc")
 
     assert {score["name"] for score in client.scores} == {
@@ -76,6 +76,7 @@ def test_실행의_trace에_점수_넷이_붙는다(client: _Client) -> None:
         "total_seconds",
         "busy_seconds",
         "tool_roundtrips",
+        "tool_batches",
     }
 
 
@@ -708,3 +709,53 @@ def test_같은_호출_셋이면_반복이_둘이다(caplog: pytest.LogCaptureFi
             metrics.count_tool("search", {"q": "회의"})
 
     assert _fields(caplog)["tool_repeats"] == "2"
+
+
+def test_한_응답이_도구_넷을_불러도_왕복은_하나다(caplog: pytest.LogCaptureFixture) -> None:
+    """병렬로 묶은 이득이 왕복 수에 나타나는 자리입니다. 호출 수로 세면 안 줄어 보입니다."""
+    with caplog.at_level(logging.INFO), measure(CHAT, "chat-1", []) as metrics:
+        metrics.count_tool_batch()
+        for index in range(4):
+            metrics.count_tool("read", {"n": index})
+
+    assert _fields(caplog)["tool_batches"] == "1"
+
+
+def test_호출_수는_왕복과_따로_남는다(caplog: pytest.LogCaptureFixture) -> None:
+    """근거를 몇 개 읽었나는 왕복이 줄어도 유지돼야 합니다. 둘을 한 값으로 합치면 못 봅니다."""
+    with caplog.at_level(logging.INFO), measure(CHAT, "chat-1", []) as metrics:
+        metrics.count_tool_batch()
+        for index in range(4):
+            metrics.count_tool("read", {"n": index})
+
+    assert _fields(caplog)["tools"] == "4"
+
+
+def test_왕복을_두_번_돌면_둘로_쌓인다(caplog: pytest.LogCaptureFixture) -> None:
+    with caplog.at_level(logging.INFO), measure(CHAT, "chat-1", []) as metrics:
+        for _ in range(2):
+            metrics.count_tool_batch()
+            metrics.count_tool("read", {})
+
+    assert _fields(caplog)["tool_batches"] == "2"
+
+
+def test_도구를_안_부른_턴은_왕복이_0이다(caplog: pytest.LogCaptureFixture) -> None:
+    with caplog.at_level(logging.INFO), measure(CHAT, "chat-1", []):
+        pass
+
+    assert _fields(caplog)["tool_batches"] == "0"
+
+
+def test_왕복_수가_점수로도_남는다(client: _Client) -> None:
+    """`tool_roundtrips`는 호출 수 그대로 둡니다. 정의를 바꾸면 쌓인 분포와 비교가 끊깁니다."""
+    metrics = _metrics()
+    metrics.count_tool_batch()
+    metrics.count_tool("read", {"n": 1})
+    metrics.count_tool("read", {"n": 2})
+    metrics.bind_trace([_Handler("trace-abc")])
+    metrics.done()
+
+    scores = {score["name"]: score["value"] for score in client.scores}
+
+    assert (scores["tool_batches"], scores["tool_roundtrips"]) == (1.0, 2.0)
