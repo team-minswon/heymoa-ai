@@ -164,6 +164,13 @@ agent_run() {
   # `main`으로 잡혀서 누가 도는지가 사라집니다
   # 세션 id 를 미리 정해 남깁니다. 끝난 뒤 `claude --resume $(cat <자리>/session)` 으로
   # 그 대화를 이어받아 왜 그렇게 판단했는지 물을 수 있습니다
+  # `acceptEdits` 는 파일 편집만 통과시키고 Bash 는 승인을 기다립니다. 무인에는
+  # 답할 사람이 없어서 직군이 `git commit` 앞에서 멈추고, 아래 커밋 검사가 그것을
+  # 실패로 잡습니다. **사람이 없는 판에서만** 엽니다 — 그 판은 `_agent_require_sandbox`
+  # 가 워크트리 안이라고 확인한 뒤에만 여기 옵니다
+  local perm=acceptEdits
+  [ "$mode" = unattended ] && perm=bypassPermissions
+
   local t0 t1 sid
   sid=$(uuidgen | tr 'A-Z' 'a-z')
   printf '%s\n' "$sid" >"$work/session"
@@ -171,7 +178,7 @@ agent_run() {
   HARNESS_AGENT="$name" \
     HARNESS_READONLY="$([ "$(_agent_front "$dir/AGENT.md" writes)" = work ] && echo 1)" \
     claude -p --session-id "$sid" --output-format stream-json --verbose \
-    --agent "$name" --permission-mode acceptEdits "${opts[@]}" \
+    --agent "$name" --permission-mode "$perm" "${opts[@]}" \
     "$(cat "$work/prompt.md")" 2>"$work/stderr.log" |
     tee "$work/stream.jsonl" |
     _agent_stream "$name"
