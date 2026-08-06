@@ -178,11 +178,13 @@ agent_run() {
   sid=$(uuidgen | tr 'A-Z' 'a-z')
   printf '%s\n' "$sid" >"$work/session"
   t0=$(date +%s)
+  # **프롬프트는 stdin 으로 넘깁니다.** 인자로 주면 길이 한계에 걸립니다 — 지난 회차
+  # 리뷰를 실어 보내는 회차에서 실제로 넘쳤고, 직군이 뜨지도 못하고 죽었습니다
   HARNESS_AGENT="$name" \
     HARNESS_READONLY="$([ "$(_agent_front "$dir/AGENT.md" writes)" = work ] && echo 1)" \
     claude -p --session-id "$sid" --output-format stream-json --verbose \
     --agent "$name" --permission-mode "$perm" "${opts[@]}" \
-    "$(cat "$work/prompt.md")" 2>"$work/stderr.log" |
+    <"$work/prompt.md" 2>"$work/stderr.log" |
     tee "$work/stream.jsonl" |
     _agent_stream "$name"
   local rc=${PIPESTATUS[0]}
