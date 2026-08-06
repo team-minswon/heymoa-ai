@@ -66,7 +66,7 @@ def _runtime() -> Runtime[AgentContext]:
     return Runtime(context=context)
 
 
-async def _call(response: Any) -> Any:
+async def _call(response: Any, runtime: Runtime[AgentContext] | None = None) -> Any:
     node = build_model_node(
         SPEC,
         _Model(response),  # type: ignore[arg-type]
@@ -78,7 +78,7 @@ async def _call(response: Any) -> Any:
         HANDOFF: {"provider": "linear", "intent": "create_issue", "task": "이슈 생성"},
         PROVIDER_MESSAGES: [HumanMessage("이슈 생성")],
     }
-    return await node(state, _runtime())
+    return await node(state, runtime or _runtime())
 
 
 @pytest.mark.asyncio
@@ -105,3 +105,44 @@ async def test_추론_블록은_사용자에게_안_샌다() -> None:
         tool_calls=[{"name": "linear_create_issue", "args": {}, "id": "t1"}],
     )
     assert (await _call(response))[TURN_CONTENT] == ""
+
+
+@pytest.mark.asyncio
+async def test_provider가_도구를_부른_응답도_왕복으로_센다() -> None:
+    """사용자가 기다린 왕복은 갈래를 안 가립니다. 여기서 안 세면 핸드오프 턴의 왕복이 0입니다."""
+    runtime = _runtime()
+    response = AIMessage(
+        content="이슈를 만들겠습니다",
+        tool_calls=[{"name": "linear_create_issue", "args": {}, "id": "t1"}],
+    )
+
+    await _call(response, runtime)
+
+    assert runtime.context.metrics.tool_batches == 1
+
+
+@pytest.mark.asyncio
+async def test_provider의_한_응답에_호출이_둘이어도_왕복은_하나다() -> None:
+    """왕복이 아니라 호출을 세면 병렬로 묶은 이득이 지표에서 사라집니다."""
+    runtime = _runtime()
+    response = AIMessage(
+        content="",
+        tool_calls=[
+            {"name": "linear_create_issue", "args": {}, "id": "t1"},
+            {"name": "linear_create_issue", "args": {"title": "둘"}, "id": "t2"},
+        ],
+    )
+
+    await _call(response, runtime)
+
+    assert runtime.context.metrics.tool_batches == 1
+
+
+@pytest.mark.asyncio
+async def test_provider의_마지막_정리_응답은_왕복이_아니다() -> None:
+    """도구를 안 부른 응답은 루프를 끝내는 답입니다. 세면 없는 왕복이 하나 생깁니다."""
+    runtime = _runtime()
+
+    await _call(AIMessage(content="이슈를 만들었습니다"), runtime)
+
+    assert runtime.context.metrics.tool_batches == 0
