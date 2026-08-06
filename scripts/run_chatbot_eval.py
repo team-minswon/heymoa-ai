@@ -7,6 +7,9 @@ pytest 게이트와 **같은 하네스**로 답을 만들고 **같은 규칙**�
 키가 없으면 아무것도 안 합니다. 수동 실행 전용입니다 (LLM 호출이라 과금됩니다).
 CI에 넣지 않습니다 (`docs/llmops/eval.md`).
 
+돌리기 전에 골든셋이 Langfuse와 갈렸는지 봅니다. 갈렸으면 무엇을 올려야 하는지만 찍고
+실험을 안 돌립니다 — 옛 케이스로 돌면 과금만 하고 점수는 못 믿습니다.
+
 실행:
   LANGFUSE_ENVIRONMENT=eval uv run python -m scripts.run_chatbot_eval
 """
@@ -15,6 +18,7 @@ from dataclasses import asdict
 from typing import Any
 
 from heymoa.infrastructure.container import Settings
+from scripts.register_datasets import require_synced
 
 DATASET_NAME = "chatbot-golden"
 
@@ -102,7 +106,11 @@ def main() -> None:
             return []
         return [asdict(run) for run in runs]
 
-    dataset = get_client().get_dataset(DATASET_NAME)
+    client = get_client()
+    if not require_synced(client, DATASET_NAME):
+        return
+
+    dataset = client.get_dataset(DATASET_NAME)
     result = dataset.run_experiment(
         name="chatbot",
         description="챗봇 판정 규칙 스코어",

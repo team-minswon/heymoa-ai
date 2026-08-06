@@ -6,6 +6,9 @@ CI에 넣지 않습니다 (`docs/llmops/eval.md`).
 run 이름에 세 섹션 프롬프트의 production 버전을 담습니다. 프롬프트를 UI에서 고쳐
 버전을 올린 뒤 다시 돌리면, Langfuse UI에서 두 실행의 규칙별 점수 델타가 보입니다.
 
+돌리기 전에 골든셋이 Langfuse와 갈렸는지 봅니다. 갈렸으면 무엇을 올려야 하는지만 찍고
+실험을 안 돌립니다 — 옛 케이스로 돌면 과금만 하고 점수는 못 믿습니다.
+
 실행:
   LANGFUSE_ENVIRONMENT=eval uv run python -m scripts.run_analysis_eval
 """
@@ -16,6 +19,7 @@ from typing import Any
 
 from heymoa.infrastructure.config.policies import load_analysis_policy
 from heymoa.infrastructure.container import Settings
+from scripts.register_datasets import require_synced
 
 DATASET_NAME = "analysis-golden"
 
@@ -102,6 +106,9 @@ def main() -> None:
         transcript = build_transcript(item.input)
         result = await analyzer.analyze(transcript, run_key=f"eval-{item.id}")
         return dict(result.sections)
+
+    if not require_synced(client, DATASET_NAME):
+        return
 
     versions = _fetch_versions(client)
     dataset = client.get_dataset(DATASET_NAME)
