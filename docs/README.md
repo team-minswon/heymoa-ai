@@ -71,6 +71,7 @@ flowchart LR
 | 2026-07-28 | [checkpoint 커넥션 안정화](decisions/2026-07-28-checkpoint-connection-stability.md) | service | active |
 | 2026-07-31 | [분석 동시 실행에 상한을 두지 않는다](decisions/2026-07-31-no-analysis-concurrency-cap.md) | service | active |
 | 2026-08-03 | [OpenAI 모델은 Responses API로 부르되 서버에 상태를 안 남긴다](decisions/2026-08-03-responses-api-without-server-state.md) | service | active |
+| 2026-08-06 | [오케스트레이터는 도구를 한 번에 여러 개 부른다](decisions/2026-08-06-parallel-direct-tool-calls.md) | service | active |
 
 첫 번째는 결정 넷 중 하나(in-process 큐)가 APP-298에서 뒤집혔다. 나머지 셋이 살아 있어서
 문서 전체를 `superseded`로 두지 않고 본문에 표시했다.

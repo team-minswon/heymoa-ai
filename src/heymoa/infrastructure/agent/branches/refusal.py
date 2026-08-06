@@ -11,10 +11,12 @@ from collections.abc import Sequence
 from typing import Any
 
 from langchain_core.messages import AIMessage
+from langgraph.runtime import Runtime
 
 from heymoa.infrastructure.agent.orchestrator.branch import Branch, ToolCall
 from heymoa.infrastructure.agent.state import MESSAGES, AgentState, Node
 from heymoa.infrastructure.agent.tool_output import refuse
+from heymoa.infrastructure.runtime import AgentContext
 
 __all__ = ["NODE", "REFUSED", "branch"]
 
@@ -40,10 +42,12 @@ def _claims_nothing(call: ToolCall) -> bool:
 def _node(known: Sequence[str]) -> Node:
     content = REFUSED.format(known=", ".join(known) or "없습니다")
 
-    def refusal(state: AgentState) -> dict[str, Any]:
+    def refusal(state: AgentState, runtime: Runtime[AgentContext]) -> dict[str, Any]:
         message = state[MESSAGES][-1]
         if not isinstance(message, AIMessage) or not message.tool_calls:
             return {}
+        # 여기로 온 왕복 하나는 답을 못 낸 왕복입니다. 늘어나면 병렬 호출을 되돌립니다.
+        runtime.context.metrics.count_refusal()
         return {MESSAGES: [refuse(call, content, status="error") for call in message.tool_calls]}
 
     return refusal

@@ -113,6 +113,13 @@ class TurnMetrics:
     이어서 부른 것인지가 갈리는 자리라 순서를 남깁니다.
     """
 
+    refusals: int = 0
+    """맡을 갈래가 없어 거절로 답한 모델 호출의 수입니다.
+
+    병렬 도구 호출을 켜면 서로 다른 갈래의 호출이 한 메시지에 섞일 수 있고, 그러면
+    거절 왕복이 하나 더 붙습니다. 줄이려던 것을 늘리는 자리라 세어 둡니다.
+    """
+
     approval_wait: float = 0.0
     approval_since: float | None = None
     """사람이 승인 버튼을 누르기까지 기다린 시간입니다.
@@ -170,6 +177,9 @@ class TurnMetrics:
         self.tool_names.append(name)
         self.tool_marks.append(fingerprint(name, args))
 
+    def count_refusal(self) -> None:
+        self.refusals += 1
+
     def approval_requested(self) -> None:
         """사용자에게 승인을 물은 시각입니다. 이미 기다리는 중이면 그대로 둡니다."""
         if self.approval_since is None:
@@ -215,7 +225,7 @@ class TurnMetrics:
             "실행 지표: feature=%s run_key=%s first_token_ms=%s total_ms=%d entry_ms=%d %s %s"
             " approval_wait_ms=%d residual_ms=%d prefill_tokens=%d cache_read_tokens=%d cache_write_tokens=%d"
             " reasoning_tokens=%d output_tokens=%d events=%d tools=%d tool_seq=%s"
-            " tool_repeats=%d outcome=%s",
+            " tool_repeats=%d refusals=%d outcome=%s",
             self.feature,
             self.run_key,
             NONE if self.first_output is None else _ms(self.first_output - self.started),
@@ -234,6 +244,7 @@ class TurnMetrics:
             self.tools,
             self._sequence(),
             self._repeats(),
+            self.refusals,
             self.outcome,
         )
         self._score(total)

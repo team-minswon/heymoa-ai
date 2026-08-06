@@ -579,3 +579,18 @@ def test_승인_대기를_뺀_시간이_점수로_남는다(client: _Client) -> 
     scores = {score["name"]: score["value"] for score in client.scores}
 
     assert scores["busy_seconds"] < scores["total_seconds"]
+
+
+def test_거절_갈래로_간_횟수가_남는다(caplog: pytest.LogCaptureFixture) -> None:
+    """병렬 호출을 켜면 갈래가 섞여 거절이 늘 수 있습니다. 그것을 세는 자리가 여기입니다."""
+    with caplog.at_level(logging.INFO), measure(CHAT, "chat-1", []) as metrics:
+        metrics.count_refusal()
+
+    assert _fields(caplog)["refusals"] == "1"
+
+
+def test_거절이_없으면_0으로_남는다(caplog: pytest.LogCaptureFixture) -> None:
+    with caplog.at_level(logging.INFO), measure(CHAT, "chat-1", []):
+        pass
+
+    assert _fields(caplog)["refusals"] == "0"
