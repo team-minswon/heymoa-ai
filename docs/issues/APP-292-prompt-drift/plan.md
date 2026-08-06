@@ -151,15 +151,15 @@ Langfuse 장애를 "갈렸다"로 보고하면 늑대소년이 되고, 예외를
   배포에 물리면 4번 표의 판정이 배포 계약(exit 1/2)과 겹쳐서 다른 이슈가 된다.
 - **`same_text`를 `strip` 비교로 바꾸면** 공백만 고친 프롬프트 수정이 "안 갈림"이 되어
   등록도 건너뛴다. 공백만 고치는 프롬프트 변경은 의미가 없다고 보고 받아들인다.
-- **주기 점검은 Langfuse에 계속 요청을 보낸다.** SDK 캐시 TTL 안이면 네트워크로 안 나가지만,
-  `audit`이 `resolve`를 그대로 쓰므로 TTL을 우회하지 않는다 — 즉 등록 직후 최대 TTL만큼은
-  캐시된 옛 값을 대조해 갈렸다고 나올 수 있다. 기본 TTL은 60초이고
-  (`langfuse/_utils/prompt_cache.py:16`, 환경변수 `LANGFUSE_PROMPT_CACHE_DEFAULT_TTL_SECONDS`로
-  덮인다) 주기 600초가 그보다 훨씬 커서 다음 주기에 해소된다.
-- ~~**`--check`와 `_upsert`가 보는 값이 다르다.**~~ 구현에서 닫았다. `--check`는 `LangfusePrompts`가
-  아니라 스크립트 안의 `_ProductionPrompts` 어댑터로 `audit`을 돌린다 — `_upsert`와 같이
-  `cache_ttl_seconds=0`으로 실제 production을 읽어서, 같은 프로세스에서 등록 직후 점검해도
-  판정이 안 갈린다. 앱 안의 주기 점검만 `resolve`를 타서 SDK 캐시(기본 TTL 60초)를 본다.
+- **주기 점검은 주기마다 Langfuse에 요청을 보낸다.** 대조용 원본이 캐시를 건너뛰므로
+  (`cache_ttl_seconds=0`) 600초에 이름 수만큼 조회가 나간다. 캐시를 쓰면 요청은 줄지만
+  판정을 못 믿는다 — 아래 항목이 그 이유다.
+- ~~**`--check`와 `_upsert`가 보는 값이 다르다.**~~ ~~앱 안의 주기 점검만 `resolve`를 타서 SDK
+  캐시를 본다.~~ 2회차 리뷰(P2)가 나머지 절반을 잡았다. 캐시가 만료된 뒤 갱신이 실패하면
+  SDK가 **만료 캐시를 `is_fallback=False`로** 돌려주므로(`_client/client.py:3952-3985`),
+  요청 경로의 `LangfusePrompts`로 대조하면 Langfuse가 죽은 동안 계속 "같음"으로 보인다.
+  그래서 대조용 원본을 `prompts.ProductionPrompts` 한 벌로 올려서 앱의 주기 점검과
+  `--check`가 같이 쓴다 — 캐시도 fallback도 안 쓰고, 못 읽으면 "확인 못 함"이다.
 
 **못 찾은 자리:** `asyncio.create_task`를 lifespan 안에서 띄운 뒤 uvicorn 종료 시퀀스와
 겹칠 때 무엇이 벌어지는지는 코드만 읽고 판단했다. 실제로 SIGTERM을 넣어보지 않았다.
