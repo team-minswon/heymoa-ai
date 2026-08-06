@@ -1,0 +1,328 @@
+# 도구 왕복 축소 — 느린 턴의 진짜 축
+
+APP-365를 어떻게 할 것인가. 무엇을 왜 하는지는 이슈 본문과
+[APP-319 findings](../APP-319-latency-breakdown/findings.md)에 있다.
+
+아래에서 접두사 없이 적은 코드 경로는 전부 `src/heymoa/` 기준이다
+(`infrastructure/agent/branches/direct_tools.py` = `src/heymoa/infrastructure/agent/branches/direct_tools.py`).
+
+## 전제가 이동했다
+
+이슈는 "계측이 배포돼야 실측이 된다"고 적었다. **틀렸다.** Langfuse는
+`TOOL`·`GENERATION` observation을 이미 갖고 있고 각각 `latency`가 실려 있다.
+설계 중에 읽기 전용 API로 확인했다 (`/api/public/observations?traceId=...`).
+
+지금 코드를 안 고치고 뽑은 값이다. `tool_roundtrips>=3`인 채팅 trace 6건이다.
+
+| total_s | tools | 모델 호출 합(회) | 도구 실행 합(회) | 최대 공백 | 반복 호출 |
+|---|---|---|---|---|---|
+| 536.1 | 7 | 121.3 (12) | 2.5 (5) | **300.0** | 2 |
+| 115.7 | 4 | 87.5 (6) | 1.2 (4) | 20.8 | 0 |
+| 109.4 | 3 | 87.9 (5) | 1.1 (3) | 16.0 | 0 |
+| 99.8 | 3 | 98.6 (6) | 0.6 (3) | 0.0 | 0 |
+| 86.7 | 4 | 72.7 (6) | 2.7 (4) | 8.0 | 0 |
+| 78.7 | 3 | 70.2 (6) | 1.7 (3) | 6.1 | 0 |
+
+읽히는 것이 넷이다.
+
+1. **도구 실행은 총 소요의 1~3%다.** 0.6~2.7초. 도구가 느린 게 아니다
+2. **모델 호출 합이 72~99%다.** 그리고 호출 수가 도구 수보다 **1~2 많다**
+3. **536초 턴의 300초는 승인 대기다.** 도구 루프가 아니라 사람을 기다린 시간이고,
+   지금 `total_seconds`가 그것을 그대로 삼키고 있다. APP-319 표의 최댓값이 이것이다
+4. **반복 호출은 6건 중 1건, 2회뿐이다.** "같은 검색을 반복"은 주 원인이 아니다
+
+같은 조회를 날짜로 가르면 하나가 더 보인다. 07-31 (gpt-5 · ChatLiteLLM) 턴은
+`tools=4`에 115.7초인데, 08-04 (gpt-5.6-luna · ChatOpenAI) 턴은 `tools=4`에 **15.2초**,
+`tools=5`에 **18.5초**다. 한 호출의 output 토큰이 2352 → 229로 떨어졌다.
+**APP-367의 luna 이관이 이 대역의 상당 부분을 이미 먹었을 수 있다.**
+
+그래서 이 이슈의 축을 다시 세운다. 줄일 것은 **왕복 횟수 그 자체가 아니라 왕복마다
+붙는 모델 호출의 수**이고, 그 전에 **지금 코드 기준으로 분포를 다시 떠야 한다.**
+
+## 모델 호출이 어디에 붙나
+
+```mermaid
+flowchart TD
+    U[사용자 질문] --> O1[오케스트레이터 모델 호출 ①]
+    O1 -->|직결 도구| D[검색·노트읽기 실행<br/>0.3~1.3초]
+    D --> O1
+    O1 -->|핸드오프| P1[provider 모델 호출]
+    P1 --> T[provider 도구 실행]
+    T --> P1
+    P1 --> S[요약 한 줄<br/>모델 안 부름]
+    S --> O2[오케스트레이터 모델 호출 ②<br/>최종 답]
+    O2 --> A[답]
+
+    subgraph 값비싼 곳
+        O1
+        P1
+        O2
+    end
+```
+
+`tools=4`짜리 실제 trace를 이 그림에 얹으면 모델 호출이 7번이다. 오케스트레이터가 2번,
+provider가 5번(도구 결정 4 + 마지막 정리 1). **도구 하나에 모델 호출 하나가 아니라,
+provider를 거치는 도구 하나에 모델 호출이 평균 1.4개 붙는다.**
+
+`orchestrator/model.py`와 `providers/nodes/model.py`가 둘 다
+`bind_tools(..., parallel_tool_calls=False)`다. `github_search_issues`를 연속 3번 부른
+trace가 실재하고, 그 셋은 병렬이면 왕복 하나였다.
+
+## 순서
+
+```mermaid
+flowchart LR
+    A[1. 실측 스크립트<br/>분류표] --> B[2. 왕복 계측<br/>로그 한 줄]
+    B --> C[3. 손실 없는 둘<br/>승인 대기 분리·반복 차단]
+    C --> D{표의 1위가<br/>무엇인가}
+    D -->|모델 호출 수| E[4. 직결 도구 병렬 허용]
+    D -->|반복 호출| F[4'. 3단계로 충분<br/>4단계 생략]
+    D -->|도구 실행| G[4''. 후속 이슈로<br/>4단계 생략]
+    E --> H[5. 표와 ADR]
+    F --> H
+    G --> H
+```
+
+무인으로 도는 판이라 4단계의 분기를 사람이 못 고른다. **표의 어느 값이 1위면 무엇을
+하는지를 아래에 못박는다.**
+
+### 1. 실측 스크립트와 분류표
+
+`scripts/analyze_tool_loops.py`를 새로 만든다. Langfuse **읽기 전용**이고 모델을 안 부른다
+(과금 없음). `scripts/measure_chat_latency.py` 옆자리이고, 그것과 달리 운영 서버가 없어도 돈다.
+
+trace마다 이것을 낸다.
+
+| 열 | 어디서 |
+|---|---|
+| `total_s` · `tools` | score `total_seconds` · `tool_roundtrips` |
+| `gen_s` / `gen_n` | `type=GENERATION` observation의 `latency` 합과 개수 |
+| `tool_s` / `tool_n` | `type=TOOL` observation의 `latency` 합과 개수 |
+| `gap_s` | 관측 구간 사이의 최대 공백. 승인 대기가 여기 잡힌다 |
+| `repeats` | `name` + `input` 지문이 두 번 이상 나온 횟수 |
+| `model` | generation의 `model` 값. luna 전후를 가른다 |
+| `분류` | 아래 규칙 |
+
+분류 규칙은 순수 함수로 두고 이 우선순위로 본다. 겹치면 위가 이긴다.
+
+1. `gap_s >= 30` → **승인 대기**. 도구 루프가 아니다
+2. `repeats > 0` → **반복 호출**
+3. `tool_s / total_s >= 0.3` → **도구 실행 느림**
+4. `gen_s / total_s >= 0.5` → **모델 호출 느림**. `gen_n / max(tool_n,1)`을 같이 적는다
+5. 그 밖 → **미분류**
+
+**429가 난다.** 설계 중에 전수 조회를 돌렸더니 중간부터 전부 실패했다. 요청 사이에
+0.4초를 쉬고, 실패한 trace는 한 번 재시도한 뒤 표에 `조회 실패`로 남긴다.
+**조용히 빼면 분모가 줄어 분류 비율이 거짓말을 한다.**
+
+결과를 `docs/issues/APP-365-tool-roundtrips/findings.md`에 표로 붙이고, 그 위에
+분류 집계(무엇이 몇 건)를 세 줄로 적는다. **이것이 성공 기준 1이다.**
+
+| 무엇 | 어디 |
+|---|---|
+| `scripts/analyze_tool_loops.py` | 계층 밖. `scripts/`는 운영 도구 자리다 |
+| 분류·집계 순수 함수 | 같은 파일. 250줄을 넘으면 `scripts/tool_loops/`로 올린다 |
+| 테스트 | `tests/unit/llmops/test_tool_loops.py` (`test_register_datasets.py`와 같은 자리) |
+
+판정:
+
+```bash
+uv run pytest tests/unit/llmops/test_tool_loops.py -m "not eval"
+uv run python scripts/analyze_tool_loops.py --min-tools 2 --since 2026-07-01
+```
+
+두 번째가 표를 내고, `조회 실패` 행이 전체의 20%를 넘으면 실패로 본다.
+
+### 2. 왕복 계측 한 줄
+
+Langfuse 조회는 사후 분석이라 상시 관측이 못 된다. 로그 한 줄에 왕복이 안 보인다 —
+지금은 `tools=4`라는 개수뿐이고 **무엇을 몇 번 불렀는지가 없다.**
+
+`TurnMetrics`를 고친다.
+
+- `count_tool(name, args)`로 인자를 받는다. 부르는 자리는 `session._counted`의 `ToolStarted`
+  하나뿐이라 서명만 넓히면 된다
+- 이름과 인자 지문을 순서대로 쌓고 `_emit`에 두 필드를 더한다:
+  `tool_seq=transcripts.search>notes.read>notes.read` · `tool_repeats=1`
+- 지문은 `providers/exits._fingerprint`와 **같은 규칙**이다. 규칙이 갈리면 루프가 막은 것과
+  로그가 센 것이 달라진다. 공용 함수로 올리고 양쪽이 그것을 쓴다
+
+`tool_seq`가 길어지면 로그 한 줄이 폭주하므로 앞에서 12개까지만 적고 나머지는 `+N`으로 접는다.
+
+| 무엇 | 어디 |
+|---|---|
+| `count_tool` 확장 · 새 두 필드 | `infrastructure/observability/metrics.py` |
+| 지문 함수 | `infrastructure/agent/providers/exits.py`에서 공개(`fingerprint`)로 올린다 |
+
+판정: `uv run pytest tests/unit/infrastructure/observability/test_metrics.py -m "not eval"`
+
+### 3. 손실 없는 둘
+
+**(a) 승인 대기를 총 소요에서 뗀다.** 지금 `total_seconds`가 사람이 승인 버튼을 누를 때까지의
+시간을 삼킨다. 536초 중 300초가 그것이다. 이 값이 섞인 채로는 "왕복을 줄여 몇 초를 얻었나"를
+잴 수가 없다.
+
+`GraphSession`이 `ApprovalRequested`를 낸 시각과 다음 `stream(resume)` 진입 시각의 차를
+`TurnMetrics`에 `approval_wait` 누적으로 넣는다. 로그에 `approval_wait_ms`가 붙고
+`residual_ms`에서 빠진다. score에 `busy_seconds = total - approval_wait`을 하나 더 남긴다.
+
+**`total_seconds`는 안 건드린다.** 기존 299건과 비교가 끊긴다.
+
+**(b) 오케스트레이터 반복 호출을 막는다.** `exits.repeats`는 provider 서브그래프에만 있고
+오케스트레이터 직결 도구에는 없다. 같은 `transcripts.search(query=...)`를 몇 번이든 다시
+부를 수 있고, 상한은 `orchestrator_steps: 50`뿐이다. 실측에서 2회가 잡혔다.
+
+`branches/direct_tools.py`의 `awrap_tool_call`에서, 같은 지문이 이 턴에 이미 실행됐으면
+도구를 안 돌리고 "같은 조회를 이미 했습니다. 앞의 결과를 보세요"를 `ToolMessage`로 돌린다.
+**모델 호출은 그대로 한 번 더 나간다** — 도구 시간만 아끼고 왕복은 못 아낀다. 대신 손실이 0이다.
+
+라우팅에서 막지 않는 이유가 있다. `after_model` 자리에서 `STOP`으로 보내면 답 없는
+`tool_call`이 남아 다음 모델 호출이 400으로 죽는다. `history.ABORTED`가 그것을 막고 있는
+바로 그 사고다.
+
+| 무엇 | 어디 |
+|---|---|
+| 승인 대기 시각 | `infrastructure/agent/session.py` + `observability/metrics.py` |
+| 반복 차단 | `infrastructure/agent/branches/direct_tools.py` |
+| 문구 | 코드에 박지 않고 `builder.REJECTION_PROMPT` 옆의 프롬프트로 둔다 |
+
+판정: `uv run pytest tests/unit/infrastructure -m "not eval"` · `harness/current/bin/checks`
+
+### 4. 직결 도구 병렬 호출 (조건부)
+
+**1단계 표의 1위 분류가 「모델 호출 느림」이고 `gen_n / tool_n`의 중앙값이 1.2 이상일 때만
+한다.** 아니면 4단계를 통째로 건너뛰고 그 사실을 `findings.md`에 적는다.
+
+`orchestrator/model.py`의 `parallel_tool_calls=False`를 `True`로 바꾼다.
+**provider 쪽(`providers/nodes/model.py`)은 안 건드린다** — 승인 게이트가 호출 하나 단위라
+병렬이 들어오면 `approval` 노드가 여러 `interrupt`를 어떻게 다룰지가 새 설계다.
+
+위험이 실재한다. `orchestrator/routing.route()`는 **한 갈래가 전부를 맡을 때만** 그리로
+보내고 섞이면 통째로 거절 갈래로 간다. 병렬을 켜면 `transcripts.search` + `handoff_linear`가
+한 번에 나올 수 있고, 그러면 거절 왕복이 **하나 더** 붙는다. 줄이려던 것을 늘린다.
+
+되돌리는 신호를 미리 적는다.
+
+| 신호 | 무엇을 한다 |
+|---|---|
+| eval의 `tool_choice`·`tools_finished`가 새로 깨진다 | `False`로 되돌린다 |
+| 거절 갈래 진입이 전체 턴의 5%를 넘는다 | 되돌린다. 섞인 호출을 쪼개 보내는 것은 별도 이슈다 |
+| `mention_coverage` 중앙값이 떨어진다 | 되돌린다 |
+
+판정 (**과금된다. 전·후 한 번씩, 총 2회만 돈다**):
+
+```bash
+uv run pytest -m "eval and not integration and not e2e" tests/evaluation/chatbot/test_quality.py
+```
+
+### 5. 표와 ADR
+
+이슈 성공 기준 3이 요구하는 표를 `findings.md`에 쓴다.
+
+| 무엇을 줄이나 | 몇 초를 얻나 | 무엇을 잃나 | 근거 |
+|---|---|---|---|
+
+숫자는 1단계 표(전)와 4단계 뒤 재조회(후)에서 채운다. **못 채운 칸은 `미측정`이라고 적는다.**
+추정치를 숫자처럼 적지 않는다.
+
+기본값이나 계약을 바꾼 것이 있으면 `docs/decisions/`에 ADR 한 장을 더하고
+`docs/README.md`의 결정 표에도 한 줄을 더한다 (안 더하면 `test_docs_index.py`가 빨개진다).
+
+## 검토했고 안 고른 것
+
+| 대안 | 왜 안 골랐나 |
+|---|---|
+| `orchestrator_steps: 50`을 낮춘다 | 이것은 LangGraph `recursion_limit`이라 **노드 방문 수**다. 도구 왕복 하나가 2~3을 먹어서 실제 상한은 왕복 16회쯤이고, 실측 최대가 7이다. 지금 아무것도 안 막고 있다. 낮추면 긴 정당한 작업만 `TOO_LONG`으로 죽는다 |
+| `max_steps: 6`을 낮춘다 | 같은 이유다. 실측에서 provider 한 번에 도구 4가 최대였고 6에 안 닿았다 |
+| `demote_after: 4`를 낮춘다 | 프리필을 줄이지만 **캐시 접두사를 깬다.** `_demote`가 접는 것은 이력의 앞쪽이라, 왕복이 하나 늘 때마다 프롬프트 접두사가 바뀌어 그 뒤가 전부 캐시 미스가 된다. `cache_hit_ratio` 중앙값 0.5는 [Responses API ADR](../../decisions/2026-08-03-responses-api-without-server-state.md)의 되돌리는 조건이다. 건드리려면 그 ADR과 같이 봐야 하고 이 이슈보다 크다 |
+| provider의 마지막 정리 호출을 없앤다 | 핸드오프당 모델 호출 하나가 빠져서 이득이 가장 크다. 하지만 도구 결과 원문이 그대로 오케스트레이터 프리필로 들어가서, 아낀 호출을 **더 커진 오케스트레이터 호출**이 도로 먹을 수 있다. 이득과 손실이 같은 방향으로 안 움직여서 표 없이 못 정한다. 1·5단계의 표가 나온 뒤 후속 이슈 |
+| effort를 `low` → `minimal`로 | APP-350·APP-351이 이미 그 축이고, 07-31 → 08-04 실측이 luna 이관만으로 크게 움직였음을 보여준다. 같은 축을 두 이슈가 동시에 흔들면 어느 쪽이 먹었는지 못 가른다 |
+| 턴 전체에 벽시계 예산을 건다 | 폭주 턴을 자르는 안전망이지만, 실측 최댓값이 승인 대기였다. 그것을 먼저 떼어 놓고(3-a) 다시 봐야 진짜 폭주가 있는지 알 수 있다 |
+| 아무것도 안 고치고 표만 낸다 | 성공 기준 2가 "총 소요가 줄었다"를 요구한다. 다만 1단계 표가 「이미 충분히 빠르다」로 나오면 이쪽이 정답이 되고, 그때는 4단계를 건너뛰고 그 판단을 `findings.md`에 적는다 |
+
+## 테스트 케이스
+
+정상 경로만 적지 않는다. **무엇이 잘못됐을 때 어떻게 실패해야 하는가**를 같이 적는다.
+
+### 분류 함수 (`tests/unit/llmops/test_tool_loops.py`)
+
+| 무엇 | 기대 |
+|---|---|
+| 공백 300초 + 반복 2회 | **승인 대기**. 우선순위가 반복보다 위다 |
+| 공백 0, 반복 0, `gen_s/total=0.9` | 모델 호출 느림 |
+| 공백 0, 반복 0, `tool_s/total=0.5` | 도구 실행 느림. 모델 비율이 높아도 도구가 먼저다 |
+| `total_s=0` | 0으로 나누지 않는다. **미분류**를 낸다 |
+| observation이 하나도 없는 trace | 예외가 아니라 `조회 실패` 행 |
+| 같은 이름 다른 인자 2회 | 반복이 **아니다** |
+| 같은 인자 키 순서만 다른 2회 | 반복이다 (`sort_keys`) |
+| 429가 두 번 연속 | 재시도 한 번 뒤 `조회 실패`. 프로세스가 안 죽는다 |
+
+### 왕복 계측 (`test_metrics.py`)
+
+| 무엇 | 기대 |
+|---|---|
+| 도구 셋을 다른 인자로 | `tool_repeats=0`, `tool_seq`에 셋 |
+| 같은 인자로 둘 | `tool_repeats=1` |
+| 도구 15개 | `tool_seq`가 12개 + `+3` |
+| `args=None` | 터지지 않는다. 계측은 본 기능을 못 끊는다 |
+| 도구 0개 | 필드가 나오되 `tool_seq=`가 비고 `tool_repeats=0` |
+
+### 승인 대기 (`test_approval_gate.py` 옆)
+
+| 무엇 | 기대 |
+|---|---|
+| 승인 요청 → 5초 뒤 재개 | `approval_wait_ms`가 약 5000, `residual_ms`에서 빠졌다 |
+| 승인 없이 끝난 턴 | `approval_wait_ms=0`. 없음(`없음`)이 아니다 — 실제로 0초다 |
+| 승인 요청 뒤 사용자가 안 돌아옴 | 세션이 닫힐 때까지가 대기다. `outcome=aborted`와 같이 남는다 |
+| 승인 두 번 | 둘이 더해진다 |
+
+### 반복 차단 (`test_tool_stage.py` 옆)
+
+| 무엇 | 기대 |
+|---|---|
+| 같은 검색 두 번 | 둘째는 도구를 **안 돌리고** 안내 `ToolMessage`. `tool_call_id`가 살아 있다 |
+| 같은 이름 다른 `query` | 둘 다 돈다 |
+| 첫 호출이 실패했고 같은 인자로 재시도 | **돈다.** 실패한 것은 반복이 아니라 재시도다 |
+| 차단된 호출 뒤 다음 모델 호출 | 400이 안 난다 (답 없는 `tool_call`이 안 남는다) |
+| 다른 턴에서 같은 검색 | 돈다. 판정 범위는 이 턴이다 |
+
+### 병렬 호출 (4단계를 할 때만)
+
+| 무엇 | 기대 |
+|---|---|
+| 직결 도구 둘이 한 번에 | 한 왕복에 둘 다 실행 |
+| 직결 + 핸드오프가 섞여서 | 거절 갈래. 지금 동작 그대로여야 한다 |
+| 병렬 둘 중 하나가 실패 | 나머지는 끝까지 간다 |
+
+## 확인 못 한 것
+
+- **`gen_n / tool_n`은 위 6건에서만 냈다.** 2.40 · 1.50 · 1.67 · 2.00 · 1.50 · 2.00으로
+  중앙값 1.83이라 발동 조건(1.2)을 넉넉히 넘는다. 다만 **6건 중 5건이 luna 이관 전**이고,
+  이관 뒤 표본은 2건뿐이다. 4단계를 발동시킬지는 1단계가 지금 코드로 다시 뜬 표가 정한다
+- **429의 정확한 한도를 모른다.** 0.4초 간격은 설계 중 경험에서 고른 값이고 근거가 없다.
+  실패가 20%를 넘으면 간격을 늘려야 한다
+- **eval이 `mention_coverage` 값을 리포트로 남기는지 안 봤다.** `rules.mention_coverage`가
+  함수로 있는 것까지 확인했다. 회차 간 비교로 쓰려면 값이 출력에 남아야 하는데, 안 남으면
+  4단계의 판정이 성립하지 않는다. **implementer가 첫 eval 회차 전에 이것부터 확인한다**
+- **거절 갈래 진입 비율을 지금 잴 방법이 없다.** 되돌리는 조건에 5%를 적었지만 그것을 세는
+  계측이 없다. 4단계를 한다면 계측을 같이 넣어야 한다
+- **`approval_wait`를 승인 없이 클라이언트가 끊은 경우와 어떻게 가를지** 코드로 확인 못 했다.
+  `outcome=aborted`로 갈리기를 기대하지만 검증 안 했다
+- **08-04 표본이 얇다.** luna 이관 뒤 `tools>=4` trace가 2건이다. 1단계 표가 "이미 빠르다"로
+  나와도 그 결론이 2건에 얹혀 있다는 것을 `findings.md`에 적어야 한다
+
+## 내 설계에서 찾은 구멍
+
+- **3-b(반복 차단)는 왕복을 안 줄인다.** 도구 시간(0.6~2.7초)만 아끼는데 그것은 총 소요의
+  1~3%다. 손실이 0이라 넣지만, 이것으로 성공 기준 2를 못 채운다. 채우는 것은 4단계뿐이고
+  4단계는 조건부다. **1단계 표가 「모델 호출 느림」이 아니면 이 이슈는 성공 기준 2를 못 채운
+  채로 끝난다.** 그때는 못 채웠다고 적고 후속 이슈를 판다. 숫자를 만들어내지 않는다
+- **4단계의 이득과 손실이 같은 지표에 안 걸린다.** 왕복은 줄고 거절은 는다. 둘을 합친
+  순이득을 재려면 전·후 각각 여러 턴이 필요한데 eval 2회로는 표본이 얇다
+- **1단계 표를 만드는 사람과 4단계를 결정하는 사람이 같다.** 발동 조건을 숫자로 못박은 것이
+  그 대비이지만, 조건 자체를 내가 실측 6건을 보고 정했다. 자기 손으로 통과하기 쉬운 문턱을
+  고를 수 있는 자리다
+- **못 찾은 자리:** 왜 luna로 옮긴 뒤에도 `tools=5` 턴이 18.5초인지, 그 18.5초 안에서 모델
+  호출 6번이 각각 무엇을 기다리는지를 못 갈랐다. 프리필이 커져서인지, 강도 때문인지,
+  네트워크인지 지금 데이터로 안 갈린다. 갈리려면 generation별 `input` 토큰과 latency의
+  상관을 봐야 하는데 그것을 1단계 스크립트가 안 낸다. **이것이 다음에 팔 자리다**
