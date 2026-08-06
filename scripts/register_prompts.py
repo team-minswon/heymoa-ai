@@ -17,19 +17,7 @@ from typing import Any
 from heymoa.infrastructure.config.policies import load_prompts
 from heymoa.infrastructure.config.settings import ObservabilitySettings
 from heymoa.infrastructure.llm import drift
-from heymoa.infrastructure.llm.prompts import PromptSource, ResolvedPrompt
-
-
-class _ProductionPrompts(PromptSource):
-    """등록된 production만 봅니다. fallback으로 내려가면 대조할 것이 없어집니다."""
-
-    def __init__(self, client: Any) -> None:
-        self._client = client
-
-    async def resolve(self, name: str) -> ResolvedPrompt:
-        # cache_ttl_seconds=0으로 캐시를 건너뛰고 실제 production을 봅니다.
-        prompt = self._client.get_prompt(name, label="production", cache_ttl_seconds=0)
-        return ResolvedPrompt(prompt.prompt, prompt)
+from heymoa.infrastructure.llm.prompts import ProductionPrompts
 
 
 def _upsert(client: Any, name: str, content: str) -> str:
@@ -54,7 +42,7 @@ def _register(client: Any, fallbacks: Mapping[str, str]) -> None:
 
 def _check(client: Any, fallbacks: Mapping[str, str]) -> int:
     """이름마다 대조 결과를 찍고, 갈린 것이 있으면 `1`을 돌려줍니다."""
-    report = asyncio.run(drift.audit(_ProductionPrompts(client), fallbacks))
+    report = asyncio.run(drift.audit(ProductionPrompts(client), fallbacks))
     for name in sorted(fallbacks):
         if name in report.drifted:
             label = "갈림"
