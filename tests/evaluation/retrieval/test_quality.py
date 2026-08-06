@@ -67,7 +67,9 @@ class _Ranked:
 
 def _segments(lines: list[str]) -> tuple[TranscriptSegment, ...]:
     return tuple(
-        TranscriptSegment(text=line, start_ms=i * 30_000, end_ms=i * 30_000 + 29_000)
+        TranscriptSegment(
+            segment_id=f"01JSEG{i:07d}", text=line, start_ms=i * 30_000, end_ms=i * 30_000 + 29_000
+        )
         for i, line in enumerate(lines)
     )
 

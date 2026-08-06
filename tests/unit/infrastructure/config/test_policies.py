@@ -39,6 +39,17 @@ def test_재시도까지_해도_예산_안에_끝난다() -> None:
     assert worst <= BUDGET_CEILING_SECONDS
 
 
+def test_분석_system_prompt_셋이_바이트로_같다() -> None:
+    """**갈리면 오류가 아니라 비용이 납니다.**
+
+    `[system][전사]`가 세 호출의 공유 프리픽스라서 캐시가 먹습니다. 한 글자라도 다르면
+    프리픽스가 끊겨 전사가 3번 풀가격으로 나가고, 아무것도 빨개지지 않습니다.
+    섹션마다 다른 말은 `sections.yml`의 `instruction`(맨 뒤)에 둡니다.
+    """
+    prompts = load_prompts()
+    assert len({prompts[section.prompt] for section in load_analysis_policy().sections}) == 1
+
+
 CODE_PROMPTS = {"chat/rejection"}
 """yml이 아니라 코드 상수로 있는 이름입니다 (`agent/builder.py`의 `REJECTION_PROMPT`).
 

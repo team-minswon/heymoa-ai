@@ -456,7 +456,7 @@
     "must_not_mention": [
       "캠핑"
     ],
-    "insights_must_mention": [
+    "decisions_must_mention": [
       "Redis",
       [
         "rollback",

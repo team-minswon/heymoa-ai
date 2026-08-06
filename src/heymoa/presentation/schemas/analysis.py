@@ -64,6 +64,7 @@ class TranscriptSegmentIn(Wire):
     판정은 도메인이 하고 버리는 것은 요청 수준에서 합니다.
     """
 
+    segment_id: Id = Field(description="전사 세그먼트 id (13자 TSID). 분석 항목의 근거가 됩니다")
     text: str = Field(description="세그먼트 발화 내용. 공백만 있으면 이 행을 버립니다")
     start_ms: Offset = Field(description="세션 시작 기준 offset (밀리초)")
     end_ms: Offset = Field(description="세그먼트 끝 offset. 시작보다 앞서면 이 행을 버립니다")
@@ -71,7 +72,11 @@ class TranscriptSegmentIn(Wire):
 
     def to_domain(self) -> TranscriptSegment:
         return TranscriptSegment(
-            text=self.text, start_ms=self.start_ms, end_ms=self.end_ms, speaker=self.speaker
+            segment_id=self.segment_id,
+            text=self.text,
+            start_ms=self.start_ms,
+            end_ms=self.end_ms,
+            speaker=self.speaker,
         )
 
 
@@ -90,6 +95,7 @@ class CreateAnalysisRequest(Wire):
                     "participants": ["민수", "지원"],
                     "segments": [
                         {
+                            "segmentId": "01JSEGMENT001",
                             "text": "배포 스크립트 고치자",
                             "startMs": 0,
                             "endMs": 1200,

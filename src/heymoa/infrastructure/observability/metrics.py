@@ -97,6 +97,14 @@ class TurnMetrics:
     output_tokens: int = 0
     """모델이 낸 토큰 전부입니다. 추론 몫과 겹칠 수 있어서 둘을 따로 남깁니다."""
 
+    items: int = 0
+    evidence: int = 0
+    """뽑은 항목 수와 거기 붙은 근거 수입니다. 분석만 씁니다.
+
+    항목당 근거 개수를 추세로 봅니다. **근거가 왜 비는지는 이 값이 안 갈라 줍니다** —
+    모델이 못 맞춘 번호를 버린 개수는 섹션 노드가 WARN에 남깁니다.
+    """
+
     events: int = 0
     tools: int = 0
     outcome: str = ABORTED
@@ -138,6 +146,11 @@ class TurnMetrics:
         output = usage.get("output_token_details")
         if isinstance(output, Mapping):
             self.reasoning_tokens += _count(output.get("reasoning"))
+
+    def count_items(self, items: int, evidence: int) -> None:
+        """섹션 하나가 낸 항목과 근거를 더합니다. 셋이 모여 실행 하나의 값이 됩니다."""
+        self.items += items
+        self.evidence += evidence
 
     def count_event(self) -> None:
         self.events += 1
@@ -253,6 +266,8 @@ class TurnMetrics:
         if self.prefill_tokens:
             scores.append(("cache_hit_ratio", self.cache_read_tokens / self.prefill_tokens))
             scores.append(("cache_write_ratio", self.cache_write_tokens / self.prefill_tokens))
+        if self.items:
+            scores.append(("evidence_per_item", self.evidence / self.items))
         return scores
 
 

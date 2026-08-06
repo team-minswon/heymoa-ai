@@ -12,7 +12,9 @@ from heymoa.domain.value_objects.transcript_chunk import TranscriptChunk
 
 
 def _segment(text: str = "있음", start_ms: int = 0, end_ms: int = 1000) -> TranscriptSegment:
-    return TranscriptSegment(text=text, start_ms=start_ms, end_ms=end_ms)
+    return TranscriptSegment(
+        segment_id="01JSEG0000001", text=text, start_ms=start_ms, end_ms=end_ms
+    )
 
 
 def test_쓸_수_있는_행은_사유가_없다() -> None:

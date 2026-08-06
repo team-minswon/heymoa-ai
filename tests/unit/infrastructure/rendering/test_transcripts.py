@@ -1,0 +1,83 @@
+"""전사를 모델에게 보이는 모양. **줄 번호가 근거의 전부입니다.**
+
+모델은 이 번호로만 근거를 답하고, 우리는 함께 나온 표로 그것을 세그먼트 id로 되돌립니다.
+번호와 표가 갈리면 항목이 엉뚱한 발화를 가리키고, 그 오류는 조용합니다 — 존재하는
+번호이므로 드롭도 안 되고 로그도 안 남습니다.
+"""
+
+from heymoa.domain.entities.transcript import Transcript, TranscriptSegment
+from heymoa.infrastructure.rendering import transcripts
+
+
+def _segment(
+    segment_id: str, text: str, start_ms: int, end_ms: int | None = None
+) -> TranscriptSegment:
+    return TranscriptSegment(
+        segment_id=segment_id,
+        text=text,
+        start_ms=start_ms,
+        end_ms=start_ms + 1000 if end_ms is None else end_ms,
+    )
+
+
+def test_줄마다_1부터의_번호가_붙는다() -> None:
+    rendered = transcripts.markdown(
+        Transcript(segments=(_segment("s1", "첫 줄", 0), _segment("s2", "둘째 줄", 1000)))
+    )
+
+    assert rendered.text == "[1] 첫 줄\n[2] 둘째 줄"
+
+
+def test_화자가_있으면_번호_뒤에_붙는다() -> None:
+    segment = TranscriptSegment(
+        segment_id="s1", text="고치자", start_ms=0, end_ms=1, speaker="민수"
+    )
+
+    assert transcripts.markdown(Transcript(segments=(segment,))).text == "[1] 민수: 고치자"
+
+
+def test_번호가_세그먼트_id를_가리킨다() -> None:
+    rendered = transcripts.markdown(
+        Transcript(segments=(_segment("s1", "첫 줄", 0), _segment("s2", "둘째 줄", 1000)))
+    )
+
+    assert rendered.segment_ids == {1: "s1", 2: "s2"}
+
+
+def test_번호는_정렬이_끝난_뒤의_순서다() -> None:
+    """`Transcript`가 `(start_ms, end_ms)`로 다시 세웁니다. 입력 순서로 번호를 매기면
+    모델이 본 `[1]`과 표의 `1`이 다른 발화가 됩니다."""
+    rendered = transcripts.markdown(
+        Transcript(segments=(_segment("late", "나중", 5000), _segment("early", "먼저", 0)))
+    )
+
+    assert (rendered.text, rendered.segment_ids) == ("[1] 먼저\n[2] 나중", {1: "early", 2: "late"})
+
+
+def test_못_쓰는_행은_번호를_차지하지_않는다() -> None:
+    """폐기가 번호를 비워 두면 그 뒤의 모든 번호가 한 칸씩 밀립니다."""
+    rendered = transcripts.markdown(
+        Transcript(
+            segments=(
+                _segment("s1", "첫 줄", 0),
+                _segment("blank", "   ", 1000),
+                _segment("s3", "셋째 줄", 2000),
+            )
+        )
+    )
+
+    assert (rendered.text, rendered.segment_ids) == ("[1] 첫 줄\n[2] 셋째 줄", {1: "s1", 2: "s3"})
+
+
+def test_표에_없는_번호는_그_자체로_범위_밖이다() -> None:
+    """되돌리는 쪽이 드롭 판정에 쓰는 것이 이 표뿐입니다. 줄 수보다 큰 번호가 표에 없어야
+    모델이 지어낸 근거가 걸러집니다."""
+    rendered = transcripts.markdown(Transcript(segments=(_segment("s1", "한 줄", 0),)))
+
+    assert 2 not in rendered.segment_ids
+
+
+def test_쓸_수_있는_행이_없으면_비어_있다() -> None:
+    rendered = transcripts.markdown(Transcript(segments=(_segment("blank", "  ", 0),)))
+
+    assert (rendered.text, rendered.segment_ids) == ("", {})

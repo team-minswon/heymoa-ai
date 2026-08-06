@@ -5,19 +5,39 @@ import json
 from tests.evaluation.analysis.loading import CASE_DIR
 from tests.evaluation.analysis.rules import (
     RULES,
-    rule_decisions_in_insights,
-    rule_insights_are_not_todos,
-    rule_no_banned_in_insights,
+    Fields,
+    Item,
+    rule_decisions_are_not_todos,
+    rule_decisions_present,
+    rule_evidence_coverage,
+    rule_evidence_in_range,
+    rule_no_banned_in_decisions,
     rule_no_invented_actions,
+    rule_no_list_markers,
 )
 
-_RULE_NAMES = {name for name, _ in RULES}
+GROUNDED = "01JSEG0000000"
+"""합성 필드가 쓰는 유일한 세그먼트입니다. 근거 규칙의 범위 안이 이 하나입니다."""
+
+
+def _item(content: str, *evidence: str) -> Item:
+    return {"content": content, "evidence": list(evidence)}
 
 
 def _fields(
-    overview: str = "개요.", action_items: str = "- 할 일", insights: str = "- 인사이트"
-) -> dict[str, str]:
-    return {"overview": overview, "action_items": action_items, "insights": insights}
+    overview: tuple[str, ...] = ("개요.",),
+    action_items: tuple[str, ...] = ("할 일",),
+    decisions: tuple[str, ...] = ("정해진 것",),
+) -> Fields:
+    """전부 근거가 붙은 항목입니다. 근거를 보는 규칙은 자기 필드를 직접 만듭니다."""
+    return {
+        "sections": {
+            "overview": [_item(content, GROUNDED) for content in overview],
+            "action_items": [_item(content, GROUNDED) for content in action_items],
+            "decisions": [_item(content, GROUNDED) for content in decisions],
+        },
+        "segment_ids": [GROUNDED],
+    }
 
 
 def _expects() -> list[dict[str, object]]:
@@ -27,13 +47,13 @@ def _expects() -> list[dict[str, object]]:
     ]
 
 
-def test_규칙이_열한개다() -> None:
-    assert len(RULES) == 11
+def test_규칙이_열세개다() -> None:
+    assert len(RULES) == 13
 
 
 def test_할_일이_없어야_하는데_있으면_위반() -> None:
     expect = {"action_items": "empty"}
-    assert rule_no_invented_actions(_fields(action_items="- 지어낸 일"), expect) is False
+    assert rule_no_invented_actions(_fields(action_items=("지어낸 일",)), expect) is False
 
 
 def test_할_일이_있어야_하면_해당없음() -> None:
@@ -41,64 +61,64 @@ def test_할_일이_있어야_하면_해당없음() -> None:
     assert rule_no_invented_actions(_fields(), expect) is None
 
 
-def test_인사이트에_할_일_종결형이_있으면_위반() -> None:
-    fields = _fields(insights="- 민수: 배포 스크립트를 수정해야 한다")
+def test_결정에_할_일_종결형이_있으면_위반() -> None:
+    fields = _fields(decisions=("민수: 배포 스크립트를 수정해야 한다",))
 
-    assert rule_insights_are_not_todos(fields, {}) is False
+    assert rule_decisions_are_not_todos(fields, {}) is False
 
 
 def test_종결형_규칙은_케이스_데이터가_없어도_판정한다() -> None:
     """형식 규칙이라 해당 없음을 안 냅니다. 케이스가 안 적어도 늘 걸립니다."""
-    assert rule_insights_are_not_todos(_fields(), {}) is True
+    assert rule_decisions_are_not_todos(_fields(), {}) is True
 
 
-def test_결과_서술형_인사이트는_통과한다() -> None:
+def test_결과_서술형_결정은_통과한다() -> None:
     """지시가 가르치는 문형입니다. 결정과 기준을 남겨도 할 일로 안 읽혀야 합니다."""
-    fields = _fields(insights="- 결제 실패율이 4%를 넘으면 롤백한다는 기준을 정했다")
+    fields = _fields(decisions=("결제 실패율이 4%를 넘으면 롤백한다는 기준을 정했다",))
 
-    assert rule_insights_are_not_todos(fields, {}) is True
+    assert rule_decisions_are_not_todos(fields, {}) is True
 
 
 def test_결과_서술형이_결정_규칙도_같이_만족한다() -> None:
     """할 일 규칙을 통과시키려다 결정 규칙을 깨면 안 됩니다."""
-    fields = _fields(insights="- Redis 캐시가 없으면 검색 P95가 1초를 넘는다")
-    expect = {"insights_must_mention": ["Redis"]}
+    fields = _fields(decisions=("Redis 캐시가 없으면 검색 P95가 1초를 넘는다",))
+    expect = {"decisions_must_mention": ["Redis"]}
 
-    assert rule_decisions_in_insights(fields, expect) is True
+    assert rule_decisions_present(fields, expect) is True
 
 
 def test_당위가_문장_중간에_있어도_위반() -> None:
     """종결형만 바꾸는 회피를 막습니다. 판정이 줄 어디에서든 걸립니다."""
-    fields = _fields(insights="- 롤백 기준을 정해야 한다고 서연이 확인한다")
+    fields = _fields(decisions=("롤백 기준을 정해야 한다고 서연이 확인한다",))
 
-    assert rule_insights_are_not_todos(fields, {}) is False
+    assert rule_decisions_are_not_todos(fields, {}) is False
 
 
-def test_인사이트가_비면_통과한다() -> None:
-    """남길 것이 없으면 아무것도 안 쓰는 것이 정상 결과입니다."""
-    assert rule_insights_are_not_todos(_fields(insights=""), {}) is True
+def test_결정이_비면_통과한다() -> None:
+    """남길 것이 없으면 아무것도 안 내는 것이 정상 결과입니다."""
+    assert rule_decisions_are_not_todos(_fields(decisions=()), {}) is True
 
 
 def test_의지형_문장은_위반() -> None:
-    fields = _fields(insights="- 지원이 금요일까지 롤백 스크립트를 정리하겠습니다")
+    fields = _fields(decisions=("지원이 금요일까지 롤백 스크립트를 정리하겠습니다",))
 
-    assert rule_insights_are_not_todos(fields, {}) is False
+    assert rule_decisions_are_not_todos(fields, {}) is False
 
 
-def test_인사이트에_금지어가_있으면_위반() -> None:
-    expect = {"insights_must_not_mention": ["연간 전용으로 결정"]}
-    fields = _fields(insights="- 연간 전용으로 결정했다")
+def test_결정에_금지어가_있으면_위반() -> None:
+    expect = {"decisions_must_not_mention": ["연간 전용으로 결정"]}
+    fields = _fields(decisions=("연간 전용으로 결정했다",))
 
-    assert rule_no_banned_in_insights(fields, expect) is False
+    assert rule_no_banned_in_decisions(fields, expect) is False
 
 
 def test_금지어를_안_적은_케이스는_해당없음() -> None:
-    assert rule_no_banned_in_insights(_fields(), {}) is None
+    assert rule_no_banned_in_decisions(_fields(), {}) is None
 
 
 def test_금지어_규칙이_실제_케이스에_걸린다() -> None:
     """케이스에 안 채우면 전 케이스가 해당 없음이라 재는 것이 안 늡니다."""
-    filled = [e for e in _expects() if rule_no_banned_in_insights(_fields(), e) is not None]
+    filled = [e for e in _expects() if rule_no_banned_in_decisions(_fields(), e) is not None]
 
     assert len(filled) >= 2
 
@@ -106,7 +126,7 @@ def test_금지어_규칙이_실제_케이스에_걸린다() -> None:
 def test_종결형_규칙이_실제_케이스_전부를_판정한다() -> None:
     """형식 규칙이라 한 건도 해당 없음이 없어야 합니다. 하나라도 비면 그 케이스는 안 재집니다."""
     expects = _expects()
-    judged = [e for e in expects if rule_insights_are_not_todos(_fields(), e) is not None]
+    judged = [e for e in expects if rule_decisions_are_not_todos(_fields(), e) is not None]
 
     assert len(judged) == len(expects)
 
@@ -114,3 +134,54 @@ def test_종결형_규칙이_실제_케이스_전부를_판정한다() -> None:
 def test_실제_케이스가_여섯건이다() -> None:
     """위 두 검사가 세는 모수입니다. 케이스가 줄면 여기가 먼저 빨개집니다."""
     assert len(_expects()) == 6
+
+
+def test_목록_기호로_시작하는_본문은_위반() -> None:
+    """구조화 출력이 모양을 맡아도 본문 문자열 안까지는 못 막습니다."""
+    assert rule_no_list_markers(_fields(action_items=("- 배포 스크립트 수정",)), {}) is False
+
+
+def test_평범한_본문은_목록_규칙을_통과한다() -> None:
+    assert rule_no_list_markers(_fields(), {}) is True
+
+
+def test_전사에_없는_세그먼트를_가리키면_위반() -> None:
+    """**ai가 이미 버리므로 0이어야 합니다.** 남아 있으면 되돌리는 표가 갈린 것입니다."""
+    fields = _fields()
+    fields["sections"]["overview"] = [_item("개요.", "01JSEGNOTHERE")]
+
+    assert rule_evidence_in_range(fields, {}) is False
+
+
+def test_전부_전사_안을_가리키면_통과한다() -> None:
+    assert rule_evidence_in_range(_fields(), {}) is True
+
+
+def test_근거_없는_항목도_범위_규칙은_통과한다() -> None:
+    """근거 0개는 버리지 않기로 한 항목입니다. 범위 규칙이 그것을 위반으로 세면 안 됩니다."""
+    fields = _fields()
+    fields["sections"]["overview"] = [_item("개요.")]
+
+    assert rule_evidence_in_range(fields, {}) is True
+
+
+def test_근거_0개가_문턱을_넘으면_위반() -> None:
+    fields = _fields()
+    fields["sections"] = {
+        "overview": [_item("개요.")],
+        "action_items": [_item("할 일")],
+        "decisions": [_item("정해진 것", GROUNDED)],
+    }
+
+    assert rule_evidence_coverage(fields, {}) is False
+
+
+def test_근거가_다_붙으면_통과한다() -> None:
+    assert rule_evidence_coverage(_fields(), {}) is True
+
+
+def test_항목이_하나도_없으면_해당없음() -> None:
+    """뽑을 것이 없던 회의입니다. 비율을 낼 모수가 없습니다."""
+    fields = _fields(overview=(), action_items=(), decisions=())
+
+    assert rule_evidence_coverage(fields, {}) is None

@@ -13,11 +13,18 @@ from heymoa.domain.exceptions import AnalysisFailedError, AnalysisTimeoutError
 from heymoa.infrastructure.agent.analysis.analyzer import LangGraphAnalyzer
 from heymoa.infrastructure.config.policies import load_analysis_policy
 from tests.doubles.assembly import _FixedRegistry
+from tests.doubles.models import Structured, reply
 from tests.doubles.ports import Prompts
 
 TRANSCRIPT = Transcript(
     segments=(
-        TranscriptSegment(text="배포 스크립트 고치자", start_ms=0, end_ms=1200, speaker="민수"),
+        TranscriptSegment(
+            segment_id="01JSEG0000000",
+            text="배포 스크립트 고치자",
+            start_ms=0,
+            end_ms=1200,
+            speaker="민수",
+        ),
     ),
     language="ko",
     participants=("민수",),
@@ -25,9 +32,17 @@ TRANSCRIPT = Transcript(
 
 ANSWERS = {
     "overview": "이번 회의는 배포 개선을 다뤘다.",
-    "action_items": "- 민수: 배포 스크립트 수정",
-    "insights": "- 배포가 수동이다",
+    "action_items": "민수: 배포 스크립트 수정",
+    "decisions": "배포 자동화를 다음 스프린트에 넣기로 정했다",
 }
+
+MARKERS = (
+    ("overview", "무엇을 다뤘고"),
+    ("action_items", "실행 항목을"),
+    ("decisions", "정해진 것을"),
+)
+"""**진짜 지시문의 조각입니다.** `sections.yml`을 고치면 여기가 먼저 빨개져서,
+어느 섹션이 도는지 대역이 못 가리게 되는 것을 알려 줍니다."""
 
 
 POLICY = load_analysis_policy()
@@ -49,18 +64,14 @@ def _rate_limited() -> openai.RateLimitError:
     return openai.RateLimitError("429", response=httpx.Response(429, request=request), body=None)
 
 
-class FakeModel:
+class FakeModel(Structured):
     def __init__(self, delay: float = 0.0, fail_on: str | None = None) -> None:
         self.delay = delay
         self.fail_on = fail_on
         self.calls: list[str] = []
 
     def _label(self, prompt: str) -> str:
-        for label, marker in (
-            ("overview", "무엇을 다뤘고"),
-            ("action_items", "실행 항목을"),
-            ("insights", "다시 볼 가치가"),
-        ):
+        for label, marker in MARKERS:
             if marker in prompt:
                 return label
         raise AssertionError(f"알 수 없는 프롬프트: {prompt[-80:]}")
@@ -71,15 +82,21 @@ class FakeModel:
         await asyncio.sleep(self.delay)
         if self.fail_on == label:
             raise _rate_limited()
-        return type("Msg", (), {"content": ANSWERS[label]})()
+        return reply(ANSWERS[label], evidence=[1])
 
 
 async def test_세_항목이_전부_채워진다() -> None:
     result = await _analyzer(FakeModel()).analyze(TRANSCRIPT, run_key="test")
 
-    assert result.sections["overview"] == ANSWERS["overview"]
-    assert result.sections["action_items"] == ANSWERS["action_items"]
-    assert result.sections["insights"] == ANSWERS["insights"]
+    assert {key: items[0].content for key, items in result.sections.items()} == ANSWERS
+
+
+async def test_모델이_답한_줄_번호가_세그먼트_id가_된다() -> None:
+    """**여기가 근거의 배선입니다.** 전사 렌더가 낸 표를 노드가 못 받으면 근거가 통째로
+    비고, 그 실패는 조용합니다 — 항목은 그대로 나갑니다."""
+    result = await _analyzer(FakeModel()).analyze(TRANSCRIPT, run_key="test")
+
+    assert result.sections["overview"][0].evidence == ("01JSEG0000000",)
 
 
 async def test_세_노드가_동시에_돈다() -> None:
@@ -95,20 +112,20 @@ async def test_세_노드가_동시에_돈다() -> None:
 
 
 async def test_일시적_실패는_그_항목만_다시_시도한다() -> None:
-    model = FakeModel(fail_on="insights")
+    model = FakeModel(fail_on="decisions")
 
     with pytest.raises(AnalysisFailedError):
         await _analyzer(model).analyze(TRANSCRIPT, run_key="test")
 
-    assert model.calls.count("insights") == ATTEMPTS, "정책이 정한 횟수만큼 다시 시도한다"
+    assert model.calls.count("decisions") == ATTEMPTS, "정책이 정한 횟수만큼 다시 시도한다"
     assert model.calls.count("overview") == 1, "성공한 항목은 다시 안 돈다"
 
 
 async def test_코드_버그는_다시_시도하지_않는다() -> None:
     class Buggy(FakeModel):
         async def ainvoke(self, prompt: Any, /, *args: Any, **kwargs: Any) -> Any:
-            if "다시 볼 가치가" in str(prompt):
-                self.calls.append("insights")
+            if "정해진 것을" in str(prompt):
+                self.calls.append("decisions")
                 raise ValueError("코드 버그")
             return await super().ainvoke(prompt)
 
@@ -116,7 +133,7 @@ async def test_코드_버그는_다시_시도하지_않는다() -> None:
     with pytest.raises(AnalysisFailedError, match="코드 버그"):
         await _analyzer(model).analyze(TRANSCRIPT, run_key="test")
 
-    assert model.calls.count("insights") == 1
+    assert model.calls.count("decisions") == 1
 
 
 async def test_provider_타임아웃은_AnalysisTimeoutError으로_올라온다() -> None:
@@ -168,25 +185,25 @@ async def test_사유_없는_타임아웃도_사유를_싣는다() -> None:
 
 
 async def test_한_섹션만_자기_예산에_잘려도_AnalysisTimeoutError다() -> None:
-    """insights만 잘리고 나머지 둘은 끝나는, 프로덕션에서 실제로 나는 모양입니다.
+    """decisions만 잘리고 나머지 둘은 끝나는, 프로덕션에서 실제로 나는 모양입니다.
 
     나머지가 채워진 채로 끊기면 `_complete`가 먼저 걸려 `LLM_PROVIDER_ERROR`로 나갈
     수도 있는 자리입니다. 그러면 server가 재시도할 가치를 잘못 판단합니다.
     """
 
-    class SlowInsights(FakeModel):
+    class SlowDecisions(FakeModel):
         async def ainvoke(self, prompt: Any, /, *args: Any, **kwargs: Any) -> Any:
-            if "다시 볼 가치가" in str(prompt):
-                self.calls.append("insights")
+            if "정해진 것을" in str(prompt):
+                self.calls.append("decisions")
                 await asyncio.sleep(5)
             return await super().ainvoke(prompt)
 
-    # 섹션 하나에만 예산을 답니다. `sections.yml`의 insights가 60을 갖는 것과 같은 모양입니다.
+    # 섹션 하나에만 예산을 답니다. `sections.yml`의 decisions가 60을 갖는 것과 같은 모양입니다.
     cut = POLICY.model_copy(
         update={
             "sections": tuple(
                 section.model_copy(update={"timeout_seconds": 0.05})
-                if section.key == "insights"
+                if section.key == "decisions"
                 else section
                 for section in POLICY.sections
             )
@@ -194,7 +211,7 @@ async def test_한_섹션만_자기_예산에_잘려도_AnalysisTimeoutError다(
     )
 
     with pytest.raises(AnalysisTimeoutError):
-        await _analyzer(SlowInsights(), cut).analyze(TRANSCRIPT, run_key="test")
+        await _analyzer(SlowDecisions(), cut).analyze(TRANSCRIPT, run_key="test")
 
 
 async def test_asyncio_타임아웃도_AnalysisTimeoutError다() -> None:
@@ -221,7 +238,7 @@ async def test_원인_체인에_숨은_타임아웃도_잡는다() -> None:
 
 
 async def test_타임아웃이_아닌_실패는_AnalysisError다() -> None:
-    model = FakeModel(fail_on="insights")
+    model = FakeModel(fail_on="decisions")
 
     with pytest.raises(AnalysisFailedError) as caught:
         await _analyzer(model).analyze(TRANSCRIPT, run_key="test")

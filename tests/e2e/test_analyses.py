@@ -12,14 +12,7 @@ from langchain_core.messages import AIMessage
 from heymoa.domain.entities.analysis import AnalysisResult
 from heymoa.domain.entities.transcript import Transcript, TranscriptSegment
 from tests.doubles.assembly import TOKEN, test_app
-
-RESULT = AnalysisResult(
-    sections={
-        "overview": "이번 회의는 배포 개선을 다뤘다.",
-        "action_items": "- 민수: 배포 스크립트 수정",
-        "insights": "- 배포가 수동이다",
-    }
-)
+from tests.factories.transcripts import RESULT
 
 PAYLOAD = {
     "analysisId": "01JABCDEFGHIJ",
@@ -27,7 +20,15 @@ PAYLOAD = {
     "callbackUrl": "http://server/internal/v1/callbacks/analyses/01JABCDEFGHIJ",
     "language": "ko",
     "participants": ["민수"],
-    "segments": [{"text": "배포 스크립트 고치자", "startMs": 0, "endMs": 1200, "speaker": "민수"}],
+    "segments": [
+        {
+            "segmentId": "01JSEG0000000",
+            "text": "배포 스크립트 고치자",
+            "startMs": 0,
+            "endMs": 1200,
+            "speaker": "민수",
+        }
+    ],
 }
 
 
@@ -102,8 +103,12 @@ def test_잠시_뒤_결과가_callback으로_간다(
     assert len(callbacks) == 1
     body = json.loads(callbacks[0].read())
     assert body["status"] == "SUCCEEDED"
-    assert body["overview"] == "이번 회의는 배포 개선을 다뤘다."
-    assert body["actionItems"] == "- 민수: 배포 스크립트 수정"
+    assert [section["kind"] for section in body["sections"]] == [
+        "OVERVIEW",
+        "ACTION_ITEM",
+        "DECISION",
+    ]
+    assert body["sections"][1]["items"][0]["content"] == "민수: 배포 스크립트 수정"
 
 
 def test_callback에_내부_토큰이_실린다(client: TestClient, callbacks: list[httpx.Request]) -> None:
@@ -142,7 +147,10 @@ def test_공백뿐인_세그먼트만_있으면_400이다(client: TestClient) ->
     공백 행이 섞여 있기만 하면 그 행만 버리고 진행합니다. 여기는 그 행이 전부인 경우라
     분석할 게 남지 않습니다.
     """
-    payload = {**PAYLOAD, "segments": [{"text": "   ", "startMs": 0, "endMs": 100}]}
+    payload = {
+        **PAYLOAD,
+        "segments": [{"segmentId": "01JSEG0000001", "text": "   ", "startMs": 0, "endMs": 100}],
+    }
     with client:
         response = client.post("/internal/v1/analyses", json=payload)
 
@@ -151,7 +159,10 @@ def test_공백뿐인_세그먼트만_있으면_400이다(client: TestClient) ->
 
 def test_끝이_시작보다_앞인_행만_있으면_400이다(client: TestClient) -> None:
     """각각 0 이상인지만 봐서는 못 잡습니다. 이것도 쓸 수 있는 행이 안 남는 경우입니다."""
-    payload = {**PAYLOAD, "segments": [{"text": "안녕", "startMs": 500, "endMs": 100}]}
+    payload = {
+        **PAYLOAD,
+        "segments": [{"segmentId": "01JSEG0000002", "text": "안녕", "startMs": 500, "endMs": 100}],
+    }
     with client:
         response = client.post("/internal/v1/analyses", json=payload)
 
@@ -170,10 +181,20 @@ def test_쓸_수_없는_행이_섞여_있으면_그_행만_빼고_202다(
     payload = {
         **PAYLOAD,
         "segments": [
-            {"text": "배포 스크립트 고치자", "startMs": 0, "endMs": 1200},
-            {"text": "   ", "startMs": 1200, "endMs": 1300},
-            {"text": "뒤집힘", "startMs": 5000, "endMs": 4900},
-            {"text": "다음 스프린트에 넣자", "startMs": 2000, "endMs": 2500},
+            {
+                "segmentId": "01JSEG0000003",
+                "text": "배포 스크립트 고치자",
+                "startMs": 0,
+                "endMs": 1200,
+            },
+            {"segmentId": "01JSEG0000004", "text": "   ", "startMs": 1200, "endMs": 1300},
+            {"segmentId": "01JSEG0000005", "text": "뒤집힘", "startMs": 5000, "endMs": 4900},
+            {
+                "segmentId": "01JSEG0000006",
+                "text": "다음 스프린트에 넣자",
+                "startMs": 2000,
+                "endMs": 2500,
+            },
         ],
     }
     with client:

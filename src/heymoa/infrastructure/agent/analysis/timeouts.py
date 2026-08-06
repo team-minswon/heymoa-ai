@@ -9,6 +9,7 @@ from collections.abc import Iterator
 
 import httpx
 import openai
+from langchain_core.exceptions import OutputParserException
 
 __all__ = ["RETRYABLE", "TIMEOUTS", "is_timeout", "worth_retrying"]
 
@@ -30,12 +31,17 @@ RETRYABLE = (
     openai.APIConnectionError,
     openai.RateLimitError,
     httpx.TransportError,
+    OutputParserException,
 )
 """타임아웃 말고 다시 해볼 값이 있는 실패입니다. 5xx는 아래에서 상태 코드로 봅니다.
 
 **429를 빼지 않습니다.** 재시도가 그것을 먹는다는 전제로 동시 실행에 상한을 안 두고
 있습니다 (`docs/decisions/2026-07-31-no-analysis-concurrency-cap.md`).
 400과 인증 오류는 일부러 뺐습니다. 두 번 불러도 같고 과금만 늡니다.
+
+**구조화 출력의 파싱 실패도 넣습니다.** `ValueError` 계열이라 안 넣으면 안 걸리고,
+부분 성공을 안 내보내므로 섹션 하나가 어긋나면 분석 전체가 실패합니다. 재시도가 그
+섹션의 예산을 두 배 태우지만 조용한 전량 실패보다 낫습니다.
 """
 
 

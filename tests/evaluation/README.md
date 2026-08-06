@@ -117,12 +117,25 @@ uv run pytest -m eval -k generation_quality
 
 | 키 | 검사 |
 |---|---|
-| `action_items` | `present`면 `min_action_lines` 이상, `empty`면 빈 문자열이어야 한다 |
+| `action_items` | `present`면 `min_action_lines` 이상, `empty`면 항목이 없어야 한다 |
 | `must_mention` | 본론의 핵심어. 하나라도 빠지면 실패. `["rollback", "롤백"]`처럼 배열로 쓰면 그중 하나만 있으면 된다 |
 | `must_not_mention` | 잡담 소재. 요약에 올라오면 실패 |
-| `insights_must_mention` | 회의에서 내려진 결정. 인사이트에 없으면 실패 |
+| `decisions_must_mention` | 회의에서 내려진 결정. 결정 항목에 없으면 실패 |
+| `decisions_must_not_mention` | 회의가 정하지 않은 것. 결정 항목에 단정으로 나오면 실패 |
 | `unknown_names` | 전사에 없는 이름. 등장하면 환각이다 |
 | `must_not_own` | 이름만 언급되고 회의에는 없던 사람. 할 일의 담당자가 되면 실패 |
+
+### 근거 채점
+
+항목마다 그 항목이 나온 전사 세그먼트가 붙는다. 케이스가 적는 것이 없고 결과만 보는 규칙 둘이다.
+
+| 규칙 | 하한 |
+|---|---|
+| `evidence_in_range` | 전사 밖 세그먼트를 가리키는 근거가 **0건**. 범위 밖 줄 번호는 ai가 이미 버리므로, 여기 남으면 되돌리는 표가 갈린 것이다 |
+| `evidence_coverage` | 근거가 하나도 없는 항목의 비율이 `rules.py`의 `UNGROUNDED_CEILING` 아래. **미확인 값이라 첫 회차 실측 뒤에 조인다** |
+
+근거 0개 항목은 버리지 않는다(설계 D2). 그래서 개수 자체는 위반이 아니고 비율만 본다.
+빨개졌을 때 문턱을 올려서 초록을 만들면 그때부터 근거를 아무것도 안 잰다.
 
 케이스를 추가할 땐 **이 규칙들이 실제로 실패할 수 있는** 전사를 쓴다. 짧고 깨끗한 전사는
 무엇을 넣어도 통과해서 아무것도 재지 못한다.

@@ -9,7 +9,7 @@ from heymoa.application.policies.sections import AnalysisLimits, AnalysisPolicy,
 
 __all__ = ["SECTION_KEYS", "analysis_policy", "chat_policy", "profile"]
 
-SECTION_KEYS = ("overview", "action_items", "insights")
+SECTION_KEYS = ("overview", "action_items", "decisions")
 
 
 def analysis_policy(

@@ -12,10 +12,10 @@ server와 같은 Postgres 인스턴스를 쓰지만 database가 다르고, **cro
 erDiagram
     analysis_results {
         varchar analysis_id PK "heymoa-server가 발급한 13자 TSID (32자 제한)"
-        jsonb sections "섹션 키 → markdown. 읽을 때는 이것만 본다"
+        jsonb sections "섹션 키 → 항목 목록. 읽을 때는 이것만 본다"
         text overview "옛 칼럼. 되돌린 앱이 읽어서 같이 쓴다"
         text action_items "옛 칼럼"
-        text insights "옛 칼럼"
+        text insights "옛 칼럼. 지금은 decisions가 그 자리를 잇는다"
         timestamptz created_at "기본값 now()"
     }
     transcript_embeddings {
@@ -58,6 +58,7 @@ erDiagram
 | `0003` | `transcript_embeddings` + hnsw 인덱스 | APP-78 |
 | `0004` | `sections` JSONB 추가와 옛 행 이관 (옛 칼럼은 남김) | APP-298 |
 | `0005` | 옛 `0004`가 지웠던 칼럼 복구. 이미 있으면 아무것도 안 한다 | APP-298 |
+| `0006` | `sections`가 markdown 문자열에서 항목 목록으로. **옛 모양 행은 지운다** | APP-393 |
 
 `0001`은 되돌리지 않는다. 확장을 지우면 그걸 쓰는 다른 스키마까지 깨진다.
 

@@ -114,6 +114,26 @@ def test_프리필이_있으면_캐시_적중률도_남긴다(client: _Client) -
     assert next(s for s in client.scores if s["name"] == "cache_hit_ratio")["value"] == 0.4
 
 
+def test_항목이_있으면_항목당_근거_개수를_남긴다(client: _Client) -> None:
+    """**근거가 얼마나 붙는지가 이번 개편의 값입니다.** 로그에는 안 나오고 분포로만 봅니다."""
+    metrics = _metrics()
+    metrics.count_items(2, 3)
+    metrics.count_items(2, 1)
+    metrics.bind_trace([_Handler("trace-abc")])
+    metrics.done()
+
+    assert next(s for s in client.scores if s["name"] == "evidence_per_item")["value"] == 1.0
+
+
+def test_항목이_없으면_근거_개수를_안_남긴다(client: _Client) -> None:
+    """0으로 나누게 되고, 0으로 남기면 "근거를 못 붙였다"로 읽힙니다."""
+    metrics = _metrics()
+    metrics.bind_trace([_Handler("trace-abc")])
+    metrics.done()
+
+    assert "evidence_per_item" not in {score["name"] for score in client.scores}
+
+
 def test_프리필이_없으면_적중률을_안_남긴다(client: _Client) -> None:
     """0으로 나누게 되고, 0%로 남기면 캐시가 안 걸린 것으로 읽힙니다."""
     metrics = _metrics()
