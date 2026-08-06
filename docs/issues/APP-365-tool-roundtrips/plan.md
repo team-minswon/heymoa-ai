@@ -228,6 +228,54 @@ uv run pytest -m "eval and not integration and not e2e" tests/evaluation/chatbot
 기본값이나 계약을 바꾼 것이 있으면 `docs/decisions/`에 ADR 한 장을 더하고
 `docs/README.md`의 결정 표에도 한 줄을 더한다 (안 더하면 `test_docs_index.py`가 빨개진다).
 
+## 리뷰 2회차: 셋이 그대로 돌아왔다
+
+같은 셋이 다시 나왔다. **설계만 커밋되고 코드가 안 바뀌었기 때문이다.** 1회차 뒤에
+들어간 커밋은 `9b9e4cc docs(app-365): 리뷰 1회차 지적 셋의 설계 추가` 하나이고,
+`src/` 는 한 줄도 안 움직였다 (`git log --oneline dev..HEAD`).
+
+HEAD에서 셋을 다시 재현했다. 아래가 이 세션에서 실제로 돌린 것과 나온 값이다.
+
+| # | 명령 | 나온 값 |
+|---|---|---|
+| 6 | `uv run pytest tests/unit/infrastructure/agent/chatbot/test_direct_parallel.py -m "not eval" -q` | `6 passed, 1 xfailed` (strict xfail이 그 경로가 산다는 뜻) |
+| 7 | `_once([("read","n1"),("read","n1")])` 를 `PYTHONPATH=. uv run python` 으로 | `runs= ['n1', 'n1']` |
+| 8 | `stage(TOOL)` 100ms 둘을 `asyncio.gather` | `total_ms=100 tool_ms=201 residual_ms=-100` |
+
+**설계는 안 바꾼다.** 아래 6·7·8·9가 그대로 이번 회차에 할 일이다. 다만 지난 회차가
+멈춘 자리를 보고 둘을 못박는다.
+
+**(가) 6과 7은 한 함수의 한 흐름이다.** 절을 둘로 나눠 적은 탓에 구현이 두 갈래로
+보였다. `direct_tools.wrap` 의 제어 흐름을 하나로 확정한다. `try` 는 하나다.
+
+```mermaid
+flowchart TD
+    A[호출 하나가 들어온다] --> B{이 턴에 이미<br/>같은 지문인가}
+    B -->|예| C[도구를 안 돌리고<br/>중복 안내로 답한다]
+    B -->|아니오| D[지문을 먼저 예약한다]
+    D --> E[도구 실행<br/>시간 재기 구간 안]
+    E -->|성공| F[예약을 남긴다]
+    E -->|결과가 실패| G[예약을 거둔다]
+    E -->|바깥이 낸 실패| H[예약을 거두고<br/>이 호출에만 실패로 답한다]
+    E -->|우리 버그| I[그대로 올린다]
+    C --> J[형제 호출은 영향을 안 받는다]
+    F --> J
+    G --> J
+    H --> J
+```
+
+지키는 순서가 셋이다. **① 예약은 실행 전에** 한다(7). **② 시간 재기 구간이 예외
+경로까지 감싼다** — 안 그러면 터진 호출의 시간이 `tool_ms`에서 통째로 빠진다.
+**③ 예외를 잡는 자리와 결과가 실패인 자리가 예약을 똑같이 거둔다.** 셋 중 하나만
+빠져도 6이나 7이 반만 고쳐진다.
+
+**(나) 8의 합집합은 이름 안에서만이다.** 서로 다른 이름이 겹치면 `residual_ms`는
+여전히 음수가 될 수 있다. 지금 코드에서는 `context_fetch`·`assemble`·`model`·`tool`이
+서로 안 겹치지만, 그것은 노드 배치가 지켜주는 것이지 계산식이 지켜주는 것이 아니다.
+이름을 가로질러 합집합을 잡지 않는 이유는 그러면 `tool_ms`·`model_ms`가 서로의 몫을
+깎아서 층별 분해 자체가 무너지기 때문이다. 대신 **못 지킨다는 것을 「확인 못 한 것」에
+남긴다.**
+
 ## 리뷰 1회차: 병렬을 켠 자리의 세 구멍
 
 4단계(`parallel_tool_calls=True`)가 들어간 뒤 codex 리뷰가 셋을 냈다. 셋 다 **이 세션에서
@@ -295,11 +343,15 @@ uv run pytest tests/unit/infrastructure/agent/chatbot/test_direct_parallel.py -m
 ```
 mark = fingerprint(...)
 if mark in executed: return refuse(..., duplicate)
-executed.add(mark)                      # 예약
-try:    result = normalize(await execute(...))
-except: executed.discard(mark); raise   # 6단계의 격리가 여기서 받는다
+executed.add(mark)                          # 예약. 여기까지 await가 없다
+with stage(TOOL):                           # 예외 경로도 이 안에서 끝난다
+    try:    output = await execute(...)
+    except DomainError: executed.discard(mark); log; return refuse(..., UNAVAILABLE, error)
+result = normalize(output)
 if 실패: executed.discard(mark)
 ```
+
+6과 7이 이 여덟 줄 하나다. 절이 둘인 것은 근거가 둘이어서이고 커밋은 하나로 간다.
 
 **받아들이는 손실이 하나 있다.** 같은 메시지에 같은 호출이 둘 있고 첫째가 실패하면,
 둘째는 이미 「중복」으로 답한 뒤라 재시도가 그 왕복에서는 안 된다. 다음 왕복에서는
@@ -364,6 +416,7 @@ harness/current/bin/checks
 | 같은 상황에서 성공한 쪽 | 본문이 그대로 남는다. **버려지지 않는다** |
 | 병렬 둘 중 하나가 `RuntimeError`를 올림 | **그대로 올라간다.** 우리 버그를 문구로 덮지 않는다 |
 | 격리된 실패의 지문 | 안 남는다. 다음 왕복에 같은 인자로 다시 돈다 |
+| 격리된 실패에 쓴 시간 | `tool_ms`에 남는다. 터진 호출이 시간에서 사라지면 도구 비율이 거짓이 된다 |
 
 ### 예약 (`test_direct_parallel.py`)
 
@@ -382,6 +435,7 @@ harness/current/bin/checks
 | 순차로 두 번 (각 50ms) | 약 100. 겹치지 않으면 지금과 같다 |
 | 서로 다른 이름 둘을 겹쳐서 | 각자 자기 벽시계. 이름끼리는 안 섞인다 |
 | 안쪽에 같은 이름을 한 번 더 (중첩) | 바깥 구간만큼만. 두 번 안 센다 |
+| 겹친 구간 하나가 예외로 끝남 | 그 몫도 더해진다. `stage()`는 실패한 구간도 센다 |
 
 ## 리뷰 1회차에서 검토했고 안 고른 것
 
@@ -465,6 +519,13 @@ harness/current/bin/checks
 
 ## 확인 못 한 것
 
+- **8단계는 이름을 가로지르는 겹침을 못 막는다.** `tool`과 `model`이 동시에 열리면
+  `residual_ms`는 다시 음수가 된다. 지금 그런 배치가 없다는 것은 읽어서 확인했지만
+  (`orchestrator/model.py`가 세 구간을 차례로 열고 도구는 다른 노드다), 계산식이 아니라
+  노드 배치가 지키는 것이다. 노드를 병렬로 놓는 변경이 오면 이 값이 조용히 깨진다
+- **6단계의 `try`가 `stage(TOOL)` **안**이어야 한다는 것을 실측으로 안 봤다.** 밖에 두면
+  터진 호출의 시간이 `tool_ms`에서 빠진다는 것은 코드를 읽고 낸 판단이다. 위 테스트
+  표의 「격리된 실패에 쓴 시간」이 그것을 지킨다
 - **`gen_n / tool_n`은 위 6건에서만 냈다.** 2.40 · 1.50 · 1.67 · 2.00 · 1.50 · 2.00으로
   중앙값 1.83이라 발동 조건(1.2)을 넉넉히 넘는다. 다만 **6건 중 5건이 luna 이관 전**이고,
   이관 뒤 표본은 2건뿐이다. 4단계를 발동시킬지는 1단계가 지금 코드로 다시 뜬 표가 정한다
@@ -513,6 +574,11 @@ harness/current/bin/checks
   수도 있었는데 필드를 하나 더 늘리는 값이 그만하다고 판단했다. 틀렸으면 배포 뒤에도 안 보인다
 - **못 찾은 자리:** 8단계의 합집합 계산이 `stage()` 밖의 다른 누적(`record_usage`·`ttft_stages`)과
   어긋나는 조합이 있는지 못 찾았다. 찾아본 것은 이름 하나의 겹침·중첩·순차 셋뿐이다
+- **1회차 설계가 문서로만 남고 코드로 안 갔다.** 지적이 셋 그대로 돌아온 원인이 설계의
+  내용이 아니라 **설계가 끝인 줄 알았다**는 것이다. 6·7을 두 절로 나눠 적은 것이 두 개의
+  일처럼 보이게 했고, 어느 절도 「이 커밋이 나오면 끝」이라고 못 적었다. 이번 회차에
+  통합 흐름 한 장과 「여덟 줄 하나, 커밋 하나」를 넣은 것이 그 대비다. **다만 계획이 코드로
+  갔는지를 계획이 판정할 수는 없다.** 그것은 `checks`와 리뷰가 본다
 
 ## 계획과 다르게 간 것
 
