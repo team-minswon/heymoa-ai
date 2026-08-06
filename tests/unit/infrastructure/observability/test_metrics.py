@@ -20,6 +20,7 @@ from heymoa.infrastructure.observability.metrics import (
     CONTEXT_FETCH,
     MODEL,
     OK,
+    SEQUENCE_LIMIT,
     TOOL,
     TurnMetrics,
     measure,
@@ -681,3 +682,29 @@ def test_겹친_구간이_예외로_끝나도_시간이_남는다(caplog: pytest
                 raise RuntimeError("터졌습니다")
 
     assert int(_fields(caplog)["tool_ms"]) >= 19
+
+
+def test_딱_상한만큼_부르면_안_접는다(caplog: pytest.LogCaptureFixture) -> None:
+    """상한에서 하나 모자란 자리와 넘은 자리를 같이 다루면 이름 하나가 조용히 사라집니다."""
+    with caplog.at_level(logging.INFO), measure(CHAT, "chat-1", []) as metrics:
+        for index in range(SEQUENCE_LIMIT):
+            metrics.count_tool(f"t{index}", {"n": index})
+
+    assert _fields(caplog)["tool_seq"] == ">".join(f"t{index}" for index in range(SEQUENCE_LIMIT))
+
+
+def test_하나를_더_부르면_그_하나만_접힌다(caplog: pytest.LogCaptureFixture) -> None:
+    with caplog.at_level(logging.INFO), measure(CHAT, "chat-1", []) as metrics:
+        for index in range(SEQUENCE_LIMIT + 1):
+            metrics.count_tool(f"t{index}", {"n": index})
+
+    assert _fields(caplog)["tool_seq"].endswith(">+1")
+
+
+def test_같은_호출_셋이면_반복이_둘이다(caplog: pytest.LogCaptureFixture) -> None:
+    """첫 호출은 반복이 아닙니다. 세 번 부른 턴을 1로 세면 왕복이 얼마나 헛돌았는지가 줄어듭니다."""
+    with caplog.at_level(logging.INFO), measure(CHAT, "chat-1", []) as metrics:
+        for _ in range(3):
+            metrics.count_tool("search", {"q": "회의"})
+
+    assert _fields(caplog)["tool_repeats"] == "2"
