@@ -21,7 +21,7 @@ from collections.abc import Callable, Iterator, Sequence
 from dataclasses import dataclass
 from functools import cache
 from pathlib import Path
-from typing import Any
+from typing import Any, NamedTuple
 
 from langfuse.api.commons.types.dataset_status import DatasetStatus
 
@@ -233,9 +233,14 @@ def _check(client: Any) -> int:
 
 
 def require_synced(client: Any, name: str) -> bool:
-    """실험 직전 점검입니다. 갈렸으면 무엇이 갈렸는지 찍고 `False`를 돌려줍니다."""
+    """실험 직전 점검입니다. 갈렸으면 무엇이 갈렸는지 찍고 `False`를 돌려줍니다.
+
+    조회가 실패한 것은 막지 않습니다. Langfuse가 흔들릴 때마다 실험이 통째로 멈추면
+    안 되기 때문입니다. 대신 못 봤다는 사실을 과금 전에 보여줍니다.
+    """
     dataset = next(d for d in DATASETS if d.name == name)
     report = audit(client, dataset)
+    _print_unverified(report, dataset)
     if not report.drifted:
         return True
     for case_name in report.outdated:
@@ -246,15 +251,24 @@ def require_synced(client: Any, name: str) -> bool:
     return False
 
 
-def _sync(client: Any, dataset: Dataset) -> int:
-    """갈린 것만 올리고 사라진 것을 archive합니다. 실패한 아이템 수를 돌려줍니다.
+class SyncOutcome(NamedTuple):
+    failed: int
+    """올리기나 비활성이 터진 아이템 수입니다."""
 
-    아이템 하나가 터져도 나머지를 계속 올립니다.
-    """
-    report = audit(client, dataset)
+    unverified: tuple[str, ...]
+    """대조를 못 해서 삭제 반영을 건너뛴 이름입니다. 종료 코드를 정할 때 실패와 같이 셉니다."""
+
+
+def _print_unverified(report: SyncReport, dataset: Dataset) -> None:
+    if report.unverified:
+        print(f"확인 못 함  {dataset.name}  {', '.join(report.unverified)}")
+
+
+def _upload(client: Any, dataset: Dataset, report: SyncReport) -> int:
+    """갈린 것을 올립니다. 대조를 못 했으면 전부 올립니다 — upsert가 멱등입니다."""
     failed = 0
     for name, raw in _items(dataset):
-        if name not in report.outdated:
+        if not report.unverified and name not in report.outdated:
             print(f"{'같음':>7}  {dataset.name}  {name}")
             continue
         try:
@@ -264,6 +278,11 @@ def _sync(client: Any, dataset: Dataset) -> int:
             print(f"{'실패':>7}  {dataset.name}  {name}  {error}")
         else:
             print(f"{'올림':>7}  {dataset.name}  {name}")
+    return failed
+
+
+def _archive_extra(client: Any, dataset: Dataset, report: SyncReport) -> int:
+    failed = 0
     for item in report.extra:
         try:
             _archive(client, dataset, item)
@@ -275,19 +294,38 @@ def _sync(client: Any, dataset: Dataset) -> int:
     return failed
 
 
+def _sync(client: Any, dataset: Dataset) -> SyncOutcome:
+    """갈린 것을 올리고 사라진 것을 archive합니다. 아이템 하나가 터져도 나머지를 계속 합니다.
+
+    조회가 실패했으면 archive를 건너뜁니다. 무엇이 남았는지 모르는 채로 지울 수 없습니다.
+    """
+    report = audit(client, dataset)
+    _print_unverified(report, dataset)
+    failed = _upload(client, dataset, report)
+    if report.unverified:
+        return SyncOutcome(failed, report.unverified)
+    return SyncOutcome(failed + _archive_extra(client, dataset, report), ())
+
+
 def _register(client: Any) -> int:
+    """갈린 것을 올리고 결과를 종료 코드로 냅니다. 반쪽 동기화도 `1`입니다."""
     failed = 0
+    unverified = 0
     for dataset in DATASETS:
         # 같은 이름 재호출은 멱등입니다. 이미 있으면 그대로 씁니다.
         try:
             client.create_dataset(name=dataset.name, description=dataset.description)
         except Exception:  # noqa: S110 — 이미 존재하면 넘어갑니다.
             pass
-        failed += _sync(client, dataset)
+        outcome = _sync(client, dataset)
+        failed += outcome.failed
+        unverified += len(outcome.unverified)
     client.flush()
     if failed:
         print(f"{failed}건이 실패했습니다.")
-    return 1 if failed else 0
+    if unverified:
+        print("대조를 못 해서 삭제 반영을 건너뛰었습니다. 다시 돌리세요.")
+    return 1 if failed or unverified else 0
 
 
 def _client(settings: ObservabilitySettings) -> Any:

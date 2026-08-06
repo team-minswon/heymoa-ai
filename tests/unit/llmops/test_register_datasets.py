@@ -293,7 +293,7 @@ def test_아이템_하나가_터져도_나머지를_올린다() -> None:
 def test_올리기가_실패하면_실패_건수로_센다() -> None:
     client = _FlakyClient(_names(ANALYSIS)[0])
 
-    assert reg._sync(client, ANALYSIS) == 1
+    assert reg._sync(client, ANALYSIS).failed == 1
 
 
 def test_올리기가_실패하면_등록이_1로_끝난다() -> None:
@@ -346,7 +346,7 @@ def test_비활성이_터지면_실패_건수로_센다() -> None:
     remote = [*_synced(ANALYSIS), _gone("gone-a")]
     client = _FlakyClient("gone-a", {"analysis-golden": remote})
 
-    assert reg._sync(client, ANALYSIS) == 1
+    assert reg._sync(client, ANALYSIS).failed == 1
 
 
 def test_해시가_같으면_동기화가_아무것도_안_쓴다() -> None:
@@ -355,6 +355,54 @@ def test_해시가_같으면_동기화가_아무것도_안_쓴다() -> None:
     reg._sync(client, ANALYSIS)
 
     assert client.items == []
+
+
+# ── 조회가 실패해도 등록이 침묵하지 않는다 ──
+
+
+def test_조회에_실패하면_대조를_포기하고_전부_올린다() -> None:
+    """못 읽었다고 안 올리면 등록 명령이 이름값을 못 합니다."""
+    client = _Client(fails=True)
+
+    reg._sync(client, ANALYSIS)
+
+    assert _uploaded(client) == _names(ANALYSIS)
+
+
+def test_조회에_실패하면_비활성을_건너뛴다() -> None:
+    """무엇이 남았는지 모르는 채로 지울 수 없습니다."""
+    client = _Client(fails=True)
+
+    reg._sync(client, ANALYSIS)
+
+    assert [item for item in client.items if item["status"] is DatasetStatus.ARCHIVED] == []
+
+
+def test_조회에_실패하면_등록이_1로_끝난다() -> None:
+    """올리기는 했어도 삭제 반영을 못 했습니다. 0으로 보고하면 실패 은폐입니다."""
+    client = _Client(fails=True)
+
+    assert reg._register(client) == 1
+
+
+def test_조회에_실패하면_등록이_확인_못_한_이름을_찍는다(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    client = _Client(fails=True)
+
+    reg._register(client)
+
+    assert "확인 못 함" in capsys.readouterr().out
+
+
+def test_조회에_실패해도_실험은_보내되_확인_못_함을_찍는다(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    """장애 때 실험을 막지는 않되, 과금 전에 못 봤다는 사실은 보여야 합니다."""
+    client = _Client(fails=True)
+
+    assert reg.require_synced(client, "analysis-golden") is True
+    assert "확인 못 함" in capsys.readouterr().out
 
 
 # ── `--check`의 종료 코드 ──
