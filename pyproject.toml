@@ -119,6 +119,8 @@ ignore_missing_imports = true
 cache_dir = ".cache/pytest"
 pythonpath = ["."]  # scripts/를 import 가능하게 — repo 루트를 sys.path에 올립니다
 addopts = "--strict-markers -m 'not eval'"  # eval은 돈이 들어서 명시해야만 돈다
+# 파라미터 표가 비면 기본값은 조용한 skip이다. 표가 떨어져 나간 것이 초록으로 보인다.
+empty_parameter_set_mark = "fail_at_collect"
 testpaths = ["tests"]
 asyncio_mode = "auto"
 # OpenAI 클라이언트는 커넥션 풀을 프로세스 전역에 하나만 둡니다. 테스트마다 루프가
