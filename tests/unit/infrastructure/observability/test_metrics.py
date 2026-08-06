@@ -66,12 +66,13 @@ def _finished(trace_id: str | None) -> TurnMetrics:
     return metrics
 
 
-def test_실행의_trace에_점수_셋이_붙는다(client: _Client) -> None:
+def test_실행의_trace에_점수_넷이_붙는다(client: _Client) -> None:
     _finished("trace-abc")
 
     assert {score["name"] for score in client.scores} == {
         "ttft_seconds",
         "total_seconds",
+        "busy_seconds",
         "tool_roundtrips",
     }
 
@@ -515,3 +516,66 @@ def test_도구를_안_불러도_두_필드가_나온다(caplog: pytest.LogCaptu
     got = _fields(caplog)
 
     assert (got.get("tool_seq"), got.get("tool_repeats")) == ("", "0")
+
+
+def test_승인을_기다린_시간이_따로_남는다(caplog: pytest.LogCaptureFixture) -> None:
+    """이 값이 총 소요에 섞여 있으면 "왕복을 줄여 몇 초를 얻었나"를 잴 수가 없습니다."""
+    with caplog.at_level(logging.INFO), measure(CHAT, "chat-1", []) as metrics:
+        metrics.approval_requested()
+        time.sleep(0.02)
+        metrics.approval_resolved()
+
+    assert int(_fields(caplog)["approval_wait_ms"]) >= 19
+
+
+def test_승인이_없던_턴은_대기가_0이다(caplog: pytest.LogCaptureFixture) -> None:
+    """`없음`이 아닙니다. 실제로 0초를 기다렸습니다."""
+    with caplog.at_level(logging.INFO), measure(CHAT, "chat-1", []):
+        pass
+
+    assert _fields(caplog)["approval_wait_ms"] == "0"
+
+
+def test_승인을_두_번_받으면_대기가_더해진다(caplog: pytest.LogCaptureFixture) -> None:
+    with caplog.at_level(logging.INFO), measure(CHAT, "chat-1", []) as metrics:
+        for _ in range(2):
+            metrics.approval_requested()
+            time.sleep(0.02)
+            metrics.approval_resolved()
+
+    assert int(_fields(caplog)["approval_wait_ms"]) >= 39
+
+
+def test_사용자가_안_돌아오면_닫힐_때까지가_대기다(caplog: pytest.LogCaptureFixture) -> None:
+    """승인 요청만 하고 끝난 턴입니다. 기다린 시간을 0으로 적으면 그 턴이 빠릅니다."""
+    with caplog.at_level(logging.INFO), measure(CHAT, "chat-1", []) as metrics:
+        metrics.approval_requested()
+        time.sleep(0.02)
+
+    assert int(_fields(caplog)["approval_wait_ms"]) >= 19
+
+
+def test_승인_대기는_잔차에서_빠진다(caplog: pytest.LogCaptureFixture) -> None:
+    """빼지 않으면 사람을 기다린 시간이 계측 못 한 시간으로 읽힙니다."""
+    with caplog.at_level(logging.INFO), measure(CHAT, "chat-1", []) as metrics:
+        metrics.approval_requested()
+        time.sleep(0.02)
+        metrics.approval_resolved()
+
+    got = _fields(caplog)
+
+    assert int(got["residual_ms"]) < int(got["approval_wait_ms"])
+
+
+def test_승인_대기를_뺀_시간이_점수로_남는다(client: _Client) -> None:
+    """`total_seconds`는 안 건드립니다. 기존 분포와 비교가 끊깁니다."""
+    metrics = _metrics()
+    metrics.approval_requested()
+    time.sleep(0.02)
+    metrics.approval_resolved()
+    metrics.bind_trace([_Handler("trace-abc")])
+    metrics.done()
+
+    scores = {score["name"]: score["value"] for score in client.scores}
+
+    assert scores["busy_seconds"] < scores["total_seconds"]

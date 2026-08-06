@@ -4,6 +4,7 @@
 같이 바뀌고, **답이 화면에 안 나오는데 턴은 성공으로 끝납니다.**
 """
 
+import asyncio
 from collections.abc import AsyncIterator
 from typing import Any, cast
 
@@ -165,3 +166,31 @@ async def test_승인으로_조각나도_출력_토큰이_한_값으로_쌓인�
         pass
 
     assert context.metrics.output_tokens == 60
+
+
+async def test_승인을_기다린_시간이_턴에_쌓인다() -> None:
+    """사람이 버튼을 누르기까지가 지금 총 소요에 통째로 섞여 있습니다.
+
+    실측에서 536초 턴의 300초가 이것이었습니다. 떼어 놓지 않으면 왕복을 줄여 얻은
+    초를 잴 수가 없습니다.
+    """
+    context = _context()
+    session = _session(_FakeGraph(approvals=1), context)
+
+    async for _ in session.stream():
+        pass
+    await asyncio.sleep(0.02)
+    async for _ in session.stream(resume=ApprovalDecision.APPROVED):
+        pass
+
+    assert context.metrics.approval_wait >= 0.019
+
+
+async def test_승인이_없던_턴은_대기가_안_쌓인다() -> None:
+    context = _context()
+    session = _session(_FakeGraph(), context)
+
+    async for _ in session.stream():
+        pass
+
+    assert context.metrics.approval_wait == 0.0

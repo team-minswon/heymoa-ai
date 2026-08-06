@@ -113,6 +113,14 @@ class TurnMetrics:
     이어서 부른 것인지가 갈리는 자리라 순서를 남깁니다.
     """
 
+    approval_wait: float = 0.0
+    approval_since: float | None = None
+    """사람이 승인 버튼을 누르기까지 기다린 시간입니다.
+
+    이 시간은 우리가 줄일 수 있는 것이 아닙니다. 총 소요에 섞인 채로는 "왕복을 줄여
+    몇 초를 얻었나"를 잴 수가 없어서 따로 셉니다.
+    """
+
     outcome: str = ABORTED
     """끝을 본 쪽이 덮어씁니다."""
 
@@ -162,6 +170,17 @@ class TurnMetrics:
         self.tool_names.append(name)
         self.tool_marks.append(fingerprint(name, args))
 
+    def approval_requested(self) -> None:
+        """사용자에게 승인을 물은 시각입니다. 이미 기다리는 중이면 그대로 둡니다."""
+        if self.approval_since is None:
+            self.approval_since = time.perf_counter()
+
+    def approval_resolved(self) -> None:
+        """사용자가 답하고 턴이 이어진 시각입니다."""
+        if self.approval_since is not None:
+            self.approval_wait += time.perf_counter() - self.approval_since
+            self.approval_since = None
+
     def bind_trace(self, callbacks: list[Any]) -> None:
         """콜백이 남긴 trace id를 받아둡니다. 없으면 넘어갑니다."""
         for callback in callbacks:
@@ -189,10 +208,12 @@ class TurnMetrics:
         return {"feature": self.feature, "run_key": self.run_key}
 
     def _emit(self) -> None:
+        # 승인만 받고 사용자가 안 돌아온 턴입니다. 세션이 닫힐 때까지가 대기입니다.
+        self.approval_resolved()
         total = time.perf_counter() - self.started
         logger.info(
             "실행 지표: feature=%s run_key=%s first_token_ms=%s total_ms=%d entry_ms=%d %s %s"
-            " residual_ms=%d prefill_tokens=%d cache_read_tokens=%d cache_write_tokens=%d"
+            " approval_wait_ms=%d residual_ms=%d prefill_tokens=%d cache_read_tokens=%d cache_write_tokens=%d"
             " reasoning_tokens=%d output_tokens=%d events=%d tools=%d tool_seq=%s"
             " tool_repeats=%d outcome=%s",
             self.feature,
@@ -202,7 +223,8 @@ class TurnMetrics:
             _ms(self.entry or 0.0),
             self._stage_fields(),
             self._ttft_fields(),
-            _ms(total - (self.entry or 0.0) - sum(self.stages.values())),
+            _ms(self.approval_wait),
+            _ms(total - (self.entry or 0.0) - sum(self.stages.values()) - self.approval_wait),
             self.prefill_tokens,
             self.cache_read_tokens,
             self.cache_write_tokens,
@@ -275,7 +297,13 @@ class TurnMetrics:
         적중과 쓰기를 같이 남깁니다. 되돌리는 기준이 두 비율에 걸려 있습니다
         (`docs/decisions/2026-08-03-responses-api-without-server-state.md`).
         """
-        scores = [("total_seconds", total), ("tool_roundtrips", float(self.tools))]
+        scores = [
+            ("total_seconds", total),
+            # 사람을 기다린 시간을 뺀 몫입니다. `total_seconds`는 안 건드립니다.
+            # 그것을 고치면 이미 쌓인 분포와 비교가 끊깁니다.
+            ("busy_seconds", total - self.approval_wait),
+            ("tool_roundtrips", float(self.tools)),
+        ]
         if self.first_output is not None:
             scores.append(("ttft_seconds", self.first_output - self.started))
         if self.output_tokens:
