@@ -8,7 +8,8 @@ pytest 게이트와 **같은 하네스**로 답을 만들고 **같은 규칙**�
 CI에 넣지 않습니다 (`docs/llmops/eval.md`).
 
 돌리기 전에 골든셋이 Langfuse와 갈렸는지 봅니다. 갈렸으면 무엇을 올려야 하는지만 찍고
-실험을 안 돌립니다 — 옛 케이스로 돌면 과금만 하고 점수는 못 믿습니다.
+실험을 안 돌리고 종료 코드 `1`로 끝냅니다 — 옛 케이스로 돌면 과금만 하고 점수는 못
+믿습니다.
 
 실행:
   LANGFUSE_ENVIRONMENT=eval uv run python -m scripts.run_chatbot_eval
@@ -108,7 +109,7 @@ def main() -> None:
 
     client = get_client()
     if not require_synced(client, DATASET_NAME):
-        return
+        raise SystemExit(1)
 
     dataset = client.get_dataset(DATASET_NAME)
     result = dataset.run_experiment(
