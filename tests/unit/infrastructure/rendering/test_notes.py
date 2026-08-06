@@ -6,6 +6,7 @@
 
 from dataclasses import replace
 
+import pytest
 from langchain.tools import ToolRuntime
 from langchain_core.messages import ToolMessage
 
@@ -130,14 +131,59 @@ def test_오늘_크기의_요약은_안_잘린다() -> None:
     assert notes.SUMMARY_CLIPPED not in notes.note(snapshot(summary=long_summary(1616)))
 
 
-def test_상한과_같으면_안_자른다() -> None:
-    assert notes._clip("가" * LIMIT, LIMIT) == "가" * LIMIT
+_LINES = ["한 줄입니다"] * 100
+_KEPT = "\n".join(_LINES[:-1])
+
+_CLIP_EXACT = [
+    ("상한과 같으면 안 자른다", "가" * LIMIT, LIMIT, "가" * LIMIT),
+    ("상한보다 한 글자 길면 잘린다", "가" * (LIMIT + 1), LIMIT, "가" * LIMIT + MARKER),
+    ("빈 요약에는 표시가 안 붙는다", "", LIMIT, ""),
+    ("상한이 0이면 한 글자도 안 남는다", "가나다", 0, MARKER),
+    ("상한이 1이면 한 글자만 남는다", "가나다", 1, "가" + MARKER),
+    (
+        "첫 행이 상한과 같으면 그 행이 통째로 남는다",
+        "가" * LIMIT + "\n뒤에 더 있습니다",
+        LIMIT,
+        "가" * LIMIT + MARKER,
+    ),
+    (
+        "남은 자리가 조각을 못 남기면 그 행이 통째로 빠진다",
+        "가" * (LIMIT - 3) + "\n" + "나" * 50,
+        LIMIT,
+        "가" * (LIMIT - 3) + MARKER,
+    ),
+    ("마지막 행 자리만 모자라면 그 행만 빠진다", "\n".join(_LINES), len(_KEPT) + 1, _KEPT + MARKER),
+]
 
 
-def test_상한을_넘으면_표시_길이까지_포함해_묶인다() -> None:
-    text = "\n".join("한 줄입니다" for _ in range(LIMIT))
+@pytest.mark.parametrize(
+    "text,limit,expected",
+    [case[1:] for case in _CLIP_EXACT],
+    ids=[case[0] for case in _CLIP_EXACT],
+)
+def test_자르기가_경계마다_정해진_것만_남긴다(text: str, limit: int, expected: str) -> None:
+    """한 칸이 어긋나면 문장이 반토막 나거나 행이 통째로 사라집니다.
 
-    assert len(notes._clip(text, LIMIT)) <= LIMIT + len(notes.SUMMARY_CLIPPED)
+    경계마다 함수를 두면 같은 축을 도는 것이 여럿으로 흩어져서, 상한 계산을 고칠 때
+    어디까지 다시 봐야 하는지가 안 보입니다.
+    """
+    assert notes._clip(text, limit) == expected
+
+
+_CLIP_BOUNDED = [
+    ("행이 여럿인 요약", "\n".join("한 줄입니다" for _ in range(LIMIT))),
+    ("개행 없는 한 행", "가" * 20000),
+    ("개행뿐인 요약", "\n" * (LIMIT * 2)),
+    ("행 구분자가 CRLF", "\r\n".join("한 줄입니다" for _ in range(LIMIT))),
+]
+
+
+@pytest.mark.parametrize(
+    "text", [case[1] for case in _CLIP_BOUNDED], ids=[case[0] for case in _CLIP_BOUNDED]
+)
+def test_어떤_모양이든_상한을_안_넘고_통째로_사라지지도_않는다(text: str) -> None:
+    """상한을 넘으면 전사 몫을 먹고, 0자로 가면 요약이 통째로 사라집니다."""
+    assert 0 < len(notes._clip(text, LIMIT).removesuffix(MARKER)) <= LIMIT
 
 
 def test_잘린_뒤에도_마지막_행이_온전하다() -> None:
@@ -147,13 +193,6 @@ def test_잘린_뒤에도_마지막_행이_온전하다() -> None:
     assert clipped.removesuffix(notes.SUMMARY_CLIPPED).endswith("한 줄입니다")
 
 
-def test_개행_없는_한_행도_상한_안에_들어간다() -> None:
-    """행 단위로만 자르면 개행 없는 인사이트에서 요약이 통째로 사라집니다."""
-    clipped = notes._clip("가" * 20000, LIMIT)
-
-    assert 0 < len(clipped) <= LIMIT + len(notes.SUMMARY_CLIPPED)
-
-
 def test_인사이트가_짧다고_덜_실리지_않는다() -> None:
     """남은 자리를 두고 행을 통째로 버리면 짧은 인사이트가 오히려 0자로 갑니다."""
     heavy_head = NoteSummary(overview="가" * 3000, action_items="- 고치기", insights="나" * 3900)
@@ -161,46 +200,11 @@ def test_인사이트가_짧다고_덜_실리지_않는다() -> None:
     assert notes.note(snapshot(summary=heavy_head)).count("나") > notes.MIN_CLIPPED_TAIL
 
 
-def test_남은_자리가_조각을_못_남기면_행이_통째로_빠진다() -> None:
-    """몇 글자를 위해 문장을 반토막 내면 모델이 잘린 조각을 사실로 읽습니다."""
-    text = "가" * (LIMIT - 3) + "\n" + "나" * 50
-
-    assert "나" not in notes._clip(text, LIMIT)
-
-
 def test_요약이_최악이어도_도구_결과에_전사가_남는다() -> None:
     """요약이 도구 예산을 다 먹으면 전사가 0자로 밀려납니다."""
     catalog = ToolCatalog(SPECS)
 
     assert SPOKEN in catalog.clamp("notes_read", notes.note(snapshot(summary=long_summary(20000))))
-
-
-def test_첫_행이_상한과_같으면_그_행이_통째로_남는다() -> None:
-    """행 길이와 상한이 같을 때 한 글자 어긋나면 그 행이 통째로 사라집니다."""
-    clipped = notes._clip("가" * LIMIT + "\n뒤에 더 있습니다", LIMIT)
-
-    assert clipped.removesuffix(MARKER) == "가" * LIMIT
-
-
-def test_상한이_0이면_본문이_한_글자도_안_남는다() -> None:
-    """예산을 0으로 준 호출자가 있어도 인덱스 계산이 음수로 새지 않아야 합니다."""
-    assert notes._clip("가나다", 0) == MARKER
-
-
-def test_상한이_1이면_한_글자만_남는다() -> None:
-    assert notes._clip("가나다", 1) == "가" + MARKER
-
-
-def test_빈_요약에는_잘렸다는_표시가_안_붙는다() -> None:
-    """빈 요약에 표시가 붙으면 모델이 없는 내용이 잘린 것으로 읽습니다."""
-    assert notes._clip("", LIMIT) == ""
-
-
-def test_개행뿐인_요약도_상한을_안_넘는다() -> None:
-    """빈 행은 길이가 0이라, 개행 몫을 안 세면 행 수만큼 무한정 담깁니다."""
-    clipped = notes._clip("\n" * (LIMIT * 2), LIMIT)
-
-    assert len(clipped) <= LIMIT + len(MARKER)
 
 
 def test_요약이_잘려도_앞_절은_그대로_남는다() -> None:
@@ -250,21 +254,6 @@ def test_앞_절이_찬_뒤의_긴_행도_상한을_안_넘는다() -> None:
     clipped = notes._clip("## 인사이트\n" + "가" * 20000, LIMIT)
 
     assert len(clipped.removesuffix(MARKER)) == LIMIT
-
-
-def test_마지막_행_자리만_모자라면_그_행만_빠진다() -> None:
-    """앞 행들이 상한을 딱 채우는 자리입니다. 셈이 한 칸 어긋나면 행이 하나 더 빠집니다."""
-    lines = ["한 줄입니다"] * 100
-    kept = "\n".join(lines[:-1])
-
-    assert notes._clip("\n".join(lines), len(kept) + 1) == kept + MARKER
-
-
-def test_행_구분자가_CRLF여도_상한을_안_넘는다() -> None:
-    """server가 보내는 본문에 `\\r\\n`이 섞여도 `splitlines`가 세는 몫은 같아야 합니다."""
-    clipped = notes._clip("\r\n".join("한 줄입니다" for _ in range(LIMIT)), LIMIT)
-
-    assert len(clipped.removesuffix(MARKER)) <= LIMIT
 
 
 def test_인사이트가_더_길어져도_요약_덩어리가_같다() -> None:
