@@ -4,6 +4,7 @@
 안 보입니다.
 """
 
+import subprocess
 from types import SimpleNamespace
 from typing import Any
 
@@ -243,3 +244,241 @@ def test_맞으면_실험을_그대로_보낸다() -> None:
     client = _Client({"analysis-golden": _synced(ANALYSIS)})
 
     assert reg.require_synced(client, "analysis-golden") is True
+
+
+# ── 동기화 루프: 한 건이 터져도 나머지가 끝나고, 실패가 성공으로 보이지 않는다 ──
+
+
+class _FlakyClient(_Client):
+    """아이템 하나만 거절합니다. 나머지가 계속 도는지 보려는 것입니다."""
+
+    def __init__(self, boom: str, remote: dict[str, list[Any]] | None = None) -> None:
+        super().__init__(remote)
+        self._boom = boom
+
+    def create_dataset_item(self, **kwargs: Any) -> None:
+        if kwargs["id"] == self._boom:
+            raise RuntimeError("Langfuse가 거절했습니다")
+        super().create_dataset_item(**kwargs)
+
+
+class _NoNewDatasetClient(_Client):
+    """이미 있는 데이터셋을 다시 만들면 거절하는 서버입니다."""
+
+    def create_dataset(self, **kwargs: Any) -> None:
+        raise RuntimeError("이미 있습니다")
+
+
+def _names(dataset: reg.Dataset) -> list[str]:
+    return [name for name, _raw in reg._items(dataset)]
+
+
+def _uploaded(client: _Client) -> list[str]:
+    return [item["id"] for item in client.items]
+
+
+def _gone(name: str) -> Any:
+    return _remote_item(name, {"why": "옛것"}, "abc")
+
+
+def test_아이템_하나가_터져도_나머지를_올린다() -> None:
+    first, *rest = _names(ANALYSIS)
+    client = _FlakyClient(first)
+
+    reg._sync(client, ANALYSIS)
+
+    assert _uploaded(client) == rest
+
+
+def test_올리기가_실패하면_실패_건수로_센다() -> None:
+    client = _FlakyClient(_names(ANALYSIS)[0])
+
+    assert reg._sync(client, ANALYSIS) == 1
+
+
+def test_올리기가_실패하면_등록이_1로_끝난다() -> None:
+    client = _FlakyClient(_names(ANALYSIS)[0])
+
+    assert reg._register(client) == 1
+
+
+def test_전부_올라가면_등록이_0으로_끝난다() -> None:
+    client = _Client()
+
+    assert reg._register(client) == 0
+
+
+def test_데이터셋_생성이_거절돼도_아이템을_올린다() -> None:
+    client = _NoNewDatasetClient()
+
+    reg._register(client)
+
+    assert _uploaded(client) == _names(ANALYSIS) + _names(CHATBOT) + _names(RETRIEVAL)
+
+
+def test_등록이_retrieval_데이터셋도_만든다() -> None:
+    client = _Client()
+
+    reg._register(client)
+
+    assert "retrieval-golden" in client.created
+
+
+def test_동기화가_레포에_없는_아이템을_비활성한다() -> None:
+    remote = [*_synced(ANALYSIS), _gone("gone-a")]
+    client = _Client({"analysis-golden": remote})
+
+    reg._sync(client, ANALYSIS)
+
+    assert client.items[0]["status"] is DatasetStatus.ARCHIVED
+
+
+def test_비활성이_터져도_다음_아이템을_계속_비활성한다() -> None:
+    remote = [*_synced(ANALYSIS), _gone("gone-a"), _gone("gone-b")]
+    client = _FlakyClient("gone-a", {"analysis-golden": remote})
+
+    reg._sync(client, ANALYSIS)
+
+    assert _uploaded(client) == ["gone-b"]
+
+
+def test_비활성이_터지면_실패_건수로_센다() -> None:
+    remote = [*_synced(ANALYSIS), _gone("gone-a")]
+    client = _FlakyClient("gone-a", {"analysis-golden": remote})
+
+    assert reg._sync(client, ANALYSIS) == 1
+
+
+def test_해시가_같으면_동기화가_아무것도_안_쓴다() -> None:
+    client = _Client({"analysis-golden": _synced(ANALYSIS)})
+
+    reg._sync(client, ANALYSIS)
+
+    assert client.items == []
+
+
+# ── `--check`의 종료 코드 ──
+
+
+def test_체크는_남은_아이템만_있어도_1을_돌려준다() -> None:
+    client = _Client(
+        {
+            "analysis-golden": [*_synced(ANALYSIS), _gone("gone-a")],
+            "chatbot-golden": _synced(CHATBOT),
+            "retrieval-golden": _synced(RETRIEVAL),
+        }
+    )
+
+    assert reg._check(client) == 1
+
+
+def test_체크는_앞쪽_데이터셋만_갈려도_1을_돌려준다() -> None:
+    """뒤 데이터셋의 판정이 앞의 갈림을 덮으면 안 됩니다."""
+    client = _Client(
+        {
+            "analysis-golden": [],
+            "chatbot-golden": _synced(CHATBOT),
+            "retrieval-golden": _synced(RETRIEVAL),
+        }
+    )
+
+    assert reg._check(client) == 1
+
+
+def test_체크는_전부_맞으면_0을_돌려준다() -> None:
+    client = _Client(
+        {
+            "analysis-golden": _synced(ANALYSIS),
+            "chatbot-golden": _synced(CHATBOT),
+            "retrieval-golden": _synced(RETRIEVAL),
+        }
+    )
+
+    assert reg._check(client) == 0
+
+
+# ── 실험 직전 점검의 계약 ──
+
+
+def test_조회에_실패해도_실험을_막지_않는다() -> None:
+    """Langfuse 장애는 갈림이 아닙니다. 여기서 막으면 장애 때 실험이 통째로 멈춥니다."""
+    client = _Client(fails=True)
+
+    assert reg.require_synced(client, "analysis-golden") is True
+
+
+def test_남은_아이템만_있어도_실험을_막는다() -> None:
+    remote = [*_synced(ANALYSIS), _gone("gone-a")]
+    client = _Client({"analysis-golden": remote})
+
+    assert reg.require_synced(client, "analysis-golden") is False
+
+
+@pytest.mark.parametrize("module", ["scripts.run_analysis_eval", "scripts.run_chatbot_eval"])
+def test_실험_러너가_쓰는_데이터셋_이름이_실재한다(module: str) -> None:
+    """모르는 이름을 주면 `require_synced`가 `StopIteration`으로 터집니다."""
+    from importlib import import_module
+
+    name = import_module(module).DATASET_NAME
+
+    assert name in {dataset.name for dataset in reg.DATASETS}
+
+
+# ── 올릴 때 metadata에 담기는 것 ──
+
+
+def test_올릴_때_활성_상태로_되돌린다() -> None:
+    """케이스 파일을 되돌리면 archive된 아이템이 되살아나야 합니다."""
+    client = _Client()
+    _name, raw = next(reg._items(ANALYSIS))
+
+    reg._upsert_item(client, ANALYSIS, "some-case", raw)
+
+    assert client.items[0]["status"] is DatasetStatus.ACTIVE
+
+
+def test_올린_아이템에_소스_커밋이_남는다() -> None:
+    client = _Client()
+    _name, raw = next(reg._items(ANALYSIS))
+
+    reg._upsert_item(client, ANALYSIS, "some-case", raw)
+
+    assert client.items[0]["metadata"]["sourceCommit"]
+
+
+def test_git을_못_부르면_소스_커밋이_unknown이다(monkeypatch: pytest.MonkeyPatch) -> None:
+    """되짚기 참조를 못 읽는다고 등록이 멈추면 안 됩니다."""
+
+    def boom(*_args: Any, **_kwargs: Any) -> Any:
+        raise OSError("git이 없습니다")
+
+    monkeypatch.setattr(subprocess, "run", boom)
+    reg._source_commit.cache_clear()
+    try:
+        assert reg._source_commit() == "unknown"
+    finally:
+        reg._source_commit.cache_clear()
+
+
+def test_metadata가_없는_아이템도_올려야_한다() -> None:
+    """대조가 `None` metadata에서 터지면 그 데이터셋 전체가 `unverified`로 숨습니다."""
+    name = _names(ANALYSIS)[0]
+    remote = SimpleNamespace(id=name, input=None, expected_output=None, metadata=None)
+    client = _Client({"analysis-golden": [remote]})
+
+    assert name in reg.audit(client, ANALYSIS).outdated
+
+
+# ── 키가 없는 환경 ──
+
+
+def test_키가_없으면_클라이언트를_안_만들고_0으로_끝난다(monkeypatch: pytest.MonkeyPatch) -> None:
+    """CI처럼 키가 없는 자리에서 조용히 통과해야 합니다. 네트워크를 타면 안 됩니다."""
+
+    def boom(*_args: Any, **_kwargs: Any) -> Any:
+        raise AssertionError("키가 없는데 Langfuse에 붙었습니다")
+
+    monkeypatch.setenv("LANGFUSE_PUBLIC_KEY", "")
+    monkeypatch.setattr(reg, "_client", boom)
+
+    assert reg.main([]) == 0
