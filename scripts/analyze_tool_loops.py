@@ -145,16 +145,37 @@ class UnavailableError(Exception):
 def read_observations(
     client: Any, trace_id: str, sleep: Callable[[float], None]
 ) -> list[dict[str, Any]]:
-    """한 번 재시도합니다. 그래도 안 되면 올립니다. 빈 결과는 성공이 아닙니다."""
+    """그 trace의 관측을 페이지 끝까지 받습니다. 빈 결과는 성공이 아닙니다.
+
+    **한 쪽이라도 못 받으면 올립니다.** 도구를 여러 번 돈 턴은 관측이 쉽게 100을 넘고,
+    받은 데까지로 층을 가르면 뒤쪽 모델 호출이 빠져서 그 trace가 「빠른 턴」으로 남습니다.
+    """
+    collected: list[dict[str, Any]] = []
+    page = 1
+    while True:
+        payload = _observation_page(client, trace_id, page, sleep)
+        collected += payload.get("data") or []
+        if page >= int(payload.get("meta", {}).get("totalPages") or 1):
+            break
+        page += 1
+        sleep(PAUSE_SECONDS)
+    if not collected:
+        raise UnavailableError("관측이 없습니다")
+    return collected
+
+
+def _observation_page(
+    client: Any, trace_id: str, page: int, sleep: Callable[[float], None]
+) -> Mapping[str, Any]:
+    """한 쪽을 받습니다. 한 번 재시도하고 그래도 안 되면 올립니다."""
     for attempt in range(2):
         response = client.get(
-            "/api/public/observations", params={"traceId": trace_id, "limit": PAGE}
+            "/api/public/observations",
+            params={"traceId": trace_id, "limit": PAGE, "page": page},
         )
         if response.status_code == 200:
-            data = response.json().get("data") or []
-            if not data:
-                raise UnavailableError("관측이 없습니다")
-            return list(data)
+            body = response.json()
+            return body if isinstance(body, Mapping) else {}
         if attempt == 0:
             sleep(_retry_after(response))
     raise UnavailableError(f"HTTP {response.status_code}")

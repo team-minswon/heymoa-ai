@@ -593,3 +593,24 @@ harness/current/bin/checks
 | 반복 차단 테스트를 `test_tool_stage.py` 옆에 | `test_direct_repeats.py`를 새로 만들었다 | `test_tool_stage.py`는 도구 시간 계측이 주제다. 파일 하나가 두 이유로 바뀌게 된다 |
 | 4단계는 조건이면 한다 | **했다.** 다만 eval을 못 돌렸다 | 1단계 표의 1위가 「모델 호출 느림」 42/43건이고 `gen_n/tool_n` 중앙값이 1.88이라 발동 조건(1.2)을 넘겼다. 판정에 필요한 eval은 과금돼서 구현 세션이 못 돌린다. 병합 전에 사람이 돌린다 |
 | — | 거절 갈래 진입 계측(`refusals`)을 같이 넣었다 | 4단계의 되돌리는 조건이 그 비율인데 세는 자리가 없었다 |
+| 왕복은 `tools` 하나로 센다 | `tool_batches`를 따로 넣었다 (리뷰 3회차) | 병렬을 켠 뒤 `tools`는 **호출 수**이고 왕복이 아니다. 노트 넷을 한 번에 읽은 턴이 `tools=4`로 남아서, 이 이슈가 줄이려던 것이 줄었는지가 안 보인다 |
+
+## 리뷰 3회차: 왕복을 세는 값과 관측 페이지
+
+둘 다 재현했다. 아래가 이번 회차에 고친 것이다.
+
+| # | 무엇 | 어디 | 어떻게 고쳤나 |
+|---|---|---|---|
+| 10 | 병렬 호출 넷이 왕복 넷으로 세진다 | `observability/metrics.py` · 두 모델 노드 | 도구를 부른 **모델 응답**의 수를 `tool_batches`로 따로 센다. 세는 자리가 세션(`ToolStarted`)이 아니라 모델 노드다 — 거기서만 한 응답에 호출이 몇 개인지 안다 |
+| 11 | trace 관측을 첫 100건만 읽고 성공으로 낸다 | `scripts/analyze_tool_loops.py` | `_scores`와 같은 패턴으로 `meta.totalPages` 끝까지 받는다. 한 쪽이라도 못 받으면 `조회 실패`로 남긴다 |
+
+**10에서 `tool_roundtrips` 점수의 정의는 안 바꿨다.** 이름이 왕복인데 값이 호출 수라
+이름이 정직하지 않지만, 정의를 바꾸면 이미 쌓인 299건과 비교가 끊긴다. `total_seconds`를
+두고 `busy_seconds`를 새로 낸 것과 같은 처리다. 왕복은 `tool_batches` 점수가 갖는다.
+
+판정:
+
+```bash
+uv run pytest tests/unit/infrastructure/observability/test_metrics.py tests/unit/infrastructure/agent/chatbot/test_orchestrator_binding.py tests/unit/llmops -m "not eval"
+harness/current/bin/checks
+```

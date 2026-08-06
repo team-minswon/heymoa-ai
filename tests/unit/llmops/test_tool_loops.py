@@ -149,6 +149,30 @@ def test_관측이_없는_trace는_조회_실패_행이_된다() -> None:
     assert [row.category for row in rows] == [loops.FETCH_FAILED]
 
 
+def test_관측이_여러_쪽이면_끝까지_받는다() -> None:
+    """한 쪽만 읽고 끝내면 뒤쪽 모델 호출이 빠져 층 분해가 통째로 작아집니다."""
+    client = _Client(
+        (200, {"data": [_obs("GENERATION", 0, 30)], "meta": {"totalPages": 2}}),
+        (200, {"data": [_obs("GENERATION", 30, 90)], "meta": {"totalPages": 2}}),
+    )
+
+    rows = loops.collect(client, [("t1", 100.0, 3)], sleep=lambda _s: None)
+
+    assert rows[0].gen_n == 2
+
+
+def test_뒷쪽을_못_받으면_반쪽_표로_안_낸다() -> None:
+    """받은 데까지로 분류하면 그 trace가 「모델이 빠르다」로 남습니다."""
+    client = _Client(
+        (200, {"data": [_obs("GENERATION", 0, 30)], "meta": {"totalPages": 2}}),
+        (500, {}),
+    )
+
+    rows = loops.collect(client, [("t1", 100.0, 3)], sleep=lambda _s: None)
+
+    assert rows[0].category == loops.FETCH_FAILED
+
+
 def test_429가_두_번이면_재시도_뒤_조회_실패다() -> None:
     client = _Client((429, {}))
 
