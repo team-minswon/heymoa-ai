@@ -7,6 +7,7 @@
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
+import pytest
 import scripts.analyze_tool_loops as loops
 
 BASE = datetime(2026, 8, 4, 2, 0, 0, tzinfo=UTC)
@@ -53,9 +54,22 @@ class _Response:
     def __init__(self, status: int, payload: Any) -> None:
         self.status_code = status
         self._payload = payload
+        # 한도에 걸린 응답만 얼마나 쉬라고 알려줍니다. 나머지는 안 알려줍니다.
+        self.headers = {"retry-after": "7"} if status == 429 else {}
 
     def json(self) -> Any:
         return self._payload
+
+
+class _Recorder:
+    """점수 조회가 무엇을 실어 보냈나만 받아 적습니다."""
+
+    def __init__(self) -> None:
+        self.params: list[dict[str, Any]] = []
+
+    def get(self, path: str, params: dict[str, Any] | None = None) -> Any:
+        self.params.append(dict(params or {}))
+        return _Response(200, {"data": [], "meta": {"totalPages": 1}})
 
 
 def _measure(observations: list[dict[str, Any]], total_s: float = 100.0) -> loops.Loop:
@@ -194,3 +208,61 @@ def test_도구가_적은_turn은_후보에서_뺀다() -> None:
     scores = [{"traceId": "b", "value": 1, "trace": {"tags": []}}]
 
     assert loops.chat_candidates(scores, min_tools=2) == {}
+
+
+def test_한_건도_못_받았으면_실패로_본다() -> None:
+    """빈 표를 종료 코드 0으로 내면 "그런 턴이 없었다"로 읽힙니다."""
+    assert loops.too_many_failures([]) is True
+
+
+def test_조회에_실패한_trace도_표에_남는다() -> None:
+    """행이 사라지면 표를 읽는 사람이 실패가 있었다는 것 자체를 모릅니다."""
+    rows = [loops.Loop(trace_id="abcdef12", total_s=0.0, tools=0, category=loops.FETCH_FAILED)]
+
+    assert loops.FETCH_FAILED in loops.table(rows)
+
+
+def test_서버가_알려준_만큼_쉬고_재시도한다() -> None:
+    """분당 한도가 정해져 있습니다. 우리 기본값으로 밀어붙이면 그 뒤가 전부 429입니다."""
+    rested: list[float] = []
+    client = _Client((429, {}))
+
+    loops.collect(client, [("t1", 100.0, 3)], sleep=rested.append)
+
+    assert 7.0 in rested
+
+
+def test_알려주지_않으면_기본_간격만큼_쉰다() -> None:
+    client = _Client((503, {}))
+
+    rested: list[float] = []
+    loops.collect(client, [("t1", 100.0, 3)], sleep=rested.append)
+
+    assert loops.PAUSE_SECONDS in rested
+
+
+def test_latency만_있는_관측도_시간으로_센다() -> None:
+    """Langfuse가 실제로 주는 모양입니다. 못 읽으면 모든 층이 0이 되어 전부 미분류가 됩니다."""
+    loop = _measure([{"type": "GENERATION", "name": "call", "latency": 90.0}], total_s=100.0)
+
+    assert loop.gen_s == 90.0
+
+
+def test_점수_한_쪽을_못_받으면_올린다() -> None:
+    """받은 데까지로 표를 내면 분모가 조용히 줄어 분류 비율이 거짓말을 합니다."""
+    reader = _Client(
+        (200, {"data": [{"traceId": "a", "value": 4}], "meta": {"totalPages": 2}}),
+        (500, {}),
+    )
+
+    with pytest.raises(loops.UnavailableError):
+        loops._scores(reader, loops.ROUNDTRIPS, since=None)  # type: ignore[arg-type]
+
+
+def test_날짜만_줘도_시각까지_채워_보낸다() -> None:
+    """날짜만 보내면 API가 400을 냅니다. 그러면 조회가 통째로 안 됩니다."""
+    reader = _Recorder()
+
+    loops._scores(reader, loops.ROUNDTRIPS, since="2026-07-01")  # type: ignore[arg-type]
+
+    assert reader.params[0]["fromTimestamp"] == "2026-07-01T00:00:00Z"
