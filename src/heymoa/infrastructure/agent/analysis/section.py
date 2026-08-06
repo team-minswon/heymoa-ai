@@ -17,7 +17,7 @@ from langchain_core.language_models import BaseChatModel
 from langchain_core.messages import HumanMessage, SystemMessage
 from langchain_core.runnables import RunnableConfig
 from langgraph.runtime import Runtime
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
 
 from heymoa.application.policies.sections import AnalysisLimits, SectionPolicy
 from heymoa.domain.entities.analysis import MAX_EVIDENCE, MeetingItem
@@ -32,8 +32,19 @@ __all__ = ["SectionItems", "build_section_node", "node_name"]
 logger = logging.getLogger(__name__)
 
 
+STRICT = ConfigDict(extra="forbid")
+"""**구조화 출력 스키마의 모든 object에 필요합니다.**
+
+provider의 strict 모드는 `additionalProperties: false`를 요구하고, pydantic은 이 설정이
+있을 때만 그것을 냅니다. 없으면 모델을 부르는 순간 400입니다 — 가짜 모델을 쓰는 테스트는
+스키마를 안 보내므로 못 잡고, 프로덕션의 첫 분석에서 드러납니다.
+"""
+
+
 class Item(BaseModel):
     """항목 하나와 그 항목을 쓰게 만든 전사 줄."""
+
+    model_config = STRICT
 
     content: str = Field(description="항목 본문 한 줄. 목록 기호나 제목을 붙이지 않는다")
     evidence: list[int] = Field(description="이 항목이 나온 전사 줄 번호. 1~3개, 없으면 빈 배열")
@@ -41,6 +52,8 @@ class Item(BaseModel):
 
 class SectionItems(BaseModel):
     """지시가 요구한 항목 목록."""
+
+    model_config = STRICT
 
     items: list[Item]
 
