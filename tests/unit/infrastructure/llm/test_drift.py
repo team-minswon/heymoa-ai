@@ -1,6 +1,7 @@
 """드리프트 점검은 경고만 냅니다 — Langfuse가 죽어도 예외가 밖으로 나가면 안 됩니다."""
 
 import asyncio
+import contextlib
 import logging
 from collections.abc import Mapping
 
@@ -87,6 +88,48 @@ async def test_주기마다_다시_대조하고_취소하면_조용히_끝난다
 
     with pytest.raises(asyncio.CancelledError):
         await task
+
+
+async def test_한_이름의_조회가_터져도_나머지_이름을_대조한다() -> None:
+    """앞 이름에서 예외가 밖으로 새면 뒤 이름은 영영 안 봅니다."""
+    source = _Source({"chat/note": "옛-본문"}, broken=frozenset({"chat/meeting"}))
+
+    report = await drift.audit(source, {"chat/meeting": "본문", "chat/note": "새-본문"})
+
+    assert report.drifted == ("chat/note",)
+
+
+async def test_갈림과_확인_못_함이_섞이면_경고가_따로_뜬다(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """한쪽이 다른 쪽을 삼키면 무엇을 해야 하는지가 안 보입니다."""
+    source = _Source({"chat/note": "옛-본문"})
+
+    with caplog.at_level(logging.WARNING):
+        await drift.audit(source, {"chat/meeting": "본문", "chat/note": "새-본문"})
+
+    assert _warnings(caplog) == [
+        "Langfuse production이 코드와 갈렸습니다: chat/note. `register_prompts`를 돌려야 합니다",
+        "Langfuse production을 못 읽어 대조를 건너뜁니다: chat/meeting",
+    ]
+
+
+def test_production이_코드_본문을_품고만_있으면_같음이_아니다() -> None:
+    """부분 문자열을 같음으로 세면 지시를 덧붙인 수정이 통째로 안 보입니다."""
+    assert not drift.same_text("도구를 쓰세요", "도구를 쓰세요. 그리고 요약하세요")
+
+
+async def test_기동_직후에는_대조하지_않는다() -> None:
+    """배포는 헬스체크 뒤에 프롬프트를 올립니다. 바로 대조하면 정상 배포마다 웁니다."""
+    source = _Source({"chat/meeting": "옛-본문"})
+    task = asyncio.create_task(drift.watch(source, {"chat/meeting": "새-본문"}, interval=3600))
+
+    await asyncio.sleep(0)  # 태스크를 첫 sleep까지 밀어넣습니다
+    task.cancel()
+    with contextlib.suppress(asyncio.CancelledError):
+        await task
+
+    assert source.calls == 0
 
 
 async def test_대조가_터져도_루프가_안_죽는다(monkeypatch: pytest.MonkeyPatch) -> None:
