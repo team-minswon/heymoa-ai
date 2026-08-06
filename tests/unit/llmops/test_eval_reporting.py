@@ -14,7 +14,7 @@ import pytest
 from tests.evaluation.chatbot import test_generation_quality as generation
 from tests.evaluation.chatbot import test_quality as quality
 from tests.evaluation.chatbot.harness import TurnRun
-from tests.evaluation.chatbot.loading import ChatCase
+from tests.evaluation.chatbot.loading import CHAT_CASES, ChatCase
 from tests.evaluation.chatbot.rules import HALLUCINATION_FLOOR
 from tests.unit.llmops.test_chat_rules import _case, _run, _turn
 
@@ -101,6 +101,11 @@ async def test_환각_실패_메시지에_문턱이_보인다() -> None:
     assert str(HALLUCINATION_FLOOR) in await _faithfulness_message(0.0)
 
 
+async def test_환각_실패_메시지에_근거_코퍼스가_보인다() -> None:
+    """근거가 안 남으면 다음 회차가 케이스가 틀린 건지 답이 벗어난 건지 못 가립니다."""
+    assert _HALLUCINATED.contexts[0] in await _faithfulness_message(0.0)
+
+
 async def test_문턱값_점수는_게이트를_통과한다() -> None:
     """게이트가 실제로 `HALLUCINATION_FLOOR`를 쓰는지 봅니다. 0.7로 되돌리면 여기가 빨개집니다."""
     case = _case(turns=(_turn(must_mention=["배포"]),))
@@ -108,6 +113,29 @@ async def test_문턱값_점수는_게이트를_통과한다() -> None:
     await generation.test_답이_근거에_충실하다(
         _answers(_HALLUCINATED), _Judge(HALLUCINATION_FLOOR), case
     )
+
+
+async def test_게이트도_빈_근거_캡처에서_실패한다() -> None:
+    """`_grounded_turns`가 올린 것을 게이트가 삼키면 채점 0건으로 초록이 됩니다."""
+    case = _case(turns=(_turn(must_mention=["배포"]),))
+
+    with pytest.raises(AssertionError, match="근거 캡처가 비었습니다"):
+        await generation.test_답이_근거에_충실하다(
+            _answers(_run("배포했습니다.", contexts=[])), _Judge(0.0), case
+        )
+
+
+async def test_문턱에서_내린_케이스는_0점이어도_안_터진다() -> None:
+    """게이트를 내린 것이 실제로 내려갔는지 봅니다. 이름 하나로 갈리는 분기입니다."""
+    name = next(iter(generation.SCORED_NOT_GATED))
+    case = _case(name=name, turns=(_turn(must_mention=["배포"]),))
+
+    await generation.test_답이_근거에_충실하다(_answers(_HALLUCINATED), _Judge(0.0), case)
+
+
+def test_문턱에서_내린_이름이_실재하는_케이스다() -> None:
+    """케이스 이름이 바뀌면 면제가 조용히 죽습니다. 게이트가 도로 걸린 것을 아무도 모릅니다."""
+    assert generation.SCORED_NOT_GATED <= {case.name for case in CHAT_CASES}
 
 
 # ── 커버리지 미스 보고 (케이스 1·4) ──────────────────────────────────────
