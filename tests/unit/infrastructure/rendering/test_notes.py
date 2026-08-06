@@ -29,6 +29,7 @@ from tests.factories.notes import SPOKEN, TITLE, brief, snapshot, workspace
 
 LIMIT = notes.MAX_SUMMARY_CHARS
 MARKER = notes.SUMMARY_CLIPPED
+TAIL = notes.MIN_CLIPPED_TAIL
 TRANSCRIPT_HEADER = "## 전사"
 
 
@@ -151,6 +152,18 @@ _CLIP_EXACT = [
         "가" * (LIMIT - 3) + "\n" + "나" * 50,
         LIMIT,
         "가" * (LIMIT - 3) + MARKER,
+    ),
+    (
+        "남은 자리가 조각 최소길이와 같으면 그 행을 잘라 남긴다",
+        "가" * (LIMIT - TAIL - 1) + "\n" + "나" * 500,
+        LIMIT,
+        "가" * (LIMIT - TAIL - 1) + "\n" + "나" * TAIL + MARKER,
+    ),
+    (
+        "남은 자리가 조각 최소길이보다 한 글자 모자라면 그 행이 통째로 빠진다",
+        "가" * (LIMIT - TAIL) + "\n" + "나" * 500,
+        LIMIT,
+        "가" * (LIMIT - TAIL) + MARKER,
     ),
     ("마지막 행 자리만 모자라면 그 행만 빠진다", "\n".join(_LINES), len(_KEPT) + 1, _KEPT + MARKER),
 ]
