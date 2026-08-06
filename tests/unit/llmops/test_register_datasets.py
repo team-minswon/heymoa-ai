@@ -672,3 +672,47 @@ def test_조회에_실패하면_동기화가_확인_못_한_이름을_돌려준�
     client = _Client(fails=True)
 
     assert reg._sync(client, ANALYSIS).unverified == tuple(sorted(_names(ANALYSIS)))
+
+
+# ── 판정이 명령의 종료 코드까지 오는가 ──
+
+
+def _cli(monkeypatch: pytest.MonkeyPatch, client: _Client) -> None:
+    """키가 있는 환경으로 만들고 Langfuse 대신 이 클라이언트를 쓰게 합니다."""
+    monkeypatch.setenv("LANGFUSE_PUBLIC_KEY", "pk-test")
+    monkeypatch.setattr(reg, "_client", lambda _settings: client)
+
+
+def _all_synced() -> dict[str, list[Any]]:
+    return {dataset.name: _synced(dataset) for dataset in reg.DATASETS}
+
+
+def test_전부_맞으면_체크_명령이_0으로_끝난다(monkeypatch: pytest.MonkeyPatch) -> None:
+    """이것이 없으면 아래 `1` 검사가 "항상 1"이어도 통과합니다."""
+    _cli(monkeypatch, _Client(_all_synced()))
+
+    assert reg.main(["--check"]) == 0
+
+
+def test_케이스를_고치고_안_올리면_체크_명령이_1로_끝난다(monkeypatch: pytest.MonkeyPatch) -> None:
+    """`_check`의 판정이 종료 코드까지 안 오면 파이프라인은 초록으로 봅니다."""
+    _cli(monkeypatch, _Client({**_all_synced(), "analysis-golden": _stale(ANALYSIS)}))
+
+    assert reg.main(["--check"]) == 1
+
+
+def test_올리기가_실패하면_등록_명령이_1로_끝난다(monkeypatch: pytest.MonkeyPatch) -> None:
+    """`_register`가 센 실패가 종료 코드로 안 나오면 실패가 성공으로 보고됩니다."""
+    _cli(monkeypatch, _FlakyClient(_names(ANALYSIS)[0]))
+
+    assert reg.main([]) == 1
+
+
+def test_체크_명령은_아무것도_안_올린다(monkeypatch: pytest.MonkeyPatch) -> None:
+    """진단이 대상을 바꾸면 갈렸는지를 두 번 다시 못 봅니다."""
+    client = _Client({**_all_synced(), "analysis-golden": _stale(ANALYSIS)})
+    _cli(monkeypatch, client)
+
+    reg.main(["--check"])
+
+    assert client.items == []
