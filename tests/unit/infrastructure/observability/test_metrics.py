@@ -581,6 +581,31 @@ def test_승인_대기를_뺀_시간이_점수로_남는다(client: _Client) -> 
     assert scores["busy_seconds"] < scores["total_seconds"]
 
 
+def test_승인만_받고_끝난_턴은_끝을_못_본_것으로_남는다(caplog: pytest.LogCaptureFixture) -> None:
+    """대기가 길다고 성공으로 세면, 사람이 답을 안 준 턴이 느린 성공 턴으로 보입니다."""
+    with caplog.at_level(logging.INFO), measure(CHAT, "chat-1", []) as metrics:
+        metrics.approval_requested()
+        time.sleep(0.005)
+
+    assert _fields(caplog)["outcome"] == ABORTED
+
+
+def test_뺀_만큼이_승인_대기와_같다(client: _Client) -> None:
+    """작기만 하면 되는 것이 아닙니다. 다른 값을 빼면 얻은 초를 잘못 셉니다."""
+    metrics = _metrics()
+    metrics.approval_requested()
+    time.sleep(0.02)
+    metrics.approval_resolved()
+    metrics.bind_trace([_Handler("trace-abc")])
+    metrics.done()
+
+    scores = {score["name"]: score["value"] for score in client.scores}
+
+    assert scores["total_seconds"] - scores["busy_seconds"] == pytest.approx(
+        metrics.approval_wait, abs=0.001
+    )
+
+
 def test_거절_갈래로_간_횟수가_남는다(caplog: pytest.LogCaptureFixture) -> None:
     """병렬 호출을 켜면 갈래가 섞여 거절이 늘 수 있습니다. 그것을 세는 자리가 여기입니다."""
     with caplog.at_level(logging.INFO), measure(CHAT, "chat-1", []) as metrics:
