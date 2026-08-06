@@ -11,8 +11,6 @@ from tests.evaluation.analysis.rules import (
     rule_no_invented_actions,
 )
 
-_RULE_NAMES = {name for name, _ in RULES}
-
 
 def _fields(
     overview: str = "개요.", action_items: str = "- 할 일", insights: str = "- 인사이트"
