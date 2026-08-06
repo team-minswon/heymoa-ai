@@ -61,6 +61,18 @@ class _Response:
         return self._payload
 
 
+class _Pages(_Client):
+    """무엇을 어느 쪽으로 청했나까지 받아 적습니다."""
+
+    def __init__(self, *responses: tuple[int, Any]) -> None:
+        super().__init__(*responses)
+        self.params: list[dict[str, Any]] = []
+
+    def get(self, path: str, params: dict[str, Any] | None = None) -> Any:
+        self.params.append(dict(params or {}))
+        return super().get(path, params)
+
+
 class _Recorder:
     """점수 조회가 무엇을 실어 보냈나만 받아 적습니다."""
 
@@ -171,6 +183,61 @@ def test_뒷쪽을_못_받으면_반쪽_표로_안_낸다() -> None:
     rows = loops.collect(client, [("t1", 100.0, 3)], sleep=lambda _s: None)
 
     assert rows[0].category == loops.FETCH_FAILED
+
+
+def test_둘째_쪽은_쪽_번호를_실어_청한다() -> None:
+    """번호를 안 실으면 같은 쪽을 두 번 받아 관측이 두 벌이 됩니다."""
+    client = _Pages(
+        (200, {"data": [_obs("GENERATION", 0, 30)], "meta": {"totalPages": 2}}),
+        (200, {"data": [_obs("GENERATION", 30, 90)], "meta": {"totalPages": 2}}),
+    )
+
+    loops.collect(client, [("t1", 100.0, 3)], sleep=lambda _s: None)
+
+    assert client.params[1]["page"] == 2
+
+
+def test_쪽_수를_안_알려주면_한_쪽만_받는다() -> None:
+    """`meta`가 없는 응답에서 끝을 못 정하면 같은 쪽을 영원히 다시 받습니다."""
+    client = _Pages((200, {"data": [_obs("GENERATION", 0, 30)]}))
+
+    loops.collect(client, [("t1", 100.0, 3)], sleep=lambda _s: None)
+
+    assert len(client.params) == 1
+
+
+def test_본문이_사전이_아니면_조회_실패다() -> None:
+    """모양이 다른 응답을 성공으로 세면 관측 0건짜리 trace가 「빠른 턴」이 됩니다."""
+    client = _Client((200, [{"type": "GENERATION"}]))
+
+    rows = loops.collect(client, [("t1", 100.0, 3)], sleep=lambda _s: None)
+
+    assert rows[0].category == loops.FETCH_FAILED
+
+
+def test_뒷쪽이_한도에_걸려도_다시_청해_받는다() -> None:
+    """뒷쪽에 재시도가 없으면 긴 trace는 429 한 번에 통째로 조회 실패가 됩니다."""
+    client = _Client(
+        (200, {"data": [_obs("GENERATION", 0, 30)], "meta": {"totalPages": 2}}),
+        (429, {}),
+        (200, {"data": [_obs("GENERATION", 30, 90)], "meta": {"totalPages": 2}}),
+    )
+
+    rows = loops.collect(client, [("t1", 100.0, 3)], sleep=lambda _s: None)
+
+    assert rows[0].gen_n == 2
+
+
+def test_첫_쪽이_비어도_뒷쪽이_있으면_받는다() -> None:
+    """빈 쪽에서 곧장 올리면 뒤에 있는 관측을 못 보고 조회 실패로 적습니다."""
+    client = _Client(
+        (200, {"data": [], "meta": {"totalPages": 2}}),
+        (200, {"data": [_obs("GENERATION", 0, 90)], "meta": {"totalPages": 2}}),
+    )
+
+    rows = loops.collect(client, [("t1", 100.0, 3)], sleep=lambda _s: None)
+
+    assert rows[0].gen_n == 1
 
 
 def test_429가_두_번이면_재시도_뒤_조회_실패다() -> None:

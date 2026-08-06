@@ -91,6 +91,49 @@ def test_관측을_못_받아도_그_trace가_표에_남는다(
     assert loops.FETCH_FAILED in capsys.readouterr().out
 
 
+def _paged(second: httpx.Response) -> Handler:
+    """관측이 두 쪽입니다. 둘째 쪽만 주어진 응답으로 답합니다."""
+
+    def handle(request: httpx.Request) -> httpx.Response:
+        if request.url.path == SCORES:
+            return httpx.Response(200, json=_score_page(str(request.url.params.get("name"))))
+        if request.url.params.get("page") == "1":
+            return httpx.Response(
+                200,
+                json={
+                    "data": [{"type": "GENERATION", "name": "call", "latency": 5.0}],
+                    "meta": {"totalPages": 2},
+                },
+            )
+        return second
+
+    return handle
+
+
+def _second_page() -> httpx.Response:
+    return httpx.Response(
+        200,
+        json={
+            "data": [{"type": "GENERATION", "name": "call", "latency": 85.0}],
+            "meta": {"totalPages": 2},
+        },
+    )
+
+
+def test_관측_뒷쪽을_못_받으면_0을_안_낸다(monkeypatch: pytest.MonkeyPatch) -> None:
+    """받은 쪽까지로 층을 가르면 그 trace가 「빠른 턴」으로 남고 조회는 성공으로 나갑니다."""
+    assert _run(monkeypatch, _paged(_unavailable())) == 1
+
+
+def test_뒷쪽까지_받은_trace는_그_층으로_분류된다(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """첫 쪽만 보면 모델 5초라 미분류입니다. 두 쪽을 합쳐야 90초로 「모델 호출 느림」이 됩니다."""
+    _run(monkeypatch, _paged(_second_page()))
+
+    assert loops.SLOW_MODEL in capsys.readouterr().out
+
+
 def test_조건에_맞는_trace가_없으면_0을_안_낸다(monkeypatch: pytest.MonkeyPatch) -> None:
     """빈 결과는 성공이 아닙니다. 조회가 안 된 것과 구분이 안 됩니다."""
     assert _run(monkeypatch, _serving(_measured()), "--min-tools", "9") == 1
