@@ -763,3 +763,13 @@ def test_원격_본문만_고쳐도_올려야_함으로_잡힌다() -> None:
     report = reg.audit(_Client({ANALYSIS.name: tampered}), ANALYSIS)
 
     assert report.outdated == tuple(sorted(name for name, _ in reg._items(ANALYSIS)))
+
+
+def test_why만_고쳐도_올려야_함으로_잡힌다() -> None:
+    """해시는 케이스 파일 전체를 재료로 씁니다. payload에 안 담기는 필드도 봅니다."""
+    name, raw = next(reg._items(ANALYSIS))
+    stale = _remote_item(name, raw, reg.case_hash({**raw, "why": "옛 이유"}), ANALYSIS.payload(raw))
+
+    report = reg.audit(_Client({ANALYSIS.name: [stale]}), ANALYSIS)
+
+    assert name in report.outdated

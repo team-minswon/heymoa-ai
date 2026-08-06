@@ -170,12 +170,18 @@ class SyncReport:
 
 
 def _needs_upload(item: Any, raw: dict[str, Any], dataset: Dataset) -> bool:
-    """올릴 때 적어 둔 해시가 아니라 **지금 원격에 있는 내용**을 대조합니다.
+    """**둘 다 봅니다.** 하나만으로는 각각 놓치는 자리가 있습니다.
 
-    metadata의 `caseHash`는 아이템이 자기에 대해 하는 말입니다. Langfuse UI에서
-    본문만 고치고 그 값을 두면 대조가 `같음`이라 답하고, 변조된 케이스로 실험이 돕니다.
+    원격 본문은 Langfuse UI에서 고칠 수 있습니다. 그때 `metadata.caseHash`는 그대로라
+    해시만 보면 변조된 케이스를 `같음`이라 답합니다.
+
+    해시는 케이스 파일 전체를 재료로 씁니다. `why`처럼 올라가는 payload에 안 담기는
+    필드는 본문만 보면 안 잡힙니다.
     """
     if item is None:
+        return True
+    metadata = item.metadata if isinstance(item.metadata, dict) else {}
+    if metadata.get("caseHash") != case_hash(raw):
         return True
     payload, expected = dataset.payload(raw)
     return _canonical(item.input) != _canonical(payload) or _canonical(
