@@ -326,3 +326,17 @@ uv run pytest -m "eval and not integration and not e2e" tests/evaluation/chatbot
   호출 6번이 각각 무엇을 기다리는지를 못 갈랐다. 프리필이 커져서인지, 강도 때문인지,
   네트워크인지 지금 데이터로 안 갈린다. 갈리려면 generation별 `input` 토큰과 latency의
   상관을 봐야 하는데 그것을 1단계 스크립트가 안 낸다. **이것이 다음에 팔 자리다**
+
+## 계획과 다르게 간 것
+
+구현하면서 갈린 자리다. 결과는 [`findings.md`](findings.md)에 있다.
+
+| 계획 | 실제 | 왜 |
+|---|---|---|
+| 지문 함수를 `providers/exits.py`에서 공개로 올린다 | `domain/value_objects/tool_call.py`로 옮겼다 | 계측(`observability`)도 그것을 쓴다. `providers/`에 두면 `observability` → `agent` 순환이 나서 import가 죽는다 |
+| 요청 사이 0.4초 | **4초** | Langfuse가 `x-ratelimit-limit: 15`(분당 15회)를 낸다. 0.4초로 돌렸더니 43건 중 29건이 429였다. 4초로 바꾸고 429에는 `retry-after`만큼 기다린다 |
+| 점수 조회가 실패하면 받은 데까지 쓴다 | **올리고 종료 코드 1** | 받은 데까지로 표를 내면 분모가 조용히 줄어 "그 기간에 그런 턴이 적었다"로 읽힌다 |
+| 승인 대기 테스트를 `test_approval_gate.py` 옆에 | `test_metrics.py`(누적 규칙)와 `test_stream_modes.py`(세션 배선)에 나눠 넣었다 | `test_approval_gate.py`는 실행 노드만 돌린다. 승인 대기는 `GraphSession`이 세는 값이라 그 파일에서 잴 수가 없다 |
+| 반복 차단 테스트를 `test_tool_stage.py` 옆에 | `test_direct_repeats.py`를 새로 만들었다 | `test_tool_stage.py`는 도구 시간 계측이 주제다. 파일 하나가 두 이유로 바뀌게 된다 |
+| 4단계는 조건이면 한다 | **했다.** 다만 eval을 못 돌렸다 | 1단계 표의 1위가 「모델 호출 느림」 42/43건이고 `gen_n/tool_n` 중앙값이 1.88이라 발동 조건(1.2)을 넘겼다. 판정에 필요한 eval은 과금돼서 구현 세션이 못 돌린다. 병합 전에 사람이 돌린다 |
+| — | 거절 갈래 진입 계측(`refusals`)을 같이 넣었다 | 4단계의 되돌리는 조건이 그 비율인데 세는 자리가 없었다 |
