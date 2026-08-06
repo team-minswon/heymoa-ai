@@ -266,3 +266,50 @@ def test_날짜만_줘도_시각까지_채워_보낸다() -> None:
     loops._scores(reader, loops.ROUNDTRIPS, since="2026-07-01")  # type: ignore[arg-type]
 
     assert reader.params[0]["fromTimestamp"] == "2026-07-01T00:00:00Z"
+
+
+def test_공백이_문턱과_같으면_승인_대기다() -> None:
+    """문턱을 `>`로 쓰면 정확히 30초짜리 공백이 도구 루프로 세집니다."""
+    loop = _measure(
+        [_obs("GENERATION", 0, 1), _obs("GENERATION", 31, 40)],
+        total_s=100.0,
+    )
+
+    assert loops.classify(loop) == loops.APPROVAL_WAIT
+
+
+def test_공백이_문턱보다_짧으면_승인_대기가_아니다() -> None:
+    """짧은 공백까지 승인으로 세면 도구 루프가 통째로 표에서 빠집니다."""
+    loop = _measure(
+        [_obs("GENERATION", 0, 1), _obs("GENERATION", 30, 90)],
+        total_s=100.0,
+    )
+
+    assert loops.classify(loop) != loops.APPROVAL_WAIT
+
+
+def test_도구_비율이_문턱과_같으면_도구_실행_느림이다() -> None:
+    loop = _measure([_obs("TOOL", 0, 30), _obs("GENERATION", 30, 40)], total_s=100.0)
+
+    assert loops.classify(loop) == loops.SLOW_TOOLS
+
+
+def test_어느_문턱도_못_넘으면_미분류다() -> None:
+    """남는 것을 모델 탓으로 적으면 줄일 것을 잘못 고릅니다."""
+    loop = _measure([_obs("TOOL", 0, 20), _obs("GENERATION", 20, 60)], total_s=100.0)
+
+    assert loops.classify(loop) == loops.UNCLASSIFIED
+
+
+def test_같은_호출_셋이면_반복이_둘이다() -> None:
+    """첫 호출은 반복이 아닙니다. 셋을 1로 세면 헛돈 왕복이 줄어 보입니다."""
+    same = {"q": "회의"}
+    loop = _measure(
+        [
+            _obs("TOOL", 0, 1, name="search", args=same),
+            _obs("TOOL", 1, 2, name="search", args=same),
+            _obs("TOOL", 2, 3, name="search", args=same),
+        ]
+    )
+
+    assert loop.repeats == 2
