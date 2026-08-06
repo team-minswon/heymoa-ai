@@ -79,6 +79,13 @@ class TurnMetrics:
     stages: dict[str, float] = field(default_factory=dict)
     """단계 이름 → 누적 초. `stage()`만 씁니다."""
 
+    open_stages: dict[str, int] = field(default_factory=dict)
+    stage_started: dict[str, float] = field(default_factory=dict)
+    """지금 열려 있는 구간의 수와, 그 이름이 처음 열린 시각입니다.
+
+    겹친 구간을 한 번만 세려고 둡니다. 세는 규칙은 `stage()`에 있습니다.
+    """
+
     entry: float | None = None
     """첫 단계가 시작되기까지 걸린 초입니다.
 
@@ -136,14 +143,27 @@ class TurnMetrics:
 
     @contextmanager
     def stage(self, name: str) -> Generator[None]:
-        """그 구간에 쓴 시간을 누적합니다. 실패한 구간도 셉니다."""
+        """그 구간에 쓴 시간을 누적합니다. 실패한 구간도 셉니다.
+
+        같은 이름이 겹쳐 열리면 겹친 몫을 한 번만 셉니다. 병렬 도구 호출 둘이 각자
+        지속 시간을 더하면 벽시계보다 커져서 `residual_ms`가 음수가 됩니다.
+
+        **이름끼리는 안 섞습니다.** 서로 다른 이름이 겹치면 합이 총소요를 넘을 수
+        있습니다. 지금 노드 배치가 그것을 막고 있고, 계산식이 막는 것이 아닙니다.
+        """
         start = time.perf_counter()
         if self.entry is None:
             self.entry = start - self.started
+        if self.open_stages.get(name, 0) == 0:
+            self.stage_started[name] = start
+        self.open_stages[name] = self.open_stages.get(name, 0) + 1
         try:
             yield
         finally:
-            self.stages[name] = self.stages.get(name, 0.0) + (time.perf_counter() - start)
+            self.open_stages[name] -= 1
+            if self.open_stages[name] == 0:
+                spent = time.perf_counter() - self.stage_started[name]
+                self.stages[name] = self.stages.get(name, 0.0) + spent
 
     def mark_output(self) -> None:
         """처음 부른 것만 남습니다. 그 시점의 단계 시간도 같이 얼립니다."""

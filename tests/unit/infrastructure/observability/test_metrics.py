@@ -6,6 +6,7 @@ SDK는 매번 "No active span" 경고만 뱉고 조용히 아무것도 안 했�
 나가서 아무도 안 봤습니다. 그래서 값까지 못박습니다.
 """
 
+import asyncio
 import logging
 import time
 from typing import Any
@@ -619,3 +620,64 @@ def test_거절이_없으면_0으로_남는다(caplog: pytest.LogCaptureFixture)
         pass
 
     assert _fields(caplog)["refusals"] == "0"
+
+
+async def _busy(metrics: TurnMetrics, name: str, seconds: float) -> None:
+    """그 이름의 구간을 열고 `seconds`만큼 다른 일에 양보합니다."""
+    with metrics.stage(name):
+        await asyncio.sleep(seconds)
+
+
+async def test_겹친_도구_시간을_두_번_세지_않는다(caplog: pytest.LogCaptureFixture) -> None:
+    """병렬 호출 둘이 각자 100ms를 더하면 벽시계 100ms짜리 턴이 200ms로 남습니다."""
+    with caplog.at_level(logging.INFO), measure(CHAT, "chat-1", []) as metrics:
+        await asyncio.gather(_busy(metrics, TOOL, 0.05), _busy(metrics, TOOL, 0.05))
+
+    assert int(_fields(caplog)["tool_ms"]) < 80
+
+
+async def test_겹쳐도_잔차가_음수가_안_된다(caplog: pytest.LogCaptureFixture) -> None:
+    """잔차는 총소요에서 잰 층을 뺀 몫입니다. 음수는 정의를 어긴 값입니다."""
+    with caplog.at_level(logging.INFO), measure(CHAT, "chat-1", []) as metrics:
+        await asyncio.gather(_busy(metrics, TOOL, 0.05), _busy(metrics, TOOL, 0.05))
+
+    assert int(_fields(caplog)["residual_ms"]) >= 0
+
+
+async def test_겹치지_않으면_시간이_그대로_합쳐진다(caplog: pytest.LogCaptureFixture) -> None:
+    """순차로 돈 두 호출은 지금까지와 같은 값이어야 합니다."""
+    with caplog.at_level(logging.INFO), measure(CHAT, "chat-1", []) as metrics:
+        await _busy(metrics, TOOL, 0.02)
+        await _busy(metrics, TOOL, 0.02)
+
+    assert int(_fields(caplog)["tool_ms"]) >= 39
+
+
+async def test_이름이_다르면_각자의_벽시계를_잰다(caplog: pytest.LogCaptureFixture) -> None:
+    """도구와 모델이 서로의 몫을 깎으면 층별 분해가 무너집니다."""
+    with caplog.at_level(logging.INFO), measure(CHAT, "chat-1", []) as metrics:
+        await asyncio.gather(_busy(metrics, TOOL, 0.03), _busy(metrics, MODEL, 0.03))
+
+    got = _fields(caplog)
+
+    assert (int(got["tool_ms"]) >= 29, int(got["model_ms"]) >= 29) == (True, True)
+
+
+def test_같은_이름을_중첩하면_바깥_구간만_센다(caplog: pytest.LogCaptureFixture) -> None:
+    with caplog.at_level(logging.INFO), measure(CHAT, "chat-1", []) as metrics:
+        with metrics.stage(TOOL):
+            with metrics.stage(TOOL):
+                time.sleep(0.02)
+
+    assert int(_fields(caplog)["tool_ms"]) < 35
+
+
+def test_겹친_구간이_예외로_끝나도_시간이_남는다(caplog: pytest.LogCaptureFixture) -> None:
+    """터진 호출의 시간이 사라지면 도구 비율이 거짓이 됩니다."""
+    with caplog.at_level(logging.INFO), measure(CHAT, "chat-1", []) as metrics:
+        with pytest.raises(RuntimeError):
+            with metrics.stage(TOOL):
+                time.sleep(0.02)
+                raise RuntimeError("터졌습니다")
+
+    assert int(_fields(caplog)["tool_ms"]) >= 19
