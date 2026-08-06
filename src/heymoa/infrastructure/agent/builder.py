@@ -25,11 +25,14 @@ from heymoa.infrastructure.llm.prompts import PromptSource
 from heymoa.infrastructure.llm.registry import ModelRegistry
 from heymoa.infrastructure.tools.catalog import ToolCatalog, ToolDeps
 
-__all__ = ["REJECTION_PROMPT", "ROLES", "build_agent_graph"]
+__all__ = ["DUPLICATE_PROMPT", "REJECTION_PROMPT", "ROLES", "build_agent_graph"]
 
 REJECTION_PROMPT = "chat/rejection"
 """거절 `ToolMessage`의 본문입니다. 빈 문자열이면 모델이 거절을 무시하고 같은 호출을
 다시 시도합니다. 그래서 코드에 박지 않고 프롬프트로 둡니다."""
+
+DUPLICATE_PROMPT = "chat/duplicate"
+"""같은 조회를 다시 부른 직결 도구에 돌려주는 본문입니다. 거절과 같은 이유로 프롬프트입니다."""
 
 ROLES = NodeRoles(
     answers=frozenset({orchestrator.MODEL}),
@@ -72,7 +75,7 @@ def _branches(
     direct: list[BaseTool],
 ) -> list[Branch]:
     """순서가 판정 순서입니다. 이름으로 정확히 맡는 것이 먼저 옵니다."""
-    rejection = _rejection(prompts)
+    rejection = _text(prompts, REJECTION_PROMPT)
     handoffs = [
         handoff.branch(
             name,
@@ -81,7 +84,7 @@ def _branches(
         )
         for name, spec in profile.providers.items()
     ]
-    return [*handoffs, direct_tools.branch(direct, catalog)]
+    return [*handoffs, direct_tools.branch(direct, catalog, _text(prompts, DUPLICATE_PROMPT))]
 
 
 def _known(direct: list[BaseTool], profile: ResolvedProfile) -> tuple[str, ...]:
@@ -96,9 +99,11 @@ def _known(direct: list[BaseTool], profile: ResolvedProfile) -> tuple[str, ...]:
     )
 
 
-def _rejection(prompts: PromptSource) -> Callable[[], Awaitable[str]]:
+def _text(prompts: PromptSource, name: str) -> Callable[[], Awaitable[str]]:
+    """그 프롬프트의 본문을 부를 때 받아 옵니다. 기동 때 받으면 Langfuse 갱신을 못 봅니다."""
+
     async def resolve() -> str:
-        return (await prompts.resolve(REJECTION_PROMPT)).text
+        return (await prompts.resolve(name)).text
 
     return resolve
 

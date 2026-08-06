@@ -6,7 +6,7 @@
 `agent/`가 아니라 여기 있는 것은 그래프도 도구도 이것을 읽기 때문입니다.
 """
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 from heymoa.application.dto.credentials import ToolCredentials
 from heymoa.application.interfaces.context import ContextSource
@@ -29,6 +29,13 @@ class AgentContext:
     """이 턴의 계측입니다. 노드가 지표에 닿는 길이 이것뿐입니다.
 
     그래프는 기동 때 한 번 컴파일되니, 클로저에 담으면 턴끼리 섞입니다.
+    """
+
+    executed_tools: set[str] = field(default_factory=set)
+    """이 턴에 이미 실행된 도구 호출의 지문입니다.
+
+    checkpoint에 남지 않아야 하고 턴이 끝나면 같이 버려져야 해서 state가 아니라
+    여기 있습니다. 판정 범위가 이 턴인 것이 그 자체로 규칙입니다.
     """
 
     exclude_note_id: str | None = None
