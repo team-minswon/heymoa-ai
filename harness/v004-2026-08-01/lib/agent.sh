@@ -11,13 +11,15 @@
 
 _agent_repo() { git rev-parse --show-toplevel 2>/dev/null; }
 
-# 워킹 트리가 지금 어떤 모양인가. 파일 목록만 보면 이미 고쳐져 있던 파일을 또
-# 고쳤을 때 같은 값이 나옵니다. 내용까지 넣습니다
-_agent_tree() {
-  { git -C "$1" status --porcelain --untracked-files=all
-    git -C "$1" diff
-    git -C "$1" diff --cached
-  } 2>/dev/null | shasum 2>/dev/null
+# 지금 커밋 안 된 자리가 어디인가. 경로만 셉니다 — 내용까지 넣으면 커밋을 제대로
+# 한 회차도 dirty 에서 clean 으로 바뀐 것이 차이로 잡힙니다.
+#
+# 러너가 자기 것으로 쓰는 자리는 뺍니다. `.busy` 는 `bin/flow` 가, 게이트 원장은
+# 판정자가 씁니다. 직군이 만든 것이 아닌데 직군의 실패로 잡혔습니다
+_agent_dirty() {
+  git -C "$1" status --porcelain --untracked-files=all -- \
+    . ':(exclude).busy' ':(exclude)harness/gates-ledger.tsv' 2>/dev/null |
+    sed 's/^...//' | sort
 }
 
 # 워크플로가 부른 것이면 진행을 그쪽 로그로 흘립니다. 직접 부르면 `flow_log` 가 없고,
@@ -146,8 +148,9 @@ agent_run() {
   work="${FLOW_WORK:-$repo/.harness/runs/adhoc}/$name"
   mkdir -p "$work" || return 1
 
-  # 이 직군이 무엇을 남겼는지 끝나고 대조할 기준입니다
-  local before; before=$(_agent_tree "$repo")
+  # 이 직군이 무엇을 남겼는지 끝나고 대조할 기준입니다. 들어올 때 이미 더러웠던
+  # 자리는 이 직군 몫이 아닙니다
+  local before; before=$(_agent_dirty "$repo")
 
   # 앞 회차의 판정이 남아 있으면 그것을 프롬프트에 실어 보냅니다
   local last=""
@@ -206,11 +209,14 @@ agent_run() {
 
   # **레포를 고치는 직군은 커밋까지가 일입니다.** 안 하면 다음 직군이 그 위에 얹고,
   # 워크트리를 거둘 때 같이 사라집니다. 자기 보고가 아니라 트리를 봅니다 —
-  # 시작할 때와 끝날 때가 다르면 안 담긴 것이 남은 것입니다
-  if [ "$rc" -eq 0 ] && [ "$(_agent_front "$dir/AGENT.md" writes)" != work ] &&
-    [ "$(_agent_tree "$repo")" != "$before" ]; then
-    printf '  ✗ 고친 것을 커밋하지 않았습니다\n' | tee -a "$work/checks.txt"
-    rc=1
+  # 들어올 때 없던 자리가 커밋 안 된 채로 남아 있으면 안 담긴 것입니다
+  if [ "$rc" -eq 0 ] && [ "$(_agent_front "$dir/AGENT.md" writes)" != work ]; then
+    local left
+    left=$(comm -13 <(printf '%s\n' "$before") <(_agent_dirty "$repo") | tr '\n' ' ')
+    if [ -n "${left// /}" ]; then
+      printf '  ✗ 고친 것을 커밋하지 않았습니다: %s\n' "$left" | tee -a "$work/checks.txt"
+      rc=1
+    fi
   fi
   printf '%s\t%s\t%s\t%s\n' \
     "$([ $rc -eq 0 ] && echo ok || echo fail)" "$mode" "$((t1 - t0))" "${model:-기본}" >"$work/status"
