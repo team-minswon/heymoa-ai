@@ -7,6 +7,7 @@
 되돌리는 조건은 `docs/decisions/2026-08-06-parallel-direct-tool-calls.md`에 있습니다.
 """
 
+import asyncio
 from typing import Any
 
 import pytest
@@ -18,9 +19,10 @@ from heymoa.application.dto.credentials import ToolCredentials
 from heymoa.application.dto.notes import NoteSnapshot, WorkspaceNotes
 from heymoa.application.interfaces.context import ContextSource
 from heymoa.domain.entities.chat import ChatScope, ChatTurn
-from heymoa.infrastructure.agent.branches.direct_tools import branch
+from heymoa.domain.exceptions import ContextUnavailableError
+from heymoa.infrastructure.agent.branches.direct_tools import UNAVAILABLE, branch
 from heymoa.infrastructure.agent.state import AgentState
-from heymoa.infrastructure.observability import CHAT, TurnMetrics
+from heymoa.infrastructure.observability import CHAT, TOOL, TurnMetrics
 from heymoa.infrastructure.runtime import AgentContext
 from heymoa.infrastructure.tools.catalog import ToolCatalog
 from heymoa.infrastructure.tools.result import ToolResult, failure, success
@@ -28,31 +30,40 @@ from heymoa.infrastructure.tools.spec import ToolSpec
 
 ALREADY = "같은 조회를 이미 했습니다"
 BROKEN = "터지는 도구입니다"
+GONE = "노트를 가져오지 못했습니다"
 DOWN = "검색이 잠시 멈췄습니다"
 
 
 def _tools(runs: list[str]) -> list[BaseTool]:
-    """읽기 도구, 늘 실패하는 도구, 예외를 올리는 도구입니다. 부른 것을 `runs`에 남깁니다."""
+    """읽기 도구와 실패하는 도구 셋입니다. 부른 것을 `runs`에 남깁니다."""
 
     @tool("read", response_format="content_and_artifact")
-    def read(note_id: str) -> tuple[str, ToolResult]:
-        """노트를 읽습니다."""
+    async def read(note_id: str) -> tuple[str, ToolResult]:
+        """노트를 읽습니다. 형제 호출이 끼어들 수 있게 한 번 양보합니다."""
+        await asyncio.sleep(0)
         runs.append(note_id)
         return success(f"{note_id} 본문")
 
     @tool("down", response_format="content_and_artifact")
-    def down(note_id: str) -> tuple[str, ToolResult]:
+    async def down(note_id: str) -> tuple[str, ToolResult]:
         """실패를 결과로 돌려줍니다."""
         runs.append(note_id)
         return failure(DOWN)
 
+    @tool("gone", response_format="content_and_artifact")
+    async def gone(note_id: str) -> tuple[str, ToolResult]:
+        """바깥이 낸 실패를 예외로 올립니다. 서버가 5xx를 낼 때의 모양입니다."""
+        runs.append(note_id)
+        await asyncio.sleep(0.02)
+        raise ContextUnavailableError(GONE)
+
     @tool("boom", response_format="content_and_artifact")
-    def boom(note_id: str) -> tuple[str, ToolResult]:
-        """예외를 올립니다. 경계로 안 감싼 직결 도구가 이렇게 터집니다."""
+    async def boom(note_id: str) -> tuple[str, ToolResult]:
+        """우리 버그를 올립니다. 문구로 덮으면 안 되는 쪽입니다."""
         runs.append(note_id)
         raise RuntimeError(BROKEN)
 
-    return [read, down, boom]
+    return [read, down, gone, boom]
 
 
 @tool("placeholder", response_format="content_and_artifact")
@@ -71,7 +82,7 @@ def _catalog() -> ToolCatalog:
                 credential=None,
                 build=lambda _deps: _placeholder,
             )
-            for name in ("read", "down", "boom")
+            for name in ("read", "down", "gone", "boom")
         )
     )
 
@@ -104,23 +115,45 @@ async def _duplicate() -> str:
     return ALREADY
 
 
-async def _once(calls: list[tuple[str, str]], runs: list[str]) -> list[AnyMessage]:
-    """한 메시지에 실린 호출 전부를 **노드 방문 한 번**으로 돌립니다."""
+def _compiled(runs: list[str]) -> Any:
     node = branch(_tools(runs), _catalog(), _duplicate).graph
     graph = StateGraph(AgentState, context_schema=AgentContext, input_schema=AgentState)
     graph.add_node("tools", node)
     graph.add_edge(START, "tools")
     graph.add_edge("tools", END)
+    return graph.compile()
 
-    message = AIMessage(
+
+def _asked(calls: list[tuple[str, str]], offset: int) -> AIMessage:
+    return AIMessage(
         "",
         tool_calls=[
-            {"name": name, "args": {"note_id": note_id}, "id": f"c{index}"}
+            {"name": name, "args": {"note_id": note_id}, "id": f"c{offset + index}"}
             for index, (name, note_id) in enumerate(calls)
         ],
     )
-    result: dict[str, Any] = await graph.compile().ainvoke(
-        {"messages": [HumanMessage("일"), message]}, context=_context()
+
+
+async def _once(
+    calls: list[tuple[str, str]], runs: list[str], context: AgentContext | None = None
+) -> list[AnyMessage]:
+    """한 메시지에 실린 호출 전부를 **노드 방문 한 번**으로 돌립니다."""
+    result: dict[str, Any] = await _compiled(runs).ainvoke(
+        {"messages": [HumanMessage("일"), _asked(calls, 0)]}, context=context or _context()
+    )
+    return list(result["messages"])
+
+
+async def _twice(
+    first: list[tuple[str, str]], second: list[tuple[str, str]], runs: list[str]
+) -> list[AnyMessage]:
+    """같은 턴 안에서 메시지 둘을 이어 돌립니다. 지문은 턴이 갖습니다."""
+    compiled, context = _compiled(runs), _context()
+    result: dict[str, Any] = await compiled.ainvoke(
+        {"messages": [HumanMessage("일"), _asked(first, 0)]}, context=context
+    )
+    result = await compiled.ainvoke(
+        {"messages": [*result["messages"], _asked(second, len(first))]}, context=context
     )
     return list(result["messages"])
 
@@ -174,26 +207,90 @@ async def test_실패한_호출의_답은_실패로_표시된다() -> None:
     assert broken.status == "error"
 
 
-async def test_실패한_호출은_지문에_안_남아_다시_돌_수_있다() -> None:
-    """실패한 것은 반복이 아니라 재시도입니다. 병렬 자리에서도 같은 규칙이어야 합니다."""
+async def test_실패한_호출은_다음_왕복에_다시_돈다() -> None:
+    """실패한 것은 반복이 아니라 재시도입니다. 지문이 남으면 한 번 실패한 조회를 영영 못 합니다."""
     runs: list[str] = []
 
-    await _once([("down", "n1"), ("down", "n1")], runs)
+    await _twice([("down", "n1")], [("down", "n1")], runs)
 
     assert runs == ["n1", "n1"]
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="직결 도구는 `external_tool` 경계 밖이라 예외가 그대로 올라가고, 병렬을 켜면서"
-    " 그 폭발 반경이 호출 하나에서 그 메시지의 전부로 넓어졌습니다. 고치면 XPASS로"
-    " 빨개지니 그때 이 마커를 지웁니다.",
-)
-async def test_하나가_예외를_올려도_나머지_호출의_결과가_남는다() -> None:
-    """`transcripts_search`가 검색 백엔드 타임아웃으로 터지면 같이 부른 `notes_read` 넷의
-    결과까지 통째로 사라집니다. 병렬 전에는 잃는 것이 그 호출 하나였습니다."""
+async def test_예외를_올린_호출이_나머지_결과를_안_지운다() -> None:
+    """서버가 노트 하나에만 5xx를 내면 같이 읽은 셋의 본문까지 사라졌습니다."""
     runs: list[str] = []
 
-    messages = await _once([("boom", "n1"), ("read", "n2")], runs)
+    messages = await _once([("gone", "n1"), ("read", "n2")], runs)
 
     assert len(_answers(messages)) == 2
+
+
+async def test_예외를_올린_옆의_성공한_답은_본문이_그대로다() -> None:
+    runs: list[str] = []
+
+    messages = await _once([("gone", "n1"), ("read", "n2")], runs)
+    kept = next(answer for answer in _answers(messages) if answer.tool_call_id == "c1")
+
+    assert kept.content == "n2 본문"
+
+
+async def test_예외를_올린_호출은_그_호출에만_실패로_답한다() -> None:
+    runs: list[str] = []
+
+    messages = await _once([("gone", "n1"), ("read", "n2")], runs)
+    broken = next(answer for answer in _answers(messages) if answer.tool_call_id == "c0")
+
+    assert (broken.status, broken.content) == ("error", UNAVAILABLE)
+
+
+async def test_우리_버그는_문구로_안_덮고_그대로_올린다() -> None:
+    """`TypeError` 같은 것을 「도구를 지금 쓸 수 없습니다」로 내면 장애가 조용해집니다."""
+    runs: list[str] = []
+
+    with pytest.raises(RuntimeError):
+        await _once([("boom", "n1"), ("read", "n2")], runs)
+
+
+async def test_격리된_실패는_다음_왕복에_다시_돈다() -> None:
+    runs: list[str] = []
+
+    await _twice([("gone", "n1")], [("gone", "n1")], runs)
+
+    assert runs == ["n1", "n1"]
+
+
+async def test_격리된_실패에_쓴_시간이_도구_시간에_남는다() -> None:
+    """터진 호출이 시간에서 사라지면 도구가 총 소요의 몇 %인지가 거짓이 됩니다."""
+    runs: list[str] = []
+    context = _context()
+
+    await _once([("gone", "n1")], runs, context)
+
+    assert context.metrics.stages[TOOL] >= 0.019
+
+
+async def test_한_메시지의_같은_호출_둘은_한_번만_돈다() -> None:
+    """형제 호출이 둘 다 검사를 통과하면 이 이슈가 줄이려던 것이 그대로 남습니다."""
+    runs: list[str] = []
+
+    await _once([("read", "n1"), ("read", "n1")], runs)
+
+    assert runs == ["n1"]
+
+
+async def test_한_메시지에서_막힌_호출도_같은_id로_답한다() -> None:
+    runs: list[str] = []
+
+    messages = await _once([("read", "n1"), ("read", "n1")], runs)
+    blocked = next(answer for answer in _answers(messages) if answer.tool_call_id == "c1")
+
+    assert blocked.content == ALREADY
+
+
+async def test_한_메시지의_첫째가_실패하면_둘째는_그_왕복에서_안_돈다() -> None:
+    """예약이 먼저라 그 왕복에서는 재시도가 안 됩니다. 받아들인 손실입니다."""
+    runs: list[str] = []
+
+    await _once([("down", "n1"), ("down", "n1")], runs)
+
+    assert runs == ["n1"]
