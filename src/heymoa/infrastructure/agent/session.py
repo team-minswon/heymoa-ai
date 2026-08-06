@@ -87,7 +87,7 @@ class GraphSession(AgentSession):
             if event.delta.strip():
                 metrics.mark_output()
         elif isinstance(event, ToolStarted):
-            metrics.count_tool()
+            metrics.count_tool(event.tool, event.args)
         elif isinstance(event, TurnFailed):
             metrics.outcome = ERROR
         elif isinstance(event, TurnFinished):

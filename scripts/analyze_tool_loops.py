@@ -162,9 +162,9 @@ def read_observations(
 
 def _retry_after(response: Any) -> float:
     """서버가 얼마나 쉬라고 했나. 안 알려주면 기본 간격만큼 쉽니다."""
-    headers = getattr(response, "headers", None) or {}
+    headers: Mapping[str, Any] = getattr(response, "headers", None) or {}
     try:
-        return float(headers.get("retry-after"))
+        return float(headers.get("retry-after", ""))
     except (TypeError, ValueError):
         return PAUSE_SECONDS
 

@@ -59,7 +59,7 @@ def _metrics() -> TurnMetrics:
 def _finished(trace_id: str | None) -> TurnMetrics:
     metrics = _metrics()
     metrics.mark_output()
-    metrics.count_tool()
+    metrics.count_tool("search", {"q": "가"})
     metrics.outcome = OK
     metrics.bind_trace([_Handler(trace_id)])
     metrics.done()
@@ -462,3 +462,56 @@ def test_토큰_값이_수가_아니면_0으로_세고_실행을_안_끊는다(u
     counted = (metrics.prefill_tokens, metrics.cache_read_tokens, metrics.reasoning_tokens)
 
     assert counted == (0, 0, 0)
+
+
+def _called(metrics: TurnMetrics, *calls: tuple[str, Any]) -> None:
+    for name, args in calls:
+        metrics.count_tool(name, args)
+
+
+def test_무엇을_어떤_순서로_불렀나가_한_줄에_남는다(caplog: pytest.LogCaptureFixture) -> None:
+    """개수만으로는 왕복이 왜 늘었는지 못 봅니다. 이름 순서가 그것을 말합니다."""
+    with caplog.at_level(logging.INFO), measure(CHAT, "chat-1", []) as metrics:
+        _called(metrics, ("search", {"q": "가"}), ("read", {"id": "1"}), ("read", {"id": "2"}))
+
+    assert _fields(caplog)["tool_seq"] == "search>read>read"
+
+
+def test_같은_인자로_다시_부른_것을_센다(caplog: pytest.LogCaptureFixture) -> None:
+    with caplog.at_level(logging.INFO), measure(CHAT, "chat-1", []) as metrics:
+        _called(metrics, ("search", {"q": "가"}), ("search", {"q": "가"}))
+
+    assert _fields(caplog)["tool_repeats"] == "1"
+
+
+def test_인자가_다르면_반복이_아니다(caplog: pytest.LogCaptureFixture) -> None:
+    with caplog.at_level(logging.INFO), measure(CHAT, "chat-1", []) as metrics:
+        _called(metrics, ("search", {"q": "가"}), ("search", {"q": "나"}))
+
+    assert _fields(caplog)["tool_repeats"] == "0"
+
+
+def test_도구가_많으면_이름_목록을_접는다(caplog: pytest.LogCaptureFixture) -> None:
+    """로그 한 줄이 폭주하면 그 줄을 읽는 것 자체가 안 됩니다."""
+    with caplog.at_level(logging.INFO), measure(CHAT, "chat-1", []) as metrics:
+        _called(metrics, *((f"t{n}", {"n": n}) for n in range(15)))
+
+    assert _fields(caplog)["tool_seq"].endswith(">+3")
+
+
+def test_인자가_없어도_계측이_안_터진다(caplog: pytest.LogCaptureFixture) -> None:
+    """계측이 본 기능을 끊으면 안 됩니다."""
+    with caplog.at_level(logging.INFO), measure(CHAT, "chat-1", []) as metrics:
+        metrics.count_tool("search", None)
+
+    assert _fields(caplog)["tool_seq"] == "search"
+
+
+def test_도구를_안_불러도_두_필드가_나온다(caplog: pytest.LogCaptureFixture) -> None:
+    """필드가 사라지면 대시보드 쿼리가 그 턴만 통째로 뺍니다."""
+    with caplog.at_level(logging.INFO), measure(CHAT, "chat-1", []):
+        pass
+
+    got = _fields(caplog)
+
+    assert (got.get("tool_seq"), got.get("tool_repeats")) == ("", "0")

@@ -13,6 +13,8 @@ from contextlib import contextmanager
 from dataclasses import dataclass, field
 from typing import Any
 
+from heymoa.domain.value_objects.tool_call import fingerprint
+
 __all__ = [
     "ABORTED",
     "ANALYSIS",
@@ -49,6 +51,9 @@ TOOL = "tool"
 
 NONE = "없음"
 """아직 안 나온 값입니다. 0으로 남기면 "즉시"로 읽혀서 분포가 거짓말을 합니다."""
+
+SEQUENCE_LIMIT = 12
+"""로그 한 줄에 적는 도구 이름의 수입니다. 나머지는 `+N`으로 접습니다."""
 
 
 @dataclass(slots=True)
@@ -99,6 +104,15 @@ class TurnMetrics:
 
     events: int = 0
     tools: int = 0
+
+    tool_names: list[str] = field(default_factory=list)
+    tool_marks: list[str] = field(default_factory=list)
+    """부른 순서대로의 이름과 지문입니다.
+
+    개수만으로는 왕복이 왜 늘었는지 안 보입니다. 같은 조회를 다시 한 것인지 다른 것을
+    이어서 부른 것인지가 갈리는 자리라 순서를 남깁니다.
+    """
+
     outcome: str = ABORTED
     """끝을 본 쪽이 덮어씁니다."""
 
@@ -142,8 +156,11 @@ class TurnMetrics:
     def count_event(self) -> None:
         self.events += 1
 
-    def count_tool(self) -> None:
+    def count_tool(self, name: str, args: Any = None) -> None:
+        """도구 호출 하나입니다. 이름과 인자 지문을 순서대로 쌓습니다."""
         self.tools += 1
+        self.tool_names.append(name)
+        self.tool_marks.append(fingerprint(name, args))
 
     def bind_trace(self, callbacks: list[Any]) -> None:
         """콜백이 남긴 trace id를 받아둡니다. 없으면 넘어갑니다."""
@@ -176,7 +193,8 @@ class TurnMetrics:
         logger.info(
             "실행 지표: feature=%s run_key=%s first_token_ms=%s total_ms=%d entry_ms=%d %s %s"
             " residual_ms=%d prefill_tokens=%d cache_read_tokens=%d cache_write_tokens=%d"
-            " reasoning_tokens=%d output_tokens=%d events=%d tools=%d outcome=%s",
+            " reasoning_tokens=%d output_tokens=%d events=%d tools=%d tool_seq=%s"
+            " tool_repeats=%d outcome=%s",
             self.feature,
             self.run_key,
             NONE if self.first_output is None else _ms(self.first_output - self.started),
@@ -192,9 +210,21 @@ class TurnMetrics:
             self.output_tokens,
             self.events,
             self.tools,
+            self._sequence(),
+            self._repeats(),
             self.outcome,
         )
         self._score(total)
+
+    def _sequence(self) -> str:
+        """`transcripts.search>notes.read`처럼 냅니다. 길어지면 뒤를 `+N`으로 접습니다."""
+        head = self.tool_names[:SEQUENCE_LIMIT]
+        rest = len(self.tool_names) - len(head)
+        return ">".join([*head, *([f"+{rest}"] if rest else [])])
+
+    def _repeats(self) -> int:
+        """같은 도구를 같은 인자로 다시 부른 횟수입니다. 첫 호출은 안 셉니다."""
+        return len(self.tool_marks) - len(set(self.tool_marks))
 
     def _stage_fields(self) -> str:
         """`context_fetch_ms=120 assemble_ms=3 model_ms=1840`처럼 냅니다."""
