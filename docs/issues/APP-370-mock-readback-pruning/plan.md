@@ -163,8 +163,10 @@ uv run pytest tests/unit -m "not eval" --collect-only -q | tail -1              
   「이상해 보여도 남긴 것」에 이 넷을 적는다
 - **검증**: `spec.md` 의 조사표 행 수가 145 와 같다
 
+조사표 행이 `| <번호> | <파일> | …` 으로 시작해서 파일 경로가 둘째 칸이다.
+
 ```bash
-grep -c '^| `tests/unit/llmops' docs/issues/APP-370-mock-readback-pruning/spec.md   # 145
+grep -cE '^\| [0-9]+ \| `tests/unit/llmops' docs/issues/APP-370-mock-readback-pruning/spec.md   # 145
 ```
 
 ### 2. 판정한 것을 지운다
@@ -192,11 +194,12 @@ harness/current/bin/checks
   루프 안의 조회 예외가 뒤의 위반을 통째로 가렸다. 여기는 `parametrize` 라 케이스마다
   독립이므로 그 결함이 안 난다. 대신 **파라미터 id 를 한글 경계 이름으로 준다.**
   안 그러면 실패했을 때 어느 경계인지 못 읽는다
-- **검증**: 수집 건수가 안 줄고 줄 수는 준다
+- **검증**: 수집 건수가 안 준다. **줄 수는 안 줄어도 된다** — 착지가 354줄로 dev(352)보다
+  2줄 길다. 접기가 준 11줄을 비어 있던 경계 두 자리를 메우는 데 다시 썼다.
+  왜 그렇게 됐는지는 `spec.md` 의 「접기」와 「남은 것이 정말 잡는지 다시 쟀다」에 있다
 
 ```bash
-uv run pytest tests/unit/infrastructure/rendering/test_notes.py --collect-only -q | tail -1   # 39 이상
-wc -l tests/unit/infrastructure/rendering/test_notes.py                                       # 352 미만
+uv run pytest tests/unit/infrastructure/rendering/test_notes.py -m "not eval" --collect-only -q | tail -1   # 42 (dev 39)
 ```
 
 ### 4. 삭제가 회귀를 뚫는지 확인한다
