@@ -169,11 +169,23 @@ class SyncReport:
         return bool(self.outdated or self.extra)
 
 
-def _needs_upload(item: Any, raw: dict[str, Any]) -> bool:
+def _needs_upload(item: Any, raw: dict[str, Any], dataset: Dataset) -> bool:
+    """올릴 때 적어 둔 해시가 아니라 **지금 원격에 있는 내용**을 대조합니다.
+
+    metadata의 `caseHash`는 아이템이 자기에 대해 하는 말입니다. Langfuse UI에서
+    본문만 고치고 그 값을 두면 대조가 `같음`이라 답하고, 변조된 케이스로 실험이 돕니다.
+    """
     if item is None:
         return True
-    metadata = item.metadata if isinstance(item.metadata, dict) else {}
-    return metadata.get("caseHash") != case_hash(raw)
+    payload, expected = dataset.payload(raw)
+    return _canonical(item.input) != _canonical(payload) or _canonical(
+        item.expected_output
+    ) != _canonical(expected)
+
+
+def _canonical(value: Any) -> str:
+    """키 순서와 표기 차이를 지웁니다. 내용이 같은지만 봅니다."""
+    return json.dumps(value, sort_keys=True, ensure_ascii=False, separators=(",", ":"), default=str)
 
 
 def audit(client: Any, dataset: Dataset) -> SyncReport:
@@ -194,7 +206,9 @@ def audit(client: Any, dataset: Dataset) -> SyncReport:
         return SyncReport((), (), tuple(sorted(repo)))
 
     report = SyncReport(
-        tuple(name for name in sorted(repo) if _needs_upload(remote.get(name), repo[name])),
+        tuple(
+            name for name in sorted(repo) if _needs_upload(remote.get(name), repo[name], dataset)
+        ),
         tuple(remote[name] for name in sorted(remote) if name not in repo),
         (),
     )

@@ -59,17 +59,26 @@ class _Client:
         return None
 
 
-def _remote_item(name: str, raw: dict[str, Any], case_hash: str | None) -> Any:
+def _remote_item(
+    name: str,
+    raw: dict[str, Any],
+    case_hash: str | None,
+    body: tuple[Any, Any] = ({"kept": True}, ["kept"]),
+) -> Any:
+    """원격 아이템 하나. **본문까지 담습니다** — metadata만 담으면 대조가 아이템의
+    자기 보고만 보게 되고, Langfuse에서 본문만 고친 경우를 테스트가 못 잡습니다."""
     metadata: dict[str, Any] = {"why": raw.get("why", "")}
     if case_hash is not None:
         metadata["caseHash"] = case_hash
-    return SimpleNamespace(
-        id=name, input={"kept": True}, expected_output=["kept"], metadata=metadata
-    )
+    return SimpleNamespace(id=name, input=body[0], expected_output=body[1], metadata=metadata)
 
 
 def _synced(dataset: reg.Dataset) -> list[Any]:
-    return [_remote_item(name, raw, reg.case_hash(raw)) for name, raw in reg._items(dataset)]
+    """레포와 실제로 같은 상태입니다. 본문이 레포에서 만든 payload 그대로입니다."""
+    return [
+        _remote_item(name, raw, reg.case_hash(raw), dataset.payload(raw))
+        for name, raw in reg._items(dataset)
+    ]
 
 
 def test_케이스_이름을_id로_올린다() -> None:
@@ -742,3 +751,15 @@ def test_체크_명령은_아무것도_안_올린다(monkeypatch: pytest.MonkeyP
     reg.main(["--check"])
 
     assert client.items == []
+
+
+def test_원격_본문만_고쳐도_올려야_함으로_잡힌다() -> None:
+    """metadata의 해시는 아이템이 자기에 대해 하는 말입니다. 본문을 봅니다."""
+    tampered = [
+        _remote_item(name, raw, reg.case_hash(raw), ({"변조됨": True}, ["변조됨"]))
+        for name, raw in reg._items(ANALYSIS)
+    ]
+
+    report = reg.audit(_Client({ANALYSIS.name: tampered}), ANALYSIS)
+
+    assert report.outdated == tuple(sorted(name for name, _ in reg._items(ANALYSIS)))
