@@ -23,6 +23,7 @@ from functools import cache
 from pathlib import Path
 from typing import Any, NamedTuple
 
+from langfuse.api import NotFoundError
 from langfuse.api.commons.types.dataset_status import DatasetStatus
 
 from heymoa.infrastructure.config.settings import ObservabilitySettings
@@ -178,11 +179,16 @@ def _needs_upload(item: Any, raw: dict[str, Any]) -> bool:
 def audit(client: Any, dataset: Dataset) -> SyncReport:
     """레포 케이스와 Langfuse의 ACTIVE 아이템을 해시로 대조합니다.
 
-    조회가 실패해도 예외를 밖으로 내지 않습니다. 그 데이터셋 전체가 `unverified`입니다.
+    **데이터셋이 없는 것과 Langfuse가 안 되는 것은 다릅니다.** 없는 것은 아직 한 번도
+    안 올렸다는 뜻이라 전부 갈린 것이고, 조회가 안 되는 것은 대조를 못 한 것입니다.
+    둘을 뭉치면 없는 데이터셋이 종료 코드 0으로 조용히 지나갑니다.
     """
     repo = dict(_items(dataset))
     try:
         remote = {item.id: item for item in client.get_dataset(dataset.name).items}
+    except NotFoundError:
+        logger.warning("%s가 Langfuse에 없습니다. 아직 한 번도 안 올렸습니다", dataset.name)
+        return SyncReport(tuple(sorted(repo)), (), ())
     except Exception:
         logger.debug("데이터셋 조회에 실패했습니다: %s", dataset.name, exc_info=True)
         return SyncReport((), (), tuple(sorted(repo)))

@@ -10,6 +10,7 @@ from typing import Any
 
 import pytest
 import scripts.register_datasets as reg
+from langfuse.api import NotFoundError
 from langfuse.api.commons.types.dataset_status import DatasetStatus
 
 from tests.evaluation.chatbot.loading import build_case
@@ -28,12 +29,18 @@ class _DatasetItems:
 
 
 class _Client:
-    def __init__(self, remote: dict[str, list[Any]] | None = None, fails: bool = False) -> None:
+    def __init__(
+        self,
+        remote: dict[str, list[Any]] | None = None,
+        fails: bool = False,
+        absent: bool = False,
+    ) -> None:
         self.items: list[dict[str, Any]] = []
         self.created: list[str] = []
         self.api = SimpleNamespace(dataset_items=_DatasetItems())
         self._remote = remote or {}
         self._fails = fails
+        self._absent = absent
 
     def create_dataset_item(self, **kwargs: Any) -> None:
         self.items.append(kwargs)
@@ -42,6 +49,8 @@ class _Client:
         self.created.append(kwargs["name"])
 
     def get_dataset(self, name: str) -> Any:
+        if self._absent:
+            raise NotFoundError(body={"message": f"{name}이 없습니다"})
         if self._fails:
             raise RuntimeError("Langfuse가 응답하지 않습니다")
         return SimpleNamespace(items=self._remote.get(name, []))
@@ -159,6 +168,23 @@ def test_조회에_실패하면_확인_못_함으로_둔다() -> None:
     assert report.unverified == tuple(sorted(name for name, _ in reg._items(ANALYSIS)))
     assert report.outdated == ()
     assert report.extra == ()
+
+
+def test_데이터셋이_없으면_전부_올려야_한다() -> None:
+    """없는 것은 장애가 아니라 아직 한 번도 안 올린 것입니다."""
+    report = reg.audit(_Client(absent=True), ANALYSIS)
+
+    assert report.outdated == tuple(sorted(name for name, _ in reg._items(ANALYSIS)))
+
+
+def test_데이터셋이_없으면_갈린_것으로_센다() -> None:
+    """뭉치면 없는 데이터셋이 종료 코드 0으로 조용히 지나갑니다."""
+    assert reg.audit(_Client(absent=True), ANALYSIS).drifted is True
+
+
+def test_장애는_갈린_것으로_세지_않는다() -> None:
+    """Langfuse 장애를 드리프트로 보고하면 경고를 아무도 안 믿게 됩니다."""
+    assert reg.audit(_Client(fails=True), ANALYSIS).drifted is False
 
 
 # 6. archive가 데이터를 지우지 않는다
