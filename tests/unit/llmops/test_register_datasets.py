@@ -530,3 +530,145 @@ def test_키가_없으면_클라이언트를_안_만들고_0으로_끝난다(mon
     monkeypatch.setattr(reg, "_client", boom)
 
     assert reg.main([]) == 0
+
+
+# ── 고치고 안 올린 상태 (성공 기준 1번) ──
+
+
+class _OneDatasetUnreadableClient(_Client):
+    """데이터셋 하나만 못 읽는 서버입니다. 한 건의 장애가 나머지를 삼키는지 봅니다."""
+
+    def __init__(self, unreadable: str, remote: dict[str, list[Any]] | None = None) -> None:
+        super().__init__(remote)
+        self._unreadable = unreadable
+
+    def get_dataset(self, name: str) -> Any:
+        if name == self._unreadable:
+            raise RuntimeError("Langfuse가 응답하지 않습니다")
+        return super().get_dataset(name)
+
+
+class _UnreadableFlakyClient(_FlakyClient):
+    """조회는 실패하고 올리기도 한 건 거절합니다."""
+
+    def get_dataset(self, name: str) -> Any:
+        raise RuntimeError("Langfuse가 응답하지 않습니다")
+
+
+def _stale(dataset: reg.Dataset) -> list[Any]:
+    """첫 케이스만 옛 해시로 남아 있는 원격 상태입니다."""
+    name, raw = next(reg._items(dataset))
+    return [_remote_item(name, raw, "옛-해시"), *_synced(dataset)[1:]]
+
+
+def test_케이스를_고치고_안_올리면_올려야_함으로_잡힌다() -> None:
+    """이름만 대조하면 여기가 통째로 사각지대가 됩니다."""
+    name = _names(ANALYSIS)[0]
+    client = _Client({"analysis-golden": _stale(ANALYSIS)})
+
+    assert reg.audit(client, ANALYSIS).outdated == (name,)
+
+
+def test_케이스를_고치면_그_아이템만_다시_올라간다() -> None:
+    """전부 다시 올리면 `sourceCommit`이 안 바뀐 케이스까지 덮입니다."""
+    client = _Client({"analysis-golden": _stale(ANALYSIS)})
+
+    reg._sync(client, ANALYSIS)
+
+    assert _uploaded(client) == [_names(ANALYSIS)[0]]
+
+
+# ── 한 데이터셋의 장애가 나머지를 삼키지 않는다 ──
+
+
+def test_한_데이터셋만_조회에_실패해도_등록이_1로_끝난다() -> None:
+    """뒤 데이터셋이 멀쩡하면 0으로 뭉개지는 자리입니다."""
+    client = _OneDatasetUnreadableClient(
+        "analysis-golden",
+        {"chatbot-golden": _synced(CHATBOT), "retrieval-golden": _synced(RETRIEVAL)},
+    )
+
+    assert reg._register(client) == 1
+
+
+def test_한_데이터셋의_조회가_실패해도_다른_데이터셋을_대조한다() -> None:
+    """앞 데이터셋의 예외가 밖으로 새면 뒤 데이터셋은 영영 안 봅니다."""
+    client = _OneDatasetUnreadableClient(
+        "analysis-golden",
+        {"chatbot-golden": _synced(CHATBOT), "retrieval-golden": _synced(RETRIEVAL)},
+    )
+
+    reg._register(client)
+
+    assert _uploaded(client) == _names(ANALYSIS)
+
+
+def test_체크는_확인_못_함이_섞여도_갈림을_1로_낸다() -> None:
+    """장애가 갈림을 덮으면 고치고 안 올린 케이스가 초록으로 보입니다."""
+    client = _OneDatasetUnreadableClient(
+        "analysis-golden",
+        {"chatbot-golden": [], "retrieval-golden": _synced(RETRIEVAL)},
+    )
+
+    assert reg._check(client) == 1
+
+
+def test_체크가_남은_아이템의_이름을_찍는다(capsys: pytest.CaptureFixture[str]) -> None:
+    """종료 코드만 1이면 무엇을 지워야 하는지 모릅니다."""
+    client = _Client({"analysis-golden": [*_synced(ANALYSIS), _gone("gone-a")]})
+
+    reg._check(client)
+
+    assert "gone-a" in capsys.readouterr().out
+
+
+# ── archive가 기존 값을 지킨다 ──
+
+
+def test_archive가_이유를_남긴다() -> None:
+    """왜 비활성됐는지가 없으면 UI에서 사고와 구분이 안 됩니다."""
+    client = _Client({"analysis-golden": [_gone("gone-a")]})
+    item = reg.audit(client, ANALYSIS).extra[0]
+
+    reg._archive(client, ANALYSIS, item)
+
+    assert client.items[0]["metadata"]["archivedReason"]
+
+
+def test_archive가_기존_metadata를_지운다면_안_된다() -> None:
+    """되살릴 때 쓰는 값입니다. 빼면 `None`으로 덮입니다."""
+    client = _Client({"analysis-golden": [_gone("gone-a")]})
+    item = reg.audit(client, ANALYSIS).extra[0]
+
+    reg._archive(client, ANALYSIS, item)
+
+    assert client.items[0]["metadata"]["why"] == "옛것"
+
+
+def test_metadata가_없는_아이템도_archive된다() -> None:
+    """`None` metadata에서 터지면 그 데이터셋의 삭제 반영이 통째로 멈춥니다."""
+    remote = SimpleNamespace(id="gone-a", input=None, expected_output=None, metadata=None)
+    client = _Client({"analysis-golden": [*_synced(ANALYSIS), remote]})
+
+    reg._sync(client, ANALYSIS)
+
+    assert client.items[0]["status"] is DatasetStatus.ARCHIVED
+
+
+# ── 조회 실패 경로에도 예외 격리가 산다 ──
+
+
+def test_조회에_실패한_채_하나가_터져도_나머지를_올린다() -> None:
+    first, *rest = _names(ANALYSIS)
+    client = _UnreadableFlakyClient(first)
+
+    reg._sync(client, ANALYSIS)
+
+    assert _uploaded(client) == rest
+
+
+def test_조회에_실패하면_동기화가_확인_못_한_이름을_돌려준다() -> None:
+    """종료 코드가 이 값으로 정해집니다. 비면 반쪽 동기화가 0으로 보고됩니다."""
+    client = _Client(fails=True)
+
+    assert reg._sync(client, ANALYSIS).unverified == tuple(sorted(_names(ANALYSIS)))
