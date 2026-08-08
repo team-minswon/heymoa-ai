@@ -34,7 +34,7 @@ class _Model(Structured):
         return self._response
 
 
-async def _items(response: dict[str, Any]) -> tuple[MeetingItem, ...]:
+async def _run(response: dict[str, Any]) -> tuple[tuple[MeetingItem, ...], AnalysisContext]:
     node = build_section_node(
         SECTION,
         _Model(response),  # type: ignore[arg-type]
@@ -48,6 +48,11 @@ async def _items(response: dict[str, Any]) -> tuple[MeetingItem, ...]:
     )
     state = await node({TRANSCRIPT: "회의 전사"}, Runtime(context=context))
     items: tuple[MeetingItem, ...] = state[SECTIONS][SECTION.key]
+    return items, context
+
+
+async def _items(response: dict[str, Any]) -> tuple[MeetingItem, ...]:
+    items, _ = await _run(response)
     return items
 
 
@@ -101,6 +106,32 @@ async def test_근거가_없어도_항목을_버리지_않는다() -> None:
     items = await _items(reply("결제 실패율이 올랐다"))
 
     assert items[0].content == "결제 실패율이 올랐다"
+
+
+async def test_없는_번호를_버린_수가_지표로_올라간다() -> None:
+    """**로그는 실행 하나를 파고들 때만 봅니다.** 근거가 전량 드롭되는 회귀는 지표가
+    "모델이 근거를 안 냄"과 갈라 주지 않으면 아무도 못 봅니다."""
+    _, context = await _run(reply("결제 실패율이 올랐다", evidence=[9]))
+
+    assert context.metrics.dropped_unknown == 1
+
+
+async def test_중복으로_버린_수가_지표로_올라간다() -> None:
+    _, context = await _run(reply("결제 실패율이 올랐다", evidence=[1, 1]))
+
+    assert context.metrics.dropped_duplicated == 1
+
+
+async def test_상한을_넘겨_버린_수가_지표로_올라간다() -> None:
+    _, context = await _run(reply("결제 실패율이 올랐다", evidence=[1, 2, 3, 4]))
+
+    assert context.metrics.dropped_overflowed == 1
+
+
+async def test_버린_것이_없으면_드롭_수가_0이다() -> None:
+    _, context = await _run(reply("결제 실패율이 올랐다", evidence=[1, 2]))
+
+    assert context.metrics.dropped_unknown == 0
 
 
 async def test_파싱_실패는_다시_부를_수_있는_예외로_올라간다() -> None:

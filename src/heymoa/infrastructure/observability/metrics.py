@@ -101,8 +101,16 @@ class TurnMetrics:
     evidence: int = 0
     """뽑은 항목 수와 거기 붙은 근거 수입니다. 분석만 씁니다.
 
-    항목당 근거 개수를 추세로 봅니다. **근거가 왜 비는지는 이 값이 안 갈라 줍니다** —
-    모델이 못 맞춘 번호를 버린 개수는 섹션 노드가 WARN에 남깁니다.
+    항목당 근거 개수를 추세로 봅니다. 근거가 왜 비는지는 아래 드롭 수가 갈라 줍니다.
+    """
+
+    dropped_unknown: int = 0
+    dropped_duplicated: int = 0
+    dropped_overflowed: int = 0
+    """우리가 버린 근거 수입니다. 사유마다 고칠 자리가 달라서 따로 셉니다.
+
+    없는 번호는 프롬프트나 인덱스 표의 문제이고, 중복은 모델이 같은 줄을 두 번 댄 것이고,
+    초과는 개수 지시를 안 따른 것입니다. 어느 섹션이었는지는 로그만 알려줍니다.
     """
 
     events: int = 0
@@ -152,6 +160,12 @@ class TurnMetrics:
         self.items += items
         self.evidence += evidence
 
+    def count_dropped(self, unknown: int, duplicated: int, overflowed: int) -> None:
+        """섹션 하나가 버린 근거를 사유별로 더합니다."""
+        self.dropped_unknown += unknown
+        self.dropped_duplicated += duplicated
+        self.dropped_overflowed += overflowed
+
     def count_event(self) -> None:
         self.events += 1
 
@@ -189,7 +203,8 @@ class TurnMetrics:
         logger.info(
             "실행 지표: feature=%s run_key=%s first_token_ms=%s total_ms=%d entry_ms=%d %s %s"
             " residual_ms=%d prefill_tokens=%d cache_read_tokens=%d cache_write_tokens=%d"
-            " reasoning_tokens=%d output_tokens=%d events=%d tools=%d outcome=%s",
+            " reasoning_tokens=%d output_tokens=%d dropped_unknown=%d dropped_duplicated=%d"
+            " dropped_overflowed=%d events=%d tools=%d outcome=%s",
             self.feature,
             self.run_key,
             NONE if self.first_output is None else _ms(self.first_output - self.started),
@@ -203,6 +218,9 @@ class TurnMetrics:
             self.cache_write_tokens,
             self.reasoning_tokens,
             self.output_tokens,
+            self.dropped_unknown,
+            self.dropped_duplicated,
+            self.dropped_overflowed,
             self.events,
             self.tools,
             self.outcome,
@@ -268,6 +286,10 @@ class TurnMetrics:
             scores.append(("cache_write_ratio", self.cache_write_tokens / self.prefill_tokens))
         if self.items:
             scores.append(("evidence_per_item", self.evidence / self.items))
+        dropped = self.dropped_unknown + self.dropped_duplicated + self.dropped_overflowed
+        if dropped:
+            # 0을 늘 남기면 분포가 "드롭 없음"으로 눌립니다. 사유는 로그가 갖습니다.
+            scores.append(("evidence_dropped", float(dropped)))
         return scores
 
 

@@ -145,6 +145,7 @@ def _resolve(parsed: SectionItems, key: str, context: AnalysisContext) -> tuple[
         duplicated += len(found) - len(unique)
         overflowed += max(0, len(unique) - MAX_EVIDENCE)
         items.append(MeetingItem(content=item.content, evidence=unique))
+    context.metrics.count_dropped(unknown, duplicated, overflowed)
     if unknown or duplicated or overflowed:
         logger.warning(
             "근거를 버렸습니다: section=%s run_key=%s unknown=%d duplicated=%d overflowed=%d",
