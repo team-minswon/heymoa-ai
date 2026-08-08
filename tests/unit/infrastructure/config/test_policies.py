@@ -5,6 +5,8 @@
 휠에서 yml이 빠지면 기동이 `FileNotFoundError`로 죽습니다.
 """
 
+import re
+
 from heymoa.domain.entities.transcript import Transcript, TranscriptSegment
 from heymoa.infrastructure.config.policies import (
     load_analysis_policy,
@@ -42,6 +44,18 @@ def test_재시도까지_해도_예산_안에_끝난다() -> None:
         for section in policy.sections
     )
     assert worst <= BUDGET_CEILING_SECONDS
+
+
+COUNT_IN_INSTRUCTION = re.compile(r"\d+\s*(~\s*\d+\s*)?개")
+"""`3~5개`나 `5개`처럼 지시가 개수를 말하는 자리입니다."""
+
+
+def test_섹션_지시가_항목_개수를_말하지_않는다() -> None:
+    """개수는 스키마가 막습니다. 지시에도 적으면 두 자리가 갈리고, 그때 이기는 것은
+    스키마라서 지시가 거짓말이 됩니다."""
+    sections = load_analysis_policy().sections
+
+    assert not [s.key for s in sections if COUNT_IN_INSTRUCTION.search(s.instruction)]
 
 
 def test_분석_system_prompt_셋이_바이트로_같다() -> None:

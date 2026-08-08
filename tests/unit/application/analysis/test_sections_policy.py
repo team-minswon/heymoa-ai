@@ -8,6 +8,7 @@ import pytest
 from pydantic import ValidationError
 
 from heymoa.application.policies.sections import AnalysisPolicy
+from heymoa.domain.entities.analysis import MAX_EVIDENCE
 from tests.factories.policies import limits
 
 LIMITS = {"retry": 1, "timeout_seconds": 25, "max_items": 5, "max_evidence": 3}
@@ -67,3 +68,35 @@ def test_재시도를_0으로_둘_수_있다() -> None:
     policy = _policy(_section("overview", retry=0))
 
     assert policy.limits_for(policy.sections[0]).retry == 0
+
+
+def test_섹션이_항목_수를_덮으면_그것을_쓴다() -> None:
+    """`overview`만 5개인 자리입니다. 안 덮으면 기본값이 조용히 이깁니다."""
+    policy = _policy(_section("overview", max_items=2))
+
+    assert policy.limits_for(policy.sections[0]).max_items == 2
+
+
+def test_섹션이_안_덮으면_기본_항목_수를_쓴다() -> None:
+    policy = _policy(_section("overview"))
+
+    assert policy.limits_for(policy.sections[0]).max_items == LIMITS["max_items"]
+
+
+def _with_limits(**overrides: object) -> AnalysisPolicy:
+    return AnalysisPolicy.model_validate(
+        {"limits": {**LIMITS, **overrides}, "sections": [_section("overview")]}
+    )
+
+
+def test_근거_상한이_계약을_넘으면_기동에서_거절한다() -> None:
+    """`MAX_EVIDENCE`는 계약(`openapi3-ai.yml`)의 사본입니다. 설정이 그 위로 올라가면
+    server가 앞 3개만 저장하고 나머지는 조용히 사라집니다."""
+    with pytest.raises(ValidationError):
+        _with_limits(max_evidence=MAX_EVIDENCE + 1)
+
+
+def test_항목_수가_0이면_기동에서_거절한다() -> None:
+    """0이면 모든 섹션이 빈 채로 성공합니다. 실패가 아니라 빈 결과라 아무도 안 봅니다."""
+    with pytest.raises(ValidationError):
+        _with_limits(max_items=0)
