@@ -14,10 +14,4 @@ d=$(ls -d "$PWD"/docs/issues/"$FLOW_ISSUE"-* 2>/dev/null | head -1)
   exit 1
 }
 
-# **설계는 사람과 정하고 옵니다.** 없으면 `planner` 가 혼자 정하고, 무엇을 왜 그렇게
-# 했는지가 코드에만 남습니다. 실제로 APP-409 의 첫 판이 그렇게 돌아 게이트가
-# "이력 없음" 을 띄웠고, 계약을 잘못 읽은 계획이 승인 직전까지 갔습니다.
-[ -f "$d/spec.md" ] || {
-  flow_log "설계가 없습니다. main 에서 \`writing-a-spec\` skill 로 ${d#"$PWD"/}spec.md 를 먼저 쓰세요"
-  exit 1
-}
+# 설계가 없으면 여기서 막지 않고 `08-design` 이 사람을 부릅니다. 폴더만 봅니다

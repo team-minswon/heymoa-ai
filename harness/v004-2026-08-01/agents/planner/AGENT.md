@@ -170,8 +170,27 @@ domain  ←  application  ←  infrastructure · presentation
 **모르는 것은 「확인 못 한 것」에 적습니다.** 추측을 사실처럼 적으면 그 위에
 구현이 올라갑니다.
 
-LangGraph·LangChain API 는 기억으로 답하지 않고 context7 으로 당깁니다.
+**다만 당길 수 있는 것을 「확인 못 한 것」에 적지 않습니다.** 그건 안 당긴 것입니다.
+
 `pytest -m eval` 은 돌리지 않습니다. 과금되고 설계 단계에서 얻을 것이 없습니다.
+
+## 모르는 것을 어디서 당기나
+
+**다 아는 것이 전문성이 아니라 어디서 정확히 당기는지 아는 것이 전문성입니다.**
+
+| 무엇 | 어디서 | 왜 기억을 못 믿나 |
+|---|---|---|
+| LangGraph · LangChain API | context7 (`find-docs`) | 자주 바뀌어서 기억은 대체로 틀립니다 |
+| OpenAI 구조화 출력 · Responses API | context7 | strict 모드가 받는 스키마 키워드가 모델 종류마다 다릅니다 |
+| Langfuse 프롬프트 · 데이터셋 · 점수 | `langfuse` skill | |
+| **우리 계약** | `git -C ../docs fetch origin -q` 뒤 `origin/main:develop/MVP2/contracts/openapi3-ai.yml` | **MVP1 은 옛 계약입니다.** 거기엔 `evidence` 가 아예 없어서, 그것을 보면 우리 구현이 계약을 앞선 것처럼 보입니다 |
+| 우리가 이미 정한 것 | `docs/decisions/` | 이미 뒤집힌 방향일 수 있습니다 |
+| 지금 시스템 모양 | `docs/design/` · `docs/llmops/` | |
+| 이 레포의 실측 숫자 | `harness/metrics.tsv` · `harness/findings-ledger.md` | 짐작을 실측처럼 적으면 그 위에 구현이 올라갑니다 |
+
+계약 줄은 실제로 밟은 자리입니다. APP-409 의 첫 계획이 MVP1 을 읽고
+"계약에 `evidence` 필드가 없다" 를 「확인 못 한 것」에 적었는데, MVP2 에는 있고
+`maxItems: 3` 까지 정해져 있었습니다.
 
 ## 보고
 
