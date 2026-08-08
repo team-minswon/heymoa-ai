@@ -10,14 +10,14 @@
 
 import asyncio
 import logging
-from typing import Any
+from typing import Annotated, Any
 
 from langchain_core.exceptions import OutputParserException
 from langchain_core.language_models import BaseChatModel
 from langchain_core.messages import HumanMessage, SystemMessage
 from langchain_core.runnables import RunnableConfig
 from langgraph.runtime import Runtime
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, WithJsonSchema
 
 from heymoa.application.policies.sections import AnalysisLimits, SectionPolicy
 from heymoa.domain.entities.analysis import MAX_EVIDENCE, MeetingItem
@@ -41,13 +41,24 @@ provider의 strict 모드는 `additionalProperties: false`를 요구하고, pyda
 """
 
 
+Evidence = Annotated[
+    list[int],
+    WithJsonSchema({"type": "array", "maxItems": MAX_EVIDENCE, "items": {"type": "integer"}}),
+]
+"""모델에 보내는 스키마는 개수를 막고, 넘어온 것은 `MeetingItem`이 자릅니다.
+
+**검증으로 걸지 않습니다.** 걸면 넷을 댄 응답이 파싱 실패가 되어 섹션이 통째로 재시도되고,
+지시를 조금 어긴 답 하나에 같은 전사를 다시 부르는 값을 치릅니다.
+"""
+
+
 class Item(BaseModel):
     """항목 하나와 그 항목을 쓰게 만든 전사 줄."""
 
     model_config = STRICT
 
     content: str = Field(description="항목 본문 한 줄. 목록 기호나 제목을 붙이지 않는다")
-    evidence: list[int] = Field(description="이 항목이 나온 전사 줄 번호. 1~3개, 없으면 빈 배열")
+    evidence: Evidence = Field(description="이 항목이 나온 전사 줄 번호. 1~3개, 없으면 빈 배열")
 
 
 class SectionItems(BaseModel):

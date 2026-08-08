@@ -154,7 +154,8 @@ sequenceDiagram
 ```
 
 **근거 0개 항목은 버리지 않는다.** 근거를 못 찾은 것과 항목이 틀린 것은 다르다. 개수 상한
-(3개)도 여기서 안 건다 — heymoa-server가 DB 제약으로 지킨다.
+(3개)은 모델에 보내는 스키마에서 `maxItems`로 막고, 넘어온 것은 `MeetingItem`이 자른다 —
+검증으로 걸면 넷을 댄 응답 하나가 섹션 전체를 재시도로 몰아넣는다.
 
 `include_raw=True`가 필수다. 끄면 응답이 `AIMessage`가 아니라 `usage_metadata`가 통째로
 사라지고 캐시 계기판이 0으로 굳는다. 대신 파싱 실패가 예외 대신 `parsing_error`로 담겨

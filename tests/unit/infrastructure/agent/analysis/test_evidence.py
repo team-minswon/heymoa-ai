@@ -12,9 +12,9 @@ from langchain_core.exceptions import OutputParserException
 from langgraph.runtime import Runtime
 
 from heymoa.application.policies.sections import AnalysisLimits, SectionPolicy
-from heymoa.domain.entities.analysis import MeetingItem
+from heymoa.domain.entities.analysis import MAX_EVIDENCE, MeetingItem
 from heymoa.infrastructure.agent.analysis.runtime import AnalysisContext
-from heymoa.infrastructure.agent.analysis.section import build_section_node
+from heymoa.infrastructure.agent.analysis.section import SectionItems, build_section_node
 from heymoa.infrastructure.agent.analysis.state import SECTIONS, TRANSCRIPT
 from heymoa.infrastructure.observability import ANALYSIS, TurnMetrics
 from tests.doubles.models import Structured, reply
@@ -132,6 +132,14 @@ async def test_버린_것이_없으면_드롭_수가_0이다() -> None:
     _, context = await _run(reply("결제 실패율이 올랐다", evidence=[1, 2]))
 
     assert context.metrics.dropped_unknown == 0
+
+
+def test_구조화_출력_스키마가_근거_개수를_막는다() -> None:
+    """**가짜 모델을 쓰는 테스트는 스키마를 provider에 안 보냅니다.** 발행되는 모양은
+    여기서만 보입니다."""
+    schema = SectionItems.model_json_schema()
+
+    assert schema["$defs"]["Item"]["properties"]["evidence"]["maxItems"] == MAX_EVIDENCE
 
 
 async def test_파싱_실패는_다시_부를_수_있는_예외로_올라간다() -> None:
