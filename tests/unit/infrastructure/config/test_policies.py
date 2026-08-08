@@ -22,9 +22,17 @@ def _budgets() -> dict[str, float]:
 
 
 BUDGET_CEILING_SECONDS = 120
-"""사용자가 기다릴 수 있는 한계가 2분이고, 한 시도 60초는 그 절반입니다.
+"""사용자가 기다릴 수 있는 한계입니다.
 
 워치독(600초)에서 역산한 값이 아닙니다. 그쪽은 넘지만 않으면 되는 별개 천장입니다.
+"""
+
+RETRY_BACKOFF_SECONDS = 5.0
+"""재시도 사이에 쉬는 시간의 몫입니다.
+
+**시도 시간만 더하면 이 선을 지킨 것처럼 보입니다.** 실제로는 `retry_policy`가 실패와
+재시도 사이에 쉬고, 사용자는 그 시간도 같이 기다립니다. 실측 대기는 1초 남짓이고
+여기 잡은 값은 그보다 넉넉합니다.
 """
 
 
@@ -37,11 +45,15 @@ def test_섹션이_모두_같은_예산을_쓴다() -> None:
 
 
 def test_재시도까지_해도_예산_안에_끝난다() -> None:
-    """섹션은 같이 도니 가장 느린 하나의 사슬이 전체 시간입니다."""
+    """섹션은 같이 도니 가장 느린 하나의 사슬이 전체 시간입니다.
+
+    사슬은 시도 시간의 합이 아니라 **사용자가 실제로 기다리는 시간**이라 재시도 사이의
+    대기까지 셉니다.
+    """
     policy = load_analysis_policy()
     worst = max(
-        policy.limits_for(section).timeout_seconds * (policy.limits_for(section).retry + 1)
-        for section in policy.sections
+        limits.timeout_seconds * (limits.retry + 1) + limits.retry * RETRY_BACKOFF_SECONDS
+        for limits in (policy.limits_for(section) for section in policy.sections)
     )
     assert worst <= BUDGET_CEILING_SECONDS
 

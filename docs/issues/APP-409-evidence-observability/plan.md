@@ -95,6 +95,10 @@ uv run pytest tests/unit/infrastructure/config -m "not eval"
 
 ### ② 예산 60초와 ADR
 
+> **리뷰 뒤에 55초가 됐다.** 아래는 60초로 세운 계획이고, codex가 재시도 사이의 대기가
+> 120초 밖으로 밀리는 것을 짚었다. 한 시도를 55초로 낮추고 예산 검사가 대기까지 세게
+> 고쳤다. `docs/decisions/2026-08-08-section-timeout-is-a-failure-boundary.md`가 최종이다.
+
 - `sections.yml`의 `limits.timeout_seconds: 12` → `60`. `retry: 1`은 그대로.
 - 같은 파일 머리 주석의 "12초는 재시도까지 해도 25초 안에 끝나라는 뜻입니다. 분석 하나가
   30초를 넘으면 안 됩니다"를 지운다. 그 자리에 **왜 실패 경계만 재는 값인지**를 적는다.
