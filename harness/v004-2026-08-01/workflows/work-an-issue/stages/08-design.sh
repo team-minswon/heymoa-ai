@@ -20,8 +20,10 @@ d=$(ls -d "$PWD"/docs/issues/"$FLOW_ISSUE"-* 2>/dev/null | head -1)
 # 짧습니다
 export FLOW_ASK_TIMEOUT="${FLOW_DESIGN_TIMEOUT:-3600}"
 
+# **새 세션을 권합니다.** 설계를 캐묻는 일이 조사·게이트 감시와 같은 컨텍스트에
+# 쌓이면 그 자체가 비용입니다. `flow-brief` 가 그 세션에 실을 것을 만듭니다
 answer=$(harness/current/bin/flow-ask \
-  "설계가 없습니다. main 이 \`writing-a-spec\` skill 로 ${d#"$PWD"/}/spec.md 를 씁니다. 끝나면 답해 주세요." \
+  "설계가 없습니다. \`claude \"\$(harness/current/bin/flow-brief $FLOW_ISSUE)\"\` 로 새 세션을 띄우거나, main 이 \`writing-a-spec\` skill 로 ${d#"$PWD"/}/spec.md 를 씁니다." \
   "완료" "설계 없이 진행")
 
 case "$answer" in
