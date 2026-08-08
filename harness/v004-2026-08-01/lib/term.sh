@@ -16,6 +16,23 @@ _flow_out() {
   fi
 }
 
+# 사람을 불러야 할 때 한 번 울립니다.
+#
+# **벨만으로는 안 들립니다.** 러너가 background 로 돌면 tty 가 없어서 위의 폴백까지
+# 조용히 지나갑니다. 사람은 물음이 선 것을 모른 채 기다립니다.
+# 그래서 tty 와 무관한 길을 하나 더 둡니다.
+_flow_notify() {
+  _flow_out $'\a'
+  # 물음을 인자로 넘깁니다. 문자열에 박아 넣으면 따옴표가 든 물음에서 깨집니다
+  if command -v osascript >/dev/null 2>&1; then
+    osascript -e 'on run {msg}' \
+      -e 'display notification msg with title "flow" sound name "Submarine"' \
+      -e 'end run' "$(printf '%.120s' "$1")" >/dev/null 2>&1 || true
+  elif command -v notify-send >/dev/null 2>&1; then
+    notify-send "flow" "$(printf '%.120s' "$1")" >/dev/null 2>&1 || true
+  fi
+}
+
 # tmux / screen passthrough.
 _flow_wrap() {
   local inner=$1
