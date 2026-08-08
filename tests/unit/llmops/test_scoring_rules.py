@@ -2,11 +2,14 @@
 
 import json
 
+from heymoa.domain.entities.analysis import AnalysisResult
+from heymoa.domain.entities.transcript import Transcript, TranscriptSegment
 from tests.evaluation.analysis.loading import CASE_DIR
 from tests.evaluation.analysis.rules import (
     RULES,
     Fields,
     Item,
+    fields_of,
     rule_decisions_are_not_todos,
     rule_decisions_present,
     rule_evidence_coverage,
@@ -218,3 +221,76 @@ def test_근거가_전부_비면_해당없음() -> None:
     fields["sections"] = {"overview": [_item("개요.")], "action_items": [], "decisions": []}
 
     assert rule_evidence_supports_item(fields, {}) is None
+
+
+ELSEWHERE = "01JSEG0000001"
+"""항목과 아무 낱말도 안 겹치는 두 번째 세그먼트입니다."""
+
+
+def _mixed(total: int, missed: int) -> Fields:
+    """`missed`개만 엉뚱한 줄을 가리키는 항목 `total`개입니다."""
+    return {
+        "sections": {
+            "overview": [
+                _item(f"결제 실패율 이야기 {n}", ELSEWHERE if n < missed else GROUNDED)
+                for n in range(total)
+            ],
+            "action_items": [],
+            "decisions": [],
+        },
+        "segment_ids": [GROUNDED, ELSEWHERE],
+        "segments": {GROUNDED: "결제 실패율이 올랐어요", ELSEWHERE: "점심 뭐 먹죠"},
+    }
+
+
+def test_어긋난_비율이_문턱_이하면_통과한다() -> None:
+    """넷 중 하나(0.25)입니다. 조사 때문에 한둘은 늘 안 맞아서, 여기서 빨개지면 규칙이
+    항상 빨갛습니다."""
+    assert rule_evidence_supports_item(_mixed(4, 1), {}) is True
+
+
+def test_어긋난_비율이_문턱을_넘으면_위반() -> None:
+    """셋 중 하나(0.33)입니다. 문턱을 올려 초록을 만들면 골든셋이 근거를 안 재게 됩니다."""
+    assert rule_evidence_supports_item(_mixed(3, 1), {}) is False
+
+
+def test_본문이_없는_세그먼트를_가리키면_위반() -> None:
+    """`fields_of`가 싣지 않은 id를 근거로 대면 받쳐 주는 것이 없습니다. 조용히 통과시키면
+    본문을 안 싣는 회귀가 이 규칙을 통째로 무력화합니다."""
+    fields = _fields()
+    fields["segments"] = {}
+
+    assert rule_evidence_supports_item(fields, {}) is False
+
+
+def test_대조할_낱말이_없는_항목은_판정에서_뺀다() -> None:
+    """한 글자짜리 응답은 어느 줄에나 있습니다. 세면 아무 근거나 통과시킵니다."""
+    fields = _fields()
+    fields["sections"] = {"overview": [_item("네.", GROUNDED)], "action_items": [], "decisions": []}
+
+    assert rule_evidence_supports_item(fields, {}) is None
+
+
+def _transcript(*segments: TranscriptSegment) -> Transcript:
+    return Transcript(segments=segments)
+
+
+def test_채점_입력이_세그먼트_본문을_싣는다() -> None:
+    """본문이 없으면 `evidence_supports_item`이 모든 항목을 어긋난 것으로 셉니다."""
+    transcript = _transcript(
+        TranscriptSegment(segment_id="01JSEGA", text="결제 실패율이 올랐어요", start_ms=0, end_ms=1)
+    )
+
+    assert fields_of(AnalysisResult(sections={}), transcript)["segments"] == {
+        "01JSEGA": "결제 실패율이 올랐어요"
+    }
+
+
+def test_못_쓰는_세그먼트는_채점_입력에서_빠진다() -> None:
+    """모델이 본 전사에도 없는 줄입니다. 여기 남으면 범위 규칙이 없는 줄을 초록으로 봅니다."""
+    transcript = _transcript(
+        TranscriptSegment(segment_id="01JSEGA", text="본문", start_ms=0, end_ms=1),
+        TranscriptSegment(segment_id="01JSEGB", text="   ", start_ms=2, end_ms=3),
+    )
+
+    assert "01JSEGB" not in fields_of(AnalysisResult(sections={}), transcript)["segments"]

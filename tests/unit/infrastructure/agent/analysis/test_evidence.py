@@ -134,12 +134,55 @@ async def test_버린_것이_없으면_드롭_수가_0이다() -> None:
     assert context.metrics.dropped_unknown == 0
 
 
+async def test_근거가_전량_드롭되면_근거_수가_0으로_남는다() -> None:
+    """드롭 수와 짝을 이뤄야 "우리가 버렸다"가 읽힙니다. 근거 수만 보면 모델이 안 낸
+    것과 같은 그림입니다."""
+    _, context = await _run(reply("결제 실패율이 올랐다", evidence=[9]))
+
+    assert context.metrics.evidence == 0
+
+
+async def test_모델이_근거를_안_내면_드롭_수도_0이다() -> None:
+    """근거 수 0이 같아도 드롭 수가 갈라 줍니다. 이 둘이 같은 값을 내면 성공 기준 1이
+    무너집니다."""
+    _, context = await _run(reply("결제 실패율이 올랐다"))
+
+    assert context.metrics.dropped_unknown == 0
+
+
+async def test_한_섹션의_드롭_수가_사유별로_따로_쌓인다() -> None:
+    """한 응답이 세 사유를 같이 냅니다. 합쳐 세면 어디를 고칠지 모릅니다."""
+    _, context = await _run(reply("결제 실패율이 올랐다", evidence=[1, 1, 2, 3, 4, 9]))
+    metrics = context.metrics
+
+    assert (metrics.dropped_unknown, metrics.dropped_duplicated, metrics.dropped_overflowed) == (
+        1,
+        1,
+        1,
+    )
+
+
+async def test_항목이_여럿이면_드롭_수를_합해_센다() -> None:
+    """항목마다 따로 되돌리므로, 마지막 항목 것만 남기는 실수가 여기서 드러납니다."""
+    _, context = await _run(reply("항목 하나", "항목 둘", evidence=[9]))
+
+    assert context.metrics.dropped_unknown == 2
+
+
 def test_구조화_출력_스키마가_근거_개수를_막는다() -> None:
     """**가짜 모델을 쓰는 테스트는 스키마를 provider에 안 보냅니다.** 발행되는 모양은
     여기서만 보입니다."""
     schema = SectionItems.model_json_schema()
 
     assert schema["$defs"]["Item"]["properties"]["evidence"]["maxItems"] == MAX_EVIDENCE
+
+
+def test_근거를_넷_댄_응답도_파싱은_통과한다() -> None:
+    """스키마는 막고 파싱은 관대합니다. 검증으로 걸면 지시를 조금 어긴 답 하나에 섹션이
+    통째로 재시도되고, 자르기 폴백과 `overflowed` 계수기가 도달 불가가 됩니다."""
+    parsed = SectionItems.model_validate({"items": [{"content": "본문", "evidence": [1, 2, 3, 4]}]})
+
+    assert len(parsed.items[0].evidence) == 4
 
 
 async def test_파싱_실패는_다시_부를_수_있는_예외로_올라간다() -> None:
