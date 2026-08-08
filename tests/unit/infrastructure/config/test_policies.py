@@ -19,8 +19,11 @@ def _budgets() -> dict[str, float]:
     return {section.key: policy.limits_for(section).timeout_seconds for section in policy.sections}
 
 
-BUDGET_CEILING_SECONDS = 30
-"""분석 하나가 이보다 오래 걸리면 사용자가 기다리다 나갑니다."""
+BUDGET_CEILING_SECONDS = 120
+"""사용자가 기다릴 수 있는 한계가 2분이고, 한 시도 60초는 그 절반입니다.
+
+워치독(600초)에서 역산한 값이 아닙니다. 그쪽은 넘지만 않으면 되는 별개 천장입니다.
+"""
 
 
 def test_섹션이_모두_같은_예산을_쓴다() -> None:
