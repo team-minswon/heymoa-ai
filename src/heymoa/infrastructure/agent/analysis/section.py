@@ -20,7 +20,7 @@ from langgraph.runtime import Runtime
 from pydantic import BaseModel, ConfigDict, Field, create_model
 
 from heymoa.application.policies.sections import AnalysisLimits, SectionPolicy
-from heymoa.domain.entities.analysis import MAX_EVIDENCE, MeetingItem
+from heymoa.domain.entities.analysis import MeetingItem
 from heymoa.infrastructure.agent.analysis.runtime import AnalysisContext
 from heymoa.infrastructure.agent.analysis.state import SECTIONS, TRANSCRIPT, AnalysisState, Items
 from heymoa.infrastructure.agent.state import Node
@@ -118,7 +118,7 @@ def build_section_node(
                 )
         # 응답 값이 어떻든 부른 값은 치렀습니다. 파싱 실패로 던지기 전에 먼저 셉니다.
         metrics.record_usage(getattr(_raw(response), "usage_metadata", None))
-        items = _resolve(_parsed(response), section.key, runtime.context, limits.max_items)
+        items = _resolve(_parsed(response), section.key, runtime.context, limits)
         # **분석의 첫 산출물은 첫 섹션 완료입니다.** 셋이 같이 도니 가장 빠른 것이 여기를
         # 먼저 지나갑니다. 사용자가 뭔가 볼 수 있게 되는 시점이 그때입니다.
         metrics.mark_output()
@@ -150,7 +150,7 @@ def _parsed(response: Any) -> SectionItems:
 
 
 def _resolve(
-    parsed: SectionItems, key: str, context: AnalysisContext, max_items: int
+    parsed: SectionItems, key: str, context: AnalysisContext, limits: AnalysisLimits
 ) -> tuple[MeetingItem, ...]:
     """모델이 답한 줄 번호를 세그먼트 id로 되돌립니다.
 
@@ -164,7 +164,7 @@ def _resolve(
     items: list[MeetingItem] = []
     unknown = duplicated = overflowed = 0
     # 개수를 넘긴 답도 항목은 쓸 만합니다. 자르는 편이 섹션을 통째로 다시 부르는 것보다 쌉니다.
-    kept = parsed.items[:max_items]
+    kept = parsed.items[: limits.max_items]
     for item in kept:
         found = [table[index] for index in item.evidence if index in table]
         unknown += len(item.evidence) - len(found)
@@ -172,8 +172,11 @@ def _resolve(
         # 부딪혀 저장이 통째로 500이 되고, 잡은 SUCCEEDED인데 항목이 반쪽만 남습니다.
         unique = tuple(dict.fromkeys(found))
         duplicated += len(found) - len(unique)
-        overflowed += max(0, len(unique) - MAX_EVIDENCE)
-        items.append(MeetingItem(content=item.content, evidence=unique))
+        # 자르는 것도 세는 것도 설정된 상한으로 합니다. 계약 상수를 보면 상한을 내려도
+        # 안 듣습니다 — `MeetingItem`의 절단은 그 아래에 남는 계약 지킴이입니다.
+        capped = unique[: limits.max_evidence]
+        overflowed += len(unique) - len(capped)
+        items.append(MeetingItem(content=item.content, evidence=capped))
     context.metrics.count_dropped(unknown, duplicated, overflowed)
     excess = len(parsed.items) - len(kept)
     if unknown or duplicated or overflowed or excess:

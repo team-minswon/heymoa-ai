@@ -13,13 +13,18 @@ __all__ = ["SECTION_KEYS", "analysis_policy", "chat_policy", "limits", "profile"
 SECTION_KEYS = ("overview", "action_items", "decisions")
 
 
-def limits(retry: int = 1, timeout_seconds: float = 25, max_items: int = 5) -> AnalysisLimits:
+def limits(
+    retry: int = 1,
+    timeout_seconds: float = 25,
+    max_items: int = 5,
+    max_evidence: int = MAX_EVIDENCE,
+) -> AnalysisLimits:
     """정상적인 예산입니다. 개수 상한은 대부분의 테스트가 신경 쓰지 않습니다."""
     return AnalysisLimits(
         retry=retry,
         timeout_seconds=timeout_seconds,
         max_items=max_items,
-        max_evidence=MAX_EVIDENCE,
+        max_evidence=max_evidence,
     )
 
 

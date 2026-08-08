@@ -40,13 +40,13 @@ class _Model(Structured):
 
 
 async def _run(
-    response: dict[str, Any], max_items: int = 5
+    response: dict[str, Any], max_items: int = 5, max_evidence: int = MAX_EVIDENCE
 ) -> tuple[tuple[MeetingItem, ...], AnalysisContext]:
     node = build_section_node(
         SECTION,
         _Model(response),  # type: ignore[arg-type]
         Prompts(),
-        limits(retry=0, timeout_seconds=5, max_items=max_items),
+        limits(retry=0, timeout_seconds=5, max_items=max_items, max_evidence=max_evidence),
     )
     context = AnalysisContext(
         run_key="r-1",
@@ -58,8 +58,10 @@ async def _run(
     return items, context
 
 
-async def _items(response: dict[str, Any], max_items: int = 5) -> tuple[MeetingItem, ...]:
-    items, _ = await _run(response, max_items)
+async def _items(
+    response: dict[str, Any], max_items: int = 5, max_evidence: int = MAX_EVIDENCE
+) -> tuple[MeetingItem, ...]:
+    items, _ = await _run(response, max_items, max_evidence)
     return items
 
 
@@ -99,6 +101,24 @@ async def test_상한을_넘겨_버린_개수를_따로_남긴다(caplog: pytest
         await _items(reply("결제 실패율이 올랐다", evidence=[1, 2, 3, 4]))
 
     assert any("overflowed=1" in record.getMessage() for record in caplog.records)
+
+
+async def test_근거_상한을_낮추면_그_수만큼만_남긴다() -> None:
+    """**손잡이를 내려도 계약 상수로 자르면 안 듣습니다.**
+
+    스키마는 상한을 실어 보내지만 모델이 그것을 어긴 답이 나오고, 그때 자르는 자리가
+    설정을 안 보면 손잡이가 한쪽 경로에서만 있는 셈이 됩니다.
+    """
+    items = await _items(reply("결제 실패율이 올랐다", evidence=[1, 2, 3]), max_evidence=2)
+
+    assert items[0].evidence == ("01JSEGA", "01JSEGB")
+
+
+async def test_근거_상한을_낮춰_버린_수도_같이_센다() -> None:
+    """자른 것을 안 세면 상한을 내린 뒤 무엇이 사라졌는지 운영에서 못 봅니다."""
+    _, context = await _run(reply("결제 실패율이 올랐다", evidence=[1, 2, 3]), max_evidence=2)
+
+    assert context.metrics.dropped_overflowed == 1
 
 
 async def test_같은_줄을_두_번_대면_한_번만_남긴다() -> None:
