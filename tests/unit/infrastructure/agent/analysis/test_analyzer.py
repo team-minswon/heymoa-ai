@@ -12,13 +12,13 @@ from typing import Any
 
 import pytest
 
-from heymoa.application.policies.sections import AnalysisLimits, AnalysisPolicy, SectionPolicy
+from heymoa.application.policies.sections import AnalysisPolicy, SectionPolicy
 from heymoa.domain.exceptions import AnalysisFailedError, AnalysisTimeoutError
 from heymoa.infrastructure.agent.analysis.analyzer import LangGraphAnalyzer
 from heymoa.infrastructure.observability import ANALYSIS
 from tests.doubles.models import Structured, reply
 from tests.doubles.ports import Prompts
-from tests.factories.policies import SECTION_KEYS, analysis_policy
+from tests.factories.policies import SECTION_KEYS, analysis_policy, limits
 from tests.factories.transcripts import transcript
 
 TRANSCRIPT = transcript()
@@ -161,7 +161,7 @@ async def test_첫_산출물_시각이_전체보다_이르다(caplog: pytest.Log
 async def test_재시도한_섹션이_있으면_경고를_남긴다(caplog: pytest.LogCaptureFixture) -> None:
     """안 남기면 조용히 예산을 넘깁니다."""
     policy = AnalysisPolicy(
-        limits=AnalysisLimits(retry=1, timeout_seconds=25),
+        limits=limits(),
         sections=(SectionPolicy(key="overview", prompt="p", model="m", instruction="i"),),
     )
     seen: list[Any] = []

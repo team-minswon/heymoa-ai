@@ -7,9 +7,10 @@
 import pytest
 from pydantic import ValidationError
 
-from heymoa.application.policies.sections import AnalysisLimits, AnalysisPolicy
+from heymoa.application.policies.sections import AnalysisPolicy
+from tests.factories.policies import limits
 
-LIMITS = {"retry": 1, "timeout_seconds": 25}
+LIMITS = {"retry": 1, "timeout_seconds": 25, "max_items": 5, "max_evidence": 3}
 
 
 def _section(key: str, **overrides: object) -> dict[str, object]:
@@ -51,14 +52,14 @@ def test_자기를_의존해도_순환이다() -> None:
 def test_섹션이_안_적으면_기본_예산을_쓴다() -> None:
     policy = _policy(_section("overview"))
 
-    assert policy.limits_for(policy.sections[0]) == AnalysisLimits(retry=1, timeout_seconds=25)
+    assert policy.limits_for(policy.sections[0]) == limits()
 
 
 def test_섹션이_적으면_그것이_기본을_덮는다() -> None:
     """**여기가 섹션별 조절점입니다.** 흔들리는 섹션만 올리고 전체는 그대로 둡니다."""
     policy = _policy(_section("overview", retry=3, timeout_seconds=60))
 
-    assert policy.limits_for(policy.sections[0]) == AnalysisLimits(retry=3, timeout_seconds=60)
+    assert policy.limits_for(policy.sections[0]) == limits(retry=3, timeout_seconds=60)
 
 
 def test_재시도를_0으로_둘_수_있다() -> None:

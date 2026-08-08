@@ -11,14 +11,19 @@ import pytest
 from langchain_core.exceptions import OutputParserException
 from langgraph.runtime import Runtime
 
-from heymoa.application.policies.sections import AnalysisLimits, SectionPolicy
+from heymoa.application.policies.sections import SectionPolicy
 from heymoa.domain.entities.analysis import MAX_EVIDENCE, MeetingItem
 from heymoa.infrastructure.agent.analysis.runtime import AnalysisContext
-from heymoa.infrastructure.agent.analysis.section import SectionItems, build_section_node
+from heymoa.infrastructure.agent.analysis.section import (
+    SectionItems,
+    build_section_node,
+    section_schema,
+)
 from heymoa.infrastructure.agent.analysis.state import SECTIONS, TRANSCRIPT
 from heymoa.infrastructure.observability import ANALYSIS, TurnMetrics
 from tests.doubles.models import Structured, reply
 from tests.doubles.ports import Prompts
+from tests.factories.policies import limits
 
 TABLE = {1: "01JSEGA", 2: "01JSEGB", 3: "01JSEGC", 4: "01JSEGD"}
 """전사 줄 번호 → 세그먼트 id. 렌더가 내는 표와 같은 모양입니다."""
@@ -39,7 +44,7 @@ async def _run(response: dict[str, Any]) -> tuple[tuple[MeetingItem, ...], Analy
         SECTION,
         _Model(response),  # type: ignore[arg-type]
         Prompts(),
-        AnalysisLimits(retry=0, timeout_seconds=5),
+        limits(retry=0, timeout_seconds=5),
     )
     context = AnalysisContext(
         run_key="r-1",
@@ -172,9 +177,16 @@ async def test_항목이_여럿이면_드롭_수를_합해_센다() -> None:
 def test_구조화_출력_스키마가_근거_개수를_막는다() -> None:
     """**가짜 모델을 쓰는 테스트는 스키마를 provider에 안 보냅니다.** 발행되는 모양은
     여기서만 보입니다."""
-    schema = SectionItems.model_json_schema()
+    schema = section_schema(limits()).model_json_schema()
 
     assert schema["$defs"]["Item"]["properties"]["evidence"]["maxItems"] == MAX_EVIDENCE
+
+
+def test_구조화_출력_스키마가_항목_개수를_막는다() -> None:
+    """개수를 프롬프트에만 적으면 모델이 무시해도 아무도 빨개지지 않습니다."""
+    schema = section_schema(limits(max_items=5)).model_json_schema()
+
+    assert schema["properties"]["items"]["maxItems"] == 5
 
 
 def test_근거를_넷_댄_응답도_파싱은_통과한다() -> None:

@@ -16,7 +16,7 @@ import openai
 import pytest
 from litellm import exceptions as litellm_errors
 
-from heymoa.application.policies.sections import AnalysisLimits, AnalysisPolicy, SectionPolicy
+from heymoa.application.policies.sections import AnalysisPolicy, SectionPolicy
 from heymoa.domain.entities.analysis import MeetingItem
 from heymoa.infrastructure.agent.analysis import build_analysis_graph, retry_policy
 from heymoa.infrastructure.agent.analysis.runtime import AnalysisContext
@@ -25,6 +25,7 @@ from heymoa.infrastructure.agent.analysis.timeouts import is_timeout, worth_retr
 from heymoa.infrastructure.llm.prompts import PromptSource, ResolvedPrompt
 from heymoa.infrastructure.observability import ANALYSIS, TurnMetrics
 from tests.doubles.models import Structured, reply
+from tests.factories.policies import limits
 
 KEYS = ("overview", "action_items", "decisions")
 
@@ -74,7 +75,7 @@ class _Registry:
 
 def _policy(timeouts: dict[str, float] | None = None, **retries: int) -> AnalysisPolicy:
     return AnalysisPolicy(
-        limits=AnalysisLimits(retry=1, timeout_seconds=25),
+        limits=limits(),
         sections=tuple(
             SectionPolicy(
                 key=key,
@@ -222,11 +223,11 @@ async def test_attempts를_섹션별로_센다() -> None:
 
 
 def test_재시도_0이면_정책을_안_단다() -> None:
-    assert retry_policy(AnalysisLimits(retry=0, timeout_seconds=25)) is None
+    assert retry_policy(limits(retry=0)) is None
 
 
 def test_max_attempts는_첫_시도를_포함한다() -> None:
-    policy = retry_policy(AnalysisLimits(retry=1, timeout_seconds=25))
+    policy = retry_policy(limits())
     assert policy is not None and policy.max_attempts == 2
 
 

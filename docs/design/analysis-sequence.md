@@ -149,15 +149,17 @@ sequenceDiagram
     Note over A: 정렬·폐기가 끝난 뒤의 순서로 번호를 매긴다
     A->>C: segment_ids 표
     A->>S: transcript 텍스트
-    S->>M: with_structured_output(SectionItems, include_raw=True)
+    S->>M: with_structured_output(section_schema(예산), include_raw=True)
     M-->>S: items[{content, evidence:[번호]}]
     S->>C: 표를 읽어 번호 → segment_id
     Note over S: 표에 없는 번호는 버리고 개수를 WARN에 남긴다
 ```
 
-**근거 0개 항목은 버리지 않는다.** 근거를 못 찾은 것과 항목이 틀린 것은 다르다. 개수 상한
-(3개)은 모델에 보내는 스키마에서 `maxItems`로 막고, 넘어온 것은 `MeetingItem`이 자른다 —
-검증으로 걸면 넷을 댄 응답 하나가 섹션 전체를 재시도로 몰아넣는다.
+**근거 0개 항목은 버리지 않는다.** 근거를 못 찾은 것과 항목이 틀린 것은 다르다. 개수 상한은
+둘이고(항목 `max_items`, 근거 `max_evidence`) 둘 다 `sections.yml`이 정한다. 스키마는
+섹션마다 그 값으로 짓고(`section_schema`), 넘어온 것은 노드와 `MeetingItem`이 자른다 —
+검증으로 걸면 하나를 더 댄 응답이 섹션 전체를 재시도로 몰아넣는다. 근거 상한은 계약이
+정한 `MAX_EVIDENCE`(3) 아래에서만 움직이고, 넘게 적으면 기동이 죽는다.
 
 `include_raw=True`가 필수다. 끄면 응답이 `AIMessage`가 아니라 `usage_metadata`가 통째로
 사라지고 캐시 계기판이 0으로 굳는다. 대신 파싱 실패가 예외 대신 `parsing_error`로 담겨
