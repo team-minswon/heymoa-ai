@@ -11,6 +11,7 @@ from tests.evaluation.analysis.rules import (
     rule_decisions_present,
     rule_evidence_coverage,
     rule_evidence_in_range,
+    rule_evidence_supports_item,
     rule_no_banned_in_decisions,
     rule_no_invented_actions,
     rule_no_list_markers,
@@ -29,7 +30,10 @@ def _fields(
     action_items: tuple[str, ...] = ("할 일",),
     decisions: tuple[str, ...] = ("정해진 것",),
 ) -> Fields:
-    """전부 근거가 붙은 항목입니다. 근거를 보는 규칙은 자기 필드를 직접 만듭니다."""
+    """전부 근거가 붙은 항목입니다. 근거를 보는 규칙은 자기 필드를 직접 만듭니다.
+
+    유일한 세그먼트가 모든 항목 본문을 담고 있어서, 근거가 항목을 받쳐 준다고 봅니다.
+    """
     return {
         "sections": {
             "overview": [_item(content, GROUNDED) for content in overview],
@@ -37,6 +41,7 @@ def _fields(
             "decisions": [_item(content, GROUNDED) for content in decisions],
         },
         "segment_ids": [GROUNDED],
+        "segments": {GROUNDED: " ".join(overview + action_items + decisions)},
     }
 
 
@@ -47,8 +52,8 @@ def _expects() -> list[dict[str, object]]:
     ]
 
 
-def test_규칙이_열세개다() -> None:
-    assert len(RULES) == 13
+def test_규칙이_열네개다() -> None:
+    assert len(RULES) == 14
 
 
 def test_할_일이_없어야_하는데_있으면_위반() -> None:
@@ -185,3 +190,31 @@ def test_항목이_하나도_없으면_해당없음() -> None:
     fields = _fields(overview=(), action_items=(), decisions=())
 
     assert rule_evidence_coverage(fields, {}) is None
+
+
+def test_근거가_항목_내용을_받쳐주면_통과한다() -> None:
+    assert rule_evidence_supports_item(_fields(), {}) is True
+
+
+def test_근거를_엉뚱한_줄로_바꾸면_위반() -> None:
+    """줄 번호가 전부 전사 안이라 범위 규칙은 초록입니다. 근거가 맞는지는 여기만 봅니다."""
+    fields = _fields()
+    fields["segments"] = {GROUNDED: "점심 뭐 먹을지 얘기했다"}
+
+    assert rule_evidence_supports_item(fields, {}) is False
+
+
+def test_핵심어_하나만_겹쳐도_통과한다() -> None:
+    """한국어 조사 때문에 토큰이 그대로는 잘 안 맞습니다. 엄격하게 보면 늘 빨개집니다."""
+    fields = _fields(overview=("배포 스크립트를 고치기로 했다",), action_items=(), decisions=())
+    fields["segments"] = {GROUNDED: "그 배포 절차가 문제였어요"}
+
+    assert rule_evidence_supports_item(fields, {}) is True
+
+
+def test_근거가_전부_비면_해당없음() -> None:
+    """근거 0개는 `evidence_coverage`가 볼 몫입니다."""
+    fields = _fields()
+    fields["sections"] = {"overview": [_item("개요.")], "action_items": [], "decisions": []}
+
+    assert rule_evidence_supports_item(fields, {}) is None

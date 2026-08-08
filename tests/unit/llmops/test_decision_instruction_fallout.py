@@ -31,6 +31,7 @@ def _fields(*decisions: str) -> Fields:
             "decisions": [{"content": content, "evidence": [GROUNDED]} for content in decisions],
         },
         "segment_ids": [GROUNDED],
+        "segments": {GROUNDED: " ".join(("개요.", "할 일", *decisions))},
     }
 
 

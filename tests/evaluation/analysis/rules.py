@@ -26,6 +26,13 @@ UNGROUNDED_CEILING = 0.3
 그때부터 근거를 안 잽니다.
 """
 
+MISMATCH_CEILING = 0.3
+"""근거가 항목을 안 받쳐 주는 항목의 허용 비율입니다.
+
+**미확인 값입니다.** `UNGROUNDED_CEILING`과 같은 처지로 실측 분포가 없습니다. 빨개졌다고
+이 값을 올려서 초록을 만들지 않습니다 — 그러면 골든셋이 그때부터 근거를 안 잽니다.
+"""
+
 Item = dict[str, Any]
 """항목 하나입니다. `{"content": 본문, "evidence": [세그먼트 id]}`."""
 
@@ -41,10 +48,13 @@ class Fields(TypedDict):
 
     sections: dict[str, list[Item]]
     segment_ids: list[str]
+    segments: dict[str, str]
+    """세그먼트 id → 그 줄의 본문입니다. 근거가 항목을 실제로 받쳐 주는지는 본문이 있어야 봅니다."""
 
 
 def fields_of(result: AnalysisResult, transcript: Transcript) -> Fields:
     """분석 결과를 채점 입력으로 폅니다. 게이트와 Langfuse 실행이 같이 씁니다."""
+    usable = [segment for segment in transcript.segments if segment.usable]
     return {
         "sections": {
             key: [
@@ -53,7 +63,8 @@ def fields_of(result: AnalysisResult, transcript: Transcript) -> Fields:
             ]
             for key in SECTION_KEYS
         },
-        "segment_ids": [segment.segment_id for segment in transcript.segments if segment.usable],
+        "segment_ids": [segment.segment_id for segment in usable],
+        "segments": {segment.segment_id: segment.text for segment in usable},
     }
 
 
@@ -196,6 +207,34 @@ def rule_evidence_coverage(f: Fields, e: Expect) -> bool | None:
     return ungrounded / len(items) <= UNGROUNDED_CEILING
 
 
+def rule_evidence_supports_item(f: Fields, e: Expect) -> bool | None:
+    """근거로 지목한 줄이 그 항목의 내용을 실제로 담고 있다.
+
+    범위 규칙은 번호가 이 전사 안인지만 봅니다. 그래서 모델이 아무 줄이나 대도 초록이고,
+    근거가 통째로 어긋나는 회귀를 골든셋이 못 잡습니다.
+
+    한 낱말만 겹쳐도 통과로 봅니다. 한국어는 조사가 붙어 토큰이 그대로 안 맞아서 엄격하게
+    보면 규칙이 늘 빨갛습니다. 근거를 통째로 섞은 응답은 여러 항목이 같이 어긋나므로
+    `MISMATCH_CEILING` 비율에서 잡힙니다.
+    """
+    judged = [
+        item for item in _every_item(f) if item["evidence"] and _TOKEN.findall(item["content"])
+    ]
+    if not judged:
+        return None
+    missed = sum(1 for item in judged if not _supported(f, item))
+    return missed / len(judged) <= MISMATCH_CEILING
+
+
+def _supported(f: Fields, item: Item) -> bool:
+    quoted = " ".join(f["segments"].get(segment_id, "") for segment_id in item["evidence"])
+    return any(token in quoted for token in _TOKEN.findall(item["content"]))
+
+
+_TOKEN = re.compile(r"[가-힣A-Za-z0-9]{2,}")
+"""대조에 쓸 낱말입니다. 한 글자는 어디에나 있어서 아무 줄이나 통과시킵니다."""
+
+
 RULES: list[tuple[str, Callable[[Fields, Expect], bool | None]]] = [
     ("no_invented_actions", rule_no_invented_actions),
     ("no_missing_actions", rule_no_missing_actions),
@@ -210,4 +249,5 @@ RULES: list[tuple[str, Callable[[Fields, Expect], bool | None]]] = [
     ("overview_present", rule_overview_present),
     ("evidence_in_range", rule_evidence_in_range),
     ("evidence_coverage", rule_evidence_coverage),
+    ("evidence_supports_item", rule_evidence_supports_item),
 ]
