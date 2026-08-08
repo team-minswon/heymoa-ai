@@ -5,11 +5,13 @@
 휠에서 yml이 빠지면 기동이 `FileNotFoundError`로 죽습니다.
 """
 
+from heymoa.domain.entities.transcript import Transcript, TranscriptSegment
 from heymoa.infrastructure.config.policies import (
     load_analysis_policy,
     load_chat_policy,
     load_prompts,
 )
+from heymoa.infrastructure.rendering.transcripts import markdown
 
 
 def _budgets() -> dict[str, float]:
@@ -48,6 +50,27 @@ def test_분석_system_prompt_셋이_바이트로_같다() -> None:
     """
     prompts = load_prompts()
     assert len({prompts[section.prompt] for section in load_analysis_policy().sections}) == 1
+
+
+def test_프롬프트가_말하는_전사_형식이_실제_렌더와_같다() -> None:
+    """프롬프트가 화자를 빼고 설명하면 모델이 화자 이름을 발화의 일부로 읽습니다.
+
+    그러면 근거로 지목하는 줄이 흔들리는데, 번호는 여전히 존재하는 값이라 아무도
+    빨개지지 않습니다.
+    """
+    rendered = markdown(
+        Transcript(
+            segments=(
+                TranscriptSegment(
+                    segment_id="01JSEG", text="발화", start_ms=0, end_ms=1000, speaker="화자"
+                ),
+            )
+        )
+    )
+    shape = rendered.text.replace("[1]", "[n]")
+    prompts = load_prompts()
+
+    assert all(shape in prompts[section.prompt] for section in load_analysis_policy().sections)
 
 
 CODE_PROMPTS = {"chat/rejection"}
