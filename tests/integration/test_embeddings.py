@@ -78,6 +78,7 @@ def _segments(count: int, prefix: str = "발화") -> tuple[TranscriptSegment, ..
     # 한 세그먼트가 약 120토큰이라 다섯이면 500을 넘어 청크가 갈립니다.
     return tuple(
         TranscriptSegment(
+            segment_id=f"01JSEG{i:07d}",
             text=f"{prefix}{i}번입니다 " + "가나다라마바사아자차" * 10,
             start_ms=i * 1000,
             end_ms=i * 1000 + 900,
@@ -180,8 +181,9 @@ async def test_앱이_색인을_분석에_실제로_문다(embeddings_db: str) -
     """
     import httpx
     from httpx import ASGITransport, AsyncClient
-    from langchain_core.language_models.fake_chat_models import GenericFakeChatModel
     from langchain_core.messages import AIMessage
+
+    from tests.doubles.models import StructuredChatModel
 
     callbacks: list[dict[str, object]] = []
 
@@ -193,7 +195,7 @@ async def test_앱이_색인을_분석에_실제로_문다(embeddings_db: str) -
     # analyzer는 안 갈아끼웁니다. 실제 그래프가 돌아야 배선이 검증됩니다.
     app = chat_app(
         embeddings_db,
-        GenericFakeChatModel(messages=iter([AIMessage(content="요약입니다")] * 10)),
+        StructuredChatModel(messages=iter([AIMessage(content="요약입니다")] * 10)),
         embeddings=FakeEmbeddings(),
         callback=httpx.MockTransport(server),
     )
@@ -207,7 +209,12 @@ async def test_앱이_색인을_분석에_실제로_문다(embeddings_db: str) -
                     "noteId": NOTE_ID,
                     "callbackUrl": "http://server/internal/v1/callbacks/analyses/0ANALYSIS0001",
                     "segments": [
-                        {"text": s.text, "startMs": s.start_ms, "endMs": s.end_ms}
+                        {
+                            "segmentId": s.segment_id,
+                            "text": s.text,
+                            "startMs": s.start_ms,
+                            "endMs": s.end_ms,
+                        }
                         for s in _segments(8)
                     ],
                 },

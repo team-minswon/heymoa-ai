@@ -1,9 +1,12 @@
 """전사 검색 결과를 모델이 읽는 텍스트로 옮깁니다."""
 
+from collections.abc import Mapping
+from typing import NamedTuple
+
 from heymoa.domain.entities.transcript import Transcript, TranscriptSegment
 from heymoa.domain.value_objects.search import SearchHit
 
-__all__ = ["NOTHING_FOUND", "hits", "markdown"]
+__all__ = ["NOTHING_FOUND", "Rendered", "hits", "markdown"]
 
 NOTHING_FOUND = "찾은 것이 없습니다. 다른 말로 다시 찾아보거나 노트를 직접 읽어 보세요."
 
@@ -20,13 +23,28 @@ def _stamp(start_ms: int) -> str:
     return f"{minutes:02d}:{seconds:02d}"
 
 
-def markdown(transcript: Transcript) -> str:
-    """분석 모델이 읽는 전사입니다. 화자가 있으면 앞에 답니다.
+class Rendered(NamedTuple):
+    """모델이 읽는 전사와, 그 줄 번호가 가리키는 세그먼트입니다."""
+
+    text: str
+    segment_ids: Mapping[int, str]
+
+
+def markdown(transcript: Transcript) -> Rendered:
+    """분석 모델이 읽는 전사입니다. 줄마다 1부터의 번호를 달고 화자는 그 뒤에 답니다.
 
     검색 결과 렌더(`hits`)와 모양이 다른 이유는 쓰임이 달라서입니다. 저쪽은 "어느
     노트의 몇 분"을 찾게 하는 목록이고, 이쪽은 회의 전체를 읽히게 하는 본문입니다.
+
+    **번호는 정렬과 폐기가 끝난 뒤의 순서입니다.** `Transcript`가 시각으로 다시 세우고
+    못 쓰는 행이 빠지므로, 그 뒤에 매겨야 모델이 본 번호와 표가 같은 발화를 가리킵니다.
+    세그먼트 id를 그대로 보이지 않는 것은 토큰 낭비이고 모델이 정확히 옮기지도 못해서입니다.
     """
-    return "\n".join(_line(segment) for segment in transcript.segments if segment.usable)
+    usable = [segment for segment in transcript.segments if segment.usable]
+    return Rendered(
+        "\n".join(f"[{index}] {_line(segment)}" for index, segment in enumerate(usable, 1)),
+        {index: segment.segment_id for index, segment in enumerate(usable, 1)},
+    )
 
 
 def _line(segment: TranscriptSegment) -> str:

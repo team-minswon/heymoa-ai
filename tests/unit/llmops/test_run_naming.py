@@ -4,7 +4,7 @@ import scripts.run_analysis_eval as run
 
 
 def test_run_이름에_섹션_버전이_순서대로_들어간다() -> None:
-    versions = {"overview": 2, "action_items": 1, "insights": 3}
+    versions = {"overview": 2, "action_items": 1, "decisions": 3}
 
     # SECTIONS 순서를 따릅니다. 실제 순서는 sections 모듈이 정합니다.
     name = run._run_name(versions)

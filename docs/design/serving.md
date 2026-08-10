@@ -148,6 +148,33 @@ gh secret set DOCS_TOKEN --repo team-minswon/heymoa-ai
 손으로 돌릴 때는 `uv run python -m scripts.register_prompts`다. 멱등이라 여러 번 돌려도 되고,
 Langfuse 키가 없는 환경에서는 아무것도 안 하고 끝난다.
 
+### 배포 뒤에도 주기로 대조한다
+
+`deploy.sh`가 못 덮는 자리가 셋 남는다 — 배포 스크립트를 안 타는 기동(손으로 `compose up`,
+컨테이너 재시작), 배포 사이에 Langfuse UI에서 production을 고친 경우, 프롬프트가 아예
+등록된 적이 없어 매번 fallback으로 도는 상태다. 셋 다 조용하다.
+
+그래서 Langfuse를 켠 환경에서는 앱이 **600초마다** `prompts.yml`과 production을 대조한다
+(`infrastructure/llm/drift.py`). **기동을 막지 않고 경고 한 줄만 남긴다** — `resolve`가
+조회 실패를 fallback으로 넘기는 것과 같은 결정이다. 첫 점검이 한 주기 뒤인 이유는 배포가
+헬스체크 **뒤에** 프롬프트를 올려서, 기동 즉시 보면 정상 배포마다 갈렸다고 울기 때문이다.
+
+```
+WARNING heymoa.infrastructure.llm.drift: Langfuse production이 코드와 갈렸습니다: chat/note. `register_prompts`를 돌려야 합니다
+```
+
+**Langfuse를 못 읽은 것은 갈림으로 안 센다.** 따로 "확인 못 함"으로 세고 다른 줄로 경고한다.
+장애를 드리프트로 보고하면 경고를 아무도 안 믿게 된다.
+
+그래서 대조는 **요청 경로와 다른 원본**(`ProductionPrompts`)으로 읽는다. 요청 경로
+(`LangfusePrompts`)는 조회가 흔들려도 서비스를 살리려고 캐시된 옛 값이나 코드 상수로
+답하는데, 그 답으로 대조하면 Langfuse가 죽은 동안에도 계속 "같음"으로 보인다. 대조용
+원본은 캐시(`cache_ttl_seconds=0`)와 fallback을 건너뛰고, 못 읽으면 "확인 못 함"이 된다.
+
+사람이 지금 갈렸는지 보려면 `uv run python -m scripts.register_prompts --check`다. 올리지
+않고 이름별로 `같음`·`갈림`·`확인 못 함`만 찍고, 갈린 것이 있으면 exit 1이다. 이 종료 코드를
+읽는 파이프라인은 아직 없다 — 사람이 손으로 돌리는 진단이다.
+
 ## 지금 구성
 
 ```

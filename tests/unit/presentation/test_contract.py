@@ -17,13 +17,17 @@ from pydantic import BaseModel
 
 from heymoa.infrastructure.server.schemas.callback import (
     AnalysisErrorBody,
+    AnalysisSectionBody,
     FailedCallback,
+    MeetingItemBody,
     SucceededCallback,
 )
 from heymoa.main import build
 from tests.contracts import read_contract
 
-CONTRACT = "develop/MVP1/contracts/openapi3-ai.yml"
+CONTRACT = "develop/MVP2/contracts/openapi3-ai.yml"
+"""**MVP2를 봅니다.** MVP1을 계속 가리키면 굳은 계약을 대조하며 초록불이 뜹니다.
+지금은 두 파일의 내용이 같고, 갈리기 시작하는 것은 APP-392가 병합되는 시점입니다."""
 
 CONSTRAINTS = ("minItems", "maxItems", "minLength", "maxLength", "minimum", "maximum")
 """우리가 실제로 쓰는 제약만 봅니다. 전부 훑으면 계약이 안 쓰는 키워드까지 요구합니다."""
@@ -39,11 +43,18 @@ OUTBOUND: dict[str, type[BaseModel]] = {
     "AnalysisSucceededCallback": SucceededCallback,
     "AnalysisFailedCallback": FailedCallback,
     "AnalysisErrorBody": AnalysisErrorBody,
+    "AnalysisSection": AnalysisSectionBody,
+    "MeetingItem": MeetingItemBody,
 }
 """**우리가 보내는** 것이라 OpenAPI에 안 나옵니다. pydantic 모델이 그 자리를 대신합니다."""
 
-NOT_A_SHAPE = {"AnalysisResultCallback"}
-"""`oneOf` 묶음이라 자기 필드가 없습니다. 대조할 제약이 없습니다."""
+NOT_A_SHAPE = {"AnalysisResultCallback", "MeetingItemKind"}
+"""대조할 제약이 없는 것입니다.
+
+`AnalysisResultCallback`은 `oneOf` 묶음이라 자기 필드가 없고, `MeetingItemKind`는
+값 목록이라 `CONSTRAINTS`의 키워드를 하나도 안 씁니다. 값 집합이 갈리는 것은 제약
+대조가 아니라 `KIND_OF`가 막습니다 — 계약에 없는 kind를 넣으면 그 표에서 걸립니다.
+"""
 
 
 def _contract() -> dict[str, Any]:

@@ -6,10 +6,26 @@
 
 from heymoa.application.policies.chat import ChatPolicy
 from heymoa.application.policies.sections import AnalysisLimits, AnalysisPolicy, SectionPolicy
+from heymoa.domain.entities.analysis import MAX_EVIDENCE
 
-__all__ = ["SECTION_KEYS", "analysis_policy", "chat_policy", "profile"]
+__all__ = ["SECTION_KEYS", "analysis_policy", "chat_policy", "limits", "profile"]
 
-SECTION_KEYS = ("overview", "action_items", "insights")
+SECTION_KEYS = ("overview", "action_items", "decisions")
+
+
+def limits(
+    retry: int = 1,
+    timeout_seconds: float = 25,
+    max_items: int = 5,
+    max_evidence: int = MAX_EVIDENCE,
+) -> AnalysisLimits:
+    """정상적인 예산입니다. 개수 상한은 대부분의 테스트가 신경 쓰지 않습니다."""
+    return AnalysisLimits(
+        retry=retry,
+        timeout_seconds=timeout_seconds,
+        max_items=max_items,
+        max_evidence=max_evidence,
+    )
 
 
 def analysis_policy(
@@ -17,7 +33,7 @@ def analysis_policy(
 ) -> AnalysisPolicy:
     """섹션 셋짜리입니다. `per_section`으로 그 섹션만 재시도를 다르게 줍니다."""
     return AnalysisPolicy(
-        limits=AnalysisLimits(retry=retry, timeout_seconds=timeout_seconds),
+        limits=limits(retry=retry, timeout_seconds=timeout_seconds),
         sections=tuple(
             SectionPolicy(
                 key=key,

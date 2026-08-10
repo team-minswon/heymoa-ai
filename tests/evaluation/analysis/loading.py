@@ -38,6 +38,7 @@ def build_transcript(raw: dict[str, Any]) -> Transcript:
     return Transcript(
         segments=tuple(
             TranscriptSegment(
+                segment_id=f"01JSEG{i:07d}",
                 text=text,
                 start_ms=i * SEGMENT_MS,
                 end_ms=(i + 1) * SEGMENT_MS,

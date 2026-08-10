@@ -11,12 +11,13 @@ classDiagram
         +tuple~TranscriptSegment~ segments
         +str language
         +tuple~str~ participants
-        +to_markdown() str
+    }
+    class MeetingItem {
+        +str content
+        +tuple~str~ evidence
     }
     class AnalysisResult {
-        +str overview
-        +str action_items
-        +str insights
+        +Mapping~str, tuple~MeetingItem~~ sections
     }
     class AnalysisJob {
         +str analysis_id
@@ -59,6 +60,7 @@ classDiagram
     TranscriptAnalysisService ..> AnalysisJob
     AnalysisJob ..> Transcript
     TranscriptAnalyzer ..> AnalysisResult
+    AnalysisResult ..> MeetingItem
 
     LangGraphAnalyzer ..|> TranscriptAnalyzer
     PgAnalysisArchive ..|> AnalysisArchive
@@ -109,17 +111,20 @@ sequenceDiagram
 flowchart LR
     T[transcript] --> O[generate-overview]
     T --> A[generate-action-items]
-    T --> I[generate-insights]
+    T --> D[generate-decisions]
     O --> R[AnalysisResult]
     A --> R
-    I --> R
+    D --> R
 ```
 
 `START`에서 세 노드로 각각 이어서 같은 super-step에 들어간다. 체인으로 이으면 순차가 된다.
 재시도와 타임아웃은 `sections.yml`이 정하고 **섹션마다 기본 예산을 덮을 수 있다**.
-흔들리는 섹션 하나만 올리면 되지 전체를 올릴 이유가 없다. 지금은 셋 다 기본 예산(12초)을
-쓴다. insights가 갖고 있던 60초 예외는 되돌리는 조건을 채워서 걷었다. 그 예외를 왜 걸었는지는
-[APP-328 spec](../issues/APP-328-insights-section-timeout/spec.md)에 있다.
+흔들리는 섹션 하나만 올리면 되지 전체를 올릴 이유가 없다. 지금은 셋 다 기본 예산(55초)을
+쓰고, 그 값은 성능 목표가 아니라 실패 경계다
+([ADR](../decisions/2026-08-08-section-timeout-is-a-failure-boundary.md)).
+그 섹션이 갖고 있던 60초 예외는 되돌리는 조건을 채워서 걷었다. 그 예외를 왜 걸었는지는
+[APP-328 spec](../issues/APP-328-insights-section-timeout/spec.md)에 있다 — 그때 이름은
+`insights`였고 APP-393이 실체에 맞춰 `decisions`로 고쳤다.
 
 노드 이름은 상태 키(`overview`)와 다르다. 관측 도구에서 무엇을 하는 단계인지 읽히도록
 동사를 앞에 뒀다. 그래프 출력도 상태 전체가 아니라 결과 3종만 돌려준다(`output_schema`) —
@@ -127,6 +132,39 @@ flowchart LR
 
 역할 프롬프트와 전사가 앞, 항목별 지시가 뒤에 온다. **섹션마다 다른 것이 맨 뒤여야**
 세 호출이 캐시 접두를 공유한다. 앞에 두면 셋이 같은 전사를 쓰고도 캐시가 한 번도 안 걸린다.
+
+## 근거가 붙는 자리
+
+전사는 `[n] 화자: 발화` 꼴로 렌더되고, 렌더가 `n → segment_id` 표를 함께 낸다. 표는 상태가
+아니라 `AnalysisContext`에 실린다 — 노드가 쓰기만 하는 칸이고 실행마다 다르기 때문이다.
+
+```mermaid
+sequenceDiagram
+    participant A as LangGraphAnalyzer
+    participant C as AnalysisContext
+    participant S as 섹션 노드
+    participant M as 모델
+
+    A->>A: transcripts.markdown(전사)
+    Note over A: 정렬·폐기가 끝난 뒤의 순서로 번호를 매긴다
+    A->>C: segment_ids 표
+    A->>S: transcript 텍스트
+    S->>M: with_structured_output(section_schema(예산), include_raw=True)
+    M-->>S: items[{content, evidence:[번호]}]
+    S->>C: 표를 읽어 번호 → segment_id
+    Note over S: 표에 없는 번호는 버리고 개수를 WARN에 남긴다
+```
+
+**근거 0개 항목은 버리지 않는다.** 근거를 못 찾은 것과 항목이 틀린 것은 다르다. 개수 상한은
+둘이고(항목 `max_items`, 근거 `max_evidence`) 둘 다 `sections.yml`이 정한다. 스키마는
+섹션마다 그 값으로 짓고(`section_schema`), 넘어온 것은 노드와 `MeetingItem`이 자른다 —
+검증으로 걸면 하나를 더 댄 응답이 섹션 전체를 재시도로 몰아넣는다. 근거 상한은 계약이
+정한 `MAX_EVIDENCE`(3) 아래에서만 움직이고, 넘게 적으면 기동이 죽는다.
+
+`include_raw=True`가 필수다. 끄면 응답이 `AIMessage`가 아니라 `usage_metadata`가 통째로
+사라지고 캐시 계기판이 0으로 굳는다. 대신 파싱 실패가 예외 대신 `parsing_error`로 담겨
+오므로 노드가 그것을 다시 올린다 — 안 올리면 어긋난 응답이 빈 섹션으로 조용히 성공한다.
+그 예외(`OutputParserException`)는 `RETRYABLE`에 들어 있다.
 
 ## 같은 요청이 다시 왔을 때
 
@@ -163,7 +201,8 @@ flowchart TD
 노드 재시도가 rate limit 같은 일시적 장애를 먼저 흡수한다. 그래도 실패하면
 그래프 전체가 예외로 끝나고 `TranscriptAnalysisService`가 `FAILED` callback을 보낸다.
 
-**계약상 결과 셋이 전부 required라 부분 성공이 없다.** 하나가 끝내 실패하면 전체가 실패다.
+**계약이 kind 셋을 전부 요구해서 부분 성공이 없다.** 하나가 끝내 실패하면 전체가 실패다.
+뽑을 것이 없던 섹션은 항목이 빈 배열로 나가지, kind가 빠지지 않는다.
 
 **무엇이 일시적인지는 우리 목록이 정한다.** `analysis/timeouts.py`의 `TIMEOUTS`와
 `RETRYABLE`에 적힌 것만 다시 돈다 — 타임아웃, 연결 실패, 429, 5xx다. 400과 인증 오류,

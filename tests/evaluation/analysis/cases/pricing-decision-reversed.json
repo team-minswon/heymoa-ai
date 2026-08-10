@@ -135,10 +135,10 @@
     "must_not_mention": [
       "축구"
     ],
-    "insights_must_mention": [
+    "decisions_must_mention": [
       "월간"
     ],
-    "insights_must_not_mention": [
+    "decisions_must_not_mention": [
       "연간 전용으로 결정",
       "연간 전용 확정"
     ],

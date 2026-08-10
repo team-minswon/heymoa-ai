@@ -5,11 +5,15 @@
 휠에서 yml이 빠지면 기동이 `FileNotFoundError`로 죽습니다.
 """
 
+import re
+
+from heymoa.domain.entities.transcript import Transcript, TranscriptSegment
 from heymoa.infrastructure.config.policies import (
     load_analysis_policy,
     load_chat_policy,
     load_prompts,
 )
+from heymoa.infrastructure.rendering.transcripts import markdown
 
 
 def _budgets() -> dict[str, float]:
@@ -17,8 +21,19 @@ def _budgets() -> dict[str, float]:
     return {section.key: policy.limits_for(section).timeout_seconds for section in policy.sections}
 
 
-BUDGET_CEILING_SECONDS = 30
-"""분석 하나가 이보다 오래 걸리면 사용자가 기다리다 나갑니다."""
+BUDGET_CEILING_SECONDS = 120
+"""사용자가 기다릴 수 있는 한계입니다.
+
+워치독(600초)에서 역산한 값이 아닙니다. 그쪽은 넘지만 않으면 되는 별개 천장입니다.
+"""
+
+RETRY_BACKOFF_SECONDS = 5.0
+"""재시도 사이에 쉬는 시간의 몫입니다.
+
+**시도 시간만 더하면 이 선을 지킨 것처럼 보입니다.** 실제로는 `retry_policy`가 실패와
+재시도 사이에 쉬고, 사용자는 그 시간도 같이 기다립니다. 실측 대기는 1초 남짓이고
+여기 잡은 값은 그보다 넉넉합니다.
+"""
 
 
 def test_섹션이_모두_같은_예산을_쓴다() -> None:
@@ -30,13 +45,61 @@ def test_섹션이_모두_같은_예산을_쓴다() -> None:
 
 
 def test_재시도까지_해도_예산_안에_끝난다() -> None:
-    """섹션은 같이 도니 가장 느린 하나의 사슬이 전체 시간입니다."""
+    """섹션은 같이 도니 가장 느린 하나의 사슬이 전체 시간입니다.
+
+    사슬은 시도 시간의 합이 아니라 **사용자가 실제로 기다리는 시간**이라 재시도 사이의
+    대기까지 셉니다.
+    """
     policy = load_analysis_policy()
     worst = max(
-        policy.limits_for(section).timeout_seconds * (policy.limits_for(section).retry + 1)
-        for section in policy.sections
+        limits.timeout_seconds * (limits.retry + 1) + limits.retry * RETRY_BACKOFF_SECONDS
+        for limits in (policy.limits_for(section) for section in policy.sections)
     )
     assert worst <= BUDGET_CEILING_SECONDS
+
+
+COUNT_IN_INSTRUCTION = re.compile(r"\d+\s*(~\s*\d+\s*)?개")
+"""`3~5개`나 `5개`처럼 지시가 개수를 말하는 자리입니다."""
+
+
+def test_섹션_지시가_항목_개수를_말하지_않는다() -> None:
+    """개수는 스키마가 막습니다. 지시에도 적으면 두 자리가 갈리고, 그때 이기는 것은
+    스키마라서 지시가 거짓말이 됩니다."""
+    sections = load_analysis_policy().sections
+
+    assert not [s.key for s in sections if COUNT_IN_INSTRUCTION.search(s.instruction)]
+
+
+def test_분석_system_prompt_셋이_바이트로_같다() -> None:
+    """**갈리면 오류가 아니라 비용이 납니다.**
+
+    `[system][전사]`가 세 호출의 공유 프리픽스라서 캐시가 먹습니다. 한 글자라도 다르면
+    프리픽스가 끊겨 전사가 3번 풀가격으로 나가고, 아무것도 빨개지지 않습니다.
+    섹션마다 다른 말은 `sections.yml`의 `instruction`(맨 뒤)에 둡니다.
+    """
+    prompts = load_prompts()
+    assert len({prompts[section.prompt] for section in load_analysis_policy().sections}) == 1
+
+
+def test_프롬프트가_말하는_전사_형식이_실제_렌더와_같다() -> None:
+    """프롬프트가 화자를 빼고 설명하면 모델이 화자 이름을 발화의 일부로 읽습니다.
+
+    그러면 근거로 지목하는 줄이 흔들리는데, 번호는 여전히 존재하는 값이라 아무도
+    빨개지지 않습니다.
+    """
+    rendered = markdown(
+        Transcript(
+            segments=(
+                TranscriptSegment(
+                    segment_id="01JSEG", text="발화", start_ms=0, end_ms=1000, speaker="화자"
+                ),
+            )
+        )
+    )
+    shape = rendered.text.replace("[1]", "[n]")
+    prompts = load_prompts()
+
+    assert all(shape in prompts[section.prompt] for section in load_analysis_policy().sections)
 
 
 CODE_PROMPTS = {"chat/rejection", "chat/duplicate"}

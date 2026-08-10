@@ -8,7 +8,7 @@ from sqlalchemy import create_engine, text
 
 ROOT = Path(__file__).resolve().parents[2]
 
-LATEST_REVISION = "0005"
+LATEST_REVISION = "0006"
 """마이그레이션을 더하면 여기도 올립니다. 하드코딩이 의도입니다.
 "head까지 갔다"만 보면 마이그레이션이 하나 빠져도 통과합니다."""
 
@@ -119,7 +119,9 @@ def test_옛_0004가_지운_칼럼을_0005가_되살린다(migrated: str) -> Non
         conn.execute(text("UPDATE alembic_version SET version_num = '0004'"))
     engine.dispose()
 
-    _alembic(migrated, "upgrade", "head")
+    # **`head`가 아니라 `0005`까지입니다.** `0006`이 옛 모양 `sections` 행을 지워서,
+    # 끝까지 올리면 되살린 값을 볼 행 자체가 남지 않습니다.
+    _alembic(migrated, "upgrade", "0005")
 
     engine = create_engine(migrated)
     with engine.connect() as conn:
@@ -128,8 +130,40 @@ def test_옛_0004가_지운_칼럼을_0005가_되살린다(migrated: str) -> Non
             {"id": "01JMIGRATE001"},
         )
     engine.dispose()
+    _alembic(migrated, "upgrade", "head")  # 뒤에 오는 것이 head를 전제합니다
 
     assert restored == "되살아나야 하는 값", "sections에서 역이관해야 합니다"
+
+
+def test_0006이_옛_모양_sections_행을_지운다(migrated: str) -> None:
+    """**멱등성 캐시일 뿐이라 지웁니다.** markdown 덩어리를 항목 하나로 감싸면 근거 없는
+    가짜 항목이 heymoa-server에 영구 저장됩니다. 지우면 재요청이 새로 분석할 뿐입니다.
+    """
+    _alembic(migrated, "downgrade", "0005")
+    engine = create_engine(migrated)
+    with engine.begin() as conn:
+        conn.execute(
+            text(
+                "INSERT INTO analysis_results"
+                " (analysis_id, sections, overview, action_items, insights)"
+                " VALUES ('01JMIGRATE002', :old, '', '', ''),"
+                "        ('01JMIGRATE003', :new, '', '', '')"
+            ),
+            {
+                "old": '{"overview": "markdown 덩어리"}',
+                "new": '{"overview": [{"content": "항목", "evidence": []}]}',
+            },
+        )
+    engine.dispose()
+
+    _alembic(migrated, "upgrade", "head")
+
+    engine = create_engine(migrated)
+    with engine.connect() as conn:
+        kept = conn.execute(text("SELECT analysis_id FROM analysis_results")).scalars().all()
+    engine.dispose()
+
+    assert kept == ["01JMIGRATE003"]
 
 
 def test_멀쩡한_DB에서_0005는_아무것도_안_한다(migrated: str) -> None:

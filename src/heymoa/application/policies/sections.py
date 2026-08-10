@@ -5,6 +5,7 @@ from typing import Self
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from heymoa.application.policies.nodes import NodeSpec
+from heymoa.domain.entities.analysis import MAX_EVIDENCE
 
 __all__ = ["AnalysisLimits", "AnalysisPolicy", "SectionPolicy"]
 
@@ -27,7 +28,23 @@ class AnalysisLimits(BaseModel):
     """재시도 횟수입니다. 첫 시도는 안 셉니다. `0`이면 한 번만 부릅니다."""
 
     timeout_seconds: float = Field(gt=0)
-    """한 번의 시도가 쓸 시간입니다. 재시도까지 하면 그 섹션의 최악이 이것의 두 배입니다."""
+    """한 번의 시도가 쓸 시간입니다. 재시도까지 하면 그 섹션의 최악이 이것의 두 배입니다.
+
+    **성능 목표가 아니라 실패 경계입니다.**
+    `docs/decisions/2026-08-08-section-timeout-is-a-failure-boundary.md`
+    """
+
+    max_items: int = Field(gt=0)
+    """한 섹션이 담을 항목의 수입니다. 계약에 없는 값이라 우리가 정합니다.
+
+    모델에 보내는 스키마가 막고, 그래도 넘어온 것은 노드가 자릅니다.
+    """
+
+    max_evidence: int = Field(gt=0, le=MAX_EVIDENCE)
+    """한 항목이 댈 근거의 수입니다. **계약이 정한 `MAX_EVIDENCE` 아래에서만 움직입니다.**
+
+    더 올리려면 계약(`openapi3-ai.yml`)이 먼저입니다. 넘게 적으면 기동에서 거절합니다.
+    """
 
 
 class SectionPolicy(NodeSpec):
@@ -47,6 +64,12 @@ class SectionPolicy(NodeSpec):
     timeout_seconds: float | None = Field(default=None, gt=0)
     """같은 이유의 조절점입니다. 긴 지시를 받는 섹션이 더 오래 걸립니다."""
 
+    max_items: int | None = Field(default=None, gt=0)
+    """섹션마다 담을 항목 수가 다릅니다. 비우면 `limits.max_items`입니다.
+
+    근거 개수는 계약이 3으로 못박아서 섹션마다 다를 이유가 없고, 그래서 여기 없습니다.
+    """
+
 
 class AnalysisPolicy(BaseModel):
     model_config = ConfigDict(frozen=True)
@@ -65,6 +88,8 @@ class AnalysisPolicy(BaseModel):
                 if section.timeout_seconds is None
                 else section.timeout_seconds
             ),
+            max_items=self.limits.max_items if section.max_items is None else section.max_items,
+            max_evidence=self.limits.max_evidence,
         )
 
     @model_validator(mode="after")

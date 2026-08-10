@@ -70,7 +70,13 @@ async def seeded(tools_db: str) -> AsyncIterator[str]:
     for note_id, body in ((OUR_NOTE, OUR_TEXT), (OTHER_NOTE, OTHER_TEXT)):
         await index(
             note_id,
-            Transcript(segments=(TranscriptSegment(text=body, start_ms=120000, end_ms=125000),)),
+            Transcript(
+                segments=(
+                    TranscriptSegment(
+                        segment_id="01JSEG0120000", text=body, start_ms=120000, end_ms=125000
+                    ),
+                )
+            ),
         )
     await engine.dispose()
     yield tools_db

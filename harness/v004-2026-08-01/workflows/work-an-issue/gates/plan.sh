@@ -26,19 +26,39 @@ why=$(ls "$PWD"/docs/ideation/"$FLOW_ISSUE"-*.md 2>/dev/null | head -1)
 budget=2
 n=$(cat "$FLOW_WORK/plan-rounds" 2>/dev/null || echo 0)
 
+# **되돌릴 때는 왜 되돌리는지를 실어 보냅니다.** 안 실으면 `planner` 는 같은 이슈와
+# 이미 나와 있는 `plan.md` 를 다시 받고, 그것을 "이미 된 것"으로 읽어 그대로 둡니다.
+# 되돌리기 예산만 타고 계획은 안 바뀝니다.
+#
+# 그래서 답을 선택지로 가두지 않습니다. **승인이 아닌 것은 전부 되돌리기**이고,
+# 고칠 곳을 적어 답하면 그 문장이 `10-plan` 의 작업 설명으로 갑니다.
+_hand_back() {
+  [ "$1" = "다시 설계" ] && { rm -f "$FLOW_WORK/plan-feedback.md"; return 0; }
+  {
+    printf '%s\n\n' "위에 실린 계획은 아래 이유로 거절됐습니다. **다시 조사하지 말고 그 자리를 고쳐서 다시 쓰세요.**"
+    printf '%s\n' "$1"
+  } > "$FLOW_WORK/plan-feedback.md"
+}
+
 case "$FLOW_ANSWER" in
-  "") ;;
-  승인) exit 0 ;;
-  "다시 설계")
+  # 이 회차의 첫 판정입니다. **지난 회차의 지적을 여기서 걷습니다** — `$FLOW_WORK` 는
+  # 워크플로 이름으로 잡혀서 다음 이슈가 같은 자리를 씁니다. 안 걷으면 남의 지적이
+  # 그 이슈의 첫 설계로 갑니다
+  "") rm -f "$FLOW_WORK/plan-feedback.md" ;;
+  # **회차 수도 같이 걷습니다.** 지우는 자리가 없어서 한 번 되돌리면 그 값이 남고,
+  # 다음 이슈가 예산을 물려받아 되돌리기 없이 막힙니다
+  승인) rm -f "$FLOW_WORK/plan-rounds"; exit 0 ;;
+  *)
     if [ "$n" -ge "$budget" ]; then
+      rm -f "$FLOW_WORK/plan-rounds"
       flow_log "되돌리기 예산 ${budget}회를 다 썼습니다. 사람이 봐야 합니다"
       exit 1
     fi
     printf '%s' "$((n + 1))" > "$FLOW_WORK/plan-rounds"
+    _hand_back "$FLOW_ANSWER"
     flow_goto 10-plan
     exit 0 ;;
-  *) exit 1 ;;
 esac
 
-flow_gate "맡은 것: ${asked} / 계획한 것: ${made:-(제목 없음)}. 이력 ${why:+있음}${why:-없음} · 되돌리기 ${n}/${budget}회. 이 계획으로 구현할까요?" \
+flow_gate "맡은 것: ${asked} / 계획한 것: ${made:-(제목 없음)}. 이력 ${why:+있음}${why:-없음} · 되돌리기 ${n}/${budget}회. 이 계획으로 구현할까요? (고칠 곳을 적어 답하면 그대로 planner 에게 갑니다)" \
   "승인" "다시 설계"

@@ -39,6 +39,8 @@ PROVIDED = {
     "FLOW_BASE_PIPE",
     "FLOW_REVIEW_TIMEOUT",
     "FLOW_REVIEW_ROUNDS",
+    "FLOW_DESIGN_TIMEOUT",
+    "FLOW_ASK_TIMEOUT",
 }
 """러너나 사람이 줄 수 있는 것입니다.
 

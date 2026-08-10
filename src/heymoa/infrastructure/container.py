@@ -7,8 +7,10 @@
 async인 이유는 `AsyncPostgresSaver`가 만들 때 실행 중인 루프를 요구해서입니다.
 """
 
+import asyncio
+import contextlib
 import logging
-from collections.abc import AsyncGenerator
+from collections.abc import AsyncGenerator, Mapping
 from contextlib import asynccontextmanager
 from dataclasses import dataclass
 
@@ -38,9 +40,15 @@ from heymoa.infrastructure.config.settings import (
     ServerSettings,
 )
 from heymoa.infrastructure.context import TurnScopedContexts
+from heymoa.infrastructure.llm import drift
 from heymoa.infrastructure.llm.embeddings import build_embeddings
 from heymoa.infrastructure.llm.measure import TiktokenMeasure
-from heymoa.infrastructure.llm.prompts import LangfusePrompts, PromptSource, StaticPrompts
+from heymoa.infrastructure.llm.prompts import (
+    LangfusePrompts,
+    ProductionPrompts,
+    PromptSource,
+    StaticPrompts,
+)
 from heymoa.infrastructure.llm.registry import ModelRegistry
 from heymoa.infrastructure.persistence.analysis_archive import PgAnalysisArchive
 from heymoa.infrastructure.persistence.checkpoints import (
@@ -110,14 +118,21 @@ async def container(settings: Settings | None = None) -> AsyncGenerator[Containe
     engine = create_engine(resolved.database.url, echo=resolved.database.echo)
     pool = create_checkpoint_pool(resolved.database.url)
     server = _server_client(resolved.server)
+    fallbacks = load_prompts()
+    prompts = _prompts(resolved.observability, fallbacks)
+    audit = _start_prompt_audit(resolved.observability, fallbacks)
     try:
         await pool.open(wait=True)
         checkpointer = create_checkpointer(pool)
         # checkpoint 테이블을 만듭니다. 안 부르면 첫 채팅 요청에서 죽습니다.
         await checkpointer.setup()
         logger.info("조립을 마쳤습니다: db=%s", _host_of(resolved.database.url))
-        yield _assemble(resolved, engine, server, checkpointer)
+        yield _assemble(resolved, engine, server, checkpointer, prompts)
     finally:
+        if audit is not None:
+            audit.cancel()
+            with contextlib.suppress(asyncio.CancelledError):
+                await audit
         # 안 보낸 trace를 밀어냅니다. 안 부르면 마지막 몇 실행이 Langfuse에 안 뜹니다.
         observability.flush()
         await server.aclose()
@@ -125,16 +140,32 @@ async def container(settings: Settings | None = None) -> AsyncGenerator[Containe
         await engine.dispose()
 
 
+def _start_prompt_audit(
+    settings: ObservabilitySettings,
+    fallbacks: Mapping[str, str],
+) -> asyncio.Task[None] | None:
+    """Langfuse를 켠 환경에서만, 코드와 production이 갈렸는지 주기로 봅니다.
+
+    요청 경로가 쓰는 원본을 여기에 넘기지 않습니다. 그쪽은 캐시와 fallback으로 답해서
+    Langfuse가 죽어도 "같음"으로 보입니다.
+
+    돌려준 task를 부르는 쪽이 붙잡고 있어야 합니다. 놓으면 GC가 도중에 거둡니다.
+    """
+    if not settings.tracing_enabled:
+        return None
+    return asyncio.create_task(drift.watch(ProductionPrompts(), fallbacks))
+
+
 def _assemble(
     settings: Settings,
     engine: AsyncEngine,
     server: httpx.AsyncClient,
     checkpointer: AsyncPostgresSaver,
+    prompts: PromptSource,
 ) -> Container:
     """엮기만 합니다. 여기에 조건 분기가 늘어나면 판단이 새어 들어온 것입니다."""
     gate = InMemoryApprovalGate()
     models = ModelRegistry(settings.llm.api_key.get_secret_value(), settings.llm.api_base)
-    prompts = _prompts(settings.observability)
     search = _search(settings, engine)
     # 하나를 만들어 둘에 같이 넘깁니다. Langfuse 연결이 한 벌이어야 합니다.
     tracing = observability.build_callback_factory(settings.observability)
@@ -221,12 +252,11 @@ def _server_client(settings: ServerSettings) -> httpx.AsyncClient:
     )
 
 
-def _prompts(settings: ObservabilitySettings) -> PromptSource:
+def _prompts(settings: ObservabilitySettings, fallbacks: Mapping[str, str]) -> PromptSource:
     """Langfuse를 안 켰으면 yml의 값이 곧 프롬프트입니다.
 
     켰으면 yml이 fallback이 됩니다. 조회가 실패해도 기동이 안 막히는 이유입니다.
     """
-    fallbacks = load_prompts()
     return LangfusePrompts(fallbacks) if settings.tracing_enabled else StaticPrompts(fallbacks)
 
 

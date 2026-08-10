@@ -6,20 +6,24 @@
 
 from typing import Annotated, Final, TypedDict
 
-__all__ = ["SECTIONS", "TRANSCRIPT", "AnalysisState", "merge"]
+from heymoa.domain.entities.analysis import MeetingItem
+
+__all__ = ["SECTIONS", "TRANSCRIPT", "AnalysisState", "Items", "merge"]
 
 TRANSCRIPT: Final = "transcript"
 """섹션 노드들이 읽는 markdown입니다. 그래프가 만들지 않고 부르는 쪽이 넣습니다."""
 
 SECTIONS: Final = "sections"
-"""`섹션 키` → 그 섹션의 결과. 노드마다 자기 칸 하나만 씁니다."""
+"""`섹션 키` → 그 섹션의 항목들. 노드마다 자기 칸 하나만 씁니다."""
+
+type Items = dict[str, tuple[MeetingItem, ...]]
 
 
-def merge(left: dict[str, str], right: dict[str, str]) -> dict[str, str]:
+def merge(left: Items, right: Items) -> Items:
     """섹션이 동시에 끝나므로 덮어쓰면 하나만 남습니다. 키가 노드마다 하나라 충돌은 없습니다."""
     return {**left, **right}
 
 
 class AnalysisState(TypedDict, total=False):
     transcript: str
-    sections: Annotated[dict[str, str], merge]
+    sections: Annotated[Items, merge]

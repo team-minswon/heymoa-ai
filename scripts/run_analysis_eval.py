@@ -6,6 +6,10 @@ CI에 넣지 않습니다 (`docs/llmops/eval.md`).
 run 이름에 세 섹션 프롬프트의 production 버전을 담습니다. 프롬프트를 UI에서 고쳐
 버전을 올린 뒤 다시 돌리면, Langfuse UI에서 두 실행의 규칙별 점수 델타가 보입니다.
 
+돌리기 전에 골든셋이 Langfuse와 갈렸는지 봅니다. 갈렸으면 무엇을 올려야 하는지만 찍고
+실험을 안 돌리고 종료 코드 `1`로 끝냅니다 — 옛 케이스로 돌면 과금만 하고 점수는 못
+믿습니다.
+
 실행:
   LANGFUSE_ENVIRONMENT=eval uv run python -m scripts.run_analysis_eval
 """
@@ -16,6 +20,7 @@ from typing import Any
 
 from heymoa.infrastructure.config.policies import load_analysis_policy
 from heymoa.infrastructure.container import Settings
+from scripts.register_datasets import require_synced
 
 DATASET_NAME = "analysis-golden"
 
@@ -34,12 +39,12 @@ def _evaluators() -> list[Callable[..., Any]]:
     평가자는 `output`(분석 필드 dict)과 `expected_output`(케이스 expect dict)을 받습니다.
     """
     from langfuse import Evaluation
-    from tests.evaluation.analysis.rules import RULES
+    from tests.evaluation.analysis.rules import RULES, Fields
 
     def make(name: str, rule: Callable[..., bool | None]) -> Callable[..., Any]:
         def evaluator(
             *,
-            output: dict[str, str],
+            output: Fields,
             expected_output: dict[str, Any],
             **_: Any,
         ) -> Any:
@@ -79,6 +84,7 @@ def main() -> None:
 
     from langfuse import get_client
     from tests.evaluation.analysis.loading import build_transcript
+    from tests.evaluation.analysis.rules import Fields, fields_of
 
     from heymoa.infrastructure import observability
     from heymoa.infrastructure.agent.analysis.analyzer import LangGraphAnalyzer
@@ -98,10 +104,13 @@ def main() -> None:
     )
     client = get_client()
 
-    async def task(*, item: Any, **_: Any) -> dict[str, str]:
+    async def task(*, item: Any, **_: Any) -> Fields:
         transcript = build_transcript(item.input)
         result = await analyzer.analyze(transcript, run_key=f"eval-{item.id}")
-        return dict(result.sections)
+        return fields_of(result, transcript)
+
+    if not require_synced(client, DATASET_NAME):
+        raise SystemExit(1)
 
     versions = _fetch_versions(client)
     dataset = client.get_dataset(DATASET_NAME)

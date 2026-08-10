@@ -17,6 +17,8 @@ flow_gate() {
   _flow_put meta status gate
   _flow_put meta stage "$stage"
   flow_log "⏸ $stage — $reason"
+  # 물음이 섰다는 것을 사람에게 알립니다. 로그만 남기면 화면을 보고 있어야 압니다
+  _flow_notify "$reason"
 }
 
 # 게이트에 답을 넣는다. 상태 정리는 러너가 한다 — 승인 경로가 여럿이어도
