@@ -28,6 +28,7 @@ def _item(content: str, *evidence: str) -> Item:
     return {"content": content, "evidence": list(evidence)}
 
 
+
 def _fields(
     overview: tuple[str, ...] = ("개요.",),
     action_items: tuple[str, ...] = ("할 일",),
