@@ -16,15 +16,23 @@ import openai
 import pytest
 from litellm import exceptions as litellm_errors
 
-from heymoa.application.policies.sections import AnalysisLimits, AnalysisPolicy, SectionPolicy
+from heymoa.application.policies.sections import AnalysisPolicy, SectionPolicy
+from heymoa.domain.entities.analysis import MeetingItem
 from heymoa.infrastructure.agent.analysis import build_analysis_graph, retry_policy
 from heymoa.infrastructure.agent.analysis.runtime import AnalysisContext
-from heymoa.infrastructure.agent.analysis.state import SECTIONS, TRANSCRIPT
+from heymoa.infrastructure.agent.analysis.state import SECTIONS, TRANSCRIPT, Items
 from heymoa.infrastructure.agent.analysis.timeouts import is_timeout, worth_retrying
 from heymoa.infrastructure.llm.prompts import PromptSource, ResolvedPrompt
 from heymoa.infrastructure.observability import ANALYSIS, TurnMetrics
+from tests.doubles.models import Structured, reply
+from tests.factories.policies import limits
 
-KEYS = ("overview", "action_items", "insights")
+KEYS = ("overview", "action_items", "decisions")
+
+
+def _made(key: str) -> tuple[MeetingItem, ...]:
+    """그 섹션이 만들어 낸 항목입니다. 근거는 이 파일이 보는 것이 아닙니다."""
+    return (MeetingItem(content=f"{key} 결과"),)
 
 
 class _Prompts(PromptSource):
@@ -32,12 +40,7 @@ class _Prompts(PromptSource):
         return ResolvedPrompt("지시", None)
 
 
-class _Reply:
-    def __init__(self, content: str) -> None:
-        self.content = content
-
-
-class _Model:
+class _Model(Structured):
     """`fails`에 적힌 시도 번호에서만 던지고, `delay`만큼 걸립니다."""
 
     def __init__(
@@ -48,12 +51,12 @@ class _Model:
         self.fails = fails
         self.delay = delay
 
-    async def ainvoke(self, messages: object, config: object = None) -> _Reply:
+    async def ainvoke(self, messages: object, config: object = None) -> dict[str, Any]:
         self.calls[self.key] = self.calls.get(self.key, 0) + 1
         await asyncio.sleep(self.delay)
         if self.calls[self.key] in self.fails.get(self.key, set()):
             raise TimeoutError(f"{self.key} 시도 {self.calls[self.key]} 실패")
-        return _Reply(f"{self.key} 결과")
+        return reply(f"{self.key} 결과")
 
 
 class _Registry:
@@ -72,7 +75,7 @@ class _Registry:
 
 def _policy(timeouts: dict[str, float] | None = None, **retries: int) -> AnalysisPolicy:
     return AnalysisPolicy(
-        limits=AnalysisLimits(retry=1, timeout_seconds=25),
+        limits=limits(),
         sections=tuple(
             SectionPolicy(
                 key=key,
@@ -114,7 +117,7 @@ async def _run(
 
 
 async def _stream_into(
-    done: dict[str, str],
+    done: Items,
     context: AnalysisContext,
     policy: AnalysisPolicy,
     delays: dict[str, float],
@@ -144,19 +147,19 @@ async def test_실패가_없으면_섹션마다_한_번만_부른다() -> None:
 async def test_흔들린_섹션만_다시_부른다() -> None:
     """이게 섹션별 재시도입니다. 전체를 다시 돌면 셋이 다 2가 됩니다."""
     _, calls, _ = await _run(_policy(), fails={"action_items": {1}})
-    assert calls == {"overview": 1, "action_items": 2, "insights": 1}
+    assert calls == {"overview": 1, "action_items": 2, "decisions": 1}
 
 
 async def test_타임아웃이_재시도된다() -> None:
     """기본 `retry_on`은 `TimeoutError`를 `OSError`로 보고 거릅니다."""
     result, _, _ = await _run(_policy(), fails={"overview": {1}})
-    assert result[SECTIONS]["overview"] == "overview 결과"
+    assert result[SECTIONS]["overview"] == _made("overview")
 
 
 async def test_섹션마다_재시도_횟수를_다르게_준다() -> None:
     """Langfuse에서 그 섹션만 흔들리는 게 보일 때 여기만 올립니다."""
-    _, calls, _ = await _run(_policy(insights=2), fails={"insights": {1, 2}})
-    assert calls["insights"] == 3
+    _, calls, _ = await _run(_policy(decisions=2), fails={"decisions": {1, 2}})
+    assert calls["decisions"] == 3
 
 
 async def test_넉넉한_예산이면_오래_걸려도_섹션이_다_찬다() -> None:
@@ -168,18 +171,18 @@ async def test_넉넉한_예산이면_오래_걸려도_섹션이_다_찬다() ->
 async def test_섹션마다_제한_시간을_다르게_준다() -> None:
     """**예산이 정책에서 끝나지 않고 노드까지 닿습니다.** 짧게 준 섹션만 잘립니다."""
     with pytest.raises(TimeoutError):
-        await _run(_policy(timeouts={"insights": 0.05}, insights=0), delay=0.2)
+        await _run(_policy(timeouts={"decisions": 0.05}, decisions=0), delay=0.2)
 
 
 async def test_잘린_섹션_말고_나머지는_자기_결과를_채운다() -> None:
     """짧은 예산은 그 섹션만 끊습니다. 프로덕션에서 overview·action_items가 8초에 끝나고
-    insights만 60초에 잘리는 모양입니다."""
-    done: dict[str, str] = {}
+    decisions만 60초에 잘리는 모양입니다."""
+    done: Items = {}
     with pytest.raises(TimeoutError):
         await _stream_into(
-            done, _context(), _policy(timeouts={"insights": 0.05}, insights=0), {"insights": 0.3}
+            done, _context(), _policy(timeouts={"decisions": 0.05}, decisions=0), {"decisions": 0.3}
         )
-    assert done == {"overview": "overview 결과", "action_items": "action_items 결과"}
+    assert done == {"overview": _made("overview"), "action_items": _made("action_items")}
 
 
 async def test_잘린_섹션은_산출물로_세지_않는다() -> None:
@@ -187,19 +190,19 @@ async def test_잘린_섹션은_산출물로_세지_않는다() -> None:
     context = _context()
     with pytest.raises(TimeoutError):
         await _stream_into(
-            {}, context, _policy(timeouts={"insights": 0.05}, insights=0), {"insights": 0.3}
+            {}, context, _policy(timeouts={"decisions": 0.05}, decisions=0), {"decisions": 0.3}
         )
     assert context.metrics.events == 2
 
 
 async def test_섹션별_예산으로_잘려도_재시도한다() -> None:
-    """insights 최악이 예산 두 배 + 백오프인 근거입니다. 여기서 1이 되면 최악은 절반입니다."""
+    """decisions 최악이 예산 두 배 + 백오프인 근거입니다. 여기서 1이 되면 최악은 절반입니다."""
     calls: dict[str, int] = {}
     with pytest.raises(TimeoutError):
         await _stream_into(
-            {}, _context(), _policy(timeouts={"insights": 0.05}), {"insights": 0.3}, calls
+            {}, _context(), _policy(timeouts={"decisions": 0.05}), {"decisions": 0.3}, calls
         )
-    assert calls == {"overview": 1, "action_items": 1, "insights": 2}
+    assert calls == {"overview": 1, "action_items": 1, "decisions": 2}
 
 
 async def test_재시도를_0으로_두면_한_번만_부른다() -> None:
@@ -210,21 +213,21 @@ async def test_재시도를_0으로_두면_한_번만_부른다() -> None:
 async def test_재시도까지_실패하면_올라간다() -> None:
     """부분 성공을 안 내보냅니다. callback 계약에 부분이라는 상태가 없습니다."""
     with pytest.raises(Exception, match="시도 2 실패"):
-        await _run(_policy(), fails={"insights": {1, 2}})
+        await _run(_policy(), fails={"decisions": {1, 2}})
 
 
 async def test_attempts를_섹션별로_센다() -> None:
     """trace에 싣는 값입니다. 안 세면 재시도가 늘어도 조용합니다."""
     _, _, context = await _run(_policy(), fails={"action_items": {1}})
-    assert context.attempts == {"overview": 1, "action_items": 2, "insights": 1}
+    assert context.attempts == {"overview": 1, "action_items": 2, "decisions": 1}
 
 
 def test_재시도_0이면_정책을_안_단다() -> None:
-    assert retry_policy(AnalysisLimits(retry=0, timeout_seconds=25)) is None
+    assert retry_policy(limits(retry=0)) is None
 
 
 def test_max_attempts는_첫_시도를_포함한다() -> None:
-    policy = retry_policy(AnalysisLimits(retry=1, timeout_seconds=25))
+    policy = retry_policy(limits())
     assert policy is not None and policy.max_attempts == 2
 
 

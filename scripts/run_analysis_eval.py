@@ -39,12 +39,12 @@ def _evaluators() -> list[Callable[..., Any]]:
     평가자는 `output`(분석 필드 dict)과 `expected_output`(케이스 expect dict)을 받습니다.
     """
     from langfuse import Evaluation
-    from tests.evaluation.analysis.rules import RULES
+    from tests.evaluation.analysis.rules import RULES, Fields
 
     def make(name: str, rule: Callable[..., bool | None]) -> Callable[..., Any]:
         def evaluator(
             *,
-            output: dict[str, str],
+            output: Fields,
             expected_output: dict[str, Any],
             **_: Any,
         ) -> Any:
@@ -84,6 +84,7 @@ def main() -> None:
 
     from langfuse import get_client
     from tests.evaluation.analysis.loading import build_transcript
+    from tests.evaluation.analysis.rules import Fields, fields_of
 
     from heymoa.infrastructure import observability
     from heymoa.infrastructure.agent.analysis.analyzer import LangGraphAnalyzer
@@ -103,10 +104,10 @@ def main() -> None:
     )
     client = get_client()
 
-    async def task(*, item: Any, **_: Any) -> dict[str, str]:
+    async def task(*, item: Any, **_: Any) -> Fields:
         transcript = build_transcript(item.input)
         result = await analyzer.analyze(transcript, run_key=f"eval-{item.id}")
-        return dict(result.sections)
+        return fields_of(result, transcript)
 
     if not require_synced(client, DATASET_NAME):
         raise SystemExit(1)

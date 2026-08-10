@@ -35,14 +35,14 @@
     "min_action_lines": 3,
     "must_mention": ["재시도"],
     "must_not_mention": ["점심"],
-    "insights_must_mention": ["Redis"],
+    "decisions_must_mention": ["Redis"],
     "unknown_names": ["철수", "영희"]
   }
 }
 ```
 
 스키마와 각 키의 의미는 `tests/evaluation/README.md`에 있다. 그대로 따른다.
-`insights_must_mention`은 없으면 생략한다(그 검사를 건너뛴다).
+`decisions_must_mention`은 없으면 생략한다(그 검사를 건너뛴다).
 
 ## 회의 상황 — 6개를 각각 다르게
 

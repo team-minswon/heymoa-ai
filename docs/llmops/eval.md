@@ -10,18 +10,19 @@
 
 | 잡는 것 | 어떻게 |
 |---|---|
-| 형식 위반 | 목록이 `-`로 시작하는가, 개요에 제목을 붙였는가 |
+| 형식 위반 | 항목 본문에 목록 기호가 남았는가, 개요가 비었는가 |
 | 환각 | 전사에 없는 이름이 등장하는가 |
 | 과잉 생성 | 할 일이 없는 회의에서 할 일을 뽑았는가 |
 | 누락 | 본론의 핵심어가 요약에서 사라졌는가 |
-| 주제 오염 | 잡담이 요약에 올라왔는가, 인사이트가 할 일 문장으로 새는가 |
+| 주제 오염 | 잡담이 요약에 올라왔는가, 결정이 할 일 문장으로 새는가 |
+| 근거 | 전사 밖 세그먼트를 가리키는가, 근거 없는 항목이 너무 많은가 |
 | 도구 선택 | 본문 질문에 검색을 골랐는가, 핵심어를 담아 불렀는가 |
 
 | 프리앰블 | 도구를 부르기 전에 무엇을 할지 먼저 알렸는가 |
 | 도구 완주 | 부르겠다고 한 도구가 승인 앞에서 멈추지 않고 끝났는가 |
 | 추론 예산 | 추론 토큰이 케이스가 적은 상한 안인가 |
 
-규칙 본체는 두 곳에 있다. 분석은 `tests/evaluation/analysis/rules.py`(11개), 챗봇은
+규칙 본체는 두 곳에 있다. 분석은 `tests/evaluation/analysis/rules.py`(13개), 챗봇은
 `tests/evaluation/chatbot/rules.py`(10개)다. 각각 pytest 게이트와 Langfuse 평가자가 같이 쓴다.
 
 **규칙이 못 잡는 것**: "요약이 읽을 만한가", "중요한 순서로 정렬됐는가"는 여전히 규칙 밖이고,
@@ -141,7 +142,7 @@ Langfuse 데이터셋 실행으로 본다. `scripts/register_datasets.py`가 골
 
 | 데이터셋 | 실행 | 남기는 스코어 |
 |---|---|---|
-| `analysis-golden` | `scripts/run_analysis_eval.py` | 규칙 11개 |
+| `analysis-golden` | `scripts/run_analysis_eval.py` | 규칙 13개 |
 | `chatbot-golden` | `scripts/run_chatbot_eval.py` | 규칙 10개 + `mention_coverage` |
 | `retrieval-golden` | 없다 (`retrieval/test_quality.py`가 유일한 소비처) | — |
 

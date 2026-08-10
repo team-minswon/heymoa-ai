@@ -17,9 +17,20 @@ _gate_answer() {
   opts=$(awk -F'\t' -v k="$1" '$1=="gate" && $2==k{print $4; exit}' "$f" 2>/dev/null)
   [ "${FLOW_MODE:-attended}" = unattended ] && _decide "$q" "$opts" >"$FLOW_DIR/$FLOW_RUN.pass"
   # 답을 넣는 길은 여럿이고 전부 이 파일로 모입니다: `flow-answer` · `flow_gate_pass`
-  while [ ! -e "$FLOW_DIR/$FLOW_RUN.pass" ]; do sleep 0.5; done
-  local ans
-  ans=$(cat "$FLOW_DIR/$FLOW_RUN.pass")
+  #
+  # **게이트는 시한 없이 기다립니다.** 사람이 답할 때까지 기다리는 것이 게이트의 일입니다.
+  # 시한을 두는 것은 직군이 물을 때뿐이라(`bin/flow-ask`), 거기서만 이 값을 겁니다 —
+  # 직군이 답 없이 매달리면 그 단계가 통째로 죽습니다
+  local deadline=0
+  [ -n "${FLOW_ASK_TIMEOUT:-}" ] && deadline=$((SECONDS + FLOW_ASK_TIMEOUT))
+  while [ ! -e "$FLOW_DIR/$FLOW_RUN.pass" ]; do
+    [ "$deadline" -gt 0 ] && [ "$SECONDS" -ge "$deadline" ] && break
+    sleep 0.5
+  done
+  # 시한을 넘겨 답이 없으면 파일도 없습니다. 그냥 `cat` 하면 그 오류가 stderr 로
+  # 새고, 부른 쪽은 그것을 답으로 읽습니다
+  local ans=""
+  [ -e "$FLOW_DIR/$FLOW_RUN.pass" ] && ans=$(cat "$FLOW_DIR/$FLOW_RUN.pass")
   rm -f "$FLOW_DIR/$FLOW_RUN.pass" 2>/dev/null
   _gate_ledger "$1" "$q" "$ans"
   printf '%s' "$ans"

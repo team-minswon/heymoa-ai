@@ -12,7 +12,7 @@ from httpx import ASGITransport, AsyncClient, Response
 from tests.doubles.app import SERVER_ORIGIN, Analyze, app_with
 
 ANALYSIS_ID = "01JABCDEFGHIJ"
-GOOD = {"text": "배포 스크립트 고치자", "startMs": 0, "endMs": 1200}
+GOOD = {"segmentId": "01JSEG0000000", "text": "배포 스크립트 고치자", "startMs": 0, "endMs": 1200}
 
 
 def _payload(
@@ -75,7 +75,9 @@ async def test_버린_행을_사유별로_로그에_남긴다(
     analyze: Analyze, caplog: pytest.LogCaptureFixture
 ) -> None:
     """**조용히 버리면 요약이 왜 짧은지 나중에 못 밝힙니다.**"""
-    payload = _payload(segments=[GOOD, {"text": "  ", "startMs": 10, "endMs": 20}])
+    payload = _payload(
+        segments=[GOOD, {"segmentId": "01JSEG0000001", "text": "  ", "startMs": 10, "endMs": 20}]
+    )
 
     with caplog.at_level(logging.INFO):
         await _post(app_with(analyze=analyze), payload)
