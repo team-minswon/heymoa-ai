@@ -13,21 +13,16 @@ from langchain_core.language_models.fake_chat_models import GenericFakeChatModel
 from langchain_core.messages import AIMessage
 
 from heymoa.domain.entities.analysis import AnalysisResult
+from tests.factories.transcripts import RESULT
 from tests.integration.conftest import chat_app
-
-RESULT = AnalysisResult(
-    sections={
-        "overview": "이번 회의는 배포 개선을 다뤘다.",
-        "action_items": "- 민수: 배포 스크립트 수정",
-        "insights": "- 배포가 수동이다",
-    }
-)
 
 PAYLOAD = {
     "analysisId": "01JIDEM000001",
     "noteId": "01JNOTE000001",
     "callbackUrl": "http://server/internal/v1/callbacks/analyses/01JIDEM000001",
-    "segments": [{"text": "배포 스크립트 고치자", "startMs": 0, "endMs": 1200}],
+    "segments": [
+        {"segmentId": "01JSEG0000000", "text": "배포 스크립트 고치자", "startMs": 0, "endMs": 1200}
+    ],
 }
 
 

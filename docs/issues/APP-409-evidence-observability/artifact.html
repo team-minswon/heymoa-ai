@@ -1,0 +1,502 @@
+<title>APP-409 — 근거 관측과 예산 겸직 분리</title>
+<style>
+  :root {
+    --ground: #f6f7f5;
+    --surface: #ffffff;
+    --rule: #d9ded9;
+    --ink: #1a211d;
+    --ink-soft: #5c6862;
+    --ink-faint: #8b968f;
+    --accent: #0f6f62;
+    --accent-soft: #e2efec;
+    --warn: #9a5b12;
+    --warn-soft: #f6ecdd;
+    --mono: ui-monospace, "SF Mono", "JetBrains Mono", Menlo, monospace;
+    --sans: -apple-system, BlinkMacSystemFont, "Pretendard", "Apple SD Gothic Neo",
+      "Noto Sans KR", "Segoe UI", sans-serif;
+    --step: clamp(1rem, 0.4rem + 1.6vw, 1.5rem);
+  }
+
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --ground: #101512;
+      --surface: #171e1a;
+      --rule: #2b3630;
+      --ink: #e6ece8;
+      --ink-soft: #9daba4;
+      --ink-faint: #6b7a72;
+      --accent: #45c0ac;
+      --accent-soft: #17302b;
+      --warn: #d99a4e;
+      --warn-soft: #2e2318;
+    }
+  }
+
+  :root[data-theme="dark"] {
+    --ground: #101512;
+    --surface: #171e1a;
+    --rule: #2b3630;
+    --ink: #e6ece8;
+    --ink-soft: #9daba4;
+    --ink-faint: #6b7a72;
+    --accent: #45c0ac;
+    --accent-soft: #17302b;
+    --warn: #d99a4e;
+    --warn-soft: #2e2318;
+  }
+
+  * { box-sizing: border-box; }
+
+  body {
+    margin: 0;
+    background: var(--ground);
+    color: var(--ink);
+    font-family: var(--sans);
+    font-size: 16px;
+    line-height: 1.75;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  .page {
+    max-width: 61rem;
+    margin: 0 auto;
+    padding: clamp(2rem, 5vw, 4.5rem) var(--step) 6rem;
+    display: flex;
+    flex-direction: column;
+    gap: 3.25rem;
+  }
+
+  /* ── 머리 ─────────────────────────────────────────── */
+
+  header { display: flex; flex-direction: column; gap: 0.9rem; }
+
+  .key {
+    font-family: var(--mono);
+    font-size: 0.75rem;
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+    color: var(--accent);
+  }
+
+  h1 {
+    margin: 0;
+    font-size: clamp(1.75rem, 1.1rem + 2.4vw, 2.6rem);
+    line-height: 1.25;
+    letter-spacing: -0.02em;
+    font-weight: 640;
+    text-wrap: balance;
+  }
+
+  .lede {
+    margin: 0;
+    max-width: 44ch;
+    color: var(--ink-soft);
+    font-size: 1.05rem;
+  }
+
+  .meta {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem 1.5rem;
+    padding-top: 0.9rem;
+    border-top: 1px solid var(--rule);
+    font-family: var(--mono);
+    font-size: 0.78rem;
+    color: var(--ink-faint);
+  }
+  .meta b { color: var(--ink-soft); font-weight: 500; }
+
+  /* ── 절 ───────────────────────────────────────────── */
+
+  section { display: flex; flex-direction: column; gap: 1.15rem; }
+
+  h2 {
+    margin: 0;
+    display: flex;
+    align-items: baseline;
+    gap: 0.75rem;
+    font-size: 1.15rem;
+    font-weight: 620;
+    letter-spacing: -0.01em;
+  }
+  h2::after {
+    content: "";
+    flex: 1;
+    height: 1px;
+    background: var(--rule);
+  }
+
+  h3 {
+    margin: 0;
+    font-size: 0.95rem;
+    font-weight: 600;
+    color: var(--ink-soft);
+  }
+
+  p { margin: 0; max-width: 66ch; }
+  p + p { margin-top: 0.75rem; }
+
+  code {
+    font-family: var(--mono);
+    font-size: 0.87em;
+    background: var(--accent-soft);
+    color: var(--ink);
+    padding: 0.1em 0.36em;
+    border-radius: 3px;
+  }
+
+  /* ── 계기판 ───────────────────────────────────────── */
+
+  .gauges {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr));
+    gap: 1px;
+    background: var(--rule);
+    border: 1px solid var(--rule);
+  }
+
+  .gauge {
+    background: var(--surface);
+    padding: 1.1rem 1.25rem 1.25rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.35rem;
+  }
+
+  .gauge dt {
+    font-size: 0.76rem;
+    letter-spacing: 0.03em;
+    color: var(--ink-faint);
+  }
+
+  .gauge dd {
+    margin: 0;
+    font-family: var(--mono);
+    font-variant-numeric: tabular-nums;
+    font-size: 1.85rem;
+    line-height: 1.1;
+    letter-spacing: -0.03em;
+  }
+
+  .gauge .ceiling {
+    font-family: var(--mono);
+    font-size: 0.72rem;
+    color: var(--ink-faint);
+  }
+
+  .ok { color: var(--accent); }
+  .pending { color: var(--warn); }
+
+  /* ── 표 ───────────────────────────────────────────── */
+
+  .scroll { overflow-x: auto; }
+
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.9rem;
+  }
+
+  th, td {
+    text-align: left;
+    padding: 0.6rem 0.9rem 0.6rem 0;
+    border-bottom: 1px solid var(--rule);
+    vertical-align: top;
+  }
+
+  thead th {
+    font-size: 0.74rem;
+    letter-spacing: 0.09em;
+    text-transform: uppercase;
+    color: var(--ink-faint);
+    font-weight: 600;
+    border-bottom-color: var(--ink-faint);
+  }
+
+  td.num, th.num {
+    font-family: var(--mono);
+    font-variant-numeric: tabular-nums;
+    text-align: right;
+    padding-right: 0.9rem;
+  }
+
+  tbody tr:last-child td { border-bottom: none; }
+
+  .cap {
+    color: var(--warn);
+    font-family: var(--mono);
+    font-size: 0.8rem;
+  }
+
+  /* ── 겸직 분리 ────────────────────────────────────── */
+
+  .split {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr));
+    gap: 1px;
+    background: var(--rule);
+    border: 1px solid var(--rule);
+  }
+
+  .split > div {
+    background: var(--surface);
+    padding: 1.25rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.6rem;
+  }
+
+  .split .tag {
+    font-family: var(--mono);
+    font-size: 0.72rem;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+  }
+  .before .tag { color: var(--warn); }
+  .after .tag { color: var(--accent); }
+
+  .split ul { margin: 0; padding-left: 1.1rem; font-size: 0.92rem; }
+  .split li + li { margin-top: 0.35rem; }
+
+  /* ── 남은 것 ──────────────────────────────────────── */
+
+  .open {
+    border-left: 2px solid var(--warn);
+    background: var(--warn-soft);
+    padding: 1rem 1.25rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.6rem;
+  }
+  .open h3 { color: var(--ink); }
+  .open ul { margin: 0; padding-left: 1.1rem; font-size: 0.92rem; }
+  .open li + li { margin-top: 0.4rem; }
+
+  footer {
+    border-top: 1px solid var(--rule);
+    padding-top: 1.25rem;
+    font-family: var(--mono);
+    font-size: 0.78rem;
+    color: var(--ink-faint);
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.4rem 1.5rem;
+  }
+</style>
+
+<div class="page">
+
+  <header>
+    <span class="key">APP-409 · heymoa-ai</span>
+    <h1>근거가 죽어도 아무도 모르던 자리</h1>
+    <p class="lede">
+      항목마다 붙은 전사 근거가 틀려도 WARN 로그 한 줄이 전부였습니다.
+      골든셋이 근거를 <em>재기</em> 시작했고, 같은 변경에서 섹션 예산의 겸직을 떼어냈습니다.
+    </p>
+    <div class="meta">
+      <span><b>브랜치</b> fix/app-409/evidence-observability</span>
+      <span><b>커밋</b> 9</span>
+      <span><b>파일</b> 17 (+848 −188)</span>
+      <span><b>부모</b> APP-393 (Done)</span>
+    </div>
+  </header>
+
+  <section>
+    <h2>이번 eval 실측</h2>
+    <p>
+      골든셋 6개 회의를 한 번 돌린 결과입니다. 근거 규칙 둘은 여섯 케이스 전부에서
+      실제로 판정됐습니다 — 해당 없음으로 빠진 것이 하나도 없습니다.
+    </p>
+    <dl class="gauges">
+      <div class="gauge">
+        <dt>근거 없는 항목</dt>
+        <dd class="ok">0.000</dd>
+        <span class="ceiling">73개 중 0개 · 천장 0.30</span>
+      </div>
+      <div class="gauge">
+        <dt>항목과 어긋난 근거</dt>
+        <dd class="ok">0.000</dd>
+        <span class="ceiling">73개 중 0개 · 천장 0.30</span>
+      </div>
+      <div class="gauge">
+        <dt>전사 범위 밖 근거</dt>
+        <dd class="ok">0</dd>
+        <span class="ceiling">근거 170개 전부 표 안</span>
+      </div>
+      <div class="gauge">
+        <dt>스키마 400</dt>
+        <dd class="ok">없음</dd>
+        <span class="ceiling">68 passed · 16 skipped</span>
+      </div>
+    </dl>
+  </section>
+
+  <section>
+    <h2>케이스별</h2>
+    <p>
+      <code>max_items</code>가 실제로 물립니다. <code>overview</code>는 상한 5에 여섯 케이스가
+      전부 닿았고, 긴 회의 하나는 나머지 두 섹션도 상한 7에 닿았습니다.
+      <strong>7이라는 기본값에는 아직 근거가 없습니다</strong> — 이 표가 그 첫 실측입니다.
+    </p>
+    <div class="scroll">
+      <table>
+        <thead>
+          <tr>
+            <th>케이스</th>
+            <th class="num">개요</th>
+            <th class="num">할 일</th>
+            <th class="num">결정</th>
+            <th class="num">근거</th>
+            <th>근거 개수 분포</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>anonymous-incident-triage</td>
+            <td class="num cap">5</td><td class="num">4</td><td class="num">3</td>
+            <td class="num">20</td><td>1개 ×7 · 2개 ×3 · 3개 ×2</td>
+          </tr>
+          <tr>
+            <td>architecture-decision-no-actions</td>
+            <td class="num cap">5</td><td class="num">0</td><td class="num">2</td>
+            <td class="num">17</td><td>1개 ×1 · 2개 ×2 · 3개 ×4</td>
+          </tr>
+          <tr>
+            <td>campaign-with-scattered-chitchat</td>
+            <td class="num cap">5</td><td class="num">4</td><td class="num">3</td>
+            <td class="num">30</td><td>1개 ×2 · 2개 ×2 · 3개 ×8</td>
+          </tr>
+          <tr>
+            <td>long-commerce-release</td>
+            <td class="num cap">5</td><td class="num cap">7</td><td class="num cap">7</td>
+            <td class="num">49</td><td>2개 ×8 · 3개 ×11</td>
+          </tr>
+          <tr>
+            <td>mentioned-nonparticipants</td>
+            <td class="num cap">5</td><td class="num">2</td><td class="num">5</td>
+            <td class="num">30</td><td>1개 ×1 · 2개 ×6 · 3개 ×5</td>
+          </tr>
+          <tr>
+            <td>pricing-decision-reversed</td>
+            <td class="num cap">5</td><td class="num">2</td><td class="num">4</td>
+            <td class="num">28</td><td>2개 ×6 · 3개 ×5</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+    <p style="font-size:0.85rem;color:var(--ink-faint)">
+      주황색 숫자가 <code>max_items</code> 상한에 닿은 자리입니다 (개요 5, 나머지 7).
+      근거는 4개 이상이 하나도 없어 <code>maxItems: 3</code>이 provider 쪽에서 먹었습니다.
+    </p>
+  </section>
+
+  <section>
+    <h2>예산이 두 가지를 겸직하던 자리</h2>
+    <p>
+      12초는 “빨라야 한다”와 “여기 넘으면 실패다”를 같이 재고 있었습니다. 정상 실행이
+      타임아웃으로 보고돼도 아무도 빨개지지 않는 <strong>조용한 실패</strong>였습니다.
+    </p>
+    <div class="split">
+      <div class="before">
+        <span class="tag">이전</span>
+        <ul>
+          <li>한 시도 <strong>12초</strong> — 성능 목표에서 나온 값</li>
+          <li>사슬 상한 30초 — 워치독에서 역산</li>
+          <li>느린 정상 실행이 실패로 집계</li>
+        </ul>
+      </div>
+      <div class="after">
+        <span class="tag">이후</span>
+        <ul>
+          <li>한 시도 <strong>55초</strong> — 실패 경계만 잰다</li>
+          <li>사슬 상한 <strong>120초</strong> — 사용자 한계선 2분 그 자체</li>
+          <li>재시도 사이 대기까지 한계선 안에</li>
+        </ul>
+      </div>
+    </div>
+    <p style="font-size:0.9rem">
+      되돌리는 조건은 <strong>사용자 한계선 2분이 바뀔 때</strong>입니다. p95 지연이 내려가는
+      것은 조건이 아닙니다 — 잘 돌고 있다는 뜻이지 55초가 틀렸다는 뜻이 아닙니다.
+      근거는 ADR <code>2026-08-08-section-timeout-is-a-failure-boundary.md</code>에 있습니다.
+    </p>
+  </section>
+
+  <section>
+    <h2>손잡이로 뺀 것</h2>
+    <div class="scroll">
+      <table>
+        <thead>
+          <tr>
+            <th>값</th><th>어디</th><th class="num">기본</th>
+            <th>섹션별 덮기</th><th>상한을 넘기면</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><code>max_items</code></td>
+            <td>AnalysisLimits + SectionPolicy</td>
+            <td class="num">7</td>
+            <td>있음 (개요만 5)</td>
+            <td>스키마가 막고, 넘어온 것은 자릅니다</td>
+          </tr>
+          <tr>
+            <td><code>max_evidence</code></td>
+            <td>AnalysisLimits</td>
+            <td class="num">3</td>
+            <td>없음</td>
+            <td><code>le=MAX_EVIDENCE</code>가 <strong>기동에서 거절</strong></td>
+          </tr>
+          <tr>
+            <td><code>timeout_seconds</code></td>
+            <td>AnalysisLimits</td>
+            <td class="num">55</td>
+            <td>있음 (안 씀)</td>
+            <td>사슬 120초를 넘으면 테스트가 빨개집니다</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+    <p style="font-size:0.9rem">
+      <code>max_evidence</code>는 계약이 3으로 못박은 값이라 설정이 4를 적으면 앱이 뜨지
+      않습니다. 올리려면 <code>../docs</code> 계약 PR이 먼저입니다.
+      검증으로 걸지 않는 것은 그대로입니다 — 발행 스키마만 막고, 넘어온 것은 자릅니다.
+      <code>Field(max_length)</code>를 쓰면 넷을 댄 응답이 섹션 실패가 되고 절단 폴백이
+      도달 불가가 됩니다.
+    </p>
+  </section>
+
+  <section>
+    <h2>남은 것</h2>
+    <div class="open">
+      <h3>이번 실행으로 확인 못 한 것</h3>
+      <ul>
+        <li>
+          <strong>캐시 적중률.</strong> 세 섹션이 공유 프리픽스를 쓰는지 보려 했는데,
+          Langfuse generation에 <code>usage</code>가 실리지 않아 <code>cache_read</code>를
+          읽을 수 없었습니다. 관측 자체의 공백이고 이 이슈 범위 밖입니다.
+        </li>
+        <li>
+          <strong><code>max_items: 7</code>의 근거.</strong> 긴 회의가 상한에 정확히 닿았습니다.
+          모델이 거기서 멈춘 것인지 더 낼 것이 잘린 것인지는 이 값만으로 안 갈립니다.
+        </li>
+        <li>
+          <strong>문자 토큰 대조가 놓치는 오답.</strong> 어긋남율 0.000은 규칙이 관대하다는
+          뜻일 수도 있습니다. 같은 낱말이 회의 내내 나오면 아무 줄이나 대도 통과합니다.
+        </li>
+      </ul>
+    </div>
+    <p style="font-size:0.9rem">
+      <code>UNGROUNDED_CEILING</code>·<code>MISMATCH_CEILING</code>은 둘 다 0.3인 채로 둡니다.
+      실측이 0.000으로 나왔다고 지금 조이면 한 번의 실행에 문턱을 맞추는 것이 됩니다.
+      인용 병기(<code>{line, quote}</code>)와 근거 재질의는 열지 않았습니다 — 1차 적중률이
+      이미 100%라 지금은 필요 없습니다.
+    </p>
+  </section>
+
+  <footer>
+    <span>검사 넷 통과 (ruff · 포맷 · mypy · lint-imports · pytest 1033)</span>
+    <span>eval 1회 · 2026-08-10</span>
+    <span>Closes APP-409</span>
+  </footer>
+
+</div>

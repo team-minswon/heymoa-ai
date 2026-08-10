@@ -17,7 +17,9 @@ DOUBLE = ROOT / "tests" / "doubles" / "assembly.py"
 SUBSTITUTED = {
     "observability": "trace도 로그 설정도 안 켭니다",
     "LangfusePrompts": "Langfuse를 안 부릅니다",
+    "ProductionPrompts": "Langfuse를 안 부릅니다",
     "PromptSource": "정적 프롬프트만 씁니다",
+    "drift": "Langfuse를 안 켜서 프롬프트 대조가 돌 자리가 없습니다",
     "build_embeddings": "가짜 벡터를 씁니다",
     "DatabaseSettings": "URL을 인자로 받습니다",
     "LlmSettings": "모델을 인자로 받습니다",

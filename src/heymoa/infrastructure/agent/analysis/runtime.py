@@ -3,6 +3,7 @@
 그래프는 기동 때 한 번 컴파일되니, 노드 클로저에 담으면 실행끼리 섞입니다.
 """
 
+from collections.abc import Mapping
 from dataclasses import dataclass, field
 
 from heymoa.infrastructure.observability import TurnMetrics
@@ -22,3 +23,10 @@ class AnalysisContext:
 
     attempts: dict[str, int] = field(default_factory=dict)
     """섹션 키 → 부른 횟수. 안 세면 재시도가 늘어도 예산만 조용히 넘깁니다."""
+
+    segment_ids: Mapping[int, str] = field(default_factory=dict)
+    """전사 줄 번호 → 세그먼트 id. 모델이 답한 번호를 근거로 되돌리는 표입니다.
+
+    상태가 아니라 여기 싣습니다. 노드가 쓰기만 하는 칸이라 `AnalysisState`에 자리가 없고,
+    실행마다 달라서 노드 클로저에도 담을 수 없습니다.
+    """

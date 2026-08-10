@@ -1,0 +1,59 @@
+#!/usr/bin/env bash
+# 물음이 설 때까지 기다립니다. 서면 그것을 내고 끝납니다.
+#
+#   flow-wait [워크플로 이름]
+#
+# **main 이 background 로 걸어두는 자리입니다.** 게이트든 직군이 `flow-ask` 로 던진
+# 물음이든 같은 상태 파일에 걸리므로 여기서 둘 다 잡힙니다.
+#
+# 하나 잡으면 끝냅니다. 답하고 나서 다시 걸면 됩니다 — 계속 도는 감시는 답한 물음을
+# 또 내지 않게 하려고 상태를 들고 있어야 하고, 그 상태가 틀리면 조용해집니다.
+#
+# 워크플로가 먼저 끝나도 한 줄을 냅니다. **아무 말 없이 끝나면 "아직 도는 중" 과
+# 구분되지 않습니다.**
+
+set -uo pipefail
+repo="$(git rev-parse --show-toplevel 2>/dev/null)"
+[ -n "$repo" ] || repo="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)"
+runs="${HARNESS_RUNS:-$repo/.harness/runs}"
+want="${1:-}"
+
+_meta() { awk -F'\t' -v k="$2" '$1=="meta" && $2==k{print $3; exit}' "$1" 2>/dev/null; }
+
+# **물음이 걸린 파일을 찾습니다. "도는 실행" 으로 고르지 않습니다.**
+# `.harness/runs/` 에는 끝난 실행의 상태 파일이 그대로 남아 있어서, 살아 있는 것을
+# 고르려 들면 낡은 파일을 잡고 조용히 기다립니다. 찾는 것은 물음 자체입니다.
+_asked() {
+  local f
+  for f in "$runs"/${want:-*}/*.state; do
+    [ -e "$f" ] || continue
+    awk -F'\t' -v n="${f##*/}" \
+      '$1=="gate"{printf "질의 [%s · %s] %s || 선택지: %s\n", n, $2, $3, $4}' "$f" 2>/dev/null
+  done
+}
+
+# 끝났다고 말하려면 어느 실행이었는지는 알아야 합니다
+_running() {
+  local f
+  for f in "$runs"/${want:-*}/*.state; do
+    [ -e "$f" ] || continue
+    awk -F'\t' '$1=="meta" && $2=="status" && ($3=="running" || $3=="gate"){ok=1}
+                END{exit !ok}' "$f" 2>/dev/null && { printf '%s' "$f"; return 0; }
+  done
+  return 1
+}
+
+while :; do
+  asked=$(_asked)
+  if [ -n "$asked" ]; then
+    printf '%s\n' "$asked"
+    exit 0
+  fi
+  if ! pgrep -f "lib/run.sh" >/dev/null 2>&1; then
+    state=$(_running) || { echo "도는 워크플로가 없습니다."; exit 0; }
+    printf '워크플로가 끝났습니다 · 단계=%s 상태=%s\n' \
+      "$(_meta "$state" stage)" "$(_meta "$state" status)"
+    exit 0
+  fi
+  sleep 3
+done

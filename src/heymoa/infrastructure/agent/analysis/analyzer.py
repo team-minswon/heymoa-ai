@@ -12,7 +12,12 @@ from heymoa.domain.entities.transcript import Transcript
 from heymoa.domain.exceptions import AnalysisFailedError, AnalysisTimeoutError
 from heymoa.infrastructure.agent.analysis import build_analysis_graph
 from heymoa.infrastructure.agent.analysis.runtime import AnalysisContext
-from heymoa.infrastructure.agent.analysis.state import SECTIONS, TRANSCRIPT, AnalysisState
+from heymoa.infrastructure.agent.analysis.state import (
+    SECTIONS,
+    TRANSCRIPT,
+    AnalysisState,
+    Items,
+)
 from heymoa.infrastructure.agent.analysis.timeouts import is_timeout
 from heymoa.infrastructure.llm.prompts import PromptSource
 from heymoa.infrastructure.llm.registry import ModelRegistry
@@ -44,11 +49,16 @@ class LangGraphAnalyzer(TranscriptAnalyzer):
 
         타임아웃과 그 밖을 갈라서 던집니다. server가 재시도할 가치를 그것으로 판단합니다.
         """
-        payload: AnalysisState = {TRANSCRIPT: transcripts.markdown(transcript)}
+        # 전사와 함께 줄 번호 표가 나옵니다. 모델은 번호로 근거를 답하고 노드가 그 표로
+        # 세그먼트 id를 되찾습니다.
+        rendered = transcripts.markdown(transcript)
+        payload: AnalysisState = {TRANSCRIPT: rendered.text}
         # 이 실행 전용 콜백입니다. 끝난 뒤 `measure`가 여기서 trace id를 되받습니다.
         callbacks = self._callbacks()
         with measure(ANALYSIS, run_key, callbacks) as metrics:
-            context = AnalysisContext(run_key=run_key, metrics=metrics)
+            context = AnalysisContext(
+                run_key=run_key, metrics=metrics, segment_ids=rendered.segment_ids
+            )
             try:
                 final = await self._graph.ainvoke(
                     payload, config=_config(run_key, callbacks), context=context
@@ -70,7 +80,7 @@ class LangGraphAnalyzer(TranscriptAnalyzer):
                 self._log_attempts(context)
         return AnalysisResult(sections=sections)
 
-    def _complete(self, sections: dict[str, str]) -> dict[str, str]:
+    def _complete(self, sections: Items) -> Items:
         """정책이 요구한 섹션이 다 있는지 봅니다.
 
         `ainvoke`가 조용히 덜 돌아오는 경우(reducer 실수, 노드 이름 충돌)를 여기서

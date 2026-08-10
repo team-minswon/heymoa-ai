@@ -14,7 +14,7 @@ from heymoa.domain.entities.analysis import AnalysisResult
 from heymoa.domain.exceptions import AnalysisFailedError, AnalysisTimeoutError
 from heymoa.infrastructure.server.auth import INTERNAL_TOKEN_HEADER
 from heymoa.infrastructure.server.notifier import HttpAnalysisNotifier
-from tests.factories.transcripts import RESULT, result
+from tests.factories.transcripts import RESULT, items, result
 
 ANALYSIS_ID = "01JABCDEFGHIJ"
 URL = f"http://server/internal/v1/callbacks/analyses/{ANALYSIS_ID}"
@@ -49,22 +49,38 @@ async def _failed(failure: AnalysisFailedError) -> httpx.Request:
     return seen[0]
 
 
-async def test_섹션_셋이_계약_이름으로_실려_나간다() -> None:
-    """**우리 코드는 snake_case이고 계약은 camelCase입니다.** 변환을 손으로 하지 않습니다."""
+async def test_섹션_셋이_계약_모양으로_실려_나간다() -> None:
+    """**우리 코드는 snake_case이고 계약은 camelCase입니다.** 변환을 손으로 하지 않습니다.
+
+    섹션 순서도 계약이 정한 것입니다 — `OVERVIEW → ACTION_ITEM → DECISION`.
+    """
     assert json.loads((await _succeeded()).content) == {
         "analysisId": ANALYSIS_ID,
         "status": "SUCCEEDED",
-        "overview": "이번 회의는 배포 개선을 다뤘다.",
-        "actionItems": "- 민수: 배포 스크립트 수정",
-        "insights": "- 배포가 수동이다",
+        "sections": [
+            {
+                "kind": "OVERVIEW",
+                "items": [{"content": "이번 회의는 배포 개선을 다뤘다.", "evidence": []}],
+            },
+            {
+                "kind": "ACTION_ITEM",
+                "items": [{"content": "민수: 배포 스크립트 수정", "evidence": ["01JSEG0000000"]}],
+            },
+            {
+                "kind": "DECISION",
+                "items": [
+                    {"content": "배포 자동화를 다음 스프린트에 넣기로 정했다", "evidence": []}
+                ],
+            },
+        ],
     }
 
 
-async def test_섹션이_없으면_빈_문자열이다() -> None:
-    """계약이 빈 배열이 아니라 빈 문자열로 정했습니다. `null`을 보내면 server가 거절합니다."""
-    body = json.loads((await _succeeded(result=result(overview="개요"))).content)
+async def test_뽑을_것이_없던_섹션도_kind로_나간다() -> None:
+    """**kind가 통째로 빠진 것을 계약은 분석 실패로 읽습니다.** 빈 항목 목록으로 보냅니다."""
+    body = json.loads((await _succeeded(result=result(overview=items("개요")))).content)
 
-    assert (body["actionItems"], body["insights"]) == ("", "")
+    assert [section["items"] for section in body["sections"]][1:] == [[], []]
 
 
 async def test_callback_url로_POST한다() -> None:
