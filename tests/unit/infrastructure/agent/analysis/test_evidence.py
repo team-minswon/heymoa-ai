@@ -14,11 +14,16 @@ from langgraph.runtime import Runtime
 from heymoa.application.policies.sections import AnalysisLimits, SectionPolicy
 from heymoa.domain.entities.analysis import MAX_EVIDENCE, MeetingItem
 from heymoa.infrastructure.agent.analysis.runtime import AnalysisContext
-from heymoa.infrastructure.agent.analysis.section import SectionItems, build_section_node
+from heymoa.infrastructure.agent.analysis.section import (
+    SectionItems,
+    build_section_node,
+    section_schema,
+)
 from heymoa.infrastructure.agent.analysis.state import SECTIONS, TRANSCRIPT
 from heymoa.infrastructure.observability import ANALYSIS, TurnMetrics
 from tests.doubles.models import Structured, reply
 from tests.doubles.ports import Prompts
+from tests.factories.policies import limits
 
 TABLE = {1: "01JSEGA", 2: "01JSEGB", 3: "01JSEGC", 4: "01JSEGD"}
 """전사 줄 번호 → 세그먼트 id. 렌더가 내는 표와 같은 모양입니다."""
@@ -34,12 +39,14 @@ class _Model(Structured):
         return self._response
 
 
-async def _run(response: dict[str, Any]) -> tuple[tuple[MeetingItem, ...], AnalysisContext]:
+async def _run(
+    response: dict[str, Any], max_items: int = 5, max_evidence: int = MAX_EVIDENCE
+) -> tuple[tuple[MeetingItem, ...], AnalysisContext]:
     node = build_section_node(
         SECTION,
         _Model(response),  # type: ignore[arg-type]
         Prompts(),
-        AnalysisLimits(retry=0, timeout_seconds=5),
+        limits(retry=0, timeout_seconds=5, max_items=max_items, max_evidence=max_evidence),
     )
     context = AnalysisContext(
         run_key="r-1",
@@ -51,8 +58,10 @@ async def _run(response: dict[str, Any]) -> tuple[tuple[MeetingItem, ...], Analy
     return items, context
 
 
-async def _items(response: dict[str, Any]) -> tuple[MeetingItem, ...]:
-    items, _ = await _run(response)
+async def _items(
+    response: dict[str, Any], max_items: int = 5, max_evidence: int = MAX_EVIDENCE
+) -> tuple[MeetingItem, ...]:
+    items, _ = await _run(response, max_items, max_evidence)
     return items
 
 
@@ -92,6 +101,24 @@ async def test_상한을_넘겨_버린_개수를_따로_남긴다(caplog: pytest
         await _items(reply("결제 실패율이 올랐다", evidence=[1, 2, 3, 4]))
 
     assert any("overflowed=1" in record.getMessage() for record in caplog.records)
+
+
+async def test_근거_상한을_낮추면_그_수만큼만_남긴다() -> None:
+    """**손잡이를 내려도 계약 상수로 자르면 안 듣습니다.**
+
+    스키마는 상한을 실어 보내지만 모델이 그것을 어긴 답이 나오고, 그때 자르는 자리가
+    설정을 안 보면 손잡이가 한쪽 경로에서만 있는 셈이 됩니다.
+    """
+    items = await _items(reply("결제 실패율이 올랐다", evidence=[1, 2, 3]), max_evidence=2)
+
+    assert items[0].evidence == ("01JSEGA", "01JSEGB")
+
+
+async def test_근거_상한을_낮춰_버린_수도_같이_센다() -> None:
+    """자른 것을 안 세면 상한을 내린 뒤 무엇이 사라졌는지 운영에서 못 봅니다."""
+    _, context = await _run(reply("결제 실패율이 올랐다", evidence=[1, 2, 3]), max_evidence=2)
+
+    assert context.metrics.dropped_overflowed == 1
 
 
 async def test_같은_줄을_두_번_대면_한_번만_남긴다() -> None:
@@ -172,9 +199,16 @@ async def test_항목이_여럿이면_드롭_수를_합해_센다() -> None:
 def test_구조화_출력_스키마가_근거_개수를_막는다() -> None:
     """**가짜 모델을 쓰는 테스트는 스키마를 provider에 안 보냅니다.** 발행되는 모양은
     여기서만 보입니다."""
-    schema = SectionItems.model_json_schema()
+    schema = section_schema(limits()).model_json_schema()
 
     assert schema["$defs"]["Item"]["properties"]["evidence"]["maxItems"] == MAX_EVIDENCE
+
+
+def test_구조화_출력_스키마가_항목_개수를_막는다() -> None:
+    """개수를 프롬프트에만 적으면 모델이 무시해도 아무도 빨개지지 않습니다."""
+    schema = section_schema(limits(max_items=5)).model_json_schema()
+
+    assert schema["properties"]["items"]["maxItems"] == 5
 
 
 def test_근거를_넷_댄_응답도_파싱은_통과한다() -> None:
@@ -183,6 +217,59 @@ def test_근거를_넷_댄_응답도_파싱은_통과한다() -> None:
     parsed = SectionItems.model_validate({"items": [{"content": "본문", "evidence": [1, 2, 3, 4]}]})
 
     assert len(parsed.items[0].evidence) == 4
+
+
+def test_근거_상한을_낮추면_스키마도_따라_내려간다() -> None:
+    """설정을 손잡이로 뺐는데 스키마가 `MAX_EVIDENCE`를 그대로 보고 있으면, 값을 내려도
+    모델은 3개를 냅니다. 기본값이 3이라 다른 테스트는 이것을 못 가릅니다."""
+    tight = AnalysisLimits(retry=0, timeout_seconds=5, max_items=5, max_evidence=2)
+
+    schema = section_schema(tight).model_json_schema()
+
+    assert schema["$defs"]["Item"]["properties"]["evidence"]["maxItems"] == 2
+
+
+async def test_지은_스키마로_온_응답도_파싱을_통과한다() -> None:
+    """**섹션마다 스키마를 지으면서 가장 조용해진 자리입니다.** 진짜 모델은 지은 타입으로
+    답하는데, `_parsed`가 모듈 상수만 보면 모든 섹션이 파싱 실패로 떨어집니다."""
+    built = section_schema(limits()).model_validate(
+        {"items": [{"content": "결제 실패율이 올랐다", "evidence": [1]}]}
+    )
+
+    items = await _items({"raw": None, "parsed": built, "parsing_error": None})
+
+    assert items[0].evidence == ("01JSEGA",)
+
+
+async def test_항목이_상한을_넘으면_자른다() -> None:
+    """스키마가 막아도 모델이 더 낼 수 있습니다. 안 자르면 계약에 없는 개수가 그대로
+    server로 나갑니다."""
+    items = await _items(reply("항목 하나", "항목 둘", "항목 셋", evidence=[1]), max_items=2)
+
+    assert len(items) == 2
+
+
+async def test_항목을_자른_수를_로그에_남긴다(caplog: pytest.LogCaptureFixture) -> None:
+    """조용히 자르면 상한이 너무 낮아 긴 회의가 반쪽만 남는 것을 운영에서 못 봅니다."""
+    with caplog.at_level(logging.WARNING):
+        await _items(reply("항목 하나", "항목 둘", evidence=[1]), max_items=1)
+
+    assert any("items_over=1" in record.getMessage() for record in caplog.records)
+
+
+async def test_항목을_안_자르면_로그를_안_남긴다(caplog: pytest.LogCaptureFixture) -> None:
+    """정상 응답마다 WARN이 뜨면 진짜 절단이 로그에 묻힙니다."""
+    with caplog.at_level(logging.WARNING):
+        await _items(reply("항목 하나", "항목 둘", evidence=[1]), max_items=2)
+
+    assert not caplog.records
+
+
+async def test_잘린_항목은_항목_수_지표에_안_들어간다() -> None:
+    """지표가 낸 것을 세면 잘린 만큼이 부풀어 callback과 어긋납니다."""
+    _, context = await _run(reply("항목 하나", "항목 둘", evidence=[1]), max_items=1)
+
+    assert context.metrics.items == 1
 
 
 async def test_파싱_실패는_다시_부를_수_있는_예외로_올라간다() -> None:

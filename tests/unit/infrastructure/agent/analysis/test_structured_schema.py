@@ -9,7 +9,8 @@
 
 from typing import Any
 
-from heymoa.infrastructure.agent.analysis.section import SectionItems
+from heymoa.infrastructure.agent.analysis.section import section_schema
+from tests.factories.policies import limits
 
 
 def _objects(node: Any) -> list[dict[str, Any]]:
@@ -32,6 +33,6 @@ def test_모든_object가_추가_속성을_막는다() -> None:
     pydantic은 `extra="forbid"`가 있을 때만 이것을 냅니다. 빠지면 모델을 부르는 순간
     400이고, 섹션 셋이 다 같은 스키마를 쓰므로 분석이 통째로 실패합니다.
     """
-    objects = _objects(SectionItems.model_json_schema())
+    objects = _objects(section_schema(limits()).model_json_schema())
 
     assert objects and all(o.get("additionalProperties") is False for o in objects)

@@ -10,24 +10,24 @@
 
 import asyncio
 import logging
-from typing import Annotated, Any
+from typing import Any
 
 from langchain_core.exceptions import OutputParserException
 from langchain_core.language_models import BaseChatModel
 from langchain_core.messages import HumanMessage, SystemMessage
 from langchain_core.runnables import RunnableConfig
 from langgraph.runtime import Runtime
-from pydantic import BaseModel, ConfigDict, Field, WithJsonSchema
+from pydantic import BaseModel, ConfigDict, Field, create_model
 
 from heymoa.application.policies.sections import AnalysisLimits, SectionPolicy
-from heymoa.domain.entities.analysis import MAX_EVIDENCE, MeetingItem
+from heymoa.domain.entities.analysis import MeetingItem
 from heymoa.infrastructure.agent.analysis.runtime import AnalysisContext
 from heymoa.infrastructure.agent.analysis.state import SECTIONS, TRANSCRIPT, AnalysisState, Items
 from heymoa.infrastructure.agent.state import Node
 from heymoa.infrastructure.llm.prompts import PromptSource, call_linked
 from heymoa.infrastructure.observability import CONTEXT_FETCH, MODEL
 
-__all__ = ["SectionItems", "build_section_node", "node_name"]
+__all__ = ["SectionItems", "build_section_node", "node_name", "section_schema"]
 
 logger = logging.getLogger(__name__)
 
@@ -40,16 +40,7 @@ provider의 strict 모드는 `additionalProperties: false`를 요구하고, pyda
 스키마를 안 보내므로 못 잡고, 프로덕션의 첫 분석에서 드러납니다.
 """
 
-
-Evidence = Annotated[
-    list[int],
-    WithJsonSchema({"type": "array", "maxItems": MAX_EVIDENCE, "items": {"type": "integer"}}),
-]
-"""모델에 보내는 스키마는 개수를 막고, 넘어온 것은 `MeetingItem`이 자릅니다.
-
-**검증으로 걸지 않습니다.** 걸면 넷을 댄 응답이 파싱 실패가 되어 섹션이 통째로 재시도되고,
-지시를 조금 어긴 답 하나에 같은 전사를 다시 부르는 값을 치릅니다.
-"""
+EVIDENCE_HINT = "이 항목이 나온 전사 줄 번호. 1~3개, 없으면 빈 배열"
 
 
 class Item(BaseModel):
@@ -58,7 +49,7 @@ class Item(BaseModel):
     model_config = STRICT
 
     content: str = Field(description="항목 본문 한 줄. 목록 기호나 제목을 붙이지 않는다")
-    evidence: Evidence = Field(description="이 항목이 나온 전사 줄 번호. 1~3개, 없으면 빈 배열")
+    evidence: list[int] = Field(description=EVIDENCE_HINT)
 
 
 class SectionItems(BaseModel):
@@ -67,6 +58,27 @@ class SectionItems(BaseModel):
     model_config = STRICT
 
     items: list[Item]
+
+
+def section_schema(limits: AnalysisLimits) -> type[SectionItems]:
+    """그 섹션이 정한 개수 상한을 실은 구조화 출력 스키마입니다.
+
+    **상한은 모델에 보내는 스키마에만 겁니다.** 검증으로 걸면 개수를 조금 넘긴 답 하나에
+    섹션이 통째로 재시도되고, 넘어온 것을 자르는 폴백이 도달 불가가 됩니다.
+    """
+    item = create_model(
+        "Item",
+        __base__=Item,
+        evidence=(list[int], Field(description=EVIDENCE_HINT, **_cap(limits.max_evidence))),
+    )
+    return create_model(
+        "SectionItems", __base__=SectionItems, items=(list[item], Field(**_cap(limits.max_items)))
+    )
+
+
+def _cap(limit: int) -> dict[str, Any]:
+    """개수를 발행 스키마에만 싣습니다. 검증은 붙지 않습니다."""
+    return {"json_schema_extra": {"maxItems": limit}}
 
 
 def node_name(key: str) -> str:
@@ -83,6 +95,8 @@ def build_section_node(
     prompts: PromptSource,
     limits: AnalysisLimits,
 ) -> Node:
+    schema = section_schema(limits)
+
     async def generate(state: AnalysisState, runtime: Runtime[AnalysisContext]) -> dict[str, Items]:
         attempt = _count_attempt(runtime.context, section.key)
         metrics = runtime.context.metrics
@@ -93,7 +107,7 @@ def build_section_node(
                 response = await call_linked(
                     # `include_raw=True`가 필수입니다. 끄면 응답이 `AIMessage`가 아니라
                     # 토큰 사용량이 통째로 사라지고, 캐시 적중률이 0으로 굳습니다.
-                    model.with_structured_output(SectionItems, include_raw=True),
+                    model.with_structured_output(schema, include_raw=True),
                     prompt,
                     [SystemMessage(prompt.text)],
                     [HumanMessage(state[TRANSCRIPT])],
@@ -104,7 +118,7 @@ def build_section_node(
                 )
         # 응답 값이 어떻든 부른 값은 치렀습니다. 파싱 실패로 던지기 전에 먼저 셉니다.
         metrics.record_usage(getattr(_raw(response), "usage_metadata", None))
-        items = _resolve(_parsed(response), section.key, runtime.context)
+        items = _resolve(_parsed(response), section.key, runtime.context, limits)
         # **분석의 첫 산출물은 첫 섹션 완료입니다.** 셋이 같이 도니 가장 빠른 것이 여기를
         # 먼저 지나갑니다. 사용자가 뭔가 볼 수 있게 되는 시점이 그때입니다.
         metrics.mark_output()
@@ -135,36 +149,46 @@ def _parsed(response: Any) -> SectionItems:
     raise OutputParserException(f"구조화 출력을 읽지 못했습니다: {type(parsed).__name__}")
 
 
-def _resolve(parsed: SectionItems, key: str, context: AnalysisContext) -> tuple[MeetingItem, ...]:
+def _resolve(
+    parsed: SectionItems, key: str, context: AnalysisContext, limits: AnalysisLimits
+) -> tuple[MeetingItem, ...]:
     """모델이 답한 줄 번호를 세그먼트 id로 되돌립니다.
 
-    **버리는 자리가 셋이고 사유가 다 다릅니다.** 하나로 묶어 세면 무엇을 고쳐야 하는지
+    **버리는 자리가 넷이고 사유가 다 다릅니다.** 하나로 묶어 세면 무엇을 고쳐야 하는지
     모릅니다 — 없는 번호는 프롬프트나 인덱스 표의 문제이고, 중복은 모델이 같은 줄을 두 번
-    댄 것이고, 초과는 개수 지시를 안 따른 것입니다.
+    댄 것이고, 근거 초과와 항목 초과는 각각 다른 상한을 안 따른 것입니다.
 
     셋 다 조용히 버리면 안 됩니다. 그것이 이 레포가 원장에 올려둔 "실패 은폐"입니다.
     """
     table = context.segment_ids
     items: list[MeetingItem] = []
     unknown = duplicated = overflowed = 0
-    for item in parsed.items:
+    # 개수를 넘긴 답도 항목은 쓸 만합니다. 자르는 편이 섹션을 통째로 다시 부르는 것보다 쌉니다.
+    kept = parsed.items[: limits.max_items]
+    for item in kept:
         found = [table[index] for index in item.evidence if index in table]
         unknown += len(item.evidence) - len(found)
         # 같은 줄을 두 번 대는 답이 나옵니다. 그대로 보내면 heymoa-server의 UNIQUE에
         # 부딪혀 저장이 통째로 500이 되고, 잡은 SUCCEEDED인데 항목이 반쪽만 남습니다.
         unique = tuple(dict.fromkeys(found))
         duplicated += len(found) - len(unique)
-        overflowed += max(0, len(unique) - MAX_EVIDENCE)
-        items.append(MeetingItem(content=item.content, evidence=unique))
+        # 자르는 것도 세는 것도 설정된 상한으로 합니다. 계약 상수를 보면 상한을 내려도
+        # 안 듣습니다 — `MeetingItem`의 절단은 그 아래에 남는 계약 지킴이입니다.
+        capped = unique[: limits.max_evidence]
+        overflowed += len(unique) - len(capped)
+        items.append(MeetingItem(content=item.content, evidence=capped))
     context.metrics.count_dropped(unknown, duplicated, overflowed)
-    if unknown or duplicated or overflowed:
+    excess = len(parsed.items) - len(kept)
+    if unknown or duplicated or overflowed or excess:
         logger.warning(
-            "근거를 버렸습니다: section=%s run_key=%s unknown=%d duplicated=%d overflowed=%d",
+            "버린 것이 있습니다: section=%s run_key=%s "
+            "unknown=%d duplicated=%d overflowed=%d items_over=%d",
             key,
             context.run_key,
             unknown,
             duplicated,
             overflowed,
+            excess,
         )
     return tuple(items)
 
