@@ -166,6 +166,11 @@ WARNING heymoa.infrastructure.llm.drift: Langfuse production이 코드와 갈렸
 **Langfuse를 못 읽은 것은 갈림으로 안 센다.** 따로 "확인 못 함"으로 세고 다른 줄로 경고한다.
 장애를 드리프트로 보고하면 경고를 아무도 안 믿게 된다.
 
+그래서 대조는 **요청 경로와 다른 원본**(`ProductionPrompts`)으로 읽는다. 요청 경로
+(`LangfusePrompts`)는 조회가 흔들려도 서비스를 살리려고 캐시된 옛 값이나 코드 상수로
+답하는데, 그 답으로 대조하면 Langfuse가 죽은 동안에도 계속 "같음"으로 보인다. 대조용
+원본은 캐시(`cache_ttl_seconds=0`)와 fallback을 건너뛰고, 못 읽으면 "확인 못 함"이 된다.
+
 사람이 지금 갈렸는지 보려면 `uv run python -m scripts.register_prompts --check`다. 올리지
 않고 이름별로 `같음`·`갈림`·`확인 못 함`만 찍고, 갈린 것이 있으면 exit 1이다. 이 종료 코드를
 읽는 파이프라인은 아직 없다 — 사람이 손으로 돌리는 진단이다.

@@ -90,6 +90,36 @@ def test_check는_production을_고치지_않는다() -> None:
     assert client.created == []
 
 
+class _RecordingClient(_Client):
+    """조회에 실린 인자를 남깁니다. 대조가 무엇을 읽었는지가 판정의 전부입니다."""
+
+    def __init__(self, existing: dict[str, str]) -> None:
+        super().__init__(existing)
+        self.seen: dict[str, Any] = {}
+
+    def get_prompt(self, name: str, /, **kwargs: Any) -> _Prompt:
+        self.seen.update(kwargs)
+        return super().get_prompt(name, **kwargs)
+
+
+def test_check는_캐시가_아니라_실제_production을_본다() -> None:
+    """캐시된 옛 값으로 대조하면 Langfuse가 죽은 동안 갈렸는데도 `같음`으로 찍힙니다."""
+    client = _RecordingClient({"chat/meeting": "내용"})
+
+    reg._check(client, {"chat/meeting": "내용"})
+
+    assert client.seen["cache_ttl_seconds"] == 0
+
+
+def test_check는_갈린_이름을_화면에_찍는다(capsys: pytest.CaptureFixture[str]) -> None:
+    """종료 코드만 1이면 어느 프롬프트를 올려야 하는지 모릅니다."""
+    client = _Client({"chat/meeting": "옛-내용"})
+
+    reg._check(client, {"chat/meeting": "새-내용"})
+
+    assert capsys.readouterr().out == "갈림  chat/meeting\n"
+
+
 def test_키가_없으면_check도_아무것도_안_하고_0으로_끝난다(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:

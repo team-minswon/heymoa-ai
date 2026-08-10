@@ -14,6 +14,7 @@ from heymoa.infrastructure.llm.prompts import (
     FETCH_TIMEOUT_SECONDS,
     MAX_RETRIES,
     LangfusePrompts,
+    ProductionPrompts,
     ResolvedPrompt,
     StaticPrompts,
     call_linked,
@@ -89,6 +90,51 @@ async def test_fallback이_쓰이면_링크를_만들지_않는다(monkeypatch: 
     resolved = await source.resolve("chat/meeting")
 
     assert (resolved.text, resolved.langfuse_prompt) == ("코드-상수", None)
+
+
+async def test_대조용_원본은_캐시를_건너뛴다(monkeypatch: pytest.MonkeyPatch) -> None:
+    """캐시된 옛 값은 지금 production이 아닙니다. 그것으로 대조하면 갈림이 안 보입니다."""
+    seen: dict[str, Any] = {}
+    monkeypatch.setattr(
+        prompts_module, "get_client", lambda: _Client(_Prompt("값", is_fallback=False), seen)
+    )
+
+    await ProductionPrompts().resolve("chat/meeting")
+
+    assert seen["cache_ttl_seconds"] == 0
+
+
+async def test_대조용_원본은_fallback을_안_준다(monkeypatch: pytest.MonkeyPatch) -> None:
+    """fallback을 주면 조회가 실패해도 코드 상수가 돌아와 `같음`으로 보입니다."""
+    seen: dict[str, Any] = {}
+    monkeypatch.setattr(
+        prompts_module, "get_client", lambda: _Client(_Prompt("값", is_fallback=False), seen)
+    )
+
+    await ProductionPrompts().resolve("chat/meeting")
+
+    assert "fallback" not in seen
+
+
+async def test_대조용_원본은_조회가_실패하면_예외를_낸다() -> None:
+    """부르는 쪽(`drift.audit`)이 이것을 "확인 못 함"으로 셉니다."""
+
+    class _Broken:
+        def get_prompt(self, name: str, /, **kwargs: Any) -> Any:
+            raise RuntimeError(name)
+
+    with pytest.raises(RuntimeError):
+        await ProductionPrompts(_Broken()).resolve("chat/meeting")
+
+
+async def test_대조용_원본은_받은_클라이언트를_쓴다() -> None:
+    """스크립트는 전역이 아니라 자기가 만든 클라이언트로 봅니다."""
+    seen: dict[str, Any] = {}
+    prompt = _Prompt("langfuse-에서-온-값", is_fallback=False)
+
+    resolved = await ProductionPrompts(_Client(prompt, seen)).resolve("chat/meeting")
+
+    assert (resolved.text, resolved.langfuse_prompt) == ("langfuse-에서-온-값", prompt)
 
 
 INSTRUCTIONS = [SystemMessage("지시")]

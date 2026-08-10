@@ -4,11 +4,17 @@ import asyncio
 import contextlib
 import logging
 from collections.abc import Mapping
+from types import SimpleNamespace
+from typing import Any
 
 import pytest
 
 from heymoa.infrastructure.llm import drift
-from heymoa.infrastructure.llm.prompts import PromptSource, ResolvedPrompt
+from heymoa.infrastructure.llm.prompts import (
+    ProductionPrompts,
+    PromptSource,
+    ResolvedPrompt,
+)
 
 
 class _Source(PromptSource):
@@ -150,3 +156,23 @@ async def test_대조가_터져도_루프가_안_죽는다(monkeypatch: pytest.M
     task.cancel()
 
     assert calls >= 2
+
+
+class _StaleCacheClient:
+    """Langfuse가 죽은 뒤의 SDK입니다.
+
+    캐시를 허용하면 만료된 옛 값을 `is_fallback=False`로 그대로 주고, 캐시를 건너뛰라고
+    하면 네트워크로 나가서 터집니다.
+    """
+
+    def get_prompt(self, name: str, /, **kwargs: Any) -> Any:
+        if kwargs.get("cache_ttl_seconds") != 0:
+            return SimpleNamespace(prompt="옛-본문", is_fallback=False)
+        raise RuntimeError("Langfuse가 응답하지 않습니다")
+
+
+async def test_랑퓨즈가_죽으면_만료_캐시를_같음으로_세지_않는다() -> None:
+    """대조용 원본이 캐시를 도로 쓰면 장애 내내 `같음`으로 보입니다. 리뷰가 잡은 자리입니다."""
+    report = await drift.audit(ProductionPrompts(_StaleCacheClient()), {"chat/meeting": "옛-본문"})
+
+    assert report.unverified == ("chat/meeting",)

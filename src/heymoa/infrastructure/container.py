@@ -43,7 +43,12 @@ from heymoa.infrastructure.context import TurnScopedContexts
 from heymoa.infrastructure.llm import drift
 from heymoa.infrastructure.llm.embeddings import build_embeddings
 from heymoa.infrastructure.llm.measure import TiktokenMeasure
-from heymoa.infrastructure.llm.prompts import LangfusePrompts, PromptSource, StaticPrompts
+from heymoa.infrastructure.llm.prompts import (
+    LangfusePrompts,
+    ProductionPrompts,
+    PromptSource,
+    StaticPrompts,
+)
 from heymoa.infrastructure.llm.registry import ModelRegistry
 from heymoa.infrastructure.persistence.analysis_archive import PgAnalysisArchive
 from heymoa.infrastructure.persistence.checkpoints import (
@@ -115,7 +120,7 @@ async def container(settings: Settings | None = None) -> AsyncGenerator[Containe
     server = _server_client(resolved.server)
     fallbacks = load_prompts()
     prompts = _prompts(resolved.observability, fallbacks)
-    audit = _start_prompt_audit(resolved.observability, prompts, fallbacks)
+    audit = _start_prompt_audit(resolved.observability, fallbacks)
     try:
         await pool.open(wait=True)
         checkpointer = create_checkpointer(pool)
@@ -137,16 +142,18 @@ async def container(settings: Settings | None = None) -> AsyncGenerator[Containe
 
 def _start_prompt_audit(
     settings: ObservabilitySettings,
-    prompts: PromptSource,
     fallbacks: Mapping[str, str],
 ) -> asyncio.Task[None] | None:
     """Langfuse를 켠 환경에서만, 코드와 production이 갈렸는지 주기로 봅니다.
+
+    요청 경로가 쓰는 원본을 여기에 넘기지 않습니다. 그쪽은 캐시와 fallback으로 답해서
+    Langfuse가 죽어도 "같음"으로 보입니다.
 
     돌려준 task를 부르는 쪽이 붙잡고 있어야 합니다. 놓으면 GC가 도중에 거둡니다.
     """
     if not settings.tracing_enabled:
         return None
-    return asyncio.create_task(drift.watch(prompts, fallbacks))
+    return asyncio.create_task(drift.watch(ProductionPrompts(), fallbacks))
 
 
 def _assemble(

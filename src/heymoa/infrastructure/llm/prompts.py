@@ -12,6 +12,7 @@ from heymoa.infrastructure.llm.caching import prefill
 
 __all__ = [
     "LangfusePrompts",
+    "ProductionPrompts",
     "PromptSource",
     "ResolvedPrompt",
     "StaticPrompts",
@@ -62,6 +63,36 @@ class LangfusePrompts(PromptSource):
             fetch_timeout_seconds=FETCH_TIMEOUT_SECONDS,
         )
         return ResolvedPrompt(prompt.prompt, None if prompt.is_fallback else prompt)
+
+
+class ProductionPrompts(PromptSource):
+    """대조 전용입니다. **캐시도 fallback도 안 씁니다.**
+
+    요청 경로(`LangfusePrompts`)는 조회가 흔들려도 서비스를 살리려고 캐시된 옛 값이나
+    코드 상수로 답합니다. 그 답으로 대조하면 Langfuse가 죽은 동안에도 계속 "같음"으로
+    보입니다. 여기서는 조회가 실패하면 예외를 그대로 내고, 부르는 쪽(`drift.audit`)이
+    그것을 "확인 못 함"으로 셉니다.
+
+    `client`를 안 주면 전역 클라이언트를 씁니다. 스크립트는 자기가 만든 것을 넘깁니다.
+    """
+
+    def __init__(self, client: Any | None = None) -> None:
+        self._client = client
+
+    async def resolve(self, name: str) -> ResolvedPrompt:
+        return await asyncio.to_thread(self._resolve, name)
+
+    def _resolve(self, name: str) -> ResolvedPrompt:
+        client = self._client if self._client is not None else get_client()
+        prompt = client.get_prompt(
+            name,
+            label="production",
+            type="text",
+            cache_ttl_seconds=0,
+            max_retries=MAX_RETRIES,
+            fetch_timeout_seconds=FETCH_TIMEOUT_SECONDS,
+        )
+        return ResolvedPrompt(prompt.prompt, prompt)
 
 
 async def call_linked(
