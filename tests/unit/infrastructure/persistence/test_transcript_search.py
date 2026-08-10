@@ -1,0 +1,88 @@
+"""검색이 **어떻게** 실패하는가.
+
+임베딩이나 색인이 답하지 않을 때 구현 쪽 예외가 그대로 올라가면, 그 도구를 부른 턴이
+통째로 죽습니다 — 한 메시지에 실린 형제 호출의 결과까지 같이 버려집니다. port가
+약속한 `SearchUnavailableError`로 좁혀지는지를 봅니다.
+"""
+
+from typing import Any
+
+import pytest
+from sqlalchemy.exc import OperationalError
+
+from heymoa.domain.exceptions import SearchUnavailableError
+from heymoa.domain.value_objects.search import NoteScope
+from heymoa.infrastructure.persistence.transcript_search import PgVectorTranscriptSearch
+
+SCOPE = NoteScope("w1", ("n1",))
+
+
+class _Embeddings:
+    """임베딩 대역입니다. `fails`를 주면 그것을 올립니다."""
+
+    def __init__(self, fails: Exception | None = None) -> None:
+        self._fails = fails
+
+    async def aembed_documents(self, texts: list[str]) -> list[list[float]]:
+        raise NotImplementedError
+
+    async def aembed_query(self, text: str) -> list[float]:
+        if self._fails:
+            raise self._fails
+        return [0.0] * 1536
+
+
+def _sessions(fails: Exception) -> Any:
+    """세션을 열면 터지는 팩토리입니다."""
+
+    def factory() -> Any:
+        raise fails
+
+    return factory
+
+
+def _search(embeddings: _Embeddings, sessions: Any = None) -> PgVectorTranscriptSearch:
+    return PgVectorTranscriptSearch(sessions, embeddings)
+
+
+async def test_임베딩이_터지면_검색_실패로_좁힌다() -> None:
+    search = _search(_Embeddings(RuntimeError("openai가 응답하지 않습니다")))
+
+    with pytest.raises(SearchUnavailableError):
+        await search.find_similar(SCOPE, "결제", 5)
+
+
+async def test_색인이_터지면_검색_실패로_좁힌다() -> None:
+    db = OperationalError("SELECT 1", {}, Exception("연결이 끊겼습니다"))
+    search = _search(_Embeddings(), _sessions(db))
+
+    with pytest.raises(SearchUnavailableError):
+        await search.find_similar(SCOPE, "결제", 5)
+
+
+async def test_실패_문구에_질의를_싣지_않는다() -> None:
+    """예외 원문을 그대로 실으면 질의와 전사 본문이 일반 로그에 섞입니다."""
+    search = _search(_Embeddings(RuntimeError("결제 실패율 4% 논의")))
+
+    with pytest.raises(SearchUnavailableError) as caught:
+        await search.find_similar(SCOPE, "결제", 5)
+
+    assert str(caught.value) == "RuntimeError"
+
+
+async def test_원인은_cause로_남긴다() -> None:
+    """문구에서 뺀 원문을 어디서도 못 보면 디버깅이 막힙니다."""
+    cause = RuntimeError("openai가 응답하지 않습니다")
+    search = _search(_Embeddings(cause))
+
+    with pytest.raises(SearchUnavailableError) as caught:
+        await search.find_similar(SCOPE, "결제", 5)
+
+    assert caught.value.__cause__ is cause
+
+
+async def test_범위가_비면_아무것도_안_부른다() -> None:
+    """빈 범위에 임베딩을 태우면 돈만 씁니다."""
+    search = _search(_Embeddings(RuntimeError("불리면 안 됩니다")))
+
+    assert await search.find_similar(NoteScope("w1", ()), "결제", 5) == []

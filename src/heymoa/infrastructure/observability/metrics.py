@@ -13,6 +13,8 @@ from contextlib import contextmanager
 from dataclasses import dataclass, field
 from typing import Any
 
+from heymoa.domain.value_objects.tool_call import fingerprint
+
 __all__ = [
     "ABORTED",
     "ANALYSIS",
@@ -50,6 +52,9 @@ TOOL = "tool"
 NONE = "없음"
 """아직 안 나온 값입니다. 0으로 남기면 "즉시"로 읽혀서 분포가 거짓말을 합니다."""
 
+SEQUENCE_LIMIT = 12
+"""로그 한 줄에 적는 도구 이름의 수입니다. 나머지는 `+N`으로 접습니다."""
+
 
 @dataclass(slots=True)
 class TurnMetrics:
@@ -73,6 +78,13 @@ class TurnMetrics:
 
     stages: dict[str, float] = field(default_factory=dict)
     """단계 이름 → 누적 초. `stage()`만 씁니다."""
+
+    open_stages: dict[str, int] = field(default_factory=dict)
+    stage_started: dict[str, float] = field(default_factory=dict)
+    """지금 열려 있는 구간의 수와, 그 이름이 처음 열린 시각입니다.
+
+    겹친 구간을 한 번만 세려고 둡니다. 세는 규칙은 `stage()`에 있습니다.
+    """
 
     entry: float | None = None
     """첫 단계가 시작되기까지 걸린 초입니다.
@@ -115,6 +127,42 @@ class TurnMetrics:
 
     events: int = 0
     tools: int = 0
+    """실행된 도구 호출의 수입니다. **왕복 수가 아닙니다.**
+
+    한 모델 응답이 도구를 넷 부르면 여기는 4이고 왕복은 1입니다. 근거를 몇 개
+    읽었나가 이 값이고, 그것은 왕복을 줄여도 유지돼야 하는 값입니다.
+    """
+
+    tool_batches: int = 0
+    """도구를 부른 모델 응답의 수입니다. 사용자가 기다린 왕복이 이것입니다.
+
+    병렬 호출을 켠 이득이 여기서만 보입니다. `tools`로 재면 호출 넷을 한 번에 묶은
+    턴이 넷을 차례로 돈 턴과 같은 값으로 남습니다.
+    """
+
+    tool_names: list[str] = field(default_factory=list)
+    tool_marks: list[str] = field(default_factory=list)
+    """부른 순서대로의 이름과 지문입니다.
+
+    개수만으로는 왕복이 왜 늘었는지 안 보입니다. 같은 조회를 다시 한 것인지 다른 것을
+    이어서 부른 것인지가 갈리는 자리라 순서를 남깁니다.
+    """
+
+    refusals: int = 0
+    """맡을 갈래가 없어 거절로 답한 모델 호출의 수입니다.
+
+    병렬 도구 호출을 켜면 서로 다른 갈래의 호출이 한 메시지에 섞일 수 있고, 그러면
+    거절 왕복이 하나 더 붙습니다. 줄이려던 것을 늘리는 자리라 세어 둡니다.
+    """
+
+    approval_wait: float = 0.0
+    approval_since: float | None = None
+    """사람이 승인 버튼을 누르기까지 기다린 시간입니다.
+
+    이 시간은 우리가 줄일 수 있는 것이 아닙니다. 총 소요에 섞인 채로는 "왕복을 줄여
+    몇 초를 얻었나"를 잴 수가 없어서 따로 셉니다.
+    """
+
     outcome: str = ABORTED
     """끝을 본 쪽이 덮어씁니다."""
 
@@ -123,14 +171,27 @@ class TurnMetrics:
 
     @contextmanager
     def stage(self, name: str) -> Generator[None]:
-        """그 구간에 쓴 시간을 누적합니다. 실패한 구간도 셉니다."""
+        """그 구간에 쓴 시간을 누적합니다. 실패한 구간도 셉니다.
+
+        같은 이름이 겹쳐 열리면 겹친 몫을 한 번만 셉니다. 병렬 도구 호출 둘이 각자
+        지속 시간을 더하면 벽시계보다 커져서 `residual_ms`가 음수가 됩니다.
+
+        **이름끼리는 안 섞습니다.** 서로 다른 이름이 겹치면 합이 총소요를 넘을 수
+        있습니다. 지금 노드 배치가 그것을 막고 있고, 계산식이 막는 것이 아닙니다.
+        """
         start = time.perf_counter()
         if self.entry is None:
             self.entry = start - self.started
+        if self.open_stages.get(name, 0) == 0:
+            self.stage_started[name] = start
+        self.open_stages[name] = self.open_stages.get(name, 0) + 1
         try:
             yield
         finally:
-            self.stages[name] = self.stages.get(name, 0.0) + (time.perf_counter() - start)
+            self.open_stages[name] -= 1
+            if self.open_stages[name] == 0:
+                spent = time.perf_counter() - self.stage_started[name]
+                self.stages[name] = self.stages.get(name, 0.0) + spent
 
     def mark_output(self) -> None:
         """처음 부른 것만 남습니다. 그 시점의 단계 시간도 같이 얼립니다."""
@@ -169,8 +230,29 @@ class TurnMetrics:
     def count_event(self) -> None:
         self.events += 1
 
-    def count_tool(self) -> None:
+    def count_tool(self, name: str, args: Any = None) -> None:
+        """도구 호출 하나입니다. 이름과 인자 지문을 순서대로 쌓습니다."""
         self.tools += 1
+        self.tool_names.append(name)
+        self.tool_marks.append(fingerprint(name, args))
+
+    def count_tool_batch(self) -> None:
+        """도구를 부른 모델 응답 하나입니다. 그 응답에 호출이 몇 개든 왕복은 하나입니다."""
+        self.tool_batches += 1
+
+    def count_refusal(self) -> None:
+        self.refusals += 1
+
+    def approval_requested(self) -> None:
+        """사용자에게 승인을 물은 시각입니다. 이미 기다리는 중이면 그대로 둡니다."""
+        if self.approval_since is None:
+            self.approval_since = time.perf_counter()
+
+    def approval_resolved(self) -> None:
+        """사용자가 답하고 턴이 이어진 시각입니다."""
+        if self.approval_since is not None:
+            self.approval_wait += time.perf_counter() - self.approval_since
+            self.approval_since = None
 
     def bind_trace(self, callbacks: list[Any]) -> None:
         """콜백이 남긴 trace id를 받아둡니다. 없으면 넘어갑니다."""
@@ -199,12 +281,15 @@ class TurnMetrics:
         return {"feature": self.feature, "run_key": self.run_key}
 
     def _emit(self) -> None:
+        # 승인만 받고 사용자가 안 돌아온 턴입니다. 세션이 닫힐 때까지가 대기입니다.
+        self.approval_resolved()
         total = time.perf_counter() - self.started
         logger.info(
             "실행 지표: feature=%s run_key=%s first_token_ms=%s total_ms=%d entry_ms=%d %s %s"
-            " residual_ms=%d prefill_tokens=%d cache_read_tokens=%d cache_write_tokens=%d"
-            " reasoning_tokens=%d output_tokens=%d dropped_unknown=%d dropped_duplicated=%d"
-            " dropped_overflowed=%d events=%d tools=%d outcome=%s",
+            " approval_wait_ms=%d residual_ms=%d prefill_tokens=%d cache_read_tokens=%d"
+            " cache_write_tokens=%d reasoning_tokens=%d output_tokens=%d dropped_unknown=%d"
+            " dropped_duplicated=%d dropped_overflowed=%d events=%d tools=%d tool_batches=%d"
+            " tool_seq=%s tool_repeats=%d refusals=%d outcome=%s",
             self.feature,
             self.run_key,
             NONE if self.first_output is None else _ms(self.first_output - self.started),
@@ -212,7 +297,8 @@ class TurnMetrics:
             _ms(self.entry or 0.0),
             self._stage_fields(),
             self._ttft_fields(),
-            _ms(total - (self.entry or 0.0) - sum(self.stages.values())),
+            _ms(self.approval_wait),
+            _ms(total - (self.entry or 0.0) - sum(self.stages.values()) - self.approval_wait),
             self.prefill_tokens,
             self.cache_read_tokens,
             self.cache_write_tokens,
@@ -223,9 +309,23 @@ class TurnMetrics:
             self.dropped_overflowed,
             self.events,
             self.tools,
+            self.tool_batches,
+            self._sequence(),
+            self._repeats(),
+            self.refusals,
             self.outcome,
         )
         self._score(total)
+
+    def _sequence(self) -> str:
+        """`transcripts.search>notes.read`처럼 냅니다. 길어지면 뒤를 `+N`으로 접습니다."""
+        head = self.tool_names[:SEQUENCE_LIMIT]
+        rest = len(self.tool_names) - len(head)
+        return ">".join([*head, *([f"+{rest}"] if rest else [])])
+
+    def _repeats(self) -> int:
+        """같은 도구를 같은 인자로 다시 부른 횟수입니다. 첫 호출은 안 셉니다."""
+        return len(self.tool_marks) - len(set(self.tool_marks))
 
     def _stage_fields(self) -> str:
         """`context_fetch_ms=120 assemble_ms=3 model_ms=1840`처럼 냅니다."""
@@ -276,7 +376,16 @@ class TurnMetrics:
         적중과 쓰기를 같이 남깁니다. 되돌리는 기준이 두 비율에 걸려 있습니다
         (`docs/decisions/2026-08-03-responses-api-without-server-state.md`).
         """
-        scores = [("total_seconds", total), ("tool_roundtrips", float(self.tools))]
+        scores = [
+            ("total_seconds", total),
+            # 사람을 기다린 시간을 뺀 몫입니다. `total_seconds`는 안 건드립니다.
+            # 그것을 고치면 이미 쌓인 분포와 비교가 끊깁니다.
+            ("busy_seconds", total - self.approval_wait),
+            # 호출 수입니다. 이름과 달리 왕복이 아니지만 정의를 안 바꿉니다 —
+            # 바꾸면 이미 쌓인 분포와 비교가 끊깁니다. 왕복은 아래 값이 갖습니다.
+            ("tool_roundtrips", float(self.tools)),
+            ("tool_batches", float(self.tool_batches)),
+        ]
         if self.first_output is not None:
             scores.append(("ttft_seconds", self.first_output - self.started))
         if self.output_tokens:

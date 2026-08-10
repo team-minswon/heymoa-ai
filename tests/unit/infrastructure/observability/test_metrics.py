@@ -6,6 +6,7 @@ SDK는 매번 "No active span" 경고만 뱉고 조용히 아무것도 안 했�
 나가서 아무도 안 봤습니다. 그래서 값까지 못박습니다.
 """
 
+import asyncio
 import logging
 import time
 from typing import Any
@@ -20,6 +21,7 @@ from heymoa.infrastructure.observability.metrics import (
     CONTEXT_FETCH,
     MODEL,
     OK,
+    SEQUENCE_LIMIT,
     TOOL,
     TurnMetrics,
     measure,
@@ -60,20 +62,22 @@ def _metrics() -> TurnMetrics:
 def _finished(trace_id: str | None) -> TurnMetrics:
     metrics = _metrics()
     metrics.mark_output()
-    metrics.count_tool()
+    metrics.count_tool("search", {"q": "가"})
     metrics.outcome = OK
     metrics.bind_trace([_Handler(trace_id)])
     metrics.done()
     return metrics
 
 
-def test_실행의_trace에_점수_셋이_붙는다(client: _Client) -> None:
+def test_실행의_trace에_점수_다섯이_붙는다(client: _Client) -> None:
     _finished("trace-abc")
 
     assert {score["name"] for score in client.scores} == {
         "ttft_seconds",
         "total_seconds",
+        "busy_seconds",
         "tool_roundtrips",
+        "tool_batches",
     }
 
 
@@ -510,3 +514,296 @@ def test_토큰_값이_수가_아니면_0으로_세고_실행을_안_끊는다(u
     counted = (metrics.prefill_tokens, metrics.cache_read_tokens, metrics.reasoning_tokens)
 
     assert counted == (0, 0, 0)
+
+
+def _called(metrics: TurnMetrics, *calls: tuple[str, Any]) -> None:
+    for name, args in calls:
+        metrics.count_tool(name, args)
+
+
+def test_무엇을_어떤_순서로_불렀나가_한_줄에_남는다(caplog: pytest.LogCaptureFixture) -> None:
+    """개수만으로는 왕복이 왜 늘었는지 못 봅니다. 이름 순서가 그것을 말합니다."""
+    with caplog.at_level(logging.INFO), measure(CHAT, "chat-1", []) as metrics:
+        _called(metrics, ("search", {"q": "가"}), ("read", {"id": "1"}), ("read", {"id": "2"}))
+
+    assert _fields(caplog)["tool_seq"] == "search>read>read"
+
+
+def test_같은_인자로_다시_부른_것을_센다(caplog: pytest.LogCaptureFixture) -> None:
+    with caplog.at_level(logging.INFO), measure(CHAT, "chat-1", []) as metrics:
+        _called(metrics, ("search", {"q": "가"}), ("search", {"q": "가"}))
+
+    assert _fields(caplog)["tool_repeats"] == "1"
+
+
+def test_인자가_다르면_반복이_아니다(caplog: pytest.LogCaptureFixture) -> None:
+    with caplog.at_level(logging.INFO), measure(CHAT, "chat-1", []) as metrics:
+        _called(metrics, ("search", {"q": "가"}), ("search", {"q": "나"}))
+
+    assert _fields(caplog)["tool_repeats"] == "0"
+
+
+def test_도구가_많으면_이름_목록을_접는다(caplog: pytest.LogCaptureFixture) -> None:
+    """로그 한 줄이 폭주하면 그 줄을 읽는 것 자체가 안 됩니다."""
+    with caplog.at_level(logging.INFO), measure(CHAT, "chat-1", []) as metrics:
+        _called(metrics, *((f"t{n}", {"n": n}) for n in range(15)))
+
+    assert _fields(caplog)["tool_seq"].endswith(">+3")
+
+
+def test_인자가_없어도_계측이_안_터진다(caplog: pytest.LogCaptureFixture) -> None:
+    """계측이 본 기능을 끊으면 안 됩니다."""
+    with caplog.at_level(logging.INFO), measure(CHAT, "chat-1", []) as metrics:
+        metrics.count_tool("search", None)
+
+    assert _fields(caplog)["tool_seq"] == "search"
+
+
+def test_도구를_안_불러도_두_필드가_나온다(caplog: pytest.LogCaptureFixture) -> None:
+    """필드가 사라지면 대시보드 쿼리가 그 턴만 통째로 뺍니다."""
+    with caplog.at_level(logging.INFO), measure(CHAT, "chat-1", []):
+        pass
+
+    got = _fields(caplog)
+
+    assert (got.get("tool_seq"), got.get("tool_repeats")) == ("", "0")
+
+
+def test_승인을_기다린_시간이_따로_남는다(caplog: pytest.LogCaptureFixture) -> None:
+    """이 값이 총 소요에 섞여 있으면 "왕복을 줄여 몇 초를 얻었나"를 잴 수가 없습니다."""
+    with caplog.at_level(logging.INFO), measure(CHAT, "chat-1", []) as metrics:
+        metrics.approval_requested()
+        time.sleep(0.02)
+        metrics.approval_resolved()
+
+    assert int(_fields(caplog)["approval_wait_ms"]) >= 19
+
+
+def test_승인이_없던_턴은_대기가_0이다(caplog: pytest.LogCaptureFixture) -> None:
+    """`없음`이 아닙니다. 실제로 0초를 기다렸습니다."""
+    with caplog.at_level(logging.INFO), measure(CHAT, "chat-1", []):
+        pass
+
+    assert _fields(caplog)["approval_wait_ms"] == "0"
+
+
+def test_승인을_두_번_받으면_대기가_더해진다(caplog: pytest.LogCaptureFixture) -> None:
+    with caplog.at_level(logging.INFO), measure(CHAT, "chat-1", []) as metrics:
+        for _ in range(2):
+            metrics.approval_requested()
+            time.sleep(0.02)
+            metrics.approval_resolved()
+
+    assert int(_fields(caplog)["approval_wait_ms"]) >= 39
+
+
+def test_사용자가_안_돌아오면_닫힐_때까지가_대기다(caplog: pytest.LogCaptureFixture) -> None:
+    """승인 요청만 하고 끝난 턴입니다. 기다린 시간을 0으로 적으면 그 턴이 빠릅니다."""
+    with caplog.at_level(logging.INFO), measure(CHAT, "chat-1", []) as metrics:
+        metrics.approval_requested()
+        time.sleep(0.02)
+
+    assert int(_fields(caplog)["approval_wait_ms"]) >= 19
+
+
+def test_승인_대기는_잔차에서_빠진다(caplog: pytest.LogCaptureFixture) -> None:
+    """빼지 않으면 사람을 기다린 시간이 계측 못 한 시간으로 읽힙니다."""
+    with caplog.at_level(logging.INFO), measure(CHAT, "chat-1", []) as metrics:
+        metrics.approval_requested()
+        time.sleep(0.02)
+        metrics.approval_resolved()
+
+    got = _fields(caplog)
+
+    assert int(got["residual_ms"]) < int(got["approval_wait_ms"])
+
+
+def test_승인_대기를_뺀_시간이_점수로_남는다(client: _Client) -> None:
+    """`total_seconds`는 안 건드립니다. 기존 분포와 비교가 끊깁니다."""
+    metrics = _metrics()
+    metrics.approval_requested()
+    time.sleep(0.02)
+    metrics.approval_resolved()
+    metrics.bind_trace([_Handler("trace-abc")])
+    metrics.done()
+
+    scores = {score["name"]: score["value"] for score in client.scores}
+
+    assert scores["busy_seconds"] < scores["total_seconds"]
+
+
+def test_승인만_받고_끝난_턴은_끝을_못_본_것으로_남는다(caplog: pytest.LogCaptureFixture) -> None:
+    """대기가 길다고 성공으로 세면, 사람이 답을 안 준 턴이 느린 성공 턴으로 보입니다."""
+    with caplog.at_level(logging.INFO), measure(CHAT, "chat-1", []) as metrics:
+        metrics.approval_requested()
+        time.sleep(0.005)
+
+    assert _fields(caplog)["outcome"] == ABORTED
+
+
+def test_뺀_만큼이_승인_대기와_같다(client: _Client) -> None:
+    """작기만 하면 되는 것이 아닙니다. 다른 값을 빼면 얻은 초를 잘못 셉니다."""
+    metrics = _metrics()
+    metrics.approval_requested()
+    time.sleep(0.02)
+    metrics.approval_resolved()
+    metrics.bind_trace([_Handler("trace-abc")])
+    metrics.done()
+
+    scores = {score["name"]: score["value"] for score in client.scores}
+
+    assert scores["total_seconds"] - scores["busy_seconds"] == pytest.approx(
+        metrics.approval_wait, abs=0.001
+    )
+
+
+def test_거절_갈래로_간_횟수가_남는다(caplog: pytest.LogCaptureFixture) -> None:
+    """병렬 호출을 켜면 갈래가 섞여 거절이 늘 수 있습니다. 그것을 세는 자리가 여기입니다."""
+    with caplog.at_level(logging.INFO), measure(CHAT, "chat-1", []) as metrics:
+        metrics.count_refusal()
+
+    assert _fields(caplog)["refusals"] == "1"
+
+
+def test_거절이_없으면_0으로_남는다(caplog: pytest.LogCaptureFixture) -> None:
+    with caplog.at_level(logging.INFO), measure(CHAT, "chat-1", []):
+        pass
+
+    assert _fields(caplog)["refusals"] == "0"
+
+
+async def _busy(metrics: TurnMetrics, name: str, seconds: float) -> None:
+    """그 이름의 구간을 열고 `seconds`만큼 다른 일에 양보합니다."""
+    with metrics.stage(name):
+        await asyncio.sleep(seconds)
+
+
+async def test_겹친_도구_시간을_두_번_세지_않는다(caplog: pytest.LogCaptureFixture) -> None:
+    """병렬 호출 둘이 각자 100ms를 더하면 벽시계 100ms짜리 턴이 200ms로 남습니다."""
+    with caplog.at_level(logging.INFO), measure(CHAT, "chat-1", []) as metrics:
+        await asyncio.gather(_busy(metrics, TOOL, 0.05), _busy(metrics, TOOL, 0.05))
+
+    assert int(_fields(caplog)["tool_ms"]) < 80
+
+
+async def test_겹쳐도_잔차가_음수가_안_된다(caplog: pytest.LogCaptureFixture) -> None:
+    """잔차는 총소요에서 잰 층을 뺀 몫입니다. 음수는 정의를 어긴 값입니다."""
+    with caplog.at_level(logging.INFO), measure(CHAT, "chat-1", []) as metrics:
+        await asyncio.gather(_busy(metrics, TOOL, 0.05), _busy(metrics, TOOL, 0.05))
+
+    assert int(_fields(caplog)["residual_ms"]) >= 0
+
+
+async def test_겹치지_않으면_시간이_그대로_합쳐진다(caplog: pytest.LogCaptureFixture) -> None:
+    """순차로 돈 두 호출은 지금까지와 같은 값이어야 합니다."""
+    with caplog.at_level(logging.INFO), measure(CHAT, "chat-1", []) as metrics:
+        await _busy(metrics, TOOL, 0.02)
+        await _busy(metrics, TOOL, 0.02)
+
+    assert int(_fields(caplog)["tool_ms"]) >= 39
+
+
+async def test_이름이_다르면_각자의_벽시계를_잰다(caplog: pytest.LogCaptureFixture) -> None:
+    """도구와 모델이 서로의 몫을 깎으면 층별 분해가 무너집니다."""
+    with caplog.at_level(logging.INFO), measure(CHAT, "chat-1", []) as metrics:
+        await asyncio.gather(_busy(metrics, TOOL, 0.03), _busy(metrics, MODEL, 0.03))
+
+    got = _fields(caplog)
+
+    assert (int(got["tool_ms"]) >= 29, int(got["model_ms"]) >= 29) == (True, True)
+
+
+def test_같은_이름을_중첩하면_바깥_구간만_센다(caplog: pytest.LogCaptureFixture) -> None:
+    with caplog.at_level(logging.INFO), measure(CHAT, "chat-1", []) as metrics:
+        with metrics.stage(TOOL):
+            with metrics.stage(TOOL):
+                time.sleep(0.02)
+
+    assert int(_fields(caplog)["tool_ms"]) < 35
+
+
+def test_겹친_구간이_예외로_끝나도_시간이_남는다(caplog: pytest.LogCaptureFixture) -> None:
+    """터진 호출의 시간이 사라지면 도구 비율이 거짓이 됩니다."""
+    with caplog.at_level(logging.INFO), measure(CHAT, "chat-1", []) as metrics:
+        with pytest.raises(RuntimeError):
+            with metrics.stage(TOOL):
+                time.sleep(0.02)
+                raise RuntimeError("터졌습니다")
+
+    assert int(_fields(caplog)["tool_ms"]) >= 19
+
+
+def test_딱_상한만큼_부르면_안_접는다(caplog: pytest.LogCaptureFixture) -> None:
+    """상한에서 하나 모자란 자리와 넘은 자리를 같이 다루면 이름 하나가 조용히 사라집니다."""
+    with caplog.at_level(logging.INFO), measure(CHAT, "chat-1", []) as metrics:
+        for index in range(SEQUENCE_LIMIT):
+            metrics.count_tool(f"t{index}", {"n": index})
+
+    assert _fields(caplog)["tool_seq"] == ">".join(f"t{index}" for index in range(SEQUENCE_LIMIT))
+
+
+def test_하나를_더_부르면_그_하나만_접힌다(caplog: pytest.LogCaptureFixture) -> None:
+    with caplog.at_level(logging.INFO), measure(CHAT, "chat-1", []) as metrics:
+        for index in range(SEQUENCE_LIMIT + 1):
+            metrics.count_tool(f"t{index}", {"n": index})
+
+    assert _fields(caplog)["tool_seq"].endswith(">+1")
+
+
+def test_같은_호출_셋이면_반복이_둘이다(caplog: pytest.LogCaptureFixture) -> None:
+    """첫 호출은 반복이 아닙니다. 세 번 부른 턴을 1로 세면 왕복이 얼마나 헛돌았는지가 줄어듭니다."""
+    with caplog.at_level(logging.INFO), measure(CHAT, "chat-1", []) as metrics:
+        for _ in range(3):
+            metrics.count_tool("search", {"q": "회의"})
+
+    assert _fields(caplog)["tool_repeats"] == "2"
+
+
+def test_한_응답이_도구_넷을_불러도_왕복은_하나다(caplog: pytest.LogCaptureFixture) -> None:
+    """병렬로 묶은 이득이 왕복 수에 나타나는 자리입니다. 호출 수로 세면 안 줄어 보입니다."""
+    with caplog.at_level(logging.INFO), measure(CHAT, "chat-1", []) as metrics:
+        metrics.count_tool_batch()
+        for index in range(4):
+            metrics.count_tool("read", {"n": index})
+
+    assert _fields(caplog)["tool_batches"] == "1"
+
+
+def test_호출_수는_왕복과_따로_남는다(caplog: pytest.LogCaptureFixture) -> None:
+    """근거를 몇 개 읽었나는 왕복이 줄어도 유지돼야 합니다. 둘을 한 값으로 합치면 못 봅니다."""
+    with caplog.at_level(logging.INFO), measure(CHAT, "chat-1", []) as metrics:
+        metrics.count_tool_batch()
+        for index in range(4):
+            metrics.count_tool("read", {"n": index})
+
+    assert _fields(caplog)["tools"] == "4"
+
+
+def test_왕복을_두_번_돌면_둘로_쌓인다(caplog: pytest.LogCaptureFixture) -> None:
+    with caplog.at_level(logging.INFO), measure(CHAT, "chat-1", []) as metrics:
+        for _ in range(2):
+            metrics.count_tool_batch()
+            metrics.count_tool("read", {})
+
+    assert _fields(caplog)["tool_batches"] == "2"
+
+
+def test_도구를_안_부른_턴은_왕복이_0이다(caplog: pytest.LogCaptureFixture) -> None:
+    with caplog.at_level(logging.INFO), measure(CHAT, "chat-1", []):
+        pass
+
+    assert _fields(caplog)["tool_batches"] == "0"
+
+
+def test_왕복_수가_점수로도_남는다(client: _Client) -> None:
+    """`tool_roundtrips`는 호출 수 그대로 둡니다. 정의를 바꾸면 쌓인 분포와 비교가 끊깁니다."""
+    metrics = _metrics()
+    metrics.count_tool_batch()
+    metrics.count_tool("read", {"n": 1})
+    metrics.count_tool("read", {"n": 2})
+    metrics.bind_trace([_Handler("trace-abc")])
+    metrics.done()
+
+    scores = {score["name"]: score["value"] for score in client.scores}
+
+    assert (scores["tool_batches"], scores["tool_roundtrips"]) == (1.0, 2.0)

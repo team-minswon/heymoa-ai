@@ -8,11 +8,12 @@
 있고, 갈리면 "왜 멈췄나"가 거짓이 됩니다.
 """
 
-import json
 from collections.abc import Mapping, Sequence
 from typing import Any
 
 from langchain_core.messages import AIMessage, AnyMessage, ToolMessage
+
+from heymoa.domain.value_objects.tool_call import fingerprint
 
 __all__ = [
     "FAILED",
@@ -39,8 +40,8 @@ def repeats(messages: Sequence[AnyMessage]) -> bool:
     ]
     if len(calls) < 2:
         return False
-    last = _fingerprint(calls[-1])
-    return any(_fingerprint(call) == last for call in calls[:-1])
+    last = _of(calls[-1])
+    return any(_of(call) == last for call in calls[:-1])
 
 
 def consecutive_failures(messages: Sequence[AnyMessage]) -> int:
@@ -85,5 +86,5 @@ def executed(messages: Sequence[AnyMessage]) -> str:
     return f"이미 실행된 것입니다:\n{lines}"
 
 
-def _fingerprint(call: Mapping[str, Any]) -> str:
-    return f"{call.get('name')}:{json.dumps(call.get('args'), sort_keys=True, default=str)}"
+def _of(call: Mapping[str, Any]) -> str:
+    return fingerprint(call.get("name"), call.get("args"))

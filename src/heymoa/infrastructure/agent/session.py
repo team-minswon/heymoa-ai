@@ -60,6 +60,8 @@ class GraphSession(AgentSession):
         if resume is None:
             self._message_id = uuid4().hex
             yield TurnStarted(self._context.turn.chat_id, self._message_id)
+        else:
+            self._context.metrics.approval_resolved()
         try:
             async for event in self._run(config, self._payload(resume)):
                 yield self._counted(event)
@@ -87,7 +89,9 @@ class GraphSession(AgentSession):
             if event.delta.strip():
                 metrics.mark_output()
         elif isinstance(event, ToolStarted):
-            metrics.count_tool()
+            metrics.count_tool(event.tool, event.args)
+        elif isinstance(event, ApprovalRequested):
+            metrics.approval_requested()
         elif isinstance(event, TurnFailed):
             metrics.outcome = ERROR
         elif isinstance(event, TurnFinished):

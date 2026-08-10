@@ -4,7 +4,8 @@
 `ToolMessage.content`에는 그대로 담기고, 여기서 만드는 요약이 그 사본입니다.
 """
 
-from typing import cast
+from types import SimpleNamespace
+from typing import Any, cast
 
 from langchain_core.messages import AIMessage, ToolMessage
 
@@ -19,6 +20,7 @@ from heymoa.infrastructure.agent.branches import refusal
 from heymoa.infrastructure.agent.state import MESSAGES, AgentState
 from heymoa.infrastructure.agent.stream.events import SUMMARY_CHARS, TOOL_FAILED, GraphEvents
 from heymoa.infrastructure.agent.stream.roles import NodeRoles
+from heymoa.infrastructure.observability import CHAT, TurnMetrics
 from heymoa.infrastructure.tools import default_catalog
 from heymoa.infrastructure.tools.result import success
 
@@ -167,6 +169,11 @@ def test_거절_카드에_도구_명단을_안_싣는다() -> None:
     assert "linear_list_teams" not in str(event.summary)
 
 
+def _runtime() -> Any:
+    """거절 노드가 계측에 닿는 길만 채운 대역입니다."""
+    return SimpleNamespace(context=SimpleNamespace(metrics=TurnMetrics(feature=CHAT, run_key="c")))
+
+
 def test_진짜_거절_노드의_답은_고정_문구가_된다() -> None:
     """**손으로 만든 `ToolMessage`로만 보면 갈래가 바뀌어도 안 빨개집니다.**
 
@@ -178,7 +185,7 @@ def test_진짜_거절_노드의_답은_고정_문구가_된다() -> None:
     asked = AIMessage(content="", tool_calls=[call])
     list(events.updates(ROOT, {ANSWERS: {MESSAGES: [asked]}}))
     refused = refusal.branch(["linear_list_teams", "handoff__notion"]).graph(
-        cast(AgentState, {MESSAGES: [asked]})
+        cast(AgentState, {MESSAGES: [asked]}), _runtime()
     )
 
     found = list(events.updates(ROOT, {refusal.NODE: refused}))

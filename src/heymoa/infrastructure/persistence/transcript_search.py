@@ -7,6 +7,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from sqlalchemy.orm import Mapped, mapped_column
 
 from heymoa.application.interfaces.transcript_search import TranscriptSearch
+from heymoa.domain.exceptions import SearchUnavailableError
 from heymoa.domain.value_objects.search import NoteScope, SearchHit
 from heymoa.domain.value_objects.transcript_chunk import TranscriptChunk
 from heymoa.infrastructure.persistence.engine import Base
@@ -70,20 +71,29 @@ class PgVectorTranscriptSearch(TranscriptSearch):
             await session.commit()
 
     async def find_similar(self, scope: NoteScope, query: str, limit: int) -> list[SearchHit]:
+        """임베딩과 색인의 실패를 여기서 좁힙니다.
+
+        하나라도 밖으로 새면 이 도구를 부른 턴이 통째로 죽습니다 — 한 메시지에 실린
+        형제 호출의 결과까지 같이 버려집니다.
+        """
         if not scope:
             return []
-        vector = await self._embeddings.aembed_query(query)
-        # 코사인 거리로 정렬해야 HNSW 인덱스를 탑니다.
-        distance = TranscriptEmbeddingRow.embedding.cosine_distance(vector)
-        async with self._session_factory() as session:
-            rows = await session.execute(
-                select(
-                    TranscriptEmbeddingRow.note_id,
-                    TranscriptEmbeddingRow.text,
-                    TranscriptEmbeddingRow.start_ms,
+        try:
+            vector = await self._embeddings.aembed_query(query)
+            # 코사인 거리로 정렬해야 HNSW 인덱스를 탑니다.
+            distance = TranscriptEmbeddingRow.embedding.cosine_distance(vector)
+            async with self._session_factory() as session:
+                rows = await session.execute(
+                    select(
+                        TranscriptEmbeddingRow.note_id,
+                        TranscriptEmbeddingRow.text,
+                        TranscriptEmbeddingRow.start_ms,
+                    )
+                    .where(TranscriptEmbeddingRow.note_id.in_(scope.note_ids))
+                    .order_by(distance)
+                    .limit(limit)
                 )
-                .where(TranscriptEmbeddingRow.note_id.in_(scope.note_ids))
-                .order_by(distance)
-                .limit(limit)
-            )
-        return [SearchHit(note_id=r[0], text=r[1], start_ms=r[2]) for r in rows.all()]
+            return [SearchHit(note_id=r[0], text=r[1], start_ms=r[2]) for r in rows.all()]
+        except Exception as exc:
+            # 예외 원문을 메시지에 넣지 않습니다. 질의와 전사 본문이 일반 로그에 섞입니다.
+            raise SearchUnavailableError(type(exc).__name__) from exc

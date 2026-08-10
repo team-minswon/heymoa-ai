@@ -42,7 +42,10 @@ def build_model_node(
             )
         with metrics.stage(ASSEMBLE):
             tools = binding.visible(runtime.context)
-            bound = model.bind_tools(tools, parallel_tool_calls=False) if tools else model
+            # 한 번에 여러 도구를 부르게 둡니다. 노트 넷을 읽는 턴이 왕복 넷이 아니라
+            # 하나가 됩니다. 되돌리는 조건은
+            # `docs/decisions/2026-08-06-parallel-direct-tool-calls.md`에 있습니다.
+            bound = model.bind_tools(tools, parallel_tool_calls=True) if tools else model
             # 접은 사본을 넘깁니다. 상태는 그대로 둡니다 — 접는 것을 되돌릴 수
             # 없게 되고, 다음 턴에 더 접을 수도 없습니다.
             messages = fold(
@@ -55,6 +58,9 @@ def build_model_node(
         if not isinstance(response, AIMessage):
             raise TypeError("채팅 모델이 AIMessage를 반환하지 않았습니다")
         metrics.record_usage(response.usage_metadata)
+        # 이 응답이 도구를 부르면 왕복이 하나 더 붙습니다. 호출이 몇 개든 하나입니다.
+        if response.tool_calls:
+            metrics.count_tool_batch()
         return {
             MESSAGES: [response],
             TURN_CONTENT: state.get(TURN_CONTENT, "") + text_of(response.content),

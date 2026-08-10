@@ -53,6 +53,9 @@ def build_model_node(
         if not isinstance(response, AIMessage):
             raise TypeError("채팅 모델이 AIMessage를 반환하지 않았습니다")
         metrics.record_usage(response.usage_metadata)
+        # provider의 왕복도 사용자가 기다린 왕복입니다. 오케스트레이터와 같이 셉니다.
+        if response.tool_calls:
+            metrics.count_tool_batch()
         # 도구를 부를 때의 계획 문장만 사용자에게 흘립니다. 마지막 답은 오케스트레이터가
         # 다시 쓰므로 여기서 흘리면 같은 말이 두 번 나갑니다.
         content = text_of(response.content) if response.tool_calls else ""

@@ -4,6 +4,7 @@ __all__ = [
     "ApprovalNotFoundError",
     "ContextUnavailableError",
     "DomainError",
+    "SearchUnavailableError",
 ]
 
 
@@ -21,6 +22,10 @@ class AnalysisTimeoutError(AnalysisFailedError):
 
 class ContextUnavailableError(DomainError):
     """대화에 필요한 노트 맥락을 가져오지 못했습니다."""
+
+
+class SearchUnavailableError(DomainError):
+    """전사를 찾지 못했습니다. 색인이나 임베딩이 답하지 않습니다."""
 
 
 class ApprovalNotFoundError(DomainError):

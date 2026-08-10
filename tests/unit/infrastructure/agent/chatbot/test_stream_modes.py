@@ -4,11 +4,12 @@
 같이 바뀌고, **답이 화면에 안 나오는데 턴은 성공으로 끝납니다.**
 """
 
+import asyncio
 from collections.abc import AsyncIterator
 from typing import Any, cast
 
 import pytest
-from langchain_core.messages import AIMessageChunk
+from langchain_core.messages import AIMessage, AIMessageChunk
 
 from heymoa.application.dto.credentials import ToolCredentials
 from heymoa.application.dto.turn_events import TextDelta, TurnFailed
@@ -17,6 +18,7 @@ from heymoa.domain.entities.chat import ChatKind, ChatScope, ChatTurn
 from heymoa.domain.value_objects.approval import ApprovalDecision
 from heymoa.infrastructure.agent import session as session_module
 from heymoa.infrastructure.agent.session import NO_ANSWER, GraphSession
+from heymoa.infrastructure.agent.state import MESSAGES
 from heymoa.infrastructure.agent.stream.events import GraphEvents
 from heymoa.infrastructure.agent.stream.roles import NodeRoles
 from heymoa.infrastructure.observability import CHAT, TurnMetrics
@@ -51,16 +53,24 @@ class _Snapshot:
 class _FakeGraph:
     """`astream`이 무엇을 받았는지만 기록합니다."""
 
-    def __init__(self, content: str = "답", usage: Any = None, approvals: int = 0) -> None:
+    def __init__(
+        self,
+        content: str = "답",
+        usage: Any = None,
+        approvals: int = 0,
+        calls: list[tuple[str, dict[str, Any]]] | None = None,
+    ) -> None:
         self.stream_mode: Any = None
         self._content = content
         self._usage = usage
         self._approvals = approvals
+        self._calls = calls or []
 
     def astream(self, payload: Any, **kwargs: Any) -> AsyncIterator[Any]:
         self.stream_mode = kwargs["stream_mode"]
         content = self._content
         usage = self._usage
+        calls = self._calls
         metrics = kwargs["context"].metrics
 
         async def items() -> AsyncIterator[Any]:
@@ -72,6 +82,9 @@ class _FakeGraph:
                     "messages",
                     (AIMessageChunk(content=content), {"langgraph_node": ANSWERS}),
                 )
+            for index, (name, args) in enumerate(calls):
+                asked = AIMessage("", tool_calls=[{"name": name, "args": args, "id": f"c{index}"}])
+                yield ((), "updates", {ANSWERS: {MESSAGES: [asked]}})
 
         return items()
 
@@ -165,3 +178,70 @@ async def test_승인으로_조각나도_출력_토큰이_한_값으로_쌓인�
         pass
 
     assert context.metrics.output_tokens == 60
+
+
+async def test_승인을_기다린_시간이_턴에_쌓인다() -> None:
+    """사람이 버튼을 누르기까지가 지금 총 소요에 통째로 섞여 있습니다.
+
+    실측에서 536초 턴의 300초가 이것이었습니다. 떼어 놓지 않으면 왕복을 줄여 얻은
+    초를 잴 수가 없습니다.
+    """
+    context = _context()
+    session = _session(_FakeGraph(approvals=1), context)
+
+    async for _ in session.stream():
+        pass
+    await asyncio.sleep(0.02)
+    async for _ in session.stream(resume=ApprovalDecision.APPROVED):
+        pass
+
+    assert context.metrics.approval_wait >= 0.019
+
+
+async def test_승인이_없던_턴은_대기가_안_쌓인다() -> None:
+    context = _context()
+    session = _session(_FakeGraph(), context)
+
+    async for _ in session.stream():
+        pass
+
+    assert context.metrics.approval_wait == 0.0
+
+
+async def _marks(*calls: tuple[str, dict[str, Any]]) -> list[str]:
+    """세션을 한 번 돌리고 계측에 쌓인 도구 지문을 냅니다."""
+    context = _context()
+    session = _session(_FakeGraph(calls=list(calls)), context)
+
+    async for _ in session.stream():
+        pass
+    return context.metrics.tool_marks
+
+
+async def test_같은_인자로_두_번_부른_것은_한_지문으로_쌓인다() -> None:
+    """세션이 반복 판정의 유일한 입력입니다. 여기서 안 세면 `tool_repeats`가 늘 0입니다."""
+    marks = await _marks(
+        ("linear_list_teams", {"query": "회의"}), ("linear_list_teams", {"query": "회의"})
+    )
+
+    assert len(set(marks)) == 1
+
+
+async def test_인자가_다르면_다른_지문으로_쌓인다() -> None:
+    """인자를 안 넘기면 둘 다 이름만 남아서, 다른 조회가 반복으로 세집니다."""
+    marks = await _marks(
+        ("linear_list_teams", {"query": "회의"}), ("linear_list_teams", {"query": "일정"})
+    )
+
+    assert len(set(marks)) == 2
+
+
+async def test_부른_순서대로_계약_이름이_쌓인다() -> None:
+    """`tool_seq`가 모델이 보는 이름과 계약 이름 사이에서 흔들리면 로그를 못 읽습니다."""
+    context = _context()
+    session = _session(_FakeGraph(calls=[("linear_list_teams", {})]), context)
+
+    async for _ in session.stream():
+        pass
+
+    assert context.metrics.tool_names == ["linear.list_teams"]

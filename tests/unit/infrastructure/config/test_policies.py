@@ -102,10 +102,10 @@ def test_프롬프트가_말하는_전사_형식이_실제_렌더와_같다() ->
     assert all(shape in prompts[section.prompt] for section in load_analysis_policy().sections)
 
 
-CODE_PROMPTS = {"chat/rejection"}
-"""yml이 아니라 코드 상수로 있는 이름입니다 (`agent/builder.py`의 `REJECTION_PROMPT`).
+CODE_PROMPTS = {"chat/rejection", "chat/duplicate"}
+"""yml이 아니라 코드 상수로 있는 이름입니다 (`agent/builder.py`의 `REJECTION_PROMPT`·`DUPLICATE_PROMPT`).
 
-거절 문구는 역할마다 다를 이유가 없어서 정책에 안 넣었습니다. 이름을 여기 베껴 적는
+거절 문구와 중복 조회 안내는 역할마다 다를 이유가 없어서 정책에 안 넣었습니다. 이름을 여기 베껴 적는
 이유는 이 파일이 그래프 모듈을 import하지 않기 위해서고, 상수가 바뀌면 그쪽 테스트가 잡습니다.
 """
 

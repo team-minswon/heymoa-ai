@@ -21,4 +21,8 @@ class TranscriptSearch(ABC):
 
     @abstractmethod
     async def find_similar(self, scope: NoteScope, query: str, limit: int) -> list[SearchHit]:
-        """범위 안에서만 찾습니다. 범위 밖 노트는 결과에 못 나옵니다."""
+        """범위 안에서만 찾습니다. 범위 밖 노트는 결과에 못 나옵니다.
+
+        못 찾으면 `SearchUnavailableError`입니다. 부르는 쪽이 도구 하나의 실패로
+        다룰 수 있게, 구현 쪽 예외를 그대로 올리지 않습니다.
+        """
