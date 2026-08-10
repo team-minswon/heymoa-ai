@@ -347,7 +347,45 @@ def test_점수_한_쪽을_못_받으면_올린다() -> None:
     )
 
     with pytest.raises(loops.UnavailableError):
-        loops._scores(reader, loops.ROUNDTRIPS, since=None)  # type: ignore[arg-type]
+        loops._scores(reader, loops.ROUNDTRIPS, since=None, sleep=lambda _s: None)  # type: ignore[arg-type]
+
+
+def test_점수_조회도_429를_한_번_재시도한다() -> None:
+    """관측만 재시도하면 점수 조회가 한도에 걸리는 순간 조사가 통째로 죽습니다."""
+    reader = _Client(
+        (429, {}),
+        (200, {"data": [{"traceId": "a", "value": 4}], "meta": {"totalPages": 1}}),
+    )
+
+    rows = loops._scores(reader, loops.ROUNDTRIPS, since=None, sleep=lambda _s: None)  # type: ignore[arg-type]
+
+    assert rows == [{"traceId": "a", "value": 4}]
+
+
+def test_점수_조회의_재시도는_서버가_말한_만큼_쉰다() -> None:
+    """기본 간격으로 바로 다시 치면 같은 한도에 또 걸립니다."""
+    reader = _Client(
+        (429, {}),
+        (200, {"data": [], "meta": {"totalPages": 1}}),
+    )
+    slept: list[float] = []
+
+    loops._scores(reader, loops.ROUNDTRIPS, since=None, sleep=slept.append)  # type: ignore[arg-type]
+
+    assert slept == [7.0]
+
+
+def test_점수_페이지_사이에도_쉰다() -> None:
+    """쉬지 않고 다음 쪽을 청하면 뒤쪽이 전부 429가 됩니다."""
+    reader = _Client(
+        (200, {"data": [{"traceId": "a"}], "meta": {"totalPages": 2}}),
+        (200, {"data": [{"traceId": "b"}], "meta": {"totalPages": 2}}),
+    )
+    slept: list[float] = []
+
+    loops._scores(reader, loops.ROUNDTRIPS, since=None, sleep=slept.append)  # type: ignore[arg-type]
+
+    assert slept == [loops.PAUSE_SECONDS]
 
 
 def test_날짜만_줘도_시각까지_채워_보낸다() -> None:

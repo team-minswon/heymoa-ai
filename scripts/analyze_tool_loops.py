@@ -12,6 +12,7 @@ trace 하나를 모델 호출 시간·도구 실행 시간·관측 사이 공백
 """
 
 import argparse
+import functools
 import os
 import sys
 import time
@@ -164,21 +165,33 @@ def read_observations(
     return collected
 
 
-def _observation_page(
-    client: Any, trace_id: str, page: int, sleep: Callable[[float], None]
-) -> Mapping[str, Any]:
-    """한 쪽을 받습니다. 한 번 재시도하고 그래도 안 되면 올립니다."""
+def _page(get: Callable[[], Any], sleep: Callable[[float], None], what: str) -> Mapping[str, Any]:
+    """한 쪽을 받습니다. 한 번 재시도하고 그래도 안 되면 올립니다.
+
+    관측이든 점수든 같은 API의 같은 속도 제한을 맞습니다. 한쪽만 재시도하면 조사가
+    거기서 통째로 죽고, 그때 표는 "그런 턴이 적었다"로 읽힙니다.
+    """
     for attempt in range(2):
-        response = client.get(
-            "/api/public/observations",
-            params={"traceId": trace_id, "limit": PAGE, "page": page},
-        )
+        response = get()
         if response.status_code == 200:
             body = response.json()
             return body if isinstance(body, Mapping) else {}
         if attempt == 0:
             sleep(_retry_after(response))
-    raise UnavailableError(f"HTTP {response.status_code}")
+    raise UnavailableError(f"{what}이 HTTP {response.status_code}입니다")
+
+
+def _observation_page(
+    client: Any, trace_id: str, page: int, sleep: Callable[[float], None]
+) -> Mapping[str, Any]:
+    return _page(
+        lambda: client.get(
+            "/api/public/observations",
+            params={"traceId": trace_id, "limit": PAGE, "page": page},
+        ),
+        sleep,
+        f"관측 {page}쪽",
+    )
 
 
 def _retry_after(response: Any) -> float:
@@ -250,7 +263,12 @@ class _Reader:
         return self.client.get(self.base_url + path, params=params, auth=self.auth, timeout=30)
 
 
-def _scores(reader: _Reader, name: str, since: str | None) -> list[dict[str, Any]]:
+def _scores(
+    reader: _Reader,
+    name: str,
+    since: str | None,
+    sleep: Callable[[float], None] = time.sleep,
+) -> list[dict[str, Any]]:
     """점수를 페이지 끝까지 받습니다.
 
     **한 쪽이라도 못 받으면 올립니다.** 받은 데까지로 표를 내면 분모가 조용히 줄어서,
@@ -262,14 +280,16 @@ def _scores(reader: _Reader, name: str, since: str | None) -> list[dict[str, Any
         params: dict[str, Any] = {"name": name, "limit": PAGE, "page": page}
         if since:
             params["fromTimestamp"] = _timestamp(since)
-        response = reader.get("/api/public/v2/scores", params=params)
-        if response.status_code != 200:
-            raise UnavailableError(f"점수 {name} {page}쪽이 HTTP {response.status_code}입니다")
-        payload = response.json()
+        payload = _page(
+            functools.partial(reader.get, "/api/public/v2/scores", params=params),
+            sleep,
+            f"점수 {name} {page}쪽",
+        )
         collected += payload.get("data") or []
         if page >= int(payload.get("meta", {}).get("totalPages") or 1):
             break
         page += 1
+        sleep(PAUSE_SECONDS)
     return collected
 
 
