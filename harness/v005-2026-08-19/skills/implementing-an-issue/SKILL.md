@@ -21,7 +21,7 @@ flowchart LR
     I --> T[tester]
     T --> C{검사 넷}
     C -->|거절| I
-    C -->|통과| PR["PR 을 연다"]
+    C -->|통과| PR["아티팩트 커밋 → PR"]
     PR --> R[codex review]
     R -->|"`P1`·`P2` 남음"| I
     R -->|"`P1`·`P2` 0건"| L["landing-a-pr<br/>아티팩트 · squash · Linear"]
@@ -33,8 +33,13 @@ flowchart LR
 를 먼저 돌리라고 말하고 끝냅니다. 계획 없이 시작하면 직군이 스스로 설계하게 되고,
 그때 나온 구조는 사람이 승인한 적이 없습니다.
 
+**Linear 상태가 `Todo` 인 것만 착수합니다.** `Backlog` 는 선행 조건이 안 풀린 것이라
+`plan.md` 가 남아 있어도 시작하지 않습니다. 무엇이 막고 있는지 말하고 멈춥니다.
+
 브랜치가 `<type>/app-<번호>/<영문-slug>` 인지 봅니다. 아니면 팝니다.
-**부모 이슈가 있으면 그 브랜치에서 갈라집니다.** 없으면 `dev` 입니다.
+**살아 있는 부모 브랜치가 있으면 거기서 갈라집니다.** 부모가 이미 Done 이거나 부모가
+없으면 `dev` 입니다 — 끝난 이슈의 브랜치는 삭제돼서 거기서 갈라질 수가 없습니다.
+
 브랜치를 파는 순간 Linear 를 In Progress 로 옮기고 착수 댓글을 답니다.
 
 ## 1. implementer
@@ -78,7 +83,9 @@ PR 이 없으면 리뷰가 남을 자리가 없습니다.
 gh pr create --base <부모 브랜치 또는 dev> --title "[APP-n] …" --body "…"
 ```
 
-제목·본문·`Closes` 의 형식은 [`landing-a-pr`](../landing-a-pr/SKILL.md) 이 갖습니다.
+**아티팩트를 PR 전에 커밋합니다.** 리뷰 뒤에 붙이면 병합되는 HEAD 가 마지막 리뷰가
+본 SHA 와 달라집니다. 제목·본문·`Closes`·아티팩트의 형식은
+[`landing-a-pr`](../landing-a-pr/SKILL.md) 이 갖습니다.
 
 ```bash
 codex review "$(cat .claude/skills/code-review/codex-review-prompt.md)"
@@ -93,7 +100,7 @@ cloud 봇(`@codex review`)은 안 씁니다.
 
 **`P1`·`P2` 가 0건이면 내립니다.** `P3` 는 병합을 안 막습니다 — `review.md` 에 적고
 후속으로 넘깁니다. [`landing-a-pr`](../landing-a-pr/SKILL.md) 이 나머지를 갖습니다 —
-아티팩트, squash 본문, 흡수한 자식 이슈 정리, Linear Done.
+squash 본문, 흡수한 자식 이슈 정리, Linear Done. 아티팩트는 4단계에서 이미 실렸습니다.
 
 ## 되돌아가는 자리
 

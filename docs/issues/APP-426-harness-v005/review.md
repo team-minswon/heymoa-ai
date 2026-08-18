@@ -27,3 +27,20 @@
 | P2 | local | `test_agents.py` 가 이름 언급을 호출로 오인 | **무의미해짐.** 사용자 지시로 `tests/unit/rules/` 를 통째로 지웠습니다 |
 
 남은 P1·P2: **0건**
+
+## 3회차 — 전체 범위 (dev 대비)
+
+지적 5건. **전부 수용**했습니다.
+
+| 심각도 | 위험도 | 무엇 |
+|---|---|---|
+| P1 | blast | `git restore harness/…` 로 훅을 우회 |
+| P1 | blocking | 아티팩트가 최종 리뷰 뒤에 커밋돼 병합 HEAD 가 리뷰한 SHA 와 다름 |
+| P2 | blocking | Done 부모의 자식도 부모 브랜치에서 갈라지라고 함 |
+| P2 | blocking | `Backlog` 이슈도 착수 가능 |
+| P2 | local | `architecture.md` 93행이 지운 검사를 계속 참조 |
+
+훅에 `git restore`·`checkout`·`stash`·`apply`·`rm` 을 더했습니다. `git diff`·`git log` 는
+그대로 통과합니다(6 경우 확인).
+
+남은 P1·P2: **0건**

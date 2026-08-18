@@ -55,7 +55,8 @@ esac
 case "$cmd" in
   *harness/* | *.claude/* | *.codex/* | *CLAUDE.md* | *AGENTS.md*)
     case "$cmd" in
-      *">"* | *tee\ * | *"sed -i"* | *cp\ * | *mv\ * | *rm\ * | *truncate\ * | *chmod\ * | *ln\ *)
+      *">"* | *tee\ * | *"sed -i"* | *cp\ * | *mv\ * | *rm\ * | *truncate\ * | *chmod\ * | *ln\ * \
+      | *"git restore"* | *"git checkout"* | *"git stash"* | *"git apply"* | *"git rm"*)
         deny "하네스 파일은 직군이 Bash 로도 못 바꿉니다: ${cmd:0:60}" \
              "하네스는 사람이 승인해야 바뀝니다. 고치지 말고 보고하세요." ;;
     esac ;;
