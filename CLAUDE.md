@@ -60,32 +60,24 @@ uv run mypy                # 타입   (strict)
 uv run lint-imports --cache-dir .cache/import-linter   # 레이어 의존 방향
 uv run pytest              # 전체   (eval 제외. 돌리려면 uv run pytest -m eval)
 uv run pytest -m "not eval and not integration and not e2e"   # 단위만. not eval을 반드시 적는다
-harness/current/bin/checks                              # 검사 넷 (트리가 그대로면 캐시가 답한다)
-harness/current/bin/flow                                # 돌릴 수 있는 워크플로 목록
-harness/current/bin/flow work-an-issue APP-<번호>         # 사람이 앉은 자리. 설계 뒤에 묻는다
-harness/current/bin/flow work-an-issue-auto APP-<번호>    # 사람 없이. 워크트리를 자기가 판다
-harness/current/bin/flow-watch                          # 첫 화면을 붙인다 (--off로 거둔다)
 ```
 
-**진입점은 `flow` 하나이고 모드 플래그는 없다.** 사람이 있고 없고는 **워크플로가
-정한다.** 폴더에 `unattended`가 있으면 워크트리·`.env`·부모 브랜치를 자기가 챙기고,
-게이트는 `approver`가 답해서 `harness/gates-ledger.tsv`에 남는다.
-
-```bash
-FLOW_BASE=<부모 브랜치> harness/current/bin/flow work-an-issue-auto APP-<번호>   # 덮어쓸 때만
-harness/current/bin/worktrees          # 지금 도는 것
-harness/current/bin/worktrees --clean  # 끝난 워크트리를 거둔다
-```
+이 다섯이 검사 넷이고, PR 전에 전부 통과해야 한다.
 
 ## 작업 방식
 
-**하네스 자체를 고칠 땐 `tuning-the-harness` skill을 연다.** 손잡이 하나 돌리는 것은
-개발 중에 바로 하고, 구조나 계약이 바뀌면 이슈를 판다. 가르는 기준은 거기 있다.
+**설계는 이 레포에 없다.** 무엇을 왜 할지와 어떤 순서로 할지는 `heymoa-harness`
+플러그인의 `/moa:*`가 정한다. `/moa:issue`로 어디까지 왔는지 보고, `/moa:spec`으로
+설계를 정하고, `/moa:plan`이 `docs/issues/APP-<번호>-<slug>/plan.md`를 쓴다.
 
-**무엇을 할지 고르고 브랜치와 이슈 폴더를 만드는 것은 사람이 한다.** 그 다음
-`harness/current/bin/flow work-an-issue APP-<번호>`를 돌리면 설계·구현·테스트·리뷰가 돈다.
-단계마다 직군 하나이고, 적대적 리뷰는 `codex review` CLI가 맡는다 — 다른 프로세스이고
-다른 모델이라 그것만으로 다른 눈이 된다. 내리는 절차는 `landing-a-pr` skill에 있다.
+**`plan.md`가 서면 `/implement APP-<번호>`를 돌린다.** `implementing-an-issue` skill이
+implementer → tester → 검사 넷 → codex 리뷰 순서를 갖는다. 단계마다 직군 하나이고,
+적대적 리뷰는 `codex review` CLI가 맡는다 — 다른 프로세스이고 다른 모델이라 그것만으로
+다른 눈이 된다. 내리는 절차는 `landing-a-pr` skill에 있다.
+
+**하네스 자체를 고치는 것은 이슈로 판다.** 손잡이 하나 돌리는 것은 개발 중에 바로 하고,
+구조나 계약이 바뀌면 `harness/v00N-<날짜>/`를 새로 판다. 왜 v005가 이 모양인지는
+[ADR](docs/decisions/2026-08-19-harness-v005-implementation-only.md)에 있다.
 
 항상 걸리는 것만 남긴다.
 
@@ -129,6 +121,7 @@ harness/current/bin/worktrees --clean  # 끝난 워크트리를 거둔다
 |---|---|
 | 우리가 구현할 API·SSE 이벤트 | [`../docs/contracts/`](../docs/contracts/README.md) |
 | 하네스 현재 버전 | [`harness/current/`](harness/current/README.md) |
+| PRD·spec·이슈를 어디서 쓰나 | [`heymoa-harness`](https://github.com/team-minswon/heymoa-harness) 플러그인의 `/moa:*` |
 
 우리가 소유하지 않는 것: public edge, 유저 인증, 비즈니스 데이터 원본(note·user·workspace),
 OAuth refresh token, 잡 상태·재시도·워치독. 전부 heymoa-server 소유다.
