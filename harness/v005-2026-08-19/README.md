@@ -15,7 +15,7 @@ flowchart LR
     F -->|"`plan.md`"| G
     subgraph H["여기 (v005)"]
         G["/implement APP-n"] --> I[implementer] --> J[tester]
-        J --> K[검사 넷] --> L["codex review"] --> M["landing-a-pr"]
+        J --> K[검사 넷] --> PR["PR"] --> L["codex review"] --> M["landing-a-pr"]
     end
 ```
 
@@ -90,5 +90,5 @@ v004 의 `hooks/record.sh` 와 플러그인의 `scripts/transition.sh` 가 둘 �
 `harness/current` 를 `v004-2026-08-01` 로 돌리고 `.claude/` 심링크와 `settings.json` 의
 훅 등록을 되살리면 끝입니다. v004 는 손대지 않았습니다.
 
-되돌릴 만한 신호는 [ADR](../../docs/decisions/harness-v005-implementation-only.md)에
+되돌릴 만한 신호는 [ADR](../../docs/decisions/2026-08-19-harness-v005-implementation-only.md)에
 적혀 있습니다.

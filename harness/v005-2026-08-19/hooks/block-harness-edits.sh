@@ -28,16 +28,36 @@ print("\x1f".join(clean(x) for x in (d.get("agent_type"), ti.get("command"), ti.
 
 [ -n "${agent:-}" ] || exit 0
 
+deny() {
+  echo "$1" >&2
+  echo "$2" >&2
+  exit 2
+}
+
 # **eval 은 직군이 안 돌립니다.** 과금되고 실행 시간이 들쭉날쭉해서 한 판의 비용을
-# 예측할 수 없게 만듭니다. `not eval` 은 기본값을 지키는 쪽이라 통과시킵니다
+# 예측할 수 없게 만듭니다.
+#
+# `not eval` 이 붙은 것만 통과합니다. 부분 문자열로 보면 `-m 'eval or not eval'` 이
+# 통과해서 결국 전부 돕니다. 그래서 `not eval` 을 지운 뒤에도 `eval` 이 남는지 봅니다
 case "$cmd" in
   *pytest*eval*)
+    case "${cmd//not eval/}" in
+      *eval*) deny "eval 은 직군이 돌리지 않습니다: ${cmd:0:60}" \
+                   "과금되고 시간이 들쭉날쭉합니다. 필요하면 보고에 적으세요. 사람이 돌립니다." ;;
+    esac ;;
+esac
+
+# Bash 로 쓰는 것도 막습니다. `file_path` 만 보면 `printf x > harness/...` 가 그냥 지나갑니다.
+#
+# ponytail: 쓰기로 보이는 낱말과 하네스 경로가 한 명령에 같이 있으면 막는 어림입니다.
+# 난독화한 명령은 못 잡습니다 — 여기는 울타리이지 샌드박스가 아닙니다. 새는 것이 보이면
+# 직군의 `tools` 에서 Bash 를 빼는 것이 다음 수입니다
+case "$cmd" in
+  *harness/* | *.claude/* | *.codex/* | *CLAUDE.md* | *AGENTS.md*)
     case "$cmd" in
-      *"not eval"*) ;;
-      *)
-        echo "eval 은 직군이 돌리지 않습니다: ${cmd:0:60}" >&2
-        echo "과금되고 시간이 들쭉날쭉합니다. 필요하면 보고에 적으세요. 사람이 돌립니다." >&2
-        exit 2 ;;
+      *">"* | *tee\ * | *"sed -i"* | *cp\ * | *mv\ * | *rm\ * | *truncate\ * | *chmod\ * | *ln\ *)
+        deny "하네스 파일은 직군이 Bash 로도 못 바꿉니다: ${cmd:0:60}" \
+             "하네스는 사람이 승인해야 바뀝니다. 고치지 말고 보고하세요." ;;
     esac ;;
 esac
 
@@ -48,10 +68,8 @@ rel=${path#"$PWD"/}
 
 case "$rel" in
 harness/* | .claude/* | .codex/* | CLAUDE.md | AGENTS.md)
-    echo "하네스 파일은 직군이 편집할 수 없습니다: $rel" >&2
-    echo "하네스는 사람이 승인해야 바뀝니다. 고치지 말고 보고하세요." >&2
-    exit 2
-    ;;
+    deny "하네스 파일은 직군이 편집할 수 없습니다: $rel" \
+         "하네스는 사람이 승인해야 바뀝니다. 고치지 말고 보고하세요." ;;
 esac
 
 exit 0

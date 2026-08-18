@@ -21,8 +21,10 @@ flowchart LR
     I --> T[tester]
     T --> C{검사 넷}
     C -->|거절| I
-    C -->|통과| R[codex review]
-    R --> L["landing-a-pr"]
+    C -->|통과| PR["PR 을 연다"]
+    PR --> R[codex review]
+    R -->|"P1·P2 남음"| I
+    R -->|0건| L["landing-a-pr<br/>아티팩트 · squash · Linear"]
 ```
 
 ## 0. 전제를 먼저 봅니다
@@ -67,10 +69,16 @@ uv run ruff check . && uv run ruff format --check . && uv run mypy \
 `pytest` 에 `-m` 을 직접 주지 마세요. `addopts` 의 `not eval` 이 풀려서 과금되는 eval 이
 같이 돕니다. 꼭 줘야 하면 `not eval` 을 같이 적습니다.
 
-## 4. codex 리뷰
+## 4. PR 을 열고 codex 리뷰
 
-PR 을 연 **뒤에** 돕니다. 리뷰 대상이 PR 의 diff 이고, 지적을 받으면 그 브랜치에 커밋을
-더 얹으면 됩니다.
+**리뷰보다 PR 이 먼저입니다.** 리뷰 대상이 PR 의 diff 이고 회차 기록이 PR 코멘트라,
+PR 이 없으면 리뷰가 남을 자리가 없습니다.
+
+```bash
+gh pr create --base <부모 브랜치 또는 dev> --title "[APP-n] …" --body "…"
+```
+
+제목·본문·`Closes` 의 형식은 [`landing-a-pr`](../landing-a-pr/SKILL.md) 이 갖습니다.
 
 ```bash
 codex review "$(cat .claude/skills/code-review/codex-review-prompt.md)"
@@ -83,8 +91,8 @@ cloud 봇(`@codex review`)은 안 씁니다.
 
 ## 5. 내리기
 
-[`landing-a-pr`](../landing-a-pr/SKILL.md) 이 갖습니다. PR 제목·squash 본문·아티팩트·
-Linear 정리가 전부 거기 있습니다.
+리뷰가 0 건이 되면 [`landing-a-pr`](../landing-a-pr/SKILL.md) 의 나머지로 갑니다 —
+아티팩트, squash 본문, 흡수한 자식 이슈 정리, Linear Done.
 
 ## 되돌아가는 자리
 
