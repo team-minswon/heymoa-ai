@@ -8,6 +8,7 @@ import pytest
 
 from heymoa.domain.entities.transcript import Transcript, TranscriptSegment
 from heymoa.domain.value_objects.discard_reason import DiscardReason
+from heymoa.domain.value_objects.speaker_state import SpeakerState
 from heymoa.domain.value_objects.transcript_chunk import TranscriptChunk
 
 
@@ -135,3 +136,9 @@ def test_잇는_빈칸도_한도에_센다() -> None:
     chunks = _chunks("가" * 10, "나" * 10, "다" * 10)
 
     assert all(len(c.text) <= MAX for c in chunks)
+
+
+def test_화자_상태의_기본은_NONE이다() -> None:
+    """화자 분리 전의 heymoa-server는 이 값을 안 보냅니다. 기본이 다르면 **화자를 모르는
+    전사에 담당자를 뽑으라고 시키게** 됩니다."""
+    assert Transcript(segments=()).speaker_state is SpeakerState.NONE

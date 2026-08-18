@@ -113,7 +113,10 @@ def build_section_node(
                     [HumanMessage(state[TRANSCRIPT])],
                     # **섹션마다 다른 것은 맨 뒤입니다.** 앞에 두면 셋이 같은 전사를 쓰고도
                     # 캐시가 한 번도 안 걸립니다. 지시문이 "위 회의에서"로 시작하는 이유입니다.
-                    [HumanMessage(section.instruction)],
+                    #
+                    # 화자 상태별 한 줄도 여기 붙습니다. 전사 앞에 두면 같은 이유로 접두사가
+                    # 갈려서, 기능은 멀쩡한데 비용만 세 배가 됩니다.
+                    [HumanMessage(section.instruction_for(runtime.context.speaker_state))],
                     _trace(section.key, attempt, runtime.context.run_key),
                 )
         # 응답 값이 어떻든 부른 값은 치렀습니다. 파싱 실패로 던지기 전에 먼저 셉니다.

@@ -19,6 +19,7 @@ from heymoa.application.dto.analysis_job import AnalysisJob
 from heymoa.application.policies.callback import CallbackTarget
 from heymoa.domain.entities.transcript import Transcript, TranscriptSegment
 from heymoa.domain.value_objects.discard_reason import DiscardReason
+from heymoa.domain.value_objects.speaker_state import SpeakerState
 from heymoa.presentation.schemas.base import Wire
 
 __all__ = [
@@ -93,6 +94,7 @@ class CreateAnalysisRequest(Wire):
                     + CALLBACK_PATH.format(analysis_id="01JABCDEFGHIJ"),
                     "language": "ko",
                     "participants": ["민수", "지원"],
+                    "speakerState": "NAMED",
                     "segments": [
                         {
                             "segmentId": "01JSEGMENT001",
@@ -114,6 +116,17 @@ class CreateAnalysisRequest(Wire):
     )
     language: str | None = Field(default=None, description="전사 언어 코드 (예: ko, en)")
     participants: list[str] = Field(default_factory=list, description="참석자 표시 이름 목록")
+    speaker_state: SpeakerState = Field(
+        default=SpeakerState.NONE,
+        description="화자 정보의 수준. 없으면 NONE — 화자 분리 전의 heymoa-server는 안 보냅니다",
+    )
+    """**선택 필드여야 합니다.** 필수로 두면 이 변경을 먼저 배포하는 순간 옛 server의 요청이
+    전부 400이 되고, `Wire`가 `extra="forbid"`라 반대로 두면 server를 먼저 배포할 때 같은 일이
+    납니다. 기본값이 있어야 **ai를 먼저 배포**할 수 있습니다.
+
+    그리고 그 400은 보통의 400이 아닙니다 — server의 `AnalysisDispatchHandler`가 400 하나만
+    확정 실패로 보고 **재시도 없이 그 회의의 요약을 마감합니다.**
+    """
     segments: list[TranscriptSegmentIn] = Field(
         min_length=1, description="전사 세그먼트 전체 (시간순)"
     )
@@ -181,6 +194,7 @@ class CreateAnalysisRequest(Wire):
                 segments=tuple(segment for segment in self.spoken if segment.usable),
                 language=self.language,
                 participants=tuple(self.participants),
+                speaker_state=self.speaker_state,
             ),
             callback=callback,
         )
