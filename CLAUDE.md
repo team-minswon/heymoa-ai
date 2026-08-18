@@ -108,12 +108,11 @@ implementer → tester → 검사 넷 → codex 리뷰 순서를 갖는다. 단�
 - **결정을 남길 땐 `docs/decisions/`에 ADR 한 장.** frontmatter에 `scope`(harness|service)와
   `status`(active|superseded|reverted). **되돌리는 조건**을 반드시 적는다.
   그게 없으면 잠정 결정이 영구 규칙처럼 굳는다. **ADR을 더하면 `docs/README.md`의 결정 표에도
-  한 줄을 더한다.** 검사가 표와 frontmatter의 `scope`·`status`를 대조해서, 안 더하면 빨개진다.
-  손으로 지키는 색인은 안 만들지만 검사가 지키는 색인은 만든다
+  한 줄을 더한다.** 표의 `scope`·`status`가 frontmatter와 같아야 한다
 
-**색인은 [`docs/README.md`](docs/README.md)다.** 무엇을 알고 싶은지로 찾게 되어 있고,
-목록이 실제 파일과 같은지는 `tests/unit/rules/test_docs_index.py`가 지킨다.
-여기에 같은 목록을 두 벌 두지 않는다.
+**색인은 [`docs/README.md`](docs/README.md)다.** 무엇을 알고 싶은지로 찾게 되어 있다.
+문서를 더하거나 지우면 색인도 같이 고친다 — **v005에서 이것을 대조하던 검사를 걷어서
+안 고쳐도 안 빨개진다.** 여기에 같은 목록을 두 벌 두지 않는다.
 
 `docs/` 밖에 있는 둘만 적는다.
 

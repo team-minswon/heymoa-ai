@@ -22,9 +22,9 @@ uv run pytest tests/evaluation/chatbot -m eval  # 챗봇만
 결과로 기억한다.** 성공만 기억하면 실패한 케이스가 규칙 수만큼 다시 과금된다.
 
 **폴더 이름과 마커 이름이 다르다.** 폴더는 `evaluation`이고 마커는 `eval`이다.
-`tests/conftest.py`의 `MARKERS`가 그 대응을 갖고, `tests/unit/rules/test_markers.py`가
-표와 실제 폴더를 대조한다. 한 번 어긋난 적이 있고 그때 과금되는 111개가 기본 실행에
-그대로 걸렸다.
+`tests/conftest.py`의 `MARKERS`가 그 대응을 갖는다. 표와 실제 폴더가 어긋난 적이
+있고 그때 과금되는 111개가 기본 실행에 그대로 걸렸다. **대조하던 검사는 v005에서
+걷었으니 폴더를 옮길 때 표를 같이 고친다.**
 
 Langfuse 환경은 실사용과 분리한다. 안 나누면 평가 실행이 실사용 trace에 섞여서
 나중에 못 가른다.

@@ -2,7 +2,7 @@
 
 **프로덕션 `container`에 갈아끼우기 인자를 두지 않으려고 여기 있습니다.** 대역은 테스트가
 갖는 것이 맞습니다. 대신 배선이 갈라질 수 있으니, 여기서 만드는 것은 `container`가 만드는
-것과 같은 타입이어야 합니다 — `tests/unit/rules/test_assembly_parity.py`가 그것을 봅니다.
+것과 같은 타입이어야 합니다. 대조하던 검사는 v005에서 걷었으니 손으로 맞춥니다.
 """
 
 from collections.abc import AsyncGenerator

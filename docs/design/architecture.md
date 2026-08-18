@@ -7,7 +7,7 @@ heymoa-ai가 어디에 있고 무엇을 소유하는지, 안에서 레이어가 
 >
 > 레이어가 늘거나 줄 때, 폴더가 생기거나 없어질 때, 엔드포인트가 늘 때, 새 환경변수가
 > 생길 때. **파일 하나가 추가되는 것으로는 안 고친다** — 아래 배치는 폴더까지만 적고,
-> 그 폴더 목록이 실제와 같은지를 `tests/unit/rules/test_architecture_doc.py`가 지킨다.
+> 그 폴더 목록은 손으로 지킨다. 대조하던 검사는 v005에서 걷었다.
 > 파일 목록은 아무도 안 지킨다. 그건 `find src -name '*.py'`가 할 일이다.
 
 ## 3-서비스 구도
@@ -43,7 +43,7 @@ flowchart LR
 | `POST /internal/v1/agent-chats/{chatId}/approvals/{approvalId}` | `204` | 쓰기 도구 승인·거절 (APP-79) |
 | `GET /health` | `200` | — |
 
-**이 표는 `tests/unit/rules/test_architecture_doc.py`가 지킵니다** — 메서드·경로·성공 상태코드
+**이 표는 손으로 지킵니다** — 메서드·경로·성공 상태코드
 셋을 앱이 실제로 여는 것과 맞춥니다. 에러 응답까지는 안 봅니다. 그건 계약 대조가 할 일이고
 `tests/unit/presentation/test_contract.py`(REST)·`chatbot/test_sse_events.py`(SSE)에 있습니다.
 

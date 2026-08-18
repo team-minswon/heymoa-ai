@@ -39,7 +39,7 @@ def chat_app(
     """대역을 끼운 앱입니다. 배선은 `tests/doubles/assembly.py`가 갖습니다.
 
     **프로덕션 `container`에 갈아끼우기 인자를 두지 않으려고** 조립을 대역 쪽에 뒀고,
-    둘이 갈라지지 않는지는 `tests/unit/rules/test_assembly_parity.py`가 봅니다.
+    둘이 갈라지지 않는지는 손으로 맞춥니다. 대조하던 검사는 v005에서 걷었습니다.
     """
     app: FastAPI = test_app(
         database_url,

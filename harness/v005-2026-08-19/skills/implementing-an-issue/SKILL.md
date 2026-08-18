@@ -23,8 +23,8 @@ flowchart LR
     C -->|거절| I
     C -->|통과| PR["PR 을 연다"]
     PR --> R[codex review]
-    R -->|"P1·P2 남음"| I
-    R -->|0건| L["landing-a-pr<br/>아티팩트 · squash · Linear"]
+    R -->|"`P1`·`P2` 남음"| I
+    R -->|"`P1`·`P2` 0건"| L["landing-a-pr<br/>아티팩트 · squash · Linear"]
 ```
 
 ## 0. 전제를 먼저 봅니다
@@ -91,7 +91,8 @@ cloud 봇(`@codex review`)은 안 씁니다.
 
 ## 5. 내리기
 
-리뷰가 0 건이 되면 [`landing-a-pr`](../landing-a-pr/SKILL.md) 의 나머지로 갑니다 —
+**`P1`·`P2` 가 0건이면 내립니다.** `P3` 는 병합을 안 막습니다 — `review.md` 에 적고
+후속으로 넘깁니다. [`landing-a-pr`](../landing-a-pr/SKILL.md) 이 나머지를 갖습니다 —
 아티팩트, squash 본문, 흡수한 자식 이슈 정리, Linear Done.
 
 ## 되돌아가는 자리

@@ -55,9 +55,6 @@ uv run ruff check . && uv run ruff format --check . && uv run mypy \
 적대적 리뷰는 직군이 아니라 `codex review` CLI 가 맡습니다. 다른 프로세스이고 다른
 모델이라 그것만으로 다른 눈이 됩니다.
 
-`tests/unit/rules/test_agents.py` 가 계약을 검사합니다 — 파일 존재, frontmatter 넷,
-이름 일치, `Use …` 로 시작하는 description, 부르는 자리.
-
 ## 계측은 플러그인이 갖습니다
 
 v004 의 `hooks/record.sh` 와 플러그인의 `scripts/transition.sh` 가 둘 다 돌았습니다.
