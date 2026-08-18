@@ -21,10 +21,12 @@ flowchart LR
     I --> T[tester]
     T --> C{검사 넷}
     C -->|거절| I
-    C -->|통과| PR["아티팩트 커밋 → PR"]
-    PR --> R[codex review]
-    R -->|"`P1`·`P2` 남음"| I
-    R -->|"`P1`·`P2` 0건"| L["landing-a-pr<br/>아티팩트 · squash · Linear"]
+    C -->|통과| PR["아티팩트 커밋 → push → PR"]
+    PR --> R{"리뷰를 부르나<br/>(프로토콜이 정한다)"}
+    R -->|아니오| L
+    R -->|예| RV[codex review]
+    RV -->|"`P1`·`P2` 남음"| I
+    RV -->|"`P1`·`P2` 0건"| L["landing-a-pr<br/>squash · Linear"]
 ```
 
 ## 0. 전제를 먼저 봅니다
@@ -80,8 +82,11 @@ uv run ruff check . && uv run ruff format --check . && uv run mypy \
 PR 이 없으면 리뷰가 남을 자리가 없습니다.
 
 ```bash
+git push -u origin "$(git branch --show-current)"
 gh pr create --base <부모 브랜치 또는 dev> --title "[APP-n] …" --body "…"
 ```
+
+`gh pr create` 는 upstream 이 없으면 어디로 push 할지 물어서 비대화식으로는 멈춥니다.
 
 **아티팩트를 PR 전에 커밋합니다.** 리뷰 뒤에 붙이면 병합되는 HEAD 가 마지막 리뷰가
 본 SHA 와 달라집니다. 제목·본문·`Closes`·아티팩트의 형식은
@@ -92,9 +97,12 @@ codex review "$(cat .claude/skills/code-review/codex-review-prompt.md)"
 ```
 
 여기가 유일한 다른 눈입니다. 다른 프로세스이고 다른 모델이라 그것만으로 다른 눈이 됩니다.
-회차·기록·멈추는 조건은
-[codex 리뷰 프로토콜](../code-review/codex-review-protocol.md)에 있습니다.
-cloud 봇(`@codex review`)은 안 씁니다.
+
+**언제 부르고 언제 멈추는지는 여기서 정하지 않습니다.**
+[codex 리뷰 프로토콜](../code-review/codex-review-protocol.md)이 갖습니다 — 부르는 조건
+(여러 파일·구조·계약이면 부르고, 한 파일 몇 줄이면 안 부릅니다), 회차, 기록, 종료 조건이
+전부 거기 있습니다. **같은 규칙을 두 문서가 갖게 하지 않습니다.** 갈라지면 실행하는
+쪽이 어느 것을 따를지 못 정합니다.
 
 ## 5. 내리기
 
@@ -108,7 +116,7 @@ squash 본문, 흡수한 자식 이슈 정리, Linear Done. 아티팩트는 4단
 |---|---|
 | `plan.md` 가 없다 | `/moa:plan`. 여기서 멈춥니다 |
 | 검사 넷이 거절했다 | 1번. `implementer` 를 다시 |
-| 리뷰에 `P1`·`P2` 가 남았다 | 1번. 지적을 실어서 |
+| 리뷰에 `P1`·`P2` 가 남았다 | 1번. 지적을 실어서. **회차가 넘어도 안 넘깁니다** |
 | **plan 이 틀렸다** | `/moa:plan` 을 먼저 고칩니다. 코드만 다르게 가면 plan 이 거짓말이 됩니다 |
 
 같은 파일·함수·결함 종류가 3 회째 나오면 패치를 멈춥니다. 그 자리는 설계가 틀린 것이라
