@@ -37,28 +37,32 @@ deny() {
 # **eval 은 직군이 안 돌립니다.** 과금되고 실행 시간이 들쭉날쭉해서 한 판의 비용을
 # 예측할 수 없게 만듭니다.
 #
-# `not eval` 이 붙은 것만 통과합니다. 부분 문자열로 보면 `-m 'eval or not eval'` 이
-# 통과해서 결국 전부 돕니다. 그래서 `not eval` 을 지운 뒤에도 `eval` 이 남는지 봅니다
+# `-m` 을 직접 주면 `addopts` 의 기본값이 통째로 대체돼서, `-m "not unit"` 처럼
+# eval 이란 낱말이 없는 식도 과금되는 것을 수집합니다. 그래서 **`-m` 이 있으면
+# `not eval` 을 요구**하고, `not eval` 을 지운 뒤에도 `eval` 이 남으면 막습니다
+# (`-m 'eval or not eval'` 이 그 자리입니다)
 case "$cmd" in
-  *pytest*eval*)
-    case "${cmd//not eval/}" in
-      *eval*) deny "eval 은 직군이 돌리지 않습니다: ${cmd:0:60}" \
-                   "과금되고 시간이 들쭉날쭉합니다. 필요하면 보고에 적으세요. 사람이 돌립니다." ;;
-    esac ;;
+  *pytest*" -m"*)
+    ok=1
+    case "$cmd" in *"not eval"*) ;; *) ok=0 ;; esac
+    case "${cmd//not eval/}" in *eval*) ok=0 ;; esac
+    [ "$ok" -eq 1 ] || deny \
+      "직접 준 -m 에는 not eval 을 같이 적습니다: ${cmd:0:60}" \
+      "기본값이 대체돼서 과금되는 eval 이 같이 돕니다. 필요하면 보고에 적으세요. 사람이 돌립니다." ;;
 esac
 
 # Bash 로 쓰는 것도 막습니다. `file_path` 만 보면 `printf x > harness/...` 가 그냥 지나갑니다.
 #
-# ponytail: 쓰기로 보이는 낱말과 하네스 경로가 한 명령에 같이 있으면 막는 어림입니다.
-# 난독화한 명령은 못 잡습니다 — 여기는 울타리이지 샌드박스가 아닙니다. 새는 것이 보이면
-# 직군의 `tools` 에서 Bash 를 빼는 것이 다음 수입니다
+# **읽기를 허용하고 나머지를 막습니다.** 쓰는 낱말을 모아 막던 때는 `git restore` 와
+# `python3 -c "...write_text(...)"` 가 차례로 새어 나갔습니다. 쓰는 방법은 셀 수 없고
+# 읽는 방법은 셀 수 있습니다
 case "$cmd" in
   *harness/* | *.claude/* | *.codex/* | *CLAUDE.md* | *AGENTS.md*)
     case "$cmd" in
-      *">"* | *tee\ * | *"sed -i"* | *cp\ * | *mv\ * | *rm\ * | *truncate\ * | *chmod\ * | *ln\ * \
-      | *"git restore"* | *"git checkout"* | *"git stash"* | *"git apply"* | *"git rm"*)
-        deny "하네스 파일은 직군이 Bash 로도 못 바꿉니다: ${cmd:0:60}" \
-             "하네스는 사람이 승인해야 바뀝니다. 고치지 말고 보고하세요." ;;
+      cat\ * | grep\ * | rg\ * | ls\ * | find\ * | head\ * | tail\ * | wc\ * | diff\ * \
+      | git\ diff* | git\ log* | git\ show* | git\ status* | git\ blame* | git\ grep*) ;;
+      *) deny "하네스 파일은 직군이 Bash 로도 못 바꿉니다: ${cmd:0:60}" \
+              "읽기(cat·grep·git diff …)만 됩니다. 고치지 말고 보고하세요." ;;
     esac ;;
 esac
 
