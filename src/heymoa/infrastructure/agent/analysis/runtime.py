@@ -6,6 +6,7 @@
 from collections.abc import Mapping
 from dataclasses import dataclass, field
 
+from heymoa.domain.value_objects.speaker_state import SpeakerState
 from heymoa.infrastructure.observability import TurnMetrics
 
 __all__ = ["AnalysisContext"]
@@ -23,6 +24,13 @@ class AnalysisContext:
 
     attempts: dict[str, int] = field(default_factory=dict)
     """섹션 키 → 부른 횟수. 안 세면 재시도가 늘어도 예산만 조용히 넘깁니다."""
+
+    speaker_state: SpeakerState = SpeakerState.NONE
+    """전사에 화자 정보가 얼마나 실렸나. 담당자를 뽑아도 되는지가 여기서 갈립니다.
+
+    상태가 아니라 여기 싣는 이유는 `segment_ids`와 같습니다 — 노드가 읽기만 하고 실행마다
+    다릅니다.
+    """
 
     segment_ids: Mapping[int, str] = field(default_factory=dict)
     """전사 줄 번호 → 세그먼트 id. 모델이 답한 번호를 근거로 되돌리는 표입니다.

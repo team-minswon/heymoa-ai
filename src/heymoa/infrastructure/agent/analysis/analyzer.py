@@ -57,7 +57,10 @@ class LangGraphAnalyzer(TranscriptAnalyzer):
         callbacks = self._callbacks()
         with measure(ANALYSIS, run_key, callbacks) as metrics:
             context = AnalysisContext(
-                run_key=run_key, metrics=metrics, segment_ids=rendered.segment_ids
+                run_key=run_key,
+                metrics=metrics,
+                speaker_state=transcript.speaker_state,
+                segment_ids=rendered.segment_ids,
             )
             try:
                 final = await self._graph.ainvoke(

@@ -10,6 +10,7 @@ import pytest
 from pydantic import ValidationError
 
 from heymoa.application.policies.callback import CallbackTarget
+from heymoa.domain.value_objects.speaker_state import SpeakerState
 from heymoa.presentation.schemas.analysis import CreateAnalysisRequest, TranscriptSegmentIn
 
 ANALYSIS_ID = "01JABCDEFGHIJ"
@@ -196,3 +197,27 @@ def test_절대주소가_아닐_때도_값이_안_남는다() -> None:
 def test_자격증명이_박힌_URL도_안_남는다() -> None:
     """`user:pass@host` 형태입니다. 스킴은 맞아서 경로 검증까지 갑니다."""
     assert LEAK not in _rejection_message(callbackUrl=f"http://user:{LEAK}@server/wrong/path")
+
+
+def test_speakerState가_없으면_NONE으로_읽는다() -> None:
+    """**옛 heymoa-server는 이 필드를 안 보냅니다.** 필수로 두면 이 변경을 먼저 배포하는
+    순간 그쪽 요청이 전부 400이 되고, server는 400을 **재시도 없이 확정 실패**로 봅니다 —
+    그 사이 끝난 회의의 요약이 전부 그 자리에서 죽습니다.
+    """
+    job = _request([GOOD]).to_job(TARGET)
+
+    assert job.transcript.speaker_state is SpeakerState.NONE
+
+
+def test_speakerState를_전사까지_넘긴다() -> None:
+    payload = _payload([GOOD]) | {"speakerState": "NAMED"}
+
+    job = CreateAnalysisRequest.model_validate(payload).to_job(TARGET)
+
+    assert job.transcript.speaker_state is SpeakerState.NAMED
+
+
+def test_모르는_speakerState는_거절한다() -> None:
+    """오타를 관용하면 조용히 NONE으로 떨어져 담당자가 통째로 비고, 아무도 못 알아챕니다."""
+    with pytest.raises(ValidationError):
+        CreateAnalysisRequest.model_validate(_payload([GOOD]) | {"speakerState": "WRONG"})
