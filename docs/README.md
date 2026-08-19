@@ -3,8 +3,8 @@
 무엇을 알고 싶은지로 찾는다. 폴더 이름으로 찾지 않는다.
 
 > **이 파일은 목록이지 설명이 아니다.** 내용을 여기 옮겨 적으면 두 곳이 갈라진다.
-> 한 줄 요약과 링크까지만 적고, 목록이 실제 파일과 같은지는
-> `tests/unit/rules/test_docs_index.py`가 지킨다.
+> 한 줄 요약과 링크까지만 적는다. 목록이 실제 파일과 같은지를 대조하던 검사는
+> v005에서 걷었으니 **문서를 더하거나 지울 때 여기도 같이 고친다.**
 >
 > `docs/issues/`는 여기 안 적는다. 이슈마다 폴더가 하나씩 늘어서 적는 순간 낡는다.
 > 경로가 `docs/issues/APP-<번호>-<영문-slug>/`로 정해져 있으니 번호로 찾으면 된다.
@@ -73,6 +73,7 @@ flowchart LR
 | 2026-08-03 | [OpenAI 모델은 Responses API로 부르되 서버에 상태를 안 남긴다](decisions/2026-08-03-responses-api-without-server-state.md) | service | active |
 | 2026-08-06 | [오케스트레이터는 도구를 한 번에 여러 개 부른다](decisions/2026-08-06-parallel-direct-tool-calls.md) | service | active |
 | 2026-08-08 | [섹션 타임아웃은 실패 경계이고 성능 목표가 아니다](decisions/2026-08-08-section-timeout-is-a-failure-boundary.md) | service | active |
+| 2026-08-19 | [하네스는 구현부터만 갖고, 러너 대신 skill 이 순서를 갖는다](decisions/2026-08-19-harness-v005-implementation-only.md) | harness | active |
 
 첫 번째는 결정 넷 중 하나(in-process 큐)가 APP-298에서 뒤집혔다. 나머지 셋이 살아 있어서
 문서 전체를 `superseded`로 두지 않고 본문에 표시했다.

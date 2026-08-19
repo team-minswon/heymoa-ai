@@ -1,1 +1,1 @@
-../../harness/v004-2026-08-01/rules/visualize.md
+../../harness/v005-2026-08-19/rules/visualize.md

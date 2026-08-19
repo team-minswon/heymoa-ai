@@ -1,1 +1,1 @@
-../../harness/v004-2026-08-01/rules/writing-code.md
+../../harness/v005-2026-08-19/rules/writing-code.md

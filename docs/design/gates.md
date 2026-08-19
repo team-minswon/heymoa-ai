@@ -15,17 +15,15 @@ flowchart LR
     G --> H["병합"]
     H --> I["CD"]
 
-    B -.->|"우회: Bash로 쓰기"| C
     D -.->|"우회: --no-verify"| E
-
-    W["워크플로 판정<br/>`build` 마지막 단계"] --> C
+    G -.->|"우회: 안 부르고 병합"| H
 ```
 
 점선이 우회로다. **GitHub CI를 지운 뒤로 우회 불가능한 자리가 없다.**
 
-실제로 막는 것은 이제 둘이다. 하네스를 거친 작업은 `build` 의 마지막 단계가 검사 넷을
-돌리고, 그 밖의 것은 사람이 병합할 때 본다. **손으로 커밋해서 바로 미는 경로는
-아무도 안 본다.** 그것이 지금의 값이다.
+실제로 막는 것은 둘이다. 직군이 하네스를 고치는 것은 hook이 막고, 그 밖의 것은
+사람이 병합할 때 본다. **손으로 커밋해서 바로 미는 경로는 아무도 안 본다.**
+그것이 지금의 값이다.
 
 ## 층별 목록
 
@@ -35,11 +33,19 @@ flowchart LR
 
 | hook | 무엇 | 막나 |
 |---|---|---|
-| `PreToolUse(Write\|Edit)` → `block-harness-edits.sh` | 워커 worktree에서 `harness/`·`.claude/`·`.codex/`·`CLAUDE.md`·`AGENTS.md` 편집 | **막는다** (exit 2) |
-| `PreToolUse` → `record.sh` | 없음. 기록만 | 안 막는다 |
-| `SessionStart`·`SubagentStart`·`SubagentStop`·`Stop`·`SessionEnd` → `record.sh` | 없음. 기록만 | 안 막는다 |
+| `PreToolUse(Write\|Edit\|Bash)` → `block-harness-edits.sh` | 직군이 **Write·Edit로** `harness/`·`.claude/`·`.codex/`·`CLAUDE.md`·`AGENTS.md`를 고치는 것, `addopts`의 `not eval`을 걷어내는 pytest | **막는다** (exit 2) |
 
-**`Write`·`Edit`만 본다. Bash로 파일을 쓰면 지나간다.** 실제 차단은 병합 게이트가 한다.
+`agent_type`이 있는 세션만 걸린다. 사람이 대화하는 세션은 안 걸리고, 그래서 이 hook
+자신도 고칠 수 있다.
+
+**Bash로 쓰는 것은 안 본다.** 한동안 명령 문자열로 판정했는데 v005 리뷰 아홉 회차 중
+다섯이 여기서 새는 길을 찾았고(`git restore` · `python write_text` · `cat > … <<EOF` ·
+`-o addopts=` · `find -delete`), 그러면서 `git commit -m "… harness/v005 …"`처럼 **경로를
+말만 하는 명령**을 오차단했다. 쓰는 방법은 셀 수 없어서 셀 수 있는 척하면 새는 쪽과 막는
+쪽이 같이 늘어난다. 그래서 도구가 파일을 말해 주는 자리(Write·Edit)만 본다.
+
+**`permissions.deny`로는 대신 못 한다.** deny는 어느 스코프에서든 이겨서 사람도 같이
+막힌다. 사람과 직군을 가르는 것이 이 hook의 존재 이유다.
 
 ### ② 커밋할 때 — git hook
 
@@ -53,45 +59,22 @@ flowchart LR
 `main`·`dev`·`<이름>/dev`·`<이름>/main`과 detached HEAD는 건너뛴다.
 **`--no-verify`로 우회된다.** CI를 지운 뒤로 이것을 강제하는 자리가 없다.
 
-### ③ 워크플로가 돌 때 — `build` 의 마지막 단계
+### ③ PR 전 — 검사 넷
 
-| 무엇 | 명령 |
-|---|---|
-| 린트 | `uv run ruff check .` |
-| 포맷 | `uv run ruff format --check .` |
-| 타입 | `uv run mypy` (strict) |
-| 레이어 의존 | `uv run lint-imports` |
-| 테스트 | `uv run pytest` |
+```bash
+uv run ruff check . && uv run ruff format --check . && uv run mypy \
+  && uv run lint-imports --cache-dir .cache/import-linter && uv run pytest
+```
 
-**하네스를 거친 작업만 걸린다.** 손으로 커밋하면 안 걸린다.
+**`implementing-an-issue` skill이 이 순서를 갖는다.** 산문이라 강제가 없다.
+v005에서 러너를 버리면서 이것을 자동으로 돌리던 자리가 없어졌다.
 
 GitHub CI는 2026-08-03에 지웠다. Actions 과금이 이유다. 되돌리려면
-`.github/workflows/ci.yml` 을 git 이력에서 되살리면 된다.
+`.github/workflows/ci.yml`을 git 이력에서 되살리면 된다.
 
-### ④ 테스트 안에서 — 규칙 검사
+### ④ 레이어 — import-linter (`pyproject.toml`)
 
-`uv run pytest`가 돌리므로 `build` 의 검사에 딸려 들어간다.
-
-| 파일 | 무엇을 막나 |
-|---|---|
-| `tests/unit/rules/test_agents.py` | 직군 파일 둘 누락 · frontmatter 누락 · 이름 불일치 · 부르는 자리 없음 · 낡은 면제 |
-| `tests/unit/rules/test_workflows.py` | 없는 단계로 분기 · 없거나 실행 불가인 게이트 판정자 · 없는 곳을 가리키는 `extends` · 아무도 안 주는 `FLOW_*` 요구 |
-| `tests/unit/rules/test_conventions.py` | 규약 밖 브랜치명 · 명사형이 아닌 커밋 제목 |
-| `tests/unit/rules/test_verify_cache.py` | 빈 캐시를 통과로 읽음 |
-| `tests/unit/rules/test_docs_index.py` | 색인에 없는 문서 · 없는 파일을 가리키는 색인 · ADR 표와 frontmatter 불일치 |
-| `tests/unit/rules/test_architecture_doc.py` | 문서의 폴더·엔드포인트 표가 실제와 다름 |
-| `tests/unit/rules/test_markers.py` | 계층 마커 누락 · **과금되는 계층이 기본 실행에 섞임** |
-| `tests/unit/rules/test_assembly_parity.py` | 프로덕션이 엮는 것을 테스트가 안 엮음 · 대역에 이유 없음 |
-
-**크기로 판정하던 검사는 걷었습니다.** 함수·파일·`AGENT.md` 줄 수를 세던 셋
-(`test_code_size.py` · `test_shell_size.py` 와 `test_agents.py` 의 분량 검사)이
-있었는데, 그러면 쪼갤 이유가 있어서가 아니라 검사를 통과하려고 쪼개게 됩니다.
-선을 넘은 것은 사람과 codex 리뷰가 봅니다. 기준은
-[`writing-code`](../../harness/current/rules/writing-code.md) 에 있습니다.
-
-### ⑤ 레이어 — import-linter (`pyproject.toml`)
-
-계약 여섯. 이름이 곧 규칙이다.
+계약 일곱. 이름이 곧 규칙이다.
 
 - heymoa의 의존은 안쪽으로만
 - 웹 표면은 조립을 모른다
@@ -99,16 +82,18 @@ GitHub CI는 2026-08-03에 지웠다. Actions 과금이 이유다. 되돌리려�
 - 외부 호출 계층에 프레임워크 금지
 - 계측 계층에 그래프 프레임워크 금지
 - heymoa의 안쪽 레이어에 프레임워크 금지
+- domain은 표준 라이브러리만
 
-### ⑥ 병합할 때 — 사람과 리뷰
+**기계가 강제하는 유일한 설계 규칙이다.**
+
+### ⑤ 병합할 때 — 사람과 리뷰
 
 | 무엇 | 어디 |
 |---|---|
 | codex 리뷰 | [리뷰 프로토콜](../../harness/current/skills/code-review/codex-review-protocol.md). **게이트가 아니다** — 변경이 여러 파일에 걸칠 때만 부르고, 안 부르고 병합해도 된다 |
 | 회차 예산 3회 | 같음. **산문이라 강제 없음** |
-| 하네스 편집 PR은 사람이 병합 | 드라이버가 파일 경로로 판정했다. 드라이버를 버리면 이 게이트가 사라진다 |
 
-### ⑦ 배포 — CD (`.github/workflows/cd.yml`)
+### ⑥ 배포 — CD (`.github/workflows/cd.yml`)
 
 `dev`에 push되면 자동으로 EC2에 올라간다. **사람 게이트가 없다.**
 `concurrency`로 겹치는 것만 막는다.
@@ -116,43 +101,32 @@ GitHub CI는 2026-08-03에 지웠다. Actions 과금이 이유다. 되돌리려�
 Actions가 과금으로 안 뜰 때는 사람이 `./deploy/send.sh`를 돌린다. `cd.yml`이 부르는 것과
 같은 스크립트다. 그쪽은 게이트가 사람 하나뿐이다.
 
-### ⑧ 워크플로 — wf 게이트 (v004, 아직 실물 없음)
+## 무엇을 걷었나
 
-```
-# wf:gate human             사람이 판정한다
-# wf:gate gates/spec.sh     그 스크립트가 판정한다
-```
+v005에서 규칙 검사(`tests/unit/rules/`) 여덟을 통째로 지웠다. 하네스와 문서 색인과
+커밋 규약을 `pytest`로 강제하던 것들이다.
 
-무인에서 사람을 빼려면 판정자 안에 대체 판정을 적어야 한다. 안 적으면 막힌다.
-판정자 스크립트는 아직 하나도 없다.
+**셋이 겹쳐서 그렇다.** 코드 테스트가 깨진 건지 규약을 어긴 건지 출력만 봐서는 안
+갈렸고, 브랜치·커밋 규약은 git hook과 두 곳에서 막았고, 하네스 검사는 러너와 함께
+사라진 구조를 재고 있었다. 크기로 판정하던 검사(`test_code_size.py`·`test_shell_size.py`)는
+그보다 먼저 같은 이유로 걷었다 — 쪼갤 이유가 있어서가 아니라 검사를 통과하려고 쪼개게 된다.
 
-### ⑨ 직군 산출물 — `checks.sh` (v004)
-
-| 직군 | 무엇을 막나 |
-|---|---|
-| `surveyor` | 「지금 어떻게 생겼나」 절 없음 · 적은 경로가 실재하지 않음 |
-| `challenger` | 반박 0건 · 심각도 없는 반박 |
-| (`planner`) | spec 절 누락 · 그림 부족 · 태스크에 검증 없음 · **안 다룬 반박** |
-
-## 과한 곳
-
-| 무엇 | 왜 과한가 |
-|---|---|
-| 브랜치·커밋 규약이 **두 곳** | git hook · `test_conventions.py`. CI 잡을 지워서 하나 줄었다 |
-| 검사 넷이 **두 곳** | `workflows/checks/stages/` · `build` 의 마지막 단계 |
-| 규칙 검사가 `pytest`에 섞임 | 코드 테스트가 깨진 건지 규약을 어긴 건지 출력만 봐서는 안 갈린다 |
+이제 이것들은 **사람과 codex 리뷰가 본다.** 기준은
+[`writing-code`](../../harness/current/rules/writing-code.md)에 있다.
 
 ## 빈 곳
 
 | 무엇 | 지금 |
 |---|---|
 | **배포에 사람 게이트가 없다** | `dev` push → 자동 배포. 되돌리기 비싼데 아무도 안 본다 |
-| **손으로 커밋한 것을 아무도 안 본다** | CI를 지운 뒤 생겼다. 하네스 밖 경로에 판정이 없다 |
-| **계획 없이 구현이 시작된다** | spec·plan을 요구하는 것이 산문뿐. APP-263이 그렇게 나왔다 |
-| **리뷰를 언제 부를지가 사람 판단이다** | 게이트에서 뗀 뒤로 "변경이 크면"이 기준이라 셀 수 없다. 회차 상한 3회도 산문이다 |
+| **손으로 커밋한 것을 아무도 안 본다** | CI를 지운 뒤 생겼다 |
+| **계획 없이 구현이 시작된다** | `plan.md`를 요구하는 것이 산문뿐. APP-263이 그렇게 나왔다 |
+| **순서를 건너뛰어도 안 걸린다** | v005에서 생겼다. 러너가 강제하던 것이 skill의 지시가 됐다 |
+| **리뷰를 언제 부를지가 사람 판단이다** | "변경이 크면"이 기준이라 셀 수 없다. 회차 예산 3회도 산문이다 |
 | **테스트가 진짜인지 아무도 안 본다** | `assert True`도 검사 넷을 통과한다 |
-| **주석 문체·계층 어휘** | 셀 수 없어서 기계가 못 잡는다. 원장 최대 클래스가 문서 정합 37건이다 |
-| **`ALLOWED_FUNCTIONS`·`ALLOWED_FILES`** | `test_code_size.py`의 예외 목록. 낡은 항목은 이제 검사가 잡지만, 새로 늘어나는 것은 아무도 안 본다 |
+| **문서가 낡아도 안 걸린다** | v005에서 생겼다. 색인·아키텍처 표를 대조하던 검사를 지웠다 |
+| **직군이 Bash로 하네스를 고치는 것을 아무도 안 막는다** | Write·Edit만 막는다. `harness/`를 건드린 PR을 사람이 봐야 한다 |
+| **읽기만 하는 직군의 비용 상한이 없다** | v004의 `HARNESS_READONLY`가 v005에 없다. 지금은 `implementer`·`tester` 둘 다 검사 넷을 돌려야 해서 안 물리지만, 읽기 전용 직군이 다시 생기면 `pytest --cov` 한 판을 매 턴 돌려도 아무도 안 막는다 |
 
 ## 이 문서를 고치는 때
 

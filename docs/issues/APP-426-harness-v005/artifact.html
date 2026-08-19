@@ -1,0 +1,207 @@
+<title>하네스 v005</title>
+<style>
+  :root{
+    --bg:#fbfaf8; --panel:#fff; --ink:#1c1a17; --muted:#6b6560; --line:#e5e0d8;
+    --accent:#7a4a1e; --gone:#b03a2e; --kept:#2d6a4f; --chip:#f3efe8;
+  }
+  @media (prefers-color-scheme:dark){
+    :root:not([data-theme="light"]){
+      --bg:#16151a; --panel:#1e1d24; --ink:#eceaf0; --muted:#a09bab; --line:#33303c;
+      --accent:#e0a86a; --gone:#e88b7d; --kept:#7fc9a3; --chip:#26242e;
+    }
+  }
+  :root[data-theme="dark"]{
+    --bg:#16151a; --panel:#1e1d24; --ink:#eceaf0; --muted:#a09bab; --line:#33303c;
+    --accent:#e0a86a; --gone:#e88b7d; --kept:#7fc9a3; --chip:#26242e;
+  }
+  *{box-sizing:border-box}
+  body{
+    background:var(--bg); color:var(--ink); margin:0; padding:2.5rem 1.25rem 4rem;
+    font:16px/1.7 -apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Pretendard",
+      "Segoe UI",Roboto,"Helvetica Neue",sans-serif;
+    -webkit-font-smoothing:antialiased;
+  }
+  .wrap{max-width:60rem; margin:0 auto}
+  header{border-bottom:2px solid var(--ink); padding-bottom:1.25rem; margin-bottom:2.5rem}
+  .key{font-size:.8rem; letter-spacing:.12em; color:var(--muted); text-transform:uppercase}
+  h1{font-size:2rem; line-height:1.25; margin:.4rem 0 .6rem; letter-spacing:-.02em}
+  .lede{color:var(--muted); margin:0; max-width:44rem}
+  h2{
+    font-size:1.05rem; letter-spacing:.02em; margin:2.75rem 0 1rem;
+    padding-bottom:.4rem; border-bottom:1px solid var(--line);
+  }
+  h2 .n{color:var(--accent); font-variant-numeric:tabular-nums; margin-right:.5rem}
+  .cards{display:grid; grid-template-columns:repeat(auto-fit,minmax(11rem,1fr)); gap:.75rem}
+  .card{background:var(--panel); border:1px solid var(--line); border-radius:.6rem; padding:1rem}
+  .card .big{
+    font-size:1.9rem; font-weight:650; letter-spacing:-.03em;
+    font-variant-numeric:tabular-nums; line-height:1.1;
+  }
+  .card .big small{font-size:.9rem; font-weight:400; color:var(--muted); letter-spacing:0}
+  .card .lbl{font-size:.82rem; color:var(--muted); margin-top:.3rem}
+  .card .was{font-size:.78rem; color:var(--muted); margin-top:.45rem}
+  .scroll{overflow-x:auto; -webkit-overflow-scrolling:touch; margin:0 0 .5rem}
+  table{border-collapse:collapse; width:100%; font-size:.92rem; min-width:34rem}
+  th,td{text-align:left; padding:.55rem .7rem; border-bottom:1px solid var(--line); vertical-align:top}
+  th{font-size:.78rem; letter-spacing:.06em; text-transform:uppercase; color:var(--muted); font-weight:600}
+  tbody tr:last-child td{border-bottom:none}
+  code,.mono{
+    font-family:ui-monospace,SFMono-Regular,"SF Mono",Menlo,Consolas,monospace;
+    font-size:.88em; background:var(--chip); padding:.1em .35em; border-radius:.25em;
+  }
+  .gone{color:var(--gone)} .kept{color:var(--kept)}
+  .flow{background:var(--panel); border:1px solid var(--line); border-radius:.6rem; padding:1.1rem 1rem}
+  ul{margin:.5rem 0; padding-left:1.15rem} li{margin:.35rem 0}
+  .note{
+    border-left:3px solid var(--accent); background:var(--panel);
+    padding:.85rem 1rem; margin:1rem 0; border-radius:0 .4rem .4rem 0;
+  }
+  .note b{color:var(--accent)}
+  footer{margin-top:3.5rem; padding-top:1.25rem; border-top:1px solid var(--line);
+         color:var(--muted); font-size:.85rem}
+  .rounds{display:flex; flex-wrap:wrap; gap:.4rem; margin:.75rem 0}
+  .r{
+    background:var(--panel); border:1px solid var(--line); border-radius:.4rem;
+    padding:.35rem .55rem; font-size:.8rem; font-variant-numeric:tabular-nums;
+  }
+  .r b{color:var(--accent)}
+</style>
+
+<div class="wrap">
+<header>
+  <div class="key">APP-426 · PR #117</div>
+  <h1>하네스 v005 — 구현 단계만 남기고 러너 제거</h1>
+  <p class="lede">
+    <code>heymoa-harness</code> 플러그인이 결정·PRD·이슈·spec·plan을 갖게 되면서 v004 러너의
+    앞 절반이 통째로 겹쳤습니다. 겹친 쪽을 걷어내니 워크플로가 하나 남았고, 하나짜리
+    파이프라인은 셸 3,112줄을 유지할 값이 없었습니다.
+  </p>
+</header>
+
+<h2><span class="n">01</span>숫자</h2>
+<div class="cards">
+  <div class="card">
+    <div class="big">86<small> 줄</small></div>
+    <div class="lbl">하네스의 셸 코드 전부</div>
+    <div class="was">v004 3,112줄 → <b>2.8%</b></div>
+  </div>
+  <div class="card">
+    <div class="big">14<small> 개</small></div>
+    <div class="lbl">하네스 파일</div>
+    <div class="was">v004 85개</div>
+  </div>
+  <div class="card">
+    <div class="big">2<small> 직군</small></div>
+    <div class="lbl">implementer · tester</div>
+    <div class="was">v004 6직군</div>
+  </div>
+  <div class="card">
+    <div class="big">1,189</div>
+    <div class="lbl">단위 테스트 통과</div>
+    <div class="was">검사 넷 전부 통과</div>
+  </div>
+</div>
+
+<h2><span class="n">02</span>흐름이 어떻게 갈렸나</h2>
+<div class="flow">
+<pre class="mermaid">
+flowchart LR
+    subgraph P["heymoa-harness 플러그인"]
+        A["/moa:decide"] --> B["/moa:prd"] --> C["/moa:project"]
+        C --> D["/moa:issue"] --> E["/moa:spec"] --> F["/moa:plan"]
+    end
+    F -->|"plan.md"| G
+    subgraph H["heymoa-ai (v005)"]
+        G["/implement APP-n"] --> W[워크트리] --> I[implementer]
+        I --> T[tester] --> K[검사 넷]
+        K --> PR["아티팩트 · push · PR"] --> R["codex review"] --> L["landing-a-pr"]
+    end
+</pre>
+</div>
+
+<h2><span class="n">03</span>무엇이 무엇으로 바뀌었나</h2>
+<div class="scroll">
+<table>
+  <thead><tr><th>무엇</th><th>v004</th><th>v005</th></tr></thead>
+  <tbody>
+    <tr><td>순서를 갖는 것</td><td class="gone"><code>bin/flow</code> + <code>lib/run.sh</code></td>
+        <td class="kept"><code>implementing-an-issue</code> skill</td></tr>
+    <tr><td>진입점</td><td class="gone"><code>flow work-an-issue APP-n</code></td>
+        <td class="kept"><code>/implement APP-n</code></td></tr>
+    <tr><td>직군</td><td class="gone">여섯 (<code>run.sh</code> + <code>lib/agent.sh</code>)</td>
+        <td class="kept">둘 (<code>AGENT.md</code>만. <code>Agent</code> 도구가 부른다)</td></tr>
+    <tr><td>검사 넷</td><td class="gone"><code>bin/checks</code> + 트리 해시 캐시</td>
+        <td class="kept">명령 한 줄</td></tr>
+    <tr><td>계측</td><td class="gone"><code>hooks/record.sh</code> → <code>metrics.tsv</code></td>
+        <td class="kept">플러그인 <code>transition.sh</code></td></tr>
+    <tr><td>규칙 검사</td><td class="gone"><code>tests/unit/rules/</code> 여덟</td>
+        <td class="kept">사람과 codex 리뷰</td></tr>
+    <tr><td>무인 실행</td><td class="gone"><code>work-an-issue-auto</code> + <code>approver</code></td>
+        <td class="kept">없다</td></tr>
+    <tr><td>훅</td><td class="gone">기록 8 + 차단 1</td>
+        <td class="kept">차단 1 (86줄, Write·Edit만)</td></tr>
+  </tbody>
+</table>
+</div>
+
+<h2><span class="n">04</span>리뷰 열 회차</h2>
+<p>codex CLI 아홉 회차에 사람 관점 리뷰어 다섯을 병렬로 붙였습니다.
+<b>지적 27건, 반려 0건.</b> 예산 3회를 넘긴 사유는 매번 기록했습니다.</p>
+<div class="rounds">
+  <span class="r"><b>1</b> P1×2 P2×4</span>
+  <span class="r"><b>2</b> P2×2</span>
+  <span class="r"><b>3</b> P1×2 P2×3</span>
+  <span class="r"><b>4</b> P2×3 · 구조 변경</span>
+  <span class="r"><b>5</b> P2×3</span>
+  <span class="r"><b>6</b> P1×2 · 구조 변경</span>
+  <span class="r"><b>7</b> P1×2</span>
+  <span class="r"><b>8</b> P1×3 · 천장 명시</span>
+  <span class="r"><b>9</b> 12건 · 리뷰어 5명</span>
+  <span class="r"><b>10</b> 훅 축소</span>
+</div>
+<p>세 번은 지적된 줄이 아니라 구조를 바꿨습니다.</p>
+<ul>
+  <li><b>4회차</b> — 리뷰 규칙의 소유자를 프로토콜 하나로. 매 회차 「두 문서가 같은 규칙을 다르게 말한다」가 나왔습니다</li>
+  <li><b>6·10회차</b> — 훅의 Bash 판정. 금지 목록 → 허용 목록 → <span class="gone">삭제</span>.
+      아홉 회차 중 다섯이 여기서 새는 길을 찾았고, 그러면서
+      <code>git commit -m "… harness/v005 …"</code>를 오차단했습니다</li>
+  <li><b>9회차</b> — 사람 관점 리뷰어가 codex 혼자 못 본 것을 냈습니다.
+      <code>이슈 1개 = worktree 1개</code> 계약을 skill이 통째로 흘리고 있었습니다</li>
+</ul>
+
+<h2><span class="n">05</span>무엇을 잃었나</h2>
+<div class="note">
+  <b>전부 문서에 적혀 있습니다.</b> <code>docs/design/gates.md</code>의 「빈 곳」과
+  ADR의 「무엇을 잃나」가 원본입니다. 안 적으면 다음 사람이 있다고 믿습니다.
+</div>
+<div class="scroll">
+<table>
+  <thead><tr><th>잃은 것</th><th>지금 무엇이 대신하나</th></tr></thead>
+  <tbody>
+    <tr><td>순서 강제</td><td>skill의 지시. 건너뛰어도 안 걸립니다</td></tr>
+    <tr><td>직군별 토큰 귀속</td><td>플러그인의 state 구간 단위 계측</td></tr>
+    <tr><td>게이트와 무인 실행</td><td>사람이 앉습니다</td></tr>
+    <tr><td>문서·색인 드리프트 검사</td><td>손으로 지킵니다. 각 문서 위에 그 사실을 적었습니다</td></tr>
+    <tr><td>Bash로 하네스 고치는 것 차단</td><td><b>PR diff를 사람이 봅니다</b></td></tr>
+    <tr><td>읽기 전용 직군의 비용 상한</td><td>없습니다. 그런 직군이 다시 생길 때 답니다</td></tr>
+  </tbody>
+</table>
+</div>
+
+<h2><span class="n">06</span>되돌리는 법</h2>
+<p>
+  <code>harness/current</code> 심링크를 <code>v004-2026-08-01</code>로 돌리고
+  <code>.claude/</code> 심링크와 <code>settings.json</code>의 훅 등록을 되살리면 끝입니다.
+  <b>v004 폴더 85개는 지우지 않았습니다.</b>
+</p>
+<p>
+  되돌릴 신호는 ADR에 판정 기준까지 적어 뒀습니다 — <code>plan.md</code> 없이 커밋이
+  올라오거나, <code>tester</code> 없이 PR이 열리거나, 검사 넷이 거절인 채로 리뷰를 돈 것이
+  <b>세 이슈에서 반복되면</b> 러너가 없어서 생긴 문제로 봅니다. 한두 번은 사람의 실수로 봅니다.
+</p>
+
+<footer>
+  APP-426 · PR #117 · 88 files changed, 2,312 insertions, 2,732 deletions<br>
+  검증: 검사 넷 통과 · 단위 1,189 통과 · 훅 24경우 확인 (차단 12 · 통과 12)
+</footer>
+</div>

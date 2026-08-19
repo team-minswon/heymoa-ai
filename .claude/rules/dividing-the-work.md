@@ -1,1 +1,1 @@
-../../harness/v004-2026-08-01/rules/dividing-the-work.md
+../../harness/v005-2026-08-19/rules/dividing-the-work.md

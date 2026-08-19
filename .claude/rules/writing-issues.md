@@ -1,1 +1,0 @@
-../../harness/v004-2026-08-01/rules/writing-issues.md

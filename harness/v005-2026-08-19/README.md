@@ -1,0 +1,92 @@
+# harness v005 (2026-08-19) — 구현만 갖습니다
+
+v004 는 러너였습니다. 셸 2,700 줄이 설계·계획·구현·테스트·리뷰의 순서를 강제했습니다.
+v005 는 러너가 없습니다. **앞의 절반을 [heymoa-harness 플러그인](https://github.com/team-minswon/heymoa-harness)
+이 이미 갖고 있어서**, 겹친 쪽을 걷어내고 나니 남은 플로우가 하나뿐이었습니다.
+
+플로우가 하나면 화면 선언·중첩 소유권·게이트·워크트리 자동 생성을 유지하는 값을 못 합니다.
+워크트리 자체는 그대로 씁니다 — 러너가 대신 파주지 않고 `implementing-an-issue` 가 파라고 말할 뿐입니다.
+
+```mermaid
+flowchart LR
+    subgraph P["heymoa-harness 플러그인"]
+        A["/moa:decide"] --> B["/moa:prd"] --> C["/moa:project"]
+        C --> D["/moa:issue"] --> E["/moa:spec"] --> F["/moa:plan"]
+    end
+    F -->|"`plan.md`"| G
+    subgraph H["여기 (v005)"]
+        G["/implement APP-n"] --> I[implementer] --> J[tester]
+        J --> K[검사 넷] --> PR["PR"] --> L["codex review"] --> M["landing-a-pr"]
+    end
+```
+
+## 어디에 무엇이 있나
+
+```
+harness/current -> v005-2026-08-19     버전 갈이는 이 심링크 한 줄
+
+agents/<직군>/AGENT.md    Claude Code 서브에이전트 정의. `.claude/agents/` 가 심링크로 건다
+skills/<이름>/SKILL.md    절차와 형식
+rules/<이름>.md           매 세션 읽히는 것
+hooks/                    직군이 하네스를 못 고치게 막는 훅 하나
+```
+
+**셸은 훅 하나뿐입니다.** `bin/`·`lib/`·`board/` 가 v005 에 없습니다. 검사 넷은 명령
+한 줄이고, 캐시는 러너가 직군마다 검사를 세 번 돌려서 있던 것이라 이유가 사라졌습니다.
+
+## 돌리는 법
+
+```bash
+/implement APP-<번호>     설계가 선 이슈를 코드로. plan.md 가 없으면 멈춥니다
+
+uv run ruff check . && uv run ruff format --check . && uv run mypy \
+  && uv run lint-imports --cache-dir .cache/import-linter && uv run pytest
+```
+
+## 직군 둘
+
+직군 하나가 `AGENT.md` 하나입니다. `run.sh` 가 없는 것은 `Agent` 도구가 직접 부르기
+때문입니다.
+
+| 직군 | 어디서 부르나 | 무엇을 내나 |
+|---|---|---|
+| `implementer` | `implementing-an-issue` 1 단계 | 코드 · 문서 · 커밋 |
+| `tester` | `implementing-an-issue` 2 단계 | 경계와 실패를 덮는 테스트 |
+
+적대적 리뷰는 직군이 아니라 `codex review` CLI 가 맡습니다. 다른 프로세스이고 다른
+모델이라 그것만으로 다른 눈이 됩니다.
+
+## 계측은 플러그인이 갖습니다
+
+v004 의 `hooks/record.sh` 와 플러그인의 `scripts/transition.sh` 가 둘 다 돌았습니다.
+원장이 두 벌이면 반드시 어긋나므로 플러그인 쪽 하나로 접었습니다.
+
+```text
+~/.heymoa/workflow/measurements.tsv     상태 구간마다 한 줄 (시간 · 토큰)
+```
+
+`/moa:metrics` 로 봅니다. **직군별 토큰 귀속은 잃었습니다** — state 구간 단위로만 남습니다.
+그것이 다시 필요해지면 `SubagentStop` 훅을 하나 다는 자리가 되돌리는 지점입니다.
+
+## v004 에서 지운 것
+
+| 무엇 | 왜 |
+|---|---|
+| `bin/`·`lib/`·`board/` 2,700 줄 | 플로우가 하나면 러너가 값을 못 합니다 |
+| `workflows/` 넷 | `ideate`·`diagnose` 는 구현이 아니고, `work-an-issue` 는 skill 이 됐습니다 |
+| `planner`·`scout`·`analyst`·`approver` | 앞 셋은 `/moa:*` 가, `approver` 는 무인 게이트가 사라져서 |
+| `skills/writing-a-spec`·`creating-issues`·`decomposing-issues` | `/moa:spec`·`/moa:writing-an-issue`·`/moa:split` |
+| `skills/tuning-the-harness` | 러너의 손잡이를 재던 skill 입니다. 잴 러너가 없습니다 |
+| `rules/writing-workflows`·`issue-tracking`·`writing-issues`·`autonomous-run` | 앞 셋은 플러그인 rule 과 겹치고, 무인 실행은 없앴습니다 |
+| 원장 셋 (`findings-ledger`·`gates-ledger`·`metrics.tsv`) | 러너가 쓰던 것입니다. 히스토리는 git 에 남습니다 |
+
+무인 실행(`work-an-issue-auto`)이 사라졌습니다. 게이트가 사실상 하나뿐이라 사람이 앉는
+편이 낫다고 판단했습니다.
+
+## 되돌리는 조건
+
+`harness/current` 를 `v004-2026-08-01` 로 돌리고 `.claude/` 심링크와 `settings.json` 의
+훅 등록을 되살리면 끝입니다. v004 는 손대지 않았습니다.
+
+되돌릴 만한 신호는 [ADR](../../docs/decisions/2026-08-19-harness-v005-implementation-only.md)에
+적혀 있습니다.

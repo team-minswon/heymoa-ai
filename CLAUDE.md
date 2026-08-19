@@ -35,8 +35,8 @@ FastAPI + LangGraph, **내부 전용**. 브라우저는 절대 여기 직접 닿
    리뷰에서 지적하지 않습니다** — 기존 문서가 섞여 있어 통일 재작성은 하지 않습니다.
    영어를 직역한 말투를 쓰지 않습니다
 6. **반영은 말할 때만 한다.** — **사람과 대화하는 세션에만 걸리는 규칙이다.**
-   워크플로가 `--agent`로 부른 직군은 파일을 고치는 것이 일이므로 여기 걸리지 않는다.
-   그쪽은 자기 `AGENT.md`가 무엇을 낼지 정하고 `checks.sh`가 냈는지 판정한다.
+   `Agent` 도구로 부른 직군은 파일을 고치는 것이 일이므로 여기 걸리지 않는다.
+   그쪽은 자기 `AGENT.md`가 무엇을 낼지 정하고 검사 넷과 codex 리뷰가 판정한다.
 
    대화의 기본값은 **말만 하는 것**이다. 조사·읽기·설계안 제시까지가 기본이고,
    파일을 만들거나 고치는 것은 **사용자가 반영을 지시했을 때만** 한다.
@@ -55,37 +55,33 @@ FastAPI + LangGraph, **내부 전용**. 브라우저는 절대 여기 직접 닿
 
 ```bash
 uv sync                    # 의존성
-uv run ruff check .        # 린트   (uv run ruff format . 로 포맷)
-uv run mypy                # 타입   (strict)
-uv run lint-imports --cache-dir .cache/import-linter   # 레이어 의존 방향
-uv run pytest              # 전체   (eval 제외. 돌리려면 uv run pytest -m eval)
+
+# 검사 넷. PR 전에 전부 통과해야 한다
+uv run ruff check . && uv run ruff format --check . && uv run mypy \
+  && uv run lint-imports --cache-dir .cache/import-linter && uv run pytest
+
 uv run pytest -m "not eval and not integration and not e2e"   # 단위만. not eval을 반드시 적는다
-harness/current/bin/checks                              # 검사 넷 (트리가 그대로면 캐시가 답한다)
-harness/current/bin/flow                                # 돌릴 수 있는 워크플로 목록
-harness/current/bin/flow work-an-issue APP-<번호>         # 사람이 앉은 자리. 설계 뒤에 묻는다
-harness/current/bin/flow work-an-issue-auto APP-<번호>    # 사람 없이. 워크트리를 자기가 판다
-harness/current/bin/flow-watch                          # 첫 화면을 붙인다 (--off로 거둔다)
 ```
 
-**진입점은 `flow` 하나이고 모드 플래그는 없다.** 사람이 있고 없고는 **워크플로가
-정한다.** 폴더에 `unattended`가 있으면 워크트리·`.env`·부모 브랜치를 자기가 챙기고,
-게이트는 `approver`가 답해서 `harness/gates-ledger.tsv`에 남는다.
-
-```bash
-FLOW_BASE=<부모 브랜치> harness/current/bin/flow work-an-issue-auto APP-<번호>   # 덮어쓸 때만
-harness/current/bin/worktrees          # 지금 도는 것
-harness/current/bin/worktrees --clean  # 끝난 워크트리를 거둔다
-```
+**`pytest`에 `-m`을 직접 주면 `addopts`의 `not eval`이 풀려서 과금되는 eval이 같이 돈다.**
+마커를 줄 때는 `not eval`을 항상 같이 적는다.
 
 ## 작업 방식
 
-**하네스 자체를 고칠 땐 `tuning-the-harness` skill을 연다.** 손잡이 하나 돌리는 것은
-개발 중에 바로 하고, 구조나 계약이 바뀌면 이슈를 판다. 가르는 기준은 거기 있다.
+**설계는 이 레포에 없다.** 무엇을 왜 할지와 어떤 순서로 할지는 `heymoa-harness`
+플러그인의 `/moa:*`가 정한다. `/moa:issue`로 어디까지 왔는지 보고, `/moa:spec`으로
+설계를 정하고, `/moa:plan`이 `docs/issues/APP-<번호>-<slug>/plan.md`를 쓴다.
 
-**무엇을 할지 고르고 브랜치와 이슈 폴더를 만드는 것은 사람이 한다.** 그 다음
-`harness/current/bin/flow work-an-issue APP-<번호>`를 돌리면 설계·구현·테스트·리뷰가 돈다.
-단계마다 직군 하나이고, 적대적 리뷰는 `codex review` CLI가 맡는다 — 다른 프로세스이고
-다른 모델이라 그것만으로 다른 눈이 된다. 내리는 절차는 `landing-a-pr` skill에 있다.
+**`plan.md`가 서면 `/implement APP-<번호>`를 돌린다.** `implementing-an-issue` skill이
+implementer → tester → 검사 넷 → PR 순서를 갖는다. 단계마다 직군 하나다.
+
+적대적 리뷰는 `codex review` CLI가 맡는다 — 다른 프로세스이고 다른 모델이라 그것만으로
+다른 눈이 된다. **매 PR마다 도는 게이트가 아니다.** 언제 부르고 언제 멈추는지는
+`code-review` skill의 리뷰 프로토콜 하나가 갖는다. 내리는 절차는 `landing-a-pr`에 있다.
+
+**하네스 자체를 고치는 것은 이슈로 판다.** 손잡이 하나 돌리는 것은 개발 중에 바로 하고,
+구조나 계약이 바뀌면 `harness/v00N-<날짜>/`를 새로 판다. 왜 v005가 이 모양인지는
+[ADR](docs/decisions/2026-08-19-harness-v005-implementation-only.md)에 있다.
 
 항상 걸리는 것만 남긴다.
 
@@ -116,12 +112,11 @@ harness/current/bin/worktrees --clean  # 끝난 워크트리를 거둔다
 - **결정을 남길 땐 `docs/decisions/`에 ADR 한 장.** frontmatter에 `scope`(harness|service)와
   `status`(active|superseded|reverted). **되돌리는 조건**을 반드시 적는다.
   그게 없으면 잠정 결정이 영구 규칙처럼 굳는다. **ADR을 더하면 `docs/README.md`의 결정 표에도
-  한 줄을 더한다.** 검사가 표와 frontmatter의 `scope`·`status`를 대조해서, 안 더하면 빨개진다.
-  손으로 지키는 색인은 안 만들지만 검사가 지키는 색인은 만든다
+  한 줄을 더한다.** 표의 `scope`·`status`가 frontmatter와 같아야 한다
 
-**색인은 [`docs/README.md`](docs/README.md)다.** 무엇을 알고 싶은지로 찾게 되어 있고,
-목록이 실제 파일과 같은지는 `tests/unit/rules/test_docs_index.py`가 지킨다.
-여기에 같은 목록을 두 벌 두지 않는다.
+**색인은 [`docs/README.md`](docs/README.md)다.** 무엇을 알고 싶은지로 찾게 되어 있다.
+문서를 더하거나 지우면 색인도 같이 고친다 — **v005에서 이것을 대조하던 검사를 걷어서
+안 고쳐도 안 빨개진다.** 여기에 같은 목록을 두 벌 두지 않는다.
 
 `docs/` 밖에 있는 둘만 적는다.
 
@@ -129,6 +124,7 @@ harness/current/bin/worktrees --clean  # 끝난 워크트리를 거둔다
 |---|---|
 | 우리가 구현할 API·SSE 이벤트 | [`../docs/contracts/`](../docs/contracts/README.md) |
 | 하네스 현재 버전 | [`harness/current/`](harness/current/README.md) |
+| PRD·spec·이슈를 어디서 쓰나 | [`heymoa-harness`](https://github.com/team-minswon/heymoa-harness) 플러그인의 `/moa:*` |
 
 우리가 소유하지 않는 것: public edge, 유저 인증, 비즈니스 데이터 원본(note·user·workspace),
 OAuth refresh token, 잡 상태·재시도·워치독. 전부 heymoa-server 소유다.

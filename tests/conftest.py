@@ -26,7 +26,7 @@ MARKERS = {
 
 **둘이 같다고 가정하지 않습니다.** `tests/eval`을 `tests/evaluation`으로 옮겼을 때
 자동 판정이 조용히 멈춰서, 과금되는 111개가 기본 실행에 그대로 걸렸습니다.
-`tests/unit/rules/test_markers.py`가 이 표와 실제 폴더를 대조합니다.
+폴더를 더하면 이 표에도 한 줄을 더합니다. 대조하던 검사는 v005에서 걷었습니다.
 """
 
 ROOT = Path(__file__).resolve().parents[1]
