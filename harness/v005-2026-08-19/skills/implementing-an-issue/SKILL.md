@@ -14,8 +14,8 @@ metadata:
 ```mermaid
 flowchart LR
     P{"`plan.md`<br/>있나"} -->|없다| M["/moa:plan 으로 돌려보낸다<br/>여기서 멈춘다"]
-    P -->|있다| B{브랜치가<br/>맞나}
-    B -->|아니다| BR[브랜치를 파고<br/>Linear 를 In Progress 로]
+    P -->|있다| B{이슈 워크트리<br/>안인가}
+    B -->|아니다| BR[워크트리를 파고<br/>Linear 를 In Progress 로]
     B -->|맞다| I
     BR --> I[implementer]
     I --> T[tester]
@@ -38,11 +38,18 @@ flowchart LR
 **Linear 상태가 `Todo` 인 것만 착수합니다.** `Backlog` 는 선행 조건이 안 풀린 것이라
 `plan.md` 가 남아 있어도 시작하지 않습니다. 무엇이 막고 있는지 말하고 멈춥니다.
 
-브랜치가 `<type>/app-<번호>/<영문-slug>` 인지 봅니다. 아니면 팝니다.
+**이슈 하나가 워크트리 하나입니다.** 이미 그 이슈의 워크트리 안이면 그대로 갑니다.
+아니면 팝니다 — 러너가 대신 파주던 것이 없어져서 이제 여기서 합니다.
+
+```bash
+git worktree add ../heymoa-ai-app-<번호> -b <type>/app-<번호>/<영문-slug> <기준 브랜치>
+```
+
 **살아 있는 부모 브랜치가 있으면 거기서 갈라집니다.** 부모가 이미 Done 이거나 부모가
 없으면 `dev` 입니다 — 끝난 이슈의 브랜치는 삭제돼서 거기서 갈라질 수가 없습니다.
+`.env` 는 워크트리에 안 따라오므로 옮깁니다.
 
-브랜치를 파는 순간 Linear 를 In Progress 로 옮기고 착수 댓글을 답니다.
+워크트리를 파는 순간 Linear 를 In Progress 로 옮기고 착수 댓글을 답니다.
 
 ## 1. implementer
 
@@ -57,7 +64,18 @@ flowchart LR
 
 ## 2. tester
 
-`Agent` 도구로 `tester` 를 부릅니다. 구현이 커밋된 뒤입니다.
+**부르기 전에 커밋이 실제로 있는지 봅니다.**
+
+```bash
+git log --oneline "$(git merge-base HEAD <기준 브랜치>)"..HEAD
+git status --short
+```
+
+보고의 `DONE` 과 SHA 를 믿지 않습니다 — 이 레포에서 되풀이된 결함 종류가
+「자기 보고 신뢰」입니다. 커밋이 없으면 `tester` 가 안 짜인 코드를 덮습니다.
+안 커밋한 변경이 남아 있어도 그대로 갑니다. 둘 다 1번으로 돌아갑니다.
+
+`Agent` 도구로 `tester` 를 부릅니다.
 
 **왜 나누나.** `implementer` 도 테스트를 씁니다. 다른 것은 시선입니다. 짠 사람은 자기
 구현이 도는 것을 보고, `tester` 는 무엇이 잘못됐을 때 실패로 잡히는지를 봅니다.

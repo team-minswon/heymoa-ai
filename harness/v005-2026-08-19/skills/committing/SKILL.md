@@ -43,7 +43,8 @@ PR 번호를 붙이지 않습니다.
 
 `type`은 Conventional Commits 표준을 따릅니다. Linear 키(`APP-69`)는 커밋 제목에 넣어도
 되고 안 넣어도 됩니다. 조직 표준이 커밋에는 선택으로 두고 브랜치와 PR에만 필수로 요구합니다.
-허용 타입 목록과 형식 검사는 CI의 `convention` 잡이 갖습니다.
+형식 검사는 `.githooks/commit-msg` 가 `scripts/check-conventions.sh` 로 합니다.
+GitHub CI 는 2026-08-03 에 지웠습니다 — `--no-verify` 로 우회되니 hook 이 유일한 자리입니다.
 
 ## 남의 변경이 섞여 있을 때
 

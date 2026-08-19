@@ -54,7 +54,7 @@ deny() {
 case "$cmd" in
   *pytest*)
     case "$cmd" in
-      *"-o addopts"* | *--override-ini* | *tests/evaluation*)
+      *addopts* | *--override-ini* | *tests/evaluation*)
         deny "eval 은 직군이 돌리지 않습니다: ${cmd:0:60}" \
              "과금되고 시간이 들쭉날쭉합니다. 필요하면 보고에 적으세요. 사람이 돌립니다." ;;
     esac
@@ -75,15 +75,25 @@ esac
 # `python3 -c "...write_text(...)"` 가 차례로 새어 나갔습니다. 쓰는 방법은 셀 수 없고
 # 읽는 방법은 셀 수 있습니다.
 #
-# 허용한 명령이어도 리다이렉트가 있으면 막습니다 — `cat > harness/x <<EOF` 가 그 자리입니다
+# 허용한 명령이어도 리다이렉트가 있으면 막습니다 — `cat > harness/x <<EOF` 가 그 자리입니다.
+#
+# `find` 는 여기 없습니다. `-delete` · `-exec` 가 있어서 읽기 명령이 아닙니다.
+# 커밋과 PR 은 워킹 트리를 안 바꾸므로 통과시킵니다 — 안 그러면
+# `git commit -m "…harness/v005…"` 처럼 **경로를 말만 하는 명령**이 막힙니다
+# 경로 패턴에 슬래시를 요구하지 않습니다 — `find .claude -exec rm {} \;` 이 그것 때문에 샜습니다
 case "$cmd" in
-  *harness/* | *.claude/* | *.codex/* | *CLAUDE.md* | *AGENTS.md*)
+  *harness* | *.claude* | *.codex* | *CLAUDE.md* | *AGENTS.md*)
     reads=0
     case "$cmd" in
-      cat\ * | grep\ * | rg\ * | ls\ * | find\ * | head\ * | tail\ * | wc\ * | diff\ * \
-      | git\ diff* | git\ log* | git\ show* | git\ status* | git\ blame* | git\ grep*) reads=1 ;;
+      cat\ * | grep\ * | rg\ * | ls\ * | head\ * | tail\ * | wc\ * | diff\ * \
+      | git\ diff* | git\ log* | git\ show* | git\ status* | git\ blame* | git\ grep* \
+      | git\ add* | git\ commit* | git\ push* | git\ fetch* | git\ branch* \
+      | gh\ * | codex\ *) reads=1 ;;
     esac
-    case "$cmd" in *">"*) reads=0 ;; esac
+    # stderr 를 버리는 것은 쓰기가 아닙니다. 안 걷어내면 `grep … 2>/dev/null` 이 막힙니다
+    plain=$cmd
+    for r in '2>&1' '&>>' '2>>' '>&2' '2>' '&>'; do plain=${plain//"$r"/}; done
+    case "$plain" in *">"*) reads=0 ;; esac
     [ "$reads" -eq 1 ] || deny "하네스 파일은 직군이 Bash 로도 못 바꿉니다: ${cmd:0:60}" \
                                "읽기(cat·grep·git diff …)만 됩니다. 고치지 말고 보고하세요."
     ;;

@@ -55,14 +55,16 @@ FastAPI + LangGraph, **내부 전용**. 브라우저는 절대 여기 직접 닿
 
 ```bash
 uv sync                    # 의존성
-uv run ruff check .        # 린트   (uv run ruff format . 로 포맷)
-uv run mypy                # 타입   (strict)
-uv run lint-imports --cache-dir .cache/import-linter   # 레이어 의존 방향
-uv run pytest              # 전체   (eval 제외. 돌리려면 uv run pytest -m eval)
+
+# 검사 넷. PR 전에 전부 통과해야 한다
+uv run ruff check . && uv run ruff format --check . && uv run mypy \
+  && uv run lint-imports --cache-dir .cache/import-linter && uv run pytest
+
 uv run pytest -m "not eval and not integration and not e2e"   # 단위만. not eval을 반드시 적는다
 ```
 
-이 다섯이 검사 넷이고, PR 전에 전부 통과해야 한다.
+**`pytest`에 `-m`을 직접 주면 `addopts`의 `not eval`이 풀려서 과금되는 eval이 같이 돈다.**
+마커를 줄 때는 `not eval`을 항상 같이 적는다.
 
 ## 작업 방식
 
