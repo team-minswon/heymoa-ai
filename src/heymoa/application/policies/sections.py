@@ -1,11 +1,13 @@
 """무엇을 분석할지 정하는 데이터입니다."""
 
+from collections.abc import Mapping
 from typing import Self
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from heymoa.application.policies.nodes import NodeSpec
 from heymoa.domain.entities.analysis import MAX_EVIDENCE
+from heymoa.domain.value_objects.speaker_state import SpeakerState
 
 __all__ = ["AnalysisLimits", "AnalysisPolicy", "SectionPolicy"]
 
@@ -69,6 +71,24 @@ class SectionPolicy(NodeSpec):
 
     근거 개수는 계약이 3으로 못박아서 섹션마다 다를 이유가 없고, 그래서 여기 없습니다.
     """
+
+    speaker_instructions: Mapping[SpeakerState, str] = Field(default_factory=dict)
+    """화자 정보 수준마다 덧붙일 한 줄입니다. **비우는 것이 기본입니다.**
+
+    지금 이것을 쓰는 것은 `action_items` 하나입니다. 담당자를 뽑는 섹션만 화자에 기대고,
+    `decisions`는 「담당자가 붙는 문장은 실행 항목으로 보낸다」라 붙이면 지시가 서로 밉니다.
+    """
+
+    def instruction_for(self, speaker_state: SpeakerState) -> str:
+        """그 상태에서 실제로 보낼 지시입니다.
+
+        **덧붙이지 갈아 끼우지 않습니다.** 프롬프트를 상태별로 두 벌 만들면 갈라집니다 —
+        한쪽만 고쳐지고 그 차이는 요약이 이상해진 뒤에야 드러납니다.
+
+        안 적은 상태는 지시가 그대로입니다. 셋을 다 채울 의무가 없습니다.
+        """
+        extra = self.speaker_instructions.get(speaker_state)
+        return f"{self.instruction.rstrip()}\n{extra}" if extra else self.instruction
 
 
 class AnalysisPolicy(BaseModel):

@@ -9,6 +9,7 @@ from pydantic import ValidationError
 
 from heymoa.application.policies.sections import AnalysisPolicy
 from heymoa.domain.entities.analysis import MAX_EVIDENCE
+from heymoa.domain.value_objects.speaker_state import SpeakerState
 from tests.factories.policies import limits
 
 LIMITS = {"retry": 1, "timeout_seconds": 25, "max_items": 5, "max_evidence": 3}
@@ -100,3 +101,31 @@ def test_항목_수가_0이면_기동에서_거절한다() -> None:
     """0이면 모든 섹션이 빈 채로 성공합니다. 실패가 아니라 빈 결과라 아무도 안 봅니다."""
     with pytest.raises(ValidationError):
         _with_limits(max_items=0)
+
+
+def test_화자_문구가_없으면_지시가_그대로다() -> None:
+    """이것을 쓰는 섹션은 담당자를 뽑는 하나뿐입니다. 나머지는 상태와 무관하게 지시가 하나입니다."""
+    section = _policy(_section("decisions")).sections[0]
+
+    assert section.instruction_for(SpeakerState.NAMED) == "무언가를 뽑아라"
+
+
+def test_화자_문구는_지시_뒤에_이어_붙는다() -> None:
+    """**갈아 끼우지 않습니다.** 프롬프트를 상태별로 두 벌 만들면 한쪽만 고쳐집니다."""
+    section = _policy(
+        _section("action_items", speaker_instructions={"NAMED": "담당자에 화자 이름을 적는다."})
+    ).sections[0]
+
+    rendered = section.instruction_for(SpeakerState.NAMED)
+
+    assert rendered.startswith("무언가를 뽑아라")
+    assert rendered.endswith("담당자에 화자 이름을 적는다.")
+
+
+def test_안_적은_상태는_지시가_그대로다() -> None:
+    """셋을 다 채울 의무가 없습니다."""
+    section = _policy(
+        _section("action_items", speaker_instructions={"NAMED": "담당자에 화자 이름을 적는다."})
+    ).sections[0]
+
+    assert section.instruction_for(SpeakerState.NONE) == "무언가를 뽑아라"
