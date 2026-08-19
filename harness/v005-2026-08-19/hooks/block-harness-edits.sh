@@ -8,11 +8,17 @@
 # 실제로 한 직군이 자기 판정기를 고친 적이 있습니다. 고친 내용이 맞았지만,
 # 맞았다는 것과 규칙이 지켜졌다는 것은 다릅니다.
 #
-# ponytail: **셸 명령 판정에는 천장이 있습니다.** Bash 를 가진 직군이 마음먹으면
-# 이 훅은 못 막습니다 — 리뷰 여덟 회차 중 넷이 여기서 새는 길을 찾았습니다
-# (`git restore` · `python write_text` · `cat > … <<EOF` · `-o addopts=`).
-# 여기는 실수와 무심코를 막는 울타리이고, **진짜 관문은 PR diff 를 사람이 보는 것**입니다.
-# 이 천장이 문제가 되면 다음 수는 직군의 `tools` 에서 Bash 를 빼는 것입니다.
+# **Bash 로 쓰는 것은 안 봅니다.** 한동안 명령 문자열로 판정했는데 리뷰 아홉 회차 중
+# 다섯이 여기서 새는 길을 찾았고(`git restore` · `python write_text` · `cat > … <<EOF` ·
+# `-o addopts=` · `find -delete`), 그러면서 `git commit -m "… harness/v005 …"` 처럼
+# **경로를 말만 하는 명령**을 오차단했습니다. 쓰는 방법은 셀 수 없어서 셀 수 있는 척하면
+# 새는 쪽과 막는 쪽이 같이 늘어납니다.
+#
+# 그래서 이 훅은 도구가 파일을 말해 주는 자리(Write·Edit)만 봅니다.
+# **Bash 로 하네스를 고치는 것은 PR diff 를 사람이 봅니다.** `docs/design/gates.md` 「빈 곳」.
+#
+# `permissions.deny` 로는 대신 못 합니다 — deny 는 어느 스코프에서든 이겨서 사람도 같이
+# 막힙니다. 사람과 직군을 가르는 것이 이 훅의 존재 이유입니다.
 #
 # PreToolUse(Write|Edit|Bash)로 걸립니다. 종료 코드 2 = 도구 호출 차단, stderr 가 이유입니다.
 set -uo pipefail
@@ -67,36 +73,6 @@ case "$cmd" in
           "직접 준 -m 에는 not eval 을 같이 적습니다: ${cmd:0:60}" \
           "기본값이 대체돼서 과금되는 eval 이 같이 돕니다. 필요하면 보고에 적으세요. 사람이 돌립니다." ;;
     esac ;;
-esac
-
-# Bash 로 쓰는 것도 막습니다. `file_path` 만 보면 `printf x > harness/...` 가 그냥 지나갑니다.
-#
-# **읽기를 허용하고 나머지를 막습니다.** 쓰는 낱말을 모아 막던 때는 `git restore` 와
-# `python3 -c "...write_text(...)"` 가 차례로 새어 나갔습니다. 쓰는 방법은 셀 수 없고
-# 읽는 방법은 셀 수 있습니다.
-#
-# 허용한 명령이어도 리다이렉트가 있으면 막습니다 — `cat > harness/x <<EOF` 가 그 자리입니다.
-#
-# `find` 는 여기 없습니다. `-delete` · `-exec` 가 있어서 읽기 명령이 아닙니다.
-# 커밋과 PR 은 워킹 트리를 안 바꾸므로 통과시킵니다 — 안 그러면
-# `git commit -m "…harness/v005…"` 처럼 **경로를 말만 하는 명령**이 막힙니다
-# 경로 패턴에 슬래시를 요구하지 않습니다 — `find .claude -exec rm {} \;` 이 그것 때문에 샜습니다
-case "$cmd" in
-  *harness* | *.claude* | *.codex* | *CLAUDE.md* | *AGENTS.md*)
-    reads=0
-    case "$cmd" in
-      cat\ * | grep\ * | rg\ * | ls\ * | head\ * | tail\ * | wc\ * | diff\ * \
-      | git\ diff* | git\ log* | git\ show* | git\ status* | git\ blame* | git\ grep* \
-      | git\ add* | git\ commit* | git\ push* | git\ fetch* | git\ branch* \
-      | gh\ * | codex\ *) reads=1 ;;
-    esac
-    # stderr 를 버리는 것은 쓰기가 아닙니다. 안 걷어내면 `grep … 2>/dev/null` 이 막힙니다
-    plain=$cmd
-    for r in '2>&1' '&>>' '2>>' '>&2' '2>' '&>'; do plain=${plain//"$r"/}; done
-    case "$plain" in *">"*) reads=0 ;; esac
-    [ "$reads" -eq 1 ] || deny "하네스 파일은 직군이 Bash 로도 못 바꿉니다: ${cmd:0:60}" \
-                               "읽기(cat·grep·git diff …)만 됩니다. 고치지 말고 보고하세요."
-    ;;
 esac
 
 [ -n "$rel" ] || exit 0

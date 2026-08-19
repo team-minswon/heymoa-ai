@@ -33,17 +33,19 @@ flowchart LR
 
 | hook | 무엇 | 막나 |
 |---|---|---|
-| `PreToolUse(Write\|Edit\|Bash)` → `block-harness-edits.sh` | 직군이 `harness/`·`.claude/`·`.codex/`·`CLAUDE.md`·`AGENTS.md`를 고치는 것, 과금되는 `pytest -m eval` | **막는다** (exit 2) |
+| `PreToolUse(Write\|Edit\|Bash)` → `block-harness-edits.sh` | 직군이 **Write·Edit로** `harness/`·`.claude/`·`.codex/`·`CLAUDE.md`·`AGENTS.md`를 고치는 것, `addopts`의 `not eval`을 걷어내는 pytest | **막는다** (exit 2) |
 
 `agent_type`이 있는 세션만 걸린다. 사람이 대화하는 세션은 안 걸리고, 그래서 이 hook
 자신도 고칠 수 있다.
 
-**셸 명령 판정에는 천장이 있다.** Bash를 가진 직군이 마음먹으면 이 hook은 못 막는다 —
-v005 리뷰 여덟 회차 중 넷이 여기서 새는 길을 찾았다(`git restore` · `python write_text` ·
-`cat > … <<EOF` · `-o addopts=`). 지금은 하네스 경로가 명령에 있으면 읽기 명령만
-통과시키고 리다이렉트가 있으면 그것도 막는다. 실수와 무심코는 막지만 작정한 우회는 못 막는다.
-**진짜 관문은 PR diff를 사람이 보는 것이다.** 이 천장이 문제가 되면 다음 수는 직군의
-`tools`에서 Bash를 빼는 것이다.
+**Bash로 쓰는 것은 안 본다.** 한동안 명령 문자열로 판정했는데 v005 리뷰 아홉 회차 중
+다섯이 여기서 새는 길을 찾았고(`git restore` · `python write_text` · `cat > … <<EOF` ·
+`-o addopts=` · `find -delete`), 그러면서 `git commit -m "… harness/v005 …"`처럼 **경로를
+말만 하는 명령**을 오차단했다. 쓰는 방법은 셀 수 없어서 셀 수 있는 척하면 새는 쪽과 막는
+쪽이 같이 늘어난다. 그래서 도구가 파일을 말해 주는 자리(Write·Edit)만 본다.
+
+**`permissions.deny`로는 대신 못 한다.** deny는 어느 스코프에서든 이겨서 사람도 같이
+막힌다. 사람과 직군을 가르는 것이 이 hook의 존재 이유다.
 
 ### ② 커밋할 때 — git hook
 
@@ -123,7 +125,7 @@ v005에서 규칙 검사(`tests/unit/rules/`) 여덟을 통째로 지웠다. 하
 | **리뷰를 언제 부를지가 사람 판단이다** | "변경이 크면"이 기준이라 셀 수 없다. 회차 예산 3회도 산문이다 |
 | **테스트가 진짜인지 아무도 안 본다** | `assert True`도 검사 넷을 통과한다 |
 | **문서가 낡아도 안 걸린다** | v005에서 생겼다. 색인·아키텍처 표를 대조하던 검사를 지웠다 |
-| **하네스 편집 차단이 셸 판정이다** | 작정한 우회는 못 막는다. `harness/`를 건드린 PR을 사람이 봐야 한다 |
+| **직군이 Bash로 하네스를 고치는 것을 아무도 안 막는다** | Write·Edit만 막는다. `harness/`를 건드린 PR을 사람이 봐야 한다 |
 | **읽기만 하는 직군의 비용 상한이 없다** | v004의 `HARNESS_READONLY`가 v005에 없다. 지금은 `implementer`·`tester` 둘 다 검사 넷을 돌려야 해서 안 물리지만, 읽기 전용 직군이 다시 생기면 `pytest --cov` 한 판을 매 턴 돌려도 아무도 안 막는다 |
 
 ## 이 문서를 고치는 때
