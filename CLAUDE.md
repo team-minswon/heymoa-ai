@@ -127,4 +127,11 @@ implementer → tester → 검사 넷 → PR 순서를 갖는다. 단계마다 �
 | PRD·spec·이슈를 어디서 쓰나 | [`heymoa-harness`](https://github.com/team-minswon/heymoa-harness) 플러그인의 `/moa:*` |
 
 우리가 소유하지 않는 것: public edge, 유저 인증, 비즈니스 데이터 원본(note·user·workspace),
-OAuth refresh token, 잡 상태·재시도·워치독. 전부 heymoa-server 소유다.
+OAuth refresh token, 회의 분석 잡의 상태·재시도·워치독. 전부 heymoa-server 소유다.
+
+**예외 하나가 PRO-33 실시간 lane이다.** 확정 전사를 언제 얼마나 묶어 분석할지는
+heymoa-ai가 정하고, 그 **소비 커서(워터마크)·재시도·회수도 heymoa-ai가 갖는다**
+([APP-466](https://linear.app/minswon/issue/APP-466)). 배치 정책의 지배 변수가
+AI 호출 왕복 시간이라 그것을 관측하는 쪽이 가져야 하고, server 리스너에서 돌면
+전사 세션 락을 쥔 채 실행되어 오디오 경로와 다투기 때문이다. **전사 원본과 후보 정본은
+그대로 heymoa-server 소유이고 `heymoa` DB에 쓰지 않는다.**
