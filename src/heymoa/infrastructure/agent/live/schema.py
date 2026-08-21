@@ -1,7 +1,9 @@
 from typing import Annotated, Literal
+from unicodedata import normalize
 
 from pydantic import (
     BaseModel,
+    BeforeValidator,
     ConfigDict,
     Field,
     JsonValue,
@@ -45,6 +47,17 @@ type ResolveResultKind = Literal[
 ]
 
 
+def _normalize_content(value: object) -> object:
+    return normalize("NFC", value) if isinstance(value, str) else value
+
+
+type Content = Annotated[
+    StrictStr,
+    BeforeValidator(_normalize_content),
+    Field(min_length=1, max_length=500),
+]
+
+
 class Evidence(BaseModel):
     model_config = STRICT
 
@@ -63,7 +76,7 @@ class CreateDelta(BaseModel):
 
     operation: Literal["CREATE"]
     result_kind: CandidateKind = Field(alias="resultKind")
-    content: StrictStr = Field(min_length=1, max_length=500)
+    content: Content
     evidence: list[Evidence] = Field(min_length=1, max_length=3)
     context_anchors: list[StrictInt] = Field(
         default_factory=list, alias="contextAnchors", max_length=3
@@ -85,7 +98,7 @@ class AmendDelta(BaseModel):
     operation: Literal["AMEND"]
     target_ordinal: StrictInt = Field(alias="targetOrdinal")
     expected_target_revision: StrictInt = Field(alias="expectedTargetRevision")
-    content: StrictStr = Field(min_length=1, max_length=500)
+    content: Content
     evidence: list[Evidence] = Field(min_length=1, max_length=3)
     context_anchors: list[StrictInt] = Field(
         default_factory=list, alias="contextAnchors", max_length=3
@@ -107,7 +120,7 @@ class CorrectDelta(BaseModel):
     operation: Literal["CORRECT"]
     target_ordinal: StrictInt = Field(alias="targetOrdinal")
     expected_target_revision: StrictInt = Field(alias="expectedTargetRevision")
-    content: StrictStr = Field(min_length=1, max_length=500)
+    content: Content
     evidence: list[Evidence] = Field(min_length=1, max_length=3)
     context_anchors: list[StrictInt] = Field(
         default_factory=list, alias="contextAnchors", max_length=3
@@ -144,7 +157,7 @@ class ModelResolveResult(BaseModel):
     model_config = STRICT
 
     result_kind: ResolveResultKind = Field(alias="resultKind")
-    content: StrictStr = Field(min_length=1, max_length=500)
+    content: Content
     evidence: list[Evidence] = Field(min_length=1, max_length=3)
     context_anchors: list[StrictInt] = Field(
         default_factory=list, alias="contextAnchors", max_length=3

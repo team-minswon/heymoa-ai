@@ -44,7 +44,6 @@ def expected(
     content_any: tuple[tuple[str, ...], ...] = (),
     forbidden_operations: frozenset[str] = frozenset(),
     forbidden_kinds: frozenset[str] = frozenset(),
-    capacity_miss: bool = False,
     target_ordinal: int | None = None,
 ) -> ExpectedUnit:
     return ExpectedUnit(
@@ -56,7 +55,6 @@ def expected(
         content_any=content_any,
         forbidden_operations=forbidden_operations,
         forbidden_kinds=forbidden_kinds,
-        capacity_miss=capacity_miss,
         expected_target_ordinal=target_ordinal,
     )
 
@@ -278,11 +276,36 @@ def test_같은_kind의_필수_답도_각각_매칭되면_완전히_resolve한�
     assert report.answerable_question_resolution_recall == 1.0
 
 
-def test_capacity_miss도_supported_recall_분모에_남는다() -> None:
-    units = (expected("missed", capacity_miss=True),)
+def test_필수_답이_빈_question_answer_set은_거부한다() -> None:
+    with pytest.raises(ValueError, match="필수 답"):
+        QuestionAnswerSet(target_ordinal=7, required_results=())
 
-    report = match_units(units, ())
+
+def test_capacity_miss도_supported_recall_분모에_남는다() -> None:
+    units = (expected("missed"),)
+
+    report = match_units(units, (), raw_delta_saturated=True)
 
     assert report.capacity_misses == 1
     assert report.supported_units == 1
+    assert report.supported_recall == 0.0
+
+
+def test_output이_포화돼도_매칭된_unit은_capacity_miss가_아니다() -> None:
+    units = (expected("matched"),)
+
+    report = match_units(
+        units,
+        (actual("확인된 문제"),),
+        semantic_unit_saturated=True,
+    )
+
+    assert report.capacity_misses == 0
+    assert report.supported_recall == 1.0
+
+
+def test_output이_포화되지_않은_누락은_capacity_miss가_아니다() -> None:
+    report = match_units((expected("omitted"),), ())
+
+    assert report.capacity_misses == 0
     assert report.supported_recall == 0.0

@@ -77,29 +77,43 @@ def shortlist(
     scores = {
         candidate.ordinal: _scores(candidate, compared, batch) for candidate in snapshot.candidates
     }
+    stages = _selection_stages(snapshot.candidates, scores)
+    return _select(stages, tokenizer, policy)
+
+
+def _selection_stages(
+    candidates: tuple[CandidateHead, ...],
+    scores: dict[int, _Scores],
+) -> tuple[tuple[list[CandidateHead], SelectionChannel], ...]:
     recent = sorted(
-        snapshot.candidates,
+        candidates,
         key=lambda candidate: (-candidate.last_evidence_sequence, candidate.ordinal),
     )[:3]
-    kind_best = _kind_best(snapshot.candidates, scores)
+    kind_best = _kind_best(candidates, scores)
     hybrid = sorted(
-        snapshot.candidates,
+        candidates,
         key=lambda candidate: (
             -scores[candidate.ordinal].hybrid,
             -candidate.last_evidence_sequence,
             candidate.ordinal,
         ),
     )
-
-    selected: list[CandidateHead] = []
-    items: list[ShortlistedCandidate] = []
-    selected_ordinals: set[int] = set()
-    token_count = 0
-    stages = (
+    return (
         (recent, SelectionChannel.RECENT),
         (kind_best, SelectionChannel.KIND_LEXICAL),
         (hybrid, SelectionChannel.HYBRID),
     )
+
+
+def _select(
+    stages: tuple[tuple[list[CandidateHead], SelectionChannel], ...],
+    tokenizer: _TokenCodec,
+    policy: ClassificationPolicy,
+) -> ShortlistResult:
+    selected: list[CandidateHead] = []
+    items: list[ShortlistedCandidate] = []
+    selected_ordinals: set[int] = set()
+    token_count = 0
     for candidates, channel in stages:
         for candidate in candidates:
             if candidate.ordinal in selected_ordinals:

@@ -149,6 +149,12 @@ def test_delta_content는_500자를_허용한다() -> None:
     assert parsed.content == "가" * 500
 
 
+def test_delta_content는_nfc_정규화_후_길이를_검사한다() -> None:
+    parsed = CreateDelta.model_validate(_create(content="e\u0301" * 300))
+
+    assert parsed.content == "é" * 300
+
+
 @pytest.mark.parametrize("content", ["", "가" * 501])
 def test_resolve_result_content도_1자_이상_500자_이하만_받는다(
     content: str,
@@ -166,6 +172,23 @@ def test_resolve_result_content도_1자_이상_500자_이하만_받는다(
 
     with pytest.raises(ValidationError, match="content"):
         TypeAdapter(ModelDelta).validate_python(raw)
+
+
+def test_resolve_result_content도_nfc_정규화_후_길이를_검사한다() -> None:
+    raw = _resolve(
+        results=[
+            {
+                "resultKind": "DECISION",
+                "content": "e\u0301" * 300,
+                "evidence": [_evidence()],
+            }
+        ]
+    )
+
+    parsed: object = TypeAdapter(ModelDelta).validate_python(raw)
+
+    assert isinstance(parsed, ResolveDelta)
+    assert parsed.results[0].content == "é" * 300
 
 
 def test_resolve_result는_question_kind와_top_level_content를_거부한다() -> None:

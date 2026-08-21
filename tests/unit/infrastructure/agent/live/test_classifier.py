@@ -135,8 +135,8 @@ async def test_model에는_id를_숨기고_ordinal과_line만_보낸다() -> Non
     sent = model.messages[0]
     assert "0K9GVJT2C4Q2B" not in sent
     assert "0HZX2K7M9Q4AH" not in sent
-    assert "ordinal=1" in sent
-    assert "[line=1" in sent
+    assert '"ordinal":1' in sent
+    assert '"line":1' in sent
     assert model.calls == 1
     assert result.deltas[0].operation is Operation.CREATE
     assert not hasattr(result.deltas[0], "target_candidate_id")

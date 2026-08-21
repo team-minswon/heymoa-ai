@@ -31,6 +31,40 @@ from heymoa.infrastructure.llm.prompts import StaticPrompts
 
 FIXTURE = Path("tests/fixtures/live_context/cases.yml")
 POLICY = ClassificationPolicy()
+REQUIRED_CASE_NAMES = {
+    "omitted_subject",
+    "numeric_correction",
+    "added_condition",
+    "retraction",
+    "reaffirmation",
+    "question_resolution",
+    "blocker_question_resolution",
+    "next_agenda_question_resolution",
+    "followup_question_does_not_resolve",
+    "bare_backchannel",
+    "explicit_reaffirmation",
+    "unadopted_proposal_is_not_decision",
+    "unrealized_risk_is_not_issue",
+    "unvalidated_hypothesis_is_not_insight",
+    "dissent_does_not_retract_target",
+    "rationale_without_durable_object",
+    "non_durable_backchannel",
+    "dissent_and_issue_are_separate_units",
+    "proposal_and_issue_are_separate_units",
+    "rationale_and_insight_are_separate_units",
+    "four_facets_do_not_partially_resolve",
+    "evidence_overflow_does_not_resolve",
+    "capacity_semantic_unit_limit",
+}
+REQUIRED_EXPECTED_KEYS = {
+    "deltas",
+    "drops",
+    "rawDeltaCount",
+    "semanticUnitCount",
+    "partialInvalid",
+    "rawDeltaSaturated",
+    "semanticUnitSaturated",
+}
 
 
 class GoldenTokenizer(TokenCodec):
@@ -75,6 +109,22 @@ def _cases() -> list[dict[str, Any]]:
     return list(raw["cases"])
 
 
+def test_golden_fixture는_task6_필수_case_id의_독립_집합이다() -> None:
+    names = [case["name"] for case in _cases()]
+
+    assert len(names) == len(set(names))
+    assert set(names) == REQUIRED_CASE_NAMES
+
+
+@pytest.mark.parametrize("case", _cases(), ids=lambda case: case["name"])
+def test_golden_fixture_expected는_공통_필수_필드를_모두_쓴다(
+    case: dict[str, Any],
+) -> None:
+    expected = case["expected"]
+
+    assert REQUIRED_EXPECTED_KEYS <= set(expected)
+
+
 @pytest.mark.parametrize("case", _cases(), ids=lambda case: case["name"])
 @pytest.mark.asyncio
 async def test_live_context_golden_case(case: dict[str, Any]) -> None:
@@ -100,18 +150,12 @@ async def test_live_context_golden_case(case: dict[str, Any]) -> None:
     assert [_line(line) for line in case["context"]["lineMap"]] == list(result.line_map)
     assert _shortlist_literal(case["shortlist"]) == list(result.shortlist)
     assert [_delta(delta) for delta in result.deltas] == expected["deltas"]
-    assert [_drop(drop) for drop in result.drops] == expected.get("drops", [])
-
-    if "rawDeltaCount" in expected:
-        assert result.raw_delta_count == expected["rawDeltaCount"]
-    if "semanticUnitCount" in expected:
-        assert result.semantic_unit_count == expected["semanticUnitCount"]
-    if "partialInvalid" in expected:
-        assert result.partial_invalid is expected["partialInvalid"]
-    if "rawDeltaSaturated" in expected:
-        assert result.raw_delta_saturated is expected["rawDeltaSaturated"]
-    if "semanticUnitSaturated" in expected:
-        assert result.semantic_unit_saturated is expected["semanticUnitSaturated"]
+    assert [_drop(drop) for drop in result.drops] == expected["drops"]
+    assert result.raw_delta_count == expected["rawDeltaCount"]
+    assert result.semantic_unit_count == expected["semanticUnitCount"]
+    assert result.partial_invalid is expected["partialInvalid"]
+    assert result.raw_delta_saturated is expected["rawDeltaSaturated"]
+    assert result.semantic_unit_saturated is expected["semanticUnitSaturated"]
 
     operations = {_operation(delta) for delta in result.deltas}
     kinds = _kinds(result.deltas)

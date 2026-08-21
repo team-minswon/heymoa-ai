@@ -1,3 +1,5 @@
+import json
+
 from heymoa.infrastructure.agent.live.context import RenderedContext
 from heymoa.infrastructure.agent.live.shortlist import ShortlistResult
 
@@ -9,19 +11,26 @@ def render_model_input(context: RenderedContext, shortlist: ShortlistResult) -> 
     if len(texts) != len(context.line_map):
         raise ValueError("렌더링된 text와 line map의 길이가 다릅니다")
 
-    lines = ["<TRANSCRIPT>"]
-    lines.extend(
-        f"[line={mapped.line} source={mapped.source.value}] {text}"
+    transcript = [
+        {"line": mapped.line, "source": mapped.source.value, "text": text}
         for mapped, text in zip(context.line_map, texts, strict=True)
-    )
-    lines.append("</TRANSCRIPT>")
-    lines.append("<CANDIDATES>")
+    ]
+    candidates: list[dict[str, object]] = []
     for head, selected in zip(shortlist.heads, shortlist.items, strict=True):
         close_reason = head.close_reason.value if head.close_reason is not None else "null"
-        lines.append(
-            f"[ordinal={head.ordinal} revision={head.revision} kind={head.kind.value} "
-            f"status={head.status.value} closeReason={close_reason} "
-            f"channel={selected.channel.value}] {head.content}"
+        candidates.append(
+            {
+                "ordinal": head.ordinal,
+                "revision": head.revision,
+                "kind": head.kind.value,
+                "status": head.status.value,
+                "closeReason": close_reason,
+                "channel": selected.channel.value,
+                "content": head.content,
+            }
         )
-    lines.append("</CANDIDATES>")
-    return "\n".join(lines)
+    return json.dumps(
+        {"transcript": transcript, "candidates": candidates},
+        ensure_ascii=False,
+        separators=(",", ":"),
+    )

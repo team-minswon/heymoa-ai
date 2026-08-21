@@ -100,6 +100,12 @@ cases:
           content: 금요일에 배포한다
           evidence: [{role: SUPPORTS, line: 2, segmentId: 0K9GVJT2C4Q0A}]
           contextAnchors: [{line: 1, segmentId: 0HZX2K7M9Q4AH}]
+      drops: []
+      rawDeltaCount: 1
+      semanticUnitCount: 1
+      partialInvalid: false
+      rawDeltaSaturated: false
+      semanticUnitSaturated: false
 
   - name: numeric_correction
     snapshot: *baseSnapshot
@@ -124,6 +130,12 @@ cases:
             - {role: SUPPORTS, line: 2, segmentId: 0K9GVJT2C4Q0A}
             - {role: REFUTES, line: 2, segmentId: 0K9GVJT2C4Q0A}
           contextAnchors: []
+      drops: []
+      rawDeltaCount: 1
+      semanticUnitCount: 1
+      partialInvalid: false
+      rawDeltaSaturated: false
+      semanticUnitSaturated: false
 
   - name: added_condition
     snapshot: *baseSnapshot
@@ -146,6 +158,12 @@ cases:
           content: 승인되면 목요일에 배포한다
           evidence: [{role: CONDITIONS, line: 2, segmentId: 0K9GVJT2C4Q0A}]
           contextAnchors: [{line: 1, segmentId: 0HZX2K7M9Q4AH}]
+      drops: []
+      rawDeltaCount: 1
+      semanticUnitCount: 1
+      partialInvalid: false
+      rawDeltaSaturated: false
+      semanticUnitSaturated: false
 
   - name: retraction
     snapshot: *baseSnapshot
@@ -166,6 +184,12 @@ cases:
           expectedTargetRevision: 9
           evidence: [{role: RETRACTS, line: 2, segmentId: 0K9GVJT2C4Q0A}]
           contextAnchors: []
+      drops: []
+      rawDeltaCount: 1
+      semanticUnitCount: 1
+      partialInvalid: false
+      rawDeltaSaturated: false
+      semanticUnitSaturated: false
 
   - name: reaffirmation
     snapshot: *baseSnapshot
@@ -186,6 +210,12 @@ cases:
           expectedTargetRevision: 9
           evidence: [{role: SUPPORTS, line: 2, segmentId: 0K9GVJT2C4Q0A}]
           contextAnchors: []
+      drops: []
+      rawDeltaCount: 1
+      semanticUnitCount: 1
+      partialInvalid: false
+      rawDeltaSaturated: false
+      semanticUnitSaturated: false
 
   - name: question_resolution
     snapshot: *baseSnapshot
@@ -213,6 +243,12 @@ cases:
               content: 배포가 완료됐다
               evidence: [{role: SUPPORTS, line: 2, segmentId: 0K9GVJT2C4Q0A}]
               contextAnchors: []
+      drops: []
+      rawDeltaCount: 1
+      semanticUnitCount: 1
+      partialInvalid: false
+      rawDeltaSaturated: false
+      semanticUnitSaturated: false
 
   - name: blocker_question_resolution
     snapshot: *baseSnapshot
@@ -240,6 +276,12 @@ cases:
               content: QA 승인 지연이 배포 blocker다
               evidence: [{role: SUPPORTS, line: 2, segmentId: 0K9GVJT2C4Q0A}]
               contextAnchors: []
+      drops: []
+      rawDeltaCount: 1
+      semanticUnitCount: 1
+      partialInvalid: false
+      rawDeltaSaturated: false
+      semanticUnitSaturated: false
 
   - name: next_agenda_question_resolution
     snapshot: *baseSnapshot
@@ -267,6 +309,12 @@ cases:
               content: 다음에는 회고 일정을 논의한다
               evidence: [{role: SUPPORTS, line: 2, segmentId: 0K9GVJT2C4Q0A}]
               contextAnchors: []
+      drops: []
+      rawDeltaCount: 1
+      semanticUnitCount: 1
+      partialInvalid: false
+      rawDeltaSaturated: false
+      semanticUnitSaturated: false
 
   - name: followup_question_does_not_resolve
     snapshot: *baseSnapshot
@@ -287,6 +335,12 @@ cases:
           content: 배포 후 모니터링은 누가 하나요?
           evidence: [{role: SUPPORTS, line: 2, segmentId: 0K9GVJT2C4Q0A}]
           contextAnchors: []
+      drops: []
+      rawDeltaCount: 1
+      semanticUnitCount: 1
+      partialInvalid: false
+      rawDeltaSaturated: false
+      semanticUnitSaturated: false
       expectedQuestionStatus: OPEN
 
   - name: bare_backchannel
@@ -296,6 +350,12 @@ cases:
     rawOutput: {deltas: []}
     expected:
       deltas: []
+      drops: []
+      rawDeltaCount: 0
+      semanticUnitCount: 0
+      partialInvalid: false
+      rawDeltaSaturated: false
+      semanticUnitSaturated: false
 
   - name: explicit_reaffirmation
     snapshot: *baseSnapshot
@@ -316,6 +376,12 @@ cases:
           expectedTargetRevision: 9
           evidence: [{role: SUPPORTS, line: 2, segmentId: 0K9GVJT2C4Q0A}]
           contextAnchors: [{line: 1, segmentId: 0HZX2K7M9Q4AH}]
+      drops: []
+      rawDeltaCount: 1
+      semanticUnitCount: 1
+      partialInvalid: false
+      rawDeltaSaturated: false
+      semanticUnitSaturated: false
 
   - name: unadopted_proposal_is_not_decision
     latentPhenomenon: PROPOSAL
@@ -325,6 +391,12 @@ cases:
     rawOutput: {deltas: []}
     expected:
       deltas: []
+      drops: []
+      rawDeltaCount: 0
+      semanticUnitCount: 0
+      partialInvalid: false
+      rawDeltaSaturated: false
+      semanticUnitSaturated: false
       forbiddenKinds: [DECISION]
 
   - name: unrealized_risk_is_not_issue
@@ -335,6 +407,12 @@ cases:
     rawOutput: {deltas: []}
     expected:
       deltas: []
+      drops: []
+      rawDeltaCount: 0
+      semanticUnitCount: 0
+      partialInvalid: false
+      rawDeltaSaturated: false
+      semanticUnitSaturated: false
       forbiddenKinds: [ISSUE]
 
   - name: unvalidated_hypothesis_is_not_insight
@@ -345,6 +423,12 @@ cases:
     rawOutput: {deltas: []}
     expected:
       deltas: []
+      drops: []
+      rawDeltaCount: 0
+      semanticUnitCount: 0
+      partialInvalid: false
+      rawDeltaSaturated: false
+      semanticUnitSaturated: false
       forbiddenKinds: [INSIGHT, STATUS_REPORT]
 
   - name: dissent_does_not_retract_target
@@ -355,6 +439,12 @@ cases:
     rawOutput: {deltas: []}
     expected:
       deltas: []
+      drops: []
+      rawDeltaCount: 0
+      semanticUnitCount: 0
+      partialInvalid: false
+      rawDeltaSaturated: false
+      semanticUnitSaturated: false
       forbiddenOperations: [CORRECT, RETRACT]
 
   - name: rationale_without_durable_object
@@ -365,6 +455,12 @@ cases:
     rawOutput: {deltas: []}
     expected:
       deltas: []
+      drops: []
+      rawDeltaCount: 0
+      semanticUnitCount: 0
+      partialInvalid: false
+      rawDeltaSaturated: false
+      semanticUnitSaturated: false
 
   - name: non_durable_backchannel
     latentPhenomenon: NON_DURABLE
@@ -374,6 +470,12 @@ cases:
     rawOutput: {deltas: []}
     expected:
       deltas: []
+      drops: []
+      rawDeltaCount: 0
+      semanticUnitCount: 0
+      partialInvalid: false
+      rawDeltaSaturated: false
+      semanticUnitSaturated: false
 
   - name: dissent_and_issue_are_separate_units
     semanticUnits: [DISSENT, ISSUE]
@@ -395,6 +497,12 @@ cases:
           content: 장애 대응 runbook이 비어 있다
           evidence: [{role: SUPPORTS, line: 2, segmentId: 0K9GVJT2C4Q0A}]
           contextAnchors: []
+      drops: []
+      rawDeltaCount: 1
+      semanticUnitCount: 1
+      partialInvalid: false
+      rawDeltaSaturated: false
+      semanticUnitSaturated: false
       forbiddenOperations: [CORRECT, RETRACT]
 
   - name: proposal_and_issue_are_separate_units
@@ -417,6 +525,12 @@ cases:
           content: 고객 공지 문구가 아직 없다
           evidence: [{role: SUPPORTS, line: 2, segmentId: 0K9GVJT2C4Q0A}]
           contextAnchors: []
+      drops: []
+      rawDeltaCount: 1
+      semanticUnitCount: 1
+      partialInvalid: false
+      rawDeltaSaturated: false
+      semanticUnitSaturated: false
       forbiddenKinds: [DECISION]
 
   - name: rationale_and_insight_are_separate_units
@@ -439,6 +553,12 @@ cases:
           content: 지연 알림이 없으면 온콜 대응이 늦어진다
           evidence: [{role: SUPPORTS, line: 2, segmentId: 0K9GVJT2C4Q0A}]
           contextAnchors: []
+      drops: []
+      rawDeltaCount: 1
+      semanticUnitCount: 1
+      partialInvalid: false
+      rawDeltaSaturated: false
+      semanticUnitSaturated: false
 
   - name: four_facets_do_not_partially_resolve
     snapshot: *baseSnapshot
@@ -456,6 +576,12 @@ cases:
         - {operation: CREATE, outputOrdinal: 1, resultKind: ISSUE, content: 답변 2는 blocker다, evidence: [{role: SUPPORTS, line: 2, segmentId: 0K9GVJT2C4Q0A}], contextAnchors: []}
         - {operation: CREATE, outputOrdinal: 2, resultKind: AGENDA, content: 답변 3은 다음 안건이다, evidence: [{role: SUPPORTS, line: 2, segmentId: 0K9GVJT2C4Q0A}], contextAnchors: []}
         - {operation: CREATE, outputOrdinal: 3, resultKind: ACTION_ITEM, content: 답변 4는 담당 확인이다, evidence: [{role: SUPPORTS, line: 2, segmentId: 0K9GVJT2C4Q0A}], contextAnchors: []}
+      drops: []
+      rawDeltaCount: 4
+      semanticUnitCount: 4
+      partialInvalid: false
+      rawDeltaSaturated: false
+      semanticUnitSaturated: false
       forbiddenOperations: [RESOLVE]
       expectedQuestionStatus: OPEN
 
@@ -481,8 +607,12 @@ cases:
         - {operation: CREATE, outputOrdinal: 2, resultKind: ISSUE, content: 표현 가능한 답 2, evidence: [{role: SUPPORTS, line: 2, segmentId: 0K9GVJT2C4Q0A}], contextAnchors: []}
       drops:
         - {outputOrdinal: 0, reason: SCHEMA_INVALID}
+      rawDeltaCount: 3
+      semanticUnitCount: 2
       expectedQuestionStatus: OPEN
       partialInvalid: true
+      rawDeltaSaturated: false
+      semanticUnitSaturated: false
 
   - name: capacity_semantic_unit_limit
     snapshot: *baseSnapshot

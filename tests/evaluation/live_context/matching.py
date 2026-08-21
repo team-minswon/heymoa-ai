@@ -29,7 +29,6 @@ class ExpectedUnit:
     content_any: tuple[tuple[str, ...], ...] = ()
     forbidden_operations: frozenset[str] = frozenset()
     forbidden_kinds: frozenset[str] = frozenset()
-    capacity_miss: bool = False
 
 
 @dataclass(frozen=True, slots=True)
@@ -45,6 +44,10 @@ class ActualUnit:
 class QuestionAnswerSet:
     target_ordinal: int
     required_results: tuple[ExpectedUnit, ...]
+
+    def __post_init__(self) -> None:
+        if not self.required_results:
+            raise ValueError("Question answer set에는 필수 답이 필요합니다")
 
 
 @dataclass(frozen=True, slots=True)
@@ -68,6 +71,8 @@ def match_units(
     actual: Sequence[ActualUnit],
     *,
     question_answer_sets: Sequence[QuestionAnswerSet] = (),
+    raw_delta_saturated: bool = False,
+    semantic_unit_saturated: bool = False,
 ) -> MatchReport:
     supported = tuple(unit for unit in expected if unit.support is Support.SUPPORTED)
     unsupported = tuple(unit for unit in expected if unit.support is Support.UNSUPPORTED_V1)
@@ -92,7 +97,11 @@ def match_units(
         forbidden_operation_violations=forbidden_operations,
         false_question_closures=false_closures,
         unmatched_actual_units=len(unmatched),
-        capacity_misses=sum(unit.capacity_miss for unit in supported),
+        capacity_misses=(
+            len(supported) - len(matched_actual)
+            if raw_delta_saturated or semantic_unit_saturated
+            else 0
+        ),
     )
 
 
