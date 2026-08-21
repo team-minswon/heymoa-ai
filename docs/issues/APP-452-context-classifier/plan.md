@@ -46,7 +46,8 @@ with `method="function_calling"`, `strict=False`, `include_raw=True`
 - Token budget, line/source mapping, operation invariant, shortlist score는 제품 계약 자체이므로 기존
   library가 대신하지 못하는 작은 pure function으로만 둔다.
 - 주석과 docstring은 한국어 존댓말, `docs/` 설명 산문은 평어로 쓴다.
-- 테스트 명령에 `-m`을 주면 반드시 `not eval`을 포함한다.
+- 일반/non-eval pytest에서 `-m`을 직접 지정하면 반드시 `not eval`을 포함한다. 의도적인 paid/private
+  eval은 전용 명령만 예외다.
 - 구현 전에 [`spec.md`](spec.md)의 OpenAPI·AsyncAPI proposal이 heymoa-server와 ontology research
   담당자에게 ruling 반영본으로 재검토되어 각각 최종 `AGREED`를 다시 받아야 한다. 생성물인 canonical server OpenAPI는 APP-453 구현 뒤
   server code에서 생성하며 proposal YAML을 직접 복사해 덮지 않는다.
@@ -909,12 +910,12 @@ git commit -m "test: [APP-452] 실시간 맥락 분류 회귀 사례"
   report와 v1/v2 gate 결과
 
 Private pilot source는 `heymoa-ontology/datasets/meetings-sessions-88`의 승인된 비식별 export이며, 원문은
-이 repo나 Langfuse에 복사하지 않는다. 시작 전에 ontology 소유자의 APP-452 내부평가 사용 승인, source
-hash, deidentification version, stable `corpusMeetingKey`, 6개 `meetingType`, meeting-disjoint split을
-private manifest에 남긴다. 사람 1명과 Codex `gpt-5.6-sol/high` pane이 classifier output/prompt/TEST
-metrics를 보지 않고 독립 annotation하며, 사람이 모든 불일치를 adjudicate한다. Batch별 model/effort,
-prompt version/hash, input/output hash, 두 원 label, adjudicated label, adjudicator, reason code를 private
-manifest에 보존한다. α는 adjudication 전 human-AI agreement로 계산한다.
+이 repo나 Langfuse dataset/trace/prompt storage에 복사하지 않는다. 시작 전에 ontology 소유자의 APP-452
+내부평가 사용 승인, source hash, deidentification version, stable `corpusMeetingKey`, 6개 `meetingType`,
+meeting-disjoint split을 private manifest에 남긴다. 사람 1명과 Codex `gpt-5.6-sol/high` pane이 classifier
+output/prompt/TEST metrics를 보지 않고 독립 annotation하며, 사람이 모든 불일치를 adjudicate한다. Batch별
+model/effort, prompt version/hash, input/output hash, 두 원 label, adjudicated label, adjudicator, reason
+code를 private manifest에 보존한다. α는 adjudication 전 human-AI agreement로 계산한다.
 
 - [ ] **Step 1: semantic-unit matcher 실패 테스트 작성**
 
@@ -997,14 +998,20 @@ recall, wrong-kind absorption, false closure를 함께 출력한다. Prompt 변�
 후보에서만 아직 보지 않은 TEST를 실행한다.
 Matcher는 `networkx.algorithms.bipartite.maximum_matching`을 사용하고 `networkx`를 dev dependency에
 직접 선언한다. 현재 transitive 설치 여부에 기대거나 자체 matching 구현을 만들지 않는다.
+Private live_context harness는 `LANGFUSE_PUBLIC_KEY == ""`, `LANGFUSE_SECRET_KEY == ""`,
+`LANGFUSE_ENVIRONMENT == "private-eval"`을 시작 시 검증하고, Langfuse tracing이 disabled임을 assert한다.
+키가 비어 있지 않거나 environment가 다르거나 Langfuse callback/tracer가 붙으면 private eval은 fail-closed로
+실패한다. Raw/private transcript, rendered prompt, model input/output은 Langfuse dataset, trace, prompt
+storage 어디에도 전송하지 않는다.
 
 - [ ] **Step 6: semantic eval 실행**
 
-Run: `LANGFUSE_ENVIRONMENT=eval uv run pytest tests/evaluation/live_context -m eval -q`
+Run: `LANGFUSE_PUBLIC_KEY='' LANGFUSE_SECRET_KEY='' LANGFUSE_ENVIRONMENT=private-eval uv run pytest tests/evaluation/live_context -m eval -q`
 
-Expected: 실제 model 호출이 수행되고 private pilot 표본 gate인 6개 유형별 최소 10 session,
-phenomenon별 adjudicated positive 30개 이상·최소 3개 유형 분포를 만족한다. 품질 gate는 기존 v1 기준인
-unsupported phenomenon별 wrong-kind absorption ≤ 2%,
+Expected: intentional private eval로 실제 model 호출이 수행되고, harness가 blank Langfuse key와
+`private-eval` environment를 검증해 tracing disabled 상태만 허용한다. Private pilot 표본 gate인 6개
+유형별 최소 10 session, phenomenon별 adjudicated positive 30개 이상·최소 3개 유형 분포를 만족한다. 품질
+gate는 기존 v1 기준인 unsupported phenomenon별 wrong-kind absorption ≤ 2%,
 기존 7 kind별 precision ≥ 0.90, 전체 supported semantic-unit recall@7 ≥ 0.75, answerable Question
 resolution recall ≥ 0.75, 최소 표본을 충족한 kind·핵심 회의 유형별 recall ≥ 0.60, false Question closure
 0건을 충족한다. `capacityMiss`도 recall 분모에 남고 표본 부족이나 denominator 0은 PASS가 아니다.

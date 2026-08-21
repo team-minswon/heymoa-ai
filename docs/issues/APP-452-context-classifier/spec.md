@@ -345,9 +345,15 @@ unit의 delta는 그대로 보존한다. `UNSUPPORTED_V1`은 독립 durable unit
 `NON_DURABLE`이다.
 
 Private pilot eval source는 `heymoa-ontology/datasets/meetings-sessions-88`의 승인된 비식별 export다.
-원문은 이 repo나 Langfuse에 복사하지 않는다. Eval 시작 전 ontology 소유자의 APP-452 내부평가 사용
-승인, source hash, deidentification version, stable `corpusMeetingKey`, 6개 `meetingType`,
-meeting-disjoint split을 private manifest에 남긴다.
+원문은 이 repo나 Langfuse dataset/trace/prompt storage에 복사하지 않는다. Eval 시작 전 ontology 소유자의
+APP-452 내부평가 사용 승인, source hash, deidentification version, stable `corpusMeetingKey`, 6개
+`meetingType`, meeting-disjoint split을 private manifest에 남긴다.
+
+Private live_context harness는 Langfuse 전송을 fail-closed로 끈다. 실행 환경은
+`LANGFUSE_PUBLIC_KEY=''`, `LANGFUSE_SECRET_KEY=''`, `LANGFUSE_ENVIRONMENT=private-eval`이어야 하며,
+harness는 시작 시 key가 비어 있고 tracing이 disabled임을 검증한다. Key가 비어 있지 않거나 environment가
+다르거나 Langfuse callback/tracer가 붙으면 eval을 실패시킨다. Raw/private transcript, rendered prompt,
+model input/output은 Langfuse dataset, trace, prompt storage 어디에도 전송하지 않는다.
 
 사람 annotator 1명과 Codex `gpt-5.6-sol/high` pane이 classifier output, prompt, TEST metrics를 보지 않고
 독립 annotation한다. 사람 annotator가 모든 불일치를 adjudicate한다. Batch별 model/effort,
@@ -1600,7 +1606,9 @@ v1은 자동 quarantine을 하지 않는다. 다음 원시 값과 비율을 저�
 - 필수 답 4개 이상 또는 result당 필수 evidence 4개 이상인 Question은 일부 `RESOLVE`하지 않고 OPEN으로
   유지하며 표현 가능한 supported answer unit은 독립 `CREATE`로 보존한다
 - deterministic fake golden과 별도로 pinned model·prompt가 직접 출력하는 meeting-disjoint
-  train/dev/test semantic eval을 실행하고, 표본 부족을 성공으로 처리하지 않는다
+  train/dev/test semantic eval을 전용 private eval 명령으로 실행하고, blank Langfuse key와
+  `private-eval` environment guard 및 tracing disabled 검증을 통과해야 한다. 표본 부족을 성공으로
+  처리하지 않는다
 - 존재하지 않는 line/ordinal, 잘못된 line source, CLOSED target, 같은 target 중복, item별 schema 오류가
   후보별로 격리된다
 - 일부 invalid, all-invalid, empty, raw/semantic saturation이 서로 구분되고 all-invalid poison 구간은
