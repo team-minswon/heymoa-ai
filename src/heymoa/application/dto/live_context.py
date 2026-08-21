@@ -196,7 +196,11 @@ def validate_snapshot(snapshot: ClassificationSnapshot, tokenizer: _TextMeasure)
         or not snapshot.batch
     ):
         raise ValueError("batch 범위와 segment가 올바르지 않습니다")
-    if upper_bound is None or snapshot.to_sequence > upper_bound or upper_bound > snapshot.max_sequence:
+    if (
+        upper_bound is None
+        or snapshot.to_sequence > upper_bound
+        or upper_bound > snapshot.max_sequence
+    ):
         raise ValueError("batch와 종료 경계가 snapshot 범위를 벗어났습니다")
     expected_sequences = tuple(range(snapshot.from_sequence, snapshot.to_sequence + 1))
     actual_sequences = tuple(segment.sequence for segment in snapshot.batch)
@@ -240,5 +244,8 @@ def _validate_candidate(candidate: CandidateHead, tokenizer: _TextMeasure) -> No
         raise ValueError("OPEN candidate에는 close reason이 없어야 합니다")
     if candidate.status is CandidateStatus.CLOSED and candidate.close_reason is None:
         raise ValueError("CLOSED candidate에는 close reason이 필요합니다")
-    if candidate.close_reason is CloseReason.RESOLVED and candidate.kind is not CandidateKind.QUESTION:
+    if (
+        candidate.close_reason is CloseReason.RESOLVED
+        and candidate.kind is not CandidateKind.QUESTION
+    ):
         raise ValueError("QUESTION만 RESOLVED 상태가 될 수 있습니다")

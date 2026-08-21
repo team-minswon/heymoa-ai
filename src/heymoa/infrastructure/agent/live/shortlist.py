@@ -62,10 +62,7 @@ class _Scores:
     @property
     def hybrid(self) -> float:
         return (
-            0.35 * self.lexical
-            + 0.35 * self.containment
-            + 0.20 * self.identifier
-            + 0.10 * self.cue
+            0.35 * self.lexical + 0.35 * self.containment + 0.20 * self.identifier + 0.10 * self.cue
         )
 
 

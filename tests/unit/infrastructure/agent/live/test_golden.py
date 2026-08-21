@@ -1,0 +1,264 @@
+from pathlib import Path
+from typing import Any, cast
+
+import pytest
+import yaml
+from langchain_core.language_models import BaseChatModel
+
+from heymoa.application.dto.live_context import (
+    CandidateHead,
+    ClassificationSnapshot,
+    RenderedLine,
+    ShortlistedCandidate,
+    TranscriptSegment,
+)
+from heymoa.application.identifiers.tsid import parse_tsid
+from heymoa.application.interfaces.live.tokenizer import TokenCodec
+from heymoa.application.policies.classification import ClassificationPolicy
+from heymoa.domain.value_objects.live_context import (
+    CandidateKind,
+    CandidateStatus,
+    CloseReason,
+    DropReason,
+    EvidenceRole,
+    LineSource,
+    Operation,
+    SelectionChannel,
+)
+from heymoa.infrastructure.agent.live.classifier import LiveContextClassifier
+from heymoa.infrastructure.agent.live.schema import RawModelOutput
+from heymoa.infrastructure.llm.prompts import StaticPrompts
+
+FIXTURE = Path("tests/fixtures/live_context/cases.yml")
+POLICY = ClassificationPolicy()
+
+
+class GoldenTokenizer(TokenCodec):
+    @property
+    def version(self) -> str:
+        return "golden-tokenizer"
+
+    def size_of(self, text: str) -> int:
+        return len(text.split())
+
+    def longest_suffix(self, text: str, limit: int) -> tuple[str, int]:
+        words = text.split()
+        suffix = " ".join(words[-limit:])
+        return suffix, text.rfind(suffix)
+
+
+class _Versions:
+    model_version = "golden-model"
+    prompt_version = "golden-prompt"
+    tokenizer_version = "golden-tokenizer"
+    shortlist_version = "v1"
+
+
+class GoldenModel:
+    def __init__(self, output: RawModelOutput) -> None:
+        self._output = output
+        self.calls = 0
+        self.structured_options: list[dict[str, object]] = []
+
+    def with_structured_output(self, schema: object, **kwargs: object) -> "GoldenModel":
+        assert schema is RawModelOutput
+        self.structured_options.append(kwargs)
+        return self
+
+    async def ainvoke(self, messages: object, config: object = None) -> dict[str, object]:
+        self.calls += 1
+        return {"raw": object(), "parsed": self._output, "parsing_error": None}
+
+
+def _cases() -> list[dict[str, Any]]:
+    raw = yaml.safe_load(FIXTURE.read_text(encoding="utf-8"))
+    return list(raw["cases"])
+
+
+@pytest.mark.parametrize("case", _cases(), ids=lambda case: case["name"])
+@pytest.mark.asyncio
+async def test_live_context_golden_case(case: dict[str, Any]) -> None:
+    model = GoldenModel(RawModelOutput.model_validate(case["rawOutput"]))
+    classifier = LiveContextClassifier(
+        cast(BaseChatModel, model),
+        StaticPrompts({POLICY.prompt: "golden prompt"}),
+        GoldenTokenizer(),
+        POLICY,
+        model_version=_Versions.model_version,
+        prompt_version=_Versions.prompt_version,
+    )
+
+    result = await classifier.classify(
+        _snapshot(case["snapshot"]), run_key=parse_tsid("0K9GVJT2C4Q2E")
+    )
+
+    expected = case["expected"]
+    assert model.calls == 1
+    assert model.structured_options == [
+        {"method": "function_calling", "strict": False, "include_raw": True}
+    ]
+    assert [_line(line) for line in case["context"]["lineMap"]] == list(result.line_map)
+    assert _shortlist_literal(case["shortlist"]) == list(result.shortlist)
+    assert [_delta(delta) for delta in result.deltas] == expected["deltas"]
+    assert [_drop(drop) for drop in result.drops] == expected.get("drops", [])
+
+    if "rawDeltaCount" in expected:
+        assert result.raw_delta_count == expected["rawDeltaCount"]
+    if "semanticUnitCount" in expected:
+        assert result.semantic_unit_count == expected["semanticUnitCount"]
+    if "partialInvalid" in expected:
+        assert result.partial_invalid is expected["partialInvalid"]
+    if "rawDeltaSaturated" in expected:
+        assert result.raw_delta_saturated is expected["rawDeltaSaturated"]
+    if "semanticUnitSaturated" in expected:
+        assert result.semantic_unit_saturated is expected["semanticUnitSaturated"]
+
+    operations = {_operation(delta) for delta in result.deltas}
+    kinds = _kinds(result.deltas)
+    assert not (operations & set(expected.get("forbiddenOperations", [])))
+    assert not (kinds & set(expected.get("forbiddenKinds", [])))
+    if expected.get("expectedQuestionStatus") == "OPEN":
+        assert "RESOLVE" not in operations
+
+
+def _snapshot(raw: dict[str, Any]) -> ClassificationSnapshot:
+    return ClassificationSnapshot(
+        snapshot_key=raw["snapshotKey"],
+        note_id=parse_tsid(raw["noteId"]),
+        meeting_ended=raw["meetingEnded"],
+        max_sequence=raw["maxSequence"],
+        boundary_sequence=raw["boundarySequence"],
+        from_sequence=raw["fromSequence"],
+        to_sequence=raw["toSequence"],
+        batch=tuple(_segment(segment) for segment in raw["batch"]),
+        before_sequence=tuple(_segment(segment) for segment in raw["beforeSequence"]),
+        candidates=tuple(_candidate(candidate) for candidate in raw["candidates"]),
+    )
+
+
+def _segment(raw: dict[str, Any]) -> TranscriptSegment:
+    return TranscriptSegment(parse_tsid(raw["segmentId"]), raw["sequence"], raw["text"])
+
+
+def _candidate(raw: dict[str, Any]) -> CandidateHead:
+    close_reason = raw["closeReason"]
+    return CandidateHead(
+        candidate_id=parse_tsid(raw["candidateId"]),
+        ordinal=raw["ordinal"],
+        revision=raw["revision"],
+        kind=CandidateKind(raw["kind"]),
+        status=CandidateStatus(raw["status"]),
+        close_reason=None if close_reason is None else CloseReason(close_reason),
+        content=raw["content"],
+        created_sequence=raw["createdSequence"],
+        last_evidence_sequence=raw["lastEvidenceSequence"],
+        ai_semantic_revision_count=raw["aiSemanticRevisionCount"],
+    )
+
+
+def _line(raw: dict[str, Any]) -> RenderedLine:
+    return RenderedLine(
+        line=raw["line"],
+        source=LineSource(raw["source"]),
+        segment_id=parse_tsid(raw["segmentId"]),
+        sequence=raw["sequence"],
+        start_offset=raw["startOffset"],
+        end_offset=raw["endOffset"],
+        rendered_text_hash=raw["renderedTextHash"],
+    )
+
+
+def _shortlist_literal(raw: list[dict[str, Any]]) -> list[ShortlistedCandidate]:
+    return [
+        ShortlistedCandidate(
+            item["ordinal"],
+            parse_tsid(item["candidateId"]),
+            SelectionChannel(item["channel"]),
+        )
+        for item in raw
+    ]
+
+
+def _delta(delta: object) -> dict[str, Any]:
+    value = cast(Any, delta)
+    operation = _operation(delta)
+    common: dict[str, Any] = {
+        "operation": operation,
+        "outputOrdinal": value.output_ordinal,
+    }
+    if operation == "CREATE":
+        common.update(
+            {
+                "resultKind": value.result_kind.value,
+                "content": value.content,
+                "evidence": _evidence(value.evidence),
+                "contextAnchors": _anchors(value.context_anchors),
+            }
+        )
+        return common
+    common.update(
+        {
+            "targetCandidateId": value.target_candidate_id.to_string(),
+            "expectedTargetRevision": value.expected_target_revision,
+        }
+    )
+    if operation in {"AMEND", "CORRECT"}:
+        common["content"] = value.content
+    if operation == "RESOLVE":
+        common["results"] = [
+            {
+                "resultOrdinal": item.result_ordinal,
+                "resultKind": item.result_kind.value,
+                "content": item.content,
+                "evidence": _evidence(item.evidence),
+                "contextAnchors": _anchors(item.context_anchors),
+            }
+            for item in value.results
+        ]
+        return common
+    common.update(
+        {
+            "evidence": _evidence(value.evidence),
+            "contextAnchors": _anchors(value.context_anchors),
+        }
+    )
+    return common
+
+
+def _operation(delta: object) -> str:
+    operation = cast(Any, delta).operation
+    return operation.value if isinstance(operation, Operation) else str(operation)
+
+
+def _kinds(deltas: tuple[object, ...]) -> set[str]:
+    kinds: set[str] = set()
+    for delta in deltas:
+        if hasattr(delta, "result_kind"):
+            kinds.add(delta.result_kind.value)
+        if hasattr(delta, "results"):
+            kinds.update(item.result_kind.value for item in delta.results)
+    return kinds
+
+
+def _evidence(items: tuple[Any, ...]) -> list[dict[str, Any]]:
+    return [
+        {
+            "role": item.role.value if isinstance(item.role, EvidenceRole) else str(item.role),
+            "line": item.line.line,
+            "segmentId": item.line.segment_id.to_string(),
+        }
+        for item in items
+    ]
+
+
+def _anchors(items: tuple[RenderedLine, ...]) -> list[dict[str, Any]]:
+    return [{"line": item.line, "segmentId": item.segment_id.to_string()} for item in items]
+
+
+def _drop(drop: object) -> dict[str, Any]:
+    value = cast(Any, drop)
+    reason = value.reason
+    return {
+        "outputOrdinal": value.output_ordinal,
+        "reason": reason.value if isinstance(reason, DropReason) else str(reason),
+    }

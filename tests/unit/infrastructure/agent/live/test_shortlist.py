@@ -47,7 +47,9 @@ _IDS = (
 )
 
 
-def _candidate(ordinal: int, content: str, *, kind: CandidateKind = CandidateKind.DECISION) -> CandidateHead:
+def _candidate(
+    ordinal: int, content: str, *, kind: CandidateKind = CandidateKind.DECISION
+) -> CandidateHead:
     return CandidateHead(
         candidate_id=parse_tsid(_IDS[ordinal - 1]),
         ordinal=ordinal,
@@ -120,7 +122,9 @@ def test_동점은_last_evidence내림차순_ordinal오름차순이다() -> None
         replace(_candidate(3, "API"), last_evidence_sequence=5),
         replace(_candidate(4, "API"), last_evidence_sequence=6),
     )
-    result = shortlist(_snapshot(candidates), _rendered("API"), _WordCodec(), ClassificationPolicy())
+    result = shortlist(
+        _snapshot(candidates), _rendered("API"), _WordCodec(), ClassificationPolicy()
+    )
     assert [item.ordinal for item in result.items[:4]] == [4, 3, 1, 2]
 
 

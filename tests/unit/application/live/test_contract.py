@@ -63,9 +63,7 @@ def _snapshot(**overrides: object) -> ClassificationSnapshot:
 
 def test_종료된_회의는_경계가_필수다() -> None:
     with pytest.raises(ValueError, match="종료 경계"):
-        validate_snapshot(
-            _snapshot(meeting_ended=True, boundary_sequence=None), _Tokenizer()
-        )
+        validate_snapshot(_snapshot(meeting_ended=True, boundary_sequence=None), _Tokenizer())
 
 
 def test_snapshot_key는_lowercase_sha256이어야_한다() -> None:
@@ -123,10 +121,28 @@ def test_snapshot은_공통_tsid_type을_그대로_쓴다() -> None:
     assert get_type_hints(ClassificationSnapshot)["note_id"] is Tsid
 
 
-@pytest.mark.parametrize("value", ["GK9GVJT2C4Q2A", "0k9gvjt2c4q2a", "0K9GVJT2C4Q2I"])
+@pytest.mark.parametrize(
+    "value",
+    [
+        "GK9GVJT2C4Q2A",
+        "ZK9GVJT2C4Q2A",
+        "0k9gvjt2c4q2a",
+        "0K9GVJT2C4Q2I",
+        "0K9GVJT2C4Q2L",
+        "0K9GVJT2C4Q2O",
+        "0K9GVJT2C4Q2U",
+        "0K9GVJT2C4Q2",
+        "00K9GVJT2C4Q2A",
+    ],
+)
 def test_tsid는_package가_정규화하는_alias도_거부한다(value: str) -> None:
     with pytest.raises(ValueError, match="canonical TSID"):
         parse_tsid(value)
+
+
+@pytest.mark.parametrize("value", ["0000000000000", "FZZZZZZZZZZZZ"])
+def test_tsid는_64bit범위의_양끝_canonical문자열을_허용한다(value: str) -> None:
+    assert parse_tsid(value).to_string() == value
 
 
 @pytest.mark.parametrize("value", [None, 1, True, b"0K9GVJT2C4Q2A"])
