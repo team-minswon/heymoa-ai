@@ -46,8 +46,7 @@ with `method="function_calling"`, `strict=False`, `include_raw=True`
 - Token budget, line/source mapping, operation invariant, shortlist score는 제품 계약 자체이므로 기존
   library가 대신하지 못하는 작은 pure function으로만 둔다.
 - 주석과 docstring은 한국어 존댓말, `docs/` 설명 산문은 평어로 쓴다.
-- 일반/non-eval pytest에서 `-m`을 직접 지정하면 반드시 `not eval`을 포함한다. 의도적인 paid/private
-  eval은 전용 명령만 예외다.
+- pytest에 `-m`을 직접 주면 반드시 `not eval`을 포함한다.
 - 구현 전에 [`spec.md`](spec.md)의 OpenAPI·AsyncAPI proposal이 heymoa-server와 ontology research
   담당자에게 ruling 반영본으로 재검토되어 각각 최종 `AGREED`를 다시 받아야 한다. 생성물인 canonical server OpenAPI는 APP-453 구현 뒤
   server code에서 생성하며 proposal YAML을 직접 복사해 덮지 않는다.
@@ -1006,7 +1005,7 @@ storage 어디에도 전송하지 않는다.
 
 - [ ] **Step 6: semantic eval 실행**
 
-Run: `LANGFUSE_PUBLIC_KEY='' LANGFUSE_SECRET_KEY='' LANGFUSE_ENVIRONMENT=private-eval uv run pytest tests/evaluation/live_context -m eval -q`
+Run: `LANGFUSE_PUBLIC_KEY='' LANGFUSE_SECRET_KEY='' LANGFUSE_ENVIRONMENT=private-eval uv run pytest -o addopts=--strict-markers tests/evaluation/live_context -q`
 
 Expected: intentional private eval로 실제 model 호출이 수행되고, harness가 blank Langfuse key와
 `private-eval` environment를 검증해 tracing disabled 상태만 허용한다. Private pilot 표본 gate인 6개
