@@ -1,5 +1,5 @@
 import os
-from collections.abc import Iterable, Mapping
+from collections.abc import Iterable
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from enum import StrEnum
@@ -53,9 +53,8 @@ def load_private_eval_dataset(
     *,
     root: Path | None = None,
     now: datetime | None = None,
-    environment: Mapping[str, str] | None = None,
 ) -> PrivateEvalDataset:
-    validate_private_runtime(environment if environment is not None else os.environ)
+    validate_private_runtime(os.environ)
     resolved_root = _resolve_root(root)
     manifest_path = resolved_root / "manifest.json"
     approval_path = resolved_root / "approval.json"

@@ -59,3 +59,19 @@ def test_한_meeting은_split과_type이_하나여야_한다(tmp_path: Path) -> 
 
     with pytest.raises(PrivateEvalError, match="meeting-disjoint split"):
         load_dataset(tmp_path)
+
+
+def test_duplicate_json_key는_last_wins로_수용하지_않는다(tmp_path: Path) -> None:
+    lines = valid_export().splitlines()
+    first = lines[0].replace(
+        b'"text":"',
+        b'"text":"reviewed","text":"',
+        1,
+    )
+    lines[0] = first
+    export = b"\n".join(lines) + b"\n"
+    contract = manifest(export_sha=sha(export))
+    write_private_files(tmp_path, export, contract)
+
+    with pytest.raises(PrivateEvalError, match="duplicate JSON key"):
+        load_dataset(tmp_path)

@@ -1,6 +1,5 @@
 import hashlib
 import io
-import json
 import re
 from collections import Counter
 from pathlib import Path
@@ -10,6 +9,7 @@ from tests.evaluation.live_context.private_contract import (
     PrivateEvalError,
     PrivateEvalManifest,
     PrivateSegmentRecord,
+    decode_json_object,
 )
 
 PRODUCTION_ID_KEYS = frozenset(
@@ -51,12 +51,7 @@ def _parse_records(
 ) -> tuple[PrivateSegmentRecord, ...]:
     records: list[PrivateSegmentRecord] = []
     for line_number, line in enumerate(io.BytesIO(raw), start=1):
-        try:
-            value = json.loads(line)
-        except (UnicodeDecodeError, json.JSONDecodeError):
-            raise PrivateEvalError(f"export line {line_number} is not valid JSON") from None
-        if not isinstance(value, dict):
-            raise PrivateEvalError(f"export line {line_number} is not an object")
+        value = decode_json_object(line, f"export line {line_number}")
         _reject_production_identifiers(value, line_number)
         records.append(_parse_record(value, line_number, manifest))
     return tuple(records)

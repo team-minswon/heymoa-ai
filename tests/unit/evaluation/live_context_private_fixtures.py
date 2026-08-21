@@ -4,6 +4,7 @@ from datetime import UTC, datetime, timedelta
 from functools import lru_cache
 from pathlib import Path
 from typing import Any
+from unittest.mock import patch
 
 from tests.evaluation.live_context.loading import load_private_eval_dataset
 from tests.evaluation.live_context.private_contract import PrivateEvalDataset
@@ -16,7 +17,8 @@ PRIVATE_ENV = {
 
 
 def load_dataset(root: Path | None = None) -> PrivateEvalDataset:
-    return load_private_eval_dataset(root=root, now=now(), environment=PRIVATE_ENV)
+    with patch.dict("os.environ", PRIVATE_ENV):
+        return load_private_eval_dataset(root=root, now=now())
 
 
 def write_private_files(root: Path, export: bytes, manifest: dict[str, Any]) -> None:
@@ -65,12 +67,12 @@ def manifest(*, export_sha: str) -> dict[str, Any]:
         "counts": {"sessions": 88, "segments": 11240},
         "splits": ["TRAIN", "DEV", "TEST"],
         "meetingTypes": [
-            "PLANNING",
-            "RETRO",
-            "DECISION_REVIEW",
-            "INCIDENT",
-            "CUSTOMER",
-            "ONE_ON_ONE",
+            "BRAINSTORMING",
+            "NEGOTIATION",
+            "RETROSPECTIVE",
+            "INTERVIEW",
+            "PLANNING_STATUS",
+            "OPERATIONS_INCIDENT",
         ],
         "processor": "OPENAI_CODEX_SDK",
         "langfuse": {"enabled": False},

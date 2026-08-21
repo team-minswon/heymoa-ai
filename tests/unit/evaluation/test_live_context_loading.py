@@ -10,7 +10,10 @@ from tests.evaluation.live_context.loading import (
     PrivateEvalError,
     load_private_eval_dataset,
 )
-from tests.evaluation.live_context.private_contract import validate_private_runtime
+from tests.evaluation.live_context.private_contract import (
+    parse_manifest,
+    validate_private_runtime,
+)
 from tests.unit.evaluation.live_context_private_fixtures import (
     approval as _approval,
 )
@@ -48,9 +51,15 @@ def test_private_eval_root는_env에서만_읽는다(
         _load()
 
 
-def test_public_loader가_private_runtime을_먼저_검증한다(tmp_path: Path) -> None:
+def test_public_loader가_private_runtime을_먼저_검증한다(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv("LANGFUSE_PUBLIC_KEY", "present")
+    monkeypatch.setenv("LANGFUSE_SECRET_KEY", "present")
+    monkeypatch.setenv("LANGFUSE_ENVIRONMENT", "production")
     with pytest.raises(PrivateEvalError, match="LANGFUSE_PUBLIC_KEY"):
-        load_private_eval_dataset(root=tmp_path, environment={})
+        load_private_eval_dataset(root=tmp_path)
 
 
 def test_private_runtime은_langfuse가_명시적으로_꺼져야_한다() -> None:
@@ -101,6 +110,22 @@ def test_manifest_필수_계약을_fail_closed로_검증한다(tmp_path: Path) -
 
     with pytest.raises(PrivateEvalError, match="unresolvedFindings"):
         _load(root)
+
+
+def test_manifest는_고정된_여섯_meeting_type만_받는다() -> None:
+    raw = _manifest(export_sha="0" * 64)
+    raw["meetingTypes"] = [f"TYPE_{index}" for index in range(6)]
+
+    with pytest.raises(PrivateEvalError, match="fixed six types"):
+        parse_manifest(json.dumps(raw).encode())
+
+
+def test_manifest도_duplicate_json_key를_거부한다() -> None:
+    raw = json.dumps(_manifest(export_sha="0" * 64)).encode()
+    duplicated = raw.replace(b'"purpose":', b'"purpose":"shadow","purpose":', 1)
+
+    with pytest.raises(PrivateEvalError, match="duplicate JSON key"):
+        parse_manifest(duplicated)
 
 
 def test_approval은_세_역할과_만료를_검증한다(tmp_path: Path) -> None:

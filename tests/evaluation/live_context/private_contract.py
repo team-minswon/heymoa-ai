@@ -10,6 +10,16 @@ from typing import Any
 PRIVATE_EVAL_ROOT_ENV = "APP452_PRIVATE_EVAL_ROOT"
 REQUIRED_APPROVAL_ROLES = frozenset({"DATA_OWNER", "PRIVACY_REVIEWER", "ONTOLOGY_OWNER"})
 REQUIRED_SPLITS = frozenset({"TRAIN", "DEV", "TEST"})
+REQUIRED_MEETING_TYPES = frozenset(
+    {
+        "BRAINSTORMING",
+        "NEGOTIATION",
+        "RETROSPECTIVE",
+        "INTERVIEW",
+        "PLANNING_STATUS",
+        "OPERATIONS_INCIDENT",
+    }
+)
 PRIVATE_ENVIRONMENT = "private-eval"
 
 
@@ -76,7 +86,10 @@ def parse_manifest(raw: bytes) -> PrivateEvalManifest:
     splits = _string_tuple(payload, "splits")
     _expect(frozenset(splits) == REQUIRED_SPLITS, "splits must be TRAIN/DEV/TEST")
     meeting_types = _string_tuple(payload, "meetingTypes")
-    _expect(len(set(meeting_types)) == 6, "meetingTypes must contain 6 unique values")
+    _expect(
+        frozenset(meeting_types) == REQUIRED_MEETING_TYPES,
+        "meetingTypes must match the fixed six types",
+    )
     _expect(_string(payload, "processor") == "OPENAI_CODEX_SDK", "processor mismatch")
     _expect(_object(payload, "langfuse").get("enabled") is False, "Langfuse must be disabled")
     _expect(_integer(payload, "unresolvedFindings") == 0, "unresolvedFindings must be 0")
@@ -145,14 +158,27 @@ def validate_private_runtime(environment: Mapping[str, str]) -> None:
         _expect(environment.get(key, "").lower() not in {"1", "true"}, f"{key} must be disabled")
 
 
-def _json_object(raw: bytes, name: str) -> dict[str, Any]:
+def decode_json_object(raw: bytes, name: str) -> dict[str, Any]:
     try:
-        payload = json.loads(raw)
-    except json.JSONDecodeError:
+        payload = json.loads(raw, object_pairs_hook=_unique_object)
+    except (UnicodeDecodeError, json.JSONDecodeError):
         raise PrivateEvalError(f"{name} is not valid JSON") from None
     if not isinstance(payload, dict):
         raise PrivateEvalError(f"{name} must be an object")
     return payload
+
+
+def _unique_object(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
+    value: dict[str, Any] = {}
+    for key, item in pairs:
+        if key in value:
+            raise PrivateEvalError("duplicate JSON key")
+        value[key] = item
+    return value
+
+
+def _json_object(raw: bytes, name: str) -> dict[str, Any]:
+    return decode_json_object(raw, name)
 
 
 def _object(payload: Mapping[str, Any], key: str) -> dict[str, Any]:
