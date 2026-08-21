@@ -1,7 +1,7 @@
 import hashlib
-import io
 import re
 from collections import Counter
+from collections.abc import Iterable
 from pathlib import Path
 from typing import Any
 
@@ -27,6 +27,7 @@ PRODUCTION_ID_KEYS = frozenset(
 )
 CORPUS_MEETING_KEY = re.compile(r"^M[0-9]{4}$")
 SEGMENT_KEY = re.compile(r"^S[0-9]{5}$")
+PRODUCTION_TSID = re.compile(r"(?<![0-9A-Z])[0-9A-HJKMNP-TV-Z]{13}(?![0-9A-Z])")
 
 
 def require_direct_file(root: Path, path: Path) -> Path:
@@ -49,23 +50,22 @@ def load_verified_records(
     manifest: PrivateEvalManifest,
 ) -> tuple[PrivateSegmentRecord, ...]:
     digest = hashlib.sha256()
-    raw = bytearray()
     with path.open("rb") as stream:
         for chunk in iter(lambda: stream.read(1024 * 1024), b""):
             digest.update(chunk)
-            raw.extend(chunk)
-    _expect(digest.hexdigest() == manifest.export_sha, "exportSha mismatch")
-    records = _parse_records(bytes(raw), manifest)
+        _expect(digest.hexdigest() == manifest.export_sha, "exportSha mismatch")
+        stream.seek(0)
+        records = _parse_records(stream, manifest)
     _validate_record_set(records, manifest)
     return records
 
 
 def _parse_records(
-    raw: bytes,
+    lines: Iterable[bytes],
     manifest: PrivateEvalManifest,
 ) -> tuple[PrivateSegmentRecord, ...]:
     records: list[PrivateSegmentRecord] = []
-    for line_number, line in enumerate(io.BytesIO(raw), start=1):
+    for line_number, line in enumerate(lines, start=1):
         value = decode_json_object(line, f"export line {line_number}")
         _reject_production_identifiers(value, line_number)
         records.append(_parse_record(value, line_number, manifest))
@@ -97,6 +97,7 @@ def _parse_record(
     _expect(split in manifest.splits, "record split is not declared")
     _expect(meeting_type in manifest.meeting_types, "record meetingType is not declared")
     _expect(sequence >= 1, "record sequence must be positive")
+    _expect(PRODUCTION_TSID.search(text) is None, "text contains a production TSID")
     return PrivateSegmentRecord(
         meeting_key,
         segment_key,

@@ -3,6 +3,7 @@ from pathlib import Path
 
 import pytest
 
+from tests.evaluation.live_context import private_records
 from tests.evaluation.live_context.loading import PrivateEvalError
 from tests.unit.evaluation.live_context_private_fixtures import (
     load_dataset,
@@ -74,4 +75,32 @@ def test_duplicate_json_key는_last_wins로_수용하지_않는다(tmp_path: Pat
     write_private_files(tmp_path, export, contract)
 
     with pytest.raises(PrivateEvalError, match="duplicate JSON key"):
+        load_dataset(tmp_path)
+
+
+def test_export_sha검증은_전체_bytearray를_만들지_않는다(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    export = valid_export()
+    contract = manifest(export_sha=sha(export))
+    write_private_files(tmp_path, export, contract)
+
+    def reject_buffer() -> None:
+        raise AssertionError("export 전체를 bytearray로 누적하면 안 됩니다")
+
+    monkeypatch.setattr(private_records, "bytearray", reject_buffer, raising=False)
+
+    assert len(load_dataset(tmp_path).records) == 11240
+
+
+def test_export_text안의_production_tsid를_거부한다(tmp_path: Path) -> None:
+    lines = valid_export().splitlines()
+    first = json.loads(lines[0])
+    first["text"] = "기존 note 0K9GVJT2C4Q2B를 확인해 주세요"
+    lines[0] = json.dumps(first, ensure_ascii=False, separators=(",", ":")).encode()
+    export = b"\n".join(lines) + b"\n"
+    contract = manifest(export_sha=sha(export))
+    write_private_files(tmp_path, export, contract)
+
+    with pytest.raises(PrivateEvalError, match="production TSID"):
         load_dataset(tmp_path)

@@ -70,11 +70,19 @@ phenomenon, target/relation, outcome nominal Krippendorff's α를 다시 계산�
 Duplicate JSON key, production ID, 다른 meeting의 segment, 비연속 batch, 잘못된 snapshot invariant도
 시작 전에 실패한다. Artifact나 승인이 없으면 skip하지 않는다.
 
-Prompt 변경은 먼저 DEV만 실행하고 고정한 release 후보에서 아직 보지 않은 TEST를 한 번 실행한다.
-두 실행 모두 실제 `LiveContextClassifier`의 `gpt-5.6-luna/low` 경로를 사용한다. Codex
+TRAIN은 annotation guide 예시를 재현하고, Prompt 변경은 먼저 DEV만 실행한 뒤 고정한 release 후보에서
+아직 보지 않은 TEST를 한 번 실행한다.
+세 split 모두 실제 `LiveContextClassifier`의 `gpt-5.6-luna/low` 경로를 사용한다. Codex
 `gpt-5.6-sol/high`는 blind annotation lane이며 product `BaseChatModel`로 감싸지 않는다.
 
+Report는 v1 출하 gate와 별도로 전체·회의 유형별 unsupported durable prevalence, 중요한 HIGH
+unsupported unit이 2개 이상 누락된 회의 비율, annotation 준비·신뢰도를 결합한 `V2_ENTRY` 판정을 남긴다.
+
 ```bash
+LANGFUSE_PUBLIC_KEY='' LANGFUSE_SECRET_KEY='' LANGFUSE_ENVIRONMENT=private-eval \
+APP452_PRIVATE_EVAL_ROOT=/approved/private/app452 APP452_PRIVATE_EVAL_SPLIT=TRAIN \
+LLM_API_KEY=... uv run pytest -o addopts=--strict-markers tests/evaluation/live_context -q
+
 LANGFUSE_PUBLIC_KEY='' LANGFUSE_SECRET_KEY='' LANGFUSE_ENVIRONMENT=private-eval \
 APP452_PRIVATE_EVAL_ROOT=/approved/private/app452 APP452_PRIVATE_EVAL_SPLIT=DEV \
 LLM_API_KEY=... uv run pytest -o addopts=--strict-markers tests/evaluation/live_context -q

@@ -1,7 +1,7 @@
 from dataclasses import dataclass
 
 from tests.evaluation.live_context.cases import AnnotatedCase
-from tests.evaluation.live_context.matching import ActualUnit, Score
+from tests.evaluation.live_context.matching import ActualUnit, SampleStatus, Score
 
 
 class QualityGateError(AssertionError):
@@ -35,6 +35,14 @@ class PhenomenonReport:
 
 
 @dataclass(frozen=True, slots=True)
+class V2EntryReport:
+    overall_prevalence: Score
+    meeting_type_prevalence: dict[str, Score]
+    high_omission_meeting_rate: Score
+    eligible: bool | SampleStatus
+
+
+@dataclass(frozen=True, slots=True)
 class QualityReport:
     supported_recall: Score
     answerable_question_resolution_recall: Score
@@ -44,4 +52,5 @@ class QualityReport:
     kind_slices: dict[str, SliceReport]
     meeting_type_slices: dict[str, SliceReport]
     phenomenon_slices: dict[str, PhenomenonReport]
+    v2_entry: V2EntryReport
     failures: tuple[str, ...]

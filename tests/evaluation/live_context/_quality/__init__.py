@@ -7,6 +7,7 @@ from tests.evaluation.live_context._quality.models import (
     QualityGateError,
     QualityReport,
     SliceReport,
+    V2EntryReport,
 )
 
 __all__ = [
@@ -15,6 +16,7 @@ __all__ = [
     "QualityGateError",
     "QualityReport",
     "SliceReport",
+    "V2EntryReport",
     "actual_units",
     "evaluate_quality",
     "require_quality",

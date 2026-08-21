@@ -41,6 +41,6 @@ async def test_pinned_live_context_semantic_quality(
 
 def _requested_split() -> Split:
     raw = os.environ.get(EVAL_SPLIT_ENV)
-    if raw not in {Split.DEV.value, Split.TEST.value}:
-        pytest.fail(f"{EVAL_SPLIT_ENV}는 DEV 또는 TEST로 명시해야 합니다")
+    if raw not in {item.value for item in Split}:
+        pytest.fail(f"{EVAL_SPLIT_ENV}는 TRAIN, DEV 또는 TEST로 명시해야 합니다")
     return Split(raw)

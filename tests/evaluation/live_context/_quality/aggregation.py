@@ -1,15 +1,22 @@
 from collections.abc import Callable
 from functools import partial
 
-from tests.evaluation.live_context._quality.gates import failures
+from tests.evaluation.live_context._quality.gates import (
+    MIN_MEETING_SESSIONS,
+    MIN_PHENOMENON_MEETING_TYPES,
+    MIN_PHENOMENON_POSITIVES,
+    failures,
+)
 from tests.evaluation.live_context._quality.models import (
     CaseEvaluation,
     PhenomenonReport,
     QualityReport,
     SliceReport,
+    V2EntryReport,
 )
 from tests.evaluation.live_context.cases import KINDS, PHENOMENA, AnnotatedCase, AnnotationProtocol
 from tests.evaluation.live_context.matching import (
+    ActualUnit,
     ExpectedUnit,
     MatchReport,
     SampleStatus,
@@ -46,6 +53,7 @@ def evaluate_quality(
         for meeting_type in protocol.meeting_type_minimums
     }
     phenomena = {phenomenon: _phenomenon(evaluations, phenomenon) for phenomenon in PHENOMENA}
+    v2_entry = _v2_entry(evaluations, protocol, meeting_slices, phenomena)
     supported_recall = _rate(matched, supported)
     resolution_recall = _rate(resolved, answerable)
     false_closures = sum(report.false_question_closures for report in reports)
@@ -58,6 +66,7 @@ def evaluate_quality(
         kind_slices,
         meeting_slices,
         phenomena,
+        v2_entry,
         failures(
             protocol,
             supported_recall,
@@ -160,3 +169,83 @@ def _expected_units(case: AnnotatedCase) -> tuple[ExpectedUnit, ...]:
         for unit in question.required_results:
             units.setdefault(unit.unit_id, unit)
     return tuple(units.values())
+
+
+def _v2_entry(
+    evaluations: tuple[CaseEvaluation, ...],
+    protocol: AnnotationProtocol,
+    meetings: dict[str, SliceReport],
+    phenomena: dict[str, PhenomenonReport],
+) -> V2EntryReport:
+    overall = _prevalence(evaluations)
+    by_type = {
+        meeting_type: _prevalence(
+            tuple(item for item in evaluations if item.case.meeting_type == meeting_type)
+        )
+        for meeting_type in protocol.meeting_type_minimums
+    }
+    high_omission_rate = _high_omission_meeting_rate(evaluations)
+    scores = (overall, high_omission_rate, *by_type.values())
+    if not _annotation_ready(protocol, meetings, phenomena) or not all(
+        isinstance(score, float) for score in scores
+    ):
+        eligible: bool | SampleStatus = SampleStatus.INSUFFICIENT_SAMPLE
+    else:
+        eligible = (
+            _at_least(overall, 0.05)
+            or any(_at_least(score, 0.10) for score in by_type.values())
+            or _at_least(high_omission_rate, 0.10)
+        )
+    return V2EntryReport(overall, by_type, high_omission_rate, eligible)
+
+
+def _prevalence(evaluations: tuple[CaseEvaluation, ...]) -> Score:
+    units = tuple(unit for item in evaluations for unit in _expected_units(item.case))
+    durable = tuple(unit for unit in units if unit.support is not Support.NON_DURABLE)
+    unsupported = sum(unit.support is Support.UNSUPPORTED_V1 for unit in durable)
+    return _rate(unsupported, len(durable))
+
+
+def _high_omission_meeting_rate(evaluations: tuple[CaseEvaluation, ...]) -> Score:
+    omissions: dict[str, int] = {}
+    for item in evaluations:
+        meeting_key = item.case.identity.corpus_meeting_key
+        omissions.setdefault(meeting_key, 0)
+        omissions[meeting_key] += sum(
+            unit.support is Support.UNSUPPORTED_V1
+            and unit.impact == "HIGH"
+            and not _absorbed(unit, item.actual_units)
+            for unit in _expected_units(item.case)
+        )
+    return _rate(sum(count >= 2 for count in omissions.values()), len(omissions))
+
+
+def _absorbed(unit: ExpectedUnit, actual: tuple[ActualUnit, ...]) -> bool:
+    return any(
+        bool(unit.evidence_lines & emitted.evidence_lines)
+        and (emitted.kind in unit.forbidden_kinds or emitted.operation in unit.forbidden_operations)
+        for emitted in actual
+    )
+
+
+def _annotation_ready(
+    protocol: AnnotationProtocol,
+    meetings: dict[str, SliceReport],
+    phenomena: dict[str, PhenomenonReport],
+) -> bool:
+    return (
+        protocol.durability_alpha >= 0.80
+        and protocol.target_relation_alpha >= 0.75
+        and protocol.outcome_alpha >= 0.75
+        and all(protocol.phenomenon_alpha[item] >= 0.70 for item in PHENOMENA)
+        and all(report.sessions >= MIN_MEETING_SESSIONS for report in meetings.values())
+        and all(
+            report.positives >= MIN_PHENOMENON_POSITIVES
+            and report.meeting_types >= MIN_PHENOMENON_MEETING_TYPES
+            for report in phenomena.values()
+        )
+    )
+
+
+def _at_least(score: Score, floor: float) -> bool:
+    return isinstance(score, float) and score >= floor

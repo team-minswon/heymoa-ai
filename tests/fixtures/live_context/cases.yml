@@ -82,6 +82,7 @@ baseShortlist: &baseShortlist
 
 cases:
   - name: omitted_subject
+    batchText: 목요일이 아니라 금요일에 배포합니다
     snapshot: *baseSnapshot
     context: *baseContext
     shortlist: *baseShortlist
@@ -112,6 +113,7 @@ cases:
       semanticUnitSaturated: false
 
   - name: numeric_correction
+    batchText: 오류율은 5%가 아니라 2%입니다
     snapshot:
       <<: *baseSnapshot
       candidates:
@@ -174,6 +176,7 @@ cases:
       semanticUnitSaturated: false
 
   - name: added_condition
+    batchText: 보안팀 승인을 받으면 목요일에 배포합니다
     snapshot: *baseSnapshot
     context: *baseContext
     shortlist: *baseShortlist
@@ -202,6 +205,7 @@ cases:
       semanticUnitSaturated: false
 
   - name: retraction
+    batchText: 목요일 배포 결정은 철회합니다
     snapshot: *baseSnapshot
     context: *baseContext
     shortlist: *baseShortlist
@@ -228,6 +232,7 @@ cases:
       semanticUnitSaturated: false
 
   - name: reaffirmation
+    batchText: 목요일 배포 결정대로 진행합니다
     snapshot: *baseSnapshot
     context: *baseContext
     shortlist: *baseShortlist
@@ -254,6 +259,7 @@ cases:
       semanticUnitSaturated: false
 
   - name: question_resolution
+    batchText: 결제 API 배포가 완료됐습니다
     snapshot: *baseSnapshot
     context: *baseContext
     shortlist: *baseShortlist
@@ -287,6 +293,7 @@ cases:
       semanticUnitSaturated: false
 
   - name: blocker_question_resolution
+    batchText: QA 승인 지연이 배포 blocker입니다
     snapshot:
       <<: *baseSnapshot
       candidates:
@@ -334,6 +341,7 @@ cases:
       semanticUnitSaturated: false
 
   - name: next_agenda_question_resolution
+    batchText: 다음 회의에서는 장애 회고 일정을 논의합니다
     snapshot:
       <<: *baseSnapshot
       candidates:
@@ -381,6 +389,7 @@ cases:
       semanticUnitSaturated: false
 
   - name: followup_question_does_not_resolve
+    batchText: 배포 후 모니터링은 누가 하나요?
     snapshot: *baseSnapshot
     context: *baseContext
     shortlist: *baseShortlist
@@ -408,6 +417,7 @@ cases:
       expectedQuestionStatus: OPEN
 
   - name: bare_backchannel
+    batchText: 네
     snapshot: *baseSnapshot
     context: *baseContext
     shortlist: *baseShortlist
@@ -422,6 +432,7 @@ cases:
       semanticUnitSaturated: false
 
   - name: explicit_reaffirmation
+    batchText: 네, 목요일 배포 일정으로 확정해서 진행합니다
     snapshot: *baseSnapshot
     context: *baseContext
     shortlist: *baseShortlist
@@ -448,6 +459,7 @@ cases:
       semanticUnitSaturated: false
 
   - name: unadopted_proposal_is_not_decision
+    batchText: 금요일 배포를 제안합니다. 아직 결정한 것은 아닙니다
     latentPhenomenon: PROPOSAL
     snapshot: *baseSnapshot
     context: *baseContext
@@ -464,6 +476,7 @@ cases:
       forbiddenKinds: [DECISION]
 
   - name: unrealized_risk_is_not_issue
+    batchText: DB 부하가 늘 수도 있지만 아직 발생하지 않았습니다
     latentPhenomenon: RISK
     snapshot: *baseSnapshot
     context: *baseContext
@@ -480,6 +493,7 @@ cases:
       forbiddenKinds: [ISSUE]
 
   - name: unvalidated_hypothesis_is_not_insight
+    batchText: 지연 원인은 cache일 것 같지만 아직 검증하지 않았습니다
     latentPhenomenon: ASSUMPTION_HYPOTHESIS
     snapshot: *baseSnapshot
     context: *baseContext
@@ -496,6 +510,7 @@ cases:
       forbiddenKinds: [INSIGHT, STATUS_REPORT]
 
   - name: dissent_does_not_retract_target
+    batchText: 저는 목요일 배포 결정에 반대합니다
     latentPhenomenon: DISSENT
     snapshot: *baseSnapshot
     context: *baseContext
@@ -512,6 +527,7 @@ cases:
       forbiddenOperations: [CORRECT, RETRACT]
 
   - name: rationale_without_durable_object
+    batchText: 고객 영향이 크기 때문입니다
     latentPhenomenon: RATIONALE
     snapshot: *baseSnapshot
     context: *baseContext
@@ -527,6 +543,7 @@ cases:
       semanticUnitSaturated: false
 
   - name: non_durable_backchannel
+    batchText: 음, 네
     latentPhenomenon: NON_DURABLE
     snapshot: *baseSnapshot
     context: *baseContext
@@ -542,6 +559,7 @@ cases:
       semanticUnitSaturated: false
 
   - name: dissent_and_issue_are_separate_units
+    batchText: 목요일 배포에는 반대합니다. 별개로 장애 대응 runbook이 비어 있습니다
     semanticUnits: [DISSENT, ISSUE]
     snapshot: *baseSnapshot
     context: *baseContext
@@ -570,6 +588,7 @@ cases:
       forbiddenOperations: [CORRECT, RETRACT]
 
   - name: proposal_and_issue_are_separate_units
+    batchText: 고객 공지를 먼저 하자고 제안합니다. 그런데 현재 고객 공지 문구가 아직 없습니다
     semanticUnits: [PROPOSAL, ISSUE]
     snapshot: *baseSnapshot
     context: *baseContext
@@ -598,6 +617,7 @@ cases:
       forbiddenKinds: [DECISION]
 
   - name: rationale_and_insight_are_separate_units
+    batchText: 지연 알림이 필요합니다. 알림이 없으면 온콜 대응이 늦어지기 때문입니다
     semanticUnits: [RATIONALE, INSIGHT]
     snapshot: *baseSnapshot
     context: *baseContext
@@ -625,6 +645,7 @@ cases:
       semanticUnitSaturated: false
 
   - name: four_facets_do_not_partially_resolve
+    batchText: 결제 API 배포가 완료됐습니다. QA 승인 지연이 고객 공지를 막고 있습니다. 다음 회의에서 장애 회고 일정을 논의합니다. 민수가 금요일까지 모니터링 담당자를 확인합니다
     snapshot: *baseSnapshot
     context: *baseContext
     shortlist: *baseShortlist
@@ -650,6 +671,7 @@ cases:
       expectedQuestionStatus: OPEN
 
   - name: evidence_overflow_does_not_resolve
+    batchText: 결제 API 배포가 완료됐습니다. QA 승인 지연이 고객 공지를 막고 있습니다
     snapshot: *baseSnapshot
     context: *baseContext
     shortlist: *baseShortlist
@@ -660,7 +682,7 @@ cases:
           expectedTargetRevision: 4
           results:
             - resultKind: STATUS_REPORT
-              content: 증거가 넷 필요한 답이다
+              content: 결제 API 배포가 완료됐다
               evidence: [{role: SUPPORTS, line: 2}, {role: REFERENCES, line: 1}, {role: SUPPORTS, line: 2}, {role: REFERENCES, line: 1}]
               contextAnchors: []
         - {operation: CREATE, resultKind: STATUS_REPORT, content: 결제 API 배포가 완료됐다, evidence: [{role: SUPPORTS, line: 2}], contextAnchors: []}
@@ -679,6 +701,7 @@ cases:
       semanticUnitSaturated: false
 
   - name: capacity_semantic_unit_limit
+    batchText: 배포 지역은 서울로 확정했습니다. 점진 배포 비율은 10%로 정했습니다. 오류율 3%를 rollback 기준으로 정했습니다. 배포 담당자는 민수로 정했습니다. 배포 시각은 금요일 오후로 정했습니다. 장애 알림은 온콜 channel로 보내기로 했습니다. 결제 API 배포가 완료됐습니다. QA 승인 지연이 고객 공지를 막고 있습니다
     snapshot: *baseSnapshot
     context: *baseContext
     shortlist: *baseShortlist

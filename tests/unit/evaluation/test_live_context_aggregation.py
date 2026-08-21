@@ -2,7 +2,9 @@ from dataclasses import replace
 
 import pytest
 
+from tests.evaluation.live_context.matching import ExpectedUnit, Support
 from tests.evaluation.live_context.quality import (
+    CaseEvaluation,
     QualityGateError,
     evaluate_quality,
     require_quality,
@@ -107,3 +109,36 @@ def test_semantic_unit과_question_required_result의_같은_unit_id는_한_번�
     )
 
     assert report.supported_recall == 7 / 8
+
+
+def test_v2_entry는_전체가_5퍼센트_미만이어도_회의유형_10퍼센트로_판정한다() -> None:
+    evaluations = tuple(
+        evaluation(meeting_type_index * 10 + session_index, meeting_type)
+        for meeting_type_index, meeting_type in enumerate(meeting_types())
+        for session_index in range(1, 11)
+    )
+    diluted = tuple(_dilute_non_brainstorming(item) for item in evaluations)
+
+    report = evaluate_quality(diluted, protocol(minimum=1))
+
+    overall = report.v2_entry.overall_prevalence
+    brainstorming = report.v2_entry.meeting_type_prevalence["BRAINSTORMING"]
+    assert isinstance(overall, float) and overall < 0.05
+    assert isinstance(brainstorming, float) and brainstorming >= 0.10
+    assert report.v2_entry.eligible is True
+
+
+def _dilute_non_brainstorming(item: CaseEvaluation) -> CaseEvaluation:
+    if item.case.meeting_type == "BRAINSTORMING":
+        return item
+    extras = tuple(
+        ExpectedUnit(
+            unit_id=f"dilution-{item.case.case_id}-{index}",
+            support=Support.SUPPORTED,
+            evidence_lines=frozenset({1}),
+        )
+        for index in range(150)
+    )
+    return replace(
+        item, case=replace(item.case, expected_units=(*item.case.expected_units, *extras))
+    )

@@ -1,3 +1,5 @@
+import copy
+import hashlib
 import re
 from pathlib import Path
 from typing import Any, cast
@@ -101,7 +103,18 @@ class GoldenModel:
 
 def _cases() -> list[dict[str, Any]]:
     raw = yaml.safe_load(FIXTURE.read_text(encoding="utf-8"))
-    return list(raw["cases"])
+    return [_effective_case(case) for case in raw["cases"]]
+
+
+def _effective_case(raw: dict[str, Any]) -> dict[str, Any]:
+    case = copy.deepcopy(raw)
+    batch_text = case["batchText"]
+    case["snapshot"]["batch"][0]["text"] = batch_text
+    case["context"]["batchTexts"] = [batch_text]
+    line = case["context"]["lineMap"][1]
+    line["endOffset"] = len(batch_text)
+    line["renderedTextHash"] = hashlib.sha256(batch_text.encode()).hexdigest()
+    return case
 
 
 def _delta_contents(delta: dict[str, Any]) -> tuple[str, ...]:
@@ -136,6 +149,13 @@ def test_golden_fixture는_placeholder가_아닌_self_contained명제를_쓴다(
     ]
 
     assert not [content for content in contents if placeholders.match(content)]
+
+
+def test_golden_fixture의_batch_input도_의미있는_합성발화다() -> None:
+    generic = {"현재 합성 발화", "이전 합성 발화"}
+
+    assert all(case["batchText"] not in generic for case in _cases())
+    assert all(case["snapshot"]["batch"][0]["text"] == case["batchText"] for case in _cases())
 
 
 def test_golden_fixture의_정정과_question_target이_의미계약에_맞는다() -> None:
