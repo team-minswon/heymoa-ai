@@ -108,6 +108,13 @@ def _cases() -> list[dict[str, Any]]:
 
 def _effective_case(raw: dict[str, Any]) -> dict[str, Any]:
     case = copy.deepcopy(raw)
+    before_text = case.get("beforeText", case["snapshot"]["beforeSequence"][0]["text"])
+    case["snapshot"]["beforeSequence"][0]["text"] = before_text
+    case["context"]["windowTexts"] = [before_text]
+    case["context"]["lineMap"][0]["endOffset"] = len(before_text)
+    case["context"]["lineMap"][0]["renderedTextHash"] = hashlib.sha256(
+        before_text.encode()
+    ).hexdigest()
     batch_texts = case.get("batchTexts", [case.get("batchText")])
     assert all(isinstance(text, str) and text for text in batch_texts)
     segment_ids = ("0K9GVJT2C4Q0A", "0K9GVJT2C4Q0B", "0K9GVJT2C4Q0C", "0K9GVJT2C4Q0D")
@@ -193,6 +200,21 @@ def test_golden_fixture의_복합_question은_필수facet과_evidence를_보존�
     assert len({item["line"] for item in overflow["results"][0]["evidence"]}) == 4
     capacity_question = cases["capacity_semantic_unit_limit"]["snapshot"]["candidates"][1]
     assert "완료" in capacity_question["content"] and "blocker" in capacity_question["content"]
+
+
+def test_golden_fixture의_no_delta와_result는_모호하지_않다() -> None:
+    cases = {case["name"]: case for case in _cases()}
+
+    resolved = cases["question_resolution"]["rawOutput"]["deltas"][0]["results"][0]
+    assert "결제 API" in resolved["content"]
+    for name in ("bare_backchannel", "non_durable_backchannel"):
+        question = cases[name]["snapshot"]["candidates"][1]["content"]
+        assert "누구" in question
+    rationale = cases["rationale_without_durable_object"]
+    assert rationale["beforeText"] and "이유" in rationale["batchText"]
+    overflow = cases["evidence_overflow_does_not_resolve"]["rawOutput"]["deltas"]
+    assert len(overflow) == 5
+    assert all(len(delta["evidence"]) == 1 for delta in overflow[1:])
 
 
 def test_golden_fixture의_정정과_question_target이_의미계약에_맞는다() -> None:

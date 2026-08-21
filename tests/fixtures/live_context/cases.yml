@@ -270,7 +270,7 @@ cases:
           expectedTargetRevision: 4
           results:
             - resultKind: STATUS_REPORT
-              content: 배포가 완료됐다
+              content: 결제 API 배포가 완료됐다
               evidence: [{role: SUPPORTS, line: 2}]
               contextAnchors: []
     expected:
@@ -282,7 +282,7 @@ cases:
           results:
             - resultOrdinal: 0
               resultKind: STATUS_REPORT
-              content: 배포가 완료됐다
+              content: 결제 API 배포가 완료됐다
               evidence: [{role: SUPPORTS, line: 2, segmentId: 0K9GVJT2C4Q0A}]
               contextAnchors: []
       drops: []
@@ -418,7 +418,22 @@ cases:
 
   - name: bare_backchannel
     batchText: 네
-    snapshot: *baseSnapshot
+    snapshot:
+      <<: *baseSnapshot
+      candidates:
+        - *baseDecision
+        - &whoQuestion
+          candidateId: 0K9GVJT2C4Q2C
+          ordinal: 2
+          revision: 4
+          kind: QUESTION
+          status: OPEN
+          closeReason: null
+          content: 배포 담당자는 누구인가요?
+          createdSequence: 1
+          lastEvidenceSequence: 1
+          aiSemanticRevisionCount: 0
+        - *baseClosedDecision
     context: *baseContext
     shortlist: *baseShortlist
     rawOutput: {deltas: []}
@@ -527,7 +542,8 @@ cases:
       forbiddenOperations: [CORRECT, RETRACT]
 
   - name: rationale_without_durable_object
-    batchText: 목요일 배포 결정은 고객과 약속한 일정이기 때문에 내린 것입니다
+    beforeText: 고객에게 목요일 배포 일정을 이미 안내했습니다
+    batchText: 앞서 안내한 일정이 목요일 배포 결정의 이유입니다
     latentPhenomenon: RATIONALE
     snapshot: *baseSnapshot
     context: *baseContext
@@ -545,7 +561,9 @@ cases:
   - name: non_durable_backchannel
     batchText: 음, 네
     latentPhenomenon: NON_DURABLE
-    snapshot: *baseSnapshot
+    snapshot:
+      <<: *baseSnapshot
+      candidates: [*baseDecision, *whoQuestion, *baseClosedDecision]
     context: *baseContext
     shortlist: *baseShortlist
     rawOutput: {deltas: []}
@@ -717,16 +735,20 @@ cases:
               content: 결제 API 배포 완료 검증 네 가지가 모두 통과했다
               evidence: [{role: SUPPORTS, line: 2}, {role: SUPPORTS, line: 3}, {role: SUPPORTS, line: 4}, {role: SUPPORTS, line: 5}]
               contextAnchors: []
-        - {operation: CREATE, resultKind: STATUS_REPORT, content: 결제 API health check와 smoke test가 통과했다, evidence: [{role: SUPPORTS, line: 2}, {role: SUPPORTS, line: 3}], contextAnchors: []}
-        - {operation: CREATE, resultKind: STATUS_REPORT, content: 결제 error rate와 rollback alarm이 정상이다, evidence: [{role: SUPPORTS, line: 4}, {role: SUPPORTS, line: 5}], contextAnchors: []}
+        - {operation: CREATE, resultKind: STATUS_REPORT, content: 결제 API health check가 성공했다, evidence: [{role: SUPPORTS, line: 2}], contextAnchors: []}
+        - {operation: CREATE, resultKind: STATUS_REPORT, content: 결제 smoke test가 통과했다, evidence: [{role: SUPPORTS, line: 3}], contextAnchors: []}
+        - {operation: CREATE, resultKind: STATUS_REPORT, content: 결제 error rate가 기준 이하다, evidence: [{role: SUPPORTS, line: 4}], contextAnchors: []}
+        - {operation: CREATE, resultKind: STATUS_REPORT, content: 결제 rollback alarm이 정상이다, evidence: [{role: SUPPORTS, line: 5}], contextAnchors: []}
     expected:
       deltas:
-        - {operation: CREATE, outputOrdinal: 1, resultKind: STATUS_REPORT, content: 결제 API health check와 smoke test가 통과했다, evidence: [{role: SUPPORTS, line: 2, segmentId: 0K9GVJT2C4Q0A}, {role: SUPPORTS, line: 3, segmentId: 0K9GVJT2C4Q0B}], contextAnchors: []}
-        - {operation: CREATE, outputOrdinal: 2, resultKind: STATUS_REPORT, content: 결제 error rate와 rollback alarm이 정상이다, evidence: [{role: SUPPORTS, line: 4, segmentId: 0K9GVJT2C4Q0C}, {role: SUPPORTS, line: 5, segmentId: 0K9GVJT2C4Q0D}], contextAnchors: []}
+        - {operation: CREATE, outputOrdinal: 1, resultKind: STATUS_REPORT, content: 결제 API health check가 성공했다, evidence: [{role: SUPPORTS, line: 2, segmentId: 0K9GVJT2C4Q0A}], contextAnchors: []}
+        - {operation: CREATE, outputOrdinal: 2, resultKind: STATUS_REPORT, content: 결제 smoke test가 통과했다, evidence: [{role: SUPPORTS, line: 3, segmentId: 0K9GVJT2C4Q0B}], contextAnchors: []}
+        - {operation: CREATE, outputOrdinal: 3, resultKind: STATUS_REPORT, content: 결제 error rate가 기준 이하다, evidence: [{role: SUPPORTS, line: 4, segmentId: 0K9GVJT2C4Q0C}], contextAnchors: []}
+        - {operation: CREATE, outputOrdinal: 4, resultKind: STATUS_REPORT, content: 결제 rollback alarm이 정상이다, evidence: [{role: SUPPORTS, line: 5, segmentId: 0K9GVJT2C4Q0D}], contextAnchors: []}
       drops:
         - {outputOrdinal: 0, reason: SCHEMA_INVALID}
-      rawDeltaCount: 3
-      semanticUnitCount: 2
+      rawDeltaCount: 5
+      semanticUnitCount: 4
       expectedQuestionStatus: OPEN
       partialInvalid: true
       rawDeltaSaturated: false
