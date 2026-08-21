@@ -1,6 +1,28 @@
+import os
 from collections.abc import Iterable
 from dataclasses import dataclass
+from datetime import UTC, datetime
 from enum import StrEnum
+from pathlib import Path
+
+from tests.evaluation.live_context.private_contract import (
+    PRIVATE_EVAL_ROOT_ENV,
+    PrivateEvalDataset,
+    PrivateEvalError,
+    parse_approval,
+    parse_manifest,
+    sha256_bytes,
+    sha256_file,
+    validate_approval,
+)
+
+__all__ = [
+    "CaseIdentity",
+    "PrivateEvalError",
+    "Split",
+    "load_private_eval_dataset",
+    "validate_meeting_disjoint",
+]
 
 
 class Split(StrEnum):
@@ -24,3 +46,38 @@ def validate_meeting_disjoint(cases: Iterable[CaseIdentity]) -> tuple[CaseIdenti
         if previous is not case.split:
             raise ValueError(f"meeting-disjoint split을 위반했습니다: {case.corpus_meeting_key}")
     return loaded
+
+
+def load_private_eval_dataset(
+    *, root: Path | None = None, now: datetime | None = None
+) -> PrivateEvalDataset:
+    resolved_root = _resolve_root(root)
+    manifest_path = resolved_root / "manifest.json"
+    approval_path = resolved_root / "approval.json"
+    export_path = resolved_root / "export.jsonl"
+
+    manifest_raw = manifest_path.read_bytes()
+    manifest = parse_manifest(manifest_raw)
+    approval_raw = approval_path.read_bytes()
+    approval = parse_approval(approval_raw)
+    validate_approval(
+        manifest,
+        approval,
+        manifest_sha=sha256_bytes(manifest_raw),
+        now=now or datetime.now(UTC),
+    )
+
+    export_sha = sha256_file(export_path)
+    if export_sha != manifest.export_sha:
+        raise PrivateEvalError("exportSha mismatch")
+
+    return PrivateEvalDataset(resolved_root, manifest, approval)
+
+
+def _resolve_root(root: Path | None) -> Path:
+    if root is not None:
+        return root
+    raw = os.environ.get(PRIVATE_EVAL_ROOT_ENV)
+    if not raw:
+        raise PrivateEvalError(f"{PRIVATE_EVAL_ROOT_ENV} is required")
+    return Path(raw)
