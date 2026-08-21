@@ -69,6 +69,8 @@ def test_versioned_annotation_artifact를_snapshot과_expected_unit으로_읽는
     assert isinstance(loaded, AnnotatedCaseSet)
     assert loaded.pins.model_version == "gpt-5.6-luna/low"
     assert loaded.protocol.kind_minimums["ISSUE"] == 1
+    assert loaded.protocol.meeting_type_sessions["BRAINSTORMING"] == 1
+    assert loaded.protocol.phenomenon_positives["DISSENT"] == 1
     assert loaded.cases[0].identity.corpus_meeting_key == "M0001"
     assert loaded.cases[0].snapshot.batch[0].text == "비식별 발화"
     assert loaded.cases[0].snapshot.note_id.to_string().startswith(tuple("0123456789ABCDEF"))
@@ -129,6 +131,8 @@ def test_manifest_alpha는_두_raw_label에서_재계산한_값과_같아야_한
     codex_items[0]["durability"] = "NON_DURABLE"
     codex_items[0]["phenomenon"] = None
     codex_raw = _jsonl(codex)
+    cast(dict[str, object], row["annotation"])["codexLabelSha256"] = _sha(_canonical(codex))
+    raw = _jsonl(row)
     _write_raw_artifacts(tmp_path, raw, human_raw, codex_raw)
     manifest = _annotation_manifest(raw, human_raw, codex_raw)
     _write_json(tmp_path / ANNOTATED_MANIFEST_FILE, manifest)

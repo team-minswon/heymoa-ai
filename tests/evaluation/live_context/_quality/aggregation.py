@@ -16,7 +16,6 @@ from tests.evaluation.live_context._quality.models import (
 )
 from tests.evaluation.live_context.cases import KINDS, PHENOMENA, AnnotatedCase, AnnotationProtocol
 from tests.evaluation.live_context.matching import (
-    ActualUnit,
     ExpectedUnit,
     MatchReport,
     SampleStatus,
@@ -27,7 +26,10 @@ from tests.evaluation.live_context.matching import (
 
 
 def evaluate_quality(
-    evaluations: tuple[CaseEvaluation, ...], protocol: AnnotationProtocol
+    evaluations: tuple[CaseEvaluation, ...],
+    protocol: AnnotationProtocol,
+    *,
+    corpus_cases: tuple[AnnotatedCase, ...] | None = None,
 ) -> QualityReport:
     reports = tuple(_match(evaluation) for evaluation in evaluations)
     supported = sum(report.supported_units for report in reports)
@@ -53,7 +55,12 @@ def evaluate_quality(
         for meeting_type in protocol.meeting_type_minimums
     }
     phenomena = {phenomenon: _phenomenon(evaluations, phenomenon) for phenomenon in PHENOMENA}
-    v2_entry = _v2_entry(evaluations, protocol, meeting_slices, phenomena)
+    v2_entry = _v2_entry(
+        corpus_cases or tuple(item.case for item in evaluations),
+        protocol,
+        meeting_slices,
+        phenomena,
+    )
     supported_recall = _rate(matched, supported)
     resolution_recall = _rate(resolved, answerable)
     false_closures = sum(report.false_question_closures for report in reports)
@@ -172,19 +179,19 @@ def _expected_units(case: AnnotatedCase) -> tuple[ExpectedUnit, ...]:
 
 
 def _v2_entry(
-    evaluations: tuple[CaseEvaluation, ...],
+    cases: tuple[AnnotatedCase, ...],
     protocol: AnnotationProtocol,
     meetings: dict[str, SliceReport],
     phenomena: dict[str, PhenomenonReport],
 ) -> V2EntryReport:
-    overall = _prevalence(evaluations)
+    overall = _prevalence(cases)
     by_type = {
         meeting_type: _prevalence(
-            tuple(item for item in evaluations if item.case.meeting_type == meeting_type)
+            tuple(case for case in cases if case.meeting_type == meeting_type)
         )
         for meeting_type in protocol.meeting_type_minimums
     }
-    high_omission_rate = _high_omission_meeting_rate(evaluations)
+    high_omission_rate = _high_omission_meeting_rate(cases)
     scores = (overall, high_omission_rate, *by_type.values())
     if not _annotation_ready(protocol, meetings, phenomena) or not all(
         isinstance(score, float) for score in scores
@@ -199,33 +206,23 @@ def _v2_entry(
     return V2EntryReport(overall, by_type, high_omission_rate, eligible)
 
 
-def _prevalence(evaluations: tuple[CaseEvaluation, ...]) -> Score:
-    units = tuple(unit for item in evaluations for unit in _expected_units(item.case))
+def _prevalence(cases: tuple[AnnotatedCase, ...]) -> Score:
+    units = tuple(unit for case in cases for unit in _expected_units(case))
     durable = tuple(unit for unit in units if unit.support is not Support.NON_DURABLE)
     unsupported = sum(unit.support is Support.UNSUPPORTED_V1 for unit in durable)
     return _rate(unsupported, len(durable))
 
 
-def _high_omission_meeting_rate(evaluations: tuple[CaseEvaluation, ...]) -> Score:
+def _high_omission_meeting_rate(cases: tuple[AnnotatedCase, ...]) -> Score:
     omissions: dict[str, int] = {}
-    for item in evaluations:
-        meeting_key = item.case.identity.corpus_meeting_key
+    for case in cases:
+        meeting_key = case.identity.corpus_meeting_key
         omissions.setdefault(meeting_key, 0)
         omissions[meeting_key] += sum(
-            unit.support is Support.UNSUPPORTED_V1
-            and unit.impact == "HIGH"
-            and not _absorbed(unit, item.actual_units)
-            for unit in _expected_units(item.case)
+            unit.support is Support.UNSUPPORTED_V1 and unit.impact == "HIGH"
+            for unit in _expected_units(case)
         )
     return _rate(sum(count >= 2 for count in omissions.values()), len(omissions))
-
-
-def _absorbed(unit: ExpectedUnit, actual: tuple[ActualUnit, ...]) -> bool:
-    return any(
-        bool(unit.evidence_lines & emitted.evidence_lines)
-        and (emitted.kind in unit.forbidden_kinds or emitted.operation in unit.forbidden_operations)
-        for emitted in actual
-    )
 
 
 def _annotation_ready(
@@ -238,11 +235,11 @@ def _annotation_ready(
         and protocol.target_relation_alpha >= 0.75
         and protocol.outcome_alpha >= 0.75
         and all(protocol.phenomenon_alpha[item] >= 0.70 for item in PHENOMENA)
-        and all(report.sessions >= MIN_MEETING_SESSIONS for report in meetings.values())
+        and all(protocol.meeting_type_sessions[item] >= MIN_MEETING_SESSIONS for item in meetings)
         and all(
-            report.positives >= MIN_PHENOMENON_POSITIVES
-            and report.meeting_types >= MIN_PHENOMENON_MEETING_TYPES
-            for report in phenomena.values()
+            protocol.phenomenon_positives[item] >= MIN_PHENOMENON_POSITIVES
+            and protocol.phenomenon_meeting_types[item] >= MIN_PHENOMENON_MEETING_TYPES
+            for item in phenomena
         )
     )
 

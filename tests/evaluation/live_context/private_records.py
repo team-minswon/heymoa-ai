@@ -3,7 +3,7 @@ import re
 from collections import Counter
 from collections.abc import Iterable
 from pathlib import Path
-from typing import Any
+from typing import Any, Protocol
 
 from tests.evaluation.live_context.private_contract import (
     PrivateEvalError,
@@ -27,7 +27,11 @@ PRODUCTION_ID_KEYS = frozenset(
 )
 CORPUS_MEETING_KEY = re.compile(r"^M[0-9]{4}$")
 SEGMENT_KEY = re.compile(r"^S[0-9]{5}$")
-PRODUCTION_TSID = re.compile(r"(?<![0-9A-Z])[0-9A-HJKMNP-TV-Z]{13}(?![0-9A-Z])")
+PRODUCTION_TSID = re.compile(r"(?<![0-9A-Z])[0-9A-HJKMNP-TV-Z]{13}(?![0-9A-Z])", re.IGNORECASE)
+
+
+class ByteDigest(Protocol):
+    def update(self, value: bytes) -> None: ...
 
 
 def require_direct_file(root: Path, path: Path) -> Path:
@@ -55,7 +59,12 @@ def load_verified_records(
             digest.update(chunk)
         _expect(digest.hexdigest() == manifest.export_sha, "exportSha mismatch")
         stream.seek(0)
-        records = _parse_records(stream, manifest)
+        parsed_digest = hashlib.sha256()
+        records = _parse_records(stream, manifest, parsed_digest)
+        _expect(
+            parsed_digest.hexdigest() == manifest.export_sha,
+            "export changed after verification",
+        )
     _validate_record_set(records, manifest)
     return records
 
@@ -63,9 +72,11 @@ def load_verified_records(
 def _parse_records(
     lines: Iterable[bytes],
     manifest: PrivateEvalManifest,
+    digest: ByteDigest,
 ) -> tuple[PrivateSegmentRecord, ...]:
     records: list[PrivateSegmentRecord] = []
     for line_number, line in enumerate(lines, start=1):
+        digest.update(line)
         value = decode_json_object(line, f"export line {line_number}")
         _reject_production_identifiers(value, line_number)
         records.append(_parse_record(value, line_number, manifest))

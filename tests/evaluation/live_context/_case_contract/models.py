@@ -36,6 +36,9 @@ class AnnotationProtocol:
     outcome_alpha: float
     kind_minimums: dict[str, int]
     meeting_type_minimums: dict[str, int]
+    meeting_type_sessions: dict[str, int]
+    phenomenon_positives: dict[str, int]
+    phenomenon_meeting_types: dict[str, int]
 
 
 @dataclass(frozen=True, slots=True)

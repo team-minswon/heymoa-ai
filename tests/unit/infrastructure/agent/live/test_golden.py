@@ -1,5 +1,3 @@
-import copy
-import hashlib
 import re
 from pathlib import Path
 from typing import Any, cast
@@ -103,52 +101,19 @@ class GoldenModel:
 
 def _cases() -> list[dict[str, Any]]:
     raw = yaml.safe_load(FIXTURE.read_text(encoding="utf-8"))
-    return [_effective_case(case) for case in raw["cases"]]
-
-
-def _effective_case(raw: dict[str, Any]) -> dict[str, Any]:
-    case = copy.deepcopy(raw)
-    before_text = case.get("beforeText", case["snapshot"]["beforeSequence"][0]["text"])
-    case["snapshot"]["beforeSequence"][0]["text"] = before_text
-    case["context"]["windowTexts"] = [before_text]
-    case["context"]["lineMap"][0]["endOffset"] = len(before_text)
-    case["context"]["lineMap"][0]["renderedTextHash"] = hashlib.sha256(
-        before_text.encode()
-    ).hexdigest()
-    batch_texts = case.get("batchTexts", [case.get("batchText")])
-    assert all(isinstance(text, str) and text for text in batch_texts)
-    segment_ids = ("0K9GVJT2C4Q0A", "0K9GVJT2C4Q0B", "0K9GVJT2C4Q0C", "0K9GVJT2C4Q0D")
-    case["batchTexts"] = batch_texts
-    case["snapshot"]["batch"] = [
-        {"segmentId": segment_ids[index], "sequence": index + 2, "text": text}
-        for index, text in enumerate(batch_texts)
-    ]
-    case["snapshot"]["maxSequence"] = len(batch_texts) + 1
-    case["snapshot"]["toSequence"] = len(batch_texts) + 1
-    case["context"]["batchTexts"] = batch_texts
-    window_line = case["context"]["lineMap"][0]
-    case["context"]["lineMap"] = [
-        window_line,
-        *(
-            {
-                "line": index + 2,
-                "source": "BATCH",
-                "segmentId": segment_ids[index],
-                "sequence": index + 2,
-                "startOffset": 0,
-                "endOffset": len(text),
-                "renderedTextHash": hashlib.sha256(text.encode()).hexdigest(),
-            }
-            for index, text in enumerate(batch_texts)
-        ),
-    ]
-    return case
+    return cast(list[dict[str, Any]], raw["cases"])
 
 
 def _delta_contents(delta: dict[str, Any]) -> tuple[str, ...]:
     if "content" in delta:
         return (delta["content"],)
     return tuple(result["content"] for result in delta.get("results", ()))
+
+
+def test_golden_loader는_yaml의_literal_snapshot과_context를_그대로_반환한다() -> None:
+    literal = yaml.safe_load(FIXTURE.read_text(encoding="utf-8"))["cases"]
+
+    assert _cases() == literal
 
 
 def test_golden_fixture는_task6_필수_case_id의_독립_집합이다() -> None:
@@ -182,9 +147,14 @@ def test_golden_fixture는_placeholder가_아닌_self_contained명제를_쓴다(
 def test_golden_fixture의_batch_input도_의미있는_합성발화다() -> None:
     generic = {"현재 합성 발화", "이전 합성 발화"}
 
-    assert all(not (set(case["batchTexts"]) & generic) for case in _cases())
+    assert all(not (set(case["context"]["batchTexts"]) & generic) for case in _cases())
     assert all(
-        [item["text"] for item in case["snapshot"]["batch"]] == case["batchTexts"]
+        [item["text"] for item in case["snapshot"]["beforeSequence"]]
+        == case["context"]["windowTexts"]
+        for case in _cases()
+    )
+    assert all(
+        [item["text"] for item in case["snapshot"]["batch"]] == case["context"]["batchTexts"]
         for case in _cases()
     )
 
@@ -211,7 +181,8 @@ def test_golden_fixture의_no_delta와_result는_모호하지_않다() -> None:
         question = cases[name]["snapshot"]["candidates"][1]["content"]
         assert "누구" in question
     rationale = cases["rationale_without_durable_object"]
-    assert rationale["beforeText"] and "이유" in rationale["batchText"]
+    assert rationale["snapshot"]["beforeSequence"][0]["text"]
+    assert "이유" in rationale["snapshot"]["batch"][0]["text"]
     overflow = cases["evidence_overflow_does_not_resolve"]["rawOutput"]["deltas"]
     assert len(overflow) == 5
     assert all(len(delta["evidence"]) == 1 for delta in overflow[1:])
@@ -221,7 +192,7 @@ def test_golden_fixture의_문맥anchor와_question_scope가_실제입력에_맞
     cases = {case["name"]: case for case in _cases()}
 
     for name in ("omitted_subject", "added_condition"):
-        assert "결제 API" in cases[name]["beforeText"]
+        assert "결제 API" in cases[name]["snapshot"]["beforeSequence"][0]["text"]
         assert "결제 API" in cases[name]["rawOutput"]["deltas"][0]["content"]
     question = cases["question_resolution"]["snapshot"]["candidates"][1]["content"]
     assert "결제 API" in question

@@ -42,8 +42,8 @@ def failures(
         if protocol.phenomenon_alpha[phenomenon] < 0.70:
             found.append(f"{phenomenon} alpha<0.70")
         if (
-            report.positives < MIN_PHENOMENON_POSITIVES
-            or report.meeting_types < MIN_PHENOMENON_MEETING_TYPES
+            protocol.phenomenon_positives[phenomenon] < MIN_PHENOMENON_POSITIVES
+            or protocol.phenomenon_meeting_types[phenomenon] < MIN_PHENOMENON_MEETING_TYPES
         ):
             found.append(f"{phenomenon} phenomenon sample=INSUFFICIENT_SAMPLE")
         _maximum(
@@ -58,8 +58,9 @@ def failures(
         _minimum(found, f"{kind} precision", kind_report.precision, 0.90)
         _minimum(found, f"{kind} recall", kind_report.recall, 0.60)
     for meeting_type, meeting_report in meetings.items():
-        if meeting_report.sessions < MIN_MEETING_SESSIONS:
-            found.append(f"{meeting_type} meeting coverage={meeting_report.sessions}")
+        global_sessions = protocol.meeting_type_sessions[meeting_type]
+        if global_sessions < MIN_MEETING_SESSIONS:
+            found.append(f"{meeting_type} meeting coverage={global_sessions}")
         if meeting_report.samples < protocol.meeting_type_minimums[meeting_type]:
             found.append(f"{meeting_type} sample=INSUFFICIENT_SAMPLE")
         _minimum(found, f"{meeting_type} recall", meeting_report.recall, 0.60)

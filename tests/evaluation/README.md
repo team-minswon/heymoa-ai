@@ -76,20 +76,21 @@ TRAIN은 annotation guide 예시를 재현하고, Prompt 변경은 먼저 DEV만
 `gpt-5.6-sol/high`는 blind annotation lane이며 product `BaseChatModel`로 감싸지 않는다.
 
 Report는 v1 출하 gate와 별도로 전체·회의 유형별 unsupported durable prevalence, 중요한 HIGH
-unsupported unit이 2개 이상 누락된 회의 비율, annotation 준비·신뢰도를 결합한 `V2_ENTRY` 판정을 남긴다.
+unsupported unit이 2개 이상 누락된 회의 비율, annotation 준비·신뢰도를 결합한 `V2_ENTRY` 판정을
+`APP452_V2_ENTRY` JSON과 JUnit의 `app452_v2_entry` property로 남긴다. 이 결과에는 private text가 없다.
 
 ```bash
 LANGFUSE_PUBLIC_KEY='' LANGFUSE_SECRET_KEY='' LANGFUSE_ENVIRONMENT=private-eval \
 APP452_PRIVATE_EVAL_ROOT=/approved/private/app452 APP452_PRIVATE_EVAL_SPLIT=TRAIN \
-LLM_API_KEY=... uv run pytest -o addopts=--strict-markers tests/evaluation/live_context -q
+LLM_API_KEY=... uv run pytest -o addopts=--strict-markers tests/evaluation/live_context -q -s
 
 LANGFUSE_PUBLIC_KEY='' LANGFUSE_SECRET_KEY='' LANGFUSE_ENVIRONMENT=private-eval \
 APP452_PRIVATE_EVAL_ROOT=/approved/private/app452 APP452_PRIVATE_EVAL_SPLIT=DEV \
-LLM_API_KEY=... uv run pytest -o addopts=--strict-markers tests/evaluation/live_context -q
+LLM_API_KEY=... uv run pytest -o addopts=--strict-markers tests/evaluation/live_context -q -s
 
 LANGFUSE_PUBLIC_KEY='' LANGFUSE_SECRET_KEY='' LANGFUSE_ENVIRONMENT=private-eval \
 APP452_PRIVATE_EVAL_ROOT=/approved/private/app452 APP452_PRIVATE_EVAL_SPLIT=TEST \
-LLM_API_KEY=... uv run pytest -o addopts=--strict-markers tests/evaluation/live_context -q
+LLM_API_KEY=... uv run pytest -o addopts=--strict-markers tests/evaluation/live_context -q -s
 ```
 
 `execution.py`는 conftest에 두지 않는다. 단위 테스트가 이걸 import하는데, conftest에 두면

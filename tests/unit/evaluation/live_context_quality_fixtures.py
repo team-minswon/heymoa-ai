@@ -91,6 +91,9 @@ def protocol(*, minimum: int) -> AnnotationProtocol:
         outcome_alpha=0.8,
         kind_minimums=dict.fromkeys(kinds(), minimum),
         meeting_type_minimums=dict.fromkeys(meeting_types(), minimum),
+        meeting_type_sessions=dict.fromkeys(meeting_types(), 10),
+        phenomenon_positives=dict.fromkeys(phenomena(), 30),
+        phenomenon_meeting_types=dict.fromkeys(phenomena(), 3),
     )
 
 

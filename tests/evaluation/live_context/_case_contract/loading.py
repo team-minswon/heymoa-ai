@@ -40,9 +40,9 @@ def load_annotated_cases(dataset: PrivateEvalDataset) -> AnnotatedCaseSet:
     raw = cases_path.read_bytes()
     pins, reported, minimums, raw_labels = _manifest(manifest, raw, dataset)
     agreement = load_agreement(dataset.root, raw_labels)
-    protocol = _protocol(reported, minimums, agreement, dataset)
     cases = _cases(raw, dataset, pins, agreement)
     validate_meeting_disjoint(case.identity for case in cases)
+    protocol = _protocol(reported, minimums, agreement, dataset, cases)
     return AnnotatedCaseSet(pins, protocol, cases)
 
 
@@ -116,6 +116,7 @@ def _protocol(
     minimums: dict[str, Any],
     agreement: Agreement,
     dataset: PrivateEvalDataset,
+    cases: tuple[AnnotatedCase, ...],
 ) -> AnnotationProtocol:
     durability = _alpha(reported, "durabilityAlpha")
     phenomena = _float_map(_object(reported, "phenomenonAlpha"), PHENOMENA)
@@ -130,6 +131,7 @@ def _protocol(
             phenomena[phenomenon],
             agreement.phenomenon[phenomenon],
         )
+    meeting_sessions, phenomenon_positives, phenomenon_types = _coverage(cases, dataset)
     return AnnotationProtocol(
         agreement.durability,
         agreement.phenomenon,
@@ -137,6 +139,31 @@ def _protocol(
         agreement.outcome,
         _positive_map(_object(minimums, "kind"), KINDS),
         _positive_map(_object(minimums, "meetingType"), dataset.manifest.meeting_types),
+        meeting_sessions,
+        phenomenon_positives,
+        phenomenon_types,
+    )
+
+
+def _coverage(
+    cases: tuple[AnnotatedCase, ...], dataset: PrivateEvalDataset
+) -> tuple[dict[str, int], dict[str, int], dict[str, int]]:
+    meeting_keys: dict[str, set[str]] = {
+        meeting_type: set() for meeting_type in dataset.manifest.meeting_types
+    }
+    positives = dict.fromkeys(PHENOMENA, 0)
+    meeting_types: dict[str, set[str]] = {phenomenon: set() for phenomenon in PHENOMENA}
+    for case in cases:
+        meeting_keys[case.meeting_type].add(case.identity.corpus_meeting_key)
+        for unit in case.expected_units:
+            if unit.phenomenon is None:
+                continue
+            positives[unit.phenomenon] += 1
+            meeting_types[unit.phenomenon].add(case.meeting_type)
+    return (
+        {key: len(value) for key, value in meeting_keys.items()},
+        positives,
+        {key: len(value) for key, value in meeting_types.items()},
     )
 
 

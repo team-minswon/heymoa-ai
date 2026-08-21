@@ -40,19 +40,18 @@ def test_quality_gate는_capacity_miss와_표본부족을_통과시키지_않는
 
     assert report.capacity_misses == 8
     assert any("supported recall" in failure for failure in report.failures)
-    assert any("meeting coverage" in failure for failure in report.failures)
     assert any("INSUFFICIENT_SAMPLE" in failure for failure in report.failures)
     with pytest.raises(QualityGateError):
         require_quality(report)
 
 
-def test_같은_meeting의_여러_case는_coverage를_부풀리지_않는다() -> None:
+def test_split_report의_case수로_전체_corpus_coverage를_다시_요구하지_않는다() -> None:
     evaluations = tuple(evaluation(1, "BRAINSTORMING") for _ in range(10))
 
     report = evaluate_quality(evaluations, protocol(minimum=1))
 
     assert report.meeting_type_slices["BRAINSTORMING"].sessions == 1
-    assert "BRAINSTORMING meeting coverage=1" in report.failures
+    assert not [failure for failure in report.failures if "meeting coverage" in failure]
 
 
 def test_expected_kind가_없는_case의_false_positive도_kind_precision_분모에_남는다() -> None:
@@ -119,7 +118,11 @@ def test_v2_entry는_전체가_5퍼센트_미만이어도_회의유형_10퍼센�
     )
     diluted = tuple(_dilute_non_brainstorming(item) for item in evaluations)
 
-    report = evaluate_quality(diluted, protocol(minimum=1))
+    report = evaluate_quality(
+        diluted[:10],
+        protocol(minimum=1),
+        corpus_cases=tuple(item.case for item in diluted),
+    )
 
     overall = report.v2_entry.overall_prevalence
     brainstorming = report.v2_entry.meeting_type_prevalence["BRAINSTORMING"]
