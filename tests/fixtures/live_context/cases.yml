@@ -82,6 +82,7 @@ baseShortlist: &baseShortlist
 
 cases:
   - name: omitted_subject
+    beforeText: 결제 API는 목요일에 배포하기로 했습니다
     batchText: 목요일이 아니라 금요일에 배포합니다
     snapshot: *baseSnapshot
     context: *baseContext
@@ -91,7 +92,7 @@ cases:
         - operation: CORRECT
           targetOrdinal: 1
           expectedTargetRevision: 9
-          content: 금요일에 배포한다
+          content: 결제 API는 금요일에 배포한다
           evidence: [{role: SUPPORTS, line: 2}, {role: REFUTES, line: 2}]
           contextAnchors: [1]
     expected:
@@ -100,7 +101,7 @@ cases:
           outputOrdinal: 0
           targetCandidateId: 0K9GVJT2C4Q2B
           expectedTargetRevision: 9
-          content: 금요일에 배포한다
+          content: 결제 API는 금요일에 배포한다
           evidence:
             - {role: SUPPORTS, line: 2, segmentId: 0K9GVJT2C4Q0A}
             - {role: REFUTES, line: 2, segmentId: 0K9GVJT2C4Q0A}
@@ -176,6 +177,7 @@ cases:
       semanticUnitSaturated: false
 
   - name: added_condition
+    beforeText: 결제 API는 목요일에 배포하기로 했습니다
     batchText: 보안팀 승인을 받으면 목요일에 배포합니다
     snapshot: *baseSnapshot
     context: *baseContext
@@ -185,7 +187,7 @@ cases:
         - operation: AMEND
           targetOrdinal: 1
           expectedTargetRevision: 9
-          content: 보안팀 승인을 받으면 목요일에 배포한다
+          content: 결제 API는 보안팀 승인을 받으면 목요일에 배포한다
           evidence: [{role: CONDITIONS, line: 2}]
           contextAnchors: [1]
     expected:
@@ -194,7 +196,7 @@ cases:
           outputOrdinal: 0
           targetCandidateId: 0K9GVJT2C4Q2B
           expectedTargetRevision: 9
-          content: 보안팀 승인을 받으면 목요일에 배포한다
+          content: 결제 API는 보안팀 승인을 받으면 목요일에 배포한다
           evidence: [{role: CONDITIONS, line: 2, segmentId: 0K9GVJT2C4Q0A}]
           contextAnchors: [{line: 1, segmentId: 0HZX2K7M9Q4AH}]
       drops: []
@@ -260,7 +262,21 @@ cases:
 
   - name: question_resolution
     batchText: 결제 API 배포가 완료됐습니다
-    snapshot: *baseSnapshot
+    snapshot:
+      <<: *baseSnapshot
+      candidates:
+        - *baseDecision
+        - candidateId: 0K9GVJT2C4Q2C
+          ordinal: 2
+          revision: 4
+          kind: QUESTION
+          status: OPEN
+          closeReason: null
+          content: 결제 API 배포가 끝났나요?
+          createdSequence: 1
+          lastEvidenceSequence: 1
+          aiSemanticRevisionCount: 0
+        - *baseClosedDecision
     context: *baseContext
     shortlist: *baseShortlist
     rawOutput:
@@ -447,7 +463,7 @@ cases:
       semanticUnitSaturated: false
 
   - name: explicit_reaffirmation
-    batchText: 네, 목요일 배포 일정으로 확정해서 진행합니다
+    batchText: 네, 결제 API는 목요일 배포 일정으로 확정해서 진행합니다
     snapshot: *baseSnapshot
     context: *baseContext
     shortlist: *baseShortlist
@@ -457,7 +473,7 @@ cases:
           targetOrdinal: 1
           expectedTargetRevision: 9
           evidence: [{role: SUPPORTS, line: 2}]
-          contextAnchors: [1]
+          contextAnchors: []
     expected:
       deltas:
         - operation: REAFFIRM
@@ -465,7 +481,7 @@ cases:
           targetCandidateId: 0K9GVJT2C4Q2B
           expectedTargetRevision: 9
           evidence: [{role: SUPPORTS, line: 2, segmentId: 0K9GVJT2C4Q0A}]
-          contextAnchors: [{line: 1, segmentId: 0HZX2K7M9Q4AH}]
+          contextAnchors: []
       drops: []
       rawDeltaCount: 1
       semanticUnitCount: 1

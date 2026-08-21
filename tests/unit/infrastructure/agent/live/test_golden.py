@@ -217,6 +217,18 @@ def test_golden_fixture의_no_delta와_result는_모호하지_않다() -> None:
     assert all(len(delta["evidence"]) == 1 for delta in overflow[1:])
 
 
+def test_golden_fixture의_문맥anchor와_question_scope가_실제입력에_맞는다() -> None:
+    cases = {case["name"]: case for case in _cases()}
+
+    for name in ("omitted_subject", "added_condition"):
+        assert "결제 API" in cases[name]["beforeText"]
+        assert "결제 API" in cases[name]["rawOutput"]["deltas"][0]["content"]
+    question = cases["question_resolution"]["snapshot"]["candidates"][1]["content"]
+    assert "결제 API" in question
+    reaffirm = cases["explicit_reaffirmation"]["rawOutput"]["deltas"][0]
+    assert reaffirm["contextAnchors"] == []
+
+
 def test_golden_fixture의_정정과_question_target이_의미계약에_맞는다() -> None:
     cases = {case["name"]: case for case in _cases()}
 
