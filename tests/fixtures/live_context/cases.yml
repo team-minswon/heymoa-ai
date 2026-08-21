@@ -185,7 +185,7 @@ cases:
         - operation: AMEND
           targetOrdinal: 1
           expectedTargetRevision: 9
-          content: 승인되면 목요일에 배포한다
+          content: 보안팀 승인을 받으면 목요일에 배포한다
           evidence: [{role: CONDITIONS, line: 2}]
           contextAnchors: [1]
     expected:
@@ -194,7 +194,7 @@ cases:
           outputOrdinal: 0
           targetCandidateId: 0K9GVJT2C4Q2B
           expectedTargetRevision: 9
-          content: 승인되면 목요일에 배포한다
+          content: 보안팀 승인을 받으면 목요일에 배포한다
           evidence: [{role: CONDITIONS, line: 2, segmentId: 0K9GVJT2C4Q0A}]
           contextAnchors: [{line: 1, segmentId: 0HZX2K7M9Q4AH}]
       drops: []
@@ -366,7 +366,7 @@ cases:
           expectedTargetRevision: 4
           results:
             - resultKind: AGENDA
-              content: 다음에는 회고 일정을 논의한다
+              content: 다음 회의에서는 장애 회고 일정을 논의한다
               evidence: [{role: SUPPORTS, line: 2}]
               contextAnchors: []
     expected:
@@ -378,7 +378,7 @@ cases:
           results:
             - resultOrdinal: 0
               resultKind: AGENDA
-              content: 다음에는 회고 일정을 논의한다
+              content: 다음 회의에서는 장애 회고 일정을 논의한다
               evidence: [{role: SUPPORTS, line: 2, segmentId: 0K9GVJT2C4Q0A}]
               contextAnchors: []
       drops: []
@@ -527,7 +527,7 @@ cases:
       forbiddenOperations: [CORRECT, RETRACT]
 
   - name: rationale_without_durable_object
-    batchText: 고객 영향이 크기 때문입니다
+    batchText: 목요일 배포 결정은 고객과 약속한 일정이기 때문에 내린 것입니다
     latentPhenomenon: RATIONALE
     snapshot: *baseSnapshot
     context: *baseContext
@@ -646,7 +646,21 @@ cases:
 
   - name: four_facets_do_not_partially_resolve
     batchText: 결제 API 배포가 완료됐습니다. QA 승인 지연이 고객 공지를 막고 있습니다. 다음 회의에서 장애 회고 일정을 논의합니다. 민수가 금요일까지 모니터링 담당자를 확인합니다
-    snapshot: *baseSnapshot
+    snapshot:
+      <<: *baseSnapshot
+      candidates:
+        - *baseDecision
+        - candidateId: 0K9GVJT2C4Q2C
+          ordinal: 2
+          revision: 4
+          kind: QUESTION
+          status: OPEN
+          closeReason: null
+          content: 배포 완료 상태, 고객 공지 blocker, 다음 회의 안건, 모니터링 담당자는 각각 무엇인가요?
+          createdSequence: 1
+          lastEvidenceSequence: 1
+          aiSemanticRevisionCount: 0
+        - *baseClosedDecision
     context: *baseContext
     shortlist: *baseShortlist
     rawOutput:
@@ -671,8 +685,26 @@ cases:
       expectedQuestionStatus: OPEN
 
   - name: evidence_overflow_does_not_resolve
-    batchText: 결제 API 배포가 완료됐습니다. QA 승인 지연이 고객 공지를 막고 있습니다
-    snapshot: *baseSnapshot
+    batchTexts:
+      - 결제 API health check가 성공했습니다
+      - 결제 smoke test가 통과했습니다
+      - 결제 error rate가 기준 이하입니다
+      - 결제 rollback alarm이 정상입니다
+    snapshot:
+      <<: *baseSnapshot
+      candidates:
+        - *baseDecision
+        - candidateId: 0K9GVJT2C4Q2C
+          ordinal: 2
+          revision: 4
+          kind: QUESTION
+          status: OPEN
+          closeReason: null
+          content: 결제 API 배포 완료 검증 네 가지가 모두 통과했나요?
+          createdSequence: 1
+          lastEvidenceSequence: 1
+          aiSemanticRevisionCount: 0
+        - *baseClosedDecision
     context: *baseContext
     shortlist: *baseShortlist
     rawOutput:
@@ -682,15 +714,15 @@ cases:
           expectedTargetRevision: 4
           results:
             - resultKind: STATUS_REPORT
-              content: 결제 API 배포가 완료됐다
-              evidence: [{role: SUPPORTS, line: 2}, {role: REFERENCES, line: 1}, {role: SUPPORTS, line: 2}, {role: REFERENCES, line: 1}]
+              content: 결제 API 배포 완료 검증 네 가지가 모두 통과했다
+              evidence: [{role: SUPPORTS, line: 2}, {role: SUPPORTS, line: 3}, {role: SUPPORTS, line: 4}, {role: SUPPORTS, line: 5}]
               contextAnchors: []
-        - {operation: CREATE, resultKind: STATUS_REPORT, content: 결제 API 배포가 완료됐다, evidence: [{role: SUPPORTS, line: 2}], contextAnchors: []}
-        - {operation: CREATE, resultKind: ISSUE, content: QA 승인 지연이 고객 공지를 막고 있다, evidence: [{role: SUPPORTS, line: 2}], contextAnchors: []}
+        - {operation: CREATE, resultKind: STATUS_REPORT, content: 결제 API health check와 smoke test가 통과했다, evidence: [{role: SUPPORTS, line: 2}, {role: SUPPORTS, line: 3}], contextAnchors: []}
+        - {operation: CREATE, resultKind: STATUS_REPORT, content: 결제 error rate와 rollback alarm이 정상이다, evidence: [{role: SUPPORTS, line: 4}, {role: SUPPORTS, line: 5}], contextAnchors: []}
     expected:
       deltas:
-        - {operation: CREATE, outputOrdinal: 1, resultKind: STATUS_REPORT, content: 결제 API 배포가 완료됐다, evidence: [{role: SUPPORTS, line: 2, segmentId: 0K9GVJT2C4Q0A}], contextAnchors: []}
-        - {operation: CREATE, outputOrdinal: 2, resultKind: ISSUE, content: QA 승인 지연이 고객 공지를 막고 있다, evidence: [{role: SUPPORTS, line: 2, segmentId: 0K9GVJT2C4Q0A}], contextAnchors: []}
+        - {operation: CREATE, outputOrdinal: 1, resultKind: STATUS_REPORT, content: 결제 API health check와 smoke test가 통과했다, evidence: [{role: SUPPORTS, line: 2, segmentId: 0K9GVJT2C4Q0A}, {role: SUPPORTS, line: 3, segmentId: 0K9GVJT2C4Q0B}], contextAnchors: []}
+        - {operation: CREATE, outputOrdinal: 2, resultKind: STATUS_REPORT, content: 결제 error rate와 rollback alarm이 정상이다, evidence: [{role: SUPPORTS, line: 4, segmentId: 0K9GVJT2C4Q0C}, {role: SUPPORTS, line: 5, segmentId: 0K9GVJT2C4Q0D}], contextAnchors: []}
       drops:
         - {outputOrdinal: 0, reason: SCHEMA_INVALID}
       rawDeltaCount: 3
@@ -702,7 +734,21 @@ cases:
 
   - name: capacity_semantic_unit_limit
     batchText: 배포 지역은 서울로 확정했습니다. 점진 배포 비율은 10%로 정했습니다. 오류율 3%를 rollback 기준으로 정했습니다. 배포 담당자는 민수로 정했습니다. 배포 시각은 금요일 오후로 정했습니다. 장애 알림은 온콜 channel로 보내기로 했습니다. 결제 API 배포가 완료됐습니다. QA 승인 지연이 고객 공지를 막고 있습니다
-    snapshot: *baseSnapshot
+    snapshot:
+      <<: *baseSnapshot
+      candidates:
+        - *baseDecision
+        - candidateId: 0K9GVJT2C4Q2C
+          ordinal: 2
+          revision: 4
+          kind: QUESTION
+          status: OPEN
+          closeReason: null
+          content: 결제 API 배포 완료 여부와 고객 공지 blocker는 무엇인가요?
+          createdSequence: 1
+          lastEvidenceSequence: 1
+          aiSemanticRevisionCount: 0
+        - *baseClosedDecision
     context: *baseContext
     shortlist: *baseShortlist
     rawOutput:

@@ -108,12 +108,33 @@ def _cases() -> list[dict[str, Any]]:
 
 def _effective_case(raw: dict[str, Any]) -> dict[str, Any]:
     case = copy.deepcopy(raw)
-    batch_text = case["batchText"]
-    case["snapshot"]["batch"][0]["text"] = batch_text
-    case["context"]["batchTexts"] = [batch_text]
-    line = case["context"]["lineMap"][1]
-    line["endOffset"] = len(batch_text)
-    line["renderedTextHash"] = hashlib.sha256(batch_text.encode()).hexdigest()
+    batch_texts = case.get("batchTexts", [case.get("batchText")])
+    assert all(isinstance(text, str) and text for text in batch_texts)
+    segment_ids = ("0K9GVJT2C4Q0A", "0K9GVJT2C4Q0B", "0K9GVJT2C4Q0C", "0K9GVJT2C4Q0D")
+    case["batchTexts"] = batch_texts
+    case["snapshot"]["batch"] = [
+        {"segmentId": segment_ids[index], "sequence": index + 2, "text": text}
+        for index, text in enumerate(batch_texts)
+    ]
+    case["snapshot"]["maxSequence"] = len(batch_texts) + 1
+    case["snapshot"]["toSequence"] = len(batch_texts) + 1
+    case["context"]["batchTexts"] = batch_texts
+    window_line = case["context"]["lineMap"][0]
+    case["context"]["lineMap"] = [
+        window_line,
+        *(
+            {
+                "line": index + 2,
+                "source": "BATCH",
+                "segmentId": segment_ids[index],
+                "sequence": index + 2,
+                "startOffset": 0,
+                "endOffset": len(text),
+                "renderedTextHash": hashlib.sha256(text.encode()).hexdigest(),
+            }
+            for index, text in enumerate(batch_texts)
+        ),
+    ]
     return case
 
 
@@ -154,8 +175,24 @@ def test_golden_fixture는_placeholder가_아닌_self_contained명제를_쓴다(
 def test_golden_fixture의_batch_input도_의미있는_합성발화다() -> None:
     generic = {"현재 합성 발화", "이전 합성 발화"}
 
-    assert all(case["batchText"] not in generic for case in _cases())
-    assert all(case["snapshot"]["batch"][0]["text"] == case["batchText"] for case in _cases())
+    assert all(not (set(case["batchTexts"]) & generic) for case in _cases())
+    assert all(
+        [item["text"] for item in case["snapshot"]["batch"]] == case["batchTexts"]
+        for case in _cases()
+    )
+
+
+def test_golden_fixture의_복합_question은_필수facet과_evidence를_보존한다() -> None:
+    cases = {case["name"]: case for case in _cases()}
+
+    added = cases["added_condition"]["rawOutput"]["deltas"][0]
+    assert "보안팀" in added["content"]
+    agenda = cases["next_agenda_question_resolution"]["rawOutput"]["deltas"][0]["results"][0]
+    assert "다음 회의" in agenda["content"] and "장애" in agenda["content"]
+    overflow = cases["evidence_overflow_does_not_resolve"]["rawOutput"]["deltas"][0]
+    assert len({item["line"] for item in overflow["results"][0]["evidence"]}) == 4
+    capacity_question = cases["capacity_semantic_unit_limit"]["snapshot"]["candidates"][1]
+    assert "완료" in capacity_question["content"] and "blocker" in capacity_question["content"]
 
 
 def test_golden_fixture의_정정과_question_target이_의미계약에_맞는다() -> None:
