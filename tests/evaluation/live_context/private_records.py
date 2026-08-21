@@ -29,6 +29,21 @@ CORPUS_MEETING_KEY = re.compile(r"^M[0-9]{4}$")
 SEGMENT_KEY = re.compile(r"^S[0-9]{5}$")
 
 
+def require_direct_file(root: Path, path: Path) -> Path:
+    if path.is_symlink():
+        raise PrivateEvalError(f"private artifact symlink is forbidden: {path.name}")
+    if not path.is_file():
+        raise PrivateEvalError(f"required private artifact is missing: {path.name}")
+    try:
+        resolved_root = root.resolve(strict=True)
+        resolved = path.resolve(strict=True)
+    except OSError:
+        raise PrivateEvalError(f"private artifact path cannot be resolved: {path.name}") from None
+    if resolved.parent != resolved_root:
+        raise PrivateEvalError(f"private artifact must be a direct child: {path.name}")
+    return resolved
+
+
 def load_verified_records(
     path: Path,
     manifest: PrivateEvalManifest,

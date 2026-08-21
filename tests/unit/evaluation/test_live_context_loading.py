@@ -38,6 +38,9 @@ from tests.unit.evaluation.live_context_private_fixtures import (
 from tests.unit.evaluation.live_context_private_fixtures import (
     write_json as _write_json,
 )
+from tests.unit.evaluation.live_context_private_fixtures import (
+    write_private_files as _write_private_files,
+)
 
 ROOT_ENV = "APP452_PRIVATE_EVAL_ROOT"
 
@@ -231,3 +234,18 @@ def test_export_json_오류는_원문을_출력하지_않는다(tmp_path: Path) 
 
     assert "not valid JSON" in str(exc.value)
     assert "private transcript raw" not in str(exc.value)
+
+
+@pytest.mark.parametrize("filename", ["manifest.json", "approval.json", "export.jsonl"])
+def test_private_dataset의_모든_input_symlink를_거부한다(tmp_path: Path, filename: str) -> None:
+    export = _valid_export()
+    manifest = _manifest(export_sha=_sha(export))
+    _write_private_files(tmp_path, export, manifest)
+    source = tmp_path / filename
+    external = tmp_path.parent / f"{tmp_path.name}-outside-{filename}"
+    external.write_bytes(source.read_bytes())
+    source.unlink()
+    source.symlink_to(external)
+
+    with pytest.raises(PrivateEvalError, match="symlink"):
+        _load(tmp_path)

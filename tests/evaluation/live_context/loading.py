@@ -15,7 +15,7 @@ from tests.evaluation.live_context.private_contract import (
     validate_approval,
     validate_private_runtime,
 )
-from tests.evaluation.live_context.private_records import load_verified_records
+from tests.evaluation.live_context.private_records import load_verified_records, require_direct_file
 
 __all__ = [
     "CaseIdentity",
@@ -59,6 +59,8 @@ def load_private_eval_dataset(
     manifest_path = resolved_root / "manifest.json"
     approval_path = resolved_root / "approval.json"
     export_path = resolved_root / "export.jsonl"
+    for path in (manifest_path, approval_path):
+        require_direct_file(resolved_root, path)
 
     manifest_raw = manifest_path.read_bytes()
     manifest = parse_manifest(manifest_raw)
@@ -71,6 +73,7 @@ def load_private_eval_dataset(
         now=now or datetime.now(UTC),
     )
 
+    require_direct_file(resolved_root, export_path)
     records = load_verified_records(export_path, manifest)
     return PrivateEvalDataset(resolved_root, manifest, approval, records)
 

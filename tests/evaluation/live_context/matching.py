@@ -29,6 +29,8 @@ class ExpectedUnit:
     content_any: tuple[tuple[str, ...], ...] = ()
     forbidden_operations: frozenset[str] = frozenset()
     forbidden_kinds: frozenset[str] = frozenset()
+    phenomenon: str | None = None
+    impact: str = "NORMAL"
 
 
 @dataclass(frozen=True, slots=True)
@@ -64,6 +66,9 @@ class MatchReport:
     false_question_closures: int
     unmatched_actual_units: int
     capacity_misses: int
+    closed_questions: int
+    answerable_questions: int
+    resolved_answerable_questions: int
 
 
 def match_units(
@@ -102,6 +107,9 @@ def match_units(
             if raw_delta_saturated or semantic_unit_saturated
             else 0
         ),
+        closed_questions=closed,
+        answerable_questions=len(question_answer_sets),
+        resolved_answerable_questions=fully_resolved,
     )
 
 

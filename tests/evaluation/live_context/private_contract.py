@@ -44,6 +44,7 @@ class PrivateEvalManifest:
 class PrivateEvalApproval:
     manifest_sha: str
     export_sha: str
+    annotation_manifest_sha: str
     expires_at: datetime
     approvers: Mapping[str, str]
 
@@ -126,6 +127,7 @@ def parse_approval(raw: bytes) -> PrivateEvalApproval:
     return PrivateEvalApproval(
         _hex_sha(_string(payload, "manifestSha"), "manifestSha"),
         _hex_sha(_string(payload, "exportSha"), "exportSha"),
+        _hex_sha(_string(payload, "annotationManifestSha"), "annotationManifestSha"),
         expires_at,
         MappingProxyType(approvers),
     )

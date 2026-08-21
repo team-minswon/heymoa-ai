@@ -84,11 +84,13 @@ def approval(
     *,
     manifest_sha: str,
     export_sha: str,
+    annotation_manifest_sha: str = "0" * 64,
     expires_at: str | None = None,
 ) -> dict[str, Any]:
     return {
         "manifestSha": manifest_sha,
         "exportSha": export_sha,
+        "annotationManifestSha": annotation_manifest_sha,
         "expiresAt": expires_at or (now() + timedelta(days=1)).isoformat(),
         "roles": [
             {"role": "DATA_OWNER", "approvedBy": "data-owner", "actorType": "HUMAN"},
