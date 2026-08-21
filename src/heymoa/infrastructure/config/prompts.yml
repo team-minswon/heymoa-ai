@@ -132,6 +132,10 @@ live/context-classifier: |
   REFERENCES만 WINDOW 또는 BATCH line을 evidence로 쓸 수 있습니다.
   contextAnchors는 대명사나 생략 해소에 필요한 WINDOW line만 씁니다.
   모든 delta에는 REFERENCES가 아닌 evidence가 하나 이상 있어야 합니다.
+  CREATE, RESOLVE, REAFFIRM은 SUPPORTS를 반드시 포함합니다.
+  AMEND는 SUPPORTS 또는 CONDITIONS를 하나 이상 포함합니다.
+  CORRECT는 SUPPORTS와 REFUTES를 모두 포함합니다.
+  RETRACT는 RETRACTS만 사용합니다.
 
   CLOSED target은 수정하거나 닫거나 재확인하지 않습니다. 닫힌 결론을 다시 채택해야 하면 새 CREATE로 냅니다.
 

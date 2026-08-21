@@ -185,3 +185,12 @@ def test_live_context_classifier_prompt가_contract_경계를_말한다() -> Non
     assert "반대 의견만으로" in prompt
     assert "Bare backchannel" in prompt
     assert "RESOLVE → RETRACT → CORRECT → AMEND → REAFFIRM" in prompt
+
+
+def test_live_context_classifier_prompt가_operation별_evidence_role을_구분한다() -> None:
+    prompt = load_prompts()[ClassificationPolicy().prompt]
+
+    assert "CREATE, RESOLVE, REAFFIRM은 SUPPORTS" in prompt
+    assert "AMEND는 SUPPORTS 또는 CONDITIONS" in prompt
+    assert "CORRECT는 SUPPORTS와 REFUTES" in prompt
+    assert "RETRACT는 RETRACTS만" in prompt

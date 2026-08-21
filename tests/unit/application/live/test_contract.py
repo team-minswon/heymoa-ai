@@ -3,6 +3,7 @@ from typing import get_type_hints
 
 import pytest
 
+from heymoa.application import dto
 from heymoa.application.dto.live_context import (
     CandidateHead,
     ClassificationSnapshot,
@@ -160,3 +161,12 @@ def test_tsid_발급자는_canonical값만_반환한다() -> None:
 def test_frozen_dto는_operation을_wire에_명시적으로_넣는다() -> None:
     candidate = _candidate(status=CandidateStatus.CLOSED, close_reason=CloseReason.RETRACTED)
     assert asdict(candidate)["close_reason"] is CloseReason.RETRACTED
+
+
+def test_app466이_여섯_delta계약을_public_dto에서_가져온다() -> None:
+    assert dto.CreateDelta.operation.value == "CREATE"
+    assert dto.AmendDelta.operation.value == "AMEND"
+    assert dto.CorrectDelta.operation.value == "CORRECT"
+    assert dto.RetractDelta.operation.value == "RETRACT"
+    assert dto.ResolveDelta.operation.value == "RESOLVE"
+    assert dto.ReaffirmDelta.operation.value == "REAFFIRM"
