@@ -3,6 +3,7 @@
 실제 Langfuse도 실제 모델도 부르지 않습니다. `get_client`와 모델을 갈아끼웁니다.
 """
 
+import hashlib
 from typing import Any
 
 import pytest
@@ -27,6 +28,8 @@ async def test_코드_상수_구현은_담긴_값을_그대로_돌려준다() ->
     resolved = await StaticPrompts(FALLBACKS).resolve("chat/meeting")
 
     assert (resolved.text, resolved.langfuse_prompt) == ("코드-상수", None)
+    digest = hashlib.sha256("코드-상수".encode()).hexdigest()
+    assert resolved.version == f"sha256:{digest}"
 
 
 async def test_모르는_이름은_조용히_비우지_않는다() -> None:
@@ -90,6 +93,17 @@ async def test_fallback이_쓰이면_링크를_만들지_않는다(monkeypatch: 
     resolved = await source.resolve("chat/meeting")
 
     assert (resolved.text, resolved.langfuse_prompt) == ("코드-상수", None)
+
+
+async def test_prompt_version은_source가_아니라_실제_본문으로_고정한다(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    source, _ = _langfuse(monkeypatch, _Prompt("같은 본문", is_fallback=False))
+    remote = await source.resolve("chat/meeting")
+    static = await StaticPrompts({"chat/meeting": "같은 본문"}).resolve("chat/meeting")
+
+    assert remote.version == static.version
+    assert remote.version == f"sha256:{hashlib.sha256('같은 본문'.encode()).hexdigest()}"
 
 
 async def test_대조용_원본은_캐시를_건너뛴다(monkeypatch: pytest.MonkeyPatch) -> None:

@@ -1,3 +1,4 @@
+import hashlib
 from typing import Any, cast
 
 import pytest
@@ -11,15 +12,21 @@ from heymoa.application.dto.live_context import (
 from heymoa.application.identifiers.tsid import parse_tsid
 from heymoa.application.interfaces.live.tokenizer import TokenCodec
 from heymoa.application.policies.classification import ClassificationPolicy
+from heymoa.application.policies.nodes import Effort, NodeSpec
 from heymoa.domain.value_objects.live_context import (
     CandidateKind,
     CandidateStatus,
     Operation,
     SelectionChannel,
 )
-from heymoa.infrastructure.agent.live.classifier import LiveContextClassifier
+from heymoa.infrastructure.agent.live.classifier import (
+    LiveContextClassifier,
+    build_live_context_classifier,
+)
 from heymoa.infrastructure.agent.live.schema import RawModelOutput
+from heymoa.infrastructure.config.live_context import LIVE_CONTEXT_NODE
 from heymoa.infrastructure.llm.prompts import StaticPrompts
+from heymoa.infrastructure.llm.registry import ModelRegistry
 
 
 class WordCodec(TokenCodec):
@@ -43,6 +50,7 @@ class CapturingModel:
         self.reply = reply if reply is not None else RawModelOutput(deltas=[])
         self.error = error
         self.calls = 0
+        self.configs: list[object] = []
         self.messages: list[str] = []
         self.structured_options: list[dict[str, object]] = []
         self.structured_schema: object | None = None
@@ -54,6 +62,7 @@ class CapturingModel:
 
     async def ainvoke(self, messages: object, config: object = None) -> dict[str, object]:
         self.calls += 1
+        self.configs.append(config)
         self.messages.append(_messages_text(messages))
         return {
             "raw": object(),
@@ -111,8 +120,7 @@ def _classifier(model: CapturingModel) -> LiveContextClassifier:
         StaticPrompts({"live/context-classifier": "system prompt"}),
         WordCodec(),
         ClassificationPolicy(max_window_tokens=300),
-        model_version="model-v1",
-        prompt_version="prompt-v1",
+        NodeSpec(model="model-v1", effort=Effort.LOW, prompt="live/context-classifier"),
     )
 
 
@@ -179,7 +187,53 @@ async def test_정상_empty_output을_빈_성공으로_보존한다() -> None:
     assert result.partial_invalid is False
     assert result.raw_delta_saturated is False
     assert result.semantic_unit_saturated is False
-    assert result.model_version == "model-v1"
-    assert result.prompt_version == "prompt-v1"
+    assert result.model_version == "model-v1/low"
+    digest = hashlib.sha256(b"system prompt").hexdigest()
+    assert result.prompt_version == f"sha256:{digest}"
+    assert cast(dict[str, Any], model.configs[0])["metadata"]["prompt_version"] == (
+        result.prompt_version
+    )
     assert result.tokenizer_version == "test:word"
     assert result.shortlist[0].channel is SelectionChannel.RECENT
+
+
+def test_policy와_model_spec의_prompt가_다르면_조립을_거부한다() -> None:
+    model = CapturingModel()
+
+    with pytest.raises(ValueError, match="prompt"):
+        LiveContextClassifier(
+            cast(BaseChatModel, model),
+            StaticPrompts({"other/prompt": "system prompt"}),
+            WordCodec(),
+            ClassificationPolicy(prompt="other/prompt"),
+            NodeSpec(model="model-v1", effort=Effort.LOW, prompt="live/context-classifier"),
+        )
+
+    assert model.calls == 0
+
+
+@pytest.mark.asyncio
+async def test_production_factory는_canonical_model과_tokenizer를_같이_조립한다() -> None:
+    model = CapturingModel()
+
+    class RecordingRegistry:
+        def __init__(self) -> None:
+            self.specs: list[NodeSpec] = []
+
+        def chat_model(self, spec: NodeSpec) -> BaseChatModel:
+            self.specs.append(spec)
+            return cast(BaseChatModel, model)
+
+    registry = RecordingRegistry()
+    classifier = build_live_context_classifier(
+        cast(ModelRegistry, registry),
+        StaticPrompts({LIVE_CONTEXT_NODE.prompt: "system prompt"}),
+    )
+
+    result = await classifier.classify(_snapshot(), run_key=parse_tsid("0K9GVJT2C4Q2A"))
+
+    assert registry.specs == [LIVE_CONTEXT_NODE]
+    assert LIVE_CONTEXT_NODE.model == "gpt-5.6-luna"
+    assert LIVE_CONTEXT_NODE.effort is Effort.LOW
+    assert result.model_version == "gpt-5.6-luna/low"
+    assert result.tokenizer_version.startswith("tiktoken:")

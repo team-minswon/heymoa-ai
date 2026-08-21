@@ -11,6 +11,7 @@ from langgraph.graph.state import CompiledStateGraph
 from heymoa.application.dto.live_context import validate_snapshot
 from heymoa.application.interfaces.live.tokenizer import TokenCodec
 from heymoa.application.policies.classification import ClassificationPolicy
+from heymoa.application.policies.nodes import NodeSpec
 from heymoa.infrastructure.agent.live.context import build_context
 from heymoa.infrastructure.agent.live.render import render_model_input
 from heymoa.infrastructure.agent.live.resolve import resolve
@@ -19,12 +20,14 @@ from heymoa.infrastructure.agent.live.shortlist import shortlist
 from heymoa.infrastructure.agent.live.state import (
     CONTEXT,
     OUTPUT,
+    PROMPT_VERSION,
     RESULT,
     RUN_KEY,
     SHORTLIST,
     SNAPSHOT,
     LiveContextState,
 )
+from heymoa.infrastructure.config.live_context import configured_model_version
 from heymoa.infrastructure.llm.prompts import PromptSource, call_linked
 
 __all__ = ["LiveContextGraph", "build_live_context_graph"]
@@ -47,22 +50,21 @@ def build_live_context_graph(
     prompts: PromptSource,
     tokenizer: TokenCodec,
     policy: ClassificationPolicy,
-    *,
-    model_version: str,
-    prompt_version: str,
+    model_spec: NodeSpec,
 ) -> LiveContextGraph:
+    if model_spec.prompt != policy.prompt:
+        raise ValueError("model spec과 policy의 prompt가 다릅니다")
     graph = StateGraph(LiveContextState, input_schema=LiveContextState)
     graph.add_node("build-context", _build_context_node(tokenizer, policy))
     graph.add_node("shortlist", _shortlist_node(tokenizer, policy))
     graph.add_node(
         "invoke-model",
-        _invoke_model_node(model, prompts, policy, prompt_version=prompt_version),
+        _invoke_model_node(model, prompts, policy),
     )
     graph.add_node(
         "validate-resolve",
         _validate_resolve_node(
-            model_version=model_version,
-            prompt_version=prompt_version,
+            model_version=configured_model_version(model_spec),
             tokenizer=tokenizer,
             policy=policy,
         ),
@@ -107,8 +109,6 @@ def _invoke_model_node(
     model: BaseChatModel,
     prompts: PromptSource,
     policy: ClassificationPolicy,
-    *,
-    prompt_version: str,
 ) -> Any:
     async def node(state: LiveContextState) -> LiveContextState:
         prompt = await prompts.resolve(policy.prompt)
@@ -124,9 +124,9 @@ def _invoke_model_node(
             [SystemMessage(prompt.text)],
             [],
             [HumanMessage(rendered)],
-            _trace(prompt_version, state[RUN_KEY].to_string()),
+            _trace(prompt.version, state[RUN_KEY].to_string()),
         )
-        return {OUTPUT: _parsed(response)}
+        return {OUTPUT: _parsed(response), PROMPT_VERSION: prompt.version}
 
     return node
 
@@ -134,14 +134,13 @@ def _invoke_model_node(
 def _validate_resolve_node(
     *,
     model_version: str,
-    prompt_version: str,
     tokenizer: TokenCodec,
     policy: ClassificationPolicy,
 ) -> Any:
     def node(state: LiveContextState) -> LiveContextState:
         versions = _Versions(
             model_version=model_version,
-            prompt_version=prompt_version,
+            prompt_version=state[PROMPT_VERSION],
             tokenizer_version=tokenizer.version,
             shortlist_version=policy.shortlist_version,
         )

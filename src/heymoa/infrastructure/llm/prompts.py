@@ -1,4 +1,5 @@
 import asyncio
+import hashlib
 from abc import ABC, abstractmethod
 from collections.abc import Mapping, Sequence
 from typing import Any, NamedTuple
@@ -28,6 +29,12 @@ HISTORY = "messages"
 class ResolvedPrompt(NamedTuple):
     text: str
     langfuse_prompt: Any | None
+
+    @property
+    def version(self) -> str:
+        """원본 위치와 무관하게 실제 호출에 쓴 UTF-8 본문으로 식별합니다."""
+        digest = hashlib.sha256(self.text.encode("utf-8")).hexdigest()
+        return f"sha256:{digest}"
 
 
 class PromptSource(ABC):

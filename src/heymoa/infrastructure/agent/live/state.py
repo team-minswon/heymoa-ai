@@ -9,6 +9,7 @@ from heymoa.infrastructure.agent.live.shortlist import ShortlistResult
 __all__ = [
     "CONTEXT",
     "OUTPUT",
+    "PROMPT_VERSION",
     "RESULT",
     "RUN_KEY",
     "SHORTLIST",
@@ -21,6 +22,7 @@ RUN_KEY: Final = "run_key"
 CONTEXT: Final = "context"
 SHORTLIST: Final = "shortlist"
 OUTPUT: Final = "output"
+PROMPT_VERSION: Final = "prompt_version"
 RESULT: Final = "result"
 
 
@@ -30,4 +32,5 @@ class LiveContextState(TypedDict, total=False):
     context: RenderedContext
     shortlist: ShortlistResult
     output: RawModelOutput
+    prompt_version: str
     result: ClassificationResult

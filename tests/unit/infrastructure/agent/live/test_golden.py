@@ -15,6 +15,7 @@ from heymoa.application.dto.live_context import (
 from heymoa.application.identifiers.tsid import parse_tsid
 from heymoa.application.interfaces.live.tokenizer import TokenCodec
 from heymoa.application.policies.classification import ClassificationPolicy
+from heymoa.application.policies.nodes import Effort, NodeSpec
 from heymoa.domain.value_objects.live_context import (
     CandidateKind,
     CandidateStatus,
@@ -81,13 +82,6 @@ class GoldenTokenizer(TokenCodec):
         return suffix, text.rfind(suffix)
 
 
-class _Versions:
-    model_version = "golden-model"
-    prompt_version = "golden-prompt"
-    tokenizer_version = "golden-tokenizer"
-    shortlist_version = "v1"
-
-
 class GoldenModel:
     def __init__(self, output: RawModelOutput) -> None:
         self._output = output
@@ -134,8 +128,7 @@ async def test_live_context_golden_case(case: dict[str, Any]) -> None:
         StaticPrompts({POLICY.prompt: "golden prompt"}),
         GoldenTokenizer(),
         POLICY,
-        model_version=_Versions.model_version,
-        prompt_version=_Versions.prompt_version,
+        NodeSpec(model="golden-model", effort=Effort.LOW, prompt=POLICY.prompt),
     )
 
     result = await classifier.classify(
