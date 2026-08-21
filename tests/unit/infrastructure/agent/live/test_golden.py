@@ -1,4 +1,5 @@
 from pathlib import Path
+import re
 from typing import Any, cast
 
 import pytest
@@ -103,6 +104,12 @@ def _cases() -> list[dict[str, Any]]:
     return list(raw["cases"])
 
 
+def _delta_contents(delta: dict[str, Any]) -> tuple[str, ...]:
+    if "content" in delta:
+        return (delta["content"],)
+    return tuple(result["content"] for result in delta.get("results", ()))
+
+
 def test_golden_fixture는_task6_필수_case_id의_독립_집합이다() -> None:
     names = [case["name"] for case in _cases()]
 
@@ -117,6 +124,38 @@ def test_golden_fixture_expected는_공통_필수_필드를_모두_쓴다(
     expected = case["expected"]
 
     assert REQUIRED_EXPECTED_KEYS <= set(expected)
+
+
+def test_golden_fixture는_placeholder가_아닌_self_contained명제를_쓴다() -> None:
+    placeholders = re.compile(r"^(?:답변|결정|표현 가능한 답|용량 초과 답)\s*\d")
+    contents = [
+        content
+        for case in _cases()
+        for delta in case["rawOutput"]["deltas"]
+        for content in _delta_contents(delta)
+    ]
+
+    assert not [content for content in contents if placeholders.match(content)]
+
+
+def test_golden_fixture의_정정과_question_target이_의미계약에_맞는다() -> None:
+    cases = {case["name"]: case for case in _cases()}
+
+    omitted = cases["omitted_subject"]["rawOutput"]["deltas"][0]
+    assert omitted["operation"] == "CORRECT"
+    assert {item["role"] for item in omitted["evidence"]} == {"SUPPORTS", "REFUTES"}
+
+    numeric = cases["numeric_correction"]
+    assert numeric["snapshot"]["candidates"][0]["kind"] == "STATUS_REPORT"
+    assert numeric["rawOutput"]["deltas"][0]["operation"] == "CORRECT"
+
+    blocker = cases["blocker_question_resolution"]
+    assert "blocker" in blocker["snapshot"]["candidates"][1]["content"]
+    assert blocker["rawOutput"]["deltas"][0]["operation"] == "RESOLVE"
+
+    agenda = cases["next_agenda_question_resolution"]
+    assert "다음" in agenda["snapshot"]["candidates"][1]["content"]
+    assert agenda["rawOutput"]["deltas"][0]["operation"] == "RESOLVE"
 
 
 @pytest.mark.parametrize("case", _cases(), ids=lambda case: case["name"])

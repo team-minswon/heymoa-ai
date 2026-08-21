@@ -15,7 +15,8 @@ baseSnapshot: &baseSnapshot
       sequence: 2
       text: 현재 합성 발화
   candidates:
-    - candidateId: 0K9GVJT2C4Q2B
+    - &baseDecision
+      candidateId: 0K9GVJT2C4Q2B
       ordinal: 1
       revision: 9
       kind: DECISION
@@ -35,7 +36,8 @@ baseSnapshot: &baseSnapshot
       createdSequence: 1
       lastEvidenceSequence: 1
       aiSemanticRevisionCount: 0
-    - candidateId: 0K9GVJT2C4Q2D
+    - &baseClosedDecision
+      candidateId: 0K9GVJT2C4Q2D
       ordinal: 3
       revision: 2
       kind: DECISION
@@ -85,20 +87,22 @@ cases:
     shortlist: *baseShortlist
     rawOutput:
       deltas:
-        - operation: AMEND
+        - operation: CORRECT
           targetOrdinal: 1
           expectedTargetRevision: 9
           content: 금요일에 배포한다
-          evidence: [{role: SUPPORTS, line: 2}]
+          evidence: [{role: SUPPORTS, line: 2}, {role: REFUTES, line: 2}]
           contextAnchors: [1]
     expected:
       deltas:
-        - operation: AMEND
+        - operation: CORRECT
           outputOrdinal: 0
           targetCandidateId: 0K9GVJT2C4Q2B
           expectedTargetRevision: 9
           content: 금요일에 배포한다
-          evidence: [{role: SUPPORTS, line: 2, segmentId: 0K9GVJT2C4Q0A}]
+          evidence:
+            - {role: SUPPORTS, line: 2, segmentId: 0K9GVJT2C4Q0A}
+            - {role: REFUTES, line: 2, segmentId: 0K9GVJT2C4Q0A}
           contextAnchors: [{line: 1, segmentId: 0HZX2K7M9Q4AH}]
       drops: []
       rawDeltaCount: 1
@@ -108,7 +112,39 @@ cases:
       semanticUnitSaturated: false
 
   - name: numeric_correction
-    snapshot: *baseSnapshot
+    snapshot:
+      <<: *baseSnapshot
+      candidates:
+        - candidateId: 0K9GVJT2C4Q2B
+          ordinal: 1
+          revision: 9
+          kind: STATUS_REPORT
+          status: OPEN
+          closeReason: null
+          content: 오류율은 5%다
+          createdSequence: 1
+          lastEvidenceSequence: 1
+          aiSemanticRevisionCount: 0
+        - candidateId: 0K9GVJT2C4Q2C
+          ordinal: 2
+          revision: 4
+          kind: QUESTION
+          status: OPEN
+          closeReason: null
+          content: 배포가 끝났나요?
+          createdSequence: 1
+          lastEvidenceSequence: 1
+          aiSemanticRevisionCount: 0
+        - candidateId: 0K9GVJT2C4Q2D
+          ordinal: 3
+          revision: 2
+          kind: DECISION
+          status: CLOSED
+          closeReason: RETRACTED
+          content: 닫힌 결정
+          createdSequence: 1
+          lastEvidenceSequence: 1
+          aiSemanticRevisionCount: 0
     context: *baseContext
     shortlist: *baseShortlist
     rawOutput:
@@ -251,7 +287,21 @@ cases:
       semanticUnitSaturated: false
 
   - name: blocker_question_resolution
-    snapshot: *baseSnapshot
+    snapshot:
+      <<: *baseSnapshot
+      candidates:
+        - *baseDecision
+        - candidateId: 0K9GVJT2C4Q2C
+          ordinal: 2
+          revision: 4
+          kind: QUESTION
+          status: OPEN
+          closeReason: null
+          content: 배포 blocker가 무엇인가요?
+          createdSequence: 1
+          lastEvidenceSequence: 1
+          aiSemanticRevisionCount: 0
+        - *baseClosedDecision
     context: *baseContext
     shortlist: *baseShortlist
     rawOutput:
@@ -284,7 +334,21 @@ cases:
       semanticUnitSaturated: false
 
   - name: next_agenda_question_resolution
-    snapshot: *baseSnapshot
+    snapshot:
+      <<: *baseSnapshot
+      candidates:
+        - *baseDecision
+        - candidateId: 0K9GVJT2C4Q2C
+          ordinal: 2
+          revision: 4
+          kind: QUESTION
+          status: OPEN
+          closeReason: null
+          content: 다음 회의에서 무엇을 논의하나요?
+          createdSequence: 1
+          lastEvidenceSequence: 1
+          aiSemanticRevisionCount: 0
+        - *baseClosedDecision
     context: *baseContext
     shortlist: *baseShortlist
     rawOutput:
@@ -566,16 +630,16 @@ cases:
     shortlist: *baseShortlist
     rawOutput:
       deltas:
-        - {operation: CREATE, resultKind: STATUS_REPORT, content: 답변 1이 확인됐다, evidence: [{role: SUPPORTS, line: 2}], contextAnchors: []}
-        - {operation: CREATE, resultKind: ISSUE, content: 답변 2는 blocker다, evidence: [{role: SUPPORTS, line: 2}], contextAnchors: []}
-        - {operation: CREATE, resultKind: AGENDA, content: 답변 3은 다음 안건이다, evidence: [{role: SUPPORTS, line: 2}], contextAnchors: []}
-        - {operation: CREATE, resultKind: ACTION_ITEM, content: 답변 4는 담당 확인이다, evidence: [{role: SUPPORTS, line: 2}], contextAnchors: []}
+        - {operation: CREATE, resultKind: STATUS_REPORT, content: 결제 API 배포가 완료됐다, evidence: [{role: SUPPORTS, line: 2}], contextAnchors: []}
+        - {operation: CREATE, resultKind: ISSUE, content: QA 승인 지연이 고객 공지를 막고 있다, evidence: [{role: SUPPORTS, line: 2}], contextAnchors: []}
+        - {operation: CREATE, resultKind: AGENDA, content: 다음 회의에서 장애 회고 일정을 논의한다, evidence: [{role: SUPPORTS, line: 2}], contextAnchors: []}
+        - {operation: CREATE, resultKind: ACTION_ITEM, content: 민수가 금요일까지 모니터링 담당자를 확인한다, evidence: [{role: SUPPORTS, line: 2}], contextAnchors: []}
     expected:
       deltas:
-        - {operation: CREATE, outputOrdinal: 0, resultKind: STATUS_REPORT, content: 답변 1이 확인됐다, evidence: [{role: SUPPORTS, line: 2, segmentId: 0K9GVJT2C4Q0A}], contextAnchors: []}
-        - {operation: CREATE, outputOrdinal: 1, resultKind: ISSUE, content: 답변 2는 blocker다, evidence: [{role: SUPPORTS, line: 2, segmentId: 0K9GVJT2C4Q0A}], contextAnchors: []}
-        - {operation: CREATE, outputOrdinal: 2, resultKind: AGENDA, content: 답변 3은 다음 안건이다, evidence: [{role: SUPPORTS, line: 2, segmentId: 0K9GVJT2C4Q0A}], contextAnchors: []}
-        - {operation: CREATE, outputOrdinal: 3, resultKind: ACTION_ITEM, content: 답변 4는 담당 확인이다, evidence: [{role: SUPPORTS, line: 2, segmentId: 0K9GVJT2C4Q0A}], contextAnchors: []}
+        - {operation: CREATE, outputOrdinal: 0, resultKind: STATUS_REPORT, content: 결제 API 배포가 완료됐다, evidence: [{role: SUPPORTS, line: 2, segmentId: 0K9GVJT2C4Q0A}], contextAnchors: []}
+        - {operation: CREATE, outputOrdinal: 1, resultKind: ISSUE, content: QA 승인 지연이 고객 공지를 막고 있다, evidence: [{role: SUPPORTS, line: 2, segmentId: 0K9GVJT2C4Q0A}], contextAnchors: []}
+        - {operation: CREATE, outputOrdinal: 2, resultKind: AGENDA, content: 다음 회의에서 장애 회고 일정을 논의한다, evidence: [{role: SUPPORTS, line: 2, segmentId: 0K9GVJT2C4Q0A}], contextAnchors: []}
+        - {operation: CREATE, outputOrdinal: 3, resultKind: ACTION_ITEM, content: 민수가 금요일까지 모니터링 담당자를 확인한다, evidence: [{role: SUPPORTS, line: 2, segmentId: 0K9GVJT2C4Q0A}], contextAnchors: []}
       drops: []
       rawDeltaCount: 4
       semanticUnitCount: 4
@@ -599,12 +663,12 @@ cases:
               content: 증거가 넷 필요한 답이다
               evidence: [{role: SUPPORTS, line: 2}, {role: REFERENCES, line: 1}, {role: SUPPORTS, line: 2}, {role: REFERENCES, line: 1}]
               contextAnchors: []
-        - {operation: CREATE, resultKind: STATUS_REPORT, content: 표현 가능한 답 1, evidence: [{role: SUPPORTS, line: 2}], contextAnchors: []}
-        - {operation: CREATE, resultKind: ISSUE, content: 표현 가능한 답 2, evidence: [{role: SUPPORTS, line: 2}], contextAnchors: []}
+        - {operation: CREATE, resultKind: STATUS_REPORT, content: 결제 API 배포가 완료됐다, evidence: [{role: SUPPORTS, line: 2}], contextAnchors: []}
+        - {operation: CREATE, resultKind: ISSUE, content: QA 승인 지연이 고객 공지를 막고 있다, evidence: [{role: SUPPORTS, line: 2}], contextAnchors: []}
     expected:
       deltas:
-        - {operation: CREATE, outputOrdinal: 1, resultKind: STATUS_REPORT, content: 표현 가능한 답 1, evidence: [{role: SUPPORTS, line: 2, segmentId: 0K9GVJT2C4Q0A}], contextAnchors: []}
-        - {operation: CREATE, outputOrdinal: 2, resultKind: ISSUE, content: 표현 가능한 답 2, evidence: [{role: SUPPORTS, line: 2, segmentId: 0K9GVJT2C4Q0A}], contextAnchors: []}
+        - {operation: CREATE, outputOrdinal: 1, resultKind: STATUS_REPORT, content: 결제 API 배포가 완료됐다, evidence: [{role: SUPPORTS, line: 2, segmentId: 0K9GVJT2C4Q0A}], contextAnchors: []}
+        - {operation: CREATE, outputOrdinal: 2, resultKind: ISSUE, content: QA 승인 지연이 고객 공지를 막고 있다, evidence: [{role: SUPPORTS, line: 2, segmentId: 0K9GVJT2C4Q0A}], contextAnchors: []}
       drops:
         - {outputOrdinal: 0, reason: SCHEMA_INVALID}
       rawDeltaCount: 3
@@ -620,26 +684,26 @@ cases:
     shortlist: *baseShortlist
     rawOutput:
       deltas:
-        - {operation: CREATE, resultKind: DECISION, content: 결정 0, evidence: [{role: SUPPORTS, line: 2}], contextAnchors: []}
-        - {operation: CREATE, resultKind: DECISION, content: 결정 1, evidence: [{role: SUPPORTS, line: 2}], contextAnchors: []}
-        - {operation: CREATE, resultKind: DECISION, content: 결정 2, evidence: [{role: SUPPORTS, line: 2}], contextAnchors: []}
-        - {operation: CREATE, resultKind: DECISION, content: 결정 3, evidence: [{role: SUPPORTS, line: 2}], contextAnchors: []}
-        - {operation: CREATE, resultKind: DECISION, content: 결정 4, evidence: [{role: SUPPORTS, line: 2}], contextAnchors: []}
-        - {operation: CREATE, resultKind: DECISION, content: 결정 5, evidence: [{role: SUPPORTS, line: 2}], contextAnchors: []}
+        - {operation: CREATE, resultKind: DECISION, content: 배포 지역은 서울로 확정했다, evidence: [{role: SUPPORTS, line: 2}], contextAnchors: []}
+        - {operation: CREATE, resultKind: DECISION, content: 점진 배포 비율은 10%로 정했다, evidence: [{role: SUPPORTS, line: 2}], contextAnchors: []}
+        - {operation: CREATE, resultKind: DECISION, content: 오류율 3%를 rollback 기준으로 정했다, evidence: [{role: SUPPORTS, line: 2}], contextAnchors: []}
+        - {operation: CREATE, resultKind: DECISION, content: 배포 담당자는 민수로 정했다, evidence: [{role: SUPPORTS, line: 2}], contextAnchors: []}
+        - {operation: CREATE, resultKind: DECISION, content: 배포 시각은 금요일 오후로 정했다, evidence: [{role: SUPPORTS, line: 2}], contextAnchors: []}
+        - {operation: CREATE, resultKind: DECISION, content: 장애 알림은 온콜 channel로 보내기로 했다, evidence: [{role: SUPPORTS, line: 2}], contextAnchors: []}
         - operation: RESOLVE
           targetOrdinal: 2
           expectedTargetRevision: 4
           results:
-            - {resultKind: STATUS_REPORT, content: 용량 초과 답 1, evidence: [{role: SUPPORTS, line: 2}], contextAnchors: []}
-            - {resultKind: AGENDA, content: 용량 초과 답 2, evidence: [{role: SUPPORTS, line: 2}], contextAnchors: []}
+            - {resultKind: STATUS_REPORT, content: 결제 API 배포가 완료됐다, evidence: [{role: SUPPORTS, line: 2}], contextAnchors: []}
+            - {resultKind: ISSUE, content: QA 승인 지연이 고객 공지를 막고 있다, evidence: [{role: SUPPORTS, line: 2}], contextAnchors: []}
     expected:
       deltas:
-        - {operation: CREATE, outputOrdinal: 0, resultKind: DECISION, content: 결정 0, evidence: [{role: SUPPORTS, line: 2, segmentId: 0K9GVJT2C4Q0A}], contextAnchors: []}
-        - {operation: CREATE, outputOrdinal: 1, resultKind: DECISION, content: 결정 1, evidence: [{role: SUPPORTS, line: 2, segmentId: 0K9GVJT2C4Q0A}], contextAnchors: []}
-        - {operation: CREATE, outputOrdinal: 2, resultKind: DECISION, content: 결정 2, evidence: [{role: SUPPORTS, line: 2, segmentId: 0K9GVJT2C4Q0A}], contextAnchors: []}
-        - {operation: CREATE, outputOrdinal: 3, resultKind: DECISION, content: 결정 3, evidence: [{role: SUPPORTS, line: 2, segmentId: 0K9GVJT2C4Q0A}], contextAnchors: []}
-        - {operation: CREATE, outputOrdinal: 4, resultKind: DECISION, content: 결정 4, evidence: [{role: SUPPORTS, line: 2, segmentId: 0K9GVJT2C4Q0A}], contextAnchors: []}
-        - {operation: CREATE, outputOrdinal: 5, resultKind: DECISION, content: 결정 5, evidence: [{role: SUPPORTS, line: 2, segmentId: 0K9GVJT2C4Q0A}], contextAnchors: []}
+        - {operation: CREATE, outputOrdinal: 0, resultKind: DECISION, content: 배포 지역은 서울로 확정했다, evidence: [{role: SUPPORTS, line: 2, segmentId: 0K9GVJT2C4Q0A}], contextAnchors: []}
+        - {operation: CREATE, outputOrdinal: 1, resultKind: DECISION, content: 점진 배포 비율은 10%로 정했다, evidence: [{role: SUPPORTS, line: 2, segmentId: 0K9GVJT2C4Q0A}], contextAnchors: []}
+        - {operation: CREATE, outputOrdinal: 2, resultKind: DECISION, content: 오류율 3%를 rollback 기준으로 정했다, evidence: [{role: SUPPORTS, line: 2, segmentId: 0K9GVJT2C4Q0A}], contextAnchors: []}
+        - {operation: CREATE, outputOrdinal: 3, resultKind: DECISION, content: 배포 담당자는 민수로 정했다, evidence: [{role: SUPPORTS, line: 2, segmentId: 0K9GVJT2C4Q0A}], contextAnchors: []}
+        - {operation: CREATE, outputOrdinal: 4, resultKind: DECISION, content: 배포 시각은 금요일 오후로 정했다, evidence: [{role: SUPPORTS, line: 2, segmentId: 0K9GVJT2C4Q0A}], contextAnchors: []}
+        - {operation: CREATE, outputOrdinal: 5, resultKind: DECISION, content: 장애 알림은 온콜 channel로 보내기로 했다, evidence: [{role: SUPPORTS, line: 2, segmentId: 0K9GVJT2C4Q0A}], contextAnchors: []}
       drops:
         - {outputOrdinal: 6, reason: SEMANTIC_UNIT_LIMIT}
       rawDeltaCount: 7
