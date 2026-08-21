@@ -1,10 +1,8 @@
 from __future__ import annotations
 
-import hashlib
 import json
-from datetime import UTC, datetime, timedelta
+from datetime import timedelta
 from pathlib import Path
-from typing import Any
 
 import pytest
 
@@ -13,6 +11,30 @@ from tests.evaluation.live_context.loading import (
     load_private_eval_dataset,
 )
 from tests.evaluation.live_context.private_contract import validate_private_runtime
+from tests.unit.evaluation.live_context_private_fixtures import (
+    approval as _approval,
+)
+from tests.unit.evaluation.live_context_private_fixtures import (
+    json_sha as _json_sha,
+)
+from tests.unit.evaluation.live_context_private_fixtures import (
+    load_dataset as _load,
+)
+from tests.unit.evaluation.live_context_private_fixtures import (
+    manifest as _manifest,
+)
+from tests.unit.evaluation.live_context_private_fixtures import (
+    now as _now,
+)
+from tests.unit.evaluation.live_context_private_fixtures import (
+    sha as _sha,
+)
+from tests.unit.evaluation.live_context_private_fixtures import (
+    valid_export as _valid_export,
+)
+from tests.unit.evaluation.live_context_private_fixtures import (
+    write_json as _write_json,
+)
 
 ROOT_ENV = "APP452_PRIVATE_EVAL_ROOT"
 
@@ -23,7 +45,12 @@ def test_private_eval_root는_env에서만_읽는다(
     monkeypatch.delenv(ROOT_ENV, raising=False)
 
     with pytest.raises(PrivateEvalError, match=ROOT_ENV):
-        load_private_eval_dataset()
+        _load()
+
+
+def test_public_loader가_private_runtime을_먼저_검증한다(tmp_path: Path) -> None:
+    with pytest.raises(PrivateEvalError, match="LANGFUSE_PUBLIC_KEY"):
+        load_private_eval_dataset(root=tmp_path, environment={})
 
 
 def test_private_runtime은_langfuse가_명시적으로_꺼져야_한다() -> None:
@@ -58,7 +85,7 @@ def test_manifest와_approval_검증_전에는_export를_열지_않는다(
     )
 
     with pytest.raises(PrivateEvalError, match="manifestSha"):
-        load_private_eval_dataset(root=root, now=_now())
+        _load(root)
 
 
 def test_manifest_필수_계약을_fail_closed로_검증한다(tmp_path: Path) -> None:
@@ -73,7 +100,7 @@ def test_manifest_필수_계약을_fail_closed로_검증한다(tmp_path: Path) -
     (root / "export.jsonl").write_bytes(export)
 
     with pytest.raises(PrivateEvalError, match="unresolvedFindings"):
-        load_private_eval_dataset(root=root, now=_now())
+        _load(root)
 
 
 def test_approval은_세_역할과_만료를_검증한다(tmp_path: Path) -> None:
@@ -90,17 +117,14 @@ def test_approval은_세_역할과_만료를_검증한다(tmp_path: Path) -> Non
     (root / "export.jsonl").write_bytes(export)
 
     with pytest.raises(PrivateEvalError, match="expired"):
-        load_private_eval_dataset(root=root, now=_now())
+        _load(root)
 
 
 def test_export_sha까지_맞아야_dataset을_반환하고_iterator가_records를_읽는다(
     tmp_path: Path,
 ) -> None:
     root = tmp_path
-    export = (
-        b'{"corpusMeetingKey":"meeting-a","split":"TRAIN","meetingType":"PLANNING"}\n'
-        b'{"corpusMeetingKey":"meeting-b","split":"TEST","meetingType":"RETRO"}\n'
-    )
+    export = _valid_export()
     manifest = _manifest(export_sha=_sha(export))
     _write_json(root / "manifest.json", manifest)
     _write_json(
@@ -109,14 +133,13 @@ def test_export_sha까지_맞아야_dataset을_반환하고_iterator가_records�
     )
     (root / "export.jsonl").write_bytes(export)
 
-    dataset = load_private_eval_dataset(root=root, now=_now())
+    dataset = _load(root)
 
     assert dataset.manifest.session_count == 88
     assert dataset.manifest.segment_count == 11240
-    assert [record["corpusMeetingKey"] for record in dataset.iter_export_records()] == [
-        "meeting-a",
-        "meeting-b",
-    ]
+    records = tuple(dataset.iter_export_records())
+    assert len(records) == 11240
+    assert records[0].corpus_meeting_key == "M0001"
 
 
 def test_export_sha는_전체_read_bytes없이_streaming으로_검증한다(
@@ -124,7 +147,7 @@ def test_export_sha는_전체_read_bytes없이_streaming으로_검증한다(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     root = tmp_path
-    export = b'{"corpusMeetingKey":"meeting-a","split":"TRAIN","meetingType":"PLANNING"}\n'
+    export = _valid_export()
     manifest = _manifest(export_sha=_sha(export))
     _write_json(root / "manifest.json", manifest)
     _write_json(
@@ -141,21 +164,20 @@ def test_export_sha는_전체_read_bytes없이_streaming으로_검증한다(
 
     monkeypatch.setattr(Path, "read_bytes", read_bytes)
 
-    dataset = load_private_eval_dataset(root=root, now=_now())
+    dataset = _load(root)
 
-    assert list(dataset.iter_export_records()) == [
-        {"corpusMeetingKey": "meeting-a", "split": "TRAIN", "meetingType": "PLANNING"}
-    ]
+    assert len(tuple(dataset.iter_export_records())) == 11240
 
 
-def test_export_iterator에서만_production_id와_tsid_내용을_거부한다(
+def test_export_load가_production_id를_거부한다(
     tmp_path: Path,
 ) -> None:
     root = tmp_path
-    export = (
-        b'{"corpusMeetingKey":"meeting-a","split":"TRAIN","meetingType":"PLANNING"}\n'
-        b'{"corpusMeetingKey":"meeting-b","noteId":"0K9GVJT2C4Q2B"}\n'
-    )
+    lines = _valid_export().splitlines()
+    first = json.loads(lines[0])
+    first["noteId"] = "0K9GVJT2C4Q2B"
+    lines[0] = json.dumps(first, separators=(",", ":")).encode()
+    export = b"\n".join(lines) + b"\n"
     manifest = _manifest(export_sha=_sha(export))
     _write_json(root / "manifest.json", manifest)
     _write_json(
@@ -163,15 +185,15 @@ def test_export_iterator에서만_production_id와_tsid_내용을_거부한다(
         _approval(manifest_sha=_json_sha(manifest), export_sha=manifest["export"]["sha256"]),
     )
     (root / "export.jsonl").write_bytes(export)
-    dataset = load_private_eval_dataset(root=root, now=_now())
-
     with pytest.raises(PrivateEvalError, match="production identifier"):
-        list(dataset.iter_export_records())
+        _load(root)
 
 
 def test_export_json_오류는_원문을_출력하지_않는다(tmp_path: Path) -> None:
     root = tmp_path
-    export = b'{"corpusMeetingKey":"meeting-a"}\nprivate transcript raw'
+    lines = _valid_export().splitlines()
+    lines[-1] = b"private transcript raw"
+    export = b"\n".join(lines) + b"\n"
     manifest = _manifest(export_sha=_sha(export))
     _write_json(root / "manifest.json", manifest)
     _write_json(
@@ -179,77 +201,8 @@ def test_export_json_오류는_원문을_출력하지_않는다(tmp_path: Path) 
         _approval(manifest_sha=_json_sha(manifest), export_sha=manifest["export"]["sha256"]),
     )
     (root / "export.jsonl").write_bytes(export)
-    dataset = load_private_eval_dataset(root=root, now=_now())
-
     with pytest.raises(PrivateEvalError) as exc:
-        list(dataset.iter_export_records())
+        _load(root)
 
     assert "not valid JSON" in str(exc.value)
     assert "private transcript raw" not in str(exc.value)
-
-
-def _manifest(*, export_sha: str) -> dict[str, Any]:
-    return {
-        "purpose": "APP-452 private live_context eval",
-        "redistributable": False,
-        "source": {"sha256": _sha(b"source")},
-        "export": {"sha256": export_sha},
-        "deidentificationVersion": "v1",
-        "codeHash": _sha(b"deidentification-code"),
-        "counts": {"sessions": 88, "segments": 11240},
-        "splits": ["TRAIN", "DEV", "TEST"],
-        "meetingTypes": [
-            "PLANNING",
-            "RETRO",
-            "DECISION_REVIEW",
-            "INCIDENT",
-            "CUSTOMER",
-            "ONE_ON_ONE",
-        ],
-        "processor": "OPENAI_CODEX_SDK",
-        "langfuse": {"enabled": False},
-        "unresolvedFindings": 0,
-    }
-
-
-def _approval(
-    *,
-    manifest_sha: str,
-    export_sha: str,
-    expires_at: str | None = None,
-) -> dict[str, Any]:
-    return {
-        "manifestSha": manifest_sha,
-        "exportSha": export_sha,
-        "expiresAt": expires_at or (_now() + timedelta(days=1)).isoformat(),
-        "roles": [
-            {"role": "DATA_OWNER", "approvedBy": "data-owner", "actorType": "HUMAN"},
-            {
-                "role": "PRIVACY_REVIEWER",
-                "approvedBy": "privacy-reviewer",
-                "actorType": "HUMAN",
-            },
-            {
-                "role": "ONTOLOGY_OWNER",
-                "approvedBy": "ontology-owner",
-                "actorType": "HUMAN",
-            },
-        ],
-    }
-
-
-def _write_json(path: Path, payload: dict[str, Any]) -> None:
-    path.write_text(json.dumps(payload, sort_keys=True), encoding="utf-8")
-
-
-def _json_sha(payload: dict[str, Any]) -> str:
-    raw = json.dumps(payload, sort_keys=True).encode()
-    return _sha(raw)
-
-
-def _sha(raw: bytes) -> str:
-    return hashlib.sha256(raw).hexdigest()
-
-
-def _now() -> datetime:
-    return datetime(2026, 8, 22, 12, 0, tzinfo=UTC)

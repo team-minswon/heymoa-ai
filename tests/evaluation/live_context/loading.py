@@ -1,5 +1,5 @@
 import os
-from collections.abc import Iterable
+from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from enum import StrEnum
@@ -12,9 +12,10 @@ from tests.evaluation.live_context.private_contract import (
     parse_approval,
     parse_manifest,
     sha256_bytes,
-    sha256_file,
     validate_approval,
+    validate_private_runtime,
 )
+from tests.evaluation.live_context.private_records import load_verified_records
 
 __all__ = [
     "CaseIdentity",
@@ -49,8 +50,12 @@ def validate_meeting_disjoint(cases: Iterable[CaseIdentity]) -> tuple[CaseIdenti
 
 
 def load_private_eval_dataset(
-    *, root: Path | None = None, now: datetime | None = None
+    *,
+    root: Path | None = None,
+    now: datetime | None = None,
+    environment: Mapping[str, str] | None = None,
 ) -> PrivateEvalDataset:
+    validate_private_runtime(environment if environment is not None else os.environ)
     resolved_root = _resolve_root(root)
     manifest_path = resolved_root / "manifest.json"
     approval_path = resolved_root / "approval.json"
@@ -67,11 +72,8 @@ def load_private_eval_dataset(
         now=now or datetime.now(UTC),
     )
 
-    export_sha = sha256_file(export_path)
-    if export_sha != manifest.export_sha:
-        raise PrivateEvalError("exportSha mismatch")
-
-    return PrivateEvalDataset(resolved_root, manifest, approval)
+    records = load_verified_records(export_path, manifest)
+    return PrivateEvalDataset(resolved_root, manifest, approval, records)
 
 
 def _resolve_root(root: Path | None) -> Path:

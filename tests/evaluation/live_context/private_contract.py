@@ -4,25 +4,13 @@ from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
+from types import MappingProxyType
 from typing import Any
 
 PRIVATE_EVAL_ROOT_ENV = "APP452_PRIVATE_EVAL_ROOT"
 REQUIRED_APPROVAL_ROLES = frozenset({"DATA_OWNER", "PRIVACY_REVIEWER", "ONTOLOGY_OWNER"})
 REQUIRED_SPLITS = frozenset({"TRAIN", "DEV", "TEST"})
 PRIVATE_ENVIRONMENT = "private-eval"
-PRODUCTION_ID_KEYS = frozenset(
-    {
-        "approvalId",
-        "candidateId",
-        "chatId",
-        "meetingId",
-        "noteId",
-        "segmentId",
-        "sessionId",
-        "userId",
-        "workspaceId",
-    }
-)
 
 
 class PrivateEvalError(RuntimeError):
@@ -51,22 +39,24 @@ class PrivateEvalApproval:
 
 
 @dataclass(frozen=True, slots=True)
+class PrivateSegmentRecord:
+    corpus_meeting_key: str
+    segment_key: str
+    sequence: int
+    text: str
+    split: str
+    meeting_type: str
+
+
+@dataclass(frozen=True, slots=True)
 class PrivateEvalDataset:
     root: Path
     manifest: PrivateEvalManifest
     approval: PrivateEvalApproval
+    records: tuple[PrivateSegmentRecord, ...]
 
-    def iter_export_records(self) -> Iterable[dict[str, Any]]:
-        with (self.root / "export.jsonl").open(encoding="utf-8") as stream:
-            for line_number, line in enumerate(stream, start=1):
-                try:
-                    record = json.loads(line)
-                except json.JSONDecodeError:
-                    raise PrivateEvalError(f"export line {line_number} is not valid JSON") from None
-                if not isinstance(record, dict):
-                    raise PrivateEvalError(f"export line {line_number} is not an object")
-                _reject_production_identifiers(record, line_number)
-                yield record
+    def iter_export_records(self) -> Iterable[PrivateSegmentRecord]:
+        return iter(self.records)
 
 
 def parse_manifest(raw: bytes) -> PrivateEvalManifest:
@@ -124,7 +114,7 @@ def parse_approval(raw: bytes) -> PrivateEvalApproval:
         _hex_sha(_string(payload, "manifestSha"), "manifestSha"),
         _hex_sha(_string(payload, "exportSha"), "exportSha"),
         expires_at,
-        approvers,
+        MappingProxyType(approvers),
     )
 
 
@@ -144,14 +134,6 @@ def sha256_bytes(raw: bytes) -> str:
     return hashlib.sha256(raw).hexdigest()
 
 
-def sha256_file(path: Path) -> str:
-    digest = hashlib.sha256()
-    with path.open("rb") as stream:
-        for chunk in iter(lambda: stream.read(1024 * 1024), b""):
-            digest.update(chunk)
-    return digest.hexdigest()
-
-
 def validate_private_runtime(environment: Mapping[str, str]) -> None:
     for key in ("LANGFUSE_PUBLIC_KEY", "LANGFUSE_SECRET_KEY"):
         _expect(environment.get(key) == "", f"{key} must be explicitly blank")
@@ -161,17 +143,6 @@ def validate_private_runtime(environment: Mapping[str, str]) -> None:
     )
     for key in ("LANGCHAIN_TRACING_V2", "LANGSMITH_TRACING"):
         _expect(environment.get(key, "").lower() not in {"1", "true"}, f"{key} must be disabled")
-
-
-def _reject_production_identifiers(value: object, line_number: int) -> None:
-    if isinstance(value, dict):
-        if PRODUCTION_ID_KEYS & value.keys():
-            raise PrivateEvalError(f"export line {line_number} contains a production identifier")
-        for nested in value.values():
-            _reject_production_identifiers(nested, line_number)
-    elif isinstance(value, list):
-        for nested in value:
-            _reject_production_identifiers(nested, line_number)
 
 
 def _json_object(raw: bytes, name: str) -> dict[str, Any]:
