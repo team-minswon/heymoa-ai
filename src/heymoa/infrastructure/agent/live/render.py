@@ -17,7 +17,7 @@ def render_model_input(context: RenderedContext, shortlist: ShortlistResult) -> 
     ]
     candidates: list[dict[str, object]] = []
     for head, selected in zip(shortlist.heads, shortlist.items, strict=True):
-        close_reason = head.close_reason.value if head.close_reason is not None else "null"
+        close_reason = head.close_reason.value if head.close_reason is not None else None
         candidates.append(
             {
                 "ordinal": head.ordinal,

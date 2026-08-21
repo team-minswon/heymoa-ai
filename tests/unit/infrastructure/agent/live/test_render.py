@@ -52,6 +52,7 @@ def test_model입력에는_id를_숨기고_ordinal과_line만_넣는다() -> Non
     payload = json.loads(rendered)
     assert payload["candidates"][0]["ordinal"] == 1
     assert payload["candidates"][0]["revision"] == 3
+    assert payload["candidates"][0]["closeReason"] is None
     assert payload["transcript"][0]["line"] == 1
     assert payload["transcript"][0]["source"] == "WINDOW"
     assert payload["transcript"][1]["line"] == 2
