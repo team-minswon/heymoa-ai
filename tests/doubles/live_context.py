@@ -1,0 +1,133 @@
+from heymoa.application.dto.live_context import ClassificationResult, ClassificationSnapshot
+from heymoa.application.dto.live_dispatch import (
+    ApplyResult,
+    LiveProgress,
+    MeetingDiscovery,
+    PreparedApply,
+    PreparedAttempt,
+    SegmentPage,
+)
+from heymoa.application.identifiers.tsid import Tsid
+from heymoa.application.interfaces.live.classifier import ContextClassifier
+from heymoa.application.interfaces.live.payloads import ApplyPayloadCodec
+from heymoa.application.interfaces.live.progress import LiveProgressRepository
+from heymoa.application.interfaces.live.runs import LiveRuns
+from heymoa.application.interfaces.live.source import LiveSource
+from heymoa.domain.value_objects.live_dispatch import AttemptStatus
+
+__all__ = [
+    "FakeApplyPayloadCodec",
+    "FakeContextClassifier",
+    "FakeLiveProgressRepository",
+    "FakeLiveRuns",
+    "FakeLiveSource",
+]
+
+
+class FakeLiveSource(LiveSource):
+    def __init__(
+        self,
+        discoveries: tuple[MeetingDiscovery, ...] = (),
+        pages: dict[Tsid, SegmentPage] | None = None,
+    ) -> None:
+        self.discoveries = discoveries
+        self.pages = pages or {}
+        self.segment_calls: list[tuple[Tsid, int]] = []
+
+    async def discover(self) -> tuple[MeetingDiscovery, ...]:
+        return self.discoveries
+
+    async def segments(self, note_id: Tsid, *, after_sequence: int) -> SegmentPage:
+        self.segment_calls.append((note_id, after_sequence))
+        return self.pages[note_id]
+
+
+class FakeLiveRuns(LiveRuns):
+    def __init__(
+        self,
+        snapshot: ClassificationSnapshot | None = None,
+        *,
+        apply_result: ApplyResult | None = None,
+        recovery_result: ApplyResult | None = None,
+    ) -> None:
+        self.snapshot_result = snapshot
+        self.apply_result = apply_result
+        self.recovery_result = recovery_result
+        self.apply_calls: list[tuple[Tsid, Tsid, bytes]] = []
+        self.recovery_calls: list[tuple[Tsid, Tsid]] = []
+
+    async def snapshot(
+        self, note_id: Tsid, *, from_sequence: int, to_sequence: int
+    ) -> ClassificationSnapshot:
+        if self.snapshot_result is None:
+            raise AssertionError("snapshot 결과를 넣어야 합니다")
+        return self.snapshot_result
+
+    async def apply(self, note_id: Tsid, *, run_key: Tsid, payload: bytes) -> ApplyResult:
+        if self.apply_result is None:
+            raise AssertionError("apply 결과를 넣어야 합니다")
+        self.apply_calls.append((note_id, run_key, payload))
+        return self.apply_result
+
+    async def recover(self, note_id: Tsid, *, run_key: Tsid) -> ApplyResult | None:
+        self.recovery_calls.append((note_id, run_key))
+        return self.recovery_result
+
+
+class FakeApplyPayloadCodec(ApplyPayloadCodec):
+    def __init__(self, prepared: PreparedApply) -> None:
+        self.prepared = prepared
+        self.calls: list[tuple[ClassificationSnapshot, ClassificationResult, Tsid]] = []
+
+    async def prepare(
+        self,
+        snapshot: ClassificationSnapshot,
+        result: ClassificationResult,
+        *,
+        run_key: Tsid,
+    ) -> PreparedApply:
+        self.calls.append((snapshot, result, run_key))
+        return self.prepared
+
+
+class FakeLiveProgressRepository(LiveProgressRepository):
+    def __init__(
+        self,
+        progress: dict[Tsid, LiveProgress] | None = None,
+        attempts: dict[Tsid, PreparedAttempt] | None = None,
+    ) -> None:
+        self.progress = progress or {}
+        self.attempts = attempts or {}
+        self.commits: list[tuple[PreparedAttempt, AttemptStatus, str | None, int | None]] = []
+
+    async def get(self, note_id: Tsid) -> LiveProgress | None:
+        return self.progress.get(note_id)
+
+    async def unresolved(self, note_id: Tsid) -> PreparedAttempt | None:
+        return self.attempts.get(note_id)
+
+    async def save_prepared(self, attempt: PreparedAttempt) -> None:
+        self.attempts[attempt.note_id] = attempt
+
+    async def commit_terminal(
+        self,
+        attempt: PreparedAttempt,
+        *,
+        status: AttemptStatus,
+        failure: str | None,
+        watermark_sequence: int | None,
+    ) -> None:
+        self.commits.append((attempt, status, failure, watermark_sequence))
+        self.attempts.pop(attempt.note_id, None)
+
+
+class FakeContextClassifier(ContextClassifier):
+    def __init__(self, result: ClassificationResult) -> None:
+        self.result = result
+        self.calls: list[tuple[ClassificationSnapshot, Tsid]] = []
+
+    async def classify(
+        self, snapshot: ClassificationSnapshot, *, run_key: Tsid
+    ) -> ClassificationResult:
+        self.calls.append((snapshot, run_key))
+        return self.result

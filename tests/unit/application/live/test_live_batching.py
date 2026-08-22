@@ -1,0 +1,168 @@
+from datetime import UTC, datetime, timedelta
+
+import pytest
+
+from heymoa.application.dto.live_dispatch import CommittedSegment, PreparedApply, SegmentPage
+from heymoa.application.identifiers.tsid import parse_tsid
+from heymoa.application.interfaces.live.payloads import ApplyPayloadCodec
+from heymoa.application.policies.live_batching import select_batch
+from heymoa.domain.value_objects.live_dispatch import BatchGate
+from heymoa.infrastructure.llm.tokenizer import TiktokenCodec
+from tests.doubles.live_context import FakeApplyPayloadCodec
+
+NOW = datetime(2026, 8, 22, 1, 0, tzinfo=UTC)
+TOKENIZER = TiktokenCodec()
+
+
+def _segment(sequence: int, text: str, *, age: timedelta = timedelta()) -> CommittedSegment:
+    return CommittedSegment(
+        segment_id=parse_tsid(f"0K9GVJT2C4Q{sequence:02d}"),
+        sequence=sequence,
+        text=text,
+        finalized_at=NOW - age,
+    )
+
+
+def _page(
+    *segments: CommittedSegment,
+    meeting_ended: bool = False,
+    boundary_sequence: int | None = None,
+) -> SegmentPage:
+    return SegmentPage(
+        note_id=parse_tsid("0K9GVJT2C4Q2A"),
+        meeting_ended=meeting_ended,
+        max_sequence=segments[-1].sequence if segments else 0,
+        boundary_sequence=boundary_sequence,
+        segments=segments,
+    )
+
+
+def test_연속하지_않은_sequence는_묶지_않습니다() -> None:
+    page = _page(_segment(4, "가"), _segment(6, "나"))
+
+    with pytest.raises(ValueError, match="연속"):
+        select_batch(page, now=NOW, tokenizer=TOKENIZER)
+
+
+def test_150_token에_처음_닿은_prefix를_묶습니다() -> None:
+    page = _page(_segment(10, "가" * 149), _segment(11, "가"))
+
+    selection = select_batch(page, now=NOW, tokenizer=TOKENIZER)
+
+    assert selection is not None
+    assert selection.gate is BatchGate.TOKEN
+    assert tuple(segment.sequence for segment in selection.segments) == (10, 11)
+
+
+def test_token은_segment별로_따로_세어_합산합니다() -> None:
+    page = _page(_segment(10, "a"), _segment(11, "a"))
+
+    selection = select_batch(page, now=NOW, tokenizer=TOKENIZER, token_threshold=2)
+
+    assert selection is not None
+    assert selection.gate is BatchGate.TOKEN
+    assert selection.segments == page.segments
+
+
+def test_단일_oversize_segment는_자르지_않고_묶습니다() -> None:
+    page = _page(_segment(10, "가" * 151))
+
+    selection = select_batch(page, now=NOW, tokenizer=TOKENIZER)
+
+    assert selection is not None
+    assert selection.gate is BatchGate.TOKEN
+    assert selection.segments == page.segments
+
+
+def test_첫_segment가_15초_지나면_threshold_미달이어도_묶습니다() -> None:
+    page = _page(_segment(10, "가" * 149, age=timedelta(seconds=15)))
+
+    selection = select_batch(page, now=NOW, tokenizer=TOKENIZER)
+
+    assert selection is not None
+    assert selection.gate is BatchGate.TIME
+    assert selection.segments == page.segments
+
+
+def test_활성_회의의_threshold_미달_tail은_기다립니다() -> None:
+    page = _page(_segment(10, "가" * 149))
+
+    assert select_batch(page, now=NOW, tokenizer=TOKENIZER) is None
+
+
+def test_종료_backlog는_평시_token_prefix로_반복_분할합니다() -> None:
+    page = _page(
+        _segment(10, "가" * 75),
+        _segment(11, "가" * 75),
+        _segment(12, "가" * 75),
+        _segment(13, "가" * 75),
+        meeting_ended=True,
+        boundary_sequence=13,
+    )
+
+    selection = select_batch(page, now=NOW, tokenizer=TOKENIZER)
+
+    assert selection is not None
+    assert selection.gate is BatchGate.TOKEN
+    assert tuple(segment.sequence for segment in selection.segments) == (10, 11)
+
+    remaining = _page(
+        _segment(12, "가" * 75),
+        _segment(13, "가" * 75),
+        meeting_ended=True,
+        boundary_sequence=13,
+    )
+    next_selection = select_batch(remaining, now=NOW, tokenizer=TOKENIZER)
+
+    assert next_selection is not None
+    assert next_selection.gate is BatchGate.TOKEN
+    assert tuple(segment.sequence for segment in next_selection.segments) == (12, 13)
+
+
+def test_종료_회의의_threshold_미달_final_tail은_경계에서_묶습니다() -> None:
+    page = _page(
+        _segment(10, "가" * 149),
+        meeting_ended=True,
+        boundary_sequence=10,
+    )
+
+    selection = select_batch(page, now=NOW, tokenizer=TOKENIZER)
+
+    assert selection is not None
+    assert selection.gate is BatchGate.BOUNDARY
+    assert selection.segments == page.segments
+
+
+def test_boundary_0은_segment없이_묶지_않습니다() -> None:
+    page = _page(meeting_ended=True, boundary_sequence=0)
+
+    assert select_batch(page, now=NOW, tokenizer=TOKENIZER) is None
+
+
+def test_종료_boundary를_초과한_segment는_거부합니다() -> None:
+    page = _page(
+        _segment(10, "가"),
+        _segment(11, "나"),
+        meeting_ended=True,
+        boundary_sequence=10,
+    )
+
+    with pytest.raises(ValueError, match="경계"):
+        select_batch(page, now=NOW, tokenizer=TOKENIZER)
+
+    invalid_boundary = _page(
+        _segment(10, "가"),
+        meeting_ended=True,
+        boundary_sequence=11,
+    )
+
+    with pytest.raises(ValueError, match="경계"):
+        select_batch(invalid_boundary, now=NOW, tokenizer=TOKENIZER)
+
+
+def test_공용_payload_fake는_준비된_bytes를_계약_유형으로_보관합니다() -> None:
+    prepared = PreparedApply(payload=b"{}", payload_hash="a" * 64)
+    codec = FakeApplyPayloadCodec(prepared)
+
+    assert isinstance(codec, ApplyPayloadCodec)
+    assert codec.prepared is prepared
