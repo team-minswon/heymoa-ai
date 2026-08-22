@@ -30,12 +30,22 @@ from tests.unit.infrastructure.server.live_context_fixtures import (
     Call,
     Handler,
     apply_response,
+    error_response,
+)
+from tests.unit.infrastructure.server.live_context_fixtures import (
+    apply_call as _apply,
 )
 from tests.unit.infrastructure.server.live_context_fixtures import (
     context as _context,
 )
 from tests.unit.infrastructure.server.live_context_fixtures import (
     discover as _discover,
+)
+from tests.unit.infrastructure.server.live_context_fixtures import (
+    invalid_url as _invalid_url,
+)
+from tests.unit.infrastructure.server.live_context_fixtures import (
+    recover as _recover,
 )
 from tests.unit.infrastructure.server.live_context_fixtures import (
     reply as _reply,
@@ -74,7 +84,7 @@ async def test_discovery_종료_boundary는_maxSequence와_같아야_합니다()
         await context.discover()
 
 
-async def test_segments는_after만_보내고_maxSequence를_추정하지_않습니다() -> None:
+async def test_segments는_after와_최대_limit을_보내고_maxSequence를_추정하지_않습니다() -> None:
     context, seen = _context(_reply(SEGMENTS))
 
     page = await context.segments(parse_tsid(NOTE_ID), after_sequence=1)
@@ -82,7 +92,7 @@ async def test_segments는_after만_보내고_maxSequence를_추정하지_않습
     assert (seen[0].method, seen[0].url.path, seen[0].url.query) == (
         "GET",
         f"/internal/v1/notes/{NOTE_ID}/transcript-segments",
-        b"after=1",
+        b"after=1&limit=500",
     )
     assert not hasattr(page, "max_sequence")
     assert page.note_id.to_string() == NOTE_ID
@@ -140,9 +150,16 @@ async def test_apply의_terminal_status를_손실_없이_보존합니다(status:
     assert result.status.value == status
 
 
-@pytest.mark.parametrize("status", [400, 404])
-async def test_apply_400과_404는_계약_차단입니다(status: int) -> None:
-    context, _ = _context(_reply(ERROR, status))
+@pytest.mark.parametrize(
+    ("status", "code"),
+    [
+        (400, "BAD_REQUEST"),
+        (404, "NOTE_NOT_FOUND"),
+        (404, "CONTEXT_CLASSIFICATION_RUN_NOT_FOUND"),
+    ],
+)
+async def test_apply_4xx는_정확한_code여도_계약_차단입니다(status: int, code: str) -> None:
+    context, _ = _context(_reply(error_response(code), status))
 
     with pytest.raises(LiveContractError):
         await context.apply(parse_tsid(NOTE_ID), run_key=parse_tsid(RUN_KEY), payload=PAYLOAD)
@@ -155,34 +172,88 @@ async def test_REJECTED_INVALID는_계약_차단입니다() -> None:
         await context.apply(parse_tsid(NOTE_ID), run_key=parse_tsid(RUN_KEY), payload=PAYLOAD)
 
 
-@pytest.mark.parametrize("call", [_discover, _segments, _snapshot])
-async def test_401은_모든_read_surface에서_인증_차단입니다(call: Call) -> None:
-    context, _ = _context(_reply(ERROR, 401))
+@pytest.mark.parametrize("call", [_discover, _segments, _snapshot, _apply, _recover])
+async def test_401_UNAUTHORIZED는_모든_surface에서_인증_차단입니다(call: Call) -> None:
+    context, _ = _context(_reply(error_response("UNAUTHORIZED"), 401))
 
     with pytest.raises(LiveAuthError):
         await call(context)
 
 
 @pytest.mark.parametrize(
-    ("status", "error_type"),
-    [(404, LiveSnapshotStoppedError), (409, LiveSnapshotRequeryError)],
+    ("status", "code", "error_type"),
+    [
+        (404, "NOTE_NOT_FOUND", LiveSnapshotStoppedError),
+        (409, "CONTEXT_CLASSIFICATION_SNAPSHOT_STALE", LiveSnapshotRequeryError),
+    ],
 )
 async def test_snapshot_404와_409는_서로_다른_제어_신호입니다(
-    status: int, error_type: type[Exception]
+    status: int, code: str, error_type: type[Exception]
 ) -> None:
-    context, _ = _context(_reply(ERROR, status))
+    context, _ = _context(_reply(error_response(code), status))
 
     with pytest.raises(error_type):
         await _snapshot(context)
 
 
 async def test_recovery_404는_같은_bytes_PUT을_허용하는_not_found입니다() -> None:
-    context, seen = _context(_reply(ERROR, 404))
+    context, seen = _context(_reply(error_response("CONTEXT_CLASSIFICATION_RUN_NOT_FOUND"), 404))
 
     result = await context.recover(parse_tsid(NOTE_ID), run_key=parse_tsid(RUN_KEY))
 
     assert result is None
     assert seen[0].method == "GET"
+
+
+@pytest.mark.parametrize(
+    ("call", "status", "code"),
+    [
+        (_snapshot, 404, "NOT_FOUND"),
+        (_snapshot, 404, "CONTEXT_CLASSIFICATION_SNAPSHOT_STALE"),
+        (_snapshot, 409, "NOTE_NOT_FOUND"),
+        (_recover, 404, "NOT_FOUND"),
+        (_recover, 404, "NOTE_NOT_FOUND"),
+    ],
+)
+async def test_제어_status와_error_code가_정확히_맞아야_합니다(
+    call: Call, status: int, code: str
+) -> None:
+    context, _ = _context(_reply(error_response(code), status))
+
+    with pytest.raises(LiveContractError):
+        await call(context)
+
+
+@pytest.mark.parametrize("call", [_discover, _segments, _snapshot, _apply, _recover])
+async def test_401의_unknown_code는_인증_신호가_아닌_계약_차단입니다(call: Call) -> None:
+    context, _ = _context(_reply(error_response("UNKNOWN"), 401))
+
+    with pytest.raises(LiveContractError):
+        await call(context)
+
+
+@pytest.mark.parametrize(("call", "status"), [(_snapshot, 404), (_recover, 404)])
+async def test_제어_status의_malformed_envelope는_계약_차단입니다(call: Call, status: int) -> None:
+    context, _ = _context(lambda _: httpx.Response(status, text="<html>not found</html>"))
+
+    with pytest.raises(LiveContractError):
+        await call(context)
+
+
+@pytest.mark.parametrize(
+    ("body", "status"),
+    [
+        (error_response("NOT_FOUND"), 404),
+        ({"success": False, "data": None, "error": {"code": "NOTE_NOT_FOUND"}}, 404),
+    ],
+)
+async def test_apply의_unknown_code와_malformed_envelope는_계약_차단입니다(
+    body: dict[str, Any], status: int
+) -> None:
+    context, _ = _context(_reply(body, status))
+
+    with pytest.raises(LiveContractError):
+        await _apply(context)
 
 
 async def test_recovery는_terminal_결과와_정확한_path를_보존합니다() -> None:
@@ -215,6 +286,26 @@ async def test_read_only_일시_실패는_retryable입니다(call: Call, handler
         await call(context)
 
 
+@pytest.mark.parametrize("call", [_discover, _segments, _snapshot])
+@pytest.mark.parametrize("error_type", [httpx.PoolTimeout, httpx.RemoteProtocolError])
+async def test_read_only의_retry_safe_RequestError는_retryable입니다(
+    call: Call, error_type: type[httpx.TransportError]
+) -> None:
+    context, _ = _context(_transport_error(error_type))
+
+    with pytest.raises(LiveRetryableError):
+        await call(context)
+
+
+@pytest.mark.parametrize("call", [_discover, _segments, _snapshot, _recover])
+@pytest.mark.parametrize("handler", [_invalid_url, _transport_error(httpx.UnsupportedProtocol)])
+async def test_GET의_client_config_error는_계약_차단입니다(call: Call, handler: Handler) -> None:
+    context, _ = _context(handler)
+
+    with pytest.raises(LiveContractError):
+        await call(context)
+
+
 async def test_apply_connect_실패만_retryable입니다() -> None:
     context, _ = _context(_transport_error(httpx.ConnectError))
 
@@ -238,7 +329,15 @@ async def test_apply의_모호한_실패는_UNKNOWN입니다(handler: Handler) -
         await context.apply(parse_tsid(NOTE_ID), run_key=parse_tsid(RUN_KEY), payload=PAYLOAD)
 
 
-@pytest.mark.parametrize("handler", [_reply(ERROR, 503), _transport_error(httpx.ReadError)])
+@pytest.mark.parametrize(
+    "handler",
+    [
+        _reply(ERROR, 503),
+        _transport_error(httpx.ReadError),
+        _transport_error(httpx.PoolTimeout),
+        _transport_error(httpx.RemoteProtocolError),
+    ],
+)
 async def test_recovery_일시_실패는_기존_상태를_유지하는_신호입니다(handler: Handler) -> None:
     context, _ = _context(handler)
 
@@ -282,8 +381,87 @@ async def test_봉투_schema와_canonical_TSID_불일치는_계약_차단입니�
         await context.discover()
 
 
+async def test_wire_JSON은_snake_case_field를_받지_않습니다() -> None:
+    body = deepcopy(DISCOVERY)
+    item = body["data"]["notes"][0]
+    item["note_id"] = item.pop("noteId")
+    context, _ = _context(_reply(body))
+
+    with pytest.raises(LiveContractError):
+        await context.discover()
+
+
+@pytest.mark.parametrize(
+    ("surface", "lower", "upper"),
+    [("segments", 2**63, None), ("snapshot", 2**63, 2**63)],
+)
+async def test_query의_Long도_signed_int64_상한을_넘지_않습니다(
+    surface: str, lower: int, upper: int | None
+) -> None:
+    context, seen = _context(_reply(SEGMENTS if surface == "segments" else SNAPSHOT))
+
+    with pytest.raises(LiveContractError):
+        if surface == "segments":
+            await context.segments(parse_tsid(NOTE_ID), after_sequence=lower)
+        else:
+            assert upper is not None
+            await context.snapshot(parse_tsid(NOTE_ID), from_sequence=lower, to_sequence=upper)
+
+    assert seen == []
+
+
+@pytest.mark.parametrize("field", ["maxSequence", "boundarySequence"])
+async def test_discovery의_Long은_signed_int64_상한을_넘지_않습니다(field: str) -> None:
+    body = deepcopy(DISCOVERY)
+    body["data"]["notes"][0][field] = 2**63
+    context, _ = _context(_reply(body))
+
+    with pytest.raises(LiveContractError):
+        await context.discover()
+
+
+@pytest.mark.parametrize("field", ["sequence", "startedAtMs", "endedAtMs"])
+async def test_segments의_Long은_signed_int64_상한을_넘지_않습니다(field: str) -> None:
+    body = deepcopy(SEGMENTS)
+    body["data"]["segments"][0][field] = 2**63
+    context, _ = _context(_reply(body))
+
+    with pytest.raises(LiveContractError):
+        await _segments(context)
+
+
+@pytest.mark.parametrize(
+    "field", ["ordinal", "revision", "createdSequence", "lastEvidenceSequence"]
+)
+async def test_snapshot_candidate의_Long은_signed_int64_상한을_넘지_않습니다(
+    field: str,
+) -> None:
+    body = deepcopy(SNAPSHOT)
+    body["data"]["candidates"][0][field] = 2**63
+    context, _ = _context(_reply(body))
+
+    with pytest.raises(LiveContractError):
+        await _snapshot(context)
+
+
 async def test_apply_응답의_runKey_자기보고를_신뢰하지_않습니다() -> None:
     context, _ = _context(_reply(apply_response(run_key=NOTE_ID)))
 
     with pytest.raises(LiveContractError):
         await context.apply(parse_tsid(NOTE_ID), run_key=parse_tsid(RUN_KEY), payload=PAYLOAD)
+
+
+async def test_apply_응답의_payloadHash가_요청과_다르면_계약_차단입니다() -> None:
+    body = apply_response()
+    body["data"]["payloadHash"] = "c" * 64
+    context, _ = _context(_reply(body))
+
+    with pytest.raises(LiveContractError):
+        await _apply(context)
+
+
+async def test_apply_응답의_unknown_status는_계약_차단입니다() -> None:
+    context, _ = _context(_reply(apply_response("UNKNOWN")))
+
+    with pytest.raises(LiveContractError):
+        await _apply(context)

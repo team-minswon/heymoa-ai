@@ -108,11 +108,15 @@ def apply_response(status: str = "APPLIED", *, run_key: str = RUN_KEY) -> dict[s
     }
 
 
-ERROR: dict[str, Any] = {
-    "success": False,
-    "data": None,
-    "error": {"code": "FAILURE", "message": "실패했습니다.", "details": None},
-}
+def error_response(code: str) -> dict[str, Any]:
+    return {
+        "success": False,
+        "data": None,
+        "error": {"code": code, "message": "실패했습니다.", "details": None},
+    }
+
+
+ERROR = error_response("FAILURE")
 
 
 def context(handler: Handler) -> tuple[HttpLiveContext, list[httpx.Request]]:
@@ -141,6 +145,10 @@ def transport_error(error_type: type[httpx.TransportError]) -> Handler:
     return handler
 
 
+def invalid_url(_: httpx.Request) -> httpx.Response:
+    raise httpx.InvalidURL("URL 설정이 올바르지 않습니다")
+
+
 async def discover(context: HttpLiveContext) -> object:
     return await context.discover()
 
@@ -151,3 +159,11 @@ async def segments(context: HttpLiveContext) -> object:
 
 async def snapshot_call(context: HttpLiveContext) -> object:
     return await context.snapshot(parse_tsid(NOTE_ID), from_sequence=2, to_sequence=2)
+
+
+async def apply_call(context: HttpLiveContext) -> object:
+    return await context.apply(parse_tsid(NOTE_ID), run_key=parse_tsid(RUN_KEY), payload=PAYLOAD)
+
+
+async def recover(context: HttpLiveContext) -> object:
+    return await context.recover(parse_tsid(NOTE_ID), run_key=parse_tsid(RUN_KEY))

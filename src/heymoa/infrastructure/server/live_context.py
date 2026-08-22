@@ -1,3 +1,5 @@
+from collections.abc import Mapping
+
 import httpx
 from pydantic import BaseModel, ValidationError
 
@@ -30,6 +32,8 @@ from heymoa.infrastructure.server.live_context_mapping import (
     validate_boundary,
 )
 from heymoa.infrastructure.server.schemas.live_context import (
+    INT64_MAX,
+    AppErrorResponse,
     ApplyResponse,
     DiscoveryResponse,
     SegmentsResponse,
@@ -37,6 +41,16 @@ from heymoa.infrastructure.server.schemas.live_context import (
 )
 
 __all__ = ["HttpLiveContext"]
+
+type ErrorCodes = Mapping[int, frozenset[str]]
+_READ_ERROR_CODES: ErrorCodes = {
+    400: frozenset({"BAD_REQUEST"}),
+    401: frozenset({"UNAUTHORIZED"}),
+}
+_APPLY_ERROR_CODES: ErrorCodes = {
+    **_READ_ERROR_CODES,
+    404: frozenset({"NOTE_NOT_FOUND", "CONTEXT_CLASSIFICATION_RUN_NOT_FOUND"}),
+}
 
 
 class HttpLiveContext(LiveSource, LiveRuns):
@@ -46,7 +60,7 @@ class HttpLiveContext(LiveSource, LiveRuns):
     async def discover(self) -> tuple[MeetingDiscovery, ...]:
         path = "/internal/v1/transcript-updates"
         response = await self._get(path, params=None, failure_type=LiveRetryableError)
-        body = _read(response, path, DiscoveryResponse, LiveRetryableError).data
+        body = _read(response, path, DiscoveryResponse, LiveRetryableError, _READ_ERROR_CODES).data
         discoveries: list[MeetingDiscovery] = []
         for item in body.notes:
             validate_boundary(path, item.meeting_ended, item.boundary_sequence, item.max_sequence)
@@ -64,13 +78,15 @@ class HttpLiveContext(LiveSource, LiveRuns):
 
     async def segments(self, note_id: Tsid, *, after_sequence: int) -> SegmentPage:
         note_wire = input_tsid(note_id)
-        if after_sequence < 0:
-            raise LiveContractError("segments: after_sequence는 음수일 수 없습니다")
+        if not 0 <= after_sequence <= INT64_MAX:
+            raise LiveContractError("segments: after_sequence가 signed int64 범위 밖입니다")
         path = f"/internal/v1/notes/{note_wire}/transcript-segments"
         response = await self._get(
-            path, params={"after": after_sequence}, failure_type=LiveRetryableError
+            path,
+            params={"after": after_sequence, "limit": 500},
+            failure_type=LiveRetryableError,
         )
-        body = _read(response, path, SegmentsResponse, LiveRetryableError).data
+        body = _read(response, path, SegmentsResponse, LiveRetryableError, _READ_ERROR_CODES).data
         validate_boundary(path, body.meeting_ended, body.boundary_sequence)
         sequences = tuple(item.sequence for item in body.segments)
         if sequences and sequences != tuple(range(after_sequence + 1, sequences[-1] + 1)):
@@ -89,7 +105,7 @@ class HttpLiveContext(LiveSource, LiveRuns):
         self, note_id: Tsid, *, from_sequence: int, to_sequence: int
     ) -> ClassificationSnapshot:
         note_wire = input_tsid(note_id)
-        if from_sequence < 1 or to_sequence < from_sequence:
+        if not 1 <= from_sequence <= to_sequence <= INT64_MAX:
             raise LiveContractError("snapshot: sequence 범위가 올바르지 않습니다")
         path = f"/internal/v1/notes/{note_wire}/context-classification/snapshot"
         response = await self._get(
@@ -98,10 +114,12 @@ class HttpLiveContext(LiveSource, LiveRuns):
             failure_type=LiveRetryableError,
         )
         if response.status_code == 404:
+            _require_error(response, path, "NOTE_NOT_FOUND")
             raise LiveSnapshotStoppedError(f"{path}: note를 찾을 수 없습니다")
         if response.status_code == 409:
+            _require_error(response, path, "CONTEXT_CLASSIFICATION_SNAPSHOT_STALE")
             raise LiveSnapshotRequeryError(f"{path}: snapshot 범위를 다시 조회해야 합니다")
-        body = _read(response, path, SnapshotResponse, LiveRetryableError).data
+        body = _read(response, path, SnapshotResponse, LiveRetryableError, _READ_ERROR_CODES).data
         if body.note_id != note_wire:
             raise LiveContractError(f"{path}: 응답 noteId가 요청과 다릅니다")
         validate_boundary(path, body.meeting_ended, body.boundary_sequence, body.max_sequence)
@@ -133,11 +151,13 @@ class HttpLiveContext(LiveSource, LiveRuns):
             raise LiveContractError(_failure(path, error)) from error
         except httpx.HTTPError as error:
             raise LiveUnknownApplyResultError(_failure(path, error)) from error
-        if response.status_code == 401:
-            raise LiveAuthError(f"{path}: 인증에 실패했습니다")
-        if response.status_code >= 500:
-            raise LiveUnknownApplyResultError(f"{path}: apply 결과를 확정할 수 없습니다")
-        body = _read(response, path, ApplyResponse, LiveContractError).data
+        body = _read(
+            response,
+            path,
+            ApplyResponse,
+            LiveUnknownApplyResultError,
+            _APPLY_ERROR_CODES,
+        ).data
         if body.run_key != run_wire:
             raise LiveContractError(f"{path}: 응답 runKey가 요청과 다릅니다")
         if body.status == ApplyStatus.REJECTED_INVALID:
@@ -152,8 +172,11 @@ class HttpLiveContext(LiveSource, LiveRuns):
         path = f"/internal/v1/notes/{note_wire}/context-classification/runs/{run_wire}"
         response = await self._get(path, params=None, failure_type=LiveRecoveryTransientError)
         if response.status_code == 404:
+            _require_error(response, path, "CONTEXT_CLASSIFICATION_RUN_NOT_FOUND")
             return None
-        body = _read(response, path, ApplyResponse, LiveRecoveryTransientError).data
+        body = _read(
+            response, path, ApplyResponse, LiveRecoveryTransientError, _READ_ERROR_CODES
+        ).data
         if body.run_key != run_wire:
             raise LiveContractError(f"{path}: 응답 runKey가 요청과 다릅니다")
         if body.status == ApplyStatus.REJECTED_INVALID:
@@ -169,14 +192,11 @@ class HttpLiveContext(LiveSource, LiveRuns):
     ) -> httpx.Response:
         try:
             return await self._client.get(path, params=params)
-        except (
-            httpx.ConnectError,
-            httpx.ConnectTimeout,
-            httpx.ReadError,
-            httpx.ReadTimeout,
-        ) as error:
+        except (httpx.InvalidURL, httpx.UnsupportedProtocol, httpx.LocalProtocolError) as error:
+            raise LiveContractError(_failure(path, error)) from error
+        except httpx.RequestError as error:
             raise failure_type(_failure(path, error)) from error
-        except (httpx.HTTPError, httpx.InvalidURL) as error:
+        except httpx.HTTPError as error:
             raise LiveContractError(_failure(path, error)) from error
 
 
@@ -185,13 +205,27 @@ def _read[B: BaseModel](
     path: str,
     body_type: type[B],
     server_failure_type: type[LiveContextError],
+    error_codes: ErrorCodes,
 ) -> B:
-    if response.status_code == 401:
-        raise LiveAuthError(f"{path}: 인증에 실패했습니다")
     if response.status_code >= 500:
         raise server_failure_type(f"{path}: server가 일시적으로 실패했습니다")
     if response.status_code != 200:
-        raise LiveContractError(f"{path}: 지원하지 않는 HTTP status입니다")
+        code = _parse(response, path, AppErrorResponse).error.code
+        if code not in error_codes.get(response.status_code, frozenset()):
+            raise LiveContractError(f"{path}: HTTP status와 error.code가 계약과 다릅니다")
+        if response.status_code == 401:
+            raise LiveAuthError(f"{path}: 인증에 실패했습니다")
+        raise LiveContractError(f"{path}: server가 요청 계약을 거부했습니다")
+    return _parse(response, path, body_type)
+
+
+def _require_error(response: httpx.Response, path: str, expected_code: str) -> None:
+    code = _parse(response, path, AppErrorResponse).error.code
+    if code != expected_code:
+        raise LiveContractError(f"{path}: HTTP status와 error.code가 계약과 다릅니다")
+
+
+def _parse[B: BaseModel](response: httpx.Response, path: str, body_type: type[B]) -> B:
     try:
         return body_type.model_validate_json(response.content, strict=True)
     except (ValidationError, ValueError) as error:

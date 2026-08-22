@@ -4,6 +4,8 @@ from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, model_validato
 from pydantic.alias_generators import to_camel
 
 __all__ = [
+    "INT64_MAX",
+    "AppErrorResponse",
     "ApplyResponse",
     "CandidateBody",
     "CommittedSegmentBody",
@@ -16,22 +18,43 @@ __all__ = [
 
 type TsidWire = Annotated[str, Field(pattern=r"^[0-9A-F][0-9A-HJKMNP-TV-Z]{12}$")]
 type Sha256Wire = Annotated[str, Field(pattern=r"^[0-9a-f]{64}$")]
+INT64_MIN = -(2**63)
+INT64_MAX = 2**63 - 1
+type Int64Wire = Annotated[int, Field(ge=INT64_MIN, le=INT64_MAX)]
+type NonNegativeInt64Wire = Annotated[Int64Wire, Field(ge=0)]
+type PositiveInt64Wire = Annotated[Int64Wire, Field(ge=1)]
 
 
 class StrictServerBody(BaseModel):
     model_config = ConfigDict(
         alias_generator=to_camel,
-        populate_by_name=True,
         extra="forbid",
         strict=True,
     )
 
 
+class AppErrorDetail(StrictServerBody):
+    field: str
+    message: str
+
+
+class AppError(StrictServerBody):
+    code: str
+    message: str
+    details: tuple[AppErrorDetail, ...] | None
+
+
+class AppErrorResponse(StrictServerBody):
+    success: Literal[False]
+    data: None
+    error: AppError
+
+
 class DiscoveryItem(StrictServerBody):
     note_id: TsidWire
-    max_sequence: Annotated[int, Field(ge=0)]
+    max_sequence: NonNegativeInt64Wire
     meeting_ended: bool
-    boundary_sequence: Annotated[int, Field(ge=0)] | None
+    boundary_sequence: NonNegativeInt64Wire | None
 
 
 class DiscoveryData(StrictServerBody):
@@ -46,10 +69,10 @@ class DiscoveryResponse(StrictServerBody):
 
 class CommittedSegmentBody(StrictServerBody):
     segment_id: TsidWire
-    sequence: Annotated[int, Field(ge=1)]
+    sequence: PositiveInt64Wire
     text: Annotated[str, Field(min_length=1)]
-    started_at_ms: Annotated[int, Field(ge=0)]
-    ended_at_ms: Annotated[int, Field(ge=0)]
+    started_at_ms: NonNegativeInt64Wire
+    ended_at_ms: NonNegativeInt64Wire
     finalized_at: AwareDatetime
     speaker_label: str | None
 
@@ -57,7 +80,7 @@ class CommittedSegmentBody(StrictServerBody):
 class SegmentsData(StrictServerBody):
     segments: tuple[CommittedSegmentBody, ...]
     meeting_ended: bool
-    boundary_sequence: Annotated[int, Field(ge=0)] | None
+    boundary_sequence: NonNegativeInt64Wire | None
 
 
 class SegmentsResponse(StrictServerBody):
@@ -68,29 +91,29 @@ class SegmentsResponse(StrictServerBody):
 
 class TranscriptSegmentBody(StrictServerBody):
     segment_id: TsidWire
-    sequence: Annotated[int, Field(ge=1)]
+    sequence: PositiveInt64Wire
     text: Annotated[str, Field(min_length=1)]
 
 
 class TranscriptBatchBody(StrictServerBody):
-    from_sequence: Annotated[int, Field(ge=1)]
-    to_sequence: Annotated[int, Field(ge=1)]
+    from_sequence: PositiveInt64Wire
+    to_sequence: PositiveInt64Wire
     segments: Annotated[tuple[TranscriptSegmentBody, ...], Field(min_length=1)]
 
 
 class CandidateBody(StrictServerBody):
     candidate_id: TsidWire
-    ordinal: Annotated[int, Field(ge=1)]
-    revision: Annotated[int, Field(ge=1)]
+    ordinal: PositiveInt64Wire
+    revision: PositiveInt64Wire
     kind: Literal[
         "AGENDA", "DECISION", "ACTION_ITEM", "ISSUE", "QUESTION", "STATUS_REPORT", "INSIGHT"
     ]
     status: Literal["OPEN", "CLOSED"]
     close_reason: Literal["RETRACTED", "RESOLVED"] | None
     content: Annotated[str, Field(min_length=1, max_length=500)]
-    created_sequence: Annotated[int, Field(ge=1)]
-    last_evidence_sequence: Annotated[int, Field(ge=1)]
-    ai_semantic_revision_count: Annotated[int, Field(ge=0)]
+    created_sequence: PositiveInt64Wire
+    last_evidence_sequence: PositiveInt64Wire
+    ai_semantic_revision_count: NonNegativeInt64Wire
 
     @model_validator(mode="after")
     def validate_close_reason(self) -> "CandidateBody":
@@ -107,8 +130,8 @@ class SnapshotBody(StrictServerBody):
     snapshot_key: Sha256Wire
     note_id: TsidWire
     meeting_ended: bool
-    max_sequence: Annotated[int, Field(ge=0)]
-    boundary_sequence: Annotated[int, Field(ge=0)] | None
+    max_sequence: NonNegativeInt64Wire
+    boundary_sequence: NonNegativeInt64Wire | None
     batch: TranscriptBatchBody
     before_sequence: tuple[TranscriptSegmentBody, ...]
     candidates: tuple[CandidateBody, ...]
@@ -131,8 +154,8 @@ class ApplyBody(StrictServerBody):
         "REJECTED_STALE",
         "REJECTED_INVALID",
     ]
-    applied_operation_count: Annotated[int, Field(ge=0, le=7)]
-    applied_semantic_unit_count: Annotated[int, Field(ge=0, le=7)]
+    applied_operation_count: Annotated[NonNegativeInt64Wire, Field(le=7)]
+    applied_semantic_unit_count: Annotated[NonNegativeInt64Wire, Field(le=7)]
     applied_at: AwareDatetime | None
 
 
