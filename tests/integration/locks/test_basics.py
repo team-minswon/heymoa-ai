@@ -1,30 +1,14 @@
-"""겹침을 Postgres advisory lock으로 막습니다. **인스턴스가 여럿이어도 동작해야 합니다.**
-
-프로세스 안 자물쇠로는 부족합니다 — 워치독 재요청이 다른 인스턴스로 갈 수 있습니다.
-"""
+"""서로 다른 프로세스에서도 advisory lock의 기본 규칙을 지킵니다."""
 
 import asyncio
-from collections.abc import AsyncGenerator
 
-import pytest
 from sqlalchemy.ext.asyncio import AsyncEngine
 
-from heymoa.infrastructure.persistence.engine import create_engine
 from heymoa.infrastructure.persistence.locks import PgSingleFlight, PgTurnLock
-
-ANALYSIS_ID = "01JLOCK000001"
-CHAT_ID = "0K9GVJT2C4Q2A"
-
-
-@pytest.fixture
-async def engine(schema: str) -> AsyncGenerator[AsyncEngine]:
-    made = create_engine(schema)
-    yield made
-    await made.dispose()
+from tests.integration.locks.support import ANALYSIS_ID, CHAT_ID, backend_pid
 
 
 async def test_먼저_잡은_쪽만_돈다(engine: AsyncEngine) -> None:
-    """두 번째는 거절당하고 조용히 끝냅니다. 기다리지 않습니다."""
     flight = PgSingleFlight(engine)
 
     async with flight.claim(ANALYSIS_ID) as first, flight.claim(ANALYSIS_ID) as second:
@@ -32,7 +16,6 @@ async def test_먼저_잡은_쪽만_돈다(engine: AsyncEngine) -> None:
 
 
 async def test_끝나면_다음_요청이_잡는다(engine: AsyncEngine) -> None:
-    """워치독 재요청은 받아야 합니다. 보관분이 결과를 다시 보냅니다."""
     flight = PgSingleFlight(engine)
 
     async with flight.claim(ANALYSIS_ID) as first:
@@ -42,7 +25,6 @@ async def test_끝나면_다음_요청이_잡는다(engine: AsyncEngine) -> None
 
 
 async def test_다른_잡은_서로_안_막는다(engine: AsyncEngine) -> None:
-    """키가 다르면 같이 돌아야 합니다. 안 그러면 분석이 한 줄로 섭니다."""
     flight = PgSingleFlight(engine)
 
     async with flight.claim(ANALYSIS_ID) as first, flight.claim("01JLOCK000002") as other:
@@ -50,10 +32,6 @@ async def test_다른_잡은_서로_안_막는다(engine: AsyncEngine) -> None:
 
 
 async def test_턴_잠금은_기다린다(engine: AsyncEngine) -> None:
-    """**분석과 다릅니다.** 같은 대화의 두 번째 메시지는 거절이 아니라 차례를 기다립니다.
-
-    거절하면 사용자가 두 번 보낸 메시지 중 하나가 조용히 사라집니다.
-    """
     lock = PgTurnLock(engine)
     order: list[str] = []
 
@@ -78,3 +56,19 @@ async def test_다른_대화는_서로_안_막는다(engine: AsyncEngine) -> Non
         async with asyncio.timeout(1):
             async with lock.hold("0OTHERCHAT001"):
                 pass
+
+
+async def test_try_lock_false는_연결을_폐기하지_않는다(
+    engine: AsyncEngine, peer_engine: AsyncEngine
+) -> None:
+    owner = PgSingleFlight(engine)
+    contender = PgSingleFlight(peer_engine)
+
+    async with owner.claim(ANALYSIS_ID) as claimed:
+        assert claimed
+        before = await backend_pid(peer_engine)
+        async with contender.claim(ANALYSIS_ID) as rejected:
+            assert not rejected
+        after = await backend_pid(peer_engine)
+
+    assert after == before

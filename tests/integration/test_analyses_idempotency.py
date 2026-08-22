@@ -56,7 +56,7 @@ def test_같은_잡을_두_번_받아도_한_번만_분석한다(migrated: str) 
 
     **겹쳐서 도는 경우는 여기서 못 봅니다.** `BackgroundTasks`가 응답 뒤에 직렬로
     돌아서 두 번째 요청이 올 때는 첫 번째가 이미 끝나 있습니다. 진짜 겹침은
-    `test_locks.py`가 Postgres advisory lock으로 직접 봅니다.
+    `tests/integration/locks/`가 Postgres advisory lock으로 직접 봅니다.
     """
     analyzer = CountingAnalyzer()
     callbacks: list[httpx.Request] = []
