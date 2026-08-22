@@ -29,6 +29,8 @@ from heymoa.infrastructure.persistence.live_context.transitions import (
     same_identity,
     to_attempt,
     to_progress,
+    validate_attempt_shape,
+    validate_direct_prepared,
     validate_prepared,
     validate_retry,
 )
@@ -108,7 +110,7 @@ class PgLiveProgressRepository(LiveProgressRepository):
         return None if row is None else to_attempt(row)
 
     async def save_prepared(self, attempt: PreparedAttempt) -> None:
-        validate_prepared(attempt)
+        validate_direct_prepared(attempt)
         async with self._session_factory() as session, session.begin():
             await session.execute(ensure_progress(attempt.note_id))
             session.add(attempt_row(attempt))
@@ -136,6 +138,7 @@ class PgLiveProgressRepository(LiveProgressRepository):
         failure: str | None,
         watermark_sequence: int | None,
     ) -> None:
+        validate_attempt_shape(attempt)
         if status not in COMMIT_STATUSES:
             raise ValueError("commit 가능한 상태를 지정해야 합니다")
         async with self._session_factory() as session, session.begin():

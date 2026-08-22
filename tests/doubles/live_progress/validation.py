@@ -26,12 +26,7 @@ def validate_progress(progress: LiveProgress) -> None:
 
 
 def validate_attempt(attempt: PreparedAttempt) -> None:
-    if (
-        attempt.from_sequence < 0
-        or attempt.to_sequence < attempt.from_sequence
-        or attempt.retry_count < 0
-    ):
-        raise ValueError("attempt fixture의 sequence 범위가 잘못됐습니다")
+    validate_attempt_shape(attempt)
     if attempt.status not in UNRESOLVED:
         raise ValueError("attempt fixture는 unresolved 상태여야 합니다")
     if attempt.status is AttemptStatus.RETRYABLE_FAILURE:
@@ -40,13 +35,30 @@ def validate_attempt(attempt: PreparedAttempt) -> None:
         validate_payload(attempt)
 
 
+def validate_attempt_shape(attempt: PreparedAttempt) -> None:
+    if (
+        attempt.from_sequence < 0
+        or attempt.to_sequence < attempt.from_sequence
+        or attempt.retry_count < 0
+    ):
+        raise ValueError("attempt의 sequence와 retry count가 올바르지 않습니다")
+
+
 def validate_prepared(attempt: PreparedAttempt) -> None:
+    validate_attempt_shape(attempt)
     if attempt.status is not AttemptStatus.PREPARED:
         raise ValueError("완성된 PREPARED attempt가 필요합니다")
     validate_payload(attempt)
 
 
+def validate_direct_prepared(attempt: PreparedAttempt) -> None:
+    validate_prepared(attempt)
+    if attempt.retry_count != 0:
+        raise ValueError("direct PREPARED attempt의 retry count는 0이어야 합니다")
+
+
 def validate_retry(attempt: PreparedAttempt) -> None:
+    validate_attempt_shape(attempt)
     if (
         attempt.status is not AttemptStatus.RETRYABLE_FAILURE
         or any(value is not None for value in payload(attempt))

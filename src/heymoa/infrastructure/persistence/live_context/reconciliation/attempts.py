@@ -21,6 +21,8 @@ from heymoa.infrastructure.persistence.live_context.transitions import (
     advance_watermark,
     committed_retry_count,
     same_identity,
+    validate_attempt_shape,
+    validate_direct_prepared,
     validate_prepared,
     validate_retry,
 )
@@ -49,7 +51,10 @@ async def retry(session: AsyncSession, attempt: PreparedAttempt) -> None:
 
 async def prepared(session: AsyncSession, transition: PreparedTransition) -> None:
     attempt = transition.attempt
-    validate_prepared(attempt)
+    if transition.promotion:
+        validate_prepared(attempt)
+    else:
+        validate_direct_prepared(attempt)
     row = await _lock_attempt(session, attempt.run_key)
     if row is None:
         if transition.promotion:
@@ -67,6 +72,7 @@ async def prepared(session: AsyncSession, transition: PreparedTransition) -> Non
 
 
 async def unknown(session: AsyncSession, transition: UnknownTransition) -> None:
+    validate_attempt_shape(transition.attempt)
     if not transition.failure:
         raise ValueError("미확정 apply 실패 원인이 필요합니다")
     row = await _required_attempt(session, transition.attempt.run_key)
@@ -84,6 +90,7 @@ async def unknown(session: AsyncSession, transition: UnknownTransition) -> None:
 
 
 async def terminal(session: AsyncSession, transition: TerminalTransition) -> None:
+    validate_attempt_shape(transition.attempt)
     if transition.status not in TERMINAL_STATUSES:
         raise ValueError("terminal 상태를 지정해야 합니다")
     row = await _required_attempt(session, transition.attempt.run_key)

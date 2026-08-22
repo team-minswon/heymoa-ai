@@ -16,7 +16,17 @@ TERMINAL_STATUSES = (*WATERMARK_STATUSES, AttemptStatus.STALE)
 COMMIT_STATUSES = (AttemptStatus.UNKNOWN_APPLY_RESULT, *TERMINAL_STATUSES)
 
 
+def validate_attempt_shape(attempt: PreparedAttempt) -> None:
+    if (
+        attempt.from_sequence < 0
+        or attempt.to_sequence < attempt.from_sequence
+        or attempt.retry_count < 0
+    ):
+        raise ValueError("attempt의 sequence와 retry count가 올바르지 않습니다")
+
+
 def validate_prepared(attempt: PreparedAttempt) -> None:
+    validate_attempt_shape(attempt)
     if attempt.status is not AttemptStatus.PREPARED or None in (
         attempt.snapshot_key,
         attempt.payload,
@@ -25,7 +35,14 @@ def validate_prepared(attempt: PreparedAttempt) -> None:
         raise ValueError("완성된 PREPARED attempt가 필요합니다")
 
 
+def validate_direct_prepared(attempt: PreparedAttempt) -> None:
+    validate_prepared(attempt)
+    if attempt.retry_count != 0:
+        raise ValueError("direct PREPARED attempt의 retry count는 0이어야 합니다")
+
+
 def validate_retry(attempt: PreparedAttempt) -> None:
+    validate_attempt_shape(attempt)
     trio = (attempt.snapshot_key, attempt.payload, attempt.payload_hash)
     if (
         attempt.status is not AttemptStatus.RETRYABLE_FAILURE

@@ -13,6 +13,8 @@ from tests.doubles.live_progress.validation import (
     committed_retry_count,
     identity,
     validate_attempt,
+    validate_attempt_shape,
+    validate_direct_prepared,
     validate_prepared,
     validate_progress,
     validate_retry,
@@ -82,7 +84,7 @@ class FakeLiveProgressRepository(LiveProgressRepository):
         return self.attempts.get(note_id)
 
     async def save_prepared(self, attempt: PreparedAttempt) -> None:
-        validate_prepared(attempt)
+        validate_direct_prepared(attempt)
         self._insert_unresolved(attempt)
 
     async def save_retryable_failure(self, attempt: PreparedAttempt) -> None:
@@ -116,6 +118,7 @@ class FakeLiveProgressRepository(LiveProgressRepository):
         failure: str | None,
         watermark_sequence: int | None,
     ) -> None:
+        validate_attempt_shape(attempt)
         if status not in {*TERMINAL, AttemptStatus.UNKNOWN_APPLY_RESULT}:
             raise ValueError("commit 가능한 상태를 지정해야 합니다")
         current = self.attempts.get(attempt.note_id)

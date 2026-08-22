@@ -20,6 +20,8 @@ from tests.doubles.live_progress.validation import (
     require_identity,
     require_payload,
     require_payload_count,
+    validate_attempt_shape,
+    validate_direct_prepared,
     validate_prepared,
     validate_retry,
 )
@@ -54,7 +56,10 @@ async def _retry(repository: FakeLiveProgressRepository, attempt: PreparedAttemp
 
 async def _prepared(repository: FakeLiveProgressRepository, transition: PreparedTransition) -> None:
     attempt = transition.attempt
-    validate_prepared(attempt)
+    if transition.promotion:
+        validate_prepared(attempt)
+    else:
+        validate_direct_prepared(attempt)
     current = repository.find(attempt.run_key)
     if current is None:
         if transition.promotion:
@@ -85,6 +90,7 @@ async def _lane(repository: FakeLiveProgressRepository, transition: LaneBlockTra
 
 
 async def _unknown(repository: FakeLiveProgressRepository, transition: UnknownTransition) -> None:
+    validate_attempt_shape(transition.attempt)
     if not transition.failure:
         raise ValueError("미확정 apply 실패 원인이 필요합니다")
     current = repository.find(transition.attempt.run_key)
@@ -109,6 +115,7 @@ async def _unknown(repository: FakeLiveProgressRepository, transition: UnknownTr
 
 
 async def _terminal(repository: FakeLiveProgressRepository, transition: TerminalTransition) -> None:
+    validate_attempt_shape(transition.attempt)
     if transition.status not in TERMINAL:
         raise ValueError("terminal 상태를 지정해야 합니다")
     current = repository.find(transition.attempt.run_key)
