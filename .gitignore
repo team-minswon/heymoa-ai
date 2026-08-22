@@ -18,6 +18,7 @@ wheels/
 
 # superpowers 세션 산출물 (리뷰 diff·보고서)
 .superpowers/
+.harness/
 
 # 도구 캐시는 전부 .cache/ 로 모은다
 .cache/
