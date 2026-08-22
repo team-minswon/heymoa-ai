@@ -1,44 +1,29 @@
 import hashlib
 import json
-from collections.abc import Callable
-from datetime import UTC, datetime, timedelta, timezone
-from importlib import import_module
+from datetime import datetime, timedelta, timezone
 from typing import cast
 
 import pytest
 
 from heymoa.application.dto.live_context import (
-    AmendDelta,
-    ClassificationResult,
-    ClassificationSnapshot,
-    CorrectDelta,
-    CreateDelta,
     DroppedDelta,
-    ReaffirmDelta,
-    RenderedLine,
-    ResolvedDelta,
-    ResolveDelta,
-    ResolvedEvidence,
-    ResolveResult,
-    RetractDelta,
-    ShortlistedCandidate,
+    JsonValue,
 )
 from heymoa.application.dto.live_dispatch import PreparedApply
-from heymoa.application.identifiers.tsid import Tsid, parse_tsid
-from heymoa.application.interfaces.live.payloads import ApplyPayloadCodec
-from heymoa.domain.value_objects.live_context import (
-    CandidateKind,
-    DropReason,
-    EvidenceRole,
-    LineSource,
-    SelectionChannel,
+from heymoa.application.identifiers.tsid import Tsid
+from heymoa.domain.value_objects.live_context import DropReason
+from heymoa.infrastructure.server.live_context_payload import _canonicalize
+from tests.unit.infrastructure.server.live_context_payload_fixtures import (
+    COMPLETED_AT,
+    SEGMENT,
+    STARTED_AT,
+    TARGET,
+    _all_body,
+    _all_result,
+    _prepare,
+    _result,
 )
 
-RUN_KEY = parse_tsid("0K9GVJT2C4Q2A")
-TARGET = parse_tsid("0K9GVJT2C4Q2B")
-SEGMENT = parse_tsid("0K9GVJT2C4Q2C")
-STARTED_AT = datetime(2026, 8, 21, 1, 2, 3, 123000, tzinfo=UTC)
-COMPLETED_AT = datetime(2026, 8, 21, 1, 2, 3, 456000, tzinfo=UTC)
 SPEC_GOLDEN_BYTES = (
     b'{"drops":[{"rawDelta":{"\xc3\xa9":"Caf\xc3\xa9"}}],'
     b'"runCompletedAt":"2026-08-21T01:02:03.456Z",'
@@ -58,127 +43,11 @@ EMPTY_PAYLOAD_BYTES = (
 )
 
 
-def _codec() -> ApplyPayloadCodec:
-    try:
-        module = import_module("heymoa.infrastructure.server.live_context_payload")
-    except ModuleNotFoundError:
-        pytest.fail("canonical apply payload codec module이 아직 없습니다")
-    codec_type = getattr(module, "CanonicalApplyPayloadCodec", None)
-    assert codec_type is not None
-    return cast(type[ApplyPayloadCodec], codec_type)()
+async def test_실제_DTO유형이_여섯_operation_discriminator를_결정합니다() -> None:
+    body = await _all_body()
 
-
-def _canonicalize(value: object) -> bytes:
-    module = import_module("heymoa.infrastructure.server.live_context_payload")
-    canonicalize = cast(Callable[[object], bytes], vars(module)["_canonicalize"])
-    return canonicalize(value)
-
-
-def _snapshot() -> ClassificationSnapshot:
-    return ClassificationSnapshot(
-        snapshot_key="a" * 64,
-        note_id=parse_tsid("0K9GVJT2C4Q2D"),
-        meeting_ended=False,
-        max_sequence=1,
-        boundary_sequence=None,
-        from_sequence=1,
-        to_sequence=1,
-        batch=(),
-        before_sequence=(),
-        candidates=(),
-    )
-
-
-def _line() -> RenderedLine:
-    return RenderedLine(1, LineSource.BATCH, SEGMENT, 1, 0, 4, "b" * 64)
-
-
-def _evidence(role: EvidenceRole = EvidenceRole.SUPPORTS) -> tuple[ResolvedEvidence, ...]:
-    return (ResolvedEvidence(role, _line()),)
-
-
-def _result(
-    *,
-    deltas: tuple[ResolvedDelta, ...] = (),
-    drops: tuple[DroppedDelta, ...] = (),
-    semantic_unit_count: int = 0,
-) -> ClassificationResult:
-    return ClassificationResult(
-        raw_delta_count=len(deltas) + len(drops),
-        deltas=deltas,
-        drops=drops,
-        line_map=(_line(),) if deltas else (),
-        shortlist=(ShortlistedCandidate(1, TARGET, SelectionChannel.HYBRID),) if deltas else (),
-        partial_invalid=bool(drops),
-        semantic_unit_count=semantic_unit_count,
-        raw_delta_saturated=len(deltas) + len(drops) == 7,
-        semantic_unit_saturated=semantic_unit_count == 7,
-        model_version="model-v1",
-        prompt_version="prompt-v1",
-        tokenizer_version="tokenizer-v1",
-        shortlist_version="v1",
-    )
-
-
-async def _prepare(
-    result: ClassificationResult,
-    *,
-    run_key: Tsid = RUN_KEY,
-    started_at: datetime = STARTED_AT,
-    completed_at: datetime = COMPLETED_AT,
-) -> PreparedApply:
-    return await _codec().prepare(
-        _snapshot(),
-        result,
-        run_key=run_key,
-        run_started_at=started_at,
-        run_completed_at=completed_at,
-    )
-
-
-def _all_operations() -> tuple[ResolvedDelta, ...]:
-    return (
-        CreateDelta(0, CandidateKind.DECISION, "Cafe\u0301", _evidence(), (_line(),)),
-        AmendDelta(1, TARGET, 1, "amend", _evidence(), (_line(),)),
-        CorrectDelta(
-            2,
-            TARGET,
-            1,
-            "correct",
-            _evidence() + _evidence(EvidenceRole.REFUTES),
-            (_line(),),
-        ),
-        RetractDelta(3, TARGET, 1, _evidence(EvidenceRole.RETRACTS), (_line(),)),
-        ResolveDelta(
-            4,
-            TARGET,
-            1,
-            (
-                ResolveResult(0, CandidateKind.DECISION, "answer", _evidence(), (_line(),)),
-                ResolveResult(1, CandidateKind.INSIGHT, "detail", _evidence(), (_line(),)),
-            ),
-        ),
-        ReaffirmDelta(5, TARGET, 1, _evidence(), (_line(),)),
-    )
-
-
-async def test_실제_DTO유형으로_여섯_operation과_중첩_provenance를_직렬화합니다() -> None:
-    drops = (
-        DroppedDelta(
-            6,
-            DropReason.SCHEMA_INVALID,
-            {
-                "operation": "MALICIOUS_SELF_REPORT",
-                "nested": {"e\u0301": "Cafe\u0301"},
-                "numbers": [True, 1, 1.5],
-            },
-        ),
-    )
-
-    prepared = await _prepare(_result(deltas=_all_operations(), drops=drops, semantic_unit_count=7))
-    body = json.loads(prepared.payload)
-
-    assert [item["operation"] for item in body["deltas"]] == [
+    deltas = cast(list[dict[str, object]], body["deltas"])
+    assert [item["operation"] for item in deltas] == [
         "CREATE",
         "AMEND",
         "CORRECT",
@@ -186,13 +55,46 @@ async def test_실제_DTO유형으로_여섯_operation과_중첩_provenance를_�
         "RESOLVE",
         "REAFFIRM",
     ]
-    assert [item["resultKind"] for item in body["deltas"][4]["results"]] == [
-        "DECISION",
-        "INSIGHT",
+    assert cast(list[dict[str, object]], body["drops"])[0]["rawDelta"] == {
+        "operation": "MALICIOUS_SELF_REPORT",
+        "nested": {"\u00e9": "Caf\u00e9"},
+        "numbers": [True, 1, 1.5],
+    }
+
+
+async def test_RESOLVE_results는_중첩_evidence와_contextAnchors를_보존합니다() -> None:
+    deltas = cast(list[dict[str, object]], (await _all_body())["deltas"])
+
+    assert deltas[4]["results"] == [
+        {
+            "resultOrdinal": 0,
+            "resultKind": "DECISION",
+            "content": "answer",
+            "evidence": [{"role": "SUPPORTS", "line": 1}],
+            "contextAnchors": [1],
+        },
+        {
+            "resultOrdinal": 1,
+            "resultKind": "INSIGHT",
+            "content": "detail",
+            "evidence": [{"role": "SUPPORTS", "line": 1}],
+            "contextAnchors": [1],
+        },
     ]
-    assert body["deltas"][0]["content"] == "Caf\u00e9"
-    assert body["deltas"][0]["evidence"] == [{"role": "SUPPORTS", "line": 1}]
-    assert body["deltas"][0]["contextAnchors"] == [1]
+
+
+async def test_CREATE와_drop의_NFC_provenance를_보존합니다() -> None:
+    body = await _all_body()
+    deltas = cast(list[dict[str, object]], body["deltas"])
+
+    assert deltas[0] == {
+        "outputOrdinal": 0,
+        "operation": "CREATE",
+        "resultKind": "DECISION",
+        "content": "Caf\u00e9",
+        "evidence": [{"role": "SUPPORTS", "line": 1}],
+        "contextAnchors": [1],
+    }
     assert body["drops"] == [
         {
             "outputOrdinal": 6,
@@ -204,6 +106,12 @@ async def test_실제_DTO유형으로_여섯_operation과_중첩_provenance를_�
             },
         }
     ]
+
+
+async def test_renderedLineMap과_shortlist를_보존합니다() -> None:
+    prepared = await _prepare(_all_result())
+    body = cast(dict[str, object], json.loads(prepared.payload))
+
     assert body["renderedLineMap"] == [
         {
             "line": 1,
@@ -244,8 +152,18 @@ def test_APP_452_Python_Kotlin_golden_bytes와_hash를_재현합니다() -> None
     assert hashlib.sha256(canonical).hexdigest() == SPEC_GOLDEN_HASH
 
 
-async def test_NFC정규화뒤_같아지는_key는_덮어쓰지_않고_거부합니다() -> None:
-    drops = (DroppedDelta(0, DropReason.SCHEMA_INVALID, {"e\u0301": 1, "\u00e9": 2}),)
+@pytest.mark.parametrize(
+    "raw_delta",
+    [
+        {"e\u0301": 1, "\u00e9": 2},
+        {"outer": [{"e\u0301": 1, "\u00e9": 2}]},
+    ],
+    ids=["top-level", "nested-list-object"],
+)
+async def test_NFC정규화뒤_같아지는_key는_깊이와_무관하게_거부합니다(
+    raw_delta: dict[str, object],
+) -> None:
+    drops = (DroppedDelta(0, DropReason.SCHEMA_INVALID, cast(JsonValue, raw_delta)),)
 
     with pytest.raises(ValueError):
         await _prepare(_result(drops=drops))

@@ -1057,7 +1057,7 @@ requires-dist = [
     { name = "pydantic", specifier = ">=2.13.4" },
     { name = "pydantic-settings", specifier = ">=2.14.2" },
     { name = "python-dotenv", specifier = ">=1.2.2" },
-    { name = "rfc8785", specifier = ">=0.1.4" },
+    { name = "rfc8785", specifier = "==0.1.4" },
     { name = "sqlalchemy", specifier = ">=2.0.51" },
     { name = "tiktoken", specifier = "==0.13.0" },
     { name = "tsidpy", specifier = ">=1.1.5" },
