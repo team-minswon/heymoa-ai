@@ -34,6 +34,8 @@ async def repository(migrated: str) -> AsyncIterator[RepositoryFixture]:
         await connection.execute(text("TRUNCATE live_context_attempts, live_context_progress"))
     factory = create_session_factory(engine)
     yield PgLiveProgressRepository(factory), factory
+    async with engine.begin() as connection:
+        await connection.execute(text("TRUNCATE live_context_attempts, live_context_progress"))
     await engine.dispose()
 
 

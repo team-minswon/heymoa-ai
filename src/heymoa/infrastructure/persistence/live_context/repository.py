@@ -1,11 +1,13 @@
-from sqlalchemy import select
+from sqlalchemy import exists, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from heymoa.application.dto.live_dispatch import LiveProgress, PreparedAttempt
-from heymoa.application.identifiers.tsid import Tsid
+from heymoa.application.dto.live_transitions import DurableTransition
+from heymoa.application.identifiers.tsid import Tsid, parse_tsid
 from heymoa.application.interfaces.live.progress import LiveProgressRepository
 from heymoa.domain.value_objects.live_dispatch import AttemptStatus, LaneStatus
 from heymoa.infrastructure.persistence.live_context.ledger import lock_attempt, lock_ledger
+from heymoa.infrastructure.persistence.live_context.reconciliation import reconcile
 from heymoa.infrastructure.persistence.live_context.rows import (
     LiveContextAttemptRow,
     LiveContextProgressRow,
@@ -42,6 +44,28 @@ class PgLiveProgressRepository(LiveProgressRepository):
         async with self._session_factory() as session:
             row = await session.get(LiveContextProgressRow, str(note_id))
         return None if row is None else to_progress(row)
+
+    async def pending_note_ids(self) -> tuple[Tsid, ...]:
+        unresolved = exists().where(
+            LiveContextAttemptRow.note_id == LiveContextProgressRow.note_id,
+            LiveContextAttemptRow.status.in_(status.value for status in UNRESOLVED_STATUSES),
+        )
+        statement = (
+            select(LiveContextProgressRow.note_id)
+            .where(
+                LiveContextProgressRow.lane_status == LaneStatus.ACTIVE.value,
+                or_(
+                    unresolved,
+                    LiveContextProgressRow.boundary_sequence.is_(None),
+                    LiveContextProgressRow.watermark_sequence
+                    < LiveContextProgressRow.boundary_sequence,
+                ),
+            )
+            .order_by(LiveContextProgressRow.note_id)
+        )
+        async with self._session_factory() as session:
+            note_ids = (await session.scalars(statement)).all()
+        return tuple(parse_tsid(note_id) for note_id in note_ids)
 
     async def save_boundary(self, note_id: Tsid, boundary_sequence: int) -> LiveProgress:
         if boundary_sequence < 0:
@@ -127,6 +151,10 @@ class PgLiveProgressRepository(LiveProgressRepository):
                     failure,
                     watermark_sequence,
                 )
+
+    async def reconcile_timeout(self, transition: DurableTransition) -> None:
+        async with self._session_factory() as session, session.begin():
+            await reconcile(session, transition)
 
 
 def _can_promote(row: LiveContextAttemptRow, attempt: PreparedAttempt) -> bool:
