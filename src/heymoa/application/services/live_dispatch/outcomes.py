@@ -29,7 +29,7 @@ class OutcomeWriter:
         self._runs = runs
         self._repository = repository
 
-    async def recover(self, attempt: PreparedAttempt, intent: CycleIntent) -> None:
+    async def recover(self, attempt: PreparedAttempt, intent: CycleIntent) -> AttemptStatus | None:
         try:
             payload, payload_hash = self._payload(attempt)
             intent.transition = None
@@ -39,39 +39,40 @@ class OutcomeWriter:
                 expected_payload_hash=payload_hash,
             )
             if result is None:
-                await self.apply(attempt, intent, payload)
-            else:
-                await self.apply_result(attempt, result, intent)
+                return await self.apply(attempt, intent, payload)
+            return await self.apply_result(attempt, result, intent)
         except LiveRecoveryTransientError:
-            return
+            return attempt.status
         except LiveAuthError as error:
             await self.block(attempt.note_id, LaneStatus.BLOCKED_AUTH, error, intent)
         except LiveContractError as error:
             await self.block(attempt.note_id, LaneStatus.BLOCKED_CONTRACT, error, intent)
+        return None
 
     async def apply(
         self,
         attempt: PreparedAttempt,
         intent: CycleIntent,
         payload: bytes | None = None,
-    ) -> None:
+    ) -> AttemptStatus | None:
         try:
             body = payload if payload is not None else self._payload(attempt)[0]
             intent.transition = UnknownTransition(attempt, CYCLE_TIMEOUT)
             result = await self._runs.apply(attempt.note_id, run_key=attempt.run_key, payload=body)
-            await self.apply_result(attempt, result, intent)
+            return await self.apply_result(attempt, result, intent)
         except LiveRetryableError:
-            return
+            return AttemptStatus.PREPARED
         except LiveUnknownApplyResultError as error:
             await self.unknown(attempt, error, intent)
         except LiveAuthError as error:
             await self.block(attempt.note_id, LaneStatus.BLOCKED_AUTH, error, intent)
         except LiveContractError as error:
             await self.block(attempt.note_id, LaneStatus.BLOCKED_CONTRACT, error, intent)
+        return None
 
     async def apply_result(
         self, attempt: PreparedAttempt, result: ApplyResult, intent: CycleIntent
-    ) -> None:
+    ) -> AttemptStatus | None:
         outcomes = {
             ApplyStatus.APPLIED: (AttemptStatus.PROCESSED, attempt.to_sequence),
             ApplyStatus.PARTIAL_RECORDED: (AttemptStatus.PROCESSED, attempt.to_sequence),
@@ -81,12 +82,12 @@ class OutcomeWriter:
         outcome = outcomes.get(result.status)
         if outcome is None:
             await self.block(attempt.note_id, LaneStatus.BLOCKED_CONTRACT, result.failure, intent)
-            return
-        await self.terminal(attempt, outcome[0], result.failure, outcome[1], intent)
+            return None
+        return await self.terminal(attempt, outcome[0], result.failure, outcome[1], intent)
 
     async def retry(
         self, pending: PendingAttempt, failure: BaseException | str, intent: CycleIntent
-    ) -> None:
+    ) -> AttemptStatus:
         failed = pending.failed(self.failure(failure) or "retry")
         if failed.retry_count == MAX_FAILURES:
             await self.terminal(
@@ -96,13 +97,14 @@ class OutcomeWriter:
                 failed.to_sequence,
                 intent,
             )
-            return
+            return AttemptStatus.ABANDONED
         intent.transition = RetryFailureTransition(failed)
         await self._repository.save_retryable_failure(failed)
+        return AttemptStatus.RETRYABLE_FAILURE
 
     async def unknown(
         self, attempt: PreparedAttempt, failure: BaseException | str, intent: CycleIntent
-    ) -> None:
+    ) -> AttemptStatus:
         reason = self.failure(failure) or "unknown"
         intent.transition = UnknownTransition(attempt, reason)
         await self._repository.commit_terminal(
@@ -111,6 +113,7 @@ class OutcomeWriter:
             failure=reason,
             watermark_sequence=None,
         )
+        return AttemptStatus.UNKNOWN_APPLY_RESULT
 
     async def terminal(
         self,
@@ -119,7 +122,7 @@ class OutcomeWriter:
         failure: BaseException | str | None,
         watermark: int | None,
         intent: CycleIntent,
-    ) -> None:
+    ) -> AttemptStatus:
         reason = self.failure(failure)
         intent.transition = TerminalTransition(attempt, status, reason, watermark)
         await self._repository.commit_terminal(
@@ -128,6 +131,7 @@ class OutcomeWriter:
             failure=reason,
             watermark_sequence=watermark,
         )
+        return status
 
     async def block(
         self,

@@ -45,13 +45,14 @@ class LiveContextClassifier(ContextClassifier):
 def build_live_context_classifier(
     models: ModelRegistry,
     prompts: PromptSource,
+    tokenizer: TokenCodec | None = None,
 ) -> ContextClassifier:
     """배포에 고정한 모델·토크나이저·정책을 한 자리에서 조립합니다."""
     policy = ClassificationPolicy(prompt=LIVE_CONTEXT_NODE.prompt)
     return LiveContextClassifier(
         models.chat_model(LIVE_CONTEXT_NODE),
         prompts,
-        TiktokenCodec(),
+        tokenizer or TiktokenCodec(),
         policy,
         LIVE_CONTEXT_NODE,
     )

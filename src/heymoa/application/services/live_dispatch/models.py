@@ -3,7 +3,56 @@ from dataclasses import dataclass
 from heymoa.application.dto.live_context import ClassificationSnapshot
 from heymoa.application.dto.live_dispatch import PreparedApply, PreparedAttempt
 from heymoa.application.identifiers.tsid import Tsid
-from heymoa.domain.value_objects.live_dispatch import AttemptStatus
+from heymoa.domain.value_objects.live_dispatch import AttemptStatus, BatchGate, LaneStatus
+
+_OBSERVABLE_ERROR_TYPES = frozenset(
+    {
+        "CYCLE_TIMEOUT",
+        "IndexError",
+        "KeyError",
+        "LiveAuthError",
+        "LiveContractError",
+        "LiveRecoveryTransientError",
+        "LiveRetryableError",
+        "LiveSnapshotRequeryError",
+        "LiveSnapshotStoppedError",
+        "LiveUnknownApplyResultError",
+        "RuntimeError",
+        "TimeoutError",
+        "TypeError",
+        "ValueError",
+    }
+)
+
+
+def observable_error_type(value: str | None) -> str | None:
+    return value if value in _OBSERVABLE_ERROR_TYPES else None
+
+
+@dataclass(frozen=True, slots=True)
+class DispatchNoteReport:
+    note_id: Tsid
+    run_key: Tsid | None = None
+    from_sequence: int | None = None
+    to_sequence: int | None = None
+    gate: BatchGate | None = None
+    attempt_status: AttemptStatus | None = None
+    lane_status: LaneStatus | None = None
+    lock_missed: bool = False
+    error_type: str | None = None
+
+
+@dataclass(frozen=True, slots=True)
+class DispatchTickReport:
+    notes: tuple[DispatchNoteReport, ...] = ()
+    discovery_blocked: bool = False
+
+
+@dataclass(frozen=True, slots=True)
+class DispatchExecutionReport:
+    attempt_status: AttemptStatus | None = None
+    lane_status: LaneStatus | None = None
+    error_type: str | None = None
 
 
 @dataclass(frozen=True, slots=True)

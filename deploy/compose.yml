@@ -35,6 +35,8 @@ services:
       SERVER_BASE_URL: http://10.30.12.229:8080
       LANGFUSE_ENVIRONMENT: production
       LOG_LEVEL: INFO
+      # APP-451/453 생성 계약을 pin하고 server를 먼저 배포하기 전에는 켜지 않습니다.
+      LIVE_CONTEXT_ENABLED: "false"
 
       # 파일 로깅(APP-255). 아래 바인드 마운트와 같은 경로여야 합니다.
       # **이 파일은 포렌식 사본이지 Grafana로 백필되는 경로가 아닙니다** — OTLP로 보내던

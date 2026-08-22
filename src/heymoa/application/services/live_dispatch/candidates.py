@@ -42,9 +42,15 @@ async def _discover(source: LiveSource) -> tuple[MeetingDiscovery, ...] | None:
         for discovery in discoveries:
             validate_discovery(discovery)
         return discoveries
-    except LiveRetryableError:
-        logger.warning("실시간 discovery 실패를 격리했습니다", exc_info=True)
+    except LiveRetryableError as error:
+        logger.warning(
+            "실시간 discovery 실패를 격리했습니다: error_type=%s",
+            type(error).__name__,
+        )
         return ()
-    except (LiveAuthError, LiveContractError, ValueError):
-        logger.exception("실시간 discovery 계약 위반으로 주기를 중단했습니다")
+    except (LiveAuthError, LiveContractError, ValueError) as error:
+        logger.error(
+            "실시간 discovery 계약 위반으로 주기를 중단했습니다: error_type=%s",
+            type(error).__name__,
+        )
         return None

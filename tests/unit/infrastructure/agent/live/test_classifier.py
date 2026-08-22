@@ -237,3 +237,22 @@ async def test_production_factory는_canonical_model과_tokenizer를_같이_조�
     assert LIVE_CONTEXT_NODE.effort is Effort.LOW
     assert result.model_version == "gpt-5.6-luna/low"
     assert result.tokenizer_version.startswith("tiktoken:")
+
+
+@pytest.mark.asyncio
+async def test_production_factory는_주입한_tokenizer를_graph와_공유한다() -> None:
+    model = CapturingModel()
+
+    class RecordingRegistry:
+        def chat_model(self, _spec: NodeSpec) -> BaseChatModel:
+            return cast(BaseChatModel, model)
+
+    classifier = build_live_context_classifier(
+        cast(ModelRegistry, RecordingRegistry()),
+        StaticPrompts({LIVE_CONTEXT_NODE.prompt: "system prompt"}),
+        tokenizer=WordCodec(),
+    )
+
+    result = await classifier.classify(_snapshot(), run_key=parse_tsid("0K9GVJT2C4Q2A"))
+
+    assert result.tokenizer_version == "test:word"

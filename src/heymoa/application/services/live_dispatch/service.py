@@ -2,7 +2,7 @@ import logging
 from collections.abc import Callable
 from contextlib import AbstractContextManager
 from dataclasses import dataclass
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from typing import Any
 
 from anyio import fail_after
@@ -33,7 +33,12 @@ from heymoa.application.services.live_dispatch.candidates import (
 )
 from heymoa.application.services.live_dispatch.deadlines import Deadline
 from heymoa.application.services.live_dispatch.execution import AttemptExecutor
-from heymoa.application.services.live_dispatch.models import ExpectedSnapshot, PendingAttempt
+from heymoa.application.services.live_dispatch.models import (
+    DispatchNoteReport,
+    DispatchTickReport,
+    ExpectedSnapshot,
+    PendingAttempt,
+)
 from heymoa.application.services.live_dispatch.validation import (
     validate_discovery,
     validate_page,
@@ -59,6 +64,8 @@ class _Dependencies:
     repository: LiveProgressRepository
     tokenizer: TokenCodec
     running: SingleFlight
+    token_threshold: int
+    time_threshold: timedelta
 
 
 class LiveDispatchService:
@@ -77,8 +84,17 @@ class LiveDispatchService:
         deadline: Deadline = _fail_after,
         reconciliation_deadline: Deadline = _shielded_fail_after,
         enabled: bool = True,
+        token_threshold: int = 150,
+        time_threshold_seconds: float = 15.0,
     ) -> None:
-        self._deps = _Dependencies(source, repository, tokenizer, running)
+        self._deps = _Dependencies(
+            source,
+            repository,
+            tokenizer,
+            running,
+            token_threshold,
+            timedelta(seconds=time_threshold_seconds),
+        )
         self._clock = clock or (lambda: datetime.now(UTC))
         self._new_run_key = run_key_factory
         self._enabled = enabled
@@ -92,65 +108,88 @@ class LiveDispatchService:
             reconciliation_deadline,
         )
 
-    async def tick(self) -> None:
+    async def tick(self) -> DispatchTickReport:
         if not self._enabled:
-            return
+            return DispatchTickReport()
         candidates = await load_candidates(self._deps.source, self._deps.repository)
         if candidates is None:
-            return
+            return DispatchTickReport(discovery_blocked=True)
+        reports: list[DispatchNoteReport] = []
         for candidate in candidates:
             try:
                 async with self._deps.running.claim(str(candidate.note_id)) as claimed:
                     if claimed:
-                        await self._tick_note(candidate)
-            except Exception:  # noqa: BLE001
-                logger.exception(
-                    "실시간 note 처리를 격리했습니다",
+                        reports.append(await self._tick_note(candidate))
+                    else:
+                        reports.append(DispatchNoteReport(candidate.note_id, lock_missed=True))
+            except Exception as error:  # noqa: BLE001
+                logger.error(
+                    "실시간 note 처리를 격리했습니다: error_type=%s",
+                    type(error).__name__,
                     extra={"note_id": str(candidate.note_id)},
                 )
-                continue
+                reports.append(
+                    DispatchNoteReport(candidate.note_id, error_type=type(error).__name__)
+                )
+        return DispatchTickReport(tuple(reports))
 
-    async def _tick_note(self, candidate: DispatchCandidate) -> None:
+    async def _tick_note(self, candidate: DispatchCandidate) -> DispatchNoteReport:
         progress = await self._deps.repository.get(candidate.note_id)
         if progress is not None and progress.lane_status is not LaneStatus.ACTIVE:
-            return
+            return DispatchNoteReport(candidate.note_id, lane_status=progress.lane_status)
         try:
             if candidate.discovery is not None:
                 validate_discovery(candidate.discovery, progress)
         except (LiveContractError, ValueError) as error:
             await self._block(candidate.note_id, LaneStatus.BLOCKED_CONTRACT, error)
-            return
+            return DispatchNoteReport(candidate.note_id, lane_status=LaneStatus.BLOCKED_CONTRACT)
         attempt = await self._deps.repository.unresolved(candidate.note_id)
         if attempt is not None:
-            await self._resume(attempt, progress)
-            return
+            return await self._resume(attempt, progress)
         if self._completed(progress):
-            return
-        await self._start(candidate.note_id, progress)
+            return DispatchNoteReport(candidate.note_id)
+        return await self._start(candidate.note_id, progress)
 
-    async def _resume(self, attempt: PreparedAttempt, progress: LiveProgress | None) -> None:
+    async def _resume(
+        self, attempt: PreparedAttempt, progress: LiveProgress | None
+    ) -> DispatchNoteReport:
         if attempt.status in (AttemptStatus.PREPARED, AttemptStatus.UNKNOWN_APPLY_RESULT):
-            await self._executor.recover(attempt)
-            return
-        pending = PendingAttempt.from_retry(attempt)
-        expected = ExpectedSnapshot(
-            boundary_sequence=progress.boundary_sequence if progress else None,
-            minimum_max_sequence=attempt.to_sequence,
+            outcome = await self._executor.recover(attempt)
+        else:
+            pending = PendingAttempt.from_retry(attempt)
+            expected = ExpectedSnapshot(
+                boundary_sequence=progress.boundary_sequence if progress else None,
+                minimum_max_sequence=attempt.to_sequence,
+            )
+            outcome = await self._executor.execute(pending, expected)
+        return DispatchNoteReport(
+            attempt.note_id,
+            attempt.run_key,
+            attempt.from_sequence,
+            attempt.to_sequence,
+            attempt_status=outcome.attempt_status,
+            lane_status=outcome.lane_status,
+            error_type=outcome.error_type,
         )
-        await self._executor.execute(pending, expected)
 
-    async def _start(self, note_id: Tsid, progress: LiveProgress | None) -> None:
+    async def _start(self, note_id: Tsid, progress: LiveProgress | None) -> DispatchNoteReport:
         loaded = await self._load_page(note_id, progress)
-        if loaded is None:
-            return
+        if isinstance(loaded, DispatchNoteReport):
+            return loaded
         progress, page = loaded
         try:
-            selection = select_batch(page, now=self._clock(), tokenizer=self._deps.tokenizer)
+            selection = select_batch(
+                page,
+                now=self._clock(),
+                tokenizer=self._deps.tokenizer,
+                token_threshold=self._deps.token_threshold,
+                time_threshold=self._deps.time_threshold,
+            )
         except ValueError as error:
             await self._block(note_id, LaneStatus.BLOCKED_CONTRACT, error)
-            return
+            return DispatchNoteReport(note_id, lane_status=LaneStatus.BLOCKED_CONTRACT)
         if selection is None:
-            return
+            return DispatchNoteReport(note_id)
         pending = PendingAttempt(
             self._new_run_key(),
             note_id,
@@ -159,19 +198,29 @@ class LiveDispatchService:
         )
         minimum = page.segments[-1].sequence if page.segments else pending.to_sequence
         expected = ExpectedSnapshot(progress.boundary_sequence, minimum)
-        await self._executor.execute(pending, expected)
+        outcome = await self._executor.execute(pending, expected)
+        return DispatchNoteReport(
+            note_id,
+            pending.run_key,
+            pending.from_sequence,
+            pending.to_sequence,
+            selection.gate,
+            outcome.attempt_status,
+            outcome.lane_status,
+            error_type=outcome.error_type,
+        )
 
     async def _load_page(
         self, note_id: Tsid, progress: LiveProgress | None
-    ) -> tuple[LiveProgress, SegmentPage] | None:
+    ) -> tuple[LiveProgress, SegmentPage] | DispatchNoteReport:
         progress = progress or LiveProgress(note_id, 0, None)
         page = await self._read_page(note_id, progress)
-        if page is None:
-            return None
+        if isinstance(page, DispatchNoteReport):
+            return page
         if progress.boundary_sequence is None and page.boundary_sequence is not None:
             saved = await self._executor.save_boundary(note_id, page.boundary_sequence)
             if not saved:
-                return None
+                return DispatchNoteReport(note_id, error_type="CYCLE_TIMEOUT")
             progress = LiveProgress(
                 note_id,
                 progress.watermark_sequence,
@@ -181,22 +230,38 @@ class LiveDispatchService:
             )
         return progress, page
 
-    async def _read_page(self, note_id: Tsid, progress: LiveProgress) -> SegmentPage | None:
+    async def _read_page(
+        self, note_id: Tsid, progress: LiveProgress
+    ) -> SegmentPage | DispatchNoteReport:
         try:
             page = await self._deps.source.segments(
                 note_id, after_sequence=progress.watermark_sequence
             )
             validate_page(note_id, page, progress)
             return page
-        except LiveRetryableError:
-            return None
+        except LiveRetryableError as error:
+            return DispatchNoteReport(note_id, error_type=type(error).__name__)
         except LiveSnapshotStoppedError as error:
             await self._block(note_id, LaneStatus.STOPPED_NOT_FOUND, error)
+            return DispatchNoteReport(
+                note_id,
+                lane_status=LaneStatus.STOPPED_NOT_FOUND,
+                error_type=type(error).__name__,
+            )
         except LiveAuthError as error:
             await self._block(note_id, LaneStatus.BLOCKED_AUTH, error)
+            return DispatchNoteReport(
+                note_id,
+                lane_status=LaneStatus.BLOCKED_AUTH,
+                error_type=type(error).__name__,
+            )
         except (LiveContractError, ValueError) as error:
             await self._block(note_id, LaneStatus.BLOCKED_CONTRACT, error)
-        return None
+            return DispatchNoteReport(
+                note_id,
+                lane_status=LaneStatus.BLOCKED_CONTRACT,
+                error_type=type(error).__name__,
+            )
 
     @staticmethod
     def _completed(progress: LiveProgress | None) -> bool:

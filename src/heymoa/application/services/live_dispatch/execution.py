@@ -3,7 +3,15 @@ from datetime import datetime
 
 from heymoa.application.dto.live_context import ClassificationResult, ClassificationSnapshot
 from heymoa.application.dto.live_dispatch import PreparedAttempt
-from heymoa.application.dto.live_transitions import BoundaryTransition, PreparedTransition
+from heymoa.application.dto.live_transitions import (
+    BoundaryTransition,
+    DurableTransition,
+    LaneBlockTransition,
+    PreparedTransition,
+    RetryFailureTransition,
+    TerminalTransition,
+    UnknownTransition,
+)
 from heymoa.application.identifiers.tsid import Tsid
 from heymoa.application.interfaces.live.classifier import ContextClassifier
 from heymoa.application.interfaces.live.errors import (
@@ -21,7 +29,12 @@ from heymoa.application.services.live_dispatch.deadlines import (
     CycleRunner,
     Deadline,
 )
-from heymoa.application.services.live_dispatch.models import ExpectedSnapshot, PendingAttempt
+from heymoa.application.services.live_dispatch.models import (
+    DispatchExecutionReport,
+    ExpectedSnapshot,
+    PendingAttempt,
+    observable_error_type,
+)
 from heymoa.application.services.live_dispatch.outcomes import OutcomeWriter
 from heymoa.application.services.live_dispatch.validation import validate_snapshot
 from heymoa.domain.value_objects.live_dispatch import AttemptStatus, LaneStatus
@@ -46,19 +59,32 @@ class AttemptExecutor:
         self._cycles = CycleRunner(repository, deadline, reconciliation_deadline)
         self._outcomes = OutcomeWriter(runs, repository)
 
-    async def execute(self, pending: PendingAttempt, expected: ExpectedSnapshot) -> None:
+    async def execute(
+        self, pending: PendingAttempt, expected: ExpectedSnapshot
+    ) -> DispatchExecutionReport:
         intent = CycleIntent(self._outcomes.timeout_retry(pending))
+        result: AttemptStatus | None = None
 
         async def action(current: CycleIntent) -> None:
-            await self._execute(pending, expected, current)
+            nonlocal result
+            result = await self._execute(pending, expected, current)
 
         await self._cycles.run(action, intent)
+        return _execution_report(intent.transition, result)
 
-    async def recover(self, attempt: PreparedAttempt) -> None:
+    async def recover(self, attempt: PreparedAttempt) -> DispatchExecutionReport:
+        result: AttemptStatus | None = None
+
         async def action(intent: CycleIntent) -> None:
-            await self._outcomes.recover(attempt, intent)
+            nonlocal result
+            result = await self._outcomes.recover(attempt, intent)
 
-        await self._cycles.run(action)
+        intent = CycleIntent()
+        await self._cycles.run(action, intent)
+        report = _execution_report(intent.transition, result)
+        if report.attempt_status is None and report.lane_status is None:
+            return DispatchExecutionReport(attempt_status=attempt.status)
+        return report
 
     async def save_boundary(self, note_id: Tsid, boundary_sequence: int) -> bool:
         transition = BoundaryTransition(note_id, boundary_sequence)
@@ -71,20 +97,20 @@ class AttemptExecutor:
 
     async def _execute(
         self, pending: PendingAttempt, expected: ExpectedSnapshot, intent: CycleIntent
-    ) -> None:
+    ) -> AttemptStatus | None:
         snapshot = await self._snapshot(pending, expected, intent)
         if snapshot is None:
-            return
+            return None
         classified = await self._classify(pending, snapshot, intent)
         if classified is None:
-            return
+            return None
         result, started_at, completed_at = classified
         prepared = await self._prepare(pending, snapshot, result, started_at, completed_at, intent)
         if prepared is None:
-            return
+            return None
         intent.transition = PreparedTransition(prepared, promotion=bool(pending.retry_count))
         await self._save_prepared(pending, prepared)
-        await self._outcomes.apply(prepared, intent)
+        return await self._outcomes.apply(prepared, intent)
 
     async def _snapshot(
         self,
@@ -107,6 +133,8 @@ class AttemptExecutor:
                 await self._outcomes.terminal(
                     pending.durable_retry(), AttemptStatus.STALE, error, None, intent
                 )
+            else:
+                intent.transition = None
         except LiveSnapshotStoppedError as error:
             await self._outcomes.block(pending.note_id, LaneStatus.STOPPED_NOT_FOUND, error, intent)
         except LiveAuthError as error:
@@ -175,3 +203,39 @@ class AttemptExecutor:
             await self._repository.promote_prepared(prepared)
         else:
             await self._repository.save_prepared(prepared)
+
+
+def _execution_report(
+    transition: DurableTransition | None,
+    completed_status: AttemptStatus | None,
+) -> DispatchExecutionReport:
+    report = _transition_report(transition)
+    if completed_status is not None and report.attempt_status is not completed_status:
+        return DispatchExecutionReport(attempt_status=completed_status)
+    return report
+
+
+def _transition_report(transition: DurableTransition | None) -> DispatchExecutionReport:
+    if isinstance(transition, RetryFailureTransition):
+        return DispatchExecutionReport(
+            attempt_status=AttemptStatus.RETRYABLE_FAILURE,
+            error_type=observable_error_type(transition.attempt.failure),
+        )
+    if isinstance(transition, TerminalTransition):
+        return DispatchExecutionReport(
+            attempt_status=transition.status,
+            error_type=observable_error_type(transition.failure),
+        )
+    if isinstance(transition, UnknownTransition):
+        return DispatchExecutionReport(
+            attempt_status=AttemptStatus.UNKNOWN_APPLY_RESULT,
+            error_type=observable_error_type(transition.failure),
+        )
+    if isinstance(transition, PreparedTransition):
+        return DispatchExecutionReport(attempt_status=AttemptStatus.PREPARED)
+    if isinstance(transition, LaneBlockTransition):
+        return DispatchExecutionReport(
+            lane_status=transition.status,
+            error_type=observable_error_type(transition.failure),
+        )
+    return DispatchExecutionReport()
