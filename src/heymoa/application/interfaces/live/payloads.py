@@ -1,4 +1,5 @@
 from abc import ABC, abstractmethod
+from datetime import datetime
 
 from heymoa.application.dto.live_context import ClassificationResult, ClassificationSnapshot
 from heymoa.application.dto.live_dispatch import PreparedApply
@@ -15,4 +16,6 @@ class ApplyPayloadCodec(ABC):
         result: ClassificationResult,
         *,
         run_key: Tsid,
+        run_started_at: datetime,
+        run_completed_at: datetime,
     ) -> PreparedApply: ...

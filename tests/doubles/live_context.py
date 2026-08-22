@@ -1,3 +1,5 @@
+from datetime import datetime
+
 from heymoa.application.dto.live_context import ClassificationResult, ClassificationSnapshot
 from heymoa.application.dto.live_dispatch import (
     ApplyResult,
@@ -77,7 +79,9 @@ class FakeLiveRuns(LiveRuns):
 class FakeApplyPayloadCodec(ApplyPayloadCodec):
     def __init__(self, prepared: PreparedApply) -> None:
         self.prepared = prepared
-        self.calls: list[tuple[ClassificationSnapshot, ClassificationResult, Tsid]] = []
+        self.calls: list[
+            tuple[ClassificationSnapshot, ClassificationResult, Tsid, datetime, datetime]
+        ] = []
 
     async def prepare(
         self,
@@ -85,8 +89,10 @@ class FakeApplyPayloadCodec(ApplyPayloadCodec):
         result: ClassificationResult,
         *,
         run_key: Tsid,
+        run_started_at: datetime,
+        run_completed_at: datetime,
     ) -> PreparedApply:
-        self.calls.append((snapshot, result, run_key))
+        self.calls.append((snapshot, result, run_key, run_started_at, run_completed_at))
         return self.prepared
 
 
