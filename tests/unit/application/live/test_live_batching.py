@@ -2,13 +2,19 @@ from datetime import UTC, datetime, timedelta
 
 import pytest
 
-from heymoa.application.dto.live_dispatch import CommittedSegment, PreparedApply, SegmentPage
+from heymoa.application.dto.live_dispatch import (
+    CommittedSegment,
+    LiveProgress,
+    PreparedApply,
+    PreparedAttempt,
+    SegmentPage,
+)
 from heymoa.application.identifiers.tsid import parse_tsid
 from heymoa.application.interfaces.live.payloads import ApplyPayloadCodec
 from heymoa.application.policies.live_batching import select_batch
-from heymoa.domain.value_objects.live_dispatch import BatchGate
+from heymoa.domain.value_objects.live_dispatch import AttemptStatus, BatchGate
 from heymoa.infrastructure.llm.tokenizer import TiktokenCodec
-from tests.doubles.live_context import FakeApplyPayloadCodec
+from tests.doubles.live_context import FakeApplyPayloadCodec, FakeLiveProgressRepository
 
 NOW = datetime(2026, 8, 22, 1, 0, tzinfo=UTC)
 TOKENIZER = TiktokenCodec()
@@ -27,11 +33,16 @@ def _page(
     *segments: CommittedSegment,
     meeting_ended: bool = False,
     boundary_sequence: int | None = None,
+    max_sequence: int | None = None,
 ) -> SegmentPage:
     return SegmentPage(
         note_id=parse_tsid("0K9GVJT2C4Q2A"),
         meeting_ended=meeting_ended,
-        max_sequence=segments[-1].sequence if segments else 0,
+        max_sequence=max_sequence
+        if max_sequence is not None
+        else segments[-1].sequence
+        if segments
+        else 0,
         boundary_sequence=boundary_sequence,
         segments=segments,
     )
@@ -133,6 +144,17 @@ def test_종료_회의의_threshold_미달_final_tail은_경계에서_묶습니�
     assert selection.segments == page.segments
 
 
+def test_종료_partial_page는_경계에_도달하기_전에는_final_tail로_묶지_않습니다() -> None:
+    page = _page(
+        _segment(10, "가" * 149),
+        meeting_ended=True,
+        boundary_sequence=20,
+        max_sequence=20,
+    )
+
+    assert select_batch(page, now=NOW, tokenizer=TOKENIZER) is None
+
+
 def test_boundary_0은_segment없이_묶지_않습니다() -> None:
     page = _page(meeting_ended=True, boundary_sequence=0)
 
@@ -166,3 +188,45 @@ def test_공용_payload_fake는_준비된_bytes를_계약_유형으로_보관합
 
     assert isinstance(codec, ApplyPayloadCodec)
     assert codec.prepared is prepared
+
+
+async def test_progress_fake는_boundary_0을_watermark와_독립적으로_저장합니다() -> None:
+    note_id = parse_tsid("0K9GVJT2C4Q2A")
+    repository = FakeLiveProgressRepository()
+
+    saved = await repository.save_boundary(note_id, 0)
+
+    assert saved == LiveProgress(note_id=note_id, watermark_sequence=0, boundary_sequence=0)
+    assert await repository.get(note_id) == saved
+
+
+async def test_progress_fake의_terminal_commit은_watermark를_전진하고_boundary를_보존합니다() -> (
+    None
+):
+    note_id = parse_tsid("0K9GVJT2C4Q2A")
+    repository = FakeLiveProgressRepository(
+        progress={note_id: LiveProgress(note_id, watermark_sequence=9, boundary_sequence=20)}
+    )
+    attempt = PreparedAttempt(
+        run_key=parse_tsid("0K9GVJT2C4Q2B"),
+        note_id=note_id,
+        from_sequence=10,
+        to_sequence=12,
+        snapshot_key="a" * 64,
+        payload=b"{}",
+        payload_hash="b" * 64,
+        status=AttemptStatus.PREPARED,
+        retry_count=0,
+        failure=None,
+    )
+
+    await repository.commit_terminal(
+        attempt,
+        status=AttemptStatus.PROCESSED,
+        failure=None,
+        watermark_sequence=12,
+    )
+
+    assert await repository.get(note_id) == LiveProgress(
+        note_id, watermark_sequence=12, boundary_sequence=20
+    )

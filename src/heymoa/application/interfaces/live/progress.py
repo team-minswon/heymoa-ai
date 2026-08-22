@@ -12,6 +12,9 @@ class LiveProgressRepository(ABC):
     async def get(self, note_id: Tsid) -> LiveProgress | None: ...
 
     @abstractmethod
+    async def save_boundary(self, note_id: Tsid, boundary_sequence: int) -> LiveProgress: ...
+
+    @abstractmethod
     async def unresolved(self, note_id: Tsid) -> PreparedAttempt | None: ...
 
     @abstractmethod

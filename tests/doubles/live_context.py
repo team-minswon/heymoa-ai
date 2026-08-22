@@ -103,6 +103,18 @@ class FakeLiveProgressRepository(LiveProgressRepository):
     async def get(self, note_id: Tsid) -> LiveProgress | None:
         return self.progress.get(note_id)
 
+    async def save_boundary(self, note_id: Tsid, boundary_sequence: int) -> LiveProgress:
+        current = self.progress.get(note_id)
+        if current is not None and current.boundary_sequence not in (None, boundary_sequence):
+            raise AssertionError("종료 경계는 바꿀 수 없습니다")
+        saved = LiveProgress(
+            note_id,
+            watermark_sequence=current.watermark_sequence if current is not None else 0,
+            boundary_sequence=boundary_sequence,
+        )
+        self.progress[note_id] = saved
+        return saved
+
     async def unresolved(self, note_id: Tsid) -> PreparedAttempt | None:
         return self.attempts.get(note_id)
 
@@ -118,6 +130,13 @@ class FakeLiveProgressRepository(LiveProgressRepository):
         watermark_sequence: int | None,
     ) -> None:
         self.commits.append((attempt, status, failure, watermark_sequence))
+        if watermark_sequence is not None:
+            current = self.progress.get(attempt.note_id)
+            self.progress[attempt.note_id] = LiveProgress(
+                attempt.note_id,
+                watermark_sequence,
+                current.boundary_sequence if current is not None else None,
+            )
         self.attempts.pop(attempt.note_id, None)
 
 

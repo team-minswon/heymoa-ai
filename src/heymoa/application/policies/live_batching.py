@@ -32,7 +32,9 @@ def select_batch(
     if prefix is not None:
         return BatchSelection(prefix, BatchGate.TOKEN)
     if page.meeting_ended:
-        return BatchSelection(page.segments, BatchGate.BOUNDARY)
+        if page.segments[-1].sequence == page.boundary_sequence:
+            return BatchSelection(page.segments, BatchGate.BOUNDARY)
+        return None
     if now - page.segments[0].finalized_at >= time_threshold:
         return BatchSelection(page.segments, BatchGate.TIME)
     return None
