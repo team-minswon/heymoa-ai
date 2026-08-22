@@ -36,7 +36,7 @@
 | `src/heymoa/infrastructure/persistence/live_context/` | (신규) | SQLAlchemy row, local pending query, progress·attempt·timeout intent 원자 저장 adapter |
 | `src/heymoa/infrastructure/persistence/locks.py` | advisory unlock을 취소된 scope에서 기다림 | bounded shield release와 실패 connection 폐기 |
 | `src/heymoa/infrastructure/workers/live_dispatch.py` | (신규) | tick 반복, 장애 backoff, cancellation 전파 |
-| `src/heymoa/infrastructure/config/settings.py` | runtime 설정 | activation, threshold, polling, retry 설정 추가 |
+| `src/heymoa/infrastructure/config/settings.py` | runtime 설정 | activation, token/time threshold, polling 설정 추가. `max_failures=3`은 durable 전이와 함께 코드에 고정 |
 | `src/heymoa/infrastructure/container.py` | classifier까지만 조립 | 같은 classifier·tokenizer를 worker와 공유하고 task 수명 관리 |
 | `src/heymoa/infrastructure/agent/live/classifier.py` | factory 내부에서 tokenizer 생성 | `TokenCodec`을 주입받아 worker와 동일 instance 공유 |
 | `src/heymoa/infrastructure/server/live_contract.py` | (신규) | build의 생성 계약 artifact hash pin과 배포된 server revision preflight |
@@ -95,9 +95,9 @@ APP-466이 raw segment와 candidate를 조합해 snapshot을 복제하지 않는
 
 ### 6. Worker 수명·설정·관측과 container 조립
 
-- 바꾸는 것: `LIVE_CONTEXT_ENABLED=false` 기본값, 시작 threshold와 주기 설정, 반복 worker와 service-level metric/log를 추가한다. Classifier factory가 `TokenCodec`을 주입받게 바꾸어 Container가 APP-452 classifier와 worker에 하나의 `TiktokenCodec` instance를 넘기고, shutdown에서 HTTP·DB보다 worker를 먼저 취소·await한다
-- 증명할 것: factory 기존 호출자는 optional tokenizer fallback으로 호환되고, 주입한 codec version이 graph 결과 `tokenizer_version`에 쓰인다. disabled면 server/model/DB 호출 0회, service가 note 하나의 실패를 격리한 뒤 worker 반복이 계속됨, lock miss 무호출, cancellation 전파, task leak 없음, token/time/boundary gate 및 attempt outcome을 text 없이 관측
-- 검증: `uv run pytest tests/unit/infrastructure/test_live_dispatch_worker.py tests/unit/infrastructure/test_container.py tests/integration/test_live_context_dispatch.py -q`
+- 바꾸는 것: `LIVE_CONTEXT_ENABLED=false` 기본값, token/time threshold와 polling 설정, 반복 worker를 추가한다. `max_failures=3`은 현재 persistence가 2→3 terminal만 허용하므로 runtime override로 열지 않는다. Service는 typed `DispatchTickReport`를 반환하고 worker는 note/run/range/status/error type 로그와 gate/outcome 저-cardinality metric을 분리해 남긴다. Classifier factory가 `TokenCodec`을 주입받게 바꾸어 Container가 APP-452 classifier와 worker에 하나의 `TiktokenCodec` instance를 넘긴다. Task 7 전에는 enabled startup을 fail-closed sentinel로 거부하고 production compose에 false를 명시한다
+- 증명할 것: factory 기존 호출자는 optional tokenizer fallback으로 호환되고, 주입한 codec version이 graph 결과 `tokenizer_version`에 쓰인다. Disabled면 live server/model/DB 호출과 worker task 0회다. Service가 note 하나의 실패를 typed report로 격리한 뒤 worker 반복이 계속되고, empty success와 failure를 구분한다. Lock miss 무호출, cancellation 전파, task leak 없음, token/time/boundary gate 및 attempt outcome을 transcript/model/payload text나 exception message 없이 관측한다. Metric에는 note/run/hash/range를 싣지 않는다. Shutdown은 worker cancel/await → prompt audit cancel/await → observability flush → HTTP → checkpoint pool → DB engine 순서이며 startup 중간 실패·worker 조기 종료에도 같은 수명 규칙을 지킨다
+- 검증: `uv run pytest tests/unit/infrastructure/config/test_settings.py tests/unit/infrastructure/test_live_dispatch_worker.py tests/unit/infrastructure/test_container.py tests/unit/infrastructure/agent/live/test_classifier.py tests/integration/test_live_context_dispatch.py -q`
 - 되돌리기: activation 기본값이 false라 조립 commit을 revert하면 기존 서비스 수명으로 돌아간다
 
 ### 7. 생성 계약 pin과 전체 회귀
