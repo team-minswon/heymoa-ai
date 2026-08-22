@@ -1,12 +1,18 @@
 from dataclasses import replace
 
 import pytest
-from tests.doubles.live_context import FakeLiveProgressRepository
+from tests.doubles.live_context import (
+    FakeApplyPayloadCodec,
+    FakeContextClassifier,
+    FakeLiveProgressRepository,
+)
 from tests.unit.application.live.dispatch.data import (
     NOTE,
+    PAYLOAD,
     PAYLOAD_HASH,
     RUN,
     _attempt,
+    _result,
     _snapshot,
 )
 from tests.unit.application.live.dispatch.fakes import _ScriptedRuns, _service
@@ -16,6 +22,8 @@ from heymoa.application.dto.live_dispatch import (
     ApplyResult,
     LiveProgress,
     MeetingDiscovery,
+    PreparedApply,
+    PreparedAttempt,
     SegmentPage,
 )
 from heymoa.domain.value_objects.live_dispatch import ApplyStatus, AttemptStatus, LaneStatus
@@ -31,7 +39,7 @@ async def test_completed_progress의_PREPARED와_UNKNOWN은_GET_first로_복구�
     progress = LiveProgress(NOTE, 1, 1)
     attempt = _attempt(status)
     repository = FakeLiveProgressRepository(progress={NOTE: progress}, attempts={NOTE: attempt})
-    source = RecordingSource()
+    source = RecordingSource((MeetingDiscovery(NOTE, True, 1, 1),))
     runs = _ScriptedRuns(recoveries=[ApplyResult(ApplyStatus.APPLIED)])
 
     await _service(source=source, runs=runs, repository=repository).tick()
@@ -50,7 +58,7 @@ async def test_completed_progress의_RETRYABLE은_같은_attempt를_재개합니
         payload_hash=None,
     )
     repository = FakeLiveProgressRepository(progress={NOTE: progress}, attempts={NOTE: attempt})
-    source = RecordingSource()
+    source = RecordingSource((MeetingDiscovery(NOTE, True, 1, 1),))
     snapshot = replace(
         _snapshot(),
         meeting_ended=True,
@@ -66,6 +74,59 @@ async def test_completed_progress의_RETRYABLE은_같은_attempt를_재개합니
     assert runs.snapshot_calls == [(NOTE, 1, 1)]
     assert source.segment_calls == []
     assert NOTE not in repository.attempts
+
+
+def _unresolved(status: AttemptStatus) -> PreparedAttempt:
+    if status is AttemptStatus.RETRYABLE_FAILURE:
+        return _attempt(status, retry_count=1, payload=None, payload_hash=None)
+    return _attempt(status)
+
+
+@pytest.mark.parametrize(
+    "status",
+    [
+        AttemptStatus.PREPARED,
+        AttemptStatus.UNKNOWN_APPLY_RESULT,
+        AttemptStatus.RETRYABLE_FAILURE,
+    ],
+)
+@pytest.mark.parametrize(
+    "discovery",
+    [
+        MeetingDiscovery(NOTE, False, 2, None),
+        MeetingDiscovery(NOTE, True, 2, 2),
+        MeetingDiscovery(NOTE, False, 0, None),
+    ],
+)
+async def test_persisted_boundary와_불일치한_discovery는_unresolved보다_먼저_차단합니다(
+    status: AttemptStatus,
+    discovery: MeetingDiscovery,
+) -> None:
+    progress = LiveProgress(NOTE, 0, 1)
+    attempt = _unresolved(status)
+    repository = FakeLiveProgressRepository(progress={NOTE: progress}, attempts={NOTE: attempt})
+    source = RecordingSource((discovery,))
+    runs = _ScriptedRuns()
+    classifier = FakeContextClassifier(_result())
+    codec = FakeApplyPayloadCodec(PreparedApply(PAYLOAD, PAYLOAD_HASH))
+
+    await _service(
+        source=source,
+        runs=runs,
+        classifier=classifier,
+        codec=codec,
+        repository=repository,
+    ).tick()
+
+    saved = repository.progress[NOTE]
+    assert saved.lane_status is LaneStatus.BLOCKED_CONTRACT
+    assert repository.attempts[NOTE] == attempt
+    assert source.segment_calls == []
+    assert runs.snapshot_calls == []
+    assert runs.recovery_calls == []
+    assert runs.apply_calls == []
+    assert classifier.calls == []
+    assert codec.calls == []
 
 
 async def test_watermark보다_작은_새_종료경계는_save전에_contract_lane을_막습니다() -> None:
