@@ -1,0 +1,174 @@
+# ruff: noqa: F403, F405, I001
+from tests.unit.application.live.dispatch.data import *
+from tests.unit.application.live.dispatch.fakes import *
+
+
+async def test_codec_canonicalization_실패는_retry가_아니라_contract_lane을_막습니다() -> None:
+    repository = FakeLiveProgressRepository()
+    runs = _ScriptedRuns(snapshots=[_snapshot()])
+    codec = _ScriptedCodec([ValueError("canonical")])
+
+    await _service(runs=runs, codec=codec, repository=repository).tick()
+
+    assert repository.attempts == {}
+    assert repository.commits == []
+    assert (await repository.get(NOTE)).lane_status is LaneStatus.BLOCKED_CONTRACT  # type: ignore[union-attr]
+
+
+async def test_REJECTED_INVALID는_PREPARED를_보존하고_contract_lane을_막습니다() -> None:
+    repository = FakeLiveProgressRepository()
+    runs = _ScriptedRuns(
+        snapshots=[_snapshot()],
+        applies=[ApplyResult(ApplyStatus.REJECTED_INVALID)],
+    )
+
+    await _service(runs=runs, repository=repository).tick()
+
+    assert repository.attempts[NOTE].status is AttemptStatus.PREPARED
+    assert (await repository.get(NOTE)).lane_status is LaneStatus.BLOCKED_CONTRACT  # type: ignore[union-attr]
+
+
+async def test_recovery_contract_block은_attempt를_보존합니다() -> None:
+    attempt = _attempt(AttemptStatus.PREPARED)
+    repository = FakeLiveProgressRepository(attempts={NOTE: attempt})
+    runs = _ScriptedRuns(recoveries=[LiveContractError("hash mismatch")])
+
+    await _service(runs=runs, repository=repository).tick()
+
+    assert repository.attempts[NOTE] == attempt
+    assert (await repository.get(NOTE)).lane_status is LaneStatus.BLOCKED_CONTRACT  # type: ignore[union-attr]
+
+
+async def test_PREPARED_저장_직후_crash는_다음_tick에_GET_first로_복구합니다() -> None:
+    repository = _CrashAfterPrepared()
+    runs = _ScriptedRuns(
+        snapshots=[_snapshot()],
+        recoveries=[ApplyResult(ApplyStatus.APPLIED)],
+    )
+    classifier = FakeContextClassifier(_result())
+    service = _service(runs=runs, classifier=classifier, repository=repository)
+
+    with pytest.raises(_Crash):
+        await service.tick()
+    await service.tick()
+
+    assert len(classifier.calls) == 1
+    assert runs.apply_calls == []
+    assert runs.recovery_calls == [(NOTE, RUN, PAYLOAD_HASH)]
+
+
+async def test_첫_durable_write전_crash는_새_runKey와_classifier를_허용합니다() -> None:
+    next_run = parse_tsid("0K9GVJT2C4Q2D")
+    repository = FakeLiveProgressRepository()
+    runs = _ScriptedRuns(
+        snapshots=[_snapshot(), _snapshot()],
+        applies=[ApplyResult(ApplyStatus.APPLIED)],
+    )
+    classifier = _ScriptedClassifier([_Crash(), _result()])
+    run_keys = _RunKeys(RUN, next_run)
+    service = _service(
+        runs=runs,
+        classifier=classifier,
+        repository=repository,
+        run_keys=run_keys,
+        clock=_Clock(NOW, NOW, NOW, NOW, COMPLETED),
+    )
+
+    with pytest.raises(_Crash):
+        await service.tick()
+    await service.tick()
+
+    assert repository.commits[0][0].run_key == next_run
+    assert classifier.calls == [(_snapshot(), RUN), (_snapshot(), next_run)]
+
+
+async def test_PUT_commit_직후_crash는_다음_tick에_GET_first로_복구합니다() -> None:
+    repository = FakeLiveProgressRepository()
+    runs = _ScriptedRuns(
+        snapshots=[_snapshot()],
+        applies=[_Crash()],
+        recoveries=[ApplyResult(ApplyStatus.APPLIED)],
+    )
+    classifier = FakeContextClassifier(_result())
+    service = _service(runs=runs, classifier=classifier, repository=repository)
+
+    with pytest.raises(_Crash):
+        await service.tick()
+    await service.tick()
+
+    assert len(classifier.calls) == 1
+    assert runs.recovery_calls == [(NOTE, RUN, PAYLOAD_HASH)]
+
+
+async def test_cancellation은_retry로_바꾸지_않고_전파합니다() -> None:
+    repository = FakeLiveProgressRepository()
+    runs = _ScriptedRuns(snapshots=[_snapshot()])
+    classifier = _ScriptedClassifier([asyncio.CancelledError()])
+
+    with pytest.raises(asyncio.CancelledError):
+        await _service(runs=runs, classifier=classifier, repository=repository).tick()
+
+    assert repository.attempts == {}
+    assert repository.commits == []
+
+
+async def test_종료_backlog는_tick마다_평시_batch_하나씩_처리합니다() -> None:
+    service, runs, repository = _backlog_scenario()
+
+    await service.tick()
+    assert len(runs.apply_calls) == 1
+    assert (await repository.get(NOTE)).watermark_sequence == 2  # type: ignore[union-attr]
+    await service.tick()
+    assert len(runs.apply_calls) == 2
+    assert (await repository.get(NOTE)).watermark_sequence == 4  # type: ignore[union-attr]
+    await service.tick()
+
+    assert len(runs.apply_calls) == 3
+    assert (await repository.get(NOTE)).watermark_sequence == 5  # type: ignore[union-attr]
+
+
+def _backlog_scenario() -> tuple[
+    LiveDispatchService,
+    _ScriptedRuns,
+    FakeLiveProgressRepository,
+]:
+    segments = tuple(
+        CommittedSegment(SEGMENT, sequence, "가" * 75, NOW) for sequence in range(1, 6)
+    )
+    source = _PagingSource(segments, boundary=5)
+    runs = _ScriptedRuns(
+        snapshots=_ended_snapshots(),
+        applies=[ApplyResult(ApplyStatus.APPLIED)] * 3,
+    )
+    repository = FakeLiveProgressRepository()
+    run_keys = _RunKeys(
+        RUN,
+        parse_tsid("0K9GVJT2C4Q2D"),
+        parse_tsid("0K9GVJT2C4Q2E"),
+    )
+    return (
+        _service(
+            source=source,
+            runs=runs,
+            repository=repository,
+            run_keys=run_keys,
+            clock=_Clock(*(NOW, NOW, COMPLETED) * 3),
+        ),
+        runs,
+        repository,
+    )
+
+
+def _ended_snapshots() -> list[ClassificationSnapshot]:
+    return [
+        replace(
+            _snapshot(),
+            snapshot_key=key * 64,
+            meeting_ended=True,
+            max_sequence=5,
+            boundary_sequence=5,
+            from_sequence=from_sequence,
+            to_sequence=to_sequence,
+        )
+        for key, from_sequence, to_sequence in (("b", 1, 2), ("c", 3, 4), ("d", 5, 5))
+    ]
