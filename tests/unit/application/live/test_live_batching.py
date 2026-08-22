@@ -1,3 +1,4 @@
+from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 
 import pytest
@@ -214,6 +215,39 @@ async def test_progress_fake의_terminal_commit은_watermark를_전진하고_bou
     assert await repository.get(note_id) == LiveProgress(
         note_id, watermark_sequence=12, boundary_sequence=20
     )
+
+
+async def test_progress_fake는_UNKNOWN_APPLY_RESULT를_unresolved로_보존합니다() -> None:
+    note_id = parse_tsid("0K9GVJT2C4Q2A")
+    attempt = PreparedAttempt(
+        run_key=parse_tsid("0K9GVJT2C4Q2B"),
+        note_id=note_id,
+        from_sequence=10,
+        to_sequence=12,
+        snapshot_key="a" * 64,
+        payload=b"{}",
+        payload_hash="b" * 64,
+        status=AttemptStatus.PREPARED,
+        retry_count=1,
+        failure=None,
+    )
+    repository = FakeLiveProgressRepository(
+        progress={note_id: LiveProgress(note_id, 9, 20)}, attempts={note_id: attempt}
+    )
+
+    await repository.commit_terminal(
+        attempt,
+        status=AttemptStatus.UNKNOWN_APPLY_RESULT,
+        failure="apply 결과 미확정",
+        watermark_sequence=None,
+    )
+
+    assert await repository.unresolved(note_id) == replace(
+        attempt,
+        status=AttemptStatus.UNKNOWN_APPLY_RESULT,
+        failure="apply 결과 미확정",
+    )
+    assert await repository.get(note_id) == LiveProgress(note_id, 9, 20)
 
 
 async def test_progress_fake의_lane_block과_resume은_진행과_attempt를_보존합니다() -> None:

@@ -169,7 +169,7 @@ class FakeLiveProgressRepository(LiveProgressRepository):
         if current is not None and (
             current.status is not AttemptStatus.RETRYABLE_FAILURE
             or _identity(current) != _identity(attempt)
-            or attempt.retry_count < current.retry_count
+            or attempt.retry_count not in (current.retry_count, current.retry_count + 1)
             or (attempt.retry_count == current.retry_count and attempt.failure != current.failure)
         ):
             raise ValueError("retry attempt의 identity와 count는 바꿀 수 없습니다")
@@ -196,17 +196,39 @@ class FakeLiveProgressRepository(LiveProgressRepository):
         failure: str | None,
         watermark_sequence: int | None,
     ) -> None:
-        self.commits.append((attempt, status, failure, watermark_sequence))
-        if watermark_sequence is not None:
+        if status not in (
+            AttemptStatus.UNKNOWN_APPLY_RESULT,
+            AttemptStatus.STALE,
+            AttemptStatus.PROCESSED,
+            AttemptStatus.ABANDONED,
+        ):
+            raise ValueError("commit 가능한 상태를 지정해야 합니다")
+        current_attempt = self.attempts.get(attempt.note_id, attempt)
+        if _identity(current_attempt) != _identity(attempt):
+            raise ValueError("attempt의 identity는 바꿀 수 없습니다")
+        retry_count = _committed_retry_count(current_attempt, attempt, status)
+        committed = replace(
+            current_attempt,
+            status=status,
+            retry_count=retry_count,
+            failure=failure,
+        )
+        if status in (AttemptStatus.PROCESSED, AttemptStatus.ABANDONED):
+            if watermark_sequence != current_attempt.to_sequence:
+                raise ValueError("watermark는 attempt 종료 sequence와 같아야 합니다")
             current = self.progress.get(attempt.note_id)
             self.progress[attempt.note_id] = LiveProgress(
                 attempt.note_id,
-                watermark_sequence,
+                current_attempt.to_sequence,
                 current.boundary_sequence if current is not None else None,
                 current.lane_status if current is not None else LaneStatus.ACTIVE,
                 current.lane_failure if current is not None else None,
             )
-        self.attempts.pop(attempt.note_id, None)
+        self.commits.append((attempt, status, failure, watermark_sequence))
+        if status is AttemptStatus.UNKNOWN_APPLY_RESULT:
+            self.attempts[attempt.note_id] = committed
+        else:
+            self.attempts.pop(attempt.note_id, None)
 
 
 def _identity(attempt: PreparedAttempt) -> tuple[Tsid, Tsid, int, int]:
@@ -216,6 +238,20 @@ def _identity(attempt: PreparedAttempt) -> tuple[Tsid, Tsid, int, int]:
         attempt.from_sequence,
         attempt.to_sequence,
     )
+
+
+def _committed_retry_count(
+    current: PreparedAttempt,
+    attempt: PreparedAttempt,
+    status: AttemptStatus,
+) -> int:
+    if current.status is not AttemptStatus.RETRYABLE_FAILURE:
+        return current.retry_count
+    if status is AttemptStatus.STALE:
+        return current.retry_count
+    if status is AttemptStatus.ABANDONED and current.retry_count == 2 and attempt.retry_count == 3:
+        return attempt.retry_count
+    raise ValueError("retry attempt의 terminal count 전이가 올바르지 않습니다")
 
 
 class FakeContextClassifier(ContextClassifier):

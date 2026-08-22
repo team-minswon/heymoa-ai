@@ -189,14 +189,172 @@ async def test_retryable_failure는_같은_row의_count와_failure를_누적한�
     assert await store.unresolved(NOTE) == second
 
 
+async def test_retry_count_2는_세번째_실패에서_ABANDONED_count_3으로_닫힌다(
+    repository: RepositoryFixture,
+) -> None:
+    store, factory = repository
+    retry = _retry(retry_count=2, failure="두 번째 실패")
+    await store.save_boundary(NOTE, 3)
+    await store.save_retryable_failure(retry)
+
+    await store.commit_terminal(
+        replace(retry, retry_count=3),
+        status=AttemptStatus.ABANDONED,
+        failure="세 번째 실패",
+        watermark_sequence=3,
+    )
+
+    async with factory() as session:
+        stored = (
+            await session.execute(
+                text(
+                    "SELECT status, retry_count, failure FROM live_context_attempts "
+                    "WHERE run_key = :run_key"
+                ),
+                {"run_key": str(retry.run_key)},
+            )
+        ).one()
+    assert stored == (AttemptStatus.ABANDONED.value, 3, "세 번째 실패")
+    assert await store.get(NOTE) == LiveProgress(NOTE, 3, 3)
+
+
+async def test_row_lock_뒤_stale_retry_count로_ABANDONED를_commit하지_않는다(
+    repository: RepositoryFixture,
+) -> None:
+    store, factory = repository
+    stale = _retry(retry_count=1, failure="첫 실패")
+    await store.save_boundary(NOTE, 3)
+    await store.save_retryable_failure(stale)
+
+    async with factory() as newer_writer, newer_writer.begin():
+        await newer_writer.execute(
+            text(
+                "UPDATE live_context_attempts SET retry_count = 2, failure = '두 번째 실패' "
+                "WHERE run_key = :run_key"
+            ),
+            {"run_key": str(stale.run_key)},
+        )
+        closing = asyncio.create_task(
+            store.commit_terminal(
+                stale,
+                status=AttemptStatus.ABANDONED,
+                failure="stale 세 번째 실패",
+                watermark_sequence=3,
+            )
+        )
+        await asyncio.sleep(0.05)
+        assert not closing.done(), "terminal writer는 최신 retry count의 row lock을 기다려야 합니다"
+
+    with pytest.raises(ValueError):
+        await closing
+    assert await store.unresolved(NOTE) == replace(stale, retry_count=2, failure="두 번째 실패")
+    assert await store.get(NOTE) == LiveProgress(NOTE, 0, 3)
+
+
+async def test_retry_count를_건너뛰어_ABANDONED로_닫지_않는다(
+    repository: RepositoryFixture,
+) -> None:
+    store, _ = repository
+    current = _retry(retry_count=2, failure="두 번째 실패")
+    await store.save_boundary(NOTE, 3)
+    await store.save_retryable_failure(current)
+
+    with pytest.raises(ValueError):
+        await store.commit_terminal(
+            replace(current, retry_count=4),
+            status=AttemptStatus.ABANDONED,
+            failure="count 건너뜀",
+            watermark_sequence=3,
+        )
+
+    assert await store.unresolved(NOTE) == current
+    assert await store.get(NOTE) == LiveProgress(NOTE, 0, 3)
+
+
+async def test_retry에서_STALE로_닫을_때_DB의_retry_count를_보존한다(
+    repository: RepositoryFixture,
+) -> None:
+    store, factory = repository
+    current = _retry(retry_count=2, failure="두 번째 실패")
+    await store.save_retryable_failure(current)
+
+    await store.commit_terminal(
+        replace(current, retry_count=1),
+        status=AttemptStatus.STALE,
+        failure="snapshot 409",
+        watermark_sequence=None,
+    )
+
+    async with factory() as session:
+        stored = (
+            await session.execute(
+                text(
+                    "SELECT status, retry_count, failure FROM live_context_attempts "
+                    "WHERE run_key = :run_key"
+                ),
+                {"run_key": str(current.run_key)},
+            )
+        ).one()
+    assert stored == (AttemptStatus.STALE.value, 2, "snapshot 409")
+
+
+@pytest.mark.parametrize("mark_unknown", [False, True])
+async def test_payload_이후_terminal과_멱등_replay는_DB의_retry_count를_보존한다(
+    repository: RepositoryFixture,
+    mark_unknown: bool,
+) -> None:
+    store, factory = repository
+    retry = _retry(retry_count=2, failure="두 번째 실패")
+    prepared = replace(
+        retry,
+        snapshot_key="note:3",
+        payload=b"payload",
+        payload_hash="sha256:prepared",
+        status=AttemptStatus.PREPARED,
+        failure=None,
+    )
+    await store.save_boundary(NOTE, 3)
+    await store.save_retryable_failure(retry)
+    await store.promote_prepared(prepared)
+    stale_caller = replace(prepared, retry_count=0)
+    if mark_unknown:
+        await store.commit_terminal(
+            stale_caller,
+            status=AttemptStatus.UNKNOWN_APPLY_RESULT,
+            failure="apply 결과 미확정",
+            watermark_sequence=None,
+        )
+
+    await store.commit_terminal(
+        stale_caller,
+        status=AttemptStatus.PROCESSED,
+        failure=None,
+        watermark_sequence=3,
+    )
+    await store.commit_terminal(
+        stale_caller,
+        status=AttemptStatus.PROCESSED,
+        failure=None,
+        watermark_sequence=3,
+    )
+
+    async with factory() as session:
+        retry_count = await session.scalar(
+            text("SELECT retry_count FROM live_context_attempts WHERE run_key = :run_key"),
+            {"run_key": str(prepared.run_key)},
+        )
+    assert retry_count == 2
+
+
 @pytest.mark.parametrize(
     "changed",
     [
         _retry(retry_count=0, failure="count 후퇴"),
+        _retry(retry_count=3, failure="count 건너뜀"),
         replace(_retry(retry_count=2), to_sequence=4),
     ],
 )
-async def test_retryable_failure는_count_후퇴와_range_변경을_거부한다(
+async def test_retryable_failure는_count_후퇴와_건너뛰기와_range_변경을_거부한다(
     repository: RepositoryFixture,
     changed: PreparedAttempt,
 ) -> None:
@@ -231,21 +389,26 @@ async def test_retryable_failure는_같은_row를_PREPARED로_승격한다(
 
 
 @pytest.mark.parametrize(
-    ("status", "watermark"),
-    [(AttemptStatus.ABANDONED, 3), (AttemptStatus.STALE, None)],
+    ("status", "watermark", "stored_count", "caller_count"),
+    [
+        (AttemptStatus.ABANDONED, 3, 2, 3),
+        (AttemptStatus.STALE, None, 3, 3),
+    ],
 )
 async def test_payload전_retry는_NULL_payload_terminal로_닫힌다(
     repository: RepositoryFixture,
     status: AttemptStatus,
     watermark: int | None,
+    stored_count: int,
+    caller_count: int,
 ) -> None:
     store, factory = repository
-    retry = _retry(retry_count=3)
+    retry = _retry(retry_count=stored_count)
     await store.save_boundary(NOTE, 3)
     await store.save_retryable_failure(retry)
 
     await store.commit_terminal(
-        retry,
+        replace(retry, retry_count=caller_count),
         status=status,
         failure="terminal",
         watermark_sequence=watermark,

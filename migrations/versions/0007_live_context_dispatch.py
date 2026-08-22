@@ -8,6 +8,7 @@ server reconcile 없이 downgrade하지 않습니다.
 """
 
 from collections.abc import Sequence
+from typing import Any
 
 import sqlalchemy as sa
 from alembic import op
@@ -42,13 +43,32 @@ _PAYLOAD_PRESENT = "snapshot_key IS NOT NULL AND payload IS NOT NULL AND payload
 
 
 def upgrade() -> None:
+    _create_progress_table()
+    _create_attempt_table()
+    _create_unresolved_index()
+
+
+def _create_progress_table() -> None:
     op.create_table(
         "live_context_progress",
+        *_progress_columns(),
+        *_progress_constraints(),
+    )
+
+
+def _progress_columns() -> tuple[sa.Column[Any], ...]:
+    return (
         sa.Column("note_id", sa.String(13), primary_key=True),
         sa.Column("watermark_sequence", sa.BigInteger(), nullable=False, server_default="0"),
         sa.Column("boundary_sequence", sa.BigInteger(), nullable=True),
         sa.Column("lane_status", sa.String(32), nullable=False, server_default="ACTIVE"),
         sa.Column("lane_failure", sa.Text(), nullable=True),
+    )
+
+
+def _progress_constraints() -> tuple[sa.CheckConstraint, ...]:
+    blocked = ", ".join(repr(status) for status in _LANE_STATUSES[1:])
+    return (
         sa.CheckConstraint(
             "watermark_sequence >= 0", name="ck_live_progress_watermark_nonnegative"
         ),
@@ -62,13 +82,23 @@ def upgrade() -> None:
         ),
         sa.CheckConstraint(
             "(lane_status = 'ACTIVE' AND lane_failure IS NULL) OR "
-            f"(lane_status IN ({', '.join(repr(status) for status in _LANE_STATUSES[1:])}) "
+            f"(lane_status IN ({blocked}) "
             "AND lane_failure IS NOT NULL)",
             name="ck_live_progress_lane_state",
         ),
     )
+
+
+def _create_attempt_table() -> None:
     op.create_table(
         "live_context_attempts",
+        *_attempt_columns(),
+        *_attempt_constraints(),
+    )
+
+
+def _attempt_columns() -> tuple[sa.Column[Any], ...]:
+    return (
         sa.Column("run_key", sa.String(13), primary_key=True),
         sa.Column(
             "note_id",
@@ -84,13 +114,19 @@ def upgrade() -> None:
         sa.Column("payload", sa.LargeBinary(), nullable=True),
         sa.Column("payload_hash", sa.Text(), nullable=True),
         sa.Column("failure", sa.Text(), nullable=True),
+    )
+
+
+def _attempt_constraints() -> tuple[sa.CheckConstraint, ...]:
+    statuses = ", ".join(repr(status) for status in _ATTEMPT_STATUSES)
+    return (
         sa.CheckConstraint(
             "from_sequence >= 0 AND to_sequence >= from_sequence",
             name="ck_live_attempt_sequence_range",
         ),
         sa.CheckConstraint("retry_count >= 0", name="ck_live_attempt_retry_nonnegative"),
         sa.CheckConstraint(
-            f"status IN ({', '.join(repr(status) for status in _ATTEMPT_STATUSES)})",
+            f"status IN ({statuses})",
             name="ck_live_attempt_status",
         ),
         sa.CheckConstraint(
@@ -108,6 +144,9 @@ def upgrade() -> None:
             name="ck_live_attempt_retry_failure",
         ),
     )
+
+
+def _create_unresolved_index() -> None:
     unresolved = ", ".join(repr(status) for status in _UNRESOLVED_STATUSES)
     op.create_index(
         "uq_live_context_attempts_unresolved_note",
