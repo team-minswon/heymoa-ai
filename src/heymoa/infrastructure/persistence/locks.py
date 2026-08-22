@@ -107,8 +107,10 @@ async def _release(
     if error is None and unlocked is True:
         return await _close_unlocked(connection, raw, driver, deadline)
     failure = error or _LockCleanupError("advisory lock을 해제하지 못했습니다")
-    await _discard(connection, raw, driver, failure, deadline)
-    return failure
+    discard_error = await _discard(connection, raw, driver, failure, deadline)
+    if isinstance(failure, anyio.get_cancelled_exc_class()):
+        return failure
+    return discard_error or failure
 
 
 async def _finish(

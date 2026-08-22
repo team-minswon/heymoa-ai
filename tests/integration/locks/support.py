@@ -16,6 +16,14 @@ async def backend_pid(engine: AsyncEngine) -> int:
     return pid
 
 
+async def terminate_backend(engine: AsyncEngine, pid: int) -> None:
+    async with engine.connect() as connection:
+        terminated = await connection.scalar(
+            text("SELECT pg_terminate_backend(:pid)"), {"pid": pid}
+        )
+    assert terminated is True
+
+
 def pause_after_statement(
     monkeypatch: pytest.MonkeyPatch,
     needle: str,
@@ -89,6 +97,29 @@ def fail_invalidate(monkeypatch: pytest.MonkeyPatch, failure: BaseException | No
         await never.wait()
 
     monkeypatch.setattr(AsyncConnection, "invalidate", invalidate)
+
+
+async def fail_driver_close(
+    engine: AsyncEngine,
+    monkeypatch: pytest.MonkeyPatch,
+    failure: BaseException,
+) -> None:
+    async with engine.connect() as connection:
+        raw = await connection.get_raw_connection()
+        driver = raw.driver_connection
+        assert driver is not None
+        driver_type = type(driver)
+    original = driver_type.close
+    tripped = False
+
+    def close(driver: Any, *args: Any, **kwargs: Any) -> Any:
+        nonlocal tripped
+        if not tripped:
+            tripped = True
+            raise failure
+        return original(driver, *args, **kwargs)
+
+    monkeypatch.setattr(driver_type, "close", close)
 
 
 def raise_after_statement(
