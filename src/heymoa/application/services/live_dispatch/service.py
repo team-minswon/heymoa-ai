@@ -114,6 +114,10 @@ class LiveDispatchService:
         progress = await self._deps.repository.get(candidate.note_id)
         if progress is not None and progress.lane_status is not LaneStatus.ACTIVE:
             return
+        attempt = await self._deps.repository.unresolved(candidate.note_id)
+        if attempt is not None:
+            await self._resume(attempt, progress)
+            return
         try:
             if candidate.discovery is not None:
                 validate_discovery(candidate.discovery, progress)
@@ -121,10 +125,6 @@ class LiveDispatchService:
             await self._block(candidate.note_id, LaneStatus.BLOCKED_CONTRACT, error)
             return
         if self._completed(progress):
-            return
-        attempt = await self._deps.repository.unresolved(candidate.note_id)
-        if attempt is not None:
-            await self._resume(attempt, progress)
             return
         await self._start(candidate.note_id, progress)
 

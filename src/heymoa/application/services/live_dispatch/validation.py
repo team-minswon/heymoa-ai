@@ -39,6 +39,8 @@ def validate_page(note_id: Tsid, page: SegmentPage, progress: LiveProgress) -> N
         raise LiveContractError("segments sequence가 올바르지 않습니다")
     boundary = progress.boundary_sequence
     observed = page.boundary_sequence
+    if observed is not None and progress.watermark_sequence > observed:
+        raise LiveContractError("segments 종료 경계가 watermark보다 작습니다")
     if boundary is not None and (not ended or observed != boundary):
         raise LiveContractError("segments가 저장된 종료 경계와 다릅니다")
     if observed is not None and sequences and sequences[-1] > observed:
