@@ -1,7 +1,7 @@
 # 확정 전사 pull부터 원자적 watermark 전진까지
 
 - 이슈: [APP-466](https://linear.app/minswon/issue/APP-466)
-- spec: docs `docs/app-466/live-dispatch:projects/PRO-33-회의-중-맥락-연결/spec/APP-466/spec.md` @ `54b162a` — [docs#15](https://github.com/team-minswon/docs/pull/15) 리뷰 중
+- spec: docs `docs/app-466/live-dispatch:projects/PRO-33-회의-중-맥락-연결/spec/APP-466/spec.md` @ `76dd4a1` — [docs#15](https://github.com/team-minswon/docs/pull/15) 리뷰 중
 - 프로젝트 브랜치: `pro-33/회의-중-맥락-연결` ← `dev`
 - APP 브랜치: `feat/app-466/live-dispatch` ← `feat/app-452/context-classifier` 임시 stack
 - 병합: APP-452를 PRO에 squash한 뒤 APP-466을 최신 PRO로 rebase하고 APP → PRO는 `squash`, PRO → `dev`는 `rebase`
@@ -27,13 +27,15 @@
 | `src/heymoa/application/interfaces/live/source.py` | (신규) | APP-451 discovery·segments pull port |
 | `src/heymoa/application/interfaces/live/runs.py` | (신규) | APP-453 snapshot·PUT·recovery GET port |
 | `src/heymoa/application/interfaces/live/payloads.py` | (신규) | APP-452 결과를 durable canonical bytes로 만드는 `ApplyPayloadCodec` port |
-| `src/heymoa/application/interfaces/live/progress.py` | (신규) | progress·attempt 조회와 원자 terminal commit port |
+| `src/heymoa/application/interfaces/live/progress.py` | (신규) | local pending note 열거, progress·attempt 조회, 원자 terminal·timeout reconciliation port |
+| `src/heymoa/application/dto/live_transitions.py` | (신규) | timeout 전에 결정하는 discriminated `DurableTransition` union |
 | `src/heymoa/application/policies/live_batching.py` | (신규) | token/time/boundary prefix 선택 순수 정책 |
-| `src/heymoa/application/services/live_dispatch.py` | (신규) | recovery-first note state machine, retry, abandon, watermark 조율 |
+| `src/heymoa/application/services/live_dispatch/` | (신규) | discovery·local pending 합집합, recovery-first note state machine, retry, timeout reconciliation, watermark 조율 |
 | `src/heymoa/infrastructure/server/live_context.py` | (신규) | 상태·봉투·TSID를 엄격히 검증하는 APP-451/453 HTTP client |
 | `src/heymoa/infrastructure/server/live_context_payload.py` | (신규) | APP-452 결과 wire mapping, NFC·RFC 8785·SHA-256 canonical bytes |
-| `src/heymoa/infrastructure/persistence/live_context.py` | (신규) | SQLAlchemy row와 progress·attempt 원자 저장 adapter |
-| `src/heymoa/infrastructure/workers/live_dispatch.py` | (신규) | tick 반복, note별 예외 격리, cancellation 전파 |
+| `src/heymoa/infrastructure/persistence/live_context/` | (신규) | SQLAlchemy row, local pending query, progress·attempt·timeout intent 원자 저장 adapter |
+| `src/heymoa/infrastructure/persistence/locks.py` | advisory unlock을 취소된 scope에서 기다림 | bounded shield release와 실패 connection 폐기 |
+| `src/heymoa/infrastructure/workers/live_dispatch.py` | (신규) | tick 반복, 장애 backoff, cancellation 전파 |
 | `src/heymoa/infrastructure/config/settings.py` | runtime 설정 | activation, threshold, polling, retry 설정 추가 |
 | `src/heymoa/infrastructure/container.py` | classifier까지만 조립 | 같은 classifier·tokenizer를 worker와 공유하고 task 수명 관리 |
 | `src/heymoa/infrastructure/agent/live/classifier.py` | factory 내부에서 tokenizer 생성 | `TokenCodec`을 주입받아 worker와 동일 instance 공유 |
@@ -55,15 +57,15 @@ APP-466이 raw segment와 candidate를 조합해 snapshot을 복제하지 않는
 
 ### 1. Pull·run·progress 계약과 batch prefix 정책
 
-- 바꾸는 것: live dispatch enum·DTO·source/runs/payloads/progress 네 port·`FakeApplyPayloadCodec`을 포함한 공용 fake를 추가하고, `o200k_base`로 segment별 token을 합산하는 순수 batching policy를 TDD로 구현한다. `LaneStatus`는 batch 선택의 진실이 아니라 operational stop metadata다
+- 바꾸는 것: live dispatch enum·DTO·source/runs/payloads/progress 네 port·`FakeApplyPayloadCodec`을 포함한 공용 fake를 추가하고, `o200k_base`로 segment별 token을 합산하는 순수 batching policy를 TDD로 구현한다. Progress port는 `pending_note_ids()`와 `reconcile_timeout(DurableTransition)`을 포함하고, transition은 boundary·retry·prepared·lane block·unknown·terminal의 discriminated union으로 두어 optional field 조합을 막는다. `LaneStatus`는 batch 선택의 진실이 아니라 operational stop metadata다
 - 증명할 것: sequence 연속성, 150-token 최초 prefix, 단일 oversize segment, `finalizedAt` 15초 gate, active tail 대기, 종료 backlog 반복 분할, threshold 미달 final tail, boundary 0, boundary 초과 거부
 - 검증: `uv run pytest tests/unit/application/live/test_live_batching.py -q && uv run mypy`
 - 되돌리기: 부르는 곳과 저장이 없어 이 커밋만 revert하면 원상복구된다
 
 ### 2. Progress lane·payload 전 retry·원자 terminal commit
 
-- 바꾸는 것: `0007` migration과 `PgLiveProgressRepository`를 구현한다. Progress의 batch 선택 상태는 watermark·immutable boundary뿐이며 별도 `LaneStatus ACTIVE | BLOCKED_AUTH | BLOCKED_CONTRACT | STOPPED_NOT_FOUND`와 failure가 operational stop을 가진다. Attempt는 payload 전 `RETRYABLE_FAILURE`에서만 snapshotKey·canonical bytes/hash가 nullable이고, 같은 row를 `PREPARED`로 승격하면 셋이 모두 필수다
-- 증명할 것: watermark 단조 증가와 boundary 불변, lane block/resume이 watermark·boundary를 보존하고 blocked lane의 재시작 상태가 durable함, note당 unresolved attempt 하나, snapshotKey·bytes·hash 셋은 함께 null/non-null이고 `RETRYABLE_FAILURE`는 null, `PREPARED | UNKNOWN | PROCESSED`는 non-null, pre/post-payload가 모두 가능한 `ABANDONED | STALE`은 두 모양을 허용하는 CHECK, retry(null)→abandoned(null)·stale(null), payload 전 failure count 누적과 같은 row PREPARED 승격, exact BYTEA round-trip, `PROCESSED | ABANDONED` terminal과 watermark 전진의 단일 transaction, stale/unknown의 watermark 유지, apply block이 PREPARED row를 보존함, terminal 불변과 rollback 뒤 둘 다 미반영
+- 바꾸는 것: `0007` migration과 `PgLiveProgressRepository`를 구현한다. Progress의 batch 선택 상태는 watermark·immutable boundary뿐이며 별도 `LaneStatus ACTIVE | BLOCKED_AUTH | BLOCKED_CONTRACT | STOPPED_NOT_FOUND`와 failure가 operational stop을 가진다. Attempt는 payload 전 `RETRYABLE_FAILURE`에서만 snapshotKey·canonical bytes/hash가 nullable이고, 같은 row를 `PREPARED`로 승격하면 셋이 모두 필수다. `pending_note_ids()`는 ACTIVE이면서 unresolved attempt가 있거나 boundary가 없거나 watermark가 boundary에 못 미친 note를 열거한다. `reconcile_timeout()`은 note 잠금 안에서 attempt intent는 runKey row, boundary/lane intent는 progress note row를 잠그고 timeout 전 exact intent만 한 transaction으로 replay/no-op/reject한다. `BoundaryTransition`은 row 없음/null→B/same B를 insert/update/no-op하고 다른 B·watermark>B를 거부하며 lane metadata와 attempt를 보존한다
+- 증명할 것: watermark 단조 증가와 boundary 불변, lane block/resume이 watermark·boundary를 보존하고 blocked lane의 재시작 상태가 durable함, ACTIVE local pending의 정확한 선택과 완료·blocked 제외, note당 unresolved attempt 하나, snapshotKey·bytes·hash 셋은 함께 null/non-null이고 `RETRYABLE_FAILURE`는 null, `PREPARED | UNKNOWN | PROCESSED`는 non-null, pre/post-payload가 모두 가능한 `ABANDONED | STALE`은 두 모양을 허용하는 CHECK, retry(null)→abandoned(null)·stale(null), payload 전 failure count 누적과 같은 row PREPARED 승격, exact BYTEA round-trip, `PROCESSED | ABANDONED` terminal과 watermark 전진의 단일 transaction, stale/unknown의 watermark 유지, apply block이 PREPARED row를 보존함, terminal 불변과 rollback 뒤 둘 다 미반영. Retry count ack loss, PREPARED insert/promotion ack loss, lane block, UNKNOWN, 각 terminal replay는 DB의 같은/더 앞선 상태를 no-op하고 identity·payload·count·failure·terminal이 다르면 거부한다
 - 검증: `uv run pytest tests/integration/test_live_context_persistence.py tests/integration/test_migrations.py -q`
 - 되돌리기: production activation 전에는 코드를 revert하고 Alembic을 `0006`으로 downgrade할 수 있다. 활성화 후에는 worker만 끄고 ledger를 보존하며, server ledger reconcile 없이 downgrade하지 않는다
 
@@ -83,15 +85,18 @@ APP-466이 raw segment와 candidate를 조합해 snapshot을 복제하지 않는
 
 ### 5. Recovery-first dispatch state machine
 
-- 바꾸는 것: `LiveDispatchService.tick()`과 note 처리 use case를 구현한다. `PgSingleFlight`를 잡은 뒤 lane status와 unresolved attempt를 먼저 보고 새 batch를 고른다. Service가 snapshot 직전 `new_tsid`로 runKey를 메모리에서 정확히 한 번 발급한다
-- 증명할 것: inactive lane은 외부 호출 0회다. 첫 snapshot 성공은 PREPARED를 바로 insert하고 첫 payload 전 retryable failure에서만 RETRYABLE_FAILURE를 insert한다. 그 상태는 같은 runKey·range·누적 count로 snapshot·classifier를 다시 실행하고 성공하면 같은 row를 PREPARED로 승격한다. 첫 durable write 전 crash는 새 runKey/classifier를 허용한다. 첫째·둘째 payload 전 retryable failure는 durable 유지하고 세 번째 총 failure에서만 ABANDONED와 watermark를 원자 전진하며 네 번째 호출은 없다. 첫 snapshot 409는 attempt 0개, 기존 retry row의 409는 STALE이다. `PREPARED | UNKNOWN`은 classifier 0회로 GET부터 수행하고 recovery 200 hash를 대조하며, GET 404만 같은 runKey·hash·bytes를 PUT한다. success/partial만 processed, output reject는 abandoned, stale은 terminal 후 새 runKey다. pre-snapshot block은 dummy attempt 없이 lane만 막고, apply/recovery hash mismatch block은 PREPARED/UNKNOWN attempt를 보존해 resume 뒤 GET-first다. PREPARED 저장 직후·PUT commit 직후 crash를 복구하며 각 execution/recovery cycle은 fresh 8초 deadline을 쓰되 durable count는 유지한다
-- 검증: `uv run pytest tests/unit/application/live/test_live_dispatch.py -q && uv run mypy`
+- 바꾸는 것: `LiveDispatchService.tick()`과 note 처리 use case를 구현한다. Enabled tick은 global discovery를 최대 한 번 호출하고 `pending_note_ids()`와 순서 보존 합집합을 dedupe해 note당 `PgSingleFlight`를 한 번만 잡는다. Global discovery의 retryable 실패는 관측 후 empty set으로 보고 local pending을 계속하며, auth·contract·schema 실패는 lane mutation·note-scoped 호출 없이 tick을 fail-closed한다. 잠금 안에서 lane status와 unresolved attempt를 먼저 보고 `PREPARED | UNKNOWN`은 note-scoped segments·snapshot·model·apply보다 recovery GET을 먼저 한다. Discovery에 없는 local note는 기존 note-scoped segments를 watermark부터 직접 조회한다. Service가 snapshot 직전 `new_tsid`로 runKey를 메모리에서 정확히 한 번 발급한다
+- 조회·경계 증명: Disabled면 discovery를 포함한 모든 호출 0회다. Enabled tick의 discovery는 note 귀속이 아니며, inactive·완료 note는 잠금 재확인 뒤 그 note의 segments·snapshot·apply·recovery 호출 0회다. Discovery/local 중복 note는 한 번만 처리한다. Discovery는 자체 정합성만 검증하고, persisted boundary가 없을 때 discovery active→segments/snapshot ended·max 증가를 정상 수용한다. Segments는 note·`after+1`·양의 연속 sequence·ended boundary를, snapshot은 note·range·minimum max·ended boundary를 검증한다. Page/snapshot에서 처음 본 boundary는 classifier 전에 저장하고 persisted boundary B 뒤의 discovery·page·snapshot active/null/다른 boundary/max 변화·B 초과는 block한다. Ended인데 watermark<B이고 empty page면 block한다
+- 실행 증명: 첫 snapshot 성공은 PREPARED를 바로 insert하고 첫 payload 전 retryable failure에서만 RETRYABLE_FAILURE를 insert한다. 그 상태는 같은 runKey·range·누적 count로 snapshot·classifier를 다시 실행하고 성공하면 같은 row를 PREPARED로 승격한다. 첫 durable write 전 crash는 새 runKey/classifier를 허용한다. 첫째·둘째 payload 전 retryable failure는 durable 유지하고 세 번째 총 failure에서만 ABANDONED와 watermark를 원자 전진하며 네 번째 호출은 없다. 첫 snapshot 409는 attempt 0개, 기존 retry row의 409는 STALE이다. `PREPARED | UNKNOWN`은 classifier 0회로 GET부터 수행하고 recovery 200 hash를 대조하며, GET 404만 같은 runKey·hash·bytes를 PUT한다. Success/partial만 processed, output reject는 abandoned, stale은 terminal 후 새 runKey다. Pre-snapshot block은 dummy attempt 없이 lane만 막고, apply/recovery hash mismatch block은 PREPARED/UNKNOWN attempt를 보존해 resume 뒤 GET-first다. Note 하나의 일반 예외는 격리하고 다음 note를 계속하며 cancellation은 잡지 않는다
+- timeout 증명: Segments page에서 처음 본 boundary save는 별도 fresh 8초 boundary-persistence cycle, 성공 뒤 snapshot부터는 별도 fresh 8초 execution cycle로 분리한다. 첫 cycle이 예산 대부분을 써도 snapshot은 새 8초를 받는다. Snapshot에서 처음 본 boundary save는 execution cycle 안이다. 각 cancellable await 전에 boundary/retry/prepared/unknown/terminal/lane의 exact timeout intent를 지정한다. Snapshot·model·codec과 apply/PUT 같은 external await용 예측 intent만 failure=`CYCLE_TIMEOUT`이다. Boundary·Retry·Prepared·Terminal·Lane·Unknown repository await는 정상 경로에서 이미 정한 exact result/failure/count를 그대로 replay하고 timeout 때문에 바꾸지 않는다. Recovery GET timeout만 mutation 0회다. Own deadline 발동 시만 최대 1초 shielded DB-only reconciliation으로 해당 intent를 replay하고 cycle을 끝낸다. 최초 pre-payload timeout은 count 1, 세 번째는 ABANDONED/no fourth call이다. Boundary/PREPARED ack timeout 뒤 classifier/apply를 진행하지 않고, PROCESSED ack timeout은 UNKNOWN으로 후퇴하지 않는다. Reconciliation 1초 초과·실패는 성공으로 숨기거나 외부 호출을 추가하지 않으며, bounded shield 뒤 checkpoint에서 pending external cancellation을 재전파한다. Inner `TimeoutError`는 own deadline으로 오인하지 않는다
+- 잠금 증명: `PgSingleFlight`와 `PgTurnLock`은 공용 bounded shield release helper로 advisory unlock `True`를 확인한다. Acquisition await가 cancellation·timeout·예외로 미확정되거나 release가 timeout·`False`·예외이면 poisoned physical connection을 pool에 반환하지 않도록 invalidate를 확인하고 필요하면 detach·close한다. 정상 `pg_try_advisory_lock=False`는 poison이 아니다. Cleanup은 총 유한 상한을 갖고 body의 원 cancellation을 덮지 않는다. 독립 PostgreSQL engine 두 개로 acquisition/release cancellation 직후 다른 session의 같은 key 재취득, fallback 뒤 새 backend PID, ghost lock 부재를 검증한다
+- 검증: `uv run pytest tests/unit/application/live/dispatch tests/integration/test_live_context_persistence.py tests/integration/test_locks.py -q && uv run mypy`
 - 되돌리기: worker 조립 전이라 service commit만 revert할 수 있다
 
 ### 6. Worker 수명·설정·관측과 container 조립
 
 - 바꾸는 것: `LIVE_CONTEXT_ENABLED=false` 기본값, 시작 threshold와 주기 설정, 반복 worker와 service-level metric/log를 추가한다. Classifier factory가 `TokenCodec`을 주입받게 바꾸어 Container가 APP-452 classifier와 worker에 하나의 `TiktokenCodec` instance를 넘기고, shutdown에서 HTTP·DB보다 worker를 먼저 취소·await한다
-- 증명할 것: factory 기존 호출자는 optional tokenizer fallback으로 호환되고, 주입한 codec version이 graph 결과 `tokenizer_version`에 쓰인다. disabled면 server/model/DB 호출 0회, note 하나 실패해도 나머지 처리, lock miss 무호출, cancellation 전파, task leak 없음, token/time/boundary gate 및 attempt outcome을 text 없이 관측
+- 증명할 것: factory 기존 호출자는 optional tokenizer fallback으로 호환되고, 주입한 codec version이 graph 결과 `tokenizer_version`에 쓰인다. disabled면 server/model/DB 호출 0회, service가 note 하나의 실패를 격리한 뒤 worker 반복이 계속됨, lock miss 무호출, cancellation 전파, task leak 없음, token/time/boundary gate 및 attempt outcome을 text 없이 관측
 - 검증: `uv run pytest tests/unit/infrastructure/test_live_dispatch_worker.py tests/unit/infrastructure/test_container.py tests/integration/test_live_context_dispatch.py -q`
 - 되돌리기: activation 기본값이 false라 조립 commit을 revert하면 기존 서비스 수명으로 돌아간다
 
