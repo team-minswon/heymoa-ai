@@ -203,7 +203,9 @@ class FakeLiveProgressRepository(LiveProgressRepository):
             AttemptStatus.ABANDONED,
         ):
             raise ValueError("commit 가능한 상태를 지정해야 합니다")
-        current_attempt = self.attempts.get(attempt.note_id, attempt)
+        current_attempt = self.attempts.get(attempt.note_id)
+        if current_attempt is None:
+            raise ValueError("저장된 attempt를 찾을 수 없습니다")
         if _identity(current_attempt) != _identity(attempt):
             raise ValueError("attempt의 identity는 바꿀 수 없습니다")
         retry_count = _committed_retry_count(current_attempt, attempt, status)
