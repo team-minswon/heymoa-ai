@@ -1,113 +1,129 @@
-# 안쪽부터 바깥으로 — 상태·정책·조율을 먼저 세우고 마지막에 붙인다
+# 확정 전사 pull부터 원자적 watermark 전진까지
 
 - 이슈: [APP-466](https://linear.app/minswon/issue/APP-466)
-- spec: docs `origin/main:projects/PRO-33-회의-중-맥락-연결/spec/APP-466/spec.md` @ `8f39e80`
+- spec: docs `docs/app-466/live-dispatch:projects/PRO-33-회의-중-맥락-연결/spec/APP-466/spec.md` @ `aec699f` — [docs#15](https://github.com/team-minswon/docs/pull/15) 리뷰 중
 - 프로젝트 브랜치: `pro-33/회의-중-맥락-연결` ← `dev`
-- APP 브랜치: `feat/app-466/live-dispatch` ← `pro-33/회의-중-맥락-연결`
-- 병합: APP → PRO 는 `squash`, PRO → `dev` 는 `rebase`
-- 검증: `uv run ruff check . && uv run mypy && uv run lint-imports --cache-dir .cache/import-linter && uv run pytest`
+- APP 브랜치: `feat/app-466/live-dispatch` ← `feat/app-452/context-classifier` 임시 stack
+- 병합: APP-452를 PRO에 squash한 뒤 APP-466을 최신 PRO로 rebase하고 APP → PRO는 `squash`, PRO → `dev`는 `rebase`
+- 검증: `uv run ruff check . && uv run ruff format --check . && uv run mypy && uv run lint-imports --cache-dir .cache/import-linter && uv run pytest`
 
 ## spec 검토 결과
 
 | 관점 | 물은 것 | 답 |
 |---|---|---|
-| 계약 | 우리가 발행한 약속과 어긋나나 | **어긋나지 않는다.** `origin/main:contracts/specs/openapi3-ai.yml` 의 path 는 `/internal/v1/analyses` · `agent-chats/{chatId}/messages` · `agent-chats/{chatId}/approvals/{approvalId}` 셋뿐이고 이 이슈는 표면을 더하지 않는다. **다만 소비할 server 계약이 아직 없다** — `openapi3-server.yml` 에서 `transcript-updates` · `transcript-segments` 검색 0건이다. APP-451 이 발행한다 |
-| 실측 | 근거로 댄 숫자가 실제로 잰 것인가 | **왕복 p50 5.7초(n=44)는 직접 뽑았다** — Grafana Loki 의 `분석을 마쳤습니다` 로그, 30일 전수. 회의 종료 분석의 값이라 실시간 상한 어림이고 spec 도 그렇게 적었다. 최장 발화는 n=1 이라 하한이다. **추가로 확인한 것**: `tiktoken.encoding_for_model("gpt-5.6-luna")` 가 `KeyError` 다. 토큰 계산에 chat 모델 인코더를 쓸 수 없다 |
-| 경계 | 영향받는 호출자·마이그레이션·테스트 더블을 모두 확인했나 | **기존 호출자가 없다** — 신규 lane 이고 `TranscriptAnalysisService` 를 건드리지 않는다. 마이그레이션은 Alembic 이고 `migrations/versions/` 최신이 `0006` 이라 다음은 `0007` 이다. 테이블 모델은 어댑터와 같은 파일에 두는 선례가 있다(`analysis_archive.py` 의 `AnalysisResultRow`). 포트 더블은 `tests/doubles/ports.py` 에 모인다(`Archive` · `Running`). 주기 태스크 자리는 `container.py:156` 의 `asyncio.create_task(drift.watch(...))` 옆이다 |
-| 되돌리기 | 복구 비용은 얼마인가 | **싸다.** 정본을 쓰지 않으므로 되돌리면 `heymoa_ai` 에 테이블 하나가 남고 아무도 안 읽는다. `0007` 은 `down_revision` 체인이라 `downgrade` 로 지운다. 워터마크 행을 지우면 회의를 처음부터 다시 읽을 뿐 유실이 없다 — 원본이 heymoa-server 에 있다 |
-| 사람에게 물은 것 | spec 의 열린 질문에 답이 났나 | **시작값은 확정됐다** — 토큰 임계 150 · 시간 임계 15초 · 폴링 1초 · 재시도 상한 3회. 열린 질문 넷은 값이 아니라 **튜닝 대상**이고 실시간 lane 이 돌아야 답이 난다. 착수를 막지 않는다. 새로 물을 것은 없다 |
-
-### 검토 중 정한 것 하나
-
-토큰을 세는 인코더는 **`TiktokenMeasure(settings.llm.embedding_model)`(= `cl100k_base`)를 재사용한다.** chat 모델 인코더가 `tiktoken` 에 없고, 마감 임계는 경험적으로 조정할 휴리스틱이라 인코딩이 정확히 chat 모델의 것일 필요가 없다.
-
-**같은 숫자를 프롬프트 상한 검증에 재사용하지 않는다.** 그쪽은 정확도가 필요하고 이 값은 근사다.
+| 계약 | 우리가 발행한 약속과 어긋나나 | APP-452 HEAD `5bd8d8e`의 `ContextClassifier`, `ClassificationSnapshot/Result`, `TiktokenCodec(o200k_base)`를 재사용한다. APP-451은 server worktree에 controller·DTO·query interface만 있고 service·DAO·생성 계약은 미완료이며 APP-453 코드는 없다. AI HTTP client는 reviewed proposal에 맞춰 strict하게 만들되 APP-451/453 생성 계약 commit을 pin하기 전 `LIVE_CONTEXT_ENABLED=false`로 둔다 |
+| 실측 | 근거로 댄 숫자가 실제로 잰 것인가 | 회의 종료 분석 왕복 p50 5.7초(n=44)는 실시간 lane이 아닌 상한 어림이고 최장 발화·속도는 n=1이다. 150 tokens·15초·polling 1초·retry 3회는 시작값이며 실시간 분포를 재기 전에는 목표값으로 해석하지 않는다. 8초 attempt deadline은 APP-452 handoff 계약이다 |
+| 경계 | 영향받는 호출자·마이그레이션·테스트 더블을 모두 확인했나 | 신규 worker라 기존 호출자는 없다. 기존 classifier와 tokenizer를 소비하고 `PgSingleFlight`를 재사용한다. APP-466 `0007`은 AI progress·attempt 두 표만 만든다. APP-451 server PR은 `meeting_ended_at`·raw discovery/segments service·DAO·생성 계약을, APP-453 server PR은 `liveContextBoundarySequence`·EndMeeting 원자 capture·candidate/revision/run/operation/evidence/context-anchor/resolution/outbox migration·snapshot/apply/recovery·생성 계약을 소유한다 |
+| 되돌리기 | 복구 비용은 얼마인가 | worker를 끄면 server 정본에는 새 쓰기가 없다. 운영 활성화 후 rollback은 `LIVE_CONTEXT_ENABLED=false`와 이전 application version으로 하고 AI ledger는 보존한다. Progress·attempt를 지우면 같은 범위에 새 runKey가 나와 server 멱등으로 중복을 막을 수 없다. `0006` downgrade는 production activation 전 또는 server ledger와 명시적으로 reconcile한 경우만 한다 |
+| 사람에게 물은 것 | spec의 열린 질문에 답이 났나 | 왕복·발화 속도·polling·retry 상한은 lane을 켠 뒤 관측할 튜닝 질문이다. 시작값과 activation gate는 확정되어 구현을 막지 않는다. server 저장은 별도 PR로 분리한다는 사용자 결정과 세 pane의 최종 합의를 반영했다 |
 
 ## 무엇을 건드리나
 
 | 파일 | 지금 무엇인가 | 무엇으로 바뀌나 |
 |---|---|---|
-| `migrations/versions/0007_meeting_progress.py` | (신규) | 회의별 진행 상태 테이블. `down_revision = "0006"` |
-| `src/heymoa/infrastructure/persistence/meeting_progress.py` | (신규) | 테이블 모델과 `MeetingProgress` 구현. 워터마크 전진은 **조건부 UPDATE** 로 단조를 구조에 박는다 |
-| `src/heymoa/application/interfaces/live/` | (신규 폴더) | `interfaces/` 직속이 이미 8개라 폴더로 올린다 |
-| `…/live/progress.py` | (신규) | `MeetingProgress` port |
-| `…/live/segments.py` | (신규) | `SegmentSource` port — 진행 중 노트 조회와 `sequence` 범위 조회 |
-| `…/live/classifier.py` | (신규) | `ContextClassifier` port. **부르는 쪽이 정의한다.** 구현은 APP-452 |
-| `src/heymoa/application/dto/live_batch.py` | (신규) | 마감된 묶음. 경계를 넘는 단순 데이터 |
-| `src/heymoa/application/policies/batching.py` | (신규) | 임계·재시도 상한·마감 판정. 순수 함수 |
-| `src/heymoa/application/services/live_dispatch.py` | (신규) | 조율 use case — 마감 판정, 포기 경로, 회수 |
-| `src/heymoa/infrastructure/server/segments.py` | (신규) | `SegmentSource` 의 HTTP 구현. 봉투는 `context_source.py` 방식을 따른다 |
-| `src/heymoa/domain/exceptions.py` | `DomainError` 계열 다섯 | 재시도해도 같은 결과인 실패를 나타내는 예외 하나 추가 |
-| `src/heymoa/application/policies/failures.py` | 계약 코드로만 분류 | **재시도 가능 여부 축**을 더한다. 계약 코드 표는 안 건드린다 |
-| `src/heymoa/infrastructure/config/settings.py` | LLM·DB·server 설정 | 임계 넷을 설정으로 뺀다 |
-| `src/heymoa/infrastructure/container.py` | 조립과 `drift.watch` 태스크 | 조율 조립과 주기 태스크 하나 추가 |
-| `tests/doubles/ports.py` | `Archive` · `Running` 등 | 새 port 셋의 더블 |
+| `migrations/versions/0007_live_context_dispatch.py` | (신규) | `live_context_progress`, `live_context_attempts`와 제약·index |
+| `src/heymoa/domain/value_objects/live_dispatch.py` | (신규) | apply·attempt·batch gate 상태 enum |
+| `src/heymoa/application/dto/live_dispatch.py` | (신규) | discovery, committed segment, page, progress, prepared attempt, apply 결과 DTO |
+| `src/heymoa/application/interfaces/live/source.py` | (신규) | APP-451 discovery·segments pull port |
+| `src/heymoa/application/interfaces/live/runs.py` | (신규) | APP-453 snapshot·PUT·recovery GET port |
+| `src/heymoa/application/interfaces/live/payloads.py` | (신규) | APP-452 결과를 durable canonical bytes로 만드는 `ApplyPayloadCodec` port |
+| `src/heymoa/application/interfaces/live/progress.py` | (신규) | progress·attempt 조회와 원자 terminal commit port |
+| `src/heymoa/application/policies/live_batching.py` | (신규) | token/time/boundary prefix 선택 순수 정책 |
+| `src/heymoa/application/services/live_dispatch.py` | (신규) | recovery-first note state machine, retry, abandon, watermark 조율 |
+| `src/heymoa/infrastructure/server/live_context.py` | (신규) | 상태·봉투·TSID를 엄격히 검증하는 APP-451/453 HTTP client |
+| `src/heymoa/infrastructure/server/live_context_payload.py` | (신규) | APP-452 결과 wire mapping, NFC·RFC 8785·SHA-256 canonical bytes |
+| `src/heymoa/infrastructure/persistence/live_context.py` | (신규) | SQLAlchemy row와 progress·attempt 원자 저장 adapter |
+| `src/heymoa/infrastructure/workers/live_dispatch.py` | (신규) | tick 반복, note별 예외 격리, cancellation 전파 |
+| `src/heymoa/infrastructure/config/settings.py` | runtime 설정 | activation, threshold, polling, retry 설정 추가 |
+| `src/heymoa/infrastructure/container.py` | classifier까지만 조립 | 같은 classifier·tokenizer를 worker와 공유하고 task 수명 관리 |
+| `src/heymoa/infrastructure/agent/live/classifier.py` | factory 내부에서 tokenizer 생성 | `TokenCodec`을 주입받아 worker와 동일 instance 공유 |
+| `src/heymoa/infrastructure/server/live_contract.py` | (신규) | build의 생성 계약 artifact hash pin과 배포된 server revision preflight |
+| `deploy/compose.yml` | live context activation 설정 없음 | server 선배포 전 `LIVE_CONTEXT_ENABLED=false` 명시 |
+| `pyproject.toml`, `uv.lock` | RFC 8785 직접 의존성 없음 | `rfc8785` direct dependency 고정 |
+| `tests/doubles/live_context.py` | (신규) | source·runs·payloads·progress 네 port와 classifier의 공용 fake |
+| `tests/unit/application/live/` | classifier 계약 테스트 | batching·payload·dispatch·worker 회귀 추가 |
+| `tests/unit/infrastructure/server/` | 기존 server client 테스트 | MockTransport wire·status·exact bytes 회귀 추가 |
+| `tests/fixtures/contracts/live-context-server-openapi.json` | (신규) | APP-451/453가 발행한 생성 계약 pin fixture |
+| `tests/unit/infrastructure/server/test_live_contract.py` | (신규) | fixture·client parity와 enabled SHA 기동 gate |
+| `tests/integration/` | migration·lock 선례 | progress/attempt 원자성·crash recovery·container 수명 검증 추가 |
 
-**모델을 부르는 코드가 없다.** 이 이슈는 `ContextClassifier` port 를 정의만 하고 부른다. 구현은 APP-452 이므로 그때까지 더블로 돈다.
+`src/heymoa/application/interfaces/live/classifier.py`, `application/dto/live_context.py`,
+`infrastructure/agent/live/`의 graph·node, `infrastructure/llm/tokenizer.py`는 수정 대상이 아니라 재사용 대상이다.
+APP-466이 raw segment와 candidate를 조합해 snapshot을 복제하지 않는다.
 
 ## 순서
 
-### 1. 진행 상태 테이블과 어댑터
+### 1. Pull·run·progress 계약과 batch prefix 정책
 
-- 바꾸는 것: `0007` 마이그레이션, `persistence/meeting_progress.py`, `interfaces/live/progress.py`
-- **워터마크 전진을 조건부 UPDATE 로 짠다.** 규율이 아니라 제약으로 단조를 지킨다
-- 검증: `uv run pytest tests/integration -q` — `test_locks.py` 가 실제 DB 를 쓰는 선례다
-- 되돌리기: 이 커밋만 revert 하면 테이블이 남는다. `alembic downgrade` 로 지운다
+- 바꾸는 것: live dispatch enum·DTO·source/runs/payloads/progress 네 port·`FakeApplyPayloadCodec`을 포함한 공용 fake를 추가하고, `o200k_base`로 segment별 token을 합산하는 순수 batching policy를 TDD로 구현한다
+- 증명할 것: sequence 연속성, 150-token 최초 prefix, 단일 oversize segment, `finalizedAt` 15초 gate, active tail 대기, 종료 backlog 반복 분할, threshold 미달 final tail, boundary 0, boundary 초과 거부
+- 검증: `uv run pytest tests/unit/application/live/test_live_batching.py -q && uv run mypy`
+- 되돌리기: 부르는 곳과 저장이 없어 이 커밋만 revert하면 원상복구된다
 
-### 2. 전사 조회 port 와 더블
+### 2. Progress·attempt 두 표와 원자 terminal commit
 
-- 바꾸는 것: `interfaces/live/segments.py`, `dto/live_batch.py`, `tests/doubles/ports.py`
-- **HTTP 구현은 아직 안 만든다.** 계약이 server 에 아직 없으므로 port 와 더블로 형태를 먼저 고정한다
-- 검증: `uv run pytest tests/unit -q && uv run lint-imports --cache-dir .cache/import-linter`
-- 되돌리기: 부르는 곳이 없어 revert 가 자유롭다
+- 바꾸는 것: `0007` migration과 `PgLiveProgressRepository`를 구현한다. Progress의 batch 선택 상태는 watermark·immutable boundary뿐이고 attempt는 runKey·range·snapshotKey·status·retry·canonical bytes/hash·failure만 가진다
+- 증명할 것: watermark 단조 증가와 boundary 불변, note당 unresolved attempt 하나, exact BYTEA round-trip, `PROCESSED | ABANDONED` terminal과 watermark 전진의 단일 transaction, stale/block/unknown의 watermark 유지, rollback 뒤 둘 다 미반영
+- 검증: `uv run pytest tests/integration/test_live_context_persistence.py tests/integration/test_migrations.py -q`
+- 되돌리기: production activation 전에는 코드를 revert하고 Alembic을 `0006`으로 downgrade할 수 있다. 활성화 후에는 worker만 끄고 ledger를 보존하며, server ledger reconcile 없이 downgrade하지 않는다
 
-### 3. 마감 판정 정책
+### 3. Canonical apply payload와 교차 언어 golden
 
-- 바꾸는 것: `policies/batching.py`
-- 토큰 임계·시간 임계·종료 경계·단일 발화 초과를 순수 함수로. **발화 경계에서만 자른다**
-- 검증: `uv run pytest tests/unit -q`
-- 되돌리기: 순수 함수라 자유롭다
+- 바꾸는 것: application에 `ApplyPayloadCodec` port와 `PreparedApply` DTO를 두고 infrastructure에서 주입한다. `rfc8785`를 고정하고 APP-452 결과 DTO의 실제 유형에서 operation discriminator를 만들며, service가 전달한 runKey·UTC millisecond timestamp·NFC·key collision·number 검증 뒤 final UTF-8 bytes와 SHA-256을 만든다
+- 증명할 것: 여섯 operation과 중첩 RESOLVE/drop/provenance round-trip, raw operation 자기보고 무시, decomposed Unicode·key collision·NaN/Infinity·sub-millisecond 반례 거부, APP-452의 Python/Kotlin golden hash, 저장 bytes와 PUT bytes 동일
+- 검증: `uv run pytest tests/unit/infrastructure/server/test_live_context_payload.py -q && uv run ruff check src/heymoa/infrastructure/server/live_context_payload.py tests/unit/infrastructure/server/test_live_context_payload.py`
+- 되돌리기: 아직 network와 연결하지 않아 dependency와 codec commit만 revert할 수 있다
 
-### 4. 조율 use case
+### 4. 상태를 보존하는 strict server HTTP client
 
-- 바꾸는 것: `services/live_dispatch.py`
-- 회의별 잠금, 마감 판정 호출, 워터마크 전진. 잠금은 `PgSingleFlight` 를 주입받는다
-- 검증: `uv run pytest tests/unit -q`
-- 되돌리기: 조립 전이라 자유롭다
+- 바꾸는 것: APP-451 discovery/segments와 APP-453 snapshot/apply/recovery를 typed port로 구현한다. 공통 internal-token client를 쓰되 status·schema 실패를 하나의 예외로 뭉개지 않는다
+- 증명할 것: 400/`REJECTED_INVALID`/apply 404 → contract block, 401 → auth block, snapshot 404 → stopped, snapshot 409 → requery, GET 404 → same PUT다. Discovery·segments·snapshot read-only 요청의 5xx/connect/read timeout·error는 retryable이다. Apply PUT은 bytes 미전송이 확실한 connect 실패만 retryable이고, read timeout/error·모호한 write error·commit 전 보장 없는 5xx는 UNKNOWN이다. Recovery GET 일시 실패는 PREPARED/UNKNOWN을 그대로 유지한다. canonical TSID·봉투·boundary mismatch는 contract block이다
+- 검증: `uv run pytest tests/unit/infrastructure/server/test_live_context.py -q`
+- 되돌리기: worker가 아직 조립되지 않아 HTTP adapter commit만 revert할 수 있다
 
-### 5. 실패 분류와 포기 경로
+### 5. Recovery-first dispatch state machine
 
-- 바꾸는 것: `domain/exceptions.py`, `policies/failures.py`, `services/live_dispatch.py`
-- **재시도해도 같은 결과인 실패는 재시도를 소모하지 않는다.** 상한을 넘긴 것과 함께 포기 구간으로 기록하고 워터마크를 전진시킨다
-- 검증: `uv run pytest tests/unit -q && uv run mypy`
-- 되돌리기: 포기 기록이 테이블에 남지만 읽는 곳이 없어진다
+- 바꾸는 것: `LiveDispatchService.tick()`과 note 처리 use case를 구현한다. `PgSingleFlight`를 잡은 뒤 unresolved/blocked attempt를 먼저 보고 새 batch를 고른다. Service가 snapshot 직전 `new_tsid`로 runKey를 정확히 한 번 발급한다
+- 증명할 것: 한 runKey identity가 `ContextClassifier.classify`, `ApplyPayloadCodec.prepare`, durable attempt, PUT·recovery path에 동일하게 쓰인다. `PREPARED | UNKNOWN` 둘 다 classifier 0회로 GET부터 수행하고 GET 404만 같은 runKey·bytes를 PUT한다. success/partial만 processed, output reject와 **apply 전에 결과 미확정이 아닌** 일시 실패 retry 초과만 abandoned, stale은 terminal 후 새 runKey, block/auth/not-found는 watermark 유지다. PREPARED 저장 직후·PUT commit 직후 crash를 모두 GET-first로 복구한다. 새 attempt와 recovery cycle은 각각 단일 8초 deadline을 쓴다
+- 검증: `uv run pytest tests/unit/application/live/test_live_dispatch.py -q && uv run mypy`
+- 되돌리기: worker 조립 전이라 service commit만 revert할 수 있다
 
-### 6. 회수
+### 6. Worker 수명·설정·관측과 container 조립
 
-- 바꾸는 것: `services/live_dispatch.py` 의 주기 점검
-- 조건은 **종료 경계를 받았는데 워터마크가 못 미치는 회의** 하나다. 시간 조건을 넣지 않는다
-- 검증: `uv run pytest tests/unit -q`
-- 되돌리기: 자유롭다
+- 바꾸는 것: `LIVE_CONTEXT_ENABLED=false` 기본값, 시작 threshold와 주기 설정, 반복 worker와 service-level metric/log를 추가한다. Classifier factory가 `TokenCodec`을 주입받게 바꾸어 Container가 APP-452 classifier와 worker에 하나의 `TiktokenCodec` instance를 넘기고, shutdown에서 HTTP·DB보다 worker를 먼저 취소·await한다
+- 증명할 것: factory 기존 호출자는 optional tokenizer fallback으로 호환되고, 주입한 codec version이 graph 결과 `tokenizer_version`에 쓰인다. disabled면 server/model/DB 호출 0회, note 하나 실패해도 나머지 처리, lock miss 무호출, cancellation 전파, task leak 없음, token/time/boundary gate 및 attempt outcome을 text 없이 관측
+- 검증: `uv run pytest tests/unit/infrastructure/test_live_dispatch_worker.py tests/unit/infrastructure/test_container.py tests/integration/test_live_context_dispatch.py -q`
+- 되돌리기: activation 기본값이 false라 조립 commit을 revert하면 기존 서비스 수명으로 돌아간다
 
-### 7. 조립과 HTTP 어댑터
+### 7. 생성 계약 pin과 전체 회귀
 
-- 바꾸는 것: `infrastructure/server/segments.py`, `config/settings.py`, `container.py`
-- 주기 태스크를 `drift.watch` 옆에 붙인다. 설정에 임계 넷을 뺀다
-- 검증: **검증 전문**
-- 되돌리기: 태스크가 안 뜨고 나머지는 죽은 코드로 남는다
+- 바꾸는 것: APP-451/453 server PR의 생성 OpenAPI commit이 나오면 pin commit에서 artifact를 재생성해 fixture bytes/hash와 대조하고 `SUPPORTED_SERVER_CONTRACT_SHA`로 build에 pin한다. APP-453 server PR은 internal-token read-only contract revision 표면에 배포 artifact hash를 내고 AI는 enabled 기동 전 직접 preflight한다. `deploy/compose.yml`은 선배포 확인 전 `LIVE_CONTEXT_ENABLED=false`를 명시한다. 실제 server 정본 저장 코드는 이 레포에서 수정하지 않는다
+- 증명할 것: pin한 server commit 재생성 artifact↔fixture parity CI, 배포된 server revision 미응답·mismatch·server 선배포 전 production activation 거부, MockTransport 계약 test, PostgreSQL restart/UNKNOWN recovery, PREPARED 저장 직후·PUT commit 직후 crash recovery, 같은 구간 중복 classifier 0건, abandoned 범위 추적 가능, private transcript를 log/metric에 싣지 않음
+- 검증: `uv run pytest tests/unit/infrastructure/server/test_live_contract.py -q && uv run ruff check . && uv run ruff format --check . && uv run mypy && uv run lint-imports --cache-dir .cache/import-linter && uv run pytest`
+- 되돌리기: 생성 계약이 어긋나면 worker를 disabled로 유지하고 AI adapter만 수정한다. server 정본에는 APP-466이 직접 쓰지 않는다
 
 ## 마지막 관문
 
-7단계에서 `uv run ruff check . && uv run mypy && uv run lint-imports --cache-dir .cache/import-linter && uv run pytest` 를 통째로 한 번 돈다.
+7단계에서 `uv run ruff check . && uv run ruff format --check . && uv run mypy && uv run lint-imports --cache-dir .cache/import-linter && uv run pytest`를 통째로 실행한다.
 
-`lint-imports` 를 특히 본다 — `application` 이 `infrastructure` 를 보면 안 되고, 새 port 가 그 경계를 지키는지가 여기서만 걸린다.
-
-**`pytest` 에 `-m` 을 직접 주지 않는다.** `addopts` 의 `not eval` 이 풀려 과금되는 eval 이 같이 돈다.
+`pytest`에 `-m`을 직접 주지 않는다. 기본 `addopts`의 `not eval`이 풀리면 과금되는 평가가 함께 실행된다.
+APP branch를 합치기 전 APP-452가 PRO branch에 먼저 squash됐는지 확인하고 APP-466을 최신 PRO로 rebase한다.
 
 ## 안 하는 것
 
-- **후보 분류와 수정 판정** — APP-452. 이 이슈는 `ContextClassifier` port 를 정의만 한다
-- **실제 server 응답과의 통합 검증** — APP-451 이 계약을 발행한 뒤다. 그때 어댑터만 대조한다
-- **임계값 튜닝** — 실시간 lane 이 돌아야 실측이 나온다. spec 의 열린 질문 넷이 그것이다
-- **eval 규칙의 상한 공백** — `rule_no_invented_actions` 와 `rule_no_missing_actions` 가 `_wants_actions` 로 배타적이라 할 일이 있는 케이스에 상한이 없다. **현재 회의 종료 lane 의 구멍이고 이 이슈와 무관하다.** 아직 이슈 번호가 없다
-- **프로젝트 브랜치 이름 정정** — `pro-33/realtime-meeting-context` 가 원격에 남아 있다. 이 plan 의 base 는 `pro-33/회의-중-맥락-연결` 이고, 옛 브랜치는 지워야 한다
+- APP-452의 의미 분류·schema·resolve·prompt를 다시 구현하지 않는다
+- APP-451 server의 `meeting_ended_at`·raw service·DAO·생성 계약과 APP-453 server의 `liveContextBoundarySequence`·EndMeeting 원자 capture·candidate/revision/run/operation/evidence/context-anchor/resolution/outbox migration·snapshot/apply/recovery·생성 계약을 이 레포에 넣지 않는다
+- Raw segment로 candidate heads나 immutable snapshot을 AI에서 재구성하지 않는다
+- Push 알림, broker, transcript buffer, 시간 기반 종료 회수 조건을 추가하지 않는다
+- 실시간 실측 전 threshold를 자동 조정하지 않는다
+- 생성 server 계약 commit을 pin하기 전 `LIVE_CONTEXT_ENABLED`를 켜지 않는다
+
+---
+
+<!--
+규약
+- 날짜를 쓰지 않는다. 순서는 이슈 번호가, 시점은 git 과 Linear 가 안다.
+- 상태·진행률을 쓰지 않는다.
+- 설계 근거를 다시 쓰지 않는다. spec 을 가리킨다.
+- 이 파일은 작업 레포의 docs/issues/APP-nnn-<slug>/plan.md 에 저장한다.
+-->
