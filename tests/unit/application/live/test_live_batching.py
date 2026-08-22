@@ -33,16 +33,10 @@ def _page(
     *segments: CommittedSegment,
     meeting_ended: bool = False,
     boundary_sequence: int | None = None,
-    max_sequence: int | None = None,
 ) -> SegmentPage:
     return SegmentPage(
         note_id=parse_tsid("0K9GVJT2C4Q2A"),
         meeting_ended=meeting_ended,
-        max_sequence=max_sequence
-        if max_sequence is not None
-        else segments[-1].sequence
-        if segments
-        else 0,
         boundary_sequence=boundary_sequence,
         segments=segments,
     )
@@ -149,7 +143,6 @@ def test_종료_partial_page는_경계에_도달하기_전에는_final_tail로_�
         _segment(10, "가" * 149),
         meeting_ended=True,
         boundary_sequence=20,
-        max_sequence=20,
     )
 
     assert select_batch(page, now=NOW, tokenizer=TOKENIZER) is None
@@ -171,15 +164,6 @@ def test_종료_boundary를_초과한_segment는_거부합니다() -> None:
 
     with pytest.raises(ValueError, match="경계"):
         select_batch(page, now=NOW, tokenizer=TOKENIZER)
-
-    invalid_boundary = _page(
-        _segment(10, "가"),
-        meeting_ended=True,
-        boundary_sequence=11,
-    )
-
-    with pytest.raises(ValueError, match="경계"):
-        select_batch(invalid_boundary, now=NOW, tokenizer=TOKENIZER)
 
 
 def test_공용_payload_fake는_준비된_bytes를_계약_유형으로_보관합니다() -> None:

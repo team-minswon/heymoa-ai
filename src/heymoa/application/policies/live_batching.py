@@ -43,13 +43,11 @@ def select_batch(
 def _validate_page(page: SegmentPage) -> None:
     if page.meeting_ended != (page.boundary_sequence is not None):
         raise ValueError("회의 종료 상태와 경계가 일치하지 않습니다")
-    if page.boundary_sequence is not None and not 0 <= page.boundary_sequence <= page.max_sequence:
-        raise ValueError("종료 경계가 page 범위를 벗어났습니다")
+    if page.boundary_sequence is not None and page.boundary_sequence < 0:
+        raise ValueError("종료 경계는 음수일 수 없습니다")
     sequences = tuple(segment.sequence for segment in page.segments)
     if sequences and sequences != tuple(range(sequences[0], sequences[-1] + 1)):
         raise ValueError("segment sequence는 연속이어야 합니다")
-    if sequences and sequences[-1] > page.max_sequence:
-        raise ValueError("segment sequence가 page 범위를 벗어났습니다")
     if page.boundary_sequence is not None and sequences and sequences[-1] > page.boundary_sequence:
         raise ValueError("segment sequence가 종료 경계를 넘었습니다")
 

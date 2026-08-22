@@ -1,0 +1,202 @@
+import httpx
+from pydantic import BaseModel, ValidationError
+
+from heymoa.application.dto.live_context import ClassificationSnapshot
+from heymoa.application.dto.live_dispatch import (
+    ApplyResult,
+    MeetingDiscovery,
+    SegmentPage,
+)
+from heymoa.application.identifiers.tsid import Tsid
+from heymoa.application.interfaces.live.errors import (
+    LiveAuthError,
+    LiveContextError,
+    LiveContractError,
+    LiveRecoveryTransientError,
+    LiveRetryableError,
+    LiveSnapshotRequeryError,
+    LiveSnapshotStoppedError,
+    LiveUnknownApplyResultError,
+)
+from heymoa.application.interfaces.live.runs import LiveRuns
+from heymoa.application.interfaces.live.source import LiveSource
+from heymoa.domain.value_objects.live_dispatch import ApplyStatus
+from heymoa.infrastructure.server.live_context_mapping import (
+    committed_segment,
+    input_tsid,
+    parse_payload_hash,
+    parse_tsid_body,
+    snapshot,
+    validate_boundary,
+)
+from heymoa.infrastructure.server.schemas.live_context import (
+    ApplyResponse,
+    DiscoveryResponse,
+    SegmentsResponse,
+    SnapshotResponse,
+)
+
+__all__ = ["HttpLiveContext"]
+
+
+class HttpLiveContext(LiveSource, LiveRuns):
+    def __init__(self, client: httpx.AsyncClient) -> None:
+        self._client = client
+
+    async def discover(self) -> tuple[MeetingDiscovery, ...]:
+        path = "/internal/v1/transcript-updates"
+        response = await self._get(path, params=None, failure_type=LiveRetryableError)
+        body = _read(response, path, DiscoveryResponse, LiveRetryableError).data
+        discoveries: list[MeetingDiscovery] = []
+        for item in body.notes:
+            validate_boundary(path, item.meeting_ended, item.boundary_sequence, item.max_sequence)
+            if item.meeting_ended and item.boundary_sequence != item.max_sequence:
+                raise LiveContractError(f"{path}: 종료 경계가 maxSequence와 다릅니다")
+            discoveries.append(
+                MeetingDiscovery(
+                    note_id=parse_tsid_body(item.note_id, path),
+                    meeting_ended=item.meeting_ended,
+                    max_sequence=item.max_sequence,
+                    boundary_sequence=item.boundary_sequence,
+                )
+            )
+        return tuple(discoveries)
+
+    async def segments(self, note_id: Tsid, *, after_sequence: int) -> SegmentPage:
+        note_wire = input_tsid(note_id)
+        if after_sequence < 0:
+            raise LiveContractError("segments: after_sequence는 음수일 수 없습니다")
+        path = f"/internal/v1/notes/{note_wire}/transcript-segments"
+        response = await self._get(
+            path, params={"after": after_sequence}, failure_type=LiveRetryableError
+        )
+        body = _read(response, path, SegmentsResponse, LiveRetryableError).data
+        validate_boundary(path, body.meeting_ended, body.boundary_sequence)
+        sequences = tuple(item.sequence for item in body.segments)
+        if sequences and sequences != tuple(range(after_sequence + 1, sequences[-1] + 1)):
+            raise LiveContractError(f"{path}: segment sequence가 연속하지 않습니다")
+        if body.boundary_sequence is not None and sequences:
+            if sequences[-1] > body.boundary_sequence:
+                raise LiveContractError(f"{path}: segment가 종료 경계를 넘었습니다")
+        return SegmentPage(
+            note_id=note_id,
+            meeting_ended=body.meeting_ended,
+            boundary_sequence=body.boundary_sequence,
+            segments=tuple(committed_segment(item, path) for item in body.segments),
+        )
+
+    async def snapshot(
+        self, note_id: Tsid, *, from_sequence: int, to_sequence: int
+    ) -> ClassificationSnapshot:
+        note_wire = input_tsid(note_id)
+        if from_sequence < 1 or to_sequence < from_sequence:
+            raise LiveContractError("snapshot: sequence 범위가 올바르지 않습니다")
+        path = f"/internal/v1/notes/{note_wire}/context-classification/snapshot"
+        response = await self._get(
+            path,
+            params={"afterSequence": from_sequence - 1, "toSequence": to_sequence},
+            failure_type=LiveRetryableError,
+        )
+        if response.status_code == 404:
+            raise LiveSnapshotStoppedError(f"{path}: note를 찾을 수 없습니다")
+        if response.status_code == 409:
+            raise LiveSnapshotRequeryError(f"{path}: snapshot 범위를 다시 조회해야 합니다")
+        body = _read(response, path, SnapshotResponse, LiveRetryableError).data
+        if body.note_id != note_wire:
+            raise LiveContractError(f"{path}: 응답 noteId가 요청과 다릅니다")
+        validate_boundary(path, body.meeting_ended, body.boundary_sequence, body.max_sequence)
+        batch = body.batch
+        sequences = tuple(item.sequence for item in batch.segments)
+        expected = tuple(range(from_sequence, to_sequence + 1))
+        if (batch.from_sequence, batch.to_sequence) != (from_sequence, to_sequence):
+            raise LiveContractError(f"{path}: 응답 batch 범위가 요청과 다릅니다")
+        if sequences != expected or to_sequence > body.max_sequence:
+            raise LiveContractError(f"{path}: 응답 batch sequence가 계약과 다릅니다")
+        if body.boundary_sequence is not None and to_sequence > body.boundary_sequence:
+            raise LiveContractError(f"{path}: snapshot이 종료 경계를 넘었습니다")
+        return snapshot(body, path)
+
+    async def apply(self, note_id: Tsid, *, run_key: Tsid, payload: bytes) -> ApplyResult:
+        note_wire = input_tsid(note_id)
+        run_wire = input_tsid(run_key)
+        payload_hash = parse_payload_hash(payload)
+        path = f"/internal/v1/notes/{note_wire}/context-classification/runs/{run_wire}"
+        try:
+            response = await self._client.put(
+                path, content=payload, headers={"Content-Type": "application/json"}
+            )
+        except (httpx.ConnectError, httpx.ConnectTimeout) as error:
+            raise LiveRetryableError(_failure(path, error)) from error
+        except httpx.TransportError as error:
+            raise LiveUnknownApplyResultError(_failure(path, error)) from error
+        except httpx.InvalidURL as error:
+            raise LiveContractError(_failure(path, error)) from error
+        except httpx.HTTPError as error:
+            raise LiveUnknownApplyResultError(_failure(path, error)) from error
+        if response.status_code == 401:
+            raise LiveAuthError(f"{path}: 인증에 실패했습니다")
+        if response.status_code >= 500:
+            raise LiveUnknownApplyResultError(f"{path}: apply 결과를 확정할 수 없습니다")
+        body = _read(response, path, ApplyResponse, LiveContractError).data
+        if body.run_key != run_wire:
+            raise LiveContractError(f"{path}: 응답 runKey가 요청과 다릅니다")
+        if body.status == ApplyStatus.REJECTED_INVALID:
+            raise LiveContractError(f"{path}: server가 apply 계약을 거부했습니다")
+        if body.payload_hash != payload_hash:
+            raise LiveContractError(f"{path}: 응답 payloadHash가 요청과 다릅니다")
+        return ApplyResult(status=ApplyStatus(body.status))
+
+    async def recover(self, note_id: Tsid, *, run_key: Tsid) -> ApplyResult | None:
+        note_wire = input_tsid(note_id)
+        run_wire = input_tsid(run_key)
+        path = f"/internal/v1/notes/{note_wire}/context-classification/runs/{run_wire}"
+        response = await self._get(path, params=None, failure_type=LiveRecoveryTransientError)
+        if response.status_code == 404:
+            return None
+        body = _read(response, path, ApplyResponse, LiveRecoveryTransientError).data
+        if body.run_key != run_wire:
+            raise LiveContractError(f"{path}: 응답 runKey가 요청과 다릅니다")
+        if body.status == ApplyStatus.REJECTED_INVALID:
+            raise LiveContractError(f"{path}: server가 apply 계약을 거부했습니다")
+        return ApplyResult(status=ApplyStatus(body.status))
+
+    async def _get(
+        self,
+        path: str,
+        *,
+        params: dict[str, int] | None,
+        failure_type: type[LiveContextError],
+    ) -> httpx.Response:
+        try:
+            return await self._client.get(path, params=params)
+        except (
+            httpx.ConnectError,
+            httpx.ConnectTimeout,
+            httpx.ReadError,
+            httpx.ReadTimeout,
+        ) as error:
+            raise failure_type(_failure(path, error)) from error
+        except (httpx.HTTPError, httpx.InvalidURL) as error:
+            raise LiveContractError(_failure(path, error)) from error
+
+
+def _read[B: BaseModel](
+    response: httpx.Response,
+    path: str,
+    body_type: type[B],
+    server_failure_type: type[LiveContextError],
+) -> B:
+    if response.status_code == 401:
+        raise LiveAuthError(f"{path}: 인증에 실패했습니다")
+    if response.status_code >= 500:
+        raise server_failure_type(f"{path}: server가 일시적으로 실패했습니다")
+    if response.status_code != 200:
+        raise LiveContractError(f"{path}: 지원하지 않는 HTTP status입니다")
+    try:
+        return body_type.model_validate_json(response.content, strict=True)
+    except (ValidationError, ValueError) as error:
+        raise LiveContractError(_failure(path, error)) from error
+
+
+def _failure(path: str, error: BaseException) -> str:
+    return f"{path}: {type(error).__name__}"

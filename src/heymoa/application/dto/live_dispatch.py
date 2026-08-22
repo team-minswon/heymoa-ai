@@ -35,7 +35,6 @@ class CommittedSegment:
 class SegmentPage:
     note_id: Tsid
     meeting_ended: bool
-    max_sequence: int
     boundary_sequence: int | None
     segments: tuple[CommittedSegment, ...]
 

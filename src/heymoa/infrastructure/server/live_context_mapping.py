@@ -1,0 +1,121 @@
+import json
+from datetime import UTC
+
+from heymoa.application.dto.live_context import (
+    CandidateHead,
+    ClassificationSnapshot,
+    TranscriptSegment,
+)
+from heymoa.application.dto.live_dispatch import CommittedSegment
+from heymoa.application.identifiers.tsid import Tsid, parse_tsid, validate_tsid_wire
+from heymoa.application.interfaces.live.errors import LiveContractError
+from heymoa.domain.value_objects.live_context import CandidateKind, CandidateStatus, CloseReason
+from heymoa.infrastructure.server.schemas.live_context import (
+    CandidateBody,
+    CommittedSegmentBody,
+    SnapshotBody,
+    TranscriptSegmentBody,
+)
+
+__all__ = [
+    "committed_segment",
+    "input_tsid",
+    "parse_payload_hash",
+    "parse_tsid_body",
+    "snapshot",
+    "validate_boundary",
+]
+
+
+def input_tsid(value: Tsid) -> str:
+    try:
+        return validate_tsid_wire(value.to_string())
+    except (AttributeError, TypeError, ValueError) as error:
+        raise LiveContractError("요청 TSID가 canonical 형식이 아닙니다") from error
+
+
+def parse_tsid_body(value: str, path: str) -> Tsid:
+    try:
+        return parse_tsid(value)
+    except (TypeError, ValueError) as error:
+        raise LiveContractError(_failure(path, error)) from error
+
+
+def parse_payload_hash(payload: bytes) -> str:
+    try:
+        body = json.loads(payload)
+        return _sha256(body["payloadHash"])
+    except (KeyError, TypeError, ValueError, json.JSONDecodeError) as error:
+        raise LiveContractError("apply payloadHash가 계약과 다릅니다") from error
+
+
+def validate_boundary(
+    path: str,
+    meeting_ended: bool,
+    boundary_sequence: int | None,
+    max_sequence: int | None = None,
+) -> None:
+    if meeting_ended != (boundary_sequence is not None):
+        raise LiveContractError(f"{path}: 회의 종료 상태와 경계가 다릅니다")
+    if boundary_sequence is not None and max_sequence is not None:
+        if boundary_sequence > max_sequence:
+            raise LiveContractError(f"{path}: 종료 경계가 maxSequence를 넘었습니다")
+
+
+def committed_segment(body: CommittedSegmentBody, path: str) -> CommittedSegment:
+    return CommittedSegment(
+        segment_id=parse_tsid_body(body.segment_id, path),
+        sequence=body.sequence,
+        text=body.text,
+        finalized_at=body.finalized_at.astimezone(UTC),
+    )
+
+
+def snapshot(body: SnapshotBody, path: str) -> ClassificationSnapshot:
+    return ClassificationSnapshot(
+        snapshot_key=body.snapshot_key,
+        note_id=parse_tsid_body(body.note_id, path),
+        meeting_ended=body.meeting_ended,
+        max_sequence=body.max_sequence,
+        boundary_sequence=body.boundary_sequence,
+        from_sequence=body.batch.from_sequence,
+        to_sequence=body.batch.to_sequence,
+        batch=tuple(_segment(item, path) for item in body.batch.segments),
+        before_sequence=tuple(_segment(item, path) for item in body.before_sequence),
+        candidates=tuple(_candidate(item, path) for item in body.candidates),
+    )
+
+
+def _segment(body: TranscriptSegmentBody, path: str) -> TranscriptSegment:
+    return TranscriptSegment(
+        segment_id=parse_tsid_body(body.segment_id, path),
+        sequence=body.sequence,
+        text=body.text,
+    )
+
+
+def _candidate(body: CandidateBody, path: str) -> CandidateHead:
+    return CandidateHead(
+        candidate_id=parse_tsid_body(body.candidate_id, path),
+        ordinal=body.ordinal,
+        revision=body.revision,
+        kind=CandidateKind(body.kind),
+        status=CandidateStatus(body.status),
+        close_reason=CloseReason(body.close_reason) if body.close_reason else None,
+        content=body.content,
+        created_sequence=body.created_sequence,
+        last_evidence_sequence=body.last_evidence_sequence,
+        ai_semantic_revision_count=body.ai_semantic_revision_count,
+    )
+
+
+def _sha256(value: object) -> str:
+    if not isinstance(value, str) or len(value) != 64:
+        raise ValueError("SHA-256 문자열이 아닙니다")
+    if any(character not in "0123456789abcdef" for character in value):
+        raise ValueError("SHA-256 문자열이 아닙니다")
+    return value
+
+
+def _failure(path: str, error: BaseException) -> str:
+    return f"{path}: {type(error).__name__}"
