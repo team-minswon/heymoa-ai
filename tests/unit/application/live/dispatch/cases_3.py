@@ -161,9 +161,9 @@ async def test_snapshot_block은_lane만_막고_attempt를_만들지_않습니�
         replace(
             _snapshot(),
             meeting_ended=True,
-            boundary_sequence=1,
+            boundary_sequence=2,
         ),
-        replace(_snapshot(), max_sequence=2),
+        replace(_snapshot(), max_sequence=0),
     ],
 )
 async def test_snapshot_state_max_mismatch는_contract_lane만_막습니다(

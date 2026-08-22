@@ -6,6 +6,14 @@ from dataclasses import replace
 from datetime import UTC, datetime
 
 import pytest
+from tests.doubles.live_context import (
+    FakeApplyPayloadCodec,
+    FakeContextClassifier,
+    FakeLiveProgressRepository,
+    FakeLiveRuns,
+    FakeLiveSource,
+)
+from tests.doubles.ports import Running
 
 from heymoa.application.dto.live_context import ClassificationResult, ClassificationSnapshot
 from heymoa.application.dto.live_dispatch import (
@@ -35,14 +43,6 @@ from heymoa.domain.value_objects.live_dispatch import (
     AttemptStatus,
     LaneStatus,
 )
-from tests.doubles.live_context import (
-    FakeApplyPayloadCodec,
-    FakeContextClassifier,
-    FakeLiveProgressRepository,
-    FakeLiveRuns,
-    FakeLiveSource,
-)
-from tests.doubles.ports import Running
 
 NOW = datetime(2026, 8, 22, 1, 0, tzinfo=UTC)
 COMPLETED = datetime(2026, 8, 22, 1, 0, 1, tzinfo=UTC)
@@ -88,9 +88,13 @@ class _Deadlines:
         self.calls: list[float] = []
 
     @contextmanager
-    def __call__(self, seconds: float) -> Generator[None]:
+    def __call__(self, seconds: float) -> Generator["_DeadlineScope"]:
         self.calls.append(seconds)
-        yield
+        yield _DeadlineScope()
+
+
+class _DeadlineScope:
+    cancelled_caught = False
 
 
 def _discovery() -> MeetingDiscovery:
@@ -206,6 +210,7 @@ __all__ = [
     "_Clock",
     "_RunKeys",
     "_Deadlines",
+    "_DeadlineScope",
     "_discovery",
     "_page",
     "_snapshot",

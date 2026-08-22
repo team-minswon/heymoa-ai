@@ -155,7 +155,7 @@ async def test_payload전_실패는_같은_runKey로_누적하고_세번째에_�
         1,
     )
     assert NOTE not in repository.attempts
-    assert deadlines.calls == [8.0, 8.0, 8.0]
+    assert deadlines.calls == [8.0, 8.0, 8.0, 8.0]
     await service.tick()
     assert runs.snapshot_calls == [(NOTE, 1, 1)] * 3
 

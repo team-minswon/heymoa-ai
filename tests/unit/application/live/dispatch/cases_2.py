@@ -60,7 +60,7 @@ async def test_active_retry중_회의가_끝나면_boundary를_저장하고_같�
     assert repository.commits[0][0].run_key == RUN
 
 
-async def test_PREPARED_recovery는_boundary만_동기화하고_GET_first입니다() -> None:
+async def test_PREPARED_recovery는_discovery_boundary를_저장하지_않고_GET_first입니다() -> None:
     attempt = _attempt(AttemptStatus.PREPARED)
     repository = FakeLiveProgressRepository(attempts={NOTE: attempt})
     ended = MeetingDiscovery(NOTE, True, 1, 1)
@@ -78,7 +78,7 @@ async def test_PREPARED_recovery는_boundary만_동기화하고_GET_first입니�
     assert source.segment_calls == []
     assert classifier.calls == []
     assert runs.recovery_calls == [(NOTE, RUN, PAYLOAD_HASH)]
-    assert (await repository.get(NOTE)).boundary_sequence == 1  # type: ignore[union-attr]
+    assert (await repository.get(NOTE)).boundary_sequence is None  # type: ignore[union-attr]
 
 
 async def test_retry_snapshot이_바뀌어도_runKey를_유지하고_final_snapshot만_codec에_갑니다() -> (

@@ -1,0 +1,163 @@
+from heymoa.application.dto.live_dispatch import ApplyResult, PreparedAttempt
+from heymoa.application.dto.live_transitions import (
+    DurableTransition,
+    LaneBlockTransition,
+    RetryFailureTransition,
+    TerminalTransition,
+    UnknownTransition,
+)
+from heymoa.application.identifiers.tsid import Tsid
+from heymoa.application.interfaces.live.errors import (
+    LiveAuthError,
+    LiveContractError,
+    LiveRecoveryTransientError,
+    LiveRetryableError,
+    LiveUnknownApplyResultError,
+)
+from heymoa.application.interfaces.live.progress import LiveProgressRepository
+from heymoa.application.interfaces.live.runs import LiveRuns
+from heymoa.application.services.live_dispatch.deadlines import CycleIntent
+from heymoa.application.services.live_dispatch.models import PendingAttempt
+from heymoa.domain.value_objects.live_dispatch import ApplyStatus, AttemptStatus, LaneStatus
+
+MAX_FAILURES = 3
+CYCLE_TIMEOUT = "CYCLE_TIMEOUT"
+
+
+class OutcomeWriter:
+    def __init__(self, runs: LiveRuns, repository: LiveProgressRepository) -> None:
+        self._runs = runs
+        self._repository = repository
+
+    async def recover(self, attempt: PreparedAttempt, intent: CycleIntent) -> None:
+        try:
+            payload, payload_hash = self._payload(attempt)
+            intent.transition = None
+            result = await self._runs.recover(
+                attempt.note_id,
+                run_key=attempt.run_key,
+                expected_payload_hash=payload_hash,
+            )
+            if result is None:
+                await self.apply(attempt, intent, payload)
+            else:
+                await self.apply_result(attempt, result, intent)
+        except LiveRecoveryTransientError:
+            return
+        except LiveAuthError as error:
+            await self.block(attempt.note_id, LaneStatus.BLOCKED_AUTH, error, intent)
+        except LiveContractError as error:
+            await self.block(attempt.note_id, LaneStatus.BLOCKED_CONTRACT, error, intent)
+
+    async def apply(
+        self,
+        attempt: PreparedAttempt,
+        intent: CycleIntent,
+        payload: bytes | None = None,
+    ) -> None:
+        try:
+            body = payload if payload is not None else self._payload(attempt)[0]
+            intent.transition = UnknownTransition(attempt, CYCLE_TIMEOUT)
+            result = await self._runs.apply(attempt.note_id, run_key=attempt.run_key, payload=body)
+            await self.apply_result(attempt, result, intent)
+        except LiveRetryableError:
+            return
+        except LiveUnknownApplyResultError as error:
+            await self.unknown(attempt, error, intent)
+        except LiveAuthError as error:
+            await self.block(attempt.note_id, LaneStatus.BLOCKED_AUTH, error, intent)
+        except LiveContractError as error:
+            await self.block(attempt.note_id, LaneStatus.BLOCKED_CONTRACT, error, intent)
+
+    async def apply_result(
+        self, attempt: PreparedAttempt, result: ApplyResult, intent: CycleIntent
+    ) -> None:
+        outcomes = {
+            ApplyStatus.APPLIED: (AttemptStatus.PROCESSED, attempt.to_sequence),
+            ApplyStatus.PARTIAL_RECORDED: (AttemptStatus.PROCESSED, attempt.to_sequence),
+            ApplyStatus.REJECTED_OUTPUT: (AttemptStatus.ABANDONED, attempt.to_sequence),
+            ApplyStatus.REJECTED_STALE: (AttemptStatus.STALE, None),
+        }
+        outcome = outcomes.get(result.status)
+        if outcome is None:
+            await self.block(attempt.note_id, LaneStatus.BLOCKED_CONTRACT, result.failure, intent)
+            return
+        await self.terminal(attempt, outcome[0], result.failure, outcome[1], intent)
+
+    async def retry(
+        self, pending: PendingAttempt, failure: BaseException | str, intent: CycleIntent
+    ) -> None:
+        failed = pending.failed(self.failure(failure) or "retry")
+        if failed.retry_count == MAX_FAILURES:
+            await self.terminal(
+                failed,
+                AttemptStatus.ABANDONED,
+                failed.failure,
+                failed.to_sequence,
+                intent,
+            )
+            return
+        intent.transition = RetryFailureTransition(failed)
+        await self._repository.save_retryable_failure(failed)
+
+    async def unknown(
+        self, attempt: PreparedAttempt, failure: BaseException | str, intent: CycleIntent
+    ) -> None:
+        reason = self.failure(failure) or "unknown"
+        intent.transition = UnknownTransition(attempt, reason)
+        await self._repository.commit_terminal(
+            attempt,
+            status=AttemptStatus.UNKNOWN_APPLY_RESULT,
+            failure=reason,
+            watermark_sequence=None,
+        )
+
+    async def terminal(
+        self,
+        attempt: PreparedAttempt,
+        status: AttemptStatus,
+        failure: BaseException | str | None,
+        watermark: int | None,
+        intent: CycleIntent,
+    ) -> None:
+        reason = self.failure(failure)
+        intent.transition = TerminalTransition(attempt, status, reason, watermark)
+        await self._repository.commit_terminal(
+            attempt,
+            status=status,
+            failure=reason,
+            watermark_sequence=watermark,
+        )
+
+    async def block(
+        self,
+        note_id: Tsid,
+        status: LaneStatus,
+        failure: BaseException | str | None,
+        intent: CycleIntent,
+    ) -> None:
+        reason = self.failure(failure) or status.value
+        intent.transition = LaneBlockTransition(note_id, status, reason)
+        await self._repository.block_lane(note_id, status=status, failure=reason)
+
+    @staticmethod
+    def timeout_retry(pending: PendingAttempt) -> DurableTransition:
+        failed = pending.failed(CYCLE_TIMEOUT)
+        if failed.retry_count == MAX_FAILURES:
+            return TerminalTransition(
+                failed,
+                AttemptStatus.ABANDONED,
+                CYCLE_TIMEOUT,
+                failed.to_sequence,
+            )
+        return RetryFailureTransition(failed)
+
+    @staticmethod
+    def _payload(attempt: PreparedAttempt) -> tuple[bytes, str]:
+        if attempt.payload is None or attempt.payload_hash is None:
+            raise LiveContractError("recovery attempt에 payload가 없습니다")
+        return attempt.payload, attempt.payload_hash
+
+    @staticmethod
+    def failure(failure: BaseException | str | None) -> str | None:
+        return type(failure).__name__ if isinstance(failure, BaseException) else failure

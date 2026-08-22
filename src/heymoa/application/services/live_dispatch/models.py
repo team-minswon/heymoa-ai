@@ -78,7 +78,7 @@ class PendingAttempt:
 @dataclass(frozen=True, slots=True)
 class ExpectedSnapshot:
     boundary_sequence: int | None
-    max_sequence: int | None
+    minimum_max_sequence: int
 
 
 @dataclass(slots=True)

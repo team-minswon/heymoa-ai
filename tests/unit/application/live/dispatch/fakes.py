@@ -1,5 +1,19 @@
 # ruff: noqa: F403, F405, I001
+from contextlib import AbstractContextManager
+
+from anyio import CancelScope, fail_after
+
+from heymoa.application.interfaces.live.classifier import ContextClassifier
+from heymoa.application.interfaces.live.progress import LiveProgressRepository
+from heymoa.application.interfaces.live.runs import LiveRuns
+from heymoa.application.interfaces.live.source import LiveSource
+from heymoa.application.interfaces.locking import SingleFlight
+from heymoa.application.services.live_dispatch.deadlines import Deadline
 from tests.unit.application.live.dispatch.data import *
+
+
+def _reconciliation_deadline(seconds: float) -> AbstractContextManager[CancelScope]:
+    return fail_after(seconds, shield=True)
 
 
 class _ScriptedRuns(FakeLiveRuns):
@@ -135,15 +149,17 @@ def _take[T](steps: list[T | BaseException]) -> T:
 
 def _service(
     *,
-    source: FakeLiveSource | None = None,
-    runs: FakeLiveRuns | None = None,
-    classifier: FakeContextClassifier | None = None,
+    source: LiveSource | None = None,
+    runs: LiveRuns | None = None,
+    classifier: ContextClassifier | None = None,
     codec: ApplyPayloadCodec | None = None,
-    repository: FakeLiveProgressRepository | None = None,
+    repository: LiveProgressRepository | None = None,
     clock: _Clock | None = None,
     run_keys: _RunKeys | None = None,
-    deadlines: _Deadlines | None = None,
-    running: Running | None = None,
+    deadlines: Deadline | None = None,
+    reconcile_deadlines: Deadline | None = None,
+    running: SingleFlight | None = None,
+    enabled: bool = True,
 ) -> LiveDispatchService:
     return LiveDispatchService(
         source or FakeLiveSource((_discovery(),), {NOTE: _page()}),
@@ -156,6 +172,8 @@ def _service(
         clock=clock or _Clock(NOW, NOW, COMPLETED),
         run_key_factory=run_keys or _RunKeys(RUN),
         deadline=deadlines or _Deadlines(),
+        reconciliation_deadline=reconcile_deadlines or _reconciliation_deadline,
+        enabled=enabled,
     )
 
 
