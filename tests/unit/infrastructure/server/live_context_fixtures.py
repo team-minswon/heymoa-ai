@@ -166,4 +166,8 @@ async def apply_call(context: HttpLiveContext) -> object:
 
 
 async def recover(context: HttpLiveContext) -> object:
-    return await context.recover(parse_tsid(NOTE_ID), run_key=parse_tsid(RUN_KEY))
+    return await context.recover(
+        parse_tsid(NOTE_ID),
+        run_key=parse_tsid(RUN_KEY),
+        expected_payload_hash=PAYLOAD_HASH,
+    )

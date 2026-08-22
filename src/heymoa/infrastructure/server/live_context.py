@@ -166,7 +166,9 @@ class HttpLiveContext(LiveSource, LiveRuns):
             raise LiveContractError(f"{path}: 응답 payloadHash가 요청과 다릅니다")
         return ApplyResult(status=ApplyStatus(body.status))
 
-    async def recover(self, note_id: Tsid, *, run_key: Tsid) -> ApplyResult | None:
+    async def recover(
+        self, note_id: Tsid, *, run_key: Tsid, expected_payload_hash: str
+    ) -> ApplyResult | None:
         note_wire = input_tsid(note_id)
         run_wire = input_tsid(run_key)
         path = f"/internal/v1/notes/{note_wire}/context-classification/runs/{run_wire}"
@@ -179,6 +181,8 @@ class HttpLiveContext(LiveSource, LiveRuns):
         ).data
         if body.run_key != run_wire:
             raise LiveContractError(f"{path}: 응답 runKey가 요청과 다릅니다")
+        if body.payload_hash != expected_payload_hash:
+            raise LiveContractError(f"{path}: 응답 payloadHash가 durable 값과 다릅니다")
         if body.status == ApplyStatus.REJECTED_INVALID:
             raise LiveContractError(f"{path}: server가 apply 계약을 거부했습니다")
         return ApplyResult(status=ApplyStatus(body.status))

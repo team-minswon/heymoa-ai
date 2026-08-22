@@ -56,7 +56,7 @@ class FakeLiveRuns(LiveRuns):
         self.apply_result = apply_result
         self.recovery_result = recovery_result
         self.apply_calls: list[tuple[Tsid, Tsid, bytes]] = []
-        self.recovery_calls: list[tuple[Tsid, Tsid]] = []
+        self.recovery_calls: list[tuple[Tsid, Tsid, str]] = []
 
     async def snapshot(
         self, note_id: Tsid, *, from_sequence: int, to_sequence: int
@@ -71,8 +71,10 @@ class FakeLiveRuns(LiveRuns):
         self.apply_calls.append((note_id, run_key, payload))
         return self.apply_result
 
-    async def recover(self, note_id: Tsid, *, run_key: Tsid) -> ApplyResult | None:
-        self.recovery_calls.append((note_id, run_key))
+    async def recover(
+        self, note_id: Tsid, *, run_key: Tsid, expected_payload_hash: str
+    ) -> ApplyResult | None:
+        self.recovery_calls.append((note_id, run_key, expected_payload_hash))
         return self.recovery_result
 
 

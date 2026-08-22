@@ -23,6 +23,7 @@ from tests.unit.infrastructure.server.live_context_fixtures import (
     ERROR,
     NOTE_ID,
     PAYLOAD,
+    PAYLOAD_HASH,
     RUN_KEY,
     SEGMENTS,
     SNAPSHOT,
@@ -199,7 +200,11 @@ async def test_snapshot_404와_409는_서로_다른_제어_신호입니다(
 async def test_recovery_404는_같은_bytes_PUT을_허용하는_not_found입니다() -> None:
     context, seen = _context(_reply(error_response("CONTEXT_CLASSIFICATION_RUN_NOT_FOUND"), 404))
 
-    result = await context.recover(parse_tsid(NOTE_ID), run_key=parse_tsid(RUN_KEY))
+    result = await context.recover(
+        parse_tsid(NOTE_ID),
+        run_key=parse_tsid(RUN_KEY),
+        expected_payload_hash=PAYLOAD_HASH,
+    )
 
     assert result is None
     assert seen[0].method == "GET"
@@ -259,7 +264,11 @@ async def test_apply의_unknown_code와_malformed_envelope는_계약_차단입�
 async def test_recovery는_terminal_결과와_정확한_path를_보존합니다() -> None:
     context, seen = _context(_reply(apply_response("PARTIAL_RECORDED")))
 
-    result = await context.recover(parse_tsid(NOTE_ID), run_key=parse_tsid(RUN_KEY))
+    result = await context.recover(
+        parse_tsid(NOTE_ID),
+        run_key=parse_tsid(RUN_KEY),
+        expected_payload_hash=PAYLOAD_HASH,
+    )
 
     assert result is not None
     assert result.status is ApplyStatus.PARTIAL_RECORDED
@@ -268,6 +277,19 @@ async def test_recovery는_terminal_결과와_정확한_path를_보존합니다(
         f"/internal/v1/notes/{NOTE_ID}/context-classification/runs/{RUN_KEY}",
         b"",
     )
+
+
+async def test_recovery_응답의_payloadHash가_durable_hash와_다르면_계약_차단입니다() -> None:
+    body = apply_response()
+    body["data"]["payloadHash"] = "c" * 64
+    context, _ = _context(_reply(body))
+
+    with pytest.raises(LiveContractError):
+        await context.recover(
+            parse_tsid(NOTE_ID),
+            run_key=parse_tsid(RUN_KEY),
+            expected_payload_hash=PAYLOAD_HASH,
+        )
 
 
 @pytest.mark.parametrize(
@@ -342,7 +364,11 @@ async def test_recovery_일시_실패는_기존_상태를_유지하는_신호입
     context, _ = _context(handler)
 
     with pytest.raises(LiveRecoveryTransientError):
-        await context.recover(parse_tsid(NOTE_ID), run_key=parse_tsid(RUN_KEY))
+        await context.recover(
+            parse_tsid(NOTE_ID),
+            run_key=parse_tsid(RUN_KEY),
+            expected_payload_hash=PAYLOAD_HASH,
+        )
 
 
 @pytest.mark.parametrize("surface", ["discovery", "segments", "snapshot"])
