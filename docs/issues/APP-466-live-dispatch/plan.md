@@ -1,7 +1,7 @@
 # 확정 전사 pull부터 원자적 watermark 전진까지
 
 - 이슈: [APP-466](https://linear.app/minswon/issue/APP-466)
-- spec: docs `docs/app-466/live-dispatch:projects/PRO-33-회의-중-맥락-연결/spec/APP-466/spec.md` @ `aec699f` — [docs#15](https://github.com/team-minswon/docs/pull/15) 리뷰 중
+- spec: docs `docs/app-466/live-dispatch:projects/PRO-33-회의-중-맥락-연결/spec/APP-466/spec.md` @ `ebe36d6` — [docs#15](https://github.com/team-minswon/docs/pull/15) 리뷰 중
 - 프로젝트 브랜치: `pro-33/회의-중-맥락-연결` ← `dev`
 - APP 브랜치: `feat/app-466/live-dispatch` ← `feat/app-452/context-classifier` 임시 stack
 - 병합: APP-452를 PRO에 squash한 뒤 APP-466을 최신 PRO로 rebase하고 APP → PRO는 `squash`, PRO → `dev`는 `rebase`
@@ -77,7 +77,7 @@ APP-466이 raw segment와 candidate를 조합해 snapshot을 복제하지 않는
 ### 4. 상태를 보존하는 strict server HTTP client
 
 - 바꾸는 것: APP-451 discovery/segments와 APP-453 snapshot/apply/recovery를 typed port로 구현한다. 공통 internal-token client를 쓰되 status·schema 실패를 하나의 예외로 뭉개지 않는다
-- 증명할 것: 400/`REJECTED_INVALID`/apply 404 → contract block, 401 → auth block, snapshot 404 → stopped, snapshot 409 → requery, GET 404 → same PUT다. Discovery·segments·snapshot read-only 요청의 5xx/connect/read timeout·error는 retryable이다. Apply PUT은 bytes 미전송이 확실한 connect 실패만 retryable이고, read timeout/error·모호한 write error·commit 전 보장 없는 5xx는 UNKNOWN이다. Recovery GET 일시 실패는 PREPARED/UNKNOWN을 그대로 유지한다. canonical TSID·봉투·boundary mismatch는 contract block이다
+- 증명할 것: 400/`REJECTED_INVALID`/apply 404 → contract block, 401 → auth block, snapshot 404 `NOTE_NOT_FOUND` → stopped, snapshot 409 `CONTEXT_CLASSIFICATION_SNAPSHOT_STALE` → requery, recovery GET 404 `CONTEXT_CLASSIFICATION_RUN_NOT_FOUND` → same PUT다. Generic `NOT_FOUND`, 알 수 없는 code, status/code 불일치, malformed envelope는 contract block이다. Discovery·segments·snapshot read-only 요청의 5xx/connect/read timeout·error는 retryable이다. Apply PUT은 bytes 미전송이 확실한 connect 실패만 retryable이고, read timeout/error·모호한 write error·commit 전 보장 없는 5xx는 UNKNOWN이다. Recovery GET 일시 실패는 PREPARED/UNKNOWN을 그대로 유지한다. canonical TSID·봉투·boundary mismatch는 contract block이다
 - 검증: `uv run pytest tests/unit/infrastructure/server/test_live_context.py -q`
 - 되돌리기: worker가 아직 조립되지 않아 HTTP adapter commit만 revert할 수 있다
 
