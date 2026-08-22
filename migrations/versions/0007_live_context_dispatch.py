@@ -94,6 +94,18 @@ def upgrade() -> None:
 
 
 def downgrade() -> None:
+    connection = op.get_bind()
+    connection.execute(
+        sa.text("LOCK TABLE live_context_attempts, live_context_progress IN ACCESS EXCLUSIVE MODE")
+    )
+    has_ledger = connection.scalar(
+        sa.text(
+            "SELECT EXISTS (SELECT 1 FROM live_context_progress) "
+            "OR EXISTS (SELECT 1 FROM live_context_attempts)"
+        )
+    )
+    if has_ledger:
+        raise RuntimeError("ledger에 데이터가 있어 downgrade할 수 없습니다")
     op.drop_index(
         "uq_live_context_attempts_unresolved_note",
         table_name="live_context_attempts",

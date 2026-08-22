@@ -20,6 +20,7 @@ _UNRESOLVED_STATUSES = (
     AttemptStatus.STOPPED_NOT_FOUND,
 )
 _WATERMARK_STATUSES = (AttemptStatus.PROCESSED, AttemptStatus.ABANDONED)
+_TERMINAL_STATUSES = (*_WATERMARK_STATUSES, AttemptStatus.STALE)
 
 
 class LiveContextProgressRow(Base):
@@ -93,6 +94,8 @@ class PgLiveProgressRepository(LiveProgressRepository):
         return None if row is None else _to_attempt(row)
 
     async def save_prepared(self, attempt: PreparedAttempt) -> None:
+        if attempt.status is not AttemptStatus.PREPARED:
+            raise ValueError("새 attempt는 PREPARED 상태여야 합니다")
         progress = insert(LiveContextProgressRow).values(
             note_id=str(attempt.note_id),
             watermark_sequence=0,
@@ -125,31 +128,66 @@ class PgLiveProgressRepository(LiveProgressRepository):
         watermark_sequence: int | None,
     ) -> None:
         async with self._session_factory() as session, session.begin():
-            attempt_row = await session.scalar(
-                select(LiveContextAttemptRow)
-                .where(LiveContextAttemptRow.run_key == str(attempt.run_key))
-                .with_for_update()
-            )
-            if attempt_row is None or attempt_row.note_id != str(attempt.note_id):
-                raise ValueError("저장된 attempt를 찾을 수 없습니다")
-            progress_row = await session.scalar(
-                select(LiveContextProgressRow)
-                .where(LiveContextProgressRow.note_id == str(attempt.note_id))
-                .with_for_update()
-            )
-            if progress_row is None:
-                raise ValueError("저장된 진행 상태를 찾을 수 없습니다")
-
+            attempt_row, progress_row = await _lock_ledger(session, attempt)
+            if _is_terminal_replay(attempt_row, attempt, status, failure, watermark_sequence):
+                return
             attempt_row.status = status.value
             attempt_row.failure = failure
             attempt_row.retry_count = attempt.retry_count
             if status in _WATERMARK_STATUSES:
-                _advance_watermark(progress_row, watermark_sequence)
+                _advance_watermark(progress_row, attempt_row.to_sequence, watermark_sequence)
 
 
-def _advance_watermark(row: LiveContextProgressRow, watermark_sequence: int | None) -> None:
+async def _lock_ledger(
+    session: AsyncSession, attempt: PreparedAttempt
+) -> tuple[LiveContextAttemptRow, LiveContextProgressRow]:
+    attempt_row = await session.scalar(
+        select(LiveContextAttemptRow)
+        .where(LiveContextAttemptRow.run_key == str(attempt.run_key))
+        .with_for_update()
+    )
+    if attempt_row is None or attempt_row.note_id != str(attempt.note_id):
+        raise ValueError("저장된 attempt를 찾을 수 없습니다")
+    progress_row = await session.scalar(
+        select(LiveContextProgressRow)
+        .where(LiveContextProgressRow.note_id == str(attempt.note_id))
+        .with_for_update()
+    )
+    if progress_row is None:
+        raise ValueError("저장된 진행 상태를 찾을 수 없습니다")
+    return attempt_row, progress_row
+
+
+def _is_terminal_replay(
+    row: LiveContextAttemptRow,
+    attempt: PreparedAttempt,
+    status: AttemptStatus,
+    failure: str | None,
+    watermark_sequence: int | None,
+) -> bool:
+    current = AttemptStatus(row.status)
+    if current not in _TERMINAL_STATUSES:
+        return False
+    same_result = (
+        current is status
+        and row.failure == failure
+        and row.retry_count == attempt.retry_count
+        and (status not in _WATERMARK_STATUSES or watermark_sequence == row.to_sequence)
+    )
+    if not same_result:
+        raise ValueError("terminal attempt의 결과는 바꿀 수 없습니다")
+    return True
+
+
+def _advance_watermark(
+    row: LiveContextProgressRow,
+    attempt_to_sequence: int,
+    watermark_sequence: int | None,
+) -> None:
     if watermark_sequence is None:
         raise ValueError("terminal 상태에는 watermark가 필요합니다")
+    if watermark_sequence != attempt_to_sequence:
+        raise ValueError("watermark는 attempt 종료 sequence와 같아야 합니다")
     if watermark_sequence < row.watermark_sequence:
         raise ValueError("watermark는 후퇴할 수 없습니다")
     if row.boundary_sequence is not None and watermark_sequence > row.boundary_sequence:

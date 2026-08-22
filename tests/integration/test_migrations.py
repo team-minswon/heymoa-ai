@@ -13,14 +13,18 @@ LATEST_REVISION = "0007"
 "head까지 갔다"만 보면 마이그레이션이 하나 빠져도 통과합니다."""
 
 
-def _alembic(url: str, *command: str) -> None:
-    result = subprocess.run(  # noqa: S603 — 인자가 전부 이 파일의 상수입니다
+def _run_alembic(url: str, *command: str) -> subprocess.CompletedProcess[str]:
+    return subprocess.run(  # noqa: S603 — 인자가 전부 이 파일의 상수입니다
         ["uv", "run", "alembic", *command],
         cwd=ROOT,
         env={**os.environ, "DATABASE_URL": url},
         capture_output=True,
         text=True,
     )
+
+
+def _alembic(url: str, *command: str) -> None:
+    result = _run_alembic(url, *command)
     assert result.returncode == 0, result.stderr
 
 
@@ -266,3 +270,47 @@ def test_실시간_Context_진행과_attempt_ledger가_생긴다(migrated: str) 
     assert payload_type == "bytea"
     assert unresolved_index is not None and "UNIQUE" in unresolved_index
     assert "WHERE" in unresolved_index
+
+
+def test_0007은_ledger_data가_있으면_downgrade를_거부한다(migrated: str) -> None:
+    engine = create_engine(migrated)
+    with engine.begin() as conn:
+        conn.execute(
+            text(
+                "INSERT INTO live_context_progress "
+                "(note_id, watermark_sequence, boundary_sequence) VALUES (:note_id, 0, NULL)"
+            ),
+            {"note_id": "01JAAAAAAAAAA"},
+        )
+    engine.dispose()
+
+    result = _run_alembic(migrated, "downgrade", "0006")
+
+    assert result.returncode != 0
+    engine = create_engine(migrated)
+    with engine.begin() as conn:
+        version = conn.scalar(text("SELECT version_num FROM alembic_version"))
+        progress = conn.scalar(text("SELECT count(*) FROM live_context_progress"))
+        conn.execute(text("DELETE FROM live_context_progress"))
+    engine.dispose()
+    assert version == "0007"
+    assert progress == 1
+
+
+def test_0007은_빈_ledger에서만_downgrade된다(migrated: str) -> None:
+    engine = create_engine(migrated)
+    with engine.begin() as conn:
+        conn.execute(text("DELETE FROM live_context_attempts"))
+        conn.execute(text("DELETE FROM live_context_progress"))
+    engine.dispose()
+
+    _alembic(migrated, "downgrade", "0006")
+
+    engine = create_engine(migrated)
+    with engine.connect() as conn:
+        progress_table = conn.scalar(text("SELECT to_regclass('live_context_progress')"))
+        attempt_table = conn.scalar(text("SELECT to_regclass('live_context_attempts')"))
+    engine.dispose()
+    _alembic(migrated, "upgrade", "head")
+    assert progress_table is None
+    assert attempt_table is None
