@@ -1,6 +1,6 @@
 from enum import StrEnum
 
-__all__ = ["ApplyStatus", "AttemptStatus", "BatchGate"]
+__all__ = ["ApplyStatus", "AttemptStatus", "BatchGate", "LaneStatus"]
 
 
 class ApplyStatus(StrEnum):
@@ -18,8 +18,12 @@ class AttemptStatus(StrEnum):
     PROCESSED = "PROCESSED"
     ABANDONED = "ABANDONED"
     STALE = "STALE"
-    BLOCKED_CONTRACT = "BLOCKED_CONTRACT"
+
+
+class LaneStatus(StrEnum):
+    ACTIVE = "ACTIVE"
     BLOCKED_AUTH = "BLOCKED_AUTH"
+    BLOCKED_CONTRACT = "BLOCKED_CONTRACT"
     STOPPED_NOT_FOUND = "STOPPED_NOT_FOUND"
 
 

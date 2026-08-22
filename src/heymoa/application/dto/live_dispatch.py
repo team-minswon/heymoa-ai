@@ -2,7 +2,7 @@ from dataclasses import dataclass
 from datetime import datetime
 
 from heymoa.application.identifiers.tsid import Tsid
-from heymoa.domain.value_objects.live_dispatch import ApplyStatus, AttemptStatus
+from heymoa.domain.value_objects.live_dispatch import ApplyStatus, AttemptStatus, LaneStatus
 
 __all__ = [
     "ApplyResult",
@@ -44,6 +44,8 @@ class LiveProgress:
     note_id: Tsid
     watermark_sequence: int
     boundary_sequence: int | None
+    lane_status: LaneStatus = LaneStatus.ACTIVE
+    lane_failure: str | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -58,9 +60,9 @@ class PreparedAttempt:
     note_id: Tsid
     from_sequence: int
     to_sequence: int
-    snapshot_key: str
-    payload: bytes
-    payload_hash: str
+    snapshot_key: str | None
+    payload: bytes | None
+    payload_hash: str | None
     status: AttemptStatus
     retry_count: int
     failure: str | None

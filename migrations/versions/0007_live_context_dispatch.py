@@ -24,18 +24,21 @@ _ATTEMPT_STATUSES = (
     "PROCESSED",
     "ABANDONED",
     "STALE",
-    "BLOCKED_CONTRACT",
-    "BLOCKED_AUTH",
-    "STOPPED_NOT_FOUND",
 )
 _UNRESOLVED_STATUSES = (
     "PREPARED",
     "RETRYABLE_FAILURE",
     "UNKNOWN_APPLY_RESULT",
-    "BLOCKED_CONTRACT",
+)
+_LANE_STATUSES = (
+    "ACTIVE",
     "BLOCKED_AUTH",
+    "BLOCKED_CONTRACT",
     "STOPPED_NOT_FOUND",
 )
+
+_PAYLOAD_NULL = "snapshot_key IS NULL AND payload IS NULL AND payload_hash IS NULL"
+_PAYLOAD_PRESENT = "snapshot_key IS NOT NULL AND payload IS NOT NULL AND payload_hash IS NOT NULL"
 
 
 def upgrade() -> None:
@@ -44,6 +47,8 @@ def upgrade() -> None:
         sa.Column("note_id", sa.String(13), primary_key=True),
         sa.Column("watermark_sequence", sa.BigInteger(), nullable=False, server_default="0"),
         sa.Column("boundary_sequence", sa.BigInteger(), nullable=True),
+        sa.Column("lane_status", sa.String(32), nullable=False, server_default="ACTIVE"),
+        sa.Column("lane_failure", sa.Text(), nullable=True),
         sa.CheckConstraint(
             "watermark_sequence >= 0", name="ck_live_progress_watermark_nonnegative"
         ),
@@ -54,6 +59,12 @@ def upgrade() -> None:
         sa.CheckConstraint(
             "boundary_sequence IS NULL OR watermark_sequence <= boundary_sequence",
             name="ck_live_progress_watermark_within_boundary",
+        ),
+        sa.CheckConstraint(
+            "(lane_status = 'ACTIVE' AND lane_failure IS NULL) OR "
+            f"(lane_status IN ({', '.join(repr(status) for status in _LANE_STATUSES[1:])}) "
+            "AND lane_failure IS NOT NULL)",
+            name="ck_live_progress_lane_state",
         ),
     )
     op.create_table(
@@ -67,11 +78,11 @@ def upgrade() -> None:
         ),
         sa.Column("from_sequence", sa.BigInteger(), nullable=False),
         sa.Column("to_sequence", sa.BigInteger(), nullable=False),
-        sa.Column("snapshot_key", sa.Text(), nullable=False),
+        sa.Column("snapshot_key", sa.Text(), nullable=True),
         sa.Column("status", sa.String(32), nullable=False),
         sa.Column("retry_count", sa.Integer(), nullable=False),
-        sa.Column("payload", sa.LargeBinary(), nullable=False),
-        sa.Column("payload_hash", sa.Text(), nullable=False),
+        sa.Column("payload", sa.LargeBinary(), nullable=True),
+        sa.Column("payload_hash", sa.Text(), nullable=True),
         sa.Column("failure", sa.Text(), nullable=True),
         sa.CheckConstraint(
             "from_sequence >= 0 AND to_sequence >= from_sequence",
@@ -81,6 +92,20 @@ def upgrade() -> None:
         sa.CheckConstraint(
             f"status IN ({', '.join(repr(status) for status in _ATTEMPT_STATUSES)})",
             name="ck_live_attempt_status",
+        ),
+        sa.CheckConstraint(
+            f"({_PAYLOAD_NULL}) OR ({_PAYLOAD_PRESENT})",
+            name="ck_live_attempt_payload_trio",
+        ),
+        sa.CheckConstraint(
+            f"(status = 'RETRYABLE_FAILURE' AND ({_PAYLOAD_NULL})) OR "
+            f"(status IN ('PREPARED', 'UNKNOWN_APPLY_RESULT', 'PROCESSED') "
+            f"AND ({_PAYLOAD_PRESENT})) OR status IN ('ABANDONED', 'STALE')",
+            name="ck_live_attempt_payload_by_status",
+        ),
+        sa.CheckConstraint(
+            "status <> 'RETRYABLE_FAILURE' OR (retry_count > 0 AND failure IS NOT NULL)",
+            name="ck_live_attempt_retry_failure",
         ),
     )
     unresolved = ", ".join(repr(status) for status in _UNRESOLVED_STATUSES)

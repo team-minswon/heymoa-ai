@@ -12,7 +12,7 @@ from heymoa.application.dto.live_dispatch import (
 from heymoa.application.identifiers.tsid import parse_tsid
 from heymoa.application.interfaces.live.payloads import ApplyPayloadCodec
 from heymoa.application.policies.live_batching import select_batch
-from heymoa.domain.value_objects.live_dispatch import AttemptStatus, BatchGate
+from heymoa.domain.value_objects.live_dispatch import AttemptStatus, BatchGate, LaneStatus
 from heymoa.infrastructure.llm.tokenizer import TiktokenCodec
 from tests.doubles.live_context import FakeApplyPayloadCodec, FakeLiveProgressRepository
 
@@ -214,3 +214,67 @@ async def test_progress_fake의_terminal_commit은_watermark를_전진하고_bou
     assert await repository.get(note_id) == LiveProgress(
         note_id, watermark_sequence=12, boundary_sequence=20
     )
+
+
+async def test_progress_fake의_lane_block과_resume은_진행과_attempt를_보존합니다() -> None:
+    note_id = parse_tsid("0K9GVJT2C4Q2A")
+    attempt = PreparedAttempt(
+        run_key=parse_tsid("0K9GVJT2C4Q2B"),
+        note_id=note_id,
+        from_sequence=10,
+        to_sequence=12,
+        snapshot_key="a" * 64,
+        payload=b"{}",
+        payload_hash="b" * 64,
+        status=AttemptStatus.PREPARED,
+        retry_count=0,
+        failure=None,
+    )
+    repository = FakeLiveProgressRepository(
+        progress={note_id: LiveProgress(note_id, 9, 20)}, attempts={note_id: attempt}
+    )
+
+    blocked = await repository.block_lane(
+        note_id, status=LaneStatus.BLOCKED_AUTH, failure="자격증명을 확인해 주세요"
+    )
+    resumed = await repository.resume_lane(note_id)
+
+    assert blocked == LiveProgress(
+        note_id, 9, 20, LaneStatus.BLOCKED_AUTH, "자격증명을 확인해 주세요"
+    )
+    assert resumed == LiveProgress(note_id, 9, 20, LaneStatus.ACTIVE, None)
+    assert await repository.unresolved(note_id) == attempt
+
+
+async def test_progress_fake는_retry_row를_같은_run_key로_PREPARED로_승격합니다() -> None:
+    note_id = parse_tsid("0K9GVJT2C4Q2A")
+    retry = PreparedAttempt(
+        run_key=parse_tsid("0K9GVJT2C4Q2B"),
+        note_id=note_id,
+        from_sequence=10,
+        to_sequence=12,
+        snapshot_key=None,
+        payload=None,
+        payload_hash=None,
+        status=AttemptStatus.RETRYABLE_FAILURE,
+        retry_count=1,
+        failure="일시 실패",
+    )
+    prepared = PreparedAttempt(
+        run_key=retry.run_key,
+        note_id=note_id,
+        from_sequence=10,
+        to_sequence=12,
+        snapshot_key="a" * 64,
+        payload=b"{}",
+        payload_hash="b" * 64,
+        status=AttemptStatus.PREPARED,
+        retry_count=1,
+        failure=None,
+    )
+    repository = FakeLiveProgressRepository()
+
+    await repository.save_retryable_failure(retry)
+    await repository.promote_prepared(prepared)
+
+    assert await repository.unresolved(note_id) == prepared

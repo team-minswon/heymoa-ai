@@ -15,7 +15,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from heymoa.application.dto.live_dispatch import LiveProgress, PreparedAttempt
 from heymoa.application.identifiers.tsid import Tsid, parse_tsid
-from heymoa.domain.value_objects.live_dispatch import AttemptStatus
+from heymoa.domain.value_objects.live_dispatch import AttemptStatus, LaneStatus
 from heymoa.infrastructure.persistence.engine import create_engine, create_session_factory
 from heymoa.infrastructure.persistence.live_context import PgLiveProgressRepository
 
@@ -95,19 +95,35 @@ def _attempt(
     run_key: Tsid = RUN_1,
     from_sequence: int = 1,
     to_sequence: int = 3,
-    payload: bytes = b'{"segments":[1,2,3]}',
+    snapshot_key: str | None = "note:3",
+    payload: bytes | None = b'{"segments":[1,2,3]}',
+    payload_hash: str | None = "sha256:prepared",
+    status: AttemptStatus = AttemptStatus.PREPARED,
+    retry_count: int = 0,
+    failure: str | None = None,
 ) -> PreparedAttempt:
     return PreparedAttempt(
         run_key=run_key,
         note_id=note_id,
         from_sequence=from_sequence,
         to_sequence=to_sequence,
-        snapshot_key="note:3",
+        snapshot_key=snapshot_key,
         payload=payload,
-        payload_hash="sha256:prepared",
-        status=AttemptStatus.PREPARED,
-        retry_count=0,
-        failure=None,
+        payload_hash=payload_hash,
+        status=status,
+        retry_count=retry_count,
+        failure=failure,
+    )
+
+
+def _retry(*, retry_count: int = 1, failure: str = "일시 실패") -> PreparedAttempt:
+    return _attempt(
+        snapshot_key=None,
+        payload=None,
+        payload_hash=None,
+        status=AttemptStatus.RETRYABLE_FAILURE,
+        retry_count=retry_count,
+        failure=failure,
     )
 
 
@@ -139,14 +155,197 @@ async def test_canonical_payload를_BYTEA로_한_byte도_바꾸지_않는다(
 
 
 @pytest.mark.parametrize(
+    "status",
+    [LaneStatus.BLOCKED_AUTH, LaneStatus.BLOCKED_CONTRACT, LaneStatus.STOPPED_NOT_FOUND],
+)
+async def test_lane_block과_resume은_watermark_boundary_attempt를_보존한다(
+    repository: RepositoryFixture,
+    status: LaneStatus,
+) -> None:
+    store, _ = repository
+    attempt = _attempt()
+    await store.save_boundary(NOTE, 3)
+    await store.save_prepared(attempt)
+
+    blocked = await store.block_lane(NOTE, status=status, failure="lane 차단")
+    assert blocked == LiveProgress(NOTE, 0, 3, status, "lane 차단")
+    assert await store.unresolved(NOTE) == attempt
+
+    resumed = await store.resume_lane(NOTE)
+    assert resumed == LiveProgress(NOTE, 0, 3, LaneStatus.ACTIVE, None)
+    assert await store.unresolved(NOTE) == attempt
+
+
+async def test_retryable_failure는_같은_row의_count와_failure를_누적한다(
+    repository: RepositoryFixture,
+) -> None:
+    store, _ = repository
+    first = _retry(retry_count=1, failure="첫 실패")
+    second = _retry(retry_count=2, failure="두 번째 실패")
+
+    await store.save_retryable_failure(first)
+    await store.save_retryable_failure(second)
+
+    assert await store.unresolved(NOTE) == second
+
+
+@pytest.mark.parametrize(
+    "changed",
+    [
+        _retry(retry_count=0, failure="count 후퇴"),
+        replace(_retry(retry_count=2), to_sequence=4),
+    ],
+)
+async def test_retryable_failure는_count_후퇴와_range_변경을_거부한다(
+    repository: RepositoryFixture,
+    changed: PreparedAttempt,
+) -> None:
+    store, _ = repository
+    original = _retry(retry_count=1, failure="첫 실패")
+    await store.save_retryable_failure(original)
+
+    with pytest.raises(ValueError):
+        await store.save_retryable_failure(changed)
+
+    assert await store.unresolved(NOTE) == original
+
+
+async def test_retryable_failure는_같은_row를_PREPARED로_승격한다(
+    repository: RepositoryFixture,
+) -> None:
+    store, _ = repository
+    retry = _retry()
+    prepared = replace(
+        retry,
+        snapshot_key="note:3",
+        payload=bytes(range(256)),
+        payload_hash="sha256:prepared",
+        status=AttemptStatus.PREPARED,
+        failure=None,
+    )
+    await store.save_retryable_failure(retry)
+
+    await store.promote_prepared(prepared)
+
+    assert await store.unresolved(NOTE) == prepared
+
+
+@pytest.mark.parametrize(
+    ("status", "watermark"),
+    [(AttemptStatus.ABANDONED, 3), (AttemptStatus.STALE, None)],
+)
+async def test_payload전_retry는_NULL_payload_terminal로_닫힌다(
+    repository: RepositoryFixture,
+    status: AttemptStatus,
+    watermark: int | None,
+) -> None:
+    store, factory = repository
+    retry = _retry(retry_count=3)
+    await store.save_boundary(NOTE, 3)
+    await store.save_retryable_failure(retry)
+
+    await store.commit_terminal(
+        retry,
+        status=status,
+        failure="terminal",
+        watermark_sequence=watermark,
+    )
+
+    async with factory() as session:
+        row = (
+            await session.execute(
+                text(
+                    "SELECT status, snapshot_key, payload, payload_hash "
+                    "FROM live_context_attempts WHERE run_key = :run_key"
+                ),
+                {"run_key": str(retry.run_key)},
+            )
+        ).one()
+    assert row == (status.value, None, None, None)
+    assert await store.unresolved(NOTE) is None
+    progress = await store.get(NOTE)
+    assert progress is not None
+    assert progress.watermark_sequence == (3 if watermark is not None else 0)
+
+
+@pytest.mark.parametrize(
+    ("status", "snapshot_key", "payload", "payload_hash", "retry_count", "failure"),
+    [
+        ("PREPARED", None, None, None, 0, None),
+        ("UNKNOWN_APPLY_RESULT", None, None, None, 0, None),
+        ("PROCESSED", None, None, None, 0, None),
+        ("RETRYABLE_FAILURE", "note:3", b"payload", "sha256:x", 1, "실패"),
+        ("ABANDONED", "note:3", None, None, 0, None),
+        ("STALE", None, b"payload", "sha256:x", 0, None),
+    ],
+)
+async def test_attempt_payload_CHECK가_상태별_잘못된_NULL_조합을_거부한다(
+    repository: RepositoryFixture,
+    status: str,
+    snapshot_key: str | None,
+    payload: bytes | None,
+    payload_hash: str | None,
+    retry_count: int,
+    failure: str | None,
+) -> None:
+    _, factory = repository
+    async with factory() as session:
+        with pytest.raises(IntegrityError):
+            async with session.begin():
+                await session.execute(
+                    text("INSERT INTO live_context_progress (note_id) VALUES (:note_id)"),
+                    {"note_id": str(NOTE)},
+                )
+                await session.execute(
+                    text(
+                        "INSERT INTO live_context_attempts "
+                        "(run_key, note_id, from_sequence, to_sequence, snapshot_key, status, "
+                        "retry_count, payload, payload_hash, failure) VALUES "
+                        "(:run_key, :note_id, 1, 3, :snapshot_key, :status, :retry_count, "
+                        ":payload, :payload_hash, :failure)"
+                    ),
+                    {
+                        "run_key": str(RUN_1),
+                        "note_id": str(NOTE),
+                        "snapshot_key": snapshot_key,
+                        "status": status,
+                        "retry_count": retry_count,
+                        "payload": payload,
+                        "payload_hash": payload_hash,
+                        "failure": failure,
+                    },
+                )
+
+
+@pytest.mark.parametrize(
+    ("status", "failure"),
+    [("ACTIVE", "남으면 안 됩니다"), ("BLOCKED_AUTH", None)],
+)
+async def test_lane_CHECK가_status와_failure의_잘못된_조합을_거부한다(
+    repository: RepositoryFixture,
+    status: str,
+    failure: str | None,
+) -> None:
+    _, factory = repository
+    async with factory() as session:
+        with pytest.raises(IntegrityError):
+            async with session.begin():
+                await session.execute(
+                    text(
+                        "INSERT INTO live_context_progress "
+                        "(note_id, lane_status, lane_failure) "
+                        "VALUES (:note_id, :status, :failure)"
+                    ),
+                    {"note_id": str(NOTE), "status": status, "failure": failure},
+                )
+
+
+@pytest.mark.parametrize(
     ("status", "blocks_second"),
     [
         (AttemptStatus.PREPARED, True),
         (AttemptStatus.RETRYABLE_FAILURE, True),
         (AttemptStatus.UNKNOWN_APPLY_RESULT, True),
-        (AttemptStatus.BLOCKED_AUTH, True),
-        (AttemptStatus.BLOCKED_CONTRACT, True),
-        (AttemptStatus.STOPPED_NOT_FOUND, True),
         (AttemptStatus.STALE, False),
         (AttemptStatus.PROCESSED, False),
         (AttemptStatus.ABANDONED, False),
@@ -160,8 +359,12 @@ async def test_partial_unique가_unresolved만_note당_하나로_막는다(
     store, _ = repository
     first = _attempt()
     await store.save_boundary(NOTE, 3)
-    await store.save_prepared(first)
-    if status is not AttemptStatus.PREPARED:
+    if status is AttemptStatus.RETRYABLE_FAILURE:
+        first = _retry()
+        await store.save_retryable_failure(first)
+    else:
+        await store.save_prepared(first)
+    if status not in (AttemptStatus.PREPARED, AttemptStatus.RETRYABLE_FAILURE):
         await store.commit_terminal(
             first,
             status=status,
@@ -312,9 +515,6 @@ async def test_같은_terminal_결과의_재호출은_후속_watermark를_되돌
     ("status", "remains_unresolved"),
     [
         (AttemptStatus.UNKNOWN_APPLY_RESULT, True),
-        (AttemptStatus.BLOCKED_AUTH, True),
-        (AttemptStatus.BLOCKED_CONTRACT, True),
-        (AttemptStatus.STOPPED_NOT_FOUND, True),
         (AttemptStatus.STALE, False),
     ],
 )

@@ -2,7 +2,7 @@ from abc import ABC, abstractmethod
 
 from heymoa.application.dto.live_dispatch import LiveProgress, PreparedAttempt
 from heymoa.application.identifiers.tsid import Tsid
-from heymoa.domain.value_objects.live_dispatch import AttemptStatus
+from heymoa.domain.value_objects.live_dispatch import AttemptStatus, LaneStatus
 
 __all__ = ["LiveProgressRepository"]
 
@@ -15,10 +15,24 @@ class LiveProgressRepository(ABC):
     async def save_boundary(self, note_id: Tsid, boundary_sequence: int) -> LiveProgress: ...
 
     @abstractmethod
+    async def block_lane(
+        self, note_id: Tsid, *, status: LaneStatus, failure: str
+    ) -> LiveProgress: ...
+
+    @abstractmethod
+    async def resume_lane(self, note_id: Tsid) -> LiveProgress: ...
+
+    @abstractmethod
     async def unresolved(self, note_id: Tsid) -> PreparedAttempt | None: ...
 
     @abstractmethod
     async def save_prepared(self, attempt: PreparedAttempt) -> None: ...
+
+    @abstractmethod
+    async def save_retryable_failure(self, attempt: PreparedAttempt) -> None: ...
+
+    @abstractmethod
+    async def promote_prepared(self, attempt: PreparedAttempt) -> None: ...
 
     @abstractmethod
     async def commit_terminal(

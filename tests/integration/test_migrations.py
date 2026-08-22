@@ -250,12 +250,24 @@ def test_실시간_Context_진행과_attempt_ledger가_생긴다(migrated: str) 
                 "AND indexname = 'uq_live_context_attempts_unresolved_note'"
             )
         )
+        constraints = {
+            row[0]
+            for row in conn.execute(
+                text(
+                    "SELECT conname FROM pg_constraint "
+                    "WHERE conrelid IN "
+                    "('live_context_progress'::regclass, 'live_context_attempts'::regclass)"
+                )
+            ).fetchall()
+        }
     engine.dispose()
 
     assert {
         ("live_context_progress", "note_id"),
         ("live_context_progress", "watermark_sequence"),
         ("live_context_progress", "boundary_sequence"),
+        ("live_context_progress", "lane_status"),
+        ("live_context_progress", "lane_failure"),
         ("live_context_attempts", "run_key"),
         ("live_context_attempts", "note_id"),
         ("live_context_attempts", "from_sequence"),
@@ -270,6 +282,16 @@ def test_실시간_Context_진행과_attempt_ledger가_생긴다(migrated: str) 
     assert payload_type == "bytea"
     assert unresolved_index is not None and "UNIQUE" in unresolved_index
     assert "WHERE" in unresolved_index
+    assert all(
+        status in unresolved_index
+        for status in ("PREPARED", "RETRYABLE_FAILURE", "UNKNOWN_APPLY_RESULT")
+    )
+    assert "BLOCKED" not in unresolved_index and "STOPPED" not in unresolved_index
+    assert {
+        "ck_live_progress_lane_state",
+        "ck_live_attempt_payload_trio",
+        "ck_live_attempt_payload_by_status",
+    } <= constraints
 
 
 def test_0007은_ledger_data가_있으면_downgrade를_거부한다(migrated: str) -> None:
