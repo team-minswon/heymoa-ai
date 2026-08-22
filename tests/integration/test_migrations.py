@@ -8,7 +8,7 @@ from sqlalchemy import create_engine, text
 
 ROOT = Path(__file__).resolve().parents[2]
 
-LATEST_REVISION = "0006"
+LATEST_REVISION = "0007"
 """마이그레이션을 더하면 여기도 올립니다. 하드코딩이 의도입니다.
 "head까지 갔다"만 보면 마이그레이션이 하나 빠져도 통과합니다."""
 
@@ -103,6 +103,8 @@ def test_옛_0004가_지운_칼럼을_0005가_되살린다(migrated: str) -> Non
     돌아오고, 새 앱이 그 칼럼을 포함한 SQL을 보내면 `UndefinedColumn`으로 죽습니다.
     여기서 그 상황을 그대로 만들어 `0005`가 고치는지 봅니다.
     """
+    # version 값만 과거로 바꾸기 전에 0007 소유 테이블도 실제로 내립니다.
+    _alembic(migrated, "downgrade", "0006")
     engine = create_engine(migrated)
     with engine.begin() as conn:
         # 옛 칼럼은 `0002`가 NOT NULL에 기본값 없이 만들어서 채워야 들어갑니다.
@@ -217,3 +219,50 @@ def test_임베딩_테이블의_인덱스와_제약이_실제로_생긴다(migra
     assert "hnsw" in indexes.get("ix_transcript_embeddings_hnsw", ""), (
         "HNSW가 아니면 벡터 검색이 순차 스캔으로 떨어집니다"
     )
+
+
+def test_실시간_Context_진행과_attempt_ledger가_생긴다(migrated: str) -> None:
+    engine = create_engine(migrated)
+    with engine.connect() as conn:
+        columns = {
+            (row[0], row[1])
+            for row in conn.execute(
+                text(
+                    "SELECT table_name, column_name FROM information_schema.columns "
+                    "WHERE table_name IN ('live_context_progress', 'live_context_attempts')"
+                )
+            ).fetchall()
+        }
+        payload_type = conn.scalar(
+            text(
+                "SELECT data_type FROM information_schema.columns "
+                "WHERE table_name = 'live_context_attempts' AND column_name = 'payload'"
+            )
+        )
+        unresolved_index = conn.scalar(
+            text(
+                "SELECT indexdef FROM pg_indexes "
+                "WHERE tablename = 'live_context_attempts' "
+                "AND indexname = 'uq_live_context_attempts_unresolved_note'"
+            )
+        )
+    engine.dispose()
+
+    assert {
+        ("live_context_progress", "note_id"),
+        ("live_context_progress", "watermark_sequence"),
+        ("live_context_progress", "boundary_sequence"),
+        ("live_context_attempts", "run_key"),
+        ("live_context_attempts", "note_id"),
+        ("live_context_attempts", "from_sequence"),
+        ("live_context_attempts", "to_sequence"),
+        ("live_context_attempts", "snapshot_key"),
+        ("live_context_attempts", "status"),
+        ("live_context_attempts", "retry_count"),
+        ("live_context_attempts", "payload"),
+        ("live_context_attempts", "payload_hash"),
+        ("live_context_attempts", "failure"),
+    } <= columns
+    assert payload_type == "bytea"
+    assert unresolved_index is not None and "UNIQUE" in unresolved_index
+    assert "WHERE" in unresolved_index
