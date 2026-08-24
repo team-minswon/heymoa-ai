@@ -138,7 +138,7 @@ def _valid_create() -> dict[str, object]:
 async def test_model에는_id를_숨기고_ordinal과_line만_보낸다() -> None:
     model = CapturingModel(reply=RawModelOutput(deltas=[_valid_create()]))
 
-    result = await _classifier(model).classify(_snapshot(), run_key=parse_tsid("0K9GVJT2C4Q2A"))
+    result = await _classifier(model).classify(_snapshot(), run_key="attempt_1")
 
     sent = model.messages[0]
     assert "0K9GVJT2C4Q2B" not in sent
@@ -154,7 +154,7 @@ async def test_model에는_id를_숨기고_ordinal과_line만_보낸다() -> Non
 async def test_with_structured_output_옵션을_고정한다() -> None:
     model = CapturingModel(reply=RawModelOutput(deltas=[]))
 
-    await _classifier(model).classify(_snapshot(), run_key=parse_tsid("0K9GVJT2C4Q2A"))
+    await _classifier(model).classify(_snapshot(), run_key="attempt_1")
 
     assert model.structured_schema is RawModelOutput
     assert model.structured_options == [
@@ -164,12 +164,22 @@ async def test_with_structured_output_옵션을_고정한다() -> None:
 
 
 @pytest.mark.asyncio
+async def test_run_key는_tsid로_해석하지_않고_원문을_trace에_보존한다() -> None:
+    model = CapturingModel(reply=RawModelOutput(deltas=[]))
+
+    await _classifier(model).classify(_snapshot(), run_key="attempt_retry-1")
+
+    config = cast(dict[str, Any], model.configs[0])
+    assert config["metadata"]["run_key"] == "attempt_retry-1"
+
+
+@pytest.mark.asyncio
 async def test_top_level_parse_failure는_그대로_전파한다() -> None:
     error = ValueError("top-level parse failed")
     model = CapturingModel(error=error)
 
     with pytest.raises(ValueError, match="top-level parse failed"):
-        await _classifier(model).classify(_snapshot(), run_key=parse_tsid("0K9GVJT2C4Q2A"))
+        await _classifier(model).classify(_snapshot(), run_key="attempt_1")
 
     assert model.calls == 1
 
@@ -178,7 +188,7 @@ async def test_top_level_parse_failure는_그대로_전파한다() -> None:
 async def test_정상_empty_output을_빈_성공으로_보존한다() -> None:
     model = CapturingModel(reply=RawModelOutput(deltas=[]))
 
-    result = await _classifier(model).classify(_snapshot(), run_key=parse_tsid("0K9GVJT2C4Q2A"))
+    result = await _classifier(model).classify(_snapshot(), run_key="attempt_1")
 
     assert result.deltas == ()
     assert result.drops == ()
@@ -230,7 +240,7 @@ async def test_production_factory는_canonical_model과_tokenizer를_같이_조�
         StaticPrompts({LIVE_CONTEXT_NODE.prompt: "system prompt"}),
     )
 
-    result = await classifier.classify(_snapshot(), run_key=parse_tsid("0K9GVJT2C4Q2A"))
+    result = await classifier.classify(_snapshot(), run_key="attempt_1")
 
     assert registry.specs == [LIVE_CONTEXT_NODE]
     assert LIVE_CONTEXT_NODE.model == "gpt-5.6-luna"

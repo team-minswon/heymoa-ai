@@ -1,7 +1,6 @@
 import io
 from typing import Any, cast
 
-from heymoa.application.identifiers.tsid import Tsid
 from tests.evaluation.live_context._case_contract.agreement import Agreement, load_agreement
 from tests.evaluation.live_context._case_contract.expected import parse_case
 from tests.evaluation.live_context._case_contract.models import (
@@ -46,8 +45,8 @@ def load_annotated_cases(dataset: PrivateEvalDataset) -> AnnotatedCaseSet:
     return AnnotatedCaseSet(pins, protocol, cases)
 
 
-def eval_run_key(case_id: str) -> Tsid:
-    return eval_tsid("run", case_id)
+def eval_run_key(case_id: str) -> str:
+    return eval_tsid("run", case_id).to_string()
 
 
 def _manifest(

@@ -63,8 +63,8 @@ heymoa-ai가 다음 immutable snapshot 계약을 정의하고 APP-453이 이를 
 
 ### 식별자
 
-`noteId`, `segmentId`, `candidateId`, `runKey`는 외부에 노출되고 저장되는 도메인 식별자이므로
-공통 `Tsid`는 13자리 canonical TSID 문자열이다. 64-bit TSID에서 첫 문자는 `0..F`만 가능하므로 패턴은
+`noteId`, `segmentId`, `candidateId`는 외부에 노출되고 저장되는 도메인 식별자이므로 공통 `Tsid`는
+13자리 canonical TSID 문자열이다. 64-bit TSID에서 첫 문자는 `0..F`만 가능하므로 패턴은
 `^[0-9A-F][0-9A-HJKMNP-TV-Z]{12}$`이며 숫자로 직렬화하지 않는다. 생성과 parse는 AI의 기존 의존성
 `tsidpy`를 재사용하고, parse 뒤 `to_string()`이 원문과 정확히 같은지도 검증해 alias나 정규화된 다른
 식별자를 받지 않는다.
@@ -76,8 +76,10 @@ Spring/Python parse-round-trip golden, generated contract와 외부 consumer com
 미완료면 APP-452 production/test 구현을 blocked로 유지한다. 상세 완료 checklist는
 [`plan.md`](plan.md#prerequisite-공통-tsid-계약-정상화--별도-선행-이슈)에 둔다.
 
-APP-452는 note, segment, candidate ID를 발급하지 않는다. APP-466은 attempt를 만들 때 `runKey`를
-TSID로 발급한다.
+APP-452는 note, segment, candidate ID를 발급하지 않는다. `runKey`는 APP-466이 attempt마다 발급하는
+opaque 멱등키다. wire 형식은 `^[A-Za-z0-9_-]{1,64}$`이고 server는 파싱·정규화·재발급하지 않고 원문을
+exact compare한다. 같은 payload의 결과 불명 복구에만 같은 값을 쓰고, payload가 달라지는 새 시도에는
+새 값을 발급한다.
 
 `snapshotKey`, `payloadHash`, `renderedTextHash`는 동시성·무결성 hash라 TSID가 아니다.
 `operationEventId=(runKey, outputOrdinal)`도 별도 식별자를 발급하지 않는 결정적 복합키다.
@@ -452,7 +454,9 @@ APP-453은 hash·snapshot 검증과 같은 preflight에서 다음 파생값을 a
 하나라도 다르면 자기 일관된 `payloadHash`를 가졌더라도 server invariant 위반으로 apply 전체를
 `REJECTED_INVALID` 처리한다. Client가 보낸 count와 flag를 저장 판단의 근거로 신뢰하지 않는다.
 
-`payloadHash`는 자기 필드를 제외한 요청으로 계산한다. JSON parser는 원문 중복 key, non-finite number,
+Apply wire schema version은 정수 `1`이다. `schemaVersion`도 hash 대상이며 delta shape, canonicalization,
+timestamp 또는 거부 규칙이 바뀌면 값을 올린다. `payloadHash`는 자기 필드를 제외한 요청으로 계산한다.
+JSON parser는 원문 중복 key, non-finite number,
 RFC 8785가 허용하지 않는 number를 먼저 거부한다. 그 뒤 object key와 모든 string value를 Unicode NFC로
 정규화하며, 이 과정에서 같은 object 안의 key가 충돌하면 HTTP 400으로 요청 전체를 거부한다. Timestamp는
 처음부터 UTC `YYYY-MM-DDTHH:mm:ss.SSSZ`와 실제 calendar value를 만족해야 하며 sub-millisecond 값을
@@ -462,12 +466,15 @@ RFC 8785가 허용하지 않는 number를 먼저 거부한다. 그 뒤 object ke
 null을 명시하며 누락과 null을 혼용하지 않는다. APP-452와 APP-453은 Unicode key 충돌, number,
 timestamp 거부 사례를 포함한 같은 golden vector를 공유한다.
 
-최소 교차 언어 golden vector는 다음과 같다. 입력의 `e\u0301`, `Cafe\u0301`를 NFC로 바꾼 뒤
-`payloadHash` 필드를 제외하고 JCS를 적용한다.
+교차 언어 golden의 정본은 docs APP-453 spec의 `docs/payload-hash-v1.yml`이고, 이 레포의 실행 가능한
+동일본은 [`tests/fixtures/live_context/payload_hash_v1.yml`](../../../tests/fixtures/live_context/payload_hash_v1.yml)이다.
+입력의 `e\u0301`, `Cafe\u0301`를 NFC로 바꾼 뒤 `payloadHash` 필드만 제외하고 JCS를 적용한다.
+중복 key, NFC key 충돌, non-finite/non-JCS number와 sub-millisecond timestamp 거부 vector도 같은 파일에
+둔다.
 
 ```text
-canonical bytes (UTF-8): {"drops":[{"rawDelta":{"é":"Café"}}],"runCompletedAt":"2026-08-21T01:02:03.456Z","runStartedAt":"2026-08-21T01:02:03.123Z"}
-SHA-256: 32b974c044b0994079c20c4e083095a18ee58080b378abd4d901ce19c7b992dd
+canonical bytes (UTF-8): {"drops":[{"rawDelta":{"é":"Café"}}],"runCompletedAt":"2026-08-21T01:02:03.456Z","runStartedAt":"2026-08-21T01:02:03.123Z","schemaVersion":1}
+SHA-256: f4e08e867e829eef2f1d3af96331f82ac3dc32bce0028ead3c6552a96c8f9a60
 ```
 
 ## Apply 결과와 watermark
@@ -475,11 +482,14 @@ SHA-256: 32b974c044b0994079c20c4e083095a18ee58080b378abd4d901ce19c7b992dd
 APP-453은 다음 우선순위로 apply 결과를 결정한다.
 
 0. JSON/path 형식 오류: HTTP 400, run row 없음
-1. Server가 재계산한 hash와 요청 `payloadHash` 불일치: `REJECTED_INVALID`, run row 없음
-2. `runKey` 기존 row의 `noteId`가 path `noteId`와 다름: 기존 결과를 노출하지 않고 HTTP 404
+1. Server가 재계산한 hash와 요청 `payloadHash` 불일치: HTTP 422
+   `CONTEXT_APPLY_INVALID`, run row 없음
+2. `runKey` 기존 row의 `noteId`가 path `noteId`와 다름: 기존 결과를 노출하지 않고 HTTP 409
+   `CONTEXT_RUN_KEY_NOTE_MISMATCH`
 3. 같은 `runKey`와 같은 재계산 hash의 기존 terminal row: snapshot을 다시 검사하지 않고 저장된 결과를
    byte-equivalent하게 반환
-4. 같은 `runKey`와 다른 재계산 hash: 기존 row를 바꾸지 않고 `REJECTED_INVALID`
+4. 같은 `runKey`와 다른 재계산 hash: 기존 row를 바꾸지 않고 HTTP 409
+   `CONTEXT_RUN_KEY_PAYLOAD_MISMATCH`
 5. Note lock 아래에서 현재 authoritative snapshot material로 재계산한 key가 요청 `snapshotKey`와 다름:
    `REJECTED_STALE`
 6. snapshot key는 같은데 target ID/revision·line·operation 등 resolved payload가 그 material과 불일치:
@@ -498,17 +508,16 @@ hash다. 그 밖의 응답에서 `conflictingPayloadHash=null`이다. Recovery G
 `appliedSemanticUnitCount`는 non-RESOLVE마다 1, RESOLVE마다 result 수를 센다. 실제 생성 revision 수는
 RESOLVE의 Question closed revision까지 포함하므로 별도 저장 지표이며 두 count와 혼용하지 않는다.
 
-PUT과 recovery GET은 terminal row 조회 전에 같은 runKey 단위 database mutex를 획득한다. APP-453의
-PostgreSQL 구현은 canonical 13자리 runKey 문자열 전체에 `hashtextextended(runKey, 0)`을 적용한
-결정적 signed bigint key의 transaction-scoped advisory lock을 사용한다. TSID 문자열을 unsigned 65-bit
-Base32 값처럼 직접 bigint로 해석하지 않는다. 서로 다른 runKey의 드문 hash 충돌은 불필요한 직렬화만
-만들고 같은 key의 상호 배제는 유지한다. 존재하지 않는 run row의 `SELECT FOR UPDATE`는 mutex가 아니다.
-모든 apply의 lock 순서는
-`runKey → Note`로 고정하고 mutex 대기는 server lock timeout으로 제한한다. 진행 중 PUT이 있으면 GET과
-concurrent PUT은 그 transaction의 commit/rollback까지 기다린 뒤 새 statement로 terminal row를 다시
-조회한다. Lock을 획득한 GET이 404를 받으면 같은 runKey의 committed/in-flight apply가 없다는 뜻이다.
-APP-466은 모델을 다시 호출하지 않고 durable하게 보존한 동일 payload를 같은 runKey로 PUT한다. GET도
-기존 row의 noteId가 path noteId와 다르면 payload 존재 여부나 내용을 드러내지 않고 404를 반환한다.
+최초 PUT은 짧은 tx1에서 `runKey`, `noteId`, `payloadHash`, `IN_PROGRESS` 행을 만들고 즉시 commit한다.
+이어서 apply transaction이 **Note 행 → runKey 행** 순서로 잠근다. runKey 행을 잡은 뒤 Note 행을
+요구하는 경로는 만들지 않는다. recovery GET은 runKey 행만 읽고 Note 락을 잡지 않으므로 전역 순서의
+부분집합이다. tx1도 Note 락을 잡지 않는다.
+
+이 분리로 recovery GET은 `RUN_NOT_FOUND`, `IN_PROGRESS`, terminal을 구분한다. 프로세스가 죽어
+`IN_PROGRESS`가 남으면 APP-466이 모델을 다시 호출하지 않고 durable하게 보존한 동일 payload를 같은
+runKey로 PUT하며, apply transaction이 행 락을 잡고 완주한다. 같은 key와 hash의 terminal 재전송은 최초
+HTTP status·code·body를 그대로 replay한다. 다른 note에서 같은 runKey를 쓰면 payload 존재 여부나 기존
+결과를 노출하지 않고 409 `CONTEXT_RUN_KEY_NOTE_MISMATCH`를 반환한다.
 
 APP-466은 `APPLIED | PARTIAL_RECORDED`를 `PROCESSED`로 durable commit하고 watermark를 전진시킨다.
 `REJECTED_STALE`과 통신 결과 미확정은 watermark를 유지한다. `REJECTED_OUTPUT`은 같은 입력에서 반복될
@@ -526,8 +535,10 @@ HTTP와 transport 실패는 다음처럼 처리한다. 이 표가 기존 APP-466
 | snapshot/apply `400` | `BLOCKED_CONTRACT` | 유지 | 재시도하지 않고 경보 |
 | `401` | `BLOCKED_AUTH` | 유지 | credential 수정 전 lane 정지·경보 |
 | snapshot `404 NOTE_NOT_FOUND` | `STOPPED_NOT_FOUND` | 유지 | note lane 종료·경보 |
-| apply `404` | `BLOCKED_CONTRACT` | 유지 | note/run 소속 오류로 경보 |
-| snapshot `409` | `REQUERY_SNAPSHOT` | 유지 | 새 확정 범위로 snapshot 재조회 |
+| snapshot `422 CONTEXT_SNAPSHOT_RANGE_INVALID` | `BLOCKED_CONTRACT` | 유지 | 범위 계산 오류를 고치고 새 요청 |
+| apply `409 CONTEXT_SNAPSHOT_STALE` | `REQUERY_SNAPSHOT` | 유지 | 새 snapshot·payload·runKey로 재시도 |
+| apply `409 CONTEXT_RUN_KEY_*_MISMATCH` | `BLOCKED_CONTRACT` | 유지 | 멱등키 계약 오류로 경보 |
+| apply `422 CONTEXT_APPLY_INVALID` | `BLOCKED_CONTRACT` | 유지 | 원인을 고친 payload와 새 runKey로 재시도 |
 | recovery GET `404` | `RETRY_SAME_APPLY` | 유지 | 저장한 동일 payload·runKey로 PUT, 모델 재호출 금지 |
 | `5xx`, connect/timeout before apply certainty | `RETRYABLE_FAILURE` | 유지 | 상한까지 retry, 초과 시 `ABANDONED` |
 
@@ -542,6 +553,9 @@ APP-466 attempt는 snapshot 요청 직전에 시작하는 단일 8초 deadline�
   watermark를 유지한다
 - 다음 recovery cycle은 새 8초 deadline을 갖고 모델을 다시 호출하기 전에 기존 `runKey`의 apply 결과를
   먼저 조회한다
+- 결과 불명이나 `IN_PROGRESS` 복구는 저장한 같은 body·payloadHash·runKey만 재전송한다. terminal을 이미
+  받은 뒤 같은 요청을 보내도 server는 최초 응답을 replay한다
+- `REJECTED_STALE` 또는 `REJECTED_INVALID` 뒤 payload가 바뀌는 재시도는 반드시 새 runKey를 쓴다
 
 ## Ledger와 canonical 승격
 
@@ -576,7 +590,7 @@ erDiagram
         text text
     }
     CLASSIFICATION_RUN {
-        TSID run_key PK
+        text run_key PK
         TSID note_id FK
         HASH snapshot_key
         HASH payload_hash
@@ -604,7 +618,7 @@ erDiagram
     CANDIDATE_REVISION {
         TSID candidate_id PK,FK
         int revision PK
-        TSID source_run_key FK
+        text source_run_key FK
         TSID actor_id FK
         text content
         text origin
@@ -617,13 +631,13 @@ erDiagram
         timestamptz created_at
     }
     OPERATION_EVENT {
-        TSID run_key PK,FK
+        text run_key PK,FK
         int output_ordinal PK
         text operation
         timestamptz applied_at
     }
     OPERATION_REVISION_LINK {
-        TSID run_key PK,FK
+        text run_key PK,FK
         int output_ordinal PK,FK
         TSID candidate_id PK,FK
         int candidate_revision PK,FK
@@ -631,7 +645,7 @@ erDiagram
     }
     EVIDENCE_LINK {
         TSID evidence_link_id PK
-        TSID run_key FK
+        text run_key FK
         int output_ordinal FK
         TSID candidate_id FK
         int candidate_revision FK
@@ -645,7 +659,7 @@ erDiagram
     }
     CONTEXT_ANCHOR_LINK {
         TSID context_anchor_link_id PK
-        TSID run_key FK
+        text run_key FK
         int output_ordinal FK
         TSID candidate_id FK
         int candidate_revision FK
@@ -658,7 +672,7 @@ erDiagram
     }
     RESOLUTION {
         TSID resolution_id PK
-        TSID run_key FK
+        text run_key FK
         int output_ordinal FK
         TSID question_candidate_id FK
         int question_revision
@@ -671,7 +685,7 @@ erDiagram
     }
     OUTBOX_EVENT {
         TSID outbox_event_id PK
-        TSID run_key FK
+        text run_key FK
         int output_ordinal FK
         text event_type
         int event_version
@@ -717,8 +731,9 @@ Question closed revision은 `RESOLUTION`과 operation link로 근거화하며 li
 결과가 되지 못하게 한다. 이 제약은 `RESOLVE`의 closed Question에도 적용하고, result revision의 생성
 유일성은 `RESOLUTION_RESULT(candidate_id, revision)` unique가 맡는다.
 `OPERATION_REVISION_LINK(run_key, output_ordinal, revision_role)`도 unique라 한 operation에 FROM이나
-TO가 둘 이상 붙지 않는다. CREATE는 TO만, AMEND/CORRECT/RETRACT/REAFFIRM은 FROM·TO 각 하나,
-RESOLVE는 Question FROM·TO 각 하나를 갖는다.
+TO가 둘 이상 붙지 않는다. CREATE는 TO만, AMEND/CORRECT/RETRACT는 FROM·TO 각 하나,
+RESOLVE는 Question FROM·TO 각 하나를 갖는다. REAFFIRM은 revision link와 outbox를 만들지 않고 현재
+head revision에 evidence만 추가한다.
 
 Revision 참조도 단일 컬럼 FK 두 개로 해석하지 않는다. `EVIDENCE_LINK(candidate_id,
 candidate_revision)`와 `CONTEXT_ANCHOR_LINK(candidate_id, candidate_revision)`는 각각
@@ -746,11 +761,17 @@ Revision 전이는 다음처럼 고정한다.
 | `CORRECT` | target `n → n+1` | 새 content, kind·상태 불변 | `+1` |
 | `RETRACT` | target `n → n+1` | content·kind 불변, `CLOSED/RETRACTED` | `+1` |
 | `RESOLVE` | Question `n → n+1`, 결과 Candidate 1~3개 각각 `revision=1` | Question content 복사·`CLOSED/RESOLVED`, result별 모델 content·resultKind의 `OPEN` 결과 | Question `+1`, 결과마다 `0` |
-| `REAFFIRM` | target `n → n+1` | content·kind·status·closeReason 모두 불변, evidence만 추가 | 불변 |
+| `REAFFIRM` | target `n` 유지 | 현재 head revision에 evidence만 추가 | 불변 |
 
 `AMEND`와 `CORRECT`는 NFC 정규화 뒤 기존 content와 다른 content만 허용한다. APP-452가 같은 content를
 `OPERATION_INVARIANT`로 drop하고, APP-453도 우회된 payload를 server invariant 위반으로 전체
 `REJECTED_INVALID` 처리한다.
+
+`REAFFIRM`은 현재 head revision에 `(candidateRevisionId, segmentId, evidenceRole)` unique로 evidence를
+append한다. 같은 tuple의 재전송은 `APPLIED` no-op이고 `lastEvidenceSequence`도 바뀌지 않는다. 새 evidence가
+있을 때만 `lastEvidenceSequence`가 전진한다. 새 revision, outbox, `aiSemanticRevisionCount` 증가는 없다.
+Classifier는 snapshot에서 닫힌 target을 `CLOSED_TARGET`으로 drop한다. apply 때 snapshot에서도 닫혀
+있었다면 `REJECTED_INVALID`, snapshot 뒤 닫혔다면 `REJECTED_STALE`이다.
 
 새 Candidate의 `createdSequence`는 `SUPPORTS` evidence의 최소 sequence다. 새 revision의
 `lastEvidenceSequence`는 target의 기존 값과 그 revision에 새로 귀속한 evidence sequence의 최댓값이다.
@@ -790,6 +811,11 @@ paths:
           required: true
           description: 이번 attempt가 포함할 마지막 확정 segment sequence
           schema: { type: integer, format: int64, minimum: 1 }
+        - name: contextFromSequence
+          in: query
+          required: false
+          description: 이전 문맥 구간의 시작 sequence. 생략하면 이전 문맥이 없다.
+          schema: { type: integer, format: int64, minimum: 1 }
       responses:
         '200':
           description: snapshot 생성 성공
@@ -799,12 +825,12 @@ paths:
         '400': { $ref: '#/components/responses/BadRequest' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '404': { $ref: '#/components/responses/NotFound' }
-        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/UnprocessableEntity' }
   /internal/v1/notes/{noteId}/context-classification/runs/{runKey}:
     put:
       operationId: applyContextClassificationRun
       summary: 분류 결과를 원자 적용
-      description: 같은 runKey와 같은 payloadHash는 기존 결과를 반환하고 다른 payloadHash는 REJECTED_INVALID를 반환한다.
+      description: 같은 runKey와 같은 payloadHash는 기존 결과를 replay하고 다른 payloadHash는 409로 거절한다.
       security: [{ internalToken: [] }]
       parameters:
         - $ref: '#/components/parameters/NoteId'
@@ -816,13 +842,14 @@ paths:
             schema: { $ref: '#/components/schemas/ClassificationApplyRequest' }
       responses:
         '200':
-          description: 적용 또는 계약상 거절 결과
+          description: APPLIED, PARTIAL_RECORDED 또는 REJECTED_OUTPUT terminal 결과
           content:
             application/json:
               schema: { $ref: '#/components/schemas/ClassificationApplyResultResponse' }
         '400': { $ref: '#/components/responses/BadRequest' }
         '401': { $ref: '#/components/responses/Unauthorized' }
-        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/UnprocessableEntity' }
     get:
       operationId: getContextClassificationRunResult
       summary: UNKNOWN_APPLY_RESULT 복구용 run 결과 조회
@@ -832,7 +859,7 @@ paths:
         - $ref: '#/components/parameters/RunKey'
       responses:
         '200':
-          description: 저장된 terminal apply 결과
+          description: IN_PROGRESS 또는 저장된 terminal apply 결과
           content:
             application/json:
               schema: { $ref: '#/components/schemas/ClassificationApplyResultResponse' }
@@ -854,7 +881,7 @@ components:
       name: runKey
       in: path
       required: true
-      schema: { $ref: '#/components/schemas/Tsid' }
+      schema: { $ref: '#/components/schemas/RunKey' }
   schemas:
     Tsid:
       description: 공통 canonical 64-bit TSID
@@ -863,6 +890,12 @@ components:
       minLength: 13
       maxLength: 13
       example: 0K9GVJT2C4Q1Z
+    RunKey:
+      description: APP-466이 발급하고 server가 해석하지 않는 opaque 멱등키
+      type: string
+      pattern: '^[A-Za-z0-9_-]{1,64}$'
+      minLength: 1
+      maxLength: 64
     Sha256:
       type: string
       pattern: '^[0-9a-f]{64}$'
@@ -911,8 +944,9 @@ components:
     ClassificationSnapshot:
       type: object
       additionalProperties: false
-      required: [snapshotKey, noteId, meetingEnded, maxSequence, boundarySequence, batch, beforeSequence, candidates]
+      required: [schemaVersion, snapshotKey, noteId, meetingEnded, maxSequence, boundarySequence, batch, beforeSequence, candidates]
       properties:
+        schemaVersion: { type: integer, enum: [1] }
         snapshotKey: { $ref: '#/components/schemas/Sha256' }
         noteId: { $ref: '#/components/schemas/Tsid' }
         meetingEnded: { type: boolean }
@@ -1143,8 +1177,9 @@ components:
     ClassificationApplyRequest:
       type: object
       additionalProperties: false
-      required: [snapshotKey, payloadHash, fromSequence, toSequence, modelVersion, promptVersion, tokenizerVersion, shortlistVersion, renderedLineMap, shortlist, rawDeltaCount, semanticUnitCount, deltas, drops, partialInvalid, rawDeltaSaturated, semanticUnitSaturated, runStartedAt, runCompletedAt]
+      required: [schemaVersion, snapshotKey, payloadHash, fromSequence, toSequence, modelVersion, promptVersion, tokenizerVersion, shortlistVersion, renderedLineMap, shortlist, rawDeltaCount, semanticUnitCount, deltas, drops, partialInvalid, rawDeltaSaturated, semanticUnitSaturated, runStartedAt, runCompletedAt]
       properties:
+        schemaVersion: { type: integer, enum: [1] }
         snapshotKey: { $ref: '#/components/schemas/Sha256' }
         payloadHash: { $ref: '#/components/schemas/Sha256' }
         fromSequence: { type: integer, format: int64, minimum: 1 }
@@ -1180,10 +1215,10 @@ components:
       additionalProperties: false
       required: [runKey, payloadHash, conflictingPayloadHash, status, appliedOperationCount, appliedSemanticUnitCount, appliedAt]
       properties:
-        runKey: { $ref: '#/components/schemas/Tsid' }
+        runKey: { $ref: '#/components/schemas/RunKey' }
         payloadHash: { $ref: '#/components/schemas/Sha256' }
         conflictingPayloadHash: { $ref: '#/components/schemas/NullableSha256' }
-        status: { type: string, enum: [APPLIED, PARTIAL_RECORDED, REJECTED_OUTPUT, REJECTED_STALE, REJECTED_INVALID] }
+        status: { type: string, enum: [IN_PROGRESS, APPLIED, PARTIAL_RECORDED, REJECTED_OUTPUT, REJECTED_STALE, REJECTED_INVALID] }
         appliedOperationCount: { type: integer, minimum: 0, maximum: 7 }
         appliedSemanticUnitCount: { type: integer, minimum: 0, maximum: 7 }
         appliedAt: { type: string, format: date-time, nullable: true }
@@ -1252,7 +1287,12 @@ components:
         application/json:
           schema: { $ref: '#/components/schemas/AppErrorResponse' }
     Conflict:
-      description: 요청 범위를 연속된 확정 batch로 만들 수 없음
+      description: snapshot stale 또는 runKey payload/note 불일치
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/AppErrorResponse' }
+    UnprocessableEntity:
+      description: snapshot 범위 또는 apply 요청 불변식 위반
       content:
         application/json:
           schema: { $ref: '#/components/schemas/AppErrorResponse' }
@@ -1260,12 +1300,13 @@ components:
 
 Path의 `noteId`와 `runKey`가 정본이다. Apply body에 같은 ID를 중복하지 않는다. `payloadHash`는
 body의 `payloadHash`를 제외한 canonical JSON으로 계산한다. Recovery GET 404의 확정 의미와 동일 payload
-재전송 절차는 위 runKey mutex 규칙을 따른다.
+재전송 절차는 위 두 단계 run 행 규칙을 따른다.
 
 ### AsyncAPI 3.0.0 — committed candidate operation
 
 AsyncAPI message는 HTTP apply 응답을 중복 저장하지 않는다. `APPLIED` 또는 `PARTIAL_RECORDED`
-transaction에서 실제로 기록된 operation마다 message 하나를 outbox에 함께 쓴다. Broker와 전달 방식은
+transaction에서 실제로 revision을 만든 operation마다 message 하나를 outbox에 함께 쓴다. REAFFIRM은
+현재 head revision에 evidence만 append하므로 message를 만들지 않는다. Broker와 전달 방식은
 APP-453에서 확정되지 않았으므로 publisher operation, `servers`, protocol binding은 선언하지 않는다.
 
 ```yaml
@@ -1303,6 +1344,12 @@ components:
       pattern: '^[0-9A-F][0-9A-HJKMNP-TV-Z]{12}$'
       minLength: 13
       maxLength: 13
+    RunKey:
+      description: server가 해석하지 않고 exact compare하는 opaque 멱등키
+      type: string
+      pattern: '^[A-Za-z0-9_-]{1,64}$'
+      minLength: 1
+      maxLength: 64
     CandidateRevisionSnapshot:
       type: object
       additionalProperties: false
@@ -1326,7 +1373,7 @@ components:
             - type: 'null'
         sourceRunKey:
           oneOf:
-            - $ref: '#/components/schemas/Tsid'
+            - $ref: '#/components/schemas/RunKey'
             - type: 'null'
         workspaceId: { $ref: '#/components/schemas/Tsid' }
         projectId: { $ref: '#/components/schemas/Tsid' }
@@ -1351,7 +1398,7 @@ components:
       additionalProperties: false
       required: [runKey, outputOrdinal]
       properties:
-        runKey: { $ref: '#/components/schemas/Tsid' }
+        runKey: { $ref: '#/components/schemas/RunKey' }
         outputOrdinal: { type: integer, minimum: 0, maximum: 6 }
     ResolutionRef:
       type: object
@@ -1427,7 +1474,7 @@ components:
         workspaceId: { $ref: '#/components/schemas/Tsid' }
         projectId: { $ref: '#/components/schemas/Tsid' }
         noteId: { $ref: '#/components/schemas/Tsid' }
-        operation: { type: string, enum: [CREATE, AMEND, CORRECT, RETRACT, RESOLVE, REAFFIRM] }
+        operation: { type: string, enum: [CREATE, AMEND, CORRECT, RETRACT, RESOLVE] }
         fromRevision:
           oneOf:
             - $ref: '#/components/schemas/CandidateRevisionSnapshot'
@@ -1464,7 +1511,7 @@ components:
               evidenceLinks: { maxItems: 0 }
               contextAnchorLinks: { maxItems: 0 }
         - if:
-            properties: { operation: { enum: [AMEND, CORRECT, RETRACT, REAFFIRM] } }
+            properties: { operation: { enum: [AMEND, CORRECT, RETRACT] } }
           then:
             properties:
               fromRevision: { $ref: '#/components/schemas/CandidateRevisionSnapshot' }
@@ -1495,8 +1542,6 @@ JSON Schema가 값 사이의 동등성을 모두 표현하지 못하므로 APP-4
   `aiSemanticRevisionCount`가 정확히 1 증가한다
 - `RETRACT`는 content·kind·createdSequence가 불변이고 `CLOSED/RETRACTED`이며
   `aiSemanticRevisionCount`가 정확히 1 증가한다
-- `REAFFIRM`은 content·kind·status·closeReason·createdSequence·aiSemanticRevisionCount가 모두
-  불변이다
 - `RESOLVE`도 Question의 `fromRevision.candidateId == toRevision.candidateId`,
   `toRevision.revision == fromRevision.revision + 1`을 만족한다
 - `RESOLVE`의 `fromRevision`은 `QUESTION/OPEN/null`, `toRevision`은 같은 content의

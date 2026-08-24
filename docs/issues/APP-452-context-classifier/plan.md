@@ -41,8 +41,9 @@ with `method="function_calling"`, `strict=False`, `include_raw=True`
 - Eval의 maximum bipartite matching은 직접 augmenting-path 알고리즘을 만들지 않고 `networkx`를 dev
   direct dependency로 고정해 사용한다.
 - APP-466에서 canonical payload hash를 구현할 때는 `rfc8785`를 direct dependency로 고정한다. 이
-  브랜치에서 canonical JSON serializer를 새로 만들지 않는다. Unicode NFC와 timestamp·입력 거부 규칙만
-  계약 adapter가 담당하고 Python/Kotlin golden vector로 교차 검증한다.
+  브랜치에서 canonical JSON serializer를 새로 만들지 않는다. APP-452는
+  docs APP-453 spec의 `docs/payload-hash-v1.yml`에 schema version, canonical bytes, SHA-256과 거부
+  vector를 고정하고, 이 레포의 동일 fixture와 APP-466/453 adapter가 같은 값으로 교차 검증한다.
 - Token budget, line/source mapping, operation invariant, shortlist score는 제품 계약 자체이므로 기존
   library가 대신하지 못하는 작은 pure function으로만 둔다.
 - 주석과 docstring은 한국어 존댓말, `docs/` 설명 산문은 평어로 쓴다.
@@ -1039,7 +1040,7 @@ adapter·CAS·ledger/outbox transaction을 소유한다. 상세 불변식의 정
 | APP-466 | `ClassVar operation`을 wire discriminator로 삽입하고 여섯 DTO를 OpenAPI request와 round-trip |
 | APP-453 | commit된 non-empty segment만 한 consistent snapshot으로 읽고 stop drain 뒤 Note lock에서 종료 boundary를 1회 확정 |
 | APP-453 | zero-segment는 boundary 0, snapshot/model/apply 0회. 새 tail segment는 현재 apply를 stale로 만들지 않음 |
-| APP-453 | snapshotKey/CAS, runKey mutex(`hashtextextended`), `runKey → Note` lock 순서와 결과 우선순위 |
+| APP-453 | snapshotKey/CAS, tx1 `IN_PROGRESS`, `Note → runKey` lock 순서와 결과 우선순위 |
 | APP-453 | operation별 revision·상태·count·sequence, composite FK/unique, evidence/anchor source를 write 시 재검증 |
 | APP-453 | RESOLVE Question closure·1~3 result·provenance·resolution·outbox·run terminal을 한 transaction으로 commit/rollback |
 | APP-453 | raw/semantic count와 saturation·partial flag를 재계산하고 self-contained outbox v2를 code/DocsTest에서 생성 |

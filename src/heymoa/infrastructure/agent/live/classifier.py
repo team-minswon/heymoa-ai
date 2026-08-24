@@ -3,7 +3,6 @@ from typing import cast
 from langchain_core.language_models import BaseChatModel
 
 from heymoa.application.dto.live_context import ClassificationResult, ClassificationSnapshot
-from heymoa.application.identifiers.tsid import Tsid
 from heymoa.application.interfaces.live.classifier import ContextClassifier
 from heymoa.application.interfaces.live.tokenizer import TokenCodec
 from heymoa.application.policies.classification import ClassificationPolicy
@@ -36,7 +35,7 @@ class LiveContextClassifier(ContextClassifier):
         )
 
     async def classify(
-        self, snapshot: ClassificationSnapshot, *, run_key: Tsid
+        self, snapshot: ClassificationSnapshot, *, run_key: str
     ) -> ClassificationResult:
         state = await self._graph.ainvoke({SNAPSHOT: snapshot, RUN_KEY: run_key})
         return cast(ClassificationResult, state[RESULT])
