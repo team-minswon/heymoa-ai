@@ -15,6 +15,7 @@ from tests.unit.application.live.dispatch.cases_2 import (
     test_active_retry중_회의가_끝나면_boundary를_저장하고_같은_runKey로_재개합니다,
     test_PREPARED_recovery는_discovery_boundary를_저장하지_않고_GET_first입니다,
     test_retry_snapshot이_바뀌어도_runKey를_유지하고_final_snapshot만_codec에_갑니다,
+    test_recovery_REJECTED_OUTPUT도_같은_terminal_reason을_기록합니다,
     test_첫_snapshot_409는_attempt를_만들지_않습니다,
     test_retry_row의_snapshot_409는_STALE_null로_닫습니다,
     test_apply_result만_processed_abandoned_watermark를_전진합니다,
@@ -27,6 +28,7 @@ from tests.unit.application.live.dispatch.cases_3 import (
     test_stale_terminal_다음_tick은_새_runKey_bytes만_PUT합니다,
     test_pre_snapshot_block은_lane만_막고_attempt를_만들지_않습니다,
     test_segments_note_boundary_mismatch는_contract_lane만_막습니다,
+    test_종료_boundary가_남았는데_page가_비면_contract_lane을_막습니다,
     test_snapshot_note_mismatch는_contract_lane만_막습니다,
     test_snapshot_block은_lane만_막고_attempt를_만들지_않습니다,
     test_snapshot_state_max_mismatch는_contract_lane만_막습니다,
@@ -36,6 +38,8 @@ from tests.unit.application.live.dispatch.cases_3 import (
 
 from tests.unit.application.live.dispatch.cases_4 import (
     test_codec_canonicalization_실패는_retry가_아니라_contract_lane을_막습니다,
+    test_classifier_contract_실패는_retry가_아니라_lane을_막습니다,
+    test_classifier_예상밖_실패는_durable_상태를_바꾸지_않습니다,
     test_REJECTED_INVALID는_PREPARED를_보존하고_contract_lane을_막습니다,
     test_recovery_contract_block은_attempt를_보존합니다,
     test_PREPARED_저장_직후_crash는_다음_tick에_GET_first로_복구합니다,

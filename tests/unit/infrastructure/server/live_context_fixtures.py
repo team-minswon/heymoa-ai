@@ -56,6 +56,7 @@ SEGMENTS: dict[str, Any] = {
 SNAPSHOT: dict[str, Any] = {
     "success": True,
     "data": {
+        "schemaVersion": 1,
         "snapshotKey": SNAPSHOT_KEY,
         "noteId": NOTE_ID,
         "meetingEnded": True,
@@ -72,7 +73,13 @@ SNAPSHOT: dict[str, Any] = {
                 }
             ],
         },
-        "beforeSequence": [],
+        "beforeSequence": [
+            {
+                "segmentId": "0HZX2K7M9Q4AH",
+                "sequence": 1,
+                "text": "이전 배포 논의입니다.",
+            }
+        ],
         "candidates": [
             {
                 "candidateId": CANDIDATE_ID,
@@ -162,12 +169,12 @@ async def snapshot_call(context: HttpLiveContext) -> object:
 
 
 async def apply_call(context: HttpLiveContext) -> object:
-    return await context.apply(parse_tsid(NOTE_ID), run_key=parse_tsid(RUN_KEY), payload=PAYLOAD)
+    return await context.apply(parse_tsid(NOTE_ID), run_key=RUN_KEY, payload=PAYLOAD)
 
 
 async def recover(context: HttpLiveContext) -> object:
     return await context.recover(
         parse_tsid(NOTE_ID),
-        run_key=parse_tsid(RUN_KEY),
+        run_key=RUN_KEY,
         expected_payload_hash=PAYLOAD_HASH,
     )

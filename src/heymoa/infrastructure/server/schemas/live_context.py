@@ -17,6 +17,7 @@ __all__ = [
 ]
 
 type TsidWire = Annotated[str, Field(pattern=r"^[0-9A-F][0-9A-HJKMNP-TV-Z]{12}$")]
+type RunKeyWire = Annotated[str, Field(pattern=r"^[A-Za-z0-9_-]{1,64}$")]
 type Sha256Wire = Annotated[str, Field(pattern=r"^[0-9a-f]{64}$")]
 INT64_MIN = -(2**63)
 INT64_MAX = 2**63 - 1
@@ -127,6 +128,7 @@ class CandidateBody(StrictServerBody):
 
 
 class SnapshotBody(StrictServerBody):
+    schema_version: Literal[1]
     snapshot_key: Sha256Wire
     note_id: TsidWire
     meeting_ended: bool
@@ -144,10 +146,11 @@ class SnapshotResponse(StrictServerBody):
 
 
 class ApplyBody(StrictServerBody):
-    run_key: TsidWire
+    run_key: RunKeyWire
     payload_hash: Sha256Wire
     conflicting_payload_hash: Sha256Wire | None
     status: Literal[
+        "IN_PROGRESS",
         "APPLIED",
         "PARTIAL_RECORDED",
         "REJECTED_OUTPUT",

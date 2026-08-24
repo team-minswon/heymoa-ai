@@ -124,7 +124,7 @@ def _invoke_model_node(
             [SystemMessage(prompt.text)],
             [],
             [HumanMessage(rendered)],
-            _trace(prompt.version, state[RUN_KEY].to_string()),
+            _trace(prompt.version, state[RUN_KEY]),
         )
         return {OUTPUT: _parsed(response), PROMPT_VERSION: prompt.version}
 

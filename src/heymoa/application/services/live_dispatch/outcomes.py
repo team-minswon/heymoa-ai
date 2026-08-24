@@ -35,11 +35,13 @@ class OutcomeWriter:
             intent.transition = None
             result = await self._runs.recover(
                 attempt.note_id,
-                run_key=attempt.run_key,
+                run_key=attempt.run_key.to_string(),
                 expected_payload_hash=payload_hash,
             )
             if result is None:
                 return await self.apply(attempt, intent, payload)
+            if result.status is ApplyStatus.IN_PROGRESS:
+                return attempt.status
             return await self.apply_result(attempt, result, intent)
         except LiveRecoveryTransientError:
             return attempt.status
@@ -58,7 +60,11 @@ class OutcomeWriter:
         try:
             body = payload if payload is not None else self._payload(attempt)[0]
             intent.transition = UnknownTransition(attempt, CYCLE_TIMEOUT)
-            result = await self._runs.apply(attempt.note_id, run_key=attempt.run_key, payload=body)
+            result = await self._runs.apply(
+                attempt.note_id,
+                run_key=attempt.run_key.to_string(),
+                payload=body,
+            )
             return await self.apply_result(attempt, result, intent)
         except LiveRetryableError:
             return AttemptStatus.PREPARED
@@ -83,7 +89,12 @@ class OutcomeWriter:
         if outcome is None:
             await self.block(attempt.note_id, LaneStatus.BLOCKED_CONTRACT, result.failure, intent)
             return None
-        return await self.terminal(attempt, outcome[0], result.failure, outcome[1], intent)
+        failure = (
+            ApplyStatus.REJECTED_OUTPUT.value
+            if result.status is ApplyStatus.REJECTED_OUTPUT
+            else result.failure
+        )
+        return await self.terminal(attempt, outcome[0], failure, outcome[1], intent)
 
     async def retry(
         self, pending: PendingAttempt, failure: BaseException | str, intent: CycleIntent

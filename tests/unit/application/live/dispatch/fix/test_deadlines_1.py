@@ -177,6 +177,27 @@ async def test_terminal_ack_timeout은_exact_terminal을_재생합니다() -> No
     assert repository.attempts == {}
 
 
+async def test_REJECTED_OUTPUT_terminal_ack_timeout은_고정_reason을_재생합니다() -> None:
+    repository = RecordingRepository(fail_on="terminal")
+    runs = _ScriptedRuns(
+        snapshots=[_snapshot()],
+        applies=[ApplyResult(ApplyStatus.REJECTED_OUTPUT, "private model output")],
+    )
+
+    await _service(
+        runs=runs,
+        repository=repository,
+        deadlines=CycleDeadlines(),
+        reconcile_deadlines=_Deadlines(),
+    ).tick()
+
+    transition = repository.reconciliations[0]
+    assert isinstance(transition, TerminalTransition)
+    assert transition.status is AttemptStatus.ABANDONED
+    assert transition.failure == "REJECTED_OUTPUT"
+    assert repository.attempts == {}
+
+
 async def test_snapshot_boundary_ack_timeout은_classifier를_부르지_않습니다() -> None:
     repository = RecordingRepository(fail_on="boundary")
     snapshot = replace(_snapshot(), meeting_ended=True, boundary_sequence=1)

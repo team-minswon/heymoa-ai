@@ -4,6 +4,7 @@ __all__ = ["ApplyStatus", "AttemptStatus", "BatchGate", "LaneStatus"]
 
 
 class ApplyStatus(StrEnum):
+    IN_PROGRESS = "IN_PROGRESS"
     APPLIED = "APPLIED"
     PARTIAL_RECORDED = "PARTIAL_RECORDED"
     REJECTED_OUTPUT = "REJECTED_OUTPUT"
@@ -31,3 +32,4 @@ class BatchGate(StrEnum):
     TOKEN = "TOKEN"  # noqa: S105
     TIME = "TIME"
     BOUNDARY = "BOUNDARY"
+    BACKLOG_PAGE = "BACKLOG_PAGE"

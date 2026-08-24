@@ -1,8 +1,12 @@
+import asyncio
 import hashlib
+from collections.abc import Callable
 from typing import Any, cast
 
 import pytest
+from langchain_core.callbacks import BaseCallbackHandler
 from langchain_core.language_models import BaseChatModel
+from langchain_core.runnables import RunnableLambda
 
 from heymoa.application.dto.live_context import (
     CandidateHead,
@@ -71,6 +75,21 @@ class CapturingModel:
         }
 
 
+class BlockingModel(CapturingModel):
+    def __init__(self) -> None:
+        super().__init__()
+        self.started = asyncio.Event()
+        self.finished = asyncio.Event()
+
+    async def ainvoke(self, messages: object, config: object = None) -> dict[str, object]:
+        self.started.set()
+        try:
+            await asyncio.Event().wait()
+        finally:
+            self.finished.set()
+        raise AssertionError("취소 뒤에는 도달하지 않아야 합니다")
+
+
 def _messages_text(messages: object) -> str:
     if not isinstance(messages, list):
         return str(messages)
@@ -114,14 +133,31 @@ def _snapshot() -> ClassificationSnapshot:
     )
 
 
-def _classifier(model: CapturingModel) -> LiveContextClassifier:
+def _classifier(
+    model: CapturingModel,
+    callbacks: Callable[[], list[Any]] = list,
+) -> LiveContextClassifier:
     return LiveContextClassifier(
         cast(BaseChatModel, model),
         StaticPrompts({"live/context-classifier": "system prompt"}),
         WordCodec(),
         ClassificationPolicy(max_window_tokens=300),
         NodeSpec(model="model-v1", effort=Effort.LOW, prompt="live/context-classifier"),
+        callbacks,
     )
+
+
+class RecordingHandler(BaseCallbackHandler):
+    def __init__(self) -> None:
+        self.chain_names: list[str] = []
+
+    def on_chain_start(
+        self,
+        serialized: dict[str, Any],
+        inputs: dict[str, Any],
+        **kwargs: Any,
+    ) -> None:
+        self.chain_names.append(str(kwargs.get("name")))
 
 
 def _valid_create() -> dict[str, object]:
@@ -138,7 +174,7 @@ def _valid_create() -> dict[str, object]:
 async def test_model에는_id를_숨기고_ordinal과_line만_보낸다() -> None:
     model = CapturingModel(reply=RawModelOutput(deltas=[_valid_create()]))
 
-    result = await _classifier(model).classify(_snapshot(), run_key=parse_tsid("0K9GVJT2C4Q2A"))
+    result = await _classifier(model).classify(_snapshot(), run_key="0K9GVJT2C4Q2A")
 
     sent = model.messages[0]
     assert "0K9GVJT2C4Q2B" not in sent
@@ -154,7 +190,7 @@ async def test_model에는_id를_숨기고_ordinal과_line만_보낸다() -> Non
 async def test_with_structured_output_옵션을_고정한다() -> None:
     model = CapturingModel(reply=RawModelOutput(deltas=[]))
 
-    await _classifier(model).classify(_snapshot(), run_key=parse_tsid("0K9GVJT2C4Q2A"))
+    await _classifier(model).classify(_snapshot(), run_key="0K9GVJT2C4Q2A")
 
     assert model.structured_schema is RawModelOutput
     assert model.structured_options == [
@@ -164,12 +200,73 @@ async def test_with_structured_output_옵션을_고정한다() -> None:
 
 
 @pytest.mark.asyncio
+async def test_run_key는_tsid로_해석하지_않고_원문을_trace에_보존한다() -> None:
+    model = CapturingModel(reply=RawModelOutput(deltas=[]))
+
+    await _classifier(model).classify(_snapshot(), run_key="attempt_retry-1")
+
+    config = cast(dict[str, Any], model.configs[0])
+    assert config["metadata"]["run_key"] == "attempt_retry-1"
+
+
+@pytest.mark.asyncio
+async def test_classifier_callback은_부모_trace를_상속하지_않고_자기_graph만_기록한다() -> None:
+    parent = RecordingHandler()
+    own = RecordingHandler()
+    classifier = _classifier(CapturingModel(), lambda: [own])
+
+    async def invoke(_: str) -> None:
+        await classifier.classify(_snapshot(), run_key="attempt_1")
+
+    await RunnableLambda(invoke).ainvoke(
+        "start",
+        config={"run_name": "outer", "callbacks": [parent]},
+    )
+
+    assert parent.chain_names == ["outer"]
+    assert own.chain_names.count("LangGraph") == 1
+    assert own.chain_names.count("build-context") == 1
+    assert own.chain_names.count("invoke-model") == 1
+
+
+@pytest.mark.asyncio
+async def test_classifier_callback_factory는_호출마다_새로_평가한다() -> None:
+    handlers: list[RecordingHandler] = []
+
+    def callbacks() -> list[Any]:
+        handler = RecordingHandler()
+        handlers.append(handler)
+        return [handler]
+
+    classifier = _classifier(CapturingModel(), callbacks)
+
+    await classifier.classify(_snapshot(), run_key="attempt_1")
+    await classifier.classify(_snapshot(), run_key="attempt_2")
+
+    assert len(handlers) == 2
+    assert all(handler.chain_names.count("LangGraph") == 1 for handler in handlers)
+
+
+@pytest.mark.asyncio
+async def test_classifier_취소는_격리된_graph_task까지_취소한다() -> None:
+    model = BlockingModel()
+    task = asyncio.create_task(_classifier(model).classify(_snapshot(), run_key="attempt_1"))
+    await model.started.wait()
+
+    task.cancel()
+
+    with pytest.raises(asyncio.CancelledError):
+        await task
+    assert model.finished.is_set()
+
+
+@pytest.mark.asyncio
 async def test_top_level_parse_failure는_그대로_전파한다() -> None:
     error = ValueError("top-level parse failed")
     model = CapturingModel(error=error)
 
     with pytest.raises(ValueError, match="top-level parse failed"):
-        await _classifier(model).classify(_snapshot(), run_key=parse_tsid("0K9GVJT2C4Q2A"))
+        await _classifier(model).classify(_snapshot(), run_key="0K9GVJT2C4Q2A")
 
     assert model.calls == 1
 
@@ -178,7 +275,7 @@ async def test_top_level_parse_failure는_그대로_전파한다() -> None:
 async def test_정상_empty_output을_빈_성공으로_보존한다() -> None:
     model = CapturingModel(reply=RawModelOutput(deltas=[]))
 
-    result = await _classifier(model).classify(_snapshot(), run_key=parse_tsid("0K9GVJT2C4Q2A"))
+    result = await _classifier(model).classify(_snapshot(), run_key="0K9GVJT2C4Q2A")
 
     assert result.deltas == ()
     assert result.drops == ()
@@ -218,10 +315,15 @@ async def test_production_factory는_canonical_model과_tokenizer를_같이_조�
 
     class RecordingRegistry:
         def __init__(self) -> None:
-            self.specs: list[NodeSpec] = []
+            self.requests: list[tuple[NodeSpec, int | None]] = []
 
-        def chat_model(self, spec: NodeSpec) -> BaseChatModel:
-            self.specs.append(spec)
+        def chat_model(
+            self,
+            spec: NodeSpec,
+            *,
+            max_retries: int | None = None,
+        ) -> BaseChatModel:
+            self.requests.append((spec, max_retries))
             return cast(BaseChatModel, model)
 
     registry = RecordingRegistry()
@@ -230,9 +332,9 @@ async def test_production_factory는_canonical_model과_tokenizer를_같이_조�
         StaticPrompts({LIVE_CONTEXT_NODE.prompt: "system prompt"}),
     )
 
-    result = await classifier.classify(_snapshot(), run_key=parse_tsid("0K9GVJT2C4Q2A"))
+    result = await classifier.classify(_snapshot(), run_key="0K9GVJT2C4Q2A")
 
-    assert registry.specs == [LIVE_CONTEXT_NODE]
+    assert registry.requests == [(LIVE_CONTEXT_NODE, 0)]
     assert LIVE_CONTEXT_NODE.model == "gpt-5.6-luna"
     assert LIVE_CONTEXT_NODE.effort is Effort.LOW
     assert result.model_version == "gpt-5.6-luna/low"
@@ -244,7 +346,13 @@ async def test_production_factory는_주입한_tokenizer를_graph와_공유한�
     model = CapturingModel()
 
     class RecordingRegistry:
-        def chat_model(self, _spec: NodeSpec) -> BaseChatModel:
+        def chat_model(
+            self,
+            _spec: NodeSpec,
+            *,
+            max_retries: int | None = None,
+        ) -> BaseChatModel:
+            assert max_retries == 0
             return cast(BaseChatModel, model)
 
     classifier = build_live_context_classifier(
@@ -253,6 +361,6 @@ async def test_production_factory는_주입한_tokenizer를_graph와_공유한�
         tokenizer=WordCodec(),
     )
 
-    result = await classifier.classify(_snapshot(), run_key=parse_tsid("0K9GVJT2C4Q2A"))
+    result = await classifier.classify(_snapshot(), run_key="0K9GVJT2C4Q2A")
 
     assert result.tokenizer_version == "test:word"

@@ -17,10 +17,15 @@ class ModelRegistry:
     def __init__(self, api_key: str | None = None, api_base: str | None = None) -> None:
         self._api_key = api_key or None
         self._api_base = api_base or None
-        self._models: dict[tuple[str, str], BaseChatModel] = {}
+        self._models: dict[tuple[str, str, int | None], BaseChatModel] = {}
 
-    def chat_model(self, spec: NodeSpec) -> BaseChatModel:
-        key = (spec.model, spec.effort.value)
+    def chat_model(self, spec: NodeSpec, *, max_retries: int | None = None) -> BaseChatModel:
+        key = (spec.model, spec.effort.value, max_retries)
         if key not in self._models:
-            self._models[key] = models.build(spec, self._api_key, self._api_base)
+            self._models[key] = models.build(
+                spec,
+                self._api_key,
+                self._api_base,
+                max_retries=max_retries,
+            )
         return self._models[key]

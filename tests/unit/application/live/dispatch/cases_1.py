@@ -25,9 +25,10 @@ async def test_한_runKey로_PREPARED를_저장한_뒤_apply하고_watermark를_
     await service.tick()
 
     assert run_keys.calls == 1
-    assert classifier.calls == [(_snapshot(), RUN)]
-    assert codec.calls == [(_snapshot(), _result(), RUN, NOW, COMPLETED)]
-    assert runs.apply_calls == [(NOTE, RUN, PAYLOAD)]
+    run_wire = RUN.to_string()
+    assert classifier.calls == [(_snapshot(), run_wire)]
+    assert codec.calls == [(_snapshot(), _result(), run_wire, NOW, COMPLETED)]
+    assert runs.apply_calls == [(NOTE, run_wire, PAYLOAD)]
     _assert_committed_success(repository)
     assert deadlines.calls == [8.0]
     assert len(repository.prepared_saves) == 1
@@ -56,7 +57,7 @@ async def test_PREPARED와_UNKNOWN은_classifier없이_recovery부터_조회합�
     await _service(runs=runs, classifier=classifier, repository=repository).tick()
 
     assert classifier.calls == []
-    assert runs.recovery_calls == [(NOTE, RUN, PAYLOAD_HASH)]
+    assert runs.recovery_calls == [(NOTE, RUN.to_string(), PAYLOAD_HASH)]
     assert runs.apply_calls == []
     assert repository.commits[0][1:] == (AttemptStatus.PROCESSED, None, 1)
 
@@ -68,8 +69,8 @@ async def test_recovery_404일_때만_같은_runKey와_exact_bytes로_PUT합니�
 
     await _service(runs=runs, repository=repository).tick()
 
-    assert runs.recovery_calls == [(NOTE, RUN, PAYLOAD_HASH)]
-    assert runs.apply_calls == [(NOTE, RUN, PAYLOAD)]
+    assert runs.recovery_calls == [(NOTE, RUN.to_string(), PAYLOAD_HASH)]
+    assert runs.apply_calls == [(NOTE, RUN.to_string(), PAYLOAD)]
     assert repository.commits[0][1:] == (AttemptStatus.PROCESSED, None, 1)
 
 

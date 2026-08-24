@@ -141,6 +141,15 @@ async def _poison_after_acquire(
         await _discard(connection, raw, driver, error, deadline)
 
 
+async def _close_before_raw(connection: AsyncConnection, reason: BaseException) -> None:
+    deadline = anyio.current_time() + _CLEANUP_SECONDS
+    close_deadline = deadline - _INVALIDATE_SECONDS
+    with anyio.CancelScope(shield=True):
+        _, close_error = await _bounded(close_deadline, connection.close)
+        if close_error is not None or not connection.closed:
+            await _bounded(deadline, lambda: connection.invalidate(reason))
+
+
 @asynccontextmanager
 async def _claim(
     engine: AsyncEngine,
@@ -150,7 +159,11 @@ async def _claim(
     wait: bool,
 ) -> AsyncGenerator[bool]:
     connection = await engine.connect()
-    raw = await connection.get_raw_connection()
+    try:
+        raw = await connection.get_raw_connection()
+    except BaseException as error:
+        await _close_before_raw(connection, error)
+        raise
     driver = raw.driver_connection
     statement = "pg_advisory_lock" if wait else "pg_try_advisory_lock"
     try:

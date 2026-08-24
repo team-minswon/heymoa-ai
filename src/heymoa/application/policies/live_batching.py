@@ -34,7 +34,7 @@ def select_batch(
     if page.meeting_ended:
         if page.segments[-1].sequence == page.boundary_sequence:
             return BatchSelection(page.segments, BatchGate.BOUNDARY)
-        return None
+        return BatchSelection(page.segments, BatchGate.BACKLOG_PAGE)
     if now - page.segments[0].finalized_at >= time_threshold:
         return BatchSelection(page.segments, BatchGate.TIME)
     return None

@@ -2,6 +2,8 @@
 from tests.unit.application.live.dispatch.data import *
 from tests.unit.application.live.dispatch.fakes import *
 
+from heymoa.domain.value_objects.live_dispatch import BatchGate
+
 
 async def test_codec_canonicalization_실패는_retry가_아니라_contract_lane을_막습니다() -> None:
     repository = FakeLiveProgressRepository()
@@ -13,6 +15,30 @@ async def test_codec_canonicalization_실패는_retry가_아니라_contract_lane
     assert repository.attempts == {}
     assert repository.commits == []
     assert (await repository.get(NOTE)).lane_status is LaneStatus.BLOCKED_CONTRACT  # type: ignore[union-attr]
+
+
+async def test_classifier_contract_실패는_retry가_아니라_lane을_막습니다() -> None:
+    repository = FakeLiveProgressRepository()
+    classifier = _ScriptedClassifier([LiveContractError("snapshot invariant")])
+
+    report = await _service(classifier=classifier, repository=repository).tick()
+
+    assert repository.attempts == {}
+    assert repository.commits == []
+    assert (await repository.get(NOTE)).lane_status is LaneStatus.BLOCKED_CONTRACT  # type: ignore[union-attr]
+    assert report.notes[0].lane_status is LaneStatus.BLOCKED_CONTRACT
+
+
+async def test_classifier_예상밖_실패는_durable_상태를_바꾸지_않습니다() -> None:
+    repository = FakeLiveProgressRepository()
+    classifier = _ScriptedClassifier([RuntimeError("classifier bug")])
+
+    report = await _service(classifier=classifier, repository=repository).tick()
+
+    assert repository.progress == {}
+    assert repository.attempts == {}
+    assert repository.commits == []
+    assert report.notes[0].error_type == "RuntimeError"
 
 
 async def test_REJECTED_INVALID는_PREPARED를_보존하고_contract_lane을_막습니다() -> None:
@@ -54,7 +80,7 @@ async def test_PREPARED_저장_직후_crash는_다음_tick에_GET_first로_복�
 
     assert len(classifier.calls) == 1
     assert runs.apply_calls == []
-    assert runs.recovery_calls == [(NOTE, RUN, PAYLOAD_HASH)]
+    assert runs.recovery_calls == [(NOTE, RUN.to_string(), PAYLOAD_HASH)]
 
 
 async def test_첫_durable_write전_crash는_새_runKey와_classifier를_허용합니다() -> None:
@@ -79,7 +105,7 @@ async def test_첫_durable_write전_crash는_새_runKey와_classifier를_허용�
     await service.tick()
 
     assert repository.commits[0][0].run_key == next_run
-    assert classifier.calls == [(_snapshot(), RUN), (_snapshot(), next_run)]
+    assert classifier.calls == [(_snapshot(), RUN.to_string()), (_snapshot(), next_run.to_string())]
 
 
 async def test_PUT_commit_직후_crash는_다음_tick에_GET_first로_복구합니다() -> None:
@@ -97,7 +123,7 @@ async def test_PUT_commit_직후_crash는_다음_tick에_GET_first로_복구합�
     await service.tick()
 
     assert len(classifier.calls) == 1
-    assert runs.recovery_calls == [(NOTE, RUN, PAYLOAD_HASH)]
+    assert runs.recovery_calls == [(NOTE, RUN.to_string(), PAYLOAD_HASH)]
 
 
 async def test_cancellation은_retry로_바꾸지_않고_전파합니다() -> None:
@@ -113,29 +139,34 @@ async def test_cancellation은_retry로_바꾸지_않고_전파합니다() -> No
 
 
 async def test_종료_backlog는_tick마다_평시_batch_하나씩_처리합니다() -> None:
-    service, runs, repository = _backlog_scenario()
+    service, runs, repository, source = _backlog_scenario()
 
-    await service.tick()
+    first = await service.tick()
     assert len(runs.apply_calls) == 1
     assert (await repository.get(NOTE)).watermark_sequence == 2  # type: ignore[union-attr]
-    await service.tick()
+    second = await service.tick()
     assert len(runs.apply_calls) == 2
     assert (await repository.get(NOTE)).watermark_sequence == 4  # type: ignore[union-attr]
-    await service.tick()
+    third = await service.tick()
 
     assert len(runs.apply_calls) == 3
     assert (await repository.get(NOTE)).watermark_sequence == 5  # type: ignore[union-attr]
+    assert source.segment_calls == [(NOTE, 0), (NOTE, 2), (NOTE, 4)]
+    assert [first.notes[0].gate, second.notes[0].gate, third.notes[0].gate] == [
+        BatchGate.BACKLOG_PAGE,
+        BatchGate.BACKLOG_PAGE,
+        BatchGate.BOUNDARY,
+    ]
 
 
 def _backlog_scenario() -> tuple[
     LiveDispatchService,
     _ScriptedRuns,
     FakeLiveProgressRepository,
+    _PagingSource,
 ]:
-    segments = tuple(
-        CommittedSegment(SEGMENT, sequence, "가" * 75, NOW) for sequence in range(1, 6)
-    )
-    source = _PagingSource(segments, boundary=5)
+    segments = tuple(CommittedSegment(SEGMENT, sequence, "가", NOW) for sequence in range(1, 6))
+    source = _PagingSource(segments, boundary=5, page_size=2)
     runs = _ScriptedRuns(
         snapshots=_ended_snapshots(),
         applies=[ApplyResult(ApplyStatus.APPLIED)] * 3,
@@ -156,6 +187,7 @@ def _backlog_scenario() -> tuple[
         ),
         runs,
         repository,
+        source,
     )
 
 

@@ -52,8 +52,8 @@ class FakeLiveRuns(LiveRuns):
         self.snapshot_result = snapshot
         self.apply_result = apply_result
         self.recovery_result = recovery_result
-        self.apply_calls: list[tuple[Tsid, Tsid, bytes]] = []
-        self.recovery_calls: list[tuple[Tsid, Tsid, str]] = []
+        self.apply_calls: list[tuple[Tsid, str, bytes]] = []
+        self.recovery_calls: list[tuple[Tsid, str, str]] = []
 
     async def snapshot(
         self, note_id: Tsid, *, from_sequence: int, to_sequence: int
@@ -62,14 +62,14 @@ class FakeLiveRuns(LiveRuns):
             raise AssertionError("snapshot 결과를 넣어야 합니다")
         return self.snapshot_result
 
-    async def apply(self, note_id: Tsid, *, run_key: Tsid, payload: bytes) -> ApplyResult:
+    async def apply(self, note_id: Tsid, *, run_key: str, payload: bytes) -> ApplyResult:
         if self.apply_result is None:
             raise AssertionError("apply 결과를 넣어야 합니다")
         self.apply_calls.append((note_id, run_key, payload))
         return self.apply_result
 
     async def recover(
-        self, note_id: Tsid, *, run_key: Tsid, expected_payload_hash: str
+        self, note_id: Tsid, *, run_key: str, expected_payload_hash: str
     ) -> ApplyResult | None:
         self.recovery_calls.append((note_id, run_key, expected_payload_hash))
         return self.recovery_result
@@ -79,7 +79,7 @@ class FakeApplyPayloadCodec(ApplyPayloadCodec):
     def __init__(self, prepared: PreparedApply) -> None:
         self.prepared = prepared
         self.calls: list[
-            tuple[ClassificationSnapshot, ClassificationResult, Tsid, datetime, datetime]
+            tuple[ClassificationSnapshot, ClassificationResult, str, datetime, datetime]
         ] = []
 
     async def prepare(
@@ -87,7 +87,7 @@ class FakeApplyPayloadCodec(ApplyPayloadCodec):
         snapshot: ClassificationSnapshot,
         result: ClassificationResult,
         *,
-        run_key: Tsid,
+        run_key: str,
         run_started_at: datetime,
         run_completed_at: datetime,
     ) -> PreparedApply:
@@ -98,10 +98,10 @@ class FakeApplyPayloadCodec(ApplyPayloadCodec):
 class FakeContextClassifier(ContextClassifier):
     def __init__(self, result: ClassificationResult) -> None:
         self.result = result
-        self.calls: list[tuple[ClassificationSnapshot, Tsid]] = []
+        self.calls: list[tuple[ClassificationSnapshot, str]] = []
 
     async def classify(
-        self, snapshot: ClassificationSnapshot, *, run_key: Tsid
+        self, snapshot: ClassificationSnapshot, *, run_key: str
     ) -> ClassificationResult:
         self.calls.append((snapshot, run_key))
         return self.result

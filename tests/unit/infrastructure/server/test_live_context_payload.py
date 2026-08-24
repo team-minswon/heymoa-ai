@@ -10,7 +10,6 @@ from heymoa.application.dto.live_context import (
     JsonValue,
 )
 from heymoa.application.dto.live_dispatch import PreparedApply
-from heymoa.application.identifiers.tsid import Tsid
 from heymoa.domain.value_objects.live_context import DropReason
 from heymoa.infrastructure.server.live_context_payload import _canonicalize
 from tests.unit.infrastructure.server.live_context_payload_fixtures import (
@@ -27,16 +26,16 @@ from tests.unit.infrastructure.server.live_context_payload_fixtures import (
 SPEC_GOLDEN_BYTES = (
     b'{"drops":[{"rawDelta":{"\xc3\xa9":"Caf\xc3\xa9"}}],'
     b'"runCompletedAt":"2026-08-21T01:02:03.456Z",'
-    b'"runStartedAt":"2026-08-21T01:02:03.123Z"}'
+    b'"runStartedAt":"2026-08-21T01:02:03.123Z","schemaVersion":1}'
 )
-SPEC_GOLDEN_HASH = "32b974c044b0994079c20c4e083095a18ee58080b378abd4d901ce19c7b992dd"
-EMPTY_PAYLOAD_HASH = "80bdb01813c8d744d31b7282292d9239b51b4e05240e25530be94cb9df3faaed"
+SPEC_GOLDEN_HASH = "f4e08e867e829eef2f1d3af96331f82ac3dc32bce0028ead3c6552a96c8f9a60"
+EMPTY_PAYLOAD_HASH = "ec49faba94087c2c26ad11d76837bbb023202d3013d5aa8135af7739a04c3a3d"
 EMPTY_PAYLOAD_BYTES = (
     b'{"deltas":[],"drops":[],"fromSequence":1,"modelVersion":"model-v1",'
-    b'"partialInvalid":false,"payloadHash":"80bdb01813c8d744d31b7282292d9239b51b4e05240e25530be94cb9df3faaed",'
+    b'"partialInvalid":false,"payloadHash":"ec49faba94087c2c26ad11d76837bbb023202d3013d5aa8135af7739a04c3a3d",'
     b'"promptVersion":"prompt-v1","rawDeltaCount":0,"rawDeltaSaturated":false,'
     b'"renderedLineMap":[],"runCompletedAt":"2026-08-21T01:02:03.456Z",'
-    b'"runStartedAt":"2026-08-21T01:02:03.123Z","semanticUnitCount":0,'
+    b'"runStartedAt":"2026-08-21T01:02:03.123Z","schemaVersion":1,"semanticUnitCount":0,'
     b'"semanticUnitSaturated":false,"shortlist":[],"shortlistVersion":"v1",'
     b'"snapshotKey":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",'
     b'"toSequence":1,"tokenizerVersion":"tokenizer-v1"}'
@@ -127,6 +126,7 @@ async def test_renderedLineMap과_shortlist를_보존합니다() -> None:
         {"ordinal": 1, "candidateId": TARGET.to_string(), "channel": "HYBRID"}
     ]
     assert "runKey" not in body
+    assert body["schemaVersion"] == 1
     assert prepared.payload_hash == body["payloadHash"]
 
 
@@ -142,6 +142,7 @@ async def test_최종_hash가_실린_bytes를_그대로_저장하고_PUT할_수_
 def test_APP_452_Python_Kotlin_golden_bytes와_hash를_재현합니다() -> None:
     canonical = _canonicalize(
         {
+            "schemaVersion": 1,
             "drops": [{"rawDelta": {"e\u0301": "Cafe\u0301"}}],
             "runCompletedAt": "2026-08-21T01:02:03.456Z",
             "runStartedAt": "2026-08-21T01:02:03.123Z",
@@ -199,9 +200,5 @@ async def test_timestamp는_UTC_millisecond와_시간순서를_검증합니다(
 
 
 async def test_noncanonical_runKey는_body밖_path값이어도_거부합니다() -> None:
-    class NonCanonicalRunKey:
-        def to_string(self) -> str:
-            return "not-a-canonical-tsid"
-
     with pytest.raises(ValueError):
-        await _prepare(_result(), run_key=cast(Tsid, NonCanonicalRunKey()))
+        await _prepare(_result(), run_key="공백 포함 run key")

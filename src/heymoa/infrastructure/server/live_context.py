@@ -43,13 +43,18 @@ from heymoa.infrastructure.server.schemas.live_context import (
 __all__ = ["HttpLiveContext"]
 
 type ErrorCodes = Mapping[int, frozenset[str]]
+_MAX_CONTEXT_SEGMENTS = 40
 _READ_ERROR_CODES: ErrorCodes = {
     400: frozenset({"BAD_REQUEST"}),
     401: frozenset({"UNAUTHORIZED"}),
 }
 _APPLY_ERROR_CODES: ErrorCodes = {
     **_READ_ERROR_CODES,
-    404: frozenset({"NOTE_NOT_FOUND", "CONTEXT_CLASSIFICATION_RUN_NOT_FOUND"}),
+    404: frozenset({"NOTE_NOT_FOUND", "CONTEXT_RUN_NOT_FOUND"}),
+}
+_TERMINAL_ERROR_STATUSES = {
+    (409, "CONTEXT_SNAPSHOT_STALE"): ApplyStatus.REJECTED_STALE,
+    (422, "CONTEXT_APPLY_INVALID"): ApplyStatus.REJECTED_INVALID,
 }
 
 
@@ -108,17 +113,25 @@ class HttpLiveContext(LiveSource, LiveRuns):
         if not 1 <= from_sequence <= to_sequence <= INT64_MAX:
             raise LiveContractError("snapshot: sequence 범위가 올바르지 않습니다")
         path = f"/internal/v1/notes/{note_wire}/context-classification/snapshot"
+        params = {"afterSequence": from_sequence - 1, "toSequence": to_sequence}
+        context_from_sequence = None
+        if from_sequence > 1:
+            context_from_sequence = max(1, from_sequence - _MAX_CONTEXT_SEGMENTS)
+            params["contextFromSequence"] = context_from_sequence
         response = await self._get(
             path,
-            params={"afterSequence": from_sequence - 1, "toSequence": to_sequence},
+            params=params,
             failure_type=LiveRetryableError,
         )
         if response.status_code == 404:
             _require_error(response, path, "NOTE_NOT_FOUND")
             raise LiveSnapshotStoppedError(f"{path}: note를 찾을 수 없습니다")
         if response.status_code == 409:
-            _require_error(response, path, "CONTEXT_CLASSIFICATION_SNAPSHOT_STALE")
+            _require_error(response, path, "CONTEXT_SNAPSHOT_STALE")
             raise LiveSnapshotRequeryError(f"{path}: snapshot 범위를 다시 조회해야 합니다")
+        if response.status_code == 422:
+            _require_error(response, path, "CONTEXT_SNAPSHOT_RANGE_INVALID")
+            raise LiveContractError(f"{path}: snapshot 범위를 server가 거부했습니다")
         body = _read(response, path, SnapshotResponse, LiveRetryableError, _READ_ERROR_CODES).data
         if body.note_id != note_wire:
             raise LiveContractError(f"{path}: 응답 noteId가 요청과 다릅니다")
@@ -130,13 +143,21 @@ class HttpLiveContext(LiveSource, LiveRuns):
             raise LiveContractError(f"{path}: 응답 batch 범위가 요청과 다릅니다")
         if sequences != expected or to_sequence > body.max_sequence:
             raise LiveContractError(f"{path}: 응답 batch sequence가 계약과 다릅니다")
+        before_sequences = tuple(item.sequence for item in body.before_sequence)
+        expected_before = (
+            tuple(range(context_from_sequence, from_sequence))
+            if context_from_sequence is not None
+            else ()
+        )
+        if before_sequences != expected_before:
+            raise LiveContractError(f"{path}: 응답 beforeSequence 범위가 요청과 다릅니다")
         if body.boundary_sequence is not None and to_sequence > body.boundary_sequence:
             raise LiveContractError(f"{path}: snapshot이 종료 경계를 넘었습니다")
         return snapshot(body, path)
 
-    async def apply(self, note_id: Tsid, *, run_key: Tsid, payload: bytes) -> ApplyResult:
+    async def apply(self, note_id: Tsid, *, run_key: str, payload: bytes) -> ApplyResult:
         note_wire = input_tsid(note_id)
-        run_wire = input_tsid(run_key)
+        run_wire = _input_run_key(run_key)
         payload_hash = parse_payload_hash(payload)
         path = f"/internal/v1/notes/{note_wire}/context-classification/runs/{run_wire}"
         try:
@@ -151,6 +172,9 @@ class HttpLiveContext(LiveSource, LiveRuns):
             raise LiveContractError(_failure(path, error)) from error
         except httpx.HTTPError as error:
             raise LiveUnknownApplyResultError(_failure(path, error)) from error
+        terminal_error = _terminal_error(response, path)
+        if terminal_error is not None:
+            return terminal_error
         body = _read(
             response,
             path,
@@ -160,22 +184,29 @@ class HttpLiveContext(LiveSource, LiveRuns):
         ).data
         if body.run_key != run_wire:
             raise LiveContractError(f"{path}: 응답 runKey가 요청과 다릅니다")
-        if body.status == ApplyStatus.REJECTED_INVALID:
-            raise LiveContractError(f"{path}: server가 apply 계약을 거부했습니다")
+        if body.status in {
+            ApplyStatus.IN_PROGRESS,
+            ApplyStatus.REJECTED_STALE,
+            ApplyStatus.REJECTED_INVALID,
+        }:
+            raise LiveContractError(f"{path}: HTTP 200 status가 apply 계약과 다릅니다")
         if body.payload_hash != payload_hash:
             raise LiveContractError(f"{path}: 응답 payloadHash가 요청과 다릅니다")
         return ApplyResult(status=ApplyStatus(body.status))
 
     async def recover(
-        self, note_id: Tsid, *, run_key: Tsid, expected_payload_hash: str
+        self, note_id: Tsid, *, run_key: str, expected_payload_hash: str
     ) -> ApplyResult | None:
         note_wire = input_tsid(note_id)
-        run_wire = input_tsid(run_key)
+        run_wire = _input_run_key(run_key)
         path = f"/internal/v1/notes/{note_wire}/context-classification/runs/{run_wire}"
         response = await self._get(path, params=None, failure_type=LiveRecoveryTransientError)
         if response.status_code == 404:
-            _require_error(response, path, "CONTEXT_CLASSIFICATION_RUN_NOT_FOUND")
+            _require_error(response, path, "CONTEXT_RUN_NOT_FOUND")
             return None
+        terminal_error = _terminal_error(response, path)
+        if terminal_error is not None:
+            return terminal_error
         body = _read(
             response, path, ApplyResponse, LiveRecoveryTransientError, _READ_ERROR_CODES
         ).data
@@ -183,8 +214,8 @@ class HttpLiveContext(LiveSource, LiveRuns):
             raise LiveContractError(f"{path}: 응답 runKey가 요청과 다릅니다")
         if body.payload_hash != expected_payload_hash:
             raise LiveContractError(f"{path}: 응답 payloadHash가 durable 값과 다릅니다")
-        if body.status == ApplyStatus.REJECTED_INVALID:
-            raise LiveContractError(f"{path}: server가 apply 계약을 거부했습니다")
+        if body.status in {ApplyStatus.REJECTED_STALE, ApplyStatus.REJECTED_INVALID}:
+            raise LiveContractError(f"{path}: HTTP 200 status가 recovery 계약과 다릅니다")
         return ApplyResult(status=ApplyStatus(body.status))
 
     async def _get(
@@ -229,6 +260,14 @@ def _require_error(response: httpx.Response, path: str, expected_code: str) -> N
         raise LiveContractError(f"{path}: HTTP status와 error.code가 계약과 다릅니다")
 
 
+def _terminal_error(response: httpx.Response, path: str) -> ApplyResult | None:
+    if response.status_code not in {409, 422}:
+        return None
+    code = _parse(response, path, AppErrorResponse).error.code
+    status = _TERMINAL_ERROR_STATUSES.get((response.status_code, code))
+    return ApplyResult(status, code) if status is not None else None
+
+
 def _parse[B: BaseModel](response: httpx.Response, path: str, body_type: type[B]) -> B:
     try:
         return body_type.model_validate_json(response.content, strict=True)
@@ -238,3 +277,14 @@ def _parse[B: BaseModel](response: httpx.Response, path: str, body_type: type[B]
 
 def _failure(path: str, error: BaseException) -> str:
     return f"{path}: {type(error).__name__}"
+
+
+def _input_run_key(run_key: str) -> str:
+    if not isinstance(run_key, str) or not 1 <= len(run_key) <= 64:
+        raise LiveContractError("runKey가 opaque wire 계약과 다릅니다")
+    if any(
+        not (character.isascii() and (character.isalnum() or character in "_-"))
+        for character in run_key
+    ):
+        raise LiveContractError("runKey가 opaque wire 계약과 다릅니다")
+    return run_key

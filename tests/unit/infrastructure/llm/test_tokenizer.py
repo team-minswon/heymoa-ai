@@ -32,3 +32,19 @@ def test_longest_suffix는_20000자도_bounded_tokenization으로_찾는다() ->
     assert suffix == "가" * 300
     assert offset == 19_700
     assert codec.calls <= 200
+
+
+def test_special_token_모양도_일반_문자열로_셉니다() -> None:
+    codec = TiktokenCodec()
+
+    assert codec.size_of("<|endoftext|>") > 0
+
+
+def test_special_token_모양이_포함된_suffix도_예산에_맞춥니다() -> None:
+    codec = TiktokenCodec()
+    text = "앞부분 <|endoftext|> 뒷부분"
+
+    suffix, offset = codec.longest_suffix(text, 3)
+
+    assert text[offset:] == suffix
+    assert codec.size_of(suffix) <= 3

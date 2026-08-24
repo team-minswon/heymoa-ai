@@ -24,7 +24,7 @@ async def test_payload전_retry가_성공하면_같은_row를_PREPARED로_승격
     ).tick()
 
     assert run_keys.calls == 0
-    assert classifier.calls == [(_snapshot(), RUN)]
+    assert classifier.calls == [(_snapshot(), RUN.to_string())]
     attempt = repository.commits[0][0]
     assert (attempt.run_key, attempt.retry_count, attempt.status) == (
         RUN,
@@ -77,7 +77,7 @@ async def test_PREPARED_recovery는_discovery_boundary를_저장하지_않고_GE
 
     assert source.segment_calls == []
     assert classifier.calls == []
-    assert runs.recovery_calls == [(NOTE, RUN, PAYLOAD_HASH)]
+    assert runs.recovery_calls == [(NOTE, RUN.to_string(), PAYLOAD_HASH)]
     assert (await repository.get(NOTE)).boundary_sequence is None  # type: ignore[union-attr]
 
 
@@ -89,7 +89,7 @@ async def test_retry_snapshot이_바뀌어도_runKey를_유지하고_final_snaps
         snapshots=[_snapshot(), changed],
         applies=[ApplyResult(ApplyStatus.APPLIED)],
     )
-    classifier = _ScriptedClassifier([RuntimeError("model"), _result()])
+    classifier = _ScriptedClassifier([LiveRetryableError("model"), _result()])
     codec = _ScriptedCodec([PreparedApply(PAYLOAD, PAYLOAD_HASH)])
     repository = FakeLiveProgressRepository()
     run_keys = _RunKeys(RUN)
@@ -106,9 +106,9 @@ async def test_retry_snapshot이_바뀌어도_runKey를_유지하고_final_snaps
     await service.tick()
 
     assert run_keys.calls == 1
-    assert classifier.calls == [(_snapshot(), RUN), (changed, RUN)]
-    assert codec.calls == [(changed, _result(), RUN, NOW, COMPLETED)]
-    assert runs.apply_calls == [(NOTE, RUN, PAYLOAD)]
+    assert classifier.calls == [(_snapshot(), RUN.to_string()), (changed, RUN.to_string())]
+    assert codec.calls == [(changed, _result(), RUN.to_string(), NOW, COMPLETED)]
+    assert runs.apply_calls == [(NOTE, RUN.to_string(), PAYLOAD)]
 
 
 async def test_첫_snapshot_409는_attempt를_만들지_않습니다() -> None:
@@ -139,17 +139,18 @@ async def test_retry_row의_snapshot_409는_STALE_null로_닫습니다() -> None
 
 
 @pytest.mark.parametrize(
-    ("apply_status", "attempt_status", "watermark"),
+    ("apply_status", "attempt_status", "failure", "watermark"),
     [
-        (ApplyStatus.APPLIED, AttemptStatus.PROCESSED, 1),
-        (ApplyStatus.PARTIAL_RECORDED, AttemptStatus.PROCESSED, 1),
-        (ApplyStatus.REJECTED_OUTPUT, AttemptStatus.ABANDONED, 1),
-        (ApplyStatus.REJECTED_STALE, AttemptStatus.STALE, None),
+        (ApplyStatus.APPLIED, AttemptStatus.PROCESSED, None, 1),
+        (ApplyStatus.PARTIAL_RECORDED, AttemptStatus.PROCESSED, None, 1),
+        (ApplyStatus.REJECTED_OUTPUT, AttemptStatus.ABANDONED, "REJECTED_OUTPUT", 1),
+        (ApplyStatus.REJECTED_STALE, AttemptStatus.STALE, None, None),
     ],
 )
 async def test_apply_result만_processed_abandoned_watermark를_전진합니다(
     apply_status: ApplyStatus,
     attempt_status: AttemptStatus,
+    failure: str | None,
     watermark: int | None,
 ) -> None:
     repository = FakeLiveProgressRepository()
@@ -157,7 +158,33 @@ async def test_apply_result만_processed_abandoned_watermark를_전진합니다(
 
     await _service(runs=runs, repository=repository).tick()
 
-    assert repository.commits[0][1:] == (attempt_status, None, watermark)
+    assert repository.commits[0][1:] == (attempt_status, failure, watermark)
+
+
+async def test_recovery_REJECTED_OUTPUT도_같은_terminal_reason을_기록합니다() -> None:
+    attempt = _attempt(AttemptStatus.PREPARED)
+    repository = FakeLiveProgressRepository(attempts={NOTE: attempt})
+    runs = _ScriptedRuns(recoveries=[ApplyResult(ApplyStatus.REJECTED_OUTPUT)])
+
+    await _service(runs=runs, repository=repository).tick()
+
+    assert repository.commits[0][1:] == (
+        AttemptStatus.ABANDONED,
+        "REJECTED_OUTPUT",
+        attempt.to_sequence,
+    )
+
+
+async def test_recovery_IN_PROGRESS는_attempt를_그대로_보존합니다() -> None:
+    attempt = _attempt(AttemptStatus.PREPARED)
+    repository = FakeLiveProgressRepository(attempts={NOTE: attempt})
+    runs = _ScriptedRuns(recoveries=[ApplyResult(ApplyStatus.IN_PROGRESS)])
+
+    await _service(runs=runs, repository=repository).tick()
+
+    assert repository.attempts[NOTE] == attempt
+    assert repository.commits == []
+    assert runs.apply_calls == []
 
 
 async def test_apply_UNKNOWN은_watermark를_유지하고_다음_tick에_GET_first입니다() -> None:
@@ -180,5 +207,5 @@ async def test_apply_UNKNOWN은_watermark를_유지하고_다음_tick에_GET_fir
     await service.tick()
 
     assert len(classifier.calls) == 1
-    assert runs.recovery_calls == [(NOTE, RUN, PAYLOAD_HASH)]
+    assert runs.recovery_calls == [(NOTE, RUN.to_string(), PAYLOAD_HASH)]
     assert await repository.get(NOTE) == LiveProgress(NOTE, 1, None)

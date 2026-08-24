@@ -162,16 +162,27 @@ class AttemptExecutor:
         snapshot: ClassificationSnapshot,
         intent: CycleIntent,
     ) -> tuple[ClassificationResult, datetime, datetime] | None:
-        started_at = self._clock()
+        started_at = _milliseconds(self._clock())
         try:
             intent.transition = self._outcomes.timeout_retry(pending)
-            result = await self._classifier.classify(snapshot, run_key=pending.run_key)
+            result = await self._classifier.classify(
+                snapshot,
+                run_key=pending.run_key.to_string(),
+            )
         except TimeoutError:
             raise
-        except Exception as error:  # noqa: BLE001
+        except LiveContractError as error:
+            await self._outcomes.block(
+                pending.note_id,
+                LaneStatus.BLOCKED_CONTRACT,
+                error,
+                intent,
+            )
+            return None
+        except LiveRetryableError as error:
             await self._outcomes.retry(pending, error, intent)
             return None
-        return result, started_at, self._clock()
+        return result, started_at, _milliseconds(self._clock())
 
     async def _prepare(
         self,
@@ -187,7 +198,7 @@ class AttemptExecutor:
             prepared = await self._codec.prepare(
                 snapshot,
                 result,
-                run_key=pending.run_key,
+                run_key=pending.run_key.to_string(),
                 run_started_at=started_at,
                 run_completed_at=completed_at,
             )
@@ -203,6 +214,10 @@ class AttemptExecutor:
             await self._repository.promote_prepared(prepared)
         else:
             await self._repository.save_prepared(prepared)
+
+
+def _milliseconds(value: datetime) -> datetime:
+    return value.replace(microsecond=value.microsecond // 1000 * 1000)
 
 
 def _execution_report(

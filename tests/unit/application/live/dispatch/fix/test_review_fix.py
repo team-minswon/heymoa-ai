@@ -8,10 +8,12 @@ from tests.doubles.live_context import (
 )
 from tests.unit.application.live.dispatch.data import (
     NOTE,
+    NOW,
     PAYLOAD,
     PAYLOAD_HASH,
     RUN,
     _attempt,
+    _Clock,
     _result,
     _snapshot,
 )
@@ -29,6 +31,22 @@ from heymoa.application.dto.live_dispatch import (
 from heymoa.domain.value_objects.live_dispatch import ApplyStatus, AttemptStatus, LaneStatus
 
 
+async def test_run_timestamp는_payload_전에_millisecond로_절삭합니다() -> None:
+    started = NOW.replace(microsecond=123456)
+    completed = NOW.replace(microsecond=654321)
+    codec = FakeApplyPayloadCodec(PreparedApply(PAYLOAD, PAYLOAD_HASH))
+
+    await _service(
+        codec=codec,
+        clock=_Clock(NOW, started, completed),
+    ).tick()
+
+    assert codec.calls[0][3:] == (
+        started.replace(microsecond=123000),
+        completed.replace(microsecond=654000),
+    )
+
+
 @pytest.mark.parametrize(
     "status",
     [AttemptStatus.PREPARED, AttemptStatus.UNKNOWN_APPLY_RESULT],
@@ -44,7 +62,7 @@ async def test_completed_progress의_PREPARED와_UNKNOWN은_GET_first로_복구�
 
     await _service(source=source, runs=runs, repository=repository).tick()
 
-    assert runs.recovery_calls == [(NOTE, RUN, PAYLOAD_HASH)]
+    assert runs.recovery_calls == [(NOTE, RUN.to_string(), PAYLOAD_HASH)]
     assert source.segment_calls == []
     assert NOTE not in repository.attempts
 

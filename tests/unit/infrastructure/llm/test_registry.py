@@ -39,6 +39,17 @@ def test_프롬프트가_달라도_같은_인스턴스다() -> None:
     assert registry.chat_model(_spec()) is registry.chat_model(other)
 
 
+def test_retry_소유자가_다르면_모델_인스턴스를_나누어_씁니다() -> None:
+    registry = ModelRegistry("sk-test")
+
+    default = registry.chat_model(_spec())
+    no_retry = registry.chat_model(_spec(), max_retries=0)
+
+    assert default is registry.chat_model(_spec())
+    assert no_retry is registry.chat_model(_spec(), max_retries=0)
+    assert default is not no_retry
+
+
 def test_빈_키는_없는_것으로_본다() -> None:
     """빈 문자열을 그대로 넘기면 클라이언트가 그것을 자격증명으로 씁니다."""
     assert ModelRegistry("")._api_key is None  # noqa: SLF001 — 정규화 자체가 검증 대상입니다

@@ -1,7 +1,6 @@
 from abc import ABC, abstractmethod
 
 from heymoa.application.dto.live_context import ClassificationResult, ClassificationSnapshot
-from heymoa.application.identifiers.tsid import Tsid
 
 __all__ = ["ContextClassifier"]
 
@@ -9,6 +8,6 @@ __all__ = ["ContextClassifier"]
 class ContextClassifier(ABC):
     @abstractmethod
     async def classify(
-        self, snapshot: ClassificationSnapshot, *, run_key: Tsid
+        self, snapshot: ClassificationSnapshot, *, run_key: str
     ) -> ClassificationResult:
-        """분류하지 못하면 실패를 빈 결과로 바꾸지 않고 예외를 올립니다."""
+        """계약 위반과 일시 실패만 typed error로, 예상 밖 실패는 원형으로 올립니다."""

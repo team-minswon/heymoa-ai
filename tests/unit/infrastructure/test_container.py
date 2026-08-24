@@ -16,6 +16,7 @@ from heymoa.infrastructure import container
 from heymoa.infrastructure.config.settings import ObservabilitySettings, RuntimeSettings
 from heymoa.infrastructure.llm import drift
 from heymoa.infrastructure.llm.prompts import ProductionPrompts, PromptSource
+from heymoa.infrastructure.workers.live_dispatch import LiveDispatchWorker
 
 
 def _observability(*, tracing: bool) -> ObservabilitySettings:
@@ -78,11 +79,24 @@ def test_실시간_context를_끄면_worker_factory도_부르지_않는다() -> 
     assert calls == 0
 
 
-def test_server_생성_계약을_pin하기_전에는_worker_활성화를_거부한다() -> None:
+async def test_server_생성_계약을_pin하면_worker를_background로_시작한다() -> None:
     settings = RuntimeSettings(LIVE_CONTEXT_ENABLED=True)
+    started = asyncio.Event()
 
-    with pytest.raises(RuntimeError, match="생성 계약"):
-        container._start_live_dispatch(settings, lambda: object())
+    class Worker(LiveDispatchWorker):
+        def __init__(self) -> None:
+            pass
+
+        async def run(self) -> None:
+            started.set()
+            await asyncio.Event().wait()
+
+    task = container._start_live_dispatch(settings, Worker)
+
+    assert task is not None
+    await started.wait()
+    await container._stop_background(task)
+    assert task.cancelled()
 
 
 async def test_worker를_prompt_audit보다_먼저_취소하고_기다린다() -> None:

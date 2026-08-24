@@ -173,11 +173,11 @@ def _start_prompt_audit(
 
 def _start_live_dispatch(
     settings: RuntimeSettings,
-    factory: Callable[[], object],
+    factory: Callable[[], LiveDispatchWorker],
 ) -> asyncio.Task[None] | None:
     if not settings.live_context_enabled:
         return None
-    raise RuntimeError("실시간 Context server 생성 계약을 아직 pin하지 않았습니다")
+    return asyncio.create_task(factory().run())
 
 
 async def _stop_background(*tasks: asyncio.Task[None] | None) -> None:
@@ -215,7 +215,12 @@ def _assemble(
         analyze=_analysis(settings, engine, server, models, prompts, search, tracing),
         chat=_chat(settings, engine, server, models, prompts, search, checkpointer, tracing, gate),
         approve=ApprovalService(gate),
-        context_classifier=build_live_context_classifier(models, prompts, tokenizer=tokenizer),
+        context_classifier=build_live_context_classifier(
+            models,
+            prompts,
+            tokenizer=tokenizer,
+            callbacks=tracing,
+        ),
         callback_origins=TrustedOrigins.of(
             settings.server.callback_origins, settings.server.internal_token.get_secret_value()
         ),

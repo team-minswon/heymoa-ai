@@ -7,6 +7,8 @@ Responses API로 갑니다. 갈래마다 인자 이름이 다르고, **틀려도
 
 from typing import Any
 
+import httpx
+import openai
 import pytest
 from langchain_core.messages import HumanMessage
 from langchain_litellm import ChatLiteLLM
@@ -114,3 +116,32 @@ def test_키가_없으면_우리_이름으로_끊는다() -> None:
     """
     with pytest.raises(ValueError, match="LLM_API_KEY"):
         build(SPEC, None, None)
+
+
+@pytest.mark.asyncio
+async def test_max_retries_0은_provider_500을_한번만_요청합니다(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    calls = 0
+
+    async def fail(
+        client: httpx.AsyncClient,
+        request: httpx.Request,
+        *args: Any,
+        **kwargs: Any,
+    ) -> httpx.Response:
+        nonlocal calls
+        calls += 1
+        return httpx.Response(
+            500,
+            request=request,
+            json={"error": {"message": "provider failure", "type": "server_error"}},
+        )
+
+    monkeypatch.setattr(httpx.AsyncClient, "send", fail)
+    model = build(SPEC, "sk-test", None, max_retries=0)
+
+    with pytest.raises(openai.InternalServerError):
+        await model.ainvoke([HumanMessage("안녕하세요")])
+
+    assert calls == 1

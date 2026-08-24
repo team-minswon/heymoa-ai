@@ -18,7 +18,7 @@ async def test_PREPARED_PUT_connect_failure는_count없이_보존하고_GET_firs
     await service.tick()
 
     assert len(runs.snapshot_calls) == 1
-    assert runs.recovery_calls == [(NOTE, RUN, PAYLOAD_HASH)]
+    assert runs.recovery_calls == [(NOTE, RUN.to_string(), PAYLOAD_HASH)]
 
 
 @pytest.mark.parametrize(
@@ -50,7 +50,7 @@ async def test_apply_block은_PREPARED를_보존하고_resume뒤_GET_first입니
     await service.tick()
 
     assert len(classifier.calls) == 1
-    assert runs.recovery_calls == [(NOTE, RUN, PAYLOAD_HASH)]
+    assert runs.recovery_calls == [(NOTE, RUN.to_string(), PAYLOAD_HASH)]
 
 
 async def test_stale_terminal_다음_tick은_새_runKey_bytes만_PUT합니다() -> None:
@@ -79,7 +79,10 @@ async def test_stale_terminal_다음_tick은_새_runKey_bytes만_PUT합니다() 
     await service.tick()
 
     assert runs.recovery_calls == []
-    assert runs.apply_calls == [(NOTE, RUN, PAYLOAD), (NOTE, next_run, new_payload)]
+    assert runs.apply_calls == [
+        (NOTE, RUN.to_string(), PAYLOAD),
+        (NOTE, next_run.to_string(), new_payload),
+    ]
 
 
 @pytest.mark.parametrize(
@@ -122,6 +125,20 @@ async def test_segments_note_boundary_mismatch는_contract_lane만_막습니다(
 
     assert repository.attempts == {}
     assert (await repository.get(NOTE)).lane_status is LaneStatus.BLOCKED_CONTRACT  # type: ignore[union-attr]
+
+
+async def test_종료_boundary가_남았는데_page가_비면_contract_lane을_막습니다() -> None:
+    repository = FakeLiveProgressRepository()
+    discovery = MeetingDiscovery(NOTE, True, 5, 5)
+    page = SegmentPage(NOTE, True, 5, ())
+    source = FakeLiveSource((discovery,), {NOTE: page})
+
+    await _service(source=source, repository=repository).tick()
+
+    progress = await repository.get(NOTE)
+    assert progress is not None
+    assert progress.watermark_sequence == 0
+    assert progress.lane_status is LaneStatus.BLOCKED_CONTRACT
 
 
 async def test_snapshot_note_mismatch는_contract_lane만_막습니다() -> None:

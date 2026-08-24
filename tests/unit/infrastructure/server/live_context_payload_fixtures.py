@@ -19,7 +19,7 @@ from heymoa.application.dto.live_context import (
     ShortlistedCandidate,
 )
 from heymoa.application.dto.live_dispatch import PreparedApply
-from heymoa.application.identifiers.tsid import Tsid, parse_tsid
+from heymoa.application.identifiers.tsid import parse_tsid
 from heymoa.domain.value_objects.live_context import (
     CandidateKind,
     DropReason,
@@ -85,7 +85,7 @@ def _result(
 async def _prepare(
     result: ClassificationResult,
     *,
-    run_key: Tsid = RUN_KEY,
+    run_key: str = RUN_KEY.to_string(),
     started_at: datetime = STARTED_AT,
     completed_at: datetime = COMPLETED_AT,
 ) -> PreparedApply:

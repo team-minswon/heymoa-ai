@@ -1,4 +1,5 @@
 import hashlib
+import re
 import unicodedata
 from datetime import datetime, timedelta
 from typing import cast
@@ -21,7 +22,6 @@ from heymoa.application.dto.live_context import (
     ShortlistedCandidate,
 )
 from heymoa.application.dto.live_dispatch import PreparedApply
-from heymoa.application.identifiers.tsid import Tsid, validate_tsid_wire
 from heymoa.application.interfaces.live.payloads import ApplyPayloadCodec
 
 __all__ = ["CanonicalApplyPayloadCodec"]
@@ -29,6 +29,7 @@ __all__ = ["CanonicalApplyPayloadCodec"]
 type CanonicalValue = (
     str | int | float | bool | None | list[CanonicalValue] | dict[str, CanonicalValue]
 )
+_RUN_KEY = re.compile(r"^[A-Za-z0-9_-]{1,64}$")
 
 
 class CanonicalApplyPayloadCodec(ApplyPayloadCodec):
@@ -37,7 +38,7 @@ class CanonicalApplyPayloadCodec(ApplyPayloadCodec):
         snapshot: ClassificationSnapshot,
         result: ClassificationResult,
         *,
-        run_key: Tsid,
+        run_key: str,
         run_started_at: datetime,
         run_completed_at: datetime,
     ) -> PreparedApply:
@@ -60,6 +61,7 @@ def _body(
     completed_at: str,
 ) -> dict[str, CanonicalValue]:
     return {
+        "schemaVersion": 1,
         "snapshotKey": snapshot.snapshot_key,
         "fromSequence": snapshot.from_sequence,
         "toSequence": snapshot.to_sequence,
@@ -209,11 +211,9 @@ def _timestamp(value: datetime) -> str:
     )
 
 
-def _validate_run_key(run_key: Tsid) -> None:
-    try:
-        validate_tsid_wire(run_key.to_string())
-    except (AttributeError, TypeError, ValueError) as error:
-        raise ValueError("runKey가 canonical TSID가 아닙니다") from error
+def _validate_run_key(run_key: str) -> None:
+    if not isinstance(run_key, str) or _RUN_KEY.fullmatch(run_key) is None:
+        raise ValueError("runKey가 opaque wire 계약과 다릅니다")
 
 
 def _canonicalize(value: object) -> bytes:

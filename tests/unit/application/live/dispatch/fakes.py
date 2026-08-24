@@ -36,12 +36,12 @@ class _ScriptedRuns(FakeLiveRuns):
         self.snapshot_calls.append((note_id, from_sequence, to_sequence))
         return _take(self.snapshots)
 
-    async def apply(self, note_id: Tsid, *, run_key: Tsid, payload: bytes) -> ApplyResult:
+    async def apply(self, note_id: Tsid, *, run_key: str, payload: bytes) -> ApplyResult:
         self.apply_calls.append((note_id, run_key, payload))
         return _take(self.applies)
 
     async def recover(
-        self, note_id: Tsid, *, run_key: Tsid, expected_payload_hash: str
+        self, note_id: Tsid, *, run_key: str, expected_payload_hash: str
     ) -> ApplyResult | None:
         self.recovery_calls.append((note_id, run_key, expected_payload_hash))
         return _take(self.recoveries)
@@ -53,7 +53,7 @@ class _ScriptedClassifier(FakeContextClassifier):
         self.steps = steps
 
     async def classify(
-        self, snapshot: ClassificationSnapshot, *, run_key: Tsid
+        self, snapshot: ClassificationSnapshot, *, run_key: str
     ) -> ClassificationResult:
         self.calls.append((snapshot, run_key))
         return _take(self.steps)
@@ -69,7 +69,7 @@ class _ScriptedCodec(FakeApplyPayloadCodec):
         snapshot: ClassificationSnapshot,
         result: ClassificationResult,
         *,
-        run_key: Tsid,
+        run_key: str,
         run_started_at: datetime,
         run_completed_at: datetime,
     ) -> PreparedApply:
@@ -78,15 +78,23 @@ class _ScriptedCodec(FakeApplyPayloadCodec):
 
 
 class _PagingSource(FakeLiveSource):
-    def __init__(self, segments: tuple[CommittedSegment, ...], boundary: int) -> None:
+    def __init__(
+        self,
+        segments: tuple[CommittedSegment, ...],
+        boundary: int,
+        page_size: int | None = None,
+    ) -> None:
         discovery = MeetingDiscovery(NOTE, True, boundary, boundary)
         super().__init__((discovery,))
         self._segments = segments
         self._boundary = boundary
+        self._page_size = page_size
 
     async def segments(self, note_id: Tsid, *, after_sequence: int) -> SegmentPage:
         self.segment_calls.append((note_id, after_sequence))
         remaining = tuple(item for item in self._segments if item.sequence > after_sequence)
+        if self._page_size is not None:
+            remaining = remaining[: self._page_size]
         return SegmentPage(NOTE, True, self._boundary, remaining)
 
 

@@ -139,14 +139,23 @@ def test_종료_회의의_threshold_미달_final_tail은_경계에서_묶습니�
     assert selection.segments == page.segments
 
 
-def test_종료_partial_page는_경계에_도달하기_전에는_final_tail로_묶지_않습니다() -> None:
+def test_종료_partial_page는_threshold_미달이어도_page_전체를_소비합니다() -> None:
     page = _page(
-        _segment(10, "가" * 149),
+        *(replace(_segment(1, "가"), sequence=sequence) for sequence in range(1, 501)),
         meeting_ended=True,
-        boundary_sequence=20,
+        boundary_sequence=600,
     )
 
-    assert select_batch(page, now=NOW, tokenizer=TOKENIZER) is None
+    selection = select_batch(
+        page,
+        now=NOW,
+        tokenizer=TOKENIZER,
+        token_threshold=10_000,
+    )
+
+    assert selection is not None
+    assert selection.gate is BatchGate.BACKLOG_PAGE
+    assert tuple(segment.sequence for segment in selection.segments) == tuple(range(1, 501))
 
 
 def test_boundary_0은_segment없이_묶지_않습니다() -> None:

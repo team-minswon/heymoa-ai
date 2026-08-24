@@ -232,9 +232,7 @@ async def test_live_context_golden_case(case: dict[str, Any]) -> None:
         NodeSpec(model="golden-model", effort=Effort.LOW, prompt=POLICY.prompt),
     )
 
-    result = await classifier.classify(
-        _snapshot(case["snapshot"]), run_key=parse_tsid("0K9GVJT2C4Q2E")
-    )
+    result = await classifier.classify(_snapshot(case["snapshot"]), run_key="0K9GVJT2C4Q2E")
 
     expected = case["expected"]
     assert model.calls == 1
