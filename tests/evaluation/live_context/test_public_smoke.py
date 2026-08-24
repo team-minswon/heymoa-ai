@@ -15,6 +15,8 @@ from tests.evaluation.live_context.public_smoke import (
     load_public_smoke_cases,
     run_public_smoke,
 )
+from tests.evaluation.live_context.public_smoke_observer import PublicSmokeClassifierObserver
+from tests.evaluation.live_context.public_smoke_reporting import public_smoke_report
 
 pytestmark = [pytest.mark.eval, pytest.mark.asyncio]
 
@@ -27,9 +29,11 @@ async def test_public_live_context_smoke는_실제_openai로_공개_진단_datas
         pytest.fail("실제 OpenAI smoke에서는 LLM_BASE_URL을 비워야 합니다")
     prompts = load_prompts()
     models = ModelRegistry(api_key)
+    model_observer = PublicSmokeClassifierObserver()
     classifier = build_live_context_classifier(
         models,
         StaticPrompts(prompts),
+        model_observer=model_observer,
     )
     judge = LiveContextJudge(models.chat_model(JUDGE_SPEC, max_retries=0))
 
@@ -37,13 +41,11 @@ async def test_public_live_context_smoke는_실제_openai로_공개_진단_datas
         return await classifier.classify(case.snapshot, run_key=f"smoke_{case.name}")
 
     batch = await run_public_smoke(load_public_smoke_cases(), classify, judge.judge)
-    reports = {item.case.name: item.metric() for item in batch.evaluations}
-
-    print(f"LIVE_CONTEXT_PUBLIC_SMOKE={json.dumps(reports, ensure_ascii=False, sort_keys=True)}")
-    if batch.judged is not None:
-        print(
-            "LIVE_CONTEXT_PUBLIC_JUDGE="
-            f"{json.dumps(batch.judged.report(), ensure_ascii=False, sort_keys=True)}"
-        )
-    if batch.failures:
-        pytest.fail("\n".join(batch.failures))
+    report = public_smoke_report(
+        batch,
+        classifier_calls=model_observer.report(),
+        judge_report=None if batch.judged is None else batch.judged.report(),
+    )
+    print(f"LIVE_CONTEXT_PUBLIC_EVAL={json.dumps(report, ensure_ascii=False, sort_keys=True)}")
+    if report["failures"]:
+        pytest.fail("\n".join(report["failures"]))

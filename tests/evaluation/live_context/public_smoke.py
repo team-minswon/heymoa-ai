@@ -59,6 +59,7 @@ class PublicSmokeCase:
 @dataclass(frozen=True, slots=True)
 class PublicSmokeEvaluation:
     case: PublicSmokeCase
+    result: ClassificationResult
     emitted: tuple[ActualUnit, ...]
     report: MatchReport
     failures: tuple[str, ...]
@@ -77,6 +78,7 @@ class PublicSmokeBatch[Judged]:
     judged: Judged | None
     execution_failures: tuple[str, ...] = ()
     judge_failure: str | None = None
+    requested_case_names: tuple[str, ...] = ()
 
     @property
     def failures(self) -> tuple[str, ...]:
@@ -90,6 +92,7 @@ async def run_public_smoke[Judged](
     classify: Callable[[PublicSmokeCase], Awaitable[ClassificationResult]],
     judge: Callable[[Sequence[tuple[PublicSmokeCase, Sequence[ActualUnit]]]], Awaitable[Judged]],
 ) -> PublicSmokeBatch[Judged]:
+    requested = tuple(case.name for case in cases)
     evaluations = []
     execution_failures = []
     for case in cases:
@@ -106,8 +109,14 @@ async def run_public_smoke[Judged](
             None,
             tuple(execution_failures),
             f"judge: {type(error).__name__}",
+            requested,
         )
-    return PublicSmokeBatch(completed, judged, tuple(execution_failures))
+    return PublicSmokeBatch(
+        completed,
+        judged,
+        tuple(execution_failures),
+        requested_case_names=requested,
+    )
 
 
 async def _evaluate(
@@ -124,7 +133,7 @@ async def _evaluate(
         semantic_unit_saturated=result.semantic_unit_saturated,
     )
     failures = _failures(case, emitted, report)
-    return PublicSmokeEvaluation(case, emitted, report, failures)
+    return PublicSmokeEvaluation(case, result, emitted, report, failures)
 
 
 def _failures(

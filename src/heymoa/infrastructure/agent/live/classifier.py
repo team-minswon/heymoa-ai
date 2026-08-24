@@ -166,6 +166,8 @@ def build_live_context_classifier(
     prompts: PromptSource,
     tokenizer: TokenCodec | None = None,
     callbacks: Callbacks = list,
+    *,
+    model_observer: LiveClassifierObserver | None = None,
 ) -> ContextClassifier:
     """배포에 고정한 모델·토크나이저·정책을 한 자리에서 조립합니다."""
     policy = ClassificationPolicy(prompt=LIVE_CONTEXT_NODE.prompt)
@@ -176,4 +178,5 @@ def build_live_context_classifier(
         policy,
         LIVE_CONTEXT_NODE,
         callbacks,
+        model_observer=model_observer,
     )

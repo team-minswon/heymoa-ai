@@ -146,6 +146,9 @@ MockTransport 회귀는 adapter가 기대하는 계약을 증명하지만 실제
   같은 고-cardinality 값을 싣지 않는다.
 - classifier callback은 모델 호출 시간, token usage, provider request ID를 별도로 수집한다.
   judge 호출의 비용·지연은 제품 classifier 지표와 합치지 않는다.
+- 유료 평가는 `LIVE_CONTEXT_PUBLIC_EVAL` JSON 한 줄에 dataset version, classifier 계약 version,
+  case별 실제 의미 단위·saturation·matcher 실패, classifier 18회와 judge 1회의 지연·token을
+  분리해 남긴다. 실행 log의 이 줄만 보존해도 모델·prompt 변경 전후를 case 단위로 대조할 수 있다.
 - 빈 성공과 실패를 구분하며 note 하나의 실패가 worker 반복을 끝내지 않는다.
 
 ## 모델 품질 평가
@@ -236,4 +239,3 @@ PR은 이 관문이 남아 있는 동안 draft로 유지한다. 이 문서와 Li
 | worker·수명 조립 | `infrastructure/workers/live_dispatch.py`, `infrastructure/container.py` |
 | 관측성 | `infrastructure/observability/live_dispatch.py`, `live_classifier.py` |
 | 공개 평가 | `tests/evaluation/live_context/`, `tests/fixtures/live_context/public_smoke.yml` |
-
