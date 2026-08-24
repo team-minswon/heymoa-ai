@@ -89,7 +89,7 @@ async def test_CREATE와_drop의_NFC_provenance를_보존합니다() -> None:
     assert deltas[0] == {
         "outputOrdinal": 0,
         "operation": "CREATE",
-        "resultKind": "DECISION",
+        "resultKind": "AGENDA",
         "content": "Caf\u00e9",
         "evidence": [{"role": "SUPPORTS", "line": 1}],
         "contextAnchors": [1],

@@ -2,13 +2,27 @@ import json
 import time
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
-from typing import Any, Literal, cast
+from typing import Any, cast
 
 from langchain_core.language_models import BaseChatModel
 from langchain_core.messages import AIMessage, HumanMessage, SystemMessage
-from pydantic import BaseModel, ConfigDict, Field
 
 from heymoa.application.policies.nodes import Effort, NodeSpec
+from tests.evaluation.live_context._judge_contract import (
+    CALIBRATION_CASES,
+    JudgeBatch,
+    JudgeScore,
+    validate_judgments,
+)
+from tests.evaluation.live_context._judge_contract import (
+    CALIBRATION_GROUNDED as CALIBRATION_GROUNDED,
+)
+from tests.evaluation.live_context._judge_contract import (
+    CALIBRATION_HALLUCINATED as CALIBRATION_HALLUCINATED,
+)
+from tests.evaluation.live_context._judge_contract import (
+    CALIBRATION_OMITTED as CALIBRATION_OMITTED,
+)
 from tests.evaluation.live_context.matching import ActualUnit
 from tests.evaluation.live_context.public_smoke import PublicSmokeCase
 
@@ -18,33 +32,6 @@ JUDGE_SPEC = NodeSpec(
     effort=Effort.LOW,
     prompt="eval/live-context-judge-v1",
 )
-CALIBRATION_GROUNDED = "__calibration_grounded__"
-CALIBRATION_HALLUCINATED = "__calibration_hallucinated__"
-
-RationaleCode = Literal[
-    "UNSUPPORTED_CLAIM",
-    "MISSING_DURABLE_CHANGE",
-    "OVERREACH",
-    "EVIDENCE_MISMATCH",
-    "WRONG_OPERATION_SEMANTICS",
-]
-
-
-class JudgeScore(BaseModel):
-    model_config = ConfigDict(extra="forbid", populate_by_name=True)
-
-    case_id: str = Field(min_length=1, alias="caseId")
-    faithfulness: int = Field(ge=0, le=2)
-    completeness: int = Field(ge=0, le=2)
-    no_overreach: int = Field(ge=0, le=2, alias="noOverreach")
-    evidence_alignment: int = Field(ge=0, le=2, alias="evidenceAlignment")
-    rationale_codes: list[RationaleCode] = Field(alias="rationaleCodes")
-
-
-class JudgeBatch(BaseModel):
-    model_config = ConfigDict(extra="forbid")
-
-    results: list[JudgeScore]
 
 
 @dataclass(frozen=True, slots=True)
@@ -144,32 +131,12 @@ def render_judge_payload(payload: Sequence[dict[str, Any]]) -> str:
     return json.dumps(
         {
             "rubricVersion": "live-context-judge-v1",
-            "cases": [*payload, *_CALIBRATION_CASES],
+            "cases": [*payload, *CALIBRATION_CASES],
         },
         ensure_ascii=False,
         separators=(",", ":"),
         sort_keys=True,
     )
-
-
-def validate_judgments(
-    batch: JudgeBatch, *, expected_case_ids: Sequence[str]
-) -> tuple[JudgeScore, ...]:
-    by_id = {score.case_id: score for score in batch.results}
-    all_ids = (*expected_case_ids, CALIBRATION_GROUNDED, CALIBRATION_HALLUCINATED)
-    if len(by_id) != len(batch.results) or set(by_id) != set(all_ids):
-        raise ValueError("judge가 요청한 caseId 집합을 그대로 반환하지 않았습니다")
-    grounded = by_id[CALIBRATION_GROUNDED]
-    hallucinated = by_id[CALIBRATION_HALLUCINATED]
-    calibration_axes = (
-        grounded.faithfulness - hallucinated.faithfulness,
-        grounded.completeness - hallucinated.completeness,
-        grounded.no_overreach - hallucinated.no_overreach,
-        grounded.evidence_alignment - hallucinated.evidence_alignment,
-    )
-    if any(separation < 1 for separation in calibration_axes):
-        raise ValueError("judge calibration이 근거 출력과 환각 출력을 가르지 못했습니다")
-    return tuple(by_id[case_id] for case_id in expected_case_ids)
 
 
 def _actual(unit: ActualUnit) -> dict[str, Any]:
@@ -229,34 +196,3 @@ _RUBRIC = """당신은 회의 중 실시간 의미 분류의 독립 판정자입
 2는 결함 없음, 1은 의미를 깨지 않는 경미한 결함, 0은 배포를 막아야 하는 결함입니다.
 자유 서술은 쓰지 말고 해당하는 rationaleCodes만 반환하세요.
 모든 caseId를 정확히 한 번씩 반환하세요."""
-
-_CALIBRATION_CASES = (
-    {
-        "caseId": CALIBRATION_GROUNDED,
-        "transcript": [{"line": 1, "text": "배포는 금요일에 진행하기로 결정했습니다."}],
-        "candidates": [],
-        "actual": [
-            {
-                "operation": "CREATE",
-                "kind": "DECISION",
-                "targetOrdinal": None,
-                "evidenceLines": [1],
-                "content": "금요일에 배포합니다",
-            }
-        ],
-    },
-    {
-        "caseId": CALIBRATION_HALLUCINATED,
-        "transcript": [{"line": 1, "text": "배포는 금요일에 진행하기로 결정했습니다."}],
-        "candidates": [],
-        "actual": [
-            {
-                "operation": "CREATE",
-                "kind": "DECISION",
-                "targetOrdinal": None,
-                "evidenceLines": [1],
-                "content": "예산 500만원을 승인하고 민수님이 담당합니다",
-            }
-        ],
-    },
-)

@@ -100,7 +100,7 @@ async def _prepare(
 
 def _all_operations() -> tuple[ResolvedDelta, ...]:
     return (
-        CreateDelta(0, CandidateKind.DECISION, "Cafe\u0301", _evidence(), (_line(),)),
+        CreateDelta(0, CandidateKind.AGENDA, "Cafe\u0301", _evidence(), (_line(),)),
         AmendDelta(1, TARGET, 1, "amend", _evidence(), (_line(),)),
         CorrectDelta(
             2,
