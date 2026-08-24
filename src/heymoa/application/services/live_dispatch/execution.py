@@ -5,12 +5,7 @@ from heymoa.application.dto.live_context import ClassificationResult, Classifica
 from heymoa.application.dto.live_dispatch import PreparedAttempt
 from heymoa.application.dto.live_transitions import (
     BoundaryTransition,
-    DurableTransition,
-    LaneBlockTransition,
     PreparedTransition,
-    RetryFailureTransition,
-    TerminalTransition,
-    UnknownTransition,
 )
 from heymoa.application.identifiers.tsid import Tsid
 from heymoa.application.interfaces.live.classifier import ContextClassifier
@@ -34,7 +29,7 @@ from heymoa.application.services.live_dispatch.models import (
     DispatchTimings,
     ExpectedSnapshot,
     PendingAttempt,
-    observable_error_type,
+    execution_report,
 )
 from heymoa.application.services.live_dispatch.outcomes import OutcomeWriter
 from heymoa.application.services.live_dispatch.validation import validate_snapshot
@@ -76,7 +71,7 @@ class AttemptExecutor:
             result = await self._execute(pending, expected, current, timings)
 
         await self._cycles.run(action, intent)
-        return _execution_report(intent.transition, result)
+        return execution_report(intent.transition, result)
 
     async def recover(
         self, attempt: PreparedAttempt, timings: DispatchTimings
@@ -90,7 +85,7 @@ class AttemptExecutor:
 
         intent = CycleIntent()
         await self._cycles.run(action, intent)
-        report = _execution_report(intent.transition, result)
+        report = execution_report(intent.transition, result)
         if report.attempt_status is None and report.lane_status is None:
             return DispatchExecutionReport(attempt_status=attempt.status)
         return report
@@ -241,39 +236,3 @@ class AttemptExecutor:
 
 def _milliseconds(value: datetime) -> datetime:
     return value.replace(microsecond=value.microsecond // 1000 * 1000)
-
-
-def _execution_report(
-    transition: DurableTransition | None,
-    completed_status: AttemptStatus | None,
-) -> DispatchExecutionReport:
-    report = _transition_report(transition)
-    if completed_status is not None and report.attempt_status is not completed_status:
-        return DispatchExecutionReport(attempt_status=completed_status)
-    return report
-
-
-def _transition_report(transition: DurableTransition | None) -> DispatchExecutionReport:
-    if isinstance(transition, RetryFailureTransition):
-        return DispatchExecutionReport(
-            attempt_status=AttemptStatus.RETRYABLE_FAILURE,
-            error_type=observable_error_type(transition.attempt.failure),
-        )
-    if isinstance(transition, TerminalTransition):
-        return DispatchExecutionReport(
-            attempt_status=transition.status,
-            error_type=observable_error_type(transition.failure),
-        )
-    if isinstance(transition, UnknownTransition):
-        return DispatchExecutionReport(
-            attempt_status=AttemptStatus.UNKNOWN_APPLY_RESULT,
-            error_type=observable_error_type(transition.failure),
-        )
-    if isinstance(transition, PreparedTransition):
-        return DispatchExecutionReport(attempt_status=AttemptStatus.PREPARED)
-    if isinstance(transition, LaneBlockTransition):
-        return DispatchExecutionReport(
-            lane_status=transition.status,
-            error_type=observable_error_type(transition.failure),
-        )
-    return DispatchExecutionReport()

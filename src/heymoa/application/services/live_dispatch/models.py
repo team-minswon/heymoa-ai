@@ -4,6 +4,14 @@ from dataclasses import dataclass, field
 
 from heymoa.application.dto.live_context import ClassificationSnapshot
 from heymoa.application.dto.live_dispatch import PreparedApply, PreparedAttempt
+from heymoa.application.dto.live_transitions import (
+    DurableTransition,
+    LaneBlockTransition,
+    PreparedTransition,
+    RetryFailureTransition,
+    TerminalTransition,
+    UnknownTransition,
+)
 from heymoa.application.identifiers.tsid import Tsid
 from heymoa.domain.value_objects.live_dispatch import AttemptStatus, BatchGate, LaneStatus
 
@@ -93,6 +101,42 @@ class DispatchExecutionReport:
     attempt_status: AttemptStatus | None = None
     lane_status: LaneStatus | None = None
     error_type: str | None = None
+
+
+def execution_report(
+    transition: DurableTransition | None,
+    completed_status: AttemptStatus | None,
+) -> DispatchExecutionReport:
+    report = _transition_report(transition)
+    if completed_status is not None and report.attempt_status is not completed_status:
+        return DispatchExecutionReport(attempt_status=completed_status)
+    return report
+
+
+def _transition_report(transition: DurableTransition | None) -> DispatchExecutionReport:
+    if isinstance(transition, RetryFailureTransition):
+        return DispatchExecutionReport(
+            attempt_status=AttemptStatus.RETRYABLE_FAILURE,
+            error_type=observable_error_type(transition.attempt.failure),
+        )
+    if isinstance(transition, TerminalTransition):
+        return DispatchExecutionReport(
+            attempt_status=transition.status,
+            error_type=observable_error_type(transition.failure),
+        )
+    if isinstance(transition, UnknownTransition):
+        return DispatchExecutionReport(
+            attempt_status=AttemptStatus.UNKNOWN_APPLY_RESULT,
+            error_type=observable_error_type(transition.failure),
+        )
+    if isinstance(transition, PreparedTransition):
+        return DispatchExecutionReport(attempt_status=AttemptStatus.PREPARED)
+    if isinstance(transition, LaneBlockTransition):
+        return DispatchExecutionReport(
+            lane_status=transition.status,
+            error_type=observable_error_type(transition.failure),
+        )
+    return DispatchExecutionReport()
 
 
 @dataclass(frozen=True, slots=True)
