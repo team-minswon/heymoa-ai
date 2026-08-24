@@ -1,7 +1,8 @@
 import logging
+import time
 from collections.abc import Callable
 from contextlib import AbstractContextManager
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
@@ -36,6 +37,7 @@ from heymoa.application.services.live_dispatch.execution import AttemptExecutor
 from heymoa.application.services.live_dispatch.models import (
     DispatchNoteReport,
     DispatchTickReport,
+    DispatchTimings,
     ExpectedSnapshot,
     PendingAttempt,
 )
@@ -80,6 +82,7 @@ class LiveDispatchService:
         running: SingleFlight,
         *,
         clock: Callable[[], datetime] | None = None,
+        monotonic: Callable[[], float] = time.perf_counter,
         run_key_factory: Callable[[], Tsid] = new_tsid,
         deadline: Deadline = _fail_after,
         reconciliation_deadline: Deadline = _shielded_fail_after,
@@ -96,6 +99,7 @@ class LiveDispatchService:
             timedelta(seconds=time_threshold_seconds),
         )
         self._clock = clock or (lambda: datetime.now(UTC))
+        self._monotonic = monotonic
         self._new_run_key = run_key_factory
         self._enabled = enabled
         self._executor = AttemptExecutor(
@@ -106,6 +110,7 @@ class LiveDispatchService:
             self._clock,
             deadline,
             reconciliation_deadline,
+            monotonic,
         )
 
     async def tick(self) -> DispatchTickReport:
@@ -116,24 +121,27 @@ class LiveDispatchService:
             return DispatchTickReport(discovery_blocked=True)
         reports: list[DispatchNoteReport] = []
         for candidate in candidates:
+            timings = DispatchTimings()
             try:
-                async with self._deps.running.claim(str(candidate.note_id)) as claimed:
-                    if claimed:
-                        reports.append(await self._tick_note(candidate))
-                    else:
-                        reports.append(DispatchNoteReport(candidate.note_id, lock_missed=True))
+                with timings.measure("total_ms", self._monotonic):
+                    async with self._deps.running.claim(str(candidate.note_id)) as claimed:
+                        if claimed:
+                            note_report = await self._tick_note(candidate, timings)
+                        else:
+                            note_report = DispatchNoteReport(candidate.note_id, lock_missed=True)
             except Exception as error:  # noqa: BLE001
                 logger.error(
                     "실시간 note 처리를 격리했습니다: error_type=%s",
                     type(error).__name__,
                     extra={"note_id": str(candidate.note_id)},
                 )
-                reports.append(
-                    DispatchNoteReport(candidate.note_id, error_type=type(error).__name__)
-                )
+                note_report = DispatchNoteReport(candidate.note_id, error_type=type(error).__name__)
+            reports.append(replace(note_report, timings=timings))
         return DispatchTickReport(tuple(reports))
 
-    async def _tick_note(self, candidate: DispatchCandidate) -> DispatchNoteReport:
+    async def _tick_note(
+        self, candidate: DispatchCandidate, timings: DispatchTimings
+    ) -> DispatchNoteReport:
         progress = await self._deps.repository.get(candidate.note_id)
         if progress is not None and progress.lane_status is not LaneStatus.ACTIVE:
             return DispatchNoteReport(candidate.note_id, lane_status=progress.lane_status)
@@ -145,23 +153,26 @@ class LiveDispatchService:
             return DispatchNoteReport(candidate.note_id, lane_status=LaneStatus.BLOCKED_CONTRACT)
         attempt = await self._deps.repository.unresolved(candidate.note_id)
         if attempt is not None:
-            return await self._resume(attempt, progress)
+            return await self._resume(attempt, progress, timings)
         if self._completed(progress):
             return DispatchNoteReport(candidate.note_id)
-        return await self._start(candidate.note_id, progress)
+        return await self._start(candidate.note_id, progress, timings)
 
     async def _resume(
-        self, attempt: PreparedAttempt, progress: LiveProgress | None
+        self,
+        attempt: PreparedAttempt,
+        progress: LiveProgress | None,
+        timings: DispatchTimings,
     ) -> DispatchNoteReport:
         if attempt.status in (AttemptStatus.PREPARED, AttemptStatus.UNKNOWN_APPLY_RESULT):
-            outcome = await self._executor.recover(attempt)
+            outcome = await self._executor.recover(attempt, timings)
         else:
             pending = PendingAttempt.from_retry(attempt)
             expected = ExpectedSnapshot(
                 boundary_sequence=progress.boundary_sequence if progress else None,
                 minimum_max_sequence=attempt.to_sequence,
             )
-            outcome = await self._executor.execute(pending, expected)
+            outcome = await self._executor.execute(pending, expected, timings)
         return DispatchNoteReport(
             attempt.note_id,
             attempt.run_key,
@@ -172,15 +183,18 @@ class LiveDispatchService:
             error_type=outcome.error_type,
         )
 
-    async def _start(self, note_id: Tsid, progress: LiveProgress | None) -> DispatchNoteReport:
-        loaded = await self._load_page(note_id, progress)
+    async def _start(
+        self, note_id: Tsid, progress: LiveProgress | None, timings: DispatchTimings
+    ) -> DispatchNoteReport:
+        loaded = await self._load_page(note_id, progress, timings)
         if isinstance(loaded, DispatchNoteReport):
             return loaded
         progress, page = loaded
         try:
+            now = self._clock()
             selection = select_batch(
                 page,
-                now=self._clock(),
+                now=now,
                 tokenizer=self._deps.tokenizer,
                 token_threshold=self._deps.token_threshold,
                 time_threshold=self._deps.time_threshold,
@@ -190,6 +204,10 @@ class LiveDispatchService:
             return DispatchNoteReport(note_id, lane_status=LaneStatus.BLOCKED_CONTRACT)
         if selection is None:
             return DispatchNoteReport(note_id)
+        timings.batch_wait_ms = max(
+            0,
+            round((now - selection.segments[0].finalized_at).total_seconds() * 1000),
+        )
         pending = PendingAttempt(
             self._new_run_key(),
             note_id,
@@ -198,7 +216,7 @@ class LiveDispatchService:
         )
         minimum = page.segments[-1].sequence if page.segments else pending.to_sequence
         expected = ExpectedSnapshot(progress.boundary_sequence, minimum)
-        outcome = await self._executor.execute(pending, expected)
+        outcome = await self._executor.execute(pending, expected, timings)
         return DispatchNoteReport(
             note_id,
             pending.run_key,
@@ -211,10 +229,13 @@ class LiveDispatchService:
         )
 
     async def _load_page(
-        self, note_id: Tsid, progress: LiveProgress | None
+        self,
+        note_id: Tsid,
+        progress: LiveProgress | None,
+        timings: DispatchTimings,
     ) -> tuple[LiveProgress, SegmentPage] | DispatchNoteReport:
         progress = progress or LiveProgress(note_id, 0, None)
-        page = await self._read_page(note_id, progress)
+        page = await self._read_page(note_id, progress, timings)
         if isinstance(page, DispatchNoteReport):
             return page
         if progress.boundary_sequence is None and page.boundary_sequence is not None:
@@ -231,12 +252,13 @@ class LiveDispatchService:
         return progress, page
 
     async def _read_page(
-        self, note_id: Tsid, progress: LiveProgress
+        self, note_id: Tsid, progress: LiveProgress, timings: DispatchTimings
     ) -> SegmentPage | DispatchNoteReport:
         try:
-            page = await self._deps.source.segments(
-                note_id, after_sequence=progress.watermark_sequence
-            )
+            with timings.measure("segments_fetch_ms", self._monotonic):
+                page = await self._deps.source.segments(
+                    note_id, after_sequence=progress.watermark_sequence
+                )
             validate_page(note_id, page, progress)
             return page
         except LiveRetryableError as error:

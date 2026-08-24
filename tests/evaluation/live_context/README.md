@@ -12,7 +12,13 @@
 
 ```bash
 LLM_API_KEY=<secret> \
-uv run pytest tests/evaluation/live_context/test_public_smoke.py -m eval -s
+uv run pytest tests/evaluation/live_context/test_public_smoke.py \
+  -m eval -s --log-cli-level=INFO
 ```
 
 기본 `uv run pytest`에서는 `eval` marker가 제외되어 비용이 발생하지 않습니다. 이 smoke는 빠른 회귀 확인이며, 비공개 TRAIN/DEV/TEST 품질 gate를 대체하지 않습니다.
+
+대상 classifier는 5회 호출하고 judge는 다섯 결과와 calibration 두 개를 한 요청으로
+채점합니다. `LIVE_CONTEXT_PUBLIC_JUDGE`에는 judge 시간과 입력·cache·추론·출력 token을
+대상 모델과 분리해 출력합니다. 대상 모델의 호출별 시간·token은
+`실시간 classifier 호출` INFO log에서 `run_key`로 확인합니다.

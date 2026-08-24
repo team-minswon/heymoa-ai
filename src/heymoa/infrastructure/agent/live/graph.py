@@ -1,10 +1,13 @@
+from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Any
 
+from langchain_core.callbacks import BaseCallbackHandler
 from langchain_core.exceptions import OutputParserException
 from langchain_core.language_models import BaseChatModel
 from langchain_core.messages import HumanMessage, SystemMessage
 from langchain_core.runnables import RunnableConfig
+from langchain_core.runnables.config import merge_configs
 from langgraph.graph import END, START, StateGraph
 from langgraph.graph.state import CompiledStateGraph
 
@@ -51,6 +54,7 @@ def build_live_context_graph(
     tokenizer: TokenCodec,
     policy: ClassificationPolicy,
     model_spec: NodeSpec,
+    model_callbacks: Callable[[str], list[BaseCallbackHandler]] = lambda _: [],
 ) -> LiveContextGraph:
     if model_spec.prompt != policy.prompt:
         raise ValueError("model spec과 policy의 prompt가 다릅니다")
@@ -59,7 +63,7 @@ def build_live_context_graph(
     graph.add_node("shortlist", _shortlist_node(tokenizer, policy))
     graph.add_node(
         "invoke-model",
-        _invoke_model_node(model, prompts, policy),
+        _invoke_model_node(model, prompts, policy, model_callbacks),
     )
     graph.add_node(
         "validate-resolve",
@@ -109,8 +113,9 @@ def _invoke_model_node(
     model: BaseChatModel,
     prompts: PromptSource,
     policy: ClassificationPolicy,
+    model_callbacks: Callable[[str], list[BaseCallbackHandler]],
 ) -> Any:
-    async def node(state: LiveContextState) -> LiveContextState:
+    async def node(state: LiveContextState, config: RunnableConfig) -> LiveContextState:
         prompt = await prompts.resolve(policy.prompt)
         rendered = render_model_input(state[CONTEXT], state[SHORTLIST])
         response = await call_linked(
@@ -124,7 +129,12 @@ def _invoke_model_node(
             [SystemMessage(prompt.text)],
             [],
             [HumanMessage(rendered)],
-            _trace(prompt.version, state[RUN_KEY]),
+            _trace(
+                prompt.version,
+                state[RUN_KEY],
+                model_callbacks(state[RUN_KEY]),
+                config,
+            ),
         )
         return {OUTPUT: _parsed(response), PROMPT_VERSION: prompt.version}
 
@@ -169,13 +179,22 @@ def _parsed(response: Any) -> RawModelOutput:
     raise OutputParserException(f"구조화 출력을 읽지 못했습니다: {type(parsed).__name__}")
 
 
-def _trace(prompt_version: str, run_key: str) -> RunnableConfig:
-    return {
-        "run_name": "classify-live-context",
-        "metadata": {
-            "feature": "live_context_classifier",
-            "prompt_version": prompt_version,
-            "run_key": run_key,
+def _trace(
+    prompt_version: str,
+    run_key: str,
+    callbacks: list[BaseCallbackHandler],
+    inherited: RunnableConfig,
+) -> RunnableConfig:
+    return merge_configs(
+        inherited,
+        {
+            "run_name": "classify-live-context",
+            "metadata": {
+                "feature": "live_context_classifier",
+                "prompt_version": prompt_version,
+                "run_key": run_key,
+            },
+            "tags": ["live-context-classifier"],
+            "callbacks": callbacks,
         },
-        "tags": ["live-context-classifier"],
-    }
+    )

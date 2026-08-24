@@ -1,4 +1,6 @@
-from dataclasses import dataclass
+from collections.abc import Callable, Generator
+from contextlib import contextmanager
+from dataclasses import dataclass, field
 
 from heymoa.application.dto.live_context import ClassificationSnapshot
 from heymoa.application.dto.live_dispatch import PreparedApply, PreparedAttempt
@@ -40,12 +42,50 @@ class DispatchNoteReport:
     lane_status: LaneStatus | None = None
     lock_missed: bool = False
     error_type: str | None = None
+    timings: "DispatchTimings" = field(default_factory=lambda: DispatchTimings())
 
 
 @dataclass(frozen=True, slots=True)
 class DispatchTickReport:
     notes: tuple[DispatchNoteReport, ...] = ()
     discovery_blocked: bool = False
+
+
+@dataclass(slots=True)
+class DispatchTimings:
+    batch_wait_ms: int | None = None
+    segments_fetch_ms: int | None = None
+    snapshot_ms: int | None = None
+    model_ms: int | None = None
+    payload_prepare_ms: int | None = None
+    prepared_persist_ms: int | None = None
+    apply_ms: int | None = None
+    recovery_ms: int | None = None
+    total_ms: int | None = None
+
+    @contextmanager
+    def measure(self, field_name: str, monotonic: Callable[[], float]) -> Generator[None]:
+        started = monotonic()
+        try:
+            yield
+        finally:
+            elapsed = max(0, round((monotonic() - started) * 1000))
+            current = getattr(self, field_name)
+            setattr(self, field_name, elapsed + (current or 0))
+
+    def observed(self) -> tuple[tuple[str, int], ...]:
+        values = (
+            ("batch_wait", self.batch_wait_ms),
+            ("segments_fetch", self.segments_fetch_ms),
+            ("snapshot", self.snapshot_ms),
+            ("model", self.model_ms),
+            ("payload_prepare", self.payload_prepare_ms),
+            ("prepared_persist", self.prepared_persist_ms),
+            ("apply", self.apply_ms),
+            ("recovery", self.recovery_ms),
+            ("total", self.total_ms),
+        )
+        return tuple((name, value) for name, value in values if value is not None)
 
 
 @dataclass(frozen=True, slots=True)

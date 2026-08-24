@@ -8,6 +8,7 @@ from heymoa.infrastructure.config.settings import LlmSettings
 from heymoa.infrastructure.llm.prompts import StaticPrompts
 from heymoa.infrastructure.llm.registry import ModelRegistry
 from tests.evaluation.execution import require_api_key
+from tests.evaluation.live_context.judge import JUDGE_SPEC, LiveContextJudge
 from tests.evaluation.live_context.matching import match_units
 from tests.evaluation.live_context.public_smoke import load_public_smoke_cases
 from tests.evaluation.live_context.quality import actual_units
@@ -22,11 +23,13 @@ async def test_public_live_context_smoke는_실제_openai로_핵심_다섯_case�
     if settings.api_base is not None:
         pytest.fail("실제 OpenAI smoke에서는 LLM_BASE_URL을 비워야 합니다")
     prompts = load_prompts()
+    models = ModelRegistry(api_key)
     classifier = build_live_context_classifier(
-        ModelRegistry(api_key),
+        models,
         StaticPrompts(prompts),
     )
     reports: dict[str, dict[str, int]] = {}
+    judge_cases = []
 
     for case in load_public_smoke_cases():
         result = await classifier.classify(case.snapshot, run_key=f"smoke_{case.name}")
@@ -55,5 +58,13 @@ async def test_public_live_context_smoke는_실제_openai로_핵심_다섯_case�
             "expected": len(case.expected_units),
             "emitted": len(emitted),
         }
+        judge_cases.append((case, emitted))
+
+    judge = LiveContextJudge(models.chat_model(JUDGE_SPEC, max_retries=0))
+    judged = await judge.judge(judge_cases)
 
     print(f"LIVE_CONTEXT_PUBLIC_SMOKE={json.dumps(reports, ensure_ascii=False, sort_keys=True)}")
+    print(
+        "LIVE_CONTEXT_PUBLIC_JUDGE="
+        f"{json.dumps(judged.report(), ensure_ascii=False, sort_keys=True)}"
+    )

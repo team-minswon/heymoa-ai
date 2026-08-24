@@ -2,10 +2,13 @@ import asyncio
 import hashlib
 from collections.abc import Callable
 from typing import Any, cast
+from uuid import UUID
 
 import pytest
 from langchain_core.callbacks import BaseCallbackHandler
 from langchain_core.language_models import BaseChatModel
+from langchain_core.messages import AIMessage
+from langchain_core.outputs import ChatGeneration, LLMResult
 from langchain_core.runnables import RunnableLambda
 
 from heymoa.application.dto.live_context import (
@@ -23,6 +26,7 @@ from heymoa.domain.value_objects.live_context import (
     Operation,
     SelectionChannel,
 )
+from heymoa.infrastructure.agent.live import classifier as classifier_module
 from heymoa.infrastructure.agent.live.classifier import (
     LiveContextClassifier,
     build_live_context_classifier,
@@ -31,6 +35,7 @@ from heymoa.infrastructure.agent.live.schema import RawModelOutput
 from heymoa.infrastructure.config.live_context import LIVE_CONTEXT_NODE
 from heymoa.infrastructure.llm.prompts import StaticPrompts
 from heymoa.infrastructure.llm.registry import ModelRegistry
+from heymoa.infrastructure.observability.live_classifier import LiveClassifierObserver
 
 
 class WordCodec(TokenCodec):
@@ -136,6 +141,7 @@ def _snapshot() -> ClassificationSnapshot:
 def _classifier(
     model: CapturingModel,
     callbacks: Callable[[], list[Any]] = list,
+    model_observer: LiveClassifierObserver | None = None,
 ) -> LiveContextClassifier:
     return LiveContextClassifier(
         cast(BaseChatModel, model),
@@ -144,6 +150,7 @@ def _classifier(
         ClassificationPolicy(max_window_tokens=300),
         NodeSpec(model="model-v1", effort=Effort.LOW, prompt="live/context-classifier"),
         callbacks,
+        model_observer=model_observer,
     )
 
 
@@ -158,6 +165,25 @@ class RecordingHandler(BaseCallbackHandler):
         **kwargs: Any,
     ) -> None:
         self.chain_names.append(str(kwargs.get("name")))
+
+
+class RecordingModelObserver:
+    def __init__(self) -> None:
+        self.completed_calls: list[dict[str, object]] = []
+
+    def completed(self, **values: object) -> None:
+        self.completed_calls.append(values)
+
+    def failed(self, **values: object) -> None:
+        raise AssertionError(values)
+
+
+class Monotonic:
+    def __init__(self, *values: float) -> None:
+        self._values = iter(values)
+
+    def __call__(self) -> float:
+        return next(self._values)
 
 
 def _valid_create() -> dict[str, object]:
@@ -210,6 +236,20 @@ async def test_run_key는_tsid로_해석하지_않고_원문을_trace에_보존�
 
 
 @pytest.mark.asyncio
+async def test_model_callback은_기존_classifier_callback과_함께_전달한다() -> None:
+    own = RecordingHandler()
+    model = CapturingModel(reply=RawModelOutput(deltas=[]))
+
+    await _classifier(model, lambda: [own]).classify(_snapshot(), run_key="attempt_1")
+
+    config = cast(dict[str, Any], model.configs[0])
+    manager = config["callbacks"]
+    handlers = cast(Any, manager).handlers
+    assert own in handlers
+    assert any(isinstance(handler, classifier_module._LiveModelHandler) for handler in handlers)
+
+
+@pytest.mark.asyncio
 async def test_classifier_callback은_부모_trace를_상속하지_않고_자기_graph만_기록한다() -> None:
     parent = RecordingHandler()
     own = RecordingHandler()
@@ -245,6 +285,52 @@ async def test_classifier_callback_factory는_호출마다_새로_평가한다()
 
     assert len(handlers) == 2
     assert all(handler.chain_names.count("LangGraph") == 1 for handler in handlers)
+
+
+@pytest.mark.asyncio
+async def test_model_handler는_run_key와_raw_usage를_observer에_전달한다() -> None:
+    observer = RecordingModelObserver()
+    handler = classifier_module._LiveModelHandler(
+        cast(LiveClassifierObserver, observer),
+        "attempt_retry-1",
+        "model-v1/low",
+        Monotonic(1.0, 2.25),
+    )
+    run_id = UUID("00000000-0000-0000-0000-000000000001")
+    response = LLMResult(
+        generations=[
+            [
+                ChatGeneration(
+                    message=AIMessage(
+                        content="",
+                        id="resp_1",
+                        usage_metadata={
+                            "input_tokens": 100,
+                            "output_tokens": 30,
+                            "total_tokens": 130,
+                        },
+                    )
+                )
+            ]
+        ]
+    )
+
+    handler.on_chat_model_start({}, [[]], run_id=run_id)
+    handler.on_llm_end(response, run_id=run_id)
+
+    assert observer.completed_calls == [
+        {
+            "run_key": "attempt_retry-1",
+            "model_version": "model-v1/low",
+            "model_ms": 1250,
+            "usage": {
+                "input_tokens": 100,
+                "output_tokens": 30,
+                "total_tokens": 130,
+            },
+            "provider_request_id": "resp_1",
+        }
+    ]
 
 
 @pytest.mark.asyncio

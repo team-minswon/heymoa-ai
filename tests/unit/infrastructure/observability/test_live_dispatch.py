@@ -7,6 +7,7 @@ from heymoa.application.identifiers.tsid import parse_tsid
 from heymoa.application.services.live_dispatch.models import (
     DispatchNoteReport,
     DispatchTickReport,
+    DispatchTimings,
 )
 from heymoa.domain.value_objects.live_dispatch import AttemptStatus, BatchGate
 from heymoa.infrastructure.observability.live_dispatch import LiveDispatchObserver
@@ -20,14 +21,28 @@ class Counter:
         self.calls.append((value, attributes))
 
 
+class Histogram:
+    def __init__(self) -> None:
+        self.calls: list[tuple[int, dict[str, Any]]] = []
+
+    def record(self, value: int, attributes: dict[str, Any]) -> None:
+        self.calls.append((value, attributes))
+
+
 class RecordingMeter:
     def __init__(self) -> None:
         self.counters: dict[str, Counter] = {}
+        self.histograms: dict[str, Histogram] = {}
 
     def create_counter(self, name: str, **_: object) -> Counter:
         counter = Counter()
         self.counters[name] = counter
         return counter
+
+    def create_histogram(self, name: str, **_: object) -> Histogram:
+        histogram = Histogram()
+        self.histograms[name] = histogram
+        return histogram
 
 
 class ExplodingCounter:
@@ -37,6 +52,9 @@ class ExplodingCounter:
 
 class ExplodingMeter:
     def create_counter(self, _name: str, **_: object) -> ExplodingCounter:
+        return ExplodingCounter()
+
+    def create_histogram(self, _name: str, **_: object) -> ExplodingCounter:
         return ExplodingCounter()
 
 
@@ -119,3 +137,53 @@ def test_metric_exporter_실패가_worker_경계로_새지_않는다() -> None:
 
     observer.report(DispatchTickReport())
     observer.failure(RuntimeError("tick failure"))
+
+
+def test_단계별_시간은_고정된_stage_metric과_한줄_로그로_남긴다(caplog: Any) -> None:
+    meter = RecordingMeter()
+    observer = LiveDispatchObserver(cast(Meter, meter))
+    timings = DispatchTimings(
+        batch_wait_ms=5000,
+        segments_fetch_ms=10,
+        snapshot_ms=20,
+        model_ms=1200,
+        payload_prepare_ms=2,
+        prepared_persist_ms=4,
+        apply_ms=30,
+        total_ms=1266,
+    )
+    report = DispatchTickReport(
+        (
+            DispatchNoteReport(
+                parse_tsid("0K9GVJT2C4Q2A"),
+                parse_tsid("0K9GVJT2C4Q2B"),
+                1,
+                3,
+                BatchGate.TIME,
+                AttemptStatus.PROCESSED,
+                timings=timings,
+            ),
+        )
+    )
+
+    with caplog.at_level(logging.INFO):
+        observer.report(report)
+
+    assert "batch_wait_ms=5000" in caplog.text
+    assert "model_ms=1200" in caplog.text
+    assert "recovery_ms=none" in caplog.text
+    assert "total_ms=1266" in caplog.text
+    calls = meter.histograms["heymoa.live_context.stage.duration"].calls
+    assert calls == [
+        (5000, {"stage": "batch_wait", "attempt_status": "PROCESSED"}),
+        (10, {"stage": "segments_fetch", "attempt_status": "PROCESSED"}),
+        (20, {"stage": "snapshot", "attempt_status": "PROCESSED"}),
+        (1200, {"stage": "model", "attempt_status": "PROCESSED"}),
+        (2, {"stage": "payload_prepare", "attempt_status": "PROCESSED"}),
+        (4, {"stage": "prepared_persist", "attempt_status": "PROCESSED"}),
+        (30, {"stage": "apply", "attempt_status": "PROCESSED"}),
+        (1266, {"stage": "total", "attempt_status": "PROCESSED"}),
+    ]
+    assert all(
+        "note_id" not in attributes and "run_key" not in attributes for _, attributes in calls
+    )

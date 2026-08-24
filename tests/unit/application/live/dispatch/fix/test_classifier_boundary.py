@@ -31,11 +31,22 @@ class _ParserFailingGraph:
         raise OutputParserException("structured output parsing failed")
 
 
+class _NoopModelObserver:
+    def completed(self, **values: object) -> None:
+        del values
+
+    def failed(self, **values: object) -> None:
+        del values
+
+
 async def test_production_classifier의_parser_failure는_같은_runKey_retry에_누적됩니다() -> None:
     graph = _ParserFailingGraph()
     classifier = cast(Any, LiveContextClassifier.__new__(LiveContextClassifier))
     classifier._graph = graph
     classifier._callbacks = list
+    classifier._model_observer = _NoopModelObserver()
+    classifier._model_version = "model-v1/low"
+    classifier._monotonic = lambda: 0.0
     repository = FakeLiveProgressRepository()
     run_keys = _RunKeys(RUN)
     snapshot = replace(_snapshot(), meeting_ended=True, boundary_sequence=1)

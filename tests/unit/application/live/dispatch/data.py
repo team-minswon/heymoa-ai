@@ -73,6 +73,14 @@ class _Clock:
         return next(self._values)
 
 
+class _Monotonic:
+    def __init__(self, *values: float) -> None:
+        self._values = iter(values)
+
+    def __call__(self) -> float:
+        return next(self._values)
+
+
 class _RunKeys:
     def __init__(self, *values: Tsid) -> None:
         self._values = iter(values)
@@ -208,6 +216,7 @@ __all__ = [
     "PAYLOAD_HASH",
     "_Tokenizer",
     "_Clock",
+    "_Monotonic",
     "_RunKeys",
     "_Deadlines",
     "_DeadlineScope",

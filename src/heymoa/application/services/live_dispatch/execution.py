@@ -31,6 +31,7 @@ from heymoa.application.services.live_dispatch.deadlines import (
 )
 from heymoa.application.services.live_dispatch.models import (
     DispatchExecutionReport,
+    DispatchTimings,
     ExpectedSnapshot,
     PendingAttempt,
     observable_error_type,
@@ -50,34 +51,42 @@ class AttemptExecutor:
         clock: Callable[[], datetime],
         deadline: Deadline,
         reconciliation_deadline: Deadline,
+        monotonic: Callable[[], float],
     ) -> None:
         self._runs = runs
         self._classifier = classifier
         self._codec = codec
         self._repository = repository
         self._clock = clock
+        self._monotonic = monotonic
         self._cycles = CycleRunner(repository, deadline, reconciliation_deadline)
         self._outcomes = OutcomeWriter(runs, repository)
 
     async def execute(
-        self, pending: PendingAttempt, expected: ExpectedSnapshot
+        self,
+        pending: PendingAttempt,
+        expected: ExpectedSnapshot,
+        timings: DispatchTimings,
     ) -> DispatchExecutionReport:
         intent = CycleIntent(self._outcomes.timeout_retry(pending))
         result: AttemptStatus | None = None
 
         async def action(current: CycleIntent) -> None:
             nonlocal result
-            result = await self._execute(pending, expected, current)
+            result = await self._execute(pending, expected, current, timings)
 
         await self._cycles.run(action, intent)
         return _execution_report(intent.transition, result)
 
-    async def recover(self, attempt: PreparedAttempt) -> DispatchExecutionReport:
+    async def recover(
+        self, attempt: PreparedAttempt, timings: DispatchTimings
+    ) -> DispatchExecutionReport:
         result: AttemptStatus | None = None
 
         async def action(intent: CycleIntent) -> None:
             nonlocal result
-            result = await self._outcomes.recover(attempt, intent)
+            with timings.measure("recovery_ms", self._monotonic):
+                result = await self._outcomes.recover(attempt, intent)
 
         intent = CycleIntent()
         await self._cycles.run(action, intent)
@@ -96,35 +105,45 @@ class AttemptExecutor:
         return await self._cycles.run(action, CycleIntent(transition))
 
     async def _execute(
-        self, pending: PendingAttempt, expected: ExpectedSnapshot, intent: CycleIntent
+        self,
+        pending: PendingAttempt,
+        expected: ExpectedSnapshot,
+        intent: CycleIntent,
+        timings: DispatchTimings,
     ) -> AttemptStatus | None:
-        snapshot = await self._snapshot(pending, expected, intent)
+        snapshot = await self._snapshot(pending, expected, intent, timings)
         if snapshot is None:
             return None
-        classified = await self._classify(pending, snapshot, intent)
+        classified = await self._classify(pending, snapshot, intent, timings)
         if classified is None:
             return None
         result, started_at, completed_at = classified
-        prepared = await self._prepare(pending, snapshot, result, started_at, completed_at, intent)
+        prepared = await self._prepare(
+            pending, snapshot, result, started_at, completed_at, intent, timings
+        )
         if prepared is None:
             return None
         intent.transition = PreparedTransition(prepared, promotion=bool(pending.retry_count))
-        await self._save_prepared(pending, prepared)
-        return await self._outcomes.apply(prepared, intent)
+        with timings.measure("prepared_persist_ms", self._monotonic):
+            await self._save_prepared(pending, prepared)
+        with timings.measure("apply_ms", self._monotonic):
+            return await self._outcomes.apply(prepared, intent)
 
     async def _snapshot(
         self,
         pending: PendingAttempt,
         expected: ExpectedSnapshot,
         intent: CycleIntent,
+        timings: DispatchTimings,
     ) -> ClassificationSnapshot | None:
         try:
             intent.transition = self._outcomes.timeout_retry(pending)
-            snapshot = await self._runs.snapshot(
-                pending.note_id,
-                from_sequence=pending.from_sequence,
-                to_sequence=pending.to_sequence,
-            )
+            with timings.measure("snapshot_ms", self._monotonic):
+                snapshot = await self._runs.snapshot(
+                    pending.note_id,
+                    from_sequence=pending.from_sequence,
+                    to_sequence=pending.to_sequence,
+                )
             validate_snapshot(pending, snapshot, expected)
             await self._save_snapshot_boundary(pending, snapshot, expected, intent)
             return snapshot
@@ -161,14 +180,16 @@ class AttemptExecutor:
         pending: PendingAttempt,
         snapshot: ClassificationSnapshot,
         intent: CycleIntent,
+        timings: DispatchTimings,
     ) -> tuple[ClassificationResult, datetime, datetime] | None:
         started_at = _milliseconds(self._clock())
         try:
             intent.transition = self._outcomes.timeout_retry(pending)
-            result = await self._classifier.classify(
-                snapshot,
-                run_key=pending.run_key.to_string(),
-            )
+            with timings.measure("model_ms", self._monotonic):
+                result = await self._classifier.classify(
+                    snapshot,
+                    run_key=pending.run_key.to_string(),
+                )
         except TimeoutError:
             raise
         except LiveContractError as error:
@@ -192,16 +213,18 @@ class AttemptExecutor:
         started_at: datetime,
         completed_at: datetime,
         intent: CycleIntent,
+        timings: DispatchTimings,
     ) -> PreparedAttempt | None:
         try:
             intent.transition = self._outcomes.timeout_retry(pending)
-            prepared = await self._codec.prepare(
-                snapshot,
-                result,
-                run_key=pending.run_key.to_string(),
-                run_started_at=started_at,
-                run_completed_at=completed_at,
-            )
+            with timings.measure("payload_prepare_ms", self._monotonic):
+                prepared = await self._codec.prepare(
+                    snapshot,
+                    result,
+                    run_key=pending.run_key.to_string(),
+                    run_started_at=started_at,
+                    run_completed_at=completed_at,
+                )
             return pending.prepared(snapshot, prepared)
         except TimeoutError:
             raise
