@@ -75,9 +75,14 @@ TRAIN은 annotation guide 예시를 재현하고, Prompt 변경은 먼저 DEV만
 세 split 모두 실제 `LiveContextClassifier`의 `gpt-5.6-luna/low` 경로를 사용한다. Codex
 `gpt-5.6-sol/high`는 blind annotation lane이며 product `BaseChatModel`로 감싸지 않는다.
 
-Report는 v1 출하 gate와 별도로 전체·회의 유형별 unsupported durable prevalence, 중요한 HIGH
-unsupported unit이 2개 이상 누락된 회의 비율, annotation 준비·신뢰도를 결합한 `V2_ENTRY` 판정을
-`APP452_V2_ENTRY` JSON과 JUnit의 `app452_v2_entry` property로 남긴다. 이 결과에는 private text가 없다.
+Report는 산출물 둘을 남긴다. **둘 다 점수·개수·ontology label뿐이라 private text가 없다.**
+
+| 산출물 | JUnit property | 무엇 |
+|---|---|---|
+| `APP452_QUALITY` | `app452_quality` | `QualityReport` 전체. kind·회의 유형·phenomenon별 표본 수, precision, recall, wrong-kind absorption, false closure, 금지 operation 위반 |
+| `APP452_V2_ENTRY` | `app452_v2_entry` | v1 출하 gate와 별도인 `V2_ENTRY` 판정. 전체·회의 유형별 unsupported durable prevalence, 중요한 HIGH unsupported unit이 2개 이상 누락된 회의 비율, annotation 준비·신뢰도 |
+
+**둘 다 수집한다.** `V2_ENTRY`만 모으면 어느 kind가 기준을 못 넘겼는지가 안 남는다.
 
 ```bash
 LANGFUSE_PUBLIC_KEY='' LANGFUSE_SECRET_KEY='' LANGFUSE_ENVIRONMENT=private-eval \

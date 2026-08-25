@@ -59,6 +59,20 @@ recall, wrong-kind absorption, false closure를 함께 출력한다"고 적은 �
 남긴다. 점수와 개수, ontology label뿐이라 private text가 들어가지 않는다. 기존
 `app452_v2_entry`는 README가 문서화한 계약이라 그대로 둔다.
 
+## 회차 3 — 2026-08-25 — HEAD `8ec0609` — 범위: 증분(`bafde7d..HEAD` + 출력 계약)
+
+지적 1건 (P2 1). 수용 1 / 반려 0. **남은 P1·P2: 0건**
+
+| 심각도 | 위험도 | 무엇 | 어디 | 처리 |
+|---|---|---|---|---|
+| P2 | local | 새 산출물이 README 출력 계약에 없음 | `test_quality.py:53-55` | README 표로 둘 다 명시 |
+
+회차 2의 수정이 코드만 고치고 `tests/evaluation/README.md`의 출력 계약을 안 고쳤다.
+그 계약을 따라 수집하는 실행자는 `APP452_V2_ENTRY`만 모아서 이번에 더한 slice 리포트를
+놓친다. **회차 2가 "설계를 바꿨으면 문서를 그 자리에서 한 번에 훑는다"를 어긴 것이다.**
+
+README에 산출물 둘을 표로 적고 "둘 다 수집한다"를 남겼다.
+
 ## 남은 것
 
 - 승인된 private semantic TEST eval (`APP452_PRIVATE_EVAL_ROOT` artifact 부재로 미실행)
