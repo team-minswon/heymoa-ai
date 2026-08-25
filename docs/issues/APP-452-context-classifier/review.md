@@ -1,0 +1,47 @@
+# APP-452 codex 리뷰 기록
+
+## 회차 1 — 2026-08-25 — HEAD `a67ed3e` — 범위: 전체(dev 대비)
+
+지적 4건 (P1 2 · P2 2). 수용 4 / 반려 0. **남은 P1·P2: 0건**
+
+| 심각도 | 위험도 | 무엇 | 어디 | 처리 |
+|---|---|---|---|---|
+| P1 | blast | 금지 operation 위반이 품질 게이트에 안 닿음 | `_quality/aggregation.py:66` | 이 브랜치에서 수정 |
+| P1 | blast | 실시간 분류 모델의 provider 내부 재시도 | `agent/live/classifier.py:51` | APP-466(#120)에 이미 반영 |
+| P2 | blocking | tokenizer가 special token 리터럴을 거부 | `llm/tokenizer.py:18` | APP-466(#120)에 이미 반영 |
+| P2 | local | 분류기에 Langfuse callback 미전달 | `container.py:180` | APP-466(#120)에 이미 반영 |
+
+### 이 브랜치에서 고친 것
+
+`matching.py`가 `forbidden_operation_violations`를 계산해 `MatchReport`에 담는데,
+`aggregation.py`가 그것을 읽지 않아 `QualityReport`에도 `gates.py`에도 도달하지 않았다.
+답변 불가능 Question을 모델이 `RESOLVE`해도 다른 지표만 넘으면 `require_quality()`가
+통과했다. spec.md:379의 "false Question closure 0건"이 판정되지 않는 상태였다.
+
+`QualityReport.forbidden_operation_violations`를 더하고 `failures()`가 0건을 요구하게 했다.
+회귀는 `test_quality_gate는_금지된_operation_출력을_통과시키지_않는다`가 갖는다 —
+게이트 검사 두 줄을 지우면 `AssertionError`로 실패하는 것을 확인했다.
+
+### 자식 PR로 넘긴 셋
+
+셋 다 `feat/app-466/live-dispatch`(`58c6fa1`)에 이미 있다. 파일 단위로 대조했다.
+
+| 지적 | 466의 상태 |
+|---|---|
+| `max_retries=0` | `models.chat_model(LIVE_CONTEXT_NODE, max_retries=0)` |
+| `disallowed_special=()` | `llm/tokenizer.py` |
+| Langfuse callback | `build_live_context_classifier(models, prompts, tracing)` + `LiveClassifierObserver` |
+
+브랜치 계층 규칙상 APP-452는 자식 APP-466이 들어온 뒤에만 `dev`로 간다. 셋은 #120이
+판정하고, 452가 `dev`로 갈 때 전체 범위 회차에서 다시 확인한다.
+
+**한 번 잘못 넣었다 되돌린 이력이 있다.** 이 셋을 452 브랜치에 직접 커밋했다가
+`a67ed3e`로 되돌렸다. 466 worktree에 있던 작업물이 452 worktree에 남아 있던 것을
+452의 것으로 오인한 것이다. 리뷰가 같은 셋을 다시 짚은 것은 결함이 실재한다는
+확인이지, 452가 고쳐야 한다는 뜻이 아니다.
+
+## 남은 것
+
+- 승인된 private semantic TEST eval (`APP452_PRIVATE_EVAL_ROOT` artifact 부재로 미실행)
+- 사람의 최종 수동 검토
+- 자식 APP-466 병합 뒤 전체 범위 회차 1회
