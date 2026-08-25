@@ -7,6 +7,7 @@
 
 import re
 
+from heymoa.application.policies.classification import ClassificationPolicy
 from heymoa.domain.entities.transcript import Transcript, TranscriptSegment
 from heymoa.infrastructure.config.policies import (
     load_analysis_policy,
@@ -116,6 +117,7 @@ def _used_prompts() -> set[str]:
         {section.prompt for section in load_analysis_policy().sections}
         | {spec.orchestrator.prompt for spec in chat.profiles.values()}
         | {spec.prompt for spec in chat.providers.values()}
+        | {ClassificationPolicy().prompt}
         | CODE_PROMPTS
     )
 
@@ -161,3 +163,34 @@ def test_provider가_첫_도구_앞에서는_알린다() -> None:
 def test_provider_둘의_서술_규칙이_같다() -> None:
     """두 자리가 같은 규칙을 씁니다. 갈리면 한쪽만 고친 것입니다."""
     assert _narration("providers/linear") == _narration("providers/github")
+
+
+def test_live_context_classifier_prompt가_contract_경계를_말한다() -> None:
+    prompt = load_prompts()[ClassificationPolicy().prompt]
+
+    assert "CREATE" in prompt
+    assert "RESOLVE" in prompt
+    assert "evidence" in prompt
+    assert "contextAnchors" in prompt
+    assert "CLOSED target" in prompt
+    assert "ID" in prompt
+    assert "line" in prompt
+    assert "ordinal" in prompt
+    assert "raw delta 최대 7개" in prompt
+    assert "semantic unit 최대 7개" in prompt
+    assert "partial RESOLVE" in prompt
+    assert "채택되지 않은 제안" in prompt
+    assert "아직 발생하지 않은 위험" in prompt
+    assert "검증되지 않은 가정" in prompt
+    assert "반대 의견만으로" in prompt
+    assert "Bare backchannel" in prompt
+    assert "RESOLVE → RETRACT → CORRECT → AMEND → REAFFIRM" in prompt
+
+
+def test_live_context_classifier_prompt가_operation별_evidence_role을_구분한다() -> None:
+    prompt = load_prompts()[ClassificationPolicy().prompt]
+
+    assert "CREATE, RESOLVE, REAFFIRM은 SUPPORTS" in prompt
+    assert "AMEND는 SUPPORTS 또는 CONDITIONS" in prompt
+    assert "CORRECT는 SUPPORTS와 REFUTES" in prompt
+    assert "RETRACT는 RETRACTS만" in prompt

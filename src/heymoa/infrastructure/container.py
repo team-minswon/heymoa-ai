@@ -18,6 +18,7 @@ import httpx
 from langgraph.checkpoint.postgres.aio import AsyncPostgresSaver
 from sqlalchemy.ext.asyncio import AsyncEngine
 
+from heymoa.application.interfaces.live.classifier import ContextClassifier
 from heymoa.application.policies.callback import TrustedOrigins
 from heymoa.application.services.approval import ApprovalService
 from heymoa.application.services.chat_message import ChatMessageService
@@ -25,6 +26,7 @@ from heymoa.application.services.transcript_analysis import TranscriptAnalysisSe
 from heymoa.application.services.transcript_indexing import TranscriptIndexingService
 from heymoa.infrastructure import observability
 from heymoa.infrastructure.agent.analysis.analyzer import LangGraphAnalyzer
+from heymoa.infrastructure.agent.live.classifier import build_live_context_classifier
 from heymoa.infrastructure.agent.runner import LangGraphAgentRunner
 from heymoa.infrastructure.approvals import InMemoryApprovalGate
 from heymoa.infrastructure.config.policies import (
@@ -102,6 +104,7 @@ class Container:
     analyze: TranscriptAnalysisService
     chat: ChatMessageService
     approve: ApprovalService
+    context_classifier: ContextClassifier
     callback_origins: TrustedOrigins
     """어느 주소로 알려도 되는지입니다. 라우트가 접수 단계에서 이것으로 거릅니다."""
 
@@ -174,6 +177,7 @@ def _assemble(
         analyze=_analysis(settings, engine, server, models, prompts, search, tracing),
         chat=_chat(settings, engine, server, models, prompts, search, checkpointer, tracing, gate),
         approve=ApprovalService(gate),
+        context_classifier=build_live_context_classifier(models, prompts),
         callback_origins=TrustedOrigins.of(
             settings.server.callback_origins, settings.server.internal_token.get_secret_value()
         ),

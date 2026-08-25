@@ -47,6 +47,57 @@ conftest.py  답을 만드는 fixture (`analyze` · `run_chat`)
 execution.py 키 확인과 회차당 한 번 실행 (`require_api_key` · `Once`)
 ```
 
+## 실시간 맥락 private eval
+
+`live_context`는 repo의 case 파일을 읽지 않는다. 승인된 비식별 export와 annotation artifact를
+`APP452_PRIVATE_EVAL_ROOT` 밖에 두고 다음 파일을 함께 제공한다.
+
+```text
+manifest.json                         비식별 export 계약
+approval.json                         데이터·privacy·ontology 승인과 annotation manifest SHA
+export.jsonl                          segment-only 비식별 export
+adjudicated-cases.v1.manifest.json    pin·agreement·slice 표본·case SHA
+adjudicated-cases.v1.jsonl             snapshot 참조·semantic unit·batch별 provenance
+human-labels.v1.jsonl                  blind human 원 label
+codex-labels.v1.jsonl                  blind Codex 원 label
+```
+
+Case는 `segmentKey`만 참조한다. 원문, annotation label, rendered prompt, model input/output은 repo나
+Langfuse에 복사하지 않는다. Human/Codex label은 private root에서만 읽고 SHA를 검증한 뒤 durable,
+phenomenon, target/relation, outcome nominal Krippendorff's α를 다시 계산한다. Manifest가 보고한 α와
+다르면 실패한다. Human/Codex는 서로 다른 raw label 파일이어야 한다. 세 사람의 승인은
+`annotationManifestSha`로 case와 두 raw label의 SHA를 포함한 annotation manifest까지 고정한다.
+Duplicate JSON key, production ID, 다른 meeting의 segment, 비연속 batch, 잘못된 snapshot invariant도
+시작 전에 실패한다. Artifact나 승인이 없으면 skip하지 않는다.
+
+TRAIN은 annotation guide 예시를 재현하고, Prompt 변경은 먼저 DEV만 실행한 뒤 고정한 release 후보에서
+아직 보지 않은 TEST를 한 번 실행한다.
+세 split 모두 실제 `LiveContextClassifier`의 `gpt-5.6-luna/low` 경로를 사용한다. Codex
+`gpt-5.6-sol/high`는 blind annotation lane이며 product `BaseChatModel`로 감싸지 않는다.
+
+Report는 산출물 둘을 남긴다. **둘 다 점수·개수·ontology label뿐이라 private text가 없다.**
+
+| 산출물 | JUnit property | 무엇 |
+|---|---|---|
+| `APP452_QUALITY` | `app452_quality` | `QualityReport` 전체. kind·회의 유형·phenomenon별 표본 수, precision, recall, wrong-kind absorption, false closure, 금지 operation 위반 |
+| `APP452_V2_ENTRY` | `app452_v2_entry` | v1 출하 gate와 별도인 `V2_ENTRY` 판정. 전체·회의 유형별 unsupported durable prevalence, 중요한 HIGH unsupported unit이 2개 이상 누락된 회의 비율, annotation 준비·신뢰도 |
+
+**둘 다 수집한다.** `V2_ENTRY`만 모으면 어느 kind가 기준을 못 넘겼는지가 안 남는다.
+
+```bash
+LANGFUSE_PUBLIC_KEY='' LANGFUSE_SECRET_KEY='' LANGFUSE_ENVIRONMENT=private-eval \
+APP452_PRIVATE_EVAL_ROOT=/approved/private/app452 APP452_PRIVATE_EVAL_SPLIT=TRAIN \
+LLM_API_KEY=... uv run pytest -o addopts=--strict-markers tests/evaluation/live_context -q -s
+
+LANGFUSE_PUBLIC_KEY='' LANGFUSE_SECRET_KEY='' LANGFUSE_ENVIRONMENT=private-eval \
+APP452_PRIVATE_EVAL_ROOT=/approved/private/app452 APP452_PRIVATE_EVAL_SPLIT=DEV \
+LLM_API_KEY=... uv run pytest -o addopts=--strict-markers tests/evaluation/live_context -q -s
+
+LANGFUSE_PUBLIC_KEY='' LANGFUSE_SECRET_KEY='' LANGFUSE_ENVIRONMENT=private-eval \
+APP452_PRIVATE_EVAL_ROOT=/approved/private/app452 APP452_PRIVATE_EVAL_SPLIT=TEST \
+LLM_API_KEY=... uv run pytest -o addopts=--strict-markers tests/evaluation/live_context -q -s
+```
+
 `execution.py`는 conftest에 두지 않는다. 단위 테스트가 이걸 import하는데, conftest에 두면
 분석기와 챗봇 하네스가 통째로 딸려 온다.
 
