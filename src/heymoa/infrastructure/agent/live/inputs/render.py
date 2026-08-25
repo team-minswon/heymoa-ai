@@ -13,8 +13,8 @@ import json
 
 from heymoa.application.dto.live_context import CandidateHead
 from heymoa.domain.value_objects.live_context import CandidateStatus
-from heymoa.infrastructure.agent.live.context import RenderedContext
-from heymoa.infrastructure.agent.live.retrieve import Retrieved
+from heymoa.infrastructure.agent.live.inputs.context import RenderedContext
+from heymoa.infrastructure.agent.live.inputs.retrieve import Retrieved
 
 __all__ = ["open_slots", "render_model_input"]
 

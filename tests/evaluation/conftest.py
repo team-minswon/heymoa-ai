@@ -17,16 +17,16 @@ from heymoa.domain.entities.transcript import Transcript
 from heymoa.infrastructure import observability
 from heymoa.infrastructure.agent.analysis.analyzer import LangGraphAnalyzer
 from heymoa.infrastructure.agent.live.classifier import build_live_context_classifier
-from heymoa.infrastructure.config.live_context import (
-    LIVE_CONTEXT_NODE,
-    configured_model_version,
-)
-from heymoa.infrastructure.config.policies import load_analysis_policy, load_prompts
 from heymoa.infrastructure.config.settings import LlmSettings
 from heymoa.infrastructure.container import Settings
 from heymoa.infrastructure.llm.prompts import StaticPrompts
 from heymoa.infrastructure.llm.registry import ModelRegistry
 from heymoa.infrastructure.llm.tokenizer import TiktokenCodec
+from heymoa.infrastructure.policies.live import (
+    LIVE_CONTEXT_NODE,
+    configured_model_version,
+)
+from heymoa.infrastructure.policies.loading import load_analysis_policy, load_prompts
 from tests.evaluation.analysis.loading import CASES
 from tests.evaluation.chatbot.harness import TurnRun, build_models, build_prompts, run_case
 from tests.evaluation.chatbot.loading import ChatCase

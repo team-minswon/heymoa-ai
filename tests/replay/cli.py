@@ -33,9 +33,7 @@ from heymoa.application.policies.classification import ClassificationPolicy
 from heymoa.application.policies.nodes import Effort
 from heymoa.domain.value_objects.live_context import CandidateKind, EvidenceRole, LineSource
 from heymoa.infrastructure.agent.live.classifier import build_live_context_classifier
-from heymoa.infrastructure.agent.live.vectors import VectorCache
-from heymoa.infrastructure.config.live_context import LIVE_CONTEXT_NODE
-from heymoa.infrastructure.config.policies import load_prompts
+from heymoa.infrastructure.agent.live.inputs.vectors import VectorCache
 from heymoa.infrastructure.config.settings import LlmSettings
 from heymoa.infrastructure.llm.embeddings import build_embeddings
 from heymoa.infrastructure.llm.prompts import StaticPrompts
@@ -43,6 +41,8 @@ from heymoa.infrastructure.llm.registry import ModelRegistry
 from heymoa.infrastructure.llm.tokenizer import TiktokenCodec
 from heymoa.infrastructure.observability.live_classifier import LiveClassifierObserver
 from heymoa.infrastructure.observability.metrics import cache_tokens
+from heymoa.infrastructure.policies.live import LIVE_CONTEXT_NODE
+from heymoa.infrastructure.policies.loading import load_prompts
 from tests.replay.session import ReplayReport, Utterance, replay_session
 
 _ARMS: dict[str, tuple[int, float]] = {

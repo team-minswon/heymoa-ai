@@ -17,15 +17,10 @@ from heymoa.application.services.approval import ApprovalService
 from heymoa.application.services.chat_message import ChatMessageService
 from heymoa.application.services.transcript_analysis import TranscriptAnalysisService
 from heymoa.application.services.transcript_indexing import TranscriptIndexingService
+from heymoa.application.services.turn_context import TurnScopedContexts
 from heymoa.infrastructure.agent.analysis.analyzer import LangGraphAnalyzer
 from heymoa.infrastructure.agent.chatbot.runner import LangGraphAgentRunner
 from heymoa.infrastructure.approvals import InMemoryApprovalGate
-from heymoa.infrastructure.config.policies import (
-    load_analysis_policy,
-    load_chat_policy,
-    load_prompts,
-)
-from heymoa.infrastructure.context import TurnScopedContexts
 from heymoa.infrastructure.external.http import Transport
 from heymoa.infrastructure.llm.measure import TiktokenMeasure
 from heymoa.infrastructure.llm.prompts import StaticPrompts
@@ -42,7 +37,12 @@ from heymoa.infrastructure.persistence.search import (
     PgTranscriptIndex,
     PgVectorSearch,
 )
-from heymoa.infrastructure.server.auth import INTERNAL_TOKEN_HEADER
+from heymoa.infrastructure.policies.loading import (
+    load_analysis_policy,
+    load_chat_policy,
+    load_prompts,
+)
+from heymoa.infrastructure.server import INTERNAL_TOKEN_HEADER
 from heymoa.infrastructure.server.context_source import HttpContextSource
 from heymoa.infrastructure.server.notifier import HttpAnalysisNotifier
 from heymoa.infrastructure.tools import default_catalog

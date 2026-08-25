@@ -11,7 +11,11 @@ import json
 from typing import Any, cast
 
 from heymoa.application.policies.classification import ClassificationPolicy
-from heymoa.infrastructure.agent.live.output import RawOutput, live_output_schema, parse_output
+from heymoa.infrastructure.agent.live.contract.output import (
+    RawOutput,
+    live_output_schema,
+    parse_output,
+)
 from heymoa.infrastructure.llm.tokenizer import TiktokenCodec
 
 MAX_BATCH_LINES = 40

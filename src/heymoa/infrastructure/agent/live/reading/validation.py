@@ -14,7 +14,7 @@ from heymoa.domain.value_objects.live_context import (
     EvidenceRole,
     LineSource,
 )
-from heymoa.infrastructure.agent.live.wire import Evidence as ModelEvidence
+from heymoa.infrastructure.agent.live.contract.wire import Evidence as ModelEvidence
 
 
 class InvalidDeltaError(Exception):

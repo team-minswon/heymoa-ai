@@ -15,10 +15,10 @@ from heymoa.domain.value_objects.live_context import (
     DropReason,
     SelectionChannel,
 )
-from heymoa.infrastructure.agent.live.output import RawOutput, parse_output
-from heymoa.infrastructure.agent.live.project import project
-from heymoa.infrastructure.agent.live.render import open_slots
-from heymoa.infrastructure.agent.live.retrieve import Retrieved
+from heymoa.infrastructure.agent.live.contract.output import RawOutput, parse_output
+from heymoa.infrastructure.agent.live.contract.project import project
+from heymoa.infrastructure.agent.live.inputs.render import open_slots
+from heymoa.infrastructure.agent.live.inputs.retrieve import Retrieved
 
 _IDS = ("0K9GVJT2C4Q2B", "0K9GVJT2C4Q2C", "0K9GVJT2C4Q2D")
 

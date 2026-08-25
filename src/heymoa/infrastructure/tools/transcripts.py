@@ -4,6 +4,7 @@ from langchain.tools import ToolRuntime, tool
 from langchain_core.tools import BaseTool
 
 from heymoa.domain.value_objects.search import NoteScope
+from heymoa.infrastructure.observability.retrieval import record_channels
 from heymoa.infrastructure.rendering import transcripts
 from heymoa.infrastructure.runtime import AgentContext
 from heymoa.infrastructure.tools.catalog import ToolDeps
@@ -34,6 +35,7 @@ def build_transcripts_search(deps: ToolDeps) -> BaseTool:
         )
         scope = NoteScope(context.turn.workspace_id, note_ids)
         found = await deps.search.find_similar(scope, query, min(limit, MAX_HITS))
+        record_channels(found)
         return success(transcripts.hits(found))
 
     return transcripts_search

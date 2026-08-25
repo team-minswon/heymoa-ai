@@ -26,7 +26,7 @@ from collections.abc import Callable, Sequence
 from typing import Protocol
 
 from heymoa.application.dto.live_context import CandidateHead
-from heymoa.infrastructure.agent.live.retrieve import Vectors
+from heymoa.infrastructure.agent.live.inputs.retrieve import Vectors
 
 __all__ = ["EmbeddingSource", "VectorCache"]
 

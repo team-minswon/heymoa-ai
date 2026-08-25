@@ -1,10 +1,10 @@
 from typing import Final, TypedDict
 
 from heymoa.application.dto.live_context import ClassificationResult, ClassificationSnapshot
-from heymoa.infrastructure.agent.live.context import RenderedContext
-from heymoa.infrastructure.agent.live.output import Parsed
-from heymoa.infrastructure.agent.live.project import ProjectedOutput
-from heymoa.infrastructure.agent.live.retrieve import Retrieved
+from heymoa.infrastructure.agent.live.contract.output import Parsed
+from heymoa.infrastructure.agent.live.contract.project import ProjectedOutput
+from heymoa.infrastructure.agent.live.inputs.context import RenderedContext
+from heymoa.infrastructure.agent.live.inputs.retrieve import Retrieved
 
 __all__ = [
     "CONTEXT",

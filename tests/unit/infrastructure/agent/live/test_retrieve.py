@@ -12,7 +12,7 @@ from heymoa.domain.value_objects.live_context import (
     CandidateStatus,
     SelectionChannel,
 )
-from heymoa.infrastructure.agent.live.retrieve import Vectors, _identifiers, retrieve
+from heymoa.infrastructure.agent.live.inputs.retrieve import Vectors, _identifiers, retrieve
 
 
 class _WordCodec:

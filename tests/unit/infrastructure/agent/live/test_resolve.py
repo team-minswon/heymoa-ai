@@ -25,10 +25,10 @@ from heymoa.domain.value_objects.live_context import (
     Operation,
     SelectionChannel,
 )
-from heymoa.infrastructure.agent.live.context import RenderedContext
-from heymoa.infrastructure.agent.live.project import ProjectedOutput
-from heymoa.infrastructure.agent.live.resolve import resolve
-from heymoa.infrastructure.agent.live.retrieve import Retrieved
+from heymoa.infrastructure.agent.live.contract.project import ProjectedOutput
+from heymoa.infrastructure.agent.live.inputs.context import RenderedContext
+from heymoa.infrastructure.agent.live.inputs.retrieve import Retrieved
+from heymoa.infrastructure.agent.live.reading.resolve import resolve
 
 
 @dataclass(frozen=True)

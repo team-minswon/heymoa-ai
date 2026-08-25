@@ -6,10 +6,19 @@
 어긋나고, 그건 배포 뒤에나 드러납니다.
 """
 
-from pydantic import BaseModel, ConfigDict
+from typing import Annotated
+
+from pydantic import BaseModel, ConfigDict, StringConstraints, WithJsonSchema
 from pydantic.alias_generators import to_camel
 
-__all__ = ["Wire"]
+__all__ = ["ID_MAX_LENGTH", "Id", "LedgerContent", "Revision", "Wire"]
+
+ID_MAX_LENGTH = 32
+"""식별자 길이 상한입니다. 계약이 정한 값입니다."""
+
+Id = Annotated[str, StringConstraints(min_length=1, max_length=ID_MAX_LENGTH)]
+Revision = Annotated[int, WithJsonSchema({"type": "integer", "minimum": 1})]
+LedgerContent = Annotated[str, WithJsonSchema({"type": "string", "minLength": 1, "maxLength": 500})]
 
 
 class Wire(BaseModel):

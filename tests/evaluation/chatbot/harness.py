@@ -25,17 +25,17 @@ from heymoa.application.dto.turn_events import (
     TurnEvent,
 )
 from heymoa.application.interfaces.agent import AgentSession
+from heymoa.application.services.turn_context import TurnScopedContexts
 from heymoa.domain.entities.chat import ChatKind, ChatTurn
 from heymoa.domain.value_objects.approval import ApprovalDecision
 from heymoa.domain.value_objects.search import SearchHit
 from heymoa.infrastructure import observability
 from heymoa.infrastructure.agent.chatbot.runner import LangGraphAgentRunner
-from heymoa.infrastructure.config.policies import load_chat_policy, load_prompts
 from heymoa.infrastructure.container import Settings
-from heymoa.infrastructure.context import TurnScopedContexts
 from heymoa.infrastructure.external.http import Transport
 from heymoa.infrastructure.llm.prompts import LangfusePrompts, PromptSource, StaticPrompts
 from heymoa.infrastructure.llm.registry import ModelRegistry
+from heymoa.infrastructure.policies.loading import load_chat_policy, load_prompts
 from heymoa.infrastructure.server.context_source import HttpContextSource
 from heymoa.infrastructure.tools import default_catalog
 from heymoa.infrastructure.tools.catalog import ToolDeps

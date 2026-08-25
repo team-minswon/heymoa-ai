@@ -20,8 +20,8 @@ from heymoa.infrastructure.agent.analysis.section import (
     section_schema,
 )
 from heymoa.infrastructure.agent.analysis.state import SECTIONS, TRANSCRIPT
-from heymoa.infrastructure.config.policies import load_analysis_policy
 from heymoa.infrastructure.observability import ANALYSIS, TurnMetrics
+from heymoa.infrastructure.policies.loading import load_analysis_policy
 from tests.doubles.models import Structured, reply
 from tests.doubles.ports import Prompts
 from tests.factories.policies import limits

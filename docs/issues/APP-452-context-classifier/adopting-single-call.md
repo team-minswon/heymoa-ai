@@ -161,3 +161,48 @@ mypy                        485 files
 import-linter               8 kept · 0 broken
 pytest                      1,786 passed · 10 skipped · 183 deselected · 1 xfailed
 ```
+
+## 8. 도입 뒤 리팩터링
+
+실험을 들이고 나서 쪼개는 선(250줄)과 폴더 직속 선(8개)을 넘은 것을 정리했다.
+**둘 다 넘은 것이 없다** — 예외 하나만 이유를 코드 옆에 남겼다.
+
+| 무엇 | 전 | 후 |
+|---|---|---|
+| `observability/metrics.py` | 372 | `metrics/` — `metrics 266` · `report 150` · `names 37` · `units 41` |
+| `presentation/schemas/analysis.py` | 347 | `analysis 275` · `analysis_ledger 165` |
+| `infrastructure/container.py` | 324 | `container/` — `__init__ 197` · `lanes 122` · `adapters 101` · `config 34` |
+| `server/live_context.py` | 270 | `244` + `live_context_responses 98` |
+| `live_dispatch/service.py` | 277 | `273` — **안 쪼갠다.** tick 한 줄의 순서라 가르면 파일 둘에 걸쳐 읽힌다 |
+| `agent/live/` 직속 | 14 | 3 + `contract/` · `inputs/` · `reading/` |
+| `observability/` 직속 | 9 | 5 + `metrics/` |
+
+`metrics` 를 쪼개면서 로그가 나오는 모듈 이름이 바뀌었다. **로그 이름은 바깥 표면이라**
+`report.py` 가 `metrics` 로거를 그대로 쓴다. 파일을 쪼갰다고 운영 대시보드가 깨지면 안 된다.
+
+### 자리를 옮긴 셋
+
+| 무엇 | 어디로 | 왜 |
+|---|---|---|
+| `infrastructure/context.py` | `application/services/turn_context.py` | 턴 안에서 중복 조회를 막는 **처리 정책**이고 프레임워크를 안 쓴다 |
+| `infrastructure/server/auth.py` | `server/__init__.py` | 헤더 이름 상수 하나짜리 파일이었다 |
+| `config/{policies,live_context}.py` · 3 yml | `infrastructure/policies/` | 환경(배포마다 다른 값)과 정책값(바뀌면 결과가 바뀌는 값)은 바뀌는 이유가 다르다 |
+
+### 죽은 필드를 살렸다
+
+`RetrievedHit.channels` 를 달아놓고 읽는 곳을 안 만들었다. `observability/retrieval.py` 가
+레인별 개수를 한 줄로 남기고 `tools/transcripts.py` 가 부른다. 질의도 결과 본문도 안 싣는다.
+
+### 브리틀한 단언을 하나 더 없앴다
+
+`test_chat_metrics.py` 가 `TurnMetrics._emit` 을 패치하고 있었다. 그 테스트가 보는 것은
+「관측이 터져도 스트림이 산다」이므로 그 보호막인 `report.emit` 의 안쪽을 겨누게 옮겼다.
+
+### 검사 넷
+
+```
+ruff · ruff format          통과
+mypy                        498 files
+import-linter               8 kept · 0 broken
+pytest                      1,786 passed · 10 skipped · 183 deselected · 1 xfailed
+```

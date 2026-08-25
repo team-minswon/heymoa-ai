@@ -3,6 +3,7 @@ from contextlib import AbstractContextManager
 from dataclasses import dataclass
 from typing import Any, Protocol, cast
 
+from anyio import fail_after
 from anyio.lowlevel import checkpoint
 
 from heymoa.application.dto.live_transitions import DurableTransition
@@ -61,3 +62,12 @@ class CycleRunner:
                     await self._repository.reconcile_timeout(transition)
         finally:
             await checkpoint()
+
+
+def plain_deadline(seconds: float) -> AbstractContextManager[Any]:
+    return fail_after(seconds)
+
+
+def shielded_deadline(seconds: float) -> AbstractContextManager[Any]:
+    """취소가 와도 이 구간은 끝까지 갑니다. durable 전이를 재생할 때만 씁니다."""
+    return fail_after(seconds, shield=True)

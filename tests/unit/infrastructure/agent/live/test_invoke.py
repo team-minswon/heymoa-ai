@@ -21,8 +21,8 @@ from langchain_core.runnables import Runnable
 from langchain_openai import ChatOpenAI
 
 from heymoa.application.identifiers.tsid import Tsid, parse_tsid
-from heymoa.infrastructure.agent.live.invoke import MAX_CACHE_KEY, cache_key, structured
-from heymoa.infrastructure.agent.live.output import live_output_schema
+from heymoa.infrastructure.agent.live.contract.invoke import MAX_CACHE_KEY, cache_key, structured
+from heymoa.infrastructure.agent.live.contract.output import live_output_schema
 
 _NOTE = parse_tsid("0HZX2K7M9Q4AF")
 _KEY = "live-context:none:aaaa:NOTE"

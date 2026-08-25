@@ -15,9 +15,9 @@ from langchain_core.messages import HumanMessage
 
 from heymoa.application.policies.nodes import NodeSpec
 from heymoa.infrastructure.agent.chatbot.text import text_of
-from heymoa.infrastructure.config.policies import load_chat_policy
 from heymoa.infrastructure.container import Settings
 from heymoa.infrastructure.llm.models import build
+from heymoa.infrastructure.policies.loading import load_chat_policy
 from tests.evaluation.execution import require_api_key
 
 PROMPT = "한 문장으로 자기소개를 해 주세요."

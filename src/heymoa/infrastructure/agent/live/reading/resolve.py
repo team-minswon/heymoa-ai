@@ -17,12 +17,12 @@ from heymoa.application.dto.live_context import (
 from heymoa.application.interfaces.live.tokenizer import TokenCodec
 from heymoa.application.policies.classification import ClassificationPolicy
 from heymoa.domain.value_objects.live_context import DropReason
-from heymoa.infrastructure.agent.live.context import RenderedContext
-from heymoa.infrastructure.agent.live.project import ProjectedOutput
-from heymoa.infrastructure.agent.live.retrieve import Retrieved
-from heymoa.infrastructure.agent.live.transformation import resolve_delta
-from heymoa.infrastructure.agent.live.validation import InvalidDeltaError
-from heymoa.infrastructure.agent.live.wire import ModelDelta
+from heymoa.infrastructure.agent.live.contract.project import ProjectedOutput
+from heymoa.infrastructure.agent.live.contract.wire import ModelDelta
+from heymoa.infrastructure.agent.live.inputs.context import RenderedContext
+from heymoa.infrastructure.agent.live.inputs.retrieve import Retrieved
+from heymoa.infrastructure.agent.live.reading.transformation import resolve_delta
+from heymoa.infrastructure.agent.live.reading.validation import InvalidDeltaError
 
 __all__ = ["resolve"]
 

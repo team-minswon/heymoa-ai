@@ -35,7 +35,7 @@ from typing import Any
 
 from heymoa.application.dto.live_context import CandidateHead, DroppedDelta, JsonValue
 from heymoa.domain.value_objects.live_context import DropReason
-from heymoa.infrastructure.agent.live.output import Create, Parsed, Update
+from heymoa.infrastructure.agent.live.contract.output import Create, Parsed, Update
 
 __all__ = ["ProjectedOutput", "project"]
 

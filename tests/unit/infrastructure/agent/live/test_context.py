@@ -5,7 +5,7 @@ from heymoa.application.dto.live_context import ClassificationSnapshot, Transcri
 from heymoa.application.identifiers.tsid import parse_tsid
 from heymoa.application.interfaces.live.tokenizer import TokenCodec
 from heymoa.domain.value_objects.live_context import LineSource
-from heymoa.infrastructure.agent.live.context import build_context
+from heymoa.infrastructure.agent.live.inputs.context import build_context
 
 
 class WordCodec(TokenCodec):

@@ -11,7 +11,7 @@ from heymoa.application.policies.sections import AnalysisPolicy
 from heymoa.domain.entities.transcript import Transcript, TranscriptSegment
 from heymoa.domain.exceptions import AnalysisFailedError, AnalysisTimeoutError
 from heymoa.infrastructure.agent.analysis.analyzer import LangGraphAnalyzer
-from heymoa.infrastructure.config.policies import load_analysis_policy
+from heymoa.infrastructure.policies.loading import load_analysis_policy
 from tests.doubles.assembly import _FixedRegistry
 from tests.doubles.models import Structured, reply
 from tests.doubles.ports import Prompts

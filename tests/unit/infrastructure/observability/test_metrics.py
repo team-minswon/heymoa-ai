@@ -13,7 +13,7 @@ from typing import Any
 
 import pytest
 
-from heymoa.infrastructure.observability.metrics import (
+from heymoa.infrastructure.observability import (
     ABORTED,
     ANALYSIS,
     ASSEMBLE,

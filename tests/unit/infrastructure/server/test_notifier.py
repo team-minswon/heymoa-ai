@@ -12,7 +12,7 @@ import pytest
 from heymoa.application.policies.callback import CallbackTarget
 from heymoa.domain.entities.analysis import AnalysisResult
 from heymoa.domain.exceptions import AnalysisFailedError, AnalysisTimeoutError
-from heymoa.infrastructure.server.auth import INTERNAL_TOKEN_HEADER
+from heymoa.infrastructure.server import INTERNAL_TOKEN_HEADER
 from heymoa.infrastructure.server.notifier import HttpAnalysisNotifier
 from tests.factories.transcripts import RESULT, items, result
 

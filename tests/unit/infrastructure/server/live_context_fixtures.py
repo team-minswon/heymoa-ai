@@ -4,7 +4,7 @@ from typing import Any
 import httpx
 
 from heymoa.application.identifiers.tsid import parse_tsid
-from heymoa.infrastructure.server.auth import INTERNAL_TOKEN_HEADER
+from heymoa.infrastructure.server import INTERNAL_TOKEN_HEADER
 from heymoa.infrastructure.server.live_context import HttpLiveContext
 
 NOTE_ID = "0K9GVJT2C4Q2A"

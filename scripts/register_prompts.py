@@ -14,10 +14,10 @@ import sys
 from collections.abc import Mapping, Sequence
 from typing import Any
 
-from heymoa.infrastructure.config.policies import load_prompts
 from heymoa.infrastructure.config.settings import ObservabilitySettings
 from heymoa.infrastructure.llm import drift
 from heymoa.infrastructure.llm.prompts import ProductionPrompts
+from heymoa.infrastructure.policies.loading import load_prompts
 
 
 def _upsert(client: Any, name: str, content: str) -> str:

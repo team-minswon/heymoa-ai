@@ -158,12 +158,12 @@ async def test_관측이_터져도_스트림은_정상으로_끝난다(
     지표는 `finally`에서 나갑니다. 거기서 예외가 새면 이미 다 만든 답변이 통째로
     사라집니다. 유저는 관측 코드 때문에 답을 잃습니다.
     """
-    from heymoa.infrastructure.observability import metrics as metrics_module
+    from heymoa.infrastructure.observability.metrics import report as report_module
 
-    def explode(self: object, outcome: str) -> None:
+    def explode(metrics: object) -> None:
         raise RuntimeError("관측이 터졌습니다")
 
-    monkeypatch.setattr(metrics_module.TurnMetrics, "_emit", explode)
+    monkeypatch.setattr(report_module, "_emit", explode)
 
     events: list[str] = []
     app = _app(checkpoint_db, timed_model([(0.0, "네"), (0.05, " 알겠습니다")]))

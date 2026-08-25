@@ -9,7 +9,7 @@ from heymoa.application.policies.callback import CallbackTarget
 from heymoa.application.policies.failures import code_of
 from heymoa.domain.entities.analysis import AnalysisResult
 from heymoa.domain.exceptions import AnalysisFailedError
-from heymoa.infrastructure.server.auth import INTERNAL_TOKEN_HEADER
+from heymoa.infrastructure.server import INTERNAL_TOKEN_HEADER
 from heymoa.infrastructure.server.schemas import (
     AnalysisErrorBody,
     FailedCallback,

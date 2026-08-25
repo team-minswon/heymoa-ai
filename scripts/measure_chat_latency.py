@@ -27,7 +27,7 @@ from typing import Any
 from uuid import uuid4
 
 from heymoa.application.policies.nodes import Effort
-from heymoa.infrastructure.config.policies import load_chat_policy
+from heymoa.infrastructure.policies.loading import load_chat_policy
 
 MESSAGE = "이 회의에서 정해진 것을 세 줄로 정리해 주세요."
 METRIC_LOGGER = "heymoa.infrastructure.observability.metrics"

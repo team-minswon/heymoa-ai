@@ -8,7 +8,7 @@ from heymoa.domain.value_objects.live_context import (
     LineSource,
     Operation,
 )
-from heymoa.infrastructure.agent.live.context import build_context
+from heymoa.infrastructure.agent.live.inputs.context import build_context
 from heymoa.infrastructure.llm.tokenizer import TiktokenCodec
 from tests.evaluation.live_context._case_contract.models import EvaluationPins
 from tests.evaluation.live_context._case_contract.primitives import (

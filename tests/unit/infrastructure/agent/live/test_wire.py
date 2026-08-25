@@ -1,7 +1,7 @@
 import pytest
 from pydantic import TypeAdapter, ValidationError
 
-from heymoa.infrastructure.agent.live.wire import (
+from heymoa.infrastructure.agent.live.contract.wire import (
     AmendDelta,
     CreateDelta,
     ModelDelta,

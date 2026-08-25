@@ -17,7 +17,7 @@ from heymoa.application.interfaces.live.errors import (
 )
 from heymoa.domain.value_objects.live_context import CandidateKind
 from heymoa.domain.value_objects.live_dispatch import ApplyStatus
-from heymoa.infrastructure.server.auth import INTERNAL_TOKEN_HEADER
+from heymoa.infrastructure.server import INTERNAL_TOKEN_HEADER
 from tests.unit.infrastructure.server.live_context_fixtures import (
     DISCOVERY,
     ERROR,

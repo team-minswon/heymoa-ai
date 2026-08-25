@@ -15,20 +15,20 @@ from heymoa.application.dto.live_context import (
 from heymoa.application.interfaces.live.tokenizer import TokenCodec
 from heymoa.application.policies.classification import ClassificationPolicy
 from heymoa.domain.value_objects.live_context import CandidateKind, DropReason
-from heymoa.infrastructure.agent.live.validation import (
+from heymoa.infrastructure.agent.live.contract.wire import AmendDelta as ModelAmendDelta
+from heymoa.infrastructure.agent.live.contract.wire import CorrectDelta as ModelCorrectDelta
+from heymoa.infrastructure.agent.live.contract.wire import CreateDelta as ModelCreateDelta
+from heymoa.infrastructure.agent.live.contract.wire import ModelDelta
+from heymoa.infrastructure.agent.live.contract.wire import ReaffirmDelta as ModelReaffirmDelta
+from heymoa.infrastructure.agent.live.contract.wire import ResolveDelta as ModelResolveDelta
+from heymoa.infrastructure.agent.live.contract.wire import RetractDelta as ModelRetractDelta
+from heymoa.infrastructure.agent.live.reading.validation import (
     InvalidDeltaError,
     resolve_provenance,
     resolve_target,
     validate_changed_content,
     validate_content,
 )
-from heymoa.infrastructure.agent.live.wire import AmendDelta as ModelAmendDelta
-from heymoa.infrastructure.agent.live.wire import CorrectDelta as ModelCorrectDelta
-from heymoa.infrastructure.agent.live.wire import CreateDelta as ModelCreateDelta
-from heymoa.infrastructure.agent.live.wire import ModelDelta
-from heymoa.infrastructure.agent.live.wire import ReaffirmDelta as ModelReaffirmDelta
-from heymoa.infrastructure.agent.live.wire import ResolveDelta as ModelResolveDelta
-from heymoa.infrastructure.agent.live.wire import RetractDelta as ModelRetractDelta
 
 
 def resolve_delta(

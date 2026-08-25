@@ -10,7 +10,7 @@ import re
 from heymoa.application.policies.classification import ClassificationPolicy
 from heymoa.domain.entities.transcript import Transcript, TranscriptSegment
 from heymoa.domain.value_objects.speaker_state import SpeakerState
-from heymoa.infrastructure.config.policies import (
+from heymoa.infrastructure.policies.loading import (
     load_analysis_policy,
     load_chat_policy,
     load_prompts,

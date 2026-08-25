@@ -4,10 +4,10 @@ import pytest
 
 from heymoa.application.dto.live_context import ClassificationResult
 from heymoa.infrastructure.agent.live.classifier import build_live_context_classifier
-from heymoa.infrastructure.config.policies import load_prompts
 from heymoa.infrastructure.config.settings import LlmSettings
 from heymoa.infrastructure.llm.prompts import StaticPrompts
 from heymoa.infrastructure.llm.registry import ModelRegistry
+from heymoa.infrastructure.policies.loading import load_prompts
 from tests.evaluation.execution import require_api_key
 from tests.evaluation.live_context.judge import JUDGE_SPEC, LiveContextJudge
 from tests.evaluation.live_context.public_smoke import (

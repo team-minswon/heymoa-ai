@@ -11,9 +11,9 @@ from heymoa.domain.value_objects.live_context import (
     CloseReason,
     SelectionChannel,
 )
-from heymoa.infrastructure.agent.live.context import RenderedContext
-from heymoa.infrastructure.agent.live.render import open_slots, render_model_input
-from heymoa.infrastructure.agent.live.retrieve import Retrieved
+from heymoa.infrastructure.agent.live.inputs.context import RenderedContext
+from heymoa.infrastructure.agent.live.inputs.render import open_slots, render_model_input
+from heymoa.infrastructure.agent.live.inputs.retrieve import Retrieved
 
 _SEGMENT_ID = parse_tsid("0HZX2K7M9Q4AH")
 _CANDIDATE_IDS = ("0K9GVJT2C4Q2B", "0K9GVJT2C4Q2C", "0K9GVJT2C4Q2D")

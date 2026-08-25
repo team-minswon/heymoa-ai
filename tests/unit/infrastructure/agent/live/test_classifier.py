@@ -33,11 +33,11 @@ from heymoa.infrastructure.agent.live.classifier import (
     LiveContextClassifier,
     build_live_context_classifier,
 )
-from heymoa.infrastructure.agent.live.output import RawOutput
-from heymoa.infrastructure.config.live_context import LIVE_CONTEXT_NODE
+from heymoa.infrastructure.agent.live.contract.output import RawOutput
 from heymoa.infrastructure.llm.prompts import StaticPrompts
 from heymoa.infrastructure.llm.registry import ModelRegistry
 from heymoa.infrastructure.observability.live_classifier import LiveClassifierObserver
+from heymoa.infrastructure.policies.live import LIVE_CONTEXT_NODE
 
 SPEC = NodeSpec(model="model-v1", effort=Effort.NONE, prompt="live/context")
 PROMPTS = StaticPrompts({"live/context": "system prompt"})

@@ -47,7 +47,7 @@ from pydantic import (
     model_validator,
 )
 
-from heymoa.infrastructure.agent.live.wire import STRICT, CandidateKind, Content, Evidence
+from heymoa.infrastructure.agent.live.contract.wire import STRICT, CandidateKind, Content, Evidence
 
 __all__ = [
     "Create",

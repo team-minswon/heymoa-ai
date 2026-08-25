@@ -1,12 +1,8 @@
 import logging
 import time
 from collections.abc import Callable
-from contextlib import AbstractContextManager
 from dataclasses import dataclass, replace
 from datetime import UTC, datetime, timedelta
-from typing import Any
-
-from anyio import fail_after
 
 from heymoa.application.dto.live_dispatch import (
     LiveProgress,
@@ -32,7 +28,11 @@ from heymoa.application.services.live_dispatch.candidates import (
     DispatchCandidate,
     load_candidates,
 )
-from heymoa.application.services.live_dispatch.deadlines import Deadline
+from heymoa.application.services.live_dispatch.deadlines import (
+    Deadline,
+    plain_deadline,
+    shielded_deadline,
+)
 from heymoa.application.services.live_dispatch.execution import AttemptExecutor
 from heymoa.application.services.live_dispatch.models import (
     DispatchNoteReport,
@@ -52,14 +52,6 @@ __all__ = ["LiveDispatchService"]
 logger = logging.getLogger(__name__)
 
 
-def _fail_after(seconds: float) -> AbstractContextManager[Any]:
-    return fail_after(seconds)
-
-
-def _shielded_fail_after(seconds: float) -> AbstractContextManager[Any]:
-    return fail_after(seconds, shield=True)
-
-
 @dataclass(frozen=True, slots=True)
 class _Dependencies:
     source: LiveSource
@@ -71,6 +63,10 @@ class _Dependencies:
 
 
 class LiveDispatchService:
+    """한 tick 의 순서를 갖습니다. **273줄이지만 안 쪼갭니다** — 여기 있는 것은
+    discovery → 잠금 → 미해결 attempt → batch 마감 → snapshot → 분류 → apply 한 줄이고,
+    가르면 그 순서가 파일 둘에 걸쳐 읽히게 됩니다."""
+
     def __init__(
         self,
         source: LiveSource,
@@ -84,8 +80,8 @@ class LiveDispatchService:
         clock: Callable[[], datetime] | None = None,
         monotonic: Callable[[], float] = time.perf_counter,
         run_key_factory: Callable[[], Tsid] = new_tsid,
-        deadline: Deadline = _fail_after,
-        reconciliation_deadline: Deadline = _shielded_fail_after,
+        deadline: Deadline = plain_deadline,
+        reconciliation_deadline: Deadline = shielded_deadline,
         enabled: bool = True,
         token_threshold: int = 150,
         time_threshold_seconds: float = 15.0,

@@ -11,7 +11,8 @@ from heymoa.infrastructure.config.settings import (
     RuntimeSettings,
     ServerSettings,
 )
-from heymoa.infrastructure.container import Settings, _live_dispatch
+from heymoa.infrastructure.container.config import Settings
+from heymoa.infrastructure.container.lanes import live_dispatch
 from heymoa.infrastructure.llm.tokenizer import TiktokenCodec
 from heymoa.infrastructure.persistence.engine import create_engine
 
@@ -36,7 +37,7 @@ async def test_빈_discovery_tick을_반복하고_취소하면_task가_끝난다
         RuntimeSettings(LIVE_CONTEXT_POLL_INTERVAL_SECONDS=60),
         ObservabilitySettings(),
     )
-    worker = _live_dispatch(
+    worker = live_dispatch(
         settings,
         engine,
         server,

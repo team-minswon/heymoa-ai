@@ -29,7 +29,7 @@ from heymoa.domain.value_objects.live_context import (
     SelectionChannel,
 )
 from heymoa.infrastructure.agent.live.classifier import LiveContextClassifier
-from heymoa.infrastructure.agent.live.output import RawOutput
+from heymoa.infrastructure.agent.live.contract.output import RawOutput
 from heymoa.infrastructure.llm.prompts import StaticPrompts
 
 FIXTURE = Path("tests/fixtures/live_context/cases.yml")
