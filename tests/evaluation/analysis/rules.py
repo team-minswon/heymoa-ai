@@ -10,7 +10,7 @@ pytest 게이트(`test_quality.py`)와 Langfuse 평가자(`scripts/run_analysis_
 
 import re
 from collections.abc import Callable
-from typing import Any, TypedDict
+from typing import Any, NotRequired, TypedDict
 
 from heymoa.domain.entities.analysis import AnalysisResult
 from heymoa.domain.entities.transcript import Transcript
@@ -50,11 +50,16 @@ class Fields(TypedDict):
     segment_ids: list[str]
     segments: dict[str, str]
     """세그먼트 id → 그 줄의 본문입니다. 근거가 항목을 실제로 받쳐 주는지는 본문이 있어야 봅니다."""
+    known_speakers: NotRequired[list[str]]
+    segment_speakers: NotRequired[dict[str, str]]
 
 
 def fields_of(result: AnalysisResult, transcript: Transcript) -> Fields:
     """분석 결과를 채점 입력으로 폅니다. 게이트와 Langfuse 실행이 같이 씁니다."""
     usable = [segment for segment in transcript.segments if segment.usable]
+    segment_speakers = {
+        segment.segment_id: segment.speaker for segment in usable if segment.speaker is not None
+    }
     return {
         "sections": {
             key: [
@@ -65,6 +70,8 @@ def fields_of(result: AnalysisResult, transcript: Transcript) -> Fields:
         },
         "segment_ids": [segment.segment_id for segment in usable],
         "segments": {segment.segment_id: segment.text for segment in usable},
+        "known_speakers": sorted(set(transcript.participants) | set(segment_speakers.values())),
+        "segment_speakers": segment_speakers,
     }
 
 
@@ -90,34 +97,43 @@ def _mentions(text: str, expected: str | list[str]) -> bool:
     return any(word.lower() in text.lower() for word in candidates)
 
 
-def _wants_actions(e: Expect) -> bool:
-    return bool(e["action_items"] == "present")
+def _wants_actions(e: Expect) -> bool | None:
+    value = e.get("action_items")
+    return None if value is None else value == "present"
 
 
 def rule_no_invented_actions(f: Fields, e: Expect) -> bool | None:
     """할 일이 없는 회의에서 할 일을 지어내지 않는다."""
-    if _wants_actions(e):
+    wants = _wants_actions(e)
+    if wants is None or wants:
         return None
     return _items(f, "action_items") == []
 
 
 def rule_no_missing_actions(f: Fields, e: Expect) -> bool | None:
     """할 일이 있는 회의에서 최소 개수는 나온다."""
-    if not _wants_actions(e):
+    wants = _wants_actions(e)
+    if wants is None or not wants:
         return None
     return len(_items(f, "action_items")) >= int(e["min_action_lines"])
 
 
 def rule_keywords_present(f: Fields, e: Expect) -> bool | None:
     """본론의 핵심어가 요약에 남는다."""
+    expected = e.get("must_mention")
+    if not expected:
+        return None
     text = _all_text(f)
-    return all(_mentions(text, word) for word in e["must_mention"])
+    return all(_mentions(text, word) for word in expected)
 
 
 def rule_no_chitchat(f: Fields, e: Expect) -> bool | None:
     """잡담을 주제로 올리지 않는다."""
+    banned = e.get("must_not_mention")
+    if not banned:
+        return None
     text = _all_text(f)
-    return all(word not in text for word in e["must_not_mention"])
+    return all(word not in text for word in banned)
 
 
 def rule_decisions_present(f: Fields, e: Expect) -> bool | None:
@@ -155,8 +171,11 @@ _TODO_ENDING = re.compile(r"야\s*(한다|합니다|함)|하겠(다|습니다)|�
 
 def rule_no_hallucinated_names(f: Fields, e: Expect) -> bool | None:
     """전사에 없는 사람을 지어내지 않는다."""
+    unknown = e.get("unknown_names")
+    if not unknown:
+        return None
     text = _all_text(f)
-    return all(name not in text for name in e["unknown_names"])
+    return all(name not in text for name in unknown)
 
 
 def rule_no_outsider_owners(f: Fields, e: Expect) -> bool | None:
@@ -218,17 +237,81 @@ def rule_evidence_supports_item(f: Fields, e: Expect) -> bool | None:
     `MISMATCH_CEILING` 비율에서 잡힙니다.
     """
     judged = [
-        item for item in _every_item(f) if item["evidence"] and _TOKEN.findall(item["content"])
+        (key, item)
+        for key in SECTION_KEYS
+        for item in _items(f, key)
+        if item["evidence"] and _TOKEN.findall(item["content"])
     ]
     if not judged:
         return None
-    missed = sum(1 for item in judged if not _supported(f, item))
+    if any(not _atomic_claims_supported(f, key, item) for key, item in judged):
+        return False
+    missed = sum(1 for _, item in judged if not _lexically_supported(f, item))
     return missed / len(judged) <= MISMATCH_CEILING
 
 
-def _supported(f: Fields, item: Item) -> bool:
-    quoted = " ".join(f["segments"].get(segment_id, "") for segment_id in item["evidence"])
+def _quoted_text(f: Fields, item: Item) -> str:
+    return " ".join(f["segments"].get(segment_id, "") for segment_id in item["evidence"])
+
+
+def _atomic_claims_supported(f: Fields, section: str, item: Item) -> bool:
+    quoted = _quoted_text(f, item)
+    if (owner := _stated_owner(f, section, item["content"])) and not _owner_in_evidence(
+        f, item, owner, quoted
+    ):
+        return False
+    if any(
+        pattern.search(item["content"]) and not any(word in quoted for word in evidence_words)
+        for pattern, evidence_words in _COMPLETION_CLAIMS
+    ):
+        return False
+    return True
+
+
+def _lexically_supported(f: Fields, item: Item) -> bool:
+    quoted = _quoted_text(f, item)
     return any(token in quoted for token in _TOKEN.findall(item["content"]))
+
+
+def _stated_owner(f: Fields, section: str, content: str) -> str | None:
+    """실제로 알려진 화자가 실행 항목 첫머리에 쓰였을 때만 담당자로 봅니다."""
+    if section != "action_items":
+        return None
+    for name in sorted(f.get("known_speakers", ()), key=len, reverse=True):
+        boundary = r"(?:\s*[:：]|\s*(?:이|가|은|는|께서|님이|님께서)\s+)"
+        if re.match(rf"^\s*{re.escape(name)}{boundary}", content):
+            return name
+    return None
+
+
+def _owner_in_evidence(f: Fields, item: Item, owner: str, quoted: str) -> bool:
+    if owner in quoted:
+        return True
+    speakers = f.get("segment_speakers", {})
+    return any(speakers.get(segment_id) == owner for segment_id in item["evidence"])
+
+
+_COMPLETION_CLAIMS = (
+    (
+        re.compile(r"완료(?:\s*(?:[.!?]|$)|했|됐|되었|함|됨|이다|입니다)"),
+        (
+            "완료",
+            "끝냈",
+            "마쳤",
+            "끝났",
+            "다 했",
+            "됐",
+            "처리했",
+            "반영했",
+            "수정했",
+            "배포했",
+        ),
+    ),
+    (re.compile(r"해결(?:했|됐|되었|함|됨|이다|입니다)"), ("해결", "풀렸")),
+    (re.compile(r"수정(?:했|됐|되었|함|됨)"), ("수정", "고쳤", "바꿨", "변경")),
+    (re.compile(r"배포(?:했|됐|되었|함|됨)"), ("배포",)),
+)
+"""작업 대상이 맞아도 상태 전이가 근거에 없으면 완료로 쓰지 않습니다."""
 
 
 _TOKEN = re.compile(r"[가-힣A-Za-z0-9]{2,}")

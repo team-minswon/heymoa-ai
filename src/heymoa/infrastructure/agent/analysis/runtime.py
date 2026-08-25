@@ -6,6 +6,7 @@
 from collections.abc import Mapping
 from dataclasses import dataclass, field
 
+from heymoa.domain.entities.analysis import SourceCandidate
 from heymoa.domain.value_objects.speaker_state import SpeakerState
 from heymoa.infrastructure.observability import TurnMetrics
 
@@ -37,4 +38,11 @@ class AnalysisContext:
 
     상태가 아니라 여기 싣습니다. 노드가 쓰기만 하는 칸이라 `AnalysisState`에 자리가 없고,
     실행마다 달라서 노드 클로저에도 담을 수 없습니다.
+    """
+
+    candidates: Mapping[int, SourceCandidate] = field(default_factory=dict)
+    """원장 후보 번호 → 그 후보의 열쇠. 모델이 답한 번호를 채택 출처로 되돌리는 표입니다.
+
+    `segment_ids`와 같은 자리에 같은 이유로 있습니다. 원장이 안 왔으면 비어 있고, 그때
+    모델이 번호를 답해도 되돌릴 것이 없어 전부 버려집니다.
     """

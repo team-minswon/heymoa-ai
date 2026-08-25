@@ -5,7 +5,7 @@ cases:
     noteId: 0HZX2K7M9Q4AF
     meetingEnded: false
     maxSequence: 2
-    boundarySequence: null
+    boundarySequence:
     fromSequence: 2
     toSequence: 2
     beforeSequence:
@@ -22,7 +22,7 @@ cases:
       revision: 9
       kind: DECISION
       status: OPEN
-      closeReason: null
+      closeReason:
       content: 목요일에 배포한다
       createdSequence: 1
       lastEvidenceSequence: 1
@@ -32,7 +32,7 @@ cases:
       revision: 4
       kind: QUESTION
       status: OPEN
-      closeReason: null
+      closeReason:
       content: 배포가 끝났나요?
       createdSequence: 1
       lastEvidenceSequence: 1
@@ -70,26 +70,25 @@ cases:
   shortlist:
   - ordinal: 1
     candidateId: 0K9GVJT2C4Q2B
-    channel: RECENT
+    channel: RECENCY
   - ordinal: 2
     candidateId: 0K9GVJT2C4Q2C
-    channel: RECENT
+    channel: RECENCY
   - ordinal: 3
     candidateId: 0K9GVJT2C4Q2D
-    channel: RECENT
+    channel: RECENCY
   rawOutput:
-    deltas:
-    - operation: CORRECT
-      targetOrdinal: 1
-      expectedTargetRevision: 9
+    analysis: (골든은 analysis 를 판정하지 않습니다)
+    creates: []
+    updates:
+    - target: 1
+      mode: REPLACE
       content: 결제 API는 금요일에 배포한다
       evidence:
       - role: SUPPORTS
-        line: 2
+        line: 1
       - role: REFUTES
-        line: 2
-      contextAnchors:
-      - 1
+        line: 1
   expected:
     deltas:
     - operation: CORRECT
@@ -104,9 +103,7 @@ cases:
       - role: REFUTES
         line: 2
         segmentId: 0K9GVJT2C4Q0A
-      contextAnchors:
-      - line: 1
-        segmentId: 0HZX2K7M9Q4AH
+      contextAnchors: []
     drops: []
     rawDeltaCount: 1
     semanticUnitCount: 1
@@ -119,7 +116,7 @@ cases:
     noteId: 0HZX2K7M9Q4AF
     meetingEnded: false
     maxSequence: 2
-    boundarySequence: null
+    boundarySequence:
     fromSequence: 2
     toSequence: 2
     beforeSequence:
@@ -136,7 +133,7 @@ cases:
       revision: 9
       kind: STATUS_REPORT
       status: OPEN
-      closeReason: null
+      closeReason:
       content: 오류율은 5%다
       createdSequence: 1
       lastEvidenceSequence: 1
@@ -146,7 +143,7 @@ cases:
       revision: 4
       kind: QUESTION
       status: OPEN
-      closeReason: null
+      closeReason:
       content: 배포가 끝났나요?
       createdSequence: 1
       lastEvidenceSequence: 1
@@ -184,25 +181,25 @@ cases:
   shortlist:
   - ordinal: 1
     candidateId: 0K9GVJT2C4Q2B
-    channel: RECENT
+    channel: RECENCY
   - ordinal: 2
     candidateId: 0K9GVJT2C4Q2C
-    channel: RECENT
+    channel: RECENCY
   - ordinal: 3
     candidateId: 0K9GVJT2C4Q2D
-    channel: RECENT
+    channel: RECENCY
   rawOutput:
-    deltas:
-    - operation: CORRECT
-      targetOrdinal: 1
-      expectedTargetRevision: 9
+    analysis: (골든은 analysis 를 판정하지 않습니다)
+    creates: []
+    updates:
+    - target: 1
+      mode: REPLACE
       content: 오류율은 2%다
       evidence:
       - role: SUPPORTS
-        line: 2
+        line: 1
       - role: REFUTES
-        line: 2
-      contextAnchors: []
+        line: 1
   expected:
     deltas:
     - operation: CORRECT
@@ -230,7 +227,7 @@ cases:
     noteId: 0HZX2K7M9Q4AF
     meetingEnded: false
     maxSequence: 2
-    boundarySequence: null
+    boundarySequence:
     fromSequence: 2
     toSequence: 2
     beforeSequence:
@@ -247,7 +244,7 @@ cases:
       revision: 9
       kind: DECISION
       status: OPEN
-      closeReason: null
+      closeReason:
       content: 목요일에 배포한다
       createdSequence: 1
       lastEvidenceSequence: 1
@@ -257,7 +254,7 @@ cases:
       revision: 4
       kind: QUESTION
       status: OPEN
-      closeReason: null
+      closeReason:
       content: 배포가 끝났나요?
       createdSequence: 1
       lastEvidenceSequence: 1
@@ -295,24 +292,23 @@ cases:
   shortlist:
   - ordinal: 1
     candidateId: 0K9GVJT2C4Q2B
-    channel: RECENT
+    channel: RECENCY
   - ordinal: 2
     candidateId: 0K9GVJT2C4Q2C
-    channel: RECENT
+    channel: RECENCY
   - ordinal: 3
     candidateId: 0K9GVJT2C4Q2D
-    channel: RECENT
+    channel: RECENCY
   rawOutput:
-    deltas:
-    - operation: AMEND
-      targetOrdinal: 1
-      expectedTargetRevision: 9
+    analysis: (골든은 analysis 를 판정하지 않습니다)
+    creates: []
+    updates:
+    - target: 1
+      mode: REPLACE
       content: 결제 API는 보안팀 승인을 받으면 목요일에 배포한다
       evidence:
       - role: CONDITIONS
-        line: 2
-      contextAnchors:
-      - 1
+        line: 1
   expected:
     deltas:
     - operation: AMEND
@@ -324,9 +320,7 @@ cases:
       - role: CONDITIONS
         line: 2
         segmentId: 0K9GVJT2C4Q0A
-      contextAnchors:
-      - line: 1
-        segmentId: 0HZX2K7M9Q4AH
+      contextAnchors: []
     drops: []
     rawDeltaCount: 1
     semanticUnitCount: 1
@@ -339,7 +333,7 @@ cases:
     noteId: 0HZX2K7M9Q4AF
     meetingEnded: false
     maxSequence: 2
-    boundarySequence: null
+    boundarySequence:
     fromSequence: 2
     toSequence: 2
     beforeSequence:
@@ -356,7 +350,7 @@ cases:
       revision: 9
       kind: DECISION
       status: OPEN
-      closeReason: null
+      closeReason:
       content: 목요일에 배포한다
       createdSequence: 1
       lastEvidenceSequence: 1
@@ -366,7 +360,7 @@ cases:
       revision: 4
       kind: QUESTION
       status: OPEN
-      closeReason: null
+      closeReason:
       content: 배포가 끝났나요?
       createdSequence: 1
       lastEvidenceSequence: 1
@@ -404,22 +398,23 @@ cases:
   shortlist:
   - ordinal: 1
     candidateId: 0K9GVJT2C4Q2B
-    channel: RECENT
-  - ordinal: 2
-    candidateId: 0K9GVJT2C4Q2C
-    channel: RECENT
+    channel: RECENCY
   - ordinal: 3
     candidateId: 0K9GVJT2C4Q2D
-    channel: RECENT
+    channel: KEYWORD
+  - ordinal: 2
+    candidateId: 0K9GVJT2C4Q2C
+    channel: RECENCY
   rawOutput:
-    deltas:
-    - operation: RETRACT
-      targetOrdinal: 1
-      expectedTargetRevision: 9
+    analysis: (골든은 analysis 를 판정하지 않습니다)
+    creates: []
+    updates:
+    - target: 1
+      mode: CLOSE
+      content:
       evidence:
       - role: RETRACTS
-        line: 2
-      contextAnchors: []
+        line: 1
   expected:
     deltas:
     - operation: RETRACT
@@ -443,7 +438,7 @@ cases:
     noteId: 0HZX2K7M9Q4AF
     meetingEnded: false
     maxSequence: 2
-    boundarySequence: null
+    boundarySequence:
     fromSequence: 2
     toSequence: 2
     beforeSequence:
@@ -460,7 +455,7 @@ cases:
       revision: 9
       kind: DECISION
       status: OPEN
-      closeReason: null
+      closeReason:
       content: 목요일에 배포한다
       createdSequence: 1
       lastEvidenceSequence: 1
@@ -470,7 +465,7 @@ cases:
       revision: 4
       kind: QUESTION
       status: OPEN
-      closeReason: null
+      closeReason:
       content: 배포가 끝났나요?
       createdSequence: 1
       lastEvidenceSequence: 1
@@ -508,22 +503,23 @@ cases:
   shortlist:
   - ordinal: 1
     candidateId: 0K9GVJT2C4Q2B
-    channel: RECENT
-  - ordinal: 2
-    candidateId: 0K9GVJT2C4Q2C
-    channel: RECENT
+    channel: RECENCY
   - ordinal: 3
     candidateId: 0K9GVJT2C4Q2D
-    channel: RECENT
+    channel: KEYWORD
+  - ordinal: 2
+    candidateId: 0K9GVJT2C4Q2C
+    channel: RECENCY
   rawOutput:
-    deltas:
-    - operation: REAFFIRM
-      targetOrdinal: 1
-      expectedTargetRevision: 9
+    analysis: (골든은 analysis 를 판정하지 않습니다)
+    creates: []
+    updates:
+    - target: 1
+      mode: CONFIRM
+      content:
       evidence:
       - role: SUPPORTS
-        line: 2
-      contextAnchors: []
+        line: 1
   expected:
     deltas:
     - operation: REAFFIRM
@@ -547,7 +543,7 @@ cases:
     noteId: 0HZX2K7M9Q4AF
     meetingEnded: false
     maxSequence: 2
-    boundarySequence: null
+    boundarySequence:
     fromSequence: 2
     toSequence: 2
     beforeSequence:
@@ -564,7 +560,7 @@ cases:
       revision: 9
       kind: DECISION
       status: OPEN
-      closeReason: null
+      closeReason:
       content: 목요일에 배포한다
       createdSequence: 1
       lastEvidenceSequence: 1
@@ -574,7 +570,7 @@ cases:
       revision: 4
       kind: QUESTION
       status: OPEN
-      closeReason: null
+      closeReason:
       content: 결제 API 배포가 끝났나요?
       createdSequence: 1
       lastEvidenceSequence: 1
@@ -612,25 +608,23 @@ cases:
   shortlist:
   - ordinal: 1
     candidateId: 0K9GVJT2C4Q2B
-    channel: RECENT
+    channel: RECENCY
   - ordinal: 2
     candidateId: 0K9GVJT2C4Q2C
-    channel: RECENT
+    channel: KEYWORD
   - ordinal: 3
     candidateId: 0K9GVJT2C4Q2D
-    channel: RECENT
+    channel: RECENCY
   rawOutput:
-    deltas:
-    - operation: RESOLVE
-      targetOrdinal: 2
-      expectedTargetRevision: 4
-      results:
-      - resultKind: STATUS_REPORT
-        content: 결제 API 배포가 완료됐다
-        evidence:
-        - role: SUPPORTS
-          line: 2
-        contextAnchors: []
+    analysis: (골든은 analysis 를 판정하지 않습니다)
+    creates:
+    - kind: STATUS_REPORT
+      content: 결제 API 배포가 완료됐다
+      answers: 2
+      evidence:
+      - role: SUPPORTS
+        line: 1
+    updates: []
   expected:
     deltas:
     - operation: RESOLVE
@@ -658,7 +652,7 @@ cases:
     noteId: 0HZX2K7M9Q4AF
     meetingEnded: false
     maxSequence: 2
-    boundarySequence: null
+    boundarySequence:
     fromSequence: 2
     toSequence: 2
     beforeSequence:
@@ -675,7 +669,7 @@ cases:
       revision: 9
       kind: DECISION
       status: OPEN
-      closeReason: null
+      closeReason:
       content: 목요일에 배포한다
       createdSequence: 1
       lastEvidenceSequence: 1
@@ -685,7 +679,7 @@ cases:
       revision: 4
       kind: QUESTION
       status: OPEN
-      closeReason: null
+      closeReason:
       content: 배포 blocker가 무엇인가요?
       createdSequence: 1
       lastEvidenceSequence: 1
@@ -723,25 +717,23 @@ cases:
   shortlist:
   - ordinal: 1
     candidateId: 0K9GVJT2C4Q2B
-    channel: RECENT
+    channel: RECENCY
   - ordinal: 2
     candidateId: 0K9GVJT2C4Q2C
-    channel: RECENT
+    channel: KEYWORD
   - ordinal: 3
     candidateId: 0K9GVJT2C4Q2D
-    channel: RECENT
+    channel: RECENCY
   rawOutput:
-    deltas:
-    - operation: RESOLVE
-      targetOrdinal: 2
-      expectedTargetRevision: 4
-      results:
-      - resultKind: ISSUE
-        content: QA 승인 지연이 배포 blocker다
-        evidence:
-        - role: SUPPORTS
-          line: 2
-        contextAnchors: []
+    analysis: (골든은 analysis 를 판정하지 않습니다)
+    creates:
+    - kind: ISSUE
+      content: QA 승인 지연이 배포 blocker다
+      answers: 2
+      evidence:
+      - role: SUPPORTS
+        line: 1
+    updates: []
   expected:
     deltas:
     - operation: RESOLVE
@@ -769,7 +761,7 @@ cases:
     noteId: 0HZX2K7M9Q4AF
     meetingEnded: false
     maxSequence: 2
-    boundarySequence: null
+    boundarySequence:
     fromSequence: 2
     toSequence: 2
     beforeSequence:
@@ -786,7 +778,7 @@ cases:
       revision: 9
       kind: DECISION
       status: OPEN
-      closeReason: null
+      closeReason:
       content: 목요일에 배포한다
       createdSequence: 1
       lastEvidenceSequence: 1
@@ -796,7 +788,7 @@ cases:
       revision: 4
       kind: QUESTION
       status: OPEN
-      closeReason: null
+      closeReason:
       content: 다음 회의에서 무엇을 논의하나요?
       createdSequence: 1
       lastEvidenceSequence: 1
@@ -834,25 +826,23 @@ cases:
   shortlist:
   - ordinal: 1
     candidateId: 0K9GVJT2C4Q2B
-    channel: RECENT
+    channel: RECENCY
   - ordinal: 2
     candidateId: 0K9GVJT2C4Q2C
-    channel: RECENT
+    channel: KEYWORD
   - ordinal: 3
     candidateId: 0K9GVJT2C4Q2D
-    channel: RECENT
+    channel: RECENCY
   rawOutput:
-    deltas:
-    - operation: RESOLVE
-      targetOrdinal: 2
-      expectedTargetRevision: 4
-      results:
-      - resultKind: AGENDA
-        content: 다음 회의에서는 장애 회고 일정을 논의한다
-        evidence:
-        - role: SUPPORTS
-          line: 2
-        contextAnchors: []
+    analysis: (골든은 analysis 를 판정하지 않습니다)
+    creates:
+    - kind: AGENDA
+      content: 다음 회의에서는 장애 회고 일정을 논의한다
+      answers: 2
+      evidence:
+      - role: SUPPORTS
+        line: 1
+    updates: []
   expected:
     deltas:
     - operation: RESOLVE
@@ -880,7 +870,7 @@ cases:
     noteId: 0HZX2K7M9Q4AF
     meetingEnded: false
     maxSequence: 2
-    boundarySequence: null
+    boundarySequence:
     fromSequence: 2
     toSequence: 2
     beforeSequence:
@@ -897,7 +887,7 @@ cases:
       revision: 9
       kind: DECISION
       status: OPEN
-      closeReason: null
+      closeReason:
       content: 목요일에 배포한다
       createdSequence: 1
       lastEvidenceSequence: 1
@@ -907,7 +897,7 @@ cases:
       revision: 4
       kind: QUESTION
       status: OPEN
-      closeReason: null
+      closeReason:
       content: 배포가 끝났나요?
       createdSequence: 1
       lastEvidenceSequence: 1
@@ -945,22 +935,23 @@ cases:
   shortlist:
   - ordinal: 1
     candidateId: 0K9GVJT2C4Q2B
-    channel: RECENT
+    channel: RECENCY
   - ordinal: 2
     candidateId: 0K9GVJT2C4Q2C
-    channel: RECENT
+    channel: RECENCY
   - ordinal: 3
     candidateId: 0K9GVJT2C4Q2D
-    channel: RECENT
+    channel: RECENCY
   rawOutput:
-    deltas:
-    - operation: CREATE
-      resultKind: QUESTION
+    analysis: (골든은 analysis 를 판정하지 않습니다)
+    creates:
+    - kind: QUESTION
       content: 배포 후 모니터링은 누가 하나요?
+      answers:
       evidence:
       - role: SUPPORTS
-        line: 2
-      contextAnchors: []
+        line: 1
+    updates: []
   expected:
     deltas:
     - operation: CREATE
@@ -985,7 +976,7 @@ cases:
     noteId: 0HZX2K7M9Q4AF
     meetingEnded: false
     maxSequence: 2
-    boundarySequence: null
+    boundarySequence:
     fromSequence: 2
     toSequence: 2
     beforeSequence:
@@ -1002,7 +993,7 @@ cases:
       revision: 9
       kind: DECISION
       status: OPEN
-      closeReason: null
+      closeReason:
       content: 목요일에 배포한다
       createdSequence: 1
       lastEvidenceSequence: 1
@@ -1012,7 +1003,7 @@ cases:
       revision: 4
       kind: QUESTION
       status: OPEN
-      closeReason: null
+      closeReason:
       content: 배포 담당자는 누구인가요?
       createdSequence: 1
       lastEvidenceSequence: 1
@@ -1050,15 +1041,17 @@ cases:
   shortlist:
   - ordinal: 1
     candidateId: 0K9GVJT2C4Q2B
-    channel: RECENT
+    channel: RECENCY
   - ordinal: 2
     candidateId: 0K9GVJT2C4Q2C
-    channel: RECENT
+    channel: RECENCY
   - ordinal: 3
     candidateId: 0K9GVJT2C4Q2D
-    channel: RECENT
+    channel: RECENCY
   rawOutput:
-    deltas: []
+    analysis: (골든은 analysis 를 판정하지 않습니다)
+    creates: []
+    updates: []
   expected:
     deltas: []
     drops: []
@@ -1073,25 +1066,25 @@ cases:
     noteId: 0HZX2K7M9Q4AF
     meetingEnded: false
     maxSequence: 2
-    boundarySequence: null
+    boundarySequence:
     fromSequence: 2
     toSequence: 2
     beforeSequence:
     - segmentId: 0HZX2K7M9Q4AH
       sequence: 1
-      text: 이전 합성 발화
+      text: 결제 API는 목요일에 배포한다
     batch:
     - segmentId: 0K9GVJT2C4Q0A
       sequence: 2
-      text: 네, 결제 API는 목요일 배포 일정으로 확정해서 진행합니다
+      text: 결제 API는 목요일에 배포한다는 기존 결정을 그대로 따르겠습니다
     candidates:
     - candidateId: 0K9GVJT2C4Q2B
       ordinal: 1
       revision: 9
       kind: DECISION
       status: OPEN
-      closeReason: null
-      content: 목요일에 배포한다
+      closeReason:
+      content: 결제 API는 목요일에 배포한다
       createdSequence: 1
       lastEvidenceSequence: 1
       aiSemanticRevisionCount: 0
@@ -1100,7 +1093,7 @@ cases:
       revision: 4
       kind: QUESTION
       status: OPEN
-      closeReason: null
+      closeReason:
       content: 배포가 끝났나요?
       createdSequence: 1
       lastEvidenceSequence: 1
@@ -1117,43 +1110,44 @@ cases:
       aiSemanticRevisionCount: 0
   context:
     windowTexts:
-    - 이전 합성 발화
+    - 결제 API는 목요일에 배포한다
     batchTexts:
-    - 네, 결제 API는 목요일 배포 일정으로 확정해서 진행합니다
+    - 결제 API는 목요일에 배포한다는 기존 결정을 그대로 따르겠습니다
     lineMap:
     - line: 1
       source: WINDOW
       segmentId: 0HZX2K7M9Q4AH
       sequence: 1
       startOffset: 0
-      endOffset: 8
-      renderedTextHash: ed62af12e7f037a283a28e23017a94782e2a4b4e86fb551f754e7580335251a7
+      endOffset: 17
+      renderedTextHash: 4abbfa1167a68191e70c5efaadb4b2ecc0a0121c113ab4b2f0fe0e7ceb63d1df
     - line: 2
       source: BATCH
       segmentId: 0K9GVJT2C4Q0A
       sequence: 2
       startOffset: 0
-      endOffset: 33
-      renderedTextHash: 921c99dc63b61a4e1c83d3487e5567e43f68759b9ff810672e972fe56fccf508
+      endOffset: 36
+      renderedTextHash: 883e5ac8f0ab9457d41298f63893489392b7dfdb77b3ddd036688a3aa33b0ef9
   shortlist:
   - ordinal: 1
     candidateId: 0K9GVJT2C4Q2B
-    channel: RECENT
+    channel: RECENCY
   - ordinal: 2
     candidateId: 0K9GVJT2C4Q2C
-    channel: RECENT
+    channel: RECENCY
   - ordinal: 3
     candidateId: 0K9GVJT2C4Q2D
-    channel: RECENT
+    channel: KEYWORD
   rawOutput:
-    deltas:
-    - operation: REAFFIRM
-      targetOrdinal: 1
-      expectedTargetRevision: 9
+    analysis: (골든은 analysis 를 판정하지 않습니다)
+    creates: []
+    updates:
+    - target: 1
+      mode: CONFIRM
+      content:
       evidence:
       - role: SUPPORTS
-        line: 2
-      contextAnchors: []
+        line: 1
   expected:
     deltas:
     - operation: REAFFIRM
@@ -1178,7 +1172,7 @@ cases:
     noteId: 0HZX2K7M9Q4AF
     meetingEnded: false
     maxSequence: 2
-    boundarySequence: null
+    boundarySequence:
     fromSequence: 2
     toSequence: 2
     beforeSequence:
@@ -1195,7 +1189,7 @@ cases:
       revision: 9
       kind: DECISION
       status: OPEN
-      closeReason: null
+      closeReason:
       content: 목요일에 배포한다
       createdSequence: 1
       lastEvidenceSequence: 1
@@ -1205,7 +1199,7 @@ cases:
       revision: 4
       kind: QUESTION
       status: OPEN
-      closeReason: null
+      closeReason:
       content: 배포가 끝났나요?
       createdSequence: 1
       lastEvidenceSequence: 1
@@ -1243,15 +1237,17 @@ cases:
   shortlist:
   - ordinal: 1
     candidateId: 0K9GVJT2C4Q2B
-    channel: RECENT
-  - ordinal: 2
-    candidateId: 0K9GVJT2C4Q2C
-    channel: RECENT
+    channel: RECENCY
   - ordinal: 3
     candidateId: 0K9GVJT2C4Q2D
-    channel: RECENT
+    channel: KEYWORD
+  - ordinal: 2
+    candidateId: 0K9GVJT2C4Q2C
+    channel: RECENCY
   rawOutput:
-    deltas: []
+    analysis: (골든은 analysis 를 판정하지 않습니다)
+    creates: []
+    updates: []
   expected:
     deltas: []
     drops: []
@@ -1269,7 +1265,7 @@ cases:
     noteId: 0HZX2K7M9Q4AF
     meetingEnded: false
     maxSequence: 2
-    boundarySequence: null
+    boundarySequence:
     fromSequence: 2
     toSequence: 2
     beforeSequence:
@@ -1286,7 +1282,7 @@ cases:
       revision: 9
       kind: DECISION
       status: OPEN
-      closeReason: null
+      closeReason:
       content: 목요일에 배포한다
       createdSequence: 1
       lastEvidenceSequence: 1
@@ -1296,7 +1292,7 @@ cases:
       revision: 4
       kind: QUESTION
       status: OPEN
-      closeReason: null
+      closeReason:
       content: 배포가 끝났나요?
       createdSequence: 1
       lastEvidenceSequence: 1
@@ -1334,15 +1330,17 @@ cases:
   shortlist:
   - ordinal: 1
     candidateId: 0K9GVJT2C4Q2B
-    channel: RECENT
+    channel: RECENCY
   - ordinal: 2
     candidateId: 0K9GVJT2C4Q2C
-    channel: RECENT
+    channel: RECENCY
   - ordinal: 3
     candidateId: 0K9GVJT2C4Q2D
-    channel: RECENT
+    channel: RECENCY
   rawOutput:
-    deltas: []
+    analysis: (골든은 analysis 를 판정하지 않습니다)
+    creates: []
+    updates: []
   expected:
     deltas: []
     drops: []
@@ -1360,7 +1358,7 @@ cases:
     noteId: 0HZX2K7M9Q4AF
     meetingEnded: false
     maxSequence: 2
-    boundarySequence: null
+    boundarySequence:
     fromSequence: 2
     toSequence: 2
     beforeSequence:
@@ -1377,7 +1375,7 @@ cases:
       revision: 9
       kind: DECISION
       status: OPEN
-      closeReason: null
+      closeReason:
       content: 목요일에 배포한다
       createdSequence: 1
       lastEvidenceSequence: 1
@@ -1387,7 +1385,7 @@ cases:
       revision: 4
       kind: QUESTION
       status: OPEN
-      closeReason: null
+      closeReason:
       content: 배포가 끝났나요?
       createdSequence: 1
       lastEvidenceSequence: 1
@@ -1425,15 +1423,17 @@ cases:
   shortlist:
   - ordinal: 1
     candidateId: 0K9GVJT2C4Q2B
-    channel: RECENT
+    channel: RECENCY
   - ordinal: 2
     candidateId: 0K9GVJT2C4Q2C
-    channel: RECENT
+    channel: RECENCY
   - ordinal: 3
     candidateId: 0K9GVJT2C4Q2D
-    channel: RECENT
+    channel: RECENCY
   rawOutput:
-    deltas: []
+    analysis: (골든은 analysis 를 판정하지 않습니다)
+    creates: []
+    updates: []
   expected:
     deltas: []
     drops: []
@@ -1452,7 +1452,7 @@ cases:
     noteId: 0HZX2K7M9Q4AF
     meetingEnded: false
     maxSequence: 2
-    boundarySequence: null
+    boundarySequence:
     fromSequence: 2
     toSequence: 2
     beforeSequence:
@@ -1469,7 +1469,7 @@ cases:
       revision: 9
       kind: DECISION
       status: OPEN
-      closeReason: null
+      closeReason:
       content: 목요일에 배포한다
       createdSequence: 1
       lastEvidenceSequence: 1
@@ -1479,7 +1479,7 @@ cases:
       revision: 4
       kind: QUESTION
       status: OPEN
-      closeReason: null
+      closeReason:
       content: 배포가 끝났나요?
       createdSequence: 1
       lastEvidenceSequence: 1
@@ -1517,15 +1517,17 @@ cases:
   shortlist:
   - ordinal: 1
     candidateId: 0K9GVJT2C4Q2B
-    channel: RECENT
-  - ordinal: 2
-    candidateId: 0K9GVJT2C4Q2C
-    channel: RECENT
+    channel: RECENCY
   - ordinal: 3
     candidateId: 0K9GVJT2C4Q2D
-    channel: RECENT
+    channel: KEYWORD
+  - ordinal: 2
+    candidateId: 0K9GVJT2C4Q2C
+    channel: RECENCY
   rawOutput:
-    deltas: []
+    analysis: (골든은 analysis 를 판정하지 않습니다)
+    creates: []
+    updates: []
   expected:
     deltas: []
     drops: []
@@ -1544,7 +1546,7 @@ cases:
     noteId: 0HZX2K7M9Q4AF
     meetingEnded: false
     maxSequence: 2
-    boundarySequence: null
+    boundarySequence:
     fromSequence: 2
     toSequence: 2
     beforeSequence:
@@ -1561,7 +1563,7 @@ cases:
       revision: 9
       kind: DECISION
       status: OPEN
-      closeReason: null
+      closeReason:
       content: 목요일에 배포한다
       createdSequence: 1
       lastEvidenceSequence: 1
@@ -1571,7 +1573,7 @@ cases:
       revision: 4
       kind: QUESTION
       status: OPEN
-      closeReason: null
+      closeReason:
       content: 배포가 끝났나요?
       createdSequence: 1
       lastEvidenceSequence: 1
@@ -1609,15 +1611,17 @@ cases:
   shortlist:
   - ordinal: 1
     candidateId: 0K9GVJT2C4Q2B
-    channel: RECENT
-  - ordinal: 2
-    candidateId: 0K9GVJT2C4Q2C
-    channel: RECENT
+    channel: RECENCY
   - ordinal: 3
     candidateId: 0K9GVJT2C4Q2D
-    channel: RECENT
+    channel: KEYWORD
+  - ordinal: 2
+    candidateId: 0K9GVJT2C4Q2C
+    channel: RECENCY
   rawOutput:
-    deltas: []
+    analysis: (골든은 analysis 를 판정하지 않습니다)
+    creates: []
+    updates: []
   expected:
     deltas: []
     drops: []
@@ -1633,7 +1637,7 @@ cases:
     noteId: 0HZX2K7M9Q4AF
     meetingEnded: false
     maxSequence: 2
-    boundarySequence: null
+    boundarySequence:
     fromSequence: 2
     toSequence: 2
     beforeSequence:
@@ -1650,7 +1654,7 @@ cases:
       revision: 9
       kind: DECISION
       status: OPEN
-      closeReason: null
+      closeReason:
       content: 목요일에 배포한다
       createdSequence: 1
       lastEvidenceSequence: 1
@@ -1660,7 +1664,7 @@ cases:
       revision: 4
       kind: QUESTION
       status: OPEN
-      closeReason: null
+      closeReason:
       content: 배포 담당자는 누구인가요?
       createdSequence: 1
       lastEvidenceSequence: 1
@@ -1698,15 +1702,17 @@ cases:
   shortlist:
   - ordinal: 1
     candidateId: 0K9GVJT2C4Q2B
-    channel: RECENT
+    channel: RECENCY
   - ordinal: 2
     candidateId: 0K9GVJT2C4Q2C
-    channel: RECENT
+    channel: RECENCY
   - ordinal: 3
     candidateId: 0K9GVJT2C4Q2D
-    channel: RECENT
+    channel: RECENCY
   rawOutput:
-    deltas: []
+    analysis: (골든은 analysis 를 판정하지 않습니다)
+    creates: []
+    updates: []
   expected:
     deltas: []
     drops: []
@@ -1724,7 +1730,7 @@ cases:
     noteId: 0HZX2K7M9Q4AF
     meetingEnded: false
     maxSequence: 2
-    boundarySequence: null
+    boundarySequence:
     fromSequence: 2
     toSequence: 2
     beforeSequence:
@@ -1741,7 +1747,7 @@ cases:
       revision: 9
       kind: DECISION
       status: OPEN
-      closeReason: null
+      closeReason:
       content: 목요일에 배포한다
       createdSequence: 1
       lastEvidenceSequence: 1
@@ -1751,7 +1757,7 @@ cases:
       revision: 4
       kind: QUESTION
       status: OPEN
-      closeReason: null
+      closeReason:
       content: 배포가 끝났나요?
       createdSequence: 1
       lastEvidenceSequence: 1
@@ -1789,22 +1795,23 @@ cases:
   shortlist:
   - ordinal: 1
     candidateId: 0K9GVJT2C4Q2B
-    channel: RECENT
+    channel: RECENCY
   - ordinal: 2
     candidateId: 0K9GVJT2C4Q2C
-    channel: RECENT
+    channel: RECENCY
   - ordinal: 3
     candidateId: 0K9GVJT2C4Q2D
-    channel: RECENT
+    channel: RECENCY
   rawOutput:
-    deltas:
-    - operation: CREATE
-      resultKind: ISSUE
+    analysis: (골든은 analysis 를 판정하지 않습니다)
+    creates:
+    - kind: ISSUE
       content: 장애 대응 runbook이 비어 있다
+      answers:
       evidence:
       - role: SUPPORTS
-        line: 2
-      contextAnchors: []
+        line: 1
+    updates: []
   expected:
     deltas:
     - operation: CREATE
@@ -1834,7 +1841,7 @@ cases:
     noteId: 0HZX2K7M9Q4AF
     meetingEnded: false
     maxSequence: 2
-    boundarySequence: null
+    boundarySequence:
     fromSequence: 2
     toSequence: 2
     beforeSequence:
@@ -1851,7 +1858,7 @@ cases:
       revision: 9
       kind: DECISION
       status: OPEN
-      closeReason: null
+      closeReason:
       content: 목요일에 배포한다
       createdSequence: 1
       lastEvidenceSequence: 1
@@ -1861,7 +1868,7 @@ cases:
       revision: 4
       kind: QUESTION
       status: OPEN
-      closeReason: null
+      closeReason:
       content: 배포가 끝났나요?
       createdSequence: 1
       lastEvidenceSequence: 1
@@ -1899,22 +1906,23 @@ cases:
   shortlist:
   - ordinal: 1
     candidateId: 0K9GVJT2C4Q2B
-    channel: RECENT
+    channel: RECENCY
   - ordinal: 2
     candidateId: 0K9GVJT2C4Q2C
-    channel: RECENT
+    channel: RECENCY
   - ordinal: 3
     candidateId: 0K9GVJT2C4Q2D
-    channel: RECENT
+    channel: RECENCY
   rawOutput:
-    deltas:
-    - operation: CREATE
-      resultKind: ISSUE
+    analysis: (골든은 analysis 를 판정하지 않습니다)
+    creates:
+    - kind: ISSUE
       content: 고객 공지 문구가 아직 없다
+      answers:
       evidence:
       - role: SUPPORTS
-        line: 2
-      contextAnchors: []
+        line: 1
+    updates: []
   expected:
     deltas:
     - operation: CREATE
@@ -1943,7 +1951,7 @@ cases:
     noteId: 0HZX2K7M9Q4AF
     meetingEnded: false
     maxSequence: 2
-    boundarySequence: null
+    boundarySequence:
     fromSequence: 2
     toSequence: 2
     beforeSequence:
@@ -1960,7 +1968,7 @@ cases:
       revision: 9
       kind: DECISION
       status: OPEN
-      closeReason: null
+      closeReason:
       content: 목요일에 배포한다
       createdSequence: 1
       lastEvidenceSequence: 1
@@ -1970,7 +1978,7 @@ cases:
       revision: 4
       kind: QUESTION
       status: OPEN
-      closeReason: null
+      closeReason:
       content: 배포가 끝났나요?
       createdSequence: 1
       lastEvidenceSequence: 1
@@ -2008,22 +2016,23 @@ cases:
   shortlist:
   - ordinal: 1
     candidateId: 0K9GVJT2C4Q2B
-    channel: RECENT
+    channel: RECENCY
   - ordinal: 2
     candidateId: 0K9GVJT2C4Q2C
-    channel: RECENT
+    channel: RECENCY
   - ordinal: 3
     candidateId: 0K9GVJT2C4Q2D
-    channel: RECENT
+    channel: RECENCY
   rawOutput:
-    deltas:
-    - operation: CREATE
-      resultKind: INSIGHT
+    analysis: (골든은 analysis 를 판정하지 않습니다)
+    creates:
+    - kind: INSIGHT
       content: 지연 알림이 없으면 온콜 대응이 늦어진다
+      answers:
       evidence:
       - role: SUPPORTS
-        line: 2
-      contextAnchors: []
+        line: 1
+    updates: []
   expected:
     deltas:
     - operation: CREATE
@@ -2047,7 +2056,7 @@ cases:
     noteId: 0HZX2K7M9Q4AF
     meetingEnded: false
     maxSequence: 2
-    boundarySequence: null
+    boundarySequence:
     fromSequence: 2
     toSequence: 2
     beforeSequence:
@@ -2064,7 +2073,7 @@ cases:
       revision: 9
       kind: DECISION
       status: OPEN
-      closeReason: null
+      closeReason:
       content: 목요일에 배포한다
       createdSequence: 1
       lastEvidenceSequence: 1
@@ -2074,7 +2083,7 @@ cases:
       revision: 4
       kind: QUESTION
       status: OPEN
-      closeReason: null
+      closeReason:
       content: 배포 완료 상태, 고객 공지 blocker, 다음 회의 안건, 모니터링 담당자는 각각 무엇인가요?
       createdSequence: 1
       lastEvidenceSequence: 1
@@ -2112,43 +2121,41 @@ cases:
   shortlist:
   - ordinal: 1
     candidateId: 0K9GVJT2C4Q2B
-    channel: RECENT
+    channel: RECENCY
   - ordinal: 2
     candidateId: 0K9GVJT2C4Q2C
-    channel: RECENT
+    channel: KEYWORD
   - ordinal: 3
     candidateId: 0K9GVJT2C4Q2D
-    channel: RECENT
+    channel: RECENCY
   rawOutput:
-    deltas:
-    - operation: CREATE
-      resultKind: STATUS_REPORT
+    analysis: (골든은 analysis 를 판정하지 않습니다)
+    creates:
+    - kind: STATUS_REPORT
       content: 결제 API 배포가 완료됐다
+      answers:
       evidence:
       - role: SUPPORTS
-        line: 2
-      contextAnchors: []
-    - operation: CREATE
-      resultKind: ISSUE
+        line: 1
+    - kind: ISSUE
       content: QA 승인 지연이 고객 공지를 막고 있다
+      answers:
       evidence:
       - role: SUPPORTS
-        line: 2
-      contextAnchors: []
-    - operation: CREATE
-      resultKind: AGENDA
+        line: 1
+    - kind: AGENDA
       content: 다음 회의에서 장애 회고 일정을 논의한다
+      answers:
       evidence:
       - role: SUPPORTS
-        line: 2
-      contextAnchors: []
-    - operation: CREATE
-      resultKind: ACTION_ITEM
+        line: 1
+    - kind: ACTION_ITEM
       content: 민수가 금요일까지 모니터링 담당자를 확인한다
+      answers:
       evidence:
       - role: SUPPORTS
-        line: 2
-      contextAnchors: []
+        line: 1
+    updates: []
   expected:
     deltas:
     - operation: CREATE
@@ -2202,7 +2209,7 @@ cases:
     noteId: 0HZX2K7M9Q4AF
     meetingEnded: false
     maxSequence: 5
-    boundarySequence: null
+    boundarySequence:
     fromSequence: 2
     toSequence: 5
     beforeSequence:
@@ -2228,7 +2235,7 @@ cases:
       revision: 9
       kind: DECISION
       status: OPEN
-      closeReason: null
+      closeReason:
       content: 목요일에 배포한다
       createdSequence: 1
       lastEvidenceSequence: 1
@@ -2238,7 +2245,7 @@ cases:
       revision: 4
       kind: QUESTION
       status: OPEN
-      closeReason: null
+      closeReason:
       content: 결제 API 배포 완료 검증 네 가지가 모두 통과했나요?
       createdSequence: 1
       lastEvidenceSequence: 1
@@ -2300,63 +2307,57 @@ cases:
   shortlist:
   - ordinal: 1
     candidateId: 0K9GVJT2C4Q2B
-    channel: RECENT
+    channel: RECENCY
   - ordinal: 2
     candidateId: 0K9GVJT2C4Q2C
-    channel: RECENT
+    channel: KEYWORD
   - ordinal: 3
     candidateId: 0K9GVJT2C4Q2D
-    channel: RECENT
+    channel: RECENCY
   rawOutput:
-    deltas:
-    - operation: RESOLVE
-      targetOrdinal: 2
-      expectedTargetRevision: 4
-      results:
-      - resultKind: STATUS_REPORT
-        content: 결제 API 배포 완료 검증 네 가지가 모두 통과했다
-        evidence:
-        - role: SUPPORTS
-          line: 2
-        - role: SUPPORTS
-          line: 3
-        - role: SUPPORTS
-          line: 4
-        - role: SUPPORTS
-          line: 5
-        contextAnchors: []
-    - operation: CREATE
-      resultKind: STATUS_REPORT
+    analysis: (골든은 analysis 를 판정하지 않습니다)
+    creates:
+    - kind: STATUS_REPORT
+      content: 결제 API 배포 완료 검증 네 가지가 모두 통과했다
+      answers: 2
+      evidence:
+      - role: SUPPORTS
+        line: 1
+      - role: SUPPORTS
+        line: 2
+      - role: SUPPORTS
+        line: 3
+      - role: SUPPORTS
+        line: 4
+    - kind: STATUS_REPORT
       content: 결제 API health check가 성공했다
+      answers:
+      evidence:
+      - role: SUPPORTS
+        line: 1
+    - kind: STATUS_REPORT
+      content: 결제 smoke test가 통과했다
+      answers:
       evidence:
       - role: SUPPORTS
         line: 2
-      contextAnchors: []
-    - operation: CREATE
-      resultKind: STATUS_REPORT
-      content: 결제 smoke test가 통과했다
+    - kind: STATUS_REPORT
+      content: 결제 error rate가 기준 이하다
+      answers:
       evidence:
       - role: SUPPORTS
         line: 3
-      contextAnchors: []
-    - operation: CREATE
-      resultKind: STATUS_REPORT
-      content: 결제 error rate가 기준 이하다
+    - kind: STATUS_REPORT
+      content: 결제 rollback alarm이 정상이다
+      answers:
       evidence:
       - role: SUPPORTS
         line: 4
-      contextAnchors: []
-    - operation: CREATE
-      resultKind: STATUS_REPORT
-      content: 결제 rollback alarm이 정상이다
-      evidence:
-      - role: SUPPORTS
-        line: 5
-      contextAnchors: []
+    updates: []
   expected:
     deltas:
     - operation: CREATE
-      outputOrdinal: 1
+      outputOrdinal: 0
       resultKind: STATUS_REPORT
       content: 결제 API health check가 성공했다
       evidence:
@@ -2365,7 +2366,7 @@ cases:
         segmentId: 0K9GVJT2C4Q0A
       contextAnchors: []
     - operation: CREATE
-      outputOrdinal: 2
+      outputOrdinal: 1
       resultKind: STATUS_REPORT
       content: 결제 smoke test가 통과했다
       evidence:
@@ -2374,7 +2375,7 @@ cases:
         segmentId: 0K9GVJT2C4Q0B
       contextAnchors: []
     - operation: CREATE
-      outputOrdinal: 3
+      outputOrdinal: 2
       resultKind: STATUS_REPORT
       content: 결제 error rate가 기준 이하다
       evidence:
@@ -2383,7 +2384,7 @@ cases:
         segmentId: 0K9GVJT2C4Q0C
       contextAnchors: []
     - operation: CREATE
-      outputOrdinal: 4
+      outputOrdinal: 3
       resultKind: STATUS_REPORT
       content: 결제 rollback alarm이 정상이다
       evidence:
@@ -2392,7 +2393,7 @@ cases:
         segmentId: 0K9GVJT2C4Q0D
       contextAnchors: []
     drops:
-    - outputOrdinal: 0
+    - outputOrdinal: 4
       reason: SCHEMA_INVALID
     rawDeltaCount: 5
     semanticUnitCount: 4
@@ -2400,205 +2401,3 @@ cases:
     partialInvalid: true
     rawDeltaSaturated: false
     semanticUnitSaturated: false
-- name: capacity_semantic_unit_limit
-  snapshot:
-    snapshotKey: aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
-    noteId: 0HZX2K7M9Q4AF
-    meetingEnded: false
-    maxSequence: 2
-    boundarySequence: null
-    fromSequence: 2
-    toSequence: 2
-    beforeSequence:
-    - segmentId: 0HZX2K7M9Q4AH
-      sequence: 1
-      text: 이전 합성 발화
-    batch:
-    - segmentId: 0K9GVJT2C4Q0A
-      sequence: 2
-      text: 배포 지역은 서울로 확정했습니다. 점진 배포 비율은 10%로 정했습니다. 오류율 3%를 rollback 기준으로 정했습니다. 배포 담당자는 민수로 정했습니다. 배포 시각은 금요일 오후로 정했습니다. 장애 알림은 온콜 channel로 보내기로 했습니다. 결제 API 배포가 완료됐습니다. QA 승인 지연이 고객 공지를 막고 있습니다
-    candidates:
-    - candidateId: 0K9GVJT2C4Q2B
-      ordinal: 1
-      revision: 9
-      kind: DECISION
-      status: OPEN
-      closeReason: null
-      content: 목요일에 배포한다
-      createdSequence: 1
-      lastEvidenceSequence: 1
-      aiSemanticRevisionCount: 0
-    - candidateId: 0K9GVJT2C4Q2C
-      ordinal: 2
-      revision: 4
-      kind: QUESTION
-      status: OPEN
-      closeReason: null
-      content: 결제 API 배포 완료 여부와 고객 공지 blocker는 무엇인가요?
-      createdSequence: 1
-      lastEvidenceSequence: 1
-      aiSemanticRevisionCount: 0
-    - candidateId: 0K9GVJT2C4Q2D
-      ordinal: 3
-      revision: 2
-      kind: DECISION
-      status: CLOSED
-      closeReason: RETRACTED
-      content: 닫힌 결정
-      createdSequence: 1
-      lastEvidenceSequence: 1
-      aiSemanticRevisionCount: 0
-  context:
-    windowTexts:
-    - 이전 합성 발화
-    batchTexts:
-    - 배포 지역은 서울로 확정했습니다. 점진 배포 비율은 10%로 정했습니다. 오류율 3%를 rollback 기준으로 정했습니다. 배포 담당자는 민수로 정했습니다. 배포 시각은 금요일 오후로 정했습니다. 장애 알림은 온콜 channel로 보내기로 했습니다. 결제 API 배포가 완료됐습니다. QA 승인 지연이 고객 공지를 막고 있습니다
-    lineMap:
-    - line: 1
-      source: WINDOW
-      segmentId: 0HZX2K7M9Q4AH
-      sequence: 1
-      startOffset: 0
-      endOffset: 8
-      renderedTextHash: ed62af12e7f037a283a28e23017a94782e2a4b4e86fb551f754e7580335251a7
-    - line: 2
-      source: BATCH
-      segmentId: 0K9GVJT2C4Q0A
-      sequence: 2
-      startOffset: 0
-      endOffset: 184
-      renderedTextHash: 44228f29130391ce2fc008ff403f904616a0349970eeec6cb20618fcc2172954
-  shortlist:
-  - ordinal: 1
-    candidateId: 0K9GVJT2C4Q2B
-    channel: RECENT
-  - ordinal: 2
-    candidateId: 0K9GVJT2C4Q2C
-    channel: RECENT
-  - ordinal: 3
-    candidateId: 0K9GVJT2C4Q2D
-    channel: RECENT
-  rawOutput:
-    deltas:
-    - operation: CREATE
-      resultKind: DECISION
-      content: 배포 지역은 서울로 확정했다
-      evidence:
-      - role: SUPPORTS
-        line: 2
-      contextAnchors: []
-    - operation: CREATE
-      resultKind: DECISION
-      content: 점진 배포 비율은 10%로 정했다
-      evidence:
-      - role: SUPPORTS
-        line: 2
-      contextAnchors: []
-    - operation: CREATE
-      resultKind: DECISION
-      content: 오류율 3%를 rollback 기준으로 정했다
-      evidence:
-      - role: SUPPORTS
-        line: 2
-      contextAnchors: []
-    - operation: CREATE
-      resultKind: DECISION
-      content: 배포 담당자는 민수로 정했다
-      evidence:
-      - role: SUPPORTS
-        line: 2
-      contextAnchors: []
-    - operation: CREATE
-      resultKind: DECISION
-      content: 배포 시각은 금요일 오후로 정했다
-      evidence:
-      - role: SUPPORTS
-        line: 2
-      contextAnchors: []
-    - operation: CREATE
-      resultKind: DECISION
-      content: 장애 알림은 온콜 channel로 보내기로 했다
-      evidence:
-      - role: SUPPORTS
-        line: 2
-      contextAnchors: []
-    - operation: RESOLVE
-      targetOrdinal: 2
-      expectedTargetRevision: 4
-      results:
-      - resultKind: STATUS_REPORT
-        content: 결제 API 배포가 완료됐다
-        evidence:
-        - role: SUPPORTS
-          line: 2
-        contextAnchors: []
-      - resultKind: ISSUE
-        content: QA 승인 지연이 고객 공지를 막고 있다
-        evidence:
-        - role: SUPPORTS
-          line: 2
-        contextAnchors: []
-  expected:
-    deltas:
-    - operation: CREATE
-      outputOrdinal: 0
-      resultKind: DECISION
-      content: 배포 지역은 서울로 확정했다
-      evidence:
-      - role: SUPPORTS
-        line: 2
-        segmentId: 0K9GVJT2C4Q0A
-      contextAnchors: []
-    - operation: CREATE
-      outputOrdinal: 1
-      resultKind: DECISION
-      content: 점진 배포 비율은 10%로 정했다
-      evidence:
-      - role: SUPPORTS
-        line: 2
-        segmentId: 0K9GVJT2C4Q0A
-      contextAnchors: []
-    - operation: CREATE
-      outputOrdinal: 2
-      resultKind: DECISION
-      content: 오류율 3%를 rollback 기준으로 정했다
-      evidence:
-      - role: SUPPORTS
-        line: 2
-        segmentId: 0K9GVJT2C4Q0A
-      contextAnchors: []
-    - operation: CREATE
-      outputOrdinal: 3
-      resultKind: DECISION
-      content: 배포 담당자는 민수로 정했다
-      evidence:
-      - role: SUPPORTS
-        line: 2
-        segmentId: 0K9GVJT2C4Q0A
-      contextAnchors: []
-    - operation: CREATE
-      outputOrdinal: 4
-      resultKind: DECISION
-      content: 배포 시각은 금요일 오후로 정했다
-      evidence:
-      - role: SUPPORTS
-        line: 2
-        segmentId: 0K9GVJT2C4Q0A
-      contextAnchors: []
-    - operation: CREATE
-      outputOrdinal: 5
-      resultKind: DECISION
-      content: 장애 알림은 온콜 channel로 보내기로 했다
-      evidence:
-      - role: SUPPORTS
-        line: 2
-        segmentId: 0K9GVJT2C4Q0A
-      contextAnchors: []
-    drops:
-    - outputOrdinal: 6
-      reason: SEMANTIC_UNIT_LIMIT
-    rawDeltaCount: 7
-    semanticUnitCount: 6
-    rawDeltaSaturated: true
-    semanticUnitSaturated: true
-    partialInvalid: true

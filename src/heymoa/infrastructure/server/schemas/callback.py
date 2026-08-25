@@ -15,6 +15,7 @@ __all__ = [
     "FailedCallback",
     "MeetingItemBody",
     "MeetingItemKind",
+    "SourceCandidateBody",
     "SucceededCallback",
 ]
 
@@ -56,9 +57,29 @@ Evidence = Annotated[
 """
 
 
+class SourceCandidateBody(ServerBody):
+    """이 항목이 채택한 회의 중 후보입니다.
+
+    **비어 있는 것이 정상입니다.** 종료 분석은 전사를 그대로 읽으므로 원장이 못 잡은 것을
+    잡고, 그때는 채택한 후보가 없습니다.
+    """
+
+    candidate_id: Annotated[
+        str, WithJsonSchema({"type": "string", "minLength": 1, "maxLength": 32})
+    ]
+    revision: Annotated[int, WithJsonSchema({"type": "integer", "minimum": 1})]
+
+
 class MeetingItemBody(ServerBody):
     content: Content
     evidence: Evidence
+    source_candidates: list[SourceCandidateBody] | None = None
+    """이 항목이 채택한 원장 후보입니다. **채택이 없으면 이 키가 통째로 빠집니다.**
+
+    비었을 때 키를 보내지 않는 것이 배포 순서를 지켜 줍니다 — 이 키는 원장을 실제로 읽은
+    실행에서만 생기고, 원장은 heymoa-server가 보내야 오므로 **server가 준비되기 전에는
+    나갈 수가 없습니다.** 받는 쪽이 모르는 필드에 엄격해도 안전합니다.
+    """
 
 
 class AnalysisSectionBody(ServerBody):
@@ -81,7 +102,17 @@ class SucceededCallback(ServerBody):
                 AnalysisSectionBody(
                     kind=kind,
                     items=[
-                        MeetingItemBody(content=item.content, evidence=list(item.evidence))
+                        MeetingItemBody(
+                            content=item.content,
+                            evidence=list(item.evidence),
+                            source_candidates=[
+                                SourceCandidateBody(
+                                    candidate_id=source.candidate_id, revision=source.revision
+                                )
+                                for source in item.source_candidates
+                            ]
+                            or None,
+                        )
                         for item in result.sections.get(key, ())
                     ],
                 )

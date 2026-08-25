@@ -44,11 +44,23 @@ async def create_analysis(
         )
     job = payload.to_job(target)
     logger.info(
-        "분석을 접수했습니다: analysis_id=%s note_id=%s segments=%d",
+        "분석을 접수했습니다: analysis_id=%s note_id=%s segments=%d candidates=%d snapshot_key=%s",
         job.analysis_id,
         job.note_id,
         len(job.transcript.segments),
+        len(job.ledger.candidates) if job.ledger else 0,
+        job.ledger.snapshot_key if job.ledger else None,
     )
+    # **버린 원장도 반드시 남깁니다.** 조용히 버리면 요약이 왜 원장을 안 봤는지 못 밝힙니다.
+    # 사유는 종류가 적은 값입니다 — 지표 축으로 그대로 씁니다. 어느 후보가 걸렸는지는
+    # 안 적습니다. 본문이 전사이고 개인정보입니다.
+    if (rejection := payload.ledger_outcome()[1]) is not None:
+        logger.warning(
+            "원장을 쓰지 않고 전사만으로 분석합니다: analysis_id=%s reason=%s candidates=%d",
+            job.analysis_id,
+            rejection.value,
+            len(payload.candidate_ledger.candidates) if payload.candidate_ledger else 0,
+        )
     # **버린 행은 반드시 남깁니다.** 조용히 버리면 요약이 왜 짧은지 나중에 못 밝힙니다.
     # 사유별 개수만 남기고 본문은 안 남깁니다. 전사는 개인정보입니다.
     if discarded := payload.discarded():

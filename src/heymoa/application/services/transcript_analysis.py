@@ -60,10 +60,21 @@ class TranscriptAnalysisService:
             await self._tell_succeeded(job, kept)
             return
 
+        # **어느 원장으로 돌렸는지 남깁니다.** 뒤 요청이 다른 원장을 들고 와도 이 줄은
+        # 안 바뀝니다 — 보관된 결과는 재분석 없이 그대로 나가기 때문입니다.
+        if job.ledger is not None:
+            logger.info(
+                "원장을 함께 읽습니다: analysis_id=%s candidates=%d snapshot_key=%s",
+                job.analysis_id,
+                len(job.ledger.candidates),
+                job.ledger.snapshot_key,
+            )
         started = time.perf_counter()
         async with self._alongside(job) as indexing:
             try:
-                result = await self._analyzer.analyze(job.transcript, run_key=job.analysis_id)
+                result = await self._analyzer.analyze(
+                    job.transcript, ledger=job.ledger, run_key=job.analysis_id
+                )
             # 종료 신호(`CancelledError`)는 `BaseException`이라 여기 안 걸리고 위로
             # 올라갑니다. 내려가는 중에 알리면 받는 쪽이 끝난 일로 압니다.
             except Exception as exc:  # noqa: BLE001

@@ -50,6 +50,18 @@ class ClassificationSnapshot:
     boundary_sequence: int | None
     from_sequence: int
     to_sequence: int
+
+    context_from_sequence: int | None
+    """이전 전사를 **어디서부터 받았는지**입니다. 이전 전사가 없으면 `None`입니다.
+
+    **렌더 범위와 다릅니다.** 렌더는 300-token 예산에서 잘리므로 line map의 WINDOW는 이보다
+    좁을 수 있습니다. `snapshotKey`는 발행한 스냅샷을 묶은 값이라 받는 쪽이 이 값으로 같은
+    스냅샷을 다시 세워야 합니다 — 렌더 결과로 되짚으면 반드시 갈립니다.
+
+    **기본값을 두지 않습니다.** 계약이 required nullable이라 안 싣는 producer가 있으면
+    그것이 드러나야 합니다.
+    """
+
     batch: tuple[TranscriptSegment, ...]
     before_sequence: tuple[TranscriptSegment, ...]
     candidates: tuple[CandidateHead, ...]
@@ -176,6 +188,14 @@ class ClassificationResult:
     prompt_version: str
     tokenizer_version: str
     shortlist_version: str
+    analysis: str = ""
+    """모델이 두 배열보다 먼저 채운 칸입니다.  **진단용이고 wire payload 에 안 실립니다.**
+
+    이것이 없으면 아무것도 안 낸 cycle 을 개수로만 셀 수 있습니다 — 우리 회의 표본에서
+    628 중 263 (41.9%) 이 그랬고, AI Hub 대조군에서는 547 중 43 (7.9%) 이었습니다.
+    5 배 차이의 이유를 「내용이 없었다 / 전사를 못 읽었다 / 프롬프트가 보수적이다」로
+    가르려면 그 cycle 이 무엇을 보고 무슨 생각을 했는지가 있어야 합니다.
+    """
 
 
 def validate_snapshot(snapshot: ClassificationSnapshot, tokenizer: _TextMeasure) -> None:

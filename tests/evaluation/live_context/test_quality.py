@@ -9,7 +9,6 @@ from tests.evaluation.conftest import RunLiveContext
 from tests.evaluation.live_context.cases import AnnotatedCaseSet, Split
 from tests.evaluation.live_context.quality import (
     CaseEvaluation,
-    QualityReport,
     V2EntryReport,
     actual_units,
     evaluate_quality,
@@ -50,9 +49,6 @@ async def test_pinned_live_context_semantic_quality(
     payload = _v2_entry_payload(report.v2_entry)
     record_property("app452_v2_entry", payload)
     print(f"APP452_V2_ENTRY={payload}")
-    quality = _quality_payload(report)
-    record_property("app452_quality", quality)
-    print(f"APP452_QUALITY={quality}")
     require_quality(report)
 
 
@@ -64,9 +60,4 @@ def _requested_split() -> Split:
 
 
 def _v2_entry_payload(report: V2EntryReport) -> str:
-    return json.dumps(asdict(report), ensure_ascii=False, sort_keys=True)
-
-
-def _quality_payload(report: QualityReport) -> str:
-    """kind·회의 유형·phenomenon 단면을 표본 수까지 남깁니다. 점수와 개수뿐입니다."""
     return json.dumps(asdict(report), ensure_ascii=False, sort_keys=True)

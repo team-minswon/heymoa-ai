@@ -16,7 +16,7 @@ from heymoa.infrastructure.server.auth import INTERNAL_TOKEN_HEADER
 from heymoa.infrastructure.server.notifier import HttpAnalysisNotifier
 from tests.factories.transcripts import RESULT, items, result
 
-ANALYSIS_ID = "01JABCDEFGHIJ"
+ANALYSIS_ID = "0K9GVJT2C4Q1Z"
 URL = f"http://server/internal/v1/callbacks/analyses/{ANALYSIS_ID}"
 TOKEN = "shared-secret"  # noqa: S105
 TRUSTED = CallbackTarget(url=URL, token=TOKEN)

@@ -1,0 +1,297 @@
+import logging
+import time
+from collections.abc import Callable
+from contextlib import AbstractContextManager
+from dataclasses import dataclass, replace
+from datetime import UTC, datetime, timedelta
+from typing import Any
+
+from anyio import fail_after
+
+from heymoa.application.dto.live_dispatch import (
+    LiveProgress,
+    PreparedAttempt,
+    SegmentPage,
+)
+from heymoa.application.identifiers.tsid import Tsid, new_tsid
+from heymoa.application.interfaces.live.classifier import ContextClassifier
+from heymoa.application.interfaces.live.errors import (
+    LiveAuthError,
+    LiveContractError,
+    LiveRetryableError,
+    LiveSnapshotStoppedError,
+)
+from heymoa.application.interfaces.live.payloads import ApplyPayloadCodec
+from heymoa.application.interfaces.live.progress import LiveProgressRepository
+from heymoa.application.interfaces.live.runs import LiveRuns
+from heymoa.application.interfaces.live.source import LiveSource
+from heymoa.application.interfaces.live.tokenizer import TokenCodec
+from heymoa.application.interfaces.locking import SingleFlight
+from heymoa.application.policies.live_batching import select_batch
+from heymoa.application.services.live_dispatch.candidates import (
+    DispatchCandidate,
+    load_candidates,
+)
+from heymoa.application.services.live_dispatch.deadlines import Deadline
+from heymoa.application.services.live_dispatch.execution import AttemptExecutor
+from heymoa.application.services.live_dispatch.models import (
+    DispatchNoteReport,
+    DispatchTickReport,
+    DispatchTimings,
+    ExpectedSnapshot,
+    PendingAttempt,
+)
+from heymoa.application.services.live_dispatch.validation import (
+    validate_discovery,
+    validate_page,
+)
+from heymoa.domain.value_objects.live_dispatch import AttemptStatus, LaneStatus
+
+__all__ = ["LiveDispatchService"]
+
+logger = logging.getLogger(__name__)
+
+
+def _fail_after(seconds: float) -> AbstractContextManager[Any]:
+    return fail_after(seconds)
+
+
+def _shielded_fail_after(seconds: float) -> AbstractContextManager[Any]:
+    return fail_after(seconds, shield=True)
+
+
+@dataclass(frozen=True, slots=True)
+class _Dependencies:
+    source: LiveSource
+    repository: LiveProgressRepository
+    tokenizer: TokenCodec
+    running: SingleFlight
+    token_threshold: int
+    time_threshold: timedelta
+
+
+class LiveDispatchService:
+    def __init__(
+        self,
+        source: LiveSource,
+        runs: LiveRuns,
+        classifier: ContextClassifier,
+        codec: ApplyPayloadCodec,
+        repository: LiveProgressRepository,
+        tokenizer: TokenCodec,
+        running: SingleFlight,
+        *,
+        clock: Callable[[], datetime] | None = None,
+        monotonic: Callable[[], float] = time.perf_counter,
+        run_key_factory: Callable[[], Tsid] = new_tsid,
+        deadline: Deadline = _fail_after,
+        reconciliation_deadline: Deadline = _shielded_fail_after,
+        enabled: bool = True,
+        token_threshold: int = 150,
+        time_threshold_seconds: float = 15.0,
+    ) -> None:
+        self._deps = _Dependencies(
+            source,
+            repository,
+            tokenizer,
+            running,
+            token_threshold,
+            timedelta(seconds=time_threshold_seconds),
+        )
+        self._clock = clock or (lambda: datetime.now(UTC))
+        self._monotonic = monotonic
+        self._new_run_key = run_key_factory
+        self._enabled = enabled
+        self._executor = AttemptExecutor(
+            runs,
+            classifier,
+            codec,
+            repository,
+            self._clock,
+            deadline,
+            reconciliation_deadline,
+            monotonic,
+        )
+
+    async def tick(self) -> DispatchTickReport:
+        if not self._enabled:
+            return DispatchTickReport()
+        candidates = await load_candidates(self._deps.source, self._deps.repository)
+        if candidates is None:
+            return DispatchTickReport(discovery_blocked=True)
+        reports: list[DispatchNoteReport] = []
+        for candidate in candidates:
+            timings = DispatchTimings()
+            try:
+                with timings.measure("total_ms", self._monotonic):
+                    async with self._deps.running.claim(str(candidate.note_id)) as claimed:
+                        if claimed:
+                            note_report = await self._tick_note(candidate, timings)
+                        else:
+                            note_report = DispatchNoteReport(candidate.note_id, lock_missed=True)
+            except Exception as error:  # noqa: BLE001
+                logger.error(
+                    "실시간 note 처리를 격리했습니다: error_type=%s",
+                    type(error).__name__,
+                    extra={"note_id": str(candidate.note_id)},
+                )
+                note_report = DispatchNoteReport(candidate.note_id, error_type=type(error).__name__)
+            reports.append(replace(note_report, timings=timings))
+        return DispatchTickReport(tuple(reports))
+
+    async def _tick_note(
+        self, candidate: DispatchCandidate, timings: DispatchTimings
+    ) -> DispatchNoteReport:
+        progress = await self._deps.repository.get(candidate.note_id)
+        if progress is not None and progress.lane_status is not LaneStatus.ACTIVE:
+            return DispatchNoteReport(candidate.note_id, lane_status=progress.lane_status)
+        try:
+            if candidate.discovery is not None:
+                validate_discovery(candidate.discovery, progress)
+        except (LiveContractError, ValueError) as error:
+            await self._block(candidate.note_id, LaneStatus.BLOCKED_CONTRACT, error)
+            return DispatchNoteReport(candidate.note_id, lane_status=LaneStatus.BLOCKED_CONTRACT)
+        attempt = await self._deps.repository.unresolved(candidate.note_id)
+        if attempt is not None:
+            return await self._resume(attempt, progress, timings)
+        if self._completed(progress):
+            return DispatchNoteReport(candidate.note_id)
+        return await self._start(candidate.note_id, progress, timings)
+
+    async def _resume(
+        self,
+        attempt: PreparedAttempt,
+        progress: LiveProgress | None,
+        timings: DispatchTimings,
+    ) -> DispatchNoteReport:
+        if attempt.status in (AttemptStatus.PREPARED, AttemptStatus.UNKNOWN_APPLY_RESULT):
+            outcome = await self._executor.recover(attempt, timings)
+        else:
+            pending = PendingAttempt.from_retry(attempt)
+            expected = ExpectedSnapshot(
+                boundary_sequence=progress.boundary_sequence if progress else None,
+                minimum_max_sequence=attempt.to_sequence,
+            )
+            outcome = await self._executor.execute(pending, expected, timings)
+        return DispatchNoteReport(
+            attempt.note_id,
+            attempt.run_key,
+            attempt.from_sequence,
+            attempt.to_sequence,
+            attempt_status=outcome.attempt_status,
+            lane_status=outcome.lane_status,
+            error_type=outcome.error_type,
+        )
+
+    async def _start(
+        self, note_id: Tsid, progress: LiveProgress | None, timings: DispatchTimings
+    ) -> DispatchNoteReport:
+        loaded = await self._load_page(note_id, progress, timings)
+        if isinstance(loaded, DispatchNoteReport):
+            return loaded
+        progress, page = loaded
+        try:
+            now = self._clock()
+            selection = select_batch(
+                page,
+                now=now,
+                tokenizer=self._deps.tokenizer,
+                token_threshold=self._deps.token_threshold,
+                time_threshold=self._deps.time_threshold,
+            )
+        except ValueError as error:
+            await self._block(note_id, LaneStatus.BLOCKED_CONTRACT, error)
+            return DispatchNoteReport(note_id, lane_status=LaneStatus.BLOCKED_CONTRACT)
+        if selection is None:
+            return DispatchNoteReport(note_id)
+        timings.batch_wait_ms = max(
+            0,
+            round((now - selection.segments[0].finalized_at).total_seconds() * 1000),
+        )
+        pending = PendingAttempt(
+            self._new_run_key(),
+            note_id,
+            selection.segments[0].sequence,
+            selection.segments[-1].sequence,
+        )
+        minimum = page.segments[-1].sequence if page.segments else pending.to_sequence
+        expected = ExpectedSnapshot(progress.boundary_sequence, minimum)
+        outcome = await self._executor.execute(pending, expected, timings)
+        return DispatchNoteReport(
+            note_id,
+            pending.run_key,
+            pending.from_sequence,
+            pending.to_sequence,
+            selection.gate,
+            outcome.attempt_status,
+            outcome.lane_status,
+            error_type=outcome.error_type,
+        )
+
+    async def _load_page(
+        self,
+        note_id: Tsid,
+        progress: LiveProgress | None,
+        timings: DispatchTimings,
+    ) -> tuple[LiveProgress, SegmentPage] | DispatchNoteReport:
+        progress = progress or LiveProgress(note_id, 0, None)
+        page = await self._read_page(note_id, progress, timings)
+        if isinstance(page, DispatchNoteReport):
+            return page
+        if progress.boundary_sequence is None and page.boundary_sequence is not None:
+            saved = await self._executor.save_boundary(note_id, page.boundary_sequence)
+            if not saved:
+                return DispatchNoteReport(note_id, error_type="CYCLE_TIMEOUT")
+            progress = LiveProgress(
+                note_id,
+                progress.watermark_sequence,
+                page.boundary_sequence,
+                progress.lane_status,
+                progress.lane_failure,
+            )
+        return progress, page
+
+    async def _read_page(
+        self, note_id: Tsid, progress: LiveProgress, timings: DispatchTimings
+    ) -> SegmentPage | DispatchNoteReport:
+        try:
+            with timings.measure("segments_fetch_ms", self._monotonic):
+                page = await self._deps.source.segments(
+                    note_id, after_sequence=progress.watermark_sequence
+                )
+            validate_page(note_id, page, progress)
+            return page
+        except LiveRetryableError as error:
+            return DispatchNoteReport(note_id, error_type=type(error).__name__)
+        except LiveSnapshotStoppedError as error:
+            await self._block(note_id, LaneStatus.STOPPED_NOT_FOUND, error)
+            return DispatchNoteReport(
+                note_id,
+                lane_status=LaneStatus.STOPPED_NOT_FOUND,
+                error_type=type(error).__name__,
+            )
+        except LiveAuthError as error:
+            await self._block(note_id, LaneStatus.BLOCKED_AUTH, error)
+            return DispatchNoteReport(
+                note_id,
+                lane_status=LaneStatus.BLOCKED_AUTH,
+                error_type=type(error).__name__,
+            )
+        except (LiveContractError, ValueError) as error:
+            await self._block(note_id, LaneStatus.BLOCKED_CONTRACT, error)
+            return DispatchNoteReport(
+                note_id,
+                lane_status=LaneStatus.BLOCKED_CONTRACT,
+                error_type=type(error).__name__,
+            )
+
+    @staticmethod
+    def _completed(progress: LiveProgress | None) -> bool:
+        return (
+            progress is not None
+            and progress.boundary_sequence is not None
+            and progress.watermark_sequence == progress.boundary_sequence
+        )
+
+    async def _block(self, note_id: Tsid, status: LaneStatus, error: BaseException) -> None:
+        await self._deps.repository.block_lane(note_id, status=status, failure=type(error).__name__)

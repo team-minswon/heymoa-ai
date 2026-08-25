@@ -20,6 +20,7 @@ from heymoa.infrastructure.agent.analysis.section import (
     section_schema,
 )
 from heymoa.infrastructure.agent.analysis.state import SECTIONS, TRANSCRIPT
+from heymoa.infrastructure.config.policies import load_analysis_policy
 from heymoa.infrastructure.observability import ANALYSIS, TurnMetrics
 from tests.doubles.models import Structured, reply
 from tests.doubles.ports import Prompts
@@ -211,10 +212,26 @@ def test_구조화_출력_스키마가_항목_개수를_막는다() -> None:
     assert schema["properties"]["items"]["maxItems"] == 5
 
 
+def test_배포_정책이_개요는_다섯_실행항목과_결정은_열둘까지_보존한다() -> None:
+    """긴 회의의 결정이 7개 상한을 채우면 뒤의 MUST가 구조적으로 사라집니다."""
+    policy = load_analysis_policy()
+
+    actual = {
+        section.key: section_schema(policy.limits_for(section)).model_json_schema()["properties"][
+            "items"
+        ]["maxItems"]
+        for section in policy.sections
+    }
+
+    assert actual == {"overview": 5, "action_items": 12, "decisions": 12}
+
+
 def test_근거를_넷_댄_응답도_파싱은_통과한다() -> None:
     """스키마는 막고 파싱은 관대합니다. 검증으로 걸면 지시를 조금 어긴 답 하나에 섹션이
     통째로 재시도되고, 자르기 폴백과 `overflowed` 계수기가 도달 불가가 됩니다."""
-    parsed = SectionItems.model_validate({"items": [{"content": "본문", "evidence": [1, 2, 3, 4]}]})
+    parsed = SectionItems.model_validate(
+        {"items": [{"content": "본문", "evidence": [1, 2, 3, 4], "source_candidates": []}]}
+    )
 
     assert len(parsed.items[0].evidence) == 4
 
@@ -233,7 +250,7 @@ async def test_지은_스키마로_온_응답도_파싱을_통과한다() -> Non
     """**섹션마다 스키마를 지으면서 가장 조용해진 자리입니다.** 진짜 모델은 지은 타입으로
     답하는데, `_parsed`가 모듈 상수만 보면 모든 섹션이 파싱 실패로 떨어집니다."""
     built = section_schema(limits()).model_validate(
-        {"items": [{"content": "결제 실패율이 올랐다", "evidence": [1]}]}
+        {"items": [{"content": "결제 실패율이 올랐다", "evidence": [1], "source_candidates": []}]}
     )
 
     items = await _items({"raw": None, "parsed": built, "parsing_error": None})
@@ -263,6 +280,13 @@ async def test_항목을_안_자르면_로그를_안_남긴다(caplog: pytest.Lo
         await _items(reply("항목 하나", "항목 둘", evidence=[1]), max_items=2)
 
     assert not caplog.records
+
+
+async def test_항목이_정확히_상한을_채우면_포화로_센다() -> None:
+    """초과 절단이 없어도 상한과 같으면 뒤 항목이 눌렸는지 운영에서 다시 봐야 합니다."""
+    _, context = await _run(reply("항목 하나", "항목 둘", evidence=[1]), max_items=2)
+
+    assert context.metrics.saturated_sections == 1
 
 
 async def test_잘린_항목은_항목_수_지표에_안_들어간다() -> None:

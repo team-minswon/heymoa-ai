@@ -96,7 +96,15 @@ class _FixedRegistry(ModelRegistry):
         super().__init__("sk-test")
         self._model = model
 
-    def chat_model(self, spec: Any) -> Any:
+    def chat_model(
+        self,
+        spec: Any,
+        *,
+        max_retries: int | None = None,
+        max_completion_tokens: int | None = None,
+        service_tier: str | None = None,
+    ) -> Any:
+        del spec, max_retries, max_completion_tokens, service_tier
         return self._model
 
 

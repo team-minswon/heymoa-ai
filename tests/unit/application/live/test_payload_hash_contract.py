@@ -4,6 +4,7 @@ from pathlib import Path
 from typing import Any, cast
 from unicodedata import is_normalized
 
+import pytest
 import yaml
 
 FIXTURE = Path("tests/fixtures/live_context/payload_hash_v1.yml")
@@ -62,3 +63,55 @@ def test_apply_v1은_여섯_delta와_opaque_run_key를_고정한다() -> None:
     assert request["properties"]["schemaVersion"] == {"type": "integer", "enum": [1]}
     assert "schemaVersion" in request["required"]
     assert schemas["RunKey"]["pattern"] == "^[A-Za-z0-9_-]{1,64}$"
+
+
+CONTEXT_VECTORS = (
+    "context-from-sequence-number",
+    "context-from-sequence-null",
+    "legacy-context-from-sequence-omission",
+)
+
+
+def _valid(case_id: str) -> dict[str, Any]:
+    vector = yaml.safe_load(FIXTURE.read_text(encoding="utf-8"))
+    return next(case for case in vector["valid"] if case["id"] == case_id)
+
+
+def test_context_from_sequence는_숫자와_명시적_null과_생략이_서로_다른_hash다() -> None:
+    """**셋을 같게 하면 재전송이 다른 것이 됩니다.**
+
+    옛 producer가 안 보낸 payload를 `null`로 채워 넣으면 hash가 바뀌고, 같은 runKey의
+    재전송이 다른 payload로 보입니다.
+    """
+    hashes = {
+        _valid(case)["sha256"]
+        for case in (
+            "context-from-sequence-number",
+            "context-from-sequence-null",
+            "legacy-context-from-sequence-omission",
+        )
+    }
+
+    assert len(hashes) == 3
+
+
+def test_생략된_payload는_raw에_field가_없는_채로_hash한다() -> None:
+    case = _valid("legacy-context-from-sequence-omission")
+
+    assert "contextFromSequence" not in json.loads(case["canonicalJson"])
+
+
+@pytest.mark.parametrize(
+    "case_id",
+    (
+        "context-from-sequence-number",
+        "context-from-sequence-null",
+        "legacy-context-from-sequence-omission",
+    ),
+)
+def test_context_from_sequence_golden의_bytes와_sha256이_맞는다(case_id: str) -> None:
+    case = _valid(case_id)
+    canonical = bytes.fromhex(case["canonicalUtf8Hex"])
+
+    assert canonical.decode("utf-8") == case["canonicalJson"]
+    assert hashlib.sha256(canonical).hexdigest() == case["sha256"]

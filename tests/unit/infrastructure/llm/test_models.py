@@ -7,6 +7,8 @@ Responses API로 갑니다. 갈래마다 인자 이름이 다르고, **틀려도
 
 from typing import Any
 
+import httpx
+import openai
 import pytest
 from langchain_core.messages import HumanMessage
 from langchain_litellm import ChatLiteLLM
@@ -83,6 +85,20 @@ def test_요청_본문에_추론_강도가_실린다() -> None:
     assert _payload(_openai())["reasoning"] == {"effort": "low"}
 
 
+def test_openai_응답_토큰상한이_responses_payload에_실린다() -> None:
+    model = build(SPEC, "sk-test", None, max_completion_tokens=1024)
+    assert isinstance(model, ChatOpenAI)
+
+    assert _payload(model)["max_output_tokens"] == 1024
+
+
+def test_openai_priority_tier가_responses_payload에_실린다() -> None:
+    model = build(SPEC, "sk-test", None, service_tier="priority")
+    assert isinstance(model, ChatOpenAI)
+
+    assert _payload(model)["service_tier"] == "priority"
+
+
 def test_bedrock은_litellm에_남는다() -> None:
     """이름이 곧 provider입니다. Responses API가 없는 쪽은 지금 경로 그대로 갑니다."""
     assert _bedrock().model == "bedrock/anthropic.claude-3"
@@ -114,3 +130,32 @@ def test_키가_없으면_우리_이름으로_끊는다() -> None:
     """
     with pytest.raises(ValueError, match="LLM_API_KEY"):
         build(SPEC, None, None)
+
+
+@pytest.mark.asyncio
+async def test_max_retries_0은_provider_500을_한번만_요청합니다(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    calls = 0
+
+    async def fail(
+        client: httpx.AsyncClient,
+        request: httpx.Request,
+        *args: Any,
+        **kwargs: Any,
+    ) -> httpx.Response:
+        nonlocal calls
+        calls += 1
+        return httpx.Response(
+            500,
+            request=request,
+            json={"error": {"message": "provider failure", "type": "server_error"}},
+        )
+
+    monkeypatch.setattr(httpx.AsyncClient, "send", fail)
+    model = build(SPEC, "sk-test", None, max_retries=0)
+
+    with pytest.raises(openai.InternalServerError):
+        await model.ainvoke([HumanMessage("안녕하세요")])
+
+    assert calls == 1

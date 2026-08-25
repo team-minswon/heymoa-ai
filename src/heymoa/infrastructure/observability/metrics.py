@@ -116,6 +116,12 @@ class TurnMetrics:
     항목당 근거 개수를 추세로 봅니다. 근거가 왜 비는지는 아래 드롭 수가 갈라 줍니다.
     """
 
+    saturated_sections: int = 0
+    """항목이 설정 상한까지 찬 분석 섹션 수입니다.
+
+    초과 응답만 세면 스키마가 정확히 상한에서 잘라 낸 정상 모양의 포화를 놓칩니다.
+    """
+
     dropped_unknown: int = 0
     dropped_duplicated: int = 0
     dropped_overflowed: int = 0
@@ -208,9 +214,11 @@ class TurnMetrics:
             return
         self.prefill_tokens += _count(usage.get("input_tokens"))
         details = usage.get("input_token_details")
-        if isinstance(details, Mapping):
-            self.cache_read_tokens += _count(details.get("cache_read"))
-            self.cache_write_tokens += _count(details.get("cache_creation"))
+        # 접두사를 무시하고 셉니다 — `service_tier` 가 붙으면 키가 `priority_cache_read` 가
+        # 됩니다. 이 경로는 지금 tier 를 안 쓰지만, 쓰기 시작하면 `cache_write_ratio` 가
+        # 조용히 0 으로 굳고 그것이 되돌리기 판정의 근거입니다.
+        self.cache_read_tokens += cache_tokens(details, "cache_read")
+        self.cache_write_tokens += cache_tokens(details, "cache_creation")
         self.output_tokens += _count(usage.get("output_tokens"))
         output = usage.get("output_token_details")
         if isinstance(output, Mapping):
@@ -220,6 +228,10 @@ class TurnMetrics:
         """섹션 하나가 낸 항목과 근거를 더합니다. 셋이 모여 실행 하나의 값이 됩니다."""
         self.items += items
         self.evidence += evidence
+
+    def count_saturated_section(self) -> None:
+        """항목이 설정 상한까지 찬 섹션 하나를 셉니다."""
+        self.saturated_sections += 1
 
     def count_dropped(self, unknown: int, duplicated: int, overflowed: int) -> None:
         """섹션 하나가 버린 근거를 사유별로 더합니다."""
@@ -288,7 +300,8 @@ class TurnMetrics:
             "실행 지표: feature=%s run_key=%s first_token_ms=%s total_ms=%d entry_ms=%d %s %s"
             " approval_wait_ms=%d residual_ms=%d prefill_tokens=%d cache_read_tokens=%d"
             " cache_write_tokens=%d reasoning_tokens=%d output_tokens=%d dropped_unknown=%d"
-            " dropped_duplicated=%d dropped_overflowed=%d events=%d tools=%d tool_batches=%d"
+            " dropped_duplicated=%d dropped_overflowed=%d saturated_sections=%d"
+            " events=%d tools=%d tool_batches=%d"
             " tool_seq=%s tool_repeats=%d refusals=%d outcome=%s",
             self.feature,
             self.run_key,
@@ -307,6 +320,7 @@ class TurnMetrics:
             self.dropped_unknown,
             self.dropped_duplicated,
             self.dropped_overflowed,
+            self.saturated_sections,
             self.events,
             self.tools,
             self.tool_batches,
@@ -395,6 +409,8 @@ class TurnMetrics:
             scores.append(("cache_write_ratio", self.cache_write_tokens / self.prefill_tokens))
         if self.items:
             scores.append(("evidence_per_item", self.evidence / self.items))
+        if self.saturated_sections:
+            scores.append(("saturated_sections", float(self.saturated_sections)))
         dropped = self.dropped_unknown + self.dropped_duplicated + self.dropped_overflowed
         if dropped:
             # 0을 늘 남기면 분포가 "드롭 없음"으로 눌립니다. 사유는 로그가 갖습니다.
@@ -418,6 +434,31 @@ def measure(feature: str, run_key: str, callbacks: list[Any]) -> Generator[TurnM
     finally:
         metrics.bind_trace(callbacks)
         metrics.done()
+
+
+def cache_tokens(details: Any, kind: str) -> int:
+    """`input_token_details` 에서 캐시 토큰을 셉니다. **접두사를 무시합니다.**
+
+    langchain-openai 는 `service_tier` 가 `priority` 나 `flex` 면 키에 tier 이름을 붙입니다 —
+    `priority_cache_read` · `priority_cache_creation`. live 는 8초 deadline 때문에 `priority`
+    를 쓰므로, `cache_read` 를 그대로 찾으면 **언제나 0** 입니다.
+
+    실측에서 정확히 그랬습니다. 캐시가 실제로 걸린 호출의 usage 가 이렇게 왔습니다.
+
+        {'priority_cache_creation': 31, 'priority_cache_read': 1200, 'priority': 34}
+
+    D1 의 `cacheReadTokens: 0` 은 그래서 "안 걸렸다"가 아니라 **읽지 못했다**입니다. 키가
+    안 실려서 실제로도 안 걸렸지만, 걸렸더라도 0 으로 보였을 것입니다.
+
+    tier 를 바꾸면 접두사도 바뀌므로 이름으로 찾지 않고 꼬리로 찾습니다.
+    """
+    if not isinstance(details, Mapping):
+        return 0
+    return sum(
+        _count(value)
+        for key, value in details.items()
+        if isinstance(key, str) and (key == kind or key.endswith(f"_{kind}"))
+    )
 
 
 def _count(value: Any) -> int:

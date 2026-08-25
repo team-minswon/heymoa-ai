@@ -55,9 +55,16 @@ class LineSource(StrEnum):
 
 
 class SelectionChannel(StrEnum):
-    RECENT = "RECENT"
-    KIND_LEXICAL = "KIND_LEXICAL"
-    HYBRID = "HYBRID"
+    """shortlist 가 이 후보를 가장 높게 올린 축입니다.
+
+    이름이 축과 어긋나 있었습니다 — `HYBRID` 는 의미 축이 아니라 표면형 가중합이었고,
+    `KIND_LEXICAL` 은 kind 대표성 쿼터였습니다. RRF 3축으로 바꾸면서 이름을 축에 맞춥니다.
+    `shortlistVersion` 을 v2 로 올립니다.
+    """
+
+    RECENCY = "RECENCY"
+    KEYWORD = "KEYWORD"
+    SEMANTIC = "SEMANTIC"
 
 
 class DropReason(StrEnum):

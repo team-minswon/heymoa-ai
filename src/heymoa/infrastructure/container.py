@@ -8,13 +8,13 @@ async인 이유는 `AsyncPostgresSaver`가 만들 때 실행 중인 루프를 �
 """
 
 import asyncio
-import contextlib
 import logging
-from collections.abc import AsyncGenerator, Mapping
+from collections.abc import AsyncGenerator, Callable, Mapping
 from contextlib import asynccontextmanager
 from dataclasses import dataclass
 
 import httpx
+from langchain_openai import OpenAIEmbeddings
 from langgraph.checkpoint.postgres.aio import AsyncPostgresSaver
 from sqlalchemy.ext.asyncio import AsyncEngine
 
@@ -24,12 +24,14 @@ from heymoa.application.policies.callback import TrustedOrigins
 from heymoa.application.policies.retrieval import RetrievalChannel, RetrievalPolicy
 from heymoa.application.services.approval import ApprovalService
 from heymoa.application.services.chat_message import ChatMessageService
+from heymoa.application.services.live_dispatch import LiveDispatchService
 from heymoa.application.services.transcript_analysis import TranscriptAnalysisService
 from heymoa.application.services.transcript_indexing import TranscriptIndexingService
 from heymoa.infrastructure import observability
 from heymoa.infrastructure.agent.analysis.analyzer import LangGraphAnalyzer
 from heymoa.infrastructure.agent.chatbot.runner import LangGraphAgentRunner
 from heymoa.infrastructure.agent.live.classifier import build_live_context_classifier
+from heymoa.infrastructure.agent.live.vectors import VectorCache
 from heymoa.infrastructure.approvals import InMemoryApprovalGate
 from heymoa.infrastructure.config.policies import (
     load_analysis_policy,
@@ -54,12 +56,15 @@ from heymoa.infrastructure.llm.prompts import (
     StaticPrompts,
 )
 from heymoa.infrastructure.llm.registry import ModelRegistry
+from heymoa.infrastructure.llm.tokenizer import TiktokenCodec
+from heymoa.infrastructure.observability.live_dispatch import LiveDispatchObserver
 from heymoa.infrastructure.persistence.analysis_archive import PgAnalysisArchive
 from heymoa.infrastructure.persistence.checkpoints import (
     create_checkpoint_pool,
     create_checkpointer,
 )
 from heymoa.infrastructure.persistence.engine import create_engine, create_session_factory
+from heymoa.infrastructure.persistence.live_context import PgLiveProgressRepository
 from heymoa.infrastructure.persistence.locks import PgSingleFlight, PgTurnLock
 from heymoa.infrastructure.persistence.search import (
     Embeddings,
@@ -70,9 +75,12 @@ from heymoa.infrastructure.persistence.search import (
 )
 from heymoa.infrastructure.server.auth import INTERNAL_TOKEN_HEADER
 from heymoa.infrastructure.server.context_source import HttpContextSource
+from heymoa.infrastructure.server.live_context import HttpLiveContext
+from heymoa.infrastructure.server.live_context_payload import CanonicalApplyPayloadCodec
 from heymoa.infrastructure.server.notifier import HttpAnalysisNotifier
 from heymoa.infrastructure.tools import default_catalog
 from heymoa.infrastructure.tools.catalog import ToolDeps
+from heymoa.infrastructure.workers.live_dispatch import LiveDispatchWorker
 
 __all__ = ["Container", "Settings", "container"]
 
@@ -132,18 +140,24 @@ async def container(settings: Settings | None = None) -> AsyncGenerator[Containe
     fallbacks = load_prompts()
     prompts = _prompts(resolved.observability, fallbacks)
     audit = _start_prompt_audit(resolved.observability, fallbacks)
+    worker: asyncio.Task[None] | None = None
     try:
         await pool.open(wait=True)
         checkpointer = create_checkpointer(pool)
         # checkpoint 테이블을 만듭니다. 안 부르면 첫 채팅 요청에서 죽습니다.
         await checkpointer.setup()
         logger.info("조립을 마쳤습니다: db=%s", _host_of(resolved.database.url))
-        yield _assemble(resolved, engine, server, checkpointer, prompts)
+        tokenizer = TiktokenCodec()
+        assembled = _assemble(resolved, engine, server, checkpointer, prompts, tokenizer)
+        worker = _start_live_dispatch(
+            resolved.runtime,
+            lambda: _live_dispatch(
+                resolved, engine, server, assembled.context_classifier, tokenizer
+            ),
+        )
+        yield assembled
     finally:
-        if audit is not None:
-            audit.cancel()
-            with contextlib.suppress(asyncio.CancelledError):
-                await audit
+        await _stop_background(worker, audit)
         # 안 보낸 trace를 밀어냅니다. 안 부르면 마지막 몇 실행이 Langfuse에 안 뜹니다.
         observability.flush()
         await server.aclose()
@@ -167,12 +181,38 @@ def _start_prompt_audit(
     return asyncio.create_task(drift.watch(ProductionPrompts(), fallbacks))
 
 
+def _start_live_dispatch(
+    settings: RuntimeSettings,
+    factory: Callable[[], LiveDispatchWorker],
+) -> asyncio.Task[None] | None:
+    if not settings.live_context_enabled:
+        return None
+    return asyncio.create_task(factory().run())
+
+
+async def _stop_background(*tasks: asyncio.Task[None] | None) -> None:
+    for task in tasks:
+        if task is None:
+            continue
+        task.cancel()
+        try:
+            await task
+        except asyncio.CancelledError:
+            pass
+        except Exception as error:  # noqa: BLE001
+            logger.error(
+                "background task 종료를 회수했습니다: error_type=%s",
+                type(error).__name__,
+            )
+
+
 def _assemble(
     settings: Settings,
     engine: AsyncEngine,
     server: httpx.AsyncClient,
     checkpointer: AsyncPostgresSaver,
     prompts: PromptSource,
+    tokenizer: TiktokenCodec,
 ) -> Container:
     """엮기만 합니다. 여기에 조건 분기가 늘어나면 판단이 새어 들어온 것입니다."""
     gate = InMemoryApprovalGate()
@@ -186,10 +226,42 @@ def _assemble(
         analyze=_analysis(settings, engine, server, models, prompts, index, tracing),
         chat=_chat(settings, engine, server, models, prompts, search, checkpointer, tracing, gate),
         approve=ApprovalService(gate),
-        context_classifier=build_live_context_classifier(models, prompts),
+        context_classifier=build_live_context_classifier(
+            models,
+            prompts,
+            tokenizer=tokenizer,
+            callbacks=tracing,
+            vectors=VectorCache(_live_embeddings(settings)),
+        ),
         callback_origins=TrustedOrigins.of(
             settings.server.callback_origins, settings.server.internal_token.get_secret_value()
         ),
+    )
+
+
+def _live_dispatch(
+    settings: Settings,
+    engine: AsyncEngine,
+    server: httpx.AsyncClient,
+    classifier: ContextClassifier,
+    tokenizer: TiktokenCodec,
+) -> LiveDispatchWorker:
+    remote = HttpLiveContext(server)
+    service = LiveDispatchService(
+        remote,
+        remote,
+        classifier,
+        CanonicalApplyPayloadCodec(),
+        PgLiveProgressRepository(create_session_factory(engine)),
+        tokenizer,
+        PgSingleFlight(engine),
+        token_threshold=settings.runtime.live_context_token_threshold,
+        time_threshold_seconds=settings.runtime.live_context_time_threshold_seconds,
+    )
+    return LiveDispatchWorker(
+        service,
+        LiveDispatchObserver(),
+        interval_seconds=settings.runtime.live_context_poll_interval_seconds,
     )
 
 
@@ -241,6 +313,19 @@ def _analysis(
         HttpAnalysisNotifier(server),
         indexing,
         PgSingleFlight(engine),
+    )
+
+
+def _live_embeddings(settings: Settings) -> OpenAIEmbeddings:
+    """shortlist 의 의미 축입니다.
+
+    전사 검색(`_search`)과 같은 모델을 쓰되 **저장소는 공유하지 않습니다.** 회의 하나의 후보가
+    100개 남짓이라 색인이 필요 없고, `VectorCache` 가 내용 해시로 in-process 캐시합니다.
+    """
+    return build_embeddings(
+        settings.llm.embedding_model,
+        settings.llm.api_key.get_secret_value(),
+        settings.llm.embedding_api_base,
     )
 
 

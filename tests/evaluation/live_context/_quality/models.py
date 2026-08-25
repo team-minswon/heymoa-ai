@@ -48,7 +48,6 @@ class QualityReport:
     answerable_question_resolution_recall: Score
     unsupported_prevalence: Score
     false_question_closures: int
-    forbidden_operation_violations: int
     capacity_misses: int
     kind_slices: dict[str, SliceReport]
     meeting_type_slices: dict[str, SliceReport]

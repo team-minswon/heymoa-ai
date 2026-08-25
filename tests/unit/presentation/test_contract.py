@@ -20,19 +20,27 @@ from heymoa.infrastructure.server.schemas.callback import (
     AnalysisSectionBody,
     FailedCallback,
     MeetingItemBody,
+    SourceCandidateBody,
     SucceededCallback,
 )
 from heymoa.main import build
 from tests.contracts import read_contract
 
-CONTRACT = "develop/MVP2/contracts/openapi3-ai.yml"
-"""**MVP2를 봅니다.** MVP1을 계속 가리키면 굳은 계약을 대조하며 초록불이 뜹니다.
-지금은 두 파일의 내용이 같고, 갈리기 시작하는 것은 APP-392가 병합되는 시점입니다."""
+CONTRACT = "contracts/specs/openapi3-ai.yml"
+"""**계약이 이 경로로 옮겨졌습니다.** 옛 경로(`develop/MVP1|MVP2/contracts/`)는 docs `origin/main`에
+없어서, 가리키는 동안 이 파일의 대조가 전부 skip이었습니다. 로컬은 초록불이고 `DOCS_TOKEN`이 있는
+CI만 빨개집니다 — 그 비대칭이 오래 안 보이는 이유였습니다."""
 
 CONSTRAINTS = ("minItems", "maxItems", "minLength", "maxLength", "minimum", "maximum")
 """우리가 실제로 쓰는 제약만 봅니다. 전부 훑으면 계약이 안 쓰는 키워드까지 요구합니다."""
 
-ALIASES = {"TranscriptSegment": "TranscriptSegmentIn", "AnalysisError": "AnalysisErrorBody"}
+ALIASES = {
+    "TranscriptSegment": "TranscriptSegmentIn",
+    "AnalysisError": "AnalysisErrorBody",
+    "CandidateLedger": "CandidateLedgerIn",
+    "LedgerCandidate": "LedgerCandidateIn",
+    "LedgerEvidenceLink": "LedgerEvidenceIn",
+}
 """계약과 구현의 이름이 다른 것입니다.
 
 **이 표가 없으면 그 스키마가 대조에서 통째로 빠집니다.** `name in ours`가 거짓이라
@@ -45,6 +53,7 @@ OUTBOUND: dict[str, type[BaseModel]] = {
     "AnalysisErrorBody": AnalysisErrorBody,
     "AnalysisSection": AnalysisSectionBody,
     "MeetingItem": MeetingItemBody,
+    "SourceCandidate": SourceCandidateBody,
 }
 """**우리가 보내는** 것이라 OpenAPI에 안 나옵니다. pydantic 모델이 그 자리를 대신합니다."""
 

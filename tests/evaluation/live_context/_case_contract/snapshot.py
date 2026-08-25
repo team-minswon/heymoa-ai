@@ -66,6 +66,7 @@ def parse_snapshot(
         boundary,
         integer(value, "fromSequence"),
         integer(value, "toSequence"),
+        before[0].sequence if before else None,
         batch,
         before,
         tuple(_candidate(item, case_id) for item in list_(value, "candidates")),

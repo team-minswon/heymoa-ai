@@ -31,7 +31,10 @@ def reply(
     return {
         "raw": _Raw(usage),
         "parsed": SectionItems(
-            items=[{"content": content, "evidence": list(evidence)} for content in contents]
+            items=[
+                {"content": content, "evidence": list(evidence), "source_candidates": []}
+                for content in contents
+            ]
         ),
         "parsing_error": None,
     }
@@ -42,6 +45,12 @@ class Structured:
 
     자기 `ainvoke`가 이미 응답 dict를 내는 대역이 씁니다.
     """
+
+    def bind(self, **kwargs: object) -> "Structured":
+        """`prompt_cache_key` 를 payload 에 싣기 위해 실제 모델이 받는 호출입니다.
+        더블은 값을 기록만 하고 그대로 자신을 돌려줍니다."""
+        self.bound = {**getattr(self, "bound", {}), **kwargs}
+        return self
 
     def with_structured_output(self, schema: object, *, include_raw: bool = False) -> Self:
         return self

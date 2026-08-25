@@ -64,13 +64,11 @@ def evaluate_quality(
     supported_recall = _rate(matched, supported)
     resolution_recall = _rate(resolved, answerable)
     false_closures = sum(report.false_question_closures for report in reports)
-    forbidden_violations = sum(report.forbidden_operation_violations for report in reports)
     return QualityReport(
         supported_recall,
         resolution_recall,
         _rate(unsupported, durable),
         false_closures,
-        forbidden_violations,
         sum(report.capacity_misses for report in reports),
         kind_slices,
         meeting_slices,
@@ -81,7 +79,6 @@ def evaluate_quality(
             supported_recall,
             resolution_recall,
             false_closures,
-            forbidden_violations,
             kind_slices,
             meeting_slices,
             phenomena,

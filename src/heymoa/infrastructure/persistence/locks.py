@@ -3,11 +3,15 @@
 잠금을 쥔 동안 커넥션 하나가 묶입니다. 동시 실행이 늘면 풀 크기도 같이 봐야 합니다.
 """
 
-from collections.abc import AsyncGenerator
+import inspect
+from collections.abc import AsyncGenerator, Awaitable, Callable
 from contextlib import asynccontextmanager
+from typing import Any
 
+import anyio
 from sqlalchemy import text
-from sqlalchemy.ext.asyncio import AsyncEngine
+from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
+from sqlalchemy.pool import PoolProxiedConnection
 
 from heymoa.application.interfaces.locking import SingleFlight, TurnLock
 
@@ -17,6 +21,171 @@ ANALYSIS_SPACE = 1
 TURN_SPACE = 2
 """용도가 다른 잠금이 같은 키로 부딪히지 않게 공간을 나눕니다."""
 
+_CLEANUP_SECONDS = 1.0
+_UNLOCK_SECONDS = 0.4
+_INVALIDATE_SECONDS = 0.3
+
+
+class _LockCleanupError(RuntimeError):
+    pass
+
+
+async def _bounded[T](
+    deadline: float,
+    action: Callable[[], Awaitable[T]],
+) -> tuple[T | None, BaseException | None]:
+    remaining = deadline - anyio.current_time()
+    if remaining <= 0:
+        return None, TimeoutError()
+    try:
+        with anyio.move_on_after(remaining) as timeout:
+            result = await action()
+    except BaseException as error:
+        return None, error
+    if timeout.cancelled_caught:
+        return None, TimeoutError()
+    return result, None
+
+
+async def _close_driver(driver: Any) -> None:
+    result = driver.close()
+    if inspect.isawaitable(result):
+        await result
+
+
+async def _discard(
+    connection: AsyncConnection,
+    raw: PoolProxiedConnection,
+    driver: Any,
+    reason: BaseException,
+    deadline: float,
+) -> BaseException | None:
+    stage = min(deadline, anyio.current_time() + _INVALIDATE_SECONDS)
+    _, error = await _bounded(stage, lambda: connection.invalidate(reason))
+    if error is None and connection.invalidated:
+        return None
+    detach_error: BaseException | None = None
+    try:
+        raw.detach()
+    except BaseException as error:
+        detach_error = error
+    _, close_error = await _bounded(deadline, lambda: _close_driver(driver))
+    if close_error is None and detach_error is None:
+        return None
+    return _LockCleanupError("advisory lock 연결을 폐기하지 못했습니다")
+
+
+async def _close_unlocked(
+    connection: AsyncConnection,
+    raw: PoolProxiedConnection,
+    driver: Any,
+    deadline: float,
+) -> BaseException | None:
+    _, error = await _bounded(deadline, connection.close)
+    if error is None:
+        return None
+    discard_error = await _discard(connection, raw, driver, error, deadline)
+    return discard_error or error
+
+
+async def _release(
+    connection: AsyncConnection,
+    raw: PoolProxiedConnection,
+    driver: Any,
+    space: int,
+    key: str,
+    deadline: float,
+) -> BaseException | None:
+    unlock_deadline = min(deadline, anyio.current_time() + _UNLOCK_SECONDS)
+    unlocked, error = await _bounded(
+        unlock_deadline,
+        lambda: connection.scalar(
+            text("SELECT pg_advisory_unlock(:space, hashtext(:key))"),
+            {"space": space, "key": key},
+        ),
+    )
+    if error is None and unlocked is True:
+        return await _close_unlocked(connection, raw, driver, deadline)
+    failure = error or _LockCleanupError("advisory lock을 해제하지 못했습니다")
+    discard_error = await _discard(connection, raw, driver, failure, deadline)
+    if isinstance(failure, anyio.get_cancelled_exc_class()):
+        return failure
+    return discard_error or failure
+
+
+async def _finish(
+    connection: AsyncConnection,
+    raw: PoolProxiedConnection,
+    driver: Any,
+    space: int,
+    key: str,
+    claimed: bool,
+) -> BaseException | None:
+    deadline = anyio.current_time() + _CLEANUP_SECONDS
+    with anyio.CancelScope(shield=True):
+        if claimed:
+            result = await _release(connection, raw, driver, space, key, deadline)
+        else:
+            result = await _close_unlocked(connection, raw, driver, deadline)
+    return result
+
+
+async def _poison_after_acquire(
+    connection: AsyncConnection,
+    raw: PoolProxiedConnection,
+    driver: Any,
+    error: BaseException,
+) -> None:
+    deadline = anyio.current_time() + _CLEANUP_SECONDS
+    with anyio.CancelScope(shield=True):
+        await _discard(connection, raw, driver, error, deadline)
+
+
+async def _close_before_raw(connection: AsyncConnection, reason: BaseException) -> None:
+    deadline = anyio.current_time() + _CLEANUP_SECONDS
+    close_deadline = deadline - _INVALIDATE_SECONDS
+    with anyio.CancelScope(shield=True):
+        _, close_error = await _bounded(close_deadline, connection.close)
+        if close_error is not None or not connection.closed:
+            await _bounded(deadline, lambda: connection.invalidate(reason))
+
+
+@asynccontextmanager
+async def _claim(
+    engine: AsyncEngine,
+    space: int,
+    key: str,
+    *,
+    wait: bool,
+) -> AsyncGenerator[bool]:
+    connection = await engine.connect()
+    try:
+        raw = await connection.get_raw_connection()
+    except BaseException as error:
+        await _close_before_raw(connection, error)
+        raise
+    driver = raw.driver_connection
+    statement = "pg_advisory_lock" if wait else "pg_try_advisory_lock"
+    try:
+        result = await connection.scalar(
+            text(f"SELECT {statement}(:space, hashtext(:key))"),
+            {"space": space, "key": key},
+        )
+    except BaseException as error:
+        await _poison_after_acquire(connection, raw, driver, error)
+        raise
+    claimed = wait or result is True
+    body_error: BaseException | None = None
+    try:
+        yield claimed
+    except BaseException as error:
+        body_error = error
+        raise
+    finally:
+        cleanup_error = await _finish(connection, raw, driver, space, key, claimed)
+        if body_error is None and cleanup_error is not None:
+            raise cleanup_error
+
 
 class PgSingleFlight(SingleFlight):
     def __init__(self, engine: AsyncEngine) -> None:
@@ -24,21 +193,8 @@ class PgSingleFlight(SingleFlight):
 
     @asynccontextmanager
     async def claim(self, key: str) -> AsyncGenerator[bool]:
-        async with self._engine.connect() as connection:
-            claimed = bool(
-                await connection.scalar(
-                    text("SELECT pg_try_advisory_lock(:space, hashtext(:key))"),
-                    {"space": ANALYSIS_SPACE, "key": key},
-                )
-            )
-            try:
-                yield claimed
-            finally:
-                if claimed:
-                    await connection.execute(
-                        text("SELECT pg_advisory_unlock(:space, hashtext(:key))"),
-                        {"space": ANALYSIS_SPACE, "key": key},
-                    )
+        async with _claim(self._engine, ANALYSIS_SPACE, key, wait=False) as claimed:
+            yield claimed
 
 
 class PgTurnLock(TurnLock):
@@ -47,15 +203,5 @@ class PgTurnLock(TurnLock):
 
     @asynccontextmanager
     async def hold(self, chat_id: str) -> AsyncGenerator[None]:
-        async with self._engine.connect() as connection:
-            await connection.execute(
-                text("SELECT pg_advisory_lock(:space, hashtext(:key))"),
-                {"space": TURN_SPACE, "key": chat_id},
-            )
-            try:
-                yield
-            finally:
-                await connection.execute(
-                    text("SELECT pg_advisory_unlock(:space, hashtext(:key))"),
-                    {"space": TURN_SPACE, "key": chat_id},
-                )
+        async with _claim(self._engine, TURN_SPACE, chat_id, wait=True):
+            yield

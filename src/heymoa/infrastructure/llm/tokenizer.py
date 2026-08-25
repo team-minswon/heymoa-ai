@@ -15,7 +15,7 @@ class TiktokenCodec(TokenCodec):
         return f"tiktoken:{tiktoken.__version__}:{self._encoding.name}"
 
     def size_of(self, text: str) -> int:
-        return len(self._encoding.encode(text))
+        return len(self._encoding.encode(text, disallowed_special=()))
 
     def longest_suffix(self, text: str, limit: int) -> tuple[str, int]:
         if limit <= 0:

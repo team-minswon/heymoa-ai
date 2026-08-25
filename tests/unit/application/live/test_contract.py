@@ -54,6 +54,7 @@ def _snapshot(**overrides: object) -> ClassificationSnapshot:
         "boundary_sequence": None,
         "from_sequence": 1,
         "to_sequence": 2,
+        "context_from_sequence": None,
         "batch": (_segment(1), _segment(2)),
         "before_sequence": (),
         "candidates": (_candidate(),),
@@ -68,8 +69,10 @@ def test_종료된_회의는_경계가_필수다() -> None:
 
 
 def test_snapshot_key는_lowercase_sha256이어야_한다() -> None:
-    with pytest.raises(ValueError, match="snapshot key"):
+    with pytest.raises(ValueError, match="snapshot key") as caught:
         validate_snapshot(_snapshot(snapshot_key="snapshot-1"), _Tokenizer())
+
+    assert type(caught.value).__name__ == "SnapshotValidationError"
 
 
 def test_batch_sequence는_빠짐없이_연속이어야_한다() -> None:

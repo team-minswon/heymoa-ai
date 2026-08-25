@@ -42,5 +42,8 @@ class HttpAnalysisNotifier(AnalysisNotifier):
 
     async def _post(self, target: CallbackTarget, body: SucceededCallback | FailedCallback) -> None:
         headers = {INTERNAL_TOKEN_HEADER: target.token} if target.token else {}
-        response = await self._client.post(target.url, json=body.model_dump(), headers=headers)
+        # **`None`인 필드는 안 보냅니다.** 새 필드를 옛 server가 모를 때 조용히 빠지게 해서
+        # 배포 순서에 여유를 둡니다. 값이 있으면 그대로 나갑니다.
+        body_json = body.model_dump(exclude_none=True)
+        response = await self._client.post(target.url, json=body_json, headers=headers)
         response.raise_for_status()

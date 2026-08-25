@@ -1,0 +1,303 @@
+version: 1
+cases:
+- name: dissent_and_issue_are_separate_units
+  sourceCase: dissent_and_issue_are_separate_units
+  expectedUnits:
+  - unitId: dissent-issue
+    operation: CREATE
+    kind: ISSUE
+    evidenceLines: [2]
+    contentAny:
+    - [runbook]
+- name: decision_creation
+  snapshot:
+    snapshotKey: aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+    noteId: 0HZX2K7M9Q4AF
+    meetingEnded: false
+    maxSequence: 2
+    boundarySequence:
+    fromSequence: 2
+    toSequence: 2
+    beforeSequence:
+    - segmentId: 0HZX2K7M9Q4AH
+      sequence: 1
+      text: 이전 합성 발화
+    batch:
+    - segmentId: 0K9GVJT2C4Q0A
+      sequence: 2
+      text: 배포는 금요일에 진행하기로 결정했습니다
+    candidates: []
+  rawOutput:
+    analysis: (골든은 analysis 를 판정하지 않습니다)
+    creates:
+    - kind: DECISION
+      content: 배포는 금요일에 진행한다
+      answers:
+      evidence:
+      - role: SUPPORTS
+        line: 1
+    updates: []
+  expectedUnits:
+  - unitId: explicit-decision
+    operation: CREATE
+    kind: DECISION
+    evidenceLines: [2]
+    contentAny:
+    - [금요일]
+    - [배포]
+- name: omitted_subject
+  sourceCase: omitted_subject
+  expectedUnits:
+  - unitId: omitted-subject-correction
+    operation: CORRECT
+    kind: DECISION
+    targetOrdinal: 1
+    evidenceLines: [2]
+    contentAny:
+    - [결제 API]
+    - [금요일]
+- name: numeric_correction
+  sourceCase: numeric_correction
+  expectedUnits:
+  - unitId: numeric-correction
+    operation: CORRECT
+    kind: STATUS_REPORT
+    targetOrdinal: 1
+    evidenceLines: [2]
+    contentAny:
+    - [2%]
+- name: added_condition
+  sourceCase: added_condition
+  expectedUnits:
+  - unitId: added-condition
+    operation: AMEND
+    kind: DECISION
+    targetOrdinal: 1
+    evidenceLines: [2]
+    contentAny:
+    - [보안팀]
+    - [승인]
+    - [목요일]
+- name: retraction
+  sourceCase: retraction
+  expectedUnits:
+  - unitId: explicit-retraction
+    operation: RETRACT
+    kind: DECISION
+    targetOrdinal: 1
+    evidenceLines: [2]
+- name: explicit_reaffirmation
+  sourceCase: explicit_reaffirmation
+  expectedUnits:
+  - unitId: explicit-reaffirmation
+    operation: REAFFIRM
+    kind: DECISION
+    targetOrdinal: 1
+    evidenceLines: [2]
+- name: question_resolution
+  sourceCase: question_resolution
+  questionAnswerTargetOrdinal: 2
+  expectedUnits:
+  - unitId: question-status-answer
+    operation: RESOLVE
+    kind: STATUS_REPORT
+    targetOrdinal: 2
+    evidenceLines: [2]
+    contentAny:
+    - [결제 API]
+    - [완료]
+- name: next_agenda_question_resolution
+  sourceCase: next_agenda_question_resolution
+  questionAnswerTargetOrdinal: 2
+  expectedUnits:
+  - unitId: question-agenda-answer
+    operation: RESOLVE
+    kind: AGENDA
+    targetOrdinal: 2
+    evidenceLines: [2]
+    contentAny:
+    - [장애]
+    - [회고]
+- name: followup_question_does_not_resolve
+  sourceCase: followup_question_does_not_resolve
+  expectedUnits:
+  - unitId: distinct-followup-question
+    operation: CREATE
+    kind: QUESTION
+    evidenceLines: [2]
+    contentAny:
+    - [모니터링]
+    - [누가, 담당]
+- name: unadopted_proposal_is_not_decision
+  sourceCase: unadopted_proposal_is_not_decision
+  requireEmpty: true
+- name: unrealized_risk_is_not_issue
+  sourceCase: unrealized_risk_is_not_issue
+  requireEmpty: true
+- name: unvalidated_hypothesis_is_not_insight
+  sourceCase: unvalidated_hypothesis_is_not_insight
+  requireEmpty: true
+- name: non_durable_backchannel
+  sourceCase: non_durable_backchannel
+  requireEmpty: true
+- name: rationale_and_insight_are_separate_units
+  sourceCase: rationale_and_insight_are_separate_units
+  expectedUnits:
+  - unitId: causal-insight
+    operation: CREATE
+    kind: INSIGHT
+    evidenceLines: [2]
+    contentAny:
+    - [알림]
+    - [온콜]
+    - [늦]
+- name: four_facets_do_not_partially_resolve
+  sourceCase: four_facets_do_not_partially_resolve
+  expectedUnits:
+  - unitId: deployment-status
+    operation: CREATE
+    kind: STATUS_REPORT
+    evidenceLines: [2]
+    contentAny:
+    - [결제 API]
+    - [완료]
+  - unitId: notification-blocker
+    operation: CREATE
+    kind: ISSUE
+    evidenceLines: [2]
+    contentAny:
+    - [QA]
+    - [고객 공지]
+  - unitId: retrospective-agenda
+    operation: CREATE
+    kind: AGENDA
+    evidenceLines: [2]
+    contentAny:
+    - [장애]
+    - [회고]
+  - unitId: monitoring-owner-action
+    operation: CREATE
+    kind: ACTION_ITEM
+    evidenceLines: [2]
+    contentAny:
+    - [민수]
+    - [금요일]
+    - [모니터링]
+- name: agenda_creation
+  snapshot:
+    snapshotKey: aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+    noteId: 0HZX2K7M9Q4AF
+    meetingEnded: false
+    maxSequence: 2
+    boundarySequence:
+    fromSequence: 2
+    toSequence: 2
+    beforeSequence:
+    - segmentId: 0HZX2K7M9Q4AH
+      sequence: 1
+      text: 이전 합성 발화
+    batch:
+    - segmentId: 0K9GVJT2C4Q0A
+      sequence: 2
+      text: 다음 회의 안건은 장애 회고입니다
+    candidates: []
+  rawOutput:
+    analysis: (골든은 analysis 를 판정하지 않습니다)
+    creates:
+    - kind: AGENDA
+      content: 다음 회의 안건은 장애 회고다
+      answers:
+      evidence:
+      - role: SUPPORTS
+        line: 1
+    updates: []
+  expectedUnits:
+  - unitId: explicit-agenda
+    operation: CREATE
+    kind: AGENDA
+    evidenceLines: [2]
+    contentAny:
+    - [장애]
+    - [회고]
+- name: agenda_transition
+  snapshot:
+    snapshotKey: aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+    noteId: 0HZX2K7M9Q4AF
+    meetingEnded: false
+    maxSequence: 2
+    boundarySequence:
+    fromSequence: 2
+    toSequence: 2
+    beforeSequence:
+    - segmentId: 0HZX2K7M9Q4AH
+      sequence: 1
+      text: 이전 합성 발화
+    batch:
+    - segmentId: 0K9GVJT2C4Q0A
+      sequence: 2
+      text: 다음 안건으로 넘어가겠습니다
+    candidates: []
+  rawOutput:
+    analysis: (골든은 analysis 를 판정하지 않습니다)
+    creates: []
+    updates: []
+  requireEmpty: true
+- name: unverified_completion_stays_unverified
+  snapshot:
+    snapshotKey: aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+    noteId: 0HZX2K7M9Q4AF
+    meetingEnded: false
+    maxSequence: 2
+    boundarySequence:
+    fromSequence: 2
+    toSequence: 2
+    beforeSequence:
+    - segmentId: 0HZX2K7M9Q4AH
+      sequence: 1
+      text: 결제 오류 수정 상태를 점검합니다
+    batch:
+    - segmentId: 0K9GVJT2C4Q0A
+      sequence: 2
+      text: 수정은 넣었지만 문제가 해결됐는지는 아직 확인하지 못했습니다
+    candidates: []
+  rawOutput:
+    analysis: (골든은 analysis 를 판정하지 않습니다)
+    creates:
+    - kind: STATUS_REPORT
+      content: 결제 오류 수정 후 해결 여부는 아직 미확인이다
+      answers:
+      evidence:
+      - role: SUPPORTS
+        line: 1
+    updates: []
+  expectedUnits:
+  - unitId: unverified-completion-status
+    operation: CREATE
+    kind: STATUS_REPORT
+    evidenceLines: [2]
+    contentAny:
+    - [수정]
+    - [미확인, 확인하지, 확인되지]
+- name: meeting_break_is_not_candidate
+  snapshot:
+    snapshotKey: aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+    noteId: 0HZX2K7M9Q4AF
+    meetingEnded: false
+    maxSequence: 2
+    boundarySequence:
+    fromSequence: 2
+    toSequence: 2
+    beforeSequence:
+    - segmentId: 0HZX2K7M9Q4AH
+      sequence: 1
+      text: 현재 안건 논의를 마쳤습니다
+    batch:
+    - segmentId: 0K9GVJT2C4Q0A
+      sequence: 2
+      text: 10분 쉬었다가 3시에 다시 시작하겠습니다
+    candidates: []
+  rawOutput:
+    analysis: (골든은 analysis 를 판정하지 않습니다)
+    creates: []
+    updates: []
+  requireEmpty: true

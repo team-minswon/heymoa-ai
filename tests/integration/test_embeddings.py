@@ -203,9 +203,9 @@ async def test_앱이_색인을_분석에_실제로_문다(embeddings_db: str) -
             response = await client.post(
                 "/internal/v1/analyses",
                 json={
-                    "analysisId": "0ANALYSIS0001",
+                    "analysisId": "0K9GVJT2C4Q19",
                     "noteId": NOTE_ID,
-                    "callbackUrl": "http://server/internal/v1/callbacks/analyses/0ANALYSIS0001",
+                    "callbackUrl": "http://server/internal/v1/callbacks/analyses/0K9GVJT2C4Q19",
                     "segments": [
                         {
                             "segmentId": s.segment_id,

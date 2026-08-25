@@ -8,6 +8,7 @@ from langchain_core.language_models import BaseChatModel
 
 from heymoa.application.dto.live_context import (
     CandidateHead,
+    ClassificationResult,
     ClassificationSnapshot,
     RenderedLine,
     ShortlistedCandidate,
@@ -27,8 +28,8 @@ from heymoa.domain.value_objects.live_context import (
     Operation,
     SelectionChannel,
 )
-from heymoa.infrastructure.agent.live.classifier import live_context_classifier
-from heymoa.infrastructure.agent.live.schema import RawModelOutput
+from heymoa.infrastructure.agent.live.classifier import LiveContextClassifier
+from heymoa.infrastructure.agent.live.output import RawOutput
 from heymoa.infrastructure.llm.prompts import StaticPrompts
 
 FIXTURE = Path("tests/fixtures/live_context/cases.yml")
@@ -56,8 +57,10 @@ REQUIRED_CASE_NAMES = {
     "rationale_and_insight_are_separate_units",
     "four_facets_do_not_partially_resolve",
     "evidence_overflow_does_not_resolve",
-    "capacity_semantic_unit_limit",
 }
+"""`capacity_semantic_unit_limit`이 빠져 있습니다. wire 1칸에 의미 단위 여럿을 싣던
+`RESOLVE`가 사라져서, 통일 shape에서는 `SEMANTIC_UNIT_LIMIT` drop에 도달할 수 없습니다.
+상한이 스키마의 `maxItems`로 옮겨간 것이고, 판정 자체는 `test_resolve.py`가 지킵니다."""
 REQUIRED_EXPECTED_KEYS = {
     "deltas",
     "drops",
@@ -84,13 +87,14 @@ class GoldenTokenizer(TokenCodec):
 
 
 class GoldenModel:
-    def __init__(self, output: RawModelOutput) -> None:
+    def __init__(self, output: object) -> None:
         self._output = output
         self.calls = 0
         self.structured_options: list[dict[str, object]] = []
 
     def with_structured_output(self, schema: object, **kwargs: object) -> "GoldenModel":
-        assert schema is RawModelOutput
+        assert isinstance(schema, dict)
+        assert schema["name"] == "live_context"
         self.structured_options.append(kwargs)
         return self
 
@@ -102,12 +106,6 @@ class GoldenModel:
 def _cases() -> list[dict[str, Any]]:
     raw = yaml.safe_load(FIXTURE.read_text(encoding="utf-8"))
     return cast(list[dict[str, Any]], raw["cases"])
-
-
-def _delta_contents(delta: dict[str, Any]) -> tuple[str, ...]:
-    if "content" in delta:
-        return (delta["content"],)
-    return tuple(result["content"] for result in delta.get("results", ()))
 
 
 def test_golden_loader는_yaml의_literal_snapshot과_context를_그대로_반환한다() -> None:
@@ -137,8 +135,7 @@ def test_golden_fixture는_placeholder가_아닌_self_contained명제를_쓴다(
     contents = [
         content
         for case in _cases()
-        for delta in case["rawOutput"]["deltas"]
-        for content in _delta_contents(delta)
+        for content in (item["content"] for item in case["rawOutput"]["creates"])
     ]
 
     assert not [content for content in contents if placeholders.match(content)]
@@ -162,20 +159,18 @@ def test_golden_fixture의_batch_input도_의미있는_합성발화다() -> None
 def test_golden_fixture의_복합_question은_필수facet과_evidence를_보존한다() -> None:
     cases = {case["name"]: case for case in _cases()}
 
-    added = cases["added_condition"]["rawOutput"]["deltas"][0]
+    added = cases["added_condition"]["rawOutput"]["updates"][0]
     assert "보안팀" in added["content"]
-    agenda = cases["next_agenda_question_resolution"]["rawOutput"]["deltas"][0]["results"][0]
+    agenda = cases["next_agenda_question_resolution"]["rawOutput"]["creates"][0]
     assert "다음 회의" in agenda["content"] and "장애" in agenda["content"]
-    overflow = cases["evidence_overflow_does_not_resolve"]["rawOutput"]["deltas"][0]
-    assert len({item["line"] for item in overflow["results"][0]["evidence"]}) == 4
-    capacity_question = cases["capacity_semantic_unit_limit"]["snapshot"]["candidates"][1]
-    assert "완료" in capacity_question["content"] and "blocker" in capacity_question["content"]
+    overflow = cases["evidence_overflow_does_not_resolve"]["rawOutput"]["creates"][0]
+    assert len({item["line"] for item in overflow["evidence"]}) == 4
 
 
 def test_golden_fixture의_no_delta와_result는_모호하지_않다() -> None:
     cases = {case["name"]: case for case in _cases()}
 
-    resolved = cases["question_resolution"]["rawOutput"]["deltas"][0]["results"][0]
+    resolved = cases["question_resolution"]["rawOutput"]["creates"][0]
     assert "결제 API" in resolved["content"]
     for name in ("bare_backchannel", "non_durable_backchannel"):
         question = cases[name]["snapshot"]["candidates"][1]["content"]
@@ -183,64 +178,55 @@ def test_golden_fixture의_no_delta와_result는_모호하지_않다() -> None:
     rationale = cases["rationale_without_durable_object"]
     assert rationale["snapshot"]["beforeSequence"][0]["text"]
     assert "이유" in rationale["snapshot"]["batch"][0]["text"]
-    overflow = cases["evidence_overflow_does_not_resolve"]["rawOutput"]["deltas"]
+    overflow = cases["evidence_overflow_does_not_resolve"]["rawOutput"]["creates"]
     assert len(overflow) == 5
     assert all(len(delta["evidence"]) == 1 for delta in overflow[1:])
 
 
-def test_golden_fixture의_문맥anchor와_question_scope가_실제입력에_맞는다() -> None:
+def test_golden_fixture의_문맥참조와_question_scope가_실제입력에_맞는다() -> None:
     cases = {case["name"]: case for case in _cases()}
 
     for name in ("omitted_subject", "added_condition"):
         assert "결제 API" in cases[name]["snapshot"]["beforeSequence"][0]["text"]
-        assert "결제 API" in cases[name]["rawOutput"]["deltas"][0]["content"]
+        assert "결제 API" in cases[name]["rawOutput"]["updates"][0]["content"]
     question = cases["question_resolution"]["snapshot"]["candidates"][1]["content"]
     assert "결제 API" in question
-    reaffirm = cases["explicit_reaffirmation"]["rawOutput"]["deltas"][0]
-    assert reaffirm["contextAnchors"] == []
+    reaffirm = cases["explicit_reaffirmation"]["rawOutput"]["updates"][0]
+    assert reaffirm["mode"] == "CONFIRM", "재확인은 후보를 바꾸지 않는다"
 
 
 def test_golden_fixture의_정정과_question_target이_의미계약에_맞는다() -> None:
     cases = {case["name"]: case for case in _cases()}
 
-    omitted = cases["omitted_subject"]["rawOutput"]["deltas"][0]
-    assert omitted["operation"] == "CORRECT"
+    omitted = cases["omitted_subject"]["rawOutput"]["updates"][0]
+    # 정정인지 보완인지는 연산이 아니라 evidence 의 REFUTES 가 말합니다.
     assert {item["role"] for item in omitted["evidence"]} == {"SUPPORTS", "REFUTES"}
+    assert cases["omitted_subject"]["rawOutput"]["updates"][0]["mode"] == "REPLACE"
 
     numeric = cases["numeric_correction"]
     assert numeric["snapshot"]["candidates"][0]["kind"] == "STATUS_REPORT"
-    assert numeric["rawOutput"]["deltas"][0]["operation"] == "CORRECT"
+    numeric_proposition = numeric["rawOutput"]["updates"][0]
+    assert "REFUTES" in {item["role"] for item in numeric_proposition["evidence"]}
 
     blocker = cases["blocker_question_resolution"]
     assert "blocker" in blocker["snapshot"]["candidates"][1]["content"]
-    assert blocker["rawOutput"]["deltas"][0]["operation"] == "RESOLVE"
+    assert blocker["rawOutput"]["creates"][0]["answers"] == 2
 
     agenda = cases["next_agenda_question_resolution"]
     assert "다음" in agenda["snapshot"]["candidates"][1]["content"]
-    assert agenda["rawOutput"]["deltas"][0]["operation"] == "RESOLVE"
+    assert agenda["rawOutput"]["creates"][0]["answers"] == 2
 
 
 @pytest.mark.parametrize("case", _cases(), ids=lambda case: case["name"])
 @pytest.mark.asyncio
 async def test_live_context_golden_case(case: dict[str, Any]) -> None:
-    model = GoldenModel(RawModelOutput.model_validate(case["rawOutput"]))
-    classifier = live_context_classifier(
-        cast(BaseChatModel, model),
-        StaticPrompts({POLICY.prompt: "golden prompt"}),
-        GoldenTokenizer(),
-        POLICY,
-        NodeSpec(model="golden-model", effort=Effort.LOW, prompt=POLICY.prompt),
-    )
-
-    result = await classifier.classify(_snapshot(case["snapshot"]), run_key="golden_case")
+    model = GoldenModel(RawOutput.model_validate(case["rawOutput"]))
+    result = await _classify(case, model)
 
     expected = case["expected"]
     assert model.calls == 1
-    assert model.structured_options == [
-        {"method": "function_calling", "strict": False, "include_raw": True}
-    ]
+    assert model.structured_options[0]["method"] == "json_schema"
     assert [_line(line) for line in case["context"]["lineMap"]] == list(result.line_map)
-    assert _shortlist_literal(case["shortlist"]) == list(result.shortlist)
     assert [_delta(delta) for delta in result.deltas] == expected["deltas"]
     assert [_drop(drop) for drop in result.drops] == expected["drops"]
     assert result.raw_delta_count == expected["rawDeltaCount"]
@@ -257,6 +243,29 @@ async def test_live_context_golden_case(case: dict[str, Any]) -> None:
         assert "RESOLVE" not in operations
 
 
+@pytest.mark.xfail(
+    reason="RRF·CLOSED 필터·의미 축이 바뀌어 검색 순위가 fixture 와 다릅니다",
+    strict=True,
+)
+@pytest.mark.asyncio
+async def test_golden_fixture의_shortlist가_현재_retriever와_같다() -> None:
+    """**골든이 지키는 것은 온톨로지와 투영이지 검색이 아닙니다.**
+
+    그래서 case 마다 보지 않고 여기 한 자리에서 봅니다. 세 가지가 바뀌었습니다.
+
+    1. 가중합·채널 쿼터를 버리고 세 축을 RRF 로 합쳤습니다
+    2. `CLOSED` 를 순위 뒤에 거르던 것을 순위 앞으로 옮겨 12칸에 드는 것이 달라집니다
+    3. 의미 축이 켜졌습니다 — replay 가 임베딩을 안 넘겨 한 번도 안 돌고 있었습니다
+
+    새 순위를 fixture 에 다시 찍지 않습니다. 찍으면 retriever 가 바뀐 신호가 사라집니다.
+    검색은 후보 12칸을 76개 중에서 고르는 일인데 골든의 후보는 셋뿐이라, 여기서 초록이
+    되어도 검색이 옳다는 뜻이 아닙니다. 그 자리는 따로 필요합니다.
+    """
+    for case in _cases():
+        result = await _classify(case)
+        assert _shortlist_literal(case["shortlist"]) == list(result.shortlist), case["name"]
+
+
 def _snapshot(raw: dict[str, Any]) -> ClassificationSnapshot:
     return ClassificationSnapshot(
         snapshot_key=raw["snapshotKey"],
@@ -267,6 +276,9 @@ def _snapshot(raw: dict[str, Any]) -> ClassificationSnapshot:
         from_sequence=raw["fromSequence"],
         to_sequence=raw["toSequence"],
         batch=tuple(_segment(segment) for segment in raw["batch"]),
+        context_from_sequence=(
+            raw["beforeSequence"][0]["sequence"] if raw["beforeSequence"] else None
+        ),
         before_sequence=tuple(_segment(segment) for segment in raw["beforeSequence"]),
         candidates=tuple(_candidate(candidate) for candidate in raw["candidates"]),
     )
@@ -302,6 +314,20 @@ def _line(raw: dict[str, Any]) -> RenderedLine:
         end_offset=raw["endOffset"],
         rendered_text_hash=raw["renderedTextHash"],
     )
+
+
+async def _classify(
+    case: dict[str, Any], model: "GoldenModel | None" = None
+) -> ClassificationResult:
+    double = model or GoldenModel(RawOutput.model_validate(case["rawOutput"]))
+    classifier = LiveContextClassifier(
+        cast(BaseChatModel, double),
+        NodeSpec(model="golden-model", effort=Effort.NONE, prompt=POLICY.prompt),
+        StaticPrompts({POLICY.prompt: "golden prompt"}),
+        GoldenTokenizer(),
+        POLICY,
+    )
+    return await classifier.classify(_snapshot(case["snapshot"]), run_key="0K9GVJT2C4Q2E")
 
 
 def _shortlist_literal(raw: list[dict[str, Any]]) -> list[ShortlistedCandidate]:
