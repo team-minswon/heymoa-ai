@@ -14,6 +14,7 @@ from pydantic import (
 
 __all__ = [
     "AmendDelta",
+    "EvidenceRoleError",
     "CorrectDelta",
     "CreateDelta",
     "Evidence",
@@ -26,6 +27,11 @@ __all__ = [
 ]
 
 STRICT = ConfigDict(extra="forbid", strict=True)
+
+
+class EvidenceRoleError(ValueError):
+    """operation이 허락하지 않는 evidence role입니다."""
+
 
 type EvidenceRole = Literal["SUPPORTS", "REFUTES", "CONDITIONS", "RETRACTS", "REFERENCES"]
 type CandidateKind = Literal[
@@ -218,8 +224,8 @@ def _validate_roles(
 ) -> None:
     roles = {item.role for item in evidence}
     if roles - allowed:
-        raise ValueError("evidence role이 operation과 맞지 않습니다")
+        raise EvidenceRoleError("evidence role이 operation과 맞지 않습니다")
     if required is not None and not required.issubset(roles):
-        raise ValueError("evidence role이 operation과 맞지 않습니다")
+        raise EvidenceRoleError("evidence role이 operation과 맞지 않습니다")
     if required_any is not None and roles.isdisjoint(required_any):
-        raise ValueError("evidence role이 operation과 맞지 않습니다")
+        raise EvidenceRoleError("evidence role이 operation과 맞지 않습니다")

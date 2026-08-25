@@ -1,7 +1,7 @@
 import json
 
-from heymoa.infrastructure.agent.live.context import RenderedContext
-from heymoa.infrastructure.agent.live.shortlist import ShortlistResult
+from heymoa.application.services.live.context import RenderedContext
+from heymoa.application.services.live.shortlist import ShortlistResult
 
 __all__ = ["render_model_input"]
 

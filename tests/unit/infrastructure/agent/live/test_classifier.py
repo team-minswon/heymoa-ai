@@ -10,6 +10,7 @@ from heymoa.application.dto.live_context import (
     TranscriptSegment,
 )
 from heymoa.application.identifiers.tsid import parse_tsid
+from heymoa.application.interfaces.live.classifier import ContextClassifier
 from heymoa.application.interfaces.live.tokenizer import TokenCodec
 from heymoa.application.policies.classification import ClassificationPolicy
 from heymoa.application.policies.nodes import Effort, NodeSpec
@@ -20,8 +21,8 @@ from heymoa.domain.value_objects.live_context import (
     SelectionChannel,
 )
 from heymoa.infrastructure.agent.live.classifier import (
-    LiveContextClassifier,
     build_live_context_classifier,
+    live_context_classifier,
 )
 from heymoa.infrastructure.agent.live.schema import RawModelOutput
 from heymoa.infrastructure.config.live_context import LIVE_CONTEXT_NODE
@@ -114,8 +115,8 @@ def _snapshot() -> ClassificationSnapshot:
     )
 
 
-def _classifier(model: CapturingModel) -> LiveContextClassifier:
-    return LiveContextClassifier(
+def _classifier(model: CapturingModel) -> ContextClassifier:
+    return live_context_classifier(
         cast(BaseChatModel, model),
         StaticPrompts({"live/context-classifier": "system prompt"}),
         WordCodec(),
@@ -211,7 +212,7 @@ def test_policy와_model_spec의_prompt가_다르면_조립을_거부한다() ->
     model = CapturingModel()
 
     with pytest.raises(ValueError, match="prompt"):
-        LiveContextClassifier(
+        live_context_classifier(
             cast(BaseChatModel, model),
             StaticPrompts({"other/prompt": "system prompt"}),
             WordCodec(),

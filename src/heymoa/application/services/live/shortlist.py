@@ -12,8 +12,8 @@ from heymoa.application.dto.live_context import (
     ShortlistedCandidate,
 )
 from heymoa.application.policies.classification import ClassificationPolicy
+from heymoa.application.services.live.context import RenderedContext
 from heymoa.domain.value_objects.live_context import CandidateStatus, SelectionChannel
-from heymoa.infrastructure.agent.live.context import RenderedContext
 
 __all__ = ["ShortlistResult", "shortlist"]
 

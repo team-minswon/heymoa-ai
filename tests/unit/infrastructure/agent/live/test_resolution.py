@@ -13,8 +13,12 @@ from heymoa.application.dto.live_context import (
     TranscriptSegment,
 )
 from heymoa.application.identifiers.tsid import parse_tsid
+from heymoa.application.interfaces.live.model import ModelClassification
 from heymoa.application.interfaces.live.tokenizer import TokenCodec
 from heymoa.application.policies.classification import ClassificationPolicy
+from heymoa.application.services.live.budget import within_budget
+from heymoa.application.services.live.context import RenderedContext
+from heymoa.application.services.live.shortlist import ShortlistResult
 from heymoa.domain.value_objects.live_context import (
     CandidateKind,
     CandidateStatus,
@@ -25,10 +29,8 @@ from heymoa.domain.value_objects.live_context import (
     Operation,
     SelectionChannel,
 )
-from heymoa.infrastructure.agent.live.context import RenderedContext
-from heymoa.infrastructure.agent.live.resolve import resolve
+from heymoa.infrastructure.agent.live.model import resolve_outcomes
 from heymoa.infrastructure.agent.live.schema import RawModelOutput
-from heymoa.infrastructure.agent.live.shortlist import ShortlistResult
 
 
 @dataclass(frozen=True)
@@ -237,15 +239,18 @@ def _run(
     tokenizer: TokenCodec = TOKENIZER,
     snapshot: ClassificationSnapshot | None = None,
 ) -> ClassificationResult:
-    return resolve(
+    context = _context()
+    shortlist = _shortlist()
+    outcomes = resolve_outcomes(
         RawModelOutput(deltas=list(deltas)),
         snapshot or _snapshot(),
-        _context(),
-        _shortlist(),
-        VERSIONS,
+        context,
+        shortlist,
         tokenizer,
         POLICY,
     )
+    classified = ModelClassification(outcomes, VERSIONS.model_version, VERSIONS.prompt_version)
+    return within_budget(classified, context, shortlist, POLICY, tokenizer.version)
 
 
 def test_schema_invalid_item만_drop하고_유효_item은_보존한다() -> None:

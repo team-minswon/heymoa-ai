@@ -6,15 +6,15 @@ from heymoa.application.dto.live_context import (
     ShortlistedCandidate,
 )
 from heymoa.application.identifiers.tsid import parse_tsid
+from heymoa.application.services.live.context import RenderedContext
+from heymoa.application.services.live.shortlist import ShortlistResult
 from heymoa.domain.value_objects.live_context import (
     CandidateKind,
     CandidateStatus,
     LineSource,
     SelectionChannel,
 )
-from heymoa.infrastructure.agent.live.context import RenderedContext
 from heymoa.infrastructure.agent.live.render import render_model_input
-from heymoa.infrastructure.agent.live.shortlist import ShortlistResult
 
 
 def test_model입력에는_id를_숨기고_ordinal과_line만_넣는다() -> None:

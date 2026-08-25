@@ -27,7 +27,7 @@ from heymoa.domain.value_objects.live_context import (
     Operation,
     SelectionChannel,
 )
-from heymoa.infrastructure.agent.live.classifier import LiveContextClassifier
+from heymoa.infrastructure.agent.live.classifier import live_context_classifier
 from heymoa.infrastructure.agent.live.schema import RawModelOutput
 from heymoa.infrastructure.llm.prompts import StaticPrompts
 
@@ -224,7 +224,7 @@ def test_golden_fixture의_정정과_question_target이_의미계약에_맞는�
 @pytest.mark.asyncio
 async def test_live_context_golden_case(case: dict[str, Any]) -> None:
     model = GoldenModel(RawModelOutput.model_validate(case["rawOutput"]))
-    classifier = LiveContextClassifier(
+    classifier = live_context_classifier(
         cast(BaseChatModel, model),
         StaticPrompts({POLICY.prompt: "golden prompt"}),
         GoldenTokenizer(),

@@ -7,13 +7,13 @@ from heymoa.application.dto.live_context import (
 )
 from heymoa.application.identifiers.tsid import parse_tsid
 from heymoa.application.policies.classification import ClassificationPolicy
+from heymoa.application.services.live.context import RenderedContext
+from heymoa.application.services.live.shortlist import _identifiers, shortlist
 from heymoa.domain.value_objects.live_context import (
     CandidateKind,
     CandidateStatus,
     SelectionChannel,
 )
-from heymoa.infrastructure.agent.live.context import RenderedContext
-from heymoa.infrastructure.agent.live.shortlist import _identifiers, shortlist
 
 
 class _WordCodec:
