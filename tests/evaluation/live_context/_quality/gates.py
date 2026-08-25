@@ -22,6 +22,7 @@ def failures(
     supported_recall: Score,
     resolution_recall: Score,
     false_closures: int,
+    forbidden_violations: int,
     kinds: dict[str, SliceReport],
     meetings: dict[str, SliceReport],
     phenomena: dict[str, PhenomenonReport],
@@ -31,6 +32,8 @@ def failures(
     _minimum(found, "answerable Question resolution recall", resolution_recall, 0.75)
     if false_closures:
         found.append(f"false Question closure={false_closures}")
+    if forbidden_violations:
+        found.append(f"forbidden operation={forbidden_violations}")
     if protocol.durability_alpha < 0.80:
         found.append("durability alpha<0.80")
     if protocol.target_relation_alpha < 0.75:

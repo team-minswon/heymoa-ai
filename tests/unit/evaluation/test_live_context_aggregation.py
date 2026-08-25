@@ -145,3 +145,38 @@ def _dilute_non_brainstorming(item: CaseEvaluation) -> CaseEvaluation:
     return replace(
         item, case=replace(item.case, expected_units=(*item.case.expected_units, *extras))
     )
+
+
+def test_quality_gate는_금지된_operation_출력을_통과시키지_않는다() -> None:
+    healthy = tuple(
+        evaluation(meeting_type_index * 10 + session_index, meeting_type)
+        for meeting_type_index, meeting_type in enumerate(meeting_types())
+        for session_index in range(1, 11)
+    )
+    violating = _forbids_resolve(evaluation(999, "BRAINSTORMING"))
+
+    report = evaluate_quality((*healthy, violating), protocol(minimum=1))
+
+    assert any("forbidden operation=1" in failure for failure in report.failures)
+
+
+def _forbids_resolve(evaluated: CaseEvaluation) -> CaseEvaluation:
+    """RESOLVE를 금지한 답변 불가능 Question 하나로 바꿉니다."""
+    forbidding = ExpectedUnit(
+        unit_id="unanswerable-999",
+        support=Support.UNSUPPORTED_V1,
+        evidence_lines=frozenset({8}),
+        forbidden_operations=frozenset({"RESOLVE"}),
+        phenomenon="DISSENT",
+    )
+    others = tuple(
+        unit for unit in evaluated.case.expected_units if unit.expected_operation != "RESOLVE"
+    )
+    return replace(
+        evaluated,
+        case=replace(
+            evaluated.case,
+            expected_units=(*others, forbidding),
+            question_answer_sets=(),
+        ),
+    )
