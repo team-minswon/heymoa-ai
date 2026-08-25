@@ -12,7 +12,7 @@ from sqlalchemy.exc import OperationalError
 
 from heymoa.domain.exceptions import SearchUnavailableError
 from heymoa.domain.value_objects.search import NoteScope
-from heymoa.infrastructure.persistence.transcript_search import PgVectorTranscriptSearch
+from heymoa.infrastructure.persistence.search import PgVectorSearch
 
 SCOPE = NoteScope("w1", ("n1",))
 
@@ -41,8 +41,8 @@ def _sessions(fails: Exception) -> Any:
     return factory
 
 
-def _search(embeddings: _Embeddings, sessions: Any = None) -> PgVectorTranscriptSearch:
-    return PgVectorTranscriptSearch(sessions, embeddings)
+def _search(embeddings: _Embeddings, sessions: Any = None) -> PgVectorSearch:
+    return PgVectorSearch(sessions, embeddings)
 
 
 async def test_임베딩이_터지면_검색_실패로_좁힌다() -> None:

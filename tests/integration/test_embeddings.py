@@ -18,10 +18,8 @@ from heymoa.domain.entities.transcript import Transcript, TranscriptSegment
 from heymoa.infrastructure.llm.measure import TiktokenMeasure
 from heymoa.infrastructure.persistence.engine import create_engine as create_async_engine
 from heymoa.infrastructure.persistence.engine import create_session_factory
-from heymoa.infrastructure.persistence.transcript_search import (
-    PgVectorTranscriptSearch as PgEmbeddingStore,
-)
-from heymoa.infrastructure.persistence.transcript_search import (
+from heymoa.infrastructure.persistence.search import (
+    PgTranscriptIndex,
     TranscriptEmbeddingRow,
 )
 from tests.doubles.assembly import FakeEmbeddings
@@ -54,8 +52,8 @@ MAX_CHUNK_SIZE = 500
 
 def _indexing(factory: async_sessionmaker[AsyncSession]) -> TranscriptIndexingService:
     """진짜 검색 구현에 가짜 벡터만 끼웁니다. 조각을 나누는 규칙은 도메인이 갖습니다."""
-    search = PgEmbeddingStore(factory, FakeEmbeddings())
-    return TranscriptIndexingService(search, TiktokenMeasure(EMBEDDING_MODEL), MAX_CHUNK_SIZE)
+    store = PgTranscriptIndex(factory, FakeEmbeddings())
+    return TranscriptIndexingService(store, TiktokenMeasure(EMBEDDING_MODEL), MAX_CHUNK_SIZE)
 
 
 async def _count(factory: async_sessionmaker[AsyncSession], note_id: str) -> int:
@@ -139,8 +137,8 @@ async def test_전사가_비면_행이_남지_않는다(
     factory: async_sessionmaker[AsyncSession],
 ) -> None:
     embeddings = FakeEmbeddings()
-    search = PgEmbeddingStore(factory, embeddings)
-    index = TranscriptIndexingService(search, TiktokenMeasure(EMBEDDING_MODEL), MAX_CHUNK_SIZE)
+    store = PgTranscriptIndex(factory, embeddings)
+    index = TranscriptIndexingService(store, TiktokenMeasure(EMBEDDING_MODEL), MAX_CHUNK_SIZE)
     await index(NOTE_ID, _transcript(8))
 
     assert await index(NOTE_ID, Transcript(segments=())) == 0

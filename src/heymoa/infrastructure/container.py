@@ -19,7 +19,9 @@ from langgraph.checkpoint.postgres.aio import AsyncPostgresSaver
 from sqlalchemy.ext.asyncio import AsyncEngine
 
 from heymoa.application.interfaces.live.classifier import ContextClassifier
+from heymoa.application.interfaces.transcript_search import TranscriptSearch
 from heymoa.application.policies.callback import TrustedOrigins
+from heymoa.application.policies.retrieval import RetrievalChannel, RetrievalPolicy
 from heymoa.application.services.approval import ApprovalService
 from heymoa.application.services.chat_message import ChatMessageService
 from heymoa.application.services.transcript_analysis import TranscriptAnalysisService
@@ -59,7 +61,13 @@ from heymoa.infrastructure.persistence.checkpoints import (
 )
 from heymoa.infrastructure.persistence.engine import create_engine, create_session_factory
 from heymoa.infrastructure.persistence.locks import PgSingleFlight, PgTurnLock
-from heymoa.infrastructure.persistence.transcript_search import PgVectorTranscriptSearch
+from heymoa.infrastructure.persistence.search import (
+    Embeddings,
+    FusedSearch,
+    PgTranscriptIndex,
+    PgTrigramSearch,
+    PgVectorSearch,
+)
 from heymoa.infrastructure.server.auth import INTERNAL_TOKEN_HEADER
 from heymoa.infrastructure.server.context_source import HttpContextSource
 from heymoa.infrastructure.server.notifier import HttpAnalysisNotifier
@@ -170,11 +178,12 @@ def _assemble(
     gate = InMemoryApprovalGate()
     models = ModelRegistry(settings.llm.api_key.get_secret_value(), settings.llm.api_base)
     search = _search(settings, engine)
+    index = _index(settings, engine)
     # 하나를 만들어 둘에 같이 넘깁니다. Langfuse 연결이 한 벌이어야 합니다.
     tracing = observability.build_callback_factory(settings.observability)
     return Container(
         settings=settings,
-        analyze=_analysis(settings, engine, server, models, prompts, search, tracing),
+        analyze=_analysis(settings, engine, server, models, prompts, index, tracing),
         chat=_chat(settings, engine, server, models, prompts, search, checkpointer, tracing, gate),
         approve=ApprovalService(gate),
         context_classifier=build_live_context_classifier(models, prompts),
@@ -190,7 +199,7 @@ def _chat(
     server: httpx.AsyncClient,
     models: ModelRegistry,
     prompts: PromptSource,
-    search: PgVectorTranscriptSearch,
+    search: TranscriptSearch,
     checkpointer: AsyncPostgresSaver,
     tracing: observability.Callbacks,
     gate: InMemoryApprovalGate,
@@ -218,11 +227,11 @@ def _analysis(
     server: httpx.AsyncClient,
     models: ModelRegistry,
     prompts: PromptSource,
-    search: PgVectorTranscriptSearch,
+    index: PgTranscriptIndex,
     tracing: observability.Callbacks,
 ) -> TranscriptAnalysisService:
     indexing = TranscriptIndexingService(
-        search,
+        index,
         TiktokenMeasure(settings.llm.embedding_model),
         settings.runtime.max_chunk_size,
     )
@@ -235,14 +244,30 @@ def _analysis(
     )
 
 
-def _search(settings: Settings, engine: AsyncEngine) -> PgVectorTranscriptSearch:
-    return PgVectorTranscriptSearch(
-        create_session_factory(engine),
-        build_embeddings(
-            settings.llm.embedding_model,
-            settings.llm.api_key.get_secret_value(),
-            settings.llm.embedding_api_base,
-        ),
+def _index(settings: Settings, engine: AsyncEngine) -> PgTranscriptIndex:
+    return PgTranscriptIndex(create_session_factory(engine), _embeddings(settings))
+
+
+def _search(settings: Settings, engine: AsyncEngine) -> TranscriptSearch:
+    """정책이 고른 레인만 조립합니다. 둘 이상이면 RRF로 합칩니다."""
+    policy = RetrievalPolicy()
+    factory = create_session_factory(engine)
+    lanes: list[TranscriptSearch] = []
+    for channel in policy.lanes:
+        if channel is RetrievalChannel.VECTOR:
+            lanes.append(PgVectorSearch(factory, _embeddings(settings)))
+        else:
+            lanes.append(PgTrigramSearch(factory, policy.trigram_threshold))
+    if len(lanes) == 1:
+        return lanes[0]
+    return FusedSearch(lanes, policy.rrf_k)
+
+
+def _embeddings(settings: Settings) -> Embeddings:
+    return build_embeddings(
+        settings.llm.embedding_model,
+        settings.llm.api_key.get_secret_value(),
+        settings.llm.embedding_api_base,
     )
 
 

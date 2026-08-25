@@ -3,19 +3,22 @@
 from collections.abc import Mapping
 from typing import NamedTuple
 
+from heymoa.application.interfaces.transcript_search import RetrievedHit
 from heymoa.domain.entities.transcript import Transcript, TranscriptSegment
-from heymoa.domain.value_objects.search import SearchHit
 
 __all__ = ["NOTHING_FOUND", "Rendered", "hits", "markdown"]
 
 NOTHING_FOUND = "찾은 것이 없습니다. 다른 말로 다시 찾아보거나 노트를 직접 읽어 보세요."
 
 
-def hits(found: list[SearchHit]) -> str:
+def hits(found: list[RetrievedHit]) -> str:
     """`note_id`를 같이 씁니다. 모델이 그 값으로 노트를 통째로 읽을 수 있어야 합니다."""
     if not found:
         return NOTHING_FOUND
-    return "\n".join(f"- `{hit.note_id}` [{_stamp(hit.start_ms)}] {hit.text}" for hit in found)
+    return "\n".join(
+        f"- `{retrieved.hit.note_id}` [{_stamp(retrieved.hit.start_ms)}] {retrieved.hit.text}"
+        for retrieved in found
+    )
 
 
 def _stamp(start_ms: int) -> str:

@@ -37,9 +37,10 @@ from heymoa.infrastructure.persistence.checkpoints import (
 )
 from heymoa.infrastructure.persistence.engine import create_engine, create_session_factory
 from heymoa.infrastructure.persistence.locks import PgSingleFlight, PgTurnLock
-from heymoa.infrastructure.persistence.transcript_search import (
+from heymoa.infrastructure.persistence.search import (
     DIMENSIONS,
-    PgVectorTranscriptSearch,
+    PgTranscriptIndex,
+    PgVectorSearch,
 )
 from heymoa.infrastructure.server.auth import INTERNAL_TOKEN_HEADER
 from heymoa.infrastructure.server.context_source import HttpContextSource
@@ -159,9 +160,10 @@ def _services(
     gate = gate or InMemoryApprovalGate()
     models = _FixedRegistry(model)
     prompts = StaticPrompts(load_prompts())
-    search = PgVectorTranscriptSearch(
-        create_session_factory(engine), embeddings or FakeEmbeddings()
-    )
+    sessions = create_session_factory(engine)
+    vectors = embeddings or FakeEmbeddings()
+    search = PgVectorSearch(sessions, vectors)
+    store = PgTranscriptIndex(sessions, vectors)
     runner = LangGraphAgentRunner(
         load_chat_policy(),
         models,
@@ -173,7 +175,7 @@ def _services(
         list,
     )
     indexing = TranscriptIndexingService(
-        search, TiktokenMeasure("text-embedding-3-small"), MAX_CHUNK_SIZE
+        store, TiktokenMeasure("text-embedding-3-small"), MAX_CHUNK_SIZE
     )
     return Services(
         analyze=TranscriptAnalysisService(

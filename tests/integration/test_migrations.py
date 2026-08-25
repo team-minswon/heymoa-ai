@@ -8,7 +8,7 @@ from sqlalchemy import create_engine, text
 
 ROOT = Path(__file__).resolve().parents[2]
 
-LATEST_REVISION = "0006"
+LATEST_REVISION = "0007"
 """마이그레이션을 더하면 여기도 올립니다. 하드코딩이 의도입니다.
 "head까지 갔다"만 보면 마이그레이션이 하나 빠져도 통과합니다."""
 
