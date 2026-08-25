@@ -40,6 +40,25 @@
 452의 것으로 오인한 것이다. 리뷰가 같은 셋을 다시 짚은 것은 결함이 실재한다는
 확인이지, 452가 고쳐야 한다는 뜻이 아니다.
 
+## 회차 2 — 2026-08-25 — HEAD `bafde7d` — 범위: 증분(`a67ed3e..HEAD` + `_quality` 주변)
+
+지적 1건 (P2 1). 수용 1 / 반려 0. **남은 P1·P2: 0건**
+
+| 심각도 | 위험도 | 무엇 | 어디 | 처리 |
+|---|---|---|---|---|
+| P2 | local | 성공한 평가가 slice 지표를 산출물로 안 남김 | `test_quality.py:49-51` | 전체 리포트 출력 추가 |
+
+회차 1에서 고친 게이트 연결과 회귀 테스트는 지적이 없었다.
+
+`record_property`와 표준 출력에 `V2EntryReport`만 남아서, 평가가 통과하면 kind·회의 유형별
+precision/recall과 phenomenon별 wrong-kind absorption을 사후에 볼 수 없었다.
+plan.md:996-997이 "aggregate만 내지 않고 여섯 회의 유형과 phenomenon별 표본 수, precision,
+recall, wrong-kind absorption, false closure를 함께 출력한다"고 적은 것과 어긋난다.
+
+`app452_quality`(JUnit property)와 `APP452_QUALITY`(표준 출력)로 `QualityReport` 전체를
+남긴다. 점수와 개수, ontology label뿐이라 private text가 들어가지 않는다. 기존
+`app452_v2_entry`는 README가 문서화한 계약이라 그대로 둔다.
+
 ## 남은 것
 
 - 승인된 private semantic TEST eval (`APP452_PRIVATE_EVAL_ROOT` artifact 부재로 미실행)
