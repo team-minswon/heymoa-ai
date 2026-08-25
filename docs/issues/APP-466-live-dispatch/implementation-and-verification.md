@@ -142,8 +142,8 @@ MockTransport 회귀는 adapter가 기대하는 계약을 증명하지만 실제
 
 - tick report는 note별 gate, attempt/lane outcome, error type과 transcript fetch, batch wait,
   snapshot, model, payload, persist, apply/recovery, total 지연을 구분한다.
-- log/metric에는 transcript, 모델 payload, exception message, candidate 내용, note/run/hash/range
-  같은 고-cardinality 값을 싣지 않는다.
+- log와 metric 어디에도 transcript, 모델 payload, exception message, candidate 내용을 싣지 않는다.
+- note/run/hash/range는 metric label에 싣지 않는다. 상관 추적이 필요해 log에만 남긴다.
 - classifier callback은 모델 호출 시간, token usage, provider request ID를 별도로 수집한다.
   judge 호출의 비용·지연은 제품 classifier 지표와 합치지 않는다.
 - 유료 평가는 `LIVE_CONTEXT_PUBLIC_EVAL` JSON 한 줄에 dataset version, classifier 계약 version,
