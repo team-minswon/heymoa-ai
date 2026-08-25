@@ -170,6 +170,16 @@ layers = [
 ]
 
 [[tool.importlinter.contracts]]
+# lane끼리 직접 부르면 한쪽을 고칠 때 다른 쪽이 깨진다. 공용은 `agent.nodes`처럼 위로 올린다.
+name = "agent의 lane은 서로를 모른다"
+type = "independence"
+modules = [
+    "heymoa.infrastructure.agent.chatbot",
+    "heymoa.infrastructure.agent.analysis",
+    "heymoa.infrastructure.agent.live",
+]
+
+[[tool.importlinter.contracts]]
 # 외부 provider 호출 계층은 langchain을 모른다. 알면 도구 선언과 호출이 다시 엉킨다.
 name = "외부 호출 계층에 프레임워크 금지"
 type = "forbidden"

@@ -11,7 +11,7 @@ from typing import Any
 
 from langchain_core.messages import AIMessage, AnyMessage, HumanMessage, ToolMessage
 
-from heymoa.infrastructure.agent.context.history import FOLDED, fold
+from heymoa.infrastructure.agent.chatbot.context.history import FOLDED, fold
 
 DEMOTED_MARK = "오래돼서 접었습니다"
 """강등된 결과를 알아보는 표식입니다. 포맷 전 문자열을 자르면 못 맞습니다."""

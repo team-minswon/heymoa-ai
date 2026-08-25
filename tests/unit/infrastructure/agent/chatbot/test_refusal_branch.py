@@ -16,8 +16,8 @@ from heymoa.application.dto.credentials import ToolCredentials
 from heymoa.application.dto.notes import NoteSnapshot, WorkspaceNotes
 from heymoa.application.interfaces.context import ContextSource
 from heymoa.domain.entities.chat import ChatScope, ChatTurn
-from heymoa.infrastructure.agent.branches.refusal import branch
-from heymoa.infrastructure.agent.state import MESSAGES, AgentState
+from heymoa.infrastructure.agent.chatbot.branches.refusal import branch
+from heymoa.infrastructure.agent.chatbot.state import MESSAGES, AgentState
 from heymoa.infrastructure.observability import CHAT, TurnMetrics
 from heymoa.infrastructure.runtime import AgentContext
 

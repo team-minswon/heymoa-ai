@@ -22,7 +22,7 @@ from sqlalchemy import create_engine, text
 
 from heymoa.application.services.transcript_indexing import TranscriptIndexingService
 from heymoa.domain.entities.transcript import Transcript, TranscriptSegment
-from heymoa.infrastructure.agent.branches.refusal import REFUSED
+from heymoa.infrastructure.agent.chatbot.branches.refusal import REFUSED
 from heymoa.infrastructure.llm.measure import TiktokenMeasure
 from heymoa.infrastructure.persistence.engine import create_engine as create_async_engine
 from heymoa.infrastructure.persistence.engine import create_session_factory

@@ -20,8 +20,8 @@ from heymoa.application.dto.notes import NoteSnapshot, WorkspaceNotes
 from heymoa.application.interfaces.context import ContextSource
 from heymoa.domain.entities.chat import ChatScope, ChatTurn
 from heymoa.domain.exceptions import ContextUnavailableError
-from heymoa.infrastructure.agent.branches.direct_tools import UNAVAILABLE, branch
-from heymoa.infrastructure.agent.state import AgentState
+from heymoa.infrastructure.agent.chatbot.branches.direct_tools import UNAVAILABLE, branch
+from heymoa.infrastructure.agent.chatbot.state import AgentState
 from heymoa.infrastructure.observability import CHAT, TOOL, TurnMetrics
 from heymoa.infrastructure.runtime import AgentContext
 from heymoa.infrastructure.tools.catalog import ToolCatalog

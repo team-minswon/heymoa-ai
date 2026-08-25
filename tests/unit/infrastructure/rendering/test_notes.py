@@ -18,8 +18,8 @@ from heymoa.application.dto.notes import (
     WorkspaceNotes,
 )
 from heymoa.application.interfaces.context import ContextSource
-from heymoa.infrastructure.agent.context.retrievers.whole_note import WholeNote
-from heymoa.infrastructure.agent.tool_output import normalize
+from heymoa.infrastructure.agent.chatbot.context.retrievers.whole_note import WholeNote
+from heymoa.infrastructure.agent.chatbot.tool_output import normalize
 from heymoa.infrastructure.rendering import notes
 from heymoa.infrastructure.runtime import AgentContext
 from heymoa.infrastructure.tools.catalog import TRUNCATED, ToolCatalog, ToolDeps

@@ -23,7 +23,7 @@ from heymoa.application.policies.sections import AnalysisLimits, SectionPolicy
 from heymoa.domain.entities.analysis import MeetingItem
 from heymoa.infrastructure.agent.analysis.runtime import AnalysisContext
 from heymoa.infrastructure.agent.analysis.state import SECTIONS, TRANSCRIPT, AnalysisState, Items
-from heymoa.infrastructure.agent.state import Node
+from heymoa.infrastructure.agent.nodes import Node
 from heymoa.infrastructure.llm.prompts import (
     PromptSource,
     call_linked,

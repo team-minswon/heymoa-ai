@@ -26,10 +26,10 @@ from heymoa.domain.entities.chat import ChatScope, ChatTurn
 from heymoa.domain.value_objects.approval import ApprovalDecision
 from heymoa.domain.value_objects.search import NoteScope, SearchHit
 from heymoa.domain.value_objects.transcript_chunk import TranscriptChunk
-from heymoa.infrastructure.agent.branches.direct_tools import branch
-from heymoa.infrastructure.agent.providers.guard import allow_all
-from heymoa.infrastructure.agent.providers.nodes.tools import build_tools_node
-from heymoa.infrastructure.agent.state import AgentState, ProviderState
+from heymoa.infrastructure.agent.chatbot.branches.direct_tools import branch
+from heymoa.infrastructure.agent.chatbot.providers.guard import allow_all
+from heymoa.infrastructure.agent.chatbot.providers.nodes.tools import build_tools_node
+from heymoa.infrastructure.agent.chatbot.state import AgentState, ProviderState
 from heymoa.infrastructure.observability import CHAT, TOOL, TurnMetrics
 from heymoa.infrastructure.runtime import AgentContext
 from heymoa.infrastructure.tools.catalog import ToolCatalog, ToolDeps

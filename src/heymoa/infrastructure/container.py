@@ -26,8 +26,8 @@ from heymoa.application.services.transcript_analysis import TranscriptAnalysisSe
 from heymoa.application.services.transcript_indexing import TranscriptIndexingService
 from heymoa.infrastructure import observability
 from heymoa.infrastructure.agent.analysis.analyzer import LangGraphAnalyzer
+from heymoa.infrastructure.agent.chatbot.runner import LangGraphAgentRunner
 from heymoa.infrastructure.agent.live.classifier import build_live_context_classifier
-from heymoa.infrastructure.agent.runner import LangGraphAgentRunner
 from heymoa.infrastructure.approvals import InMemoryApprovalGate
 from heymoa.infrastructure.config.policies import (
     load_analysis_policy,

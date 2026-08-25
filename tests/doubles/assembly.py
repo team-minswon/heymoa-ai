@@ -18,7 +18,7 @@ from heymoa.application.services.chat_message import ChatMessageService
 from heymoa.application.services.transcript_analysis import TranscriptAnalysisService
 from heymoa.application.services.transcript_indexing import TranscriptIndexingService
 from heymoa.infrastructure.agent.analysis.analyzer import LangGraphAnalyzer
-from heymoa.infrastructure.agent.runner import LangGraphAgentRunner
+from heymoa.infrastructure.agent.chatbot.runner import LangGraphAgentRunner
 from heymoa.infrastructure.approvals import InMemoryApprovalGate
 from heymoa.infrastructure.config.policies import (
     load_analysis_policy,

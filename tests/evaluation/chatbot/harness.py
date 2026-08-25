@@ -29,7 +29,7 @@ from heymoa.domain.entities.chat import ChatKind, ChatTurn
 from heymoa.domain.value_objects.approval import ApprovalDecision
 from heymoa.domain.value_objects.search import SearchHit
 from heymoa.infrastructure import observability
-from heymoa.infrastructure.agent.runner import LangGraphAgentRunner
+from heymoa.infrastructure.agent.chatbot.runner import LangGraphAgentRunner
 from heymoa.infrastructure.config.policies import load_chat_policy, load_prompts
 from heymoa.infrastructure.container import Settings
 from heymoa.infrastructure.context import TurnScopedContexts
