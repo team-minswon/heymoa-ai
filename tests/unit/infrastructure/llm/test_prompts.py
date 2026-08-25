@@ -19,6 +19,8 @@ from heymoa.infrastructure.llm.prompts import (
     ResolvedPrompt,
     StaticPrompts,
     call_linked,
+    grounding,
+    instructions,
 )
 
 FALLBACKS = {"chat/meeting": "코드-상수"}
@@ -151,8 +153,8 @@ async def test_대조용_원본은_받은_클라이언트를_쓴다() -> None:
     assert (resolved.text, resolved.langfuse_prompt) == ("langfuse-에서-온-값", prompt)
 
 
-INSTRUCTIONS = [SystemMessage("지시")]
-GROUNDING = [SystemMessage("근거")]
+INSTRUCTIONS = instructions(SystemMessage("지시"))
+GROUNDING = grounding(SystemMessage("근거"))
 HISTORY = [HumanMessage("질문")]
 
 

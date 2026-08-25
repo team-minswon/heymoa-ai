@@ -17,7 +17,12 @@ from heymoa.infrastructure.agent.context.retrievers import Retriever
 from heymoa.infrastructure.agent.orchestrator.binding import Binding
 from heymoa.infrastructure.agent.state import MESSAGES, TURN_CONTENT, AgentState, Node
 from heymoa.infrastructure.agent.text import text_of
-from heymoa.infrastructure.llm.prompts import PromptSource, call_linked
+from heymoa.infrastructure.llm.prompts import (
+    PromptSource,
+    call_linked,
+    grounding,
+    instructions,
+)
 from heymoa.infrastructure.observability import ASSEMBLE, CONTEXT_FETCH, MODEL
 from heymoa.infrastructure.runtime import AgentContext
 
@@ -53,7 +58,11 @@ def build_model_node(
             )
         with metrics.stage(MODEL):
             response = await call_linked(
-                bound, prompt, [SystemMessage(prompt.text)], [SystemMessage(block)], messages
+                bound,
+                prompt,
+                instructions(SystemMessage(prompt.text)),
+                grounding(SystemMessage(block)),
+                messages,
             )
         if not isinstance(response, AIMessage):
             raise TypeError("채팅 모델이 AIMessage를 반환하지 않았습니다")

@@ -30,7 +30,12 @@ from heymoa.infrastructure.agent.live.schema import EvidenceRoleError, ModelDelt
 from heymoa.infrastructure.agent.live.transformation import resolve_delta
 from heymoa.infrastructure.agent.live.validation import InvalidDeltaError
 from heymoa.infrastructure.config.live_context import configured_model_version
-from heymoa.infrastructure.llm.prompts import PromptSource, call_linked
+from heymoa.infrastructure.llm.prompts import (
+    PromptSource,
+    call_linked,
+    grounding,
+    instructions,
+)
 
 __all__ = ["LangChainLiveContextModel", "resolve_outcomes"]
 
@@ -73,8 +78,8 @@ class LangChainLiveContextModel(LiveContextModel):
                 include_raw=True,
             ),
             prompt,
-            [SystemMessage(prompt.text)],
-            [],
+            instructions(SystemMessage(prompt.text)),
+            grounding(),
             [HumanMessage(render_model_input(context, shortlist))],
             _trace(prompt.version, run_key),
         )

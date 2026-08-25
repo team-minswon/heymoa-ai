@@ -24,7 +24,12 @@ from heymoa.domain.entities.analysis import MeetingItem
 from heymoa.infrastructure.agent.analysis.runtime import AnalysisContext
 from heymoa.infrastructure.agent.analysis.state import SECTIONS, TRANSCRIPT, AnalysisState, Items
 from heymoa.infrastructure.agent.state import Node
-from heymoa.infrastructure.llm.prompts import PromptSource, call_linked
+from heymoa.infrastructure.llm.prompts import (
+    PromptSource,
+    call_linked,
+    grounding,
+    instructions,
+)
 from heymoa.infrastructure.observability import CONTEXT_FETCH, MODEL
 
 __all__ = ["SectionItems", "build_section_node", "node_name", "section_schema"]
@@ -109,8 +114,8 @@ def build_section_node(
                     # 토큰 사용량이 통째로 사라지고, 캐시 적중률이 0으로 굳습니다.
                     model.with_structured_output(schema, include_raw=True),
                     prompt,
-                    [SystemMessage(prompt.text)],
-                    [HumanMessage(state[TRANSCRIPT])],
+                    instructions(SystemMessage(prompt.text)),
+                    grounding(HumanMessage(state[TRANSCRIPT])),
                     # **섹션마다 다른 것은 맨 뒤입니다.** 앞에 두면 셋이 같은 전사를 쓰고도
                     # 캐시가 한 번도 안 걸립니다. 지시문이 "위 회의에서"로 시작하는 이유입니다.
                     #

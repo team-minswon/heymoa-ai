@@ -14,7 +14,12 @@ from heymoa.infrastructure.agent.state import (
     ProviderState,
 )
 from heymoa.infrastructure.agent.text import text_of
-from heymoa.infrastructure.llm.prompts import PromptSource, call_linked
+from heymoa.infrastructure.llm.prompts import (
+    PromptSource,
+    call_linked,
+    grounding,
+    instructions,
+)
 from heymoa.infrastructure.observability import ASSEMBLE, CONTEXT_FETCH, MODEL
 from heymoa.infrastructure.runtime import AgentContext
 from heymoa.infrastructure.tools.catalog import ToolCatalog, ToolDeps
@@ -48,7 +53,11 @@ def build_model_node(
         with metrics.stage(MODEL):
             # 근거가 없습니다. provider는 `task` 하나만 보고 이력을 안 봅니다.
             response = await call_linked(
-                bound, prompt, [SystemMessage(prompt.text)], [], state.get(PROVIDER_MESSAGES, [])
+                bound,
+                prompt,
+                instructions(SystemMessage(prompt.text)),
+                grounding(),
+                state.get(PROVIDER_MESSAGES, []),
             )
         if not isinstance(response, AIMessage):
             raise TypeError("채팅 모델이 AIMessage를 반환하지 않았습니다")
