@@ -67,6 +67,7 @@ from heymoa.infrastructure.server.auth import INTERNAL_TOKEN_HEADER
 from heymoa.infrastructure.server.context_source import HttpContextSource
 from heymoa.infrastructure.server.live_context import HttpLiveContext
 from heymoa.infrastructure.server.live_context_payload import CanonicalApplyPayloadCodec
+from heymoa.infrastructure.server.live_contract import require_pinned_server_contract
 from heymoa.infrastructure.server.notifier import HttpAnalysisNotifier
 from heymoa.infrastructure.tools import default_catalog
 from heymoa.infrastructure.tools.catalog import ToolDeps
@@ -177,6 +178,7 @@ def _start_live_dispatch(
 ) -> asyncio.Task[None] | None:
     if not settings.live_context_enabled:
         return None
+    require_pinned_server_contract()
     return asyncio.create_task(factory().run())
 
 

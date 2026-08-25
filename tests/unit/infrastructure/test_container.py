@@ -16,6 +16,7 @@ from heymoa.infrastructure import container
 from heymoa.infrastructure.config.settings import ObservabilitySettings, RuntimeSettings
 from heymoa.infrastructure.llm import drift
 from heymoa.infrastructure.llm.prompts import ProductionPrompts, PromptSource
+from heymoa.infrastructure.server import live_contract
 from heymoa.infrastructure.workers.live_dispatch import LiveDispatchWorker
 
 
@@ -79,7 +80,10 @@ def test_실시간_context를_끄면_worker_factory도_부르지_않는다() -> 
     assert calls == 0
 
 
-async def test_server_생성_계약을_pin하면_worker를_background로_시작한다() -> None:
+async def test_server_생성_계약을_pin하면_worker를_background로_시작한다(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(live_contract, "SUPPORTED_SERVER_CONTRACT_SHA", "a" * 40)
     settings = RuntimeSettings(LIVE_CONTEXT_ENABLED=True)
     started = asyncio.Event()
 
@@ -137,3 +141,15 @@ async def test_이미_실패한_worker가_prompt_audit_cleanup을_막지_않는�
 
     assert stopped == ["audit"]
     assert audit.cancelled()
+
+
+def test_계약을_pin하기_전에는_enabled_기동을_거부한다() -> None:
+    """설정 하나로 미검증 server를 읽고 쓰는 경로를 막습니다."""
+    settings = RuntimeSettings(LIVE_CONTEXT_ENABLED=True)
+
+    with pytest.raises(live_contract.UnpinnedServerContractError):
+        container._start_live_dispatch(settings, _unreachable_worker)
+
+
+def _unreachable_worker() -> Any:
+    raise AssertionError("계약 검증 전에는 worker를 만들지 않아야 합니다")
