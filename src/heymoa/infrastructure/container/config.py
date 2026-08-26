@@ -1,5 +1,3 @@
-"""영역별 설정을 한 덩어리로 나릅니다. 환경변수를 읽는 자리는 여기뿐입니다."""
-
 from dataclasses import dataclass
 
 from heymoa.infrastructure.config.settings import (

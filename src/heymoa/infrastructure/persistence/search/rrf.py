@@ -9,13 +9,7 @@ __all__ = ["FusedSearch"]
 
 
 class FusedSearch(TranscriptSearch):
-    """레인들의 순위를 Reciprocal Rank Fusion으로 합칩니다.
-
-    점수를 정규화하지 않습니다. 레인마다 점수 범위가 달라서 정규화하면 그 변환이
-    또 하나의 튜닝 대상이 됩니다. 순위만 쓰면 그 문제가 없습니다.
-
-    자기도 `TranscriptSearch`라 부르는 쪽은 레인이 하나인지 여럿인지 모릅니다.
-    """
+    """순위만 합칩니다. 점수를 정규화하면 그 변환이 또 하나의 튜닝 대상이 됩니다."""
 
     def __init__(self, lanes: Sequence[TranscriptSearch], k: int) -> None:
         if not lanes:

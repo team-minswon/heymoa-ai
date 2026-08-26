@@ -16,11 +16,7 @@ class TextMeasure(ABC):
 
 @dataclass(frozen=True, slots=True)
 class RetrievedHit:
-    """찾은 것과, 그것을 올린 레인입니다.
-
-    융합에서 여러 레인이 같은 조각을 올리면 둘 다 담습니다. 어느 레인이 일하는지
-    안 남기면 하이브리드가 나아졌는지를 전체 지표로만 보게 됩니다.
-    """
+    """여러 레인이 같은 조각을 올리면 `channels`에 둘 다 담깁니다."""
 
     hit: SearchHit
     channels: frozenset[RetrievalChannel]
@@ -31,11 +27,7 @@ class RetrievedHit:
 
 
 class TranscriptIndex(ABC):
-    """찾아볼 수 있게 조각을 쌓아 둡니다.
-
-    검색과 갈라 둔 것은 레인이 여럿이어도 색인은 하나이기 때문입니다. 합쳐 두면
-    레인마다 같은 조각을 다시 쓰게 됩니다.
-    """
+    """레인이 여럿이어도 색인은 하나입니다. 합쳐 두면 레인마다 같은 조각을 다시 씁니다."""
 
     @abstractmethod
     async def reindex(self, note_id: str, chunks: Sequence[TranscriptChunk]) -> None:

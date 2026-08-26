@@ -48,12 +48,6 @@ Offset = Annotated[int, WithJsonSchema({"type": "integer", "minimum": 0})]
 CALLBACK_PATH = "/internal/v1/callbacks/analyses/{analysis_id}"
 """계약이 정한 경로 형태입니다. 계약이 바뀌면 이 한 줄만 고칩니다."""
 
-"""`analysis_results.analysis_id` 컬럼 폭입니다.
-
-여기서 안 막으면 202를 주고 모델을 다 돌린 뒤 저장에서 터집니다. 그러면 heymoa-server는
-callback을 영영 못 받습니다.
-"""
-
 
 CANONICAL_TSID = r"^[0-9A-HJKMNP-TV-Z]{13}$"
 """heymoa-server의 callback 경로가 요구하는 모양입니다.

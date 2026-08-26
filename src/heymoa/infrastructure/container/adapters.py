@@ -1,5 +1,3 @@
-"""바깥으로 나가는 것을 만듭니다. 조립 순서를 모릅니다."""
-
 from collections.abc import Mapping
 
 import httpx

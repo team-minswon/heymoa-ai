@@ -10,10 +10,7 @@ ROOT = Path(__file__).resolve().parents[2]
 
 
 def _latest_revision() -> str:
-    """`migrations/versions/`의 마지막 파일 번호입니다.
-
-    상수로 박아두면 마이그레이션을 더할 때마다 무관한 테스트가 빨개집니다.
-    """
+    """상수로 박으면 마이그레이션을 더할 때마다 무관한 테스트가 빨개집니다."""
     names = sorted(p.name for p in (ROOT / "migrations" / "versions").glob("[0-9]*.py"))
     return names[-1].split("_", 1)[0]
 

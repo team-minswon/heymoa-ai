@@ -1,5 +1,3 @@
-"""lane 하나씩을 조립합니다. 무엇을 쓸지만 정하고 순서는 안 갖습니다."""
-
 import httpx
 from langgraph.checkpoint.postgres.aio import AsyncPostgresSaver
 from sqlalchemy.ext.asyncio import AsyncEngine
