@@ -97,6 +97,15 @@ def _issue_line(item: Mapping[str, Any]) -> str:
     )
 
 
+def summarize_list_repos(args: Mapping[str, Any]) -> str:
+    return "GitHub 저장소 목록 확인 중"
+
+
+def summarize_search_issues(args: Mapping[str, Any]) -> str:
+    term = one_line(args.get("term"))
+    return f'GitHub 이슈 "{term}" 찾는 중' if term else "GitHub 이슈 찾는 중"
+
+
 def summarize_create_issue(args: Mapping[str, Any]) -> str:
     title = one_line(args.get("title"))
     return f"github.create_issue: {title}" if title else "github.create_issue"
@@ -109,6 +118,7 @@ SPECS: tuple[ToolSpec, ...] = (
         kind="read",
         credential=CREDENTIAL,
         build=build_list_repos,
+        summarize=summarize_list_repos,
     ),
     ToolSpec(
         name="github.search_issues",
@@ -116,6 +126,7 @@ SPECS: tuple[ToolSpec, ...] = (
         kind="read",
         credential=CREDENTIAL,
         build=build_search_issues,
+        summarize=summarize_search_issues,
     ),
     ToolSpec(
         name="github.create_issue",

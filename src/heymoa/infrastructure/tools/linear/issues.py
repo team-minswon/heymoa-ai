@@ -179,6 +179,11 @@ def build_update_issue(deps: ToolDeps) -> BaseTool:
     return linear_update_issue
 
 
+def summarize_search_issues(args: Mapping[str, Any]) -> str:
+    term = one_line(args.get("term"))
+    return f'Linear 이슈 "{term}" 찾는 중' if term else "Linear 이슈 찾는 중"
+
+
 def summarize_create_issue(args: Mapping[str, Any]) -> str:
     variables = issues.create_variables(args)
     fields = [
