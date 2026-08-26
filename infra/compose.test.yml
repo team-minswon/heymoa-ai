@@ -1,0 +1,26 @@
+# 테스트용 Postgres 하나. 앱은 안 띄웁니다 — 테스트가 호스트에서 돕니다.
+#
+# `compose.local.yml`과 포트도 프로젝트도 갈라 둡니다. 같이 쓰면 개발 중인 DB를
+# 테스트가 `TRUNCATE`합니다.
+name: heymoa-ai-test
+
+services:
+  postgres:
+    image: pgvector/pgvector:pg17
+    environment:
+      POSTGRES_USER: heymoa
+      POSTGRES_PASSWORD: heymoa
+      POSTGRES_DB: heymoa_ai_test
+    ports:
+      # 로컬 개발 DB나 호스트 Postgres와 안 부딪히게 5432를 피합니다.
+      - "${TEST_POSTGRES_PORT:-55432}:5432"
+    volumes:
+      - ./postgres/init.sql:/docker-entrypoint-initdb.d/00-extensions.sql:ro
+    # 껐다 켤 때마다 빈 DB입니다. 지난 실행이 남긴 것이 멱등성 캐시에 걸리지 않습니다.
+    tmpfs:
+      - /var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U heymoa -d heymoa_ai_test"]
+      interval: 2s
+      timeout: 3s
+      retries: 15
