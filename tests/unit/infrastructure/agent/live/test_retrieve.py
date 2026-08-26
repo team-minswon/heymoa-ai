@@ -141,6 +141,29 @@ def test_의미_축은_벡터가_있을_때만_돈다() -> None:
     assert any(item.channel is SelectionChannel.SEMANTIC for item in with_vectors.items)
 
 
+def test_벡터가_아직_없는_후보는_의미_축으로_표시되지_않는다() -> None:
+    """**후보 임베딩은 cycle 밖에서 돕니다.** 방금 생긴 후보에 벡터가 없는 것이 정상 상태입니다.
+
+    그것까지 세우면 0점이 순위를 받습니다. 여기서 후보 1은 최근도 키워드도 꼴찌라, 가짜
+    의미 순위가 그 후보의 최고 축이 되어 `SEMANTIC` 으로 표시됩니다 — 재지도 않은 축입니다.
+    """
+    candidates = (
+        _candidate(1, "하나"),
+        _candidate(2, "배포 둘"),
+        _candidate(3, "배포 셋"),
+        _candidate(4, "배포 넷"),
+    )
+    warming = Vectors(query=(1.0, 0.0), candidates={4: (1.0, 0.0)})
+
+    found = retrieve(
+        _snapshot(candidates), _query("배포"), _WordCodec(), ClassificationPolicy(), warming
+    )
+
+    channel = {item.ordinal: item.channel for item in found.items}
+
+    assert channel[1] is not SelectionChannel.SEMANTIC
+
+
 def test_token_예산을_넘는_candidate는_자르지_않고_건너뛴다() -> None:
     candidates = (
         _candidate(1, "하나"),

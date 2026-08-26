@@ -125,17 +125,27 @@ def retrieve(
     ]
     channels = [SelectionChannel.RECENCY, SelectionChannel.KEYWORD]
     if vectors is not None and vectors.candidates:
-        ranks.append(_rank(candidates, _semantic_scorer(vectors)))
+        # **벡터가 있는 후보끼리만 세웁니다.** 후보 임베딩은 cycle 밖에서 도므로 방금 생긴
+        # 후보는 아직 벡터가 없는 것이 정상입니다. 그것까지 세우면 0 점이 순위를 받아
+        # RRF 점수가 붙고 `SEMANTIC` 으로 표시됩니다 — 재지도 않은 축이 shortlist 를 바꿉니다.
+        embedded = tuple(item for item in candidates if item.ordinal in vectors.candidates)
+        ranks.append(_rank(embedded, _semantic_scorer(vectors)))
         channels.append(SelectionChannel.SEMANTIC)
 
     fused = sorted(
         candidates,
         key=lambda item: (
-            -sum(1.0 / (_RRF_K + rank[item.ordinal]) for rank in ranks),
+            -sum(_contribution(rank, item.ordinal) for rank in ranks),
             item.ordinal,
         ),
     )
     return _select(fused, ranks, channels, tokenizer, policy)
+
+
+def _contribution(rank: dict[int, int], ordinal: int) -> float:
+    """그 축이 안 세운 후보는 그 축에서 점수를 못 받습니다."""
+    place = rank.get(ordinal)
+    return 0.0 if place is None else 1.0 / (_RRF_K + place)
 
 
 def _rank(
@@ -196,7 +206,10 @@ def _select(
         size = tokenizer.size_of(candidate.content)
         if token_count + size > policy.max_shortlist_tokens:
             continue
-        best = min(range(len(ranks)), key=lambda index: ranks[index][candidate.ordinal])
+        best = min(
+            (index for index in range(len(ranks)) if candidate.ordinal in ranks[index]),
+            key=lambda index: ranks[index][candidate.ordinal],
+        )
         selected.append(candidate)
         items.append(
             ShortlistedCandidate(candidate.ordinal, candidate.candidate_id, channels[best])

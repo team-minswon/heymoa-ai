@@ -77,9 +77,18 @@ Spring/Python parse-round-trip golden, generated contract와 외부 consumer com
 [`plan.md`](plan.md#prerequisite-공통-tsid-계약-정상화--별도-선행-이슈)에 둔다.
 
 APP-452는 note, segment, candidate ID를 발급하지 않는다. `runKey`는 APP-466이 attempt마다 발급하는
-opaque 멱등키다. wire 형식은 `^[A-Za-z0-9_-]{1,64}$`이고 server는 파싱·정규화·재발급하지 않고 원문을
-exact compare한다. 같은 payload의 결과 불명 복구에만 같은 값을 쓰고, payload가 달라지는 새 시도에는
-새 값을 발급한다.
+**canonical TSID 13자**다. server는 path 식별자를 TSID로 통일했고(APP-453 `#164`), 우리 사용자가 그쪽에
+맞추기로 정했다. **이것은 이 문서가 한때 "opaque 멱등키로 유지한다"고 정했던 것을 뒤집은 결정이다** —
+근거와 배포 순서는 docs `projects/PRO-33-…/prd.md`가 갖는다.
+
+따라오는 것 둘이다.
+
+- **임의 문자열을 13자로 잘라서는 통과 못 한다.** Crockford base32에서 `I`·`L`·`O`·`U`를 뺀 32자이고,
+  값 자체가 TSID여야 한다. 발급은 `tsidpy`가 한다
+- **발급을 바꾸는 쪽이 먼저 나가거나 같이 나가야 한다.** server가 먼저 배포되면 기존 형식 키가 전부
+  400이고 실시간 분류가 통째로 멈춘다. 발급자는 APP-466이므로 이 순서는 APP-466이 갖는다
+
+같은 payload의 결과 불명 복구에만 같은 값을 쓰고, payload가 달라지는 새 시도에는 새 값을 발급한다.
 
 `snapshotKey`, `payloadHash`, `renderedTextHash`는 동시성·무결성 hash라 TSID가 아니다.
 `operationEventId=(runKey, outputOrdinal)`도 별도 식별자를 발급하지 않는 결정적 복합키다.
@@ -212,17 +221,31 @@ Candidate의 상태 행렬은 `OPEN ⇔ closeReason=null`,
 suffix만 렌더링한다. 따라서 모델이 본 부분과 원본 전체를 구분할 수 있도록 line map에 원본 기준
 `startOffset`과 `endOffset`을 함께 남긴다.
 
-Shortlist는 모든 candidate head에서 최대 12개, 합계 1,500 tokens로 고른다. `shortlistVersion=v1`
+Shortlist는 모든 candidate head에서 최대 12개, 합계 1,500 tokens로 고른다. `shortlistVersion=v3`
 은 다음 순서를 계약으로 고정한다.
 
-1. `lastEvidenceSequence DESC, ordinal ASC` 순서의 recent 3개를 삽입한다
-2. Candidate kind마다 batch+window와 lexical Jaccard가 가장 높은 head 하나를 구하고, 그 best를
-   `lexical Jaccard DESC, lastEvidenceSequence DESC, ordinal ASC`로 정렬해 최대 3개를 삽입한다
-3. 나머지를 아래 hybrid score 내림차순으로 삽입한다
-4. 이미 삽입한 candidate는 건너뛴다
+**v1의 삽입 쿼터와 가중합을 버렸다.** kind 쿼터·recent 쿼터는 축이 아니라 자리 배분이었고,
+가중합 상수 넷은 검증된 적이 없으며 `lexical`과 `containment`가 상관돼 같은 것을 두 번 셌다.
+v3는 축 셋의 **순위**만 RRF로 합친다 — 스케일이 다른 축을 섞을 수 있고 튜닝할 상수가 `k` 하나다.
+
+1. 세 축이 각각 전체 후보를 순위화한다. 동점은 `ordinal ASC`로 푼다
+
+   | channel | 점수 |
+   |---|---|
+   | `RECENCY` | `lastEvidenceSequence` |
+   | `KEYWORD` | lexical Jaccard와 양방향 3-gram containment 중 **큰 값** |
+   | `SEMANTIC` | 질의 임베딩과의 cosine |
+
+2. `RRF(c) = Σ 1/(60 + rank_axis(c))` 내림차순으로 세운다. 동점은 `ordinal ASC`로 푼다
+3. **의미 축은 벡터가 있는 후보끼리만 세운다.** 후보 임베딩은 cycle 밖에서 돌아 방금 생긴 후보는
+   아직 벡터가 없는 것이 정상이다. 그것까지 세우면 0점이 순위를 받아 재지도 않은 축이 shortlist를
+   바꾸고 `SEMANTIC`으로 잘못 표시된다
+4. 임베딩이 없거나 실패하면 `RECENCY`·`KEYWORD` 두 축으로 돈다. cycle은 죽지 않는다
 5. Candidate content 전체를 더했을 때 1,500 tokens를 넘으면 그 candidate를 건너뛴다. Content를
    절단하지 않는다
 6. 12개가 되거나 후보를 모두 검사하면 끝낸다
+
+candidate별 channel은 **그 후보를 가장 높이 올린 축**이다. 세우지 않은 축은 후보가 될 수 없다.
 
 정규화는 NFC, casefold, Unicode whitespace 연속을 ASCII space 하나로 축약하는 순서다. Lexical
 Jaccard는 정규화 뒤 Unicode letter/number 연속 문자열 집합의 Jaccard다. 양방향 character 3-gram
@@ -241,20 +264,12 @@ span은 뒤 단계에서 재사용하지 않는다.
   comma, leading `+`, 불필요한 zero를 제거하고 `-0`은 `0`으로, percent suffix는 `%`로 통일해
   `num:<value>`로 둔다.
 
-Identifier score는 category prefix를 포함한 canonical token set으로 dedupe한 뒤
-`min(1.0, |intersection| / 3.0)`으로 계산한다. Cue는 batch-only `re.search`로 계산한다. Correction cue
-regex는 `정정`, `수정`, `변경`, `다시\s+말(?:하면|하자면|할게요|하겠습니다)`,
-`잘못\s+말(?:했어요|했습니다|했네요|한\s+겁니다)`, `정확히(?:는|\s+말하면)`, `아니고`, `아니라`다.
-Retraction cue regex는 `철회`, `취소`, `폐기`, `없던\s+(?:일|것|걸)\s*로`,
-`방금\s+말(?:한|씀드린)\s+(?:건|것은?)\s+(?:무시|취소)`, `그\s+말은?\s+(?:무시|취소)`,
-`(?:그건|그것은)\s+빼`, `하지\s+않기로`다. Batch cue가 있고 OPEN candidate와 하나 이상 match하면
-cue score는 1.0, 아니면 0.0이다.
+Identifier token은 위 precedence로 뽑아 `KEYWORD` 축의 term 집합에 함께 넣는다.
 
-Hybrid score는 `0.35 * lexical + 0.35 * containment + 0.20 * identifier + 0.10 * cue`다. 동점은
-`lastEvidenceSequence DESC, ordinal ASC`로 푼다. 위 정규화·token extraction·cue 규칙이 바뀌면
-`shortlistVersion`도 올린다.
+**`cue`(정정·철회 신호 가산)는 v3에서 뺐다.** 끌어올린 뒤 그것으로 할 연산이 단일 호출에 없다.
+위 정규화·token extraction 규칙이 바뀌면 `shortlistVersion`도 올린다.
 
-선택 결과에는 candidate별 최초 선택 channel(`RECENT | KIND_LEXICAL | HYBRID`)을 남긴다. CLOSED
+선택 결과에는 candidate별 최초 선택 channel(`RECENCY | KEYWORD | SEMANTIC`)을 남긴다. CLOSED
 후보는 문맥과 중복 방지에는 쓰지만 자동 target으로 쓰지 않는다. 닫힌 결론을 다시 채택하면 새
 `CREATE`다.
 
@@ -794,7 +809,7 @@ info:
   title: Heymoa Live Context Classification Contract
   version: 1.0.0
 paths:
-  /internal/v1/notes/{noteId}/context-classification/snapshot:
+  /internal/v1/notes/{noteId}/classification-snapshot:
     get:
       operationId: getContextClassificationSnapshot
       summary: AI 분류용 immutable snapshot 조회
@@ -826,7 +841,7 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '404': { $ref: '#/components/responses/NotFound' }
         '422': { $ref: '#/components/responses/UnprocessableEntity' }
-  /internal/v1/notes/{noteId}/context-classification/runs/{runKey}:
+  /internal/v1/notes/{noteId}/classification-runs/{runKey}:
     put:
       operationId: applyContextClassificationRun
       summary: 분류 결과를 원자 적용
@@ -891,11 +906,8 @@ components:
       maxLength: 13
       example: 0K9GVJT2C4Q1Z
     RunKey:
-      description: APP-466이 발급하고 server가 해석하지 않는 opaque 멱등키
-      type: string
-      pattern: '^[A-Za-z0-9_-]{1,64}$'
-      minLength: 1
-      maxLength: 64
+      description: APP-466이 attempt마다 발급하는 canonical TSID
+      allOf: [{ $ref: '#/components/schemas/Tsid' }]
     Sha256:
       type: string
       pattern: '^[0-9a-f]{64}$'
@@ -989,7 +1001,7 @@ components:
       properties:
         ordinal: { type: integer, minimum: 1 }
         candidateId: { $ref: '#/components/schemas/Tsid' }
-        channel: { type: string, enum: [RECENT, KIND_LEXICAL, HYBRID] }
+        channel: { type: string, enum: [RECENCY, KEYWORD, SEMANTIC] }
     SupportsOrReferencesEvidence:
       type: object
       additionalProperties: false
@@ -1187,7 +1199,7 @@ components:
         modelVersion: { type: string, minLength: 1 }
         promptVersion: { type: string, minLength: 1 }
         tokenizerVersion: { type: string, minLength: 1 }
-        shortlistVersion: { type: string, enum: [v1] }
+        shortlistVersion: { type: string, enum: [v3] }
         renderedLineMap:
           type: array
           items: { $ref: '#/components/schemas/RenderedLine' }
@@ -1345,11 +1357,8 @@ components:
       minLength: 13
       maxLength: 13
     RunKey:
-      description: server가 해석하지 않고 exact compare하는 opaque 멱등키
-      type: string
-      pattern: '^[A-Za-z0-9_-]{1,64}$'
-      minLength: 1
-      maxLength: 64
+      description: APP-466이 attempt마다 발급하는 canonical TSID
+      allOf: [{ $ref: '#/components/schemas/Tsid' }]
     CandidateRevisionSnapshot:
       type: object
       additionalProperties: false

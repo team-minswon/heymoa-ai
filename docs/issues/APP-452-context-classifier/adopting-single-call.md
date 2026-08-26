@@ -1,8 +1,12 @@
 # 단일 호출안을 이 브랜치에 들이는 근거
 
-`exp/align-surfaces`(dev+135)가 실측으로 만든 설계를 이 브랜치로 옮긴다. 설계 자체는
-그쪽 [`docs/design/live-single-call.md`](../../design/live-single-call.md)가 갖고,
+`exp/align-surfaces`(dev+135)가 실측으로 만든 설계를 이 브랜치로 옮긴다. 설계 원본은
+**그 브랜치 안에만 있다** — `git show exp/align-surfaces:docs/design/live-single-call.md`.
+우리 트리에는 없으므로 상대 링크로 걸지 않는다.
+
 여기는 **우리 트리에서 무엇이 왜 바뀌는지**와 **내가 먼저 짠 것 중 무엇이 남는지**만 적는다.
+**계약으로 굳은 것은 `spec.md`가 갖는다** — shortlist v3의 세 축과 RRF, channel 이름,
+`runKey` 형식이 거기 있다. 이 문서를 계약으로 읽지 마라.
 
 표본은 전부 같다 — `meetings-sessions-88` 층화 8세션 · 발화 1,578 · cycle 628.
 

@@ -1,5 +1,6 @@
 from dataclasses import replace
 from datetime import UTC, datetime, timedelta
+from functools import lru_cache
 
 import pytest
 
@@ -10,7 +11,13 @@ from heymoa.domain.value_objects.live_batching import BatchGate
 from heymoa.infrastructure.llm.tokenizer import TiktokenCodec
 
 NOW = datetime(2026, 8, 22, 1, 0, tzinfo=UTC)
-TOKENIZER = TiktokenCodec()
+
+
+@lru_cache(maxsize=1)
+def _tokenizer() -> TiktokenCodec:
+    """**모듈 수집 때 만들지 않습니다.** 생성이 encoding 파일을 받아 오므로, 캐시가 비고
+    바깥이 막힌 곳에서는 이 파일 하나가 수집 단계에서 전체 실행을 멈춥니다."""
+    return TiktokenCodec()
 
 
 def _segment(sequence: int, text: str, *, age: timedelta = timedelta()) -> CommittedSegment:
@@ -39,13 +46,13 @@ def test_연속하지_않은_sequence는_묶지_않습니다() -> None:
     page = _page(_segment(4, "가"), _segment(6, "나"))
 
     with pytest.raises(ValueError, match="연속"):
-        select_batch(page, now=NOW, tokenizer=TOKENIZER)
+        select_batch(page, now=NOW, tokenizer=_tokenizer())
 
 
 def test_150_token에_처음_닿은_prefix를_묶습니다() -> None:
     page = _page(_segment(10, "가" * 149), _segment(11, "가"))
 
-    selection = select_batch(page, now=NOW, tokenizer=TOKENIZER)
+    selection = select_batch(page, now=NOW, tokenizer=_tokenizer())
 
     assert selection is not None
     assert selection.gate is BatchGate.TOKEN
@@ -55,7 +62,7 @@ def test_150_token에_처음_닿은_prefix를_묶습니다() -> None:
 def test_token은_segment별로_따로_세어_합산합니다() -> None:
     page = _page(_segment(10, "a"), _segment(11, "a"))
 
-    selection = select_batch(page, now=NOW, tokenizer=TOKENIZER, token_threshold=2)
+    selection = select_batch(page, now=NOW, tokenizer=_tokenizer(), token_threshold=2)
 
     assert selection is not None
     assert selection.gate is BatchGate.TOKEN
@@ -65,7 +72,7 @@ def test_token은_segment별로_따로_세어_합산합니다() -> None:
 def test_단일_oversize_segment는_자르지_않고_묶습니다() -> None:
     page = _page(_segment(10, "가" * 151))
 
-    selection = select_batch(page, now=NOW, tokenizer=TOKENIZER)
+    selection = select_batch(page, now=NOW, tokenizer=_tokenizer())
 
     assert selection is not None
     assert selection.gate is BatchGate.TOKEN
@@ -75,7 +82,7 @@ def test_단일_oversize_segment는_자르지_않고_묶습니다() -> None:
 def test_첫_segment가_15초_지나면_threshold_미달이어도_묶습니다() -> None:
     page = _page(_segment(10, "가" * 149, age=timedelta(seconds=15)))
 
-    selection = select_batch(page, now=NOW, tokenizer=TOKENIZER)
+    selection = select_batch(page, now=NOW, tokenizer=_tokenizer())
 
     assert selection is not None
     assert selection.gate is BatchGate.TIME
@@ -85,7 +92,7 @@ def test_첫_segment가_15초_지나면_threshold_미달이어도_묶습니다()
 def test_활성_회의의_threshold_미달_tail은_기다립니다() -> None:
     page = _page(_segment(10, "가" * 149))
 
-    assert select_batch(page, now=NOW, tokenizer=TOKENIZER) is None
+    assert select_batch(page, now=NOW, tokenizer=_tokenizer()) is None
 
 
 def test_종료_backlog는_평시_token_prefix로_반복_분할합니다() -> None:
@@ -98,7 +105,7 @@ def test_종료_backlog는_평시_token_prefix로_반복_분할합니다() -> No
         boundary_sequence=13,
     )
 
-    selection = select_batch(page, now=NOW, tokenizer=TOKENIZER)
+    selection = select_batch(page, now=NOW, tokenizer=_tokenizer())
 
     assert selection is not None
     assert selection.gate is BatchGate.TOKEN
@@ -110,7 +117,7 @@ def test_종료_backlog는_평시_token_prefix로_반복_분할합니다() -> No
         meeting_ended=True,
         boundary_sequence=13,
     )
-    next_selection = select_batch(remaining, now=NOW, tokenizer=TOKENIZER)
+    next_selection = select_batch(remaining, now=NOW, tokenizer=_tokenizer())
 
     assert next_selection is not None
     assert next_selection.gate is BatchGate.TOKEN
@@ -124,7 +131,7 @@ def test_종료_회의의_threshold_미달_final_tail은_경계에서_묶습니�
         boundary_sequence=10,
     )
 
-    selection = select_batch(page, now=NOW, tokenizer=TOKENIZER)
+    selection = select_batch(page, now=NOW, tokenizer=_tokenizer())
 
     assert selection is not None
     assert selection.gate is BatchGate.BOUNDARY
@@ -141,7 +148,7 @@ def test_종료_partial_page는_threshold_미달이어도_page_전체를_소비�
     selection = select_batch(
         page,
         now=NOW,
-        tokenizer=TOKENIZER,
+        tokenizer=_tokenizer(),
         token_threshold=10_000,
     )
 
@@ -153,7 +160,7 @@ def test_종료_partial_page는_threshold_미달이어도_page_전체를_소비�
 def test_boundary_0은_segment없이_묶지_않습니다() -> None:
     page = _page(meeting_ended=True, boundary_sequence=0)
 
-    assert select_batch(page, now=NOW, tokenizer=TOKENIZER) is None
+    assert select_batch(page, now=NOW, tokenizer=_tokenizer()) is None
 
 
 def test_종료_boundary를_초과한_segment는_거부합니다() -> None:
@@ -165,4 +172,4 @@ def test_종료_boundary를_초과한_segment는_거부합니다() -> None:
     )
 
     with pytest.raises(ValueError, match="경계"):
-        select_batch(page, now=NOW, tokenizer=TOKENIZER)
+        select_batch(page, now=NOW, tokenizer=_tokenizer())
