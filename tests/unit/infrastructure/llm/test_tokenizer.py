@@ -1,3 +1,4 @@
+from heymoa.infrastructure.llm.measure import TiktokenMeasure
 from heymoa.infrastructure.llm.tokenizer import TiktokenCodec
 
 
@@ -38,6 +39,14 @@ def test_special_token_모양도_일반_문자열로_셉니다() -> None:
     codec = TiktokenCodec()
 
     assert codec.size_of("<|endoftext|>") > 0
+
+
+def test_색인용_측정기도_special_token_모양을_거부하지_않습니다() -> None:
+    """**쌍둥이인데 한쪽만 고쳐져 있었습니다.**
+
+    이것은 청킹에도 쓰입니다 — 거부하면 그 회의의 색인이 통째로 죽습니다.
+    """
+    assert TiktokenMeasure("text-embedding-3-small").size_of("<|endoftext|>") > 0
 
 
 def test_special_token_모양이_포함된_suffix도_예산에_맞춥니다() -> None:
