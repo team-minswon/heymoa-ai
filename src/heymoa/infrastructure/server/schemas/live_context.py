@@ -91,9 +91,18 @@ class SegmentsResponse(StrictServerBody):
 
 
 class TranscriptSegmentBody(StrictServerBody):
+    """snapshot 이 싣는 확정 발화 한 줄입니다.
+
+    `startedAtMs`·`endedAtMs` 는 **받아서 버립니다.** 회의 축 좌표라 우리 판단에 안 쓰는데,
+    `extra="forbid"` 라 선언 자체를 빼면 server 응답이 통째로 거절됩니다 — 그러면 lane 이
+    `BLOCKED_CONTRACT` 로 멈춥니다.
+    """
+
     segment_id: TsidWire
     sequence: PositiveInt64Wire
     text: Annotated[str, Field(min_length=1)]
+    started_at_ms: NonNegativeInt64Wire
+    ended_at_ms: NonNegativeInt64Wire
 
 
 class TranscriptBatchBody(StrictServerBody):

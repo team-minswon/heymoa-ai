@@ -101,6 +101,42 @@ segment 필드(`startedAtMs`·`endedAtMs`·`finalizedAt`·`speakerLabel`), class
 `_tick_note` 가 note 마다 `get` 과 `unresolved` 를 따로 부릅니다. 활성 100개면 왕복 201회.
 둘을 한 번에 내는 조회로 합칠 수 있지만, 위 동시성 결정과 같은 자리를 건드려서 함께 봅니다.
 
+## 실서버 왕복 확인 — 2026-08-26 — heymoa-server `dev` `3db7f897`
+
+**서버와 AI DB를 띄우고 회의 하나를 심어 dispatch 를 통째로 돌렸습니다.** 모델만 스텁이고
+렌더·투영·payload·apply·회수·워터마크는 전부 실제 경로입니다.
+
+```
+seed  note 1 · 확정 발화 3줄
+tick 1  run_key=… range=1..1 gate=TOKEN attempt=PROCESSED
+tick 2  run_key=… range=2..2 gate=TOKEN attempt=PROCESSED
+AI 원장     watermark=2 lane=ACTIVE
+server 원장 APPLIED 2건
+```
+
+**양쪽 원장이 일치합니다.**
+
+### 잡은 것 — snapshot 응답을 통째로 거절하고 있었습니다
+
+server 의 `ContextSnapshotSegmentResponse` 가 `startedAtMs`·`endedAtMs` 를 싣는데, 우리
+`TranscriptSegmentBody` 가 셋만 선언하고 `extra="forbid"` 라 **snapshot 파싱이 항상 실패**했습니다.
+그 실패는 `LiveContractError` 로 올라가 lane 을 `BLOCKED_CONTRACT` 로 멈춥니다 — **회의마다
+한 번 멈추면 다시 안 돕니다.**
+
+**단위 테스트가 못 잡습니다.** 픽스처를 우리가 만들어서, 우리가 모르는 필드는 픽스처에도 없습니다.
+
+받아서 버리는 필드로 선언했습니다. 회의 축 좌표라 우리 판단에 안 쓰지만, 선언을 빼면
+응답이 거절됩니다.
+
+### 남은 불일치 — `shortlistVersion`
+
+server 의 `ContextApplyValidator.validateEnvelope` 가 `shortlistVersion != "v1"` 이면 거절합니다.
+우리 배포값은 **v3** 입니다(3축 RRF). 지금은 apply 가 통째로 `REJECTED_INVALID` 입니다.
+
+v1 로 바꿔 넣으면 왕복이 끝까지 성공하는 것을 확인했습니다 — **다른 결함은 없고 이 값 하나입니다.**
+우리가 v1 로 되돌릴 수는 없습니다. shortlist 알고리즘이 실제로 v3 이고, 값을 거짓으로 적으면
+server 가 저장한 provenance 가 거짓이 됩니다. **server 가 v3 를 받아야 합니다.** 전달했습니다.
+
 ## 남은 것
 
 - 전체 범위 회차에서 P1·P2 0건 확인 (회차 1이 전체 범위였고 0건 — 수정 뒤 한 번 더)
