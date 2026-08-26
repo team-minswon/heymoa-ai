@@ -25,6 +25,42 @@
 
 되돌려서 확인했습니다 — 옛 정규식으로 바꾸면 **4건이 빨개집니다.** 전에는 0건이었습니다.
 
+## 회차 2 — 2026-08-26 — HEAD `6e5b784` — 범위: 전체(dev 대비)
+
+지적 0건. **남은 P1·P2: 0건.**
+
+회차 1의 두 수정과 그 주변에서 새 결함이 안 나왔습니다. `runKey` 회귀 사례 다섯을 포함한
+대상 단위 테스트 24개와 ruff 검사를 리뷰어가 직접 돌려 확인했습니다.
+
+**다만 결과 줄(`- P1·P2 없음`)을 안 냈습니다.** 프로토콜상 형식을 못 지킨 회차는 통과로
+세지 않습니다. 지적이 0건인 것과 형식이 어긋난 것은 다르므로, 병합 전에 한 번 더 돌려
+결과 줄을 받아야 합니다.
+
+## 실서버 통합 확인 — 2026-08-26 — heymoa-server `dev` `3db7f897`
+
+**띄워서 붙였습니다.** 서버를 로컬 프로파일로 올리고(`bootRun --spring.profiles.active=local`,
+DB는 컨테이너 `:55433`) 우리 `HttpLiveContext` 로 직접 호출했습니다.
+
+**경로 둘이 우리가 모르는 사이에 바뀌어 있었습니다.** 계약 문서에도 없고(그 둘은
+`openapi3-server.yml` 소관), 우리 테스트는 전부 우리가 상상한 응답으로 돌고 있었습니다.
+
+| 우리 | 서버 | 결과 |
+|---|---|---|
+| `/internal/v1/transcript-updates` | `/internal/v1/notes/transcript-cursors` | **404** |
+| `/internal/v1/notes/{id}/transcript-segments` | `/internal/v1/notes/{id}/transcript` | **404** |
+
+**worker 가 매 폴링 404 를 받아 lane 이 영영 아무것도 안 했을 것입니다.**
+
+그리고 `segments` 가 `404 NOTE_NOT_FOUND` 를 계약 위반으로 다뤘습니다. discovery 와 이 호출
+사이에 노트가 사라질 수 있고, 그러면 그 lane 이 매 cycle 같은 오류로 재시도합니다.
+snapshot 과 같은 신호(`LiveSnapshotStoppedError`)를 내서 `STOPPED_NOT_FOUND` 로 멈춥니다.
+
+**맞았던 것도 적어 둡니다** — 응답 봉투(`AppResponse`), 질의 파라미터(`after`·`limit`),
+segment 필드(`startedAtMs`·`endedAtMs`·`finalizedAt`·`speakerLabel`), classification 경로 셋,
+인증 헤더는 전부 실제 서버와 맞았습니다.
+
+고친 뒤 다시 붙여 `discover()` 가 실서버에서 `()` 를 받는 것을 확인했습니다.
+
 ## 남은 것
 
 - 전체 범위 회차에서 P1·P2 0건 확인 (회차 1이 전체 범위였고 0건 — 수정 뒤 한 번 더)

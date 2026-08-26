@@ -6,16 +6,17 @@ Langfuse를 안 켠 환경에서 띄우면 대조할 production 자체가 없어
 import asyncio
 import contextlib
 from collections.abc import Mapping
-from typing import Any, get_type_hints
+from typing import Any, cast, get_type_hints
 
 import pytest
 from pydantic import SecretStr
 
 from heymoa.application.interfaces.live.classifier import ContextClassifier
 from heymoa.infrastructure import container
-from heymoa.infrastructure.config.settings import ObservabilitySettings
+from heymoa.infrastructure.config.settings import ObservabilitySettings, RuntimeSettings
 from heymoa.infrastructure.llm import drift
 from heymoa.infrastructure.llm.prompts import ProductionPrompts, PromptSource
+from heymoa.infrastructure.server import live_contract
 
 
 def _observability(*, tracing: bool) -> ObservabilitySettings:
@@ -102,3 +103,43 @@ async def test_이미_실패한_배경_태스크가_나머지_cleanup을_막지_
 
     assert stopped == ["audit"]
     assert audit.cancelled()
+
+
+async def test_계약을_pin하면_worker를_띄운다() -> None:
+    """pin이 서면 게이트가 열립니다. 이 값은 우리가 붙어 본 server 커밋입니다."""
+    made: list[int] = []
+
+    class _Worker:
+        async def run(self) -> None:
+            made.append(1)
+
+    task = container._start_live_dispatch(
+        RuntimeSettings(LIVE_CONTEXT_ENABLED=True), lambda: cast(Any, _Worker())
+    )
+
+    assert task is not None
+    task.cancel()
+
+
+def test_실시간_context를_끄면_worker_factory도_안_부른다() -> None:
+    calls = 0
+
+    def factory() -> Any:
+        nonlocal calls
+        calls += 1
+        raise AssertionError("꺼져 있으면 안 부릅니다")
+
+    assert container._start_live_dispatch(RuntimeSettings(), factory) is None
+
+
+def test_계약을_pin하기_전에는_켜도_안_뜬다(monkeypatch: pytest.MonkeyPatch) -> None:
+    """**설정 하나로 미검증 server를 읽고 쓰는 것을 막습니다.**
+
+    그 실패는 남의 DB에 남아서 되돌리기가 비쌉니다.
+    """
+    monkeypatch.setattr(live_contract, "SUPPORTED_SERVER_CONTRACT_SHA", None)
+
+    with pytest.raises(live_contract.UnpinnedServerContractError):
+        container._start_live_dispatch(
+            RuntimeSettings(LIVE_CONTEXT_ENABLED=True), lambda: cast(Any, object())
+        )

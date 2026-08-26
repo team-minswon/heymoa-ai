@@ -21,7 +21,7 @@ async def test_빈_discovery_tick을_반복하고_취소하면_task가_끝난다
     called = asyncio.Event()
 
     def handler(request: httpx.Request) -> httpx.Response:
-        assert request.url.path == "/internal/v1/transcript-updates"
+        assert request.url.path == "/internal/v1/notes/transcript-cursors"
         called.set()
         return httpx.Response(
             200,

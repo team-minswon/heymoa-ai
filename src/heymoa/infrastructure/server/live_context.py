@@ -72,7 +72,7 @@ class HttpLiveContext(LiveSource, LiveRuns):
         self._client = client
 
     async def discover(self) -> tuple[MeetingDiscovery, ...]:
-        path = "/internal/v1/transcript-updates"
+        path = "/internal/v1/notes/transcript-cursors"
         response = await self._get(path, params=None, failure_type=LiveRetryableError)
         body = read(response, path, DiscoveryResponse, LiveRetryableError, _READ_ERROR_CODES).data
         discoveries: list[MeetingDiscovery] = []
@@ -94,12 +94,18 @@ class HttpLiveContext(LiveSource, LiveRuns):
         note_wire = input_tsid(note_id)
         if not 0 <= after_sequence <= INT64_MAX:
             raise LiveContractError("segments: after_sequence가 signed int64 범위 밖입니다")
-        path = f"/internal/v1/notes/{note_wire}/transcript-segments"
+        path = f"/internal/v1/notes/{note_wire}/transcript"
         response = await self._get(
             path,
             params={"after": after_sequence, "limit": 500},
             failure_type=LiveRetryableError,
         )
+        # **discovery 와 이 호출 사이에 노트가 사라질 수 있습니다.** 계약 위반으로 다루면
+        # 그 lane 이 매 cycle 같은 오류로 재시도합니다. snapshot 과 같은 신호를 내서
+        # 서비스가 `STOPPED_NOT_FOUND` 로 lane 을 멈추게 합니다.
+        if response.status_code == 404:
+            require_error(response, path, "NOTE_NOT_FOUND")
+            raise LiveSnapshotStoppedError(f"{path}: note를 찾을 수 없습니다")
         body = read(response, path, SegmentsResponse, LiveRetryableError, _READ_ERROR_CODES).data
         validate_boundary(path, body.meeting_ended, body.boundary_sequence)
         sequences = tuple(item.sequence for item in body.segments)

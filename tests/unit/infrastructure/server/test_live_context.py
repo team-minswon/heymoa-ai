@@ -69,7 +69,7 @@ async def test_discovery_요청과_종료_경계를_그대로_옮깁니다() -> 
 
     assert (seen[0].method, seen[0].url.path, seen[0].url.query) == (
         "GET",
-        "/internal/v1/transcript-updates",
+        "/internal/v1/notes/transcript-cursors",
         b"",
     )
     assert seen[0].headers[INTERNAL_TOKEN_HEADER] == TOKEN
@@ -92,12 +92,29 @@ async def test_segments는_after와_최대_limit을_보내고_maxSequence를_추
 
     assert (seen[0].method, seen[0].url.path, seen[0].url.query) == (
         "GET",
-        f"/internal/v1/notes/{NOTE_ID}/transcript-segments",
+        f"/internal/v1/notes/{NOTE_ID}/transcript",
         b"after=1&limit=500",
     )
     assert not hasattr(page, "max_sequence")
     assert page.note_id.to_string() == NOTE_ID
     assert page.segments[0].finalized_at == datetime(2026, 8, 22, 1, 2, 3, 4000, tzinfo=UTC)
+
+
+async def test_segments의_note_없음은_계약_위반이_아니라_lane_정지다() -> None:
+    """**discovery 와 이 호출 사이에 노트가 사라질 수 있습니다.**
+
+    계약 위반으로 다루면 그 lane 이 매 cycle 같은 오류로 재시도합니다. 실제 server 가
+    이 자리에서 `404 NOTE_NOT_FOUND` 를 냅니다.
+    """
+    body = {
+        "success": False,
+        "data": None,
+        "error": {"code": "NOTE_NOT_FOUND", "message": "노트를 찾을 수 없습니다.", "details": None},
+    }
+    context, _ = _context(_reply(body, status=404))
+
+    with pytest.raises(LiveSnapshotStoppedError):
+        await context.segments(parse_tsid(NOTE_ID), after_sequence=0)
 
 
 @pytest.mark.parametrize("finalized_at", ["2026-08-22T01:02:03Z", "2026-08-22T01:02:03.123456Z"])
