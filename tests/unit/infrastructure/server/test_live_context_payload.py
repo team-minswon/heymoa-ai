@@ -209,9 +209,22 @@ async def test_timestamp는_UTC_millisecond와_시간순서를_검증합니다(
         await _prepare(_result(), started_at=started_at, completed_at=completed_at)
 
 
-async def test_noncanonical_runKey는_body밖_path값이어도_거부합니다() -> None:
+@pytest.mark.parametrize(
+    "run_key",
+    (
+        "공백 포함 run key",
+        # **옛 opaque 정규식에는 맞는 값입니다.** 이것이 없으면 검증이 통째로 되돌아가도
+        # 테스트가 통과합니다 — 막는 게 없는 회귀 검사가 됩니다.
+        "legacy_key",
+        "0K9GVJT2C4Q1",  # 12자
+        "ZK9GVJT2C4Q1Z",  # 첫 글자가 F를 넘음
+        "0k9gvjt2c4q1z",  # 소문자
+    ),
+)
+async def test_canonical_TSID가_아닌_runKey는_거부합니다(run_key: str) -> None:
+    """`runKey`는 opaque 멱등키가 아니라 canonical TSID입니다 (docs `adr/0001`)."""
     with pytest.raises(ValueError):
-        await _prepare(_result(), run_key="공백 포함 run key")
+        await _prepare(_result(), run_key=run_key)
 
 
 async def test_이전_전사가_있으면_그_시작을_그대로_싣는다() -> None:
