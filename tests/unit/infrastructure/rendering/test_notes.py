@@ -18,7 +18,6 @@ from heymoa.application.dto.notes import (
     WorkspaceNotes,
 )
 from heymoa.application.interfaces.context import ContextSource
-from heymoa.infrastructure.agent.chatbot.context.retrievers.whole_note import WholeNote
 from heymoa.infrastructure.agent.chatbot.tool_output import normalize
 from heymoa.infrastructure.rendering import notes
 from heymoa.infrastructure.runtime import AgentContext
@@ -33,17 +32,19 @@ TAIL = notes.MIN_CLIPPED_TAIL
 TRANSCRIPT_HEADER = "## 전사"
 
 
-def long_summary(insight_chars: int) -> NoteSummary:
-    """인사이트만 길게 만든 요약입니다. 자라는 절이 거기라서입니다."""
-    return NoteSummary(overview="배포 논의", action_items="- 고치기", insights="가" * insight_chars)
+def long_summary(decision_chars: int) -> NoteSummary:
+    """결정사항만 길게 만든 요약입니다. 자라는 절이 거기라서입니다."""
+    return NoteSummary(
+        overview="배포 논의", action_items="- 고치기", decisions="가" * decision_chars
+    )
 
 
-def lined_summary(insight_lines: int) -> NoteSummary:
-    """행이 여럿인 긴 요약입니다. 인사이트 18개가 늘어난 모양이 이쪽입니다."""
+def lined_summary(decision_lines: int) -> NoteSummary:
+    """행이 여럿인 긴 요약입니다. 결정사항 18개가 늘어난 모양이 이쪽입니다."""
     return NoteSummary(
         overview="배포 논의",
         action_items="- 고치기",
-        insights="\n".join("- 배포가 아직 수동입니다" for _ in range(insight_lines)),
+        decisions="\n".join("- 배포가 아직 수동입니다" for _ in range(decision_lines)),
     )
 
 
@@ -72,7 +73,7 @@ class _OneNote(ContextSource):
 
 
 def turn_for(note: NoteSnapshot) -> AgentContext:
-    return replace(turn_context(note_id=note.note_id), sources=_OneNote(note))
+    return replace(turn_context(note_ids=(note.note_id,)), sources=_OneNote(note))
 
 
 async def tool_message(note: NoteSnapshot) -> ToolMessage:
@@ -128,7 +129,7 @@ def test_진행_중이어도_전사는_싣는다() -> None:
 
 
 def test_오늘_크기의_요약은_안_잘린다() -> None:
-    """실측 최대(인사이트 1,616자)에 걸리지 않아야 합니다. 상한은 못 넘게 하는 값입니다."""
+    """실측 최대(결정사항 1,616자)에 걸리지 않아야 합니다. 상한은 못 넘게 하는 값입니다."""
     assert notes.SUMMARY_CLIPPED not in notes.note(snapshot(summary=long_summary(1616)))
 
 
@@ -206,9 +207,9 @@ def test_잘린_뒤에도_마지막_행이_온전하다() -> None:
     assert clipped.removesuffix(notes.SUMMARY_CLIPPED).endswith("한 줄입니다")
 
 
-def test_인사이트가_짧다고_덜_실리지_않는다() -> None:
-    """남은 자리를 두고 행을 통째로 버리면 짧은 인사이트가 오히려 0자로 갑니다."""
-    heavy_head = NoteSummary(overview="가" * 3000, action_items="- 고치기", insights="나" * 3900)
+def test_결정사항가_짧다고_덜_실리지_않는다() -> None:
+    """남은 자리를 두고 행을 통째로 버리면 짧은 결정사항가 오히려 0자로 갑니다."""
+    heavy_head = NoteSummary(overview="가" * 3000, action_items="- 고치기", decisions="나" * 3900)
 
     assert notes.note(snapshot(summary=heavy_head)).count("나") > notes.MIN_CLIPPED_TAIL
 
@@ -221,12 +222,12 @@ def test_요약이_최악이어도_도구_결과에_전사가_남는다() -> Non
 
 
 def test_요약이_잘려도_앞_절은_그대로_남는다() -> None:
-    """뒤에서 자르니 인사이트가 먼저 없어지고 요약·액션아이템은 살아야 합니다."""
+    """뒤에서 자르니 결정사항가 먼저 없어지고 요약·액션아이템은 살아야 합니다."""
     assert "배포 논의" in notes.note(snapshot(summary=long_summary(20000)))
 
 
-def test_개행_없는_인사이트도_잘린_채로_실린다() -> None:
-    """행 하나가 통째로 버려지면 예산이 남는데도 인사이트가 0자로 갑니다."""
+def test_개행_없는_결정사항도_잘린_채로_실린다() -> None:
+    """행 하나가 통째로 버려지면 예산이 남는데도 결정사항가 0자로 갑니다."""
     text = notes.note(snapshot(summary=long_summary(20000)))
 
     assert text.count("가") > LIMIT // 2
@@ -264,12 +265,12 @@ def test_잘렸다는_표시가_다시_읽기를_유도하지_않는다() -> Non
 
 def test_앞_절이_찬_뒤의_긴_행도_상한을_안_넘는다() -> None:
     """남은 자리로 자르는 계산이 어긋나면 요약이 상한을 넘어 전사 몫을 먹습니다."""
-    clipped = notes._clip("## 인사이트\n" + "가" * 20000, LIMIT)
+    clipped = notes._clip("## 결정사항\n" + "가" * 20000, LIMIT)
 
     assert len(clipped.removesuffix(MARKER)) == LIMIT
 
 
-def test_인사이트가_더_길어져도_요약_덩어리가_같다() -> None:
+def test_결정사항가_더_길어져도_요약_덩어리가_같다() -> None:
     """**프리필 접두사가 흔들리면 프롬프트 캐시가 매 턴 새로 듭니다.**"""
     text = notes.note(snapshot(summary=long_summary(20000)))
 
@@ -310,27 +311,60 @@ def test_전사가_없으면_없다고_적는다() -> None:
     assert notes.NO_TRANSCRIPT in notes.note(empty)
 
 
-async def test_도구와_리트리버가_같은_텍스트를_본다() -> None:
-    """자르는 자리가 둘로 갈리면 같은 노트가 경로마다 다른 모양으로 실립니다."""
+async def test_도구와_범위_블록이_같은_요약을_본다() -> None:
+    """자르는 자리가 둘로 갈리면 같은 노트가 경로마다 다른 요약으로 실립니다.
+
+    도구는 전사까지 싣고 범위 블록은 요약만 싣지만, **요약을 자르는 자리는 하나**여야 합니다.
+    """
     note = with_transcript(long_summary(20000), 5)
 
-    assert str((await tool_message(note)).content) == await WholeNote().block(turn_for(note))
+    assert _summary_of(notes.scoped([note])) == _summary_of(str((await tool_message(note)).content))
 
 
-async def test_도구_결과는_리트리버_텍스트의_앞부분이다() -> None:
-    """도구 쪽에서 한 번 더 자르면 요약이 경로마다 다른 자리에서 끊깁니다."""
-    note = with_transcript(lined_summary(2000), 2000)
-    clamped = await clamped_tool_text(note)
+async def test_범위_블록은_전사를_안_싣는다() -> None:
+    """**요약만 통째로, 전사는 검색으로.** 전사까지 실으면 회의록 수만큼 곱해집니다.
 
-    assert (await WholeNote().block(turn_for(note))).startswith(clamped.removesuffix(TRUNCATED))
+    그래서 범위 회의록을 검색에서 빼지 않습니다 — 빼면 그 회의의 발언에 닿을 길이 없습니다.
+    """
+    note = with_transcript(lined_summary(200), 50)
+
+    block = notes.scoped([note])
+
+    assert TITLE in block
+    assert TRANSCRIPT_HEADER not in block
 
 
-async def test_리트리버_경로에서도_인사이트가_상한을_넘겨_실리지_않는다() -> None:
-    """**이 경로에는 `clamp`가 없습니다.** 상한이 렌더에 없으면 인사이트가 통째로 실립니다."""
+def test_범위_블록에서도_결정사항이_상한을_넘겨_실리지_않는다() -> None:
+    """**이 경로에는 `clamp`가 없습니다.** 상한이 렌더에 없으면 결정사항이 통째로 실립니다."""
     small = with_transcript(long_summary(20000), 5)
     huge = with_transcript(long_summary(50000), 5)
 
-    assert await WholeNote().block(turn_for(small)) == await WholeNote().block(turn_for(huge))
+    assert notes.scoped([small]) == notes.scoped([huge])
+
+
+def test_범위_블록이_제목_옆에_id_를_단다() -> None:
+    """**id 가 없으면 모델이 목록 블록을 제목으로 되짚습니다.**
+
+    동명 회의록이면 그 되짚기가 엉뚱한 것을 집습니다. 표기가 목록 한 줄과 같아야 같은
+    노트로 읽힙니다 -- 갈라지면 모델이 둘을 다른 것으로 봅니다.
+    """
+    note = snapshot("0NOTE00000009")
+
+    block = notes.scoped([note])
+
+    assert f"### `{note.note_id}` {note.title}" in block
+    assert f"`{note.note_id}`" in notes.index(workspace(brief("0NOTE00000009")))
+
+
+def test_범위가_비면_빈_문자열이다() -> None:
+    """붙인 것이 없으면 이 절 자체가 없습니다. 빈 제목만 남기면 모델이 범위가 있다고 읽습니다."""
+    assert notes.scoped([]) == ""
+
+
+def _summary_of(text: str) -> str:
+    """요약 덩어리만 떼어냅니다. 두 경로가 같은 자리에서 자르는지 보는 용도입니다."""
+    body = text.split("## 요약", 1)[-1]
+    return body.split(TRANSCRIPT_HEADER, 1)[0].strip()
 
 
 def test_목록에_노트_id가_들어간다() -> None:

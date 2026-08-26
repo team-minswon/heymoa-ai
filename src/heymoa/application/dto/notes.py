@@ -1,5 +1,6 @@
 """당겨 온 노트. 회의가 진행 중일 수 있어 화자도 끝 시각도 없습니다."""
 
+from collections.abc import Collection
 from dataclasses import dataclass, field
 from enum import StrEnum
 
@@ -7,6 +8,10 @@ __all__ = ["MeetingStatus", "NoteBrief", "NoteSnapshot", "NoteSummary", "SpokenL
 
 
 class MeetingStatus(StrEnum):
+    NOT_STARTED = "NOT_STARTED"
+    """아직 시작 안 한 회의입니다. 없으면 모르는 값이 `ENDED`로 접혀서 **시작 전 회의가 모델에게
+    "끝난 회의"로 보입니다.** 스코프에 회의록을 여러 개 붙이면 그만큼 곱해집니다."""
+
     IN_PROGRESS = "IN_PROGRESS"
     PAUSED = "PAUSED"
     ENDED = "ENDED"
@@ -22,7 +27,9 @@ class SpokenLine:
 class NoteSummary:
     overview: str = ""
     action_items: str = ""
-    insights: str = ""
+    decisions: str = ""
+    """server 가 `decisions` 로 보내는 절입니다. 예전에 `insights` 로 읽어서 **조용히 버려지고**
+    모델이 보는 블록의 그 자리가 빈 채로 나갔습니다."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -44,6 +51,10 @@ class NoteBrief:
     note_id: str
     title: str
     status: MeetingStatus
+    project_id: str = ""
+    project_title: str = ""
+    """`project_ids` 스코프가 이 값으로 목록을 거릅니다. 프로젝트 전용 조회를 만들지 않는 이유입니다."""
+
     created_at: str = ""
     has_summary: bool = False
 
@@ -57,6 +68,20 @@ class WorkspaceNotes:
 
     def allows(self, note_id: str) -> bool:
         return any(note.note_id == note_id for note in self.notes)
+
+    def within(self, project_ids: Collection[str]) -> "WorkspaceNotes":
+        """스코프에 붙은 프로젝트로 좁힙니다. **경계 판정이 아니라 좁히기입니다** —
+        남의 것인지는 server 가 이미 봤고, 여기서는 무엇을 볼지만 정합니다.
+
+        빈 목록이면 그대로 둡니다. 프로젝트를 안 붙인 것과 "아무것도 안 보이는 것"은 다릅니다.
+        """
+        if not project_ids:
+            return self
+        wanted = frozenset(project_ids)
+        return WorkspaceNotes(
+            workspace_id=self.workspace_id,
+            notes=tuple(note for note in self.notes if note.project_id in wanted),
+        )
 
     @property
     def note_ids(self) -> tuple[str, ...]:

@@ -1,12 +1,11 @@
-"""턴이 성립하는 조건과, 어떤 대화에 어떤 역할이 걸리나.
+"""턴이 성립하는 조건.
 
-**여기가 막지 못하면 그래프 한가운데서 터집니다.** `note_id`가 없는 note scope 대화는
-컨텍스트 조회에서 `None`을 URL에 끼우고, 그때는 이미 SSE가 열려 있습니다.
+**여기가 막지 못하면 그래프 한가운데서 터집니다.** 그때는 이미 SSE가 열려 있습니다.
 """
 
 import pytest
 
-from heymoa.domain.entities.chat import ChatKind, ChatScope, ChatTurn, ProfileMatch
+from heymoa.domain.entities.chat import MAX_SCOPE_ITEMS, ChatTurn
 
 
 def _turn(**overrides: object) -> ChatTurn:
@@ -14,7 +13,6 @@ def _turn(**overrides: object) -> ChatTurn:
         **{
             "chat_id": "c1",
             "message": "질문",
-            "scope": ChatScope.WORKSPACE,
             "workspace_id": "w1",
             **overrides,
         }  # type: ignore[arg-type]
@@ -39,56 +37,23 @@ def test_workspace_id가_없으면_거절한다() -> None:
         _turn(workspace_id="")
 
 
-def test_note_대화는_note_id를_요구한다() -> None:
-    """없으면 컨텍스트 조회가 `None`을 URL에 끼웁니다. 그때는 SSE가 이미 열려 있습니다."""
-    with pytest.raises(ValueError, match="note_id"):
-        _turn(scope=ChatScope.NOTE)
+def test_빈_범위는_정상이다() -> None:
+    """붙인 것이 없으면 **워크스페이스 전체가 범위**입니다. 예전 `scope=workspace`와 같습니다."""
+    assert _turn().scoped is False
 
 
-def test_workspace_대화는_note_id가_없어도_된다() -> None:
-    assert _turn(scope=ChatScope.WORKSPACE).note_id is None
+@pytest.mark.parametrize("field", ["note_ids", "project_ids"])
+def test_범위가_붙으면_scoped다(field: str) -> None:
+    assert _turn(**{field: ("0NOTE00000001",)}).scoped is True
 
 
-def test_기본_종류는_개인_챗봇이다() -> None:
-    """공유 챗봇은 명시해야 합니다. 잘못 기본이 되면 개인 대화가 남에게 보입니다."""
-    assert _turn().chat_kind is ChatKind.PERSONAL
+@pytest.mark.parametrize("field", ["note_ids", "project_ids"])
+def test_범위_상한을_넘기면_거절한다(field: str) -> None:
+    """회의록마다 내부 조회를 한 번씩 하고 그 요약이 컨텍스트 예산을 먹습니다.
 
-
-NOTE_SHARED = _turn(scope=ChatScope.NOTE, note_id="n1", chat_kind=ChatKind.SHARED)
-
-
-def test_조건을_비우면_아무_대화나_걸린다() -> None:
-    assert ProfileMatch().matches(NOTE_SHARED)
-
-
-def test_한_축만_적으면_그_축만_따진다() -> None:
-    assert ProfileMatch(scope=ChatScope.NOTE).matches(NOTE_SHARED)
-
-
-def test_적어_둔_축이_다르면_안_걸린다() -> None:
-    assert not ProfileMatch(kind=ChatKind.PERSONAL).matches(NOTE_SHARED)
-
-
-def test_값이_문자열로_와도_걸린다() -> None:
-    """**`is`로 비교하면 여기서 조용히 어긋납니다.**
-
-    `StrEnum`이라 같은 값이 문자열로 들어올 수 있습니다. 그러면 아무 역할도 안 걸려서
-    노트 대화가 워크스페이스 역할로 떨어지고, 모델은 노트 본문 대신 빈 목록을 받아
-    "노트가 없습니다"라고 답합니다. eval을 실제 모델로 돌리고서야 드러났습니다.
+    server도 같은 값으로 막지만 여기서도 봅니다 — 경계 검사를 남에게 맡기지 않습니다.
     """
-    plain = _turn(scope="note", note_id="n1", chat_kind="shared")
+    too_many = tuple(f"0NOTE{index:08d}" for index in range(MAX_SCOPE_ITEMS + 1))
 
-    assert ProfileMatch(scope=ChatScope.NOTE, kind=ChatKind.SHARED).matches(plain)
-
-
-@pytest.mark.parametrize(
-    ("match", "count"),
-    [
-        (ProfileMatch(), 0),
-        (ProfileMatch(scope=ChatScope.NOTE), 1),
-        (ProfileMatch(scope=ChatScope.NOTE, kind=ChatKind.SHARED), 2),
-    ],
-)
-def test_구체성은_적어_둔_조건의_수다(match: ProfileMatch, count: int) -> None:
-    """겹칠 때 이기는 쪽을 정하는 값입니다. 축이 늘어도 세는 방법은 같습니다."""
-    assert match.specificity == count
+    with pytest.raises(ValueError, match=field):
+        _turn(**{field: too_many})

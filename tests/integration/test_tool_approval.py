@@ -3,11 +3,11 @@
 **가장 값이 나가는 검사는 "승인 전 외부 호출 0회"입니다.** 이 게이트가 뚫리면
 챗봇이 사용자 몰래 남의 트래커에 이슈를 만듭니다.
 
-승인은 **다른 HTTP 요청**으로 들어옵니다. 그래서 SSE를 읽는 태스크와 승인을 보내는
-태스크를 따로 돌립니다 — 한 태스크로는 이 구조 자체를 못 봅니다.
+승인은 **다른 HTTP 요청**으로 들어옵니다. 1차 스트림은 승인 카드를 끝으로 이미 닫혔으므로
+둘은 겹치지 않습니다 — 읽고, 끝나고, 그다음에 승인을 보냅니다. 두 요청의 이벤트를 이어
+붙인 것이 사용자가 본 한 턴입니다.
 """
 
-import asyncio
 import json
 from collections.abc import Iterator
 from typing import Any
@@ -19,8 +19,8 @@ from langchain_core.messages import AIMessage, ToolCall
 from sqlalchemy import create_engine, text
 
 from tests.doubles.assembly import FakeEmbeddings
-from tests.doubles.ports import WatchedGate
 from tests.integration.conftest import (
+    OUR_NOTE,
     ScriptedChatModel,
     _Server,
     chat_app,
@@ -28,6 +28,10 @@ from tests.integration.conftest import (
 
 CHAT_ID = "0K9APPROVAL01"
 WORKSPACE_ID = "0WS0000000001"
+MESSAGES = f"/internal/v1/agent-chats/{CHAT_ID}/messages"
+STALE_APPROVAL_ID = "0K9STALE00001"
+"""지금 멈춰 선 자리가 아닌 승인입니다. 지난 턴의 카드가 늦게 눌린 상황이 이 모양입니다."""
+
 LINEAR_TOKEN = "linear-token-do-not-persist"  # noqa: S105 — 테스트용 더미입니다
 GITHUB_TOKEN = "github-token"  # noqa: S105 — 테스트용 더미입니다
 
@@ -120,81 +124,86 @@ def _creating_model(rounds: int = 1) -> ScriptedChatModel:
     return ScriptedChatModel(replies=replies, prompts=[], bound=[])
 
 
+def _reading_then_creating_model() -> ScriptedChatModel:
+    """1차 스트림에서 **회의록을 먼저 열고**, 그다음 쓰기 도구로 승인 앞에 섭니다.
+
+    근거가 승인을 건너뛰고 살아남는지 보려면 **승인 전에 무언가를 읽어야** 합니다.
+    """
+    return ScriptedChatModel(
+        replies=[
+            _call("notes_read", {"note_id": OUR_NOTE}, call_id="r1"),
+            _call("handoff_linear", {"intent": "issues", "task": "이슈를 만들어 주세요"}),
+            _call("linear_create_issue", {"team_id": "T1", "title": "배포 스크립트 수정"}),
+            AIMessage(content="처리했습니다"),
+        ],
+        prompts=[],
+        bound=[],
+    )
+
+
 def _app(db: str, model: ScriptedChatModel, external: _External) -> Any:
-    # 승인이 안 오는 경로를 테스트가 300초 기다릴 수는 없습니다.
-    gate = WatchedGate()
     app = chat_app(
         db,
         model,
         embeddings=FakeEmbeddings(),
         server=httpx.MockTransport(_Server()),
         external=httpx.MockTransport(external),
-        approval_timeout=0.3,
-        gate=gate,
     )
-    # 승인 대기가 열린 순간을 보는 창입니다. `ASGITransport`가 SSE를 버퍼링해서
-    # 스트림에서 읽으면 이미 늦습니다.
-    app.state.gate = gate
     # 대본 모델을 테스트가 되읽는 자리입니다. 프로덕션 코드는 이 키를 모릅니다.
     app.state.model = model
     return app
 
 
-async def _run(app: Any, client_timeout: float, decision: str | None) -> list[dict[str, Any]]:
-    """SSE를 읽는 태스크와 승인을 보내는 태스크를 **따로** 돌립니다.
+def _message() -> dict[str, Any]:
+    return {
+        "message": "이거 Linear 이슈로 만들어 주세요",
+        "workspaceId": WORKSPACE_ID,
+        "toolCredentials": {"linear": LINEAR_TOKEN, "github": GITHUB_TOKEN},
+    }
 
-    **`ASGITransport`가 스트림을 통째로 버퍼링합니다** — 확인했습니다 (0.6초에 여러 이벤트가
-    한꺼번에). 그래서 SSE를 읽으면서 그 안에서 승인을 보내면 **이미 턴이 끝난 뒤**라
-    404를 받고, 그러면 이 파일 전체가 타임아웃 경로만 보게 됩니다.
 
-    승인 대기 중인 id는 레지스트리의 `pending`에서 봅니다.
-    """
+def _resume(decision: str) -> dict[str, Any]:
+    """**재개도 범위와 자격 증명을 다시 실어 옵니다.** 1차가 끝나서 붙잡아 둔 것이 없습니다."""
+    return {**_message(), "decision": decision}
+
+
+def _approvals(approval_id: str) -> str:
+    return f"/internal/v1/agent-chats/{CHAT_ID}/approvals/{approval_id}/resolve"
+
+
+async def _stream(app: Any, path: str, payload: dict[str, Any]) -> list[dict[str, Any]]:
+    """한 요청의 SSE를 끝까지 읽습니다."""
     events: list[dict[str, Any]] = []
-    sent: list[int] = []
-
-    async def read() -> None:
-        async with httpx.AsyncClient(
-            transport=ASGITransport(app=app), base_url="http://ai", timeout=client_timeout
-        ) as client:
-            async with client.stream(
-                "POST",
-                f"/internal/v1/agent-chats/{CHAT_ID}/messages",
-                json={
-                    "message": "이거 Linear 이슈로 만들어 주세요",
-                    "scope": "workspace",
-                    "workspaceId": WORKSPACE_ID,
-                    "toolCredentials": {"linear": LINEAR_TOKEN, "github": GITHUB_TOKEN},
-                },
-            ) as response:
-                assert response.status_code == 200
-                name = ""
-                async for line in response.aiter_lines():
-                    if line.startswith("event: "):
-                        name = line.removeprefix("event: ")
-                    elif line.startswith("data: "):
-                        events.append({"event": name, **json.loads(line.removeprefix("data: "))})
-
-    async def approve() -> None:
-        if decision is None:
-            return
-        async with httpx.AsyncClient(
-            transport=ASGITransport(app=app), base_url="http://ai", timeout=client_timeout
-        ) as client:
-            for _ in range(400):
-                for approval_id in app.state.gate.pending:
-                    response = await client.post(
-                        f"/internal/v1/agent-chats/{CHAT_ID}/approvals/{approval_id}",
-                        json={"decision": decision},
-                    )
-                    sent.append(response.status_code)
-                if sent:
-                    return
-                await asyncio.sleep(0.01)
-
-    await asyncio.gather(read(), approve())
-    if decision is not None:
-        assert sent == [204], f"승인이 레지스트리에 안 닿았습니다: {sent}"
+    async with httpx.AsyncClient(
+        transport=ASGITransport(app=app), base_url="http://ai", timeout=10
+    ) as client:
+        async with client.stream("POST", path, json=payload) as response:
+            assert response.status_code == 200, f"스트림이 안 열렸습니다: {response.status_code}"
+            name = ""
+            async for line in response.aiter_lines():
+                if line.startswith("event: "):
+                    name = line.removeprefix("event: ")
+                elif line.startswith("data: "):
+                    events.append({"event": name, **json.loads(line.removeprefix("data: "))})
     return events
+
+
+async def _post(app: Any, path: str, payload: dict[str, Any]) -> httpx.Response:
+    async with httpx.AsyncClient(transport=ASGITransport(app=app), base_url="http://ai") as client:
+        return await client.post(path, json=payload)
+
+
+async def _run(app: Any, decision: str | None) -> list[dict[str, Any]]:
+    """질문 한 번, 그리고 승인이 있으면 재개 한 번. **두 스트림을 이어 붙입니다.**
+
+    사용자가 본 것은 한 턴이라 assert도 이어 붙인 것에 겁니다. 어느 프레임이 어느 요청에서
+    왔는지는 이 파일의 관심이 아닙니다.
+    """
+    events = await _stream(app, MESSAGES, _message())
+    if decision is None:
+        return events
+    pending = next(e for e in events if e["event"] == "tool_approval_request")["approvalId"]
+    return events + await _stream(app, _approvals(pending), _resume(decision))
 
 
 async def _events(
@@ -208,7 +217,7 @@ async def _events(
     external = external or _External()
     app = _app(db, model or _creating_model(), external)
     async with app.router.lifespan_context(app):
-        return await _run(app, client_timeout=10, decision=decision), external
+        return await _run(app, decision), external
 
 
 def _seen(model: ScriptedChatModel) -> str:
@@ -232,14 +241,16 @@ async def test_승인_전에는_외부_호출이_0회다(approval_db: str) -> No
     assert external.calls == [], "승인 전에 외부 도구가 실행됐습니다"
 
 
-async def test_타임아웃은_거절이고_message_end로_끝난다(approval_db: str) -> None:
-    """**`error`가 아닙니다.** 계약이 그렇게 정했습니다."""
+async def test_승인이_안_오면_아무_일도_안_일어난다(approval_db: str) -> None:
+    """**기다리다 거절로 넘기던 자리가 없어졌습니다.**
+
+    승인 카드가 마지막 프레임이고 그대로 멈춰 있습니다. 사람이 안 돌아오면 실행은
+    체크포인트에 굳은 채 남고, 그것을 치우는 것은 server의 만료입니다.
+    """
     events, external = await _events(approval_db, decision=None)
 
-    resolved = next(e for e in events if e["event"] == "tool_approval_resolved")
-    assert resolved["decision"] == "REJECTED"
-    assert events[-1]["event"] == "message_end"
-    assert not any(e["event"] == "error" for e in events)
+    assert events[-1]["event"] == "tool_approval_request"
+    assert not any(e["event"] == "tool_approval_resolved" for e in events)
     assert external.calls == []
 
 
@@ -258,6 +269,25 @@ async def test_승인하면_외부_도구가_정확히_한_번_돕니다(approva
     # 401을 내서, 승인까지 받은 이슈 생성이 실패합니다. 대역이 200만 돌려주면 이게 안 잡힙니다.
     assert external.auth[0] == f"Bearer {LINEAR_TOKEN}"
     assert events[-1]["event"] == "message_end"
+
+
+async def test_승인_앞에서_읽은_근거가_재개_뒤에도_남는다(approval_db: str) -> None:
+    """★ **승인이 스트림을 가르면서 근거가 반으로 잘렸습니다.**
+
+    1차에서 연 회의록은 그 스트림의 `AgentContext` 에만 남는데, 그 턴의 유일한
+    `message_end` 는 **재개 쪽**입니다. 세션마다 근거를 새로 만들면 1차에서 본 것이
+    통째로 사라집니다.
+
+    범위 안 회의록은 재개 때 리트리버가 다시 담아 스스로 복구되지만, **도구가 연 것은
+    그 도구가 다시 안 돌아** 복구되지 않습니다. 넓혔다는 알림이 정확히 그 부분이라
+    (APP-482) 여기가 비면 사용자는 자기가 붙인 것만 봤다고 믿습니다.
+    """
+    events, _ = await _events(
+        approval_db, decision="APPROVED", model=_reading_then_creating_model()
+    )
+
+    end = next(e for e in events if e["event"] == "message_end")
+    assert OUR_NOTE in {ref["id"] for ref in end["refs"]}
 
 
 async def test_승인하면_도구_이벤트가_짝을_이룬다(approval_db: str) -> None:
@@ -292,7 +322,7 @@ async def test_거절하면_실행_없이_대화가_이어진다(approval_db: st
     app = _app(approval_db, model, external)
 
     async with app.router.lifespan_context(app):
-        events = await _run(app, client_timeout=10, decision="REJECTED")
+        events = await _run(app, decision="REJECTED")
 
     resolved = next(e for e in events if e["event"] == "tool_approval_resolved")
     assert resolved["decision"] == "REJECTED"
@@ -302,17 +332,11 @@ async def test_거절하면_실행_없이_대화가_이어진다(approval_db: st
     assert "거절" in _seen(model)
 
 
-async def test_없는_approvalId는_404다(approval_db: str) -> None:
+async def test_멈춰_선_적이_없으면_404다(approval_db: str) -> None:
     app = _app(approval_db, _creating_model(), _External())
 
     async with app.router.lifespan_context(app):
-        async with httpx.AsyncClient(
-            transport=ASGITransport(app=app), base_url="http://ai"
-        ) as client:
-            response = await client.post(
-                f"/internal/v1/agent-chats/{CHAT_ID}/approvals/없는id",
-                json={"decision": "APPROVED"},
-            )
+        response = await _post(app, _approvals(STALE_APPROVAL_ID), _resume("APPROVED"))
 
     assert response.status_code == 404
 
@@ -334,7 +358,7 @@ async def test_조회_도구는_승인_없이_실행된다(approval_db: str) -> 
     app = _app(approval_db, model, external)
 
     async with app.router.lifespan_context(app):
-        events = await _run(app, client_timeout=10, decision=None)
+        events = await _run(app, decision=None)
 
     assert not any("approval" in e["event"] for e in events)
     assert events[-1]["event"] == "message_end"
@@ -345,7 +369,7 @@ async def test_checkpoint에_외부_토큰이_없다(approval_db: str) -> None:
     app = _app(approval_db, _creating_model(), _External())
 
     async with app.router.lifespan_context(app):
-        await _run(app, client_timeout=10, decision=None)
+        await _run(app, decision=None)
 
     chunks: list[bytes] = []
     engine = create_engine(approval_db)
@@ -361,44 +385,26 @@ async def test_checkpoint에_외부_토큰이_없다(approval_db: str) -> None:
     assert LINEAR_TOKEN.encode() not in b"".join(chunks)
 
 
-async def test_지난_턴의_승인_카드는_현재_대기를_못_푼다(approval_db: str) -> None:
-    """**`approvalId`가 tool_call id면 뚫립니다.**
+async def test_다른_승인_id로는_재개도_외부_호출도_없다(approval_db: str) -> None:
+    """**`approvalId`가 지금 멈춰 선 자리와 다르면 뚫립니다.**
 
-    같은 chat에서 지난 턴의 카드가 늦게 눌렸을 때 id가 겹치면 현재 대기가 그 승인으로
-    풀립니다 — 사용자가 지금 카드를 보지도 않았는데 쓰기 도구가 돕니다.
+    지난 턴의 카드가 늦게 눌렸을 때 그대로 재개하면, 사용자가 지금 카드를 보지도 않았는데
+    쓰기 도구가 돕니다. 더 나쁜 것은 멈춰 있지도 않은 자리에 답을 던지는 경우입니다 —
+    마지막으로 굳은 지점부터 **다시 실행**되어 승인 없는 외부 쓰기가 나갑니다.
 
-    턴마다 id가 다른 것 자체는 `unit/.../test_approval_ids.py`가 봅니다. 여기서는
-    **지난 것을 들이밀어도 안 풀리는가**만 봅니다.
+    턴마다 id가 다른 것 자체는 `unit/.../test_approval_ids.py`가 봅니다.
     """
     external = _External()
-    app = _app(approval_db, _creating_model(rounds=4), external)
+    app = _app(approval_db, _creating_model(), external)
 
     async with app.router.lifespan_context(app):
-        first = await _run(app, client_timeout=10, decision=None)  # 타임아웃으로 끝냅니다
-        stale = next(e for e in first if e["event"] == "tool_approval_request")["approvalId"]
+        events = await _stream(app, MESSAGES, _message())
+        pending = next(e for e in events if e["event"] == "tool_approval_request")["approvalId"]
+        response = await _post(app, _approvals(STALE_APPROVAL_ID), _resume("APPROVED"))
 
-        # **두 번째 턴이 대기 중일 때 보내야 합니다.** 끝난 뒤에 보내면 무엇이든 404라
-        # 이 테스트가 아무것도 안 봅니다.
-        sent: list[int] = []
-
-        async def send_stale() -> None:
-            for _ in range(400):
-                if app.state.gate.pending:
-                    break
-                await asyncio.sleep(0.01)
-            async with httpx.AsyncClient(
-                transport=ASGITransport(app=app), base_url="http://ai"
-            ) as client:
-                response = await client.post(
-                    f"/internal/v1/agent-chats/{CHAT_ID}/approvals/{stale}",
-                    json={"decision": "APPROVED"},
-                )
-                sent.append(response.status_code)
-
-        await asyncio.gather(_run(app, client_timeout=10, decision=None), send_stale())
-
-    assert sent == [404], "지난 턴 카드가 현재 대기를 풀었습니다"
-    assert external.calls == []
+    assert pending != STALE_APPROVAL_ID
+    assert response.status_code == 404, "남의 승인 id가 멈춰 선 실행을 풀었습니다"
+    assert external.calls == [], "재개가 실행을 다시 굴렸습니다"
 
 
 def _listing_then_creating_model() -> ScriptedChatModel:
@@ -424,7 +430,7 @@ async def test_팀_조회는_승인_없이_실행되고_생성으로_이어진�
     app = _app(approval_db, _listing_then_creating_model(), external)
 
     async with app.router.lifespan_context(app):
-        events = await _run(app, client_timeout=10, decision="APPROVED")
+        events = await _run(app, decision="APPROVED")
 
     model: ScriptedChatModel = app.state.model
     assert "App" in _seen(model), "팀 목록이 프롬프트에 없습니다"
@@ -473,7 +479,7 @@ async def test_조회_결과의_UUID는_summary에_없고_모델에게는_간다
     app = _app(approval_db, _listing_then_creating_model(), _ExternalUuidTeam())
 
     async with app.router.lifespan_context(app):
-        events = await _run(app, client_timeout=10, decision="APPROVED")
+        events = await _run(app, decision="APPROVED")
 
     results = [e for e in events if e["event"] == "tool_call_result"]
     assert results, "tool_call_result 이벤트가 없습니다"
@@ -504,7 +510,7 @@ async def test_팀_옵션_조회는_승인_없이_실행된다(approval_db: str)
     app = _app(approval_db, _listing_team_options_model(), external)
 
     async with app.router.lifespan_context(app):
-        events = await _run(app, client_timeout=10, decision=None)
+        events = await _run(app, decision=None)
 
     model: ScriptedChatModel = app.state.model
     assert "HeyMoa MVP 개발" in _seen(model)
@@ -531,7 +537,7 @@ async def test_팀_옵션_조회의_data가_null이어도_스트림을_안_끊�
     app = _app(approval_db, _listing_team_options_model(), external)
 
     async with app.router.lifespan_context(app):
-        events = await _run(app, client_timeout=10, decision=None)
+        events = await _run(app, decision=None)
 
     assert events[-1]["event"] == "message_end"
     assert not any(e["event"] == "error" for e in events)
@@ -563,7 +569,7 @@ async def test_프로젝트를_지정하면_생성_요청에_실린다(approval_
     app = _app(approval_db, _creating_with_project_model(), external)
 
     async with app.router.lifespan_context(app):
-        await _run(app, client_timeout=10, decision="APPROVED")
+        await _run(app, decision="APPROVED")
 
     created = next(b for b in external.bodies if "issueCreate" in str(b.get("query", "")))
     assert created["variables"]["projectId"] == "P1"
@@ -576,7 +582,7 @@ async def test_프로젝트를_안_지정하면_null이_나간다(approval_db: s
     app = _app(approval_db, _creating_model(), external)
 
     async with app.router.lifespan_context(app):
-        await _run(app, client_timeout=10, decision="APPROVED")
+        await _run(app, decision="APPROVED")
 
     created = next(b for b in external.bodies if "issueCreate" in str(b.get("query", "")))
     assert created["variables"]["projectId"] is None
@@ -592,7 +598,7 @@ async def test_생성_실패가_조회_실패로_보이지_않는다(approval_db
     app = _app(approval_db, _creating_model(), external)
 
     async with app.router.lifespan_context(app):
-        events = await _run(app, client_timeout=10, decision="APPROVED")
+        events = await _run(app, decision="APPROVED")
 
     result = next(e for e in events if e["event"] == "tool_call_result")
     assert result["status"] == "error"

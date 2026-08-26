@@ -29,7 +29,6 @@ def build(settings: Settings | None = None) -> FastAPI:
             yield Services(
                 analyze=assembled.analyze,
                 chat=assembled.chat,
-                approve=assembled.approve,
                 callback_origins=assembled.callback_origins,
             )
 

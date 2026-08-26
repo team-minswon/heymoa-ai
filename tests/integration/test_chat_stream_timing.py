@@ -136,10 +136,8 @@ async def _collect(client: httpx.AsyncClient, message: str) -> Stream:
         f"/internal/v1/agent-chats/{CHAT_ID}/messages",
         json={
             "message": message,
-            "scope": "note",
-            "chatKind": "personal",
             "workspaceId": WORKSPACE_ID,
-            "noteId": NOTE_ID,
+            "noteIds": [NOTE_ID],
             "requestedBy": "이민형",
             "toolCredentials": {},
         },

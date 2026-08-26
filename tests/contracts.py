@@ -20,8 +20,29 @@ import yaml
 
 __all__ = ["DOCS_REPO", "read_contract"]
 
-DOCS_REPO = "../docs"
 REQUIRED = os.environ.get("REQUIRE_CONTRACT_TESTS") == "1"
+
+
+def _docs_repo() -> str:
+    """`docs`는 이 저장소의 **형제**입니다. 워크트리에서는 CWD 가 형제가 아닙니다.
+
+    `.claude/worktrees/<이름>/` 에서 돌면 `../docs` 가 `worktrees/docs` 를 가리켜 없는
+    경로가 되고, **검사가 통째로 건너뛰어집니다.** 규칙 4가 워크트리에서 일하라고 하므로
+    그대로 두면 계약 대조가 **어느 이슈에서도 안 돕니다.**
+
+    `--git-common-dir` 이 워크트리에서도 본체의 `.git` 을 가리키므로 그 부모가 본체입니다.
+    """
+    result = subprocess.run(  # noqa: S603 — 인자가 전부 이 모듈의 상수입니다
+        ["git", "rev-parse", "--path-format=absolute", "--git-common-dir"],
+        capture_output=True,
+        text=True,
+    )
+    if result.returncode != 0:
+        return "../docs"
+    return os.path.join(os.path.dirname(result.stdout.strip()), "..", "docs")
+
+
+DOCS_REPO = _docs_repo()
 
 
 def _unavailable(reason: str) -> None:

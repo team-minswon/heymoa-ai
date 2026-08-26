@@ -7,7 +7,6 @@
 from dataclasses import dataclass
 
 from heymoa.application.policies.callback import TrustedOrigins
-from heymoa.application.services.approval import ApprovalService
 from heymoa.application.services.chat_message import ChatMessageService
 from heymoa.application.services.transcript_analysis import TranscriptAnalysisService
 
@@ -20,8 +19,7 @@ class Services:
 
     analyze: TranscriptAnalysisService
     chat: ChatMessageService
-    """엔드포인트 둘이 같은 인스턴스를 봐야 합니다. 스트림이 기다리고 승인이 깨웁니다."""
+    """엔드포인트 둘이 같은 인스턴스를 봐야 합니다. 승인 재개도 같은 유스케이스입니다."""
 
-    approve: ApprovalService
     callback_origins: TrustedOrigins
     """어느 주소로 알려도 되는지입니다. 라우트가 접수 단계에서 이것으로 거릅니다."""

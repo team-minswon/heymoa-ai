@@ -1,63 +1,63 @@
 """무엇을 읽어 근거로 삼나. 텍스트 모양은 `rendering`이 정하고 그쪽에서 봅니다.
 
-여기서 보는 것은 **어느 창구에 무엇을 묻는가**와 **검색에서 무엇을 빼는가**입니다.
+여기서 보는 것은 **어느 창구에 무엇을 묻는가**입니다.
 """
 
 from dataclasses import replace
 
-import pytest
-
 from heymoa.application.policies.chat import ContextKind
-from heymoa.domain.entities.chat import ChatScope
 from heymoa.infrastructure.agent.chatbot.context.retrievers import for_kind
 from heymoa.infrastructure.runtime import AgentContext
 from tests.doubles.ports import Sources
 from tests.factories.chat import NOTE_ID, WORKSPACE_ID, context, turn
-from tests.factories.notes import snapshot, workspace
+from tests.factories.notes import PROJECT_ID, brief, snapshot, workspace
 
 
-def _context(
-    sources: Sources, scope: ChatScope = ChatScope.NOTE, *, note_id: str | None = NOTE_ID
-) -> AgentContext:
+def _context(sources: Sources, **turn_kwargs: object) -> AgentContext:
     """조회 창구만 갈아끼운 실행 맥락입니다."""
-    return replace(context(), sources=sources, turn=turn(scope=scope, note_id=note_id))
+    return replace(context(), sources=sources, turn=turn(**turn_kwargs))  # type: ignore[arg-type]
 
 
-async def test_노트_근거는_턴의_노트를_묻는다() -> None:
-    sources = Sources(note=snapshot(NOTE_ID))
-
-    await for_kind(ContextKind.WHOLE_NOTE).block(_context(sources))
-
-    assert sources.asked == [NOTE_ID]
-
-
-async def test_노트가_없으면_근거를_못_만든다() -> None:
-    """`scope=note`인데 `note_id`가 없는 요청은 여기 오기 전에 막혀야 합니다."""
-    ctx = _context(Sources(note=snapshot()), ChatScope.WORKSPACE, note_id=None)
-
-    with pytest.raises(ValueError, match="note_id"):
-        await for_kind(ContextKind.WHOLE_NOTE).block(ctx)
-
-
-def test_통째로_읽은_노트는_검색에서_뺀다() -> None:
-    """**이미 들고 있는 것을 또 찾으면 근거가 두 벌이 됩니다.**
-
-    도구 인자로 두면 모델이 뒤집을 수 있어서 실행 맥락으로 갑니다.
-    """
-    assert for_kind(ContextKind.WHOLE_NOTE).excluded_note(turn(scope=ChatScope.NOTE)) == NOTE_ID
-
-
-async def test_목록_근거는_워크스페이스를_묻는다() -> None:
+async def test_범위가_없으면_워크스페이스_목록만_묻는다() -> None:
+    """붙은 것이 없으면 옛 `note_index` 역할과 같은 모양입니다."""
     sources = Sources(notes=workspace())
 
-    await for_kind(ContextKind.NOTE_INDEX).block(_context(sources, ChatScope.WORKSPACE))
+    await for_kind(ContextKind.SCOPED).block(_context(sources))
 
     assert sources.asked == [WORKSPACE_ID]
 
 
-def test_목록만_들면_뺄_노트가_없다() -> None:
-    """목록뿐이라 검색이 주력입니다."""
-    assert for_kind(ContextKind.NOTE_INDEX).excluded_note(turn(scope=ChatScope.WORKSPACE)) is None
+async def test_범위가_있으면_목록과_그_노트를_같이_묻는다() -> None:
+    sources = Sources(note=snapshot(NOTE_ID), notes=workspace(brief(NOTE_ID)))
+
+    block = await for_kind(ContextKind.SCOPED).block(_context(sources, note_ids=(NOTE_ID,)))
+
+    assert sources.asked == [WORKSPACE_ID, NOTE_ID]
+    assert "이 질문의 범위" in block
+    # 목록도 같이 실립니다 -- 못 찾았을 때 어디를 더 볼지 모델이 알아야 합니다.
+    assert "워크스페이스 노트 목록" in block
+
+
+async def test_범위_노트를_근거로_기록한다() -> None:
+    """`message_end.refs`가 여기서 나옵니다. 새 추적기를 만들지 않습니다."""
+    sources = Sources(note=snapshot(NOTE_ID), notes=workspace(brief(NOTE_ID)))
+    ctx = _context(sources, note_ids=(NOTE_ID,))
+
+    await for_kind(ContextKind.SCOPED).block(ctx)
+
+    assert NOTE_ID in ctx.read_notes
+
+
+async def test_프로젝트_범위는_목록을_좁힌다() -> None:
+    """**펼치지 않습니다.** 노트가 수천 개일 수 있고 멤버십이 요청 사이에 바뀝니다."""
+    mine = brief("0NOTE00000001", project_id=PROJECT_ID)
+    other = brief("0NOTE00000002", project_id="01JPROJECT002", project_title="다른 것")
+    sources = Sources(notes=workspace(mine, other))
+
+    block = await for_kind(ContextKind.SCOPED).block(_context(sources, project_ids=(PROJECT_ID,)))
+
+    assert "0NOTE00000001" in block
+    assert "0NOTE00000002" not in block
 
 
 def test_근거_방식마다_리트리버가_하나씩_있다() -> None:

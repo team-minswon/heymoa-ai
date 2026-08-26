@@ -7,11 +7,12 @@
 import logging
 from typing import Annotated
 
-from fastapi import Path, status
+from fastapi import Path
 from fastapi.responses import StreamingResponse
 
+from heymoa.domain.value_objects.approval import ApprovalResolution
 from heymoa.presentation.api.v1.router import internal_router
-from heymoa.presentation.dependencies import ApproveDep, ChatDep
+from heymoa.presentation.dependencies import ChatDep
 from heymoa.presentation.schemas.chat import AgentChatMessageRequest, ResolveToolApprovalRequest
 from heymoa.presentation.schemas.errors import ErrorResponse
 from heymoa.presentation.sse import MEDIA_TYPE, frames
@@ -48,10 +49,10 @@ async def send_message(
 ) -> StreamingResponse:
     # 메시지 본문과 토큰 값은 안 남깁니다. 전자는 개인정보, 후자는 비밀입니다.
     logger.info(
-        "채팅 턴을 받았습니다: chat_id=%s scope=%s kind=%s tools=%s",
+        "채팅 턴을 받았습니다: chat_id=%s notes=%d projects=%d tools=%s",
         chat_id,
-        payload.scope,
-        payload.chat_kind,
+        len(payload.note_ids),
+        len(payload.project_ids),
         sorted(payload.tool_credentials),
     )
     events = chat(payload.to_turn(chat_id), payload.credentials())
@@ -59,25 +60,28 @@ async def send_message(
 
 
 @router.post(
-    "/agent-chats/{chatId}/approvals/{approvalId}",
-    status_code=status.HTTP_204_NO_CONTENT,
+    "/agent-chats/{chatId}/approvals/{approvalId}/resolve",
     operation_id="resolveToolApproval",
-    summary="쓰기 도구 승인·거절 (interrupt 재개)",
-    responses={404: {"model": ErrorResponse, "description": "대기 중인 승인 요청 없음"}},
+    summary="쓰기 도구 승인·거절 (SSE 스트림 응답)",
+    response_class=StreamingResponse,
+    responses={
+        200: {"content": {MEDIA_TYPE: {"schema": {"type": "string"}}}},
+        404: {"model": ErrorResponse, "description": "대기 중인 승인 요청 없음"},
+    },
 )
 async def resolve_approval(
     chat_id: ChatId,
     approval_id: ApprovalId,
     payload: ResolveToolApprovalRequest,
-    approve: ApproveDep,
-) -> None:
-    """기다리는 스트림을 깨웁니다.
+    chat: ChatDep,
+) -> StreamingResponse:
+    """멈춰 있던 실행을 **이 요청의 스트림으로** 이어 갑니다.
 
-    **도구 실행을 기다리지 않습니다.** 부르는 쪽의 read timeout이 10초이고 결과는 열려
-    있는 SSE로 갑니다. 이 응답은 중계했다는 뜻일 뿐입니다.
+    1차 스트림은 승인 카드를 끝으로 이미 닫혔습니다. 그래서 이 응답이 나머지 절반을
+    나릅니다 — 도구 결과도 답변 본문도 여기로 옵니다.
 
-    스트림이 이미 끝났거나 대기 시간이 지난 승인은 `ApprovalNotFoundError`이고,
-    handler가 계약대로 404로 바꿉니다.
+    멈춰 선 자리가 이 승인이 아니면 `ApprovalNotFoundError`이고, handler가 계약대로
+    404로 바꿉니다. **헤더가 나가기 전에 판정합니다.**
     """
     logger.info(
         "승인 결정을 받았습니다: chat_id=%s approval_id=%s decision=%s",
@@ -85,4 +89,9 @@ async def resolve_approval(
         approval_id,
         payload.decision,
     )
-    await approve(chat_id, approval_id, payload.decision)
+    events = await chat.resolve(
+        payload.to_turn(chat_id),
+        payload.credentials(),
+        ApprovalResolution(approval_id, payload.decision),
+    )
+    return StreamingResponse(frames(events), media_type=MEDIA_TYPE, headers=HEADERS)

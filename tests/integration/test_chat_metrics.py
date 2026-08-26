@@ -61,7 +61,7 @@ async def _client(app: FastAPI) -> AsyncIterator[httpx.AsyncClient]:
         yield client
 
 
-async def _send(db: str, model: BaseChatModel) -> None:
+async def _send(db: str, model: BaseChatModel, turn_id: str = "") -> None:
     """한 턴을 끝까지 돌립니다. 타이밍이 아니라 로그를 보는 것이라 ASGITransport로 충분합니다."""
     app = _app(db, model)
     async with app.router.lifespan_context(app):
@@ -71,11 +71,10 @@ async def _send(db: str, model: BaseChatModel) -> None:
                 f"/internal/v1/agent-chats/{CHAT_ID}/messages",
                 json={
                     "message": "정리해 주세요",
-                    "scope": "note",
-                    "chatKind": "personal",
                     "workspaceId": WORKSPACE_ID,
-                    "noteId": NOTE_ID,
+                    "noteIds": [NOTE_ID],
                     "requestedBy": "이민형",
+                    "turnId": turn_id,
                     "toolCredentials": {},
                 },
             ) as response:
@@ -108,6 +107,31 @@ async def test_한_턴이_끝나면_ttft와_총소요가_로그에_남는다(
     assert "first_token_ms=" in line
     assert "total_ms=" in line
     assert CHAT_ID in line
+
+
+async def test_턴_id를_주면_그것이_run_key다(
+    checkpoint_db: str, timed_model: Build, caplog: pytest.LogCaptureFixture
+) -> None:
+    """**로그를 server 의 턴 행에 잇는 열쇠입니다.**
+
+    대화로 재면 한 대화의 실행 수십 개가 한 값으로 뭉쳐서 "이 턴이 느렸다"를 못 짚습니다.
+    """
+    caplog.set_level(logging.INFO, logger=METRIC_LOGGER)
+
+    await _send(checkpoint_db, timed_model([(0.0, "네")]), turn_id="0K9TURN000001")
+
+    assert "run_key=0K9TURN000001" in _metric_line(caplog)
+
+
+async def test_턴_id가_없으면_대화_id로_떨어진다(
+    checkpoint_db: str, timed_model: Build, caplog: pytest.LogCaptureFixture
+) -> None:
+    """server 없이 부르는 eval 경로입니다. 빈 열쇠로 남기면 어느 실행인지 알 수 없습니다."""
+    caplog.set_level(logging.INFO, logger=METRIC_LOGGER)
+
+    await _send(checkpoint_db, timed_model([(0.0, "네")]))
+
+    assert f"run_key={CHAT_ID}" in _metric_line(caplog)
 
 
 async def test_지표에_이벤트_수와_도구_왕복이_들어간다(
@@ -174,10 +198,8 @@ async def test_관측이_터져도_스트림은_정상으로_끝난다(
                 f"/internal/v1/agent-chats/{CHAT_ID}/messages",
                 json={
                     "message": "정리해 주세요",
-                    "scope": "note",
-                    "chatKind": "personal",
                     "workspaceId": WORKSPACE_ID,
-                    "noteId": NOTE_ID,
+                    "noteIds": [NOTE_ID],
                     "requestedBy": "이민형",
                     "toolCredentials": {},
                 },
@@ -213,8 +235,6 @@ async def _send_workspace(db: str, model: ScriptedChatModel) -> None:
                 f"/internal/v1/agent-chats/{CHAT_ID}/messages",
                 json={
                     "message": "무슨 회의였나요?",
-                    "scope": "workspace",
-                    "chatKind": "personal",
                     "workspaceId": WORKSPACE_ID,
                     "requestedBy": "이민형",
                     "toolCredentials": {},

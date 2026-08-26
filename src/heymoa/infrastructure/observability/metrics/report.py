@@ -25,7 +25,9 @@ def emit(metrics: TurnMetrics) -> None:
 
 
 def _emit(metrics: TurnMetrics) -> None:
-    # 승인만 받고 사용자가 안 돌아온 턴입니다. 세션이 닫힐 때까지가 대기입니다.
+    # 승인을 물어 놓고 닫히는 조각입니다. **여기까지가 이 조각의 대기이고**, 사람이
+    # 실제로 기다린 시간은 다음 조각이 이어 받습니다 (`LangGraphAgentRunner`).
+    metrics.closed_awaiting = metrics.approval_since is not None
     metrics.approval_resolved()
     total = time.perf_counter() - metrics.started
     logger.info(

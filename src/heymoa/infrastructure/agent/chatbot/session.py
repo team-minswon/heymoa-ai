@@ -12,7 +12,9 @@ from langgraph.types import Command
 
 from heymoa.application.dto.turn_events import (
     ApprovalRequested,
+    NoteRef,
     TextDelta,
+    ThinkingDelta,
     ToolStarted,
     TurnEvent,
     TurnFailed,
@@ -28,7 +30,7 @@ from heymoa.infrastructure.agent.chatbot.stream.events import MODES, GraphEvents
 from heymoa.infrastructure.observability import ERROR, OK
 from heymoa.infrastructure.runtime import AgentContext
 
-__all__ = ["GraphSession"]
+__all__ = ["GraphSession", "approval_of"]
 
 logger = logging.getLogger(__name__)
 
@@ -62,6 +64,7 @@ class GraphSession(AgentSession):
             yield TurnStarted(self._context.turn.chat_id, self._message_id)
         else:
             self._context.metrics.approval_resolved()
+            await self._expect_pending_result(config)
         try:
             async for event in self._run(config, self._payload(resume)):
                 yield self._counted(event)
@@ -84,9 +87,15 @@ class GraphSession(AgentSession):
         """
         metrics = self._context.metrics
         metrics.count_event()
-        if isinstance(event, TextDelta):
+        if isinstance(event, TextDelta | ThinkingDelta):
             # 빈 델타와 공백만 있는 델타는 안 셉니다. 화면에 아무것도 안 뜹니다.
-            if event.delta.strip():
+            #
+            # ★ **생각 문장도 산출물입니다.** 화면에 뜨는 첫 글자가 계획 문장인 턴이 있고,
+            # 본문만 세면 그 턴은 `first_token_ms` 가 비어서 **가장 느린 경로가 지표에서
+            # 사라집니다** -- 오케스트레이터가 말 없이 넘기고 provider 가 계획을 흘린 뒤
+            # 승인에서 멈추는 흐름이 그렇습니다.
+            shown = event.delta if isinstance(event, TextDelta) else event.text
+            if shown.strip():
                 metrics.mark_output()
         elif isinstance(event, ToolStarted):
             metrics.count_tool(event.tool, event.args)
@@ -97,6 +106,15 @@ class GraphSession(AgentSession):
         elif isinstance(event, TurnFinished):
             metrics.outcome = OK
         return event
+
+    async def _expect_pending_result(self, config: RunnableConfig) -> None:
+        """멈춰 세운 그 호출의 결과를 이 스트림이 낼 수 있게 해 둡니다.
+
+        시작 사건은 승인 카드를 낸 앞 스트림이 냈고, 번역기는 요청마다 새로 생깁니다.
+        """
+        snapshot = await self._graph.aget_state(config)
+        if snapshot.interrupts:
+            self._events.expect(approval_of(snapshot.interrupts[0].value).tool_call_id)
 
     async def _run(
         self, config: RunnableConfig, payload: AgentState | Command[Any]
@@ -118,14 +136,32 @@ class GraphSession(AgentSession):
         """
         snapshot = await self._graph.aget_state(config)
         if snapshot.interrupts:
-            yield ApprovalRequested(_approval(snapshot.interrupts[0].value))
+            yield ApprovalRequested(approval_of(snapshot.interrupts[0].value))
             return
         values = snapshot.values if isinstance(snapshot.values, Mapping) else {}
         # 공백만 남은 답은 빈 답과 같게 다룹니다.
         content = str(values.get(TURN_CONTENT, "")).strip()
         if not content:
             raise DomainError(NO_ANSWER)
-        yield TurnFinished(str(values.get(MESSAGE_ID, self._message_id)), content)
+        yield TurnFinished(
+            str(values.get(MESSAGE_ID, self._message_id)),
+            content,
+            self._refs(),
+        )
+
+    def _refs(self) -> tuple[NoteRef, ...]:
+        """이 턴에 실제로 본 회의록입니다.
+
+        `AgentContext`가 이미 들고 있습니다 — 리트리버가 컨텍스트에 실은 것과 도구가 읽은 것이
+        거기 모입니다. 새 추적기를 만들지 않는 이유입니다.
+
+        ★ **범위 밖을 봤다는 알림이 이 줄입니다.** 범위가 힌트가 되면서 조회 도구가 밖을 안
+        막는데, 넓힌 것을 조용히 넓히면 사용자는 자기가 붙인 것만 봤다고 믿습니다.
+        범위 밖 회의록이 여기 서는 것이 곧 알림이라 **새 프레임을 안 만듭니다** (APP-482).
+        """
+        return tuple(
+            NoteRef(id=note_id, title=title) for note_id, title in self._context.read_notes.items()
+        )
 
     def _payload(self, resume: ApprovalDecision | None) -> AgentState | Command[Any]:
         if resume is not None:
@@ -150,7 +186,8 @@ class GraphSession(AgentSession):
         }
 
 
-def _approval(value: Any) -> ApprovalRequest:
+def approval_of(value: Any) -> ApprovalRequest:
+    """interrupt가 실어 보낸 것을 승인 요청으로 읽습니다. 읽는 자리가 둘이라 여기 있습니다."""
     payload = value if isinstance(value, Mapping) else {}
     return ApprovalRequest(
         approval_id=str(payload.get("approval_id", "")),

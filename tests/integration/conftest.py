@@ -32,9 +32,7 @@ def chat_app(
     callback: httpx.AsyncBaseTransport | None = None,
     external: httpx.AsyncBaseTransport | None = None,
     embeddings: Any = None,
-    approval_timeout: float = 300.0,
     analyzer: Any = None,
-    gate: Any = None,
 ) -> FastAPI:
     """대역을 끼운 앱입니다. 배선은 `tests/doubles/assembly.py`가 갖습니다.
 
@@ -48,9 +46,7 @@ def chat_app(
         server=server,
         callback=callback,
         external=external,
-        approval_timeout=approval_timeout,
         analyzer=analyzer,
-        gate=gate,
     )
     return app
 
@@ -135,6 +131,15 @@ class TimedChatModel(BaseChatModel):
     @property
     def _llm_type(self) -> str:
         return "timed"
+
+    def bind_tools(self, tools: Any, **kwargs: Any) -> "TimedChatModel":
+        """**도구를 무시하고 자기를 그대로 돌려줍니다.**
+
+        범위가 붙은 턴은 전사 검색을 바인딩합니다(예전 `note` 프로필은 안 붙였습니다).
+        부모 구현이 `NotImplementedError`라 이게 없으면 이 파일의 판정이 시간 축에
+        닿기도 전에 죽습니다 — 여기서 재는 것은 도구가 아니라 **프레임이 도착하는 시각**입니다.
+        """
+        return self
 
     def _generate(self, *args: Any, **kwargs: Any) -> Any:
         raise NotImplementedError("스트리밍만 씁니다")

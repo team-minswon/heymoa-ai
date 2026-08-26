@@ -11,6 +11,7 @@ from langchain_core.messages import AIMessage, ToolMessage
 
 from heymoa.application.dto.turn_events import (
     TextDelta,
+    ThinkingDelta,
     ToolFinished,
     ToolStarted,
     ToolStatus,
@@ -252,8 +253,12 @@ def test_답을_쓰는_노드의_텍스트는_바로_흘린다() -> None:
     assert found == [TextDelta("답")]
 
 
-def test_계획_문장은_호출이_확정될_때_흘린다() -> None:
-    """**모아 뒀다 냅니다.** 도구를 안 부르면 계획이 아니라 그냥 답입니다."""
+def test_계획_문장은_호출이_확정될_때_생각으로_흘린다() -> None:
+    """**모아 뒀다 냅니다.** 도구를 안 부르면 계획이 아니라 그냥 답입니다.
+
+    `TextDelta`가 아니라 `ThinkingDelta`인 것이 요점입니다 — 예전에는 둘이 같은 채널로 나가서
+    계획 문장이 답변 본문에 섞였습니다.
+    """
     from langchain_core.messages import AIMessageChunk
 
     events = _events()
@@ -266,7 +271,7 @@ def test_계획_문장은_호출이_확정될_때_흘린다() -> None:
 
     found = list(events.updates(ROOT, {NARRATES: {MESSAGES: [message]}}))
 
-    assert found[0] == TextDelta("찾아볼게요")
+    assert found[0] == ThinkingDelta("찾아볼게요")
 
 
 def test_완성된_메시지는_다시_안_흘린다() -> None:

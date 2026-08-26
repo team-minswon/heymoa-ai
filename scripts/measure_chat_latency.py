@@ -95,7 +95,7 @@ def _tweaked(policy: Any, cell: Cell) -> Any:
 async def _turn(cell: Cell, workspace_id: str) -> None:
     """턴 하나를 끝까지 돌립니다. 회차마다 새 chat을 써서 이력이 축을 오염시키지 않게 합니다."""
     from heymoa.application.dto.credentials import ToolCredentials
-    from heymoa.domain.entities.chat import ChatScope, ChatTurn
+    from heymoa.domain.entities.chat import ChatTurn
     from heymoa.infrastructure import container as container_module
 
     policy = _tweaked(load_chat_policy(), cell)
@@ -107,9 +107,8 @@ async def _turn(cell: Cell, workspace_id: str) -> None:
             turn = ChatTurn(
                 chat_id=uuid4().hex[:13].upper(),
                 message=MESSAGE,
-                scope=ChatScope.NOTE,
                 workspace_id=workspace_id,
-                note_id=cell.note_id,
+                note_ids=(cell.note_id,) if cell.note_id else (),
                 requested_by="APP-319",
             )
             async for _ in deps.chat(turn, ToolCredentials({})):

@@ -7,6 +7,8 @@ from typing import TYPE_CHECKING, Any, Literal
 
 from langchain_core.tools import BaseTool
 
+from heymoa.application.dto.turn_events import ToolTarget
+
 if TYPE_CHECKING:
     from heymoa.infrastructure.tools.catalog import ToolDeps
 
@@ -37,11 +39,17 @@ class ToolSpec:
     상한이 없으면 긴 조회 하나가 대화를 영원히 무겁게 합니다."""
 
     summarize: Callable[[Mapping[str, Any]], str] | None = None
-    """승인 카드 한 줄을 만듭니다. 쓰기 도구가 자기 것을 갖습니다.
+    """카드 한 줄을 만듭니다. **쓰기 도구만이 아니라 조회 도구도 갖습니다.**
+
+    한동안 쓰기 도구 셋만 갖고 있어서 조회 도구는 전부 `summary=null` 로 나갔고, 화면에
+    `notes.read` 라는 기계 이름 하나만 떴습니다. "무엇을 보고 있는지"가 안 보이던 이유입니다.
 
     받는 인자는 모델이 만든 **검증 전** JSON입니다. 타입을 가정하지 말고, 어떤 값이
     와도 문자열을 내야 합니다.
     """
+
+    target: Callable[[Mapping[str, Any]], ToolTarget | None] = lambda _: None
+    """카드가 가리키는 곳입니다. `summarize` 와 같은 계약(검증 전 JSON, 어떤 값이 와도 안 터짐)입니다."""
 
     @property
     def model_name(self) -> str:

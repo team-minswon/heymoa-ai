@@ -4,21 +4,26 @@
 같은 노트가 도구로 읽힐 때와 컨텍스트로 실릴 때 다른 모양이 됩니다.
 """
 
-from heymoa.application.dto.notes import NoteSnapshot, WorkspaceNotes
+from collections.abc import Sequence
+
+from heymoa.application.dto.notes import NoteBrief, NoteSnapshot, WorkspaceNotes
 
 __all__ = [
     "EMPTY_INDEX",
+    "NO_PROJECT",
     "MAX_SUMMARY_CHARS",
     "NO_SUMMARY",
     "NO_TRANSCRIPT",
     "SUMMARY_CLIPPED",
     "note",
     "index",
+    "scoped",
 ]
 
 NO_TRANSCRIPT = "(전사가 아직 없습니다)"
 NO_SUMMARY = "이 회의는 아직 진행 중이라 요약이 없습니다."
 EMPTY_INDEX = "# 워크스페이스 노트 목록\n\n(아직 노트가 없습니다)"
+NO_PROJECT = "(프로젝트 없음)"
 
 MAX_SUMMARY_CHARS = 4000
 """요약 세 절을 합친 덩어리의 상한입니다. 요약이 노트의 절반을 넘지 못하게 잡았습니다."""
@@ -35,16 +40,47 @@ def note(snapshot: NoteSnapshot) -> str:
     return f"# {snapshot.title}\n\n{_summary(snapshot)}\n\n## 전사\n{_transcript(snapshot)}"
 
 
+def scoped(snapshots: Sequence[NoteSnapshot]) -> str:
+    """범위에 붙은 회의록입니다. **요약만 통째로 싣고 전사는 검색에 맡깁니다.**
+
+    전사까지 실으면 회의록 수만큼 곱해져 예산을 넘깁니다(전사에는 상한이 없습니다).
+    검색은 이 노트들을 우선으로 봅니다.
+
+    **제목 옆에 id 를 답니다.** 없으면 모델이 도구를 부를 때 목록 블록을 제목으로 되짚어야
+    하고, 동명 회의록이면 그 되짚기가 엉뚱한 것을 집습니다. 표기는 [_index_line] 과 같습니다 --
+    같은 노트가 두 블록에서 다른 모양이면 둘을 같은 것으로 못 읽습니다.
+    """
+    if not snapshots:
+        return ""
+    blocks = "\n\n".join(
+        f"### `{each.note_id}` {each.title}\n{_summary(each)}" for each in snapshots
+    )
+    return f"# 이 질문의 범위\n\n{blocks}"
+
+
 def index(notes: WorkspaceNotes) -> str:
-    """목록 한 줄씩입니다. 본문은 도구가 필요할 때 읽습니다."""
+    """목록 한 줄씩입니다. 본문은 도구가 필요할 때 읽습니다.
+
+    **프로젝트로 묶습니다.** 사용자가 프로젝트 단위로 범위를 말하므로("결제 개편 쪽 얘기")
+    모델도 같은 단위로 봐야 고르기가 쉽습니다.
+    """
     if not notes.notes:
         return EMPTY_INDEX
-    lines = "\n".join(
+    grouped: dict[tuple[str, str], list[NoteBrief]] = {}
+    for each in notes.notes:
+        grouped.setdefault((each.project_id, each.project_title or NO_PROJECT), []).append(each)
+    blocks = [
+        f"## {title}\n" + "\n".join(_index_line(each) for each in members)
+        for (_, title), members in grouped.items()
+    ]
+    return "# 워크스페이스 노트 목록\n\n" + "\n\n".join(blocks)
+
+
+def _index_line(each: NoteBrief) -> str:
+    return (
         f"- `{each.note_id}` {each.title} ({each.created_at[:10]}, {each.status}, "
         f"요약 {'있음' if each.has_summary else '없음'})"
-        for each in notes.notes
     )
-    return f"# 워크스페이스 노트 목록\n\n{lines}"
 
 
 def _summary(snapshot: NoteSnapshot) -> str:
@@ -53,7 +89,7 @@ def _summary(snapshot: NoteSnapshot) -> str:
     return _clip(
         f"## 요약\n{snapshot.summary.overview}\n\n"
         f"## 액션아이템\n{snapshot.summary.action_items}\n\n"
-        f"## 인사이트\n{snapshot.summary.insights}",
+        f"## 결정사항\n{snapshot.summary.decisions}",
         MAX_SUMMARY_CHARS,
     )
 
