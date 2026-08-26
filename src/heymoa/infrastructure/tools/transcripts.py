@@ -8,8 +8,9 @@ from langchain_core.tools import BaseTool
 
 from heymoa.application.dto.notes import WorkspaceNotes
 from heymoa.application.dto.turn_events import ToolTarget
+from heymoa.application.interfaces.transcript_search import RetrievedHit
 from heymoa.domain.entities.chat import ChatTurn
-from heymoa.domain.value_objects.search import NoteScope, SearchHit
+from heymoa.domain.value_objects.search import NoteScope
 from heymoa.infrastructure.observability.retrieval import record_channels
 from heymoa.infrastructure.rendering import transcripts
 from heymoa.infrastructure.runtime import AgentContext
@@ -49,7 +50,9 @@ def build_transcripts_search(deps: ToolDeps) -> BaseTool:
         record_channels(found)
         # 조각에는 제목이 없습니다. 이미 손에 있는 목록에서 붙입니다 -- 조회를 더 돌지 않습니다.
         by_id = {brief.note_id: brief.title for brief in allowed.notes}
-        context.read_notes.update({hit.note_id: by_id.get(hit.note_id, "") for hit in found})
+        context.read_notes.update(
+            {found_hit.hit.note_id: by_id.get(found_hit.hit.note_id, "") for found_hit in found}
+        )
         return success(transcripts.hits(found))
 
     return transcripts_search
@@ -61,7 +64,7 @@ async def _scope_first(
     turn: ChatTurn,
     query: str,
     want: int,
-) -> list[SearchHit]:
+) -> list[RetrievedHit]:
     """붙인 범위를 **먼저** 채우고 모자란 만큼 워크스페이스로 넓힙니다.
 
     한 번에 다 던지면 거리순 상한이 전역이라, 범위 밖 회의록이 더 가깝다는 이유로
@@ -89,9 +92,14 @@ async def _scope_first(
         return inside
 
     # 넓힐 때도 경계는 워크스페이스입니다. 방금 본 것은 빼고 남은 자리만 채웁니다.
-    seen = {hit.note_id for hit in inside}
+    seen = {retrieved.hit.note_id for retrieved in inside}
     outside = await deps.search.find_similar(everything, query, want)
-    return inside + [hit for hit in outside if hit.note_id not in seen][: want - len(inside)]
+    return (
+        inside
+        + [retrieved for retrieved in outside if retrieved.hit.note_id not in seen][
+            : want - len(inside)
+        ]
+    )
 
 
 def summarize_search(args: Mapping[str, Any]) -> str:

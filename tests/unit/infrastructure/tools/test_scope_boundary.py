@@ -12,6 +12,8 @@ from typing import Any
 
 from langchain.tools import ToolRuntime
 
+from heymoa.application.interfaces.transcript_search import RetrievedHit
+from heymoa.application.policies.retrieval import RetrievalChannel
 from heymoa.domain.value_objects.search import NoteScope, SearchHit
 from heymoa.infrastructure.runtime import AgentContext
 from heymoa.infrastructure.tools.catalog import ToolDeps
@@ -26,18 +28,27 @@ OUT_SCOPE = "0NOTEB0000002"
 ELSEWHERE = "0NOTEC0000003"
 
 
+def _retrieved(note_id: str) -> RetrievedHit:
+    """`channels` 는 비면 `RetrievedHit` 이 거절합니다 — 어느 레인이 올렸는지 없기 때문입니다."""
+    return RetrievedHit(
+        hit=SearchHit(note_id=note_id, text="배포 얘기", start_ms=0),
+        channels=frozenset({RetrievalChannel.VECTOR}),
+    )
+
+
 class _Search:
     """무엇을 경계로 받았는지 **순서대로** 남깁니다. 순서가 곧 「먼저 본 곳」입니다."""
 
-    def __init__(self, hits: list[SearchHit] | None = None) -> None:
+    def __init__(self, hits: list[RetrievedHit] | None = None) -> None:
         self.scopes: list[NoteScope] = []
         self._hits = hits or []
 
     async def reindex(self, note_id: str, chunks: Any) -> None: ...
 
-    async def find_similar(self, scope: NoteScope, query: str, limit: int) -> list[SearchHit]:
+    async def find_similar(self, scope: NoteScope, query: str, limit: int) -> list[RetrievedHit]:
         self.scopes.append(scope)
-        return [hit for hit in self._hits if hit.note_id in set(scope.note_ids)][:limit]
+        allowed = set(scope.note_ids)
+        return [found for found in self._hits if found.hit.note_id in allowed][:limit]
 
 
 OTHER_PROJECT = "01JPROJECT002"
@@ -156,7 +167,7 @@ async def test_모자라면_워크스페이스로_넓힌다() -> None:
 
 async def test_범위_안에서_다_채우면_안_넓힌다() -> None:
     """넓힐 이유가 없을 때 왕복을 더 돌지 않습니다."""
-    search = _Search([SearchHit(note_id=IN_SCOPE, text="배포 얘기", start_ms=0)])
+    search = _Search([_retrieved(IN_SCOPE)])
 
     await _search(_context(note_ids=(IN_SCOPE,)), search, limit=1)
 
@@ -191,7 +202,7 @@ async def test_검색_경계에_워크스페이스가_실린다() -> None:
 
 async def test_범위_밖에서_찾은_회의록도_근거로_남는다() -> None:
     """★ **빠짐없이 서야 합니다.** 하나라도 빠지면 넓힌 사실이 그만큼 안 보입니다."""
-    search = _Search([SearchHit(note_id=OUT_SCOPE, text="배포 얘기", start_ms=0)])
+    search = _Search([_retrieved(OUT_SCOPE)])
     ctx = _context(note_ids=(IN_SCOPE,))
 
     await _search(ctx, search)

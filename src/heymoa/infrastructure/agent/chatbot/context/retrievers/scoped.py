@@ -11,7 +11,7 @@
 전사에 닿을 길이 아예 없어집니다. 검색 경계는 도구(`transcripts.search`)가 턴 범위로 잡습니다.
 """
 
-from heymoa.infrastructure.agent.context.retrievers.base import Retriever
+from heymoa.infrastructure.agent.chatbot.context.retrievers.base import Retriever
 from heymoa.infrastructure.rendering import notes
 from heymoa.infrastructure.runtime import AgentContext
 

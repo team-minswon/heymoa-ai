@@ -15,7 +15,7 @@ import re
 
 import pytest
 
-from heymoa.infrastructure.config.policies import load_prompts
+from heymoa.infrastructure.policies.loading import load_prompts
 
 PROMPTS = load_prompts()
 
