@@ -53,7 +53,7 @@ def build_transcripts_search(deps: ToolDeps) -> BaseTool:
         context.read_notes.update(
             {found_hit.hit.note_id: by_id.get(found_hit.hit.note_id, "") for found_hit in found}
         )
-        return success(transcripts.hits(found))
+        return success(transcripts.hits(found), found=len(found))
 
     return transcripts_search
 

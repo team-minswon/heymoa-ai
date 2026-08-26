@@ -54,8 +54,11 @@ def build_list_teams(deps: ToolDeps) -> BaseTool:
         """
         found = await options.list_teams(deps.external, runtime.context.token(CREDENTIAL))
         if not found:
-            return success("연동된 Linear 워크스페이스에 팀이 없습니다.")
-        return success("\n".join(f"- {n['name']} ({n['key']}) · id: {n['id']}" for n in found))
+            return success("연동된 Linear 워크스페이스에 팀이 없습니다.", found=0)
+        return success(
+            "\n".join(f"- {n['name']} ({n['key']}) · id: {n['id']}" for n in found),
+            found=len(found),
+        )
 
     return linear_list_teams
 
