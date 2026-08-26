@@ -17,15 +17,10 @@ from heymoa.application.services.approval import ApprovalService
 from heymoa.application.services.chat_message import ChatMessageService
 from heymoa.application.services.transcript_analysis import TranscriptAnalysisService
 from heymoa.application.services.transcript_indexing import TranscriptIndexingService
+from heymoa.application.services.turn_context import TurnScopedContexts
 from heymoa.infrastructure.agent.analysis.analyzer import LangGraphAnalyzer
-from heymoa.infrastructure.agent.runner import LangGraphAgentRunner
+from heymoa.infrastructure.agent.chatbot.runner import LangGraphAgentRunner
 from heymoa.infrastructure.approvals import InMemoryApprovalGate
-from heymoa.infrastructure.config.policies import (
-    load_analysis_policy,
-    load_chat_policy,
-    load_prompts,
-)
-from heymoa.infrastructure.context import TurnScopedContexts
 from heymoa.infrastructure.external.http import Transport
 from heymoa.infrastructure.llm.measure import TiktokenMeasure
 from heymoa.infrastructure.llm.prompts import StaticPrompts
@@ -37,11 +32,17 @@ from heymoa.infrastructure.persistence.checkpoints import (
 )
 from heymoa.infrastructure.persistence.engine import create_engine, create_session_factory
 from heymoa.infrastructure.persistence.locks import PgSingleFlight, PgTurnLock
-from heymoa.infrastructure.persistence.transcript_search import (
+from heymoa.infrastructure.persistence.search import (
     DIMENSIONS,
-    PgVectorTranscriptSearch,
+    PgTranscriptIndex,
+    PgVectorSearch,
 )
-from heymoa.infrastructure.server.auth import INTERNAL_TOKEN_HEADER
+from heymoa.infrastructure.policies.loading import (
+    load_analysis_policy,
+    load_chat_policy,
+    load_prompts,
+)
+from heymoa.infrastructure.server import INTERNAL_TOKEN_HEADER
 from heymoa.infrastructure.server.context_source import HttpContextSource
 from heymoa.infrastructure.server.notifier import HttpAnalysisNotifier
 from heymoa.infrastructure.tools import default_catalog
@@ -95,7 +96,15 @@ class _FixedRegistry(ModelRegistry):
         super().__init__("sk-test")
         self._model = model
 
-    def chat_model(self, spec: Any) -> Any:
+    def chat_model(
+        self,
+        spec: Any,
+        *,
+        max_retries: int | None = None,
+        max_completion_tokens: int | None = None,
+        service_tier: str | None = None,
+    ) -> Any:
+        del spec, max_retries, max_completion_tokens, service_tier
         return self._model
 
 
@@ -159,9 +168,10 @@ def _services(
     gate = gate or InMemoryApprovalGate()
     models = _FixedRegistry(model)
     prompts = StaticPrompts(load_prompts())
-    search = PgVectorTranscriptSearch(
-        create_session_factory(engine), embeddings or FakeEmbeddings()
-    )
+    sessions = create_session_factory(engine)
+    vectors = embeddings or FakeEmbeddings()
+    search = PgVectorSearch(sessions, vectors)
+    store = PgTranscriptIndex(sessions, vectors)
     runner = LangGraphAgentRunner(
         load_chat_policy(),
         models,
@@ -173,7 +183,7 @@ def _services(
         list,
     )
     indexing = TranscriptIndexingService(
-        search, TiktokenMeasure("text-embedding-3-small"), MAX_CHUNK_SIZE
+        store, TiktokenMeasure("text-embedding-3-small"), MAX_CHUNK_SIZE
     )
     return Services(
         analyze=TranscriptAnalysisService(

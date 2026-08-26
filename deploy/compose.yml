@@ -1,10 +1,10 @@
-# 운영용입니다. 로컬은 리포 루트의 `docker-compose.yml`을 씁니다.
+# 운영용입니다. 로컬은 `infra/compose.local.yml`을 씁니다.
 # 여기에는 시크릿을 적지 않습니다 — 앱이 기동할 때 Secrets Manager에서 직접 읽습니다.
 services:
   app:
     build:
       context: ..
-      dockerfile: Dockerfile
+      dockerfile: infra/Dockerfile
     image: heymoa-ai:local
     container_name: heymoa-ai
     restart: unless-stopped

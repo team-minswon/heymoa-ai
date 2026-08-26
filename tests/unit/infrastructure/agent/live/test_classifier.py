@@ -1,0 +1,547 @@
+import asyncio
+import hashlib
+import json
+from collections.abc import Callable
+from dataclasses import replace
+from typing import Any, cast
+from uuid import UUID
+
+import pytest
+from langchain_core.callbacks import BaseCallbackHandler
+from langchain_core.language_models import BaseChatModel
+from langchain_core.messages import AIMessage
+from langchain_core.outputs import ChatGeneration, LLMResult
+from langchain_core.runnables import RunnableLambda
+
+from heymoa.application.dto.live_context import (
+    CandidateHead,
+    ClassificationSnapshot,
+    TranscriptSegment,
+)
+from heymoa.application.identifiers.tsid import parse_tsid
+from heymoa.application.interfaces.live.tokenizer import TokenCodec
+from heymoa.application.policies.classification import ClassificationPolicy
+from heymoa.application.policies.nodes import Effort, NodeSpec
+from heymoa.domain.value_objects.live_context import (
+    CandidateKind,
+    CandidateStatus,
+    Operation,
+    SelectionChannel,
+)
+from heymoa.infrastructure.agent.live import classifier as classifier_module
+from heymoa.infrastructure.agent.live.classifier import (
+    LiveContextClassifier,
+    build_live_context_classifier,
+)
+from heymoa.infrastructure.agent.live.contract.output import RawOutput
+from heymoa.infrastructure.llm.prompts import StaticPrompts
+from heymoa.infrastructure.llm.registry import ModelRegistry
+from heymoa.infrastructure.observability.live_classifier import LiveClassifierObserver
+from heymoa.infrastructure.policies.live import LIVE_CONTEXT_NODE
+
+SPEC = NodeSpec(model="model-v1", effort=Effort.NONE, prompt="live/context")
+PROMPTS = StaticPrompts({"live/context": "system prompt"})
+
+
+class WordCodec(TokenCodec):
+    @property
+    def version(self) -> str:
+        return "test:word"
+
+    def size_of(self, text: str) -> int:
+        return len(text.split())
+
+    def longest_suffix(self, text: str, limit: int) -> tuple[str, int]:
+        words = text.split()
+        if limit <= 0:
+            return "", len(text)
+        suffix = " ".join(words[-limit:])
+        return suffix, text.rfind(suffix)
+
+
+class CapturingModel:
+    def __init__(self, reply: Any = None, error: Exception | None = None) -> None:
+        self.reply = reply
+        self.error = error
+        self.calls = 0
+        self.configs: list[object] = []
+        self.messages: list[str] = []
+        self.structured_options: list[dict[str, object]] = []
+        self.structured_schemas: list[Any] = []
+
+    def with_structured_output(self, schema: object, **kwargs: object) -> "CapturingModel":
+        self.structured_schemas.append(schema)
+        self.structured_options.append(kwargs)
+        return self
+
+    async def ainvoke(self, messages: object, config: object = None) -> dict[str, object]:
+        self.calls += 1
+        self.configs.append(config)
+        self.messages.append(_messages_text(messages))
+        return {
+            "raw": object(),
+            "parsed": None if self.error else self.reply,
+            "parsing_error": self.error,
+        }
+
+
+class BlockingModel(CapturingModel):
+    def __init__(self) -> None:
+        super().__init__()
+        self.started = asyncio.Event()
+        self.finished = asyncio.Event()
+
+    async def ainvoke(self, messages: object, config: object = None) -> dict[str, object]:
+        self.started.set()
+        try:
+            await asyncio.Event().wait()
+        finally:
+            self.finished.set()
+        raise AssertionError("취소 뒤에는 도달하지 않아야 합니다")
+
+
+def _messages_text(messages: object) -> str:
+    if not isinstance(messages, list):
+        return str(messages)
+    return "\n".join(str(getattr(message, "content", message)) for message in messages)
+
+
+def _segment(sequence: int, text: str) -> TranscriptSegment:
+    ids = ("0HZX2K7M9Q4AH", "0K9GVJT2C4Q1Z")
+    return TranscriptSegment(parse_tsid(ids[sequence - 1]), sequence, text)
+
+
+def _candidate(**overrides: Any) -> CandidateHead:
+    values: dict[str, Any] = {
+        "candidate_id": parse_tsid("0K9GVJT2C4Q2B"),
+        "ordinal": 1,
+        "revision": 3,
+        "kind": CandidateKind.DECISION,
+        "status": CandidateStatus.OPEN,
+        "close_reason": None,
+        "content": "목요일에 배포한다",
+        "created_sequence": 1,
+        "last_evidence_sequence": 1,
+        "ai_semantic_revision_count": 1,
+    }
+    values.update(overrides)
+    return CandidateHead(**values)
+
+
+def _snapshot() -> ClassificationSnapshot:
+    return ClassificationSnapshot(
+        snapshot_key="a" * 64,
+        note_id=parse_tsid("0K9GVJT2C4Q2A"),
+        meeting_ended=False,
+        max_sequence=1,
+        boundary_sequence=None,
+        from_sequence=1,
+        to_sequence=1,
+        batch=(_segment(1, "금요일에 배포한다"),),
+        context_from_sequence=None,
+        before_sequence=(),
+        candidates=(_candidate(),),
+    )
+
+
+def _output(
+    *,
+    creates: list[dict[str, Any]] | None = None,
+    updates: list[dict[str, Any]] | None = None,
+) -> RawOutput:
+    return RawOutput.model_validate(
+        {"analysis": "봅니다", "creates": creates or [], "updates": updates or []}
+    )
+
+
+def _create(**extra: Any) -> dict[str, Any]:
+    value: dict[str, Any] = {
+        "kind": "DECISION",
+        "content": "금요일에 배포한다",
+        "answers": None,
+        "evidence": [{"role": "SUPPORTS", "line": 1}],
+    }
+    value.update(extra)
+    return value
+
+
+def _classifier(
+    model: CapturingModel,
+    callbacks: Callable[[], list[Any]] = list,
+    model_observer: LiveClassifierObserver | None = None,
+) -> LiveContextClassifier:
+    return LiveContextClassifier(
+        cast(BaseChatModel, model),
+        SPEC,
+        PROMPTS,
+        WordCodec(),
+        ClassificationPolicy(max_window_tokens=300),
+        callbacks,
+        model_observer=model_observer,
+    )
+
+
+class RecordingHandler(BaseCallbackHandler):
+    def __init__(self) -> None:
+        self.chain_names: list[str] = []
+
+    def on_chain_start(
+        self,
+        serialized: dict[str, Any],
+        inputs: dict[str, Any],
+        **kwargs: Any,
+    ) -> None:
+        self.chain_names.append(str(kwargs.get("name")))
+
+
+class RecordingModelObserver:
+    def __init__(self) -> None:
+        self.completed_calls: list[dict[str, object]] = []
+        self.cycles: list[dict[str, object]] = []
+
+    def completed(self, **values: object) -> None:
+        self.completed_calls.append(values)
+
+    def failed(self, **values: object) -> None:
+        raise AssertionError(values)
+
+    def classified(self, **values: object) -> None:
+        self.cycles.append(values)
+
+
+class Monotonic:
+    def __init__(self, *values: float) -> None:
+        self._values = iter(values)
+
+    def __call__(self) -> float:
+        return next(self._values)
+
+
+# --- 입력과 스키마 ------------------------------------------------------
+
+
+@pytest.mark.asyncio
+async def test_스키마는_cycle이_달라도_같다() -> None:
+    """캐시 prefix 가 이것에 걸립니다. 스키마가 메시지보다 앞이라 여기가 흔들리면
+    그 뒤가 전부 무효가 됩니다."""
+    model = CapturingModel(_output())
+    classifier = _classifier(model)
+    other = replace(
+        _snapshot(),
+        batch=(_segment(1, "전혀 다른 발화"),),
+        candidates=(
+            _candidate(ordinal=1, content="다른 후보"),
+            _candidate(ordinal=2, candidate_id=parse_tsid("0K9GVJT2C4Q2C")),
+        ),
+    )
+
+    await classifier.classify(_snapshot(), run_key="attempt_1")
+    await classifier.classify(other, run_key="attempt_2")
+
+    first, second = (json.dumps(item, sort_keys=True) for item in model.structured_schemas)
+    assert first == second
+
+
+@pytest.mark.asyncio
+async def test_with_structured_output_옵션을_고정한다() -> None:
+    """tool 이 아니라 `text.format` 으로 나갑니다 — 출력 모양이 하나뿐입니다."""
+    model = CapturingModel(_output())
+
+    await _classifier(model).classify(_snapshot(), run_key="attempt_1")
+
+    options = model.structured_options[0]
+    assert options["method"] == "json_schema"
+    assert (options["strict"], options["include_raw"]) == (True, True)
+    assert options["prompt_cache_key"]
+
+
+@pytest.mark.asyncio
+async def test_model에는_id를_숨기고_슬롯과_line만_보낸다() -> None:
+    model = CapturingModel(_output(creates=[_create()]))
+
+    result = await _classifier(model).classify(_snapshot(), run_key="0K9GVJT2C4Q2A")
+
+    sent = model.messages[0]
+    assert "0K9GVJT2C4Q2B" not in sent
+    assert "0HZX2K7M9Q4AH" not in sent
+    assert '"slot":1' in sent
+    assert '"line":1' in sent
+    assert model.calls == 1
+    assert result.deltas[0].operation is Operation.CREATE
+    assert not hasattr(result.deltas[0], "target_candidate_id")
+
+
+@pytest.mark.asyncio
+async def test_슬롯은_shortlist_순서로_전역_ordinal에_되돌아간다() -> None:
+    """모델이 낸 `target: 1` 은 "후보 1번"이 아니라 "shortlist 첫 칸"입니다."""
+    model = CapturingModel(
+        _output(
+            updates=[
+                {
+                    "target": 1,
+                    "mode": "CONFIRM",
+                    "content": None,
+                    "evidence": [{"role": "SUPPORTS", "line": 1}],
+                }
+            ]
+        )
+    )
+
+    result = await _classifier(model).classify(_snapshot(), run_key="attempt_1")
+
+    assert result.deltas[0].operation is Operation.REAFFIRM
+
+
+# --- 추적 --------------------------------------------------------------
+
+
+@pytest.mark.asyncio
+async def test_run_key는_tsid로_해석하지_않고_원문을_trace에_보존한다() -> None:
+    model = CapturingModel(_output())
+
+    await _classifier(model).classify(_snapshot(), run_key="attempt_retry-1")
+
+    config = cast(dict[str, Any], model.configs[0])
+    assert config["metadata"]["run_key"] == "attempt_retry-1"
+
+
+@pytest.mark.asyncio
+async def test_model_callback은_기존_classifier_callback과_함께_전달한다() -> None:
+    own = RecordingHandler()
+    model = CapturingModel(_output())
+
+    await _classifier(model, callbacks=lambda: [own]).classify(_snapshot(), run_key="attempt_1")
+
+    config = cast(dict[str, Any], model.configs[0])
+    handlers = cast(Any, config["callbacks"]).handlers
+    assert own in handlers
+    assert any(isinstance(handler, classifier_module._LiveModelHandler) for handler in handlers)
+
+
+@pytest.mark.asyncio
+async def test_classifier_callback은_부모_trace를_상속하지_않고_자기_graph만_기록한다() -> None:
+    parent, own = RecordingHandler(), RecordingHandler()
+    classifier = _classifier(CapturingModel(_output()), callbacks=lambda: [own])
+
+    async def invoke(_: str) -> None:
+        await classifier.classify(_snapshot(), run_key="attempt_1")
+
+    await RunnableLambda(invoke).ainvoke(
+        "start",
+        config={"run_name": "outer", "callbacks": [parent]},
+    )
+
+    assert parent.chain_names == ["outer"]
+    assert own.chain_names.count("LangGraph") == 1
+    assert [
+        name
+        for name in own.chain_names
+        if name in ("build-context", "retrieve", "invoke-model", "validate-resolve")
+    ] == ["build-context", "retrieve", "invoke-model", "validate-resolve"]
+
+
+@pytest.mark.asyncio
+async def test_classifier_callback_factory는_호출마다_새로_평가한다() -> None:
+    handlers: list[RecordingHandler] = []
+
+    def callbacks() -> list[Any]:
+        handler = RecordingHandler()
+        handlers.append(handler)
+        return [handler]
+
+    classifier = _classifier(CapturingModel(_output()), callbacks=callbacks)
+
+    await classifier.classify(_snapshot(), run_key="attempt_1")
+    await classifier.classify(_snapshot(), run_key="attempt_2")
+
+    assert len(handlers) == 2
+    assert all(handler.chain_names.count("LangGraph") == 1 for handler in handlers)
+
+
+@pytest.mark.asyncio
+async def test_model_handler는_run_key와_raw_usage를_observer에_전달한다() -> None:
+    observer = RecordingModelObserver()
+    handler = classifier_module._LiveModelHandler(
+        cast(LiveClassifierObserver, observer),
+        "attempt_retry-1",
+        "context",
+        "model-v1/none",
+        Monotonic(1.0, 2.25),
+    )
+    run_id = UUID("00000000-0000-0000-0000-000000000001")
+    response = LLMResult(
+        generations=[
+            [
+                ChatGeneration(
+                    message=AIMessage(
+                        content="",
+                        id="resp_1",
+                        response_metadata={"service_tier": "priority"},
+                        usage_metadata={
+                            "input_tokens": 100,
+                            "output_tokens": 30,
+                            "total_tokens": 130,
+                        },
+                    )
+                )
+            ]
+        ]
+    )
+
+    handler.on_chat_model_start({}, [[]], run_id=run_id)
+    handler.on_llm_end(response, run_id=run_id)
+
+    assert observer.completed_calls == [
+        {
+            "run_key": "attempt_retry-1",
+            "call": "context",
+            "model_version": "model-v1/none",
+            "model_ms": 1250,
+            "usage": {
+                "input_tokens": 100,
+                "output_tokens": 30,
+                "total_tokens": 130,
+            },
+            "provider_request_id": "resp_1",
+            "provider_service_tier": "priority",
+        }
+    ]
+
+
+# --- 실패와 조립 --------------------------------------------------------
+
+
+@pytest.mark.asyncio
+async def test_classifier_취소는_격리된_graph_task까지_취소한다() -> None:
+    model = BlockingModel()
+    task = asyncio.create_task(_classifier(model).classify(_snapshot(), run_key="attempt_1"))
+    await model.started.wait()
+
+    task.cancel()
+
+    with pytest.raises(asyncio.CancelledError):
+        await task
+    assert model.finished.is_set()
+
+
+@pytest.mark.asyncio
+async def test_top_level_parse_failure는_그대로_전파한다() -> None:
+    model = CapturingModel(error=ValueError("top-level parse failed"))
+
+    with pytest.raises(ValueError, match="top-level parse failed"):
+        await _classifier(model).classify(_snapshot(), run_key="0K9GVJT2C4Q2A")
+
+    assert model.calls == 1
+
+
+@pytest.mark.asyncio
+async def test_정상_empty_output을_빈_성공으로_보존한다() -> None:
+    model = CapturingModel(_output())
+
+    result = await _classifier(model).classify(_snapshot(), run_key="0K9GVJT2C4Q2A")
+
+    assert result.deltas == ()
+    assert result.drops == ()
+    assert result.raw_delta_count == 0
+    assert result.semantic_unit_count == 0
+    assert result.partial_invalid is False
+    assert result.raw_delta_saturated is False
+    assert result.semantic_unit_saturated is False
+    assert result.model_version == "model-v1/none"
+    digest = hashlib.sha256(b"system prompt").hexdigest()
+    assert result.prompt_version == f"sha256:{digest}"
+    assert result.tokenizer_version == "test:word"
+    assert result.shortlist[0].channel is SelectionChannel.RECENCY
+
+
+def test_policy와_model_spec의_prompt가_다르면_조립을_거부한다() -> None:
+    model = CapturingModel()
+
+    with pytest.raises(ValueError, match="prompt"):
+        LiveContextClassifier(
+            cast(BaseChatModel, model),
+            SPEC.model_copy(update={"prompt": "other/prompt"}),
+            PROMPTS,
+            WordCodec(),
+            ClassificationPolicy(),
+        )
+
+    assert model.calls == 0
+
+
+@pytest.mark.asyncio
+async def test_production_factory는_canonical_model과_tokenizer를_같이_조립한다() -> None:
+    model = CapturingModel(_output())
+
+    class RecordingRegistry:
+        def __init__(self) -> None:
+            self.requests: list[tuple[NodeSpec, int | None, int | None, str | None]] = []
+
+        def chat_model(
+            self,
+            spec: NodeSpec,
+            *,
+            max_retries: int | None = None,
+            max_completion_tokens: int | None = None,
+            service_tier: str | None = None,
+        ) -> BaseChatModel:
+            self.requests.append((spec, max_retries, max_completion_tokens, service_tier))
+            return cast(BaseChatModel, model)
+
+    registry = RecordingRegistry()
+    classifier = build_live_context_classifier(
+        cast(ModelRegistry, registry),
+        StaticPrompts({LIVE_CONTEXT_NODE.prompt: "system prompt"}),
+    )
+
+    result = await classifier.classify(_snapshot(), run_key="0K9GVJT2C4Q2A")
+
+    assert registry.requests == [(LIVE_CONTEXT_NODE, 0, 1024, "priority")]
+    assert LIVE_CONTEXT_NODE.effort is Effort.NONE, (
+        "추론을 끕니다 — `low` 로 재봤을 때 reasoning_tokens 가 0 이었습니다"
+    )
+    assert result.model_version == f"{LIVE_CONTEXT_NODE.model}/none"
+    assert result.tokenizer_version.startswith("tiktoken:")
+
+
+@pytest.mark.asyncio
+async def test_production_factory는_주입한_tokenizer를_graph와_공유한다() -> None:
+    model = CapturingModel(_output())
+
+    class RecordingRegistry:
+        def chat_model(
+            self,
+            _spec: NodeSpec,
+            *,
+            max_retries: int | None = None,
+            max_completion_tokens: int | None = None,
+            service_tier: str | None = None,
+        ) -> BaseChatModel:
+            assert (max_retries, max_completion_tokens, service_tier) == (0, 1024, "priority")
+            return cast(BaseChatModel, model)
+
+    classifier = build_live_context_classifier(
+        cast(ModelRegistry, RecordingRegistry()),
+        StaticPrompts({LIVE_CONTEXT_NODE.prompt: "system prompt"}),
+        tokenizer=WordCodec(),
+    )
+
+    result = await classifier.classify(_snapshot(), run_key="0K9GVJT2C4Q2A")
+
+    assert result.tokenizer_version == "test:word"
+
+
+@pytest.mark.asyncio
+async def test_cycle_단면을_관측자에게_넘긴다() -> None:
+    """**모델 호출 지표만으로는 이 lane 을 못 읽습니다.**
+
+    호출이 성공해도 낸 것이 0 이거나 전부 버려질 수 있고, 그 둘은 값이 다릅니다.
+    """
+    observer = RecordingModelObserver()
+    classifier = _classifier(
+        CapturingModel(_output()), model_observer=cast(LiveClassifierObserver, observer)
+    )
+
+    result = await classifier.classify(_snapshot(), run_key="0K9GVJT2C4Q2A")
+
+    assert observer.cycles[0]["result"] is result

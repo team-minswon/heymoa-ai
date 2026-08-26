@@ -4,7 +4,7 @@
 턴이 성공으로 끝납니다.
 """
 
-from heymoa.infrastructure.agent.text import text_of
+from heymoa.infrastructure.agent.chatbot.text import text_of
 
 
 def test_문자열은_그대로_낸다() -> None:

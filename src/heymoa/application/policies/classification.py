@@ -1,0 +1,44 @@
+from dataclasses import dataclass
+from typing import Literal
+
+__all__ = ["ClassificationPolicy", "RetrievalScope"]
+
+type RetrievalScope = Literal["batch", "window+batch"]
+
+
+@dataclass(frozen=True, slots=True)
+class ClassificationPolicy:
+    max_deltas: int = 7
+    max_window_tokens: int = 300
+    max_batch_lines: int = 40
+    """모델이 보는 BATCH 줄 번호의 상한입니다. **값이 아니라 상한만 문법에 들어갑니다.**
+
+    이번 batch 의 실제 줄번호를 enum 으로 박으면 스키마가 cycle 마다 바뀌고, 그러면 프롬프트
+    캐시가 아무것도 못 씁니다 — 스키마가 메시지보다 앞이라 그 뒤가 전부 무효가 됩니다.
+    직접 재봤습니다: 1,080 tok 짜리 고정 프롬프트를 두고 스키마 enum 만 5→23→41 로 바꾸니
+    세 호출 다 캐시 읽기 0 에 쓰기만 1,128·1,164·1,200 이었습니다.
+
+    40 은 게이트(150 tok / 15s)에서 잡았고 실측으로 확인했습니다 — 이 데이터셋에서 batch 는
+    최대 6줄, 평균 2.9줄이고 40 을 넘은 cycle 이 0 입니다. 줄이면 스키마가 작아지지만 그
+    토큰은 어차피 캐시되므로 아끼는 게 없고, 최소 단위까지의 여유만 깎입니다.
+    """
+    max_shortlist_items: int = 12
+    """모델에게 보이는 후보 수이자 `target` 슬롯 enum 의 상한입니다.
+
+    **여기 못 들면 문법적으로 이을 수 없습니다.** 슬롯에 없는 후보는 `target` 으로 가리킬
+    수 없으므로 모델이 할 수 있는 것은 CREATE 뿐이고, near-duplicate 가 거기서 납니다.
+    실측에서 최장 세션은 후보가 최대 76개였고 64개가 매 cycle 탈락했습니다.
+    """
+    max_shortlist_tokens: int = 1_500
+    max_candidate_codepoints: int = 500
+    max_candidate_tokens: int = 512
+    retrieval_scope: RetrievalScope = "window+batch"
+    """검색 질의로 쓸 전사 범위입니다. `retrieve.retrieval_query` 에 이유가 있습니다.
+
+    단일 호출로 돌아오면서 질의가 정제 명제에서 raw 전사로 되돌아왔습니다. 둘 다 그럴듯해서
+    팔로 갈라 재야 하는 자리이고, 그래서 상수가 아니라 정책입니다.
+    """
+    prompt: str = "live/context"
+    shortlist_version: str = "v3"
+    """v3 는 축(최근·키워드·의미)을 RRF 로 합치는 판입니다. v1 의 가중합과 채널 쿼터를
+    버렸습니다 — 상수 넷이 검증된 적이 없고 두 축이 상관돼 같은 것을 두 번 셌습니다."""

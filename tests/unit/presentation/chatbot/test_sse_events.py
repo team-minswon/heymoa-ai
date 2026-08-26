@@ -145,7 +145,7 @@ def test_TSID가_아닌_승인_id는_거절한다() -> None:
         to_wire(ApprovalRequested(bad))
 
 
-CONTRACT = "develop/MVP1/contracts/asyncapi-web-server.yml"
+CONTRACT = "contracts/specs/asyncapi-web-server.yml"
 
 CHANNEL = "agentChatStream"
 """채팅 스트림 채널입니다. 계약에는 전사 WebSocket 메시지도 함께 있어서 이 채널로 거릅니다."""

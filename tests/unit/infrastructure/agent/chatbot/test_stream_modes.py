@@ -16,11 +16,11 @@ from heymoa.application.dto.turn_events import TextDelta, TurnFailed
 from heymoa.application.interfaces.context import ContextSource
 from heymoa.domain.entities.chat import ChatKind, ChatScope, ChatTurn
 from heymoa.domain.value_objects.approval import ApprovalDecision
-from heymoa.infrastructure.agent import session as session_module
-from heymoa.infrastructure.agent.session import NO_ANSWER, GraphSession
-from heymoa.infrastructure.agent.state import MESSAGES
-from heymoa.infrastructure.agent.stream.events import GraphEvents
-from heymoa.infrastructure.agent.stream.roles import NodeRoles
+from heymoa.infrastructure.agent.chatbot import session as session_module
+from heymoa.infrastructure.agent.chatbot.session import NO_ANSWER, GraphSession
+from heymoa.infrastructure.agent.chatbot.state import MESSAGES
+from heymoa.infrastructure.agent.chatbot.stream.events import GraphEvents
+from heymoa.infrastructure.agent.chatbot.stream.roles import NodeRoles
 from heymoa.infrastructure.observability import CHAT, TurnMetrics
 from heymoa.infrastructure.runtime import AgentContext
 from heymoa.infrastructure.tools import default_catalog

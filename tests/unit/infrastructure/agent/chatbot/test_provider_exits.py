@@ -8,7 +8,7 @@
 import pytest
 from langchain_core.messages import AIMessage, AnyMessage, HumanMessage, ToolMessage
 
-from heymoa.infrastructure.agent.providers import exits
+from heymoa.infrastructure.agent.chatbot.providers import exits
 
 
 def _call(name: str, args: dict[str, object], call_id: str = "c1") -> dict[str, object]:

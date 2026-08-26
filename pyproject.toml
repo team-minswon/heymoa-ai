@@ -36,7 +36,7 @@ dependencies = [
     "pydantic-settings>=2.14.2",
     "python-dotenv>=1.2.2",
     "sqlalchemy>=2.0.51",
-    "tiktoken>=0.13.0",
+    "tiktoken==0.13.0",
     "uvicorn[standard]>=0.51.0",
     "tsidpy>=1.1.5",
     "langchain-litellm>=0.7.0",
@@ -49,13 +49,14 @@ dev = [
     "mypy>=1.14",
     "import-linter>=2.1",
     "httpx>=0.28.1",
-    "testcontainers[postgres]>=4.14.2",
+    "testcontainers>=4.14.2",
     "pytest-asyncio>=1.4.0",
     "pyyaml>=6",
     "types-pyyaml>=6.0.12.20260518",
     "claude-agent-sdk>=0.2.126",
     "ragas>=0.4.3,<0.5",
     "langchain-community==0.4.0",
+    "networkx>=3.6",
 ]
 
 [build-system]
@@ -169,6 +170,16 @@ layers = [
 ]
 
 [[tool.importlinter.contracts]]
+# lane끼리 직접 부르면 한쪽을 고칠 때 다른 쪽이 깨진다. 공용은 `agent.nodes`처럼 위로 올린다.
+name = "agent의 lane은 서로를 모른다"
+type = "independence"
+modules = [
+    "heymoa.infrastructure.agent.chatbot",
+    "heymoa.infrastructure.agent.analysis",
+    "heymoa.infrastructure.agent.live",
+]
+
+[[tool.importlinter.contracts]]
 # 외부 provider 호출 계층은 langchain을 모른다. 알면 도구 선언과 호출이 다시 엉킨다.
 name = "외부 호출 계층에 프레임워크 금지"
 type = "forbidden"
@@ -205,4 +216,3 @@ name = "domain은 표준 라이브러리만"
 type = "forbidden"
 source_modules = ["heymoa.domain"]
 forbidden_modules = ["pydantic", "heymoa.application"]
-

@@ -10,6 +10,8 @@
 
 import asyncio
 import logging
+from collections.abc import AsyncGenerator
+from contextlib import asynccontextmanager
 
 import pytest
 
@@ -21,6 +23,7 @@ from heymoa.application.policies.callback import CallbackTarget
 from heymoa.application.services.transcript_analysis import TranscriptAnalysisService
 from heymoa.application.services.transcript_indexing import TranscriptIndexingService
 from heymoa.domain.entities.analysis import AnalysisResult
+from heymoa.domain.entities.ledger import CandidateLedger
 from heymoa.domain.entities.transcript import Transcript
 from heymoa.domain.exceptions import AnalysisFailedError, AnalysisTimeoutError
 from tests.doubles.ports import Archive, Blocking, Measure, Running, Search
@@ -52,9 +55,14 @@ class _Analyzer(TranscriptAnalyzer):
         self.fails = fails
         self.error = error
         self.run_keys: list[str] = []
+        self.ledgers: list[CandidateLedger | None] = []
+        """analyzer가 실제로 받은 원장입니다. 뒤 요청의 원장이 섞이면 여기서 드러납니다."""
 
-    async def analyze(self, transcript: Transcript, run_key: str) -> AnalysisResult:
+    async def analyze(
+        self, transcript: Transcript, *, ledger: CandidateLedger | None = None, run_key: str
+    ) -> AnalysisResult:
         self.run_keys.append(run_key)
+        self.ledgers.append(ledger)
         if self.error is not None:
             raise self.error
         if self.fails:
@@ -67,12 +75,13 @@ MAX_CHUNK_SIZE = 500
 FAKE_TOKEN = "not-a-secret"  # noqa: S105 — 테스트용 자리표시자입니다
 
 
-def _job() -> AnalysisJob:
+def _job(ledger: CandidateLedger | None = None) -> AnalysisJob:
     return AnalysisJob(
         analysis_id="a-1",
         note_id="n-1",
         callback=CallbackTarget(url="https://server.internal/cb", token=FAKE_TOKEN),
         transcript=transcript(),
+        ledger=ledger,
     )
 
 
@@ -176,7 +185,9 @@ async def test_요청이_취소되면_색인도_접힌다() -> None:
 class _Hanging(_Analyzer):
     """요약이 안 끝나는 사이에 요청이 취소되는 상황입니다."""
 
-    async def analyze(self, transcript: Transcript, run_key: str) -> AnalysisResult:
+    async def analyze(
+        self, transcript: Transcript, *, ledger: CandidateLedger | None = None, run_key: str
+    ) -> AnalysisResult:
         await asyncio.Event().wait()
         raise AssertionError("여기 오지 않습니다")
 
@@ -284,3 +295,75 @@ async def test_보관분을_다시_보낼_때도_로그가_남는다(caplog: pyt
         await _service(archive=Archive(kept=RESULT))(_job())
 
     assert any("보관된 결과" in r.getMessage() for r in caplog.records)
+
+
+class _Held(SingleFlight):
+    """진짜 겹침을 봅니다. 잡고 있는 동안 같은 키의 두 번째 요청은 못 잡습니다."""
+
+    def __init__(self) -> None:
+        self.holding: set[str] = set()
+
+    @asynccontextmanager
+    async def claim(self, key: str) -> AsyncGenerator[bool]:
+        if key in self.holding:
+            yield False
+            return
+        self.holding.add(key)
+        try:
+            yield True
+        finally:
+            self.holding.discard(key)
+
+
+class _Slow(_Analyzer):
+    """분석이 도는 **중간에** 두 번째 요청이 오게 만듭니다."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.entered = asyncio.Event()
+        self.release = asyncio.Event()
+
+    async def analyze(
+        self, transcript: Transcript, *, ledger: CandidateLedger | None = None, run_key: str
+    ) -> AnalysisResult:
+        self.run_keys.append(run_key)
+        self.ledgers.append(ledger)
+        self.entered.set()
+        await self.release.wait()
+        return RESULT
+
+
+def _ledger(snapshot_key: str) -> CandidateLedger:
+    return CandidateLedger(candidates=(), snapshot_key=snapshot_key)
+
+
+async def _overlap() -> tuple[_Slow, _Notifier]:
+    """A가 도는 중에 같은 `analysisId`로 B가 옵니다. B의 원장은 다릅니다."""
+    analyzer, notifier, gate = _Slow(), _Notifier(), _Held()
+    service = _service(analyzer=analyzer, notifier=notifier, running=gate)
+    first = asyncio.create_task(service(_job(ledger=_ledger("A"))))
+    await asyncio.wait_for(analyzer.entered.wait(), timeout=1)
+    await service(_job(ledger=_ledger("B")))
+    analyzer.release.set()
+    await first
+    return analyzer, notifier
+
+
+async def test_분석이_도는_중에_온_같은_잡은_분석기를_다시_안_부른다() -> None:
+    analyzer, _ = await _overlap()
+
+    assert len(analyzer.ledgers) == 1
+
+
+async def test_겹친_요청의_원장이_진행_중인_입력을_덮지_않는다() -> None:
+    """**첫 payload가 그 잡의 정본입니다.** 뒤 요청의 원장은 쓰이지 않습니다."""
+    analyzer, _ = await _overlap()
+
+    assert analyzer.ledgers[0] is not None and analyzer.ledgers[0].snapshot_key == "A"
+
+
+async def test_겹친_요청은_callback을_따로_내지_않는다() -> None:
+    """건너뛴 요청이 결과를 또 보내면 heymoa-server가 같은 잡을 두 번 처리합니다."""
+    _, notifier = await _overlap()
+
+    assert notifier.told == ["succeeded"]

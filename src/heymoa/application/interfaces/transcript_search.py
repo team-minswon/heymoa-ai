@@ -1,10 +1,12 @@
 from abc import ABC, abstractmethod
 from collections.abc import Sequence
+from dataclasses import dataclass
 
+from heymoa.application.policies.retrieval import RetrievalChannel
 from heymoa.domain.value_objects.search import NoteScope, SearchHit
 from heymoa.domain.value_objects.transcript_chunk import TranscriptChunk
 
-__all__ = ["TextMeasure", "TranscriptSearch"]
+__all__ = ["RetrievedHit", "TextMeasure", "TranscriptIndex", "TranscriptSearch"]
 
 
 class TextMeasure(ABC):
@@ -12,15 +14,31 @@ class TextMeasure(ABC):
     def size_of(self, text: str) -> int: ...
 
 
-class TranscriptSearch(ABC):
-    """전사에서 비슷한 말을 찾는 능력입니다. 무엇으로 찾는지는 구현이 정합니다."""
+@dataclass(frozen=True, slots=True)
+class RetrievedHit:
+    """여러 레인이 같은 조각을 올리면 `channels`에 둘 다 담깁니다."""
+
+    hit: SearchHit
+    channels: frozenset[RetrievalChannel]
+
+    def __post_init__(self) -> None:
+        if not self.channels:
+            raise ValueError("어느 레인이 올렸는지 없습니다")
+
+
+class TranscriptIndex(ABC):
+    """레인이 여럿이어도 색인은 하나입니다. 합쳐 두면 레인마다 같은 조각을 다시 씁니다."""
 
     @abstractmethod
     async def reindex(self, note_id: str, chunks: Sequence[TranscriptChunk]) -> None:
         """이 노트의 색인을 통째로 갈아끼웁니다. 빈 목록이면 지웁니다."""
 
+
+class TranscriptSearch(ABC):
+    """전사에서 비슷한 말을 찾는 능력입니다. 무엇으로 찾는지는 구현이 정합니다."""
+
     @abstractmethod
-    async def find_similar(self, scope: NoteScope, query: str, limit: int) -> list[SearchHit]:
+    async def find_similar(self, scope: NoteScope, query: str, limit: int) -> list[RetrievedHit]:
         """범위 안에서만 찾습니다. 범위 밖 노트는 결과에 못 나옵니다.
 
         못 찾으면 `SearchUnavailableError`입니다. 부르는 쪽이 도구 하나의 실패로

@@ -8,19 +8,25 @@ from sqlalchemy import create_engine, text
 
 ROOT = Path(__file__).resolve().parents[2]
 
-LATEST_REVISION = "0006"
-"""마이그레이션을 더하면 여기도 올립니다. 하드코딩이 의도입니다.
-"head까지 갔다"만 보면 마이그레이션이 하나 빠져도 통과합니다."""
+
+def _latest_revision() -> str:
+    """상수로 박으면 마이그레이션을 더할 때마다 무관한 테스트가 빨개집니다."""
+    names = sorted(p.name for p in (ROOT / "migrations" / "versions").glob("[0-9]*.py"))
+    return names[-1].split("_", 1)[0]
 
 
-def _alembic(url: str, *command: str) -> None:
-    result = subprocess.run(  # noqa: S603 — 인자가 전부 이 파일의 상수입니다
+def _run_alembic(url: str, *command: str) -> subprocess.CompletedProcess[str]:
+    return subprocess.run(  # noqa: S603 — 인자가 전부 이 파일의 상수입니다
         ["uv", "run", "alembic", *command],
         cwd=ROOT,
         env={**os.environ, "DATABASE_URL": url},
         capture_output=True,
         text=True,
     )
+
+
+def _alembic(url: str, *command: str) -> None:
+    result = _run_alembic(url, *command)
     assert result.returncode == 0, result.stderr
 
 
@@ -34,7 +40,7 @@ def test_마이그레이션이_적용되고_pgvector가_설치된다(migrated: s
     engine.dispose()
 
     assert installed == 1
-    assert version == LATEST_REVISION
+    assert version == _latest_revision()
 
 
 def test_checkpoint_테이블은_alembic이_만들지_않는다(migrated: str) -> None:

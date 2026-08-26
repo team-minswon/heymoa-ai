@@ -15,14 +15,14 @@ from langgraph.graph import END, START, StateGraph
 from heymoa.application.dto.credentials import ToolCredentials
 from heymoa.application.dto.notes import NoteSnapshot, WorkspaceNotes
 from heymoa.application.interfaces.context import ContextSource
-from heymoa.application.interfaces.transcript_search import TranscriptSearch
+from heymoa.application.interfaces.transcript_search import RetrievedHit, TranscriptSearch
 from heymoa.domain.entities.chat import ChatKind, ChatScope, ChatTurn
 from heymoa.domain.value_objects.approval import ApprovalDecision
-from heymoa.domain.value_objects.search import NoteScope, SearchHit
+from heymoa.domain.value_objects.search import NoteScope
 from heymoa.domain.value_objects.transcript_chunk import TranscriptChunk
-from heymoa.infrastructure.agent.providers.guard import allow_all
-from heymoa.infrastructure.agent.providers.nodes.tools import NOT_ALLOWED, build_tools_node
-from heymoa.infrastructure.agent.state import ProviderState
+from heymoa.infrastructure.agent.chatbot.providers.guard import allow_all
+from heymoa.infrastructure.agent.chatbot.providers.nodes.tools import NOT_ALLOWED, build_tools_node
+from heymoa.infrastructure.agent.chatbot.state import ProviderState
 from heymoa.infrastructure.observability import CHAT, TurnMetrics
 from heymoa.infrastructure.runtime import AgentContext
 from heymoa.infrastructure.tools.catalog import ToolCatalog, ToolDeps
@@ -131,7 +131,7 @@ class _NoSearch(TranscriptSearch):
     async def reindex(self, note_id: str, chunks: Sequence[TranscriptChunk]) -> None:
         return None
 
-    async def find_similar(self, scope: NoteScope, query: str, limit: int) -> list[SearchHit]:
+    async def find_similar(self, scope: NoteScope, query: str, limit: int) -> list[RetrievedHit]:
         return []
 
 

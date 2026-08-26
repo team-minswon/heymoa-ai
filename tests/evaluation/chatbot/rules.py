@@ -15,7 +15,7 @@ import re
 from collections.abc import Callable
 
 from heymoa.application.dto.turn_events import ToolStatus
-from heymoa.infrastructure.config.policies import load_chat_policy
+from heymoa.infrastructure.policies.loading import load_chat_policy
 from heymoa.infrastructure.tools import default_catalog
 from tests.evaluation.chatbot.harness import TurnRun
 from tests.evaluation.chatbot.loading import ChatCase, Turn

@@ -6,7 +6,7 @@
 
 from langchain_core.messages import ToolMessage
 
-from heymoa.infrastructure.agent.tool_output import normalize, refuse
+from heymoa.infrastructure.agent.chatbot.tool_output import normalize, refuse
 from heymoa.infrastructure.tools import default_catalog
 from heymoa.infrastructure.tools.result import ToolResult, failure, success
 

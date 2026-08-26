@@ -11,7 +11,7 @@ from httpx import ASGITransport, AsyncClient, Response
 
 from tests.doubles.app import SERVER_ORIGIN, Analyze, app_with
 
-ANALYSIS_ID = "01JABCDEFGHIJ"
+ANALYSIS_ID = "0K9GVJT2C4Q1Z"
 GOOD = {"segmentId": "01JSEG0000000", "text": "배포 스크립트 고치자", "startMs": 0, "endMs": 1200}
 
 
@@ -93,3 +93,36 @@ async def test_로그에_전사_본문을_안_남긴다(
         await _post(app_with(analyze=analyze), _payload())
 
     assert not any(str(GOOD["text"]) in record.getMessage() for record in caplog.records)
+
+
+BAD_ID = "01JSTACK000001"
+"""14자입니다. **실제 스택에서 이 값이 202로 통과했습니다.**"""
+
+
+def _bad_payload() -> dict[str, object]:
+    return {
+        **_payload(),
+        "analysisId": BAD_ID,
+        "callbackUrl": f"{SERVER_ORIGIN}/internal/v1/callbacks/analyses/{BAD_ID}",
+    }
+
+
+async def test_형식이_틀린_analysis_id를_접수에서_거절한다(analyze: Analyze) -> None:
+    """**요구는 「모델 호출 전에」입니다.** 스키마 단언만으로는 그것을 증명하지 못합니다.
+
+    400은 server가 확정 실패로 읽는 코드입니다 — 재시도 없이 그 회의를 마감합니다.
+    형식이 틀린 id는 어차피 callback에서 죽으므로 여기서 죽는 편이 돈을 안 씁니다.
+    """
+    response = await _post(app_with(analyze=analyze), _bad_payload())
+
+    assert response.status_code == 400
+
+
+async def test_거절된_요청은_분석기를_한_번도_안_부른다(analyze: Analyze) -> None:
+    """스택에서 14자 id가 4.2초짜리 모델 호출을 마친 뒤 callback 400으로 죽는 것을 봤습니다.
+
+    그 돈을 안 쓰려면 라우트 경계에서 막혀야 합니다.
+    """
+    await _post(app_with(analyze=analyze), _bad_payload())
+
+    assert analyze.jobs == []

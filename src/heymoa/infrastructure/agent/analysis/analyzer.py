@@ -1,18 +1,21 @@
 """`TranscriptAnalyzer` 구현. 그래프를 기동 때 한 번 컴파일해 두고 요청마다 돌립니다."""
 
 import logging
+from collections.abc import Mapping
 from typing import Any
 
 from langchain_core.runnables import RunnableConfig
 
 from heymoa.application.interfaces.analyzer import TranscriptAnalyzer
 from heymoa.application.policies.sections import AnalysisPolicy
-from heymoa.domain.entities.analysis import AnalysisResult
+from heymoa.domain.entities.analysis import AnalysisResult, SourceCandidate
+from heymoa.domain.entities.ledger import CandidateLedger
 from heymoa.domain.entities.transcript import Transcript
 from heymoa.domain.exceptions import AnalysisFailedError, AnalysisTimeoutError
 from heymoa.infrastructure.agent.analysis import build_analysis_graph
 from heymoa.infrastructure.agent.analysis.runtime import AnalysisContext
 from heymoa.infrastructure.agent.analysis.state import (
+    LEDGER,
     SECTIONS,
     TRANSCRIPT,
     AnalysisState,
@@ -22,7 +25,7 @@ from heymoa.infrastructure.agent.analysis.timeouts import is_timeout
 from heymoa.infrastructure.llm.prompts import PromptSource
 from heymoa.infrastructure.llm.registry import ModelRegistry
 from heymoa.infrastructure.observability import ANALYSIS, ERROR, OK, Callbacks, measure
-from heymoa.infrastructure.rendering import transcripts
+from heymoa.infrastructure.rendering import ledgers, transcripts
 
 __all__ = ["RUN_NAME", "LangGraphAnalyzer"]
 
@@ -44,7 +47,9 @@ class LangGraphAnalyzer(TranscriptAnalyzer):
         self._callbacks = callbacks
         self._graph = build_analysis_graph(policy, models, prompts)
 
-    async def analyze(self, transcript: Transcript, *, run_key: str) -> AnalysisResult:
+    async def analyze(
+        self, transcript: Transcript, *, ledger: CandidateLedger | None = None, run_key: str
+    ) -> AnalysisResult:
         """섹션 하나라도 끝내지 못하면 던집니다. **부분 성공을 내보내지 않습니다.**
 
         타임아웃과 그 밖을 갈라서 던집니다. server가 재시도할 가치를 그것으로 판단합니다.
@@ -53,6 +58,13 @@ class LangGraphAnalyzer(TranscriptAnalyzer):
         # 세그먼트 id를 되찾습니다.
         rendered = transcripts.markdown(transcript)
         payload: AnalysisState = {TRANSCRIPT: rendered.text}
+        # 원장은 검토 대상이라 없으면 그 자리가 통째로 빕니다. 전사만으로 도는 실행과
+        # 프롬프트가 정확히 같아집니다.
+        candidates: Mapping[int, SourceCandidate] = {}
+        if ledger is not None and ledger.candidates:
+            reviewed = ledgers.markdown(ledger)
+            payload[LEDGER] = reviewed.text
+            candidates = reviewed.candidates
         # 이 실행 전용 콜백입니다. 끝난 뒤 `measure`가 여기서 trace id를 되받습니다.
         callbacks = self._callbacks()
         with measure(ANALYSIS, run_key, callbacks) as metrics:
@@ -61,6 +73,7 @@ class LangGraphAnalyzer(TranscriptAnalyzer):
                 metrics=metrics,
                 speaker_state=transcript.speaker_state,
                 segment_ids=rendered.segment_ids,
+                candidates=candidates,
             )
             try:
                 final = await self._graph.ainvoke(

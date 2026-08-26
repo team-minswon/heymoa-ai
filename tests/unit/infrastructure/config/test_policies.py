@@ -7,12 +7,15 @@
 
 import re
 
+from heymoa.application.policies.classification import ClassificationPolicy
 from heymoa.domain.entities.transcript import Transcript, TranscriptSegment
-from heymoa.infrastructure.config.policies import (
+from heymoa.domain.value_objects.speaker_state import SpeakerState
+from heymoa.infrastructure.policies.loading import (
     load_analysis_policy,
     load_chat_policy,
     load_prompts,
 )
+from heymoa.infrastructure.rendering.ledgers import HEADING as LEDGER_HEADING
 from heymoa.infrastructure.rendering.transcripts import markdown
 
 
@@ -110,12 +113,17 @@ CODE_PROMPTS = {"chat/rejection", "chat/duplicate"}
 """
 
 
+def _prompt() -> str:
+    return load_prompts()[ClassificationPolicy().prompt]
+
+
 def _used_prompts() -> set[str]:
     chat = load_chat_policy()
     return (
         {section.prompt for section in load_analysis_policy().sections}
         | {spec.orchestrator.prompt for spec in chat.profiles.values()}
         | {spec.prompt for spec in chat.providers.values()}
+        | {ClassificationPolicy().prompt}
         | CODE_PROMPTS
     )
 
@@ -161,3 +169,79 @@ def test_provider가_첫_도구_앞에서는_알린다() -> None:
 def test_provider_둘의_서술_규칙이_같다() -> None:
     """두 자리가 같은 규칙을 씁니다. 갈리면 한쪽만 고친 것입니다."""
     assert _narration("providers/linear") == _narration("providers/github")
+
+
+def test_prompt는_온톨로지_정책과_연결_판단만_진다() -> None:
+    """형식 지시는 스키마가 가져갔습니다. 남은 것은 무엇을 남기고 무엇에 잇는가뿐입니다."""
+    prompt = _prompt()
+
+    assert "채택되지 않은 제안" in prompt
+    assert "아직 발생하지 않은 위험" in prompt
+    assert "검증되지 않은 가정" in prompt
+    assert "같은 명제" in prompt
+    assert "Bare backchannel" in prompt
+    assert "반대 의견만으로 CLOSE하지 않습니다" in prompt
+
+
+def test_live_context_classifier_prompt가_스키마가_강제하는_것을_다시_말하지_않는다() -> None:
+    """이 문자열들이 되살아나면 그것은 스키마가 못 하는 일을 프롬프트가 떠맡는다는 뜻입니다.
+
+    `strict=True` 로 스키마가 전달되지 않던 시절의 우회책이 6줄이었고, 그때 delta 를 100%
+    잃었습니다. 다시 자라지 않게 막습니다.
+    """
+    prompt = _prompt()
+
+    for banned in (
+        "expectedTargetRevision",  # 필드가 없다 — snapshot 이 아는 값이다
+        "contextAnchors",  # 필드가 없다
+        "쓰지 않는 필드는 null",  # strict 모드가 강제한다
+        "역할은 type이 아니라 role",  # 스키마가 role enum 으로 강제한다
+        "raw delta 최대 7개",  # maxItems 가 강제한다
+        "semantic unit 최대 7개",
+    ):
+        assert banned not in prompt, f"스키마가 강제하는 것을 프롬프트가 다시 말한다: {banned}"
+
+
+def test_prompt는_wire_연산_이름을_쓰지_않는다() -> None:
+    """모델이 고르는 것은 배열과 mode 이고, wire 연산은 `project` 가 파생합니다.
+    프롬프트가 연산 이름을 쓰면 파생 규칙이 두 곳에 생겨 어긋날 때 알 수 없습니다.
+    """
+    prompt = _prompt()
+
+    for operation in ("AMEND", "CORRECT", "REAFFIRM", "RETRACT", "RESOLVE"):
+        # `RETRACTS` 는 근거 role 이라 남습니다. 낱말 경계로 가릅니다.
+        assert not re.search(rf"\b{operation}\b", prompt), (
+            f"wire 연산 이름이 프롬프트에 있다: {operation}"
+        )
+
+
+def test_prompt가_answers로_질문을_닫는다() -> None:
+    """`answers` 가 질문 닫기를 함의합니다. "답은 냈는데 질문을 안 닫음"이 사라집니다."""
+    prompt = _prompt()
+
+    assert "answers를 비웁니다" in prompt
+    assert "answers를 같게 해서 함께 냅니다" in prompt
+
+
+def test_실시간_prompt가_미확인_완료와_회의_진행_안내를_후보에서_제외한다() -> None:
+    prompt = _prompt()
+
+    assert "완료·해결·수정됨" in prompt
+    assert "명시적으로 확인" in prompt
+    assert "휴식·재개·안건 전환" in prompt
+
+
+def test_종료_분석_prompt가_후보를_가설로_검증하고_직접_채택한_출처만_단다() -> None:
+    assert "확정된 사실이 아니라 검토 대상" in LEDGER_HEADING
+    assert "같은 명제" in LEDGER_HEADING
+    assert "고유명사" in LEDGER_HEADING
+
+
+def test_실행_항목의_담당자는_명시적_약속이나_배정이_있을_때만_쓴다() -> None:
+    section = next(item for item in load_analysis_policy().sections if item.key == "action_items")
+
+    assert section.speaker_instructions is not None
+    named = section.speaker_instructions[SpeakerState.NAMED]
+    assert "명시적으로" in named
+    assert "제가" in named
+    assert "발언자라는 이유만" in named

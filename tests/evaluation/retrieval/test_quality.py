@@ -16,15 +16,17 @@ from typing import Any
 
 import pytest
 
+from heymoa.application.interfaces.transcript_search import RetrievedHit
 from heymoa.application.services.transcript_indexing import TranscriptIndexingService
 from heymoa.domain.entities.transcript import Transcript, TranscriptSegment
-from heymoa.domain.value_objects.search import NoteScope, SearchHit
+from heymoa.domain.value_objects.search import NoteScope
 from heymoa.infrastructure.container import Settings
 from heymoa.infrastructure.llm.embeddings import build_embeddings
 from heymoa.infrastructure.llm.measure import TiktokenMeasure
 from heymoa.infrastructure.persistence.engine import create_engine, create_session_factory
-from heymoa.infrastructure.persistence.transcript_search import (
-    PgVectorTranscriptSearch as PgEmbeddingStore,
+from heymoa.infrastructure.persistence.search import (
+    PgTranscriptIndex,
+    PgVectorSearch,
 )
 from tests.evaluation.execution import require_api_key
 
@@ -33,7 +35,7 @@ CASES: dict[str, Any] = json.loads(
 )
 
 NOTE_IDS: list[str] = [note["noteId"] for note in CASES["notes"]]
-"""워크스페이스 경계입니다. `PgEmbeddingStore.search`에 이 목록만 넘깁니다."""
+"""워크스페이스 경계입니다. `PgVectorSearch.search`에 이 목록만 넘깁니다."""
 
 OUTSIDE_IDS: list[str] = [note["noteId"] for note in CASES["outsideNotes"]]
 BOUNDARY_QUERY: str = CASES["boundaryQuery"]
@@ -79,9 +81,9 @@ def _scope(note_ids: list[str]) -> NoteScope:
     return NoteScope(workspace_id="0WSEVAL000001", note_ids=tuple(note_ids))
 
 
-def _notes(ranked: list[SearchHit]) -> list[str]:
+def _notes(ranked: list[RetrievedHit]) -> list[str]:
     """청크 단위 결과를 노트 순위로 접습니다. 순서는 유지합니다."""
-    return list(dict.fromkeys(hit.note_id for hit in ranked))
+    return list(dict.fromkeys(found.hit.note_id for found in ranked))
 
 
 async def _embed_and_search(database_url: str) -> _Ranked:
@@ -94,9 +96,12 @@ async def _embed_and_search(database_url: str) -> _Ranked:
             settings.llm.api_key.get_secret_value(),
             settings.llm.embedding_api_base,
         )
-        search = PgEmbeddingStore(create_session_factory(engine), embeddings)
+        sessions = create_session_factory(engine)
+        search = PgVectorSearch(sessions, embeddings)
         index = TranscriptIndexingService(
-            search, TiktokenMeasure(settings.llm.embedding_model), settings.runtime.max_chunk_size
+            PgTranscriptIndex(sessions, embeddings),
+            TiktokenMeasure(settings.llm.embedding_model),
+            settings.runtime.max_chunk_size,
         )
         for note in [*CASES["notes"], *CASES["outsideNotes"]]:
             await index(note["noteId"], Transcript(segments=_segments(note["segments"])))

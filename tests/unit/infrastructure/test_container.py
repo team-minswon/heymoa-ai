@@ -6,11 +6,12 @@ Langfuse를 안 켠 환경에서 띄우면 대조할 production 자체가 없어
 import asyncio
 import contextlib
 from collections.abc import Mapping
-from typing import Any
+from typing import Any, get_type_hints
 
 import pytest
 from pydantic import SecretStr
 
+from heymoa.application.interfaces.live.classifier import ContextClassifier
 from heymoa.infrastructure import container
 from heymoa.infrastructure.config.settings import ObservabilitySettings
 from heymoa.infrastructure.llm import drift
@@ -30,6 +31,10 @@ def test_추적을_안_켜면_대조_태스크를_안_띄운다() -> None:
     audit = container._start_prompt_audit(_observability(tracing=False), {"chat/meeting": "본문"})
 
     assert audit is None
+
+
+def test_container가_context_classifier_port를_서비스로_노출한다() -> None:
+    assert get_type_hints(container.Container)["context_classifier"] is ContextClassifier
 
 
 async def test_추적을_켜면_띄운_태스크가_취소로_조용히_끝난다() -> None:
@@ -57,3 +62,43 @@ async def test_대조는_요청_경로의_캐시된_원본을_안_쓴다(monkeyp
     await audit
 
     assert isinstance(seen[0], ProductionPrompts)
+
+
+async def test_배경_태스크를_등록한_순서로_취소하고_기다린다() -> None:
+    stopped: list[str] = []
+
+    async def background(name: str) -> None:
+        try:
+            await asyncio.Event().wait()
+        finally:
+            stopped.append(name)
+
+    first = asyncio.create_task(background("first"))
+    audit = asyncio.create_task(background("audit"))
+    await asyncio.sleep(0)
+
+    await container._stop_background(first, audit)
+
+    assert stopped == ["first", "audit"]
+
+
+async def test_이미_실패한_배경_태스크가_나머지_cleanup을_막지_않는다() -> None:
+    stopped: list[str] = []
+
+    async def broken() -> None:
+        raise RuntimeError("배경 태스크 실패")
+
+    async def audit_watch() -> None:
+        try:
+            await asyncio.Event().wait()
+        finally:
+            stopped.append("audit")
+
+    first = asyncio.create_task(broken())
+    audit = asyncio.create_task(audit_watch())
+    await asyncio.sleep(0)
+
+    await container._stop_background(first, audit)
+
+    assert stopped == ["audit"]
+    assert audit.cancelled()

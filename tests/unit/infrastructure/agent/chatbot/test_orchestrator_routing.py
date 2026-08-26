@@ -10,8 +10,8 @@
 from langchain_core.messages import AIMessage, HumanMessage
 from langgraph.graph import END
 
-from heymoa.infrastructure.agent.orchestrator.branch import Branch, ToolCall
-from heymoa.infrastructure.agent.orchestrator.routing import route, route_map
+from heymoa.infrastructure.agent.chatbot.orchestrator.branch import Branch, ToolCall
+from heymoa.infrastructure.agent.chatbot.orchestrator.routing import route, route_map
 
 
 def _branch(name: str, owns: str) -> Branch:

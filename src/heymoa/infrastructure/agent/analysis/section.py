@@ -20,11 +20,23 @@ from langgraph.runtime import Runtime
 from pydantic import BaseModel, ConfigDict, Field, create_model
 
 from heymoa.application.policies.sections import AnalysisLimits, SectionPolicy
-from heymoa.domain.entities.analysis import MeetingItem
+from heymoa.domain.entities.analysis import MeetingItem, SourceCandidate
 from heymoa.infrastructure.agent.analysis.runtime import AnalysisContext
-from heymoa.infrastructure.agent.analysis.state import SECTIONS, TRANSCRIPT, AnalysisState, Items
-from heymoa.infrastructure.agent.state import Node
-from heymoa.infrastructure.llm.prompts import PromptSource, call_linked
+from heymoa.infrastructure.agent.analysis.state import (
+    LEDGER,
+    SECTIONS,
+    TRANSCRIPT,
+    AnalysisState,
+    Items,
+)
+from heymoa.infrastructure.agent.nodes import Node
+from heymoa.infrastructure.llm.prompts import (
+    Grounding,
+    PromptSource,
+    call_linked,
+    grounding,
+    instructions,
+)
 from heymoa.infrastructure.observability import CONTEXT_FETCH, MODEL
 
 __all__ = ["SectionItems", "build_section_node", "node_name", "section_schema"]
@@ -42,6 +54,12 @@ provider의 strict 모드는 `additionalProperties: false`를 요구하고, pyda
 
 EVIDENCE_HINT = "이 항목이 나온 전사 줄 번호. 1~3개, 없으면 빈 배열"
 
+SOURCE_HINT = (
+    "이 항목이 직접 채택한 회의 중 후보 번호(C1, C2 …의 숫자). 후보와 항목이 같은 명제를 "
+    "말할 때만 쓰며, 같은 근거 줄이나 관련 주제만으로는 채택하지 않는다. 확실하지 않거나 "
+    "전사에서 직접 찾은 것이면 빈 배열"
+)
+
 
 class Item(BaseModel):
     """항목 하나와 그 항목을 쓰게 만든 전사 줄."""
@@ -50,6 +68,7 @@ class Item(BaseModel):
 
     content: str = Field(description="항목 본문 한 줄. 목록 기호나 제목을 붙이지 않는다")
     evidence: list[int] = Field(description=EVIDENCE_HINT)
+    source_candidates: list[int] = Field(description=SOURCE_HINT)
 
 
 class SectionItems(BaseModel):
@@ -109,8 +128,10 @@ def build_section_node(
                     # 토큰 사용량이 통째로 사라지고, 캐시 적중률이 0으로 굳습니다.
                     model.with_structured_output(schema, include_raw=True),
                     prompt,
-                    [SystemMessage(prompt.text)],
-                    [HumanMessage(state[TRANSCRIPT])],
+                    instructions(SystemMessage(prompt.text)),
+                    # 모든 섹션이 같은 원장 snapshot을 보고, 모델이 항목별 채택 출처를
+                    # 같은 응답 안에서 직접 고릅니다.
+                    _grounding(state),
                     # **섹션마다 다른 것은 맨 뒤입니다.** 앞에 두면 셋이 같은 전사를 쓰고도
                     # 캐시가 한 번도 안 걸립니다. 지시문이 "위 회의에서"로 시작하는 이유입니다.
                     #
@@ -121,7 +142,10 @@ def build_section_node(
                 )
         # 응답 값이 어떻든 부른 값은 치렀습니다. 파싱 실패로 던지기 전에 먼저 셉니다.
         metrics.record_usage(getattr(_raw(response), "usage_metadata", None))
-        items = _resolve(_parsed(response), section.key, runtime.context, limits)
+        parsed = _parsed(response)
+        items = _resolve(parsed, section.key, runtime.context, limits)
+        if len(parsed.items) >= limits.max_items:
+            metrics.count_saturated_section()
         # **분석의 첫 산출물은 첫 섹션 완료입니다.** 셋이 같이 도니 가장 빠른 것이 여기를
         # 먼저 지나갑니다. 사용자가 뭔가 볼 수 있게 되는 시점이 그때입니다.
         metrics.mark_output()
@@ -130,6 +154,21 @@ def build_section_node(
         return {SECTIONS: {section.key: items}}
 
     return generate
+
+
+def _grounding(state: AnalysisState, *, include_ledger: bool = True) -> Grounding:
+    """모델이 읽을 근거입니다. 전사가 정본이고 원장은 그 뒤에 옵니다.
+
+    **원장이 없으면 그 자리가 통째로 빕니다.** 실시간 lane이 죽었거나 아직 안 켜진 회의도
+    지금과 똑같이 분석됩니다.
+
+    섹션마다 같은 것만 여기 둡니다. 섹션별로 다른 것을 여기 두면 셋이 같은 전사를 쓰고도
+    캐시 접두사가 갈립니다.
+    """
+    messages = [HumanMessage(state[TRANSCRIPT])]
+    if include_ledger and (ledger := state.get(LEDGER)):
+        messages.append(HumanMessage(ledger))
+    return grounding(*messages)
 
 
 def _raw(response: Any) -> Any:
@@ -165,7 +204,7 @@ def _resolve(
     """
     table = context.segment_ids
     items: list[MeetingItem] = []
-    unknown = duplicated = overflowed = 0
+    unknown = duplicated = overflowed = unmatched = 0
     # 개수를 넘긴 답도 항목은 쓸 만합니다. 자르는 편이 섹션을 통째로 다시 부르는 것보다 쌉니다.
     kept = parsed.items[: limits.max_items]
     for item in kept:
@@ -179,21 +218,36 @@ def _resolve(
         # 안 듣습니다 — `MeetingItem`의 절단은 그 아래에 남는 계약 지킴이입니다.
         capped = unique[: limits.max_evidence]
         overflowed += len(unique) - len(capped)
-        items.append(MeetingItem(content=item.content, evidence=capped))
+        adopted = _adopted(item.source_candidates, context)
+        unmatched += len(item.source_candidates) - len(adopted)
+        items.append(MeetingItem(content=item.content, evidence=capped, source_candidates=adopted))
     context.metrics.count_dropped(unknown, duplicated, overflowed)
     excess = len(parsed.items) - len(kept)
-    if unknown or duplicated or overflowed or excess:
+    if unknown or duplicated or overflowed or excess or unmatched:
         logger.warning(
             "버린 것이 있습니다: section=%s run_key=%s "
-            "unknown=%d duplicated=%d overflowed=%d items_over=%d",
+            "unknown=%d duplicated=%d overflowed=%d items_over=%d unmatched_candidates=%d",
             key,
             context.run_key,
             unknown,
             duplicated,
             overflowed,
             excess,
+            unmatched,
         )
     return tuple(items)
+
+
+def _adopted(numbers: list[int], context: AnalysisContext) -> tuple[SourceCandidate, ...]:
+    """모델이 답한 후보 번호를 채택 출처로 되돌립니다.
+
+    **표에 없는 번호는 버립니다.** 원장을 안 실은 실행에서도 모델이 번호를 지어낼 수 있고,
+    그대로 내보내면 heymoa-server가 없는 후보를 가리키는 링크를 저장합니다.
+    """
+    table = context.candidates
+    # **원장에 실린 순서로 냅니다.** 모델이 답한 순서를 그대로 쓰면 같은 입력에서 순서가
+    # 흔들려 server가 저장한 링크를 비교할 수 없습니다.
+    return tuple(table[number] for number in sorted(dict.fromkeys(numbers)) if number in table)
 
 
 def _count_attempt(context: AnalysisContext, key: str) -> int:

@@ -8,7 +8,8 @@
 """
 
 from heymoa.infrastructure.observability.logging import configure
-from heymoa.infrastructure.observability.metrics import (
+from heymoa.infrastructure.observability.metrics import TurnMetrics, measure
+from heymoa.infrastructure.observability.metrics.names import (
     ABORTED,
     ANALYSIS,
     ASSEMBLE,
@@ -17,13 +18,14 @@ from heymoa.infrastructure.observability.metrics import (
     ERROR,
     MODEL,
     OK,
+    SEQUENCE_LIMIT,
     TOOL,
-    TurnMetrics,
-    measure,
 )
+from heymoa.infrastructure.observability.metrics.units import cache_tokens
 from heymoa.infrastructure.observability.tracing import Callbacks, build_callback_factory, flush
 
 __all__ = [
+    "cache_tokens",
     "ABORTED",
     "ANALYSIS",
     "ASSEMBLE",
@@ -32,6 +34,7 @@ __all__ = [
     "ERROR",
     "MODEL",
     "OK",
+    "SEQUENCE_LIMIT",
     "TOOL",
     "Callbacks",
     "TurnMetrics",

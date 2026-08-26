@@ -13,4 +13,6 @@ class TiktokenMeasure(TextMeasure):
         self._encoding = tiktoken.encoding_for_model(model)
 
     def size_of(self, text: str) -> int:
-        return len(self._encoding.encode(text))
+        # 전사에 `<|endoftext|>` 같은 리터럴이 섞여도 세기만 합니다. 거부하면 그 회의의
+        # 색인이 통째로 죽고, 임베딩 사용량은 0으로 찍힙니다.
+        return len(self._encoding.encode(text, disallowed_special=()))

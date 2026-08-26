@@ -7,3 +7,8 @@
 폴더 이름이 `http`였는데 `external/http.py`와 헷갈려서 바꿨습니다. 둘 다 HTTP인 것은
 수단이고, 가르는 것은 누구와 말하느냐입니다.
 """
+
+__all__ = ["INTERNAL_TOKEN_HEADER"]
+
+INTERNAL_TOKEN_HEADER = "X-Internal-Token"  # noqa: S105 — 헤더 이름이지 시크릿 값이 아닙니다
+"""내부 API 공유 시크릿 헤더입니다. 나가는 조회·callback과 들어오는 요청이 같이 씁니다."""

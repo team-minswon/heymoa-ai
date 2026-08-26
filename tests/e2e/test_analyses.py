@@ -15,9 +15,9 @@ from tests.doubles.assembly import TOKEN, test_app
 from tests.factories.transcripts import RESULT
 
 PAYLOAD = {
-    "analysisId": "01JABCDEFGHIJ",
+    "analysisId": "0K9GVJT2C4Q1Z",
     "noteId": "01JNOTE000001",
-    "callbackUrl": "http://server/internal/v1/callbacks/analyses/01JABCDEFGHIJ",
+    "callbackUrl": "http://server/internal/v1/callbacks/analyses/0K9GVJT2C4Q1Z",
     "language": "ko",
     "participants": ["민수"],
     "segments": [
@@ -39,7 +39,12 @@ class StubAnalyzer:
         """analyzer가 실제로 받은 전사입니다. 폐기된 행이 여기까지 오면 안 됩니다."""
 
     async def analyze(
-        self, transcript: Transcript, *, run_key: str, note_id: str = ""
+        self,
+        transcript: Transcript,
+        *,
+        ledger: object | None = None,
+        run_key: str,
+        note_id: str = "",
     ) -> AnalysisResult:
         self.called.set()
         self.segments = transcript.segments
@@ -91,7 +96,7 @@ def test_전사를_보내면_202가_즉시_돌아온다(client: TestClient) -> N
         response = client.post("/internal/v1/analyses", json=PAYLOAD)
 
     assert response.status_code == 202
-    assert response.json() == {"analysisId": "01JABCDEFGHIJ", "status": "ACCEPTED"}
+    assert response.json() == {"analysisId": "0K9GVJT2C4Q1Z", "status": "ACCEPTED"}
 
 
 def test_잠시_뒤_결과가_callback으로_간다(
@@ -214,13 +219,13 @@ def test_callbackUrl의_중복_슬래시는_정규화해서_보낸다(
     """
     payload = {
         **PAYLOAD,
-        "callbackUrl": "http://server//internal/v1/callbacks/analyses/01JABCDEFGHIJ",
+        "callbackUrl": "http://server//internal/v1/callbacks/analyses/0K9GVJT2C4Q1Z",
     }
     with client:
         response = client.post("/internal/v1/analyses", json=payload)
 
     assert response.status_code == 202
-    assert str(callbacks[0].url) == "http://server/internal/v1/callbacks/analyses/01JABCDEFGHIJ"
+    assert str(callbacks[0].url) == "http://server/internal/v1/callbacks/analyses/0K9GVJT2C4Q1Z"
 
 
 def test_필수_필드가_없으면_400이다(client: TestClient) -> None:
@@ -257,14 +262,14 @@ def test_callbackUrl이_http_절대주소가_아니면_400이다(url: str, clien
 @pytest.mark.parametrize(
     "url",
     [
-        "https://attacker.example/internal/v1/callbacks/analyses/01JABCDEFGHIJ",
+        "https://attacker.example/internal/v1/callbacks/analyses/0K9GVJT2C4Q1Z",
         # 신뢰 host의 접미사 — netloc 부분일치로 뚫리면 안 됩니다
-        "http://server.evil.com/internal/v1/callbacks/analyses/01JABCDEFGHIJ",
-        "https://server/internal/v1/callbacks/analyses/01JABCDEFGHIJ",  # scheme만 다름
+        "http://server.evil.com/internal/v1/callbacks/analyses/0K9GVJT2C4Q1Z",
+        "https://server/internal/v1/callbacks/analyses/0K9GVJT2C4Q1Z",  # scheme만 다름
         # 포트 범위 밖 — 500이 아니라 400이어야 합니다
-        "http://server:99999/internal/v1/callbacks/analyses/01JABCDEFGHIJ",
+        "http://server:99999/internal/v1/callbacks/analyses/0K9GVJT2C4Q1Z",
         # 포트가 숫자가 아님
-        "http://server:abc/internal/v1/callbacks/analyses/01JABCDEFGHIJ",
+        "http://server:abc/internal/v1/callbacks/analyses/0K9GVJT2C4Q1Z",
     ],
 )
 def test_callbackUrl이_heymoa_server_origin이_아니면_400이다(url: str, client: TestClient) -> None:
@@ -289,8 +294,8 @@ def test_callbackUrl이_heymoa_server_origin이_아니면_400이다(url: str, cl
     [
         "http://server/not-found",  # 경로 오타
         "http://server/internal/v1/callbacks/analyses/OTHER",  # analysisId 불일치
-        "http://server/internal/v1/callbacks/analyses/01JABCDEFGHIJ?x=1",  # query 부착
-        "http://server/internal/v1/callbacks/analyses/01JABCDEFGHIJ/",  # trailing slash
+        "http://server/internal/v1/callbacks/analyses/0K9GVJT2C4Q1Z?x=1",  # query 부착
+        "http://server/internal/v1/callbacks/analyses/0K9GVJT2C4Q1Z/",  # trailing slash
     ],
 )
 def test_callbackUrl_경로가_계약과_다르면_400이다(url: str, client: TestClient) -> None:
@@ -310,7 +315,7 @@ def test_callbackUrl이_계약_경로와_일치하면_202다(client: TestClient)
     """origin 표기(포트 생략/명시)만 달라도 계약 경로와 analysisId가 일치하면 통과합니다."""
     payload = {
         **PAYLOAD,
-        "callbackUrl": "http://server:80/internal/v1/callbacks/analyses/01JABCDEFGHIJ",
+        "callbackUrl": "http://server:80/internal/v1/callbacks/analyses/0K9GVJT2C4Q1Z",
     }
     with client:
         response = client.post("/internal/v1/analyses", json=payload)

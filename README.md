@@ -20,13 +20,13 @@ cp .env.example .env     # LLM_API_KEY만 채우면 나머지는 기본값으로
 **전부 컨테이너로** — 마이그레이션까지 알아서 돈다. compose가 `.env`를 읽는다.
 
 ```bash
-docker compose up --build      # http://localhost:8000
+docker compose -f infra/compose.local.yml up --build   # http://localhost:8000
 ```
 
 **앱만 로컬에서** — 코드를 고쳐가며 볼 때. Postgres만 띄우고 나머지는 호스트에서 돈다.
 
 ```bash
-docker compose up -d postgres
+docker compose -f infra/compose.local.yml up -d postgres
 uv run alembic upgrade head                        # 스키마
 uv run uvicorn heymoa.main:app --reload            # http://localhost:8000
 ```
@@ -99,13 +99,12 @@ uv run pytest -m "not eval and not integration and not e2e"
 
 - `unit` — 아무것도 안 띄운다. `src/`의 모듈 하나에 테스트 파일 하나다.
   `scripts/`는 사람이 직접 돌리는 자리라 여기 안 걸린다
-- `integration`·`e2e` — Postgres가 필요하다. `TEST_DATABASE_URL`이 있으면 그 DB를 쓰고,
-  없으면 testcontainers가 컨테이너를 띄운다(Docker 데몬이 떠 있어야 한다).
-  이미 `docker compose up -d postgres`로 띄워뒀다면 그걸 재사용하는 게 훨씬 빠르다:
+- `integration`·`e2e` — Postgres가 필요하다. **미리 띄울 것 없이 `uv run pytest`면 된다.**
+  준비 코드가 `infra/compose.test.yml`을 띄우고 끝나면 내린다(Docker 데몬만 떠 있으면 된다).
+  포트가 겹치면 `TEST_POSTGRES_PORT`로 옮긴다.
 
-  ```bash
-  TEST_DATABASE_URL=postgresql+psycopg://heymoa:heymoa@localhost:5432/heymoa_ai uv run pytest
-  ```
+  이미 띄워둔 DB를 쓰려면 `TEST_DATABASE_URL`을 준다. 그러면 컨테이너를 안 띄운다.
+  개발용 `compose.local.yml`을 여기 쓰지 마라 — 테스트가 그 DB를 `TRUNCATE`한다.
 
 - `evaluation` — 출력이 충분히 좋은가를 잰다. `LLM_API_KEY`가 없으면 통째로 건너뛴다.
   **폴더는 `evaluation`이고 마커는 `eval`이다.** 돌리는 법은

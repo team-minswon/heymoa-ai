@@ -8,10 +8,13 @@ from typing import Annotated, Final, TypedDict
 
 from heymoa.domain.entities.analysis import MeetingItem
 
-__all__ = ["SECTIONS", "TRANSCRIPT", "AnalysisState", "Items", "merge"]
+__all__ = ["LEDGER", "SECTIONS", "TRANSCRIPT", "AnalysisState", "Items", "merge"]
 
 TRANSCRIPT: Final = "transcript"
 """섹션 노드들이 읽는 markdown입니다. 그래프가 만들지 않고 부르는 쪽이 넣습니다."""
+
+LEDGER: Final = "ledger"
+"""회의 중에 쌓인 후보 원장입니다. **없을 수 있습니다** — 그때는 전사만으로 갑니다."""
 
 SECTIONS: Final = "sections"
 """`섹션 키` → 그 섹션의 항목들. 노드마다 자기 칸 하나만 씁니다."""
@@ -26,4 +29,5 @@ def merge(left: Items, right: Items) -> Items:
 
 class AnalysisState(TypedDict, total=False):
     transcript: str
+    ledger: str
     sections: Annotated[Items, merge]

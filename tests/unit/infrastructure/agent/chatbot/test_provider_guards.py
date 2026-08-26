@@ -6,8 +6,8 @@ Linear는 멱등 키가 있어도 모델이 두 번 부르면 이슈가 둘 생�
 
 from langchain_core.messages import AIMessage, ToolMessage
 
-from heymoa.infrastructure.agent.providers import github, linear
-from heymoa.infrastructure.agent.providers.registry import guard_for
+from heymoa.infrastructure.agent.chatbot.providers import github, linear
+from heymoa.infrastructure.agent.chatbot.providers.registry import guard_for
 
 
 def _created(tool: str) -> ToolMessage:

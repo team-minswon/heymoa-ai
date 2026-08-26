@@ -22,10 +22,10 @@ from heymoa.application.policies.chat import (
 )
 from heymoa.application.policies.nodes import Effort, NodeSpec
 from heymoa.domain.entities.chat import ChatKind, ChatScope, ChatTurn
-from heymoa.infrastructure.agent.context.retrievers.base import Retriever
-from heymoa.infrastructure.agent.orchestrator.binding import Binding
-from heymoa.infrastructure.agent.orchestrator.model import build_model_node
-from heymoa.infrastructure.agent.state import MESSAGES
+from heymoa.infrastructure.agent.chatbot.context.retrievers.base import Retriever
+from heymoa.infrastructure.agent.chatbot.orchestrator.binding import Binding
+from heymoa.infrastructure.agent.chatbot.orchestrator.model import build_model_node
+from heymoa.infrastructure.agent.chatbot.state import MESSAGES
 from heymoa.infrastructure.llm.prompts import StaticPrompts
 from heymoa.infrastructure.observability import CHAT, TurnMetrics
 from heymoa.infrastructure.runtime import AgentContext

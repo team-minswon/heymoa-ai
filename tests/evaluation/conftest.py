@@ -4,20 +4,42 @@
 건너뛰지 않고 실패합니다 — 조용한 초록이 가장 나쁩니다.
 """
 
+import hashlib
 from collections.abc import Awaitable, Callable, Iterator
 
 import pytest
 
+from heymoa.application.dto.live_context import ClassificationResult
+from heymoa.application.interfaces.live.classifier import ContextClassifier
+from heymoa.application.policies.classification import ClassificationPolicy
 from heymoa.domain.entities.analysis import AnalysisResult
 from heymoa.domain.entities.transcript import Transcript
 from heymoa.infrastructure import observability
 from heymoa.infrastructure.agent.analysis.analyzer import LangGraphAnalyzer
-from heymoa.infrastructure.config.policies import load_analysis_policy
+from heymoa.infrastructure.agent.live.classifier import build_live_context_classifier
+from heymoa.infrastructure.config.settings import LlmSettings
 from heymoa.infrastructure.container import Settings
+from heymoa.infrastructure.llm.prompts import StaticPrompts
+from heymoa.infrastructure.llm.registry import ModelRegistry
+from heymoa.infrastructure.llm.tokenizer import TiktokenCodec
+from heymoa.infrastructure.policies.live import (
+    LIVE_CONTEXT_NODE,
+    configured_model_version,
+)
+from heymoa.infrastructure.policies.loading import load_analysis_policy, load_prompts
 from tests.evaluation.analysis.loading import CASES
 from tests.evaluation.chatbot.harness import TurnRun, build_models, build_prompts, run_case
 from tests.evaluation.chatbot.loading import ChatCase
 from tests.evaluation.execution import Once, require_api_key
+from tests.evaluation.live_context.cases import (
+    AnnotatedCase,
+    AnnotatedCaseSet,
+    EvaluationPins,
+    eval_run_key,
+    load_annotated_cases,
+)
+from tests.evaluation.live_context.loading import load_private_eval_dataset
+from tests.evaluation.live_context.quality import validate_result_pins
 
 Analyze = Callable[[Transcript], Awaitable[AnalysisResult]]
 
@@ -93,3 +115,60 @@ def run_chat(chat_settings: Settings) -> Iterator[RunChat]:
 
     yield run
     observability.flush()
+
+
+RunLiveContext = Callable[[AnnotatedCase], Awaitable[ClassificationResult]]
+
+
+@pytest.fixture(scope="session")
+def live_context_case_set() -> AnnotatedCaseSet:
+    """승인 artifact가 없거나 private runtime이 아니면 skip하지 않고 실패합니다."""
+    return load_annotated_cases(load_private_eval_dataset())
+
+
+@pytest.fixture(scope="session")
+def live_context_classifier(live_context_case_set: AnnotatedCaseSet) -> ContextClassifier:
+    settings = LlmSettings()
+    api_key = settings.api_key.get_secret_value()
+    require_api_key(api_key)
+    policy = ClassificationPolicy()
+    prompts = load_prompts()
+    tokenizer = TiktokenCodec()
+    prompt_sha = hashlib.sha256(prompts[policy.prompt].encode()).hexdigest()
+    pins = EvaluationPins(
+        model_version=configured_model_version(LIVE_CONTEXT_NODE),
+        prompt_version=f"sha256:{prompt_sha}",
+        tokenizer_version=tokenizer.version,
+        shortlist_version=policy.shortlist_version,
+    )
+    if pins != live_context_case_set.pins:
+        pytest.fail(
+            "private artifact의 model/prompt/tokenizer/shortlist pin이 현재 코드와 다릅니다"
+        )
+    if LIVE_CONTEXT_NODE.prompt != policy.prompt:
+        pytest.fail("LIVE_CONTEXT_NODE와 ClassificationPolicy prompt가 다릅니다")
+    return build_live_context_classifier(
+        ModelRegistry(api_key, settings.api_base),
+        StaticPrompts(prompts),
+    )
+
+
+@pytest.fixture(scope="session")
+def run_live_context(
+    live_context_classifier: ContextClassifier,
+    live_context_case_set: AnnotatedCaseSet,
+) -> RunLiveContext:
+    once: Once[str, ClassificationResult] = Once()
+
+    async def run(case: AnnotatedCase) -> ClassificationResult:
+        async def classify() -> ClassificationResult:
+            result = await live_context_classifier.classify(
+                case.snapshot,
+                run_key=eval_run_key(case.case_id),
+            )
+            validate_result_pins(result, live_context_case_set.pins)
+            return result
+
+        return await once.run(case.case_id, classify)
+
+    return run

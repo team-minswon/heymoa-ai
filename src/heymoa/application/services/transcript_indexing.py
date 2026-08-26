@@ -1,12 +1,12 @@
-from heymoa.application.interfaces.transcript_search import TextMeasure, TranscriptSearch
+from heymoa.application.interfaces.transcript_search import TextMeasure, TranscriptIndex
 from heymoa.domain.entities.transcript import Transcript
 
 __all__ = ["TranscriptIndexingService"]
 
 
 class TranscriptIndexingService:
-    def __init__(self, search: TranscriptSearch, measure: TextMeasure, max_chunk_size: int) -> None:
-        self._search = search
+    def __init__(self, index: TranscriptIndex, measure: TextMeasure, max_chunk_size: int) -> None:
+        self._index = index
         self._measure = measure
         self._max_chunk_size = max_chunk_size
 
@@ -14,5 +14,5 @@ class TranscriptIndexingService:
         """색인한 조각 수를 돌려줍니다."""
         chunks = transcript.chunks(max_size=self._max_chunk_size, measure=self._measure.size_of)
         # 전사가 비어도 부릅니다. 다시 분석해서 짧아졌으면 옛 조각이 남으면 안 됩니다.
-        await self._search.reindex(note_id, chunks)
+        await self._index.reindex(note_id, chunks)
         return len(chunks)

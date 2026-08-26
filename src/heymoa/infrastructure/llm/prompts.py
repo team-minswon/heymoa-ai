@@ -1,22 +1,25 @@
 import asyncio
+import hashlib
 from abc import ABC, abstractmethod
 from collections.abc import Mapping, Sequence
-from typing import Any, NamedTuple
+from typing import Any, NamedTuple, NewType
 
 from langchain_core.messages import AnyMessage, BaseMessage
 from langchain_core.prompts import ChatPromptTemplate, MessagesPlaceholder
 from langchain_core.runnables import Runnable, RunnableConfig
 from langfuse import get_client
 
-from heymoa.infrastructure.llm.caching import prefill
-
 __all__ = [
+    "Grounding",
+    "Instructions",
     "LangfusePrompts",
     "ProductionPrompts",
     "PromptSource",
     "ResolvedPrompt",
     "StaticPrompts",
     "call_linked",
+    "grounding",
+    "instructions",
 ]
 
 FETCH_TIMEOUT_SECONDS = 2
@@ -24,10 +27,27 @@ MAX_RETRIES = 1
 
 HISTORY = "messages"
 
+Instructions = NewType("Instructions", tuple[BaseMessage, ...])
+Grounding = NewType("Grounding", tuple[BaseMessage, ...])
+
+
+def instructions(*messages: BaseMessage) -> Instructions:
+    return Instructions(messages)
+
+
+def grounding(*messages: BaseMessage) -> Grounding:
+    return Grounding(messages)
+
 
 class ResolvedPrompt(NamedTuple):
     text: str
     langfuse_prompt: Any | None
+
+    @property
+    def version(self) -> str:
+        """원본 위치와 무관하게 실제 호출에 쓴 UTF-8 본문으로 식별합니다."""
+        digest = hashlib.sha256(self.text.encode("utf-8")).hexdigest()
+        return f"sha256:{digest}"
 
 
 class PromptSource(ABC):
@@ -98,15 +118,16 @@ class ProductionPrompts(PromptSource):
 async def call_linked(
     model: Runnable[Any, Any],
     resolved: ResolvedPrompt,
-    instructions: Sequence[BaseMessage],
-    grounding: Sequence[BaseMessage],
+    instruction: Instructions,
+    ground: Grounding,
     history: Sequence[AnyMessage],
     config: RunnableConfig | None = None,
 ) -> Any:
     """이 호출을 Langfuse의 프롬프트 버전에 붙여서 부릅니다.
 
-    지시와 근거를 갈라 받습니다. 프리필 순서가 캐시 적중을 정해서 부르는 쪽이 그것을
-    고르면 안 됩니다 — 이유는 `caching.py`에 있습니다.
+    지시 → 근거 → 이력 순으로 붙습니다. 캐시가 앞에서부터 일치하는 구간만 먹어서 순서가
+    곧 지연이고, 뒤집혀도 오류가 안 나고 요금과 지연만 오릅니다. 타입을 갈라 둔 것이
+    그래서입니다.
 
     `config`는 이 호출에만 붙는 것입니다. 섹션별 시도 횟수처럼 trace에서 갈라 봐야
     하는 값이 여기로 옵니다.
@@ -116,7 +137,7 @@ async def call_linked(
     쓰는 이유는 둘입니다 — `from_template`이 과거 링크를 깨뜨린 이력이 있고
     (langfuse#5374), 메시지 인스턴스는 전사에 섞인 `{}`를 변수로 오해하지 않습니다.
     """
-    prefix = prefill(instructions, grounding)
+    prefix = (*instruction, *ground)
     if resolved.langfuse_prompt is None:
         return await model.ainvoke([*prefix, *history], config=config)
     template = ChatPromptTemplate.from_messages([*prefix, MessagesPlaceholder(HISTORY)])

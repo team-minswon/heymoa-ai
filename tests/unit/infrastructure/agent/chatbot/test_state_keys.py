@@ -11,7 +11,7 @@
 import ast
 import pathlib
 
-from heymoa.infrastructure.agent import state
+from heymoa.infrastructure.agent.chatbot import state
 
 AGENT = pathlib.Path(state.__file__).parent
 
@@ -65,5 +65,5 @@ def test_노드가_상태_키를_문자열로_쓰지_않는다() -> None:
     }
     assert not offenders, (
         f"상태 키를 문자열로 쓴 자리가 있습니다: {offenders}\n"
-        "`heymoa.infrastructure.agent.state`의 상수를 import해서 쓰세요."
+        "`heymoa.infrastructure.agent.chatbot.state`의 상수를 import해서 쓰세요."
     )

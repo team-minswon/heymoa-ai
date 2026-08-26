@@ -18,8 +18,8 @@ import json
 from collections.abc import Callable
 from typing import Any
 
-from heymoa.infrastructure.config.policies import load_analysis_policy
 from heymoa.infrastructure.container import Settings
+from heymoa.infrastructure.policies.loading import load_analysis_policy
 from scripts.register_datasets import require_synced
 
 DATASET_NAME = "analysis-golden"
@@ -88,9 +88,9 @@ def main() -> None:
 
     from heymoa.infrastructure import observability
     from heymoa.infrastructure.agent.analysis.analyzer import LangGraphAnalyzer
-    from heymoa.infrastructure.config.policies import load_prompts
     from heymoa.infrastructure.llm.prompts import LangfusePrompts, StaticPrompts
     from heymoa.infrastructure.llm.registry import ModelRegistry
+    from heymoa.infrastructure.policies.loading import load_prompts
 
     # 콜백 팩토리가 전역 Langfuse 클라이언트를 초기화합니다.
     fallbacks = load_prompts()

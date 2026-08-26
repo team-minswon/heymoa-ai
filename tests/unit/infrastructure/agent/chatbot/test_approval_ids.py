@@ -8,7 +8,7 @@
 import re
 import time
 
-from heymoa.infrastructure.agent.providers.nodes.approval import _new_id
+from heymoa.infrastructure.agent.chatbot.providers.nodes.approval import _new_id
 
 # 계약(`asyncapi-web-server.yml`의 `ToolApprovalRequest.approvalId`)의 pattern입니다.
 PATTERN = re.compile(r"^[0-9A-HJKMNP-TV-Z]{13}$")

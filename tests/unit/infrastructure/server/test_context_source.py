@@ -13,7 +13,7 @@ import pytest
 
 from heymoa.application.dto.notes import MeetingStatus
 from heymoa.domain.exceptions import ContextUnavailableError
-from heymoa.infrastructure.server.auth import INTERNAL_TOKEN_HEADER
+from heymoa.infrastructure.server import INTERNAL_TOKEN_HEADER
 from heymoa.infrastructure.server.context_source import HttpContextSource
 
 TOKEN = "internal-token"  # noqa: S105

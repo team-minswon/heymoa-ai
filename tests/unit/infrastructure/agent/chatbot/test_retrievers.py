@@ -9,7 +9,7 @@ import pytest
 
 from heymoa.application.policies.chat import ContextKind
 from heymoa.domain.entities.chat import ChatScope
-from heymoa.infrastructure.agent.context.retrievers import for_kind
+from heymoa.infrastructure.agent.chatbot.context.retrievers import for_kind
 from heymoa.infrastructure.runtime import AgentContext
 from tests.doubles.ports import Sources
 from tests.factories.chat import NOTE_ID, WORKSPACE_ID, context, turn

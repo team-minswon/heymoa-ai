@@ -1,0 +1,24 @@
+import logging
+from collections.abc import Sequence
+
+from heymoa.application.interfaces.transcript_search import RetrievedHit
+from heymoa.application.policies.retrieval import RetrievalChannel
+
+__all__ = ["record_channels"]
+
+logger = logging.getLogger(__name__)
+
+
+def record_channels(found: Sequence[RetrievedHit]) -> None:
+    """어느 레인이 올렸는지 개수만 남깁니다. 질의도 결과 본문도 안 싣습니다."""
+    if not found:
+        return
+    counts = dict.fromkeys(RetrievalChannel, 0)
+    for retrieved in found:
+        for channel in retrieved.channels:
+            counts[channel] += 1
+    logger.info(
+        "인출 채널: hits=%d %s",
+        len(found),
+        " ".join(f"{channel.value.lower()}={n}" for channel, n in counts.items()),
+    )

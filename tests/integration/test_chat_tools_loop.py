@@ -22,13 +22,11 @@ from sqlalchemy import create_engine, text
 
 from heymoa.application.services.transcript_indexing import TranscriptIndexingService
 from heymoa.domain.entities.transcript import Transcript, TranscriptSegment
-from heymoa.infrastructure.agent.branches.refusal import REFUSED
+from heymoa.infrastructure.agent.chatbot.branches.refusal import REFUSED
 from heymoa.infrastructure.llm.measure import TiktokenMeasure
 from heymoa.infrastructure.persistence.engine import create_engine as create_async_engine
 from heymoa.infrastructure.persistence.engine import create_session_factory
-from heymoa.infrastructure.persistence.transcript_search import (
-    PgVectorTranscriptSearch as PgEmbeddingStore,
-)
+from heymoa.infrastructure.persistence.search import PgTranscriptIndex
 from tests.doubles.assembly import FakeEmbeddings
 from tests.integration.conftest import (
     ScriptedChatModel,
@@ -65,8 +63,8 @@ def tools_db(schema: str) -> Iterator[str]:
 async def seeded(tools_db: str) -> AsyncIterator[str]:
     """두 워크스페이스의 전사를 심습니다. 하나는 우리 것, 하나는 남의 것입니다."""
     engine = create_async_engine(tools_db)
-    search = PgEmbeddingStore(create_session_factory(engine), FakeEmbeddings())
-    index = TranscriptIndexingService(search, TiktokenMeasure(EMBEDDING_MODEL), MAX_CHUNK_SIZE)
+    store = PgTranscriptIndex(create_session_factory(engine), FakeEmbeddings())
+    index = TranscriptIndexingService(store, TiktokenMeasure(EMBEDDING_MODEL), MAX_CHUNK_SIZE)
     for note_id, body in ((OUR_NOTE, OUR_TEXT), (OTHER_NOTE, OTHER_TEXT)):
         await index(
             note_id,

@@ -13,7 +13,7 @@ from typing import Any
 
 import pytest
 
-from heymoa.infrastructure.observability.metrics import (
+from heymoa.infrastructure.observability import (
     ABORTED,
     ANALYSIS,
     ASSEMBLE,
@@ -128,6 +128,21 @@ def test_항목이_있으면_항목당_근거_개수를_남긴다(client: _Clien
     metrics.done()
 
     assert next(s for s in client.scores if s["name"] == "evidence_per_item")["value"] == 1.0
+
+
+def test_포화된_섹션_수가_로그와_trace에_남는다(
+    client: _Client, caplog: pytest.LogCaptureFixture
+) -> None:
+    """상한에 닿은 응답을 안 세면 낮은 상한이 내용을 누르는 회귀를 분포로 못 봅니다."""
+    metrics = _metrics()
+    metrics.count_saturated_section()
+    metrics.bind_trace([_Handler("trace-abc")])
+
+    with caplog.at_level(logging.INFO):
+        metrics.done()
+
+    assert _fields(caplog)["saturated_sections"] == "1"
+    assert next(s for s in client.scores if s["name"] == "saturated_sections")["value"] == 1.0
 
 
 def test_드롭이_있으면_trace에_점수로_남는다(client: _Client) -> None:
