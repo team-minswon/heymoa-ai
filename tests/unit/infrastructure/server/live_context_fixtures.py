@@ -70,6 +70,8 @@ SNAPSHOT: dict[str, Any] = {
                     "segmentId": SEGMENT_ID,
                     "sequence": 2,
                     "text": "배포 순서를 정했습니다.",
+                    "startedAtMs": 1500,
+                    "endedAtMs": 3200,
                 }
             ],
         },
@@ -78,6 +80,8 @@ SNAPSHOT: dict[str, Any] = {
                 "segmentId": "0HZX2K7M9Q4AH",
                 "sequence": 1,
                 "text": "이전 배포 논의입니다.",
+                "startedAtMs": 0,
+                "endedAtMs": 1500,
             }
         ],
         "candidates": [

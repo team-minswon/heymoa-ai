@@ -164,6 +164,8 @@ async def test_snapshot은_batch_직전_최대_40개_context_범위를_요청합
                 "segmentId": "0HZX2K7M9Q4AH",
                 "sequence": from_sequence,
                 "text": "현재 발화",
+                "startedAtMs": 0,
+                "endedAtMs": 1000,
             }
         ],
     }
@@ -173,6 +175,8 @@ async def test_snapshot은_batch_직전_최대_40개_context_범위를_요청합
             "segmentId": "0HZX2K7M9Q4AH",
             "sequence": sequence,
             "text": "이전 발화",
+            "startedAtMs": 0,
+            "endedAtMs": 1000,
         }
         for sequence in range(context_from or from_sequence, from_sequence)
     ]
