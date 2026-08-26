@@ -88,7 +88,97 @@ README에 산출물 둘을 표로 적고 "둘 다 수집한다"를 남겼다.
 **"자식 APP-466 병합 뒤 전체 범위 회차 1회"는 폐기한다.** 466 몫을 이 브랜치에서
 도려냈으므로 466을 기다릴 이유가 없다. 대신 전체 범위(dev 대비) 회차를 지금 돌린다.
 
+**회차 번호를 여기서 다시 1부터 센다.** 커밋 메시지의 "리뷰 회차 N"도 이 계열이다.
+위 회차 1~3은 옛 브랜치의 것이고 두 계열은 같은 코드를 안 본다.
+
+## 재시작 회차 1 — 2026-08-26 — HEAD `d4a5bf2` — 범위: 전체(dev 대비)
+
+지적 4건 (P1 3 · P2 1). 수용 3 / 반려 1. **남은 P1·P2: 0건**
+
+| 심각도 | 위험도 | 무엇 | 어디 | 처리 |
+|---|---|---|---|---|
+| P1 | blast | `VectorCache` 가 상한 없이 자람 | `container/__init__.py:169` | 수용 |
+| P1 | blocking | RESOLVE 묶기 뒤 `rawDeltaCount` 가 server 재계산과 어긋남 | `contract/project.py:87` | 수용 |
+| P1 | blocking | `creates`+`updates` 합계 14 가능 | `contract/output.py:142` | **반려** |
+| P2 | local | 짧게 온 임베딩 응답이 해시를 `_inflight` 에 남김 | `inputs/vectors.py:110` | 수용 |
+
+**반려 사유.** 지적의 사실(합계 14 가능)은 맞지만 "그래서 apply 가 거절된다"는 재현 경로를
+못 짚었다. `spec.md:445-455` 의 preflight 불변식 목록에 count 상한 거절 규칙이 없고, 8개가
+오면 `reading/resolve.py` 의 unit 예산이 초과분을 `SEMANTIC_UNIT_LIMIT` 으로 drop 해
+`rawDeltaCount == deltas + drops` 가 유지된다. server 가 같은 값을 재계산하므로 어긋나지 않는다.
+남는 것은 `rawDeltaSaturated` 가 `== 7` 이라 8 이상에서 false 로 읽히는 것뿐이고, 그것은
+apply 계약을 바꾸는 결정이라 spec 으로 넘긴다.
+
+`rawDeltaCount` 수정은 **기존 테스트가 그 결함을 계약으로 못박고 있어서** 같이 뒤집었다.
+
+## 재시작 회차 2 — 2026-08-26 — HEAD `efc70b9` — 범위: 증분 + 수정이 닿은 주변
+
+지적 1건 (P3 1). 수용 1 / 반려 0. **남은 P1·P2: 0건**
+
+| 심각도 | 위험도 | 무엇 | 어디 | 처리 |
+|---|---|---|---|---|
+| P3 | local | `semantic_unit_count` 설명이 실제 집계 범위와 다름 | `contract/project.py:56` | 수용 |
+
+회차 1에서 내가 새로 쓴 docstring 이 틀렸다. 그 값은 수락된 unit 만 센다.
+
+**프롬프트에 존재하지 않는 SHA(`d6cf3b8`)를 범위로 적었다.** 실제 증분은 `d4a5bf2..HEAD` 다.
+회차는 정상 결과를 냈지만 범위 문장을 믿을 수 없으니 기록해 둔다.
+
+## 재시작 회차 3 — 2026-08-26 — HEAD `9e447b8` — 범위: 전체(dev 대비)
+
+지적 6건 (P1 2 · P2 3 · P3 1). 수용 5 / 사람 판단 1. **남은 P1·P2: 0건**
+
+| 심각도 | 위험도 | 무엇 | 어디 | 처리 |
+|---|---|---|---|---|
+| P1 | blast | 원장의 모르는 enum 값이 분석 요청 전체를 400으로 만듦 | `schemas/analysis_ledger.py:84` | 수용 |
+| P1 | blocking | `candidateLedger`·`sourceCandidates` 가 공통 계약에 없음 | `schemas/analysis.py:153` | **사람 판단** |
+| P2 | local | canonical TSID 첫 글자를 안 좁힘 | `schemas/analysis.py:52` | 수용 |
+| P2 | local | replay 가 후보 임베딩을 안 기다리고 usage 를 출력 | `tests/replay/cli.py:669` | 수용 |
+| P2 | local | `--window 0` 이 기본값 300으로 기록됨 | `tests/replay/cli.py:682` | 수용 |
+| P3 | local | `retrieve` docstring 이 같은 모듈과 반대로 말함 | `inputs/retrieve.py:94` | 수용 |
+
+**계약 부재는 사실이다.** `git -C ../docs fetch origin` 뒤 `origin/main:contracts/specs/openapi3-ai.yml`
+에 두 필드가 없는 것을 확인했다(기준 `e505b22`). 다만 cross-repo 계약은 APP-453 소유이고
+필드가 optional 이라 계약이 없으면 안 올 뿐이라 이 브랜치가 고칠 자리가 아니다.
+heymoa-server 세션에 전달했고 **`#164` 에 이미 구현돼 있으며 계약 PR 도 그쪽이 올린다**는
+답을 받았다. dead code 라던 판단은 철회한다.
+
+TSID 는 **접수 정규식과 파서가 갈려 있었다.** `Z…` 로 시작하는 id 가 202로 접수되고 모델을
+다 부른 뒤 callback 에서 400 이 된다. 파서 쪽으로 합쳤다. `CANONICAL_TSID` 가 "계약과 글자까지
+같다"고 단언하던 테스트는 거짓이었다 — 계약에는 `pattern` 이 없다.
+
+## 재시작 회차 4 — 2026-08-26 — HEAD `d706115` — 범위: 전체(dev 대비)
+
+지적 3건 (P2 3). 수용 3 / 반려 0. **남은 P1·P2: 0건**
+
+| 심각도 | 위험도 | 무엇 | 어디 | 처리 |
+|---|---|---|---|---|
+| P2 | blocking | spec 이 shortlist v1 을 계약으로 두는데 구현은 v3 | `spec.md` · `adopting-single-call.md:3` | 수용 |
+| P2 | blocking | 단위 테스트가 수집 단계에 encoding 파일을 받아 옴 | `tests/unit/application/live/test_live_batching.py:13` | 수용 |
+| P2 | local | 벡터 없는 후보가 의미 축 순위와 `SEMANTIC` 표시를 받음 | `inputs/retrieve.py:127` | 수용 |
+
+의미 축 수정은 **고치기 전 코드로 되돌려 테스트가 실제로 빨개지는 것을 확인**했다.
+
+같은 회차에 heymoa-server 가 계약 변경 둘을 알려 와 함께 반영했다 (APP-453 `#164`).
+
+| 무엇 | 전 | 후 |
+|---|---|---|
+| 경로 | `context-classification/{snapshot,runs}` | `classification-snapshot` · `classification-runs` |
+| `runKey` | opaque `^[A-Za-z0-9_-]{1,64}$` | canonical TSID 13자 |
+
+`runKey` 는 이 spec 이 "opaque 로 유지한다"고 정했던 것을 뒤집은 결정이다. 발급자가 APP-466
+이므로 배포 순서(발급이 먼저거나 같이)도 APP-466 이 갖는다.
+
+**server 의 `runKey` 정규식이 실제 TSID 보다 넓다는 것을 회신했다** — `^[0-9A-HJKMNP-TV-Z]{13}$`
+는 첫 글자 `G`~`Z` 를 통과시키는데 64비트 TSID 는 `0`~`F` 밖에 안 나온다. 우리가 방금 같은
+결함을 맞은 자리다.
+
 ## 남은 것
 
+- 재시작 회차 5(전체 범위)에서 P1·P2 0건 확인 — **병합 게이트**
 - 승인된 private semantic TEST eval (`APP452_PRIVATE_EVAL_ROOT` artifact 부재로 미실행)
 - 사람의 최종 수동 검토
+- base 결정: `dev` 또는 `pro-33/회의-중-맥락-연결`(둘이 지금 같은 커밋)
+- 이름 충돌: `agent/live/contract/wire.py` 와 `application/dto/live_context.py` 의 delta 6종이
+  같은 이름이라 `reading/transformation.py` 가 별칭을 여섯 번 쓴다. **별칭이 필요하면 이름이
+  틀린 것**이지만, 손대면 실험이 방금 만든 파일 셋을 또 건드린다
