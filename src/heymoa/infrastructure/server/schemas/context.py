@@ -27,7 +27,7 @@ class TranscriptLineBody(ServerBody):
 class NoteSummaryBody(ServerBody):
     overview: str = ""
     action_items: str = ""
-    insights: str = ""
+    decisions: str = ""
 
 
 class NoteContextBody(ServerBody):
@@ -46,7 +46,7 @@ class NoteContextBody(ServerBody):
             summary=NoteSummary(
                 overview=self.analysis.overview,
                 action_items=self.analysis.action_items,
-                insights=self.analysis.insights,
+                decisions=self.analysis.decisions,
             )
             if self.analysis
             else None,
@@ -56,6 +56,8 @@ class NoteContextBody(ServerBody):
 class WorkspaceNoteBody(ServerBody):
     note_id: str
     title: str = ""
+    project_id: str = ""
+    project_title: str = ""
     meeting_status: str = ""
     created_at: str = ""
     has_analysis: bool = False
@@ -65,6 +67,8 @@ class WorkspaceNoteBody(ServerBody):
             note_id=self.note_id,
             title=self.title,
             status=_status(self.meeting_status),
+            project_id=self.project_id,
+            project_title=self.project_title,
             created_at=self.created_at,
             has_summary=self.has_analysis,
         )

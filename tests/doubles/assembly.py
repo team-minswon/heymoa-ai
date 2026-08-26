@@ -13,14 +13,12 @@ import httpx
 from langgraph.checkpoint.postgres.aio import AsyncPostgresSaver
 
 from heymoa.application.policies.callback import TrustedOrigins
-from heymoa.application.services.approval import ApprovalService
 from heymoa.application.services.chat_message import ChatMessageService
 from heymoa.application.services.transcript_analysis import TranscriptAnalysisService
 from heymoa.application.services.transcript_indexing import TranscriptIndexingService
 from heymoa.application.services.turn_context import TurnScopedContexts
 from heymoa.infrastructure.agent.analysis.analyzer import LangGraphAnalyzer
 from heymoa.infrastructure.agent.chatbot.runner import LangGraphAgentRunner
-from heymoa.infrastructure.approvals import InMemoryApprovalGate
 from heymoa.infrastructure.external.http import Transport
 from heymoa.infrastructure.llm.measure import TiktokenMeasure
 from heymoa.infrastructure.llm.prompts import StaticPrompts
@@ -51,7 +49,6 @@ from heymoa.presentation.app import create_app
 from heymoa.presentation.services import Services
 
 __all__ = [
-    "APPROVAL_TIMEOUT",
     "MAX_CHUNK_SIZE",
     "SERVER_ORIGIN",
     "TOKEN",
@@ -85,7 +82,6 @@ class FakeEmbeddings:
 
 SERVER_ORIGIN = "http://server"
 TOKEN = "internal-token"  # noqa: S105 — 테스트용 자리표시자입니다
-APPROVAL_TIMEOUT = 300.0
 MAX_CHUNK_SIZE = 500
 
 
@@ -117,9 +113,7 @@ async def assembled(
     server: httpx.AsyncBaseTransport | None = None,
     callback: httpx.AsyncBaseTransport | None = None,
     external: httpx.AsyncBaseTransport | None = None,
-    approval_timeout: float = APPROVAL_TIMEOUT,
     analyzer: Any = None,
-    gate: Any = None,
 ) -> AsyncGenerator[Services]:
     """`container()`가 엮는 것을 같은 순서로 엮습니다. 밖으로 나가는 넷만 대역입니다."""
     engine = create_engine(database_url)
@@ -142,9 +136,7 @@ async def assembled(
             model,
             embeddings,
             external,
-            approval_timeout,
             analyzer,
-            gate,
         )
     finally:
         await notifier_client.aclose()
@@ -161,11 +153,8 @@ def _services(
     model: Any,
     embeddings: Any,
     external: httpx.AsyncBaseTransport | None,
-    approval_timeout: float,
     analyzer: Any,
-    gate: Any,
 ) -> Services:
-    gate = gate or InMemoryApprovalGate()
     models = _FixedRegistry(model)
     prompts = StaticPrompts(load_prompts())
     sessions = create_session_factory(engine)
@@ -193,8 +182,7 @@ def _services(
             indexing,
             PgSingleFlight(engine),
         ),
-        chat=ChatMessageService(runner, gate, PgTurnLock(engine), approval_timeout),
-        approve=ApprovalService(gate),
+        chat=ChatMessageService(runner, PgTurnLock(engine)),
         callback_origins=TrustedOrigins.of((SERVER_ORIGIN,), TOKEN),
     )
 

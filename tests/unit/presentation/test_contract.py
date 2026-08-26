@@ -27,9 +27,10 @@ from heymoa.main import build
 from tests.contracts import read_contract
 
 CONTRACT = "contracts/specs/openapi3-ai.yml"
-"""**계약이 이 경로로 옮겨졌습니다.** 옛 경로(`develop/MVP1|MVP2/contracts/`)는 docs `origin/main`에
-없어서, 가리키는 동안 이 파일의 대조가 전부 skip이었습니다. 로컬은 초록불이고 `DOCS_TOKEN`이 있는
-CI만 빨개집니다 — 그 비대칭이 오래 안 보이는 이유였습니다."""
+"""docs 저장소가 `develop/MVP2/` 를 `legacy/` 로 내리면서 옮긴 자리입니다.
+
+**옛 경로를 가리키면 파일이 없어 검사가 통째로 건너뛰어집니다** — `REQUIRE_CONTRACT_TESTS`
+없이는 실패도 안 나고, 대조가 안 도는 채로 초록불이 뜹니다."""
 
 CONSTRAINTS = ("minItems", "maxItems", "minLength", "maxLength", "minimum", "maximum")
 """우리가 실제로 쓰는 제약만 봅니다. 전부 훑으면 계약이 안 쓰는 키워드까지 요구합니다."""

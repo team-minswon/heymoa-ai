@@ -9,7 +9,6 @@
 import pytest
 from pydantic import ValidationError
 
-from heymoa.domain.entities.chat import ChatKind, ChatScope
 from heymoa.presentation.schemas.chat import AgentChatMessageRequest, ResolveToolApprovalRequest
 
 CHAT_ID = "0K9GVJT2C4Q2A"
@@ -23,7 +22,6 @@ def _request(**overrides: object) -> AgentChatMessageRequest:
     return AgentChatMessageRequest.model_validate(
         {
             "message": "지난주 배포 얘기 정리해 줘",
-            "scope": "workspace",
             "workspaceId": WORKSPACE_ID,
             **overrides,
         }
@@ -51,10 +49,15 @@ def test_workspace_id가_없으면_거절한다() -> None:
         _request(workspaceId="")
 
 
-def test_note_대화인데_노트가_없으면_거절한다() -> None:
+def test_범위가_비어도_받는다() -> None:
+    """붙인 것이 없으면 **워크스페이스 전체가 범위**입니다. 거절할 일이 아닙니다."""
+    assert _request().to_turn(CHAT_ID).scoped is False
+
+
+def test_범위_상한을_넘기면_거절한다() -> None:
     """판정은 `ChatTurn`이 갖습니다. 두 곳에 두면 갈라집니다."""
-    with pytest.raises(ValueError, match="note_id"):
-        _request(scope="note").to_turn(CHAT_ID)
+    with pytest.raises(ValidationError):
+        _request(noteIds=[f"0NOTE{index:08d}" for index in range(21)])
 
 
 def test_계약에_없는_필드는_거절한다() -> None:
@@ -63,22 +66,27 @@ def test_계약에_없는_필드는_거절한다() -> None:
         _request(unknownField="값")
 
 
-def test_기본_종류는_개인_챗봇이다() -> None:
-    """공유 챗봇이 붙기 전까지 개인 챗봇만 옵니다. 필수로 하면 지금 도는 요청이 깨집니다."""
-    assert _request().chat_kind is ChatKind.PERSONAL
-
-
 def test_턴으로_옮길_때_값이_안_새어_나간다() -> None:
-    request = _request(scope="note", noteId=NOTE_ID, requestedBy="민수")
+    request = _request(noteIds=[NOTE_ID], projectIds=[], requestedBy="민수")
 
     turn = request.to_turn(CHAT_ID)
 
-    assert (turn.chat_id, turn.scope, turn.note_id, turn.requested_by) == (
+    assert (turn.chat_id, turn.note_ids, turn.project_ids, turn.requested_by) == (
         CHAT_ID,
-        ChatScope.NOTE,
-        NOTE_ID,
+        (NOTE_ID,),
+        (),
         "민수",
     )
+
+
+def test_턴_id가_턴으로_실린다() -> None:
+    """로그와 trace를 server의 턴 행에 잇는 열쇠입니다. 여기서 안 실으면 계측이 대화로만 압니다."""
+    assert _request(turnId="0K9TURN000001").to_turn(CHAT_ID).turn_id == "0K9TURN000001"
+
+
+def test_턴_id는_없어도_받는다() -> None:
+    """**eval이 server 없이 부릅니다.** 형식을 못 박으면 그쪽이 전부 400이 됩니다."""
+    assert _request().to_turn(CHAT_ID).turn_id == ""
 
 
 def test_자격증명은_값이_아니라_이름만_드러낸다() -> None:

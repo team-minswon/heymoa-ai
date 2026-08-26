@@ -60,23 +60,15 @@ PROVIDERS = {
 
 
 def chat_policy(**profiles: dict[str, object]) -> ChatPolicy:
-    """역할을 안 주면 지금 `profiles.yml`과 같은 셋입니다."""
+    """역할을 안 주면 지금 `profiles.yml`과 같습니다 — **하나뿐입니다.**"""
     return ChatPolicy.model_validate(
-        {"limits": LIMITS, "providers": PROVIDERS, "profiles": profiles or _default_profiles()}
+        {"limits": LIMITS, "providers": PROVIDERS, "profiles": profiles or {"chat": profile()}}
     )
-
-
-def _default_profiles() -> dict[str, dict[str, object]]:
-    return {
-        "meeting": profile(when={"scope": "note", "kind": "shared"}, context="whole_note"),
-        "note": profile(when={"scope": "note"}, context="whole_note"),
-        "workspace": profile(when={}),
-    }
 
 
 def profile(**overrides: object) -> dict[str, object]:
     return {
-        "context": "note_index",
-        "orchestrator": {"model": "gpt-5", "prompt": "chat/workspace"},
+        "context": "scoped",
+        "orchestrator": {"model": "gpt-5", "prompt": "chat/scoped"},
         **overrides,
     }

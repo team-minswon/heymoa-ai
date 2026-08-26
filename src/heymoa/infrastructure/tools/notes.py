@@ -1,13 +1,17 @@
 """노트 읽기 도구. 연동 없이 쓰는 내부 도구라 `credential`이 없습니다."""
 
+from collections.abc import Mapping
+from typing import Any
+
 from langchain.tools import ToolRuntime, tool
 from langchain_core.tools import BaseTool
 
+from heymoa.application.dto.turn_events import ToolTarget
 from heymoa.infrastructure.rendering import notes
 from heymoa.infrastructure.runtime import AgentContext
 from heymoa.infrastructure.tools.catalog import ToolDeps
 from heymoa.infrastructure.tools.result import ToolResult, success
-from heymoa.infrastructure.tools.spec import ToolSpec
+from heymoa.infrastructure.tools.spec import ToolSpec, one_line
 
 __all__ = ["SPECS"]
 
@@ -15,6 +19,8 @@ MAX_NOTE_CHARS = 8000
 """전사 전문이 오는 도구라 다른 도구보다 넉넉합니다."""
 
 NOT_IN_WORKSPACE = "그 노트는 이 워크스페이스에 없습니다."
+"""**권한입니다.** 범위와 달리 이것은 못 넘습니다 -- server 는 호출자의 워크스페이스를 몰라서
+404 를 못 내고, 그 경계를 우리가 겁니다."""
 
 
 def build_notes_read(deps: ToolDeps) -> BaseTool:
@@ -33,9 +39,28 @@ def build_notes_read(deps: ToolDeps) -> BaseTool:
         allowed = await context.sources.workspace_notes(context.turn.workspace_id)
         if not allowed.allows(note_id):
             return success(NOT_IN_WORKSPACE)
-        return success(notes.note(await context.sources.note(note_id)))
+        # ★ **범위는 힌트입니다.** 붙인 회의록은 먼저 볼 곳이지 못 넘는 담장이 아니라,
+        # 모델이 범위 밖 노트를 지목해도 엽니다. 못 넘는 선은 위의 워크스페이스 하나입니다.
+        #
+        # **넓힌 것을 조용히 넓히지 않습니다.** 아래 `read_notes` 가 곧 알림입니다 --
+        # 범위 밖 노트가 `message_end.refs` 에 서는 것으로 사용자가 압니다. 그래서
+        # 새 프레임을 만들지 않습니다.
+        snapshot = await context.sources.note(note_id)
+        context.read_notes[note_id] = snapshot.title
+        return success(notes.note(snapshot))
 
     return notes_read
+
+
+def summarize_read(args: Mapping[str, Any]) -> str:
+    note_id = one_line(args.get("note_id"))
+    return f"회의록 읽는 중 ({note_id})" if note_id else "회의록 읽는 중"
+
+
+def target_read(args: Mapping[str, Any]) -> ToolTarget | None:
+    note_id = one_line(args.get("note_id"))
+    # 제목은 아직 모릅니다 -- 도구가 돌기 전이라 스냅숏이 없습니다. web 이 id 로 칩을 그립니다.
+    return ToolTarget(kind="note", id=note_id) if note_id else None
 
 
 SPECS: tuple[ToolSpec, ...] = (
@@ -46,5 +71,7 @@ SPECS: tuple[ToolSpec, ...] = (
         credential=None,
         build=build_notes_read,
         max_chars=MAX_NOTE_CHARS,
+        summarize=summarize_read,
+        target=target_read,
     ),
 )

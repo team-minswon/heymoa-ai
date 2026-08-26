@@ -1,4 +1,4 @@
-"""SSE 이벤트 여덟 종.
+"""SSE 이벤트 아홉 종.
 
 OpenAPI가 스트림 이벤트의 스키마를 표현하지 못해서 계약 준수를 강제할 자리가 여기뿐입니다.
 직렬화도 테스트 검증도 이 모델들을 거칩니다.
@@ -17,6 +17,7 @@ from heymoa.application.dto.turn_events import (
     ApprovalRequested,
     ApprovalResolved,
     TextDelta,
+    ThinkingDelta,
     ToolFinished,
     ToolStarted,
     ToolStatus,
@@ -36,6 +37,7 @@ __all__ = [
     "ErrorEvent",
     "MessageEnd",
     "MessageStart",
+    "ThinkingDeltaEvent",
     "Token",
     "ToolApprovalRequest",
     "ToolApprovalResolved",
@@ -94,6 +96,25 @@ class Token(Event):
     delta: str
 
 
+class ThinkingDeltaEvent(Event):
+    """모델이 답을 쓰기 전에 흘린 계획 문장입니다. `token`과 갈라야 답변 본문이 깨끗합니다."""
+
+    source: ClassVar[type] = ThinkingDelta
+    event: Literal["thinking_delta"] = name_field("thinking_delta")
+    text: str
+
+
+class ToolTargetWire(Wire):
+    """카드가 가리키는 곳. **web이 누를 수 있는 칩으로 그립니다.**
+
+    모르는 `kind`가 오면 web은 `summary`로 폴백하므로 도구가 늘어도 화면이 안 깨집니다.
+    """
+
+    kind: str = Field(description="note · project · query")
+    id: str | None = None
+    title: str | None = None
+
+
 class ToolCallStart(Event):
     """조회 도구는 승인 없이 바로 여기서 시작합니다."""
 
@@ -102,10 +123,30 @@ class ToolCallStart(Event):
     tool_call_id: str
     tool: str = Field(description="예: linear.create_issue")
     summary: str | None = Field(default=None, description="UI 표시용 한 줄")
+    target: ToolTargetWire | None = Field(
+        default=None, description="이 도구가 향하는 곳. 눌러서 그 회의록으로 간다"
+    )
+    args: dict[str, Any] | None = Field(
+        default=None, description="모델이 이 도구를 부른 인자. 승인 카드가 그대로 보여준다"
+    )
+    """**승인 카드가 무엇을 승인하는지 말하려면 이것이 있어야 합니다.**
+
+    없던 시절의 카드는 `{approvalId, tool, summary}` 뿐이라 「어느 프로젝트에 어떤
+    설명으로 만드는지」를 못 보여줬습니다 — 사람이 **모르는 채로 눌렀습니다.**
+
+    **`tool_approval_request` 에는 안 싣습니다.** 같은 값이 붙어 있는 두 프레임에 두 번
+    나가면 어느 쪽이 정본인지가 흐려집니다. `tool_call_id` 가 둘을 잇습니다.
+
+    AG-UI 는 이 자리를 `TOOL_CALL_ARGS` 로 **델타로** 흘립니다. 우리는 안 쪼갭니다 —
+    이 이벤트를 낼 시점에 인자를 이미 통째로 갖고 있어서 쪼갰다 합치는 것이 손해입니다.
+    """
 
 
 class ToolApprovalRequest(Event):
-    """쓰기 도구가 실행 전에 멈췄습니다. 스트림은 열린 채 유지됩니다.
+    """쓰기 도구가 실행 전에 멈췄습니다. **이 프레임으로 스트림이 끝납니다.**
+
+    나머지 절반은 승인 요청이 여는 다음 스트림으로 옵니다. 답을 기다리며 연결을 붙잡고
+    있지 않습니다 — 사람이 자리를 뜨면 그 시간이 그대로 우리 쪽 자원 점유가 됩니다.
 
     `approvalId`는 13자 TSID여야 합니다. 아니면 server가 승인 row 등록을 건너뛰어서
     카드는 뜨지만 눌러도 404입니다.
@@ -127,8 +168,8 @@ class ToolApprovalRequest(Event):
 class ToolApprovalResolved(Event):
     """`approvalId`로 승인 요청과 짝을 이룹니다.
 
-    거절에는 대기 시간이 지난 것도 포함됩니다. 어느 쪽이든 스트림은 `message_end`로
-    끝납니다. 오류가 아니라고 계약이 정했습니다.
+    **재개 스트림의 첫 프레임입니다.** 승인이든 거절이든 오류가 아니고, 그 스트림은
+    `message_end`로 끝납니다. 계약이 그렇게 정했습니다.
     """
 
     source: ClassVar[type] = ApprovalResolved
@@ -151,6 +192,14 @@ class ToolCallResult(Event):
     url: str | None = Field(default=None, description="생성·수정된 리소스 링크")
 
 
+class NoteRefWire(Wire):
+    """이 턴에 근거로 쓴 회의록 하나입니다. **본 것이지 인용한 것이 아닙니다.**"""
+
+    kind: Literal["note"] = "note"
+    id: str
+    title: str
+
+
 class MessageEnd(Event):
     """정상 종료. `content`는 완성된 응답 전문이고 server가 이걸 히스토리로 저장합니다."""
 
@@ -158,6 +207,16 @@ class MessageEnd(Event):
     event: Literal["message_end"] = name_field("message_end")
     message_id: str
     content: str
+    refs: tuple[NoteRefWire, ...] = ()
+    """**에이전트가 실제로 본 것**입니다. 모델이 답에 인용했는지는 안 봅니다 — 그건 판정이
+    필요하고, 지금 계약이 답하는 것은 "무엇을 봤나"입니다.
+
+    ★ **범위 밖까지 봤다는 알림도 이 줄이 집니다.** 범위가 힌트가 되면서 조회 도구가 밖을 안
+    막는데, 넓힌 것을 조용히 넓히면 사용자는 자기가 붙인 것만 봤다고 믿습니다 — 범위 밖
+    회의록이 여기 서는 것이 곧 알림이라 새 프레임을 안 만듭니다 (APP-482).
+
+    그래서 예전의 `scopeMiss`(넓힐지 묻는 카드)가 여기서 내려왔습니다. 힌트면 그 턴 안에서
+    이미 넘어가 본 뒤라, 넓혀 보고도 없으면 답은 제안이 아니라 「없다」입니다."""
 
 
 class ErrorEvent(Event):
@@ -180,6 +239,7 @@ class ErrorEvent(Event):
 AnyChatEvent = (
     MessageStart
     | Token
+    | ThinkingDeltaEvent
     | ToolCallStart
     | ToolApprovalRequest
     | ToolApprovalResolved
@@ -187,7 +247,7 @@ AnyChatEvent = (
     | MessageEnd
     | ErrorEvent
 )
-"""계약의 여덟 이벤트 전부입니다. 스트림은 이것만 흘립니다."""
+"""계약의 이벤트 전부입니다. 스트림은 이것만 흘립니다."""
 
 ChatEvent = Annotated[AnyChatEvent, Field(discriminator="event")]
 """역직렬화용입니다. `event` 필드로 어느 것인지 가릅니다."""

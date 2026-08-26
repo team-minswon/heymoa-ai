@@ -1,58 +1,60 @@
-import asyncio
 from collections.abc import AsyncIterator
 from contextlib import aclosing
 
 from heymoa.application.dto.credentials import ToolCredentials
-from heymoa.application.dto.turn_events import ApprovalRequested, ApprovalResolved, TurnEvent
+from heymoa.application.dto.turn_events import ApprovalResolved, TurnEvent
 from heymoa.application.interfaces.agent import AgentRunner
-from heymoa.application.interfaces.approval import ApprovalGate, ApprovalSession
 from heymoa.application.interfaces.locking import TurnLock
 from heymoa.domain.entities.chat import ChatTurn
-from heymoa.domain.value_objects.approval import ApprovalDecision, ApprovalRequest
+from heymoa.domain.exceptions import ApprovalNotFoundError
+from heymoa.domain.value_objects.approval import ApprovalResolution
 
 __all__ = ["ChatMessageService"]
 
 
 class ChatMessageService:
-    def __init__(
-        self,
-        runner: AgentRunner,
-        gate: ApprovalGate,
-        lock: TurnLock,
-        approval_timeout: float,
-    ) -> None:
+    """스트림 하나가 실행 한 조각입니다.
+
+    승인이 뜨면 그 조각은 거기서 **끝납니다.** 답을 기다리며 붙잡고 있지 않습니다 —
+    사람이 자리를 뜬 채로 열려 있는 연결이 우리 쪽 자원을 쥐고, 그 시간이 곧 상한이
+    됩니다. 이어 가기는 승인 요청이 새 스트림으로 엽니다.
+    """
+
+    def __init__(self, runner: AgentRunner, lock: TurnLock) -> None:
         self._runner = runner
-        self._gate = gate
         self._lock = lock
-        self._approval_timeout = approval_timeout
+
+    async def resolve(
+        self,
+        turn: ChatTurn,
+        credentials: ToolCredentials,
+        resolution: ApprovalResolution,
+    ) -> AsyncIterator[TurnEvent]:
+        """멈춰 선 자리가 그 승인일 때만 이어 갑니다. 아니면 `ApprovalNotFoundError`입니다.
+
+        **스트림을 열기 전에 판정합니다.** 헤더가 나간 뒤에는 404를 낼 방법이 없고,
+        멈춰 있지 않은 자리에 답을 던지면 마지막으로 굳은 지점부터 다시 실행됩니다 —
+        승인을 한 번도 안 받은 외부 쓰기가 그때 나갑니다.
+        """
+        if await self._runner.pending_approval(turn) != resolution.approval_id:
+            raise ApprovalNotFoundError(resolution.approval_id)
+        return self(turn, credentials, resolution)
 
     async def __call__(
-        self, turn: ChatTurn, credentials: ToolCredentials
+        self,
+        turn: ChatTurn,
+        credentials: ToolCredentials,
+        resume: ApprovalResolution | None = None,
     ) -> AsyncIterator[TurnEvent]:
         async with (
             self._lock.hold(turn.chat_id),
-            self._gate.session(turn.chat_id) as approvals,
             self._runner.session(turn, credentials) as agent,
         ):
-            resume: ApprovalDecision | None = None
-            while True:
-                pending: ApprovalRequest | None = None
-                # `async for`만 쓰면 우리가 중간에 닫힐 때 이 스트림이 미아가 됩니다.
-                async with aclosing(agent.stream(resume)) as events:
-                    async for event in events:
-                        if isinstance(event, ApprovalRequested):
-                            await approvals.expect(event.request.approval_id)
-                            pending = event.request
-                        yield event
-                if pending is None:
-                    return
-                resume = await self._decide(approvals, pending.approval_id)
-                yield ApprovalResolved(pending.approval_id, resume)
-
-    async def _decide(self, approvals: ApprovalSession, approval_id: str) -> ApprovalDecision:
-        """기다리다 시간이 지나면 거절입니다. 오류가 아닙니다."""
-        try:
-            async with asyncio.timeout(self._approval_timeout):
-                return await approvals.wait(approval_id)
-        except TimeoutError:
-            return ApprovalDecision.REJECTED
+            if resume is not None:
+                # **server가 이 사건으로 승인 행을 확정합니다.** 안 내면 사람이 누른 것이
+                # 어디에도 안 남고, 뒤따르는 도구 결과가 짝 없는 행이 됩니다.
+                yield ApprovalResolved(resume.approval_id, resume.decision)
+            # `async for`만 쓰면 우리가 중간에 닫힐 때 이 스트림이 미아가 됩니다.
+            async with aclosing(agent.stream(resume.decision if resume else None)) as events:
+                async for event in events:
+                    yield event

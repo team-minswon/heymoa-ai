@@ -21,7 +21,7 @@ from heymoa.application.policies.chat import (
     TurnLimits,
 )
 from heymoa.application.policies.nodes import Effort, NodeSpec
-from heymoa.domain.entities.chat import ChatKind, ChatScope, ChatTurn
+from heymoa.domain.entities.chat import ChatTurn
 from heymoa.infrastructure.agent.chatbot.context.retrievers.base import Retriever
 from heymoa.infrastructure.agent.chatbot.orchestrator.binding import Binding
 from heymoa.infrastructure.agent.chatbot.orchestrator.model import build_model_node
@@ -71,7 +71,7 @@ class _NoContext(Retriever):
 def _profile() -> ResolvedProfile:
     spec = ProfileSpec(
         orchestrator=NodeSpec(model="gpt-5.6-luna", effort=Effort.LOW, prompt=PROMPT),
-        context="whole_note",
+        context="scoped",
         scopes=("note",),
         tools=("notes.read",),
         providers=(),
@@ -90,10 +90,8 @@ def _runtime() -> Runtime[AgentContext]:
     turn = ChatTurn(
         chat_id="c1",
         message="노트 넷을 비교해 주세요",
-        scope=ChatScope.NOTE,
         workspace_id="w1",
-        chat_kind=ChatKind.PERSONAL,
-        note_id="n1",
+        note_ids=("n1",),
     )
     context = AgentContext(
         turn=turn,

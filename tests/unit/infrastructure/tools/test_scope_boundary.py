@@ -1,0 +1,210 @@
+"""범위가 힌트로 동작하는가.
+
+**경계가 아닙니다.** 붙인 것은 **먼저 볼 곳**이고, 거기 없으면 워크스페이스 안에서 더 찾습니다.
+못 넘는 선은 워크스페이스 하나입니다 — 그것은 범위가 아니라 **권한**입니다.
+
+넓힌 것을 조용히 넓히지 않는 자리는 `message_end.refs` 하나이고, 그래서 새 프레임이 없습니다.
+그 판단이 세 곳에 흩어져 있어서 여기서 한 번에 봅니다 — 도구 둘과 근거 줄.
+"""
+
+from dataclasses import replace
+from typing import Any
+
+from langchain.tools import ToolRuntime
+
+from heymoa.application.interfaces.transcript_search import RetrievedHit
+from heymoa.application.policies.retrieval import RetrievalChannel
+from heymoa.domain.value_objects.search import NoteScope, SearchHit
+from heymoa.infrastructure.runtime import AgentContext
+from heymoa.infrastructure.tools.catalog import ToolDeps
+from heymoa.infrastructure.tools.notes import NOT_IN_WORKSPACE, build_notes_read
+from heymoa.infrastructure.tools.transcripts import build_transcripts_search
+from tests.doubles.ports import Sources
+from tests.factories.chat import context, turn
+from tests.factories.notes import PROJECT_ID, brief, snapshot, workspace
+
+IN_SCOPE = "0NOTEA0000001"
+OUT_SCOPE = "0NOTEB0000002"
+ELSEWHERE = "0NOTEC0000003"
+
+
+def _retrieved(note_id: str) -> RetrievedHit:
+    """`channels` 는 비면 `RetrievedHit` 이 거절합니다 — 어느 레인이 올렸는지 없기 때문입니다."""
+    return RetrievedHit(
+        hit=SearchHit(note_id=note_id, text="배포 얘기", start_ms=0),
+        channels=frozenset({RetrievalChannel.VECTOR}),
+    )
+
+
+class _Search:
+    """무엇을 경계로 받았는지 **순서대로** 남깁니다. 순서가 곧 「먼저 본 곳」입니다."""
+
+    def __init__(self, hits: list[RetrievedHit] | None = None) -> None:
+        self.scopes: list[NoteScope] = []
+        self._hits = hits or []
+
+    async def reindex(self, note_id: str, chunks: Any) -> None: ...
+
+    async def find_similar(self, scope: NoteScope, query: str, limit: int) -> list[RetrievedHit]:
+        self.scopes.append(scope)
+        allowed = set(scope.note_ids)
+        return [found for found in self._hits if found.hit.note_id in allowed][:limit]
+
+
+OTHER_PROJECT = "01JPROJECT002"
+
+
+def _context(**turn_kwargs: object) -> AgentContext:
+    """`OUT_SCOPE` 는 **다른 프로젝트**입니다. 같은 프로젝트에 두면 프로젝트 범위로
+    좁혀도 둘 다 남아 「먼저 본다」가 검사에서 안 갈립니다."""
+    sources = Sources(
+        note=snapshot(OUT_SCOPE),
+        notes=workspace(
+            brief(IN_SCOPE),
+            brief(OUT_SCOPE, project_id=OTHER_PROJECT, project_title="다른 것"),
+        ),
+    )
+    return replace(context(), sources=sources, turn=turn(**turn_kwargs))  # type: ignore[arg-type]
+
+
+def _runtime(ctx: AgentContext) -> ToolRuntime[AgentContext]:
+    return ToolRuntime(
+        state={},
+        context=ctx,
+        config={},
+        stream_writer=lambda _: None,
+        tool_call_id="c1",
+        store=None,
+    )
+
+
+async def _read(ctx: AgentContext, note_id: str) -> str:
+    tool = build_notes_read(ToolDeps(search=_Search()))  # type: ignore[arg-type]
+    runtime = _runtime(ctx)
+    # content_and_artifact 도구를 ToolCall 없이 부르면 content 문자열만 옵니다.
+    return str(await tool.ainvoke({"note_id": note_id, "runtime": runtime}))
+
+
+async def _search(ctx: AgentContext, search: _Search, query: str = "배포", limit: int = 5) -> None:
+    tool = build_transcripts_search(ToolDeps(search=search))  # type: ignore[arg-type]
+    runtime = _runtime(ctx)
+    await tool.ainvoke({"query": query, "limit": limit, "runtime": runtime})
+
+
+async def test_범위_밖_회의록도_열린다() -> None:
+    """★ **범위는 힌트입니다.** 모델이 범위 밖을 지목하면 엽니다 — 붙인 것은 먼저 볼 곳이지
+    못 넘는 담장이 아닙니다."""
+    assert NOT_IN_WORKSPACE not in await _read(_context(note_ids=(IN_SCOPE,)), OUT_SCOPE)
+
+
+async def test_범위_밖을_열면_근거_줄에_선다() -> None:
+    """★ **이것이 알림입니다.** 넓힌 것을 조용히 넓히면 사용자는 자기가 붙인 것만 봤다고
+    믿습니다. 범위 밖 회의록이 `refs` 에 서는 것으로 압니다 — 새 프레임이 없는 이유입니다."""
+    ctx = _context(note_ids=(IN_SCOPE,))
+
+    await _read(ctx, OUT_SCOPE)
+
+    assert OUT_SCOPE in ctx.read_notes
+
+
+async def test_워크스페이스_밖은_그대로_거절한다() -> None:
+    """**이것은 범위가 아니라 권한입니다.** 힌트로 내려오지 않습니다 —
+    server 는 호출자의 워크스페이스를 몰라서 404 를 못 냅니다."""
+    assert NOT_IN_WORKSPACE in await _read(_context(note_ids=(IN_SCOPE,)), ELSEWHERE)
+
+
+async def test_범위에_남의_워크스페이스_노트를_붙여도_검색이_안_본다() -> None:
+    """★ **못 넘는 선은 워크스페이스 하나입니다.**
+
+    `noteIds` 는 요청 본문 값이라 무엇이든 들어올 수 있습니다. 범위 밖은 힌트라 넘어가도
+    되지만 **워크스페이스 밖은 권한**이라 안 됩니다 — `notes.read` 는 `allowed.allows` 로
+    막는데, 검색의 **1차 패스**는 `turn.note_ids` 를 날것으로 씁니다.
+
+    그리고 `NoteScope.workspace_id` 는 질의에 안 쓰입니다 —
+    `transcript_embeddings` 에 workspace 컬럼이 없어 `note_id in (...)` 하나로만 거릅니다.
+    **그래서 여기서 안 거르면 아무도 안 거릅니다.**
+
+    spec 의 완료 기준: 「범위가 붙은 턴의 `transcripts.search` 가 범위 밖 회의록도 결과에
+    낼 수 있다. **워크스페이스 밖은 못 낸다**」
+    """
+    search = _Search()
+
+    await _search(_context(note_ids=(IN_SCOPE, ELSEWHERE)), search)
+
+    # 1차든 2차든, 어느 왕복에도 워크스페이스 밖 id 가 실리면 안 된다.
+    for scope in search.scopes:
+        assert ELSEWHERE not in scope.note_ids
+
+
+async def test_범위에_붙어도_워크스페이스_밖이면_못_읽는다() -> None:
+    """**순서가 규칙입니다** — 워크스페이스 검사가 범위 검사보다 먼저입니다.
+
+    「범위에 붙었으니 통과」로 바꾸면 요청 본문 하나로 남의 회의록이 열립니다.
+    `test_워크스페이스_밖은_그대로_거절한다` 는 범위에 **안 붙은** 경우라 이 갈래를 안 지납니다.
+    """
+    assert NOT_IN_WORKSPACE in await _read(_context(note_ids=(IN_SCOPE, ELSEWHERE)), ELSEWHERE)
+
+
+async def test_붙인_범위를_먼저_본다() -> None:
+    """★ **한 번에 다 던지면 거리순 상한이 전역이라** 범위 밖이 더 가깝다는 이유로
+    붙인 회의록을 결과에서 통째로 밀어냅니다 — 지목한 A 를 아예 안 본 답이 나옵니다."""
+    search = _Search()
+
+    await _search(_context(note_ids=(IN_SCOPE,)), search)
+
+    assert set(search.scopes[0].note_ids) == {IN_SCOPE}
+
+
+async def test_모자라면_워크스페이스로_넓힌다() -> None:
+    """★ **먼저 보는 것과 닫는 것은 다릅니다.** 범위 안에서 못 채우면 나머지 자리를
+    워크스페이스가 채웁니다 — 안 그러면 「먼저」가 「만」이 됩니다."""
+    search = _Search()
+
+    await _search(_context(note_ids=(IN_SCOPE,)), search)
+
+    assert set(search.scopes[-1].note_ids) == {IN_SCOPE, OUT_SCOPE}
+
+
+async def test_범위_안에서_다_채우면_안_넓힌다() -> None:
+    """넓힐 이유가 없을 때 왕복을 더 돌지 않습니다."""
+    search = _Search([_retrieved(IN_SCOPE)])
+
+    await _search(_context(note_ids=(IN_SCOPE,)), search, limit=1)
+
+    assert len(search.scopes) == 1
+
+
+async def test_범위가_없으면_왕복이_하나다() -> None:
+    """좁힐 것이 없으면 두 번 부를 이유가 없습니다."""
+    search = _Search()
+
+    await _search(_context(), search)
+
+    assert len(search.scopes) == 1
+
+
+async def test_프로젝트_범위도_먼저_본다() -> None:
+    """프로젝트도 같은 규칙입니다 — 먼저 보되 담장은 아닙니다."""
+    search = _Search()
+
+    await _search(_context(project_ids=(PROJECT_ID,)), search)
+
+    assert set(search.scopes[0].note_ids) == {IN_SCOPE}
+
+
+async def test_검색_경계에_워크스페이스가_실린다() -> None:
+    search = _Search()
+
+    await _search(_context(note_ids=(IN_SCOPE,)), search)
+
+    assert search.scopes[0].workspace_id == turn().workspace_id
+
+
+async def test_범위_밖에서_찾은_회의록도_근거로_남는다() -> None:
+    """★ **빠짐없이 서야 합니다.** 하나라도 빠지면 넓힌 사실이 그만큼 안 보입니다."""
+    search = _Search([_retrieved(OUT_SCOPE)])
+    ctx = _context(note_ids=(IN_SCOPE,))
+
+    await _search(ctx, search)
+
+    assert OUT_SCOPE in ctx.read_notes

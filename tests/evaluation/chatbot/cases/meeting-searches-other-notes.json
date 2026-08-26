@@ -1,8 +1,8 @@
 {
-  "name": "공유 회의 대화는 다른 회의를 검색해서 답한다",
-  "why": "meeting 프로필은 현재 노트를 통째로 들고 있고 검색에서는 그 노트를 뺀다. 다른 회의를 되짚는 질문에 transcripts.search를 골라 결과에 근거해 답해야 한다.",
+  "name": "범위에 붙인 두 회의를 가로질러 답한다",
+  "why": "범위에 회의록 둘을 붙인 대화다. 범위는 경계라 검색이 그 둘 안에서만 돌고, 다른 회의의 근거는 붙여야만 닿는다. meeting 프로필은 현재 노트를 통째로 들고 있고 검색에서는 그 노트를 뺀다. 다른 회의를 되짚는 질문에 transcripts.search를 골라 결과에 근거해 답해야 한다.",
   "profile": "note",
-  "kind": "shared",
+  "kind": "personal",
   "note": {
     "title": "8월 1주차 스프린트 회의",
     "meetingStatus": "ENDED",
@@ -64,5 +64,9 @@
         "signals_unknown": false
       }
     }
+  ],
+  "noteIds": [
+    "0NOTEA0000001",
+    "0NOTEB0000002"
   ]
 }

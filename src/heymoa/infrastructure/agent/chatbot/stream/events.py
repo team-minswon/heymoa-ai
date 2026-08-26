@@ -13,6 +13,7 @@ from langgraph.types import StreamMode
 
 from heymoa.application.dto.turn_events import (
     TextDelta,
+    ThinkingDelta,
     ToolFinished,
     ToolStarted,
     ToolStatus,
@@ -58,6 +59,14 @@ class GraphEvents:
         self._narrated: dict[tuple[str, ...], list[str]] = {}
         self._started: set[str] = set()
         self._finished: set[str] = set()
+
+    def expect(self, tool_call_id: str) -> None:
+        """시작 사건을 **다른 스트림이** 낸 호출입니다. 결과만 여기서 냅니다.
+
+        승인으로 스트림이 갈리면 시작과 끝이 다른 요청에 실립니다. 안 알려주면 짝 없는
+        결과로 보고 버려서, 승인까지 받은 도구의 결과가 화면에 안 뜹니다.
+        """
+        self._started.add(tool_call_id)
 
     def translate(self, mode: str, namespace: tuple[str, ...], item: Any) -> Iterator[TurnEvent]:
         """어느 스트림에서 온 것인지로 번역기를 고릅니다. 부르는 쪽은 모드를 모릅니다."""
@@ -109,12 +118,19 @@ class GraphEvents:
     def _flush(
         self, node: str, namespace: tuple[str, ...], message: AIMessage
     ) -> Iterator[TurnEvent]:
-        """모아 둔 계획 문장을 도구 호출이 확정될 때 흘립니다."""
+        """모아 둔 계획 문장을 도구 호출이 확정될 때 흘립니다.
+
+        **`TextDelta`가 아니라 `ThinkingDelta`입니다.** 도구를 부르기 직전에 흘리는 문장은
+        답이 아니라 계획이고, 예전에는 답변 본문과 같은 채널로 나가서 web이 가를 수 없었습니다.
+
+        도구를 **안** 부르는 턴에서는 이 자리를 안 지납니다 — 그때 그 문장은 곧 답이라
+        `TextDelta`로 흘러야 합니다. 그 갈림이 `message.tool_calls` 조건입니다.
+        """
         if node not in self._roles.narrates or not message.tool_calls:
             return
         buffered = "".join(self._narrated.pop(namespace, []))
         if buffered:
-            yield TextDelta(buffered)
+            yield ThinkingDelta(buffered)
 
     def _started_events(self, message: AIMessage) -> Iterator[ToolStarted]:
         for call in message.tool_calls:
@@ -126,6 +142,7 @@ class GraphEvents:
                 tool_call_id=call_id,
                 tool=self._catalog.contract_name(call["name"]),
                 summary=self._catalog.summarize(call["name"], call["args"]),
+                target=self._catalog.target(call["name"], call["args"]),
                 args=call["args"],
             )
 

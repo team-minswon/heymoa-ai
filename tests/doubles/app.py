@@ -11,12 +11,11 @@ from fastapi import FastAPI
 
 from heymoa.application.dto.analysis_job import AnalysisJob
 from heymoa.application.policies.callback import TrustedOrigins
-from heymoa.domain.value_objects.approval import ApprovalDecision
 from heymoa.presentation.app import create_app
 from heymoa.presentation.dependencies import STATE_KEY
 from heymoa.presentation.services import Services
 
-__all__ = ["Analyze", "Approve", "SERVER_ORIGIN", "app_with"]
+__all__ = ["Analyze", "SERVER_ORIGIN", "app_with"]
 
 SERVER_ORIGIN = "http://server"
 TOKEN = "internal-token"  # noqa: S105 — 테스트용 자리표시자입니다
@@ -35,21 +34,10 @@ class Analyze:
         self.jobs.append(job)
 
 
-class Approve:
-    """승인 서비스 자리입니다. 받은 결정만 쌓습니다."""
-
-    def __init__(self) -> None:
-        self.decisions: list[tuple[str, str, ApprovalDecision]] = []
-
-    async def __call__(self, chat_id: str, approval_id: str, decision: ApprovalDecision) -> None:
-        self.decisions.append((chat_id, approval_id, decision))
-
-
 def app_with(
     *,
     analyze: Any = None,
     chat: Any = None,
-    approve: Any = None,
     origins: tuple[str, ...] = (SERVER_ORIGIN,),
 ) -> FastAPI:
     """라우트만 도는 앱입니다.
@@ -60,7 +48,6 @@ def app_with(
     services = Services(
         analyze=analyze or Analyze(),  # type: ignore[arg-type]
         chat=chat,
-        approve=approve or Approve(),  # type: ignore[arg-type]
         callback_origins=TrustedOrigins.of(origins, TOKEN),
     )
 

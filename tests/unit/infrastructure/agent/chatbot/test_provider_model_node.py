@@ -14,7 +14,7 @@ from langgraph.runtime import Runtime
 from heymoa.application.dto.credentials import ToolCredentials
 from heymoa.application.policies.chat import IntentSpec, ProviderSpec
 from heymoa.application.policies.nodes import Effort
-from heymoa.domain.entities.chat import ChatKind, ChatScope, ChatTurn
+from heymoa.domain.entities.chat import ChatTurn
 from heymoa.infrastructure.agent.chatbot.providers.nodes.model import build_model_node
 from heymoa.infrastructure.agent.chatbot.state import HANDOFF, PROVIDER_MESSAGES, TURN_CONTENT
 from heymoa.infrastructure.llm.prompts import StaticPrompts
@@ -51,10 +51,8 @@ def _runtime() -> Runtime[AgentContext]:
     turn = ChatTurn(
         chat_id="c1",
         message="이슈 만들어 주세요",
-        scope=ChatScope.WORKSPACE,
         workspace_id="w1",
-        chat_kind=ChatKind.PERSONAL,
-        note_id="n1",
+        note_ids=("n1",),
     )
     context = AgentContext(
         turn=turn,

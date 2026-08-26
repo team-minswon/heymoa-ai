@@ -1,13 +1,12 @@
 from dataclasses import dataclass
 from enum import StrEnum
 
-__all__ = ["ApprovalDecision", "ApprovalRequest"]
+__all__ = ["ApprovalDecision", "ApprovalRequest", "ApprovalResolution"]
 
 
 class ApprovalDecision(StrEnum):
     APPROVED = "APPROVED"
     REJECTED = "REJECTED"
-    """대기 시간이 지난 것도 거절입니다."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -20,3 +19,19 @@ class ApprovalRequest:
     def __post_init__(self) -> None:
         if not (self.approval_id and self.tool_call_id and self.tool):
             raise ValueError("승인 요청에 빈 식별자가 있습니다")
+
+
+@dataclass(frozen=True, slots=True)
+class ApprovalResolution:
+    """사람이 답한 것. **어느 승인에 답했는지가 결정과 같이 옵니다.**
+
+    결정만 들고 다니면 재개가 「지금 멈춰 있는 그것」에 답한 것이라고 가정하게 됩니다.
+    답을 만든 카드와 지금 멈춰 선 자리가 다를 수 있어서 id를 같이 나릅니다.
+    """
+
+    approval_id: str
+    decision: ApprovalDecision
+
+    def __post_init__(self) -> None:
+        if not self.approval_id:
+            raise ValueError("승인 결정에 approval_id가 없습니다")

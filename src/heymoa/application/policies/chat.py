@@ -6,13 +6,12 @@
 
 from collections.abc import Collection, Mapping
 from enum import StrEnum
-from itertools import product
 from typing import Self
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from heymoa.application.policies.nodes import NodeSpec
-from heymoa.domain.entities.chat import ChatKind, ChatScope, ChatTurn, ProfileMatch
+from heymoa.domain.entities.chat import ChatTurn
 
 __all__ = [
     "ChatPolicy",
@@ -29,12 +28,12 @@ __all__ = [
 class ContextKind(StrEnum):
     """무엇을 읽어 근거로 삼나."""
 
-    WHOLE_NOTE = "whole_note"
-    """그 노트를 통째로 넣습니다. **그래서 검색이 그 노트를 다시 찾지 않습니다.**
-    이미 들고 있는 것을 또 넣으면 근거가 두 벌이 됩니다."""
+    SCOPED = "scoped"
+    """붙인 것은 통째로, 나머지는 목록으로. **한 턴 안에서 둘 다 합니다.**
 
-    NOTE_INDEX = "note_index"
-    """노트 목록만 넣습니다. 본문은 도구가 필요할 때 읽습니다."""
+    범위가 대화가 아니라 턴에 붙게 되면서 예전의 `whole_note`·`note_index` 둘이 하나로
+    접혔습니다. 통째로 실은 노트는 검색에서 빠집니다 -- 근거가 두 벌이 되지 않게.
+    """
 
 
 class HistoryLimits(BaseModel):
@@ -99,7 +98,6 @@ class ProviderSpec(NodeSpec):
 class ProfileSpec(BaseModel):
     model_config = ConfigDict(frozen=True)
 
-    when: ProfileMatch = ProfileMatch()
     context: ContextKind
     orchestrator: NodeSpec
     """라우터이면서 최종 답을 쓰는 쪽입니다. 별도 프리앰블 노드는 없습니다 — 핸드오프
@@ -141,8 +139,16 @@ class ChatPolicy(BaseModel):
     profiles: Mapping[str, ProfileSpec] = Field(min_length=1)
 
     def select(self, turn: ChatTurn) -> ResolvedProfile:
-        key = _winner(self.profiles, turn)
-        spec = self.profiles[key]
+        """역할이 하나뿐입니다. **고를 축이 없어졌습니다.**
+
+        예전에는 `(scope, kind)`로 셋 중 하나를 골랐는데 공유 챗봇이 사라지면서 `kind`가,
+        범위가 턴에 붙으면서 `scope`가 없어졌습니다. 조건 0개인 선택 기구는 분기 없는 분기라
+        `when:`과 함께 지웠습니다.
+
+        갈림은 리트리버 안으로 갔습니다 -- 거기가 "무엇을 근거로 삼나"를 이미 한 곳에
+        모아 둔 자리입니다. 되살릴 신호는 **범위 유무로 프롬프트가 실제로 달라져야 할 때**입니다.
+        """
+        key, spec = next(iter(self.profiles.items()))
         return ResolvedProfile(
             key=key, spec=spec, providers=self._providers_of(spec), limits=self.limits
         )
@@ -156,14 +162,10 @@ class ChatPolicy(BaseModel):
     @model_validator(mode="after")
     def _every_conversation_lands_somewhere(self) -> Self:
         _reject_unknown_providers(self.providers, self.profiles)
-        _reject_unreachable_conversations(self.profiles)
+        if len(self.profiles) != 1:
+            # 고를 축이 없으므로 둘 이상이면 어느 것이 도는지 파일만 봐서는 모릅니다.
+            raise ValueError(f"역할은 하나여야 합니다: {sorted(self.profiles)}")
         return self
-
-
-def _winner(profiles: Mapping[str, ProfileSpec], turn: ChatTurn) -> str:
-    """조건을 더 많이 적은 쪽이 이깁니다."""
-    matched = [key for key, spec in profiles.items() if spec.when.matches(turn)]
-    return max(matched, key=lambda key: profiles[key].when.specificity)
 
 
 def _reject_unknown_providers(
@@ -174,30 +176,3 @@ def _reject_unknown_providers(
             raise ValueError(f"`{key}`가 없는 provider를 가리킵니다: {sorted(unknown)}")
         if stray := set(spec.overrides) - set(spec.providers):
             raise ValueError(f"`{key}`가 안 쓰는 provider를 덮어씁니다: {sorted(stray)}")
-
-
-def _reject_unreachable_conversations(profiles: Mapping[str, ProfileSpec]) -> None:
-    """대화의 모든 모양을 넣어 봅니다. 축이 늘어도 방식은 같고 조합만 커집니다."""
-    for scope, kind in product(ChatScope, ChatKind):
-        probe = ChatTurn(
-            chat_id="probe",
-            message="probe",
-            scope=scope,
-            workspace_id="probe",
-            chat_kind=kind,
-            note_id="probe",
-        )
-        matched = [
-            (key, spec.when.specificity)
-            for key, spec in profiles.items()
-            if spec.when.matches(probe)
-        ]
-        if not matched:
-            raise ValueError(
-                f"`scope={scope} kind={kind}`인 대화가 갈 역할이 없습니다. "
-                "조건 없는 역할을 하나 두세요"
-            )
-        best = max(specificity for _, specificity in matched)
-        if len([key for key, specificity in matched if specificity == best]) > 1:
-            tied = sorted(key for key, specificity in matched if specificity == best)
-            raise ValueError(f"`scope={scope} kind={kind}`에 역할이 겹칩니다: {tied}")

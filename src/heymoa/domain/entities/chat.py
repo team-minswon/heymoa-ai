@@ -1,28 +1,37 @@
-from dataclasses import dataclass, fields
-from enum import StrEnum
+from dataclasses import dataclass
 
-__all__ = ["ChatKind", "ChatScope", "ChatTurn", "ProfileMatch"]
+__all__ = ["ChatTurn"]
 
+MAX_SCOPE_ITEMS = 20
+"""한 턴에 붙일 수 있는 회의록·프로젝트 수입니다.
 
-class ChatScope(StrEnum):
-    WORKSPACE = "workspace"
-    NOTE = "note"
+노트마다 내부 조회를 한 번씩 하고 그 요약이 컨텍스트 예산을 먹습니다. server 도 같은 값으로
+막지만 여기서도 봅니다 — 경계 검사를 남에게 맡기지 않습니다.
 
-
-class ChatKind(StrEnum):
-    PERSONAL = "personal"
-    SHARED = "shared"
+**근거 있는 숫자가 아닙니다.** "3시간 회의 요약이 몇 자인가"를 재고 다시 정해야 합니다.
+"""
 
 
 @dataclass(frozen=True, slots=True)
 class ChatTurn:
+    """한 턴. **범위가 대화가 아니라 여기 있습니다.**
+
+    회의록에 들어가도 대화가 안 갈리고, 대화 도중에 범위를 바꿔도 계약이 안 깨집니다.
+    범위는 경계가 아니라 힌트입니다 — 먼저 볼 곳이고, 넓힌 것은 근거 줄에 서서 드러납니다.
+    """
+
     chat_id: str
     message: str
-    scope: ChatScope
     workspace_id: str
-    chat_kind: ChatKind = ChatKind.PERSONAL
-    note_id: str | None = None
+    note_ids: tuple[str, ...] = ()
+    project_ids: tuple[str, ...] = ()
     requested_by: str = ""
+    turn_id: str = ""
+    """server 가 이 실행에 붙인 id 입니다. **검사하지 않습니다.**
+
+    우리가 돌리는 데 필요한 값이 아니라 로그와 trace 를 server 쪽 턴 행에 잇는 열쇠입니다.
+    eval 이 server 없이 부르는 경로가 있어서 비어 있는 것이 정상입니다.
+    """
 
     def __post_init__(self) -> None:
         if not self.chat_id:
@@ -31,29 +40,12 @@ class ChatTurn:
             raise ValueError("빈 메시지로는 턴을 돌릴 수 없습니다")
         if not self.workspace_id:
             raise ValueError("workspace_id가 비었습니다")
-        if self.scope == ChatScope.NOTE and not self.note_id:
-            raise ValueError("scope가 note면 note_id가 있어야 합니다")
-
-
-@dataclass(frozen=True, slots=True)
-class ProfileMatch:
-    """어떤 대화에 이 역할이 걸리나. 비운 축은 안 따집니다."""
-
-    scope: ChatScope | None = None
-    kind: ChatKind | None = None
-
-    def matches(self, turn: ChatTurn) -> bool:
-        """**`is`로 비교하지 않습니다.**
-
-        `ChatScope`도 `ChatKind`도 `StrEnum`이라 같은 값이 문자열로 들어올 수 있습니다.
-        `is`로 보면 그때 아무 역할도 안 걸려서, 노트 대화가 조용히 워크스페이스 역할로
-        떨어집니다. 모델은 노트 본문 대신 빈 목록을 받고 "노트가 없습니다"라고 답합니다.
-        """
-        return (self.scope is None or self.scope == turn.scope) and (
-            self.kind is None or self.kind == turn.chat_kind
-        )
+        # 빈 범위는 정상입니다 -- 워크스페이스 전체가 범위라는 뜻입니다.
+        for label, ids in (("note_ids", self.note_ids), ("project_ids", self.project_ids)):
+            if len(ids) > MAX_SCOPE_ITEMS:
+                raise ValueError(f"{label}가 {MAX_SCOPE_ITEMS}개를 넘었습니다: {len(ids)}")
 
     @property
-    def specificity(self) -> int:
-        """적어 둔 조건의 개수입니다. 겹치면 많은 쪽이 이깁니다."""
-        return sum(getattr(self, field.name) is not None for field in fields(self))
+    def scoped(self) -> bool:
+        """범위가 붙었나. 안 붙었으면 워크스페이스 전체다."""
+        return bool(self.note_ids or self.project_ids)

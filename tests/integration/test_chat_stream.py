@@ -117,9 +117,7 @@ def _app(db: str, server: _Server, *replies: str) -> FastAPI:
     return app
 
 
-async def _send(
-    client: httpx.AsyncClient, message: str, chat_kind: str = "personal"
-) -> list[dict[str, Any]]:
+async def _send(client: httpx.AsyncClient, message: str) -> list[dict[str, Any]]:
     """SSE 프레임을 이벤트 목록으로 되돌립니다."""
     events: list[dict[str, Any]] = []
     async with client.stream(
@@ -127,10 +125,8 @@ async def _send(
         f"/internal/v1/agent-chats/{CHAT_ID}/messages",
         json={
             "message": message,
-            "scope": "note",
-            "chatKind": chat_kind,
             "workspaceId": WORKSPACE_ID,
-            "noteId": NOTE_ID,
+            "noteIds": [NOTE_ID],
             "requestedBy": "이민형",
             "toolCredentials": {"linear": CREDENTIAL},
         },
@@ -196,8 +192,14 @@ async def test_2턴이_이어지고_턴마다_컨텍스트를_다시_당긴다(c
             second = await _send(client, "두 번째 질문입니다")
 
     assert "".join(e["delta"] for e in second if e["event"] == "token") == "두 번째 답입니다"
-    # 턴마다 다시 당겨야 진행 중 회의의 최신 전사가 반영됩니다
-    assert len(server.calls) == 2
+    # 턴마다 다시 당겨야 진행 중 회의의 최신 전사가 반영됩니다.
+    # **턴당 둘입니다** — 워크스페이스 노트 목록(범위를 그 안에서만 본다)과 그 노트 컨텍스트.
+    assert [request.url.path.split("/")[-1] for request in server.calls] == [
+        "notes",
+        "context",
+        "notes",
+        "context",
+    ]
 
     # **이게 이 테스트의 본론입니다.** 두 번째 프롬프트에 첫 턴이 실려 있어야 이어진 것입니다.
     second_prompt = "".join(str(m.content) for m in app.state.spy.prompts[1])
@@ -220,29 +222,16 @@ async def test_컨텍스트_조회_실패는_error로_끝난다(checkpoint_db: s
     assert not any(e["event"] == "message_end" for e in events)
 
 
-async def test_공유_챗봇은_meeting_profile로_돈다(checkpoint_db: str) -> None:
-    """**`chatKind`가 profile을 가릅니다.** `scope=note`만으로는 안 갈립니다 — 공유 챗봇과
-    노트 개인 챗봇이 둘 다 `note`로 옵니다.
+async def test_범위가_붙어도_전사_검색은_붙는다(checkpoint_db: str) -> None:
+    """**여기서 한 번 되돌렸습니다.**
 
-    이 경로가 통합 테스트에 통째로 비어 있었습니다 (APP-291). `meeting`은 검색에서 현재
-    노트를 빼므로 `note`와 다르게 돌아야 합니다.
-    """
-    server = _Server()
-    app = _app(checkpoint_db, server, "진행 중인 회의 내용입니다")
+    예전 `whole_note`는 전사까지 통째로 실어서 검색이 그 노트를 또 찾으면 근거가 두 벌이
+    됐고, 그래서 범위 노트를 검색에서 뺐습니다. `Scoped`는 **요약만** 싣습니다 —
+    빼 버리면 그 회의의 전사에 닿을 길이 아예 없어집니다.
 
-    async with app.router.lifespan_context(app):
-        async for client in _client(app):
-            events = await _send(client, "지금까지 뭐가 정해졌나요", chat_kind="shared")
-
-    assert events[-1]["event"] == "message_end"
-    # `meeting`은 전사를 통째로 들고도 검색을 씁니다 — 다른 노트를 찾을 수 있어야 합니다.
-    assert "transcripts_search" in set(app.state.spy.bound)
-
-
-async def test_노트_개인_챗봇은_외부_연동만_바인딩한다(checkpoint_db: str) -> None:
-    """**중복 걱정은 검색에만 해당합니다** (APP-291).
-
-    이슈 생성은 컨텍스트와 무관해서 붙이고, 내부 검색은 그 노트를 이미 갖고 있어 뺍니다.
+    이제 **검색 경계가 곧 턴의 범위**이고, 그래서 범위가 붙어도 전사 검색이 함께 붙습니다.
+    외부 연동은 그대로 핸드오프로만 붙습니다 — 실제 `linear_*`는 provider 안에서 붙어야
+    승인 게이트가 그 앞에 섭니다.
     """
     server = _Server()
     app = _app(checkpoint_db, server, "네 처리하겠습니다")
@@ -252,7 +241,5 @@ async def test_노트_개인_챗봇은_외부_연동만_바인딩한다(checkpoi
             await _send(client, "이 회의 내용으로 이슈 만들어 주세요")
 
     bound = set(app.state.spy.bound)
-    # **오케스트레이터에는 핸드오프만 붙습니다.** 실제 `linear_*`는 provider 안에서
-    # 붙습니다 — 그래야 승인 게이트가 그 앞에 설 수 있습니다.
     assert any(name.startswith("handoff_") for name in bound), f"외부 연동이 없습니다: {bound}"
-    assert not bound & {"notes_list", "transcripts_search"}, f"내부 검색이 붙었습니다: {bound}"
+    assert "transcripts_search" in bound, f"전사 검색이 안 붙었습니다: {bound}"
