@@ -53,8 +53,10 @@ class ProjectedOutput:
     """낸 delta 수입니다. 버린 것도 셉니다.
 
     server 가 `deltas + drops` 로 다시 계산해 대조하므로 이 둘의 합이어야 합니다.
-    **모델이 몇 개의 명제를 냈는지는 `semantic_unit_count` 가 셉니다** — RESOLVE 는
-    답 하나마다 1 을 먹어서 묶여도 개수가 안 줄어듭니다."""
+    **묶기가 이 수를 줄이지 않게 하려고 drop 까지 셉니다.**
+
+    RESOLVE 로 묶인 답이 몇 개였는지는 `semantic_unit_count` 가 답 하나마다 1 을 먹어
+    보존합니다. 다만 그것은 **수락된 것만** 세므로 모델이 낸 명제 수와는 다릅니다."""
 
     analysis: str = ""
     """투영은 나르기만 합니다. 기록층이 받아야 침묵한 cycle이 왜 침묵했는지 볼 수 있습니다.
