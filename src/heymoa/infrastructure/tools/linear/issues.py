@@ -63,8 +63,8 @@ def build_search_issues(deps: ToolDeps) -> BaseTool:
             return success(_issue_line(issue)) if issue else failure(NOT_FOUND)
         found = await issues.search_by_title(deps.external, token, term)
         if not found:
-            return success("그 제목으로 찾은 이슈가 없습니다.")
-        return success("\n".join(_issue_line(n) for n in found))
+            return success("그 제목으로 찾은 이슈가 없습니다.", found=0)
+        return success("\n".join(_issue_line(n) for n in found), found=len(found))
 
     return linear_search_issues
 

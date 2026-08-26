@@ -34,7 +34,7 @@ def build_list_repos(deps: ToolDeps) -> BaseTool:
         """
         repos = await github.list_repos(deps.external, runtime.context.token(CREDENTIAL))
         if not repos:
-            return success("접근할 수 있는 GitHub 저장소가 없습니다.")
+            return success("접근할 수 있는 GitHub 저장소가 없습니다.", found=0)
         listed = "\n".join(
             f"- {repo.get('full_name')} ({'private' if repo.get('private') else 'public'})"
             for repo in repos
@@ -43,7 +43,7 @@ def build_list_repos(deps: ToolDeps) -> BaseTool:
         # 목록에 없는 저장소의 이름을 지어내지 않습니다.
         if len(repos) >= github.PAGE_SIZE:
             listed += TRUNCATED.format(n=github.PAGE_SIZE)
-        return success(listed)
+        return success(listed, found=len(repos))
 
     return github_list_repos
 
@@ -62,8 +62,8 @@ def build_search_issues(deps: ToolDeps) -> BaseTool:
             deps.external, runtime.context.token(CREDENTIAL), term, repo
         )
         if not items:
-            return success("그 조건으로 찾은 GitHub 이슈가 없습니다.")
-        return success("\n".join(_issue_line(item) for item in items))
+            return success("그 조건으로 찾은 GitHub 이슈가 없습니다.", found=0)
+        return success("\n".join(_issue_line(item) for item in items), found=len(items))
 
     return github_search_issues
 

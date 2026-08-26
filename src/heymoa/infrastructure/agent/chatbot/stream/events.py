@@ -57,6 +57,8 @@ class GraphEvents:
         self._roles = roles
         self._skips = skips
         self._narrated: dict[tuple[str, ...], list[str]] = {}
+        # 시작이 말한 한 줄. 끝날 때 건수를 붙여 같은 문장을 더 말하게 합니다.
+        self._labels: dict[str, str] = {}
         self._started: set[str] = set()
         self._finished: set[str] = set()
 
@@ -138,10 +140,13 @@ class GraphEvents:
             if call_id in self._started or self._skips(str(call["name"])):
                 continue
             self._started.add(call_id)
+            label = self._catalog.summarize(call["name"], call["args"])
+            if label:
+                self._labels[call_id] = label
             yield ToolStarted(
                 tool_call_id=call_id,
                 tool=self._catalog.contract_name(call["name"]),
-                summary=self._catalog.summarize(call["name"], call["args"]),
+                summary=label,
                 target=self._catalog.target(call["name"], call["args"]),
                 args=call["args"],
             )
@@ -182,5 +187,19 @@ class GraphEvents:
         if result is None and message.status == "error":
             return TOOL_FAILED
         if not self._catalog.is_write(str(message.name)):
-            return None
+            return self._counted(str(message.tool_call_id), result)
         return _UUID.sub("", str(message.content))[:SUMMARY_CHARS]
+
+    def _counted(self, call_id: str, result: ToolResult | None) -> str | None:
+        """시작이 말한 한 줄에 **건수만** 더합니다.
+
+        ★ **뜻을 안 바꿉니다.** 이 값은 끝나는 순간 화면의 그 줄을 대신하므로, 다른 문장을
+        쓰면 사용자 눈에는 읽던 글자가 치환됩니다. 「전사 검색」→「전사 검색 · 3건」은
+        이어지는 말이고 「전사 검색」→「도구 실행 성공」은 딴말입니다.
+
+        `found` 가 `None` 이면 안 셌다는 뜻이라 아무것도 안 만듭니다 — `0` 과 다릅니다.
+        """
+        if result is None or result.found is None:
+            return None
+        label = self._labels.get(call_id)
+        return f"{label} · {result.found}건" if label else None

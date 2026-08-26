@@ -322,3 +322,43 @@ def test_조회_결과에_섞인_링크는_안_집는다() -> None:
     event = _finished(_tool_message(content, "linear_search_issues", artifact))
 
     assert event.url is None
+
+
+def test_조회_결과는_시작이_말한_한_줄에_건수를_더한다() -> None:
+    """★ **결과가 아무 말도 안 하면 「너무 간단」해집니다.**
+
+    조회 도구의 본문은 모델용 덤프라 요약으로 못 싣습니다. 그렇다고 아무것도 안 실으면
+    화면의 단계 줄은 「전사 검색」에서 멈춰, **찾았는지 못 찾았는지를 답 본문까지 읽어야**
+    압니다. ChatGPT 의 「Searched 5 sites」, Claude 의 「Read file (120 lines)」가 같은 자리입니다.
+
+    시작이 말한 한 줄을 그대로 두고 **건수만** 뒤에 붙입니다 — 뜻이 안 바뀌므로 끝나는
+    순간 글자가 딴것으로 치환되지 않습니다.
+    """
+    events = _events()
+    _call(events, name="transcripts_search")
+    message = _tool_message(
+        "본문 덤프", name="transcripts_search", artifact=success("x", found=3)[1]
+    )
+
+    found = list(events.updates(ROOT, {RUNS_TOOLS: {MESSAGES: [message]}}))
+
+    assert cast(ToolFinished, found[0]).summary == "전사 검색 · 3건"
+
+
+def test_건수가_없으면_요약을_안_만든다() -> None:
+    """건수를 안 세는 조회 도구는 예전 그대로입니다 — 시작이 말한 한 줄만 남습니다."""
+    message = _tool_message("본문 덤프", artifact=success("x")[1])
+
+    assert _finished(message).summary is None
+
+
+def test_한_건도_못_찾은_것도_말한다() -> None:
+    """**`0건`이 가장 쓸모 있는 값입니다.** 「찾아봤지만 없었다」와 「안 찾아봤다」가
+    갈립니다. `0` 을 거짓으로 취급해 빠뜨리기 쉬운 자리라 검사로 못박습니다."""
+    events = _events()
+    _call(events)
+    message = _tool_message("없습니다", artifact=success("x", found=0)[1])
+
+    found = list(events.updates(ROOT, {RUNS_TOOLS: {MESSAGES: [message]}}))
+
+    assert cast(ToolFinished, found[0]).summary == "Linear 팀 목록 · 0건"
