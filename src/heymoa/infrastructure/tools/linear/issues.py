@@ -193,17 +193,20 @@ def summarize_create_issue(args: Mapping[str, Any]) -> str:
         label for _, variable, label in issues.ISSUE_FIELDS if variables.get(variable) is not None
     ]
     title = one_line(args.get("title"))
-    return _summary("linear.create_issue", ([title] if title else []) + fields)
+    return _summary("Linear 이슈 만들기", ([title] if title else []) + fields)
 
 
 def summarize_update_issue(args: Mapping[str, Any]) -> str:
     variables = issues.update_variables(args)
     fields = [label for _, variable, label in issues.ISSUE_FIELDS if variable in variables]
-    return _summary("linear.update_issue", fields)
+    return _summary("Linear 이슈 고치기", fields)
 
 
-def _summary(tool: str, parts: list[str]) -> str:
-    return f"{tool}: {', '.join(parts)}" if parts else tool
+def _summary(what: str, parts: list[str]) -> str:
+    """★ **계약 이름을 안 쓴다.** 이 줄은 승인 카드의 「무엇을 승인하나」다 — 사람에게
+    동의를 구하는 자리에 `linear.create_issue` 같은 함수 이름이 서 있으면 안 된다.
+    조회 도구의 한 줄과 같은 모양(이름 · 무엇)으로 맞춘다."""
+    return f"{what} · {', '.join(parts)}" if parts else what
 
 
 def _priority_error(priority: int) -> str | None:

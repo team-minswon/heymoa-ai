@@ -110,8 +110,10 @@ def summarize_search_issues(args: Mapping[str, Any]) -> str:
 
 
 def summarize_create_issue(args: Mapping[str, Any]) -> str:
+    """★ **계약 이름을 안 쓴다.** 승인 카드의 「무엇을 승인하나」다 — 사람에게 동의를
+    구하는 자리에 함수 이름이 서 있으면 안 된다."""
     title = one_line(args.get("title"))
-    return f"github.create_issue: {title}" if title else "github.create_issue"
+    return f"GitHub 이슈 만들기 · {title}" if title else "GitHub 이슈 만들기"
 
 
 SPECS: tuple[ToolSpec, ...] = (

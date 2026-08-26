@@ -12,13 +12,22 @@
 import pytest
 
 from heymoa.infrastructure.tools.github import (
+    summarize_create_issue as summarize_github_create,
+)
+from heymoa.infrastructure.tools.github import (
     summarize_list_repos,
 )
 from heymoa.infrastructure.tools.github import (
     summarize_search_issues as summarize_github_search,
 )
 from heymoa.infrastructure.tools.linear.issues import (
+    summarize_create_issue as summarize_linear_create,
+)
+from heymoa.infrastructure.tools.linear.issues import (
     summarize_search_issues as summarize_linear_search,
+)
+from heymoa.infrastructure.tools.linear.issues import (
+    summarize_update_issue as summarize_linear_update,
 )
 from heymoa.infrastructure.tools.linear.options import (
     summarize_list_team_options,
@@ -62,3 +71,20 @@ def test_질의는_남긴다() -> None:
 def test_회의록_id는_안_싣는다() -> None:
     """어느 회의록인지는 바로 아래 칩(`target`)이 이미 말합니다. id 는 사람 말이 아닙니다."""
     assert "n1" not in summarize_read({"note_id": "n1"})
+
+
+CARD_LABELS = [
+    summarize_linear_create({"title": "배포 스크립트 수정"}),
+    summarize_linear_create({}),
+    summarize_linear_update({"issue_id": "i1", "title": "새 제목"}),
+    summarize_github_create({"title": "빌드 실패"}),
+    summarize_github_create({}),
+]
+
+
+@pytest.mark.parametrize("label", CARD_LABELS)
+def test_승인_카드에_계약_이름이_안_샌다(label: str) -> None:
+    """★ 이 줄은 「무엇을 승인하나」입니다. 사람에게 **동의를 구하는 자리**에
+    `linear.create_issue` 같은 함수 이름이 서 있으면 안 됩니다."""
+    assert "linear." not in label and "github." not in label, label
+    assert "_" not in label, label

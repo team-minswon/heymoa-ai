@@ -145,7 +145,7 @@ def test_생성_카드는_여전히_제목을_보여준다() -> None:
     """수정 분기가 나머지 도구의 요약을 바꾸면 안 됩니다."""
     call = ToolCall(name="linear_create_issue", id="c1", args={"title": "배포 스크립트 수정"})
 
-    assert _summarize(call) == "linear.create_issue: 배포 스크립트 수정"
+    assert _summarize(call) == "Linear 이슈 만들기 · 배포 스크립트 수정"
 
 
 def test_create_issue_승인_카드가_담당자_우선순위도_보여준다() -> None:
