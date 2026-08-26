@@ -61,6 +61,46 @@ segment 필드(`startedAtMs`·`endedAtMs`·`finalizedAt`·`speakerLabel`), class
 
 고친 뒤 다시 붙여 `discover()` 가 실서버에서 `()` 를 받는 것을 확인했습니다.
 
+## 회차 3 — 2026-08-26 — HEAD `e2be133` — 범위: 전체 · 넓은 축 점검
+
+지적 3건 (P2 2 · P3 1). 수용 1 / **보류 2**.
+
+축 일곱을 훑었습니다 — DB N+1·질의 패턴, 테스트 커버리지, 관측 커버리지, 코드 관습,
+주석·docstring, 확장성, 동시성.
+
+| 심각도 | 위험도 | 무엇 | 어디 | 처리 |
+|---|---|---|---|---|
+| P2 | blast | `pending_note_ids` 조건에 맞는 색인이 없음 | `persistence/live_context/repository.py:58` | **수용·수정** |
+| P2 | blast | 한 tick 이 lane 을 순차 처리 | `services/live_dispatch/service.py:119` | **보류 — 설계 판단** |
+| P3 | local | 진행 상태와 미해결 attempt 를 따로 조회 (N+1) | `services/live_dispatch/service.py:150` | **보류** |
+
+깨끗했던 축 — 관측(실패가 지표·로그에 남고 본문·시크릿이 안 샘), 의존 계약(`lint-imports`
+8/0), 주석·docstring, 동시성(advisory single-flight 가 worker 여럿을 막음).
+
+### 색인 (수용)
+
+`live_context_progress` 는 영구 보존이라 끝난 회의가 계속 쌓이는데, 1초마다 도는 poll 이
+`lane_status`·`boundary_sequence`·`watermark_sequence` 를 보려고 표 전체를 읽었습니다.
+`lane_status = 'ACTIVE'` 부분 색인을 `0008` 에 더했습니다.
+
+### 순차 처리 (보류 — 되돌렸다)
+
+지적은 맞습니다. note 3개가 각각 8초 deadline 을 쓰면 세 번째는 16초 뒤에 시작합니다.
+
+**고쳐 봤고 되돌렸습니다.** `asyncio.gather` 로 바꾸니 취소 의미가 바뀌어
+`test_reconciliation_이후_checkpoint가_외부_cancellation을_재전파합니다` 가 깨졌습니다 —
+바깥이 취소될 때 shield 로 지켜 둔 회수 구간이 중간에 잘립니다. `asyncio.TaskGroup` 으로
+바꾸니 `ExceptionGroup` 때문에 crash 복구 테스트 셋이 더 깨졌습니다.
+
+**패치가 패치를 부르는 자리라 멈췄습니다.** 동시 lane 과 취소·회수 의미를 같이 정해야
+하고, 그건 줄을 고쳐서 될 일이 아닙니다. 지금 tick 은 회의 하나를 전제로 정확하고,
+여러 회의가 동시에 도는 것은 아직 실측이 없습니다.
+
+### N+1 (보류)
+
+`_tick_note` 가 note 마다 `get` 과 `unresolved` 를 따로 부릅니다. 활성 100개면 왕복 201회.
+둘을 한 번에 내는 조회로 합칠 수 있지만, 위 동시성 결정과 같은 자리를 건드려서 함께 봅니다.
+
 ## 남은 것
 
 - 전체 범위 회차에서 P1·P2 0건 확인 (회차 1이 전체 범위였고 0건 — 수정 뒤 한 번 더)

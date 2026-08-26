@@ -27,6 +27,10 @@ _ATTEMPT_STATUSES = (
     "ABANDONED",
     "STALE",
 )
+_ACTIVE_LANE = "ACTIVE"
+"""`LaneStatus.ACTIVE` 입니다. 마이그레이션은 코드 enum 을 import 하지 않습니다 —
+지난 판을 되짚을 때 그 enum 이 이미 바뀌어 있을 수 있습니다."""
+
 _UNRESOLVED_STATUSES = (
     "PREPARED",
     "RETRYABLE_FAILURE",
@@ -47,6 +51,7 @@ def upgrade() -> None:
     _create_progress_table()
     _create_attempt_table()
     _create_unresolved_index()
+    _create_active_progress_index()
 
 
 def _create_progress_table() -> None:
@@ -158,6 +163,20 @@ def _create_unresolved_index() -> None:
     )
 
 
+def _create_active_progress_index() -> None:
+    """1초마다 도는 poll 이 완료된 원장까지 훑지 않게 합니다.
+
+    `live_context_progress` 는 영구 보존이라 끝난 회의가 계속 쌓입니다. 부분 색인이 없으면
+    pending 이 몇 건이든 매 poll 이 표 전체를 읽습니다.
+    """
+    op.create_index(
+        "ix_live_context_progress_active",
+        "live_context_progress",
+        ["note_id"],
+        postgresql_where=sa.text(f"lane_status = '{_ACTIVE_LANE}'"),
+    )
+
+
 def downgrade() -> None:
     connection = op.get_bind()
     connection.execute(
@@ -171,6 +190,7 @@ def downgrade() -> None:
     )
     if has_ledger:
         raise RuntimeError("ledger에 데이터가 있어 downgrade할 수 없습니다")
+    op.drop_index("ix_live_context_progress_active", table_name="live_context_progress")
     op.drop_index(
         "uq_live_context_attempts_unresolved_note",
         table_name="live_context_attempts",
