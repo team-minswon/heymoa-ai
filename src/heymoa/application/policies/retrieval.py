@@ -1,7 +1,7 @@
 from dataclasses import dataclass
 from enum import StrEnum
 
-__all__ = ["RetrievalChannel", "RetrievalPolicy"]
+__all__ = ["RetrievalChannel", "TranscriptSearchPolicy"]
 
 
 class RetrievalChannel(StrEnum):
@@ -10,10 +10,15 @@ class RetrievalChannel(StrEnum):
 
 
 @dataclass(frozen=True, slots=True)
-class RetrievalPolicy:
-    """기본이 `TRIGRAM` 하나인 것은 하이브리드가 아직 판정되지 않아서입니다."""
+class TranscriptSearchPolicy:
+    """회의 **간** 전사 검색을 어느 축으로 하는가입니다.
 
-    lanes: tuple[RetrievalChannel, ...] = (RetrievalChannel.TRIGRAM,)
+    회의 **안** shortlist는 이것을 안 씁니다. 두 과제는 질의도 후보 수도 달라서 한쪽에서
+    잰 값을 다른 쪽 기본값으로 쓰면 근거 없이 축이 바뀝니다. 실제로 그렇게 바꿨다가
+    chat이 의미 축을 잃었습니다.
+    """
+
+    lanes: tuple[RetrievalChannel, ...]
     rrf_k: int = 60
     trigram_threshold: float = 0.03
 

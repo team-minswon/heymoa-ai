@@ -5,7 +5,7 @@ from langchain_openai import OpenAIEmbeddings
 from sqlalchemy.ext.asyncio import AsyncEngine
 
 from heymoa.application.interfaces.transcript_search import TranscriptSearch
-from heymoa.application.policies.retrieval import RetrievalChannel, RetrievalPolicy
+from heymoa.application.policies.retrieval import RetrievalChannel, TranscriptSearchPolicy
 from heymoa.infrastructure.config.settings import (
     ObservabilitySettings,
     ServerSettings,
@@ -25,6 +25,7 @@ from heymoa.infrastructure.persistence.search import (
     PgTrigramSearch,
     PgVectorSearch,
 )
+from heymoa.infrastructure.policies.retrieval import TRANSCRIPT_SEARCH
 from heymoa.infrastructure.server import INTERNAL_TOKEN_HEADER
 
 __all__ = [
@@ -53,9 +54,12 @@ def build_index(settings: Settings, engine: AsyncEngine) -> PgTranscriptIndex:
     return PgTranscriptIndex(create_session_factory(engine), build_embeddings_source(settings))
 
 
-def build_search(settings: Settings, engine: AsyncEngine) -> TranscriptSearch:
+def build_search(
+    settings: Settings,
+    engine: AsyncEngine,
+    policy: TranscriptSearchPolicy = TRANSCRIPT_SEARCH,
+) -> TranscriptSearch:
     """정책이 고른 레인만 조립합니다. 둘 이상이면 RRF로 합칩니다."""
-    policy = RetrievalPolicy()
     factory = create_session_factory(engine)
     lanes: list[TranscriptSearch] = []
     for channel in policy.lanes:

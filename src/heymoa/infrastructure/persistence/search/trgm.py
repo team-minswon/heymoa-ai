@@ -12,12 +12,12 @@ _SEARCH = text(
     """
     SELECT note_id, text, start_ms, similarity(text, :query) AS score
     FROM transcript_embeddings
-    WHERE note_id = ANY(:note_ids) AND text %% :query
+    WHERE note_id = ANY(:note_ids) AND text % :query
     ORDER BY score DESC, note_id, chunk_index
     LIMIT :limit
     """
 )
-"""`%%`가 GIN을 탑니다.
+"""`%`가 GIN을 탑니다.
 
 `WHERE similarity(...) >= 문턱`으로 쓰면 전수 계산이라 질의당 5초입니다. 문턱은
 `pg_trgm.similarity_threshold`로 세션에 걸고 연산자가 그것을 읽습니다.
