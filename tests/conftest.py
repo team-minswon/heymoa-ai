@@ -3,7 +3,7 @@
 `pytest tests/unit`도 되고 `-m "not e2e"`도 됩니다. 둘 중 하나를 고르는 게 아니라 둘 다 씁니다.
 
 Postgres fixture가 여기 있는 이유는 앱이 멱등성 캐시를 쓰면서 e2e도 DB가 필요해졌기 때문입니다.
-`TEST_DATABASE_URL`이 있으면 그걸 쓰고 없으면 컨테이너를 띄웁니다.
+`TEST_DATABASE_URL`이 있으면 그걸 쓰고, 없으면 `infra/compose.test.yml`을 띄웁니다.
 """
 
 import os
@@ -30,7 +30,9 @@ MARKERS = {
 """
 
 ROOT = Path(__file__).resolve().parents[1]
-IMAGE = "pgvector/pgvector:pg17"
+COMPOSE = ROOT / "infra"
+COMPOSE_FILE = "compose.test.yml"
+SERVICE = "postgres"
 
 
 def pytest_collection_modifyitems(items: list[pytest.Item]) -> None:
@@ -101,14 +103,20 @@ def _dotenv_keys() -> tuple[str, ...]:
 
 @pytest.fixture(scope="session")
 def database_url() -> Iterator[str]:
+    """띄우는 것도 준비 코드가 합니다. 사람이 먼저 컨테이너를 올려둘 필요가 없습니다.
+
+    이미지와 확장은 `infra/compose.test.yml`이 갖습니다. 여기에 한 벌 더 적으면 둘이
+    갈라지고, 갈라진 쪽은 통과하는데 배포에서 틀립니다.
+    """
     url = os.environ.get("TEST_DATABASE_URL")
     if url:
         yield url
         return
 
-    docker = pytest.importorskip("testcontainers.postgres")
-    with docker.PostgresContainer(IMAGE, driver="psycopg") as pg:
-        yield pg.get_connection_url()
+    compose = pytest.importorskip("testcontainers.compose")
+    with compose.DockerCompose(COMPOSE, compose_file_name=COMPOSE_FILE) as stack:
+        host, port = stack.get_service_host_and_port(SERVICE, 5432)
+        yield f"postgresql+psycopg://heymoa:heymoa@{host}:{port}/heymoa_ai_test"
 
 
 @pytest.fixture(scope="session")

@@ -99,17 +99,12 @@ uv run pytest -m "not eval and not integration and not e2e"
 
 - `unit` — 아무것도 안 띄운다. `src/`의 모듈 하나에 테스트 파일 하나다.
   `scripts/`는 사람이 직접 돌리는 자리라 여기 안 걸린다
-- `integration`·`e2e` — Postgres가 필요하다. `TEST_DATABASE_URL`이 있으면 그 DB를 쓰고,
-  없으면 testcontainers가 매번 컨테이너를 띄운다(Docker 데몬이 떠 있어야 한다).
-  한 번 띄워두고 재사용하는 쪽이 훨씬 빠르다:
-
-  ```bash
-  docker compose -f infra/compose.test.yml up -d
-  TEST_DATABASE_URL=postgresql+psycopg://heymoa:heymoa@localhost:55432/heymoa_ai_test uv run pytest
-  ```
-
-  개발용 `compose.local.yml`을 여기 쓰지 마라. 테스트가 그 DB를 `TRUNCATE`한다.
+- `integration`·`e2e` — Postgres가 필요하다. **미리 띄울 것 없이 `uv run pytest`면 된다.**
+  준비 코드가 `infra/compose.test.yml`을 띄우고 끝나면 내린다(Docker 데몬만 떠 있으면 된다).
   포트가 겹치면 `TEST_POSTGRES_PORT`로 옮긴다.
+
+  이미 띄워둔 DB를 쓰려면 `TEST_DATABASE_URL`을 준다. 그러면 컨테이너를 안 띄운다.
+  개발용 `compose.local.yml`을 여기 쓰지 마라 — 테스트가 그 DB를 `TRUNCATE`한다.
 
 - `evaluation` — 출력이 충분히 좋은가를 잰다. `LLM_API_KEY`가 없으면 통째로 건너뛴다.
   **폴더는 `evaluation`이고 마커는 `eval`이다.** 돌리는 법은
