@@ -4,6 +4,10 @@
 - 프로젝트: PRO-33 실시간 회의 맥락 분류
 - 형제 이슈: [APP-466](https://linear.app/minswon/issue/APP-466), [APP-453](https://linear.app/minswon/issue/APP-453)
 - 영향받는 서비스: heymoa-ai, heymoa-server
+- 근거 계약·ADR: docs `contracts/specs/openapi3-ai.yml`(owner heymoa-ai, 수기 원본) ·
+  docs `adr/0001-tsid-external-id.md`(외부 식별자는 canonical TSID 13자)
+  — **나를 제약하는 남의 결정입니다.** 여기 적힌 형식을 이 문서에 옮겨 적지 않는다.
+  이 줄이 없어서 `runKey`를 opaque로 적었고, 한 달 전부터 서 있던 ADR과 갈렸다
 - 공개 API 변경: APP-452 자체는 없음. 별도 선행 이슈가 공통 TSID lexical validation을 canonical로
   강화하며 contract patch version/changelog와 consumer compatibility gate를 소유한다
 - 상태: 재검토 필요 — 이전 `AGREED`와 사용자 승인 표시는 철회했고, 아래 ruling 반영본으로

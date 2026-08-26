@@ -4,6 +4,7 @@
 전부 과금되는데 운영에서 아무도 못 봤습니다.
 """
 
+import asyncio
 from typing import Any
 
 import pytest
@@ -20,7 +21,7 @@ class _Recorder:
 
 
 class _Inner:
-    def __init__(self, *, fails: Exception | None = None) -> None:
+    def __init__(self, *, fails: BaseException | None = None) -> None:
         self._fails = fails
 
     async def aembed_documents(self, texts: list[str]) -> list[list[float]]:
@@ -91,3 +92,18 @@ async def test_세다_터져도_임베딩을_죽이지_않는다() -> None:
     wrapped = MeasuredEmbeddings(_Inner(), model="m", size_of=broken, use=recorder)
 
     assert await wrapped.aembed_query("하나") == [1.0]
+
+
+async def test_취소된_호출을_성공으로_세지_않는다() -> None:
+    """**deadline 이 끊은 호출이 성공 카운터를 올리면 지표가 거짓말을 합니다.**
+
+    `CancelledError` 는 `Exception` 이 아니라 `BaseException` 이라 실패를 잡는 쪽으로 쓰면
+    빠져나갑니다.
+    """
+    recorder = _Recorder()
+    wrapped = _wrapped(_Inner(fails=asyncio.CancelledError()), recorder)
+
+    with pytest.raises(asyncio.CancelledError):
+        await wrapped.aembed_query("하나")
+
+    assert recorder.seen[0]["outcome"] == "cancelled"

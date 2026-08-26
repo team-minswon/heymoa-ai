@@ -8,6 +8,7 @@
 없습니다. 과금 단위와 같은 인코더로 세므로 추정이 아니라 같은 수입니다.
 """
 
+import asyncio
 import logging
 import time
 from collections.abc import Callable, Coroutine, Sequence
@@ -98,12 +99,17 @@ class MeasuredEmbeddings:
         self, kind: str, texts: Sequence[str], call: Coroutine[Any, Any, T]
     ) -> T:
         started = self._monotonic()
-        outcome = "ok"
+        # **성공했을 때만 `ok` 로 올립니다.** 실패를 잡아서 내리는 쪽으로 쓰면 `CancelledError`
+        # 처럼 `Exception` 이 아닌 것이 빠져나가 취소된 호출이 성공으로 집계됩니다.
+        outcome = "error"
         try:
-            return await call
-        except Exception:
-            outcome = "error"
+            result = await call
+        except asyncio.CancelledError:
+            outcome = "cancelled"
             raise
+        else:
+            outcome = "ok"
+            return result
         finally:
             self._use.record(
                 kind=kind,
