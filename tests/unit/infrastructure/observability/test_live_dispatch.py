@@ -188,3 +188,43 @@ def test_단계별_시간은_고정된_stage_metric과_한줄_로그로_남긴�
     assert all(
         "note_id" not in attributes and "run_key" not in attributes for _, attributes in calls
     )
+
+
+def test_같은_실패가_이어지면_로그는_한_줄이고_지표는_매번이다(caplog: Any) -> None:
+    """**1초마다 도는 루프입니다.** server가 내려가 있으면 같은 줄이 하루 86,400개 쌓이고,
+    그러면 진짜 신호가 그 안에 묻힙니다. 개수는 지표가 갖습니다.
+    """
+    meter = RecordingMeter()
+    observer = LiveDispatchObserver(cast(Meter, meter))
+
+    with caplog.at_level(logging.WARNING):
+        for _ in range(5):
+            observer.failure(RuntimeError("끊김"))
+
+    logged = caplog.text.count("실시간 dispatch tick에 실패했습니다")
+    counted = len(meter.counters["heymoa.live_context.tick_failure"].calls)
+    assert (logged, counted) == (1, 5)
+
+
+def test_실패_종류가_바뀌면_다시_남긴다(caplog: Any) -> None:
+    meter = RecordingMeter()
+    observer = LiveDispatchObserver(cast(Meter, meter))
+
+    with caplog.at_level(logging.WARNING):
+        observer.failure(RuntimeError("하나"))
+        observer.failure(TimeoutError("둘"))
+
+    assert caplog.text.count("실시간 dispatch tick에 실패했습니다") == 2
+
+
+def test_회복하면_몇_번_이어졌는지_갚는다(caplog: Any) -> None:
+    """**실패가 조용히 끝나면 얼마나 오래였는지 로그만 봐서는 모릅니다.**"""
+    meter = RecordingMeter()
+    observer = LiveDispatchObserver(cast(Meter, meter))
+
+    with caplog.at_level(logging.WARNING):
+        for _ in range(3):
+            observer.failure(RuntimeError("끊김"))
+        observer.report(DispatchTickReport())
+
+    assert "repeated=3" in caplog.text

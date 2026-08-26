@@ -1,7 +1,7 @@
-from sqlalchemy import exists, or_, select
+from sqlalchemy import and_, exists, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
-from heymoa.application.dto.live_dispatch import LiveProgress, PreparedAttempt
+from heymoa.application.dto.live_dispatch import LiveNoteState, LiveProgress, PreparedAttempt
 from heymoa.application.dto.live_transitions import DurableTransition
 from heymoa.application.identifiers.tsid import Tsid, parse_tsid
 from heymoa.application.interfaces.live.progress import LiveProgressRepository
@@ -46,6 +46,33 @@ class PgLiveProgressRepository(LiveProgressRepository):
         async with self._session_factory() as session:
             row = await session.get(LiveContextProgressRow, str(note_id))
         return None if row is None else to_progress(row)
+
+    async def state(self, note_id: Tsid) -> LiveNoteState:
+        # attempt 는 `save_prepared` 가 progress 를 먼저 세우므로 progress 없이는 없습니다.
+        # 그래서 progress 를 왼쪽에 두고 한 번에 읽습니다.
+        statement = (
+            select(LiveContextProgressRow, LiveContextAttemptRow)
+            .select_from(LiveContextProgressRow)
+            .outerjoin(
+                LiveContextAttemptRow,
+                and_(
+                    LiveContextAttemptRow.note_id == LiveContextProgressRow.note_id,
+                    LiveContextAttemptRow.status.in_(
+                        status.value for status in UNRESOLVED_STATUSES
+                    ),
+                ),
+            )
+            .where(LiveContextProgressRow.note_id == str(note_id))
+        )
+        async with self._session_factory() as session:
+            row = (await session.execute(statement)).first()
+        if row is None:
+            return LiveNoteState(None, None)
+        progress_row, attempt_row = row
+        return LiveNoteState(
+            to_progress(progress_row),
+            None if attempt_row is None else to_attempt(attempt_row),
+        )
 
     async def pending_note_ids(self) -> tuple[Tsid, ...]:
         unresolved = exists().where(

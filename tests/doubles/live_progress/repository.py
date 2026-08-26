@@ -1,6 +1,6 @@
 from dataclasses import replace
 
-from heymoa.application.dto.live_dispatch import LiveProgress, PreparedAttempt
+from heymoa.application.dto.live_dispatch import LiveNoteState, LiveProgress, PreparedAttempt
 from heymoa.application.dto.live_transitions import DurableTransition
 from heymoa.application.identifiers.tsid import Tsid
 from heymoa.application.interfaces.live.progress import LiveProgressRepository
@@ -35,6 +35,9 @@ class FakeLiveProgressRepository(LiveProgressRepository):
 
     async def get(self, note_id: Tsid) -> LiveProgress | None:
         return self.progress.get(note_id)
+
+    async def state(self, note_id: Tsid) -> LiveNoteState:
+        return LiveNoteState(self.progress.get(note_id), self.attempts.get(note_id))
 
     async def pending_note_ids(self) -> tuple[Tsid, ...]:
         pending = (

@@ -1,5 +1,5 @@
 import pytest
-from sqlalchemy import text
+from sqlalchemy import event, text
 from sqlalchemy.exc import DBAPIError
 
 from heymoa.application.dto.live_dispatch import LiveProgress
@@ -137,3 +137,35 @@ async def test_lane_block_reconcile은_progress와_attempt를_보존하고_다�
         await store.reconcile_timeout(
             LaneBlockTransition(NOTE, LaneStatus.BLOCKED_AUTH, "인증 실패")
         )
+
+
+async def test_state는_진행과_미해결_attempt를_한_번에_읽습니다(
+    repository: RepositoryFixture,
+) -> None:
+    """**따로 읽으면 활성 회의 수만큼 왕복이 두 배가 됩니다.**
+
+    1초마다 도는 폴링이라 그 배수가 그대로 부하입니다.
+    """
+    store, factory = repository
+    prepared = attempt()
+    await store.save_prepared(prepared)
+    queries: list[str] = []
+
+    @event.listens_for(factory.kw["bind"].sync_engine, "before_cursor_execute")
+    def _count(conn, cursor, statement, parameters, context, executemany) -> None:  # type: ignore[no-untyped-def]
+        if statement.lstrip().upper().startswith("SELECT"):
+            queries.append(statement)
+
+    state = await store.state(prepared.note_id)
+
+    assert (state.progress is not None, state.attempt, len(queries)) == (True, prepared, 1)
+
+
+async def test_state는_없는_note에_둘_다_없음을_돌려줍니다(
+    repository: RepositoryFixture,
+) -> None:
+    store, _ = repository
+
+    state = await store.state(OTHER_NOTE)
+
+    assert (state.progress, state.attempt) == (None, None)

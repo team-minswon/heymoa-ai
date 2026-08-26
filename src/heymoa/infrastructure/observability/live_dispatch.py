@@ -20,6 +20,7 @@ class LiveDispatchObserver:
         self._stage_duration = self._meter.create_histogram(
             "heymoa.live_context.stage.duration", unit="ms"
         )
+        self._repeated: tuple[str, int] = ("", 0)
 
     def report(self, report: DispatchTickReport) -> None:
         try:
@@ -31,6 +32,7 @@ class LiveDispatchObserver:
             )
 
     def _report(self, report: DispatchTickReport) -> None:
+        self._recovered()
         self._ticks.add(1, {"discovery_blocked": report.discovery_blocked})
         for note in report.notes:
             error_type = observable_error_type(note.error_type)
@@ -79,15 +81,35 @@ class LiveDispatchObserver:
                 )
 
     def failure(self, error: BaseException) -> None:
+        """**지표는 매번, 로그는 처음과 회복 때만.**
+
+        1초마다 도는 루프라 server 가 내려가 있으면 같은 줄이 하루 86,400개 쌓입니다.
+        그러면 진짜 신호가 그 안에 묻힙니다. 지표는 그대로 매번 올려서 개수를 잃지 않습니다.
+        """
         try:
             error_type = type(error).__name__
-            logger.warning("실시간 dispatch tick에 실패했습니다: error_type=%s", error_type)
             self._failures.add(1, {"error_type": error_type})
+            previous, count = self._repeated
+            if previous == error_type:
+                self._repeated = (error_type, count + 1)
+                return
+            self._repeated = (error_type, 1)
+            logger.warning("실시간 dispatch tick에 실패했습니다: error_type=%s", error_type)
         except Exception as observer_error:  # noqa: BLE001
             logger.debug(
                 "실시간 dispatch 실패 지표를 남기지 못했습니다: error_type=%s",
                 type(observer_error).__name__,
             )
+
+    def _recovered(self) -> None:
+        """실패가 몇 번 이어졌는지는 회복할 때 한 줄로 갚습니다."""
+        error_type, count = self._repeated
+        if not error_type:
+            return
+        self._repeated = ("", 0)
+        logger.warning(
+            "실시간 dispatch tick이 회복했습니다: error_type=%s repeated=%d", error_type, count
+        )
 
 
 def _shown(value: int | None) -> int | str:

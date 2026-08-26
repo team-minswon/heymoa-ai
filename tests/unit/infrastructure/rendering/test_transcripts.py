@@ -81,3 +81,28 @@ def test_쓸_수_있는_행이_없으면_비어_있다() -> None:
     rendered = transcripts.markdown(Transcript(segments=(_segment("blank", "  ", 0),)))
 
     assert (rendered.text, rendered.segment_ids) == ("", {})
+
+
+def test_화자가_null이면_이름_없이_본문만_싣는다() -> None:
+    """**heymoa-server가 `"speaker": null`을 보낼 수 있습니다.**
+
+    그쪽 DTO에 `@JsonInclude(NON_NULL)`이 없어서 화자 분리 전에도 키가 나갑니다.
+    포맷을 무조건 끼우면 `None: 목요일에 배포하자`가 프롬프트에 박힙니다.
+    """
+    segment = TranscriptSegment(
+        segment_id="s1", text="목요일에 배포하자", start_ms=0, end_ms=1000, speaker=None
+    )
+
+    rendered, _ = transcripts.markdown(Transcript(segments=(segment,)))
+
+    assert rendered == "[1] 목요일에 배포하자"
+
+
+def test_화자가_빈_문자열이어도_이름_없이_싣는다() -> None:
+    segment = TranscriptSegment(
+        segment_id="s1", text="목요일에 배포하자", start_ms=0, end_ms=1000, speaker=""
+    )
+
+    rendered, _ = transcripts.markdown(Transcript(segments=(segment,)))
+
+    assert rendered == "[1] 목요일에 배포하자"

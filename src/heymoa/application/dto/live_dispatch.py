@@ -5,6 +5,7 @@ from heymoa.domain.value_objects.live_dispatch import ApplyStatus, AttemptStatus
 
 __all__ = [
     "ApplyResult",
+    "LiveNoteState",
     "MeetingDiscovery",
     "PreparedApply",
     "PreparedAttempt",
@@ -53,3 +54,15 @@ class PreparedAttempt:
 class ApplyResult:
     status: ApplyStatus
     failure: str | None = None
+
+
+@dataclass(frozen=True, slots=True)
+class LiveNoteState:
+    """한 note 의 진행 상태와 미해결 attempt 입니다. **둘을 한 번에 읽으려고 묶었습니다.**
+
+    따로 읽으면 활성 회의 수만큼 왕복이 두 배가 됩니다 — 1초마다 도는 폴링이라 그 배수가
+    그대로 부하입니다.
+    """
+
+    progress: LiveProgress | None
+    attempt: PreparedAttempt | None

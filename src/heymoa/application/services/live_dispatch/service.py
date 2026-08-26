@@ -63,7 +63,7 @@ class _Dependencies:
 
 
 class LiveDispatchService:
-    """한 tick 의 순서를 갖습니다. **273줄이지만 안 쪼갭니다** — 여기 있는 것은
+    """한 tick 의 순서를 갖습니다. **쪼개는 선을 넘었지만 안 쪼갭니다** — 여기 있는 것은
     discovery → 잠금 → 미해결 attempt → batch 마감 → snapshot → 분류 → apply 한 줄이고,
     가르면 그 순서가 파일 둘에 걸쳐 읽히게 됩니다."""
 
@@ -138,7 +138,10 @@ class LiveDispatchService:
     async def _tick_note(
         self, candidate: DispatchCandidate, timings: DispatchTimings
     ) -> DispatchNoteReport:
-        progress = await self._deps.repository.get(candidate.note_id)
+        # **한 번에 읽습니다.** 따로 부르면 활성 회의 수만큼 왕복이 두 배가 되고,
+        # 1초 폴링이라 그 배수가 그대로 부하입니다.
+        state = await self._deps.repository.state(candidate.note_id)
+        progress = state.progress
         if progress is not None and progress.lane_status is not LaneStatus.ACTIVE:
             return DispatchNoteReport(candidate.note_id, lane_status=progress.lane_status)
         try:
@@ -147,7 +150,7 @@ class LiveDispatchService:
         except (LiveContractError, ValueError) as error:
             await self._block(candidate.note_id, LaneStatus.BLOCKED_CONTRACT, error)
             return DispatchNoteReport(candidate.note_id, lane_status=LaneStatus.BLOCKED_CONTRACT)
-        attempt = await self._deps.repository.unresolved(candidate.note_id)
+        attempt = state.attempt
         if attempt is not None:
             return await self._resume(attempt, progress, timings)
         if self._completed(progress):
