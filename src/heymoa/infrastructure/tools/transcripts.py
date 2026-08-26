@@ -72,7 +72,15 @@ async def _scope_first(
     """
     everything = NoteScope(turn.workspace_id, allowed.note_ids)
     pinned = allowed.within(turn.project_ids).note_ids if turn.project_ids else ()
-    scoped = tuple(dict.fromkeys((*turn.note_ids, *pinned)))
+    # ★ **`turn.note_ids` 는 요청 본문 값입니다.** 범위 밖은 힌트라 넘어가도 되지만
+    # **워크스페이스 밖은 권한**이라 안 됩니다. 여기서 안 거르면 아무도 안 거릅니다 --
+    # `NoteScope.workspace_id` 는 질의에 안 쓰이고(`transcript_embeddings` 에 workspace
+    # 컬럼이 없습니다) SQL 은 `note_id in (...)` 하나로만 좁힙니다.
+    #
+    # `pinned` 는 `allowed.within(...)` 을 지나 이미 안전하고, 넓히는 2차 패스도
+    # `everything` 이라 안전합니다. **1차만 뚫려 있었습니다.**
+    inside_workspace = tuple(note_id for note_id in turn.note_ids if allowed.allows(note_id))
+    scoped = tuple(dict.fromkeys((*inside_workspace, *pinned)))
     if not scoped:
         return await deps.search.find_similar(everything, query, want)
 

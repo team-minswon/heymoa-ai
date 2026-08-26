@@ -102,6 +102,38 @@ async def test_워크스페이스_밖은_그대로_거절한다() -> None:
     assert NOT_IN_WORKSPACE in await _read(_context(note_ids=(IN_SCOPE,)), ELSEWHERE)
 
 
+async def test_범위에_남의_워크스페이스_노트를_붙여도_검색이_안_본다() -> None:
+    """★ **못 넘는 선은 워크스페이스 하나입니다.**
+
+    `noteIds` 는 요청 본문 값이라 무엇이든 들어올 수 있습니다. 범위 밖은 힌트라 넘어가도
+    되지만 **워크스페이스 밖은 권한**이라 안 됩니다 — `notes.read` 는 `allowed.allows` 로
+    막는데, 검색의 **1차 패스**는 `turn.note_ids` 를 날것으로 씁니다.
+
+    그리고 `NoteScope.workspace_id` 는 질의에 안 쓰입니다 —
+    `transcript_embeddings` 에 workspace 컬럼이 없어 `note_id in (...)` 하나로만 거릅니다.
+    **그래서 여기서 안 거르면 아무도 안 거릅니다.**
+
+    spec 의 완료 기준: 「범위가 붙은 턴의 `transcripts.search` 가 범위 밖 회의록도 결과에
+    낼 수 있다. **워크스페이스 밖은 못 낸다**」
+    """
+    search = _Search()
+
+    await _search(_context(note_ids=(IN_SCOPE, ELSEWHERE)), search)
+
+    # 1차든 2차든, 어느 왕복에도 워크스페이스 밖 id 가 실리면 안 된다.
+    for scope in search.scopes:
+        assert ELSEWHERE not in scope.note_ids
+
+
+async def test_범위에_붙어도_워크스페이스_밖이면_못_읽는다() -> None:
+    """**순서가 규칙입니다** — 워크스페이스 검사가 범위 검사보다 먼저입니다.
+
+    「범위에 붙었으니 통과」로 바꾸면 요청 본문 하나로 남의 회의록이 열립니다.
+    `test_워크스페이스_밖은_그대로_거절한다` 는 범위에 **안 붙은** 경우라 이 갈래를 안 지납니다.
+    """
+    assert NOT_IN_WORKSPACE in await _read(_context(note_ids=(IN_SCOPE, ELSEWHERE)), ELSEWHERE)
+
+
 async def test_붙인_범위를_먼저_본다() -> None:
     """★ **한 번에 다 던지면 거리순 상한이 전역이라** 범위 밖이 더 가깝다는 이유로
     붙인 회의록을 결과에서 통째로 밀어냅니다 — 지목한 A 를 아예 안 본 답이 나옵니다."""

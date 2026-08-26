@@ -1,0 +1,71 @@
+"""프롬프트가 범위를 **힌트로** 말하는가.
+
+범위를 경계에서 힌트로 뒤집은 것(`01-턴 §7`)은 **코드와 프롬프트 둘 다** 고쳐야 성립합니다.
+실제로 코드만 고치고 프롬프트를 「범위 밖 회의록을 열려고 하지 마세요」로 남겨 둔 커밋이
+있었고, **그 커밋은 주 경로에서 통째로 무효였습니다** — 도구가 열어 줘도 모델이 안 엽니다.
+
+무료 검사 어디도 그것을 안 잡았습니다. 유료 eval 도 못 잡습니다 — 넓히기를 태우는 케이스가
+골든셋에 없습니다. **이 파일이 그 자리를 막습니다.**
+
+문장을 통째로 못 박지 않습니다. 문구는 다듬을 수 있어야 하고, 그러면 그것은 거울이 됩니다.
+**금지 어법이 없는가**와 **허용 어법이 있는가** 둘만 봅니다.
+"""
+
+import re
+
+import pytest
+
+from heymoa.infrastructure.config.policies import load_prompts
+
+PROMPTS = load_prompts()
+
+CHAT_PROMPTS = tuple(name for name in PROMPTS if name.startswith("chat/"))
+
+FORBIDDING = (
+    # 실제로 있었던 문장과 그 변형입니다. 「밖을 보지 마라」로 읽히는 어법.
+    re.compile(r"범위\s*밖.{0,20}(열려고|보려고|찾으려고).{0,10}(하지|말)"),
+    re.compile(r"범위\s*(안|내)에서만"),
+    re.compile(r"범위를?\s*(넘|벗어나)지\s*(말|않)"),
+    re.compile(r"범위\s*밖은?\s*(보지|읽지|열지)\s*(말|않)"),
+)
+
+ALLOWING = (
+    "담장이 아닙니다",
+    "넘어가도",
+    "열어도 됩니다",
+)
+
+
+@pytest.mark.parametrize("name", CHAT_PROMPTS)
+def test_챗_프롬프트가_범위를_담장으로_말하지_않는다(name: str) -> None:
+    """★ **금지 어법이 하나라도 있으면 그 프롬프트는 뒤집기 이전입니다.**"""
+    body = PROMPTS[name]
+    hit = next((p.pattern for p in FORBIDDING if p.search(body)), None)
+
+    assert hit is None, (
+        f"{name} 에 범위를 담장으로 말하는 어법이 남았습니다 (패턴: {hit}).\n"
+        "범위는 먼저 볼 곳이지 못 넘는 선이 아닙니다 — 못 넘는 선은 워크스페이스 하나입니다."
+    )
+
+
+def test_범위를_쓰는_프롬프트가_넓혀도_된다고_말한다() -> None:
+    """★ **금지가 없는 것만으로는 부족합니다.** 아무 말도 안 하면 모델은 범위를 담장으로
+    읽습니다 — 「이 회의록들을 보라」는 문장 자체가 그렇게 읽힙니다. **명시적으로 허용**해야
+    도구가 열어 주는 것을 실제로 씁니다."""
+    body = PROMPTS["chat/scoped"]
+
+    assert any(phrase in body for phrase in ALLOWING), (
+        "chat/scoped 가 「넓혀도 된다」를 명시하지 않습니다. "
+        "도구는 열어 주는데 모델이 안 열면 뒤집기가 무효입니다."
+    )
+
+
+def test_넓혀_봤으면_어디서_찾았는지_밝히라고_말한다() -> None:
+    """★ **넓힌 것을 조용히 넓히면 사용자는 자기가 붙인 것만 봤다고 믿습니다.**
+
+    `message_end.refs` 가 기계 쪽 알림이고, 이 문장이 답변 본문 쪽 알림입니다.
+    묻는 카드(`scopeMiss`)를 없앤 자리를 이 둘이 나눠 받습니다.
+    """
+    body = PROMPTS["chat/scoped"]
+
+    assert "어느 회의" in body, "범위 밖에서 찾았을 때 출처를 밝히라는 지시가 없습니다."
