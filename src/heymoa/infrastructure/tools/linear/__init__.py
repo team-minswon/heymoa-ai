@@ -10,11 +10,14 @@ from heymoa.infrastructure.tools.linear.issues import (
     build_search_issues,
     build_update_issue,
     summarize_create_issue,
+    summarize_search_issues,
     summarize_update_issue,
 )
 from heymoa.infrastructure.tools.linear.options import (
     build_list_team_options,
     build_list_teams,
+    summarize_list_team_options,
+    summarize_list_teams,
 )
 from heymoa.infrastructure.tools.spec import ToolSpec
 
@@ -29,6 +32,7 @@ SPECS: tuple[ToolSpec, ...] = (
         kind="read",
         credential=CREDENTIAL,
         build=build_list_teams,
+        summarize=summarize_list_teams,
     ),
     ToolSpec(
         name="linear.list_team_options",
@@ -36,6 +40,7 @@ SPECS: tuple[ToolSpec, ...] = (
         kind="read",
         credential=CREDENTIAL,
         build=build_list_team_options,
+        summarize=summarize_list_team_options,
     ),
     ToolSpec(
         name="linear.search_issues",
@@ -43,6 +48,7 @@ SPECS: tuple[ToolSpec, ...] = (
         kind="read",
         credential=CREDENTIAL,
         build=build_search_issues,
+        summarize=summarize_search_issues,
     ),
     ToolSpec(
         name="linear.create_issue",

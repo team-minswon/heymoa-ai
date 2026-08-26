@@ -9,10 +9,8 @@ from heymoa.infrastructure.agent.chatbot.state import (
     HANDOFF,
     PROVIDER_MESSAGES,
     STEPS,
-    TURN_CONTENT,
     ProviderState,
 )
-from heymoa.infrastructure.agent.chatbot.text import text_of
 from heymoa.infrastructure.agent.nodes import Node
 from heymoa.infrastructure.llm.prompts import (
     PromptSource,
@@ -65,13 +63,14 @@ def build_model_node(
         # provider의 왕복도 사용자가 기다린 왕복입니다. 오케스트레이터와 같이 셉니다.
         if response.tool_calls:
             metrics.count_tool_batch()
-        # 도구를 부를 때의 계획 문장만 사용자에게 흘립니다. 마지막 답은 오케스트레이터가
-        # 다시 쓰므로 여기서 흘리면 같은 말이 두 번 나갑니다.
-        content = text_of(response.content) if response.tool_calls else ""
+        # **`TURN_CONTENT` 를 안 건드립니다.** 여기 문장은 계획이지 답이 아니고, 사용자에게
+        # 흘리는 일은 `ThinkingDelta` 가 이미 합니다(`stream/events.py` 의 `_flush`).
+        # 예전에는 계획도 `TextDelta` 로 나가서 이 줄이 유일한 통로였는데, 채널을 가를 때
+        # 스트림만 갈리고 이 줄이 남았습니다 — 그래서 같은 문장이 접이식과 답변 본문에 두 벌
+        # 서고, `message_end.content` 를 그대로 저장하는 히스토리에도 남았습니다.
         return {
             PROVIDER_MESSAGES: [response],
             STEPS: state.get(STEPS, 0) + 1,
-            TURN_CONTENT: state.get(TURN_CONTENT, "") + content,
         }
 
     return call_model

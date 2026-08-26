@@ -65,30 +65,46 @@ def _finished(message: ToolMessage, node: str = RUNS_TOOLS) -> ToolFinished:
     return found[0]
 
 
+WRITES = "linear_create_issue"
+"""쓰기 도구입니다. **본문이 곧 사람이 읽을 한 줄**이라 요약으로 나갑니다."""
+
+
+def test_조회_결과의_본문은_요약으로_안_나간다() -> None:
+    """★ 조회 도구가 모델에게 돌려주는 것은 **덤프**이지 사람이 읽을 한 줄이 아닙니다.
+
+    그대로 실으면 화면의 「단계」에 전사 토막과 회의록 마크다운이 통째로 앉습니다 —
+    잘라 놓아서 문장 중간에서 끊기기까지 합니다. 무엇을 하는 중인지는 `tool_call_start`
+    의 `summarize` 가 이미 말했고, 여기서 더할 것이 없으면 안 더합니다.
+    """
+    event = _finished(_tool_message("# 8/24 팀 회의 ## 요약 - 회의 맥락 변경 시 ..."))
+
+    assert event.summary is None
+
+
 def test_요약에서_UUID를_가린다() -> None:
-    """`linear_list_teams`류가 돌려주는 `· id: <uuid>`가 SSE로 나가면 안 됩니다."""
-    event = _finished(_tool_message(f"- App (APP) · id: {UUID}"))
+    """쓰기 결과에 섞여 오는 `· id: <uuid>`가 SSE로 나가면 안 됩니다."""
+    event = _finished(_tool_message(f"- App (APP) · id: {UUID}", WRITES))
 
     assert UUID not in str(event.summary)
 
 
 def test_UUID를_가려도_이름은_남는다() -> None:
     """이름째로 삼키면 사용자가 무엇을 봤는지 모릅니다."""
-    event = _finished(_tool_message(f"- App (APP) · id: {UUID}"))
+    event = _finished(_tool_message(f"- App (APP) · id: {UUID}", WRITES))
 
     assert "App" in str(event.summary)
 
 
 def test_라벨_없는_UUID도_가린다() -> None:
     """`· id:` 라벨을 안 붙인 새 도구가 와도 표준 UUID 형식이면 가려야 합니다."""
-    event = _finished(_tool_message(f"team {UUID} 선택됨"))
+    event = _finished(_tool_message(f"team {UUID} 선택됨", WRITES))
 
     assert UUID not in str(event.summary)
 
 
 def test_이슈_식별자와_링크는_안_지운다() -> None:
     """`APP-1`도 URL도 UUID 형식이 아니라 그대로 남아야 합니다."""
-    event = _finished(_tool_message("APP-1 이슈를 만들었습니다: http://x/1"))
+    event = _finished(_tool_message("APP-1 이슈를 만들었습니다: http://x/1", WRITES))
 
     assert event.summary == "APP-1 이슈를 만들었습니다: http://x/1"
 
@@ -103,8 +119,8 @@ def test_링크는_도구가_정한다() -> None:
 
 
 def test_요약이_길면_자른다() -> None:
-    """SSE 프레임 하나가 조회 결과 전문을 실어 나르면 안 됩니다."""
-    event = _finished(_tool_message("가" * 1000))
+    """SSE 프레임 하나가 결과 전문을 실어 나르면 안 됩니다."""
+    event = _finished(_tool_message("가" * 1000, WRITES))
 
     assert len(str(event.summary)) == SUMMARY_CHARS
 

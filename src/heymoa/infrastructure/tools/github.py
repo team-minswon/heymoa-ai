@@ -97,9 +97,23 @@ def _issue_line(item: Mapping[str, Any]) -> str:
     )
 
 
+def summarize_list_repos(args: Mapping[str, Any]) -> str:
+    """★ **시제를 안 씁니다.** 이 한 줄은 도는 동안과 끝난 뒤 **양쪽에서** 그대로 서 있습니다
+    (`tool_call_result` 는 조회 결과 본문을 안 싣습니다). 「…하는 중」이면 체크 표시가 붙은
+    완료된 줄에 「검색 중」이 남습니다. 도는지 끝났는지는 web 의 빛과 점이 말합니다."""
+    return "GitHub 저장소 목록"
+
+
+def summarize_search_issues(args: Mapping[str, Any]) -> str:
+    term = one_line(args.get("term"))
+    return f'GitHub 이슈 검색 · "{term}"' if term else "GitHub 이슈 검색"
+
+
 def summarize_create_issue(args: Mapping[str, Any]) -> str:
+    """★ **계약 이름을 안 쓴다.** 승인 카드의 「무엇을 승인하나」다 — 사람에게 동의를
+    구하는 자리에 함수 이름이 서 있으면 안 된다."""
     title = one_line(args.get("title"))
-    return f"github.create_issue: {title}" if title else "github.create_issue"
+    return f"GitHub 이슈 만들기 · {title}" if title else "GitHub 이슈 만들기"
 
 
 SPECS: tuple[ToolSpec, ...] = (
@@ -109,6 +123,7 @@ SPECS: tuple[ToolSpec, ...] = (
         kind="read",
         credential=CREDENTIAL,
         build=build_list_repos,
+        summarize=summarize_list_repos,
     ),
     ToolSpec(
         name="github.search_issues",
@@ -116,6 +131,7 @@ SPECS: tuple[ToolSpec, ...] = (
         kind="read",
         credential=CREDENTIAL,
         build=build_search_issues,
+        summarize=summarize_search_issues,
     ),
     ToolSpec(
         name="github.create_issue",

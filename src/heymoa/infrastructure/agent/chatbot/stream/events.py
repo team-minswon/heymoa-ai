@@ -161,16 +161,26 @@ class GraphEvents:
         return ToolFinished(
             tool_call_id=call_id,
             status=ToolStatus.ERROR if failed else ToolStatus.SUCCESS,
-            summary=_summary(message, result),
+            summary=self._summary(message, result),
             url=result.url if result is not None else None,
         )
 
+    def _summary(self, message: ToolMessage, result: ToolResult | None) -> str | None:
+        """카드에 쓸 한 줄입니다. **없으면 안 만듭니다.**
 
-def _summary(message: ToolMessage, result: ToolResult | None) -> str:
-    """카드에 쓸 한 줄입니다. 우리 도구가 만든 것이 아니면 본문을 안 싣습니다.
+        ★ **조회 도구의 본문은 여기 안 실립니다.** 그것은 모델에게 주려고 쓴 덤프이지
+        사람이 읽을 한 줄이 아닙니다 — 전사 토막, 회의록 마크다운, `- App (APP) · id:`
+        같은 것이 그대로, 200자에서 문장 중간에 끊긴 채 화면의 「단계」에 앉았습니다.
+        무엇을 하는 중인지는 `tool_call_start` 의 `summarize` 가 이미 말했고, 결과가
+        더할 말이 없으면 안 더하는 것이 맞습니다.
 
-    거절과 예외 본문은 모델에게 다시 시키려고 쓴 문장이라 도구 이름 목록이 들어 있습니다.
-    """
-    if result is None and message.status == "error":
-        return TOOL_FAILED
-    return _UUID.sub("", str(message.content))[:SUMMARY_CHARS]
+        쓰기 도구는 다릅니다. 그쪽 본문은 「APP-1 이슈를 만들었습니다」처럼 **처음부터
+        사람에게 쓴 문장**이라 그대로 싣습니다.
+
+        거절과 예외 본문은 모델에게 다시 시키려고 쓴 문장이라 도구 이름 목록이 들어 있습니다.
+        """
+        if result is None and message.status == "error":
+            return TOOL_FAILED
+        if not self._catalog.is_write(str(message.name)):
+            return None
+        return _UUID.sub("", str(message.content))[:SUMMARY_CHARS]

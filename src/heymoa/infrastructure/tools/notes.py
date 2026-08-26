@@ -53,8 +53,9 @@ def build_notes_read(deps: ToolDeps) -> BaseTool:
 
 
 def summarize_read(args: Mapping[str, Any]) -> str:
-    note_id = one_line(args.get("note_id"))
-    return f"회의록 읽는 중 ({note_id})" if note_id else "회의록 읽는 중"
+    """★ **시제도 id 도 안 씁니다.** 시제는 완료된 줄에서 거짓말이 되고, id 는 사람 말이
+    아닙니다 — 어느 회의록인지는 바로 아래 칩(`target`)이 이미 말합니다."""
+    return "회의록 읽기"
 
 
 def target_read(args: Mapping[str, Any]) -> ToolTarget | None:
