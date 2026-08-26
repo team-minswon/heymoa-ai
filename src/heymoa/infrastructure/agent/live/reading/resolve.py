@@ -155,7 +155,7 @@ def _result(
     drops = (*resolution.drops, *projected.drops)
 
     return ClassificationResult(
-        # 포화는 **모델이 낸 명제 수**로 잽니다. RESOLVE 묶기가 delta 수를 줄입니다.
+        # server 가 `deltas + drops` 로 다시 계산합니다. 다르면 apply 전체가 거절됩니다.
         raw_delta_count=projected.raw_count,
         deltas=resolution.deltas,
         drops=drops,

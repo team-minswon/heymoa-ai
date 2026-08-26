@@ -22,6 +22,7 @@ content 가 바뀌면 해시가 바뀌어 새로 임베딩합니다 — 옛 벡�
 import asyncio
 import hashlib
 import time
+from collections import OrderedDict
 from collections.abc import Callable, Sequence
 from typing import Protocol
 
@@ -37,18 +38,31 @@ class EmbeddingSource(Protocol):
     async def aembed_query(self, text: str) -> list[float]: ...
 
 
+MAX_ENTRIES = 4096
+"""담아 둘 후보 벡터 수입니다.
+
+분류기는 프로세스 하나가 회의 전부를 처리합니다. 상한이 없으면 지나간 회의의 벡터가
+영영 남아 메모리가 회의 수에 비례해 늡니다. 넘으면 오래 넣은 것부터 버립니다 —
+한 회의의 후보는 100 남짓이라 진행 중인 회의가 밀려나지 않습니다.
+"""
+
+
 def _key(text: str) -> str:
     return hashlib.sha256(text.encode()).hexdigest()
 
 
 class VectorCache:
-    """내용 해시로 후보 벡터를 재사용합니다. 세션 하나가 한 인스턴스를 씁니다."""
+    """내용 해시로 후보 벡터를 재사용합니다. 담는 수에 상한이 있습니다(`MAX_ENTRIES`)."""
 
     def __init__(
-        self, source: EmbeddingSource, monotonic: Callable[[], float] = time.perf_counter
+        self,
+        source: EmbeddingSource,
+        monotonic: Callable[[], float] = time.perf_counter,
+        max_entries: int = MAX_ENTRIES,
     ) -> None:
         self._source = source
-        self._by_hash: dict[str, tuple[float, ...]] = {}
+        self._max_entries = max_entries
+        self._by_hash: OrderedDict[str, tuple[float, ...]] = OrderedDict()
         self._monotonic = monotonic
         self._pending: set[asyncio.Task[None]] = set()
         self._inflight: set[str] = set()
@@ -107,10 +121,18 @@ class VectorCache:
                 self._inflight.discard(_key(text))
             self.warm_ms.append(round((self._monotonic() - started) * 1000))
             return
-        for text, vector in zip(texts, vectors, strict=True):
-            self._by_hash[_key(text)] = tuple(vector)
+        # 응답 길이가 요청과 다를 수 있습니다. 짧으면 못 받은 것은 안 담고 다음 cycle 이
+        # 다시 던지게 둡니다 — 여기서 터지면 그 해시가 영영 `_inflight` 에 남습니다.
+        for text, vector in zip(texts, vectors, strict=False):
+            self._store(_key(text), tuple(vector))
+        for text in texts:
             self._inflight.discard(_key(text))
         self.warm_ms.append(round((self._monotonic() - started) * 1000))
+
+    def _store(self, key: str, vector: tuple[float, ...]) -> None:
+        self._by_hash[key] = vector
+        while len(self._by_hash) > self._max_entries:
+            self._by_hash.popitem(last=False)
 
     async def drain(self) -> None:
         """던져둔 것을 마저 기다립니다. 세션이 끝날 때와 테스트에서만 씁니다."""

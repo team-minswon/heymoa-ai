@@ -191,8 +191,12 @@ def test_어긴_항목은_사유로_남는다() -> None:
     assert [drop.reason for drop in projected.drops] == [DropReason.SCHEMA_INVALID]
 
 
-def test_포화는_delta_수가_아니라_모델이_낸_항목_수로_잰다() -> None:
-    """RESOLVE 묶기가 delta 수를 줄이므로 투영 뒤 개수로 재면 포화를 놓칩니다."""
+def test_raw_count는_묶은_뒤의_delta_수다() -> None:
+    """server 가 `deltas + drops` 로 다시 계산해 대조합니다.
+
+    모델이 낸 항목 수를 보내면 RESOLVE 로 묶인 cycle 마다 그 대조가 어긋나서 apply 전체가
+    `REJECTED_INVALID` 입니다. 묶기 전 개수를 알고 싶으면 `semantic_unit_count` 입니다.
+    """
     slots = (_head(1, kind=CandidateKind.QUESTION),)
 
     projected = _project(
@@ -203,4 +207,11 @@ def test_포화는_delta_수가_아니라_모델이_낸_항목_수로_잰다() -
         slots=slots,
     )
 
-    assert (len(projected.deltas), projected.raw_count) == (1, 2)
+    assert (len(projected.deltas), projected.raw_count) == (1, 1)
+
+
+def test_raw_count는_버린_것까지_센다() -> None:
+    """drop 도 `deltas + drops` 의 한쪽입니다. 빼면 같은 대조가 어긋납니다."""
+    projected = _project(creates=[_create(), _create(content="")])
+
+    assert (len(projected.deltas), len(projected.drops), projected.raw_count) == (1, 1, 2)

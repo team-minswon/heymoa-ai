@@ -50,8 +50,11 @@ class ProjectedOutput:
     drops: tuple[DroppedDelta, ...]
 
     raw_count: int
-    """모델이 낸 항목 수입니다. 계약을 어겨 버린 것도 셉니다 — 포화 판정이 이것으로 가는데
-    RESOLVE 묶기가 delta 수를 줄여서, 투영 뒤 개수로 재면 포화를 놓칩니다."""
+    """낸 delta 수입니다. 버린 것도 셉니다.
+
+    server 가 `deltas + drops` 로 다시 계산해 대조하므로 이 둘의 합이어야 합니다.
+    **모델이 몇 개의 명제를 냈는지는 `semantic_unit_count` 가 셉니다** — RESOLVE 는
+    답 하나마다 1 을 먹어서 묶여도 개수가 안 줄어듭니다."""
 
     analysis: str = ""
     """투영은 나르기만 합니다. 기록층이 받아야 침묵한 cycle이 왜 침묵했는지 볼 수 있습니다.
@@ -84,7 +87,10 @@ def project(
         DroppedDelta(len(deltas) + position, DropReason.SCHEMA_INVALID, item.raw)
         for position, item in enumerate(parsed.dropped)
     )
-    return ProjectedOutput(tuple(deltas), malformed, parsed.count, parsed.analysis)
+    # **모델이 낸 항목 수가 아니라 낸 delta 수입니다.** RESOLVE 묶기가 항목 둘을 하나로
+    # 만드는데, server 는 이 값을 `deltas + drops` 로 다시 계산해 대조합니다. 항목 수를
+    # 보내면 묶인 cycle 마다 apply 전체가 `REJECTED_INVALID` 입니다.
+    return ProjectedOutput(tuple(deltas), malformed, len(deltas) + len(malformed), parsed.analysis)
 
 
 def _ordinal(slots: Sequence[CandidateHead], slot: int) -> int:
