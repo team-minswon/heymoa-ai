@@ -1,0 +1,48 @@
+schemaVersion: 1
+algorithm: SHA-256
+canonicalization: RFC-8785-JCS
+unicodeNormalization: NFC
+excludedFields: [payloadHash]
+timestampFormat: UTC-millisecond
+
+valid:
+  - id: nfc-raw-delta
+    sourceJson: >-
+      {"schemaVersion":1,"payloadHash":"ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff","drops":[{"rawDelta":{"\u0065\u0301":"Cafe\u0301"}}],"runCompletedAt":"2026-08-21T01:02:03.456Z","runStartedAt":"2026-08-21T01:02:03.123Z"}
+    canonicalJson: >-
+      {"drops":[{"rawDelta":{"é":"Café"}}],"runCompletedAt":"2026-08-21T01:02:03.456Z","runStartedAt":"2026-08-21T01:02:03.123Z","schemaVersion":1}
+    canonicalUtf8Hex: 7b2264726f7073223a5b7b2272617744656c7461223a7b22c3a9223a22436166c3a9227d7d5d2c2272756e436f6d706c657465644174223a22323032362d30382d32315430313a30323a30332e3435365a222c2272756e537461727465644174223a22323032362d30382d32315430313a30323a30332e3132335a222c22736368656d6156657273696f6e223a317d
+    sha256: f4e08e867e829eef2f1d3af96331f82ac3dc32bce0028ead3c6552a96c8f9a60
+
+  - id: context-from-sequence-number
+    sourceJson: '{"schemaVersion":1,"payloadHash":"ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff","contextFromSequence":10}'
+    canonicalJson: '{"contextFromSequence":10,"schemaVersion":1}'
+    canonicalUtf8Hex: 7b22636f6e7465787446726f6d53657175656e6365223a31302c22736368656d6156657273696f6e223a317d
+    sha256: 3d535239b1f95e81f896d731e0e30c1f4b22c47e686d020fe5f591f2a413ddae
+  - id: context-from-sequence-null
+    sourceJson: '{"schemaVersion":1,"payloadHash":"ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff","contextFromSequence":null}'
+    canonicalJson: '{"contextFromSequence":null,"schemaVersion":1}'
+    canonicalUtf8Hex: 7b22636f6e7465787446726f6d53657175656e6365223a6e756c6c2c22736368656d6156657273696f6e223a317d
+    sha256: 1b732bd86357acbb47ce01dc853016c2d6a3e9a8012fcb103db2ce9fddede4d1
+  - id: legacy-context-from-sequence-omission
+    sourceJson: '{"schemaVersion":1,"payloadHash":"ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff"}'
+    canonicalJson: '{"schemaVersion":1}'
+    canonicalUtf8Hex: 7b22736368656d6156657273696f6e223a317d
+    sha256: 0e9561cfb83d50990a103b3896fe249a11fe27fa28985448187f93ec12116d72
+
+invalid:
+  - id: duplicate-key-before-normalization
+    reason: DUPLICATE_KEY
+    sourceJson: '{"schemaVersion":1,"drops":[],"drops":[]}'
+  - id: duplicate-key-after-normalization
+    reason: NFC_KEY_COLLISION
+    sourceJson: '{"schemaVersion":1,"rawDelta":{"\u0065\u0301":1,"é":2}}'
+  - id: positive-infinity
+    reason: NON_FINITE_NUMBER
+    sourceJson: '{"schemaVersion":1,"rawDelta":{"value":Infinity}}'
+  - id: non-interoperable-integer
+    reason: NON_JCS_NUMBER
+    sourceJson: '{"schemaVersion":1,"rawDelta":{"value":9007199254740993}}'
+  - id: sub-millisecond-timestamp
+    reason: INVALID_TIMESTAMP
+    sourceJson: '{"schemaVersion":1,"runStartedAt":"2026-08-21T01:02:03.1234Z"}'
