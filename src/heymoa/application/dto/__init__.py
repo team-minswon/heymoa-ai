@@ -16,19 +16,10 @@ from heymoa.application.dto.live_context import (
     ShortlistedCandidate,
     TranscriptSegment,
 )
-from heymoa.application.dto.live_dispatch import (
-    ApplyResult,
-    CommittedSegment,
-    LiveProgress,
-    MeetingDiscovery,
-    PreparedApply,
-    PreparedAttempt,
-    SegmentPage,
-)
+from heymoa.application.dto.live_segments import CommittedSegment, SegmentPage
 
 __all__ = [
     "AmendDelta",
-    "ApplyResult",
     "CandidateHead",
     "ClassificationResult",
     "ClassificationSnapshot",
@@ -36,10 +27,6 @@ __all__ = [
     "CorrectDelta",
     "CreateDelta",
     "DroppedDelta",
-    "LiveProgress",
-    "MeetingDiscovery",
-    "PreparedApply",
-    "PreparedAttempt",
     "ReaffirmDelta",
     "RenderedLine",
     "ResolvedDelta",

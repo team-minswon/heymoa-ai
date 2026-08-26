@@ -126,16 +126,6 @@ class RuntimeSettings(EnvSettings):
         alias="MAX_CHUNK_SIZE",
         description="색인 조각의 토큰 상한입니다. 임베딩 모델이 바뀌면 같이 바뀝니다.",
     )
-    live_context_enabled: bool = Field(default=False, alias="LIVE_CONTEXT_ENABLED")
-    live_context_token_threshold: int = Field(
-        default=150, gt=0, alias="LIVE_CONTEXT_TOKEN_THRESHOLD"
-    )
-    live_context_time_threshold_seconds: float = Field(
-        default=15.0, gt=0, alias="LIVE_CONTEXT_TIME_THRESHOLD_SECONDS"
-    )
-    live_context_poll_interval_seconds: float = Field(
-        default=1.0, gt=0, alias="LIVE_CONTEXT_POLL_INTERVAL_SECONDS"
-    )
 
 
 class ObservabilitySettings(EnvSettings):

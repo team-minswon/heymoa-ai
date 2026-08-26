@@ -2,11 +2,15 @@ from heymoa.application.policies.nodes import Effort, NodeSpec
 
 __all__ = [
     "LIVE_CONTEXT_NODE",
+    "MAX_CONTEXT_SEGMENTS",
     "LIVE_MAX_COMPLETION_TOKENS",
     "LIVE_SERVICE_TIER",
     "configured_model_version",
 ]
 
+
+MAX_CONTEXT_SEGMENTS = 40
+"""batch 앞에 붙여 주는 이전 발화의 최대 개수입니다."""
 
 LIVE_MAX_COMPLETION_TOKENS = 1024
 """실시간 구조화 응답이 reasoning tail로 8초 cycle을 넘지 않게 하는 상한입니다."""

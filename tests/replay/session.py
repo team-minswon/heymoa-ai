@@ -20,11 +20,11 @@ from heymoa.application.dto.live_context import (
     ClassificationSnapshot,
     TranscriptSegment,
 )
-from heymoa.application.dto.live_dispatch import CommittedSegment, SegmentPage
+from heymoa.application.dto.live_segments import CommittedSegment, SegmentPage
 from heymoa.application.identifiers.tsid import Tsid, new_tsid
 from heymoa.application.interfaces.live.tokenizer import TokenCodec
 from heymoa.application.policies.live_batching import select_batch
-from heymoa.domain.value_objects.live_dispatch import BatchGate
+from heymoa.domain.value_objects.live_batching import BatchGate
 from tests.replay.ledger import LedgerViolationError, ReferenceLedger
 
 __all__ = ["Cycle", "ReplayReport", "Utterance", "replay_session"]

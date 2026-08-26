@@ -2,10 +2,8 @@ import httpx
 from langgraph.checkpoint.postgres.aio import AsyncPostgresSaver
 from sqlalchemy.ext.asyncio import AsyncEngine
 
-from heymoa.application.interfaces.live.classifier import ContextClassifier
 from heymoa.application.interfaces.transcript_search import TranscriptSearch
 from heymoa.application.services.chat_message import ChatMessageService
-from heymoa.application.services.live_dispatch import LiveDispatchService
 from heymoa.application.services.transcript_analysis import TranscriptAnalysisService
 from heymoa.application.services.transcript_indexing import TranscriptIndexingService
 from heymoa.application.services.turn_context import TurnScopedContexts
@@ -19,11 +17,8 @@ from heymoa.infrastructure.llm.prompts import (
     PromptSource,
 )
 from heymoa.infrastructure.llm.registry import ModelRegistry
-from heymoa.infrastructure.llm.tokenizer import TiktokenCodec
-from heymoa.infrastructure.observability.live_dispatch import LiveDispatchObserver
 from heymoa.infrastructure.persistence.analysis_archive import PgAnalysisArchive
 from heymoa.infrastructure.persistence.engine import create_session_factory
-from heymoa.infrastructure.persistence.live_context import PgLiveProgressRepository
 from heymoa.infrastructure.persistence.locks import PgSingleFlight, PgTurnLock
 from heymoa.infrastructure.persistence.search import (
     PgTranscriptIndex,
@@ -33,40 +28,11 @@ from heymoa.infrastructure.policies.loading import (
     load_chat_policy,
 )
 from heymoa.infrastructure.server.context_source import HttpContextSource
-from heymoa.infrastructure.server.live_context import HttpLiveContext
-from heymoa.infrastructure.server.live_context_payload import CanonicalApplyPayloadCodec
 from heymoa.infrastructure.server.notifier import HttpAnalysisNotifier
 from heymoa.infrastructure.tools import default_catalog
 from heymoa.infrastructure.tools.catalog import ToolDeps
-from heymoa.infrastructure.workers.live_dispatch import LiveDispatchWorker
 
-__all__ = ["build_analysis", "build_chat", "live_dispatch"]
-
-
-def live_dispatch(
-    settings: Settings,
-    engine: AsyncEngine,
-    server: httpx.AsyncClient,
-    classifier: ContextClassifier,
-    tokenizer: TiktokenCodec,
-) -> LiveDispatchWorker:
-    remote = HttpLiveContext(server)
-    service = LiveDispatchService(
-        remote,
-        remote,
-        classifier,
-        CanonicalApplyPayloadCodec(),
-        PgLiveProgressRepository(create_session_factory(engine)),
-        tokenizer,
-        PgSingleFlight(engine),
-        token_threshold=settings.runtime.live_context_token_threshold,
-        time_threshold_seconds=settings.runtime.live_context_time_threshold_seconds,
-    )
-    return LiveDispatchWorker(
-        service,
-        LiveDispatchObserver(),
-        interval_seconds=settings.runtime.live_context_poll_interval_seconds,
-    )
+__all__ = ["build_analysis", "build_chat"]
 
 
 def build_chat(

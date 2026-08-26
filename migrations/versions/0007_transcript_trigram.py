@@ -6,16 +6,16 @@ GIN을 얹는다.
 `%` 연산자가 GIN을 타고, 문턱은 `pg_trgm.similarity_threshold`로 세션에 건다.
 `WHERE similarity(...) >= 문턱`으로 쓰면 전수 계산이라 질의당 5초다.
 
-Revision ID: 0008
-Revises: 0007
+Revision ID: 0007
+Revises: 0006
 """
 
 from collections.abc import Sequence
 
 from alembic import op
 
-revision: str = "0008"
-down_revision: str | None = "0007"
+revision: str = "0007"
+down_revision: str | None = "0006"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 

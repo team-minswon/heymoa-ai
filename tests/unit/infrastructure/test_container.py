@@ -13,10 +13,9 @@ from pydantic import SecretStr
 
 from heymoa.application.interfaces.live.classifier import ContextClassifier
 from heymoa.infrastructure import container
-from heymoa.infrastructure.config.settings import ObservabilitySettings, RuntimeSettings
+from heymoa.infrastructure.config.settings import ObservabilitySettings
 from heymoa.infrastructure.llm import drift
 from heymoa.infrastructure.llm.prompts import ProductionPrompts, PromptSource
-from heymoa.infrastructure.workers.live_dispatch import LiveDispatchWorker
 
 
 def _observability(*, tracing: bool) -> ObservabilitySettings:
@@ -65,41 +64,7 @@ async def test_대조는_요청_경로의_캐시된_원본을_안_쓴다(monkeyp
     assert isinstance(seen[0], ProductionPrompts)
 
 
-def test_실시간_context를_끄면_worker_factory도_부르지_않는다() -> None:
-    calls = 0
-
-    def factory() -> Any:
-        nonlocal calls
-        calls += 1
-        return object()
-
-    task = container._start_live_dispatch(RuntimeSettings(), factory)
-
-    assert task is None
-    assert calls == 0
-
-
-async def test_server_생성_계약을_pin하면_worker를_background로_시작한다() -> None:
-    settings = RuntimeSettings(LIVE_CONTEXT_ENABLED=True)
-    started = asyncio.Event()
-
-    class Worker(LiveDispatchWorker):
-        def __init__(self) -> None:
-            pass
-
-        async def run(self) -> None:
-            started.set()
-            await asyncio.Event().wait()
-
-    task = container._start_live_dispatch(settings, Worker)
-
-    assert task is not None
-    await started.wait()
-    await container._stop_background(task)
-    assert task.cancelled()
-
-
-async def test_worker를_prompt_audit보다_먼저_취소하고_기다린다() -> None:
+async def test_배경_태스크를_등록한_순서로_취소하고_기다린다() -> None:
     stopped: list[str] = []
 
     async def background(name: str) -> None:
@@ -108,20 +73,20 @@ async def test_worker를_prompt_audit보다_먼저_취소하고_기다린다() -
         finally:
             stopped.append(name)
 
-    worker = asyncio.create_task(background("worker"))
+    first = asyncio.create_task(background("first"))
     audit = asyncio.create_task(background("audit"))
     await asyncio.sleep(0)
 
-    await container._stop_background(worker, audit)
+    await container._stop_background(first, audit)
 
-    assert stopped == ["worker", "audit"]
+    assert stopped == ["first", "audit"]
 
 
-async def test_이미_실패한_worker가_prompt_audit_cleanup을_막지_않는다() -> None:
+async def test_이미_실패한_배경_태스크가_나머지_cleanup을_막지_않는다() -> None:
     stopped: list[str] = []
 
-    async def broken_worker() -> None:
-        raise RuntimeError("worker failed")
+    async def broken() -> None:
+        raise RuntimeError("배경 태스크 실패")
 
     async def audit_watch() -> None:
         try:
@@ -129,11 +94,11 @@ async def test_이미_실패한_worker가_prompt_audit_cleanup을_막지_않는�
         finally:
             stopped.append("audit")
 
-    worker = asyncio.create_task(broken_worker())
+    first = asyncio.create_task(broken())
     audit = asyncio.create_task(audit_watch())
     await asyncio.sleep(0)
 
-    await container._stop_background(worker, audit)
+    await container._stop_background(first, audit)
 
     assert stopped == ["audit"]
     assert audit.cancelled()

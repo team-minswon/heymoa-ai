@@ -71,8 +71,8 @@ from heymoa.infrastructure.agent.live.classifier import build_live_context_class
 from heymoa.infrastructure.llm.prompts import StaticPrompts
 from heymoa.infrastructure.llm.registry import ModelRegistry
 from heymoa.infrastructure.llm.tokenizer import TiktokenCodec
+from heymoa.infrastructure.policies.live import MAX_CONTEXT_SEGMENTS
 from heymoa.infrastructure.policies.loading import load_analysis_policy, load_prompts
-from heymoa.infrastructure.server.live_context import MAX_CONTEXT_SEGMENTS
 
 SPEAKER_QUERY = """
     SELECT j.stage,

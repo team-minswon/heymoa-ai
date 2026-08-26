@@ -17,12 +17,12 @@ from heymoa.application.dto.live_context import (
     ResolvedEvidence,
     validate_snapshot,
 )
+from heymoa.domain.value_objects.live_batching import BatchGate
 from heymoa.domain.value_objects.live_context import (
     CandidateKind,
     EvidenceRole,
     LineSource,
 )
-from heymoa.domain.value_objects.live_dispatch import BatchGate
 from heymoa.infrastructure.llm.tokenizer import TiktokenCodec
 from tests.replay.session import Utterance, replay_session
 
