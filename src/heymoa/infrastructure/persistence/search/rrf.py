@@ -3,6 +3,7 @@ from collections.abc import Sequence
 
 from heymoa.application.interfaces.transcript_search import RetrievedHit, TranscriptSearch
 from heymoa.application.policies.retrieval import RetrievalChannel
+from heymoa.domain.exceptions import SearchUnavailableError
 from heymoa.domain.value_objects.search import NoteScope, SearchHit
 
 __all__ = ["FusedSearch"]
@@ -22,9 +23,15 @@ class FusedSearch(TranscriptSearch):
             return []
         # 각 레인이 예산만큼만 보면 합친 뒤 상위가 얇아집니다. 레인 수만큼 넓게 봅니다.
         depth = limit * len(self._lanes)
-        found = await asyncio.gather(
-            *(lane.find_similar(scope, query, depth) for lane in self._lanes)
+        # **한 레인이 죽어도 나머지로 답합니다.** 축을 늘린 것이 실패 확률을 늘리는 쪽으로
+        # 작동하면 안 됩니다. 전부 죽었을 때만 검색 실패로 올립니다.
+        settled = await asyncio.gather(
+            *(lane.find_similar(scope, query, depth) for lane in self._lanes),
+            return_exceptions=True,
         )
+        found = [result for result in settled if not isinstance(result, BaseException)]
+        if not found:
+            raise SearchUnavailableError("모든 레인이 실패했습니다")
         scores: dict[tuple[str, int, str], float] = {}
         channels: dict[tuple[str, int, str], set[RetrievalChannel]] = {}
         for lane_hits in found:

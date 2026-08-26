@@ -9,6 +9,13 @@ __all__ = ["BatchSelection", "select_batch"]
 
 _TOKEN_THRESHOLD = 150
 _TIME_THRESHOLD = timedelta(seconds=15)
+_MAX_LINES = 40
+"""batch 줄 수의 천장입니다. **출력 스키마의 `line` enum 상한과 같아야 합니다.**
+
+넘겨 보내면 41번째부터는 모델이 근거로 가리킬 문법이 없어서, 거기서 나온 명제는
+근거 없이 버려지거나 엉뚱한 줄에 붙습니다. 실측에서 batch 는 최대 6줄이라 평시에는
+안 걸리고, 1토큰짜리 발화가 쏟아지거나 backlog 를 몰아 볼 때 걸립니다.
+"""
 
 
 @dataclass(frozen=True, slots=True)
@@ -24,10 +31,30 @@ def select_batch(
     tokenizer: TokenCodec,
     token_threshold: int = _TOKEN_THRESHOLD,
     time_threshold: timedelta = _TIME_THRESHOLD,
+    max_lines: int = _MAX_LINES,
 ) -> BatchSelection | None:
     _validate_page(page)
     if not page.segments:
         return None
+    selected = _fired(
+        page,
+        now=now,
+        tokenizer=tokenizer,
+        token_threshold=token_threshold,
+        time_threshold=time_threshold,
+    )
+    return None if selected is None else _capped(selected, max_lines)
+
+
+def _fired(
+    page: SegmentPage,
+    *,
+    now: datetime,
+    tokenizer: TokenCodec,
+    token_threshold: int,
+    time_threshold: timedelta,
+) -> BatchSelection | None:
+    """무엇이 batch 를 터뜨렸는가. 크기는 안 봅니다."""
     prefix = _token_prefix(page.segments, tokenizer, token_threshold)
     if prefix is not None:
         return BatchSelection(prefix, BatchGate.TOKEN)
@@ -38,6 +65,20 @@ def select_batch(
     if now - page.segments[0].finalized_at >= time_threshold:
         return BatchSelection(page.segments, BatchGate.TIME)
     return None
+
+
+def _capped(selection: BatchSelection, max_lines: int) -> BatchSelection:
+    """천장을 넘으면 앞에서 자릅니다. 남은 것은 다음 cycle 이 봅니다.
+
+    **자른 batch 는 더 이상 종료 경계에서 끝나지 않습니다.** 그래서 `BOUNDARY` 는
+    `BACKLOG_PAGE` 가 됩니다 — 나머지 gate 는 왜 터졌는지를 말하므로 그대로 둡니다.
+    """
+    if max_lines < 1:
+        raise ValueError("batch 줄 천장은 양수여야 합니다")
+    if len(selection.segments) <= max_lines:
+        return selection
+    gate = BatchGate.BACKLOG_PAGE if selection.gate is BatchGate.BOUNDARY else selection.gate
+    return BatchSelection(selection.segments[:max_lines], gate)
 
 
 def _validate_page(page: SegmentPage) -> None:

@@ -91,3 +91,13 @@ async def test_상한_안에_있는_것은_다시_안_묻는다() -> None:
     await _build(cache, "가")
 
     assert source.asked == [["가"]]
+
+
+async def test_같은_말을_하는_후보를_두_번_임베딩하지_않는다() -> None:
+    """cold cache 에서는 `_inflight` 가 아직 비어 있어 같은 해시가 목록에 여러 번 듭니다."""
+    source = _Source()
+    cache = VectorCache(source)
+
+    await _build(cache, "같은 말", "같은 말", "같은 말")
+
+    assert source.asked == [["같은 말"]]

@@ -9,6 +9,7 @@ import pytest
 
 from heymoa.application.interfaces.transcript_search import RetrievedHit, TranscriptSearch
 from heymoa.application.policies.retrieval import RetrievalChannel
+from heymoa.domain.exceptions import SearchUnavailableError
 from heymoa.domain.value_objects.search import NoteScope, SearchHit
 from heymoa.infrastructure.persistence.search import FusedSearch
 
@@ -94,3 +95,25 @@ async def test_범위가_비면_레인을_아예_안_부른다() -> None:
 def test_레인_없이는_만들_수_없다() -> None:
     with pytest.raises(ValueError, match="레인"):
         _fused()
+
+
+class _Broken(TranscriptSearch):
+    async def find_similar(self, scope: NoteScope, query: str, limit: int) -> list[RetrievedHit]:
+        raise SearchUnavailableError("OperationalError")
+
+
+async def test_한_레인이_죽어도_나머지로_답한다() -> None:
+    """**축을 늘린 것이 실패 확률을 늘리면 안 됩니다.** 레인 둘이면 죽을 자리도 둘입니다."""
+    fused = _fused(_Lane(RetrievalChannel.VECTOR, _hit(1000)), _Broken())
+
+    found = await fused.find_similar(SCOPE, "질의", 5)
+
+    assert [hit.hit.start_ms for hit in found] == [1000]
+
+
+async def test_전부_죽으면_검색_실패로_올린다() -> None:
+    """살아남은 축이 없으면 빈 결과가 아니라 실패입니다. 빈 결과는 '못 찾았다'는 뜻입니다."""
+    fused = _fused(_Broken(), _Broken())
+
+    with pytest.raises(SearchUnavailableError):
+        await fused.find_similar(SCOPE, "질의", 5)

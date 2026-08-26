@@ -138,23 +138,21 @@ def test_종료_회의의_threshold_미달_final_tail은_경계에서_묶습니�
     assert selection.segments == page.segments
 
 
-def test_종료_partial_page는_threshold_미달이어도_page_전체를_소비합니다() -> None:
+def test_종료_partial_page는_threshold_미달이어도_줄_한도만큼_소비합니다() -> None:
+    """**한 cycle 에 전부가 아니라 40줄씩입니다.** 남은 것은 다음 cycle 이 봅니다.
+
+    전부 보내면 41번째부터 모델이 근거로 가리킬 문법이 없습니다.
+    """
     page = _page(
         *(replace(_segment(1, "가"), sequence=sequence) for sequence in range(1, 501)),
         meeting_ended=True,
         boundary_sequence=600,
     )
 
-    selection = select_batch(
-        page,
-        now=NOW,
-        tokenizer=_tokenizer(),
-        token_threshold=10_000,
-    )
+    selection = select_batch(page, now=NOW, tokenizer=_tokenizer(), token_threshold=10_000)
 
     assert selection is not None
-    assert selection.gate is BatchGate.BACKLOG_PAGE
-    assert tuple(segment.sequence for segment in selection.segments) == tuple(range(1, 501))
+    assert tuple(segment.sequence for segment in selection.segments) == tuple(range(1, 41))
 
 
 def test_boundary_0은_segment없이_묶지_않습니다() -> None:
@@ -173,3 +171,27 @@ def test_종료_boundary를_초과한_segment는_거부합니다() -> None:
 
     with pytest.raises(ValueError, match="경계"):
         select_batch(page, now=NOW, tokenizer=_tokenizer())
+
+
+def test_batch는_출력_스키마의_줄_한도를_넘지_않는다() -> None:
+    """**41번째 줄부터는 모델이 근거로 가리킬 문법이 없습니다.**
+
+    `line` enum 상한이 40이라, 넘겨 보내면 거기서 나온 명제는 근거 없이 버려지거나
+    엉뚱한 줄에 붙습니다.
+    """
+    page = _page(*(_segment(i, "짧") for i in range(1, 61)))
+
+    selection = select_batch(page, now=NOW, tokenizer=_tokenizer(), token_threshold=10_000)
+
+    assert selection is None or len(selection.segments) <= 40
+
+
+def test_줄_한도로_자른_종료_batch는_경계가_아니다() -> None:
+    """자르면 더 이상 종료 경계에서 끝나지 않습니다. `BOUNDARY` 로 남기면 거짓말입니다."""
+    page = _page(
+        *(_segment(i, "짧") for i in range(1, 61)), meeting_ended=True, boundary_sequence=60
+    )
+
+    selection = select_batch(page, now=NOW, tokenizer=_tokenizer(), token_threshold=10_000)
+
+    assert selection is not None and selection.gate is BatchGate.BACKLOG_PAGE

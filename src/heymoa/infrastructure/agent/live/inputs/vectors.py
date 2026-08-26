@@ -24,6 +24,7 @@ import hashlib
 import time
 from collections import OrderedDict
 from collections.abc import Callable, Sequence
+from collections.abc import Set as AbstractSet
 from typing import Protocol
 
 from heymoa.application.dto.live_context import CandidateHead
@@ -49,6 +50,19 @@ MAX_ENTRIES = 4096
 
 def _key(text: str) -> str:
     return hashlib.sha256(text.encode()).hexdigest()
+
+
+def _unseen(candidates: Sequence[CandidateHead], known: AbstractSet[str]) -> list[str]:
+    """아직 없는 내용만, 한 번씩입니다. 같은 말을 하는 후보가 여럿이면 값을 두 번 냅니다."""
+    seen = set(known)
+    fresh: list[str] = []
+    for item in candidates:
+        key = _key(item.content)
+        if key in seen:
+            continue
+        seen.add(key)
+        fresh.append(item.content)
+    return fresh
 
 
 class VectorCache:
@@ -77,14 +91,7 @@ class VectorCache:
         임베딩이 실패하면 `None` 입니다 — 의미 축 없이 두 축으로 돕니다. 검색 한 축이
         빠지는 것과 cycle 전체가 죽는 것 중에는 앞이 낫습니다.
         """
-        self._warm(
-            [
-                item.content
-                for item in candidates
-                if _key(item.content) not in self._by_hash
-                and _key(item.content) not in self._inflight
-            ]
-        )
+        self._warm(_unseen(candidates, self._by_hash.keys() | self._inflight))
         started = self._monotonic()
         try:
             asked = tuple(await self._source.aembed_query(query))
