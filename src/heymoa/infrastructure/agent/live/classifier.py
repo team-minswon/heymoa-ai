@@ -71,6 +71,7 @@ class LiveContextClassifier(ContextClassifier):
         handlers = self._callbacks()
         manager = AsyncCallbackManager(list(handlers), list(handlers))
         config: RunnableConfig = {"callbacks": manager}
+        started = self._monotonic()
         try:
             with set_config_context(config) as context:
                 state = await coro_with_context(
@@ -86,7 +87,13 @@ class LiveContextClassifier(ContextClassifier):
             if is_retryable_llm_failure(error):
                 raise LiveRetryableError("분류 모델 호출을 다시 시도해야 합니다") from error
             raise
-        return cast(ClassificationResult, state[RESULT])
+        result = cast(ClassificationResult, state[RESULT])
+        self._model_observer.classified(
+            run_key=run_key,
+            result=result,
+            elapsed_ms=max(0, round((self._monotonic() - started) * 1000)),
+        )
+        return result
 
     def _model_callbacks(self, run_key: str, model_version: str) -> list[BaseCallbackHandler]:
         """호출이 하나라 `call` 은 상수입니다.

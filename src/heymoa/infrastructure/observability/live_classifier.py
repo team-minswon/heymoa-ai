@@ -1,10 +1,13 @@
 import logging
+from collections import Counter
 from collections.abc import Mapping
 from typing import Any
 
 from opentelemetry import metrics
 from opentelemetry.metrics import Meter
 
+from heymoa.application.dto.live_context import ClassificationResult
+from heymoa.domain.value_objects.live_context import DropReason
 from heymoa.infrastructure.observability.metrics import cache_tokens
 
 logger = logging.getLogger(__name__)
@@ -19,6 +22,54 @@ class LiveClassifierObserver:
         self._calls = selected.create_counter("heymoa.live_context.model.call")
         self._tokens = selected.create_counter("heymoa.live_context.model.token")
         self._duration = selected.create_histogram("heymoa.live_context.model.duration", unit="ms")
+        self._cycles = selected.create_counter("heymoa.live_context.cycle")
+        self._deltas = selected.create_counter("heymoa.live_context.delta")
+        self._drops = selected.create_counter("heymoa.live_context.drop")
+
+    def classified(self, *, run_key: str, result: ClassificationResult, elapsed_ms: int) -> None:
+        """cycle 하나가 무엇을 냈는지입니다.
+
+        **모델 호출 지표만으로는 이 lane 을 못 읽습니다.** 호출이 성공해도 낸 것이 0 이거나
+        전부 버려질 수 있고, 그 둘은 값이 다릅니다. 포화 플래그가 켜진 cycle 은 상한이
+        판단을 자른 것이라 따로 셉니다.
+
+        본문은 안 싣습니다 — 개수와 사유 이름뿐입니다.
+        """
+        try:
+            reasons = Counter(drop.reason for drop in result.drops)
+            logger.info(
+                "실시간 분류 cycle: run_key=%s elapsed_ms=%d deltas=%d drops=%d "
+                "raw_delta_count=%d semantic_units=%d shortlist=%d "
+                "partial_invalid=%s raw_saturated=%s unit_saturated=%s drop_reasons=%s",
+                run_key,
+                elapsed_ms,
+                len(result.deltas),
+                len(result.drops),
+                result.raw_delta_count,
+                result.semantic_unit_count,
+                len(result.shortlist),
+                result.partial_invalid,
+                result.raw_delta_saturated,
+                result.semantic_unit_saturated,
+                _reasons(reasons) or "none",
+            )
+            self._cycles.add(
+                1,
+                {
+                    "silent": not result.deltas,
+                    "partial_invalid": result.partial_invalid,
+                    "raw_saturated": result.raw_delta_saturated,
+                    "unit_saturated": result.semantic_unit_saturated,
+                },
+            )
+            self._deltas.add(len(result.deltas), {"shortlist_version": result.shortlist_version})
+            for reason, count in reasons.items():
+                self._drops.add(count, {"reason": reason.value})
+        except Exception as error:  # noqa: BLE001
+            logger.debug(
+                "실시간 분류 cycle 지표를 남기지 못했습니다: error_type=%s",
+                type(error).__name__,
+            )
 
     def completed(
         self,
@@ -116,6 +167,10 @@ class LiveClassifierObserver:
                 "실시간 classifier 지표를 남기지 못했습니다: error_type=%s",
                 type(observer_error).__name__,
             )
+
+
+def _reasons(counted: Counter[DropReason]) -> str:
+    return " ".join(f"{reason.value.lower()}={n}" for reason, n in sorted(counted.items()))
 
 
 def _tokens(usage: Mapping[str, Any] | None) -> dict[str, int]:

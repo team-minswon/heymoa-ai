@@ -1,4 +1,5 @@
 from collections.abc import Mapping
+from functools import lru_cache
 
 import httpx
 from langchain_openai import OpenAIEmbeddings
@@ -12,11 +13,13 @@ from heymoa.infrastructure.config.settings import (
 )
 from heymoa.infrastructure.container.config import Settings
 from heymoa.infrastructure.llm.embeddings import build_embeddings
+from heymoa.infrastructure.llm.measure import TiktokenMeasure
 from heymoa.infrastructure.llm.prompts import (
     LangfusePrompts,
     PromptSource,
     StaticPrompts,
 )
+from heymoa.infrastructure.observability.embeddings import MeasuredEmbeddings
 from heymoa.infrastructure.persistence.engine import create_session_factory
 from heymoa.infrastructure.persistence.search import (
     Embeddings,
@@ -37,16 +40,31 @@ __all__ = [
 ]
 
 
-def build_live_embeddings(settings: Settings) -> OpenAIEmbeddings:
+@lru_cache(maxsize=4)
+def _measure(model: str) -> TiktokenMeasure:
+    """인코더 생성이 비쌉니다. 임베딩 원본을 만들 때마다 새로 만들지 않습니다."""
+    return TiktokenMeasure(model)
+
+
+def _measured(settings: Settings, inner: OpenAIEmbeddings) -> Embeddings:
+    """임베딩 호출을 재는 껍질을 씌웁니다. **여기 하나로 네 호출 자리를 다 덮습니다.**"""
+    model = settings.llm.embedding_model
+    return MeasuredEmbeddings(inner, model=model, size_of=_measure(model).size_of)
+
+
+def build_live_embeddings(settings: Settings) -> Embeddings:
     """shortlist 의 의미 축입니다.
 
     전사 검색(`_search`)과 같은 모델을 쓰되 **저장소는 공유하지 않습니다.** 회의 하나의 후보가
     100개 남짓이라 색인이 필요 없고, `VectorCache` 가 내용 해시로 in-process 캐시합니다.
     """
-    return build_embeddings(
-        settings.llm.embedding_model,
-        settings.llm.api_key.get_secret_value(),
-        settings.llm.embedding_api_base,
+    return _measured(
+        settings,
+        build_embeddings(
+            settings.llm.embedding_model,
+            settings.llm.api_key.get_secret_value(),
+            settings.llm.embedding_api_base,
+        ),
     )
 
 
@@ -73,10 +91,13 @@ def build_search(
 
 
 def build_embeddings_source(settings: Settings) -> Embeddings:
-    return build_embeddings(
-        settings.llm.embedding_model,
-        settings.llm.api_key.get_secret_value(),
-        settings.llm.embedding_api_base,
+    return _measured(
+        settings,
+        build_embeddings(
+            settings.llm.embedding_model,
+            settings.llm.api_key.get_secret_value(),
+            settings.llm.embedding_api_base,
+        ),
     )
 
 

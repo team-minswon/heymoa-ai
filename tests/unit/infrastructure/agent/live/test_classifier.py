@@ -197,12 +197,16 @@ class RecordingHandler(BaseCallbackHandler):
 class RecordingModelObserver:
     def __init__(self) -> None:
         self.completed_calls: list[dict[str, object]] = []
+        self.cycles: list[dict[str, object]] = []
 
     def completed(self, **values: object) -> None:
         self.completed_calls.append(values)
 
     def failed(self, **values: object) -> None:
         raise AssertionError(values)
+
+    def classified(self, **values: object) -> None:
+        self.cycles.append(values)
 
 
 class Monotonic:
@@ -525,3 +529,19 @@ async def test_production_factory는_주입한_tokenizer를_graph와_공유한�
     result = await classifier.classify(_snapshot(), run_key="0K9GVJT2C4Q2A")
 
     assert result.tokenizer_version == "test:word"
+
+
+@pytest.mark.asyncio
+async def test_cycle_단면을_관측자에게_넘긴다() -> None:
+    """**모델 호출 지표만으로는 이 lane 을 못 읽습니다.**
+
+    호출이 성공해도 낸 것이 0 이거나 전부 버려질 수 있고, 그 둘은 값이 다릅니다.
+    """
+    observer = RecordingModelObserver()
+    classifier = _classifier(
+        CapturingModel(_output()), model_observer=cast(LiveClassifierObserver, observer)
+    )
+
+    result = await classifier.classify(_snapshot(), run_key="0K9GVJT2C4Q2A")
+
+    assert observer.cycles[0]["result"] is result
