@@ -666,6 +666,11 @@ async def _run(
         record["heymoaAi"] = commit
         print(json.dumps(record, ensure_ascii=False, sort_keys=True), flush=True)
 
+    if vectors is not None:
+        # 마지막 cycle 이 던져둔 후보 임베딩을 마저 기다립니다. 안 기다리면 그 표본이
+        # 빠진 채로 찍히고, 이어서 loop 가 닫히며 남은 task 가 취소됩니다.
+        await vectors.drain()
+
     if kind == "live":
         print(
             json.dumps(
@@ -679,8 +684,16 @@ async def _run(
                     # 의미 축이 돌았는지입니다. 안 실으면 두 축으로 잰 회차와 세 축으로 잰
                     # 회차가 파일에서 똑같아 보입니다.
                     "embeddings": embeddings,
-                    "shortlistItems": shortlist or ClassificationPolicy().max_shortlist_items,
-                    "windowTokens": window or ClassificationPolicy().max_window_tokens,
+                    # `or` 로 쓰면 0 이 기본값으로 찍힙니다. WINDOW 를 뺀 팔이 300 짜리
+                    # 팔과 파일에서 똑같아 보입니다.
+                    "shortlistItems": (
+                        ClassificationPolicy().max_shortlist_items
+                        if shortlist is None
+                        else shortlist
+                    ),
+                    "windowTokens": (
+                        ClassificationPolicy().max_window_tokens if window is None else window
+                    ),
                     # 임베딩은 cycle 마다 도는 별도 네트워크 호출인데 지금까지 아무도
                     # 재지 않았습니다. 표본을 그대로 싣고 백분위는 온톨로지가 냅니다.
                     # 질의는 cycle 이 기다리는 것, warm 은 cycle 밖에서 도는 것입니다.

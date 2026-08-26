@@ -4,7 +4,10 @@
 전부 400 이 되고, 그 400 은 재시도 없이 그 회의의 요약을 마감합니다.
 """
 
-from pydantic import Field
+from enum import Enum
+from typing import Annotated
+
+from pydantic import Field, WithJsonSchema
 
 from heymoa.domain.entities.ledger import CandidateLedger, LedgerCandidate, LedgerEvidence
 from heymoa.domain.value_objects.live_context import (
@@ -46,6 +49,30 @@ EVIDENCE_REQUIRED = frozenset({"segment_id", "sequence", "role"})
 """
 
 
+def _declared(enum: type[Enum]) -> WithJsonSchema:
+    """발행 스키마는 계약대로 enum 이고, 런타임은 문자열을 그대로 받습니다.
+
+    **enum 을 런타임 타입으로 두면 격리가 작동하지 않습니다.** server 가 `kind` 를 하나 늘리면
+    Pydantic 이 요청 전체를 거절하고, 그 400 은 전사만으로 했어야 할 분석까지 재시도 없이
+    마감시킵니다. 문자열로 받아 `to_domain()` 이 그 후보만 버리게 둡니다.
+    """
+    return WithJsonSchema({"type": "string", "enum": [member.value for member in enum]})
+
+
+def _member[M: Enum](enum: type[M], value: str | None) -> M | None:
+    """모르는 값은 `None` 입니다. **`null` 로 온 것과 구분은 부르는 쪽이 합니다.**"""
+    try:
+        return enum(value)
+    except ValueError:
+        return None
+
+
+Kind = Annotated[str, _declared(CandidateKind)]
+Status = Annotated[str, _declared(CandidateStatus)]
+Closing = Annotated[str, _declared(CloseReason)]
+Role = Annotated[str, _declared(EvidenceRole)]
+
+
 def _absent(model: Wire, required: frozenset[str]) -> bool:
     """계약이 요구한 키가 payload에 **없는가.** 기본값으로 채워진 것은 온 것이 아닙니다."""
     return bool(required - model.model_fields_set)
@@ -62,16 +89,17 @@ class LedgerEvidenceIn(Wire):
         default=None, description="근거가 된 전사 세그먼트 id (13자 TSID)"
     )
     sequence: int | None = Field(default=None, description="그 세그먼트의 노트 안 순번")
-    role: EvidenceRole | None = Field(default=None, description="근거의 역할")
+    role: Role | None = Field(default=None, description="근거의 역할")
 
     def to_domain(self) -> LedgerEvidence | None:
         """계약이 non-null로 정한 값이 하나라도 비면 `None`입니다.
 
         **기본값으로 메우지 않습니다.** 메우면 없는 근거가 있는 것처럼 보입니다.
         """
-        if self.segment_id is None or self.sequence is None or self.role is None:
+        role = _member(EvidenceRole, self.role)
+        if self.segment_id is None or self.sequence is None or role is None:
             return None
-        return LedgerEvidence(segment_id=self.segment_id, sequence=self.sequence, role=self.role)
+        return LedgerEvidence(segment_id=self.segment_id, sequence=self.sequence, role=role)
 
 
 class LedgerCandidateIn(Wire):
@@ -81,11 +109,9 @@ class LedgerCandidateIn(Wire):
     revision: Revision | None = Field(
         default=None, description="이 후보의 revision. 내용이 바뀔 때마다 오릅니다"
     )
-    kind: CandidateKind | None = Field(default=None, description="후보의 유형")
-    status: CandidateStatus | None = Field(default=None, description="열려 있는지 닫혔는지")
-    close_reason: CloseReason | None = Field(
-        default=None, description="닫힌 사유. 열려 있으면 생략"
-    )
+    kind: Kind | None = Field(default=None, description="후보의 유형")
+    status: Status | None = Field(default=None, description="열려 있는지 닫혔는지")
+    close_reason: Closing | None = Field(default=None, description="닫힌 사유. 열려 있으면 생략")
     content: LedgerContent | None = Field(default=None, description="후보 본문")
     evidence_links: list[LedgerEvidenceIn] = Field(
         default_factory=list, description="이 후보가 나온 전사 세그먼트"
@@ -110,16 +136,23 @@ class LedgerCandidateIn(Wire):
         """계약이 **non-null로 정한 값**이 하나라도 비면 `None`입니다.
 
         nullable인 것은 `closeReason`·`createdSequence`·`lastEvidenceSequence`·
-        `aiSemanticRevisionCount`뿐입니다. 나머지에 `null`이 오면 그 원장은 우리가 모르는
-        규칙으로 만들어진 것이라 통째로 안 씁니다.
+        `aiSemanticRevisionCount`뿐입니다. 나머지에 `null`이 오거나 enum에 모르는 값이 오면
+        그 원장은 우리가 모르는 규칙으로 만들어진 것이라 통째로 안 씁니다.
         """
+        kind = _member(CandidateKind, self.kind)
+        status = _member(CandidateStatus, self.status)
         if (
             self.candidate_id is None
-            or self.kind is None
-            or self.status is None
+            or kind is None
+            or status is None
             or self.revision is None
             or self.content is None
         ):
+            return None
+        # **모르는 값과 `null` 은 다릅니다.** `null` 은 계약이 허용한 "닫히지 않았다" 이고,
+        # 모르는 값은 우리가 모르는 규칙으로 닫혔다는 뜻이라 그 후보를 못 씁니다.
+        close_reason = _member(CloseReason, self.close_reason)
+        if self.close_reason is not None and close_reason is None:
             return None
         links = [link.to_domain() for link in self.evidence_links]
         if any(link is None for link in links):
@@ -127,9 +160,9 @@ class LedgerCandidateIn(Wire):
         return LedgerCandidate(
             candidate_id=self.candidate_id,
             revision=self.revision,
-            kind=self.kind,
-            status=self.status,
-            close_reason=self.close_reason,
+            kind=kind,
+            status=status,
+            close_reason=close_reason,
             content=self.content,
             evidence=tuple(link for link in links if link is not None),
         )

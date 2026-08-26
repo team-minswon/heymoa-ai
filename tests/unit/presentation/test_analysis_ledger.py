@@ -5,6 +5,7 @@ from typing import Any
 import pytest
 from pydantic import ValidationError
 
+from heymoa.application.identifiers import tsid
 from heymoa.application.policies.callback import CallbackTarget
 from heymoa.presentation.schemas.analysis import CANONICAL_TSID, CreateAnalysisRequest
 
@@ -147,6 +148,7 @@ def test_명시적_null과_빈_배열은_정상이다() -> None:
         "0K9GVJT2C4Q1",  # 12자
         "0k9gvjt2c4q1z",  # 소문자
         "0K9GVJT2C4Q1I",  # TSID가 안 쓰는 글자(I)
+        "ZK9GVJT2C4Q1Z",  # 첫 글자가 F를 넘음 — 13자 TSID로는 안 나오는 값
         "",
     ),
 )
@@ -169,20 +171,23 @@ def test_canonical_tsid는_그대로_받는다() -> None:
     assert CreateAnalysisRequest.model_validate(BASE).analysis_id == BASE["analysisId"]
 
 
-def test_발행하는_스키마의_analysis_id_pattern이_계약과_글자까지_같다() -> None:
-    """**런타임 거절만 보면 계약이 갈려도 안 보입니다.**
+def test_발행하는_스키마가_런타임과_같은_패턴을_싣는다() -> None:
+    """**런타임 거절만 보면 발행 스키마가 갈려도 안 보입니다.**
 
-    server의 callback 경로가 이 모양을 요구합니다. 발행 스키마가 다르면 생성 클라이언트가
-    우리가 거절할 값을 만들어 보냅니다.
+    생성 클라이언트는 발행 스키마를 봅니다. 그것이 더 느슨하면 우리가 거절할 값을 만들어
+    보내고, 그 요청은 202도 못 받습니다.
     """
     schema = CreateAnalysisRequest.model_json_schema()
 
     assert schema["properties"]["analysisId"]["pattern"] == CANONICAL_TSID
 
 
-def test_계약이_요구하는_모양_그대로다() -> None:
-    """docs `contracts/specs/openapi3-ai.yml`에 적은 것과 같은 문자열입니다."""
-    assert CANONICAL_TSID == r"^[0-9A-HJKMNP-TV-Z]{13}$"
+def test_접수_패턴이_실제_파서와_같은_것을_쓴다() -> None:
+    """**계약에는 `pattern`이 없습니다.** `minLength/maxLength`와 "13자 TSID"라는 설명뿐이라
+    모양을 우리가 좁혔고, 그러면 좁힌 것이 파서와 갈릴 수 있습니다. 실제로 갈려 있었습니다 —
+    접수는 `Z…`를 받고 파서는 거절했습니다.
+    """
+    assert CANONICAL_TSID == tsid.CANONICAL_TSID
 
 
 NON_NULL_CANDIDATE_KEYS = ("candidateId", "revision", "kind", "status", "content")
@@ -218,3 +223,41 @@ def test_nullable로_정한_자리의_null은_그대로_받는다() -> None:
     )
 
     assert _job({**BASE, "candidateLedger": ledger}).ledger is not None
+
+
+@pytest.mark.parametrize(
+    ("field", "unknown"),
+    (
+        ("kind", "NEW_KIND"),
+        ("status", "ARCHIVED"),
+        ("closeReason", "MERGED_ELSEWHERE"),
+    ),
+)
+def test_모르는_enum_값은_400이_아니라_격리다(field: str, unknown: str) -> None:
+    """**server가 kind를 하나 늘리면 우리가 그 회의를 통째로 잃습니다.**
+
+    원장은 보조 입력이라 이상하면 안 쓰면 그만인데, enum을 그대로 선언하면 후보 하나가
+    요청 전체를 400으로 만듭니다. 그 400은 전사만으로 했어야 할 분석까지 마감시킵니다.
+    """
+    ledger = _ledger(**{field: unknown})
+
+    assert _job({**BASE, "candidateLedger": ledger}).ledger is None
+
+
+def test_모르는_enum_값이어도_202는_준다() -> None:
+    """격리가 요청 거절이 되면 안 됩니다. 접수는 그대로 되고 원장만 빠집니다."""
+    payload = {**BASE, "candidateLedger": _ledger(kind="NEW_KIND")}
+
+    assert CreateAnalysisRequest.model_validate(payload).analysis_id == BASE["analysisId"]
+
+
+def test_모르는_근거_역할도_격리다() -> None:
+    ledger = _ledger()
+    ledger["candidates"][0]["evidenceLinks"][0]["role"] = "MENTIONS"
+
+    assert _job({**BASE, "candidateLedger": ledger}).ledger is None
+
+
+def test_아는_enum_값은_그대로_통과한다() -> None:
+    """격리가 넓으면 정상 원장까지 조용히 버립니다."""
+    assert _job({**BASE, "candidateLedger": _ledger()}).ledger is not None

@@ -16,6 +16,7 @@ from pydantic import (
 )
 
 from heymoa.application.dto.analysis_job import AnalysisJob
+from heymoa.application.identifiers.tsid import CANONICAL_TSID
 from heymoa.application.policies.callback import CallbackTarget
 from heymoa.domain.entities.ledger import (
     CandidateLedger,
@@ -49,23 +50,16 @@ CALLBACK_PATH = "/internal/v1/callbacks/analyses/{analysis_id}"
 """계약이 정한 경로 형태입니다. 계약이 바뀌면 이 한 줄만 고칩니다."""
 
 
-CANONICAL_TSID = r"^[0-9A-HJKMNP-TV-Z]{13}$"
-"""heymoa-server의 callback 경로가 요구하는 모양입니다.
-
-**`analysisId`에만 겁니다.** 다른 식별자를 같이 좁히면 어느 것 때문에 거절됐는지 못 가리고,
-지금 실제로 관측된 실패는 이것 하나입니다.
-"""
-
 AnalysisId = Annotated[
     str, StringConstraints(min_length=1, max_length=ID_MAX_LENGTH, pattern=CANONICAL_TSID)
 ]
-"""**여기서 막지 않으면 늦게 죽습니다.**
+"""**`analysisId`에만 겁니다.** 다른 식별자를 같이 좁히면 어느 것 때문에 거절됐는지 못
+가리고, 지금 실제로 관측된 실패는 이것 하나입니다.
 
-형식이 틀린 값이 202로 접수되고, 모델을 다 부른 뒤(과금), callback이 400으로 죽습니다.
-그 회의의 결과는 어디에도 못 가고 워치독이 재요청할 때마다 다시 과금됩니다.
-접수에서 거절하면 돈을 안 씁니다.
+**여기서 막지 않으면 늦게 죽습니다.** 형식이 틀린 값이 202로 접수되고, 모델을 다 부른 뒤
+(과금), callback이 400으로 죽습니다. 그 회의의 결과는 어디에도 못 가고 워치독이 재요청할
+때마다 다시 과금됩니다.
 """
-
 """원장 값은 발행 스키마만 계약대로 엄격하고 런타임은 관대합니다.
 
 **검증까지 걸면 후보 하나가 요청 전체를 400으로 만들고**, 그 400은 그 회의의 요약을
