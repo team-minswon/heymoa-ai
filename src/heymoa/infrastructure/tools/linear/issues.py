@@ -180,8 +180,11 @@ def build_update_issue(deps: ToolDeps) -> BaseTool:
 
 
 def summarize_search_issues(args: Mapping[str, Any]) -> str:
+    """★ **시제를 안 씁니다.** 이 한 줄은 도는 동안과 끝난 뒤 **양쪽에서** 그대로 서 있습니다
+    (`tool_call_result` 는 조회 결과 본문을 안 싣습니다). 「…하는 중」이면 체크 표시가 붙은
+    완료된 줄에 「검색 중」이 남습니다. 도는지 끝났는지는 web 의 빛과 점이 말합니다."""
     term = one_line(args.get("term"))
-    return f'Linear 이슈 "{term}" 찾는 중' if term else "Linear 이슈 찾는 중"
+    return f'Linear 이슈 검색 · "{term}"' if term else "Linear 이슈 검색"
 
 
 def summarize_create_issue(args: Mapping[str, Any]) -> str:

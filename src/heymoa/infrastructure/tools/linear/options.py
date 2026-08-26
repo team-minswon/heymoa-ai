@@ -99,9 +99,11 @@ def _lines(key: str, found: list[dict[str, Any]]) -> list[str]:
 
 def summarize_list_teams(args: Mapping[str, Any]) -> str:
     """인자가 없는 도구입니다. **그래도 한 줄은 있어야 합니다** — 없으면 화면의 「단계」에
-    계약 이름(`linear.list_teams`)이 그대로 서고, 그것은 사람에게 쓴 말이 아닙니다."""
-    return "Linear 팀 목록 확인 중"
+    계약 이름(`linear.list_teams`)이 그대로 서고, 그것은 사람에게 쓴 말이 아닙니다.
+
+    ★ **시제를 안 씁니다.** 도는 동안과 끝난 뒤 양쪽에서 그대로 서 있는 줄입니다."""
+    return "Linear 팀 목록"
 
 
 def summarize_list_team_options(args: Mapping[str, Any]) -> str:
-    return "Linear 프로젝트·담당자·상태 확인 중"
+    return "Linear 프로젝트·담당자·상태"
