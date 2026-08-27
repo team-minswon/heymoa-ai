@@ -1,0 +1,89 @@
+# heymoa-server ↔ heymoa-ai 를 한 네트워크에 올려 실시간 lane 을 끝까지 봅니다.
+#
+# **로컬 확인 전용입니다.** server 는 `local` 프로파일로 뜨고 시크릿이 전부 더미라
+# 배포에 쓰지 않습니다. 운영 조립은 각 레포의 `deploy/`가 갖습니다.
+#
+# 여기서만 보이는 것이 있습니다 — 이미지 빌드 결과, 컨테이너 환경변수 전달, 서비스 이름
+# 해석, 마이그레이션 선행, worker 기동과 계약 pin. 호스트에서 프로세스로 띄우면 전부 건너뜁니다.
+name: heymoa-pair
+
+services:
+  server-db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: heymoa
+      POSTGRES_PASSWORD: heymoa
+      POSTGRES_DB: heymoa
+    tmpfs:
+      - /var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U heymoa -d heymoa"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+  server:
+    image: heymoa-app:local
+    environment:
+      SPRING_PROFILES_ACTIVE: local
+      SERVER_PORT: 8080
+      SPRING_DATASOURCE_URL: jdbc:postgresql://server-db:5432/heymoa
+      SPRING_DATASOURCE_USERNAME: heymoa
+      SPRING_DATASOURCE_PASSWORD: heymoa
+    ports:
+      - "18080:8080"
+    depends_on:
+      server-db:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "curl -sf http://localhost:8080/actuator/health || exit 1"]
+      interval: 3s
+      timeout: 3s
+      retries: 40
+
+  ai-db:
+    image: pgvector/pgvector:pg17
+    environment:
+      POSTGRES_USER: heymoa
+      POSTGRES_PASSWORD: heymoa
+      POSTGRES_DB: heymoa_ai
+    volumes:
+      - ./postgres/init.sql:/docker-entrypoint-initdb.d/00-extensions.sql:ro
+    tmpfs:
+      - /var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U heymoa -d heymoa_ai"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+  ai-migrate:
+    image: heymoa-ai:local
+    command: ["alembic", "upgrade", "head"]
+    environment:
+      DATABASE_URL: postgresql+psycopg://heymoa:heymoa@ai-db:5432/heymoa_ai
+    depends_on:
+      ai-db:
+        condition: service_healthy
+
+  ai:
+    image: heymoa-ai:local
+    environment:
+      DATABASE_URL: postgresql+psycopg://heymoa:heymoa@ai-db:5432/heymoa_ai
+      SERVER_BASE_URL: http://server:8080
+      INTERNAL_API_TOKEN: local-internal-api-token
+      CALLBACK_ORIGINS: http://server:8080
+      # 실시간 lane 을 실제로 켭니다. 계약 pin 이 안 서 있으면 여기서 조립이 거절합니다.
+      LIVE_CONTEXT_ENABLED: "true"
+      LIVE_CONTEXT_POLL_INTERVAL_SECONDS: "1.0"
+      LIVE_CONTEXT_TIME_THRESHOLD_SECONDS: "0.5"
+      LIVE_CONTEXT_TOKEN_THRESHOLD: "1"
+      LLM_API_KEY: pair-test
+      LOG_LEVEL: INFO
+    ports:
+      - "18000:8000"
+    depends_on:
+      ai-migrate:
+        condition: service_completed_successfully
+      server:
+        condition: service_healthy

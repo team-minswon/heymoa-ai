@@ -111,9 +111,14 @@ def test_worker_실패는_예외_종류만_남기고_본문은_남기지_않는�
     ]
 
 
-def test_허용되지_않은_error_type은_로그와_metric에_남기지_않는다(
+def test_허용되지_않은_error_type은_본문을_안_싣고_other로_모은다(
     caplog: Any,
 ) -> None:
+    """**본문은 안 싣되 실패한 사실은 남깁니다.**
+
+    `none` 으로 내리면 실패한 note 가 성공한 note 와 지표에서 똑같아 보입니다. 컨테이너로
+    띄워 보니 `AuthenticationError` 로 매 cycle 죽는 note 가 그렇게 찍히고 있었습니다.
+    """
     meter = RecordingMeter()
     observer = LiveDispatchObserver(cast(Meter, meter))
     report = DispatchTickReport(
@@ -130,7 +135,7 @@ def test_허용되지_않은_error_type은_로그와_metric에_남기지_않는�
 
     assert "private transcript payload" not in caplog.text
     attributes = meter.counters["heymoa.live_context.note"].calls[0][1]
-    assert attributes["error_type"] == "none"
+    assert attributes["error_type"] == "other"
 
 
 def test_metric_exporter_실패가_worker_경계로_새지_않는다() -> None:
@@ -228,3 +233,13 @@ def test_회복하면_몇_번_이어졌는지_갚는다(caplog: Any) -> None:
         observer.report(DispatchTickReport())
 
     assert "repeated=3" in caplog.text
+
+
+def test_실패가_없으면_error_type은_none이다() -> None:
+    """`other` 가 성공까지 덮으면 반대쪽으로 거짓말합니다."""
+    meter = RecordingMeter()
+    observer = LiveDispatchObserver(cast(Meter, meter))
+
+    observer.report(DispatchTickReport((DispatchNoteReport(parse_tsid("0K9GVJT2C4Q2A")),)))
+
+    assert meter.counters["heymoa.live_context.note"].calls[0][1]["error_type"] == "none"

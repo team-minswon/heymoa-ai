@@ -35,7 +35,7 @@ class LiveDispatchObserver:
         self._recovered()
         self._ticks.add(1, {"discovery_blocked": report.discovery_blocked})
         for note in report.notes:
-            error_type = observable_error_type(note.error_type)
+            error_type = _observed(note.error_type)
             logger.info(
                 "실시간 dispatch 결과: note_id=%s run_key=%s from_sequence=%s "
                 "to_sequence=%s gate=%s attempt_status=%s lane_status=%s "
@@ -110,6 +110,20 @@ class LiveDispatchObserver:
         logger.warning(
             "실시간 dispatch tick이 회복했습니다: error_type=%s repeated=%d", error_type, count
         )
+
+
+def _observed(value: str | None) -> str | None:
+    """실패했으면 반드시 무엇이든 남깁니다. 모르는 예외 종류는 `other` 입니다.
+
+    **`none` 으로 내리면 실패한 note 가 성공한 note 와 지표에서 똑같아 보입니다.**
+    컨테이너로 띄워 보니 `AuthenticationError` 로 매 cycle 죽는 note 가 그렇게 찍히고
+    있었습니다 — 로그 한 줄에만 진실이 있고 지표는 조용했습니다.
+
+    목록을 여는 대신 한 칸으로 모읍니다. cardinality 는 묶이고 실패는 안 숨습니다.
+    """
+    if value is None:
+        return None
+    return observable_error_type(value) or "other"
 
 
 def _shown(value: int | None) -> int | str:

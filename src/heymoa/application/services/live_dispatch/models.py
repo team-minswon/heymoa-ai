@@ -37,6 +37,8 @@ _OBSERVABLE_ERROR_TYPES = frozenset(
 
 
 def observable_error_type(value: str | None) -> str | None:
+    """**server 가 준 실패 문구를 세정합니다.** 목록에 없으면 안 싣습니다 — 전사 본문이
+    그대로 올 수 있는 자리라 한 칸으로 모으는 것도 안전하지 않습니다."""
     return value if value in _OBSERVABLE_ERROR_TYPES else None
 
 
