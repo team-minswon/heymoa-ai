@@ -5,6 +5,10 @@
 #
 # 여기서만 보이는 것이 있습니다 — 이미지 빌드 결과, 컨테이너 환경변수 전달, 서비스 이름
 # 해석, 마이그레이션 선행, worker 기동과 계약 pin. 호스트에서 프로세스로 띄우면 전부 건너뜁니다.
+#
+# **이것이 heymoa-server 의 `deploy/app/Dockerfile` 을 검증하는 유일한 자리이기도 합니다.**
+# 그쪽 spotless 는 `src/**/*.kt` 와 `*.gradle.kts` 만 봅니다 — `deploy/` 아래는 어떤 도구도
+# 안 봅니다. 여기서 빌드가 깨지면 그쪽에 알려야 합니다.
 name: heymoa-pair
 
 services:

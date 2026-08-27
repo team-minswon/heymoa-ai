@@ -171,7 +171,21 @@ discovery → segments(5ms) → snapshot(3ms) → 모델 호출
 **그 결함을 계약으로 못박던 테스트가 있어서** 같이 뒤집었습니다. 반대쪽(실패가 없으면 `none`)도
 같이 덮었습니다.
 
-### 남은 것 — note 단위 실패 로그가 초당 한 줄
+### 짝 레포와 물린 것
+
+| 무엇 | 어디 | 상태 |
+|---|---|---|
+| `shortlistVersion` v3 | heymoa-server APP-503 | **열었다.** `{v1, v3}` 둘 다 받고 channel enum 여섯도 함께 |
+| `speaker` 키가 빠지는 판 | heymoa-server APP-502 | 병합 대기. **우리 쪽은 양쪽 판을 이미 덮었다** |
+| 거절 사유가 한 칸뿐 | heymoa-server APP-504 | Backlog. 분기를 식별하는 코드로 낸다 |
+| TSID 정규식 첫 글자 | APP-501 | Backlog |
+| `SUPPORTED_SERVER_CONTRACT_SHA` | 지금 `3db7f897` | 위 셋 병합 뒤 최종 SHA 를 받아 올린다 |
+
+**`infra/compose.pair.yml` 은 heymoa-server 의 `deploy/app/Dockerfile` 을 검증하는 유일한
+자리이기도 하다.** 그쪽 spotless 대상이 `src/**/*.kt` 와 `*.gradle.kts` 뿐이라 `deploy/` 아래는
+어떤 도구도 안 본다고 그쪽이 밝혔다. 이 compose 가 깨지면 그쪽에 알려야 한다.
+
+## 남은 것 — note 단위 실패 로그가 초당 한 줄
 
 tick 단위 실패는 접었는데(회차 3), note 단위는 매 cycle 한 줄입니다. 실패한 note 하나가
 60초에 16줄을 냈습니다. 정상 동작의 로그 부피와 같은 자리라 poll 간격이 지배 변수이고,
