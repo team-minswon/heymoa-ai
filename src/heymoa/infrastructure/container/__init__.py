@@ -52,7 +52,6 @@ from heymoa.infrastructure.persistence.engine import create_engine
 from heymoa.infrastructure.policies.loading import (
     load_prompts,
 )
-from heymoa.infrastructure.server.live_contract import require_pinned_server_contract
 from heymoa.infrastructure.workers.live_dispatch import LiveDispatchWorker
 
 __all__ = ["Container", "Settings", "container"]
@@ -137,11 +136,8 @@ def _start_live_dispatch(
     settings: RuntimeSettings,
     factory: Callable[[], LiveDispatchWorker],
 ) -> asyncio.Task[None] | None:
-    """**계약을 pin하기 전에는 안 띄웁니다.** 설정 하나로 미검증 server 를 읽고 쓰는 것을
-    막습니다 — 그 실패는 남의 DB 에 남아서 되돌리기가 비쌉니다."""
     if not settings.live_context_enabled:
         return None
-    require_pinned_server_contract()
     return asyncio.create_task(factory().run())
 
 

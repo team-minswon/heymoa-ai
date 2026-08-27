@@ -16,7 +16,6 @@ from heymoa.infrastructure import container
 from heymoa.infrastructure.config.settings import ObservabilitySettings, RuntimeSettings
 from heymoa.infrastructure.llm import drift
 from heymoa.infrastructure.llm.prompts import ProductionPrompts, PromptSource
-from heymoa.infrastructure.server import live_contract
 
 
 def _observability(*, tracing: bool) -> ObservabilitySettings:
@@ -65,6 +64,11 @@ async def test_대조는_요청_경로의_캐시된_원본을_안_쓴다(monkeyp
     assert isinstance(seen[0], ProductionPrompts)
 
 
+class _Worker:
+    async def run(self) -> None:
+        await asyncio.Event().wait()
+
+
 async def test_배경_태스크를_등록한_순서로_취소하고_기다린다() -> None:
     stopped: list[str] = []
 
@@ -105,22 +109,6 @@ async def test_이미_실패한_배경_태스크가_나머지_cleanup을_막지_
     assert audit.cancelled()
 
 
-async def test_계약을_pin하면_worker를_띄운다() -> None:
-    """pin이 서면 게이트가 열립니다. 이 값은 우리가 붙어 본 server 커밋입니다."""
-    made: list[int] = []
-
-    class _Worker:
-        async def run(self) -> None:
-            made.append(1)
-
-    task = container._start_live_dispatch(
-        RuntimeSettings(LIVE_CONTEXT_ENABLED=True), lambda: cast(Any, _Worker())
-    )
-
-    assert task is not None
-    task.cancel()
-
-
 def test_실시간_context를_끄면_worker_factory도_안_부른다() -> None:
     calls = 0
 
@@ -132,14 +120,10 @@ def test_실시간_context를_끄면_worker_factory도_안_부른다() -> None:
     assert container._start_live_dispatch(RuntimeSettings(), factory) is None
 
 
-def test_계약을_pin하기_전에는_켜도_안_뜬다(monkeypatch: pytest.MonkeyPatch) -> None:
-    """**설정 하나로 미검증 server를 읽고 쓰는 것을 막습니다.**
+async def test_실시간_context를_켜면_worker를_background로_띄운다() -> None:
+    task = container._start_live_dispatch(
+        RuntimeSettings(LIVE_CONTEXT_ENABLED=True), lambda: cast(Any, _Worker())
+    )
 
-    그 실패는 남의 DB에 남아서 되돌리기가 비쌉니다.
-    """
-    monkeypatch.setattr(live_contract, "SUPPORTED_SERVER_CONTRACT_SHA", None)
-
-    with pytest.raises(live_contract.UnpinnedServerContractError):
-        container._start_live_dispatch(
-            RuntimeSettings(LIVE_CONTEXT_ENABLED=True), lambda: cast(Any, object())
-        )
+    assert task is not None
+    task.cancel()

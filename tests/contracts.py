@@ -20,7 +20,32 @@ import yaml
 
 __all__ = ["DOCS_REPO", "read_contract"]
 
-DOCS_REPO = "../docs"
+
+def _docs_repo() -> str:
+    """계약 레포를 **본체 옆에서** 찾습니다.
+
+    `../docs` 를 상대 경로로 쓰면 워크트리에서 `.worktrees/docs` 를 가리킵니다. 그런 것은
+    없으므로 계약 검사가 통째로 skip 되고, **이 레포는 이슈 하나에 워크트리 하나라 개발
+    중에는 사실상 한 번도 안 돕니다.** 실제로 계약이 우리보다 앞선 자리 다섯이 그동안
+    안 보였습니다.
+
+    `git rev-parse --git-common-dir` 이 워크트리에서도 본체 `.git` 을 가리킵니다.
+    """
+    override = os.environ.get("DOCS_REPO")
+    if override:
+        return override
+    result = subprocess.run(  # noqa: S603 — 인자가 전부 이 모듈의 상수입니다
+        ["git", "rev-parse", "--git-common-dir"],
+        capture_output=True,
+        text=True,
+    )
+    if result.returncode != 0:
+        return "../docs"
+    root = os.path.dirname(os.path.abspath(result.stdout.strip()))
+    return os.path.join(os.path.dirname(root), "docs")
+
+
+DOCS_REPO = _docs_repo()
 REQUIRED = os.environ.get("REQUIRE_CONTRACT_TESTS") == "1"
 
 
