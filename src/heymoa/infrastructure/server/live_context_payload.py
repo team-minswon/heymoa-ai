@@ -24,8 +24,33 @@ from heymoa.application.dto.live_context import (
 from heymoa.application.dto.live_dispatch import PreparedApply
 from heymoa.application.identifiers.tsid import CANONICAL_TSID
 from heymoa.application.interfaces.live.payloads import ApplyPayloadCodec
+from heymoa.domain.value_objects.live_context import SelectionChannel
 
-__all__ = ["CanonicalApplyPayloadCodec"]
+__all__ = ["WIRE_CHANNEL", "WIRE_SHORTLIST_VERSION", "CanonicalApplyPayloadCodec"]
+
+WIRE_SHORTLIST_VERSION = {"v3": "v1"}
+"""**계약이 아직 `v1` 만 받아서 우리 값을 그 이름으로 바꿔 보냅니다.**
+
+`contracts/specs/openapi3-ai.yml` 이 아니라 `openapi3-server.yml` 이 이 값을 `enum: [v1]` 로
+못박고 있고, 그 파일은 heymoa-server 의 빌드 생성물이라 우리가 못 고칩니다. 안 바꾸면
+`CONTEXT_APPLY_INVALID` 로 **실시간 lane 이 한 건도 적용되지 않습니다** — 실제로 그 상태였습니다.
+
+**대가가 있습니다.** 우리 원장(`live_context_attempts.payload`)에 남는 값이 실제로 쓴
+알고리즘과 다릅니다. server 는 이 값을 저장하지 않으므로 새는 곳은 우리 원장 하나입니다.
+내부 값(`ClassificationPolicy.shortlist_version`)은 `v3` 그대로라 지표와 로그는 진실을 냅니다.
+
+**server 가 v3 를 받으면 이 표를 통째로 지웁니다.** 그때 남는 것이 없어야 하므로 여기 한
+곳에만 둡니다."""
+
+WIRE_CHANNEL = {
+    SelectionChannel.RECENCY: "RECENT",
+    SelectionChannel.KEYWORD: "KIND_LEXICAL",
+    SelectionChannel.SEMANTIC: "HYBRID",
+}
+"""같은 이유로 축 이름도 옛 vocabulary 로 바꿔 보냅니다.
+
+**`SEMANTIC` → `HYBRID` 는 뜻이 다릅니다.** v1 의 `HYBRID` 는 표면형 가중합이고 우리 것은
+임베딩 cosine 입니다. 계약이 셋만 받아서 자리를 빌리는 것이지 같다는 뜻이 아닙니다."""
 
 type CanonicalValue = (
     str | int | float | bool | None | list[CanonicalValue] | dict[str, CanonicalValue]
@@ -77,7 +102,9 @@ def _body(
         "modelVersion": result.model_version,
         "promptVersion": result.prompt_version,
         "tokenizerVersion": result.tokenizer_version,
-        "shortlistVersion": result.shortlist_version,
+        "shortlistVersion": WIRE_SHORTLIST_VERSION.get(
+            result.shortlist_version, result.shortlist_version
+        ),
         "renderedLineMap": [_rendered_line(line) for line in result.line_map],
         "shortlist": [_shortlisted_candidate(item) for item in result.shortlist],
         "rawDeltaCount": result.raw_delta_count,
@@ -108,7 +135,7 @@ def _shortlisted_candidate(item: ShortlistedCandidate) -> dict[str, CanonicalVal
     return {
         "ordinal": item.ordinal,
         "candidateId": item.candidate_id.to_string(),
-        "channel": item.channel.value,
+        "channel": WIRE_CHANNEL.get(item.channel, item.channel.value),
     }
 
 
@@ -193,29 +220,16 @@ def _target_delta(
 
 
 def _evidence(items: tuple[ResolvedEvidence, ...]) -> list[CanonicalValue]:
-    """명제와 발화를 잇는 간선입니다.
+    """명제와 발화를 잇는 간선입니다. **계약이 `role` 과 `line` 둘만 받습니다.**
 
-    **`segmentId` 를 함께 보냅니다.** `line` 은 그 cycle 의 렌더링 창 안에서만 뜻이 있는
-    번호라, 창이 지나가면 3번이 무엇이었는지 복원할 방법이 없습니다. 그것만 보내면 받는 쪽에
-    남는 것은 「근거가 있었다」는 주장뿐이고 **간선 자체는 남지 않습니다.**
+    `segmentId` 와 `sequence` 도 보내고 있었는데 server 가 `additionalProperties: false` 로
+    거절합니다 — 실제로 delta 가 실린 apply 가 전부 400 이었습니다.
 
-    `segmentId` 는 영속 식별자입니다. 이미 `ResolvedEvidence` 가 들고 있었고 보내지 않고
-    있었을 뿐입니다 — 모델은 아무 일도 더 하지 않습니다.
-
-    `sequence` 도 보냅니다. 회의 안의 순서라 시간축 질의와 정렬에 쓰이고, segment 를 다시
-    조회하지 않고도 앞뒤를 알 수 있습니다.
-
-    `line` 은 남깁니다. 같은 cycle 의 payload 를 사람이 읽을 때 렌더와 대조하는 값입니다.
+    **빼도 간선은 안 사라집니다.** 같은 payload 의 `renderedLineMap` 이 그 cycle 의
+    `line → segmentId · sequence` 를 그대로 들고 갑니다. 두 벌로 보내던 것을 한 벌로
+    줄이는 것이지 정보를 버리는 것이 아닙니다.
     """
-    return [
-        {
-            "role": item.role.value,
-            "line": item.line.line,
-            "segmentId": item.line.segment_id.to_string(),
-            "sequence": item.line.sequence,
-        }
-        for item in items
-    ]
+    return [{"role": item.role.value, "line": item.line.line} for item in items]
 
 
 def _anchors(items: tuple[RenderedLine, ...]) -> list[CanonicalValue]:

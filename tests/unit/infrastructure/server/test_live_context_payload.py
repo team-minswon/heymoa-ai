@@ -24,11 +24,14 @@ from tests.unit.infrastructure.server.live_context_payload_fixtures import (
     _snapshot,
 )
 
-_EVIDENCE = {"role": "SUPPORTS", "line": 1, "segmentId": SEGMENT.to_string(), "sequence": 1}
-"""근거는 line 번호뿐 아니라 **원문을 되짚을 좌표**를 싣습니다.
+_EVIDENCE = {"role": "SUPPORTS", "line": 1}
+"""**계약이 `role` 과 `line` 둘만 받습니다.**
 
-`line` 은 이번 호출 안에서만 뜻이 있는 지역 번호라, 사후에 전사로 못 돌아갑니다.
-루브릭이 사람에게 근거 원문을 보여주려면 `segmentId`·`sequence` 가 있어야 합니다.
+`segmentId`·`sequence` 도 싣고 있었는데 server 가 `additionalProperties: false` 로 거절해서
+delta 가 실린 apply 가 전부 400 이었습니다. 컨테이너로 띄워서야 나왔습니다.
+
+빼도 원문은 못 잃습니다 — 같은 payload 의 `renderedLineMap` 이 그 cycle 의
+`line → segmentId · sequence` 를 그대로 들고 갑니다.
 """
 
 
@@ -133,7 +136,9 @@ async def test_renderedLineMap과_shortlist를_보존합니다() -> None:
         }
     ]
     assert body["shortlist"] == [
-        {"ordinal": 1, "candidateId": TARGET.to_string(), "channel": "SEMANTIC"}
+        # **계약이 옛 vocabulary 만 받습니다.** 우리 축은 `SEMANTIC` 이고 wire 에서만
+        # `HYBRID` 자리를 빌립니다 — 뜻이 같아서가 아닙니다(`WIRE_CHANNEL`).
+        {"ordinal": 1, "candidateId": TARGET.to_string(), "channel": "HYBRID"}
     ]
     assert "runKey" not in body
     assert body["schemaVersion"] == 1

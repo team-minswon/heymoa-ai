@@ -70,6 +70,19 @@ services:
       ai-db:
         condition: service_healthy
 
+  fake-model:
+    build: ./fake-model
+    image: heymoa-fake-model:local
+    environment:
+      # 1이면 batch 첫 줄을 근거로 CREATE 하나를 냅니다. 후보가 생겨야 다음 cycle 의
+      # shortlist 가 비지 않고, 그래야 channel 매핑까지 지나갑니다.
+      DELTAS: "${DELTAS:-1}"
+    healthcheck:
+      test: ["CMD-SHELL", "python -c \"import urllib.request;urllib.request.urlopen('http://localhost:8100/health')\""]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
   ai:
     image: heymoa-ai:local
     environment:
@@ -83,11 +96,21 @@ services:
       LIVE_CONTEXT_TIME_THRESHOLD_SECONDS: "0.5"
       LIVE_CONTEXT_TOKEN_THRESHOLD: "1"
       LLM_API_KEY: pair-test
+      # 진짜 모델을 안 부릅니다. 계약 왕복만 봅니다.
+      LLM_BASE_URL: http://fake-model:8100/v1
+      EMBEDDING_BASE_URL: http://fake-model:8100/v1
       LOG_LEVEL: INFO
+      # 수집기가 없습니다. 끄지 않으면 재시도 경고가 초당 여러 줄이라 실제 로그를 덮습니다.
+      OTEL_TRACES_EXPORTER: none
+      OTEL_METRICS_EXPORTER: none
+      OTEL_LOGS_EXPORTER: none
+      OTEL_SDK_DISABLED: "true"
     ports:
       - "18000:8000"
     depends_on:
       ai-migrate:
         condition: service_completed_successfully
       server:
+        condition: service_healthy
+      fake-model:
         condition: service_healthy
