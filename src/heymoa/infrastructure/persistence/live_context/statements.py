@@ -104,6 +104,7 @@ def attempt_values(attempt: PreparedAttempt) -> dict[str, object]:
         "snapshot_key": attempt.snapshot_key,
         "status": attempt.status.value,
         "retry_count": attempt.retry_count,
+        "republish_count": attempt.republish_count,
         "payload": attempt.payload,
         "payload_hash": attempt.payload_hash,
         "failure": attempt.failure,

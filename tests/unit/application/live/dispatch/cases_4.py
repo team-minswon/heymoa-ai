@@ -75,7 +75,7 @@ async def test_recovery_contract_block은_attempt를_보존합니다() -> None:
 
     await _service(runs=runs, repository=repository).tick()
 
-    assert repository.attempts[NOTE] == attempt
+    assert repository.attempts[NOTE] == replace(attempt, republish_count=1)
     assert (await repository.get(NOTE)).lane_status is LaneStatus.BLOCKED_CONTRACT  # type: ignore[union-attr]
 
 

@@ -25,6 +25,7 @@ class LiveContextAttemptRow(Base):
     snapshot_key: Mapped[str | None] = mapped_column(Text)
     status: Mapped[str] = mapped_column(String(32))
     retry_count: Mapped[int]
+    republish_count: Mapped[int]
     payload: Mapped[bytes | None] = mapped_column(LargeBinary)
     payload_hash: Mapped[str | None] = mapped_column(Text)
     failure: Mapped[str | None] = mapped_column(Text)

@@ -1,5 +1,6 @@
 # ruff: noqa: F403, F405, I001
 from tests.unit.application.live.dispatch.data import *
+from heymoa.application.services.live_dispatch.outcomes import MAX_FAILURES
 from tests.unit.application.live.dispatch.fakes import *
 
 
@@ -217,8 +218,9 @@ async def test_apply_UNKNOWN은_watermark를_유지하고_다음_tick에_GET_fir
     assert await repository.get(NOTE) == LiveProgress(NOTE, 1, None)
 
 
-async def test_재전송이_실패하면_다음_tick들을_쉽니다() -> None:
-    """**막는 것은 증폭입니다.** 매 tick 밀면 server 장애에 요청이 두 배로 얹힙니다."""
+async def test_재전송_상한을_넘으면_ABANDONED로_전진합니다() -> None:
+    """**뒤를 막지 않는 것이 목적입니다.** 미해결 attempt 가 남으면 그 note 의 다음 batch 가
+    영원히 안 시작합니다. 포기 구간은 종료 뒤 재분류가 받습니다."""
     attempt = _attempt(AttemptStatus.PREPARED)
     repository = FakeLiveProgressRepository(attempts={NOTE: attempt})
     runs = _ScriptedRuns(
@@ -230,27 +232,56 @@ async def test_재전송이_실패하면_다음_tick들을_쉽니다() -> None:
     for _ in range(8):
         await service.tick()
 
-    assert len(runs.apply_calls) == 2
+    assert [c[1] for c in repository.commits] == [AttemptStatus.ABANDONED]
 
 
-async def test_재전송을_쉬어도_분석_구간을_안_버립니다() -> None:
-    """**`ABANDONED` 는 watermark 를 전진시킵니다.** server 고장으로 구간을 잃으면 안 됩니다."""
+async def test_상한은_나가기_전에_셉니다() -> None:
+    """**나갔다 온 뒤에 세면 결과 불명과 중간 종료가 상한을 우회합니다.**"""
     attempt = _attempt(AttemptStatus.PREPARED)
     repository = FakeLiveProgressRepository(attempts={NOTE: attempt})
     runs = _ScriptedRuns(
         recoveries=[ApplyResult(ApplyStatus.IN_PROGRESS)] * 8,
-        applies=[LiveRetryableError("put 500")] * 8,
+        applies=[LiveUnknownApplyResultError("결과 불명")] * 8,
     )
     service = _service(runs=runs, repository=repository)
 
     for _ in range(8):
+        await service.tick()
+
+    # 결과 불명은 매 tick UNKNOWN 으로 기록되고, 네 번째에 상한을 칩니다.
+    assert repository.commits[-1][1] is AttemptStatus.ABANDONED
+
+
+async def test_recovery_GET_실패도_상한을_탑니다() -> None:
+    """**GET 이 server 장애의 첫 요청입니다.** 안 세면 그쪽으로 증폭이 그대로 납니다."""
+    attempt = _attempt(AttemptStatus.PREPARED)
+    repository = FakeLiveProgressRepository(attempts={NOTE: attempt})
+    runs = _ScriptedRuns(recoveries=[LiveRecoveryTransientError("get 500")] * 8)
+    service = _service(runs=runs, repository=repository)
+
+    for _ in range(8):
+        await service.tick()
+
+    assert [c[1] for c in repository.commits] == [AttemptStatus.ABANDONED]
+
+
+async def test_payload_전_실패는_재전송_상한을_안_깎습니다() -> None:
+    """**두 예산을 합치면 앞에서 두 번 실패한 attempt 가 첫 재전송에 바로 포기됩니다.**"""
+    attempt = replace(_attempt(AttemptStatus.PREPARED), retry_count=MAX_FAILURES - 1)
+    repository = FakeLiveProgressRepository(attempts={NOTE: attempt})
+    runs = _ScriptedRuns(
+        recoveries=[ApplyResult(ApplyStatus.IN_PROGRESS)] * 3,
+        applies=[LiveRetryableError("put 500")] * 3,
+    )
+    service = _service(runs=runs, repository=repository)
+
+    for _ in range(3):
         await service.tick()
 
     assert repository.commits == []
 
 
-async def test_server가_돌아오면_쉬던_것이_이어집니다() -> None:
-    """쉬는 것은 상한이 아니라 간격이라, 고쳐지는 순간 저절로 붙습니다."""
+async def test_server가_돌아오면_상한_전에_이어집니다() -> None:
     attempt = _attempt(AttemptStatus.PREPARED)
     repository = FakeLiveProgressRepository(attempts={NOTE: attempt})
     runs = _ScriptedRuns(
@@ -263,16 +294,3 @@ async def test_server가_돌아오면_쉬던_것이_이어집니다() -> None:
         await service.tick()
 
     assert [c[1] for c in repository.commits] == [AttemptStatus.PROCESSED]
-
-
-async def test_RUN_NOT_FOUND_재PUT도_같은_간격을_탑니다() -> None:
-    """**404 도 재전송입니다.** 한쪽만 쉬면 다른 쪽으로 같은 증폭이 납니다."""
-    attempt = _attempt(AttemptStatus.PREPARED)
-    repository = FakeLiveProgressRepository(attempts={NOTE: attempt})
-    runs = _ScriptedRuns(recoveries=[None] * 8, applies=[LiveRetryableError("put 500")] * 8)
-    service = _service(runs=runs, repository=repository)
-
-    for _ in range(8):
-        await service.tick()
-
-    assert len(runs.apply_calls) == 2

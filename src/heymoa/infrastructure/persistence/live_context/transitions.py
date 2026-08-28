@@ -25,6 +25,13 @@ def validate_attempt_shape(attempt: PreparedAttempt) -> None:
         raise ValueError("attempt의 sequence와 retry count가 올바르지 않습니다")
 
 
+def validate_payload(attempt: PreparedAttempt) -> None:
+    """payload 를 가진 미해결 attempt 입니다. `UNKNOWN_APPLY_RESULT` 도 여기 듭니다."""
+    validate_attempt_shape(attempt)
+    if None in (attempt.snapshot_key, attempt.payload, attempt.payload_hash):
+        raise ValueError("완성된 payload trio가 필요합니다")
+
+
 def validate_prepared(attempt: PreparedAttempt) -> None:
     validate_attempt_shape(attempt)
     if attempt.status is not AttemptStatus.PREPARED or None in (
@@ -133,5 +140,6 @@ def to_attempt(row: LiveContextAttemptRow) -> PreparedAttempt:
         payload_hash=row.payload_hash,
         status=AttemptStatus(row.status),
         retry_count=row.retry_count,
+        republish_count=row.republish_count,
         failure=row.failure,
     )

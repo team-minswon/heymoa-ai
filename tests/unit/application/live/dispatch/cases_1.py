@@ -81,26 +81,28 @@ async def test_recovery_일시_실패는_attempt와_watermark를_그대로_둡�
 
     await _service(runs=runs, repository=repository).tick()
 
-    assert repository.attempts[NOTE] == attempt
+    # 재전송 횟수만 오르고 나머지는 그대로입니다 — 그것이 보존의 뜻입니다.
+    assert repository.attempts[NOTE] == replace(attempt, republish_count=1)
     assert repository.commits == []
     assert runs.apply_calls == []
 
 
-async def test_recovery는_failure상한없이_cycle마다_fresh_deadline으로_보존합니다() -> None:
+async def test_recovery는_payload전_예산을_안_깎고_cycle마다_fresh_deadline을_씁니다() -> None:
+    """**두 예산은 따로입니다.** recovery 실패는 `republish_count` 만 올립니다 —
+    합치면 payload 전에 실패한 attempt 가 첫 재전송에 바로 포기됩니다."""
     attempt = _attempt(AttemptStatus.UNKNOWN_APPLY_RESULT)
     repository = FakeLiveProgressRepository(attempts={NOTE: attempt})
     runs = _ScriptedRuns(
-        recoveries=[LiveRecoveryTransientError("temporary") for _ in range(4)]
+        recoveries=[LiveRecoveryTransientError("temporary") for _ in range(2)]
         + [ApplyResult(ApplyStatus.APPLIED)]
     )
     deadlines = _Deadlines()
     service = _service(runs=runs, repository=repository, deadlines=deadlines)
 
-    for _ in range(5):
+    for _ in range(3):
         await service.tick()
 
-    assert len(runs.recovery_calls) == 5
-    assert deadlines.calls == [8.0] * 5
+    assert (len(runs.recovery_calls), deadlines.calls) == (3, [8.0] * 3)
     assert repository.commits[0][1:] == (AttemptStatus.PROCESSED, None, 1)
 
 

@@ -47,7 +47,14 @@ class PreparedAttempt:
     payload_hash: str | None
     status: AttemptStatus
     retry_count: int
+    """payload 를 만들기 **전** 실패 횟수입니다."""
     failure: str | None
+    republish_count: int = 0
+    """durable payload 를 다시 보낸 횟수입니다.
+
+    **`retry_count` 와 갈라 둡니다.** 합치면 payload 전에 두 번 실패한 attempt 가 첫
+    재전송에 바로 상한을 칩니다 — 약속한 세 번이 아니라 한 번 만에 구간을 넘깁니다.
+    """
 
 
 @dataclass(frozen=True, slots=True)

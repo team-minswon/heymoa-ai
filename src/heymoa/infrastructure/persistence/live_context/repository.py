@@ -31,6 +31,7 @@ from heymoa.infrastructure.persistence.live_context.transitions import (
     to_progress,
     validate_attempt_shape,
     validate_direct_prepared,
+    validate_payload,
     validate_prepared,
     validate_retry,
 )
@@ -178,6 +179,17 @@ class PgLiveProgressRepository(LiveProgressRepository):
             if row is None or not _can_promote(row, attempt):
                 raise ValueError("같은 retry attempt만 PREPARED로 승격할 수 있습니다")
             _promote(row, attempt)
+
+    async def count_republish(self, attempt: PreparedAttempt) -> PreparedAttempt:
+        # payload 를 가진 미해결 attempt 면 됩니다 — UNKNOWN_APPLY_RESULT 도 여기를 지납니다.
+        validate_payload(attempt)
+        async with self._session_factory() as session, session.begin():
+            row = await lock_attempt(session, attempt.run_key)
+            if row is None:
+                raise ValueError("재전송을 셀 attempt가 없습니다")
+            row.republish_count += 1
+            await session.flush()
+            return to_attempt(row)
 
     async def commit_terminal(
         self,

@@ -1,3 +1,5 @@
+from dataclasses import replace
+
 import anyio
 from tests.unit.application.live.dispatch.data import NOTE, _attempt, _Deadlines, _snapshot
 from tests.unit.application.live.dispatch.fakes import _ScriptedRuns, _service
@@ -46,8 +48,10 @@ async def test_recovery_GET_own_timeout은_durable_mutation이_없습니다() ->
         reconcile_deadlines=_Deadlines(),
     ).tick()
 
+    # **재전송 횟수는 예외입니다.** 나가기 전에 세지 않으면 호출 중 종료가 상한을
+    # 우회합니다 — 세는 것 자체가 durable 이어야 합니다.
     assert repository.reconciliations == []
-    assert repository.attempts[NOTE] == attempt
+    assert repository.attempts[NOTE] == replace(attempt, republish_count=1)
 
 
 async def test_apply_error_UNKNOWN_ack_timeout은_원래_failure를_재생합니다() -> None:
@@ -112,7 +116,7 @@ async def test_recovery_404_PUT_own_timeout은_UNKNOWN을_재생합니다() -> N
     ).tick()
 
     transition = repository.reconciliations[0]
-    assert transition == UnknownTransition(attempt, "CYCLE_TIMEOUT")
+    assert transition == UnknownTransition(replace(attempt, republish_count=1), "CYCLE_TIMEOUT")
     assert repository.attempts[NOTE].status is AttemptStatus.UNKNOWN_APPLY_RESULT
 
 

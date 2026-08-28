@@ -24,19 +24,36 @@ MAX_FAILURES = 3
 CYCLE_TIMEOUT = "CYCLE_TIMEOUT"
 _UNFINISHED = frozenset({AttemptStatus.PREPARED, AttemptStatus.UNKNOWN_APPLY_RESULT})
 """재-PUT 이 끝을 못 본 상태입니다. 이때만 횟수를 올립니다."""
-REPUBLISH_REST_TICKS = 3
-"""재전송이 실패하면 쉬는 tick 수입니다. 1초 폴링에서 요청이 4tick 에 두 번으로 줄어듭니다."""
+REPUBLISH_EXHAUSTED = "REPUBLISH_EXHAUSTED"
 
 
 class OutcomeWriter:
     def __init__(self, runs: LiveRuns, repository: LiveProgressRepository) -> None:
         self._runs = runs
         self._repository = repository
-        self._republish_rest: dict[str, int] = {}
 
     async def recover(self, attempt: PreparedAttempt, intent: CycleIntent) -> AttemptStatus | None:
+        """durable payload 를 가진 attempt 를 끝냅니다.
+
+        **먼저 세고 나갑니다.** 나갔다 온 뒤에 세면 호출 중 종료·결과 불명·GET 실패가
+        전부 상한을 우회합니다 — 셋 다 실제로 우회했습니다.
+
+        상한을 넘으면 `ABANDONED` 로 전진시킵니다. 그 구간을 버리는 것이 아니라 **뒤를
+        막지 않는 것**입니다 — 미해결 attempt 가 남으면 그 note 의 다음 batch 가 영원히
+        시작되지 않습니다(`service._tick_note` 는 attempt 가 있으면 항상 재개합니다).
+        포기 구간은 종료 뒤 재분류가 받습니다(APP-452 spec).
+        """
         try:
             payload, payload_hash = self._payload(attempt)
+            attempt = await self._repository.count_republish(attempt)
+            if attempt.republish_count > MAX_FAILURES:
+                return await self.terminal(
+                    attempt,
+                    AttemptStatus.ABANDONED,
+                    attempt.failure or REPUBLISH_EXHAUSTED,
+                    attempt.to_sequence,
+                    intent,
+                )
             intent.transition = None
             result = await self._runs.recover(
                 attempt.note_id,
@@ -44,8 +61,7 @@ class OutcomeWriter:
                 expected_payload_hash=payload_hash,
             )
             if result is None or result.status is ApplyStatus.IN_PROGRESS:
-                return await self._republish(attempt, intent, payload)
-            self._republish_rest.pop(str(attempt.note_id), None)
+                return await self.apply(attempt, intent, payload)
             return await self.apply_result(attempt, result, intent)
         except LiveRecoveryTransientError as error:
             intent.failure = type(error).__name__
@@ -55,35 +71,6 @@ class OutcomeWriter:
         except LiveContractError as error:
             await self.block(attempt.note_id, LaneStatus.BLOCKED_CONTRACT, error, intent)
         return None
-
-    async def _republish(
-        self, attempt: PreparedAttempt, intent: CycleIntent, payload: bytes
-    ) -> AttemptStatus | None:
-        """durable payload 를 다시 PUT 합니다. **두 자리에서 옵니다.**
-
-        `404` 는 server 가 아직 그 run 을 못 본 것이고, `IN_PROGRESS` 는 server 가 apply
-        중에 죽어 run row 만 남은 것입니다. 뒤엣것은 우리가 다시 PUT 해야 그쪽이 이어서
-        적용합니다(`ApplyContextClassificationRunService`) — server 에 워치독이 없어서
-        기다리면 그 회의의 watermark 가 안 움직입니다.
-
-        **막는 것은 증폭이지 재전송이 아닙니다.** 실패하면 몇 tick 쉽니다. 상한을 세어
-        포기하는 판을 한 번 만들었다가 되돌렸습니다 — `ABANDONED` 는 watermark 를 전진시켜서
-        **server 가 고장 난 것 때문에 우리가 분석 구간 하나를 버리는** 셈이 됩니다.
-        쉬면 server 가 돌아오는 순간 저절로 이어집니다.
-
-        쉬는 횟수는 메모리에 둡니다. 프로세스가 다시 뜨면 한 번 더 밀어 보는데, 상한이
-        아니라 간격이라 그때 잃는 것이 한 번뿐입니다.
-        """
-        note = str(attempt.note_id)
-        if resting := self._republish_rest.get(note, 0):
-            self._republish_rest[note] = resting - 1
-            return attempt.status
-        status = await self.apply(attempt, intent, payload)
-        if status in _UNFINISHED or status is None:
-            self._republish_rest[note] = REPUBLISH_REST_TICKS
-        else:
-            self._republish_rest.pop(note, None)
-        return status
 
     async def apply(
         self,

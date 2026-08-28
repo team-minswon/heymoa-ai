@@ -55,6 +55,17 @@ class LiveProgressRepository(ABC):
     async def promote_prepared(self, attempt: PreparedAttempt) -> None: ...
 
     @abstractmethod
+    async def count_republish(self, attempt: PreparedAttempt) -> PreparedAttempt:
+        """durable payload 재전송을 한 번 세고 갱신된 attempt 를 돌려줍니다.
+
+        **원장에 셉니다.** 메모리로 세면 컨테이너가 바뀌거나 다른 쪽이 lock 을 잡을 때
+        상한이 처음부터 다시 시작해서 아무것도 안 막습니다.
+
+        **`retry_count` 와 갈라 셉니다.** 합치면 payload 전에 실패한 attempt 가 첫 재전송에
+        바로 상한을 칩니다.
+        """
+
+    @abstractmethod
     async def commit_terminal(
         self,
         attempt: PreparedAttempt,

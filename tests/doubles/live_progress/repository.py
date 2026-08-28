@@ -15,6 +15,7 @@ from tests.doubles.live_progress.validation import (
     validate_attempt,
     validate_attempt_shape,
     validate_direct_prepared,
+    validate_payload,
     validate_prepared,
     validate_progress,
     validate_retry,
@@ -99,6 +100,16 @@ class FakeLiveProgressRepository(LiveProgressRepository):
     async def save_prepared(self, attempt: PreparedAttempt) -> None:
         validate_direct_prepared(attempt)
         self._insert_unresolved(attempt)
+
+    async def count_republish(self, attempt: PreparedAttempt) -> PreparedAttempt:
+        # payload 를 가진 미해결 attempt 면 됩니다 — UNKNOWN_APPLY_RESULT 도 여기를 지납니다.
+        validate_payload(attempt)
+        current = self.attempts.get(attempt.note_id)
+        if current is None or current.run_key != attempt.run_key:
+            raise ValueError("재전송을 셀 attempt가 없습니다")
+        counted = replace(current, republish_count=current.republish_count + 1)
+        self.attempts[attempt.note_id] = counted
+        return counted
 
     async def save_retryable_failure(self, attempt: PreparedAttempt) -> None:
         validate_retry(attempt)
