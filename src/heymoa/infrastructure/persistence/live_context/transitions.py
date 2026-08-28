@@ -26,10 +26,18 @@ def validate_attempt_shape(attempt: PreparedAttempt) -> None:
 
 
 def validate_payload(attempt: PreparedAttempt) -> None:
-    """payload 를 가진 미해결 attempt 입니다. `UNKNOWN_APPLY_RESULT` 도 여기 듭니다."""
+    """payload 를 가진 **미해결** attempt 입니다. `UNKNOWN_APPLY_RESULT` 도 여기 듭니다.
+
+    **상태까지 봅니다.** trio 만 보면 payload 가 남은 terminal 원장도 재전송 대상이 되어
+    끝난 run 의 횟수를 올립니다.
+    """
     validate_attempt_shape(attempt)
-    if None in (attempt.snapshot_key, attempt.payload, attempt.payload_hash):
-        raise ValueError("완성된 payload trio가 필요합니다")
+    if attempt.status not in UNRESOLVED_STATUSES or None in (
+        attempt.snapshot_key,
+        attempt.payload,
+        attempt.payload_hash,
+    ):
+        raise ValueError("payload를 가진 미해결 attempt가 필요합니다")
 
 
 def validate_prepared(attempt: PreparedAttempt) -> None:

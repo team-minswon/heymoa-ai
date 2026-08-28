@@ -21,6 +21,8 @@ from tests.unit.application.live.dispatch.cases_2 import (
     test_recovery_GET_실패도_상한을_탑니다,
     test_payload_전_실패는_재전송_상한을_안_깎습니다,
     test_server가_돌아오면_상한_전에_이어집니다,
+    test_상한_뒤에도_server가_끝냈으면_그것을_따릅니다,
+    test_상한_소진은_그_사유로_기록합니다,
     test_recovery_REJECTED_OUTPUT도_같은_terminal_reason을_기록합니다,
     test_첫_snapshot_409는_attempt를_만들지_않습니다,
     test_retry_row의_snapshot_409는_STALE_null로_닫습니다,

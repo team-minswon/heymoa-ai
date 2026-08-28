@@ -46,31 +46,45 @@ class OutcomeWriter:
         try:
             payload, payload_hash = self._payload(attempt)
             attempt = await self._repository.count_republish(attempt)
-            if attempt.republish_count > MAX_FAILURES:
-                return await self.terminal(
-                    attempt,
-                    AttemptStatus.ABANDONED,
-                    attempt.failure or REPUBLISH_EXHAUSTED,
-                    attempt.to_sequence,
-                    intent,
-                )
             intent.transition = None
             result = await self._runs.recover(
                 attempt.note_id,
                 run_key=attempt.run_key.to_string(),
                 expected_payload_hash=payload_hash,
             )
-            if result is None or result.status is ApplyStatus.IN_PROGRESS:
-                return await self.apply(attempt, intent, payload)
-            return await self.apply_result(attempt, result, intent)
+            # **server 가 이미 끝냈으면 그것이 정답입니다.** 상한 판정을 GET 앞에 두면
+            # 우리 원장 commit 만 실패한 판에서 적용된 run 을 ABANDONED 로 덮습니다.
+            if result is not None and result.status is not ApplyStatus.IN_PROGRESS:
+                return await self.apply_result(attempt, result, intent)
+            if attempt.republish_count > MAX_FAILURES:
+                return await self._exhausted(attempt, intent)
+            return await self.apply(attempt, intent, payload)
         except LiveRecoveryTransientError as error:
             intent.failure = type(error).__name__
+            if attempt.republish_count > MAX_FAILURES:
+                return await self._exhausted(attempt, intent)
             return attempt.status
         except LiveAuthError as error:
             await self.block(attempt.note_id, LaneStatus.BLOCKED_AUTH, error, intent)
         except LiveContractError as error:
             await self.block(attempt.note_id, LaneStatus.BLOCKED_CONTRACT, error, intent)
         return None
+
+    async def _exhausted(
+        self, attempt: PreparedAttempt, intent: CycleIntent
+    ) -> AttemptStatus | None:
+        """재전송 예산을 다 썼습니다. **사유는 그것이지 이전 실패가 아닙니다.**
+
+        이전 failure 를 그대로 두면 지표와 후속 재분류가 "상한을 소진해서 버렸다" 를
+        식별하지 못합니다.
+        """
+        return await self.terminal(
+            attempt,
+            AttemptStatus.ABANDONED,
+            REPUBLISH_EXHAUSTED,
+            attempt.to_sequence,
+            intent,
+        )
 
     async def apply(
         self,

@@ -232,7 +232,9 @@ async def test_재전송_상한을_넘으면_ABANDONED로_전진합니다() -> N
     for _ in range(8):
         await service.tick()
 
-    assert [c[1] for c in repository.commits] == [AttemptStatus.ABANDONED]
+    # **리터럴 3입니다.** MAX_FAILURES 로 쓰면 상수를 바꿔도 양쪽이 같이 움직여서
+    # 운영값의 회귀를 못 잡습니다.
+    assert (len(runs.apply_calls), repository.commits[-1][1]) == (3, AttemptStatus.ABANDONED)
 
 
 async def test_상한은_나가기_전에_셉니다() -> None:
@@ -262,7 +264,7 @@ async def test_recovery_GET_실패도_상한을_탑니다() -> None:
     for _ in range(8):
         await service.tick()
 
-    assert [c[1] for c in repository.commits] == [AttemptStatus.ABANDONED]
+    assert (len(runs.recovery_calls), repository.commits[-1][1]) == (4, AttemptStatus.ABANDONED)
 
 
 async def test_payload_전_실패는_재전송_상한을_안_깎습니다() -> None:
@@ -294,3 +296,26 @@ async def test_server가_돌아오면_상한_전에_이어집니다() -> None:
         await service.tick()
 
     assert [c[1] for c in repository.commits] == [AttemptStatus.PROCESSED]
+
+
+async def test_상한_뒤에도_server가_끝냈으면_그것을_따릅니다() -> None:
+    """**우리 원장 commit 만 실패한 판입니다.** 상한을 GET 앞에 두면 적용된 run 을
+    ABANDONED 로 덮습니다 — 그건 데이터를 뒤집는 것입니다."""
+    attempt = replace(_attempt(AttemptStatus.PREPARED), republish_count=MAX_FAILURES)
+    repository = FakeLiveProgressRepository(attempts={NOTE: attempt})
+    runs = _ScriptedRuns(recoveries=[ApplyResult(ApplyStatus.APPLIED)])
+
+    await _service(runs=runs, repository=repository).tick()
+
+    assert repository.commits[-1][1] is AttemptStatus.PROCESSED
+
+
+async def test_상한_소진은_그_사유로_기록합니다() -> None:
+    """이전 실패를 그대로 두면 지표가 '상한 소진' 을 식별하지 못합니다."""
+    attempt = replace(_attempt(AttemptStatus.PREPARED), republish_count=MAX_FAILURES)
+    repository = FakeLiveProgressRepository(attempts={NOTE: attempt})
+    runs = _ScriptedRuns(recoveries=[ApplyResult(ApplyStatus.IN_PROGRESS)])
+
+    await _service(runs=runs, repository=repository).tick()
+
+    assert repository.commits[-1][2] == "REPUBLISH_EXHAUSTED"
