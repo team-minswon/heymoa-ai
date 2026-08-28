@@ -55,6 +55,7 @@ async def responses(request: Request) -> Any:
             "model": payload.get("model"),
             "stream": payload.get("stream"),
             "input": payload.get("input"),
+            "schema": _declared_schema(payload).get("name"),
         }
     )
     body = json.dumps(_output(payload), ensure_ascii=False)
@@ -64,6 +65,9 @@ async def responses(request: Request) -> Any:
         "model": payload.get("model", "fake"),
         "object": "response",
         "status": "completed",
+        # **되돌려줘야 파서가 붙습니다.** 이것이 없으면 부르는 쪽이 본문을 스키마로 안 읽고
+        # `parsed` 가 없다며 죽습니다 — 분석 lane 이 실제로 그 상태였습니다.
+        "text": payload.get("text"),
         "output": [
             {
                 "id": f"msg_pair_{len(seen)}",
@@ -81,6 +85,64 @@ async def responses(request: Request) -> Any:
 
 
 def _output(payload: dict[str, Any]) -> dict[str, Any]:
+    """부르는 쪽이 선언한 스키마로 답합니다.
+
+    실시간 lane 만 손으로 흉내 내면 나머지 lane 은 파서에서 죽습니다 — 실제로 분석 lane 이
+    `parsed` 필드가 없다는 오류로 콜백까지 못 갔습니다. 스키마를 읽어 최소 인스턴스를 내면
+    lane 이 늘어도 여기를 안 고칩니다.
+    """
+    declared = _declared_schema(payload)
+    if declared.get("name") != LIVE_SCHEMA:
+        return _minimal(declared.get("schema") or {}, declared.get("schema") or {})
+    return _live_output(payload)
+
+
+LIVE_SCHEMA = "RawOutput"
+
+
+def _declared_schema(payload: dict[str, Any]) -> dict[str, Any]:
+    text = payload.get("text")
+    fmt = text.get("format") if isinstance(text, dict) else None
+    return fmt if isinstance(fmt, dict) else {}
+
+
+def _minimal(node: dict[str, Any], root: dict[str, Any], depth: int = 0) -> Any:
+    """필수 항목만 채운 값 하나.
+
+    배열은 **한 칸만** 채웁니다. 전부 비우면 받는 쪽이 저장까지 가는지를 못 봅니다 —
+    실제로 분석 lane 이 `SUCCEEDED` 인데 저장된 항목은 0건이었습니다.
+    """
+    ref = node.get("$ref")
+    if isinstance(ref, str):
+        name = ref.rsplit("/", 1)[-1]
+        return _minimal(root.get("$defs", {}).get(name, {}), root, depth)
+    if "enum" in node:
+        return node["enum"][0]
+    kind = node.get("type")
+    if isinstance(kind, list):
+        kind = next((item for item in kind if item != "null"), "null")
+    if kind == "object":
+        properties = node.get("properties", {})
+        required = node.get("required") or list(properties)
+        return {key: _minimal(properties.get(key, {}), root, depth + 1) for key in required}
+    if kind == "array":
+        if depth > 2:
+            return []
+        return [_minimal(node.get("items") or {}, root, depth + 1)]
+    if kind == "integer":
+        return int(node.get("minimum", 1))
+    if kind == "number":
+        return 0.0
+    if kind == "boolean":
+        return False
+    if kind == "null":
+        return None
+    if "anyOf" in node:
+        return _minimal(node["anyOf"][0], root, depth)
+    return "짝 확인용 값"
+
+
+def _live_output(payload: dict[str, Any]) -> dict[str, Any]:
     """batch 첫 줄을 근거로 씁니다. 줄 번호가 실제 입력과 맞아야 server 가 받습니다."""
     if os.environ.get("DELTAS") != "1":
         return {"analysis": "낼 것이 없습니다.", "creates": [], "updates": []}
