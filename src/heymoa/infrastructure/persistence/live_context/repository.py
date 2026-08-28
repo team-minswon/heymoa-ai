@@ -1,4 +1,4 @@
-from sqlalchemy import and_, exists, or_, select
+from sqlalchemy import and_, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from heymoa.application.dto.live_dispatch import LiveNoteState, LiveProgress, PreparedAttempt
@@ -75,23 +75,34 @@ class PgLiveProgressRepository(LiveProgressRepository):
         )
 
     async def pending_note_ids(self) -> tuple[Tsid, ...]:
-        unresolved = exists().where(
-            LiveContextAttemptRow.note_id == LiveContextProgressRow.note_id,
-            LiveContextAttemptRow.status.in_(status.value for status in UNRESOLVED_STATUSES),
+        """아직 밀린 회의입니다. **둘을 합집합으로 뽑습니다.**
+
+        하나로 `OR` 하면 어느 쪽 부분 색인도 못 씁니다 — predicate 를 만족한다고 증명이
+        안 되기 때문입니다. 갈라 두면 각 갈래가 자기 색인을 씁니다: 밀린 진행은
+        `ix_live_context_progress_pending`, 미해결 시도는 `uq_live_context_attempts_unresolved_note`.
+        `live_context_progress` 는 영구 보존이라 이 차이가 끝난 회의 수만큼 벌어집니다.
+        """
+        active = LiveContextProgressRow.lane_status == LaneStatus.ACTIVE.value
+        behind = select(LiveContextProgressRow.note_id).where(
+            active,
+            or_(
+                LiveContextProgressRow.boundary_sequence.is_(None),
+                LiveContextProgressRow.watermark_sequence
+                < LiveContextProgressRow.boundary_sequence,
+            ),
         )
-        statement = (
+        unresolved = (
             select(LiveContextProgressRow.note_id)
-            .where(
-                LiveContextProgressRow.lane_status == LaneStatus.ACTIVE.value,
-                or_(
-                    unresolved,
-                    LiveContextProgressRow.boundary_sequence.is_(None),
-                    LiveContextProgressRow.watermark_sequence
-                    < LiveContextProgressRow.boundary_sequence,
-                ),
+            .join(
+                LiveContextAttemptRow,
+                LiveContextAttemptRow.note_id == LiveContextProgressRow.note_id,
             )
-            .order_by(LiveContextProgressRow.note_id)
+            .where(
+                active,
+                LiveContextAttemptRow.status.in_(status.value for status in UNRESOLVED_STATUSES),
+            )
         )
+        statement = behind.union(unresolved).order_by(LiveContextProgressRow.note_id)
         async with self._session_factory() as session:
             note_ids = (await session.scalars(statement)).all()
         return tuple(parse_tsid(note_id) for note_id in note_ids)

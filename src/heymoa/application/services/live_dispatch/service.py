@@ -4,6 +4,8 @@ from collections.abc import Callable
 from dataclasses import dataclass, replace
 from datetime import UTC, datetime, timedelta
 
+import anyio
+
 from heymoa.application.dto.live_dispatch import (
     LiveProgress,
     PreparedAttempt,
@@ -115,25 +117,56 @@ class LiveDispatchService:
         candidates = await load_candidates(self._deps.source, self._deps.repository)
         if candidates is None:
             return DispatchTickReport(discovery_blocked=True)
-        reports: list[DispatchNoteReport] = []
-        for candidate in candidates:
-            timings = DispatchTimings()
-            try:
-                with timings.measure("total_ms", self._monotonic):
-                    async with self._deps.running.claim(str(candidate.note_id)) as claimed:
-                        if claimed:
-                            note_report = await self._tick_note(candidate, timings)
-                        else:
-                            note_report = DispatchNoteReport(candidate.note_id, lock_missed=True)
-            except Exception as error:  # noqa: BLE001
-                logger.error(
-                    "실시간 note 처리를 격리했습니다: error_type=%s",
-                    type(error).__name__,
-                    extra={"note_id": str(candidate.note_id)},
-                )
-                note_report = DispatchNoteReport(candidate.note_id, error_type=type(error).__name__)
-            reports.append(replace(note_report, timings=timings))
-        return DispatchTickReport(tuple(reports))
+        reports: list[DispatchNoteReport | None] = [None] * len(candidates)
+        cancelled: list[BaseException] = []
+        try:
+            async with anyio.create_task_group() as group:
+                for index, candidate in enumerate(candidates):
+                    group.start_soon(self._isolated, candidate, index, reports, cancelled)
+        except BaseExceptionGroup as group_error:
+            raise _unwrapped(group_error) from None
+        # **task group 이 자식의 취소를 삼킵니다.** 바깥이 실제로 취소된 것과 구분이 안 돼서
+        # 그렇습니다. 진짜 취소는 위에서 이미 올라갔고, 여기 남는 것은 모델 호출이 취소된
+        # 판입니다 — 그것을 retry 로 바꾸지 않는 것이 이 lane 의 약속입니다.
+        if cancelled:
+            raise cancelled[0]
+        return DispatchTickReport(tuple(report for report in reports if report is not None))
+
+    async def _isolated(
+        self,
+        candidate: DispatchCandidate,
+        index: int,
+        reports: list[DispatchNoteReport | None],
+        cancelled: list[BaseException],
+    ) -> None:
+        """회의 하나를 끝까지 봅니다. **실패는 여기서 멈춥니다.**
+
+        deadline 이 회의 단위라 직렬로 돌면 뒤쪽 회의가 앞쪽 호출 시간만큼 늦게 시작합니다 —
+        실시간 lane 에서는 그것이 곧 품질입니다.
+
+        **`asyncio.gather` 가 아니라 anyio task group 입니다.** 앞엣것은 자식을 raw Task 로
+        띄워서 checkpoint 의 shield 가 안 듣습니다 — 바깥이 취소되면 원장 기록이 중간에
+        끊깁니다. 취소는 여기서 삼키지 않고 그대로 올라갑니다(`Exception` 만 잡습니다).
+        """
+        timings = DispatchTimings()
+        try:
+            with timings.measure("total_ms", self._monotonic):
+                async with self._deps.running.claim(str(candidate.note_id)) as claimed:
+                    if claimed:
+                        report = await self._tick_note(candidate, timings)
+                    else:
+                        report = DispatchNoteReport(candidate.note_id, lock_missed=True)
+        except anyio.get_cancelled_exc_class() as error:
+            cancelled.append(error)
+            raise
+        except Exception as error:  # noqa: BLE001
+            logger.error(
+                "실시간 note 처리를 격리했습니다: error_type=%s",
+                type(error).__name__,
+                extra={"note_id": str(candidate.note_id)},
+            )
+            report = DispatchNoteReport(candidate.note_id, error_type=type(error).__name__)
+        reports[index] = replace(report, timings=timings)
 
     async def _tick_note(
         self, candidate: DispatchCandidate, timings: DispatchTimings
@@ -294,3 +327,15 @@ class LiveDispatchService:
 
     async def _block(self, note_id: Tsid, status: LaneStatus, error: BaseException) -> None:
         await self._deps.repository.block_lane(note_id, status=status, failure=type(error).__name__)
+
+
+def _unwrapped(error: BaseExceptionGroup[BaseException]) -> BaseException:
+    """task group 이 감싼 것을 원래 모양으로 되돌립니다.
+
+    회의별 격리를 지나가는 것은 취소와 프로세스를 죽이는 실패뿐입니다(`Exception` 이
+    아닌 것). 부르는 쪽은 그것을 그대로 봐야 합니다 — 묶음으로 오면 `CancelledError`
+    인지 판정하는 자리가 전부 어긋납니다.
+    """
+    if len(error.exceptions) == 1:
+        return error.exceptions[0]
+    return error

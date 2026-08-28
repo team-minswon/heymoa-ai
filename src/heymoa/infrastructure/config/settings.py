@@ -127,7 +127,13 @@ class RuntimeSettings(EnvSettings):
         description="색인 조각의 토큰 상한입니다. 임베딩 모델이 바뀌면 같이 바뀝니다.",
     )
     live_context_enabled: bool = Field(default=False, alias="LIVE_CONTEXT_ENABLED")
-    """**server 계약을 pin하기 전에는 켜도 안 뜹니다.** `live_contract.py` 가 막습니다."""
+    """실시간 lane 을 켭니다.
+
+    **계약이 어긋난 server 를 기동에서 막지는 못합니다.** 실행 중인 server 의 계약 판을
+    물어볼 자리가 없어서입니다. 대신 두 겹이 있습니다 — 빌드 때 `test_server_contract.py`
+    가 우리가 부르는 경로를 계약과 대조하고, 실행 중에는 응답이 어긋나면 `LiveContractError`
+    가 그 회의 lane 을 `BLOCKED_CONTRACT` 로 세웁니다. **회의 단위로 서지 전체가 서지
+    않습니다.**"""
     live_context_token_threshold: int = Field(
         default=150, gt=0, alias="LIVE_CONTEXT_TOKEN_THRESHOLD"
     )

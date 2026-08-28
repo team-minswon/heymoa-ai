@@ -5,7 +5,7 @@ import httpx
 import openai
 from langchain_core.exceptions import OutputParserException
 
-__all__ = ["RETRYABLE", "TIMEOUTS", "is_retryable_llm_failure", "is_timeout"]
+__all__ = ["RETRYABLE", "TIMEOUTS", "is_llm_auth_failure", "is_retryable_llm_failure", "is_timeout"]
 
 TIMEOUTS = (
     TimeoutError,
@@ -38,6 +38,18 @@ def _chain(exc: BaseException) -> Iterator[BaseException]:
 
 def is_timeout(exc: BaseException) -> bool:
     return any(isinstance(each, TIMEOUTS) for each in _chain(exc))
+
+
+def is_llm_auth_failure(exc: BaseException) -> bool:
+    """자격 증명이 틀렸습니다. **다시 불러도 같은 답이 옵니다.**
+
+    재시도 대상과 갈라야 하는 이유가 돈입니다. 이것을 일반 실패로 두면 활성 회의마다
+    poll 간격으로 유료 호출이 영원히 나갑니다.
+    """
+    return any(
+        isinstance(each, openai.APIStatusError) and each.status_code in {401, 403}
+        for each in _chain(exc)
+    )
 
 
 def is_retryable_llm_failure(exc: BaseException) -> bool:

@@ -145,7 +145,11 @@ def _output(payload: dict[str, Any]) -> dict[str, Any]:
     return _live_output(payload)
 
 
-LIVE_SCHEMA = "RawOutput"
+LIVE_SCHEMA = "live_context"
+"""출력 스키마의 선언 이름입니다(`output.py` 의 `{"name": "live_context", ...}`).
+
+**클래스 이름이 아닙니다.** 한 번 `RawOutput` 으로 짐작해 두었다가 실시간 lane 이
+조용히 `schema_invalid` 로 전부 떨어졌습니다."""
 
 
 def _declared_schema(payload: dict[str, Any]) -> dict[str, Any]:

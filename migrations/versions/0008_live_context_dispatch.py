@@ -168,12 +168,19 @@ def _create_active_progress_index() -> None:
 
     `live_context_progress` 는 영구 보존이라 끝난 회의가 계속 쌓입니다. 부분 색인이 없으면
     pending 이 몇 건이든 매 poll 이 표 전체를 읽습니다.
+
+    **`lane_status` 만으로는 안 걸러집니다.** 끝난 회의도 `ACTIVE` 로 남아서(완료를 뜻하는
+    lane 값이 없습니다) 색인이 영구 원장 전체만큼 커집니다. 조회가 실제로 쓰는 조건까지
+    predicate 에 넣어야 남는 것이 "아직 밀린 회의" 뿐이 됩니다.
     """
     op.create_index(
-        "ix_live_context_progress_active",
+        "ix_live_context_progress_pending",
         "live_context_progress",
         ["note_id"],
-        postgresql_where=sa.text(f"lane_status = '{_ACTIVE_LANE}'"),
+        postgresql_where=sa.text(
+            f"lane_status = '{_ACTIVE_LANE}' AND "
+            "(boundary_sequence IS NULL OR watermark_sequence < boundary_sequence)"
+        ),
     )
 
 
@@ -190,7 +197,7 @@ def downgrade() -> None:
     )
     if has_ledger:
         raise RuntimeError("ledger에 데이터가 있어 downgrade할 수 없습니다")
-    op.drop_index("ix_live_context_progress_active", table_name="live_context_progress")
+    op.drop_index("ix_live_context_progress_pending", table_name="live_context_progress")
     op.drop_index(
         "uq_live_context_attempts_unresolved_note",
         table_name="live_context_attempts",

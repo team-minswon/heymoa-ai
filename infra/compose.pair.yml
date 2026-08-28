@@ -4,7 +4,7 @@
 # 배포에 쓰지 않습니다. 운영 조립은 각 레포의 `deploy/`가 갖습니다.
 #
 # 여기서만 보이는 것이 있습니다 — 이미지 빌드 결과, 컨테이너 환경변수 전달, 서비스 이름
-# 해석, 마이그레이션 선행, worker 기동과 계약 pin. 호스트에서 프로세스로 띄우면 전부 건너뜁니다.
+# 해석, 마이그레이션 선행, worker 기동. 호스트에서 프로세스로 띄우면 전부 건너뜁니다.
 #
 # **이것이 heymoa-server 의 `deploy/app/Dockerfile` 을 검증하는 유일한 자리이기도 합니다.**
 # 그쪽 spotless 는 `src/**/*.kt` 와 `*.gradle.kts` 만 봅니다 — `deploy/` 아래는 어떤 도구도
@@ -93,7 +93,7 @@ services:
       SERVER_BASE_URL: http://server:8080
       INTERNAL_API_TOKEN: local-internal-api-token
       CALLBACK_ORIGINS: http://server:8080
-      # 실시간 lane 을 실제로 켭니다. 계약 pin 이 안 서 있으면 여기서 조립이 거절합니다.
+      # 실시간 lane 을 실제로 켭니다. 계약이 어긋나면 회의 lane 이 BLOCKED_CONTRACT 로 섭니다.
       LIVE_CONTEXT_ENABLED: "true"
       LIVE_CONTEXT_POLL_INTERVAL_SECONDS: "1.0"
       LIVE_CONTEXT_TIME_THRESHOLD_SECONDS: "0.5"
