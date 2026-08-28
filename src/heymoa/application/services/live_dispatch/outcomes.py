@@ -22,12 +22,16 @@ from heymoa.domain.value_objects.live_dispatch import ApplyStatus, AttemptStatus
 
 MAX_FAILURES = 3
 CYCLE_TIMEOUT = "CYCLE_TIMEOUT"
+_UNFINISHED = frozenset({AttemptStatus.PREPARED, AttemptStatus.UNKNOWN_APPLY_RESULT})
+"""재-PUT 이 끝을 못 본 상태입니다. 이때만 횟수를 올립니다."""
+IN_PROGRESS_STUCK = "IN_PROGRESS_STUCK"
 
 
 class OutcomeWriter:
     def __init__(self, runs: LiveRuns, repository: LiveProgressRepository) -> None:
         self._runs = runs
         self._repository = repository
+        self._in_progress_pushes: dict[str, int] = {}
 
     async def recover(self, attempt: PreparedAttempt, intent: CycleIntent) -> AttemptStatus | None:
         try:
@@ -41,11 +45,7 @@ class OutcomeWriter:
             if result is None:
                 return await self.apply(attempt, intent, payload)
             if result.status is ApplyStatus.IN_PROGRESS:
-                # **server 가 apply 중에 죽은 자리입니다.** run row 만 남고 아무도 그것을
-                # 끝내지 않습니다 — server 에 워치독이 없어서, 우리가 다시 PUT 해야
-                # 그쪽이 이어서 적용합니다(`ApplyContextClassificationRunService`).
-                # 기다리면 그 회의의 watermark 가 영원히 안 움직입니다.
-                return await self.apply(attempt, intent, payload)
+                return await self._resume_in_progress(attempt, intent, payload)
             return await self.apply_result(attempt, result, intent)
         except LiveRecoveryTransientError as error:
             intent.failure = type(error).__name__
@@ -55,6 +55,39 @@ class OutcomeWriter:
         except LiveContractError as error:
             await self.block(attempt.note_id, LaneStatus.BLOCKED_CONTRACT, error, intent)
         return None
+
+    async def _resume_in_progress(
+        self, attempt: PreparedAttempt, intent: CycleIntent, payload: bytes
+    ) -> AttemptStatus | None:
+        """server 가 apply 중에 죽은 자리를 우리가 밀어 줍니다.
+
+        run row 만 남고 아무도 그것을 끝내지 않습니다 — server 에 워치독이 없어서, 다시
+        PUT 해야 그쪽이 이어서 적용합니다(`ApplyContextClassificationRunService`).
+
+        **다만 무한히 밀지 않습니다.** PUT 이 매번 실패하면 tick 마다 GET·PUT 두 번이
+        나가서 server 장애를 증폭합니다. `MAX_FAILURES` 번 밀고도 안 끝나면 포기합니다.
+
+        **횟수는 메모리에만 둡니다.** 원장의 `retry_count` 는 payload 를 만들기 전 재시도의
+        것이고, 그 상태(`RETRYABLE_FAILURE`)는 payload 가 없어야 한다는 불변식을 갖습니다 —
+        여기서 세면 지켜야 할 payload 를 버리게 됩니다. 프로세스가 다시 뜨면 한 번 더
+        밀어 보는데, 그 사이 server 가 고쳐졌을 수 있으므로 그것이 맞습니다.
+        """
+        run_key = attempt.run_key.to_string()
+        if self._in_progress_pushes.get(run_key, 0) >= MAX_FAILURES:
+            self._in_progress_pushes.pop(run_key, None)
+            return await self.terminal(
+                attempt,
+                AttemptStatus.ABANDONED,
+                IN_PROGRESS_STUCK,
+                attempt.to_sequence,
+                intent,
+            )
+        status = await self.apply(attempt, intent, payload)
+        if status in _UNFINISHED:
+            self._in_progress_pushes[run_key] = self._in_progress_pushes.get(run_key, 0) + 1
+        else:
+            self._in_progress_pushes.pop(run_key, None)
+        return status
 
     async def apply(
         self,

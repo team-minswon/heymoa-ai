@@ -215,3 +215,22 @@ async def test_apply_UNKNOWN은_watermark를_유지하고_다음_tick에_GET_fir
     assert len(classifier.calls) == 1
     assert runs.recovery_calls == [(NOTE, RUN.to_string(), PAYLOAD_HASH)]
     assert await repository.get(NOTE) == LiveProgress(NOTE, 1, None)
+
+
+async def test_IN_PROGRESS_재PUT이_계속_실패하면_상한에서_멈춥니다() -> None:
+    """**무한히 밀면 server 장애를 증폭합니다.** tick 마다 GET·PUT 두 번이 나갑니다."""
+    attempt = _attempt(AttemptStatus.PREPARED)
+    repository = FakeLiveProgressRepository(attempts={NOTE: attempt})
+    runs = _ScriptedRuns(
+        recoveries=[ApplyResult(ApplyStatus.IN_PROGRESS)] * 5,
+        applies=[LiveRetryableError("put 500")] * 5,
+    )
+    service = _service(runs=runs, repository=repository)
+
+    for _ in range(5):
+        await service.tick()
+
+    assert [c[1] for c in repository.commits] == [AttemptStatus.ABANDONED], (
+        f"commits={repository.commits} attempt={repository.attempts.get(NOTE)} "
+        f"applies={len(runs.apply_calls)} recoveries={len(runs.recovery_calls)}"
+    )
