@@ -114,3 +114,15 @@ async def test_fake_direct_PREPARED는_retry_count_0만_받고_nonzero는_promot
     await repository.save_retryable_failure(_retry())
     await repository.reconcile_timeout(PreparedTransition(nonzero, promotion=True))
     assert await repository.unresolved(NOTE) == nonzero
+
+
+async def test_terminal_attempt는_재전송을_못_셉니다() -> None:
+    """**payload 가 남은 terminal 원장도 trio 만 보면 통과합니다.**
+
+    끝난 run 의 횟수를 올리면 그 뒤 판정이 전부 어긋납니다 — 상태까지 봐야 합니다.
+    """
+    repository = FakeLiveProgressRepository()
+    terminal = replace(_prepared(), status=AttemptStatus.PROCESSED)
+
+    with pytest.raises(ValueError, match="미해결"):
+        await repository.count_republish(terminal)

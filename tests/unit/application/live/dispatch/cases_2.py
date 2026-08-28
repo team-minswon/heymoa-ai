@@ -319,3 +319,14 @@ async def test_상한_소진은_그_사유로_기록합니다() -> None:
     await _service(runs=runs, repository=repository).tick()
 
     assert repository.commits[-1][2] == "REPUBLISH_EXHAUSTED"
+
+
+async def test_상한_소진_사유가_지표에도_실립니다() -> None:
+    """**원장에만 남으면 은폐입니다.** 목록에 없는 사유는 지표에서 none 이 됩니다."""
+    attempt = replace(_attempt(AttemptStatus.PREPARED), republish_count=MAX_FAILURES)
+    repository = FakeLiveProgressRepository(attempts={NOTE: attempt})
+    runs = _ScriptedRuns(recoveries=[ApplyResult(ApplyStatus.IN_PROGRESS)])
+
+    report = await _service(runs=runs, repository=repository).tick()
+
+    assert report.notes[0].error_type == "REPUBLISH_EXHAUSTED"

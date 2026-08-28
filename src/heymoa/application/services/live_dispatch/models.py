@@ -28,6 +28,8 @@ _OBSERVABLE_ERROR_TYPES = frozenset(
         "LiveSnapshotRequeryError",
         "LiveSnapshotStoppedError",
         "LiveUnknownApplyResultError",
+        # 우리가 만든 사유입니다. 목록에 없으면 원장에는 남는데 지표는 none 을 냅니다.
+        "REPUBLISH_EXHAUSTED",
         "RuntimeError",
         "TimeoutError",
         "TypeError",

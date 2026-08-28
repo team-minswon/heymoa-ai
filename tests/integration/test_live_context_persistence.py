@@ -832,3 +832,24 @@ async def test_없는_note의_진행은_None이다(repository: RepositoryFixture
     store, _ = repository
 
     assert await store.get(OTHER_NOTE) is None
+
+
+async def test_재전송_횟수는_미해결_attempt에만_오른다(repository: RepositoryFixture) -> None:
+    """**실 DB 에서도 상태를 봅니다.** trio 만 보면 끝난 run 의 횟수를 올립니다."""
+    store, _ = repository
+    attempt = _attempt()
+    await store.save_prepared(attempt)
+
+    with pytest.raises(ValueError, match="미해결"):
+        await store.count_republish(replace(attempt, status=AttemptStatus.PROCESSED))
+
+
+async def test_재전송_횟수는_payload를_지키며_오른다(repository: RepositoryFixture) -> None:
+    """payload 를 버리면 다시 보낼 것이 없어집니다."""
+    store, _ = repository
+    attempt = _attempt()
+    await store.save_prepared(attempt)
+
+    counted = await store.count_republish(attempt)
+
+    assert (counted.republish_count, counted.payload) == (1, attempt.payload)
