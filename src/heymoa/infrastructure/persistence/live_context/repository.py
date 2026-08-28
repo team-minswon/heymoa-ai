@@ -1,4 +1,4 @@
-from sqlalchemy import and_, or_, select
+from sqlalchemy import and_, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from heymoa.application.dto.live_dispatch import LiveNoteState, LiveProgress, PreparedAttempt
@@ -137,6 +137,17 @@ class PgLiveProgressRepository(LiveProgressRepository):
             row.lane_failure = None
             await session.flush()
             return to_progress(row)
+
+    async def resume_auth_blocked(self) -> tuple[Tsid, ...]:
+        statement = (
+            update(LiveContextProgressRow)
+            .where(LiveContextProgressRow.lane_status == LaneStatus.BLOCKED_AUTH.value)
+            .values(lane_status=LaneStatus.ACTIVE.value, lane_failure=None)
+            .returning(LiveContextProgressRow.note_id)
+        )
+        async with self._session_factory() as session, session.begin():
+            note_ids = (await session.scalars(statement)).all()
+        return tuple(parse_tsid(note_id) for note_id in note_ids)
 
     async def unresolved(self, note_id: Tsid) -> PreparedAttempt | None:
         statement = select(LiveContextAttemptRow).where(

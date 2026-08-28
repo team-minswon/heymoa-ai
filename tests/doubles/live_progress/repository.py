@@ -75,6 +75,16 @@ class FakeLiveProgressRepository(LiveProgressRepository):
         self.progress[note_id] = blocked
         return blocked
 
+    async def resume_auth_blocked(self) -> tuple[Tsid, ...]:
+        resumed = tuple(
+            note_id
+            for note_id, progress in self.progress.items()
+            if progress.lane_status is LaneStatus.BLOCKED_AUTH
+        )
+        for note_id in resumed:
+            await self.resume_lane(note_id)
+        return resumed
+
     async def resume_lane(self, note_id: Tsid) -> LiveProgress:
         current = self.progress.get(note_id)
         if current is None:

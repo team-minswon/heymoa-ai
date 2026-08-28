@@ -1,12 +1,14 @@
-"""회의 하나의 실시간 cycle을 끝까지 끄는 자리입니다.
+"""한 tick 이 회의들을 어디까지 끌고 갔나를 판정하는 자리입니다.
 
-**쪼개는 선(250줄)을 넘겼는데 안 쪼갰습니다.** 여기 남은 것은 전부 "한 cycle 이 어디까지
-갔나"를 판정하는 분기이고, 갈라 놓으면 그 판정이 두 파일에 반씩 눕습니다 — `execution`
-(attempt 수행)과 `outcomes`(원장 전이)는 이미 그렇게 떼어냈고, 더 떼면 남는 것이 다시
-합쳐 읽어야 하는 조각이 됩니다.
+**쪼개는 선(250줄)을 넘겼는데 안 쪼갰습니다.** 여기 사는 것은 셋이고 전부 같은 것이
+바뀔 때 같이 바뀝니다 — 회의를 몇 개씩 어떻게 띄우나(fan-out 과 상한), 한 회의가 어디서
+멈추나(lane 판정), 그 멈춤을 어떻게 알리나(로그 접기). 실행 자체(`execution`)와 원장
+전이(`outcomes`)는 이미 떼어냈고, 남은 셋을 더 가르면 "왜 이 회의가 이번 tick 에 안
+돌았나"를 세 파일을 열어 맞춰야 합니다.
 
-**되돌리는 조건:** lane 판정과 segment 조회 중 하나가 자기 이유로 바뀌기 시작하면 그때
-가릅니다. 지금은 둘 다 "cycle 이 어디서 멈추나" 하나로 바뀝니다.
+**되돌리는 조건:** 셋 중 하나가 자기 이유로 바뀌기 시작하면 그때 가릅니다 — 예를 들어
+동시 실행 상한이 연결 풀이 아니라 모델 rate limit 으로 정해지기 시작하면, 그것은 이
+파일의 다른 둘과 다른 이유입니다.
 """
 
 import logging
@@ -96,6 +98,7 @@ class LiveDispatchService:
         deadline: Deadline = plain_deadline,
         reconciliation_deadline: Deadline = shielded_deadline,
         enabled: bool = True,
+        max_concurrency: int = 4,
         token_threshold: int = 150,
         time_threshold_seconds: float = 15.0,
     ) -> None:
@@ -111,7 +114,9 @@ class LiveDispatchService:
         self._monotonic = monotonic
         self._new_run_key = run_key_factory
         self._enabled = enabled
+        self._limiter = anyio.CapacityLimiter(max_concurrency)
         self._repeated_note_failures: dict[str, str] = {}
+        self._repeated_discovery: str | None = None
         self._executor = AttemptExecutor(
             runs,
             classifier,
@@ -123,12 +128,21 @@ class LiveDispatchService:
             monotonic,
         )
 
+    async def resume_auth_blocked(self) -> int:
+        """기동 때 한 번. 자격 증명이 고쳐졌다는 신호가 재기동입니다."""
+        if not self._enabled:
+            return 0
+        return len(await self._deps.repository.resume_auth_blocked())
+
     async def tick(self) -> DispatchTickReport:
         if not self._enabled:
             return DispatchTickReport()
-        candidates = await load_candidates(self._deps.source, self._deps.repository)
+        candidates = await load_candidates(
+            self._deps.source, self._deps.repository, self._log_discovery
+        )
         if candidates is None:
             return DispatchTickReport(discovery_blocked=True)
+        self._repeated_discovery = None
         reports: list[DispatchNoteReport | None] = [None] * len(candidates)
         cancelled: list[BaseException] = []
         try:
@@ -162,12 +176,15 @@ class LiveDispatchService:
         """
         timings = DispatchTimings()
         try:
-            with timings.measure("total_ms", self._monotonic):
-                async with self._deps.running.claim(str(candidate.note_id)) as claimed:
-                    if claimed:
-                        report = await self._tick_note(candidate, timings)
-                    else:
-                        report = DispatchNoteReport(candidate.note_id, lock_missed=True)
+            # **lock 을 잡기 전에 줄을 섭니다.** 안쪽에서 세면 연결을 쥔 채 기다립니다.
+            # 기다린 시간은 total_ms 에 안 넣습니다 — 그 회의가 쓴 시간이 아닙니다.
+            async with self._limiter:
+                with timings.measure("total_ms", self._monotonic):
+                    async with self._deps.running.claim(str(candidate.note_id)) as claimed:
+                        if claimed:
+                            report = await self._tick_note(candidate, timings)
+                        else:
+                            report = DispatchNoteReport(candidate.note_id, lock_missed=True)
             # 한 번 지나갔으면 다음 실패는 다시 냅니다. 회복이 안 보이면 접은 것이 아니라
             # 잃은 것이 됩니다.
             self._repeated_note_failures.pop(str(candidate.note_id), None)
@@ -178,6 +195,14 @@ class LiveDispatchService:
             self._log_isolated(candidate.note_id, error)
             report = DispatchNoteReport(candidate.note_id, error_type=type(error).__name__)
         reports[index] = replace(report, timings=timings)
+
+    def _log_discovery(self, message: str, error: Exception) -> None:
+        """discovery 실패도 같은 규칙으로 접습니다. 회복하면 다시 냅니다."""
+        error_type = type(error).__name__
+        if self._repeated_discovery == error_type:
+            return
+        self._repeated_discovery = error_type
+        logger.error("%s: error_type=%s", message, error_type)
 
     def _log_isolated(self, note_id: Tsid, error: Exception) -> None:
         """**처음과 유형이 바뀔 때만 냅니다.**

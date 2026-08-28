@@ -59,6 +59,7 @@ def live_dispatch(
         PgLiveProgressRepository(create_session_factory(engine)),
         tokenizer,
         PgSingleFlight(engine),
+        max_concurrency=settings.runtime.live_context_max_concurrency,
         token_threshold=settings.runtime.live_context_token_threshold,
         time_threshold_seconds=settings.runtime.live_context_time_threshold_seconds,
     )

@@ -8,9 +8,22 @@ from heymoa.infrastructure.workers.live_dispatch import LiveDispatchWorker
 
 
 class ScriptedService:
-    def __init__(self, steps: list[DispatchTickReport | BaseException]) -> None:
+    def __init__(
+        self,
+        steps: list[DispatchTickReport | BaseException],
+        *,
+        resumed: int | BaseException = 0,
+    ) -> None:
         self.steps = steps
         self.calls = 0
+        self.resume_calls = 0
+        self._resumed = resumed
+
+    async def resume_auth_blocked(self) -> int:
+        self.resume_calls += 1
+        if isinstance(self._resumed, BaseException):
+            raise self._resumed
+        return self._resumed
 
     async def tick(self) -> DispatchTickReport:
         self.calls += 1
@@ -72,3 +85,27 @@ async def test_tick_자체의_cancellation은_재시도하지_않고_전파합�
     assert observer.failures == []
     assert observer.reports == []
     assert intervals == []
+
+
+async def test_기동_때_인증_차단_lane을_한_번_되살립니다() -> None:
+    """**여기서 안 되살리면 영영 안 돌아옵니다.** 폴링은 `ACTIVE`만 고릅니다."""
+    service = ScriptedService([DispatchTickReport(), DispatchTickReport()], resumed=3)
+    sleep, _ = stop_after(2)
+    worker = LiveDispatchWorker(service, RecordingObserver(), interval_seconds=1.0, sleep=sleep)
+
+    with pytest.raises(asyncio.CancelledError):
+        await worker.run()
+
+    assert service.resume_calls == 1
+
+
+async def test_되살리기_실패는_폴링을_막지_않습니다() -> None:
+    """자격 증명 복구가 안 되는 것과 lane 이 아예 안 도는 것은 다릅니다."""
+    service = ScriptedService([DispatchTickReport()], resumed=RuntimeError("db down"))
+    sleep, _ = stop_after(1)
+    worker = LiveDispatchWorker(service, RecordingObserver(), interval_seconds=1.0, sleep=sleep)
+
+    with pytest.raises(asyncio.CancelledError):
+        await worker.run()
+
+    assert service.calls == 1
