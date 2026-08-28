@@ -142,7 +142,6 @@ class LiveDispatchService:
         )
         if candidates is None:
             return DispatchTickReport(discovery_blocked=True)
-        self._repeated_discovery = None
         reports: list[DispatchNoteReport | None] = [None] * len(candidates)
         cancelled: list[BaseException] = []
         try:
@@ -196,8 +195,15 @@ class LiveDispatchService:
             report = DispatchNoteReport(candidate.note_id, error_type=type(error).__name__)
         reports[index] = replace(report, timings=timings)
 
-    def _log_discovery(self, message: str, error: Exception) -> None:
-        """discovery 실패도 같은 규칙으로 접습니다. 회복하면 다시 냅니다."""
+    def _log_discovery(self, message: str, error: Exception | None) -> None:
+        """discovery 실패도 같은 규칙으로 접습니다. 회복은 `candidates` 가 알려줍니다.
+
+        **여기서 tick 성공만 보고 접기를 풀면 안 됩니다.** retryable 실패는 빈 목록으로
+        바뀌어 tick 이 정상 종료하므로, 그것을 회복으로 읽으면 접기가 매번 풀립니다.
+        """
+        if error is None:
+            self._repeated_discovery = None
+            return
         error_type = type(error).__name__
         if self._repeated_discovery == error_type:
             return

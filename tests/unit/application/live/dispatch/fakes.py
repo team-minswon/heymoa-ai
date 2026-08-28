@@ -169,6 +169,7 @@ def _service(
     reconcile_deadlines: Deadline | None = None,
     running: SingleFlight | None = None,
     enabled: bool = True,
+    max_concurrency: int = 4,
 ) -> LiveDispatchService:
     return LiveDispatchService(
         source or FakeLiveSource((_discovery(),), {NOTE: _page()}),
@@ -184,6 +185,7 @@ def _service(
         deadline=deadlines or _Deadlines(),
         reconciliation_deadline=reconcile_deadlines or _reconciliation_deadline,
         enabled=enabled,
+        max_concurrency=max_concurrency,
     )
 
 

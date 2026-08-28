@@ -1,3 +1,5 @@
+import logging
+
 import httpx
 from langgraph.checkpoint.postgres.aio import AsyncPostgresSaver
 from sqlalchemy.ext.asyncio import AsyncEngine
@@ -22,7 +24,7 @@ from heymoa.infrastructure.llm.registry import ModelRegistry
 from heymoa.infrastructure.llm.tokenizer import TiktokenCodec
 from heymoa.infrastructure.observability.live_dispatch import LiveDispatchObserver
 from heymoa.infrastructure.persistence.analysis_archive import PgAnalysisArchive
-from heymoa.infrastructure.persistence.engine import create_session_factory
+from heymoa.infrastructure.persistence.engine import POOL_CAPACITY, create_session_factory
 from heymoa.infrastructure.persistence.live_context import PgLiveProgressRepository
 from heymoa.infrastructure.persistence.locks import PgSingleFlight, PgTurnLock
 from heymoa.infrastructure.persistence.search import (
@@ -59,7 +61,7 @@ def live_dispatch(
         PgLiveProgressRepository(create_session_factory(engine)),
         tokenizer,
         PgSingleFlight(engine),
-        max_concurrency=settings.runtime.live_context_max_concurrency,
+        max_concurrency=_live_concurrency(settings.runtime.live_context_max_concurrency),
         token_threshold=settings.runtime.live_context_token_threshold,
         time_threshold_seconds=settings.runtime.live_context_time_threshold_seconds,
     )
@@ -68,6 +70,9 @@ def live_dispatch(
         LiveDispatchObserver(),
         interval_seconds=settings.runtime.live_context_poll_interval_seconds,
     )
+
+
+logger = logging.getLogger(__name__)
 
 
 def build_chat(
@@ -119,3 +124,28 @@ def build_analysis(
         indexing,
         PgSingleFlight(engine),
     )
+
+
+SAFE_LIVE_CONCURRENCY = POOL_CAPACITY // 3
+"""실시간 lane 이 커넥션 풀에서 가져갈 수 있는 몫입니다.
+
+회의 하나가 최대 둘을 씁니다 — advisory lock 을 cycle 내내 쥐고, 그 안에서 원장 쓰기가
+하나 더. 셋으로 나누면 실시간이 풀의 3분의 2 를 남기므로 채팅·분석이 굶지 않습니다.
+"""
+
+
+def _live_concurrency(configured: int) -> int:
+    """**설정이 풀보다 크면 상한이 아무것도 안 막습니다.**
+
+    회의들이 lock 으로 풀을 다 먹고, 그 다음 원장 쓰기가 커넥션을 기다리는데 그 쓰기가
+    끝나야 lock 이 풀립니다. 설정을 믿지 않고 여기서 자릅니다.
+    """
+    if configured <= SAFE_LIVE_CONCURRENCY:
+        return configured
+    logger.warning(
+        "실시간 동시 실행 상한을 커넥션 풀에 맞춰 낮춥니다: configured=%d capped=%d pool=%d",
+        configured,
+        SAFE_LIVE_CONCURRENCY,
+        POOL_CAPACITY,
+    )
+    return SAFE_LIVE_CONCURRENCY

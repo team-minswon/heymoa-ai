@@ -2,6 +2,9 @@
 from tests.unit.application.live.dispatch.data import *
 from tests.unit.application.live.dispatch.fakes import *
 
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
+
 import anyio
 from heymoa.domain.value_objects.live_batching import BatchGate
 
@@ -261,3 +264,59 @@ async def test_회의_둘은_서로를_기다리지_않고_같이_돕니다() ->
 
     # 직렬이면 첫 회의가 둘째를 기다리다 바깥 deadline 에 걸립니다.
     assert [note.error_type for note in report.notes] == [None, None]
+
+
+async def test_동시_실행_상한을_넘으면_lock_밖에서_기다립니다() -> None:
+    """**상한이 없으면 연결 풀이 자기 교착에 빠집니다.**
+
+    회의 하나가 lock 연결을 cycle 내내 쥐므로, 줄은 반드시 lock 을 잡기 전에 서야 합니다.
+    상한이 1이면 둘째 회의의 `claim` 이 첫째가 끝나기 전에는 불리지 않습니다.
+    """
+    other = parse_tsid("0K9GVJT2C4Q2B")
+    claims: list[str] = []
+    observed: list[int] = []
+    released = anyio.Event()
+
+    class _WatchingRunning(Running):
+        @asynccontextmanager
+        async def claim(self, key: str) -> AsyncIterator[bool]:
+            claims.append(key)
+            async with super().claim(key) as claimed:
+                yield claimed
+
+    class _Slow(FakeContextClassifier):
+        async def classify(
+            self, snapshot: ClassificationSnapshot, *, run_key: str
+        ) -> ClassificationResult:
+            # 상한이 없으면 이 사이에 둘째 회의가 claim 을 지납니다.
+            await anyio.sleep(0.05)
+            if not released.is_set():
+                observed.append(len(claims))
+                released.set()
+            return self.result
+
+    source = FakeLiveSource(
+        (
+            _discovery(),
+            MeetingDiscovery(other, meeting_ended=False, max_sequence=1, boundary_sequence=None),
+        ),
+        {NOTE: _page(), other: _page_for(other)},
+    )
+    service = _service(
+        source=source,
+        classifier=_Slow(_result()),
+        running=_WatchingRunning(),
+        max_concurrency=1,
+        runs=_ScriptedRuns(
+            snapshots=[_snapshot(), _snapshot_for(other)],
+            applies=[ApplyResult(ApplyStatus.APPLIED), ApplyResult(ApplyStatus.APPLIED)],
+        ),
+        run_keys=_RunKeys(RUN, parse_tsid("0K9GVJT2C4Q2E")),
+        clock=_Clock(NOW, NOW, COMPLETED, NOW, NOW, COMPLETED),
+        monotonic=_Monotonic(*range(400)),
+    )
+
+    with anyio.fail_after(5):
+        await service.tick()
+
+    assert observed == [1]

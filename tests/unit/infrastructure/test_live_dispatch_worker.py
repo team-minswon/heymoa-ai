@@ -12,18 +12,19 @@ class ScriptedService:
         self,
         steps: list[DispatchTickReport | BaseException],
         *,
-        resumed: int | BaseException = 0,
+        resumed: list[int | BaseException] | None = None,
     ) -> None:
         self.steps = steps
         self.calls = 0
         self.resume_calls = 0
-        self._resumed = resumed
+        self._resumed = resumed if resumed is not None else [0]
 
     async def resume_auth_blocked(self) -> int:
         self.resume_calls += 1
-        if isinstance(self._resumed, BaseException):
-            raise self._resumed
-        return self._resumed
+        step = self._resumed.pop(0) if len(self._resumed) > 1 else self._resumed[0]
+        if isinstance(step, BaseException):
+            raise step
+        return step
 
     async def tick(self) -> DispatchTickReport:
         self.calls += 1
@@ -89,7 +90,7 @@ async def test_tick_자체의_cancellation은_재시도하지_않고_전파합�
 
 async def test_기동_때_인증_차단_lane을_한_번_되살립니다() -> None:
     """**여기서 안 되살리면 영영 안 돌아옵니다.** 폴링은 `ACTIVE`만 고릅니다."""
-    service = ScriptedService([DispatchTickReport(), DispatchTickReport()], resumed=3)
+    service = ScriptedService([DispatchTickReport(), DispatchTickReport()], resumed=[3])
     sleep, _ = stop_after(2)
     worker = LiveDispatchWorker(service, RecordingObserver(), interval_seconds=1.0, sleep=sleep)
 
@@ -101,7 +102,7 @@ async def test_기동_때_인증_차단_lane을_한_번_되살립니다() -> Non
 
 async def test_되살리기_실패는_폴링을_막지_않습니다() -> None:
     """자격 증명 복구가 안 되는 것과 lane 이 아예 안 도는 것은 다릅니다."""
-    service = ScriptedService([DispatchTickReport()], resumed=RuntimeError("db down"))
+    service = ScriptedService([DispatchTickReport()], resumed=[RuntimeError("db down")])
     sleep, _ = stop_after(1)
     worker = LiveDispatchWorker(service, RecordingObserver(), interval_seconds=1.0, sleep=sleep)
 
@@ -109,3 +110,31 @@ async def test_되살리기_실패는_폴링을_막지_않습니다() -> None:
         await worker.run()
 
     assert service.calls == 1
+
+
+async def test_되살리기가_실패하면_성공할_때까지_다시_시도합니다() -> None:
+    """**한 번 실패하고 접으면 그 회의들은 다음 재기동까지 안 돌아옵니다.**"""
+    service = ScriptedService(
+        [DispatchTickReport(), DispatchTickReport()],
+        resumed=[RuntimeError("db down"), 2, 0],
+    )
+    sleep, _ = stop_after(2)
+    worker = LiveDispatchWorker(service, RecordingObserver(), interval_seconds=1.0, sleep=sleep)
+
+    with pytest.raises(asyncio.CancelledError):
+        await worker.run()
+
+    assert service.resume_calls == 2
+
+
+async def test_되살리기가_성공하면_다시_부르지_않습니다() -> None:
+    service = ScriptedService(
+        [DispatchTickReport(), DispatchTickReport()], resumed=[1, RuntimeError("불려선 안 됨")]
+    )
+    sleep, _ = stop_after(2)
+    worker = LiveDispatchWorker(service, RecordingObserver(), interval_seconds=1.0, sleep=sleep)
+
+    with pytest.raises(asyncio.CancelledError):
+        await worker.run()
+
+    assert service.resume_calls == 1

@@ -11,6 +11,9 @@
 #
 # **id 는 canonical TSID 모양이어야 합니다.** 아무 문자열이나 넣으면 heymoa-ai 가 응답
 # 파싱에서 거절하고 lane 이 `BLOCKED_CONTRACT` 로 멈춥니다 — 손으로 심을 때 밟는 함정입니다.
+#
+# segment id 는 sequence 를 16진수 세 자리로 붙입니다. 한 자리로 접으면 16개마다 같은 id 가
+# 나와서 근거가 엉뚱한 발화를 가리킵니다.
 set -euo pipefail
 
 COMPOSE=(docker compose -f "$(dirname "$0")/compose.pair.yml")
@@ -46,7 +49,7 @@ case "${1:-state}" in
       INSERT INTO transcript_segments
         (id, transcription_session_id, sequence, text, started_at_ms, ended_at_ms, created_at, updated_at, note_id)
       SELECT
-        '0K9GVJT2C4' || upper(to_hex((coalesce(max(sequence), 0) + 1) % 16)) || 'AB', '$SESSION',
+        '0K9GVJT2C4' || lpad(upper(to_hex(coalesce(max(sequence), 0) + 1)), 3, '0'), '$SESSION',
         coalesce(max(sequence), 0) + 1, \$\$${2:?발화 본문을 주세요}\$\$,
         coalesce(max(ended_at_ms), 0), coalesce(max(ended_at_ms), 0) + 2000,
         now() - interval '30 seconds', now(), '$NOTE'

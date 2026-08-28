@@ -95,9 +95,12 @@ services:
       SERVER_BASE_URL: http://server:8080
       INTERNAL_API_TOKEN: local-internal-api-token
       CALLBACK_ORIGINS: http://server:8080
-      # 실시간 lane 을 실제로 켭니다. 계약이 어긋나면 회의 lane 이 BLOCKED_CONTRACT 로 섭니다.
+      # 실시간 lane 을 실제로 켭니다. 계약이 어긋난 자리에 따라 멈추는 범위가 다릅니다 —
+      # 회의 하나의 응답이면 그 lane 만 BLOCKED_CONTRACT 로 서고, 회의 목록 응답이면
+      # 그 tick 이 통째로 멈춰 어느 lane 도 안 바뀝니다.
       LIVE_CONTEXT_ENABLED: "true"
       LIVE_CONTEXT_POLL_INTERVAL_SECONDS: "1.0"
+      LIVE_CONTEXT_MAX_CONCURRENCY: "${LIVE_CONTEXT_MAX_CONCURRENCY:-4}"
       LIVE_CONTEXT_TIME_THRESHOLD_SECONDS: "0.5"
       LIVE_CONTEXT_TOKEN_THRESHOLD: "1"
       LLM_API_KEY: "${LLM_API_KEY:-pair-test}"

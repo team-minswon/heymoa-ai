@@ -49,4 +49,5 @@ from tests.unit.application.live.dispatch.cases_4 import (
     test_cancellation은_retry로_바꾸지_않고_전파합니다,
     test_종료_backlog는_tick마다_평시_batch_하나씩_처리합니다,
     test_회의_둘은_서로를_기다리지_않고_같이_돕니다,
+    test_동시_실행_상한을_넘으면_lock_밖에서_기다립니다,
 )
