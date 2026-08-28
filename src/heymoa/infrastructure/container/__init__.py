@@ -9,7 +9,7 @@ async인 이유는 `AsyncPostgresSaver`가 만들 때 실행 중인 루프를 �
 
 import asyncio
 import logging
-from collections.abc import AsyncGenerator, Mapping
+from collections.abc import AsyncGenerator, Callable, Mapping
 from contextlib import asynccontextmanager
 from dataclasses import dataclass
 
@@ -24,7 +24,7 @@ from heymoa.application.services.transcript_analysis import TranscriptAnalysisSe
 from heymoa.infrastructure import observability
 from heymoa.infrastructure.agent.live.classifier import build_live_context_classifier
 from heymoa.infrastructure.agent.live.inputs.vectors import VectorCache
-from heymoa.infrastructure.config.settings import ObservabilitySettings
+from heymoa.infrastructure.config.settings import ObservabilitySettings, RuntimeSettings
 from heymoa.infrastructure.container.adapters import (
     build_host_of,
     build_index,
@@ -34,7 +34,7 @@ from heymoa.infrastructure.container.adapters import (
     build_server_client,
 )
 from heymoa.infrastructure.container.config import Settings
-from heymoa.infrastructure.container.lanes import build_analysis, build_chat
+from heymoa.infrastructure.container.lanes import build_analysis, build_chat, live_dispatch
 from heymoa.infrastructure.llm import drift
 from heymoa.infrastructure.llm.prompts import (
     ProductionPrompts,
@@ -50,6 +50,7 @@ from heymoa.infrastructure.persistence.engine import create_engine
 from heymoa.infrastructure.policies.loading import (
     load_prompts,
 )
+from heymoa.infrastructure.workers.live_dispatch import LiveDispatchWorker
 
 __all__ = ["Container", "Settings", "container"]
 
@@ -87,6 +88,7 @@ async def container(settings: Settings | None = None) -> AsyncGenerator[Containe
     fallbacks = load_prompts()
     prompts = build_prompts(resolved.observability, fallbacks)
     audit = _start_prompt_audit(resolved.observability, fallbacks)
+    worker: asyncio.Task[None] | None = None
     try:
         await pool.open(wait=True)
         checkpointer = create_checkpointer(pool)
@@ -94,9 +96,16 @@ async def container(settings: Settings | None = None) -> AsyncGenerator[Containe
         await checkpointer.setup()
         logger.info("조립을 마쳤습니다: db=%s", build_host_of(resolved.database.url))
         tokenizer = TiktokenCodec()
-        yield _assemble(resolved, engine, server, checkpointer, prompts, tokenizer)
+        assembled = _assemble(resolved, engine, server, checkpointer, prompts, tokenizer)
+        worker = _start_live_dispatch(
+            resolved.runtime,
+            lambda: live_dispatch(
+                resolved, engine, server, assembled.context_classifier, tokenizer
+            ),
+        )
+        yield assembled
     finally:
-        await _stop_background(audit)
+        await _stop_background(worker, audit)
         # 안 보낸 trace를 밀어냅니다. 안 부르면 마지막 몇 실행이 Langfuse에 안 뜹니다.
         observability.flush()
         await server.aclose()
@@ -118,6 +127,15 @@ def _start_prompt_audit(
     if not settings.tracing_enabled:
         return None
     return asyncio.create_task(drift.watch(ProductionPrompts(), fallbacks))
+
+
+def _start_live_dispatch(
+    settings: RuntimeSettings,
+    factory: Callable[[], LiveDispatchWorker],
+) -> asyncio.Task[None] | None:
+    if not settings.live_context_enabled:
+        return None
+    return asyncio.create_task(factory().run())
 
 
 async def _stop_background(*tasks: asyncio.Task[None] | None) -> None:

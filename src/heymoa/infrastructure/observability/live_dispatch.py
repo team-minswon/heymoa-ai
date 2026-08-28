@@ -1,0 +1,137 @@
+import logging
+
+from opentelemetry import metrics
+from opentelemetry.metrics import Meter
+
+from heymoa.application.services.live_dispatch.models import (
+    DispatchTickReport,
+    observable_error_type,
+)
+
+logger = logging.getLogger(__name__)
+
+
+class LiveDispatchObserver:
+    def __init__(self, meter: Meter | None = None) -> None:
+        self._meter = meter or metrics.get_meter(__name__)
+        self._ticks = self._meter.create_counter("heymoa.live_context.tick")
+        self._notes = self._meter.create_counter("heymoa.live_context.note")
+        self._failures = self._meter.create_counter("heymoa.live_context.tick_failure")
+        self._stage_duration = self._meter.create_histogram(
+            "heymoa.live_context.stage.duration", unit="ms"
+        )
+        self._repeated: tuple[str, int] = ("", 0)
+
+    def report(self, report: DispatchTickReport) -> None:
+        try:
+            self._report(report)
+        except Exception as error:  # noqa: BLE001
+            logger.debug(
+                "실시간 dispatch 지표를 남기지 못했습니다: error_type=%s",
+                type(error).__name__,
+            )
+
+    def _report(self, report: DispatchTickReport) -> None:
+        self._recovered()
+        self._ticks.add(
+            1,
+            {
+                "discovery_blocked": report.discovery_blocked,
+                # 재시도로 넘긴 discovery 실패입니다. 없으면 server 장애가 정상 tick 이 됩니다.
+                "discovery_error_type": _observed(report.discovery_error_type) or "none",
+            },
+        )
+        for note in report.notes:
+            error_type = _observed(note.error_type)
+            logger.info(
+                "실시간 dispatch 결과: note_id=%s run_key=%s from_sequence=%s "
+                "to_sequence=%s gate=%s attempt_status=%s lane_status=%s "
+                "lock_missed=%s error_type=%s batch_wait_ms=%s segments_fetch_ms=%s "
+                "snapshot_ms=%s model_ms=%s payload_prepare_ms=%s prepared_persist_ms=%s "
+                "apply_ms=%s recovery_ms=%s total_ms=%s",
+                note.note_id,
+                note.run_key or "none",
+                note.from_sequence if note.from_sequence is not None else "none",
+                note.to_sequence if note.to_sequence is not None else "none",
+                note.gate or "none",
+                note.attempt_status or "none",
+                note.lane_status or "none",
+                note.lock_missed,
+                error_type or "none",
+                _shown(note.timings.batch_wait_ms),
+                _shown(note.timings.segments_fetch_ms),
+                _shown(note.timings.snapshot_ms),
+                _shown(note.timings.model_ms),
+                _shown(note.timings.payload_prepare_ms),
+                _shown(note.timings.prepared_persist_ms),
+                _shown(note.timings.apply_ms),
+                _shown(note.timings.recovery_ms),
+                _shown(note.timings.total_ms),
+            )
+            self._notes.add(
+                1,
+                {
+                    "gate": str(note.gate or "none"),
+                    "attempt_status": str(note.attempt_status or "none"),
+                    "lane_status": str(note.lane_status or "none"),
+                    "lock_missed": note.lock_missed,
+                    "error_type": error_type or "none",
+                },
+            )
+            for stage, value in note.timings.observed():
+                self._stage_duration.record(
+                    value,
+                    {
+                        "stage": stage,
+                        "attempt_status": str(note.attempt_status or "none"),
+                    },
+                )
+
+    def failure(self, error: BaseException) -> None:
+        """**지표는 매번, 로그는 처음과 회복 때만.**
+
+        1초마다 도는 루프라 server 가 내려가 있으면 같은 줄이 하루 86,400개 쌓입니다.
+        그러면 진짜 신호가 그 안에 묻힙니다. 지표는 그대로 매번 올려서 개수를 잃지 않습니다.
+        """
+        try:
+            error_type = type(error).__name__
+            self._failures.add(1, {"error_type": error_type})
+            previous, count = self._repeated
+            if previous == error_type:
+                self._repeated = (error_type, count + 1)
+                return
+            self._repeated = (error_type, 1)
+            logger.warning("실시간 dispatch tick에 실패했습니다: error_type=%s", error_type)
+        except Exception as observer_error:  # noqa: BLE001
+            logger.debug(
+                "실시간 dispatch 실패 지표를 남기지 못했습니다: error_type=%s",
+                type(observer_error).__name__,
+            )
+
+    def _recovered(self) -> None:
+        """실패가 몇 번 이어졌는지는 회복할 때 한 줄로 갚습니다."""
+        error_type, count = self._repeated
+        if not error_type:
+            return
+        self._repeated = ("", 0)
+        logger.warning(
+            "실시간 dispatch tick이 회복했습니다: error_type=%s repeated=%d", error_type, count
+        )
+
+
+def _observed(value: str | None) -> str | None:
+    """실패했으면 반드시 무엇이든 남깁니다. 모르는 예외 종류는 `other` 입니다.
+
+    **`none` 으로 내리면 실패한 note 가 성공한 note 와 지표에서 똑같아 보입니다.**
+    컨테이너로 띄워 보니 `AuthenticationError` 로 매 cycle 죽는 note 가 그렇게 찍히고
+    있었습니다 — 로그 한 줄에만 진실이 있고 지표는 조용했습니다.
+
+    목록을 여는 대신 한 칸으로 모읍니다. cardinality 는 묶이고 실패는 안 숨습니다.
+    """
+    if value is None:
+        return None
+    return observable_error_type(value) or "other"
+
+
+def _shown(value: int | None) -> int | str:
+    return "none" if value is None else value

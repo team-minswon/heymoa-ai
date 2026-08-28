@@ -115,6 +115,36 @@ class RuntimeSettings(EnvSettings):
         alias="MAX_CHUNK_SIZE",
         description="색인 조각의 토큰 상한입니다. 임베딩 모델이 바뀌면 같이 바뀝니다.",
     )
+    live_context_enabled: bool = Field(default=False, alias="LIVE_CONTEXT_ENABLED")
+    """실시간 lane 을 켭니다.
+
+    **계약이 어긋난 server 를 기동에서 막지는 못합니다.** 실행 중인 server 의 계약 판을
+    물어볼 자리가 없어서입니다. 대신 두 겹이 있습니다 — 빌드 때 `test_server_contract.py`
+    가 우리가 부르는 경로를 계약과 대조하고, 실행 중에는 `LiveContractError` 가 lane 을
+    세웁니다.
+
+    **멈추는 범위가 어긋난 자리에 따라 다릅니다.** 회의 하나의 응답이면 그 lane 만
+    `BLOCKED_CONTRACT` 로 서고, 회의 목록 응답이면 그 tick 이 통째로 멈춰 모든 회의가
+    한 주기를 건너뜁니다."""
+    live_context_token_threshold: int = Field(
+        default=150, gt=0, alias="LIVE_CONTEXT_TOKEN_THRESHOLD"
+    )
+    live_context_time_threshold_seconds: float = Field(
+        default=15.0, gt=0, alias="LIVE_CONTEXT_TIME_THRESHOLD_SECONDS"
+    )
+    live_context_poll_interval_seconds: float = Field(
+        default=1.0, gt=0, alias="LIVE_CONTEXT_POLL_INTERVAL_SECONDS"
+    )
+    live_context_max_concurrency: int = Field(default=4, gt=0, alias="LIVE_CONTEXT_MAX_CONCURRENCY")
+    """한 tick 이 동시에 끄는 회의 수입니다.
+
+    **연결 풀이 지배 변수입니다.** 회의 하나가 advisory lock 연결을 cycle 내내 쥐고,
+    그 안에서 원장 쓰기가 연결을 하나 더 씁니다. 상한이 없으면 회의가 풀(기본 15)을
+    다 먹고, 그 다음 원장 쓰기가 연결을 기다리는데 그 쓰기가 끝나야 lock 이 풀려서
+    전부 timeout 됩니다. 같은 engine 을 쓰는 채팅·분석까지 같이 굶습니다.
+
+    **이 값은 조립에서 한 번 더 잘립니다** (`lanes.SAFE_LIVE_CONCURRENCY`). 풀보다 큰
+    값을 줘도 상한이 무의미해지지 않게 하려는 것입니다."""
 
 
 class ObservabilitySettings(EnvSettings):

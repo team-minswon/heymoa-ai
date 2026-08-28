@@ -6,14 +6,14 @@ Langfuse를 안 켠 환경에서 띄우면 대조할 production 자체가 없어
 import asyncio
 import contextlib
 from collections.abc import Mapping
-from typing import Any, get_type_hints
+from typing import Any, cast, get_type_hints
 
 import pytest
 from pydantic import SecretStr
 
 from heymoa.application.interfaces.live.classifier import ContextClassifier
 from heymoa.infrastructure import container
-from heymoa.infrastructure.config.settings import ObservabilitySettings
+from heymoa.infrastructure.config.settings import ObservabilitySettings, RuntimeSettings
 from heymoa.infrastructure.llm import drift
 from heymoa.infrastructure.llm.prompts import ProductionPrompts, PromptSource
 
@@ -64,6 +64,11 @@ async def test_대조는_요청_경로의_캐시된_원본을_안_쓴다(monkeyp
     assert isinstance(seen[0], ProductionPrompts)
 
 
+class _Worker:
+    async def run(self) -> None:
+        await asyncio.Event().wait()
+
+
 async def test_배경_태스크를_등록한_순서로_취소하고_기다린다() -> None:
     stopped: list[str] = []
 
@@ -102,3 +107,23 @@ async def test_이미_실패한_배경_태스크가_나머지_cleanup을_막지_
 
     assert stopped == ["audit"]
     assert audit.cancelled()
+
+
+def test_실시간_context를_끄면_worker_factory도_안_부른다() -> None:
+    calls = 0
+
+    def factory() -> Any:
+        nonlocal calls
+        calls += 1
+        raise AssertionError("꺼져 있으면 안 부릅니다")
+
+    assert container._start_live_dispatch(RuntimeSettings(), factory) is None
+
+
+async def test_실시간_context를_켜면_worker를_background로_띄운다() -> None:
+    task = container._start_live_dispatch(
+        RuntimeSettings(LIVE_CONTEXT_ENABLED=True), lambda: cast(Any, _Worker())
+    )
+
+    assert task is not None
+    task.cancel()

@@ -209,6 +209,23 @@ def test_speakerState가_없으면_NONE으로_읽는다() -> None:
     assert job.transcript.speaker_state is SpeakerState.NONE
 
 
+def test_speaker_키가_없으면_화자_없이_읽는다() -> None:
+    """**heymoa-server가 화자를 모르면 키를 아예 뺍니다** (APP-502).
+
+    `null`을 보내던 판과 키를 빼는 판이 둘 다 돌 수 있어야 배포 순서가 안 걸립니다.
+    """
+    job = _request([GOOD]).to_job(TARGET)
+
+    assert job.transcript.segments[0].speaker is None
+
+
+def test_speaker가_null이어도_화자_없이_읽는다() -> None:
+    """APP-502 전의 판입니다. `"speaker": null`을 그대로 보냅니다."""
+    job = _request([GOOD | {"speaker": None}]).to_job(TARGET)
+
+    assert job.transcript.segments[0].speaker is None
+
+
 def test_speakerState를_전사까지_넘긴다() -> None:
     payload = _payload([GOOD]) | {"speakerState": "NAMED"}
 

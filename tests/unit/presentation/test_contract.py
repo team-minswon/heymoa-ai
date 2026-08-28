@@ -40,7 +40,7 @@ ALIASES = {
     "AnalysisError": "AnalysisErrorBody",
     "CandidateLedger": "CandidateLedgerIn",
     "LedgerCandidate": "LedgerCandidateIn",
-    "LedgerEvidenceLink": "LedgerEvidenceIn",
+    "LedgerEvidence": "LedgerEvidenceIn",
 }
 """계약과 구현의 이름이 다른 것입니다.
 
@@ -95,8 +95,20 @@ def _constraints(schema: dict[str, Any]) -> dict[str, dict[str, Any]]:
     return {
         name: found
         for name, spec in schema.get("properties", {}).items()
-        if (found := {key: spec[key] for key in CONSTRAINTS if key in spec})
+        if (found := {key: value for key, value in _flatten(spec).items() if key in CONSTRAINTS})
     }
+
+
+def _flatten(spec: dict[str, Any]) -> dict[str, Any]:
+    """**`anyOf` 안을 봅니다.** optional 필드는 pydantic 이 `anyOf: [실제, null]` 로 냅니다.
+
+    겉만 보면 제약이 통째로 안 보여서, 구현이 계약보다 느슨해도 대조가 통과합니다.
+    """
+    merged = dict(spec)
+    for branch in spec.get("anyOf", ()):
+        if isinstance(branch, dict) and branch.get("type") != "null":
+            merged |= {key: value for key, value in branch.items() if key in CONSTRAINTS}
+    return merged
 
 
 def test_계약의_모든_경로가_구현에_있다(app: FastAPI) -> None:

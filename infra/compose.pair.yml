@@ -1,0 +1,131 @@
+# heymoa-server ↔ heymoa-ai 를 한 네트워크에 올려 실시간 lane 을 끝까지 봅니다.
+#
+# **로컬 확인 전용입니다.** server 는 `local` 프로파일로 뜨고 시크릿이 전부 더미라
+# 배포에 쓰지 않습니다. 운영 조립은 각 레포의 `deploy/`가 갖습니다.
+#
+# 여기서만 보이는 것이 있습니다 — 이미지 빌드 결과, 컨테이너 환경변수 전달, 서비스 이름
+# 해석, 마이그레이션 선행, worker 기동. 호스트에서 프로세스로 띄우면 전부 건너뜁니다.
+#
+# **이것이 heymoa-server 의 `deploy/app/Dockerfile` 을 검증하는 유일한 자리이기도 합니다.**
+# 그쪽 spotless 는 `src/**/*.kt` 와 `*.gradle.kts` 만 봅니다 — `deploy/` 아래는 어떤 도구도
+# 안 봅니다. 여기서 빌드가 깨지면 그쪽에 알려야 합니다.
+name: heymoa-pair
+
+services:
+  server-db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: heymoa
+      POSTGRES_PASSWORD: heymoa
+      POSTGRES_DB: heymoa
+    tmpfs:
+      - /var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U heymoa -d heymoa"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+  server:
+    image: heymoa-app:local
+    environment:
+      SPRING_PROFILES_ACTIVE: local
+      SERVER_PORT: 8080
+      SPRING_DATASOURCE_URL: jdbc:postgresql://server-db:5432/heymoa
+      SPRING_DATASOURCE_USERNAME: heymoa
+      SPRING_DATASOURCE_PASSWORD: heymoa
+    ports:
+      - "18080:8080"
+    depends_on:
+      server-db:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "curl -sf http://localhost:8080/actuator/health || exit 1"]
+      interval: 3s
+      timeout: 3s
+      retries: 40
+
+  ai-db:
+    image: pgvector/pgvector:pg17
+    environment:
+      POSTGRES_USER: heymoa
+      POSTGRES_PASSWORD: heymoa
+      POSTGRES_DB: heymoa_ai
+    volumes:
+      - ./postgres/init.sql:/docker-entrypoint-initdb.d/00-extensions.sql:ro
+    tmpfs:
+      - /var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U heymoa -d heymoa_ai"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+  ai-migrate:
+    image: heymoa-ai:local
+    command: ["alembic", "upgrade", "head"]
+    environment:
+      DATABASE_URL: postgresql+psycopg://heymoa:heymoa@ai-db:5432/heymoa_ai
+    depends_on:
+      ai-db:
+        condition: service_healthy
+
+  fake-model:
+    build: ./fake-model
+    image: heymoa-fake-model:local
+    environment:
+      # 1이면 batch 첫 줄을 근거로 CREATE 하나를 냅니다. 후보가 생겨야 다음 cycle 의
+      # shortlist 가 비지 않고, 그래야 channel 매핑까지 지나갑니다.
+      DELTAS: "${DELTAS:-1}"
+      TOOLCALL: "${TOOLCALL:-0}"
+      # 도구 인자의 id 자리에 넣습니다. 없으면 경계에서 막혀 서버까지 안 갑니다.
+      PAIR_NOTE_ID: "${PAIR_NOTE_ID:-}"
+      # 주면 다른 키에 401 을 냅니다. 자격 증명 실패 경로를 재는 데 씁니다.
+      EXPECT_KEY: "${EXPECT_KEY:-}"
+    healthcheck:
+      test: ["CMD-SHELL", "python -c \"import urllib.request;urllib.request.urlopen('http://localhost:8100/health')\""]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+  ai:
+    image: heymoa-ai:local
+    environment:
+      DATABASE_URL: postgresql+psycopg://heymoa:heymoa@ai-db:5432/heymoa_ai
+      SERVER_BASE_URL: http://server:8080
+      INTERNAL_API_TOKEN: local-internal-api-token
+      CALLBACK_ORIGINS: http://server:8080
+      # 실시간 lane 을 실제로 켭니다. 계약이 어긋난 자리에 따라 멈추는 범위가 다릅니다 —
+      # 회의 하나의 응답이면 그 lane 만 BLOCKED_CONTRACT 로 서고, 회의 목록 응답이면
+      # 그 tick 이 통째로 멈춰 어느 lane 도 안 바뀝니다.
+      LIVE_CONTEXT_ENABLED: "true"
+      LIVE_CONTEXT_POLL_INTERVAL_SECONDS: "1.0"
+      LIVE_CONTEXT_MAX_CONCURRENCY: "${LIVE_CONTEXT_MAX_CONCURRENCY:-4}"
+      LIVE_CONTEXT_TIME_THRESHOLD_SECONDS: "0.5"
+      LIVE_CONTEXT_TOKEN_THRESHOLD: "1"
+      LLM_API_KEY: "${LLM_API_KEY:-pair-test}"
+      # 진짜 모델을 안 부릅니다. 계약 왕복만 봅니다.
+      LLM_BASE_URL: http://fake-model:8100/v1
+      EMBEDDING_BASE_URL: http://fake-model:8100/v1
+      LOG_LEVEL: INFO
+      # 수집기가 없습니다. 끄지 않으면 재시도 경고가 초당 여러 줄이라 실제 로그를 덮습니다.
+      OTEL_TRACES_EXPORTER: none
+      OTEL_METRICS_EXPORTER: none
+      OTEL_LOGS_EXPORTER: none
+      OTEL_SDK_DISABLED: "true"
+    ports:
+      - "18000:8000"
+    # **없으면 `--wait` 가 기동 전에 돌아옵니다.** 컨테이너가 running 이어도 FastAPI 는
+    # 아직 안 떠서, 바로 부르는 쪽이 connection refused 를 받습니다.
+    healthcheck:
+      test: ["CMD-SHELL", "python -c \"import urllib.request;urllib.request.urlopen('http://localhost:8000/health')\""]
+      interval: 2s
+      timeout: 3s
+      retries: 40
+    depends_on:
+      ai-migrate:
+        condition: service_completed_successfully
+      server:
+        condition: service_healthy
+      fake-model:
+        condition: service_healthy

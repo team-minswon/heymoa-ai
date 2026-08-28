@@ -1,0 +1,345 @@
+"""단일 호출안의 구조화 출력을 흉내 내는 최소 모델입니다.
+
+**계약 왕복을 보려고 둡니다.** 모델이 무엇을 내는지는 여기서 판정하지 않습니다 — 그것은
+`tests/evaluation/live_context` 의 일입니다. 여기가 답해야 하는 것은 "그 다음 단계로
+넘어갈 수 있는 모양인가" 하나뿐입니다.
+
+**쪼개는 선을 넘겼는데 안 쪼갰습니다.** 여기 있는 것은 전부 "provider 가 무엇을 돌려주나"
+하나이고, 파일 하나로 두는 편이 짝 실행에서 이 가짜를 읽는 사람에게 낫습니다. 이것이
+프로덕션 코드가 되면 그때 가릅니다.
+
+기본은 **빈 결과**입니다. 아무것도 안 낸 cycle 도 apply 까지 가야 하고, 그 경로가 제일
+자주 도는 경로입니다. `DELTAS=1` 을 주면 batch 첫 줄을 근거로 CREATE 하나를 냅니다.
+"""
+
+import json
+import os
+import time
+from typing import Any
+
+from fastapi import FastAPI, Request
+from fastapi.responses import JSONResponse, StreamingResponse
+
+app = FastAPI()
+seen: list[dict[str, Any]] = []
+
+
+@app.get("/health")
+async def health() -> dict[str, str]:
+    return {"status": "ok"}
+
+
+@app.post("/v1/embeddings")
+async def embeddings(request: Request) -> dict[str, Any]:
+    """의미 축을 살려 두려고 답합니다. 값은 상수라 순위를 안 흔듭니다."""
+    payload = await request.json()
+    given = payload.get("input")
+    count = len(given) if isinstance(given, list) else 1
+    return {
+        "object": "list",
+        "model": payload.get("model", "fake"),
+        "data": [
+            {"object": "embedding", "index": index, "embedding": [0.0] * 1536}
+            for index in range(count)
+        ],
+        "usage": {"prompt_tokens": 0, "total_tokens": 0},
+    }
+
+
+@app.get("/seen")
+async def recorded() -> dict[str, Any]:
+    return {"count": len(seen), "last": seen[-1] if seen else None}
+
+
+@app.post("/v1/responses", response_model=None)
+async def responses(request: Request) -> Any:
+    if (rejected := _rejected_key(request)) is not None:
+        return rejected
+    payload = await request.json()
+    seen.append(
+        {
+            "model": payload.get("model"),
+            "stream": payload.get("stream"),
+            "input": payload.get("input"),
+            "schema": _declared_schema(payload).get("name"),
+            "tools": [tool.get("name") for tool in (payload.get("tools") or [])],
+        }
+    )
+    call = _tool_call(payload)
+    body = "" if call else json.dumps(_output(payload), ensure_ascii=False)
+    response = {
+        "id": f"resp_pair_{len(seen)}",
+        "created_at": int(time.time()),
+        "model": payload.get("model", "fake"),
+        "object": "response",
+        "status": "completed",
+        # **되돌려줘야 파서가 붙습니다.** 이것이 없으면 부르는 쪽이 본문을 스키마로 안 읽고
+        # `parsed` 가 없다며 죽습니다 — 분석 lane 이 실제로 그 상태였습니다.
+        "text": payload.get("text"),
+        "output": [
+            call
+            or {
+                "id": f"msg_pair_{len(seen)}",
+                "type": "message",
+                "role": "assistant",
+                "status": "completed",
+                "content": [{"type": "output_text", "text": body, "annotations": []}],
+            }
+        ],
+        "usage": {"input_tokens": 0, "output_tokens": 0, "total_tokens": 0},
+    }
+    if not payload.get("stream"):
+        return response
+    return StreamingResponse(_stream(response), media_type="text/event-stream")
+
+
+def _tool_call(payload: dict[str, Any]) -> dict[str, Any] | None:
+    """`TOOLCALL=1` 이면 첫 턴에 도구를 한 번 부릅니다.
+
+    **도구 경로는 이것 없이는 컨테이너에서 한 번도 안 지나갑니다.** 진짜 모델만 낼 수 있는
+    출력이라, 여기서 흉내 내지 않으면 tool_call_start·tool_call_result 가 미확인으로 남습니다.
+    """
+    if os.environ.get("TOOLCALL") != "1":
+        return None
+    tools = payload.get("tools") or []
+    if not tools or _has_tool_output(payload):
+        return None
+    return {
+        "id": f"fc_pair_{len(seen)}",
+        "call_id": f"call_pair_{len(seen)}",
+        "type": "function_call",
+        "name": tools[0].get("name"),
+        "arguments": json.dumps(_arguments(tools[0]), ensure_ascii=False),
+        "status": "completed",
+    }
+
+
+def _has_tool_output(payload: dict[str, Any]) -> bool:
+    """두 번째 턴인지 봅니다. 안 보면 모델이 같은 도구를 영원히 부릅니다."""
+    return any(
+        isinstance(item, dict) and item.get("type") == "function_call_output"
+        for item in (payload.get("input") or [])
+    )
+
+
+def _arguments(tool: dict[str, Any]) -> dict[str, Any]:
+    """선언된 인자 스키마의 필수 항목만 채웁니다.
+
+    id 자리에는 `PAIR_NOTE_ID` 를 넣습니다. 아무 문자열이나 넣으면 워크스페이스 경계에서
+    막혀서 도구가 heymoa-server 를 실제로 치는지를 못 봅니다.
+    """
+    schema = tool.get("parameters") or {}
+    filled = _minimal(schema, schema)
+    note = os.environ.get("PAIR_NOTE_ID")
+    if note and isinstance(filled, dict):
+        for key in filled:
+            if key.lower().endswith("id"):
+                filled[key] = note
+    return filled
+
+
+def _rejected_key(request: Request) -> JSONResponse | None:
+    """`EXPECT_KEY` 를 주면 그것과 다른 키에 401 을 냅니다.
+
+    **자격 증명 실패 경로는 이것 없이는 컨테이너에서 한 번도 안 지나갑니다.** 진짜
+    provider 만 내는 응답이라, 흉내 내지 않으면 lane 이 BLOCKED_AUTH 로 서는지를 못 봅니다.
+    """
+    expected = os.environ.get("EXPECT_KEY")
+    if not expected:
+        return None
+    given = (request.headers.get("authorization") or "").removeprefix("Bearer ").strip()
+    if given == expected:
+        return None
+    return JSONResponse(
+        status_code=401,
+        content={"error": {"message": "잘못된 자격 증명입니다.", "type": "invalid_request_error"}},
+    )
+
+
+def _output(payload: dict[str, Any]) -> dict[str, Any]:
+    """부르는 쪽이 선언한 스키마로 답합니다.
+
+    실시간 lane 만 손으로 흉내 내면 나머지 lane 은 파서에서 죽습니다 — 실제로 분석 lane 이
+    `parsed` 필드가 없다는 오류로 콜백까지 못 갔습니다. 스키마를 읽어 최소 인스턴스를 내면
+    lane 이 늘어도 여기를 안 고칩니다.
+    """
+    declared = _declared_schema(payload)
+    if declared.get("name") != LIVE_SCHEMA:
+        return _minimal(declared.get("schema") or {}, declared.get("schema") or {})
+    return _live_output(payload)
+
+
+LIVE_SCHEMA = "live_context"
+"""출력 스키마의 선언 이름입니다(`output.py` 의 `{"name": "live_context", ...}`).
+
+**클래스 이름이 아닙니다.** 한 번 `RawOutput` 으로 짐작해 두었다가 실시간 lane 이
+조용히 `schema_invalid` 로 전부 떨어졌습니다."""
+
+
+def _declared_schema(payload: dict[str, Any]) -> dict[str, Any]:
+    text = payload.get("text")
+    fmt = text.get("format") if isinstance(text, dict) else None
+    return fmt if isinstance(fmt, dict) else {}
+
+
+def _minimal(node: dict[str, Any], root: dict[str, Any], depth: int = 0) -> Any:
+    """필수 항목만 채운 값 하나.
+
+    배열은 **한 칸만** 채웁니다. 전부 비우면 받는 쪽이 저장까지 가는지를 못 봅니다 —
+    실제로 분석 lane 이 `SUCCEEDED` 인데 저장된 항목은 0건이었습니다.
+    """
+    ref = node.get("$ref")
+    if isinstance(ref, str):
+        name = ref.rsplit("/", 1)[-1]
+        return _minimal(root.get("$defs", {}).get(name, {}), root, depth)
+    if "enum" in node:
+        return node["enum"][0]
+    kind = node.get("type")
+    if isinstance(kind, list):
+        kind = next((item for item in kind if item != "null"), "null")
+    if kind == "object":
+        properties = node.get("properties", {})
+        required = node.get("required") or list(properties)
+        return {key: _minimal(properties.get(key, {}), root, depth + 1) for key in required}
+    if kind == "array":
+        if depth > 2:
+            return []
+        return [_minimal(node.get("items") or {}, root, depth + 1)]
+    if kind == "integer":
+        return int(node.get("minimum", 1))
+    if kind == "number":
+        return 0.0
+    if kind == "boolean":
+        return False
+    if kind == "null":
+        return None
+    if "anyOf" in node:
+        return _minimal(node["anyOf"][0], root, depth)
+    return "짝 확인용 값"
+
+
+def _live_output(payload: dict[str, Any]) -> dict[str, Any]:
+    """batch 첫 줄을 근거로 씁니다. 줄 번호가 실제 입력과 맞아야 server 가 받습니다."""
+    if os.environ.get("DELTAS") != "1":
+        return {"analysis": "낼 것이 없습니다.", "creates": [], "updates": []}
+    line = _first_batch_line(payload)
+    if line is None:
+        return {"analysis": "batch 가 비었습니다.", "creates": [], "updates": []}
+    return {
+        "analysis": "결정 하나를 봅니다.",
+        "creates": [
+            {
+                "kind": "DECISION",
+                "content": "목요일에 배포한다",
+                "answers": None,
+                "evidence": [{"role": "SUPPORTS", "line": line}],
+            }
+        ],
+        "updates": [],
+    }
+
+
+def _first_batch_line(payload: dict[str, Any]) -> int | None:
+    """입력은 JSON 이고 `BATCH_LINES[].line` 이 근거로 쓸 수 있는 번호입니다."""
+    for message in reversed(payload.get("input", ())):
+        content = message.get("content")
+        if not isinstance(content, str):
+            continue
+        try:
+            parsed = json.loads(content)
+        except ValueError:
+            continue
+        lines = parsed.get("BATCH_LINES") if isinstance(parsed, dict) else None
+        if lines:
+            return int(lines[0]["line"])
+    return None
+
+
+def _stream(response: dict[str, Any]) -> Any:
+    """**본문은 델타로 흘려야 잡힙니다.** 완료 사건에만 넣으면 파서가 빈 문자열을 봅니다.
+
+    실제 Responses API 가 내는 순서 그대로 냅니다 — 항목이 열리고, 텍스트가 흐르고,
+    항목이 닫히고, 응답이 끝납니다.
+    """
+    item = response["output"][0]
+    opening = {**response, "status": "in_progress", "output": []}
+    if item["type"] == "function_call":
+        yield _event("response.created", {"response": opening})
+        yield _event(
+            "response.output_item.added",
+            {"output_index": 0, "item": {**item, "arguments": "", "status": "in_progress"}},
+        )
+        yield _event(
+            "response.function_call_arguments.delta",
+            {"item_id": item["id"], "output_index": 0, "delta": item["arguments"]},
+        )
+        yield _event(
+            "response.function_call_arguments.done",
+            {"item_id": item["id"], "output_index": 0, "arguments": item["arguments"]},
+        )
+        yield _event("response.output_item.done", {"output_index": 0, "item": item})
+        yield _event("response.completed", {"response": response})
+        yield "data: [DONE]\n\n"
+        return
+    text = item["content"][0]["text"]
+    yield _event("response.created", {"response": opening})
+    yield _event("response.in_progress", {"response": opening})
+    yield _event(
+        "response.output_item.added",
+        {
+            "output_index": 0,
+            "item": {
+                "id": response["output"][0]["id"],
+                "type": "message",
+                "role": "assistant",
+                "status": "in_progress",
+                "content": [],
+            },
+        },
+    )
+    yield _event(
+        "response.content_part.added",
+        {
+            "item_id": response["output"][0]["id"],
+            "output_index": 0,
+            "content_index": 0,
+            "part": {"type": "output_text", "text": "", "annotations": []},
+        },
+    )
+    yield _event(
+        "response.output_text.delta",
+        {
+            "item_id": response["output"][0]["id"],
+            "output_index": 0,
+            "content_index": 0,
+            "delta": text,
+        },
+    )
+    yield _event(
+        "response.output_text.done",
+        {
+            "item_id": response["output"][0]["id"],
+            "output_index": 0,
+            "content_index": 0,
+            "text": text,
+        },
+    )
+    yield _event(
+        "response.content_part.done",
+        {
+            "item_id": response["output"][0]["id"],
+            "output_index": 0,
+            "content_index": 0,
+            "part": {"type": "output_text", "text": text, "annotations": []},
+        },
+    )
+    yield _event(
+        "response.output_item.done",
+        {"output_index": 0, "item": response["output"][0]},
+    )
+    yield _event("response.completed", {"response": response})
+    yield "data: [DONE]\n\n"
+
+
+def _event(name: str, data: dict[str, Any]) -> str:
+    return f"event: {name}\ndata: {json.dumps({'type': name, **data}, ensure_ascii=False)}\n\n"

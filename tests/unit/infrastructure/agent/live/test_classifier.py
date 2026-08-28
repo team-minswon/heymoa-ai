@@ -6,6 +6,8 @@ from dataclasses import replace
 from typing import Any, cast
 from uuid import UUID
 
+import httpx
+import openai
 import pytest
 from langchain_core.callbacks import BaseCallbackHandler
 from langchain_core.language_models import BaseChatModel
@@ -19,6 +21,7 @@ from heymoa.application.dto.live_context import (
     TranscriptSegment,
 )
 from heymoa.application.identifiers.tsid import parse_tsid
+from heymoa.application.interfaces.live.errors import LiveAuthError
 from heymoa.application.interfaces.live.tokenizer import TokenCodec
 from heymoa.application.policies.classification import ClassificationPolicy
 from heymoa.application.policies.nodes import Effort, NodeSpec
@@ -545,3 +548,22 @@ async def test_cycle_단면을_관측자에게_넘긴다() -> None:
     result = await classifier.classify(_snapshot(), run_key="0K9GVJT2C4Q2A")
 
     assert observer.cycles[0]["result"] is result
+
+
+@pytest.mark.asyncio
+async def test_provider_401은_LiveAuthError로_번역한다() -> None:
+    """**여기가 끊기면 lane 이 안 섭니다.**
+
+    실행 계층은 `LiveAuthError` 만 보고 `BLOCKED_AUTH` 로 갑니다. provider 예외 타입이나
+    판정이 바뀌어 원문이 그대로 새면, 그 뒤로는 poll 간격으로 유료 호출이 반복됩니다.
+    """
+    model = CapturingModel(
+        error=openai.AuthenticationError(
+            "invalid api key",
+            response=httpx.Response(401, request=httpx.Request("POST", "https://x/v1/responses")),
+            body=None,
+        )
+    )
+
+    with pytest.raises(LiveAuthError):
+        await _classifier(model).classify(_snapshot(), run_key="0K9GVJT2C4Q2A")

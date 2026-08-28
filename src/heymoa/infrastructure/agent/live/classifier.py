@@ -16,14 +16,21 @@ from langchain_core.runnables.utils import coro_with_context
 from heymoa.application.dto.live_context import ClassificationResult, ClassificationSnapshot
 from heymoa.application.dto.snapshot_validation import SnapshotValidationError
 from heymoa.application.interfaces.live.classifier import ContextClassifier
-from heymoa.application.interfaces.live.errors import LiveContractError, LiveRetryableError
+from heymoa.application.interfaces.live.errors import (
+    LiveAuthError,
+    LiveContractError,
+    LiveRetryableError,
+)
 from heymoa.application.interfaces.live.tokenizer import TokenCodec
 from heymoa.application.policies.classification import ClassificationPolicy
 from heymoa.application.policies.nodes import Effort, NodeSpec
 from heymoa.infrastructure.agent.live.graph import build_live_context_graph
 from heymoa.infrastructure.agent.live.inputs.vectors import VectorCache
 from heymoa.infrastructure.agent.live.state import RESULT, RUN_KEY, SNAPSHOT
-from heymoa.infrastructure.llm.failures import is_retryable_llm_failure
+from heymoa.infrastructure.llm.failures import (
+    is_llm_auth_failure,
+    is_retryable_llm_failure,
+)
 from heymoa.infrastructure.llm.prompts import PromptSource
 from heymoa.infrastructure.llm.registry import ModelRegistry
 from heymoa.infrastructure.llm.tokenizer import TiktokenCodec
@@ -86,6 +93,8 @@ class LiveContextClassifier(ContextClassifier):
         except Exception as error:
             if is_retryable_llm_failure(error):
                 raise LiveRetryableError("분류 모델 호출을 다시 시도해야 합니다") from error
+            if is_llm_auth_failure(error):
+                raise LiveAuthError("분류 모델 자격 증명이 거부됐습니다") from error
             raise
         result = cast(ClassificationResult, state[RESULT])
         self._model_observer.classified(
