@@ -179,16 +179,6 @@ class PgLiveProgressRepository(LiveProgressRepository):
                 raise ValueError("같은 retry attempt만 PREPARED로 승격할 수 있습니다")
             _promote(row, attempt)
 
-    async def count_republish(self, attempt: PreparedAttempt) -> int:
-        validate_prepared(attempt)
-        async with self._session_factory() as session, session.begin():
-            row = await lock_attempt(session, attempt.run_key)
-            if row is None:
-                raise ValueError("재전송을 셀 attempt가 없습니다")
-            row.retry_count += 1
-            await session.flush()
-            return int(row.retry_count)
-
     async def commit_terminal(
         self,
         attempt: PreparedAttempt,

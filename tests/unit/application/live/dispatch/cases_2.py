@@ -217,40 +217,62 @@ async def test_apply_UNKNOWN은_watermark를_유지하고_다음_tick에_GET_fir
     assert await repository.get(NOTE) == LiveProgress(NOTE, 1, None)
 
 
-async def test_IN_PROGRESS_재PUT이_계속_실패하면_상한에서_멈춥니다() -> None:
-    """**무한히 밀면 server 장애를 증폭합니다.** tick 마다 GET·PUT 두 번이 나갑니다."""
+async def test_재전송이_실패하면_다음_tick들을_쉽니다() -> None:
+    """**막는 것은 증폭입니다.** 매 tick 밀면 server 장애에 요청이 두 배로 얹힙니다."""
     attempt = _attempt(AttemptStatus.PREPARED)
     repository = FakeLiveProgressRepository(attempts={NOTE: attempt})
     runs = _ScriptedRuns(
-        recoveries=[ApplyResult(ApplyStatus.IN_PROGRESS)] * 5,
-        applies=[LiveRetryableError("put 500")] * 5,
+        recoveries=[ApplyResult(ApplyStatus.IN_PROGRESS)] * 8,
+        applies=[LiveRetryableError("put 500")] * 8,
     )
     service = _service(runs=runs, repository=repository)
 
-    for _ in range(5):
+    for _ in range(8):
         await service.tick()
 
-    # **정확히 세 번입니다.** 상한을 하나 늘려도 통과하면 계약을 안 고정한 것입니다.
-    assert (len(runs.apply_calls), [c[1] for c in repository.commits]) == (
-        3,
-        [AttemptStatus.ABANDONED],
-    )
+    assert len(runs.apply_calls) == 2
 
 
-async def test_RUN_NOT_FOUND_재PUT도_같은_상한을_탑니다() -> None:
-    """**404 도 재전송입니다.** 한쪽만 막으면 다른 쪽으로 같은 무한 루프가 납니다."""
+async def test_재전송을_쉬어도_분석_구간을_안_버립니다() -> None:
+    """**`ABANDONED` 는 watermark 를 전진시킵니다.** server 고장으로 구간을 잃으면 안 됩니다."""
     attempt = _attempt(AttemptStatus.PREPARED)
     repository = FakeLiveProgressRepository(attempts={NOTE: attempt})
     runs = _ScriptedRuns(
-        recoveries=[None] * 5,
-        applies=[LiveRetryableError("put 500")] * 5,
+        recoveries=[ApplyResult(ApplyStatus.IN_PROGRESS)] * 8,
+        applies=[LiveRetryableError("put 500")] * 8,
     )
     service = _service(runs=runs, repository=repository)
 
-    for _ in range(5):
+    for _ in range(8):
         await service.tick()
 
-    assert (len(runs.apply_calls), [c[1] for c in repository.commits]) == (
-        3,
-        [AttemptStatus.ABANDONED],
+    assert repository.commits == []
+
+
+async def test_server가_돌아오면_쉬던_것이_이어집니다() -> None:
+    """쉬는 것은 상한이 아니라 간격이라, 고쳐지는 순간 저절로 붙습니다."""
+    attempt = _attempt(AttemptStatus.PREPARED)
+    repository = FakeLiveProgressRepository(attempts={NOTE: attempt})
+    runs = _ScriptedRuns(
+        recoveries=[ApplyResult(ApplyStatus.IN_PROGRESS)] * 8,
+        applies=[LiveRetryableError("put 500"), ApplyResult(ApplyStatus.APPLIED)],
     )
+    service = _service(runs=runs, repository=repository)
+
+    for _ in range(8):
+        await service.tick()
+
+    assert [c[1] for c in repository.commits] == [AttemptStatus.PROCESSED]
+
+
+async def test_RUN_NOT_FOUND_재PUT도_같은_간격을_탑니다() -> None:
+    """**404 도 재전송입니다.** 한쪽만 쉬면 다른 쪽으로 같은 증폭이 납니다."""
+    attempt = _attempt(AttemptStatus.PREPARED)
+    repository = FakeLiveProgressRepository(attempts={NOTE: attempt})
+    runs = _ScriptedRuns(recoveries=[None] * 8, applies=[LiveRetryableError("put 500")] * 8)
+    service = _service(runs=runs, repository=repository)
+
+    for _ in range(8):
+        await service.tick()
+
+    assert len(runs.apply_calls) == 2

@@ -24,13 +24,15 @@ MAX_FAILURES = 3
 CYCLE_TIMEOUT = "CYCLE_TIMEOUT"
 _UNFINISHED = frozenset({AttemptStatus.PREPARED, AttemptStatus.UNKNOWN_APPLY_RESULT})
 """재-PUT 이 끝을 못 본 상태입니다. 이때만 횟수를 올립니다."""
-REPUBLISH_EXHAUSTED = "REPUBLISH_EXHAUSTED"
+REPUBLISH_REST_TICKS = 3
+"""재전송이 실패하면 쉬는 tick 수입니다. 1초 폴링에서 요청이 4tick 에 두 번으로 줄어듭니다."""
 
 
 class OutcomeWriter:
     def __init__(self, runs: LiveRuns, repository: LiveProgressRepository) -> None:
         self._runs = runs
         self._repository = repository
+        self._republish_rest: dict[str, int] = {}
 
     async def recover(self, attempt: PreparedAttempt, intent: CycleIntent) -> AttemptStatus | None:
         try:
@@ -43,6 +45,7 @@ class OutcomeWriter:
             )
             if result is None or result.status is ApplyStatus.IN_PROGRESS:
                 return await self._republish(attempt, intent, payload)
+            self._republish_rest.pop(str(attempt.note_id), None)
             return await self.apply_result(attempt, result, intent)
         except LiveRecoveryTransientError as error:
             intent.failure = type(error).__name__
@@ -61,24 +64,26 @@ class OutcomeWriter:
         `404` 는 server 가 아직 그 run 을 못 본 것이고, `IN_PROGRESS` 는 server 가 apply
         중에 죽어 run row 만 남은 것입니다. 뒤엣것은 우리가 다시 PUT 해야 그쪽이 이어서
         적용합니다(`ApplyContextClassificationRunService`) — server 에 워치독이 없어서
-        기다리면 그 회의의 watermark 가 영원히 안 움직입니다.
+        기다리면 그 회의의 watermark 가 안 움직입니다.
 
-        **무한히 밀지 않습니다.** PUT 이 매번 실패하면 tick 마다 GET·PUT 두 번이 나가서
-        server 장애를 증폭합니다. 횟수는 **원장에 셉니다** — 프로세스가 바뀌거나 다른
-        컨테이너가 lock 을 잡아도 같은 run 의 상한이 이어져야 합니다.
+        **막는 것은 증폭이지 재전송이 아닙니다.** 실패하면 몇 tick 쉽니다. 상한을 세어
+        포기하는 판을 한 번 만들었다가 되돌렸습니다 — `ABANDONED` 는 watermark 를 전진시켜서
+        **server 가 고장 난 것 때문에 우리가 분석 구간 하나를 버리는** 셈이 됩니다.
+        쉬면 server 가 돌아오는 순간 저절로 이어집니다.
+
+        쉬는 횟수는 메모리에 둡니다. 프로세스가 다시 뜨면 한 번 더 밀어 보는데, 상한이
+        아니라 간격이라 그때 잃는 것이 한 번뿐입니다.
         """
+        note = str(attempt.note_id)
+        if resting := self._republish_rest.get(note, 0):
+            self._republish_rest[note] = resting - 1
+            return attempt.status
         status = await self.apply(attempt, intent, payload)
-        if status not in _UNFINISHED:
-            return status
-        if await self._repository.count_republish(attempt) < MAX_FAILURES:
-            return status
-        return await self.terminal(
-            attempt,
-            AttemptStatus.ABANDONED,
-            intent.failure or REPUBLISH_EXHAUSTED,
-            attempt.to_sequence,
-            intent,
-        )
+        if status in _UNFINISHED or status is None:
+            self._republish_rest[note] = REPUBLISH_REST_TICKS
+        else:
+            self._republish_rest.pop(note, None)
+        return status
 
     async def apply(
         self,
