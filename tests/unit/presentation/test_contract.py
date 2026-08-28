@@ -39,7 +39,7 @@ ALIASES = {
     "AnalysisError": "AnalysisErrorBody",
     "CandidateLedger": "CandidateLedgerIn",
     "LedgerCandidate": "LedgerCandidateIn",
-    "LedgerEvidenceLink": "LedgerEvidenceIn",
+    "LedgerEvidence": "LedgerEvidenceIn",
 }
 """계약과 구현의 이름이 다른 것입니다.
 
