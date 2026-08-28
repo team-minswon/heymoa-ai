@@ -80,6 +80,8 @@ services:
       TOOLCALL: "${TOOLCALL:-0}"
       # 도구 인자의 id 자리에 넣습니다. 없으면 경계에서 막혀 서버까지 안 갑니다.
       PAIR_NOTE_ID: "${PAIR_NOTE_ID:-}"
+      # 주면 다른 키에 401 을 냅니다. 자격 증명 실패 경로를 재는 데 씁니다.
+      EXPECT_KEY: "${EXPECT_KEY:-}"
     healthcheck:
       test: ["CMD-SHELL", "python -c \"import urllib.request;urllib.request.urlopen('http://localhost:8100/health')\""]
       interval: 2s
@@ -98,7 +100,7 @@ services:
       LIVE_CONTEXT_POLL_INTERVAL_SECONDS: "1.0"
       LIVE_CONTEXT_TIME_THRESHOLD_SECONDS: "0.5"
       LIVE_CONTEXT_TOKEN_THRESHOLD: "1"
-      LLM_API_KEY: pair-test
+      LLM_API_KEY: "${LLM_API_KEY:-pair-test}"
       # 진짜 모델을 안 부릅니다. 계약 왕복만 봅니다.
       LLM_BASE_URL: http://fake-model:8100/v1
       EMBEDDING_BASE_URL: http://fake-model:8100/v1

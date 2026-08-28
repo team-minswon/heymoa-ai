@@ -14,7 +14,7 @@ import time
 from typing import Any
 
 from fastapi import FastAPI, Request
-from fastapi.responses import StreamingResponse
+from fastapi.responses import JSONResponse, StreamingResponse
 
 app = FastAPI()
 seen: list[dict[str, Any]] = []
@@ -49,6 +49,8 @@ async def recorded() -> dict[str, Any]:
 
 @app.post("/v1/responses", response_model=None)
 async def responses(request: Request) -> Any:
+    if (rejected := _rejected_key(request)) is not None:
+        return rejected
     payload = await request.json()
     seen.append(
         {
@@ -130,6 +132,24 @@ def _arguments(tool: dict[str, Any]) -> dict[str, Any]:
             if key.lower().endswith("id"):
                 filled[key] = note
     return filled
+
+
+def _rejected_key(request: Request) -> JSONResponse | None:
+    """`EXPECT_KEY` 를 주면 그것과 다른 키에 401 을 냅니다.
+
+    **자격 증명 실패 경로는 이것 없이는 컨테이너에서 한 번도 안 지나갑니다.** 진짜
+    provider 만 내는 응답이라, 흉내 내지 않으면 lane 이 BLOCKED_AUTH 로 서는지를 못 봅니다.
+    """
+    expected = os.environ.get("EXPECT_KEY")
+    if not expected:
+        return None
+    given = (request.headers.get("authorization") or "").removeprefix("Bearer ").strip()
+    if given == expected:
+        return None
+    return JSONResponse(
+        status_code=401,
+        content={"error": {"message": "잘못된 자격 증명입니다.", "type": "invalid_request_error"}},
+    )
 
 
 def _output(payload: dict[str, Any]) -> dict[str, Any]:
