@@ -25,10 +25,16 @@ from heymoa.application.dto.turn_events import (
     TurnEvent,
 )
 from heymoa.application.interfaces.agent import AgentSession
+from heymoa.application.interfaces.transcript_search import (
+    RetrievedHit,
+    TranscriptIndex,
+    TranscriptSearch,
+)
+from heymoa.application.policies.retrieval import RetrievalChannel
 from heymoa.application.services.turn_context import TurnScopedContexts
 from heymoa.domain.entities.chat import ChatKind, ChatTurn
 from heymoa.domain.value_objects.approval import ApprovalDecision
-from heymoa.domain.value_objects.search import SearchHit
+from heymoa.domain.value_objects.search import NoteScope, SearchHit
 from heymoa.infrastructure import observability
 from heymoa.infrastructure.agent.chatbot.runner import LangGraphAgentRunner
 from heymoa.infrastructure.container import Settings
@@ -193,7 +199,7 @@ def approval_resume(case: ChatCase, requested: bool) -> ApprovalDecision | None:
     return ApprovalDecision.APPROVED
 
 
-class FakeSearch:
+class FakeSearch(TranscriptIndex, TranscriptSearch):
     """검색 결과를 케이스가 준 대로 돌려줍니다.
 
     **실제 pgvector가 아닙니다.** 평가가 보는 건 임베딩 검색의 정확도가 아니라 모델의
@@ -205,8 +211,15 @@ class FakeSearch:
     """
 
     def __init__(self, hits: list[dict[str, Any]]) -> None:
+        # **`RetrievedHit` 으로 감쌉니다.** 실물 lane 이 그것을 내고 RRF 가 `channels` 를
+        # 읽습니다 — 맨 `SearchHit` 을 주면 도구가 AttributeError 로 터집니다.
         self._hits = [
-            SearchHit(note_id=str(h["noteId"]), text=str(h["text"]), start_ms=int(h["startMs"]))
+            RetrievedHit(
+                SearchHit(
+                    note_id=str(h["noteId"]), text=str(h["text"]), start_ms=int(h["startMs"])
+                ),
+                frozenset({RetrievalChannel.VECTOR}),
+            )
             for h in hits
         ]
         self._joined = " ".join(str(h["text"]) for h in hits)
@@ -214,7 +227,7 @@ class FakeSearch:
     async def reindex(self, note_id: str, chunks: Sequence[Any]) -> None:
         """평가는 색인을 안 합니다. hit를 미리 들고 시작합니다."""
 
-    async def find_similar(self, scope: Any, query: str, limit: int) -> list[SearchHit]:
+    async def find_similar(self, scope: NoteScope, query: str, limit: int) -> list[RetrievedHit]:
         # **부분 문자열로 봅니다.** 정확 토큰 비교는 조사에서 깨집니다 — 검색어 "리팩터링"이
         # 본문 "리팩터링은"과 안 맞아 올바른 검색을 틀렸다고 봅니다.
         if not any(len(w) >= 2 and w in self._joined for w in query.split()):
@@ -222,7 +235,7 @@ class FakeSearch:
         ids = set(scope.note_ids)
         # 실제 구현처럼 limit을 지킵니다 — 안 지키면 모델이 limit=0으로 잘못 불러도
         # 평가만 hit를 줘서 실제 경로와 갈라집니다.
-        return [hit for hit in self._hits if hit.note_id in ids][:limit]
+        return [found for found in self._hits if found.hit.note_id in ids][:limit]
 
 
 class EvidenceCallback(BaseCallbackHandler):
@@ -269,7 +282,7 @@ async def run_case(case: ChatCase, settings: Settings) -> list[TurnRun]:
         build_prompts(settings),
         default_catalog(),
         ToolDeps(
-            search=FakeSearch(case.search_hits),  # type: ignore[arg-type]
+            search=FakeSearch(case.search_hits),
             external=Transport(transport=provider_transport(case)),
         ),
         TurnScopedContexts(HttpContextSource(client, "eval")),
