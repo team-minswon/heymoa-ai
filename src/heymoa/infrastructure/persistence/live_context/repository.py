@@ -181,12 +181,18 @@ class PgLiveProgressRepository(LiveProgressRepository):
             _promote(row, attempt)
 
     async def count_republish(self, attempt: PreparedAttempt) -> PreparedAttempt:
-        # payload 를 가진 미해결 attempt 면 됩니다 — UNKNOWN_APPLY_RESULT 도 여기를 지납니다.
+        """**잠근 row 를 보고 셉니다.** 인자만 보면 낡은 DTO 로 끝난 run 의 횟수가 오릅니다.
+
+        그러면 그 뒤 recovery 가 완료된 payload 를 다시 PUT 하거나 terminal 변경 오류로
+        그 note 가 한 tick 을 통째로 잃습니다.
+        """
         validate_payload(attempt)
         async with self._session_factory() as session, session.begin():
             row = await lock_attempt(session, attempt.run_key)
             if row is None:
                 raise ValueError("재전송을 셀 attempt가 없습니다")
+            if AttemptStatus(row.status) not in UNRESOLVED_STATUSES:
+                raise ValueError("payload를 가진 미해결 attempt가 필요합니다")
             row.republish_count += 1
             await session.flush()
             return to_attempt(row)

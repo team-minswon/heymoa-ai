@@ -835,13 +835,23 @@ async def test_없는_note의_진행은_None이다(repository: RepositoryFixture
 
 
 async def test_재전송_횟수는_미해결_attempt에만_오른다(repository: RepositoryFixture) -> None:
-    """**실 DB 에서도 상태를 봅니다.** trio 만 보면 끝난 run 의 횟수를 올립니다."""
+    """**인자가 아니라 잠근 row 를 봅니다.**
+
+    낡은 `PREPARED` DTO 를 들고 오면 인자 검사는 지나갑니다 — 그것으로 끝난 run 의
+    횟수를 올리면 그 뒤 recovery 가 완료된 payload 를 다시 PUT 합니다.
+    """
     store, _ = repository
     attempt = _attempt()
     await store.save_prepared(attempt)
+    await store.commit_terminal(
+        attempt,
+        status=AttemptStatus.PROCESSED,
+        failure=None,
+        watermark_sequence=attempt.to_sequence,
+    )
 
     with pytest.raises(ValueError, match="미해결"):
-        await store.count_republish(replace(attempt, status=AttemptStatus.PROCESSED))
+        await store.count_republish(attempt)
 
 
 async def test_재전송_횟수는_payload를_지키며_오른다(repository: RepositoryFixture) -> None:
