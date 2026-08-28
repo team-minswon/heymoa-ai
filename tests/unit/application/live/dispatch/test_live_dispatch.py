@@ -17,6 +17,7 @@ from tests.unit.application.live.dispatch.cases_2 import (
     test_retry_snapshot이_바뀌어도_runKey를_유지하고_final_snapshot만_codec에_갑니다,
     test_recovery_IN_PROGRESS는_같은_runKey로_다시_PUT합니다,
     test_IN_PROGRESS_재PUT이_계속_실패하면_상한에서_멈춥니다,
+    test_RUN_NOT_FOUND_재PUT도_같은_상한을_탑니다,
     test_recovery_REJECTED_OUTPUT도_같은_terminal_reason을_기록합니다,
     test_첫_snapshot_409는_attempt를_만들지_않습니다,
     test_retry_row의_snapshot_409는_STALE_null로_닫습니다,

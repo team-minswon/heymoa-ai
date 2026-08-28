@@ -100,6 +100,15 @@ class FakeLiveProgressRepository(LiveProgressRepository):
         validate_direct_prepared(attempt)
         self._insert_unresolved(attempt)
 
+    async def count_republish(self, attempt: PreparedAttempt) -> int:
+        validate_prepared(attempt)
+        current = self.attempts.get(attempt.note_id)
+        if current is None or current.run_key != attempt.run_key:
+            raise ValueError("재전송을 셀 attempt가 없습니다")
+        counted = replace(current, retry_count=current.retry_count + 1)
+        self.attempts[attempt.note_id] = counted
+        return counted.retry_count
+
     async def save_retryable_failure(self, attempt: PreparedAttempt) -> None:
         validate_retry(attempt)
         current = self.attempts.get(attempt.note_id)

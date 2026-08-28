@@ -55,6 +55,18 @@ class LiveProgressRepository(ABC):
     async def promote_prepared(self, attempt: PreparedAttempt) -> None: ...
 
     @abstractmethod
+    async def count_republish(self, attempt: PreparedAttempt) -> int:
+        """durable payload 를 다시 PUT 한 횟수를 올리고 그 값을 돌려줍니다.
+
+        **`save_retryable_failure` 로 셀 수 없습니다.** 그 상태(`RETRYABLE_FAILURE`)는
+        payload 가 없어야 한다는 불변식을 갖는데, 여기서 세는 것은 payload 를 이미 만든
+        뒤의 재전송입니다 — 그 payload 를 버리면 안 됩니다.
+
+        **메모리로도 셀 수 없습니다.** 프로세스가 바뀌거나 다른 컨테이너가 lock 을 잡으면
+        상한이 처음부터 다시 시작해서 아무것도 안 막습니다.
+        """
+
+    @abstractmethod
     async def commit_terminal(
         self,
         attempt: PreparedAttempt,

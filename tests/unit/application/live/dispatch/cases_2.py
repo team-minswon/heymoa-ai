@@ -230,7 +230,27 @@ async def test_IN_PROGRESS_재PUT이_계속_실패하면_상한에서_멈춥니�
     for _ in range(5):
         await service.tick()
 
-    assert [c[1] for c in repository.commits] == [AttemptStatus.ABANDONED], (
-        f"commits={repository.commits} attempt={repository.attempts.get(NOTE)} "
-        f"applies={len(runs.apply_calls)} recoveries={len(runs.recovery_calls)}"
+    # **정확히 세 번입니다.** 상한을 하나 늘려도 통과하면 계약을 안 고정한 것입니다.
+    assert (len(runs.apply_calls), [c[1] for c in repository.commits]) == (
+        3,
+        [AttemptStatus.ABANDONED],
+    )
+
+
+async def test_RUN_NOT_FOUND_재PUT도_같은_상한을_탑니다() -> None:
+    """**404 도 재전송입니다.** 한쪽만 막으면 다른 쪽으로 같은 무한 루프가 납니다."""
+    attempt = _attempt(AttemptStatus.PREPARED)
+    repository = FakeLiveProgressRepository(attempts={NOTE: attempt})
+    runs = _ScriptedRuns(
+        recoveries=[None] * 5,
+        applies=[LiveRetryableError("put 500")] * 5,
+    )
+    service = _service(runs=runs, repository=repository)
+
+    for _ in range(5):
+        await service.tick()
+
+    assert (len(runs.apply_calls), [c[1] for c in repository.commits]) == (
+        3,
+        [AttemptStatus.ABANDONED],
     )
