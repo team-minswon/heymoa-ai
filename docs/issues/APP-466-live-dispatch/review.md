@@ -275,6 +275,39 @@ P1 둘, P2 하나, P3 넷. 전부 고쳤다(`59ba34a`). **둘 다 회차 6 수�
 잘못된 키 → `BLOCKED_AUTH`, 정상 키 재기동 → `되살렸습니다: count=1` → `ACTIVE`,
 segment id 10건 전부 고유.
 
+## 회차 8 — 2026-08-28 — HEAD `c1e6aa9` — 범위: 전체(dev 대비)
+
+P1 하나, P2 둘, P3 둘. 전부 고쳤다(`7cd00d7`). **앞 회차 수정의 파생이 아닌 새 자리다.**
+
+| 등급 | 무엇 | 어떻게 고쳤나 |
+|---|---|---|
+| P1 | recovery가 `IN_PROGRESS`를 받으면 기다리기만 한다. server가 apply 중에 죽으면 run row만 남고 **그것을 끝낼 워치독이 server에 없다** — 그 회의의 watermark가 영원히 안 움직인다 | 같은 runKey로 다시 PUT한다. `ApplyContextClassificationRunService.kt:20`이 terminal일 때만 replay하고 `IN_PROGRESS`면 다시 apply하므로, **재-PUT이 server가 주는 복구 수단이다** |
+| P2 | apply·recovery의 일시 실패가 `error_type=none`인 정상 처리로 집계된다. server 장애가 모든 회의에 번져도 실패율이 안 오른다 | `CycleIntent.failure`에 실어 `execution_report`가 들고 간다 |
+| P2 | retryable discovery 실패가 빈 목록 성공으로 바뀌어 tick 지표에서 사라진다 | 삼킨 실패 유형을 tick 보고에 싣는다 |
+| P3 | 상한 회귀 테스트가 조립의 클램프를 안 지난다 | `_live_concurrency`를 직접 잰다 |
+| P3 | 풀 배분 설명의 산술이 구현과 반대다 | 회의 수와 커넥션 수를 갈라 적는다 |
+
+### 잘못된 동작이 테스트로 굳어 있었다
+
+`test_recovery_IN_PROGRESS는_attempt를_그대로_보존합니다`가 `apply_calls == []`를 단언하고
+있었다. 고치려면 그 테스트를 먼저 뒤집어야 했다.
+
+**테스트가 계약을 확인하는 게 아니라 구현을 복사한 자리다.** 계약(server 코드)을 직접
+읽어서야 어느 쪽이 맞는지 갈렸다.
+
+### 되풀이된 결함 — 실패 은폐
+
+회차 4~8이 낸 P1·P2 아홉 중 **넷이 실패 은폐다.**
+
+| 회차 | 무엇이 숨었나 |
+|---|---|
+| 4 | 없는 계약 게이트를 문서 셋이 있다고 주장 |
+| 6 | 인증 차단 lane이 복구되지 않는데 아무 신호도 없음 |
+| 8 | apply·recovery 일시 실패가 `error_type=none` |
+| 8 | retryable discovery 실패가 성공 tick |
+
+`code-review` skill이 되풀이 결함으로 적어 둔 것 그대로다.
+
 ## 닫힘 — note 단위 실패 로그가 초당 한 줄
 
 회차 5·6·7에 걸쳐 닫혔습니다. note 단위와 discovery 양쪽 다 **처음과 유형이 바뀔 때만**
