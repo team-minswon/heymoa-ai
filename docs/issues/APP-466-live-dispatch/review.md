@@ -185,6 +185,32 @@ discovery → segments(5ms) → snapshot(3ms) → 모델 호출
 자리이기도 하다.** 그쪽 spotless 대상이 `src/**/*.kt` 와 `*.gradle.kts` 뿐이라 `deploy/` 아래는
 어떤 도구도 안 본다고 그쪽이 밝혔다. 이 compose 가 깨지면 그쪽에 알려야 한다.
 
+## 회차 4 — 2026-08-28 — HEAD `04bafd6` — 범위: 전체(dev 대비)
+
+P1 둘, P2 둘, P3 하나. 넷 다 코드로 대조해 사실을 확인하고 고쳤다(`b570fab`).
+
+| 등급 | 무엇 | 어떻게 고쳤나 |
+|---|---|---|
+| P1 | 모델 401이 `BLOCKED_AUTH`로 안 가고 lane이 `ACTIVE`로 남아 poll마다 유료 호출이 반복된다 | `is_llm_auth_failure`를 더해 401·403을 `LiveAuthError`로 번역한다. `is_retryable_llm_failure`는 408·409·429·5xx만 본다 |
+| P1 | "계약 pin이 막는다"고 설정 docstring·compose 주석·이 문서가 적었는데 그 모듈은 SHA가 `None`일 때만 막는 구조였고 값이 박혀 있어 아무것도 안 막았다. `e51e1fd`에서 지우고 문서를 안 고쳤다 | 없는 보호를 되살리지 않고 실제 보호를 적는다 — 빌드 때 `test_server_contract.py`, 실행 중에는 `LiveContractError` → 회의 단위 `BLOCKED_CONTRACT` |
+| P2 | 회의를 직렬로 처리해 뒤쪽 lane이 앞쪽 호출 시간만큼 밀린다 | anyio task group으로 동시 실행 |
+| P2 | 부분 색인이 `lane_status`만 걸러 끝난 회의가 영구히 남는다. 완료를 뜻하는 lane 값이 없다 | 조회를 합집합으로 갈라 각 갈래가 자기 색인을 쓰게 하고, 색인 predicate를 조회와 맞춘다 |
+| P3 | note 단위 실패 로그에 반복 억제가 없다 | 아래 「남은 것」이 이미 들고 있다. 안 고쳤다 |
+
+### 직렬 → 동시가 왜 두 번 되돌아왔나
+
+같은 자리를 세 번 만졌고 앞의 두 번은 되돌렸다. 원인이 셋이었다.
+
+- `asyncio.gather`는 자식을 raw Task로 띄운다. anyio의 cancel scope 밖이라 **checkpoint의 shield가 안 듣고** 원장 기록이 중간에 끊긴다
+- anyio task group은 자식의 `BaseException`을 `BaseExceptionGroup`으로 감싼다. 부르는 쪽이 `_Crash`를 그대로 봐야 해서 하나짜리 묶음은 푼다
+- anyio는 **자식이 던진 `CancelledError`를 실제 취소와 구분하지 못해 삼킨다.** 기록해 두었다가 그룹 밖에서 다시 올린다
+
+### 픽스처가 조용히 깨져 있었다
+
+가짜 모델의 실시간 스키마 이름을 클래스명 `RawOutput`으로 짐작해 뒀는데 실제 선언은
+`live_context`다(`output.py:147`). `f75a638` 뒤로 실시간 lane이 fake에서 **전부
+`schema_invalid`로 떨어져 있었다.** 컨테이너로 다시 돌려서야 보였다.
+
 ## 남은 것 — note 단위 실패 로그가 초당 한 줄
 
 tick 단위 실패는 접었는데(회차 3), note 단위는 매 cycle 한 줄입니다. 실패한 note 하나가
