@@ -61,10 +61,17 @@ uv run ruff check . && uv run ruff format --check . && uv run mypy \
   && uv run lint-imports --cache-dir .cache/import-linter && uv run pytest
 
 uv run pytest -m "not eval and not integration and not e2e"   # 단위만. not eval을 반드시 적는다
+
+# heymoa-server와 컨테이너로 함께 띄워 lane을 끝까지 굴린다. 그쪽 이미지가 필요하다
+uv run pytest -m "pair and not eval"
 ```
 
 **`pytest`에 `-m`을 직접 주면 `addopts`의 `not eval`이 풀려서 과금되는 eval이 같이 돈다.**
 마커를 줄 때는 `not eval`을 항상 같이 적는다.
+
+**`pair`는 `heymoa-app:local` 이미지가 있어야 돈다.** 없으면 조용히 건너뛰지 않고 큰 소리로
+실패한다 — 짝 검사가 사라진 것이 초록으로 보이면 안 된다. 계약 vocabulary, 도구 경로,
+자격 증명 실패는 이 자리에서만 드러났다.
 
 ## 작업 방식
 

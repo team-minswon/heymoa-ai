@@ -115,6 +115,13 @@ services:
       OTEL_SDK_DISABLED: "true"
     ports:
       - "18000:8000"
+    # **없으면 `--wait` 가 기동 전에 돌아옵니다.** 컨테이너가 running 이어도 FastAPI 는
+    # 아직 안 떠서, 바로 부르는 쪽이 connection refused 를 받습니다.
+    healthcheck:
+      test: ["CMD-SHELL", "python -c \"import urllib.request;urllib.request.urlopen('http://localhost:8000/health')\""]
+      interval: 2s
+      timeout: 3s
+      retries: 40
     depends_on:
       ai-migrate:
         condition: service_completed_successfully
