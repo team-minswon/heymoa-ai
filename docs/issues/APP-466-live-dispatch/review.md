@@ -175,11 +175,20 @@ discovery → segments(5ms) → snapshot(3ms) → 모델 호출
 
 | 무엇 | 어디 | 상태 |
 |---|---|---|
-| `shortlistVersion` v3 | heymoa-server APP-503 | **열었다.** `{v1, v3}` 둘 다 받고 channel enum 여섯도 함께 |
-| `speaker` 키가 빠지는 판 | heymoa-server APP-502 | 병합 대기. **우리 쪽은 양쪽 판을 이미 덮었다** |
-| 거절 사유가 한 칸뿐 | heymoa-server APP-504 | Backlog. 분기를 식별하는 코드로 낸다 |
+| `shortlistVersion` v3 | heymoa-server APP-503 | **취소됐다.** 계약은 계속 `v1` 만 받는다 — 우리가 wire 로 나갈 때만 바꾼다(`live_context_payload.py:31`) |
+| `speaker` 키가 빠지는 판 | heymoa-server APP-502 | **취소됐다.** 계속 `null` 로 나온다 — 우리 쪽은 양쪽 판을 이미 덮었다 |
+| 거절 사유가 한 칸뿐 | heymoa-server APP-504 | Backlog |
 | TSID 정규식 첫 글자 | APP-501 | Backlog |
-| `SUPPORTED_SERVER_CONTRACT_SHA` | 지금 `3db7f897` | 위 셋 병합 뒤 최종 SHA 를 받아 올린다 |
+| `revisionSource` 에 `POSTPROCESS` | 서버 이슈 미생성 | APP-458 이 PRO-34 로 옮겨져 지금은 필요 없다 |
+| shortlist 저장 · `REAFFIRM` 노출 | 서버 이슈 미생성 | 셋으로 가르는 안(명시적 유지 / 봤지만 무언 / 안 봄)과 함께 |
+
+**heymoa-server `dev` 는 `11d2ea01`, 계약 미러는 docs `main` `5336f6a` 다** (APP-459 병합).
+그 판으로 우리 계약 테스트 11개가 통과한다. 분석 콜백 FAILED 에 `analysisId` 가 required
+로 들어갔고 우리는 예전부터 싣고 있어서 코드 변경이 없다.
+
+**SHA 를 코드에 박지 않는다.** 그 게이트(`SUPPORTED_SERVER_CONTRACT_SHA`)는 값이 `None`
+일 때만 막는 구조라 아무것도 안 막고 있었고 회차 4 에서 지웠다.
+
 
 **`infra/compose.pair.yml` 은 heymoa-server 의 `deploy/app/Dockerfile` 을 검증하는 유일한
 자리이기도 하다.** 그쪽 spotless 대상이 `src/**/*.kt` 와 `*.gradle.kts` 뿐이라 `deploy/` 아래는
