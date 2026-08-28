@@ -18,11 +18,10 @@ def _events(lines: list[str]) -> list[str]:
     return [line.removeprefix("event: ") for line in lines if line.startswith("event: ")]
 
 
-def _turn(chat_id: str, scope: str, **extra: object) -> tuple[str, dict[str, object]]:
+def _turn(chat_id: str, **extra: object) -> tuple[str, dict[str, object]]:
+    """**범위를 턴마다 받습니다**(APP-482). `noteIds` 가 비면 워크스페이스 범위입니다."""
     body: dict[str, object] = {
         "message": "이 회의에서 정해진 것을 알려 주세요",
-        "scope": scope,
-        "chatKind": "personal",
         "workspaceId": WORKSPACE,
         "requestedBy": "민수",
         **extra,
@@ -30,32 +29,32 @@ def _turn(chat_id: str, scope: str, **extra: object) -> tuple[str, dict[str, obj
     return f"/internal/v1/agent-chats/{chat_id}/messages", body
 
 
-def test_노트_범위_턴은_message_end로_끝납니다(
+def test_노트를_집은_턴은_message_end로_끝납니다(
     seeded: None, ai_call: Callable[..., tuple[int, list[str]]]
 ) -> None:
     """**종료 이벤트 없이 닫히면 server 가 응답을 저장하지 않습니다.**"""
-    path, body = _turn("0K9GVJT2C4CE1", "note", noteId=NOTE)
+    path, body = _turn("0K9GVJT2C4CE1", noteIds=[NOTE])
 
     _, lines = ai_call(path, body)
 
     assert _events(lines)[-1] == "message_end"
 
 
-def test_노트_범위_턴은_컨텍스트를_서버에서_읽습니다(
+def test_노트를_집은_턴은_컨텍스트를_서버에서_읽습니다(
     seeded: None, ai_call: Callable[..., tuple[int, list[str]]]
 ) -> None:
-    path, body = _turn("0K9GVJT2C4CE2", "note", noteId=NOTE)
+    path, body = _turn("0K9GVJT2C4CE2", noteIds=[NOTE])
 
     status, lines = ai_call(path, body)
 
     assert (status, _events(lines)[0]) == (200, "message_start")
 
 
-def test_워크스페이스_범위_턴은_도구를_거쳐_갑니다(
+def test_노트를_안_집은_턴은_도구를_거쳐_갑니다(
     seeded: None, ai_call: Callable[..., tuple[int, list[str]]]
 ) -> None:
-    """`note` 프로파일은 설계상 도구가 없습니다 — `workspace` 로 열립니다."""
-    path, body = _turn("0K9GVJT2C4CE3", "workspace")
+    """노트를 안 집으면 워크스페이스 범위라 검색 도구가 붙습니다."""
+    path, body = _turn("0K9GVJT2C4CE3")
 
     _, lines = ai_call(path, body)
 
@@ -66,7 +65,7 @@ def test_도구_결과가_서버의_실제_노트를_담습니다(
     seeded: None, ai_call: Callable[..., tuple[int, list[str]]]
 ) -> None:
     """**우리 픽스처가 아니라 heymoa-server 가 돌려준 것이어야 합니다.**"""
-    path, body = _turn("0K9GVJT2C4CE4", "workspace")
+    path, body = _turn("0K9GVJT2C4CE4")
 
     _, lines = ai_call(path, body)
 
