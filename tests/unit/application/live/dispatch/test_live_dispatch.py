@@ -39,6 +39,7 @@ from tests.unit.application.live.dispatch.cases_3 import (
 from tests.unit.application.live.dispatch.cases_4 import (
     test_codec_canonicalization_실패는_retry가_아니라_contract_lane을_막습니다,
     test_classifier_contract_실패는_retry가_아니라_lane을_막습니다,
+    test_classifier_인증_실패는_lane을_BLOCKED_AUTH로_세웁니다,
     test_classifier_예상밖_실패는_durable_상태를_바꾸지_않습니다,
     test_REJECTED_INVALID는_PREPARED를_보존하고_contract_lane을_막습니다,
     test_recovery_contract_block은_attempt를_보존합니다,
@@ -47,4 +48,5 @@ from tests.unit.application.live.dispatch.cases_4 import (
     test_PUT_commit_직후_crash는_다음_tick에_GET_first로_복구합니다,
     test_cancellation은_retry로_바꾸지_않고_전파합니다,
     test_종료_backlog는_tick마다_평시_batch_하나씩_처리합니다,
+    test_회의_둘은_서로를_기다리지_않고_같이_돕니다,
 )

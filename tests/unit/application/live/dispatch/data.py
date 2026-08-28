@@ -113,6 +113,28 @@ def _page() -> SegmentPage:
     return SegmentPage(NOTE, meeting_ended=False, boundary_sequence=None, segments=(segment,))
 
 
+def _page_for(note_id: Tsid) -> SegmentPage:
+    """같은 판을 다른 회의로 씁니다. 동시 처리를 재는 테스트에만 필요합니다."""
+    segment = CommittedSegment(SEGMENT, 1, "가" * 150, NOW)
+    return SegmentPage(note_id, meeting_ended=False, boundary_sequence=None, segments=(segment,))
+
+
+def _snapshot_for(note_id: Tsid) -> ClassificationSnapshot:
+    return ClassificationSnapshot(
+        snapshot_key="c" * 64,
+        note_id=note_id,
+        meeting_ended=False,
+        max_sequence=1,
+        boundary_sequence=None,
+        from_sequence=1,
+        to_sequence=1,
+        batch=(),
+        context_from_sequence=None,
+        before_sequence=(),
+        candidates=(),
+    )
+
+
 def _snapshot() -> ClassificationSnapshot:
     return ClassificationSnapshot(
         snapshot_key="b" * 64,
@@ -222,7 +244,9 @@ __all__ = [
     "_DeadlineScope",
     "_discovery",
     "_page",
+    "_page_for",
     "_snapshot",
+    "_snapshot_for",
     "_result",
     "_attempt",
 ]

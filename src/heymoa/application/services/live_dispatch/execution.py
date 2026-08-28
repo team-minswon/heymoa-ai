@@ -187,6 +187,11 @@ class AttemptExecutor:
                 )
         except TimeoutError:
             raise
+        except LiveAuthError as error:
+            # 자격 증명은 다시 불러도 같은 답입니다. 여기서 안 세우면 활성 회의마다
+            # poll 간격으로 유료 호출이 영원히 나갑니다.
+            await self._outcomes.block(pending.note_id, LaneStatus.BLOCKED_AUTH, error, intent)
+            return None
         except LiveContractError as error:
             await self._outcomes.block(
                 pending.note_id,

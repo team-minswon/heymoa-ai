@@ -1,3 +1,14 @@
+"""회의 하나의 실시간 cycle을 끝까지 끄는 자리입니다.
+
+**쪼개는 선(250줄)을 넘겼는데 안 쪼갰습니다.** 여기 남은 것은 전부 "한 cycle 이 어디까지
+갔나"를 판정하는 분기이고, 갈라 놓으면 그 판정이 두 파일에 반씩 눕습니다 — `execution`
+(attempt 수행)과 `outcomes`(원장 전이)는 이미 그렇게 떼어냈고, 더 떼면 남는 것이 다시
+합쳐 읽어야 하는 조각이 됩니다.
+
+**되돌리는 조건:** lane 판정과 segment 조회 중 하나가 자기 이유로 바뀌기 시작하면 그때
+가릅니다. 지금은 둘 다 "cycle 이 어디서 멈추나" 하나로 바뀝니다.
+"""
+
 import logging
 import time
 from collections.abc import Callable
@@ -100,6 +111,7 @@ class LiveDispatchService:
         self._monotonic = monotonic
         self._new_run_key = run_key_factory
         self._enabled = enabled
+        self._repeated_note_failures: dict[str, str] = {}
         self._executor = AttemptExecutor(
             runs,
             classifier,
@@ -156,17 +168,33 @@ class LiveDispatchService:
                         report = await self._tick_note(candidate, timings)
                     else:
                         report = DispatchNoteReport(candidate.note_id, lock_missed=True)
+            # 한 번 지나갔으면 다음 실패는 다시 냅니다. 회복이 안 보이면 접은 것이 아니라
+            # 잃은 것이 됩니다.
+            self._repeated_note_failures.pop(str(candidate.note_id), None)
         except anyio.get_cancelled_exc_class() as error:
             cancelled.append(error)
             raise
         except Exception as error:  # noqa: BLE001
-            logger.error(
-                "실시간 note 처리를 격리했습니다: error_type=%s",
-                type(error).__name__,
-                extra={"note_id": str(candidate.note_id)},
-            )
+            self._log_isolated(candidate.note_id, error)
             report = DispatchNoteReport(candidate.note_id, error_type=type(error).__name__)
         reports[index] = replace(report, timings=timings)
+
+    def _log_isolated(self, note_id: Tsid, error: Exception) -> None:
+        """**처음과 유형이 바뀔 때만 냅니다.**
+
+        1초마다 도는 루프라 회의 하나가 계속 같은 실패를 내면 하루 86,400줄입니다.
+        개수는 tick 보고가 들고 있으므로 여기서 접어도 잃는 것이 없습니다.
+        """
+        error_type = type(error).__name__
+        note = str(note_id)
+        if self._repeated_note_failures.get(note) == error_type:
+            return
+        self._repeated_note_failures[note] = error_type
+        logger.error(
+            "실시간 note 처리를 격리했습니다: error_type=%s",
+            error_type,
+            extra={"note_id": note},
+        )
 
     async def _tick_note(
         self, candidate: DispatchCandidate, timings: DispatchTimings
