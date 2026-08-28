@@ -7,7 +7,7 @@
 from pydantic import ConfigDict, Field, model_validator
 
 from heymoa.application.dto.credentials import ToolCredentials
-from heymoa.domain.entities.chat import ChatKind, ChatScope, ChatTurn
+from heymoa.domain.entities.chat import MAX_SCOPE_ITEMS, ChatTurn
 from heymoa.domain.value_objects.approval import ApprovalDecision
 from heymoa.presentation.schemas.base import Wire
 
@@ -21,12 +21,12 @@ class AgentChatMessageRequest(Wire):
         json_schema_extra={
             "examples": [
                 {
-                    "message": "지난주 배포 얘기 정리해 줘",
-                    "scope": "note",
-                    "chatKind": "shared",
+                    "message": "두 회의에서 출시일 얘기가 어떻게 달라졌어?",
                     "workspaceId": "01JWORKSPACE1",
-                    "noteId": "01JKLMNOPQRST",
+                    "noteIds": ["01JKLMNOPQRST", "01JKLMNOPQRSU"],
+                    "projectIds": [],
                     "requestedBy": "민수",
+                    "turnId": "0K9TURN000001",
                     "toolCredentials": {"linear": "lin_api_..."},
                 }
             ]
@@ -34,17 +34,27 @@ class AgentChatMessageRequest(Wire):
     )
 
     message: str = Field(min_length=1, description="유저 메시지. 빈 문자열은 물어본 것이 없습니다")
-    scope: ChatScope = Field(description="컨텍스트 범위. note면 그 노트를 통째로 싣습니다")
-    chat_kind: ChatKind = Field(
-        default=ChatKind.PERSONAL,
-        description="개인 챗봇인가 노트 공유 챗봇인가. scope만으로는 갈리지 않습니다",
-    )
-    """optional이고 기본값이 `personal`입니다. 공유 챗봇이 붙기 전까지 개인 챗봇만 오므로,
-    필수로 하면 지금 도는 요청이 깨집니다."""
-
     workspace_id: str = Field(default="", description="도구 자격 증명의 소속 확인용으로 옵니다")
-    note_id: str | None = Field(default=None, description="scope=note일 때 필수입니다")
+    note_ids: tuple[str, ...] = Field(
+        default=(),
+        max_length=MAX_SCOPE_ITEMS,
+        description="이 턴에 볼 회의록. 비면 워크스페이스 전체가 범위입니다",
+    )
+    """**경계가 아니라 힌트입니다.** 먼저 여기를 보고, 없으면 워크스페이스 안에서 더 찾습니다.
+    넓힌 것은 `message_end.refs` 에 서서 드러납니다 — 못 넘는 선은 워크스페이스 하나입니다."""
+
+    project_ids: tuple[str, ...] = Field(
+        default=(),
+        max_length=MAX_SCOPE_ITEMS,
+        description="이 턴에 볼 프로젝트. 펼치지 않고 그 안에서 찾습니다",
+    )
     requested_by: str = Field(default="", description="메시지 입력자 표시 이름")
+    turn_id: str = Field(
+        default="", description="server 가 이 실행에 붙인 턴 id. 로그와 trace 를 잇습니다"
+    )
+    """**검사하지 않습니다.** eval 이 server 없이 부르는 경로가 있어서 비는 것이 정상입니다.
+    형식을 못 박으면 그쪽이 전부 400이 되고, 우리가 이 값으로 판단하는 것은 없습니다."""
+
     tool_credentials: dict[str, str] = Field(
         default_factory=dict, description="워크스페이스에 연동된 외부 도구의 단기 토큰"
     )
@@ -62,24 +72,43 @@ class AgentChatMessageRequest(Wire):
         return self
 
     def to_turn(self, chat_id: str) -> ChatTurn:
-        """`scope`와 `noteId`의 짝은 `ChatTurn`이 봅니다. 판정이 두 곳에 있으면 갈라집니다."""
+        """상한 검사는 `ChatTurn`이 합니다. 판정이 두 곳에 있으면 갈라집니다."""
         return ChatTurn(
             chat_id=chat_id,
             message=self.message,
-            scope=self.scope,
             workspace_id=self.workspace_id,
-            chat_kind=self.chat_kind,
-            note_id=self.note_id,
+            note_ids=self.note_ids,
+            project_ids=self.project_ids,
             requested_by=self.requested_by,
+            turn_id=self.turn_id,
         )
 
     def credentials(self) -> ToolCredentials:
         return ToolCredentials(self.tool_credentials)
 
 
-class ResolveToolApprovalRequest(Wire):
-    """쓰기 도구를 실행할지 말지입니다. 기다리는 스트림을 깨웁니다."""
+class ResolveToolApprovalRequest(AgentChatMessageRequest):
+    """쓰기 도구를 실행할지 말지입니다. **응답은 이어지는 SSE 스트림입니다.**
 
-    model_config = ConfigDict(json_schema_extra={"examples": [{"decision": "APPROVED"}]})
+    메시지 요청과 같은 것을 전부 받습니다. 1차 스트림이 이미 끝나서 붙잡아 둔 것이
+    하나도 없기 때문입니다 — 범위도 자격 증명도 이 요청이 다시 실어 와야 합니다.
+    """
+
+    model_config = ConfigDict(
+        json_schema_extra={
+            "examples": [
+                {
+                    "decision": "APPROVED",
+                    "message": "이거 Linear 이슈로 만들어 줘",
+                    "workspaceId": "01JWORKSPACE1",
+                    "noteIds": ["01JKLMNOPQRST"],
+                    "projectIds": [],
+                    "requestedBy": "민수",
+                    "turnId": "0K9TURN000001",
+                    "toolCredentials": {"linear": "lin_api_..."},
+                }
+            ]
+        }
+    )
 
     decision: ApprovalDecision

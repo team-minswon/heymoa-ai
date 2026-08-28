@@ -14,7 +14,7 @@ from langgraph.runtime import Runtime
 from heymoa.application.dto.credentials import ToolCredentials
 from heymoa.application.policies.chat import IntentSpec, ProviderSpec
 from heymoa.application.policies.nodes import Effort
-from heymoa.domain.entities.chat import ChatKind, ChatScope, ChatTurn
+from heymoa.domain.entities.chat import ChatTurn
 from heymoa.infrastructure.agent.chatbot.providers.nodes.model import build_model_node
 from heymoa.infrastructure.agent.chatbot.state import HANDOFF, PROVIDER_MESSAGES, TURN_CONTENT
 from heymoa.infrastructure.llm.prompts import StaticPrompts
@@ -51,10 +51,8 @@ def _runtime() -> Runtime[AgentContext]:
     turn = ChatTurn(
         chat_id="c1",
         message="이슈 만들어 주세요",
-        scope=ChatScope.WORKSPACE,
         workspace_id="w1",
-        chat_kind=ChatKind.PERSONAL,
-        note_id="n1",
+        note_ids=("n1",),
     )
     context = AgentContext(
         turn=turn,
@@ -89,22 +87,25 @@ async def test_AIMessage가_아니면_턴을_끊는다() -> None:
 
 
 @pytest.mark.asyncio
-async def test_블록_목록에서도_계획_문장을_흘린다() -> None:
-    """`text` 블록만 이어 붙입니다. 통째로 버리면 핸드오프 중에 화면이 빕니다."""
+async def test_계획_문장은_답변_본문에_안_쌓인다() -> None:
+    """provider 의 계획 문장은 `ThinkingDelta` 로만 나갑니다.
+
+    `TURN_CONTENT` 는 `message_end.content` 가 되고 server 가 그것을 히스토리로 저장합니다.
+    여기에 계획 문장을 붙이면 **같은 문장이 접이식과 답변 본문에 두 벌** 서고, 마지막
+    프레임에서 web 이 본문을 `content` 로 갈아끼울 때 답 전체가 다시 떠오릅니다.
+    """
     response = AIMessage(
         content=[REASONING, {"type": "text", "text": "이슈를 만들겠습니다"}],
         tool_calls=[{"name": "linear_create_issue", "args": {}, "id": "t1"}],
     )
-    assert (await _call(response))[TURN_CONTENT] == "이슈를 만들겠습니다"
+    assert TURN_CONTENT not in await _call(response)
 
 
 @pytest.mark.asyncio
-async def test_추론_블록은_사용자에게_안_샌다() -> None:
-    response = AIMessage(
-        content=[REASONING],
-        tool_calls=[{"name": "linear_create_issue", "args": {}, "id": "t1"}],
-    )
-    assert (await _call(response))[TURN_CONTENT] == ""
+async def test_도구를_안_부르는_응답도_본문에_안_쌓인다() -> None:
+    """마지막 답은 오케스트레이터가 다시 씁니다. 여기서 쌓으면 같은 말이 두 번 나갑니다."""
+    response = AIMessage(content="다 만들었습니다")
+    assert TURN_CONTENT not in await _call(response)
 
 
 @pytest.mark.asyncio

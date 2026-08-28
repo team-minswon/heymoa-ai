@@ -245,3 +245,19 @@ def test_실행_항목의_담당자는_명시적_약속이나_배정이_있을_�
     assert "명시적으로" in named
     assert "제가" in named
     assert "발언자라는 이유만" in named
+
+
+NARRATION_PROMPTS = ("chat/scoped", "providers/linear", "providers/github")
+"""화면의 「단계」 레일에 **그대로 서는** 문장을 시키는 자리들입니다."""
+
+
+def test_예고_문장에_길이_한도가_있다() -> None:
+    """★ 「한 문장」만으로는 안 짧습니다.
+
+    이 문장은 `ThinkingDelta` 로 나가 화면의 단계 한 줄이 되는데, **거기에는 자르는 곳이
+    없습니다**(`SUMMARY_CHARS` 는 쓰기 도구의 결과에만 걸립니다). 실제로 80자짜리 「한
+    문장」이 나와서 레일 한 줄이 세 줄로 접혔습니다. 한도를 글자로 못박습니다.
+    """
+    prompts = load_prompts()
+    missing = [name for name in NARRATION_PROMPTS if "40자" not in prompts[name]]
+    assert missing == []

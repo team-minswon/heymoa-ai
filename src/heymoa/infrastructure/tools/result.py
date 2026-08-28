@@ -22,6 +22,16 @@ class ToolResult:
     """만들거나 고친 리소스의 링크입니다. 본문에서 링크를 추측하지 않습니다.
     조회 결과에 섞인 남의 링크를 집게 됩니다."""
 
+    found: int | None = None
+    """★ **몇 건을 찾았나.** 화면의 단계 줄이 「전사 검색」에서 멈추지 않고
+    「전사 검색 · 3건」까지 말하게 하는 값입니다 — 찾았는지 못 찾았는지를 답 본문까지
+    읽어야 아는 것이 「너무 간단하다」의 정체였습니다.
+
+    **본문에서 세지 않습니다.** 줄 수를 세면 「없습니다」 한 줄이 1건이 되고, 여러 줄로
+    적히는 항목은 부풀려집니다. 세는 곳은 목록을 손에 쥔 도구 자신입니다.
+
+    `None` 은 「안 셌다」이고 `0` 은 「찾아봤는데 없었다」입니다. 둘을 섞지 않습니다."""
+
     def as_tool_return(self) -> tuple[str, "ToolResult"]:
         return self.text, self
 
@@ -35,16 +45,20 @@ class ToolResult:
         if isinstance(artifact, cls):
             return artifact
         if isinstance(artifact, Mapping) and "text" in artifact:
+            found = artifact.get("found")
             return cls(
                 text=str(artifact["text"]),
                 failed=bool(artifact.get("failed", False)),
                 url=artifact.get("url"),
+                found=int(found) if found is not None else None,
             )
         return None
 
 
-def success(text: str, *, url: str | None = None) -> tuple[str, ToolResult]:
-    return ToolResult(text=text, url=url).as_tool_return()
+def success(
+    text: str, *, url: str | None = None, found: int | None = None
+) -> tuple[str, ToolResult]:
+    return ToolResult(text=text, url=url, found=found).as_tool_return()
 
 
 def failure(text: str) -> tuple[str, ToolResult]:

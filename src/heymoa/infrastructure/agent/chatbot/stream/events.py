@@ -13,6 +13,7 @@ from langgraph.types import StreamMode
 
 from heymoa.application.dto.turn_events import (
     TextDelta,
+    ThinkingDelta,
     ToolFinished,
     ToolStarted,
     ToolStatus,
@@ -56,8 +57,18 @@ class GraphEvents:
         self._roles = roles
         self._skips = skips
         self._narrated: dict[tuple[str, ...], list[str]] = {}
+        # 시작이 말한 한 줄. 끝날 때 건수를 붙여 같은 문장을 더 말하게 합니다.
+        self._labels: dict[str, str] = {}
         self._started: set[str] = set()
         self._finished: set[str] = set()
+
+    def expect(self, tool_call_id: str) -> None:
+        """시작 사건을 **다른 스트림이** 낸 호출입니다. 결과만 여기서 냅니다.
+
+        승인으로 스트림이 갈리면 시작과 끝이 다른 요청에 실립니다. 안 알려주면 짝 없는
+        결과로 보고 버려서, 승인까지 받은 도구의 결과가 화면에 안 뜹니다.
+        """
+        self._started.add(tool_call_id)
 
     def translate(self, mode: str, namespace: tuple[str, ...], item: Any) -> Iterator[TurnEvent]:
         """어느 스트림에서 온 것인지로 번역기를 고릅니다. 부르는 쪽은 모드를 모릅니다."""
@@ -109,12 +120,19 @@ class GraphEvents:
     def _flush(
         self, node: str, namespace: tuple[str, ...], message: AIMessage
     ) -> Iterator[TurnEvent]:
-        """모아 둔 계획 문장을 도구 호출이 확정될 때 흘립니다."""
+        """모아 둔 계획 문장을 도구 호출이 확정될 때 흘립니다.
+
+        **`TextDelta`가 아니라 `ThinkingDelta`입니다.** 도구를 부르기 직전에 흘리는 문장은
+        답이 아니라 계획이고, 예전에는 답변 본문과 같은 채널로 나가서 web이 가를 수 없었습니다.
+
+        도구를 **안** 부르는 턴에서는 이 자리를 안 지납니다 — 그때 그 문장은 곧 답이라
+        `TextDelta`로 흘러야 합니다. 그 갈림이 `message.tool_calls` 조건입니다.
+        """
         if node not in self._roles.narrates or not message.tool_calls:
             return
         buffered = "".join(self._narrated.pop(namespace, []))
         if buffered:
-            yield TextDelta(buffered)
+            yield ThinkingDelta(buffered)
 
     def _started_events(self, message: AIMessage) -> Iterator[ToolStarted]:
         for call in message.tool_calls:
@@ -122,10 +140,14 @@ class GraphEvents:
             if call_id in self._started or self._skips(str(call["name"])):
                 continue
             self._started.add(call_id)
+            label = self._catalog.summarize(call["name"], call["args"])
+            if label:
+                self._labels[call_id] = label
             yield ToolStarted(
                 tool_call_id=call_id,
                 tool=self._catalog.contract_name(call["name"]),
-                summary=self._catalog.summarize(call["name"], call["args"]),
+                summary=label,
+                target=self._catalog.target(call["name"], call["args"]),
                 args=call["args"],
             )
 
@@ -144,16 +166,40 @@ class GraphEvents:
         return ToolFinished(
             tool_call_id=call_id,
             status=ToolStatus.ERROR if failed else ToolStatus.SUCCESS,
-            summary=_summary(message, result),
+            summary=self._summary(message, result),
             url=result.url if result is not None else None,
         )
 
+    def _summary(self, message: ToolMessage, result: ToolResult | None) -> str | None:
+        """카드에 쓸 한 줄입니다. **없으면 안 만듭니다.**
 
-def _summary(message: ToolMessage, result: ToolResult | None) -> str:
-    """카드에 쓸 한 줄입니다. 우리 도구가 만든 것이 아니면 본문을 안 싣습니다.
+        ★ **조회 도구의 본문은 여기 안 실립니다.** 그것은 모델에게 주려고 쓴 덤프이지
+        사람이 읽을 한 줄이 아닙니다 — 전사 토막, 회의록 마크다운, `- App (APP) · id:`
+        같은 것이 그대로, 200자에서 문장 중간에 끊긴 채 화면의 「단계」에 앉았습니다.
+        무엇을 하는 중인지는 `tool_call_start` 의 `summarize` 가 이미 말했고, 결과가
+        더할 말이 없으면 안 더하는 것이 맞습니다.
 
-    거절과 예외 본문은 모델에게 다시 시키려고 쓴 문장이라 도구 이름 목록이 들어 있습니다.
-    """
-    if result is None and message.status == "error":
-        return TOOL_FAILED
-    return _UUID.sub("", str(message.content))[:SUMMARY_CHARS]
+        쓰기 도구는 다릅니다. 그쪽 본문은 「APP-1 이슈를 만들었습니다」처럼 **처음부터
+        사람에게 쓴 문장**이라 그대로 싣습니다.
+
+        거절과 예외 본문은 모델에게 다시 시키려고 쓴 문장이라 도구 이름 목록이 들어 있습니다.
+        """
+        if result is None and message.status == "error":
+            return TOOL_FAILED
+        if not self._catalog.is_write(str(message.name)):
+            return self._counted(str(message.tool_call_id), result)
+        return _UUID.sub("", str(message.content))[:SUMMARY_CHARS]
+
+    def _counted(self, call_id: str, result: ToolResult | None) -> str | None:
+        """시작이 말한 한 줄에 **건수만** 더합니다.
+
+        ★ **뜻을 안 바꿉니다.** 이 값은 끝나는 순간 화면의 그 줄을 대신하므로, 다른 문장을
+        쓰면 사용자 눈에는 읽던 글자가 치환됩니다. 「전사 검색」→「전사 검색 · 3건」은
+        이어지는 말이고 「전사 검색」→「도구 실행 성공」은 딴말입니다.
+
+        `found` 가 `None` 이면 안 셌다는 뜻이라 아무것도 안 만듭니다 — `0` 과 다릅니다.
+        """
+        if result is None or result.found is None:
+            return None
+        label = self._labels.get(call_id)
+        return f"{label} · {result.found}건" if label else None

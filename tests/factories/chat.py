@@ -1,34 +1,46 @@
 """채팅 턴과 맥락. 도메인부터 도구까지 같이 씁니다."""
 
 from heymoa.application.dto.credentials import ToolCredentials
-from heymoa.domain.entities.chat import ChatKind, ChatScope, ChatTurn
+from heymoa.domain.entities.chat import ChatTurn
 from heymoa.infrastructure.observability import CHAT, TurnMetrics
 from heymoa.infrastructure.runtime import AgentContext
 
-__all__ = ["CHAT_ID", "NOTE_ID", "WORKSPACE_ID", "context", "credentials", "token_for", "turn"]
+__all__ = [
+    "CHAT_ID",
+    "NOTE_ID",
+    "PROJECT_ID",
+    "WORKSPACE_ID",
+    "context",
+    "credentials",
+    "token_for",
+    "turn",
+]
 
 CHAT_ID = "0K9GVJT2C4Q2A"
 """**13자 TSID입니다.** server가 실제로 보내는 값이라 UUID로 두면 첫 요청에서 파싱이 터집니다."""
 
 NOTE_ID = "01JKLMNOPQRST"
+PROJECT_ID = "01JPROJECT001"
 WORKSPACE_ID = "01JWORKSPACE1"
 
 
 def turn(
-    scope: ChatScope = ChatScope.WORKSPACE,
-    kind: ChatKind = ChatKind.PERSONAL,
     *,
     message: str = "지난주 배포 얘기 정리해 줘",
-    note_id: str | None = NOTE_ID,
+    note_ids: tuple[str, ...] = (),
+    project_ids: tuple[str, ...] = (),
 ) -> ChatTurn:
-    """성립하는 턴입니다. 안 성립하는 것은 도메인 테스트가 직접 만듭니다."""
+    """성립하는 턴입니다. 안 성립하는 것은 도메인 테스트가 직접 만듭니다.
+
+    기본이 **범위 없음**입니다 — 워크스페이스 전체가 범위인 것이 가장 흔한 모양이고,
+    범위를 보는 테스트가 명시적으로 붙입니다.
+    """
     return ChatTurn(
         chat_id=CHAT_ID,
         message=message,
-        scope=scope,
         workspace_id=WORKSPACE_ID,
-        chat_kind=kind,
-        note_id=note_id,
+        note_ids=note_ids,
+        project_ids=project_ids,
     )
 
 

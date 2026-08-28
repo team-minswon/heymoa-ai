@@ -19,13 +19,11 @@ from sqlalchemy.ext.asyncio import AsyncEngine
 
 from heymoa.application.interfaces.live.classifier import ContextClassifier
 from heymoa.application.policies.callback import TrustedOrigins
-from heymoa.application.services.approval import ApprovalService
 from heymoa.application.services.chat_message import ChatMessageService
 from heymoa.application.services.transcript_analysis import TranscriptAnalysisService
 from heymoa.infrastructure import observability
 from heymoa.infrastructure.agent.live.classifier import build_live_context_classifier
 from heymoa.infrastructure.agent.live.inputs.vectors import VectorCache
-from heymoa.infrastructure.approvals import InMemoryApprovalGate
 from heymoa.infrastructure.config.settings import ObservabilitySettings, RuntimeSettings
 from heymoa.infrastructure.container.adapters import (
     build_host_of,
@@ -70,7 +68,6 @@ class Container:
     settings: Settings
     analyze: TranscriptAnalysisService
     chat: ChatMessageService
-    approve: ApprovalService
     context_classifier: ContextClassifier
     callback_origins: TrustedOrigins
     """어느 주소로 알려도 되는지입니다. 라우트가 접수 단계에서 이것으로 거릅니다."""
@@ -166,7 +163,6 @@ def _assemble(
     tokenizer: TiktokenCodec,
 ) -> Container:
     """엮기만 합니다. 여기에 조건 분기가 늘어나면 판단이 새어 들어온 것입니다."""
-    gate = InMemoryApprovalGate()
     models = ModelRegistry(settings.llm.api_key.get_secret_value(), settings.llm.api_base)
     search = build_search(settings, engine)
     index = build_index(settings, engine)
@@ -175,10 +171,7 @@ def _assemble(
     return Container(
         settings=settings,
         analyze=build_analysis(settings, engine, server, models, prompts, index, tracing),
-        chat=build_chat(
-            settings, engine, server, models, prompts, search, checkpointer, tracing, gate
-        ),
-        approve=ApprovalService(gate),
+        chat=build_chat(settings, engine, server, models, prompts, search, checkpointer, tracing),
         context_classifier=build_live_context_classifier(
             models,
             prompts,

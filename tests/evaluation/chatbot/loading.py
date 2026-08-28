@@ -56,7 +56,10 @@ class ChatCase:
     """실은 scope입니다. 이름을 갈면 이미 올라간 Langfuse 아이템이 안 읽힙니다."""
 
     kind: str
-    """`personal`이면 개인 대화, `shared`면 공유 대화입니다. 안 적으면 개인입니다."""
+    """**더 이상 안 봅니다.** 공유 챗봇이 사라졌습니다.
+
+    이름을 지우지 않는 것은 이미 올라간 Langfuse 아이템이 이 키로 붙어 있어서입니다.
+    """
 
     integrations: tuple[str, ...]
     """이 케이스가 연동된 것으로 칠 provider들. 하네스가 가짜 토큰을 만들어 넣습니다."""
@@ -78,6 +81,13 @@ class ChatCase:
     search_returns: str
     """검색 도구 결과에 반드시 담겨야 하는 조각. 검색이 빈 결과였는지(주입 제목으로만 답했는지)를 잡습니다."""
     turns: tuple[Turn, ...]
+
+    note_ids: tuple[str, ...] = ()
+    """이 턴의 범위입니다. 안 적으면 `profile`에서 유추합니다(`note`면 기본 회의록 하나).
+
+    **범위는 힌트입니다** — 검색은 워크스페이스 전체를 봅니다. 심은 hit이 hit으로 나오려면
+    그 회의록이 `workspace_notes`에 있어야 합니다.
+    """
 
 
 def build_case(raw: dict[str, Any]) -> ChatCase:
@@ -101,6 +111,7 @@ def build_case(raw: dict[str, Any]) -> ChatCase:
         why=raw["why"],
         profile=raw["profile"],
         kind=raw.get("kind", "personal"),
+        note_ids=tuple(raw.get("noteIds", ())),
         integrations=tuple(raw.get("integrations", [])),
         external=tuple(
             Stub(match=tuple(s["match"]), status=int(s.get("status", 200)), body=s["json"])

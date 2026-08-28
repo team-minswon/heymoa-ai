@@ -17,7 +17,7 @@ from langgraph.graph import END, START, StateGraph
 from heymoa.application.dto.credentials import ToolCredentials
 from heymoa.application.dto.notes import NoteSnapshot, WorkspaceNotes
 from heymoa.application.interfaces.context import ContextSource
-from heymoa.domain.entities.chat import ChatScope, ChatTurn
+from heymoa.domain.entities.chat import ChatTurn
 from heymoa.infrastructure.agent.chatbot.branches.direct_tools import branch
 from heymoa.infrastructure.agent.chatbot.state import AgentState
 from heymoa.infrastructure.observability import CHAT, TurnMetrics
@@ -75,9 +75,8 @@ def _context() -> AgentContext:
     turn = ChatTurn(
         chat_id="chat-1",
         message="안녕",
-        scope=ChatScope.NOTE,
         workspace_id="ws-1",
-        note_id="note-1",
+        note_ids=("note-1",),
     )
     return AgentContext(
         turn=turn,

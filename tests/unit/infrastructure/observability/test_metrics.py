@@ -621,6 +621,35 @@ def test_사용자가_안_돌아오면_닫힐_때까지가_대기다(caplog: pyt
     assert int(_fields(caplog)["approval_wait_ms"]) >= 19
 
 
+def test_기다리는_채로_닫힌_조각은_그렇다고_남긴다() -> None:
+    """★ **사람의 대기가 조각 사이로 갔습니다.**
+
+    승인이 스트림을 가르면서(APP-487) 1차는 물어보자마자 닫히고 재개는 물어본 적이
+    없습니다 — 조각마다 새로 재면 **5분을 기다려도 둘 다 0** 입니다. 다음 조각이 그
+    사이를 이어 재려면 「기다리는 채로 닫혔다」가 남아야 합니다.
+    """
+    with measure(CHAT, "chat-1", []) as metrics:
+        metrics.approval_requested()
+
+    assert metrics.closed_awaiting is True
+
+
+def test_답을_받고_닫힌_조각은_안_기다리고_있었다() -> None:
+    """이어 재면 안 되는 자리입니다. 여기서 참이면 다음 턴의 대기가 부풀려집니다."""
+    with measure(CHAT, "chat-1", []) as metrics:
+        metrics.approval_requested()
+        metrics.approval_resolved()
+
+    assert metrics.closed_awaiting is False
+
+
+def test_승인이_없던_조각은_안_기다리고_있었다() -> None:
+    with measure(CHAT, "chat-1", []) as metrics:
+        pass
+
+    assert metrics.closed_awaiting is False
+
+
 def test_승인_대기는_잔차에서_빠진다(caplog: pytest.LogCaptureFixture) -> None:
     """빼지 않으면 사람을 기다린 시간이 계측 못 한 시간으로 읽힙니다."""
     with caplog.at_level(logging.INFO), measure(CHAT, "chat-1", []) as metrics:
@@ -822,3 +851,15 @@ def test_왕복_수가_점수로도_남는다(client: _Client) -> None:
     scores = {score["name"]: score["value"] for score in client.scores}
 
     assert (scores["tool_batches"], scores["tool_roundtrips"]) == (1.0, 2.0)
+
+
+def test_세션을_주면_trace가_대화로_묶인다() -> None:
+    """**Langfuse가 이 키로만 trace를 대화로 세웁니다.** 빠지면 한 대화가 낱개로 흩어집니다."""
+    with measure(CHAT, "turn-1", [], session="chat-1") as metrics:
+        assert metrics.as_metadata()["langfuse_session_id"] == "chat-1"
+
+
+def test_세션이_없으면_그_키를_아예_안_싣는다() -> None:
+    """빈 문자열을 실으면 세션 없는 실행이 전부 한 세션으로 뭉칩니다."""
+    with measure(ANALYSIS, "run-1", []) as metrics:
+        assert "langfuse_session_id" not in metrics.as_metadata()

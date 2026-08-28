@@ -63,8 +63,8 @@ def build_search_issues(deps: ToolDeps) -> BaseTool:
             return success(_issue_line(issue)) if issue else failure(NOT_FOUND)
         found = await issues.search_by_title(deps.external, token, term)
         if not found:
-            return success("그 제목으로 찾은 이슈가 없습니다.")
-        return success("\n".join(_issue_line(n) for n in found))
+            return success("그 제목으로 찾은 이슈가 없습니다.", found=0)
+        return success("\n".join(_issue_line(n) for n in found), found=len(found))
 
     return linear_search_issues
 
@@ -179,23 +179,34 @@ def build_update_issue(deps: ToolDeps) -> BaseTool:
     return linear_update_issue
 
 
+def summarize_search_issues(args: Mapping[str, Any]) -> str:
+    """★ **시제를 안 씁니다.** 이 한 줄은 도는 동안과 끝난 뒤 **양쪽에서** 그대로 서 있습니다
+    (`tool_call_result` 는 조회 결과 본문을 안 싣습니다). 「…하는 중」이면 체크 표시가 붙은
+    완료된 줄에 「검색 중」이 남습니다. 도는지 끝났는지는 web 의 빛과 점이 말합니다."""
+    term = one_line(args.get("term"))
+    return f'Linear 이슈 검색 · "{term}"' if term else "Linear 이슈 검색"
+
+
 def summarize_create_issue(args: Mapping[str, Any]) -> str:
     variables = issues.create_variables(args)
     fields = [
         label for _, variable, label in issues.ISSUE_FIELDS if variables.get(variable) is not None
     ]
     title = one_line(args.get("title"))
-    return _summary("linear.create_issue", ([title] if title else []) + fields)
+    return _summary("Linear 이슈 만들기", ([title] if title else []) + fields)
 
 
 def summarize_update_issue(args: Mapping[str, Any]) -> str:
     variables = issues.update_variables(args)
     fields = [label for _, variable, label in issues.ISSUE_FIELDS if variable in variables]
-    return _summary("linear.update_issue", fields)
+    return _summary("Linear 이슈 고치기", fields)
 
 
-def _summary(tool: str, parts: list[str]) -> str:
-    return f"{tool}: {', '.join(parts)}" if parts else tool
+def _summary(what: str, parts: list[str]) -> str:
+    """★ **계약 이름을 안 쓴다.** 이 줄은 승인 카드의 「무엇을 승인하나」다 — 사람에게
+    동의를 구하는 자리에 `linear.create_issue` 같은 함수 이름이 서 있으면 안 된다.
+    조회 도구의 한 줄과 같은 모양(이름 · 무엇)으로 맞춘다."""
+    return f"{what} · {', '.join(parts)}" if parts else what
 
 
 def _priority_error(priority: int) -> str | None:

@@ -10,6 +10,7 @@ from typing import Any
 
 from langchain_core.tools import BaseTool
 
+from heymoa.application.dto.turn_events import ToolTarget
 from heymoa.application.interfaces.transcript_search import TranscriptSearch
 from heymoa.infrastructure.external.http import Transport
 from heymoa.infrastructure.tools.spec import ToolSpec
@@ -64,6 +65,16 @@ class ToolCatalog:
             return None
         try:
             return spec.summarize(args)
+        except Exception:
+            return None
+
+    def target(self, model_name: str, args: Any) -> ToolTarget | None:
+        """카드가 가리키는 곳입니다. [summarize]와 같은 이유로 예외를 통째로 잡습니다."""
+        spec = self._by_model_name.get(model_name)
+        if spec is None or not isinstance(args, dict):
+            return None
+        try:
+            return spec.target(args)
         except Exception:
             return None
 

@@ -32,7 +32,7 @@ from heymoa.application.interfaces.transcript_search import (
 )
 from heymoa.application.policies.retrieval import RetrievalChannel
 from heymoa.application.services.turn_context import TurnScopedContexts
-from heymoa.domain.entities.chat import ChatKind, ChatTurn
+from heymoa.domain.entities.chat import ChatTurn
 from heymoa.domain.value_objects.approval import ApprovalDecision
 from heymoa.domain.value_objects.search import NoteScope, SearchHit
 from heymoa.infrastructure import observability
@@ -180,15 +180,21 @@ def provider_transport(case: ChatCase) -> httpx.MockTransport:
     return httpx.MockTransport(handler)
 
 
+EVAL_NOTE_ID = "0NOTEA0000001"
+
+
 def case_turn(case: ChatCase, message: str) -> ChatTurn:
-    """케이스가 말하는 대화 하나입니다. 어떤 역할이 걸릴지는 정책이 이걸 보고 정합니다."""
+    """케이스가 말하는 대화 하나입니다.
+
+    `profile`·`kind` 필드는 **이름을 그대로 둡니다** — 이미 올라간 Langfuse 데이터셋 아이템이
+    그 키로 붙어 있습니다. 다만 뜻이 바뀌었습니다: 역할은 하나뿐이고, `profile`이 `note`인
+    케이스는 **범위에 회의록을 붙인 턴**으로 읽습니다. `kind`는 이제 안 봅니다.
+    """
     return ChatTurn(
         chat_id=f"eval-{case.name}",
         message=message,
-        scope=case.profile,  # type: ignore[arg-type]
-        chat_kind=ChatKind(case.kind),
         workspace_id="0WSEVAL000001",
-        note_id="0NOTEA0000001" if case.profile == "note" else None,
+        note_ids=case.note_ids or ((EVAL_NOTE_ID,) if case.profile == "note" else ()),
     )
 
 

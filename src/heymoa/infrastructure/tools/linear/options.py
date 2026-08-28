@@ -3,6 +3,7 @@
 각 단계가 다음 단계의 인자를 줍니다. 이게 없으면 모델이 id를 지어냅니다.
 """
 
+from collections.abc import Mapping
 from typing import Any
 
 from langchain.tools import ToolRuntime
@@ -53,8 +54,11 @@ def build_list_teams(deps: ToolDeps) -> BaseTool:
         """
         found = await options.list_teams(deps.external, runtime.context.token(CREDENTIAL))
         if not found:
-            return success("연동된 Linear 워크스페이스에 팀이 없습니다.")
-        return success("\n".join(f"- {n['name']} ({n['key']}) · id: {n['id']}" for n in found))
+            return success("연동된 Linear 워크스페이스에 팀이 없습니다.", found=0)
+        return success(
+            "\n".join(f"- {n['name']} ({n['key']}) · id: {n['id']}" for n in found),
+            found=len(found),
+        )
 
     return linear_list_teams
 
@@ -94,3 +98,15 @@ def _lines(key: str, found: list[dict[str, Any]]) -> list[str]:
     if key == "projects":
         return [f"- {n['name']} ({n['state']}) · id: {n['id']}" for n in found]
     return [f"- {n['name']} · id: {n['id']}" for n in found]
+
+
+def summarize_list_teams(args: Mapping[str, Any]) -> str:
+    """인자가 없는 도구입니다. **그래도 한 줄은 있어야 합니다** — 없으면 화면의 「단계」에
+    계약 이름(`linear.list_teams`)이 그대로 서고, 그것은 사람에게 쓴 말이 아닙니다.
+
+    ★ **시제를 안 씁니다.** 도는 동안과 끝난 뒤 양쪽에서 그대로 서 있는 줄입니다."""
+    return "Linear 팀 목록"
+
+
+def summarize_list_team_options(args: Mapping[str, Any]) -> str:
+    return "Linear 프로젝트·담당자·상태"

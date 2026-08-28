@@ -40,7 +40,7 @@ flowchart LR
 |---|---|---|
 | `POST /internal/v1/analyses` | `202` | 접수만 하고 결과는 callback으로 (APP-96) |
 | `POST /internal/v1/agent-chats/{chatId}/messages` | `200` | SSE 스트림 (APP-76·102·108) |
-| `POST /internal/v1/agent-chats/{chatId}/approvals/{approvalId}` | `204` | 쓰기 도구 승인·거절 (APP-79) |
+| `POST /internal/v1/agent-chats/{chatId}/approvals/{approvalId}/resolve` | `200` | SSE 재개 스트림 (APP-79) |
 | `GET /health` | `200` | — |
 
 **이 표는 손으로 지킵니다** — 메서드·경로·성공 상태코드

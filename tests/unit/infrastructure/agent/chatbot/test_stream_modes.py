@@ -14,7 +14,7 @@ from langchain_core.messages import AIMessage, AIMessageChunk
 from heymoa.application.dto.credentials import ToolCredentials
 from heymoa.application.dto.turn_events import TextDelta, TurnFailed
 from heymoa.application.interfaces.context import ContextSource
-from heymoa.domain.entities.chat import ChatKind, ChatScope, ChatTurn
+from heymoa.domain.entities.chat import ChatTurn
 from heymoa.domain.value_objects.approval import ApprovalDecision
 from heymoa.infrastructure.agent.chatbot import session as session_module
 from heymoa.infrastructure.agent.chatbot.session import NO_ANSWER, GraphSession
@@ -99,10 +99,8 @@ def _context() -> AgentContext:
     turn = ChatTurn(
         chat_id="chat-1",
         message="안녕",
-        scope=ChatScope.NOTE,
         workspace_id="ws-1",
-        chat_kind=ChatKind.SHARED,
-        note_id="note-1",
+        note_ids=("note-1",),
     )
     return AgentContext(
         turn=turn,

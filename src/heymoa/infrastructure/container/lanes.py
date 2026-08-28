@@ -14,7 +14,6 @@ from heymoa.application.services.turn_context import TurnScopedContexts
 from heymoa.infrastructure import observability
 from heymoa.infrastructure.agent.analysis.analyzer import LangGraphAnalyzer
 from heymoa.infrastructure.agent.chatbot.runner import LangGraphAgentRunner
-from heymoa.infrastructure.approvals import InMemoryApprovalGate
 from heymoa.infrastructure.container.config import Settings
 from heymoa.infrastructure.llm.measure import TiktokenMeasure
 from heymoa.infrastructure.llm.prompts import (
@@ -84,7 +83,6 @@ def build_chat(
     search: TranscriptSearch,
     checkpointer: AsyncPostgresSaver,
     tracing: observability.Callbacks,
-    gate: InMemoryApprovalGate,
 ) -> ChatMessageService:
     runner = LangGraphAgentRunner(
         load_chat_policy(),
@@ -98,9 +96,7 @@ def build_chat(
         checkpointer,
         tracing,
     )
-    return ChatMessageService(
-        runner, gate, PgTurnLock(engine), settings.runtime.approval_timeout_seconds
-    )
+    return ChatMessageService(runner, PgTurnLock(engine))
 
 
 def build_analysis(

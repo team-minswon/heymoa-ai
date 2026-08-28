@@ -4,7 +4,7 @@ heymoa의 AI 서비스. FastAPI + LangGraph, **내부 전용** — heymoa-server
 
 1. `POST /internal/v1/analyses` — 전사 분석 (202 + callback)
 2. `POST /internal/v1/agent-chats/{chatId}/messages` — agent 채팅 (SSE 스트리밍)
-3. `POST /internal/v1/agent-chats/{chatId}/approvals/{approvalId}` — 쓰기 도구 승인·거절 (204)
+3. `POST /internal/v1/agent-chats/{chatId}/approvals/{approvalId}/resolve` — 쓰기 도구 승인·거절 (SSE 재개 스트림)
 
 ## 준비
 

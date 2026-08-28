@@ -11,6 +11,7 @@ from langchain_core.messages import AIMessage, ToolMessage
 
 from heymoa.application.dto.turn_events import (
     TextDelta,
+    ThinkingDelta,
     ToolFinished,
     ToolStarted,
     ToolStatus,
@@ -64,30 +65,46 @@ def _finished(message: ToolMessage, node: str = RUNS_TOOLS) -> ToolFinished:
     return found[0]
 
 
+WRITES = "linear_create_issue"
+"""쓰기 도구입니다. **본문이 곧 사람이 읽을 한 줄**이라 요약으로 나갑니다."""
+
+
+def test_조회_결과의_본문은_요약으로_안_나간다() -> None:
+    """★ 조회 도구가 모델에게 돌려주는 것은 **덤프**이지 사람이 읽을 한 줄이 아닙니다.
+
+    그대로 실으면 화면의 「단계」에 전사 토막과 회의록 마크다운이 통째로 앉습니다 —
+    잘라 놓아서 문장 중간에서 끊기기까지 합니다. 무엇을 하는 중인지는 `tool_call_start`
+    의 `summarize` 가 이미 말했고, 여기서 더할 것이 없으면 안 더합니다.
+    """
+    event = _finished(_tool_message("# 8/24 팀 회의 ## 요약 - 회의 맥락 변경 시 ..."))
+
+    assert event.summary is None
+
+
 def test_요약에서_UUID를_가린다() -> None:
-    """`linear_list_teams`류가 돌려주는 `· id: <uuid>`가 SSE로 나가면 안 됩니다."""
-    event = _finished(_tool_message(f"- App (APP) · id: {UUID}"))
+    """쓰기 결과에 섞여 오는 `· id: <uuid>`가 SSE로 나가면 안 됩니다."""
+    event = _finished(_tool_message(f"- App (APP) · id: {UUID}", WRITES))
 
     assert UUID not in str(event.summary)
 
 
 def test_UUID를_가려도_이름은_남는다() -> None:
     """이름째로 삼키면 사용자가 무엇을 봤는지 모릅니다."""
-    event = _finished(_tool_message(f"- App (APP) · id: {UUID}"))
+    event = _finished(_tool_message(f"- App (APP) · id: {UUID}", WRITES))
 
     assert "App" in str(event.summary)
 
 
 def test_라벨_없는_UUID도_가린다() -> None:
     """`· id:` 라벨을 안 붙인 새 도구가 와도 표준 UUID 형식이면 가려야 합니다."""
-    event = _finished(_tool_message(f"team {UUID} 선택됨"))
+    event = _finished(_tool_message(f"team {UUID} 선택됨", WRITES))
 
     assert UUID not in str(event.summary)
 
 
 def test_이슈_식별자와_링크는_안_지운다() -> None:
     """`APP-1`도 URL도 UUID 형식이 아니라 그대로 남아야 합니다."""
-    event = _finished(_tool_message("APP-1 이슈를 만들었습니다: http://x/1"))
+    event = _finished(_tool_message("APP-1 이슈를 만들었습니다: http://x/1", WRITES))
 
     assert event.summary == "APP-1 이슈를 만들었습니다: http://x/1"
 
@@ -102,8 +119,8 @@ def test_링크는_도구가_정한다() -> None:
 
 
 def test_요약이_길면_자른다() -> None:
-    """SSE 프레임 하나가 조회 결과 전문을 실어 나르면 안 됩니다."""
-    event = _finished(_tool_message("가" * 1000))
+    """SSE 프레임 하나가 결과 전문을 실어 나르면 안 됩니다."""
+    event = _finished(_tool_message("가" * 1000, WRITES))
 
     assert len(str(event.summary)) == SUMMARY_CHARS
 
@@ -252,8 +269,12 @@ def test_답을_쓰는_노드의_텍스트는_바로_흘린다() -> None:
     assert found == [TextDelta("답")]
 
 
-def test_계획_문장은_호출이_확정될_때_흘린다() -> None:
-    """**모아 뒀다 냅니다.** 도구를 안 부르면 계획이 아니라 그냥 답입니다."""
+def test_계획_문장은_호출이_확정될_때_생각으로_흘린다() -> None:
+    """**모아 뒀다 냅니다.** 도구를 안 부르면 계획이 아니라 그냥 답입니다.
+
+    `TextDelta`가 아니라 `ThinkingDelta`인 것이 요점입니다 — 예전에는 둘이 같은 채널로 나가서
+    계획 문장이 답변 본문에 섞였습니다.
+    """
     from langchain_core.messages import AIMessageChunk
 
     events = _events()
@@ -266,7 +287,7 @@ def test_계획_문장은_호출이_확정될_때_흘린다() -> None:
 
     found = list(events.updates(ROOT, {NARRATES: {MESSAGES: [message]}}))
 
-    assert found[0] == TextDelta("찾아볼게요")
+    assert found[0] == ThinkingDelta("찾아볼게요")
 
 
 def test_완성된_메시지는_다시_안_흘린다() -> None:
@@ -301,3 +322,43 @@ def test_조회_결과에_섞인_링크는_안_집는다() -> None:
     event = _finished(_tool_message(content, "linear_search_issues", artifact))
 
     assert event.url is None
+
+
+def test_조회_결과는_시작이_말한_한_줄에_건수를_더한다() -> None:
+    """★ **결과가 아무 말도 안 하면 「너무 간단」해집니다.**
+
+    조회 도구의 본문은 모델용 덤프라 요약으로 못 싣습니다. 그렇다고 아무것도 안 실으면
+    화면의 단계 줄은 「전사 검색」에서 멈춰, **찾았는지 못 찾았는지를 답 본문까지 읽어야**
+    압니다. ChatGPT 의 「Searched 5 sites」, Claude 의 「Read file (120 lines)」가 같은 자리입니다.
+
+    시작이 말한 한 줄을 그대로 두고 **건수만** 뒤에 붙입니다 — 뜻이 안 바뀌므로 끝나는
+    순간 글자가 딴것으로 치환되지 않습니다.
+    """
+    events = _events()
+    _call(events, name="transcripts_search")
+    message = _tool_message(
+        "본문 덤프", name="transcripts_search", artifact=success("x", found=3)[1]
+    )
+
+    found = list(events.updates(ROOT, {RUNS_TOOLS: {MESSAGES: [message]}}))
+
+    assert cast(ToolFinished, found[0]).summary == "전사 검색 · 3건"
+
+
+def test_건수가_없으면_요약을_안_만든다() -> None:
+    """건수를 안 세는 조회 도구는 예전 그대로입니다 — 시작이 말한 한 줄만 남습니다."""
+    message = _tool_message("본문 덤프", artifact=success("x")[1])
+
+    assert _finished(message).summary is None
+
+
+def test_한_건도_못_찾은_것도_말한다() -> None:
+    """**`0건`이 가장 쓸모 있는 값입니다.** 「찾아봤지만 없었다」와 「안 찾아봤다」가
+    갈립니다. `0` 을 거짓으로 취급해 빠뜨리기 쉬운 자리라 검사로 못박습니다."""
+    events = _events()
+    _call(events)
+    message = _tool_message("없습니다", artifact=success("x", found=0)[1])
+
+    found = list(events.updates(ROOT, {RUNS_TOOLS: {MESSAGES: [message]}}))
+
+    assert cast(ToolFinished, found[0]).summary == "Linear 팀 목록 · 0건"

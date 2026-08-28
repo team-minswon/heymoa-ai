@@ -27,9 +27,10 @@ from heymoa.main import build
 from tests.contracts import read_contract
 
 CONTRACT = "contracts/specs/openapi3-ai.yml"
-"""**계약이 이 경로로 옮겨졌습니다.** 옛 경로(`develop/MVP1|MVP2/contracts/`)는 docs `origin/main`에
-없어서, 가리키는 동안 이 파일의 대조가 전부 skip이었습니다. 로컬은 초록불이고 `DOCS_TOKEN`이 있는
-CI만 빨개집니다 — 그 비대칭이 오래 안 보이는 이유였습니다."""
+"""docs 저장소가 `develop/MVP2/` 를 `legacy/` 로 내리면서 옮긴 자리입니다.
+
+**옛 경로를 가리키면 파일이 없어 검사가 통째로 건너뛰어집니다** — `REQUIRE_CONTRACT_TESTS`
+없이는 실패도 안 나고, 대조가 안 도는 채로 초록불이 뜹니다."""
 
 CONSTRAINTS = ("minItems", "maxItems", "minLength", "maxLength", "minimum", "maximum")
 """우리가 실제로 쓰는 제약만 봅니다. 전부 훑으면 계약이 안 쓰는 키워드까지 요구합니다."""
@@ -94,14 +95,22 @@ def _constraints(schema: dict[str, Any]) -> dict[str, dict[str, Any]]:
     return {
         name: found
         for name, spec in schema.get("properties", {}).items()
-        if (found := {key: spec[key] for key in CONSTRAINTS if key in spec})
+        if (found := {key: value for key, value in _flatten(spec).items() if key in CONSTRAINTS})
     }
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="APP-505: 채팅 계약이 구현보다 앞서 있습니다. 승인 재개가 계약에서는 SSE 이고 우리는 204 라, 경로만 맞추면 겉으로만 맞고 의미가 다릅니다. 계약을 내릴지 구현을 맞출지가 사람 결정입니다.",
-)
+def _flatten(spec: dict[str, Any]) -> dict[str, Any]:
+    """**`anyOf` 안을 봅니다.** optional 필드는 pydantic 이 `anyOf: [실제, null]` 로 냅니다.
+
+    겉만 보면 제약이 통째로 안 보여서, 구현이 계약보다 느슨해도 대조가 통과합니다.
+    """
+    merged = dict(spec)
+    for branch in spec.get("anyOf", ()):
+        if isinstance(branch, dict) and branch.get("type") != "null":
+            merged |= {key: value for key, value in branch.items() if key in CONSTRAINTS}
+    return merged
+
+
 def test_계약의_모든_경로가_구현에_있다(app: FastAPI) -> None:
     contracted = set(_contract()["paths"])
     implemented = set(app.openapi()["paths"])
@@ -133,10 +142,6 @@ def test_계약에_없는_응답을_내보내지_않는다(app: FastAPI) -> None
                 )
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="APP-505: 채팅 계약이 구현보다 앞서 있습니다. 승인 재개가 계약에서는 SSE 이고 우리는 204 라, 경로만 맞추면 겉으로만 맞고 의미가 다릅니다. 계약을 내릴지 구현을 맞출지가 사람 결정입니다.",
-)
 def test_필드_제약이_계약과_같다(app: FastAPI) -> None:
     """**구현이 계약보다 엄격해도 계약 위반입니다.** 계약상 유효한 payload를 우리가
     400으로 거절하면 server는 왜 거절됐는지 계약만 보고는 알 수 없습니다."""

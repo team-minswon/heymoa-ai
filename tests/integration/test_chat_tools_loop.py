@@ -102,8 +102,6 @@ async def _send(app: Any, message: str) -> list[dict[str, Any]]:
             f"/internal/v1/agent-chats/{CHAT_ID}/messages",
             json={
                 "message": message,
-                "scope": "workspace",
-                "chatKind": "personal",
                 "workspaceId": WORKSPACE_ID,
                 "requestedBy": "이민형",
                 "toolCredentials": {},
@@ -237,18 +235,31 @@ async def test_남의_워크스페이스_노트는_못_읽는다(seeded: str) ->
     assert "이 워크스페이스에 없습니다" in tool_output
 
 
-async def test_note_profile은_안_붙인_도구를_실행하지_않는다(seeded: str) -> None:
+async def test_바인딩_안_된_도구는_실행되지_않는다(seeded: str) -> None:
     """**바인딩과 실행이 같은 집합을 봐야 합니다.**
 
     `ToolNode`에 도구를 통째로 달아두면 바인딩 안 된 이름을 모델이 지어내 불러도 실행되고,
-    `note`에 `kind="write"`가 붙은 지금 그 경로가 APP-79 승인 게이트의 우회로입니다.
+    그 경로가 APP-79 승인 게이트의 우회로입니다.
 
     **자격을 실어 보냅니다** (APP-293). 자격이 없으면 `tools_for`가 외부 연동을 전부 걸러
-    바인딩이 비고, 그러면 이 테스트는 profile 범위가 아니라 자격 없음을 확인하게 됩니다.
-    `note`가 도구 일부만 갖는 지금은 그 상태로 아무것도 안 지킵니다.
+    바인딩이 비고, 그러면 이 테스트는 경계가 아니라 자격 없음을 확인하게 됩니다.
+
+    프로필이 하나로 접히면서 **겨누는 도구를 바꿨습니다.** 예전에는 `note` 프로필이
+    안 갖던 `notes_read`를 불렀는데 지금은 그게 붙습니다. 오케스트레이터에 끝까지 안 붙는
+    것은 `linear_*` 자신입니다 — 그건 provider 안에서만 붙고, 그래야 승인 게이트가
+    그 앞에 섭니다.
     """
     server = _Server()
-    model = _reading_model(OUR_NOTE)
+    model = ScriptedChatModel(
+        replies=[
+            AIMessage(
+                content="",
+                tool_calls=[ToolCall(name="linear_create_issue", args={"title": "우회"}, id="c1")],
+            ),
+            AIMessage(content="확인했습니다"),
+        ],
+        prompts=[],
+    )
     app = _app(seeded, server, model)
 
     async with httpx.AsyncClient(transport=ASGITransport(app=app), base_url="http://ai") as client:
@@ -258,8 +269,7 @@ async def test_note_profile은_안_붙인_도구를_실행하지_않는다(seede
                 f"/internal/v1/agent-chats/{CHAT_ID}/messages",
                 json={
                     "message": "이 노트 읽어 주세요",
-                    "scope": "note",
-                    "noteId": OUR_NOTE,
+                    "noteIds": [OUR_NOTE],
                     "workspaceId": WORKSPACE_ID,
                     "toolCredentials": {"linear": LINEAR_TOKEN},
                 },
