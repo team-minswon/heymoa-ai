@@ -60,10 +60,10 @@ _READ_ERROR_CODES: ErrorCodes = {
 _APPLY_ERROR_CODES: ErrorCodes = {
     **_READ_ERROR_CODES,
     404: frozenset({"NOTE_NOT_FOUND", "CONTEXT_RUN_NOT_FOUND"}),
-}
-_TERMINAL_ERROR_STATUSES = {
-    (409, "CONTEXT_SNAPSHOT_STALE"): ApplyStatus.REJECTED_STALE,
-    (422, "CONTEXT_APPLY_INVALID"): ApplyStatus.REJECTED_INVALID,
+    # 같은 runKey 를 다른 노트나 다른 payload 로 부른 것입니다. lane 을 세우는 것은 같지만,
+    # **여기 없으면 진단이 "계약과 다릅니다" 로 나갑니다** — 계약에 있는 코드라서, 보는
+    # 사람이 없는 서버 위반을 찾으러 갑니다.
+    409: frozenset({"CONTEXT_RUN_KEY_NOTE_MISMATCH", "CONTEXT_RUN_KEY_PAYLOAD_MISMATCH"}),
 }
 
 

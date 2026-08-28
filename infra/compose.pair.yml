@@ -77,6 +77,9 @@ services:
       # 1이면 batch 첫 줄을 근거로 CREATE 하나를 냅니다. 후보가 생겨야 다음 cycle 의
       # shortlist 가 비지 않고, 그래야 channel 매핑까지 지나갑니다.
       DELTAS: "${DELTAS:-1}"
+      TOOLCALL: "${TOOLCALL:-0}"
+      # 도구 인자의 id 자리에 넣습니다. 없으면 경계에서 막혀 서버까지 안 갑니다.
+      PAIR_NOTE_ID: "${PAIR_NOTE_ID:-}"
     healthcheck:
       test: ["CMD-SHELL", "python -c \"import urllib.request;urllib.request.urlopen('http://localhost:8100/health')\""]
       interval: 2s

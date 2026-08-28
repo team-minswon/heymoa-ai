@@ -235,12 +235,25 @@ async def test_apply의_terminal_status를_손실_없이_보존합니다(status:
         (400, "BAD_REQUEST"),
         (404, "NOTE_NOT_FOUND"),
         (404, "CONTEXT_RUN_NOT_FOUND"),
+        (409, "CONTEXT_RUN_KEY_NOTE_MISMATCH"),
+        (409, "CONTEXT_RUN_KEY_PAYLOAD_MISMATCH"),
     ],
 )
 async def test_apply_4xx는_정확한_code여도_계약_차단입니다(status: int, code: str) -> None:
     context, _ = _context(_reply(error_response(code), status))
 
     with pytest.raises(LiveContractError):
+        await context.apply(parse_tsid(NOTE_ID), run_key=RUN_KEY, payload=PAYLOAD)
+
+
+async def test_계약에_있는_409는_요청_거부로_진단합니다() -> None:
+    """차단하는 것은 같고 **무엇을 고쳐야 하는지**가 다릅니다.
+
+    계약에 있는 코드를 "계약과 다릅니다"로 내면 보는 사람이 없는 서버 위반을 찾으러 갑니다.
+    """
+    context, _ = _context(_reply(error_response("CONTEXT_RUN_KEY_PAYLOAD_MISMATCH"), 409))
+
+    with pytest.raises(LiveContractError, match="요청 계약을 거부"):
         await context.apply(parse_tsid(NOTE_ID), run_key=RUN_KEY, payload=PAYLOAD)
 
 

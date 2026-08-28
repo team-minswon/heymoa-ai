@@ -19,20 +19,6 @@ from heymoa.infrastructure.server.schemas.live_context import (
 )
 
 type ErrorCodes = Mapping[int, frozenset[str]]
-MAX_CONTEXT_SEGMENTS = 40
-"""snapshot 요청에 실을 이전 전사의 개수입니다.
-
-**공개합니다.** 검증 harness가 같은 값을 써야 실제 배포 조건으로 재집니다 — 더 넓게 주면
-shortlist와 렌더 입력이 실제보다 넓어져 평가가 거짓이 됩니다.
-"""
-_READ_ERROR_CODES: ErrorCodes = {
-    400: frozenset({"BAD_REQUEST"}),
-    401: frozenset({"UNAUTHORIZED"}),
-}
-_APPLY_ERROR_CODES: ErrorCodes = {
-    **_READ_ERROR_CODES,
-    404: frozenset({"NOTE_NOT_FOUND", "CONTEXT_RUN_NOT_FOUND"}),
-}
 _TERMINAL_ERROR_STATUSES = {
     (409, "CONTEXT_SNAPSHOT_STALE"): ApplyStatus.REJECTED_STALE,
     (422, "CONTEXT_APPLY_INVALID"): ApplyStatus.REJECTED_INVALID,

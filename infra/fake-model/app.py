@@ -56,9 +56,11 @@ async def responses(request: Request) -> Any:
             "stream": payload.get("stream"),
             "input": payload.get("input"),
             "schema": _declared_schema(payload).get("name"),
+            "tools": [tool.get("name") for tool in (payload.get("tools") or [])],
         }
     )
-    body = json.dumps(_output(payload), ensure_ascii=False)
+    call = _tool_call(payload)
+    body = "" if call else json.dumps(_output(payload), ensure_ascii=False)
     response = {
         "id": f"resp_pair_{len(seen)}",
         "created_at": int(time.time()),
@@ -69,7 +71,8 @@ async def responses(request: Request) -> Any:
         # `parsed` 가 없다며 죽습니다 — 분석 lane 이 실제로 그 상태였습니다.
         "text": payload.get("text"),
         "output": [
-            {
+            call
+            or {
                 "id": f"msg_pair_{len(seen)}",
                 "type": "message",
                 "role": "assistant",
@@ -82,6 +85,51 @@ async def responses(request: Request) -> Any:
     if not payload.get("stream"):
         return response
     return StreamingResponse(_stream(response), media_type="text/event-stream")
+
+
+def _tool_call(payload: dict[str, Any]) -> dict[str, Any] | None:
+    """`TOOLCALL=1` 이면 첫 턴에 도구를 한 번 부릅니다.
+
+    **도구 경로는 이것 없이는 컨테이너에서 한 번도 안 지나갑니다.** 진짜 모델만 낼 수 있는
+    출력이라, 여기서 흉내 내지 않으면 tool_call_start·tool_call_result 가 미확인으로 남습니다.
+    """
+    if os.environ.get("TOOLCALL") != "1":
+        return None
+    tools = payload.get("tools") or []
+    if not tools or _has_tool_output(payload):
+        return None
+    return {
+        "id": f"fc_pair_{len(seen)}",
+        "call_id": f"call_pair_{len(seen)}",
+        "type": "function_call",
+        "name": tools[0].get("name"),
+        "arguments": json.dumps(_arguments(tools[0]), ensure_ascii=False),
+        "status": "completed",
+    }
+
+
+def _has_tool_output(payload: dict[str, Any]) -> bool:
+    """두 번째 턴인지 봅니다. 안 보면 모델이 같은 도구를 영원히 부릅니다."""
+    return any(
+        isinstance(item, dict) and item.get("type") == "function_call_output"
+        for item in (payload.get("input") or [])
+    )
+
+
+def _arguments(tool: dict[str, Any]) -> dict[str, Any]:
+    """선언된 인자 스키마의 필수 항목만 채웁니다.
+
+    id 자리에는 `PAIR_NOTE_ID` 를 넣습니다. 아무 문자열이나 넣으면 워크스페이스 경계에서
+    막혀서 도구가 heymoa-server 를 실제로 치는지를 못 봅니다.
+    """
+    schema = tool.get("parameters") or {}
+    filled = _minimal(schema, schema)
+    note = os.environ.get("PAIR_NOTE_ID")
+    if note and isinstance(filled, dict):
+        for key in filled:
+            if key.lower().endswith("id"):
+                filled[key] = note
+    return filled
 
 
 def _output(payload: dict[str, Any]) -> dict[str, Any]:
@@ -185,8 +233,27 @@ def _stream(response: dict[str, Any]) -> Any:
     실제 Responses API 가 내는 순서 그대로 냅니다 — 항목이 열리고, 텍스트가 흐르고,
     항목이 닫히고, 응답이 끝납니다.
     """
-    text = response["output"][0]["content"][0]["text"]
+    item = response["output"][0]
     opening = {**response, "status": "in_progress", "output": []}
+    if item["type"] == "function_call":
+        yield _event("response.created", {"response": opening})
+        yield _event(
+            "response.output_item.added",
+            {"output_index": 0, "item": {**item, "arguments": "", "status": "in_progress"}},
+        )
+        yield _event(
+            "response.function_call_arguments.delta",
+            {"item_id": item["id"], "output_index": 0, "delta": item["arguments"]},
+        )
+        yield _event(
+            "response.function_call_arguments.done",
+            {"item_id": item["id"], "output_index": 0, "arguments": item["arguments"]},
+        )
+        yield _event("response.output_item.done", {"output_index": 0, "item": item})
+        yield _event("response.completed", {"response": response})
+        yield "data: [DONE]\n\n"
+        return
+    text = item["content"][0]["text"]
     yield _event("response.created", {"response": opening})
     yield _event("response.in_progress", {"response": opening})
     yield _event(
