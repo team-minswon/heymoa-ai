@@ -15,6 +15,7 @@ from tests.unit.application.live.dispatch.cases_2 import (
     test_active_retry중_회의가_끝나면_boundary를_저장하고_같은_runKey로_재개합니다,
     test_PREPARED_recovery는_discovery_boundary를_저장하지_않고_GET_first입니다,
     test_retry_snapshot이_바뀌어도_runKey를_유지하고_final_snapshot만_codec에_갑니다,
+    test_recovery_IN_PROGRESS는_같은_runKey로_다시_PUT합니다,
     test_recovery_REJECTED_OUTPUT도_같은_terminal_reason을_기록합니다,
     test_첫_snapshot_409는_attempt를_만들지_않습니다,
     test_retry_row의_snapshot_409는_STALE_null로_닫습니다,

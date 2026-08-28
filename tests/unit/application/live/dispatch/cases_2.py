@@ -175,16 +175,22 @@ async def test_recovery_REJECTED_OUTPUT도_같은_terminal_reason을_기록합�
     )
 
 
-async def test_recovery_IN_PROGRESS는_attempt를_그대로_보존합니다() -> None:
+async def test_recovery_IN_PROGRESS는_같은_runKey로_다시_PUT합니다() -> None:
+    """**server 가 apply 중에 죽은 자리입니다.**
+
+    run row 만 남고 그것을 끝낼 워치독이 server 에 없습니다. 기다리면 그 회의의 watermark 가
+    영원히 안 움직입니다. 다시 PUT 하면 server 가 이어서 적용합니다.
+    """
     attempt = _attempt(AttemptStatus.PREPARED)
     repository = FakeLiveProgressRepository(attempts={NOTE: attempt})
-    runs = _ScriptedRuns(recoveries=[ApplyResult(ApplyStatus.IN_PROGRESS)])
+    runs = _ScriptedRuns(
+        recoveries=[ApplyResult(ApplyStatus.IN_PROGRESS)],
+        applies=[ApplyResult(ApplyStatus.APPLIED)],
+    )
 
     await _service(runs=runs, repository=repository).tick()
 
-    assert repository.attempts[NOTE] == attempt
-    assert repository.commits == []
-    assert runs.apply_calls == []
+    assert runs.apply_calls == [(NOTE, RUN.to_string(), PAYLOAD)]
 
 
 async def test_apply_UNKNOWN은_watermark를_유지하고_다음_tick에_GET_first입니다() -> None:

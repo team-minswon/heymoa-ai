@@ -1,6 +1,6 @@
 from collections.abc import Callable, Generator
 from contextlib import contextmanager
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 
 from heymoa.application.dto.live_context import ClassificationSnapshot
 from heymoa.application.dto.live_dispatch import PreparedApply, PreparedAttempt
@@ -60,6 +60,12 @@ class DispatchNoteReport:
 class DispatchTickReport:
     notes: tuple[DispatchNoteReport, ...] = ()
     discovery_blocked: bool = False
+    discovery_error_type: str | None = None
+    """discovery 가 실패했는데 tick 은 계속 돈 자리입니다.
+
+    **없으면 server 장애가 정상 tick 으로 집계됩니다.** 재시도 가능한 실패는 빈 목록으로
+    바뀌어 `discovery_blocked` 를 안 세우므로, 지표에 남는 것이 여기 하나뿐입니다.
+    """
 
 
 @dataclass(slots=True)
@@ -109,10 +115,18 @@ class DispatchExecutionReport:
 def execution_report(
     transition: DurableTransition | None,
     completed_status: AttemptStatus | None,
+    failure: str | None = None,
 ) -> DispatchExecutionReport:
     report = _transition_report(transition)
     if completed_status is not None and report.attempt_status is not completed_status:
-        return DispatchExecutionReport(attempt_status=completed_status)
+        # **실패 유형은 새 보고에도 들고 갑니다.** 버리면 재시도로 넘긴 실패가
+        # error_type=none 인 정상 처리로 집계됩니다.
+        return DispatchExecutionReport(
+            attempt_status=completed_status,
+            error_type=failure or report.error_type,
+        )
+    if report.error_type is None and failure is not None:
+        return replace(report, error_type=failure)
     return report
 
 

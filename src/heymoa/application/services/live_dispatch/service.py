@@ -137,11 +137,12 @@ class LiveDispatchService:
     async def tick(self) -> DispatchTickReport:
         if not self._enabled:
             return DispatchTickReport()
-        candidates = await load_candidates(
+        discovered = await load_candidates(
             self._deps.source, self._deps.repository, self._log_discovery
         )
-        if candidates is None:
+        if discovered is None:
             return DispatchTickReport(discovery_blocked=True)
+        candidates = discovered.candidates
         reports: list[DispatchNoteReport | None] = [None] * len(candidates)
         cancelled: list[BaseException] = []
         try:
@@ -155,7 +156,10 @@ class LiveDispatchService:
         # 판입니다 — 그것을 retry 로 바꾸지 않는 것이 이 lane 의 약속입니다.
         if cancelled:
             raise cancelled[0]
-        return DispatchTickReport(tuple(report for report in reports if report is not None))
+        return DispatchTickReport(
+            tuple(report for report in reports if report is not None),
+            discovery_error_type=discovered.error_type,
+        )
 
     async def _isolated(
         self,

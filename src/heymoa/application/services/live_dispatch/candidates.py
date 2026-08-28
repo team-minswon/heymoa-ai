@@ -29,31 +29,45 @@ class DispatchCandidate:
     discovery: MeetingDiscovery | None
 
 
+@dataclass(frozen=True, slots=True)
+class DiscoveredCandidates:
+    """이번 tick 이 볼 회의와, 목록을 읽다 삼킨 실패입니다."""
+
+    candidates: tuple[DispatchCandidate, ...]
+    error_type: str | None
+
+
 async def load_candidates(
     source: LiveSource, repository: LiveProgressRepository, log: FailureLog
-) -> tuple[DispatchCandidate, ...] | None:
-    discoveries = await _discover(source, log)
-    if discoveries is None:
+) -> DiscoveredCandidates | None:
+    discovered = await _discover(source, log)
+    if discovered is None:
         return None
+    discoveries, error_type = discovered
     pending = await repository.pending_note_ids()
     by_note: dict[Tsid, MeetingDiscovery | None] = {}
     for discovery in discoveries:
         by_note.setdefault(discovery.note_id, discovery)
     for note_id in pending:
         by_note.setdefault(note_id, None)
-    return tuple(DispatchCandidate(note_id, discovery) for note_id, discovery in by_note.items())
+    return DiscoveredCandidates(
+        tuple(DispatchCandidate(note_id, discovery) for note_id, discovery in by_note.items()),
+        error_type,
+    )
 
 
-async def _discover(source: LiveSource, log: FailureLog) -> tuple[MeetingDiscovery, ...] | None:
+async def _discover(
+    source: LiveSource, log: FailureLog
+) -> tuple[tuple[MeetingDiscovery, ...], str | None] | None:
     try:
         discoveries = await source.discover()
         for discovery in discoveries:
             validate_discovery(discovery)
         log("", None)
-        return discoveries
+        return discoveries, None
     except LiveRetryableError as error:
         log("실시간 discovery 실패를 격리했습니다", error)
-        return ()
+        return (), type(error).__name__
     except (LiveAuthError, LiveContractError, ValueError) as error:
         log("실시간 discovery 계약 위반으로 주기를 중단했습니다", error)
         return None

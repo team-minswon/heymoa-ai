@@ -41,9 +41,14 @@ class OutcomeWriter:
             if result is None:
                 return await self.apply(attempt, intent, payload)
             if result.status is ApplyStatus.IN_PROGRESS:
-                return attempt.status
+                # **server 가 apply 중에 죽은 자리입니다.** run row 만 남고 아무도 그것을
+                # 끝내지 않습니다 — server 에 워치독이 없어서, 우리가 다시 PUT 해야
+                # 그쪽이 이어서 적용합니다(`ApplyContextClassificationRunService`).
+                # 기다리면 그 회의의 watermark 가 영원히 안 움직입니다.
+                return await self.apply(attempt, intent, payload)
             return await self.apply_result(attempt, result, intent)
-        except LiveRecoveryTransientError:
+        except LiveRecoveryTransientError as error:
+            intent.failure = type(error).__name__
             return attempt.status
         except LiveAuthError as error:
             await self.block(attempt.note_id, LaneStatus.BLOCKED_AUTH, error, intent)
@@ -66,7 +71,8 @@ class OutcomeWriter:
                 payload=body,
             )
             return await self.apply_result(attempt, result, intent)
-        except LiveRetryableError:
+        except LiveRetryableError as error:
+            intent.failure = type(error).__name__
             return AttemptStatus.PREPARED
         except LiveUnknownApplyResultError as error:
             await self.unknown(attempt, error, intent)

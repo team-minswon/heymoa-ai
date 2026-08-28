@@ -71,7 +71,7 @@ class AttemptExecutor:
             result = await self._execute(pending, expected, current, timings)
 
         await self._cycles.run(action, intent)
-        return execution_report(intent.transition, result)
+        return execution_report(intent.transition, result, intent.failure)
 
     async def recover(
         self, attempt: PreparedAttempt, timings: DispatchTimings
@@ -85,7 +85,7 @@ class AttemptExecutor:
 
         intent = CycleIntent()
         await self._cycles.run(action, intent)
-        report = execution_report(intent.transition, result)
+        report = execution_report(intent.transition, result, intent.failure)
         if report.attempt_status is None and report.lane_status is None:
             return DispatchExecutionReport(attempt_status=attempt.status)
         return report

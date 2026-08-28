@@ -33,7 +33,14 @@ class LiveDispatchObserver:
 
     def _report(self, report: DispatchTickReport) -> None:
         self._recovered()
-        self._ticks.add(1, {"discovery_blocked": report.discovery_blocked})
+        self._ticks.add(
+            1,
+            {
+                "discovery_blocked": report.discovery_blocked,
+                # 재시도로 넘긴 discovery 실패입니다. 없으면 server 장애가 정상 tick 이 됩니다.
+                "discovery_error_type": _observed(report.discovery_error_type) or "none",
+            },
+        )
         for note in report.notes:
             error_type = _observed(note.error_type)
             logger.info(

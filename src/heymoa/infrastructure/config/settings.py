@@ -154,7 +154,8 @@ class RuntimeSettings(EnvSettings):
     다 먹고, 그 다음 원장 쓰기가 연결을 기다리는데 그 쓰기가 끝나야 lock 이 풀려서
     전부 timeout 됩니다. 같은 engine 을 쓰는 채팅·분석까지 같이 굶습니다.
 
-    4는 풀의 절반을 실시간 lane 이 넘지 않게 잡은 값입니다. 풀을 키우면 같이 올립니다."""
+    **이 값은 조립에서 한 번 더 잘립니다** (`lanes.SAFE_LIVE_CONCURRENCY`). 풀보다 큰
+    값을 줘도 상한이 무의미해지지 않게 하려는 것입니다."""
 
 
 class ObservabilitySettings(EnvSettings):

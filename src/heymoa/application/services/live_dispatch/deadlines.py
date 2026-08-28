@@ -24,6 +24,13 @@ class Deadline(Protocol):
 @dataclass(slots=True)
 class CycleIntent:
     transition: DurableTransition | None = None
+    failure: str | None = None
+    """durable 상태를 안 바꾸고 지나간 실패입니다.
+
+    **없으면 지표가 그것을 정상으로 셉니다.** 재시도로 넘긴 apply·recovery 실패는 원장에
+    아무 흔적을 안 남기므로, 여기 안 실으면 server 장애가 모든 회의에 번져도 실패율이
+    안 오릅니다.
+    """
 
 
 class CycleRunner:
