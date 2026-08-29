@@ -1,7 +1,4 @@
 {
-  "enabledMcpjsonServers": [
-    "context7"
-  ],
   "permissions": {
     "allow": [
       "Bash(uv run pytest:*)",
@@ -25,6 +22,9 @@
       "Bash(gh pr view:*)"
     ]
   },
+  "enabledMcpjsonServers": [
+    "context7"
+  ],
   "hooks": {
     "PreToolUse": [
       {
