@@ -28,6 +28,7 @@ from tests.unit.application.live.dispatch.cases_2 import (
     test_첫_snapshot_409는_attempt를_만들지_않습니다,
     test_retry_row의_snapshot_409는_STALE_null로_닫습니다,
     test_apply_result만_processed_abandoned_watermark를_전진합니다,
+    test_REJECTED_INVALID는_거절_사유를_남기고_lane을_살립니다,
     test_apply_UNKNOWN은_watermark를_유지하고_다음_tick에_GET_first입니다,
 )
 
@@ -50,7 +51,6 @@ from tests.unit.application.live.dispatch.cases_4 import (
     test_classifier_contract_실패는_retry가_아니라_lane을_막습니다,
     test_classifier_인증_실패는_lane을_BLOCKED_AUTH로_세웁니다,
     test_classifier_예상밖_실패는_durable_상태를_바꾸지_않습니다,
-    test_REJECTED_INVALID는_PREPARED를_보존하고_contract_lane을_막습니다,
     test_recovery_contract_block은_attempt를_보존합니다,
     test_PREPARED_저장_직후_crash는_다음_tick에_GET_first로_복구합니다,
     test_첫_durable_write전_crash는_새_runKey와_classifier를_허용합니다,

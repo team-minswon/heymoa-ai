@@ -146,6 +146,7 @@ async def test_retry_row의_snapshot_409는_STALE_null로_닫습니다() -> None
         (ApplyStatus.PARTIAL_RECORDED, AttemptStatus.PROCESSED, None, 1),
         (ApplyStatus.REJECTED_OUTPUT, AttemptStatus.ABANDONED, "REJECTED_OUTPUT", 1),
         (ApplyStatus.REJECTED_STALE, AttemptStatus.STALE, None, None),
+        (ApplyStatus.REJECTED_INVALID, AttemptStatus.ABANDONED, None, 1),
     ],
 )
 async def test_apply_result만_processed_abandoned_watermark를_전진합니다(
@@ -160,6 +161,20 @@ async def test_apply_result만_processed_abandoned_watermark를_전진합니다(
     await _service(runs=runs, repository=repository).tick()
 
     assert repository.commits[0][1:] == (attempt_status, failure, watermark)
+
+
+async def test_REJECTED_INVALID는_거절_사유를_남기고_lane을_살립니다() -> None:
+    """apply 거절은 **시도 하나**를 끝냅니다. lane 을 세우면 그 회의가 영구히 멈춥니다."""
+    repository = FakeLiveProgressRepository()
+    runs = _ScriptedRuns(
+        snapshots=[_snapshot()],
+        applies=[ApplyResult(ApplyStatus.REJECTED_INVALID, "CONTEXT_APPLY_INVALID")],
+    )
+
+    await _service(runs=runs, repository=repository).tick()
+
+    assert repository.commits[0][1:] == (AttemptStatus.ABANDONED, "CONTEXT_APPLY_INVALID", 1)
+    assert (await repository.get(NOTE)).lane_status is LaneStatus.ACTIVE  # type: ignore[union-attr]
 
 
 async def test_recovery_REJECTED_OUTPUT도_같은_terminal_reason을_기록합니다() -> None:
