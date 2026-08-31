@@ -216,7 +216,7 @@ class FakeSearch(TranscriptIndex, TranscriptSearch):
     핵심어 없는 값으로 불러도 hit가 나와서, 무엇을 검색했는지가 검증되지 않습니다.
     """
 
-    async def covered_by_live(self, note_id: str) -> bool:
+    async def covered_by_live(self, note_id: str, segment_ids: Sequence[str]) -> bool:
         return False
 
     def __init__(self, hits: list[dict[str, Any]]) -> None:

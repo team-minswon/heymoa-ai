@@ -69,8 +69,13 @@ erDiagram
 칼럼이고 나머지 속성은 `metadata`로 간다 — 속성이 늘 때마다 마이그레이션이 되지 않게.
 
 `kind='BATCH'`의 부분 UNIQUE `(note_id, from_sequence, to_sequence)`가 apply 재전송에서
-같은 구간이 두 벌 들어오는 것을 막는다. `CHUNK`는 `note_id`+`kind`로 지우고 다시 넣는데,
-**DELETE에 `kind`가 빠지면 실시간 단위까지 지워져 그 회의가 검색에서 사라진다.**
+같은 구간이 두 벌 들어오는 것을 막는다.
+
+**커터는 `note_id`로만 지우고 다시 넣는다 — `kind`를 안 건다.** 커터가 도는 것은 실시간
+단위가 전사를 다 못 덮었을 때뿐이라(`covered_by_live`), 그때 `CHUNK`가 전량을 덮는다.
+`BATCH`를 남기면 같은 말이 두 벌 검색된다. 덮였는지는 sequence가 아니라 **전사의
+`segment_id` 포함 관계**로 본다 — sequence 연속성으로는 전사의 끝을 알 수 없고, 분석
+lane의 전사에는 sequence 자체가 없다.
 
 `candidate_index`는 server가 발행하는 후보 operation 피드([`contracts/`](../../../docs/contracts/README.md))를
 백그라운드가 소비해 쌓은 구체화다. 정본은 server이고, 여기 있는 것은 shortlist 선별이

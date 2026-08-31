@@ -17,6 +17,7 @@ from heymoa.application.interfaces.context_index import (
     ShortlistIndex,
     ShortlistProbe,
 )
+from heymoa.domain.value_objects.live_context import CandidateStatus
 from heymoa.domain.value_objects.transcript_unit import UnitKind
 from heymoa.infrastructure.persistence.search.rows import CandidateIndexRow, Embeddings
 
@@ -30,7 +31,7 @@ _ADD_EVIDENCE = text(
             SELECT DISTINCT unnest(evidence_sequences || CAST(:sequences AS bigint[]))
             ORDER BY 1
         )
-    WHERE candidate_id = :candidate_id AND note_id = :note_id AND revision = :revision
+    WHERE candidate_id = :candidate_id AND note_id = :note_id AND revision >= :revision
       AND NOT (evidence_sequences @> CAST(:sequences AS bigint[]))
     """
 )
@@ -70,18 +71,22 @@ _SAVE_UNIT_EMBEDDING = text(
 
 _MEASURE = text(
     """
-    SELECT candidate_id, revision,
+    SELECT candidate_id, revision, status,
            similarity(content, :text) AS surface,
            CASE WHEN embedding IS NULL OR CAST(:embedding AS vector) IS NULL THEN NULL
                 ELSE 1 - (embedding <=> CAST(:embedding AS vector)) END AS semantic,
            (SELECT max(sequence) FROM unnest(evidence_sequences) AS sequence) AS last_sequence
     FROM candidate_index
-    WHERE note_id = :note_id AND status = 'OPEN'
+    WHERE note_id = :note_id
     """
 )
 """세 축을 한 질의로 잽니다.
 
-**색인을 타는 자리가 아닙니다.** 회의 하나의 열린 후보는 100 남짓이라 `note_id` 색인으로
+**닫힌 후보도 걸러내지 않습니다.** 여기서 빼면 부르는 쪽이 "색인이 모른다" 와 "색인이
+닫힌 것으로 안다" 를 구분할 수 없어, 색인이 **앞선** 것을 피드가 밀린 것으로 오진합니다.
+순위에서 빼는 것은 `retrieve` 가 합니다.
+
+**색인을 타는 자리가 아닙니다.** 회의 하나의 후보는 100 남짓이라 `note_id` 색인으로
 좁히고 나면 전수 계산이 더 빠릅니다. trgm GIN 과 HNSW 가 값을 하는 것은 회의 **간**
 검색이고, 그것은 `transcripts` tool 의 경로입니다.
 """
@@ -106,11 +111,12 @@ class PgContextIndex(ContextIndex, ShortlistIndex):
             IndexedCandidate(
                 candidate_id=parse_tsid(candidate_id),
                 revision=revision,
+                status=CandidateStatus(status),
                 surface=float(surface),
                 semantic=None if semantic is None else float(semantic),
                 last_evidence_sequence=last_sequence,
             )
-            for candidate_id, revision, surface, semantic, last_sequence in rows
+            for candidate_id, revision, status, surface, semantic, last_sequence in rows
         )
 
     async def upsert_candidates(self, note_id: Tsid, revisions: Sequence[FeedRevision]) -> None:

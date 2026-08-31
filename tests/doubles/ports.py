@@ -75,7 +75,8 @@ class Search:
         self.blocking = blocking
         self.breaks = breaks
         self.live_covered = False
-        """참이면 실시간 단위가 전사를 빈틈없이 덮은 회의입니다 — 커터가 안 돕니다."""
+        """참이면 실시간 단위가 전사를 전부 덮은 회의입니다 — 커터가 안 돕니다."""
+        self.coverage_asked: list[tuple[str, tuple[str, ...]]] = []
         self.calls: list[tuple[str, tuple[TranscriptChunk, ...]]] = []
 
     @property
@@ -86,7 +87,8 @@ class Search:
     def note_ids(self) -> list[str]:
         return [note_id for note_id, _ in self.calls]
 
-    async def covered_by_live(self, note_id: str) -> bool:
+    async def covered_by_live(self, note_id: str, segment_ids: Sequence[str]) -> bool:
+        self.coverage_asked.append((note_id, tuple(segment_ids)))
         return self.live_covered
 
     async def reindex(self, note_id: str, chunks: Sequence[TranscriptChunk]) -> None:
@@ -193,6 +195,7 @@ class SnapshotShortlistIndex(ShortlistIndex):
             IndexedCandidate(
                 candidate_id=head.candidate_id,
                 revision=head.revision,
+                status=head.status,
                 surface=0.0,
                 semantic=None,
                 last_evidence_sequence=head.last_evidence_sequence,

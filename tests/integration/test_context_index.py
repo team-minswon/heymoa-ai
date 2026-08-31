@@ -206,16 +206,6 @@ async def test_식별자_축은_가장_늦은_근거_sequence를_냅니다(index
     assert measured[0].last_evidence_sequence == 11
 
 
-async def test_닫힌_후보는_재지_않습니다(index: PgContextIndex) -> None:
-    """CLOSED 는 슬롯으로 가리킬 수 없어 12칸을 낭비합니다."""
-    closed = replace(
-        _revision(2), status=CandidateStatus.CLOSED, close_reason=CloseReason.RETRACTED
-    )
-    await index.upsert_candidates(NOTE, [closed])
-
-    assert await index.measure(ShortlistProbe(NOTE, "배포", None)) == ()
-
-
 async def test_다른_회의의_후보는_안_섞입니다(index: PgContextIndex) -> None:
     other_note = parse_tsid("0K9GVJT2C4Q2E")
     await index.upsert_candidates(other_note, [_revision()])
@@ -243,3 +233,51 @@ async def test_담을_배치가_없어도_후보는_색인됩니다(index: PgCon
     await index.upsert_candidates(NOTE, [orphan])
 
     assert _query(empty, "SELECT candidate_id FROM candidate_index") == [(str(CANDIDATE),)]
+
+
+async def test_같은_페이지에서_revision이_전진해도_REAFFIRM_근거가_남습니다(
+    index: PgContextIndex, empty: str
+) -> None:
+    """**한 페이지 안에서 CREATE 뒤에 AMEND 가 오면 행은 이미 rev2 입니다.**
+
+    REAFFIRM 이 가리키는 것은 rev1 이라 `revision = 1` 로는 아무 행도 안 맞고, 그 근거가
+    통째로 사라집니다. 식별자 축이 그 sequence 를 영영 모르게 됩니다.
+    """
+    await index.upsert_candidates(NOTE, [_revision(1), _revision(2, "월요일로 미룬다")])
+
+    await index.add_evidence(
+        NOTE,
+        [EvidenceAddition(CANDIDATE, 1, (FeedEvidence(SEGMENT, 9, EvidenceRole.SUPPORTS),))],
+    )
+
+    assert _query(empty, "SELECT evidence_sequences FROM candidate_index") == [([3, 9],)]
+
+
+async def test_아직_모르는_revision의_근거는_안_붙입니다(index: PgContextIndex, empty: str) -> None:
+    """색인이 rev1 인데 rev2 의 근거가 오면 우리가 못 본 revision 입니다."""
+    await index.upsert_candidates(NOTE, [_revision(1)])
+
+    await index.add_evidence(
+        NOTE,
+        [EvidenceAddition(CANDIDATE, 2, (FeedEvidence(SEGMENT, 9, EvidenceRole.SUPPORTS),))],
+    )
+
+    assert _query(empty, "SELECT evidence_sequences FROM candidate_index") == [([3],)]
+
+
+async def test_닫힌_후보도_재서_돌려줍니다(index: PgContextIndex) -> None:
+    """**OPEN 만 내면 색인이 앞선 것과 밀린 것을 부르는 쪽이 못 가릅니다.**
+
+    server 가 이미 닫은 후보를 snapshot 이 아직 OPEN 으로 싣고 있으면, 색인에 없는 것으로
+    보여 '피드가 밀렸다' 로 오진됩니다. 처방이 정반대입니다.
+    """
+    closed = replace(
+        _revision(2), status=CandidateStatus.CLOSED, close_reason=CloseReason.RETRACTED
+    )
+    await index.upsert_candidates(NOTE, [closed])
+
+    measured = await index.measure(ShortlistProbe(NOTE, "배포", None))
+
+    assert [(item.candidate_id, item.status) for item in measured] == [
+        (CANDIDATE, CandidateStatus.CLOSED)
+    ]

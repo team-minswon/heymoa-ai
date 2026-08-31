@@ -77,10 +77,12 @@ def _measured(
     surface: float = 0.0,
     semantic: float | None = None,
     revision: int | None = None,
+    status: CandidateStatus = CandidateStatus.OPEN,
 ) -> IndexedCandidate:
     return IndexedCandidate(
         candidate_id=head.candidate_id,
         revision=head.revision if revision is None else revision,
+        status=status,
         surface=surface,
         semantic=semantic,
         last_evidence_sequence=head.last_evidence_sequence,
@@ -329,3 +331,33 @@ def test_item_한도는_12개를_넘지_않는다() -> None:
     result = retrieve(_snapshot(candidates), measured, _WordCodec(), ClassificationPolicy())
 
     assert len(result.items) == 12
+
+
+def test_색인이_CLOSED로_아는_후보는_shortlist에서_뺍니다() -> None:
+    """snapshot 이 아직 OPEN 으로 실어도 server 는 이미 닫았습니다."""
+    candidates = (_candidate(1, "하나"), _candidate(2, "둘"))
+    measured = [
+        _measured(candidates[0]),
+        _measured(candidates[1], revision=2, status=CandidateStatus.CLOSED),
+    ]
+
+    result = retrieve(_snapshot(candidates), measured, _WordCodec(), ClassificationPolicy())
+
+    assert [item.ordinal for item in result.items] == [1]
+
+
+def test_색인이_앞선_것을_밀린_것으로_세지_않습니다() -> None:
+    """**처방이 정반대입니다.**
+
+    `stale_excluded` 는 "피드가 뒤처졌으니 주기를 줄여라" 는 신호입니다. 색인이 오히려
+    앞서서 뺀 후보를 여기 세면, 멀쩡한 lane 을 두고 주기만 깎게 됩니다.
+    """
+    candidates = (_candidate(1, "하나"), _candidate(2, "둘"))
+    measured = [
+        _measured(candidates[0]),
+        _measured(candidates[1], revision=2, status=CandidateStatus.CLOSED),
+    ]
+
+    result = retrieve(_snapshot(candidates), measured, _WordCodec(), ClassificationPolicy())
+
+    assert result.stale_excluded == 0

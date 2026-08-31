@@ -31,20 +31,22 @@ class TranscriptIndex(ABC):
 
     @abstractmethod
     async def reindex(self, note_id: str, chunks: Sequence[TranscriptChunk]) -> None:
-        """이 노트의 커터 조각을 통째로 갈아끼웁니다. 빈 목록이면 지웁니다.
+        """이 노트의 단위를 커터 조각으로 통째로 갈아끼웁니다. 빈 목록이면 지웁니다.
 
-        실시간 lane 이 남긴 단위는 건드리지 않습니다 — 같은 표에 살지만 만든 주체와
-        수명이 다릅니다.
+        **실시간 lane 이 남긴 단위도 지웁니다.** 여기 오는 것은 그 단위가 전사를 다 못
+        덮었을 때뿐이고, 남겨 두면 같은 말이 두 벌 검색됩니다.
         """
 
     @abstractmethod
-    async def covered_by_live(self, note_id: str) -> bool:
-        """실시간 lane 이 이 회의의 전사를 **빈틈없이** 덮었나입니다.
+    async def covered_by_live(self, note_id: str, segment_ids: Sequence[str]) -> bool:
+        """실시간 lane 이 이 전사의 segment 를 **전부** 덮었나입니다.
 
         **한 건이라도 있으면 참이 아닙니다.** 복구 경로로 끝난 배치는 단위 행을 안
         남기는데, 존재로 판정하면 그 구간만 검색에서 사라지고 아무도 못 봅니다.
-        구멍이 하나라도 있으면 거짓을 내서 커터가 전량을 덮습니다 — 중복도 공백도
-        없습니다.
+        하나라도 안 덮였으면 거짓을 내서 커터가 전량을 덮습니다 — 중복도 공백도 없습니다.
+
+        **덮여야 할 것을 부르는 쪽이 줍니다.** sequence 연속성으로는 전사의 끝을 알 수
+        없고, 분석 lane 의 전사에는 sequence 자체가 없습니다.
 
         참이면 커터를 안 돌립니다. 회의가 끝난 뒤 같은 전사를 다시 자르고 다시
         임베딩하는 것이 색인을 두는 목적과 정반대입니다.

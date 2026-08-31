@@ -4,6 +4,7 @@ from dataclasses import dataclass
 
 from heymoa.application.dto.candidate_feed import FeedEvidence, FeedRevision
 from heymoa.application.identifiers.tsid import Tsid
+from heymoa.domain.value_objects.live_context import CandidateStatus
 
 __all__ = [
     "ContextIndex",
@@ -60,6 +61,9 @@ class IndexedCandidate:
 
     candidate_id: Tsid
     revision: int
+    status: CandidateStatus
+    """**색인이 아는 status 입니다.** snapshot 이 아직 OPEN 으로 실어도 여기가 CLOSED 면
+    server 는 이미 닫은 것입니다 — 색인이 밀린 것이 아니라 앞선 것입니다."""
     surface: float
     semantic: float | None
     last_evidence_sequence: int | None
@@ -68,7 +72,10 @@ class IndexedCandidate:
 class ShortlistIndex(ABC):
     @abstractmethod
     async def measure(self, probe: ShortlistProbe) -> tuple[IndexedCandidate, ...]:
-        """열려 있는 후보의 세 축을 재서 돌려줍니다. **질의 하나입니다.**
+        """이 회의 후보의 세 축을 재서 돌려줍니다. **질의 하나입니다.**
 
         cycle 안에서 도는 자리라 회의 수에 상관없이 왕복이 하나여야 합니다.
+
+        **닫힌 후보도 빼지 않고 냅니다.** 여기서 거르면 부르는 쪽이 "색인이 모른다" 와
+        "색인이 닫힌 것으로 안다" 를 구분할 수 없고, 뒤엣것을 피드 지연으로 오진합니다.
         """

@@ -10,28 +10,24 @@ from heymoa.infrastructure.persistence.search.rows import Embeddings, Transcript
 
 __all__ = ["PgTranscriptIndex"]
 
-_CONTIGUOUS_COVERAGE = text(
+_SEGMENT_COVERAGE = text(
     """
-    WITH ordered AS (
-        SELECT from_sequence,
-               LAG(to_sequence) OVER (ORDER BY from_sequence) AS previous_to
-        FROM transcript_units
-        WHERE note_id = :note_id AND kind = :kind
-    )
-    SELECT EXISTS (SELECT 1 FROM ordered)
-       AND NOT EXISTS (
-           SELECT 1 FROM ordered WHERE from_sequence <> COALESCE(previous_to, 0) + 1
-       )
+    SELECT COALESCE(
+        (SELECT array_agg(DISTINCT covered)
+         FROM transcript_units, unnest(segment_ids) AS covered
+         WHERE note_id = :note_id AND kind = :kind),
+        ARRAY[]::text[]
+    ) @> CAST(:segment_ids AS text[])
     """
 )
-"""배치 구간이 1 부터 빈틈없이 이어지는가입니다.
+"""배치들이 이 전사의 segment 를 전부 덮었는가입니다.
 
-**'한 건이라도 있으면' 이 아닙니다.** 복구 경로(`recover`)로 끝난 배치는 snapshot 이 없어
-단위 행을 안 남깁니다. 존재로 판정하면 그 구간만 검색에서 사라지고 아무도 못 봅니다.
+**sequence 연속성으로는 끝을 모릅니다.** 마지막 배치의 기록이 실패하면 남은 구간은 1 부터
+빈틈없이 이어지고, 전사가 거기서 안 끝난다는 것을 sequence 만 봐서는 알 수 없습니다. 분석
+lane 의 전사에는 sequence 자체가 없어(`segment_id` 뿐) 끝을 물어볼 자리도 없습니다.
 
-`from_sequence <> 직전 to_sequence + 1` 하나가 구멍과 겹침을 같이 잡습니다. 겹침을 덮은
-것으로 세면 그만큼의 구멍이 상쇄돼 안 보이기 때문입니다. 첫 행은 직전이 없어 1 에서
-시작해야 합니다.
+그래서 **부르는 쪽이 덮여야 할 id 목록을 줍니다.** 포함 관계 하나가 구멍과 꼬리를 같이
+잡습니다 — 복구 경로(`recover`)로 끝난 배치는 snapshot 이 없어 단위 행을 안 남깁니다.
 """
 
 
@@ -42,10 +38,18 @@ class PgTranscriptIndex(TranscriptIndex):
         self._session_factory = session_factory
         self._embeddings = embeddings
 
-    async def covered_by_live(self, note_id: str) -> bool:
+    async def covered_by_live(self, note_id: str, segment_ids: Sequence[str]) -> bool:
+        # 덮을 것이 없으면 덮은 것이 아닙니다. 빈 전사에도 커터를 불러야 옛 조각이 지워집니다.
+        if not segment_ids:
+            return False
         async with self._session_factory() as session:
             covered = await session.scalar(
-                _CONTIGUOUS_COVERAGE, {"note_id": note_id, "kind": UnitKind.BATCH.value}
+                _SEGMENT_COVERAGE,
+                {
+                    "note_id": note_id,
+                    "kind": UnitKind.BATCH.value,
+                    "segment_ids": list(segment_ids),
+                },
             )
         return bool(covered)
 
@@ -60,13 +64,12 @@ class PgTranscriptIndex(TranscriptIndex):
             await session.execute(
                 text("SELECT pg_advisory_xact_lock(hashtext(:note_id))"), {"note_id": note_id}
             )
-            # **`kind` 를 같이 겁니다.** 안 걸면 실시간 lane 이 남긴 BATCH 행까지 지워서
-            # 그 회의의 전사가 검색에서 통째로 사라집니다.
+            # **`kind` 를 안 겁니다.** 커터가 도는 것은 실시간 단위가 전사를 다 못 덮었을
+            # 때뿐이고(`covered_by_live`), 그때 CHUNK 가 전량을 덮습니다. BATCH 행을 남기면
+            # 같은 말이 두 벌 검색됩니다 — 회의가 끝난 시점이라 그 행을 읽을 실시간
+            # 소비자도 없습니다.
             await session.execute(
-                delete(TranscriptUnitRow).where(
-                    TranscriptUnitRow.note_id == note_id,
-                    TranscriptUnitRow.kind == UnitKind.CHUNK.value,
-                )
+                delete(TranscriptUnitRow).where(TranscriptUnitRow.note_id == note_id)
             )
             session.add_all(
                 TranscriptUnitRow(

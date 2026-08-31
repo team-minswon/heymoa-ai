@@ -49,6 +49,9 @@
 | 선별 축 이름 | (안 적음) | `SelectionChannel`이 `RECENCY·KEYWORD·SEMANTIC`에서 spec의 세 축 `SURFACE·SEMANTIC·IDENTIFIER`로 바뀐다. wire는 여전히 v1 vocabulary 셋만 받으므로 `WIRE_CHANNEL` 표만 고치고 계약은 안 건드린다. `shortlist_version`은 v3 → v4 |
 | `VectorCache`의 운명 | (안 적음) | 후보 벡터의 in-process 캐시가 통째로 사라진다 — 후보 임베딩이 DB로 갔으므로 죽은 코드다. 남는 것은 질의 하나를 임베딩하는 `QueryVectors`뿐이다 |
 | DB 없는 harness | (안 적음) | replay CLI·eval·`verify_live_context.py`는 피드도 DB도 없어 색인이 비고, 그러면 신선도 판정이 후보를 전부 뺀다. `tests/doubles/ports.py`의 `SnapshotShortlistIndex`가 snapshot을 색인처럼 보이게 해서 그 harness들이 계속 돈다. **대조 실측은 pair 환경에서만 참이다** |
+| REAFFIRM 근거의 revision 조건 | (안 적음) | 등호가 아니라 `revision >=` 다. 한 페이지 안에서 CREATE 뒤 AMEND 가 오면 행은 이미 다음 revision 이라 등호로는 근거가 사라진다. **피드 행을 한 건씩 처리하는 대안은 기각** — 페이지당 최대 500 행이면 질의 수가 행 수에 비례해 `persistence.md`의 「한 작업 단위의 질의 수는 상수」를 어긴다. 근거는 revision 이 아니라 후보에 붙고 식별자 축이 읽는 것은 그 합집합이라, 병합이 의미상으로도 맞다 |
+| 커버리지 판정의 재료 | sequence 연속성 | **전사 `segment_id` 포함 관계.** sequence 로는 전사의 끝을 못 보고(꼬리 배치 기록이 실패해도 남은 구간은 1 부터 이어진다), 분석 lane 의 전사에는 sequence 자체가 없다. 부르는 쪽이 덮여야 할 id 목록을 준다 |
+| `measure` 가 내는 범위 | 열린 후보만 | **닫힌 후보도 낸다.** 여기서 거르면 "색인이 모른다" 와 "색인이 닫힌 것으로 안다" 가 구분이 안 돼, 색인이 앞선 것을 피드 지연으로 오진한다. 순위에서 빼는 것은 `retrieve` 가 하고 `stale_excluded` 에는 안 센다 |
 | 세 축의 질의 수 | 「3축 SQL 결과(port 주입)」 | 축마다 질의를 나누지 않고 **한 질의**가 셋을 다 잰다. 회의 하나의 열린 후보는 100 남짓이라 `note_id`로 좁힌 뒤에는 전수 계산이 색인보다 빠르고, cycle 안 왕복은 회의 수와 무관하게 하나여야 한다(`persistence.md` 질의 규율) |
 
 ## 질의 목록과 예산
@@ -66,7 +69,7 @@ merge로 들어온 `persistence.md`의 「설계는 질의에서 시작합니다
 | 피드 worker | NULL 임베딩 채우기 | 회의마다 5초에 1회 | 회의당 ≤64건, cycle 밖 | `ix_candidate_index_note` · `ix_transcript_units_note` |
 | `transcripts` tool | 회의 간 chunk 검색 | 채팅 턴마다 | 사람이 기다리는 경로 | `ix_transcript_units_trgm` · `ix_transcript_units_hnsw` |
 
-| `transcript_indexing` | 실시간 커버리지 판정 | 회의 종료 분석마다 1회 | 회의당 질의 하나 | `ix_transcript_units_range` |
+| `transcript_indexing` | 실시간 커버리지 판정 (segment_id 포함 관계) | 회의 종료 분석마다 1회 | 회의당 질의 하나 | `ix_transcript_units_note` |
 
 이 표에 없는 인덱스는 만들지 않습니다. `evidence_sequences`의 GIN이 그래서 빠졌습니다
 (합의된 구현 방식 1항).
@@ -152,9 +155,16 @@ PR 전에 검증 전문을 한 번 통째로: `uv run ruff check . && uv run myp
 - 같은 커서를 두 번 drain해도 후보 색인이 멱등인가 (재기동 직후가 이 경로다)
 - 임베딩이 아직 NULL인 행이 의미 축 없이 두 축으로 서는가
 - 신선도 제외가 지표로 세지고, 색인이 따라잡으면 다음 cycle에 복귀하는가
-- chunk 커터 스킵이 **'BATCH 행 존재'가 아니라 '1..끝을 빈틈없이 덮음'으로** 판정되는가.
-  구멍(복구 경로로 끝난 배치가 낸다)·겹침·1에서 안 시작함 셋 다 거짓을 내야 한다 —
-  스킵 오판이 그대로 검색 구멍이고, 구멍이 있으면 커터가 전량을 덮어 중복도 공백도 없다
+- chunk 커터 스킵이 **'BATCH 행 존재'가 아니라 '전사 segment_id 를 전부 덮음'으로**
+  판정되는가. 가운데 구멍(복구 경로로 끝난 배치가 낸다)과 **꼬리 누락** 둘 다 거짓을
+  내야 한다 — sequence 연속성만 보면 꼬리를 못 잡고, 분석 lane 의 전사에는 sequence
+  자체가 없다
+- 커터가 전량을 다시 쓸 때 그 노트의 BATCH 행이 지워지는가 — 남으면 같은 말이 두 벌
+  검색된다. 스킵이 완전 커버일 때만이라 중복도 공백도 없어야 한다
+- 같은 피드 페이지 안에서 revision 이 전진해도 REAFFIRM 근거가 남는가 — 등호로 맞추면
+  그 근거가 통째로 사라지고 식별자 축이 그 sequence 를 영영 모른다
+- 색인이 **앞선** 경우(server 가 이미 닫음)를 `stale_excluded` 로 세지 않는가 — 처방이
+  정반대라 멀쩡한 lane 을 두고 피드 주기만 깎게 된다
 - 복사 이관된 옛 행(segment_ids 빈 배열)이 채팅 검색에서 여전히 잡히는가
 
 ## 안 하는 것

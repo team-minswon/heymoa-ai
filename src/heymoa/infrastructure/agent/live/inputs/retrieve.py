@@ -85,8 +85,7 @@ def retrieve(
     if not candidates:
         return Retrieved((), ())
     indexed = {item.candidate_id: item for item in measured}
-    fresh = tuple(item for item in candidates if _is_fresh(item, indexed))
-    stale = len(candidates) - len(fresh)
+    fresh, stale = _fresh(candidates, indexed)
     if not fresh:
         return Retrieved((), (), stale)
     ranks, channels = _axes(fresh, indexed)
@@ -100,14 +99,29 @@ def retrieve(
     return _select(fused, ranks, channels, tokenizer, policy, stale)
 
 
-def _is_fresh(head: CandidateHead, indexed: Mapping[Tsid, IndexedCandidate]) -> bool:
-    """색인이 snapshot 만큼 최신인가입니다.
+def _fresh(
+    candidates: tuple[CandidateHead, ...], indexed: Mapping[Tsid, IndexedCandidate]
+) -> tuple[tuple[CandidateHead, ...], int]:
+    """순위에 세울 후보와, 색인이 **밀려서** 뺀 수를 함께 냅니다.
 
-    **낡은 content 로 고른 CORRECT 대상은 apply 에서 죽습니다.** 색인에 아예 없는 후보도
-    같이 빠집니다 — 잴 축이 하나도 없어 순위를 낼 수 없습니다.
+    빠지는 이유가 둘인데 처방이 반대입니다.
+
+        색인이 밀렸다   snapshot 이 더 최신이거나 색인이 그 후보를 아직 모른다.
+                       낡은 content 로 고른 CORRECT 대상은 apply 에서 죽으므로 빼고,
+                       **셉니다** — 상시로 뜨면 피드 주기를 줄여야 합니다
+        색인이 앞섰다   server 가 이미 닫았는데 snapshot 이 아직 OPEN 으로 싣고 있다.
+                       빼기는 하되 **안 셉니다** — 여기 세면 멀쩡한 lane 을 두고
+                       주기만 깎게 됩니다
     """
-    measured = indexed.get(head.candidate_id)
-    return measured is not None and head.revision <= measured.revision
+    fresh: list[CandidateHead] = []
+    stale = 0
+    for head in candidates:
+        measured = indexed.get(head.candidate_id)
+        if measured is None or head.revision > measured.revision:
+            stale += 1
+        elif measured.status is not CandidateStatus.CLOSED:
+            fresh.append(head)
+    return tuple(fresh), stale
 
 
 def _axes(
