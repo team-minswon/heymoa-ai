@@ -60,7 +60,7 @@ async def test_대조는_요청_경로의_캐시된_원본을_안_쓴다(monkeyp
     """캐시된 옛 값으로 대조하면 Langfuse가 죽은 동안에도 계속 `같음`으로 보입니다."""
     seen: list[PromptSource] = []
 
-    async def spy(source: PromptSource, _fallbacks: Mapping[str, str], **_: Any) -> None:
+    async def spy(source: PromptSource, _fallbacks: Mapping[str, str], _interval: float) -> None:
         seen.append(source)
 
     monkeypatch.setattr(drift, "watch", spy)

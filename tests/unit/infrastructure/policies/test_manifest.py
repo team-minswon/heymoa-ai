@@ -104,3 +104,22 @@ def test_실시간_재시도_한도가_정책에서_온다() -> None:
 
 def test_표준_단위_기록_상한이_정책에서_온다() -> None:
     assert load_policies().lane.unit_record_seconds == 1.0
+
+
+def test_색인_상한이_정책에서_온다() -> None:
+    assert load_policies().indexing.timeout_seconds == 60.0
+
+
+def test_프롬프트_대조_주기가_정책에서_온다() -> None:
+    assert load_policies().prompt_fetch.audit_interval_seconds == 600
+
+
+def test_실시간_lane_이_가져갈_풀_몫이_정책에서_온다() -> None:
+    """설정이 풀보다 크면 상한이 아무것도 안 막습니다. 자를 기준이 여기 있습니다."""
+    assert load_policies().database.live_pool_share == 3
+
+
+def test_후보_피드_페이지와_배치가_정책에서_온다() -> None:
+    feed = load_policies().candidate_feed
+
+    assert (feed.page_limit, feed.max_pages, feed.embedding_batch) == (100, 5, 64)

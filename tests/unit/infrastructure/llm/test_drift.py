@@ -17,7 +17,7 @@ from heymoa.infrastructure.llm.prompts import (
     ResolvedPrompt,
 )
 
-FETCH = PromptFetchPolicy(timeout_seconds=2, max_retries=1)
+FETCH = PromptFetchPolicy(timeout_seconds=2, max_retries=1, audit_interval_seconds=600)
 
 
 class _Source(PromptSource):

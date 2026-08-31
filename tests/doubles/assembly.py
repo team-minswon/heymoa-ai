@@ -182,6 +182,7 @@ def _services(
             HttpAnalysisNotifier(notifier_client),
             indexing,
             PgSingleFlight(engine),
+            INDEXING.timeout_seconds,
         ),
         chat=ChatMessageService(runner, PgTurnLock(engine)),
         callback_origins=TrustedOrigins.of((SERVER_ORIGIN,), TOKEN),

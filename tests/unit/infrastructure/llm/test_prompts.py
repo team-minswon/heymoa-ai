@@ -22,7 +22,7 @@ from heymoa.infrastructure.llm.prompts import (
     instructions,
 )
 
-FETCH = PromptFetchPolicy(timeout_seconds=2, max_retries=1)
+FETCH = PromptFetchPolicy(timeout_seconds=2, max_retries=1, audit_interval_seconds=600)
 FALLBACKS = {"chat/meeting": "코드-상수"}
 
 

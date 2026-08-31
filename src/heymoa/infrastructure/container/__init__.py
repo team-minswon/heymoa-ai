@@ -163,7 +163,13 @@ def _start_prompt_audit(
     """
     if not settings.tracing_enabled:
         return None
-    return asyncio.create_task(drift.watch(ProductionPrompts(policies.prompt_fetch), fallbacks))
+    return asyncio.create_task(
+        drift.watch(
+            ProductionPrompts(policies.prompt_fetch),
+            fallbacks,
+            policies.prompt_fetch.audit_interval_seconds,
+        )
+    )
 
 
 def _start_live_dispatch(

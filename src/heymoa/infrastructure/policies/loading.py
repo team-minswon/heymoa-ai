@@ -21,6 +21,7 @@ from heymoa.application.policies.classification import LiveContextPolicy
 from heymoa.application.policies.gateway import GatewayPolicy
 from heymoa.application.policies.nodes import ModelSpec
 from heymoa.application.policies.runtime import (
+    CandidateFeedPolicy,
     DatabasePolicy,
     IndexingPolicy,
     LiveLanePolicy,
@@ -50,6 +51,7 @@ class Manifest(BaseModel):
     gateway: GatewayPolicy
     database: DatabasePolicy
     live: LiveLanePolicy
+    candidate_feed: CandidateFeedPolicy
     indexing: IndexingPolicy
     prompt_fetch: PromptFetchPolicy
     policies: PolicyFiles
@@ -62,6 +64,7 @@ class Policies:
     gateway: GatewayPolicy
     database: DatabasePolicy
     lane: LiveLanePolicy
+    candidate_feed: CandidateFeedPolicy
     indexing: IndexingPolicy
     prompt_fetch: PromptFetchPolicy
     chat: ChatPolicy
@@ -91,6 +94,7 @@ def load_policies(path: Path | None = None) -> Policies:
         gateway=manifest.gateway,
         database=manifest.database,
         lane=manifest.live,
+        candidate_feed=manifest.candidate_feed,
         indexing=manifest.indexing,
         prompt_fetch=manifest.prompt_fetch,
         chat=_load(ChatPolicy, files.chat, beside),
