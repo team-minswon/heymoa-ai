@@ -10,10 +10,12 @@ __all__ = ["PgTrigramSearch"]
 
 _SEARCH = text(
     """
-    SELECT note_id, text, start_ms, similarity(text, :query) AS score
-    FROM transcript_embeddings
+    SELECT note_id, text,
+           COALESCE(CAST(metadata->>'start_ms' AS bigint), 0) AS start_ms,
+           similarity(text, :query) AS score
+    FROM transcript_units
     WHERE note_id = ANY(:note_ids) AND text % :query
-    ORDER BY score DESC, note_id, chunk_index
+    ORDER BY score DESC, note_id, id
     LIMIT :limit
     """
 )
@@ -21,6 +23,9 @@ _SEARCH = text(
 
 `WHERE similarity(...) >= 문턱`으로 쓰면 전수 계산이라 질의당 5초입니다. 문턱은
 `pg_trgm.similarity_threshold`로 세션에 걸고 연산자가 그것을 읽습니다.
+
+`start_ms` 는 두 lane 의 행에 다 있습니다 — 커터는 조각의 시각을, 실시간 배치는 그 구간
+첫 발화의 `startedAtMs` 를 기록할 때 같이 남깁니다. 시각이 없는 행만 0 으로 나갑니다.
 """
 
 

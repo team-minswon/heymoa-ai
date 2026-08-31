@@ -4,7 +4,9 @@ import os
 import subprocess
 from pathlib import Path
 
+import pytest
 from sqlalchemy import create_engine, text
+from sqlalchemy.exc import IntegrityError
 
 ROOT = Path(__file__).resolve().parents[2]
 
@@ -202,30 +204,69 @@ def test_비밀번호에_퍼센트가_있어도_마이그레이션이_뜬다() -
     assert "interpolation" not in result.stderr.lower(), result.stderr
 
 
-def test_임베딩_테이블의_인덱스와_제약이_실제로_생긴다(migrated: str) -> None:
-    """**셋 다 없어도 나머지 테스트는 전부 초록입니다.** 그래서 여기서 직접 봅니다.
+def test_표준_단위_테이블의_인덱스와_제약이_실제로_생긴다(migrated: str) -> None:
+    """**넷 다 없어도 나머지 테스트는 전부 초록입니다.** 그래서 여기서 직접 봅니다.
 
-    `UNIQUE`는 재적재에서 DELETE가 빠진 경로가 생겼을 때 조용히 중복되는 대신 터지게 하는
-    안전망이고, HNSW는 **지금 만들어야** 하는 것입니다 — 데이터가 쌓인 뒤에 만들면 락이 걸립니다.
+    부분 UNIQUE는 같은 배치 구간이 두 번 들어오는 것을 막는 안전망이고, HNSW와 GIN은
+    **표를 만들 때** 만들어야 하는 것입니다 — 데이터가 쌓인 뒤에 만들면 락이 걸립니다.
+    """
+    indexes = _indexes(migrated, "transcript_units")
+
+    assert "uq_transcript_units_batch_range" in indexes
+    assert "ix_transcript_units_range" in indexes
+    assert "gin_trgm_ops" in indexes.get("ix_transcript_units_trgm", "")
+    assert "hnsw" in indexes.get("ix_transcript_units_hnsw", ""), (
+        "HNSW가 아니면 벡터 검색이 순차 스캔으로 떨어집니다"
+    )
+
+
+def test_후보_색인의_표면형과_의미_축_인덱스가_실제로_생긴다(migrated: str) -> None:
+    indexes = _indexes(migrated, "candidate_index")
+
+    assert "gin_trgm_ops" in indexes.get("ix_candidate_index_trgm", "")
+    assert "hnsw" in indexes.get("ix_candidate_index_hnsw", "")
+
+
+def test_식별자_축에는_인덱스를_안_건다(migrated: str) -> None:
+    """**질의에 없는 조건으로 인덱스를 만들지 않습니다** (`persistence.md`).
+
+    식별자 축은 `max(unnest(evidence_sequences))` 로 순위를 내는 랭킹 축이라 인덱스가
+    도울 수 있는 모양이 아닙니다. 겹침(`&&`) 질의가 생기면 그때 걸고 이 검사를 고칩니다.
+    """
+    indexes = _indexes(migrated, "candidate_index")
+
+    assert not any("evidence_sequences" in definition for definition in indexes.values())
+
+
+def test_이_배포는_옛_임베딩_테이블을_안_지운다(migrated: str) -> None:
+    """**파괴적 마이그레이션은 앱 배포와 분리합니다** (`deploy/README.md`).
+
+    `deploy.sh` 가 마이그레이션을 컨테이너 교체보다 먼저 돌리므로, 같은 배포에서 지우면
+    아직 도는 옛 앱이 `UndefinedTable` 로 죽고 롤백도 못 삽니다. 코드는 이미 이 표를
+    안 읽으니 한 릴리스 동안 남아 있기만 합니다.
+
+    **되돌리는 조건:** 이 판이 운영에 올라간 것을 확인한 다음 배포에서 drop 마이그레이션을
+    올리고, 그때 이 검사를 지웁니다.
     """
     engine = create_engine(migrated)
     with engine.connect() as conn:
-        indexes = {
-            row[0]: row[1]
-            for row in conn.execute(
-                text(
-                    "SELECT indexname, indexdef FROM pg_indexes "
-                    "WHERE tablename = 'transcript_embeddings'"
-                )
-            ).fetchall()
-        }
+        present = conn.scalar(
+            text("SELECT to_regclass('public.transcript_embeddings') IS NOT NULL")
+        )
     engine.dispose()
 
-    assert "uq_transcript_embeddings_note_chunk" in indexes
-    assert "ix_transcript_embeddings_note_id" in indexes
-    assert "hnsw" in indexes.get("ix_transcript_embeddings_hnsw", ""), (
-        "HNSW가 아니면 벡터 검색이 순차 스캔으로 떨어집니다"
-    )
+    assert present is True
+
+
+def _indexes(url: str, table: str) -> dict[str, str]:
+    engine = create_engine(url)
+    with engine.connect() as conn:
+        rows = conn.execute(
+            text("SELECT indexname, indexdef FROM pg_indexes WHERE tablename = :table"),
+            {"table": table},
+        ).fetchall()
+    engine.dispose()
+    return {row[0]: row[1] for row in rows}
 
 
 def test_실시간_Context_진행과_attempt_ledger가_생긴다(migrated: str) -> None:
@@ -339,3 +380,109 @@ def test_0008은_빈_ledger에서만_downgrade된다(migrated: str) -> None:
     _alembic(migrated, "upgrade", "head")
     assert progress_table is None
     assert attempt_table is None
+
+
+def test_0009가_옛_chunk를_표준_단위로_이관한다(migrated: str) -> None:
+    """검색 연속성은 지키고 segment 연결은 새 행부터입니다.
+
+    옛 행에는 `chunk_index`·`start_ms` 밖에 없어 segment 로 되짚을 수 없습니다. 이관이
+    빠지면 지난 회의가 채팅 검색에서 통째로 사라집니다.
+    """
+    _alembic(migrated, "downgrade", "0008")
+    engine = create_engine(migrated)
+    with engine.begin() as conn:
+        conn.execute(
+            text(
+                "INSERT INTO transcript_embeddings"
+                " (note_id, chunk_index, text, start_ms, embedding)"
+                " VALUES ('0HZX2K7M9Q4AF', 3, '옛 조각', 4200, :vector)"
+            ),
+            {"vector": "[" + ",".join(["0.1"] * 1536) + "]"},
+        )
+    engine.dispose()
+
+    _alembic(migrated, "upgrade", "head")
+
+    engine = create_engine(migrated)
+    with engine.connect() as conn:
+        row = conn.execute(
+            text(
+                "SELECT note_id, kind, segment_ids, from_sequence, text,"
+                " metadata->>'chunk_index', metadata->>'start_ms'"
+                " FROM transcript_units"
+            )
+        ).one()
+    engine.dispose()
+
+    assert tuple(row) == ("0HZX2K7M9Q4AF", "CHUNK", [], None, "옛 조각", "3", "4200")
+
+
+def test_0009는_같은_배치_구간을_두_번_안_쌓는다(migrated: str) -> None:
+    """apply 재전송이 실제로 그 경로입니다. 부분 unique 색인이 두 벌을 막습니다."""
+    engine = create_engine(migrated)
+    insert = text(
+        "INSERT INTO transcript_units (note_id, kind, from_sequence, to_sequence, text)"
+        " VALUES ('0HZX2K7M9Q4AF', 'BATCH', 1, 4, '배치 원문')"
+    )
+    with engine.begin() as conn:
+        conn.execute(insert)
+    with engine.begin() as conn, pytest.raises(IntegrityError):
+        conn.execute(insert)
+    engine.dispose()
+
+
+def test_피드_선정_인덱스가_실제로_생긴다(migrated: str) -> None:
+    """**없으면 매 주기가 영구 원장 전체를 훑습니다.**
+
+    `live_context_progress` 는 끝난 회의가 계속 쌓이는 표라, 부분 색인의 predicate 가
+    실제 조회 조건과 같아야 남는 것이 "아직 받을 회의" 뿐이 됩니다.
+    """
+    indexes = _indexes(migrated, "live_context_progress")
+
+    definition = indexes.get("ix_live_context_progress_feed", "")
+    assert "feed_stopped" in definition and "ACTIVE" in definition
+
+
+def test_0009가_소비자_없는_옛_회의를_정지로_채운다(migrated: str) -> None:
+    """**기본값 false 로 두면 업그레이드가 과거 회의 전체를 피드 대상으로 만듭니다.**
+
+    운영 DB 에는 끝난 회의가 쌓여 있어서, 그대로 켜면 전 회의 백필과 임베딩 재구매가
+    한꺼번에 터집니다. 소비자(shortlist)가 없는 회의는 처음부터 정지 상태여야 합니다.
+    """
+    _alembic(migrated, "downgrade", "0008")
+    engine = create_engine(migrated)
+    with engine.begin() as conn:
+        for note_id, watermark, boundary, lane, failure in (
+            ("0HZX2K7M9Q4A1", 3, None, "ACTIVE", None),
+            ("0HZX2K7M9Q4A2", 2, 5, "ACTIVE", None),
+            ("0HZX2K7M9Q4A3", 5, 5, "ACTIVE", None),
+            ("0HZX2K7M9Q4A4", 1, None, "BLOCKED_AUTH", "LiveAuthError"),
+        ):
+            conn.execute(
+                text(
+                    "INSERT INTO live_context_progress"
+                    " (note_id, watermark_sequence, boundary_sequence, lane_status, lane_failure)"
+                    " VALUES (:n, :w, :b, :l, :f)"
+                ),
+                {"n": note_id, "w": watermark, "b": boundary, "l": lane, "f": failure},
+            )
+    engine.dispose()
+
+    _alembic(migrated, "upgrade", "head")
+
+    engine = create_engine(migrated)
+    with engine.connect() as conn:
+        stopped = {
+            str(row[0]): bool(row[1])
+            for row in conn.execute(
+                text("SELECT note_id, feed_stopped FROM live_context_progress ORDER BY note_id")
+            ).fetchall()
+        }
+    engine.dispose()
+
+    assert stopped == {
+        "0HZX2K7M9Q4A1": False,
+        "0HZX2K7M9Q4A2": False,
+        "0HZX2K7M9Q4A3": True,
+        "0HZX2K7M9Q4A4": True,
+    }

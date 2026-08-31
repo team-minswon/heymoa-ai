@@ -53,7 +53,7 @@ def _retrieved(*heads: CandidateHead) -> Retrieved:
     return Retrieved(
         heads=heads,
         items=tuple(
-            ShortlistedCandidate(head.ordinal, head.candidate_id, SelectionChannel.RECENCY)
+            ShortlistedCandidate(head.ordinal, head.candidate_id, SelectionChannel.IDENTIFIER)
             for head in heads
         ),
     )

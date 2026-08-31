@@ -15,6 +15,7 @@ from langchain_core.runnables.utils import coro_with_context
 
 from heymoa.application.dto.live_context import ClassificationResult, ClassificationSnapshot
 from heymoa.application.dto.snapshot_validation import SnapshotValidationError
+from heymoa.application.interfaces.context_index import ShortlistIndex
 from heymoa.application.interfaces.live.classifier import ContextClassifier
 from heymoa.application.interfaces.live.errors import (
     LiveAuthError,
@@ -25,7 +26,7 @@ from heymoa.application.interfaces.live.tokenizer import TokenCodec
 from heymoa.application.policies.classification import ClassificationPolicy, LiveContextSpec
 from heymoa.application.policies.nodes import Effort, NodeSpec
 from heymoa.infrastructure.agent.live.graph import build_live_context_graph
-from heymoa.infrastructure.agent.live.inputs.vectors import VectorCache
+from heymoa.infrastructure.agent.live.inputs.vectors import QueryVectors
 from heymoa.infrastructure.agent.live.state import RESULT, RUN_KEY, SNAPSHOT
 from heymoa.infrastructure.llm.failures import FailureKind, translate
 from heymoa.infrastructure.llm.prompts import PromptSource
@@ -47,9 +48,10 @@ class LiveContextClassifier(ContextClassifier):
         policy: ClassificationPolicy,
         callbacks: Callbacks = list,
         *,
+        index: ShortlistIndex,
         model_observer: LiveClassifierObserver | None = None,
         monotonic: Callable[[], float] = time.perf_counter,
-        vectors: VectorCache | None = None,
+        vectors: QueryVectors | None = None,
     ) -> None:
         self._model_observer = model_observer or LiveClassifierObserver()
         self._monotonic = monotonic
@@ -59,6 +61,7 @@ class LiveContextClassifier(ContextClassifier):
             tokenizer,
             policy,
             model_spec,
+            index,
             self._model_callbacks,
             vectors=vectors,
         )
@@ -193,11 +196,12 @@ def build_live_context_classifier(
     models: ModelRegistry,
     prompts: PromptSource,
     deployed: LiveContextSpec,
+    index: ShortlistIndex,
     tokenizer: TokenCodec | None = None,
     callbacks: Callbacks = list,
     *,
     model_observer: LiveClassifierObserver | None = None,
-    vectors: VectorCache | None = None,
+    vectors: QueryVectors | None = None,
     effort: Effort | None = None,
     shortlist_items: int | None = None,
     window_tokens: int | None = None,
@@ -207,11 +211,11 @@ def build_live_context_classifier(
     `effort`·`shortlist_items`·`window_tokens` 는 계측용 override 입니다. 안 주면
     배포값을 씁니다.
 
-    `vectors` 를 주면 검색이 의미 축까지 세 축으로 돕니다. 안 주면 최근·키워드 두 축입니다
-    — 임베딩이 없거나 실패해도 cycle 이 죽지 않습니다.
+    `vectors` 를 주면 검색이 의미 축까지 세 축으로 돕니다. 안 주면 표면형·식별자 두
+    축입니다 — 임베딩이 없거나 실패해도 cycle 이 죽지 않습니다.
 
-    **`VectorCache` 를 여기서 만들지 않습니다.** 부르는 쪽이 만들어 참조를 쥐고 있어야
-    소요 표본(`elapsed_ms`)을 읽을 수 있습니다.
+    **`QueryVectors` 를 여기서 만들지 않습니다.** 부르는 쪽이 만들어 참조를 쥐고 있어야
+    소요 표본(`query_ms`)을 읽을 수 있습니다.
     """
     # `effort` override 는 **재보기 위한 것**입니다. 같은 표본을 다른 강도로 돌려야
     # 강도가 행동을 바꾸는지 갈립니다.
@@ -233,6 +237,7 @@ def build_live_context_classifier(
         tokenizer or TiktokenCodec(),
         policy,
         callbacks,
+        index=index,
         model_observer=model_observer,
         vectors=vectors,
     )

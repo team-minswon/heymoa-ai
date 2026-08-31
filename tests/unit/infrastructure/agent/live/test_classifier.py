@@ -41,6 +41,7 @@ from heymoa.infrastructure.llm.prompts import StaticPrompts
 from heymoa.infrastructure.llm.registry import ModelRegistry
 from heymoa.infrastructure.observability.live_classifier import LiveClassifierObserver
 from heymoa.infrastructure.policies.loading import load_policies
+from tests.doubles.ports import SnapshotShortlistIndex
 
 DEPLOYED = load_policies().live.context
 SPEC = NodeSpec(model="model-v1", effort=Effort.NONE, prompt="live/context")
@@ -181,6 +182,7 @@ def _classifier(
         WordCodec(),
         ClassificationPolicy(max_window_tokens=300),
         callbacks,
+        index=SnapshotShortlistIndex(_snapshot().candidates),
         model_observer=model_observer,
     )
 
@@ -453,7 +455,7 @@ async def test_정상_empty_output을_빈_성공으로_보존한다() -> None:
     digest = hashlib.sha256(b"system prompt").hexdigest()
     assert result.prompt_version == f"sha256:{digest}"
     assert result.tokenizer_version == "test:word"
-    assert result.shortlist[0].channel is SelectionChannel.RECENCY
+    assert result.shortlist[0].channel is SelectionChannel.SURFACE
 
 
 def test_policy와_model_spec의_prompt가_다르면_조립을_거부한다() -> None:
@@ -466,6 +468,7 @@ def test_policy와_model_spec의_prompt가_다르면_조립을_거부한다() ->
             PROMPTS,
             WordCodec(),
             ClassificationPolicy(),
+            index=SnapshotShortlistIndex(),
         )
 
     assert model.calls == 0
@@ -494,6 +497,7 @@ async def test_production_factory는_canonical_model과_tokenizer를_같이_조�
         cast(ModelRegistry, registry),
         StaticPrompts({DEPLOYED.prompt: "system prompt"}),
         DEPLOYED,
+        SnapshotShortlistIndex(_snapshot().candidates),
     )
 
     result = await classifier.classify(_snapshot(), run_key="0K9GVJT2C4Q2A")
@@ -525,6 +529,7 @@ async def test_production_factory는_주입한_tokenizer를_graph와_공유한�
         cast(ModelRegistry, RecordingRegistry()),
         StaticPrompts({DEPLOYED.prompt: "system prompt"}),
         DEPLOYED,
+        SnapshotShortlistIndex(_snapshot().candidates),
         tokenizer=WordCodec(),
     )
 

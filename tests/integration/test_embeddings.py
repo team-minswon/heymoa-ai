@@ -20,7 +20,7 @@ from heymoa.infrastructure.persistence.engine import create_engine as create_asy
 from heymoa.infrastructure.persistence.engine import create_session_factory
 from heymoa.infrastructure.persistence.search import (
     PgTranscriptIndex,
-    TranscriptEmbeddingRow,
+    TranscriptUnitRow,
 )
 from heymoa.infrastructure.policies.loading import load_policies
 from tests.doubles.assembly import FakeEmbeddings
@@ -38,7 +38,7 @@ OTHER_NOTE = "0NOTE00000002"
 def embeddings_db(schema: str) -> Iterator[str]:
     engine = create_engine(schema)
     with engine.begin() as conn:
-        conn.execute(text("TRUNCATE transcript_embeddings"))
+        conn.execute(text("TRUNCATE transcript_units"))
     engine.dispose()
     yield schema
 
@@ -63,8 +63,8 @@ async def _count(factory: async_sessionmaker[AsyncSession], note_id: str) -> int
         return (
             await session.scalar(
                 select(func.count())
-                .select_from(TranscriptEmbeddingRow)
-                .where(TranscriptEmbeddingRow.note_id == note_id)
+                .select_from(TranscriptUnitRow)
+                .where(TranscriptUnitRow.note_id == note_id)
             )
             or 0
         )
@@ -162,8 +162,10 @@ async def test_청크_시각과_번호가_그대로_저장된다(
     with engine.begin() as conn:
         rows = conn.execute(
             text(
-                "SELECT chunk_index, start_ms FROM transcript_embeddings "
-                "WHERE note_id = :n ORDER BY chunk_index"
+                "SELECT CAST(metadata->>'chunk_index' AS int),"
+                " CAST(metadata->>'start_ms' AS bigint)"
+                " FROM transcript_units WHERE note_id = :n"
+                " ORDER BY CAST(metadata->>'chunk_index' AS int)"
             ),
             {"n": NOTE_ID},
         ).fetchall()
@@ -251,7 +253,7 @@ async def test_같은_노트에_두_분석이_동시에_와도_최신이_남는�
     sync = create_engine(embeddings_db)
     with sync.begin() as conn:
         rows = conn.execute(
-            text("SELECT text FROM transcript_embeddings WHERE note_id = :n"), {"n": NOTE_ID}
+            text("SELECT text FROM transcript_units WHERE note_id = :n"), {"n": NOTE_ID}
         ).fetchall()
     sync.dispose()
     await engine.dispose()

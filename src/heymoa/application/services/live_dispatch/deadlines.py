@@ -8,6 +8,7 @@ from anyio.lowlevel import checkpoint
 
 from heymoa.application.dto.live_transitions import DurableTransition
 from heymoa.application.interfaces.live.progress import LiveProgressRepository
+from heymoa.application.services.live_dispatch.models import ShortlistReport
 
 DEADLINE_SECONDS = 8.0
 RECONCILIATION_SECONDS = 1.0
@@ -31,6 +32,15 @@ class CycleIntent:
     아무 흔적을 안 남기므로, 여기 안 실으면 server 장애가 모든 회의에 번져도 실패율이
     안 오릅니다.
     """
+    unit_record_failure: str | None = None
+    """표준 단위 기록이 실패한 유형입니다.
+
+    **`failure` 에 실을 수 없습니다.** 그 칸은 attempt 의 실패이고, 기록은 부가물이라
+    실패해도 apply 결과가 그대로 서야 합니다. 갈라 두지 않으면 색인이 못 쓴 것이
+    분류 실패로 집계됩니다.
+    """
+    shortlist: ShortlistReport | None = None
+    """이번 cycle 의 선별 결과입니다. 모델이 답한 뒤에만 채워집니다."""
 
 
 class CycleRunner:

@@ -8,12 +8,26 @@ from heymoa.application.interfaces.live.progress import LiveProgressRepository
 from heymoa.application.interfaces.live.runs import LiveRuns
 from heymoa.application.interfaces.live.source import LiveSource
 from heymoa.application.interfaces.locking import SingleFlight
+from heymoa.application.interfaces.transcript_units import BatchUnit, TranscriptUnits
 from heymoa.application.services.live_dispatch.deadlines import Deadline
 from tests.unit.application.live.dispatch.data import *
 
 
 def _reconciliation_deadline(seconds: float) -> AbstractContextManager[CancelScope]:
     return fail_after(seconds, shield=True)
+
+
+class _RecordingUnits(TranscriptUnits):
+    def __init__(self, error: BaseException | None = None, *, superseded: bool = False) -> None:
+        self.recorded: list[BatchUnit] = []
+        self._error = error
+        self._superseded = superseded
+
+    async def record_batch(self, unit: BatchUnit) -> bool:
+        self.recorded.append(unit)
+        if self._error is not None:
+            raise self._error
+        return not self._superseded
 
 
 class _ScriptedRuns(FakeLiveRuns):
@@ -168,6 +182,7 @@ def _service(
     deadlines: Deadline | None = None,
     reconcile_deadlines: Deadline | None = None,
     running: SingleFlight | None = None,
+    units: TranscriptUnits | None = None,
     enabled: bool = True,
     max_concurrency: int = 4,
 ) -> LiveDispatchService:
@@ -179,8 +194,9 @@ def _service(
         repository or FakeLiveProgressRepository(),
         _Tokenizer(),
         running or Running(),
+        units or _RecordingUnits(),
         clock=clock or _Clock(NOW, NOW, COMPLETED),
-        monotonic=monotonic or _Monotonic(*range(100)),
+        monotonic=monotonic or _Monotonic(*range(200)),
         run_key_factory=run_keys or _RunKeys(RUN),
         deadline=deadlines or _Deadlines(),
         reconciliation_deadline=reconcile_deadlines or _reconciliation_deadline,
@@ -198,6 +214,7 @@ __all__ = [
     "_Crash",
     "_CrashAfterPrepared",
     "_RecordingRepository",
+    "_RecordingUnits",
     "_take",
     "_service",
 ]

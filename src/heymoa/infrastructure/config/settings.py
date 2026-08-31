@@ -107,7 +107,11 @@ class ServerSettings(EnvSettings):
 
 
 class RuntimeSettings(EnvSettings):
-    """배포마다 켜고 끄는 스위치입니다. 값은 여기 없습니다 — `policies/heymoa.yml`이 갖습니다."""
+    """배포마다 켜고 끄는 스위치입니다.
+
+    바꾸면 동작이 바뀌는 값은 `policies/heymoa.yml`이 갖습니다. 후보 피드 주기가 아직
+    여기 있는 것은 APP-514가 들여온 값이라서이고, 옮기는 것은 그쪽 범위입니다.
+    """
 
     live_context_enabled: bool = Field(default=False, alias="LIVE_CONTEXT_ENABLED")
     """실시간 lane 을 켭니다.
@@ -120,6 +124,15 @@ class RuntimeSettings(EnvSettings):
     **멈추는 범위가 어긋난 자리에 따라 다릅니다.** 회의 하나의 응답이면 그 lane 만
     `BLOCKED_CONTRACT` 로 서고, 회의 목록 응답이면 그 tick 이 통째로 멈춰 모든 회의가
     한 주기를 건너뜁니다."""
+
+    candidate_feed_interval_seconds: float = Field(
+        default=5.0, gt=0, alias="CANDIDATE_FEED_INTERVAL_SECONDS"
+    )
+    """후보 피드를 얼마나 자주 소비하나입니다.
+
+    **dispatch 주기(1초)보다 깁니다.** 후보 색인이 한두 cycle 늦는 것은 신선도 판정이
+    받아내고, 짧게 잡으면 회의 수만큼 server 왕복이 그대로 늡니다. 신선도 제외 건수가
+    상시로 뜨면 이 값을 내립니다."""
 
 
 class ObservabilitySettings(EnvSettings):

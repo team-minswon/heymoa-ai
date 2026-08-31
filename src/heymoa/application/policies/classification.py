@@ -48,9 +48,12 @@ class ClassificationPolicy:
     팔로 갈라 재야 하는 자리이고, 그래서 상수가 아니라 정책입니다.
     """
     prompt: str = "live/context"
-    shortlist_version: str = "v3"
-    """v3 는 축(최근·키워드·의미)을 RRF 로 합치는 판입니다. v1 의 가중합과 채널 쿼터를
-    버렸습니다 — 상수 넷이 검증된 적이 없고 두 축이 상관돼 같은 것을 두 번 셌습니다."""
+    shortlist_version: str = "v4"
+    """v4 는 축(표면형·의미·식별자)을 **색인이 재고** RRF 로 합치는 판입니다.
+
+    v3 는 같은 RRF 였지만 재료가 snapshot 이 매 배치 다시 싣는 후보 전문이었고, 어휘 축을
+    수제 3-gram 으로 쟀습니다. v4 는 세 축 전부를 후보 색인이 재고, 색인이 snapshot 보다
+    낡은 후보는 그 cycle 에서 뺍니다."""
 
 
 class LiveContextSpec(NodeSpec):
