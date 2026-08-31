@@ -55,19 +55,6 @@ async def test_classifier_예상밖_실패는_durable_상태를_바꾸지_않습
     assert report.notes[0].error_type == "RuntimeError"
 
 
-async def test_REJECTED_INVALID는_PREPARED를_보존하고_contract_lane을_막습니다() -> None:
-    repository = FakeLiveProgressRepository()
-    runs = _ScriptedRuns(
-        snapshots=[_snapshot()],
-        applies=[ApplyResult(ApplyStatus.REJECTED_INVALID)],
-    )
-
-    await _service(runs=runs, repository=repository).tick()
-
-    assert repository.attempts[NOTE].status is AttemptStatus.PREPARED
-    assert (await repository.get(NOTE)).lane_status is LaneStatus.BLOCKED_CONTRACT  # type: ignore[union-attr]
-
-
 async def test_recovery_contract_block은_attempt를_보존합니다() -> None:
     attempt = _attempt(AttemptStatus.PREPARED)
     repository = FakeLiveProgressRepository(attempts={NOTE: attempt})

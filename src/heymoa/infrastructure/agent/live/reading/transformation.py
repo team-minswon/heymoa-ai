@@ -28,6 +28,7 @@ from heymoa.infrastructure.agent.live.reading.validation import (
     resolve_target,
     validate_changed_content,
     validate_content,
+    validate_roles,
 )
 
 
@@ -55,6 +56,7 @@ def _resolve_create(
     policy: ClassificationPolicy,
 ) -> CreateDelta:
     evidence, anchors = resolve_provenance(model.evidence, model.context_anchors, lines)
+    validate_roles(model.operation, model.evidence)
     return CreateDelta(
         output_ordinal,
         CandidateKind(model.result_kind),
@@ -88,6 +90,7 @@ def _resolve_target_change(
     policy: ClassificationPolicy,
 ) -> ResolvedDelta:
     evidence, anchors = resolve_provenance(model.evidence, model.context_anchors, lines)
+    validate_roles(model.operation, model.evidence)
     common = (output_ordinal, head.candidate_id, model.expected_target_revision)
     if isinstance(model, ModelAmendDelta):
         content = validate_changed_content(model.content, head, tokenizer, policy)
@@ -118,5 +121,6 @@ def _resolve_results(
             raise InvalidDeltaError(DropReason.OPERATION_INVARIANT)
         identities.add(identity)
         evidence, anchors = resolve_provenance(item.evidence, item.context_anchors, lines)
+        validate_roles(model.operation, item.evidence)
         resolved.append(ResolveResult(result_ordinal, kind, content, evidence, anchors))
     return tuple(resolved)
