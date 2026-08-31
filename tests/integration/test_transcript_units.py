@@ -60,6 +60,16 @@ async def _covered(url: str, segment_ids: tuple[str, ...] = (str(SEGMENT),)) -> 
         await engine.dispose()
 
 
+def _fill_embeddings(url: str) -> None:
+    engine = create_engine(url)
+    with engine.begin() as conn:
+        conn.execute(
+            text("UPDATE transcript_units SET embedding = CAST(:vector AS vector)"),
+            {"vector": str([0.1] * 1536)},
+        )
+    engine.dispose()
+
+
 @pytest.fixture
 def empty(schema: str) -> Iterator[str]:
     engine = create_engine(schema)
@@ -120,6 +130,7 @@ async def test_전사_segment를_모두_덮으면_커터를_건너뜁니다(
 ) -> None:
     await units.record_batch(_unit(from_sequence=1, to_sequence=2))
     await units.record_batch(_unit("꼬리 구간", from_sequence=3, to_sequence=5, segment=TAIL))
+    _fill_embeddings(empty)
 
     assert await _covered(empty, (str(SEGMENT), str(TAIL))) is True
 
@@ -188,3 +199,21 @@ async def test_커터가_전량을_다시_쓸_때_실시간_단위를_지웁니�
     sync.dispose()
 
     assert kinds == ["CHUNK"]
+
+
+async def test_임베딩이_덜_끝난_회의는_커터가_돕니다(units: PgTranscriptUnits, empty: str) -> None:
+    """**BATCH 행은 임베딩 없이 먼저 섭니다.**
+
+    마지막 apply 직후가 그 상태인데, 그때 커터를 건너뛰면 벡터 lane 이 `embedding IS NOT
+    NULL` 로 거르므로 그 회의가 의미 검색에서 통째로 빕니다.
+    """
+    await units.record_batch(_unit())
+
+    assert await _covered(empty) is False
+
+
+async def test_임베딩이_다_채워지면_커터를_건너뜁니다(units: PgTranscriptUnits, empty: str) -> None:
+    await units.record_batch(_unit())
+    _fill_embeddings(empty)
+
+    assert await _covered(empty) is True
