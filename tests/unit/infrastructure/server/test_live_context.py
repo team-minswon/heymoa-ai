@@ -142,6 +142,15 @@ async def test_snapshot은_범위와_server가_만든_전체_snapshot을_옮깁�
     assert snapshot.boundary_sequence == 2
 
 
+async def test_배치_발화의_시작_시각을_싣습니다() -> None:
+    """**검색 결과의 시각이 여기서 옵니다.** 버리면 그 배치가 [00:00] 으로 보입니다."""
+    context, _ = _context(_reply(SNAPSHOT))
+
+    snapshot = await context.snapshot(parse_tsid(NOTE_ID), from_sequence=2, to_sequence=2)
+
+    assert snapshot.batch[0].started_at_ms == 1500
+
+
 @pytest.mark.parametrize(
     ("from_sequence", "to_sequence", "expected_query"),
     [

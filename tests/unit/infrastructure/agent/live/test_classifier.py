@@ -41,6 +41,7 @@ from heymoa.infrastructure.llm.prompts import StaticPrompts
 from heymoa.infrastructure.llm.registry import ModelRegistry
 from heymoa.infrastructure.observability.live_classifier import LiveClassifierObserver
 from heymoa.infrastructure.policies.live import LIVE_CONTEXT_NODE
+from tests.doubles.ports import SnapshotShortlistIndex
 
 SPEC = NodeSpec(model="model-v1", effort=Effort.NONE, prompt="live/context")
 PROMPTS = StaticPrompts({"live/context": "system prompt"})
@@ -180,6 +181,7 @@ def _classifier(
         WordCodec(),
         ClassificationPolicy(max_window_tokens=300),
         callbacks,
+        index=SnapshotShortlistIndex(_snapshot().candidates),
         model_observer=model_observer,
     )
 
@@ -454,7 +456,7 @@ async def test_정상_empty_output을_빈_성공으로_보존한다() -> None:
     digest = hashlib.sha256(b"system prompt").hexdigest()
     assert result.prompt_version == f"sha256:{digest}"
     assert result.tokenizer_version == "test:word"
-    assert result.shortlist[0].channel is SelectionChannel.RECENCY
+    assert result.shortlist[0].channel is SelectionChannel.SURFACE
 
 
 def test_policy와_model_spec의_prompt가_다르면_조립을_거부한다() -> None:
@@ -467,6 +469,7 @@ def test_policy와_model_spec의_prompt가_다르면_조립을_거부한다() ->
             PROMPTS,
             WordCodec(),
             ClassificationPolicy(),
+            index=SnapshotShortlistIndex(),
         )
 
     assert model.calls == 0
@@ -495,6 +498,7 @@ async def test_production_factory는_canonical_model과_tokenizer를_같이_조�
     classifier = build_live_context_classifier(
         cast(ModelRegistry, registry),
         StaticPrompts({LIVE_CONTEXT_NODE.prompt: "system prompt"}),
+        SnapshotShortlistIndex(_snapshot().candidates),
     )
 
     result = await classifier.classify(_snapshot(), run_key="0K9GVJT2C4Q2A")
@@ -526,6 +530,7 @@ async def test_production_factory는_주입한_tokenizer를_graph와_공유한�
     classifier = build_live_context_classifier(
         cast(ModelRegistry, RecordingRegistry()),
         StaticPrompts({LIVE_CONTEXT_NODE.prompt: "system prompt"}),
+        SnapshotShortlistIndex(_snapshot().candidates),
         tokenizer=WordCodec(),
     )
 

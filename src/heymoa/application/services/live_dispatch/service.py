@@ -38,6 +38,7 @@ from heymoa.application.interfaces.live.runs import LiveRuns
 from heymoa.application.interfaces.live.source import LiveSource
 from heymoa.application.interfaces.live.tokenizer import TokenCodec
 from heymoa.application.interfaces.locking import SingleFlight
+from heymoa.application.interfaces.transcript_units import TranscriptUnits
 from heymoa.application.policies.live_batching import select_batch
 from heymoa.application.services.live_dispatch.candidates import (
     DispatchCandidate,
@@ -91,6 +92,7 @@ class LiveDispatchService:
         repository: LiveProgressRepository,
         tokenizer: TokenCodec,
         running: SingleFlight,
+        units: TranscriptUnits,
         *,
         clock: Callable[[], datetime] | None = None,
         monotonic: Callable[[], float] = time.perf_counter,
@@ -122,6 +124,7 @@ class LiveDispatchService:
             classifier,
             codec,
             repository,
+            units,
             self._clock,
             deadline,
             reconciliation_deadline,
@@ -276,6 +279,8 @@ class LiveDispatchService:
             attempt_status=outcome.attempt_status,
             lane_status=outcome.lane_status,
             error_type=outcome.error_type,
+            unit_record_error_type=outcome.unit_record_error_type,
+            shortlist=outcome.shortlist,
         )
 
     async def _start(
@@ -321,6 +326,8 @@ class LiveDispatchService:
             outcome.attempt_status,
             outcome.lane_status,
             error_type=outcome.error_type,
+            unit_record_error_type=outcome.unit_record_error_type,
+            shortlist=outcome.shortlist,
         )
 
     async def _load_page(

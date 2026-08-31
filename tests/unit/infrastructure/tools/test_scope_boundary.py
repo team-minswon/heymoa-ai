@@ -121,7 +121,7 @@ async def test_범위에_남의_워크스페이스_노트를_붙여도_검색이
     막는데, 검색의 **1차 패스**는 `turn.note_ids` 를 날것으로 씁니다.
 
     그리고 `NoteScope.workspace_id` 는 질의에 안 쓰입니다 —
-    `transcript_embeddings` 에 workspace 컬럼이 없어 `note_id in (...)` 하나로만 거릅니다.
+    `transcript_units` 에 workspace 컬럼이 없어 `note_id in (...)` 하나로만 거릅니다.
     **그래서 여기서 안 거르면 아무도 안 거릅니다.**
 
     spec 의 완료 기준: 「범위가 붙은 턴의 `transcripts.search` 가 범위 밖 회의록도 결과에

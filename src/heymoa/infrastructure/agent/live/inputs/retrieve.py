@@ -1,36 +1,18 @@
-import re
-from collections.abc import Callable, Iterable, Mapping
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
-from datetime import date
-from decimal import Decimal, InvalidOperation
-from math import sqrt
 from typing import Protocol
-from unicodedata import normalize
 
 from heymoa.application.dto.live_context import (
     CandidateHead,
     ClassificationSnapshot,
     ShortlistedCandidate,
 )
+from heymoa.application.identifiers.tsid import Tsid
+from heymoa.application.interfaces.context_index import IndexedCandidate
 from heymoa.application.policies.classification import ClassificationPolicy
 from heymoa.domain.value_objects.live_context import CandidateStatus, SelectionChannel
 
-__all__ = ["Retrieved", "Vectors", "retrieval_query", "retrieve"]
-
-_WORDS = re.compile(r"[^\W_]+", re.UNICODE)
-_ISO_DATE = re.compile(
-    r"(?<![A-Za-z0-9_])[0-9]{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12][0-9]|3[01])(?![A-Za-z0-9_])"
-)
-_ASCII_IDENTIFIER = re.compile(
-    r"(?<![A-Za-z0-9_])(?=[A-Za-z0-9._:/-]*[A-Za-z])"
-    r"(?:[A-Za-z0-9]+(?:[._:/-][A-Za-z0-9]+)+|"
-    r"(?=[A-Za-z0-9]*[0-9])[A-Za-z0-9]+|[A-Z]{2,}[A-Z0-9]*)"
-    r"(?![A-Za-z0-9_])"
-)
-_NUMBER = re.compile(
-    r"(?<![A-Za-z0-9_])[-+]?(?:[0-9]+(?:,[0-9]{3})*(?:\.[0-9]+)?|\.[0-9]+)"
-    r"(?:%|퍼센트)?(?![A-Za-z0-9_])"
-)
+__all__ = ["Retrieved", "retrieval_query", "retrieve"]
 
 
 class _TokenCodec(Protocol):
@@ -41,14 +23,12 @@ class _TokenCodec(Protocol):
 class Retrieved:
     heads: tuple[CandidateHead, ...]
     items: tuple[ShortlistedCandidate, ...]
+    stale_excluded: int = 0
+    """색인이 snapshot 보다 낡아서 이번 cycle 에서 뺀 후보 수입니다.
 
-
-@dataclass(frozen=True, slots=True)
-class Vectors:
-    """의미 축 재료입니다. 없으면 두 축으로 돕니다 — 기존 동기 호출이 그대로 삽니다."""
-
-    query: tuple[float, ...]
-    candidates: Mapping[int, tuple[float, ...]]
+    **상시로 뜨면 피드 주기를 줄여야 한다는 신호입니다.** 빠진 후보를 겨냥한 정정은
+    CREATE 중복으로 새로 섭니다.
+    """
 
 
 _RRF_K = 60
@@ -80,66 +60,97 @@ def retrieval_query(window_texts: tuple[str, ...], batch_texts: tuple[str, ...],
 
 def retrieve(
     snapshot: ClassificationSnapshot,
-    query: str,
+    measured: Sequence[IndexedCandidate],
     tokenizer: _TokenCodec,
     policy: ClassificationPolicy,
-    vectors: Vectors | None = None,
 ) -> Retrieved:
-    """세 축의 **순위**를 RRF 로 합칩니다.
+    """색인이 잰 세 축의 **순위**를 RRF 로 합칩니다.
 
-        최근    -last_evidence_sequence          방금 말한 것
-        키워드  단어 ∪ 식별자 Jaccard 와 3-gram containment 의 최댓값
-        의미    임베딩 cosine                     다른 말로 같은 것을 말한 것
+        표면형  후보 content 와 현재 배치의 trigram 유사도
+        의미    질의 임베딩과 후보 임베딩의 cosine
+        식별자  후보 근거의 sequence 가 현재 구간에 얼마나 가까운가
 
-    **질의는 raw 전사입니다.** 3축 설계는 detect 가 뽑은 정제 명제를 전제로 했는데 단일
-    호출에는 그 단계가 없습니다. 전사 한 창에는 durable 명제와 잡담이 섞여 있어서 잡담이
-    세 축을 함께 흔듭니다 — 무엇을 질의로 쓸지는 `retrieval_query` 가 정책으로 갖습니다.
+    가중합을 쓰지 않습니다. 상수를 검증한 적이 없고, RRF 는 순위만 쓰므로 스케일이 다른
+    축을 섞을 수 있습니다.
 
-    가중합을 쓰지 않습니다. 이전 구현은 `0.35·lexical + 0.35·containment + 0.20·identifier
-    + 0.10·cue` 였는데, 상수 넷을 검증한 적이 없고 `lexical` 과 `containment` 가 상관돼
-    같은 축을 두 번 셌습니다. RRF 는 순위만 쓰므로 스케일이 다른 축을 섞을 수 있습니다.
-
-    `cue`(정정·철회 신호 가산)는 뺐습니다. 끌어올린 뒤 쓸 연산이 없습니다.
-    `RECENT`·`KIND_LEXICAL` 쿼터도 뺐습니다 — 최근이 축이 되었으니 칸을 예약할 이유가 없습니다.
-
-    **식별자는 별도 축이 아닙니다.** 실측에서 실제 회의 후보의 45%가 식별자를 갖지만 그중
-    대부분이 `MVP1`·`LLM` 같은 약어라 단어 축과 겹칩니다. 남는 값은 숫자 표기 정규화
-    (`5,000` → `num:5000`) 하나여서 키워드 축의 term 집합에 접어 넣습니다.
+    **모양(`heads`)은 snapshot 이 주고 순위는 색인이 냅니다.** snapshot 후보 전문 소비를
+    끊는 것은 후속입니다 — 먼저 두 판을 나란히 돌려 대조해야 합니다.
     """
-    compared = query
     # **CLOSED 를 먼저 거릅니다.** 순위에 넣고 나중에 거르면 그것들이 12칸을 차지한 채
     # 사라져 모델이 보는 후보가 줄어듭니다. 실측: 후보 20(OPEN 10/CLOSED 10)에서 12칸을
     # 골랐는데 모델은 6개만 봤습니다. CLOSED 는 회의가 길수록 쌓이므로 낭비가 커집니다.
-    #
-    # 어차피 슬롯 enum 으로 가리킬 수 없고, 보여주면 "닫힌 결론은 새 CREATE" 규칙과 만나
-    # CREATE 를 부추깁니다. 토큰 예산도 함께 아낍니다.
     candidates = tuple(
         item for item in snapshot.candidates if item.status is not CandidateStatus.CLOSED
     )
     if not candidates:
         return Retrieved((), ())
-
-    ranks: list[dict[int, int]] = [
-        _rank(candidates, lambda item: float(item.last_evidence_sequence)),
-        _rank(candidates, _keyword_scorer(compared)),
-    ]
-    channels = [SelectionChannel.RECENCY, SelectionChannel.KEYWORD]
-    if vectors is not None and vectors.candidates:
-        # **벡터가 있는 후보끼리만 세웁니다.** 후보 임베딩은 cycle 밖에서 도므로 방금 생긴
-        # 후보는 아직 벡터가 없는 것이 정상입니다. 그것까지 세우면 0 점이 순위를 받아
-        # RRF 점수가 붙고 `SEMANTIC` 으로 표시됩니다 — 재지도 않은 축이 shortlist 를 바꿉니다.
-        embedded = tuple(item for item in candidates if item.ordinal in vectors.candidates)
-        ranks.append(_rank(embedded, _semantic_scorer(vectors)))
-        channels.append(SelectionChannel.SEMANTIC)
-
+    indexed = {item.candidate_id: item for item in measured}
+    fresh, stale = _fresh(candidates, indexed)
+    if not fresh:
+        return Retrieved((), (), stale)
+    ranks, channels = _axes(fresh, indexed)
     fused = sorted(
-        candidates,
+        fresh,
         key=lambda item: (
             -sum(_contribution(rank, item.ordinal) for rank in ranks),
             item.ordinal,
         ),
     )
-    return _select(fused, ranks, channels, tokenizer, policy)
+    return _select(fused, ranks, channels, tokenizer, policy, stale)
+
+
+def _fresh(
+    candidates: tuple[CandidateHead, ...], indexed: Mapping[Tsid, IndexedCandidate]
+) -> tuple[tuple[CandidateHead, ...], int]:
+    """순위에 세울 후보와, 색인이 **밀려서** 뺀 수를 함께 냅니다.
+
+    빠지는 이유가 둘인데 처방이 반대입니다.
+
+        색인이 밀렸다   snapshot 이 더 최신이거나 색인이 그 후보를 아직 모른다.
+                       낡은 content 로 고른 CORRECT 대상은 apply 에서 죽으므로 빼고,
+                       **셉니다** — 상시로 뜨면 피드 주기를 줄여야 합니다
+        색인이 앞섰다   server 가 이미 닫았는데 snapshot 이 아직 OPEN 으로 싣고 있다.
+                       빼기는 하되 **안 셉니다** — 여기 세면 멀쩡한 lane 을 두고
+                       주기만 깎게 됩니다
+    """
+    fresh: list[CandidateHead] = []
+    stale = 0
+    for head in candidates:
+        measured = indexed.get(head.candidate_id)
+        if measured is None or head.revision > measured.revision:
+            stale += 1
+        elif measured.status is not CandidateStatus.CLOSED:
+            fresh.append(head)
+    return tuple(fresh), stale
+
+
+def _axes(
+    fresh: tuple[CandidateHead, ...], indexed: Mapping[Tsid, IndexedCandidate]
+) -> tuple[list[dict[int, int]], list[SelectionChannel]]:
+    ranks = [
+        _rank(fresh, lambda item: indexed[item.candidate_id].surface),
+        _rank(fresh, lambda item: float(indexed[item.candidate_id].last_evidence_sequence or 0)),
+    ]
+    channels = [SelectionChannel.SURFACE, SelectionChannel.IDENTIFIER]
+    # **임베딩이 있는 후보끼리만 세웁니다.** 임베딩은 cycle 밖에서 채워지므로 방금 생긴
+    # 후보에 아직 없는 것이 정상입니다. 그것까지 세우면 재지도 않은 축이 순위를 바꿉니다.
+    embedded = tuple(item for item in fresh if indexed[item.candidate_id].semantic is not None)
+    if embedded:
+        ranks.append(_rank(embedded, lambda item: indexed[item.candidate_id].semantic or 0.0))
+        channels.append(SelectionChannel.SEMANTIC)
+    # **의미 축의 하위 경로입니다.** 후보 본문이 아니라 그 후보를 낳은 **배치**가 지금
+    # 발화와 얼마나 닮았는가를 봅니다 — AMEND 로 content 가 바뀌어 표면형·의미 축에 안
+    # 걸리는 후보가 여기서 돌아옵니다. 축 이름은 안 늘립니다.
+    revived = tuple(item for item in fresh if indexed[item.candidate_id].revival_place is not None)
+    if revived:
+        ranks.append(_rank(revived, lambda item: -_revival(indexed[item.candidate_id])))
+        channels.append(SelectionChannel.SEMANTIC)
+    return ranks, channels
+
+
+def _revival(measured: IndexedCandidate) -> float:
+    """가까운 배치일수록 앞입니다. `_rank` 는 높은 점수를 1위로 두므로 뒤집습니다."""
+    return float(measured.revival_place or 0)
 
 
 def _contribution(rank: dict[int, int], ordinal: int) -> float:
@@ -156,47 +167,13 @@ def _rank(
     return {item.ordinal: position for position, item in enumerate(ordered, start=1)}
 
 
-def _keyword_scorer(compared: str) -> Callable[[CandidateHead], float]:
-    target_terms = _terms(compared)
-    target_grams = _trigrams(_normalized(compared))
-
-    def score(item: CandidateHead) -> float:
-        text = _normalized(item.content)
-        return max(
-            _jaccard(_terms(item.content), target_terms),
-            _containment(_trigrams(text), target_grams),
-        )
-
-    return score
-
-
-def _semantic_scorer(vectors: Vectors) -> Callable[[CandidateHead], float]:
-    def score(item: CandidateHead) -> float:
-        vector = vectors.candidates.get(item.ordinal)
-        return _cosine(vectors.query, vector) if vector else 0.0
-
-    return score
-
-
-def _terms(text: str) -> set[str]:
-    """단어와 식별자를 한 집합에 둡니다. `5,000` 과 `5000` 이 같은 token 이 됩니다."""
-    return _words(_normalized(text)) | _identifiers(text)
-
-
-def _cosine(left: tuple[float, ...], right: tuple[float, ...]) -> float:
-    if len(left) != len(right):
-        return 0.0
-    dot = sum(a * b for a, b in zip(left, right, strict=True))
-    size = sqrt(sum(a * a for a in left)) * sqrt(sum(b * b for b in right))
-    return dot / size if size else 0.0
-
-
 def _select(
     fused: list[CandidateHead],
     ranks: list[dict[int, int]],
     channels: list[SelectionChannel],
     tokenizer: _TokenCodec,
     policy: ClassificationPolicy,
+    stale: int,
 ) -> Retrieved:
     """토큰 예산을 넘는 후보는 절단하지 않고 건너뜁니다 (spec)."""
     selected: list[CandidateHead] = []
@@ -217,70 +194,4 @@ def _select(
         token_count += size
         if len(selected) == policy.max_shortlist_items:
             break
-    return Retrieved(tuple(selected), tuple(items))
-
-
-def _normalized(text: str) -> str:
-    return " ".join(normalize("NFC", text).casefold().split())
-
-
-def _words(text: str) -> set[str]:
-    return set(_WORDS.findall(text))
-
-
-def _trigrams(text: str) -> set[str]:
-    return {text[index : index + 3] for index in range(max(0, len(text) - 2))}
-
-
-def _jaccard(left: set[str], right: set[str]) -> float:
-    union = left | right
-    return len(left & right) / len(union) if union else 0.0
-
-
-def _containment(left: set[str], right: set[str]) -> float:
-    if not left or not right:
-        return 0.0
-    overlap = len(left & right)
-    return max(overlap / len(left), overlap / len(right))
-
-
-def _identifiers(text: str) -> set[str]:
-    occupied: list[tuple[int, int]] = []
-    tokens: set[str] = set()
-    for match in _ISO_DATE.finditer(text):
-        try:
-            parsed = date.fromisoformat(match.group())
-        except ValueError:
-            continue
-        occupied.append(match.span())
-        tokens.add(f"date:{parsed.isoformat()}")
-    for match in _unoccupied(_ASCII_IDENTIFIER.finditer(text), occupied):
-        occupied.append(match.span())
-        tokens.add(f"id:{match.group().casefold()}")
-    for match in _unoccupied(_NUMBER.finditer(text), occupied):
-        tokens.add(_number_token(match.group()))
-    return tokens
-
-
-def _unoccupied(
-    matches: Iterable[re.Match[str]], occupied: list[tuple[int, int]]
-) -> Iterable[re.Match[str]]:
-    for match in matches:
-        if not any(match.start() < end and start < match.end() for start, end in occupied):
-            yield match
-
-
-def _number_token(raw: str) -> str:
-    percent = raw.endswith(("%", "퍼센트"))
-    number = raw.removesuffix("퍼센트").removesuffix("%").replace(",", "")
-    try:
-        value = Decimal(number)
-    except InvalidOperation as error:
-        raise ValueError(f"숫자 token을 해석할 수 없습니다: {raw}") from error
-    if value == 0:
-        canonical = "0"
-    else:
-        canonical = format(value, "f")
-        if "." in canonical:
-            canonical = canonical.rstrip("0").rstrip(".")
-    return f"num:{canonical}{'%' if percent else ''}"
+    return Retrieved(tuple(selected), tuple(items), stale)

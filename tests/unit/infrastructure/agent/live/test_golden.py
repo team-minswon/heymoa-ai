@@ -31,6 +31,7 @@ from heymoa.domain.value_objects.live_context import (
 from heymoa.infrastructure.agent.live.classifier import LiveContextClassifier
 from heymoa.infrastructure.agent.live.contract.output import RawOutput
 from heymoa.infrastructure.llm.prompts import StaticPrompts
+from tests.doubles.ports import SnapshotShortlistIndex
 
 FIXTURE = Path("tests/fixtures/live_context/cases.yml")
 POLICY = ClassificationPolicy()
@@ -255,7 +256,7 @@ async def test_golden_fixture의_shortlist가_현재_retriever와_같다() -> No
 
     1. 가중합·채널 쿼터를 버리고 세 축을 RRF 로 합쳤습니다
     2. `CLOSED` 를 순위 뒤에 거르던 것을 순위 앞으로 옮겨 12칸에 드는 것이 달라집니다
-    3. 의미 축이 켜졌습니다 — replay 가 임베딩을 안 넘겨 한 번도 안 돌고 있었습니다
+    3. 세 축을 후보 색인이 재고, 축 이름이 `SURFACE`·`SEMANTIC`·`IDENTIFIER` 가 됐습니다
 
     새 순위를 fixture 에 다시 찍지 않습니다. 찍으면 retriever 가 바뀐 신호가 사라집니다.
     검색은 후보 12칸을 76개 중에서 고르는 일인데 골든의 후보는 셋뿐이라, 여기서 초록이
@@ -326,6 +327,7 @@ async def _classify(
         StaticPrompts({POLICY.prompt: "golden prompt"}),
         GoldenTokenizer(),
         POLICY,
+        index=SnapshotShortlistIndex(_snapshot(case["snapshot"]).candidates),
     )
     return await classifier.classify(_snapshot(case["snapshot"]), run_key="0K9GVJT2C4Q2E")
 

@@ -57,14 +57,19 @@ class LineSource(StrEnum):
 class SelectionChannel(StrEnum):
     """shortlist 가 이 후보를 가장 높게 올린 축입니다.
 
-    이름이 축과 어긋나 있었습니다 — `HYBRID` 는 의미 축이 아니라 표면형 가중합이었고,
-    `KIND_LEXICAL` 은 kind 대표성 쿼터였습니다. RRF 3축으로 바꾸면서 이름을 축에 맞춥니다.
-    `shortlistVersion` 을 v2 로 올립니다.
+    세 축 전부를 색인이 잽니다. 이름은 무엇을 재는지를 그대로 말합니다 — 옛 이름
+    (`RECENCY`·`KEYWORD`)은 재료가 snapshot 이던 시절의 것이고, 지금 `IDENTIFIER` 는
+    후보 근거의 sequence 근접이지 후보가 만들어진 시각이 아닙니다.
     """
 
-    RECENCY = "RECENCY"
-    KEYWORD = "KEYWORD"
+    SURFACE = "SURFACE"
+    """후보 content 와 현재 배치 텍스트의 trigram 유사도입니다."""
+
     SEMANTIC = "SEMANTIC"
+    """질의 임베딩과 후보 임베딩의 cosine 입니다. 임베딩이 아직 없으면 이 축에 안 섭니다."""
+
+    IDENTIFIER = "IDENTIFIER"
+    """후보 근거의 sequence 가 현재 구간에 얼마나 가까운가입니다."""
 
 
 class DropReason(StrEnum):

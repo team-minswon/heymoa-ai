@@ -146,6 +146,15 @@ class RuntimeSettings(EnvSettings):
     **이 값은 조립에서 한 번 더 잘립니다** (`lanes.SAFE_LIVE_CONCURRENCY`). 풀보다 큰
     값을 줘도 상한이 무의미해지지 않게 하려는 것입니다."""
 
+    candidate_feed_interval_seconds: float = Field(
+        default=5.0, gt=0, alias="CANDIDATE_FEED_INTERVAL_SECONDS"
+    )
+    """후보 피드를 얼마나 자주 소비하나입니다.
+
+    **dispatch 주기(1초)보다 깁니다.** 후보 색인이 한두 cycle 늦는 것은 신선도 판정이
+    받아내고, 짧게 잡으면 회의 수만큼 server 왕복이 그대로 늡니다. 신선도 제외 건수가
+    상시로 뜨면 이 값을 내립니다."""
+
 
 class ObservabilitySettings(EnvSettings):
     log_level: str = Field(default="INFO", alias="LOG_LEVEL")

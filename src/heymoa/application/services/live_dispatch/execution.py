@@ -1,3 +1,5 @@
+import logging
+from collections import Counter
 from collections.abc import Callable
 from datetime import datetime
 
@@ -19,6 +21,7 @@ from heymoa.application.interfaces.live.errors import (
 from heymoa.application.interfaces.live.payloads import ApplyPayloadCodec
 from heymoa.application.interfaces.live.progress import LiveProgressRepository
 from heymoa.application.interfaces.live.runs import LiveRuns
+from heymoa.application.interfaces.transcript_units import BatchUnit, TranscriptUnits
 from heymoa.application.services.live_dispatch.deadlines import (
     CycleIntent,
     CycleRunner,
@@ -29,11 +32,21 @@ from heymoa.application.services.live_dispatch.models import (
     DispatchTimings,
     ExpectedSnapshot,
     PendingAttempt,
+    ShortlistReport,
     execution_report,
 )
 from heymoa.application.services.live_dispatch.outcomes import OutcomeWriter
 from heymoa.application.services.live_dispatch.validation import validate_snapshot
 from heymoa.domain.value_objects.live_dispatch import AttemptStatus, LaneStatus
+
+logger = logging.getLogger(__name__)
+
+UNIT_RECORD_SECONDS = 1.0
+"""표준 단위 기록에 주는 상한입니다.
+
+insert 하나라 ~ms 이고, 이 값은 **port 가 멈췄을 때 shield 가 cycle 을 붙잡지 않게** 하는
+자리입니다. 넘으면 기록만 실패로 접히고 apply 결과는 그대로 섭니다.
+"""
 
 
 class AttemptExecutor:
@@ -43,6 +56,7 @@ class AttemptExecutor:
         classifier: ContextClassifier,
         codec: ApplyPayloadCodec,
         repository: LiveProgressRepository,
+        units: TranscriptUnits,
         clock: Callable[[], datetime],
         deadline: Deadline,
         reconciliation_deadline: Deadline,
@@ -52,8 +66,11 @@ class AttemptExecutor:
         self._classifier = classifier
         self._codec = codec
         self._repository = repository
+        self._units = units
         self._clock = clock
         self._monotonic = monotonic
+        # 기록도 shield 가 필요합니다. 원장 재생과 같은 이유로 같은 factory 를 씁니다.
+        self._shielded = reconciliation_deadline
         self._cycles = CycleRunner(repository, deadline, reconciliation_deadline)
         self._outcomes = OutcomeWriter(runs, repository)
 
@@ -71,7 +88,13 @@ class AttemptExecutor:
             result = await self._execute(pending, expected, current, timings)
 
         await self._cycles.run(action, intent)
-        return execution_report(intent.transition, result, intent.failure)
+        return execution_report(
+            intent.transition,
+            result,
+            intent.failure,
+            intent.unit_record_failure,
+            intent.shortlist,
+        )
 
     async def recover(
         self, attempt: PreparedAttempt, timings: DispatchTimings
@@ -122,7 +145,53 @@ class AttemptExecutor:
         with timings.measure("prepared_persist_ms", self._monotonic):
             await self._save_prepared(pending, prepared)
         with timings.measure("apply_ms", self._monotonic):
-            return await self._outcomes.apply(prepared, intent)
+            status = await self._outcomes.apply(prepared, intent)
+        if status is AttemptStatus.PROCESSED:
+            with timings.measure("unit_record_ms", self._monotonic):
+                await self._record_batch(snapshot, pending, intent)
+        return status
+
+    async def _record_batch(
+        self, snapshot: ClassificationSnapshot, pending: PendingAttempt, intent: CycleIntent
+    ) -> None:
+        """적용된 구간을 표준 단위로 남깁니다. **실패해도 cycle 은 계속 돕니다.**
+
+        회의가 끝난 뒤 이 행들이 chunk 커터를 대신합니다. 복구 경로(`recover`)로 끝난
+        구간에는 snapshot 이 없어 행이 안 남고, 그만큼 그 회의의 검색에 구멍이 납니다 —
+        지표(`unit_record_error_type`)와 함께 봐야 하는 자리입니다.
+        """
+        try:
+            # **shield 된 자체 scope 입니다.** cycle deadline 이 apply 직후에 떨어지면
+            # 기록만 취소되는데, 보고는 `PROCESSED` 에 기록 실패도 없어서 행이 사라진 것을
+            # 아무도 못 봅니다. insert 는 ~ms 라 끝까지 가게 두고, port 가 멈추면
+            # `UNIT_RECORD_SECONDS` 가 끊어 기록 실패로 접습니다.
+            with self._shielded(UNIT_RECORD_SECONDS):
+                recorded = await self._units.record_batch(
+                    BatchUnit(
+                        note_id=pending.note_id,
+                        run_key=pending.run_key.to_string(),
+                        from_sequence=pending.from_sequence,
+                        to_sequence=pending.to_sequence,
+                        segment_ids=tuple(segment.segment_id for segment in snapshot.batch),
+                        text="\n".join(segment.text for segment in snapshot.batch),
+                        # 이 구간의 첫 발화 시각입니다. 검색이 이 행을 물었을 때 붙일
+                        # 시각이 여기서만 옵니다.
+                        start_ms=min(
+                            (segment.started_at_ms for segment in snapshot.batch), default=0
+                        ),
+                    )
+                )
+            if not recorded:
+                # 분석 Job 이 그 회의를 이미 조각으로 갈아치웠습니다. 실패가 아니라 사유라
+                # 기록 실패로 세지 않습니다 — 세면 정상 경합이 장애로 보입니다.
+                logger.info(
+                    "분석 색인이 정본이라 배치 기록을 건너뜁니다: note_id=%s", pending.note_id
+                )
+        # **`TimeoutError` 도 같이 접습니다.** 위 scope 의 상한과 port 자기 timeout 이
+        # 그 모양으로 옵니다. 올려 보내면 적용에 성공한 cycle 이 실패로 찍혀서, 기록은
+        # 부가물이라는 불변식이 거기서 깨집니다.
+        except Exception as error:  # noqa: BLE001
+            intent.unit_record_failure = type(error).__name__
 
     async def _snapshot(
         self,
@@ -203,6 +272,7 @@ class AttemptExecutor:
         except LiveRetryableError as error:
             await self._outcomes.retry(pending, error, intent)
             return None
+        intent.shortlist = _shortlist_report(result)
         return result, started_at, _milliseconds(self._clock())
 
     async def _prepare(
@@ -237,6 +307,15 @@ class AttemptExecutor:
             await self._repository.promote_prepared(prepared)
         else:
             await self._repository.save_prepared(prepared)
+
+
+def _shortlist_report(result: ClassificationResult) -> ShortlistReport:
+    counts = Counter(item.channel.value for item in result.shortlist)
+    return ShortlistReport(
+        size=len(result.shortlist),
+        stale_excluded=result.shortlist_stale_excluded,
+        channels=tuple(sorted(counts.items())),
+    )
 
 
 def _milliseconds(value: datetime) -> datetime:

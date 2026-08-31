@@ -77,7 +77,7 @@ async def _scope_first(
     pinned = allowed.within(turn.project_ids).note_ids if turn.project_ids else ()
     # ★ **`turn.note_ids` 는 요청 본문 값입니다.** 범위 밖은 힌트라 넘어가도 되지만
     # **워크스페이스 밖은 권한**이라 안 됩니다. 여기서 안 거르면 아무도 안 거릅니다 --
-    # `NoteScope.workspace_id` 는 질의에 안 쓰이고(`transcript_embeddings` 에 workspace
+    # `NoteScope.workspace_id` 는 질의에 안 쓰이고(`transcript_units` 에 workspace
     # 컬럼이 없습니다) SQL 은 `note_id in (...)` 하나로만 좁힙니다.
     #
     # `pinned` 는 `allowed.within(...)` 을 지나 이미 안전하고, 넓히는 2차 패스도
