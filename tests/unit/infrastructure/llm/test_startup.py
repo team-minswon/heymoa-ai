@@ -309,11 +309,6 @@ def _policy_with_embedding(*allowed: str, embedding_providers: tuple[str, ...]) 
     )
 
 
-@pytest.mark.xfail(
-    reason="임베딩 자리의 provider 목록을 전역과 대조하는 자리가 없습니다. "
-    "`call_sites()` 가 임베딩을 빼고, 조립은 `spec.providers or 전역` 으로 그대로 씁니다",
-    strict=True,
-)
 async def test_임베딩_자리가_전역_밖으로_좁혀도_기동을_막는다() -> None:
     """**전사 원문이 이 요청으로 나갑니다.**
 
