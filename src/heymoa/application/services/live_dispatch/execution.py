@@ -38,6 +38,13 @@ from heymoa.application.services.live_dispatch.outcomes import OutcomeWriter
 from heymoa.application.services.live_dispatch.validation import validate_snapshot
 from heymoa.domain.value_objects.live_dispatch import AttemptStatus, LaneStatus
 
+UNIT_RECORD_SECONDS = 1.0
+"""표준 단위 기록에 주는 상한입니다.
+
+insert 하나라 ~ms 이고, 이 값은 **port 가 멈췄을 때 shield 가 cycle 을 붙잡지 않게** 하는
+자리입니다. 넘으면 기록만 실패로 접히고 apply 결과는 그대로 섭니다.
+"""
+
 
 class AttemptExecutor:
     def __init__(
@@ -59,6 +66,8 @@ class AttemptExecutor:
         self._units = units
         self._clock = clock
         self._monotonic = monotonic
+        # 기록도 shield 가 필요합니다. 원장 재생과 같은 이유로 같은 factory 를 씁니다.
+        self._shielded = reconciliation_deadline
         self._cycles = CycleRunner(repository, deadline, reconciliation_deadline)
         self._outcomes = OutcomeWriter(runs, repository)
 
@@ -149,20 +158,24 @@ class AttemptExecutor:
         지표(`unit_record_error_type`)와 함께 봐야 하는 자리입니다.
         """
         try:
-            await self._units.record_batch(
-                BatchUnit(
-                    note_id=pending.note_id,
-                    run_key=pending.run_key.to_string(),
-                    from_sequence=pending.from_sequence,
-                    to_sequence=pending.to_sequence,
-                    segment_ids=tuple(segment.segment_id for segment in snapshot.batch),
-                    text="\n".join(segment.text for segment in snapshot.batch),
+            # **shield 된 자체 scope 입니다.** cycle deadline 이 apply 직후에 떨어지면
+            # 기록만 취소되는데, 보고는 `PROCESSED` 에 기록 실패도 없어서 행이 사라진 것을
+            # 아무도 못 봅니다. insert 는 ~ms 라 끝까지 가게 두고, port 가 멈추면
+            # `UNIT_RECORD_SECONDS` 가 끊어 기록 실패로 접습니다.
+            with self._shielded(UNIT_RECORD_SECONDS):
+                await self._units.record_batch(
+                    BatchUnit(
+                        note_id=pending.note_id,
+                        run_key=pending.run_key.to_string(),
+                        from_sequence=pending.from_sequence,
+                        to_sequence=pending.to_sequence,
+                        segment_ids=tuple(segment.segment_id for segment in snapshot.batch),
+                        text="\n".join(segment.text for segment in snapshot.batch),
+                    )
                 )
-            )
-        # **`TimeoutError` 도 같이 접습니다.** cycle deadline 은 scope 안에서
-        # `CancelledError` 로 오고 `fail_after` 가 나갈 때만 `TimeoutError` 가 됩니다.
-        # 여기서 잡히는 것은 port 자기 timeout 이고, 그것을 올리면 적용에 성공한 cycle 이
-        # 실패로 찍힙니다 — 기록은 부가물이라는 불변식이 거기서 깨집니다.
+        # **`TimeoutError` 도 같이 접습니다.** 위 scope 의 상한과 port 자기 timeout 이
+        # 그 모양으로 옵니다. 올려 보내면 적용에 성공한 cycle 이 실패로 찍혀서, 기록은
+        # 부가물이라는 불변식이 거기서 깨집니다.
         except Exception as error:  # noqa: BLE001
             intent.unit_record_failure = type(error).__name__
 

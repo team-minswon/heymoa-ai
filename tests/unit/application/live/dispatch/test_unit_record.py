@@ -6,6 +6,11 @@ from tests.unit.application.live.dispatch.fakes import *
 
 from heymoa.application.dto.live_context import TranscriptSegment
 from heymoa.application.interfaces.transcript_units import BatchUnit
+from heymoa.application.services.live_dispatch.execution import UNIT_RECORD_SECONDS
+from tests.unit.application.live.dispatch.fix.deadline_helpers import (
+    CycleDeadlines,
+    OwnCancellation,
+)
 
 SEGMENT = parse_tsid("0K9GVJT2C4Q2C")
 
@@ -100,3 +105,35 @@ async def test_기록의_TimeoutError를_기록_실패로_분류합니다() -> N
     report = await _service(runs=runs, units=units).tick()
 
     assert report.notes[0].unit_record_error_type == "TimeoutError"
+
+
+async def test_기록_중_취소도_기록_실패로_관측됩니다() -> None:
+    """**apply 는 성공했는데 행만 유실되는 자리입니다.**
+
+    deadline 이 apply 직후에 떨어지면 기록이 취소되고, 그것이 cycle 밖으로 나가면 보고는
+    `PROCESSED` + 기록 실패 없음이 됩니다 — 행이 사라진 것을 아무도 못 봅니다. 기록은
+    자기 scope 를 갖고, 거기서 끝난 취소는 기록 실패로 남아야 합니다.
+    """
+    units = _RecordingUnits(OwnCancellation())
+    runs = _ScriptedRuns(
+        snapshots=[_batched_snapshot()], applies=[ApplyResult(ApplyStatus.APPLIED)]
+    )
+
+    report = await _service(runs=runs, units=units, reconcile_deadlines=CycleDeadlines()).tick()
+
+    assert (report.notes[0].attempt_status, report.notes[0].unit_record_error_type) == (
+        AttemptStatus.PROCESSED,
+        "TimeoutError",
+    )
+
+
+async def test_기록에_자체_상한을_겁니다() -> None:
+    """port 가 멈추면 shield 가 cycle 을 붙잡습니다. 상한이 그것을 끊습니다."""
+    deadlines = CycleDeadlines()
+    runs = _ScriptedRuns(
+        snapshots=[_batched_snapshot()], applies=[ApplyResult(ApplyStatus.APPLIED)]
+    )
+
+    await _service(runs=runs, reconcile_deadlines=deadlines).tick()
+
+    assert deadlines.calls == [UNIT_RECORD_SECONDS]
