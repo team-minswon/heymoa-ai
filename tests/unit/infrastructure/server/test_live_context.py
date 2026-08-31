@@ -264,6 +264,17 @@ async def test_REJECTED_INVALID는_계약_차단입니다() -> None:
         await context.apply(parse_tsid(NOTE_ID), run_key=RUN_KEY, payload=PAYLOAD)
 
 
+@pytest.mark.parametrize("code", ["CONTEXT_APPLY_REJECTED", "BAD_REQUEST"])
+async def test_계약_밖_code의_422는_거절이_아니라_계약_차단입니다(code: str) -> None:
+    """**거절로 받는 것은 합의된 짝 하나뿐입니다.** status 만 보고 받으면 우리가 모르는
+    422 가 시도 종료로 조용히 흘러가고, 그때 lane 은 잘못된 payload 를 계속 만듭니다.
+    """
+    context, _ = _context(_reply(error_response(code), 422))
+
+    with pytest.raises(LiveContractError):
+        await context.apply(parse_tsid(NOTE_ID), run_key=RUN_KEY, payload=PAYLOAD)
+
+
 @pytest.mark.parametrize(
     ("status", "code", "expected"),
     [
