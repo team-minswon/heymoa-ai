@@ -31,7 +31,19 @@ class TranscriptIndex(ABC):
 
     @abstractmethod
     async def reindex(self, note_id: str, chunks: Sequence[TranscriptChunk]) -> None:
-        """이 노트의 색인을 통째로 갈아끼웁니다. 빈 목록이면 지웁니다."""
+        """이 노트의 커터 조각을 통째로 갈아끼웁니다. 빈 목록이면 지웁니다.
+
+        실시간 lane 이 남긴 단위는 건드리지 않습니다 — 같은 표에 살지만 만든 주체와
+        수명이 다릅니다.
+        """
+
+    @abstractmethod
+    async def covered_by_live(self, note_id: str) -> bool:
+        """실시간 lane 이 이 회의의 전사를 이미 단위로 덮었나입니다.
+
+        **참이면 커터를 안 돌립니다.** 회의가 끝난 뒤 같은 전사를 다시 자르고 다시
+        임베딩하는 것이 색인을 두는 목적과 정반대입니다.
+        """
 
 
 class TranscriptSearch(ABC):

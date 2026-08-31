@@ -11,11 +11,22 @@ from sqlalchemy import create_engine, text
 
 from heymoa.application.identifiers.tsid import parse_tsid
 from heymoa.application.interfaces.transcript_units import BatchUnit
+from heymoa.domain.value_objects.transcript_chunk import TranscriptChunk
 from heymoa.infrastructure.persistence.engine import create_engine as create_async_engine
 from heymoa.infrastructure.persistence.engine import create_session_factory
-from heymoa.infrastructure.persistence.search import PgTranscriptUnits
+from heymoa.infrastructure.persistence.search import PgTranscriptIndex, PgTranscriptUnits
 
 NOTE = parse_tsid("0K9GVJT2C4Q2A")
+
+
+class _FixedEmbeddings:
+    async def aembed_documents(self, texts: list[str]) -> list[list[float]]:
+        return [[0.1] * 1536 for _ in texts]
+
+    async def aembed_query(self, text: str) -> list[float]:
+        return [0.1] * 1536
+
+
 SEGMENT = parse_tsid("0K9GVJT2C4Q2C")
 
 
@@ -83,3 +94,45 @@ async def test_같은_구간을_두_번_적어도_행은_한_벌입니다(
     engine.dispose()
 
     assert texts == ["금요일에 배포합니다"]
+
+
+async def test_커터가_실시간_단위를_안_지웁니다(units: PgTranscriptUnits, empty: str) -> None:
+    """**`kind` 를 안 걸고 지우면 그 회의의 전사가 검색에서 통째로 사라집니다.**"""
+    await units.record_batch(_unit())
+    engine = create_async_engine(empty)
+    index = PgTranscriptIndex(create_session_factory(engine), _FixedEmbeddings())
+
+    await index.reindex(str(NOTE), (TranscriptChunk(index=0, text="새 조각", start_ms=0),))
+    await engine.dispose()
+
+    sync = create_engine(empty)
+    with sync.connect() as conn:
+        kinds = (
+            conn.execute(text("SELECT kind FROM transcript_units ORDER BY kind")).scalars().all()
+        )
+    sync.dispose()
+
+    assert kinds == ["BATCH", "CHUNK"]
+
+
+async def test_BATCH_행이_있으면_커터_스킵을_알립니다(units: PgTranscriptUnits, empty: str) -> None:
+    await units.record_batch(_unit())
+    engine = create_async_engine(empty)
+    index = PgTranscriptIndex(create_session_factory(engine), _FixedEmbeddings())
+
+    covered = await index.covered_by_live(str(NOTE))
+    await engine.dispose()
+
+    assert covered is True
+
+
+async def test_CHUNK_행만_있으면_커터가_돌아야_합니다(empty: str) -> None:
+    """**스킵 오판이 검색 구멍입니다.** 커터가 만든 행을 실시간 단위로 세면 안 됩니다."""
+    engine = create_async_engine(empty)
+    index = PgTranscriptIndex(create_session_factory(engine), _FixedEmbeddings())
+    await index.reindex(str(NOTE), (TranscriptChunk(index=0, text="조각", start_ms=0),))
+
+    covered = await index.covered_by_live(str(NOTE))
+    await engine.dispose()
+
+    assert covered is False

@@ -29,3 +29,26 @@ async def test_전사가_비어도_부른다() -> None:
     await _service(search)(NOTE_ID, EMPTY)
 
     assert search.calls == [(NOTE_ID, ())]
+
+
+async def test_실시간_lane이_덮은_회의는_커터를_안_돌린다() -> None:
+    """**색인을 두는 목적과 정반대입니다.**
+
+    실시간 cycle 이 전사를 배치로 이미 나눠 임베딩까지 마쳤는데 회의가 끝나자마자 같은
+    전사를 처음부터 다시 자르고 다시 삽니다.
+    """
+    search = Search()
+    search.live_covered = True
+
+    await _service(search)(NOTE_ID, _transcript("가" * 25, "나" * 25))
+
+    assert search.calls == []
+
+
+async def test_실시간_lane이_안_돈_회의는_커터가_그대로_돈다() -> None:
+    """**스킵 오판이 검색 구멍입니다.** BATCH 행이 없으면 그 전사는 아무도 안 색인합니다."""
+    search = Search()
+
+    await _service(search)(NOTE_ID, _transcript("가" * 25, "나" * 25))
+
+    assert len(search.calls) == 1

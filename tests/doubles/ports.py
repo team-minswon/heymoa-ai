@@ -74,6 +74,8 @@ class Search:
     def __init__(self, blocking: Blocking | None = None, *, breaks: bool = False) -> None:
         self.blocking = blocking
         self.breaks = breaks
+        self.live_covered = False
+        """참이면 실시간 lane 이 이미 덮은 회의입니다 — 커터가 안 돕니다."""
         self.calls: list[tuple[str, tuple[TranscriptChunk, ...]]] = []
 
     @property
@@ -83,6 +85,9 @@ class Search:
     @property
     def note_ids(self) -> list[str]:
         return [note_id for note_id, _ in self.calls]
+
+    async def covered_by_live(self, note_id: str) -> bool:
+        return self.live_covered
 
     async def reindex(self, note_id: str, chunks: Sequence[TranscriptChunk]) -> None:
         if self.blocking is not None:

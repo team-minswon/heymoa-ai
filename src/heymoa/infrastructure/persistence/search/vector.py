@@ -1,11 +1,11 @@
-from sqlalchemy import select
+from sqlalchemy import BigInteger, cast, func, select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from heymoa.application.interfaces.transcript_search import RetrievedHit, TranscriptSearch
 from heymoa.application.policies.retrieval import RetrievalChannel
 from heymoa.domain.exceptions import SearchUnavailableError
 from heymoa.domain.value_objects.search import NoteScope, SearchHit
-from heymoa.infrastructure.persistence.search.rows import Embeddings, TranscriptEmbeddingRow
+from heymoa.infrastructure.persistence.search.rows import Embeddings, TranscriptUnitRow
 
 __all__ = ["PgVectorSearch"]
 
@@ -30,15 +30,19 @@ class PgVectorSearch(TranscriptSearch):
         try:
             vector = await self._embeddings.aembed_query(query)
             # 코사인 거리로 정렬해야 HNSW 인덱스를 탑니다.
-            distance = TranscriptEmbeddingRow.embedding.cosine_distance(vector)
+            distance = TranscriptUnitRow.embedding.cosine_distance(vector)
+            # `start_ms` 는 커터가 자른 조각에만 있습니다. 실시간 배치는 sequence 로 서
+            # 있고 분석 lane 의 시각을 안 갖습니다.
+            start_ms = func.coalesce(
+                cast(TranscriptUnitRow.attributes["start_ms"].astext, BigInteger), 0
+            )
             async with self._session_factory() as session:
                 rows = await session.execute(
-                    select(
-                        TranscriptEmbeddingRow.note_id,
-                        TranscriptEmbeddingRow.text,
-                        TranscriptEmbeddingRow.start_ms,
+                    select(TranscriptUnitRow.note_id, TranscriptUnitRow.text, start_ms)
+                    .where(
+                        TranscriptUnitRow.note_id.in_(scope.note_ids),
+                        TranscriptUnitRow.embedding.is_not(None),
                     )
-                    .where(TranscriptEmbeddingRow.note_id.in_(scope.note_ids))
                     .order_by(distance)
                     .limit(limit)
                 )

@@ -46,6 +46,24 @@
 | DB 없는 harness | (안 적음) | replay CLI·eval·`verify_live_context.py`는 피드도 DB도 없어 색인이 비고, 그러면 신선도 판정이 후보를 전부 뺀다. `tests/doubles/ports.py`의 `SnapshotShortlistIndex`가 snapshot을 색인처럼 보이게 해서 그 harness들이 계속 돈다. **대조 실측은 pair 환경에서만 참이다** |
 | 세 축의 질의 수 | 「3축 SQL 결과(port 주입)」 | 축마다 질의를 나누지 않고 **한 질의**가 셋을 다 잰다. 회의 하나의 열린 후보는 100 남짓이라 `note_id`로 좁힌 뒤에는 전수 계산이 색인보다 빠르고, cycle 안 왕복은 회의 수와 무관하게 하나여야 한다(`persistence.md` 질의 규율) |
 
+## 질의 목록과 예산
+
+merge로 들어온 `persistence.md`의 「설계는 질의에서 시작합니다」에 맞춰 뒤늦게 적습니다.
+볼륨은 APP-497 실측(web 1,404발화 회의)에서 잡았습니다 — 회의 하나가 후보 76개·배치
+~200개, 활성 회의는 동시 5개(`SAFE_LIVE_CONCURRENCY`)까지입니다.
+
+| 누가 | 무엇을 | 얼마나 자주 | 예산 | 무엇을 타나 |
+|---|---|---|---|---|
+| `retrieve` node | 열린 후보의 세 축 (`_MEASURE`) | 배치마다 (회의당 ~15초) | cycle 8초 안 · 회의당 **질의 하나** | `ix_candidate_index_note`로 좁히고 전수 계산. 열린 후보 100 남짓이라 색인보다 빠릅니다 |
+| `execution` | BATCH 행 insert | apply 성공마다 | ~ms, cycle 안 | `uq_transcript_units_batch_range` (ON CONFLICT) |
+| 피드 worker | 활성 회의 목록 | 5초마다 1회 | 회의 수와 무관하게 상수 | `ix_live_context_progress_pending` |
+| 피드 worker | 후보 upsert + 배치 연결 | drain 페이지마다 | 묶음 executemany 2회 | PK · `ix_transcript_units_range` |
+| 피드 worker | NULL 임베딩 채우기 | 회의마다 5초에 1회 | 회의당 ≤64건, cycle 밖 | `ix_candidate_index_note` · `ix_transcript_units_note` |
+| `transcripts` tool | 회의 간 chunk 검색 | 채팅 턴마다 | 사람이 기다리는 경로 | `ix_transcript_units_trgm` · `ix_transcript_units_hnsw` |
+
+`ix_candidate_index_evidence`(GIN)만 이 표에 대응 질의가 없습니다 — grill 확정 1항이
+요구한 것이라 남기되, 보고에 적습니다.
+
 ## 무엇을 건드리나
 
 | 파일 | 지금 무엇인가 | 무엇으로 바뀌나 |
