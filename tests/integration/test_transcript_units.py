@@ -136,6 +136,55 @@ async def test_먼저_색인된_후보를_배치_삽입이_잇습니다(
     assert linked == [str(CANDIDATE)]
 
 
+def _chunk_row(url: str) -> None:
+    """분석 Job 이 커터로 교체한 뒤의 모습입니다 — 그 노트의 정본은 CHUNK 입니다."""
+    engine = create_engine(url)
+    with engine.begin() as conn:
+        conn.execute(
+            text(
+                "INSERT INTO transcript_units (note_id, kind, segment_ids, text,"
+                " candidate_ids, metadata) VALUES (:n, 'CHUNK', ARRAY[:s], '조각 원문',"
+                " ARRAY[]::text[], '{}'::jsonb)"
+            ),
+            {"n": str(NOTE), "s": str(SEGMENT)},
+        )
+    engine.dispose()
+
+
+async def test_CHUNK가_정본이면_늦은_배치를_안_넣습니다(
+    units: PgTranscriptUnits, empty: str
+) -> None:
+    """**분석 Job 의 교체와 늦은 apply 가 경합합니다.**
+
+    교체 뒤에 배치가 들어가면 그 노트의 전사가 두 벌 검색됩니다. 분석 단계로 넘어간
+    회의에는 배치의 소비자가 없으므로(되살리기는 live 전용, 검색은 CHUNK 가 전량 커버)
+    안 넣는 쪽이 맞습니다.
+    """
+    _chunk_row(empty)
+
+    await units.record_batch(_unit())
+
+    engine = create_engine(empty)
+    with engine.connect() as conn:
+        kinds = conn.execute(text("SELECT kind FROM transcript_units")).scalars().all()
+    engine.dispose()
+
+    assert kinds == ["CHUNK"]
+
+
+async def test_CHUNK에_밀린_기록은_안_남겼다고_답합니다(
+    units: PgTranscriptUnits, empty: str
+) -> None:
+    """부르는 쪽이 실패와 갈라 관측할 수 있어야 합니다 — 오류가 아니라 사유입니다."""
+    _chunk_row(empty)
+
+    assert await units.record_batch(_unit()) is False
+
+
+async def test_배치를_남겼으면_남겼다고_답합니다(units: PgTranscriptUnits) -> None:
+    assert await units.record_batch(_unit()) is True
+
+
 async def test_배치를_임베딩_없이_먼저_세웁니다(units: PgTranscriptUnits, empty: str) -> None:
     await units.record_batch(_unit())
 

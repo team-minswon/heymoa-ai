@@ -18,14 +18,16 @@ def _reconciliation_deadline(seconds: float) -> AbstractContextManager[CancelSco
 
 
 class _RecordingUnits(TranscriptUnits):
-    def __init__(self, error: BaseException | None = None) -> None:
+    def __init__(self, error: BaseException | None = None, *, superseded: bool = False) -> None:
         self.recorded: list[BatchUnit] = []
         self._error = error
+        self._superseded = superseded
 
-    async def record_batch(self, unit: BatchUnit) -> None:
+    async def record_batch(self, unit: BatchUnit) -> bool:
         self.recorded.append(unit)
         if self._error is not None:
             raise self._error
+        return not self._superseded
 
 
 class _ScriptedRuns(FakeLiveRuns):

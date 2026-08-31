@@ -4,6 +4,8 @@
 from tests.unit.application.live.dispatch.data import *
 from tests.unit.application.live.dispatch.fakes import *
 
+import logging
+
 from heymoa.application.dto.live_context import TranscriptSegment
 from heymoa.application.interfaces.transcript_units import BatchUnit
 from heymoa.application.services.live_dispatch.execution import UNIT_RECORD_SECONDS
@@ -77,6 +79,33 @@ async def test_기록_실패는_attempt_실패와_갈라_보고합니다() -> No
         None,
         "RuntimeError",
     )
+
+
+async def test_CHUNK에_밀린_기록을_사유로_남깁니다(caplog: pytest.LogCaptureFixture) -> None:
+    """**실패가 아니라 사유입니다.** 분석 커터가 정본을 세운 뒤라 안 남기는 것이 맞습니다.
+
+    `unit_record_error_type` 으로 세면 정상 경합이 장애로 보입니다.
+    """
+    units = _RecordingUnits(superseded=True)
+    runs = _ScriptedRuns(
+        snapshots=[_batched_snapshot()], applies=[ApplyResult(ApplyStatus.APPLIED)]
+    )
+
+    with caplog.at_level(logging.INFO):
+        await _service(runs=runs, units=units).tick()
+
+    assert "분석 색인이 정본이라" in caplog.text
+
+
+async def test_CHUNK에_밀린_기록은_실패로_안_셉니다() -> None:
+    units = _RecordingUnits(superseded=True)
+    runs = _ScriptedRuns(
+        snapshots=[_batched_snapshot()], applies=[ApplyResult(ApplyStatus.APPLIED)]
+    )
+
+    report = await _service(runs=runs, units=units).tick()
+
+    assert report.notes[0].unit_record_error_type is None
 
 
 async def test_기록의_TimeoutError도_attempt_성공을_안_깨뜨립니다() -> None:

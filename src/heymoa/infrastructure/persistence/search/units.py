@@ -1,55 +1,64 @@
+import json
+
 from sqlalchemy import text
-from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
-from sqlalchemy.sql.elements import TextClause
 
 from heymoa.application.interfaces.transcript_units import BatchUnit, TranscriptUnits
 from heymoa.domain.value_objects.transcript_unit import UnitKind
-from heymoa.infrastructure.persistence.search.rows import TranscriptUnitRow
 
 __all__ = ["PgTranscriptUnits"]
 
-_BORN_HERE = (
-    "ARRAY(SELECT candidate_id FROM candidate_index WHERE note_id = :link_note"
-    " AND created_sequence BETWEEN :link_from AND :link_to)"
+_RECORD_BATCH = text(
+    f"""
+    INSERT INTO transcript_units
+        (note_id, kind, segment_ids, from_sequence, to_sequence, text, candidate_ids, metadata)
+    SELECT CAST(:note_id AS text), '{UnitKind.BATCH.value}', CAST(:segment_ids AS text[]),
+           :from_sequence, :to_sequence, :body,
+           ARRAY(SELECT candidate_id FROM candidate_index
+                 WHERE note_id = CAST(:note_id AS text)
+                   AND created_sequence BETWEEN :from_sequence AND :to_sequence),
+           CAST(:attributes AS jsonb)
+    WHERE NOT EXISTS (
+        SELECT 1 FROM transcript_units
+        WHERE note_id = CAST(:note_id AS text) AND kind = '{UnitKind.CHUNK.value}'
+    )
+    ON CONFLICT (note_id, from_sequence, to_sequence) WHERE kind = '{UnitKind.BATCH.value}'
+    DO NOTHING
+    RETURNING id
+    """  # noqa: S608 — 삽입되는 것은 이 파일이 아는 enum 값뿐입니다
 )
-"""이 구간에서 태어난, 이미 색인된 후보들입니다.
+"""배치 하나를 넣습니다. **두 가지를 한 질의로 정합니다.**
 
-**연결은 양쪽에서 겁니다.** 피드가 이 배치보다 먼저 돌면 이을 행이 아직 없어 링크가
-0행을 갱신하고 커서만 앞서서, 삽입 쪽이 안 이으면 그 후보가 되살리기 축에 영영 안
-걸립니다. 반대 순서는 피드의 `_LINK_BATCH` 가 잇습니다.
+`ARRAY(...)` 는 이 구간에서 태어난, 이미 색인된 후보를 잇습니다 — 피드가 이 배치보다
+먼저 돌면 이을 행이 아직 없어 그쪽 링크가 0행을 갱신하고 커서만 앞섭니다. 반대 순서는
+피드의 `_LINK_BATCH` 가 잇습니다.
+
+`NOT EXISTS` 는 분석 커터가 이미 정본을 세운 노트를 비켜갑니다. 늦게 도착한 apply 가
+배치를 넣으면 그 노트의 전사가 두 벌 검색됩니다. 잠금 대신 이 조건으로 직렬화합니다.
 """
 
-
-def _born_here(unit: BatchUnit) -> TextClause:
-    return text(_BORN_HERE).bindparams(
-        link_note=str(unit.note_id),
-        link_from=unit.from_sequence,
-        link_to=unit.to_sequence,
-    )
+_CHUNK_EXISTS = text(
+    "SELECT EXISTS (SELECT 1 FROM transcript_units "  # noqa: S608
+    f"WHERE note_id = CAST(:note_id AS text) AND kind = '{UnitKind.CHUNK.value}')"
+)
 
 
 class PgTranscriptUnits(TranscriptUnits):
     def __init__(self, session_factory: async_sessionmaker[AsyncSession]) -> None:
         self._session_factory = session_factory
 
-    async def record_batch(self, unit: BatchUnit) -> None:
-        statement = (
-            insert(TranscriptUnitRow)
-            .values(
-                note_id=str(unit.note_id),
-                kind=UnitKind.BATCH.value,
-                segment_ids=[str(segment_id) for segment_id in unit.segment_ids],
-                from_sequence=unit.from_sequence,
-                to_sequence=unit.to_sequence,
-                text=unit.text,
-                candidate_ids=_born_here(unit),
-                attributes={"run_key": unit.run_key},
-            )
-            .on_conflict_do_nothing(
-                index_elements=["note_id", "from_sequence", "to_sequence"],
-                index_where=text(f"kind = '{UnitKind.BATCH.value}'"),
-            )
-        )
+    async def record_batch(self, unit: BatchUnit) -> bool:
+        params = {
+            "note_id": str(unit.note_id),
+            "segment_ids": [str(segment_id) for segment_id in unit.segment_ids],
+            "from_sequence": unit.from_sequence,
+            "to_sequence": unit.to_sequence,
+            "body": unit.text,
+            "attributes": json.dumps({"run_key": unit.run_key}),
+        }
         async with self._session_factory() as session, session.begin():
-            await session.execute(statement)
+            if await session.scalar(_RECORD_BATCH, params) is not None:
+                return True
+            # 0행이 둘 중 무엇인지 여기서만 가릅니다. 같은 구간의 재전송은 이미 남은
+            # 것이라 남긴 것으로 세고, CHUNK 에 밀린 것만 안 남긴 것입니다.
+            return not await session.scalar(_CHUNK_EXISTS, {"note_id": params["note_id"]})

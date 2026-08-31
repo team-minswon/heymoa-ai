@@ -1,3 +1,4 @@
+import logging
 from collections import Counter
 from collections.abc import Callable
 from datetime import datetime
@@ -37,6 +38,8 @@ from heymoa.application.services.live_dispatch.models import (
 from heymoa.application.services.live_dispatch.outcomes import OutcomeWriter
 from heymoa.application.services.live_dispatch.validation import validate_snapshot
 from heymoa.domain.value_objects.live_dispatch import AttemptStatus, LaneStatus
+
+logger = logging.getLogger(__name__)
 
 UNIT_RECORD_SECONDS = 1.0
 """표준 단위 기록에 주는 상한입니다.
@@ -163,7 +166,7 @@ class AttemptExecutor:
             # 아무도 못 봅니다. insert 는 ~ms 라 끝까지 가게 두고, port 가 멈추면
             # `UNIT_RECORD_SECONDS` 가 끊어 기록 실패로 접습니다.
             with self._shielded(UNIT_RECORD_SECONDS):
-                await self._units.record_batch(
+                recorded = await self._units.record_batch(
                     BatchUnit(
                         note_id=pending.note_id,
                         run_key=pending.run_key.to_string(),
@@ -172,6 +175,12 @@ class AttemptExecutor:
                         segment_ids=tuple(segment.segment_id for segment in snapshot.batch),
                         text="\n".join(segment.text for segment in snapshot.batch),
                     )
+                )
+            if not recorded:
+                # 분석 Job 이 그 회의를 이미 조각으로 갈아치웠습니다. 실패가 아니라 사유라
+                # 기록 실패로 세지 않습니다 — 세면 정상 경합이 장애로 보입니다.
+                logger.info(
+                    "분석 색인이 정본이라 배치 기록을 건너뜁니다: note_id=%s", pending.note_id
                 )
         # **`TimeoutError` 도 같이 접습니다.** 위 scope 의 상한과 port 자기 timeout 이
         # 그 모양으로 옵니다. 올려 보내면 적용에 성공한 cycle 이 실패로 찍혀서, 기록은
