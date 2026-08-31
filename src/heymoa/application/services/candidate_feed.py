@@ -114,11 +114,10 @@ class CandidateFeedService:
         except LiveSnapshotStoppedError as error:
             return await self._blocked(position, LaneStatus.STOPPED_NOT_FOUND, error)
         except LiveContractError as error:
-            # 결정적이라 다시 물어도 같은 답입니다. lane 은 안 세웁니다 — 피드가
-            # 계약을 어긴 것이 분류까지 멈출 이유는 아닙니다.
-            self._log_isolated(position.note_id, error)
-            await self._progress.stop(position.note_id)
-            return _failed(position, error)
+            # **피드만 멈추면 안 됩니다.** 그 회의의 후보가 색인에 안 쌓이는데 cycle 은
+            # 계속 돌아서, 낡은 색인으로 고른 shortlist 가 신선도 제외와 CREATE 중복을
+            # 조용히 쌓습니다. dispatch 와 같은 전이라 resume 경로도 공유합니다.
+            return await self._blocked(position, LaneStatus.BLOCKED_CONTRACT, error)
         except Exception as error:  # noqa: BLE001 — 일시 실패는 다음 주기가 다시 받습니다
             self._log_isolated(position.note_id, error)
             return _failed(position, error)

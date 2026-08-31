@@ -66,7 +66,7 @@
 | REAFFIRM 근거의 revision 조건 | (안 적음) | 등호가 아니라 `revision >=` 다. 한 페이지 안에서 CREATE 뒤 AMEND 가 오면 행은 이미 다음 revision 이라 등호로는 근거가 사라진다. **피드 행을 한 건씩 처리하는 대안은 기각** — 페이지당 최대 500 행이면 질의 수가 행 수에 비례해 `persistence.md`의 「한 작업 단위의 질의 수는 상수」를 어긴다. 근거는 revision 이 아니라 후보에 붙고 식별자 축이 읽는 것은 그 합집합이라, 병합이 의미상으로도 맞다 |
 | 커버리지 판정의 재료 | sequence 연속성 | **전사 `segment_id` 포함 관계.** sequence 로는 전사의 끝을 못 보고(꼬리 배치 기록이 실패해도 남은 구간은 1 부터 이어진다), 분석 lane 의 전사에는 sequence 자체가 없다. 부르는 쪽이 덮여야 할 id 목록을 준다 |
 | `measure` 가 내는 범위 | 열린 후보만 | **닫힌 후보도 낸다.** 여기서 거르면 "색인이 모른다" 와 "색인이 닫힌 것으로 안다" 가 구분이 안 돼, 색인이 앞선 것을 피드 지연으로 오진한다. 순위에서 빼는 것은 `retrieve` 가 하고 `stale_excluded` 에는 안 센다 |
-| 피드 실패의 갈래 | (안 적음) | `except Exception` 하나로 접으면 인증·계약 위반이 5초마다 같은 요청을 영원히 되풀이한다. `contracts.md` 갈래대로 인증 → lane `BLOCKED_AUTH`, 404 → `STOPPED_NOT_FOUND`, 계약 위반 → 그 회의 피드만 `stop`, 일시 실패만 재시도 |
+| 피드 실패의 갈래 | (안 적음) | `except Exception` 하나로 접으면 인증·계약 위반이 5초마다 같은 요청을 영원히 되풀이한다. `contracts.md` 갈래대로 인증 → lane `BLOCKED_AUTH`, 404 → `STOPPED_NOT_FOUND`, **계약 위반 → lane `BLOCKED_CONTRACT`**, 일시 실패만 재시도. 계약 위반에 피드만 멈추는 판을 한 번 거쳤다가 되돌렸다 — 그 회의의 후보가 색인에 안 쌓이는데 cycle 은 계속 돌아서, 낡은 색인으로 고른 shortlist 가 신선도 제외와 CREATE 중복을 조용히 쌓는다 |
 | 커버리지와 임베딩 | (안 적음) | 커버리지 SQL이 `embedding IS NOT NULL` 까지 본다. BATCH 행은 임베딩 없이 먼저 서는데, 그 상태로 커터를 건너뛰면 벡터 lane이 `embedding IS NOT NULL` 로 걸러 그 회의가 의미 검색에서 통째로 빈다 |
 | `transcript_embeddings` 폐기 시점 | 6단계에서 drop (같은 PR 마지막 커밋) | **이 배포에 안 넣는다.** `deploy.sh`가 마이그레이션을 컨테이너 교체보다 먼저 돌려서, 같은 배포에서 지우면 아직 도는 옛 앱이 `UndefinedTable`로 죽고 롤백도 못 산다 (`deploy/README.md`의 「파괴적 마이그레이션은 두 배포로 분리」). 코드는 이미 이 표를 안 읽으므로 한 릴리스 동안 남아 있기만 하고, **drop은 이 판이 운영에 올라간 뒤 후속 이슈**다. spec의 「같은 PR의 마지막 커밋」과 달라진 지점이다 |
 | 세 축의 질의 수 | 「3축 SQL 결과(port 주입)」 | 축마다 질의를 나누지 않고 **한 질의**가 셋을 다 잰다. 회의 하나의 열린 후보는 100 남짓이라 `note_id`로 좁힌 뒤에는 전수 계산이 색인보다 빠르고, cycle 안 왕복은 회의 수와 무관하게 하나여야 한다(`persistence.md` 질의 규율) |
@@ -166,7 +166,10 @@ PR 전에 검증 전문을 한 번 통째로: `uv run ruff check . && uv run myp
 ## 실패 경로 — tester가 깨뜨려 볼 것
 
 - BATCH insert·임베딩 실패에도 cycle이 계속 도는가 (기록은 부가물이다)
-- 피드 5xx·계약 위반 응답이 worker 안에서 격리되고 lane과 dispatch tick에 안 번지는가
+- 피드 5xx 가 worker 안에서 격리되고 dispatch tick 에 안 번지는가. **계약 위반은 반대로
+  lane 을 세워야 한다** — 색인이 안 쌓이는 채로 분류가 계속 돌면 안 된다
+- 단위 기록이 cycle deadline 에 취소돼도 행이 남는가, 못 남으면 지표로 보이는가 —
+  apply 는 성공했는데 행만 사라지는 것이 제일 안 보이는 실패다
 - 같은 커서를 두 번 drain해도 후보 색인이 멱등인가 (재기동 직후가 이 경로다)
 - 임베딩이 아직 NULL인 행이 의미 축 없이 두 축으로 서는가
 - 신선도 제외가 지표로 세지고, 색인이 따라잡으면 다음 cycle에 복귀하는가

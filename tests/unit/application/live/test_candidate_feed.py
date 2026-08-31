@@ -348,14 +348,26 @@ async def test_사라진_note는_lane을_멈춥니다() -> None:
     assert cursors.blocked == [(NOTE, LaneStatus.STOPPED_NOT_FOUND)]
 
 
-async def test_계약_위반은_그_회의_피드만_멈춥니다() -> None:
-    """계약 위반은 결정적이라 다시 물어도 같은 답입니다. lane 은 안 세웁니다."""
+async def test_계약_위반은_lane을_세웁니다() -> None:
+    """**피드만 멈추면 dispatch 가 낡은 색인으로 계속 분류합니다.**
+
+    그 회의의 후보가 색인에 안 쌓이는데 cycle 은 계속 도니까, 신선도 제외와 CREATE
+    중복이 조용히 쌓입니다. dispatch 와 같은 전이를 써서 resume 경로도 공유합니다.
+    """
+    cursors = _FakeCursors([FeedPosition(NOTE, None)])
+    feed = _ScriptedFeed([LiveContractError("응답이 계약과 다릅니다")])
+
+    await _service(feed, cursors).tick()
+
+    assert cursors.blocked == [(NOTE, LaneStatus.BLOCKED_CONTRACT)]
+
+
+async def test_계약_위반을_error_type으로_보고합니다() -> None:
     cursors = _FakeCursors([FeedPosition(NOTE, None)])
     feed = _ScriptedFeed([LiveContractError("응답이 계약과 다릅니다")])
 
     report = await _service(feed, cursors).tick()
 
-    assert (cursors.stopped, cursors.blocked) == ([NOTE], [])
     assert report.notes[0].error_type == "LiveContractError"
 
 
