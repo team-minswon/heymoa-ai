@@ -68,3 +68,26 @@ def test_없는_사용량은_0으로_센다() -> None:
 def test_모르는_값은_0으로_센다() -> None:
     """계측이 응답을 받은 뒤에 붙어서, 여기서 터지면 그 응답을 버립니다."""
     assert normalize({"input_tokens": "많이"}).input_tokens == 0
+
+
+def test_두_이름이_같이_오면_앞의_것을_쓴다() -> None:
+    """게이트웨이가 두 표면의 키를 함께 실어 보낼 때, 무엇이 이기는지가 정해져 있어야 합니다."""
+    assert normalize({"input_tokens": 7, "prompt_tokens": 999}).input_tokens == 7
+
+
+def test_상세도_앞의_이름을_먼저_찾는다() -> None:
+    usage = {
+        "input_tokens_details": {"cached_tokens": 7},
+        "prompt_tokens_details": {"cached_tokens": 999},
+    }
+
+    assert normalize(usage).cache_read_tokens == 7
+
+
+def test_상세가_없으면_캐시를_0으로_센다() -> None:
+    """**꼬리를 뒤지지 않습니다.** 상세 밖에서 비슷한 이름을 주우면 다른 값이 캐시로 들어옵니다."""
+    assert normalize({"input_tokens": 100, "cached_tokens": 40}).cache_read_tokens == 0
+
+
+def test_상세가_매핑이_아니면_0으로_센다() -> None:
+    assert normalize({"input_tokens_details": None}).cache_read_tokens == 0

@@ -571,3 +571,22 @@ async def test_provider_401은_LiveAuthError로_번역한다() -> None:
 
     with pytest.raises(LiveAuthError):
         await _classifier(model).classify(_snapshot(), run_key="0K9GVJT2C4Q2A")
+
+
+@pytest.mark.asyncio
+async def test_잔액_소진은_lane을_세우지_않고_이_cycle만_실패한다() -> None:
+    """**`LiveAuthError` 로 번역하면 lane 이 `BLOCKED_AUTH` 로 서고 되살릴 장치가 필요해집니다.**
+
+    거절은 과금되지 않습니다. 원문을 그대로 올려 이 cycle 만 버리면, 충전한 뒤 다음
+    주기가 저절로 통과합니다. 스트림 중 오류라 상태 코드가 없고 본문에만 실립니다.
+    """
+    model = CapturingModel(
+        error=openai.APIError(
+            "credits exhausted",
+            httpx.Request("POST", "https://gw.example/api/v1/responses"),
+            body={"code": 402, "message": "insufficient credits"},
+        )
+    )
+
+    with pytest.raises(openai.APIError, match="credits exhausted"):
+        await _classifier(model).classify(_snapshot(), run_key="0K9GVJT2C4Q2A")

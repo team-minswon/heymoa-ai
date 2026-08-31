@@ -214,6 +214,15 @@ def test_프리필이_있으면_캐시_쓰기_비율도_남긴다(client: _Clien
     assert next(s for s in client.scores if s["name"] == "cache_write_ratio")["value"] == 0.4
 
 
+def test_게이트웨이_표면의_사용량도_캐시를_0으로_떨어뜨리지_않는다() -> None:
+    """**호출이 실제로 돌려주는 모양입니다.** langchain 이 접은 이름만 찾으면 캐시가
+    걸린 호출도 지표에서는 0 이 되고, 아무것도 빨개지지 않습니다."""
+    metrics = _metrics()
+    metrics.record_usage({"input_tokens": 1000, "input_tokens_details": {"cached_tokens": 400}})
+
+    assert metrics.cache_read_tokens == 400
+
+
 def test_쓰기를_안_주는_provider도_그냥_센다() -> None:
     """캐시 쓰기를 안 신고하는 provider 가 있습니다. 없으면 0이고 예외가 아닙니다."""
     metrics = _metrics()

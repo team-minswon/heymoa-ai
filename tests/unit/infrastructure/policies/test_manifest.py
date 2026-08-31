@@ -101,3 +101,10 @@ def test_오케스트레이터는_도구_호출을_요구한다() -> None:
     profile = next(iter(load_policies().chat.profiles.values()))
 
     assert Capability.TOOLS in profile.orchestrator.required_capabilities()
+
+
+def test_임베딩은_기동_대조_대상에_안_들어간다() -> None:
+    """게이트웨이 모델 목록에 임베딩이 없어서, 넣으면 기동이 언제나 "없는 모델"로 막힙니다."""
+    policies = load_policies()
+
+    assert policies.gateway.embedding.model not in {spec.model for spec in policies.call_sites()}

@@ -1,12 +1,18 @@
 """기동 검증이 표준을 어긴 설정을 각각 다른 이유로 막는가."""
 
+from collections.abc import Callable
+
+import httpx
 import pytest
 
 from heymoa.application.policies.gateway import EmbeddingSpec, GatewayPolicy
 from heymoa.application.policies.nodes import Capability, NodeSpec
 from heymoa.infrastructure.llm.startup import (
+    PROBE_TEXT,
     GatewayEndpoint,
     GatewayStandardError,
+    HttpGatewayEndpoints,
+    verify_embeddings,
     verify_gateway,
 )
 
@@ -89,3 +95,85 @@ async def test_provider_이름은_대소문자를_무시하고_통째로_맞춘�
     catalog = _Catalog({"openai/gpt-5.6-luna": (bedrock,)})
 
     await verify_gateway([_spec()], _policy("amazon bedrock"), catalog)
+
+
+class _ToolSpec(NodeSpec):
+    def required_capabilities(self) -> frozenset[Capability]:
+        return super().required_capabilities() | {Capability.TOOLS}
+
+
+async def test_같은_모델을_쓰는_자리들의_요구를_합쳐서_본다() -> None:
+    """slug 로만 묶고 요구를 덮어쓰면, 늦게 온 자리가 앞 자리의 요구를 지웁니다."""
+    without_tools = GatewayEndpoint(
+        provider="OpenAI", parameters=frozenset({"structured_outputs", "reasoning_effort"})
+    )
+    catalog = _Catalog({"openai/gpt-5.6-luna": (without_tools,)})
+    tools = _ToolSpec(model="openai/gpt-5.6-luna", effort="low", prompt="chat/note")
+
+    with pytest.raises(GatewayStandardError, match="tools"):
+        await verify_gateway([tools, _spec()], _policy("openai"), catalog)
+
+
+class _Probe:
+    def __init__(self, vector: list[float]) -> None:
+        self.vector = vector
+        self.texts: list[str] = []
+
+    async def aembed_query(self, text: str) -> list[float]:
+        self.texts.append(text)
+        return self.vector
+
+
+async def test_임베딩이_빈_벡터를_주면_기동을_막는다() -> None:
+    """빈 벡터를 성공으로 세면 색인이 조용히 비고, 회의 중에야 드러납니다."""
+    with pytest.raises(GatewayStandardError, match="빈 벡터"):
+        await verify_embeddings(_Probe([]))
+
+
+async def test_임베딩은_실제로_한_번_불러_본다() -> None:
+    """모델 목록에 임베딩이 없어서 대조할 능력이 없습니다. 살아있음만 봅니다."""
+    probe = _Probe([0.1, 0.2])
+
+    await verify_embeddings(probe)
+
+    assert probe.texts == [PROBE_TEXT]
+
+
+def _endpoints(handler: Callable[[httpx.Request], httpx.Response]) -> HttpGatewayEndpoints:
+    transport = httpx.MockTransport(handler)
+    return HttpGatewayEndpoints(
+        httpx.AsyncClient(transport=transport, base_url="https://gw.example/api/v1")
+    )
+
+
+async def test_게이트웨이가_모르는_slug_는_빈_목록이다() -> None:
+    """404 를 오류로 올리면 "없는 모델" 이라는 이유가 HTTP 오류에 가려집니다."""
+    endpoints = _endpoints(lambda request: httpx.Response(404, json={"error": "not found"}))
+
+    assert await endpoints.endpoints_of("openai/없는모델") == ()
+
+
+async def test_게이트웨이가_신고한_provider_와_파라미터를_읽는다() -> None:
+    body = {
+        "data": {
+            "endpoints": [
+                {
+                    "provider_name": "Azure",
+                    "supported_parameters": ["structured_outputs", "tools"],
+                }
+            ]
+        }
+    }
+    endpoints = _endpoints(lambda request: httpx.Response(200, json=body))
+
+    assert await endpoints.endpoints_of("openai/gpt-5.6-luna") == (
+        GatewayEndpoint(provider="Azure", parameters=frozenset({"structured_outputs", "tools"})),
+    )
+
+
+async def test_게이트웨이가_5xx_면_기동이_통과하지_않는다() -> None:
+    """빈 목록으로 삼키면 게이트웨이가 아픈 날 검증이 통째로 무의미해집니다."""
+    endpoints = _endpoints(lambda request: httpx.Response(503, text="upstream down"))
+
+    with pytest.raises(httpx.HTTPStatusError):
+        await endpoints.endpoints_of("openai/gpt-5.6-luna")

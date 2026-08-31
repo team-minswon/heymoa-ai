@@ -109,3 +109,60 @@ def test_못_알아본_실패는_재시도하지_않는다() -> None:
 @pytest.mark.parametrize("status", [408, 409, 429, 500])
 def test_일시적_상태_코드는_재시도_갈래다(status: int) -> None:
     assert translate(_status_error(status, {"code": status})).retryable is True
+
+
+def test_이력이_마지막보다_가벼워도_가장_무거운_갈래를_낸다() -> None:
+    """앞뒤 순서로 갈리면 같은 실패가 호출마다 다른 갈래가 됩니다."""
+    body = {"code": 402, "metadata": {"previous_errors": [{"code": 503}]}}
+
+    assert translate(_api_error(body)).kind is FailureKind.CREDIT_EXHAUSTED
+
+
+def test_읽을_수_없는_이력_항목은_그것만_버린다() -> None:
+    """이력 한 줄의 모양이 달라도 나머지 판정은 끝나야 합니다."""
+    body = {"code": 503, "metadata": {"previous_errors": ["provider timeout", {"code": 402}]}}
+
+    assert translate(_api_error(body)).kind is FailureKind.CREDIT_EXHAUSTED
+
+
+def test_본문_코드가_상태_코드와_다르면_본문을_따른다() -> None:
+    """게이트웨이는 자기 상태 코드로 감싸고 provider 가 낸 코드를 본문에 싣습니다."""
+    assert translate(_status_error(429, {"code": 402})).kind is FailureKind.CREDIT_EXHAUSTED
+
+
+def test_되비춘_입력이_없는_403은_권한_부족이다() -> None:
+    """차단만 걸린 입력을 되비춥니다. 그 자리가 없으면 키 권한 문제입니다."""
+    assert translate(_api_error({"code": 403})).kind is FailureKind.PERMISSION_DENIED
+
+
+def test_본문이_없는_스트림_오류는_재시도하지_않는다() -> None:
+    """상태 코드도 본문도 없으면 판정할 근거가 없습니다. 기본값이 옛 동작 쪽입니다."""
+    request = httpx.Request("POST", "https://gw.example/api/v1/responses")
+    failure = translate(openai.APIError("gateway", request, body=None))
+
+    assert (failure.kind, failure.retryable) == (FailureKind.UNKNOWN, False)
+
+
+LEAKED = "다음 분기 감원 계획을 논의했습니다"
+"""provider 가 되비추는 회의 원문 자리입니다. 번역을 지나면 어디에도 안 남아야 합니다."""
+
+
+@pytest.mark.parametrize(
+    "body",
+    [
+        {"code": 402, "metadata": {"raw": LEAKED}},
+        {"code": 403, "metadata": {"reasons": ["harassment"], "flagged_input": LEAKED}},
+        {"code": 503, "metadata": {"raw": LEAKED, "provider_name": "Azure"}},
+        {"code": 500, "metadata": {"previous_errors": [{"metadata": {"raw": LEAKED}}]}},
+    ],
+    ids=["잔액", "차단", "품귀", "이력"],
+)
+def test_어느_갈래에서도_되비친_입력이_남지_않는다(body: dict[str, object]) -> None:
+    assert LEAKED not in repr(translate(_api_error(body)))
+
+
+def test_provider_이름은_남긴다() -> None:
+    """어느 provider 가 냈는지는 지표 라벨이 됩니다. 원문과 달리 입력을 안 담습니다."""
+    body = {"code": 503, "metadata": {"provider_name": "Azure", "raw": LEAKED}}
+
+    assert translate(_api_error(body)).provider == "Azure"
