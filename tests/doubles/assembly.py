@@ -78,7 +78,6 @@ class FakeEmbeddings:
 
 EMBEDDING = load_policies().gateway.embedding
 INDEXING = load_policies().indexing
-INDEXING = load_policies().indexing
 SERVER_ORIGIN = "http://server"
 TOKEN = "internal-token"  # noqa: S105 — 테스트용 자리표시자입니다
 

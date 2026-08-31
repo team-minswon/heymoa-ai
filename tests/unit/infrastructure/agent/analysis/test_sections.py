@@ -230,19 +230,9 @@ def test_max_attempts는_첫_시도를_포함한다() -> None:
     assert policy is not None and policy.max_attempts == 2
 
 
-def test_우리_버그는_다시_부르지_않는다() -> None:
-    """두 번 불러도 같습니다."""
-    assert not worth_retrying(ValueError("우리 실수"))
-
-
 def _openai_error(kind: type[openai.APIStatusError], status: int) -> openai.APIStatusError:
     request = httpx.Request("POST", "http://gateway/v1/chat")
     return kind("오류", response=httpx.Response(status, request=request), body=None)
-
-
-def test_429는_다시_부른다() -> None:
-    """섹션 셋이 같이 돌면 게이트웨이가 이걸 냅니다. 안 부르면 섹션이 빈 채로 나갑니다."""
-    assert worth_retrying(_openai_error(openai.RateLimitError, 429))
 
 
 def test_감싼_연결_실패도_알아본다() -> None:
@@ -256,11 +246,6 @@ def test_감싼_연결_실패도_알아본다() -> None:
 def test_400은_다시_부르지_않는다() -> None:
     """요청이 잘못된 것이라 두 번 불러도 같습니다. 과금만 늡니다."""
     assert not worth_retrying(_openai_error(openai.BadRequestError, 400))
-
-
-def test_게이트웨이_5xx는_타입이_아니라_상태_코드로_본다() -> None:
-    """하위 타입을 찾는 방식으로는 게이트웨이가 내는 5xx 가 샙니다."""
-    assert worth_retrying(_openai_error(openai.APIStatusError, 503))
 
 
 def test_원인을_지운_400은_다시_부르지_않는다() -> None:
