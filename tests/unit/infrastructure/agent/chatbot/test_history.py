@@ -7,11 +7,27 @@
 다음 모델 호출이 400입니다.
 """
 
+from collections.abc import Sequence
 from typing import Any
 
 from langchain_core.messages import AIMessage, AnyMessage, HumanMessage, ToolMessage
 
-from heymoa.infrastructure.agent.chatbot.context.history import FOLDED, fold
+from heymoa.infrastructure.agent.chatbot.context.history import FOLDED
+from heymoa.infrastructure.agent.chatbot.context.history import fold as _fold
+
+DEMOTE_AFTER = 4
+MAX_CHARS = 24_000
+
+
+def fold(
+    messages: Sequence[AnyMessage],
+    *,
+    demote_after: int = DEMOTE_AFTER,
+    max_chars: int = MAX_CHARS,
+) -> list[AnyMessage]:
+    """`profiles.yml` 의 `limits.history` 와 같은 예산으로 부릅니다."""
+    return _fold(messages, demote_after=demote_after, max_chars=max_chars)
+
 
 DEMOTED_MARK = "오래돼서 접었습니다"
 """강등된 결과를 알아보는 표식입니다. 포맷 전 문자열을 자르면 못 맞습니다."""

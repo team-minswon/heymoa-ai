@@ -185,6 +185,8 @@ def _service(
     units: TranscriptUnits | None = None,
     enabled: bool = True,
     max_concurrency: int = 4,
+    token_threshold: int = 150,
+    time_threshold_seconds: float = 15.0,
 ) -> LiveDispatchService:
     return LiveDispatchService(
         source or FakeLiveSource((_discovery(),), {NOTE: _page()}),
@@ -202,6 +204,8 @@ def _service(
         reconciliation_deadline=reconcile_deadlines or _reconciliation_deadline,
         enabled=enabled,
         max_concurrency=max_concurrency,
+        token_threshold=token_threshold,
+        time_threshold_seconds=time_threshold_seconds,
     )
 
 

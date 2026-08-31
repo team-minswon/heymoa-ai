@@ -100,9 +100,9 @@ class LiveDispatchService:
         deadline: Deadline = plain_deadline,
         reconciliation_deadline: Deadline = shielded_deadline,
         enabled: bool = True,
-        max_concurrency: int = 4,
-        token_threshold: int = 150,
-        time_threshold_seconds: float = 15.0,
+        max_concurrency: int,
+        token_threshold: int,
+        time_threshold_seconds: float,
     ) -> None:
         self._deps = _Dependencies(
             source,

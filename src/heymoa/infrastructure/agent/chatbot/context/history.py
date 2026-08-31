@@ -14,7 +14,7 @@ from langchain_core.messages import AnyMessage, SystemMessage, ToolMessage
 
 from heymoa.infrastructure.agent.chatbot.text import text_of
 
-__all__ = ["ABORTED", "DEMOTE_AFTER", "MAX_HISTORY_CHARS", "fold"]
+__all__ = ["ABORTED", "fold"]
 
 ABORTED = "(이 도구는 실행되지 않았습니다. 앞선 대화가 중간에 끊겼습니다)"
 """답 없는 `tool_call`에 채워 넣는 답입니다.
@@ -27,35 +27,19 @@ ABORTED = "(이 도구는 실행되지 않았습니다. 앞선 대화가 중간�
 지우는 대신 채우는 이유는 무엇을 하려다 끊겼는지가 이력에 남아야 하기 때문입니다.
 """
 
-DEMOTE_AFTER = 4
-"""이만큼 뒤로 밀린 도구 결과는 한 줄로 강등합니다.
-
-모델이 방금 부른 결과는 온전히 봐야 하고, 넷쯤 지난 검색 결과는 "무엇을 찾았다"만
-남으면 됩니다. 온전히 두면 checkpoint에 쌓인 결과가 매 턴 프리필에 다시 실립니다.
-"""
-
 DEMOTED = "({tool} 결과는 오래돼서 접었습니다. 필요하면 다시 부르세요)"
-
-MAX_HISTORY_CHARS = 24_000
-"""이력이 이 크기를 넘으면 앞부분을 한 메시지로 접습니다.
-
-전사(약 2만 토큰)와 따로 셉니다. 이력만으로 이 크기를 넘는 대화는 앞쪽이 이미
-답에 안 쓰이는 구간입니다.
-"""
 
 FOLDED = "(앞선 대화 {count}개는 길어서 접었습니다. 이어지는 내용만 남겼습니다)"
 
 
-def fold(
-    messages: Sequence[AnyMessage],
-    *,
-    demote_after: int = DEMOTE_AFTER,
-    max_chars: int = MAX_HISTORY_CHARS,
-) -> list[AnyMessage]:
+def fold(messages: Sequence[AnyMessage], *, demote_after: int, max_chars: int) -> list[AnyMessage]:
     """이 호출에 실을 이력입니다. 원본은 안 바뀝니다.
 
     **고치는 것이 접는 것보다 먼저입니다.** 채워 넣은 답도 접기 대상이어야 예산 계산이
     맞습니다.
+
+    **예산은 부르는 쪽이 줍니다.** 기본값을 두면 `profiles.yml` 의 `limits.history` 와
+    정본이 둘이 되어, 한쪽만 고친 배포가 조용히 옛 값으로 돕니다.
     """
     return _summarize(_demote(_answered(messages), demote_after), max_chars)
 
