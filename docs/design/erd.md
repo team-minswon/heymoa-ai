@@ -94,7 +94,6 @@ lane의 전사에는 sequence 자체가 없다.
 | `0007` | `transcript_embeddings.text`에 trigram GIN | APP-263 |
 | `0008` | `live_context_progress` · `live_context_attempts` | APP-466 |
 | `0009` | `transcript_units` · `candidate_index` · 피드 소비 상태(`feed_cursor`·`feed_stopped`). 옛 chunk를 복사 이관 | APP-514 |
-| `0010` | `transcript_embeddings` drop. **행은 안 돌아온다** | APP-514 |
 
 `0001`은 되돌리지 않는다. 확장을 지우면 그걸 쓰는 다른 스키마까지 깨진다.
 
@@ -102,6 +101,11 @@ lane의 전사에는 sequence 자체가 없다.
 `deploy.sh`가 마이그레이션을 컨테이너 교체보다 먼저 돌리고 헬스체크가 실패하면 앱만
 되돌리기 때문이다. 그래서 `0004`는 더하기만 하고, 옛 칼럼을 지우는 마이그레이션은 새 앱이
 운영에서 확인된 뒤에 따로 올린다.
+
+**`transcript_embeddings`가 지금 그 상태다.** 읽는 쪽과 쓰는 쪽은 `0009`에서 전부
+`transcript_units`로 옮겨갔지만 표는 남아 있다 — 같은 배포에서 지우면 아직 도는 옛 앱이
+`UndefinedTable`로 죽고 롤백도 못 산다. drop은 이 판이 운영에 올라간 것을 확인한 다음
+배포의 몫이다 (APP-514 후속).
 
 ## 앞으로 들어올 것
 

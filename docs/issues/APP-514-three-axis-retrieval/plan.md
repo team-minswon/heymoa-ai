@@ -50,7 +50,7 @@
 |---|---|---|
 | 계약 | 우리가 발행한 약속과 어긋나나 | 어긋나지 않는다. 피드는 소비만 한다(APP-497 병합본을 서버 워크트리에서 직접 읽어 확인 — `since`/`limit`(기본 100·최대 500), 행별 불투명 cursor, `addedEvidenceRevision`). apply의 `shortlist` 신고·후보 재전송 소비는 무변경 |
 | 실측 | 근거로 댄 숫자가 실제로 잰 것인가 | cycle 고정비 3,788 중 1,920 token은 APP-497 본문의 실측(web 1,404발화, run 89건). 분석 lane 전사에 sequence가 없는 것은 `presentation/schemas/analysis.py`에서 확인(segment_id뿐) |
-| 경계 | 영향받는 호출자·마이그레이션·테스트 더블을 모두 확인했나 | 마이그레이션은 alembic `migrations/versions`(최신 0008 → 이번 0009·0010). ORM 행은 `persistence/search/rows.py`·`persistence/live_context/rows.py` 선례. chunk 소비자는 `application/services/transcript_indexing.py`(쓰기)와 `infrastructure/tools/transcripts.py`(읽기, port `TranscriptSearch`) 둘뿐. 배치 기록 지점은 `live_dispatch/execution.py`의 apply 성공 경로. 백그라운드 루프는 `workers/live_dispatch.py`의 tick 패턴 재사용 |
+| 경계 | 영향받는 호출자·마이그레이션·테스트 더블을 모두 확인했나 | 마이그레이션은 alembic `migrations/versions`(최신 0008 → 이번 0009). ORM 행은 `persistence/search/rows.py`·`persistence/live_context/rows.py` 선례. chunk 소비자는 `application/services/transcript_indexing.py`(쓰기)와 `infrastructure/tools/transcripts.py`(읽기, port `TranscriptSearch`) 둘뿐. 배치 기록 지점은 `live_dispatch/execution.py`의 apply 성공 경로. 백그라운드 루프는 `workers/live_dispatch.py`의 tick 패턴 재사용 |
 | 되돌리기 | 복구 비용은 얼마인가 | 단계마다 커밋 하나라 각각 revert 가능. 못 되돌리는 지점은 `transcript_embeddings` drop(6단계) 하나 — 그래서 이관 검증(5단계 초록) 뒤 마지막에 둔다 |
 | 사람에게 물은 것 | spec의 열린 질문에 답이 났나 | 열린 질문 없음. 전건 DB 통일·chunk 이관 포함·metadata jsonb 전부 사용자가 이 세션에서 결정 |
 
@@ -68,6 +68,7 @@
 | `measure` 가 내는 범위 | 열린 후보만 | **닫힌 후보도 낸다.** 여기서 거르면 "색인이 모른다" 와 "색인이 닫힌 것으로 안다" 가 구분이 안 돼, 색인이 앞선 것을 피드 지연으로 오진한다. 순위에서 빼는 것은 `retrieve` 가 하고 `stale_excluded` 에는 안 센다 |
 | 피드 실패의 갈래 | (안 적음) | `except Exception` 하나로 접으면 인증·계약 위반이 5초마다 같은 요청을 영원히 되풀이한다. `contracts.md` 갈래대로 인증 → lane `BLOCKED_AUTH`, 404 → `STOPPED_NOT_FOUND`, 계약 위반 → 그 회의 피드만 `stop`, 일시 실패만 재시도 |
 | 커버리지와 임베딩 | (안 적음) | 커버리지 SQL이 `embedding IS NOT NULL` 까지 본다. BATCH 행은 임베딩 없이 먼저 서는데, 그 상태로 커터를 건너뛰면 벡터 lane이 `embedding IS NOT NULL` 로 걸러 그 회의가 의미 검색에서 통째로 빈다 |
+| `transcript_embeddings` 폐기 시점 | 6단계에서 drop (같은 PR 마지막 커밋) | **이 배포에 안 넣는다.** `deploy.sh`가 마이그레이션을 컨테이너 교체보다 먼저 돌려서, 같은 배포에서 지우면 아직 도는 옛 앱이 `UndefinedTable`로 죽고 롤백도 못 산다 (`deploy/README.md`의 「파괴적 마이그레이션은 두 배포로 분리」). 코드는 이미 이 표를 안 읽으므로 한 릴리스 동안 남아 있기만 하고, **drop은 이 판이 운영에 올라간 뒤 후속 이슈**다. spec의 「같은 PR의 마지막 커밋」과 달라진 지점이다 |
 | 세 축의 질의 수 | 「3축 SQL 결과(port 주입)」 | 축마다 질의를 나누지 않고 **한 질의**가 셋을 다 잰다. 회의 하나의 열린 후보는 100 남짓이라 `note_id`로 좁힌 뒤에는 전수 계산이 색인보다 빠르고, cycle 안 왕복은 회의 수와 무관하게 하나여야 한다(`persistence.md` 질의 규율) |
 
 ## 질의 목록과 예산
@@ -101,7 +102,6 @@ merge로 들어온 `persistence.md`의 「설계는 질의에서 시작합니다
 | `src/heymoa/infrastructure/server/` | `live_context.py`가 snapshot·segments·apply | 피드 GET 어댑터 추가 (`context-candidate-operations`) |
 | `src/heymoa/infrastructure/agent/live/inputs/retrieve.py` | RRF(수제 3-gram + in-process cosine), snapshot 후보 전문이 재료 | 3축 SQL 결과(port 주입)의 순위를 RRF로 합치는 판으로 교체. 신선도(snapshot revision > 색인 revision → 제외) + 제외 건수 지표. 수제 3-gram 함수 삭제 |
 | `src/heymoa/application/services/transcript_indexing.py` · `infrastructure/tools/transcripts.py` | 500토큰 커터 → `transcript_embeddings` 쓰고 읽음 | 표준 단위 테이블에 CHUNK로 쓰고 읽음. live로 돈 회의(BATCH 행 존재)는 커터 스킵 |
-| `migrations/versions/0010_*.py` | (신규) | `transcript_embeddings` drop — 마지막 커밋 |
 
 배치 판정: port는 `application/interfaces`, SQL은 `persistence`, 피드 HTTP는 `infrastructure/server`, 선별 정책은 지금 자리(`agent/live/inputs`)에 남되 재료를 port로 받는다. `agent → tools → external` 계약과 무관한 경로라 lint-imports에 안 걸린다 — 걸리면 배치가 틀린 것이다.
 
@@ -151,11 +151,11 @@ flowchart LR
 - 검증: `uv run pytest tests/unit/infrastructure/tools/test_transcripts.py 등 tool 기존 테스트` — 기존 테스트가 초록이어야 이관 성립
 - 되돌리기: tool 조회 전환 커밋만 revert하면 옛 테이블로 복귀 (6단계 전이라 테이블이 아직 있다)
 
-### 6. `transcript_embeddings` 폐기
+### 6. `transcript_embeddings` 참조 제거 (drop은 다음 배포)
 
-- 바꾸는 것: 0010 drop 마이그레이션, 남은 참조 제거
+- 바꾸는 것: ORM 행과 남은 참조 제거. **drop 마이그레이션은 이 브랜치에 안 넣는다**
 - 검증: `grep -rn transcript_embeddings src/` 0건 + 검사 넷 전체
-- 되돌리기: **여기만 못 되돌린다** (데이터 drop). 그래서 5단계 초록 뒤 마지막이다
+- 되돌리기: 전부 되돌릴 수 있다. 표가 그대로 남아 있어서다
 
 ## 마지막 관문
 

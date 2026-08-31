@@ -4,8 +4,9 @@
 임베딩·trgm 대상 text·sequence 범위·kind — 만 정식 컬럼이고 나머지 속성은 `metadata`
 jsonb 로 받습니다. 속성이 늘 때마다 마이그레이션이 되지 않게 하려는 것입니다.
 
-`transcript_embeddings` 는 여기서 지우지 않습니다. 읽는 쪽이 새 표로 옮겨간 것을 확인한
-뒤 0010 이 지웁니다.
+`transcript_embeddings` 는 여기서 지우지 않습니다. **파괴적 마이그레이션은 앱 배포와
+분리합니다** (`deploy/README.md`) — 이 판이 운영에 올라간 것을 확인한 다음 배포의
+후속 마이그레이션이 지웁니다.
 
 Revision ID: 0009
 Revises: 0008

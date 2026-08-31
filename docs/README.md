@@ -45,7 +45,7 @@ flowchart LR
 | [architecture.md](design/architecture.md) | 3-서비스 구도, 우리가 여는 엔드포인트, 레이어와 모듈 배치, 설정 영역 |
 | [analysis-sequence.md](design/analysis-sequence.md) | 접수부터 callback까지의 순서와 그 자리에 사는 클래스들 |
 | [agent-graphs.md](design/agent-graphs.md) | 채팅·분석 그래프의 위상과 상태 전이, 어디서 멈추나, 지금 빈 곳 |
-| [erd.md](design/erd.md) | `analysis_results` · `transcript_units` · `candidate_index` · checkpoint 테이블, 마이그레이션 열 |
+| [erd.md](design/erd.md) | `analysis_results` · `transcript_units` · `candidate_index` · checkpoint 테이블, 마이그레이션 아홉 |
 | [serving.md](design/serving.md) | uvicorn 단독을 고른 이유, 배포 종료 코드, 프롬프트를 배포가 같이 올리는 이유 |
 | [gates.md](design/gates.md) | 편집·커밋·CI·리뷰·배포에서 막는 지점 전부, 우회로, 과한 곳과 빈 곳 |
 

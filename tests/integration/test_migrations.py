@@ -238,8 +238,16 @@ def test_식별자_축에는_인덱스를_안_건다(migrated: str) -> None:
     assert not any("evidence_sequences" in definition for definition in indexes.values())
 
 
-def test_0010이_옛_임베딩_테이블을_지운다(migrated: str) -> None:
-    """**여기만 못 되돌립니다.** 읽는 쪽이 표준 단위로 옮겨간 것을 확인한 뒤입니다."""
+def test_이_배포는_옛_임베딩_테이블을_안_지운다(migrated: str) -> None:
+    """**파괴적 마이그레이션은 앱 배포와 분리합니다** (`deploy/README.md`).
+
+    `deploy.sh` 가 마이그레이션을 컨테이너 교체보다 먼저 돌리므로, 같은 배포에서 지우면
+    아직 도는 옛 앱이 `UndefinedTable` 로 죽고 롤백도 못 삽니다. 코드는 이미 이 표를
+    안 읽으니 한 릴리스 동안 남아 있기만 합니다.
+
+    **되돌리는 조건:** 이 판이 운영에 올라간 것을 확인한 다음 배포에서 drop 마이그레이션을
+    올리고, 그때 이 검사를 지웁니다.
+    """
     engine = create_engine(migrated)
     with engine.connect() as conn:
         present = conn.scalar(
@@ -247,7 +255,7 @@ def test_0010이_옛_임베딩_테이블을_지운다(migrated: str) -> None:
         )
     engine.dispose()
 
-    assert present is False
+    assert present is True
 
 
 def _indexes(url: str, table: str) -> dict[str, str]:
