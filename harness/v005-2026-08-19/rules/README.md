@@ -3,18 +3,39 @@
 구현 원칙을 주제별 한 장으로 가른 색인입니다. `../heymoa-server` 하네스의 rules
 구조와 같은 방식입니다.
 
+**결정 전** — 무엇을 만들지 정하는 단계:
+
 | 하려는 일 | 먼저 읽는 것 |
 |---|---|
-| LangGraph 로 그래프·노드를 만지려 한다 | [`langgraph.md`](langgraph.md) |
-| server 와 주고받는 스키마·오류를 다룬다 | [`contracts.md`](contracts.md) |
-| ai 쪽 DB 에 무엇을 저장할지 정한다 | [`persistence.md`](persistence.md) |
-| async 루프·워커·취소를 다룬다 | [`concurrency.md`](concurrency.md) |
-| 테스트를 쓰거나 돌린다 | [`testing.md`](testing.md) |
-| 코드를 쓴다 · 배치를 정한다 | [`writing-code.md`](writing-code.md) |
-| 결정을 기록하려 한다 | [`writing-an-adr.md`](writing-an-adr.md) |
 | 아직 무엇을 만들지 흐릿하다 | [`brainstorming.md`](brainstorming.md) |
 | 사용자 요구의 전제가 흐릿하다 | [`grill-me.md`](grill-me.md) |
 | plan.md 를 쓰거나 검토한다 | [`writing-a-plan.md`](writing-a-plan.md) |
+| 결정을 기록하려 한다 | [`writing-an-adr.md`](writing-an-adr.md) |
+
+**구현 중** — 코드를 쓰는 단계:
+
+| 하려는 일 | 먼저 읽는 것 |
+|---|---|
+| 코드를 쓴다 · 배치를 정한다 | [`writing-code.md`](writing-code.md) |
+| 의존을 만들고 잇는다 | [`di.md`](di.md) |
+| LangGraph 로 그래프·노드를 만진다 | [`langgraph.md`](langgraph.md) |
+| `/internal` API 를 만들거나 고친다 | [`api.md`](api.md) |
+| server 와 주고받는 스키마·오류를 다룬다 | [`contracts.md`](contracts.md) |
+| ai 쪽 DB 에 저장·질의를 넣는다 | [`persistence.md`](persistence.md) |
+| async 루프·워커·취소를 다룬다 | [`concurrency.md`](concurrency.md) |
+
+**구현 후** — PR 을 열기 전에 훑는 것:
+
+| 하려는 일 | 먼저 읽는 것 |
+|---|---|
+| diff 에서 slop 을 걷어낸다 | [`ai-slop.md`](ai-slop.md) |
+| 관측·메트릭이 따라왔는지 본다 | [`observability.md`](observability.md) |
+| 테스트를 쓰거나 돌린다 | [`testing.md`](testing.md) |
+
+**언제나**:
+
+| 하려는 일 | 먼저 읽는 것 |
+|---|---|
 | 직군이 무엇을 받고 내는지 본다 | [`dividing-the-work.md`](dividing-the-work.md) |
 | 문서를 어디에 쓸지 정한다 | [`docs-layout.md`](docs-layout.md) |
 | 그림과 표를 고른다 | [`visualize.md`](visualize.md) |
