@@ -215,7 +215,7 @@ def test_프리필이_있으면_캐시_쓰기_비율도_남긴다(client: _Clien
 
 
 def test_쓰기를_안_주는_provider도_그냥_센다() -> None:
-    """Bedrock과 구버전 응답에는 이 키가 없습니다. 없으면 0이고 예외가 아닙니다."""
+    """캐시 쓰기를 안 신고하는 provider 가 있습니다. 없으면 0이고 예외가 아닙니다."""
     metrics = _metrics()
     metrics.record_usage({"input_tokens": 1000, "input_token_details": {"cache_read": 400}})
 

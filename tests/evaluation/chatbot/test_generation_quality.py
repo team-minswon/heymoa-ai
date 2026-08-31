@@ -11,7 +11,7 @@ from collections.abc import Iterator
 from typing import Any
 
 import pytest
-from langchain_litellm import ChatLiteLLM
+from langchain_openai import ChatOpenAI
 from ragas import SingleTurnSample
 from ragas.embeddings import LangchainEmbeddingsWrapper
 from ragas.llms import LangchainLLMWrapper
@@ -25,7 +25,7 @@ from tests.evaluation.chatbot.loading import CHAT_CASES, CHAT_IDS, ChatCase, Tur
 from tests.evaluation.chatbot.rules import HALLUCINATION_FLOOR, faithful
 from tests.evaluation.conftest import RunChat
 
-JUDGE_MODEL = "gpt-5.1"
+JUDGE_MODEL = "openai/gpt-5.1"
 JUDGE_EFFORT = "none"
 """**추론을 끄면 `temperature`를 받습니다.** ragas는 판정을 일정하게 만들려고
 `temperature=0.01`을 반드시 넣는데, gpt-5 계열은 추론이 켜져 있으면 `temperature=1`만
@@ -83,12 +83,12 @@ def _judge_model(settings: Settings) -> Any:
     강도를 `none`으로 못 박는 것은 손잡이를 다시 잡는 것이 아닙니다. 우리가 바꿔가며 재는
     값에서 떼어내 **고정**하는 것이고, 그래야 ragas가 온도를 내릴 수 있습니다.
     """
-    return ChatLiteLLM(
+    return ChatOpenAI(
         model=JUDGE_MODEL,
         api_key=settings.llm.api_key.get_secret_value(),
-        api_base=settings.llm.base_url,
-        model_kwargs={"reasoning_effort": JUDGE_EFFORT},
-        request_timeout=JUDGE_TIMEOUT_SECONDS,
+        base_url=settings.llm.base_url,
+        reasoning_effort=JUDGE_EFFORT,
+        timeout=JUDGE_TIMEOUT_SECONDS,
     )
 
 

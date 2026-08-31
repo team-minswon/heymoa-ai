@@ -14,7 +14,6 @@ from typing import Any
 import httpx
 import openai
 import pytest
-from litellm import exceptions as litellm_errors
 
 from heymoa.application.policies.sections import AnalysisPolicy, SectionPolicy
 from heymoa.domain.entities.analysis import MeetingItem
@@ -259,28 +258,9 @@ def test_400은_다시_부르지_않는다() -> None:
     assert not worth_retrying(_openai_error(openai.BadRequestError, 400))
 
 
-def _litellm_error(kind: type[Any], status: int) -> Exception:
-    """게이트웨이 응답이 `ChatLiteLLM`을 거쳐 도착하는 모양입니다. `bedrock/*` 경로입니다."""
-    request = httpx.Request("POST", "http://gateway/v1/chat")
-    error: Exception = kind(
-        "게이트웨이", "openai", "gpt-5", response=httpx.Response(status, request=request)
-    )
-    return error
-
-
-def test_게이트웨이_429가_litellm_타입으로_와도_다시_부른다() -> None:
-    """**`bedrock/*`는 `ChatLiteLLM`으로 나갑니다.** 그 경로의 429는 litellm 타입으로
-    도착하는데, 그것이 openai 타입의 하위가 아니면 목록이 통째로 헛돕니다."""
-    assert worth_retrying(_litellm_error(litellm_errors.RateLimitError, 429))
-
-
-def test_게이트웨이_503도_다시_부른다() -> None:
-    """**5xx는 타입이 아니라 상태 코드로 봅니다.**
-
-    litellm은 503을 `ServiceUnavailableError`로 올리고, 그것은 `openai.APIStatusError`
-    바로 아래라 `openai.InternalServerError`를 찾는 방식으로는 샙니다.
-    """
-    assert worth_retrying(_litellm_error(litellm_errors.ServiceUnavailableError, 503))
+def test_게이트웨이_5xx는_타입이_아니라_상태_코드로_본다() -> None:
+    """하위 타입을 찾는 방식으로는 게이트웨이가 내는 5xx 가 샙니다."""
+    assert worth_retrying(_openai_error(openai.APIStatusError, 503))
 
 
 def test_원인을_지운_400은_다시_부르지_않는다() -> None:
