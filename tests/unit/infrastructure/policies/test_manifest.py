@@ -109,3 +109,8 @@ def test_임베딩은_기동_대조_대상에_안_들어간다() -> None:
     policies = load_policies()
 
     assert policies.gateway.embedding.model not in {spec.model for spec in policies.call_sites()}
+
+
+def test_패키지_manifest_의_허용_provider_가_채워져_있다() -> None:
+    """**비어 있으면 기동이 통째로 막힙니다.** 이 모델을 실제로 라우팅해 주는 곳입니다."""
+    assert load_policies().gateway.allowed_providers == ("openai", "azure")

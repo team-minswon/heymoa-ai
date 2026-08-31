@@ -89,6 +89,18 @@ async def test_허용된_provider_하나만_기능을_갖춰도_통과한다() -
     await verify_gateway([_spec()], _policy("openai", "azure"), catalog)
 
 
+async def test_허용_목록에_슬러그를_적어도_신고_이름과_맞는다() -> None:
+    """**요청이 싣는 어휘가 슬러그입니다.** 기동 검증만 이름 형태를 요구하면, 슬러그를
+    적은 설정이 요청은 멀쩡한데 기동에서만 막힙니다."""
+    bedrock = GatewayEndpoint(
+        provider="Amazon Bedrock",
+        parameters=frozenset({"structured_outputs", "reasoning"}),
+    )
+    catalog = _Catalog({"openai/gpt-5.6-luna": (bedrock,)})
+
+    await verify_gateway([_spec()], _policy("amazon-bedrock"), catalog)
+
+
 async def test_provider_이름은_대소문자를_무시하고_통째로_맞춘다() -> None:
     bedrock = GatewayEndpoint(
         provider="Amazon Bedrock",

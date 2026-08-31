@@ -8,6 +8,7 @@
 그쪽은 몇 개를 재사용할지가 바뀔 때입니다.
 """
 
+from collections.abc import Iterable
 from typing import Any
 
 from langchain_core.language_models import BaseChatModel
@@ -15,7 +16,7 @@ from langchain_openai import ChatOpenAI
 
 from heymoa.application.policies.nodes import NodeSpec
 
-__all__ = ["build", "provider_routing"]
+__all__ = ["build", "provider_routing", "provider_slug", "provider_slugs"]
 
 
 def build(
@@ -78,4 +79,19 @@ def provider_routing(providers: tuple[str, ...]) -> dict[str, Any]:
     `prompt_cache_key` 는 어휘에 아예 없습니다. 켜면 매칭이 0 이라 채팅과 실시간이
     전부 404 입니다. 기능 보장은 기동 검증이 맡습니다.
     """
-    return {"only": list(providers)}
+    return {"only": [provider_slug(name) for name in providers]}
+
+
+def provider_slug(name: str) -> str:
+    """게이트웨이가 라우팅에 쓰는 어휘 하나입니다.
+
+    같은 provider 를 게이트웨이가 두 벌로 부릅니다 — 엔드포인트 목록은 신고 이름
+    (`Amazon Bedrock`)이고 라우팅은 슬러그(`amazon-bedrock`)입니다. 설정에 어느 쪽을
+    적어도 기동 검증과 요청이 같은 값을 보게 여기로 모읍니다.
+    """
+    return "-".join(name.strip().lower().split())
+
+
+def provider_slugs(names: Iterable[str]) -> frozenset[str]:
+    """여러 이름을 한 어휘로 모읍니다. 비교하는 쪽이 씁니다."""
+    return frozenset(provider_slug(name) for name in names)

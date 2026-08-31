@@ -135,6 +135,10 @@ async def test_max_retries_0은_provider_500을_한번만_요청합니다(
 
 
 def _sent_body(**overrides: Any) -> dict[str, Any]:
+    return _sent_body_with(PROVIDERS, **overrides)
+
+
+def _sent_body_with(providers: tuple[str, ...], **overrides: Any) -> dict[str, Any]:
     """**실제로 나가는 HTTP 본문입니다.**
 
     `_get_request_payload` 로는 모자랍니다 — 거기 보이는 것이 SDK 인자로 그대로 들어가서,
@@ -156,7 +160,7 @@ def _sent_body(**overrides: Any) -> dict[str, Any]:
         "sk-test",
         BASE_URL,
         timeout_seconds=TIMEOUT_SECONDS,
-        providers=PROVIDERS,
+        providers=providers,
         http_client=httpx.Client(transport=httpx.MockTransport(capture)),
         **overrides,
     )
@@ -180,3 +184,10 @@ def test_요청_본문에_require_parameters_가_없다() -> None:
     396개 중 5개뿐이라 채팅이 매번 404 였습니다. 기능 보장은 기동 검증이 맡습니다.
     """
     assert "require_parameters" not in _sent_body()["provider"]
+
+
+def test_허용_목록이_슬러그로_정규화되어_실린다() -> None:
+    """**기동 검증과 요청이 같은 어휘를 봐야 합니다.** 게이트웨이는 신고 이름을
+    두 조각(`Amazon Bedrock`)으로 주고 라우팅은 슬러그(`amazon-bedrock`)로 받습니다.
+    """
+    assert _sent_body_with(("Amazon Bedrock",))["provider"]["only"] == ["amazon-bedrock"]

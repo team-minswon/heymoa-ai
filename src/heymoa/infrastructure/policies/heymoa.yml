@@ -8,11 +8,12 @@
 gateway:
   request_timeout_seconds: 120
 
-  # 회의 전사가 지나도 되는 provider 입니다. 게이트웨이가 신고하는 이름을 대소문자
-  # 무시하고 통째로 맞춥니다.
+  # 회의 전사가 지나도 되는 provider 입니다. 신고 이름(`Amazon Bedrock`)으로 적어도
+  # 슬러그(`amazon-bedrock`)로 적어도 같은 값으로 봅니다.
   #
-  # **비어 있으면 기동이 막힙니다. 전환(APP-520) 전에 사람이 채웁니다.**
-  allowed_providers: []
+  # **비어 있으면 기동이 막힙니다.** 지금 이 모델을 실제로 라우팅해 주는 곳이 둘뿐이고
+  # 카탈로그에만 있는 나머지는 구조화 출력을 신고하지 않습니다.
+  allowed_providers: [openai, azure]
 
   # 전사 임베딩입니다. 차원이 마이그레이션에 박혀 있어 모델을 바꾸면 그쪽도 같이 바꿉니다.
   embedding:

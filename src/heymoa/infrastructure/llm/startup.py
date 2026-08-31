@@ -11,6 +11,7 @@ import httpx
 
 from heymoa.application.policies.gateway import GatewayPolicy
 from heymoa.application.policies.nodes import ModelSpec
+from heymoa.infrastructure.llm.models import provider_slug, provider_slugs
 
 __all__ = [
     "GatewayEndpoint",
@@ -50,7 +51,7 @@ async def verify_gateway(
     어긋난 이유마다 다른 예외 문구를 냅니다 — 하나가 나머지를 가리면 고치는 사람이
     같은 기동을 여러 번 돌게 됩니다.
     """
-    allowed = frozenset(name.strip().lower() for name in policy.allowed_providers)
+    allowed = provider_slugs(policy.allowed_providers)
     if not allowed:
         raise GatewayStandardError(
             "게이트웨이 허용 provider 목록이 비었습니다. 빈 목록은 제한 없음이 아니라 통제 포기입니다"
@@ -67,7 +68,7 @@ async def _verify_spec(spec: ModelSpec, allowed: frozenset[str], catalog: "_Serv
     served = await catalog.of(spec.model)
     if not served:
         raise GatewayStandardError(f"게이트웨이에 없는 모델입니다: {spec.model}")
-    usable = tuple(each for each in served if each.provider.strip().lower() in allowed)
+    usable = tuple(each for each in served if provider_slug(each.provider) in allowed)
     if not usable:
         raise GatewayStandardError(
             f"허용된 provider 가 이 모델을 제공하지 않습니다: model={spec.model} "
