@@ -162,8 +162,12 @@ def _live_concurrency(lane: LiveLanePolicy, pool: DatabasePolicy) -> int:
 
     회의들이 lock 으로 풀을 다 먹고, 그 다음 원장 쓰기가 커넥션을 기다리는데 그 쓰기가
     끝나야 lock 이 풀립니다. 설정을 믿지 않고 여기서 자릅니다.
+
+    **하한이 하나입니다.** 자르기가 lane 을 세우면 안 됩니다 — 상한이 0 이면 첫 회의가
+    limiter 에서 영원히 기다려 tick 이 끝나지 않습니다. 풀이 회의 하나도 못 감당하는
+    것은 풀 설정의 문제이고, 그쪽은 커넥션 대기로 드러납니다.
     """
-    safe = pool.capacity // _POOL_SHARE
+    safe = max(1, pool.capacity // _POOL_SHARE)
     if lane.max_concurrency <= safe:
         return lane.max_concurrency
     logger.warning(
