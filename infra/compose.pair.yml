@@ -104,9 +104,9 @@ services:
       LIVE_CONTEXT_TIME_THRESHOLD_SECONDS: "0.5"
       LIVE_CONTEXT_TOKEN_THRESHOLD: "1"
       LLM_API_KEY: "${LLM_API_KEY:-pair-test}"
-      # 진짜 모델을 안 부릅니다. 계약 왕복만 봅니다.
-      LLM_BASE_URL: http://fake-model:8100/v1
-      EMBEDDING_BASE_URL: http://fake-model:8100/v1
+      # 진짜 모델을 안 부릅니다. 계약 왕복만 봅니다. 기동 검증이 읽는 모델 목록도
+      # 이 주소가 답합니다.
+      GATEWAY_BASE_URL: http://fake-model:8100/v1
       LOG_LEVEL: INFO
       # 수집기가 없습니다. 끄지 않으면 재시도 경고가 초당 여러 줄이라 실제 로그를 덮습니다.
       OTEL_TRACES_EXPORTER: none

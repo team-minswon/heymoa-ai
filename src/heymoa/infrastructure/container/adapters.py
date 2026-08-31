@@ -6,6 +6,7 @@ from langchain_openai import OpenAIEmbeddings
 from sqlalchemy.ext.asyncio import AsyncEngine
 
 from heymoa.application.interfaces.transcript_search import TranscriptSearch
+from heymoa.application.policies.gateway import EmbeddingSpec
 from heymoa.application.policies.retrieval import RetrievalChannel, TranscriptSearchPolicy
 from heymoa.infrastructure.config.settings import (
     ObservabilitySettings,
@@ -28,10 +29,12 @@ from heymoa.infrastructure.persistence.search import (
     PgTrigramSearch,
     PgVectorSearch,
 )
+from heymoa.infrastructure.policies.loading import Policies
 from heymoa.infrastructure.policies.retrieval import TRANSCRIPT_SEARCH
 from heymoa.infrastructure.server import INTERNAL_TOKEN_HEADER
 
 __all__ = [
+    "build_gateway_client",
     "build_index",
     "build_live_embeddings",
     "build_prompts",
@@ -46,34 +49,29 @@ def _measure(model: str) -> TiktokenMeasure:
     return TiktokenMeasure(model)
 
 
-def _measured(settings: Settings, inner: OpenAIEmbeddings) -> Embeddings:
+def _measured(spec: EmbeddingSpec, inner: OpenAIEmbeddings) -> Embeddings:
     """임베딩 호출을 재는 껍질을 씌웁니다. **여기 하나로 네 호출 자리를 다 덮습니다.**"""
-    model = settings.llm.embedding_model
-    return MeasuredEmbeddings(inner, model=model, size_of=_measure(model).size_of)
+    return MeasuredEmbeddings(inner, model=spec.model, size_of=_measure(spec.model).size_of)
 
 
-def build_live_embeddings(settings: Settings) -> Embeddings:
+def build_live_embeddings(settings: Settings, policies: Policies) -> Embeddings:
     """shortlist 의 의미 축입니다.
 
-    전사 검색(`_search`)과 같은 모델을 쓰되 **저장소는 공유하지 않습니다.** 회의 하나의 후보가
+    전사 검색과 같은 모델을 쓰되 **저장소는 공유하지 않습니다.** 회의 하나의 후보가
     100개 남짓이라 색인이 필요 없고, `VectorCache` 가 내용 해시로 in-process 캐시합니다.
     """
-    return _measured(
-        settings,
-        build_embeddings(
-            settings.llm.embedding_model,
-            settings.llm.api_key.get_secret_value(),
-            settings.llm.embedding_api_base,
-        ),
+    return build_embeddings_source(settings, policies)
+
+
+def build_index(settings: Settings, policies: Policies, engine: AsyncEngine) -> PgTranscriptIndex:
+    return PgTranscriptIndex(
+        create_session_factory(engine), build_embeddings_source(settings, policies)
     )
-
-
-def build_index(settings: Settings, engine: AsyncEngine) -> PgTranscriptIndex:
-    return PgTranscriptIndex(create_session_factory(engine), build_embeddings_source(settings))
 
 
 def build_search(
     settings: Settings,
+    policies: Policies,
     engine: AsyncEngine,
     policy: TranscriptSearchPolicy = TRANSCRIPT_SEARCH,
 ) -> TranscriptSearch:
@@ -82,7 +80,7 @@ def build_search(
     lanes: list[TranscriptSearch] = []
     for channel in policy.lanes:
         if channel is RetrievalChannel.VECTOR:
-            lanes.append(PgVectorSearch(factory, build_embeddings_source(settings)))
+            lanes.append(PgVectorSearch(factory, build_embeddings_source(settings, policies)))
         else:
             lanes.append(PgTrigramSearch(factory, policy.trigram_threshold))
     if len(lanes) == 1:
@@ -90,14 +88,26 @@ def build_search(
     return FusedSearch(lanes, policy.rrf_k)
 
 
-def build_embeddings_source(settings: Settings) -> Embeddings:
+def build_embeddings_source(settings: Settings, policies: Policies) -> Embeddings:
+    spec = policies.gateway.embedding
     return _measured(
-        settings,
-        build_embeddings(
-            settings.llm.embedding_model,
-            settings.llm.api_key.get_secret_value(),
-            settings.llm.embedding_api_base,
-        ),
+        spec,
+        build_embeddings(spec, settings.llm.api_key.get_secret_value(), settings.llm.base_url),
+    )
+
+
+def build_gateway_client(settings: Settings, policies: Policies) -> httpx.AsyncClient:
+    """기동 검증이 게이트웨이 모델 목록을 읽는 데만 씁니다. 모델 호출은 이 클라이언트로 안 갑니다.
+
+    주소가 없으면 여기서 끊습니다. 모델 이름이 게이트웨이 slug 라, 주소 없이 뜨면 첫
+    호출에서 없는 모델로 404 를 받습니다.
+    """
+    if not settings.llm.base_url:
+        raise ValueError("GATEWAY_BASE_URL이 비었습니다. 게이트웨이 주소가 있어야 기동합니다")
+    return httpx.AsyncClient(
+        base_url=settings.llm.base_url,
+        timeout=policies.gateway.request_timeout_seconds,
+        headers={"Authorization": f"Bearer {settings.llm.api_key.get_secret_value()}"},
     )
 
 

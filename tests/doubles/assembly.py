@@ -85,7 +85,7 @@ class _FixedRegistry(ModelRegistry):
     """무슨 역할이 물어도 같은 모델을 줍니다. 대본은 그 모델이 갖습니다."""
 
     def __init__(self, model: Any) -> None:
-        super().__init__("sk-test")
+        super().__init__("sk-test", "https://gateway.test/api/v1", timeout_seconds=120)
         self._model = model
 
     def chat_model(
@@ -93,10 +93,9 @@ class _FixedRegistry(ModelRegistry):
         spec: Any,
         *,
         max_retries: int | None = None,
-        max_completion_tokens: int | None = None,
-        service_tier: str | None = None,
+        max_tokens: int | None = None,
     ) -> Any:
-        del spec, max_retries, max_completion_tokens, service_tier
+        del spec, max_retries, max_tokens
         return self._model
 
 

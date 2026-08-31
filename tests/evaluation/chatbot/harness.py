@@ -98,7 +98,12 @@ class TurnRun:
 
 
 def build_models(settings: Settings) -> ModelRegistry:
-    return ModelRegistry(settings.llm.api_key.get_secret_value(), settings.llm.api_base)
+    gateway = load_policies().gateway
+    return ModelRegistry(
+        settings.llm.api_key.get_secret_value(),
+        settings.llm.base_url,
+        timeout_seconds=gateway.request_timeout_seconds,
+    )
 
 
 def build_prompts(settings: Settings) -> PromptSource:

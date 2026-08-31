@@ -17,8 +17,11 @@ __all__ = [
     "GatewayEndpoints",
     "GatewayStandardError",
     "HttpGatewayEndpoints",
+    "verify_embeddings",
     "verify_gateway",
 ]
+
+PROBE_TEXT = "기동 확인"
 
 
 class GatewayStandardError(RuntimeError):
@@ -95,6 +98,22 @@ class _Merged(ModelSpec):
 
     def required_capabilities(self) -> frozenset[Capability]:
         return self.capabilities
+
+
+class EmbeddingProbe(Protocol):
+    async def aembed_query(self, text: str) -> list[float]:
+        """한 문장을 벡터로 만듭니다."""
+        ...
+
+
+async def verify_embeddings(probe: EmbeddingProbe) -> None:
+    """임베딩은 살아있음만 봅니다. **이 비대칭을 숨기지 않습니다.**
+
+    게이트웨이 모델 목록에 임베딩 모델이 하나도 없어서 능력을 대조할 대상이 없습니다.
+    호출 자체는 되므로 한 번 불러 보고, 안 되면 기동을 막습니다.
+    """
+    if not await probe.aembed_query(PROBE_TEXT):
+        raise GatewayStandardError("임베딩이 빈 벡터를 돌려줬습니다")
 
 
 class HttpGatewayEndpoints:

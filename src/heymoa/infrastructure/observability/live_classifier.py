@@ -80,7 +80,6 @@ class LiveClassifierObserver:
         model_ms: int | None,
         usage: Mapping[str, Any] | None,
         provider_request_id: str | None,
-        provider_service_tier: str | None = None,
     ) -> None:
         self._emit(
             run_key=run_key,
@@ -89,7 +88,6 @@ class LiveClassifierObserver:
             model_ms=model_ms,
             usage=usage,
             provider_request_id=provider_request_id,
-            provider_service_tier=provider_service_tier,
             outcome="ok",
             error_type=None,
         )
@@ -110,7 +108,6 @@ class LiveClassifierObserver:
             model_ms=model_ms,
             usage=None,
             provider_request_id=None,
-            provider_service_tier=None,
             outcome="error",
             error_type=type(error).__name__,
         )
@@ -124,7 +121,6 @@ class LiveClassifierObserver:
         model_ms: int | None,
         usage: Mapping[str, Any] | None,
         provider_request_id: str | None,
-        provider_service_tier: str | None,
         outcome: str,
         error_type: str | None,
     ) -> None:
@@ -132,7 +128,6 @@ class LiveClassifierObserver:
             tokens = _tokens(usage)
             logger.info(
                 "실시간 classifier 호출: run_key=%s call=%s model_version=%s provider_request_id=%s "
-                "provider_service_tier=%s "
                 "model_ms=%s model_calls=1 input_tokens=%d cache_read_tokens=%d "
                 "cache_write_tokens=%d reasoning_tokens=%d output_tokens=%d "
                 "outcome=%s error_type=%s",
@@ -140,7 +135,6 @@ class LiveClassifierObserver:
                 call,
                 model_version,
                 provider_request_id or "none",
-                provider_service_tier or "unknown",
                 "none" if model_ms is None else model_ms,
                 tokens["input"],
                 tokens["cache_read"],
@@ -155,7 +149,6 @@ class LiveClassifierObserver:
             attributes = {
                 "call": call,
                 "outcome": outcome,
-                "service_tier": provider_service_tier or "unknown",
             }
             self._calls.add(1, attributes)
             if model_ms is not None:

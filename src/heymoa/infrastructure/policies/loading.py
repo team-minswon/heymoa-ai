@@ -20,6 +20,7 @@ from pydantic import BaseModel, ConfigDict, RootModel, model_validator
 from heymoa.application.policies.chat import ChatPolicy
 from heymoa.application.policies.classification import LiveContextPolicy
 from heymoa.application.policies.gateway import GatewayPolicy
+from heymoa.application.policies.nodes import ModelSpec
 from heymoa.application.policies.runtime import DatabasePolicy, LiveLanePolicy, PromptFetchPolicy
 from heymoa.application.policies.sections import AnalysisPolicy
 
@@ -75,6 +76,19 @@ class Policies:
     analysis: AnalysisPolicy
     live: LiveContextPolicy
     prompt_fallbacks: Mapping[str, str]
+
+    def call_sites(self) -> tuple[ModelSpec, ...]:
+        """모델을 부르는 채팅 자리 전부입니다. 기동 검증이 이것을 게이트웨이와 대조합니다.
+
+        임베딩은 빠집니다 — 게이트웨이 모델 목록에 임베딩이 하나도 없어서 대조할
+        대상이 없습니다. 그쪽은 기동에서 한 번 불러 살아있음만 봅니다.
+        """
+        return (
+            *self.analysis.sections,
+            *self.chat.providers.values(),
+            *(profile.orchestrator for profile in self.chat.profiles.values()),
+            self.live.context,
+        )
 
 
 class PromptFallbacks(RootModel[dict[str, str]]):

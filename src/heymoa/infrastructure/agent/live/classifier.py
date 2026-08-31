@@ -22,7 +22,7 @@ from heymoa.application.interfaces.live.errors import (
     LiveRetryableError,
 )
 from heymoa.application.interfaces.live.tokenizer import TokenCodec
-from heymoa.application.policies.classification import ClassificationPolicy
+from heymoa.application.policies.classification import ClassificationPolicy, LiveContextSpec
 from heymoa.application.policies.nodes import Effort, NodeSpec
 from heymoa.infrastructure.agent.live.graph import build_live_context_graph
 from heymoa.infrastructure.agent.live.inputs.vectors import VectorCache
@@ -36,11 +36,6 @@ from heymoa.infrastructure.llm.registry import ModelRegistry
 from heymoa.infrastructure.llm.tokenizer import TiktokenCodec
 from heymoa.infrastructure.observability import Callbacks
 from heymoa.infrastructure.observability.live_classifier import LiveClassifierObserver
-from heymoa.infrastructure.policies.live import (
-    LIVE_CONTEXT_NODE,
-    LIVE_MAX_COMPLETION_TOKENS,
-    LIVE_SERVICE_TIER,
-)
 
 __all__ = ["LiveContextClassifier", "build_live_context_classifier"]
 
@@ -160,10 +155,6 @@ class _LiveModelHandler(BaseCallbackHandler):
     def on_llm_end(self, response: LLMResult, *, run_id: UUID, **kwargs: Any) -> None:
         message = _first_message(response)
         usage = getattr(message, "usage_metadata", None)
-        metadata = getattr(message, "response_metadata", None)
-        provider_service_tier = (
-            metadata.get("service_tier") if isinstance(metadata, Mapping) else None
-        )
         self._observer.completed(
             run_key=self._run_key,
             call=self._call,
@@ -171,9 +162,6 @@ class _LiveModelHandler(BaseCallbackHandler):
             model_ms=self._elapsed(run_id),
             usage=usage if isinstance(usage, Mapping) else None,
             provider_request_id=getattr(message, "id", None),
-            provider_service_tier=(
-                provider_service_tier if isinstance(provider_service_tier, str) else None
-            ),
         )
 
     def on_llm_error(self, error: BaseException, *, run_id: UUID, **kwargs: Any) -> None:
@@ -204,6 +192,7 @@ def _first_message(response: LLMResult) -> BaseMessage | None:
 def build_live_context_classifier(
     models: ModelRegistry,
     prompts: PromptSource,
+    deployed: LiveContextSpec,
     tokenizer: TokenCodec | None = None,
     callbacks: Callbacks = list,
     *,
@@ -213,7 +202,7 @@ def build_live_context_classifier(
     shortlist_items: int | None = None,
     window_tokens: int | None = None,
 ) -> ContextClassifier:
-    """배포에 고정한 모델·토크나이저·정책을 한 자리에서 조립합니다.
+    """배포가 정한 모델·토크나이저·정책을 한 자리에서 조립합니다.
 
     `effort`·`shortlist_items`·`window_tokens` 는 계측용 override 입니다. 안 주면
     배포값을 씁니다.
@@ -224,13 +213,9 @@ def build_live_context_classifier(
     **`VectorCache` 를 여기서 만들지 않습니다.** 부르는 쪽이 만들어 참조를 쥐고 있어야
     소요 표본(`elapsed_ms`)을 읽을 수 있습니다.
     """
-    # 배포값은 `LIVE_CONTEXT_NODE` 이고, `effort` override 는 **재보기 위한 것**입니다.
-    # 같은 표본을 다른 강도로 돌려야 강도가 행동을 바꾸는지 갈립니다.
-    spec = (
-        LIVE_CONTEXT_NODE
-        if effort is None
-        else LIVE_CONTEXT_NODE.model_copy(update={"effort": effort})
-    )
+    # `effort` override 는 **재보기 위한 것**입니다. 같은 표본을 다른 강도로 돌려야
+    # 강도가 행동을 바꾸는지 갈립니다.
+    spec = deployed if effort is None else deployed.model_copy(update={"effort": effort})
     policy = ClassificationPolicy(prompt=spec.prompt)
     if window_tokens is not None:
         # WINDOW 는 제값을 내는 입력의 대부분입니다 — 실측에서 가변분 1,152 중 721 이고
@@ -242,12 +227,7 @@ def build_live_context_classifier(
         # cycle 마다 같습니다. 계측용 override 이고 배포값은 12 입니다.
         policy = replace(policy, max_shortlist_items=shortlist_items)
     return LiveContextClassifier(
-        models.chat_model(
-            spec,
-            max_retries=0,
-            max_completion_tokens=LIVE_MAX_COMPLETION_TOKENS,
-            service_tier=LIVE_SERVICE_TIER,
-        ),
+        models.chat_model(spec, max_retries=0, max_tokens=spec.max_output_tokens),
         spec,
         prompts,
         tokenizer or TiktokenCodec(),

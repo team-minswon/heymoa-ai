@@ -19,6 +19,7 @@ from ragas.metrics import Faithfulness, ResponseRelevancy
 
 from heymoa.infrastructure.container import Settings
 from heymoa.infrastructure.llm.embeddings import build_embeddings
+from heymoa.infrastructure.policies.loading import load_policies
 from tests.evaluation.chatbot.harness import TurnRun
 from tests.evaluation.chatbot.loading import CHAT_CASES, CHAT_IDS, ChatCase, Turn
 from tests.evaluation.chatbot.rules import HALLUCINATION_FLOOR, faithful
@@ -85,7 +86,7 @@ def _judge_model(settings: Settings) -> Any:
     return ChatLiteLLM(
         model=JUDGE_MODEL,
         api_key=settings.llm.api_key.get_secret_value(),
-        api_base=settings.llm.api_base,
+        api_base=settings.llm.base_url,
         model_kwargs={"reasoning_effort": JUDGE_EFFORT},
         request_timeout=JUDGE_TIMEOUT_SECONDS,
     )
@@ -103,9 +104,9 @@ def relevancy(gen_settings: Settings) -> ResponseRelevancy:
         llm=LangchainLLMWrapper(_judge_model(gen_settings)),
         embeddings=LangchainEmbeddingsWrapper(
             build_embeddings(
-                gen_settings.llm.embedding_model,
+                load_policies().gateway.embedding,
                 gen_settings.llm.api_key.get_secret_value(),
-                gen_settings.llm.embedding_api_base,
+                gen_settings.llm.base_url,
             )
         ),
     )

@@ -25,14 +25,18 @@ async def test_public_live_context_smoke는_실제_openai로_공개_진단_datas
     settings = LlmSettings()
     api_key = settings.api_key.get_secret_value()
     require_api_key(api_key)
-    if settings.api_base is not None:
-        pytest.fail("실제 OpenAI smoke에서는 LLM_BASE_URL을 비워야 합니다")
-    prompts = load_policies().prompt_fallbacks
-    models = ModelRegistry(api_key)
+    policies = load_policies()
+    prompts = policies.prompt_fallbacks
+    models = ModelRegistry(
+        api_key,
+        settings.base_url,
+        timeout_seconds=policies.gateway.request_timeout_seconds,
+    )
     model_observer = PublicSmokeClassifierObserver()
     classifier = build_live_context_classifier(
         models,
         StaticPrompts(prompts),
+        policies.live.context,
         model_observer=model_observer,
     )
     judge = LiveContextJudge(models.chat_model(JUDGE_SPEC, max_retries=0))

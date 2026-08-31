@@ -41,7 +41,6 @@ from heymoa.infrastructure.llm.registry import ModelRegistry
 from heymoa.infrastructure.llm.tokenizer import TiktokenCodec
 from heymoa.infrastructure.observability.live_classifier import LiveClassifierObserver
 from heymoa.infrastructure.observability.metrics import cache_tokens
-from heymoa.infrastructure.policies.live import LIVE_CONTEXT_NODE
 from heymoa.infrastructure.policies.loading import load_policies
 from tests.replay.session import ReplayReport, Utterance, replay_session
 
@@ -545,19 +544,21 @@ def _live_classifier(
     api_key = settings.api_key.get_secret_value()
     if not api_key:
         raise SystemExit("LLM_API_KEY 가 없습니다")
-    if settings.api_base is not None:
-        raise SystemExit("실제 실행에서는 LLM_BASE_URL 을 비워야 합니다")
+    policies = load_policies()
     cache = (
-        VectorCache(
-            build_embeddings(settings.embedding_model, api_key, settings.embedding_api_base)
-        )
+        VectorCache(build_embeddings(policies.gateway.embedding, api_key, settings.base_url))
         if embeddings
         else None
     )
     return (
         build_live_context_classifier(
-            ModelRegistry(api_key),
-            StaticPrompts(load_policies().prompt_fallbacks),
+            ModelRegistry(
+                api_key,
+                settings.base_url,
+                timeout_seconds=policies.gateway.request_timeout_seconds,
+            ),
+            StaticPrompts(policies.prompt_fallbacks),
+            policies.live.context,
             model_observer=observer,
             effort=effort,
             shortlist_items=shortlist,
@@ -680,7 +681,7 @@ async def _run(
                     "heymoaAi": commit,
                     # 팔을 구분하는 값입니다. 안 실으면 강도가 다른 두 회차가 파일에서
                     # 똑같아 보입니다.
-                    "effort": (effort or LIVE_CONTEXT_NODE.effort).value,
+                    "effort": (effort or load_policies().live.context.effort).value,
                     # 의미 축이 돌았는지입니다. 안 실으면 두 축으로 잰 회차와 세 축으로 잰
                     # 회차가 파일에서 똑같아 보입니다.
                     "embeddings": embeddings,

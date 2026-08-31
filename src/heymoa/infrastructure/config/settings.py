@@ -71,17 +71,17 @@ class DatabaseSettings(EnvSettings):
 
 
 class LlmSettings(EnvSettings):
-    """모델 이름은 `profiles.yml`이 정합니다. 여기 있는 것은 접속 정보뿐입니다."""
+    """게이트웨이 접속 정보뿐입니다. 모델 이름도 상한도 `policies/`가 정합니다."""
 
     api_key: SecretStr = Field(default=SecretStr(""), alias="LLM_API_KEY")
-    api_base: str | None = Field(default=None, alias="LLM_BASE_URL")
 
-    embedding_model: str = Field(default="text-embedding-3-small", alias="EMBEDDING_MODEL")
-    embedding_api_base: str | None = Field(
-        default=None,
-        alias="EMBEDDING_BASE_URL",
-        description="채팅 게이트웨이 주소를 넣지 마세요. 임베딩 엔드포인트가 없으면 404가 조용히 삼켜집니다.",
+    base_url: str = Field(
+        default="",
+        alias="GATEWAY_BASE_URL",
+        description="채팅·임베딩이 함께 나가는 주소입니다. 한 주소가 세 표면을 다 갖습니다.",
     )
+    """**비면 조립이 기동을 막습니다** (`container/adapters.py`). 모델 이름이 게이트웨이
+    slug 라 다른 주소로는 안 통합니다."""
 
 
 class ServerSettings(EnvSettings):

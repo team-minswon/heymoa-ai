@@ -29,7 +29,7 @@ from heymoa.infrastructure.persistence.locks import PgSingleFlight, PgTurnLock
 from heymoa.infrastructure.persistence.search import (
     PgTranscriptIndex,
 )
-from heymoa.infrastructure.policies.loading import load_policies
+from heymoa.infrastructure.policies.loading import Policies
 from heymoa.infrastructure.server.context_source import HttpContextSource
 from heymoa.infrastructure.server.live_context import HttpLiveContext
 from heymoa.infrastructure.server.live_context_payload import CanonicalApplyPayloadCodec
@@ -73,6 +73,7 @@ logger = logging.getLogger(__name__)
 
 def build_chat(
     settings: Settings,
+    policies: Policies,
     engine: AsyncEngine,
     server: httpx.AsyncClient,
     models: ModelRegistry,
@@ -82,7 +83,7 @@ def build_chat(
     tracing: observability.Callbacks,
 ) -> ChatMessageService:
     runner = LangGraphAgentRunner(
-        load_policies().chat,
+        policies.chat,
         models,
         prompts,
         default_catalog(),
@@ -98,6 +99,7 @@ def build_chat(
 
 def build_analysis(
     settings: Settings,
+    policies: Policies,
     engine: AsyncEngine,
     server: httpx.AsyncClient,
     models: ModelRegistry,
@@ -107,11 +109,11 @@ def build_analysis(
 ) -> TranscriptAnalysisService:
     indexing = TranscriptIndexingService(
         index,
-        TiktokenMeasure(settings.llm.embedding_model),
+        TiktokenMeasure(policies.gateway.embedding.model),
         settings.runtime.max_chunk_size,
     )
     return TranscriptAnalysisService(
-        LangGraphAnalyzer(load_policies().analysis, models, prompts, tracing),
+        LangGraphAnalyzer(policies.analysis, models, prompts, tracing),
         PgAnalysisArchive(create_session_factory(engine)),
         HttpAnalysisNotifier(server),
         indexing,

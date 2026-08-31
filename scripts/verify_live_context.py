@@ -68,10 +68,10 @@ from heymoa.domain.value_objects.live_context import (
 from heymoa.domain.value_objects.speaker_state import SpeakerState
 from heymoa.infrastructure.agent.analysis.analyzer import LangGraphAnalyzer
 from heymoa.infrastructure.agent.live.classifier import build_live_context_classifier
+from heymoa.infrastructure.config.settings import LlmSettings
 from heymoa.infrastructure.llm.prompts import StaticPrompts
 from heymoa.infrastructure.llm.registry import ModelRegistry
 from heymoa.infrastructure.llm.tokenizer import TiktokenCodec
-from heymoa.infrastructure.policies.live import MAX_CONTEXT_SEGMENTS
 from heymoa.infrastructure.policies.loading import load_policies
 
 SPEAKER_QUERY = """
@@ -343,6 +343,7 @@ async def _run_lane(
     segments: tuple[LiveSegment, ...],
     classifier: ContextClassifier,
     codec: TiktokenCodec,
+    max_context_segments: int,
 ) -> tuple[list[Candidate], list[float], int]:
     ledger: list[Candidate] = []
     latencies: list[float] = []
@@ -351,7 +352,7 @@ async def _run_lane(
         # **실제 배포와 같은 폭입니다.** 회의 전체를 주면 shortlist와 렌더 입력이 넓어져
         # 평가가 거짓이 됩니다.
         context_from = (
-            max(segments[0].sequence, batch[0].sequence - MAX_CONTEXT_SEGMENTS)
+            max(segments[0].sequence, batch[0].sequence - max_context_segments)
             if batch[0].sequence > segments[0].sequence
             else None
         )
@@ -489,13 +490,22 @@ async def main() -> int:
         raise SystemExit("LLM_API_KEY가 없습니다. 이 스크립트는 실제 모델을 부릅니다.")
 
     codec = TiktokenCodec()
-    prompts = StaticPrompts(load_policies().prompt_fallbacks)
-    models = ModelRegistry(os.environ["LLM_API_KEY"], os.environ.get("LLM_BASE_URL"))
+    policies = load_policies()
+    settings = LlmSettings()
+    prompts = StaticPrompts(policies.prompt_fallbacks)
+    models = ModelRegistry(
+        settings.api_key.get_secret_value(),
+        settings.base_url,
+        timeout_seconds=policies.gateway.request_timeout_seconds,
+    )
 
     segments = source.segments
     print(f"■ 발화 {len(segments)}개 · 화자 {source.speaker_state}")
     ledger, latencies, drops = await _run_lane(
-        segments, build_live_context_classifier(models, prompts), codec
+        segments,
+        build_live_context_classifier(models, prompts, policies.live.context),
+        codec,
+        policies.live.max_context_segments,
     )
     ordered = sorted(latencies)
     print(

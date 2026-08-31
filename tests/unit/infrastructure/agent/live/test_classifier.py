@@ -40,8 +40,9 @@ from heymoa.infrastructure.agent.live.contract.output import RawOutput
 from heymoa.infrastructure.llm.prompts import StaticPrompts
 from heymoa.infrastructure.llm.registry import ModelRegistry
 from heymoa.infrastructure.observability.live_classifier import LiveClassifierObserver
-from heymoa.infrastructure.policies.live import LIVE_CONTEXT_NODE
+from heymoa.infrastructure.policies.loading import load_policies
 
+DEPLOYED = load_policies().live.context
 SPEC = NodeSpec(model="model-v1", effort=Effort.NONE, prompt="live/context")
 PROMPTS = StaticPrompts({"live/context": "system prompt"})
 
@@ -379,7 +380,6 @@ async def test_model_handler는_run_key와_raw_usage를_observer에_전달한다
                     message=AIMessage(
                         content="",
                         id="resp_1",
-                        response_metadata={"service_tier": "priority"},
                         usage_metadata={
                             "input_tokens": 100,
                             "output_tokens": 30,
@@ -406,7 +406,6 @@ async def test_model_handler는_run_key와_raw_usage를_observer에_전달한다
                 "total_tokens": 130,
             },
             "provider_request_id": "resp_1",
-            "provider_service_tier": "priority",
         }
     ]
 
@@ -478,32 +477,32 @@ async def test_production_factory는_canonical_model과_tokenizer를_같이_조�
 
     class RecordingRegistry:
         def __init__(self) -> None:
-            self.requests: list[tuple[NodeSpec, int | None, int | None, str | None]] = []
+            self.requests: list[tuple[NodeSpec, int | None, int | None]] = []
 
         def chat_model(
             self,
             spec: NodeSpec,
             *,
             max_retries: int | None = None,
-            max_completion_tokens: int | None = None,
-            service_tier: str | None = None,
+            max_tokens: int | None = None,
         ) -> BaseChatModel:
-            self.requests.append((spec, max_retries, max_completion_tokens, service_tier))
+            self.requests.append((spec, max_retries, max_tokens))
             return cast(BaseChatModel, model)
 
     registry = RecordingRegistry()
     classifier = build_live_context_classifier(
         cast(ModelRegistry, registry),
-        StaticPrompts({LIVE_CONTEXT_NODE.prompt: "system prompt"}),
+        StaticPrompts({DEPLOYED.prompt: "system prompt"}),
+        DEPLOYED,
     )
 
     result = await classifier.classify(_snapshot(), run_key="0K9GVJT2C4Q2A")
 
-    assert registry.requests == [(LIVE_CONTEXT_NODE, 0, 1024, "priority")]
-    assert LIVE_CONTEXT_NODE.effort is Effort.NONE, (
+    assert registry.requests == [(DEPLOYED, 0, DEPLOYED.max_output_tokens)]
+    assert DEPLOYED.effort is Effort.NONE, (
         "추론을 끕니다 — `low` 로 재봤을 때 reasoning_tokens 가 0 이었습니다"
     )
-    assert result.model_version == f"{LIVE_CONTEXT_NODE.model}/none"
+    assert result.model_version == f"{DEPLOYED.model}/none"
     assert result.tokenizer_version.startswith("tiktoken:")
 
 
@@ -517,15 +516,15 @@ async def test_production_factory는_주입한_tokenizer를_graph와_공유한�
             _spec: NodeSpec,
             *,
             max_retries: int | None = None,
-            max_completion_tokens: int | None = None,
-            service_tier: str | None = None,
+            max_tokens: int | None = None,
         ) -> BaseChatModel:
-            assert (max_retries, max_completion_tokens, service_tier) == (0, 1024, "priority")
+            assert (max_retries, max_tokens) == (0, DEPLOYED.max_output_tokens)
             return cast(BaseChatModel, model)
 
     classifier = build_live_context_classifier(
         cast(ModelRegistry, RecordingRegistry()),
-        StaticPrompts({LIVE_CONTEXT_NODE.prompt: "system prompt"}),
+        StaticPrompts({DEPLOYED.prompt: "system prompt"}),
+        DEPLOYED,
         tokenizer=WordCodec(),
     )
 

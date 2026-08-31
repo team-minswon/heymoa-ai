@@ -96,7 +96,11 @@ def main() -> None:
     fallbacks = load_policies().prompt_fallbacks
     analyzer = LangGraphAnalyzer(
         load_policies().analysis,
-        ModelRegistry(settings.llm.api_key.get_secret_value(), settings.llm.api_base),
+        ModelRegistry(
+            settings.llm.api_key.get_secret_value(),
+            settings.llm.base_url,
+            timeout_seconds=load_policies().gateway.request_timeout_seconds,
+        ),
         LangfusePrompts(fallbacks)
         if settings.observability.tracing_enabled
         else StaticPrompts(fallbacks),

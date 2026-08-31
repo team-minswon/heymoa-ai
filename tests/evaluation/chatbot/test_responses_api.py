@@ -35,7 +35,13 @@ async def chunks(spec: NodeSpec) -> list[Any]:
     settings = Settings.from_env()
     key = settings.llm.api_key.get_secret_value()
     require_api_key(key)
-    model = build(spec, key, settings.llm.api_base)
+    gateway = load_policies().gateway
+    model = build(
+        spec,
+        key,
+        settings.llm.base_url,
+        timeout_seconds=gateway.request_timeout_seconds,
+    )
     return [chunk async for chunk in model.astream([HumanMessage(PROMPT)])]
 
 
