@@ -1,7 +1,6 @@
 """구조화 출력을 내는 모델 대역.
 
-섹션 노드는 모델을 `with_structured_output(..., include_raw=True)`으로 감싼 뒤 그것을
-부릅니다. **둘 다 흉내 내야 합니다** — 감싸는 메서드가 없으면 그래프를 세우는 자리에서
+섹션 노드는 모델을 `section.structured`로 감싼 뒤 그것을 부릅니다. **둘 다 흉내 내야 합니다** — 감싸는 메서드가 없으면 그래프를 세우는 자리에서
 터지고, 응답이 그 모양의 dict가 아니면 파싱 실패로 올라갑니다.
 """
 
@@ -52,7 +51,7 @@ class Structured:
         self.bound = {**getattr(self, "bound", {}), **kwargs}
         return self
 
-    def with_structured_output(self, schema: object, *, include_raw: bool = False) -> Self:
+    def with_structured_output(self, schema: object, **kwargs: object) -> Self:
         return self
 
 

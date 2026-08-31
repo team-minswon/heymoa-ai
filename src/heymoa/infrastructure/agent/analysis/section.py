@@ -15,7 +15,7 @@ from typing import Any
 from langchain_core.exceptions import OutputParserException
 from langchain_core.language_models import BaseChatModel
 from langchain_core.messages import HumanMessage, SystemMessage
-from langchain_core.runnables import RunnableConfig
+from langchain_core.runnables import Runnable, RunnableConfig
 from langgraph.runtime import Runtime
 from pydantic import BaseModel, ConfigDict, Field, create_model
 
@@ -39,7 +39,7 @@ from heymoa.infrastructure.llm.prompts import (
 )
 from heymoa.infrastructure.observability import CONTEXT_FETCH, MODEL
 
-__all__ = ["SectionItems", "build_section_node", "node_name", "section_schema"]
+__all__ = ["SectionItems", "build_section_node", "node_name", "section_schema", "structured"]
 
 logger = logging.getLogger(__name__)
 
@@ -100,6 +100,22 @@ def _cap(limit: int) -> dict[str, Any]:
     return {"json_schema_extra": {"maxItems": limit}}
 
 
+def structured(model: BaseChatModel, schema: type[SectionItems]) -> Runnable[Any, Any]:
+    """섹션 하나가 받을 출력 모양을 못박습니다. live 분류와 같은 방식입니다.
+
+    **방식을 안 적으면 스키마가 함수 호출 봉투를 쓰고 나갑니다.** 그러면 도구를 신고하는
+    엔드포인트로만 갈 수 있고, 출력이 하나뿐인 자리에 모델이 고를 여지가 생깁니다.
+    Responses API 에서는 `text.format` 이 그것을 말하는 자리입니다.
+
+    **엄격 모드는 스키마를 권고가 아니라 제약으로 만듭니다.** 안 켜면 필드가 빠진 응답이
+    파싱만 통과해 빈 섹션으로 조용히 성공합니다.
+
+    `include_raw` 는 켠 채로 둡니다. 끄면 응답이 `AIMessage` 가 아니라 토큰 사용량이
+    통째로 사라지고, 캐시 적중률이 0 으로 굳습니다.
+    """
+    return model.with_structured_output(schema, method="json_schema", strict=True, include_raw=True)
+
+
 def node_name(key: str) -> str:
     """trace에서 무엇을 하는 단계인지 읽히게 동사를 앞에 둡니다.
 
@@ -124,9 +140,7 @@ def build_section_node(
         with metrics.stage(MODEL):
             async with asyncio.timeout(limits.timeout_seconds):
                 response = await call_linked(
-                    # `include_raw=True`가 필수입니다. 끄면 응답이 `AIMessage`가 아니라
-                    # 토큰 사용량이 통째로 사라지고, 캐시 적중률이 0으로 굳습니다.
-                    model.with_structured_output(schema, include_raw=True),
+                    structured(model, schema),
                     prompt,
                     instructions(SystemMessage(prompt.text)),
                     # 모든 섹션이 같은 원장 snapshot을 보고, 모델이 항목별 채택 출처를
