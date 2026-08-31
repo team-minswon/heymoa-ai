@@ -47,6 +47,23 @@ color: yellow
 지킵니다. **이 테스트가 무엇이 깨졌을 때 실패하는지**를 못 대면 그 테스트는 없는
 것과 같습니다.
 
+## 무엇을 읽나
+
+케이스 목록은 `plan.md` 가 줍니다. 아래 장들은 실패 갈래를 빠뜨리지 않았는지
+대조하는 자리입니다. 전수 목록이 아니라 이 레포가 겪은 갈래의 목록입니다.
+
+| 찾는 것 | 읽는 장 |
+|---|---|
+| 테스트 실행 규칙 (`not eval`·pair·마커) | [`testing`](../../rules/testing.md) |
+| server 응답의 실패 갈래 | [`contracts`](../../rules/contracts.md) |
+| 취소·타임아웃·재시도·캐시 수명의 갈래 | [`concurrency`](../../rules/concurrency.md) |
+| 경계 위반 케이스 | [`security`](../../rules/security.md) |
+| outcome·`error_type` 라벨 | [`observability`](../../rules/observability.md) |
+| 질의 수·N+1 | [`persistence`](../../rules/persistence.md) |
+
+구현 코드를 읽을 때는 [`di`](../../rules/di.md) 의 위반 신호가 단서입니다.
+monkeypatch 없이는 테스트가 안 써지는 코드가 보이면 그것 자체를 보고합니다.
+
 ## 무엇이 깨졌을 때 실패해야 하나
 
 이 레포의 리뷰에서 되풀이된 결함입니다. 이런 것이 다시 나올 때
@@ -63,9 +80,7 @@ color: yellow
 
 **`pytest -m eval` 을 돌리지 않습니다.** 과금되고 실행 시간이 들쭉날쭉합니다.
 hook 이 막습니다. eval 이 필요하면 **보고에 적고 사람이 돌립니다.**
-
-`pytest -m` 을 직접 줄 때는 `not eval` 을 항상 같이 적습니다. 안 적으면
-`addopts` 의 기본값이 풀려서 과금되는 것이 같이 돕니다.
+마커 명령의 정본은 CLAUDE.md 명령어 절입니다.
 
 ## 이 레포의 함정
 
@@ -73,7 +88,8 @@ hook 이 막습니다. eval 이 필요하면 **보고에 적고 사람이 돌립
 남긴 행 때문에 두 번째부터 깨지는 것이 있습니다. 한 번만 돌리면 못 봅니다.
 
 외부 자원이 필요하면 testcontainers 로 세웁니다. 안 되면 그 테스트만 skip 하고
-사유를 남깁니다.
+사유를 남깁니다. **pair 는 이 skip 규칙의 예외입니다.** `heymoa-app:local` 이
+없으면 skip 이 아니라 실패가 맞습니다 ([`testing`](../../rules/testing.md)).
 
 마커(`unit`·`integration`·`e2e`·`eval`)를 정확히 답니다. `--strict-markers` 입니다.
 

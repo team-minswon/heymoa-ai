@@ -1,42 +1,29 @@
 # 테스트 규칙
 
-테스트를 어떻게 쓰는지(단언 하나, 독립, 읽히게)는 [`writing-code.md`](writing-code.md) 의
-테스트 절이 갖습니다. 여기는 **이 레포에서 테스트를 돌리고 고를 때** 걸리는 것입니다.
+실행 규칙의 정본은 이 장이 아닙니다. 검사 넷·마커 명령·`not eval` 과금 주의·
+pair 이미지 실패 규칙은 **CLAUDE.md 명령어 절**이, 마커와 addopts 의 실체는
+**`pyproject.toml`** 이 갖습니다. 여기 다시 적지 않습니다. 테스트를 어떻게
+쓰는지(단언 하나, 독립, 읽히게)는 [`writing-code.md`](writing-code.md) 의 테스트
+절이 갖습니다.
 
-## `-m` 에는 `not eval` 을 항상 붙입니다
+이 장이 갖는 것 하나: **pair 에 skip 조건을 더하는 diff 는 리뷰에서 막습니다.**
+계약 vocabulary·도구 경로·자격 증명 실패는 pair 에서만 드러났습니다.
 
-`pytest -m` 을 직접 주면 `addopts` 의 `not eval` 이 풀려서 **과금되는 eval 이 같이
-돕니다.** 마커를 줄 때는 `not eval` 을 반드시 같이 적습니다.
+## 검사는 물어야 검사입니다
 
-```bash
-uv run pytest -m "not eval and not integration and not e2e"   # 단위만
-uv run pytest -m "pair and not eval"                          # 짝 검사
-```
+- **새 검사·단언은 한 번 빨갛게 만들어 봅니다.** 수정 전 코드나 상수로 되돌렸을 때
+  실제로 실패하는지 확인합니다. APP-466 리뷰에서 초록을 속인 단언이 네 번
+  나왔습니다 (구현 상수 재사용, 빈 목록 허용 조건 등).
+- **목을 되읽는 테스트를 쓰지 않습니다.** 목에 넣은 값을 그대로 꺼내 단언하거나
+  프레임워크 자체를 검증하는 테스트는 지키는 것 없이 리팩터링만 막습니다
+  (APP-368~370 에서 걷어낸 전례).
+- **외부 계약 fixture 는 client 와 독립으로 만듭니다.** client 를 만든 가정으로
+  fixture 를 만들면 둘이 같이 틀립니다. fixture 는 계약 문서에서 유도하고,
+  완료 기준에 pair 또는 실서버 왕복 하나를 둡니다. APP-466 의 자작 fixture 가
+  실제 엔드포인트 둘과 응답 필드를 놓친 것이 근거입니다.
 
-## pair 는 조용히 건너뛰지 않습니다
+## 무엇을 덮을지는 tester 의 눈으로
 
-pair 검사는 `heymoa-app:local` 이미지가 있어야 돕니다. 없으면 **큰 소리로 실패**해야
-합니다 — 짝 검사가 사라진 것이 초록으로 보이면 안 됩니다. 계약 vocabulary, 도구 경로,
-자격 증명 실패는 이 자리에서만 드러났습니다. skip 조건을 더하는 변경은 리뷰에서
-막습니다.
-
-## 목을 되읽는 테스트를 쓰지 않습니다
-
-목에 넣은 값을 그대로 꺼내 단언하는 테스트, 프레임워크(FastAPI·SQLAlchemy·LangGraph)
-자체의 동작을 검증하는 테스트는 쓰지 않습니다. 지키는 것이 없으면서 리팩터링만
-막습니다. v005 이전에 이런 테스트를 걷어내는 이슈(APP-368~370)를 따로 팔 만큼
-쌓였던 전례가 있습니다.
-
-## 무엇을 덮을지는 tester 의 눈으로 고릅니다
-
-정상 경로는 짠 사람이 이미 봤습니다. tester 가 더하는 것은 **실패 경로**입니다 —
-도메인 거절, 계약 위반, 취소, 시간 초과, 경계값. 어느 갈래가 있는지는
-[`contracts.md`](contracts.md)·[`concurrency.md`](concurrency.md) 의 분류가
-목록이 됩니다.
-
-## 검사 넷이 전부 초록이어야 PR 입니다
-
-```bash
-uv run ruff check . && uv run ruff format --check . && uv run mypy \
-  && uv run lint-imports --cache-dir .cache/import-linter && uv run pytest
-```
+정상 경로는 짠 사람이 이미 봤습니다. tester 가 더하는 것은 실패 경로입니다.
+갈래 목록은 [`contracts.md`](contracts.md) 의 응답 분류와
+[`concurrency.md`](concurrency.md) 의 취소·재시도·수명 규칙입니다.

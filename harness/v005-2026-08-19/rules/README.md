@@ -21,8 +21,9 @@
 | LangGraph 로 그래프·노드를 만진다 | [`langgraph.md`](langgraph.md) |
 | `/internal` API 를 만들거나 고친다 | [`api.md`](api.md) |
 | server 와 주고받는 스키마·오류를 다룬다 | [`contracts.md`](contracts.md) |
-| ai 쪽 DB 에 저장·질의를 넣는다 | [`persistence.md`](persistence.md) |
+| ai 쪽 DB 에 저장·질의·인덱스·임베딩을 넣는다 | [`persistence.md`](persistence.md) |
 | async 루프·워커·취소를 다룬다 | [`concurrency.md`](concurrency.md) |
+| 자격 증명·워크스페이스 경계를 지난다 | [`security.md`](security.md) |
 
 **구현 후** — PR 을 열기 전에 훑는 것:
 
@@ -42,5 +43,8 @@
 
 계측은 이 하네스가 하지 않습니다. `heymoa-harness` 플러그인의 `transition.sh` 가
 `measurements.tsv` 로 갖습니다. 레포 하네스에 계측 코드를 다시 들이지 않습니다.
-하네스 수정은 Linear 이슈 없이 바로 합니다 — 관문은 `harness/` 를 건드린 PR diff 를
-사람이 보는 것입니다.
+
+하네스 수정은 Linear 이슈 없이 바로 합니다 (정본: CLAUDE.md). 관문은 `harness/` 를
+건드린 PR diff 를 사람이 보는 것이고, **리뷰가 본 SHA 와 병합되는 SHA 가 같아야**
+합니다. 리뷰 뒤에 커밋이 더 얹혔으면 그 HEAD 는 검토된 것이 아닙니다
+(v005 회차에서 실제로 난 사고입니다).
