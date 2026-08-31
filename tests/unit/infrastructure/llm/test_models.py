@@ -14,7 +14,7 @@ from langchain_core.messages import HumanMessage
 from langchain_openai import ChatOpenAI
 
 from heymoa.application.policies.nodes import Capability, Effort, NodeSpec
-from heymoa.infrastructure.llm.models import build
+from heymoa.infrastructure.llm.models import ClientOptions, build
 
 SPEC = NodeSpec(model="openai/gpt-5.6-luna", effort=Effort.LOW, prompt="chat/note")
 
@@ -42,12 +42,10 @@ TIMEOUT_SECONDS = 120
 
 def _model(**overrides: Any) -> ChatOpenAI:
     model = build(
-        SPEC,
+        ClientOptions.of(SPEC, PROVIDERS, **overrides),
         "sk-test",
         BASE_URL,
         timeout_seconds=TIMEOUT_SECONDS,
-        providers=PROVIDERS,
-        **overrides,
     )
     assert isinstance(model, ChatOpenAI)
     return model
@@ -120,7 +118,7 @@ def test_키가_없으면_우리_이름으로_끊는다() -> None:
     `.env`를 고쳐야 하는 사람이 어느 변수인지 못 찾습니다.
     """
     with pytest.raises(ValueError, match="LLM_API_KEY"):
-        build(SPEC, "", BASE_URL, timeout_seconds=TIMEOUT_SECONDS, providers=PROVIDERS)
+        build(ClientOptions.of(SPEC, PROVIDERS), "", BASE_URL, timeout_seconds=TIMEOUT_SECONDS)
 
 
 @pytest.mark.asyncio
@@ -176,13 +174,11 @@ def _sent_body_with(
         )
 
     model = build(
-        spec,
+        ClientOptions.of(spec, providers, **overrides),
         "sk-test",
         BASE_URL,
         timeout_seconds=TIMEOUT_SECONDS,
-        providers=providers,
         http_client=httpx.Client(transport=httpx.MockTransport(capture)),
-        **overrides,
     )
     # 응답은 안 봅니다. 이 테스트가 보는 것은 **나가는 본문**입니다.
     with contextlib.suppress(ValueError):
@@ -246,4 +242,4 @@ def test_require_parameters_를_켜도_허용_목록은_그대로_실린다() ->
 def test_허용_목록이_비면_우리_말로_끊는다() -> None:
     """빈 목록으로 나가면 매 호출이 404 입니다. 기동에서 끊는 편이 낫습니다."""
     with pytest.raises(ValueError, match="허용 provider"):
-        build(SPEC, "sk-test", BASE_URL, timeout_seconds=TIMEOUT_SECONDS, providers=())
+        build(ClientOptions.of(SPEC, ()), "sk-test", BASE_URL, timeout_seconds=TIMEOUT_SECONDS)

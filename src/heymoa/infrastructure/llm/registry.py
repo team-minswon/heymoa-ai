@@ -12,7 +12,7 @@ __all__ = ["ModelRegistry"]
 
 
 class ModelRegistry:
-    """호출 인자가 같으면 같은 인스턴스입니다. 노드마다 새로 만들지 않습니다."""
+    """요청이 같으면 같은 인스턴스입니다. 노드마다 새로 만들지 않습니다."""
 
     def __init__(
         self,
@@ -26,9 +26,7 @@ class ModelRegistry:
         self._base_url = base_url
         self._timeout_seconds = timeout_seconds
         self._providers = providers
-        self._models: dict[
-            tuple[str, str, int | None, int | None, frozenset[str]], BaseChatModel
-        ] = {}
+        self._models: dict[tuple[object, ...], BaseChatModel] = {}
 
     def chat_model(
         self,
@@ -37,26 +35,24 @@ class ModelRegistry:
         max_retries: int | None = None,
         output_token_limit: int | None = None,
     ) -> BaseChatModel:
-        providers = spec.providers or self._providers
-        # **자리별 목록이 키에 있어야 합니다.** 없으면 좁힌 자리와 안 좁힌 자리가 같은
-        # 클라이언트를 나눠 써서, 좁힌 자리가 허용 밖 provider 로 나갑니다. 나가는 값은
-        # 어휘로 모인 목록이라 키도 같은 어휘로 잡습니다 — 적은 모양이 달라도 같은
-        # 목록이면 클라이언트가 하나입니다.
-        key = (
-            spec.model,
-            spec.effort.value,
-            max_retries,
-            output_token_limit,
-            models.provider_slugs(providers),
+        """이 자리가 낼 요청을 먼저 정하고, 같은 요청이 있으면 그것을 돌려줍니다.
+
+        **세는 값과 만드는 값이 같은 하나여야 합니다.** 요청을 가르는 값이 하나라도
+        빠지면 자리끼리 클라이언트를 잘못 물려받습니다 — 구조화 출력을 요구하는 자리가
+        먼저 만들어지면 도구를 쓰는 자리가 `require_parameters` 를 달고 나가 매 턴 404 입니다.
+        """
+        options = models.ClientOptions.of(
+            spec,
+            spec.providers or self._providers,
+            max_retries=max_retries,
+            output_token_limit=output_token_limit,
         )
+        key = options.cache_key
         if key not in self._models:
             self._models[key] = models.build(
-                spec,
+                options,
                 self._api_key,
                 self._base_url,
                 timeout_seconds=self._timeout_seconds,
-                providers=providers,
-                max_retries=max_retries,
-                output_token_limit=output_token_limit,
             )
         return self._models[key]

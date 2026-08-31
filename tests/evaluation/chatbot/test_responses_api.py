@@ -16,7 +16,7 @@ from langchain_core.messages import HumanMessage
 from heymoa.application.policies.nodes import NodeSpec
 from heymoa.infrastructure.agent.chatbot.text import text_of
 from heymoa.infrastructure.container import Settings
-from heymoa.infrastructure.llm.models import build
+from heymoa.infrastructure.llm.models import ClientOptions, build
 from heymoa.infrastructure.policies.loading import load_policies
 from tests.evaluation.execution import require_api_key
 
@@ -37,11 +37,10 @@ async def chunks(spec: NodeSpec) -> list[Any]:
     require_api_key(key)
     gateway = load_policies().gateway
     model = build(
-        spec,
+        ClientOptions.of(spec, gateway.allowed_providers),
         key,
         settings.llm.base_url,
         timeout_seconds=gateway.request_timeout_seconds,
-        providers=gateway.allowed_providers,
     )
     return [chunk async for chunk in model.astream([HumanMessage(PROMPT)])]
 

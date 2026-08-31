@@ -9,25 +9,72 @@
 """
 
 from collections.abc import Iterable
-from typing import Any
+from dataclasses import dataclass, fields
+from typing import Any, Self
 
 from langchain_core.language_models import BaseChatModel
 from langchain_openai import ChatOpenAI
 
 from heymoa.application.policies.nodes import Capability, NodeSpec
 
-__all__ = ["build", "provider_routing", "provider_slug", "provider_slugs"]
+__all__ = ["ClientOptions", "build", "provider_routing", "provider_slug", "provider_slugs"]
+
+
+@dataclass(frozen=True)
+class ClientOptions:
+    """이 클라이언트가 어떤 요청을 낼지입니다. **`build` 가 자리에서 읽는 값은 여기가 전부입니다.**
+
+    자리를 통째로 들고 다니지 않는 이유가 이것입니다 — 무엇이 요청을 가르는지가 필드
+    목록으로 드러나고, 재사용을 세는 쪽(`registry.py`)이 `cache_key` 로 같은 목록을 봅니다.
+    손잡이를 하나 더 달면 캐시도 같이 갈라져서, 요청이 다른 두 자리가 클라이언트 하나를
+    나눠 쓰는 일이 생기지 않습니다.
+    """
+
+    model: str
+    effort: str
+    capabilities: frozenset[Capability]
+    providers: tuple[str, ...]
+    max_retries: int | None = None
+    output_token_limit: int | None = None
+
+    @classmethod
+    def of(
+        cls,
+        spec: NodeSpec,
+        providers: tuple[str, ...],
+        *,
+        max_retries: int | None = None,
+        output_token_limit: int | None = None,
+    ) -> Self:
+        """자리가 정한 것에 부르는 쪽이 정한 것을 얹습니다."""
+        return cls(
+            model=spec.model,
+            effort=spec.effort.value,
+            capabilities=spec.required_capabilities(),
+            providers=providers,
+            max_retries=max_retries,
+            output_token_limit=output_token_limit,
+        )
+
+    @property
+    def cache_key(self) -> tuple[object, ...]:
+        """요청이 같으면 같은 값입니다.
+
+        목록만 어휘로 모읍니다 — 대소문자와 순서는 나가는 `only` 를 바꾸지 않아서
+        같은 클라이언트입니다. 나머지는 값 그대로 세고, 새 필드는 여기 안 적어도 들어옵니다.
+        """
+        rest = tuple(
+            getattr(self, field.name) for field in fields(self) if field.name != "providers"
+        )
+        return (provider_slugs(self.providers), *rest)
 
 
 def build(
-    spec: NodeSpec,
+    options: ClientOptions,
     api_key: str,
     base_url: str,
     *,
     timeout_seconds: float,
-    providers: tuple[str, ...],
-    max_retries: int | None = None,
-    output_token_limit: int | None = None,
     **client: Any,
 ) -> BaseChatModel:
     """게이트웨이가 표준으로 받는 인자만 싣습니다.
@@ -41,17 +88,17 @@ def build(
     """
     if not api_key:
         raise ValueError("LLM_API_KEY가 비었습니다. 게이트웨이 클라이언트를 만들 수 없습니다")
-    if not providers:
+    if not options.providers:
         raise ValueError("허용 provider 목록이 비었습니다. 모델 클라이언트를 만들 수 없습니다")
-    retries = {} if max_retries is None else {"max_retries": max_retries}
+    retries = {} if options.max_retries is None else {"max_retries": options.max_retries}
     return ChatOpenAI(
-        model=spec.model,
+        model=options.model,
         api_key=api_key,
         base_url=base_url,
-        reasoning_effort=spec.effort.value,
+        reasoning_effort=options.effort,
         timeout=timeout_seconds,
         # 표면마다 이름이 다릅니다. Responses 본문에서는 `max_output_tokens` 가 됩니다.
-        max_tokens=output_token_limit,
+        max_tokens=options.output_token_limit,
         # **안 켜면 채팅 답이 사용자에게 한 글자도 안 갑니다.** 노드가 `ainvoke`로 부르는데,
         # 이 값이 없으면 모델이 토큰 콜백을 하나도 안 내서 그래프의 messages 스트림이 빕니다.
         streaming=True,
@@ -62,7 +109,7 @@ def build(
         store=False,
         # **`model_kwargs` 가 아니라 `extra_body` 입니다.** 그쪽에 넣으면 SDK 의
         # `create()` 인자가 되어 `TypeError` 로 죽습니다.
-        extra_body={"provider": provider_routing(providers, spec.required_capabilities())},
+        extra_body={"provider": provider_routing(options.providers, options.capabilities)},
         **retries,
         **client,
     )
