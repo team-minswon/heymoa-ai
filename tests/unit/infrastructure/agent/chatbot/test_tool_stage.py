@@ -35,7 +35,7 @@ from heymoa.infrastructure.runtime import AgentContext
 from heymoa.infrastructure.tools.catalog import ToolCatalog, ToolDeps
 from heymoa.infrastructure.tools.result import ToolResult, success
 from heymoa.infrastructure.tools.spec import ToolSpec
-from tests.factories.policies import transport
+from tests.factories.policies import RENDERING, transport
 
 WORK = 0.02
 """도구가 일하는 시간입니다. 벽시계라 하한으로만 봅니다."""
@@ -69,6 +69,7 @@ def _catalog() -> ToolCatalog:
     return ToolCatalog(
         (
             ToolSpec(
+                max_chars=RENDERING.tool_result_chars,
                 name="slow.read",
                 bundle="slow",
                 kind="read",
@@ -76,6 +77,7 @@ def _catalog() -> ToolCatalog:
                 build=lambda deps: _slow_read,
             ),
             ToolSpec(
+                max_chars=RENDERING.tool_result_chars,
                 name="slow.boom",
                 bundle="slow",
                 kind="read",
@@ -83,6 +85,7 @@ def _catalog() -> ToolCatalog:
                 build=lambda deps: _slow_boom,
             ),
             ToolSpec(
+                max_chars=RENDERING.tool_result_chars,
                 name="slow.write",
                 bundle="slow",
                 kind="write",

@@ -21,6 +21,7 @@ __all__ = [
     "OrchestratorSpec",
     "ProfileSpec",
     "ProviderSpec",
+    "RenderingLimits",
     "ResolvedProfile",
     "TurnLimits",
 ]
@@ -53,13 +54,40 @@ class HistoryLimits(BaseModel):
     """이력만의 예산입니다. 전사 블록과 따로 셉니다 — 그쪽은 컨텍스트가 정합니다."""
 
 
+class RenderingLimits(BaseModel):
+    """모델에게 실어 보낼 텍스트의 예산입니다. 회의 길이나 모델이 바뀌면 같이 움직입니다."""
+
+    model_config = ConfigDict(frozen=True)
+
+    note_chars: int = Field(gt=0)
+    """노트 하나를 통째로 읽을 때의 상한입니다. 전사 전문이 와서 다른 도구보다 넉넉합니다."""
+
+    summary_chars: int = Field(gt=0)
+    """요약 세 절을 합친 덩어리의 상한입니다. 요약이 전사를 밀어내지 못하게 잡습니다."""
+
+    tool_result_chars: int = Field(gt=0)
+    """도구 결과 하나의 상한입니다. 결과는 checkpoint 에 남아 이후 턴에 계속 실립니다."""
+
+    search_hits: int = Field(gt=0)
+    """전사 검색이 한 번에 돌려주는 조각 수입니다."""
+
+
 class TurnLimits(BaseModel):
     """한 턴이 태울 수 있는 예산입니다. 역할 정의의 일부라 환경이 아니라 yml에 있습니다."""
 
     model_config = ConfigDict(frozen=True)
 
     history: HistoryLimits
+    rendering: RenderingLimits
     orchestrator_steps: int = Field(gt=0)
+
+    turns_kept: int = Field(gt=0)
+    """근거를 들고 있을 턴 수입니다.
+
+    승인 대기에는 상한이 없어서(APP-487) 이 목록이 언제 비는지를 턴의 끝으로 정할 수가
+    없습니다 — 1차가 끝난 뒤 사람이 답을 안 하면 그 턴은 영영 안 끝납니다. 그래서 수명
+    대신 개수로 자릅니다.
+    """
     """오케스트레이터가 갈래를 오갈 수 있는 횟수입니다. provider의 `max_steps`와 다릅니다 —
     이쪽은 갈래를 몇 번 갔다 오나이고, 넘으면 그 턴을 실패로 끊습니다."""
 

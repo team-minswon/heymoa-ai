@@ -115,7 +115,7 @@ def build_chat(
         policies.chat,
         models,
         prompts,
-        default_catalog(),
+        default_catalog(policies.chat.limits.rendering),
         ToolDeps(search=search, external=Transport(policies.tools.http_timeout_seconds)),
         TurnScopedContexts(
             HttpContextSource(server, settings.server.internal_token.get_secret_value())

@@ -10,7 +10,7 @@ from langchain_core.tools import tool
 
 from heymoa.infrastructure.tools.catalog import TRUNCATED, ToolCatalog, ToolDeps
 from heymoa.infrastructure.tools.spec import ToolSpec
-from tests.factories.policies import transport
+from tests.factories.policies import RENDERING, transport
 
 
 @tool
@@ -26,7 +26,7 @@ def _spec(name: str, bundle: str, kind: str = "read", **overrides: Any) -> ToolS
         kind=kind,  # type: ignore[arg-type]
         credential=name.split(".")[0] if not name.startswith("notes") else None,
         build=lambda deps: _noop,
-        **overrides,
+        **{"max_chars": RENDERING.tool_result_chars, **overrides},
     )
 
 

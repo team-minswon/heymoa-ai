@@ -11,7 +11,6 @@ from heymoa.application.dto.notes import NoteBrief, NoteSnapshot, WorkspaceNotes
 __all__ = [
     "EMPTY_INDEX",
     "NO_PROJECT",
-    "MAX_SUMMARY_CHARS",
     "NO_SUMMARY",
     "NO_TRANSCRIPT",
     "SUMMARY_CLIPPED",
@@ -25,9 +24,6 @@ NO_SUMMARY = "이 회의는 아직 진행 중이라 요약이 없습니다."
 EMPTY_INDEX = "# 워크스페이스 노트 목록\n\n(아직 노트가 없습니다)"
 NO_PROJECT = "(프로젝트 없음)"
 
-MAX_SUMMARY_CHARS = 4000
-"""요약 세 절을 합친 덩어리의 상한입니다. 요약이 노트의 절반을 넘지 못하게 잡았습니다."""
-
 MIN_CLIPPED_TAIL = 100
 """행 중간에서 잘라 남길 조각의 최소 길이입니다. 이보다 짧으면 그 행을 통째로 뺍니다."""
 
@@ -35,12 +31,13 @@ SUMMARY_CLIPPED = "\n\n(요약은 여기까지가 전부입니다)"
 """다시 읽어도 같은 텍스트가 오니 재시도를 유도하지 않습니다."""
 
 
-def note(snapshot: NoteSnapshot) -> str:
+def note(snapshot: NoteSnapshot, summary_chars: int) -> str:
     """제목, 요약, 전사 순서입니다. 자라는 것이 맨 뒤여야 프롬프트 캐시가 삽니다."""
-    return f"# {snapshot.title}\n\n{_summary(snapshot)}\n\n## 전사\n{_transcript(snapshot)}"
+    summary = _summary(snapshot, summary_chars)
+    return f"# {snapshot.title}\n\n{summary}\n\n## 전사\n{_transcript(snapshot)}"
 
 
-def scoped(snapshots: Sequence[NoteSnapshot]) -> str:
+def scoped(snapshots: Sequence[NoteSnapshot], summary_chars: int) -> str:
     """범위에 붙은 회의록입니다. **요약만 통째로 싣고 전사는 검색에 맡깁니다.**
 
     전사까지 실으면 회의록 수만큼 곱해져 예산을 넘깁니다(전사에는 상한이 없습니다).
@@ -53,7 +50,7 @@ def scoped(snapshots: Sequence[NoteSnapshot]) -> str:
     if not snapshots:
         return ""
     blocks = "\n\n".join(
-        f"### `{each.note_id}` {each.title}\n{_summary(each)}" for each in snapshots
+        f"### `{each.note_id}` {each.title}\n{_summary(each, summary_chars)}" for each in snapshots
     )
     return f"# 이 질문의 범위\n\n{blocks}"
 
@@ -83,14 +80,14 @@ def _index_line(each: NoteBrief) -> str:
     )
 
 
-def _summary(snapshot: NoteSnapshot) -> str:
+def _summary(snapshot: NoteSnapshot, summary_chars: int) -> str:
     if snapshot.summary is None:
         return NO_SUMMARY
     return _clip(
         f"## 요약\n{snapshot.summary.overview}\n\n"
         f"## 액션아이템\n{snapshot.summary.action_items}\n\n"
         f"## 결정사항\n{snapshot.summary.decisions}",
-        MAX_SUMMARY_CHARS,
+        summary_chars,
     )
 
 

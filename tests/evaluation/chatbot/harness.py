@@ -47,6 +47,7 @@ from heymoa.infrastructure.tools.catalog import ToolDeps
 from tests.evaluation.chatbot.evidence import evidence
 from tests.evaluation.chatbot.loading import ChatCase
 from tests.evaluation.chatbot.metrics import METRIC_LOGGER, MetricRows
+from tests.factories.policies import RENDERING
 from tests.factories.policies import transport as external_transport
 
 __all__ = [
@@ -296,7 +297,7 @@ async def run_case(case: ChatCase, settings: Settings) -> list[TurnRun]:
         load_policies().chat,
         build_models(settings),
         build_prompts(settings),
-        default_catalog(),
+        default_catalog(RENDERING),
         ToolDeps(
             search=FakeSearch(case.search_hits),
             external=external_transport(provider_transport(case)),

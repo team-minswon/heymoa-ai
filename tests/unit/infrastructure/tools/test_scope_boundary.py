@@ -22,7 +22,7 @@ from heymoa.infrastructure.tools.transcripts import build_transcripts_search
 from tests.doubles.ports import Sources
 from tests.factories.chat import context, turn
 from tests.factories.notes import PROJECT_ID, brief, snapshot, workspace
-from tests.factories.policies import transport
+from tests.factories.policies import RENDERING, transport
 
 IN_SCOPE = "0NOTEA0000001"
 OUT_SCOPE = "0NOTEB0000002"
@@ -80,14 +80,16 @@ def _runtime(ctx: AgentContext) -> ToolRuntime[AgentContext]:
 
 
 async def _read(ctx: AgentContext, note_id: str) -> str:
-    tool = build_notes_read(ToolDeps(search=_Search(), external=transport()))  # type: ignore[arg-type]
+    deps = ToolDeps(search=_Search(), external=transport())  # type: ignore[arg-type]
+    tool = build_notes_read(deps, RENDERING.summary_chars)
     runtime = _runtime(ctx)
     # content_and_artifact 도구를 ToolCall 없이 부르면 content 문자열만 옵니다.
     return str(await tool.ainvoke({"note_id": note_id, "runtime": runtime}))
 
 
 async def _search(ctx: AgentContext, search: _Search, query: str = "배포", limit: int = 5) -> None:
-    tool = build_transcripts_search(ToolDeps(search=search, external=transport()))  # type: ignore[arg-type]
+    deps = ToolDeps(search=search, external=transport())  # type: ignore[arg-type]
+    tool = build_transcripts_search(deps, RENDERING.search_hits)
     runtime = _runtime(ctx)
     await tool.ainvoke({"query": query, "limit": limit, "runtime": runtime})
 

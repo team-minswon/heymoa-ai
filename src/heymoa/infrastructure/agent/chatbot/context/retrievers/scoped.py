@@ -19,6 +19,9 @@ __all__ = ["Scoped"]
 
 
 class Scoped(Retriever):
+    def __init__(self, summary_chars: int) -> None:
+        self._summary_chars = summary_chars
+
     async def block(self, context: AgentContext) -> str:
         turn = context.turn
         found = await context.sources.workspace_notes(turn.workspace_id)
@@ -29,4 +32,4 @@ class Scoped(Retriever):
             return index
         scoped = [await context.sources.note(note_id) for note_id in turn.note_ids]
         context.read_notes.update({each.note_id: each.title for each in scoped})
-        return "\n\n".join([notes.scoped(scoped), index])
+        return "\n\n".join([notes.scoped(scoped, self._summary_chars), index])

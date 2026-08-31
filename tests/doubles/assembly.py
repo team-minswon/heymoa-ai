@@ -43,7 +43,7 @@ from heymoa.infrastructure.tools import default_catalog
 from heymoa.infrastructure.tools.catalog import ToolDeps
 from heymoa.presentation.app import create_app
 from heymoa.presentation.services import Services
-from tests.factories.policies import POOL, STREAMING, transport
+from tests.factories.policies import POOL, RENDERING, STREAMING, transport
 
 __all__ = [
     "SERVER_ORIGIN",
@@ -169,7 +169,7 @@ def _services(
         load_policies().chat,
         models,
         prompts,
-        default_catalog(),
+        default_catalog(RENDERING),
         ToolDeps(search=search, external=transport(external)),
         TurnScopedContexts(HttpContextSource(client, TOKEN)),
         checkpointer,

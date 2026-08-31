@@ -7,23 +7,21 @@ from langchain.tools import ToolRuntime, tool
 from langchain_core.tools import BaseTool
 
 from heymoa.application.dto.turn_events import ToolTarget
+from heymoa.application.policies.chat import RenderingLimits
 from heymoa.infrastructure.rendering import notes
 from heymoa.infrastructure.runtime import AgentContext
 from heymoa.infrastructure.tools.catalog import ToolDeps
 from heymoa.infrastructure.tools.result import ToolResult, success
 from heymoa.infrastructure.tools.spec import ToolSpec, one_line
 
-__all__ = ["SPECS"]
-
-MAX_NOTE_CHARS = 8000
-"""전사 전문이 오는 도구라 다른 도구보다 넉넉합니다."""
+__all__ = ["specs"]
 
 NOT_IN_WORKSPACE = "그 노트는 이 워크스페이스에 없습니다."
 """**권한입니다.** 범위와 달리 이것은 못 넘습니다 -- server 는 호출자의 워크스페이스를 몰라서
 404 를 못 내고, 그 경계를 우리가 겁니다."""
 
 
-def build_notes_read(deps: ToolDeps) -> BaseTool:
+def build_notes_read(deps: ToolDeps, summary_chars: int) -> BaseTool:
     @tool("notes_read", response_format="content_and_artifact")
     async def notes_read(
         note_id: str, runtime: ToolRuntime[AgentContext]
@@ -47,7 +45,7 @@ def build_notes_read(deps: ToolDeps) -> BaseTool:
         # 새 프레임을 만들지 않습니다.
         snapshot = await context.sources.note(note_id)
         context.read_notes[note_id] = snapshot.title
-        return success(notes.note(snapshot))
+        return success(notes.note(snapshot, summary_chars))
 
     return notes_read
 
@@ -64,15 +62,21 @@ def target_read(args: Mapping[str, Any]) -> ToolTarget | None:
     return ToolTarget(kind="note", id=note_id) if note_id else None
 
 
-SPECS: tuple[ToolSpec, ...] = (
-    ToolSpec(
-        name="notes.read",
-        bundle="notes.read",
-        kind="read",
-        credential=None,
-        build=build_notes_read,
-        max_chars=MAX_NOTE_CHARS,
-        summarize=summarize_read,
-        target=target_read,
-    ),
-)
+def specs(limits: RenderingLimits) -> tuple[ToolSpec, ...]:
+    """예산을 얹은 선언입니다. 노트는 전사 전문이 와서 다른 도구보다 넉넉합니다."""
+
+    def build(deps: ToolDeps) -> BaseTool:
+        return build_notes_read(deps, limits.summary_chars)
+
+    return (
+        ToolSpec(
+            name="notes.read",
+            bundle="notes.read",
+            kind="read",
+            credential=None,
+            build=build,
+            max_chars=limits.note_chars,
+            summarize=summarize_read,
+            target=target_read,
+        ),
+    )

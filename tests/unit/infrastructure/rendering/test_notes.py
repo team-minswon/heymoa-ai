@@ -4,6 +4,7 @@
 컨텍스트로 실릴 때 다른 모양이 됩니다.
 """
 
+from collections.abc import Sequence
 from dataclasses import replace
 
 import pytest
@@ -22,15 +23,27 @@ from heymoa.infrastructure.agent.chatbot.tool_output import normalize
 from heymoa.infrastructure.rendering import notes
 from heymoa.infrastructure.runtime import AgentContext
 from heymoa.infrastructure.tools.catalog import TRUNCATED, ToolCatalog, ToolDeps
-from heymoa.infrastructure.tools.notes import MAX_NOTE_CHARS, SPECS, build_notes_read
+from heymoa.infrastructure.tools.notes import build_notes_read
+from heymoa.infrastructure.tools.notes import specs as note_specs
 from tests.factories.chat import context as turn_context
 from tests.factories.notes import SPOKEN, TITLE, brief, snapshot, workspace
-from tests.factories.policies import transport
+from tests.factories.policies import RENDERING, transport
 
-LIMIT = notes.MAX_SUMMARY_CHARS
+LIMIT = RENDERING.summary_chars
+MAX_NOTE_CHARS = RENDERING.note_chars
+SPECS = note_specs(RENDERING)
 MARKER = notes.SUMMARY_CLIPPED
 TAIL = notes.MIN_CLIPPED_TAIL
 TRANSCRIPT_HEADER = "## 전사"
+
+
+def _note(snapshot: NoteSnapshot) -> str:
+    """배포와 같은 요약 예산으로 렌더합니다."""
+    return notes.note(snapshot, LIMIT)
+
+
+def _scoped(snapshots: Sequence[NoteSnapshot]) -> str:
+    return notes.scoped(snapshots, LIMIT)
 
 
 def long_summary(decision_chars: int) -> NoteSummary:
@@ -93,7 +106,8 @@ async def tool_message(note: NoteSnapshot) -> ToolMessage:
         "name": "notes_read",
         "args": {"note_id": note.note_id, "runtime": runtime},
     }
-    message = await build_notes_read(ToolDeps(search=None, external=transport())).ainvoke(call)  # type: ignore[arg-type]
+    deps = ToolDeps(search=None, external=transport())  # type: ignore[arg-type]
+    message = await build_notes_read(deps, LIMIT).ainvoke(call)
     assert isinstance(message, ToolMessage)
     return message
 
@@ -112,26 +126,26 @@ def summary_block(text: str) -> str:
 
 def test_자라는_것이_맨_뒤다() -> None:
     """**프롬프트 캐시가 앞에서부터 일치하는 구간만 먹습니다.** 전사가 앞이면 캐시가 안 걸립니다."""
-    text = notes.note(snapshot())
+    text = _note(snapshot())
 
     assert text.index(TITLE) < text.index("배포 논의") < text.index(SPOKEN)
 
 
 def test_진행_중_회의는_요약이_없다고_적는다() -> None:
     """`analysis`가 `null`인데 아무 말도 안 하면 모델이 "요약이 없다"를 스스로 못 압니다."""
-    text = notes.note(snapshot(status=MeetingStatus.IN_PROGRESS, summarized=False))
+    text = _note(snapshot(status=MeetingStatus.IN_PROGRESS, summarized=False))
 
     assert notes.NO_SUMMARY in text
 
 
 def test_진행_중이어도_전사는_싣는다() -> None:
     """회의 중에도 챗봇을 씁니다. 요약이 없다고 근거까지 빼면 답을 못 합니다."""
-    assert SPOKEN in notes.note(snapshot(status=MeetingStatus.IN_PROGRESS, summarized=False))
+    assert SPOKEN in _note(snapshot(status=MeetingStatus.IN_PROGRESS, summarized=False))
 
 
 def test_오늘_크기의_요약은_안_잘린다() -> None:
     """실측 최대(결정사항 1,616자)에 걸리지 않아야 합니다. 상한은 못 넘게 하는 값입니다."""
-    assert notes.SUMMARY_CLIPPED not in notes.note(snapshot(summary=long_summary(1616)))
+    assert notes.SUMMARY_CLIPPED not in _note(snapshot(summary=long_summary(1616)))
 
 
 _LINES = ["한 줄입니다"] * 100
@@ -212,31 +226,31 @@ def test_결정사항가_짧다고_덜_실리지_않는다() -> None:
     """남은 자리를 두고 행을 통째로 버리면 짧은 결정사항가 오히려 0자로 갑니다."""
     heavy_head = NoteSummary(overview="가" * 3000, action_items="- 고치기", decisions="나" * 3900)
 
-    assert notes.note(snapshot(summary=heavy_head)).count("나") > notes.MIN_CLIPPED_TAIL
+    assert _note(snapshot(summary=heavy_head)).count("나") > notes.MIN_CLIPPED_TAIL
 
 
 def test_요약이_최악이어도_도구_결과에_전사가_남는다() -> None:
     """요약이 도구 예산을 다 먹으면 전사가 0자로 밀려납니다."""
     catalog = ToolCatalog(SPECS)
 
-    assert SPOKEN in catalog.clamp("notes_read", notes.note(snapshot(summary=long_summary(20000))))
+    assert SPOKEN in catalog.clamp("notes_read", _note(snapshot(summary=long_summary(20000))))
 
 
 def test_요약이_잘려도_앞_절은_그대로_남는다() -> None:
     """뒤에서 자르니 결정사항가 먼저 없어지고 요약·액션아이템은 살아야 합니다."""
-    assert "배포 논의" in notes.note(snapshot(summary=long_summary(20000)))
+    assert "배포 논의" in _note(snapshot(summary=long_summary(20000)))
 
 
 def test_개행_없는_결정사항도_잘린_채로_실린다() -> None:
     """행 하나가 통째로 버려지면 예산이 남는데도 결정사항가 0자로 갑니다."""
-    text = notes.note(snapshot(summary=long_summary(20000)))
+    text = _note(snapshot(summary=long_summary(20000)))
 
     assert text.count("가") > LIMIT // 2
 
 
 def test_요약_상한이_도구_예산의_절반이다() -> None:
     """한쪽 상수만 움직이면 전사 몫이 조용히 사라집니다."""
-    assert notes.MAX_SUMMARY_CHARS * 2 <= MAX_NOTE_CHARS
+    assert LIMIT * 2 <= MAX_NOTE_CHARS
 
 
 def test_잘린_요약_덩어리가_도구_예산을_다_먹지_못한다() -> None:
@@ -247,14 +261,14 @@ def test_잘린_요약_덩어리가_도구_예산을_다_먹지_못한다() -> N
 def test_요약이_최악이어도_도구_결과에_전사가_3000자_넘게_남는다() -> None:
     """전사가 한 줄만 남는 것으로는 답을 못 만듭니다. 쓸 만큼 남는지를 봅니다."""
     clamped = ToolCatalog(SPECS).clamp(
-        "notes_read", notes.note(with_transcript(lined_summary(2000), 2000))
+        "notes_read", _note(with_transcript(lined_summary(2000), 2000))
     )
 
     assert len(clamped[clamped.index("## 전사") :]) > 3000
 
 
 def test_요약이_없으면_자르기가_관여하지_않는다() -> None:
-    text = notes.note(snapshot(status=MeetingStatus.IN_PROGRESS, summarized=False))
+    text = _note(snapshot(status=MeetingStatus.IN_PROGRESS, summarized=False))
 
     assert notes.SUMMARY_CLIPPED not in text
 
@@ -273,30 +287,30 @@ def test_앞_절이_찬_뒤의_긴_행도_상한을_안_넘는다() -> None:
 
 def test_결정사항가_더_길어져도_요약_덩어리가_같다() -> None:
     """**프리필 접두사가 흔들리면 프롬프트 캐시가 매 턴 새로 듭니다.**"""
-    text = notes.note(snapshot(summary=long_summary(20000)))
+    text = _note(snapshot(summary=long_summary(20000)))
 
-    assert summary_block(text) == summary_block(notes.note(snapshot(summary=long_summary(50000))))
+    assert summary_block(text) == summary_block(_note(snapshot(summary=long_summary(50000))))
 
 
 def test_요약이_잘려도_절_순서가_그대로다() -> None:
     """자르는 자리가 뒤가 아니면 전사가 요약 앞으로 올라옵니다."""
-    text = notes.note(snapshot(summary=long_summary(20000)))
+    text = _note(snapshot(summary=long_summary(20000)))
 
     assert text.index(TITLE) < text.index("## 요약") < text.index(TRANSCRIPT_HEADER)
 
 
 def test_요약이_잘려도_노트가_전사로_끝난다() -> None:
     """표시 문구가 맨 뒤에 붙으면 전사가 잘린 요약의 일부로 읽힙니다."""
-    assert notes.note(snapshot(summary=long_summary(20000))).endswith(SPOKEN)
+    assert _note(snapshot(summary=long_summary(20000))).endswith(SPOKEN)
 
 
 def test_요약_세_절이_비어_있어도_전사_헤더가_남는다() -> None:
     """빈 문자열 세 개는 요약이 없는 것과 다릅니다. 전사는 그대로 실려야 합니다."""
-    assert TRANSCRIPT_HEADER in notes.note(snapshot(summary=NoteSummary("", "", "")))
+    assert TRANSCRIPT_HEADER in _note(snapshot(summary=NoteSummary("", "", "")))
 
 
 def test_요약_세_절이_비어_있으면_잘렸다는_표시가_안_붙는다() -> None:
-    assert MARKER not in notes.note(snapshot(summary=NoteSummary("", "", "")))
+    assert MARKER not in _note(snapshot(summary=NoteSummary("", "", "")))
 
 
 def test_전사가_없으면_없다고_적는다() -> None:
@@ -309,7 +323,7 @@ def test_전사가_없으면_없다고_적는다() -> None:
         summary=long_summary(20000),
     )
 
-    assert notes.NO_TRANSCRIPT in notes.note(empty)
+    assert notes.NO_TRANSCRIPT in _note(empty)
 
 
 async def test_도구와_범위_블록이_같은_요약을_본다() -> None:
@@ -319,7 +333,7 @@ async def test_도구와_범위_블록이_같은_요약을_본다() -> None:
     """
     note = with_transcript(long_summary(20000), 5)
 
-    assert _summary_of(notes.scoped([note])) == _summary_of(str((await tool_message(note)).content))
+    assert _summary_of(_scoped([note])) == _summary_of(str((await tool_message(note)).content))
 
 
 async def test_범위_블록은_전사를_안_싣는다() -> None:
@@ -329,7 +343,7 @@ async def test_범위_블록은_전사를_안_싣는다() -> None:
     """
     note = with_transcript(lined_summary(200), 50)
 
-    block = notes.scoped([note])
+    block = _scoped([note])
 
     assert TITLE in block
     assert TRANSCRIPT_HEADER not in block
@@ -340,7 +354,7 @@ def test_범위_블록에서도_결정사항이_상한을_넘겨_실리지_않�
     small = with_transcript(long_summary(20000), 5)
     huge = with_transcript(long_summary(50000), 5)
 
-    assert notes.scoped([small]) == notes.scoped([huge])
+    assert _scoped([small]) == _scoped([huge])
 
 
 def test_범위_블록이_제목_옆에_id_를_단다() -> None:
@@ -351,7 +365,7 @@ def test_범위_블록이_제목_옆에_id_를_단다() -> None:
     """
     note = snapshot("0NOTE00000009")
 
-    block = notes.scoped([note])
+    block = _scoped([note])
 
     assert f"### `{note.note_id}` {note.title}" in block
     assert f"`{note.note_id}`" in notes.index(workspace(brief("0NOTE00000009")))
@@ -359,7 +373,7 @@ def test_범위_블록이_제목_옆에_id_를_단다() -> None:
 
 def test_범위가_비면_빈_문자열이다() -> None:
     """붙인 것이 없으면 이 절 자체가 없습니다. 빈 제목만 남기면 모델이 범위가 있다고 읽습니다."""
-    assert notes.scoped([]) == ""
+    assert _scoped([]) == ""
 
 
 def _summary_of(text: str) -> str:

@@ -28,7 +28,7 @@ from heymoa.infrastructure.runtime import AgentContext
 from heymoa.infrastructure.tools.catalog import ToolCatalog, ToolDeps
 from heymoa.infrastructure.tools.result import ToolResult, success
 from heymoa.infrastructure.tools.spec import ToolSpec
-from tests.factories.policies import transport
+from tests.factories.policies import RENDERING, transport
 
 REJECTED = "사용자가 거절했습니다"
 EXECUTED = "실행됐습니다"
@@ -50,6 +50,7 @@ def _catalog() -> ToolCatalog:
     return ToolCatalog(
         (
             ToolSpec(
+                max_chars=RENDERING.tool_result_chars,
                 name="danger.write",
                 bundle="danger",
                 kind="write",
@@ -57,6 +58,7 @@ def _catalog() -> ToolCatalog:
                 build=lambda deps: _danger_write,
             ),
             ToolSpec(
+                max_chars=RENDERING.tool_result_chars,
                 name="safe.read",
                 bundle="safe",
                 kind="read",

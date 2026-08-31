@@ -30,6 +30,7 @@ from heymoa.infrastructure.agent.chatbot.state import MESSAGES
 from heymoa.infrastructure.llm.prompts import StaticPrompts
 from heymoa.infrastructure.observability import CHAT, TurnMetrics
 from heymoa.infrastructure.runtime import AgentContext
+from tests.factories.policies import RENDERING
 
 PROMPT = "chat/note"
 
@@ -84,7 +85,10 @@ def _profile() -> ResolvedProfile:
         spec=spec,
         providers={},
         limits=TurnLimits(
-            orchestrator_steps=50, history=HistoryLimits(demote_after=4, max_chars=1000)
+            orchestrator_steps=50,
+            turns_kept=256,
+            history=HistoryLimits(demote_after=4, max_chars=1000),
+            rendering=RENDERING,
         ),
     )
 

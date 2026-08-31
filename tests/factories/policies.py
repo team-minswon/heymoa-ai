@@ -59,7 +59,17 @@ def analysis_policy(
     )
 
 
-LIMITS = {"history": {"demote_after": 4, "max_chars": 8000}, "orchestrator_steps": 6}
+LIMITS = {
+    "history": {"demote_after": 4, "max_chars": 8000},
+    "orchestrator_steps": 6,
+    "turns_kept": 256,
+    "rendering": {
+        "note_chars": 8000,
+        "summary_chars": 4000,
+        "tool_result_chars": 4000,
+        "search_hits": 10,
+    },
+}
 
 PROVIDERS = {
     "linear": {
@@ -106,3 +116,6 @@ def transport(handler: Any = None) -> Transport:
 
 STREAMING = load_policies().streaming
 """배포와 같은 SSE 간격입니다."""
+
+RENDERING = load_policies().chat.limits.rendering
+"""배포와 같은 렌더링 예산입니다."""
