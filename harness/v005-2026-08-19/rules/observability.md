@@ -1,7 +1,8 @@
 # 관측 제약 — 재지 않은 기능은 미완성입니다
 
-관측 코드가 사는 곳은 `infrastructure/observability/` 입니다. 새 관측을 다른 곳에
-흩뿌리지 않습니다.
+관측의 공용 코드(observer·meter·tracing)는 `infrastructure/observability/` 에
+삽니다. 실행 코드가 관측을 어느 모양으로 만나는지는 아래 「메트릭 규율」의
+두 모양이 정합니다.
 
 ## 계측 대상은 목록으로 정합니다
 
@@ -15,9 +16,10 @@
 순수 변환 함수는 대상이 아닙니다. 위 넷에 드는 새 경로가 성공·실패·소요 시간
 없이 PR 에 오면 미완성입니다.
 
-- **실패에는 `error_type` 라벨이 필수입니다.** 실시간 lane 에서 거절이
-  `error_type=none` 으로 찍혀 거절이 있었다는 사실조차 로그로 안 보인 일이
-  있습니다 (APP-506 이슈 본문의 관측 공백). 실패를 분류해 반환하면
+- **실패에는 `error_type` 라벨이 필수입니다.** 실패가 `error_type=none` 으로
+  집계돼 진단이 막힌 전례가 둘 있습니다. APP-466 짝 실행에서 `AuthenticationError`
+  가 none 으로 집계된 관측 결함(그 회차 review 기록)과, apply 거절이 로그에 안
+  보인 APP-506 이슈 본문의 공백입니다. 실패를 분류해 반환하면
   ([`contracts.md`](contracts.md)) 그 분류가 그대로 라벨입니다.
 - **취소는 성공도 실패도 아닌 별도 outcome 입니다.** 취소된 외부 호출이 `ok` 로
   계측되면 통계가 거짓이 됩니다. outcome 라벨은 success·failure·cancelled 셋입니다.

@@ -17,10 +17,9 @@ use case 는 `TranscriptAnalyzer` 를 알지 `LangGraphAnalyzer` 를 모릅니�
 
 ## 자격 증명은 runtime context 로만 흐릅니다
 
-`toolCredentials` 는 LangGraph **`context=`(runtime context) 로만** 넘깁니다.
-state 는 checkpoint 본문에, `configurable` 의 문자열 스칼라는
-`get_checkpoint_metadata` 를 타고 checkpoint metadata 에 영속화되기 때문입니다.
-자격 증명 취급의 정본은 [`security.md`](security.md) 입니다.
+정본은 **CLAUDE.md 규칙 3**입니다. 여기 다시 적지 않습니다. 그래프 코드를 만질 때
+걸리는 형태만 짚으면, state 와 `configurable` 은 둘 다 checkpoint 로 영속화되는
+경로라 자격 증명이 지나가면 안 됩니다.
 
 ## 확장은 선언으로 합니다
 
@@ -35,11 +34,12 @@ state 는 checkpoint 본문에, `configurable` 의 문자열 스칼라는
 그래프 state 를 넘나드는 것은 단순 데이터 구조입니다. 엔티티·DB row·열린 커넥션을
 state 에 넣지 않습니다. checkpoint 로 직렬화되는 순간 전부 터지거나 영속화됩니다.
 
-## 모델 출력 검증 실패는 도메인 실패입니다
+## 모델 출력 검증 실패는 재시도 가능한 실패입니다
 
-구조화 출력이 스키마를 벗어나면 그것은 **재시도 가능한 모델 실패**이지 계약 위반도
-정상 결과도 아닙니다. 부분 출력·근거 없는 출력을 정상 결과에 섞지 않습니다.
-분류는 [`contracts.md`](contracts.md) 의 3분류를 따릅니다.
+구조화 출력이 스키마를 벗어나면 그것은 **재시도 가능한 모델 실패**입니다.
+server 응답 분류([`contracts.md`](contracts.md))와는 별개의 축입니다. server 가
+아니라 모델이 실패한 것이므로 lane 을 세우지 않고 재시도 갈래로 보냅니다.
+부분 출력·근거 없는 출력을 정상 결과에 섞지 않습니다.
 
 ## 그래프 실행도 관측 제약을 따릅니다
 

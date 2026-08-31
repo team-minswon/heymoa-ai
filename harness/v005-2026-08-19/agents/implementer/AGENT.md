@@ -134,8 +134,8 @@ LangGraph·LangChain API 는 기억으로 답하지 않고 context7 으로 당�
 분석은 202 로 끊고 큐에서 처리합니다. `ContextVar` 가 큐를 못 건너가므로 요청
 경로에서 담은 값이 워커에서는 비어 있습니다.
 
-`toolCredentials` 는 LangGraph 의 runtime context 로만 흐릅니다. `configurable` 에
-넣으면 checkpoint 에 그대로 남습니다.
+`toolCredentials` 취급은 CLAUDE.md 규칙 3 이 정본입니다. 그래프 쪽 함정의 형태는
+[`langgraph`](../../rules/langgraph.md) 에 있습니다.
 
 로그는 서비스 흐름만 담습니다. 그래프 안은 Langfuse 가 보므로 노드에 로그를
 넣지 않습니다. 사람에게 보이는 표면(주석·docstring·커밋)은 존댓말입니다.

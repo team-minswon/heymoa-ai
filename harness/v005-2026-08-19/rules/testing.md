@@ -1,16 +1,13 @@
 # 테스트 규칙
 
-실행 명령의 정본은 둘뿐입니다. 검사 넷과 마커 명령은 **CLAUDE.md 의 명령어 절**,
-마커·addopts 의 실체는 **`pyproject.toml`** 입니다. 여기 다시 적지 않습니다.
-테스트를 어떻게 쓰는지(단언 하나, 독립, 읽히게)는
-[`writing-code.md`](writing-code.md) 의 테스트 절이 갖습니다.
+실행 규칙의 정본은 이 장이 아닙니다. 검사 넷·마커 명령·`not eval` 과금 주의·
+pair 이미지 실패 규칙은 **CLAUDE.md 명령어 절**이, 마커와 addopts 의 실체는
+**`pyproject.toml`** 이 갖습니다. 여기 다시 적지 않습니다. 테스트를 어떻게
+쓰는지(단언 하나, 독립, 읽히게)는 [`writing-code.md`](writing-code.md) 의 테스트
+절이 갖습니다.
 
-## 이 레포에서 항상 걸리는 것 둘
-
-- **`-m` 을 직접 줄 때 `not eval` 을 빼먹으면 과금됩니다.** 명령은 CLAUDE.md 에 있습니다.
-- **pair 는 조용히 건너뛰지 않습니다.** `heymoa-app:local` 이미지가 없으면 큰 소리로
-  실패해야 합니다. 계약 vocabulary·도구 경로·자격 증명 실패는 pair 에서만 드러났습니다.
-  pair 에 skip 조건을 더하는 diff 는 리뷰에서 막습니다.
+이 장이 갖는 것 하나: **pair 에 skip 조건을 더하는 diff 는 리뷰에서 막습니다.**
+계약 vocabulary·도구 경로·자격 증명 실패는 pair 에서만 드러났습니다.
 
 ## 검사는 물어야 검사입니다
 
