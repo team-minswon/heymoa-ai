@@ -50,6 +50,21 @@ def _write_unit(url: str, body: str) -> None:
     engine.dispose()
 
 
+def _write_copied_unit(url: str, body: str) -> None:
+    """마이그레이션이나 앞선 기동이 옛 표에서 옮겨 온 행입니다 — 표식이 붙습니다."""
+    engine = create_engine(url)
+    with engine.begin() as conn:
+        conn.execute(
+            text(
+                "INSERT INTO transcript_units (note_id, kind, text, metadata)"
+                " VALUES (:n, 'CHUNK', :t, jsonb_build_object('chunk_index', 0,"
+                " 'start_ms', 0, 'legacy', true))"
+            ),
+            {"n": NOTE, "t": body},
+        )
+    engine.dispose()
+
+
 def _chunks(url: str) -> list[str]:
     engine = create_engine(url)
     with engine.connect() as conn:
@@ -120,6 +135,28 @@ async def test_새_앱이_다시_색인한_회의는_옛_행이_안_되살아납
     await _copy(empty)
 
     assert _chunks(empty) == ["새 앱이 다시 자른 조각"]
+
+
+async def test_옛_앱이_지운_회의의_복사본을_같이_지웁니다(empty: str) -> None:
+    """**삭제는 옛 표를 출발점으로 못 봅니다.**
+
+    옛 앱이 빈 전사로 다시 색인하면 그 회의의 legacy 행이 통째로 사라집니다. 옛 표에서
+    시작하는 델타는 그 회의를 아예 못 보고, 새 표에는 옛 본문이 잔존합니다.
+    """
+    _write_copied_unit(empty, "옛 앱이 지운 회의의 잔존 조각")
+
+    await _copy(empty)
+
+    assert _chunks(empty) == []
+
+
+async def test_새_앱이_자른_조각은_안_지웁니다(empty: str) -> None:
+    """**표식이 없는 CHUNK 는 새 앱 것입니다.** legacy 에 그 회의가 없는 것이 정상입니다."""
+    _write_unit(empty, "새 앱이 자른 조각")
+
+    await _copy(empty)
+
+    assert _chunks(empty) == ["새 앱이 자른 조각"]
 
 
 async def test_옛_표가_없으면_조용히_지나갑니다(empty: str) -> None:

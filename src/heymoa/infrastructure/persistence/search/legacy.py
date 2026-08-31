@@ -42,7 +42,8 @@ _COPY = text(
     )
     INSERT INTO transcript_units (note_id, kind, text, embedding, metadata)
     SELECT legacy.note_id, 'CHUNK', legacy.text, legacy.embedding,
-           jsonb_build_object('chunk_index', legacy.chunk_index, 'start_ms', legacy.start_ms)
+           jsonb_build_object('chunk_index', legacy.chunk_index, 'start_ms', legacy.start_ms,
+                              'legacy', true)
     FROM transcript_embeddings AS legacy
     JOIN stale ON stale.note_id = legacy.note_id
     RETURNING 1
@@ -61,12 +62,36 @@ _COPY = text(
 """
 
 
+_DROP_ORPHANS = text(
+    """
+    DELETE FROM transcript_units AS unit
+    WHERE unit.kind = 'CHUNK' AND unit.metadata ? 'legacy'
+      AND NOT EXISTS (
+          SELECT 1 FROM transcript_embeddings AS legacy WHERE legacy.note_id = unit.note_id
+      )
+    RETURNING 1
+    """
+)
+"""옛 앱이 **지운** 회의의 복사본을 걷어냅니다.
+
+위 델타는 옛 표를 출발점으로 삼아서, 옛 앱이 빈 전사로 다시 색인해 legacy 행이 통째로
+사라진 회의를 아예 못 봅니다. 그 회의는 새 표에 옛 본문만 남습니다.
+
+**표식으로 가릅니다.** 복사한 행에만 `metadata.legacy` 가 붙으므로 새 앱이 자른 조각은
+안 건드립니다 — 새 노트는 옛 표에 아예 없어서, 표식 없이 지우면 그 회의의 검색이
+기동마다 사라집니다.
+"""
+
+
 async def copy_legacy_chunks(session_factory: async_sessionmaker[AsyncSession]) -> int:
-    """옮긴 행 수를 돌려줍니다. 옛 표가 없으면 0 입니다."""
+    """옮기거나 걷어낸 행 수를 돌려줍니다. 옛 표가 없으면 0 입니다."""
     async with session_factory() as session, session.begin():
         if not await session.scalar(_LEGACY_TABLE):
             return 0
         copied = len((await session.execute(_COPY)).all())
-    if copied:
-        logger.info("옛 임베딩 표의 조각을 표준 단위로 옮겼습니다: rows=%d", copied)
-    return int(copied)
+        dropped = len((await session.execute(_DROP_ORPHANS)).all())
+    if copied or dropped:
+        logger.info(
+            "옛 임베딩 표의 조각을 표준 단위에 맞췄습니다: copied=%d dropped=%d", copied, dropped
+        )
+    return copied + dropped
