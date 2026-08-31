@@ -49,6 +49,17 @@ def _add_feed_progress() -> None:
         "live_context_progress",
         sa.Column("feed_stopped", sa.Boolean(), nullable=False, server_default=sa.false()),
     )
+    # **기본값 false 를 옛 행에 그대로 두면 안 됩니다.** 운영 DB 에는 끝난 회의가 쌓여
+    # 있어서, 업그레이드하는 순간 전 회의 백필과 임베딩 재구매가 한꺼번에 터집니다.
+    # 소비자(shortlist)가 없는 회의는 처음부터 정지 상태로 세웁니다.
+    op.execute(
+        f"""
+        UPDATE live_context_progress
+        SET feed_stopped = true
+        WHERE lane_status <> '{_ACTIVE_LANE}'
+           OR (boundary_sequence IS NOT NULL AND watermark_sequence >= boundary_sequence)
+        """  # noqa: S608 — 값은 이 파일의 상수입니다
+    )
     # 영구 원장이라 거를 것이 색인에 없으면 매 주기가 끝난 회의 전부를 훑습니다.
     op.create_index(
         "ix_live_context_progress_feed",

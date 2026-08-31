@@ -433,3 +433,48 @@ def test_피드_선정_인덱스가_실제로_생긴다(migrated: str) -> None:
 
     definition = indexes.get("ix_live_context_progress_feed", "")
     assert "feed_stopped" in definition and "ACTIVE" in definition
+
+
+def test_0009가_소비자_없는_옛_회의를_정지로_채운다(migrated: str) -> None:
+    """**기본값 false 로 두면 업그레이드가 과거 회의 전체를 피드 대상으로 만듭니다.**
+
+    운영 DB 에는 끝난 회의가 쌓여 있어서, 그대로 켜면 전 회의 백필과 임베딩 재구매가
+    한꺼번에 터집니다. 소비자(shortlist)가 없는 회의는 처음부터 정지 상태여야 합니다.
+    """
+    _alembic(migrated, "downgrade", "0008")
+    engine = create_engine(migrated)
+    with engine.begin() as conn:
+        for note_id, watermark, boundary, lane, failure in (
+            ("0HZX2K7M9Q4A1", 3, None, "ACTIVE", None),
+            ("0HZX2K7M9Q4A2", 2, 5, "ACTIVE", None),
+            ("0HZX2K7M9Q4A3", 5, 5, "ACTIVE", None),
+            ("0HZX2K7M9Q4A4", 1, None, "BLOCKED_AUTH", "LiveAuthError"),
+        ):
+            conn.execute(
+                text(
+                    "INSERT INTO live_context_progress"
+                    " (note_id, watermark_sequence, boundary_sequence, lane_status, lane_failure)"
+                    " VALUES (:n, :w, :b, :l, :f)"
+                ),
+                {"n": note_id, "w": watermark, "b": boundary, "l": lane, "f": failure},
+            )
+    engine.dispose()
+
+    _alembic(migrated, "upgrade", "head")
+
+    engine = create_engine(migrated)
+    with engine.connect() as conn:
+        stopped = {
+            str(row[0]): bool(row[1])
+            for row in conn.execute(
+                text("SELECT note_id, feed_stopped FROM live_context_progress ORDER BY note_id")
+            ).fetchall()
+        }
+    engine.dispose()
+
+    assert stopped == {
+        "0HZX2K7M9Q4A1": False,
+        "0HZX2K7M9Q4A2": False,
+        "0HZX2K7M9Q4A3": True,
+        "0HZX2K7M9Q4A4": True,
+    }
