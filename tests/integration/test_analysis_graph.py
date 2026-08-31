@@ -11,7 +11,7 @@ from heymoa.application.policies.sections import AnalysisPolicy
 from heymoa.domain.entities.transcript import Transcript, TranscriptSegment
 from heymoa.domain.exceptions import AnalysisFailedError, AnalysisTimeoutError
 from heymoa.infrastructure.agent.analysis.analyzer import LangGraphAnalyzer
-from heymoa.infrastructure.policies.loading import load_analysis_policy
+from heymoa.infrastructure.policies.loading import load_policies
 from tests.doubles.assembly import _FixedRegistry
 from tests.doubles.models import Structured, reply
 from tests.doubles.ports import Prompts
@@ -45,7 +45,7 @@ MARKERS = (
 어느 섹션이 도는지 대역이 못 가리게 되는 것을 알려 줍니다."""
 
 
-POLICY = load_analysis_policy()
+POLICY = load_policies().analysis
 """**진짜 `sections.yml`입니다.** 예산과 재시도가 코드가 아니라 여기 있어서,
 값을 테스트에 베껴 적으면 yml을 고칠 때 조용히 갈라집니다."""
 

@@ -6,6 +6,7 @@ import httpx
 from heymoa.application.identifiers.tsid import parse_tsid
 from heymoa.infrastructure.server import INTERNAL_TOKEN_HEADER
 from heymoa.infrastructure.server.live_context import HttpLiveContext
+from tests.factories.policies import MAX_CONTEXT_SEGMENTS
 
 NOTE_ID = "0K9GVJT2C4Q2A"
 SEGMENT_ID = "0K9GVJT2C4Q2B"
@@ -142,7 +143,7 @@ def context(handler: Handler) -> tuple[HttpLiveContext, list[httpx.Request]]:
         base_url="http://server",
         headers={INTERNAL_TOKEN_HEADER: TOKEN},
     )
-    return HttpLiveContext(client), seen
+    return HttpLiveContext(client, MAX_CONTEXT_SEGMENTS), seen
 
 
 def reply(body: dict[str, Any], status: int = 200) -> Handler:

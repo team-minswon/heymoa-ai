@@ -18,10 +18,10 @@ LIVE_CONTEXT_TOKEN_THRESHOLD=10000
 
 ```dotenv
 LLM_API_KEY=e2e-test
-LLM_BASE_URL=http://127.0.0.1:18001/v1
+GATEWAY_BASE_URL=http://127.0.0.1:18001/v1
 ```
 
-실제 OpenAI 호출로 바꿀 때는 같은 E2E에서 `LLM_BASE_URL`을 설정하지 않고 유효한 키만 전달합니다.
+실제 게이트웨이 호출로 바꿀 때는 같은 E2E에서 `GATEWAY_BASE_URL`을 게이트웨이 주소로 두고 유효한 키만 전달합니다.
 
 ```dotenv
 LLM_API_KEY=<secret>

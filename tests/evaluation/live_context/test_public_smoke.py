@@ -7,7 +7,7 @@ from heymoa.infrastructure.agent.live.classifier import build_live_context_class
 from heymoa.infrastructure.config.settings import LlmSettings
 from heymoa.infrastructure.llm.prompts import StaticPrompts
 from heymoa.infrastructure.llm.registry import ModelRegistry
-from heymoa.infrastructure.policies.loading import load_prompts
+from heymoa.infrastructure.policies.loading import load_policies
 from tests.doubles.ports import SnapshotShortlistIndex
 from tests.evaluation.execution import require_api_key
 from tests.evaluation.live_context.judge import JUDGE_SPEC, LiveContextJudge
@@ -26,10 +26,14 @@ async def test_public_live_context_smoke는_실제_openai로_공개_진단_datas
     settings = LlmSettings()
     api_key = settings.api_key.get_secret_value()
     require_api_key(api_key)
-    if settings.api_base is not None:
-        pytest.fail("실제 OpenAI smoke에서는 LLM_BASE_URL을 비워야 합니다")
-    prompts = load_prompts()
-    models = ModelRegistry(api_key)
+    policies = load_policies()
+    prompts = policies.prompt_fallbacks
+    models = ModelRegistry(
+        api_key,
+        settings.base_url,
+        timeout_seconds=policies.gateway.request_timeout_seconds,
+        providers=policies.gateway.allowed_providers,
+    )
     model_observer = PublicSmokeClassifierObserver()
     # 피드가 없는 자리라 색인을 snapshot 이 대신합니다. 안 두면 신선도 판정이 후보를
     # 전부 빼서, 모델이 CREATE 밖에 못 하는 상태를 재게 됩니다.
@@ -37,6 +41,7 @@ async def test_public_live_context_smoke는_실제_openai로_공개_진단_datas
     classifier = build_live_context_classifier(
         models,
         StaticPrompts(prompts),
+        policies.live.context,
         index,
         model_observer=model_observer,
     )

@@ -4,17 +4,11 @@ from typing import cast
 import httpx
 
 from heymoa.application.interfaces.live.classifier import ContextClassifier
-from heymoa.infrastructure.config.settings import (
-    DatabaseSettings,
-    LlmSettings,
-    ObservabilitySettings,
-    RuntimeSettings,
-    ServerSettings,
-)
-from heymoa.infrastructure.container.config import Settings
 from heymoa.infrastructure.container.lanes import live_dispatch
 from heymoa.infrastructure.llm.tokenizer import TiktokenCodec
 from heymoa.infrastructure.persistence.engine import create_engine
+from heymoa.infrastructure.policies.loading import load_policies
+from tests.factories.policies import POOL
 
 
 async def test_빈_discovery_tick을_반복하고_취소하면_task가_끝난다(migrated: str) -> None:
@@ -28,17 +22,10 @@ async def test_빈_discovery_tick을_반복하고_취소하면_task가_끝난다
             json={"success": True, "data": {"notes": []}, "error": None},
         )
 
-    engine = create_engine(migrated)
+    engine = create_engine(migrated, POOL)
     server = httpx.AsyncClient(base_url="http://server", transport=httpx.MockTransport(handler))
-    settings = Settings(
-        DatabaseSettings(DATABASE_URL=migrated),
-        LlmSettings(),
-        ServerSettings(),
-        RuntimeSettings(LIVE_CONTEXT_POLL_INTERVAL_SECONDS=60),
-        ObservabilitySettings(),
-    )
     worker = live_dispatch(
-        settings,
+        load_policies(),
         engine,
         server,
         cast(ContextClassifier, object()),

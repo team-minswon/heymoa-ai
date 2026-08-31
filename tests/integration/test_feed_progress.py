@@ -14,6 +14,7 @@ from heymoa.domain.value_objects.live_dispatch import LaneStatus
 from heymoa.infrastructure.persistence.engine import create_engine as create_async_engine
 from heymoa.infrastructure.persistence.engine import create_session_factory
 from heymoa.infrastructure.persistence.live_context.feed import PgLiveFeedProgress
+from tests.factories.policies import POOL
 
 NOTE = parse_tsid("0K9GVJT2C4Q2A")
 
@@ -43,7 +44,7 @@ def empty(schema: str) -> Iterator[str]:
 
 @pytest.fixture
 async def progress(empty: str) -> AsyncIterator[PgLiveFeedProgress]:
-    engine = create_async_engine(empty)
+    engine = create_async_engine(empty, POOL)
     yield PgLiveFeedProgress(create_session_factory(engine))
     await engine.dispose()
 

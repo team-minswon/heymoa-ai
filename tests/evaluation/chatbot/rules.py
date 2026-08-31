@@ -15,7 +15,7 @@ import re
 from collections.abc import Callable
 
 from heymoa.application.dto.turn_events import ToolStatus
-from heymoa.infrastructure.policies.loading import load_chat_policy
+from heymoa.infrastructure.policies.loading import load_policies
 from heymoa.infrastructure.tools import default_catalog
 from tests.evaluation.chatbot.harness import TurnRun
 from tests.evaluation.chatbot.loading import ChatCase, Turn
@@ -25,7 +25,7 @@ from tests.evaluation.chatbot.metrics import number
 def _direct_tools() -> frozenset[str]:
     """오케스트레이터에 직결된 도구들입니다. 정책이 정하므로 목록을 여기 안 적습니다."""
     catalog = default_catalog()
-    bundles = {bundle for spec in load_chat_policy().profiles.values() for bundle in spec.tools}
+    bundles = {bundle for spec in load_policies().chat.profiles.values() for bundle in spec.tools}
     return frozenset(catalog.contract_name(name) for name in catalog.model_names(bundles, ()))
 
 

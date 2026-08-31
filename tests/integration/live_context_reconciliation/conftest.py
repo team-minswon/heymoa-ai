@@ -6,13 +6,14 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from heymoa.infrastructure.persistence.engine import create_engine, create_session_factory
 from heymoa.infrastructure.persistence.live_context import PgLiveProgressRepository
+from tests.factories.policies import POOL
 
 RepositoryFixture = tuple[PgLiveProgressRepository, async_sessionmaker[AsyncSession]]
 
 
 @pytest.fixture
 async def repository(migrated: str) -> AsyncIterator[RepositoryFixture]:
-    engine = create_engine(migrated)
+    engine = create_engine(migrated, POOL)
     async with engine.begin() as connection:
         await connection.execute(text("TRUNCATE live_context_attempts, live_context_progress"))
     factory = create_session_factory(engine)

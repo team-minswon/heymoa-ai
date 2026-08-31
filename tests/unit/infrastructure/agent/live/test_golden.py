@@ -323,7 +323,7 @@ async def _classify(
     double = model or GoldenModel(RawOutput.model_validate(case["rawOutput"]))
     classifier = LiveContextClassifier(
         cast(BaseChatModel, double),
-        NodeSpec(model="golden-model", effort=Effort.NONE, prompt=POLICY.prompt),
+        NodeSpec(model="test/golden-model", effort=Effort.NONE, prompt=POLICY.prompt),
         StaticPrompts({POLICY.prompt: "golden prompt"}),
         GoldenTokenizer(),
         POLICY,

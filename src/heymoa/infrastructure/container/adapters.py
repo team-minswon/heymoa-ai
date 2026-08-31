@@ -6,6 +6,7 @@ from langchain_openai import OpenAIEmbeddings
 from sqlalchemy.ext.asyncio import AsyncEngine
 
 from heymoa.application.interfaces.transcript_search import TranscriptSearch
+from heymoa.application.policies.gateway import EmbeddingSpec
 from heymoa.application.policies.retrieval import RetrievalChannel, TranscriptSearchPolicy
 from heymoa.infrastructure.config.settings import (
     ObservabilitySettings,
@@ -29,11 +30,13 @@ from heymoa.infrastructure.persistence.search import (
     PgTrigramSearch,
     PgVectorSearch,
 )
+from heymoa.infrastructure.policies.loading import Policies
 from heymoa.infrastructure.policies.retrieval import TRANSCRIPT_SEARCH
 from heymoa.infrastructure.server import INTERNAL_TOKEN_HEADER
 
 __all__ = [
     "build_context_index",
+    "build_gateway_client",
     "build_index",
     "build_live_embeddings",
     "build_prompts",
@@ -48,39 +51,38 @@ def _measure(model: str) -> TiktokenMeasure:
     return TiktokenMeasure(model)
 
 
-def _measured(settings: Settings, inner: OpenAIEmbeddings) -> Embeddings:
+def _measured(spec: EmbeddingSpec, inner: OpenAIEmbeddings) -> Embeddings:
     """임베딩 호출을 재는 껍질을 씌웁니다. **여기 하나로 네 호출 자리를 다 덮습니다.**"""
-    model = settings.llm.embedding_model
-    return MeasuredEmbeddings(inner, model=model, size_of=_measure(model).size_of)
+    return MeasuredEmbeddings(inner, model=spec.model, size_of=_measure(spec.model).size_of)
 
 
-def build_live_embeddings(settings: Settings) -> Embeddings:
+def build_live_embeddings(settings: Settings, policies: Policies) -> Embeddings:
     """shortlist 의 의미 축에서 **질의 쪽**입니다.
 
     후보와 배치 임베딩은 피드 worker 가 같은 모델로 만들어 Postgres 에 남깁니다. 여기서
     사는 것은 cycle 이 기다리는 질의 하나뿐입니다.
     """
-    return _measured(
-        settings,
-        build_embeddings(
-            settings.llm.embedding_model,
-            settings.llm.api_key.get_secret_value(),
-            settings.llm.embedding_api_base,
-        ),
+    return build_embeddings_source(settings, policies)
+
+
+def build_index(settings: Settings, policies: Policies, engine: AsyncEngine) -> PgTranscriptIndex:
+    return PgTranscriptIndex(
+        create_session_factory(engine), build_embeddings_source(settings, policies)
     )
 
 
-def build_index(settings: Settings, engine: AsyncEngine) -> PgTranscriptIndex:
-    return PgTranscriptIndex(create_session_factory(engine), build_embeddings_source(settings))
-
-
-def build_context_index(settings: Settings, engine: AsyncEngine) -> PgContextIndex:
+def build_context_index(
+    settings: Settings, policies: Policies, engine: AsyncEngine
+) -> PgContextIndex:
     """선별이 읽는 쪽과 피드가 쓰는 쪽이 같은 표라 구현이 하나입니다."""
-    return PgContextIndex(create_session_factory(engine), build_embeddings_source(settings))
+    return PgContextIndex(
+        create_session_factory(engine), build_embeddings_source(settings, policies)
+    )
 
 
 def build_search(
     settings: Settings,
+    policies: Policies,
     engine: AsyncEngine,
     policy: TranscriptSearchPolicy = TRANSCRIPT_SEARCH,
 ) -> TranscriptSearch:
@@ -89,7 +91,7 @@ def build_search(
     lanes: list[TranscriptSearch] = []
     for channel in policy.lanes:
         if channel is RetrievalChannel.VECTOR:
-            lanes.append(PgVectorSearch(factory, build_embeddings_source(settings)))
+            lanes.append(PgVectorSearch(factory, build_embeddings_source(settings, policies)))
         else:
             lanes.append(PgTrigramSearch(factory, policy.trigram_threshold))
     if len(lanes) == 1:
@@ -97,14 +99,31 @@ def build_search(
     return FusedSearch(lanes, policy.rrf_k)
 
 
-def build_embeddings_source(settings: Settings) -> Embeddings:
+def build_embeddings_source(settings: Settings, policies: Policies) -> Embeddings:
+    spec = policies.gateway.embedding
     return _measured(
-        settings,
+        spec,
         build_embeddings(
-            settings.llm.embedding_model,
+            spec,
             settings.llm.api_key.get_secret_value(),
-            settings.llm.embedding_api_base,
+            settings.llm.base_url,
+            policies.gateway.allowed_providers,
         ),
+    )
+
+
+def build_gateway_client(settings: Settings, policies: Policies) -> httpx.AsyncClient:
+    """기동 검증이 게이트웨이 모델 목록을 읽는 데만 씁니다. 모델 호출은 이 클라이언트로 안 갑니다.
+
+    주소가 없으면 여기서 끊습니다. 모델 이름이 게이트웨이 slug 라, 주소 없이 뜨면 첫
+    호출에서 없는 모델로 404 를 받습니다.
+    """
+    if not settings.llm.base_url:
+        raise ValueError("GATEWAY_BASE_URL이 비었습니다. 게이트웨이 주소가 있어야 기동합니다")
+    return httpx.AsyncClient(
+        base_url=settings.llm.base_url,
+        timeout=policies.gateway.request_timeout_seconds,
+        headers={"Authorization": f"Bearer {settings.llm.api_key.get_secret_value()}"},
     )
 
 
@@ -118,12 +137,16 @@ def build_server_client(settings: ServerSettings) -> httpx.AsyncClient:
     )
 
 
-def build_prompts(settings: ObservabilitySettings, fallbacks: Mapping[str, str]) -> PromptSource:
+def build_prompts(
+    settings: ObservabilitySettings, policies: Policies, fallbacks: Mapping[str, str]
+) -> PromptSource:
     """Langfuse를 안 켰으면 yml의 값이 곧 프롬프트입니다.
 
     켰으면 yml이 fallback이 됩니다. 조회가 실패해도 기동이 안 막히는 이유입니다.
     """
-    return LangfusePrompts(fallbacks) if settings.tracing_enabled else StaticPrompts(fallbacks)
+    if not settings.tracing_enabled:
+        return StaticPrompts(fallbacks)
+    return LangfusePrompts(fallbacks, policies.prompt_fetch)
 
 
 def build_host_of(url: str) -> str:

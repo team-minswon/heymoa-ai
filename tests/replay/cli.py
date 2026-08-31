@@ -39,10 +39,9 @@ from heymoa.infrastructure.llm.embeddings import build_embeddings
 from heymoa.infrastructure.llm.prompts import StaticPrompts
 from heymoa.infrastructure.llm.registry import ModelRegistry
 from heymoa.infrastructure.llm.tokenizer import TiktokenCodec
+from heymoa.infrastructure.llm.usage import normalize
 from heymoa.infrastructure.observability.live_classifier import LiveClassifierObserver
-from heymoa.infrastructure.observability.metrics import cache_tokens
-from heymoa.infrastructure.policies.live import LIVE_CONTEXT_NODE
-from heymoa.infrastructure.policies.loading import load_prompts
+from heymoa.infrastructure.policies.loading import load_policies
 from tests.doubles.ports import SnapshotShortlistIndex
 from tests.replay.session import ReplayReport, Utterance, replay_session
 
@@ -470,16 +469,12 @@ class LiveUsage(LiveClassifierObserver):
         totals.calls += 1
         totals.model_ms += model_ms or 0
         totals.samples.append(model_ms or 0)
-        data = usage or {}
-        totals.input_tokens += _count(data.get("input_tokens"))
-        totals.output_tokens += _count(data.get("output_tokens"))
-        entry = data.get("input_token_details")
-        # 접두사를 무시하고 셉니다. live 는 `priority` tier 라 키가 `priority_cache_read` 입니다.
-        totals.cache_read_tokens += cache_tokens(entry, "cache_read")
-        totals.cache_write_tokens += cache_tokens(entry, "cache_creation")
-        entry = data.get("output_token_details")
-        if isinstance(entry, Mapping):
-            totals.reasoning_tokens += _count(entry.get("reasoning"))
+        counted = normalize(usage)
+        totals.input_tokens += counted.input_tokens
+        totals.output_tokens += counted.output_tokens
+        totals.cache_read_tokens += counted.cache_read_tokens
+        totals.cache_write_tokens += counted.cache_write_tokens
+        totals.reasoning_tokens += counted.reasoning_tokens
 
     def failed(
         self,
@@ -550,11 +545,15 @@ def _live_classifier(
     api_key = settings.api_key.get_secret_value()
     if not api_key:
         raise SystemExit("LLM_API_KEY 가 없습니다")
-    if settings.api_base is not None:
-        raise SystemExit("실제 실행에서는 LLM_BASE_URL 을 비워야 합니다")
+    policies = load_policies()
     cache = (
         QueryVectors(
-            build_embeddings(settings.embedding_model, api_key, settings.embedding_api_base)
+            build_embeddings(
+                policies.gateway.embedding,
+                api_key,
+                settings.base_url,
+                policies.gateway.allowed_providers,
+            )
         )
         if embeddings
         else None
@@ -562,8 +561,14 @@ def _live_classifier(
     index = SnapshotShortlistIndex()
     return (
         build_live_context_classifier(
-            ModelRegistry(api_key),
-            StaticPrompts(load_prompts()),
+            ModelRegistry(
+                api_key,
+                settings.base_url,
+                timeout_seconds=policies.gateway.request_timeout_seconds,
+                providers=policies.gateway.allowed_providers,
+            ),
+            StaticPrompts(policies.prompt_fallbacks),
+            policies.live.context,
             index,
             model_observer=observer,
             effort=effort,
@@ -687,7 +692,7 @@ async def _run(
                     "heymoaAi": commit,
                     # 팔을 구분하는 값입니다. 안 실으면 강도가 다른 두 회차가 파일에서
                     # 똑같아 보입니다.
-                    "effort": (effort or LIVE_CONTEXT_NODE.effort).value,
+                    "effort": (effort or load_policies().live.context.effort).value,
                     # 의미 축이 돌았는지입니다. 안 실으면 두 축으로 잰 회차와 세 축으로 잰
                     # 회차가 파일에서 똑같아 보입니다.
                     "embeddings": embeddings,

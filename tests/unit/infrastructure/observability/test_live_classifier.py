@@ -60,13 +60,11 @@ def test_OpenAI_usage를_호출별_시간과_토큰으로_남긴다(
                 "output_token_details": {"reasoning": 20},
             },
             provider_request_id="resp_1",
-            provider_service_tier="priority",
         )
 
     assert "run_key=run_1" in caplog.text
     assert "call=detect" in caplog.text
     assert "provider_request_id=resp_1" in caplog.text
-    assert "provider_service_tier=priority" in caplog.text
     assert "model_ms=1250" in caplog.text
     assert "input_tokens=100" in caplog.text
     assert "cache_read_tokens=40" in caplog.text
@@ -74,10 +72,10 @@ def test_OpenAI_usage를_호출별_시간과_토큰으로_남긴다(
     assert "reasoning_tokens=20" in caplog.text
     assert "output_tokens=30" in caplog.text
     assert meter.histograms["heymoa.live_context.model.duration"].calls == [
-        (1250, {"call": "detect", "outcome": "ok", "service_tier": "priority"})
+        (1250, {"call": "detect", "outcome": "ok"})
     ]
     assert meter.counters["heymoa.live_context.model.call"].calls == [
-        (1, {"call": "detect", "outcome": "ok", "service_tier": "priority"})
+        (1, {"call": "detect", "outcome": "ok"})
     ]
     assert meter.counters["heymoa.live_context.model.token"].calls == [
         (100, {"call": "detect", "token_type": "input"}),

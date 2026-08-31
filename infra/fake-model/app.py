@@ -29,6 +29,29 @@ async def health() -> dict[str, str]:
     return {"status": "ok"}
 
 
+@app.get("/v1/models/{author}/{model}/endpoints")
+async def endpoints(author: str, model: str) -> dict[str, Any]:
+    """기동 검증이 읽는 목록입니다. 허용 목록과 요구 기능을 통과시키는 최소 모양입니다."""
+    return {
+        "data": {
+            "id": f"{author}/{model}",
+            "endpoints": [
+                {
+                    "provider_name": "OpenAI",
+                    "supported_parameters": [
+                        "structured_outputs",
+                        "tools",
+                        "tool_choice",
+                        "reasoning",
+                        "reasoning_effort",
+                        "max_tokens",
+                    ],
+                }
+            ],
+        }
+    }
+
+
 @app.post("/v1/embeddings")
 async def embeddings(request: Request) -> dict[str, Any]:
     """의미 축을 살려 두려고 답합니다. 값은 상수라 순위를 안 흔듭니다."""

@@ -47,12 +47,6 @@ from heymoa.infrastructure.server.schemas.live_context import (
 __all__ = ["HttpLiveContext"]
 
 type ErrorCodes = Mapping[int, frozenset[str]]
-MAX_CONTEXT_SEGMENTS = 40
-"""snapshot 요청에 실을 이전 전사의 개수입니다.
-
-**공개합니다.** 검증 harness가 같은 값을 써야 실제 배포 조건으로 재집니다 — 더 넓게 주면
-shortlist와 렌더 입력이 실제보다 넓어져 평가가 거짓이 됩니다.
-"""
 _READ_ERROR_CODES: ErrorCodes = {
     400: frozenset({"BAD_REQUEST"}),
     401: frozenset({"UNAUTHORIZED"}),
@@ -68,8 +62,11 @@ _APPLY_ERROR_CODES: ErrorCodes = {
 
 
 class HttpLiveContext(LiveSource, LiveRuns):
-    def __init__(self, client: httpx.AsyncClient) -> None:
+    def __init__(self, client: httpx.AsyncClient, max_context_segments: int) -> None:
         self._client = client
+        self._max_context_segments = max_context_segments
+        """snapshot 요청에 실을 이전 전사의 개수입니다. 넓게 주면 shortlist 와 렌더 입력이
+        실제 배포보다 넓어져서, 같은 값으로 재지 않으면 평가가 거짓이 됩니다."""
 
     async def discover(self) -> tuple[MeetingDiscovery, ...]:
         path = "/internal/v1/notes/transcript-cursors"
@@ -131,7 +128,7 @@ class HttpLiveContext(LiveSource, LiveRuns):
         params = {"afterSequence": from_sequence - 1, "toSequence": to_sequence}
         context_from_sequence = None
         if from_sequence > 1:
-            context_from_sequence = max(1, from_sequence - MAX_CONTEXT_SEGMENTS)
+            context_from_sequence = max(1, from_sequence - self._max_context_segments)
             params["contextFromSequence"] = context_from_sequence
         response = await self._get(
             path,

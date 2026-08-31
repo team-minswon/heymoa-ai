@@ -26,6 +26,7 @@ from heymoa.infrastructure.persistence.search import (
     PgTranscriptIndex,
     PgTranscriptUnits,
 )
+from tests.factories.policies import POOL
 
 NOTE = parse_tsid("0K9GVJT2C4Q2A")
 CANDIDATE = parse_tsid("0K9GVJT2C4Q2D")
@@ -79,7 +80,7 @@ def _revision() -> FeedRevision:
 
 
 async def _covered(url: str, segment_ids: tuple[str, ...] = (str(SEGMENT),)) -> bool:
-    engine = create_async_engine(url)
+    engine = create_async_engine(url, POOL)
     index = PgTranscriptIndex(create_session_factory(engine), _FixedEmbeddings())
     try:
         return await index.covered_by_live(str(NOTE), segment_ids)
@@ -109,7 +110,7 @@ def empty(schema: str) -> Iterator[str]:
 
 @pytest.fixture
 async def units(empty: str) -> AsyncIterator[PgTranscriptUnits]:
-    engine = create_async_engine(empty)
+    engine = create_async_engine(empty, POOL)
     yield PgTranscriptUnits(create_session_factory(engine))
     await engine.dispose()
 
@@ -123,7 +124,7 @@ async def test_먼저_색인된_후보를_배치_삽입이_잇습니다(
     쪽이 안 이으면 그 후보는 되살리기 축에 영영 안 걸립니다 — 어느 쪽이 늦게 와도 남은
     쪽이 연결을 완성해야 합니다.
     """
-    engine = create_async_engine(empty)
+    engine = create_async_engine(empty, POOL)
     index = PgContextIndex(create_session_factory(engine), _FixedEmbeddings())
     await index.upsert_candidates(NOTE, [_revision()])
 
@@ -298,7 +299,7 @@ async def test_전사가_비면_덮은_것으로_보지_않습니다(units: PgTr
 
 async def test_CHUNK_행만_있으면_커터가_돌아야_합니다(empty: str) -> None:
     """**스킵 오판이 검색 구멍입니다.** 커터가 만든 행을 실시간 단위로 세면 안 됩니다."""
-    engine = create_async_engine(empty)
+    engine = create_async_engine(empty, POOL)
     index = PgTranscriptIndex(create_session_factory(engine), _FixedEmbeddings())
     await index.reindex(str(NOTE), (TranscriptChunk(index=0, text="조각", start_ms=0),))
     await engine.dispose()
@@ -315,7 +316,7 @@ async def test_커터가_전량을_다시_쓸_때_실시간_단위를_지웁니�
     회의가 끝난 시점이라 BATCH 행을 읽을 실시간 소비자도 없습니다.
     """
     await units.record_batch(_unit())
-    engine = create_async_engine(empty)
+    engine = create_async_engine(empty, POOL)
     index = PgTranscriptIndex(create_session_factory(engine), _FixedEmbeddings())
 
     await index.reindex(str(NOTE), (TranscriptChunk(index=0, text="새 조각", start_ms=0),))

@@ -64,10 +64,9 @@ def _ignore_developer_dotenv(
     **영역별 설정을 하나씩 끕니다.** 각각이 `BaseSettings`라 자기 `.env`를 따로 읽습니다 —
     하나만 끄면 나머지가 여전히 개발자 `.env`를 봅니다.
 
-    **`env_file`을 끄는 것으로는 부족합니다.** litellm이 `import` 시점에
-    `load_dotenv()`를 불러서 `.env`를 `os.environ`에 통째로 넣습니다
-    (`litellm/__init__.py:27`). 그러면 진짜 환경변수가 되어 `env_file`과 무관하게
-    읽힙니다. 그래서 `.env`에 적힌 키를 **unit에서만** 지웁니다.
+    **`env_file`을 끄는 것으로는 부족합니다.** import 시점에 `load_dotenv()`를 부르는
+    의존이 있으면 `.env`가 진짜 환경변수가 되어 `env_file`과 무관하게 읽힙니다.
+    그래서 `.env`에 적힌 키를 **unit에서만** 지웁니다.
 
     unit으로 좁히는 이유는 통합·e2e가 `DATABASE_URL`을 정당하게 쓰기 때문입니다.
     아무것도 안 띄우는 unit만 개발자 환경과 무관해야 합니다.

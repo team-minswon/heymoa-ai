@@ -10,7 +10,7 @@ from typing import Self
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
-from heymoa.application.policies.nodes import NodeSpec
+from heymoa.application.policies.nodes import Capability, NodeSpec
 from heymoa.domain.entities.chat import ChatTurn
 
 __all__ = [
@@ -18,6 +18,7 @@ __all__ = [
     "ContextKind",
     "HistoryLimits",
     "IntentSpec",
+    "OrchestratorSpec",
     "ProfileSpec",
     "ProviderSpec",
     "ResolvedProfile",
@@ -94,12 +95,22 @@ class ProviderSpec(NodeSpec):
     """탈출 넷 중 둘이 데이터입니다. 나머지 둘(도구를 더 안 부름, 같은 인자로 같은
     도구를 다시 부름)은 판정이 표현식이라 코드가 봅니다."""
 
+    def required_capabilities(self) -> frozenset[Capability]:
+        return super().required_capabilities() | {Capability.TOOLS}
+
+
+class OrchestratorSpec(NodeSpec):
+    """라우터이면서 최종 답을 쓰는 자리입니다. 핸드오프도 도구라 도구 호출이 필요합니다."""
+
+    def required_capabilities(self) -> frozenset[Capability]:
+        return super().required_capabilities() | {Capability.TOOLS}
+
 
 class ProfileSpec(BaseModel):
     model_config = ConfigDict(frozen=True)
 
     context: ContextKind
-    orchestrator: NodeSpec
+    orchestrator: OrchestratorSpec
     """라우터이면서 최종 답을 쓰는 쪽입니다. 별도 프리앰블 노드는 없습니다 — 핸드오프
     도구를 부르기 전에 흘리는 텍스트가 그 역할을 하고, 도구를 안 부르면 그게 곧 답입니다."""
 
@@ -153,9 +164,22 @@ class ChatPolicy(BaseModel):
             key=key, spec=spec, providers=self._providers_of(spec), limits=self.limits
         )
 
+    def call_specs(self) -> tuple[NodeSpec, ...]:
+        """실제로 부를 자리 전부입니다. **override 가 얹힌 뒤의 것입니다** —
+        기본값만 대조하면 진짜 부르는 이름은 아무도 안 봅니다."""
+        return tuple(
+            spec
+            for profile in self.profiles.values()
+            for spec in (profile.orchestrator, *self._providers_of(profile).values())
+        )
+
     def _providers_of(self, spec: ProfileSpec) -> Mapping[str, ProviderSpec]:
+        """**`model_copy(update=...)`를 안 씁니다.** 그쪽은 validator 를 건너뛰어서,
+        override 로 들어온 값이 아무 검사 없이 호출 인자가 됩니다."""
         return {
-            name: self.providers[name].model_copy(update=dict(spec.overrides.get(name, {})))
+            name: ProviderSpec.model_validate(
+                self.providers[name].model_dump() | dict(spec.overrides.get(name, {}))
+            )
             for name in spec.providers
         }
 
@@ -165,6 +189,9 @@ class ChatPolicy(BaseModel):
         if len(self.profiles) != 1:
             # 고를 축이 없으므로 둘 이상이면 어느 것이 도는지 파일만 봐서는 모릅니다.
             raise ValueError(f"역할은 하나여야 합니다: {sorted(self.profiles)}")
+        # override 를 여기서 한 번 얹어 봅니다. 턴에서 처음 얹으면 그 실패가 기동이 아니라
+        # 사용자의 첫 handoff 에서 납니다.
+        self.call_specs()
         return self
 
 

@@ -21,11 +21,9 @@ from heymoa.infrastructure.observability.metrics.names import (
     SEQUENCE_LIMIT,
     TOOL,
 )
-from heymoa.infrastructure.observability.metrics.units import cache_tokens
 from heymoa.infrastructure.observability.tracing import Callbacks, build_callback_factory, flush
 
 __all__ = [
-    "cache_tokens",
     "ABORTED",
     "ANALYSIS",
     "ASSEMBLE",
