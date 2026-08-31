@@ -25,14 +25,6 @@ from heymoa.infrastructure.tools.catalog import ToolCatalog, ToolDeps
 
 __all__ = ["LangGraphAgentRunner"]
 
-TURNS_KEPT = 256
-"""근거를 들고 있을 턴 수입니다.
-
-승인 대기에는 상한이 없어서(APP-487) 이 목록이 언제 비는지를 턴의 끝으로 정할 수가
-없습니다 -- 1차가 끝난 뒤 사람이 답을 안 하면 그 턴은 영영 안 끝납니다. 그래서 수명
-대신 개수로 자릅니다.
-"""
-
 
 class LangGraphAgentRunner(AgentRunner):
     def __init__(
@@ -105,7 +97,7 @@ class LangGraphAgentRunner(AgentRunner):
         # 계측이 닫힌 뒤라야 「기다리는 채로 닫혔나」가 정해집니다.
         if metrics.closed_awaiting:
             self._awaiting_since[key] = time.perf_counter()
-            while len(self._awaiting_since) > TURNS_KEPT:
+            while len(self._awaiting_since) > self._policy.limits.turns_kept:
                 self._awaiting_since.popitem(last=False)
 
     def _refs_of(self, turn: ChatTurn) -> dict[str, str]:
@@ -126,7 +118,7 @@ class LangGraphAgentRunner(AgentRunner):
         key = turn.turn_id or turn.chat_id
         refs = self._turn_refs.pop(key, {})
         self._turn_refs[key] = refs
-        while len(self._turn_refs) > TURNS_KEPT:
+        while len(self._turn_refs) > self._policy.limits.turns_kept:
             self._turn_refs.popitem(last=False)
         return refs
 

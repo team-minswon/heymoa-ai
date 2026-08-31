@@ -28,6 +28,7 @@ from heymoa.infrastructure.agent.chatbot.stream.roles import NodeRoles
 from heymoa.infrastructure.observability import CHAT, TurnMetrics
 from heymoa.infrastructure.tools import default_catalog
 from heymoa.infrastructure.tools.result import success
+from tests.factories.policies import RENDERING
 
 ANSWERS = "orchestrator"
 NARRATES = "provider"
@@ -40,7 +41,7 @@ ROOT: tuple[str, ...] = ()
 
 
 def _events(skips: tuple[str, ...] = ()) -> GraphEvents:
-    return GraphEvents(default_catalog(), ROLES, lambda name: name in skips)
+    return GraphEvents(default_catalog(RENDERING), ROLES, lambda name: name in skips)
 
 
 def _call(

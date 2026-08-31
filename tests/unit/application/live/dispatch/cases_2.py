@@ -1,6 +1,6 @@
 # ruff: noqa: F403, F405, I001
 from tests.unit.application.live.dispatch.data import *
-from heymoa.application.services.live_dispatch.outcomes import MAX_FAILURES
+from tests.factories.policies import LANE
 from tests.unit.application.live.dispatch.fakes import *
 
 
@@ -324,7 +324,7 @@ async def test_재전송_상한을_넘으면_ABANDONED로_전진합니다() -> N
     for _ in range(8):
         await service.tick()
 
-    # **리터럴 3입니다.** MAX_FAILURES 로 쓰면 상수를 바꿔도 양쪽이 같이 움직여서
+    # **리터럴 3입니다.** LANE.max_republish_failures 로 쓰면 상수를 바꿔도 양쪽이 같이 움직여서
     # 운영값의 회귀를 못 잡습니다.
     assert (len(runs.apply_calls), repository.commits[-1][1]) == (3, AttemptStatus.ABANDONED)
 
@@ -361,7 +361,7 @@ async def test_recovery_GET_실패도_상한을_탑니다() -> None:
 
 async def test_payload_전_실패는_재전송_상한을_안_깎습니다() -> None:
     """**두 예산을 합치면 앞에서 두 번 실패한 attempt 가 첫 재전송에 바로 포기됩니다.**"""
-    attempt = replace(_attempt(AttemptStatus.PREPARED), retry_count=MAX_FAILURES - 1)
+    attempt = replace(_attempt(AttemptStatus.PREPARED), retry_count=LANE.max_republish_failures - 1)
     repository = FakeLiveProgressRepository(attempts={NOTE: attempt})
     runs = _ScriptedRuns(
         recoveries=[ApplyResult(ApplyStatus.IN_PROGRESS)] * 3,
@@ -393,7 +393,7 @@ async def test_server가_돌아오면_상한_전에_이어집니다() -> None:
 async def test_상한_뒤에도_server가_끝냈으면_그것을_따릅니다() -> None:
     """**우리 원장 commit 만 실패한 판입니다.** 상한을 GET 앞에 두면 적용된 run 을
     ABANDONED 로 덮습니다 — 그건 데이터를 뒤집는 것입니다."""
-    attempt = replace(_attempt(AttemptStatus.PREPARED), republish_count=MAX_FAILURES)
+    attempt = replace(_attempt(AttemptStatus.PREPARED), republish_count=LANE.max_republish_failures)
     repository = FakeLiveProgressRepository(attempts={NOTE: attempt})
     runs = _ScriptedRuns(recoveries=[ApplyResult(ApplyStatus.APPLIED)])
 
@@ -404,7 +404,7 @@ async def test_상한_뒤에도_server가_끝냈으면_그것을_따릅니다() 
 
 async def test_상한_소진은_그_사유로_기록합니다() -> None:
     """이전 실패를 그대로 두면 지표가 '상한 소진' 을 식별하지 못합니다."""
-    attempt = replace(_attempt(AttemptStatus.PREPARED), republish_count=MAX_FAILURES)
+    attempt = replace(_attempt(AttemptStatus.PREPARED), republish_count=LANE.max_republish_failures)
     repository = FakeLiveProgressRepository(attempts={NOTE: attempt})
     runs = _ScriptedRuns(recoveries=[ApplyResult(ApplyStatus.IN_PROGRESS)])
 
@@ -415,7 +415,7 @@ async def test_상한_소진은_그_사유로_기록합니다() -> None:
 
 async def test_상한_소진_사유가_지표에도_실립니다() -> None:
     """**원장에만 남으면 은폐입니다.** 목록에 없는 사유는 지표에서 none 이 됩니다."""
-    attempt = replace(_attempt(AttemptStatus.PREPARED), republish_count=MAX_FAILURES)
+    attempt = replace(_attempt(AttemptStatus.PREPARED), republish_count=LANE.max_republish_failures)
     repository = FakeLiveProgressRepository(attempts={NOTE: attempt})
     runs = _ScriptedRuns(recoveries=[ApplyResult(ApplyStatus.IN_PROGRESS)])
 

@@ -1,0 +1,60 @@
+# 짝 검사(`pytest -m "pair and not eval"`)가 쓰는 정책입니다. **배포에 안 씁니다.**
+#
+# 이미지에 담긴 `heymoa.yml` 의 사본이고, 짝에서만 달라야 하는 값을 여기서 덮습니다.
+# 컨테이너가 이 파일을 패키지 정책 폴더 옆에 마운트하고 `POLICY_MANIFEST_PATH` 로
+# 가리킵니다 — 자리별 정책 파일은 그 폴더에서 그대로 읽힙니다.
+
+gateway:
+  request_timeout_seconds: 120
+  allowed_providers: [openai, azure]
+  embedding:
+    model: openai/text-embedding-3-small
+    timeout_seconds: 20
+
+database:
+  pool_size: 5
+  max_overflow: 10
+  # 실시간 lane 이 가져갈 몫의 역수입니다. 조립이 이 몫으로 동시 실행 상한을 자릅니다.
+  live_pool_share: 3
+
+live:
+  # **일부러 풀 몫보다 큽니다.** 조립이 커넥션 풀에 맞춰 자르는지를 짝이 여기서 봅니다.
+  # 설정을 믿고 안 자르면 회의들이 lock 으로 풀을 다 먹고 lane 이 멈춥니다.
+  max_concurrency: 99
+  token_threshold: 150
+  time_threshold_seconds: 15.0
+  poll_interval_seconds: 1.0
+  cycle_deadline_seconds: 8.0
+  reconciliation_seconds: 1.0
+  unit_record_seconds: 1.0
+  max_republish_failures: 3
+
+# 후보 피드를 한 주기에 얼마나 받나입니다.
+candidate_feed:
+  page_limit: 100
+  max_pages: 5
+  embedding_batch: 64
+  max_suppressed: 256
+
+indexing:
+  max_chunk_size: 500
+  timeout_seconds: 60.0
+  # 되살리기가 볼 과거 배치 수입니다. 넓히면 이 축이 나머지를 희석합니다.
+  revival_batches: 5
+
+prompt_fetch:
+  timeout_seconds: 2
+  max_retries: 1
+  audit_interval_seconds: 600
+
+tools:
+  http_timeout_seconds: 15.0
+
+streaming:
+  keepalive_interval_seconds: 15.0
+
+policies:
+  chat: profiles.yml
+  analysis: sections.yml
+  live: live.yml
+  prompts: prompts.yml

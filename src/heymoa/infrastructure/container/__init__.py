@@ -19,6 +19,7 @@ from sqlalchemy.ext.asyncio import AsyncEngine
 
 from heymoa.application.interfaces.live.classifier import ContextClassifier
 from heymoa.application.policies.callback import TrustedOrigins
+from heymoa.application.policies.runtime import StreamingPolicy
 from heymoa.application.services.chat_message import ChatMessageService
 from heymoa.application.services.transcript_analysis import TranscriptAnalysisService
 from heymoa.infrastructure import observability
@@ -87,6 +88,9 @@ class Container:
     callback_origins: TrustedOrigins
     """어느 주소로 알려도 되는지입니다. 라우트가 접수 단계에서 이것으로 거릅니다."""
 
+    streaming: StreamingPolicy
+    """SSE 를 얼마나 뜸하게 둬도 되는지입니다."""
+
 
 @asynccontextmanager
 async def container(
@@ -99,7 +103,7 @@ async def container(
     `policies`를 주면 그것으로 돕니다. 계측 스크립트가 한 축만 바꿔 돌리는 자리입니다.
     """
     resolved = settings or Settings.from_env()
-    policy = policies or load_policies()
+    policy = policies or load_policies(resolved.runtime.policy_manifest_path)
     # 로그 설정은 여기서 하지 않습니다. 이 함수는 lifespan에서 열리는데 그때는 uvicorn이
     # 이미 기동 로그를 찍었습니다. 진입점이 import 시점에 겁니다 (`presentation/app.py`).
     engine = create_engine(resolved.database.url, policy.database, echo=resolved.database.echo)
@@ -163,7 +167,13 @@ def _start_prompt_audit(
     """
     if not settings.tracing_enabled:
         return None
-    return asyncio.create_task(drift.watch(ProductionPrompts(policies.prompt_fetch), fallbacks))
+    return asyncio.create_task(
+        drift.watch(
+            ProductionPrompts(policies.prompt_fetch),
+            fallbacks,
+            policies.prompt_fetch.audit_interval_seconds,
+        )
+    )
 
 
 def _start_live_dispatch(
@@ -240,4 +250,5 @@ def _assemble(
         callback_origins=TrustedOrigins.of(
             settings.server.callback_origins, settings.server.internal_token.get_secret_value()
         ),
+        streaming=policies.streaming,
     )

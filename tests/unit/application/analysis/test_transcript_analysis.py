@@ -71,6 +71,7 @@ class _Analyzer(TranscriptAnalyzer):
 
 
 MAX_CHUNK_SIZE = 500
+INDEXING_TIMEOUT_SECONDS = 60.0
 
 FAKE_TOKEN = "not-a-secret"  # noqa: S105 — 테스트용 자리표시자입니다
 
@@ -104,6 +105,7 @@ def _service(
         notifier or _Notifier(),
         indexing,
         running or Running(),
+        INDEXING_TIMEOUT_SECONDS,
     )
 
 

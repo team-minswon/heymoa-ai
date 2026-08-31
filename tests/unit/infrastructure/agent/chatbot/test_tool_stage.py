@@ -35,6 +35,7 @@ from heymoa.infrastructure.runtime import AgentContext
 from heymoa.infrastructure.tools.catalog import ToolCatalog, ToolDeps
 from heymoa.infrastructure.tools.result import ToolResult, success
 from heymoa.infrastructure.tools.spec import ToolSpec
+from tests.factories.policies import RENDERING, transport
 
 WORK = 0.02
 """도구가 일하는 시간입니다. 벽시계라 하한으로만 봅니다."""
@@ -68,6 +69,7 @@ def _catalog() -> ToolCatalog:
     return ToolCatalog(
         (
             ToolSpec(
+                max_chars=RENDERING.tool_result_chars,
                 name="slow.read",
                 bundle="slow",
                 kind="read",
@@ -75,6 +77,7 @@ def _catalog() -> ToolCatalog:
                 build=lambda deps: _slow_read,
             ),
             ToolSpec(
+                max_chars=RENDERING.tool_result_chars,
                 name="slow.boom",
                 bundle="slow",
                 kind="read",
@@ -82,6 +85,7 @@ def _catalog() -> ToolCatalog:
                 build=lambda deps: _slow_boom,
             ),
             ToolSpec(
+                max_chars=RENDERING.tool_result_chars,
                 name="slow.write",
                 bundle="slow",
                 kind="write",
@@ -156,7 +160,11 @@ async def _provider(
     """provider 서브그래프의 실행 노드만 그래프에 올려 돌립니다."""
     catalog = _catalog()
     node = build_tools_node(
-        {"work": bundles}, catalog, ToolDeps(search=_NoSearch()), _rejection, guard
+        {"work": bundles},
+        catalog,
+        ToolDeps(search=_NoSearch(), external=transport()),
+        _rejection,
+        guard,
     )
     graph = StateGraph(ProviderState, context_schema=AgentContext, input_schema=ProviderState)
     graph.add_node("tools", node)

@@ -7,8 +7,6 @@ from heymoa.domain.value_objects.live_batching import BatchGate
 
 __all__ = ["BatchSelection", "select_batch"]
 
-_TOKEN_THRESHOLD = 150
-_TIME_THRESHOLD = timedelta(seconds=15)
 _MAX_LINES = 40
 """batch 줄 수의 천장입니다. **출력 스키마의 `line` enum 상한과 같아야 합니다.**
 
@@ -29,10 +27,15 @@ def select_batch(
     *,
     now: datetime,
     tokenizer: TokenCodec,
-    token_threshold: int = _TOKEN_THRESHOLD,
-    time_threshold: timedelta = _TIME_THRESHOLD,
+    token_threshold: int,
+    time_threshold: timedelta,
     max_lines: int = _MAX_LINES,
 ) -> BatchSelection | None:
+    """무엇을 이번 batch 로 묶을지입니다.
+
+    **문턱은 부르는 쪽이 줍니다.** 여기에 기본값을 두면 manifest 의 `live` 절과 정본이
+    둘이 되어, 운영이 manifest 를 고쳐도 안 바뀌는 경로가 생깁니다.
+    """
     _validate_page(page)
     if not page.segments:
         return None

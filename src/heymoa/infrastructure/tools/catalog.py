@@ -5,7 +5,7 @@
 """
 
 from collections.abc import Collection, Iterable
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from typing import Any
 
 from langchain_core.tools import BaseTool
@@ -28,7 +28,7 @@ class ToolDeps:
     """
 
     search: TranscriptSearch
-    external: Transport = field(default_factory=Transport)
+    external: Transport
     """외부 provider 호출을 낼 자리입니다. 테스트가 transport를 갈아끼웁니다."""
 
 

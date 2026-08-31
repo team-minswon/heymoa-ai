@@ -8,11 +8,12 @@ import pytest
 
 from heymoa.infrastructure.tools import default_catalog
 from heymoa.infrastructure.tools.spec import MODEL_NAME_PATTERN, ToolSpec, one_line
+from tests.factories.policies import RENDERING
 
 INTERNAL = ("notes", "transcripts")
 """연동 없이 쓰는 우리 도구입니다. 나머지는 외부 provider라 자격이 필요합니다."""
 
-SPECS = default_catalog()._specs  # noqa: SLF001 — 등록된 것 전부가 검증 대상입니다
+SPECS = default_catalog(RENDERING)._specs  # noqa: SLF001 — 등록된 것 전부가 검증 대상입니다
 IDS = [spec.name for spec in SPECS]
 
 
@@ -51,7 +52,7 @@ def test_모델_이름이_겹치지_않는다() -> None:
 
 @pytest.mark.parametrize("spec", SPECS, ids=IDS)
 def test_계약_이름과_모델_이름이_왕복한다(spec: ToolSpec) -> None:
-    assert default_catalog().contract_name(spec.model_name) == spec.name
+    assert default_catalog(RENDERING).contract_name(spec.model_name) == spec.name
 
 
 @pytest.mark.parametrize("spec", SPECS, ids=IDS)

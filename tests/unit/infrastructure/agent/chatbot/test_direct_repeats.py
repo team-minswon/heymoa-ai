@@ -25,6 +25,7 @@ from heymoa.infrastructure.runtime import AgentContext
 from heymoa.infrastructure.tools.catalog import ToolCatalog
 from heymoa.infrastructure.tools.result import ToolResult, failure, success
 from heymoa.infrastructure.tools.spec import ToolSpec
+from tests.factories.policies import RENDERING
 
 ALREADY = "같은 조회를 이미 했습니다"
 FOUND = "찾았습니다"
@@ -50,6 +51,7 @@ def _catalog() -> ToolCatalog:
     return ToolCatalog(
         (
             ToolSpec(
+                max_chars=RENDERING.tool_result_chars,
                 name="s.search",
                 bundle="s",
                 kind="read",
@@ -57,7 +59,12 @@ def _catalog() -> ToolCatalog:
                 build=lambda deps: _search,
             ),
             ToolSpec(
-                name="s.flaky", bundle="s", kind="read", credential=None, build=lambda deps: _flaky
+                max_chars=RENDERING.tool_result_chars,
+                name="s.flaky",
+                bundle="s",
+                kind="read",
+                credential=None,
+                build=lambda deps: _flaky,
             ),
         )
     )

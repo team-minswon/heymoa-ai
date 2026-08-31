@@ -17,9 +17,6 @@ __all__ = ["TranscriptAnalysisService"]
 
 logger = logging.getLogger(__name__)
 
-INDEXING_TIMEOUT = 60.0
-"""색인이 늘어져도 이만큼만 기다립니다."""
-
 
 class TranscriptAnalysisService:
     def __init__(
@@ -29,12 +26,14 @@ class TranscriptAnalysisService:
         notifier: AnalysisNotifier,
         indexing: TranscriptIndexingService,
         running: SingleFlight,
+        indexing_timeout_seconds: float,
     ) -> None:
         self._analyzer = analyzer
         self._archive = archive
         self._notifier = notifier
         self._indexing = indexing
         self._running = running
+        self._indexing_timeout = indexing_timeout_seconds
 
     async def __call__(self, job: AnalysisJob) -> None:
         async with self._running.claim(job.analysis_id) as claimed:
@@ -96,7 +95,7 @@ class TranscriptAnalysisService:
         """색인을 곁에서 돌립니다. **어떻게 나가든 회수합니다.**
 
         접을지는 부르는 쪽이 정합니다. 요약이 살았으면 끝까지 기다리고(그 상한은
-        `INDEXING_TIMEOUT`), 죽었으면 부르는 쪽이 접습니다.
+        정책의 색인 상한), 죽었으면 부르는 쪽이 접습니다.
 
         예외나 취소로 빠져나가면 여기서 접습니다. 안 접으면 끝난 요청의 색인이 혼자
         남아 최대 1분 동안 DB를 갱신합니다.
@@ -129,7 +128,7 @@ class TranscriptAnalysisService:
     async def _index_quietly(self, job: AnalysisJob) -> None:
         """색인이 실패해도 요약은 나갑니다. 그 노트가 검색에서 빠질 뿐입니다."""
         try:
-            async with asyncio.timeout(INDEXING_TIMEOUT):
+            async with asyncio.timeout(self._indexing_timeout):
                 await self._indexing(job.note_id, job.transcript)
         except Exception:  # noqa: BLE001
             logger.exception("전사를 색인하지 못했습니다: note_id=%s", job.note_id)

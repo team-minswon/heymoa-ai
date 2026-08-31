@@ -26,7 +26,10 @@ from heymoa.infrastructure.persistence.search import (
     PgTranscriptIndex,
     PgTranscriptUnits,
 )
+from heymoa.infrastructure.policies.loading import load_policies
 from tests.factories.policies import POOL
+
+REVIVAL_BATCHES = load_policies().indexing.revival_batches
 
 NOTE = parse_tsid("0K9GVJT2C4Q2A")
 CANDIDATE = parse_tsid("0K9GVJT2C4Q2D")
@@ -125,7 +128,7 @@ async def test_먼저_색인된_후보를_배치_삽입이_잇습니다(
     쪽이 연결을 완성해야 합니다.
     """
     engine = create_async_engine(empty, POOL)
-    index = PgContextIndex(create_session_factory(engine), _FixedEmbeddings())
+    index = PgContextIndex(create_session_factory(engine), _FixedEmbeddings(), REVIVAL_BATCHES)
     await index.upsert_candidates(NOTE, [_revision()])
 
     await units.record_batch(_unit())

@@ -12,7 +12,7 @@ from fastapi.responses import StreamingResponse
 
 from heymoa.domain.value_objects.approval import ApprovalResolution
 from heymoa.presentation.api.v1.router import internal_router
-from heymoa.presentation.dependencies import ChatDep
+from heymoa.presentation.dependencies import ChatDep, StreamingDep
 from heymoa.presentation.schemas.chat import AgentChatMessageRequest, ResolveToolApprovalRequest
 from heymoa.presentation.schemas.errors import ErrorResponse
 from heymoa.presentation.sse import MEDIA_TYPE, frames
@@ -45,7 +45,7 @@ HEADERS = {
     responses={200: {"content": {MEDIA_TYPE: {"schema": {"type": "string"}}}}},
 )
 async def send_message(
-    chat_id: ChatId, payload: AgentChatMessageRequest, chat: ChatDep
+    chat_id: ChatId, payload: AgentChatMessageRequest, chat: ChatDep, streaming: StreamingDep
 ) -> StreamingResponse:
     # 메시지 본문과 토큰 값은 안 남깁니다. 전자는 개인정보, 후자는 비밀입니다.
     logger.info(
@@ -56,7 +56,11 @@ async def send_message(
         sorted(payload.tool_credentials),
     )
     events = chat(payload.to_turn(chat_id), payload.credentials())
-    return StreamingResponse(frames(events), media_type=MEDIA_TYPE, headers=HEADERS)
+    return StreamingResponse(
+        frames(events, streaming.keepalive_interval_seconds),
+        media_type=MEDIA_TYPE,
+        headers=HEADERS,
+    )
 
 
 @router.post(
@@ -74,6 +78,7 @@ async def resolve_approval(
     approval_id: ApprovalId,
     payload: ResolveToolApprovalRequest,
     chat: ChatDep,
+    streaming: StreamingDep,
 ) -> StreamingResponse:
     """멈춰 있던 실행을 **이 요청의 스트림으로** 이어 갑니다.
 
@@ -94,4 +99,8 @@ async def resolve_approval(
         payload.credentials(),
         ApprovalResolution(approval_id, payload.decision),
     )
-    return StreamingResponse(frames(events), media_type=MEDIA_TYPE, headers=HEADERS)
+    return StreamingResponse(
+        frames(events, streaming.keepalive_interval_seconds),
+        media_type=MEDIA_TYPE,
+        headers=HEADERS,
+    )

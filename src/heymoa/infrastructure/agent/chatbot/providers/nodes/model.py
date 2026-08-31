@@ -15,8 +15,8 @@ from heymoa.infrastructure.agent.nodes import Node
 from heymoa.infrastructure.llm.prompts import (
     PromptSource,
     call_linked,
-    grounding,
-    instructions,
+    per_run,
+    stable,
 )
 from heymoa.infrastructure.observability import ASSEMBLE, CONTEXT_FETCH, MODEL
 from heymoa.infrastructure.runtime import AgentContext
@@ -49,12 +49,12 @@ def build_model_node(
         # 오케스트레이터와 같은 단계 이름입니다. 나누면 `model_ms`가 턴 전체의 모델
         # 구간을 못 가리킵니다.
         with metrics.stage(MODEL):
-            # 근거가 없습니다. provider는 `task` 하나만 보고 이력을 안 봅니다.
+            # 실행마다 고정인 자리가 빕니다. provider는 `task` 하나만 보고 이력을 안 봅니다.
             response = await call_linked(
                 bound,
                 prompt,
-                instructions(SystemMessage(prompt.text)),
-                grounding(),
+                stable(SystemMessage(prompt.text)),
+                per_run(),
                 state.get(PROVIDER_MESSAGES, []),
             )
         if not isinstance(response, AIMessage):

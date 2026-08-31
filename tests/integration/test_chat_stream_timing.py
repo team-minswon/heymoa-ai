@@ -21,12 +21,11 @@ from dataclasses import dataclass, field
 from typing import Any
 
 import httpx
-import pytest
 import uvicorn
 from fastapi import FastAPI
 from langchain_core.language_models import BaseChatModel
 
-from heymoa.presentation import sse as agent_chats
+from heymoa.infrastructure.policies.loading import load_policies
 from tests.integration.conftest import chat_app
 
 CHAT_ID = "0K9GVJT2C4Q2A"
@@ -157,11 +156,12 @@ async def _collect(client: httpx.AsyncClient, message: str) -> Stream:
     return Stream(frames)
 
 
-def _app(db: str, model: BaseChatModel) -> FastAPI:
+def _app(db: str, model: BaseChatModel, keepalive_seconds: float | None = None) -> FastAPI:
     app = chat_app(
         db,
         model=model,
         server=httpx.MockTransport(_server),
+        keepalive_seconds=keepalive_seconds,
     )
     return app
 
@@ -195,8 +195,13 @@ async def _serving(app: FastAPI) -> AsyncGenerator[httpx.AsyncClient]:
         await task
 
 
-async def _run(db: str, model: BaseChatModel, message: str = "정리해 주세요") -> Stream:
-    async with _serving(_app(db, model)) as client:
+async def _run(
+    db: str,
+    model: BaseChatModel,
+    message: str = "정리해 주세요",
+    keepalive_seconds: float | None = None,
+) -> Stream:
+    async with _serving(_app(db, model, keepalive_seconds)) as client:
         return await _collect(client, message)
 
 
@@ -237,19 +242,18 @@ async def test_첫_토큰이_스트림_종료보다_충분히_먼저_온다(
 
 
 async def test_모델이_조용한_구간에_keepalive가_흐른다(
-    checkpoint_db: str, monkeypatch: pytest.MonkeyPatch, timed_model: Build
+    checkpoint_db: str, timed_model: Build
 ) -> None:
     """승인 대기·긴 추론처럼 이벤트가 없는 구간에서도 연결이 살아 있어야 합니다.
 
     계약이 정한 간격은 15초 이하인데 그대로 기다리면 테스트가 15초를 씁니다. 검증 대상은
     상수 값이 아니라 **간격이 비면 comment를 흘리는 배선**이라, 간격을 줄여서 봅니다.
-    상수가 계약 상한 안에 있는지는 별도로 봅니다(아래 테스트).
+    배포 값이 계약 상한 안에 있는지는 별도로 봅니다(아래 테스트).
     """
-    monkeypatch.setattr(agent_chats, "KEEPALIVE_INTERVAL_SECONDS", TICK / 2)
     # 첫 청크 앞의 침묵이 곧 "모델이 생각하는 구간"입니다.
     model = timed_model([(TICK * 4, "늦었습니다")])
 
-    stream = await _run(checkpoint_db, model)
+    stream = await _run(checkpoint_db, model, keepalive_seconds=TICK / 2)
 
     comments = [f for f in stream.frames if f.is_comment]
     assert comments, "조용한 구간에 keepalive가 하나도 안 나갔습니다. 스트림이 유휴로 끊깁니다"
@@ -286,10 +290,12 @@ async def test_모델이_터져도_종료_이벤트로_닫는다(checkpoint_db: 
     assert stream.of("error")[0].data["message"], "유저에게 보여줄 사유가 비었습니다"
 
 
-def test_keepalive_상수가_계약_상한_안에_있다() -> None:
+def test_keepalive_간격이_계약_상한_안에_있다() -> None:
     """계약(`asyncapi-server-ai.yml`)이 **15초 이하**로 정했습니다.
 
     server의 유휴 read timeout이 60초라 이보다 뜸하면 대기 중 스트림이 끊깁니다.
-    위 테스트가 간격을 줄여서 배선만 보므로, 실제 값은 여기서 잠급니다.
+    위 테스트가 간격을 줄여서 배선만 보므로, 실제 값은 여기서 잠급니다. **계약이 정한
+    15.0 을 코드 상수가 아니라 숫자로 적습니다** — 정책의 상한이 헐거워지면 여기가 붉어야
+    합니다.
     """
-    assert agent_chats.KEEPALIVE_INTERVAL_SECONDS <= 15.0
+    assert load_policies().streaming.keepalive_interval_seconds <= 15.0

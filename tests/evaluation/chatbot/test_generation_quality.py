@@ -11,7 +11,6 @@ from collections.abc import Iterator
 from typing import Any
 
 import pytest
-from langchain_openai import ChatOpenAI
 from ragas import SingleTurnSample
 from ragas.embeddings import LangchainEmbeddingsWrapper
 from ragas.llms import LangchainLLMWrapper
@@ -24,6 +23,7 @@ from tests.evaluation.chatbot.harness import TurnRun
 from tests.evaluation.chatbot.loading import CHAT_CASES, CHAT_IDS, ChatCase, Turn
 from tests.evaluation.chatbot.rules import HALLUCINATION_FLOOR, faithful
 from tests.evaluation.conftest import RunChat
+from tests.evaluation.judges import build_judge_model
 
 JUDGE_MODEL = "google/gemini-2.5-flash"
 """판정자입니다. **대상과 다른 family를 씁니다** — 대상은 OpenAI 계열입니다.
@@ -46,9 +46,9 @@ JUDGE_MODEL = "google/gemini-2.5-flash"
 **최신이 낫다는 보장이 없습니다.** `3.7-flash`는 5회 중 2회 근거대로 답을 0.00으로
 매겨 자 노릇을 못 합니다. `flash-lite`는 추론 토큰이 출력 예산을 먹어 판정을 못 끝냅니다.
 
-**이 판정자는 허용 provider 목록을 안 지납니다.** `models.build`를 안 쓰기 때문입니다
-(아래 참조). eval이 보는 전사는 픽스처라 실제 회의가 아니지만, 여기에 실데이터를
-물리려면 그 사실을 먼저 다시 봐야 합니다.
+**이 판정자는 허용 provider 목록을 안 지납니다**(`tests/evaluation/judges.py`).
+여기가 보는 전사는 픽스처라 실제 회의가 아니지만, 실데이터를 물리려면 그 사실을
+먼저 다시 봐야 합니다.
 
 되돌리는 조건: `test_한국어_faithfulness가_환각과_근거를_가른다`가 두 답을 못 가르면
 판정자를 바꿉니다. 그 검사가 이 모델이 자 노릇을 하는지 보는 자리입니다.
@@ -83,25 +83,19 @@ def gen_settings() -> Settings:
 
 
 def _judge_model(settings: Settings) -> Any:
-    """**판정자는 튜닝 손잡이에서 떼어냅니다** (APP-236).
+    """**판정자는 튜닝 손잡이에서 떼어냅니다**(APP-236). 그래서 `models.build`를 안 씁니다.
 
     `llm_reasoning_effort`처럼 **우리가 바꿔가며 재는 값**이 자에도 물리면 자와 대상이
     함께 움직여서 비교가 무의미해집니다. effort를 낮춘 답을 effort를 낮춘 판정자가 재면
     점수가 안 떨어질 수 있는데, 그건 답이 좋아서가 아니라 자가 무뎌져서입니다.
 
-    **그래서 `models.build`를 안 씁니다.** 그쪽은 `NodeSpec`의 추론 강도를 반드시
-    주입해서, 판정자를 provider 기본값으로 두려던 APP-236의 결정이 코드에서는 지켜지지
-    않고 있었습니다. 여기서 직접 세워야 그 결정이 실제로 성립합니다.
-
-    **허용 provider 목록도 안 지납니다.** 판정자는 무엇을 재는가에 속하지 서비스가 어디로
-    나가는가에 속하지 않아서입니다. 대신 판정자가 보는 것이 무엇인지는 위 상수의 설명에
-    적어 뒀습니다.
+    나머지 근거는 `tests/evaluation/judges.py`에 있습니다.
     """
-    return ChatOpenAI(
-        model=JUDGE_MODEL,
-        api_key=settings.llm.api_key.get_secret_value(),
-        base_url=settings.llm.base_url,
-        timeout=JUDGE_TIMEOUT_SECONDS,
+    return build_judge_model(
+        JUDGE_MODEL,
+        settings.llm.api_key.get_secret_value(),
+        settings.llm.base_url,
+        timeout_seconds=JUDGE_TIMEOUT_SECONDS,
     )
 
 

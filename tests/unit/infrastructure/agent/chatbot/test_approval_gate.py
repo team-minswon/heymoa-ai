@@ -28,6 +28,7 @@ from heymoa.infrastructure.runtime import AgentContext
 from heymoa.infrastructure.tools.catalog import ToolCatalog, ToolDeps
 from heymoa.infrastructure.tools.result import ToolResult, success
 from heymoa.infrastructure.tools.spec import ToolSpec
+from tests.factories.policies import RENDERING, transport
 
 REJECTED = "사용자가 거절했습니다"
 EXECUTED = "실행됐습니다"
@@ -49,6 +50,7 @@ def _catalog() -> ToolCatalog:
     return ToolCatalog(
         (
             ToolSpec(
+                max_chars=RENDERING.tool_result_chars,
                 name="danger.write",
                 bundle="danger",
                 kind="write",
@@ -56,6 +58,7 @@ def _catalog() -> ToolCatalog:
                 build=lambda deps: _danger_write,
             ),
             ToolSpec(
+                max_chars=RENDERING.tool_result_chars,
                 name="safe.read",
                 bundle="safe",
                 kind="read",
@@ -102,7 +105,7 @@ async def _run(
     node = build_tools_node(
         {"work": ("danger", "safe")},
         catalog,
-        ToolDeps(search=_NoSearch()),
+        ToolDeps(search=_NoSearch(), external=transport()),
         _rejection,
         guard,
     )
@@ -174,7 +177,11 @@ async def test_읽기는_승인_없이_실행된다() -> None:
 async def test_intent에_없는_도구는_실행되지_않는다() -> None:
     catalog = _catalog()
     node = build_tools_node(
-        {"work": ("safe",)}, catalog, ToolDeps(search=_NoSearch()), _rejection, allow_all
+        {"work": ("safe",)},
+        catalog,
+        ToolDeps(search=_NoSearch(), external=transport()),
+        _rejection,
+        allow_all,
     )
     graph = StateGraph(ProviderState, context_schema=AgentContext, input_schema=ProviderState)
     graph.add_node("tools", node)

@@ -23,33 +23,12 @@ from heymoa.application.interfaces.live.feed import (
     FeedPosition,
     LiveFeedProgress,
 )
+from heymoa.application.policies.runtime import CandidateFeedPolicy
 from heymoa.domain.value_objects.live_dispatch import LaneStatus
 
 __all__ = ["CandidateFeedService", "FeedNoteReport", "FeedTickReport"]
 
 logger = logging.getLogger(__name__)
-
-PAGE_LIMIT = 100
-"""한 번에 받는 행 수입니다. 계약 상한은 500 이고 기본이 이 값입니다."""
-
-MAX_PAGES = 5
-"""한 주기에 한 회의가 받는 페이지 수입니다.
-
-**백필이 다른 회의를 굶기지 않게 자릅니다.** 못 끝낸 나머지는 커서가 남아 다음 주기가
-이어 받습니다.
-"""
-
-MAX_SUPPRESSED = 256
-"""로그 접기 상태를 담아 둘 회의 수입니다.
-
-**상한이 없으면 회의 수에 비례해 늡니다.** worker 하나가 회의 전부를 처리하고 원장은
-영구 보존이라, 지나간 회의의 항목이 프로세스 수명 동안 남습니다 (`VectorCache.MAX_ENTRIES`
-와 같은 이유입니다). 넘으면 오래 넣은 것부터 버립니다 — 밀려난 회의는 다음 실패를 한 번
-더 낼 뿐입니다.
-"""
-
-EMBEDDING_BATCH = 64
-"""한 주기에 한 회의가 채우는 임베딩 수입니다. 과금이라 몰아치지 않습니다."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -90,8 +69,8 @@ class CandidateFeedService:
         progress: LiveFeedProgress,
         index: ContextIndex,
         *,
+        feed_policy: CandidateFeedPolicy,
         enabled: bool = True,
-        max_suppressed: int = MAX_SUPPRESSED,
         monotonic: Callable[[], float] = time.monotonic,
     ) -> None:
         self._feed = feed
@@ -99,7 +78,8 @@ class CandidateFeedService:
         self._index = index
         self._enabled = enabled
         self._repeated: OrderedDict[str, str] = OrderedDict()
-        self._max_suppressed = max_suppressed
+        self._policy = feed_policy
+        self._max_suppressed = feed_policy.max_suppressed
         self._monotonic = monotonic
 
     async def tick(self) -> FeedTickReport:
@@ -173,8 +153,10 @@ class CandidateFeedService:
         cursor = position.cursor
         drained = 0
         completed = False
-        for _ in range(MAX_PAGES):
-            page = await self._feed.operations(position.note_id, since=cursor, limit=PAGE_LIMIT)
+        for _ in range(self._policy.max_pages):
+            page = await self._feed.operations(
+                position.note_id, since=cursor, limit=self._policy.page_limit
+            )
             if not page.operations:
                 # 빈 결과면 커서를 그대로 둡니다. 옮기면 못 받은 행이 생깁니다.
                 completed = True
@@ -184,10 +166,10 @@ class CandidateFeedService:
             drained += len(page.operations)
             if cursor is not None:
                 await self._progress.save(position.note_id, cursor)
-            if len(page.operations) < PAGE_LIMIT:
+            if len(page.operations) < self._policy.page_limit:
                 completed = True
                 break
-        fill = await self._index.fill_embeddings(position.note_id, EMBEDDING_BATCH)
+        fill = await self._index.fill_embeddings(position.note_id, self._policy.embedding_batch)
         # **여기까지 와야 동결합니다.** dispatch 가 전사를 끝냈고, 더 받을 행도 아직
         # 임베딩이 없는 행도 없을 때뿐입니다. 하나라도 남았는데 멈추면 마지막 operation
         # 이나 그 회의의 벡터 축이 영영 안 채워집니다.

@@ -9,8 +9,9 @@ from langchain_core.messages import ToolMessage
 from heymoa.infrastructure.agent.chatbot.tool_output import normalize, refuse
 from heymoa.infrastructure.tools import default_catalog
 from heymoa.infrastructure.tools.result import ToolResult, failure, success
+from tests.factories.policies import RENDERING
 
-CATALOG = default_catalog()
+CATALOG = default_catalog(RENDERING)
 CALL = {"id": "c1", "name": "notes_read"}
 
 

@@ -12,13 +12,9 @@ from dataclasses import dataclass
 
 from heymoa.infrastructure.llm.prompts import PromptSource
 
-__all__ = ["AUDIT_INTERVAL_SECONDS", "DriftReport", "audit", "same_text", "watch"]
+__all__ = ["DriftReport", "audit", "same_text", "watch"]
 
 logger = logging.getLogger(__name__)
-
-AUDIT_INTERVAL_SECONDS = 600
-"""첫 점검을 한 주기 미룹니다. 배포는 헬스체크를 통과한 **뒤에** 프롬프트를 올려서,
-기동 직후에 대조하면 정상 배포마다 갈렸다고 울게 됩니다."""
 
 
 def same_text(code: str, production: str) -> bool:
@@ -73,12 +69,12 @@ def _warn(report: DriftReport) -> None:
         )
 
 
-async def watch(
-    source: PromptSource,
-    fallbacks: Mapping[str, str],
-    interval: float = AUDIT_INTERVAL_SECONDS,
-) -> None:
-    """한 주기 잔 뒤 대조하기를 되풀이합니다. 취소될 때까지 돕니다."""
+async def watch(source: PromptSource, fallbacks: Mapping[str, str], interval: float) -> None:
+    """한 주기 잔 뒤 대조하기를 되풀이합니다. 취소될 때까지 돕니다.
+
+    **첫 점검을 한 주기 미룹니다.** 배포는 헬스체크를 통과한 뒤에 프롬프트를 올려서,
+    기동 직후에 대조하면 정상 배포마다 갈렸다고 웁니다.
+    """
     while True:
         await asyncio.sleep(interval)
         try:

@@ -24,6 +24,7 @@ from heymoa.infrastructure.agent.chatbot.stream.roles import NodeRoles
 from heymoa.infrastructure.observability import CHAT, TurnMetrics
 from heymoa.infrastructure.runtime import AgentContext
 from heymoa.infrastructure.tools import default_catalog
+from tests.factories.policies import RENDERING
 
 ANSWERS = "orchestrator"
 
@@ -112,7 +113,7 @@ def _context() -> AgentContext:
 
 def _session(graph: _FakeGraph, context: AgentContext) -> GraphSession:
     events = GraphEvents(
-        default_catalog(), NodeRoles(answers=frozenset({ANSWERS})), lambda _: False
+        default_catalog(RENDERING), NodeRoles(answers=frozenset({ANSWERS})), lambda _: False
     )
     return GraphSession(cast(Any, graph), context, events, max_steps=10, callbacks=[])
 

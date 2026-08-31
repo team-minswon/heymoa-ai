@@ -6,11 +6,33 @@ import pytest
 
 from heymoa.application.dto.live_segments import CommittedSegment, SegmentPage
 from heymoa.application.identifiers.tsid import parse_tsid
-from heymoa.application.policies.live_batching import select_batch
+from heymoa.application.interfaces.live.tokenizer import TokenCodec
+from heymoa.application.policies.live_batching import BatchSelection
+from heymoa.application.policies.live_batching import select_batch as _select_batch
 from heymoa.domain.value_objects.live_batching import BatchGate
 from heymoa.infrastructure.llm.tokenizer import TiktokenCodec
 
 NOW = datetime(2026, 8, 22, 1, 0, tzinfo=UTC)
+TOKEN_THRESHOLD = 150
+TIME_THRESHOLD = timedelta(seconds=15)
+
+
+def select_batch(
+    page: SegmentPage,
+    *,
+    now: datetime,
+    tokenizer: TokenCodec,
+    token_threshold: int = TOKEN_THRESHOLD,
+    time_threshold: timedelta = TIME_THRESHOLD,
+) -> BatchSelection | None:
+    """manifest 의 `live` 절과 같은 문턱으로 부릅니다."""
+    return _select_batch(
+        page,
+        now=now,
+        tokenizer=tokenizer,
+        token_threshold=token_threshold,
+        time_threshold=time_threshold,
+    )
 
 
 @lru_cache(maxsize=1)

@@ -29,7 +29,7 @@ from heymoa.infrastructure.persistence.engine import create_session_factory
 from heymoa.infrastructure.persistence.search import PgTranscriptIndex
 from heymoa.infrastructure.policies.loading import load_policies
 from tests.doubles.assembly import FakeEmbeddings
-from tests.factories.policies import POOL
+from tests.factories.policies import POOL, RENDERING
 from tests.integration.conftest import (
     ScriptedChatModel,
     _Server,
@@ -295,8 +295,6 @@ async def test_긴_전사를_읽어도_프롬프트가_무한히_안_커진다(s
     """**도구 결과는 checkpoint에 영속화됩니다.** 도구 루프를 쓰는 이상 피할 수 없어서,
     대신 크기를 막습니다. 안 막으면 긴 회의 하나를 읽는 것만으로 그 chat의 모든 후속 턴
     프롬프트가 영원히 커집니다."""
-    from heymoa.infrastructure.tools.notes import MAX_NOTE_CHARS
-
     long_line = "아주 긴 발화입니다 " * 2000
     server = _Server()
 
@@ -320,5 +318,5 @@ async def test_긴_전사를_읽어도_프롬프트가_무한히_안_커진다(s
         for m in batch
         if type(m).__name__ == "ToolMessage"
     )
-    assert len(tool_output) < MAX_NOTE_CHARS + 500
+    assert len(tool_output) < RENDERING.note_chars + 500
     assert "앞부분만" in tool_output

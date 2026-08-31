@@ -11,7 +11,7 @@ from pydantic import ValidationError
 
 from heymoa.application.policies.gateway import EmbeddingSpec
 from heymoa.application.policies.nodes import Capability, Effort, ModelSpec, NodeSpec
-from heymoa.infrastructure.llm.models import build
+from heymoa.infrastructure.llm.models import ClientOptions, build
 
 
 def test_접두사가_없으면_거절한다() -> None:
@@ -61,13 +61,17 @@ def test_요구하는_추론_기능의_이름이_실제로_싣는_인자와_같�
     검증이 다른 것을 보고 통과시킵니다."""
     spec = NodeSpec(model="openai/gpt-5.6-luna", effort=Effort.LOW, prompt="live/context")
     model = build(
-        spec,
+        ClientOptions.of(spec, ("openai",)),
         "sk-test",
         "https://gw.example/api/v1",
         timeout_seconds=1,
-        providers=("openai",),
     )
     assert isinstance(model, ChatOpenAI)
     payload = model._get_request_payload([HumanMessage("안녕하세요")], stop=None)  # noqa: SLF001
 
     assert Capability.REASONING.value in payload
+
+
+def test_자리별_provider_는_기본이_비어_있다() -> None:
+    """비면 전역 허용 목록을 씁니다. 채운 자리만 좁아집니다."""
+    assert ModelSpec(model="openai/gpt-5.6-luna").providers == ()

@@ -8,7 +8,7 @@ import logging
 
 from heymoa.application.dto.live_context import TranscriptSegment
 from heymoa.application.interfaces.transcript_units import BatchUnit
-from heymoa.application.services.live_dispatch.execution import UNIT_RECORD_SECONDS
+from tests.factories.policies import LANE
 from tests.unit.application.live.dispatch.fix.deadline_helpers import (
     CycleDeadlines,
     OwnCancellation,
@@ -170,4 +170,4 @@ async def test_기록에_자체_상한을_겁니다() -> None:
 
     await _service(runs=runs, reconcile_deadlines=deadlines).tick()
 
-    assert deadlines.calls == [UNIT_RECORD_SECONDS]
+    assert deadlines.calls == [LANE.unit_record_seconds]
