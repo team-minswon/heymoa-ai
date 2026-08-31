@@ -44,7 +44,7 @@ from heymoa.infrastructure.policies.loading import load_policies
 from tests.doubles.ports import SnapshotShortlistIndex
 
 DEPLOYED = load_policies().live.context
-SPEC = NodeSpec(model="model-v1", effort=Effort.NONE, prompt="live/context")
+SPEC = NodeSpec(model="test/model-v1", effort=Effort.NONE, prompt="live/context")
 PROMPTS = StaticPrompts({"live/context": "system prompt"})
 
 
@@ -371,7 +371,7 @@ async def test_model_handler는_run_key와_raw_usage를_observer에_전달한다
         cast(LiveClassifierObserver, observer),
         "attempt_retry-1",
         "context",
-        "model-v1/none",
+        "test/model-v1/none",
         Monotonic(1.0, 2.25),
     )
     run_id = UUID("00000000-0000-0000-0000-000000000001")
@@ -400,7 +400,7 @@ async def test_model_handler는_run_key와_raw_usage를_observer에_전달한다
         {
             "run_key": "attempt_retry-1",
             "call": "context",
-            "model_version": "model-v1/none",
+            "model_version": "test/model-v1/none",
             "model_ms": 1250,
             "usage": {
                 "input_tokens": 100,
@@ -451,7 +451,7 @@ async def test_정상_empty_output을_빈_성공으로_보존한다() -> None:
     assert result.partial_invalid is False
     assert result.raw_delta_saturated is False
     assert result.semantic_unit_saturated is False
-    assert result.model_version == "model-v1/none"
+    assert result.model_version == "test/model-v1/none"
     digest = hashlib.sha256(b"system prompt").hexdigest()
     assert result.prompt_version == f"sha256:{digest}"
     assert result.tokenizer_version == "test:word"

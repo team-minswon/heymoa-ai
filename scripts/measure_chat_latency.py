@@ -73,8 +73,8 @@ def _cells(note_ids: dict[str, str]) -> list[Cell]:
     cells = [
         Cell("effort", "minimal", effort=Effort.MINIMAL, rounds=EFFORT_ROUNDS),
         Cell("effort", "low", effort=Effort.LOW, rounds=EFFORT_ROUNDS),
-        Cell("model", "gpt-5", model="gpt-5"),
-        Cell("model", "gpt-5-mini", model="gpt-5-mini"),
+        Cell("model", "gpt-5", model="openai/gpt-5"),
+        Cell("model", "gpt-5-mini", model="openai/gpt-5-mini"),
     ]
     cells += [Cell("전사 길이", label, note_id=note) for label, note in note_ids.items()]
     for cell in cells:

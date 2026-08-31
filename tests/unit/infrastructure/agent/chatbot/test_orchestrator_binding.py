@@ -71,7 +71,9 @@ class _NoContext(Retriever):
 
 def _profile() -> ResolvedProfile:
     spec = ProfileSpec(
-        orchestrator=OrchestratorSpec(model="gpt-5.6-luna", effort=Effort.LOW, prompt=PROMPT),
+        orchestrator=OrchestratorSpec(
+            model="openai/gpt-5.6-luna", effort=Effort.LOW, prompt=PROMPT
+        ),
         context="scoped",
         scopes=("note",),
         tools=("notes.read",),

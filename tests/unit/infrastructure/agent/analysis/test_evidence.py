@@ -29,7 +29,7 @@ from tests.factories.policies import limits
 TABLE = {1: "01JSEGA", 2: "01JSEGB", 3: "01JSEGC", 4: "01JSEGD"}
 """전사 줄 번호 → 세그먼트 id. 렌더가 내는 표와 같은 모양입니다."""
 
-SECTION = SectionPolicy(key="overview", prompt="analysis/overview", model="m", instruction="i")
+SECTION = SectionPolicy(key="overview", prompt="analysis/overview", model="test/m", instruction="i")
 
 
 class _Model(Structured):

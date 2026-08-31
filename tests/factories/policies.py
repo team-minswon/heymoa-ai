@@ -47,7 +47,7 @@ def analysis_policy(
             SectionPolicy(
                 key=key,
                 prompt=f"analysis/{key}",
-                model="gpt-5-mini",
+                model="openai/gpt-5-mini",
                 instruction="무언가를 뽑아라",
                 retry=per_section.get(key),
             )
@@ -60,7 +60,7 @@ LIMITS = {"history": {"demote_after": 4, "max_chars": 8000}, "orchestrator_steps
 
 PROVIDERS = {
     "linear": {
-        "model": "gpt-5",
+        "model": "openai/gpt-5",
         "prompt": "providers/linear",
         "max_steps": 8,
         "intents": {"create": {"tools": ["linear.issues"]}},
@@ -78,7 +78,7 @@ def chat_policy(**profiles: dict[str, object]) -> ChatPolicy:
 def profile(**overrides: object) -> dict[str, object]:
     return {
         "context": "scoped",
-        "orchestrator": {"model": "gpt-5", "prompt": "chat/scoped"},
+        "orchestrator": {"model": "openai/gpt-5", "prompt": "chat/scoped"},
         **overrides,
     }
 

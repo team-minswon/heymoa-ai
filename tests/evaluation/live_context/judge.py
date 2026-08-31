@@ -26,7 +26,7 @@ from tests.evaluation.live_context._judge_contract import (
 from tests.evaluation.live_context.matching import ActualUnit
 from tests.evaluation.live_context.public_smoke import PublicSmokeCase
 
-JUDGE_MODEL = "gpt-5.1"
+JUDGE_MODEL = "openai/gpt-5.1"
 JUDGE_SPEC = NodeSpec(
     model=JUDGE_MODEL,
     effort=Effort.LOW,

@@ -79,7 +79,7 @@ def _policy(timeouts: dict[str, float] | None = None, **retries: int) -> Analysi
             SectionPolicy(
                 key=key,
                 prompt="analysis/x",
-                model="m",
+                model="test/m",
                 instruction="i",
                 retry=retries.get(key),
                 timeout_seconds=(timeouts or {}).get(key),

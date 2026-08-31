@@ -2,7 +2,7 @@
 
 from enum import StrEnum
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 __all__ = ["Capability", "Effort", "ModelSpec", "NodeSpec"]
 
@@ -40,6 +40,19 @@ class ModelSpec(BaseModel):
         min_length=1,
         description="게이트웨이 slug 입니다. 접두사가 provider 소유자입니다.",
     )
+
+    @field_validator("model")
+    @classmethod
+    def _is_slug(cls, value: str) -> str:
+        """`소유자/이름` 두 조각입니다. 맨이름을 주면 게이트웨이가 404 를 냅니다.
+
+        **여기서 안 막으면 기동까지 안 걸립니다.** 허용 provider 목록이 비어 있으면
+        기동 검증이 그 앞에서 끝나서, 접두사가 빠진 자리가 검사를 통과합니다.
+        """
+        owner, _, name = value.partition("/")
+        if not owner or not name:
+            raise ValueError(f"게이트웨이 slug 가 아닙니다: {value}. `소유자/이름` 이어야 합니다")
+        return value
 
     def required_capabilities(self) -> frozenset[Capability]:
         """이 자리가 모델에게 요구하는 기능입니다. 기동 검증이 게이트웨이 신고와 대조합니다.
