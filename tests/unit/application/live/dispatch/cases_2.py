@@ -177,6 +177,19 @@ async def test_REJECTED_INVALID는_거절_사유를_남기고_lane을_살립니�
     assert (await repository.get(NOTE)).lane_status is LaneStatus.ACTIVE  # type: ignore[union-attr]
 
 
+async def test_거절_사유가_지표에도_실립니다() -> None:
+    """**원장에만 남으면 은폐입니다.** 목록에 없는 사유는 지표에서 none 이 됩니다."""
+    repository = FakeLiveProgressRepository()
+    runs = _ScriptedRuns(
+        snapshots=[_snapshot()],
+        applies=[ApplyResult(ApplyStatus.REJECTED_INVALID, "CONTEXT_APPLY_INVALID")],
+    )
+
+    report = await _service(runs=runs, repository=repository).tick()
+
+    assert report.notes[0].error_type == "CONTEXT_APPLY_INVALID"
+
+
 def _rejected_then_next_batch() -> tuple[
     LiveDispatchService, FakeLiveProgressRepository, _PagingSource
 ]:

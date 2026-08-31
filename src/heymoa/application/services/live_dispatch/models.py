@@ -18,6 +18,8 @@ from heymoa.domain.value_objects.live_dispatch import AttemptStatus, LaneStatus
 
 _OBSERVABLE_ERROR_TYPES = frozenset(
     {
+        # server 의 apply 거절 코드입니다. 목록에 없으면 원장에는 남는데 지표는 none 을 냅니다.
+        "CONTEXT_APPLY_INVALID",
         "CYCLE_TIMEOUT",
         "IndexError",
         "KeyError",

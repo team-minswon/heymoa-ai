@@ -1,7 +1,7 @@
 # apply 거절을 시도 종료로 내리고, 거절될 payload를 투영에서 막는 순서
 
 - 이슈: [APP-506](https://linear.app/minswon/issue/APP-506)
-- spec: docs `docs/app-506/rejected-invalid-lane:projects/PRO-33-회의-중-맥락-연결/spec/APP-506/spec.md` @ `511bf55`
+- spec: docs `docs/app-506/rejected-invalid-lane:projects/PRO-33-회의-중-맥락-연결/spec/APP-506/spec.md` @ `fa0b259`
   — **spec PR [#33](https://github.com/team-minswon/docs/pull/33) 미머지.** 구현 완료 시점에 머지하고 브랜치를 지운다
 - 프로젝트 브랜치: `proj-33` ← `dev` (레지스트리 패턴은 `pro-33/회의-중-맥락-연결`이지만 실존 브랜치가 `proj-33`이다)
 - APP 브랜치: `fix/app-506/rejected-invalid-lane` ← `proj-33`
