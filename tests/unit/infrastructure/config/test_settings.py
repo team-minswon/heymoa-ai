@@ -35,12 +35,7 @@ ENV_NAMES = {
     "INTERNAL_API_TOKEN",
     "SERVER_TIMEOUT_SECONDS",
     "TRUSTED_CALLBACK_ORIGINS",
-    "MAX_CHUNK_SIZE",
     "LIVE_CONTEXT_ENABLED",
-    "LIVE_CONTEXT_TOKEN_THRESHOLD",
-    "LIVE_CONTEXT_TIME_THRESHOLD_SECONDS",
-    "LIVE_CONTEXT_MAX_CONCURRENCY",
-    "LIVE_CONTEXT_POLL_INTERVAL_SECONDS",
     "LOG_LEVEL",
     "LOG_DIR",
     "LANGFUSE_PUBLIC_KEY",
@@ -168,17 +163,3 @@ def test_내부_토큰은_찍어도_안_샌다() -> None:
 
 def test_실시간_context는_server_계약을_pin하기_전까지_기본으로_꺼져_있다() -> None:
     assert RuntimeSettings().live_context_enabled is False
-
-
-def test_실시간_context_시작값을_한_runtime_영역에서_읽는다() -> None:
-    settings = RuntimeSettings(
-        LIVE_CONTEXT_TOKEN_THRESHOLD=180,
-        LIVE_CONTEXT_TIME_THRESHOLD_SECONDS=12.5,
-        LIVE_CONTEXT_POLL_INTERVAL_SECONDS=2.0,
-    )
-
-    assert (
-        settings.live_context_token_threshold,
-        settings.live_context_time_threshold_seconds,
-        settings.live_context_poll_interval_seconds,
-    ) == (180, 12.5, 2.0)

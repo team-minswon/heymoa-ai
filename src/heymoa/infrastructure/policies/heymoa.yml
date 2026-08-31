@@ -1,44 +1,42 @@
 # heymoa-ai 가 무엇을 어떻게 도는지의 정본입니다.
 #
-# **가르는 규칙 하나입니다.** 바꾸면 동작이 바뀌는 값은 전부 여기(또는 여기가 가리키는
-# 파일)에 있고, 환경변수에는 접속 정보·시크릿·환경 토글만 남습니다. 로더가 둘을 각각
-# 읽어 하나로 합성하므로, **이 파일에 자격 증명이 들어갈 자리는 없습니다.**
-#
-# 배포 환경별로 갈리는 값이 아직 하나도 없어서 파일이 하나입니다. 갈릴 값이 생기면
-# 로더에 다른 경로를 주는 것으로 엽니다.
+# **바꾸면 동작이 바뀌는 값은 전부 여기(또는 여기가 가리키는 파일)에 있고, 환경변수에는
+# 접속 정보·시크릿·환경 토글만 남습니다.** 로더가 둘을 각각 읽어 합성하므로 이 파일에
+# 자격 증명이 들어갈 자리는 없습니다.
 
 # 모델 호출이 지나는 게이트웨이입니다. 주소와 API 키는 환경변수가 갖습니다.
 gateway:
   request_timeout_seconds: 120
 
-  # **비우면 기동이 막힙니다.** 회의 전사가 지나도 되는 범위라 사람이 정합니다.
-  # 게이트웨이가 신고하는 provider 이름을 대소문자 무시하고 통째로 맞춥니다.
+  # 회의 전사가 지나도 되는 provider 입니다. 게이트웨이가 신고하는 이름을 대소문자
+  # 무시하고 통째로 맞춥니다.
   #
-  # 지금 값은 우리가 쓰는 slug 를 실제로 제공하는 둘입니다. **전환 전에 사람이 확인해야
-  # 하는 값입니다** — 넓히면 가용성이 오르고 전사가 지나는 범위가 같이 넓어집니다.
-  allowed_providers: [openai, azure]
+  # **비어 있으면 기동이 막힙니다. 전환(APP-520) 전에 사람이 채웁니다.**
+  allowed_providers: []
 
   # 전사 임베딩입니다. 차원이 마이그레이션에 박혀 있어 모델을 바꾸면 그쪽도 같이 바꿉니다.
   embedding:
     model: openai/text-embedding-3-small
     timeout_seconds: 20
-    max_chunk_size: 500
 
-# 커넥션 풀입니다. 실시간 lane 의 동시 실행 상한이 이 값에서 나옵니다.
+# 커넥션 풀입니다. 실시간 lane 이 동시에 끌 수 있는 회의 수가 여기서 유도됩니다.
 database:
   pool_size: 5
   max_overflow: 10
 
-# 실시간 lane 이 언제 얼마나 끄는지입니다. 환경이 아니라 실측이 정합니다.
+# 실시간 lane 이 언제 얼마나 끄는지입니다. 상한은 조립에서 풀에 맞춰 한 번 더 잘립니다.
 live:
   max_concurrency: 4
-  safe_concurrency: 5
   token_threshold: 150
   time_threshold_seconds: 15.0
   poll_interval_seconds: 1.0
 
+# 전사 색인입니다.
+indexing:
+  max_chunk_size: 500
+
 # Langfuse 조회 상한입니다. 넘으면 아래 prompts 파일의 값으로 돕니다.
-prompts:
+prompt_fetch:
   timeout_seconds: 2
   max_retries: 1
 

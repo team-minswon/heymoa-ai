@@ -56,7 +56,7 @@ class ClassificationPolicy:
 class LiveContextSpec(NodeSpec):
     """실시간 맥락 분류 호출 자리입니다. 구조화 출력으로 받습니다."""
 
-    max_output_tokens: int = Field(gt=0)
+    output_token_limit: int = Field(gt=0)
     """reasoning tail 이 8초 cycle 을 넘지 않게 하는 상한입니다."""
 
     def required_capabilities(self) -> frozenset[Capability]:

@@ -54,7 +54,7 @@ def test_출력_상한이_다르면_모델_인스턴스를_나누어_씁니다()
     registry = _registry()
 
     default = registry.chat_model(_spec())
-    capped = registry.chat_model(_spec(), max_tokens=1024)
+    capped = registry.chat_model(_spec(), output_token_limit=1024)
 
-    assert capped is registry.chat_model(_spec(), max_tokens=1024)
+    assert capped is registry.chat_model(_spec(), output_token_limit=1024)
     assert default is not capped

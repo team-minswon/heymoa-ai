@@ -23,7 +23,7 @@ def build(
     *,
     timeout_seconds: float,
     max_retries: int | None = None,
-    max_tokens: int | None = None,
+    output_token_limit: int | None = None,
 ) -> BaseChatModel:
     """게이트웨이가 표준으로 받는 인자만 싣습니다.
 
@@ -42,7 +42,8 @@ def build(
         base_url=base_url,
         reasoning_effort=spec.effort.value,
         timeout=timeout_seconds,
-        max_tokens=max_tokens,
+        # 표면마다 이름이 다릅니다. Responses 본문에서는 `max_output_tokens` 가 됩니다.
+        max_tokens=output_token_limit,
         # **안 켜면 채팅 답이 사용자에게 한 글자도 안 갑니다.** 노드가 `ainvoke`로 부르는데,
         # 이 값이 없으면 모델이 토큰 콜백을 하나도 안 내서 그래프의 messages 스트림이 빕니다.
         streaming=True,

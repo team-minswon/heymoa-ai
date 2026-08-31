@@ -16,6 +16,9 @@ from heymoa.infrastructure import container
 from heymoa.infrastructure.config.settings import ObservabilitySettings, RuntimeSettings
 from heymoa.infrastructure.llm import drift
 from heymoa.infrastructure.llm.prompts import ProductionPrompts, PromptSource
+from heymoa.infrastructure.policies.loading import load_policies
+
+POLICIES = load_policies()
 
 
 def _observability(*, tracing: bool) -> ObservabilitySettings:
@@ -28,7 +31,9 @@ def _observability(*, tracing: bool) -> ObservabilitySettings:
 
 
 def test_추적을_안_켜면_대조_태스크를_안_띄운다() -> None:
-    audit = container._start_prompt_audit(_observability(tracing=False), {"chat/meeting": "본문"})
+    audit = container._start_prompt_audit(
+        _observability(tracing=False), POLICIES, {"chat/meeting": "본문"}
+    )
 
     assert audit is None
 
@@ -39,7 +44,9 @@ def test_container가_context_classifier_port를_서비스로_노출한다() -> 
 
 async def test_추적을_켜면_띄운_태스크가_취소로_조용히_끝난다() -> None:
     """조립이 나갈 때 취소합니다. 여기서 예외가 나오면 종료 경로가 시끄러워집니다."""
-    audit = container._start_prompt_audit(_observability(tracing=True), {"chat/meeting": "본문"})
+    audit = container._start_prompt_audit(
+        _observability(tracing=True), POLICIES, {"chat/meeting": "본문"}
+    )
     assert audit is not None
     audit.cancel()
 
@@ -57,7 +64,9 @@ async def test_대조는_요청_경로의_캐시된_원본을_안_쓴다(monkeyp
         seen.append(source)
 
     monkeypatch.setattr(drift, "watch", spy)
-    audit = container._start_prompt_audit(_observability(tracing=True), {"chat/meeting": "본문"})
+    audit = container._start_prompt_audit(
+        _observability(tracing=True), POLICIES, {"chat/meeting": "본문"}
+    )
     assert audit is not None
     await audit
 

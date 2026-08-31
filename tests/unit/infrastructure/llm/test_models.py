@@ -82,7 +82,7 @@ def test_요청_본문에_추론_강도가_실린다() -> None:
 
 def test_출력_토큰_상한이_payload에_실린다() -> None:
     """게이트웨이 모델 396개 중 385개가 `max_tokens`를 신고합니다."""
-    assert _payload(_model(max_tokens=1024))["max_output_tokens"] == 1024
+    assert _payload(_model(output_token_limit=1024))["max_output_tokens"] == 1024
 
 
 def test_키가_없으면_우리_이름으로_끊는다() -> None:

@@ -92,12 +92,12 @@ async def container(
     policy = policies or load_policies()
     # 로그 설정은 여기서 하지 않습니다. 이 함수는 lifespan에서 열리는데 그때는 uvicorn이
     # 이미 기동 로그를 찍었습니다. 진입점이 import 시점에 겁니다 (`presentation/app.py`).
-    engine = create_engine(resolved.database.url, echo=resolved.database.echo)
+    engine = create_engine(resolved.database.url, policy.database, echo=resolved.database.echo)
     pool = create_checkpoint_pool(resolved.database.url)
     server = build_server_client(resolved.server)
     fallbacks = policy.prompt_fallbacks
-    prompts = build_prompts(resolved.observability, fallbacks)
-    audit = _start_prompt_audit(resolved.observability, fallbacks)
+    prompts = build_prompts(resolved.observability, policy, fallbacks)
+    audit = _start_prompt_audit(resolved.observability, policy, fallbacks)
     worker: asyncio.Task[None] | None = None
     try:
         await pool.open(wait=True)
@@ -110,9 +110,7 @@ async def container(
         assembled = _assemble(resolved, policy, engine, server, checkpointer, prompts, tokenizer)
         worker = _start_live_dispatch(
             resolved.runtime,
-            lambda: live_dispatch(
-                resolved, engine, server, assembled.context_classifier, tokenizer
-            ),
+            lambda: live_dispatch(policy, engine, server, assembled.context_classifier, tokenizer),
         )
         yield assembled
     finally:
@@ -126,6 +124,7 @@ async def container(
 
 def _start_prompt_audit(
     settings: ObservabilitySettings,
+    policies: Policies,
     fallbacks: Mapping[str, str],
 ) -> asyncio.Task[None] | None:
     """Langfuse를 켠 환경에서만, 코드와 production이 갈렸는지 주기로 봅니다.
@@ -137,7 +136,7 @@ def _start_prompt_audit(
     """
     if not settings.tracing_enabled:
         return None
-    return asyncio.create_task(drift.watch(ProductionPrompts(), fallbacks))
+    return asyncio.create_task(drift.watch(ProductionPrompts(policies.prompt_fetch), fallbacks))
 
 
 def _start_live_dispatch(

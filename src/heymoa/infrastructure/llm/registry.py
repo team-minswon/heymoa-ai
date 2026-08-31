@@ -25,9 +25,9 @@ class ModelRegistry:
         spec: NodeSpec,
         *,
         max_retries: int | None = None,
-        max_tokens: int | None = None,
+        output_token_limit: int | None = None,
     ) -> BaseChatModel:
-        key = (spec.model, spec.effort.value, max_retries, max_tokens)
+        key = (spec.model, spec.effort.value, max_retries, output_token_limit)
         if key not in self._models:
             self._models[key] = models.build(
                 spec,
@@ -35,6 +35,6 @@ class ModelRegistry:
                 self._base_url,
                 timeout_seconds=self._timeout_seconds,
                 max_retries=max_retries,
-                max_tokens=max_tokens,
+                output_token_limit=output_token_limit,
             )
         return self._models[key]

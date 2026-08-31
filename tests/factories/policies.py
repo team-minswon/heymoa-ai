@@ -7,8 +7,17 @@
 from heymoa.application.policies.chat import ChatPolicy
 from heymoa.application.policies.sections import AnalysisLimits, AnalysisPolicy, SectionPolicy
 from heymoa.domain.entities.analysis import MAX_EVIDENCE
+from heymoa.infrastructure.policies.loading import load_policies
 
-__all__ = ["SECTION_KEYS", "analysis_policy", "chat_policy", "limits", "profile"]
+__all__ = [
+    "MAX_CONTEXT_SEGMENTS",
+    "POOL",
+    "SECTION_KEYS",
+    "analysis_policy",
+    "chat_policy",
+    "limits",
+    "profile",
+]
 
 SECTION_KEYS = ("overview", "action_items", "decisions")
 
@@ -72,3 +81,10 @@ def profile(**overrides: object) -> dict[str, object]:
         "orchestrator": {"model": "gpt-5", "prompt": "chat/scoped"},
         **overrides,
     }
+
+
+POOL = load_policies().database
+"""배포와 같은 커넥션 풀입니다. 테스트가 풀 크기를 따로 정하면 실제와 다른 조건이 됩니다."""
+
+MAX_CONTEXT_SEGMENTS = load_policies().live.max_context_segments
+"""배포와 같은 폭입니다. 넓게 주면 shortlist 와 렌더 입력이 실제보다 넓어집니다."""

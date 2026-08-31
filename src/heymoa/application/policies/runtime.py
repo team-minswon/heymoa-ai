@@ -2,7 +2,7 @@
 
 from pydantic import BaseModel, ConfigDict, Field
 
-__all__ = ["DatabasePolicy", "LiveLanePolicy", "PromptFetchPolicy"]
+__all__ = ["DatabasePolicy", "IndexingPolicy", "LiveLanePolicy", "PromptFetchPolicy"]
 
 
 class DatabasePolicy(BaseModel):
@@ -30,16 +30,8 @@ class LiveLanePolicy(BaseModel):
     """한 tick 이 동시에 끄는 회의 수입니다. **회의 수이지 커넥션 수가 아닙니다** —
     회의 하나가 advisory lock 을 cycle 내내 쥐고 그 안에서 원장 쓰기가 하나 더 씁니다.
 
-    **커넥션 풀이 지배 변수라 조립에서 한 번 더 잘립니다.** 풀보다 큰 값을 줘도 상한이
-    무의미해지지 않게 하려는 것입니다.
-    """
-
-    safe_concurrency: int = Field(gt=0)
-    """커넥션 풀이 감당하는 회의 수입니다. 위 값이 이보다 크면 조립에서 여기까지 잘립니다.
-
-    **정확히 얼마여야 할 이유는 없습니다.** 남는 몫이 채팅·분석에 모자라기 시작하면
-    내리고, 회의가 줄서서 밀리기 시작하면 풀과 함께 올립니다. 풀이 감당하는지는
-    manifest 가 대조합니다.
+    **조립이 커넥션 풀에 맞춰 한 번 더 자릅니다.** 여기 큰 값을 줘도 상한이 무의미해지지
+    않게 하려는 것입니다.
     """
 
     token_threshold: int = Field(gt=0)
@@ -47,10 +39,19 @@ class LiveLanePolicy(BaseModel):
     poll_interval_seconds: float = Field(gt=0)
 
 
+class IndexingPolicy(BaseModel):
+    """전사를 어떻게 쪼개 색인하나입니다."""
+
+    model_config = ConfigDict(frozen=True)
+
+    max_chunk_size: int = Field(gt=0)
+    """색인 조각의 토큰 상한입니다. 임베딩 모델이 바뀌면 같이 봅니다."""
+
+
 class PromptFetchPolicy(BaseModel):
     """Langfuse 에서 프롬프트를 당겨올 때의 상한입니다. 넘으면 코드에 담긴 fallback 으로 돕니다."""
 
     model_config = ConfigDict(frozen=True)
 
-    timeout_seconds: float = Field(gt=0)
+    timeout_seconds: int = Field(gt=0)
     max_retries: int = Field(ge=0)

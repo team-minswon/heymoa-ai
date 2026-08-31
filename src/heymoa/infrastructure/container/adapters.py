@@ -121,12 +121,16 @@ def build_server_client(settings: ServerSettings) -> httpx.AsyncClient:
     )
 
 
-def build_prompts(settings: ObservabilitySettings, fallbacks: Mapping[str, str]) -> PromptSource:
+def build_prompts(
+    settings: ObservabilitySettings, policies: Policies, fallbacks: Mapping[str, str]
+) -> PromptSource:
     """Langfuse를 안 켰으면 yml의 값이 곧 프롬프트입니다.
 
     켰으면 yml이 fallback이 됩니다. 조회가 실패해도 기동이 안 막히는 이유입니다.
     """
-    return LangfusePrompts(fallbacks) if settings.tracing_enabled else StaticPrompts(fallbacks)
+    if not settings.tracing_enabled:
+        return StaticPrompts(fallbacks)
+    return LangfusePrompts(fallbacks, policies.prompt_fetch)
 
 
 def build_host_of(url: str) -> str:

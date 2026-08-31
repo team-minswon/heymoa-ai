@@ -43,9 +43,9 @@ from heymoa.infrastructure.tools import default_catalog
 from heymoa.infrastructure.tools.catalog import ToolDeps
 from heymoa.presentation.app import create_app
 from heymoa.presentation.services import Services
+from tests.factories.policies import POOL
 
 __all__ = [
-    "MAX_CHUNK_SIZE",
     "SERVER_ORIGIN",
     "TOKEN",
     "FakeEmbeddings",
@@ -76,9 +76,11 @@ class FakeEmbeddings:
         return [1.0 if "결제" in text else 0.0, 1.0, *([0.0] * (DIMENSIONS - 2))]
 
 
+EMBEDDING = load_policies().gateway.embedding
+INDEXING = load_policies().indexing
+INDEXING = load_policies().indexing
 SERVER_ORIGIN = "http://server"
 TOKEN = "internal-token"  # noqa: S105 — 테스트용 자리표시자입니다
-MAX_CHUNK_SIZE = 500
 
 
 class _FixedRegistry(ModelRegistry):
@@ -93,9 +95,9 @@ class _FixedRegistry(ModelRegistry):
         spec: Any,
         *,
         max_retries: int | None = None,
-        max_tokens: int | None = None,
+        output_token_limit: int | None = None,
     ) -> Any:
-        del spec, max_retries, max_tokens
+        del spec, max_retries, output_token_limit
         return self._model
 
 
@@ -111,7 +113,7 @@ async def assembled(
     analyzer: Any = None,
 ) -> AsyncGenerator[Services]:
     """`container()`가 엮는 것을 같은 순서로 엮습니다. 밖으로 나가는 넷만 대역입니다."""
-    engine = create_engine(database_url)
+    engine = create_engine(database_url, POOL)
     pool = create_checkpoint_pool(database_url)
     client = httpx.AsyncClient(
         base_url=SERVER_ORIGIN,
@@ -167,7 +169,7 @@ def _services(
         list,
     )
     indexing = TranscriptIndexingService(
-        store, TiktokenMeasure("text-embedding-3-small"), MAX_CHUNK_SIZE
+        store, TiktokenMeasure(EMBEDDING.model), INDEXING.max_chunk_size
     )
     return Services(
         analyze=TranscriptAnalysisService(

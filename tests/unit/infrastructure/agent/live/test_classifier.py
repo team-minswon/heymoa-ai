@@ -484,9 +484,9 @@ async def test_production_factory는_canonical_model과_tokenizer를_같이_조�
             spec: NodeSpec,
             *,
             max_retries: int | None = None,
-            max_tokens: int | None = None,
+            output_token_limit: int | None = None,
         ) -> BaseChatModel:
-            self.requests.append((spec, max_retries, max_tokens))
+            self.requests.append((spec, max_retries, output_token_limit))
             return cast(BaseChatModel, model)
 
     registry = RecordingRegistry()
@@ -498,7 +498,7 @@ async def test_production_factory는_canonical_model과_tokenizer를_같이_조�
 
     result = await classifier.classify(_snapshot(), run_key="0K9GVJT2C4Q2A")
 
-    assert registry.requests == [(DEPLOYED, 0, DEPLOYED.max_output_tokens)]
+    assert registry.requests == [(DEPLOYED, 0, DEPLOYED.output_token_limit)]
     assert DEPLOYED.effort is Effort.NONE, (
         "추론을 끕니다 — `low` 로 재봤을 때 reasoning_tokens 가 0 이었습니다"
     )
@@ -516,9 +516,9 @@ async def test_production_factory는_주입한_tokenizer를_graph와_공유한�
             _spec: NodeSpec,
             *,
             max_retries: int | None = None,
-            max_tokens: int | None = None,
+            output_token_limit: int | None = None,
         ) -> BaseChatModel:
-            assert (max_retries, max_tokens) == (0, DEPLOYED.max_output_tokens)
+            assert (max_retries, output_token_limit) == (0, DEPLOYED.output_token_limit)
             return cast(BaseChatModel, model)
 
     classifier = build_live_context_classifier(

@@ -227,7 +227,7 @@ def build_live_context_classifier(
         # cycle 마다 같습니다. 계측용 override 이고 배포값은 12 입니다.
         policy = replace(policy, max_shortlist_items=shortlist_items)
     return LiveContextClassifier(
-        models.chat_model(spec, max_retries=0, max_tokens=spec.max_output_tokens),
+        models.chat_model(spec, max_retries=0, output_token_limit=spec.output_token_limit),
         spec,
         prompts,
         tokenizer or TiktokenCodec(),

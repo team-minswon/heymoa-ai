@@ -101,7 +101,7 @@ def main() -> None:
             settings.llm.base_url,
             timeout_seconds=load_policies().gateway.request_timeout_seconds,
         ),
-        LangfusePrompts(fallbacks)
+        LangfusePrompts(fallbacks, load_policies().prompt_fetch)
         if settings.observability.tracing_enabled
         else StaticPrompts(fallbacks),
         observability.build_callback_factory(settings.observability),

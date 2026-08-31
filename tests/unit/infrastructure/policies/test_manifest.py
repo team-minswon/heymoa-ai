@@ -69,11 +69,12 @@ database:
   max_overflow: 10
 live:
   max_concurrency: 4
-  safe_concurrency: 5
   token_threshold: 150
   time_threshold_seconds: 15.0
   poll_interval_seconds: 1.0
-prompts:
+indexing:
+  max_chunk_size: 500
+prompt_fetch:
   timeout_seconds: 2
   max_retries: 1
 policies:

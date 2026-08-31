@@ -12,16 +12,20 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 from importlib import resources
 from pathlib import Path
-from typing import Self
 
 import yaml
-from pydantic import BaseModel, ConfigDict, RootModel, model_validator
+from pydantic import BaseModel, ConfigDict, RootModel
 
 from heymoa.application.policies.chat import ChatPolicy
 from heymoa.application.policies.classification import LiveContextPolicy
 from heymoa.application.policies.gateway import GatewayPolicy
 from heymoa.application.policies.nodes import ModelSpec
-from heymoa.application.policies.runtime import DatabasePolicy, LiveLanePolicy, PromptFetchPolicy
+from heymoa.application.policies.runtime import (
+    DatabasePolicy,
+    IndexingPolicy,
+    LiveLanePolicy,
+    PromptFetchPolicy,
+)
 from heymoa.application.policies.sections import AnalysisPolicy
 
 __all__ = ["MANIFEST_FILE", "Manifest", "Policies", "load_policies"]
@@ -46,22 +50,9 @@ class Manifest(BaseModel):
     gateway: GatewayPolicy
     database: DatabasePolicy
     live: LiveLanePolicy
-    prompts: PromptFetchPolicy
+    indexing: IndexingPolicy
+    prompt_fetch: PromptFetchPolicy
     policies: PolicyFiles
-
-    @model_validator(mode="after")
-    def _lane_leaves_room_for_the_others(self) -> Self:
-        """회의 하나가 커넥션을 최대 둘 씁니다 — advisory lock 과 원장 쓰기입니다.
-
-        lane 이 풀을 다 먹으면 원장 쓰기가 커넥션을 기다리는데 그 쓰기가 끝나야 lock 이
-        풀려서 전부 timeout 되고, 같은 engine 을 쓰는 채팅·분석까지 굶습니다.
-        """
-        if self.live.safe_concurrency * 2 >= self.database.capacity:
-            raise ValueError(
-                f"실시간 lane 상한이 커넥션 풀을 다 먹습니다: "
-                f"safe_concurrency={self.live.safe_concurrency} pool={self.database.capacity}"
-            )
-        return self
 
 
 @dataclass(frozen=True, slots=True)
@@ -71,6 +62,7 @@ class Policies:
     gateway: GatewayPolicy
     database: DatabasePolicy
     lane: LiveLanePolicy
+    indexing: IndexingPolicy
     prompt_fetch: PromptFetchPolicy
     chat: ChatPolicy
     analysis: AnalysisPolicy
@@ -104,7 +96,8 @@ def load_policies(path: Path | None = None) -> Policies:
         gateway=manifest.gateway,
         database=manifest.database,
         lane=manifest.live,
-        prompt_fetch=manifest.prompts,
+        indexing=manifest.indexing,
+        prompt_fetch=manifest.prompt_fetch,
         chat=_load(ChatPolicy, files.chat, beside),
         analysis=_load(AnalysisPolicy, files.analysis, beside),
         live=_load(LiveContextPolicy, files.live, beside),

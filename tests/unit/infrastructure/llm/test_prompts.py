@@ -10,10 +10,9 @@ import pytest
 from langchain_core.messages import AIMessage, HumanMessage, SystemMessage
 from langchain_core.runnables import Runnable, RunnableLambda
 
+from heymoa.application.policies.runtime import PromptFetchPolicy
 from heymoa.infrastructure.llm import prompts as prompts_module
 from heymoa.infrastructure.llm.prompts import (
-    FETCH_TIMEOUT_SECONDS,
-    MAX_RETRIES,
     LangfusePrompts,
     ProductionPrompts,
     ResolvedPrompt,
@@ -23,6 +22,7 @@ from heymoa.infrastructure.llm.prompts import (
     instructions,
 )
 
+FETCH = PromptFetchPolicy(timeout_seconds=2, max_retries=1)
 FALLBACKS = {"chat/meeting": "코드-상수"}
 
 
@@ -64,7 +64,7 @@ def _langfuse(
 ) -> tuple[LangfusePrompts, dict[str, Any]]:
     seen: dict[str, Any] = {}
     monkeypatch.setattr(prompts_module, "get_client", lambda: _Client(prompt, seen))
-    return LangfusePrompts(FALLBACKS), seen
+    return LangfusePrompts(FALLBACKS, FETCH), seen
 
 
 async def test_링크로_client_객체를_그대로_준다(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -83,8 +83,8 @@ async def test_조회_인자가_계약대로다(monkeypatch: pytest.MonkeyPatch)
 
     assert (seen["label"], seen["type"], seen["fallback"]) == ("production", "text", "코드-상수")
     assert (seen["max_retries"], seen["fetch_timeout_seconds"]) == (
-        MAX_RETRIES,
-        FETCH_TIMEOUT_SECONDS,
+        FETCH.max_retries,
+        FETCH.timeout_seconds,
     )
 
 
@@ -115,7 +115,7 @@ async def test_대조용_원본은_캐시를_건너뛴다(monkeypatch: pytest.Mo
         prompts_module, "get_client", lambda: _Client(_Prompt("값", is_fallback=False), seen)
     )
 
-    await ProductionPrompts().resolve("chat/meeting")
+    await ProductionPrompts(FETCH).resolve("chat/meeting")
 
     assert seen["cache_ttl_seconds"] == 0
 
@@ -127,7 +127,7 @@ async def test_대조용_원본은_fallback을_안_준다(monkeypatch: pytest.Mo
         prompts_module, "get_client", lambda: _Client(_Prompt("값", is_fallback=False), seen)
     )
 
-    await ProductionPrompts().resolve("chat/meeting")
+    await ProductionPrompts(FETCH).resolve("chat/meeting")
 
     assert "fallback" not in seen
 
@@ -140,7 +140,7 @@ async def test_대조용_원본은_조회가_실패하면_예외를_낸다() -> 
             raise RuntimeError(name)
 
     with pytest.raises(RuntimeError):
-        await ProductionPrompts(_Broken()).resolve("chat/meeting")
+        await ProductionPrompts(FETCH, client=_Broken()).resolve("chat/meeting")
 
 
 async def test_대조용_원본은_받은_클라이언트를_쓴다() -> None:
@@ -148,7 +148,7 @@ async def test_대조용_원본은_받은_클라이언트를_쓴다() -> None:
     seen: dict[str, Any] = {}
     prompt = _Prompt("langfuse-에서-온-값", is_fallback=False)
 
-    resolved = await ProductionPrompts(_Client(prompt, seen)).resolve("chat/meeting")
+    resolved = await ProductionPrompts(FETCH, client=_Client(prompt, seen)).resolve("chat/meeting")
 
     assert (resolved.text, resolved.langfuse_prompt) == ("langfuse-에서-온-값", prompt)
 

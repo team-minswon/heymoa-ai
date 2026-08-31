@@ -108,9 +108,10 @@ def build_models(settings: Settings) -> ModelRegistry:
 
 def build_prompts(settings: Settings) -> PromptSource:
     """**Langfuse를 켜면 평가가 production 프롬프트를 검증합니다.**"""
-    fallbacks = load_policies().prompt_fallbacks
+    policies = load_policies()
+    fallbacks = policies.prompt_fallbacks
     if settings.observability.tracing_enabled:
-        return LangfusePrompts(fallbacks)
+        return LangfusePrompts(fallbacks, policies.prompt_fetch)
     return StaticPrompts(fallbacks)
 
 
