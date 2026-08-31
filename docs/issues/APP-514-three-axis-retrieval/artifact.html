@@ -94,18 +94,19 @@ footer { margin-top: 48px; color: var(--muted); font-size: 13px; border-top: 1px
     <tr><td>채팅 검색 회귀 없음</td><td class="mono">tools -k transcript</td><td class="pass">4 passed</td></tr>
     <tr><td>단위 표·색인 실동작 (커버리지·멱등 포함)</td><td class="mono">integration 2파일</td><td class="pass">26 passed</td></tr>
     <tr><td>옛 표 참조 0건</td><td class="mono">grep transcript_embeddings src/</td><td class="pass">0건</td></tr>
-    <tr><td>검사 넷 전체</td><td class="mono">ruff · mypy · lint-imports · pytest</td><td class="pass">2,022 passed</td></tr>
+    <tr><td>검사 넷 전체</td><td class="mono">ruff · mypy · lint-imports · pytest</td><td class="pass">2,111 passed</td></tr>
+    <tr><td>codex 적대 리뷰</td><td class="mono">13회차 · 실결함 25건 수정</td><td class="pass">P1·P2 0건</td></tr>
     <tr><td>eval 병합 전후 비교 (retrieval 품질)</td><td class="mono">pytest -m eval retrieval</td><td class="pass">회귀 없음</td></tr>
     <tr><td>pair — 3축 apply 통과 · 기존 선별과 대조 실측</td><td class="mono">pytest -m "pair and not eval"</td><td class="hold">보류 — heymoa-app:local 이미지 필요</td></tr>
   </table>
   </div>
 
-  <h2>tester가 잡고 고친 결함</h2>
+  <h2>tester와 리뷰가 잡은 결함 (전부 수정·테스트 고정)</h2>
   <ul>
-    <li>커버리지 판정이 전사의 끝을 안 봐 꼬리 유실이 은폐되던 것 → segment_id 포함 관계로 재판정</li>
-    <li>구멍 회의에서 검색이 같은 내용을 두 벌 내던 것 → 전량 재색인 시 kind 불문 삭제</li>
-    <li>같은 피드 페이지의 REAFFIRM 근거 유실 → revision 조건 완화 (질의 수 상수 유지)</li>
-    <li>"색인이 앞선" 후보를 "밀림"으로 오진하던 지표 → status 구분</li>
+    <li><b>회의를 죽이던 것</b> — 처리 완료 회의의 마지막 후보 미소비, 기존 회의 전체 백필 폭탄, 인증·계약 실패 삼킴, 파괴적 마이그레이션의 배포 규약 위반</li>
+    <li><b>조용히 데이터를 잃던 것</b> — 커버리지 판정의 구멍 셋(끝·축소·임베딩, 최종형 "집합 동등+임베딩 완비"로 접음), 배포 교체 창의 쓰기·삭제 유실, REAFFIRM 근거 유실, 후보-배치 연결의 순서 경쟁</li>
+    <li><b>돈이 새던 것</b> — 결정적 임베딩 실패의 무한 유료 재시도(행 단위 포기로 회수), 429에 63건 연타</li>
+    <li><b>spec 미구현</b> — 배치 유사 순간의 명제 되살리기 축이 빠져 있던 것</li>
   </ul>
 
   <h2>남은 것</h2>
