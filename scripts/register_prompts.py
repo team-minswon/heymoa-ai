@@ -17,7 +17,7 @@ from typing import Any
 from heymoa.infrastructure.config.settings import ObservabilitySettings
 from heymoa.infrastructure.llm import drift
 from heymoa.infrastructure.llm.prompts import ProductionPrompts
-from heymoa.infrastructure.policies.loading import load_prompts
+from heymoa.infrastructure.policies.loading import load_policies
 
 
 def _upsert(client: Any, name: str, content: str) -> str:
@@ -75,7 +75,7 @@ def main(argv: Sequence[str] | None = None) -> int:
 
     # **원본은 `prompts.yml`입니다.** 이름과 본문이 거기 한 벌로 있어서, 올리는 쪽이
     # 목록을 따로 갖지 않습니다. 갖는 순간 둘이 갈라집니다.
-    fallbacks = load_prompts()
+    fallbacks = load_policies().prompt_fallbacks
     if args.check:
         return _check(client, fallbacks)
     _register(client, fallbacks)

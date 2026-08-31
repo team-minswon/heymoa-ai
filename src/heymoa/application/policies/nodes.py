@@ -4,7 +4,15 @@ from enum import StrEnum
 
 from pydantic import BaseModel, ConfigDict, Field
 
-__all__ = ["Effort", "NodeSpec"]
+__all__ = ["Capability", "Effort", "ModelSpec", "NodeSpec"]
+
+
+class Capability(StrEnum):
+    """자리가 모델에게 요구하는 기능입니다. 값은 게이트웨이가 신고하는 파라미터 이름입니다."""
+
+    STRUCTURED_OUTPUTS = "structured_outputs"
+    TOOLS = "tools"
+    REASONING = "reasoning_effort"
 
 
 class Effort(StrEnum):
@@ -23,9 +31,31 @@ class Effort(StrEnum):
     HIGH = "high"
 
 
-class NodeSpec(BaseModel):
+class ModelSpec(BaseModel):
+    """모델 하나를 가리키는 자리입니다. 추론도 프롬프트도 없는 임베딩이 여기서 멈춥니다."""
+
     model_config = ConfigDict(frozen=True)
 
-    model: str = Field(min_length=1)
+    model: str = Field(
+        min_length=1,
+        description="게이트웨이 slug 입니다. 접두사가 provider 소유자입니다.",
+    )
+
+    def required_capabilities(self) -> frozenset[Capability]:
+        """이 자리가 모델에게 요구하는 기능입니다. 기동 검증이 게이트웨이 신고와 대조합니다.
+
+        인스턴스 메서드입니다 — 요구가 설정값에 따라 달라지는 자리가 있습니다.
+        """
+        return frozenset()
+
+
+class NodeSpec(ModelSpec):
+    """추론 강도와 프롬프트가 붙는 호출 자리입니다."""
+
     effort: Effort = Effort.MEDIUM
     prompt: str = Field(min_length=1)
+
+    def required_capabilities(self) -> frozenset[Capability]:
+        if self.effort is Effort.NONE:
+            return super().required_capabilities()
+        return super().required_capabilities() | {Capability.REASONING}

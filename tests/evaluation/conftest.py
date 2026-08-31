@@ -26,7 +26,7 @@ from heymoa.infrastructure.policies.live import (
     LIVE_CONTEXT_NODE,
     configured_model_version,
 )
-from heymoa.infrastructure.policies.loading import load_analysis_policy, load_prompts
+from heymoa.infrastructure.policies.loading import load_policies
 from tests.evaluation.analysis.loading import CASES
 from tests.evaluation.chatbot.harness import TurnRun, build_models, build_prompts, run_case
 from tests.evaluation.chatbot.loading import ChatCase
@@ -65,7 +65,7 @@ def analyzer() -> Iterator[LangGraphAnalyzer]:
     # 프롬프트 소스를 넘겨야 eval이 Langfuse production 프롬프트를 검증합니다.
     # 키가 없으면 `StaticPrompts`라 yml이 곧 프롬프트인, 지금과 같은 동작입니다.
     yield LangGraphAnalyzer(
-        load_analysis_policy(),
+        load_policies().analysis,
         build_models(settings),
         build_prompts(settings),
         observability.build_callback_factory(settings.observability),
@@ -132,7 +132,7 @@ def live_context_classifier(live_context_case_set: AnnotatedCaseSet) -> ContextC
     api_key = settings.api_key.get_secret_value()
     require_api_key(api_key)
     policy = ClassificationPolicy()
-    prompts = load_prompts()
+    prompts = load_policies().prompt_fallbacks
     tokenizer = TiktokenCodec()
     prompt_sha = hashlib.sha256(prompts[policy.prompt].encode()).hexdigest()
     pins = EvaluationPins(

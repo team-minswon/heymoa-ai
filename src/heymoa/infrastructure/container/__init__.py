@@ -47,9 +47,7 @@ from heymoa.infrastructure.persistence.checkpoints import (
     create_checkpointer,
 )
 from heymoa.infrastructure.persistence.engine import create_engine
-from heymoa.infrastructure.policies.loading import (
-    load_prompts,
-)
+from heymoa.infrastructure.policies.loading import load_policies
 from heymoa.infrastructure.workers.live_dispatch import LiveDispatchWorker
 
 __all__ = ["Container", "Settings", "container"]
@@ -85,7 +83,7 @@ async def container(settings: Settings | None = None) -> AsyncGenerator[Containe
     engine = create_engine(resolved.database.url, echo=resolved.database.echo)
     pool = create_checkpoint_pool(resolved.database.url)
     server = build_server_client(resolved.server)
-    fallbacks = load_prompts()
+    fallbacks = load_policies().prompt_fallbacks
     prompts = build_prompts(resolved.observability, fallbacks)
     audit = _start_prompt_audit(resolved.observability, fallbacks)
     worker: asyncio.Task[None] | None = None

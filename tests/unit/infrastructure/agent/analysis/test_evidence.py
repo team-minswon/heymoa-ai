@@ -21,7 +21,7 @@ from heymoa.infrastructure.agent.analysis.section import (
 )
 from heymoa.infrastructure.agent.analysis.state import SECTIONS, TRANSCRIPT
 from heymoa.infrastructure.observability import ANALYSIS, TurnMetrics
-from heymoa.infrastructure.policies.loading import load_analysis_policy
+from heymoa.infrastructure.policies.loading import load_policies
 from tests.doubles.models import Structured, reply
 from tests.doubles.ports import Prompts
 from tests.factories.policies import limits
@@ -214,7 +214,7 @@ def test_구조화_출력_스키마가_항목_개수를_막는다() -> None:
 
 def test_배포_정책이_개요는_다섯_실행항목과_결정은_열둘까지_보존한다() -> None:
     """긴 회의의 결정이 7개 상한을 채우면 뒤의 MUST가 구조적으로 사라집니다."""
-    policy = load_analysis_policy()
+    policy = load_policies().analysis
 
     actual = {
         section.key: section_schema(policy.limits_for(section)).model_json_schema()["properties"][

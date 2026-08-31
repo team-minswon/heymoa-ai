@@ -19,12 +19,12 @@ from collections.abc import Callable
 from typing import Any
 
 from heymoa.infrastructure.container import Settings
-from heymoa.infrastructure.policies.loading import load_analysis_policy
+from heymoa.infrastructure.policies.loading import load_policies
 from scripts.register_datasets import require_synced
 
 DATASET_NAME = "analysis-golden"
 
-SECTIONS = load_analysis_policy().sections
+SECTIONS = load_policies().analysis.sections
 """분석 항목입니다. 원본은 `sections.yml`이고 순서가 run 이름을 정합니다."""
 
 
@@ -90,12 +90,12 @@ def main() -> None:
     from heymoa.infrastructure.agent.analysis.analyzer import LangGraphAnalyzer
     from heymoa.infrastructure.llm.prompts import LangfusePrompts, StaticPrompts
     from heymoa.infrastructure.llm.registry import ModelRegistry
-    from heymoa.infrastructure.policies.loading import load_prompts
+    from heymoa.infrastructure.policies.loading import load_policies
 
     # 콜백 팩토리가 전역 Langfuse 클라이언트를 초기화합니다.
-    fallbacks = load_prompts()
+    fallbacks = load_policies().prompt_fallbacks
     analyzer = LangGraphAnalyzer(
-        load_analysis_policy(),
+        load_policies().analysis,
         ModelRegistry(settings.llm.api_key.get_secret_value(), settings.llm.api_base),
         LangfusePrompts(fallbacks)
         if settings.observability.tracing_enabled

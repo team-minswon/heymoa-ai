@@ -1,0 +1,17 @@
+# 실시간 맥락 분류가 어느 모델로 도는지입니다.
+#
+# **강도가 `none` 입니다.** 추론을 끕니다. `low` 로 재봤을 때 `reasoning_tokens` 가 0
+# 이었습니다 — 이 판단에는 애초에 추론 토큰을 안 쓰고 있었습니다. 사고가 일어나는 자리는
+# 출력 스키마의 `analysis` 필드 하나뿐이고, 프롬프트가 거기에 무엇을 쓸지 지시합니다.
+# 추론을 켜 두면 같은 일을 두 곳에서 하면서 보이지 않는 쪽에 돈을 냅니다.
+#
+# 실측(같은 표본 628 cycle)에서 `none` 이 `low` 보다 검출 14%, 델타 15% 많고 지연 11%
+# 낮았습니다. 많이 내는 게 좋은지는 품질 척도가 있어야 정해지므로 열린 질문으로 둡니다.
+# `minimal` 은 이 모델이 안 받습니다 — none·low·medium·high 입니다.
+context:
+  model: openai/gpt-5.6-luna
+  effort: none
+  prompt: live/context
+  max_completion_tokens: 1024
+
+max_context_segments: 40

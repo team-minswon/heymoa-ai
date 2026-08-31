@@ -27,7 +27,7 @@ from typing import Any
 from uuid import uuid4
 
 from heymoa.application.policies.nodes import Effort
-from heymoa.infrastructure.policies.loading import load_chat_policy
+from heymoa.infrastructure.policies.loading import load_policies
 
 MESSAGE = "이 회의에서 정해진 것을 세 줄로 정리해 주세요."
 METRIC_LOGGER = "heymoa.infrastructure.observability.metrics"
@@ -98,7 +98,7 @@ async def _turn(cell: Cell, workspace_id: str) -> None:
     from heymoa.domain.entities.chat import ChatTurn
     from heymoa.infrastructure import container as container_module
 
-    policy = _tweaked(load_chat_policy(), cell)
+    policy = _tweaked(load_policies().chat, cell)
     # 조립이 읽는 정책을 이 턴 동안만 갈아 끼웁니다. `profiles.yml`은 안 건드립니다.
     original = getattr(container_module, "load_chat_policy")  # noqa: B009
     setattr(container_module, "load_chat_policy", lambda *_, **__: policy)  # noqa: B010

@@ -29,10 +29,7 @@ from heymoa.infrastructure.persistence.locks import PgSingleFlight, PgTurnLock
 from heymoa.infrastructure.persistence.search import (
     PgTranscriptIndex,
 )
-from heymoa.infrastructure.policies.loading import (
-    load_analysis_policy,
-    load_chat_policy,
-)
+from heymoa.infrastructure.policies.loading import load_policies
 from heymoa.infrastructure.server.context_source import HttpContextSource
 from heymoa.infrastructure.server.live_context import HttpLiveContext
 from heymoa.infrastructure.server.live_context_payload import CanonicalApplyPayloadCodec
@@ -85,7 +82,7 @@ def build_chat(
     tracing: observability.Callbacks,
 ) -> ChatMessageService:
     runner = LangGraphAgentRunner(
-        load_chat_policy(),
+        load_policies().chat,
         models,
         prompts,
         default_catalog(),
@@ -114,7 +111,7 @@ def build_analysis(
         settings.runtime.max_chunk_size,
     )
     return TranscriptAnalysisService(
-        LangGraphAnalyzer(load_analysis_policy(), models, prompts, tracing),
+        LangGraphAnalyzer(load_policies().analysis, models, prompts, tracing),
         PgAnalysisArchive(create_session_factory(engine)),
         HttpAnalysisNotifier(server),
         indexing,

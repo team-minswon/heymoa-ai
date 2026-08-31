@@ -42,7 +42,7 @@ from heymoa.infrastructure.llm.tokenizer import TiktokenCodec
 from heymoa.infrastructure.observability.live_classifier import LiveClassifierObserver
 from heymoa.infrastructure.observability.metrics import cache_tokens
 from heymoa.infrastructure.policies.live import LIVE_CONTEXT_NODE
-from heymoa.infrastructure.policies.loading import load_prompts
+from heymoa.infrastructure.policies.loading import load_policies
 from tests.replay.session import ReplayReport, Utterance, replay_session
 
 _ARMS: dict[str, tuple[int, float]] = {
@@ -557,7 +557,7 @@ def _live_classifier(
     return (
         build_live_context_classifier(
             ModelRegistry(api_key),
-            StaticPrompts(load_prompts()),
+            StaticPrompts(load_policies().prompt_fallbacks),
             model_observer=observer,
             effort=effort,
             shortlist_items=shortlist,

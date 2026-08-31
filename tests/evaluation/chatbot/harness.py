@@ -41,7 +41,7 @@ from heymoa.infrastructure.container import Settings
 from heymoa.infrastructure.external.http import Transport
 from heymoa.infrastructure.llm.prompts import LangfusePrompts, PromptSource, StaticPrompts
 from heymoa.infrastructure.llm.registry import ModelRegistry
-from heymoa.infrastructure.policies.loading import load_chat_policy, load_prompts
+from heymoa.infrastructure.policies.loading import load_policies
 from heymoa.infrastructure.server.context_source import HttpContextSource
 from heymoa.infrastructure.tools import default_catalog
 from heymoa.infrastructure.tools.catalog import ToolDeps
@@ -103,7 +103,7 @@ def build_models(settings: Settings) -> ModelRegistry:
 
 def build_prompts(settings: Settings) -> PromptSource:
     """**Langfuse를 켜면 평가가 production 프롬프트를 검증합니다.**"""
-    fallbacks = load_prompts()
+    fallbacks = load_policies().prompt_fallbacks
     if settings.observability.tracing_enabled:
         return LangfusePrompts(fallbacks)
     return StaticPrompts(fallbacks)
@@ -283,7 +283,7 @@ async def run_case(case: ChatCase, settings: Settings) -> list[TurnRun]:
     callback_factory = observability.build_callback_factory(settings.observability)
     client = httpx.AsyncClient(transport=context_transport(case), base_url="http://server")
     runner = LangGraphAgentRunner(
-        load_chat_policy(),
+        load_policies().chat,
         build_models(settings),
         build_prompts(settings),
         default_catalog(),

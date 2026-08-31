@@ -7,7 +7,7 @@ from heymoa.infrastructure.agent.live.classifier import build_live_context_class
 from heymoa.infrastructure.config.settings import LlmSettings
 from heymoa.infrastructure.llm.prompts import StaticPrompts
 from heymoa.infrastructure.llm.registry import ModelRegistry
-from heymoa.infrastructure.policies.loading import load_prompts
+from heymoa.infrastructure.policies.loading import load_policies
 from tests.evaluation.execution import require_api_key
 from tests.evaluation.live_context.judge import JUDGE_SPEC, LiveContextJudge
 from tests.evaluation.live_context.public_smoke import (
@@ -27,7 +27,7 @@ async def test_public_live_context_smoke는_실제_openai로_공개_진단_datas
     require_api_key(api_key)
     if settings.api_base is not None:
         pytest.fail("실제 OpenAI smoke에서는 LLM_BASE_URL을 비워야 합니다")
-    prompts = load_prompts()
+    prompts = load_policies().prompt_fallbacks
     models = ModelRegistry(api_key)
     model_observer = PublicSmokeClassifierObserver()
     classifier = build_live_context_classifier(

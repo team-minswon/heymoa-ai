@@ -10,7 +10,7 @@ from typing import Self
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
-from heymoa.application.policies.nodes import NodeSpec
+from heymoa.application.policies.nodes import Capability, NodeSpec
 from heymoa.domain.entities.chat import ChatTurn
 
 __all__ = [
@@ -18,6 +18,7 @@ __all__ = [
     "ContextKind",
     "HistoryLimits",
     "IntentSpec",
+    "OrchestratorSpec",
     "ProfileSpec",
     "ProviderSpec",
     "ResolvedProfile",
@@ -94,12 +95,22 @@ class ProviderSpec(NodeSpec):
     """탈출 넷 중 둘이 데이터입니다. 나머지 둘(도구를 더 안 부름, 같은 인자로 같은
     도구를 다시 부름)은 판정이 표현식이라 코드가 봅니다."""
 
+    def required_capabilities(self) -> frozenset[Capability]:
+        return super().required_capabilities() | {Capability.TOOLS}
+
+
+class OrchestratorSpec(NodeSpec):
+    """라우터이면서 최종 답을 쓰는 자리입니다. 핸드오프도 도구라 도구 호출이 필요합니다."""
+
+    def required_capabilities(self) -> frozenset[Capability]:
+        return super().required_capabilities() | {Capability.TOOLS}
+
 
 class ProfileSpec(BaseModel):
     model_config = ConfigDict(frozen=True)
 
     context: ContextKind
-    orchestrator: NodeSpec
+    orchestrator: OrchestratorSpec
     """라우터이면서 최종 답을 쓰는 쪽입니다. 별도 프리앰블 노드는 없습니다 — 핸드오프
     도구를 부르기 전에 흘리는 텍스트가 그 역할을 하고, 도구를 안 부르면 그게 곧 답입니다."""
 

@@ -6,18 +6,12 @@ from heymoa.infrastructure.policies.live import (
     LIVE_SERVICE_TIER,
     configured_model_version,
 )
-from heymoa.infrastructure.policies.loading import (
-    load_analysis_policy,
-    load_chat_policy,
-    load_prompts,
-)
+from heymoa.infrastructure.policies.loading import load_policies
 
 __all__ = [
     "LIVE_CONTEXT_NODE",
     "LIVE_MAX_COMPLETION_TOKENS",
     "LIVE_SERVICE_TIER",
     "configured_model_version",
-    "load_analysis_policy",
-    "load_chat_policy",
-    "load_prompts",
+    "load_policies",
 ]

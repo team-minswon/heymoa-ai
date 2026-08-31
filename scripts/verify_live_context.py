@@ -72,7 +72,7 @@ from heymoa.infrastructure.llm.prompts import StaticPrompts
 from heymoa.infrastructure.llm.registry import ModelRegistry
 from heymoa.infrastructure.llm.tokenizer import TiktokenCodec
 from heymoa.infrastructure.policies.live import MAX_CONTEXT_SEGMENTS
-from heymoa.infrastructure.policies.loading import load_analysis_policy, load_prompts
+from heymoa.infrastructure.policies.loading import load_policies
 
 SPEAKER_QUERY = """
     SELECT j.stage,
@@ -489,7 +489,7 @@ async def main() -> int:
         raise SystemExit("LLM_API_KEY가 없습니다. 이 스크립트는 실제 모델을 부릅니다.")
 
     codec = TiktokenCodec()
-    prompts = StaticPrompts(load_prompts())
+    prompts = StaticPrompts(load_policies().prompt_fallbacks)
     models = ModelRegistry(os.environ["LLM_API_KEY"], os.environ.get("LLM_BASE_URL"))
 
     segments = source.segments
@@ -523,7 +523,7 @@ async def main() -> int:
         ),
         speaker_state=source.speaker_state,
     )
-    analyzer = LangGraphAnalyzer(load_analysis_policy(), models, prompts)
+    analyzer = LangGraphAnalyzer(load_policies().analysis, models, prompts)
     without = await analyzer.analyze(transcript, run_key=new_tsid().to_string())
     with_ledger = await analyzer.analyze(
         transcript, ledger=_domain_ledger(ledger), run_key=new_tsid().to_string()

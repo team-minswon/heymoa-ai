@@ -1,47 +1,116 @@
+"""정책 파일을 읽어 한 덩어리로 합성합니다.
+
+**manifest 하나가 정본이고 나머지는 그것이 가리킵니다.** 자리별 파일을 합치지 않는
+이유는, 합치면 자리 정의와 그 자리의 설정이 갈라져서 하나를 지웠을 때 다른 쪽이
+고아가 되기 때문입니다.
+
+환경변수는 여기서 안 읽습니다. 접속 정보와 시크릿은 `config/settings.py`가 읽고
+조립이 둘을 합칩니다 — 그래야 yml 에 자격 증명이 들어갈 자리가 안 생깁니다.
+"""
+
+from collections.abc import Mapping
+from dataclasses import dataclass
 from importlib import resources
 from pathlib import Path
+from typing import Self
 
 import yaml
-from pydantic import BaseModel, RootModel
+from pydantic import BaseModel, ConfigDict, RootModel, model_validator
 
 from heymoa.application.policies.chat import ChatPolicy
+from heymoa.application.policies.classification import LiveContextPolicy
+from heymoa.application.policies.gateway import GatewayPolicy
+from heymoa.application.policies.runtime import DatabasePolicy, LiveLanePolicy, PromptFetchPolicy
 from heymoa.application.policies.sections import AnalysisPolicy
 
-__all__ = [
-    "PROFILES_FILE",
-    "PROMPTS_FILE",
-    "SECTIONS_FILE",
-    "load_analysis_policy",
-    "load_chat_policy",
-    "load_prompts",
-]
+__all__ = ["MANIFEST_FILE", "Manifest", "Policies", "load_policies"]
 
-SECTIONS_FILE = "sections.yml"
-PROFILES_FILE = "profiles.yml"
-PROMPTS_FILE = "prompts.yml"
+MANIFEST_FILE = "heymoa.yml"
 
 
-def load_analysis_policy(path: Path | None = None) -> AnalysisPolicy:
-    return _load(AnalysisPolicy, SECTIONS_FILE, path)
+class PolicyFiles(BaseModel):
+    """자리별 정책 파일의 이름입니다. manifest 옆에서 찾습니다."""
+
+    model_config = ConfigDict(frozen=True)
+
+    chat: str
+    analysis: str
+    live: str
+    prompts: str
 
 
-def load_chat_policy(path: Path | None = None) -> ChatPolicy:
-    return _load(ChatPolicy, PROFILES_FILE, path)
+class Manifest(BaseModel):
+    model_config = ConfigDict(frozen=True)
+
+    gateway: GatewayPolicy
+    database: DatabasePolicy
+    live: LiveLanePolicy
+    prompts: PromptFetchPolicy
+    policies: PolicyFiles
+
+    @model_validator(mode="after")
+    def _lane_leaves_room_for_the_others(self) -> Self:
+        """회의 하나가 커넥션을 최대 둘 씁니다 — advisory lock 과 원장 쓰기입니다.
+
+        lane 이 풀을 다 먹으면 원장 쓰기가 커넥션을 기다리는데 그 쓰기가 끝나야 lock 이
+        풀려서 전부 timeout 되고, 같은 engine 을 쓰는 채팅·분석까지 굶습니다.
+        """
+        if self.live.safe_concurrency * 2 >= self.database.capacity:
+            raise ValueError(
+                f"실시간 lane 상한이 커넥션 풀을 다 먹습니다: "
+                f"safe_concurrency={self.live.safe_concurrency} pool={self.database.capacity}"
+            )
+        return self
 
 
-def load_prompts(path: Path | None = None) -> dict[str, str]:
-    return _load(PromptFallbacks, PROMPTS_FILE, path).root
+@dataclass(frozen=True, slots=True)
+class Policies:
+    """부르는 자리가 주입받는 것입니다. 어느 파일에서 왔는지는 여기서 사라집니다."""
+
+    gateway: GatewayPolicy
+    database: DatabasePolicy
+    lane: LiveLanePolicy
+    prompt_fetch: PromptFetchPolicy
+    chat: ChatPolicy
+    analysis: AnalysisPolicy
+    live: LiveContextPolicy
+    prompt_fallbacks: Mapping[str, str]
 
 
 class PromptFallbacks(RootModel[dict[str, str]]):
     pass
 
 
-def _load[P: BaseModel](policy: type[P], name: str, path: Path | None) -> P:
-    """`path`를 주면 그 파일을, 안 주면 패키지에 담긴 것을 읽습니다."""
-    raw = path.read_text(encoding="utf-8") if path else _packaged(name)
+def load_policies(path: Path | None = None) -> Policies:
+    """`path`를 주면 그 manifest 를, 안 주면 패키지에 담긴 것을 읽습니다."""
+    beside = path.parent if path else None
+    manifest = _parse(Manifest, _read(MANIFEST_FILE, beside) if path is None else _text(path))
+    files = manifest.policies
+    return Policies(
+        gateway=manifest.gateway,
+        database=manifest.database,
+        lane=manifest.live,
+        prompt_fetch=manifest.prompts,
+        chat=_load(ChatPolicy, files.chat, beside),
+        analysis=_load(AnalysisPolicy, files.analysis, beside),
+        live=_load(LiveContextPolicy, files.live, beside),
+        prompt_fallbacks=_load(PromptFallbacks, files.prompts, beside).root,
+    )
+
+
+def _load[P: BaseModel](policy: type[P], name: str, beside: Path | None) -> P:
+    return _parse(policy, _read(name, beside))
+
+
+def _parse[P: BaseModel](policy: type[P], raw: str) -> P:
     return policy.model_validate(yaml.safe_load(raw))
 
 
-def _packaged(name: str) -> str:
-    return resources.files(__package__).joinpath(name).read_text(encoding="utf-8")
+def _read(name: str, beside: Path | None) -> str:
+    if beside is None:
+        return resources.files(__package__).joinpath(name).read_text(encoding="utf-8")
+    return _text(beside / name)
+
+
+def _text(path: Path) -> str:
+    return path.read_text(encoding="utf-8")

@@ -1,7 +1,16 @@
 from dataclasses import dataclass
 from typing import Literal
 
-__all__ = ["ClassificationPolicy", "RetrievalScope"]
+from pydantic import BaseModel, ConfigDict, Field
+
+from heymoa.application.policies.nodes import Capability, NodeSpec
+
+__all__ = [
+    "ClassificationPolicy",
+    "LiveContextPolicy",
+    "LiveContextSpec",
+    "RetrievalScope",
+]
 
 type RetrievalScope = Literal["batch", "window+batch"]
 
@@ -42,3 +51,21 @@ class ClassificationPolicy:
     shortlist_version: str = "v3"
     """v3 는 축(최근·키워드·의미)을 RRF 로 합치는 판입니다. v1 의 가중합과 채널 쿼터를
     버렸습니다 — 상수 넷이 검증된 적이 없고 두 축이 상관돼 같은 것을 두 번 셌습니다."""
+
+
+class LiveContextSpec(NodeSpec):
+    """실시간 맥락 분류 호출 자리입니다. 구조화 출력으로 받습니다."""
+
+    max_completion_tokens: int = Field(gt=0)
+    """reasoning tail 이 8초 cycle 을 넘지 않게 하는 상한입니다."""
+
+    def required_capabilities(self) -> frozenset[Capability]:
+        return super().required_capabilities() | {Capability.STRUCTURED_OUTPUTS}
+
+
+class LiveContextPolicy(BaseModel):
+    model_config = ConfigDict(frozen=True)
+
+    context: LiveContextSpec
+    max_context_segments: int = Field(gt=0)
+    """batch 앞에 붙여 주는 이전 발화의 최대 개수입니다."""

@@ -35,11 +35,7 @@ from heymoa.infrastructure.persistence.search import (
     PgTranscriptIndex,
     PgVectorSearch,
 )
-from heymoa.infrastructure.policies.loading import (
-    load_analysis_policy,
-    load_chat_policy,
-    load_prompts,
-)
+from heymoa.infrastructure.policies.loading import load_policies
 from heymoa.infrastructure.server import INTERNAL_TOKEN_HEADER
 from heymoa.infrastructure.server.context_source import HttpContextSource
 from heymoa.infrastructure.server.notifier import HttpAnalysisNotifier
@@ -156,13 +152,13 @@ def _services(
     analyzer: Any,
 ) -> Services:
     models = _FixedRegistry(model)
-    prompts = StaticPrompts(load_prompts())
+    prompts = StaticPrompts(load_policies().prompt_fallbacks)
     sessions = create_session_factory(engine)
     vectors = embeddings or FakeEmbeddings()
     search = PgVectorSearch(sessions, vectors)
     store = PgTranscriptIndex(sessions, vectors)
     runner = LangGraphAgentRunner(
-        load_chat_policy(),
+        load_policies().chat,
         models,
         prompts,
         default_catalog(),
@@ -176,7 +172,7 @@ def _services(
     )
     return Services(
         analyze=TranscriptAnalysisService(
-            analyzer or LangGraphAnalyzer(load_analysis_policy(), models, prompts),
+            analyzer or LangGraphAnalyzer(load_policies().analysis, models, prompts),
             PgAnalysisArchive(create_session_factory(engine)),
             HttpAnalysisNotifier(notifier_client),
             indexing,
