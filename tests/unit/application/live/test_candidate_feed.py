@@ -4,8 +4,10 @@
 그것을 겨냥한 정정이 CREATE 중복으로 새로 섭니다.
 """
 
+import logging
 from collections.abc import Sequence
 from dataclasses import replace
+from typing import Any
 
 import pytest
 
@@ -432,3 +434,46 @@ async def test_오류_처리_실패를_그_회의의_error_type으로_접습니�
     report = await _service(feed, cursors).tick()
 
     assert report.notes[0].error_type == "RuntimeError"
+
+
+async def test_종결된_회의가_돌아와_다시_실패하면_로그가_다시_납니다(caplog: Any) -> None:
+    """**종결 전이에 억제 항목이 남습니다.**
+
+    404·차단으로 끝난 회의는 성공 경로의 pop 을 못 만나서, 그 항목이 프로세스 수명 동안
+    쌓입니다. lane 이 되살아나 같은 실패를 다시 내도 접힌 채라 로그가 안 납니다.
+    """
+    cursors = _FakeCursors([FeedPosition(NOTE, None)])
+    feed = _ScriptedFeed([LiveSnapshotStoppedError("404"), LiveSnapshotStoppedError("404")])
+    service = _service(feed, cursors)
+
+    await service.tick()
+    caplog.clear()
+    with caplog.at_level(logging.ERROR):
+        await service.tick()
+
+    assert "LiveSnapshotStoppedError" in caplog.text
+
+
+async def test_상한을_넘은_억제_항목은_오래된_것부터_버립니다(caplog: Any) -> None:
+    """**worker 하나가 회의 전부를 처리합니다.** 상한이 없으면 지나간 회의의 항목이
+    프로세스 수명 동안 남습니다 (`VectorCache.MAX_ENTRIES` 와 같은 이유)."""
+    notes = [
+        FeedPosition(parse_tsid("0K9GVJT2C4Q2A"), None),
+        FeedPosition(parse_tsid("0K9GVJT2C4Q2D"), None),
+        FeedPosition(parse_tsid("0K9GVJT2C4Q2E"), None),
+    ]
+    service = CandidateFeedService(
+        _ScriptedFeed([LiveRetryableError("5xx") for _ in range(6)]),
+        _FakeCursors(notes),
+        _FakeIndex(),
+        max_suppressed=2,
+    )
+
+    await service.tick()
+    caplog.clear()
+    with caplog.at_level(logging.ERROR):
+        await service.tick()
+
+    # 담을 자리가 둘인데 회의가 셋이라 매 회차가 서로를 밀어냅니다 — 셋 다 다시 냅니다.
+    # 상한이 없으면 셋 다 접힌 채라 한 줄도 안 납니다.
+    assert len(caplog.records) == 3

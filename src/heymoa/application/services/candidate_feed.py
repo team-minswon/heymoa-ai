@@ -5,6 +5,7 @@
 """
 
 import logging
+from collections import OrderedDict
 from dataclasses import dataclass
 
 from heymoa.application.dto.candidate_feed import CandidateOperationPage, FeedOperation
@@ -34,6 +35,15 @@ MAX_PAGES = 5
 
 **백필이 다른 회의를 굶기지 않게 자릅니다.** 못 끝낸 나머지는 커서가 남아 다음 주기가
 이어 받습니다.
+"""
+
+MAX_SUPPRESSED = 256
+"""로그 접기 상태를 담아 둘 회의 수입니다.
+
+**상한이 없으면 회의 수에 비례해 늡니다.** worker 하나가 회의 전부를 처리하고 원장은
+영구 보존이라, 지나간 회의의 항목이 프로세스 수명 동안 남습니다 (`VectorCache.MAX_ENTRIES`
+와 같은 이유입니다). 넘으면 오래 넣은 것부터 버립니다 — 밀려난 회의는 다음 실패를 한 번
+더 낼 뿐입니다.
 """
 
 EMBEDDING_BATCH = 64
@@ -67,12 +77,14 @@ class CandidateFeedService:
         index: ContextIndex,
         *,
         enabled: bool = True,
+        max_suppressed: int = MAX_SUPPRESSED,
     ) -> None:
         self._feed = feed
         self._progress = progress
         self._index = index
         self._enabled = enabled
-        self._repeated: dict[str, str] = {}
+        self._repeated: OrderedDict[str, str] = OrderedDict()
+        self._max_suppressed = max_suppressed
 
     async def tick(self) -> FeedTickReport:
         if not self._enabled:
@@ -129,6 +141,10 @@ class CandidateFeedService:
     ) -> FeedNoteReport:
         self._log_isolated(position.note_id, error)
         await self._progress.block_lane(position.note_id, status, type(error).__name__)
+        # **종결 전이에서도 접기 상태를 버립니다.** 성공 경로의 pop 을 못 만나는 자리라,
+        # 안 지우면 그 항목이 프로세스 수명 동안 남습니다. lane 이 되살아나 같은 실패를
+        # 다시 내면 그때는 로그가 나야 합니다.
+        self._repeated.pop(str(position.note_id), None)
         return _failed(position, error)
 
     async def _drain(self, position: FeedPosition) -> FeedNoteReport:
@@ -181,6 +197,8 @@ class CandidateFeedService:
         if self._repeated.get(note) == error_type:
             return
         self._repeated[note] = error_type
+        while len(self._repeated) > self._max_suppressed:
+            self._repeated.popitem(last=False)
         logger.error(
             "후보 피드 소비를 격리했습니다: error_type=%s",
             error_type,
