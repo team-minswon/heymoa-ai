@@ -1,7 +1,7 @@
 from typing import Any, Protocol
 
 from pgvector.sqlalchemy import Vector
-from sqlalchemy import BigInteger, Integer, String, Text
+from sqlalchemy import BigInteger, String, Text
 from sqlalchemy.dialects.postgresql import ARRAY, JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -11,7 +11,6 @@ __all__ = [
     "DIMENSIONS",
     "CandidateIndexRow",
     "Embeddings",
-    "TranscriptEmbeddingRow",
     "TranscriptUnitRow",
 ]
 
@@ -23,19 +22,6 @@ class Embeddings(Protocol):
     async def aembed_documents(self, texts: list[str]) -> list[list[float]]: ...
 
     async def aembed_query(self, text: str) -> list[float]: ...
-
-
-class TranscriptEmbeddingRow(Base):
-    """벡터 레인과 trigram 레인이 같은 행을 읽습니다."""
-
-    __tablename__ = "transcript_embeddings"
-
-    id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
-    note_id: Mapped[str] = mapped_column(String(32), index=True)
-    chunk_index: Mapped[int] = mapped_column(Integer)
-    text: Mapped[str] = mapped_column(Text)
-    start_ms: Mapped[int] = mapped_column(BigInteger)
-    embedding: Mapped[list[float]] = mapped_column(Vector(DIMENSIONS))
 
 
 class TranscriptUnitRow(Base):

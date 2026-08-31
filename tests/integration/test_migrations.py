@@ -204,30 +204,50 @@ def test_비밀번호에_퍼센트가_있어도_마이그레이션이_뜬다() -
     assert "interpolation" not in result.stderr.lower(), result.stderr
 
 
-def test_임베딩_테이블의_인덱스와_제약이_실제로_생긴다(migrated: str) -> None:
-    """**셋 다 없어도 나머지 테스트는 전부 초록입니다.** 그래서 여기서 직접 봅니다.
+def test_표준_단위_테이블의_인덱스와_제약이_실제로_생긴다(migrated: str) -> None:
+    """**넷 다 없어도 나머지 테스트는 전부 초록입니다.** 그래서 여기서 직접 봅니다.
 
-    `UNIQUE`는 재적재에서 DELETE가 빠진 경로가 생겼을 때 조용히 중복되는 대신 터지게 하는
-    안전망이고, HNSW는 **지금 만들어야** 하는 것입니다 — 데이터가 쌓인 뒤에 만들면 락이 걸립니다.
+    부분 UNIQUE는 같은 배치 구간이 두 번 들어오는 것을 막는 안전망이고, HNSW와 GIN은
+    **표를 만들 때** 만들어야 하는 것입니다 — 데이터가 쌓인 뒤에 만들면 락이 걸립니다.
     """
-    engine = create_engine(migrated)
-    with engine.connect() as conn:
-        indexes = {
-            row[0]: row[1]
-            for row in conn.execute(
-                text(
-                    "SELECT indexname, indexdef FROM pg_indexes "
-                    "WHERE tablename = 'transcript_embeddings'"
-                )
-            ).fetchall()
-        }
-    engine.dispose()
+    indexes = _indexes(migrated, "transcript_units")
 
-    assert "uq_transcript_embeddings_note_chunk" in indexes
-    assert "ix_transcript_embeddings_note_id" in indexes
-    assert "hnsw" in indexes.get("ix_transcript_embeddings_hnsw", ""), (
+    assert "uq_transcript_units_batch_range" in indexes
+    assert "ix_transcript_units_range" in indexes
+    assert "gin_trgm_ops" in indexes.get("ix_transcript_units_trgm", "")
+    assert "hnsw" in indexes.get("ix_transcript_units_hnsw", ""), (
         "HNSW가 아니면 벡터 검색이 순차 스캔으로 떨어집니다"
     )
+
+
+def test_후보_색인의_세_축_인덱스가_실제로_생긴다(migrated: str) -> None:
+    indexes = _indexes(migrated, "candidate_index")
+
+    assert "gin_trgm_ops" in indexes.get("ix_candidate_index_trgm", "")
+    assert "hnsw" in indexes.get("ix_candidate_index_hnsw", "")
+
+
+def test_0010이_옛_임베딩_테이블을_지운다(migrated: str) -> None:
+    """**여기만 못 되돌립니다.** 읽는 쪽이 표준 단위로 옮겨간 것을 확인한 뒤입니다."""
+    engine = create_engine(migrated)
+    with engine.connect() as conn:
+        present = conn.scalar(
+            text("SELECT to_regclass('public.transcript_embeddings') IS NOT NULL")
+        )
+    engine.dispose()
+
+    assert present is False
+
+
+def _indexes(url: str, table: str) -> dict[str, str]:
+    engine = create_engine(url)
+    with engine.connect() as conn:
+        rows = conn.execute(
+            text("SELECT indexname, indexdef FROM pg_indexes WHERE tablename = :table"),
+            {"table": table},
+        ).fetchall()
+    engine.dispose()
+    return {row[0]: row[1] for row in rows}
 
 
 def test_실시간_Context_진행과_attempt_ledger가_생긴다(migrated: str) -> None:

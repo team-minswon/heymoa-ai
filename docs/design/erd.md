@@ -18,14 +18,32 @@ erDiagram
         text insights "옛 칼럼. 지금은 decisions가 그 자리를 잇는다"
         timestamptz created_at "기본값 now()"
     }
-    transcript_embeddings {
+    transcript_units {
         bigint id PK
         varchar note_id "server의 노트 id. 워크스페이스 경계를 이걸로 건다"
-        int chunk_index "0부터. note_id와 묶어 UNIQUE"
-        text text "조각 원문"
-        bigint start_ms "언제 나온 얘기인가"
-        vector embedding "1536차원. hnsw + vector_cosine_ops"
+        varchar kind "BATCH(실시간 cycle) 또는 CHUNK(분석 lane 커터)"
+        text_array segment_ids "정본 연결. 커터가 자른 조각은 비어 있다"
+        bigint from_sequence "BATCH만. CHUNK는 NULL"
+        bigint to_sequence "BATCH만. CHUNK는 NULL"
+        text text "구체화한 원문. 정본은 server다"
+        vector embedding "1536차원 nullable. 행이 먼저 서고 뒤에 채워진다"
+        text_array candidate_ids "이 구간이 낳은 후보. 피드가 채운다"
+        jsonb metadata "run_key·chunk_index·start_ms 같은 부가 속성"
         timestamptz created_at "기본값 now()"
+    }
+    candidate_index {
+        varchar candidate_id PK "server가 매긴 후보 id"
+        varchar note_id "회의"
+        bigint revision "신선도 판정의 기준"
+        varchar kind "DECISION·ISSUE 등"
+        varchar status "OPEN·CLOSED"
+        varchar close_reason "RETRACTED·RESOLVED 또는 NULL"
+        text content "후보 본문"
+        bigint created_sequence "이 후보를 낳은 발화"
+        bigint_array evidence_sequences "식별자 축의 질의 대상"
+        jsonb evidence "segmentId·sequence·role 상세"
+        vector embedding "1536차원 nullable"
+        jsonb metadata "부가 속성"
     }
     alembic_version {
         varchar version_num PK
@@ -45,9 +63,18 @@ erDiagram
 | 섹션이 **칼럼이 아니라 JSONB** | 무엇을 분석할지는 `sections.yml`이 정한다. 섹션을 하나 더할 때 마이그레이션을 쓰게 되면 yml이 확장점인 의미가 없다 (`0004`) |
 | 옛 칼럼 셋이 **아직 남아 있음** | `deploy.sh`가 마이그레이션을 컨테이너 교체보다 먼저 돌리고 실패하면 앱만 되돌린다. 같은 배포에서 지우면 되살아난 옛 앱이 없는 칼럼을 읽는다. 앱이 둘 다 쓰고, 지우는 것은 다음 배포다 (APP-316) |
 
-`transcript_embeddings`의 `UNIQUE (note_id, chunk_index)`는 재적재 경로를 지킨다. 재적재는
-`note_id`로 지우고 다시 넣는 것이라, DELETE가 빠진 경로가 생기면 조용히 중복되는 대신
-여기서 터진다.
+`transcript_units`는 **전사에서 파생한 단위를 한 모양으로 통일한 것**이다. 끊는 기준
+(실시간 게이트 / 500토큰 커터)이 바뀌어도 행은 그대로라, 기준 교체가 마이그레이션이
+아니라 커터 교체가 된다. 질의 축(`text`·`embedding`·sequence 범위·`kind`)만 정식
+칼럼이고 나머지 속성은 `metadata`로 간다 — 속성이 늘 때마다 마이그레이션이 되지 않게.
+
+`kind='BATCH'`의 부분 UNIQUE `(note_id, from_sequence, to_sequence)`가 apply 재전송에서
+같은 구간이 두 벌 들어오는 것을 막는다. `CHUNK`는 `note_id`+`kind`로 지우고 다시 넣는데,
+**DELETE에 `kind`가 빠지면 실시간 단위까지 지워져 그 회의가 검색에서 사라진다.**
+
+`candidate_index`는 server가 발행하는 후보 operation 피드([`contracts/`](../../../docs/contracts/README.md))를
+백그라운드가 소비해 쌓은 구체화다. 정본은 server이고, 여기 있는 것은 shortlist 선별이
+세 축을 재기 위한 사본이다.
 
 ## 마이그레이션
 
@@ -59,6 +86,10 @@ erDiagram
 | `0004` | `sections` JSONB 추가와 옛 행 이관 (옛 칼럼은 남김) | APP-298 |
 | `0005` | 옛 `0004`가 지웠던 칼럼 복구. 이미 있으면 아무것도 안 한다 | APP-298 |
 | `0006` | `sections`가 markdown 문자열에서 항목 목록으로. **옛 모양 행은 지운다** | APP-393 |
+| `0007` | `transcript_embeddings.text`에 trigram GIN | APP-263 |
+| `0008` | `live_context_progress` · `live_context_attempts` | APP-466 |
+| `0009` | `transcript_units` · `candidate_index` · `feed_cursor`. 옛 chunk를 복사 이관 | APP-514 |
+| `0010` | `transcript_embeddings` drop. **행은 안 돌아온다** | APP-514 |
 
 `0001`은 되돌리지 않는다. 확장을 지우면 그걸 쓰는 다른 스키마까지 깨진다.
 

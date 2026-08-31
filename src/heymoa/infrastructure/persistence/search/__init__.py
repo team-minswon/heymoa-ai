@@ -4,7 +4,6 @@ from heymoa.infrastructure.persistence.search.rows import (
     DIMENSIONS,
     CandidateIndexRow,
     Embeddings,
-    TranscriptEmbeddingRow,
     TranscriptUnitRow,
 )
 from heymoa.infrastructure.persistence.search.rrf import FusedSearch
@@ -22,6 +21,5 @@ __all__ = [
     "PgTranscriptUnits",
     "PgTrigramSearch",
     "PgVectorSearch",
-    "TranscriptEmbeddingRow",
     "TranscriptUnitRow",
 ]
