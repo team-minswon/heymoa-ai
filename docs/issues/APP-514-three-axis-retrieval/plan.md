@@ -1,8 +1,7 @@
 # 표준 단위 색인을 깔고, 그 위에서 3축 선별과 chunk 이관을 얹는 순서
 
 - 이슈: [APP-514](https://linear.app/minswon/issue/APP-514)
-- spec: docs `docs/app-514/three-axis-retrieval:projects/PRO-33-회의-중-맥락-연결/spec/APP-514/spec.md` @ `59e56e0`
-  — **spec PR [#35](https://github.com/team-minswon/docs/pull/35) 미머지.** 구현 완료 시점에 머지하고 브랜치를 지운다
+- spec: docs `origin/main:projects/PRO-33-회의-중-맥락-연결/spec/APP-514/spec.md` @ `bd2b4b2`
 - 프로젝트 브랜치: `proj-33` ← `dev`
 - APP 브랜치: `feat/app-514/three-axis-retrieval` ← `proj-33`
 - 병합: APP → `proj-33`은 squash, `proj-33` → `dev`는 rebase
