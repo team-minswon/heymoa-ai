@@ -106,8 +106,10 @@ flowchart LR
 
 - 바꾸는 것: spec ① 의 "올린다" 칸을 실행한다 — live 의 시간 예산과 재시도 한도, 색인
   타임아웃, 프롬프트 대조 주기, 외부 도구 HTTP 상한, SSE keepalive 간격, 커넥션 풀 몫,
-  유지하는 턴 수, 후보 피드의 페이지·배치 크기, 렌더링 예산. **keepalive 간격에는 계약이
-  정한 상한을 `Field` 검증으로 박는다.** "남긴다" 칸은 손대지 않는다
+  유지하는 턴 수, 후보 피드의 페이지·배치 크기, 렌더링 예산, 되살리기 배치 수.
+  **keepalive 간격에는 계약이 정한 상한을 `Field` 검증으로 박는다.** "남긴다" 칸은 손대지
+  않는다. 되살리기 배치 수는 지금 모듈 상수가 SQL 문자열에 f-string 으로 박혀 있으므로
+  `LIMIT` 을 바인드 파라미터로 바꿔 옮긴다
 - 검증: `uv run pytest -m "not eval and not integration and not e2e"` 와,
   이관한 이름을 `src/` 에서 찾으면 0줄인 것
 - 되돌리기: 커밋 revert
@@ -131,8 +133,9 @@ flowchart LR
 
 ### 7. `require_parameters` 파생
 
-- 바꾸는 것: `provider_routing` 이 자리의 `required_capabilities()` 를 받아 도구가 없으면
-  켠다. 켜지는 자리는 analysis 섹션과 live 분류다. **live 는 그 대가로 `azure` 가 빠진다** —
+- 바꾸는 것: `provider_routing` 이 자리의 `required_capabilities()` 를 받아 **요구가 있고 그
+  안에 도구가 없으면** 켠다. 켜지는 자리는 analysis 섹션과 live 분류다. **요구가 아예 비어
+  있는 임베딩 자리는 안 켠다** — 보장할 기능이 없는데 켜면 색인이 통째로 멎는다. **live 는 그 대가로 `azure` 가 빠진다** —
   출력 토큰 상한 파라미터를 `azure` 가 다른 이름으로 신고한다
 - 검증: `uv run pytest tests/unit/infrastructure/llm/` 로 요청 본문에 인자가 실리는지 보고,
   `uv run pytest -m eval tests/evaluation/live_context` 로 live 가 404 를 안 내는지 본다
