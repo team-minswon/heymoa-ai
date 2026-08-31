@@ -3,6 +3,8 @@
 **인자 이름이 요청 본문에서 바뀝니다.** 그래서 속성이 아니라 나갈 본문을 봅니다.
 """
 
+import contextlib
+import json
 from typing import Any
 
 import httpx
@@ -16,11 +18,19 @@ from heymoa.infrastructure.llm.models import build
 
 SPEC = NodeSpec(model="openai/gpt-5.6-luna", effort=Effort.LOW, prompt="chat/note")
 BASE_URL = "https://gw.example/api/v1"
+PROVIDERS = ("openai", "azure")
 TIMEOUT_SECONDS = 120
 
 
 def _model(**overrides: Any) -> ChatOpenAI:
-    model = build(SPEC, "sk-test", BASE_URL, timeout_seconds=TIMEOUT_SECONDS, **overrides)
+    model = build(
+        SPEC,
+        "sk-test",
+        BASE_URL,
+        timeout_seconds=TIMEOUT_SECONDS,
+        providers=PROVIDERS,
+        **overrides,
+    )
     assert isinstance(model, ChatOpenAI)
     return model
 
@@ -92,7 +102,7 @@ def test_키가_없으면_우리_이름으로_끊는다() -> None:
     `.env`를 고쳐야 하는 사람이 어느 변수인지 못 찾습니다.
     """
     with pytest.raises(ValueError, match="LLM_API_KEY"):
-        build(SPEC, "", BASE_URL, timeout_seconds=TIMEOUT_SECONDS)
+        build(SPEC, "", BASE_URL, timeout_seconds=TIMEOUT_SECONDS, providers=PROVIDERS)
 
 
 @pytest.mark.asyncio
@@ -122,3 +132,47 @@ async def test_max_retries_0은_provider_500을_한번만_요청합니다(
         await model.ainvoke([HumanMessage("안녕하세요")])
 
     assert calls == 1
+
+
+def _sent_body(**overrides: Any) -> dict[str, Any]:
+    """**실제로 나가는 HTTP 본문입니다.**
+
+    `_get_request_payload` 로는 모자랍니다 — 거기 보이는 것이 SDK 인자로 그대로 들어가서,
+    `provider` 를 그 자리에 넣으면 `create()` 가 `TypeError` 를 냅니다. 실려 나가는지는
+    소켓으로 나가는 본문을 봐야 압니다.
+    """
+    sent: dict[str, Any] = {}
+
+    def capture(request: httpx.Request) -> httpx.Response:
+        sent.update(json.loads(request.content))
+        return httpx.Response(
+            200,
+            request=request,
+            json={"id": "resp_1", "object": "response", "status": "completed", "output": []},
+        )
+
+    model = build(
+        SPEC,
+        "sk-test",
+        BASE_URL,
+        timeout_seconds=TIMEOUT_SECONDS,
+        providers=PROVIDERS,
+        http_client=httpx.Client(transport=httpx.MockTransport(capture)),
+        **overrides,
+    )
+    # 응답은 안 봅니다. 이 테스트가 보는 것은 **나가는 본문**입니다.
+    with contextlib.suppress(ValueError):
+        model.invoke([HumanMessage("안녕하세요")])
+    return sent
+
+
+def test_허용_목록이_요청_본문에_실린다() -> None:
+    """**목록을 기동에서만 보면 실행 중에는 아무 데나 갑니다.** 목록을 만든 이유가 회의
+    전사가 지나도 되는 범위라, 그 범위는 매 요청이 들고 가야 합니다."""
+    assert _sent_body()["provider"]["only"] == list(PROVIDERS)
+
+
+def test_요구_능력이_있으면_그것을_지원하는_엔드포인트로만_보낸다() -> None:
+    """구조화 출력 지원은 모델이 아니라 **엔드포인트마다** 다릅니다. 안 실으면 기동 검증의
+    "허용된 provider 중 하나라도 갖췄다"가 실제 라우팅을 아무것도 보장하지 않습니다."""
+    assert _sent_body()["provider"]["require_parameters"] is True

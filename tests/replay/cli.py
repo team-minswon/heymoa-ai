@@ -558,6 +558,7 @@ def _live_classifier(
                 api_key,
                 settings.base_url,
                 timeout_seconds=policies.gateway.request_timeout_seconds,
+                providers=policies.gateway.allowed_providers,
             ),
             StaticPrompts(policies.prompt_fallbacks),
             policies.live.context,

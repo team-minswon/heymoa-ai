@@ -41,6 +41,7 @@ async def chunks(spec: NodeSpec) -> list[Any]:
         key,
         settings.llm.base_url,
         timeout_seconds=gateway.request_timeout_seconds,
+        providers=gateway.allowed_providers,
     )
     return [chunk async for chunk in model.astream([HumanMessage(PROMPT)])]
 

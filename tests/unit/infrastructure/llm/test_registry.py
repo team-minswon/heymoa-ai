@@ -9,7 +9,12 @@ def _spec(model: str = "openai/gpt-5.6-luna", effort: Effort = Effort.LOW) -> No
 
 
 def _registry() -> ModelRegistry:
-    return ModelRegistry("sk-test", "https://gw.example/api/v1", timeout_seconds=120)
+    return ModelRegistry(
+        "sk-test",
+        "https://gw.example/api/v1",
+        timeout_seconds=120,
+        providers=("openai",),
+    )
 
 
 def test_같은_조합은_같은_인스턴스다() -> None:

@@ -100,6 +100,7 @@ def main() -> None:
             settings.llm.api_key.get_secret_value(),
             settings.llm.base_url,
             timeout_seconds=load_policies().gateway.request_timeout_seconds,
+            providers=load_policies().gateway.allowed_providers,
         ),
         LangfusePrompts(fallbacks, load_policies().prompt_fetch)
         if settings.observability.tracing_enabled

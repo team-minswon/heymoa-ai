@@ -32,6 +32,7 @@ async def test_public_live_context_smoke는_실제_openai로_공개_진단_datas
         api_key,
         settings.base_url,
         timeout_seconds=policies.gateway.request_timeout_seconds,
+        providers=policies.gateway.allowed_providers,
     )
     model_observer = PublicSmokeClassifierObserver()
     # 피드가 없는 자리라 색인을 snapshot 이 대신합니다. 안 두면 신선도 판정이 후보를

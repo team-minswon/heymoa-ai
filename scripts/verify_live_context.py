@@ -499,6 +499,7 @@ async def main() -> int:
         settings.api_key.get_secret_value(),
         settings.base_url,
         timeout_seconds=policies.gateway.request_timeout_seconds,
+        providers=policies.gateway.allowed_providers,
     )
 
     segments = source.segments

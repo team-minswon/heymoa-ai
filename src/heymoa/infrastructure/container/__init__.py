@@ -216,6 +216,7 @@ def _assemble(
         settings.llm.api_key.get_secret_value(),
         settings.llm.base_url,
         timeout_seconds=policies.gateway.request_timeout_seconds,
+        providers=policies.gateway.allowed_providers,
     )
     search = build_search(settings, policies, engine)
     index = build_index(settings, policies, engine)

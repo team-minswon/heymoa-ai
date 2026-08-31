@@ -86,7 +86,12 @@ class _FixedRegistry(ModelRegistry):
     """무슨 역할이 물어도 같은 모델을 줍니다. 대본은 그 모델이 갖습니다."""
 
     def __init__(self, model: Any) -> None:
-        super().__init__("sk-test", "https://gateway.test/api/v1", timeout_seconds=120)
+        super().__init__(
+            "sk-test",
+            "https://gateway.test/api/v1",
+            timeout_seconds=120,
+            providers=("test",),
+        )
         self._model = model
 
     def chat_model(

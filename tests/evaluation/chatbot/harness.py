@@ -103,6 +103,7 @@ def build_models(settings: Settings) -> ModelRegistry:
         settings.llm.api_key.get_secret_value(),
         settings.llm.base_url,
         timeout_seconds=gateway.request_timeout_seconds,
+        providers=gateway.allowed_providers,
     )
 
 

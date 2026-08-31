@@ -8,6 +8,8 @@
 그쪽은 몇 개를 재사용할지가 바뀔 때입니다.
 """
 
+from typing import Any
+
 from langchain_core.language_models import BaseChatModel
 from langchain_openai import ChatOpenAI
 
@@ -22,19 +24,24 @@ def build(
     base_url: str,
     *,
     timeout_seconds: float,
+    providers: tuple[str, ...],
     max_retries: int | None = None,
     output_token_limit: int | None = None,
+    **client: Any,
 ) -> BaseChatModel:
     """게이트웨이가 표준으로 받는 인자만 싣습니다.
 
     왜 Responses API이고 왜 상태를 안 남기는지는
     `docs/decisions/2026-08-03-responses-api-without-server-state.md`에 있습니다.
 
-    키가 없으면 여기서 끊습니다. 그래프를 기동 때 엮으므로 이 실패는 부팅 실패입니다.
-    끊지 않으면 우리가 안 쓰는 이름(`OPENAI_API_KEY`)을 대라는 남의 오류가 나갑니다.
+    키나 허용 provider 가 없으면 여기서 끊습니다. 그래프를 기동 때 엮으므로 이 실패는
+    부팅 실패입니다. 끊지 않으면 우리가 안 쓰는 이름(`OPENAI_API_KEY`)을 대라는 남의
+    오류가 나가거나, 빈 목록이 매 호출 404 로 나갑니다.
     """
     if not api_key:
         raise ValueError("LLM_API_KEY가 비었습니다. 게이트웨이 클라이언트를 만들 수 없습니다")
+    if not providers:
+        raise ValueError("허용 provider 목록이 비었습니다. 모델 클라이언트를 만들 수 없습니다")
     retries = {} if max_retries is None else {"max_retries": max_retries}
     return ChatOpenAI(
         model=spec.model,
@@ -52,5 +59,24 @@ def build(
         output_version="responses/v1",
         # **안 적으면 이력이 만료되는 서버 item id를 물어서, 오래된 대화가 매 턴 400이 됩니다.**
         store=False,
+        # **`model_kwargs` 가 아니라 `extra_body` 입니다.** 그쪽에 넣으면 SDK 의
+        # `create()` 인자가 되어 `TypeError` 로 죽습니다.
+        extra_body={"provider": _routing(spec, providers)},
         **retries,
+        **client,
     )
+
+
+def _routing(spec: NodeSpec, providers: tuple[str, ...]) -> dict[str, Any]:
+    """이 호출이 지나도 되는 범위입니다. **매 요청이 들고 갑니다.**
+
+    기동에서만 보면 실행 중에는 게이트웨이가 자기 판단으로 아무 provider 에나 보냅니다.
+
+    `require_parameters` 는 요구 능력에서 파생합니다. 지원 여부가 모델이 아니라
+    **엔드포인트마다** 달라서, 안 켜면 "허용된 provider 중 하나라도 갖췄다"는 기동 검증이
+    실제 라우팅을 아무것도 보장하지 않습니다. 켜면 라우팅이 좁아지는 것이 대가입니다.
+    """
+    return {
+        "only": list(providers),
+        "require_parameters": bool(spec.required_capabilities()),
+    }
