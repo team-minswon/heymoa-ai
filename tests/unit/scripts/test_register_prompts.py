@@ -1,0 +1,58 @@
+"""`--check`가 대조를 안 하고 성공하지 않는가.
+
+**이 자리가 게이트입니다.** 실행 중인 대조(`drift.watch`)는 Langfuse 장애를 갈림으로
+세지 않지만, 사람이 돌리는 게이트는 "못 읽었다"를 통과로 보고하면 안 됩니다.
+"""
+
+from typing import Any
+
+from scripts.register_prompts import _check
+
+from heymoa.infrastructure.llm.prompts import ResolvedPrompt
+
+FALLBACKS = {"chat/scoped": "코드-본문"}
+
+
+class _Client:
+    """Langfuse client 대역입니다. 스크립트가 넘기는 인자 모양이 곧 검증 대상입니다."""
+
+    def __init__(self, text: str | None) -> None:
+        self._text = text
+
+    def get_prompt(self, name: str, /, **kwargs: Any) -> Any:
+        if self._text is None:
+            raise RuntimeError(name)
+        return _Prompt(self._text)
+
+
+class _Prompt:
+    def __init__(self, text: str) -> None:
+        self.prompt = text
+        self.is_fallback = False
+
+
+def test_같으면_0을_낸다() -> None:
+    assert _check(_Client("코드-본문"), FALLBACKS) == 0
+
+
+def test_갈리면_1을_낸다() -> None:
+    assert _check(_Client("다른-본문"), FALLBACKS) == 1
+
+
+def test_하나도_못_읽으면_1을_낸다() -> None:
+    """대조를 못 한 것은 통과가 아닙니다. 0을 내면 CI가 갈림을 못 본 채 초록입니다."""
+    assert _check(_Client(None), FALLBACKS) == 1
+
+
+def test_대조가_실제로_production_본문을_읽는다() -> None:
+    """생성자 인자가 어긋나면 조회가 전부 실패하고 위 셋이 다 `확인 못 함`이 됩니다."""
+    seen: list[ResolvedPrompt] = []
+
+    class _Recording(_Client):
+        def get_prompt(self, name: str, /, **kwargs: Any) -> Any:
+            seen.append(ResolvedPrompt("코드-본문", None))
+            return _Prompt("코드-본문")
+
+    _check(_Recording("코드-본문"), FALLBACKS)
+
+    assert len(seen) == len(FALLBACKS)

@@ -4,7 +4,7 @@
 그대로 올려 코드와 Langfuse가 안 갈리게 합니다. production이 이미 같으면 건너뜁니다.
 
 실행: `uv run python -m scripts.register_prompts`
-올리지 않고 갈렸는지만 보려면 `--check`입니다. 갈린 것이 있으면 종료 코드가 `1`입니다.
+올리지 않고 갈렸는지만 보려면 `--check`입니다. 갈렸거나 못 읽었으면 종료 코드가 `1`입니다.
 (Langfuse 키가 `.env`에 있어야 합니다. 키가 없으면 아무것도 안 하고 끝냅니다.)
 """
 
@@ -41,8 +41,14 @@ def _register(client: Any, fallbacks: Mapping[str, str]) -> None:
 
 
 def _check(client: Any, fallbacks: Mapping[str, str]) -> int:
-    """이름마다 대조 결과를 찍고, 갈린 것이 있으면 `1`을 돌려줍니다."""
-    report = asyncio.run(drift.audit(ProductionPrompts(client), fallbacks))
+    """이름마다 대조 결과를 찍고, **갈렸거나 못 읽었으면 `1`을 돌려줍니다.**
+
+    못 읽은 것을 0으로 내면 "대조를 안 했다"가 "같다"로 보고됩니다. 실행 중인
+    대조(`drift.watch`)가 못 읽음을 갈림으로 안 세는 것과 다릅니다 — 그쪽은 서비스를
+    살리는 자리이고 여기는 사람이 돌리는 게이트입니다.
+    """
+    fetch = load_policies().prompt_fetch
+    report = asyncio.run(drift.audit(ProductionPrompts(fetch, client=client), fallbacks))
     for name in sorted(fallbacks):
         if name in report.drifted:
             label = "갈림"
@@ -51,7 +57,7 @@ def _check(client: Any, fallbacks: Mapping[str, str]) -> int:
         else:
             label = "같음"
         print(f"{label}  {name}")
-    return 1 if report.drifted else 0
+    return 1 if report.drifted or report.unverified else 0
 
 
 def main(argv: Sequence[str] | None = None) -> int:
