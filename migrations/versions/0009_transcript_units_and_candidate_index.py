@@ -181,13 +181,24 @@ def _copy_legacy_chunks() -> None:
 
     옛 행에는 chunk_index 와 start_ms 밖에 없어 segment 로 되짚을 수 없습니다. 검색
     연속성만 지키고 빈 `segment_ids` 로 둡니다.
+
+    **여기까지가 이 시점의 스냅샷입니다.** 복사가 끝난 뒤에도 기존 컨테이너는 교체될
+    때까지 옛 표에 계속 쓰고, 그 델타는 새 앱이 기동할 때 따라잡습니다
+    (`persistence/search/legacy.py`). 그쪽과 SQL 을 공유하지 않습니다 — 마이그레이션은
+    그 revision 시점의 모양으로 얼어 있어야 하고, 앱 코드는 계속 바뀝니다.
     """
     op.execute(
         """
         INSERT INTO transcript_units (note_id, kind, text, embedding, metadata)
-        SELECT note_id, 'CHUNK', text, embedding,
-               jsonb_build_object('chunk_index', chunk_index, 'start_ms', start_ms)
-        FROM transcript_embeddings
+        SELECT legacy.note_id, 'CHUNK', legacy.text, legacy.embedding,
+               jsonb_build_object('chunk_index', legacy.chunk_index,
+                                  'start_ms', legacy.start_ms)
+        FROM transcript_embeddings AS legacy
+        WHERE NOT EXISTS (
+            SELECT 1 FROM transcript_units AS unit
+            WHERE unit.note_id = legacy.note_id AND unit.kind = 'CHUNK'
+              AND unit.metadata->>'chunk_index' = legacy.chunk_index::text
+        )
         """
     )
 

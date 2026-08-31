@@ -69,6 +69,7 @@
 | 피드 실패의 갈래 | (안 적음) | `except Exception` 하나로 접으면 인증·계약 위반이 5초마다 같은 요청을 영원히 되풀이한다. `contracts.md` 갈래대로 인증 → lane `BLOCKED_AUTH`, 404 → `STOPPED_NOT_FOUND`, **계약 위반 → lane `BLOCKED_CONTRACT`**, 일시 실패만 재시도. 계약 위반에 피드만 멈추는 판을 한 번 거쳤다가 되돌렸다 — 그 회의의 후보가 색인에 안 쌓이는데 cycle 은 계속 돌아서, 낡은 색인으로 고른 shortlist 가 신선도 제외와 CREATE 중복을 조용히 쌓는다 |
 | 커버리지와 임베딩 | (안 적음) | 커버리지 SQL이 `embedding IS NOT NULL` 까지 본다. BATCH 행은 임베딩 없이 먼저 서는데, 그 상태로 커터를 건너뛰면 벡터 lane이 `embedding IS NOT NULL` 로 걸러 그 회의가 의미 검색에서 통째로 빈다 |
 | `transcript_embeddings` 폐기 시점 | 6단계에서 drop (같은 PR 마지막 커밋) | **이 배포에 안 넣는다.** `deploy.sh`가 마이그레이션을 컨테이너 교체보다 먼저 돌려서, 같은 배포에서 지우면 아직 도는 옛 앱이 `UndefinedTable`로 죽고 롤백도 못 산다 (`deploy/README.md`의 「파괴적 마이그레이션은 두 배포로 분리」). 코드는 이미 이 표를 안 읽으므로 한 릴리스 동안 남아 있기만 하고, **drop은 이 판이 운영에 올라간 뒤 후속 이슈**다. spec의 「같은 PR의 마지막 커밋」과 달라진 지점이다 |
+| 배포 교체 창의 legacy 쓰기 | 마이그레이션 복사 한 번 | **기동 델타 복사를 더한다.** `deploy.sh` 가 마이그레이션을 컨테이너 교체보다 먼저 돌리므로, 복사가 끝난 뒤에도 옛 컨테이너가 교체될 때까지 옛 표에 계속 쓰고 그 행은 새 표에 영영 안 온다. 기동마다 `created_at` 을 견줘 옛 표가 더 최근인 회의만 갈아끼운다 — 새 앱이 이미 다시 자른 회의는 안 건드린다. **마이그레이션과 SQL 을 공유하지 않는다**: 마이그레이션은 그 revision 시점 모양으로 얼어 있어야 하고 앱 코드는 계속 바뀐다 (0008 의 「코드 enum 을 import 하지 않는다」와 같은 이유) |
 | 세 축의 질의 수 | 「3축 SQL 결과(port 주입)」 | 축마다 질의를 나누지 않고 **한 질의**가 셋을 다 잰다. 회의 하나의 열린 후보는 100 남짓이라 `note_id`로 좁힌 뒤에는 전수 계산이 색인보다 빠르고, cycle 안 왕복은 회의 수와 무관하게 하나여야 한다(`persistence.md` 질의 규율) |
 
 ## 질의 목록과 예산
@@ -94,7 +95,7 @@ merge로 들어온 `persistence.md`의 「설계는 질의에서 시작합니다
 
 | 파일 | 지금 무엇인가 | 무엇으로 바뀌나 |
 |---|---|---|
-| `migrations/versions/0009_*.py` | (신규) | 기존 progress 행의 `feed_stopped` 초기화(소비자 없는 회의는 정지)와 `transcript_units`(표준 단위: note_id·kind·segment_ids·from/to_sequence?·text·embedding·candidate_ids·metadata jsonb, trgm GIN + pgvector HNSW)와 `candidate_index`(candidate_id·revision·kind·status·content·evidence jsonb·embedding·metadata) 생성, `live_context_progress`에 `feed_cursor`·`feed_stopped` 추가, `transcript_embeddings` 행 복사 이관(kind=CHUNK, segment_ids 빈 배열) |
+| `migrations/versions/0009_*.py` | (신규) | 기존 progress 행의 `feed_stopped` 초기화(소비자 없는 회의는 정지)와 `transcript_units`(표준 단위: note_id·kind·segment_ids·from/to_sequence?·text·embedding·candidate_ids·metadata jsonb, trgm GIN + pgvector HNSW)와 `candidate_index`(candidate_id·revision·kind·status·content·evidence jsonb·embedding·metadata) 생성, `live_context_progress`에 `feed_cursor`·`feed_stopped` 추가, `transcript_embeddings` 행 복사 이관(kind=CHUNK, segment_ids 빈 배열). 교체 창 델타는 `persistence/search/legacy.py`가 기동에서 따라잡는다 |
 | `src/heymoa/application/interfaces/` | `transcript_search.py`에 `TranscriptIndex`·`TranscriptSearch` port | 표준 단위 저장·검색 port와 후보 색인 port 추가. 부르는 쪽이 실제로 쓰는 메서드만 |
 | `src/heymoa/infrastructure/persistence/search/` | `rows.py`·`index.py` — `transcript_embeddings` 전용 | 표준 단위·후보 색인 행과 어댑터. trgm `similarity`·cosine·sequence 범위 질의가 여기 산다 |
 | `src/heymoa/application/services/live_dispatch/execution.py` | apply 성공 후 terminal 처리만 | 성공 경로에서 BATCH 단위 기록을 port로 위임(원문·segment_ids). 임베딩과 `candidate_ids`는 피드 worker가 뒤에서 채운다 — 실패해도 cycle은 계속 |
@@ -184,6 +185,10 @@ PR 전에 검증 전문을 한 번 통째로: `uv run ruff check . && uv run myp
 - 색인이 **앞선** 경우(server 가 이미 닫음)를 `stale_excluded` 로 세지 않는가 — 처방이
   정반대라 멀쩡한 lane 을 두고 피드 주기만 깎게 된다
 - 복사 이관된 옛 행(segment_ids 빈 배열)이 채팅 검색에서 여전히 잡히는가
+- 마이그레이션 뒤 옛 컨테이너가 쓴 행을 새 앱 기동이 따라잡는가, 그 복사가 멱등인가 —
+  기동마다 도는 자리라 한 벌이 아니면 재기동이 행을 불린다
+- 종결된 회의(404·차단)의 로그 접기 상태가 안 남는가 — 성공 경로의 pop 을 못 만나는
+  자리라 프로세스 수명 동안 쌓인다
 
 ## 안 하는 것
 
