@@ -49,7 +49,7 @@ def _spec() -> _Spec:
 def _full() -> GatewayEndpoint:
     return GatewayEndpoint(
         provider="OpenAI",
-        parameters=frozenset({"structured_outputs", "tools", "reasoning_effort"}),
+        parameters=frozenset({"structured_outputs", "tools", "reasoning"}),
     )
 
 
@@ -90,7 +90,7 @@ async def test_허용된_provider_하나만_기능을_갖춰도_통과한다() -
 async def test_provider_이름은_대소문자를_무시하고_통째로_맞춘다() -> None:
     bedrock = GatewayEndpoint(
         provider="Amazon Bedrock",
-        parameters=frozenset({"structured_outputs", "reasoning_effort"}),
+        parameters=frozenset({"structured_outputs", "reasoning"}),
     )
     catalog = _Catalog({"openai/gpt-5.6-luna": (bedrock,)})
 
@@ -105,7 +105,7 @@ class _ToolSpec(NodeSpec):
 async def test_같은_모델을_쓰는_자리들의_요구를_합쳐서_본다() -> None:
     """slug 로만 묶고 요구를 덮어쓰면, 늦게 온 자리가 앞 자리의 요구를 지웁니다."""
     without_tools = GatewayEndpoint(
-        provider="OpenAI", parameters=frozenset({"structured_outputs", "reasoning_effort"})
+        provider="OpenAI", parameters=frozenset({"structured_outputs", "reasoning"})
     )
     catalog = _Catalog({"openai/gpt-5.6-luna": (without_tools,)})
     tools = _ToolSpec(model="openai/gpt-5.6-luna", effort="low", prompt="chat/note")

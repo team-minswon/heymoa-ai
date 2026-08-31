@@ -41,10 +41,11 @@ def test_자리별_정책_파일은_manifest_옆에서_찾는다(tmp_path: Path)
         load_policies(manifest)
 
 
-def test_추론을_끈_자리는_추론_기능을_요구하지_않는다() -> None:
+def test_추론을_끈_자리도_추론_기능을_요구한다() -> None:
+    """`none` 도 인자를 싣습니다. 요구를 비우면 기동은 통과하고 첫 호출이 거절됩니다."""
     spec = load_policies().live.context
 
-    assert spec.effort is Effort.NONE and Capability.REASONING not in spec.required_capabilities()
+    assert spec.effort is Effort.NONE and Capability.REASONING in spec.required_capabilities()
 
 
 def test_실시간_분류는_구조화_출력을_요구한다() -> None:

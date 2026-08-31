@@ -5,10 +5,13 @@
 """
 
 import pytest
+from langchain_core.messages import HumanMessage
+from langchain_openai import ChatOpenAI
 from pydantic import ValidationError
 
 from heymoa.application.policies.gateway import EmbeddingSpec
-from heymoa.application.policies.nodes import ModelSpec, NodeSpec
+from heymoa.application.policies.nodes import Capability, Effort, ModelSpec, NodeSpec
+from heymoa.infrastructure.llm.models import build
 
 
 def test_접두사가_없으면_거절한다() -> None:
@@ -40,3 +43,31 @@ def test_호출_자리도_같은_규칙을_받는다() -> None:
 def test_임베딩도_같은_규칙을_받는다() -> None:
     with pytest.raises(ValidationError, match="slug"):
         EmbeddingSpec(model="text-embedding-3-small", timeout_seconds=20)
+
+
+def test_추론_강도를_끈_자리도_추론_기능을_요구한다() -> None:
+    """**`none` 은 인자를 빼는 것이 아니라 값이 `none` 인 인자를 싣는 것입니다.**
+
+    빼 두면 그 기능 없는 provider 가 기동을 통과하고 첫 호출에서 거절됩니다 —
+    검증이 통과하면 전송도 통과해야 합니다.
+    """
+    spec = NodeSpec(model="openai/gpt-5.6-luna", effort=Effort.NONE, prompt="live/context")
+
+    assert Capability.REASONING in spec.required_capabilities()
+
+
+def test_요구하는_추론_기능의_이름이_실제로_싣는_인자와_같다() -> None:
+    """기동 검증은 게이트웨이가 신고하는 이름으로 대조합니다. 우리가 싣는 것과 달라지면
+    검증이 다른 것을 보고 통과시킵니다."""
+    spec = NodeSpec(model="openai/gpt-5.6-luna", effort=Effort.LOW, prompt="live/context")
+    model = build(
+        spec,
+        "sk-test",
+        "https://gw.example/api/v1",
+        timeout_seconds=1,
+        providers=("openai",),
+    )
+    assert isinstance(model, ChatOpenAI)
+    payload = model._get_request_payload([HumanMessage("안녕하세요")], stop=None)  # noqa: SLF001
+
+    assert Capability.REASONING.value in payload

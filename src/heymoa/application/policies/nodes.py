@@ -8,11 +8,15 @@ __all__ = ["Capability", "Effort", "ModelSpec", "NodeSpec"]
 
 
 class Capability(StrEnum):
-    """자리가 모델에게 요구하는 기능입니다. 값은 게이트웨이가 신고하는 파라미터 이름입니다."""
+    """자리가 모델에게 요구하는 기능입니다.
+
+    **값은 우리가 요청 본문에 싣는 파라미터 이름입니다.** 게이트웨이가 신고하는 이름과
+    같아야 검증이 전송과 같은 것을 봅니다 — 다르면 검증이 통과한 호출이 거절당합니다.
+    """
 
     STRUCTURED_OUTPUTS = "structured_outputs"
     TOOLS = "tools"
-    REASONING = "reasoning_effort"
+    REASONING = "reasoning"
 
 
 class Effort(StrEnum):
@@ -69,6 +73,6 @@ class NodeSpec(ModelSpec):
     prompt: str = Field(min_length=1)
 
     def required_capabilities(self) -> frozenset[Capability]:
-        if self.effort is Effort.NONE:
-            return super().required_capabilities()
+        """**강도와 무관하게 요구합니다.** `none` 은 인자를 빼는 것이 아니라 값이 `none` 인
+        인자를 싣는 것이라, 그 기능 없는 provider 는 강도가 무엇이든 거절합니다."""
         return super().required_capabilities() | {Capability.REASONING}
