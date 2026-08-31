@@ -28,3 +28,9 @@ skills-lock.json
 
 # eval 실행 로그. 산출물이라 레포에 남기지 않습니다
 .eval-run.out
+
+# 하네스가 쓰는 실행 로그와 계측. 세션마다 쌓이는 산출물입니다
+.harness/
+
+# Claude Code 개인 설정. 사람마다 다르고 레포가 정할 것이 아닙니다
+.claude/settings.local.json
