@@ -88,7 +88,8 @@ hook 이 막습니다. eval 이 필요하면 **보고에 적고 사람이 돌립
 남긴 행 때문에 두 번째부터 깨지는 것이 있습니다. 한 번만 돌리면 못 봅니다.
 
 외부 자원이 필요하면 testcontainers 로 세웁니다. 안 되면 그 테스트만 skip 하고
-사유를 남깁니다.
+사유를 남깁니다. **pair 는 이 skip 규칙의 예외입니다.** `heymoa-app:local` 이
+없으면 skip 이 아니라 실패가 맞습니다 ([`testing`](../../rules/testing.md)).
 
 마커(`unit`·`integration`·`e2e`·`eval`)를 정확히 답니다. `--strict-markers` 입니다.
 
