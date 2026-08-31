@@ -62,8 +62,11 @@ def build_model_node(
                 bound,
                 prompt,
                 stable(SystemMessage(prompt.text)),
-                per_run(SystemMessage(block)),
-                messages,
+                # 실행마다 고정인 자리가 빕니다. 채팅에서는 한 턴이 곧 한 실행입니다.
+                per_run(),
+                # **검색 블록이 이력 뒤에 섭니다.** 범위가 턴에 붙어서 이 블록은 턴마다
+                # 바뀌는데, 이력 앞에 두면 쌓인 이력이 매 턴 통째로 캐시에서 무효가 됩니다.
+                [*messages, SystemMessage(block)],
             )
         if not isinstance(response, AIMessage):
             raise TypeError("채팅 모델이 AIMessage를 반환하지 않았습니다")
