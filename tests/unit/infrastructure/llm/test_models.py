@@ -172,7 +172,11 @@ def test_허용_목록이_요청_본문에_실린다() -> None:
     assert _sent_body()["provider"]["only"] == list(PROVIDERS)
 
 
-def test_요구_능력이_있으면_그것을_지원하는_엔드포인트로만_보낸다() -> None:
-    """구조화 출력 지원은 모델이 아니라 **엔드포인트마다** 다릅니다. 안 실으면 기동 검증의
-    "허용된 provider 중 하나라도 갖췄다"가 실제 라우팅을 아무것도 보장하지 않습니다."""
-    assert _sent_body()["provider"]["require_parameters"] is True
+def test_요청_본문에_require_parameters_가_없다() -> None:
+    """**우리가 보내는 인자와 provider 가 신고하는 어휘가 같은 집합이 아닙니다.**
+
+    켜면 "요청에 실린 인자를 전부 신고하는 엔드포인트로만 보내라"가 되는데,
+    `parallel_tool_calls`(langchain 이 도구를 붙이면 자동으로 싣습니다)를 신고하는 모델이
+    396개 중 5개뿐이라 채팅이 매번 404 였습니다. 기능 보장은 기동 검증이 맡습니다.
+    """
+    assert "require_parameters" not in _sent_body()["provider"]

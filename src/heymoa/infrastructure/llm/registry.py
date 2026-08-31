@@ -26,7 +26,7 @@ class ModelRegistry:
         self._base_url = base_url
         self._timeout_seconds = timeout_seconds
         self._providers = providers
-        self._models: dict[tuple[str, str, int | None, int | None, bool], BaseChatModel] = {}
+        self._models: dict[tuple[str, str, int | None, int | None], BaseChatModel] = {}
 
     def chat_model(
         self,
@@ -35,15 +35,7 @@ class ModelRegistry:
         max_retries: int | None = None,
         output_token_limit: int | None = None,
     ) -> BaseChatModel:
-        # 요구 능력이 라우팅 제약을 정하므로 키에 같이 넣습니다 — 같은 모델이라도
-        # 요구가 다르면 다른 클라이언트입니다.
-        key = (
-            spec.model,
-            spec.effort.value,
-            max_retries,
-            output_token_limit,
-            bool(spec.required_capabilities()),
-        )
+        key = (spec.model, spec.effort.value, max_retries, output_token_limit)
         if key not in self._models:
             self._models[key] = models.build(
                 spec,

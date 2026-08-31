@@ -13,7 +13,7 @@ from typing import Any
 from langchain_core.language_models import BaseChatModel
 from langchain_openai import ChatOpenAI
 
-from heymoa.application.policies.nodes import ModelSpec, NodeSpec
+from heymoa.application.policies.nodes import NodeSpec
 
 __all__ = ["build", "provider_routing"]
 
@@ -61,22 +61,21 @@ def build(
         store=False,
         # **`model_kwargs` 가 아니라 `extra_body` 입니다.** 그쪽에 넣으면 SDK 의
         # `create()` 인자가 되어 `TypeError` 로 죽습니다.
-        extra_body={"provider": provider_routing(spec, providers)},
+        extra_body={"provider": provider_routing(providers)},
         **retries,
         **client,
     )
 
 
-def provider_routing(spec: ModelSpec, providers: tuple[str, ...]) -> dict[str, Any]:
+def provider_routing(providers: tuple[str, ...]) -> dict[str, Any]:
     """이 호출이 지나도 되는 범위입니다. **매 요청이 들고 갑니다.**
 
     기동에서만 보면 실행 중에는 게이트웨이가 자기 판단으로 아무 provider 에나 보냅니다.
 
-    `require_parameters` 는 요구 능력에서 파생합니다. 지원 여부가 모델이 아니라
-    **엔드포인트마다** 달라서, 안 켜면 "허용된 provider 중 하나라도 갖췄다"는 기동 검증이
-    실제 라우팅을 아무것도 보장하지 않습니다. 켜면 라우팅이 좁아지는 것이 대가입니다.
+    **`require_parameters` 를 안 싣습니다.** 그것은 "요청에 실린 인자를 전부 신고하는
+    엔드포인트로만 보내라"인데, 우리가 보내는 인자와 provider 가 신고하는 어휘가 같은
+    집합이 아닙니다 — `parallel_tool_calls` 는 모델 396개 중 5개만 신고하고
+    `prompt_cache_key` 는 어휘에 아예 없습니다. 켜면 매칭이 0 이라 채팅과 실시간이
+    전부 404 입니다. 기능 보장은 기동 검증이 맡습니다.
     """
-    return {
-        "only": list(providers),
-        "require_parameters": bool(spec.required_capabilities()),
-    }
+    return {"only": list(providers)}

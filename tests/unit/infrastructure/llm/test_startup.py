@@ -182,8 +182,8 @@ async def test_게이트웨이가_5xx_면_기동이_통과하지_않는다() -> 
 
 
 async def test_자리마다_다른_엔드포인트로_가도_된다() -> None:
-    """**요구는 자리마다 갈립니다.** 라우팅이 요청마다 `require_parameters` 로 갈리므로,
-    합쳐서 한 엔드포인트에 다 요구하면 멀쩡한 조합이 기동을 막습니다."""
+    """**요구는 자리마다 갈립니다.** 합쳐서 한 엔드포인트에 다 요구하면, 자리마다 다른
+    엔드포인트로 가면 되는 멀쩡한 조합이 기동을 막습니다."""
     tools_only = GatewayEndpoint(provider="OpenAI", parameters=frozenset({"tools", "reasoning"}))
     schema_only = GatewayEndpoint(
         provider="Azure", parameters=frozenset({"structured_outputs", "reasoning"})
