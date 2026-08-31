@@ -54,7 +54,11 @@ type EvidenceRole = Literal["SUPPORTS", "REFUTES", "CONDITIONS", "RETRACTS", "RE
 **그래프 관점에서는 노드와 간선 라벨을 받고서 라벨이 맘에 안 들어 노드를 버린 것**입니다.
 467 명제 중 17 을 그렇게 잃었습니다.
 
-라벨은 라벨입니다. 간선의 종류를 말할 뿐 노드의 생사를 정하지 않습니다.
+라벨은 라벨입니다. 간선의 종류를 말할 뿐 **여기서는** 노드의 생사를 정하지 않습니다.
+
+연산별 role 조합은 server 가 apply 에서 강제하므로, 어긴 항목을 미리 걸러내는 자리는
+`reading/validation.py` 의 표입니다 — payload 전체가 422 로 죽는 것을 항목 하나 drop 으로
+줄입니다(APP-506).
 """
 """도메인 enum 은 그대로 둡니다 — 서버 payload 계약이라 값이 사라지면 안 됩니다.
 `detect.py` 가 모델에게 주는 것은 `REFERENCES` 를 뺀 넷입니다."""

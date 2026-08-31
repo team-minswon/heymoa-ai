@@ -23,7 +23,8 @@
 | 파일 | 지금 무엇인가 | 무엇으로 바뀌나 |
 |---|---|---|
 | `src/heymoa/application/services/live_dispatch/outcomes.py` | `apply_result` 처리표에 `REJECTED_INVALID` 없음 → 표 밖 값이라 `BLOCKED_CONTRACT` | `REJECTED_INVALID → (ABANDONED, to_sequence)` 추가. 거절 사유가 transition 실패 사유로 실려 관측 로그에 남는다 |
-| `src/heymoa/infrastructure/agent/live/contract/wire.py` | 연산별 role 검증 없음(의도적 제거, 머리 설명이 그 근거) | server와 같은 연산별 role 불변식 복원. 위반 메시지는 `evidence role이 operation과 맞지 않습니다`로 통일해 `resolve._parse`의 기존 매핑에 걸리게 한다. 머리 설명은 spec을 가리키도록 고친다 |
+| `src/heymoa/infrastructure/agent/live/reading/validation.py` · `transformation.py` | 연산별 role 검증 없음(의도적 제거) | 연산 → (허용 role, 필수 role) 표 하나와 `validate_roles` 함수 하나를 두고, 다른 drop 사유들이 이미 지나는 `resolve_delta` 경로에서 연산별로 부른다. 위반은 `INVALID_EVIDENCE_ROLE` drop이다 |
+| `src/heymoa/infrastructure/agent/live/reading/resolve.py` | `_parse`가 validation 메시지 문자열로 `INVALID_EVIDENCE_ROLE`을 매핑(죽은 코드) | 검증이 wire 모델이 아니라 resolve 경로로 가므로 그 분기를 지운다 |
 | `src/heymoa/infrastructure/agent/live/contract/project.py` | REFUTES 유무로 CORRECT/AMEND 파생, evidence는 그대로 옮김 | CORRECT 파생 시 SUPPORTS가 없으면 첫 REFUTES와 같은 줄에 SUPPORTS를 추가. evidence가 이미 3건이면 추가하지 않는다(wire 검증이 drop) |
 | `tests/unit/application/live/dispatch/` · `tests/unit/infrastructure/agent/live/test_wire.py` · `test_project.py` | 위 경로의 기존 테스트 | 단계별 실패 경로 테스트 추가 |
 
@@ -37,8 +38,9 @@
 
 ### 2. 연산별 evidence role 불변식 복원
 
-- 바꾸는 것: `wire.py` delta 모델의 `model_validator`와 머리 설명. CREATE·REAFFIRM·RESOLVE 결과는 SUPPORTS 1건 이상, CORRECT는 SUPPORTS·REFUTES 둘 다, RETRACT는 RETRACTS만, AMEND에는 REFUTES·RETRACTS 금지
-- 검증: `uv run pytest tests/unit/infrastructure/agent/live/test_wire.py tests/unit/infrastructure/agent/live/test_resolve.py` — 위반 항목이 `INVALID_EVIDENCE_ROLE` drop으로 나가는지까지
+- 바꾸는 것: `validation.py`의 표와 `validate_roles`, `transformation.py`의 호출, `resolve.py`의 죽은 매핑 제거. 값은 server `ContextApplyValidator`와 1:1 — CREATE·REAFFIRM·RESOLVE 결과는 허용·필수 {SUPPORTS}, CORRECT는 허용·필수 {SUPPORTS, REFUTES}, RETRACT는 허용·필수 {RETRACTS}, AMEND는 허용 {SUPPORTS, CONDITIONS}에 필수 없음. `REFERENCES`는 모델이 낼 수 없어 표에 없다
+- wire 모델은 안 건드린다. 스키마 모양이 아니라 항목 유효성이라 다른 drop 사유들과 같은 자리에 둔다
+- 검증: `uv run pytest tests/unit/infrastructure/agent/live/test_resolve.py` — 위반 항목이 `INVALID_EVIDENCE_ROLE` drop으로 나가고 나머지 delta는 남는지까지
 - 되돌리기: 이 커밋만 revert하면 원상복구된다. 1이 있으므로 revert해도 lane은 안 죽는다(422가 ABANDONED로 끝난다)
 
 ### 3. CORRECT의 SUPPORTS 파생

@@ -177,10 +177,5 @@ def _result(
 def _parse(output_ordinal: int, raw: JsonValue) -> _Parsed:
     try:
         return _Parsed(output_ordinal, raw, _MODEL_DELTA.validate_python(raw))
-    except ValidationError as error:
-        reason = (
-            DropReason.INVALID_EVIDENCE_ROLE
-            if "evidence role이 operation과 맞지 않습니다" in str(error)
-            else DropReason.SCHEMA_INVALID
-        )
-        return _Parsed(output_ordinal, raw, None, reason)
+    except ValidationError:
+        return _Parsed(output_ordinal, raw, None, DropReason.SCHEMA_INVALID)
