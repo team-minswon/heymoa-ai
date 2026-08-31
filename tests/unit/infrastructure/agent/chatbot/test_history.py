@@ -261,3 +261,127 @@ def test_같은_id가_뒤에_다시_와도_고친다() -> None:
     ]
 
     assert len(_tools(fold(history))) == 2
+
+
+def _parallel_round(index: int, tools: int, size: int = 40) -> list[AnyMessage]:
+    """한 턴이 도구를 한꺼번에 여러 개 부른 모양입니다. 오케스트레이터가 이렇게 부릅니다."""
+    calls = [
+        {"name": "notes_read", "args": {"note_id": str(slot)}, "id": f"p{index}_{slot}"}
+        for slot in range(tools)
+    ]
+    return [
+        HumanMessage(f"질문{index}"),
+        AIMessage("", tool_calls=calls),
+        *(ToolMessage("본문" * size, tool_call_id=call["id"], name="notes_read") for call in calls),
+        AIMessage(f"답{index}"),
+    ]
+
+
+def _chained_round(index: int, rounds: int, size: int = 40) -> list[AnyMessage]:
+    """한 턴 안에서 도구를 연달아 부른 모양입니다. 갈래를 오갈 때 이렇게 됩니다."""
+    messages: list[AnyMessage] = [HumanMessage(f"질문{index}")]
+    for step in range(rounds):
+        call_id = f"s{index}_{step}"
+        messages.append(AIMessage("", tool_calls=[{"name": "search", "args": {}, "id": call_id}]))
+        messages.append(ToolMessage("본문" * size, tool_call_id=call_id, name="search"))
+    messages.append(AIMessage(f"답{index}"))
+    return messages
+
+
+def test_이번_턴이_도구를_한꺼번에_여러_개_불러도_다_온전하다() -> None:
+    """개수로 자르면 다섯 중 뒤 넷이 접힙니다. 방금 읽은 노트를 모델이 못 봅니다."""
+    history = [*[m for i in range(3) for m in _round(i)], *_parallel_round(9, tools=5)]
+
+    kept = [t for t in _tools(fold(history)) if DEMOTED_MARK not in t.content]
+
+    assert len(kept) == 5
+
+
+def test_이번_턴이_도구를_연달아_불러도_다_온전하다() -> None:
+    """갈래를 세 번 오간 턴입니다. 턴 안에서는 경계가 안 생겨야 합니다."""
+    history = [*[m for i in range(3) for m in _round(i)], *_chained_round(9, rounds=3)]
+
+    kept = [t for t in _tools(fold(history)) if DEMOTED_MARK not in t.content]
+
+    assert len(kept) == 3
+
+
+def test_이번_턴의_도구_수가_달라도_지난_구간은_글자_그대로_같다() -> None:
+    """**경계가 흔들리는지 보는 자리입니다.**
+
+    개수로 자르던 때는 이번 턴이 도구를 몇 번 부르느냐가 지난 턴의 강등 구간을
+    움직였습니다. 그러면 매 턴 접두사 중간이 갈려서 그 뒤가 전부 캐시에서 무효입니다.
+    """
+    history = [m for i in range(6) for m in _round(i)]
+    cut = _last_user(history)
+
+    one = fold([*history, *_parallel_round(6, tools=1)], max_chars=10**6)
+    five = fold([*history, *_parallel_round(6, tools=5)], max_chars=10**6)
+
+    assert _texts(five[:cut]) == _texts(one[:cut])
+
+
+def test_지난_턴이_도구를_연달아_불렀어도_이번_턴에_다_접힌다() -> None:
+    """턴 경계는 사용자 발화입니다. 지난 턴 안의 사슬 길이는 경계를 안 움직입니다."""
+    history = [*_chained_round(0, rounds=4), *_round(1)]
+
+    folded = [t for t in _tools(fold(history)) if DEMOTED_MARK in t.content]
+
+    assert len(folded) == 4
+
+
+def _calls(messages: Sequence[AnyMessage]) -> set[str]:
+    return {
+        str(call.get("id")) for m in messages for call in (getattr(m, "tool_calls", None) or [])
+    }
+
+
+def test_예산을_넘겨_접어도_답_없는_도구_호출이_안_남는다() -> None:
+    """**강등이 예산을 줄여서 자르는 자리가 옮겨집니다.** 그 자리가 사슬을 끊으면
+    다음 모델 호출이 400 으로 죽습니다."""
+    history = [m for i in range(8) for m in _round(i, size=200)]
+
+    folded = fold(history, max_chars=600)
+
+    assert _calls(folded) - {t.tool_call_id for t in _tools(folded)} == set()
+
+
+def test_예산을_넘겨_접어도_호출_없는_도구_답이_안_남는다() -> None:
+    """반대쪽입니다. 앞을 자르다 `ToolMessage` 부터 남기면 그것도 400 입니다."""
+    history = [m for i in range(8) for m in _round(i, size=200)]
+
+    folded = fold(history, max_chars=600)
+
+    assert {t.tool_call_id for t in _tools(folded)} - _calls(folded) == set()
+
+
+def test_강등된_도구_답도_id_와_실패_표시를_지킨다() -> None:
+    """접힌 것이 끊긴 호출이면 실패 표시가 남아야 모델이 됐다고 착각하지 않습니다."""
+    history = [*_cut_off(), HumanMessage("다음 질문"), AIMessage("답")]
+
+    demoted = [t for t in _tools(fold(history)) if DEMOTED_MARK in t.content]
+
+    assert [(t.tool_call_id, t.status) for t in demoted] == [("c9", "error")]
+
+
+def _diverges_at(before: Sequence[AnyMessage], after: Sequence[AnyMessage]) -> int:
+    """두 프리필이 처음으로 갈리는 자리입니다. 여기부터 뒤가 캐시에서 무효입니다."""
+    for index, (one, other) in enumerate(zip(before, after, strict=False)):
+        if str(one.content) != str(other.content):
+            return index
+    return min(len(before), len(after))
+
+
+def test_턴이_바뀌어도_갈리는_자리가_마지막_턴_앞으로_안_온다() -> None:
+    """**이 이슈가 재는 값입니다.**
+
+    개수로 자르면 이번 턴이 하나 늘 때마다 지난 턴들 중 가장 오래된 온전한 결과가
+    접혀서, 갈리는 자리가 접두사 한가운데로 들어갑니다. 턴으로 자르면 그 자리가
+    꼬리에 고정됩니다.
+    """
+    history = [m for i in range(6) for m in _round(i)]
+
+    before = fold(history, max_chars=10**6)
+    after = fold([*history, *_round(6)], max_chars=10**6)
+
+    assert _diverges_at(before, after) >= _last_user(history)
