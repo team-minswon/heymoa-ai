@@ -22,11 +22,8 @@ from heymoa.infrastructure.container import Settings
 from heymoa.infrastructure.llm.prompts import StaticPrompts
 from heymoa.infrastructure.llm.registry import ModelRegistry
 from heymoa.infrastructure.llm.tokenizer import TiktokenCodec
-from heymoa.infrastructure.policies.live import (
-    LIVE_CONTEXT_NODE,
-    configured_model_version,
-)
-from heymoa.infrastructure.policies.loading import load_analysis_policy, load_prompts
+from heymoa.infrastructure.policies.live import configured_model_version
+from heymoa.infrastructure.policies.loading import load_policies
 from tests.doubles.ports import SnapshotShortlistIndex
 from tests.evaluation.analysis.loading import CASES
 from tests.evaluation.chatbot.harness import TurnRun, build_models, build_prompts, run_case
@@ -66,7 +63,7 @@ def analyzer() -> Iterator[LangGraphAnalyzer]:
     # 프롬프트 소스를 넘겨야 eval이 Langfuse production 프롬프트를 검증합니다.
     # 키가 없으면 `StaticPrompts`라 yml이 곧 프롬프트인, 지금과 같은 동작입니다.
     yield LangGraphAnalyzer(
-        load_analysis_policy(),
+        load_policies().analysis,
         build_models(settings),
         build_prompts(settings),
         observability.build_callback_factory(settings.observability),
@@ -143,12 +140,14 @@ def live_context_classifier(
     settings = LlmSettings()
     api_key = settings.api_key.get_secret_value()
     require_api_key(api_key)
+    policies = load_policies()
+    deployed = policies.live.context
     policy = ClassificationPolicy()
-    prompts = load_prompts()
+    prompts = policies.prompt_fallbacks
     tokenizer = TiktokenCodec()
     prompt_sha = hashlib.sha256(prompts[policy.prompt].encode()).hexdigest()
     pins = EvaluationPins(
-        model_version=configured_model_version(LIVE_CONTEXT_NODE),
+        model_version=configured_model_version(deployed),
         prompt_version=f"sha256:{prompt_sha}",
         tokenizer_version=tokenizer.version,
         shortlist_version=policy.shortlist_version,
@@ -157,11 +156,17 @@ def live_context_classifier(
         pytest.fail(
             "private artifact의 model/prompt/tokenizer/shortlist pin이 현재 코드와 다릅니다"
         )
-    if LIVE_CONTEXT_NODE.prompt != policy.prompt:
-        pytest.fail("LIVE_CONTEXT_NODE와 ClassificationPolicy prompt가 다릅니다")
+    if deployed.prompt != policy.prompt:
+        pytest.fail("live.yml과 ClassificationPolicy의 prompt가 다릅니다")
     return build_live_context_classifier(
-        ModelRegistry(api_key, settings.api_base),
+        ModelRegistry(
+            api_key,
+            settings.base_url,
+            timeout_seconds=policies.gateway.request_timeout_seconds,
+            providers=policies.gateway.allowed_providers,
+        ),
         StaticPrompts(prompts),
+        deployed,
         live_context_index,
     )
 

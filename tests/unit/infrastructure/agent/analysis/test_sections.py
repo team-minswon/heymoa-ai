@@ -14,7 +14,6 @@ from typing import Any
 import httpx
 import openai
 import pytest
-from litellm import exceptions as litellm_errors
 
 from heymoa.application.policies.sections import AnalysisPolicy, SectionPolicy
 from heymoa.domain.entities.analysis import MeetingItem
@@ -80,7 +79,7 @@ def _policy(timeouts: dict[str, float] | None = None, **retries: int) -> Analysi
             SectionPolicy(
                 key=key,
                 prompt="analysis/x",
-                model="m",
+                model="test/m",
                 instruction="i",
                 retry=retries.get(key),
                 timeout_seconds=(timeouts or {}).get(key),
@@ -231,19 +230,9 @@ def test_max_attempts는_첫_시도를_포함한다() -> None:
     assert policy is not None and policy.max_attempts == 2
 
 
-def test_우리_버그는_다시_부르지_않는다() -> None:
-    """두 번 불러도 같습니다."""
-    assert not worth_retrying(ValueError("우리 실수"))
-
-
 def _openai_error(kind: type[openai.APIStatusError], status: int) -> openai.APIStatusError:
     request = httpx.Request("POST", "http://gateway/v1/chat")
     return kind("오류", response=httpx.Response(status, request=request), body=None)
-
-
-def test_429는_다시_부른다() -> None:
-    """섹션 셋이 같이 돌면 게이트웨이가 이걸 냅니다. 안 부르면 섹션이 빈 채로 나갑니다."""
-    assert worth_retrying(_openai_error(openai.RateLimitError, 429))
 
 
 def test_감싼_연결_실패도_알아본다() -> None:
@@ -257,30 +246,6 @@ def test_감싼_연결_실패도_알아본다() -> None:
 def test_400은_다시_부르지_않는다() -> None:
     """요청이 잘못된 것이라 두 번 불러도 같습니다. 과금만 늡니다."""
     assert not worth_retrying(_openai_error(openai.BadRequestError, 400))
-
-
-def _litellm_error(kind: type[Any], status: int) -> Exception:
-    """게이트웨이 응답이 `ChatLiteLLM`을 거쳐 도착하는 모양입니다. `bedrock/*` 경로입니다."""
-    request = httpx.Request("POST", "http://gateway/v1/chat")
-    error: Exception = kind(
-        "게이트웨이", "openai", "gpt-5", response=httpx.Response(status, request=request)
-    )
-    return error
-
-
-def test_게이트웨이_429가_litellm_타입으로_와도_다시_부른다() -> None:
-    """**`bedrock/*`는 `ChatLiteLLM`으로 나갑니다.** 그 경로의 429는 litellm 타입으로
-    도착하는데, 그것이 openai 타입의 하위가 아니면 목록이 통째로 헛돕니다."""
-    assert worth_retrying(_litellm_error(litellm_errors.RateLimitError, 429))
-
-
-def test_게이트웨이_503도_다시_부른다() -> None:
-    """**5xx는 타입이 아니라 상태 코드로 봅니다.**
-
-    litellm은 503을 `ServiceUnavailableError`로 올리고, 그것은 `openai.APIStatusError`
-    바로 아래라 `openai.InternalServerError`를 찾는 방식으로는 샙니다.
-    """
-    assert worth_retrying(_litellm_error(litellm_errors.ServiceUnavailableError, 503))
 
 
 def test_원인을_지운_400은_다시_부르지_않는다() -> None:

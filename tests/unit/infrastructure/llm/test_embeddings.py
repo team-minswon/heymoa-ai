@@ -5,46 +5,80 @@
 제자리에 들어갔는지 보는 것이 그 자리를 메우는 유일한 방법입니다.
 """
 
+import json
+from typing import Any
+
+import httpx
 from pydantic import SecretStr
 
-from heymoa.infrastructure.llm.embeddings import (
-    DUMMY_KEY,
-    EMBEDDING_TIMEOUT_SECONDS,
-    build_embeddings,
-)
+from heymoa.application.policies.gateway import EmbeddingSpec
+from heymoa.infrastructure.llm.embeddings import build_embeddings
 
-MODEL = "text-embedding-3-small"
+SPEC = EmbeddingSpec(model="openai/text-embedding-3-small", timeout_seconds=20, max_chunk_size=500)
+BASE_URL = "https://gw.example/api/v1"
+PROVIDERS = ("openai", "azure")
 
 
 def test_모델_이름이_들어간다() -> None:
-    assert build_embeddings(MODEL, "sk-test").model == MODEL
+    assert build_embeddings(SPEC, "sk-test", BASE_URL, PROVIDERS).model == SPEC.model
 
 
 def test_키가_들어간다() -> None:
-    assert build_embeddings(MODEL, "sk-test").openai_api_key == SecretStr("sk-test")
+    assert build_embeddings(SPEC, "sk-test", BASE_URL, PROVIDERS).openai_api_key == SecretStr(
+        "sk-test"
+    )
 
 
-def test_base_url이_들어간다() -> None:
-    embeddings = build_embeddings(MODEL, "sk-test", "https://gw.example/v1")
-
-    assert embeddings.openai_api_base == "https://gw.example/v1"
+def test_채팅과_같은_주소로_나간다() -> None:
+    assert build_embeddings(SPEC, "sk-test", BASE_URL, PROVIDERS).openai_api_base == BASE_URL
 
 
-def test_타임아웃이_들어간다() -> None:
+def test_타임아웃이_정책에서_들어간다() -> None:
     """안 들어가면 긴 회의의 색인이 바깥 상한에 먼저 닿고 원인이 안 남습니다."""
-    assert build_embeddings(MODEL, "sk-test").request_timeout == EMBEDDING_TIMEOUT_SECONDS
+    assert (
+        build_embeddings(SPEC, "sk-test", BASE_URL, PROVIDERS).request_timeout
+        == SPEC.timeout_seconds
+    )
 
 
-def test_아무것도_model_kwargs로_흘러가지_않는다() -> None:
-    """이름이 틀리면 여기 담깁니다. 비어 있어야 넷이 다 제자리로 갔다는 뜻입니다."""
-    assert build_embeddings(MODEL, "sk-test", "https://gw.example/v1").model_kwargs == {}
+def test_이름이_틀린_인자가_model_kwargs로_흘러가지_않는다() -> None:
+    """이름이 틀리면 여기 담깁니다. **일부러 넣은 `extra_body` 하나뿐**이어야 나머지가
+    다 제자리로 갔다는 뜻입니다."""
+    embeddings = build_embeddings(SPEC, "sk-test", BASE_URL, PROVIDERS)
+
+    assert set(embeddings.model_kwargs) == {"extra_body"}
 
 
-def test_키가_비면_더미로_뜬다() -> None:
-    """키를 안 보는 게이트웨이 구성입니다. 빈 키로는 클라이언트가 생성을 거절합니다."""
-    assert build_embeddings(MODEL, "").openai_api_key == SecretStr(DUMMY_KEY)
+def _sent_body() -> dict[str, Any]:
+    """**실제로 나가는 HTTP 본문입니다.** 전사가 임베딩으로도 나가므로 여기도 범위를
+    들고 가야 합니다. 인스턴스에 값이 붙는 것과 본문에 실리는 것은 다릅니다."""
+    sent: dict[str, Any] = {}
+
+    def capture(request: httpx.Request) -> httpx.Response:
+        sent.update(json.loads(request.content))
+        return httpx.Response(
+            200,
+            request=request,
+            json={
+                "object": "list",
+                "model": SPEC.model,
+                "data": [{"object": "embedding", "index": 0, "embedding": [0.0, 1.0]}],
+                "usage": {"prompt_tokens": 1, "total_tokens": 1},
+            },
+        )
+
+    embeddings = build_embeddings(
+        SPEC,
+        "sk-test",
+        BASE_URL,
+        PROVIDERS,
+        http_client=httpx.Client(transport=httpx.MockTransport(capture)),
+    )
+    embeddings.embed_query("회의 원문")
+    return sent
 
 
-def test_빈_base_url은_기본_엔드포인트로_돌아간다() -> None:
-    """`.env.example`을 그대로 복사하면 빈 문자열로 들어옵니다."""
-    assert build_embeddings(MODEL, "sk-test", "").openai_api_base is None
+def test_허용_목록이_요청_본문에_실린다() -> None:
+    """**전사 원문이 임베딩으로도 나갑니다.** 목록을 안 실으면 게이트웨이가 목록 밖
+    provider 로 보낼 수 있고, 실제로 이 모델은 azure 도 서빙합니다."""
+    assert _sent_body()["provider"]["only"] == list(PROVIDERS)

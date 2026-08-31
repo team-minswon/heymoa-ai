@@ -69,3 +69,21 @@ def test_연동된_provider만_남긴다() -> None:
     resolved = chat_policy(chat=profile(providers=["linear"])).select(_turn())
 
     assert set(resolved.connected(("linear", "github"))) == {"linear"}
+
+
+def test_override의_모델_이름도_slug여야_한다() -> None:
+    """**`model_copy(update=...)`는 validator를 안 돕니다.** 여기서 안 막으면 기동은
+    통과하고 첫 handoff가 404입니다 — override 는 기동 검증의 대조 대상도 아니었습니다."""
+    with pytest.raises(ValidationError, match="slug"):
+        chat_policy(
+            chat=profile(providers=["linear"], overrides={"linear": {"model": "gpt-5-mini"}})
+        )
+
+
+def test_override가_얹힌_provider가_기동_검증_대상이다() -> None:
+    """대조가 기본값만 보면, 실제로 부르는 이름은 아무도 안 봅니다."""
+    policy = chat_policy(
+        chat=profile(providers=["linear"], overrides={"linear": {"model": "openai/gpt-5-mini"}})
+    )
+
+    assert "openai/gpt-5-mini" in {spec.model for spec in policy.call_specs()}

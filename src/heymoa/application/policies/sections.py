@@ -5,7 +5,7 @@ from typing import Self
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
-from heymoa.application.policies.nodes import NodeSpec
+from heymoa.application.policies.nodes import Capability, NodeSpec
 from heymoa.domain.entities.analysis import MAX_EVIDENCE
 from heymoa.domain.value_objects.speaker_state import SpeakerState
 
@@ -50,6 +50,8 @@ class AnalysisLimits(BaseModel):
 
 
 class SectionPolicy(NodeSpec):
+    """구조화 출력으로 받습니다 — 항목의 모양은 프롬프트가 아니라 스키마가 정합니다."""
+
     key: str = Field(min_length=1)
     instruction: str = Field(min_length=1)
     depends_on: tuple[str, ...] = ()
@@ -78,6 +80,9 @@ class SectionPolicy(NodeSpec):
     지금 이것을 쓰는 것은 `action_items` 하나입니다. 담당자를 뽑는 섹션만 화자에 기대고,
     `decisions`는 「담당자가 붙는 문장은 실행 항목으로 보낸다」라 붙이면 지시가 서로 밉니다.
     """
+
+    def required_capabilities(self) -> frozenset[Capability]:
+        return super().required_capabilities() | {Capability.STRUCTURED_OUTPUTS}
 
     def instruction_for(self, speaker_state: SpeakerState) -> str:
         """그 상태에서 실제로 보낼 지시입니다.

@@ -1,29 +1,42 @@
+from typing import Any
+
 from langchain_openai import OpenAIEmbeddings
 from pydantic import SecretStr
 
+from heymoa.application.policies.gateway import EmbeddingSpec
+from heymoa.infrastructure.llm.models import provider_routing
+
 __all__ = ["build_embeddings"]
 
-DUMMY_KEY = "EMPTY"
-"""키를 안 보는 게이트웨이 구성에서도 클라이언트는 빈 키로 생성을 거절합니다."""
 
-EMBEDDING_TIMEOUT_SECONDS = 20
-"""안 걸면 기본 재시도까지 얹은 채 기다립니다. 긴 회의는 배치가 여러 번 나가서
-바깥 상한에 먼저 닿고, 그러면 어디서 막혔는지 안 남습니다."""
+def build_embeddings(
+    spec: EmbeddingSpec,
+    api_key: str,
+    base_url: str,
+    providers: tuple[str, ...],
+    **client: Any,
+) -> OpenAIEmbeddings:
+    """채팅과 같은 게이트웨이 주소로, 같은 허용 목록을 들고 나갑니다.
 
-
-def build_embeddings(model: str, api_key: str, base_url: str | None = None) -> OpenAIEmbeddings:
-    """`base_url`은 임베딩 엔드포인트가 정말 있을 때만 넘기세요. 채팅 게이트웨이
-    주소로 붙으면 404가 나고 그것이 색인 실패로 조용히 삼켜집니다.
+    **전사 원문이 이 요청으로도 나갑니다.** 목록을 안 실으면 게이트웨이가 목록 밖
+    provider 로 보낼 수 있습니다 — 이 모델을 서빙하는 곳이 하나가 아닙니다.
 
     생성자에 직접 넘기지 않는 이유는 이 클래스의 인자 이름이 검사 도구마다 다르게
     보여서, 어느 쪽으로 적어도 한쪽이 막기 때문입니다. 이름이 틀리면 기동 때 바로
     터집니다.
     """
+    if not providers:
+        raise ValueError("허용 provider 목록이 비었습니다. 임베딩 클라이언트를 만들 수 없습니다")
     return OpenAIEmbeddings.model_validate(
         {
-            "model": model,
-            "api_key": SecretStr(api_key or DUMMY_KEY),
-            "base_url": base_url or None,
-            "timeout": EMBEDDING_TIMEOUT_SECONDS,
+            "model": spec.model,
+            "api_key": SecretStr(api_key),
+            "base_url": base_url,
+            "timeout": spec.timeout_seconds,
+            # **`extra_body` 를 `model_kwargs` 안에 둡니다.** 밖에 두면 pydantic 이
+            # 여기로 옮기며 경고를 내고, `provider` 를 바로 넣으면 SDK 의 `create()`
+            # 인자가 되어 `TypeError` 로 죽습니다.
+            "model_kwargs": {"extra_body": {"provider": provider_routing(providers)}},
+            **client,
         }
     )

@@ -9,6 +9,8 @@ from langchain_core.prompts import ChatPromptTemplate, MessagesPlaceholder
 from langchain_core.runnables import Runnable, RunnableConfig
 from langfuse import get_client
 
+from heymoa.application.policies.runtime import PromptFetchPolicy
+
 __all__ = [
     "Grounding",
     "Instructions",
@@ -21,9 +23,6 @@ __all__ = [
     "grounding",
     "instructions",
 ]
-
-FETCH_TIMEOUT_SECONDS = 2
-MAX_RETRIES = 1
 
 HISTORY = "messages"
 
@@ -67,8 +66,9 @@ class StaticPrompts(PromptSource):
 
 
 class LangfusePrompts(PromptSource):
-    def __init__(self, fallbacks: Mapping[str, str]) -> None:
+    def __init__(self, fallbacks: Mapping[str, str], fetch: PromptFetchPolicy) -> None:
         self._fallbacks = fallbacks
+        self._fetch = fetch
 
     async def resolve(self, name: str) -> ResolvedPrompt:
         return await asyncio.to_thread(self._resolve, name)
@@ -79,8 +79,8 @@ class LangfusePrompts(PromptSource):
             label="production",
             type="text",
             fallback=self._fallbacks[name],
-            max_retries=MAX_RETRIES,
-            fetch_timeout_seconds=FETCH_TIMEOUT_SECONDS,
+            max_retries=self._fetch.max_retries,
+            fetch_timeout_seconds=self._fetch.timeout_seconds,
         )
         return ResolvedPrompt(prompt.prompt, None if prompt.is_fallback else prompt)
 
@@ -96,7 +96,8 @@ class ProductionPrompts(PromptSource):
     `client`를 안 주면 전역 클라이언트를 씁니다. 스크립트는 자기가 만든 것을 넘깁니다.
     """
 
-    def __init__(self, client: Any | None = None) -> None:
+    def __init__(self, fetch: PromptFetchPolicy, *, client: Any | None = None) -> None:
+        self._fetch = fetch
         self._client = client
 
     async def resolve(self, name: str) -> ResolvedPrompt:
@@ -109,8 +110,8 @@ class ProductionPrompts(PromptSource):
             label="production",
             type="text",
             cache_ttl_seconds=0,
-            max_retries=MAX_RETRIES,
-            fetch_timeout_seconds=FETCH_TIMEOUT_SECONDS,
+            max_retries=self._fetch.max_retries,
+            fetch_timeout_seconds=self._fetch.timeout_seconds,
         )
         return ResolvedPrompt(prompt.prompt, prompt)
 

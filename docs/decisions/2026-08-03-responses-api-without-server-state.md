@@ -6,9 +6,11 @@ status: active
 
 # OpenAI 모델은 Responses API로 부르되 서버에 상태를 안 남긴다
 
-APP-353에서 `bedrock/*`가 아닌 모델을 `ChatOpenAI(use_responses_api=True,
-output_version="responses/v1", store=False)`로 부르기로 했다. `bedrock/*`는
-`ChatLiteLLM`(Chat Completions) 그대로다.
+APP-353에서 모델을 `ChatOpenAI(use_responses_api=True,
+output_version="responses/v1", store=False)`로 부르기로 했다.
+
+APP-518에서 provider 분기가 사라졌다. 모든 호출이 게이트웨이 하나로 나가고,
+모델 이름은 게이트웨이 slug다.
 
 ## 왜
 
@@ -28,9 +30,9 @@ item id가 실리는데, 우리 이력은 checkpoint에 영구히 남는다. 그
 
 | 신호 | 무엇을 한다 |
 |---|---|
-| 채팅 `cache_hit_ratio` 중앙값이 0.5 아래이거나 `cache_write_ratio`가 0.25를 넘는다 | `models.build()`의 OpenAI 분기를 지우고 `ChatLiteLLM`으로 되돌린다 |
+| 채팅 `cache_hit_ratio` 중앙값이 0.5 아래이거나 `cache_write_ratio`가 0.25를 넘는다 | Responses를 버리고 Chat Completions로 되돌린다 |
 | `usage_metadata`에 `input_token_details`가 안 실린다 | 되돌린다. 지표가 사라지면 성패를 아무도 못 본다 |
-| `LLM_BASE_URL` 환경에서 `/v1/responses`가 404다 | 분기 기준을 모델 이름이 아니라 `api_base` 유무로 바꾼다 |
+| `GATEWAY_BASE_URL`이 가리키는 곳에 `/responses`가 없다 | 그 게이트웨이를 안 쓰거나 표면을 바꾼다. 분기를 되살리지 않는다 |
 | 스레드가 400을 내기 시작한다 | `store=False`가 안 먹은 것이다. 이력에서 reasoning 블록을 걷어내는 후속을 판다 |
 
 두 비율은 Langfuse score로 본다. 조회 방법은

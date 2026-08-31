@@ -12,29 +12,38 @@ __all__ = ["ModelRegistry"]
 
 
 class ModelRegistry:
-    """(model, effort)가 같으면 같은 인스턴스입니다. 노드마다 새로 만들지 않습니다."""
+    """호출 인자가 같으면 같은 인스턴스입니다. 노드마다 새로 만들지 않습니다."""
 
-    def __init__(self, api_key: str | None = None, api_base: str | None = None) -> None:
-        self._api_key = api_key or None
-        self._api_base = api_base or None
-        self._models: dict[tuple[str, str, int | None, int | None, str | None], BaseChatModel] = {}
+    def __init__(
+        self,
+        api_key: str,
+        base_url: str,
+        *,
+        timeout_seconds: float,
+        providers: tuple[str, ...],
+    ) -> None:
+        self._api_key = api_key
+        self._base_url = base_url
+        self._timeout_seconds = timeout_seconds
+        self._providers = providers
+        self._models: dict[tuple[str, str, int | None, int | None], BaseChatModel] = {}
 
     def chat_model(
         self,
         spec: NodeSpec,
         *,
         max_retries: int | None = None,
-        max_completion_tokens: int | None = None,
-        service_tier: str | None = None,
+        output_token_limit: int | None = None,
     ) -> BaseChatModel:
-        key = (spec.model, spec.effort.value, max_retries, max_completion_tokens, service_tier)
+        key = (spec.model, spec.effort.value, max_retries, output_token_limit)
         if key not in self._models:
             self._models[key] = models.build(
                 spec,
                 self._api_key,
-                self._api_base,
+                self._base_url,
+                timeout_seconds=self._timeout_seconds,
+                providers=self._providers,
                 max_retries=max_retries,
-                max_completion_tokens=max_completion_tokens,
-                service_tier=service_tier,
+                output_token_limit=output_token_limit,
             )
         return self._models[key]

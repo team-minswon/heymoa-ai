@@ -23,25 +23,17 @@ from heymoa.application.interfaces.live.errors import (
     LiveRetryableError,
 )
 from heymoa.application.interfaces.live.tokenizer import TokenCodec
-from heymoa.application.policies.classification import ClassificationPolicy
+from heymoa.application.policies.classification import ClassificationPolicy, LiveContextSpec
 from heymoa.application.policies.nodes import Effort, NodeSpec
 from heymoa.infrastructure.agent.live.graph import build_live_context_graph
 from heymoa.infrastructure.agent.live.inputs.vectors import QueryVectors
 from heymoa.infrastructure.agent.live.state import RESULT, RUN_KEY, SNAPSHOT
-from heymoa.infrastructure.llm.failures import (
-    is_llm_auth_failure,
-    is_retryable_llm_failure,
-)
+from heymoa.infrastructure.llm.failures import FailureKind, translate
 from heymoa.infrastructure.llm.prompts import PromptSource
 from heymoa.infrastructure.llm.registry import ModelRegistry
 from heymoa.infrastructure.llm.tokenizer import TiktokenCodec
 from heymoa.infrastructure.observability import Callbacks
 from heymoa.infrastructure.observability.live_classifier import LiveClassifierObserver
-from heymoa.infrastructure.policies.live import (
-    LIVE_CONTEXT_NODE,
-    LIVE_MAX_COMPLETION_TOKENS,
-    LIVE_SERVICE_TIER,
-)
 
 __all__ = ["LiveContextClassifier", "build_live_context_classifier"]
 
@@ -94,10 +86,13 @@ class LiveContextClassifier(ContextClassifier):
         except SnapshotValidationError as error:
             raise LiveContractError("snapshot 계약 검증에 실패했습니다") from error
         except Exception as error:
-            if is_retryable_llm_failure(error):
+            failure = translate(error)
+            if failure.retryable:
                 raise LiveRetryableError("분류 모델 호출을 다시 시도해야 합니다") from error
-            if is_llm_auth_failure(error):
+            if failure.kind is FailureKind.PERMISSION_DENIED:
                 raise LiveAuthError("분류 모델 자격 증명이 거부됐습니다") from error
+            # 나머지는 이 cycle 만 실패합니다. **잔액 소진도 lane 을 안 세웁니다** —
+            # 거절은 과금되지 않고, 충전하면 다음 주기가 저절로 통과합니다.
             raise
         result = cast(ClassificationResult, state[RESULT])
         self._model_observer.classified(
@@ -163,10 +158,6 @@ class _LiveModelHandler(BaseCallbackHandler):
     def on_llm_end(self, response: LLMResult, *, run_id: UUID, **kwargs: Any) -> None:
         message = _first_message(response)
         usage = getattr(message, "usage_metadata", None)
-        metadata = getattr(message, "response_metadata", None)
-        provider_service_tier = (
-            metadata.get("service_tier") if isinstance(metadata, Mapping) else None
-        )
         self._observer.completed(
             run_key=self._run_key,
             call=self._call,
@@ -174,9 +165,6 @@ class _LiveModelHandler(BaseCallbackHandler):
             model_ms=self._elapsed(run_id),
             usage=usage if isinstance(usage, Mapping) else None,
             provider_request_id=getattr(message, "id", None),
-            provider_service_tier=(
-                provider_service_tier if isinstance(provider_service_tier, str) else None
-            ),
         )
 
     def on_llm_error(self, error: BaseException, *, run_id: UUID, **kwargs: Any) -> None:
@@ -207,6 +195,7 @@ def _first_message(response: LLMResult) -> BaseMessage | None:
 def build_live_context_classifier(
     models: ModelRegistry,
     prompts: PromptSource,
+    deployed: LiveContextSpec,
     index: ShortlistIndex,
     tokenizer: TokenCodec | None = None,
     callbacks: Callbacks = list,
@@ -217,7 +206,7 @@ def build_live_context_classifier(
     shortlist_items: int | None = None,
     window_tokens: int | None = None,
 ) -> ContextClassifier:
-    """배포에 고정한 모델·토크나이저·정책을 한 자리에서 조립합니다.
+    """배포가 정한 모델·토크나이저·정책을 한 자리에서 조립합니다.
 
     `effort`·`shortlist_items`·`window_tokens` 는 계측용 override 입니다. 안 주면
     배포값을 씁니다.
@@ -228,12 +217,13 @@ def build_live_context_classifier(
     **`QueryVectors` 를 여기서 만들지 않습니다.** 부르는 쪽이 만들어 참조를 쥐고 있어야
     소요 표본(`query_ms`)을 읽을 수 있습니다.
     """
-    # 배포값은 `LIVE_CONTEXT_NODE` 이고, `effort` override 는 **재보기 위한 것**입니다.
-    # 같은 표본을 다른 강도로 돌려야 강도가 행동을 바꾸는지 갈립니다.
+    # `effort` override 는 **재보기 위한 것**입니다. 같은 표본을 다른 강도로 돌려야
+    # 강도가 행동을 바꾸는지 갈립니다. 얹은 뒤에 다시 검증합니다 — 갈아 끼우는 자리가
+    # 검증을 건너뛰면 그 값은 아무도 안 봅니다.
     spec = (
-        LIVE_CONTEXT_NODE
+        deployed
         if effort is None
-        else LIVE_CONTEXT_NODE.model_copy(update={"effort": effort})
+        else LiveContextSpec.model_validate(deployed.model_dump() | {"effort": effort})
     )
     policy = ClassificationPolicy(prompt=spec.prompt)
     if window_tokens is not None:
@@ -246,12 +236,7 @@ def build_live_context_classifier(
         # cycle 마다 같습니다. 계측용 override 이고 배포값은 12 입니다.
         policy = replace(policy, max_shortlist_items=shortlist_items)
     return LiveContextClassifier(
-        models.chat_model(
-            spec,
-            max_retries=0,
-            max_completion_tokens=LIVE_MAX_COMPLETION_TOKENS,
-            service_tier=LIVE_SERVICE_TIER,
-        ),
+        models.chat_model(spec, max_retries=0, output_token_limit=spec.output_token_limit),
         spec,
         prompts,
         tokenizer or TiktokenCodec(),

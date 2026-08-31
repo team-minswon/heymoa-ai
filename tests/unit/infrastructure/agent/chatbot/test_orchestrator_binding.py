@@ -16,11 +16,12 @@ from langgraph.runtime import Runtime
 from heymoa.application.dto.credentials import ToolCredentials
 from heymoa.application.policies.chat import (
     HistoryLimits,
+    OrchestratorSpec,
     ProfileSpec,
     ResolvedProfile,
     TurnLimits,
 )
-from heymoa.application.policies.nodes import Effort, NodeSpec
+from heymoa.application.policies.nodes import Effort
 from heymoa.domain.entities.chat import ChatTurn
 from heymoa.infrastructure.agent.chatbot.context.retrievers.base import Retriever
 from heymoa.infrastructure.agent.chatbot.orchestrator.binding import Binding
@@ -70,7 +71,9 @@ class _NoContext(Retriever):
 
 def _profile() -> ResolvedProfile:
     spec = ProfileSpec(
-        orchestrator=NodeSpec(model="gpt-5.6-luna", effort=Effort.LOW, prompt=PROMPT),
+        orchestrator=OrchestratorSpec(
+            model="openai/gpt-5.6-luna", effort=Effort.LOW, prompt=PROMPT
+        ),
         context="scoped",
         scopes=("note",),
         tools=("notes.read",),

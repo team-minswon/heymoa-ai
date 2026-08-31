@@ -186,7 +186,7 @@ async def test_재시도한_섹션이_있으면_경고를_남긴다(caplog: pyte
     """안 남기면 조용히 예산을 넘깁니다."""
     policy = AnalysisPolicy(
         limits=limits(),
-        sections=(SectionPolicy(key="overview", prompt="p", model="m", instruction="i"),),
+        sections=(SectionPolicy(key="overview", prompt="p", model="test/m", instruction="i"),),
     )
     seen: list[Any] = []
     analyzer = LangGraphAnalyzer(

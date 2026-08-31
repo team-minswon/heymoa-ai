@@ -35,11 +35,7 @@ from heymoa.infrastructure.persistence.search import (
     PgTranscriptIndex,
     PgVectorSearch,
 )
-from heymoa.infrastructure.policies.loading import (
-    load_analysis_policy,
-    load_chat_policy,
-    load_prompts,
-)
+from heymoa.infrastructure.policies.loading import load_policies
 from heymoa.infrastructure.server import INTERNAL_TOKEN_HEADER
 from heymoa.infrastructure.server.context_source import HttpContextSource
 from heymoa.infrastructure.server.notifier import HttpAnalysisNotifier
@@ -47,9 +43,9 @@ from heymoa.infrastructure.tools import default_catalog
 from heymoa.infrastructure.tools.catalog import ToolDeps
 from heymoa.presentation.app import create_app
 from heymoa.presentation.services import Services
+from tests.factories.policies import POOL
 
 __all__ = [
-    "MAX_CHUNK_SIZE",
     "SERVER_ORIGIN",
     "TOKEN",
     "FakeEmbeddings",
@@ -80,16 +76,22 @@ class FakeEmbeddings:
         return [1.0 if "결제" in text else 0.0, 1.0, *([0.0] * (DIMENSIONS - 2))]
 
 
+EMBEDDING = load_policies().gateway.embedding
+INDEXING = load_policies().indexing
 SERVER_ORIGIN = "http://server"
 TOKEN = "internal-token"  # noqa: S105 — 테스트용 자리표시자입니다
-MAX_CHUNK_SIZE = 500
 
 
 class _FixedRegistry(ModelRegistry):
     """무슨 역할이 물어도 같은 모델을 줍니다. 대본은 그 모델이 갖습니다."""
 
     def __init__(self, model: Any) -> None:
-        super().__init__("sk-test")
+        super().__init__(
+            "sk-test",
+            "https://gateway.test/api/v1",
+            timeout_seconds=120,
+            providers=("test",),
+        )
         self._model = model
 
     def chat_model(
@@ -97,10 +99,9 @@ class _FixedRegistry(ModelRegistry):
         spec: Any,
         *,
         max_retries: int | None = None,
-        max_completion_tokens: int | None = None,
-        service_tier: str | None = None,
+        output_token_limit: int | None = None,
     ) -> Any:
-        del spec, max_retries, max_completion_tokens, service_tier
+        del spec, max_retries, output_token_limit
         return self._model
 
 
@@ -116,7 +117,7 @@ async def assembled(
     analyzer: Any = None,
 ) -> AsyncGenerator[Services]:
     """`container()`가 엮는 것을 같은 순서로 엮습니다. 밖으로 나가는 넷만 대역입니다."""
-    engine = create_engine(database_url)
+    engine = create_engine(database_url, POOL)
     pool = create_checkpoint_pool(database_url)
     client = httpx.AsyncClient(
         base_url=SERVER_ORIGIN,
@@ -156,13 +157,13 @@ def _services(
     analyzer: Any,
 ) -> Services:
     models = _FixedRegistry(model)
-    prompts = StaticPrompts(load_prompts())
+    prompts = StaticPrompts(load_policies().prompt_fallbacks)
     sessions = create_session_factory(engine)
     vectors = embeddings or FakeEmbeddings()
     search = PgVectorSearch(sessions, vectors)
     store = PgTranscriptIndex(sessions, vectors)
     runner = LangGraphAgentRunner(
-        load_chat_policy(),
+        load_policies().chat,
         models,
         prompts,
         default_catalog(),
@@ -172,11 +173,11 @@ def _services(
         list,
     )
     indexing = TranscriptIndexingService(
-        store, TiktokenMeasure("text-embedding-3-small"), MAX_CHUNK_SIZE
+        store, TiktokenMeasure(EMBEDDING.model), INDEXING.max_chunk_size
     )
     return Services(
         analyze=TranscriptAnalysisService(
-            analyzer or LangGraphAnalyzer(load_analysis_policy(), models, prompts),
+            analyzer or LangGraphAnalyzer(load_policies().analysis, models, prompts),
             PgAnalysisArchive(create_session_factory(engine)),
             HttpAnalysisNotifier(notifier_client),
             indexing,

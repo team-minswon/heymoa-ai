@@ -22,7 +22,7 @@ from heymoa.application.interfaces.context_index import (
 from heymoa.application.interfaces.live.errors import LiveAuthError
 from heymoa.domain.value_objects.live_context import CandidateStatus
 from heymoa.domain.value_objects.transcript_unit import UnitKind
-from heymoa.infrastructure.llm.failures import is_llm_auth_failure
+from heymoa.infrastructure.llm.failures import FailureKind, translate
 from heymoa.infrastructure.persistence.search.rows import CandidateIndexRow, Embeddings
 
 __all__ = ["PgContextIndex"]
@@ -225,7 +225,7 @@ class PgContextIndex(ContextIndex, ShortlistIndex):
         try:
             vectors = await self._embeddings.aembed_documents(texts)
         except Exception as error:
-            if is_llm_auth_failure(error):
+            if translate(error).kind is FailureKind.PERMISSION_DENIED:
                 # **자격 증명 문제라 포기가 아닙니다.** 키를 고치면 같은 입력이 통과하는데
                 # 포기로 남기면 그 행들이 영영 임베딩 대상에서 빠집니다. 같은 LLM 자격
                 # 증명이라 피드의 인증 갈래로 접어 lane 을 세웁니다.
@@ -280,7 +280,7 @@ class PgContextIndex(ContextIndex, ShortlistIndex):
             try:
                 vector = (await self._embeddings.aembed_documents([body]))[0]
             except Exception as error:
-                if is_llm_auth_failure(error):
+                if translate(error).kind is FailureKind.PERMISSION_DENIED:
                     # 여기서 삼키면 lane 이 안 서고 같은 자격 증명으로 매 주기 다시 옵니다.
                     # 이미 산 것은 남기고 올립니다.
                     await self._persist(embedded, rejected)
@@ -369,7 +369,7 @@ def _abandonable(error: BaseException) -> bool:
     인증 실패는 다시 물어도 같은 답이지만 **입력 탓이 아닙니다.** 여기서 가르지 않으면
     키를 고쳐도 그 행이 재시도 대상에 안 돌아옵니다.
     """
-    return not _retryable(error) and not is_llm_auth_failure(error)
+    return not _retryable(error) and translate(error).kind is not FailureKind.PERMISSION_DENIED
 
 
 _TRANSIENT_STATUSES = frozenset({408, 429})
