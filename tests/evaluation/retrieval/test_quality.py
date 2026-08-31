@@ -93,9 +93,13 @@ async def _embed_and_search(database_url: str) -> _Ranked:
     engine = create_engine(database_url, POOL)
     try:
         # 진짜 text-embedding-3-small입니다. 여기 말고는 검색 품질을 재는 곳이 없습니다.
-        embedding = load_policies().gateway.embedding
+        gateway = load_policies().gateway
+        embedding = gateway.embedding
         embeddings = build_embeddings(
-            embedding, settings.llm.api_key.get_secret_value(), settings.llm.base_url
+            embedding,
+            settings.llm.api_key.get_secret_value(),
+            settings.llm.base_url,
+            gateway.allowed_providers,
         )
         sessions = create_session_factory(engine)
         search = PgVectorSearch(sessions, embeddings)

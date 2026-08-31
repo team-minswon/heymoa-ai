@@ -103,7 +103,12 @@ def build_embeddings_source(settings: Settings, policies: Policies) -> Embedding
     spec = policies.gateway.embedding
     return _measured(
         spec,
-        build_embeddings(spec, settings.llm.api_key.get_secret_value(), settings.llm.base_url),
+        build_embeddings(
+            spec,
+            settings.llm.api_key.get_secret_value(),
+            settings.llm.base_url,
+            policies.gateway.allowed_providers,
+        ),
     )
 
 

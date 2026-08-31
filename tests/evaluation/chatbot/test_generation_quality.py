@@ -107,6 +107,7 @@ def relevancy(gen_settings: Settings) -> ResponseRelevancy:
                 load_policies().gateway.embedding,
                 gen_settings.llm.api_key.get_secret_value(),
                 gen_settings.llm.base_url,
+                load_policies().gateway.allowed_providers,
             )
         ),
     )

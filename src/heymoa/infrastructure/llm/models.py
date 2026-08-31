@@ -13,9 +13,9 @@ from typing import Any
 from langchain_core.language_models import BaseChatModel
 from langchain_openai import ChatOpenAI
 
-from heymoa.application.policies.nodes import NodeSpec
+from heymoa.application.policies.nodes import ModelSpec, NodeSpec
 
-__all__ = ["build"]
+__all__ = ["build", "provider_routing"]
 
 
 def build(
@@ -61,13 +61,13 @@ def build(
         store=False,
         # **`model_kwargs` 가 아니라 `extra_body` 입니다.** 그쪽에 넣으면 SDK 의
         # `create()` 인자가 되어 `TypeError` 로 죽습니다.
-        extra_body={"provider": _routing(spec, providers)},
+        extra_body={"provider": provider_routing(spec, providers)},
         **retries,
         **client,
     )
 
 
-def _routing(spec: NodeSpec, providers: tuple[str, ...]) -> dict[str, Any]:
+def provider_routing(spec: ModelSpec, providers: tuple[str, ...]) -> dict[str, Any]:
     """이 호출이 지나도 되는 범위입니다. **매 요청이 들고 갑니다.**
 
     기동에서만 보면 실행 중에는 게이트웨이가 자기 판단으로 아무 provider 에나 보냅니다.

@@ -547,7 +547,14 @@ def _live_classifier(
         raise SystemExit("LLM_API_KEY 가 없습니다")
     policies = load_policies()
     cache = (
-        QueryVectors(build_embeddings(policies.gateway.embedding, api_key, settings.base_url))
+        QueryVectors(
+            build_embeddings(
+                policies.gateway.embedding,
+                api_key,
+                settings.base_url,
+                policies.gateway.allowed_providers,
+            )
+        )
         if embeddings
         else None
     )
