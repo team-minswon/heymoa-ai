@@ -80,7 +80,7 @@ monkeypatch 없이는 테스트가 안 써지는 코드가 보이면 그것 자�
 
 **`pytest -m eval` 을 돌리지 않습니다.** 과금되고 실행 시간이 들쭉날쭉합니다.
 hook 이 막습니다. eval 이 필요하면 **보고에 적고 사람이 돌립니다.**
-마커 명령의 정본은 CLAUDE.md 명령어 절과 [`testing`](../../rules/testing.md) 입니다.
+마커 명령의 정본은 CLAUDE.md 명령어 절입니다.
 
 ## 이 레포의 함정
 

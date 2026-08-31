@@ -15,11 +15,9 @@ use case 는 `TranscriptAnalyzer` 를 알지 `LangGraphAnalyzer` 를 모릅니�
 `langgraph` 를 import 하는 파일이 `application/`·`domain/` 에 생기면 `lint-imports` 가
 막습니다. 막히면 import 를 옮길 것이 아니라 배치가 틀린 것입니다.
 
-## 자격 증명은 runtime context 로만 흐릅니다
+## 자격 증명
 
-정본은 **CLAUDE.md 규칙 3**입니다. 여기 다시 적지 않습니다. 그래프 코드를 만질 때
-걸리는 형태만 짚으면, state 와 `configurable` 은 둘 다 checkpoint 로 영속화되는
-경로라 자격 증명이 지나가면 안 됩니다.
+정본은 **CLAUDE.md 규칙 3**입니다. 여기 다시 적지 않습니다.
 
 ## 확장은 선언으로 합니다
 
