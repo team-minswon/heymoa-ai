@@ -35,16 +35,20 @@ class CandidateFeedObserver:
         self._ticks.add(1, {"discovery_error_type": report.discovery_error_type or "none"})
         for note in report.notes:
             error_type = note.error_type or "none"
-            logger.info(
-                "후보 피드 소비 결과: note_id=%s drained=%d embedded=%d "
-                "drain_completed=%s backfilled=%s error_type=%s",
-                note.note_id,
-                note.drained,
-                note.embedded,
-                note.drain_completed,
-                note.backfilled,
-                error_type,
-            )
+            # **빈 tick 은 안 냅니다.** 5초마다 활성 회의마다 도는 자리라, 소비도 실패도
+            # 없는 줄이 하루 수만 개 쌓이면 진짜 신호가 그 안에 묻힙니다. 개수는 아래
+            # 지표가 그대로 들고 있으므로 접어도 잃는 것이 없습니다.
+            if note.drained or note.embedded or note.error_type:
+                logger.info(
+                    "후보 피드 소비 결과: note_id=%s drained=%d embedded=%d "
+                    "drain_completed=%s backfilled=%s error_type=%s",
+                    note.note_id,
+                    note.drained,
+                    note.embedded,
+                    note.drain_completed,
+                    note.backfilled,
+                    error_type,
+                )
             self._notes.add(
                 1,
                 {
