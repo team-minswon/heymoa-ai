@@ -40,6 +40,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
+from tests.doubles.ports import SnapshotShortlistIndex
 from tests.evaluation.analysis.rules import RULES, fields_of
 
 from heymoa.application.dto.live_context import (
@@ -343,6 +344,7 @@ async def _run_lane(
     segments: tuple[LiveSegment, ...],
     classifier: ContextClassifier,
     codec: TiktokenCodec,
+    index: SnapshotShortlistIndex,
 ) -> tuple[list[Candidate], list[float], int]:
     ledger: list[Candidate] = []
     latencies: list[float] = []
@@ -388,7 +390,7 @@ async def _run_lane(
             candidates=heads,
         )
         started = time.perf_counter()
-        result = await classifier.classify(snapshot, run_key=new_tsid().to_string())
+        result = await classifier.classify(index.mirror(snapshot), run_key=new_tsid().to_string())
         latencies.append(time.perf_counter() - started)
         drops += len(result.drops)
         for delta in result.deltas:
@@ -494,8 +496,11 @@ async def main() -> int:
 
     segments = source.segments
     print(f"■ 발화 {len(segments)}개 · 화자 {source.speaker_state}")
+    # 이 스크립트에는 후보 피드도 DB 도 없습니다. 색인 자리를 snapshot 이 대신하지
+    # 않으면 신선도 판정이 후보를 전부 빼고, 재려던 왕복이 빈 shortlist 의 왕복이 됩니다.
+    index = SnapshotShortlistIndex()
     ledger, latencies, drops = await _run_lane(
-        segments, build_live_context_classifier(models, prompts), codec
+        segments, build_live_context_classifier(models, prompts, index), codec, index
     )
     ordered = sorted(latencies)
     print(

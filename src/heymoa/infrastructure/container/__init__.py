@@ -23,9 +23,10 @@ from heymoa.application.services.chat_message import ChatMessageService
 from heymoa.application.services.transcript_analysis import TranscriptAnalysisService
 from heymoa.infrastructure import observability
 from heymoa.infrastructure.agent.live.classifier import build_live_context_classifier
-from heymoa.infrastructure.agent.live.inputs.vectors import VectorCache
+from heymoa.infrastructure.agent.live.inputs.vectors import QueryVectors
 from heymoa.infrastructure.config.settings import ObservabilitySettings, RuntimeSettings
 from heymoa.infrastructure.container.adapters import (
+    build_context_index,
     build_host_of,
     build_index,
     build_live_embeddings,
@@ -188,9 +189,10 @@ def _assemble(
         context_classifier=build_live_context_classifier(
             models,
             prompts,
+            build_context_index(settings, engine),
             tokenizer=tokenizer,
             callbacks=tracing,
-            vectors=VectorCache(build_live_embeddings(settings)),
+            vectors=QueryVectors(build_live_embeddings(settings)),
         ),
         callback_origins=TrustedOrigins.of(
             settings.server.callback_origins, settings.server.internal_token.get_secret_value()

@@ -106,7 +106,9 @@ def test_렌더와_투영이_같은_목록을_본다() -> None:
     retrieved = Retrieved(
         heads=(_head(1), _head(2, status=CandidateStatus.CLOSED), _head(3)),
         items=tuple(
-            ShortlistedCandidate(ordinal, parse_tsid(_IDS[ordinal - 1]), SelectionChannel.RECENCY)
+            ShortlistedCandidate(
+                ordinal, parse_tsid(_IDS[ordinal - 1]), SelectionChannel.IDENTIFIER
+            )
             for ordinal in (1, 2, 3)
         ),
     )

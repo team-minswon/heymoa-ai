@@ -188,6 +188,12 @@ class ClassificationResult:
     prompt_version: str
     tokenizer_version: str
     shortlist_version: str
+    shortlist_stale_excluded: int = 0
+    """색인이 snapshot 보다 낡아서 shortlist 에서 뺀 후보 수입니다.
+
+    **wire payload 에 안 실립니다.** 우리 선별이 얼마나 좁아졌는지를 보는 값이고,
+    상시로 뜨면 피드 주기를 줄여야 한다는 신호입니다.
+    """
     analysis: str = ""
     """모델이 두 배열보다 먼저 채운 칸입니다.  **진단용이고 wire payload 에 안 실립니다.**
 

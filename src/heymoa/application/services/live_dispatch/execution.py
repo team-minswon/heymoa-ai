@@ -1,3 +1,4 @@
+from collections import Counter
 from collections.abc import Callable
 from datetime import datetime
 
@@ -30,6 +31,7 @@ from heymoa.application.services.live_dispatch.models import (
     DispatchTimings,
     ExpectedSnapshot,
     PendingAttempt,
+    ShortlistReport,
     execution_report,
 )
 from heymoa.application.services.live_dispatch.outcomes import OutcomeWriter
@@ -75,7 +77,11 @@ class AttemptExecutor:
 
         await self._cycles.run(action, intent)
         return execution_report(
-            intent.transition, result, intent.failure, intent.unit_record_failure
+            intent.transition,
+            result,
+            intent.failure,
+            intent.unit_record_failure,
+            intent.shortlist,
         )
 
     async def recover(
@@ -237,6 +243,7 @@ class AttemptExecutor:
         except LiveRetryableError as error:
             await self._outcomes.retry(pending, error, intent)
             return None
+        intent.shortlist = _shortlist_report(result)
         return result, started_at, _milliseconds(self._clock())
 
     async def _prepare(
@@ -271,6 +278,15 @@ class AttemptExecutor:
             await self._repository.promote_prepared(prepared)
         else:
             await self._repository.save_prepared(prepared)
+
+
+def _shortlist_report(result: ClassificationResult) -> ShortlistReport:
+    counts = Counter(item.channel.value for item in result.shortlist)
+    return ShortlistReport(
+        size=len(result.shortlist),
+        stale_excluded=result.shortlist_stale_excluded,
+        channels=tuple(sorted(counts.items())),
+    )
 
 
 def _milliseconds(value: datetime) -> datetime:

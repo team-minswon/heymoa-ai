@@ -41,7 +41,10 @@
 |---|---|---|
 | BATCH 행의 `candidate_ids` 출처 | apply 응답의 `candidateIds` | **그 필드는 계약에 없다.** `contracts/specs/openapi3-server.yml`의 apply 응답(`ApplyBody`)은 `runKey`·`payloadHash`·`status`·`appliedOperationCount`·`appliedSemanticUnitCount`·`appliedAt`뿐이다. 대신 피드가 revision마다 주는 `createdSequence`로 그 후보를 덮는 BATCH 행에 붙인다 — 서버가 매긴 정본 id라 CREATE로 태어난 후보까지 잡힌다 |
 | warm 임베딩이 도는 자리 | 2단계의 별도 warm 경로 | 3단계 피드 worker가 두 표(NULL 임베딩 BATCH 행 + 새 후보)를 **한 pass에** 채운다. cycle 밖 백그라운드가 이미 하나 생기는데 fire-and-forget 태스크를 하나 더 두면 실패 격리 자리가 둘이 된다. 2단계만 있는 상태에서는 표면형·식별자 두 축으로 선다 — 4단계가 2·3을 모두 기다리는 이유가 그대로 이것이다 |
-| 선별 축 이름 | (안 적음) | `SelectionChannel`이 `RECENCY·KEYWORD·SEMANTIC`에서 spec의 세 축 `SURFACE·SEMANTIC·IDENTIFIER`로 바뀐다. wire는 여전히 v1 vocabulary 셋만 받으므로 `WIRE_CHANNEL` 표만 고치고 계약은 안 건드린다 |
+| 선별 축 이름 | (안 적음) | `SelectionChannel`이 `RECENCY·KEYWORD·SEMANTIC`에서 spec의 세 축 `SURFACE·SEMANTIC·IDENTIFIER`로 바뀐다. wire는 여전히 v1 vocabulary 셋만 받으므로 `WIRE_CHANNEL` 표만 고치고 계약은 안 건드린다. `shortlist_version`은 v3 → v4 |
+| `VectorCache`의 운명 | (안 적음) | 후보 벡터의 in-process 캐시가 통째로 사라진다 — 후보 임베딩이 DB로 갔으므로 죽은 코드다. 남는 것은 질의 하나를 임베딩하는 `QueryVectors`뿐이다 |
+| DB 없는 harness | (안 적음) | replay CLI·eval·`verify_live_context.py`는 피드도 DB도 없어 색인이 비고, 그러면 신선도 판정이 후보를 전부 뺀다. `tests/doubles/ports.py`의 `SnapshotShortlistIndex`가 snapshot을 색인처럼 보이게 해서 그 harness들이 계속 돈다. **대조 실측은 pair 환경에서만 참이다** |
+| 세 축의 질의 수 | 「3축 SQL 결과(port 주입)」 | 축마다 질의를 나누지 않고 **한 질의**가 셋을 다 잰다. 회의 하나의 열린 후보는 100 남짓이라 `note_id`로 좁힌 뒤에는 전수 계산이 색인보다 빠르고, cycle 안 왕복은 회의 수와 무관하게 하나여야 한다(`persistence.md` 질의 규율) |
 
 ## 무엇을 건드리나
 

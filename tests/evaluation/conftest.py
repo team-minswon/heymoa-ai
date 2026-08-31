@@ -27,6 +27,7 @@ from heymoa.infrastructure.policies.live import (
     configured_model_version,
 )
 from heymoa.infrastructure.policies.loading import load_analysis_policy, load_prompts
+from tests.doubles.ports import SnapshotShortlistIndex
 from tests.evaluation.analysis.loading import CASES
 from tests.evaluation.chatbot.harness import TurnRun, build_models, build_prompts, run_case
 from tests.evaluation.chatbot.loading import ChatCase
@@ -127,7 +128,18 @@ def live_context_case_set() -> AnnotatedCaseSet:
 
 
 @pytest.fixture(scope="session")
-def live_context_classifier(live_context_case_set: AnnotatedCaseSet) -> ContextClassifier:
+def live_context_index() -> SnapshotShortlistIndex:
+    """피드가 없는 자리라 색인을 snapshot 이 대신합니다.
+
+    안 두면 신선도 판정이 후보를 전부 빼서, 모델이 CREATE 밖에 못 하는 상태를 재게 됩니다.
+    """
+    return SnapshotShortlistIndex()
+
+
+@pytest.fixture(scope="session")
+def live_context_classifier(
+    live_context_case_set: AnnotatedCaseSet, live_context_index: SnapshotShortlistIndex
+) -> ContextClassifier:
     settings = LlmSettings()
     api_key = settings.api_key.get_secret_value()
     require_api_key(api_key)
@@ -150,6 +162,7 @@ def live_context_classifier(live_context_case_set: AnnotatedCaseSet) -> ContextC
     return build_live_context_classifier(
         ModelRegistry(api_key, settings.api_base),
         StaticPrompts(prompts),
+        live_context_index,
     )
 
 
@@ -157,13 +170,14 @@ def live_context_classifier(live_context_case_set: AnnotatedCaseSet) -> ContextC
 def run_live_context(
     live_context_classifier: ContextClassifier,
     live_context_case_set: AnnotatedCaseSet,
+    live_context_index: SnapshotShortlistIndex,
 ) -> RunLiveContext:
     once: Once[str, ClassificationResult] = Once()
 
     async def run(case: AnnotatedCase) -> ClassificationResult:
         async def classify() -> ClassificationResult:
             result = await live_context_classifier.classify(
-                case.snapshot,
+                live_context_index.mirror(case.snapshot),
                 run_key=eval_run_key(case.case_id),
             )
             validate_result_pins(result, live_context_case_set.pins)

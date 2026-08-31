@@ -8,6 +8,7 @@ from heymoa.application.services.live_dispatch.models import (
     DispatchNoteReport,
     DispatchTickReport,
     DispatchTimings,
+    ShortlistReport,
 )
 from heymoa.domain.value_objects.live_batching import BatchGate
 from heymoa.domain.value_objects.live_dispatch import AttemptStatus
@@ -18,8 +19,8 @@ class Counter:
     def __init__(self) -> None:
         self.calls: list[tuple[int, dict[str, Any]]] = []
 
-    def add(self, value: int, attributes: dict[str, Any]) -> None:
-        self.calls.append((value, attributes))
+    def add(self, value: int, attributes: dict[str, Any] | None = None) -> None:
+        self.calls.append((value, attributes or {}))
 
 
 class Histogram:
@@ -244,3 +245,48 @@ def test_실패가_없으면_error_type은_none이다() -> None:
     observer.report(DispatchTickReport((DispatchNoteReport(parse_tsid("0K9GVJT2C4Q2A")),)))
 
     assert meter.counters["heymoa.live_context.note"].calls[0][1]["error_type"] == "none"
+
+
+def test_shortlist를_축별로_세고_제외_건수를_따로_남긴다(caplog: Any) -> None:
+    """**총 개수만 보면 한 축이 죽은 것이 안 드러납니다.**
+
+    임베딩이 안 채워진 회의는 의미 축이 0 인 채로 조용히 두 축으로 돕니다. 제외 건수는
+    피드가 뒤처졌다는 신호라 축 개수와 갈라 둡니다.
+    """
+    meter = RecordingMeter()
+    observer = LiveDispatchObserver(cast(Meter, meter))
+    report = DispatchTickReport(
+        (
+            DispatchNoteReport(
+                parse_tsid("0K9GVJT2C4Q2A"),
+                shortlist=ShortlistReport(
+                    size=3, stale_excluded=2, channels=(("IDENTIFIER", 1), ("SURFACE", 2))
+                ),
+            ),
+        )
+    )
+
+    with caplog.at_level(logging.INFO):
+        observer.report(report)
+
+    assert meter.counters["heymoa.live_context.shortlist"].calls == [
+        (1, {"channel": "IDENTIFIER"}),
+        (2, {"channel": "SURFACE"}),
+    ]
+
+
+def test_신선도_제외_건수를_지표로_낸다() -> None:
+    meter = RecordingMeter()
+    observer = LiveDispatchObserver(cast(Meter, meter))
+    report = DispatchTickReport(
+        (
+            DispatchNoteReport(
+                parse_tsid("0K9GVJT2C4Q2A"),
+                shortlist=ShortlistReport(size=0, stale_excluded=5, channels=()),
+            ),
+        )
+    )
+
+    observer.report(report)
+
+    assert meter.counters["heymoa.live_context.shortlist_stale"].calls == [(5, {})]

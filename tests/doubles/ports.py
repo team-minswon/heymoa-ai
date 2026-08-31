@@ -8,9 +8,15 @@ import asyncio
 from collections.abc import AsyncGenerator, Sequence
 from contextlib import asynccontextmanager
 
+from heymoa.application.dto.live_context import CandidateHead, ClassificationSnapshot
 from heymoa.application.dto.notes import NoteSnapshot, WorkspaceNotes
 from heymoa.application.interfaces.analysis_archive import AnalysisArchive
 from heymoa.application.interfaces.context import ContextSource
+from heymoa.application.interfaces.context_index import (
+    IndexedCandidate,
+    ShortlistIndex,
+    ShortlistProbe,
+)
 from heymoa.application.interfaces.locking import SingleFlight
 from heymoa.domain.entities.analysis import AnalysisResult
 from heymoa.domain.exceptions import ContextUnavailableError
@@ -155,3 +161,36 @@ class Sources(ContextSource):
         if self.breaks or self._notes is None:
             raise ContextUnavailableError(f"목록을 못 읽었습니다: {workspace_id}")
         return self._notes
+
+
+class SnapshotShortlistIndex(ShortlistIndex):
+    """snapshot 을 그대로 색인처럼 보이게 합니다. **DB 가 없는 자리를 위한 것입니다.**
+
+    피드가 없으면 색인이 비고, 그러면 신선도 판정이 후보를 전부 빼서 shortlist 가
+    통째로 빕니다 — 그 상태로는 선별도 모델 출력도 잴 수 없습니다. 축 점수를 전부 같게
+    두므로 순위는 식별자 축과 ordinal 이 정합니다. 신선도 판정 자체는 `test_retrieve.py`,
+    실제 세 축은 `test_context_index.py` 가 봅니다.
+
+    cycle 마다 `mirror` 로 지금 snapshot 을 넘깁니다.
+    """
+
+    def __init__(self, candidates: Sequence[CandidateHead] = ()) -> None:
+        self.probes: list[ShortlistProbe] = []
+        self.candidates = tuple(candidates)
+
+    def mirror(self, snapshot: ClassificationSnapshot) -> ClassificationSnapshot:
+        self.candidates = snapshot.candidates
+        return snapshot
+
+    async def measure(self, probe: ShortlistProbe) -> tuple[IndexedCandidate, ...]:
+        self.probes.append(probe)
+        return tuple(
+            IndexedCandidate(
+                candidate_id=head.candidate_id,
+                revision=head.revision,
+                surface=0.0,
+                semantic=None,
+                last_evidence_sequence=head.last_evidence_sequence,
+            )
+            for head in self.candidates
+        )

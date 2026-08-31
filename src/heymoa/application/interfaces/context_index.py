@@ -5,7 +5,13 @@ from dataclasses import dataclass
 from heymoa.application.dto.candidate_feed import FeedEvidence, FeedRevision
 from heymoa.application.identifiers.tsid import Tsid
 
-__all__ = ["ContextIndex", "EvidenceAddition"]
+__all__ = [
+    "ContextIndex",
+    "EvidenceAddition",
+    "IndexedCandidate",
+    "ShortlistIndex",
+    "ShortlistProbe",
+]
 
 
 @dataclass(frozen=True, slots=True)
@@ -36,4 +42,33 @@ class ContextIndex(ABC):
 
         **cycle 밖입니다.** 임베딩을 기다리는 것은 질의 하나뿐이고, 색인 쪽은 한 주기
         늦어도 나머지 두 축이 그동안 그 행을 씁니다.
+        """
+
+
+@dataclass(frozen=True, slots=True)
+class ShortlistProbe:
+    note_id: Tsid
+    text: str
+    """표면형 축의 질의입니다. 지금 배치(또는 창까지)의 전사 원문입니다."""
+    embedding: tuple[float, ...] | None
+    """질의 임베딩입니다. 없으면 의미 축 없이 두 축으로 섭니다."""
+
+
+@dataclass(frozen=True, slots=True)
+class IndexedCandidate:
+    """색인이 이 후보에 대해 잰 값입니다. 순위와 RRF 는 부르는 쪽이 냅니다."""
+
+    candidate_id: Tsid
+    revision: int
+    surface: float
+    semantic: float | None
+    last_evidence_sequence: int | None
+
+
+class ShortlistIndex(ABC):
+    @abstractmethod
+    async def measure(self, probe: ShortlistProbe) -> tuple[IndexedCandidate, ...]:
+        """열려 있는 후보의 세 축을 재서 돌려줍니다. **질의 하나입니다.**
+
+        cycle 안에서 도는 자리라 회의 수에 상관없이 왕복이 하나여야 합니다.
         """

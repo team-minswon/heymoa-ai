@@ -1,3 +1,10 @@
+"""shortlist 선별 — 색인이 잰 세 축을 어떻게 합치고 무엇을 빼는가.
+
+**모양은 snapshot 이 주고 순위는 색인이 냅니다.** 그래서 재료가 후보 전문이 아니라
+`IndexedCandidate` 이고, 색인이 snapshot 보다 낡으면 그 후보는 이번 cycle 에서 빠집니다 —
+낡은 content 로 고른 CORRECT 대상은 apply 에서 죽습니다.
+"""
+
 from dataclasses import replace
 
 from heymoa.application.dto.live_context import (
@@ -6,13 +13,14 @@ from heymoa.application.dto.live_context import (
     TranscriptSegment,
 )
 from heymoa.application.identifiers.tsid import parse_tsid
+from heymoa.application.interfaces.context_index import IndexedCandidate
 from heymoa.application.policies.classification import ClassificationPolicy
 from heymoa.domain.value_objects.live_context import (
     CandidateKind,
     CandidateStatus,
     SelectionChannel,
 )
-from heymoa.infrastructure.agent.live.inputs.retrieve import Vectors, _identifiers, retrieve
+from heymoa.infrastructure.agent.live.inputs.retrieve import retrieve
 
 
 class _WordCodec:
@@ -63,6 +71,22 @@ def _candidate(
     )
 
 
+def _measured(
+    head: CandidateHead,
+    *,
+    surface: float = 0.0,
+    semantic: float | None = None,
+    revision: int | None = None,
+) -> IndexedCandidate:
+    return IndexedCandidate(
+        candidate_id=head.candidate_id,
+        revision=head.revision if revision is None else revision,
+        surface=surface,
+        semantic=semantic,
+        last_evidence_sequence=head.last_evidence_sequence,
+    )
+
+
 def _snapshot(candidates: tuple[CandidateHead, ...]) -> ClassificationSnapshot:
     segment = TranscriptSegment(parse_tsid("0K9GVJT2C4Q2K"), 20, "API 2026-09-01 정정")
     return ClassificationSnapshot(
@@ -80,88 +104,145 @@ def _snapshot(candidates: tuple[CandidateHead, ...]) -> ClassificationSnapshot:
     )
 
 
-def _query(text: str = "API 2026-09-01 정정") -> str:
-    """질의는 detect 가 뽑은 명제입니다. raw 전사가 아닙니다."""
-    return text
+def _nine() -> tuple[CandidateHead, ...]:
+    return tuple(_candidate(index, f"후보 {index}") for index in range(1, 10))
 
 
-def test_세_축의_순위를_RRF로_합친다() -> None:
-    """가중합이 아니라 순위 융합입니다.
+def _surface_only(candidates: tuple[CandidateHead, ...]) -> list[IndexedCandidate]:
+    return [_measured(head, surface=0.9 if head.ordinal == 2 else 0.0) for head in candidates]
 
-    이전 구현은 `0.35·lexical + 0.35·containment + 0.20·identifier + 0.10·cue` 였습니다.
-    상수 넷을 검증한 적이 없고 앞 두 항이 상관돼 같은 축을 두 번 셌습니다.
-    """
-    candidates = tuple(_candidate(i, f"후보 {i}") for i in range(1, 10))
-    candidates = tuple(
-        replace(candidate, content="API 배포 2026-09-01") if candidate.ordinal == 2 else candidate
-        for candidate in candidates
+
+def test_표면형이_높은_후보가_최근_후보보다_앞선다() -> None:
+    """두 축이 함께 올립니다. 가중합이 아니라 순위 융합입니다."""
+    candidates = _nine()
+
+    result = retrieve(
+        _snapshot(candidates), _surface_only(candidates), _WordCodec(), ClassificationPolicy()
     )
 
-    result = retrieve(_snapshot(candidates), _query(), _WordCodec(), ClassificationPolicy())
+    assert [item.ordinal for item in result.items][0] == 2
 
-    ordinals = [item.ordinal for item in result.items]
-    assert ordinals[0] == 2, "키워드가 맞는 후보가 최근 셋보다 앞선다 — 두 축이 함께 올린다"
-    assert 9 in ordinals[:4], "가장 최근 후보도 상위에 남는다"
-    assert set(ordinals) == {item.ordinal for item in candidates}
+
+def test_가장_최근_후보도_상위에_남는다() -> None:
+    candidates = _nine()
+
+    result = retrieve(
+        _snapshot(candidates), _surface_only(candidates), _WordCodec(), ClassificationPolicy()
+    )
+
+    assert 9 in [item.ordinal for item in result.items][:4]
 
 
 def test_channel은_그_후보를_가장_높이_올린_축이다() -> None:
-    candidates = tuple(_candidate(i, f"후보 {i}") for i in range(1, 10))
-    candidates = tuple(
-        replace(candidate, content="API 배포 2026-09-01") if candidate.ordinal == 2 else candidate
-        for candidate in candidates
-    )
+    candidates = _nine()
 
-    result = retrieve(_snapshot(candidates), _query(), _WordCodec(), ClassificationPolicy())
+    result = retrieve(
+        _snapshot(candidates), _surface_only(candidates), _WordCodec(), ClassificationPolicy()
+    )
     channel = {item.ordinal: item.channel for item in result.items}
 
-    assert channel[2] is SelectionChannel.KEYWORD
-    assert channel[9] is SelectionChannel.RECENCY
+    assert (channel[2], channel[9]) == (SelectionChannel.SURFACE, SelectionChannel.IDENTIFIER)
 
 
-def test_의미_축은_벡터가_있을_때만_돈다() -> None:
-    """임베딩이 실패해도 두 축으로 계속 돕니다. 한 축이 빠지는 것이 cycle 실패보다 낫습니다."""
+def test_임베딩이_하나도_없으면_두_축으로_돕니다() -> None:
+    """임베딩은 cycle 밖에서 채워집니다. 아직 없어도 선별이 서야 합니다."""
     candidates = (_candidate(1, "하나"), _candidate(2, "둘"), _candidate(3, "셋"))
-    snapshot, query = _snapshot(candidates), _query("배포")
+    measured = [_measured(head) for head in candidates]
 
-    without = retrieve(snapshot, query, _WordCodec(), ClassificationPolicy())
-    with_vectors = retrieve(
-        snapshot,
-        query,
-        _WordCodec(),
-        ClassificationPolicy(),
-        Vectors(query=(1.0, 0.0), candidates={1: (0.0, 1.0), 2: (1.0, 0.0), 3: (0.0, 1.0)}),
-    )
+    result = retrieve(_snapshot(candidates), measured, _WordCodec(), ClassificationPolicy())
 
-    assert {item.channel for item in without.items} <= {
-        SelectionChannel.RECENCY,
-        SelectionChannel.KEYWORD,
+    assert {item.channel for item in result.items} <= {
+        SelectionChannel.SURFACE,
+        SelectionChannel.IDENTIFIER,
     }
-    assert with_vectors.items[0].ordinal == 2, "질의와 같은 방향인 후보가 의미 축에서 1위다"
-    assert any(item.channel is SelectionChannel.SEMANTIC for item in with_vectors.items)
 
 
-def test_벡터가_아직_없는_후보는_의미_축으로_표시되지_않는다() -> None:
-    """**후보 임베딩은 cycle 밖에서 돕니다.** 방금 생긴 후보에 벡터가 없는 것이 정상 상태입니다.
+def test_의미_축이_질의와_가까운_후보를_올린다() -> None:
+    candidates = (_candidate(1, "하나"), _candidate(2, "둘"), _candidate(3, "셋"))
+    measured = [
+        _measured(candidates[0], semantic=0.1),
+        _measured(candidates[1], semantic=0.99),
+        _measured(candidates[2], semantic=0.1),
+    ]
 
-    그것까지 세우면 0점이 순위를 받습니다. 여기서 후보 1은 최근도 키워드도 꼴찌라, 가짜
-    의미 순위가 그 후보의 최고 축이 되어 `SEMANTIC` 으로 표시됩니다 — 재지도 않은 축입니다.
-    """
+    result = retrieve(_snapshot(candidates), measured, _WordCodec(), ClassificationPolicy())
+
+    assert result.items[0].ordinal == 2
+
+
+def test_임베딩이_아직_없는_후보는_의미_축으로_표시되지_않는다() -> None:
+    """그것까지 세우면 재지도 않은 축이 그 후보의 최고 축이 됩니다."""
     candidates = (
         _candidate(1, "하나"),
         _candidate(2, "배포 둘"),
         _candidate(3, "배포 셋"),
         _candidate(4, "배포 넷"),
     )
-    warming = Vectors(query=(1.0, 0.0), candidates={4: (1.0, 0.0)})
+    measured = [
+        _measured(candidates[0]),
+        _measured(candidates[1], surface=0.5),
+        _measured(candidates[2], surface=0.5),
+        _measured(candidates[3], surface=0.5, semantic=0.9),
+    ]
 
-    found = retrieve(
-        _snapshot(candidates), _query("배포"), _WordCodec(), ClassificationPolicy(), warming
-    )
-
-    channel = {item.ordinal: item.channel for item in found.items}
+    result = retrieve(_snapshot(candidates), measured, _WordCodec(), ClassificationPolicy())
+    channel = {item.ordinal: item.channel for item in result.items}
 
     assert channel[1] is not SelectionChannel.SEMANTIC
+
+
+def test_색인이_snapshot보다_낡은_후보는_뺍니다() -> None:
+    """낡은 content 로 고른 CORRECT 대상은 apply 에서 죽습니다."""
+    candidates = (_candidate(1, "하나"), replace(_candidate(2, "둘"), revision=3))
+    measured = [_measured(candidates[0]), _measured(candidates[1], revision=2)]
+
+    result = retrieve(_snapshot(candidates), measured, _WordCodec(), ClassificationPolicy())
+
+    assert [item.ordinal for item in result.items] == [1]
+
+
+def test_색인이_모르는_후보도_뺍니다() -> None:
+    """잴 축이 하나도 없어서 순위를 낼 수 없습니다."""
+    candidates = (_candidate(1, "하나"), _candidate(2, "둘"))
+
+    result = retrieve(
+        _snapshot(candidates), [_measured(candidates[0])], _WordCodec(), ClassificationPolicy()
+    )
+
+    assert [item.ordinal for item in result.items] == [1]
+
+
+def test_뺀_건수를_셉니다() -> None:
+    """상시로 뜨면 피드 주기를 줄여야 한다는 신호입니다."""
+    candidates = (_candidate(1, "하나"), _candidate(2, "둘"), _candidate(3, "셋"))
+
+    result = retrieve(
+        _snapshot(candidates), [_measured(candidates[0])], _WordCodec(), ClassificationPolicy()
+    )
+
+    assert result.stale_excluded == 2
+
+
+def test_색인이_비면_shortlist가_빕니다() -> None:
+    """백필이 끝나기 전의 상태입니다. 선별이 좁아질 뿐 틀리지는 않습니다."""
+    candidates = (_candidate(1, "하나"), _candidate(2, "둘"))
+
+    result = retrieve(_snapshot(candidates), [], _WordCodec(), ClassificationPolicy())
+
+    assert (result.items, result.stale_excluded) == ((), 2)
+
+
+def test_CLOSED는_순위에_들어가기_전에_빠집니다() -> None:
+    """순위 뒤에 거르면 그것들이 12칸을 차지한 채 사라집니다."""
+    candidates = (
+        replace(_candidate(1, "하나"), status=CandidateStatus.CLOSED),
+        _candidate(2, "둘"),
+    )
+    measured = [_measured(head) for head in candidates]
+
+    result = retrieve(_snapshot(candidates), measured, _WordCodec(), ClassificationPolicy())
+
+    assert ([item.ordinal for item in result.items], result.stale_excluded) == ([2], 0)
 
 
 def test_token_예산을_넘는_candidate는_자르지_않고_건너뛴다() -> None:
@@ -170,37 +251,33 @@ def test_token_예산을_넘는_candidate는_자르지_않고_건너뛴다() -> 
         _candidate(2, "너무 긴 후보 내용"),
         _candidate(3, "셋"),
     )
+    measured = [_measured(head) for head in candidates]
 
     result = retrieve(
         _snapshot(candidates),
-        _query("배포"),
+        measured,
         _WordCodec(),
         ClassificationPolicy(max_shortlist_tokens=2),
     )
 
-    assert 2 not in [item.ordinal for item in result.items], "긴 후보는 건너뛴다"
-    assert all(len(head.content.split()) <= 2 for head in result.heads)
+    assert 2 not in [item.ordinal for item in result.items]
 
 
 def test_동점은_ordinal_오름차순으로_푼다() -> None:
-    candidates = tuple(replace(_candidate(i, "API"), last_evidence_sequence=4) for i in range(1, 5))
+    candidates = tuple(
+        replace(_candidate(index, "API"), last_evidence_sequence=4) for index in range(1, 5)
+    )
+    measured = [_measured(head, surface=0.5) for head in candidates]
 
-    result = retrieve(_snapshot(candidates), _query("API"), _WordCodec(), ClassificationPolicy())
+    result = retrieve(_snapshot(candidates), measured, _WordCodec(), ClassificationPolicy())
 
     assert [item.ordinal for item in result.items] == [1, 2, 3, 4]
 
 
 def test_item_한도는_12개를_넘지_않는다() -> None:
-    candidates = tuple(_candidate(i, f"후보 {i}") for i in range(1, 14))
-    result = retrieve(_snapshot(candidates), _query(), _WordCodec(), ClassificationPolicy())
+    candidates = tuple(_candidate(index, f"후보 {index}") for index in range(1, 14))
+    measured = [_measured(head) for head in candidates]
+
+    result = retrieve(_snapshot(candidates), measured, _WordCodec(), ClassificationPolicy())
+
     assert len(result.items) == 12
-
-
-def test_identifier는_precedence와_number정규화를_보존한다() -> None:
-    assert _identifiers("2026-09-01 API-100 +00100.500 -0 12퍼센트") == {
-        "date:2026-09-01",
-        "id:api-100",
-        "num:100.5",
-        "num:0",
-        "num:12%",
-    }

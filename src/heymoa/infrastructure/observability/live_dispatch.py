@@ -5,6 +5,7 @@ from opentelemetry.metrics import Meter
 
 from heymoa.application.services.live_dispatch.models import (
     DispatchTickReport,
+    ShortlistReport,
     observable_error_type,
 )
 
@@ -20,6 +21,12 @@ class LiveDispatchObserver:
         self._stage_duration = self._meter.create_histogram(
             "heymoa.live_context.stage.duration", unit="ms"
         )
+        self._shortlist = self._meter.create_counter("heymoa.live_context.shortlist")
+        self._stale = self._meter.create_counter("heymoa.live_context.shortlist_stale")
+        """색인이 snapshot 보다 낡아서 뺀 후보 수입니다.
+
+        **상시로 뜨면 피드 주기를 줄여야 합니다.** 빠진 후보를 겨냥한 정정은 CREATE
+        중복으로 새로 서므로, 이 값이 곧 near-duplicate 의 선행 지표입니다."""
         self._repeated: tuple[str, int] = ("", 0)
 
     def report(self, report: DispatchTickReport) -> None:
@@ -49,7 +56,8 @@ class LiveDispatchObserver:
                 "lock_missed=%s error_type=%s unit_record_error_type=%s batch_wait_ms=%s "
                 "segments_fetch_ms=%s snapshot_ms=%s model_ms=%s payload_prepare_ms=%s "
                 "prepared_persist_ms=%s apply_ms=%s unit_record_ms=%s recovery_ms=%s "
-                "total_ms=%s",
+                "total_ms=%s shortlist_size=%s shortlist_stale_excluded=%s "
+                "shortlist_channels=%s",
                 note.note_id,
                 note.run_key or "none",
                 note.from_sequence if note.from_sequence is not None else "none",
@@ -70,7 +78,11 @@ class LiveDispatchObserver:
                 _shown(note.timings.unit_record_ms),
                 _shown(note.timings.recovery_ms),
                 _shown(note.timings.total_ms),
+                _shown(None if note.shortlist is None else note.shortlist.size),
+                _shown(None if note.shortlist is None else note.shortlist.stale_excluded),
+                _channels(note.shortlist),
             )
+            self._observe_shortlist(note.shortlist)
             self._notes.add(
                 1,
                 {
@@ -92,6 +104,14 @@ class LiveDispatchObserver:
                         "attempt_status": str(note.attempt_status or "none"),
                     },
                 )
+
+    def _observe_shortlist(self, shortlist: ShortlistReport | None) -> None:
+        """**축별로 셉니다.** 총 개수만 보면 한 축이 죽은 것이 안 드러납니다."""
+        if shortlist is None:
+            return
+        self._stale.add(shortlist.stale_excluded)
+        for channel, count in shortlist.channels:
+            self._shortlist.add(count, {"channel": channel})
 
     def failure(self, error: BaseException) -> None:
         """**지표는 매번, 로그는 처음과 회복 때만.**
@@ -137,6 +157,12 @@ def _observed(value: str | None) -> str | None:
     if value is None:
         return None
     return observable_error_type(value) or "other"
+
+
+def _channels(shortlist: ShortlistReport | None) -> str:
+    if shortlist is None or not shortlist.channels:
+        return "none"
+    return ",".join(f"{channel}:{count}" for channel, count in shortlist.channels)
 
 
 def _shown(value: int | None) -> int | str:

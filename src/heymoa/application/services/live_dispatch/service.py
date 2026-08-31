@@ -280,6 +280,7 @@ class LiveDispatchService:
             lane_status=outcome.lane_status,
             error_type=outcome.error_type,
             unit_record_error_type=outcome.unit_record_error_type,
+            shortlist=outcome.shortlist,
         )
 
     async def _start(
@@ -326,6 +327,7 @@ class LiveDispatchService:
             outcome.lane_status,
             error_type=outcome.error_type,
             unit_record_error_type=outcome.unit_record_error_type,
+            shortlist=outcome.shortlist,
         )
 
     async def _load_page(

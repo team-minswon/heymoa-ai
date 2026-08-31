@@ -5,16 +5,18 @@
 """
 
 from collections.abc import AsyncIterator, Iterator
+from dataclasses import replace
 
 import pytest
 from sqlalchemy import create_engine, text
 
 from heymoa.application.dto.candidate_feed import FeedEvidence, FeedRevision
 from heymoa.application.identifiers.tsid import parse_tsid
-from heymoa.application.interfaces.context_index import EvidenceAddition
+from heymoa.application.interfaces.context_index import EvidenceAddition, ShortlistProbe
 from heymoa.domain.value_objects.live_context import (
     CandidateKind,
     CandidateStatus,
+    CloseReason,
     EvidenceRole,
 )
 from heymoa.infrastructure.persistence.engine import create_engine as create_async_engine
@@ -154,3 +156,68 @@ async def test_이미_채운_행은_다시_안_삽니다(index: PgContextIndex) 
     await index.fill_embeddings(NOTE, 10)
 
     assert await index.fill_embeddings(NOTE, 10) == 0
+
+
+async def test_표면형_축은_배치_텍스트와_겹치는_후보를_높게_잽니다(
+    index: PgContextIndex,
+) -> None:
+    other = parse_tsid("0K9GVJT2C4Q2D")
+    await index.upsert_candidates(
+        NOTE,
+        [
+            _revision(content="금요일에 배포한다"),
+            replace(_revision(content="회의실을 옮긴다"), candidate_id=other),
+        ],
+    )
+
+    measured = await index.measure(ShortlistProbe(NOTE, "금요일에 배포한다", None))
+    surface = {item.candidate_id: item.surface for item in measured}
+
+    assert surface[CANDIDATE] > surface[other]
+
+
+async def test_임베딩이_없으면_의미_축이_비어_옵니다(index: PgContextIndex) -> None:
+    """방금 생긴 후보의 정상 상태입니다. 두 축으로 서야 합니다."""
+    await index.upsert_candidates(NOTE, [_revision()])
+
+    measured = await index.measure(ShortlistProbe(NOTE, "배포", (0.1,) * 1536))
+
+    assert measured[0].semantic is None
+
+
+async def test_질의_임베딩이_없으면_의미_축을_안_잽니다(index: PgContextIndex) -> None:
+    await index.upsert_candidates(NOTE, [_revision()])
+    await index.fill_embeddings(NOTE, 10)
+
+    measured = await index.measure(ShortlistProbe(NOTE, "배포", None))
+
+    assert measured[0].semantic is None
+
+
+async def test_식별자_축은_가장_늦은_근거_sequence를_냅니다(index: PgContextIndex) -> None:
+    await index.upsert_candidates(NOTE, [_revision()])
+    await index.add_evidence(
+        NOTE,
+        [EvidenceAddition(CANDIDATE, 1, (FeedEvidence(SEGMENT, 11, EvidenceRole.SUPPORTS),))],
+    )
+
+    measured = await index.measure(ShortlistProbe(NOTE, "배포", None))
+
+    assert measured[0].last_evidence_sequence == 11
+
+
+async def test_닫힌_후보는_재지_않습니다(index: PgContextIndex) -> None:
+    """CLOSED 는 슬롯으로 가리킬 수 없어 12칸을 낭비합니다."""
+    closed = replace(
+        _revision(2), status=CandidateStatus.CLOSED, close_reason=CloseReason.RETRACTED
+    )
+    await index.upsert_candidates(NOTE, [closed])
+
+    assert await index.measure(ShortlistProbe(NOTE, "배포", None)) == ()
+
+
+async def test_다른_회의의_후보는_안_섞입니다(index: PgContextIndex) -> None:
+    other_note = parse_tsid("0K9GVJT2C4Q2E")
+    await index.upsert_candidates(other_note, [_revision()])
+
+    assert await index.measure(ShortlistProbe(NOTE, "배포", None)) == ()

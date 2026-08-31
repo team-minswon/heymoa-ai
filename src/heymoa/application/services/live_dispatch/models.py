@@ -47,6 +47,19 @@ def observable_error_type(value: str | None) -> str | None:
 
 
 @dataclass(frozen=True, slots=True)
+class ShortlistReport:
+    """이번 cycle 의 선별이 무엇으로 몇 칸을 채웠나입니다.
+
+    **축별로 셉니다.** 한 축이 죽어도 RRF 가 나머지로 답해서 총 개수만으로는 안 드러납니다 —
+    임베딩이 안 채워진 회의는 의미 축이 0 인 채로 조용히 두 축으로 돕니다.
+    """
+
+    size: int
+    stale_excluded: int
+    channels: tuple[tuple[str, int], ...]
+
+
+@dataclass(frozen=True, slots=True)
 class DispatchNoteReport:
     note_id: Tsid
     run_key: Tsid | None = None
@@ -58,6 +71,7 @@ class DispatchNoteReport:
     lock_missed: bool = False
     error_type: str | None = None
     unit_record_error_type: str | None = None
+    shortlist: "ShortlistReport | None" = None
     timings: "DispatchTimings" = field(default_factory=lambda: DispatchTimings())
 
 
@@ -118,6 +132,7 @@ class DispatchExecutionReport:
     lane_status: LaneStatus | None = None
     error_type: str | None = None
     unit_record_error_type: str | None = None
+    shortlist: ShortlistReport | None = None
 
 
 def execution_report(
@@ -125,11 +140,14 @@ def execution_report(
     completed_status: AttemptStatus | None,
     failure: str | None = None,
     unit_record_failure: str | None = None,
+    shortlist: ShortlistReport | None = None,
 ) -> DispatchExecutionReport:
     report = _outcome_report(transition, completed_status, failure)
-    if unit_record_failure is None:
-        return report
-    return replace(report, unit_record_error_type=unit_record_failure)
+    return replace(
+        report,
+        unit_record_error_type=unit_record_failure or report.unit_record_error_type,
+        shortlist=shortlist or report.shortlist,
+    )
 
 
 def _outcome_report(

@@ -9,8 +9,14 @@ from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from heymoa.application.dto.candidate_feed import FeedEvidence, FeedRevision
-from heymoa.application.identifiers.tsid import Tsid
-from heymoa.application.interfaces.context_index import ContextIndex, EvidenceAddition
+from heymoa.application.identifiers.tsid import Tsid, parse_tsid
+from heymoa.application.interfaces.context_index import (
+    ContextIndex,
+    EvidenceAddition,
+    IndexedCandidate,
+    ShortlistIndex,
+    ShortlistProbe,
+)
 from heymoa.domain.value_objects.transcript_unit import UnitKind
 from heymoa.infrastructure.persistence.search.rows import CandidateIndexRow, Embeddings
 
@@ -62,13 +68,50 @@ _SAVE_UNIT_EMBEDDING = text(
     "UPDATE transcript_units SET embedding = CAST(:embedding AS vector) WHERE id = :key"
 )
 
+_MEASURE = text(
+    """
+    SELECT candidate_id, revision,
+           similarity(content, :text) AS surface,
+           CASE WHEN embedding IS NULL OR CAST(:embedding AS vector) IS NULL THEN NULL
+                ELSE 1 - (embedding <=> CAST(:embedding AS vector)) END AS semantic,
+           (SELECT max(sequence) FROM unnest(evidence_sequences) AS sequence) AS last_sequence
+    FROM candidate_index
+    WHERE note_id = :note_id AND status = 'OPEN'
+    """
+)
+"""세 축을 한 질의로 잽니다.
 
-class PgContextIndex(ContextIndex):
+**색인을 타는 자리가 아닙니다.** 회의 하나의 열린 후보는 100 남짓이라 `note_id` 색인으로
+좁히고 나면 전수 계산이 더 빠릅니다. trgm GIN 과 HNSW 가 값을 하는 것은 회의 **간**
+검색이고, 그것은 `transcripts` tool 의 경로입니다.
+"""
+
+
+class PgContextIndex(ContextIndex, ShortlistIndex):
     def __init__(
         self, session_factory: async_sessionmaker[AsyncSession], embeddings: Embeddings
     ) -> None:
         self._session_factory = session_factory
         self._embeddings = embeddings
+
+    async def measure(self, probe: ShortlistProbe) -> tuple[IndexedCandidate, ...]:
+        params = {
+            "note_id": str(probe.note_id),
+            "text": probe.text,
+            "embedding": _literal(probe.embedding) if probe.embedding else None,
+        }
+        async with self._session_factory() as session:
+            rows = (await session.execute(_MEASURE, params)).all()
+        return tuple(
+            IndexedCandidate(
+                candidate_id=parse_tsid(candidate_id),
+                revision=revision,
+                surface=float(surface),
+                semantic=None if semantic is None else float(semantic),
+                last_evidence_sequence=last_sequence,
+            )
+            for candidate_id, revision, surface, semantic, last_sequence in rows
+        )
 
     async def upsert_candidates(self, note_id: Tsid, revisions: Sequence[FeedRevision]) -> None:
         if not revisions:

@@ -26,6 +26,7 @@ from langgraph.graph import END, START, StateGraph
 from langgraph.graph.state import CompiledStateGraph
 
 from heymoa.application.dto.live_context import validate_snapshot
+from heymoa.application.interfaces.context_index import ShortlistIndex, ShortlistProbe
 from heymoa.application.interfaces.live.tokenizer import TokenCodec
 from heymoa.application.policies.classification import ClassificationPolicy
 from heymoa.application.policies.nodes import NodeSpec
@@ -39,7 +40,7 @@ from heymoa.infrastructure.agent.live.contract.project import project
 from heymoa.infrastructure.agent.live.inputs.context import build_context
 from heymoa.infrastructure.agent.live.inputs.render import open_slots, render_model_input
 from heymoa.infrastructure.agent.live.inputs.retrieve import retrieval_query, retrieve
-from heymoa.infrastructure.agent.live.inputs.vectors import VectorCache
+from heymoa.infrastructure.agent.live.inputs.vectors import QueryVectors
 from heymoa.infrastructure.agent.live.reading.resolve import resolve
 from heymoa.infrastructure.agent.live.state import (
     CONTEXT,
@@ -78,14 +79,15 @@ def build_live_context_graph(
     tokenizer: TokenCodec,
     policy: ClassificationPolicy,
     model_spec: NodeSpec,
+    index: ShortlistIndex,
     model_callbacks: ModelCallbacks = lambda _run, _version: [],
-    vectors: VectorCache | None = None,
+    vectors: QueryVectors | None = None,
 ) -> LiveContextGraph:
     if model_spec.prompt != policy.prompt:
         raise ValueError("model spec과 policy의 prompt가 다릅니다")
     graph = StateGraph(LiveContextState, input_schema=LiveContextState)
     graph.add_node("build-context", _build_context_node(tokenizer, policy))
-    graph.add_node("retrieve", _retrieve_node(tokenizer, policy, vectors))
+    graph.add_node("retrieve", _retrieve_node(tokenizer, policy, index, vectors))
     graph.add_node(
         "invoke-model",
         _invoke_model_node(model, model_spec, prompts, policy, model_callbacks),
@@ -123,15 +125,24 @@ def _build_context_node(tokenizer: TokenCodec, policy: ClassificationPolicy) -> 
 def _retrieve_node(
     tokenizer: TokenCodec,
     policy: ClassificationPolicy,
-    vectors: VectorCache | None,
+    index: ShortlistIndex,
+    vectors: QueryVectors | None,
 ) -> Any:
+    """세 축을 색인에 묻고 순위만 여기서 합칩니다.
+
+    **색인 조회 실패를 삼키지 않습니다.** 세 축이 전부 같은 DB 에 있어서, 여기가 죽으면
+    shortlist 가 통째로 비어 모델이 CREATE 밖에 못 합니다. 그 상태를 성공한 cycle 로
+    보고하면 near-duplicate 가 조용히 쌓입니다 — 원장(`live_context_*`)이 이미 같은 DB 라
+    새로 생기는 실패 모드도 아닙니다.
+    """
+
     async def node(state: LiveContextState) -> LiveContextState:
+        snapshot = state[SNAPSHOT]
         context = state[CONTEXT]
         query = retrieval_query(context.window_texts, context.batch_texts, policy.retrieval_scope)
-        built = None
-        if vectors is not None:
-            built = await vectors.build(query, state[SNAPSHOT].candidates)
-        return {RETRIEVED: retrieve(state[SNAPSHOT], query, tokenizer, policy, built)}
+        embedding = await vectors.build(query) if vectors is not None else None
+        measured = await index.measure(ShortlistProbe(snapshot.note_id, query, embedding))
+        return {RETRIEVED: retrieve(snapshot, measured, tokenizer, policy)}
 
     return node
 

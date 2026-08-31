@@ -8,6 +8,7 @@ from anyio.lowlevel import checkpoint
 
 from heymoa.application.dto.live_transitions import DurableTransition
 from heymoa.application.interfaces.live.progress import LiveProgressRepository
+from heymoa.application.services.live_dispatch.models import ShortlistReport
 
 DEADLINE_SECONDS = 8.0
 RECONCILIATION_SECONDS = 1.0
@@ -38,6 +39,8 @@ class CycleIntent:
     실패해도 apply 결과가 그대로 서야 합니다. 갈라 두지 않으면 색인이 못 쓴 것이
     분류 실패로 집계됩니다.
     """
+    shortlist: ShortlistReport | None = None
+    """이번 cycle 의 선별 결과입니다. 모델이 답한 뒤에만 채워집니다."""
 
 
 class CycleRunner:
