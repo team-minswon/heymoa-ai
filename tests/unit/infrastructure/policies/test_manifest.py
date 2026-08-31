@@ -12,6 +12,7 @@ from heymoa.application.policies.nodes import Capability, Effort
 from heymoa.application.policies.runtime import StreamingPolicy
 from heymoa.infrastructure.policies import loading
 from heymoa.infrastructure.policies.loading import load_policies
+from tests.paths import ROOT
 
 _PACKAGED = Path(loading.__file__).parent
 
@@ -140,3 +141,14 @@ def test_계약_상한을_넘는_keepalive_는_거절한다() -> None:
     넘겨 두면 대기 중 스트림이 끊깁니다."""
     with pytest.raises(ValidationError):
         StreamingPolicy(keepalive_interval_seconds=15.1)
+
+
+def test_짝_검사용_manifest_가_같은_모양을_지킨다(tmp_path: Path) -> None:
+    """**사본이라 절이 늘면 낡습니다.** 낡은 것은 짝을 돌릴 때에야 기동 실패로 드러나서,
+    여기서 먼저 붉어야 합니다."""
+    for name in ("profiles.yml", "sections.yml", "live.yml", "prompts.yml"):
+        (tmp_path / name).write_text((_PACKAGED / name).read_text("utf-8"), encoding="utf-8")
+    manifest = tmp_path / "pair.yml"
+    manifest.write_text((ROOT / "infra" / "policies" / "pair.yml").read_text("utf-8"), "utf-8")
+
+    assert load_policies(manifest).lane.max_concurrency > 0
