@@ -57,7 +57,7 @@ class PgTranscriptUnits(TranscriptUnits):
             "from_sequence": unit.from_sequence,
             "to_sequence": unit.to_sequence,
             "body": unit.text,
-            "attributes": json.dumps({"run_key": unit.run_key}),
+            "attributes": json.dumps({"run_key": unit.run_key, "start_ms": unit.start_ms}),
         }
         async with self._session_factory() as session, session.begin():
             # **`reindex` 와 같은 잠금입니다.** 가시성 검사만으로는 커터가 옛 행을 지우고

@@ -20,6 +20,8 @@ class BatchUnit:
     to_sequence: int
     segment_ids: tuple[Tsid, ...]
     text: str
+    start_ms: int
+    """이 구간 첫 발화의 회의 축 시각입니다. 검색 결과의 시각 표기가 이 값을 씁니다."""
 
 
 class TranscriptUnits(ABC):

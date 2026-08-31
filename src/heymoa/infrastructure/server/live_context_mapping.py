@@ -99,6 +99,7 @@ def _segment(body: TranscriptSegmentBody, path: str) -> TranscriptSegment:
         segment_id=parse_tsid_body(body.segment_id, path),
         sequence=body.sequence,
         text=body.text,
+        started_at_ms=body.started_at_ms,
     )
 
 

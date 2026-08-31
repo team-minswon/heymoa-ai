@@ -25,6 +25,8 @@ class TranscriptSegment:
     segment_id: Tsid
     sequence: int
     text: str
+    started_at_ms: int = 0
+    """회의 시작 기준 발화 시각입니다. 판단에는 안 쓰고 검색 결과의 시각 표기로만 갑니다."""
 
 
 @dataclass(frozen=True, slots=True)

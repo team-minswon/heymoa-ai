@@ -20,7 +20,11 @@ SEGMENT = parse_tsid("0K9GVJT2C4Q2C")
 def _batched_snapshot() -> ClassificationSnapshot:
     return replace(
         _snapshot(),
-        batch=(TranscriptSegment(segment_id=SEGMENT, sequence=1, text="금요일에 배포합니다"),),
+        batch=(
+            TranscriptSegment(
+                segment_id=SEGMENT, sequence=1, text="금요일에 배포합니다", started_at_ms=1500
+            ),
+        ),
     )
 
 
@@ -40,6 +44,7 @@ async def test_apply가_적용되면_그_구간을_표준_단위로_남깁니다
             to_sequence=1,
             segment_ids=(SEGMENT,),
             text="금요일에 배포합니다",
+            start_ms=1500,
         )
     ]
 

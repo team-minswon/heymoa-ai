@@ -60,6 +60,7 @@ def _unit(
         to_sequence=to_sequence,
         segment_ids=(segment,),
         text=text_body,
+        start_ms=1500,
     )
 
 
@@ -224,6 +225,20 @@ async def test_배치를_임베딩_없이_먼저_세웁니다(units: PgTranscrip
         True,
         "0K9GVJT2C4Q2B",
     )
+
+
+async def test_배치의_시작_시각을_같이_남깁니다(units: PgTranscriptUnits, empty: str) -> None:
+    """**검색 렌더러가 이 값을 씁니다.** 없으면 그 배치가 `[00:00]` 으로 나옵니다."""
+    await units.record_batch(_unit())
+
+    engine = create_engine(empty)
+    with engine.connect() as conn:
+        start_ms = conn.execute(
+            text("SELECT metadata->>'start_ms' FROM transcript_units")
+        ).scalar_one()
+    engine.dispose()
+
+    assert start_ms == "1500"
 
 
 async def test_같은_구간을_두_번_적어도_행은_한_벌입니다(
