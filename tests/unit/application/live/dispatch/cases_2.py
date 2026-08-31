@@ -177,6 +177,70 @@ async def test_REJECTED_INVALID는_거절_사유를_남기고_lane을_살립니�
     assert (await repository.get(NOTE)).lane_status is LaneStatus.ACTIVE  # type: ignore[union-attr]
 
 
+def _rejected_then_next_batch() -> tuple[
+    LiveDispatchService, FakeLiveProgressRepository, _PagingSource
+]:
+    """422 로 거절된 배치 하나가 있고, 그 뒤에 볼 발화가 한 줄 더 남은 회의입니다."""
+    segments = (
+        CommittedSegment(SEGMENT, 1, "가" * 150, NOW),
+        CommittedSegment(parse_tsid("0K9GVJT2C4Q2E"), 2, "나" * 150, NOW),
+    )
+    source = _PagingSource(segments, boundary=2)
+    repository = FakeLiveProgressRepository()
+    runs = _ScriptedRuns(
+        snapshots=[_ended_snapshot(1), _ended_snapshot(2)],
+        applies=[
+            ApplyResult(ApplyStatus.REJECTED_INVALID, "CONTEXT_APPLY_INVALID"),
+            ApplyResult(ApplyStatus.APPLIED),
+        ],
+    )
+    service = _service(
+        source=source,
+        runs=runs,
+        repository=repository,
+        run_keys=_RunKeys(RUN, parse_tsid("0K9GVJT2C4Q2F")),
+        clock=_Clock(*[NOW] * 8),
+    )
+    return service, repository, source
+
+
+def _ended_snapshot(sequence: int) -> ClassificationSnapshot:
+    return replace(
+        _snapshot(),
+        snapshot_key=str(sequence) * 64,
+        meeting_ended=True,
+        boundary_sequence=2,
+        max_sequence=2,
+        from_sequence=sequence,
+        to_sequence=sequence,
+    )
+
+
+async def test_거절로_끝난_배치의_다음_배치는_정상_처리됩니다() -> None:
+    """**lane 연속성이 이 이슈의 전부입니다.** 거절이 시도 하나를 끝내지 못하면 그 회의의
+    실시간 분석이 영구히 멈춥니다 — 통합 스택에서 회의 두 건이 그렇게 섰습니다."""
+    service, repository, _ = _rejected_then_next_batch()
+
+    await service.tick()
+    await service.tick()
+
+    assert [commit[1] for commit in repository.commits] == [
+        AttemptStatus.ABANDONED,
+        AttemptStatus.PROCESSED,
+    ]
+
+
+async def test_거절된_구간을_다음_배치가_다시_읽지_않습니다() -> None:
+    """watermark 가 `to_sequence` 로 전진해야 합니다. 안 그러면 같은 발화가 매 tick 다시
+    분류되고, 결정적인 불변식 위반이라 매번 같은 422 를 받습니다."""
+    service, _, source = _rejected_then_next_batch()
+
+    await service.tick()
+    await service.tick()
+
+    assert source.segment_calls == [(NOTE, 0), (NOTE, 1)]
+
+
 async def test_recovery_REJECTED_OUTPUT도_같은_terminal_reason을_기록합니다() -> None:
     attempt = _attempt(AttemptStatus.PREPARED)
     repository = FakeLiveProgressRepository(attempts={NOTE: attempt})

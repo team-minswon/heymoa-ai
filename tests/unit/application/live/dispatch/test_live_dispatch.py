@@ -29,6 +29,8 @@ from tests.unit.application.live.dispatch.cases_2 import (
     test_retry_row의_snapshot_409는_STALE_null로_닫습니다,
     test_apply_result만_processed_abandoned_watermark를_전진합니다,
     test_REJECTED_INVALID는_거절_사유를_남기고_lane을_살립니다,
+    test_거절로_끝난_배치의_다음_배치는_정상_처리됩니다,
+    test_거절된_구간을_다음_배치가_다시_읽지_않습니다,
     test_apply_UNKNOWN은_watermark를_유지하고_다음_tick에_GET_first입니다,
 )
 
