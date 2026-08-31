@@ -7,6 +7,8 @@
 from collections.abc import AsyncIterator, Iterator
 from dataclasses import replace
 
+import httpx
+import openai
 import pytest
 from sqlalchemy import create_engine, text
 
@@ -17,6 +19,7 @@ from heymoa.application.interfaces.context_index import (
     EvidenceAddition,
     ShortlistProbe,
 )
+from heymoa.application.interfaces.live.errors import LiveAuthError
 from heymoa.domain.value_objects.live_context import (
     CandidateKind,
     CandidateStatus,
@@ -500,3 +503,44 @@ async def test_본문이_그대로면_포기_표식을_지키습니다(empty: st
     await engine.dispose()
 
     assert fill.abandoned == 0
+
+
+class _Unauthorized:
+    """provider 가 자격 증명을 거절합니다 — 키가 틀렸거나 만료됐습니다."""
+
+    async def aembed_documents(self, texts: list[str]) -> list[list[float]]:
+        request = httpx.Request("POST", "https://api.openai.com/v1/embeddings")
+        raise openai.AuthenticationError(
+            "자격 증명이 거절당했습니다",
+            response=httpx.Response(401, request=request),
+            body=None,
+        )
+
+    async def aembed_query(self, text: str) -> list[float]:
+        return [0.1] * 1536
+
+
+async def test_인증_실패는_피드의_인증_갈래로_올립니다(empty: str) -> None:
+    """**포기가 아니라 lane 을 세울 실패입니다.** 같은 자격 증명이라 dispatch 도 곧 같은 벽입니다."""
+    engine = create_async_engine(empty)
+    index = PgContextIndex(create_session_factory(engine), _Unauthorized())
+    await index.upsert_candidates(NOTE, [_revision()])
+
+    with pytest.raises(LiveAuthError):
+        await index.fill_embeddings(NOTE, 10)
+    await engine.dispose()
+
+
+async def test_인증_실패는_포기로_안_남깁니다(empty: str) -> None:
+    """**키를 고치면 같은 입력이 통과합니다.** 포기로 영속화하면 그 행이 영영 안 채워집니다."""
+    engine = create_async_engine(empty)
+    index = PgContextIndex(create_session_factory(engine), _Unauthorized())
+    await index.upsert_candidates(NOTE, [_revision()])
+
+    with pytest.raises(LiveAuthError):
+        await index.fill_embeddings(NOTE, 10)
+    await engine.dispose()
+
+    assert _query(empty, "SELECT metadata ? 'embedding_abandoned' FROM candidate_index") == [
+        (False,)
+    ]

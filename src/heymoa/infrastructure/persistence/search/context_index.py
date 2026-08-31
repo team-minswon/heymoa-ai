@@ -19,8 +19,10 @@ from heymoa.application.interfaces.context_index import (
     ShortlistIndex,
     ShortlistProbe,
 )
+from heymoa.application.interfaces.live.errors import LiveAuthError
 from heymoa.domain.value_objects.live_context import CandidateStatus
 from heymoa.domain.value_objects.transcript_unit import UnitKind
+from heymoa.infrastructure.llm.failures import is_llm_auth_failure
 from heymoa.infrastructure.persistence.search.rows import CandidateIndexRow, Embeddings
 
 __all__ = ["PgContextIndex"]
@@ -223,6 +225,11 @@ class PgContextIndex(ContextIndex, ShortlistIndex):
         try:
             vectors = await self._embeddings.aembed_documents(texts)
         except Exception as error:
+            if is_llm_auth_failure(error):
+                # **자격 증명 문제라 포기가 아닙니다.** 키를 고치면 같은 입력이 통과하는데
+                # 포기로 남기면 그 행들이 영영 임베딩 대상에서 빠집니다. 같은 LLM 자격
+                # 증명이라 피드의 인증 갈래로 접어 lane 을 세웁니다.
+                raise LiveAuthError("임베딩 자격 증명이 거절당했습니다") from error
             if _retryable(error):
                 # 연결·타임아웃·429·5xx 입니다. 다음 주기가 그대로 다시 받습니다.
                 raise
@@ -270,7 +277,7 @@ class PgContextIndex(ContextIndex, ShortlistIndex):
             try:
                 vector = (await self._embeddings.aembed_documents([body]))[0]
             except Exception as error:  # noqa: BLE001
-                if not _retryable(error):
+                if _abandonable(error):
                     rejected[is_candidate].append({"key": key, "mark": mark})
                 continue
             row = {"key": key, "embedding": _literal(vector)}
@@ -325,6 +332,15 @@ class PgContextIndex(ContextIndex, ShortlistIndex):
 async def _write(session: AsyncSession, statement: TextClause, rows: list[dict[str, Any]]) -> None:
     if rows:
         await session.execute(statement, rows)
+
+
+def _abandonable(error: BaseException) -> bool:
+    """이 행을 포기해도 되나입니다. 입력을 거절당한 것만 참입니다.
+
+    인증 실패는 다시 물어도 같은 답이지만 **입력 탓이 아닙니다.** 여기서 가르지 않으면
+    키를 고쳐도 그 행이 재시도 대상에 안 돌아옵니다.
+    """
+    return not _retryable(error) and not is_llm_auth_failure(error)
 
 
 _TRANSIENT_STATUSES = frozenset({408, 429})
