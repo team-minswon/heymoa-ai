@@ -3,6 +3,7 @@
 from pydantic import BaseModel, ConfigDict, Field
 
 __all__ = [
+    "FEED_PAGE_MAX_LIMIT",
     "CandidateFeedPolicy",
     "DatabasePolicy",
     "IndexingPolicy",
@@ -104,13 +105,18 @@ class PromptFetchPolicy(BaseModel):
     """
 
 
+FEED_PAGE_MAX_LIMIT = 500
+"""계약이 정한 후보 피드 `limit` 의 상한입니다. **넘겨 두면 그 회의가 섭니다** —
+요청이 나가기 직전에 계약 위반으로 끊겨서, 활성 회의를 처음 처리할 때에야 드러납니다."""
+
+
 class CandidateFeedPolicy(BaseModel):
     """후보 피드를 한 주기에 얼마나 받나입니다."""
 
     model_config = ConfigDict(frozen=True)
 
-    page_limit: int = Field(gt=0)
-    """한 번에 받는 행 수입니다. 계약 상한은 500 이고 기본이 이 값입니다."""
+    page_limit: int = Field(gt=0, le=FEED_PAGE_MAX_LIMIT)
+    """한 번에 받는 행 수입니다. 계약이 1..500 으로 못박은 값이라 넘게 적으면 기동이 막힙니다."""
 
     max_pages: int = Field(gt=0)
     """한 주기에 한 회의가 받는 페이지 수입니다. **백필이 다른 회의를 굶기지 않게

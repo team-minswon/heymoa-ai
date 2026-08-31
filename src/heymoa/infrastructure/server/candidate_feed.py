@@ -13,6 +13,7 @@ from heymoa.application.interfaces.live.errors import (
     LiveSnapshotStoppedError,
 )
 from heymoa.application.interfaces.live.feed import CandidateOperationFeed
+from heymoa.application.policies.runtime import FEED_PAGE_MAX_LIMIT
 from heymoa.domain.value_objects.live_context import (
     CandidateKind,
     CandidateStatus,
@@ -30,8 +31,11 @@ from heymoa.infrastructure.server.schemas.candidate_feed import (
 
 __all__ = ["HttpCandidateFeed"]
 
-MAX_LIMIT = 500
-"""계약 상한입니다. 넘겨 보내면 400 이라 나가기 전에 여기서 막습니다."""
+MAX_LIMIT = FEED_PAGE_MAX_LIMIT
+"""계약 상한입니다. 넘겨 보내면 400 이라 나가기 전에 여기서 막습니다.
+
+정책이 기동에서 같은 값으로 먼저 막지만, 부르는 쪽이 정책을 안 거치는 값을 줄 수도
+있어 마지막 가드로 남깁니다."""
 
 _REAFFIRM = "REAFFIRM"
 """근거만 더하는 유일한 operation 입니다. 나머지는 revision 을 만듭니다."""
