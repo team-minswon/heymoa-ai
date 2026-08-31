@@ -19,6 +19,7 @@ from heymoa.application.interfaces.live.errors import (
     LiveRetryableError,
     LiveSnapshotStoppedError,
 )
+from heymoa.domain.value_objects.live_context import CloseReason
 from heymoa.infrastructure.server.candidate_feed import MAX_LIMIT, HttpCandidateFeed
 
 NOTE_ID = "0K9GVJT2C4Q2A"
@@ -275,3 +276,39 @@ async def test_REAFFIRM은_그대로_통과합니다() -> None:
     page = await _operations(feed)
 
     assert page.operations[0].added_evidence_revision == 1
+
+
+def _with_revision(**fields: Any) -> dict[str, Any]:
+    row = deepcopy(OPERATION)
+    row["revisions"] = [{**REVISION, **fields}]
+    return row
+
+
+async def test_열린_후보에_closeReason이_있으면_계약_위반입니다() -> None:
+    feed, _ = _feed(_body(_with_revision(status="OPEN", closeReason="RETRACTED")))
+
+    with pytest.raises(LiveContractError):
+        await _operations(feed)
+
+
+async def test_닫힌_후보에_closeReason이_없으면_계약_위반입니다() -> None:
+    feed, _ = _feed(_body(_with_revision(status="CLOSED", closeReason=None)))
+
+    with pytest.raises(LiveContractError):
+        await _operations(feed)
+
+
+async def test_QUESTION이_아닌데_RESOLVED로_닫히면_계약_위반입니다() -> None:
+    """`RESOLVED` 는 질문이 답을 얻어 닫힌 것입니다. 다른 kind 에는 뜻이 없습니다."""
+    feed, _ = _feed(_body(_with_revision(kind="DECISION", status="CLOSED", closeReason="RESOLVED")))
+
+    with pytest.raises(LiveContractError):
+        await _operations(feed)
+
+
+async def test_QUESTION의_RESOLVED는_그대로_통과합니다() -> None:
+    feed, _ = _feed(_body(_with_revision(kind="QUESTION", status="CLOSED", closeReason="RESOLVED")))
+
+    page = await _operations(feed)
+
+    assert page.operations[0].revisions[0].close_reason is CloseReason.RESOLVED

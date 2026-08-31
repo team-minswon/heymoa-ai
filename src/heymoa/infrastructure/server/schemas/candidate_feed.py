@@ -7,7 +7,7 @@
 
 from typing import Annotated, Literal
 
-from pydantic import Field
+from pydantic import Field, model_validator
 
 from heymoa.infrastructure.server.schemas.live_context import (
     PositiveInt64Wire,
@@ -42,6 +42,17 @@ class FeedRevisionBody(StrictServerBody):
     content: Annotated[str, Field(min_length=1, max_length=500)]
     created_sequence: PositiveInt64Wire
     evidence: tuple[FeedEvidenceBody, ...]
+
+    @model_validator(mode="after")
+    def validate_close_reason(self) -> "FeedRevisionBody":
+        """snapshot 의 `CandidateBody` 와 같은 규칙입니다 — 같은 후보를 두 경로로 받습니다."""
+        if self.status == "OPEN" and self.close_reason is not None:
+            raise ValueError("열린 candidate에는 closeReason이 없어야 합니다")
+        if self.status == "CLOSED" and self.close_reason is None:
+            raise ValueError("닫힌 candidate에는 closeReason이 있어야 합니다")
+        if self.close_reason == "RESOLVED" and self.kind != "QUESTION":
+            raise ValueError("QUESTION만 RESOLVED로 닫을 수 있습니다")
+        return self
 
 
 class FeedOperationBody(StrictServerBody):
