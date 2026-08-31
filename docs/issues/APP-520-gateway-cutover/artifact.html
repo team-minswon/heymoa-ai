@@ -1,0 +1,162 @@
+<title>게이트웨이 정합과 접두사 안정화</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@400;500;600&family=IBM+Plex+Serif:wght@500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+  :root {
+    --paper:#f6f7f7; --raise:#ffffff; --ink:#141b21; --muted:#5c6a73; --line:#dfe4e6;
+    --accent:#0e6b76; --accent-soft:#e2eff0;
+    --pass:#2f7145; --pass-soft:#e4efe7;
+    --warn:#8a6410; --warn-soft:#f4ecda;
+    --undo:#8b4636; --undo-soft:#f6e6e2;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --paper:#10151a; --raise:#171e25; --ink:#e6ebee; --muted:#93a2ac; --line:#28323a;
+      --accent:#5fbcc6; --accent-soft:#16333a;
+      --pass:#7dc394; --pass-soft:#162b1e;
+      --warn:#d8b464; --warn-soft:#2e2716;
+      --undo:#d99a89; --undo-soft:#2f1d18;
+    }
+  }
+  :root[data-theme="dark"] {
+    --paper:#10151a; --raise:#171e25; --ink:#e6ebee; --muted:#93a2ac; --line:#28323a;
+    --accent:#5fbcc6; --accent-soft:#16333a;
+    --pass:#7dc394; --pass-soft:#162b1e;
+    --warn:#d8b464; --warn-soft:#2e2716;
+    --undo:#d99a89; --undo-soft:#2f1d18;
+  }
+  * { box-sizing:border-box; }
+  body {
+    background:var(--paper); color:var(--ink);
+    font-family:"IBM Plex Sans KR", system-ui, sans-serif;
+    line-height:1.75; font-size:16px;
+    padding:clamp(28px,5vw,72px) clamp(18px,5vw,40px);
+  }
+  .wrap { max-width:74ch; margin:0 auto; display:flex; flex-direction:column; gap:44px; }
+  .eyebrow {
+    font-family:"IBM Plex Mono", monospace; font-size:12px; letter-spacing:.14em;
+    text-transform:uppercase; color:var(--accent); margin:0 0 10px;
+  }
+  h1 {
+    font-family:"IBM Plex Serif", Georgia, serif; font-weight:600;
+    font-size:clamp(28px,4.4vw,40px); line-height:1.25; text-wrap:balance; margin:0 0 14px;
+  }
+  h2 {
+    font-family:"IBM Plex Serif", Georgia, serif; font-weight:600;
+    font-size:21px; margin:0 0 14px; text-wrap:balance;
+    padding-bottom:8px; border-bottom:1px solid var(--line);
+  }
+  p { margin:0 0 14px; }
+  .lede { font-size:17.5px; color:var(--muted); margin:0; }
+  section { display:flex; flex-direction:column; }
+  code, .mono { font-family:"IBM Plex Mono", ui-monospace, monospace; font-size:.9em; }
+  code { background:var(--accent-soft); color:var(--ink); padding:1px 5px; border-radius:3px; }
+  .steps { list-style:none; padding:0; margin:0; display:flex; flex-direction:column; gap:14px; }
+  .steps li { display:grid; grid-template-columns:auto 1fr; gap:16px; align-items:start; }
+  .steps .n {
+    font-family:"IBM Plex Mono", monospace; font-size:13px; font-weight:500;
+    color:var(--accent); border:1px solid var(--line); background:var(--raise);
+    width:30px; height:30px; display:grid; place-items:center; border-radius:50%;
+  }
+  .steps b { font-weight:600; display:block; }
+  .steps span { color:var(--muted); }
+  .scroll { overflow-x:auto; }
+  table { border-collapse:collapse; width:100%; font-size:14.5px; }
+  th, td { text-align:left; padding:10px 12px; border-bottom:1px solid var(--line); vertical-align:top; }
+  th { font-size:12px; letter-spacing:.08em; text-transform:uppercase; color:var(--muted); font-weight:500; }
+  td.num { font-family:"IBM Plex Mono", monospace; font-variant-numeric:tabular-nums; white-space:nowrap; }
+  .chip {
+    display:inline-block; font-family:"IBM Plex Mono", monospace; font-size:11.5px;
+    letter-spacing:.04em; padding:2px 8px; border-radius:999px; white-space:nowrap;
+  }
+  .chip.pass { background:var(--pass-soft); color:var(--pass); }
+  .chip.undo { background:var(--undo-soft); color:var(--undo); }
+  .chip.warn { background:var(--warn-soft); color:var(--warn); }
+  .note {
+    background:var(--raise); border:1px solid var(--line);
+    border-left:3px solid var(--undo); padding:16px 18px; border-radius:4px;
+  }
+  .note.calm { border-left-color:var(--accent); }
+  .note p:last-child { margin-bottom:0; }
+  ul.plain { margin:0; padding-left:1.2em; }
+  ul.plain li { margin-bottom:8px; }
+  footer { color:var(--muted); font-size:13.5px; border-top:1px solid var(--line); padding-top:18px; }
+</style>
+
+<div class="wrap">
+
+  <header>
+    <p class="eyebrow">APP-520 · PRO-42</p>
+    <h1>게이트웨이 정합과 접두사 안정화</h1>
+    <p class="lede">자리가 요구하는 기능을 게이트웨이에 실제로 실어 보내고, 운영이 코드 없이 바꿔야 할 값을 설정 한 곳으로 올렸습니다. 전환 판정까지 마쳤습니다.</p>
+  </header>
+
+  <section>
+    <h2>무엇이 문제였나</h2>
+    <p>앞선 이슈가 게이트웨이 클라이언트를 이미 들여서 <b>목적지는 옮겨져 있었습니다.</b> 남아 있던 것은 둘입니다. 자리마다 무엇이 필요한지를 코드가 알면서도 게이트웨이에 안 알려 줘서, 구조화 출력을 못 하는 곳으로 요청이 새도 막을 방법이 없었습니다. 그리고 허용 provider 목록이 비어 있어 <b>서비스가 아예 기동되지 않았습니다.</b></p>
+  </section>
+
+  <section>
+    <h2>네 덩이로 갈라 넣었습니다</h2>
+    <ol class="steps">
+      <li><span class="n">1</span><span><b>설정 표준화</b>허용 목록의 어휘를 맞추고 초기값을 채웠습니다. 코드에 박혀 있던 값 스무 개 남짓을 설정 파일 한 곳으로 올리고, 같은 값을 두세 군데가 따로 들고 있던 자리를 정리했습니다.</span></li>
+      <li><span class="n">2</span><span><b>게이트웨이 정합</b>자리가 요구하는 기능을 요청에 실어, 그 기능을 못 하는 provider 로 라우팅되는 일을 실행 시점에 막습니다. 분석의 구조화 출력 방식도 실시간 쪽과 하나로 맞췄습니다.</span></li>
+      <li><span class="n">3</span><span><b>접두사 안정화</b>프롬프트 슬롯 이름을 “무엇마다 바뀌나”로 다시 붙이고, 대화 이력을 접는 경계를 개수가 아니라 <b>턴</b>으로 잡았습니다. 같은 이력이면 매 턴 글자 그대로 같은 자리가 나옵니다.</span></li>
+      <li><span class="n">4</span><span><b>전환 판정</b>골든셋·검색·실시간·짝 검사를 전환 전 값과 나란히 놓고 판정했습니다.</span></li>
+    </ol>
+  </section>
+
+  <section>
+    <h2>전환 판정</h2>
+    <p>전환 전 기준선과 대조했습니다. 채팅은 기준선이 없어서 전환 전 브랜치에 허용 목록만 채워 직접 만들었습니다. <b>기존 provider 키 없이 게이트웨이 키 하나로 전부 돌았습니다.</b></p>
+    <div class="scroll">
+      <table>
+        <thead><tr><th>무엇</th><th>전환 전</th><th>전환 뒤</th><th>판정</th></tr></thead>
+        <tbody>
+          <tr><td>분석 골든셋 + 검색</td><td class="num">68 통과 · 2 실패</td><td class="num">69 통과 · 1 실패</td><td><span class="chip pass">기준선 이상</span></td></tr>
+          <tr><td>채팅 골든셋</td><td class="num">9 실패 (2회 동일)</td><td class="num">9 실패 (3회 동일)</td><td><span class="chip pass">같은 집합</span></td></tr>
+          <tr><td>실시간 분류 호출</td><td class="num">모델 평균 1,809ms</td><td class="num">20건 전부 성공<br>p50 1,991ms</td><td><span class="chip pass">데드라인 안</span></td></tr>
+          <tr><td>실시간 캐시 읽기</td><td class="num">81.9%</td><td class="num">99.9%</td><td><span class="chip pass">개선</span></td></tr>
+          <tr><td>짝 검사</td><td class="num">4 실패 · 11 통과</td><td class="num">3 실패 · 12 통과</td><td><span class="chip warn">하나 고침</span></td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p style="margin-top:14px">짝 검사에 남은 셋은 전환 전 브랜치에서도 같은 자리에서 실패합니다. 실시간 lane 이 heymoa-server 가 준 데이터의 불변식을 거절하는 자리이고, 이 작업은 그 경로를 건드리지 않았습니다. <b>별도 이슈로 팝니다.</b></p>
+  </section>
+
+  <section>
+    <h2>되돌린 것 하나</h2>
+    <div class="note">
+      <p><b>검색 근거 블록을 이력 뒤로 옮긴 변경을 되돌렸습니다.</b> <span class="chip undo">revert</span></p>
+      <p>접두사는 실제로 안정됐지만 답 품질이 같이 내려갔습니다. 채팅 골든셋을 세 구성으로 재서 갈랐습니다 — 전환 전은 두 번 다 같은 9건, 블록을 옮긴 채로는 세 번 다 그 9건을 넘겼고 넘긴 항목이 매번 달랐으며, 그 변경 하나만 되돌리면 세 번 다 전환 전과 같은 9건이었습니다.</p>
+      <p>근거가 질문과 도구 결과 뒤로 가면 도구를 고르는 판단이 근거를 못 봅니다. 접두사 이득을 되찾는 길은 남아 있습니다 — 블록에서 턴마다 바뀌는 부분과 안 바뀌는 부분을 가르는 것인데, 설계에 없는 내용이라 이번에 하지 않았습니다.</p>
+    </div>
+  </section>
+
+  <section>
+    <h2>리뷰가 잡은 것</h2>
+    <p>다른 모델로 세 회차를 돌렸습니다. 마지막 회차는 전체 범위에서 지적 0건입니다.</p>
+    <ul class="plain">
+      <li><b>같은 클라이언트를 나눠 쓰던 두 자리</b> — 분석과 채팅이 같은 모델·같은 강도라 캐시 키가 완전히 같은데, 요구하는 기능은 달랐습니다. 조립 순서에 따라 채팅의 도구 요청이 매 턴 실패할 수 있었습니다. 골든셋이 이걸 못 잡습니다 — 시험 하네스는 채팅 자리만 세워서 충돌이 안 납니다. 키를 만드는 자리와 요청을 만드는 자리를 하나로 합쳐서 닫았습니다.</li>
+      <li><b>설정으로 올리면서 생긴 계약 구멍</b> — 코드 상수일 때는 아무도 못 넘기던 값이 운영이 고치는 설정이 되면서 계약 상한을 넘길 수 있게 됐습니다. 한 자리만 고치지 않고 이번에 올린 값 전부를 계약과 대조했고, 상한을 안 건 자리는 각각 왜 안 걸었는지를 남겼습니다.</li>
+      <li><b>전사 원문이 통제선 밖으로 나갈 수 있던 자리</b> — 테스트 담당이 먼저 찾았습니다. 임베딩 자리만 허용 목록 검사에서 빠져 있었고, 그 요청이 회의 전사를 들고 나갑니다.</li>
+    </ul>
+  </section>
+
+  <section>
+    <h2>일어나서 볼 것</h2>
+    <div class="note calm">
+      <ul class="plain">
+        <li><b>실시간 cycle 전체는 실회의로 재지 못했습니다.</b> 잰 것은 모델 구간뿐이라, cycle 이 데드라인을 넘겨 되돌아가는 빈도는 배포 뒤에 같은 방법으로 봐야 합니다.</li>
+        <li><b>짝 검사 3건</b>과 <b>재시도 판단 두 벌</b>은 범위 밖으로 두었습니다. 뒤엣것은 잘못 합치면 되살릴 수 있는 데이터를 영구히 버립니다.</li>
+        <li>설계 문서 정정본이 아직 docs 기본 브랜치에 안 올라가 있습니다. 마감 절차가 그것을 옮깁니다.</li>
+      </ul>
+    </div>
+  </section>
+
+  <footer>
+    실행한 명령과 표본, 한계는 저장소의 <span class="mono">docs/issues/APP-520-gateway-cutover/report.md</span> 에 있습니다. 리뷰 회차는 같은 폴더의 <span class="mono">review.md</span> 입니다.
+  </footer>
+
+</div>
