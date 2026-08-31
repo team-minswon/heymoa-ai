@@ -18,3 +18,39 @@
   영원히 기다려 tick이 안 끝난다. 하한 검증도 조합 거부도 없다.
 
 처리: 수용 2건 / 반려 0건
+
+## 회차 2 — HEAD `fd986eb` — 범위: 전체(`origin/proj-42...HEAD`)
+
+1회차 지적 둘은 재발하지 않았다.
+
+- **[P2][blocking]** `effort=none`이 검증에서 빠지는데 전송에서는 안 빠진다 —
+  `application/policies/nodes.py:71-73`
+
+  `NONE`이면 `REASONING` 능력을 요구하지 않게 해 뒀는데 `models.build()`는 여전히
+  `reasoning={"effort":"none"}`을 싣는다. 그 능력이 없는 provider를 허용하면
+  기동은 통과하고 첫 호출이 거절된다. **검증과 전송이 어긋난 자리다.**
+
+- **[P2][blocking]** provider override가 slug 검증을 우회한다 —
+  `application/policies/nodes.py:44-54`
+
+  `overrides.linear.model`은 임의 매핑으로 로드되고 `model_copy(update=...)`는
+  validator를 안 돌린다. 기동 검증도 기본 provider만 본다. 정상 기동한 뒤 첫 handoff가
+  맨이름으로 404가 된다.
+
+- **[P2][blocking]** `register_prompts --check`가 검사를 안 하고 성공한다 —
+  `scripts/register_prompts.py:43-45`
+
+  생성자 첫 인자가 `PromptFetchPolicy`로 바뀌었는데 Langfuse client를 넘긴다. 조회가
+  전부 실패하고 `audit()`가 `unverified`로 삼킨 뒤 종료 코드 0을 낸다. **이 PR이 만든
+  회귀이고, 실패 은폐다.**
+
+- **[P2][사람 결정 대기]** pair 동시성 검사가 정책 이관으로 무력화됐다 —
+  `infra/compose.pair.yml:103-105`
+
+  `test_concurrency_clamp.py`가 주던 `LIVE_CONTEXT_MAX_CONCURRENCY=99`가 이제 앱에
+  안 닿아 단언이 실패한다. 지적은 맞다. **다만 고치는 방향이 spec의 열린 결정과
+  겹친다** — 짝 실행이 정책값을 어떻게 주입할지(manifest 경로를 여는가, 짝 전용
+  manifest를 담는가, fixture를 바꾸는가)는 사람이 정하기로 한 자리다.
+  **고치지 않고 열어 둔다. 이것이 남은 한 병합은 하지 않는다.**
+
+처리: 수용 3건 / 보류 1건(사람 결정)
