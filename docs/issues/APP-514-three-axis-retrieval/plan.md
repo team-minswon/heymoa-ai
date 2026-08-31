@@ -35,8 +35,14 @@
    watermark가 boundary에 닿는 순간 그 회의가 피드 대상에서 빠져, **그 apply가 만든
    operation과 임베딩 대상이 영영 소비되지 않는다.** 선정은 `lane_status='ACTIVE'`와
    `NOT feed_stopped`로 하고, 동결(`feed_stopped`)은 셋이 모두 참일 때만 찍는다 —
-   dispatch가 전사를 끝냈고, 더 받을 행이 없고, 채울 임베딩도 없다. 취지(소비자 없는
-   최신성을 안 쫓는다)는 그대로고 경계만 뒤로 밀렸다.
+   dispatch가 전사를 끝냈고, 더 받을 행이 없고, **임베딩이 없는 행도 안 남았다.**
+   마지막 조건은 채운 개수가 아니라 남은 행 존재로 본다 — provider가 빈 응답을 정상으로
+   돌려주면 0을 채우고도 NULL 행이 남는다. 취지(소비자 없는 최신성을 안 쫓는다)는
+   그대로고 경계만 뒤로 밀렸다.
+
+   **기존 행은 마이그레이션이 정지로 채운다.** 기본값 false를 그대로 두면 업그레이드가
+   과거 회의 전체를 피드 대상으로 만들어 백필과 임베딩 재구매가 한꺼번에 터진다.
+   비ACTIVE lane이거나 전사 처리를 마친 행은 0009가 `feed_stopped=true`로 세운다.
 
 ## spec 검토 결과
 
@@ -87,7 +93,7 @@ merge로 들어온 `persistence.md`의 「설계는 질의에서 시작합니다
 
 | 파일 | 지금 무엇인가 | 무엇으로 바뀌나 |
 |---|---|---|
-| `migrations/versions/0009_*.py` | (신규) | `transcript_units`(표준 단위: note_id·kind·segment_ids·from/to_sequence?·text·embedding·candidate_ids·metadata jsonb, trgm GIN + pgvector HNSW)와 `candidate_index`(candidate_id·revision·kind·status·content·evidence jsonb·embedding·metadata) 생성, `live_context_progress`에 `feed_cursor`·`feed_stopped` 추가, `transcript_embeddings` 행 복사 이관(kind=CHUNK, segment_ids 빈 배열) |
+| `migrations/versions/0009_*.py` | (신규) | 기존 progress 행의 `feed_stopped` 초기화(소비자 없는 회의는 정지)와 `transcript_units`(표준 단위: note_id·kind·segment_ids·from/to_sequence?·text·embedding·candidate_ids·metadata jsonb, trgm GIN + pgvector HNSW)와 `candidate_index`(candidate_id·revision·kind·status·content·evidence jsonb·embedding·metadata) 생성, `live_context_progress`에 `feed_cursor`·`feed_stopped` 추가, `transcript_embeddings` 행 복사 이관(kind=CHUNK, segment_ids 빈 배열) |
 | `src/heymoa/application/interfaces/` | `transcript_search.py`에 `TranscriptIndex`·`TranscriptSearch` port | 표준 단위 저장·검색 port와 후보 색인 port 추가. 부르는 쪽이 실제로 쓰는 메서드만 |
 | `src/heymoa/infrastructure/persistence/search/` | `rows.py`·`index.py` — `transcript_embeddings` 전용 | 표준 단위·후보 색인 행과 어댑터. trgm `similarity`·cosine·sequence 범위 질의가 여기 산다 |
 | `src/heymoa/application/services/live_dispatch/execution.py` | apply 성공 후 terminal 처리만 | 성공 경로에서 BATCH 단위 기록을 port로 위임(원문·segment_ids). 임베딩과 `candidate_ids`는 피드 worker가 뒤에서 채운다 — 실패해도 cycle은 계속 |

@@ -16,7 +16,11 @@ from heymoa.application.dto.candidate_feed import (
     FeedRevision,
 )
 from heymoa.application.identifiers.tsid import Tsid, parse_tsid
-from heymoa.application.interfaces.context_index import ContextIndex, EvidenceAddition
+from heymoa.application.interfaces.context_index import (
+    ContextIndex,
+    EmbeddingFill,
+    EvidenceAddition,
+)
 from heymoa.application.interfaces.live.errors import (
     LiveAuthError,
     LiveContractError,
@@ -29,7 +33,6 @@ from heymoa.application.interfaces.live.feed import (
     LiveFeedProgress,
 )
 from heymoa.application.services.candidate_feed import (
-    EMBEDDING_BATCH,
     MAX_PAGES,
     PAGE_LIMIT,
     CandidateFeedService,
@@ -130,9 +133,11 @@ class _FakeIndex(ContextIndex):
         embedded: int = 0,
         events: list[str] | None = None,
         *,
+        pending: bool = False,
         upsert_error: BaseException | None = None,
         fill_error: BaseException | None = None,
     ) -> None:
+        self._pending = pending
         self.upserts: list[FeedRevision] = []
         self.additions: list[EvidenceAddition] = []
         self._embedded = embedded
@@ -149,10 +154,17 @@ class _FakeIndex(ContextIndex):
     async def add_evidence(self, note_id: Tsid, additions: Sequence[EvidenceAddition]) -> None:
         self.additions.extend(additions)
 
-    async def fill_embeddings(self, note_id: Tsid, limit: int) -> int:
+    async def fill_embeddings(self, note_id: Tsid, limit: int) -> EmbeddingFill:
         if self._fill_error is not None:
             raise self._fill_error
-        return self._embedded
+        return EmbeddingFill(self._embedded, self._pending)
+
+
+class _BrokenBlocking(_FakeCursors):
+    """lane 전이 자체가 실패하는 원장입니다. 커넥션이 없을 때가 이 모양입니다."""
+
+    async def block_lane(self, note_id: Tsid, status: LaneStatus, failure: str) -> None:
+        raise RuntimeError("커넥션이 없습니다")
 
 
 def _service(
@@ -373,11 +385,38 @@ async def test_아직_도는_회의는_안_동결합니다() -> None:
     assert cursors.stopped == []
 
 
-async def test_채울_임베딩이_남았으면_안_동결합니다() -> None:
-    """**동결하면 그 회의의 벡터 축이 영영 안 채워집니다.**"""
+async def test_임베딩_행이_남아_있으면_안_동결합니다() -> None:
+    """**채운 개수로 판정하면 안 됩니다.**
+
+    provider 가 빈 응답을 정상으로 돌려주면 0 을 채우고도 NULL 행이 남습니다. 그때
+    동결하면 그 회의의 벡터 축이 영영 안 채워집니다.
+    """
     cursors = _FakeCursors([FeedPosition(NOTE, None, processed_to_end=True)])
-    index = _FakeIndex(embedded=EMBEDDING_BATCH)
+    index = _FakeIndex(embedded=0, pending=True)
 
     await _service(_ScriptedFeed([_page("1")]), cursors, index).tick()
 
     assert cursors.stopped == []
+
+
+async def test_오류_처리가_실패해도_다음_회의가_돕니다() -> None:
+    """**격리가 뚫리면 뒤 회의가 통째로 굶습니다.**
+
+    `block_lane` 이나 `stop` 자체가 실패하면 그것이 tick 까지 빠져나갑니다.
+    """
+    other = parse_tsid("0K9GVJT2C4Q2D")
+    cursors = _BrokenBlocking([FeedPosition(NOTE, None), FeedPosition(other, None)])
+    feed = _ScriptedFeed([LiveAuthError("401"), _page("1")])
+
+    report = await _service(feed, cursors).tick()
+
+    assert [note.note_id for note in report.notes] == [NOTE, other]
+
+
+async def test_오류_처리_실패를_그_회의의_error_type으로_접습니다() -> None:
+    cursors = _BrokenBlocking([FeedPosition(NOTE, None)])
+    feed = _ScriptedFeed([LiveAuthError("401")])
+
+    report = await _service(feed, cursors).tick()
+
+    assert report.notes[0].error_type == "RuntimeError"

@@ -83,8 +83,21 @@ class CandidateFeedService:
             return FeedTickReport(discovery_error_type=type(error).__name__)
         reports = []
         for position in positions:
-            reports.append(await self._drain_note(position))
+            reports.append(await self._isolated(position))
         return FeedTickReport(tuple(reports))
+
+    async def _isolated(self, position: FeedPosition) -> FeedNoteReport:
+        """회의 하나의 실패가 뒤 회의로 안 번지게 합니다.
+
+        **오류 처리 자체가 실패하는 자리가 있습니다.** `_drain_note` 안에서 lane 을
+        세우거나 피드를 멈추다가 원장이 죽으면 그것이 tick 까지 빠져나가 뒤 회의들이
+        통째로 굶습니다.
+        """
+        try:
+            return await self._drain_note(position)
+        except Exception as error:  # noqa: BLE001
+            self._log_isolated(position.note_id, error)
+            return _failed(position, error)
 
     async def _drain_note(self, position: FeedPosition) -> FeedNoteReport:
         """회의 하나를 끝까지 봅니다. **실패는 여기서 갈라서 멈춥니다.**
@@ -137,16 +150,19 @@ class CandidateFeedService:
             if len(page.operations) < PAGE_LIMIT:
                 completed = True
                 break
-        embedded = await self._index.fill_embeddings(position.note_id, EMBEDDING_BATCH)
-        # **여기까지 와야 동결합니다.** dispatch 가 전사를 끝냈고, 더 받을 행도 채울
-        # 임베딩도 없을 때뿐입니다. 하나라도 남았는데 멈추면 마지막 operation 이나 그
-        # 회의의 벡터 축이 영영 안 채워집니다.
-        if position.processed_to_end and completed and not embedded:
+        fill = await self._index.fill_embeddings(position.note_id, EMBEDDING_BATCH)
+        # **여기까지 와야 동결합니다.** dispatch 가 전사를 끝냈고, 더 받을 행도 아직
+        # 임베딩이 없는 행도 없을 때뿐입니다. 하나라도 남았는데 멈추면 마지막 operation
+        # 이나 그 회의의 벡터 축이 영영 안 채워집니다.
+        #
+        # **채운 개수가 아니라 남은 행으로 봅니다.** provider 가 빈 응답을 정상으로
+        # 돌려주면 0 을 채우고도 NULL 행이 남습니다.
+        if position.processed_to_end and completed and not fill.pending:
             await self._progress.stop(position.note_id)
         return FeedNoteReport(
             position.note_id,
             drained,
-            embedded,
+            fill.filled,
             drain_completed=completed,
             backfilled=position.cursor is None,
         )
