@@ -10,6 +10,7 @@ from langchain_core.tools import tool
 
 from heymoa.infrastructure.tools.catalog import TRUNCATED, ToolCatalog, ToolDeps
 from heymoa.infrastructure.tools.spec import ToolSpec
+from tests.factories.policies import RENDERING, transport
 
 
 @tool
@@ -25,7 +26,7 @@ def _spec(name: str, bundle: str, kind: str = "read", **overrides: Any) -> ToolS
         kind=kind,  # type: ignore[arg-type]
         credential=name.split(".")[0] if not name.startswith("notes") else None,
         build=lambda deps: _noop,
-        **overrides,
+        **{"max_chars": RENDERING.tool_result_chars, **overrides},
     )
 
 
@@ -34,7 +35,7 @@ WRITE = _spec("linear.create_issue", "linear.issues", "write", summarize=lambda 
 INTERNAL = _spec("notes.read", "notes")
 
 CATALOG = ToolCatalog((READ, WRITE, INTERNAL))
-DEPS = ToolDeps(search=None)  # type: ignore[arg-type]
+DEPS = ToolDeps(search=None, external=transport())  # type: ignore[arg-type]
 
 
 def test_묶음에_속한_것만_편다() -> None:

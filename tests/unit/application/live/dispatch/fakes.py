@@ -10,6 +10,7 @@ from heymoa.application.interfaces.live.source import LiveSource
 from heymoa.application.interfaces.locking import SingleFlight
 from heymoa.application.interfaces.transcript_units import BatchUnit, TranscriptUnits
 from heymoa.application.services.live_dispatch.deadlines import Deadline
+from tests.factories.policies import LANE
 from tests.unit.application.live.dispatch.data import *
 
 
@@ -201,6 +202,7 @@ def _service(
         deadline=deadlines or _Deadlines(),
         reconciliation_deadline=reconcile_deadlines or _reconciliation_deadline,
         enabled=enabled,
+        lane=LANE,
         max_concurrency=max_concurrency,
     )
 

@@ -27,6 +27,7 @@ from heymoa.infrastructure.runtime import AgentContext
 from heymoa.infrastructure.tools.catalog import ToolCatalog
 from heymoa.infrastructure.tools.result import ToolResult, failure, success
 from heymoa.infrastructure.tools.spec import ToolSpec
+from tests.factories.policies import RENDERING
 
 ALREADY = "같은 조회를 이미 했습니다"
 BROKEN = "터지는 도구입니다"
@@ -76,6 +77,7 @@ def _catalog() -> ToolCatalog:
     return ToolCatalog(
         tuple(
             ToolSpec(
+                max_chars=RENDERING.tool_result_chars,
                 name=f"s.{name}",
                 bundle="s",
                 kind="read",

@@ -20,7 +20,6 @@ from heymoa.application.services.live_dispatch.deadlines import CycleIntent
 from heymoa.application.services.live_dispatch.models import PendingAttempt
 from heymoa.domain.value_objects.live_dispatch import ApplyStatus, AttemptStatus, LaneStatus
 
-MAX_FAILURES = 3
 CYCLE_TIMEOUT = "CYCLE_TIMEOUT"
 _UNFINISHED = frozenset({AttemptStatus.PREPARED, AttemptStatus.UNKNOWN_APPLY_RESULT})
 """재-PUT 이 끝을 못 본 상태입니다. 이때만 횟수를 올립니다."""
@@ -28,9 +27,12 @@ REPUBLISH_EXHAUSTED = "REPUBLISH_EXHAUSTED"
 
 
 class OutcomeWriter:
-    def __init__(self, runs: LiveRuns, repository: LiveProgressRepository) -> None:
+    def __init__(
+        self, runs: LiveRuns, repository: LiveProgressRepository, max_failures: int
+    ) -> None:
         self._runs = runs
         self._repository = repository
+        self._max_failures = max_failures
 
     async def recover(self, attempt: PreparedAttempt, intent: CycleIntent) -> AttemptStatus | None:
         """durable payload 를 가진 attempt 를 끝냅니다.
@@ -56,12 +58,12 @@ class OutcomeWriter:
             # 우리 원장 commit 만 실패한 판에서 적용된 run 을 ABANDONED 로 덮습니다.
             if result is not None and result.status is not ApplyStatus.IN_PROGRESS:
                 return await self.apply_result(attempt, result, intent)
-            if attempt.republish_count > MAX_FAILURES:
+            if attempt.republish_count > self._max_failures:
                 return await self._exhausted(attempt, intent)
             return await self.apply(attempt, intent, payload)
         except LiveRecoveryTransientError as error:
             intent.failure = type(error).__name__
-            if attempt.republish_count > MAX_FAILURES:
+            if attempt.republish_count > self._max_failures:
                 return await self._exhausted(attempt, intent)
             return attempt.status
         except LiveAuthError as error:
@@ -139,7 +141,7 @@ class OutcomeWriter:
         self, pending: PendingAttempt, failure: BaseException | str, intent: CycleIntent
     ) -> AttemptStatus:
         failed = pending.failed(self.failure(failure) or "retry")
-        if failed.retry_count == MAX_FAILURES:
+        if failed.retry_count == self._max_failures:
             await self.terminal(
                 failed,
                 AttemptStatus.ABANDONED,
@@ -194,10 +196,9 @@ class OutcomeWriter:
         intent.transition = LaneBlockTransition(note_id, status, reason)
         await self._repository.block_lane(note_id, status=status, failure=reason)
 
-    @staticmethod
-    def timeout_retry(pending: PendingAttempt) -> DurableTransition:
+    def timeout_retry(self, pending: PendingAttempt) -> DurableTransition:
         failed = pending.failed(CYCLE_TIMEOUT)
-        if failed.retry_count == MAX_FAILURES:
+        if failed.retry_count == self._max_failures:
             return TerminalTransition(
                 failed,
                 AttemptStatus.ABANDONED,

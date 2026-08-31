@@ -34,17 +34,14 @@ from heymoa.application.interfaces.live.feed import (
     FeedPosition,
     LiveFeedProgress,
 )
-from heymoa.application.services.candidate_feed import (
-    MAX_PAGES,
-    PAGE_LIMIT,
-    CandidateFeedService,
-)
+from heymoa.application.services.candidate_feed import CandidateFeedService
 from heymoa.domain.value_objects.live_context import (
     CandidateKind,
     CandidateStatus,
     EvidenceRole,
 )
 from heymoa.domain.value_objects.live_dispatch import LaneStatus
+from heymoa.infrastructure.policies.loading import load_policies
 
 NOTE = parse_tsid("0K9GVJT2C4Q2A")
 CANDIDATE = parse_tsid("0K9GVJT2C4Q2B")
@@ -169,10 +166,17 @@ class _BrokenBlocking(_FakeCursors):
         raise RuntimeError("커넥션이 없습니다")
 
 
+FEED = load_policies().candidate_feed
+"""배포와 같은 피드 예산입니다."""
+
+MAX_PAGES = FEED.max_pages
+PAGE_LIMIT = FEED.page_limit
+
+
 def _service(
     feed: _ScriptedFeed, cursors: _FakeCursors, index: _FakeIndex | None = None
 ) -> CandidateFeedService:
-    return CandidateFeedService(feed, cursors, index or _FakeIndex())
+    return CandidateFeedService(feed, cursors, index or _FakeIndex(), feed_policy=FEED)
 
 
 async def test_커서가_없으면_처음부터_받습니다() -> None:
@@ -420,6 +424,7 @@ async def test_주기_소요를_보고합니다() -> None:
         _ScriptedFeed([_page("1")]),
         _FakeCursors([FeedPosition(NOTE, None)]),
         _FakeIndex(),
+        feed_policy=FEED,
         monotonic=lambda: next(clock),
     )
 
@@ -481,7 +486,7 @@ async def test_상한을_넘은_억제_항목은_오래된_것부터_버립니�
         _ScriptedFeed([LiveRetryableError("5xx") for _ in range(6)]),
         _FakeCursors(notes),
         _FakeIndex(),
-        max_suppressed=2,
+        feed_policy=FEED.model_copy(update={"max_suppressed": 2}),
     )
 
     await service.tick()

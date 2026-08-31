@@ -172,10 +172,15 @@ flowchart LR
 | `LlmSettings` | 게이트웨이 키·주소 · 임베딩 모델 |
 | `ObservabilitySettings` | 로그 레벨·경로 · Langfuse |
 | `ServerSettings` | heymoa-server 주소 · 내부 토큰 · 타임아웃 · 신뢰 출처 |
-| `RuntimeSettings` | 승인 대기 상한 · 색인 조각 상한 |
+| `RuntimeSettings` | 실시간 lane 토글 · 후보 피드 주기 · 정책 manifest 경로 |
 
-**모델과 추론 강도는 설정이 아니다.** 역할마다 다르므로 `profiles.yml`·`sections.yml`이
-갖는다. 환경변수로 두면 역할별로 다른 모델을 쓸 수가 없다.
+**바꾸면 동작이 바뀌는 값은 설정이 아니라 정책이다.** 모델·추론 강도는 물론이고 시간 예산,
+재시도 한도, 페이지·배치 크기, 렌더링 예산, SSE keepalive 간격까지 `heymoa.yml`과 그것이
+가리키는 `profiles.yml`·`sections.yml`·`live.yml`이 갖는다(APP-520). 환경변수에는 접속
+정보·시크릿·환경 토글만 남는다.
+
+**`POLICY_MANIFEST_PATH`로 그 manifest를 갈아끼운다.** 비면 이미지에 담긴 것으로 돌고,
+자리별 정책 파일은 manifest 옆에서 찾는다 — 짝 검사가 이 통로로 시험용 값을 민다.
 
 시크릿은 `APP_ENV=prod`일 때만 AWS Secrets Manager에서 읽고, **환경변수가 그것을 덮는다** —
 잘못된 시크릿을 재배포 없이 고칠 자리다.

@@ -5,6 +5,7 @@ pydantic 자체 동작(기본값이 있다·타입을 강제한다·환경변수
 """
 
 import re
+from pathlib import Path
 
 import pytest
 from pydantic import ValidationError
@@ -36,6 +37,7 @@ ENV_NAMES = {
     "SERVER_TIMEOUT_SECONDS",
     "TRUSTED_CALLBACK_ORIGINS",
     "LIVE_CONTEXT_ENABLED",
+    "POLICY_MANIFEST_PATH",
     "CANDIDATE_FEED_INTERVAL_SECONDS",
     "LOG_LEVEL",
     "LOG_DIR",
@@ -164,3 +166,21 @@ def test_내부_토큰은_찍어도_안_샌다() -> None:
 
 def test_실시간_context는_server_계약을_pin하기_전까지_기본으로_꺼져_있다() -> None:
     assert RuntimeSettings().live_context_enabled is False
+
+
+def test_정책_manifest_경로는_기본으로_비어_있다() -> None:
+    """비면 이미지에 담긴 정책으로 돕니다. 배포가 그것을 덮을 때만 씁니다."""
+    assert RuntimeSettings().policy_manifest_path is None
+
+
+def test_정책_manifest_경로를_환경변수로_받는다() -> None:
+    """짝 검사가 시험용 정책을 이 통로로 밀어 넣습니다."""
+    settings = RuntimeSettings(POLICY_MANIFEST_PATH="/etc/heymoa/pair.yml")
+
+    assert settings.policy_manifest_path == Path("/etc/heymoa/pair.yml")
+
+
+def test_빈_manifest_경로는_안_준_것으로_본다() -> None:
+    """**빈 문자열은 `Path(".")` 이 되어 기동이 "디렉터리입니다"로 죽습니다.**
+    compose 나 배포가 값을 지울 때 이름을 지우지 않고 비우는 일이 흔합니다."""
+    assert RuntimeSettings(POLICY_MANIFEST_PATH="  ").policy_manifest_path is None

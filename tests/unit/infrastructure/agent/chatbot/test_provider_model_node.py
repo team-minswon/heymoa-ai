@@ -21,6 +21,7 @@ from heymoa.infrastructure.llm.prompts import StaticPrompts
 from heymoa.infrastructure.observability import CHAT, TurnMetrics
 from heymoa.infrastructure.runtime import AgentContext
 from heymoa.infrastructure.tools.catalog import ToolCatalog, ToolDeps
+from tests.factories.policies import transport
 
 SPEC = ProviderSpec(
     model="openai/gpt-5",
@@ -70,7 +71,7 @@ async def _call(response: Any, runtime: Runtime[AgentContext] | None = None) -> 
         _Model(response),  # type: ignore[arg-type]
         StaticPrompts({"providers/linear": "지시"}),
         ToolCatalog([]),
-        ToolDeps(search=None),  # type: ignore[arg-type]
+        ToolDeps(search=None, external=transport()),  # type: ignore[arg-type]
     )
     state = {
         HANDOFF: {"provider": "linear", "intent": "create_issue", "task": "이슈 생성"},

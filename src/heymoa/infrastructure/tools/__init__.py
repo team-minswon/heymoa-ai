@@ -1,11 +1,17 @@
+from heymoa.application.policies.chat import RenderingLimits
+from heymoa.infrastructure.tools import github, linear, notes, transcripts
 from heymoa.infrastructure.tools.catalog import ToolCatalog
-from heymoa.infrastructure.tools.github import SPECS as GITHUB_SPECS
-from heymoa.infrastructure.tools.linear import SPECS as LINEAR_SPECS
-from heymoa.infrastructure.tools.notes import SPECS as NOTE_SPECS
-from heymoa.infrastructure.tools.transcripts import SPECS as TRANSCRIPT_SPECS
 
 __all__ = ["default_catalog"]
 
 
-def default_catalog() -> ToolCatalog:
-    return ToolCatalog((*NOTE_SPECS, *TRANSCRIPT_SPECS, *LINEAR_SPECS, *GITHUB_SPECS))
+def default_catalog(limits: RenderingLimits) -> ToolCatalog:
+    """배포가 쓰는 도구 전부입니다. 결과 예산은 정책이 정합니다."""
+    return ToolCatalog(
+        (
+            *notes.specs(limits),
+            *transcripts.specs(limits),
+            *linear.specs(limits),
+            *github.specs(limits),
+        )
+    )

@@ -30,6 +30,7 @@ def build(settings: Settings | None = None) -> FastAPI:
                 analyze=assembled.analyze,
                 chat=assembled.chat,
                 callback_origins=assembled.callback_origins,
+                streaming=assembled.streaming,
             )
 
     return create_app(open_services)

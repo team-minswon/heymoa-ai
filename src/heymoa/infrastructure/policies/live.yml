@@ -1,6 +1,28 @@
 # 실시간 맥락 분류가 어느 모델로 도는지입니다.
 #
 # 강도가 `none` 인 것은 이 판단이 추론 토큰을 안 쓰기 때문입니다. 근거는 APP-452 입니다.
+#
+# **이 자리를 지배하는 축은 TTFT 입니다.** cycle 데드라인이 모델 호출을 포함한 전체를
+# 자르고, 넘으면 예외가 아니라 durable 전이를 되돌려 다음 cycle 이 같은 구간을 다시 봅니다.
+# 그래서 품질보다 먼저 보는 것이 첫 토큰까지의 시간입니다.
+#
+# 후보를 거르는 조건은 둘입니다 — **구조화 출력을 신고할 것**과 **그 slug 를 서빙하는
+# 엔드포인트가 여럿일 것**(하나면 그쪽이 아플 때 lane 이 통째로 섭니다). 여기에
+# `output_token_limit` 를 싣는 자리라 출력 토큰 상한 파라미터 이름도 같이 봅니다.
+#
+# **`supports_implicit_caching` 을 조건으로 쓰지 않습니다.** 우리 모델에서 그 값이 참인
+# 곳과 캐시 읽기가 실제로 잡힌 곳이 다릅니다 — 그 필드는 우리가 보는 캐싱을 안 가리킵니다.
+# 명시 `cache_control` 을 요구하는 소유자도 뺍니다. 그 분기를 안 만들기로 했습니다.
+#
+# **후보를 뽑는 방법을 적고 수치는 안 적습니다.** 게이트웨이의 목록이 정본이고 rolling
+# snapshot 이라 옮겨 적으면 낡습니다.
+#
+#   curl -s -H "Authorization: Bearer $LLM_API_KEY" \
+#     "$GATEWAY_BASE_URL/models/<slug>/endpoints" | jq '.data.endpoints'
+#   curl -s -H "Authorization: Bearer $LLM_API_KEY" "$GATEWAY_BASE_URL/providers"
+#
+# **후보표는 좁히는 데까지입니다. 판정은 골든셋과 cycle 실측입니다.** 카탈로그의 지연은
+# 남의 트래픽 통계라 우리 프롬프트·강도·출력 길이의 값이 아닙니다.
 context:
   model: openai/gpt-5.6-luna
   effort: none

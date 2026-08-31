@@ -11,6 +11,7 @@ from heymoa.infrastructure.runtime import AgentContext
 from tests.doubles.ports import Sources
 from tests.factories.chat import NOTE_ID, WORKSPACE_ID, context, turn
 from tests.factories.notes import PROJECT_ID, brief, snapshot, workspace
+from tests.factories.policies import RENDERING
 
 
 def _context(sources: Sources, **turn_kwargs: object) -> AgentContext:
@@ -22,7 +23,7 @@ async def test_범위가_없으면_워크스페이스_목록만_묻는다() -> N
     """붙은 것이 없으면 옛 `note_index` 역할과 같은 모양입니다."""
     sources = Sources(notes=workspace())
 
-    await for_kind(ContextKind.SCOPED).block(_context(sources))
+    await for_kind(ContextKind.SCOPED, RENDERING.summary_chars).block(_context(sources))
 
     assert sources.asked == [WORKSPACE_ID]
 
@@ -30,7 +31,9 @@ async def test_범위가_없으면_워크스페이스_목록만_묻는다() -> N
 async def test_범위가_있으면_목록과_그_노트를_같이_묻는다() -> None:
     sources = Sources(note=snapshot(NOTE_ID), notes=workspace(brief(NOTE_ID)))
 
-    block = await for_kind(ContextKind.SCOPED).block(_context(sources, note_ids=(NOTE_ID,)))
+    block = await for_kind(ContextKind.SCOPED, RENDERING.summary_chars).block(
+        _context(sources, note_ids=(NOTE_ID,))
+    )
 
     assert sources.asked == [WORKSPACE_ID, NOTE_ID]
     assert "이 질문의 범위" in block
@@ -43,7 +46,7 @@ async def test_범위_노트를_근거로_기록한다() -> None:
     sources = Sources(note=snapshot(NOTE_ID), notes=workspace(brief(NOTE_ID)))
     ctx = _context(sources, note_ids=(NOTE_ID,))
 
-    await for_kind(ContextKind.SCOPED).block(ctx)
+    await for_kind(ContextKind.SCOPED, RENDERING.summary_chars).block(ctx)
 
     assert NOTE_ID in ctx.read_notes
 
@@ -54,7 +57,9 @@ async def test_프로젝트_범위는_목록을_좁힌다() -> None:
     other = brief("0NOTE00000002", project_id="01JPROJECT002", project_title="다른 것")
     sources = Sources(notes=workspace(mine, other))
 
-    block = await for_kind(ContextKind.SCOPED).block(_context(sources, project_ids=(PROJECT_ID,)))
+    block = await for_kind(ContextKind.SCOPED, RENDERING.summary_chars).block(
+        _context(sources, project_ids=(PROJECT_ID,))
+    )
 
     assert "0NOTE00000001" in block
     assert "0NOTE00000002" not in block
@@ -62,4 +67,4 @@ async def test_프로젝트_범위는_목록을_좁힌다() -> None:
 
 def test_근거_방식마다_리트리버가_하나씩_있다() -> None:
     """**profile이 `context:` 한 줄로 고릅니다.** 짝이 없으면 그 역할의 첫 요청에서 `KeyError`입니다."""
-    assert all(for_kind(kind) is not None for kind in ContextKind)
+    assert all(for_kind(kind, RENDERING.summary_chars) is not None for kind in ContextKind)

@@ -8,6 +8,7 @@ from typing import Any
 from heymoa.infrastructure.tools import linear
 from heymoa.infrastructure.tools.linear.issues import build_create_issue, build_update_issue
 from tests.factories.chat import token_for
+from tests.factories.policies import RENDERING
 from tests.unit.infrastructure.tools.harness import replies as _replies
 from tests.unit.infrastructure.tools.harness import run as _run
 from tests.unit.infrastructure.tools.linear.bodies import UPDATE_BODY
@@ -42,7 +43,7 @@ MINIMAL_ARGS: dict[str, dict[str, Any]] = {
 
 def test_모든_linear_도구가_이_파일에서_검사된다() -> None:
     """도구가 늘면 아래 성질 테스트도 같이 늘어야 합니다. 안 그러면 새 도구만 무방비입니다."""
-    assert {spec.name for spec in linear.SPECS} == set(MINIMAL_ARGS)
+    assert {spec.name for spec in linear.specs(RENDERING)} == set(MINIMAL_ARGS)
 
 
 async def test_모양이_틀린_200이_어떤_도구에서도_예외로_안_샌다() -> None:
@@ -50,10 +51,10 @@ async def test_모양이_틀린_200이_어떤_도구에서도_예외로_안_샌�
     `ToolNode`가 그대로 다시 던져서 채팅 턴이 통째로 죽기 때문입니다.
 
     자리를 하나씩 막는 대신 도구를 만드는 길(`_linear_tool`)을 경계로 바꿨습니다.
-    그래서 성질을 도구별이 아니라 `SPECS` 전체로 겁니다 — 새 도구가 이 성질을
+    그래서 성질을 도구별이 아니라 `specs()` 전체로 겁니다 — 새 도구가 이 성질을
     안 갖는 유일한 방법은 `@tool`을 직접 쓰는 것뿐이고, 그건 이 테스트가 잡습니다.
     """
-    for spec in linear.SPECS:
+    for spec in linear.specs(RENDERING):
         # 예외가 새면 여기서 테스트가 error로 끝납니다 — 그게 곧 턴이 죽는 상황입니다.
         result = await _run(
             spec.build, _replies({"data": MALFORMED_DATA}, []), **MINIMAL_ARGS[spec.name]

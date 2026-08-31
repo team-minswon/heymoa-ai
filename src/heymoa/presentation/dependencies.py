@@ -9,6 +9,7 @@ from typing import Annotated
 from fastapi import Depends, Request
 
 from heymoa.application.policies.callback import TrustedOrigins
+from heymoa.application.policies.runtime import StreamingPolicy
 from heymoa.application.services.chat_message import ChatMessageService
 from heymoa.application.services.transcript_analysis import TranscriptAnalysisService
 from heymoa.presentation.services import Services
@@ -17,6 +18,7 @@ __all__ = [
     "STATE_KEY",
     "AnalyzeDep",
     "ChatDep",
+    "StreamingDep",
     "TrustedOriginsDep",
     "get_services",
 ]
@@ -44,6 +46,11 @@ def get_callback_origins(services: ServicesDep) -> TrustedOrigins:
     return services.callback_origins
 
 
+def get_streaming(services: ServicesDep) -> StreamingPolicy:
+    return services.streaming
+
+
 AnalyzeDep = Annotated[TranscriptAnalysisService, Depends(get_analyze)]
 ChatDep = Annotated[ChatMessageService, Depends(get_chat)]
 TrustedOriginsDep = Annotated[TrustedOrigins, Depends(get_callback_origins)]
+StreamingDep = Annotated[StreamingPolicy, Depends(get_streaming)]

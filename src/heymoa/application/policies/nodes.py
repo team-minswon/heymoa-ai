@@ -45,6 +45,13 @@ class ModelSpec(BaseModel):
         description="게이트웨이 slug 입니다. 접두사가 provider 소유자입니다.",
     )
 
+    providers: tuple[str, ...] = ()
+    """이 자리가 나가도 되는 provider 입니다. **비면 전역 허용 목록을 씁니다.**
+
+    자리마다 답이 다릅니다 — 데드라인이 짧은 자리는 빠른 곳으로 좁히고, 도구를 쓰는
+    자리는 넓게 둡니다. 여기 적는 것은 전역 목록을 좁히는 것이고 넓히지 못합니다.
+    """
+
     @field_validator("model")
     @classmethod
     def _is_slug(cls, value: str) -> str:

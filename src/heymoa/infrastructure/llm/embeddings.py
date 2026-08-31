@@ -36,7 +36,11 @@ def build_embeddings(
             # **`extra_body` 를 `model_kwargs` 안에 둡니다.** 밖에 두면 pydantic 이
             # 여기로 옮기며 경고를 내고, `provider` 를 바로 넣으면 SDK 의 `create()`
             # 인자가 되어 `TypeError` 로 죽습니다.
-            "model_kwargs": {"extra_body": {"provider": provider_routing(providers)}},
+            "model_kwargs": {
+                "extra_body": {
+                    "provider": provider_routing(providers, spec.required_capabilities())
+                }
+            },
             **client,
         }
     )

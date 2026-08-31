@@ -2,7 +2,7 @@
 
 from heymoa.domain.entities.analysis import SourceCandidate
 from heymoa.infrastructure.agent.analysis.runtime import AnalysisContext
-from heymoa.infrastructure.agent.analysis.section import _adopted, _grounding
+from heymoa.infrastructure.agent.analysis.section import _adopted, _sources
 from heymoa.infrastructure.agent.analysis.state import LEDGER, TRANSCRIPT, AnalysisState
 from heymoa.infrastructure.observability import ANALYSIS, TurnMetrics
 
@@ -22,23 +22,23 @@ def test_원장이_없으면_근거가_전사_하나다() -> None:
     """실시간 lane이 안 켜진 회의도 지금과 똑같이 분석됩니다."""
     state: AnalysisState = {TRANSCRIPT: "[1] 목요일에 배포하자"}
 
-    assert len(_grounding(state)) == 1
+    assert len(_sources(state)) == 1
 
 
 def test_원장이_있으면_전사_뒤에_붙는다() -> None:
     """섹션마다 같은 것이라 셋이 캐시 접두사를 그대로 나눠 씁니다."""
     state: AnalysisState = {TRANSCRIPT: "[1] 목요일에 배포하자", LEDGER: "[C1] (DECISION) …"}
 
-    assert _grounding(state)[1].content == "[C1] (DECISION) …"
+    assert _sources(state)[1].content == "[C1] (DECISION) …"
 
 
 def test_모든_섹션이_같은_원장을_전사_뒤에_받는다() -> None:
     """원장은 모든 섹션의 보조 입력이고 전사-only 비교가 정본 보존을 맡습니다."""
     state: AnalysisState = {TRANSCRIPT: "[1] 결정", LEDGER: "[C1] (DECISION) 후보"}
 
-    grounding = _grounding(state)
+    sources = _sources(state)
 
-    assert [message.content for message in grounding] == [state[TRANSCRIPT], state[LEDGER]]
+    assert [message.content for message in sources] == [state[TRANSCRIPT], state[LEDGER]]
 
 
 def test_번호를_후보_열쇠로_되돌린다() -> None:

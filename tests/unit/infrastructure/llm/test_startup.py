@@ -89,6 +89,18 @@ async def test_허용된_provider_하나만_기능을_갖춰도_통과한다() -
     await verify_gateway([_spec()], _policy("openai", "azure"), catalog)
 
 
+async def test_허용_목록에_슬러그를_적어도_신고_이름과_맞는다() -> None:
+    """**요청이 싣는 어휘가 슬러그입니다.** 기동 검증만 이름 형태를 요구하면, 슬러그를
+    적은 설정이 요청은 멀쩡한데 기동에서만 막힙니다."""
+    bedrock = GatewayEndpoint(
+        provider="Amazon Bedrock",
+        parameters=frozenset({"structured_outputs", "reasoning"}),
+    )
+    catalog = _Catalog({"openai/gpt-5.6-luna": (bedrock,)})
+
+    await verify_gateway([_spec()], _policy("amazon-bedrock"), catalog)
+
+
 async def test_provider_이름은_대소문자를_무시하고_통째로_맞춘다() -> None:
     bedrock = GatewayEndpoint(
         provider="Amazon Bedrock",
@@ -202,3 +214,108 @@ async def test_같은_slug_는_한_번만_조회한다() -> None:
     await verify_gateway([tools, _spec(), tools], _policy("openai"), catalog)
 
     assert catalog.asked == ["openai/gpt-5.6-luna"]
+
+
+class _NarrowedSpec(_Spec):
+    """자리별로 좁힌 자리입니다."""
+
+
+async def test_자리별_목록으로_좁혀_기능을_본다() -> None:
+    """**전역으로 보면 다른 provider 가 갖춘 기능이 이 자리를 통과시킵니다.**
+    자리가 좁혀 놓은 곳으로만 라우팅되므로 그 안에서 봐야 합니다."""
+    thin = GatewayEndpoint(provider="Azure", parameters=frozenset({"reasoning"}))
+    catalog = _Catalog({"openai/gpt-5.6-luna": (thin, _full())})
+    narrowed = _NarrowedSpec(
+        model="openai/gpt-5.6-luna", effort="low", prompt="live/context", providers=("azure",)
+    )
+
+    with pytest.raises(GatewayStandardError, match="structured_outputs"):
+        await verify_gateway([narrowed], _policy("openai", "azure"), catalog)
+
+
+async def test_전역_목록_밖으로_좁히면_기동을_막는다() -> None:
+    """전역이 통제선입니다. 자리가 그 밖을 가리키면 매 호출이 404 이거나 통제를 벗어납니다."""
+    catalog = _Catalog({"openai/gpt-5.6-luna": (_full(),)})
+    narrowed = _NarrowedSpec(
+        model="openai/gpt-5.6-luna", effort="low", prompt="live/context", providers=("groq",)
+    )
+
+    with pytest.raises(GatewayStandardError, match="전역"):
+        await verify_gateway([narrowed], _policy("openai"), catalog)
+
+
+async def test_자리별_목록의_일부만_전역_밖이어도_기동을_막는다() -> None:
+    """**밖의 것만 조용히 빼면 통제선을 넘은 설정이 통과합니다.** 운영자는 자기가 적은
+    목록으로 도는 줄 알고, 실제로는 하나가 사라진 목록으로 돕니다."""
+    catalog = _Catalog({"openai/gpt-5.6-luna": (_full(),)})
+    narrowed = _NarrowedSpec(
+        model="openai/gpt-5.6-luna",
+        effort="low",
+        prompt="live/context",
+        providers=("openai", "groq"),
+    )
+
+    with pytest.raises(GatewayStandardError, match="groq"):
+        await verify_gateway([narrowed], _policy("openai", "azure"), catalog)
+
+
+async def test_자리별_목록도_어휘를_정규화해_전역과_맞춘다() -> None:
+    """전역은 슬러그로, 자리는 신고 이름으로 적을 수 있습니다. 한쪽만 정규화하면
+    멀쩡한 설정이 "전역 밖" 으로 기동을 막습니다."""
+    catalog = _Catalog({"openai/gpt-5.6-luna": (_full(),)})
+    narrowed = _NarrowedSpec(
+        model="openai/gpt-5.6-luna",
+        effort="low",
+        prompt="live/context",
+        providers=(" OpenAI ",),
+    )
+
+    await verify_gateway([narrowed], _policy("openai"), catalog)
+
+
+async def test_자리별_목록에_같은_이름이_겹쳐도_통과한다() -> None:
+    """겹친 것을 밖으로 세면 사람이 두 번 적었다는 이유로 기동이 막힙니다."""
+    catalog = _Catalog({"openai/gpt-5.6-luna": (_full(),)})
+    narrowed = _NarrowedSpec(
+        model="openai/gpt-5.6-luna",
+        effort="low",
+        prompt="live/context",
+        providers=("openai", "OpenAI"),
+    )
+
+    await verify_gateway([narrowed], _policy("openai"), catalog)
+
+
+async def test_자리별_목록에_빈_이름이_섞이면_기동을_막는다() -> None:
+    """빈 칸은 전역 어디도 안 가리킵니다. 통과시키면 매 호출이 404 입니다."""
+    catalog = _Catalog({"openai/gpt-5.6-luna": (_full(),)})
+    narrowed = _NarrowedSpec(
+        model="openai/gpt-5.6-luna", effort="low", prompt="live/context", providers=("openai", "")
+    )
+
+    with pytest.raises(GatewayStandardError, match="전역"):
+        await verify_gateway([narrowed], _policy("openai"), catalog)
+
+
+def _policy_with_embedding(*allowed: str, embedding_providers: tuple[str, ...]) -> GatewayPolicy:
+    return GatewayPolicy(
+        request_timeout_seconds=120,
+        allowed_providers=allowed,
+        embedding=EmbeddingSpec(
+            model="openai/text-embedding-3-small",
+            timeout_seconds=20,
+            providers=embedding_providers,
+        ),
+    )
+
+
+async def test_임베딩_자리가_전역_밖으로_좁혀도_기동을_막는다() -> None:
+    """**전사 원문이 이 요청으로 나갑니다.**
+
+    자리별 목록은 전역을 좁히기만 한다는 것이 통제선인데, 그 통제가 정작 원문을
+    들고 나가는 자리에서만 안 걸립니다.
+    """
+    policy = _policy_with_embedding("openai", "azure", embedding_providers=("groq",))
+
+    with pytest.raises(GatewayStandardError, match="전역"):
+        await verify_gateway([], policy, _Catalog({}))

@@ -67,6 +67,8 @@ def test_잘린_상한은_회의당_두_커넥션을_써도_풀을_안_넘습니
 def test_풀이_작아도_상한이_0이_되지_않습니다() -> None:
     """**0 이면 자르기가 lane 을 세웁니다.** `CapacityLimiter(0)` 은 예외 없이 만들어지고,
     첫 회의가 거기서 영원히 기다려 tick 이 안 끝납니다 — 가드의 목적과 정반대입니다."""
-    tiny = DatabasePolicy(pool_size=1, max_overflow=0)
+    tiny = DatabasePolicy(
+        pool_size=1, max_overflow=0, live_pool_share=POLICIES.database.live_pool_share
+    )
 
     assert _limit(1, tiny) == 1

@@ -20,14 +20,11 @@ from heymoa.application.dto.turn_events import TurnEvent
 from heymoa.application.policies.failures import code_of
 from heymoa.presentation.schemas.events import FAILED, AnyChatEvent, ErrorEvent, to_wire
 
-__all__ = ["KEEPALIVE_FRAME", "KEEPALIVE_INTERVAL_SECONDS", "MEDIA_TYPE", "frames", "to_frame"]
+__all__ = ["KEEPALIVE_FRAME", "MEDIA_TYPE", "frames", "to_frame"]
 
 logger = logging.getLogger(__name__)
 
 MEDIA_TYPE = "text/event-stream"
-
-KEEPALIVE_INTERVAL_SECONDS = 15.0
-"""계약의 상한과 같은 값이라 여유가 없습니다. 늘리려면 server의 read timeout을 같이 봅니다."""
 
 KEEPALIVE_FRAME = ": keepalive\n\n"
 """comment는 이벤트가 아니라 web으로 흘러가지 않습니다. server가 받는 자리에서 소비합니다."""
@@ -85,7 +82,7 @@ class _Source:
                     await self._iterator.aclose()
 
 
-async def frames(events: AsyncIterator[TurnEvent]) -> AsyncGenerator[str]:
+async def frames(events: AsyncIterator[TurnEvent], keepalive_seconds: float) -> AsyncGenerator[str]:
     """사건을 프레임으로 바꾸고, 사이가 비면 keepalive를 흘립니다.
 
     **어떻게 끝나든 마지막 프레임은 종료 이벤트입니다.** 그것 없이 연결이 닫히면 server가
@@ -95,7 +92,7 @@ async def frames(events: AsyncIterator[TurnEvent]) -> AsyncGenerator[str]:
     try:
         while True:
             try:
-                event = await source.next(KEEPALIVE_INTERVAL_SECONDS)
+                event = await source.next(keepalive_seconds)
             except StopAsyncIteration:
                 return
             yield KEEPALIVE_FRAME if event is None else to_frame(to_wire(event))

@@ -100,15 +100,8 @@ _PENDING_EMBEDDINGS = text(
 )
 """이 회의에 임베딩이 아직 없는 행이 남았나입니다."""
 
-REVIVAL_BATCHES = 5
-"""되살리기에 볼 과거 배치 수입니다.
-
-**상한이 없으면 축이 아니라 전역 재정렬이 됩니다.** 한 번이라도 배치에 실린 후보가 전부
-순위를 받으면 RRF 에서 이 축이 나머지를 희석합니다. 가장 닮은 순간 몇 개만 봅니다.
-"""
-
 _MEASURE = text(
-    f"""
+    """
     WITH nearest AS (
         SELECT candidate_ids,
                ROW_NUMBER() OVER (ORDER BY embedding <=> CAST(:embedding AS vector)) AS place
@@ -116,7 +109,7 @@ _MEASURE = text(
         WHERE note_id = :note_id AND kind = :batch_kind AND embedding IS NOT NULL
           AND CAST(:embedding AS vector) IS NOT NULL
         ORDER BY embedding <=> CAST(:embedding AS vector)
-        LIMIT {REVIVAL_BATCHES}
+        LIMIT :revival_batches
     ),
     revived AS (
         SELECT revived_id, MIN(place) AS place
@@ -133,7 +126,7 @@ _MEASURE = text(
     FROM candidate_index AS candidate
     LEFT JOIN revived ON revived.revived_id = candidate.candidate_id
     WHERE candidate.note_id = :note_id
-    """  # noqa: S608 — 삽입되는 것은 이 파일의 정수 상수뿐입니다
+    """
 )
 """세 축을 한 질의로 잽니다.
 
@@ -149,10 +142,14 @@ _MEASURE = text(
 
 class PgContextIndex(ContextIndex, ShortlistIndex):
     def __init__(
-        self, session_factory: async_sessionmaker[AsyncSession], embeddings: Embeddings
+        self,
+        session_factory: async_sessionmaker[AsyncSession],
+        embeddings: Embeddings,
+        revival_batches: int,
     ) -> None:
         self._session_factory = session_factory
         self._embeddings = embeddings
+        self._revival_batches = revival_batches
 
     async def measure(self, probe: ShortlistProbe) -> tuple[IndexedCandidate, ...]:
         params = {
@@ -160,6 +157,7 @@ class PgContextIndex(ContextIndex, ShortlistIndex):
             "text": probe.text,
             "embedding": _literal(probe.embedding) if probe.embedding else None,
             "batch_kind": UnitKind.BATCH.value,
+            "revival_batches": self._revival_batches,
         }
         async with self._session_factory() as session:
             rows = (await session.execute(_MEASURE, params)).all()

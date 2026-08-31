@@ -10,11 +10,11 @@
 from collections.abc import Iterator, Sequence
 from typing import Any
 
-from langchain_core.messages import AnyMessage, SystemMessage, ToolMessage
+from langchain_core.messages import AnyMessage, HumanMessage, SystemMessage, ToolMessage
 
 from heymoa.infrastructure.agent.chatbot.text import text_of
 
-__all__ = ["ABORTED", "DEMOTE_AFTER", "MAX_HISTORY_CHARS", "fold"]
+__all__ = ["ABORTED", "fold"]
 
 ABORTED = "(이 도구는 실행되지 않았습니다. 앞선 대화가 중간에 끊겼습니다)"
 """답 없는 `tool_call`에 채워 넣는 답입니다.
@@ -27,37 +27,21 @@ ABORTED = "(이 도구는 실행되지 않았습니다. 앞선 대화가 중간�
 지우는 대신 채우는 이유는 무엇을 하려다 끊겼는지가 이력에 남아야 하기 때문입니다.
 """
 
-DEMOTE_AFTER = 4
-"""이만큼 뒤로 밀린 도구 결과는 한 줄로 강등합니다.
-
-모델이 방금 부른 결과는 온전히 봐야 하고, 넷쯤 지난 검색 결과는 "무엇을 찾았다"만
-남으면 됩니다. 온전히 두면 checkpoint에 쌓인 결과가 매 턴 프리필에 다시 실립니다.
-"""
-
 DEMOTED = "({tool} 결과는 오래돼서 접었습니다. 필요하면 다시 부르세요)"
-
-MAX_HISTORY_CHARS = 24_000
-"""이력이 이 크기를 넘으면 앞부분을 한 메시지로 접습니다.
-
-전사(약 2만 토큰)와 따로 셉니다. 이력만으로 이 크기를 넘는 대화는 앞쪽이 이미
-답에 안 쓰이는 구간입니다.
-"""
 
 FOLDED = "(앞선 대화 {count}개는 길어서 접었습니다. 이어지는 내용만 남겼습니다)"
 
 
-def fold(
-    messages: Sequence[AnyMessage],
-    *,
-    demote_after: int = DEMOTE_AFTER,
-    max_chars: int = MAX_HISTORY_CHARS,
-) -> list[AnyMessage]:
+def fold(messages: Sequence[AnyMessage], *, intact_turns: int, max_chars: int) -> list[AnyMessage]:
     """이 호출에 실을 이력입니다. 원본은 안 바뀝니다.
 
     **고치는 것이 접는 것보다 먼저입니다.** 채워 넣은 답도 접기 대상이어야 예산 계산이
     맞습니다.
+
+    **예산은 부르는 쪽이 줍니다.** 기본값을 두면 `profiles.yml` 의 `limits.history` 와
+    정본이 둘이 되어, 한쪽만 고친 배포가 조용히 옛 값으로 돕니다.
     """
-    return _summarize(_demote(_answered(messages), demote_after), max_chars)
+    return _summarize(_demote(_answered(messages), intact_turns), max_chars)
 
 
 def _answered(messages: Sequence[AnyMessage]) -> list[AnyMessage]:
@@ -98,19 +82,30 @@ def _missing(calls: Sequence[Any], responded: set[str]) -> Iterator[ToolMessage]
             )
 
 
-def _demote(messages: Sequence[AnyMessage], after: int) -> list[AnyMessage]:
-    """뒤에서 `after`개 안에 든 도구 결과만 온전히 남깁니다."""
-    kept: list[AnyMessage] = []
-    seen_tools = 0
-    for message in reversed(messages):
-        if isinstance(message, ToolMessage):
-            seen_tools += 1
-            if seen_tools > after:
-                kept.append(_one_line(message))
-                continue
-        kept.append(message)
-    kept.reverse()
-    return kept
+def _demote(messages: Sequence[AnyMessage], intact_turns: int) -> list[AnyMessage]:
+    """최근 `intact_turns`개 턴의 도구 결과만 온전히 남깁니다.
+
+    **경계를 개수가 아니라 턴으로 잡습니다.** 도구 결과를 뒤에서 세면 이번 턴이 도구를
+    몇 번 부르느냐에 따라 경계가 접두사 중간으로 들어가고, 지난 턴에 온전했던 결과가
+    이번 턴에 접힙니다. 그러면 이미 캐시에 올라간 구간이 매 턴 무효가 됩니다. 턴으로
+    자르면 갈리는 자리가 꼬리 하나로 고정됩니다.
+    """
+    boundary = _turn_start(messages, intact_turns)
+    return [
+        _one_line(message) if index < boundary and isinstance(message, ToolMessage) else message
+        for index, message in enumerate(messages)
+    ]
+
+
+def _turn_start(messages: Sequence[AnyMessage], intact_turns: int) -> int:
+    """온전히 남길 구간이 시작되는 자리입니다. 사용자 발화가 턴의 시작입니다.
+
+    턴이 그만큼 쌓이지 않았으면 아무것도 안 접습니다.
+    """
+    starts = [index for index, message in enumerate(messages) if isinstance(message, HumanMessage)]
+    if len(starts) <= intact_turns:
+        return 0
+    return starts[-intact_turns]
 
 
 def _one_line(message: ToolMessage) -> ToolMessage:

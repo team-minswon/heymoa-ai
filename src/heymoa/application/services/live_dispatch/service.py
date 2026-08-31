@@ -40,6 +40,7 @@ from heymoa.application.interfaces.live.tokenizer import TokenCodec
 from heymoa.application.interfaces.locking import SingleFlight
 from heymoa.application.interfaces.transcript_units import TranscriptUnits
 from heymoa.application.policies.live_batching import select_batch
+from heymoa.application.policies.runtime import LiveLanePolicy
 from heymoa.application.services.live_dispatch.candidates import (
     DispatchCandidate,
     load_candidates,
@@ -100,17 +101,16 @@ class LiveDispatchService:
         deadline: Deadline = plain_deadline,
         reconciliation_deadline: Deadline = shielded_deadline,
         enabled: bool = True,
-        max_concurrency: int = 4,
-        token_threshold: int = 150,
-        time_threshold_seconds: float = 15.0,
+        lane: LiveLanePolicy,
+        max_concurrency: int,
     ) -> None:
         self._deps = _Dependencies(
             source,
             repository,
             tokenizer,
             running,
-            token_threshold,
-            timedelta(seconds=time_threshold_seconds),
+            lane.token_threshold,
+            timedelta(seconds=lane.time_threshold_seconds),
         )
         self._clock = clock or (lambda: datetime.now(UTC))
         self._monotonic = monotonic
@@ -129,6 +129,7 @@ class LiveDispatchService:
             deadline,
             reconciliation_deadline,
             monotonic,
+            lane,
         )
 
     async def resume_auth_blocked(self) -> int:

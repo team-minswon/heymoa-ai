@@ -13,10 +13,28 @@ import pytest
 from langchain_core.messages import HumanMessage
 from langchain_openai import ChatOpenAI
 
-from heymoa.application.policies.nodes import Effort, NodeSpec
-from heymoa.infrastructure.llm.models import build
+from heymoa.application.policies.nodes import Capability, Effort, NodeSpec
+from heymoa.infrastructure.llm.models import ClientOptions, build
 
 SPEC = NodeSpec(model="openai/gpt-5.6-luna", effort=Effort.LOW, prompt="chat/note")
+
+
+class StructuredSpec(NodeSpec):
+    """구조화 출력을 요구하는 자리입니다. 분석 섹션과 live 분류가 이 모양입니다."""
+
+    def required_capabilities(self) -> frozenset[Capability]:
+        return super().required_capabilities() | {Capability.STRUCTURED_OUTPUTS}
+
+
+class ToolSpec(NodeSpec):
+    """도구를 요구하는 자리입니다. 채팅의 오케스트레이터와 provider 가 이 모양입니다."""
+
+    def required_capabilities(self) -> frozenset[Capability]:
+        return super().required_capabilities() | {Capability.TOOLS}
+
+
+STRUCTURED_SPEC = StructuredSpec(model=SPEC.model, effort=SPEC.effort, prompt=SPEC.prompt)
+TOOL_SPEC = ToolSpec(model=SPEC.model, effort=SPEC.effort, prompt=SPEC.prompt)
 BASE_URL = "https://gw.example/api/v1"
 PROVIDERS = ("openai", "azure")
 TIMEOUT_SECONDS = 120
@@ -24,12 +42,10 @@ TIMEOUT_SECONDS = 120
 
 def _model(**overrides: Any) -> ChatOpenAI:
     model = build(
-        SPEC,
+        ClientOptions.of(SPEC, PROVIDERS, **overrides),
         "sk-test",
         BASE_URL,
         timeout_seconds=TIMEOUT_SECONDS,
-        providers=PROVIDERS,
-        **overrides,
     )
     assert isinstance(model, ChatOpenAI)
     return model
@@ -102,7 +118,7 @@ def test_키가_없으면_우리_이름으로_끊는다() -> None:
     `.env`를 고쳐야 하는 사람이 어느 변수인지 못 찾습니다.
     """
     with pytest.raises(ValueError, match="LLM_API_KEY"):
-        build(SPEC, "", BASE_URL, timeout_seconds=TIMEOUT_SECONDS, providers=PROVIDERS)
+        build(ClientOptions.of(SPEC, PROVIDERS), "", BASE_URL, timeout_seconds=TIMEOUT_SECONDS)
 
 
 @pytest.mark.asyncio
@@ -135,6 +151,12 @@ async def test_max_retries_0은_provider_500을_한번만_요청합니다(
 
 
 def _sent_body(**overrides: Any) -> dict[str, Any]:
+    return _sent_body_with(PROVIDERS, **overrides)
+
+
+def _sent_body_with(
+    providers: tuple[str, ...], *, spec: NodeSpec = SPEC, **overrides: Any
+) -> dict[str, Any]:
     """**실제로 나가는 HTTP 본문입니다.**
 
     `_get_request_payload` 로는 모자랍니다 — 거기 보이는 것이 SDK 인자로 그대로 들어가서,
@@ -152,13 +174,11 @@ def _sent_body(**overrides: Any) -> dict[str, Any]:
         )
 
     model = build(
-        SPEC,
+        ClientOptions.of(spec, providers, **overrides),
         "sk-test",
         BASE_URL,
         timeout_seconds=TIMEOUT_SECONDS,
-        providers=PROVIDERS,
         http_client=httpx.Client(transport=httpx.MockTransport(capture)),
-        **overrides,
     )
     # 응답은 안 봅니다. 이 테스트가 보는 것은 **나가는 본문**입니다.
     with contextlib.suppress(ValueError):
@@ -172,11 +192,54 @@ def test_허용_목록이_요청_본문에_실린다() -> None:
     assert _sent_body()["provider"]["only"] == list(PROVIDERS)
 
 
-def test_요청_본문에_require_parameters_가_없다() -> None:
+def test_도구가_없는_자리는_require_parameters_를_켠다() -> None:
+    """**기동 검증은 그런 엔드포인트가 있다는 것까지만 봅니다.**
+
+    실제 요청이 그리로 간다는 보장은 이 인자가 만듭니다. 구조화 출력을 요구하는 자리가
+    그것을 못 하는 엔드포인트로 가면 그 회차가 통째로 죽습니다.
+    """
+    assert (
+        _sent_body_with(PROVIDERS, spec=STRUCTURED_SPEC)["provider"]["require_parameters"] is True
+    )
+
+
+def test_도구를_쓰는_자리는_require_parameters_를_안_켠다() -> None:
     """**우리가 보내는 인자와 provider 가 신고하는 어휘가 같은 집합이 아닙니다.**
 
-    켜면 "요청에 실린 인자를 전부 신고하는 엔드포인트로만 보내라"가 되는데,
     `parallel_tool_calls`(langchain 이 도구를 붙이면 자동으로 싣습니다)를 신고하는 모델이
-    396개 중 5개뿐이라 채팅이 매번 404 였습니다. 기능 보장은 기동 검증이 맡습니다.
+    396개 중 5개뿐이라, 켜면 채팅이 매번 404 입니다. 그쪽 기능 보장은 기동 검증이 맡습니다.
     """
-    assert "require_parameters" not in _sent_body()["provider"]
+    assert "require_parameters" not in _sent_body_with(PROVIDERS, spec=TOOL_SPEC)["provider"]
+
+
+def test_허용_목록이_슬러그로_정규화되어_실린다() -> None:
+    """**기동 검증과 요청이 같은 어휘를 봐야 합니다.** 게이트웨이는 신고 이름을
+    두 조각(`Amazon Bedrock`)으로 주고 라우팅은 슬러그(`amazon-bedrock`)로 받습니다.
+    """
+    assert _sent_body_with(("Amazon Bedrock",))["provider"]["only"] == ["amazon-bedrock"]
+
+
+class ToolAndSchemaSpec(NodeSpec):
+    """도구도 쓰고 구조화 출력도 받는 자리입니다."""
+
+    def required_capabilities(self) -> frozenset[Capability]:
+        return super().required_capabilities() | {Capability.TOOLS, Capability.STRUCTURED_OUTPUTS}
+
+
+def test_도구를_함께_요구하면_구조화_출력이_있어도_안_켠다() -> None:
+    """**도구 요구가 판정을 이깁니다.** 다른 요구가 하나라도 있으면 켜는 식으로 짜면
+    채팅이 매 턴 404 입니다 — `parallel_tool_calls` 를 신고하는 모델이 거의 없습니다."""
+    spec = ToolAndSchemaSpec(model=SPEC.model, effort=SPEC.effort, prompt=SPEC.prompt)
+
+    assert "require_parameters" not in _sent_body_with(PROVIDERS, spec=spec)["provider"]
+
+
+def test_require_parameters_를_켜도_허용_목록은_그대로_실린다() -> None:
+    """켜는 것은 좁히기이지 갈아치우기가 아닙니다. `only` 가 사라지면 통제가 풀립니다."""
+    assert _sent_body_with(PROVIDERS, spec=STRUCTURED_SPEC)["provider"]["only"] == list(PROVIDERS)
+
+
+def test_허용_목록이_비면_우리_말로_끊는다() -> None:
+    """빈 목록으로 나가면 매 호출이 404 입니다. 기동에서 끊는 편이 낫습니다."""
+    with pytest.raises(ValueError, match="허용 provider"):
+        build(ClientOptions.of(SPEC, ()), "sk-test", BASE_URL, timeout_seconds=TIMEOUT_SECONDS)
