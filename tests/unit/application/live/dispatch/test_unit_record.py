@@ -72,3 +72,31 @@ async def test_기록_실패는_attempt_실패와_갈라_보고합니다() -> No
         None,
         "RuntimeError",
     )
+
+
+async def test_기록의_TimeoutError도_attempt_성공을_안_깨뜨립니다() -> None:
+    """**cycle deadline 은 여기로 안 옵니다.**
+
+    deadline 은 scope 안에서 `CancelledError` 로 오고 `fail_after` 가 나갈 때
+    `TimeoutError` 로 바뀝니다. 기록 안에서 나는 `TimeoutError` 는 port 자기 것이라
+    다른 실패와 같이 접어야 합니다 — 안 그러면 적용에 성공한 cycle 이 실패로 찍힙니다.
+    """
+    units = _RecordingUnits(TimeoutError("색인이 안 답합니다"))
+    runs = _ScriptedRuns(
+        snapshots=[_batched_snapshot()], applies=[ApplyResult(ApplyStatus.APPLIED)]
+    )
+
+    report = await _service(runs=runs, units=units).tick()
+
+    assert report.notes[0].attempt_status is AttemptStatus.PROCESSED
+
+
+async def test_기록의_TimeoutError를_기록_실패로_분류합니다() -> None:
+    units = _RecordingUnits(TimeoutError("색인이 안 답합니다"))
+    runs = _ScriptedRuns(
+        snapshots=[_batched_snapshot()], applies=[ApplyResult(ApplyStatus.APPLIED)]
+    )
+
+    report = await _service(runs=runs, units=units).tick()
+
+    assert report.notes[0].unit_record_error_type == "TimeoutError"

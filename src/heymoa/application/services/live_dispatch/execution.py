@@ -159,8 +159,10 @@ class AttemptExecutor:
                     text="\n".join(segment.text for segment in snapshot.batch),
                 )
             )
-        except TimeoutError:
-            raise
+        # **`TimeoutError` 도 같이 접습니다.** cycle deadline 은 scope 안에서
+        # `CancelledError` 로 오고 `fail_after` 가 나갈 때만 `TimeoutError` 가 됩니다.
+        # 여기서 잡히는 것은 port 자기 timeout 이고, 그것을 올리면 적용에 성공한 cycle 이
+        # 실패로 찍힙니다 — 기록은 부가물이라는 불변식이 거기서 깨집니다.
         except Exception as error:  # noqa: BLE001
             intent.unit_record_failure = type(error).__name__
 
