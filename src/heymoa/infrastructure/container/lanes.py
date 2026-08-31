@@ -28,6 +28,7 @@ from heymoa.infrastructure.persistence.live_context import PgLiveProgressReposit
 from heymoa.infrastructure.persistence.locks import PgSingleFlight, PgTurnLock
 from heymoa.infrastructure.persistence.search import (
     PgTranscriptIndex,
+    PgTranscriptUnits,
 )
 from heymoa.infrastructure.policies.loading import (
     load_analysis_policy,
@@ -52,14 +53,16 @@ def live_dispatch(
     tokenizer: TiktokenCodec,
 ) -> LiveDispatchWorker:
     remote = HttpLiveContext(server)
+    session_factory = create_session_factory(engine)
     service = LiveDispatchService(
         remote,
         remote,
         classifier,
         CanonicalApplyPayloadCodec(),
-        PgLiveProgressRepository(create_session_factory(engine)),
+        PgLiveProgressRepository(session_factory),
         tokenizer,
         PgSingleFlight(engine),
+        PgTranscriptUnits(session_factory),
         max_concurrency=_live_concurrency(settings.runtime.live_context_max_concurrency),
         token_threshold=settings.runtime.live_context_token_threshold,
         time_threshold_seconds=settings.runtime.live_context_time_threshold_seconds,

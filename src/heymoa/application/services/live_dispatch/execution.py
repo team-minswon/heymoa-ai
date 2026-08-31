@@ -19,6 +19,7 @@ from heymoa.application.interfaces.live.errors import (
 from heymoa.application.interfaces.live.payloads import ApplyPayloadCodec
 from heymoa.application.interfaces.live.progress import LiveProgressRepository
 from heymoa.application.interfaces.live.runs import LiveRuns
+from heymoa.application.interfaces.transcript_units import BatchUnit, TranscriptUnits
 from heymoa.application.services.live_dispatch.deadlines import (
     CycleIntent,
     CycleRunner,
@@ -43,6 +44,7 @@ class AttemptExecutor:
         classifier: ContextClassifier,
         codec: ApplyPayloadCodec,
         repository: LiveProgressRepository,
+        units: TranscriptUnits,
         clock: Callable[[], datetime],
         deadline: Deadline,
         reconciliation_deadline: Deadline,
@@ -52,6 +54,7 @@ class AttemptExecutor:
         self._classifier = classifier
         self._codec = codec
         self._repository = repository
+        self._units = units
         self._clock = clock
         self._monotonic = monotonic
         self._cycles = CycleRunner(repository, deadline, reconciliation_deadline)
@@ -71,7 +74,9 @@ class AttemptExecutor:
             result = await self._execute(pending, expected, current, timings)
 
         await self._cycles.run(action, intent)
-        return execution_report(intent.transition, result, intent.failure)
+        return execution_report(
+            intent.transition, result, intent.failure, intent.unit_record_failure
+        )
 
     async def recover(
         self, attempt: PreparedAttempt, timings: DispatchTimings
@@ -122,7 +127,36 @@ class AttemptExecutor:
         with timings.measure("prepared_persist_ms", self._monotonic):
             await self._save_prepared(pending, prepared)
         with timings.measure("apply_ms", self._monotonic):
-            return await self._outcomes.apply(prepared, intent)
+            status = await self._outcomes.apply(prepared, intent)
+        if status is AttemptStatus.PROCESSED:
+            with timings.measure("unit_record_ms", self._monotonic):
+                await self._record_batch(snapshot, pending, intent)
+        return status
+
+    async def _record_batch(
+        self, snapshot: ClassificationSnapshot, pending: PendingAttempt, intent: CycleIntent
+    ) -> None:
+        """적용된 구간을 표준 단위로 남깁니다. **실패해도 cycle 은 계속 돕니다.**
+
+        회의가 끝난 뒤 이 행들이 chunk 커터를 대신합니다. 복구 경로(`recover`)로 끝난
+        구간에는 snapshot 이 없어 행이 안 남고, 그만큼 그 회의의 검색에 구멍이 납니다 —
+        지표(`unit_record_error_type`)와 함께 봐야 하는 자리입니다.
+        """
+        try:
+            await self._units.record_batch(
+                BatchUnit(
+                    note_id=pending.note_id,
+                    run_key=pending.run_key.to_string(),
+                    from_sequence=pending.from_sequence,
+                    to_sequence=pending.to_sequence,
+                    segment_ids=tuple(segment.segment_id for segment in snapshot.batch),
+                    text="\n".join(segment.text for segment in snapshot.batch),
+                )
+            )
+        except TimeoutError:
+            raise
+        except Exception as error:  # noqa: BLE001
+            intent.unit_record_failure = type(error).__name__
 
     async def _snapshot(
         self,

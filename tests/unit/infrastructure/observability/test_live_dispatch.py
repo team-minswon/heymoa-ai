@@ -93,6 +93,7 @@ def test_note_식별정보는_로그에만_남기고_metric은_저_cardinality�
         "lane_status": "none",
         "lock_missed": False,
         "error_type": "none",
+        "unit_record_error_type": "none",
     }
     assert not {"note_id", "run_key", "from_sequence", "to_sequence"} & attributes.keys()
 

@@ -57,6 +57,7 @@ class DispatchNoteReport:
     lane_status: LaneStatus | None = None
     lock_missed: bool = False
     error_type: str | None = None
+    unit_record_error_type: str | None = None
     timings: "DispatchTimings" = field(default_factory=lambda: DispatchTimings())
 
 
@@ -81,6 +82,7 @@ class DispatchTimings:
     payload_prepare_ms: int | None = None
     prepared_persist_ms: int | None = None
     apply_ms: int | None = None
+    unit_record_ms: int | None = None
     recovery_ms: int | None = None
     total_ms: int | None = None
 
@@ -103,6 +105,7 @@ class DispatchTimings:
             ("payload_prepare", self.payload_prepare_ms),
             ("prepared_persist", self.prepared_persist_ms),
             ("apply", self.apply_ms),
+            ("unit_record", self.unit_record_ms),
             ("recovery", self.recovery_ms),
             ("total", self.total_ms),
         )
@@ -114,12 +117,25 @@ class DispatchExecutionReport:
     attempt_status: AttemptStatus | None = None
     lane_status: LaneStatus | None = None
     error_type: str | None = None
+    unit_record_error_type: str | None = None
 
 
 def execution_report(
     transition: DurableTransition | None,
     completed_status: AttemptStatus | None,
     failure: str | None = None,
+    unit_record_failure: str | None = None,
+) -> DispatchExecutionReport:
+    report = _outcome_report(transition, completed_status, failure)
+    if unit_record_failure is None:
+        return report
+    return replace(report, unit_record_error_type=unit_record_failure)
+
+
+def _outcome_report(
+    transition: DurableTransition | None,
+    completed_status: AttemptStatus | None,
+    failure: str | None,
 ) -> DispatchExecutionReport:
     report = _transition_report(transition)
     if completed_status is not None and report.attempt_status is not completed_status:

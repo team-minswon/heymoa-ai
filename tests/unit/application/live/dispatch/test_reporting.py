@@ -14,7 +14,7 @@ from heymoa.domain.value_objects.live_batching import BatchGate
 
 
 async def test_처리한_note의_gate와_terminal_범위를_보고합니다() -> None:
-    report = await _service(monotonic=_Monotonic(*(value / 1000 for value in range(14)))).tick()
+    report = await _service(monotonic=_Monotonic(*(value / 1000 for value in range(16)))).tick()
 
     assert len(report.notes) == 1
     note = report.notes[0]
@@ -31,8 +31,9 @@ async def test_처리한_note의_gate와_terminal_범위를_보고합니다() ->
     assert note.timings.payload_prepare_ms == 1
     assert note.timings.prepared_persist_ms == 1
     assert note.timings.apply_ms == 1
+    assert note.timings.unit_record_ms == 1
     assert note.timings.recovery_ms is None
-    assert note.timings.total_ms == 13
+    assert note.timings.total_ms == 15
 
 
 async def test_lock_miss를_note_호출이나_실패로_세지_않고_보고합니다() -> None:
