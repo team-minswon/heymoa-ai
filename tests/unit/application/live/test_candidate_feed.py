@@ -17,13 +17,19 @@ from heymoa.application.dto.candidate_feed import (
 )
 from heymoa.application.identifiers.tsid import Tsid, parse_tsid
 from heymoa.application.interfaces.context_index import ContextIndex, EvidenceAddition
-from heymoa.application.interfaces.live.errors import LiveRetryableError
+from heymoa.application.interfaces.live.errors import (
+    LiveAuthError,
+    LiveContractError,
+    LiveRetryableError,
+    LiveSnapshotStoppedError,
+)
 from heymoa.application.interfaces.live.feed import (
     CandidateOperationFeed,
     FeedPosition,
-    LiveFeedCursors,
+    LiveFeedProgress,
 )
 from heymoa.application.services.candidate_feed import (
+    EMBEDDING_BATCH,
     MAX_PAGES,
     PAGE_LIMIT,
     CandidateFeedService,
@@ -33,6 +39,7 @@ from heymoa.domain.value_objects.live_context import (
     CandidateStatus,
     EvidenceRole,
 )
+from heymoa.domain.value_objects.live_dispatch import LaneStatus
 
 NOTE = parse_tsid("0K9GVJT2C4Q2A")
 CANDIDATE = parse_tsid("0K9GVJT2C4Q2B")
@@ -95,11 +102,19 @@ class _ScriptedFeed(CandidateOperationFeed):
         return page
 
 
-class _FakeCursors(LiveFeedCursors):
+class _FakeCursors(LiveFeedProgress):
     def __init__(self, positions: Sequence[FeedPosition], events: list[str] | None = None) -> None:
         self.positions = list(positions)
         self.saved: list[tuple[Tsid, str]] = []
+        self.stopped: list[Tsid] = []
+        self.blocked: list[tuple[Tsid, LaneStatus]] = []
         self.events = events if events is not None else []
+
+    async def stop(self, note_id: Tsid) -> None:
+        self.stopped.append(note_id)
+
+    async def block_lane(self, note_id: Tsid, status: LaneStatus, failure: str) -> None:
+        self.blocked.append((note_id, status))
 
     async def active(self) -> tuple[FeedPosition, ...]:
         return tuple(self.positions)
@@ -300,3 +315,69 @@ async def test_백필_여부를_보고합니다(cursor: str | None, expected: bo
     ).tick()
 
     assert report.notes[0].backfilled is expected
+
+
+async def test_인증_실패는_lane을_세웁니다() -> None:
+    """**같은 토큰이라 dispatch 도 곧 죽습니다.** 5초마다 같은 요청을 되풀이하지 않습니다."""
+    cursors = _FakeCursors([FeedPosition(NOTE, None)])
+    feed = _ScriptedFeed([LiveAuthError("401")])
+
+    await _service(feed, cursors).tick()
+
+    assert cursors.blocked == [(NOTE, LaneStatus.BLOCKED_AUTH)]
+
+
+async def test_사라진_note는_lane을_멈춥니다() -> None:
+    cursors = _FakeCursors([FeedPosition(NOTE, None)])
+    feed = _ScriptedFeed([LiveSnapshotStoppedError("404")])
+
+    await _service(feed, cursors).tick()
+
+    assert cursors.blocked == [(NOTE, LaneStatus.STOPPED_NOT_FOUND)]
+
+
+async def test_계약_위반은_그_회의_피드만_멈춥니다() -> None:
+    """계약 위반은 결정적이라 다시 물어도 같은 답입니다. lane 은 안 세웁니다."""
+    cursors = _FakeCursors([FeedPosition(NOTE, None)])
+    feed = _ScriptedFeed([LiveContractError("응답이 계약과 다릅니다")])
+
+    report = await _service(feed, cursors).tick()
+
+    assert (cursors.stopped, cursors.blocked) == ([NOTE], [])
+    assert report.notes[0].error_type == "LiveContractError"
+
+
+async def test_일시_실패는_멈추지_않고_다음_주기에_다시_받습니다() -> None:
+    cursors = _FakeCursors([FeedPosition(NOTE, None)])
+    feed = _ScriptedFeed([LiveRetryableError("server 5xx")])
+
+    await _service(feed, cursors).tick()
+
+    assert (cursors.stopped, cursors.blocked) == ([], [])
+
+
+async def test_다_받은_회의는_피드_대상에서_빠집니다() -> None:
+    """**마지막 operation 까지는 소비합니다.** 그 뒤에야 동결합니다."""
+    cursors = _FakeCursors([FeedPosition(NOTE, None, processed_to_end=True)])
+
+    await _service(_ScriptedFeed([_page("1")]), cursors).tick()
+
+    assert cursors.stopped == [NOTE]
+
+
+async def test_아직_도는_회의는_안_동결합니다() -> None:
+    cursors = _FakeCursors([FeedPosition(NOTE, None, processed_to_end=False)])
+
+    await _service(_ScriptedFeed([_page("1")]), cursors).tick()
+
+    assert cursors.stopped == []
+
+
+async def test_채울_임베딩이_남았으면_안_동결합니다() -> None:
+    """**동결하면 그 회의의 벡터 축이 영영 안 채워집니다.**"""
+    cursors = _FakeCursors([FeedPosition(NOTE, None, processed_to_end=True)])
+    index = _FakeIndex(embedded=EMBEDDING_BATCH)
+
+    await _service(_ScriptedFeed([_page("1")]), cursors, index).tick()
+
+    assert cursors.stopped == []

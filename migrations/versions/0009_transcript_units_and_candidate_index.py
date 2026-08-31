@@ -25,6 +25,8 @@ branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 
 DIMENSIONS = 1536
+_ACTIVE_LANE = "ACTIVE"
+"""`LaneStatus.ACTIVE` 입니다. 마이그레이션은 코드 enum 을 import 하지 않습니다."""
 _UNIT_KINDS = ("BATCH", "CHUNK")
 _CANDIDATE_STATUSES = ("OPEN", "CLOSED")
 
@@ -32,8 +34,28 @@ _CANDIDATE_STATUSES = ("OPEN", "CLOSED")
 def upgrade() -> None:
     _create_transcript_units()
     _create_candidate_index()
-    op.add_column("live_context_progress", sa.Column("feed_cursor", sa.Text(), nullable=True))
+    _add_feed_progress()
     _copy_legacy_chunks()
+
+
+def _add_feed_progress() -> None:
+    """피드 소비 상태를 progress 옆에 답니다.
+
+    `feed_stopped` 는 **끝까지 받아낸 뒤에야** 참이 됩니다. dispatch 의 진행 조건으로
+    거르면 마지막 apply 가 만든 operation 을 못 받습니다.
+    """
+    op.add_column("live_context_progress", sa.Column("feed_cursor", sa.Text(), nullable=True))
+    op.add_column(
+        "live_context_progress",
+        sa.Column("feed_stopped", sa.Boolean(), nullable=False, server_default=sa.false()),
+    )
+    # 영구 원장이라 거를 것이 색인에 없으면 매 주기가 끝난 회의 전부를 훑습니다.
+    op.create_index(
+        "ix_live_context_progress_feed",
+        "live_context_progress",
+        ["note_id"],
+        postgresql_where=sa.text(f"lane_status = '{_ACTIVE_LANE}' AND NOT feed_stopped"),
+    )
 
 
 def _create_transcript_units() -> None:
@@ -159,6 +181,8 @@ def _copy_legacy_chunks() -> None:
 
 
 def downgrade() -> None:
+    op.drop_index("ix_live_context_progress_feed", table_name="live_context_progress")
+    op.drop_column("live_context_progress", "feed_stopped")
     op.drop_column("live_context_progress", "feed_cursor")
     op.drop_table("candidate_index")
     op.drop_table("transcript_units")

@@ -28,7 +28,7 @@ from heymoa.infrastructure.observability.live_dispatch import LiveDispatchObserv
 from heymoa.infrastructure.persistence.analysis_archive import PgAnalysisArchive
 from heymoa.infrastructure.persistence.engine import POOL_CAPACITY, create_session_factory
 from heymoa.infrastructure.persistence.live_context import PgLiveProgressRepository
-from heymoa.infrastructure.persistence.live_context.feed import PgLiveFeedCursors
+from heymoa.infrastructure.persistence.live_context.feed import PgLiveFeedProgress
 from heymoa.infrastructure.persistence.locks import PgSingleFlight, PgTurnLock
 from heymoa.infrastructure.persistence.search import (
     PgContextIndex,
@@ -87,7 +87,7 @@ def candidate_feed(
     session_factory = create_session_factory(engine)
     service = CandidateFeedService(
         HttpCandidateFeed(server),
-        PgLiveFeedCursors(session_factory),
+        PgLiveFeedProgress(session_factory),
         PgContextIndex(session_factory, build_embeddings_source(settings)),
     )
     return CandidateFeedWorker(

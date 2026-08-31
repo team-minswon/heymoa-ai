@@ -421,3 +421,15 @@ def test_0009는_같은_배치_구간을_두_번_안_쌓는다(migrated: str) ->
     with engine.begin() as conn, pytest.raises(IntegrityError):
         conn.execute(insert)
     engine.dispose()
+
+
+def test_피드_선정_인덱스가_실제로_생긴다(migrated: str) -> None:
+    """**없으면 매 주기가 영구 원장 전체를 훑습니다.**
+
+    `live_context_progress` 는 끝난 회의가 계속 쌓이는 표라, 부분 색인의 predicate 가
+    실제 조회 조건과 같아야 남는 것이 "아직 받을 회의" 뿐이 됩니다.
+    """
+    indexes = _indexes(migrated, "live_context_progress")
+
+    definition = indexes.get("ix_live_context_progress_feed", "")
+    assert "feed_stopped" in definition and "ACTIVE" in definition

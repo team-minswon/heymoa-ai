@@ -10,11 +10,17 @@ from dataclasses import dataclass
 from heymoa.application.dto.candidate_feed import CandidateOperationPage, FeedOperation
 from heymoa.application.identifiers.tsid import Tsid
 from heymoa.application.interfaces.context_index import ContextIndex, EvidenceAddition
+from heymoa.application.interfaces.live.errors import (
+    LiveAuthError,
+    LiveContractError,
+    LiveSnapshotStoppedError,
+)
 from heymoa.application.interfaces.live.feed import (
     CandidateOperationFeed,
     FeedPosition,
-    LiveFeedCursors,
+    LiveFeedProgress,
 )
+from heymoa.domain.value_objects.live_dispatch import LaneStatus
 
 __all__ = ["CandidateFeedService", "FeedNoteReport", "FeedTickReport"]
 
@@ -57,13 +63,13 @@ class CandidateFeedService:
     def __init__(
         self,
         feed: CandidateOperationFeed,
-        cursors: LiveFeedCursors,
+        progress: LiveFeedProgress,
         index: ContextIndex,
         *,
         enabled: bool = True,
     ) -> None:
         self._feed = feed
-        self._cursors = cursors
+        self._progress = progress
         self._index = index
         self._enabled = enabled
         self._repeated: dict[str, str] = {}
@@ -72,7 +78,7 @@ class CandidateFeedService:
         if not self._enabled:
             return FeedTickReport()
         try:
-            positions = await self._cursors.active()
+            positions = await self._progress.active()
         except Exception as error:  # noqa: BLE001
             return FeedTickReport(discovery_error_type=type(error).__name__)
         reports = []
@@ -81,19 +87,37 @@ class CandidateFeedService:
         return FeedTickReport(tuple(reports))
 
     async def _drain_note(self, position: FeedPosition) -> FeedNoteReport:
-        """회의 하나를 끝까지 봅니다. **실패는 여기서 멈춥니다.**"""
-        backfilled = position.cursor is None
+        """회의 하나를 끝까지 봅니다. **실패는 여기서 갈라서 멈춥니다.**
+
+        전부 접어서 재시도하면 결정적인 실패가 5초마다 같은 요청을 영원히 되풀이합니다.
+        갈래는 dispatch 와 같습니다 (`contracts.md`).
+        """
         try:
             report = await self._drain(position)
-        except Exception as error:  # noqa: BLE001
+        except LiveAuthError as error:
+            # 같은 토큰이라 dispatch 도 곧 같은 벽을 칩니다. 자격 증명이 고쳐졌다는
+            # 신호는 재기동이고, 그때 lane 이 같이 되살아납니다.
+            return await self._blocked(position, LaneStatus.BLOCKED_AUTH, error)
+        except LiveSnapshotStoppedError as error:
+            return await self._blocked(position, LaneStatus.STOPPED_NOT_FOUND, error)
+        except LiveContractError as error:
+            # 결정적이라 다시 물어도 같은 답입니다. lane 은 안 세웁니다 — 피드가
+            # 계약을 어긴 것이 분류까지 멈출 이유는 아닙니다.
             self._log_isolated(position.note_id, error)
-            return FeedNoteReport(
-                position.note_id,
-                backfilled=backfilled,
-                error_type=type(error).__name__,
-            )
+            await self._progress.stop(position.note_id)
+            return _failed(position, error)
+        except Exception as error:  # noqa: BLE001 — 일시 실패는 다음 주기가 다시 받습니다
+            self._log_isolated(position.note_id, error)
+            return _failed(position, error)
         self._repeated.pop(str(position.note_id), None)
         return report
+
+    async def _blocked(
+        self, position: FeedPosition, status: LaneStatus, error: Exception
+    ) -> FeedNoteReport:
+        self._log_isolated(position.note_id, error)
+        await self._progress.block_lane(position.note_id, status, type(error).__name__)
+        return _failed(position, error)
 
     async def _drain(self, position: FeedPosition) -> FeedNoteReport:
         cursor = position.cursor
@@ -109,11 +133,16 @@ class CandidateFeedService:
             cursor = page.next_cursor
             drained += len(page.operations)
             if cursor is not None:
-                await self._cursors.save(position.note_id, cursor)
+                await self._progress.save(position.note_id, cursor)
             if len(page.operations) < PAGE_LIMIT:
                 completed = True
                 break
         embedded = await self._index.fill_embeddings(position.note_id, EMBEDDING_BATCH)
+        # **여기까지 와야 동결합니다.** dispatch 가 전사를 끝냈고, 더 받을 행도 채울
+        # 임베딩도 없을 때뿐입니다. 하나라도 남았는데 멈추면 마지막 operation 이나 그
+        # 회의의 벡터 축이 영영 안 채워집니다.
+        if position.processed_to_end and completed and not embedded:
+            await self._progress.stop(position.note_id)
         return FeedNoteReport(
             position.note_id,
             drained,
@@ -142,6 +171,14 @@ class CandidateFeedService:
             error_type,
             extra={"note_id": note},
         )
+
+
+def _failed(position: FeedPosition, error: Exception) -> FeedNoteReport:
+    return FeedNoteReport(
+        position.note_id,
+        backfilled=position.cursor is None,
+        error_type=type(error).__name__,
+    )
 
 
 def _added(operation: FeedOperation) -> EvidenceAddition | None:

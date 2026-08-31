@@ -30,6 +30,14 @@
    동결된다 — 소비자(shortlist)가 없어지므로. dispatch tick 합류는 기각(실패
    격리 상실), 종료 후 계속 소비도 기각(소비자 없는 최신성).
 
+   **동결 시점을 "마지막 operation까지는 소비"로 정밀화했다** (codex 1회차 P1).
+   dispatch의 진행 조건(`watermark < boundary`)을 그대로 쓰면 마지막 apply로
+   watermark가 boundary에 닿는 순간 그 회의가 피드 대상에서 빠져, **그 apply가 만든
+   operation과 임베딩 대상이 영영 소비되지 않는다.** 선정은 `lane_status='ACTIVE'`와
+   `NOT feed_stopped`로 하고, 동결(`feed_stopped`)은 셋이 모두 참일 때만 찍는다 —
+   dispatch가 전사를 끝냈고, 더 받을 행이 없고, 채울 임베딩도 없다. 취지(소비자 없는
+   최신성을 안 쫓는다)는 그대로고 경계만 뒤로 밀렸다.
+
 ## spec 검토 결과
 
 | 관점 | 물은 것 | 답 |
@@ -52,6 +60,8 @@
 | REAFFIRM 근거의 revision 조건 | (안 적음) | 등호가 아니라 `revision >=` 다. 한 페이지 안에서 CREATE 뒤 AMEND 가 오면 행은 이미 다음 revision 이라 등호로는 근거가 사라진다. **피드 행을 한 건씩 처리하는 대안은 기각** — 페이지당 최대 500 행이면 질의 수가 행 수에 비례해 `persistence.md`의 「한 작업 단위의 질의 수는 상수」를 어긴다. 근거는 revision 이 아니라 후보에 붙고 식별자 축이 읽는 것은 그 합집합이라, 병합이 의미상으로도 맞다 |
 | 커버리지 판정의 재료 | sequence 연속성 | **전사 `segment_id` 포함 관계.** sequence 로는 전사의 끝을 못 보고(꼬리 배치 기록이 실패해도 남은 구간은 1 부터 이어진다), 분석 lane 의 전사에는 sequence 자체가 없다. 부르는 쪽이 덮여야 할 id 목록을 준다 |
 | `measure` 가 내는 범위 | 열린 후보만 | **닫힌 후보도 낸다.** 여기서 거르면 "색인이 모른다" 와 "색인이 닫힌 것으로 안다" 가 구분이 안 돼, 색인이 앞선 것을 피드 지연으로 오진한다. 순위에서 빼는 것은 `retrieve` 가 하고 `stale_excluded` 에는 안 센다 |
+| 피드 실패의 갈래 | (안 적음) | `except Exception` 하나로 접으면 인증·계약 위반이 5초마다 같은 요청을 영원히 되풀이한다. `contracts.md` 갈래대로 인증 → lane `BLOCKED_AUTH`, 404 → `STOPPED_NOT_FOUND`, 계약 위반 → 그 회의 피드만 `stop`, 일시 실패만 재시도 |
+| 커버리지와 임베딩 | (안 적음) | 커버리지 SQL이 `embedding IS NOT NULL` 까지 본다. BATCH 행은 임베딩 없이 먼저 서는데, 그 상태로 커터를 건너뛰면 벡터 lane이 `embedding IS NOT NULL` 로 걸러 그 회의가 의미 검색에서 통째로 빈다 |
 | 세 축의 질의 수 | 「3축 SQL 결과(port 주입)」 | 축마다 질의를 나누지 않고 **한 질의**가 셋을 다 잰다. 회의 하나의 열린 후보는 100 남짓이라 `note_id`로 좁힌 뒤에는 전수 계산이 색인보다 빠르고, cycle 안 왕복은 회의 수와 무관하게 하나여야 한다(`persistence.md` 질의 규율) |
 
 ## 질의 목록과 예산
@@ -64,11 +74,10 @@ merge로 들어온 `persistence.md`의 「설계는 질의에서 시작합니다
 |---|---|---|---|---|
 | `retrieve` node | 열린 후보의 세 축 (`_MEASURE`) | 배치마다 (회의당 ~15초) | cycle 8초 안 · 회의당 **질의 하나** | `ix_candidate_index_note`로 좁히고 전수 계산. 열린 후보 100 남짓이라 색인보다 빠릅니다 |
 | `execution` | BATCH 행 insert | apply 성공마다 | ~ms, cycle 안 | `uq_transcript_units_batch_range` (ON CONFLICT) |
-| 피드 worker | 활성 회의 목록 | 5초마다 1회 | 회의 수와 무관하게 상수 | `ix_live_context_progress_pending` |
+| 피드 worker | 활성 회의 목록 | 5초마다 1회 | 회의 수와 무관하게 상수 | `ix_live_context_progress_feed` |
 | 피드 worker | 후보 upsert + 배치 연결 | drain 페이지마다 | 묶음 executemany 2회 | PK · `ix_transcript_units_range` |
 | 피드 worker | NULL 임베딩 채우기 | 회의마다 5초에 1회 | 회의당 ≤64건, cycle 밖 | `ix_candidate_index_note` · `ix_transcript_units_note` |
 | `transcripts` tool | 회의 간 chunk 검색 | 채팅 턴마다 | 사람이 기다리는 경로 | `ix_transcript_units_trgm` · `ix_transcript_units_hnsw` |
-
 | `transcript_indexing` | 실시간 커버리지 판정 (segment_id 포함 관계) | 회의 종료 분석마다 1회 | 회의당 질의 하나 | `ix_transcript_units_note` |
 
 이 표에 없는 인덱스는 만들지 않습니다. `evidence_sequences`의 GIN이 그래서 빠졌습니다
@@ -78,7 +87,7 @@ merge로 들어온 `persistence.md`의 「설계는 질의에서 시작합니다
 
 | 파일 | 지금 무엇인가 | 무엇으로 바뀌나 |
 |---|---|---|
-| `migrations/versions/0009_*.py` | (신규) | `transcript_units`(표준 단위: note_id·kind·segment_ids·from/to_sequence?·text·embedding·candidate_ids·metadata jsonb, trgm GIN + pgvector HNSW)와 `candidate_index`(candidate_id·revision·kind·status·content·evidence jsonb·embedding·metadata) 생성, `live_context_progress`에 `feed_cursor text` 추가, `transcript_embeddings` 행 복사 이관(kind=CHUNK, segment_ids 빈 배열) |
+| `migrations/versions/0009_*.py` | (신규) | `transcript_units`(표준 단위: note_id·kind·segment_ids·from/to_sequence?·text·embedding·candidate_ids·metadata jsonb, trgm GIN + pgvector HNSW)와 `candidate_index`(candidate_id·revision·kind·status·content·evidence jsonb·embedding·metadata) 생성, `live_context_progress`에 `feed_cursor`·`feed_stopped` 추가, `transcript_embeddings` 행 복사 이관(kind=CHUNK, segment_ids 빈 배열) |
 | `src/heymoa/application/interfaces/` | `transcript_search.py`에 `TranscriptIndex`·`TranscriptSearch` port | 표준 단위 저장·검색 port와 후보 색인 port 추가. 부르는 쪽이 실제로 쓰는 메서드만 |
 | `src/heymoa/infrastructure/persistence/search/` | `rows.py`·`index.py` — `transcript_embeddings` 전용 | 표준 단위·후보 색인 행과 어댑터. trgm `similarity`·cosine·sequence 범위 질의가 여기 산다 |
 | `src/heymoa/application/services/live_dispatch/execution.py` | apply 성공 후 terminal 처리만 | 성공 경로에서 BATCH 단위 기록을 port로 위임(원문·segment_ids). 임베딩과 `candidate_ids`는 피드 worker가 뒤에서 채운다 — 실패해도 cycle은 계속 |

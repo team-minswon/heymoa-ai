@@ -1,4 +1,4 @@
-from sqlalchemy import BigInteger, LargeBinary, String, Text
+from sqlalchemy import BigInteger, Boolean, LargeBinary, String, Text
 from sqlalchemy.orm import Mapped, mapped_column
 
 from heymoa.domain.value_objects.live_dispatch import LaneStatus
@@ -15,6 +15,8 @@ class LiveContextProgressRow(Base):
     lane_failure: Mapped[str | None] = mapped_column(Text)
     feed_cursor: Mapped[str | None] = mapped_column(Text)
     """후보 operation 피드를 어디까지 소비했나입니다. 비어 있으면 처음부터 받습니다."""
+    feed_stopped: Mapped[bool] = mapped_column(Boolean, default=False)
+    """피드를 더 안 받는 회의입니다. 끝까지 받아냈거나 계약 위반으로 그만둔 자리입니다."""
 
 
 class LiveContextAttemptRow(Base):

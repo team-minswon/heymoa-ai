@@ -93,7 +93,7 @@ lane의 전사에는 sequence 자체가 없다.
 | `0006` | `sections`가 markdown 문자열에서 항목 목록으로. **옛 모양 행은 지운다** | APP-393 |
 | `0007` | `transcript_embeddings.text`에 trigram GIN | APP-263 |
 | `0008` | `live_context_progress` · `live_context_attempts` | APP-466 |
-| `0009` | `transcript_units` · `candidate_index` · `feed_cursor`. 옛 chunk를 복사 이관 | APP-514 |
+| `0009` | `transcript_units` · `candidate_index` · 피드 소비 상태(`feed_cursor`·`feed_stopped`). 옛 chunk를 복사 이관 | APP-514 |
 | `0010` | `transcript_embeddings` drop. **행은 안 돌아온다** | APP-514 |
 
 `0001`은 되돌리지 않는다. 확장을 지우면 그걸 쓰는 다른 스키마까지 깨진다.

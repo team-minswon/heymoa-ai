@@ -3,8 +3,9 @@ from dataclasses import dataclass
 
 from heymoa.application.dto.candidate_feed import CandidateOperationPage
 from heymoa.application.identifiers.tsid import Tsid
+from heymoa.domain.value_objects.live_dispatch import LaneStatus
 
-__all__ = ["CandidateOperationFeed", "FeedPosition", "LiveFeedCursors"]
+__all__ = ["CandidateOperationFeed", "FeedPosition", "LiveFeedProgress"]
 
 
 class CandidateOperationFeed(ABC):
@@ -24,19 +25,38 @@ class CandidateOperationFeed(ABC):
 class FeedPosition:
     note_id: Tsid
     cursor: str | None
+    processed_to_end: bool = False
+    """dispatch 가 이 회의의 전사를 끝까지 처리했나입니다.
+
+    **참이어도 곧바로 동결하지 않습니다.** 마지막 apply 가 만든 operation 이 아직 피드에
+    남아 있을 수 있어서, 그것까지 받아낸 뒤에야 `stop` 합니다.
+    """
 
 
-class LiveFeedCursors(ABC):
+class LiveFeedProgress(ABC):
     """피드를 어디까지 소비했나입니다. 커서는 ai 소유입니다 (PRO-33)."""
 
     @abstractmethod
     async def active(self) -> tuple[FeedPosition, ...]:
-        """아직 소비자가 있는 회의만 돌려줍니다.
+        """아직 피드를 받아야 하는 회의를 돌려줍니다.
 
-        **끝난 회의는 안 옵니다.** shortlist 가 없어지면 그 노트의 후보 색인은 동결되고,
-        그러면 영구 원장 전체를 매 주기 훑지 않습니다.
+        **dispatch 의 진행 조건을 쓰지 않습니다.** 마지막 apply 로 처리가 끝나는 순간
+        회의가 목록에서 빠지면 그 apply 가 만든 operation 을 영영 못 받습니다. 여기서
+        빠지는 것은 lane 이 멈췄거나 `stop` 으로 동결한 회의뿐입니다.
         """
 
     @abstractmethod
     async def save(self, note_id: Tsid, cursor: str) -> None:
         """소비한 마지막 행의 커서를 남깁니다. 재기동은 여기서 이어 받습니다."""
+
+    @abstractmethod
+    async def stop(self, note_id: Tsid) -> None:
+        """이 회의의 피드를 더 안 받습니다.
+
+        끝까지 받아냈거나(소비자가 없어졌습니다) 계약 위반으로 그만둔 자리입니다.
+        멈춘 것이 상태로 남아야 영구 원장을 매 주기 훑지 않습니다.
+        """
+
+    @abstractmethod
+    async def block_lane(self, note_id: Tsid, status: LaneStatus, failure: str) -> None:
+        """lane 을 멈춥니다. dispatch 와 같은 전이를 씁니다 — 원장이 하나입니다."""
