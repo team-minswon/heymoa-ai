@@ -33,6 +33,9 @@ __all__ = ["HttpCandidateFeed"]
 MAX_LIMIT = 500
 """계약 상한입니다. 넘겨 보내면 400 이라 나가기 전에 여기서 막습니다."""
 
+_REAFFIRM = "REAFFIRM"
+"""근거만 더하는 유일한 operation 입니다. 나머지는 revision 을 만듭니다."""
+
 _ERROR_CODES = {
     400: frozenset({"BAD_REQUEST"}),
     401: frozenset({"UNAUTHORIZED"}),
@@ -75,8 +78,20 @@ class HttpCandidateFeed(CandidateOperationFeed):
 
 
 def _operation(body: FeedOperationBody, path: str) -> FeedOperation:
+    """행 하나가 그 operation 의 모양인지 봅니다.
+
+    **operation 을 버리고 필드만 보면 모순된 행이 통과합니다.** AMEND 에 근거가 실려
+    오거나 REAFFIRM 에 revision 이 실려 오면 우리가 모르는 판이고, 그대로 받아 넣으면
+    색인이 서버와 갈라집니다.
+    """
     if bool(body.added_evidence) != (body.added_evidence_revision is not None):
         raise LiveContractError(f"{path}: addedEvidence와 addedEvidenceRevision이 안 맞습니다")
+    if body.operation == _REAFFIRM:
+        if body.revisions or not body.added_evidence:
+            raise LiveContractError(f"{path}: REAFFIRM이 근거만 더하는 모양이 아닙니다")
+    elif body.added_evidence or not body.revisions:
+        # 빈 행은 발행하지 않는다는 계약입니다. 받아 넘기면 커서만 앞섭니다.
+        raise LiveContractError(f"{path}: {body.operation}이 revision을 만드는 모양이 아닙니다")
     return FeedOperation(
         cursor=body.cursor,
         candidate_id=parse_tsid_body(body.candidate_id, path),

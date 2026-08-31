@@ -216,3 +216,62 @@ async def test_계약_상한을_넘는_limit은_보내기_전에_막습니다() 
         await _operations(feed, limit=MAX_LIMIT + 1)
 
     assert seen == []
+
+
+REAFFIRM: dict[str, Any] = {
+    "cursor": "1025",
+    "operation": "REAFFIRM",
+    "candidateId": CANDIDATE_ID,
+    "revisions": [],
+    "addedEvidenceRevision": 1,
+    "addedEvidence": [EVIDENCE],
+}
+
+
+async def test_REAFFIRM에_revision이_실려_오면_계약_위반입니다() -> None:
+    """REAFFIRM 은 revision 을 안 만듭니다. 실려 오면 우리가 모르는 판입니다."""
+    row = deepcopy(REAFFIRM)
+    row["revisions"] = [REVISION]
+    feed, _ = _feed(_body(row))
+
+    with pytest.raises(LiveContractError):
+        await _operations(feed)
+
+
+async def test_REAFFIRM에_근거가_없으면_계약_위반입니다() -> None:
+    row = deepcopy(REAFFIRM)
+    row["addedEvidence"] = []
+    row["addedEvidenceRevision"] = None
+    feed, _ = _feed(_body(row))
+
+    with pytest.raises(LiveContractError):
+        await _operations(feed)
+
+
+async def test_REAFFIRM이_아닌데_근거가_실려_오면_계약_위반입니다() -> None:
+    """근거를 더하는 것은 REAFFIRM 뿐입니다."""
+    row = deepcopy(OPERATION)
+    row["addedEvidence"] = [EVIDENCE]
+    row["addedEvidenceRevision"] = 1
+    feed, _ = _feed(_body(row))
+
+    with pytest.raises(LiveContractError):
+        await _operations(feed)
+
+
+async def test_revision도_근거도_없는_행은_계약_위반입니다() -> None:
+    """빈 행은 발행하지 않는다는 계약입니다. 받으면 커서만 앞섭니다."""
+    row = deepcopy(OPERATION)
+    row["revisions"] = []
+    feed, _ = _feed(_body(row))
+
+    with pytest.raises(LiveContractError):
+        await _operations(feed)
+
+
+async def test_REAFFIRM은_그대로_통과합니다() -> None:
+    feed, _ = _feed(_body(REAFFIRM))
+
+    page = await _operations(feed)
+
+    assert page.operations[0].added_evidence_revision == 1
