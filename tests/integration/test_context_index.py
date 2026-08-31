@@ -12,7 +12,11 @@ from sqlalchemy import create_engine, text
 
 from heymoa.application.dto.candidate_feed import FeedEvidence, FeedRevision
 from heymoa.application.identifiers.tsid import parse_tsid
-from heymoa.application.interfaces.context_index import EvidenceAddition, ShortlistProbe
+from heymoa.application.interfaces.context_index import (
+    EmbeddingFill,
+    EvidenceAddition,
+    ShortlistProbe,
+)
 from heymoa.domain.value_objects.live_context import (
     CandidateKind,
     CandidateStatus,
@@ -146,16 +150,16 @@ async def test_같은_근거를_두_번_더해도_한_번만_쌓입니다(index:
 async def test_임베딩이_없는_후보와_배치를_같이_채웁니다(index: PgContextIndex, empty: str) -> None:
     await index.upsert_candidates(NOTE, [_revision()])
 
-    filled = await index.fill_embeddings(NOTE, 10)
+    fill = await index.fill_embeddings(NOTE, 10)
 
-    assert filled == 2
+    assert fill.filled == 2
 
 
 async def test_이미_채운_행은_다시_안_삽니다(index: PgContextIndex) -> None:
     await index.upsert_candidates(NOTE, [_revision()])
     await index.fill_embeddings(NOTE, 10)
 
-    assert await index.fill_embeddings(NOTE, 10) == 0
+    assert await index.fill_embeddings(NOTE, 10) == EmbeddingFill(0, pending=False)
 
 
 async def test_표면형_축은_배치_텍스트와_겹치는_후보를_높게_잽니다(
@@ -281,3 +285,39 @@ async def test_닫힌_후보도_재서_돌려줍니다(index: PgContextIndex) ->
     assert [(item.candidate_id, item.status) for item in measured] == [
         (CANDIDATE, CandidateStatus.CLOSED)
     ]
+
+
+async def test_한도를_넘게_남으면_남은_것이_있다고_알립니다(empty: str) -> None:
+    """**동결 판정이 이 값에 걸립니다.** 한도만 채우고 끝난 것으로 읽으면 나머지가
+    영영 안 채워집니다."""
+    engine = create_async_engine(empty)
+    index = PgContextIndex(create_session_factory(engine), _FixedEmbeddings())
+    await index.upsert_candidates(
+        NOTE,
+        [
+            replace(_revision(), candidate_id=parse_tsid("0K9GVJT2C4Q2D")),
+            replace(_revision(), candidate_id=parse_tsid("0K9GVJT2C4Q2E")),
+        ],
+    )
+
+    fill = await index.fill_embeddings(NOTE, 1)
+    await engine.dispose()
+
+    assert fill == EmbeddingFill(1, pending=True)
+
+
+async def test_provider가_빈_응답을_줘도_남은_것을_알립니다(empty: str) -> None:
+    """**채운 개수로 판정하면 여기서 0 이 "채울 것 없음" 이 됩니다.**"""
+
+    class _Empty(_FixedEmbeddings):
+        async def aembed_documents(self, texts: list[str]) -> list[list[float]]:
+            return []
+
+    engine = create_async_engine(empty)
+    index = PgContextIndex(create_session_factory(engine), _Empty())
+    await index.upsert_candidates(NOTE, [_revision()])
+
+    fill = await index.fill_embeddings(NOTE, 10)
+    await engine.dispose()
+
+    assert fill == EmbeddingFill(0, pending=True)

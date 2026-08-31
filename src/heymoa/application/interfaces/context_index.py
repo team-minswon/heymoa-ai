@@ -8,6 +8,7 @@ from heymoa.domain.value_objects.live_context import CandidateStatus
 
 __all__ = [
     "ContextIndex",
+    "EmbeddingFill",
     "EvidenceAddition",
     "IndexedCandidate",
     "ShortlistIndex",
@@ -20,6 +21,18 @@ class EvidenceAddition:
     candidate_id: Tsid
     revision: int
     evidence: tuple[FeedEvidence, ...]
+
+
+@dataclass(frozen=True, slots=True)
+class EmbeddingFill:
+    filled: int
+    pending: bool
+    """아직 임베딩이 없는 행이 남았나입니다.
+
+    **채운 개수로 대신할 수 없습니다.** provider 가 빈 응답을 정상으로 돌려주면 0 을
+    채우고도 NULL 행이 남습니다. 그것을 "채울 것 없음" 으로 읽으면 그 회의의 벡터 축이
+    영영 안 채워집니다.
+    """
 
 
 class ContextIndex(ABC):
@@ -38,8 +51,8 @@ class ContextIndex(ABC):
         """REAFFIRM 이 더한 근거를 해당 revision 에 붙입니다. 이미 있으면 아무것도 안 합니다."""
 
     @abstractmethod
-    async def fill_embeddings(self, note_id: Tsid, limit: int) -> int:
-        """임베딩이 아직 없는 후보와 배치를 채우고 채운 수를 돌려줍니다.
+    async def fill_embeddings(self, note_id: Tsid, limit: int) -> EmbeddingFill:
+        """임베딩이 아직 없는 후보와 배치를 채웁니다. 채운 수와 **남은 것이 있는지**를 냅니다.
 
         **cycle 밖입니다.** 임베딩을 기다리는 것은 질의 하나뿐이고, 색인 쪽은 한 주기
         늦어도 나머지 두 축이 그동안 그 행을 씁니다.

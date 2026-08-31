@@ -12,6 +12,7 @@ from heymoa.application.dto.candidate_feed import FeedEvidence, FeedRevision
 from heymoa.application.identifiers.tsid import Tsid, parse_tsid
 from heymoa.application.interfaces.context_index import (
     ContextIndex,
+    EmbeddingFill,
     EvidenceAddition,
     IndexedCandidate,
     ShortlistIndex,
@@ -68,6 +69,17 @@ _SAVE_CANDIDATE_EMBEDDING = text(
 _SAVE_UNIT_EMBEDDING = text(
     "UPDATE transcript_units SET embedding = CAST(:embedding AS vector) WHERE id = :key"
 )
+
+_PENDING_EMBEDDINGS = text(
+    """
+    SELECT EXISTS (
+        SELECT 1 FROM candidate_index WHERE note_id = :note_id AND embedding IS NULL
+        UNION ALL
+        SELECT 1 FROM transcript_units WHERE note_id = :note_id AND embedding IS NULL
+    )
+    """
+)
+"""이 회의에 임베딩이 아직 없는 행이 남았나입니다."""
 
 _MEASURE = text(
     """
@@ -152,11 +164,11 @@ class PgContextIndex(ContextIndex, ShortlistIndex):
         async with self._session_factory() as session, session.begin():
             await session.execute(_ADD_EVIDENCE, rows)
 
-    async def fill_embeddings(self, note_id: Tsid, limit: int) -> int:
+    async def fill_embeddings(self, note_id: Tsid, limit: int) -> EmbeddingFill:
         candidates, units = await self._pending(note_id, limit)
         texts = [body for _, body in (*candidates, *units)]
         if not texts:
-            return 0
+            return EmbeddingFill(0, pending=False)
         vectors = await self._embeddings.aembed_documents(texts)
         # 응답이 요청보다 짧을 수 있습니다. 못 받은 것은 안 쓰고 다음 주기가 다시 삽니다.
         candidate_rows = [
@@ -172,7 +184,10 @@ class PgContextIndex(ContextIndex, ShortlistIndex):
                 await session.execute(_SAVE_CANDIDATE_EMBEDDING, candidate_rows)
             if unit_rows:
                 await session.execute(_SAVE_UNIT_EMBEDDING, unit_rows)
-        return len(candidate_rows) + len(unit_rows)
+            # **쓴 뒤에 남은 것을 직접 봅니다.** 채운 개수로 대신하면 provider 가 짧게
+            # 답한 만큼이 "채울 것 없음" 으로 읽혀 그 행이 영영 안 채워집니다.
+            pending = await session.scalar(_PENDING_EMBEDDINGS, {"note_id": str(note_id)})
+        return EmbeddingFill(len(candidate_rows) + len(unit_rows), pending=bool(pending))
 
     async def _pending(
         self, note_id: Tsid, limit: int
