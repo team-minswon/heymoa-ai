@@ -23,6 +23,10 @@ class CandidateFeedObserver:
         self._embeddings = self._meter.create_counter("heymoa.candidate_feed.embedding")
         self._abandoned = self._meter.create_counter("heymoa.candidate_feed.embedding_abandoned")
         """결정적 거절로 포기한 행입니다. 상시로 뜨면 입력이 계약을 넘고 있습니다."""
+        self._duration = self._meter.create_histogram(
+            "heymoa.candidate_feed.tick.duration", unit="ms"
+        )
+        """주기 소요입니다. 로그는 활동이 있을 때만 나므로 분포는 이쪽이 들고 있습니다."""
         self._failures = self._meter.create_counter("heymoa.candidate_feed.tick_failure")
         self._repeated: tuple[str, int] = ("", 0)
 
@@ -35,6 +39,8 @@ class CandidateFeedObserver:
     def _report(self, report: FeedTickReport) -> None:
         self._recovered()
         self._ticks.add(1, {"discovery_error_type": report.discovery_error_type or "none"})
+        self._duration.record(report.elapsed_ms)
+        self._cycle(report)
         for note in report.notes:
             error_type = note.error_type or "none"
             # **빈 tick 은 안 냅니다.** 5초마다 활성 회의마다 도는 자리라, 소비도 실패도
@@ -66,6 +72,25 @@ class CandidateFeedObserver:
                 self._embeddings.add(note.embedded)
             if note.abandoned:
                 self._abandoned.add(note.abandoned)
+
+    def _cycle(self, report: FeedTickReport) -> None:
+        """주기 한 줄입니다 — 성공·실패·소요. **활동이 없으면 접습니다.**
+
+        5초마다 도는 자리라 빈 줄이 하루 17,000 개입니다. 분포는 위 histogram 이
+        들고 있으므로 접어도 잃는 것이 없습니다.
+        """
+        drained = sum(note.drained for note in report.notes)
+        failed = sum(1 for note in report.notes if note.error_type)
+        if not (drained or failed or report.discovery_error_type):
+            return
+        logger.info(
+            "후보 피드 주기: notes=%d drained=%d failed=%d elapsed_ms=%d discovery_error_type=%s",
+            len(report.notes),
+            drained,
+            failed,
+            report.elapsed_ms,
+            report.discovery_error_type or "none",
+        )
 
     def failure(self, error: BaseException) -> None:
         """지표는 매번, 로그는 처음과 회복 때만입니다. 주기로 도는 루프입니다."""

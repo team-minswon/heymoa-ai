@@ -413,6 +413,21 @@ async def test_임베딩_행이_남아_있으면_안_동결합니다() -> None:
     assert cursors.stopped == []
 
 
+async def test_주기_소요를_보고합니다() -> None:
+    """**소요가 없으면 6초짜리 HTTP 지연이 안 보입니다.** 성공·실패만으로는 못 가릅니다."""
+    clock = iter([10.0, 16.0])
+    service = CandidateFeedService(
+        _ScriptedFeed([_page("1")]),
+        _FakeCursors([FeedPosition(NOTE, None)]),
+        _FakeIndex(),
+        monotonic=lambda: next(clock),
+    )
+
+    report = await service.tick()
+
+    assert report.elapsed_ms == 6000
+
+
 async def test_오류_처리가_실패해도_다음_회의가_돕니다() -> None:
     """**격리가 뚫리면 뒤 회의가 통째로 굶습니다.**
 

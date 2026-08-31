@@ -23,14 +23,28 @@ class Counter:
         self.calls.append((value, attributes or {}))
 
 
+class Histogram:
+    def __init__(self) -> None:
+        self.calls: list[int] = []
+
+    def record(self, value: int, attributes: dict[str, Any] | None = None) -> None:
+        self.calls.append(value)
+
+
 class RecordingMeter:
     def __init__(self) -> None:
         self.counters: dict[str, Counter] = {}
+        self.histograms: dict[str, Histogram] = {}
 
     def create_counter(self, name: str, **_: object) -> Counter:
         counter = Counter()
         self.counters[name] = counter
         return counter
+
+    def create_histogram(self, name: str, **_: object) -> Histogram:
+        histogram = Histogram()
+        self.histograms[name] = histogram
+        return histogram
 
 
 def _observer(meter: RecordingMeter) -> CandidateFeedObserver:
@@ -63,6 +77,26 @@ def test_소비가_있으면_로그를_냅니다(caplog: Any) -> None:
         _observer(meter).report(FeedTickReport((FeedNoteReport(NOTE, drained=3),)))
 
     assert "drained=3" in caplog.text
+
+
+def test_주기_소요를_로그에_싣습니다(caplog: Any) -> None:
+    """**성공·건수만으로는 6초짜리 HTTP 지연이 안 보입니다.**"""
+    meter = RecordingMeter()
+    report = FeedTickReport((FeedNoteReport(NOTE, drained=3),), elapsed_ms=6000)
+
+    with caplog.at_level(logging.INFO):
+        _observer(meter).report(report)
+
+    assert "elapsed_ms=6000" in caplog.text
+
+
+def test_주기_소요를_지표로_남깁니다() -> None:
+    """로그는 활동이 있을 때만 나므로 분포는 지표가 들고 있어야 합니다."""
+    meter = RecordingMeter()
+
+    _observer(meter).report(FeedTickReport((), elapsed_ms=120))
+
+    assert meter.histograms["heymoa.candidate_feed.tick.duration"].calls == [120]
 
 
 def test_실패는_소비가_없어도_로그를_냅니다(caplog: Any) -> None:

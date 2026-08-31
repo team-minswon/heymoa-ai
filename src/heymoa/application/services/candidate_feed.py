@@ -5,7 +5,9 @@
 """
 
 import logging
+import time
 from collections import OrderedDict
+from collections.abc import Callable
 from dataclasses import dataclass
 
 from heymoa.application.dto.candidate_feed import CandidateOperationPage, FeedOperation
@@ -73,6 +75,12 @@ class FeedTickReport:
     notes: tuple[FeedNoteReport, ...] = ()
     discovery_error_type: str | None = None
     """활성 회의 목록을 못 읽은 자리입니다. 없으면 DB 장애가 정상 주기로 집계됩니다."""
+    elapsed_ms: int = 0
+    """주기 하나가 쓴 시간입니다.
+
+    **건수만으로는 느려진 것을 못 봅니다.** 회의를 차례로 도는 자리라 왕복 하나가 길어지면
+    나머지가 통째로 밀리는데, 소비한 행 수는 그대로입니다.
+    """
 
 
 class CandidateFeedService:
@@ -84,6 +92,7 @@ class CandidateFeedService:
         *,
         enabled: bool = True,
         max_suppressed: int = MAX_SUPPRESSED,
+        monotonic: Callable[[], float] = time.monotonic,
     ) -> None:
         self._feed = feed
         self._progress = progress
@@ -91,18 +100,25 @@ class CandidateFeedService:
         self._enabled = enabled
         self._repeated: OrderedDict[str, str] = OrderedDict()
         self._max_suppressed = max_suppressed
+        self._monotonic = monotonic
 
     async def tick(self) -> FeedTickReport:
         if not self._enabled:
             return FeedTickReport()
+        started = self._monotonic()
         try:
             positions = await self._progress.active()
         except Exception as error:  # noqa: BLE001
-            return FeedTickReport(discovery_error_type=type(error).__name__)
+            return FeedTickReport(
+                discovery_error_type=type(error).__name__, elapsed_ms=self._elapsed(started)
+            )
         reports = []
         for position in positions:
             reports.append(await self._isolated(position))
-        return FeedTickReport(tuple(reports))
+        return FeedTickReport(tuple(reports), elapsed_ms=self._elapsed(started))
+
+    def _elapsed(self, started: float) -> int:
+        return max(0, round((self._monotonic() - started) * 1000))
 
     async def _isolated(self, position: FeedPosition) -> FeedNoteReport:
         """회의 하나의 실패가 뒤 회의로 안 번지게 합니다.
