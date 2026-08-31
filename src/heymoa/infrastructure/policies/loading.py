@@ -26,6 +26,8 @@ from heymoa.application.policies.runtime import (
     IndexingPolicy,
     LiveLanePolicy,
     PromptFetchPolicy,
+    StreamingPolicy,
+    ToolsPolicy,
 )
 from heymoa.application.policies.sections import AnalysisPolicy
 
@@ -54,6 +56,8 @@ class Manifest(BaseModel):
     candidate_feed: CandidateFeedPolicy
     indexing: IndexingPolicy
     prompt_fetch: PromptFetchPolicy
+    tools: ToolsPolicy
+    streaming: StreamingPolicy
     policies: PolicyFiles
 
 
@@ -67,6 +71,8 @@ class Policies:
     candidate_feed: CandidateFeedPolicy
     indexing: IndexingPolicy
     prompt_fetch: PromptFetchPolicy
+    tools: ToolsPolicy
+    streaming: StreamingPolicy
     chat: ChatPolicy
     analysis: AnalysisPolicy
     live: LiveContextPolicy
@@ -97,6 +103,8 @@ def load_policies(path: Path | None = None) -> Policies:
         candidate_feed=manifest.candidate_feed,
         indexing=manifest.indexing,
         prompt_fetch=manifest.prompt_fetch,
+        tools=manifest.tools,
+        streaming=manifest.streaming,
         chat=_load(ChatPolicy, files.chat, beside),
         analysis=_load(AnalysisPolicy, files.analysis, beside),
         live=_load(LiveContextPolicy, files.live, beside),

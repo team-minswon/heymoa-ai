@@ -8,6 +8,8 @@ __all__ = [
     "IndexingPolicy",
     "LiveLanePolicy",
     "PromptFetchPolicy",
+    "StreamingPolicy",
+    "ToolsPolicy",
 ]
 
 
@@ -113,3 +115,27 @@ class CandidateFeedPolicy(BaseModel):
     max_suppressed: int = Field(gt=0)
     """로그 접기 상태를 담아 둘 회의 수입니다. **상한이 없으면 회의 수에 비례해 늡니다** —
     넘으면 오래 넣은 것부터 버리고, 밀려난 회의는 다음 실패를 한 번 더 낼 뿐입니다."""
+
+
+class ToolsPolicy(BaseModel):
+    """외부 provider(Linear·GitHub)를 부를 때의 상한입니다."""
+
+    model_config = ConfigDict(frozen=True)
+
+    http_timeout_seconds: float = Field(gt=0)
+    """한 번의 외부 호출 상한입니다. 넘으면 그 도구만 실패로 접히고 턴은 이어집니다."""
+
+
+KEEPALIVE_MAX_SECONDS = 15.0
+"""계약이 정한 keepalive 상한입니다. **넘기면 대기 중 스트림이 끊깁니다** —
+server 의 유휴 read timeout 이 60초이고, 계약이 comment 간격을 이 값 이하로 못박습니다."""
+
+
+class StreamingPolicy(BaseModel):
+    """SSE 로 흘려보낼 때의 간격입니다."""
+
+    model_config = ConfigDict(frozen=True)
+
+    keepalive_interval_seconds: float = Field(gt=0, le=KEEPALIVE_MAX_SECONDS)
+    """이벤트가 뜸할 때 comment 를 흘리는 간격입니다. 늘리려면 계약과 server 의 read
+    timeout 을 같이 봅니다."""

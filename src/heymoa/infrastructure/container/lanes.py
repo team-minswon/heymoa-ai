@@ -18,6 +18,7 @@ from heymoa.infrastructure.agent.analysis.analyzer import LangGraphAnalyzer
 from heymoa.infrastructure.agent.chatbot.runner import LangGraphAgentRunner
 from heymoa.infrastructure.container.adapters import build_embeddings_source
 from heymoa.infrastructure.container.config import Settings
+from heymoa.infrastructure.external.http import Transport
 from heymoa.infrastructure.llm.measure import TiktokenMeasure
 from heymoa.infrastructure.llm.prompts import (
     PromptSource,
@@ -115,7 +116,7 @@ def build_chat(
         models,
         prompts,
         default_catalog(),
-        ToolDeps(search=search),
+        ToolDeps(search=search, external=Transport(policies.tools.http_timeout_seconds)),
         TurnScopedContexts(
             HttpContextSource(server, settings.server.internal_token.get_secret_value())
         ),

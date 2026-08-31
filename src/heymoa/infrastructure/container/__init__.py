@@ -19,6 +19,7 @@ from sqlalchemy.ext.asyncio import AsyncEngine
 
 from heymoa.application.interfaces.live.classifier import ContextClassifier
 from heymoa.application.policies.callback import TrustedOrigins
+from heymoa.application.policies.runtime import StreamingPolicy
 from heymoa.application.services.chat_message import ChatMessageService
 from heymoa.application.services.transcript_analysis import TranscriptAnalysisService
 from heymoa.infrastructure import observability
@@ -86,6 +87,9 @@ class Container:
     context_classifier: ContextClassifier
     callback_origins: TrustedOrigins
     """어느 주소로 알려도 되는지입니다. 라우트가 접수 단계에서 이것으로 거릅니다."""
+
+    streaming: StreamingPolicy
+    """SSE 를 얼마나 뜸하게 둬도 되는지입니다."""
 
 
 @asynccontextmanager
@@ -246,4 +250,5 @@ def _assemble(
         callback_origins=TrustedOrigins.of(
             settings.server.callback_origins, settings.server.internal_token.get_secret_value()
         ),
+        streaming=policies.streaming,
     )

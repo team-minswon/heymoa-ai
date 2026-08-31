@@ -4,9 +4,12 @@
 여기 있는 것은 "정상적인 정책"입니다.
 """
 
+from typing import Any
+
 from heymoa.application.policies.chat import ChatPolicy
 from heymoa.application.policies.sections import AnalysisLimits, AnalysisPolicy, SectionPolicy
 from heymoa.domain.entities.analysis import MAX_EVIDENCE
+from heymoa.infrastructure.external.http import Transport
 from heymoa.infrastructure.policies.loading import load_policies
 
 __all__ = [
@@ -91,3 +94,15 @@ MAX_CONTEXT_SEGMENTS = load_policies().live.max_context_segments
 
 LANE = load_policies().lane
 """배포와 같은 실시간 lane 예산입니다. 테스트가 따로 정하면 실제와 다른 조건이 됩니다."""
+
+TOOLS = load_policies().tools
+"""배포와 같은 외부 도구 상한입니다."""
+
+
+def transport(handler: Any = None) -> Transport:
+    """배포와 같은 상한을 쥔 외부 호출 자리입니다. `handler` 로 응답을 갈아끼웁니다."""
+    return Transport(TOOLS.http_timeout_seconds, handler)
+
+
+STREAMING = load_policies().streaming
+"""배포와 같은 SSE 간격입니다."""

@@ -14,6 +14,7 @@ from heymoa.application.policies.callback import TrustedOrigins
 from heymoa.presentation.app import create_app
 from heymoa.presentation.dependencies import STATE_KEY
 from heymoa.presentation.services import Services
+from tests.factories.policies import STREAMING
 
 __all__ = ["Analyze", "SERVER_ORIGIN", "app_with"]
 
@@ -49,6 +50,7 @@ def app_with(
         analyze=analyze or Analyze(),  # type: ignore[arg-type]
         chat=chat,
         callback_origins=TrustedOrigins.of(origins, TOKEN),
+        streaming=STREAMING,
     )
 
     @asynccontextmanager

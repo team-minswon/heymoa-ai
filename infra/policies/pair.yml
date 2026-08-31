@@ -45,6 +45,12 @@ prompt_fetch:
   max_retries: 1
   audit_interval_seconds: 600
 
+tools:
+  http_timeout_seconds: 15.0
+
+streaming:
+  keepalive_interval_seconds: 15.0
+
 policies:
   chat: profiles.yml
   analysis: sections.yml

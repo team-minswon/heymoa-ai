@@ -6,8 +6,10 @@
 from pathlib import Path
 
 import pytest
+from pydantic import ValidationError
 
 from heymoa.application.policies.nodes import Capability, Effort
+from heymoa.application.policies.runtime import StreamingPolicy
 from heymoa.infrastructure.policies import loading
 from heymoa.infrastructure.policies.loading import load_policies
 
@@ -123,3 +125,18 @@ def test_후보_피드_페이지와_배치가_정책에서_온다() -> None:
     feed = load_policies().candidate_feed
 
     assert (feed.page_limit, feed.max_pages, feed.embedding_batch) == (100, 5, 64)
+
+
+def test_외부_도구_호출_상한이_정책에서_온다() -> None:
+    assert load_policies().tools.http_timeout_seconds == 15.0
+
+
+def test_keepalive_간격이_정책에서_온다() -> None:
+    assert load_policies().streaming.keepalive_interval_seconds == 15.0
+
+
+def test_계약_상한을_넘는_keepalive_는_거절한다() -> None:
+    """**server 의 유휴 read timeout 이 60초입니다.** 계약이 15초 이하로 못박은 값이라,
+    넘겨 두면 대기 중 스트림이 끊깁니다."""
+    with pytest.raises(ValidationError):
+        StreamingPolicy(keepalive_interval_seconds=15.1)

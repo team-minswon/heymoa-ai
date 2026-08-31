@@ -13,13 +13,13 @@ import httpx
 from langgraph.checkpoint.postgres.aio import AsyncPostgresSaver
 
 from heymoa.application.policies.callback import TrustedOrigins
+from heymoa.application.policies.runtime import StreamingPolicy
 from heymoa.application.services.chat_message import ChatMessageService
 from heymoa.application.services.transcript_analysis import TranscriptAnalysisService
 from heymoa.application.services.transcript_indexing import TranscriptIndexingService
 from heymoa.application.services.turn_context import TurnScopedContexts
 from heymoa.infrastructure.agent.analysis.analyzer import LangGraphAnalyzer
 from heymoa.infrastructure.agent.chatbot.runner import LangGraphAgentRunner
-from heymoa.infrastructure.external.http import Transport
 from heymoa.infrastructure.llm.measure import TiktokenMeasure
 from heymoa.infrastructure.llm.prompts import StaticPrompts
 from heymoa.infrastructure.llm.registry import ModelRegistry
@@ -43,7 +43,7 @@ from heymoa.infrastructure.tools import default_catalog
 from heymoa.infrastructure.tools.catalog import ToolDeps
 from heymoa.presentation.app import create_app
 from heymoa.presentation.services import Services
-from tests.factories.policies import POOL
+from tests.factories.policies import POOL, STREAMING, transport
 
 __all__ = [
     "SERVER_ORIGIN",
@@ -115,6 +115,7 @@ async def assembled(
     callback: httpx.AsyncBaseTransport | None = None,
     external: httpx.AsyncBaseTransport | None = None,
     analyzer: Any = None,
+    streaming: StreamingPolicy = STREAMING,
 ) -> AsyncGenerator[Services]:
     """`container()`가 엮는 것을 같은 순서로 엮습니다. 밖으로 나가는 넷만 대역입니다."""
     engine = create_engine(database_url, POOL)
@@ -138,6 +139,7 @@ async def assembled(
             embeddings,
             external,
             analyzer,
+            streaming,
         )
     finally:
         await notifier_client.aclose()
@@ -155,6 +157,7 @@ def _services(
     embeddings: Any,
     external: httpx.AsyncBaseTransport | None,
     analyzer: Any,
+    streaming: StreamingPolicy,
 ) -> Services:
     models = _FixedRegistry(model)
     prompts = StaticPrompts(load_policies().prompt_fallbacks)
@@ -167,7 +170,7 @@ def _services(
         models,
         prompts,
         default_catalog(),
-        ToolDeps(search=search, external=Transport(external)),
+        ToolDeps(search=search, external=transport(external)),
         TurnScopedContexts(HttpContextSource(client, TOKEN)),
         checkpointer,
         list,
@@ -186,6 +189,7 @@ def _services(
         ),
         chat=ChatMessageService(runner, PgTurnLock(engine)),
         callback_origins=TrustedOrigins.of((SERVER_ORIGIN,), TOKEN),
+        streaming=streaming,
     )
 
 

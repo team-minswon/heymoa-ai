@@ -25,6 +25,7 @@ from heymoa.infrastructure.tools.catalog import TRUNCATED, ToolCatalog, ToolDeps
 from heymoa.infrastructure.tools.notes import MAX_NOTE_CHARS, SPECS, build_notes_read
 from tests.factories.chat import context as turn_context
 from tests.factories.notes import SPOKEN, TITLE, brief, snapshot, workspace
+from tests.factories.policies import transport
 
 LIMIT = notes.MAX_SUMMARY_CHARS
 MARKER = notes.SUMMARY_CLIPPED
@@ -92,7 +93,7 @@ async def tool_message(note: NoteSnapshot) -> ToolMessage:
         "name": "notes_read",
         "args": {"note_id": note.note_id, "runtime": runtime},
     }
-    message = await build_notes_read(ToolDeps(search=None)).ainvoke(call)  # type: ignore[arg-type]
+    message = await build_notes_read(ToolDeps(search=None, external=transport())).ainvoke(call)  # type: ignore[arg-type]
     assert isinstance(message, ToolMessage)
     return message
 
