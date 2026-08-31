@@ -1,0 +1,218 @@
+"""후보 피드 어댑터 — 계약 밖 응답을 어느 실패로 바꾸는가.
+
+**갈래를 틀리면 격리가 안 됩니다.** 5xx 를 계약 위반으로 올리면 그 회의가 매 주기 같은
+오류로 재시도하고, 계약 위반을 재시도로 올리면 깨진 응답을 영원히 다시 받습니다.
+파싱이 통째로 실패한 것을 빈 페이지로 넘기면 커서만 앞서고 후보가 조용히 사라집니다.
+"""
+
+from copy import deepcopy
+from typing import Any
+
+import httpx
+import pytest
+
+from heymoa.application.dto.candidate_feed import CandidateOperationPage
+from heymoa.application.identifiers.tsid import parse_tsid
+from heymoa.application.interfaces.live.errors import (
+    LiveAuthError,
+    LiveContractError,
+    LiveRetryableError,
+    LiveSnapshotStoppedError,
+)
+from heymoa.infrastructure.server.candidate_feed import MAX_LIMIT, HttpCandidateFeed
+
+NOTE_ID = "0K9GVJT2C4Q2A"
+CANDIDATE_ID = "0K9GVJT2C4Q2B"
+OTHER_CANDIDATE_ID = "0K9GVJT2C4Q2D"
+SEGMENT_ID = "0K9GVJT2C4Q2C"
+
+EVIDENCE: dict[str, Any] = {
+    "segmentId": SEGMENT_ID,
+    "sequence": 8,
+    "role": "SUPPORTS",
+}
+
+REVISION: dict[str, Any] = {
+    "candidateId": CANDIDATE_ID,
+    "revision": 1,
+    "kind": "DECISION",
+    "status": "OPEN",
+    "closeReason": None,
+    "content": "금요일에 배포한다",
+    "createdSequence": 8,
+    "evidence": [EVIDENCE],
+}
+
+OPERATION: dict[str, Any] = {
+    "cursor": "1024",
+    "operation": "CREATE",
+    "candidateId": CANDIDATE_ID,
+    "revisions": [REVISION],
+    "addedEvidenceRevision": None,
+    "addedEvidence": [],
+}
+
+
+def _body(*operations: dict[str, Any]) -> dict[str, Any]:
+    return {"success": True, "data": {"operations": list(operations)}, "error": None}
+
+
+def _error(code: str) -> dict[str, Any]:
+    return {
+        "success": False,
+        "data": None,
+        "error": {"code": code, "message": "실패했습니다.", "details": None},
+    }
+
+
+def _feed(body: dict[str, Any], status: int = 200) -> tuple[HttpCandidateFeed, list[httpx.Request]]:
+    seen: list[httpx.Request] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen.append(request)
+        return httpx.Response(status, json=body)
+
+    client = httpx.AsyncClient(transport=httpx.MockTransport(handler), base_url="http://server")
+    return HttpCandidateFeed(client), seen
+
+
+def _broken() -> tuple[HttpCandidateFeed, list[httpx.Request]]:
+    seen: list[httpx.Request] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen.append(request)
+        raise httpx.ConnectError("커넥션이 없습니다", request=request)
+
+    client = httpx.AsyncClient(transport=httpx.MockTransport(handler), base_url="http://server")
+    return HttpCandidateFeed(client), seen
+
+
+async def _operations(
+    feed: HttpCandidateFeed, *, since: str | None = "1000", limit: int = 100
+) -> CandidateOperationPage:
+    return await feed.operations(parse_tsid(NOTE_ID), since=since, limit=limit)
+
+
+async def test_커서와_상한을_질의로_보냅니다() -> None:
+    feed, seen = _feed(_body())
+
+    await _operations(feed)
+
+    assert seen[0].url.query == b"limit=100&since=1000"
+
+
+async def test_커서가_없으면_질의에_안_싣습니다() -> None:
+    """`since` 를 빈 값으로 보내면 계약의 패턴 검사에 걸려 400 입니다."""
+    feed, seen = _feed(_body())
+
+    await _operations(feed, since=None)
+
+    assert seen[0].url.query == b"limit=100"
+
+
+async def test_한_operation이_여러_후보의_revision을_실어_옵니다() -> None:
+    """RESOLVE 가 그 경로입니다 — 질문을 닫는 revision 뒤에 결과 후보들이 옵니다."""
+    resolved = deepcopy(REVISION) | {"candidateId": OTHER_CANDIDATE_ID, "revision": 2}
+    feed, _ = _feed(_body(deepcopy(OPERATION) | {"revisions": [REVISION, resolved]}))
+
+    page = await _operations(feed)
+
+    assert [str(item.candidate_id) for item in page.operations[0].revisions] == [
+        CANDIDATE_ID,
+        OTHER_CANDIDATE_ID,
+    ]
+
+
+async def test_5xx는_다시_시도할_실패입니다() -> None:
+    feed, _ = _feed(_error("INTERNAL"), 503)
+
+    with pytest.raises(LiveRetryableError):
+        await _operations(feed)
+
+
+async def test_전송_실패는_다시_시도할_실패입니다() -> None:
+    feed, _ = _broken()
+
+    with pytest.raises(LiveRetryableError):
+        await _operations(feed)
+
+
+async def test_401은_자격_증명_실패입니다() -> None:
+    """계약 위반으로 올리면 자격 증명이 고쳐질 때까지 매 주기 같은 오류를 냅니다."""
+    feed, _ = _feed(_error("UNAUTHORIZED"), 401)
+
+    with pytest.raises(LiveAuthError):
+        await _operations(feed)
+
+
+async def test_사라진_note는_멈춘_회의로_봅니다() -> None:
+    """discovery 와 이 호출 사이에 노트가 지워질 수 있습니다."""
+    feed, _ = _feed(_error("NOTE_NOT_FOUND"), 404)
+
+    with pytest.raises(LiveSnapshotStoppedError):
+        await _operations(feed)
+
+
+async def test_404인데_error_code가_다르면_계약_위반입니다() -> None:
+    feed, _ = _feed(_error("BAD_REQUEST"), 404)
+
+    with pytest.raises(LiveContractError):
+        await _operations(feed)
+
+
+async def test_모르는_필드가_오면_계약_위반입니다() -> None:
+    """조용히 무시하면 server 가 뜻을 바꾼 것을 우리만 모릅니다."""
+    feed, _ = _feed(_body(deepcopy(OPERATION) | {"supersededBy": "1025"}))
+
+    with pytest.raises(LiveContractError):
+        await _operations(feed)
+
+
+async def test_필수_필드가_빠지면_계약_위반입니다() -> None:
+    revision = {key: value for key, value in REVISION.items() if key != "createdSequence"}
+    feed, _ = _feed(_body(deepcopy(OPERATION) | {"revisions": [revision]}))
+
+    with pytest.raises(LiveContractError):
+        await _operations(feed)
+
+
+async def test_모르는_근거_역할은_계약_위반입니다() -> None:
+    """열거형 밖의 값을 통과시키면 `EvidenceRole` 변환이 뒤에서 터집니다."""
+    revision = deepcopy(REVISION) | {"evidence": [EVIDENCE | {"role": "IMPLIES"}]}
+    feed, _ = _feed(_body(deepcopy(OPERATION) | {"revisions": [revision]}))
+
+    with pytest.raises(LiveContractError):
+        await _operations(feed)
+
+
+async def test_근거만_있고_대상_revision이_없으면_계약_위반입니다() -> None:
+    """어느 revision 에 붙일지 모르는 근거는 색인에 넣을 자리가 없습니다."""
+    feed, _ = _feed(_body(deepcopy(OPERATION) | {"addedEvidence": [EVIDENCE]}))
+
+    with pytest.raises(LiveContractError):
+        await _operations(feed)
+
+
+async def test_대상_revision만_있고_근거가_없으면_계약_위반입니다() -> None:
+    feed, _ = _feed(_body(deepcopy(OPERATION) | {"addedEvidenceRevision": 1}))
+
+    with pytest.raises(LiveContractError):
+        await _operations(feed)
+
+
+async def test_요청한_수보다_많이_오면_계약_위반입니다() -> None:
+    """페이지가 넘치면 커서 전진 규칙(상한 미만이면 끝)이 거짓말을 합니다."""
+    second = deepcopy(OPERATION) | {"cursor": "1025"}
+    feed, _ = _feed(_body(OPERATION, second))
+
+    with pytest.raises(LiveContractError):
+        await _operations(feed, limit=1)
+
+
+async def test_계약_상한을_넘는_limit은_보내기_전에_막습니다() -> None:
+    feed, seen = _feed(_body())
+
+    with pytest.raises(LiveContractError):
+        await _operations(feed, limit=MAX_LIMIT + 1)
+
+    assert seen == []
