@@ -96,11 +96,10 @@ def _operation(body: FeedOperationBody, path: str) -> FeedOperation:
         # 빈 행은 발행하지 않는다는 계약입니다. 받아 넘기면 커서만 앞섭니다.
         raise LiveContractError(f"{path}: {body.operation}이 revision을 만드는 모양이 아닙니다")
     # **대상과 revision 이 맞아야 합니다.** 안 맞으면 남의 후보를 이 행으로 갱신하고
-    # 커서만 앞섭니다. 여러 후보를 건드리는 것은 RESOLVE 뿐입니다 — 질문을 닫는 revision
-    # 뒤에 결과 후보 revision 들이 옵니다.
-    if body.operation != _RESOLVE and any(
-        item.candidate_id != body.candidate_id for item in body.revisions
-    ):
+    # 커서만 앞섭니다. 여러 후보를 건드리는 것은 RESOLVE 뿐입니다.
+    if body.operation == _RESOLVE:
+        _check_closing(body, path)
+    elif any(item.candidate_id != body.candidate_id for item in body.revisions):
         raise LiveContractError(f"{path}: {body.operation}에 다른 후보의 revision이 실렸습니다")
     return FeedOperation(
         cursor=body.cursor,
@@ -109,6 +108,19 @@ def _operation(body: FeedOperationBody, path: str) -> FeedOperation:
         added_evidence_revision=body.added_evidence_revision,
         added_evidence=tuple(_evidence(item, path) for item in body.added_evidence),
     )
+
+
+def _check_closing(body: FeedOperationBody, path: str) -> None:
+    """RESOLVE 의 첫 revision 이 대상 질문을 닫는 것인지 봅니다.
+
+    **여러 후보를 허용한다고 대조까지 면제하면 안 됩니다.** 종결 revision 이 빠지면
+    그 질문은 색인에서 계속 열린 채로 남아 결과 후보와 나란히 shortlist 에 섭니다.
+    """
+    closing = body.revisions[0]
+    if closing.candidate_id != body.candidate_id:
+        raise LiveContractError(f"{path}: RESOLVE의 첫 revision이 대상 후보가 아닙니다")
+    if closing.status != CandidateStatus.CLOSED or closing.close_reason != CloseReason.RESOLVED:
+        raise LiveContractError(f"{path}: RESOLVE가 대상 질문을 RESOLVED로 안 닫습니다")
 
 
 def _revision(body: FeedRevisionBody, path: str) -> FeedRevision:

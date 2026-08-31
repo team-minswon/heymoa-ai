@@ -54,6 +54,22 @@ OPERATION: dict[str, Any] = {
 }
 
 
+CLOSING: dict[str, Any] = {
+    **REVISION,
+    "kind": "QUESTION",
+    "status": "CLOSED",
+    "closeReason": "RESOLVED",
+}
+"""RESOLVE 가 첫 자리에 싣는 revision 입니다 — 답을 얻어 닫히는 그 질문입니다."""
+
+
+def _resolve(*revisions: dict[str, Any]) -> dict[str, Any]:
+    row = deepcopy(OPERATION)
+    row["operation"] = "RESOLVE"
+    row["revisions"] = list(revisions)
+    return row
+
+
 def _body(*operations: dict[str, Any]) -> dict[str, Any]:
     return {"success": True, "data": {"operations": list(operations)}, "error": None}
 
@@ -114,9 +130,7 @@ async def test_커서가_없으면_질의에_안_싣습니다() -> None:
 async def test_한_operation이_여러_후보의_revision을_실어_옵니다() -> None:
     """RESOLVE 가 그 경로입니다 — 질문을 닫는 revision 뒤에 결과 후보들이 옵니다."""
     resolved = deepcopy(REVISION) | {"candidateId": OTHER_CANDIDATE_ID, "revision": 2}
-    feed, _ = _feed(
-        _body(deepcopy(OPERATION) | {"operation": "RESOLVE", "revisions": [REVISION, resolved]})
-    )
+    feed, _ = _feed(_body(_resolve(CLOSING, resolved)))
 
     page = await _operations(feed)
 
@@ -332,11 +346,36 @@ async def test_AMEND에_남의_후보_revision이_오면_계약_위반입니다(
 
 async def test_RESOLVE는_여러_후보의_revision을_허용합니다() -> None:
     """질문을 닫는 revision 뒤에 결과 후보 revision 들이 옵니다."""
-    row = deepcopy(OPERATION)
-    row["operation"] = "RESOLVE"
-    row["revisions"] = [REVISION, {**REVISION, "candidateId": OTHER_CANDIDATE_ID}]
-    feed, _ = _feed(_body(row))
+    feed, _ = _feed(_body(_resolve(CLOSING, {**REVISION, "candidateId": OTHER_CANDIDATE_ID})))
 
     page = await _operations(feed)
 
     assert len(page.operations[0].revisions) == 2
+
+
+async def test_RESOLVE의_첫_revision이_대상_질문이_아니면_계약_위반입니다() -> None:
+    """**대조를 통째로 면제하면 남의 후보가 첫 자리에 실려도 통과합니다.**"""
+    feed, _ = _feed(_body(_resolve({**CLOSING, "candidateId": OTHER_CANDIDATE_ID}, REVISION)))
+
+    with pytest.raises(LiveContractError):
+        await _operations(feed)
+
+
+@pytest.mark.parametrize(
+    "closing",
+    [
+        {"status": "OPEN", "closeReason": None},
+        {"status": "CLOSED", "closeReason": "RETRACTED"},
+    ],
+)
+async def test_RESOLVE가_대상_질문을_RESOLVED로_안_닫으면_계약_위반입니다(
+    closing: dict[str, Any],
+) -> None:
+    """**종결 revision 이 빠지면 그 질문이 색인에서 계속 열린 채로 남습니다.**
+
+    결과 후보만 늘고 답을 얻은 질문이 shortlist 에 계속 서서, 같은 질문이 다시 분류됩니다.
+    """
+    feed, _ = _feed(_body(_resolve({**CLOSING, **closing})))
+
+    with pytest.raises(LiveContractError):
+        await _operations(feed)
