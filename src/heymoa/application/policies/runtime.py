@@ -38,6 +38,21 @@ class LiveLanePolicy(BaseModel):
     time_threshold_seconds: float = Field(gt=0)
     poll_interval_seconds: float = Field(gt=0)
 
+    cycle_deadline_seconds: float = Field(gt=0)
+    """회의 하나의 cycle 상한입니다. **모델 호출을 포함한 전체를 자릅니다** —
+    넘으면 예외가 아니라 durable 전이를 되돌리고, 다음 cycle 이 같은 구간을 다시 잡습니다."""
+
+    reconciliation_seconds: float = Field(gt=0)
+    """되돌림을 원장에 남기는 데 주는 상한입니다. 취소가 와도 이 구간은 끝까지 갑니다."""
+
+    unit_record_seconds: float = Field(gt=0)
+    """표준 단위 기록에 주는 상한입니다. insert 하나라 ~ms 이고, 넘으면 기록만 실패로
+    접히고 apply 결과는 그대로 섭니다."""
+
+    max_republish_failures: int = Field(gt=0)
+    """같은 attempt 를 몇 번까지 다시 밀어 보나입니다. 넘으면 그 구간을 포기하고
+    전진시킵니다 — 미해결 attempt 가 남으면 그 note 의 다음 batch 가 영원히 안 시작합니다."""
+
 
 class IndexingPolicy(BaseModel):
     """전사를 어떻게 쪼개 색인하나입니다."""

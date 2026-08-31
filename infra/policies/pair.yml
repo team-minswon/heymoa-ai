@@ -22,6 +22,10 @@ live:
   token_threshold: 150
   time_threshold_seconds: 15.0
   poll_interval_seconds: 1.0
+  cycle_deadline_seconds: 8.0
+  reconciliation_seconds: 1.0
+  unit_record_seconds: 1.0
+  max_republish_failures: 3
 
 indexing:
   max_chunk_size: 500

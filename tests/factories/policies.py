@@ -88,3 +88,6 @@ POOL = load_policies().database
 
 MAX_CONTEXT_SEGMENTS = load_policies().live.max_context_segments
 """배포와 같은 폭입니다. 넓게 주면 shortlist 와 렌더 입력이 실제보다 넓어집니다."""
+
+LANE = load_policies().lane
+"""배포와 같은 실시간 lane 예산입니다. 테스트가 따로 정하면 실제와 다른 조건이 됩니다."""

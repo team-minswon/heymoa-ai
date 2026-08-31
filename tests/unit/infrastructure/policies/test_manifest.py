@@ -57,33 +57,8 @@ def test_임베딩은_아무_기능도_요구하지_않는다() -> None:
     assert load_policies().gateway.embedding.required_capabilities() == frozenset()
 
 
-_MANIFEST = """
-gateway:
-  request_timeout_seconds: 120
-  allowed_providers: [openai]
-  embedding:
-    model: openai/text-embedding-3-small
-    timeout_seconds: 20
-    max_chunk_size: 500
-database:
-  pool_size: 5
-  max_overflow: 10
-live:
-  max_concurrency: 4
-  token_threshold: 150
-  time_threshold_seconds: 15.0
-  poll_interval_seconds: 1.0
-indexing:
-  max_chunk_size: 500
-prompt_fetch:
-  timeout_seconds: 2
-  max_retries: 1
-policies:
-  chat: profiles.yml
-  analysis: sections.yml
-  live: live.yml
-  prompts: prompts.yml
-"""
+_MANIFEST = (_PACKAGED / "heymoa.yml").read_text("utf-8")
+"""**패키지에 담긴 것을 그대로 읽습니다.** 사본을 두면 절이 늘 때마다 여기가 낡습니다."""
 
 
 def test_분석_섹션은_구조화_출력을_요구한다() -> None:
@@ -114,3 +89,18 @@ def test_임베딩은_기동_대조_대상에_안_들어간다() -> None:
 def test_패키지_manifest_의_허용_provider_가_채워져_있다() -> None:
     """**비어 있으면 기동이 통째로 막힙니다.** 이 모델을 실제로 라우팅해 주는 곳입니다."""
     assert load_policies().gateway.allowed_providers == ("openai", "azure")
+
+
+def test_실시간_cycle_예산이_정책에서_온다() -> None:
+    """데드라인이 cycle 전체를 자릅니다. 운영이 코드 없이 바꿔야 하는 값입니다."""
+    lane = load_policies().lane
+
+    assert (lane.cycle_deadline_seconds, lane.reconciliation_seconds) == (8.0, 1.0)
+
+
+def test_실시간_재시도_한도가_정책에서_온다() -> None:
+    assert load_policies().lane.max_republish_failures == 3
+
+
+def test_표준_단위_기록_상한이_정책에서_온다() -> None:
+    assert load_policies().lane.unit_record_seconds == 1.0

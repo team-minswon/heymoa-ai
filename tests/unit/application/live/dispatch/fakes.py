@@ -10,6 +10,7 @@ from heymoa.application.interfaces.live.source import LiveSource
 from heymoa.application.interfaces.locking import SingleFlight
 from heymoa.application.interfaces.transcript_units import BatchUnit, TranscriptUnits
 from heymoa.application.services.live_dispatch.deadlines import Deadline
+from tests.factories.policies import LANE
 from tests.unit.application.live.dispatch.data import *
 
 
@@ -185,8 +186,6 @@ def _service(
     units: TranscriptUnits | None = None,
     enabled: bool = True,
     max_concurrency: int = 4,
-    token_threshold: int = 150,
-    time_threshold_seconds: float = 15.0,
 ) -> LiveDispatchService:
     return LiveDispatchService(
         source or FakeLiveSource((_discovery(),), {NOTE: _page()}),
@@ -203,9 +202,8 @@ def _service(
         deadline=deadlines or _Deadlines(),
         reconciliation_deadline=reconcile_deadlines or _reconciliation_deadline,
         enabled=enabled,
+        lane=LANE,
         max_concurrency=max_concurrency,
-        token_threshold=token_threshold,
-        time_threshold_seconds=time_threshold_seconds,
     )
 
 

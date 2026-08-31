@@ -31,6 +31,11 @@ live:
   token_threshold: 150
   time_threshold_seconds: 15.0
   poll_interval_seconds: 1.0
+  # cycle 전체(모델 호출 포함)를 자르는 하드 데드라인과, 되돌림을 원장에 남길 여유입니다.
+  cycle_deadline_seconds: 8.0
+  reconciliation_seconds: 1.0
+  unit_record_seconds: 1.0
+  max_republish_failures: 3
 
 # 전사 색인입니다.
 indexing:

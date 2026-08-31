@@ -69,9 +69,8 @@ def live_dispatch(
         tokenizer,
         PgSingleFlight(engine),
         PgTranscriptUnits(session_factory),
+        lane=lane,
         max_concurrency=_live_concurrency(lane, policies.database),
-        token_threshold=lane.token_threshold,
-        time_threshold_seconds=lane.time_threshold_seconds,
     )
     return LiveDispatchWorker(
         service,
