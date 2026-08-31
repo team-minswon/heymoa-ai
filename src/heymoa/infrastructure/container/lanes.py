@@ -87,7 +87,11 @@ def candidate_feed(
     service = CandidateFeedService(
         HttpCandidateFeed(server),
         PgLiveFeedProgress(session_factory),
-        PgContextIndex(session_factory, build_embeddings_source(settings, policies)),
+        PgContextIndex(
+            session_factory,
+            build_embeddings_source(settings, policies),
+            policies.indexing.revival_batches,
+        ),
         feed_policy=policies.candidate_feed,
     )
     return CandidateFeedWorker(

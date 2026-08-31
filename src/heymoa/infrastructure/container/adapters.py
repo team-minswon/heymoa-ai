@@ -76,7 +76,9 @@ def build_context_index(
 ) -> PgContextIndex:
     """선별이 읽는 쪽과 피드가 쓰는 쪽이 같은 표라 구현이 하나입니다."""
     return PgContextIndex(
-        create_session_factory(engine), build_embeddings_source(settings, policies)
+        create_session_factory(engine),
+        build_embeddings_source(settings, policies),
+        policies.indexing.revival_batches,
     )
 
 

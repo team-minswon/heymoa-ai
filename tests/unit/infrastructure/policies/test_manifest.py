@@ -113,6 +113,11 @@ def test_색인_상한이_정책에서_온다() -> None:
     assert load_policies().indexing.timeout_seconds == 60.0
 
 
+def test_되살리기가_볼_배치_수가_정책에서_온다() -> None:
+    """상한이 없으면 축이 아니라 전역 재정렬이 됩니다. 운영이 코드 없이 재는 값입니다."""
+    assert load_policies().indexing.revival_batches == 5
+
+
 def test_프롬프트_대조_주기가_정책에서_온다() -> None:
     assert load_policies().prompt_fetch.audit_interval_seconds == 600
 

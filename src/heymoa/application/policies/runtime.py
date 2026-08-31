@@ -70,7 +70,7 @@ class LiveLanePolicy(BaseModel):
 
 
 class IndexingPolicy(BaseModel):
-    """전사를 어떻게 쪼개 색인하나입니다."""
+    """전사와 후보를 어떻게 색인하고 되읽나입니다."""
 
     model_config = ConfigDict(frozen=True)
 
@@ -79,6 +79,13 @@ class IndexingPolicy(BaseModel):
 
     timeout_seconds: float = Field(gt=0)
     """색인이 늘어져도 이만큼만 기다립니다. 넘으면 요약은 나가고 그 노트만 검색에서 빠집니다."""
+
+    revival_batches: int = Field(gt=0)
+    """되살리기에 볼 과거 배치 수입니다.
+
+    **상한이 없으면 축이 아니라 전역 재정렬이 됩니다.** 한 번이라도 배치에 실린 후보가
+    전부 순위를 받으면 RRF 에서 이 축이 나머지를 희석합니다. 가장 닮은 순간 몇 개만 봅니다.
+    """
 
 
 class PromptFetchPolicy(BaseModel):
