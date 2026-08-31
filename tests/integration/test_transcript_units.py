@@ -4,6 +4,7 @@
 그 경로이고, 두 벌이 들어가면 검색이 같은 말을 두 번 냅니다.
 """
 
+import asyncio
 from collections.abc import AsyncIterator, Iterator
 
 import pytest
@@ -149,6 +150,21 @@ def _chunk_row(url: str) -> None:
             {"n": str(NOTE), "s": str(SEGMENT)},
         )
     engine.dispose()
+
+
+async def test_재색인이_잠금을_쥐면_기록이_기다립니다(units: PgTranscriptUnits, empty: str) -> None:
+    """**가시성 검사만으로는 미커밋 창을 못 막습니다.**
+
+    `reindex` 가 옛 행을 지우고 새 조각을 넣는 사이는 아직 커밋 전이라, 그때 들어온
+    배치는 CHUNK 를 못 보고 통과합니다. 같은 per-note 잠금을 잡아야 둘이 한 줄로 섭니다.
+    """
+    blocker = create_engine(empty)
+    with blocker.begin() as conn:
+        conn.execute(text("SELECT pg_advisory_xact_lock(hashtext(:n))"), {"n": str(NOTE)})
+
+        with pytest.raises(TimeoutError):
+            await asyncio.wait_for(units.record_batch(_unit()), timeout=0.5)
+    blocker.dispose()
 
 
 async def test_CHUNK가_정본이면_늦은_배치를_안_넣습니다(

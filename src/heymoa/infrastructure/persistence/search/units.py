@@ -37,6 +37,9 @@ _RECORD_BATCH = text(
 배치를 넣으면 그 노트의 전사가 두 벌 검색됩니다. 잠금 대신 이 조건으로 직렬화합니다.
 """
 
+_NOTE_LOCK = text("SELECT pg_advisory_xact_lock(hashtext(:note_id))")
+"""회의 하나의 단위 표를 고치는 자리를 한 줄로 세웁니다 (`PgTranscriptIndex.reindex` 와 같은 키)."""
+
 _CHUNK_EXISTS = text(
     "SELECT EXISTS (SELECT 1 FROM transcript_units "  # noqa: S608
     f"WHERE note_id = CAST(:note_id AS text) AND kind = '{UnitKind.CHUNK.value}')"
@@ -57,6 +60,11 @@ class PgTranscriptUnits(TranscriptUnits):
             "attributes": json.dumps({"run_key": unit.run_key}),
         }
         async with self._session_factory() as session, session.begin():
+            # **`reindex` 와 같은 잠금입니다.** 가시성 검사만으로는 커터가 옛 행을 지우고
+            # 새 조각을 넣는 미커밋 창을 못 막습니다 — 그 사이에 들어온 배치는 CHUNK 를
+            # 못 보고 통과합니다. 커터는 회의당 한 번이고 이 삽입은 ~ms 라 경합 비용이
+            # 사실상 없습니다.
+            await session.execute(_NOTE_LOCK, {"note_id": params["note_id"]})
             if await session.scalar(_RECORD_BATCH, params) is not None:
                 return True
             # 0행이 둘 중 무엇인지 여기서만 가릅니다. 같은 구간의 재전송은 이미 남은
