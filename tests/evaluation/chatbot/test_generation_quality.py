@@ -25,17 +25,30 @@ from tests.evaluation.chatbot.loading import CHAT_CASES, CHAT_IDS, ChatCase, Tur
 from tests.evaluation.chatbot.rules import HALLUCINATION_FLOOR, faithful
 from tests.evaluation.conftest import RunChat
 
-JUDGE_MODEL = "openai/gpt-5.1"
-JUDGE_EFFORT = "none"
-"""**추론을 끄면 `temperature`를 받습니다.** ragas는 판정을 일정하게 만들려고
-`temperature=0.01`을 반드시 넣는데, gpt-5 계열은 추론이 켜져 있으면 `temperature=1`만
-받고 그 외에는 요청 자체를 거부합니다.
+JUDGE_MODEL = "google/gemini-2.5-flash"
+"""판정자입니다. **대상과 다른 family를 씁니다** — 대상은 OpenAI 계열입니다.
 
-`gpt-5`를 그대로 두면 판정이 한 건도 안 돕니다.
+같은 family가 채점하면 생성과 판정이 같은 편향을 공유해도 안 보입니다. 그 위험을
+없앨 수 있으면 없앱니다.
 
-**4계열로 내리는 것은 안 됩니다.** `gpt-4.1`·`gpt-4o`·`gpt-4.1-mini` 셋이 아래 합성 쌍의
-근거대로 답을 똑같이 0.50으로 매깁니다. 셋이 같은 값이라 노이즈가 아니라 한국어 NLI가
-같은 claim을 함께 놓치는 것입니다. 자가 무디면 채점이 전부 무의미해집니다.
+**바꾸면 과거 점수와 비교할 수 없습니다.** 그래서 여기를 고칠 때는 아래 분리 폭 검사를
+다시 재고, 이전 회차의 숫자를 그대로 이어 보지 않습니다.
+
+실측(같은 합성 쌍, 5회):
+
+| 후보 | 분리 최소 | 표준편차 | 회당 |
+|---|---|---|---|
+| `google/gemini-2.5-flash` | 1.00 | 0.000 | 6.0s |
+| `openai/gpt-5.1` (이전) | 1.00 | 0.000 | 9.2s |
+| `google/gemini-3.7-flash` | **0.00** | 0.490 | 16.9s |
+| `google/gemini-2.5-flash-lite` | 판정 미완료 | — | — |
+
+**최신이 낫다는 보장이 없습니다.** `3.7-flash`는 5회 중 2회 근거대로 답을 0.00으로
+매겨 자 노릇을 못 합니다. `flash-lite`는 추론 토큰이 출력 예산을 먹어 판정을 못 끝냅니다.
+
+**이 판정자는 허용 provider 목록을 안 지납니다.** `models.build`를 안 쓰기 때문입니다
+(아래 참조). eval이 보는 전사는 픽스처라 실제 회의가 아니지만, 여기에 실데이터를
+물리려면 그 사실을 먼저 다시 봐야 합니다.
 
 되돌리는 조건: `test_한국어_faithfulness가_환각과_근거를_가른다`가 두 답을 못 가르면
 판정자를 바꿉니다. 그 검사가 이 모델이 자 노릇을 하는지 보는 자리입니다.
@@ -80,14 +93,14 @@ def _judge_model(settings: Settings) -> Any:
     주입해서, 판정자를 provider 기본값으로 두려던 APP-236의 결정이 코드에서는 지켜지지
     않고 있었습니다. 여기서 직접 세워야 그 결정이 실제로 성립합니다.
 
-    강도를 `none`으로 못 박는 것은 손잡이를 다시 잡는 것이 아닙니다. 우리가 바꿔가며 재는
-    값에서 떼어내 **고정**하는 것이고, 그래야 ragas가 온도를 내릴 수 있습니다.
+    **허용 provider 목록도 안 지납니다.** 판정자는 무엇을 재는가에 속하지 서비스가 어디로
+    나가는가에 속하지 않아서입니다. 대신 판정자가 보는 것이 무엇인지는 위 상수의 설명에
+    적어 뒀습니다.
     """
     return ChatOpenAI(
         model=JUDGE_MODEL,
         api_key=settings.llm.api_key.get_secret_value(),
         base_url=settings.llm.base_url,
-        reasoning_effort=JUDGE_EFFORT,
         timeout=JUDGE_TIMEOUT_SECONDS,
     )
 
