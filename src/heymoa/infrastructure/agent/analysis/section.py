@@ -31,11 +31,11 @@ from heymoa.infrastructure.agent.analysis.state import (
 )
 from heymoa.infrastructure.agent.nodes import Node
 from heymoa.infrastructure.llm.prompts import (
-    Grounding,
+    PerRun,
     PromptSource,
     call_linked,
-    grounding,
-    instructions,
+    per_run,
+    stable,
 )
 from heymoa.infrastructure.observability import CONTEXT_FETCH, MODEL
 
@@ -142,10 +142,10 @@ def build_section_node(
                 response = await call_linked(
                     structured(model, schema),
                     prompt,
-                    instructions(SystemMessage(prompt.text)),
+                    stable(SystemMessage(prompt.text)),
                     # 모든 섹션이 같은 원장 snapshot을 보고, 모델이 항목별 채택 출처를
                     # 같은 응답 안에서 직접 고릅니다.
-                    _grounding(state),
+                    _sources(state),
                     # **섹션마다 다른 것은 맨 뒤입니다.** 앞에 두면 셋이 같은 전사를 쓰고도
                     # 캐시가 한 번도 안 걸립니다. 지시문이 "위 회의에서"로 시작하는 이유입니다.
                     #
@@ -170,7 +170,7 @@ def build_section_node(
     return generate
 
 
-def _grounding(state: AnalysisState, *, include_ledger: bool = True) -> Grounding:
+def _sources(state: AnalysisState, *, include_ledger: bool = True) -> PerRun:
     """모델이 읽을 근거입니다. 전사가 정본이고 원장은 그 뒤에 옵니다.
 
     **원장이 없으면 그 자리가 통째로 빕니다.** 실시간 lane이 죽었거나 아직 안 켜진 회의도
@@ -182,7 +182,7 @@ def _grounding(state: AnalysisState, *, include_ledger: bool = True) -> Groundin
     messages = [HumanMessage(state[TRANSCRIPT])]
     if include_ledger and (ledger := state.get(LEDGER)):
         messages.append(HumanMessage(ledger))
-    return grounding(*messages)
+    return per_run(*messages)
 
 
 def _raw(response: Any) -> Any:

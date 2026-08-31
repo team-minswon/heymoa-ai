@@ -18,8 +18,8 @@ from heymoa.infrastructure.llm.prompts import (
     ResolvedPrompt,
     StaticPrompts,
     call_linked,
-    grounding,
-    instructions,
+    per_run,
+    stable,
 )
 
 FETCH = PromptFetchPolicy(timeout_seconds=2, max_retries=1, audit_interval_seconds=600)
@@ -153,8 +153,8 @@ async def test_대조용_원본은_받은_클라이언트를_쓴다() -> None:
     assert (resolved.text, resolved.langfuse_prompt) == ("langfuse-에서-온-값", prompt)
 
 
-INSTRUCTIONS = instructions(SystemMessage("지시"))
-GROUNDING = grounding(SystemMessage("근거"))
+STABLE = stable(SystemMessage("지시"))
+PER_RUN = per_run(SystemMessage("전사"))
 HISTORY = [HumanMessage("질문")]
 
 
@@ -169,20 +169,20 @@ def _capture() -> tuple[Runnable[Any, Any], list[Any]]:
     return RunnableLambda(run), seen
 
 
-async def test_지시가_근거보다_앞에_간다() -> None:
+async def test_배포마다_바뀌는_것이_실행마다_바뀌는_것보다_앞에_간다() -> None:
     """**캐시가 앞에서부터 일치하는 구간만 먹습니다.** 뒤집혀도 오류가 안 나고 요금만 오릅니다."""
     model, seen = _capture()
 
-    await call_linked(model, ResolvedPrompt("지시", None), INSTRUCTIONS, GROUNDING, HISTORY)
+    await call_linked(model, ResolvedPrompt("지시", None), STABLE, PER_RUN, HISTORY)
 
-    assert [m.content for m in seen[0]] == ["지시", "근거", "질문"]
+    assert [m.content for m in seen[0]] == ["지시", "전사", "질문"]
 
 
 async def test_링크가_없으면_모델을_바로_부른다() -> None:
     """template을 끼우면 전사에 섞인 `{}`를 변수로 오해할 위험만 늘고 얻는 것이 없습니다."""
     model, seen = _capture()
 
-    await call_linked(model, ResolvedPrompt("지시", None), INSTRUCTIONS, GROUNDING, HISTORY)
+    await call_linked(model, ResolvedPrompt("지시", None), STABLE, PER_RUN, HISTORY)
 
     assert isinstance(seen[0], list)
 
@@ -191,6 +191,6 @@ async def test_링크가_있으면_template을_거쳐_부른다() -> None:
     """링크는 template의 `on_chain_start`에서만 등록됩니다. 모델 config로 넣으면 벗겨집니다."""
     model, seen = _capture()
 
-    await call_linked(model, ResolvedPrompt("지시", object()), INSTRUCTIONS, GROUNDING, HISTORY)
+    await call_linked(model, ResolvedPrompt("지시", object()), STABLE, PER_RUN, HISTORY)
 
-    assert [m.content for m in seen[0].to_messages()] == ["지시", "근거", "질문"]
+    assert [m.content for m in seen[0].to_messages()] == ["지시", "전사", "질문"]

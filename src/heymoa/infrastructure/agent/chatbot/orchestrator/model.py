@@ -21,8 +21,8 @@ from heymoa.infrastructure.agent.nodes import Node
 from heymoa.infrastructure.llm.prompts import (
     PromptSource,
     call_linked,
-    grounding,
-    instructions,
+    per_run,
+    stable,
 )
 from heymoa.infrastructure.observability import ASSEMBLE, CONTEXT_FETCH, MODEL
 from heymoa.infrastructure.runtime import AgentContext
@@ -61,8 +61,8 @@ def build_model_node(
             response = await call_linked(
                 bound,
                 prompt,
-                instructions(SystemMessage(prompt.text)),
-                grounding(SystemMessage(block)),
+                stable(SystemMessage(prompt.text)),
+                per_run(SystemMessage(block)),
                 messages,
             )
         if not isinstance(response, AIMessage):

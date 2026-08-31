@@ -12,30 +12,37 @@ from langfuse import get_client
 from heymoa.application.policies.runtime import PromptFetchPolicy
 
 __all__ = [
-    "Grounding",
-    "Instructions",
     "LangfusePrompts",
+    "PerRun",
     "ProductionPrompts",
     "PromptSource",
     "ResolvedPrompt",
+    "Stable",
     "StaticPrompts",
     "call_linked",
-    "grounding",
-    "instructions",
+    "per_run",
+    "stable",
 ]
 
 HISTORY = "messages"
 
-Instructions = NewType("Instructions", tuple[BaseMessage, ...])
-Grounding = NewType("Grounding", tuple[BaseMessage, ...])
+Stable = NewType("Stable", tuple[BaseMessage, ...])
+"""배포 사이에만 바뀌는 자리입니다. 프롬프트 지시가 여기 옵니다."""
+
+PerRun = NewType("PerRun", tuple[BaseMessage, ...])
+"""실행 하나 동안 고정인 자리입니다. 분석의 전사와 원장이 여기 옵니다.
+
+**같은 실행 안에서 갈리는 것을 여기 두면 안 됩니다.** 섹션 셋이 같은 전사를 쓰고도
+캐시가 한 번도 안 걸립니다.
+"""
 
 
-def instructions(*messages: BaseMessage) -> Instructions:
-    return Instructions(messages)
+def stable(*messages: BaseMessage) -> Stable:
+    return Stable(messages)
 
 
-def grounding(*messages: BaseMessage) -> Grounding:
-    return Grounding(messages)
+def per_run(*messages: BaseMessage) -> PerRun:
+    return PerRun(messages)
 
 
 class ResolvedPrompt(NamedTuple):
@@ -119,16 +126,17 @@ class ProductionPrompts(PromptSource):
 async def call_linked(
     model: Runnable[Any, Any],
     resolved: ResolvedPrompt,
-    instruction: Instructions,
-    ground: Grounding,
+    fixed: Stable,
+    shared: PerRun,
     history: Sequence[AnyMessage],
     config: RunnableConfig | None = None,
 ) -> Any:
     """이 호출을 Langfuse의 프롬프트 버전에 붙여서 부릅니다.
 
-    지시 → 근거 → 이력 순으로 붙습니다. 캐시가 앞에서부터 일치하는 구간만 먹어서 순서가
-    곧 지연이고, 뒤집혀도 오류가 안 나고 요금과 지연만 오릅니다. 타입을 갈라 둔 것이
-    그래서입니다.
+    **슬롯의 축은 무엇마다 바뀌느냐입니다.** 배포마다(`Stable`) → 실행마다(`PerRun`) →
+    턴마다(이력) 순으로 붙습니다. 캐시가 앞에서부터 일치하는 구간만 먹어서 자주 바뀌는
+    것이 앞에 서면 그 뒤가 전부 무효입니다. 뒤집혀도 오류가 안 나고 요금과 지연만
+    오릅니다. 타입을 갈라 둔 것이 그래서입니다.
 
     `config`는 이 호출에만 붙는 것입니다. 섹션별 시도 횟수처럼 trace에서 갈라 봐야
     하는 값이 여기로 옵니다.
@@ -138,7 +146,7 @@ async def call_linked(
     쓰는 이유는 둘입니다 — `from_template`이 과거 링크를 깨뜨린 이력이 있고
     (langfuse#5374), 메시지 인스턴스는 전사에 섞인 `{}`를 변수로 오해하지 않습니다.
     """
-    prefix = (*instruction, *ground)
+    prefix = (*fixed, *shared)
     if resolved.langfuse_prompt is None:
         return await model.ainvoke([*prefix, *history], config=config)
     template = ChatPromptTemplate.from_messages([*prefix, MessagesPlaceholder(HISTORY)])
