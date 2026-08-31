@@ -22,8 +22,10 @@ class _Catalog:
 
     def __init__(self, endpoints: dict[str, tuple[GatewayEndpoint, ...]]) -> None:
         self._endpoints = endpoints
+        self.asked: list[str] = []
 
     async def endpoints_of(self, slug: str) -> tuple[GatewayEndpoint, ...]:
+        self.asked.append(slug)
         return self._endpoints.get(slug, ())
 
 
@@ -102,7 +104,7 @@ class _ToolSpec(NodeSpec):
         return super().required_capabilities() | {Capability.TOOLS}
 
 
-async def test_같은_모델을_쓰는_자리들의_요구를_합쳐서_본다() -> None:
+async def test_한_자리의_요구가_다른_자리에_가려지지_않는다() -> None:
     """slug 로만 묶고 요구를 덮어쓰면, 늦게 온 자리가 앞 자리의 요구를 지웁니다."""
     without_tools = GatewayEndpoint(
         provider="OpenAI", parameters=frozenset({"structured_outputs", "reasoning"})
@@ -177,3 +179,26 @@ async def test_게이트웨이가_5xx_면_기동이_통과하지_않는다() -> 
 
     with pytest.raises(httpx.HTTPStatusError):
         await endpoints.endpoints_of("openai/gpt-5.6-luna")
+
+
+async def test_자리마다_다른_엔드포인트로_가도_된다() -> None:
+    """**요구는 자리마다 갈립니다.** 라우팅이 요청마다 `require_parameters` 로 갈리므로,
+    합쳐서 한 엔드포인트에 다 요구하면 멀쩡한 조합이 기동을 막습니다."""
+    tools_only = GatewayEndpoint(provider="OpenAI", parameters=frozenset({"tools", "reasoning"}))
+    schema_only = GatewayEndpoint(
+        provider="Azure", parameters=frozenset({"structured_outputs", "reasoning"})
+    )
+    catalog = _Catalog({"openai/gpt-5.6-luna": (tools_only, schema_only)})
+    tools = _ToolSpec(model="openai/gpt-5.6-luna", effort="low", prompt="chat/note")
+
+    await verify_gateway([tools, _spec()], _policy("openai", "azure"), catalog)
+
+
+async def test_같은_slug_는_한_번만_조회한다() -> None:
+    """자리마다 판정하되 조회는 아낍니다. 자리 수만큼 왕복하면 기동이 그만큼 느려집니다."""
+    catalog = _Catalog({"openai/gpt-5.6-luna": (_full(),)})
+    tools = _ToolSpec(model="openai/gpt-5.6-luna", effort="low", prompt="chat/note")
+
+    await verify_gateway([tools, _spec(), tools], _policy("openai"), catalog)
+
+    assert catalog.asked == ["openai/gpt-5.6-luna"]

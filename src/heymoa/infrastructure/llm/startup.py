@@ -10,7 +10,7 @@ from typing import Any, Protocol
 import httpx
 
 from heymoa.application.policies.gateway import GatewayPolicy
-from heymoa.application.policies.nodes import Capability, ModelSpec
+from heymoa.application.policies.nodes import ModelSpec
 
 __all__ = [
     "GatewayEndpoint",
@@ -55,14 +55,16 @@ async def verify_gateway(
         raise GatewayStandardError(
             "게이트웨이 허용 provider 목록이 비었습니다. 빈 목록은 제한 없음이 아니라 통제 포기입니다"
         )
-    for spec in _unique(specs):
-        await _verify_spec(spec, allowed, endpoints)
+    served = _Served(endpoints)
+    for spec in specs:
+        await _verify_spec(spec, allowed, served)
 
 
-async def _verify_spec(
-    spec: ModelSpec, allowed: frozenset[str], endpoints: GatewayEndpoints
-) -> None:
-    served = await endpoints.endpoints_of(spec.model)
+async def _verify_spec(spec: ModelSpec, allowed: frozenset[str], catalog: "_Served") -> None:
+    """**자리마다 따로 봅니다.** 라우팅이 요청마다 갈리므로 요구를 합치면 멀쩡한 조합이
+    기동을 막습니다 — 자리 A 는 도구를 쓰는 엔드포인트로, 자리 B 는 구조화 출력을 쓰는
+    엔드포인트로 가면 됩니다."""
+    served = await catalog.of(spec.model)
     if not served:
         raise GatewayStandardError(f"게이트웨이에 없는 모델입니다: {spec.model}")
     usable = tuple(each for each in served if each.provider.strip().lower() in allowed)
@@ -85,19 +87,17 @@ def _reject_missing_capabilities(spec: ModelSpec, usable: tuple[GatewayEndpoint,
     )
 
 
-def _unique(specs: Iterable[ModelSpec]) -> tuple[ModelSpec, ...]:
-    """같은 slug 를 여러 자리가 쓰면 요구 기능을 합쳐 한 번만 봅니다."""
-    merged: dict[str, frozenset[Capability]] = {}
-    for spec in specs:
-        merged[spec.model] = merged.get(spec.model, frozenset()) | spec.required_capabilities()
-    return tuple(_Merged(model=slug, capabilities=caps) for slug, caps in merged.items())
+class _Served:
+    """slug 하나를 한 번만 조회합니다. 자리 수만큼 왕복하면 기동이 그만큼 느려집니다."""
 
+    def __init__(self, endpoints: GatewayEndpoints) -> None:
+        self._endpoints = endpoints
+        self._cache: dict[str, tuple[GatewayEndpoint, ...]] = {}
 
-class _Merged(ModelSpec):
-    capabilities: frozenset[Capability]
-
-    def required_capabilities(self) -> frozenset[Capability]:
-        return self.capabilities
+    async def of(self, slug: str) -> tuple[GatewayEndpoint, ...]:
+        if slug not in self._cache:
+            self._cache[slug] = await self._endpoints.endpoints_of(slug)
+        return self._cache[slug]
 
 
 class EmbeddingProbe(Protocol):
