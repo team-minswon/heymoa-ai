@@ -135,6 +135,62 @@ def test_REFUTES가_있으면_CORRECT_없으면_AMEND다() -> None:
     assert _project(updates=[refuting]).deltas[0]["operation"] == "CORRECT"
 
 
+def test_CORRECT에_SUPPORTS가_없으면_첫_REFUTES와_같은_줄로_파생한다() -> None:
+    """정정의 정의상 옛 내용을 뒤집는 그 발화가 새 내용의 근거입니다.
+
+    파생하지 않으면 server 가 SUPPORTS 없는 CORRECT 를 거절하고, 우리는 그 전에 항목을
+    drop 합니다 — 정정 하나를 통째로 잃습니다.
+    """
+    refutes_only = _update(evidence=[{"role": "REFUTES", "line": 2}])
+
+    projected = _project(updates=[refutes_only], window_count=7)
+
+    assert projected.deltas[0]["evidence"] == [
+        {"role": "REFUTES", "line": 9},
+        {"role": "SUPPORTS", "line": 9},
+    ]
+
+
+def test_REFUTES가_여럿이면_첫_줄에_SUPPORTS를_단다() -> None:
+    """어느 줄을 근거로 삼았는지가 뒤 줄로 밀리면 후보 이력이 다른 발화를 가리킵니다."""
+    two = _update(evidence=[{"role": "REFUTES", "line": 3}, {"role": "REFUTES", "line": 1}])
+
+    projected = _project(updates=[two])
+
+    assert projected.deltas[0]["evidence"][-1] == {"role": "SUPPORTS", "line": 3}
+
+
+def test_이미_SUPPORTS가_있으면_파생하지_않는다() -> None:
+    """모델이 낸 근거를 늘리지 않습니다. 파생은 없을 때만 하는 보충입니다."""
+    both = _update(evidence=[{"role": "SUPPORTS", "line": 1}, {"role": "REFUTES", "line": 2}])
+
+    projected = _project(updates=[both])
+
+    assert projected.deltas[0]["evidence"] == [
+        {"role": "SUPPORTS", "line": 1},
+        {"role": "REFUTES", "line": 2},
+    ]
+
+
+def test_AMEND에는_SUPPORTS를_파생하지_않는다() -> None:
+    """파생은 CORRECT 의 불변식을 메우는 것입니다. REFUTES 가 없는 연산에 걸면 파생할
+    줄 자체가 없어 투영이 통째로 터집니다."""
+    conditions = _update(evidence=[{"role": "CONDITIONS", "line": 1}])
+
+    projected = _project(updates=[conditions])
+
+    assert projected.deltas[0]["evidence"] == [{"role": "CONDITIONS", "line": 1}]
+
+
+def test_evidence가_상한이면_SUPPORTS를_파생하지_않는다() -> None:
+    """3건이 상한입니다. 넘겨 보내면 스키마가 막고, 그 자리는 drop 이 받습니다."""
+    full = _update(evidence=[{"role": "REFUTES", "line": line} for line in (1, 2, 3)])
+
+    projected = _project(updates=[full])
+
+    assert [item["role"] for item in projected.deltas[0]["evidence"]] == ["REFUTES"] * 3
+
+
 def test_CLOSE는_RETRACT_CONFIRM은_REAFFIRM이다() -> None:
     close = _project(
         updates=[_update(mode="CLOSE", content=None, evidence=[{"role": "RETRACTS", "line": 1}])]

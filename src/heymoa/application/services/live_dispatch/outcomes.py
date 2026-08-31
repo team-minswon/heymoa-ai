@@ -119,6 +119,9 @@ class OutcomeWriter:
             ApplyStatus.APPLIED: (AttemptStatus.PROCESSED, attempt.to_sequence),
             ApplyStatus.PARTIAL_RECORDED: (AttemptStatus.PROCESSED, attempt.to_sequence),
             ApplyStatus.REJECTED_OUTPUT: (AttemptStatus.ABANDONED, attempt.to_sequence),
+            # **거절은 시도 하나를 끝냅니다.** 표 밖으로 두면 lane 이 서고, 불변식 위반은
+            # 결정적이라 그 회의의 실시간 분석이 영구히 멈춥니다.
+            ApplyStatus.REJECTED_INVALID: (AttemptStatus.ABANDONED, attempt.to_sequence),
             ApplyStatus.REJECTED_STALE: (AttemptStatus.STALE, None),
         }
         outcome = outcomes.get(result.status)

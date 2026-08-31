@@ -1,5 +1,7 @@
 from dataclasses import dataclass, replace
-from typing import Any
+from typing import Any, get_args
+
+import pytest
 
 from heymoa.application.dto.live_context import (
     CandidateHead,
@@ -26,9 +28,18 @@ from heymoa.domain.value_objects.live_context import (
     SelectionChannel,
 )
 from heymoa.infrastructure.agent.live.contract.project import ProjectedOutput
+from heymoa.infrastructure.agent.live.contract.wire import Evidence as ModelEvidence
+from heymoa.infrastructure.agent.live.contract.wire import ModelDelta
 from heymoa.infrastructure.agent.live.inputs.context import RenderedContext
 from heymoa.infrastructure.agent.live.inputs.retrieve import Retrieved
 from heymoa.infrastructure.agent.live.reading.resolve import resolve
+from heymoa.infrastructure.agent.live.reading.validation import InvalidDeltaError, validate_roles
+
+_WIRE_OPERATIONS = tuple(
+    get_args(member.model_fields["operation"].annotation)[0]
+    for member in get_args(get_args(ModelDelta)[0])
+)
+"""wire 계약이 실제로 내보내는 연산 이름입니다. 새 연산이 늘면 여기가 먼저 늘어납니다."""
 
 
 @dataclass(frozen=True)
@@ -292,17 +303,138 @@ def test_window_은_역할과_무관하게_인용할_수_없다() -> None:
         assert result.drops[0].reason is DropReason.INVALID_LINE_SOURCE, role
 
 
-def test_역할이_무엇이든_delta_를_죽이지_않는다() -> None:
-    """`INVALID_EVIDENCE_ROLE` 은 더 이상 나지 않습니다.
+def test_operation에_안_맞는_역할은_그_항목만_drop한다() -> None:
+    """server `ContextApplyValidator` 와 같은 규칙입니다.
 
-    role 은 간선 라벨이고 노드의 유효조건이 아닙니다. 실측에서 이 게이트가 멀쩡한 명제
-    17건을 죽이고 있었고, 걷자 우리 몫 drop 이 13 → 0 이 되었습니다.
+    어긴 항목만 죽고 payload 는 나갑니다. 여기서 안 걸러내면 apply 전체가 422 로 거절되어
+    **항목 하나 때문에 배치 전체**를 잃습니다.
     """
     for role in ("REFERENCES", "CONDITIONS", "RETRACTS", "REFUTES"):
-        result = _run(_create(evidence=[_evidence(role, 2)]))
+        result = _run(_create(evidence=[_evidence(role, 2)]), _amend(1))
 
-        assert not result.drops, role
-        assert len(result.deltas) == 1, role
+        assert result.drops[0].reason is DropReason.INVALID_EVIDENCE_ROLE, role
+        assert [delta.operation for delta in result.deltas] == [Operation.AMEND], role
+
+
+def test_supports_없는_correct는_drop한다() -> None:
+    correct = _correct(1)
+    correct["evidence"] = [_evidence("REFUTES")]
+
+    result = _run(correct)
+
+    assert result.drops[0].reason is DropReason.INVALID_EVIDENCE_ROLE
+
+
+def test_retract는_retracts만_받는다() -> None:
+    retract: dict[str, object] = {
+        "operation": "RETRACT",
+        "targetOrdinal": 1,
+        "expectedTargetRevision": 9,
+        "evidence": [_evidence("SUPPORTS")],
+        "contextAnchors": [],
+    }
+
+    result = _run(retract)
+
+    assert result.drops[0].reason is DropReason.INVALID_EVIDENCE_ROLE
+
+
+def test_amend는_conditions를_받고_refutes는_받지_않는다() -> None:
+    conditions = _amend(1)
+    conditions["evidence"] = [_evidence("CONDITIONS")]
+    refutes = _amend(1)
+    refutes["evidence"] = [_evidence("REFUTES")]
+
+    assert [delta.operation for delta in _run(conditions).deltas] == [Operation.AMEND]
+    assert _run(refutes).drops[0].reason is DropReason.INVALID_EVIDENCE_ROLE
+
+
+def test_resolve_result의_역할도_create와_같은_규칙을_받는다() -> None:
+    result = _run(_resolve(_result(evidence=[_evidence("CONDITIONS")])))
+
+    assert result.drops[0].reason is DropReason.INVALID_EVIDENCE_ROLE
+
+
+def test_reaffirm에_conditions가_섞이면_drop한다() -> None:
+    """필수 role 이 있어도 **허용 밖이 하나 섞이면** server 가 payload 전체를 거절합니다."""
+    reaffirm = _reaffirm(1)
+    reaffirm["evidence"] = [_evidence(), _evidence("CONDITIONS")]
+
+    result = _run(reaffirm)
+
+    assert result.drops[0].reason is DropReason.INVALID_EVIDENCE_ROLE
+
+
+def test_retract에_supports가_섞이면_drop한다() -> None:
+    retract: dict[str, object] = {
+        "operation": "RETRACT",
+        "targetOrdinal": 1,
+        "expectedTargetRevision": 9,
+        "evidence": [_evidence("RETRACTS"), _evidence()],
+        "contextAnchors": [],
+    }
+
+    result = _run(retract)
+
+    assert result.drops[0].reason is DropReason.INVALID_EVIDENCE_ROLE
+
+
+def test_evidence_상한을_채운_correct는_파생을_못_받아_drop된다() -> None:
+    """투영이 3건에서 SUPPORTS 파생을 포기하는 자리입니다(`project._with_supports`).
+
+    포기한 뒤 여기서 안 걸리면 그 payload 가 그대로 나가 배치 전체가 422 를 받습니다.
+    """
+    saturated = _correct(1)
+    saturated["evidence"] = [_evidence("REFUTES", 2) for _ in range(3)]
+
+    result = _run(saturated, _create())
+
+    assert result.drops[0].reason is DropReason.INVALID_EVIDENCE_ROLE
+
+
+def test_상한_correct를_drop해도_같은_출력의_다른_delta는_산다() -> None:
+    saturated = _correct(1)
+    saturated["evidence"] = [_evidence("REFUTES", 2) for _ in range(3)]
+
+    result = _run(saturated, _create())
+
+    assert [delta.operation for delta in result.deltas] == [Operation.CREATE]
+
+
+@pytest.mark.parametrize(
+    "delta",
+    [
+        {
+            "operation": "AMEND",
+            "targetOrdinal": 1,
+            "expectedTargetRevision": 9,
+            "content": "토요일에 배포한다",
+            "evidence": [_evidence("REFUTES", 1)],
+            "contextAnchors": [],
+        },
+        {
+            "operation": "RESOLVE",
+            "targetOrdinal": 2,
+            "expectedTargetRevision": 4,
+            "results": [_result(evidence=[_evidence("CONDITIONS", 1)])],
+        },
+    ],
+    ids=["target_change", "resolve_result"],
+)
+def test_role이_어긋나도_window_인용이_먼저_걸린다(delta: dict[str, object]) -> None:
+    """줄 출처가 role 판정보다 앞입니다. 순서가 뒤집히면 **WINDOW 인용이라는 사실이
+    사유에서 사라져** 없는 role 문제를 고치러 갑니다."""
+    result = _run(delta)
+
+    assert result.drops[0].reason is DropReason.INVALID_LINE_SOURCE
+
+
+@pytest.mark.parametrize("operation", _WIRE_OPERATIONS)
+def test_모든_wire_연산이_role_표에_있다(operation: str) -> None:
+    """표에 없는 연산은 drop 이 아니라 `KeyError` 로 나갑니다 — 항목 하나가 아니라
+    **배치 전체**가 죽습니다. 연산을 늘리면 표도 같이 늘려야 합니다."""
+    with pytest.raises(InvalidDeltaError):
+        validate_roles(operation, (ModelEvidence(role="REFERENCES", line=1),))
 
 
 def test_correct의_같은_batch_line은_supports와_refutes를_함께_담을_수_있다() -> None:

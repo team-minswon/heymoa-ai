@@ -42,6 +42,8 @@ __all__ = ["ProjectedOutput", "project"]
 _UNKNOWN_ORDINAL = 0
 """슬롯이 범위 밖일 때 채웁니다. `UNKNOWN_ORDINAL` 로 먼저 걸립니다."""
 _UNKNOWN_REVISION = 0
+_MAX_EVIDENCE = 3
+"""wire 계약의 evidence 상한입니다(`wire.py`)."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -123,11 +125,14 @@ def _update(
     window_count: int,
 ) -> dict[str, Any]:
     operation = _operation(update)
+    evidence = _evidence(update, window_count)
+    if operation == "CORRECT":
+        evidence = _with_supports(evidence)
     wire: dict[str, Any] = {
         "operation": operation,
         "targetOrdinal": ordinal,
         "expectedTargetRevision": _revision(ordinal, heads),
-        "evidence": _evidence(update, window_count),
+        "evidence": evidence,
         "contextAnchors": [],
     }
     if operation in ("AMEND", "CORRECT"):
@@ -146,6 +151,19 @@ def _operation(update: Update) -> str:
     if update.mode == "CONFIRM":
         return "REAFFIRM"
     return "CORRECT" if any(entry.role == "REFUTES" for entry in update.evidence) else "AMEND"
+
+
+def _with_supports(evidence: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """CORRECT 는 SUPPORTS 와 REFUTES 가 둘 다 있어야 apply 를 통과합니다.
+
+    **옛 내용을 뒤집는 그 발화가 새 내용의 근거입니다.** 모델에게 두 번 묻지 않고 첫
+    `REFUTES` 와 같은 줄로 파생합니다 — 연산 자체를 evidence 에서 파생하는 것의 연장입니다.
+    상한(3건)이면 파생하지 않고 검증이 drop 합니다.
+    """
+    if any(item["role"] == "SUPPORTS" for item in evidence) or len(evidence) >= _MAX_EVIDENCE:
+        return evidence
+    refutes = next(item for item in evidence if item["role"] == "REFUTES")
+    return [*evidence, {"role": "SUPPORTS", "line": refutes["line"]}]
 
 
 def _resolve(
