@@ -106,8 +106,9 @@ async def test_지시가_맨_앞에_선다() -> None:
     assert (await _sent([HumanMessage("질문")]))[0] == INSTRUCTION
 
 
-async def test_검색_블록이_이력_뒤에_붙는다() -> None:
-    """**블록은 턴마다 바뀝니다.** 이력 앞에 두면 매 턴 그 뒤가 전부 캐시에서 무효라,
-    쌓인 이력이 길수록 손해가 커집니다.
+async def test_검색_블록이_이력_앞에_선다() -> None:
+    """**근거가 질문보다 먼저 옵니다.** 뒤로 옮기면 도구를 고르는 판단이 근거를 못 보고,
+    골든셋의 도구 선택이 실행마다 흔들립니다. 무엇을 얼마나 쟀는지는
+    `docs/issues/APP-520-gateway-cutover/report.md` 에 있습니다.
     """
-    assert (await _sent([HumanMessage("질문")])) == [INSTRUCTION, "질문", BLOCK]
+    assert (await _sent([HumanMessage("질문")])) == [INSTRUCTION, BLOCK, "질문"]
