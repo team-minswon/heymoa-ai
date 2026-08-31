@@ -135,6 +135,31 @@ def test_REFUTES가_있으면_CORRECT_없으면_AMEND다() -> None:
     assert _project(updates=[refuting]).deltas[0]["operation"] == "CORRECT"
 
 
+def test_CORRECT에_SUPPORTS가_없으면_첫_REFUTES와_같은_줄로_파생한다() -> None:
+    """정정의 정의상 옛 내용을 뒤집는 그 발화가 새 내용의 근거입니다.
+
+    파생하지 않으면 server 가 SUPPORTS 없는 CORRECT 를 거절하고, 우리는 그 전에 항목을
+    drop 합니다 — 정정 하나를 통째로 잃습니다.
+    """
+    refutes_only = _update(evidence=[{"role": "REFUTES", "line": 2}])
+
+    projected = _project(updates=[refutes_only], window_count=7)
+
+    assert projected.deltas[0]["evidence"] == [
+        {"role": "REFUTES", "line": 9},
+        {"role": "SUPPORTS", "line": 9},
+    ]
+
+
+def test_evidence가_상한이면_SUPPORTS를_파생하지_않는다() -> None:
+    """3건이 상한입니다. 넘겨 보내면 스키마가 막고, 그 자리는 drop 이 받습니다."""
+    full = _update(evidence=[{"role": "REFUTES", "line": line} for line in (1, 2, 3)])
+
+    projected = _project(updates=[full])
+
+    assert [item["role"] for item in projected.deltas[0]["evidence"]] == ["REFUTES"] * 3
+
+
 def test_CLOSE는_RETRACT_CONFIRM은_REAFFIRM이다() -> None:
     close = _project(
         updates=[_update(mode="CLOSE", content=None, evidence=[{"role": "RETRACTS", "line": 1}])]
