@@ -22,7 +22,7 @@ import os
 import statistics
 import sys
 from collections.abc import Iterator
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from typing import Any
 from uuid import uuid4
 
@@ -98,23 +98,19 @@ async def _turn(cell: Cell, workspace_id: str) -> None:
     from heymoa.domain.entities.chat import ChatTurn
     from heymoa.infrastructure import container as container_module
 
-    policy = _tweaked(load_policies().chat, cell)
-    # 조립이 읽는 정책을 이 턴 동안만 갈아 끼웁니다. `profiles.yml`은 안 건드립니다.
-    original = getattr(container_module, "load_chat_policy")  # noqa: B009
-    setattr(container_module, "load_chat_policy", lambda *_, **__: policy)  # noqa: B010
-    try:
-        async with container_module.container() as deps:
-            turn = ChatTurn(
-                chat_id=uuid4().hex[:13].upper(),
-                message=MESSAGE,
-                workspace_id=workspace_id,
-                note_ids=(cell.note_id,) if cell.note_id else (),
-                requested_by="APP-319",
-            )
-            async for _ in deps.chat(turn, ToolCredentials({})):
-                pass
-    finally:
-        setattr(container_module, "load_chat_policy", original)  # noqa: B010
+    policies = load_policies()
+    # 조립에 이 턴만의 정책을 넘깁니다. `profiles.yml`은 안 건드립니다.
+    tweaked = replace(policies, chat=_tweaked(policies.chat, cell))
+    async with container_module.container(policies=tweaked) as deps:
+        turn = ChatTurn(
+            chat_id=uuid4().hex[:13].upper(),
+            message=MESSAGE,
+            workspace_id=workspace_id,
+            note_ids=(cell.note_id,) if cell.note_id else (),
+            requested_by="APP-319",
+        )
+        async for _ in deps.chat(turn, ToolCredentials({})):
+            pass
 
 
 def _rounds(cells: list[Cell]) -> Iterator[tuple[int, Cell]]:
