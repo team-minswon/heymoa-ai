@@ -47,8 +47,7 @@ plan 에 적힌 대로 붙이면 주변과 다른 모양이 하나 더 생깁니
    최소 구현으로 통과시킵니다
 2. **이번 변경으로 낡은 문서를 같이 고칩니다.** 폴더가 생기거나 사라졌으면
    `docs/design/` 이 같이 바뀌어야 합니다
-3. 검사 넷을 돌립니다 — `uv run ruff check . && uv run ruff format --check . && uv run mypy &&
-   uv run lint-imports --cache-dir .cache/import-linter && uv run pytest`
+3. 검사 넷을 돌립니다. 명령의 정본은 CLAUDE.md 명령어 절입니다
 4. `committing` skill 을 따라 되돌릴 수 있는 단위로 커밋합니다
 
 **경계와 실패 경로는 `tester` 가 덮습니다.** 여기서는 plan 이 요구한 것만 씁니다.
@@ -151,12 +150,12 @@ LangGraph·LangChain API 는 기억으로 답하지 않고 context7 으로 당�
 | 새 파일·함수의 배치와 크기 | [`writing-code`](../../rules/writing-code.md) (위 요약이 이것입니다) |
 | 생성자·조립·container | [`di`](../../rules/di.md) |
 | 그래프·노드·프롬프트 | [`langgraph`](../../rules/langgraph.md) |
-| server 응답 파싱·오류 분류 | [`contracts`](../../rules/contracts.md) — 3분류를 접으면 lane 이 영구 정지합니다 |
-| `/internal` 엔드포인트·공유 함수 시그니처 | [`api`](../../rules/api.md) — 고치기 전 전 호출자 grep |
+| server 응답 파싱·오류 분류 | [`contracts`](../../rules/contracts.md) |
+| `/internal` 엔드포인트·공유 함수 시그니처 | [`api`](../../rules/api.md) |
 | 표·질의·인덱스·임베딩 | [`persistence`](../../rules/persistence.md) |
-| 루프·워커·취소·타임아웃 | [`concurrency`](../../rules/concurrency.md) |
+| 루프·워커·취소·타임아웃·재시도·캐시 | [`concurrency`](../../rules/concurrency.md) |
 | 자격 증명·워크스페이스 필터 | [`security`](../../rules/security.md) |
-| 새 실행 경로 (무엇이든) | [`observability`](../../rules/observability.md) — 재지 않은 기능은 미완성입니다 |
+| 경계 I/O·백그라운드 cycle·배치 소비 | [`observability`](../../rules/observability.md) |
 
 **커밋 직전에는 diff 를 [`ai-slop`](../../rules/ai-slop.md) 목록으로 한 번
 훑습니다.** 이것만은 영역과 무관하게 항상입니다.

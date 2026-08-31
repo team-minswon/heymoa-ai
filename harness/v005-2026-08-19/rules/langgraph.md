@@ -8,25 +8,27 @@ LangGraph·LangChain 의 API 는 자주 바뀌어 기억이 대체로 틀립니�
 
 ## LangGraph 는 infrastructure 입니다
 
-그래프·노드·체크포인터는 전부 `infrastructure/agent/` 에 살고 port(Protocol) 뒤에
-숨습니다. use case 는 `TranscriptAnalyzer` 를 알지 `LangGraphAnalyzer` 를 모릅니다.
+LangGraph 코드는 전부 `infrastructure/` 안에 살고 port(Protocol) 뒤에 숨습니다.
+그래프와 노드는 `infrastructure/agent/`, 체크포인터 생성은
+`infrastructure/persistence/checkpoints.py`, 조립은 `infrastructure/container/` 입니다.
+use case 는 `TranscriptAnalyzer` 를 알지 `LangGraphAnalyzer` 를 모릅니다.
 `langgraph` 를 import 하는 파일이 `application/`·`domain/` 에 생기면 `lint-imports` 가
-막습니다 — 막히면 import 를 옮길 것이 아니라 배치가 틀린 것입니다.
+막습니다. 막히면 import 를 옮길 것이 아니라 배치가 틀린 것입니다.
 
 ## 자격 증명은 runtime context 로만 흐릅니다
 
 `toolCredentials` 는 LangGraph **`context=`(runtime context) 로만** 넘깁니다.
+state 는 checkpoint 본문에, `configurable` 의 문자열 스칼라는
+`get_checkpoint_metadata` 를 타고 checkpoint metadata 에 영속화되기 때문입니다.
+자격 증명 취급의 정본은 [`security.md`](security.md) 입니다.
 
-- **state 금지** — checkpoint 본문에 영속화됩니다.
-- **`configurable` 금지** — 문자열 스칼라는 `get_checkpoint_metadata` 가 전부
-  checkpoint metadata 로 복사합니다. "설정이니까 괜찮다"가 함정입니다.
+## 확장은 선언으로 합니다
 
-로그에는 마스킹된 형태만 남깁니다. 새 비밀 값이 생기면 같은 규칙을 적용합니다.
-
-## 확장은 등록부에 한 줄입니다
-
-새 분석 섹션은 `SECTIONS` 에 한 줄, 새 profile 은 `PROFILES` 에 한 줄입니다.
-그래프 빌드 코드를 고치고 있다면 확장이 아니라 구조 변경이고, 그때는 plan 이 먼저입니다.
+새 분석 섹션은 `infrastructure/policies/sections.yml` 에 선언을 더하는 것으로
+끝나야 합니다. 그래프 빌드 코드를 고치고 있다면 확장이 아니라 구조 변경이고,
+그때는 plan 이 먼저입니다. profile 은 지금 정확히 하나만 허용됩니다
+(`profiles.yml` 의 validation). 둘째 profile 이 필요해지면 그것은 선언 추가가
+아니라 설계 결정입니다.
 
 ## 상태에는 단순한 데이터만 둡니다
 

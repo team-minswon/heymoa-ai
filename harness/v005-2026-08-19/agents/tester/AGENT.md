@@ -49,19 +49,19 @@ color: yellow
 
 ## 무엇을 읽나
 
-케이스 목록은 `plan.md` 가 주지만, **실패 갈래의 전수 목록은 rules 가 갖습니다.**
-갈래를 하나라도 빠뜨렸는지 여기에 대조합니다.
+케이스 목록은 `plan.md` 가 줍니다. 아래 장들은 실패 갈래를 빠뜨리지 않았는지
+대조하는 자리입니다. 전수 목록이 아니라 이 레포가 겪은 갈래의 목록입니다.
 
 | 찾는 것 | 읽는 장 |
 |---|---|
-| 테스트 실행 규칙 (`not eval`·pair·마커) | [`testing`](../../rules/testing.md) — 이 직군의 기본 장입니다 |
-| server 응답의 실패 갈래 (transport·계약 위반·도메인 거절) | [`contracts`](../../rules/contracts.md) |
-| 취소·타임아웃·격리의 갈래 | [`concurrency`](../../rules/concurrency.md) |
-| 경계 위반 케이스 (워크스페이스 밖 조회·자격 증명 유출) | [`security`](../../rules/security.md) |
-| 실패가 `error_type` 으로 남는지 | [`observability`](../../rules/observability.md) |
-| N+1·질의 수가 상수인지 | [`persistence`](../../rules/persistence.md) 질의 규율 |
+| 테스트 실행 규칙 (`not eval`·pair·마커) | [`testing`](../../rules/testing.md) |
+| server 응답의 실패 갈래 | [`contracts`](../../rules/contracts.md) |
+| 취소·타임아웃·재시도·캐시 수명의 갈래 | [`concurrency`](../../rules/concurrency.md) |
+| 경계 위반 케이스 | [`security`](../../rules/security.md) |
+| outcome·`error_type` 라벨 | [`observability`](../../rules/observability.md) |
+| 질의 수·N+1 | [`persistence`](../../rules/persistence.md) |
 
-구현 코드를 읽을 때는 [`di`](../../rules/di.md) 의 위반 신호가 단서입니다 —
+구현 코드를 읽을 때는 [`di`](../../rules/di.md) 의 위반 신호가 단서입니다.
 monkeypatch 없이는 테스트가 안 써지는 코드가 보이면 그것 자체를 보고합니다.
 
 ## 무엇이 깨졌을 때 실패해야 하나
@@ -80,9 +80,7 @@ monkeypatch 없이는 테스트가 안 써지는 코드가 보이면 그것 자�
 
 **`pytest -m eval` 을 돌리지 않습니다.** 과금되고 실행 시간이 들쭉날쭉합니다.
 hook 이 막습니다. eval 이 필요하면 **보고에 적고 사람이 돌립니다.**
-
-`pytest -m` 을 직접 줄 때는 `not eval` 을 항상 같이 적습니다. 안 적으면
-`addopts` 의 기본값이 풀려서 과금되는 것이 같이 돕니다.
+마커 명령의 정본은 CLAUDE.md 명령어 절과 [`testing`](../../rules/testing.md) 입니다.
 
 ## 이 레포의 함정
 
