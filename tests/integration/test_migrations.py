@@ -220,11 +220,22 @@ def test_표준_단위_테이블의_인덱스와_제약이_실제로_생긴다(m
     )
 
 
-def test_후보_색인의_세_축_인덱스가_실제로_생긴다(migrated: str) -> None:
+def test_후보_색인의_표면형과_의미_축_인덱스가_실제로_생긴다(migrated: str) -> None:
     indexes = _indexes(migrated, "candidate_index")
 
     assert "gin_trgm_ops" in indexes.get("ix_candidate_index_trgm", "")
     assert "hnsw" in indexes.get("ix_candidate_index_hnsw", "")
+
+
+def test_식별자_축에는_인덱스를_안_건다(migrated: str) -> None:
+    """**질의에 없는 조건으로 인덱스를 만들지 않습니다** (`persistence.md`).
+
+    식별자 축은 `max(unnest(evidence_sequences))` 로 순위를 내는 랭킹 축이라 인덱스가
+    도울 수 있는 모양이 아닙니다. 겹침(`&&`) 질의가 생기면 그때 걸고 이 검사를 고칩니다.
+    """
+    indexes = _indexes(migrated, "candidate_index")
+
+    assert not any("evidence_sequences" in definition for definition in indexes.values())
 
 
 def test_0010이_옛_임베딩_테이블을_지운다(migrated: str) -> None:

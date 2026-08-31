@@ -100,9 +100,6 @@ def _create_candidate_index() -> None:
     op.create_table("candidate_index", *_candidate_columns(), *_candidate_constraints())
     op.create_index("ix_candidate_index_note", "candidate_index", ["note_id"])
     op.execute(
-        "CREATE INDEX ix_candidate_index_evidence ON candidate_index USING gin (evidence_sequences)"
-    )
-    op.execute(
         "CREATE INDEX ix_candidate_index_trgm ON candidate_index USING gin (content gin_trgm_ops)"
     )
     op.execute(
@@ -122,7 +119,11 @@ def _candidate_columns() -> tuple[sa.Column[Any], ...]:
         sa.Column("content", sa.Text(), nullable=False),
         sa.Column("created_sequence", sa.BigInteger(), nullable=False),
         # 식별자 축의 질의 대상입니다. evidence 상세는 jsonb 에 있지만 sequence 만 빼서
-        # 정식 컬럼으로 둡니다 — jsonb 경로로는 색인을 못 겁니다.
+        # 정식 컬럼으로 둡니다 — jsonb 경로로는 질의를 못 겁니다.
+        #
+        # **GIN 을 안 겁니다.** 이 축은 `max(unnest(...))` 로 순위를 내는 랭킹 축이라
+        # 색인이 도울 수 있는 모양이 아니고, 겹침(`&&`) 이진 판정으로 바꾸면 순위가
+        # 사라집니다. 겹침 질의가 생기면 그때 겁니다.
         sa.Column(
             "evidence_sequences", ARRAY(sa.BigInteger()), nullable=False, server_default="{}"
         ),

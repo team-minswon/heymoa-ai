@@ -14,7 +14,12 @@
 
 1. **식별자 축은 `evidence_sequences bigint[]` 정식 컬럼이다.** evidence 상세
    (segmentId·role)는 metadata jsonb에 두되, 질의 축인 sequence 배열만 빼서
-   GIN을 건다. jsonb 경로 질의는 기각 — spec의 「질의 축은 정식 컬럼」 규율.
+   컬럼으로 올린다. jsonb 경로 질의는 기각 — spec의 「질의 축은 정식 컬럼」 규율.
+   **GIN은 대응 질의가 없어 뺐다** — 이 축은 `max(unnest(...))`로 순위를 내는
+   랭킹 축이라 인덱스가 도울 수 있는 모양이 아니고, 겹침(`&&`) 이진 판정으로
+   바꾸면 순위가 사라진다. 합의의 본질은 "sequence를 질의 가능한 정식 컬럼으로"이고
+   GIN은 그 미리보기의 디테일이었다 (`persistence.md`: 질의에 없는 조건으로
+   인덱스를 만들지 않는다).
 2. **BATCH 기록은 행 insert 동기 + 임베딩 비동기다.** apply 성공 직후 cycle
    안에서 embedding=NULL로 insert(~ms, 유실 없음 — chunk 스킵 판정의 전제)하고,
    임베딩은 warm 태스크가 채운다. 임베딩 전에도 trgm·식별자 축은 그 행을 쓰고,
@@ -61,8 +66,10 @@ merge로 들어온 `persistence.md`의 「설계는 질의에서 시작합니다
 | 피드 worker | NULL 임베딩 채우기 | 회의마다 5초에 1회 | 회의당 ≤64건, cycle 밖 | `ix_candidate_index_note` · `ix_transcript_units_note` |
 | `transcripts` tool | 회의 간 chunk 검색 | 채팅 턴마다 | 사람이 기다리는 경로 | `ix_transcript_units_trgm` · `ix_transcript_units_hnsw` |
 
-`ix_candidate_index_evidence`(GIN)만 이 표에 대응 질의가 없습니다 — grill 확정 1항이
-요구한 것이라 남기되, 보고에 적습니다.
+| `transcript_indexing` | 실시간 커버리지 판정 | 회의 종료 분석마다 1회 | 회의당 질의 하나 | `ix_transcript_units_range` |
+
+이 표에 없는 인덱스는 만들지 않습니다. `evidence_sequences`의 GIN이 그래서 빠졌습니다
+(합의된 구현 방식 1항).
 
 ## 무엇을 건드리나
 
@@ -145,7 +152,9 @@ PR 전에 검증 전문을 한 번 통째로: `uv run ruff check . && uv run myp
 - 같은 커서를 두 번 drain해도 후보 색인이 멱등인가 (재기동 직후가 이 경로다)
 - 임베딩이 아직 NULL인 행이 의미 축 없이 두 축으로 서는가
 - 신선도 제외가 지표로 세지고, 색인이 따라잡으면 다음 cycle에 복귀하는가
-- BATCH 행이 없는 노트(live를 안 돈 회의)에서 chunk 커터가 정확히 도는가 — 스킵 오판이 검색 구멍이 된다
+- chunk 커터 스킵이 **'BATCH 행 존재'가 아니라 '1..끝을 빈틈없이 덮음'으로** 판정되는가.
+  구멍(복구 경로로 끝난 배치가 낸다)·겹침·1에서 안 시작함 셋 다 거짓을 내야 한다 —
+  스킵 오판이 그대로 검색 구멍이고, 구멍이 있으면 커터가 전량을 덮어 중복도 공백도 없다
 - 복사 이관된 옛 행(segment_ids 빈 배열)이 채팅 검색에서 여전히 잡히는가
 
 ## 안 하는 것

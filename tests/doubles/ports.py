@@ -75,7 +75,7 @@ class Search:
         self.blocking = blocking
         self.breaks = breaks
         self.live_covered = False
-        """참이면 실시간 lane 이 이미 덮은 회의입니다 — 커터가 안 돕니다."""
+        """참이면 실시간 단위가 전사를 빈틈없이 덮은 회의입니다 — 커터가 안 돕니다."""
         self.calls: list[tuple[str, tuple[TranscriptChunk, ...]]] = []
 
     @property

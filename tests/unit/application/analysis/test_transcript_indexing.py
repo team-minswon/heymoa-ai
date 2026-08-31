@@ -31,7 +31,7 @@ async def test_전사가_비어도_부른다() -> None:
     assert search.calls == [(NOTE_ID, ())]
 
 
-async def test_실시간_lane이_덮은_회의는_커터를_안_돌린다() -> None:
+async def test_실시간_단위가_빈틈없이_덮은_회의는_커터를_안_돌린다() -> None:
     """**색인을 두는 목적과 정반대입니다.**
 
     실시간 cycle 이 전사를 배치로 이미 나눠 임베딩까지 마쳤는데 회의가 끝나자마자 같은
@@ -45,8 +45,8 @@ async def test_실시간_lane이_덮은_회의는_커터를_안_돌린다() -> N
     assert search.calls == []
 
 
-async def test_실시간_lane이_안_돈_회의는_커터가_그대로_돈다() -> None:
-    """**스킵 오판이 검색 구멍입니다.** BATCH 행이 없으면 그 전사는 아무도 안 색인합니다."""
+async def test_덮이지_않은_회의는_커터가_그대로_돈다() -> None:
+    """**스킵 오판이 검색 구멍입니다.** 구멍이 있으면 커터가 전량을 덮어야 합니다."""
     search = Search()
 
     await _service(search)(NOTE_ID, _transcript("가" * 25, "나" * 25))
