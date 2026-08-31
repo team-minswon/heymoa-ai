@@ -78,6 +78,7 @@ def _measured(
     semantic: float | None = None,
     revision: int | None = None,
     status: CandidateStatus = CandidateStatus.OPEN,
+    revival_place: int | None = None,
 ) -> IndexedCandidate:
     return IndexedCandidate(
         candidate_id=head.candidate_id,
@@ -86,6 +87,7 @@ def _measured(
         surface=surface,
         semantic=semantic,
         last_evidence_sequence=head.last_evidence_sequence,
+        revival_place=revival_place,
     )
 
 
@@ -361,3 +363,52 @@ def test_색인이_앞선_것을_밀린_것으로_세지_않습니다() -> None:
     result = retrieve(_snapshot(candidates), measured, _WordCodec(), ClassificationPolicy())
 
     assert result.stale_excluded == 0
+
+
+def test_비슷한_과거_배치가_낳은_후보를_되살립니다() -> None:
+    """**본문이 달라진 후보는 표면형·의미 축에 안 걸립니다.**
+
+    AMEND 로 내용이 바뀌어도 그 후보를 낳은 순간의 전사는 지금 발화와 닮아 있습니다.
+    배치 색인이 그 순간을 찾아 후보를 되살립니다.
+    """
+    candidates = (_candidate(1, "하나"), _candidate(2, "지금과 안 닮은 내용"))
+    measured = [
+        _measured(candidates[0]),
+        _measured(candidates[1], revival_place=1),
+    ]
+
+    result = retrieve(_snapshot(candidates), measured, _WordCodec(), ClassificationPolicy())
+
+    assert result.items[0].ordinal == 2
+
+
+def test_되살린_후보는_의미_축으로_보고합니다() -> None:
+    """축 이름을 안 늘립니다 — 배치 되살리기는 의미 축의 하위 경로입니다."""
+    # 후보 1 이 표면형·식별자를 다 가져가서, 후보 2 가 1 위인 축은 되살리기뿐입니다.
+    candidates = (
+        replace(_candidate(1, "하나"), last_evidence_sequence=9),
+        replace(_candidate(2, "둘"), last_evidence_sequence=1),
+    )
+    measured = [
+        _measured(candidates[0], surface=0.9),
+        _measured(candidates[1], revival_place=1),
+    ]
+
+    result = retrieve(_snapshot(candidates), measured, _WordCodec(), ClassificationPolicy())
+    channel = {item.ordinal: item.channel for item in result.items}
+
+    assert channel[2] is SelectionChannel.SEMANTIC
+
+
+def test_배치에_안_걸린_후보는_되살리기_순위에_안_섭니다() -> None:
+    """재지도 않은 축이 순위를 바꾸면 안 됩니다."""
+    candidates = (_candidate(1, "하나"), _candidate(2, "둘"), _candidate(3, "셋"))
+    measured = [
+        _measured(candidates[0]),
+        _measured(candidates[1], revival_place=2),
+        _measured(candidates[2], revival_place=1),
+    ]
+
+    result = retrieve(_snapshot(candidates), measured, _WordCodec(), ClassificationPolicy())
+
+    assert [item.ordinal for item in result.items][:2] == [3, 2]

@@ -25,7 +25,7 @@ from heymoa.domain.value_objects.live_context import (
 )
 from heymoa.infrastructure.persistence.engine import create_engine as create_async_engine
 from heymoa.infrastructure.persistence.engine import create_session_factory
-from heymoa.infrastructure.persistence.search import PgContextIndex
+from heymoa.infrastructure.persistence.search import PgContextIndex, PgTranscriptIndex
 
 NOTE = parse_tsid("0K9GVJT2C4Q2A")
 CANDIDATE = parse_tsid("0K9GVJT2C4Q2B")
@@ -72,6 +72,23 @@ def empty(schema: str) -> Iterator[str]:
         )
     engine.dispose()
     yield schema
+
+
+@pytest.fixture
+def units_note(empty: str) -> str:
+    """임베딩이 아직 없는 BATCH 행 하나만 있는 회의입니다."""
+    engine = create_engine(empty)
+    with engine.begin() as conn:
+        conn.execute(
+            text(
+                "INSERT INTO transcript_units"
+                " (note_id, kind, segment_ids, from_sequence, to_sequence, text)"
+                " VALUES (:n, 'BATCH', ARRAY[:s], 1, 2, '배치 원문')"
+            ),
+            {"n": str(NOTE), "s": str(SEGMENT)},
+        )
+    engine.dispose()
+    return empty
 
 
 @pytest.fixture
@@ -321,3 +338,131 @@ async def test_provider가_빈_응답을_줘도_남은_것을_알립니다(empty
     await engine.dispose()
 
     assert fill == EmbeddingFill(0, pending=True)
+
+
+async def test_비슷한_배치가_낳은_후보에_되살리기_순위를_답니다(
+    index: PgContextIndex, empty: str
+) -> None:
+    """**배치의 `candidate_ids` 가 쓰이기만 하고 안 읽히던 자리입니다.**
+
+    후보 본문이 AMEND 로 달라져도 그 후보를 낳은 순간의 전사는 지금 발화와 닮아 있습니다.
+    """
+    await index.upsert_candidates(NOTE, [_revision()])
+    await index.fill_embeddings(NOTE, 10)
+
+    measured = await index.measure(ShortlistProbe(NOTE, "배포", (0.1,) * 1536))
+
+    assert measured[0].revival_place == 1
+
+
+async def test_어느_배치에도_안_걸린_후보는_되살리기_순위가_없습니다(
+    index: PgContextIndex, empty: str
+) -> None:
+    """재지도 않은 축이 순위를 바꾸면 안 됩니다."""
+    other = parse_tsid("0K9GVJT2C4Q2F")
+    await index.upsert_candidates(
+        NOTE, [replace(_revision(), candidate_id=other, created_sequence=9)]
+    )
+    await index.fill_embeddings(NOTE, 10)
+
+    measured = await index.measure(ShortlistProbe(NOTE, "배포", (0.1,) * 1536))
+
+    assert measured[0].revival_place is None
+
+
+async def test_질의_임베딩이_없으면_되살리기를_안_돕니다(index: PgContextIndex) -> None:
+    await index.upsert_candidates(NOTE, [_revision()])
+    await index.fill_embeddings(NOTE, 10)
+
+    measured = await index.measure(ShortlistProbe(NOTE, "배포", None))
+
+    assert measured[0].revival_place is None
+
+
+class _Rejecting:
+    """provider 가 결정적으로 거절합니다 — 초장문이 그 모양입니다."""
+
+    def __init__(self, status: int = 400) -> None:
+        self.calls: list[list[str]] = []
+        self._status = status
+
+    async def aembed_documents(self, texts: list[str]) -> list[list[float]]:
+        self.calls.append(list(texts))
+        raise _ProviderError(self._status)
+
+    async def aembed_query(self, text: str) -> list[float]:
+        return [0.1] * 1536
+
+
+class _ProviderError(Exception):
+    def __init__(self, status_code: int) -> None:
+        super().__init__(f"HTTP {status_code}")
+        self.status_code = status_code
+
+
+async def test_결정적_거절은_그_행을_포기로_남깁니다(empty: str) -> None:
+    """**안 그러면 그 회의가 영원히 동결 안 되고 매 주기 유료 호출을 냅니다.**
+
+    이 회의에는 채울 행이 둘입니다 — 후보 하나와 `empty` 가 심은 배치 하나.
+    """
+    engine = create_async_engine(empty)
+    index = PgContextIndex(create_session_factory(engine), _Rejecting())
+    await index.upsert_candidates(NOTE, [_revision()])
+
+    fill = await index.fill_embeddings(NOTE, 10)
+    await engine.dispose()
+
+    assert fill.abandoned == 2
+
+
+async def test_포기한_행은_남은_것으로_안_셉니다(empty: str) -> None:
+    """동결 판정이 이 값에 걸립니다. 안 빼면 그 회의가 영영 안 끝납니다."""
+    engine = create_async_engine(empty)
+    index = PgContextIndex(create_session_factory(engine), _Rejecting())
+    await index.upsert_candidates(NOTE, [_revision()])
+
+    fill = await index.fill_embeddings(NOTE, 10)
+    await engine.dispose()
+
+    assert fill.pending is False
+
+
+async def test_포기한_행을_다시_안_두드립니다(empty: str) -> None:
+    """유료 호출입니다. 결정적 실패를 매 tick 되풀이하면 그대로 요금입니다."""
+    engine = create_async_engine(empty)
+    provider = _Rejecting()
+    index = PgContextIndex(create_session_factory(engine), provider)
+    await index.upsert_candidates(NOTE, [_revision()])
+    await index.fill_embeddings(NOTE, 10)
+    asked = len(provider.calls)
+
+    await index.fill_embeddings(NOTE, 10)
+    await engine.dispose()
+
+    assert len(provider.calls) == asked
+
+
+async def test_일시_실패는_포기로_안_남깁니다(empty: str) -> None:
+    """429·5xx·연결은 다음 tick 이 다시 받습니다."""
+    engine = create_async_engine(empty)
+    index = PgContextIndex(create_session_factory(engine), _Rejecting(status=429))
+    await index.upsert_candidates(NOTE, [_revision()])
+
+    with pytest.raises(_ProviderError):
+        await index.fill_embeddings(NOTE, 10)
+    await engine.dispose()
+
+    assert _query(empty, "SELECT embedding IS NULL FROM candidate_index") == [(True,)]
+
+
+async def test_포기한_행은_커버리지를_미완으로_둡니다(units_note: str) -> None:
+    """**재절단 텍스트는 절단이 달라 통과할 수 있습니다.** 커터가 전량을 자릅니다."""
+    engine = create_async_engine(units_note)
+    index = PgContextIndex(create_session_factory(engine), _Rejecting())
+    await index.fill_embeddings(NOTE, 10)
+    covered = await PgTranscriptIndex(
+        create_session_factory(engine), _FixedEmbeddings()
+    ).covered_by_live(str(NOTE), (str(SEGMENT),))
+    await engine.dispose()
+
+    assert covered is False

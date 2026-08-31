@@ -27,6 +27,12 @@ class EvidenceAddition:
 class EmbeddingFill:
     filled: int
     pending: bool
+    abandoned: int = 0
+    """provider 가 결정적으로 거절해 포기한 행 수입니다.
+
+    **재시도 대상에서 뺍니다.** 안 빼면 그 행 하나가 회의를 영원히 동결 못 하게 하고
+    매 주기 유료 호출을 냅니다. 커버리지에서는 여전히 미완이라 커터가 전량을 자릅니다.
+    """
     """아직 임베딩이 없는 행이 남았나입니다.
 
     **채운 개수로 대신할 수 없습니다.** provider 가 빈 응답을 정상으로 돌려주면 0 을
@@ -80,6 +86,13 @@ class IndexedCandidate:
     surface: float
     semantic: float | None
     last_evidence_sequence: int | None
+    revival_place: int | None = None
+    """이 후보를 낳은 배치가 지금 발화와 몇 번째로 닮았나입니다. 낮을수록 가깝습니다.
+
+    **본문이 달라진 후보를 되살리는 경로입니다.** AMEND 로 content 가 바뀌면 표면형 축에
+    안 걸리고 후보 임베딩도 새로 사야 하는데, 그 후보를 낳은 순간의 전사는 지금 발화와
+    닮아 있습니다. 어느 배치에도 안 걸리면 `None` 이고 이 축에 안 섭니다.
+    """
 
 
 class ShortlistIndex(ABC):

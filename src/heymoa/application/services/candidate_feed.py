@@ -55,6 +55,12 @@ class FeedNoteReport:
     note_id: Tsid
     drained: int = 0
     embedded: int = 0
+    abandoned: int = 0
+    """provider 가 결정적으로 거절해 포기한 임베딩 행 수입니다.
+
+    **상시로 뜨면 입력이 계약을 넘고 있다는 신호입니다.** 그 회의는 커버리지가 계속
+    거짓이라 회의마다 커터가 전량을 다시 자릅니다.
+    """
     drain_completed: bool = False
     """행 수가 상한 미만이라 이번 주기에 밀린 것을 다 받았습니다."""
     backfilled: bool = False
@@ -178,6 +184,7 @@ class CandidateFeedService:
             position.note_id,
             drained,
             fill.filled,
+            fill.abandoned,
             drain_completed=completed,
             backfilled=position.cursor is None,
         )

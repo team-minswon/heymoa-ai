@@ -70,6 +70,9 @@
 | 커버리지와 임베딩 | (안 적음) | 커버리지 SQL이 `embedding IS NOT NULL` 까지 본다. BATCH 행은 임베딩 없이 먼저 서는데, 그 상태로 커터를 건너뛰면 벡터 lane이 `embedding IS NOT NULL` 로 걸러 그 회의가 의미 검색에서 통째로 빈다 |
 | `transcript_embeddings` 폐기 시점 | 6단계에서 drop (같은 PR 마지막 커밋) | **이 배포에 안 넣는다.** `deploy.sh`가 마이그레이션을 컨테이너 교체보다 먼저 돌려서, 같은 배포에서 지우면 아직 도는 옛 앱이 `UndefinedTable`로 죽고 롤백도 못 산다 (`deploy/README.md`의 「파괴적 마이그레이션은 두 배포로 분리」). 코드는 이미 이 표를 안 읽으므로 한 릴리스 동안 남아 있기만 하고, **drop은 이 판이 운영에 올라간 뒤 후속 이슈**다. spec의 「같은 PR의 마지막 커밋」과 달라진 지점이다 |
 | 배포 교체 창의 legacy 쓰기 | 마이그레이션 복사 한 번 | **기동 델타 복사를 더한다.** `deploy.sh` 가 마이그레이션을 컨테이너 교체보다 먼저 돌리므로, 복사가 끝난 뒤에도 옛 컨테이너가 교체될 때까지 옛 표에 계속 쓰고 그 행은 새 표에 영영 안 온다. 기동마다 `created_at` 을 견줘 옛 표가 더 최근인 회의만 갈아끼운다 — 새 앱이 이미 다시 자른 회의는 안 건드린다. **마이그레이션과 SQL 을 공유하지 않는다**: 마이그레이션은 그 revision 시점 모양으로 얼어 있어야 하고 앱 코드는 계속 바뀐다 (0008 의 「코드 enum 을 import 하지 않는다」와 같은 이유) |
+| 커버리지 판정의 최종형 | 「BATCH 행 존재」 | **집합 동등 + 임베딩 완비 둘로 끝냅니다.** 같은 판정에 조건이 세 번 붙었습니다 — 연속성(1차) → segment 포함 + 임베딩(2차) → 전사 축소 잔존(3차). 조건을 하나 더 얹는 대신 스펙 그대로의 문장으로 접었습니다: `BATCH 행들의 segment_ids 합집합 == 지금 전사의 segment_id 집합` AND `모든 BATCH embedding IS NOT NULL`. 부분집합(구멍·꼬리)도 상위집합(재분석으로 짧아진 전사)도 거짓이라 커터가 전량을 자릅니다 |
+| 의미 축의 배치 되살리기 | 「비슷한 과거 배치의 candidate_ids 를 되살리는 경로 포함」(spec) | 안 만들어져 있었습니다 — `transcript_units.candidate_ids` 가 쓰이기만 하고 안 읽혔습니다. 질의 임베딩 대 BATCH 임베딩 상위 `REVIVAL_BATCHES` 개에서 `candidate_ids` 를 펼쳐 네 번째 순위 목록을 만들고 RRF 에 넣습니다. **`SelectionChannel` 어휘는 안 늘립니다** — 의미 축의 하위 경로입니다. AMEND 로 본문이 달라져 표면형·의미 축에 안 걸리는 후보가 여기서 돌아옵니다 |
+| 임베딩의 결정적 실패 | (안 적음) | provider 가 결정적으로 거절하는 행(초장문 등) 하나가 있으면 "NULL 임베딩 없음" 동결 조건이 영영 안 서고 매 주기 유료 호출이 나갑니다. 실패를 갈라서 재시도 가능(연결·타임아웃·408·429·5xx)만 다음 주기로 넘기고, 결정적 거절은 그 행을 `metadata.embedding_abandoned` 로 포기 표식합니다. **묶음이 거절당하면 한 줄씩 다시 물어 원인만** 포기합니다 — 멀쩡한 행까지 버리면 그 회의의 의미 축이 통째로 사라집니다. 포기 행은 재시도·동결 판정에서 빠지되 **커버리지에서는 미완**이라 커터가 전량을 자릅니다 |
 | 세 축의 질의 수 | 「3축 SQL 결과(port 주입)」 | 축마다 질의를 나누지 않고 **한 질의**가 셋을 다 잰다. 회의 하나의 열린 후보는 100 남짓이라 `note_id`로 좁힌 뒤에는 전수 계산이 색인보다 빠르고, cycle 안 왕복은 회의 수와 무관하게 하나여야 한다(`persistence.md` 질의 규율) |
 
 ## 질의 목록과 예산
@@ -95,7 +98,7 @@ merge로 들어온 `persistence.md`의 「설계는 질의에서 시작합니다
 
 | 파일 | 지금 무엇인가 | 무엇으로 바뀌나 |
 |---|---|---|
-| `migrations/versions/0009_*.py` | (신규) | 기존 progress 행의 `feed_stopped` 초기화(소비자 없는 회의는 정지)와 `transcript_units`(표준 단위: note_id·kind·segment_ids·from/to_sequence?·text·embedding·candidate_ids·metadata jsonb, trgm GIN + pgvector HNSW)와 `candidate_index`(candidate_id·revision·kind·status·content·evidence jsonb·embedding·metadata) 생성, `live_context_progress`에 `feed_cursor`·`feed_stopped` 추가, `transcript_embeddings` 행 복사 이관(kind=CHUNK, segment_ids 빈 배열). 교체 창 델타는 `persistence/search/legacy.py`가 기동에서 따라잡는다 |
+| `migrations/versions/0009_*.py` | (신규) | 기존 progress 행의 `feed_stopped` 초기화(소비자 없는 회의는 정지)와 `transcript_units`(표준 단위: note_id·kind·segment_ids·from/to_sequence?·text·embedding·candidate_ids·metadata jsonb, trgm GIN + pgvector HNSW)와 `candidate_index`(candidate_id·revision·kind·status·content·evidence jsonb·embedding·metadata) 생성, `live_context_progress`에 `feed_cursor`·`feed_stopped` 추가, `transcript_embeddings` 행 복사 이관(kind=CHUNK, segment_ids 빈 배열). 교체 창 델타는 `persistence/search/legacy.py`가 기동에서 따라잡는다. **복사 시간은 옛 표 규모에 비례한다** — 현 운영 규모에서 수용 |
 | `src/heymoa/application/interfaces/` | `transcript_search.py`에 `TranscriptIndex`·`TranscriptSearch` port | 표준 단위 저장·검색 port와 후보 색인 port 추가. 부르는 쪽이 실제로 쓰는 메서드만 |
 | `src/heymoa/infrastructure/persistence/search/` | `rows.py`·`index.py` — `transcript_embeddings` 전용 | 표준 단위·후보 색인 행과 어댑터. trgm `similarity`·cosine·sequence 범위 질의가 여기 산다 |
 | `src/heymoa/application/services/live_dispatch/execution.py` | apply 성공 후 terminal 처리만 | 성공 경로에서 BATCH 단위 기록을 port로 위임(원문·segment_ids). 임베딩과 `candidate_ids`는 피드 worker가 뒤에서 채운다 — 실패해도 cycle은 계속 |
@@ -184,6 +187,11 @@ PR 전에 검증 전문을 한 번 통째로: `uv run ruff check . && uv run myp
   그 근거가 통째로 사라지고 식별자 축이 그 sequence 를 영영 모른다
 - 색인이 **앞선** 경우(server 가 이미 닫음)를 `stale_excluded` 로 세지 않는가 — 처방이
   정반대라 멀쩡한 lane 을 두고 피드 주기만 깎게 된다
+- 색인이 snapshot 보다 앞선 후보를 겨냥한 delta 는 snapshot 의 옛 revision 으로 나가
+  server 가 `INVALID_TARGET_REVISION` 으로 그 항목만 drop 한다 — lane 은 살고 다음
+  snapshot 에서 해소되는 일시 어긋남이다
+- 결정적으로 거절당한 임베딩 행이 회의를 영영 동결 못 하게 하지 않는가 — 매 주기 도는
+  유료 호출이라 무한 재시도가 그대로 요금이다
 - 복사 이관된 옛 행(segment_ids 빈 배열)이 채팅 검색에서 여전히 잡히는가
 - 마이그레이션 뒤 옛 컨테이너가 쓴 행을 새 앱 기동이 따라잡는가, 그 복사가 멱등인가 —
   기동마다 도는 자리라 한 벌이 아니면 재기동이 행을 불린다

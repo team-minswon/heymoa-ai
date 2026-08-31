@@ -138,7 +138,19 @@ def _axes(
     if embedded:
         ranks.append(_rank(embedded, lambda item: indexed[item.candidate_id].semantic or 0.0))
         channels.append(SelectionChannel.SEMANTIC)
+    # **의미 축의 하위 경로입니다.** 후보 본문이 아니라 그 후보를 낳은 **배치**가 지금
+    # 발화와 얼마나 닮았는가를 봅니다 — AMEND 로 content 가 바뀌어 표면형·의미 축에 안
+    # 걸리는 후보가 여기서 돌아옵니다. 축 이름은 안 늘립니다.
+    revived = tuple(item for item in fresh if indexed[item.candidate_id].revival_place is not None)
+    if revived:
+        ranks.append(_rank(revived, lambda item: -_revival(indexed[item.candidate_id])))
+        channels.append(SelectionChannel.SEMANTIC)
     return ranks, channels
+
+
+def _revival(measured: IndexedCandidate) -> float:
+    """가까운 배치일수록 앞입니다. `_rank` 는 높은 점수를 1위로 두므로 뒤집습니다."""
+    return float(measured.revival_place or 0)
 
 
 def _contribution(rank: dict[int, int], ordinal: int) -> float:

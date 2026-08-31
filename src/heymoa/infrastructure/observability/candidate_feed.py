@@ -21,6 +21,8 @@ class CandidateFeedObserver:
         self._notes = self._meter.create_counter("heymoa.candidate_feed.note")
         self._operations = self._meter.create_counter("heymoa.candidate_feed.operation")
         self._embeddings = self._meter.create_counter("heymoa.candidate_feed.embedding")
+        self._abandoned = self._meter.create_counter("heymoa.candidate_feed.embedding_abandoned")
+        """결정적 거절로 포기한 행입니다. 상시로 뜨면 입력이 계약을 넘고 있습니다."""
         self._failures = self._meter.create_counter("heymoa.candidate_feed.tick_failure")
         self._repeated: tuple[str, int] = ("", 0)
 
@@ -38,13 +40,14 @@ class CandidateFeedObserver:
             # **빈 tick 은 안 냅니다.** 5초마다 활성 회의마다 도는 자리라, 소비도 실패도
             # 없는 줄이 하루 수만 개 쌓이면 진짜 신호가 그 안에 묻힙니다. 개수는 아래
             # 지표가 그대로 들고 있으므로 접어도 잃는 것이 없습니다.
-            if note.drained or note.embedded or note.error_type:
+            if note.drained or note.embedded or note.abandoned or note.error_type:
                 logger.info(
-                    "후보 피드 소비 결과: note_id=%s drained=%d embedded=%d "
+                    "후보 피드 소비 결과: note_id=%s drained=%d embedded=%d abandoned=%d "
                     "drain_completed=%s backfilled=%s error_type=%s",
                     note.note_id,
                     note.drained,
                     note.embedded,
+                    note.abandoned,
                     note.drain_completed,
                     note.backfilled,
                     error_type,
@@ -61,6 +64,8 @@ class CandidateFeedObserver:
                 self._operations.add(note.drained, {"backfilled": note.backfilled})
             if note.embedded:
                 self._embeddings.add(note.embedded)
+            if note.abandoned:
+                self._abandoned.add(note.abandoned)
 
     def failure(self, error: BaseException) -> None:
         """지표는 매번, 로그는 처음과 회복 때만입니다. 주기로 도는 루프입니다."""
