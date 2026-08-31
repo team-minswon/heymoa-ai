@@ -37,7 +37,7 @@
 | 관점 | 물은 것 | 답 |
 |---|---|---|
 | 계약 | 발행한 약속과 어긋나나 | 어긋나지 않는다. heymoa 내부 계약 무관이고 OpenRouter 응답 소비만이다. 밖으로 나가는 오류 코드는 갈래가 늘어도 `application/policies/failures.py`의 `LLM_PROVIDER_ERROR` 하나 그대로다 |
-| 실측 | 근거로 댄 숫자가 실제로 잰 것인가 | 게이트웨이 쪽은 전부 실호출로 쟀다 — `/responses`가 anthropic·google에도 동작, 허용 목록 불일치는 404, 잔액은 `/credits`(`/key`의 `limit_remaining`은 무제한 키에서 null), `service_tier: priority`와 `text.format.json_schema` 통과, 모델 396개 중 `max_tokens` 385·`max_completion_tokens` 57, 임베딩은 `/models`에 0개. SDK 쪽은 코드로 확인했다 — `openai/_streaming.py:87`이 청크의 `error` 키에 `APIError(body=...)`를 올리고 `APIError`에는 `status_code`가 없다. **실시간 lane의 전환 후 지연은 안 쟀다** — `service_tier` 제거의 대가라 전환(APP-520) 뒤에 잰다 |
+| 실측 | 근거로 댄 숫자가 실제로 잰 것인가 | 게이트웨이 쪽은 전부 실호출로 쟀다 — `/responses`가 anthropic·google에도 동작, 허용 목록 불일치는 404, 잔액은 `/credits`(`/key`의 `limit_remaining`은 무제한 키에서 null), `service_tier: priority`와 `text.format.json_schema` 통과, `provider.only`가 **Responses 표면에서도 강제**된다(목록 밖 provider·빈 목록 둘 다 404), 토큰 상한은 **표면마다 이름이 다르다**(Responses는 `max_output_tokens`만 받고 `max_tokens`는 500 — `/models`의 `supported_parameters` 통계는 chat/completions 어휘라 이 표면에 적용되지 않는다), 임베딩은 `/models`에 0개. SDK 쪽은 코드로 확인했다 — `openai/_streaming.py:87`이 청크의 `error` 키에 `APIError(body=...)`를 올리고 `APIError`에는 `status_code`가 없다. **실시간 lane의 전환 후 지연은 안 쟀다** — `service_tier` 제거의 대가라 전환(APP-520) 뒤에 잰다 |
 | 경계 | 영향받는 호출자·마이그레이션·테스트 더블을 모두 확인했나 | 술어 호출자는 `agent/live/classifier.py:94,96`과 `agent/analysis/timeouts.py:14` 둘뿐이다. `EMBEDDING_MODEL`을 읽는 자리가 `container/lanes.py:112`에 하나 더 있다. `POOL_CAPACITY`는 `persistence/engine.py:26`이 정의하고 `container/lanes.py:125,149`가 읽는다. 마이그레이션 없다 — DB 스키마를 안 건드린다 |
 | 되돌리기 | 복구 비용은 얼마인가 | 커밋 다섯으로 자른다. ②③이 ①에 의존하고 ④⑤는 독립이라 단독 revert가 된다. 데이터가 없어서 되돌림에 정리할 상태가 없다 |
 | 사람에게 물은 것 | spec의 열린 질문에 답이 났나 | 허용 provider 목록의 초기값은 여전히 미정이고 구현을 안 막는다 — 빈 목록이 기동을 막는 구조만 만들고 값은 전환 전에 채운다. 나머지는 grill 3라운드로 닫혔다 |
@@ -115,7 +115,11 @@ manifest 타입과 로더를 만들고, `NodeSpec` 위아래를 가른다. 서�
 ### 2. LLM 자리 이관과 vendor 인자 제거
 
 `live.py` 상수와 `EMBEDDING_MODEL`을 정책 YAML로 옮기고, `service_tier`·
-`max_completion_tokens`·`stream_options`·주소 둘을 걷어낸다. 모델 이름을 slug로 바꾼다.
+`stream_options`·주소 둘을 걷어낸다. 모델 이름을 slug로 바꾼다.
+
+토큰 상한은 **설정에 우리 이름 하나를 두고 어댑터가 표면 이름으로 번역한다.** 표면
+이름을 설정에 노출하면 표면을 바꿀 때 설정을 고쳐야 한다 — 지금 표면(Responses)이
+받는 것은 `max_output_tokens`다.
 
 - 검증: 기동이 실제로 뜨는지 + `grep -rn "EMBEDDING_MODEL\|service_tier" src/` 0줄 + 검사 넷
 - 되돌리기: ①과 짝으로
