@@ -97,3 +97,13 @@ def test_전역과_같은_목록을_적은_자리는_전역_자리와_같은_인
     registry = _registry()
 
     assert registry.chat_model(_spec()) is registry.chat_model(_narrowed("openai", "azure"))
+
+
+def test_같은_목록을_다르게_적어도_같은_인스턴스다() -> None:
+    """대소문자와 순서는 요청이 들고 가는 `only` 를 바꾸지 않습니다. 키가 그것을 안
+    모으면 같은 목록을 적은 자리 수만큼 커넥션 풀이 생깁니다."""
+    registry = _registry()
+
+    assert registry.chat_model(_narrowed("OpenAI", "Azure")) is registry.chat_model(
+        _narrowed("azure", "openai")
+    )
