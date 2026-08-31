@@ -52,6 +52,8 @@ plan 의 식별자·개념 이름은 docs 용어집을 따릅니다. plan 이 �
 
 ## plan 이 틀리면 문서를 먼저 고칩니다
 
-구현 중에 plan 이 틀린 것을 알게 되면 **코드만 다르게 가지 않습니다.** plan 을
-고치고 그 다음 코드를 고칩니다. 코드만 가면 plan 이 거짓말이 되고, 다음 사람이
-그것을 믿습니다. ([`dividing-the-work.md`](dividing-the-work.md))
+구현 중에 plan 이 틀린 것을 알게 되면 **코드만 다르게 가지 않습니다.** 고치는
+주체는 역할로 갈립니다. implementer 는 거기서 멈추고 무엇이 왜 안 맞는지 보고할
+뿐 plan 을 직접 고치지 않습니다. 승인된 plan 을 고치는 자리는 `/moa:plan` 입니다.
+고쳐진 plan 이 선 다음에 코드가 갑니다. 코드만 가면 plan 이 거짓말이 되고, 다음
+사람이 그것을 믿습니다. ([`dividing-the-work.md`](dividing-the-work.md))

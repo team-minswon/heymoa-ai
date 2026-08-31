@@ -43,5 +43,8 @@
 
 계측은 이 하네스가 하지 않습니다. `heymoa-harness` 플러그인의 `transition.sh` 가
 `measurements.tsv` 로 갖습니다. 레포 하네스에 계측 코드를 다시 들이지 않습니다.
-하네스 수정은 Linear 이슈 없이 바로 합니다 — 관문은 `harness/` 를 건드린 PR diff 를
-사람이 보는 것입니다.
+
+하네스 수정은 Linear 이슈 없이 바로 합니다 (정본: CLAUDE.md). 관문은 `harness/` 를
+건드린 PR diff 를 사람이 보는 것이고, **리뷰가 본 SHA 와 병합되는 SHA 가 같아야**
+합니다. 리뷰 뒤에 커밋이 더 얹혔으면 그 HEAD 는 검토된 것이 아닙니다
+(v005 회차에서 실제로 난 사고입니다).
