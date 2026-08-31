@@ -27,6 +27,8 @@ from heymoa.infrastructure.agent.live.inputs.vectors import QueryVectors
 from heymoa.infrastructure.config.settings import ObservabilitySettings, RuntimeSettings
 from heymoa.infrastructure.container.adapters import (
     build_context_index,
+    build_embeddings_source,
+    build_gateway_client,
     build_host_of,
     build_index,
     build_live_embeddings,
@@ -47,6 +49,11 @@ from heymoa.infrastructure.llm.prompts import (
     PromptSource,
 )
 from heymoa.infrastructure.llm.registry import ModelRegistry
+from heymoa.infrastructure.llm.startup import (
+    HttpGatewayEndpoints,
+    verify_embeddings,
+    verify_gateway,
+)
 from heymoa.infrastructure.llm.tokenizer import TiktokenCodec
 from heymoa.infrastructure.persistence.checkpoints import (
     create_checkpoint_pool,
@@ -54,9 +61,7 @@ from heymoa.infrastructure.persistence.checkpoints import (
 )
 from heymoa.infrastructure.persistence.engine import create_engine, create_session_factory
 from heymoa.infrastructure.persistence.search.legacy import copy_legacy_chunks
-from heymoa.infrastructure.policies.loading import (
-    load_prompts,
-)
+from heymoa.infrastructure.policies.loading import Policies, load_policies
 from heymoa.infrastructure.workers.candidate_feed import CandidateFeedWorker
 from heymoa.infrastructure.workers.live_dispatch import LiveDispatchWorker
 
@@ -84,20 +89,25 @@ class Container:
 
 
 @asynccontextmanager
-async def container(settings: Settings | None = None) -> AsyncGenerator[Container]:
+async def container(
+    settings: Settings | None = None, policies: Policies | None = None
+) -> AsyncGenerator[Container]:
     """자원을 열고 서비스를 엮고, 나갈 때 역순으로 닫습니다.
 
     FastAPI `lifespan`이 이것을 씁니다. 테스트도 같은 자리를 씁니다.
+
+    `policies`를 주면 그것으로 돕니다. 계측 스크립트가 한 축만 바꿔 돌리는 자리입니다.
     """
     resolved = settings or Settings.from_env()
+    policy = policies or load_policies()
     # 로그 설정은 여기서 하지 않습니다. 이 함수는 lifespan에서 열리는데 그때는 uvicorn이
     # 이미 기동 로그를 찍었습니다. 진입점이 import 시점에 겁니다 (`presentation/app.py`).
-    engine = create_engine(resolved.database.url, echo=resolved.database.echo)
+    engine = create_engine(resolved.database.url, policy.database, echo=resolved.database.echo)
     pool = create_checkpoint_pool(resolved.database.url)
     server = build_server_client(resolved.server)
-    fallbacks = load_prompts()
-    prompts = build_prompts(resolved.observability, fallbacks)
-    audit = _start_prompt_audit(resolved.observability, fallbacks)
+    fallbacks = policy.prompt_fallbacks
+    prompts = build_prompts(resolved.observability, policy, fallbacks)
+    audit = _start_prompt_audit(resolved.observability, policy, fallbacks)
     worker: asyncio.Task[None] | None = None
     feed: asyncio.Task[None] | None = None
     try:
@@ -108,15 +118,14 @@ async def container(settings: Settings | None = None) -> AsyncGenerator[Containe
         await _catch_up_legacy_chunks(engine)
         logger.info("조립을 마쳤습니다: db=%s", build_host_of(resolved.database.url))
         tokenizer = TiktokenCodec()
-        assembled = _assemble(resolved, engine, server, checkpointer, prompts, tokenizer)
+        await _verify_standard(resolved, policy)
+        assembled = _assemble(resolved, policy, engine, server, checkpointer, prompts, tokenizer)
         worker = _start_live_dispatch(
             resolved.runtime,
-            lambda: live_dispatch(
-                resolved, engine, server, assembled.context_classifier, tokenizer
-            ),
+            lambda: live_dispatch(policy, engine, server, assembled.context_classifier, tokenizer),
         )
         feed = _start_live_dispatch(
-            resolved.runtime, lambda: candidate_feed(resolved, engine, server)
+            resolved.runtime, lambda: candidate_feed(resolved, policy, engine, server)
         )
         yield assembled
     finally:
@@ -142,6 +151,7 @@ async def _catch_up_legacy_chunks(engine: AsyncEngine) -> None:
 
 def _start_prompt_audit(
     settings: ObservabilitySettings,
+    policies: Policies,
     fallbacks: Mapping[str, str],
 ) -> asyncio.Task[None] | None:
     """Langfuse를 켠 환경에서만, 코드와 production이 갈렸는지 주기로 봅니다.
@@ -153,7 +163,7 @@ def _start_prompt_audit(
     """
     if not settings.tracing_enabled:
         return None
-    return asyncio.create_task(drift.watch(ProductionPrompts(), fallbacks))
+    return asyncio.create_task(drift.watch(ProductionPrompts(policies.prompt_fetch), fallbacks))
 
 
 def _start_live_dispatch(
@@ -182,8 +192,19 @@ async def _stop_background(*tasks: asyncio.Task[None] | None) -> None:
             )
 
 
+async def _verify_standard(settings: Settings, policies: Policies) -> None:
+    """설정이 게이트웨이와 맞는지 봅니다. 어긋나면 여기서 기동이 끝납니다.
+
+    첫 회의에서 드러나면 그때는 이미 사용자가 기다리고 있습니다.
+    """
+    async with build_gateway_client(settings, policies) as client:
+        await verify_gateway(policies.call_sites(), policies.gateway, HttpGatewayEndpoints(client))
+    await verify_embeddings(build_embeddings_source(settings, policies))
+
+
 def _assemble(
     settings: Settings,
+    policies: Policies,
     engine: AsyncEngine,
     server: httpx.AsyncClient,
     checkpointer: AsyncPostgresSaver,
@@ -191,22 +212,30 @@ def _assemble(
     tokenizer: TiktokenCodec,
 ) -> Container:
     """엮기만 합니다. 여기에 조건 분기가 늘어나면 판단이 새어 들어온 것입니다."""
-    models = ModelRegistry(settings.llm.api_key.get_secret_value(), settings.llm.api_base)
-    search = build_search(settings, engine)
-    index = build_index(settings, engine)
+    models = ModelRegistry(
+        settings.llm.api_key.get_secret_value(),
+        settings.llm.base_url,
+        timeout_seconds=policies.gateway.request_timeout_seconds,
+        providers=policies.gateway.allowed_providers,
+    )
+    search = build_search(settings, policies, engine)
+    index = build_index(settings, policies, engine)
     # 하나를 만들어 둘에 같이 넘깁니다. Langfuse 연결이 한 벌이어야 합니다.
     tracing = observability.build_callback_factory(settings.observability)
     return Container(
         settings=settings,
-        analyze=build_analysis(settings, engine, server, models, prompts, index, tracing),
-        chat=build_chat(settings, engine, server, models, prompts, search, checkpointer, tracing),
+        analyze=build_analysis(settings, policies, engine, server, models, prompts, index, tracing),
+        chat=build_chat(
+            settings, policies, engine, server, models, prompts, search, checkpointer, tracing
+        ),
         context_classifier=build_live_context_classifier(
             models,
             prompts,
-            build_context_index(settings, engine),
+            policies.live.context,
+            build_context_index(settings, policies, engine),
             tokenizer=tokenizer,
             callbacks=tracing,
-            vectors=QueryVectors(build_live_embeddings(settings)),
+            vectors=QueryVectors(build_live_embeddings(settings, policies)),
         ),
         callback_origins=TrustedOrigins.of(
             settings.server.callback_origins, settings.server.internal_token.get_secret_value()

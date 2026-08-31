@@ -34,7 +34,7 @@ sections:
   # gpt-5.6-luna/low: 전사를 그대로 줄이는 일이라 판단이 얕다. 셋 중 가장 싸도 되는 자리다
   - key: overview
     prompt: analysis/overview
-    model: gpt-5.6-luna
+    model: openai/gpt-5.6-luna
     effort: low
     max_items: 5
     instruction: |
@@ -45,7 +45,7 @@ sections:
   # 흔들리면 넘어서 전체가 실패했다. 되돌리는 신호는 eval의 실행 항목 규칙이다
   - key: action_items
     prompt: analysis/action_items
-    model: gpt-5.6-luna
+    model: openai/gpt-5.6-luna
     effort: low
     max_items: 12
     instruction: |
@@ -73,7 +73,7 @@ sections:
   # 이 자리만 effort를 medium으로 올린다
   - key: decisions
     prompt: analysis/decisions
-    model: gpt-5.6-luna
+    model: openai/gpt-5.6-luna
     effort: low
     max_items: 12
     instruction: |

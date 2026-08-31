@@ -23,7 +23,7 @@ from heymoa.infrastructure.runtime import AgentContext
 from heymoa.infrastructure.tools.catalog import ToolCatalog, ToolDeps
 
 SPEC = ProviderSpec(
-    model="gpt-5",
+    model="openai/gpt-5",
     effort=Effort.MEDIUM,
     prompt="providers/linear",
     intents={"create_issue": IntentSpec(tools=("linear",))},

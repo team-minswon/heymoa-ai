@@ -19,7 +19,7 @@ def _section(key: str, **overrides: object) -> dict[str, object]:
     return {
         "key": key,
         "prompt": f"analysis/{key}",
-        "model": "gpt-5-mini",
+        "model": "openai/gpt-5-mini",
         "instruction": "무언가를 뽑아라",
         **overrides,
     }

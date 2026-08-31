@@ -28,7 +28,7 @@ TRANSCRIPT_TEXT = "[1] 김민수: 배포는 제가 할게요"
 SECTION = SectionPolicy(
     key="action_items",
     prompt="analysis/action_items",
-    model="m",
+    model="test/m",
     instruction="위 회의에서 나온 실행 항목을 뽑아라.",
     speaker_instructions={
         SpeakerState.NONE: "담당자는 본문에 이름이 명시된 경우에만 적는다.",

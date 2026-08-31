@@ -26,7 +26,18 @@ from tests.evaluation.live_context._judge_contract import (
 from tests.evaluation.live_context.matching import ActualUnit
 from tests.evaluation.live_context.public_smoke import PublicSmokeCase
 
-JUDGE_MODEL = "gpt-5.1"
+JUDGE_MODEL = "google/gemini-2.5-flash"
+"""판정자입니다. **대상과 다른 family를 씁니다** — 대상은 OpenAI 계열입니다.
+
+ragas 쪽 판정자와 같은 이유로 골랐습니다(`chatbot/test_generation_quality.py`의
+`JUDGE_MODEL` 설명에 실측이 있습니다). **다만 이 경로는 따로 재지 않았습니다** —
+여기는 구조화 출력과 배치 판정을 쓰는 다른 배선입니다.
+
+재는 자리는 이미 있습니다. `_judge_contract.validate_judgments` 가 매 실행마다
+calibration 케이스로 근거·환각·누락을 가르는지 보고, 못 가르면 올립니다.
+**그 게이트가 이 모델의 첫 판정입니다.**
+"""
+
 JUDGE_SPEC = NodeSpec(
     model=JUDGE_MODEL,
     effort=Effort.LOW,

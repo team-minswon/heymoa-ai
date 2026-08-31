@@ -22,10 +22,13 @@ from heymoa.infrastructure.persistence.search import (
     PgTranscriptIndex,
     TranscriptUnitRow,
 )
+from heymoa.infrastructure.policies.loading import load_policies
 from tests.doubles.assembly import FakeEmbeddings
+from tests.factories.policies import POOL
 from tests.integration.conftest import chat_app
 
-EMBEDDING_MODEL = "text-embedding-3-small"
+EMBEDDING = load_policies().gateway.embedding
+INDEXING = load_policies().indexing
 
 NOTE_ID = "0NOTE00000001"
 OTHER_NOTE = "0NOTE00000002"
@@ -42,18 +45,17 @@ def embeddings_db(schema: str) -> Iterator[str]:
 
 @pytest.fixture
 async def factory(embeddings_db: str) -> AsyncIterator[async_sessionmaker[AsyncSession]]:
-    engine = create_async_engine(embeddings_db)
+    engine = create_async_engine(embeddings_db, POOL)
     yield create_session_factory(engine)
     await engine.dispose()
-
-
-MAX_CHUNK_SIZE = 500
 
 
 def _indexing(factory: async_sessionmaker[AsyncSession]) -> TranscriptIndexingService:
     """진짜 검색 구현에 가짜 벡터만 끼웁니다. 조각을 나누는 규칙은 도메인이 갖습니다."""
     store = PgTranscriptIndex(factory, FakeEmbeddings())
-    return TranscriptIndexingService(store, TiktokenMeasure(EMBEDDING_MODEL), MAX_CHUNK_SIZE)
+    return TranscriptIndexingService(
+        store, TiktokenMeasure(EMBEDDING.model), INDEXING.max_chunk_size
+    )
 
 
 async def _count(factory: async_sessionmaker[AsyncSession], note_id: str) -> int:
@@ -138,7 +140,9 @@ async def test_전사가_비면_행이_남지_않는다(
 ) -> None:
     embeddings = FakeEmbeddings()
     store = PgTranscriptIndex(factory, embeddings)
-    index = TranscriptIndexingService(store, TiktokenMeasure(EMBEDDING_MODEL), MAX_CHUNK_SIZE)
+    index = TranscriptIndexingService(
+        store, TiktokenMeasure(EMBEDDING.model), INDEXING.max_chunk_size
+    )
     await index(NOTE_ID, _transcript(8))
 
     assert await index(NOTE_ID, Transcript(segments=())) == 0
@@ -191,7 +195,7 @@ async def test_앱이_색인을_분석에_실제로_문다(embeddings_db: str) -
         callbacks.append(json.loads(request.content))
         return httpx.Response(204)
 
-    engine = create_async_engine(embeddings_db)
+    engine = create_async_engine(embeddings_db, POOL)
     # analyzer는 안 갈아끼웁니다. 실제 그래프가 돌아야 배선이 검증됩니다.
     app = chat_app(
         embeddings_db,
@@ -238,7 +242,7 @@ async def test_같은_노트에_두_분석이_동시에_와도_최신이_남는�
     """
     import asyncio
 
-    engine = create_async_engine(embeddings_db)
+    engine = create_async_engine(embeddings_db, POOL)
     index = _indexing(create_session_factory(engine))
 
     await asyncio.gather(

@@ -9,12 +9,15 @@ from typing import Any
 
 import pytest
 
+from heymoa.application.policies.runtime import PromptFetchPolicy
 from heymoa.infrastructure.llm import drift
 from heymoa.infrastructure.llm.prompts import (
     ProductionPrompts,
     PromptSource,
     ResolvedPrompt,
 )
+
+FETCH = PromptFetchPolicy(timeout_seconds=2, max_retries=1)
 
 
 class _Source(PromptSource):
@@ -173,6 +176,8 @@ class _StaleCacheClient:
 
 async def test_랑퓨즈가_죽으면_만료_캐시를_같음으로_세지_않는다() -> None:
     """대조용 원본이 캐시를 도로 쓰면 장애 내내 `같음`으로 보입니다. 리뷰가 잡은 자리입니다."""
-    report = await drift.audit(ProductionPrompts(_StaleCacheClient()), {"chat/meeting": "옛-본문"})
+    report = await drift.audit(
+        ProductionPrompts(FETCH, client=_StaleCacheClient()), {"chat/meeting": "옛-본문"}
+    )
 
     assert report.unverified == ("chat/meeting",)

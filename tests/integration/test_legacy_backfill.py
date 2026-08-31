@@ -16,6 +16,7 @@ from sqlalchemy import create_engine, text
 from heymoa.infrastructure.persistence.engine import create_engine as create_async_engine
 from heymoa.infrastructure.persistence.engine import create_session_factory
 from heymoa.infrastructure.persistence.search.legacy import copy_legacy_chunks
+from tests.factories.policies import POOL
 
 NOTE = "0HZX2K7M9Q4AF"
 VECTOR = str([0.1] * 1536)
@@ -83,7 +84,7 @@ def _chunks(url: str) -> list[str]:
 
 
 async def _copy(url: str) -> int:
-    engine = create_async_engine(url)
+    engine = create_async_engine(url, POOL)
     try:
         return await copy_legacy_chunks(create_session_factory(engine))
     finally:

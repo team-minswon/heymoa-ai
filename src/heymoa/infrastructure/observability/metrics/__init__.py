@@ -12,7 +12,7 @@ from heymoa.infrastructure.observability.metrics.names import (
     SEQUENCE_LIMIT,
     TOOL,
 )
-from heymoa.infrastructure.observability.metrics.units import cache_tokens, count, ms
+from heymoa.infrastructure.observability.metrics.units import count, ms
 
 __all__ = [
     "ABORTED",
@@ -27,7 +27,6 @@ __all__ = [
     "SEQUENCE_LIMIT",
     "TOOL",
     "TurnMetrics",
-    "cache_tokens",
     "count",
     "measure",
     "ms",

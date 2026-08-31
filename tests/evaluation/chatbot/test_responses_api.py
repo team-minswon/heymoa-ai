@@ -17,7 +17,7 @@ from heymoa.application.policies.nodes import NodeSpec
 from heymoa.infrastructure.agent.chatbot.text import text_of
 from heymoa.infrastructure.container import Settings
 from heymoa.infrastructure.llm.models import build
-from heymoa.infrastructure.policies.loading import load_chat_policy
+from heymoa.infrastructure.policies.loading import load_policies
 from tests.evaluation.execution import require_api_key
 
 PROMPT = "한 문장으로 자기소개를 해 주세요."
@@ -26,7 +26,7 @@ PROMPT = "한 문장으로 자기소개를 해 주세요."
 @pytest.fixture(scope="module")
 def spec() -> NodeSpec:
     """운영에서 실제로 쓰는 자리를 그대로 씁니다. yml이 모델을 바꾸면 이 테스트도 따라갑니다."""
-    return load_chat_policy().profiles["note"].orchestrator
+    return load_policies().chat.profiles["chat"].orchestrator
 
 
 @pytest.fixture(scope="module")
@@ -35,7 +35,14 @@ async def chunks(spec: NodeSpec) -> list[Any]:
     settings = Settings.from_env()
     key = settings.llm.api_key.get_secret_value()
     require_api_key(key)
-    model = build(spec, key, settings.llm.api_base)
+    gateway = load_policies().gateway
+    model = build(
+        spec,
+        key,
+        settings.llm.base_url,
+        timeout_seconds=gateway.request_timeout_seconds,
+        providers=gateway.allowed_providers,
+    )
     return [chunk async for chunk in model.astream([HumanMessage(PROMPT)])]
 
 

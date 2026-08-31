@@ -27,7 +27,9 @@ from heymoa.infrastructure.llm.measure import TiktokenMeasure
 from heymoa.infrastructure.persistence.engine import create_engine as create_async_engine
 from heymoa.infrastructure.persistence.engine import create_session_factory
 from heymoa.infrastructure.persistence.search import PgTranscriptIndex
+from heymoa.infrastructure.policies.loading import load_policies
 from tests.doubles.assembly import FakeEmbeddings
+from tests.factories.policies import POOL
 from tests.integration.conftest import (
     ScriptedChatModel,
     _Server,
@@ -36,8 +38,8 @@ from tests.integration.conftest import (
 
 CHAT_ID = "0K9GVJT2C4Q2A"
 WORKSPACE_ID = "0WS0000000001"
-EMBEDDING_MODEL = "text-embedding-3-small"
-MAX_CHUNK_SIZE = 500
+EMBEDDING = load_policies().gateway.embedding
+INDEXING = load_policies().indexing
 
 OUR_NOTE = "0NOTE00000001"
 OTHER_NOTE = "0NOTE99999999"
@@ -62,9 +64,11 @@ def tools_db(schema: str) -> Iterator[str]:
 @pytest.fixture
 async def seeded(tools_db: str) -> AsyncIterator[str]:
     """두 워크스페이스의 전사를 심습니다. 하나는 우리 것, 하나는 남의 것입니다."""
-    engine = create_async_engine(tools_db)
+    engine = create_async_engine(tools_db, POOL)
     store = PgTranscriptIndex(create_session_factory(engine), FakeEmbeddings())
-    index = TranscriptIndexingService(store, TiktokenMeasure(EMBEDDING_MODEL), MAX_CHUNK_SIZE)
+    index = TranscriptIndexingService(
+        store, TiktokenMeasure(EMBEDDING.model), INDEXING.max_chunk_size
+    )
     for note_id, body in ((OUR_NOTE, OUR_TEXT), (OTHER_NOTE, OTHER_TEXT)):
         await index(
             note_id,

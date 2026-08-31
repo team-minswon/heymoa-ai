@@ -10,17 +10,13 @@ import re
 from heymoa.application.policies.classification import ClassificationPolicy
 from heymoa.domain.entities.transcript import Transcript, TranscriptSegment
 from heymoa.domain.value_objects.speaker_state import SpeakerState
-from heymoa.infrastructure.policies.loading import (
-    load_analysis_policy,
-    load_chat_policy,
-    load_prompts,
-)
+from heymoa.infrastructure.policies.loading import load_policies
 from heymoa.infrastructure.rendering.ledgers import HEADING as LEDGER_HEADING
 from heymoa.infrastructure.rendering.transcripts import markdown
 
 
 def _budgets() -> dict[str, float]:
-    policy = load_analysis_policy()
+    policy = load_policies().analysis
     return {section.key: policy.limits_for(section).timeout_seconds for section in policy.sections}
 
 
@@ -53,7 +49,7 @@ def test_재시도까지_해도_예산_안에_끝난다() -> None:
     사슬은 시도 시간의 합이 아니라 **사용자가 실제로 기다리는 시간**이라 재시도 사이의
     대기까지 셉니다.
     """
-    policy = load_analysis_policy()
+    policy = load_policies().analysis
     worst = max(
         limits.timeout_seconds * (limits.retry + 1) + limits.retry * RETRY_BACKOFF_SECONDS
         for limits in (policy.limits_for(section) for section in policy.sections)
@@ -68,7 +64,7 @@ COUNT_IN_INSTRUCTION = re.compile(r"\d+\s*(~\s*\d+\s*)?개")
 def test_섹션_지시가_항목_개수를_말하지_않는다() -> None:
     """개수는 스키마가 막습니다. 지시에도 적으면 두 자리가 갈리고, 그때 이기는 것은
     스키마라서 지시가 거짓말이 됩니다."""
-    sections = load_analysis_policy().sections
+    sections = load_policies().analysis.sections
 
     assert not [s.key for s in sections if COUNT_IN_INSTRUCTION.search(s.instruction)]
 
@@ -80,8 +76,8 @@ def test_분석_system_prompt_셋이_바이트로_같다() -> None:
     프리픽스가 끊겨 전사가 3번 풀가격으로 나가고, 아무것도 빨개지지 않습니다.
     섹션마다 다른 말은 `sections.yml`의 `instruction`(맨 뒤)에 둡니다.
     """
-    prompts = load_prompts()
-    assert len({prompts[section.prompt] for section in load_analysis_policy().sections}) == 1
+    prompts = load_policies().prompt_fallbacks
+    assert len({prompts[section.prompt] for section in load_policies().analysis.sections}) == 1
 
 
 def test_프롬프트가_말하는_전사_형식이_실제_렌더와_같다() -> None:
@@ -100,9 +96,9 @@ def test_프롬프트가_말하는_전사_형식이_실제_렌더와_같다() ->
         )
     )
     shape = rendered.text.replace("[1]", "[n]")
-    prompts = load_prompts()
+    prompts = load_policies().prompt_fallbacks
 
-    assert all(shape in prompts[section.prompt] for section in load_analysis_policy().sections)
+    assert all(shape in prompts[section.prompt] for section in load_policies().analysis.sections)
 
 
 CODE_PROMPTS = {"chat/rejection", "chat/duplicate"}
@@ -114,13 +110,13 @@ CODE_PROMPTS = {"chat/rejection", "chat/duplicate"}
 
 
 def _prompt() -> str:
-    return load_prompts()[ClassificationPolicy().prompt]
+    return load_policies().prompt_fallbacks[ClassificationPolicy().prompt]
 
 
 def _used_prompts() -> set[str]:
-    chat = load_chat_policy()
+    chat = load_policies().chat
     return (
-        {section.prompt for section in load_analysis_policy().sections}
+        {section.prompt for section in load_policies().analysis.sections}
         | {spec.orchestrator.prompt for spec in chat.profiles.values()}
         | {spec.prompt for spec in chat.providers.values()}
         | {ClassificationPolicy().prompt}
@@ -134,12 +130,12 @@ def test_모든_프롬프트_이름에_fallback이_있다() -> None:
     Langfuse를 켜도 마찬가지입니다. fallback은 조회 실패 대비가 아니라 인자라서
     이름이 없으면 조회를 시작하지도 못합니다.
     """
-    assert _used_prompts() <= set(load_prompts())
+    assert _used_prompts() <= set(load_policies().prompt_fallbacks)
 
 
 def test_안_쓰는_fallback이_없다() -> None:
     """남아 있으면 프롬프트를 고치러 온 사람이 안 쓰는 것을 고칩니다."""
-    assert set(load_prompts()) - _used_prompts() == set()
+    assert set(load_policies().prompt_fallbacks) - _used_prompts() == set()
 
 
 PROVIDER_PROMPTS = ("providers/linear", "providers/github")
@@ -153,17 +149,21 @@ PROVIDER_PROMPTS = ("providers/linear", "providers/github")
 
 def _narration(name: str) -> list[str]:
     """자리 설명인 첫 줄 뒤에 오는 서술 규칙입니다. 그 뒤는 자리마다 다릅니다."""
-    return load_prompts()[name].strip().splitlines()[1:3]
+    return load_policies().prompt_fallbacks[name].strip().splitlines()[1:3]
 
 
 def test_provider가_호출마다_알리라고_시키지_않는다() -> None:
-    assert not [name for name in PROVIDER_PROMPTS if "도구를 부르기 전에" in load_prompts()[name]]
+    assert not [
+        name
+        for name in PROVIDER_PROMPTS
+        if "도구를 부르기 전에" in load_policies().prompt_fallbacks[name]
+    ]
 
 
 def test_provider가_첫_도구_앞에서는_알린다() -> None:
-    assert [name for name in PROVIDER_PROMPTS if "첫 도구" in load_prompts()[name]] == list(
-        PROVIDER_PROMPTS
-    )
+    assert [
+        name for name in PROVIDER_PROMPTS if "첫 도구" in load_policies().prompt_fallbacks[name]
+    ] == list(PROVIDER_PROMPTS)
 
 
 def test_provider_둘의_서술_규칙이_같다() -> None:
@@ -238,7 +238,7 @@ def test_종료_분석_prompt가_후보를_가설로_검증하고_직접_채택�
 
 
 def test_실행_항목의_담당자는_명시적_약속이나_배정이_있을_때만_쓴다() -> None:
-    section = next(item for item in load_analysis_policy().sections if item.key == "action_items")
+    section = next(item for item in load_policies().analysis.sections if item.key == "action_items")
 
     assert section.speaker_instructions is not None
     named = section.speaker_instructions[SpeakerState.NAMED]
@@ -258,6 +258,6 @@ def test_예고_문장에_길이_한도가_있다() -> None:
     없습니다**(`SUMMARY_CHARS` 는 쓰기 도구의 결과에만 걸립니다). 실제로 80자짜리 「한
     문장」이 나와서 레일 한 줄이 세 줄로 접혔습니다. 한도를 글자로 못박습니다.
     """
-    prompts = load_prompts()
+    prompts = load_policies().prompt_fallbacks
     missing = [name for name in NARRATION_PROMPTS if "40자" not in prompts[name]]
     assert missing == []

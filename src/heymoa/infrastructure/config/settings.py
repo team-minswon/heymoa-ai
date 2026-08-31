@@ -71,17 +71,17 @@ class DatabaseSettings(EnvSettings):
 
 
 class LlmSettings(EnvSettings):
-    """모델 이름은 `profiles.yml`이 정합니다. 여기 있는 것은 접속 정보뿐입니다."""
+    """게이트웨이 접속 정보뿐입니다. 모델 이름도 상한도 `policies/`가 정합니다."""
 
     api_key: SecretStr = Field(default=SecretStr(""), alias="LLM_API_KEY")
-    api_base: str | None = Field(default=None, alias="LLM_BASE_URL")
 
-    embedding_model: str = Field(default="text-embedding-3-small", alias="EMBEDDING_MODEL")
-    embedding_api_base: str | None = Field(
-        default=None,
-        alias="EMBEDDING_BASE_URL",
-        description="채팅 게이트웨이 주소를 넣지 마세요. 임베딩 엔드포인트가 없으면 404가 조용히 삼켜집니다.",
+    base_url: str = Field(
+        default="",
+        alias="GATEWAY_BASE_URL",
+        description="채팅·임베딩이 함께 나가는 주소입니다. 한 주소가 세 표면을 다 갖습니다.",
     )
+    """**비면 조립이 기동을 막습니다** (`container/adapters.py`). 모델 이름이 게이트웨이
+    slug 라 다른 주소로는 안 통합니다."""
 
 
 class ServerSettings(EnvSettings):
@@ -107,14 +107,12 @@ class ServerSettings(EnvSettings):
 
 
 class RuntimeSettings(EnvSettings):
-    """한 요청이 어떻게 돌지입니다. 역할 정의가 아니라 운영 값이라 여기 있습니다."""
+    """배포마다 켜고 끄는 스위치입니다.
 
-    max_chunk_size: int = Field(
-        default=500,
-        gt=0,
-        alias="MAX_CHUNK_SIZE",
-        description="색인 조각의 토큰 상한입니다. 임베딩 모델이 바뀌면 같이 바뀝니다.",
-    )
+    바꾸면 동작이 바뀌는 값은 `policies/heymoa.yml`이 갖습니다. 후보 피드 주기가 아직
+    여기 있는 것은 APP-514가 들여온 값이라서이고, 옮기는 것은 그쪽 범위입니다.
+    """
+
     live_context_enabled: bool = Field(default=False, alias="LIVE_CONTEXT_ENABLED")
     """실시간 lane 을 켭니다.
 
@@ -126,25 +124,6 @@ class RuntimeSettings(EnvSettings):
     **멈추는 범위가 어긋난 자리에 따라 다릅니다.** 회의 하나의 응답이면 그 lane 만
     `BLOCKED_CONTRACT` 로 서고, 회의 목록 응답이면 그 tick 이 통째로 멈춰 모든 회의가
     한 주기를 건너뜁니다."""
-    live_context_token_threshold: int = Field(
-        default=150, gt=0, alias="LIVE_CONTEXT_TOKEN_THRESHOLD"
-    )
-    live_context_time_threshold_seconds: float = Field(
-        default=15.0, gt=0, alias="LIVE_CONTEXT_TIME_THRESHOLD_SECONDS"
-    )
-    live_context_poll_interval_seconds: float = Field(
-        default=1.0, gt=0, alias="LIVE_CONTEXT_POLL_INTERVAL_SECONDS"
-    )
-    live_context_max_concurrency: int = Field(default=4, gt=0, alias="LIVE_CONTEXT_MAX_CONCURRENCY")
-    """한 tick 이 동시에 끄는 회의 수입니다.
-
-    **연결 풀이 지배 변수입니다.** 회의 하나가 advisory lock 연결을 cycle 내내 쥐고,
-    그 안에서 원장 쓰기가 연결을 하나 더 씁니다. 상한이 없으면 회의가 풀(기본 15)을
-    다 먹고, 그 다음 원장 쓰기가 연결을 기다리는데 그 쓰기가 끝나야 lock 이 풀려서
-    전부 timeout 됩니다. 같은 engine 을 쓰는 채팅·분석까지 같이 굶습니다.
-
-    **이 값은 조립에서 한 번 더 잘립니다** (`lanes.SAFE_LIVE_CONCURRENCY`). 풀보다 큰
-    값을 줘도 상한이 무의미해지지 않게 하려는 것입니다."""
 
     candidate_feed_interval_seconds: float = Field(
         default=5.0, gt=0, alias="CANDIDATE_FEED_INTERVAL_SECONDS"

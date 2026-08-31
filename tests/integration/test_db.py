@@ -12,6 +12,7 @@ from heymoa.infrastructure.persistence.engine import (
     create_engine as create_async_engine,
 )
 from heymoa.infrastructure.persistence.engine import create_session_factory
+from tests.factories.policies import POOL
 
 
 @pytest.fixture
@@ -21,7 +22,7 @@ def anyio_backend() -> str:
 
 @pytest.mark.anyio
 async def test_비동기_세션이_pgvector_값을_왕복시킨다(migrated: str) -> None:
-    engine = create_async_engine(migrated)
+    engine = create_async_engine(migrated, POOL)
     metadata = MetaData()
     embeddings = Table(
         "test_embeddings",
@@ -55,5 +56,5 @@ async def test_비동기_세션이_pgvector_값을_왕복시킨다(migrated: str
 @pytest.mark.anyio
 async def test_엔진_생성은_커넥션을_열지_않는다() -> None:
     """DB가 죽어 있어도 앱은 뜹니다. 기동이 DB 상태에 묶이면 배포 순서가 꼬입니다."""
-    engine = create_async_engine("postgresql+psycopg://nobody@127.0.0.1:1/none")
+    engine = create_async_engine("postgresql+psycopg://nobody@127.0.0.1:1/none", POOL)
     await engine.dispose()

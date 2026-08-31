@@ -15,9 +15,9 @@ import re
 
 import pytest
 
-from heymoa.infrastructure.policies.loading import load_prompts
+from heymoa.infrastructure.policies.loading import load_policies
 
-PROMPTS = load_prompts()
+PROMPTS = load_policies().prompt_fallbacks
 
 CHAT_PROMPTS = tuple(name for name in PROMPTS if name.startswith("chat/"))
 

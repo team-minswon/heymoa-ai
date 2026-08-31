@@ -28,7 +28,9 @@ from heymoa.infrastructure.persistence.search import (
     PgTranscriptIndex,
     PgVectorSearch,
 )
+from heymoa.infrastructure.policies.loading import load_policies
 from tests.evaluation.execution import require_api_key
+from tests.factories.policies import POOL
 
 CASES: dict[str, Any] = json.loads(
     (Path(__file__).parent / "cases" / "mixed-workspace.json").read_text(encoding="utf-8")
@@ -88,20 +90,23 @@ def _notes(ranked: list[RetrievedHit]) -> list[str]:
 
 async def _embed_and_search(database_url: str) -> _Ranked:
     settings = Settings.from_env()
-    engine = create_engine(database_url)
+    engine = create_engine(database_url, POOL)
     try:
         # 진짜 text-embedding-3-small입니다. 여기 말고는 검색 품질을 재는 곳이 없습니다.
+        gateway = load_policies().gateway
+        embedding = gateway.embedding
         embeddings = build_embeddings(
-            settings.llm.embedding_model,
+            embedding,
             settings.llm.api_key.get_secret_value(),
-            settings.llm.embedding_api_base,
+            settings.llm.base_url,
+            gateway.allowed_providers,
         )
         sessions = create_session_factory(engine)
         search = PgVectorSearch(sessions, embeddings)
         index = TranscriptIndexingService(
             PgTranscriptIndex(sessions, embeddings),
-            TiktokenMeasure(settings.llm.embedding_model),
-            settings.runtime.max_chunk_size,
+            TiktokenMeasure(embedding.model),
+            load_policies().indexing.max_chunk_size,
         )
         for note in [*CASES["notes"], *CASES["outsideNotes"]]:
             await index(note["noteId"], Transcript(segments=_segments(note["segments"])))
