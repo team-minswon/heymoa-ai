@@ -4,7 +4,9 @@ import os
 import subprocess
 from pathlib import Path
 
+import pytest
 from sqlalchemy import create_engine, text
+from sqlalchemy.exc import IntegrityError
 
 ROOT = Path(__file__).resolve().parents[2]
 
@@ -339,3 +341,52 @@ def test_0008은_빈_ledger에서만_downgrade된다(migrated: str) -> None:
     _alembic(migrated, "upgrade", "head")
     assert progress_table is None
     assert attempt_table is None
+
+
+def test_0009가_옛_chunk를_표준_단위로_이관한다(migrated: str) -> None:
+    """검색 연속성은 지키고 segment 연결은 새 행부터입니다.
+
+    옛 행에는 `chunk_index`·`start_ms` 밖에 없어 segment 로 되짚을 수 없습니다. 이관이
+    빠지면 지난 회의가 채팅 검색에서 통째로 사라집니다.
+    """
+    _alembic(migrated, "downgrade", "0008")
+    engine = create_engine(migrated)
+    with engine.begin() as conn:
+        conn.execute(
+            text(
+                "INSERT INTO transcript_embeddings"
+                " (note_id, chunk_index, text, start_ms, embedding)"
+                " VALUES ('0HZX2K7M9Q4AF', 3, '옛 조각', 4200, :vector)"
+            ),
+            {"vector": "[" + ",".join(["0.1"] * 1536) + "]"},
+        )
+    engine.dispose()
+
+    _alembic(migrated, "upgrade", "head")
+
+    engine = create_engine(migrated)
+    with engine.connect() as conn:
+        row = conn.execute(
+            text(
+                "SELECT note_id, kind, segment_ids, from_sequence, text,"
+                " metadata->>'chunk_index', metadata->>'start_ms'"
+                " FROM transcript_units"
+            )
+        ).one()
+    engine.dispose()
+
+    assert tuple(row) == ("0HZX2K7M9Q4AF", "CHUNK", [], None, "옛 조각", "3", "4200")
+
+
+def test_0009는_같은_배치_구간을_두_번_안_쌓는다(migrated: str) -> None:
+    """apply 재전송이 실제로 그 경로입니다. 부분 unique 색인이 두 벌을 막습니다."""
+    engine = create_engine(migrated)
+    insert = text(
+        "INSERT INTO transcript_units (note_id, kind, from_sequence, to_sequence, text)"
+        " VALUES ('0HZX2K7M9Q4AF', 'BATCH', 1, 4, '배치 원문')"
+    )
+    with engine.begin() as conn:
+        conn.execute(insert)
+    with engine.begin() as conn, pytest.raises(IntegrityError):
+        conn.execute(insert)
+    engine.dispose()

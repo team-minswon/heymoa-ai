@@ -1,0 +1,144 @@
+# 표준 단위 색인을 깔고, 그 위에서 3축 선별과 chunk 이관을 얹는 순서
+
+- 이슈: [APP-514](https://linear.app/minswon/issue/APP-514)
+- spec: docs `docs/app-514/three-axis-retrieval:projects/PRO-33-회의-중-맥락-연결/spec/APP-514/spec.md` @ `59e56e0`
+  — **spec PR [#35](https://github.com/team-minswon/docs/pull/35) 미머지.** 구현 완료 시점에 머지하고 브랜치를 지운다
+- 프로젝트 브랜치: `proj-33` ← `dev`
+- APP 브랜치: `feat/app-514/three-axis-retrieval` ← `proj-33`
+- 병합: APP → `proj-33`은 squash, `proj-33` → `dev`는 rebase
+- 검증: `uv run ruff check . && uv run mypy && uv run lint-imports --cache-dir .cache/import-linter && uv run pytest`
+
+## 합의된 구현 방식 (grill 확정)
+
+사용자와 상호 리뷰로 확정한 셋이다. implementer는 이 모양을 바꾸지 않는다.
+
+1. **식별자 축은 `evidence_sequences bigint[]` 정식 컬럼이다.** evidence 상세
+   (segmentId·role)는 metadata jsonb에 두되, 질의 축인 sequence 배열만 빼서
+   GIN을 건다. jsonb 경로 질의는 기각 — spec의 「질의 축은 정식 컬럼」 규율.
+2. **BATCH 기록은 행 insert 동기 + 임베딩 비동기다.** apply 성공 직후 cycle
+   안에서 embedding=NULL로 insert(~ms, 유실 없음 — chunk 스킵 판정의 전제)하고,
+   임베딩은 warm 태스크가 채운다. 임베딩 전에도 trgm·식별자 축은 그 행을 쓰고,
+   실패해도 cycle은 계속 돈다.
+3. **피드 소비는 ACTIVE lane만, 별도 worker다.** `workers/live_dispatch.py`
+   패턴의 독립 주기 worker가 progress의 ACTIVE 노트를 돌며 drain하고, 커서는
+   `live_context_progress.feed_cursor`. 회의가 끝나면 그 노트의 후보 색인은
+   동결된다 — 소비자(shortlist)가 없어지므로. dispatch tick 합류는 기각(실패
+   격리 상실), 종료 후 계속 소비도 기각(소비자 없는 최신성).
+
+## spec 검토 결과
+
+| 관점 | 물은 것 | 답 |
+|---|---|---|
+| 계약 | 우리가 발행한 약속과 어긋나나 | 어긋나지 않는다. 피드는 소비만 한다(APP-497 병합본을 서버 워크트리에서 직접 읽어 확인 — `since`/`limit`(기본 100·최대 500), 행별 불투명 cursor, `addedEvidenceRevision`). apply의 `shortlist` 신고·후보 재전송 소비는 무변경 |
+| 실측 | 근거로 댄 숫자가 실제로 잰 것인가 | cycle 고정비 3,788 중 1,920 token은 APP-497 본문의 실측(web 1,404발화, run 89건). 분석 lane 전사에 sequence가 없는 것은 `presentation/schemas/analysis.py`에서 확인(segment_id뿐) |
+| 경계 | 영향받는 호출자·마이그레이션·테스트 더블을 모두 확인했나 | 마이그레이션은 alembic `migrations/versions`(최신 0008 → 이번 0009·0010). ORM 행은 `persistence/search/rows.py`·`persistence/live_context/rows.py` 선례. chunk 소비자는 `application/services/transcript_indexing.py`(쓰기)와 `infrastructure/tools/transcripts.py`(읽기, port `TranscriptSearch`) 둘뿐. 배치 기록 지점은 `live_dispatch/execution.py`의 apply 성공 경로. 백그라운드 루프는 `workers/live_dispatch.py`의 tick 패턴 재사용 |
+| 되돌리기 | 복구 비용은 얼마인가 | 단계마다 커밋 하나라 각각 revert 가능. 못 되돌리는 지점은 `transcript_embeddings` drop(6단계) 하나 — 그래서 이관 검증(5단계 초록) 뒤 마지막에 둔다 |
+| 사람에게 물은 것 | spec의 열린 질문에 답이 났나 | 열린 질문 없음. 전건 DB 통일·chunk 이관 포함·metadata jsonb 전부 사용자가 이 세션에서 결정 |
+
+### 구현 중 확인해 고친 것
+
+| 무엇 | plan이 적었던 것 | 실제 |
+|---|---|---|
+| BATCH 행의 `candidate_ids` 출처 | apply 응답의 `candidateIds` | **그 필드는 계약에 없다.** `contracts/specs/openapi3-server.yml`의 apply 응답(`ApplyBody`)은 `runKey`·`payloadHash`·`status`·`appliedOperationCount`·`appliedSemanticUnitCount`·`appliedAt`뿐이다. 대신 피드가 revision마다 주는 `createdSequence`로 그 후보를 덮는 BATCH 행에 붙인다 — 서버가 매긴 정본 id라 CREATE로 태어난 후보까지 잡힌다 |
+| warm 임베딩이 도는 자리 | 2단계의 별도 warm 경로 | 3단계 피드 worker가 두 표(NULL 임베딩 BATCH 행 + 새 후보)를 **한 pass에** 채운다. cycle 밖 백그라운드가 이미 하나 생기는데 fire-and-forget 태스크를 하나 더 두면 실패 격리 자리가 둘이 된다. 2단계만 있는 상태에서는 표면형·식별자 두 축으로 선다 — 4단계가 2·3을 모두 기다리는 이유가 그대로 이것이다 |
+| 선별 축 이름 | (안 적음) | `SelectionChannel`이 `RECENCY·KEYWORD·SEMANTIC`에서 spec의 세 축 `SURFACE·SEMANTIC·IDENTIFIER`로 바뀐다. wire는 여전히 v1 vocabulary 셋만 받으므로 `WIRE_CHANNEL` 표만 고치고 계약은 안 건드린다 |
+
+## 무엇을 건드리나
+
+| 파일 | 지금 무엇인가 | 무엇으로 바뀌나 |
+|---|---|---|
+| `migrations/versions/0009_*.py` | (신규) | `transcript_units`(표준 단위: note_id·kind·segment_ids·from/to_sequence?·text·embedding·candidate_ids·metadata jsonb, trgm GIN + pgvector HNSW)와 `candidate_index`(candidate_id·revision·kind·status·content·evidence jsonb·embedding·metadata) 생성, `live_context_progress`에 `feed_cursor text` 추가, `transcript_embeddings` 행 복사 이관(kind=CHUNK, segment_ids 빈 배열) |
+| `src/heymoa/application/interfaces/` | `transcript_search.py`에 `TranscriptIndex`·`TranscriptSearch` port | 표준 단위 저장·검색 port와 후보 색인 port 추가. 부르는 쪽이 실제로 쓰는 메서드만 |
+| `src/heymoa/infrastructure/persistence/search/` | `rows.py`·`index.py` — `transcript_embeddings` 전용 | 표준 단위·후보 색인 행과 어댑터. trgm `similarity`·cosine·sequence 범위 질의가 여기 산다 |
+| `src/heymoa/application/services/live_dispatch/execution.py` | apply 성공 후 terminal 처리만 | 성공 경로에서 BATCH 단위 기록을 port로 위임(원문·segment_ids). 임베딩과 `candidate_ids`는 피드 worker가 뒤에서 채운다 — 실패해도 cycle은 계속 |
+| `src/heymoa/infrastructure/workers/` | `live_dispatch.py` tick 루프 | 같은 패턴의 피드 소비 worker 추가 — drain 규칙(마지막 cursor → since, limit 미만이면 완료), 커서는 progress의 `feed_cursor`, 비어 있으면 백필. 같은 pass에서 NULL 임베딩을 채우고 `createdSequence`로 BATCH 행에 후보를 잇는다 |
+| `src/heymoa/infrastructure/server/` | `live_context.py`가 snapshot·segments·apply | 피드 GET 어댑터 추가 (`context-candidate-operations`) |
+| `src/heymoa/infrastructure/agent/live/inputs/retrieve.py` | RRF(수제 3-gram + in-process cosine), snapshot 후보 전문이 재료 | 3축 SQL 결과(port 주입)의 순위를 RRF로 합치는 판으로 교체. 신선도(snapshot revision > 색인 revision → 제외) + 제외 건수 지표. 수제 3-gram 함수 삭제 |
+| `src/heymoa/application/services/transcript_indexing.py` · `infrastructure/tools/transcripts.py` | 500토큰 커터 → `transcript_embeddings` 쓰고 읽음 | 표준 단위 테이블에 CHUNK로 쓰고 읽음. live로 돈 회의(BATCH 행 존재)는 커터 스킵 |
+| `migrations/versions/0010_*.py` | (신규) | `transcript_embeddings` drop — 마지막 커밋 |
+
+배치 판정: port는 `application/interfaces`, SQL은 `persistence`, 피드 HTTP는 `infrastructure/server`, 선별 정책은 지금 자리(`agent/live/inputs`)에 남되 재료를 port로 받는다. `agent → tools → external` 계약과 무관한 경로라 lint-imports에 안 걸린다 — 걸리면 배치가 틀린 것이다.
+
+## 순서
+
+```mermaid
+flowchart LR
+    M1["1 마이그레이션<br/>단위·후보 테이블 + 복사 이관"] --> B2["2 BATCH 기록"]
+    M1 --> F3["3 피드 소비<br/>후보 색인"]
+    B2 --> R4["4 3축 선별 교체<br/>+ 신선도"]
+    F3 --> R4
+    B2 --> C5["5 chunk 이관<br/>(BATCH 스킵 판정이 2에 의존)"]
+    C5 --> D6["6 옛 테이블 폐기<br/>(유일한 비가역)"]
+    R4 --> D6
+```
+
+2와 3은 1 뒤에 병렬 가능하고, 4는 둘 다를 기다린다. 6은 5의 검증(기존 tool
+테스트 초록)과 4의 대조 실측이 끝난 뒤다.
+
+### 1. 마이그레이션과 행 — 표준 단위·후보 색인 테이블
+
+- 바꾸는 것: 0009 마이그레이션, `persistence/search/rows.py`에 두 행 추가, 기존 `transcript_embeddings` 복사 이관, progress `feed_cursor`
+- 검증: `uv run pytest tests/integration/test_migrations.py` (통합 DB 필요 없으면 단위의 스키마 대조 테스트) + `uv run pytest tests/unit -q`
+- 되돌리기: downgrade 있음. 이 시점엔 아무도 새 테이블을 안 읽는다
+
+### 2. BATCH 단위 기록 — apply 성공이 남긴다
+
+- 바꾸는 것: 단위 저장 port + 어댑터, `execution.py` 성공 경로에서 기록, warm 임베딩 경로
+- 검증: `uv run pytest tests/unit/application/live/dispatch tests/unit/infrastructure` — 기록 실패가 cycle을 못 죽이는 경로 포함
+- 되돌리기: 이 커밋만 revert하면 기록만 사라진다
+
+### 3. 피드 소비와 후보 색인
+
+- 바꾸는 것: 피드 GET 어댑터, 소비 worker, 후보 upsert, 커서 영속·백필
+- 검증: `uv run pytest tests/unit -k "feed or candidate_index" 없으면 해당 신규 테스트 경로` — drain 규칙·백필·중복 REAFFIRM 멱등이 각각 테스트
+- 되돌리기: worker 배선만 끊으면 된다. 색인 행은 남아도 무해
+
+### 4. 3축 선별 교체와 신선도
+
+- 바꾸는 것: `retrieve.py` — SQL 3축 RRF, 신선도 제외 + 지표, 수제 3-gram 삭제
+- 검증: `uv run pytest tests/unit/infrastructure/agent/live` + 기존 선별과의 대조 실측(같은 snapshot 입력에 두 판을 돌려 겹침 기록 — pair 환경에서)
+- 되돌리기: **이 커밋만 revert하면 기존 2축으로 복귀.** 색인은 부가물
+
+### 5. chunk 이관 — 쓰는 쪽과 읽는 쪽
+
+- 바꾸는 것: `transcript_indexing`이 표준 테이블에 CHUNK 기록(BATCH 행 있으면 커터 스킵), `transcripts` tool 조회 전환
+- 검증: `uv run pytest tests/unit/infrastructure/tools/test_transcripts.py 등 tool 기존 테스트` — 기존 테스트가 초록이어야 이관 성립
+- 되돌리기: tool 조회 전환 커밋만 revert하면 옛 테이블로 복귀 (6단계 전이라 테이블이 아직 있다)
+
+### 6. `transcript_embeddings` 폐기
+
+- 바꾸는 것: 0010 drop 마이그레이션, 남은 참조 제거
+- 검증: `grep -rn transcript_embeddings src/` 0건 + 검사 넷 전체
+- 되돌리기: **여기만 못 되돌린다** (데이터 drop). 그래서 5단계 초록 뒤 마지막이다
+
+## 마지막 관문
+
+PR 전에 검증 전문을 한 번 통째로: `uv run ruff check . && uv run mypy && uv run lint-imports --cache-dir .cache/import-linter && uv run pytest`
+
+`heymoa-app:local` 이미지가 있으면 `uv run pytest -m "pair and not eval"` — 3축 선별의 apply 통과와 대조 실측이 여기서만 끝까지 돈다. 없으면 PR에 적는다.
+
+## 실패 경로 — tester가 깨뜨려 볼 것
+
+- BATCH insert·임베딩 실패에도 cycle이 계속 도는가 (기록은 부가물이다)
+- 피드 5xx·계약 위반 응답이 worker 안에서 격리되고 lane과 dispatch tick에 안 번지는가
+- 같은 커서를 두 번 drain해도 후보 색인이 멱등인가 (재기동 직후가 이 경로다)
+- 임베딩이 아직 NULL인 행이 의미 축 없이 두 축으로 서는가
+- 신선도 제외가 지표로 세지고, 색인이 따라잡으면 다음 cycle에 복귀하는가
+- BATCH 행이 없는 노트(live를 안 돈 회의)에서 chunk 커터가 정확히 도는가 — 스킵 오판이 검색 구멍이 된다
+- 복사 이관된 옛 행(segment_ids 빈 배열)이 채팅 검색에서 여전히 잡히는가
+
+## 안 하는 것
+
+- snapshot `candidates` 축소 — 서버 계약 변경, 후속 이슈
+- 끊는 기준 개선(clustering) — 커터 교체로 끝나는 구조만 남긴다
+- 축별 가중치 튜닝 — 실측 영역
+- `REJECTED_OUTPUT` 지표 누락 등 APP-506이 남긴 판단감 — 별개
+
+---
+
+<!--
+규약
+- 날짜를 쓰지 않는다. 순서는 이슈 번호가, 시점은 git 과 Linear 가 안다.
+- 상태·진행률을 쓰지 않는다.
+- 설계 근거를 다시 쓰지 않는다. spec 을 가리킨다.
+-->

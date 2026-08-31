@@ -1,0 +1,163 @@
+"""표준 단위 색인과 후보 색인을 만들고 옛 chunk 를 이관합니다.
+
+전사에서 파생한 단위(live 의 배치, 분석 lane 의 chunk)가 한 표에 삽니다. 질의 축 —
+임베딩·trgm 대상 text·sequence 범위·kind — 만 정식 컬럼이고 나머지 속성은 `metadata`
+jsonb 로 받습니다. 속성이 늘 때마다 마이그레이션이 되지 않게 하려는 것입니다.
+
+`transcript_embeddings` 는 여기서 지우지 않습니다. 읽는 쪽이 새 표로 옮겨간 것을 확인한
+뒤 0010 이 지웁니다.
+
+Revision ID: 0009
+Revises: 0008
+"""
+
+from collections.abc import Sequence
+from typing import Any
+
+import sqlalchemy as sa
+from alembic import op
+from pgvector.sqlalchemy import Vector
+from sqlalchemy.dialects.postgresql import ARRAY, JSONB
+
+revision: str = "0009"
+down_revision: str | None = "0008"
+branch_labels: str | Sequence[str] | None = None
+depends_on: str | Sequence[str] | None = None
+
+DIMENSIONS = 1536
+_UNIT_KINDS = ("BATCH", "CHUNK")
+_CANDIDATE_STATUSES = ("OPEN", "CLOSED")
+
+
+def upgrade() -> None:
+    _create_transcript_units()
+    _create_candidate_index()
+    op.add_column("live_context_progress", sa.Column("feed_cursor", sa.Text(), nullable=True))
+    _copy_legacy_chunks()
+
+
+def _create_transcript_units() -> None:
+    op.create_table("transcript_units", *_unit_columns(), *_unit_constraints())
+    op.create_index("ix_transcript_units_note", "transcript_units", ["note_id", "kind"])
+    op.create_index(
+        "ix_transcript_units_range",
+        "transcript_units",
+        ["note_id", "from_sequence", "to_sequence"],
+        postgresql_where=sa.text("from_sequence IS NOT NULL"),
+    )
+    # 같은 구간을 두 번 적용해도 행이 한 벌입니다. apply 재전송이 실제로 그 경로입니다.
+    op.create_index(
+        "uq_transcript_units_batch_range",
+        "transcript_units",
+        ["note_id", "from_sequence", "to_sequence"],
+        unique=True,
+        postgresql_where=sa.text("kind = 'BATCH'"),
+    )
+    op.execute(
+        "CREATE INDEX ix_transcript_units_trgm ON transcript_units USING gin (text gin_trgm_ops)"
+    )
+    op.execute(
+        "CREATE INDEX ix_transcript_units_hnsw "
+        "ON transcript_units USING hnsw (embedding vector_cosine_ops)"
+    )
+
+
+def _unit_columns() -> tuple[sa.Column[Any], ...]:
+    return (
+        sa.Column("id", sa.BigInteger(), primary_key=True, autoincrement=True),
+        sa.Column("note_id", sa.String(32), nullable=False),
+        sa.Column("kind", sa.String(16), nullable=False),
+        sa.Column("segment_ids", ARRAY(sa.Text()), nullable=False, server_default="{}"),
+        sa.Column("from_sequence", sa.BigInteger(), nullable=True),
+        sa.Column("to_sequence", sa.BigInteger(), nullable=True),
+        sa.Column("text", sa.Text(), nullable=False),
+        # 임베딩은 행보다 늦게 옵니다. 그동안 표면형·식별자 두 축이 그 행을 씁니다.
+        sa.Column("embedding", Vector(DIMENSIONS), nullable=True),
+        sa.Column("candidate_ids", ARRAY(sa.Text()), nullable=False, server_default="{}"),
+        sa.Column("metadata", JSONB(), nullable=False, server_default="{}"),
+        sa.Column(
+            "created_at",
+            sa.DateTime(timezone=True),
+            server_default=sa.func.now(),
+            nullable=False,
+        ),
+    )
+
+
+def _unit_constraints() -> tuple[sa.CheckConstraint, ...]:
+    kinds = ", ".join(repr(kind) for kind in _UNIT_KINDS)
+    return (
+        sa.CheckConstraint(f"kind IN ({kinds})", name="ck_transcript_units_kind"),
+        sa.CheckConstraint(
+            "(from_sequence IS NULL AND to_sequence IS NULL) OR "
+            "(from_sequence >= 1 AND to_sequence >= from_sequence)",
+            name="ck_transcript_units_range",
+        ),
+    )
+
+
+def _create_candidate_index() -> None:
+    op.create_table("candidate_index", *_candidate_columns(), *_candidate_constraints())
+    op.create_index("ix_candidate_index_note", "candidate_index", ["note_id"])
+    op.execute(
+        "CREATE INDEX ix_candidate_index_evidence ON candidate_index USING gin (evidence_sequences)"
+    )
+    op.execute(
+        "CREATE INDEX ix_candidate_index_trgm ON candidate_index USING gin (content gin_trgm_ops)"
+    )
+    op.execute(
+        "CREATE INDEX ix_candidate_index_hnsw "
+        "ON candidate_index USING hnsw (embedding vector_cosine_ops)"
+    )
+
+
+def _candidate_columns() -> tuple[sa.Column[Any], ...]:
+    return (
+        sa.Column("candidate_id", sa.String(13), primary_key=True),
+        sa.Column("note_id", sa.String(13), nullable=False),
+        sa.Column("revision", sa.BigInteger(), nullable=False),
+        sa.Column("kind", sa.String(16), nullable=False),
+        sa.Column("status", sa.String(8), nullable=False),
+        sa.Column("close_reason", sa.String(16), nullable=True),
+        sa.Column("content", sa.Text(), nullable=False),
+        sa.Column("created_sequence", sa.BigInteger(), nullable=False),
+        # 식별자 축의 질의 대상입니다. evidence 상세는 jsonb 에 있지만 sequence 만 빼서
+        # 정식 컬럼으로 둡니다 — jsonb 경로로는 색인을 못 겁니다.
+        sa.Column(
+            "evidence_sequences", ARRAY(sa.BigInteger()), nullable=False, server_default="{}"
+        ),
+        sa.Column("evidence", JSONB(), nullable=False, server_default="[]"),
+        sa.Column("embedding", Vector(DIMENSIONS), nullable=True),
+        sa.Column("metadata", JSONB(), nullable=False, server_default="{}"),
+    )
+
+
+def _candidate_constraints() -> tuple[sa.CheckConstraint, ...]:
+    statuses = ", ".join(repr(status) for status in _CANDIDATE_STATUSES)
+    return (
+        sa.CheckConstraint(f"status IN ({statuses})", name="ck_candidate_index_status"),
+        sa.CheckConstraint("revision >= 1", name="ck_candidate_index_revision"),
+        sa.CheckConstraint("created_sequence >= 1", name="ck_candidate_index_created_sequence"),
+    )
+
+
+def _copy_legacy_chunks() -> None:
+    """옛 chunk 를 그대로 옮깁니다. **segment 연결은 새 행부터입니다.**
+
+    옛 행에는 chunk_index 와 start_ms 밖에 없어 segment 로 되짚을 수 없습니다. 검색
+    연속성만 지키고 빈 `segment_ids` 로 둡니다.
+    """
+    op.execute(
+        """
+        INSERT INTO transcript_units (note_id, kind, text, embedding, metadata)
+        SELECT note_id, 'CHUNK', text, embedding,
+               jsonb_build_object('chunk_index', chunk_index, 'start_ms', start_ms)
+        FROM transcript_embeddings
+        """
+    )
+
+
+def downgrade() -> None:
+    op.drop_column("live_context_progress", "feed_cursor")
+    op.drop_table("candidate_index")
+    op.drop_table("transcript_units")

@@ -13,6 +13,8 @@ class LiveContextProgressRow(Base):
     boundary_sequence: Mapped[int | None] = mapped_column(BigInteger)
     lane_status: Mapped[str] = mapped_column(String(32), default=LaneStatus.ACTIVE.value)
     lane_failure: Mapped[str | None] = mapped_column(Text)
+    feed_cursor: Mapped[str | None] = mapped_column(Text)
+    """후보 operation 피드를 어디까지 소비했나입니다. 비어 있으면 처음부터 받습니다."""
 
 
 class LiveContextAttemptRow(Base):
