@@ -1,0 +1,45 @@
+# LangGraph 를 다루는 규칙
+
+## API 는 기억으로 답하지 않습니다
+
+LangGraph·LangChain 의 API 는 자주 바뀌어 기억이 대체로 틀립니다. 시그니처·파라미터·
+버전 차이는 **context7 로 문서를 당겨 확인한 뒤** 씁니다. 확인 없이 쓴 코드가 리뷰에서
+"이 API 없는데요"로 되돌아오는 왕복이 확인 한 번보다 비쌉니다.
+
+## LangGraph 는 infrastructure 입니다
+
+그래프·노드·체크포인터는 전부 `infrastructure/agent/` 에 살고 port(Protocol) 뒤에
+숨습니다. use case 는 `TranscriptAnalyzer` 를 알지 `LangGraphAnalyzer` 를 모릅니다.
+`langgraph` 를 import 하는 파일이 `application/`·`domain/` 에 생기면 `lint-imports` 가
+막습니다 — 막히면 import 를 옮길 것이 아니라 배치가 틀린 것입니다.
+
+## 자격 증명은 runtime context 로만 흐릅니다
+
+`toolCredentials` 는 LangGraph **`context=`(runtime context) 로만** 넘깁니다.
+
+- **state 금지** — checkpoint 본문에 영속화됩니다.
+- **`configurable` 금지** — 문자열 스칼라는 `get_checkpoint_metadata` 가 전부
+  checkpoint metadata 로 복사합니다. "설정이니까 괜찮다"가 함정입니다.
+
+로그에는 마스킹된 형태만 남깁니다. 새 비밀 값이 생기면 같은 규칙을 적용합니다.
+
+## 확장은 등록부에 한 줄입니다
+
+새 분석 섹션은 `SECTIONS` 에 한 줄, 새 profile 은 `PROFILES` 에 한 줄입니다.
+그래프 빌드 코드를 고치고 있다면 확장이 아니라 구조 변경이고, 그때는 plan 이 먼저입니다.
+
+## 상태에는 단순한 데이터만 둡니다
+
+그래프 state 를 넘나드는 것은 단순 데이터 구조입니다. 엔티티·DB row·열린 커넥션을
+state 에 넣지 않습니다. checkpoint 로 직렬화되는 순간 전부 터지거나 영속화됩니다.
+
+## 모델 출력 검증 실패는 도메인 실패입니다
+
+구조화 출력이 스키마를 벗어나면 그것은 **재시도 가능한 모델 실패**이지 계약 위반도
+정상 결과도 아닙니다. 부분 출력·근거 없는 출력을 정상 결과에 섞지 않습니다.
+분류는 [`contracts.md`](contracts.md) 의 3분류를 따릅니다.
+
+## 스트리밍 형식은 노드가 모릅니다
+
+SSE 이벤트 형식은 `stream/`·presentation 어댑터가 갖습니다. 노드가 응답 wire 형식을
+직접 만들기 시작하면 그래프가 presentation 이 된 것입니다.
