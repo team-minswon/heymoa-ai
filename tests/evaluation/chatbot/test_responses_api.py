@@ -26,7 +26,7 @@ PROMPT = "한 문장으로 자기소개를 해 주세요."
 @pytest.fixture(scope="module")
 def spec() -> NodeSpec:
     """운영에서 실제로 쓰는 자리를 그대로 씁니다. yml이 모델을 바꾸면 이 테스트도 따라갑니다."""
-    return load_policies().chat.profiles["note"].orchestrator
+    return load_policies().chat.profiles["chat"].orchestrator
 
 
 @pytest.fixture(scope="module")
