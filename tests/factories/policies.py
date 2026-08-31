@@ -60,7 +60,7 @@ def analysis_policy(
 
 
 LIMITS = {
-    "history": {"demote_after": 4, "max_chars": 8000},
+    "history": {"intact_turns": 1, "max_chars": 8000},
     "orchestrator_steps": 6,
     "turns_kept": 256,
     "rendering": {

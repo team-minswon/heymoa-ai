@@ -10,7 +10,7 @@
 # 한 턴이 태울 예산입니다. 코드에 두면 회의 길이나 모델이 바뀔 때마다 배포해야 합니다.
 limits:
   history:
-    demote_after: 4      # 이만큼 뒤로 밀린 도구 결과는 한 줄로 접는다
+    intact_turns: 1      # 이 턴 수만큼만 도구 결과를 온전히 둔다. 지난 턴 것은 한 줄로 접는다
     max_chars: 24000     # 이력만의 예산. 전사 블록에는 아직 상한이 없다
   orchestrator_steps: 50 # 갈래를 몇 번 갔다 오나. provider의 max_steps와 다르다
   turns_kept: 256        # 근거를 들고 있을 턴 수. 승인 대기에 상한이 없어 수명 대신 개수로 자른다

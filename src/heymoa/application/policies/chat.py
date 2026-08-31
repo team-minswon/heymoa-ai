@@ -47,8 +47,13 @@ class HistoryLimits(BaseModel):
 
     model_config = ConfigDict(frozen=True)
 
-    demote_after: int = Field(gt=0)
-    """이만큼 뒤로 밀린 도구 결과는 한 줄로 접습니다. 방금 부른 것은 온전히 봐야 합니다."""
+    intact_turns: int = Field(gt=0)
+    """최근 이만큼의 턴만 도구 결과를 온전히 봅니다. 지난 턴의 것은 한 줄로 접습니다.
+
+    개수가 아니라 턴인 이유는 캐시입니다. 개수로 자르면 이번 턴이 도구를 몇 번 부르느냐에
+    따라 경계가 접두사 중간으로 들어갑니다. 올리는 신호는 **지난 턴의 검색 결과를 못 봐서
+    답이 나빠질 때**입니다.
+    """
 
     max_chars: int = Field(gt=0)
     """이력만의 예산입니다. 전사 블록과 따로 셉니다 — 그쪽은 컨텍스트가 정합니다."""
