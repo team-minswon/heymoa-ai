@@ -68,13 +68,32 @@ async def _verify_spec(spec: ModelSpec, allowed: frozenset[str], catalog: "_Serv
     served = await catalog.of(spec.model)
     if not served:
         raise GatewayStandardError(f"게이트웨이에 없는 모델입니다: {spec.model}")
-    usable = tuple(each for each in served if provider_slug(each.provider) in allowed)
+    permitted = _permitted(spec, allowed)
+    usable = tuple(each for each in served if provider_slug(each.provider) in permitted)
     if not usable:
         raise GatewayStandardError(
             f"허용된 provider 가 이 모델을 제공하지 않습니다: model={spec.model} "
-            f"allowed={sorted(allowed)} available={sorted({each.provider for each in served})}"
+            f"allowed={sorted(permitted)} available={sorted({each.provider for each in served})}"
         )
     _reject_missing_capabilities(spec, usable)
+
+
+def _permitted(spec: ModelSpec, allowed: frozenset[str]) -> frozenset[str]:
+    """이 자리가 실제로 나갈 수 있는 provider 입니다.
+
+    **자리별 목록은 전역을 좁히기만 합니다.** 전역 밖을 가리키면 통제선을 넘는
+    설정이라 기동을 막습니다 — 그대로 두면 매 호출이 404 이거나 목록 밖으로 나갑니다.
+    """
+    if not spec.providers:
+        return allowed
+    narrowed = provider_slugs(spec.providers)
+    outside = narrowed - allowed
+    if outside:
+        raise GatewayStandardError(
+            f"자리별 provider 가 전역 허용 목록 밖입니다: model={spec.model} "
+            f"outside={sorted(outside)} allowed={sorted(allowed)}"
+        )
+    return narrowed
 
 
 def _reject_missing_capabilities(spec: ModelSpec, usable: tuple[GatewayEndpoint, ...]) -> None:

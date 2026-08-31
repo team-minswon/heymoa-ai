@@ -13,7 +13,7 @@ def _registry() -> ModelRegistry:
         "sk-test",
         "https://gw.example/api/v1",
         timeout_seconds=120,
-        providers=("openai",),
+        providers=("openai", "azure"),
     )
 
 
@@ -63,3 +63,17 @@ def test_출력_상한이_다르면_모델_인스턴스를_나누어_씁니다()
 
     assert capped is registry.chat_model(_spec(), output_token_limit=1024)
     assert default is not capped
+
+
+def test_자리를_좁히면_다른_인스턴스를_받는다() -> None:
+    """**안 나누면 좁힌 자리와 안 좁힌 자리가 같은 클라이언트를 나눠 씁니다.**
+    그러면 좁힌 자리가 허용 밖 provider 로 나갑니다."""
+    registry = _registry()
+    narrowed = NodeSpec(
+        model="openai/gpt-5.6-luna",
+        effort=Effort.LOW,
+        prompt="chat/meeting",
+        providers=("openai",),
+    )
+
+    assert registry.chat_model(_spec()) is not registry.chat_model(narrowed)

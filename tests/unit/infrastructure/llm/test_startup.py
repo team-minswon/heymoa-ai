@@ -214,3 +214,31 @@ async def test_같은_slug_는_한_번만_조회한다() -> None:
     await verify_gateway([tools, _spec(), tools], _policy("openai"), catalog)
 
     assert catalog.asked == ["openai/gpt-5.6-luna"]
+
+
+class _NarrowedSpec(_Spec):
+    """자리별로 좁힌 자리입니다."""
+
+
+async def test_자리별_목록으로_좁혀_기능을_본다() -> None:
+    """**전역으로 보면 다른 provider 가 갖춘 기능이 이 자리를 통과시킵니다.**
+    자리가 좁혀 놓은 곳으로만 라우팅되므로 그 안에서 봐야 합니다."""
+    thin = GatewayEndpoint(provider="Azure", parameters=frozenset({"reasoning"}))
+    catalog = _Catalog({"openai/gpt-5.6-luna": (thin, _full())})
+    narrowed = _NarrowedSpec(
+        model="openai/gpt-5.6-luna", effort="low", prompt="live/context", providers=("azure",)
+    )
+
+    with pytest.raises(GatewayStandardError, match="structured_outputs"):
+        await verify_gateway([narrowed], _policy("openai", "azure"), catalog)
+
+
+async def test_전역_목록_밖으로_좁히면_기동을_막는다() -> None:
+    """전역이 통제선입니다. 자리가 그 밖을 가리키면 매 호출이 404 이거나 통제를 벗어납니다."""
+    catalog = _Catalog({"openai/gpt-5.6-luna": (_full(),)})
+    narrowed = _NarrowedSpec(
+        model="openai/gpt-5.6-luna", effort="low", prompt="live/context", providers=("groq",)
+    )
+
+    with pytest.raises(GatewayStandardError, match="전역"):
+        await verify_gateway([narrowed], _policy("openai"), catalog)

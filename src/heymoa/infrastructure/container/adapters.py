@@ -107,7 +107,7 @@ def build_embeddings_source(settings: Settings, policies: Policies) -> Embedding
             spec,
             settings.llm.api_key.get_secret_value(),
             settings.llm.base_url,
-            policies.gateway.allowed_providers,
+            spec.providers or policies.gateway.allowed_providers,
         ),
     )
 

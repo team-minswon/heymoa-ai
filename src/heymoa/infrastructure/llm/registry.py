@@ -26,7 +26,9 @@ class ModelRegistry:
         self._base_url = base_url
         self._timeout_seconds = timeout_seconds
         self._providers = providers
-        self._models: dict[tuple[str, str, int | None, int | None], BaseChatModel] = {}
+        self._models: dict[
+            tuple[str, str, int | None, int | None, tuple[str, ...]], BaseChatModel
+        ] = {}
 
     def chat_model(
         self,
@@ -35,14 +37,17 @@ class ModelRegistry:
         max_retries: int | None = None,
         output_token_limit: int | None = None,
     ) -> BaseChatModel:
-        key = (spec.model, spec.effort.value, max_retries, output_token_limit)
+        providers = spec.providers or self._providers
+        # **자리별 목록이 키에 있어야 합니다.** 없으면 좁힌 자리와 안 좁힌 자리가 같은
+        # 클라이언트를 나눠 써서, 좁힌 자리가 허용 밖 provider 로 나갑니다.
+        key = (spec.model, spec.effort.value, max_retries, output_token_limit, providers)
         if key not in self._models:
             self._models[key] = models.build(
                 spec,
                 self._api_key,
                 self._base_url,
                 timeout_seconds=self._timeout_seconds,
-                providers=self._providers,
+                providers=providers,
                 max_retries=max_retries,
                 output_token_limit=output_token_limit,
             )
