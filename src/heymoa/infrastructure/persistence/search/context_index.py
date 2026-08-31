@@ -334,6 +334,24 @@ async def _write(session: AsyncSession, statement: TextClause, rows: list[dict[s
         await session.execute(statement, rows)
 
 
+_MERGE_SEQUENCES = text(
+    "ARRAY(SELECT DISTINCT unnest("
+    "candidate_index.evidence_sequences || excluded.evidence_sequences) ORDER BY 1)"
+)
+
+_MERGE_EVIDENCE = text(
+    "candidate_index.evidence || COALESCE(("
+    "SELECT jsonb_agg(item) FROM jsonb_array_elements(excluded.evidence) AS item"
+    " WHERE NOT (candidate_index.evidence_sequences"
+    " @> ARRAY[(item->>'sequence')::bigint])), '[]'::jsonb)"
+)
+"""이미 있는 sequence 의 근거는 안 잇습니다.
+
+REAFFIRM 이 더한 것을 다음 revision 이 누적해 실어 와도 두 벌이 안 됩니다 — 근거 하나가
+sequence 하나라는 약속이 `evidence` 와 `evidence_sequences` 양쪽에서 같아야 합니다.
+"""
+
+
 def _abandonable(error: BaseException) -> bool:
     """이 행을 포기해도 되나입니다. 입력을 거절당한 것만 참입니다.
 
@@ -376,8 +394,11 @@ def _upsert_statement() -> Any:
             "close_reason": excluded.close_reason,
             "content": excluded.content,
             "created_sequence": excluded.created_sequence,
-            "evidence_sequences": excluded.evidence_sequences,
-            "evidence": excluded.evidence,
+            # **근거는 대입이 아니라 합집합입니다.** 새 revision 이 그 시점의 근거만
+            # 싣고 오면 대입은 앞서 쌓인 것을 지웁니다 — 색인이 원장보다 후퇴해서
+            # 식별자 축이 그 후보를 실제보다 오래된 것으로 잽니다.
+            "evidence_sequences": _MERGE_SEQUENCES,
+            "evidence": _MERGE_EVIDENCE,
             # content 가 그대로면 이미 산 벡터를 버리지 않습니다. 바뀌었으면 비워서
             # 다음 주기가 새로 삽니다 — 옛 벡터를 물면 의미 축이 거짓말을 합니다.
             "embedding": text(

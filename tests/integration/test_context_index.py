@@ -167,6 +167,45 @@ async def test_같은_근거를_두_번_더해도_한_번만_쌓입니다(index:
     assert _query(empty, "SELECT evidence_sequences FROM candidate_index") == [([3, 9],)]
 
 
+async def test_새_revision이_앞선_근거를_안_덮습니다(index: PgContextIndex, empty: str) -> None:
+    """**색인이 원장보다 후퇴하면 안 됩니다.**
+
+    AMEND 가 그 시점의 근거만 싣고 오면 대입으로는 앞서 쌓인 근거가 사라지고, 식별자
+    축이 그 후보를 실제보다 오래된 것으로 잽니다.
+    """
+    await index.upsert_candidates(NOTE, [_revision()])
+    amended = replace(
+        _revision(2, "월요일로 미룬다"),
+        evidence=(FeedEvidence(SEGMENT, 8, EvidenceRole.SUPPORTS),),
+    )
+
+    await index.upsert_candidates(NOTE, [amended])
+
+    assert _query(empty, "SELECT evidence_sequences FROM candidate_index") == [([3, 8],)]
+
+
+async def test_REAFFIRM으로_쌓인_근거가_upsert에서_안_겹칩니다(
+    index: PgContextIndex, empty: str
+) -> None:
+    """REAFFIRM 이 더한 근거를 다음 revision 이 누적해 실어 옵니다. 그대로 이으면 두 벌입니다."""
+    await index.upsert_candidates(NOTE, [_revision()])
+    await index.add_evidence(
+        NOTE,
+        [EvidenceAddition(CANDIDATE, 1, (FeedEvidence(SEGMENT, 9, EvidenceRole.SUPPORTS),))],
+    )
+    amended = replace(
+        _revision(2, "월요일로 미룬다"),
+        evidence=(
+            FeedEvidence(SEGMENT, 3, EvidenceRole.SUPPORTS),
+            FeedEvidence(SEGMENT, 9, EvidenceRole.SUPPORTS),
+        ),
+    )
+
+    await index.upsert_candidates(NOTE, [amended])
+
+    assert _query(empty, "SELECT jsonb_array_length(evidence) FROM candidate_index") == [(2,)]
+
+
 async def test_임베딩이_없는_후보와_배치를_같이_채웁니다(index: PgContextIndex, empty: str) -> None:
     await index.upsert_candidates(NOTE, [_revision()])
 
