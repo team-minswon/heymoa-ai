@@ -10,7 +10,7 @@ from heymoa.infrastructure.llm.registry import ModelRegistry
 from heymoa.infrastructure.policies.loading import load_policies
 from tests.doubles.ports import SnapshotShortlistIndex
 from tests.evaluation.execution import require_api_key
-from tests.evaluation.live_context.judge import JUDGE_SPEC, LiveContextJudge
+from tests.evaluation.live_context.judge import build_live_context_judge
 from tests.evaluation.live_context.public_smoke import (
     PublicSmokeCase,
     load_public_smoke_cases,
@@ -45,7 +45,7 @@ async def test_public_live_context_smoke는_실제_openai로_공개_진단_datas
         index,
         model_observer=model_observer,
     )
-    judge = LiveContextJudge(models.chat_model(JUDGE_SPEC, max_retries=0))
+    judge = build_live_context_judge(api_key, settings.base_url)
 
     async def classify(case: PublicSmokeCase) -> ClassificationResult:
         return await classifier.classify(index.mirror(case.snapshot), run_key=f"smoke_{case.name}")

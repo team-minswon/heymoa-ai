@@ -7,7 +7,7 @@ from typing import Any, cast
 from langchain_core.language_models import BaseChatModel
 from langchain_core.messages import AIMessage, HumanMessage, SystemMessage
 
-from heymoa.application.policies.nodes import Effort, NodeSpec
+from tests.evaluation.judges import build_judge_model
 from tests.evaluation.live_context._judge_contract import (
     CALIBRATION_CASES,
     JudgeBatch,
@@ -36,13 +36,17 @@ ragas 쪽 판정자와 같은 이유로 골랐습니다(`chatbot/test_generation
 재는 자리는 이미 있습니다. `_judge_contract.validate_judgments` 가 매 실행마다
 calibration 케이스로 근거·환각·누락을 가르는지 보고, 못 가르면 올립니다.
 **그 게이트가 이 모델의 첫 판정입니다.**
+
+**이 모델은 허용 provider 목록 밖의 family입니다.** 그래서 클라이언트를 `ModelRegistry`가
+아니라 `judges.build_judge_model`로 세웁니다 — 이유는 그쪽 설명에 있습니다.
 """
 
-JUDGE_SPEC = NodeSpec(
-    model=JUDGE_MODEL,
-    effort=Effort.LOW,
-    prompt="eval/live-context-judge-v1",
-)
+JUDGE_TIMEOUT_SECONDS = 120.0
+"""판정 한 번의 상한입니다. 한 번에 dataset 전체를 배치로 매기므로 짧게 잡지 않습니다.
+
+게이트웨이 정책의 한 호출 상한과 지금은 같은 값이지만, 그쪽이 바뀌어도 자는 안 움직이게
+따로 둡니다.
+"""
 
 
 @dataclass(frozen=True, slots=True)
@@ -66,6 +70,21 @@ class JudgeRun:
             "outputTokens": self.output_tokens,
             "scores": [score.model_dump(by_alias=True) for score in self.scores],
         }
+
+
+def build_live_context_judge(api_key: str, base_url: str) -> "LiveContextJudge":
+    """판정자를 세웁니다. **재시도를 끕니다** — 배치 한 번이 dataset 전체라 다시 부르면
+    같은 회차를 두 번 과금합니다.
+    """
+    return LiveContextJudge(
+        build_judge_model(
+            JUDGE_MODEL,
+            api_key,
+            base_url,
+            timeout_seconds=JUDGE_TIMEOUT_SECONDS,
+            max_retries=0,
+        )
+    )
 
 
 class LiveContextJudge:
