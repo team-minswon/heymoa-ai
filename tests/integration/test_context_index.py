@@ -442,6 +442,83 @@ class _ProviderError(Exception):
         self.status_code = status_code
 
 
+class _RejectingThen:
+    """묶음은 결정적으로 거절하고, 단건은 대본대로 답합니다.
+
+    단건 격리 루프가 실패를 어떻게 가르는지 보는 자리입니다.
+    """
+
+    def __init__(self, *singles: BaseException | None) -> None:
+        self.calls: list[list[str]] = []
+        self._singles = list(singles)
+
+    async def aembed_documents(self, texts: list[str]) -> list[list[float]]:
+        self.calls.append(list(texts))
+        if len(self.calls) == 1:
+            raise _ProviderError(400)
+        failure = self._singles.pop(0) if self._singles else None
+        if failure is not None:
+            raise failure
+        return [[0.1] * 1536 for _ in texts]
+
+    async def aembed_query(self, text: str) -> list[float]:
+        return [0.1] * 1536
+
+
+async def test_단건_인증_실패도_인증_갈래로_올립니다(empty: str) -> None:
+    """**단건 루프가 삼키면 lane 이 안 서고 자격 증명 오류가 매 주기 되풀이됩니다.**"""
+    engine = create_async_engine(empty)
+    provider = _RejectingThen(_auth_error())
+    index = PgContextIndex(create_session_factory(engine), provider)
+    await index.upsert_candidates(NOTE, [_revision()])
+
+    with pytest.raises(LiveAuthError):
+        await index.fill_embeddings(NOTE, 10)
+    await engine.dispose()
+
+
+async def test_단건_일시_실패면_남은_행을_다음_주기로_넘깁니다(empty: str) -> None:
+    """**429 를 무시하고 계속 두드리면 한 주기에 남은 행 수만큼 연타합니다.**
+
+    이 회의에는 채울 행이 둘입니다 — 후보 하나와 `empty` 가 심은 배치 하나.
+    """
+    engine = create_async_engine(empty)
+    provider = _RejectingThen(_ProviderError(429))
+    index = PgContextIndex(create_session_factory(engine), provider)
+    await index.upsert_candidates(NOTE, [_revision()])
+
+    await index.fill_embeddings(NOTE, 10)
+    await engine.dispose()
+
+    assert len(provider.calls) == 2
+
+
+async def test_단건_일시_실패는_포기로_안_남깁니다(empty: str) -> None:
+    engine = create_async_engine(empty)
+    index = PgContextIndex(create_session_factory(engine), _RejectingThen(_ProviderError(429)))
+    await index.upsert_candidates(NOTE, [_revision()])
+
+    await index.fill_embeddings(NOTE, 10)
+    await engine.dispose()
+
+    assert _query(empty, "SELECT metadata ? 'embedding_abandoned' FROM candidate_index") == [
+        (False,)
+    ]
+
+
+async def test_결정적_거절_뒤에도_남은_행을_계속_봅니다(empty: str) -> None:
+    """**거절은 그 행만의 사정입니다.** 거기서 멈추면 멀쩡한 행이 다음 주기로 밀립니다."""
+    engine = create_async_engine(empty)
+    provider = _RejectingThen(_ProviderError(400), None)
+    index = PgContextIndex(create_session_factory(engine), provider)
+    await index.upsert_candidates(NOTE, [_revision()])
+
+    fill = await index.fill_embeddings(NOTE, 10)
+    await engine.dispose()
+
+    assert (fill.filled, fill.abandoned) == (1, 1)
+
+
 async def test_결정적_거절은_그_행을_포기로_남깁니다(empty: str) -> None:
     """**안 그러면 그 회의가 영원히 동결 안 되고 매 주기 유료 호출을 냅니다.**
 
@@ -544,16 +621,20 @@ async def test_본문이_그대로면_포기_표식을_지키습니다(empty: st
     assert fill.abandoned == 0
 
 
+def _auth_error() -> openai.AuthenticationError:
+    request = httpx.Request("POST", "https://api.openai.com/v1/embeddings")
+    return openai.AuthenticationError(
+        "자격 증명이 거절당했습니다",
+        response=httpx.Response(401, request=request),
+        body=None,
+    )
+
+
 class _Unauthorized:
     """provider 가 자격 증명을 거절합니다 — 키가 틀렸거나 만료됐습니다."""
 
     async def aembed_documents(self, texts: list[str]) -> list[list[float]]:
-        request = httpx.Request("POST", "https://api.openai.com/v1/embeddings")
-        raise openai.AuthenticationError(
-            "자격 증명이 거절당했습니다",
-            response=httpx.Response(401, request=request),
-            body=None,
-        )
+        raise _auth_error()
 
     async def aembed_query(self, text: str) -> list[float]:
         return [0.1] * 1536

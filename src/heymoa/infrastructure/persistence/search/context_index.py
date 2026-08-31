@@ -267,6 +267,9 @@ class PgContextIndex(ContextIndex, ShortlistIndex):
         묶음 하나가 거절당했다고 그 안의 멀쩡한 행까지 포기하면 그 회의의 의미 축이
         통째로 사라집니다. **드문 경로라 한 줄씩 묻는 값을 냅니다** — 대신 DB 쓰기는
         아래에서 표별로 묶어 질의 수를 상수로 둡니다.
+
+        여기서도 실패를 셋으로 가릅니다. 인증은 올리고, 일시 실패는 남은 행을 다음
+        주기에 넘기고, 입력 거절만 표식하고 넘어갑니다.
         """
         embedded: dict[bool, list[dict[str, Any]]] = {True: [], False: []}
         rejected: dict[bool, list[dict[str, Any]]] = {True: [], False: []}
@@ -276,9 +279,17 @@ class PgContextIndex(ContextIndex, ShortlistIndex):
             is_candidate = key in candidate_keys
             try:
                 vector = (await self._embeddings.aembed_documents([body]))[0]
-            except Exception as error:  # noqa: BLE001
-                if _abandonable(error):
-                    rejected[is_candidate].append({"key": key, "mark": mark})
+            except Exception as error:
+                if is_llm_auth_failure(error):
+                    # 여기서 삼키면 lane 이 안 서고 같은 자격 증명으로 매 주기 다시 옵니다.
+                    # 이미 산 것은 남기고 올립니다.
+                    await self._persist(embedded, rejected)
+                    raise LiveAuthError("임베딩 자격 증명이 거절당했습니다") from error
+                if not _abandonable(error):
+                    # 429·5xx·연결입니다. 남은 행을 다음 주기에 넘깁니다 — 여기서 계속
+                    # 두드리면 한 주기에 남은 행 수만큼 유료 호출이 연타로 나갑니다.
+                    break
+                rejected[is_candidate].append({"key": key, "mark": mark})
                 continue
             row = {"key": key, "embedding": _literal(vector)}
             embedded[is_candidate].append({**row, "text": body} if is_candidate else row)
