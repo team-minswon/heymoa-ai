@@ -27,10 +27,7 @@ from heymoa.application.policies.nodes import Effort, NodeSpec
 from heymoa.infrastructure.agent.live.graph import build_live_context_graph
 from heymoa.infrastructure.agent.live.inputs.vectors import VectorCache
 from heymoa.infrastructure.agent.live.state import RESULT, RUN_KEY, SNAPSHOT
-from heymoa.infrastructure.llm.failures import (
-    is_llm_auth_failure,
-    is_retryable_llm_failure,
-)
+from heymoa.infrastructure.llm.failures import FailureKind, translate
 from heymoa.infrastructure.llm.prompts import PromptSource
 from heymoa.infrastructure.llm.registry import ModelRegistry
 from heymoa.infrastructure.llm.tokenizer import TiktokenCodec
@@ -86,10 +83,13 @@ class LiveContextClassifier(ContextClassifier):
         except SnapshotValidationError as error:
             raise LiveContractError("snapshot 계약 검증에 실패했습니다") from error
         except Exception as error:
-            if is_retryable_llm_failure(error):
+            failure = translate(error)
+            if failure.retryable:
                 raise LiveRetryableError("분류 모델 호출을 다시 시도해야 합니다") from error
-            if is_llm_auth_failure(error):
+            if failure.kind is FailureKind.PERMISSION_DENIED:
                 raise LiveAuthError("분류 모델 자격 증명이 거부됐습니다") from error
+            # 나머지는 이 cycle 만 실패합니다. **잔액 소진도 lane 을 안 세웁니다** —
+            # 거절은 과금되지 않고, 충전하면 다음 주기가 저절로 통과합니다.
             raise
         result = cast(ClassificationResult, state[RESULT])
         self._model_observer.classified(

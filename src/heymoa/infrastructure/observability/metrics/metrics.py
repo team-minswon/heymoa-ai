@@ -5,11 +5,11 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from heymoa.domain.value_objects.tool_call import fingerprint
+from heymoa.infrastructure.llm.usage import normalize
 from heymoa.infrastructure.observability.metrics.names import ABORTED
 from heymoa.infrastructure.observability.metrics.report import emit
-from heymoa.infrastructure.observability.metrics.units import cache_tokens, count
 
-__all__ = ["TurnMetrics", "cache_tokens", "measure"]
+__all__ = ["TurnMetrics", "measure"]
 
 
 @dataclass(slots=True)
@@ -181,17 +181,12 @@ class TurnMetrics:
         """
         if not usage:
             return
-        self.prefill_tokens += count(usage.get("input_tokens"))
-        details = usage.get("input_token_details")
-        # 접두사를 무시하고 셉니다 — `service_tier` 가 붙으면 키가 `priority_cache_read` 가
-        # 됩니다. 이 경로는 지금 tier 를 안 쓰지만, 쓰기 시작하면 `cache_write_ratio` 가
-        # 조용히 0 으로 굳고 그것이 되돌리기 판정의 근거입니다.
-        self.cache_read_tokens += cache_tokens(details, "cache_read")
-        self.cache_write_tokens += cache_tokens(details, "cache_creation")
-        self.output_tokens += count(usage.get("output_tokens"))
-        output = usage.get("output_token_details")
-        if isinstance(output, Mapping):
-            self.reasoning_tokens += count(output.get("reasoning"))
+        counted = normalize(usage)
+        self.prefill_tokens += counted.input_tokens
+        self.cache_read_tokens += counted.cache_read_tokens
+        self.cache_write_tokens += counted.cache_write_tokens
+        self.output_tokens += counted.output_tokens
+        self.reasoning_tokens += counted.reasoning_tokens
 
     def count_items(self, items: int, evidence: int) -> None:
         """섹션 하나가 낸 항목과 근거를 더합니다. 셋이 모여 실행 하나의 값이 됩니다."""

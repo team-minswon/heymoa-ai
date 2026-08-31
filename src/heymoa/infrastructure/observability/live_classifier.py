@@ -8,7 +8,7 @@ from opentelemetry.metrics import Meter
 
 from heymoa.application.dto.live_context import ClassificationResult
 from heymoa.domain.value_objects.live_context import DropReason
-from heymoa.infrastructure.observability.metrics import cache_tokens
+from heymoa.infrastructure.llm.usage import normalize
 
 logger = logging.getLogger(__name__)
 
@@ -167,15 +167,13 @@ def _reasons(counted: Counter[DropReason]) -> str:
 
 
 def _tokens(usage: Mapping[str, Any] | None) -> dict[str, int]:
-    usage = usage or {}
-    input_details = usage.get("input_token_details")
-    output_details = usage.get("output_token_details")
+    counted = normalize(usage)
     return {
-        "input": _count(usage.get("input_tokens")),
-        "cache_read": cache_tokens(input_details, "cache_read"),
-        "cache_write": cache_tokens(input_details, "cache_creation"),
-        "reasoning": _detail(output_details, "reasoning"),
-        "output": _count(usage.get("output_tokens")),
+        "input": counted.input_tokens,
+        "cache_read": counted.cache_read_tokens,
+        "cache_write": counted.cache_write_tokens,
+        "reasoning": counted.reasoning_tokens,
+        "output": counted.output_tokens,
     }
 
 

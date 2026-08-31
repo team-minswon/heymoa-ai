@@ -1,11 +1,24 @@
+"""게이트웨이 실패를 값 하나로 번역합니다. 재시도 여부와 기록은 그 값을 읽습니다.
+
+**1차 근거는 예외 본문입니다.** 스트림이 시작된 뒤의 실패는 200 과 헤더가 이미 나가서
+상태 코드로 오지 않고 본문에 실립니다. 우리 호출은 전부 스트림이라 상태 코드만 보는
+분류는 절반만 동작합니다.
+
+**번역이 유일한 입구입니다.** provider 원문과 걸린 입력은 여기서 전부 버려집니다 —
+값에 담기지 않으면 로그에도 예외 문자열에도 trace 에도 안 남습니다.
+"""
+
 import asyncio
-from collections.abc import Iterator
+from collections.abc import Iterator, Mapping
+from dataclasses import dataclass
+from enum import StrEnum
+from typing import Any
 
 import httpx
 import openai
 from langchain_core.exceptions import OutputParserException
 
-__all__ = ["RETRYABLE", "TIMEOUTS", "is_llm_auth_failure", "is_retryable_llm_failure", "is_timeout"]
+__all__ = ["FailureKind", "GatewayFailure", "translate"]
 
 TIMEOUTS = (
     TimeoutError,
@@ -14,12 +27,131 @@ TIMEOUTS = (
     httpx.TimeoutException,
 )
 
-RETRYABLE = (
-    openai.APIConnectionError,
-    openai.RateLimitError,
-    httpx.TransportError,
-    OutputParserException,
+CONNECTIONS = (openai.APIConnectionError, httpx.TransportError)
+
+
+class FailureKind(StrEnum):
+    """게이트웨이가 실제로 쓰는 구분입니다. 무거운 것부터 적습니다 — 이 순서가 이력을 접는 순서입니다."""
+
+    CREDIT_EXHAUSTED = "credit_exhausted"
+    PROVIDER_NOT_ALLOWED = "provider_not_allowed"
+    PERMISSION_DENIED = "permission_denied"
+    MODERATION_BLOCKED = "moderation_blocked"
+    MODEL_UNAVAILABLE = "model_unavailable"
+    PROVIDER_BUSY = "provider_busy"
+    TIMEOUT = "timeout"
+    CONNECTION = "connection"
+    OUTPUT_INVALID = "output_invalid"
+    UNKNOWN = "unknown"
+
+
+_RETRYABLE = frozenset(
+    {
+        FailureKind.MODEL_UNAVAILABLE,
+        FailureKind.PROVIDER_BUSY,
+        FailureKind.TIMEOUT,
+        FailureKind.CONNECTION,
+        FailureKind.OUTPUT_INVALID,
+    }
 )
+"""**잔액 소진과 허용 목록 불일치는 여기 없습니다.** 다시 불러도 같은 답입니다.
+
+여기서 재시도는 그 호출 안에서 곧바로 다시 부르는 것입니다. 다음 주기에 그 자리가
+자연히 다시 오는 것은 재시도가 아니라 다음 시도입니다.
+"""
+
+_ORDER = tuple(FailureKind)
+
+
+@dataclass(frozen=True, slots=True)
+class GatewayFailure:
+    """실패 하나를 우리 말로 옮긴 것입니다. provider 원문은 담기지 않습니다."""
+
+    kind: FailureKind
+    status: int | None = None
+    provider: str | None = None
+
+    @property
+    def retryable(self) -> bool:
+        return self.kind in _RETRYABLE
+
+
+def translate(exc: BaseException) -> GatewayFailure:
+    """예외 사슬 전체에서 가장 무거운 갈래를 냅니다.
+
+    게이트웨이는 provider 를 차례로 시도하고 **전부 실패한 이력을 배열로 함께 줍니다.**
+    마지막 것만 보면 갈래를 잘못 잡습니다.
+    """
+    return _heaviest(found for each in _chain(exc) for found in _of(each))
+
+
+def _of(exc: BaseException) -> Iterator[GatewayFailure]:
+    if isinstance(exc, TIMEOUTS):
+        yield GatewayFailure(FailureKind.TIMEOUT)
+    elif isinstance(exc, CONNECTIONS):
+        yield GatewayFailure(FailureKind.CONNECTION)
+    elif isinstance(exc, OutputParserException):
+        yield GatewayFailure(FailureKind.OUTPUT_INVALID)
+    if isinstance(exc, openai.APIError):
+        status = exc.response.status_code if isinstance(exc, openai.APIStatusError) else None
+        yield from _from_body(exc.body, status)
+
+
+def _from_body(body: Any, status: int | None) -> Iterator[GatewayFailure]:
+    """본문 하나와 그 안의 이전 시도 이력 전부를 냅니다."""
+    if not isinstance(body, Mapping):
+        if status is not None:
+            yield GatewayFailure(_by_status(status, {}), status)
+        return
+    code = _int(body.get("code")) or status
+    metadata = _metadata(body)
+    yield GatewayFailure(_by_status(code, metadata), code, _provider(metadata))
+    for previous in metadata.get("previous_errors", []):
+        yield from _from_body(previous, None)
+
+
+def _metadata(body: Mapping[str, Any]) -> Mapping[str, Any]:
+    found = body.get("metadata")
+    return found if isinstance(found, Mapping) else {}
+
+
+def _by_status(status: int | None, metadata: Mapping[str, Any]) -> FailureKind:
+    """**못 알아본 실패는 `UNKNOWN` 입니다.** 기본값이 재시도 안 하는 쪽이라, 모르는
+    실패가 지금보다 나빠지지 않습니다."""
+    if status == 402:
+        return FailureKind.CREDIT_EXHAUSTED
+    if status == 404:
+        return FailureKind.PROVIDER_NOT_ALLOWED
+    if status == 403:
+        return _forbidden(metadata)
+    if status == 401:
+        return FailureKind.PERMISSION_DENIED
+    if status == 502:
+        return FailureKind.MODEL_UNAVAILABLE
+    if status in {408, 409, 429} or (status is not None and status >= 500):
+        return FailureKind.PROVIDER_BUSY
+    return FailureKind.UNKNOWN
+
+
+def _forbidden(metadata: Mapping[str, Any]) -> FailureKind:
+    """차단은 걸린 입력을 되비춰 줍니다. 그 자리가 있으면 moderation 입니다."""
+    blocked = "reasons" in metadata or "flagged_input" in metadata
+    return FailureKind.MODERATION_BLOCKED if blocked else FailureKind.PERMISSION_DENIED
+
+
+def _provider(metadata: Mapping[str, Any]) -> str | None:
+    name = metadata.get("provider_name")
+    return name if isinstance(name, str) else None
+
+
+def _heaviest(found: Iterator[GatewayFailure]) -> GatewayFailure:
+    return min(
+        found, key=lambda each: _ORDER.index(each.kind), default=GatewayFailure(FailureKind.UNKNOWN)
+    )
+
+
+def _int(value: Any) -> int | None:
+    return value if isinstance(value, int) else None
 
 
 def _chain(exc: BaseException) -> Iterator[BaseException]:
@@ -34,32 +166,3 @@ def _chain(exc: BaseException) -> Iterator[BaseException]:
             current = None
         else:
             current = current.__context__
-
-
-def is_timeout(exc: BaseException) -> bool:
-    return any(isinstance(each, TIMEOUTS) for each in _chain(exc))
-
-
-def is_llm_auth_failure(exc: BaseException) -> bool:
-    """자격 증명이 틀렸습니다. **다시 불러도 같은 답이 옵니다.**
-
-    재시도 대상과 갈라야 하는 이유가 돈입니다. 이것을 일반 실패로 두면 활성 회의마다
-    poll 간격으로 유료 호출이 영원히 나갑니다.
-    """
-    return any(
-        isinstance(each, openai.APIStatusError) and each.status_code in {401, 403}
-        for each in _chain(exc)
-    )
-
-
-def is_retryable_llm_failure(exc: BaseException) -> bool:
-    """연결·파싱 실패와 408/409/429/5xx만 재시도 대상으로 봅니다."""
-    return any(_retryable(each) for each in _chain(exc))
-
-
-def _retryable(exc: BaseException) -> bool:
-    if isinstance(exc, TIMEOUTS + RETRYABLE):
-        return True
-    return isinstance(exc, openai.APIStatusError) and (
-        exc.status_code in {408, 409, 429} or exc.status_code >= 500
-    )

@@ -1,0 +1,70 @@
+"""두 표면의 사용량이 같은 모양으로 정규화되는가.
+
+게이트웨이는 표면마다 키 이름이 다릅니다. 집계는 정규화된 값만 읽습니다.
+"""
+
+from heymoa.infrastructure.llm.usage import normalize
+
+
+def test_responses_표면을_읽는다() -> None:
+    usage = {
+        "input_tokens": 100,
+        "input_tokens_details": {"cached_tokens": 40},
+        "output_tokens": 30,
+        "output_tokens_details": {"reasoning_tokens": 20},
+    }
+
+    assert normalize(usage).cache_read_tokens == 40
+
+
+def test_chat_completions_표면을_읽는다() -> None:
+    usage = {
+        "prompt_tokens": 100,
+        "prompt_tokens_details": {"cached_tokens": 40, "cache_write_tokens": 10},
+        "completion_tokens": 30,
+        "completion_tokens_details": {"reasoning_tokens": 20},
+    }
+
+    assert normalize(usage).cache_write_tokens == 10
+
+
+def test_두_표면이_같은_모양으로_나온다() -> None:
+    responses = normalize(
+        {
+            "input_tokens": 100,
+            "input_tokens_details": {"cached_tokens": 40},
+            "output_tokens": 30,
+            "output_tokens_details": {"reasoning_tokens": 20},
+        }
+    )
+    completions = normalize(
+        {
+            "prompt_tokens": 100,
+            "prompt_tokens_details": {"cached_tokens": 40},
+            "completion_tokens": 30,
+            "completion_tokens_details": {"reasoning_tokens": 20},
+        }
+    )
+
+    assert responses == completions
+
+
+def test_langchain_이_정규화한_모양도_읽는다() -> None:
+    """콜백이 주는 `usage_metadata` 입니다. 키가 또 다릅니다."""
+    usage = {
+        "input_tokens": 100,
+        "input_token_details": {"cache_read": 40, "cache_creation": 10},
+        "output_tokens": 30,
+        "output_token_details": {"reasoning": 20},
+    }
+
+    assert (normalize(usage).cache_read_tokens, normalize(usage).reasoning_tokens) == (40, 20)
+
+
+def test_없는_사용량은_0으로_센다() -> None:
+    assert normalize(None).input_tokens == 0
+
+
+def test_모르는_값은_0으로_센다() -> None:
+    """계측이 응답을 받은 뒤에 붙어서, 여기서 터지면 그 응답을 버립니다."""
+    assert normalize({"input_tokens": "많이"}).input_tokens == 0
