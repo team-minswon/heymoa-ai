@@ -14,7 +14,7 @@ from typing import Any
 from langchain_core.language_models import BaseChatModel
 from langchain_openai import ChatOpenAI
 
-from heymoa.application.policies.nodes import NodeSpec
+from heymoa.application.policies.nodes import Capability, NodeSpec
 
 __all__ = ["build", "provider_routing", "provider_slug", "provider_slugs"]
 
@@ -62,24 +62,34 @@ def build(
         store=False,
         # **`model_kwargs` 가 아니라 `extra_body` 입니다.** 그쪽에 넣으면 SDK 의
         # `create()` 인자가 되어 `TypeError` 로 죽습니다.
-        extra_body={"provider": provider_routing(providers)},
+        extra_body={"provider": provider_routing(providers, spec.required_capabilities())},
         **retries,
         **client,
     )
 
 
-def provider_routing(providers: tuple[str, ...]) -> dict[str, Any]:
+def provider_routing(
+    providers: tuple[str, ...], capabilities: frozenset[Capability]
+) -> dict[str, Any]:
     """이 호출이 지나도 되는 범위입니다. **매 요청이 들고 갑니다.**
 
     기동에서만 보면 실행 중에는 게이트웨이가 자기 판단으로 아무 provider 에나 보냅니다.
 
-    **`require_parameters` 를 안 싣습니다.** 그것은 "요청에 실린 인자를 전부 신고하는
-    엔드포인트로만 보내라"인데, 우리가 보내는 인자와 provider 가 신고하는 어휘가 같은
-    집합이 아닙니다 — `parallel_tool_calls` 는 모델 396개 중 5개만 신고하고
-    `prompt_cache_key` 는 어휘에 아예 없습니다. 켜면 매칭이 0 이라 채팅과 실시간이
-    전부 404 입니다. 기능 보장은 기동 검증이 맡습니다.
+    `require_parameters` 는 **자리가 요구하는 기능에서 파생합니다.** 그것은 "요청에 실린
+    인자를 전부 신고하는 엔드포인트로만 보내라"라서, 요구한 기능을 못 하는 곳으로 새는
+    것을 실행 시점에 막는 유일한 인자입니다. 기동 검증은 그런 엔드포인트가 있다는 것까지만
+    봅니다.
+
+    켜지 않는 자리가 둘입니다.
+
+    - **도구를 요구하는 자리.** `parallel_tool_calls` 를 신고하는 모델이 396개 중 5개뿐이라
+      켜면 매칭이 0 이고 채팅이 매 턴 404 입니다
+    - **요구가 아예 없는 자리(임베딩).** 보장할 기능이 없어 라우팅만 좁힙니다
     """
-    return {"only": [provider_slug(name) for name in providers]}
+    routing: dict[str, Any] = {"only": [provider_slug(name) for name in providers]}
+    if capabilities and Capability.TOOLS not in capabilities:
+        routing["require_parameters"] = True
+    return routing
 
 
 def provider_slug(name: str) -> str:

@@ -99,12 +99,10 @@ def _permitted(spec: ModelSpec, allowed: frozenset[str]) -> frozenset[str]:
 def _reject_missing_capabilities(spec: ModelSpec, usable: tuple[GatewayEndpoint, ...]) -> None:
     """허용된 provider 중 **하나라도** 다 갖추면 통과입니다.
 
-    **실제 라우팅이 그 엔드포인트로 간다는 보장은 없습니다.** 게이트웨이에 그렇게 시키는
-    인자(`require_parameters`)를 안 싣기 때문입니다 — 우리가 보내는 인자와 provider 가
-    신고하는 어휘가 같은 집합이 아니라, 켜면 매칭이 0 이 되어 모든 호출이 404 입니다.
-
-    그래서 여기서 막는 것은 "요구를 갖춘 엔드포인트가 **하나도 없는** 설정"이고, 갖춘
-    엔드포인트가 있는데 다른 쪽으로 라우팅되는 것은 못 막습니다. 그 실패는 호출 시점에
+    여기서 막는 것은 "요구를 갖춘 엔드포인트가 **하나도 없는** 설정"입니다. 갖춘
+    엔드포인트가 있는데 실제 라우팅이 다른 쪽으로 가는 것까지는 못 봅니다 — 그것을 막는
+    것은 요청이 들고 가는 `require_parameters` 이고, `models.provider_routing` 이 자리의
+    요구에서 켭니다. **도구를 쓰는 자리에는 못 켭니다.** 그 자리의 실패는 호출 시점에
     납니다.
     """
     required = {capability.value for capability in spec.required_capabilities()}

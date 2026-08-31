@@ -13,10 +13,28 @@ import pytest
 from langchain_core.messages import HumanMessage
 from langchain_openai import ChatOpenAI
 
-from heymoa.application.policies.nodes import Effort, NodeSpec
+from heymoa.application.policies.nodes import Capability, Effort, NodeSpec
 from heymoa.infrastructure.llm.models import build
 
 SPEC = NodeSpec(model="openai/gpt-5.6-luna", effort=Effort.LOW, prompt="chat/note")
+
+
+class StructuredSpec(NodeSpec):
+    """구조화 출력을 요구하는 자리입니다. 분석 섹션과 live 분류가 이 모양입니다."""
+
+    def required_capabilities(self) -> frozenset[Capability]:
+        return super().required_capabilities() | {Capability.STRUCTURED_OUTPUTS}
+
+
+class ToolSpec(NodeSpec):
+    """도구를 요구하는 자리입니다. 채팅의 오케스트레이터와 provider 가 이 모양입니다."""
+
+    def required_capabilities(self) -> frozenset[Capability]:
+        return super().required_capabilities() | {Capability.TOOLS}
+
+
+STRUCTURED_SPEC = StructuredSpec(model=SPEC.model, effort=SPEC.effort, prompt=SPEC.prompt)
+TOOL_SPEC = ToolSpec(model=SPEC.model, effort=SPEC.effort, prompt=SPEC.prompt)
 BASE_URL = "https://gw.example/api/v1"
 PROVIDERS = ("openai", "azure")
 TIMEOUT_SECONDS = 120
@@ -138,7 +156,9 @@ def _sent_body(**overrides: Any) -> dict[str, Any]:
     return _sent_body_with(PROVIDERS, **overrides)
 
 
-def _sent_body_with(providers: tuple[str, ...], **overrides: Any) -> dict[str, Any]:
+def _sent_body_with(
+    providers: tuple[str, ...], *, spec: NodeSpec = SPEC, **overrides: Any
+) -> dict[str, Any]:
     """**실제로 나가는 HTTP 본문입니다.**
 
     `_get_request_payload` 로는 모자랍니다 — 거기 보이는 것이 SDK 인자로 그대로 들어가서,
@@ -156,7 +176,7 @@ def _sent_body_with(providers: tuple[str, ...], **overrides: Any) -> dict[str, A
         )
 
     model = build(
-        SPEC,
+        spec,
         "sk-test",
         BASE_URL,
         timeout_seconds=TIMEOUT_SECONDS,
@@ -176,14 +196,24 @@ def test_허용_목록이_요청_본문에_실린다() -> None:
     assert _sent_body()["provider"]["only"] == list(PROVIDERS)
 
 
-def test_요청_본문에_require_parameters_가_없다() -> None:
+def test_도구가_없는_자리는_require_parameters_를_켠다() -> None:
+    """**기동 검증은 그런 엔드포인트가 있다는 것까지만 봅니다.**
+
+    실제 요청이 그리로 간다는 보장은 이 인자가 만듭니다. 구조화 출력을 요구하는 자리가
+    그것을 못 하는 엔드포인트로 가면 그 회차가 통째로 죽습니다.
+    """
+    assert (
+        _sent_body_with(PROVIDERS, spec=STRUCTURED_SPEC)["provider"]["require_parameters"] is True
+    )
+
+
+def test_도구를_쓰는_자리는_require_parameters_를_안_켠다() -> None:
     """**우리가 보내는 인자와 provider 가 신고하는 어휘가 같은 집합이 아닙니다.**
 
-    켜면 "요청에 실린 인자를 전부 신고하는 엔드포인트로만 보내라"가 되는데,
     `parallel_tool_calls`(langchain 이 도구를 붙이면 자동으로 싣습니다)를 신고하는 모델이
-    396개 중 5개뿐이라 채팅이 매번 404 였습니다. 기능 보장은 기동 검증이 맡습니다.
+    396개 중 5개뿐이라, 켜면 채팅이 매번 404 입니다. 그쪽 기능 보장은 기동 검증이 맡습니다.
     """
-    assert "require_parameters" not in _sent_body()["provider"]
+    assert "require_parameters" not in _sent_body_with(PROVIDERS, spec=TOOL_SPEC)["provider"]
 
 
 def test_허용_목록이_슬러그로_정규화되어_실린다() -> None:
