@@ -79,6 +79,8 @@
 | 후보 근거의 upsert | 대입 | **합집합 병합이다.** 새 revision 이 그 시점의 근거만 싣고 오면 대입은 앞서 쌓인 것을 지워, 색인이 서버의 누적 원장보다 후퇴하고 식별자 축이 그 후보를 실제보다 오래된 것으로 잰다. sequence 배열은 중복 없는 합집합, `evidence` jsonb 는 아직 없는 sequence 만 골라 잇는다 — REAFFIRM 의 `add_evidence` 와 겹쳐도 두 벌이 안 된다 |
 | RESOLVE 의 종결 불변식 | (안 적음) | 위 「피드 행의 대상·revision 대조」가 RESOLVE 를 통째로 면제해서, 종결 revision 이 빠지거나 남의 후보가 첫 자리에 실려 와도 통과했다. 계약이 「질문을 닫는 revision 뒤에 결과 후보 revision 들」이라고 못박으므로 첫 revision 은 대상 후보이고 `CLOSED`·`RESOLVED` 여야 한다. 안 그러면 답을 얻은 질문이 색인에서 열린 채로 남아 결과 후보와 나란히 shortlist 에 선다 |
 | 후보-배치 연결의 방향 | 피드가 `createdSequence` 로 잇는다(위 첫 줄) | **양쪽에서 잇는다.** apply 와 배치 삽입 사이에 피드 tick 이 끼면 이을 배치가 아직 없어 `_LINK_BATCH` 가 0행을 갱신하고 커서만 앞서서, 뒤에 삽입된 배치는 `candidate_ids` 가 빈 채로 굳는다 — 그 후보는 되살리기 축에 영영 안 걸린다. 삽입 트랜잭션에서도 `created_sequence` 가 그 구간에 드는 색인된 후보를 채워, 어느 쪽이 늦게 오든 남은 쪽이 연결을 완성한다. 질의 수는 삽입 트랜잭션 안 상수 하나 |
+| 늦은 배치와 분석 정본 | 「live 로 돈 회의(BATCH 행 존재)는 커터 스킵」 | 반대 방향도 막아야 한다. 분석 Job 이 CHUNK 로 교체한 뒤 늦은 apply 가 BATCH 를 넣으면 그 노트의 전사가 두 벌 검색된다. 삽입을 `INSERT ... SELECT ... WHERE NOT EXISTS (CHUNK)` 로 바꿔 **잠금 없이 의미로 직렬화**한다 — 분석 단계로 넘어간 회의에는 배치의 소비자가 없다(되살리기는 live 전용, 검색은 CHUNK 가 전량 커버). 밀린 기록은 `record_batch` 가 거짓으로 답하고, 실패가 아니라 사유라 `unit_record_error_type` 으로 안 센다 |
+| 피드 주기 계측 | 성공·건수 | **소요를 같이 낸다.** 회의를 차례로 도는 자리라 왕복 하나가 길어지면 나머지가 통째로 밀리는데 건수는 그대로다. `FeedTickReport.elapsed_ms` → observer 의 `heymoa.candidate_feed.tick.duration` histogram 과 주기 한 줄이고, 시계는 dispatch 와 같게 주입받는다. 주기 줄은 활동이 있을 때만 낸다(5초 주기라 빈 줄이 하루 17,000 개) |
 | 세 축의 질의 수 | 「3축 SQL 결과(port 주입)」 | 축마다 질의를 나누지 않고 **한 질의**가 셋을 다 잰다. 회의 하나의 열린 후보는 100 남짓이라 `note_id`로 좁힌 뒤에는 전수 계산이 색인보다 빠르고, cycle 안 왕복은 회의 수와 무관하게 하나여야 한다(`persistence.md` 질의 규율) |
 
 ## 질의 목록과 예산
