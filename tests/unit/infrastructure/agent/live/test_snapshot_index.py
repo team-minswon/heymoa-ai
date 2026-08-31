@@ -1,0 +1,91 @@
+"""DB 없는 harness 의 색인 대역 — 선별이 서는가.
+
+replay CLI·eval·`verify_live_context.py` 에는 피드도 DB 도 없습니다. 대역이 실제 색인의
+약속(`revision` 을 그대로 낸다)에서 벗어나면 신선도 판정이 후보를 전부 빼고, 그 harness
+들은 **빈 shortlist 로 조용히 초록**이 됩니다 — 잰 것이 아무것도 없는 상태입니다.
+"""
+
+from dataclasses import replace
+
+from heymoa.application.dto.live_context import (
+    CandidateHead,
+    ClassificationSnapshot,
+    TranscriptSegment,
+)
+from heymoa.application.identifiers.tsid import parse_tsid
+from heymoa.application.interfaces.context_index import ShortlistProbe
+from heymoa.application.policies.classification import ClassificationPolicy
+from heymoa.domain.value_objects.live_context import CandidateKind, CandidateStatus
+from heymoa.infrastructure.agent.live.inputs.retrieve import retrieve
+from tests.doubles.ports import SnapshotShortlistIndex
+
+NOTE = parse_tsid("0HZX2K7M9Q4AF")
+_IDS = ("0K9GVJT2C4Q2A", "0K9GVJT2C4Q2B", "0K9GVJT2C4Q2C")
+
+
+class _WordCodec:
+    def size_of(self, text: str) -> int:
+        return len(text.split())
+
+
+def _candidate(ordinal: int) -> CandidateHead:
+    return CandidateHead(
+        candidate_id=parse_tsid(_IDS[ordinal - 1]),
+        ordinal=ordinal,
+        revision=1,
+        kind=CandidateKind.DECISION,
+        status=CandidateStatus.OPEN,
+        close_reason=None,
+        content=f"후보 {ordinal}",
+        created_sequence=ordinal,
+        last_evidence_sequence=ordinal,
+        ai_semantic_revision_count=0,
+    )
+
+
+def _snapshot(candidates: tuple[CandidateHead, ...]) -> ClassificationSnapshot:
+    return ClassificationSnapshot(
+        snapshot_key="a" * 64,
+        note_id=NOTE,
+        meeting_ended=False,
+        max_sequence=20,
+        boundary_sequence=None,
+        from_sequence=20,
+        to_sequence=20,
+        batch=(TranscriptSegment(parse_tsid("0K9GVJT2C4Q2K"), 20, "배포를 미룹시다"),),
+        context_from_sequence=None,
+        before_sequence=(),
+        candidates=candidates,
+    )
+
+
+async def _shortlist(index: SnapshotShortlistIndex, snapshot: ClassificationSnapshot) -> list[int]:
+    measured = await index.measure(ShortlistProbe(NOTE, "배포", None))
+    return [
+        item.ordinal
+        for item in retrieve(snapshot, measured, _WordCodec(), ClassificationPolicy()).items
+    ]
+
+
+async def test_snapshot_색인은_후보를_신선도로_빼지_않습니다() -> None:
+    snapshot = _snapshot((_candidate(1), _candidate(2)))
+
+    assert await _shortlist(SnapshotShortlistIndex(snapshot.candidates), snapshot) == [1, 2]
+
+
+async def test_snapshot_색인은_cycle마다_지금_snapshot을_봅니다() -> None:
+    """`mirror` 가 안 돌면 두 번째 cycle 부터 새 후보가 색인에 없는 것으로 보입니다."""
+    index = SnapshotShortlistIndex(_snapshot((_candidate(1),)).candidates)
+    later = _snapshot((_candidate(1), _candidate(2)))
+
+    index.mirror(later)
+
+    assert await _shortlist(index, later) == [1, 2]
+
+
+async def test_snapshot_색인이_낡은_revision을_내면_후보가_빠집니다() -> None:
+    """**대역이 실제 색인과 같은 약속을 지키는지가 여기서 갈립니다.**"""
+    snapshot = _snapshot((_candidate(1), replace(_candidate(2), revision=3)))
+    index = SnapshotShortlistIndex((_candidate(1), _candidate(2)))
+
+    assert await _shortlist(index, snapshot) == [1]

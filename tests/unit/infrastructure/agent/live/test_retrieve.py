@@ -212,6 +212,54 @@ def test_색인이_모르는_후보도_뺍니다() -> None:
     assert [item.ordinal for item in result.items] == [1]
 
 
+def test_색인이_snapshot보다_앞선_후보는_안_뺍니다() -> None:
+    """**피드가 snapshot 보다 먼저 반영한 것은 정상입니다.**
+
+    둘은 다른 주기로 돕니다. 이것까지 빼면 방금 정정된 후보가 그 cycle 에서 사라지고,
+    같은 말이 CREATE 중복으로 새로 섭니다.
+    """
+    candidates = (_candidate(1, "하나"), _candidate(2, "둘"))
+    measured = [_measured(candidates[0]), _measured(candidates[1], revision=5)]
+
+    result = retrieve(_snapshot(candidates), measured, _WordCodec(), ClassificationPolicy())
+
+    assert [item.ordinal for item in result.items] == [1, 2]
+
+
+def test_색인이_따라잡으면_다음_cycle에_복귀합니다() -> None:
+    """빠진 것이 영구가 아니라 한 주기라는 것이 이 판정의 전제입니다."""
+    candidates = (_candidate(1, "하나"), replace(_candidate(2, "둘"), revision=3))
+    behind = [_measured(candidates[0]), _measured(candidates[1], revision=2)]
+    caught_up = [_measured(candidates[0]), _measured(candidates[1], revision=3)]
+    snapshot = _snapshot(candidates)
+
+    retrieve(snapshot, behind, _WordCodec(), ClassificationPolicy())
+    result = retrieve(snapshot, caught_up, _WordCodec(), ClassificationPolicy())
+
+    assert (result.stale_excluded, [item.ordinal for item in result.items]) == (0, [1, 2])
+
+
+def test_후보가_하나도_없으면_뺀_건수도_0입니다() -> None:
+    """빈 회의를 색인이 밀린 것으로 세면 지표가 늘 빨갛습니다."""
+    result = retrieve(_snapshot(()), [], _WordCodec(), ClassificationPolicy())
+
+    assert result.stale_excluded == 0
+
+
+def test_임베딩이_하나만_채워져도_그_축이_섭니다() -> None:
+    """의미 축이 한 후보만 재는 것은 채우는 중의 정상 상태입니다."""
+    candidates = (_candidate(1, "하나"), _candidate(2, "둘"), _candidate(3, "셋"))
+    measured = [
+        _measured(candidates[0], surface=0.5),
+        _measured(candidates[1], semantic=0.9),
+        _measured(candidates[2], surface=0.5),
+    ]
+
+    result = retrieve(_snapshot(candidates), measured, _WordCodec(), ClassificationPolicy())
+
+    assert result.items[0].channel is SelectionChannel.SEMANTIC
+
+
 def test_뺀_건수를_셉니다() -> None:
     """상시로 뜨면 피드 주기를 줄여야 한다는 신호입니다."""
     candidates = (_candidate(1, "하나"), _candidate(2, "둘"), _candidate(3, "셋"))
