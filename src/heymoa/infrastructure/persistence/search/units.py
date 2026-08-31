@@ -34,7 +34,8 @@ _RECORD_BATCH = text(
 피드의 `_LINK_BATCH` 가 잇습니다.
 
 `NOT EXISTS` 는 분석 커터가 이미 정본을 세운 노트를 비켜갑니다. 늦게 도착한 apply 가
-배치를 넣으면 그 노트의 전사가 두 벌 검색됩니다. 잠금 대신 이 조건으로 직렬화합니다.
+배치를 넣으면 그 노트의 전사가 두 벌 검색됩니다. **아래 잠금과 짝으로 막습니다** —
+잠금이 커터의 미커밋 창을 세우고, 이 조건이 이미 커밋된 정본을 비켜갑니다.
 """
 
 _NOTE_LOCK = text("SELECT pg_advisory_xact_lock(hashtext(:note_id))")

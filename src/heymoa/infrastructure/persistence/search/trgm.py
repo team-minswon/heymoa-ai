@@ -24,8 +24,8 @@ _SEARCH = text(
 `WHERE similarity(...) >= 문턱`으로 쓰면 전수 계산이라 질의당 5초입니다. 문턱은
 `pg_trgm.similarity_threshold`로 세션에 걸고 연산자가 그것을 읽습니다.
 
-**`start_ms` 는 커터가 자른 조각에만 있습니다.** 실시간 배치는 sequence 로 서 있고
-분석 lane 의 시각을 안 갖습니다 — 그 행은 0 으로 나갑니다.
+`start_ms` 는 두 lane 의 행에 다 있습니다 — 커터는 조각의 시각을, 실시간 배치는 그 구간
+첫 발화의 `startedAtMs` 를 기록할 때 같이 남깁니다. 시각이 없는 행만 0 으로 나갑니다.
 """
 
 

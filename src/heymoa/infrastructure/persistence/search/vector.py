@@ -31,8 +31,8 @@ class PgVectorSearch(TranscriptSearch):
             vector = await self._embeddings.aembed_query(query)
             # 코사인 거리로 정렬해야 HNSW 인덱스를 탑니다.
             distance = TranscriptUnitRow.embedding.cosine_distance(vector)
-            # `start_ms` 는 커터가 자른 조각에만 있습니다. 실시간 배치는 sequence 로 서
-            # 있고 분석 lane 의 시각을 안 갖습니다.
+            # 커터의 조각도 실시간 배치도 시각을 남깁니다 — 배치는 그 구간 첫 발화의
+            # `startedAtMs` 입니다. 시각이 없는 행만 0 으로 나갑니다.
             start_ms = func.coalesce(
                 cast(TranscriptUnitRow.attributes["start_ms"].astext, BigInteger), 0
             )
