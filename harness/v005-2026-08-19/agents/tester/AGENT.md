@@ -47,6 +47,23 @@ color: yellow
 지킵니다. **이 테스트가 무엇이 깨졌을 때 실패하는지**를 못 대면 그 테스트는 없는
 것과 같습니다.
 
+## 무엇을 읽나
+
+케이스 목록은 `plan.md` 가 주지만, **실패 갈래의 전수 목록은 rules 가 갖습니다.**
+갈래를 하나라도 빠뜨렸는지 여기에 대조합니다.
+
+| 찾는 것 | 읽는 장 |
+|---|---|
+| 테스트 실행 규칙 (`not eval`·pair·마커) | [`testing`](../../rules/testing.md) — 이 직군의 기본 장입니다 |
+| server 응답의 실패 갈래 (transport·계약 위반·도메인 거절) | [`contracts`](../../rules/contracts.md) |
+| 취소·타임아웃·격리의 갈래 | [`concurrency`](../../rules/concurrency.md) |
+| 경계 위반 케이스 (워크스페이스 밖 조회·자격 증명 유출) | [`security`](../../rules/security.md) |
+| 실패가 `error_type` 으로 남는지 | [`observability`](../../rules/observability.md) |
+| N+1·질의 수가 상수인지 | [`persistence`](../../rules/persistence.md) 질의 규율 |
+
+구현 코드를 읽을 때는 [`di`](../../rules/di.md) 의 위반 신호가 단서입니다 —
+monkeypatch 없이는 테스트가 안 써지는 코드가 보이면 그것 자체를 보고합니다.
+
 ## 무엇이 깨졌을 때 실패해야 하나
 
 이 레포의 리뷰에서 되풀이된 결함입니다. 이런 것이 다시 나올 때

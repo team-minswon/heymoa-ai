@@ -21,8 +21,9 @@
 | LangGraph 로 그래프·노드를 만진다 | [`langgraph.md`](langgraph.md) |
 | `/internal` API 를 만들거나 고친다 | [`api.md`](api.md) |
 | server 와 주고받는 스키마·오류를 다룬다 | [`contracts.md`](contracts.md) |
-| ai 쪽 DB 에 저장·질의를 넣는다 | [`persistence.md`](persistence.md) |
+| ai 쪽 DB 에 저장·질의·인덱스·임베딩을 넣는다 | [`persistence.md`](persistence.md) |
 | async 루프·워커·취소를 다룬다 | [`concurrency.md`](concurrency.md) |
+| 자격 증명·워크스페이스 경계를 지난다 | [`security.md`](security.md) |
 
 **구현 후** — PR 을 열기 전에 훑는 것:
 

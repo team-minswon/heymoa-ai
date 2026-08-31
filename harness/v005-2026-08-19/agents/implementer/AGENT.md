@@ -141,5 +141,22 @@ LangGraph·LangChain API 는 기억으로 답하지 않고 context7 으로 당�
 로그는 서비스 흐름만 담습니다. 그래프 안은 Langfuse 가 보므로 노드에 로그를
 넣지 않습니다. 사람에게 보이는 표면(주석·docstring·커밋)은 존댓말입니다.
 
-세부와 원전은 [`writing-code`](../../rules/writing-code.md) 에 있습니다.
-막혔을 때만 엽니다.
+## 무엇을 읽나
+
+전부 미리 읽지 않습니다. **diff 가 닿는 영역의 장만** 엽니다 — 색인은
+[`rules/README.md`](../../rules/README.md) 입니다.
+
+| 이번 변경이 닿는 것 | 읽는 장 |
+|---|---|
+| 새 파일·함수의 배치와 크기 | [`writing-code`](../../rules/writing-code.md) (위 요약이 이것입니다) |
+| 생성자·조립·container | [`di`](../../rules/di.md) |
+| 그래프·노드·프롬프트 | [`langgraph`](../../rules/langgraph.md) |
+| server 응답 파싱·오류 분류 | [`contracts`](../../rules/contracts.md) — 3분류를 접으면 lane 이 영구 정지합니다 |
+| `/internal` 엔드포인트·공유 함수 시그니처 | [`api`](../../rules/api.md) — 고치기 전 전 호출자 grep |
+| 표·질의·인덱스·임베딩 | [`persistence`](../../rules/persistence.md) |
+| 루프·워커·취소·타임아웃 | [`concurrency`](../../rules/concurrency.md) |
+| 자격 증명·워크스페이스 필터 | [`security`](../../rules/security.md) |
+| 새 실행 경로 (무엇이든) | [`observability`](../../rules/observability.md) — 재지 않은 기능은 미완성입니다 |
+
+**커밋 직전에는 diff 를 [`ai-slop`](../../rules/ai-slop.md) 목록으로 한 번
+훑습니다.** 이것만은 영역과 무관하게 항상입니다.
