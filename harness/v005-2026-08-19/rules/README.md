@@ -1,0 +1,25 @@
+# rules — 무엇을 언제 읽나
+
+구현 원칙을 주제별 한 장으로 가른 색인입니다. `../heymoa-server` 하네스의 rules
+구조와 같은 방식입니다.
+
+| 하려는 일 | 먼저 읽는 것 |
+|---|---|
+| LangGraph 로 그래프·노드를 만지려 한다 | [`langgraph.md`](langgraph.md) |
+| server 와 주고받는 스키마·오류를 다룬다 | [`contracts.md`](contracts.md) |
+| ai 쪽 DB 에 무엇을 저장할지 정한다 | [`persistence.md`](persistence.md) |
+| async 루프·워커·취소를 다룬다 | [`concurrency.md`](concurrency.md) |
+| 테스트를 쓰거나 돌린다 | [`testing.md`](testing.md) |
+| 코드를 쓴다 · 배치를 정한다 | [`writing-code.md`](writing-code.md) |
+| 결정을 기록하려 한다 | [`writing-an-adr.md`](writing-an-adr.md) |
+| 아직 무엇을 만들지 흐릿하다 | [`brainstorming.md`](brainstorming.md) |
+| 사용자 요구의 전제가 흐릿하다 | [`grill-me.md`](grill-me.md) |
+| plan.md 를 쓰거나 검토한다 | [`writing-a-plan.md`](writing-a-plan.md) |
+| 직군이 무엇을 받고 내는지 본다 | [`dividing-the-work.md`](dividing-the-work.md) |
+| 문서를 어디에 쓸지 정한다 | [`docs-layout.md`](docs-layout.md) |
+| 그림과 표를 고른다 | [`visualize.md`](visualize.md) |
+
+계측은 이 하네스가 하지 않습니다. `heymoa-harness` 플러그인의 `transition.sh` 가
+`measurements.tsv` 로 갖습니다. 레포 하네스에 계측 코드를 다시 들이지 않습니다.
+하네스 수정은 Linear 이슈 없이 바로 합니다 — 관문은 `harness/` 를 건드린 PR diff 를
+사람이 보는 것입니다.
