@@ -6,6 +6,7 @@
 from pathlib import Path
 
 import pytest
+import yaml
 from pydantic import ValidationError
 
 from heymoa.application.policies.nodes import Capability, Effort
@@ -157,3 +158,90 @@ def test_짝_검사용_manifest_가_같은_모양을_지킨다(tmp_path: Path) -
     manifest.write_text((ROOT / "infra" / "policies" / "pair.yml").read_text("utf-8"), "utf-8")
 
     assert load_policies(manifest).lane.max_concurrency > 0
+
+
+def _beside(tmp_path: Path) -> None:
+    """자리별 정책 파일을 manifest 옆에 깔아 둡니다."""
+    for name in ("profiles.yml", "sections.yml", "live.yml", "prompts.yml"):
+        (tmp_path / name).write_text((_PACKAGED / name).read_text("utf-8"), encoding="utf-8")
+
+
+def test_없는_manifest_경로는_기동을_막는다(tmp_path: Path) -> None:
+    """**패키지에 담긴 것으로 조용히 돌면 안 됩니다.** 오타 하나로 배포가 시험용
+    정책이 아니라 이미지 기본값으로 도는데, 로그에는 아무것도 안 남습니다."""
+    with pytest.raises(FileNotFoundError):
+        load_policies(tmp_path / "없는파일.yml")
+
+
+def test_디렉터리를_가리키면_기동을_막는다(tmp_path: Path) -> None:
+    """마운트 경로를 파일이 아니라 폴더로 넘기는 실수가 흔합니다."""
+    with pytest.raises(IsADirectoryError):
+        load_policies(tmp_path)
+
+
+@pytest.mark.parametrize("section", ["streaming", "indexing", "tools", "candidate_feed"])
+def test_manifest_에_절이_빠지면_기동을_막는다(tmp_path: Path, section: str) -> None:
+    """**빠진 값이 기본값으로 도는 것이 가장 나쁩니다.** 운영이 바꾼 줄 아는 값으로
+    안 도는데 아무 데도 안 남습니다."""
+    _beside(tmp_path)
+    manifest = tmp_path / "heymoa.yml"
+    manifest.write_text(_without(_MANIFEST, section), encoding="utf-8")
+
+    with pytest.raises(ValidationError):
+        load_policies(manifest)
+
+
+def _without(manifest: str, section: str) -> str:
+    """최상위 절 하나를 통째로 지웁니다. 다음 최상위 키가 나올 때까지가 그 절입니다."""
+    kept: list[str] = []
+    dropping = False
+    for line in manifest.splitlines(keepends=True):
+        if line.startswith(f"{section}:"):
+            dropping = True
+        elif dropping and line[:1].isalpha():
+            dropping = False
+        if not dropping:
+            kept.append(line)
+    return "".join(kept)
+
+
+def test_manifest_에_값_하나가_빠져도_기동을_막는다(tmp_path: Path) -> None:
+    """절은 있는데 줄 하나가 없는 쪽이 더 흔합니다. 절을 늘린 배포가 옛 파일을 씁니다."""
+    _beside(tmp_path)
+    manifest = tmp_path / "heymoa.yml"
+    manifest.write_text(
+        "".join(
+            line for line in _MANIFEST.splitlines(keepends=True) if "revival_batches" not in line
+        ),
+        encoding="utf-8",
+    )
+
+    with pytest.raises(ValidationError):
+        load_policies(manifest)
+
+
+PAIR_ONLY = {("live", "max_concurrency")}
+"""짝 검사가 일부러 다르게 두는 값입니다. 나머지가 갈리면 짝이 다른 설정으로 도는 것입니다."""
+
+
+def test_짝_검사용_manifest_는_일부러_다른_값_말고는_배포와_같다() -> None:
+    """**절이 있고 파싱되는 것만으로는 모자랍니다.** 값이 갈리면 짝 검사가 배포와
+    다른 설정을 통과시키고, 그 차이는 아무 데도 안 남습니다."""
+    packaged = yaml.safe_load((_PACKAGED / "heymoa.yml").read_text("utf-8"))
+    pair = yaml.safe_load((ROOT / "infra" / "policies" / "pair.yml").read_text("utf-8"))
+    for section, key in PAIR_ONLY:
+        pair[section][key] = packaged[section][key]
+
+    assert pair == packaged
+
+
+def test_계약_상한과_같은_keepalive_는_받는다() -> None:
+    """**상한이 `le` 인지 `lt` 인지가 갈리는 자리입니다.** `lt` 로 잠그면 계약이 허락한
+    값이 기동을 막고, 운영이 계약대로 적은 파일이 거절당합니다."""
+    assert StreamingPolicy(keepalive_interval_seconds=15.0).keepalive_interval_seconds == 15.0
+
+
+def test_간격이_0이면_거절한다() -> None:
+    """0 으로 두면 comment 를 쉬지 않고 뿜습니다. 계약 상한만 보면 이쪽이 안 걸립니다."""
+    with pytest.raises(ValidationError):
+        StreamingPolicy(keepalive_interval_seconds=0)
