@@ -99,7 +99,7 @@ async def container(
     `policies`를 주면 그것으로 돕니다. 계측 스크립트가 한 축만 바꿔 돌리는 자리입니다.
     """
     resolved = settings or Settings.from_env()
-    policy = policies or load_policies()
+    policy = policies or load_policies(resolved.runtime.policy_manifest_path)
     # 로그 설정은 여기서 하지 않습니다. 이 함수는 lifespan에서 열리는데 그때는 uvicorn이
     # 이미 기동 로그를 찍었습니다. 진입점이 import 시점에 겁니다 (`presentation/app.py`).
     engine = create_engine(resolved.database.url, policy.database, echo=resolved.database.echo)

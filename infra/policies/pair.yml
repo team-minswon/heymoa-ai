@@ -1,0 +1,37 @@
+# 짝 검사(`pytest -m "pair and not eval"`)가 쓰는 정책입니다. **배포에 안 씁니다.**
+#
+# 이미지에 담긴 `heymoa.yml` 의 사본이고, 짝에서만 달라야 하는 값을 여기서 덮습니다.
+# 컨테이너가 이 파일을 패키지 정책 폴더 옆에 마운트하고 `POLICY_MANIFEST_PATH` 로
+# 가리킵니다 — 자리별 정책 파일은 그 폴더에서 그대로 읽힙니다.
+
+gateway:
+  request_timeout_seconds: 120
+  allowed_providers: [openai, azure]
+  embedding:
+    model: openai/text-embedding-3-small
+    timeout_seconds: 20
+
+database:
+  pool_size: 5
+  max_overflow: 10
+
+live:
+  # **일부러 풀 몫보다 큽니다.** 조립이 커넥션 풀에 맞춰 자르는지를 짝이 여기서 봅니다.
+  # 설정을 믿고 안 자르면 회의들이 lock 으로 풀을 다 먹고 lane 이 멈춥니다.
+  max_concurrency: 99
+  token_threshold: 150
+  time_threshold_seconds: 15.0
+  poll_interval_seconds: 1.0
+
+indexing:
+  max_chunk_size: 500
+
+prompt_fetch:
+  timeout_seconds: 2
+  max_retries: 1
+
+policies:
+  chat: profiles.yml
+  analysis: sections.yml
+  live: live.yml
+  prompts: prompts.yml
