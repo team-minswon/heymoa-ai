@@ -6,10 +6,19 @@
 from pathlib import Path
 
 import pytest
+import yaml
+from pydantic import ValidationError
 
 from heymoa.application.policies.nodes import Capability, Effort
+from heymoa.application.policies.runtime import (
+    FEED_PAGE_MAX_LIMIT,
+    CandidateFeedPolicy,
+    StreamingPolicy,
+)
 from heymoa.infrastructure.policies import loading
 from heymoa.infrastructure.policies.loading import load_policies
+from heymoa.infrastructure.server import candidate_feed
+from tests.paths import ROOT
 
 _PACKAGED = Path(loading.__file__).parent
 
@@ -57,33 +66,8 @@ def test_임베딩은_아무_기능도_요구하지_않는다() -> None:
     assert load_policies().gateway.embedding.required_capabilities() == frozenset()
 
 
-_MANIFEST = """
-gateway:
-  request_timeout_seconds: 120
-  allowed_providers: [openai]
-  embedding:
-    model: openai/text-embedding-3-small
-    timeout_seconds: 20
-    max_chunk_size: 500
-database:
-  pool_size: 5
-  max_overflow: 10
-live:
-  max_concurrency: 4
-  token_threshold: 150
-  time_threshold_seconds: 15.0
-  poll_interval_seconds: 1.0
-indexing:
-  max_chunk_size: 500
-prompt_fetch:
-  timeout_seconds: 2
-  max_retries: 1
-policies:
-  chat: profiles.yml
-  analysis: sections.yml
-  live: live.yml
-  prompts: prompts.yml
-"""
+_MANIFEST = (_PACKAGED / "heymoa.yml").read_text("utf-8")
+"""**패키지에 담긴 것을 그대로 읽습니다.** 사본을 두면 절이 늘 때마다 여기가 낡습니다."""
 
 
 def test_분석_섹션은_구조화_출력을_요구한다() -> None:
@@ -109,3 +93,185 @@ def test_임베딩은_기동_대조_대상에_안_들어간다() -> None:
     policies = load_policies()
 
     assert policies.gateway.embedding.model not in {spec.model for spec in policies.call_sites()}
+
+
+def test_패키지_manifest_의_허용_provider_가_채워져_있다() -> None:
+    """**비어 있으면 기동이 통째로 막힙니다.** 이 모델을 실제로 라우팅해 주는 곳입니다."""
+    assert load_policies().gateway.allowed_providers == ("openai", "azure")
+
+
+def test_실시간_cycle_예산이_정책에서_온다() -> None:
+    """데드라인이 cycle 전체를 자릅니다. 운영이 코드 없이 바꿔야 하는 값입니다."""
+    lane = load_policies().lane
+
+    assert (lane.cycle_deadline_seconds, lane.reconciliation_seconds) == (8.0, 1.0)
+
+
+def test_실시간_재시도_한도가_정책에서_온다() -> None:
+    assert load_policies().lane.max_republish_failures == 3
+
+
+def test_표준_단위_기록_상한이_정책에서_온다() -> None:
+    assert load_policies().lane.unit_record_seconds == 1.0
+
+
+def test_색인_상한이_정책에서_온다() -> None:
+    assert load_policies().indexing.timeout_seconds == 60.0
+
+
+def test_되살리기가_볼_배치_수가_정책에서_온다() -> None:
+    """상한이 없으면 축이 아니라 전역 재정렬이 됩니다. 운영이 코드 없이 재는 값입니다."""
+    assert load_policies().indexing.revival_batches == 5
+
+
+def test_프롬프트_대조_주기가_정책에서_온다() -> None:
+    assert load_policies().prompt_fetch.audit_interval_seconds == 600
+
+
+def test_실시간_lane_이_가져갈_풀_몫이_정책에서_온다() -> None:
+    """설정이 풀보다 크면 상한이 아무것도 안 막습니다. 자를 기준이 여기 있습니다."""
+    assert load_policies().database.live_pool_share == 3
+
+
+def test_후보_피드_페이지와_배치가_정책에서_온다() -> None:
+    feed = load_policies().candidate_feed
+
+    assert (feed.page_limit, feed.max_pages, feed.embedding_batch) == (100, 5, 64)
+
+
+def test_외부_도구_호출_상한이_정책에서_온다() -> None:
+    assert load_policies().tools.http_timeout_seconds == 15.0
+
+
+def test_keepalive_간격이_정책에서_온다() -> None:
+    assert load_policies().streaming.keepalive_interval_seconds == 15.0
+
+
+def test_계약_상한을_넘는_keepalive_는_거절한다() -> None:
+    """**server 의 유휴 read timeout 이 60초입니다.** 계약이 15초 이하로 못박은 값이라,
+    넘겨 두면 대기 중 스트림이 끊깁니다."""
+    with pytest.raises(ValidationError):
+        StreamingPolicy(keepalive_interval_seconds=15.1)
+
+
+def test_짝_검사용_manifest_가_같은_모양을_지킨다(tmp_path: Path) -> None:
+    """**사본이라 절이 늘면 낡습니다.** 낡은 것은 짝을 돌릴 때에야 기동 실패로 드러나서,
+    여기서 먼저 붉어야 합니다."""
+    for name in ("profiles.yml", "sections.yml", "live.yml", "prompts.yml"):
+        (tmp_path / name).write_text((_PACKAGED / name).read_text("utf-8"), encoding="utf-8")
+    manifest = tmp_path / "pair.yml"
+    manifest.write_text((ROOT / "infra" / "policies" / "pair.yml").read_text("utf-8"), "utf-8")
+
+    assert load_policies(manifest).lane.max_concurrency > 0
+
+
+def _beside(tmp_path: Path) -> None:
+    """자리별 정책 파일을 manifest 옆에 깔아 둡니다."""
+    for name in ("profiles.yml", "sections.yml", "live.yml", "prompts.yml"):
+        (tmp_path / name).write_text((_PACKAGED / name).read_text("utf-8"), encoding="utf-8")
+
+
+def test_없는_manifest_경로는_기동을_막는다(tmp_path: Path) -> None:
+    """**패키지에 담긴 것으로 조용히 돌면 안 됩니다.** 오타 하나로 배포가 시험용
+    정책이 아니라 이미지 기본값으로 도는데, 로그에는 아무것도 안 남습니다."""
+    with pytest.raises(FileNotFoundError):
+        load_policies(tmp_path / "없는파일.yml")
+
+
+def test_디렉터리를_가리키면_기동을_막는다(tmp_path: Path) -> None:
+    """마운트 경로를 파일이 아니라 폴더로 넘기는 실수가 흔합니다."""
+    with pytest.raises(IsADirectoryError):
+        load_policies(tmp_path)
+
+
+@pytest.mark.parametrize("section", ["streaming", "indexing", "tools", "candidate_feed"])
+def test_manifest_에_절이_빠지면_기동을_막는다(tmp_path: Path, section: str) -> None:
+    """**빠진 값이 기본값으로 도는 것이 가장 나쁩니다.** 운영이 바꾼 줄 아는 값으로
+    안 도는데 아무 데도 안 남습니다."""
+    _beside(tmp_path)
+    manifest = tmp_path / "heymoa.yml"
+    manifest.write_text(_without(_MANIFEST, section), encoding="utf-8")
+
+    with pytest.raises(ValidationError):
+        load_policies(manifest)
+
+
+def _without(manifest: str, section: str) -> str:
+    """최상위 절 하나를 통째로 지웁니다. 다음 최상위 키가 나올 때까지가 그 절입니다."""
+    kept: list[str] = []
+    dropping = False
+    for line in manifest.splitlines(keepends=True):
+        if line.startswith(f"{section}:"):
+            dropping = True
+        elif dropping and line[:1].isalpha():
+            dropping = False
+        if not dropping:
+            kept.append(line)
+    return "".join(kept)
+
+
+def test_manifest_에_값_하나가_빠져도_기동을_막는다(tmp_path: Path) -> None:
+    """절은 있는데 줄 하나가 없는 쪽이 더 흔합니다. 절을 늘린 배포가 옛 파일을 씁니다."""
+    _beside(tmp_path)
+    manifest = tmp_path / "heymoa.yml"
+    manifest.write_text(
+        "".join(
+            line for line in _MANIFEST.splitlines(keepends=True) if "revival_batches" not in line
+        ),
+        encoding="utf-8",
+    )
+
+    with pytest.raises(ValidationError):
+        load_policies(manifest)
+
+
+PAIR_ONLY = {("live", "max_concurrency")}
+"""짝 검사가 일부러 다르게 두는 값입니다. 나머지가 갈리면 짝이 다른 설정으로 도는 것입니다."""
+
+
+def test_짝_검사용_manifest_는_일부러_다른_값_말고는_배포와_같다() -> None:
+    """**절이 있고 파싱되는 것만으로는 모자랍니다.** 값이 갈리면 짝 검사가 배포와
+    다른 설정을 통과시키고, 그 차이는 아무 데도 안 남습니다."""
+    packaged = yaml.safe_load((_PACKAGED / "heymoa.yml").read_text("utf-8"))
+    pair = yaml.safe_load((ROOT / "infra" / "policies" / "pair.yml").read_text("utf-8"))
+    for section, key in PAIR_ONLY:
+        pair[section][key] = packaged[section][key]
+
+    assert pair == packaged
+
+
+def test_계약_상한과_같은_keepalive_는_받는다() -> None:
+    """**상한이 `le` 인지 `lt` 인지가 갈리는 자리입니다.** `lt` 로 잠그면 계약이 허락한
+    값이 기동을 막고, 운영이 계약대로 적은 파일이 거절당합니다."""
+    assert StreamingPolicy(keepalive_interval_seconds=15.0).keepalive_interval_seconds == 15.0
+
+
+def test_간격이_0이면_거절한다() -> None:
+    """0 으로 두면 comment 를 쉬지 않고 뿜습니다. 계약 상한만 보면 이쪽이 안 걸립니다."""
+    with pytest.raises(ValidationError):
+        StreamingPolicy(keepalive_interval_seconds=0)
+
+
+def test_계약_상한을_넘는_피드_페이지는_거절한다() -> None:
+    """**계약이 후보 피드 `limit` 을 1..500 으로 못박습니다.** 넘겨 두면 기동은 통과하고,
+    활성 회의를 처음 처리할 때에야 그 회의가 계약 위반으로 섭니다."""
+    with pytest.raises(ValidationError):
+        CandidateFeedPolicy(
+            page_limit=FEED_PAGE_MAX_LIMIT + 1, max_pages=5, embedding_batch=64, max_suppressed=256
+        )
+
+
+def test_계약_상한과_같은_피드_페이지는_받는다() -> None:
+    """상한이 `le` 인지 `lt` 인지가 갈리는 자리입니다. `lt` 로 잠그면 계약이 허락한
+    값이 기동을 막습니다."""
+    policy = CandidateFeedPolicy(
+        page_limit=FEED_PAGE_MAX_LIMIT, max_pages=5, embedding_batch=64, max_suppressed=256
+    )
+
+    assert policy.page_limit == FEED_PAGE_MAX_LIMIT
+
+
+def test_피드_페이지_상한의_정본이_하나다() -> None:
+    """**나가기 직전 가드와 기동 검증이 같은 수를 봐야 합니다.** 갈리면 기동을 통과한
+    값이 요청 직전에 거절되어, 그 회의만 계약 위반으로 섭니다."""
+    assert candidate_feed.MAX_LIMIT == FEED_PAGE_MAX_LIMIT

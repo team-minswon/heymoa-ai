@@ -8,10 +8,8 @@ from anyio.lowlevel import checkpoint
 
 from heymoa.application.dto.live_transitions import DurableTransition
 from heymoa.application.interfaces.live.progress import LiveProgressRepository
+from heymoa.application.policies.runtime import LiveLanePolicy
 from heymoa.application.services.live_dispatch.models import ShortlistReport
-
-DEADLINE_SECONDS = 8.0
-RECONCILIATION_SECONDS = 1.0
 
 
 class DeadlineScope(Protocol):
@@ -49,10 +47,12 @@ class CycleRunner:
         repository: LiveProgressRepository,
         deadline: Deadline,
         reconciliation_deadline: Deadline,
+        lane: LiveLanePolicy,
     ) -> None:
         self._repository = repository
         self._deadline = deadline
         self._reconciliation_deadline = reconciliation_deadline
+        self._lane = lane
 
     async def run(
         self,
@@ -62,7 +62,7 @@ class CycleRunner:
         current = intent or CycleIntent()
         scope: DeadlineScope | None = None
         try:
-            with self._deadline(DEADLINE_SECONDS) as raw_scope:
+            with self._deadline(self._lane.cycle_deadline_seconds) as raw_scope:
                 scope = cast(DeadlineScope, raw_scope)
                 await action(current)
         except TimeoutError:
@@ -75,7 +75,7 @@ class CycleRunner:
     async def _reconcile(self, transition: DurableTransition | None) -> None:
         try:
             if transition is not None:
-                with self._reconciliation_deadline(RECONCILIATION_SECONDS):
+                with self._reconciliation_deadline(self._lane.reconciliation_seconds):
                     await self._repository.reconcile_timeout(transition)
         finally:
             await checkpoint()

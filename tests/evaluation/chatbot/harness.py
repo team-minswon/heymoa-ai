@@ -38,7 +38,6 @@ from heymoa.domain.value_objects.search import NoteScope, SearchHit
 from heymoa.infrastructure import observability
 from heymoa.infrastructure.agent.chatbot.runner import LangGraphAgentRunner
 from heymoa.infrastructure.container import Settings
-from heymoa.infrastructure.external.http import Transport
 from heymoa.infrastructure.llm.prompts import LangfusePrompts, PromptSource, StaticPrompts
 from heymoa.infrastructure.llm.registry import ModelRegistry
 from heymoa.infrastructure.policies.loading import load_policies
@@ -48,6 +47,8 @@ from heymoa.infrastructure.tools.catalog import ToolDeps
 from tests.evaluation.chatbot.evidence import evidence
 from tests.evaluation.chatbot.loading import ChatCase
 from tests.evaluation.chatbot.metrics import METRIC_LOGGER, MetricRows
+from tests.factories.policies import RENDERING
+from tests.factories.policies import transport as external_transport
 
 __all__ = [
     "TurnRun",
@@ -296,10 +297,10 @@ async def run_case(case: ChatCase, settings: Settings) -> list[TurnRun]:
         load_policies().chat,
         build_models(settings),
         build_prompts(settings),
-        default_catalog(),
+        default_catalog(RENDERING),
         ToolDeps(
             search=FakeSearch(case.search_hits),
-            external=Transport(transport=provider_transport(case)),
+            external=external_transport(provider_transport(case)),
         ),
         TurnScopedContexts(HttpContextSource(client, "eval")),
         InMemorySaver(),

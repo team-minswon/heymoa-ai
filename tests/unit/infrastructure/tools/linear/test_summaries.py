@@ -12,8 +12,9 @@ import pytest
 from langchain_core.messages.tool import ToolCall
 
 from heymoa.infrastructure.tools import default_catalog
+from tests.factories.policies import RENDERING
 
-CATALOG = default_catalog()
+CATALOG = default_catalog(RENDERING)
 
 UUID_PATTERN = re.compile(
     r"[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}"

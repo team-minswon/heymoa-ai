@@ -20,7 +20,6 @@ type Json = dict[str, "Json"] | list["Json"] | str | int | float | bool | None
 __all__ = [
     "EXPIRED",
     "MALFORMED",
-    "TIMEOUT_SECONDS",
     "FailureError",
     "Json",
     "Transport",
@@ -37,8 +36,6 @@ MALFORMED = "외부 도구가 예상과 다른 응답을 줬습니다."
 EXPIRED = "연동이 만료됐습니다. 워크스페이스 설정에서 다시 연결해 주세요."
 """401·403의 사용자 문구입니다. 어느 provider든 유저가 할 일이 같아서 하나입니다."""
 
-TIMEOUT_SECONDS = 15.0
-
 
 class FailureError(Exception):
     """사용자에게 보여줄 실패입니다. 이 계층 밖으로 나가지 않습니다."""
@@ -48,11 +45,14 @@ class FailureError(Exception):
 class Transport:
     """외부 호출을 낼 클라이언트입니다. provider마다 인증이 달라 공유하지 않습니다."""
 
+    timeout_seconds: float
+    """한 번의 외부 호출 상한입니다. 정책이 정하고 조립이 넘깁니다."""
+
     transport: Any = None
     """테스트가 갈아끼우는 자리입니다."""
 
     def client(self) -> httpx.AsyncClient:
-        return httpx.AsyncClient(timeout=TIMEOUT_SECONDS, transport=self.transport)
+        return httpx.AsyncClient(timeout=self.timeout_seconds, transport=self.transport)
 
 
 def bearer(token: str) -> str:

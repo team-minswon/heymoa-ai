@@ -8,11 +8,12 @@
 gateway:
   request_timeout_seconds: 120
 
-  # 회의 전사가 지나도 되는 provider 입니다. 게이트웨이가 신고하는 이름을 대소문자
-  # 무시하고 통째로 맞춥니다.
+  # 회의 전사가 지나도 되는 provider 입니다. 신고 이름(`Amazon Bedrock`)으로 적어도
+  # 슬러그(`amazon-bedrock`)로 적어도 같은 값으로 봅니다.
   #
-  # **비어 있으면 기동이 막힙니다. 전환(APP-520) 전에 사람이 채웁니다.**
-  allowed_providers: []
+  # **비어 있으면 기동이 막힙니다.** 지금 이 모델을 실제로 라우팅해 주는 곳이 둘뿐이고
+  # 카탈로그에만 있는 나머지는 구조화 출력을 신고하지 않습니다.
+  allowed_providers: [openai, azure]
 
   # 전사 임베딩입니다. 차원이 마이그레이션에 박혀 있어 모델을 바꾸면 그쪽도 같이 바꿉니다.
   embedding:
@@ -23,6 +24,8 @@ gateway:
 database:
   pool_size: 5
   max_overflow: 10
+  # 실시간 lane 이 가져갈 몫의 역수입니다. 조립이 이 몫으로 동시 실행 상한을 자릅니다.
+  live_pool_share: 3
 
 # 실시간 lane 이 언제 얼마나 끄는지입니다. 상한은 조립에서 풀에 맞춰 한 번 더 잘립니다.
 live:
@@ -30,15 +33,40 @@ live:
   token_threshold: 150
   time_threshold_seconds: 15.0
   poll_interval_seconds: 1.0
+  # cycle 전체(모델 호출 포함)를 자르는 하드 데드라인과, 되돌림을 원장에 남길 여유입니다.
+  cycle_deadline_seconds: 8.0
+  reconciliation_seconds: 1.0
+  unit_record_seconds: 1.0
+  max_republish_failures: 3
 
 # 전사 색인입니다.
+# 후보 피드를 한 주기에 얼마나 받나입니다.
+candidate_feed:
+  page_limit: 100
+  max_pages: 5
+  embedding_batch: 64
+  max_suppressed: 256
+
 indexing:
   max_chunk_size: 500
+  timeout_seconds: 60.0
+  # 되살리기가 볼 과거 배치 수입니다. 넓히면 이 축이 나머지를 희석합니다.
+  revival_batches: 5
 
 # Langfuse 조회 상한입니다. 넘으면 아래 prompts 파일의 값으로 돕니다.
 prompt_fetch:
   timeout_seconds: 2
   max_retries: 1
+  audit_interval_seconds: 600
+
+# 외부 도구(Linear·GitHub)를 부를 때의 상한입니다.
+tools:
+  http_timeout_seconds: 15.0
+
+# SSE 로 흘려보낼 때의 간격입니다. **계약이 15초 이하로 못박습니다** — server 의 유휴
+# read timeout 이 60초라 이보다 뜸하면 대기 중 스트림이 끊깁니다.
+streaming:
+  keepalive_interval_seconds: 15.0
 
 # 자리별 정책 파일입니다. 자리 정의와 그 자리의 설정이 갈라지지 않게 한 파일에 둡니다.
 policies:

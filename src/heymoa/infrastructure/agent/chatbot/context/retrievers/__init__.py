@@ -8,7 +8,7 @@ profile이 `context:` 한 줄로 고릅니다. 새 근거 방식은 모듈 하�
 통째로, 나머지는 목록으로.
 """
 
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 
 from heymoa.application.policies.chat import ContextKind
 from heymoa.infrastructure.agent.chatbot.context.retrievers import scoped
@@ -16,8 +16,9 @@ from heymoa.infrastructure.agent.chatbot.context.retrievers.base import Retrieve
 
 __all__ = ["RETRIEVERS", "Retriever", "for_kind"]
 
-RETRIEVERS: Mapping[ContextKind, Retriever] = {ContextKind.SCOPED: scoped.Scoped()}
+RETRIEVERS: Mapping[ContextKind, Callable[[int], Retriever]] = {ContextKind.SCOPED: scoped.Scoped}
+"""근거 방식 하나 = 이 표의 한 줄입니다. 받는 값은 요약 블록의 예산입니다."""
 
 
-def for_kind(kind: ContextKind) -> Retriever:
-    return RETRIEVERS[kind]
+def for_kind(kind: ContextKind, summary_chars: int) -> Retriever:
+    return RETRIEVERS[kind](summary_chars)

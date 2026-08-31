@@ -34,9 +34,9 @@ class ToolSpec:
 
     build: Callable[["ToolDeps"], BaseTool]
 
-    max_chars: int = 4000
+    max_chars: int
     """결과 상한입니다. 도구 결과는 checkpoint에 남아 이후 턴에 계속 실리므로
-    상한이 없으면 긴 조회 하나가 대화를 영원히 무겁게 합니다."""
+    상한이 없으면 긴 조회 하나가 대화를 영원히 무겁게 합니다. 정책이 정합니다."""
 
     summarize: Callable[[Mapping[str, Any]], str] | None = None
     """카드 한 줄을 만듭니다. **쓰기 도구만이 아니라 조회 도구도 갖습니다.**

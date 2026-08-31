@@ -9,6 +9,7 @@ from typing import Any
 from langchain.tools import ToolRuntime
 from langchain_core.tools import BaseTool
 
+from heymoa.application.policies.chat import RenderingLimits
 from heymoa.infrastructure.external import github
 from heymoa.infrastructure.runtime import AgentContext
 from heymoa.infrastructure.tools.boundary import ToolReturn, external_tool
@@ -16,7 +17,7 @@ from heymoa.infrastructure.tools.catalog import ToolDeps
 from heymoa.infrastructure.tools.result import failure, success
 from heymoa.infrastructure.tools.spec import ToolSpec, one_line
 
-__all__ = ["BUNDLE", "CREDENTIAL", "SPECS"]
+__all__ = ["BUNDLE", "CREDENTIAL", "specs"]
 
 CREDENTIAL = "github"
 BUNDLE = "github.issues"
@@ -116,29 +117,34 @@ def summarize_create_issue(args: Mapping[str, Any]) -> str:
     return f"GitHub 이슈 만들기 · {title}" if title else "GitHub 이슈 만들기"
 
 
-SPECS: tuple[ToolSpec, ...] = (
-    ToolSpec(
-        name="github.list_repos",
-        bundle=BUNDLE,
-        kind="read",
-        credential=CREDENTIAL,
-        build=build_list_repos,
-        summarize=summarize_list_repos,
-    ),
-    ToolSpec(
-        name="github.search_issues",
-        bundle=BUNDLE,
-        kind="read",
-        credential=CREDENTIAL,
-        build=build_search_issues,
-        summarize=summarize_search_issues,
-    ),
-    ToolSpec(
-        name="github.create_issue",
-        bundle=BUNDLE,
-        kind="write",
-        credential=CREDENTIAL,
-        build=build_create_issue,
-        summarize=summarize_create_issue,
-    ),
-)
+def specs(limits: RenderingLimits) -> tuple[ToolSpec, ...]:
+    """예산을 얹은 선언입니다. 상한은 정책이 정합니다."""
+    return (
+        ToolSpec(
+            name="github.list_repos",
+            bundle=BUNDLE,
+            kind="read",
+            credential=CREDENTIAL,
+            build=build_list_repos,
+            summarize=summarize_list_repos,
+            max_chars=limits.tool_result_chars,
+        ),
+        ToolSpec(
+            name="github.search_issues",
+            bundle=BUNDLE,
+            kind="read",
+            credential=CREDENTIAL,
+            build=build_search_issues,
+            summarize=summarize_search_issues,
+            max_chars=limits.tool_result_chars,
+        ),
+        ToolSpec(
+            name="github.create_issue",
+            bundle=BUNDLE,
+            kind="write",
+            credential=CREDENTIAL,
+            build=build_create_issue,
+            summarize=summarize_create_issue,
+            max_chars=limits.tool_result_chars,
+        ),
+    )

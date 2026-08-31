@@ -18,6 +18,7 @@ from heymoa.infrastructure.agent.analysis.analyzer import LangGraphAnalyzer
 from heymoa.infrastructure.agent.chatbot.runner import LangGraphAgentRunner
 from heymoa.infrastructure.container.adapters import build_embeddings_source
 from heymoa.infrastructure.container.config import Settings
+from heymoa.infrastructure.external.http import Transport
 from heymoa.infrastructure.llm.measure import TiktokenMeasure
 from heymoa.infrastructure.llm.prompts import (
     PromptSource,
@@ -69,9 +70,8 @@ def live_dispatch(
         tokenizer,
         PgSingleFlight(engine),
         PgTranscriptUnits(session_factory),
+        lane=lane,
         max_concurrency=_live_concurrency(lane, policies.database),
-        token_threshold=lane.token_threshold,
-        time_threshold_seconds=lane.time_threshold_seconds,
     )
     return LiveDispatchWorker(
         service,
@@ -87,7 +87,12 @@ def candidate_feed(
     service = CandidateFeedService(
         HttpCandidateFeed(server),
         PgLiveFeedProgress(session_factory),
-        PgContextIndex(session_factory, build_embeddings_source(settings, policies)),
+        PgContextIndex(
+            session_factory,
+            build_embeddings_source(settings, policies),
+            policies.indexing.revival_batches,
+        ),
+        feed_policy=policies.candidate_feed,
     )
     return CandidateFeedWorker(
         service,
@@ -114,8 +119,8 @@ def build_chat(
         policies.chat,
         models,
         prompts,
-        default_catalog(),
-        ToolDeps(search=search),
+        default_catalog(policies.chat.limits.rendering),
+        ToolDeps(search=search, external=Transport(policies.tools.http_timeout_seconds)),
         TurnScopedContexts(
             HttpContextSource(server, settings.server.internal_token.get_secret_value())
         ),
@@ -146,15 +151,8 @@ def build_analysis(
         HttpAnalysisNotifier(server),
         indexing,
         PgSingleFlight(engine),
+        policies.indexing.timeout_seconds,
     )
-
-
-_POOL_SHARE = 3
-"""실시간 lane 이 커넥션 풀에서 가져갈 수 있는 몫의 역수입니다.
-
-회의 하나가 최대 둘을 씁니다 — advisory lock 을 cycle 내내 쥐고, 그 안에서 원장 쓰기가
-하나 더. 나머지가 채팅·분석 몫으로 남습니다.
-"""
 
 
 def _live_concurrency(lane: LiveLanePolicy, pool: DatabasePolicy) -> int:
@@ -167,7 +165,7 @@ def _live_concurrency(lane: LiveLanePolicy, pool: DatabasePolicy) -> int:
     limiter 에서 영원히 기다려 tick 이 끝나지 않습니다. 풀이 회의 하나도 못 감당하는
     것은 풀 설정의 문제이고, 그쪽은 커넥션 대기로 드러납니다.
     """
-    safe = max(1, pool.capacity // _POOL_SHARE)
+    safe = max(1, pool.capacity // pool.live_pool_share)
     if lane.max_concurrency <= safe:
         return lane.max_concurrency
     logger.warning(

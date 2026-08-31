@@ -58,7 +58,7 @@ def build_agent_graph(
         models.chat_model(profile.spec.orchestrator),
         prompts,
         Binding(profile, direct),
-        for_kind(profile.spec.context),
+        for_kind(profile.spec.context, profile.limits.rendering.summary_chars),
         profile.limits.history,
         branches,
         refusal.branch(_known(direct, profile)),

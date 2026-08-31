@@ -9,6 +9,7 @@ from langchain_core.tools import BaseTool
 from heymoa.application.dto.notes import WorkspaceNotes
 from heymoa.application.dto.turn_events import ToolTarget
 from heymoa.application.interfaces.transcript_search import RetrievedHit
+from heymoa.application.policies.chat import RenderingLimits
 from heymoa.domain.entities.chat import ChatTurn
 from heymoa.domain.value_objects.search import NoteScope
 from heymoa.infrastructure.observability.retrieval import record_channels
@@ -18,12 +19,10 @@ from heymoa.infrastructure.tools.catalog import ToolDeps
 from heymoa.infrastructure.tools.result import ToolResult, success
 from heymoa.infrastructure.tools.spec import ToolSpec, one_line
 
-__all__ = ["SPECS"]
-
-MAX_HITS = 10
+__all__ = ["specs"]
 
 
-def build_transcripts_search(deps: ToolDeps) -> BaseTool:
+def build_transcripts_search(deps: ToolDeps, max_hits: int) -> BaseTool:
     @tool("transcripts_search", response_format="content_and_artifact")
     async def transcripts_search(
         query: str, runtime: ToolRuntime[AgentContext], limit: int = 5
@@ -44,7 +43,7 @@ def build_transcripts_search(deps: ToolDeps) -> BaseTool:
         #
         # **넓힌 것을 조용히 넓히지 않습니다.** 아래 `read_notes` 가 곧 알림입니다 --
         # 범위 밖 노트가 `message_end.refs` 에 서는 것으로 사용자가 압니다.
-        want = min(limit, MAX_HITS)
+        want = min(limit, max_hits)
         found = await _scope_first(deps, allowed, turn, query, want)
         # 어느 인출 레인이 올렸는지 개수만 남깁니다. 질의도 결과 본문도 안 싣습니다.
         record_channels(found)
@@ -115,14 +114,19 @@ def target_search(args: Mapping[str, Any]) -> ToolTarget | None:
     return ToolTarget(kind="query", title=query) if query else None
 
 
-SPECS: tuple[ToolSpec, ...] = (
-    ToolSpec(
-        name="transcripts.search",
-        bundle="transcripts.search",
-        kind="read",
-        credential=None,
-        build=build_transcripts_search,
-        summarize=summarize_search,
-        target=target_search,
-    ),
-)
+def specs(limits: RenderingLimits) -> tuple[ToolSpec, ...]:
+    def build(deps: ToolDeps) -> BaseTool:
+        return build_transcripts_search(deps, limits.search_hits)
+
+    return (
+        ToolSpec(
+            name="transcripts.search",
+            bundle="transcripts.search",
+            kind="read",
+            credential=None,
+            build=build,
+            max_chars=limits.tool_result_chars,
+            summarize=summarize_search,
+            target=target_search,
+        ),
+    )

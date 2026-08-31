@@ -18,7 +18,9 @@ from langchain_core.messages import AIMessage, AIMessageChunk, BaseMessage
 from langchain_core.outputs import ChatGenerationChunk
 from sqlalchemy import create_engine, text
 
+from heymoa.application.policies.runtime import StreamingPolicy
 from tests.doubles.assembly import FakeEmbeddings, test_app
+from tests.factories.policies import STREAMING
 
 OUR_NOTE = "0NOTE00000001"
 OUR_TEXT = "결제 모듈 리팩터링을 다음 스프린트에 넣기로 했습니다"
@@ -33,6 +35,7 @@ def chat_app(
     external: httpx.AsyncBaseTransport | None = None,
     embeddings: Any = None,
     analyzer: Any = None,
+    keepalive_seconds: float | None = None,
 ) -> FastAPI:
     """대역을 끼운 앱입니다. 배선은 `tests/doubles/assembly.py`가 갖습니다.
 
@@ -47,6 +50,7 @@ def chat_app(
         callback=callback,
         external=external,
         analyzer=analyzer,
+        streaming=_streaming(keepalive_seconds),
     )
     return app
 
@@ -235,3 +239,10 @@ class _Server:
                 "error": None,
             },
         )
+
+
+def _streaming(keepalive_seconds: float | None) -> StreamingPolicy:
+    """간격을 안 주면 배포와 같습니다. 15초를 실제로 기다리는 시험만 줄여 씁니다."""
+    if keepalive_seconds is None:
+        return STREAMING
+    return StreamingPolicy(keepalive_interval_seconds=keepalive_seconds)

@@ -22,6 +22,27 @@
 # 왜 55초인지와 언제 다시 잡는지는
 # `docs/decisions/2026-08-08-section-timeout-is-a-failure-boundary.md`에 있습니다.
 #
+# **이 자리를 지배하는 축은 출력이 길어서 오는 decode 처리량과 품질입니다.** 섹션 셋이
+# 같은 전사를 동시에 보고 각자 긴 목록을 냅니다. 실패 경계(위 55초)는 품질을 안 재므로,
+# 후보를 고르는 판정은 골든셋입니다.
+#
+# 후보를 거르는 조건은 **구조화 출력을 신고할 것**과 **그 slug 를 서빙하는 엔드포인트가
+# 여럿일 것**입니다. 이 자리는 출력 토큰 상한을 안 실어서 그 파라미터 이름은 안 봅니다.
+#
+# **`supports_implicit_caching` 을 조건으로 쓰지 않습니다.** 우리 모델에서 그 값이 참인
+# 곳과 캐시 읽기가 실제로 잡힌 곳이 다릅니다. 명시 `cache_control` 을 요구하는 소유자도
+# 뺍니다 — 그 분기를 안 만들기로 했습니다.
+#
+# **후보를 뽑는 방법을 적고 수치는 안 적습니다.** 게이트웨이의 목록이 정본이고 rolling
+# snapshot 이라 옮겨 적으면 낡습니다.
+#
+#   curl -s -H "Authorization: Bearer $LLM_API_KEY" \
+#     "$GATEWAY_BASE_URL/models/<slug>/endpoints" | jq '.data.endpoints'
+#   curl -s -H "Authorization: Bearer $LLM_API_KEY" "$GATEWAY_BASE_URL/providers"
+#
+# **카탈로그가 싸고 빠르다고 고르지 않습니다.** 가장 싼 축을 시스템 모델로 넣어 eval 을
+# 돌렸더니 통과가 한 자리로 떨어지고 소요는 열 배가 됐습니다. 절약액은 무시할 수준이었습니다.
+#
 # 개수는 **스키마가 막습니다.** 지시에 숫자를 같이 적지 마세요 — 두 자리가 갈리면
 # 모델을 실제로 막는 것은 스키마이고 지시는 거짓말이 됩니다.
 limits:

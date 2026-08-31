@@ -22,6 +22,7 @@ from heymoa.application.interfaces.live.payloads import ApplyPayloadCodec
 from heymoa.application.interfaces.live.progress import LiveProgressRepository
 from heymoa.application.interfaces.live.runs import LiveRuns
 from heymoa.application.interfaces.transcript_units import BatchUnit, TranscriptUnits
+from heymoa.application.policies.runtime import LiveLanePolicy
 from heymoa.application.services.live_dispatch.deadlines import (
     CycleIntent,
     CycleRunner,
@@ -41,13 +42,6 @@ from heymoa.domain.value_objects.live_dispatch import AttemptStatus, LaneStatus
 
 logger = logging.getLogger(__name__)
 
-UNIT_RECORD_SECONDS = 1.0
-"""표준 단위 기록에 주는 상한입니다.
-
-insert 하나라 ~ms 이고, 이 값은 **port 가 멈췄을 때 shield 가 cycle 을 붙잡지 않게** 하는
-자리입니다. 넘으면 기록만 실패로 접히고 apply 결과는 그대로 섭니다.
-"""
-
 
 class AttemptExecutor:
     def __init__(
@@ -61,6 +55,7 @@ class AttemptExecutor:
         deadline: Deadline,
         reconciliation_deadline: Deadline,
         monotonic: Callable[[], float],
+        lane: LiveLanePolicy,
     ) -> None:
         self._runs = runs
         self._classifier = classifier
@@ -71,8 +66,9 @@ class AttemptExecutor:
         self._monotonic = monotonic
         # 기록도 shield 가 필요합니다. 원장 재생과 같은 이유로 같은 factory 를 씁니다.
         self._shielded = reconciliation_deadline
-        self._cycles = CycleRunner(repository, deadline, reconciliation_deadline)
-        self._outcomes = OutcomeWriter(runs, repository)
+        self._lane = lane
+        self._cycles = CycleRunner(repository, deadline, reconciliation_deadline, lane)
+        self._outcomes = OutcomeWriter(runs, repository, lane.max_republish_failures)
 
     async def execute(
         self,
@@ -164,8 +160,8 @@ class AttemptExecutor:
             # **shield 된 자체 scope 입니다.** cycle deadline 이 apply 직후에 떨어지면
             # 기록만 취소되는데, 보고는 `PROCESSED` 에 기록 실패도 없어서 행이 사라진 것을
             # 아무도 못 봅니다. insert 는 ~ms 라 끝까지 가게 두고, port 가 멈추면
-            # `UNIT_RECORD_SECONDS` 가 끊어 기록 실패로 접습니다.
-            with self._shielded(UNIT_RECORD_SECONDS):
+            # 정책의 기록 상한이 끊어 기록 실패로 접습니다.
+            with self._shielded(self._lane.unit_record_seconds):
                 recorded = await self._units.record_batch(
                     BatchUnit(
                         note_id=pending.note_id,

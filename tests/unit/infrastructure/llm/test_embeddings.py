@@ -82,3 +82,9 @@ def test_허용_목록이_요청_본문에_실린다() -> None:
     """**전사 원문이 임베딩으로도 나갑니다.** 목록을 안 실으면 게이트웨이가 목록 밖
     provider 로 보낼 수 있고, 실제로 이 모델은 azure 도 서빙합니다."""
     assert _sent_body()["provider"]["only"] == list(PROVIDERS)
+
+
+def test_임베딩은_require_parameters_를_안_켠다() -> None:
+    """보장할 기능이 없는 자리입니다. 게이트웨이가 임베딩 모델의 능력을 신고하지 않아,
+    켜면 라우팅만 0 이 되고 색인이 통째로 멈춥니다."""
+    assert "require_parameters" not in _sent_body()["provider"]

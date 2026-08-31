@@ -36,6 +36,9 @@ CHAT_ID = "0HZX2K7M9Q4AE"
 APPROVAL_ID = "0K9GVJT2C4Q7F"
 OTHER_APPROVAL_ID = "0K9GVJT2C4Q8G"
 
+KEEPALIVE_SECONDS = 15.0
+"""배포와 같은 간격입니다. 이 파일은 keepalive 자체를 안 봅니다."""
+
 TURN = ChatTurn(chat_id=CHAT_ID, message="이슈 만들어 줘", workspace_id="ws-1")
 
 
@@ -100,7 +103,7 @@ def service(runner: _StuckRunner) -> ChatMessageService:
 
 @pytest.fixture
 def stream(service: ChatMessageService) -> AsyncIterator[str]:
-    return frames(service(TURN, ToolCredentials({})))
+    return frames(service(TURN, ToolCredentials({})), KEEPALIVE_SECONDS)
 
 
 async def test_승인_요청이_흘러온다(stream: AsyncIterator[str]) -> None:
@@ -133,7 +136,7 @@ async def test_재개는_승인_확정을_먼저_흘린다(service: ChatMessageS
         TURN, ToolCredentials({}), ApprovalResolution(APPROVAL_ID, ApprovalDecision.APPROVED)
     )
 
-    seen = [frame async for frame in frames(events)]
+    seen = [frame async for frame in frames(events, KEEPALIVE_SECONDS)]
 
     assert seen[0].startswith("event: tool_approval_resolved\n")
 
@@ -144,7 +147,7 @@ async def test_재개가_결정을_실행으로_넘긴다(
     events = await service.resolve(
         TURN, ToolCredentials({}), ApprovalResolution(APPROVAL_ID, ApprovalDecision.REJECTED)
     )
-    async for _ in frames(events):
+    async for _ in frames(events, KEEPALIVE_SECONDS):
         pass
 
     assert runner.resumed == [ApprovalDecision.REJECTED]
@@ -195,13 +198,13 @@ async def test_사건_밖에서_터져도_error로_끝낸다() -> None:
     처리하고 사용자는 이유를 못 봅니다.
     """
     service = ChatMessageService(_BrokenRunner(), _OpenLock())
-    seen = [frame async for frame in frames(service(TURN, ToolCredentials({})))]
+    seen = [frame async for frame in frames(service(TURN, ToolCredentials({})), KEEPALIVE_SECONDS)]
 
     assert seen[-1].startswith("event: error\n")
 
 
 async def test_그_error에_계약의_코드가_실린다() -> None:
     service = ChatMessageService(_BrokenRunner(), _OpenLock())
-    seen = [frame async for frame in frames(service(TURN, ToolCredentials({})))]
+    seen = [frame async for frame in frames(service(TURN, ToolCredentials({})), KEEPALIVE_SECONDS)]
 
     assert '"code":"INTERNAL"' in seen[-1]

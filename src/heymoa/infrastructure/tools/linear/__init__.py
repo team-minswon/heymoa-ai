@@ -4,6 +4,7 @@
 고칠 때는 `search_issues` → `update_issue`입니다.
 """
 
+from heymoa.application.policies.chat import RenderingLimits
 from heymoa.infrastructure.external.linear import CREDENTIAL
 from heymoa.infrastructure.tools.linear.issues import (
     build_create_issue,
@@ -21,49 +22,57 @@ from heymoa.infrastructure.tools.linear.options import (
 )
 from heymoa.infrastructure.tools.spec import ToolSpec
 
-__all__ = ["BUNDLE", "SPECS"]
+__all__ = ["BUNDLE", "specs"]
 
 BUNDLE = "linear.issues"
 
-SPECS: tuple[ToolSpec, ...] = (
-    ToolSpec(
-        name="linear.list_teams",
-        bundle=BUNDLE,
-        kind="read",
-        credential=CREDENTIAL,
-        build=build_list_teams,
-        summarize=summarize_list_teams,
-    ),
-    ToolSpec(
-        name="linear.list_team_options",
-        bundle=BUNDLE,
-        kind="read",
-        credential=CREDENTIAL,
-        build=build_list_team_options,
-        summarize=summarize_list_team_options,
-    ),
-    ToolSpec(
-        name="linear.search_issues",
-        bundle=BUNDLE,
-        kind="read",
-        credential=CREDENTIAL,
-        build=build_search_issues,
-        summarize=summarize_search_issues,
-    ),
-    ToolSpec(
-        name="linear.create_issue",
-        bundle=BUNDLE,
-        kind="write",
-        credential=CREDENTIAL,
-        build=build_create_issue,
-        summarize=summarize_create_issue,
-    ),
-    ToolSpec(
-        name="linear.update_issue",
-        bundle=BUNDLE,
-        kind="write",
-        credential=CREDENTIAL,
-        build=build_update_issue,
-        summarize=summarize_update_issue,
-    ),
-)
+
+def specs(limits: RenderingLimits) -> tuple[ToolSpec, ...]:
+    """예산을 얹은 선언입니다. 상한은 정책이 정합니다."""
+    return (
+        ToolSpec(
+            name="linear.list_teams",
+            bundle=BUNDLE,
+            kind="read",
+            credential=CREDENTIAL,
+            build=build_list_teams,
+            summarize=summarize_list_teams,
+            max_chars=limits.tool_result_chars,
+        ),
+        ToolSpec(
+            name="linear.list_team_options",
+            bundle=BUNDLE,
+            kind="read",
+            credential=CREDENTIAL,
+            build=build_list_team_options,
+            summarize=summarize_list_team_options,
+            max_chars=limits.tool_result_chars,
+        ),
+        ToolSpec(
+            name="linear.search_issues",
+            bundle=BUNDLE,
+            kind="read",
+            credential=CREDENTIAL,
+            build=build_search_issues,
+            summarize=summarize_search_issues,
+            max_chars=limits.tool_result_chars,
+        ),
+        ToolSpec(
+            name="linear.create_issue",
+            bundle=BUNDLE,
+            kind="write",
+            credential=CREDENTIAL,
+            build=build_create_issue,
+            summarize=summarize_create_issue,
+            max_chars=limits.tool_result_chars,
+        ),
+        ToolSpec(
+            name="linear.update_issue",
+            bundle=BUNDLE,
+            kind="write",
+            credential=CREDENTIAL,
+            build=build_update_issue,
+            summarize=summarize_update_issue,
+            max_chars=limits.tool_result_chars,
+        ),
+    )
