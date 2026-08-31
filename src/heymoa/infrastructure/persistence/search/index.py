@@ -12,26 +12,34 @@ __all__ = ["PgTranscriptIndex"]
 
 _SEGMENT_COVERAGE = text(
     """
-    SELECT COALESCE(
-        (SELECT array_agg(DISTINCT covered)
-         FROM transcript_units, unnest(segment_ids) AS covered
-         WHERE note_id = :note_id AND kind = :kind AND embedding IS NOT NULL),
-        ARRAY[]::text[]
-    ) @> CAST(:segment_ids AS text[])
+    WITH batch AS (
+        SELECT segment_ids, embedding FROM transcript_units
+        WHERE note_id = :note_id AND kind = :kind
+    )
+    SELECT
+        (SELECT COALESCE(array_agg(DISTINCT covered ORDER BY covered), ARRAY[]::text[])
+         FROM batch, unnest(batch.segment_ids) AS covered)
+        = (SELECT COALESCE(array_agg(DISTINCT wanted ORDER BY wanted), ARRAY[]::text[])
+           FROM unnest(CAST(:segment_ids AS text[])) AS wanted)
+        AND NOT EXISTS (SELECT 1 FROM batch WHERE embedding IS NULL)
     """
 )
-"""배치들이 이 전사의 segment 를 **임베딩까지 마친 채로** 전부 덮었는가입니다.
+"""배치가 이 전사를 그대로 덮었는가입니다. **조건은 둘뿐입니다.**
 
-**sequence 연속성으로는 끝을 모릅니다.** 마지막 배치의 기록이 실패하면 남은 구간은 1 부터
-빈틈없이 이어지고, 전사가 거기서 안 끝난다는 것을 sequence 만 봐서는 알 수 없습니다. 분석
-lane 의 전사에는 sequence 자체가 없어(`segment_id` 뿐) 끝을 물어볼 자리도 없습니다.
+    집합 동등    BATCH 행들의 `segment_ids` 합집합 == 지금 전사의 `segment_id` 집합
+    임베딩 완비  모든 BATCH 행의 `embedding` 이 채워져 있다
 
-그래서 **부르는 쪽이 덮여야 할 id 목록을 줍니다.** 포함 관계 하나가 구멍과 꼬리를 같이
-잡습니다 — 복구 경로(`recover`)로 끝난 배치는 snapshot 이 없어 단위 행을 안 남깁니다.
+**부분집합도 상위집합도 거짓입니다.** 모자라면 구멍(복구 경로로 끝난 배치는 행을 안
+남깁니다)이나 꼬리가 빠진 것이고, 넘치면 재분석으로 짧아진 전사에 옛 배치가 남은 것입니다.
+어느 쪽이든 커터가 전량을 다시 자릅니다 — `reindex` 가 kind 를 안 가리고 지우므로 잔존도
+중복도 없습니다.
 
-**임베딩이 없는 행은 안 덮은 것으로 셉니다.** BATCH 행은 임베딩 없이 먼저 서는데(마지막
-apply 직후가 그 상태입니다) 벡터 lane 은 `embedding IS NOT NULL` 로 거릅니다. 그 상태에서
-커터를 건너뛰면 그 회의가 의미 검색에서 통째로 빕니다.
+**sequence 로는 이 판정을 못 합니다.** 연속성만 보면 꼬리가 빠진 것을 못 잡고, 분석 lane 의
+전사에는 sequence 자체가 없습니다(`segment_id` 뿐). 그래서 부르는 쪽이 덮여야 할 id 집합을
+줍니다.
+
+임베딩이 비면 벡터 lane 이 `embedding IS NOT NULL` 로 걸러 그 회의가 의미 검색에서
+빕니다 — BATCH 행은 임베딩 없이 먼저 서므로(마지막 apply 직후) 따로 봐야 합니다.
 """
 
 

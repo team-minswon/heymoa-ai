@@ -217,3 +217,18 @@ async def test_임베딩이_다_채워지면_커터를_건너뜁니다(units: Pg
     _fill_embeddings(empty)
 
     assert await _covered(empty) is True
+
+
+async def test_전사가_줄면_남은_배치가_덮은_것으로_안_봅니다(
+    units: PgTranscriptUnits, empty: str
+) -> None:
+    """**포함 관계로는 상위집합을 못 잡습니다.**
+
+    재분석으로 전사가 짧아지면 옛 배치가 지금 없는 segment 까지 덮고 있습니다. 그것을
+    "다 덮었다" 로 읽으면 커터가 안 돌아 사라진 발화가 색인에 남습니다.
+    """
+    await units.record_batch(_unit(from_sequence=1, to_sequence=2))
+    await units.record_batch(_unit("사라진 구간", from_sequence=3, to_sequence=5, segment=TAIL))
+    _fill_embeddings(empty)
+
+    assert await _covered(empty, (str(SEGMENT),)) is False
