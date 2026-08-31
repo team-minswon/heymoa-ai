@@ -10,6 +10,7 @@ from contextlib import asynccontextmanager
 
 from heymoa.application.dto.live_context import CandidateHead, ClassificationSnapshot
 from heymoa.application.dto.notes import NoteSnapshot, WorkspaceNotes
+from heymoa.application.identifiers.tsid import Tsid
 from heymoa.application.interfaces.analysis_archive import AnalysisArchive
 from heymoa.application.interfaces.context import ContextSource
 from heymoa.application.interfaces.context_index import (
@@ -178,15 +179,18 @@ class SnapshotShortlistIndex(ShortlistIndex):
     두므로 순위는 식별자 축과 ordinal 이 정합니다. 신선도 판정 자체는 `test_retrieve.py`,
     실제 세 축은 `test_context_index.py` 가 봅니다.
 
-    cycle 마다 `mirror` 로 지금 snapshot 을 넘깁니다.
+    cycle 마다 `mirror` 로 지금 snapshot 을 넘깁니다. **회의별로 갈라 담습니다** —
+    replay 가 `--concurrency` 로 세션을 겹쳐 돌리는데 한 칸에 담으면 마지막 snapshot 이
+    다른 세션의 질의에 답해서 평가가 오염됩니다.
     """
 
     def __init__(self, candidates: Sequence[CandidateHead] = ()) -> None:
         self.probes: list[ShortlistProbe] = []
-        self.candidates = tuple(candidates)
+        self._by_note: dict[Tsid, tuple[CandidateHead, ...]] = {}
+        self._fallback = tuple(candidates)
 
     def mirror(self, snapshot: ClassificationSnapshot) -> ClassificationSnapshot:
-        self.candidates = snapshot.candidates
+        self._by_note[snapshot.note_id] = snapshot.candidates
         return snapshot
 
     async def measure(self, probe: ShortlistProbe) -> tuple[IndexedCandidate, ...]:
@@ -200,5 +204,5 @@ class SnapshotShortlistIndex(ShortlistIndex):
                 semantic=None,
                 last_evidence_sequence=head.last_evidence_sequence,
             )
-            for head in self.candidates
+            for head in self._by_note.get(probe.note_id, self._fallback)
         )

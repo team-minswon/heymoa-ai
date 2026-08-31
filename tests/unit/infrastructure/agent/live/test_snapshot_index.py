@@ -89,3 +89,19 @@ async def test_snapshot_색인이_낡은_revision을_내면_후보가_빠집니�
     index = SnapshotShortlistIndex((_candidate(1), _candidate(2)))
 
     assert await _shortlist(index, snapshot) == [1]
+
+
+async def test_회의별로_갈라_담습니다() -> None:
+    """**동시 실행이 하나를 나눠 쓰면 세션 간 후보가 섞입니다.**
+
+    replay 는 `--concurrency` 로 세션을 겹쳐 돌리는데, 마지막에 `mirror` 한 snapshot 이
+    다른 세션의 질의에 답하면 평가가 오염됩니다.
+    """
+    index = SnapshotShortlistIndex()
+    other = parse_tsid("0K9GVJT2C4Q2D")
+    index.mirror(_snapshot((_candidate(1),)))
+    index.mirror(replace(_snapshot((_candidate(2),)), note_id=other))
+
+    measured = await index.measure(ShortlistProbe(NOTE, "질의", None))
+
+    assert [item.candidate_id for item in measured] == [_candidate(1).candidate_id]

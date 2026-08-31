@@ -542,6 +542,9 @@ def _live_classifier(
     **색인은 snapshot 이 대신합니다.** replay 에는 후보 피드도 DB 도 없어서, 진짜
     `PgContextIndex` 를 끼우면 색인이 빈 채로 신선도 판정이 후보를 전부 뺍니다 — 여기서
     나오는 것은 축의 상대 순위가 아니라 왕복 시간과 모델 출력입니다.
+
+    분류기 하나를 세션들이 나눠 쓰므로 대역도 하나입니다. **회의별로 갈라 담는 것이
+    그 대역의 약속**이라 `--concurrency` 로 겹쳐 돌려도 세션 간 후보가 안 섞입니다.
     """
     settings = LlmSettings()
     api_key = settings.api_key.get_secret_value()
