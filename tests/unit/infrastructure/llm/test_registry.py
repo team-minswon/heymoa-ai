@@ -77,3 +77,23 @@ def test_자리를_좁히면_다른_인스턴스를_받는다() -> None:
     )
 
     assert registry.chat_model(_spec()) is not registry.chat_model(narrowed)
+
+
+def _narrowed(*providers: str) -> NodeSpec:
+    return NodeSpec(
+        model="openai/gpt-5.6-luna", effort=Effort.LOW, prompt="chat/meeting", providers=providers
+    )
+
+
+def test_같은_목록으로_좁힌_두_자리는_같은_인스턴스다() -> None:
+    """키가 값이 아니라 정체성으로 잡히면 자리 수만큼 커넥션 풀이 생깁니다."""
+    registry = _registry()
+
+    assert registry.chat_model(_narrowed("openai")) is registry.chat_model(_narrowed("openai"))
+
+
+def test_전역과_같은_목록을_적은_자리는_전역_자리와_같은_인스턴스다() -> None:
+    """적었느냐 안 적었느냐는 클라이언트의 성질이 아닙니다. 나가는 목록이 성질입니다."""
+    registry = _registry()
+
+    assert registry.chat_model(_spec()) is registry.chat_model(_narrowed("openai", "azure"))
