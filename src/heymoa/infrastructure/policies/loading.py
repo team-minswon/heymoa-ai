@@ -75,12 +75,7 @@ class Policies:
         임베딩은 빠집니다 — 게이트웨이 모델 목록에 임베딩이 하나도 없어서 대조할
         대상이 없습니다. 그쪽은 기동에서 한 번 불러 살아있음만 봅니다.
         """
-        return (
-            *self.analysis.sections,
-            *self.chat.providers.values(),
-            *(profile.orchestrator for profile in self.chat.profiles.values()),
-            self.live.context,
-        )
+        return (*self.analysis.sections, *self.chat.call_specs(), self.live.context)
 
 
 class PromptFallbacks(RootModel[dict[str, str]]):

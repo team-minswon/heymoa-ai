@@ -218,8 +218,13 @@ def build_live_context_classifier(
     소요 표본(`query_ms`)을 읽을 수 있습니다.
     """
     # `effort` override 는 **재보기 위한 것**입니다. 같은 표본을 다른 강도로 돌려야
-    # 강도가 행동을 바꾸는지 갈립니다.
-    spec = deployed if effort is None else deployed.model_copy(update={"effort": effort})
+    # 강도가 행동을 바꾸는지 갈립니다. 얹은 뒤에 다시 검증합니다 — 갈아 끼우는 자리가
+    # 검증을 건너뛰면 그 값은 아무도 안 봅니다.
+    spec = (
+        deployed
+        if effort is None
+        else LiveContextSpec.model_validate(deployed.model_dump() | {"effort": effort})
+    )
     policy = ClassificationPolicy(prompt=spec.prompt)
     if window_tokens is not None:
         # WINDOW 는 제값을 내는 입력의 대부분입니다 — 실측에서 가변분 1,152 중 721 이고

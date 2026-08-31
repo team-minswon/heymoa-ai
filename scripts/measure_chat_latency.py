@@ -83,13 +83,16 @@ def _cells(note_ids: dict[str, str]) -> list[Cell]:
 
 
 def _tweaked(policy: Any, cell: Cell) -> Any:
-    """그 칸의 축만 바꾼 정책입니다. `profiles.yml` 자체는 안 건드립니다."""
+    """그 칸의 축만 바꾼 정책입니다. `profiles.yml` 자체는 안 건드립니다.
+
+    **`model_copy(update=...)`를 안 씁니다.** 그쪽은 validator 를 건너뛰어서, 칸이 준
+    맨이름이 그대로 호출 인자가 됩니다 — 그 회차는 게이트웨이 404 만 재고 끝납니다.
+    """
     update = {k: v for k, v in (("model", cell.model), ("effort", cell.effort)) if v is not None}
-    profiles = {
-        key: spec.model_copy(update={"orchestrator": spec.orchestrator.model_copy(update=update)})
-        for key, spec in policy.profiles.items()
-    }
-    return policy.model_copy(update={"profiles": profiles})
+    raw = policy.model_dump()
+    for spec in raw["profiles"].values():
+        spec["orchestrator"] = spec["orchestrator"] | update
+    return type(policy).model_validate(raw)
 
 
 async def _turn(cell: Cell, workspace_id: str) -> None:
