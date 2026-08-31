@@ -33,7 +33,7 @@ from heymoa.application.policies.classification import ClassificationPolicy
 from heymoa.application.policies.nodes import Effort
 from heymoa.domain.value_objects.live_context import CandidateKind, EvidenceRole, LineSource
 from heymoa.infrastructure.agent.live.classifier import build_live_context_classifier
-from heymoa.infrastructure.agent.live.inputs.vectors import VectorCache
+from heymoa.infrastructure.agent.live.inputs.vectors import QueryVectors
 from heymoa.infrastructure.config.settings import LlmSettings
 from heymoa.infrastructure.llm.embeddings import build_embeddings
 from heymoa.infrastructure.llm.prompts import StaticPrompts
@@ -43,6 +43,7 @@ from heymoa.infrastructure.observability.live_classifier import LiveClassifierOb
 from heymoa.infrastructure.observability.metrics import cache_tokens
 from heymoa.infrastructure.policies.live import LIVE_CONTEXT_NODE
 from heymoa.infrastructure.policies.loading import load_prompts
+from tests.doubles.ports import SnapshotShortlistIndex
 from tests.replay.session import ReplayReport, Utterance, replay_session
 
 _ARMS: dict[str, tuple[int, float]] = {
@@ -532,14 +533,18 @@ def _live_classifier(
     embeddings: bool,
     shortlist: int | None,
     window: int | None,
-) -> tuple[Any, VectorCache | None]:
+) -> tuple[Any, QueryVectors | None, SnapshotShortlistIndex]:
     """배포와 **같은 조립**을 씁니다.
 
-    `embeddings` 를 안 넘기면 `vectors=None` 이 되어 의미 축이 통째로 빠집니다. 실제로 그
-    상태로 여러 회차를 쟀습니다 — `channels` 에 `SEMANTIC` 이 0 이고 `KEYWORD`·`RECENCY`
-    둘뿐이었습니다. **3축 RRF 를 잰 적이 없으면서 3축이라고 부르고 있었습니다.**
+    `embeddings` 를 안 넘기면 `vectors=None` 이 되어 의미 축이 통째로 빠집니다. 끄고 재는
+    것 자체는 팔로 쓸 수 있으므로 인자로 둡니다. 다만 기본은 배포와 같습니다.
 
-    끄고 재는 것 자체는 팔로 쓸 수 있으므로 인자로 둡니다. 다만 기본은 배포와 같습니다.
+    **색인은 snapshot 이 대신합니다.** replay 에는 후보 피드도 DB 도 없어서, 진짜
+    `PgContextIndex` 를 끼우면 색인이 빈 채로 신선도 판정이 후보를 전부 뺍니다 — 여기서
+    나오는 것은 축의 상대 순위가 아니라 왕복 시간과 모델 출력입니다.
+
+    분류기 하나를 세션들이 나눠 쓰므로 대역도 하나입니다. **회의별로 갈라 담는 것이
+    그 대역의 약속**이라 `--concurrency` 로 겹쳐 돌려도 세션 간 후보가 안 섞입니다.
     """
     settings = LlmSettings()
     api_key = settings.api_key.get_secret_value()
@@ -548,16 +553,18 @@ def _live_classifier(
     if settings.api_base is not None:
         raise SystemExit("실제 실행에서는 LLM_BASE_URL 을 비워야 합니다")
     cache = (
-        VectorCache(
+        QueryVectors(
             build_embeddings(settings.embedding_model, api_key, settings.embedding_api_base)
         )
         if embeddings
         else None
     )
+    index = SnapshotShortlistIndex()
     return (
         build_live_context_classifier(
             ModelRegistry(api_key),
             StaticPrompts(load_prompts()),
+            index,
             model_observer=observer,
             effort=effort,
             shortlist_items=shortlist,
@@ -565,6 +572,7 @@ def _live_classifier(
             vectors=cache,
         ),
         cache,
+        index,
     )
 
 
@@ -576,6 +584,7 @@ async def _one(
     create_every: int,
     tokenizer: TiktokenCodec,
     live: Any,
+    index: SnapshotShortlistIndex,
 ) -> dict[str, Any]:
     token_threshold, time_threshold = _ARMS[arm]
     utterances = [
@@ -587,7 +596,9 @@ async def _one(
         session = payload["session"]
 
         async def classify(snapshot: ClassificationSnapshot) -> ClassificationResult:
-            result = await live.classify(snapshot, run_key=f"{session}_{next(counter)}")
+            result = await live.classify(
+                index.mirror(snapshot), run_key=f"{session}_{next(counter)}"
+            )
             assert isinstance(result, ClassificationResult)
             return result
 
@@ -643,10 +654,10 @@ async def _run(
         payloads = payloads[:limit]
 
     usage = LiveUsage()
-    live, vectors = (
+    live, vectors, index = (
         _live_classifier(usage, effort, embeddings, shortlist, window)
         if kind == "live"
-        else (None, None)
+        else (None, None, SnapshotShortlistIndex())
     )
     gate = asyncio.Semaphore(concurrency)
 
@@ -659,17 +670,13 @@ async def _run(
                 create_every=create_every,
                 tokenizer=tokenizer,
                 live=live,
+                index=index,
             )
 
     for done in asyncio.as_completed([guarded(payload) for payload in payloads]):
         record = await done
         record["heymoaAi"] = commit
         print(json.dumps(record, ensure_ascii=False, sort_keys=True), flush=True)
-
-    if vectors is not None:
-        # 마지막 cycle 이 던져둔 후보 임베딩을 마저 기다립니다. 안 기다리면 그 표본이
-        # 빠진 채로 찍히고, 이어서 loop 가 닫히며 남은 task 가 취소됩니다.
-        await vectors.drain()
 
     if kind == "live":
         print(
@@ -696,10 +703,9 @@ async def _run(
                     ),
                     # 임베딩은 cycle 마다 도는 별도 네트워크 호출인데 지금까지 아무도
                     # 재지 않았습니다. 표본을 그대로 싣고 백분위는 온톨로지가 냅니다.
-                    # 질의는 cycle 이 기다리는 것, warm 은 cycle 밖에서 도는 것입니다.
-                    # 둘을 합쳐 세면 deadline 판정이 실제보다 나쁘게 나옵니다.
+                    # **cycle 이 기다리는 것은 질의 하나뿐입니다** — 후보·배치 임베딩은
+                    # 피드 worker 가 cycle 밖에서 채우므로 여기 안 실립니다.
                     "embeddingQueryMsSamples": list(vectors.query_ms) if vectors else [],
-                    "embeddingWarmMsSamples": list(vectors.warm_ms) if vectors else [],
                     **usage.report(),
                 },
                 ensure_ascii=False,

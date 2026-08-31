@@ -70,13 +70,13 @@ cases:
   shortlist:
   - ordinal: 1
     candidateId: 0K9GVJT2C4Q2B
-    channel: RECENCY
+    channel: IDENTIFIER
   - ordinal: 2
     candidateId: 0K9GVJT2C4Q2C
-    channel: RECENCY
+    channel: IDENTIFIER
   - ordinal: 3
     candidateId: 0K9GVJT2C4Q2D
-    channel: RECENCY
+    channel: IDENTIFIER
   rawOutput:
     analysis: (골든은 analysis 를 판정하지 않습니다)
     creates: []
@@ -181,13 +181,13 @@ cases:
   shortlist:
   - ordinal: 1
     candidateId: 0K9GVJT2C4Q2B
-    channel: RECENCY
+    channel: IDENTIFIER
   - ordinal: 2
     candidateId: 0K9GVJT2C4Q2C
-    channel: RECENCY
+    channel: IDENTIFIER
   - ordinal: 3
     candidateId: 0K9GVJT2C4Q2D
-    channel: RECENCY
+    channel: IDENTIFIER
   rawOutput:
     analysis: (골든은 analysis 를 판정하지 않습니다)
     creates: []
@@ -292,13 +292,13 @@ cases:
   shortlist:
   - ordinal: 1
     candidateId: 0K9GVJT2C4Q2B
-    channel: RECENCY
+    channel: IDENTIFIER
   - ordinal: 2
     candidateId: 0K9GVJT2C4Q2C
-    channel: RECENCY
+    channel: IDENTIFIER
   - ordinal: 3
     candidateId: 0K9GVJT2C4Q2D
-    channel: RECENCY
+    channel: IDENTIFIER
   rawOutput:
     analysis: (골든은 analysis 를 판정하지 않습니다)
     creates: []
@@ -398,13 +398,13 @@ cases:
   shortlist:
   - ordinal: 1
     candidateId: 0K9GVJT2C4Q2B
-    channel: RECENCY
+    channel: IDENTIFIER
   - ordinal: 3
     candidateId: 0K9GVJT2C4Q2D
-    channel: KEYWORD
+    channel: SURFACE
   - ordinal: 2
     candidateId: 0K9GVJT2C4Q2C
-    channel: RECENCY
+    channel: IDENTIFIER
   rawOutput:
     analysis: (골든은 analysis 를 판정하지 않습니다)
     creates: []
@@ -503,13 +503,13 @@ cases:
   shortlist:
   - ordinal: 1
     candidateId: 0K9GVJT2C4Q2B
-    channel: RECENCY
+    channel: IDENTIFIER
   - ordinal: 3
     candidateId: 0K9GVJT2C4Q2D
-    channel: KEYWORD
+    channel: SURFACE
   - ordinal: 2
     candidateId: 0K9GVJT2C4Q2C
-    channel: RECENCY
+    channel: IDENTIFIER
   rawOutput:
     analysis: (골든은 analysis 를 판정하지 않습니다)
     creates: []
@@ -608,13 +608,13 @@ cases:
   shortlist:
   - ordinal: 1
     candidateId: 0K9GVJT2C4Q2B
-    channel: RECENCY
+    channel: IDENTIFIER
   - ordinal: 2
     candidateId: 0K9GVJT2C4Q2C
-    channel: KEYWORD
+    channel: SURFACE
   - ordinal: 3
     candidateId: 0K9GVJT2C4Q2D
-    channel: RECENCY
+    channel: IDENTIFIER
   rawOutput:
     analysis: (골든은 analysis 를 판정하지 않습니다)
     creates:
@@ -717,13 +717,13 @@ cases:
   shortlist:
   - ordinal: 1
     candidateId: 0K9GVJT2C4Q2B
-    channel: RECENCY
+    channel: IDENTIFIER
   - ordinal: 2
     candidateId: 0K9GVJT2C4Q2C
-    channel: KEYWORD
+    channel: SURFACE
   - ordinal: 3
     candidateId: 0K9GVJT2C4Q2D
-    channel: RECENCY
+    channel: IDENTIFIER
   rawOutput:
     analysis: (골든은 analysis 를 판정하지 않습니다)
     creates:
@@ -826,13 +826,13 @@ cases:
   shortlist:
   - ordinal: 1
     candidateId: 0K9GVJT2C4Q2B
-    channel: RECENCY
+    channel: IDENTIFIER
   - ordinal: 2
     candidateId: 0K9GVJT2C4Q2C
-    channel: KEYWORD
+    channel: SURFACE
   - ordinal: 3
     candidateId: 0K9GVJT2C4Q2D
-    channel: RECENCY
+    channel: IDENTIFIER
   rawOutput:
     analysis: (골든은 analysis 를 판정하지 않습니다)
     creates:
@@ -935,13 +935,13 @@ cases:
   shortlist:
   - ordinal: 1
     candidateId: 0K9GVJT2C4Q2B
-    channel: RECENCY
+    channel: IDENTIFIER
   - ordinal: 2
     candidateId: 0K9GVJT2C4Q2C
-    channel: RECENCY
+    channel: IDENTIFIER
   - ordinal: 3
     candidateId: 0K9GVJT2C4Q2D
-    channel: RECENCY
+    channel: IDENTIFIER
   rawOutput:
     analysis: (골든은 analysis 를 판정하지 않습니다)
     creates:
@@ -1041,13 +1041,13 @@ cases:
   shortlist:
   - ordinal: 1
     candidateId: 0K9GVJT2C4Q2B
-    channel: RECENCY
+    channel: IDENTIFIER
   - ordinal: 2
     candidateId: 0K9GVJT2C4Q2C
-    channel: RECENCY
+    channel: IDENTIFIER
   - ordinal: 3
     candidateId: 0K9GVJT2C4Q2D
-    channel: RECENCY
+    channel: IDENTIFIER
   rawOutput:
     analysis: (골든은 analysis 를 판정하지 않습니다)
     creates: []
@@ -1131,13 +1131,13 @@ cases:
   shortlist:
   - ordinal: 1
     candidateId: 0K9GVJT2C4Q2B
-    channel: RECENCY
+    channel: IDENTIFIER
   - ordinal: 2
     candidateId: 0K9GVJT2C4Q2C
-    channel: RECENCY
+    channel: IDENTIFIER
   - ordinal: 3
     candidateId: 0K9GVJT2C4Q2D
-    channel: KEYWORD
+    channel: SURFACE
   rawOutput:
     analysis: (골든은 analysis 를 판정하지 않습니다)
     creates: []
@@ -1237,13 +1237,13 @@ cases:
   shortlist:
   - ordinal: 1
     candidateId: 0K9GVJT2C4Q2B
-    channel: RECENCY
+    channel: IDENTIFIER
   - ordinal: 3
     candidateId: 0K9GVJT2C4Q2D
-    channel: KEYWORD
+    channel: SURFACE
   - ordinal: 2
     candidateId: 0K9GVJT2C4Q2C
-    channel: RECENCY
+    channel: IDENTIFIER
   rawOutput:
     analysis: (골든은 analysis 를 판정하지 않습니다)
     creates: []
@@ -1330,13 +1330,13 @@ cases:
   shortlist:
   - ordinal: 1
     candidateId: 0K9GVJT2C4Q2B
-    channel: RECENCY
+    channel: IDENTIFIER
   - ordinal: 2
     candidateId: 0K9GVJT2C4Q2C
-    channel: RECENCY
+    channel: IDENTIFIER
   - ordinal: 3
     candidateId: 0K9GVJT2C4Q2D
-    channel: RECENCY
+    channel: IDENTIFIER
   rawOutput:
     analysis: (골든은 analysis 를 판정하지 않습니다)
     creates: []
@@ -1423,13 +1423,13 @@ cases:
   shortlist:
   - ordinal: 1
     candidateId: 0K9GVJT2C4Q2B
-    channel: RECENCY
+    channel: IDENTIFIER
   - ordinal: 2
     candidateId: 0K9GVJT2C4Q2C
-    channel: RECENCY
+    channel: IDENTIFIER
   - ordinal: 3
     candidateId: 0K9GVJT2C4Q2D
-    channel: RECENCY
+    channel: IDENTIFIER
   rawOutput:
     analysis: (골든은 analysis 를 판정하지 않습니다)
     creates: []
@@ -1517,13 +1517,13 @@ cases:
   shortlist:
   - ordinal: 1
     candidateId: 0K9GVJT2C4Q2B
-    channel: RECENCY
+    channel: IDENTIFIER
   - ordinal: 3
     candidateId: 0K9GVJT2C4Q2D
-    channel: KEYWORD
+    channel: SURFACE
   - ordinal: 2
     candidateId: 0K9GVJT2C4Q2C
-    channel: RECENCY
+    channel: IDENTIFIER
   rawOutput:
     analysis: (골든은 analysis 를 판정하지 않습니다)
     creates: []
@@ -1611,13 +1611,13 @@ cases:
   shortlist:
   - ordinal: 1
     candidateId: 0K9GVJT2C4Q2B
-    channel: RECENCY
+    channel: IDENTIFIER
   - ordinal: 3
     candidateId: 0K9GVJT2C4Q2D
-    channel: KEYWORD
+    channel: SURFACE
   - ordinal: 2
     candidateId: 0K9GVJT2C4Q2C
-    channel: RECENCY
+    channel: IDENTIFIER
   rawOutput:
     analysis: (골든은 analysis 를 판정하지 않습니다)
     creates: []
@@ -1702,13 +1702,13 @@ cases:
   shortlist:
   - ordinal: 1
     candidateId: 0K9GVJT2C4Q2B
-    channel: RECENCY
+    channel: IDENTIFIER
   - ordinal: 2
     candidateId: 0K9GVJT2C4Q2C
-    channel: RECENCY
+    channel: IDENTIFIER
   - ordinal: 3
     candidateId: 0K9GVJT2C4Q2D
-    channel: RECENCY
+    channel: IDENTIFIER
   rawOutput:
     analysis: (골든은 analysis 를 판정하지 않습니다)
     creates: []
@@ -1795,13 +1795,13 @@ cases:
   shortlist:
   - ordinal: 1
     candidateId: 0K9GVJT2C4Q2B
-    channel: RECENCY
+    channel: IDENTIFIER
   - ordinal: 2
     candidateId: 0K9GVJT2C4Q2C
-    channel: RECENCY
+    channel: IDENTIFIER
   - ordinal: 3
     candidateId: 0K9GVJT2C4Q2D
-    channel: RECENCY
+    channel: IDENTIFIER
   rawOutput:
     analysis: (골든은 analysis 를 판정하지 않습니다)
     creates:
@@ -1906,13 +1906,13 @@ cases:
   shortlist:
   - ordinal: 1
     candidateId: 0K9GVJT2C4Q2B
-    channel: RECENCY
+    channel: IDENTIFIER
   - ordinal: 2
     candidateId: 0K9GVJT2C4Q2C
-    channel: RECENCY
+    channel: IDENTIFIER
   - ordinal: 3
     candidateId: 0K9GVJT2C4Q2D
-    channel: RECENCY
+    channel: IDENTIFIER
   rawOutput:
     analysis: (골든은 analysis 를 판정하지 않습니다)
     creates:
@@ -2016,13 +2016,13 @@ cases:
   shortlist:
   - ordinal: 1
     candidateId: 0K9GVJT2C4Q2B
-    channel: RECENCY
+    channel: IDENTIFIER
   - ordinal: 2
     candidateId: 0K9GVJT2C4Q2C
-    channel: RECENCY
+    channel: IDENTIFIER
   - ordinal: 3
     candidateId: 0K9GVJT2C4Q2D
-    channel: RECENCY
+    channel: IDENTIFIER
   rawOutput:
     analysis: (골든은 analysis 를 판정하지 않습니다)
     creates:
@@ -2121,13 +2121,13 @@ cases:
   shortlist:
   - ordinal: 1
     candidateId: 0K9GVJT2C4Q2B
-    channel: RECENCY
+    channel: IDENTIFIER
   - ordinal: 2
     candidateId: 0K9GVJT2C4Q2C
-    channel: KEYWORD
+    channel: SURFACE
   - ordinal: 3
     candidateId: 0K9GVJT2C4Q2D
-    channel: RECENCY
+    channel: IDENTIFIER
   rawOutput:
     analysis: (골든은 analysis 를 판정하지 않습니다)
     creates:
@@ -2307,13 +2307,13 @@ cases:
   shortlist:
   - ordinal: 1
     candidateId: 0K9GVJT2C4Q2B
-    channel: RECENCY
+    channel: IDENTIFIER
   - ordinal: 2
     candidateId: 0K9GVJT2C4Q2C
-    channel: KEYWORD
+    channel: SURFACE
   - ordinal: 3
     candidateId: 0K9GVJT2C4Q2D
-    channel: RECENCY
+    channel: IDENTIFIER
   rawOutput:
     analysis: (골든은 analysis 를 판정하지 않습니다)
     creates:

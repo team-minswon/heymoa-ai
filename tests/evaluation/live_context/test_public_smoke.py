@@ -8,6 +8,7 @@ from heymoa.infrastructure.config.settings import LlmSettings
 from heymoa.infrastructure.llm.prompts import StaticPrompts
 from heymoa.infrastructure.llm.registry import ModelRegistry
 from heymoa.infrastructure.policies.loading import load_prompts
+from tests.doubles.ports import SnapshotShortlistIndex
 from tests.evaluation.execution import require_api_key
 from tests.evaluation.live_context.judge import JUDGE_SPEC, LiveContextJudge
 from tests.evaluation.live_context.public_smoke import (
@@ -30,15 +31,19 @@ async def test_public_live_context_smoke는_실제_openai로_공개_진단_datas
     prompts = load_prompts()
     models = ModelRegistry(api_key)
     model_observer = PublicSmokeClassifierObserver()
+    # 피드가 없는 자리라 색인을 snapshot 이 대신합니다. 안 두면 신선도 판정이 후보를
+    # 전부 빼서, 모델이 CREATE 밖에 못 하는 상태를 재게 됩니다.
+    index = SnapshotShortlistIndex()
     classifier = build_live_context_classifier(
         models,
         StaticPrompts(prompts),
+        index,
         model_observer=model_observer,
     )
     judge = LiveContextJudge(models.chat_model(JUDGE_SPEC, max_retries=0))
 
     async def classify(case: PublicSmokeCase) -> ClassificationResult:
-        return await classifier.classify(case.snapshot, run_key=f"smoke_{case.name}")
+        return await classifier.classify(index.mirror(case.snapshot), run_key=f"smoke_{case.name}")
 
     batch = await run_public_smoke(load_public_smoke_cases(), classify, judge.judge)
     report = public_smoke_report(

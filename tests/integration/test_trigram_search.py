@@ -33,13 +33,14 @@ _ROWS = (
 def seeded(schema: str) -> Iterator[str]:
     engine = create_engine(schema)
     with engine.begin() as conn:
-        conn.execute(text("TRUNCATE transcript_embeddings"))
+        conn.execute(text("TRUNCATE transcript_units"))
         for note_id, chunk_index, body, start_ms in _ROWS:
             conn.execute(
                 text(
-                    "INSERT INTO transcript_embeddings"
-                    " (note_id, chunk_index, text, start_ms, embedding)"
-                    " VALUES (:n, :c, :t, :s, :e)"
+                    "INSERT INTO transcript_units"
+                    " (note_id, kind, text, embedding, metadata)"
+                    " VALUES (:n, 'CHUNK', :t, :e,"
+                    "         jsonb_build_object('chunk_index', :c, 'start_ms', :s))"
                 ),
                 {"n": note_id, "c": chunk_index, "t": body, "s": start_ms, "e": str([0.0] * 1536)},
             )
@@ -99,9 +100,7 @@ def test_trigram_색인이_실제로_있다(seeded: str) -> None:
     engine = create_engine(seeded)
     with engine.connect() as conn:
         indexed = conn.scalar(
-            text(
-                "SELECT indexdef FROM pg_indexes WHERE indexname = 'ix_transcript_embeddings_trgm'"
-            )
+            text("SELECT indexdef FROM pg_indexes WHERE indexname = 'ix_transcript_units_trgm'")
         )
     engine.dispose()
 

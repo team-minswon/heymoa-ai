@@ -93,7 +93,8 @@ class SegmentsResponse(StrictServerBody):
 class TranscriptSegmentBody(StrictServerBody):
     """snapshot 이 싣는 확정 발화 한 줄입니다.
 
-    `startedAtMs`·`endedAtMs` 는 **받아서 버립니다.** 회의 축 좌표라 우리 판단에 안 쓰는데,
+    `startedAtMs` 는 판단에 안 쓰지만 **배치 단위 행에 실어 둡니다** — 그 배치가 검색에
+    걸렸을 때 시각을 붙일 자리가 여기뿐입니다. `endedAtMs` 는 받아서 버리는데,
     `extra="forbid"` 라 선언 자체를 빼면 server 응답이 통째로 거절됩니다 — 그러면 lane 이
     `BLOCKED_CONTRACT` 로 멈춥니다.
     """
