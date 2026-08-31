@@ -1,0 +1,107 @@
+import httpx
+
+from heymoa.application.dto.candidate_feed import (
+    CandidateOperationPage,
+    FeedEvidence,
+    FeedOperation,
+    FeedRevision,
+)
+from heymoa.application.identifiers.tsid import Tsid
+from heymoa.application.interfaces.live.errors import (
+    LiveContractError,
+    LiveRetryableError,
+    LiveSnapshotStoppedError,
+)
+from heymoa.application.interfaces.live.feed import CandidateOperationFeed
+from heymoa.domain.value_objects.live_context import (
+    CandidateKind,
+    CandidateStatus,
+    CloseReason,
+    EvidenceRole,
+)
+from heymoa.infrastructure.server.live_context_mapping import input_tsid, parse_tsid_body
+from heymoa.infrastructure.server.live_context_responses import failure, read, require_error
+from heymoa.infrastructure.server.schemas.candidate_feed import (
+    CandidateOperationsResponse,
+    FeedEvidenceBody,
+    FeedOperationBody,
+    FeedRevisionBody,
+)
+
+__all__ = ["HttpCandidateFeed"]
+
+MAX_LIMIT = 500
+"""계약 상한입니다. 넘겨 보내면 400 이라 나가기 전에 여기서 막습니다."""
+
+_ERROR_CODES = {
+    400: frozenset({"BAD_REQUEST"}),
+    401: frozenset({"UNAUTHORIZED"}),
+}
+
+
+class HttpCandidateFeed(CandidateOperationFeed):
+    def __init__(self, client: httpx.AsyncClient) -> None:
+        self._client = client
+
+    async def operations(
+        self, note_id: Tsid, *, since: str | None, limit: int
+    ) -> CandidateOperationPage:
+        note_wire = input_tsid(note_id)
+        if not 1 <= limit <= MAX_LIMIT:
+            raise LiveContractError("피드 limit이 계약 범위 밖입니다")
+        path = f"/internal/v1/notes/{note_wire}/context-candidate-operations"
+        params: dict[str, str | int] = {"limit": limit}
+        if since is not None:
+            params["since"] = since
+        try:
+            response = await self._client.get(path, params=params)
+        except (httpx.InvalidURL, httpx.UnsupportedProtocol, httpx.LocalProtocolError) as error:
+            raise LiveContractError(failure(path, error)) from error
+        except httpx.RequestError as error:
+            raise LiveRetryableError(failure(path, error)) from error
+        except httpx.HTTPError as error:
+            raise LiveContractError(failure(path, error)) from error
+        # **discovery 와 이 호출 사이에 노트가 사라질 수 있습니다.** 계약 위반으로 다루면
+        # 그 회의가 매 주기 같은 오류로 재시도합니다.
+        if response.status_code == 404:
+            require_error(response, path, "NOTE_NOT_FOUND")
+            raise LiveSnapshotStoppedError(f"{path}: note를 찾을 수 없습니다")
+        body = read(
+            response, path, CandidateOperationsResponse, LiveRetryableError, _ERROR_CODES
+        ).data
+        if len(body.operations) > limit:
+            raise LiveContractError(f"{path}: 응답 행 수가 limit을 넘었습니다")
+        return CandidateOperationPage(tuple(_operation(item, path) for item in body.operations))
+
+
+def _operation(body: FeedOperationBody, path: str) -> FeedOperation:
+    if bool(body.added_evidence) != (body.added_evidence_revision is not None):
+        raise LiveContractError(f"{path}: addedEvidence와 addedEvidenceRevision이 안 맞습니다")
+    return FeedOperation(
+        cursor=body.cursor,
+        candidate_id=parse_tsid_body(body.candidate_id, path),
+        revisions=tuple(_revision(item, path) for item in body.revisions),
+        added_evidence_revision=body.added_evidence_revision,
+        added_evidence=tuple(_evidence(item, path) for item in body.added_evidence),
+    )
+
+
+def _revision(body: FeedRevisionBody, path: str) -> FeedRevision:
+    return FeedRevision(
+        candidate_id=parse_tsid_body(body.candidate_id, path),
+        revision=body.revision,
+        kind=CandidateKind(body.kind),
+        status=CandidateStatus(body.status),
+        close_reason=CloseReason(body.close_reason) if body.close_reason else None,
+        content=body.content,
+        created_sequence=body.created_sequence,
+        evidence=tuple(_evidence(item, path) for item in body.evidence),
+    )
+
+
+def _evidence(body: FeedEvidenceBody, path: str) -> FeedEvidence:
+    return FeedEvidence(
+        segment_id=parse_tsid_body(body.segment_id, path),
+        sequence=body.sequence,
+        role=EvidenceRole(body.role),
+    )

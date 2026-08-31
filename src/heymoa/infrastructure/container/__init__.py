@@ -34,7 +34,12 @@ from heymoa.infrastructure.container.adapters import (
     build_server_client,
 )
 from heymoa.infrastructure.container.config import Settings
-from heymoa.infrastructure.container.lanes import build_analysis, build_chat, live_dispatch
+from heymoa.infrastructure.container.lanes import (
+    build_analysis,
+    build_chat,
+    candidate_feed,
+    live_dispatch,
+)
 from heymoa.infrastructure.llm import drift
 from heymoa.infrastructure.llm.prompts import (
     ProductionPrompts,
@@ -50,9 +55,12 @@ from heymoa.infrastructure.persistence.engine import create_engine
 from heymoa.infrastructure.policies.loading import (
     load_prompts,
 )
+from heymoa.infrastructure.workers.candidate_feed import CandidateFeedWorker
 from heymoa.infrastructure.workers.live_dispatch import LiveDispatchWorker
 
 __all__ = ["Container", "Settings", "container"]
+
+type _Worker = LiveDispatchWorker | CandidateFeedWorker
 
 logger = logging.getLogger(__name__)
 
@@ -89,6 +97,7 @@ async def container(settings: Settings | None = None) -> AsyncGenerator[Containe
     prompts = build_prompts(resolved.observability, fallbacks)
     audit = _start_prompt_audit(resolved.observability, fallbacks)
     worker: asyncio.Task[None] | None = None
+    feed: asyncio.Task[None] | None = None
     try:
         await pool.open(wait=True)
         checkpointer = create_checkpointer(pool)
@@ -103,9 +112,12 @@ async def container(settings: Settings | None = None) -> AsyncGenerator[Containe
                 resolved, engine, server, assembled.context_classifier, tokenizer
             ),
         )
+        feed = _start_live_dispatch(
+            resolved.runtime, lambda: candidate_feed(resolved, engine, server)
+        )
         yield assembled
     finally:
-        await _stop_background(worker, audit)
+        await _stop_background(worker, feed, audit)
         # 안 보낸 trace를 밀어냅니다. 안 부르면 마지막 몇 실행이 Langfuse에 안 뜹니다.
         observability.flush()
         await server.aclose()
@@ -131,8 +143,9 @@ def _start_prompt_audit(
 
 def _start_live_dispatch(
     settings: RuntimeSettings,
-    factory: Callable[[], LiveDispatchWorker],
+    factory: Callable[[], _Worker],
 ) -> asyncio.Task[None] | None:
+    """실시간 lane 이 꺼져 있으면 후보 피드도 안 돕니다 — 소비자가 없습니다."""
     if not settings.live_context_enabled:
         return None
     return asyncio.create_task(factory().run())

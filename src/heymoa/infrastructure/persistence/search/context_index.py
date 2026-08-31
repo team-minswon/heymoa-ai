@@ -1,0 +1,213 @@
+"""후보와 배치를 색인하는 쪽입니다. 세 축이 읽는 것이 여기 쌓입니다."""
+
+import json
+from collections.abc import Sequence
+from typing import Any
+
+from sqlalchemy import text
+from sqlalchemy.dialects.postgresql import insert
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
+
+from heymoa.application.dto.candidate_feed import FeedEvidence, FeedRevision
+from heymoa.application.identifiers.tsid import Tsid
+from heymoa.application.interfaces.context_index import ContextIndex, EvidenceAddition
+from heymoa.domain.value_objects.transcript_unit import UnitKind
+from heymoa.infrastructure.persistence.search.rows import CandidateIndexRow, Embeddings
+
+__all__ = ["PgContextIndex"]
+
+_ADD_EVIDENCE = text(
+    """
+    UPDATE candidate_index
+    SET evidence = evidence || CAST(:evidence AS jsonb),
+        evidence_sequences = ARRAY(
+            SELECT DISTINCT unnest(evidence_sequences || CAST(:sequences AS bigint[]))
+            ORDER BY 1
+        )
+    WHERE candidate_id = :candidate_id AND note_id = :note_id AND revision = :revision
+      AND NOT (evidence_sequences @> CAST(:sequences AS bigint[]))
+    """
+)
+"""`@>` 로 이미 있는 근거를 걸러 같은 커서를 두 번 소비해도 결과가 같습니다."""
+
+_LINK_BATCH = text(
+    """
+    UPDATE transcript_units
+    SET candidate_ids = candidate_ids || CAST(:candidate_id AS text)
+    WHERE note_id = :note_id AND kind = :kind
+      AND :created_sequence BETWEEN from_sequence AND to_sequence
+      AND NOT (candidate_ids @> ARRAY[CAST(:candidate_id AS text)])
+    """
+)
+"""후보를 그것이 태어난 배치에 잇습니다.
+
+**apply 응답이 `candidateIds` 를 안 줍니다.** 서버가 매긴 정본 id 는 피드에만 있고,
+`createdSequence` 가 그 후보를 낳은 구간을 가리킵니다.
+"""
+
+_PENDING_CANDIDATES = text(
+    "SELECT candidate_id, content FROM candidate_index "
+    "WHERE note_id = :note_id AND embedding IS NULL ORDER BY created_sequence LIMIT :limit"
+)
+_PENDING_UNITS = text(
+    "SELECT id, text FROM transcript_units "
+    "WHERE note_id = :note_id AND embedding IS NULL ORDER BY id LIMIT :limit"
+)
+_SAVE_CANDIDATE_EMBEDDING = text(
+    "UPDATE candidate_index SET embedding = CAST(:embedding AS vector) "
+    "WHERE candidate_id = :key AND content = :text"
+)
+"""content 가 그 사이 바뀌었으면 안 씁니다. 옛 content 의 벡터를 물면 의미 축이 거짓입니다."""
+_SAVE_UNIT_EMBEDDING = text(
+    "UPDATE transcript_units SET embedding = CAST(:embedding AS vector) WHERE id = :key"
+)
+
+
+class PgContextIndex(ContextIndex):
+    def __init__(
+        self, session_factory: async_sessionmaker[AsyncSession], embeddings: Embeddings
+    ) -> None:
+        self._session_factory = session_factory
+        self._embeddings = embeddings
+
+    async def upsert_candidates(self, note_id: Tsid, revisions: Sequence[FeedRevision]) -> None:
+        if not revisions:
+            return
+        rows = [_candidate_values(note_id, revision) for revision in revisions]
+        links = [
+            {
+                "note_id": str(note_id),
+                "kind": UnitKind.BATCH.value,
+                "candidate_id": str(revision.candidate_id),
+                "created_sequence": revision.created_sequence,
+            }
+            for revision in revisions
+        ]
+        async with self._session_factory() as session, session.begin():
+            await session.execute(_upsert_statement(), rows)
+            await session.execute(_LINK_BATCH, links)
+
+    async def add_evidence(self, note_id: Tsid, additions: Sequence[EvidenceAddition]) -> None:
+        if not additions:
+            return
+        rows = [
+            {
+                "note_id": str(note_id),
+                "candidate_id": str(addition.candidate_id),
+                "revision": addition.revision,
+                "evidence": json.dumps(_evidence_json(addition.evidence)),
+                "sequences": _sequences(addition.evidence),
+            }
+            for addition in additions
+        ]
+        async with self._session_factory() as session, session.begin():
+            await session.execute(_ADD_EVIDENCE, rows)
+
+    async def fill_embeddings(self, note_id: Tsid, limit: int) -> int:
+        candidates, units = await self._pending(note_id, limit)
+        texts = [body for _, body in (*candidates, *units)]
+        if not texts:
+            return 0
+        vectors = await self._embeddings.aembed_documents(texts)
+        # 응답이 요청보다 짧을 수 있습니다. 못 받은 것은 안 쓰고 다음 주기가 다시 삽니다.
+        candidate_rows = [
+            {"key": key, "text": body, "embedding": _literal(vector)}
+            for (key, body), vector in zip(candidates, vectors, strict=False)
+        ]
+        unit_rows = [
+            {"key": key, "embedding": _literal(vector)}
+            for (key, _), vector in zip(units, vectors[len(candidates) :], strict=False)
+        ]
+        async with self._session_factory() as session, session.begin():
+            if candidate_rows:
+                await session.execute(_SAVE_CANDIDATE_EMBEDDING, candidate_rows)
+            if unit_rows:
+                await session.execute(_SAVE_UNIT_EMBEDDING, unit_rows)
+        return len(candidate_rows) + len(unit_rows)
+
+    async def _pending(
+        self, note_id: Tsid, limit: int
+    ) -> tuple[list[tuple[str, str]], list[tuple[int, str]]]:
+        """후보를 먼저 채웁니다. 한 주기가 사는 임베딩 수는 둘을 합쳐 `limit` 입니다."""
+        async with self._session_factory() as session:
+            candidates = (
+                await session.execute(
+                    _PENDING_CANDIDATES, {"note_id": str(note_id), "limit": limit}
+                )
+            ).all()
+            remaining = limit - len(candidates)
+            units = (
+                (
+                    await session.execute(
+                        _PENDING_UNITS, {"note_id": str(note_id), "limit": remaining}
+                    )
+                ).all()
+                if remaining > 0
+                else []
+            )
+        return (
+            [(key, body) for key, body in candidates],
+            [(key, body) for key, body in units],
+        )
+
+
+def _literal(vector: Sequence[float]) -> str:
+    return str(list(vector))
+
+
+def _upsert_statement() -> Any:
+    statement = insert(CandidateIndexRow)
+    excluded = statement.excluded
+    return statement.on_conflict_do_update(
+        index_elements=[CandidateIndexRow.candidate_id],
+        set_={
+            "revision": excluded.revision,
+            "kind": excluded.kind,
+            "status": excluded.status,
+            "close_reason": excluded.close_reason,
+            "content": excluded.content,
+            "created_sequence": excluded.created_sequence,
+            "evidence_sequences": excluded.evidence_sequences,
+            "evidence": excluded.evidence,
+            # content 가 그대로면 이미 산 벡터를 버리지 않습니다. 바뀌었으면 비워서
+            # 다음 주기가 새로 삽니다 — 옛 벡터를 물면 의미 축이 거짓말을 합니다.
+            "embedding": text(
+                "CASE WHEN candidate_index.content = excluded.content "
+                "THEN candidate_index.embedding ELSE NULL END"
+            ),
+        },
+        # 늦게 온 낮은 revision 이 최신을 덮지 않습니다.
+        where=CandidateIndexRow.revision <= excluded.revision,
+    )
+
+
+def _candidate_values(note_id: Tsid, revision: FeedRevision) -> dict[str, Any]:
+    return {
+        "candidate_id": str(revision.candidate_id),
+        "note_id": str(note_id),
+        "revision": revision.revision,
+        "kind": revision.kind.value,
+        "status": revision.status.value,
+        "close_reason": revision.close_reason.value if revision.close_reason else None,
+        "content": revision.content,
+        "created_sequence": revision.created_sequence,
+        "evidence_sequences": _sequences(revision.evidence),
+        "evidence": _evidence_json(revision.evidence),
+        "embedding": None,
+        "attributes": {},
+    }
+
+
+def _sequences(evidence: Sequence[FeedEvidence]) -> list[int]:
+    return sorted({item.sequence for item in evidence})
+
+
+def _evidence_json(evidence: Sequence[FeedEvidence]) -> list[dict[str, Any]]:
+    return [
+        {
+            "segmentId": str(item.segment_id),
+            "sequence": item.sequence,
+            "role": item.role.value,
+        }
+        for item in evidence
+    ]

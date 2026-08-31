@@ -1,3 +1,4 @@
+from heymoa.infrastructure.persistence.search.context_index import PgContextIndex
 from heymoa.infrastructure.persistence.search.index import PgTranscriptIndex
 from heymoa.infrastructure.persistence.search.rows import (
     DIMENSIONS,
@@ -16,6 +17,7 @@ __all__ = [
     "CandidateIndexRow",
     "Embeddings",
     "FusedSearch",
+    "PgContextIndex",
     "PgTranscriptIndex",
     "PgTranscriptUnits",
     "PgTrigramSearch",
