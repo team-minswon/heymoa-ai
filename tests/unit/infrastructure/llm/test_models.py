@@ -221,3 +221,29 @@ def test_허용_목록이_슬러그로_정규화되어_실린다() -> None:
     두 조각(`Amazon Bedrock`)으로 주고 라우팅은 슬러그(`amazon-bedrock`)로 받습니다.
     """
     assert _sent_body_with(("Amazon Bedrock",))["provider"]["only"] == ["amazon-bedrock"]
+
+
+class ToolAndSchemaSpec(NodeSpec):
+    """도구도 쓰고 구조화 출력도 받는 자리입니다."""
+
+    def required_capabilities(self) -> frozenset[Capability]:
+        return super().required_capabilities() | {Capability.TOOLS, Capability.STRUCTURED_OUTPUTS}
+
+
+def test_도구를_함께_요구하면_구조화_출력이_있어도_안_켠다() -> None:
+    """**도구 요구가 판정을 이깁니다.** 다른 요구가 하나라도 있으면 켜는 식으로 짜면
+    채팅이 매 턴 404 입니다 — `parallel_tool_calls` 를 신고하는 모델이 거의 없습니다."""
+    spec = ToolAndSchemaSpec(model=SPEC.model, effort=SPEC.effort, prompt=SPEC.prompt)
+
+    assert "require_parameters" not in _sent_body_with(PROVIDERS, spec=spec)["provider"]
+
+
+def test_require_parameters_를_켜도_허용_목록은_그대로_실린다() -> None:
+    """켜는 것은 좁히기이지 갈아치우기가 아닙니다. `only` 가 사라지면 통제가 풀립니다."""
+    assert _sent_body_with(PROVIDERS, spec=STRUCTURED_SPEC)["provider"]["only"] == list(PROVIDERS)
+
+
+def test_허용_목록이_비면_우리_말로_끊는다() -> None:
+    """빈 목록으로 나가면 매 호출이 404 입니다. 기동에서 끊는 편이 낫습니다."""
+    with pytest.raises(ValueError, match="허용 provider"):
+        build(SPEC, "sk-test", BASE_URL, timeout_seconds=TIMEOUT_SECONDS, providers=())
