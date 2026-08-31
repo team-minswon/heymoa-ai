@@ -9,14 +9,25 @@ from collections.abc import AsyncIterator, Iterator
 import pytest
 from sqlalchemy import create_engine, text
 
+from heymoa.application.dto.candidate_feed import FeedEvidence, FeedRevision
 from heymoa.application.identifiers.tsid import Tsid, parse_tsid
 from heymoa.application.interfaces.transcript_units import BatchUnit
+from heymoa.domain.value_objects.live_context import (
+    CandidateKind,
+    CandidateStatus,
+    EvidenceRole,
+)
 from heymoa.domain.value_objects.transcript_chunk import TranscriptChunk
 from heymoa.infrastructure.persistence.engine import create_engine as create_async_engine
 from heymoa.infrastructure.persistence.engine import create_session_factory
-from heymoa.infrastructure.persistence.search import PgTranscriptIndex, PgTranscriptUnits
+from heymoa.infrastructure.persistence.search import (
+    PgContextIndex,
+    PgTranscriptIndex,
+    PgTranscriptUnits,
+)
 
 NOTE = parse_tsid("0K9GVJT2C4Q2A")
+CANDIDATE = parse_tsid("0K9GVJT2C4Q2D")
 
 
 class _FixedEmbeddings:
@@ -51,6 +62,20 @@ def _unit(
     )
 
 
+def _revision() -> FeedRevision:
+    """`_unit()` 이 적는 구간(1..2) 안에서 태어난 후보입니다."""
+    return FeedRevision(
+        candidate_id=CANDIDATE,
+        revision=1,
+        kind=CandidateKind.DECISION,
+        status=CandidateStatus.OPEN,
+        close_reason=None,
+        content="금요일에 배포한다",
+        created_sequence=2,
+        evidence=(FeedEvidence(SEGMENT, 2, EvidenceRole.SUPPORTS),),
+    )
+
+
 async def _covered(url: str, segment_ids: tuple[str, ...] = (str(SEGMENT),)) -> bool:
     engine = create_async_engine(url)
     index = PgTranscriptIndex(create_session_factory(engine), _FixedEmbeddings())
@@ -75,6 +100,7 @@ def empty(schema: str) -> Iterator[str]:
     engine = create_engine(schema)
     with engine.begin() as conn:
         conn.execute(text("TRUNCATE transcript_units"))
+        conn.execute(text("TRUNCATE candidate_index"))
     engine.dispose()
     yield schema
 
@@ -84,6 +110,30 @@ async def units(empty: str) -> AsyncIterator[PgTranscriptUnits]:
     engine = create_async_engine(empty)
     yield PgTranscriptUnits(create_session_factory(engine))
     await engine.dispose()
+
+
+async def test_먼저_색인된_후보를_배치_삽입이_잇습니다(
+    units: PgTranscriptUnits, empty: str
+) -> None:
+    """**피드 tick 이 apply 와 배치 삽입 사이에 끼는 경쟁입니다.**
+
+    피드가 먼저 돌면 이을 배치가 아직 없어 링크가 0행을 갱신하고 커서만 앞섭니다. 삽입
+    쪽이 안 이으면 그 후보는 되살리기 축에 영영 안 걸립니다 — 어느 쪽이 늦게 와도 남은
+    쪽이 연결을 완성해야 합니다.
+    """
+    engine = create_async_engine(empty)
+    index = PgContextIndex(create_session_factory(engine), _FixedEmbeddings())
+    await index.upsert_candidates(NOTE, [_revision()])
+
+    await units.record_batch(_unit())
+    await engine.dispose()
+
+    engine_sync = create_engine(empty)
+    with engine_sync.connect() as conn:
+        linked = conn.execute(text("SELECT candidate_ids FROM transcript_units")).scalar_one()
+    engine_sync.dispose()
+
+    assert linked == [str(CANDIDATE)]
 
 
 async def test_배치를_임베딩_없이_먼저_세웁니다(units: PgTranscriptUnits, empty: str) -> None:
