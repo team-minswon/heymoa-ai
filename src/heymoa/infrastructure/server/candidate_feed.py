@@ -36,6 +36,9 @@ MAX_LIMIT = 500
 _REAFFIRM = "REAFFIRM"
 """근거만 더하는 유일한 operation 입니다. 나머지는 revision 을 만듭니다."""
 
+_RESOLVE = "RESOLVE"
+"""여러 후보의 revision 을 한 행에 싣는 유일한 operation 입니다."""
+
 _ERROR_CODES = {
     400: frozenset({"BAD_REQUEST"}),
     401: frozenset({"UNAUTHORIZED"}),
@@ -92,6 +95,13 @@ def _operation(body: FeedOperationBody, path: str) -> FeedOperation:
     elif body.added_evidence or not body.revisions:
         # 빈 행은 발행하지 않는다는 계약입니다. 받아 넘기면 커서만 앞섭니다.
         raise LiveContractError(f"{path}: {body.operation}이 revision을 만드는 모양이 아닙니다")
+    # **대상과 revision 이 맞아야 합니다.** 안 맞으면 남의 후보를 이 행으로 갱신하고
+    # 커서만 앞섭니다. 여러 후보를 건드리는 것은 RESOLVE 뿐입니다 — 질문을 닫는 revision
+    # 뒤에 결과 후보 revision 들이 옵니다.
+    if body.operation != _RESOLVE and any(
+        item.candidate_id != body.candidate_id for item in body.revisions
+    ):
+        raise LiveContractError(f"{path}: {body.operation}에 다른 후보의 revision이 실렸습니다")
     return FeedOperation(
         cursor=body.cursor,
         candidate_id=parse_tsid_body(body.candidate_id, path),

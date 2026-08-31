@@ -114,7 +114,9 @@ async def test_커서가_없으면_질의에_안_싣습니다() -> None:
 async def test_한_operation이_여러_후보의_revision을_실어_옵니다() -> None:
     """RESOLVE 가 그 경로입니다 — 질문을 닫는 revision 뒤에 결과 후보들이 옵니다."""
     resolved = deepcopy(REVISION) | {"candidateId": OTHER_CANDIDATE_ID, "revision": 2}
-    feed, _ = _feed(_body(deepcopy(OPERATION) | {"revisions": [REVISION, resolved]}))
+    feed, _ = _feed(
+        _body(deepcopy(OPERATION) | {"operation": "RESOLVE", "revisions": [REVISION, resolved]})
+    )
 
     page = await _operations(feed)
 
@@ -312,3 +314,29 @@ async def test_QUESTION의_RESOLVED는_그대로_통과합니다() -> None:
     page = await _operations(feed)
 
     assert page.operations[0].revisions[0].close_reason is CloseReason.RESOLVED
+
+
+async def test_AMEND에_남의_후보_revision이_오면_계약_위반입니다() -> None:
+    """**대상과 revision 이 안 맞으면 남의 후보를 이 행으로 갱신합니다.**
+
+    그대로 받아 넣으면 색인이 서버와 갈라지는데 커서는 앞섭니다.
+    """
+    row = deepcopy(OPERATION)
+    row["operation"] = "AMEND"
+    row["revisions"] = [{**REVISION, "candidateId": OTHER_CANDIDATE_ID}]
+    feed, _ = _feed(_body(row))
+
+    with pytest.raises(LiveContractError):
+        await _operations(feed)
+
+
+async def test_RESOLVE는_여러_후보의_revision을_허용합니다() -> None:
+    """질문을 닫는 revision 뒤에 결과 후보 revision 들이 옵니다."""
+    row = deepcopy(OPERATION)
+    row["operation"] = "RESOLVE"
+    row["revisions"] = [REVISION, {**REVISION, "candidateId": OTHER_CANDIDATE_ID}]
+    feed, _ = _feed(_body(row))
+
+    page = await _operations(feed)
+
+    assert len(page.operations[0].revisions) == 2
