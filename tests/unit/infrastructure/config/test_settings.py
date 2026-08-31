@@ -178,3 +178,9 @@ def test_정책_manifest_경로를_환경변수로_받는다() -> None:
     settings = RuntimeSettings(POLICY_MANIFEST_PATH="/etc/heymoa/pair.yml")
 
     assert settings.policy_manifest_path == Path("/etc/heymoa/pair.yml")
+
+
+def test_빈_manifest_경로는_안_준_것으로_본다() -> None:
+    """**빈 문자열은 `Path(".")` 이 되어 기동이 "디렉터리입니다"로 죽습니다.**
+    compose 나 배포가 값을 지울 때 이름을 지우지 않고 비우는 일이 흔합니다."""
+    assert RuntimeSettings(POLICY_MANIFEST_PATH="  ").policy_manifest_path is None

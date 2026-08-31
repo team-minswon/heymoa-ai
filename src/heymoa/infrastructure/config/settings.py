@@ -133,6 +133,18 @@ class RuntimeSettings(EnvSettings):
     실행 상한을 이 통로로 밀어 넣습니다 — 값을 이미지에 담아 두면 짝이 그것을 못 바꿉니다.
     """
 
+    @field_validator("policy_manifest_path", mode="before")
+    @classmethod
+    def _optional_path(cls, value: object) -> object:
+        """빈 값은 안 준 것으로 봅니다.
+
+        **지우는 것보다 비워 두는 것이 흔합니다.** 그대로 받으면 `Path(".")` 이 되어
+        기동이 "디렉터리입니다" 로 죽고, 무엇을 고쳐야 하는지가 안 보입니다.
+        """
+        if isinstance(value, str) and not value.strip():
+            return None
+        return value
+
     candidate_feed_interval_seconds: float = Field(
         default=5.0, gt=0, alias="CANDIDATE_FEED_INTERVAL_SECONDS"
     )
