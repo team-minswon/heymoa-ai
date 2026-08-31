@@ -368,6 +368,15 @@ def _upsert_statement() -> Any:
                 "CASE WHEN candidate_index.content = excluded.content "
                 "THEN candidate_index.embedding ELSE NULL END"
             ),
+            # **포기 표식도 같이 지웁니다.** 초장문으로 거절당한 후보가 정상 길이로
+            # AMEND 되면 새 본문은 새로 시도해야 합니다. 안 지우면 재시도 대상에서 영구히
+            # 빠져 그 후보가 의미 축에 영영 안 섭니다.
+            # `set_` 의 키는 ORM 속성이 아니라 칼럼 이름입니다.
+            "metadata": text(
+                "CASE WHEN candidate_index.content = excluded.content "
+                "THEN candidate_index.metadata "
+                f"ELSE candidate_index.metadata - '{ABANDONED_KEY}' END"
+            ),
         },
         # 늦게 온 낮은 revision 이 최신을 덮지 않습니다.
         where=CandidateIndexRow.revision <= excluded.revision,

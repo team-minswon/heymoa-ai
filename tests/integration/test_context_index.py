@@ -466,3 +466,37 @@ async def test_포기한_행은_커버리지를_미완으로_둡니다(units_not
     await engine.dispose()
 
     assert covered is False
+
+
+async def test_본문이_바뀌면_포기_표식을_지웁니다(empty: str) -> None:
+    """**새 본문은 새로 시도합니다.**
+
+    초장문으로 거절당한 후보가 정상 길이로 AMEND 돼도 표식이 남아 있으면 재시도 대상에서
+    영구히 빠집니다 — 그 후보는 의미 축에 영영 안 섭니다.
+    """
+    engine = create_async_engine(empty)
+    rejecting = PgContextIndex(create_session_factory(engine), _Rejecting())
+    await rejecting.upsert_candidates(NOTE, [_revision()])
+    await rejecting.fill_embeddings(NOTE, 10)
+
+    healthy = PgContextIndex(create_session_factory(engine), _FixedEmbeddings())
+    await healthy.upsert_candidates(NOTE, [_revision(2, "짧게 고친 내용")])
+    fill = await healthy.fill_embeddings(NOTE, 10)
+    await engine.dispose()
+
+    assert _query(empty, "SELECT embedding IS NULL FROM candidate_index") == [(False,)]
+    assert fill.filled == 1
+
+
+async def test_본문이_그대로면_포기_표식을_지키습니다(empty: str) -> None:
+    """같은 본문은 같은 답입니다. 표식을 지우면 매 주기 유료 호출이 다시 나갑니다."""
+    engine = create_async_engine(empty)
+    rejecting = PgContextIndex(create_session_factory(engine), _Rejecting())
+    await rejecting.upsert_candidates(NOTE, [_revision()])
+    await rejecting.fill_embeddings(NOTE, 10)
+
+    await rejecting.upsert_candidates(NOTE, [_revision(2)])
+    fill = await rejecting.fill_embeddings(NOTE, 10)
+    await engine.dispose()
+
+    assert fill.abandoned == 0
