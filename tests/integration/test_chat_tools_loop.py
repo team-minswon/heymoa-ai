@@ -51,7 +51,7 @@ LINEAR_TOKEN = "linear-token"  # noqa: S105 — 테스트용 더미입니다
 def tools_db(schema: str) -> Iterator[str]:
     engine = create_engine(schema)
     with engine.begin() as conn:
-        conn.execute(text("TRUNCATE transcript_embeddings"))
+        conn.execute(text("TRUNCATE transcript_units"))
         for table in ("checkpoint_writes", "checkpoint_blobs", "checkpoints"):
             conn.execute(text(f"DROP TABLE IF EXISTS {table} CASCADE"))
         conn.execute(text("DROP TABLE IF EXISTS checkpoint_migrations CASCADE"))

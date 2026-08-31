@@ -28,7 +28,7 @@ from heymoa.domain.value_objects.live_context import SelectionChannel
 
 __all__ = ["WIRE_CHANNEL", "WIRE_SHORTLIST_VERSION", "CanonicalApplyPayloadCodec"]
 
-WIRE_SHORTLIST_VERSION = {"v3": "v1"}
+WIRE_SHORTLIST_VERSION = {"v4": "v1"}
 """**계약이 아직 `v1` 만 받아서 우리 값을 그 이름으로 바꿔 보냅니다.**
 
 `contracts/specs/openapi3-ai.yml` 이 아니라 `openapi3-server.yml` 이 이 값을 `enum: [v1]` 로
@@ -37,20 +37,21 @@ WIRE_SHORTLIST_VERSION = {"v3": "v1"}
 
 **대가가 있습니다.** 우리 원장(`live_context_attempts.payload`)에 남는 값이 실제로 쓴
 알고리즘과 다릅니다. server 는 이 값을 저장하지 않으므로 새는 곳은 우리 원장 하나입니다.
-내부 값(`ClassificationPolicy.shortlist_version`)은 `v3` 그대로라 지표와 로그는 진실을 냅니다.
+내부 값(`ClassificationPolicy.shortlist_version`)은 `v4` 그대로라 지표와 로그는 진실을 냅니다.
 
-**server 가 v3 를 받으면 이 표를 통째로 지웁니다.** 그때 남는 것이 없어야 하므로 여기 한
+**server 가 v4 를 받으면 이 표를 통째로 지웁니다.** 그때 남는 것이 없어야 하므로 여기 한
 곳에만 둡니다."""
 
 WIRE_CHANNEL = {
-    SelectionChannel.RECENCY: "RECENT",
-    SelectionChannel.KEYWORD: "KIND_LEXICAL",
+    SelectionChannel.SURFACE: "KIND_LEXICAL",
     SelectionChannel.SEMANTIC: "HYBRID",
+    SelectionChannel.IDENTIFIER: "RECENT",
 }
 """같은 이유로 축 이름도 옛 vocabulary 로 바꿔 보냅니다.
 
-**`SEMANTIC` → `HYBRID` 는 뜻이 다릅니다.** v1 의 `HYBRID` 는 표면형 가중합이고 우리 것은
-임베딩 cosine 입니다. 계약이 셋만 받아서 자리를 빌리는 것이지 같다는 뜻이 아닙니다."""
+**뜻이 같아서가 아니라 칸이 셋뿐이라 빌리는 것입니다.** v1 의 `HYBRID` 는 표면형
+가중합이고 우리 것은 임베딩 cosine 이며, `RECENT` 는 후보가 만들어진 시각인데 우리
+`IDENTIFIER` 는 근거 sequence 의 근접입니다."""
 
 type CanonicalValue = (
     str | int | float | bool | None | list[CanonicalValue] | dict[str, CanonicalValue]

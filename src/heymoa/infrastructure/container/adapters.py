@@ -24,6 +24,7 @@ from heymoa.infrastructure.persistence.engine import create_session_factory
 from heymoa.infrastructure.persistence.search import (
     Embeddings,
     FusedSearch,
+    PgContextIndex,
     PgTranscriptIndex,
     PgTrigramSearch,
     PgVectorSearch,
@@ -32,6 +33,7 @@ from heymoa.infrastructure.policies.retrieval import TRANSCRIPT_SEARCH
 from heymoa.infrastructure.server import INTERNAL_TOKEN_HEADER
 
 __all__ = [
+    "build_context_index",
     "build_index",
     "build_live_embeddings",
     "build_prompts",
@@ -53,10 +55,10 @@ def _measured(settings: Settings, inner: OpenAIEmbeddings) -> Embeddings:
 
 
 def build_live_embeddings(settings: Settings) -> Embeddings:
-    """shortlist 의 의미 축입니다.
+    """shortlist 의 의미 축에서 **질의 쪽**입니다.
 
-    전사 검색(`_search`)과 같은 모델을 쓰되 **저장소는 공유하지 않습니다.** 회의 하나의 후보가
-    100개 남짓이라 색인이 필요 없고, `VectorCache` 가 내용 해시로 in-process 캐시합니다.
+    후보와 배치 임베딩은 피드 worker 가 같은 모델로 만들어 Postgres 에 남깁니다. 여기서
+    사는 것은 cycle 이 기다리는 질의 하나뿐입니다.
     """
     return _measured(
         settings,
@@ -70,6 +72,11 @@ def build_live_embeddings(settings: Settings) -> Embeddings:
 
 def build_index(settings: Settings, engine: AsyncEngine) -> PgTranscriptIndex:
     return PgTranscriptIndex(create_session_factory(engine), build_embeddings_source(settings))
+
+
+def build_context_index(settings: Settings, engine: AsyncEngine) -> PgContextIndex:
+    """선별이 읽는 쪽과 피드가 쓰는 쪽이 같은 표라 구현이 하나입니다."""
+    return PgContextIndex(create_session_factory(engine), build_embeddings_source(settings))
 
 
 def build_search(
