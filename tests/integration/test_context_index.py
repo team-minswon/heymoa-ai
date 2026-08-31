@@ -221,3 +221,25 @@ async def test_다른_회의의_후보는_안_섞입니다(index: PgContextIndex
     await index.upsert_candidates(other_note, [_revision()])
 
     assert await index.measure(ShortlistProbe(NOTE, "배포", None)) == ()
+
+
+async def test_한_페이지에_온_두_revision도_최신이_섭니다(
+    index: PgContextIndex, empty: str
+) -> None:
+    """CREATE 뒤 AMEND 가 같은 drain 페이지에 실려 옵니다 — 묶음 한 번에 같은 후보가 둘입니다."""
+    await index.upsert_candidates(
+        NOTE, [_revision(1, "금요일에 배포한다"), _revision(2, "월요일로 미룬다")]
+    )
+
+    assert _query(empty, "SELECT revision, content FROM candidate_index") == [
+        (2, "월요일로 미룬다")
+    ]
+
+
+async def test_담을_배치가_없어도_후보는_색인됩니다(index: PgContextIndex, empty: str) -> None:
+    """**배치 기록이 실패한 구간이 그 경로입니다.** 이을 곳이 없다고 후보까지 잃으면 안 됩니다."""
+    orphan = replace(_revision(), created_sequence=99)
+
+    await index.upsert_candidates(NOTE, [orphan])
+
+    assert _query(empty, "SELECT candidate_id FROM candidate_index") == [(str(CANDIDATE),)]

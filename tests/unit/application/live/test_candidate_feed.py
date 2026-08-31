@@ -5,6 +5,7 @@
 """
 
 from collections.abc import Sequence
+from dataclasses import replace
 
 import pytest
 
@@ -95,30 +96,47 @@ class _ScriptedFeed(CandidateOperationFeed):
 
 
 class _FakeCursors(LiveFeedCursors):
-    def __init__(self, positions: Sequence[FeedPosition]) -> None:
+    def __init__(self, positions: Sequence[FeedPosition], events: list[str] | None = None) -> None:
         self.positions = list(positions)
         self.saved: list[tuple[Tsid, str]] = []
+        self.events = events if events is not None else []
 
     async def active(self) -> tuple[FeedPosition, ...]:
         return tuple(self.positions)
 
     async def save(self, note_id: Tsid, cursor: str) -> None:
+        self.events.append(f"save:{cursor}")
         self.saved.append((note_id, cursor))
 
 
 class _FakeIndex(ContextIndex):
-    def __init__(self, embedded: int = 0) -> None:
+    def __init__(
+        self,
+        embedded: int = 0,
+        events: list[str] | None = None,
+        *,
+        upsert_error: BaseException | None = None,
+        fill_error: BaseException | None = None,
+    ) -> None:
         self.upserts: list[FeedRevision] = []
         self.additions: list[EvidenceAddition] = []
         self._embedded = embedded
+        self.events = events if events is not None else []
+        self._upsert_error = upsert_error
+        self._fill_error = fill_error
 
     async def upsert_candidates(self, note_id: Tsid, revisions: Sequence[FeedRevision]) -> None:
+        self.events.append(f"upsert:{len(revisions)}")
+        if self._upsert_error is not None:
+            raise self._upsert_error
         self.upserts.extend(revisions)
 
     async def add_evidence(self, note_id: Tsid, additions: Sequence[EvidenceAddition]) -> None:
         self.additions.extend(additions)
 
     async def fill_embeddings(self, note_id: Tsid, limit: int) -> int:
+        if self._fill_error is not None:
+            raise self._fill_error
         return self._embedded
 
 
@@ -200,6 +218,64 @@ async def test_한_회의의_피드_실패가_다른_회의를_안_막습니다(
     report = await _service(feed, cursors).tick()
 
     assert [note.error_type for note in report.notes] == ["LiveRetryableError", None]
+
+
+async def test_행을_반영한_뒤에_커서를_옮깁니다() -> None:
+    """**먼저 옮기면 그 사이에 죽은 만큼이 유실입니다.** 재기동은 커서에서 이어 받습니다."""
+    events: list[str] = []
+    feed = _ScriptedFeed([_page("1")])
+
+    await _service(
+        feed, _FakeCursors([FeedPosition(NOTE, None)], events), _FakeIndex(events=events)
+    ).tick()
+
+    assert events == ["upsert:1", "save:1"]
+
+
+async def test_반영이_실패하면_커서를_안_옮깁니다() -> None:
+    """옮기면 색인에 안 들어간 행을 다시 못 받습니다."""
+    cursors = _FakeCursors([FeedPosition(NOTE, None)])
+    index = _FakeIndex(upsert_error=RuntimeError("색인이 죽었습니다"))
+
+    await _service(_ScriptedFeed([_page("1")]), cursors, index).tick()
+
+    assert cursors.saved == []
+
+
+async def test_페이지_도중에_끊겨도_직전_페이지_커서는_남습니다() -> None:
+    """다음 주기가 거기서 이어 받습니다 — 처음부터 다시 받지 않습니다."""
+    feed = _ScriptedFeed([_full_page(1), LiveRetryableError("server 5xx")])
+    cursors = _FakeCursors([FeedPosition(NOTE, None)])
+
+    await _service(feed, cursors).tick()
+
+    assert cursors.saved == [(NOTE, str(PAGE_LIMIT))]
+
+
+async def test_대상_revision이_없는_REAFFIRM은_근거를_안_붙입니다() -> None:
+    """어느 revision 에 붙일지 모르는 근거는 색인에 넣을 자리가 없습니다."""
+    index = _FakeIndex()
+    orphan = replace(_reaffirm("1"), added_evidence_revision=None)
+
+    await _service(
+        _ScriptedFeed([CandidateOperationPage((orphan,))]),
+        _FakeCursors([FeedPosition(NOTE, None)]),
+        index,
+    ).tick()
+
+    assert index.additions == []
+
+
+async def test_임베딩_채우기_실패도_주기를_안_끊습니다() -> None:
+    """과금되는 호출이라 가장 자주 죽는 자리입니다. 다른 회의까지 멈추면 안 됩니다."""
+    other = parse_tsid("0K9GVJT2C4Q2D")
+    feed = _ScriptedFeed([_page("1"), _page("2")])
+    cursors = _FakeCursors([FeedPosition(NOTE, None), FeedPosition(other, None)])
+    index = _FakeIndex(fill_error=RuntimeError("임베딩이 죽었습니다"))
+
+    report = await _service(feed, cursors, index).tick()
+
+    assert [note.error_type for note in report.notes] == ["RuntimeError", "RuntimeError"]
 
 
 async def test_활성_회의를_못_읽으면_주기를_실패로_보고합니다() -> None:
