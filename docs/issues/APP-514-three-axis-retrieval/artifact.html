@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>APP-514 3축 색인</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@400;600;700&family=Noto+Sans+KR:wght@400;500;700&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+:root {
+  --paper: #f6f6f8; --surface: #ffffff; --ink: #23262e; --muted: #5e6572;
+  --line: #dcdfe6; --accent: #4653b8; --accent-soft: #e7e9f7;
+  --good: #0e7a6e; --good-soft: #e2f0ed; --warn: #9a6b1f; --warn-soft: #f5ecd9;
+  --code-bg: #ecedf2;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --paper: #16171c; --surface: #1e2027; --ink: #e7e8ec; --muted: #9aa1ad;
+    --line: #33363f; --accent: #94a0ec; --accent-soft: #262b47;
+    --good: #3db8a8; --good-soft: #10312d; --warn: #d9a75a; --warn-soft: #37301f;
+    --code-bg: #262932;
+  }
+}
+:root[data-theme="dark"] {
+  --paper: #16171c; --surface: #1e2027; --ink: #e7e8ec; --muted: #9aa1ad;
+  --line: #33363f; --accent: #94a0ec; --accent-soft: #262b47;
+  --good: #3db8a8; --good-soft: #10312d; --warn: #d9a75a; --warn-soft: #37301f;
+  --code-bg: #262932;
+}
+body { background: var(--paper); color: var(--ink); font-family: "Noto Sans KR", "Apple SD Gothic Neo", sans-serif; line-height: 1.65; margin: 0; font-size: 15px; }
+main { max-width: 740px; margin: 0 auto; padding: 48px 20px 80px; }
+h1, h2 { font-family: "IBM Plex Sans KR", "Noto Sans KR", sans-serif; text-wrap: balance; }
+h1 { font-size: 26px; font-weight: 700; margin: 8px 0 4px; }
+h2 { font-size: 17px; font-weight: 600; margin: 40px 0 12px; }
+.eyebrow { font-size: 12px; letter-spacing: .08em; color: var(--muted); font-weight: 500; }
+.lede { color: var(--muted); margin: 0 0 8px; }
+code, .mono { font-family: "IBM Plex Mono", monospace; font-size: .88em; }
+code { background: var(--code-bg); padding: 1px 5px; border-radius: 4px; }
+.grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 16px 0; }
+@media (max-width: 560px) { .grid { grid-template-columns: 1fr; } }
+.panel { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 14px 16px; }
+.panel h3 { margin: 0 0 6px; font-size: 14px; font-family: "IBM Plex Sans KR", sans-serif; }
+.panel p { margin: 0; color: var(--muted); font-size: 13.5px; }
+.panel.before { border-top: 3px solid var(--warn); }
+.panel.after { border-top: 3px solid var(--good); }
+.axes { display: flex; gap: 8px; flex-wrap: wrap; margin: 14px 0; }
+.axis { background: var(--accent-soft); color: var(--accent); border-radius: 99px; padding: 4px 14px; font-size: 13px; font-weight: 600; }
+table { width: 100%; border-collapse: collapse; font-size: 13.5px; margin: 12px 0; }
+th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { color: var(--muted); font-weight: 500; font-size: 12px; letter-spacing: .04em; }
+.pass { color: var(--good); font-weight: 700; white-space: nowrap; }
+.hold { color: var(--warn); white-space: nowrap; }
+.tablewrap { overflow-x: auto; }
+ul { padding-left: 20px; margin: 8px 0; }
+li { margin: 5px 0; }
+li b { font-weight: 600; }
+footer { margin-top: 48px; color: var(--muted); font-size: 13px; border-top: 1px solid var(--line); padding-top: 16px; }
+</style>
+</head>
+<body>
+<main>
+  <div class="eyebrow">APP-514 · heymoa-ai · 실시간 후보 선별</div>
+  <h1>AI가 자기 색인으로 후보를 고릅니다</h1>
+  <p class="lede">실시간 분류가 매 배치 서버에서 후보 전문을 다시 받아 고르던 shortlist를, AI 자신의 색인 위에서 세 축으로 고르는 구조로 바꿨습니다. 전사에서 파생한 단위(실시간 배치·회의 후 chunk)도 한 표준 행으로 통일했습니다.</p>
+
+  <h2>무엇이 달라졌나</h2>
+  <div class="grid">
+    <div class="panel before"><h3>전</h3>
+      <p>매 배치 snapshot이 후보 전문을 재전송 (cycle 고정비 3,788 token 중 1,920) · 어휘 3-gram + 의미 2축 · 회의 후 별도 chunk 절단·재임베딩 · 후보를 발화로 역추적 불가</p></div>
+    <div class="panel after"><h3>후</h3>
+      <p>서버 피드를 백그라운드로 받아 자기 색인 유지 · SQL이 재는 3축 · 실시간 배치가 곧 검색 단위 (live 회의는 회의 후 재작업 없음) · evidence sequence로 역추적</p></div>
+  </div>
+
+  <div class="axes">
+    <span class="axis">표면형 — trgm 유사도</span>
+    <span class="axis">의미 — pgvector cosine</span>
+    <span class="axis">식별자 — evidence sequence 근접</span>
+  </div>
+
+  <h2>구조</h2>
+  <ul>
+    <li><b>표준 단위 표</b> (<code>transcript_units</code>) — 실시간 배치(BATCH)와 회의 후 chunk(CHUNK)가 같은 행: segment_ids 정본 연결 + 질의 축만 정식 컬럼 + 나머지는 <code>metadata</code> jsonb. 속성 추가가 더는 마이그레이션이 아닙니다</li>
+    <li><b>후보 색인</b> (<code>candidate_index</code>) — 서버 피드(APP-497)를 별도 worker가 소비해 유지. 커서는 행 반영 뒤에만 전진, 재기동 시 백필로 재구축</li>
+    <li><b>신선도 판정</b> — 색인이 snapshot보다 밀린 후보는 그 cycle에서 빼고 지표로 셉니다. 낡은 내용으로 고른 정정이 서버에서 거절되는 것을 막습니다</li>
+    <li><b>커터 스킵</b> — 실시간 배치가 전사의 segment를 전부 덮은 회의는 회의 후 재절단·재임베딩을 건너뜁니다. 하나라도 빠지면 전량을 다시 자릅니다 (공백도 중복도 없음)</li>
+    <li><b>옛 표 폐기</b> — <code>transcript_embeddings</code>는 행 복사 이관 후 삭제. 채팅 검색은 표준 단위 표를 읽습니다</li>
+  </ul>
+
+  <h2>판정</h2>
+  <div class="tablewrap">
+  <table>
+    <tr><th>기준</th><th>근거</th><th>결과</th></tr>
+    <tr><td>재기동 백필·커서 경계 (반영 전 전진 금지)</td><td class="mono">test_candidate_feed.py</td><td class="pass">16 passed</td></tr>
+    <tr><td>신선도 양방향 (밀림은 세고, 앞섬은 오진 안 함)</td><td class="mono">test_retrieve.py -k stale…</td><td class="pass">6 passed</td></tr>
+    <tr><td>채팅 검색 회귀 없음</td><td class="mono">tools -k transcript</td><td class="pass">4 passed</td></tr>
+    <tr><td>단위 표·색인 실동작 (커버리지·멱등 포함)</td><td class="mono">integration 2파일</td><td class="pass">26 passed</td></tr>
+    <tr><td>옛 표 참조 0건</td><td class="mono">grep transcript_embeddings src/</td><td class="pass">0건</td></tr>
+    <tr><td>검사 넷 전체</td><td class="mono">ruff · mypy · lint-imports · pytest</td><td class="pass">2,022 passed</td></tr>
+    <tr><td>eval 병합 전후 비교 (retrieval 품질)</td><td class="mono">pytest -m eval retrieval</td><td class="pass">회귀 없음</td></tr>
+    <tr><td>pair — 3축 apply 통과 · 기존 선별과 대조 실측</td><td class="mono">pytest -m "pair and not eval"</td><td class="hold">보류 — heymoa-app:local 이미지 필요</td></tr>
+  </table>
+  </div>
+
+  <h2>tester가 잡고 고친 결함</h2>
+  <ul>
+    <li>커버리지 판정이 전사의 끝을 안 봐 꼬리 유실이 은폐되던 것 → segment_id 포함 관계로 재판정</li>
+    <li>구멍 회의에서 검색이 같은 내용을 두 벌 내던 것 → 전량 재색인 시 kind 불문 삭제</li>
+    <li>같은 피드 페이지의 REAFFIRM 근거 유실 → revision 조건 완화 (질의 수 상수 유지)</li>
+    <li>"색인이 앞선" 후보를 "밀림"으로 오진하던 지표 → status 구분</li>
+  </ul>
+
+  <h2>남은 것</h2>
+  <ul>
+    <li>pair 환경에서 3축 apply 통과와 기존 선별 대조 실측 1회 — 이미지 있는 곳에서</li>
+    <li>snapshot의 후보 전문 축소(서버 계약 변경) — 대조 실측이 안정되면 후속 이슈. 그때 토큰 절감이 실현됩니다</li>
+    <li>커터가 도는 회의 비율 지표 — 후속 판단감</li>
+  </ul>
+
+  <footer>spec: docs PR #35 · plan: <span class="mono">docs/issues/APP-514-three-axis-retrieval/plan.md</span> · 커밋 12개 (구현 7 · 테스트 4 · 수정 1)</footer>
+</main>
+</body>
+</html>
