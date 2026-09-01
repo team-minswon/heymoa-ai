@@ -1,0 +1,176 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>APP-523 차단 신호</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@400;600;700&family=Noto+Sans+KR:wght@400;500;700&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+:root {
+  --paper: #f6f7f5;
+  --surface: #ffffff;
+  --ink: #22282b;
+  --muted: #5f6b6e;
+  --line: #dde3e1;
+  --accent: #0e7a6e;
+  --accent-soft: #e2f0ed;
+  --danger: #b0433c;
+  --danger-soft: #f6e7e5;
+  --code-bg: #eef1ef;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --paper: #15191b;
+    --surface: #1d2326;
+    --ink: #e6eae8;
+    --muted: #98a5a3;
+    --line: #313a3d;
+    --accent: #3db8a8;
+    --accent-soft: #10312d;
+    --danger: #e08a82;
+    --danger-soft: #3a2422;
+    --code-bg: #232b2e;
+  }
+}
+:root[data-theme="dark"] {
+  --paper: #15191b;
+  --surface: #1d2326;
+  --ink: #e6eae8;
+  --muted: #98a5a3;
+  --line: #313a3d;
+  --accent: #3db8a8;
+  --accent-soft: #10312d;
+  --danger: #e08a82;
+  --danger-soft: #3a2422;
+  --code-bg: #232b2e;
+}
+body {
+  background: var(--paper);
+  color: var(--ink);
+  font-family: "Noto Sans KR", "Apple SD Gothic Neo", sans-serif;
+  line-height: 1.65;
+  margin: 0;
+  font-size: 15px;
+}
+main { max-width: 720px; margin: 0 auto; padding: 48px 20px 80px; }
+h1, h2 { font-family: "IBM Plex Sans KR", "Noto Sans KR", sans-serif; text-wrap: balance; }
+h1 { font-size: 26px; font-weight: 700; margin: 8px 0 4px; }
+h2 { font-size: 17px; font-weight: 600; margin: 40px 0 12px; }
+.eyebrow { font-size: 12px; letter-spacing: .08em; color: var(--muted); font-weight: 500; }
+.lede { color: var(--muted); margin: 0 0 8px; }
+code, .mono { font-family: "IBM Plex Mono", monospace; font-size: .88em; }
+code { background: var(--code-bg); padding: 1px 5px; border-radius: 4px; }
+.flow { display: flex; flex-direction: column; gap: 10px; margin: 16px 0; }
+.lane { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 12px 14px; }
+.lane .tag { font-size: 11px; letter-spacing: .06em; font-weight: 700; padding: 2px 8px; border-radius: 99px; flex: none; }
+.lane.before .tag { background: var(--danger-soft); color: var(--danger); }
+.lane.after .tag { background: var(--accent-soft); color: var(--accent); }
+.step { background: var(--code-bg); border-radius: 6px; padding: 3px 9px; font-size: 13px; white-space: nowrap; }
+.step.bad { background: var(--danger-soft); color: var(--danger); font-weight: 500; }
+.step.good { background: var(--accent-soft); color: var(--accent); font-weight: 500; }
+.arrow { color: var(--muted); flex: none; }
+.cards { display: grid; gap: 10px; margin: 16px 0; }
+.card { background: var(--surface); border: 1px solid var(--line); border-left: 3px solid var(--accent); border-radius: 8px; padding: 12px 16px; }
+.card.warn { border-left-color: var(--danger); }
+.card b { display: block; margin-bottom: 2px; }
+.card p { margin: 0; color: var(--muted); font-size: 14px; }
+table { width: 100%; border-collapse: collapse; font-size: 13.5px; margin: 12px 0; }
+th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { color: var(--muted); font-weight: 500; font-size: 12px; letter-spacing: .04em; }
+td.mono { font-variant-numeric: tabular-nums; }
+.pass { color: var(--accent); font-weight: 700; white-space: nowrap; }
+.hold { color: var(--muted); white-space: nowrap; }
+.tablewrap { overflow-x: auto; }
+pre { background: var(--code-bg); border-radius: 8px; padding: 12px 14px; overflow-x: auto; font-family: "IBM Plex Mono", monospace; font-size: 12.5px; line-height: 1.6; margin: 12px 0; }
+ul { padding-left: 20px; margin: 8px 0; }
+li { margin: 4px 0; }
+footer { margin-top: 48px; color: var(--muted); font-size: 13px; border-top: 1px solid var(--line); padding-top: 16px; }
+</style>
+</head>
+<body>
+<main>
+  <div class="eyebrow">APP-523 · heymoa-ai · 실시간 lane</div>
+  <h1>회의를 세워놓고 "가뒀다"고 말하던 로그</h1>
+  <p class="lede">후보 피드가 실시간 lane 전체를 세울 때 남기던 문장이 일시 실패와 같은 것이었습니다. 무엇이 멈췄는지를 그 한 줄에 담습니다. 코드 변경은 <code>src</code> 12줄입니다.</p>
+
+  <h2>사고 당시 로그</h2>
+  <pre>ERROR 후보 피드 소비를 격리했습니다: LiveContractError   ← 가뒀다는 뜻입니다
+실시간 dispatch 결과: lane_status=BLOCKED_CONTRACT      ← 실제로는 lane 전체가 섰습니다</pre>
+  <p class="lede">두 줄을 사람이 손으로 이어붙여야 원인이 나왔습니다. 그리고 막힌 lane 은 소비자 둘의 조회에서 빠지므로, 그 뒤로는 로그도 지표도 없습니다.</p>
+
+  <div class="flow">
+    <div class="lane before">
+      <span class="tag">전</span>
+      <span class="step">피드 계약 위반</span><span class="arrow">→</span>
+      <span class="step bad">"격리했습니다"</span><span class="arrow">→</span>
+      <span class="step bad">lane 전체 정지</span><span class="arrow">→</span>
+      <span class="step bad">침묵</span>
+    </div>
+    <div class="lane after">
+      <span class="tag">후</span>
+      <span class="step">피드 계약 위반</span><span class="arrow">→</span>
+      <span class="step good">"lane 을 세웠습니다: lane_status=BLOCKED_CONTRACT"</span><span class="arrow">→</span>
+      <span class="step">lane 전체 정지</span>
+    </div>
+  </div>
+
+  <h2>조사에서 뒤집힌 것 셋</h2>
+  <p class="lede">이 이슈의 산출물 대부분은 코드가 아니라 <b>이슈가 틀렸다는 판정</b>입니다.</p>
+  <div class="cards">
+    <div class="card warn"><b>1 — 404 는 server 결함이 아니라 낡은 짝 이미지</b>
+      <p>후보 피드 컨트롤러는 heymoa-server <code>proj-33</code> 의 <code>b294cf4c</code>(APP-497)에서 처음 생겼고, 로컬 <code>heymoa-app:local</code> 은 그보다 앞서 구워져 있었습니다. 경로는 양쪽이 글자 그대로 같습니다. 짝은 이미지가 <b>없으면</b> 크게 실패하지만 <b>낡으면</b> 조용히 통과합니다.</p></div>
+    <div class="card warn"><b>2 — 5xx 는 lane 을 안 세웁니다</b>
+      <p>이슈 본문의 "배포 중 server 가 한 번 5xx 를 내도 같은 결과"는 코드와 다릅니다. <code>live_context_responses.py</code> 의 <code>read</code> 가 500 이상을 호출자가 준 실패 타입으로 올리고, 실시간 경로의 호출자가 전부 <code>LiveRetryableError</code> 를 넘깁니다. <code>BLOCKED_CONTRACT</code> 로 가는 길은 전부 결정적이라 한쪽 코드가 배포돼야 풀립니다.</p></div>
+    <div class="card warn"><b>3 — 복구는 필요 없습니다</b>
+      <p>차단 단위는 note 하나 = 회의 하나이고, 후보 색인을 읽는 것은 실시간 분류기뿐입니다. 계약 위반을 발견해 고치고 배포하는 사이에 그 회의는 끝나고, 끝난 회의는 배치 분석이 덮습니다. <b>되살릴 값이 없습니다.</b></p></div>
+  </div>
+
+  <h2>안 한 것과 이유</h2>
+  <div class="tablewrap">
+  <table>
+    <tr><th>안 한 것</th><th>왜</th></tr>
+    <tr><td>자동 복귀 · backoff · 탐침</td><td>차단 원인이 전부 결정적이라 배포 전 재시도는 같은 답을 받습니다. flap 위험만 남습니다</td></tr>
+    <tr><td>기동 복구를 <code>BLOCKED_CONTRACT</code> 까지 확대</td><td><code>WHERE</code> 한 줄이지만 이번 원인은 server 배포이고 그때 ai 는 재기동되지 않습니다</td></tr>
+    <tr><td>막힌 lane 수 지표</td><td><code>live_context_progress</code> 에 시각 컬럼이 없고 막힌 행은 watermark 가 안 움직여 어떤 조건으로도 안 빠집니다. 값이 영원히 안 줄어 알림이 못 됩니다</td></tr>
+    <tr><td><code>FeedNoteReport</code> 에 lane 필드 추가</td><td>갈래가 고정이라 <code>error_type</code> 이 이미 lane 상태를 결정합니다. 나가는 정보를 한 벌 더 적는 것입니다</td></tr>
+    <tr><td>피드 실패가 lane 을 안 세우게</td><td>색인이 안 쌓인 채 cycle 이 돌면 CREATE 중복이 server 원장에 쌓입니다. 조용히 틀린 원장보다 선 lane 이 낫습니다</td></tr>
+  </table>
+  </div>
+  <p class="lede"><b>수용한 위험</b> — 차단이 지속되는 것은 여전히 안 보이고 전이 순간만 보입니다. 후보 색인을 실시간 분류기 밖에서도 읽게 되면 이 판단이 뒤집힙니다.</p>
+
+  <h2>판정 — spec 성공 기준</h2>
+  <div class="tablewrap">
+  <table>
+    <tr><th>기준</th><th>판정 명령</th><th>결과</th></tr>
+    <tr><td>차단 주기의 로그에 세운 lane 상태가 실린다</td><td class="mono">pytest test_candidate_feed.py -k "차단_전이"</td><td class="pass">3 passed</td></tr>
+    <tr><td>일시 실패 로그는 그대로 남아 둘이 구분된다</td><td class="mono">pytest -k "일시_실패" · grep "격리했습니다" src</td><td class="pass">1 passed · 1줄</td></tr>
+    <tr><td>주석이 없는 resume 경로를 안 가리킨다</td><td class="mono">grep -rn "resume 경로도 공유" src tests</td><td class="pass">0줄</td></tr>
+    <tr><td>짝의 목표 세 건이 빨강→초록</td><td class="mono">pytest -m "pair and not eval"</td><td class="pass">14 passed</td></tr>
+    <tr><td>검사 넷</td><td class="mono">ruff · mypy · lint-imports · pytest</td><td class="pass">2252 passed</td></tr>
+  </table>
+  </div>
+  <p class="lede"><b>이 커밋의 검증은 단위 검사가 합니다.</b> 짝은 이 변경을 검증하지 않았습니다 — 짝의 <code>ai</code> 컨테이너는 <code>compose.pair.yml</code> 에 <code>build:</code> 가 없어 낡은 <code>heymoa-ai:local</code> 을 그대로 쓰고, 그 이미지에 이번 커밋이 안 들어 있습니다.</p>
+  <p class="lede">짝이 보여준 것은 따로 있습니다. <b><code>heymoa-app:local</code> 하나만 다시 구웠더니 세 건이 빨강→초록이 됐습니다</b> — 변수를 하나만 바꾼 실험이라, 그 빨강의 원인이 낡은 server 이미지였다는 것이 이것으로 확정됩니다.</p>
+
+  <h2>짝에서 새로 드러난 선행 결함</h2>
+  <div class="cards">
+    <div class="card warn"><b><code>test_concurrency_clamp</code> 이 빨갛습니다 — 이 PR 과 무관합니다</b>
+      <p>base <code>proj-42</code> <code>8c29764</code>(이 PR 의 커밋이 하나도 없는 자리)에서 단독으로 돌려 <b>동일하게 실패</b>하는 것을 확인했고, 원인까지 갈랐습니다. 컨테이너 안에 <code>POLICY_MANIFEST_PATH</code> 와 <code>pair.yml</code>(<code>max_concurrency: 99</code>)이 <b>둘 다 제대로 있는데</b>, 낡은 <code>heymoa-ai:local</code> 이라 <b>그 환경변수를 읽는 설정 자체가 없습니다</b>(APP-518 이 들여온 통로). 그래서 패키지 기본값 <code>4</code> 가 쓰이고 <code>4 &lt;= 5</code> 라 자를 것이 없어 경고가 정상적으로 안 납니다.</p></div>
+    <div class="card warn"><b>따라서 짝은 시험용 정책을 받지 않는 상태로 돕니다</b>
+      <p>clamp 만이 아니라 <code>pair.yml</code> 이 덮는 값 전부가 그렇습니다. 고칠 자리는 <code>infra/compose.pair.yml</code> 의 <code>ai</code> 서비스이고 이 이슈 범위 밖이라 기록만 남깁니다.</p></div>
+  </div>
+
+  <h2>다음</h2>
+  <ul>
+    <li><b>짝이 양쪽 이미지를 낡은 채로 씁니다</b> — <code>heymoa-app:local</code> 과 <code>heymoa-ai:local</code> 둘 다입니다. 이미지가 <b>없으면</b> 크게 실패하지만 <b>낡으면</b> 통과합니다. 이번 빨강 셋도, clamp 결함도 여기서 나왔습니다</li>
+    <li><b>막힌 lane 의 지속 관측</b> — <code>live_context_progress</code> 에 시각 컬럼이 생기면 그때 답니다</li>
+  </ul>
+
+  <footer>
+    spec: docs <code>projects/PRO-42-OpenRouter-게이트웨이-이관/spec/APP-523/spec.md</code> ·
+    plan: <code>docs/issues/APP-523-lane-block-signal/plan.md</code> ·
+    codex 리뷰는 프로토콜 기준(여러 파일 · 구조 · 계약)에 안 걸려 안 불렀습니다
+  </footer>
+</main>
+</body>
+</html>
