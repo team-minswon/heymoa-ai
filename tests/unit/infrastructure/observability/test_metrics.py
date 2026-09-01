@@ -9,7 +9,7 @@ SDK는 매번 "No active span" 경고만 뱉고 조용히 아무것도 안 했�
 import asyncio
 import logging
 import time
-from typing import Any
+from typing import Any, cast
 
 import pytest
 
@@ -914,3 +914,39 @@ def test_사용량이_없는_호출도_결손으로_센다(caplog: pytest.LogCap
         metrics.record_usage(None, "gen-1")
 
     assert _fields(caplog)["unreadable_usage_calls"] == "1"
+
+
+def test_사용량이_없어도_호출_id는_남는다(caplog: pytest.LogCaptureFixture) -> None:
+    """비용은 게이트웨이가 갖고 있습니다. 사용량을 못 받은 호출일수록 열쇠가 필요합니다."""
+    with caplog.at_level(logging.INFO), measure(CHAT, "chat-1", []) as metrics:
+        metrics.record_usage(None, "gen-1")
+
+    assert _fields(caplog)["provider_request_ids"] == "gen-1"
+
+
+def test_id를_안_준_호출은_목록을_안_늘린다(caplog: pytest.LogCaptureFixture) -> None:
+    """빈 자리를 끼워 넣으면 `,gen-2` 가 되어 조인 키 하나가 빈 문자열로 섭니다."""
+    with caplog.at_level(logging.INFO), measure(CHAT, "chat-1", []) as metrics:
+        metrics.record_usage({"input_tokens": 10})
+        metrics.record_usage({"input_tokens": 10}, "gen-2")
+
+    assert _fields(caplog)["provider_request_ids"] == "gen-2"
+
+
+def test_승인으로_조각난_실행은_자기_호출_id만_낸다(caplog: pytest.LogCaptureFixture) -> None:
+    """승인이 실행을 가르면 조각마다 줄이 하나씩 납니다. 앞 조각의 id가 따라오면 안 됩니다."""
+    with caplog.at_level(logging.INFO):
+        with measure(CHAT, "chat-1", []) as before:
+            before.record_usage({"input_tokens": 10}, "gen-1")
+        with measure(CHAT, "chat-1", []) as after:
+            after.record_usage({"input_tokens": 10}, "gen-2")
+
+    assert _fields(caplog)["provider_request_ids"] == "gen-2"
+
+
+def test_호출_id가_문자열이_아니어도_실행이_안_죽는다(caplog: pytest.LogCaptureFixture) -> None:
+    """**부르는 자리가 `finally` 입니다.** 여기서 새면 계측이 채팅과 분석을 통째로 죽입니다."""
+    with caplog.at_level(logging.DEBUG), measure(CHAT, "chat-1", []) as metrics:
+        metrics.record_usage({"input_tokens": 10}, cast(str, 7))
+
+    assert "실행 지표를 남기지 못했습니다" in caplog.text
