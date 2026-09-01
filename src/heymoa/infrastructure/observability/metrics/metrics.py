@@ -73,7 +73,7 @@ class TurnMetrics:
     """모델이 낸 토큰 전부입니다. 추론 몫과 겹칠 수 있어서 둘을 따로 남깁니다."""
 
     provider_request_ids: list[str] = field(default_factory=list)
-    """이 실행이 낸 게이트웨이 호출의 id입니다. 부른 순서대로 쌓입니다.
+    """이 실행이 낸 게이트웨이 호출의 id 집합입니다. 섹션이 동시에 돌아 순서는 뜻이 없습니다.
 
     비용과 upstream provider는 게이트웨이가 갖고 있고, 그 호출이 어느 자리였는지는
     우리만 압니다. 두 기록을 잇는 것이 이 값 하나뿐이라 접지 않습니다.
