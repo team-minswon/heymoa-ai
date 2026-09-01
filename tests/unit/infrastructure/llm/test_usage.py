@@ -143,3 +143,8 @@ def test_상세에_아는_이름이_하나도_없으면_결손이다() -> None:
 
 def test_최상위에_아는_이름이_하나도_없으면_결손이다() -> None:
     assert normalize({"tokens_used": 1000}).unreadable
+
+
+def test_빈_사용량도_결손이다() -> None:
+    """`None` 과 `{}` 는 같은 뜻입니다 — 게이트웨이가 사용량을 아예 안 준 호출입니다."""
+    assert normalize({}).unreadable
