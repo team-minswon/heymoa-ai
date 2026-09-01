@@ -467,6 +467,60 @@ async def test_오류_처리_실패를_그_회의의_error_type으로_접습니�
     assert report.notes[0].error_type == "RuntimeError"
 
 
+async def test_lane_전이가_실패해도_세운_상태는_로그에_남습니다(caplog: Any) -> None:
+    """**원장이 죽은 판이 이 로그가 가장 필요한 자리입니다.**
+
+    전이를 먼저 부르고 로그를 뒤에 내면, 원장이 죽었을 때 무엇이 멈췄는지가 통째로
+    사라지고 `_isolated` 의 격리 한 줄만 남습니다.
+    """
+    cursors = _BrokenBlocking([FeedPosition(NOTE, None)])
+    feed = _ScriptedFeed([LiveAuthError("401")])
+
+    with caplog.at_level(logging.ERROR):
+        await _service(feed, cursors).tick()
+
+    assert "lane_status=BLOCKED_AUTH" in caplog.text
+
+
+async def test_같은_회의의_같은_일시_실패는_한_줄만_냅니다(caplog: Any) -> None:
+    """**일시 실패의 접기는 그대로입니다.** 5초 주기라 접지 않으면 로그가 이것만 남습니다."""
+    cursors = _FakeCursors([FeedPosition(NOTE, None)])
+    feed = _ScriptedFeed([LiveRetryableError("server 5xx"), LiveRetryableError("server 5xx")])
+    service = _service(feed, cursors)
+
+    await service.tick()
+    caplog.clear()
+    with caplog.at_level(logging.ERROR):
+        await service.tick()
+
+    assert caplog.records == []
+
+
+async def test_차단_전이가_앞선_일시_실패의_억제_항목을_버립니다(caplog: Any) -> None:
+    """**차단으로 끝난 회의는 성공 경로의 pop 을 못 만납니다.**
+
+    안 버리면 그 항목이 프로세스 수명 동안 남아서, 회의가 돌아와 같은 일시 실패를
+    다시 내도 접힌 채라 한 줄도 안 납니다.
+    """
+    cursors = _FakeCursors([FeedPosition(NOTE, None)])
+    feed = _ScriptedFeed(
+        [
+            LiveRetryableError("server 5xx"),
+            LiveAuthError("401"),
+            LiveRetryableError("server 5xx"),
+        ]
+    )
+    service = _service(feed, cursors)
+
+    await service.tick()
+    await service.tick()
+    caplog.clear()
+    with caplog.at_level(logging.ERROR):
+        await service.tick()
+
+    assert "후보 피드 소비를 격리했습니다" in caplog.text
+
+
 async def test_종결된_회의가_돌아와_다시_실패하면_로그가_다시_납니다(caplog: Any) -> None:
     """**차단 전이 로그는 접기를 안 탑니다.**
 
