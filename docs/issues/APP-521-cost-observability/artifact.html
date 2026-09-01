@@ -1,0 +1,228 @@
+<title>비용으로 가는 조인 키</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@400;500;600&family=IBM+Plex+Serif:wght@500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+  :root {
+    --paper:#f6f7f7; --raise:#ffffff; --ink:#141b21; --muted:#5c6a73; --line:#dfe4e6;
+    --accent:#0e6b76; --accent-soft:#e2eff0;
+    --pass:#2f7145; --pass-soft:#e4efe7;
+    --warn:#8a6410; --warn-soft:#f4ecda;
+    --undo:#8b4636; --undo-soft:#f6e6e2;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --paper:#10151a; --raise:#171e25; --ink:#e6ebee; --muted:#93a2ac; --line:#28323a;
+      --accent:#5fbcc6; --accent-soft:#16333a;
+      --pass:#7dc394; --pass-soft:#162b1e;
+      --warn:#d8b464; --warn-soft:#2e2716;
+      --undo:#d99a89; --undo-soft:#2f1d18;
+    }
+  }
+  :root[data-theme="dark"] {
+    --paper:#10151a; --raise:#171e25; --ink:#e6ebee; --muted:#93a2ac; --line:#28323a;
+    --accent:#5fbcc6; --accent-soft:#16333a;
+    --pass:#7dc394; --pass-soft:#162b1e;
+    --warn:#d8b464; --warn-soft:#2e2716;
+    --undo:#d99a89; --undo-soft:#2f1d18;
+  }
+  * { box-sizing:border-box; }
+  body {
+    background:var(--paper); color:var(--ink);
+    font-family:"IBM Plex Sans KR", system-ui, sans-serif;
+    line-height:1.75; font-size:16px;
+    padding:clamp(28px,5vw,72px) clamp(18px,5vw,40px);
+  }
+  .wrap { max-width:76ch; margin:0 auto; display:flex; flex-direction:column; gap:44px; }
+  .eyebrow {
+    font-family:"IBM Plex Mono", monospace; font-size:12px; letter-spacing:.14em;
+    text-transform:uppercase; color:var(--accent); margin:0 0 10px;
+  }
+  h1 {
+    font-family:"IBM Plex Serif", Georgia, serif; font-weight:600;
+    font-size:clamp(28px,4.4vw,40px); line-height:1.25; text-wrap:balance; margin:0 0 14px;
+  }
+  h2 {
+    font-family:"IBM Plex Serif", Georgia, serif; font-weight:600;
+    font-size:21px; margin:0 0 14px; text-wrap:balance;
+    padding-bottom:8px; border-bottom:1px solid var(--line);
+  }
+  p { margin:0 0 14px; }
+  p:last-child { margin-bottom:0; }
+  .lede { font-size:17.5px; color:var(--muted); margin:0; }
+  section { display:flex; flex-direction:column; }
+  code, .mono { font-family:"IBM Plex Mono", ui-monospace, monospace; font-size:.9em; }
+  code { background:var(--accent-soft); color:var(--ink); padding:1px 5px; border-radius:3px; }
+
+  .scroll { overflow-x:auto; }
+  table { border-collapse:collapse; width:100%; font-size:14.5px; }
+  th, td { text-align:left; padding:9px 12px; border-bottom:1px solid var(--line); vertical-align:top; }
+  th {
+    font-family:"IBM Plex Mono", monospace; font-size:11.5px; letter-spacing:.1em;
+    text-transform:uppercase; color:var(--muted); font-weight:500; white-space:nowrap;
+  }
+  td.shape { font-family:"IBM Plex Mono", monospace; font-size:12.5px; line-height:1.6; }
+
+  .verdict {
+    font-family:"IBM Plex Mono", monospace; font-size:11.5px; font-weight:500;
+    letter-spacing:.06em; padding:2px 8px; border-radius:99px; white-space:nowrap;
+    display:inline-block;
+  }
+  .verdict.ok { background:var(--pass-soft); color:var(--pass); }
+  .verdict.miss { background:var(--undo-soft); color:var(--undo); }
+
+  .line {
+    font-family:"IBM Plex Mono", monospace; font-size:12.5px; line-height:1.9;
+    background:var(--raise); border:1px solid var(--line); border-radius:6px;
+    padding:14px 16px; overflow-x:auto; white-space:pre; color:var(--muted);
+  }
+  .line b { color:var(--ink); font-weight:500; background:var(--accent-soft); padding:1px 4px; border-radius:3px; }
+
+  .grid { display:grid; gap:14px; grid-template-columns:repeat(auto-fit,minmax(230px,1fr)); }
+  .card {
+    background:var(--raise); border:1px solid var(--line); border-radius:6px; padding:16px 18px;
+    display:flex; flex-direction:column; gap:6px;
+  }
+  .card .k {
+    font-family:"IBM Plex Mono", monospace; font-size:11.5px; letter-spacing:.1em;
+    text-transform:uppercase; color:var(--accent);
+  }
+  .card .v { font-size:15px; line-height:1.65; }
+
+  .flow { display:flex; flex-direction:column; gap:10px; }
+  .flow .row { display:grid; grid-template-columns:auto 1fr; gap:16px; align-items:baseline; }
+  .flow .who {
+    font-family:"IBM Plex Mono", monospace; font-size:12px; color:var(--accent);
+    white-space:nowrap; padding-top:2px;
+  }
+  .flow .what { font-size:15px; line-height:1.7; }
+
+  ul { margin:0; padding-left:1.15em; display:flex; flex-direction:column; gap:8px; }
+  li { line-height:1.7; }
+
+  .note {
+    border-left:3px solid var(--warn); background:var(--warn-soft);
+    padding:12px 16px; border-radius:0 5px 5px 0; font-size:15px; line-height:1.7;
+  }
+  footer {
+    border-top:1px solid var(--line); padding-top:18px; color:var(--muted); font-size:14px;
+    display:flex; flex-wrap:wrap; gap:6px 22px;
+  }
+  :focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
+</style>
+
+<div class="wrap">
+
+  <header>
+    <p class="eyebrow">APP-521 · PRO-42 OpenRouter 게이트웨이 이관</p>
+    <h1>비용으로 가는 조인 키</h1>
+    <p class="lede">게이트웨이로 옮긴 뒤 “어느 자리가 얼마를 썼나”가 안 보였습니다. 비용을 실행 기록에 복제하는 대신, 나중에 이을 수 있는 열쇠 하나와 그 열쇠를 믿어도 되는지 알려주는 표시를 남겼습니다.</p>
+  </header>
+
+  <section>
+    <h2>왜 비용을 안 담았나</h2>
+    <p>게이트웨이는 호출마다 실제 청구액과 어느 upstream provider가 받았는지를 자기 기록에 영구 보관합니다. 우리가 실시간으로 복제할 이유가 없습니다. 반대로 <strong>그 호출이 채팅이었는지 분석이었는지는 게이트웨이가 모릅니다</strong> — 요청에 자리 라벨을 실어 보내도 게이트웨이 기록에는 안 남는 것을 확인했습니다.</p>
+    <p>그래서 실시간으로 비용을 잇는 두 길을 각각 재고 둘 다 접었습니다.</p>
+    <div class="grid">
+      <div class="card">
+        <span class="k">응답 훅으로 본문 읽기</span>
+        <span class="v">첫 조각이 0.77초에서 <strong>1.43초</strong>로 밀렸습니다. 훅이 본문을 다 읽은 뒤에야 나옵니다 — 계측이 채팅 스트리밍을 끊습니다.</span>
+      </div>
+      <div class="card">
+        <span class="k">턴 뒤에 <span class="mono">/generation</span> 조회</span>
+        <span class="v">2초 뒤 404, <strong>9.3초 뒤</strong> 성공. 배경 조회가 재시도 루프가 되고 결손이 흔해집니다.</span>
+      </div>
+      <div class="card">
+        <span class="k">호출 id만 남기기</span>
+        <span class="v">응답의 <span class="mono">id</span>가 게이트웨이의 <span class="mono">gen-</span> id 그대로 살아남습니다. 이것을 골랐습니다.</span>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <h2>실행 로그 줄이 달라진 곳</h2>
+    <p>이미 <code>feature</code>와 <code>run_key</code>가 있던 그 줄에 둘을 더했습니다. 자리와 게이트웨이 호출이 줄 하나로 이어집니다.</p>
+    <div class="line">실행 지표: feature=chat run_key=turn-9f2 … cache_read_tokens=1840 output_tokens=212
+            <b>unreadable_usage_calls=0</b> <b>provider_request_ids=gen-a1b2,gen-c3d4</b> tools=3 outcome=ok</div>
+    <p style="margin-top:14px">id를 접지 않습니다. 도구 이름은 열두 개를 넘으면 <code>+N</code>으로 접는데, id는 접는 순간 조인 키가 아니게 되어 목적을 잃습니다.</p>
+  </section>
+
+  <section>
+    <h2>0과 “못 읽음”을 가른 자리</h2>
+    <p>파서는 모르는 이름을 0으로 셌습니다. 캐시 토큰이 진짜 0인 것과 파서가 이름을 못 찾은 것이 로그에서 같은 모양이었습니다. 판정을 <strong>“usage가 없다”가 아니라 “값이 놓인 자리에 아는 이름이 하나도 없다”</strong>로 정의했습니다.</p>
+    <div class="scroll">
+      <table>
+        <thead>
+          <tr><th scope="col">받은 usage</th><th scope="col">판정</th><th scope="col">왜</th></tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td class="shape">없음 · <span class="mono">{}</span></td>
+            <td><span class="verdict miss">결손</span></td>
+            <td>사용량이 아예 안 왔습니다</td>
+          </tr>
+          <tr>
+            <td class="shape">{"input_tokens": 1000}</td>
+            <td><span class="verdict ok">정상</span></td>
+            <td>상세 자리가 아예 없는 것은 캐시를 안 쓴 호출입니다</td>
+          </tr>
+          <tr>
+            <td class="shape">{"input_tokens": 1000,<br> "input_token_details":<br>&nbsp;&nbsp;{"cache_read": 400}}</td>
+            <td><span class="verdict ok">정상</span></td>
+            <td>아는 이름으로 다 읽었습니다</td>
+          </tr>
+          <tr>
+            <td class="shape">{"input_tokens": 1000,<br> "input_token_details":<br>&nbsp;&nbsp;{"flex_cache_read": 400}}</td>
+            <td><span class="verdict miss">결손</span></td>
+            <td>자리에 값이 있는데 아는 이름이 하나도 없습니다</td>
+          </tr>
+          <tr>
+            <td class="shape">{"input_tokens": 1000,<br> "input_token_details": "이상함"}</td>
+            <td><span class="verdict miss">결손</span></td>
+            <td>같은 이유입니다. 매핑이 아닌 값을 빈 자리로 접지 않습니다</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="note" style="margin-top:18px">넷째 줄이 이 정의가 필요한 이유입니다. <code>langchain_openai</code>는 <code>service_tier</code>가 <code>flex</code>·<code>priority</code>면 <strong>상세 키에만</strong> 접두사를 붙입니다. <code>input_tokens</code>는 그대로 읽혀서 호출이 정상으로 보이고, 캐시 토큰만 조용히 0이 됩니다. “usage 부재”만 셌다면 이 호출은 결손으로 안 잡혔습니다.</div>
+    <p style="margin-top:14px">토큰 필드는 그대로 <code>int</code>입니다. 실행 하나가 호출 여럿을 누적하는 자리라, 넷 중 하나만 결손이어도 합계는 “없음”이 아니라 “일부 결손”입니다. 그래서 결손은 값이 아니라 <strong>호출 수</strong>입니다.</p>
+  </section>
+
+  <section>
+    <h2>어디를 건드렸나</h2>
+    <div class="flow">
+      <div class="row"><span class="who">usage.py</span><span class="what">판정이 사는 유일한 자리입니다. 부르는 쪽이 셋이라 밖에 두면 세 벌이 되고, 그중 하나가 낡으면 같은 응답을 자리마다 다르게 읽습니다</span></div>
+      <div class="row"><span class="who">metrics.py</span><span class="what">실행 하나가 낸 호출 id들과 결손 호출 수를 모읍니다</span></div>
+      <div class="row"><span class="who">report.py</span><span class="what">그 둘을 이미 있던 로그 줄에 냅니다</span></div>
+      <div class="row"><span class="who">호출 세 자리</span><span class="what">분석 섹션 · 채팅 오케스트레이터 · provider 노드가 응답 id를 같이 넘깁니다</span></div>
+      <div class="row"><span class="who">live_classifier.py</span><span class="what">live는 이미 <code>provider_request_id</code>를 내고 있었습니다. 결손 판정만 같은 줄에 더했습니다 — <code>service_tier</code>를 다시 켤 자리가 바로 여기입니다</span></div>
+    </div>
+  </section>
+
+  <section>
+    <h2>회귀를 막는 검사</h2>
+    <p>가장 값어치 있는 검사 하나는 <strong>우리 코드를 안 봅니다.</strong> 게이트웨이가 주는 모양의 raw usage를 <code>langchain_openai</code>의 실제 변환기에 통과시킨 뒤, 그 결과를 우리 파서가 캐시 읽기·쓰기로 읽는지 봅니다. 라이브러리가 이름을 바꾸면 지금은 조용히 0이 되는데, 이제 빨개집니다.</p>
+    <ul>
+      <li>파서 이름을 일부러 갈아 끼우고 돌려 그 검사가 실제로 실패하는 것을 확인했습니다</li>
+      <li>사용량을 못 받은 호출도 <strong>id는 남습니다</strong> — 비용이 게이트웨이에 있으므로 열쇠를 잃으면 안 됩니다</li>
+      <li>승인으로 실행이 조각나도 조각끼리 id를 안 섞습니다</li>
+      <li>id가 문자열이 아니어도 채팅·분석이 안 죽습니다. 계측이 본 기능을 끊으면 안 됩니다</li>
+      <li>파싱에 실패한 분석 호출의 id도 남습니다. 값은 이미 치렀습니다</li>
+    </ul>
+  </section>
+
+  <section>
+    <h2>다음 사람이 알아야 할 것</h2>
+    <ul>
+      <li><strong>비용과 upstream provider는 아직 우리 기록에 없습니다.</strong> 저장된 id로 게이트웨이 <span class="mono">/generation</span>을 배치 조회하는 것이 후속 관리자 대시보드의 입력입니다. 배치에서는 9.3초 전파 지연이 문제가 아닙니다</li>
+      <li><code>cache_hit_ratio</code>의 분모는 여전히 실행 안 호출의 합계입니다. 정의를 바꾸면 APP-517 기준선과의 비교가 끊깁니다</li>
+      <li>결손이 있는 실행도 Langfuse 캐시 비율 점수를 그대로 발행합니다. 로그 줄만 그 사실을 압니다</li>
+      <li>임베딩에는 호출 id가 안 붙습니다. <span class="mono">aembed_*</span>가 벡터만 돌려주어 id가 우리 코드에 닿지 않습니다</li>
+    </ul>
+  </section>
+
+  <footer>
+    <span>되돌리기: 커밋 되돌림. 계약도 저장소도 안 바뀌고 데이터가 남는 지점이 없습니다</span>
+  </footer>
+
+</div>
