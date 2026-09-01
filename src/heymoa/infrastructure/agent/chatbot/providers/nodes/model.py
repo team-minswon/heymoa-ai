@@ -59,7 +59,7 @@ def build_model_node(
             )
         if not isinstance(response, AIMessage):
             raise TypeError("채팅 모델이 AIMessage를 반환하지 않았습니다")
-        metrics.record_usage(response.usage_metadata)
+        metrics.record_usage(response.usage_metadata, response.id)
         # provider의 왕복도 사용자가 기다린 왕복입니다. 오케스트레이터와 같이 셉니다.
         if response.tool_calls:
             metrics.count_tool_batch()

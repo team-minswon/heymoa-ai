@@ -29,6 +29,13 @@ class GatewayUsage:
     reasoning_tokens: int = 0
     output_tokens: int = 0
 
+    unreadable: bool = False
+    """값이 놓인 자리에 우리가 아는 이름이 하나도 없었나입니다.
+
+    0 과 "못 읽음" 이 같은 모양이면 로그만 봐서 갈리지 않습니다. 위 토큰은 그대로
+    `int` 라, 이것이 켜진 호출의 토큰은 믿을 것이 못 됩니다.
+    """
+
 
 def normalize(usage: Mapping[str, Any] | None) -> GatewayUsage:
     given = usage or {}
@@ -40,14 +47,43 @@ def normalize(usage: Mapping[str, Any] | None) -> GatewayUsage:
         cache_write_tokens=_first_count(input_details, _CACHE_WRITE),
         reasoning_tokens=_first_count(output_details, _REASONING),
         output_tokens=_first_count(given, _OUTPUT),
+        unreadable=_unreadable(given, input_details, output_details),
     )
 
 
+def _unreadable(
+    given: Mapping[str, Any],
+    input_details: Mapping[str, Any],
+    output_details: Mapping[str, Any],
+) -> bool:
+    """값이 놓인 자리 셋을 각각 봅니다. 사용량 자체가 비면 결손입니다.
+
+    **자리가 아예 비어 있는 것은 결손이 아닙니다** — 캐시를 안 쓴 호출입니다.
+    """
+    if not given:
+        return True
+    return (
+        _unread(given, _INPUT + _OUTPUT)
+        or _unread(input_details, _CACHE_READ + _CACHE_WRITE)
+        or _unread(output_details, _REASONING)
+    )
+
+
+def _unread(place: Mapping[str, Any], names: tuple[str, ...]) -> bool:
+    return bool(place) and not any(name in place for name in names)
+
+
 def _first_mapping(given: Mapping[str, Any], names: tuple[str, ...]) -> Mapping[str, Any]:
+    """상세가 놓인 자리입니다. 자리가 비면 빈 매핑입니다.
+
+    매핑이 아닌 값이 놓였으면 그 값을 그대로 감싸 돌려줍니다 — 아는 이름이 하나도 없는
+    자리로 남아서 결손 판정에 걸립니다.
+    """
     for name in names:
         value = given.get(name)
-        if isinstance(value, Mapping):
-            return value
+        if value is None:
+            continue
+        return value if isinstance(value, Mapping) else {name: value}
     return {}
 
 

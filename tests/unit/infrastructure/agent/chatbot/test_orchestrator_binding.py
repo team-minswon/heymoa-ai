@@ -55,6 +55,7 @@ class _Model:
     async def ainvoke(self, messages: Any, config: Any = None) -> Any:
         return AIMessage(
             content="답입니다",
+            id="gen-1",
             tool_calls=[
                 {"name": "notes_read", "args": {"note_id": f"n{index}"}, "id": f"c{index}"}
                 for index in range(self._calls)
@@ -145,3 +146,12 @@ async def test_도구를_안_부른_응답은_왕복이_아니다() -> None:
     await _answered(0, runtime)
 
     assert runtime.context.metrics.tool_batches == 0
+
+
+async def test_게이트웨이_호출_id를_실행_지표에_남긴다() -> None:
+    """비용은 게이트웨이가 갖고 있습니다. 이 값이 그 기록으로 가는 열쇠입니다."""
+    runtime = _runtime()
+
+    await _answered(0, runtime)
+
+    assert runtime.context.metrics.provider_request_ids == ["gen-1"]

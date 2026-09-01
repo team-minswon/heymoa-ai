@@ -155,7 +155,8 @@ def build_section_node(
                     _trace(section.key, attempt, runtime.context.run_key),
                 )
         # 응답 값이 어떻든 부른 값은 치렀습니다. 파싱 실패로 던지기 전에 먼저 셉니다.
-        metrics.record_usage(getattr(_raw(response), "usage_metadata", None))
+        raw = _raw(response)
+        metrics.record_usage(getattr(raw, "usage_metadata", None), getattr(raw, "id", None))
         parsed = _parsed(response)
         items = _resolve(parsed, section.key, runtime.context, limits)
         if len(parsed.items) >= limits.max_items:

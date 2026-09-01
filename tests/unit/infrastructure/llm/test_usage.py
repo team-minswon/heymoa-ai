@@ -91,3 +91,67 @@ def test_상세가_없으면_캐시를_0으로_센다() -> None:
 
 def test_상세가_매핑이_아니면_0으로_센다() -> None:
     assert normalize({"input_tokens_details": None}).cache_read_tokens == 0
+
+
+def test_라이브러리_변환기를_지난_캐시_토큰을_읽는다() -> None:
+    """게이트웨이가 준 raw usage 가 우리 파서에 닿을 때까지 이름이 유지되는가.
+
+    우리가 만든 dict 만 넣으면 라이브러리가 이름을 바꿔도 안 빨개집니다. 그래서 실제
+    변환기를 지나게 합니다 — 그 자리가 공개면이 아니라 private 함수뿐입니다.
+    """
+    from langchain_openai.chat_models.base import _create_usage_metadata_responses
+
+    converted = _create_usage_metadata_responses(
+        {
+            "input_tokens": 1000,
+            "input_tokens_details": {"cached_tokens": 400, "cache_write_tokens": 100},
+            "output_tokens": 30,
+            "output_tokens_details": {"reasoning_tokens": 20},
+        }
+    )
+    counted = normalize(dict(converted))
+
+    assert (counted.cache_read_tokens, counted.cache_write_tokens) == (400, 100)
+
+
+def test_사용량이_없으면_결손이다() -> None:
+    """0 과 "못 읽음" 이 같은 모양이면 로그만 봐서 갈리지 않습니다."""
+    assert normalize(None).unreadable
+
+
+def test_아는_이름으로_다_읽으면_결손이_아니다() -> None:
+    usage = {
+        "input_tokens": 1000,
+        "input_token_details": {"cache_read": 400},
+        "output_tokens": 30,
+    }
+
+    assert not normalize(usage).unreadable
+
+
+def test_상세가_아예_없으면_결손이_아니다() -> None:
+    """캐시를 안 쓴 호출입니다. 자리가 비어 있는 것과 못 읽은 것은 다릅니다."""
+    assert not normalize({"input_tokens": 1000}).unreadable
+
+
+def test_상세에_아는_이름이_하나도_없으면_결손이다() -> None:
+    """`service_tier` 접두사가 붙는 자리입니다. 토큰은 멀쩡히 읽히고 캐시만 0 이 됩니다."""
+    usage = {"input_tokens": 1000, "input_token_details": {"flex_cache_read": 400}}
+
+    assert normalize(usage).unreadable
+
+
+def test_최상위에_아는_이름이_하나도_없으면_결손이다() -> None:
+    assert normalize({"tokens_used": 1000}).unreadable
+
+
+def test_빈_사용량도_결손이다() -> None:
+    """`None` 과 `{}` 는 같은 뜻입니다 — 게이트웨이가 사용량을 아예 안 준 호출입니다."""
+    assert normalize({}).unreadable
+
+
+def test_상세_자리에_매핑이_아닌_값이_오면_결손이다() -> None:
+    """자리가 비어 있는 것이 아니라 우리가 못 읽는 모양이 놓인 것입니다."""
+    usage = {"input_tokens": 1000, "input_tokens_details": "이상함"}
+
+    assert normalize(usage).unreadable
