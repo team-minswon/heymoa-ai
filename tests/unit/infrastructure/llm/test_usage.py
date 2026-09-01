@@ -112,3 +112,34 @@ def test_라이브러리_변환기를_지난_캐시_토큰을_읽는다() -> Non
     counted = normalize(dict(converted))
 
     assert (counted.cache_read_tokens, counted.cache_write_tokens) == (400, 100)
+
+
+def test_사용량이_없으면_결손이다() -> None:
+    """0 과 "못 읽음" 이 같은 모양이면 로그만 봐서 갈리지 않습니다."""
+    assert normalize(None).unreadable
+
+
+def test_아는_이름으로_다_읽으면_결손이_아니다() -> None:
+    usage = {
+        "input_tokens": 1000,
+        "input_token_details": {"cache_read": 400},
+        "output_tokens": 30,
+    }
+
+    assert not normalize(usage).unreadable
+
+
+def test_상세가_아예_없으면_결손이_아니다() -> None:
+    """캐시를 안 쓴 호출입니다. 자리가 비어 있는 것과 못 읽은 것은 다릅니다."""
+    assert not normalize({"input_tokens": 1000}).unreadable
+
+
+def test_상세에_아는_이름이_하나도_없으면_결손이다() -> None:
+    """`service_tier` 접두사가 붙는 자리입니다. 토큰은 멀쩡히 읽히고 캐시만 0 이 됩니다."""
+    usage = {"input_tokens": 1000, "input_token_details": {"flex_cache_read": 400}}
+
+    assert normalize(usage).unreadable
+
+
+def test_최상위에_아는_이름이_하나도_없으면_결손이다() -> None:
+    assert normalize({"tokens_used": 1000}).unreadable
