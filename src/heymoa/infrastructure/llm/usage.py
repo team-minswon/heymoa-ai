@@ -74,10 +74,16 @@ def _unread(place: Mapping[str, Any], names: tuple[str, ...]) -> bool:
 
 
 def _first_mapping(given: Mapping[str, Any], names: tuple[str, ...]) -> Mapping[str, Any]:
+    """상세가 놓인 자리입니다. 자리가 비면 빈 매핑입니다.
+
+    매핑이 아닌 값이 놓였으면 그 값을 그대로 감싸 돌려줍니다 — 아는 이름이 하나도 없는
+    자리로 남아서 결손 판정에 걸립니다.
+    """
     for name in names:
         value = given.get(name)
-        if isinstance(value, Mapping):
-            return value
+        if value is None:
+            continue
+        return value if isinstance(value, Mapping) else {name: value}
     return {}
 
 

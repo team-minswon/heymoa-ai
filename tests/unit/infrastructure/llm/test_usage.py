@@ -148,3 +148,10 @@ def test_최상위에_아는_이름이_하나도_없으면_결손이다() -> Non
 def test_빈_사용량도_결손이다() -> None:
     """`None` 과 `{}` 는 같은 뜻입니다 — 게이트웨이가 사용량을 아예 안 준 호출입니다."""
     assert normalize({}).unreadable
+
+
+def test_상세_자리에_매핑이_아닌_값이_오면_결손이다() -> None:
+    """자리가 비어 있는 것이 아니라 우리가 못 읽는 모양이 놓인 것입니다."""
+    usage = {"input_tokens": 1000, "input_tokens_details": "이상함"}
+
+    assert normalize(usage).unreadable
