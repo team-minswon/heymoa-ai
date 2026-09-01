@@ -148,3 +148,13 @@ async def test_provider의_마지막_정리_응답은_왕복이_아니다() -> N
     await _call(AIMessage(content="이슈를 만들었습니다"), runtime)
 
     assert runtime.context.metrics.tool_batches == 0
+
+
+@pytest.mark.asyncio
+async def test_provider의_게이트웨이_호출_id도_남는다() -> None:
+    """핸드오프 턴이 낸 호출도 같은 실행의 비용입니다. 여기서 빠지면 그 몫이 안 잡힙니다."""
+    runtime = _runtime()
+
+    await _call(AIMessage(content="다 만들었습니다", id="gen-2"), runtime)
+
+    assert runtime.context.metrics.provider_request_ids == ["gen-2"]

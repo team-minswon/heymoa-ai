@@ -303,3 +303,27 @@ async def test_파싱_실패는_다시_부를_수_있는_예외로_올라간다(
 
     with pytest.raises(OutputParserException):
         await _items(broken)
+
+
+async def test_파싱에_실패한_호출의_id도_남는다() -> None:
+    """**응답 값이 어떻든 부른 값은 치렀습니다.**
+
+    실패한 호출이 비용 귀속에서 빠지면, 게이트웨이 기록의 그 호출을 아무 자리에도
+    못 붙입니다. 재시도로 값을 두 번 치르는 자리라 오히려 여기가 봐야 할 자리입니다.
+    """
+    broken = {
+        **reply("무시됩니다", response_id="gen-1"),
+        "parsed": None,
+        "parsing_error": OutputParserException("어긋났습니다"),
+    }
+    node = build_section_node(SECTION, _Model(broken), Prompts(), limits(retry=0))  # type: ignore[arg-type]
+    context = AnalysisContext(
+        run_key="r-1",
+        metrics=TurnMetrics(feature=ANALYSIS, run_key="r-1"),
+        segment_ids=TABLE,
+    )
+
+    with pytest.raises(OutputParserException):
+        await node({TRANSCRIPT: "회의 전사"}, Runtime(context=context))
+
+    assert context.metrics.provider_request_ids == ["gen-1"]

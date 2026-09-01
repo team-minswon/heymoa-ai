@@ -17,18 +17,20 @@ __all__ = ["Structured", "StructuredChatModel", "reply"]
 class _Raw:
     """토큰 사용량이 실려 오는 원본 메시지 자리입니다."""
 
-    def __init__(self, usage: dict[str, Any] | None) -> None:
+    def __init__(self, usage: dict[str, Any] | None, response_id: str | None = None) -> None:
         self.usage_metadata = usage
+        self.id = response_id
 
 
 def reply(
     *contents: str,
     evidence: Sequence[int] = (),
     usage: dict[str, Any] | None = None,
+    response_id: str | None = None,
 ) -> dict[str, Any]:
     """`include_raw=True`가 내는 응답입니다. `evidence`는 모든 항목이 같이 씁니다."""
     return {
-        "raw": _Raw(usage),
+        "raw": _Raw(usage, response_id),
         "parsed": SectionItems(
             items=[
                 {"content": content, "evidence": list(evidence), "source_candidates": []}

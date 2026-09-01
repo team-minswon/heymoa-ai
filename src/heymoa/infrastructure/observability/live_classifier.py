@@ -8,7 +8,7 @@ from opentelemetry.metrics import Meter
 
 from heymoa.application.dto.live_context import ClassificationResult
 from heymoa.domain.value_objects.live_context import DropReason
-from heymoa.infrastructure.llm.usage import normalize
+from heymoa.infrastructure.llm.usage import GatewayUsage, normalize
 
 logger = logging.getLogger(__name__)
 
@@ -125,12 +125,13 @@ class LiveClassifierObserver:
         error_type: str | None,
     ) -> None:
         try:
-            tokens = _tokens(usage)
+            counted = normalize(usage)
+            tokens = _tokens(counted)
             logger.info(
                 "실시간 classifier 호출: run_key=%s call=%s model_version=%s provider_request_id=%s "
                 "model_ms=%s model_calls=1 input_tokens=%d cache_read_tokens=%d "
                 "cache_write_tokens=%d reasoning_tokens=%d output_tokens=%d "
-                "outcome=%s error_type=%s",
+                "usage_unreadable=%s outcome=%s error_type=%s",
                 run_key,
                 call,
                 model_version,
@@ -141,6 +142,7 @@ class LiveClassifierObserver:
                 tokens["cache_write"],
                 tokens["reasoning"],
                 tokens["output"],
+                counted.unreadable,
                 outcome,
                 error_type or "none",
             )
@@ -166,8 +168,7 @@ def _reasons(counted: Counter[DropReason]) -> str:
     return " ".join(f"{reason.value.lower()}={n}" for reason, n in sorted(counted.items()))
 
 
-def _tokens(usage: Mapping[str, Any] | None) -> dict[str, int]:
-    counted = normalize(usage)
+def _tokens(counted: GatewayUsage) -> dict[str, int]:
     return {
         "input": counted.input_tokens,
         "cache_read": counted.cache_read_tokens,
@@ -175,14 +176,3 @@ def _tokens(usage: Mapping[str, Any] | None) -> dict[str, int]:
         "reasoning": counted.reasoning_tokens,
         "output": counted.output_tokens,
     }
-
-
-def _detail(value: Any, key: str) -> int:
-    return _count(value.get(key)) if isinstance(value, Mapping) else 0
-
-
-def _count(value: Any) -> int:
-    try:
-        return max(0, int(value))
-    except (TypeError, ValueError):
-        return 0

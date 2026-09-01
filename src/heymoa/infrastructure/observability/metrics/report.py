@@ -35,6 +35,7 @@ def _emit(metrics: TurnMetrics) -> None:
         " approval_wait_ms=%d residual_ms=%d prefill_tokens=%d cache_read_tokens=%d"
         " cache_write_tokens=%d reasoning_tokens=%d output_tokens=%d dropped_unknown=%d"
         " dropped_duplicated=%d dropped_overflowed=%d saturated_sections=%d"
+        " unreadable_usage_calls=%d provider_request_ids=%s"
         " events=%d tools=%d tool_batches=%d"
         " tool_seq=%s tool_repeats=%d refusals=%d outcome=%s",
         metrics.feature,
@@ -55,6 +56,8 @@ def _emit(metrics: TurnMetrics) -> None:
         metrics.dropped_duplicated,
         metrics.dropped_overflowed,
         metrics.saturated_sections,
+        metrics.unreadable_usage_calls,
+        _request_ids(metrics),
         metrics.events,
         metrics.tools,
         metrics.tool_batches,
@@ -64,6 +67,11 @@ def _emit(metrics: TurnMetrics) -> None:
         metrics.outcome,
     )
     _score(metrics, total)
+
+
+def _request_ids(metrics: TurnMetrics) -> str:
+    """`gen-1,gen-2`처럼 냅니다. **도구 이름과 달리 접지 않습니다** — 접으면 조인 키가 아닙니다."""
+    return ",".join(metrics.provider_request_ids) or NONE
 
 
 def _sequence(metrics: TurnMetrics) -> str:
