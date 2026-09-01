@@ -145,23 +145,25 @@ footer { margin-top: 48px; color: var(--muted); font-size: 13px; border-top: 1px
     <tr><td>차단 주기의 로그에 세운 lane 상태가 실린다</td><td class="mono">pytest test_candidate_feed.py -k "차단_전이"</td><td class="pass">3 passed</td></tr>
     <tr><td>일시 실패 로그는 그대로 남아 둘이 구분된다</td><td class="mono">pytest -k "일시_실패" · grep "격리했습니다" src</td><td class="pass">1 passed · 1줄</td></tr>
     <tr><td>주석이 없는 resume 경로를 안 가리킨다</td><td class="mono">grep -rn "resume 경로도 공유" src tests</td><td class="pass">0줄</td></tr>
-    <tr><td>짝의 목표 세 건이 초록으로 돌아온다</td><td class="mono">pytest -m "pair and not eval"</td><td class="pass">14 passed</td></tr>
+    <tr><td>짝의 목표 세 건이 빨강→초록</td><td class="mono">pytest -m "pair and not eval"</td><td class="pass">14 passed</td></tr>
     <tr><td>검사 넷</td><td class="mono">ruff · mypy · lint-imports · pytest</td><td class="pass">2252 passed</td></tr>
   </table>
   </div>
-  <p class="lede"><b>이미지를 다시 굽자 세 건이 그대로 초록이 됐습니다</b> — <code>test_auth_recovery</code> 둘과 <code>test_live_lane::test_lane은_활성으로_남습니다</code>. 코드가 아니라 환경이 원인이었다는 것이 이렇게 확인됐습니다.</p>
+  <p class="lede"><b>이 커밋의 검증은 단위 검사가 합니다.</b> 짝은 이 변경을 검증하지 않았습니다 — 짝의 <code>ai</code> 컨테이너는 <code>compose.pair.yml</code> 에 <code>build:</code> 가 없어 낡은 <code>heymoa-ai:local</code> 을 그대로 쓰고, 그 이미지에 이번 커밋이 안 들어 있습니다.</p>
+  <p class="lede">짝이 보여준 것은 따로 있습니다. <b><code>heymoa-app:local</code> 하나만 다시 구웠더니 세 건이 빨강→초록이 됐습니다</b> — 변수를 하나만 바꾼 실험이라, 그 빨강의 원인이 낡은 server 이미지였다는 것이 이것으로 확정됩니다.</p>
 
   <h2>짝에서 새로 드러난 선행 결함</h2>
   <div class="cards">
     <div class="card warn"><b><code>test_concurrency_clamp</code> 이 빨갛습니다 — 이 PR 과 무관합니다</b>
-      <p>동시 실행 상한 clamp 경고(<code>configured=99 capped=5 pool=15</code>)가 ai 기동 로그에 아예 안 납니다. base <code>proj-42</code> <code>8c29764</code>(이 PR 의 커밋이 하나도 없는 자리)에서 같은 검사를 단독으로 돌려 <b>동일하게 실패</b>하는 것을 확인했습니다. 조립이 시험용 manifest 를 안 받고 있거나 풀 용량이 바뀌어 자를 것이 없어진 것이고, 어느 쪽이든 <b>지금 그 자리는 아무것도 안 지키고 있습니다.</b> 별건 이슈입니다.</p></div>
+      <p>base <code>proj-42</code> <code>8c29764</code>(이 PR 의 커밋이 하나도 없는 자리)에서 단독으로 돌려 <b>동일하게 실패</b>하는 것을 확인했고, 원인까지 갈랐습니다. 컨테이너 안에 <code>POLICY_MANIFEST_PATH</code> 와 <code>pair.yml</code>(<code>max_concurrency: 99</code>)이 <b>둘 다 제대로 있는데</b>, 낡은 <code>heymoa-ai:local</code> 이라 <b>그 환경변수를 읽는 설정 자체가 없습니다</b>(APP-518 이 들여온 통로). 그래서 패키지 기본값 <code>4</code> 가 쓰이고 <code>4 &lt;= 5</code> 라 자를 것이 없어 경고가 정상적으로 안 납니다.</p></div>
+    <div class="card warn"><b>따라서 짝은 시험용 정책을 받지 않는 상태로 돕니다</b>
+      <p>clamp 만이 아니라 <code>pair.yml</code> 이 덮는 값 전부가 그렇습니다. 고칠 자리는 <code>infra/compose.pair.yml</code> 의 <code>ai</code> 서비스이고 이 이슈 범위 밖이라 기록만 남깁니다.</p></div>
   </div>
 
   <h2>다음</h2>
   <ul>
-    <li><b>짝이 낡은 이미지를 조용히 쓰는 것</b> — 이번 빨강 셋의 원인이지만 층이 다릅니다(<code>infra/compose.pair.yml</code> · <code>tests/e2e/pair/conftest.py</code>). 별건 이슈로 팹니다. 계약 vocabulary 를 잡으라고 있는 검사가 낡은 계약을 재고 있었습니다</li>
+    <li><b>짝이 양쪽 이미지를 낡은 채로 씁니다</b> — <code>heymoa-app:local</code> 과 <code>heymoa-ai:local</code> 둘 다입니다. 이미지가 <b>없으면</b> 크게 실패하지만 <b>낡으면</b> 통과합니다. 이번 빨강 셋도, clamp 결함도 여기서 나왔습니다</li>
     <li><b>막힌 lane 의 지속 관측</b> — <code>live_context_progress</code> 에 시각 컬럼이 생기면 그때 답니다</li>
-    <li><b><code>test_concurrency_clamp</code> 의 선행 실패</b> — 위 표의 결함입니다. base 에서 재현했습니다</li>
   </ul>
 
   <footer>
