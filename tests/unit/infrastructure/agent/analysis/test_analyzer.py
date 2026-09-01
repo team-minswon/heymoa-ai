@@ -38,7 +38,7 @@ class _Model(Structured):
         self._seen.append(config)
         if self._error is not None:
             raise self._error
-        return reply(f"{self._key} 결과", usage=USAGE)
+        return reply(f"{self._key} 결과", usage=USAGE, response_id=f"gen-{self._key}")
 
 
 class _Registry:
@@ -199,3 +199,18 @@ async def test_재시도한_섹션이_있으면_경고를_남긴다(caplog: pyte
         await analyzer.analyze(TRANSCRIPT, run_key="r-1")
 
     assert any("재시도한 섹션" in record.getMessage() for record in caplog.records)
+
+
+async def test_섹션마다의_게이트웨이_호출_id가_한_줄에_모인다(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """섹션 셋이 각각 호출입니다. 하나라도 빠지면 그 실행의 비용을 다 못 셉니다."""
+    analyzer, _ = _analyzer()
+
+    with caplog.at_level(logging.INFO):
+        await analyzer.analyze(TRANSCRIPT, run_key="r-1")
+
+    line = next(r.getMessage() for r in caplog.records if "실행 지표" in r.getMessage())
+    ids = line.split("provider_request_ids=")[1].split()[0]
+
+    assert sorted(ids.split(",")) == sorted(f"gen-{key}" for key in SECTION_KEYS)

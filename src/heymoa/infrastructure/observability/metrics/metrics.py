@@ -72,6 +72,16 @@ class TurnMetrics:
     output_tokens: int = 0
     """모델이 낸 토큰 전부입니다. 추론 몫과 겹칠 수 있어서 둘을 따로 남깁니다."""
 
+    provider_request_ids: list[str] = field(default_factory=list)
+    """이 실행이 낸 게이트웨이 호출의 id입니다. 부른 순서대로 쌓입니다.
+
+    비용과 upstream provider는 게이트웨이가 갖고 있고, 그 호출이 어느 자리였는지는
+    우리만 압니다. 두 기록을 잇는 것이 이 값 하나뿐이라 접지 않습니다.
+    """
+
+    unreadable_usage_calls: int = 0
+    """사용량을 못 읽은 호출의 수입니다. 0보다 크면 위 토큰 합계를 믿으면 안 됩니다."""
+
     items: int = 0
     evidence: int = 0
     """뽑은 항목 수와 거기 붙은 근거 수입니다. 분석만 씁니다.
@@ -174,14 +184,22 @@ class TurnMetrics:
             self.first_output = time.perf_counter()
             self.ttft_stages = dict(self.stages)
 
-    def record_usage(self, usage: Mapping[str, Any] | None) -> None:
+    def record_usage(
+        self, usage: Mapping[str, Any] | None, provider_request_id: str | None = None
+    ) -> None:
         """이 호출이 쓴 프리필과 그중 캐시에서 읽은 몫, 내놓은 출력 토큰을 더합니다.
 
-        provider마다 안 주는 값이 있어서 없으면 0으로 셉니다.
+        provider마다 안 주는 값이 있어서 없으면 0으로 셉니다. 대신 못 읽은 호출은
+        따로 세어서, 0이 진짜 0인지 파서가 이름을 못 찾은 것인지 갈리게 합니다.
+
+        `provider_request_id`는 게이트웨이가 이 호출에 붙인 id입니다. 사용량이 없어도
+        남깁니다 — 비용은 게이트웨이가 갖고 있고 이 값이 그리로 가는 열쇠입니다.
         """
-        if not usage:
-            return
+        if provider_request_id:
+            self.provider_request_ids.append(provider_request_id)
         counted = normalize(usage)
+        if counted.unreadable:
+            self.unreadable_usage_calls += 1
         self.prefill_tokens += counted.input_tokens
         self.cache_read_tokens += counted.cache_read_tokens
         self.cache_write_tokens += counted.cache_write_tokens

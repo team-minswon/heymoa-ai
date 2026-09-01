@@ -26,6 +26,7 @@ from heymoa.infrastructure.observability import (
     TurnMetrics,
     measure,
 )
+from heymoa.infrastructure.observability.metrics.names import NONE
 
 
 class _Client:
@@ -872,3 +873,44 @@ def test_세션이_없으면_그_키를_아예_안_싣는다() -> None:
     """빈 문자열을 실으면 세션 없는 실행이 전부 한 세션으로 뭉칩니다."""
     with measure(ANALYSIS, "run-1", []) as metrics:
         assert "langfuse_session_id" not in metrics.as_metadata()
+
+
+def test_호출_id가_순서대로_로그_한_줄에_실린다(caplog: pytest.LogCaptureFixture) -> None:
+    """이 줄의 `feature`·`run_key` 와 게이트웨이 기록을 잇는 유일한 열쇠입니다."""
+    with caplog.at_level(logging.INFO), measure(CHAT, "chat-1", []) as metrics:
+        metrics.record_usage({"input_tokens": 10}, "gen-1")
+        metrics.record_usage({"input_tokens": 10}, "gen-2")
+
+    assert _fields(caplog)["provider_request_ids"] == "gen-1,gen-2"
+
+
+def test_호출_id를_접지_않는다(caplog: pytest.LogCaptureFixture) -> None:
+    """도구 이름과 다릅니다. 접는 순간 조인 키가 아니게 됩니다."""
+    with caplog.at_level(logging.INFO), measure(CHAT, "chat-1", []) as metrics:
+        for index in range(SEQUENCE_LIMIT + 5):
+            metrics.record_usage({"input_tokens": 10}, f"gen-{index}")
+
+    assert len(_fields(caplog)["provider_request_ids"].split(",")) == SEQUENCE_LIMIT + 5
+
+
+def test_호출_id가_없으면_없음으로_남는다(caplog: pytest.LogCaptureFixture) -> None:
+    with caplog.at_level(logging.INFO), measure(CHAT, "chat-1", []):
+        pass
+
+    assert _fields(caplog)["provider_request_ids"] == NONE
+
+
+def test_사용량을_못_읽은_호출_수를_로그_한_줄에_낸다(caplog: pytest.LogCaptureFixture) -> None:
+    """0 보다 크면 그 실행의 토큰 합계를 믿으면 안 된다는 뜻입니다."""
+    with caplog.at_level(logging.INFO), measure(CHAT, "chat-1", []) as metrics:
+        metrics.record_usage({"input_tokens": 10, "input_token_details": {"cache_read": 4}})
+        metrics.record_usage({"input_tokens": 10, "input_token_details": {"flex_cache_read": 4}})
+
+    assert _fields(caplog)["unreadable_usage_calls"] == "1"
+
+
+def test_사용량이_없는_호출도_결손으로_센다(caplog: pytest.LogCaptureFixture) -> None:
+    with caplog.at_level(logging.INFO), measure(CHAT, "chat-1", []) as metrics:
+        metrics.record_usage(None, "gen-1")
+
+    assert _fields(caplog)["unreadable_usage_calls"] == "1"

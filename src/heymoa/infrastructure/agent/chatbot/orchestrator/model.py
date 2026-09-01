@@ -67,7 +67,7 @@ def build_model_node(
             )
         if not isinstance(response, AIMessage):
             raise TypeError("채팅 모델이 AIMessage를 반환하지 않았습니다")
-        metrics.record_usage(response.usage_metadata)
+        metrics.record_usage(response.usage_metadata, response.id)
         # 이 응답이 도구를 부르면 왕복이 하나 더 붙습니다. 호출이 몇 개든 하나입니다.
         if response.tool_calls:
             metrics.count_tool_batch()
