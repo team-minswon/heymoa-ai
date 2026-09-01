@@ -130,7 +130,7 @@ class CandidateFeedService:
         except LiveContractError as error:
             # **피드만 멈추면 안 됩니다.** 그 회의의 후보가 색인에 안 쌓이는데 cycle 은
             # 계속 돌아서, 낡은 색인으로 고른 shortlist 가 신선도 제외와 CREATE 중복을
-            # 조용히 쌓습니다. dispatch 와 같은 전이라 resume 경로도 공유합니다.
+            # 조용히 쌓습니다. 이 lane 을 되살리는 경로는 없습니다 — 배포로만 풀립니다.
             return await self._blocked(position, LaneStatus.BLOCKED_CONTRACT, error)
         except Exception as error:  # noqa: BLE001 — 일시 실패는 다음 주기가 다시 받습니다
             self._log_isolated(position.note_id, error)
@@ -141,11 +141,17 @@ class CandidateFeedService:
     async def _blocked(
         self, position: FeedPosition, status: LaneStatus, error: Exception
     ) -> FeedNoteReport:
-        self._log_isolated(position.note_id, error)
-        await self._progress.block_lane(position.note_id, status, type(error).__name__)
-        # **종결 전이에서도 접기 상태를 버립니다.** 성공 경로의 pop 을 못 만나는 자리라,
-        # 안 지우면 그 항목이 프로세스 수명 동안 남습니다. lane 이 되살아나 같은 실패를
-        # 다시 내면 그때는 로그가 나야 합니다.
+        error_type = type(error).__name__
+        # **접기를 안 탑니다.** 회의당 한 번이고, 그 뒤 그 회의는 `active()` 에서 빠집니다.
+        logger.error(
+            "후보 피드가 실시간 lane 을 세웠습니다: lane_status=%s error_type=%s",
+            status,
+            error_type,
+            extra={"note_id": str(position.note_id)},
+        )
+        await self._progress.block_lane(position.note_id, status, error_type)
+        # 앞선 일시 실패가 남긴 억제 항목을 버립니다. 성공 경로의 pop 을 못 만나는 자리라
+        # 안 지우면 그 항목이 프로세스 수명 동안 남습니다.
         self._repeated.pop(str(position.note_id), None)
         return _failed(position, error)
 

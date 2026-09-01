@@ -358,7 +358,7 @@ async def test_계약_위반은_lane을_세웁니다() -> None:
     """**피드만 멈추면 dispatch 가 낡은 색인으로 계속 분류합니다.**
 
     그 회의의 후보가 색인에 안 쌓이는데 cycle 은 계속 도니까, 신선도 제외와 CREATE
-    중복이 조용히 쌓입니다. dispatch 와 같은 전이를 써서 resume 경로도 공유합니다.
+    중복이 조용히 쌓입니다. 이렇게 선 lane 을 되살리는 경로는 없고 배포로만 풀립니다.
     """
     cursors = _FakeCursors([FeedPosition(NOTE, None)])
     feed = _ScriptedFeed([LiveContractError("응답이 계약과 다릅니다")])
@@ -375,6 +375,17 @@ async def test_계약_위반을_error_type으로_보고합니다() -> None:
     report = await _service(feed, cursors).tick()
 
     assert report.notes[0].error_type == "LiveContractError"
+
+
+async def test_차단_전이_로그가_세운_lane_상태를_싣습니다(caplog: Any) -> None:
+    """**무엇이 멈췄는지가 그 한 줄에 있어야 합니다.** 뒤 로그와 손으로 이어붙이지 않습니다."""
+    cursors = _FakeCursors([FeedPosition(NOTE, None)])
+    feed = _ScriptedFeed([LiveContractError("응답이 계약과 다릅니다")])
+
+    with caplog.at_level(logging.ERROR):
+        await _service(feed, cursors).tick()
+
+    assert "lane_status=BLOCKED_CONTRACT" in caplog.text
 
 
 async def test_일시_실패는_멈추지_않고_다음_주기에_다시_받습니다() -> None:
@@ -457,10 +468,10 @@ async def test_오류_처리_실패를_그_회의의_error_type으로_접습니�
 
 
 async def test_종결된_회의가_돌아와_다시_실패하면_로그가_다시_납니다(caplog: Any) -> None:
-    """**종결 전이에 억제 항목이 남습니다.**
+    """**차단 전이 로그는 접기를 안 탑니다.**
 
-    404·차단으로 끝난 회의는 성공 경로의 pop 을 못 만나서, 그 항목이 프로세스 수명 동안
-    쌓입니다. lane 이 되살아나 같은 실패를 다시 내도 접힌 채라 로그가 안 납니다.
+    lane 을 세운 사실은 회의당 한 번뿐이라 묻히면 안 됩니다. 같은 실패가 다시 와도
+    일시 실패처럼 접지 않고 그때마다 냅니다.
     """
     cursors = _FakeCursors([FeedPosition(NOTE, None)])
     feed = _ScriptedFeed([LiveSnapshotStoppedError("404"), LiveSnapshotStoppedError("404")])
