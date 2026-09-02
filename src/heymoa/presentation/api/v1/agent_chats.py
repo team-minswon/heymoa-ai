@@ -15,7 +15,7 @@ from heymoa.presentation.api.v1.router import internal_router
 from heymoa.presentation.dependencies import ChatDep, StreamingDep
 from heymoa.presentation.schemas.chat import AgentChatMessageRequest, ResolveToolApprovalRequest
 from heymoa.presentation.schemas.errors import ErrorResponse
-from heymoa.presentation.sse import MEDIA_TYPE, frames
+from heymoa.presentation.sse import MEDIA_TYPE, to_frames
 
 __all__ = ["HEADERS", "router"]
 
@@ -57,7 +57,7 @@ async def send_message(
     )
     events = chat(payload.to_turn(chat_id), payload.credentials())
     return StreamingResponse(
-        frames(events, streaming.keepalive_interval_seconds),
+        to_frames(events, streaming.keepalive_interval_seconds),
         media_type=MEDIA_TYPE,
         headers=HEADERS,
     )
@@ -94,13 +94,13 @@ async def resolve_approval(
         approval_id,
         payload.decision,
     )
-    events = await chat.resolve(
+    events = await chat.resolve_approval(
         payload.to_turn(chat_id),
         payload.credentials(),
         ApprovalResolution(approval_id, payload.decision),
     )
     return StreamingResponse(
-        frames(events, streaming.keepalive_interval_seconds),
+        to_frames(events, streaming.keepalive_interval_seconds),
         media_type=MEDIA_TYPE,
         headers=HEADERS,
     )

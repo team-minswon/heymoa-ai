@@ -22,12 +22,12 @@ from heymoa.infrastructure.tools.linear.options import (
 )
 from heymoa.infrastructure.tools.spec import ToolSpec
 
-__all__ = ["BUNDLE", "specs"]
+__all__ = ["BUNDLE", "tool_specs"]
 
 BUNDLE = "linear.issues"
 
 
-def specs(limits: RenderingLimits) -> tuple[ToolSpec, ...]:
+def tool_specs(limits: RenderingLimits) -> tuple[ToolSpec, ...]:
     """예산을 얹은 선언입니다. 상한은 정책이 정합니다."""
     return (
         ToolSpec(

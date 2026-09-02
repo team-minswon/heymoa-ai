@@ -50,7 +50,7 @@ async def test_긴_앞_섹션이_상태와_라벨을_밀어내지_않는다() ->
     }
 
     result = await _run(build_list_team_options, _replies(body, []), team_id="T1")
-    delivered = default_catalog(RENDERING).clamp("linear_list_team_options", result.text)
+    delivered = default_catalog(RENDERING).clamp_result("linear_list_team_options", result.text)
 
     for section in ("[프로젝트]", "[담당자]", "[상태]", "[라벨]"):
         assert section in delivered, f"{section}이 예산에 밀려 사라졌습니다: {delivered[-200:]}"

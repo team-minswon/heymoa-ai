@@ -26,14 +26,14 @@ from heymoa.domain.entities.chat import ChatTurn
 from heymoa.domain.value_objects.approval import ApprovalDecision
 from heymoa.domain.value_objects.search import NoteScope
 from heymoa.domain.value_objects.transcript_unit import TranscriptUnit
-from heymoa.infrastructure.agent.chatbot.branches.direct_tools import branch
+from heymoa.infrastructure.agent.chatbot.branches.direct_tools import build_branch
 from heymoa.infrastructure.agent.chatbot.providers.guard import allow_all
 from heymoa.infrastructure.agent.chatbot.providers.nodes.tools import build_tools_node
 from heymoa.infrastructure.agent.chatbot.state import AgentState, ProviderState
 from heymoa.infrastructure.observability import CHAT, TOOL, TurnMetrics
 from heymoa.infrastructure.runtime import AgentContext
 from heymoa.infrastructure.tools.catalog import ToolCatalog, ToolDeps
-from heymoa.infrastructure.tools.result import ToolResult, success
+from heymoa.infrastructure.tools.result import ToolResult, succeeded_with
 from heymoa.infrastructure.tools.spec import ToolSpec
 from tests.factories.policies import RENDERING, transport
 
@@ -48,7 +48,7 @@ FLOOR = 19
 def _slow_read(what: str) -> tuple[str, ToolResult]:
     """일하는 읽기 도구입니다."""
     time.sleep(WORK)
-    return success("읽었습니다")
+    return succeeded_with("읽었습니다")
 
 
 @tool("slow_boom", response_format="content_and_artifact")
@@ -62,7 +62,7 @@ def _slow_boom(what: str) -> tuple[str, ToolResult]:
 def _slow_write(what: str) -> tuple[str, ToolResult]:
     """승인을 받아야 하는 쓰기 도구입니다."""
     time.sleep(WORK)
-    return success("썼습니다")
+    return succeeded_with("썼습니다")
 
 
 def _catalog() -> ToolCatalog:
@@ -141,7 +141,7 @@ def _calling(name: str) -> list[AnyMessage]:
 async def _direct(tool_name: str, metrics: TurnMetrics) -> None:
     """직결 갈래의 도구 노드만 그래프에 올려 돌립니다."""
     catalog = _catalog()
-    node = branch([_slow_read, _slow_boom], catalog, _rejection).graph
+    node = build_branch([_slow_read, _slow_boom], catalog, _rejection).graph
     graph = StateGraph(AgentState, context_schema=AgentContext, input_schema=AgentState)
     graph.add_node("tools", node)
     graph.add_edge(START, "tools")

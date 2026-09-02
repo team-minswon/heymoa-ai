@@ -23,7 +23,7 @@ UUID_PATTERN = re.compile(
 
 def _summarize(call: ToolCall) -> str:
     """승인 노드와 같은 규칙입니다. 못 만들면 도구 이름으로 갈음합니다."""
-    return CATALOG.summarize(call["name"], call["args"]) or CATALOG.contract_name(call["name"])
+    return CATALOG.summarize_call(call["name"], call["args"]) or CATALOG.contract_name(call["name"])
 
 
 def test_update_issue_승인_카드가_바뀌는_필드를_보여준다() -> None:

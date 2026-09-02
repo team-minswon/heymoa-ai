@@ -13,7 +13,7 @@ from langchain.tools import tool
 from langchain_core.tools import BaseTool
 
 from heymoa.infrastructure.external.http import MALFORMED, FailureError
-from heymoa.infrastructure.tools.result import ToolResult, failure
+from heymoa.infrastructure.tools.result import ToolResult, failed_with
 
 __all__ = ["ToolReturn", "external_tool"]
 
@@ -37,10 +37,10 @@ def external_tool(name: str) -> Callable[[ToolBody], BaseTool]:
             try:
                 return await body(*args, **kwargs)
             except FailureError as exc:
-                return failure(str(exc))
+                return failed_with(str(exc))
             except (TypeError, AttributeError, LookupError):
                 logger.exception("외부 도구 응답을 읽지 못했습니다: tool=%s", name)
-                return failure(MALFORMED)
+                return failed_with(MALFORMED)
 
         return tool(name, response_format="content_and_artifact")(guarded)
 

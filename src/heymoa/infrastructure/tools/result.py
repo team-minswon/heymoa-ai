@@ -9,7 +9,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import Any
 
-__all__ = ["ToolResult", "failure", "success"]
+__all__ = ["ToolResult", "failed_with", "succeeded_with"]
 
 
 @dataclass(frozen=True, slots=True)
@@ -36,7 +36,7 @@ class ToolResult:
         return self.text, self
 
     @classmethod
-    def of(cls, artifact: Any) -> "ToolResult | None":
+    def from_artifact(cls, artifact: Any) -> "ToolResult | None":
         """`ToolMessage.artifact`를 읽습니다. 우리 것이 아니면 `None`입니다.
 
         `isinstance`만 보면 안 됩니다. checkpoint 직렬화가 dataclass를 dict로
@@ -55,11 +55,11 @@ class ToolResult:
         return None
 
 
-def success(
+def succeeded_with(
     text: str, *, url: str | None = None, found: int | None = None
 ) -> tuple[str, ToolResult]:
     return ToolResult(text=text, url=url, found=found).as_tool_return()
 
 
-def failure(text: str) -> tuple[str, ToolResult]:
+def failed_with(text: str) -> tuple[str, ToolResult]:
     return ToolResult(text=text, failed=True).as_tool_return()

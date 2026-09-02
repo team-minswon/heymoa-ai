@@ -10,14 +10,14 @@ from langgraph.graph.state import CompiledStateGraph
 
 from heymoa.application.policies.chat import ProviderSpec
 from heymoa.infrastructure.agent.chatbot.branches.handoff import tool
-from heymoa.infrastructure.agent.chatbot.branches.handoff.collect import collect
+from heymoa.infrastructure.agent.chatbot.branches.handoff.collect import collect_summary
 from heymoa.infrastructure.agent.chatbot.branches.handoff.prep import build_prep_node
 from heymoa.infrastructure.agent.chatbot.orchestrator.branch import Branch, ToolCall
 from heymoa.infrastructure.agent.chatbot.providers import ProviderGraph
 from heymoa.infrastructure.agent.chatbot.state import AgentState
 from heymoa.infrastructure.runtime import AgentContext
 
-__all__ = ["COLLECT", "branch", "node_name"]
+__all__ = ["COLLECT", "build_branch", "node_name"]
 
 PREP = "prep"
 COLLECT = "collect"
@@ -29,18 +29,22 @@ def node_name(provider: str) -> str:
     return f"handoff_{provider}"
 
 
-def branch(provider: str, spec: ProviderSpec, provider_graph: ProviderGraph) -> Branch:
-    def claims(call: ToolCall) -> bool:
-        return call.get("name") == tool.tool_name(provider) and tool.valid(call, spec)
+def build_branch(provider: str, spec: ProviderSpec, provider_graph: ProviderGraph) -> Branch:
+    def claims_call(call: ToolCall) -> bool:
+        return call.get("name") == tool.tool_name(provider) and tool.is_valid_call(call, spec)
 
-    return Branch(name=node_name(provider), graph=_build(provider, provider_graph), claims=claims)
+    return Branch(
+        name=node_name(provider),
+        graph=_build_handoff_graph(provider, provider_graph),
+        claims_call=claims_call,
+    )
 
 
-def _build(provider: str, provider_graph: ProviderGraph) -> HandoffGraph:
+def _build_handoff_graph(provider: str, provider_graph: ProviderGraph) -> HandoffGraph:
     graph = StateGraph(AgentState, context_schema=AgentContext, input_schema=AgentState)
     graph.add_node(PREP, build_prep_node(provider))
     graph.add_node(provider, provider_graph)
-    graph.add_node(COLLECT, collect)
+    graph.add_node(COLLECT, collect_summary)
     graph.add_edge(START, PREP)
     graph.add_edge(PREP, provider)
     graph.add_edge(provider, COLLECT)

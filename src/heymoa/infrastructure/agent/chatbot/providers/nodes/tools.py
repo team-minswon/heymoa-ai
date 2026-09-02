@@ -21,7 +21,11 @@ from heymoa.infrastructure.agent.chatbot.state import (
     PROVIDER_MESSAGES,
     ProviderState,
 )
-from heymoa.infrastructure.agent.chatbot.tool_output import ToolOutput, normalize, refuse
+from heymoa.infrastructure.agent.chatbot.tool_output import (
+    ToolOutput,
+    normalize_output,
+    refuse_call,
+)
 from heymoa.infrastructure.observability import TOOL
 from heymoa.infrastructure.runtime import AgentContext
 from heymoa.infrastructure.tools.catalog import ToolCatalog, ToolDeps
@@ -49,8 +53,7 @@ def build_tools_node(
 
     async def execute_allowed(request: ToolCallRequest, execute: ExecuteTool) -> ToolOutput:
         state: ProviderState = request.state
-        # `ToolCallRequest.runtime`에 제네릭 인자가 없어서 `context`가 `None`으로
-        # 잡힙니다. 런타임에는 우리가 넣은 것이 옵니다.
+        # 이 턴의 컨텍스트입니다. 세션이 넣은 것을 그대로 씁니다.
         context = cast(AgentContext, request.runtime.context)
         call = request.tool_call
         allowed = catalog.model_names(
@@ -58,19 +61,19 @@ def build_tools_node(
             context.credentials.values,
         )
         if call["name"] not in allowed:
-            return refuse(call, NOT_ALLOWED, status="error")
+            return refuse_call(call, NOT_ALLOWED, status="error")
         if catalog.is_write(call["name"]) and not _approved(state, call["id"]):
-            return refuse(call, await rejection())
+            return refuse_call(call, await rejection())
         blocked = guard(dict(call), state.get(PROVIDER_MESSAGES, []))
         if blocked is not None:
-            return refuse(call, blocked, status="error")
+            return refuse_call(call, blocked, status="error")
         # 실행만 잽니다. 거절로 끝난 호출을 도구 시간으로 세면 안 됩니다.
         with context.metrics.stage(TOOL):
             output = await execute(request)
-        return normalize(catalog, output)
+        return normalize_output(catalog, output)
 
     return ToolNode(
-        catalog.build_all(all_bundles, deps),
+        catalog.build_all_tools(all_bundles, deps),
         messages_key=PROVIDER_MESSAGES,
         awrap_tool_call=execute_allowed,
     )

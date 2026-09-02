@@ -15,8 +15,8 @@ from heymoa.infrastructure.agent.chatbot.providers.guard import Guard, allow_all
 __all__ = ["GUARDS", "guard_for"]
 
 GUARDS: Mapping[str, Guard] = {
-    linear.NAME: linear.guard,
-    github.NAME: github.guard,
+    linear.NAME: linear.guard_call,
+    github.NAME: github.guard_call,
 }
 
 

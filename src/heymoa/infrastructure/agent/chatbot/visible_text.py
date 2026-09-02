@@ -7,10 +7,10 @@
 from collections.abc import Mapping
 from typing import Any
 
-__all__ = ["text_of"]
+__all__ = ["to_visible_text"]
 
 
-def text_of(content: Any) -> str:
+def to_visible_text(content: Any) -> str:
     if isinstance(content, str):
         return content
     if not isinstance(content, list):

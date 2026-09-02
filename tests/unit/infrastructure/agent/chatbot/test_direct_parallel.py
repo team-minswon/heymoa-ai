@@ -20,12 +20,12 @@ from heymoa.application.dto.notes import NoteSnapshot, WorkspaceNotes
 from heymoa.application.interfaces.context import ContextSource
 from heymoa.domain.entities.chat import ChatTurn
 from heymoa.domain.exceptions import ContextUnavailableError
-from heymoa.infrastructure.agent.chatbot.branches.direct_tools import UNAVAILABLE, branch
+from heymoa.infrastructure.agent.chatbot.branches.direct_tools import UNAVAILABLE, build_branch
 from heymoa.infrastructure.agent.chatbot.state import AgentState
 from heymoa.infrastructure.observability import CHAT, TOOL, TurnMetrics
 from heymoa.infrastructure.runtime import AgentContext
 from heymoa.infrastructure.tools.catalog import ToolCatalog
-from heymoa.infrastructure.tools.result import ToolResult, failure, success
+from heymoa.infrastructure.tools.result import ToolResult, failed_with, succeeded_with
 from heymoa.infrastructure.tools.spec import ToolSpec
 from tests.factories.policies import RENDERING
 
@@ -43,13 +43,13 @@ def _tools(runs: list[str]) -> list[BaseTool]:
         """노트를 읽습니다. 형제 호출이 끼어들 수 있게 한 번 양보합니다."""
         await asyncio.sleep(0)
         runs.append(note_id)
-        return success(f"{note_id} 본문")
+        return succeeded_with(f"{note_id} 본문")
 
     @tool("down", response_format="content_and_artifact")
     async def down(note_id: str) -> tuple[str, ToolResult]:
         """실패를 결과로 돌려줍니다."""
         runs.append(note_id)
-        return failure(DOWN)
+        return failed_with(DOWN)
 
     @tool("gone", response_format="content_and_artifact")
     async def gone(note_id: str) -> tuple[str, ToolResult]:
@@ -70,7 +70,7 @@ def _tools(runs: list[str]) -> list[BaseTool]:
 @tool("placeholder", response_format="content_and_artifact")
 def _placeholder() -> tuple[str, ToolResult]:
     """카탈로그는 이름과 상한만 쓰고 이 도구를 안 부릅니다."""
-    return success("")
+    return succeeded_with("")
 
 
 def _catalog() -> ToolCatalog:
@@ -117,7 +117,7 @@ async def _duplicate() -> str:
 
 
 def _compiled(runs: list[str]) -> Any:
-    node = branch(_tools(runs), _catalog(), _duplicate).graph
+    node = build_branch(_tools(runs), _catalog(), _duplicate).graph
     graph = StateGraph(AgentState, context_schema=AgentContext, input_schema=AgentState)
     graph.add_node("tools", node)
     graph.add_edge(START, "tools")

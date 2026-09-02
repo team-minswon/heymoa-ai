@@ -13,12 +13,14 @@ from langgraph.types import Command
 from heymoa.infrastructure.tools.catalog import ToolCatalog
 from heymoa.infrastructure.tools.result import ToolResult
 
-__all__ = ["ToolOutput", "normalize", "refuse"]
+__all__ = ["ToolOutput", "normalize_output", "refuse_call"]
 
 type ToolOutput = ToolMessage | Command[object]
 
 
-def refuse(call: Mapping[str, object], content: str, *, status: str = "success") -> ToolMessage:
+def refuse_call(
+    call: Mapping[str, object], content: str, *, status: str = "success"
+) -> ToolMessage:
     """실행하지 않고 답만 답니다.
 
     답 없는 `tool_call`이 이력에 남으면 다음 모델 호출이 400으로 죽습니다.
@@ -32,7 +34,7 @@ def refuse(call: Mapping[str, object], content: str, *, status: str = "success")
     )
 
 
-def normalize(catalog: ToolCatalog, output: ToolOutput) -> ToolOutput:
+def normalize_output(catalog: ToolCatalog, output: ToolOutput) -> ToolOutput:
     """상한까지 줄이고 성패를 `status`에 싣습니다.
 
     성패가 문자열 규약이 아니라 `artifact`에 있습니다. 잘린 본문을 `artifact`에도
@@ -40,8 +42,8 @@ def normalize(catalog: ToolCatalog, output: ToolOutput) -> ToolOutput:
     """
     if not isinstance(output, ToolMessage):
         return output
-    content = catalog.clamp(str(output.name or ""), str(output.content))
-    result = ToolResult.of(output.artifact)
+    content = catalog.clamp_result(str(output.name or ""), str(output.content))
+    result = ToolResult.from_artifact(output.artifact)
     failed = output.status == "error" or (result is not None and result.failed)
     return ToolMessage(
         content=content,

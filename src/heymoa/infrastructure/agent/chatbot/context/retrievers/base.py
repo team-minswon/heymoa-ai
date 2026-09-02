@@ -13,5 +13,5 @@ __all__ = ["Retriever"]
 
 class Retriever(ABC):
     @abstractmethod
-    async def block(self, context: AgentContext) -> str:
+    async def build_block(self, context: AgentContext) -> str:
         """프롬프트 앞에 붙는 근거입니다. 지시 다음, 이력 앞에 옵니다."""

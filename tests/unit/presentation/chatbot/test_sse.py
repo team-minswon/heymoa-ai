@@ -33,14 +33,14 @@ def _events(frames: list[str]) -> list[str]:
 async def test_긴_공백에는_keepalive가_사이에_낀다(monkeypatch: pytest.MonkeyPatch) -> None:
     """server의 유휴 read timeout이 60초입니다. 이보다 뜸하면 대기 중 스트림이 끊깁니다."""
 
-    frames = [frame async for frame in sse.frames(_source([0.0, 0.1]), 0.02)]
+    frames = [frame async for frame in sse.to_frames(_source([0.0, 0.1]), 0.02)]
 
     assert KEEPALIVE in frames
 
 
 async def test_keepalive가_사건을_잡아먹지_않는다(monkeypatch: pytest.MonkeyPatch) -> None:
 
-    frames = [frame async for frame in sse.frames(_source([0.0, 0.1]), 0.02)]
+    frames = [frame async for frame in sse.to_frames(_source([0.0, 0.1]), 0.02)]
 
     assert len(_events(frames)) == 2
 
@@ -52,7 +52,7 @@ async def test_keepalive는_이벤트로_해석되지_않는다() -> None:
 
 async def test_사건이_제때_오면_keepalive가_없다(monkeypatch: pytest.MonkeyPatch) -> None:
 
-    frames = [frame async for frame in sse.frames(_source([0.0, 0.0, 0.0]), 0.2)]
+    frames = [frame async for frame in sse.to_frames(_source([0.0, 0.0, 0.0]), 0.2)]
 
     assert KEEPALIVE not in frames
 
@@ -60,7 +60,7 @@ async def test_사건이_제때_오면_keepalive가_없다(monkeypatch: pytest.M
 async def test_소스가_끝나면_스트림도_끝난다(monkeypatch: pytest.MonkeyPatch) -> None:
     """keepalive가 무한히 안 나오고 소스 소진과 함께 제너레이터가 종료됩니다."""
 
-    frames = [frame async for frame in sse.frames(_source([0.0, 0.1]), 0.02)]
+    frames = [frame async for frame in sse.to_frames(_source([0.0, 0.1]), 0.02)]
 
     assert frames[-1].startswith("event: ")
 
@@ -92,7 +92,7 @@ async def _tracking_source(flag: _Flag, gaps: list[float]) -> AsyncIterator[Turn
 async def test_yield에_멈춘_상태에서_닫으면_소스도_닫힌다() -> None:
     """사건을 하나 소비해 대기 중인 것이 없는 상태입니다. GC에 기대지 않습니다."""
     flag = _Flag()
-    frames = sse.frames(_tracking_source(flag, [0.0]), 15.0)
+    frames = sse.to_frames(_tracking_source(flag, [0.0]), 15.0)
     await anext(frames)
 
     await frames.aclose()
@@ -103,7 +103,7 @@ async def test_yield에_멈춘_상태에서_닫으면_소스도_닫힌다() -> N
 async def test_대기_중_취소되면_소스가_닫힌다(monkeypatch: pytest.MonkeyPatch) -> None:
     """다음 사건을 기다리는 중에 절단해도 소스 `finally`가 돌아야 합니다."""
     flag = _Flag()
-    frames = sse.frames(_tracking_source(flag, [3600]), 3600)
+    frames = sse.to_frames(_tracking_source(flag, [3600]), 3600)
     task = asyncio.ensure_future(anext(frames))
     await asyncio.sleep(0.02)  # `frames`가 대기에 들어가 pending을 만듭니다
 
@@ -116,7 +116,7 @@ async def test_대기_중_취소되면_소스가_닫힌다(monkeypatch: pytest.M
 
 async def test_대기_중_취소되면_태스크가_안_남는다(monkeypatch: pytest.MonkeyPatch) -> None:
     """남으면 끝난 요청의 모델 호출이 혼자 돌면서 돈을 씁니다."""
-    frames = sse.frames(_tracking_source(_Flag(), [3600]), 3600)
+    frames = sse.to_frames(_tracking_source(_Flag(), [3600]), 3600)
     task = asyncio.ensure_future(anext(frames))
     await asyncio.sleep(0.02)
 
@@ -135,7 +135,7 @@ async def test_취소_스코프_안에서도_소스_정리가_완주한다() -> 
     정리 await가 그 스코프 안에 있으면 소스 `finally`가 완주 전에 끊깁니다.
     """
     flag = _Flag()
-    frames = sse.frames(_tracking_source(flag, [0.0]), 15.0)
+    frames = sse.to_frames(_tracking_source(flag, [0.0]), 15.0)
     await anext(frames)
 
     with anyio.CancelScope() as scope:

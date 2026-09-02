@@ -26,14 +26,14 @@ __all__ = ["build_prep_node"]
 
 
 def build_prep_node(provider: str) -> Node:
-    """라우터가 이 갈래를 골랐다는 것은 인자가 이미 `tool.valid`를 통과했다는 뜻입니다."""
+    """라우터가 이 갈래를 골랐다는 것은 인자가 이미 `tool.is_valid_call`을 통과했다는 뜻입니다."""
 
     def prep(state: AgentState) -> dict[str, Any]:
         message = state[MESSAGES][-1]
         if not isinstance(message, AIMessage):
             raise TypeError("handoff 앞 메시지가 AIMessage가 아닙니다")
         call = message.tool_calls[0]
-        intent, task = tool.task_of(call)
+        intent, task = tool.to_intent_task(call)
         handoff: Handoff = {
             "provider": provider,
             "intent": intent,

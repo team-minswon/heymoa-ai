@@ -25,7 +25,7 @@ class Branch:
     함수로 감싸 부르면 승인에서 재개할 때 감싼 노드가 통째로 다시 돕니다.
     """
 
-    claims: Callable[[ToolCall], bool]
+    claims_call: Callable[[ToolCall], bool]
     """이 호출을 내가 맡나. 인자가 틀렸으면 맡지 않습니다.
 
     아무도 안 맡은 호출은 거절 갈래가 받아서 한 자리에서 답합니다.

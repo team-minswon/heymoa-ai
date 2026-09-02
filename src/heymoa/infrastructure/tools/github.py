@@ -14,10 +14,10 @@ from heymoa.infrastructure.external import github
 from heymoa.infrastructure.runtime import AgentContext
 from heymoa.infrastructure.tools.boundary import ToolReturn, external_tool
 from heymoa.infrastructure.tools.catalog import ToolDeps
-from heymoa.infrastructure.tools.result import failure, success
-from heymoa.infrastructure.tools.spec import ToolSpec, one_line
+from heymoa.infrastructure.tools.result import failed_with, succeeded_with
+from heymoa.infrastructure.tools.spec import ToolSpec, to_one_line
 
-__all__ = ["BUNDLE", "CREDENTIAL", "specs"]
+__all__ = ["BUNDLE", "CREDENTIAL", "tool_specs"]
 
 CREDENTIAL = "github"
 BUNDLE = "github.issues"
@@ -35,7 +35,7 @@ def build_list_repos(deps: ToolDeps) -> BaseTool:
         """
         repos = await github.list_repos(deps.external, runtime.context.token(CREDENTIAL))
         if not repos:
-            return success("접근할 수 있는 GitHub 저장소가 없습니다.", found=0)
+            return succeeded_with("접근할 수 있는 GitHub 저장소가 없습니다.", found=0)
         listed = "\n".join(
             f"- {repo.get('full_name')} ({'private' if repo.get('private') else 'public'})"
             for repo in repos
@@ -44,7 +44,7 @@ def build_list_repos(deps: ToolDeps) -> BaseTool:
         # 목록에 없는 저장소의 이름을 지어내지 않습니다.
         if len(repos) >= github.PAGE_SIZE:
             listed += TRUNCATED.format(n=github.PAGE_SIZE)
-        return success(listed, found=len(repos))
+        return succeeded_with(listed, found=len(repos))
 
     return github_list_repos
 
@@ -63,8 +63,8 @@ def build_search_issues(deps: ToolDeps) -> BaseTool:
             deps.external, runtime.context.token(CREDENTIAL), term, repo
         )
         if not items:
-            return success("그 조건으로 찾은 GitHub 이슈가 없습니다.", found=0)
-        return success("\n".join(_issue_line(item) for item in items), found=len(items))
+            return succeeded_with("그 조건으로 찾은 GitHub 이슈가 없습니다.", found=0)
+        return succeeded_with("\n".join(_issue_line(item) for item in items), found=len(items))
 
     return github_search_issues
 
@@ -85,9 +85,9 @@ def build_create_issue(deps: ToolDeps) -> BaseTool:
             deps.external, runtime.context.token(CREDENTIAL), repo, title, body
         )
         if not created.get("html_url"):
-            return failure("이슈를 만들지 못했습니다.")
+            return failed_with("이슈를 만들지 못했습니다.")
         url = str(created["html_url"])
-        return success(f"이슈 #{created.get('number')}를 만들었습니다: {url}", url=url)
+        return succeeded_with(f"이슈 #{created.get('number')}를 만들었습니다: {url}", url=url)
 
     return github_create_issue
 
@@ -106,18 +106,18 @@ def summarize_list_repos(args: Mapping[str, Any]) -> str:
 
 
 def summarize_search_issues(args: Mapping[str, Any]) -> str:
-    term = one_line(args.get("term"))
+    term = to_one_line(args.get("term"))
     return f'GitHub 이슈 검색 · "{term}"' if term else "GitHub 이슈 검색"
 
 
 def summarize_create_issue(args: Mapping[str, Any]) -> str:
     """★ **계약 이름을 안 쓴다.** 승인 카드의 「무엇을 승인하나」다 — 사람에게 동의를
     구하는 자리에 함수 이름이 서 있으면 안 된다."""
-    title = one_line(args.get("title"))
+    title = to_one_line(args.get("title"))
     return f"GitHub 이슈 만들기 · {title}" if title else "GitHub 이슈 만들기"
 
 
-def specs(limits: RenderingLimits) -> tuple[ToolSpec, ...]:
+def tool_specs(limits: RenderingLimits) -> tuple[ToolSpec, ...]:
     """예산을 얹은 선언입니다. 상한은 정책이 정합니다."""
     return (
         ToolSpec(

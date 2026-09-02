@@ -13,7 +13,7 @@ from typing import Any
 from langchain_core.messages import AIMessage, AnyMessage, HumanMessage, ToolMessage
 
 from heymoa.infrastructure.agent.chatbot.context.history import FOLDED
-from heymoa.infrastructure.agent.chatbot.context.history import fold as _fold
+from heymoa.infrastructure.agent.chatbot.context.history import fold_history as _fold
 
 INTACT_TURNS = 1
 MAX_CHARS = 24_000

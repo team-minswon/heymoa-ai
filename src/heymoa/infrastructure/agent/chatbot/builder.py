@@ -3,7 +3,7 @@
 갈래도 하위 agent도 스스로 조립합니다. 이 파일이 하는 일은 재료를 나눠 주고,
 갈래 목록을 만들고, 기동 검증을 하는 것입니다.
 
-새 갈래를 더할 때 고치는 곳은 `_branches`의 한 줄입니다. 하위 agent를 더할 때는
+새 갈래를 더할 때 고치는 곳은 `_build_branches`의 한 줄입니다. 하위 agent를 더할 때는
 `profiles.yml` 블록 하나이고, 그 provider만의 규칙이 있으면
 `providers/registry.py`에 한 줄입니다.
 """
@@ -16,7 +16,7 @@ from langgraph.checkpoint.base import BaseCheckpointSaver
 from heymoa.application.policies.chat import ResolvedProfile
 from heymoa.infrastructure.agent.chatbot import orchestrator, providers
 from heymoa.infrastructure.agent.chatbot.branches import direct_tools, handoff, refusal
-from heymoa.infrastructure.agent.chatbot.context.retrievers import for_kind
+from heymoa.infrastructure.agent.chatbot.context.retrievers import build_retriever
 from heymoa.infrastructure.agent.chatbot.orchestrator import AgentGraph
 from heymoa.infrastructure.agent.chatbot.orchestrator.binding import Binding
 from heymoa.infrastructure.agent.chatbot.orchestrator.branch import Branch
@@ -50,23 +50,23 @@ def build_agent_graph(
     deps: ToolDeps,
     checkpointer: BaseCheckpointSaver[str] | None,
 ) -> AgentGraph:
-    _validate(profile, catalog)
-    direct = catalog.build_all(profile.spec.tools, deps)
-    branches = _branches(profile, models, prompts, catalog, deps, direct)
-    graph = orchestrator.build(
+    _validate_profile(profile, catalog)
+    direct = catalog.build_all_tools(profile.spec.tools, deps)
+    branches = _build_branches(profile, models, prompts, catalog, deps, direct)
+    graph = orchestrator.build_orchestrator_graph(
         profile,
         models.chat_model(profile.spec.orchestrator),
         prompts,
         Binding(profile, direct),
-        for_kind(profile.spec.context, profile.limits.rendering.summary_chars),
+        build_retriever(profile.spec.context, profile.limits.rendering.summary_chars),
         profile.limits.history,
         branches,
-        refusal.branch(_known(direct, profile)),
+        refusal.build_branch(_known_tool_names(direct, profile)),
     )
     return graph.compile(checkpointer=checkpointer)
 
 
-def _branches(
+def _build_branches(
     profile: ResolvedProfile,
     models: ModelRegistry,
     prompts: PromptSource,
@@ -75,19 +75,24 @@ def _branches(
     direct: list[BaseTool],
 ) -> list[Branch]:
     """순서가 판정 순서입니다. 이름으로 정확히 맡는 것이 먼저 옵니다."""
-    rejection = _text(prompts, REJECTION_PROMPT)
+    rejection = _prompt_text(prompts, REJECTION_PROMPT)
     handoffs = [
-        handoff.branch(
+        handoff.build_branch(
             name,
             spec,
-            providers.build(name, spec, models.chat_model(spec), prompts, catalog, deps, rejection),
+            providers.build_provider_graph(
+                name, spec, models.chat_model(spec), prompts, catalog, deps, rejection
+            ),
         )
         for name, spec in profile.providers.items()
     ]
-    return [*handoffs, direct_tools.branch(direct, catalog, _text(prompts, DUPLICATE_PROMPT))]
+    return [
+        *handoffs,
+        direct_tools.build_branch(direct, catalog, _prompt_text(prompts, DUPLICATE_PROMPT)),
+    ]
 
 
-def _known(direct: list[BaseTool], profile: ResolvedProfile) -> tuple[str, ...]:
+def _known_tool_names(direct: list[BaseTool], profile: ResolvedProfile) -> tuple[str, ...]:
     """모델이 부를 수 있는 이름 전부입니다. 거절할 때 목록을 같이 알려줍니다.
 
     이름이 틀렸을 때 목록을 안 주면 모델이 다음 턴에 또 지어냅니다. 레거시
@@ -99,7 +104,7 @@ def _known(direct: list[BaseTool], profile: ResolvedProfile) -> tuple[str, ...]:
     )
 
 
-def _text(prompts: PromptSource, name: str) -> Callable[[], Awaitable[str]]:
+def _prompt_text(prompts: PromptSource, name: str) -> Callable[[], Awaitable[str]]:
     """그 프롬프트의 본문을 부를 때 받아 옵니다. 기동 때 받으면 Langfuse 갱신을 못 봅니다."""
 
     async def resolve() -> str:
@@ -108,7 +113,7 @@ def _text(prompts: PromptSource, name: str) -> Callable[[], Awaitable[str]]:
     return resolve
 
 
-def _validate(profile: ResolvedProfile, catalog: ToolCatalog) -> None:
+def _validate_profile(profile: ResolvedProfile, catalog: ToolCatalog) -> None:
     """기동 때 한 번 봅니다. 여기서 막지 않으면 런타임에 승인 없는 쓰기가 나갑니다."""
     bundles = [
         *profile.spec.tools,

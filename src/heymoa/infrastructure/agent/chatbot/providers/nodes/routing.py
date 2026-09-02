@@ -36,7 +36,7 @@ def after_model(state: ProviderState, is_write: Callable[[str], bool]) -> str:
     calls = last.tool_calls if isinstance(last, AIMessage) else []
     if not calls:
         return FINISH
-    if exits.repeats(messages):
+    if exits.is_repeating(messages):
         return STOP
     return APPROVAL if any(is_write(call["name"]) for call in calls) else TOOLS
 

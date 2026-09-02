@@ -38,7 +38,7 @@ def route_map(branches: Sequence[Branch], refusal: Branch) -> dict[Hashable, str
 
 
 def _owner(call: ToolCall, branches: Sequence[Branch]) -> str | None:
-    return next((each.name for each in branches if each.claims(call)), None)
+    return next((each.name for each in branches if each.claims_call(call)), None)
 
 
 def _calls(state: AgentState) -> list[ToolCall]:

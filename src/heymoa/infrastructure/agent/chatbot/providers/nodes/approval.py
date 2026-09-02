@@ -41,7 +41,7 @@ def build_approval_node(
                 approval_id=new_id(),
                 tool_call_id=str(call["id"]),
                 tool=catalog.contract_name(call["name"]),
-                summary=catalog.summarize(call["name"], call["args"])
+                summary=catalog.summarize_call(call["name"], call["args"])
                 or catalog.contract_name(call["name"]),
             )
             decisions[request.tool_call_id] = ApprovalDecision(interrupt(asdict(request)))

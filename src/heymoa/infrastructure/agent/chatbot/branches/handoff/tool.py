@@ -16,10 +16,10 @@ from heymoa.infrastructure.agent.chatbot.orchestrator.branch import ToolCall
 __all__ = [
     "build_handoff_tool",
     "is_handoff",
+    "is_valid_call",
     "provider_from_tool",
-    "task_of",
+    "to_intent_task",
     "tool_name",
-    "valid",
 ]
 
 PREFIX = "handoff_"
@@ -37,7 +37,7 @@ def provider_from_tool(name: str) -> str | None:
     return name.removeprefix(PREFIX) if is_handoff(name) else None
 
 
-def valid(call: ToolCall, spec: ProviderSpec) -> bool:
+def is_valid_call(call: ToolCall, spec: ProviderSpec) -> bool:
     """인자가 쓸 만한가. **틀리면 이 갈래가 맡지 않습니다.**
 
     스키마의 `pattern`·`min_length`가 있어도 모델이 그것을 어긴 호출을 냅니다.
@@ -49,8 +49,8 @@ def valid(call: ToolCall, spec: ProviderSpec) -> bool:
     return args.get("intent") in spec.intents and bool(str(args.get("task", "")).strip())
 
 
-def task_of(call: ToolCall) -> tuple[str, str]:
-    """`(intent, task)`입니다. `valid`를 통과한 호출에만 씁니다."""
+def to_intent_task(call: ToolCall) -> tuple[str, str]:
+    """`(intent, task)`입니다. `is_valid_call`을 통과한 호출에만 씁니다."""
     args = call["args"]
     return str(args["intent"]), str(args.get("task", "")).strip()
 

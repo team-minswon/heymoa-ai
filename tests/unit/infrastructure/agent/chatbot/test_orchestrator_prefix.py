@@ -45,7 +45,7 @@ class _Capturing:
 
 
 class _Block(Retriever):
-    async def block(self, context: AgentContext) -> str:
+    async def build_block(self, context: AgentContext) -> str:
         return BLOCK
 
     def excluded_note(self, turn: ChatTurn) -> str | None:

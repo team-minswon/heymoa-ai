@@ -30,7 +30,7 @@ from heymoa.infrastructure.agent.chatbot.stream.events import MODES, GraphEvents
 from heymoa.infrastructure.observability import ERROR, OK
 from heymoa.infrastructure.runtime import AgentContext
 
-__all__ = ["GraphSession", "approval_of"]
+__all__ = ["GraphSession", "to_approval_request"]
 
 logger = logging.getLogger(__name__)
 
@@ -58,7 +58,7 @@ class GraphSession(AgentSession):
     async def stream(
         self, resume: ApprovalDecision | None = None
     ) -> AsyncGenerator[TurnEvent, None]:
-        config = self._config()
+        config = self._build_config()
         if resume is None:
             self._message_id = uuid4().hex
             yield TurnStarted(self._context.turn.chat_id, self._message_id)
@@ -66,20 +66,20 @@ class GraphSession(AgentSession):
             self._context.metrics.approval_resolved()
             await self._expect_pending_result(config)
         try:
-            async for event in self._run(config, self._payload(resume)):
-                yield self._counted(event)
-            async for event in self._conclude(config):
-                yield self._counted(event)
+            async for event in self._run(config, self._build_payload(resume)):
+                yield self._record_event(event)
+            async for event in self._conclude_turn(config):
+                yield self._record_event(event)
         except DomainError as exc:
-            yield self._counted(TurnFailed(exc))
+            yield self._record_event(TurnFailed(exc))
         except GraphRecursionError:
             logger.warning("Agent 턴이 한도를 넘었습니다: chat_id=%s", self._context.turn.chat_id)
-            yield self._counted(TurnFailed(DomainError(TOO_LONG)))
+            yield self._record_event(TurnFailed(DomainError(TOO_LONG)))
         except Exception:
             logger.exception("Agent 턴이 실패했습니다: chat_id=%s", self._context.turn.chat_id)
-            yield self._counted(TurnFailed(DomainError(TEMPORARY)))
+            yield self._record_event(TurnFailed(DomainError(TEMPORARY)))
 
-    def _counted(self, event: TurnEvent) -> TurnEvent:
+    def _record_event(self, event: TurnEvent) -> TurnEvent:
         """흘리는 것을 그대로 돌려주면서 세기만 합니다.
 
         사건을 내는 자리가 넷입니다. 자리마다 세는 코드를 두면 새 경로가 생길 때
@@ -114,7 +114,9 @@ class GraphSession(AgentSession):
         """
         snapshot = await self._graph.aget_state(config)
         if snapshot.interrupts:
-            self._events.expect(approval_of(snapshot.interrupts[0].value).tool_call_id)
+            self._events.expect_result(
+                to_approval_request(snapshot.interrupts[0].value).tool_call_id
+            )
 
     async def _run(
         self, config: RunnableConfig, payload: AgentState | Command[Any]
@@ -126,17 +128,17 @@ class GraphSession(AgentSession):
             stream_mode=list(MODES),
             subgraphs=True,
         ):
-            for event in self._events.translate(str(mode), tuple(namespace), item):
+            for event in self._events.translate_event(str(mode), tuple(namespace), item):
                 yield event
 
-    async def _conclude(self, config: RunnableConfig) -> AsyncGenerator[TurnEvent, None]:
+    async def _conclude_turn(self, config: RunnableConfig) -> AsyncGenerator[TurnEvent, None]:
         """멈춘 이유가 승인이면 그것을, 아니면 완성된 답을 냅니다.
 
         `interrupts`는 서브그래프 안에서 올라온 것까지 최상위 snapshot에 보입니다.
         """
         snapshot = await self._graph.aget_state(config)
         if snapshot.interrupts:
-            yield ApprovalRequested(approval_of(snapshot.interrupts[0].value))
+            yield ApprovalRequested(to_approval_request(snapshot.interrupts[0].value))
             return
         values = snapshot.values if isinstance(snapshot.values, Mapping) else {}
         # 공백만 남은 답은 빈 답과 같게 다룹니다.
@@ -146,10 +148,10 @@ class GraphSession(AgentSession):
         yield TurnFinished(
             str(values.get(MESSAGE_ID, self._message_id)),
             content,
-            self._refs(),
+            self._note_refs(),
         )
 
-    def _refs(self) -> tuple[NoteRef, ...]:
+    def _note_refs(self) -> tuple[NoteRef, ...]:
         """이 턴에 실제로 본 회의록입니다.
 
         `AgentContext`가 이미 들고 있습니다 — 리트리버가 컨텍스트에 실은 것과 도구가 읽은 것이
@@ -163,7 +165,7 @@ class GraphSession(AgentSession):
             NoteRef(id=note_id, title=title) for note_id, title in self._context.read_notes.items()
         )
 
-    def _payload(self, resume: ApprovalDecision | None) -> AgentState | Command[Any]:
+    def _build_payload(self, resume: ApprovalDecision | None) -> AgentState | Command[Any]:
         if resume is not None:
             return Command(resume=resume.value)
         payload: AgentState = {
@@ -173,7 +175,7 @@ class GraphSession(AgentSession):
         }
         return payload
 
-    def _config(self) -> RunnableConfig:
+    def _build_config(self) -> RunnableConfig:
         # `configurable`에는 thread_id만 둡니다. 여기 넣은 스칼라는 checkpoint에
         # 영속화돼서, 크리덴셜이 섞이면 DB에 남습니다.
         #
@@ -186,7 +188,7 @@ class GraphSession(AgentSession):
         }
 
 
-def approval_of(value: Any) -> ApprovalRequest:
+def to_approval_request(value: Any) -> ApprovalRequest:
     """interrupt가 실어 보낸 것을 승인 요청으로 읽습니다. 읽는 자리가 둘이라 여기 있습니다."""
     payload = value if isinstance(value, Mapping) else {}
     return ApprovalRequest(

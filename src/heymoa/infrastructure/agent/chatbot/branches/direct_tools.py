@@ -24,12 +24,16 @@ from heymoa.domain.exceptions import DomainError
 from heymoa.domain.value_objects.tool_call import fingerprint
 from heymoa.infrastructure.agent.chatbot.orchestrator.branch import Branch, ToolCall
 from heymoa.infrastructure.agent.chatbot.state import MESSAGES
-from heymoa.infrastructure.agent.chatbot.tool_output import ToolOutput, normalize, refuse
+from heymoa.infrastructure.agent.chatbot.tool_output import (
+    ToolOutput,
+    normalize_output,
+    refuse_call,
+)
 from heymoa.infrastructure.observability import TOOL
 from heymoa.infrastructure.runtime import AgentContext
 from heymoa.infrastructure.tools.catalog import ToolCatalog
 
-__all__ = ["NODE", "UNAVAILABLE", "branch"]
+__all__ = ["NODE", "UNAVAILABLE", "build_branch"]
 
 logger = logging.getLogger(__name__)
 
@@ -46,23 +50,25 @@ type ExecuteTool = Callable[[ToolCallRequest], Awaitable[ToolOutput]]
 type Duplicate = Callable[[], Awaitable[str]]
 
 
-def branch(tools: list[BaseTool], catalog: ToolCatalog, duplicate: Duplicate) -> Branch:
+def build_branch(tools: list[BaseTool], catalog: ToolCatalog, duplicate: Duplicate) -> Branch:
     bound = frozenset(each.name for each in tools)
 
-    def claims(call: ToolCall) -> bool:
+    def claims_call(call: ToolCall) -> bool:
         """바인딩한 이름만 맡습니다. 모델이 지어낸 이름은 거절 갈래로 갑니다."""
         return call.get("name") in bound
 
-    return Branch(name=NODE, graph=_node(tools, catalog, duplicate), claims=claims)
+    return Branch(
+        name=NODE, graph=_build_tool_node(tools, catalog, duplicate), claims_call=claims_call
+    )
 
 
-def _node(tools: list[BaseTool], catalog: ToolCatalog, duplicate: Duplicate) -> ToolNode:
-    async def wrap(request: ToolCallRequest, execute: ExecuteTool) -> ToolOutput:
+def _build_tool_node(tools: list[BaseTool], catalog: ToolCatalog, duplicate: Duplicate) -> ToolNode:
+    async def execute_once(request: ToolCallRequest, execute: ExecuteTool) -> ToolOutput:
         context = cast(AgentContext, request.runtime.context)
         call = request.tool_call
         mark = fingerprint(call.get("name"), call.get("args"))
         if mark in context.executed_tools:
-            return refuse(call, await duplicate())
+            return refuse_call(call, await duplicate())
         # 형제 호출이 같은 조회를 동시에 시작하지 못하게 실행 **전에** 예약합니다.
         # 여기까지 `await`가 없어서 그 사이에 다른 호출이 끼어들 수 없습니다.
         context.executed_tools.add(mark)
@@ -76,11 +82,11 @@ def _node(tools: list[BaseTool], catalog: ToolCatalog, duplicate: Duplicate) -> 
                     call.get("name"),
                     type(exc).__name__,
                 )
-                return refuse(call, UNAVAILABLE, status="error")
-        result = normalize(catalog, output)
+                return refuse_call(call, UNAVAILABLE, status="error")
+        result = normalize_output(catalog, output)
         # 실패한 것은 반복이 아니라 재시도입니다. 성공한 조회만 기억에 남깁니다.
         if isinstance(result, ToolMessage) and result.status == "error":
             context.executed_tools.discard(mark)
         return result
 
-    return ToolNode(tools, messages_key=MESSAGES, awrap_tool_call=wrap)
+    return ToolNode(tools, messages_key=MESSAGES, awrap_tool_call=execute_once)
