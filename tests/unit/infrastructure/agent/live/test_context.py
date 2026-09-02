@@ -1,7 +1,7 @@
 import hashlib
 from unicodedata import normalize
 
-from heymoa.application.dto.live_context import ClassificationSnapshot, TranscriptSegment
+from heymoa.application.dto.live_context import ClassificationSnapshot, SnapshotSegment
 from heymoa.application.identifiers.tsid import parse_tsid
 from heymoa.application.interfaces.live.tokenizer import TokenCodec
 from heymoa.domain.value_objects.live_context import LineSource
@@ -39,14 +39,14 @@ class CodePointCodec(TokenCodec):
         return suffix, len(text) - len(suffix)
 
 
-def _segment(sequence: int, text: str) -> TranscriptSegment:
+def _segment(sequence: int, text: str) -> SnapshotSegment:
     ids = (
         "0HZX2K7M9Q4AH",
         "0K9GVJT2C4Q1Z",
         "0K9GVJT2C4Q2C",
         "0K9GVJT2C4Q2D",
     )
-    return TranscriptSegment(parse_tsid(ids[sequence - 1]), sequence, text)
+    return SnapshotSegment(parse_tsid(ids[sequence - 1]), sequence, text)
 
 
 def _snapshot(

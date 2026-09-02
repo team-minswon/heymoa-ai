@@ -12,7 +12,7 @@ from heymoa.application.dto.live_context import (
     RenderedLine,
     ResolveDelta,
     ShortlistedCandidate,
-    TranscriptSegment,
+    SnapshotSegment,
 )
 from heymoa.application.identifiers.tsid import parse_tsid
 from heymoa.application.interfaces.live.tokenizer import TokenCodec
@@ -97,7 +97,7 @@ def _candidate(
 
 
 def _snapshot() -> ClassificationSnapshot:
-    segment = TranscriptSegment(parse_tsid("0K9GVJT2C4Q0A"), 2, "현재 배치")
+    segment = SnapshotSegment(parse_tsid("0K9GVJT2C4Q0A"), 2, "현재 배치")
     return ClassificationSnapshot(
         snapshot_key="a" * 64,
         note_id=parse_tsid("0HZX2K7M9Q4AF"),
@@ -108,7 +108,7 @@ def _snapshot() -> ClassificationSnapshot:
         to_sequence=2,
         batch=(segment,),
         context_from_sequence=1,
-        before_sequence=(TranscriptSegment(parse_tsid("0HZX2K7M9Q4AH"), 1, "이전 발화"),),
+        before_sequence=(SnapshotSegment(parse_tsid("0HZX2K7M9Q4AH"), 1, "이전 발화"),),
         candidates=(
             _candidate(1),
             _candidate(2, CandidateKind.QUESTION, revision=4, content="배포했나요?"),

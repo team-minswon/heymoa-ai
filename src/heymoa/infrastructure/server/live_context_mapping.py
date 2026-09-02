@@ -4,7 +4,7 @@ from datetime import UTC
 from heymoa.application.dto.live_context import (
     CandidateHead,
     ClassificationSnapshot,
-    TranscriptSegment,
+    SnapshotSegment,
 )
 from heymoa.application.dto.live_segments import CommittedSegment
 from heymoa.application.identifiers.tsid import Tsid, parse_tsid, validate_tsid_wire
@@ -94,8 +94,8 @@ def snapshot(
     )
 
 
-def _segment(body: TranscriptSegmentBody, path: str) -> TranscriptSegment:
-    return TranscriptSegment(
+def _segment(body: TranscriptSegmentBody, path: str) -> SnapshotSegment:
+    return SnapshotSegment(
         segment_id=parse_tsid_body(body.segment_id, path),
         sequence=body.sequence,
         text=body.text,

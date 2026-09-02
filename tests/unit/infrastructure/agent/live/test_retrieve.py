@@ -10,7 +10,7 @@ from dataclasses import replace
 from heymoa.application.dto.live_context import (
     CandidateHead,
     ClassificationSnapshot,
-    TranscriptSegment,
+    SnapshotSegment,
 )
 from heymoa.application.identifiers.tsid import parse_tsid
 from heymoa.application.interfaces.context_index import IndexedCandidate
@@ -92,7 +92,7 @@ def _measured(
 
 
 def _snapshot(candidates: tuple[CandidateHead, ...]) -> ClassificationSnapshot:
-    segment = TranscriptSegment(parse_tsid("0K9GVJT2C4Q2K"), 20, "API 2026-09-01 정정")
+    segment = SnapshotSegment(parse_tsid("0K9GVJT2C4Q2K"), 20, "API 2026-09-01 정정")
     return ClassificationSnapshot(
         snapshot_key="a" * 64,
         note_id=parse_tsid("0HZX2K7M9Q4AF"),

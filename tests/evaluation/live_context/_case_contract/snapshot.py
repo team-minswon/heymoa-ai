@@ -6,7 +6,7 @@ from tsidpy import TSID
 from heymoa.application.dto.live_context import (
     CandidateHead,
     ClassificationSnapshot,
-    TranscriptSegment,
+    SnapshotSegment,
     validate_snapshot,
 )
 from heymoa.application.identifiers.tsid import Tsid, parse_tsid
@@ -90,10 +90,10 @@ def _segments(
     split: str,
     meeting_type: str,
     records: dict[str, PrivateSegmentRecord],
-) -> tuple[TranscriptSegment, ...]:
+) -> tuple[SnapshotSegment, ...]:
     segment_keys = string_list(value, key)
     expect(len(set(segment_keys)) == len(segment_keys), f"duplicate {key}")
-    loaded: list[TranscriptSegment] = []
+    loaded: list[SnapshotSegment] = []
     for segment_key in segment_keys:
         record = records.get(segment_key)
         expect(record is not None, f"unknown segmentKey in {key}")
@@ -102,7 +102,7 @@ def _segments(
         expect(record.split == split, "segment split mismatch")
         expect(record.meeting_type == meeting_type, "segment meetingType mismatch")
         loaded.append(
-            TranscriptSegment(eval_tsid("segment", segment_key), record.sequence, record.text)
+            SnapshotSegment(eval_tsid("segment", segment_key), record.sequence, record.text)
         )
     return tuple(loaded)
 

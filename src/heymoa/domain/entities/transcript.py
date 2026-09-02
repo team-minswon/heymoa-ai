@@ -2,8 +2,8 @@ from collections.abc import Callable, Iterator
 from dataclasses import dataclass, field
 
 from heymoa.domain.value_objects.speaker_state import SpeakerState
-from heymoa.domain.value_objects.transcript_chunk import TranscriptChunk
 from heymoa.domain.value_objects.transcript_segment import TranscriptSegment
+from heymoa.domain.value_objects.transcript_unit import TranscriptUnit
 
 __all__ = ["Transcript", "TranscriptSegment"]
 
@@ -27,12 +27,10 @@ class Transcript:
         )
         object.__setattr__(self, "participants", tuple(self.participants))
 
-    def chunks(
-        self, *, max_size: int, measure: Callable[[str], int]
-    ) -> tuple[TranscriptChunk, ...]:
+    def chunks(self, *, max_size: int, measure: Callable[[str], int]) -> tuple[TranscriptUnit, ...]:
         """발화 하나는 문장 하나여서 그대로는 찾아지지 않습니다. 한 화제쯤 되는
         덩어리로 모아야 "그 얘기 언제 나왔지"에 답할 수 있습니다."""
-        return tuple(TranscriptChunk(group) for group in self._grouped(max_size, measure))
+        return tuple(TranscriptUnit(group) for group in self._grouped(max_size, measure))
 
     def _grouped(
         self, max_size: int, measure: Callable[[str], int]

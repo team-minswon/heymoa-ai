@@ -2,7 +2,7 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from heymoa.application.interfaces.transcript_units import BatchUnit, TranscriptUnits
-from heymoa.domain.value_objects.transcript_unit import UnitKind
+from heymoa.domain.value_objects.unit_kind import UnitKind
 
 __all__ = ["PgTranscriptUnits"]
 

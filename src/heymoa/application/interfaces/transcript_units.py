@@ -1,7 +1,7 @@
 from abc import ABC, abstractmethod
 from dataclasses import dataclass
 
-from heymoa.application.dto.live_context import TranscriptSegment
+from heymoa.application.dto.live_context import SnapshotSegment
 from heymoa.application.identifiers.tsid import Tsid
 
 __all__ = ["BatchUnit", "TranscriptUnits"]
@@ -15,7 +15,7 @@ class BatchUnit:
     run_key: str
     from_sequence: int
     to_sequence: int
-    segments: tuple[TranscriptSegment, ...]
+    segments: tuple[SnapshotSegment, ...]
     start_ms: int
 
     @property

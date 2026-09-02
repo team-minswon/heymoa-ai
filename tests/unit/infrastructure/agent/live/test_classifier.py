@@ -18,7 +18,7 @@ from langchain_core.runnables import RunnableLambda
 from heymoa.application.dto.live_context import (
     CandidateHead,
     ClassificationSnapshot,
-    TranscriptSegment,
+    SnapshotSegment,
 )
 from heymoa.application.identifiers.tsid import parse_tsid
 from heymoa.application.interfaces.live.errors import LiveAuthError
@@ -111,9 +111,9 @@ def _messages_text(messages: object) -> str:
     return "\n".join(str(getattr(message, "content", message)) for message in messages)
 
 
-def _segment(sequence: int, text: str) -> TranscriptSegment:
+def _segment(sequence: int, text: str) -> SnapshotSegment:
     ids = ("0HZX2K7M9Q4AH", "0K9GVJT2C4Q1Z")
-    return TranscriptSegment(parse_tsid(ids[sequence - 1]), sequence, text)
+    return SnapshotSegment(parse_tsid(ids[sequence - 1]), sequence, text)
 
 
 def _candidate(**overrides: Any) -> CandidateHead:

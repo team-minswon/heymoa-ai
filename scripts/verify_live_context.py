@@ -53,8 +53,8 @@ from heymoa.application.dto.live_context import (
     ResolvedDelta,
     ResolveDelta,
     RetractDelta,
+    SnapshotSegment,
 )
-from heymoa.application.dto.live_context import TranscriptSegment as LiveSegment
 from heymoa.application.identifiers.tsid import Tsid, new_tsid, parse_tsid
 from heymoa.application.interfaces.live.classifier import ContextClassifier
 from heymoa.domain.entities.analysis import AnalysisResult
@@ -101,7 +101,7 @@ type Row = tuple[Any, ...]
 class Source:
     """한 회의의 입력입니다. **실시간과 종료 분석이 서로 다른 것을 받습니다.**"""
 
-    segments: tuple[LiveSegment, ...]
+    segments: tuple[SnapshotSegment, ...]
     speaker_state: SpeakerState
     times: dict[int, tuple[int, int]]
     speakers: dict[int, str | None]
@@ -173,10 +173,10 @@ def _require_private_runtime() -> None:
 
 
 def _batches(
-    segments: tuple[LiveSegment, ...], codec: TiktokenCodec
-) -> Iterator[tuple[LiveSegment, ...]]:
+    segments: tuple[SnapshotSegment, ...], codec: TiktokenCodec
+) -> Iterator[tuple[SnapshotSegment, ...]]:
     """발화 경계에서만 자릅니다. 근거 앵커가 발화 식별자라 조각에는 식별자가 없습니다."""
-    batch: list[LiveSegment] = []
+    batch: list[SnapshotSegment] = []
     total = 0
     for segment in segments:
         batch.append(segment)
@@ -304,14 +304,14 @@ def speaker_context(rows: Sequence[Row]) -> tuple[SpeakerState, dict[str, str]]:
 
 def _read_rows(
     rows: Sequence[Row], names: Mapping[str, str]
-) -> tuple[tuple[LiveSegment, ...], dict[int, tuple[int, int]], dict[int, str | None]]:
+) -> tuple[tuple[SnapshotSegment, ...], dict[int, tuple[int, int]], dict[int, str | None]]:
     """실시간 입력과 종료 분석 입력을 **갈라서** 만듭니다.
 
     실시간 분류기는 **raw text만** 받습니다 — snapshot 계약이 화자를 뺍니다. 종료 분석은
     화자를 별도 필드로 받습니다.
     """
     segments = tuple(
-        LiveSegment(
+        SnapshotSegment(
             segment_id=parse_tsid(str(row[0])),
             sequence=int(row[1]),
             text=str(row[2]),
@@ -328,7 +328,8 @@ def _from_case(path: Path) -> Source:
     case = json.loads(path.read_text())
     # 실시간 입력은 raw text 입니다. 화자는 종료 분석에만 별도 필드로 갑니다.
     segments = tuple(
-        LiveSegment(new_tsid(), index, text) for index, (_, text) in enumerate(case["segments"], 1)
+        SnapshotSegment(new_tsid(), index, text)
+        for index, (_, text) in enumerate(case["segments"], 1)
     )
     times = {s.sequence: (s.sequence * 1000, s.sequence * 1000 + 900) for s in segments}
     speakers = {
@@ -341,7 +342,7 @@ def _from_case(path: Path) -> Source:
 
 
 async def _run_lane(
-    segments: tuple[LiveSegment, ...],
+    segments: tuple[SnapshotSegment, ...],
     classifier: ContextClassifier,
     codec: TiktokenCodec,
     index: SnapshotShortlistIndex,

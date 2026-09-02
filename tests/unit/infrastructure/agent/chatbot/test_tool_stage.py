@@ -25,7 +25,7 @@ from heymoa.application.interfaces.transcript_search import RetrievedHit, Transc
 from heymoa.domain.entities.chat import ChatTurn
 from heymoa.domain.value_objects.approval import ApprovalDecision
 from heymoa.domain.value_objects.search import NoteScope
-from heymoa.domain.value_objects.transcript_chunk import TranscriptChunk
+from heymoa.domain.value_objects.transcript_unit import TranscriptUnit
 from heymoa.infrastructure.agent.chatbot.branches.direct_tools import branch
 from heymoa.infrastructure.agent.chatbot.providers.guard import allow_all
 from heymoa.infrastructure.agent.chatbot.providers.nodes.tools import build_tools_node
@@ -109,7 +109,7 @@ class _NoSources(ContextSource):
 class _NoSearch(TranscriptSearch):
     """검색 도구를 안 부르는 테스트라 빈 구현입니다."""
 
-    async def reindex(self, note_id: str, chunks: Sequence[TranscriptChunk]) -> None:
+    async def reindex(self, note_id: str, chunks: Sequence[TranscriptUnit]) -> None:
         return None
 
     async def find_similar(self, scope: NoteScope, query: str, limit: int) -> list[RetrievedHit]:

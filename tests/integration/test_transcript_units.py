@@ -11,7 +11,7 @@ import pytest
 from sqlalchemy import create_engine, text
 
 from heymoa.application.dto.candidate_feed import FeedEvidence, FeedRevision
-from heymoa.application.dto.live_context import TranscriptSegment
+from heymoa.application.dto.live_context import SnapshotSegment
 from heymoa.application.identifiers.tsid import Tsid, parse_tsid
 from heymoa.application.interfaces.transcript_units import BatchUnit
 from heymoa.domain.value_objects.live_context import (
@@ -19,8 +19,8 @@ from heymoa.domain.value_objects.live_context import (
     CandidateStatus,
     EvidenceRole,
 )
-from heymoa.domain.value_objects.transcript_chunk import TranscriptChunk
-from heymoa.domain.value_objects.transcript_segment import TranscriptSegment as DomainSegment
+from heymoa.domain.value_objects.transcript_segment import TranscriptSegment
+from heymoa.domain.value_objects.transcript_unit import TranscriptUnit
 from heymoa.infrastructure.persistence.engine import create_engine as create_async_engine
 from heymoa.infrastructure.persistence.engine import create_session_factory
 from heymoa.infrastructure.persistence.search import (
@@ -52,9 +52,9 @@ TAIL = parse_tsid("0K9GVJT2C4Q2F")
 MIDDLE = parse_tsid("0K9GVJT2C4Q2G")
 
 
-def _chunk(body: str) -> TranscriptChunk:
-    return TranscriptChunk(
-        (DomainSegment(segment_id=str(SEGMENT), text=body, start_ms=0, end_ms=1),)
+def _chunk(body: str) -> TranscriptUnit:
+    return TranscriptUnit(
+        (TranscriptSegment(segment_id=str(SEGMENT), text=body, start_ms=0, end_ms=1),)
     )
 
 
@@ -71,7 +71,7 @@ def _unit(
         from_sequence=from_sequence,
         to_sequence=to_sequence,
         segments=(
-            TranscriptSegment(
+            SnapshotSegment(
                 segment_id=segment, sequence=from_sequence, text=text_body, started_at_ms=1500
             ),
         ),

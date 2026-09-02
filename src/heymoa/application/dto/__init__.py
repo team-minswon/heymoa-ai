@@ -14,7 +14,7 @@ from heymoa.application.dto.live_context import (
     ResolveResult,
     RetractDelta,
     ShortlistedCandidate,
-    TranscriptSegment,
+    SnapshotSegment,
 )
 from heymoa.application.dto.live_segments import CommittedSegment, SegmentPage
 
@@ -36,5 +36,5 @@ __all__ = [
     "RetractDelta",
     "ShortlistedCandidate",
     "SegmentPage",
-    "TranscriptSegment",
+    "SnapshotSegment",
 ]

@@ -12,7 +12,7 @@ from heymoa.application.dto.live_context import (
     ClassificationSnapshot,
     RenderedLine,
     ShortlistedCandidate,
-    TranscriptSegment,
+    SnapshotSegment,
 )
 from heymoa.application.identifiers.tsid import parse_tsid
 from heymoa.application.interfaces.live.tokenizer import TokenCodec
@@ -285,8 +285,8 @@ def _snapshot(raw: dict[str, Any]) -> ClassificationSnapshot:
     )
 
 
-def _segment(raw: dict[str, Any]) -> TranscriptSegment:
-    return TranscriptSegment(parse_tsid(raw["segmentId"]), raw["sequence"], raw["text"])
+def _segment(raw: dict[str, Any]) -> SnapshotSegment:
+    return SnapshotSegment(parse_tsid(raw["segmentId"]), raw["sequence"], raw["text"])
 
 
 def _candidate(raw: dict[str, Any]) -> CandidateHead:

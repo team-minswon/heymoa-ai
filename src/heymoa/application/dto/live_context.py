@@ -21,7 +21,7 @@ class _TextMeasure(Protocol):
 
 
 @dataclass(frozen=True, slots=True)
-class TranscriptSegment:
+class SnapshotSegment:
     segment_id: Tsid
     sequence: int
     text: str
@@ -64,8 +64,8 @@ class ClassificationSnapshot:
     그것이 드러나야 합니다.
     """
 
-    batch: tuple[TranscriptSegment, ...]
-    before_sequence: tuple[TranscriptSegment, ...]
+    batch: tuple[SnapshotSegment, ...]
+    before_sequence: tuple[SnapshotSegment, ...]
     candidates: tuple[CandidateHead, ...]
 
 

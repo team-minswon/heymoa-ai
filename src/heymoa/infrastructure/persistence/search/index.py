@@ -4,8 +4,8 @@ from sqlalchemy import delete, text
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from heymoa.application.interfaces.transcript_search import TranscriptIndex
-from heymoa.domain.value_objects.transcript_chunk import TranscriptChunk
-from heymoa.domain.value_objects.transcript_unit import UnitKind
+from heymoa.domain.value_objects.transcript_unit import TranscriptUnit
+from heymoa.domain.value_objects.unit_kind import UnitKind
 from heymoa.infrastructure.persistence.search.embeddings import Embeddings
 from heymoa.infrastructure.persistence.search.rows import (
     TranscriptUnitRecord,
@@ -47,7 +47,7 @@ _SEGMENT_COVERAGE = text(
 """
 
 
-def _unit(note_id: str, chunk: TranscriptChunk, vector: list[float]) -> TranscriptUnitRecord:
+def _unit(note_id: str, chunk: TranscriptUnit, vector: list[float]) -> TranscriptUnitRecord:
     return TranscriptUnitRecord(
         note_id=note_id,
         kind=UnitKind.CHUNK.value,
@@ -96,7 +96,7 @@ class PgTranscriptIndex(TranscriptIndex):
             )
         return bool(covered)
 
-    async def reindex(self, note_id: str, chunks: Sequence[TranscriptChunk]) -> None:
+    async def reindex(self, note_id: str, chunks: Sequence[TranscriptUnit]) -> None:
         vectors = (
             await self._embeddings.aembed_documents([chunk.text for chunk in chunks])
             if chunks

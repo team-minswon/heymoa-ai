@@ -10,7 +10,7 @@ from dataclasses import replace
 from heymoa.application.dto.live_context import (
     CandidateHead,
     ClassificationSnapshot,
-    TranscriptSegment,
+    SnapshotSegment,
 )
 from heymoa.application.identifiers.tsid import parse_tsid
 from heymoa.application.interfaces.context_index import ShortlistProbe
@@ -52,7 +52,7 @@ def _snapshot(candidates: tuple[CandidateHead, ...]) -> ClassificationSnapshot:
         boundary_sequence=None,
         from_sequence=20,
         to_sequence=20,
-        batch=(TranscriptSegment(parse_tsid("0K9GVJT2C4Q2K"), 20, "배포를 미룹시다"),),
+        batch=(SnapshotSegment(parse_tsid("0K9GVJT2C4Q2K"), 20, "배포를 미룹시다"),),
         context_from_sequence=None,
         before_sequence=(),
         candidates=candidates,

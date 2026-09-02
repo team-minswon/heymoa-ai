@@ -21,7 +21,7 @@ from heymoa.application.interfaces.context_index import (
 )
 from heymoa.application.interfaces.live.errors import LiveAuthError
 from heymoa.domain.value_objects.live_context import CandidateStatus
-from heymoa.domain.value_objects.transcript_unit import UnitKind
+from heymoa.domain.value_objects.unit_kind import UnitKind
 from heymoa.infrastructure.llm.failures import FailureKind, translate
 from heymoa.infrastructure.persistence.search.embeddings import Embeddings
 from heymoa.infrastructure.persistence.search.rows import CandidateIndexRecord
