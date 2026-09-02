@@ -66,7 +66,7 @@ def _create(content: str = "새 명제", answers: int | None = None) -> Create:
 
 def _update(mode: str, content: str | None) -> Update:
     role = "RETRACTS" if mode == "CLOSE" else "SUPPORTS"
-    return Update(target=1, mode=mode, content=content, evidence=[Evidence(role=role, line=1)])  # type: ignore[arg-type]
+    return Update(target=1, mode=mode, content=content, evidence=[Evidence(role=role, line=1)])
 
 
 def _resolve(parsed: Parsed) -> ClassificationResult:

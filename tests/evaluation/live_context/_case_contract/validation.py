@@ -8,7 +8,7 @@ from heymoa.domain.value_objects.live_context import (
     LineSource,
     Operation,
 )
-from heymoa.infrastructure.agent.live.inputs.context import build_context
+from heymoa.infrastructure.agent.live.inputs.context import build_input
 from heymoa.infrastructure.llm.tokenizer import TiktokenCodec
 from tests.evaluation.live_context._case_contract.models import EvaluationPins
 from tests.evaluation.live_context._case_contract.primitives import (
@@ -27,8 +27,14 @@ def validate_expected(
     questions: tuple[QuestionAnswerSet, ...],
     raw_item_ids: frozenset[str] | None,
 ) -> None:
+    # 평가 케이스의 줄 번호는 앞 맥락과 이번 발화를 한 번호 공간으로 셉니다.
+    model_input = build_input(snapshot, TiktokenCodec())
     line_sources = {
-        line.line: line.source for line in build_context(snapshot, TiktokenCodec()).line_map
+        **dict.fromkeys(range(1, len(model_input.window) + 1), LineSource.WINDOW),
+        **{
+            len(model_input.window) + number: LineSource.BATCH
+            for number in range(1, len(model_input.batch) + 1)
+        },
     }
     candidates = {candidate.ordinal: candidate for candidate in snapshot.candidates}
     targets = tuple(question.target_ordinal for question in questions)

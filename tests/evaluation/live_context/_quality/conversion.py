@@ -1,15 +1,6 @@
-from heymoa.application.dto.live_context import (
-    AmendDelta,
-    CandidateHead,
-    ClassificationResult,
-    CorrectDelta,
-    CreateDelta,
-    ReaffirmDelta,
-    ResolvedDelta,
-    ResolveDelta,
-    ResolvedEvidence,
-    RetractDelta,
-)
+from heymoa.application.dto.live import Citation, ModelInput
+from heymoa.application.dto.live_context import CandidateHead, ClassificationResult
+from heymoa.domain.value_objects.live_context import Operation
 from tests.evaluation.live_context.cases import EvaluationPins
 from tests.evaluation.live_context.matching import ActualUnit
 
@@ -19,30 +10,45 @@ def actual_units(
 ) -> tuple[ActualUnit, ...]:
     targets = {candidate.candidate_id.to_string(): candidate for candidate in candidates}
     units: list[ActualUnit] = []
-    for delta in result.deltas:
-        if isinstance(delta, CreateDelta):
+    for change in result.changes:
+        if change.target is None:
+            assert change.kind is not None
             units.append(
                 _actual(
-                    delta.operation.value, delta.result_kind.value, delta.content, delta.evidence
+                    change.operation.value,
+                    change.kind.value,
+                    change.content or "",
+                    change.citations,
+                    result.model_input,
                 )
             )
             continue
-        target = targets.get(delta.target_candidate_id.to_string())
+        target = targets.get(change.target.id.to_string())
         if target is None:
             raise ValueError("ClassificationResult가 snapshot에 없는 target을 가리킵니다")
-        if isinstance(delta, ResolveDelta):
+        if change.operation is Operation.RESOLVE:
             units.extend(
                 _actual(
-                    delta.operation.value,
-                    resolved.result_kind.value,
+                    change.operation.value,
+                    resolved.kind.value,
                     resolved.content,
-                    resolved.evidence,
+                    resolved.citations,
+                    result.model_input,
                     target.ordinal,
                 )
-                for resolved in delta.results
+                for resolved in change.results
             )
             continue
-        units.append(_target_actual(delta, target))
+        units.append(
+            _actual(
+                change.operation.value,
+                target.kind.value,
+                change.content or "",
+                change.citations,
+                result.model_input,
+                target.ordinal,
+            )
+        )
     return tuple(units)
 
 
@@ -68,33 +74,22 @@ def _actual(
     operation: str,
     kind: str | None,
     content: str,
-    evidence: tuple[ResolvedEvidence, ...],
+    citations: tuple[Citation, ...],
+    model_input: ModelInput,
     target_ordinal: int | None = None,
 ) -> ActualUnit:
+    """평가 케이스의 줄 번호는 앞 맥락과 이번 발화를 한 번호 공간으로 셉니다."""
+    lines = {
+        (u.segment_id.to_string(), u.sequence): number
+        for number, u in enumerate((*model_input.window, *model_input.batch), start=1)
+    }
     return ActualUnit(
         operation,
         kind,
-        frozenset(item.line.line for item in evidence),
+        frozenset(
+            lines[(item.utterance.segment_id.to_string(), item.utterance.sequence)]
+            for item in citations
+        ),
         content,
         target_ordinal,
     )
-
-
-def _target_actual(delta: ResolvedDelta, target: CandidateHead) -> ActualUnit:
-    if isinstance(delta, (AmendDelta, CorrectDelta)):
-        return _actual(
-            delta.operation.value,
-            target.kind.value,
-            delta.content,
-            delta.evidence,
-            target.ordinal,
-        )
-    if isinstance(delta, (RetractDelta, ReaffirmDelta)):
-        return _actual(
-            delta.operation.value,
-            target.kind.value,
-            "",
-            delta.evidence,
-            target.ordinal,
-        )
-    raise TypeError(f"지원하지 않는 resolved delta입니다: {type(delta).__name__}")

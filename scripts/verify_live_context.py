@@ -43,16 +43,10 @@ from typing import Any
 from tests.doubles.ports import SnapshotShortlistIndex
 from tests.evaluation.analysis.rules import RULES, fields_of
 
+from heymoa.application.dto.live import Change, Citation
 from heymoa.application.dto.live_context import (
-    AmendDelta,
     CandidateHead,
     ClassificationSnapshot,
-    CorrectDelta,
-    CreateDelta,
-    ReaffirmDelta,
-    ResolvedDelta,
-    ResolveDelta,
-    RetractDelta,
     SnapshotSegment,
 )
 from heymoa.application.identifiers.tsid import Tsid, new_tsid, parse_tsid
@@ -65,6 +59,7 @@ from heymoa.domain.value_objects.live_context import (
     CandidateStatus,
     CloseReason,
     EvidenceRole,
+    Operation,
 )
 from heymoa.domain.value_objects.speaker_state import SpeakerState
 from heymoa.infrastructure.agent.analysis.analyzer import LangGraphAnalyzer
@@ -188,8 +183,8 @@ def _batches(
         yield tuple(batch)
 
 
-def _links(evidence: Sequence[Any]) -> list[tuple[Tsid, int, EvidenceRole]]:
-    return [(e.line.segment_id, e.line.sequence, e.role) for e in evidence]
+def _links(citations: Sequence[Citation]) -> list[tuple[Tsid, int, EvidenceRole]]:
+    return [(c.utterance.segment_id, c.utterance.sequence, c.role) for c in citations]
 
 
 def _created_of(links: Sequence[tuple[Tsid, int, EvidenceRole]]) -> int:
@@ -202,7 +197,7 @@ def _last_of(links: Sequence[tuple[Tsid, int, EvidenceRole]]) -> int:
     return max((seq for _, seq, _ in links), default=0)
 
 
-def _new_candidate(kind: CandidateKind, content: str, evidence: Sequence[Any]) -> Candidate:
+def _new_candidate(kind: CandidateKind, content: str, evidence: Sequence[Citation]) -> Candidate:
     links = _links(evidence)
     return Candidate(
         candidate_id=new_tsid(),
@@ -214,7 +209,7 @@ def _new_candidate(kind: CandidateKind, content: str, evidence: Sequence[Any]) -
     )
 
 
-def _revise(found: Candidate, evidence: Sequence[Any]) -> None:
+def _revise(found: Candidate, evidence: Sequence[Citation]) -> None:
     """의미 revision입니다. **evidence를 새 revision 것으로 갈고** `last`는 앞으로만 갑니다."""
     links = _links(evidence)
     found.evidence = list(links)
@@ -223,26 +218,30 @@ def _revise(found: Candidate, evidence: Sequence[Any]) -> None:
     found.revisions += 1
 
 
-def _apply(ledger: list[Candidate], delta: ResolvedDelta, sequence: int) -> None:
+def _apply(ledger: list[Candidate], delta: Change, sequence: int) -> None:
     """원장을 APP-453이 저장할 모양대로 굴립니다.
 
     **`sequence`가 아니라 evidence가 `created`·`last`를 정합니다.** batch 끝으로 두면 실제
     저장값과 달라지고, 그 원장으로 잰 품질은 프로덕션의 것이 아닙니다.
     """
-    if isinstance(delta, CreateDelta):
-        ledger.append(_new_candidate(delta.result_kind, delta.content, delta.evidence))
+    if delta.operation is Operation.CREATE:
+        if delta.kind is None or delta.content is None:
+            raise ValueError("CREATE 에 kind 와 content 가 없습니다")
+        ledger.append(_new_candidate(delta.kind, delta.content, delta.citations))
         return
-    found = next((c for c in ledger if c.candidate_id == delta.target_candidate_id), None)
+    if delta.target is None:
+        raise ValueError("대상 없는 변경입니다")
+    found = next((c for c in ledger if c.candidate_id == delta.target.id), None)
     if found is None:
         return
-    if isinstance(delta, AmendDelta | CorrectDelta):
-        found.content = delta.content
-        _revise(found, delta.evidence)
-    elif isinstance(delta, RetractDelta):
+    if delta.operation in (Operation.AMEND, Operation.CORRECT):
+        found.content = delta.content or found.content
+        _revise(found, delta.citations)
+    elif delta.operation is Operation.RETRACT:
         found.status = CandidateStatus.CLOSED
         found.close_reason = CloseReason.RETRACTED
-        _revise(found, delta.evidence)
-    elif isinstance(delta, ResolveDelta):
+        _revise(found, delta.citations)
+    elif delta.operation is Operation.RESOLVE:
         found.status = CandidateStatus.CLOSED
         found.close_reason = CloseReason.RESOLVED
         # **질문의 근거와 `last`는 그대로 둡니다.** 계약이 그렇게 정했습니다 —
@@ -251,12 +250,12 @@ def _apply(ledger: list[Candidate], delta: ResolvedDelta, sequence: int) -> None
         found.revision += 1
         found.revisions += 1
         for result in delta.results:
-            ledger.append(_new_candidate(result.result_kind, result.content, result.evidence))
-    elif isinstance(delta, ReaffirmDelta):
+            ledger.append(_new_candidate(result.kind, result.content, result.citations))
+    elif delta.operation is Operation.REAFFIRM:
         # **새 revision을 안 만듭니다.** 현 revision에 (segmentId, role)로 dedupe해 붙이고
         # 실제로 들어간 것이 있을 때만 `last`가 갑니다.
         seen = {(sid, role) for sid, _, role in found.evidence}
-        added = [link for link in _links(delta.evidence) if (link[0], link[2]) not in seen]
+        added = [link for link in _links(delta.citations) if (link[0], link[2]) not in seen]
         found.evidence.extend(added)
         found.last = max(found.last, _last_of(added)) if added else found.last
 
@@ -395,11 +394,11 @@ async def _run_lane(
         result = await classifier.classify(index.mirror(snapshot), run_key=new_tsid().to_string())
         latencies.append(time.perf_counter() - started)
         drops += len(result.drops)
-        for delta in result.deltas:
+        for delta in result.changes:
             _apply(ledger, delta, batch[-1].sequence)
         print(
             f"  batch {batch[0].sequence:>4}-{batch[-1].sequence:<4} {latencies[-1]:5.2f}s "
-            f"적용={len(result.deltas)} drop={len(result.drops)} 원장={len(ledger)}"
+            f"적용={len(result.changes)} drop={len(result.drops)} 원장={len(ledger)}"
         )
     return ledger, latencies, drops
 

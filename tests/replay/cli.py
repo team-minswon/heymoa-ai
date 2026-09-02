@@ -213,7 +213,7 @@ def _cycle_rows(report: ReplayReport) -> list[dict[str, Any]]:
                 "candidatesBefore": cycle.candidates_before,
                 "elapsedMs": cycle.elapsed_ms,
                 # 셋이 다릅니다. 모델이 아무 명제도 안 냈나 · 냈는데 전부 버려졌나 · 호출이 터졌나.
-                "deltas": len(result.deltas) if result else 0,
+                "deltas": len(result.changes) if result else 0,
                 "drops": len(result.drops) if result else 0,
                 "rawDeltaCount": result.raw_delta_count if result else 0,
                 "error": cycle.error,
