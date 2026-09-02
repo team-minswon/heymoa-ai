@@ -4,6 +4,7 @@
 8초 예산 안에 피드 왕복을 넣을 이유도 없습니다. 주기가 따로 돌면 실패도 따로 멈춥니다.
 """
 
+import asyncio
 import logging
 import time
 from collections import OrderedDict
@@ -57,8 +58,8 @@ class FeedTickReport:
     elapsed_ms: int = 0
     """주기 하나가 쓴 시간입니다.
 
-    **건수만으로는 느려진 것을 못 봅니다.** 회의를 차례로 도는 자리라 왕복 하나가 길어지면
-    나머지가 통째로 밀리는데, 소비한 행 수는 그대로입니다.
+    **건수만으로는 느려진 것을 못 봅니다.** 동시 수 상한에 걸린 회의는 앞 회의의 왕복을
+    기다리는데, 소비한 행 수는 그대로입니다.
     """
 
 
@@ -92,9 +93,15 @@ class ProposalChangeService:
             return FeedTickReport(
                 discovery_error_type=type(error).__name__, elapsed_ms=self._elapsed(started)
             )
-        reports = []
-        for position in positions:
-            reports.append(await self._isolated(position))
+        # **회의를 동시에 돕니다.** 차례로 돌면 한 회의의 임베딩 왕복이 뒤 회의의 커서
+        # 전진을 전부 막습니다. 상한은 provider 429 를 피하는 값입니다.
+        slots = asyncio.Semaphore(self._policy.max_concurrency)
+
+        async def bounded(position: FeedPosition) -> FeedNoteReport:
+            async with slots:
+                return await self._isolated(position)
+
+        reports = await asyncio.gather(*(bounded(position) for position in positions))
         return FeedTickReport(tuple(reports), elapsed_ms=self._elapsed(started))
 
     def _elapsed(self, started: float) -> int:

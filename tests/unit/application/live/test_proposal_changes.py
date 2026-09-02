@@ -4,6 +4,7 @@
 그것을 겨냥한 정정이 CREATE 중복으로 새로 섭니다.
 """
 
+import asyncio
 import logging
 from collections.abc import Sequence
 from typing import Any
@@ -529,3 +530,32 @@ async def test_상한을_넘은_억제_항목은_오래된_것부터_버립니�
     # 담을 자리가 둘인데 회의가 셋이라 매 회차가 서로를 밀어냅니다 — 셋 다 다시 냅니다.
     # 상한이 없으면 셋 다 접힌 채라 한 줄도 안 납니다.
     assert len(caplog.records) == 3
+
+
+class _CountingFeed(ProposalChangeFeed):
+    """동시에 몇 회의가 피드를 부르고 있는지 셉니다."""
+
+    def __init__(self) -> None:
+        self.in_flight = 0
+        self.peak = 0
+
+    async def changes(self, note_id: Tsid, *, since: str | None, limit: int) -> ProposalChangePage:
+        self.in_flight += 1
+        self.peak = max(self.peak, self.in_flight)
+        await asyncio.sleep(0)
+        self.in_flight -= 1
+        return ProposalChangePage(())
+
+
+async def test_회의를_동시에_받되_상한을_넘지_않습니다() -> None:
+    """차례로 돌면 한 회의의 왕복이 뒤 회의를 전부 막습니다. 상한은 provider 429 를 피하는 값입니다."""
+    feed = _CountingFeed()
+    positions = [
+        FeedPosition(parse_tsid(f"0K9GVJT2C4Q{suffix}"), None) for suffix in ("2A", "2B", "2C")
+    ]
+    cursors = _FakeCursors(positions)
+    policy = FEED.model_copy(update={"max_concurrency": 2})
+
+    await ProposalChangeService(feed, cursors, _FakeIndex(), feed_policy=policy).tick()
+
+    assert feed.peak == 2

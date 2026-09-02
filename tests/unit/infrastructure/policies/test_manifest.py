@@ -257,7 +257,11 @@ def test_계약_상한을_넘는_피드_페이지는_거절한다() -> None:
     활성 회의를 처음 처리할 때에야 그 회의가 계약 위반으로 섭니다."""
     with pytest.raises(ValidationError):
         ProposalChangePolicy(
-            page_limit=FEED_PAGE_MAX_LIMIT + 1, max_pages=5, embedding_batch=64, max_suppressed=256
+            page_limit=FEED_PAGE_MAX_LIMIT + 1,
+            max_pages=5,
+            embedding_batch=64,
+            max_concurrency=4,
+            max_suppressed=256,
         )
 
 
@@ -265,7 +269,11 @@ def test_계약_상한과_같은_피드_페이지는_받는다() -> None:
     """상한이 `le` 인지 `lt` 인지가 갈리는 자리입니다. `lt` 로 잠그면 계약이 허락한
     값이 기동을 막습니다."""
     policy = ProposalChangePolicy(
-        page_limit=FEED_PAGE_MAX_LIMIT, max_pages=5, embedding_batch=64, max_suppressed=256
+        page_limit=FEED_PAGE_MAX_LIMIT,
+        max_pages=5,
+        embedding_batch=64,
+        max_concurrency=4,
+        max_suppressed=256,
     )
 
     assert policy.page_limit == FEED_PAGE_MAX_LIMIT
