@@ -1,6 +1,8 @@
+from collections.abc import Collection
 from enum import StrEnum
 
 __all__ = [
+    "MAX_CITATIONS",
     "CandidateKind",
     "CandidateStatus",
     "CloseReason",
@@ -30,6 +32,14 @@ class Operation(StrEnum):
     RESOLVE = "RESOLVE"
     REAFFIRM = "REAFFIRM"
 
+    def accepts_citations(self, roles: "Collection[EvidenceRole]") -> bool:
+        """이 변경이 이런 역할의 인용으로 성립하는가입니다. 표는 `_CITATION_ROLES` 입니다."""
+        allowed, required_all, required_any = _CITATION_ROLES[self]
+        present = frozenset(roles)
+        if present - allowed or required_all - present:
+            return False
+        return not required_any or bool(present & required_any)
+
 
 class CandidateStatus(StrEnum):
     OPEN = "OPEN"
@@ -47,6 +57,49 @@ class EvidenceRole(StrEnum):
     CONDITIONS = "CONDITIONS"
     RETRACTS = "RETRACTS"
     REFERENCES = "REFERENCES"
+
+
+MAX_CITATIONS = 3
+"""변경 하나가 가리킬 수 있는 발화 수입니다."""
+
+_CITATION_ROLES: dict[
+    Operation, tuple[frozenset[EvidenceRole], frozenset[EvidenceRole], frozenset[EvidenceRole]]
+] = {
+    Operation.CREATE: (
+        frozenset({EvidenceRole.SUPPORTS, EvidenceRole.REFERENCES}),
+        frozenset({EvidenceRole.SUPPORTS}),
+        frozenset(),
+    ),
+    Operation.RESOLVE: (
+        frozenset({EvidenceRole.SUPPORTS, EvidenceRole.REFERENCES}),
+        frozenset({EvidenceRole.SUPPORTS}),
+        frozenset(),
+    ),
+    Operation.REAFFIRM: (
+        frozenset({EvidenceRole.SUPPORTS, EvidenceRole.REFERENCES}),
+        frozenset({EvidenceRole.SUPPORTS}),
+        frozenset(),
+    ),
+    Operation.CORRECT: (
+        frozenset({EvidenceRole.SUPPORTS, EvidenceRole.REFUTES, EvidenceRole.REFERENCES}),
+        frozenset({EvidenceRole.SUPPORTS, EvidenceRole.REFUTES}),
+        frozenset(),
+    ),
+    Operation.RETRACT: (
+        frozenset({EvidenceRole.RETRACTS}),
+        frozenset({EvidenceRole.RETRACTS}),
+        frozenset(),
+    ),
+    Operation.AMEND: (
+        frozenset({EvidenceRole.SUPPORTS, EvidenceRole.CONDITIONS, EvidenceRole.REFERENCES}),
+        frozenset(),
+        frozenset({EvidenceRole.SUPPORTS, EvidenceRole.CONDITIONS}),
+    ),
+}
+"""연산마다 (허용 role, 전부 있어야 하는 role, 하나는 있어야 하는 role) 입니다.
+
+우리 검증이 원본입니다. 서버는 APP-547 전까지 같은 표로 거절하지만 그 뒤에는 저장만 합니다.
+"""
 
 
 class LineSource(StrEnum):

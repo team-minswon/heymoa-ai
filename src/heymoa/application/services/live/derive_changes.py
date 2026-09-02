@@ -22,15 +22,10 @@ from heymoa.application.dto.live.model_input import ModelInput
 from heymoa.application.dto.live.proposal_output import ProposalOutput
 from heymoa.application.interfaces.live.tokenizer import TokenCodec
 from heymoa.application.policies.classification import ClassificationPolicy
-from heymoa.application.services.live.change_rules import (
-    MAX_CITATIONS,
-    InvalidChangeError,
-    cite,
-    target_of,
-    validate_content,
-    validate_roles,
-)
+from heymoa.application.services.live.interpretation import cite, target_of, validate_content
+from heymoa.domain.exceptions import InvalidChangeError
 from heymoa.domain.value_objects.live_context import (
+    MAX_CITATIONS,
     CandidateKind,
     DropReason,
     EvidenceRole,
@@ -145,7 +140,8 @@ def _resolve(
         raise InvalidChangeError(DropReason.INVALID_TARGET_KIND)
     assert output.kind is not None  # noqa: S101 — 바로 위에서 걸렀습니다
     content = validate_content(output.content or "", tokenizer, policy)
-    validate_roles(Operation.RESOLVE, citations)
+    if not Operation.RESOLVE.accepts_citations([c.role for c in citations]):
+        raise InvalidChangeError(DropReason.INVALID_EVIDENCE_ROLE)
     result = ChangeResult(0, output.kind, content, citations)
     return Change(item.ordinal, Operation.RESOLVE, question, None, None, (), (result,))
 
@@ -186,7 +182,7 @@ def _with_supports(citations: tuple[Citation, ...]) -> tuple[Citation, ...]:
 
 
 def _validated(change: Change) -> Change:
-    validate_roles(change.operation, change.citations)
-    if len(change.citations) > MAX_CITATIONS or not change.citations:
+    roles = [c.role for c in change.citations]
+    if not change.operation.accepts_citations(roles) or not 1 <= len(roles) <= MAX_CITATIONS:
         raise InvalidChangeError(DropReason.INVALID_EVIDENCE_ROLE)
     return change

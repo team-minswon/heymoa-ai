@@ -1,9 +1,12 @@
+from heymoa.domain.value_objects.live_context import DropReason
+
 __all__ = [
     "AnalysisFailedError",
     "AnalysisTimeoutError",
     "ApprovalNotFoundError",
     "ContextUnavailableError",
     "DomainError",
+    "InvalidChangeError",
     "SearchUnavailableError",
 ]
 
@@ -30,3 +33,11 @@ class SearchUnavailableError(DomainError):
 
 class ApprovalNotFoundError(DomainError):
     """기다리는 승인이 없습니다. 시간이 지났거나 대화가 이미 끊겼습니다."""
+
+
+class InvalidChangeError(DomainError):
+    """모델이 낸 변경 하나가 규칙을 어겼습니다. 그 하나만 사유와 함께 버립니다."""
+
+    def __init__(self, reason: DropReason) -> None:
+        super().__init__(reason.value)
+        self.reason = reason
