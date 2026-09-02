@@ -6,7 +6,8 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from heymoa.application.interfaces.transcript_search import TranscriptIndex
 from heymoa.domain.value_objects.transcript_chunk import TranscriptChunk
 from heymoa.domain.value_objects.transcript_unit import UnitKind
-from heymoa.infrastructure.persistence.search.rows import Embeddings, TranscriptUnitRow
+from heymoa.infrastructure.persistence.search.embeddings import Embeddings
+from heymoa.infrastructure.persistence.search.rows import TranscriptUnitRecord
 
 __all__ = ["PgTranscriptIndex"]
 
@@ -81,10 +82,10 @@ class PgTranscriptIndex(TranscriptIndex):
             # 같은 말이 두 벌 검색됩니다 — 회의가 끝난 시점이라 그 행을 읽을 실시간
             # 소비자도 없습니다.
             await session.execute(
-                delete(TranscriptUnitRow).where(TranscriptUnitRow.note_id == note_id)
+                delete(TranscriptUnitRecord).where(TranscriptUnitRecord.note_id == note_id)
             )
             session.add_all(
-                TranscriptUnitRow(
+                TranscriptUnitRecord(
                     note_id=note_id,
                     kind=UnitKind.CHUNK.value,
                     # 분석 lane 의 전사에는 sequence 가 없고, 커터는 발화 경계와 무관하게

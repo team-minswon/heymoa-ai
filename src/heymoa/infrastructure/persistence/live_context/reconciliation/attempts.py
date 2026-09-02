@@ -12,7 +12,7 @@ from heymoa.application.dto.live_transitions import (
 from heymoa.application.identifiers.tsid import Tsid
 from heymoa.domain.value_objects.live_dispatch import AttemptStatus
 from heymoa.infrastructure.persistence.live_context.reconciliation.progress import lock_progress
-from heymoa.infrastructure.persistence.live_context.rows import LiveContextAttemptRow
+from heymoa.infrastructure.persistence.live_context.rows import LiveContextAttemptRecord
 from heymoa.infrastructure.persistence.live_context.statements import attempt_row, ensure_progress
 from heymoa.infrastructure.persistence.live_context.transitions import (
     TERMINAL_STATUSES,
@@ -112,7 +112,7 @@ async def terminal(session: AsyncSession, transition: TerminalTransition) -> Non
         raise ValueError("STALE terminal은 watermark를 바꾸지 않습니다")
 
 
-def _promote(row: LiveContextAttemptRow, attempt: PreparedAttempt, promotion: bool) -> None:
+def _promote(row: LiveContextAttemptRecord, attempt: PreparedAttempt, promotion: bool) -> None:
     if not promotion or row.retry_count != attempt.retry_count:
         raise ValueError("같은 retry attempt만 PREPARED로 승격할 수 있습니다")
     row.snapshot_key = attempt.snapshot_key
@@ -122,7 +122,7 @@ def _promote(row: LiveContextAttemptRow, attempt: PreparedAttempt, promotion: bo
     row.failure = attempt.failure
 
 
-def _require_terminal_source(row: LiveContextAttemptRow, transition: TerminalTransition) -> None:
+def _require_terminal_source(row: LiveContextAttemptRecord, transition: TerminalTransition) -> None:
     attempt = transition.attempt
     _require_payload(row, attempt)
     if AttemptStatus(row.status) is AttemptStatus.RETRYABLE_FAILURE:
@@ -133,7 +133,7 @@ def _require_terminal_source(row: LiveContextAttemptRow, transition: TerminalTra
         raise ValueError("attempt retry count가 일치하지 않습니다")
 
 
-def _require_terminal_replay(row: LiveContextAttemptRow, transition: TerminalTransition) -> None:
+def _require_terminal_replay(row: LiveContextAttemptRecord, transition: TerminalTransition) -> None:
     _require_payload(row, transition.attempt)
     if (
         AttemptStatus(row.status) is not transition.status
@@ -146,19 +146,19 @@ def _require_terminal_replay(row: LiveContextAttemptRow, transition: TerminalTra
         raise ValueError("terminal watermark intent가 일치하지 않습니다")
 
 
-async def _required_attempt(session: AsyncSession, run_key: Tsid) -> LiveContextAttemptRow:
+async def _required_attempt(session: AsyncSession, run_key: Tsid) -> LiveContextAttemptRecord:
     row = await _lock_attempt(session, run_key)
     if row is None:
         raise ValueError("저장된 attempt를 찾을 수 없습니다")
     return row
 
 
-async def _lock_attempt(session: AsyncSession, run_key: Tsid) -> LiveContextAttemptRow | None:
+async def _lock_attempt(session: AsyncSession, run_key: Tsid) -> LiveContextAttemptRecord | None:
     return cast(
-        LiveContextAttemptRow | None,
+        LiveContextAttemptRecord | None,
         await session.scalar(
-            select(LiveContextAttemptRow)
-            .where(LiveContextAttemptRow.run_key == str(run_key))
+            select(LiveContextAttemptRecord)
+            .where(LiveContextAttemptRecord.run_key == str(run_key))
             .with_for_update()
         ),
     )
@@ -166,10 +166,10 @@ async def _lock_attempt(session: AsyncSession, run_key: Tsid) -> LiveContextAtte
 
 async def _reject_other_unresolved(session: AsyncSession, attempt: PreparedAttempt) -> None:
     other = await session.scalar(
-        select(LiveContextAttemptRow)
+        select(LiveContextAttemptRecord)
         .where(
-            LiveContextAttemptRow.note_id == str(attempt.note_id),
-            LiveContextAttemptRow.status.in_(status.value for status in UNRESOLVED_STATUSES),
+            LiveContextAttemptRecord.note_id == str(attempt.note_id),
+            LiveContextAttemptRecord.status.in_(status.value for status in UNRESOLVED_STATUSES),
         )
         .with_for_update()
     )
@@ -177,12 +177,12 @@ async def _reject_other_unresolved(session: AsyncSession, attempt: PreparedAttem
         raise ValueError("같은 note에 다른 unresolved attempt가 있습니다")
 
 
-def _require_identity(row: LiveContextAttemptRow, attempt: PreparedAttempt) -> None:
+def _require_identity(row: LiveContextAttemptRecord, attempt: PreparedAttempt) -> None:
     if not same_identity(row, attempt):
         raise ValueError("attempt의 identity는 바꿀 수 없습니다")
 
 
-def _require_payload(row: LiveContextAttemptRow, attempt: PreparedAttempt) -> None:
+def _require_payload(row: LiveContextAttemptRecord, attempt: PreparedAttempt) -> None:
     if (row.snapshot_key, row.payload, row.payload_hash) != (
         attempt.snapshot_key,
         attempt.payload,
@@ -191,7 +191,7 @@ def _require_payload(row: LiveContextAttemptRow, attempt: PreparedAttempt) -> No
         raise ValueError("attempt payload는 바꿀 수 없습니다")
 
 
-def _require_payload_and_count(row: LiveContextAttemptRow, attempt: PreparedAttempt) -> None:
+def _require_payload_and_count(row: LiveContextAttemptRecord, attempt: PreparedAttempt) -> None:
     _require_payload(row, attempt)
     if row.retry_count != attempt.retry_count:
         raise ValueError("attempt retry count가 일치하지 않습니다")

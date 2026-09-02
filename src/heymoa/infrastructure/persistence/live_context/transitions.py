@@ -2,8 +2,8 @@ from heymoa.application.dto.live_dispatch import LiveProgress, PreparedAttempt
 from heymoa.application.identifiers.tsid import parse_tsid
 from heymoa.domain.value_objects.live_dispatch import AttemptStatus, LaneStatus
 from heymoa.infrastructure.persistence.live_context.rows import (
-    LiveContextAttemptRow,
-    LiveContextProgressRow,
+    LiveContextAttemptRecord,
+    LiveContextProgressRecord,
 )
 
 UNRESOLVED_STATUSES = (
@@ -68,7 +68,7 @@ def validate_retry(attempt: PreparedAttempt) -> None:
         raise ValueError("payload 전 RETRYABLE_FAILURE attempt가 필요합니다")
 
 
-def same_identity(row: LiveContextAttemptRow, attempt: PreparedAttempt) -> bool:
+def same_identity(row: LiveContextAttemptRecord, attempt: PreparedAttempt) -> bool:
     return (
         row.run_key == str(attempt.run_key)
         and row.note_id == str(attempt.note_id)
@@ -78,7 +78,7 @@ def same_identity(row: LiveContextAttemptRow, attempt: PreparedAttempt) -> bool:
 
 
 def committed_retry_count(
-    row: LiveContextAttemptRow,
+    row: LiveContextAttemptRecord,
     attempt: PreparedAttempt,
     status: AttemptStatus,
 ) -> int:
@@ -93,7 +93,7 @@ def committed_retry_count(
 
 
 def is_terminal_replay(
-    row: LiveContextAttemptRow,
+    row: LiveContextAttemptRecord,
     status: AttemptStatus,
     failure: str | None,
     watermark_sequence: int | None,
@@ -112,7 +112,7 @@ def is_terminal_replay(
 
 
 def advance_watermark(
-    row: LiveContextProgressRow,
+    row: LiveContextProgressRecord,
     attempt_to_sequence: int,
     watermark_sequence: int | None,
 ) -> None:
@@ -127,7 +127,7 @@ def advance_watermark(
     row.watermark_sequence = watermark_sequence
 
 
-def to_progress(row: LiveContextProgressRow) -> LiveProgress:
+def to_progress(row: LiveContextProgressRecord) -> LiveProgress:
     return LiveProgress(
         note_id=parse_tsid(row.note_id),
         watermark_sequence=row.watermark_sequence,
@@ -137,7 +137,7 @@ def to_progress(row: LiveContextProgressRow) -> LiveProgress:
     )
 
 
-def to_attempt(row: LiveContextAttemptRow) -> PreparedAttempt:
+def to_attempt(row: LiveContextAttemptRecord) -> PreparedAttempt:
     return PreparedAttempt(
         run_key=parse_tsid(row.run_key),
         note_id=parse_tsid(row.note_id),

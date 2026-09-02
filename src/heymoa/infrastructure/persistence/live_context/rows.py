@@ -5,7 +5,7 @@ from heymoa.domain.value_objects.live_dispatch import LaneStatus
 from heymoa.infrastructure.persistence.engine import Base
 
 
-class LiveContextProgressRow(Base):
+class LiveContextProgressRecord(Base):
     __tablename__ = "live_context_progress"
 
     note_id: Mapped[str] = mapped_column(String(13), primary_key=True)
@@ -19,7 +19,7 @@ class LiveContextProgressRow(Base):
     """피드를 더 안 받는 회의입니다. 끝까지 받아냈거나 계약 위반으로 그만둔 자리입니다."""
 
 
-class LiveContextAttemptRow(Base):
+class LiveContextAttemptRecord(Base):
     __tablename__ = "live_context_attempts"
 
     run_key: Mapped[str] = mapped_column(String(13), primary_key=True)

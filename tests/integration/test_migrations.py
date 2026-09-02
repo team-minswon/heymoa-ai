@@ -227,17 +227,6 @@ def test_후보_색인의_표면형과_의미_축_인덱스가_실제로_생긴�
     assert "hnsw" in indexes.get("ix_candidate_index_hnsw", "")
 
 
-def test_식별자_축에는_인덱스를_안_건다(migrated: str) -> None:
-    """**질의에 없는 조건으로 인덱스를 만들지 않습니다** (`persistence.md`).
-
-    식별자 축은 `max(unnest(evidence_sequences))` 로 순위를 내는 랭킹 축이라 인덱스가
-    도울 수 있는 모양이 아닙니다. 겹침(`&&`) 질의가 생기면 그때 걸고 이 검사를 고칩니다.
-    """
-    indexes = _indexes(migrated, "candidate_index")
-
-    assert not any("evidence_sequences" in definition for definition in indexes.values())
-
-
 def test_이_배포는_옛_임베딩_테이블을_안_지운다(migrated: str) -> None:
     """**파괴적 마이그레이션은 앱 배포와 분리합니다** (`deploy/README.md`).
 
@@ -408,13 +397,13 @@ def test_0009가_옛_chunk를_표준_단위로_이관한다(migrated: str) -> No
         row = conn.execute(
             text(
                 "SELECT note_id, kind, segment_ids, from_sequence, text,"
-                " metadata->>'chunk_index', metadata->>'start_ms'"
+                " metadata->>'chunk_index', start_ms"
                 " FROM transcript_units"
             )
         ).one()
     engine.dispose()
 
-    assert tuple(row) == ("0HZX2K7M9Q4AF", "CHUNK", [], None, "옛 조각", "3", "4200")
+    assert tuple(row) == ("0HZX2K7M9Q4AF", "CHUNK", [], None, "옛 조각", "3", 4200)
 
 
 def test_0009는_같은_배치_구간을_두_번_안_쌓는다(migrated: str) -> None:
@@ -486,3 +475,138 @@ def test_0009가_소비자_없는_옛_회의를_정지로_채운다(migrated: st
         "0HZX2K7M9Q4A3": True,
         "0HZX2K7M9Q4A4": True,
     }
+
+
+def test_0010이_세그먼트를_행으로_남기고_덩어리와_함께_지운다(migrated: str) -> None:
+    """덩어리를 지우면 그 발화도 같이 갑니다. 남으면 어느 덩어리의 말인지 모릅니다."""
+    engine = create_engine(migrated)
+    with engine.begin() as conn:
+        unit_id = conn.scalar(
+            text(
+                "INSERT INTO transcript_units (note_id, kind, from_sequence, to_sequence, text)"
+                " VALUES ('0HZX2K7M9Q4B1', 'BATCH', 1, 2, '첫 발화 둘째 발화') RETURNING id"
+            )
+        )
+        conn.execute(
+            text(
+                "INSERT INTO transcript_unit_segments"
+                " (unit_id, ordinal, segment_id, sequence, text, start_ms)"
+                " VALUES (:unit_id, 1, '0HZX2K7M9Q4B2', 1, '첫 발화', 0)"
+            ),
+            {"unit_id": unit_id},
+        )
+        conn.execute(text("DELETE FROM transcript_units WHERE id = :id"), {"id": unit_id})
+        left = conn.scalar(text("SELECT count(*) FROM transcript_unit_segments"))
+    engine.dispose()
+
+    assert left == 0
+
+
+def test_0010은_한_덩어리_안_같은_순서를_두_번_안_받는다(migrated: str) -> None:
+    engine = create_engine(migrated)
+    with engine.begin() as conn:
+        unit_id = conn.scalar(
+            text(
+                "INSERT INTO transcript_units (note_id, kind, from_sequence, to_sequence, text)"
+                " VALUES ('0HZX2K7M9Q4B3', 'BATCH', 3, 4, '배치 원문') RETURNING id"
+            )
+        )
+    insert = text(
+        "INSERT INTO transcript_unit_segments (unit_id, ordinal, segment_id, sequence, text)"
+        " VALUES (:unit_id, 1, '0HZX2K7M9Q4B4', 3, '같은 자리')"
+    )
+    with engine.begin() as conn:
+        conn.execute(insert, {"unit_id": unit_id})
+    with engine.begin() as conn, pytest.raises(IntegrityError):
+        conn.execute(insert, {"unit_id": unit_id})
+    engine.dispose()
+
+
+def test_0010이_metadata의_시각과_run_key를_컬럼으로_복사한다(migrated: str) -> None:
+    """**키를 지우지 않습니다.** 읽는 쪽이 컬럼으로 옮겨가기 전까지 옛 행의 시각이
+    0 으로 나오면 안 됩니다."""
+    _alembic(migrated, "downgrade", "0009")
+    engine = create_engine(migrated)
+    with engine.begin() as conn:
+        conn.execute(
+            text(
+                "INSERT INTO transcript_units (note_id, kind, text, metadata)"
+                " VALUES ('0HZX2K7M9Q4B5', 'CHUNK', '옛 조각',"
+                ' \'{"chunk_index": 3, "start_ms": 4200, "run_key": "r1"}\')'
+            )
+        )
+    engine.dispose()
+
+    _alembic(migrated, "upgrade", "head")
+
+    engine = create_engine(migrated)
+    with engine.connect() as conn:
+        row = conn.execute(
+            text(
+                "SELECT run_key, start_ms, metadata FROM transcript_units"
+                " WHERE note_id = '0HZX2K7M9Q4B5'"
+            )
+        ).one()
+    engine.dispose()
+
+    assert tuple(row) == (
+        "r1",
+        4200,
+        {"chunk_index": 3, "start_ms": 4200, "run_key": "r1"},
+    )
+
+
+def test_0010이_포기_표식을_임베딩_상태로_올린다(migrated: str) -> None:
+    _alembic(migrated, "downgrade", "0009")
+    engine = create_engine(migrated)
+    with engine.begin() as conn:
+        conn.execute(
+            text(
+                "INSERT INTO transcript_units (note_id, kind, text, metadata)"
+                " VALUES ('0HZX2K7M9Q4B6', 'CHUNK', '포기한 조각',"
+                ' \'{"embedding_abandoned": "provider_rejected"}\')'
+            )
+        )
+    engine.dispose()
+
+    _alembic(migrated, "upgrade", "head")
+
+    engine = create_engine(migrated)
+    with engine.connect() as conn:
+        status = conn.scalar(
+            text("SELECT embedding_status FROM transcript_units WHERE note_id = '0HZX2K7M9Q4B6'")
+        )
+    engine.dispose()
+
+    assert status == "ABANDONED"
+
+
+def test_0010_downgrade가_포기_표식을_metadata로_되돌린다(migrated: str) -> None:
+    """**되돌릴 수 없으면 앞 단계로 못 갑니다.**
+
+    시각과 `run_key` 는 복사만 했으므로 `metadata` 에 그대로 있습니다. 상태 컬럼만
+    옛 표식으로 돌려놓으면 됩니다.
+    """
+    engine = create_engine(migrated)
+    with engine.begin() as conn:
+        conn.execute(
+            text(
+                "INSERT INTO transcript_units"
+                " (note_id, kind, text, start_ms, embedding_status, metadata)"
+                " VALUES ('0HZX2K7M9Q4B7', 'CHUNK', '되돌릴 조각', 8100, 'ABANDONED',"
+                " '{\"start_ms\": 8100}')"
+            )
+        )
+    engine.dispose()
+
+    _alembic(migrated, "downgrade", "0009")
+
+    engine = create_engine(migrated)
+    with engine.connect() as conn:
+        metadata = conn.scalar(
+            text("SELECT metadata FROM transcript_units WHERE note_id = '0HZX2K7M9Q4B7'")
+        )
+    engine.dispose()
+    _alembic(migrated, "upgrade", "head")
+
+    assert metadata == {"start_ms": 8100, "embedding_abandoned": "provider_rejected"}

@@ -23,7 +23,8 @@ from heymoa.application.interfaces.live.errors import LiveAuthError
 from heymoa.domain.value_objects.live_context import CandidateStatus
 from heymoa.domain.value_objects.transcript_unit import UnitKind
 from heymoa.infrastructure.llm.failures import FailureKind, translate
-from heymoa.infrastructure.persistence.search.rows import CandidateIndexRow, Embeddings
+from heymoa.infrastructure.persistence.search.embeddings import Embeddings
+from heymoa.infrastructure.persistence.search.rows import CandidateIndexRecord
 
 __all__ = ["PgContextIndex"]
 
@@ -392,10 +393,10 @@ def _literal(vector: Sequence[float]) -> str:
 
 
 def _upsert_statement() -> Any:
-    statement = insert(CandidateIndexRow)
+    statement = insert(CandidateIndexRecord)
     excluded = statement.excluded
     return statement.on_conflict_do_update(
-        index_elements=[CandidateIndexRow.candidate_id],
+        index_elements=[CandidateIndexRecord.candidate_id],
         set_={
             "revision": excluded.revision,
             "kind": excluded.kind,
@@ -425,7 +426,7 @@ def _upsert_statement() -> Any:
             ),
         },
         # 늦게 온 낮은 revision 이 최신을 덮지 않습니다.
-        where=CandidateIndexRow.revision <= excluded.revision,
+        where=CandidateIndexRecord.revision <= excluded.revision,
     )
 
 

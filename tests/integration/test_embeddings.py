@@ -20,7 +20,7 @@ from heymoa.infrastructure.persistence.engine import create_engine as create_asy
 from heymoa.infrastructure.persistence.engine import create_session_factory
 from heymoa.infrastructure.persistence.search import (
     PgTranscriptIndex,
-    TranscriptUnitRow,
+    TranscriptUnitRecord,
 )
 from heymoa.infrastructure.policies.loading import load_policies
 from tests.doubles.assembly import FakeEmbeddings
@@ -63,8 +63,8 @@ async def _count(factory: async_sessionmaker[AsyncSession], note_id: str) -> int
         return (
             await session.scalar(
                 select(func.count())
-                .select_from(TranscriptUnitRow)
-                .where(TranscriptUnitRow.note_id == note_id)
+                .select_from(TranscriptUnitRecord)
+                .where(TranscriptUnitRecord.note_id == note_id)
             )
             or 0
         )

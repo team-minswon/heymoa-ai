@@ -6,7 +6,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from heymoa.application.dto.live_transitions import BoundaryTransition, LaneBlockTransition
 from heymoa.application.identifiers.tsid import Tsid
 from heymoa.domain.value_objects.live_dispatch import LaneStatus
-from heymoa.infrastructure.persistence.live_context.rows import LiveContextProgressRow
+from heymoa.infrastructure.persistence.live_context.rows import LiveContextProgressRecord
 
 
 async def boundary(session: AsyncSession, transition: BoundaryTransition) -> None:
@@ -44,12 +44,12 @@ async def lane_block(session: AsyncSession, transition: LaneBlockTransition) -> 
         raise ValueError("이미 차단된 lane의 결과는 바꿀 수 없습니다")
 
 
-async def lock_progress(session: AsyncSession, note_id: Tsid) -> LiveContextProgressRow | None:
+async def lock_progress(session: AsyncSession, note_id: Tsid) -> LiveContextProgressRecord | None:
     return cast(
-        LiveContextProgressRow | None,
+        LiveContextProgressRecord | None,
         await session.scalar(
-            select(LiveContextProgressRow)
-            .where(LiveContextProgressRow.note_id == str(note_id))
+            select(LiveContextProgressRecord)
+            .where(LiveContextProgressRecord.note_id == str(note_id))
             .with_for_update()
         ),
     )
@@ -61,8 +61,8 @@ def _progress(
     boundary_sequence: int | None = None,
     lane_status: LaneStatus = LaneStatus.ACTIVE,
     lane_failure: str | None = None,
-) -> LiveContextProgressRow:
-    return LiveContextProgressRow(
+) -> LiveContextProgressRecord:
+    return LiveContextProgressRecord(
         note_id=str(note_id),
         watermark_sequence=0,
         boundary_sequence=boundary_sequence,

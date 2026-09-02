@@ -30,7 +30,7 @@ from heymoa.domain.value_objects.live_context import (
 from heymoa.infrastructure.persistence.engine import create_engine as create_async_engine
 from heymoa.infrastructure.persistence.engine import create_session_factory
 from heymoa.infrastructure.persistence.search import PgContextIndex, PgTranscriptIndex
-from heymoa.infrastructure.persistence.search.rows import Embeddings
+from heymoa.infrastructure.persistence.search.embeddings import Embeddings
 from heymoa.infrastructure.policies.loading import load_policies
 from tests.factories.policies import POOL
 
