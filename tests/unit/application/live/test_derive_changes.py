@@ -12,8 +12,9 @@ from heymoa.application.dto.live import (
     ShortlistedProposal,
     Utterance,
 )
+from heymoa.application.interfaces.live.tokenizer import TokenCodec
 from heymoa.application.policies.classification import ClassificationPolicy
-from heymoa.application.services.live.derive_changes import derive_changes
+from heymoa.application.services.live.derive_changes import Derivation, derive_changes
 from heymoa.domain.value_objects.live_context import (
     CandidateKind,
     DropReason,
@@ -25,8 +26,10 @@ from heymoa.domain.value_objects.live_context import (
 POLICY = ClassificationPolicy()
 
 
-class _Codec:
-    version = "test"
+class _Codec(TokenCodec):
+    @property
+    def version(self) -> str:
+        return "test"
 
     def size_of(self, text: str) -> int:
         return len(text)
@@ -65,7 +68,7 @@ def _output(**overrides: object) -> ProposalOutput:
     return replace(base, **overrides)  # type: ignore[arg-type]
 
 
-def _derive(model_input: ModelInput, *outputs: ProposalOutput):
+def _derive(model_input: ModelInput, *outputs: ProposalOutput) -> Derivation:
     return derive_changes(model_input, [(o, {}) for o in outputs], _Codec(), POLICY)
 
 

@@ -5,8 +5,10 @@
 낡은 content 로 고른 CORRECT 대상은 apply 에서 죽습니다.
 """
 
-from dataclasses import replace
+from collections.abc import Sequence
+from dataclasses import dataclass, replace
 
+from heymoa.application.dto.live import ModelInput, Utterance
 from heymoa.application.dto.live_context import (
     CandidateHead,
     ClassificationSnapshot,
@@ -103,6 +105,38 @@ def _snapshot(candidates: tuple[CandidateHead, ...]) -> ClassificationSnapshot:
     )
 
 
+@dataclass(frozen=True)
+class _Item:
+    ordinal: int
+    channel: SelectionChannel
+
+
+@dataclass(frozen=True)
+class _Result:
+    items: tuple[_Item, ...]
+    unindexed: int
+
+
+def _retrieve(
+    snapshot: ClassificationSnapshot,
+    measured: Sequence[IndexedCandidate],
+    codec: _WordCodec,
+    policy: ClassificationPolicy,
+) -> _Result:
+    """선별 결과를 옛 시험이 읽던 모양(ordinal·channel)으로 되돌립니다. 판정 대상은 순서와 축입니다."""
+    model_input = ModelInput(
+        window=(),
+        batch=tuple(Utterance(s.segment_id, s.sequence, s.text, None) for s in snapshot.batch),
+        proposals=(),
+    )
+    out = retrieve(model_input, snapshot, measured, codec, policy)
+    ordinals = {head.candidate_id: head.ordinal for head in snapshot.candidates}
+    return _Result(
+        tuple(_Item(ordinals[item.proposal.id], item.channel) for item in out.proposals),
+        out.unindexed,
+    )
+
+
 def _nine() -> tuple[CandidateHead, ...]:
     return tuple(_candidate(index, f"후보 {index}") for index in range(1, 10))
 
@@ -115,7 +149,7 @@ def test_표면형이_높은_후보가_최근_후보보다_앞선다() -> None:
     """두 축이 함께 올립니다. 가중합이 아니라 순위 융합입니다."""
     candidates = _nine()
 
-    result = retrieve(
+    result = _retrieve(
         _snapshot(candidates), _surface_only(candidates), _WordCodec(), ClassificationPolicy()
     )
 
@@ -125,7 +159,7 @@ def test_표면형이_높은_후보가_최근_후보보다_앞선다() -> None:
 def test_가장_최근_후보도_상위에_남는다() -> None:
     candidates = _nine()
 
-    result = retrieve(
+    result = _retrieve(
         _snapshot(candidates), _surface_only(candidates), _WordCodec(), ClassificationPolicy()
     )
 
@@ -135,7 +169,7 @@ def test_가장_최근_후보도_상위에_남는다() -> None:
 def test_channel은_그_후보를_가장_높이_올린_축이다() -> None:
     candidates = _nine()
 
-    result = retrieve(
+    result = _retrieve(
         _snapshot(candidates), _surface_only(candidates), _WordCodec(), ClassificationPolicy()
     )
     channel = {item.ordinal: item.channel for item in result.items}
@@ -148,7 +182,7 @@ def test_임베딩이_하나도_없으면_두_축으로_돕니다() -> None:
     candidates = (_candidate(1, "하나"), _candidate(2, "둘"), _candidate(3, "셋"))
     measured = [_measured(head) for head in candidates]
 
-    result = retrieve(_snapshot(candidates), measured, _WordCodec(), ClassificationPolicy())
+    result = _retrieve(_snapshot(candidates), measured, _WordCodec(), ClassificationPolicy())
 
     assert {item.channel for item in result.items} <= {
         SelectionChannel.SURFACE,
@@ -164,7 +198,7 @@ def test_의미_축이_질의와_가까운_후보를_올린다() -> None:
         _measured(candidates[2], semantic=0.1),
     ]
 
-    result = retrieve(_snapshot(candidates), measured, _WordCodec(), ClassificationPolicy())
+    result = _retrieve(_snapshot(candidates), measured, _WordCodec(), ClassificationPolicy())
 
     assert result.items[0].ordinal == 2
 
@@ -184,7 +218,7 @@ def test_임베딩이_아직_없는_후보는_의미_축으로_표시되지_않�
         _measured(candidates[3], surface=0.5, semantic=0.9),
     ]
 
-    result = retrieve(_snapshot(candidates), measured, _WordCodec(), ClassificationPolicy())
+    result = _retrieve(_snapshot(candidates), measured, _WordCodec(), ClassificationPolicy())
     channel = {item.ordinal: item.channel for item in result.items}
 
     assert channel[1] is not SelectionChannel.SEMANTIC
@@ -194,7 +228,7 @@ def test_색인이_모르는_후보도_순위에_섭니다() -> None:
     """검색 축이 없어도 식별자 축은 스냅샷이 실어 옵니다."""
     candidates = (_candidate(1, "하나"), _candidate(2, "둘"))
 
-    result = retrieve(
+    result = _retrieve(
         _snapshot(candidates), [_measured(candidates[0])], _WordCodec(), ClassificationPolicy()
     )
 
@@ -203,7 +237,7 @@ def test_색인이_모르는_후보도_순위에_섭니다() -> None:
 
 def test_후보가_하나도_없으면_모르는_건수도_0입니다() -> None:
     """빈 회의를 색인이 밀린 것으로 세면 지표가 늘 빨갛습니다."""
-    result = retrieve(_snapshot(()), [], _WordCodec(), ClassificationPolicy())
+    result = _retrieve(_snapshot(()), [], _WordCodec(), ClassificationPolicy())
 
     assert result.unindexed == 0
 
@@ -217,7 +251,7 @@ def test_임베딩이_하나만_채워져도_그_축이_섭니다() -> None:
         _measured(candidates[2], surface=0.5),
     ]
 
-    result = retrieve(_snapshot(candidates), measured, _WordCodec(), ClassificationPolicy())
+    result = _retrieve(_snapshot(candidates), measured, _WordCodec(), ClassificationPolicy())
 
     assert result.items[0].channel is SelectionChannel.SEMANTIC
 
@@ -226,7 +260,7 @@ def test_색인이_모르는_건수를_셉니다() -> None:
     """상시로 뜨면 피드 주기를 줄여야 한다는 신호입니다."""
     candidates = (_candidate(1, "하나"), _candidate(2, "둘"), _candidate(3, "셋"))
 
-    result = retrieve(
+    result = _retrieve(
         _snapshot(candidates), [_measured(candidates[0])], _WordCodec(), ClassificationPolicy()
     )
 
@@ -241,7 +275,7 @@ def test_색인이_비어도_shortlist는_섭니다() -> None:
     """
     candidates = (_candidate(1, "하나"), _candidate(2, "둘"))
 
-    result = retrieve(_snapshot(candidates), [], _WordCodec(), ClassificationPolicy())
+    result = _retrieve(_snapshot(candidates), [], _WordCodec(), ClassificationPolicy())
 
     assert sorted(item.ordinal for item in result.items) == [1, 2]
 
@@ -254,7 +288,7 @@ def test_CLOSED는_순위에_들어가기_전에_빠집니다() -> None:
     )
     measured = [_measured(head) for head in candidates]
 
-    result = retrieve(_snapshot(candidates), measured, _WordCodec(), ClassificationPolicy())
+    result = _retrieve(_snapshot(candidates), measured, _WordCodec(), ClassificationPolicy())
 
     assert [item.ordinal for item in result.items] == [2]
 
@@ -267,7 +301,7 @@ def test_token_예산을_넘는_candidate는_자르지_않고_건너뛴다() -> 
     )
     measured = [_measured(head) for head in candidates]
 
-    result = retrieve(
+    result = _retrieve(
         _snapshot(candidates),
         measured,
         _WordCodec(),
@@ -283,7 +317,7 @@ def test_동점은_ordinal_오름차순으로_푼다() -> None:
     )
     measured = [_measured(head, surface=0.5) for head in candidates]
 
-    result = retrieve(_snapshot(candidates), measured, _WordCodec(), ClassificationPolicy())
+    result = _retrieve(_snapshot(candidates), measured, _WordCodec(), ClassificationPolicy())
 
     assert [item.ordinal for item in result.items] == [1, 2, 3, 4]
 
@@ -292,7 +326,7 @@ def test_item_한도는_12개를_넘지_않는다() -> None:
     candidates = tuple(_candidate(index, f"후보 {index}") for index in range(1, 14))
     measured = [_measured(head) for head in candidates]
 
-    result = retrieve(_snapshot(candidates), measured, _WordCodec(), ClassificationPolicy())
+    result = _retrieve(_snapshot(candidates), measured, _WordCodec(), ClassificationPolicy())
 
     assert len(result.items) == 12
 
@@ -309,7 +343,7 @@ def test_비슷한_과거_배치가_낳은_후보를_되살립니다() -> None:
         _measured(candidates[1], revival_place=1),
     ]
 
-    result = retrieve(_snapshot(candidates), measured, _WordCodec(), ClassificationPolicy())
+    result = _retrieve(_snapshot(candidates), measured, _WordCodec(), ClassificationPolicy())
 
     assert result.items[0].ordinal == 2
 
@@ -326,7 +360,7 @@ def test_되살린_후보는_의미_축으로_보고합니다() -> None:
         _measured(candidates[1], revival_place=1),
     ]
 
-    result = retrieve(_snapshot(candidates), measured, _WordCodec(), ClassificationPolicy())
+    result = _retrieve(_snapshot(candidates), measured, _WordCodec(), ClassificationPolicy())
     channel = {item.ordinal: item.channel for item in result.items}
 
     assert channel[2] is SelectionChannel.SEMANTIC
@@ -341,6 +375,6 @@ def test_배치에_안_걸린_후보는_되살리기_순위에_안_섭니다() -
         _measured(candidates[2], revival_place=1),
     ]
 
-    result = retrieve(_snapshot(candidates), measured, _WordCodec(), ClassificationPolicy())
+    result = _retrieve(_snapshot(candidates), measured, _WordCodec(), ClassificationPolicy())
 
     assert [item.ordinal for item in result.items][:2] == [3, 2]

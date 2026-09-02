@@ -273,8 +273,8 @@ async def test_model에는_id를_숨기고_슬롯과_line만_보낸다() -> None
     assert '"slot":1' in sent
     assert '"line":1' in sent
     assert model.calls == 1
-    assert result.deltas[0].operation is Operation.CREATE
-    assert not hasattr(result.deltas[0], "target_candidate_id")
+    assert result.changes[0].operation is Operation.CREATE
+    assert result.changes[0].target is None
 
 
 @pytest.mark.asyncio
@@ -295,7 +295,7 @@ async def test_슬롯은_shortlist_순서로_전역_ordinal에_되돌아간다()
 
     result = await _classifier(model).classify(_snapshot(), run_key="attempt_1")
 
-    assert result.deltas[0].operation is Operation.REAFFIRM
+    assert result.changes[0].operation is Operation.REAFFIRM
 
 
 # --- 추적 --------------------------------------------------------------
@@ -444,7 +444,7 @@ async def test_정상_empty_output을_빈_성공으로_보존한다() -> None:
 
     result = await _classifier(model).classify(_snapshot(), run_key="0K9GVJT2C4Q2A")
 
-    assert result.deltas == ()
+    assert result.changes == ()
     assert result.drops == ()
     assert result.raw_delta_count == 0
     assert result.semantic_unit_count == 0
@@ -455,7 +455,7 @@ async def test_정상_empty_output을_빈_성공으로_보존한다() -> None:
     digest = hashlib.sha256(b"system prompt").hexdigest()
     assert result.prompt_version == f"sha256:{digest}"
     assert result.tokenizer_version == "test:word"
-    assert result.shortlist[0].channel is SelectionChannel.SURFACE
+    assert result.model_input.proposals[0].channel is SelectionChannel.SURFACE
 
 
 def test_policy와_model_spec의_prompt가_다르면_조립을_거부한다() -> None:

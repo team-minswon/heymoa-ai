@@ -20,6 +20,12 @@ class ModelInput:
     window: tuple[Utterance, ...]
     batch: tuple[Utterance, ...]
     proposals: tuple[ShortlistedProposal, ...]
+    unindexed: int = 0
+    """`proposals` 중 색인이 몰라 검색 축 없이 식별자 축으로만 선 명제 수입니다.
+
+    **상시로 뜨면 피드 주기를 줄여야 한다는 신호입니다.** 검색 축이 비면 이번 발화와
+    닮아서 뽑히는 길이 막혀, 그 명제를 겨냥한 정정이 새 명제로 중복됩니다.
+    """
 
     def utterance_at(self, line: int) -> Utterance | None:
         """모델이 적은 줄 번호(1..N)의 발화입니다. 범위 밖이면 `None` 입니다."""

@@ -1,19 +1,14 @@
 from dataclasses import dataclass
-from typing import ClassVar, Protocol
+from typing import Protocol
 
+from heymoa.application.dto.live.change import Change, Dropped
+from heymoa.application.dto.live.model_input import ModelInput
 from heymoa.application.identifiers.tsid import Tsid
 from heymoa.domain.value_objects.live_context import (
     CandidateKind,
     CandidateStatus,
     CloseReason,
-    DropReason,
-    EvidenceRole,
-    LineSource,
-    Operation,
-    SelectionChannel,
 )
-
-type JsonValue = str | int | float | bool | None | list[JsonValue] | dict[str, JsonValue]
 
 
 class _TextMeasure(Protocol):
@@ -70,119 +65,14 @@ class ClassificationSnapshot:
 
 
 @dataclass(frozen=True, slots=True)
-class RenderedLine:
-    line: int
-    source: LineSource
-    segment_id: Tsid
-    sequence: int
-    start_offset: int
-    end_offset: int
-    rendered_text_hash: str
-
-
-@dataclass(frozen=True, slots=True)
-class ShortlistedCandidate:
-    ordinal: int
-    candidate_id: Tsid
-    channel: SelectionChannel
-
-
-@dataclass(frozen=True, slots=True)
-class ResolvedEvidence:
-    role: EvidenceRole
-    line: RenderedLine
-
-
-@dataclass(frozen=True, slots=True)
-class CreateDelta:
-    output_ordinal: int
-    result_kind: CandidateKind
-    content: str
-    evidence: tuple[ResolvedEvidence, ...]
-    context_anchors: tuple[RenderedLine, ...]
-    operation: ClassVar[Operation] = Operation.CREATE
-
-
-@dataclass(frozen=True, slots=True)
-class AmendDelta:
-    output_ordinal: int
-    target_candidate_id: Tsid
-    expected_target_revision: int
-    content: str
-    evidence: tuple[ResolvedEvidence, ...]
-    context_anchors: tuple[RenderedLine, ...]
-    operation: ClassVar[Operation] = Operation.AMEND
-
-
-@dataclass(frozen=True, slots=True)
-class CorrectDelta:
-    output_ordinal: int
-    target_candidate_id: Tsid
-    expected_target_revision: int
-    content: str
-    evidence: tuple[ResolvedEvidence, ...]
-    context_anchors: tuple[RenderedLine, ...]
-    operation: ClassVar[Operation] = Operation.CORRECT
-
-
-@dataclass(frozen=True, slots=True)
-class RetractDelta:
-    output_ordinal: int
-    target_candidate_id: Tsid
-    expected_target_revision: int
-    evidence: tuple[ResolvedEvidence, ...]
-    context_anchors: tuple[RenderedLine, ...]
-    operation: ClassVar[Operation] = Operation.RETRACT
-
-
-@dataclass(frozen=True, slots=True)
-class ResolveResult:
-    result_ordinal: int
-    result_kind: CandidateKind
-    content: str
-    evidence: tuple[ResolvedEvidence, ...]
-    context_anchors: tuple[RenderedLine, ...]
-
-
-@dataclass(frozen=True, slots=True)
-class ResolveDelta:
-    output_ordinal: int
-    target_candidate_id: Tsid
-    expected_target_revision: int
-    results: tuple[ResolveResult, ...]
-    operation: ClassVar[Operation] = Operation.RESOLVE
-
-
-@dataclass(frozen=True, slots=True)
-class ReaffirmDelta:
-    output_ordinal: int
-    target_candidate_id: Tsid
-    expected_target_revision: int
-    evidence: tuple[ResolvedEvidence, ...]
-    context_anchors: tuple[RenderedLine, ...]
-    operation: ClassVar[Operation] = Operation.REAFFIRM
-
-
-type ResolvedDelta = (
-    CreateDelta | AmendDelta | CorrectDelta | RetractDelta | ResolveDelta | ReaffirmDelta
-)
-
-
-@dataclass(frozen=True, slots=True)
-class DroppedDelta:
-    output_ordinal: int
-    reason: DropReason
-    raw_delta: JsonValue
-
-
-@dataclass(frozen=True, slots=True)
 class ClassificationResult:
+    """한 주기의 판정입니다. 모델이 본 것(`model_input`)과 거기서 나온 변경·탈락입니다."""
+
+    model_input: ModelInput
+    changes: tuple[Change, ...]
+    drops: tuple[Dropped, ...]
     raw_delta_count: int
-    deltas: tuple[ResolvedDelta, ...]
-    drops: tuple[DroppedDelta, ...]
-    line_map: tuple[RenderedLine, ...]
-    shortlist: tuple[ShortlistedCandidate, ...]
-    partial_invalid: bool
+    """모델이 낸 항목 수입니다. 버린 것도 셉니다."""
     semantic_unit_count: int
     raw_delta_saturated: bool
     semantic_unit_saturated: bool
@@ -190,20 +80,18 @@ class ClassificationResult:
     prompt_version: str
     tokenizer_version: str
     shortlist_version: str
-    shortlist_unindexed: int = 0
-    """색인이 아직 모르는 후보 수입니다. 순위에는 서지만 검색 축 없이 식별자 축으로만 섭니다.
-
-    **wire payload 에 안 실립니다.** 우리 선별이 얼마나 좁아졌는지를 보는 값이고,
-    상시로 뜨면 피드 주기를 줄여야 한다는 신호입니다.
-    """
     analysis: str = ""
-    """모델이 두 배열보다 먼저 채운 칸입니다.  **진단용이고 wire payload 에 안 실립니다.**
+    """모델이 두 배열보다 먼저 채운 칸입니다. **진단용이고 wire payload 에 안 실립니다.**
 
     이것이 없으면 아무것도 안 낸 cycle 을 개수로만 셀 수 있습니다 — 우리 회의 표본에서
     628 중 263 (41.9%) 이 그랬고, AI Hub 대조군에서는 547 중 43 (7.9%) 이었습니다.
     5 배 차이의 이유를 「내용이 없었다 / 전사를 못 읽었다 / 프롬프트가 보수적이다」로
     가르려면 그 cycle 이 무엇을 보고 무슨 생각을 했는지가 있어야 합니다.
     """
+
+    @property
+    def partial_invalid(self) -> bool:
+        return bool(self.drops)
 
 
 def validate_snapshot(snapshot: ClassificationSnapshot, tokenizer: _TextMeasure) -> None:

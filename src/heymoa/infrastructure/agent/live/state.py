@@ -1,18 +1,14 @@
 from typing import Final, TypedDict
 
+from heymoa.application.dto.live import ModelInput
 from heymoa.application.dto.live_context import ClassificationResult, ClassificationSnapshot
 from heymoa.infrastructure.agent.live.contract.output import Parsed
-from heymoa.infrastructure.agent.live.contract.project import ProjectedOutput
-from heymoa.infrastructure.agent.live.inputs.context import RenderedContext
-from heymoa.infrastructure.agent.live.inputs.retrieve import Retrieved
 
 __all__ = [
-    "CONTEXT",
+    "INPUT",
     "OUTPUT",
-    "PROJECTED",
     "PROMPT_VERSION",
     "RESULT",
-    "RETRIEVED",
     "RUN_KEY",
     "SNAPSHOT",
     "LiveContextState",
@@ -20,20 +16,18 @@ __all__ = [
 
 SNAPSHOT: Final = "snapshot"
 RUN_KEY: Final = "run_key"
-CONTEXT: Final = "context"
-RETRIEVED: Final = "retrieved"
+INPUT: Final = "input"
 OUTPUT: Final = "output"
-PROJECTED: Final = "projected"
 PROMPT_VERSION: Final = "prompt_version"
 RESULT: Final = "result"
 
 
 class LiveContextState(TypedDict, total=False):
+    """`input` 이 모델이 본 것 전부이고, 해석은 그 같은 객체로 번호를 되돌립니다."""
+
     snapshot: ClassificationSnapshot
     run_key: str
-    context: RenderedContext
-    retrieved: Retrieved
+    input: ModelInput
     output: Parsed
-    projected: ProjectedOutput
     prompt_version: str
     result: ClassificationResult

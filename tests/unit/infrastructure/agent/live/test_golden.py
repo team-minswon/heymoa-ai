@@ -6,12 +6,11 @@ import pytest
 import yaml
 from langchain_core.language_models import BaseChatModel
 
+from heymoa.application.dto.live import Change, Citation, ModelInput
 from heymoa.application.dto.live_context import (
     CandidateHead,
     ClassificationResult,
     ClassificationSnapshot,
-    RenderedLine,
-    ShortlistedCandidate,
     SnapshotSegment,
 )
 from heymoa.application.identifiers.tsid import parse_tsid
@@ -23,10 +22,6 @@ from heymoa.domain.value_objects.live_context import (
     CandidateStatus,
     CloseReason,
     DropReason,
-    EvidenceRole,
-    LineSource,
-    Operation,
-    SelectionChannel,
 )
 from heymoa.infrastructure.agent.live.classifier import LiveContextClassifier
 from heymoa.infrastructure.agent.live.contract.output import RawOutput
@@ -227,8 +222,7 @@ async def test_live_context_golden_case(case: dict[str, Any]) -> None:
     expected = case["expected"]
     assert model.calls == 1
     assert model.structured_options[0]["method"] == "json_schema"
-    assert [_line(line) for line in case["context"]["lineMap"]] == list(result.line_map)
-    assert [_delta(delta) for delta in result.deltas] == expected["deltas"]
+    assert [_delta(change, result.model_input) for change in result.changes] == expected["deltas"]
     assert [_drop(drop) for drop in result.drops] == expected["drops"]
     assert result.raw_delta_count == expected["rawDeltaCount"]
     assert result.semantic_unit_count == expected["semanticUnitCount"]
@@ -236,8 +230,8 @@ async def test_live_context_golden_case(case: dict[str, Any]) -> None:
     assert result.raw_delta_saturated is expected["rawDeltaSaturated"]
     assert result.semantic_unit_saturated is expected["semanticUnitSaturated"]
 
-    operations = {_operation(delta) for delta in result.deltas}
-    kinds = _kinds(result.deltas)
+    operations = {change.operation.value for change in result.changes}
+    kinds = _kinds(result.changes)
     assert not (operations & set(expected.get("forbiddenOperations", [])))
     assert not (kinds & set(expected.get("forbiddenKinds", [])))
     if expected.get("expectedQuestionStatus") == "OPEN":
@@ -264,7 +258,7 @@ async def test_golden_fixture의_shortlist가_현재_retriever와_같다() -> No
     """
     for case in _cases():
         result = await _classify(case)
-        assert _shortlist_literal(case["shortlist"]) == list(result.shortlist), case["name"]
+        assert _shortlist_literal(case["shortlist"]) == _shortlist(result, case), case["name"]
 
 
 def _snapshot(raw: dict[str, Any]) -> ClassificationSnapshot:
@@ -305,18 +299,6 @@ def _candidate(raw: dict[str, Any]) -> CandidateHead:
     )
 
 
-def _line(raw: dict[str, Any]) -> RenderedLine:
-    return RenderedLine(
-        line=raw["line"],
-        source=LineSource(raw["source"]),
-        segment_id=parse_tsid(raw["segmentId"]),
-        sequence=raw["sequence"],
-        start_offset=raw["startOffset"],
-        end_offset=raw["endOffset"],
-        rendered_text_hash=raw["renderedTextHash"],
-    )
-
-
 async def _classify(
     case: dict[str, Any], model: "GoldenModel | None" = None
 ) -> ClassificationResult:
@@ -332,91 +314,80 @@ async def _classify(
     return await classifier.classify(_snapshot(case["snapshot"]), run_key="0K9GVJT2C4Q2E")
 
 
-def _shortlist_literal(raw: list[dict[str, Any]]) -> list[ShortlistedCandidate]:
+def _shortlist_literal(raw: list[dict[str, Any]]) -> list[tuple[int, str, str]]:
+    return [(item["ordinal"], item["candidateId"], item["channel"]) for item in raw]
+
+
+def _shortlist(result: ClassificationResult, case: dict[str, Any]) -> list[tuple[int, str, str]]:
+    ordinals = {item["candidateId"]: item["ordinal"] for item in case["snapshot"]["candidates"]}
     return [
-        ShortlistedCandidate(
-            item["ordinal"],
-            parse_tsid(item["candidateId"]),
-            SelectionChannel(item["channel"]),
-        )
-        for item in raw
+        (ordinals[item.proposal.id.to_string()], item.proposal.id.to_string(), item.channel.value)
+        for item in result.model_input.proposals
     ]
 
 
-def _delta(delta: object) -> dict[str, Any]:
-    value = cast(Any, delta)
-    operation = _operation(delta)
-    common: dict[str, Any] = {
-        "operation": operation,
-        "outputOrdinal": value.output_ordinal,
-    }
-    if operation == "CREATE":
+def _delta(change: Change, model_input: ModelInput) -> dict[str, Any]:
+    """변경을 골든이 적어 둔 옛 wire 모양으로 폅니다. fixture 를 다시 찍지 않기 위한 번역입니다."""
+    operation = change.operation.value
+    common: dict[str, Any] = {"operation": operation, "outputOrdinal": change.output_ordinal}
+    if change.target is None:
+        assert change.kind is not None
         common.update(
             {
-                "resultKind": value.result_kind.value,
-                "content": value.content,
-                "evidence": _evidence(value.evidence),
-                "contextAnchors": _anchors(value.context_anchors),
+                "resultKind": change.kind.value,
+                "content": change.content,
+                "evidence": _evidence(change.citations, model_input),
+                "contextAnchors": [],
             }
         )
         return common
     common.update(
         {
-            "targetCandidateId": value.target_candidate_id.to_string(),
-            "expectedTargetRevision": value.expected_target_revision,
+            "targetCandidateId": change.target.id.to_string(),
+            "expectedTargetRevision": change.target.revision,
         }
     )
     if operation in {"AMEND", "CORRECT"}:
-        common["content"] = value.content
+        common["content"] = change.content
     if operation == "RESOLVE":
         common["results"] = [
             {
                 "resultOrdinal": item.result_ordinal,
-                "resultKind": item.result_kind.value,
+                "resultKind": item.kind.value,
                 "content": item.content,
-                "evidence": _evidence(item.evidence),
-                "contextAnchors": _anchors(item.context_anchors),
+                "evidence": _evidence(item.citations, model_input),
+                "contextAnchors": [],
             }
-            for item in value.results
+            for item in change.results
         ]
         return common
-    common.update(
-        {
-            "evidence": _evidence(value.evidence),
-            "contextAnchors": _anchors(value.context_anchors),
-        }
-    )
+    common.update({"evidence": _evidence(change.citations, model_input), "contextAnchors": []})
     return common
 
 
-def _operation(delta: object) -> str:
-    operation = cast(Any, delta).operation
-    return operation.value if isinstance(operation, Operation) else str(operation)
-
-
-def _kinds(deltas: tuple[object, ...]) -> set[str]:
+def _kinds(changes: tuple[Change, ...]) -> set[str]:
     kinds: set[str] = set()
-    for delta in deltas:
-        if hasattr(delta, "result_kind"):
-            kinds.add(delta.result_kind.value)
-        if hasattr(delta, "results"):
-            kinds.update(item.result_kind.value for item in delta.results)
+    for change in changes:
+        if change.kind is not None:
+            kinds.add(change.kind.value)
+        kinds.update(item.kind.value for item in change.results)
     return kinds
 
 
-def _evidence(items: tuple[Any, ...]) -> list[dict[str, Any]]:
+def _evidence(items: tuple[Citation, ...], model_input: ModelInput) -> list[dict[str, Any]]:
+    """옛 골든의 줄 번호는 앞 맥락과 이번 발화를 한 번호 공간으로 셌습니다."""
+    lines = {
+        (u.segment_id.to_string(), u.sequence): number
+        for number, u in enumerate((*model_input.window, *model_input.batch), start=1)
+    }
     return [
         {
-            "role": item.role.value if isinstance(item.role, EvidenceRole) else str(item.role),
-            "line": item.line.line,
-            "segmentId": item.line.segment_id.to_string(),
+            "role": item.role.value,
+            "line": lines[(item.utterance.segment_id.to_string(), item.utterance.sequence)],
+            "segmentId": item.utterance.segment_id.to_string(),
         }
         for item in items
     ]
-
-
-def _anchors(items: tuple[RenderedLine, ...]) -> list[dict[str, Any]]:
-    return [{"line": item.line, "segmentId": item.segment_id.to_string()} for item in items]
 
 
 def _drop(drop: object) -> dict[str, Any]:

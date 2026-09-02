@@ -61,13 +61,14 @@ class InvalidChangeError(Exception):
 
 def cite(model_input: ModelInput, lines: Sequence[CitedLine]) -> tuple[Citation, ...]:
     """모델이 적은 줄 번호를 발화로 바꿉니다. 없는 줄이면 버립니다."""
-    citations: list[Citation] = []
+    citations: dict[tuple[int, EvidenceRole], Citation] = {}
     for item in lines:
         utterance = model_input.utterance_at(item.line)
         if utterance is None:
             raise InvalidChangeError(DropReason.UNKNOWN_LINE)
-        citations.append(Citation(utterance, item.role))
-    return tuple(citations)
+        # 같은 발화에 같은 역할을 두 번 달아도 하나입니다. 서버는 중복이면 run 전체를 거절합니다.
+        citations.setdefault((item.line, item.role), Citation(utterance, item.role))
+    return tuple(citations.values())
 
 
 def target_of(model_input: ModelInput, slot: int) -> ShortlistedProposal:

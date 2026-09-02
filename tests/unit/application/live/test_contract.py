@@ -3,7 +3,6 @@ from typing import get_type_hints
 
 import pytest
 
-from heymoa.application import dto
 from heymoa.application.dto.live_context import (
     CandidateHead,
     ClassificationSnapshot,
@@ -15,6 +14,7 @@ from heymoa.domain.value_objects.live_context import (
     CandidateKind,
     CandidateStatus,
     CloseReason,
+    Operation,
 )
 
 
@@ -166,10 +166,12 @@ def test_frozen_dto는_operation을_wire에_명시적으로_넣는다() -> None:
     assert asdict(candidate)["close_reason"] is CloseReason.RETRACTED
 
 
-def test_app466이_여섯_delta계약을_public_dto에서_가져온다() -> None:
-    assert dto.CreateDelta.operation.value == "CREATE"
-    assert dto.AmendDelta.operation.value == "AMEND"
-    assert dto.CorrectDelta.operation.value == "CORRECT"
-    assert dto.RetractDelta.operation.value == "RETRACT"
-    assert dto.ResolveDelta.operation.value == "RESOLVE"
-    assert dto.ReaffirmDelta.operation.value == "REAFFIRM"
+def test_원장_변경_여섯이_domain_어휘에_있다() -> None:
+    assert {item.value for item in Operation} == {
+        "CREATE",
+        "AMEND",
+        "CORRECT",
+        "RETRACT",
+        "RESOLVE",
+        "REAFFIRM",
+    }

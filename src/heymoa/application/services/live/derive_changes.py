@@ -15,11 +15,11 @@ from collections import Counter
 from collections.abc import Sequence
 from dataclasses import dataclass
 
+from heymoa.application.dto.json_value import JsonValue
 from heymoa.application.dto.live.change import Change, ChangeResult, Dropped
 from heymoa.application.dto.live.citation import Citation
 from heymoa.application.dto.live.model_input import ModelInput
 from heymoa.application.dto.live.proposal_output import ProposalOutput
-from heymoa.application.dto.live_context import JsonValue
 from heymoa.application.interfaces.live.tokenizer import TokenCodec
 from heymoa.application.policies.classification import ClassificationPolicy
 from heymoa.application.services.live.change_rules import (
@@ -141,8 +141,9 @@ def _resolve(
 ) -> Change:
     output = item.value
     question = target_of(model_input, output.answers or 0).proposal
-    if question.kind is not CandidateKind.QUESTION or output.kind is CandidateKind.QUESTION:
+    if question.kind is not CandidateKind.QUESTION or output.kind in (None, CandidateKind.QUESTION):
         raise InvalidChangeError(DropReason.INVALID_TARGET_KIND)
+    assert output.kind is not None  # noqa: S101 — 바로 위에서 걸렀습니다
     content = validate_content(output.content or "", tokenizer, policy)
     validate_roles(Operation.RESOLVE, citations)
     result = ChangeResult(0, output.kind, content, citations)

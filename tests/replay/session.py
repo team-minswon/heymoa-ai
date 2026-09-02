@@ -53,7 +53,7 @@ class Cycle:
     result: ClassificationResult | None = None
     error: str | None = None
     created: tuple[tuple[tuple[str, int], ...], ...] = ()
-    """**delta 마다** 원장이 발급한 (candidateId, ordinal) 입니다. `result.deltas` 와 자리가 맞습니다.
+    """**delta 마다** 원장이 발급한 (candidateId, ordinal) 입니다. `result.changes` 와 자리가 맞습니다.
 
     cycle 단위가 아닙니다. cycle 단위로 두면 한 cycle 의 delta 셋이 같은 후보 셋을 저마다
     주장해 합계가 부풀고, **어느 delta 가 어느 후보를 만들었는지가 사라집니다.**
@@ -87,7 +87,7 @@ class ReplayReport:
     def empty_cycles(self) -> int:
         """델타가 하나도 안 나온 cycle 입니다. **검출이 없었던 것과 다릅니다.**"""
         return sum(
-            1 for cycle in self.cycles if cycle.result is not None and not cycle.result.deltas
+            1 for cycle in self.cycles if cycle.result is not None and not cycle.result.changes
         )
 
     @property
@@ -126,7 +126,7 @@ class ReplayReport:
 
     @property
     def emitted(self) -> int:
-        return sum(len(cycle.result.deltas) for cycle in self.cycles if cycle.result is not None)
+        return sum(len(cycle.result.changes) for cycle in self.cycles if cycle.result is not None)
 
 
 type Classify = Callable[[ClassificationSnapshot], Awaitable[ClassificationResult]]
@@ -224,7 +224,7 @@ async def replay_session(
             created: tuple[tuple[tuple[str, int], ...], ...] = ()
             applied = True
             try:
-                created = ledger.apply(result.deltas)
+                created = ledger.apply(result.changes)
             except LedgerViolationError as violation:
                 applied = False
                 report.ledger_violations.append(f"cycle {cycle.index}: {violation}")

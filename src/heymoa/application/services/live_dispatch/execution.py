@@ -305,10 +305,10 @@ class AttemptExecutor:
 
 
 def _shortlist_report(result: ClassificationResult) -> ShortlistReport:
-    counts = Counter(item.channel.value for item in result.shortlist)
+    counts = Counter(item.channel.value for item in result.model_input.proposals)
     return ShortlistReport(
-        size=len(result.shortlist),
-        unindexed=result.shortlist_unindexed,
+        size=len(result.model_input.proposals),
+        unindexed=result.model_input.unindexed,
         channels=tuple(sorted(counts.items())),
     )
 

@@ -15,6 +15,7 @@ from tests.doubles.live_context import (
 )
 from tests.doubles.ports import Running
 
+from heymoa.application.dto.live import ModelInput
 from heymoa.application.dto.live_context import ClassificationResult, ClassificationSnapshot
 from heymoa.application.dto.live_dispatch import (
     ApplyResult,
@@ -153,12 +154,10 @@ def _snapshot() -> ClassificationSnapshot:
 
 def _result() -> ClassificationResult:
     return ClassificationResult(
-        raw_delta_count=0,
-        deltas=(),
+        model_input=ModelInput((), (), ()),
+        changes=(),
         drops=(),
-        line_map=(),
-        shortlist=(),
-        partial_invalid=False,
+        raw_delta_count=0,
         semantic_unit_count=0,
         raw_delta_saturated=False,
         semantic_unit_saturated=False,

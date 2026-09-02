@@ -34,10 +34,13 @@ target 을 가지면 안 된다", "AMEND 는 target 이 있어야 한다" 같은
 from copy import deepcopy
 from dataclasses import dataclass
 from functools import lru_cache
-from typing import Any, Literal
+from typing import Annotated, Any, Literal
+from unicodedata import normalize
 
 from pydantic import (
     BaseModel,
+    BeforeValidator,
+    ConfigDict,
     Field,
     JsonValue,
     StrictInt,
@@ -47,7 +50,40 @@ from pydantic import (
     model_validator,
 )
 
-from heymoa.infrastructure.agent.live.contract.wire import STRICT, CandidateKind, Content, Evidence
+STRICT = ConfigDict(extra="forbid", strict=True)
+
+type EvidenceRole = Literal["SUPPORTS", "REFUTES", "CONDITIONS", "RETRACTS"]
+"""명제와 발화를 잇는 간선의 라벨입니다. 유효조건이 아닙니다 — 어느 조합이 되는지는
+`change_rules.py` 의 표가 판정하고, 어긴 항목 하나만 버립니다."""
+
+type CandidateKind = Literal[
+    "AGENDA",
+    "DECISION",
+    "ACTION_ITEM",
+    "ISSUE",
+    "QUESTION",
+    "STATUS_REPORT",
+    "INSIGHT",
+]
+
+
+def _normalize_content(value: object) -> object:
+    return normalize("NFC", value) if isinstance(value, str) else value
+
+
+type Content = Annotated[
+    StrictStr,
+    BeforeValidator(_normalize_content),
+    Field(min_length=1, max_length=500),
+]
+
+
+class Evidence(BaseModel):
+    model_config = STRICT
+
+    role: EvidenceRole
+    line: StrictInt
+
 
 __all__ = [
     "Create",

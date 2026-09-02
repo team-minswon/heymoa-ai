@@ -7,6 +7,7 @@ replay CLI·eval·`verify_live_context.py` 에는 피드도 DB 도 없습니다.
 
 from dataclasses import replace
 
+from heymoa.application.dto.live import ModelInput, Utterance
 from heymoa.application.dto.live_context import (
     CandidateHead,
     ClassificationSnapshot,
@@ -61,10 +62,14 @@ def _snapshot(candidates: tuple[CandidateHead, ...]) -> ClassificationSnapshot:
 
 async def _shortlist(index: SnapshotShortlistIndex, snapshot: ClassificationSnapshot) -> list[int]:
     measured = await index.measure(ShortlistProbe(NOTE, "배포", None))
-    return [
-        item.ordinal
-        for item in retrieve(snapshot, measured, _WordCodec(), ClassificationPolicy()).items
-    ]
+    model_input = ModelInput(
+        window=(),
+        batch=tuple(Utterance(s.segment_id, s.sequence, s.text, None) for s in snapshot.batch),
+        proposals=(),
+    )
+    ordinals = {head.candidate_id: head.ordinal for head in snapshot.candidates}
+    selected = retrieve(model_input, snapshot, measured, _WordCodec(), ClassificationPolicy())
+    return [ordinals[item.proposal.id] for item in selected.proposals]
 
 
 async def test_snapshot_색인은_후보를_신선도로_빼지_않습니다() -> None:
