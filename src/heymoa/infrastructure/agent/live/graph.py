@@ -30,17 +30,17 @@ from heymoa.application.interfaces.live.tokenizer import TokenCodec
 from heymoa.application.interfaces.proposal_index import ShortlistIndex, ShortlistProbe
 from heymoa.application.policies.classification import ClassificationPolicy
 from heymoa.application.policies.nodes import NodeSpec
-from heymoa.application.services.live.retrieval import retrieval_query, retrieve
-from heymoa.infrastructure.agent.live.inputs.context import build_input, snapshot_proposals
+from heymoa.application.services.live.retrieval import build_retrieval_query, retrieve_proposals
+from heymoa.infrastructure.agent.live.inputs.context import build_model_input, snapshot_proposals
 from heymoa.infrastructure.agent.live.inputs.render import render_model_input
 from heymoa.infrastructure.agent.live.inputs.vectors import QueryVectors
 from heymoa.infrastructure.agent.live.model_io.invoke import cache_key, invoke_json
 from heymoa.infrastructure.agent.live.model_io.output import (
     RawOutput,
-    live_output_schema,
+    build_output_schema,
     parse_output,
 )
-from heymoa.infrastructure.agent.live.resolve import resolve
+from heymoa.infrastructure.agent.live.resolve import resolve_output
 from heymoa.infrastructure.agent.live.state import (
     INPUT,
     OUTPUT,
@@ -109,7 +109,7 @@ def _build_context_node(tokenizer: TokenCodec, policy: ClassificationPolicy) -> 
     def node(state: LiveContextState) -> LiveContextState:
         validate_snapshot(state[SNAPSHOT], tokenizer)
         return {
-            INPUT: build_input(
+            INPUT: build_model_input(
                 state[SNAPSHOT],
                 tokenizer,
                 max_window_tokens=policy.max_window_tokens,
@@ -136,11 +136,11 @@ def _retrieve_node(
     async def node(state: LiveContextState) -> LiveContextState:
         snapshot = state[SNAPSHOT]
         model_input = state[INPUT]
-        query = retrieval_query(model_input, policy.retrieval_scope)
-        embedding = await vectors.build(query) if vectors is not None else None
-        measured = await index.measure(ShortlistProbe(snapshot.note_id, query, embedding))
+        query = build_retrieval_query(model_input, policy.retrieval_scope)
+        embedding = await vectors.embed_query(query) if vectors is not None else None
+        measured = await index.measure_axes(ShortlistProbe(snapshot.note_id, query, embedding))
         proposals = snapshot_proposals(snapshot)
-        return {INPUT: retrieve(model_input, proposals, measured, tokenizer, policy)}
+        return {INPUT: retrieve_proposals(model_input, proposals, measured, tokenizer, policy)}
 
     return node
 
@@ -160,7 +160,7 @@ def _invoke_model_node(
             prompt=prompt,
             rendered=render_model_input(state[INPUT]),
             # 인자가 정책 상수뿐입니다 — 그래서 이 스키마는 **모든 cycle 에서 같습니다.**
-            schema=live_output_schema(
+            schema=build_output_schema(
                 policy.max_batch_lines, policy.max_shortlist_items, policy.max_deltas
             ),
             key=cache_key("context", version, prompt.version, state[SNAPSHOT].note_id),
@@ -187,7 +187,7 @@ def _validate_resolve_node(
             tokenizer_version=tokenizer.version,
             shortlist_version=policy.shortlist_version,
         )
-        return {RESULT: resolve(state[OUTPUT], state[INPUT], versions, tokenizer, policy)}
+        return {RESULT: resolve_output(state[OUTPUT], state[INPUT], versions, tokenizer, policy)}
 
     return node
 

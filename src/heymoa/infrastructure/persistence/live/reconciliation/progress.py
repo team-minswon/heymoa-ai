@@ -9,7 +9,7 @@ from heymoa.domain.value_objects.live_dispatch import LaneStatus
 from heymoa.infrastructure.persistence.live.rows import LiveContextProgressRecord
 
 
-async def boundary(session: AsyncSession, transition: BoundaryTransition) -> None:
+async def reconcile_boundary(session: AsyncSession, transition: BoundaryTransition) -> None:
     value = transition.boundary_sequence
     if value < 0:
         raise ValueError("종료 경계는 음수일 수 없습니다")
@@ -22,7 +22,7 @@ async def boundary(session: AsyncSession, transition: BoundaryTransition) -> Non
     row.boundary_sequence = value
 
 
-async def lane_block(session: AsyncSession, transition: LaneBlockTransition) -> None:
+async def reconcile_lane_block(session: AsyncSession, transition: LaneBlockTransition) -> None:
     if transition.status is LaneStatus.ACTIVE or not transition.failure:
         raise ValueError("차단 상태와 실패 원인이 필요합니다")
     row = await lock_progress(session, transition.note_id)

@@ -88,7 +88,7 @@ class ProposalChangeService:
             return FeedTickReport()
         started = self._monotonic()
         try:
-            positions = await self._progress.active()
+            positions = await self._progress.load_active_positions()
         except Exception as error:  # noqa: BLE001
             return FeedTickReport(
                 discovery_error_type=type(error).__name__, elapsed_ms=self._elapsed(started)
@@ -118,7 +118,7 @@ class ProposalChangeService:
             return await self._drain_note(position)
         except Exception as error:  # noqa: BLE001
             self._log_isolated(position.note_id, error)
-            return _failed(position, error)
+            return _failed_report(position, error)
 
     async def _drain_note(self, position: FeedPosition) -> FeedNoteReport:
         """회의 하나를 끝까지 봅니다. **실패는 여기서 갈라서 멈춥니다.**
@@ -127,25 +127,25 @@ class ProposalChangeService:
         갈래는 dispatch 와 같습니다 (`contracts.md`).
         """
         try:
-            report = await self._drain(position)
+            report = await self._drain_pages(position)
         except LiveAuthError as error:
             # 같은 토큰이라 dispatch 도 곧 같은 벽을 칩니다. 자격 증명이 고쳐졌다는
             # 신호는 재기동이고, 그때 lane 이 같이 되살아납니다.
-            return await self._blocked(position, LaneStatus.BLOCKED_AUTH, error)
+            return await self._block_lane(position, LaneStatus.BLOCKED_AUTH, error)
         except LiveSnapshotStoppedError as error:
-            return await self._blocked(position, LaneStatus.STOPPED_NOT_FOUND, error)
+            return await self._block_lane(position, LaneStatus.STOPPED_NOT_FOUND, error)
         except LiveContractError as error:
             # **피드만 멈추면 안 됩니다.** 그 회의의 명제가 색인에 안 쌓이는데 cycle 은
             # 계속 돌아서, 낡은 색인으로 고른 shortlist 가 신선도 제외와 CREATE 중복을
             # 조용히 쌓습니다. 이 lane 을 되살리는 경로는 없습니다 — 배포로만 풀립니다.
-            return await self._blocked(position, LaneStatus.BLOCKED_CONTRACT, error)
+            return await self._block_lane(position, LaneStatus.BLOCKED_CONTRACT, error)
         except Exception as error:  # noqa: BLE001 — 일시 실패는 다음 주기가 다시 받습니다
             self._log_isolated(position.note_id, error)
-            return _failed(position, error)
+            return _failed_report(position, error)
         self._repeated.pop(str(position.note_id), None)
         return report
 
-    async def _blocked(
+    async def _block_lane(
         self, position: FeedPosition, status: LaneStatus, error: Exception
     ) -> FeedNoteReport:
         error_type = type(error).__name__
@@ -160,9 +160,9 @@ class ProposalChangeService:
         # 앞선 일시 실패가 남긴 억제 항목을 버립니다. 성공 경로의 pop 을 못 만나는 자리라
         # 안 지우면 그 항목이 프로세스 수명 동안 남습니다.
         self._repeated.pop(str(position.note_id), None)
-        return _failed(position, error)
+        return _failed_report(position, error)
 
-    async def _drain(self, position: FeedPosition) -> FeedNoteReport:
+    async def _drain_pages(self, position: FeedPosition) -> FeedNoteReport:
         cursor = position.cursor
         drained = 0
         completed = False
@@ -174,11 +174,11 @@ class ProposalChangeService:
                 # 빈 결과면 커서를 그대로 둡니다. 옮기면 못 받은 행이 생깁니다.
                 completed = True
                 break
-            await self._apply(position.note_id, page)
+            await self._index_page(position.note_id, page)
             cursor = page.next_cursor
             drained += len(page.changes)
             if cursor is not None:
-                await self._progress.save(position.note_id, cursor)
+                await self._progress.save_cursor(position.note_id, cursor)
             if len(page.changes) < self._policy.page_limit:
                 completed = True
                 break
@@ -190,7 +190,7 @@ class ProposalChangeService:
         # **채운 개수가 아니라 남은 행으로 봅니다.** provider 가 빈 응답을 정상으로
         # 돌려주면 0 을 채우고도 NULL 행이 남습니다.
         if position.processed_to_end and completed and not fill.pending:
-            await self._progress.stop(position.note_id)
+            await self._progress.stop_feed(position.note_id)
         return FeedNoteReport(
             position.note_id,
             drained,
@@ -200,7 +200,7 @@ class ProposalChangeService:
             backfilled=position.cursor is None,
         )
 
-    async def _apply(self, note_id: Tsid, page: ProposalChangePage) -> None:
+    async def _index_page(self, note_id: Tsid, page: ProposalChangePage) -> None:
         revisions = [revision for change in page.changes for revision in change.revisions]
         if revisions:
             await self._index.upsert_proposals(note_id, revisions)
@@ -221,7 +221,7 @@ class ProposalChangeService:
         )
 
 
-def _failed(position: FeedPosition, error: Exception) -> FeedNoteReport:
+def _failed_report(position: FeedPosition, error: Exception) -> FeedNoteReport:
     return FeedNoteReport(
         position.note_id,
         backfilled=position.cursor is None,

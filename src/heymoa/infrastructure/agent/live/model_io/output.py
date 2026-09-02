@@ -91,7 +91,7 @@ __all__ = [
     "Parsed",
     "RawOutput",
     "Update",
-    "live_output_schema",
+    "build_output_schema",
     "parse_output",
 ]
 
@@ -118,7 +118,7 @@ role 을 배열별로 좁히지 않습니다(creates 는 SUPPORTS 만, 같은 �
 _MODES = ["REPLACE", "CLOSE", "CONFIRM"]
 
 
-def _object(properties: JsonSchema) -> JsonSchema:
+def _object_schema(properties: JsonSchema) -> JsonSchema:
     """`strict=True` 에는 선택 필드가 없습니다 — provider 가 `required` 에 전부 넣기를
     요구합니다. 선언 순서가 곧 생성 순서라 순서에 의미가 있습니다."""
     return {
@@ -129,7 +129,7 @@ def _object(properties: JsonSchema) -> JsonSchema:
     }
 
 
-def _array(ref: str, max_items: int) -> JsonSchema:
+def _array_schema(ref: str, max_items: int) -> JsonSchema:
     return {"type": "array", "items": {"$ref": ref}, "minItems": 0, "maxItems": max_items}
 
 
@@ -137,14 +137,14 @@ def _array(ref: str, max_items: int) -> JsonSchema:
 def _schema(max_batch_lines: int, max_slots: int, max_items: int) -> JsonSchema:
     lines = list(range(1, max_batch_lines + 1))
     slots = list(range(1, max_slots + 1))
-    evidence = _object(
+    evidence = _object_schema(
         {
             "role": {"type": "string", "enum": _ROLES},
             # WINDOW 와 헷갈릴 수 있는 자리라 남깁니다. 번호를 고르는 순간 읽힙니다.
             "line": {"type": "integer", "enum": lines, "description": "BATCH_LINES의 번호입니다."},
         }
     )
-    create = _object(
+    create = _object_schema(
         {
             "kind": {"type": "string", "enum": _KINDS},
             # `content`·`answers` 에 설명을 안 답니다. 프롬프트가 같은 것을 더 자세히
@@ -152,20 +152,20 @@ def _schema(max_batch_lines: int, max_slots: int, max_items: int) -> JsonSchema:
             # 없습니다. 필드 이름과 enum 이 이미 모양을 말합니다.
             "content": {"type": "string"},
             "answers": {"type": ["integer", "null"], "enum": [*slots, None]},
-            "evidence": _array("#/$defs/Evidence", 3) | {"minItems": 1},
+            "evidence": _array_schema("#/$defs/Evidence", 3) | {"minItems": 1},
         }
     )
-    update = _object(
+    update = _object_schema(
         {
             "target": {"type": "integer", "enum": slots},
             "mode": {"type": "string", "enum": _MODES},
             # 이 하나는 남깁니다. 필드가 nullable 인데 언제 null 인지는 이름으로 알 수 없고,
             # 값을 내는 바로 그 자리에서 알아야 합니다.
             "content": {"type": ["string", "null"], "description": "REPLACE에만 값이 있습니다."},
-            "evidence": _array("#/$defs/Evidence", 3) | {"minItems": 1},
+            "evidence": _array_schema("#/$defs/Evidence", 3) | {"minItems": 1},
         }
     )
-    root = _object(
+    root = _object_schema(
         {
             # analysis 가 두 배열 **앞**입니다. 의미 단위를 몇 개로 자를지와 어느 것이 기존
             # 후보의 변경인지가 여기서 정해지므로, 뒤에 두면 사후 정당화가 됩니다.
@@ -175,15 +175,15 @@ def _schema(max_batch_lines: int, max_slots: int, max_items: int) -> JsonSchema:
                 # 쓸지 세 항목으로 지시하므로 여기서는 되풀이하지 않습니다.
                 "description": "먼저 채웁니다. 지시한 세 가지를 한 문장씩 씁니다.",
             },
-            "creates": _array("#/$defs/Create", max_items),
-            "updates": _array("#/$defs/Update", max_items),
+            "creates": _array_schema("#/$defs/Create", max_items),
+            "updates": _array_schema("#/$defs/Update", max_items),
         }
     )
     root["$defs"] = {"Evidence": evidence, "Create": create, "Update": update}
     return {"name": "live_context", "schema": root, "strict": True}
 
 
-def live_output_schema(max_batch_lines: int, max_slots: int, max_items: int) -> JsonSchema:
+def build_output_schema(max_batch_lines: int, max_slots: int, max_items: int) -> JsonSchema:
     """인자가 정책 상수뿐입니다 — 그래서 이 스키마는 **모든 cycle 에서 같습니다.**"""
     return deepcopy(_schema(max_batch_lines, max_slots, max_items))
 

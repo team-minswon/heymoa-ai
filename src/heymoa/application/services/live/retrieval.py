@@ -19,7 +19,7 @@ from heymoa.application.interfaces.proposal_index import IndexedProposal
 from heymoa.application.policies.classification import ClassificationPolicy, RetrievalScope
 from heymoa.domain.value_objects.proposal import SelectionChannel
 
-__all__ = ["retrieval_query", "retrieve"]
+__all__ = ["build_retrieval_query", "retrieve_proposals"]
 
 _RRF_K = 60
 """RRF 상수입니다. 관례값이고, 순위만 쓰므로 축의 스케일이 달라도 됩니다."""
@@ -28,7 +28,7 @@ type _Rank = dict[Tsid, int]
 """명제 id → 그 축에서의 순위(1 이 최고)입니다. 그 축이 안 세운 명제는 키가 없습니다."""
 
 
-def retrieval_query(model_input: ModelInput, scope: RetrievalScope) -> str:
+def build_retrieval_query(model_input: ModelInput, scope: RetrievalScope) -> str:
     """검색 질의를 만듭니다. **어느 전사를 질의로 쓸지가 정책입니다.**
 
         batch          방금 발화만. 질의가 짧고 잡담이 덜 섞입니다
@@ -44,7 +44,7 @@ def retrieval_query(model_input: ModelInput, scope: RetrievalScope) -> str:
     return " ".join((*(utterance.text for utterance in model_input.window), *batch))
 
 
-def retrieve(
+def retrieve_proposals(
     model_input: ModelInput,
     proposals: Sequence[Proposal],
     measured: Sequence[IndexedProposal],
@@ -71,17 +71,17 @@ def retrieve(
         return model_input
     indexed = {item.proposal_id: item for item in measured}
     order = {item.id: position for position, item in enumerate(open_proposals)}
-    ranks, channels = _axes(open_proposals, indexed, order)
+    ranks, channels = _rank_axes(open_proposals, indexed, order)
     fused = sorted(
         open_proposals,
-        key=lambda item: (-sum(_contribution(rank, item.id) for rank in ranks), order[item.id]),
+        key=lambda item: (-sum(_rrf_contribution(rank, item.id) for rank in ranks), order[item.id]),
     )
     unindexed = sum(1 for item in open_proposals if item.id not in indexed)
-    selected = _select(fused, ranks, channels, tokenizer, policy)
+    selected = _select_within_budget(fused, ranks, channels, tokenizer, policy)
     return replace(model_input, proposals=selected, unindexed=unindexed)
 
 
-def _axes(
+def _rank_axes(
     proposals: tuple[Proposal, ...],
     indexed: Mapping[Tsid, IndexedProposal],
     order: Mapping[Tsid, int],
@@ -93,31 +93,31 @@ def _axes(
     """
     ranks: list[_Rank] = []
     channels: list[SelectionChannel] = []
-    surfaced = _measurable(proposals, indexed, lambda item: item.surface)
+    surfaced = _measured_on(proposals, indexed, lambda item: item.surface)
     if surfaced:
-        ranks.append(_rank(surfaced, lambda item: indexed[item.id].surface, order))
+        ranks.append(_rank_by(surfaced, lambda item: indexed[item.id].surface, order))
         channels.append(SelectionChannel.SURFACE)
-    ranks.append(_rank(proposals, lambda item: float(item.last_evidence_sequence), order))
+    ranks.append(_rank_by(proposals, lambda item: float(item.last_evidence_sequence), order))
     channels.append(SelectionChannel.IDENTIFIER)
     # **임베딩이 있는 명제끼리만 세웁니다.** 임베딩은 cycle 밖에서 채워지므로 방금 생긴
     # 명제에 아직 없는 것이 정상입니다. 그것까지 세우면 재지도 않은 축이 순위를 바꿉니다.
-    embedded = _measurable(proposals, indexed, lambda item: item.semantic)
+    embedded = _measured_on(proposals, indexed, lambda item: item.semantic)
     if embedded:
-        ranks.append(_rank(embedded, lambda item: indexed[item.id].semantic or 0.0, order))
+        ranks.append(_rank_by(embedded, lambda item: indexed[item.id].semantic or 0.0, order))
         channels.append(SelectionChannel.SEMANTIC)
     # **의미 축의 하위 경로입니다.** 명제 본문이 아니라 그 명제를 낳은 **덩어리**가 지금
     # 발화와 얼마나 닮았는가를 봅니다 — 내용이 바뀌어 표면형·의미 축에 안 걸리는 명제가
     # 여기서 돌아옵니다. 축 이름은 안 늘립니다.
-    revived = _measurable(proposals, indexed, lambda item: item.revival_place)
+    revived = _measured_on(proposals, indexed, lambda item: item.revival_place)
     if revived:
         ranks.append(
-            _rank(revived, lambda item: -float(indexed[item.id].revival_place or 0), order)
+            _rank_by(revived, lambda item: -float(indexed[item.id].revival_place or 0), order)
         )
         channels.append(SelectionChannel.SEMANTIC)
     return ranks, channels
 
 
-def _measurable(
+def _measured_on(
     proposals: tuple[Proposal, ...],
     indexed: Mapping[Tsid, IndexedProposal],
     axis: Callable[[IndexedProposal], float | None],
@@ -129,13 +129,13 @@ def _measurable(
     )
 
 
-def _contribution(rank: _Rank, proposal_id: Tsid) -> float:
+def _rrf_contribution(rank: _Rank, proposal_id: Tsid) -> float:
     """그 축이 안 세운 명제는 그 축에서 점수를 못 받습니다."""
     place = rank.get(proposal_id)
     return 0.0 if place is None else 1.0 / (_RRF_K + place)
 
 
-def _rank(
+def _rank_by(
     proposals: tuple[Proposal, ...],
     score: Callable[[Proposal], float],
     order: Mapping[Tsid, int],
@@ -145,7 +145,7 @@ def _rank(
     return {item.id: position for position, item in enumerate(ordered, start=1)}
 
 
-def _select(
+def _select_within_budget(
     fused: list[Proposal],
     ranks: list[_Rank],
     channels: list[SelectionChannel],

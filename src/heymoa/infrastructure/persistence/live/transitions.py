@@ -68,7 +68,7 @@ def validate_retry(attempt: PreparedAttempt) -> None:
         raise ValueError("payload 전 RETRYABLE_FAILURE attempt가 필요합니다")
 
 
-def same_identity(row: LiveContextAttemptRecord, attempt: PreparedAttempt) -> bool:
+def has_same_identity(row: LiveContextAttemptRecord, attempt: PreparedAttempt) -> bool:
     return (
         row.run_key == str(attempt.run_key)
         and row.note_id == str(attempt.note_id)

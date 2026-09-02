@@ -43,7 +43,7 @@ async def test_apply_block은_PREPARED를_보존하고_resume뒤_GET_first입니
 
     await service.tick()
     assert repository.attempts[NOTE].status is AttemptStatus.PREPARED
-    assert (await repository.get(NOTE)).lane_status is lane_status  # type: ignore[union-attr]
+    assert (await repository.load_progress(NOTE)).lane_status is lane_status  # type: ignore[union-attr]
     await service.tick()
     assert runs.recovery_calls == []
     await repository.resume_lane(NOTE)
@@ -102,7 +102,7 @@ async def test_pre_snapshot_block은_lane만_막고_attempt를_만들지_않습�
     await _service(source=_FailingSource(error), repository=repository).tick()
 
     assert repository.attempts == {}
-    progress = await repository.get(NOTE)
+    progress = await repository.load_progress(NOTE)
     assert progress is not None
     assert progress.lane_status is lane_status
     assert progress.watermark_sequence == 0
@@ -124,7 +124,7 @@ async def test_segments_note_boundary_mismatch는_contract_lane만_막습니다(
     await _service(source=source, repository=repository).tick()
 
     assert repository.attempts == {}
-    assert (await repository.get(NOTE)).lane_status is LaneStatus.BLOCKED_CONTRACT  # type: ignore[union-attr]
+    assert (await repository.load_progress(NOTE)).lane_status is LaneStatus.BLOCKED_CONTRACT  # type: ignore[union-attr]
 
 
 async def test_종료_boundary가_남았는데_page가_비면_contract_lane을_막습니다() -> None:
@@ -135,7 +135,7 @@ async def test_종료_boundary가_남았는데_page가_비면_contract_lane을_�
 
     await _service(source=source, repository=repository).tick()
 
-    progress = await repository.get(NOTE)
+    progress = await repository.load_progress(NOTE)
     assert progress is not None
     assert progress.watermark_sequence == 0
     assert progress.lane_status is LaneStatus.BLOCKED_CONTRACT
@@ -149,7 +149,7 @@ async def test_snapshot_note_mismatch는_contract_lane만_막습니다() -> None
     await _service(runs=runs, repository=repository).tick()
 
     assert repository.attempts == {}
-    assert (await repository.get(NOTE)).lane_status is LaneStatus.BLOCKED_CONTRACT  # type: ignore[union-attr]
+    assert (await repository.load_progress(NOTE)).lane_status is LaneStatus.BLOCKED_CONTRACT  # type: ignore[union-attr]
 
 
 @pytest.mark.parametrize(
@@ -169,7 +169,7 @@ async def test_snapshot_block은_lane만_막고_attempt를_만들지_않습니�
     await _service(runs=runs, repository=repository).tick()
 
     assert repository.attempts == {}
-    assert (await repository.get(NOTE)).lane_status is lane_status  # type: ignore[union-attr]
+    assert (await repository.load_progress(NOTE)).lane_status is lane_status  # type: ignore[union-attr]
 
 
 @pytest.mark.parametrize(
@@ -192,7 +192,7 @@ async def test_snapshot_state_max_mismatch는_contract_lane만_막습니다(
     await _service(runs=runs, repository=repository).tick()
 
     assert repository.attempts == {}
-    assert (await repository.get(NOTE)).lane_status is LaneStatus.BLOCKED_CONTRACT  # type: ignore[union-attr]
+    assert (await repository.load_progress(NOTE)).lane_status is LaneStatus.BLOCKED_CONTRACT  # type: ignore[union-attr]
 
 
 async def test_segments가_discovery_max를_넘으면_contract_lane만_막습니다() -> None:
@@ -206,7 +206,7 @@ async def test_segments가_discovery_max를_넘으면_contract_lane만_막습니
     await _service(source=source, repository=repository).tick()
 
     assert repository.attempts == {}
-    assert (await repository.get(NOTE)).lane_status is LaneStatus.BLOCKED_CONTRACT  # type: ignore[union-attr]
+    assert (await repository.load_progress(NOTE)).lane_status is LaneStatus.BLOCKED_CONTRACT  # type: ignore[union-attr]
 
 
 async def test_segments_sequence_gap은_contract_lane만_막습니다() -> None:
@@ -224,4 +224,4 @@ async def test_segments_sequence_gap은_contract_lane만_막습니다() -> None:
     await _service(source=source, repository=repository).tick()
 
     assert repository.attempts == {}
-    assert (await repository.get(NOTE)).lane_status is LaneStatus.BLOCKED_CONTRACT  # type: ignore[union-attr]
+    assert (await repository.load_progress(NOTE)).lane_status is LaneStatus.BLOCKED_CONTRACT  # type: ignore[union-attr]

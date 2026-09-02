@@ -36,10 +36,10 @@ class _RecordingObserver:
         self.reports: list[FeedTickReport] = []
         self.failures: list[str] = []
 
-    def report(self, report: FeedTickReport) -> None:
+    def report_tick(self, report: FeedTickReport) -> None:
         self.reports.append(report)
 
-    def failure(self, error: BaseException) -> None:
+    def report_failure(self, error: BaseException) -> None:
         self.failures.append(type(error).__name__)
 
 

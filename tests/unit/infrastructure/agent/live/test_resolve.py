@@ -16,7 +16,7 @@ from heymoa.infrastructure.agent.live.model_io.output import (
     Parsed,
     Update,
 )
-from heymoa.infrastructure.agent.live.resolve import resolve
+from heymoa.infrastructure.agent.live.resolve import resolve_output
 
 
 @dataclass(frozen=True)
@@ -66,7 +66,7 @@ def _update(mode: str, content: str | None) -> Update:
 
 
 def _resolve(parsed: Parsed) -> ClassificationResult:
-    return resolve(parsed, _input(), _Versions(), _Tokenizer(), POLICY)
+    return resolve_output(parsed, _input(), _Versions(), _Tokenizer(), POLICY)
 
 
 def test_creates는_새_명제로_읽는다() -> None:

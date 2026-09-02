@@ -76,8 +76,10 @@ async def test_boundary_reconcile은_삽성과_멱등성을_지키고_lane과_at
 
     await store.reconcile_timeout(BoundaryTransition(NOTE, 0))
 
-    assert await store.get(NOTE) == LiveProgress(NOTE, 0, 0, LaneStatus.BLOCKED_AUTH, "인증 실패")
-    assert await store.unresolved(NOTE) == saved_retry
+    assert await store.load_progress(NOTE) == LiveProgress(
+        NOTE, 0, 0, LaneStatus.BLOCKED_AUTH, "인증 실패"
+    )
+    assert await store.find_unresolved_attempt(NOTE) == saved_retry
 
 
 async def test_boundary_reconcile은_null을_저장하고_DB_실패시_progress와_attempt를_rollback합니다(
@@ -90,8 +92,8 @@ async def test_boundary_reconcile은_null을_저장하고_DB_실패시_progress�
     with pytest.raises(DBAPIError):
         await store.reconcile_timeout(BoundaryTransition(NOTE, 3))
 
-    assert await store.get(NOTE) == LiveProgress(NOTE, 0, None)
-    assert await store.unresolved(NOTE) == saved_retry
+    assert await store.load_progress(NOTE) == LiveProgress(NOTE, 0, None)
+    assert await store.find_unresolved_attempt(NOTE) == saved_retry
 
 
 async def test_boundary_reconcile은_다른_경계와_watermark보다_작은_경계를_거부합니다(
@@ -113,8 +115,8 @@ async def test_boundary_reconcile은_다른_경계와_watermark보다_작은_경
     with pytest.raises(ValueError):
         await store.reconcile_timeout(BoundaryTransition(OTHER_NOTE, 2))
 
-    assert await store.get(NOTE) == LiveProgress(NOTE, 0, 3)
-    assert await store.get(OTHER_NOTE) == LiveProgress(OTHER_NOTE, 3, None)
+    assert await store.load_progress(NOTE) == LiveProgress(NOTE, 0, 3)
+    assert await store.load_progress(OTHER_NOTE) == LiveProgress(OTHER_NOTE, 3, None)
 
 
 async def test_lane_block_reconcile은_progress와_attempt를_보존하고_다른_차단을_거부합니다(
@@ -129,10 +131,10 @@ async def test_lane_block_reconcile은_progress와_attempt를_보존하고_다�
     await store.reconcile_timeout(intent)
     await store.reconcile_timeout(intent)
 
-    assert await store.get(NOTE) == LiveProgress(
+    assert await store.load_progress(NOTE) == LiveProgress(
         NOTE, 0, 3, LaneStatus.BLOCKED_CONTRACT, "계약 불일치"
     )
-    assert await store.unresolved(NOTE) == prepared
+    assert await store.find_unresolved_attempt(NOTE) == prepared
     with pytest.raises(ValueError):
         await store.reconcile_timeout(
             LaneBlockTransition(NOTE, LaneStatus.BLOCKED_AUTH, "인증 실패")
@@ -156,7 +158,7 @@ async def test_state는_진행과_미해결_attempt를_한_번에_읽습니다(
         if statement.lstrip().upper().startswith("SELECT"):
             queries.append(statement)
 
-    state = await store.state(prepared.note_id)
+    state = await store.load_state(prepared.note_id)
 
     assert (state.progress is not None, state.attempt, len(queries)) == (True, prepared, 1)
 
@@ -166,6 +168,6 @@ async def test_state는_없는_note에_둘_다_없음을_돌려줍니다(
 ) -> None:
     store, _ = repository
 
-    state = await store.state(OTHER_NOTE)
+    state = await store.load_state(OTHER_NOTE)
 
     assert (state.progress, state.attempt) == (None, None)

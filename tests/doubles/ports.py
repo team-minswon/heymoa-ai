@@ -193,7 +193,7 @@ class SnapshotShortlistIndex(ShortlistIndex):
         self._by_note[snapshot.note_id] = snapshot.candidates
         return snapshot
 
-    async def measure(self, probe: ShortlistProbe) -> tuple[IndexedProposal, ...]:
+    async def measure_axes(self, probe: ShortlistProbe) -> tuple[IndexedProposal, ...]:
         self.probes.append(probe)
         return tuple(
             IndexedProposal(proposal_id=head.proposal_id, surface=0.0, semantic=None)

@@ -17,7 +17,7 @@ type WireObject = dict[str, object]
 
 
 class JsonApplyRequestWriter(ApplyRequestWriter):
-    async def prepare(
+    async def write(
         self,
         snapshot: ClassificationSnapshot,
         result: ClassificationResult,
@@ -72,13 +72,13 @@ def build_apply_request(
     body: WireObject = {
         "fromSequence": from_sequence,
         "toSequence": to_sequence,
-        "deltas": [_delta(change) for change in changes],
+        "deltas": [_to_delta(change) for change in changes],
         "drops": [drop.reason.value for drop in drops],
     }
     return json.dumps(body, ensure_ascii=False, separators=(",", ":")).encode()
 
 
-def _delta(change: Change) -> WireObject:
+def _to_delta(change: Change) -> WireObject:
     body: WireObject = {"operation": change.operation.value}
     if change.target is not None:
         body["targetProposalId"] = change.target.id.to_string()
@@ -89,21 +89,21 @@ def _delta(change: Change) -> WireObject:
         body["content"] = change.content
     if change.operation is Operation.RESOLVE:
         # 인용은 결과 명제마다 갑니다. 질문 자체에는 인용이 없습니다.
-        body["results"] = [_result(result) for result in change.results]
+        body["results"] = [_to_result(result) for result in change.results]
     else:
-        body["citations"] = _citations(change.citations)
+        body["citations"] = _to_citations(change.citations)
     return body
 
 
-def _result(result: ChangeResult) -> WireObject:
+def _to_result(result: ChangeResult) -> WireObject:
     return {
         "resultKind": result.kind.value,
         "content": result.content,
-        "citations": _citations(result.citations),
+        "citations": _to_citations(result.citations),
     }
 
 
-def _citations(citations: Sequence[Citation]) -> list[WireObject]:
+def _to_citations(citations: Sequence[Citation]) -> list[WireObject]:
     return [
         {"segmentId": item.utterance.segment_id.to_string(), "role": item.role.value}
         for item in citations

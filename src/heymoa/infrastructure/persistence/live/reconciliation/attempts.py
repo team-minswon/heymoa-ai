@@ -13,14 +13,17 @@ from heymoa.application.identifiers.tsid import Tsid
 from heymoa.domain.value_objects.live_dispatch import AttemptStatus
 from heymoa.infrastructure.persistence.live.reconciliation.progress import lock_progress
 from heymoa.infrastructure.persistence.live.rows import LiveContextAttemptRecord
-from heymoa.infrastructure.persistence.live.statements import attempt_row, ensure_progress
+from heymoa.infrastructure.persistence.live.statements import (
+    attempt_row_query,
+    ensure_progress_statement,
+)
 from heymoa.infrastructure.persistence.live.transitions import (
     TERMINAL_STATUSES,
     UNRESOLVED_STATUSES,
     WATERMARK_STATUSES,
     advance_watermark,
     committed_retry_count,
-    same_identity,
+    has_same_identity,
     validate_attempt_shape,
     validate_direct_prepared,
     validate_prepared,
@@ -28,15 +31,15 @@ from heymoa.infrastructure.persistence.live.transitions import (
 )
 
 
-async def retry(session: AsyncSession, attempt: PreparedAttempt) -> None:
+async def reconcile_retry(session: AsyncSession, attempt: PreparedAttempt) -> None:
     validate_retry(attempt)
     row = await _lock_attempt(session, attempt.run_key)
     if row is None:
         if attempt.retry_count != 1:
             raise ValueError("첫 retry intent의 count는 1이어야 합니다")
         await _reject_other_unresolved(session, attempt)
-        await session.execute(ensure_progress(attempt.note_id))
-        session.add(attempt_row(attempt))
+        await session.execute(ensure_progress_statement(attempt.note_id))
+        session.add(attempt_row_query(attempt))
         return
     _require_identity(row, attempt)
     if AttemptStatus(row.status) is not AttemptStatus.RETRYABLE_FAILURE:
@@ -49,7 +52,7 @@ async def retry(session: AsyncSession, attempt: PreparedAttempt) -> None:
     row.failure = attempt.failure
 
 
-async def prepared(session: AsyncSession, transition: PreparedTransition) -> None:
+async def reconcile_prepared(session: AsyncSession, transition: PreparedTransition) -> None:
     attempt = transition.attempt
     if transition.promotion:
         validate_prepared(attempt)
@@ -60,8 +63,8 @@ async def prepared(session: AsyncSession, transition: PreparedTransition) -> Non
         if transition.promotion:
             raise ValueError("승격할 retry attempt를 찾을 수 없습니다")
         await _reject_other_unresolved(session, attempt)
-        await session.execute(ensure_progress(attempt.note_id))
-        session.add(attempt_row(attempt))
+        await session.execute(ensure_progress_statement(attempt.note_id))
+        session.add(attempt_row_query(attempt))
         return
     _require_identity(row, attempt)
     current = AttemptStatus(row.status)
@@ -71,7 +74,7 @@ async def prepared(session: AsyncSession, transition: PreparedTransition) -> Non
     _require_payload_and_count(row, attempt)
 
 
-async def unknown(session: AsyncSession, transition: UnknownTransition) -> None:
+async def reconcile_unknown(session: AsyncSession, transition: UnknownTransition) -> None:
     validate_attempt_shape(transition.attempt)
     if not transition.failure:
         raise ValueError("미확정 apply 실패 원인이 필요합니다")
@@ -89,7 +92,7 @@ async def unknown(session: AsyncSession, transition: UnknownTransition) -> None:
         raise ValueError("UNKNOWN_APPLY_RESULT를 정확히 재생할 수 없습니다")
 
 
-async def terminal(session: AsyncSession, transition: TerminalTransition) -> None:
+async def reconcile_terminal(session: AsyncSession, transition: TerminalTransition) -> None:
     validate_attempt_shape(transition.attempt)
     if transition.status not in TERMINAL_STATUSES:
         raise ValueError("terminal 상태를 지정해야 합니다")
@@ -178,7 +181,7 @@ async def _reject_other_unresolved(session: AsyncSession, attempt: PreparedAttem
 
 
 def _require_identity(row: LiveContextAttemptRecord, attempt: PreparedAttempt) -> None:
-    if not same_identity(row, attempt):
+    if not has_same_identity(row, attempt):
         raise ValueError("attempt의 identity는 바꿀 수 없습니다")
 
 

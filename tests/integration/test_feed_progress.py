@@ -59,7 +59,7 @@ async def test_처리를_마친_회의도_피드_대상에_남습니다(
     """
     _seed(empty, watermark=5, boundary=5)
 
-    assert [item.note_id for item in await progress.active()] == [NOTE]
+    assert [item.note_id for item in await progress.load_active_positions()] == [NOTE]
 
 
 async def test_처리를_마쳤음을_position에_싣습니다(
@@ -68,7 +68,7 @@ async def test_처리를_마쳤음을_position에_싣습니다(
     """서비스가 언제 동결해도 되는지를 이 값으로 압니다."""
     _seed(empty, watermark=5, boundary=5)
 
-    assert (await progress.active())[0].processed_to_end is True
+    assert (await progress.load_active_positions())[0].processed_to_end is True
 
 
 async def test_아직_도는_회의는_처리_완료로_안_싣습니다(
@@ -76,7 +76,7 @@ async def test_아직_도는_회의는_처리_완료로_안_싣습니다(
 ) -> None:
     _seed(empty, watermark=2, boundary=5)
 
-    assert (await progress.active())[0].processed_to_end is False
+    assert (await progress.load_active_positions())[0].processed_to_end is False
 
 
 async def test_멈춘_회의는_다음_주기부터_안_옵니다(
@@ -84,9 +84,9 @@ async def test_멈춘_회의는_다음_주기부터_안_옵니다(
 ) -> None:
     _seed(empty, watermark=5, boundary=5)
 
-    await progress.stop(NOTE)
+    await progress.stop_feed(NOTE)
 
-    assert await progress.active() == ()
+    assert await progress.load_active_positions() == ()
 
 
 async def test_lane이_막히면_피드도_안_돕니다(progress: PgLiveFeedProgress, empty: str) -> None:
@@ -94,7 +94,7 @@ async def test_lane이_막히면_피드도_안_돕니다(progress: PgLiveFeedPro
 
     await progress.block_lane(NOTE, LaneStatus.BLOCKED_AUTH, "LiveAuthError")
 
-    assert await progress.active() == ()
+    assert await progress.load_active_positions() == ()
 
 
 async def test_lane_전이를_dispatch와_같은_원장에_씁니다(
@@ -119,6 +119,6 @@ async def test_커서를_남기면_다음_주기가_이어_받습니다(
 ) -> None:
     _seed(empty, watermark=2, boundary=None)
 
-    await progress.save(NOTE, "1024")
+    await progress.save_cursor(NOTE, "1024")
 
-    assert (await progress.active())[0].cursor == "1024"
+    assert (await progress.load_active_positions())[0].cursor == "1024"

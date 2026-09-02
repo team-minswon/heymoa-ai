@@ -35,7 +35,7 @@ class LiveFeedProgress(ABC):
     """피드를 어디까지 소비했나입니다. 커서는 ai 소유입니다 (PRO-33)."""
 
     @abstractmethod
-    async def active(self) -> tuple[FeedPosition, ...]:
+    async def load_active_positions(self) -> tuple[FeedPosition, ...]:
         """아직 피드를 받아야 하는 회의를 돌려줍니다.
 
         **dispatch 의 진행 조건을 쓰지 않습니다.** 마지막 apply 로 처리가 끝나는 순간
@@ -44,11 +44,11 @@ class LiveFeedProgress(ABC):
         """
 
     @abstractmethod
-    async def save(self, note_id: Tsid, cursor: str) -> None:
+    async def save_cursor(self, note_id: Tsid, cursor: str) -> None:
         """소비한 마지막 행의 커서를 남깁니다. 재기동은 여기서 이어 받습니다."""
 
     @abstractmethod
-    async def stop(self, note_id: Tsid) -> None:
+    async def stop_feed(self, note_id: Tsid) -> None:
         """이 회의의 피드를 더 안 받습니다.
 
         끝까지 받아냈거나(소비자가 없어졌습니다) 계약 위반으로 그만둔 자리입니다.

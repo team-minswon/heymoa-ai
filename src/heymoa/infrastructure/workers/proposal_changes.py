@@ -10,9 +10,9 @@ class FeedService(Protocol):
 
 
 class FeedObserver(Protocol):
-    def report(self, report: FeedTickReport) -> None: ...
+    def report_tick(self, report: FeedTickReport) -> None: ...
 
-    def failure(self, error: BaseException) -> None: ...
+    def report_failure(self, error: BaseException) -> None: ...
 
 
 class ProposalChangeWorker:
@@ -36,7 +36,7 @@ class ProposalChangeWorker:
             try:
                 report = await self._service.tick()
             except Exception as error:  # noqa: BLE001
-                self._observer.failure(error)
+                self._observer.report_failure(error)
             else:
-                self._observer.report(report)
+                self._observer.report_tick(report)
             await self._sleep(self._interval)

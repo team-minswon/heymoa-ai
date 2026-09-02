@@ -22,7 +22,11 @@ from heymoa.application.dto.live.model_input import ModelInput
 from heymoa.application.dto.live.proposal_output import ProposalOutput
 from heymoa.application.interfaces.live.tokenizer import TokenCodec
 from heymoa.application.policies.classification import ClassificationPolicy
-from heymoa.application.services.live.interpretation import cite, target_of, validate_content
+from heymoa.application.services.live.interpretation import (
+    cite_lines,
+    target_proposal,
+    validate_content,
+)
 from heymoa.domain.exceptions import InvalidChangeError
 from heymoa.domain.value_objects.change import MAX_CITATIONS, CitationRole, DropReason, Operation
 from heymoa.domain.value_objects.proposal import ProposalKind
@@ -61,7 +65,7 @@ def derive_changes(
     unit_limit_drop = False
     for item in items:
         try:
-            change = _derive(model_input, item, target_counts, tokenizer, policy)
+            change = _derive_change(model_input, item, target_counts, tokenizer, policy)
             merged_into = _same_question(resolves, change)
         except InvalidChangeError as error:
             drops.append(Dropped(item.ordinal, error.reason, item.raw))
@@ -83,7 +87,7 @@ def derive_changes(
     return Derivation(tuple(changes), tuple(drops), units, unit_limit_drop)
 
 
-def _derive(
+def _derive_change(
     model_input: ModelInput,
     item: _Output,
     target_counts: Counter[int],
@@ -91,38 +95,44 @@ def _derive(
     policy: ClassificationPolicy,
 ) -> Change:
     output = item.value
-    citations = cite(model_input, output.citations)
+    citations = cite_lines(model_input, output.citations)
     if output.existing is None:
         if output.answers is None:
-            return _create(item, citations, tokenizer, policy)
-        return _resolve(model_input, item, citations, tokenizer, policy)
+            return _create_change(item, citations, tokenizer, policy)
+        return _resolve_change(model_input, item, citations, tokenizer, policy)
     if target_counts[output.existing] > 1:
         raise InvalidChangeError(DropReason.DUPLICATE_TARGET)
-    target = target_of(model_input, output.existing).proposal
+    target = target_proposal(model_input, output.existing).proposal
     if output.closed:
-        return _validated(Change(item.ordinal, Operation.RETRACT, target, None, None, citations))
+        return _check_citations(
+            Change(item.ordinal, Operation.RETRACT, target, None, None, citations)
+        )
     if output.content is None:
-        return _validated(Change(item.ordinal, Operation.REAFFIRM, target, None, None, citations))
+        return _check_citations(
+            Change(item.ordinal, Operation.REAFFIRM, target, None, None, citations)
+        )
     content = validate_content(output.content, tokenizer, policy, unchanged_from=target)
     if any(entry.role is CitationRole.REFUTES for entry in citations):
         citations = _with_supports(citations)
-        return _validated(Change(item.ordinal, Operation.CORRECT, target, None, content, citations))
-    return _validated(Change(item.ordinal, Operation.AMEND, target, None, content, citations))
+        return _check_citations(
+            Change(item.ordinal, Operation.CORRECT, target, None, content, citations)
+        )
+    return _check_citations(Change(item.ordinal, Operation.AMEND, target, None, content, citations))
 
 
-def _create(
+def _create_change(
     item: _Output,
     citations: tuple[Citation, ...],
     tokenizer: TokenCodec,
     policy: ClassificationPolicy,
 ) -> Change:
     content = validate_content(item.value.content or "", tokenizer, policy)
-    return _validated(
+    return _check_citations(
         Change(item.ordinal, Operation.CREATE, None, item.value.kind, content, citations)
     )
 
 
-def _resolve(
+def _resolve_change(
     model_input: ModelInput,
     item: _Output,
     citations: tuple[Citation, ...],
@@ -130,7 +140,7 @@ def _resolve(
     policy: ClassificationPolicy,
 ) -> Change:
     output = item.value
-    question = target_of(model_input, output.answers or 0).proposal
+    question = target_proposal(model_input, output.answers or 0).proposal
     if question.kind is not ProposalKind.QUESTION or output.kind in (None, ProposalKind.QUESTION):
         raise InvalidChangeError(DropReason.INVALID_TARGET_KIND)
     assert output.kind is not None  # noqa: S101 — 바로 위에서 걸렀습니다
@@ -176,7 +186,7 @@ def _with_supports(citations: tuple[Citation, ...]) -> tuple[Citation, ...]:
     return (*citations, Citation(refutes.utterance, CitationRole.SUPPORTS))
 
 
-def _validated(change: Change) -> Change:
+def _check_citations(change: Change) -> Change:
     roles = [c.role for c in change.citations]
     if not change.operation.accepts_citations(roles) or not 1 <= len(roles) <= MAX_CITATIONS:
         raise InvalidChangeError(DropReason.INVALID_EVIDENCE_ROLE)

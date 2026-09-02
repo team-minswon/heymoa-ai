@@ -32,7 +32,7 @@ async def test_retry_reconcile은_insert_exact_replay와_한_단계_증가만_�
     await store.reconcile_timeout(RetryFailureTransition(first))
     await store.reconcile_timeout(RetryFailureTransition(second))
 
-    assert await store.unresolved(NOTE) == second
+    assert await store.find_unresolved_attempt(NOTE) == second
     for invalid in (
         replace(second, retry_count=1, failure="역행"),
         replace(second, retry_count=4, failure="건너뜀"),
@@ -40,7 +40,7 @@ async def test_retry_reconcile은_insert_exact_replay와_한_단계_증가만_�
     ):
         with pytest.raises(ValueError):
             await store.reconcile_timeout(RetryFailureTransition(invalid))
-    assert await store.unresolved(NOTE) == second
+    assert await store.find_unresolved_attempt(NOTE) == second
 
 
 async def test_retry_reconcile은_다른_unresolved_run_key가_있으면_insert를_거부합니다(
@@ -64,7 +64,7 @@ async def test_retry_reconcile은_첫_count_2를_거부하고_ahead_state를_후
     await store.save_prepared(prepared)
     await store.reconcile_timeout(RetryFailureTransition(retry()))
 
-    assert await store.unresolved(NOTE) == prepared
+    assert await store.find_unresolved_attempt(NOTE) == prepared
 
 
 async def test_prepared_reconcile은_direct와_promotion_ack_loss만_멱등적으로_재생합니다(
@@ -91,7 +91,7 @@ async def test_prepared_reconcile은_direct와_promotion_ack_loss만_멱등적�
     await store.reconcile_timeout(PreparedTransition(prepared, promotion=True))
     await store.reconcile_timeout(PreparedTransition(prepared, promotion=True))
 
-    assert await store.unresolved(NOTE) == prepared
+    assert await store.find_unresolved_attempt(NOTE) == prepared
 
 
 async def test_prepared_reconcile은_없는_retry의_promotion과_retry_row의_direct_insert를_거부합니다(
@@ -153,8 +153,8 @@ async def test_unknown과_terminal_reconcile은_ack_loss를_noop하고_상태를
     await store.reconcile_timeout(terminal)
     await store.reconcile_timeout(unknown)
 
-    assert await store.unresolved(NOTE) is None
-    assert await store.get(NOTE) == LiveProgress(NOTE, 3, 3)
+    assert await store.find_unresolved_attempt(NOTE) is None
+    assert await store.load_progress(NOTE) == LiveProgress(NOTE, 3, 3)
     with pytest.raises(ValueError):
         await store.reconcile_timeout(replace(terminal, status=AttemptStatus.ABANDONED))
     with pytest.raises(ValueError):
@@ -191,7 +191,7 @@ async def test_셋째_실패_ABANDONED_reconcile은_watermark를_한_번만_전�
             )
         ).one()
     assert row == (AttemptStatus.ABANDONED.value, 3, "셋째 실패")
-    assert await store.get(NOTE) == LiveProgress(NOTE, 3, 3)
+    assert await store.load_progress(NOTE) == LiveProgress(NOTE, 3, 3)
 
 
 async def test_terminal_reconcile은_attempt와_progress를_하나의_transaction으로_rollback합니다(
@@ -207,5 +207,5 @@ async def test_terminal_reconcile은_attempt와_progress를_하나의_transactio
             TerminalTransition(prepared, AttemptStatus.PROCESSED, None, 3)
         )
 
-    assert await store.unresolved(NOTE) == prepared
-    assert await store.get(NOTE) == LiveProgress(NOTE, 0, 3)
+    assert await store.find_unresolved_attempt(NOTE) == prepared
+    assert await store.load_progress(NOTE) == LiveProgress(NOTE, 0, 3)

@@ -30,7 +30,7 @@ class ProposalChangeObserver:
         self._failures = self._meter.create_counter("heymoa.candidate_feed.tick_failure")
         self._repeated: tuple[str, int] = ("", 0)
 
-    def report(self, report: FeedTickReport) -> None:
+    def report_tick(self, report: FeedTickReport) -> None:
         try:
             self._report(report)
         except Exception as error:  # noqa: BLE001
@@ -94,7 +94,7 @@ class ProposalChangeObserver:
             report.discovery_error_type or "none",
         )
 
-    def failure(self, error: BaseException) -> None:
+    def report_failure(self, error: BaseException) -> None:
         """지표는 매번, 로그는 처음과 회복 때만입니다. 주기로 도는 루프입니다."""
         try:
             error_type = type(error).__name__

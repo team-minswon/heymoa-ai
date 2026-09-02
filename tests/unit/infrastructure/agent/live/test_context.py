@@ -1,7 +1,7 @@
 from heymoa.application.dto.live_context import ClassificationSnapshot, SnapshotSegment
 from heymoa.application.identifiers.tsid import parse_tsid
 from heymoa.application.interfaces.live.tokenizer import TokenCodec
-from heymoa.infrastructure.agent.live.inputs.context import build_input
+from heymoa.infrastructure.agent.live.inputs.context import build_model_input
 
 
 class WordCodec(TokenCodec):
@@ -65,25 +65,25 @@ def _snapshot(
 
 
 def test_앞_맥락은_경계_발화의_가장_긴_꼬리만_쓴다() -> None:
-    built = build_input(_snapshot(before=("하나 둘", "셋 넷 다섯"), batch=()), WordCodec(), 4)
+    built = build_model_input(_snapshot(before=("하나 둘", "셋 넷 다섯"), batch=()), WordCodec(), 4)
 
     assert [u.text for u in built.window] == ["둘", "셋 넷 다섯"]
 
 
 def test_꼬리를_잘라도_발화_식별자는_그대로다() -> None:
-    built = build_input(_snapshot(before=("하나 둘", "셋 넷 다섯"), batch=()), WordCodec(), 4)
+    built = build_model_input(_snapshot(before=("하나 둘", "셋 넷 다섯"), batch=()), WordCodec(), 4)
 
     assert built.window[0].segment_id == parse_tsid("0HZX2K7M9Q4AH")
 
 
 def test_본문은_NFC로_정규화한다() -> None:
-    built = build_input(_snapshot(before=("é",), batch=()), WordCodec(), 3)
+    built = build_model_input(_snapshot(before=("é",), batch=()), WordCodec(), 3)
 
     assert built.window[0].text == "é"
 
 
 def test_앞_맥락은_300_token_예산에서_299_300_301_경계를_구분한다() -> None:
-    built = build_input(
+    built = build_model_input(
         _snapshot(before=("a" * 299, "b", "c" * 301), batch=("batch",)), CodePointCodec(), 300
     )
 
@@ -94,12 +94,12 @@ def test_앞_맥락은_300_token_예산에서_299_300_301_경계를_구분한다
 
 
 def test_이번_발화는_예산과_무관하게_통째로_간다() -> None:
-    built = build_input(_snapshot(before=(), batch=("x" * 500,)), CodePointCodec(), 0)
+    built = build_model_input(_snapshot(before=(), batch=("x" * 500,)), CodePointCodec(), 0)
 
     assert built.batch[0].text == "x" * 500
 
 
 def test_명제는_비어_있다() -> None:
-    built = build_input(_snapshot(), WordCodec())
+    built = build_model_input(_snapshot(), WordCodec())
 
     assert built.proposals == ()

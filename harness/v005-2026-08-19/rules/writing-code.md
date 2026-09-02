@@ -160,10 +160,18 @@ flowchart LR
 | 구현 | 기술 접두사 + port 이름 | `HttpLiveClient`, `PgProposalIndex`, `JsonApplyRequestWriter` |
 | wire 모양 | 바깥 형식임을 접미사로 | `SnapshotBody`, `TsidWire`, `SuccessResponse[B]` |
 | 안쪽 타입 | 접미사 없이 우리 말 | `Utterance`, `Proposal`, `Change` |
-| 동작 메서드 | 동사 + 목적어 | `save_boundary`, `record_terminal`, `discover_notes` |
-| 질의 메서드 | 명사 또는 `is_` | `state`, `next_cursor`, `is_complete` |
-| 팩토리 | `from_`(재료에서) · `as_`(같은 것의 다른 상태로) | `PendingAttempt.from_retry`, `as_prepared` |
+| 동작 메서드 | 동사 + 목적어. 목적어를 빼지 않음 | `save_boundary`, `apply_run`, `retrieve_proposals` |
+| 읽기 메서드 | I/O 가 있으면 `load_`·`read_`·`find_` + 목적어. 순수 계산이면 명사 | `load_snapshot`, `find_unresolved_attempt`, `next_cursor` |
+| 판정 메서드 | `is_`·`has_`·`can_`·`accepts_` | `is_complete`, `accepts_citations` |
+| 변환 | `to_x`(다른 모양으로) · `from_x`(재료에서) · `parse_x`(문자열에서) · `as_x`(같은 것의 다른 상태) | `to_utterance`, `parse_wire_tsid`, `as_prepared` |
+| 조립 | `build_x` | `build_model_input`, `build_apply_request` |
+| 기록·전이 | `record_`·`mark_`·`promote_`·`block_`·`resume_`·`stop_` + 목적어 | `record_terminal`, `block_lane` |
+| 관측 콜백 | `report_` + 무엇을 | `report_tick`, `report_failure` |
 | 보장·성질 | 이름에 넣지 않음. docstring 으로 | `_isolated` ✗ → `_tick_note_isolated` |
+
+**한 단어 메서드는 `tick`·`run`·`measure` 처럼 관례가 굳은 것만 둡니다.** 형용사·분사
+(`_validated`·`_fired`·`prepared`·`unknown`)는 메서드 이름이 아닙니다. 판정이면 `is_`, 동작이면
+동사, 상태 전이면 `mark_`·`record_` 로 바꿉니다.
 
 **이름이 역할보다 넓으면 줄입니다.** 인코딩만 하는 것을 `Codec` 이라 부르지 않고
 `Writer` 라 부릅니다. `contract` 는 이 레포에서 서버 계약을 뜻하므로 모델 입출력에는

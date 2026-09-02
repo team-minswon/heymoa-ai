@@ -183,7 +183,7 @@ async def test_표면형_축은_배치_텍스트와_겹치는_후보를_높게_�
         ],
     )
 
-    measured = await index.measure(ShortlistProbe(NOTE, "금요일에 배포한다", None))
+    measured = await index.measure_axes(ShortlistProbe(NOTE, "금요일에 배포한다", None))
     surface = {item.proposal_id: item.surface for item in measured}
 
     assert surface[CANDIDATE] > surface[other]
@@ -193,7 +193,7 @@ async def test_임베딩이_없으면_의미_축이_비어_옵니다(index: PgPr
     """방금 생긴 후보의 정상 상태입니다. 두 축으로 서야 합니다."""
     await index.upsert_proposals(NOTE, [_revision()])
 
-    measured = await index.measure(ShortlistProbe(NOTE, "배포", (0.1,) * 1536))
+    measured = await index.measure_axes(ShortlistProbe(NOTE, "배포", (0.1,) * 1536))
 
     assert measured[0].semantic is None
 
@@ -202,7 +202,7 @@ async def test_질의_임베딩이_없으면_의미_축을_안_잽니다(index: 
     await index.upsert_proposals(NOTE, [_revision()])
     await index.fill_embeddings(NOTE, 10)
 
-    measured = await index.measure(ShortlistProbe(NOTE, "배포", None))
+    measured = await index.measure_axes(ShortlistProbe(NOTE, "배포", None))
 
     assert measured[0].semantic is None
 
@@ -211,7 +211,7 @@ async def test_다른_회의의_후보는_안_섞입니다(index: PgProposalInde
     other_note = parse_tsid("0K9GVJT2C4Q2E")
     await index.upsert_proposals(other_note, [_revision()])
 
-    assert await index.measure(ShortlistProbe(NOTE, "배포", None)) == ()
+    assert await index.measure_axes(ShortlistProbe(NOTE, "배포", None)) == ()
 
 
 async def test_한_페이지에_온_두_revision도_최신이_섭니다(
@@ -280,7 +280,7 @@ async def test_비슷한_배치가_낳은_후보에_되살리기_순위를_답�
     await index.upsert_proposals(NOTE, [_revision()])
     await index.fill_embeddings(NOTE, 10)
 
-    measured = await index.measure(ShortlistProbe(NOTE, "배포", (0.1,) * 1536))
+    measured = await index.measure_axes(ShortlistProbe(NOTE, "배포", (0.1,) * 1536))
 
     assert measured[0].revival_place == 1
 
@@ -295,7 +295,7 @@ async def test_어느_배치에도_안_걸린_후보는_되살리기_순위가_�
     )
     await index.fill_embeddings(NOTE, 10)
 
-    measured = await index.measure(ShortlistProbe(NOTE, "배포", (0.1,) * 1536))
+    measured = await index.measure_axes(ShortlistProbe(NOTE, "배포", (0.1,) * 1536))
 
     assert measured[0].revival_place is None
 
@@ -326,7 +326,7 @@ async def _revived(index: PgProposalIndex) -> list[int | None]:
         ],
     )
     await index.fill_embeddings(NOTE, 10)
-    measured = await index.measure(ShortlistProbe(NOTE, "배포", (0.1,) * 1536))
+    measured = await index.measure_axes(ShortlistProbe(NOTE, "배포", (0.1,) * 1536))
     return [item.revival_place for item in measured]
 
 
@@ -353,7 +353,7 @@ async def test_질의_임베딩이_없으면_되살리기를_안_돕니다(index
     await index.upsert_proposals(NOTE, [_revision()])
     await index.fill_embeddings(NOTE, 10)
 
-    measured = await index.measure(ShortlistProbe(NOTE, "배포", None))
+    measured = await index.measure_axes(ShortlistProbe(NOTE, "배포", None))
 
     assert measured[0].revival_place is None
 

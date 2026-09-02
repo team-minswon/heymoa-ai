@@ -26,7 +26,7 @@ from langchain_core.runnables import Runnable, RunnableConfig
 from heymoa.application.identifiers.tsid import Tsid
 from heymoa.infrastructure.llm.prompts import ResolvedPrompt
 
-__all__ = ["cache_key", "invoke_json", "structured"]
+__all__ = ["cache_key", "invoke_json", "bind_structured_output"]
 
 
 MAX_CACHE_KEY = 64
@@ -65,7 +65,9 @@ def cache_key(call: str, model_version: str, prompt_version: str, note_id: Tsid)
     return key[:MAX_CACHE_KEY]
 
 
-def structured(model: BaseChatModel, schema: dict[str, Any], key: str) -> Runnable[Any, Any]:
+def bind_structured_output(
+    model: BaseChatModel, schema: dict[str, Any], key: str
+) -> Runnable[Any, Any]:
     """스키마와 캐시 키를 **한 bind 에** 묶습니다.
 
     **`model.bind(prompt_cache_key=...).with_structured_output(...)` 로 쓰면 안 됩니다.**
@@ -103,7 +105,7 @@ async def invoke_json(
     과거 Langfuse 링크를 깨뜨린 이력이 있고(langfuse#5374), 메시지 인스턴스는 전사에 섞인
     `{}` 를 변수로 오해하지 않습니다.
     """
-    bound = structured(model, schema, key)
+    bound = bind_structured_output(model, schema, key)
     messages = [SystemMessage(prompt.text), HumanMessage(rendered)]
     if prompt.langfuse_prompt is None:
         return await bound.ainvoke(messages, config=config)

@@ -39,19 +39,19 @@ from tests.unit.infrastructure.server.live_client_fixtures import (
     context as _context,
 )
 from tests.unit.infrastructure.server.live_client_fixtures import (
-    discover as _discover,
+    discover_call as _discover,
 )
 from tests.unit.infrastructure.server.live_client_fixtures import (
     invalid_url as _invalid_url,
 )
 from tests.unit.infrastructure.server.live_client_fixtures import (
-    recover as _recover,
+    recover_call as _recover,
 )
 from tests.unit.infrastructure.server.live_client_fixtures import (
     reply as _reply,
 )
 from tests.unit.infrastructure.server.live_client_fixtures import (
-    segments as _segments,
+    segments_call as _segments,
 )
 from tests.unit.infrastructure.server.live_client_fixtures import (
     snapshot_call as _snapshot,
@@ -64,7 +64,7 @@ from tests.unit.infrastructure.server.live_client_fixtures import (
 async def test_discovery_요청과_종료_경계를_그대로_옮깁니다() -> None:
     context, seen = _context(_reply(DISCOVERY))
 
-    result = await context.discover()
+    result = await context.discover_meetings()
 
     assert (seen[0].method, seen[0].url.path, seen[0].url.query) == (
         "GET",
@@ -81,13 +81,13 @@ async def test_discovery_종료_boundary는_maxSequence와_같아야_합니다()
     context, _ = _context(_reply(body))
 
     with pytest.raises(LiveContractError):
-        await context.discover()
+        await context.discover_meetings()
 
 
 async def test_segments는_after와_최대_limit을_보내고_maxSequence를_추정하지_않습니다() -> None:
     context, seen = _context(_reply(SEGMENTS))
 
-    page = await context.segments(parse_tsid(NOTE_ID), after_sequence=1)
+    page = await context.load_segments(parse_tsid(NOTE_ID), after_sequence=1)
 
     assert (seen[0].method, seen[0].url.path, seen[0].url.query) == (
         "GET",
@@ -113,7 +113,7 @@ async def test_segments의_note_없음은_계약_위반이_아니라_lane_정지
     context, _ = _context(_reply(body, status=404))
 
     with pytest.raises(LiveSnapshotStoppedError):
-        await context.segments(parse_tsid(NOTE_ID), after_sequence=0)
+        await context.load_segments(parse_tsid(NOTE_ID), after_sequence=0)
 
 
 @pytest.mark.parametrize("finalized_at", ["2026-08-22T01:02:03Z", "2026-08-22T01:02:03.123456Z"])
@@ -122,7 +122,7 @@ async def test_segments의_finalizedAt은_일반_ISO_date_time을_받습니다(f
     body["data"]["segments"][0]["finalizedAt"] = finalized_at
     context, _ = _context(_reply(body))
 
-    page = await context.segments(parse_tsid(NOTE_ID), after_sequence=1)
+    page = await context.load_segments(parse_tsid(NOTE_ID), after_sequence=1)
 
     assert page.segments[0].finalized_at.tzinfo is not None
 
@@ -130,7 +130,7 @@ async def test_segments의_finalizedAt은_일반_ISO_date_time을_받습니다(f
 async def test_snapshot은_범위와_server가_만든_전체_snapshot을_옮깁니다() -> None:
     context, seen = _context(_reply(SNAPSHOT))
 
-    snapshot = await context.snapshot(parse_tsid(NOTE_ID), from_sequence=2, to_sequence=2)
+    snapshot = await context.load_snapshot(parse_tsid(NOTE_ID), from_sequence=2, to_sequence=2)
 
     assert (seen[0].url.path, seen[0].url.query) == (
         f"/internal/v1/notes/{NOTE_ID}/transcript-analysis-snapshot",
@@ -148,7 +148,7 @@ async def test_snapshot의_명제_번호는_목록_순서입니다() -> None:
     body["data"]["proposals"].append(second)
     context, _ = _context(_reply(body))
 
-    snapshot = await context.snapshot(parse_tsid(NOTE_ID), from_sequence=2, to_sequence=2)
+    snapshot = await context.load_snapshot(parse_tsid(NOTE_ID), from_sequence=2, to_sequence=2)
 
     assert [item.ordinal for item in snapshot.candidates] == [1, 2]
 
@@ -167,7 +167,7 @@ async def test_배치_발화의_시작_시각을_싣습니다() -> None:
     """**검색 결과의 시각이 여기서 옵니다.** 버리면 그 배치가 [00:00] 으로 보입니다."""
     context, _ = _context(_reply(SNAPSHOT))
 
-    snapshot = await context.snapshot(parse_tsid(NOTE_ID), from_sequence=2, to_sequence=2)
+    snapshot = await context.load_snapshot(parse_tsid(NOTE_ID), from_sequence=2, to_sequence=2)
 
     assert snapshot.batch[0].started_at_ms == 1500
 
@@ -215,7 +215,7 @@ async def test_snapshot은_batch_직전_최대_40개_context_범위를_요청합
     body["data"]["meetingEnded"] = False
     context, seen = _context(_reply(body))
 
-    await context.snapshot(
+    await context.load_snapshot(
         parse_tsid(NOTE_ID),
         from_sequence=from_sequence,
         to_sequence=to_sequence,
@@ -230,13 +230,13 @@ async def test_snapshot의_beforeSequence가_요청한_context_연속범위가_�
     context, _ = _context(_reply(body))
 
     with pytest.raises(LiveContractError):
-        await context.snapshot(parse_tsid(NOTE_ID), from_sequence=2, to_sequence=2)
+        await context.load_snapshot(parse_tsid(NOTE_ID), from_sequence=2, to_sequence=2)
 
 
 async def test_apply는_canonical_bytes를_재직렬화하지_않고_content로_보냅니다() -> None:
     context, seen = _context(_reply(apply_response()))
 
-    result = await context.apply(parse_tsid(NOTE_ID), run_key=RUN_KEY, payload=PAYLOAD)
+    result = await context.apply_run(parse_tsid(NOTE_ID), run_key=RUN_KEY, payload=PAYLOAD)
 
     assert (seen[0].method, seen[0].url.path) == (
         "PUT",
@@ -254,7 +254,7 @@ async def test_apply는_canonical_bytes를_재직렬화하지_않고_content로_
 async def test_apply의_terminal_status를_손실_없이_보존합니다(status: str) -> None:
     context, _ = _context(_reply(apply_response(status)))
 
-    result = await context.apply(parse_tsid(NOTE_ID), run_key=RUN_KEY, payload=PAYLOAD)
+    result = await context.apply_run(parse_tsid(NOTE_ID), run_key=RUN_KEY, payload=PAYLOAD)
 
     assert result.status.value == status
 
@@ -271,7 +271,7 @@ async def test_apply_4xx는_정확한_code여도_계약_차단입니다(status: 
     context, _ = _context(_reply(error_response(code), status))
 
     with pytest.raises(LiveContractError):
-        await context.apply(parse_tsid(NOTE_ID), run_key=RUN_KEY, payload=PAYLOAD)
+        await context.apply_run(parse_tsid(NOTE_ID), run_key=RUN_KEY, payload=PAYLOAD)
 
 
 async def test_계약에_있는_409는_요청_거부로_진단합니다() -> None:
@@ -282,14 +282,14 @@ async def test_계약에_있는_409는_요청_거부로_진단합니다() -> Non
     context, _ = _context(_reply(error_response("CONTEXT_RUN_KEY_NOTE_MISMATCH"), 409))
 
     with pytest.raises(LiveContractError, match="요청 계약을 거부"):
-        await context.apply(parse_tsid(NOTE_ID), run_key=RUN_KEY, payload=PAYLOAD)
+        await context.apply_run(parse_tsid(NOTE_ID), run_key=RUN_KEY, payload=PAYLOAD)
 
 
 async def test_REJECTED_INVALID는_계약_차단입니다() -> None:
     context, _ = _context(_reply(apply_response("REJECTED_INVALID")))
 
     with pytest.raises(LiveContractError):
-        await context.apply(parse_tsid(NOTE_ID), run_key=RUN_KEY, payload=PAYLOAD)
+        await context.apply_run(parse_tsid(NOTE_ID), run_key=RUN_KEY, payload=PAYLOAD)
 
 
 @pytest.mark.parametrize("code", ["CONTEXT_APPLY_REJECTED", "BAD_REQUEST"])
@@ -300,14 +300,14 @@ async def test_계약_밖_code의_422는_거절이_아니라_계약_차단입니
     context, _ = _context(_reply(error_response(code), 422))
 
     with pytest.raises(LiveContractError):
-        await context.apply(parse_tsid(NOTE_ID), run_key=RUN_KEY, payload=PAYLOAD)
+        await context.apply_run(parse_tsid(NOTE_ID), run_key=RUN_KEY, payload=PAYLOAD)
 
 
 async def test_apply의_422는_REJECTED_INVALID로_복원합니다() -> None:
     """거절 사유는 서버 run 행에만 남고 응답에는 code 하나뿐입니다."""
     context, _ = _context(_reply(error_response("CONTEXT_APPLY_INVALID"), 422))
 
-    result = await context.apply(parse_tsid(NOTE_ID), run_key=RUN_KEY, payload=PAYLOAD)
+    result = await context.apply_run(parse_tsid(NOTE_ID), run_key=RUN_KEY, payload=PAYLOAD)
 
     assert (result.status, result.failure) == (
         ApplyStatus.REJECTED_INVALID,
@@ -320,7 +320,7 @@ async def test_409_STALE은_계약에서_사라져_계약_차단입니다() -> N
     context, _ = _context(_reply(error_response("CONTEXT_SNAPSHOT_STALE"), 409))
 
     with pytest.raises(LiveContractError):
-        await context.apply(parse_tsid(NOTE_ID), run_key=RUN_KEY, payload=PAYLOAD)
+        await context.apply_run(parse_tsid(NOTE_ID), run_key=RUN_KEY, payload=PAYLOAD)
 
 
 @pytest.mark.parametrize("call", [_discover, _segments, _snapshot, _apply, _recover])
@@ -341,7 +341,7 @@ async def test_snapshot_404는_lane_정지_신호입니다() -> None:
 async def test_recovery_404는_같은_bytes_PUT을_허용하는_not_found입니다() -> None:
     context, seen = _context(_reply(error_response("CONTEXT_RUN_NOT_FOUND"), 404))
 
-    result = await context.recover(
+    result = await context.recover_run(
         parse_tsid(NOTE_ID),
         run_key=RUN_KEY,
         expected_payload_hash=PAYLOAD_HASH,
@@ -412,7 +412,7 @@ async def test_apply의_unknown_code와_malformed_envelope는_계약_차단입�
 async def test_recovery는_terminal_결과와_정확한_path를_보존합니다() -> None:
     context, seen = _context(_reply(apply_response("PARTIAL_RECORDED")))
 
-    result = await context.recover(
+    result = await context.recover_run(
         parse_tsid(NOTE_ID),
         run_key=RUN_KEY,
         expected_payload_hash=PAYLOAD_HASH,
@@ -430,7 +430,7 @@ async def test_recovery는_terminal_결과와_정확한_path를_보존합니다(
 async def test_recovery_IN_PROGRESS는_진행중_status를_보존합니다() -> None:
     context, _ = _context(_reply(apply_response("IN_PROGRESS")))
 
-    result = await context.recover(
+    result = await context.recover_run(
         parse_tsid(NOTE_ID),
         run_key=RUN_KEY,
         expected_payload_hash=PAYLOAD_HASH,
@@ -444,7 +444,7 @@ async def test_recovery는_거절된_run의_422를_REJECTED_INVALID로_복원합
     """거절된 run 의 회수는 PUT 과 같은 422 입니다."""
     context, _ = _context(_reply(error_response("CONTEXT_APPLY_INVALID"), 422))
 
-    result = await context.recover(
+    result = await context.recover_run(
         parse_tsid(NOTE_ID),
         run_key=RUN_KEY,
         expected_payload_hash=PAYLOAD_HASH,
@@ -497,7 +497,7 @@ async def test_apply_connect_실패만_retryable입니다() -> None:
     context, _ = _context(_transport_error(httpx.ConnectError))
 
     with pytest.raises(LiveRetryableError):
-        await context.apply(parse_tsid(NOTE_ID), run_key=RUN_KEY, payload=PAYLOAD)
+        await context.apply_run(parse_tsid(NOTE_ID), run_key=RUN_KEY, payload=PAYLOAD)
 
 
 @pytest.mark.parametrize(
@@ -513,7 +513,7 @@ async def test_apply의_모호한_실패는_UNKNOWN입니다(handler: Handler) -
     context, _ = _context(handler)
 
     with pytest.raises(LiveUnknownApplyResultError):
-        await context.apply(parse_tsid(NOTE_ID), run_key=RUN_KEY, payload=PAYLOAD)
+        await context.apply_run(parse_tsid(NOTE_ID), run_key=RUN_KEY, payload=PAYLOAD)
 
 
 @pytest.mark.parametrize(
@@ -529,7 +529,7 @@ async def test_recovery_일시_실패는_기존_상태를_유지하는_신호입
     context, _ = _context(handler)
 
     with pytest.raises(LiveRecoveryTransientError):
-        await context.recover(
+        await context.recover_run(
             parse_tsid(NOTE_ID),
             run_key=RUN_KEY,
             expected_payload_hash=PAYLOAD_HASH,
@@ -569,7 +569,7 @@ async def test_봉투_schema와_canonical_TSID_불일치는_계약_차단입니�
     context, _ = _context(_reply(body))
 
     with pytest.raises(LiveContractError):
-        await context.discover()
+        await context.discover_meetings()
 
 
 async def test_wire_JSON은_snake_case_field를_받지_않습니다() -> None:
@@ -579,7 +579,7 @@ async def test_wire_JSON은_snake_case_field를_받지_않습니다() -> None:
     context, _ = _context(_reply(body))
 
     with pytest.raises(LiveContractError):
-        await context.discover()
+        await context.discover_meetings()
 
 
 @pytest.mark.parametrize(
@@ -593,10 +593,10 @@ async def test_query의_Long도_signed_int64_상한을_넘지_않습니다(
 
     with pytest.raises(LiveContractError):
         if surface == "segments":
-            await context.segments(parse_tsid(NOTE_ID), after_sequence=lower)
+            await context.load_segments(parse_tsid(NOTE_ID), after_sequence=lower)
         else:
             assert upper is not None
-            await context.snapshot(parse_tsid(NOTE_ID), from_sequence=lower, to_sequence=upper)
+            await context.load_snapshot(parse_tsid(NOTE_ID), from_sequence=lower, to_sequence=upper)
 
     assert seen == []
 
@@ -608,7 +608,7 @@ async def test_discovery의_Long은_signed_int64_상한을_넘지_않습니다(f
     context, _ = _context(_reply(body))
 
     with pytest.raises(LiveContractError):
-        await context.discover()
+        await context.discover_meetings()
 
 
 @pytest.mark.parametrize("field", ["sequence", "startedAtMs", "endedAtMs"])
@@ -637,7 +637,7 @@ async def test_apply_응답의_runId_자기보고를_신뢰하지_않습니다()
     context, _ = _context(_reply(apply_response(run_id=NOTE_ID)))
 
     with pytest.raises(LiveContractError):
-        await context.apply(parse_tsid(NOTE_ID), run_key=RUN_KEY, payload=PAYLOAD)
+        await context.apply_run(parse_tsid(NOTE_ID), run_key=RUN_KEY, payload=PAYLOAD)
 
 
 async def test_apply_응답의_unknown_status는_계약_차단입니다() -> None:

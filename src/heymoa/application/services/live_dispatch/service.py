@@ -153,7 +153,7 @@ class LiveDispatchService:
                 for index, candidate in enumerate(candidates):
                     group.start_soon(self._tick_note_isolated, candidate, index, reports, cancelled)
         except BaseExceptionGroup as group_error:
-            raise _unwrapped(group_error) from None
+            raise _unwrapped_error(group_error) from None
         # **task group 이 자식의 취소를 삼킵니다.** 바깥이 실제로 취소된 것과 구분이 안 돼서
         # 그렇습니다. 진짜 취소는 위에서 이미 올라갔고, 여기 남는 것은 모델 호출이 취소된
         # 판입니다 — 그것을 retry 로 바꾸지 않는 것이 이 lane 의 약속입니다.
@@ -239,7 +239,7 @@ class LiveDispatchService:
     ) -> DispatchNoteReport:
         # **한 번에 읽습니다.** 따로 부르면 활성 회의 수만큼 왕복이 두 배가 되고,
         # 1초 폴링이라 그 배수가 그대로 부하입니다.
-        state = await self._deps.repository.state(candidate.note_id)
+        state = await self._deps.repository.load_state(candidate.note_id)
         progress = state.progress
         if progress is not None and progress.lane_status is not LaneStatus.ACTIVE:
             return DispatchNoteReport(candidate.note_id, lane_status=progress.lane_status)
@@ -247,30 +247,30 @@ class LiveDispatchService:
             if candidate.discovery is not None:
                 validate_discovery(candidate.discovery, progress)
         except (LiveContractError, ValueError) as error:
-            await self._block(candidate.note_id, LaneStatus.BLOCKED_CONTRACT, error)
+            await self._block_lane(candidate.note_id, LaneStatus.BLOCKED_CONTRACT, error)
             return DispatchNoteReport(candidate.note_id, lane_status=LaneStatus.BLOCKED_CONTRACT)
         attempt = state.attempt
         if attempt is not None:
-            return await self._resume(attempt, progress, timings)
+            return await self._resume_attempt(attempt, progress, timings)
         if self._is_complete(progress):
             return DispatchNoteReport(candidate.note_id)
-        return await self._start(candidate.note_id, progress, timings)
+        return await self._start_attempt(candidate.note_id, progress, timings)
 
-    async def _resume(
+    async def _resume_attempt(
         self,
         attempt: PreparedAttempt,
         progress: LiveProgress | None,
         timings: DispatchTimings,
     ) -> DispatchNoteReport:
         if attempt.status in (AttemptStatus.PREPARED, AttemptStatus.UNKNOWN_APPLY_RESULT):
-            outcome = await self._executor.recover(attempt, timings)
+            outcome = await self._executor.recover_attempt(attempt, timings)
         else:
             pending = PendingAttempt.from_retry(attempt)
             expected = ExpectedSnapshot(
                 boundary_sequence=progress.boundary_sequence if progress else None,
                 minimum_max_sequence=attempt.to_sequence,
             )
-            outcome = await self._executor.execute(pending, expected, timings)
+            outcome = await self._executor.execute_attempt(pending, expected, timings)
         return DispatchNoteReport(
             attempt.note_id,
             attempt.run_key,
@@ -283,7 +283,7 @@ class LiveDispatchService:
             shortlist=outcome.shortlist,
         )
 
-    async def _start(
+    async def _start_attempt(
         self, note_id: Tsid, progress: LiveProgress | None, timings: DispatchTimings
     ) -> DispatchNoteReport:
         loaded = await self._load_page(note_id, progress, timings)
@@ -300,7 +300,7 @@ class LiveDispatchService:
                 time_threshold=self._deps.time_threshold,
             )
         except ValueError as error:
-            await self._block(note_id, LaneStatus.BLOCKED_CONTRACT, error)
+            await self._block_lane(note_id, LaneStatus.BLOCKED_CONTRACT, error)
             return DispatchNoteReport(note_id, lane_status=LaneStatus.BLOCKED_CONTRACT)
         if selection is None:
             return DispatchNoteReport(note_id)
@@ -316,7 +316,7 @@ class LiveDispatchService:
         )
         minimum = page.segments[-1].sequence if page.segments else pending.to_sequence
         expected = ExpectedSnapshot(progress.boundary_sequence, minimum)
-        outcome = await self._executor.execute(pending, expected, timings)
+        outcome = await self._executor.execute_attempt(pending, expected, timings)
         return DispatchNoteReport(
             note_id,
             pending.run_key,
@@ -337,7 +337,7 @@ class LiveDispatchService:
         timings: DispatchTimings,
     ) -> tuple[LiveProgress, SegmentPage] | DispatchNoteReport:
         progress = progress or LiveProgress(note_id, 0, None)
-        page = await self._read_page(note_id, progress, timings)
+        page = await self._fetch_segments(note_id, progress, timings)
         if isinstance(page, DispatchNoteReport):
             return page
         if progress.boundary_sequence is None and page.boundary_sequence is not None:
@@ -353,12 +353,12 @@ class LiveDispatchService:
             )
         return progress, page
 
-    async def _read_page(
+    async def _fetch_segments(
         self, note_id: Tsid, progress: LiveProgress, timings: DispatchTimings
     ) -> SegmentPage | DispatchNoteReport:
         try:
             with timings.measure("segments_fetch_ms", self._monotonic):
-                page = await self._deps.source.segments(
+                page = await self._deps.source.load_segments(
                     note_id, after_sequence=progress.watermark_sequence
                 )
             validate_page(note_id, page, progress)
@@ -366,21 +366,21 @@ class LiveDispatchService:
         except LiveRetryableError as error:
             return DispatchNoteReport(note_id, error_type=type(error).__name__)
         except LiveSnapshotStoppedError as error:
-            await self._block(note_id, LaneStatus.STOPPED_NOT_FOUND, error)
+            await self._block_lane(note_id, LaneStatus.STOPPED_NOT_FOUND, error)
             return DispatchNoteReport(
                 note_id,
                 lane_status=LaneStatus.STOPPED_NOT_FOUND,
                 error_type=type(error).__name__,
             )
         except LiveAuthError as error:
-            await self._block(note_id, LaneStatus.BLOCKED_AUTH, error)
+            await self._block_lane(note_id, LaneStatus.BLOCKED_AUTH, error)
             return DispatchNoteReport(
                 note_id,
                 lane_status=LaneStatus.BLOCKED_AUTH,
                 error_type=type(error).__name__,
             )
         except (LiveContractError, ValueError) as error:
-            await self._block(note_id, LaneStatus.BLOCKED_CONTRACT, error)
+            await self._block_lane(note_id, LaneStatus.BLOCKED_CONTRACT, error)
             return DispatchNoteReport(
                 note_id,
                 lane_status=LaneStatus.BLOCKED_CONTRACT,
@@ -395,11 +395,11 @@ class LiveDispatchService:
             and progress.watermark_sequence == progress.boundary_sequence
         )
 
-    async def _block(self, note_id: Tsid, status: LaneStatus, error: BaseException) -> None:
+    async def _block_lane(self, note_id: Tsid, status: LaneStatus, error: BaseException) -> None:
         await self._deps.repository.block_lane(note_id, status=status, failure=type(error).__name__)
 
 
-def _unwrapped(error: BaseExceptionGroup[BaseException]) -> BaseException:
+def _unwrapped_error(error: BaseExceptionGroup[BaseException]) -> BaseException:
     """task group 이 감싼 것을 원래 모양으로 되돌립니다.
 
     회의별 격리를 지나가는 것은 취소와 프로세스를 죽이는 실패뿐입니다(`Exception` 이

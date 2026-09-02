@@ -42,7 +42,7 @@ class ClassificationPolicy:
     max_candidate_codepoints: int = 500
     max_candidate_tokens: int = 512
     retrieval_scope: RetrievalScope = "window+batch"
-    """검색 질의로 쓸 전사 범위입니다. `retrieve.retrieval_query` 에 이유가 있습니다.
+    """검색 질의로 쓸 전사 범위입니다. `retrieve.build_retrieval_query` 에 이유가 있습니다.
 
     단일 호출로 돌아오면서 질의가 정제 명제에서 raw 전사로 되돌아왔습니다. 둘 다 그럴듯해서
     팔로 갈라 재야 하는 자리이고, 그래서 상수가 아니라 정책입니다.

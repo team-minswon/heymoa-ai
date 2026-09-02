@@ -125,7 +125,7 @@ class PgProposalIndex(ProposalIndex, ShortlistIndex):
         self._embeddings = embeddings
         self._revival_batches = revival_batches
 
-    async def measure(self, probe: ShortlistProbe) -> tuple[IndexedProposal, ...]:
+    async def measure_axes(self, probe: ShortlistProbe) -> tuple[IndexedProposal, ...]:
         params = {
             "note_id": str(probe.note_id),
             "text": probe.text,
@@ -148,7 +148,7 @@ class PgProposalIndex(ProposalIndex, ShortlistIndex):
     async def upsert_proposals(self, note_id: Tsid, revisions: Sequence[FeedRevision]) -> None:
         if not revisions:
             return
-        rows = [_candidate_values(note_id, revision) for revision in revisions]
+        rows = [_proposal_values(note_id, revision) for revision in revisions]
         links = [
             {
                 "note_id": str(note_id),
@@ -163,7 +163,7 @@ class PgProposalIndex(ProposalIndex, ShortlistIndex):
             await session.execute(_LINK_BATCH, links)
 
     async def fill_embeddings(self, note_id: Tsid, limit: int) -> EmbeddingFill:
-        candidates, units = await self._pending(note_id, limit)
+        candidates, units = await self._load_pending(note_id, limit)
         texts = [body for _, body in (*candidates, *units)]
         if not texts:
             return EmbeddingFill(0, pending=False)
@@ -175,7 +175,7 @@ class PgProposalIndex(ProposalIndex, ShortlistIndex):
                 # 포기로 남기면 그 행들이 영영 임베딩 대상에서 빠집니다. 같은 LLM 자격
                 # 증명이라 피드의 인증 갈래로 접어 lane 을 세웁니다.
                 raise LiveAuthError("임베딩 자격 증명이 거절당했습니다") from error
-            if _retryable(error):
+            if _is_retryable(error):
                 # 연결·타임아웃·429·5xx 입니다. 다음 주기가 그대로 다시 받습니다.
                 raise
             # **결정적 거절입니다.** 묶음으로는 어느 행이 원인인지 모르니 한 줄씩 다시
@@ -184,11 +184,11 @@ class PgProposalIndex(ProposalIndex, ShortlistIndex):
             return await self._abandon_rejected(note_id, candidates, units)
         # 응답이 요청보다 짧을 수 있습니다. 못 받은 것은 안 쓰고 다음 주기가 다시 삽니다.
         candidate_rows = [
-            {"key": key, "text": body, **self._embedded(vector)}
+            {"key": key, "text": body, **self._embedding_values(vector)}
             for (key, body), vector in zip(candidates, vectors, strict=False)
         ]
         unit_rows = [
-            {"key": key, **self._embedded(vector)}
+            {"key": key, **self._embedding_values(vector)}
             for (key, _), vector in zip(units, vectors[len(candidates) :], strict=False)
         ]
         async with self._session_factory() as session, session.begin():
@@ -198,7 +198,7 @@ class PgProposalIndex(ProposalIndex, ShortlistIndex):
                 await session.execute(_SAVE_UNIT_EMBEDDING, unit_rows)
             # **쓴 뒤에 남은 것을 직접 봅니다.** 채운 개수로 대신하면 provider 가 짧게
             # 답한 만큼이 "채울 것 없음" 으로 읽혀 그 행이 영영 안 채워집니다.
-            pending = await session.scalar(_PENDING_EMBEDDINGS, _remaining(note_id))
+            pending = await session.scalar(_PENDING_EMBEDDINGS, _remaining_params(note_id))
         return EmbeddingFill(len(candidate_rows) + len(unit_rows), pending=bool(pending))
 
     async def _abandon_rejected(
@@ -229,13 +229,13 @@ class PgProposalIndex(ProposalIndex, ShortlistIndex):
                     # 이미 산 것은 남기고 올립니다.
                     await self._persist(embedded, rejected)
                     raise LiveAuthError("임베딩 자격 증명이 거절당했습니다") from error
-                if not _abandonable(error):
+                if not _is_abandonable(error):
                     # 429·5xx·연결입니다. 남은 행을 다음 주기에 넘깁니다 — 여기서 계속
                     # 두드리면 한 주기에 남은 행 수만큼 유료 호출이 연타로 나갑니다.
                     break
                 rejected[is_candidate].append({"key": key, "status": EmbeddingStatus.ABANDONED})
                 continue
-            row = {"key": key, **self._embedded(vector)}
+            row = {"key": key, **self._embedding_values(vector)}
             embedded[is_candidate].append({**row, "text": body} if is_candidate else row)
         await self._persist(embedded, rejected)
         filled = len(embedded[True]) + len(embedded[False])
@@ -249,12 +249,12 @@ class PgProposalIndex(ProposalIndex, ShortlistIndex):
     ) -> None:
         """표별로 묶습니다. 질의 수가 행 수에 안 비례해야 합니다 — 넷으로 고정입니다."""
         async with self._session_factory() as session, session.begin():
-            await _write(session, _SAVE_CANDIDATE_EMBEDDING, embedded[True])
-            await _write(session, _SAVE_UNIT_EMBEDDING, embedded[False])
-            await _write(session, _ABANDON_CANDIDATE, rejected[True])
-            await _write(session, _ABANDON_UNIT, rejected[False])
+            await _write_rows(session, _SAVE_CANDIDATE_EMBEDDING, embedded[True])
+            await _write_rows(session, _SAVE_UNIT_EMBEDDING, embedded[False])
+            await _write_rows(session, _ABANDON_CANDIDATE, rejected[True])
+            await _write_rows(session, _ABANDON_UNIT, rejected[False])
 
-    def _embedded(self, vector: Sequence[float]) -> dict[str, Any]:
+    def _embedding_values(self, vector: Sequence[float]) -> dict[str, Any]:
         return {
             "embedding": _literal(vector),
             "model": self._embeddings.model,
@@ -263,21 +263,23 @@ class PgProposalIndex(ProposalIndex, ShortlistIndex):
 
     async def _has_pending(self, note_id: Tsid) -> bool:
         async with self._session_factory() as session:
-            return bool(await session.scalar(_PENDING_EMBEDDINGS, _remaining(note_id)))
+            return bool(await session.scalar(_PENDING_EMBEDDINGS, _remaining_params(note_id)))
 
-    async def _pending(
+    async def _load_pending(
         self, note_id: Tsid, limit: int
     ) -> tuple[list[tuple[str, str]], list[tuple[int, str]]]:
         """후보를 먼저 채웁니다. 한 주기가 사는 임베딩 수는 둘을 합쳐 `limit` 입니다."""
         async with self._session_factory() as session:
             candidates = (
-                await session.execute(_PENDING_CANDIDATES, {**_remaining(note_id), "limit": limit})
+                await session.execute(
+                    _PENDING_CANDIDATES, {**_remaining_params(note_id), "limit": limit}
+                )
             ).all()
             remaining = limit - len(candidates)
             units = (
                 (
                     await session.execute(
-                        _PENDING_UNITS, {**_remaining(note_id), "limit": remaining}
+                        _PENDING_UNITS, {**_remaining_params(note_id), "limit": remaining}
                     )
                 ).all()
                 if remaining > 0
@@ -289,29 +291,31 @@ class PgProposalIndex(ProposalIndex, ShortlistIndex):
         )
 
 
-def _remaining(note_id: Tsid) -> dict[str, Any]:
+def _remaining_params(note_id: Tsid) -> dict[str, Any]:
     """아직 임베딩을 안 산 행을 고르는 조건입니다."""
     return {"note_id": str(note_id), "status": EmbeddingStatus.PENDING}
 
 
-async def _write(session: AsyncSession, statement: TextClause, rows: list[dict[str, Any]]) -> None:
+async def _write_rows(
+    session: AsyncSession, statement: TextClause, rows: list[dict[str, Any]]
+) -> None:
     if rows:
         await session.execute(statement, rows)
 
 
-def _abandonable(error: BaseException) -> bool:
+def _is_abandonable(error: BaseException) -> bool:
     """이 행을 포기해도 되나입니다. 입력을 거절당한 것만 참입니다.
 
     인증 실패는 다시 물어도 같은 답이지만 **입력 탓이 아닙니다.** 여기서 가르지 않으면
     키를 고쳐도 그 행이 재시도 대상에 안 돌아옵니다.
     """
-    return not _retryable(error) and translate(error).kind is not FailureKind.PERMISSION_DENIED
+    return not _is_retryable(error) and translate(error).kind is not FailureKind.PERMISSION_DENIED
 
 
 _TRANSIENT_STATUSES = frozenset({408, 429})
 
 
-def _retryable(error: BaseException) -> bool:
+def _is_retryable(error: BaseException) -> bool:
     """다음 주기가 다시 받아도 답이 달라지나입니다.
 
     상태 코드가 없거나(연결·타임아웃) 5xx 면 참입니다. 4xx 는 같은 입력에 같은 답이라
@@ -355,7 +359,7 @@ def _upsert_statement() -> Any:
     )
 
 
-def _candidate_values(note_id: Tsid, revision: FeedRevision) -> dict[str, Any]:
+def _proposal_values(note_id: Tsid, revision: FeedRevision) -> dict[str, Any]:
     return {
         "candidate_id": str(revision.proposal_id),
         "note_id": str(note_id),

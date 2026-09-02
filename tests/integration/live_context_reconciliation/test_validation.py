@@ -31,7 +31,7 @@ async def test_prepared_save는_DB에_내리기_전에_attempt_shape을_거부�
     store, _ = repository
     with pytest.raises(ValueError, match=INVALID_SHAPE):
         await store.save_prepared(invalid)
-    assert await store.get(NOTE) is None
+    assert await store.load_progress(NOTE) is None
 
 
 async def test_retry_save는_음수_sequence를_DB에_내리기_전에_거부합니다(
@@ -40,7 +40,7 @@ async def test_retry_save는_음수_sequence를_DB에_내리기_전에_거부합
     store, _ = repository
     with pytest.raises(ValueError, match=INVALID_SHAPE):
         await store.save_retryable_failure(replace(retry(), from_sequence=-1))
-    assert await store.get(NOTE) is None
+    assert await store.load_progress(NOTE) is None
 
 
 async def test_promote와_terminal_save는_스토어_조회보다_attempt_shape을_먼저_검증합니다(
@@ -114,4 +114,4 @@ async def test_direct_PREPARED는_retry_count_0만_허용하고_nonzero는_promo
     saved_retry = retry()
     await store.save_retryable_failure(saved_retry)
     await store.reconcile_timeout(PreparedTransition(nonzero, promotion=True))
-    assert await store.unresolved(NOTE) == nonzero
+    assert await store.find_unresolved_attempt(NOTE) == nonzero

@@ -10,7 +10,7 @@ from heymoa.infrastructure.persistence.live.rows import (
 )
 
 
-def boundary_upsert(
+def boundary_upsert_statement(
     note_id: Tsid, boundary_sequence: int
 ) -> ReturningInsert[tuple[LiveContextProgressRecord]]:
     return (
@@ -37,7 +37,7 @@ def boundary_upsert(
     )
 
 
-def lane_upsert(
+def lane_upsert_statement(
     note_id: Tsid, status: LaneStatus, failure: str
 ) -> ReturningInsert[tuple[LiveContextProgressRecord]]:
     return (
@@ -57,7 +57,7 @@ def lane_upsert(
     )
 
 
-def ensure_progress(note_id: Tsid) -> Insert:
+def ensure_progress_statement(note_id: Tsid) -> Insert:
     return (
         insert(LiveContextProgressRecord)
         .values(
@@ -71,14 +71,14 @@ def ensure_progress(note_id: Tsid) -> Insert:
     )
 
 
-def attempt_row(attempt: PreparedAttempt) -> LiveContextAttemptRecord:
+def attempt_row_query(attempt: PreparedAttempt) -> LiveContextAttemptRecord:
     return LiveContextAttemptRecord(**attempt_values(attempt))
 
 
-def retry_upsert(attempt: PreparedAttempt) -> ReturningInsert[tuple[str]]:
+def retry_upsert_statement(attempt: PreparedAttempt) -> ReturningInsert[tuple[str]]:
     statement = insert(LiveContextAttemptRecord).values(**attempt_values(attempt))
     excluded = statement.excluded
-    same_identity = (
+    has_same_identity = (
         (LiveContextAttemptRecord.note_id == excluded.note_id)
         & (LiveContextAttemptRecord.from_sequence == excluded.from_sequence)
         & (LiveContextAttemptRecord.to_sequence == excluded.to_sequence)
@@ -91,7 +91,7 @@ def retry_upsert(attempt: PreparedAttempt) -> ReturningInsert[tuple[str]]:
     return statement.on_conflict_do_update(
         index_elements=[LiveContextAttemptRecord.run_key],
         set_={"retry_count": excluded.retry_count, "failure": excluded.failure},
-        where=same_identity & valid_count,
+        where=has_same_identity & valid_count,
     ).returning(LiveContextAttemptRecord.run_key)
 
 

@@ -60,7 +60,7 @@ async def _discover(
     source: LiveSource, log: FailureLog
 ) -> tuple[tuple[MeetingDiscovery, ...], str | None] | None:
     try:
-        discoveries = await source.discover()
+        discoveries = await source.discover_meetings()
         for discovery in discoveries:
             validate_discovery(discovery)
         log("", None)

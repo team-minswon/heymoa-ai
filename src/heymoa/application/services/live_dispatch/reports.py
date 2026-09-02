@@ -135,14 +135,14 @@ class DispatchExecutionReport:
     shortlist: ShortlistReport | None = None
 
 
-def execution_report(
+def build_execution_report(
     transition: DurableTransition | None,
     completed_status: AttemptStatus | None,
     failure: str | None = None,
     unit_record_failure: str | None = None,
     shortlist: ShortlistReport | None = None,
 ) -> DispatchExecutionReport:
-    report = _outcome_report(transition, completed_status, failure)
+    report = _build_outcome_report(transition, completed_status, failure)
     return replace(
         report,
         unit_record_error_type=unit_record_failure or report.unit_record_error_type,
@@ -150,12 +150,12 @@ def execution_report(
     )
 
 
-def _outcome_report(
+def _build_outcome_report(
     transition: DurableTransition | None,
     completed_status: AttemptStatus | None,
     failure: str | None,
 ) -> DispatchExecutionReport:
-    report = _transition_report(transition)
+    report = _build_transition_report(transition)
     if completed_status is not None and report.attempt_status is not completed_status:
         # **실패 유형은 새 보고에도 들고 갑니다.** 버리면 재시도로 넘긴 실패가
         # error_type=none 인 정상 처리로 집계됩니다.
@@ -168,7 +168,7 @@ def _outcome_report(
     return report
 
 
-def _transition_report(transition: DurableTransition | None) -> DispatchExecutionReport:
+def _build_transition_report(transition: DurableTransition | None) -> DispatchExecutionReport:
     if isinstance(transition, RetryFailureTransition):
         return DispatchExecutionReport(
             attempt_status=AttemptStatus.RETRYABLE_FAILURE,

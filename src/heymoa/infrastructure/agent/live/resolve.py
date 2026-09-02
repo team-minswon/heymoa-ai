@@ -13,7 +13,7 @@ from heymoa.domain.value_objects.change import CitationRole, DropReason
 from heymoa.domain.value_objects.proposal import ProposalKind
 from heymoa.infrastructure.agent.live.model_io.output import Create, Parsed, Update
 
-__all__ = ["resolve"]
+__all__ = ["resolve_output"]
 
 
 class _Versions(Protocol):
@@ -33,14 +33,14 @@ class _Read:
     malformed: tuple[Dropped, ...]
 
 
-def resolve(
+def resolve_output(
     parsed: Parsed,
     model_input: ModelInput,
     versions: _Versions,
     tokenizer: TokenCodec,
     policy: ClassificationPolicy,
 ) -> ClassificationResult:
-    read = _read(parsed)
+    read = _read_outputs(parsed)
     derived = derive_changes(model_input, read.outputs, tokenizer, policy)
     drops = (*derived.drops, *read.malformed)
     raw_count = len(read.outputs) + len(read.malformed)
@@ -62,7 +62,7 @@ def resolve(
     )
 
 
-def _read(parsed: Parsed) -> _Read:
+def _read_outputs(parsed: Parsed) -> _Read:
     """출력 문법(creates·updates·mode)을 명제로 읽습니다. 문법이 명제가 되면 이 함수가 사라집니다."""
     outputs = [
         *((_from_create(item), item.model_dump()) for item in parsed.creates),
@@ -82,7 +82,7 @@ def _from_create(item: Create) -> ProposalOutput:
         content=item.content,
         closed=False,
         answers=item.answers,
-        citations=_cited(item),
+        citations=_cited_lines(item),
     )
 
 
@@ -93,9 +93,9 @@ def _from_update(item: Update) -> ProposalOutput:
         content=item.content if item.mode == "REPLACE" else None,
         closed=item.mode == "CLOSE",
         answers=None,
-        citations=_cited(item),
+        citations=_cited_lines(item),
     )
 
 
-def _cited(item: Create | Update) -> tuple[CitedLine, ...]:
+def _cited_lines(item: Create | Update) -> tuple[CitedLine, ...]:
     return tuple(CitedLine(entry.line, CitationRole(entry.role)) for entry in item.evidence)

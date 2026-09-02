@@ -106,16 +106,16 @@ class _FakeCursors(LiveFeedProgress):
         self.blocked: list[tuple[Tsid, LaneStatus]] = []
         self.events = events if events is not None else []
 
-    async def stop(self, note_id: Tsid) -> None:
+    async def stop_feed(self, note_id: Tsid) -> None:
         self.stopped.append(note_id)
 
     async def block_lane(self, note_id: Tsid, status: LaneStatus, failure: str) -> None:
         self.blocked.append((note_id, status))
 
-    async def active(self) -> tuple[FeedPosition, ...]:
+    async def load_active_positions(self) -> tuple[FeedPosition, ...]:
         return tuple(self.positions)
 
-    async def save(self, note_id: Tsid, cursor: str) -> None:
+    async def save_cursor(self, note_id: Tsid, cursor: str) -> None:
         self.events.append(f"save:{cursor}")
         self.saved.append((note_id, cursor))
 
@@ -280,7 +280,7 @@ async def test_활성_회의를_못_읽으면_주기를_실패로_보고합니�
     """없으면 DB 장애가 정상 주기로 집계됩니다."""
 
     class _Broken(_FakeCursors):
-        async def active(self) -> tuple[FeedPosition, ...]:
+        async def load_active_positions(self) -> tuple[FeedPosition, ...]:
             raise RuntimeError("커넥션이 없습니다")
 
     report = await _service(_ScriptedFeed([]), _Broken([])).tick()

@@ -13,11 +13,11 @@ from heymoa.infrastructure.persistence.live.rows import (
     LiveContextProgressRecord,
 )
 from heymoa.infrastructure.persistence.live.statements import (
-    attempt_row,
-    boundary_upsert,
-    ensure_progress,
-    lane_upsert,
-    retry_upsert,
+    attempt_row_query,
+    boundary_upsert_statement,
+    ensure_progress_statement,
+    lane_upsert_statement,
+    retry_upsert_statement,
 )
 from heymoa.infrastructure.persistence.live.transitions import (
     COMMIT_STATUSES,
@@ -25,8 +25,8 @@ from heymoa.infrastructure.persistence.live.transitions import (
     WATERMARK_STATUSES,
     advance_watermark,
     committed_retry_count,
+    has_same_identity,
     is_terminal_replay,
-    same_identity,
     to_attempt,
     to_progress,
     validate_attempt_shape,
@@ -43,12 +43,12 @@ class PgLiveProgressRepository(LiveProgressRepository):
     def __init__(self, session_factory: async_sessionmaker[AsyncSession]) -> None:
         self._session_factory = session_factory
 
-    async def get(self, note_id: Tsid) -> LiveProgress | None:
+    async def load_progress(self, note_id: Tsid) -> LiveProgress | None:
         async with self._session_factory() as session:
             row = await session.get(LiveContextProgressRecord, str(note_id))
         return None if row is None else to_progress(row)
 
-    async def state(self, note_id: Tsid) -> LiveNoteState:
+    async def load_state(self, note_id: Tsid) -> LiveNoteState:
         # attempt 는 `save_prepared` 가 progress 를 먼저 세우므로 progress 없이는 없습니다.
         # 그래서 progress 를 왼쪽에 두고 한 번에 읽습니다.
         statement = (
@@ -111,7 +111,7 @@ class PgLiveProgressRepository(LiveProgressRepository):
     async def save_boundary(self, note_id: Tsid, boundary_sequence: int) -> LiveProgress:
         if boundary_sequence < 0:
             raise ValueError("종료 경계는 음수일 수 없습니다")
-        statement = boundary_upsert(note_id, boundary_sequence)
+        statement = boundary_upsert_statement(note_id, boundary_sequence)
         async with self._session_factory() as session, session.begin():
             row = (await session.scalars(statement)).one_or_none()
             if row is None:
@@ -122,7 +122,7 @@ class PgLiveProgressRepository(LiveProgressRepository):
         if status is LaneStatus.ACTIVE or not failure:
             raise ValueError("차단 상태와 실패 원인이 필요합니다")
         async with self._session_factory() as session, session.begin():
-            row = (await session.scalars(lane_upsert(note_id, status, failure))).one()
+            row = (await session.scalars(lane_upsert_statement(note_id, status, failure))).one()
             return to_progress(row)
 
     async def resume_lane(self, note_id: Tsid) -> LiveProgress:
@@ -150,7 +150,7 @@ class PgLiveProgressRepository(LiveProgressRepository):
             note_ids = (await session.scalars(statement)).all()
         return tuple(parse_tsid(note_id) for note_id in note_ids)
 
-    async def unresolved(self, note_id: Tsid) -> PreparedAttempt | None:
+    async def find_unresolved_attempt(self, note_id: Tsid) -> PreparedAttempt | None:
         statement = select(LiveContextAttemptRecord).where(
             LiveContextAttemptRecord.note_id == str(note_id),
             LiveContextAttemptRecord.status.in_(status.value for status in UNRESOLVED_STATUSES),
@@ -162,14 +162,14 @@ class PgLiveProgressRepository(LiveProgressRepository):
     async def save_prepared(self, attempt: PreparedAttempt) -> None:
         validate_direct_prepared(attempt)
         async with self._session_factory() as session, session.begin():
-            await session.execute(ensure_progress(attempt.note_id))
-            session.add(attempt_row(attempt))
+            await session.execute(ensure_progress_statement(attempt.note_id))
+            session.add(attempt_row_query(attempt))
 
     async def save_retryable_failure(self, attempt: PreparedAttempt) -> None:
         validate_retry(attempt)
         async with self._session_factory() as session, session.begin():
-            await session.execute(ensure_progress(attempt.note_id))
-            if (await session.scalar(retry_upsert(attempt))) is None:
+            await session.execute(ensure_progress_statement(attempt.note_id))
+            if (await session.scalar(retry_upsert_statement(attempt))) is None:
                 raise ValueError("retry attempt의 identity와 count는 바꿀 수 없습니다")
 
     async def promote_prepared(self, attempt: PreparedAttempt) -> None:
@@ -230,7 +230,7 @@ class PgLiveProgressRepository(LiveProgressRepository):
 def _can_promote(row: LiveContextAttemptRecord, attempt: PreparedAttempt) -> bool:
     return (
         row.status == AttemptStatus.RETRYABLE_FAILURE.value
-        and same_identity(row, attempt)
+        and has_same_identity(row, attempt)
         and row.retry_count == attempt.retry_count
     )
 
@@ -250,7 +250,7 @@ def _validate_commit(
     failure: str | None,
     watermark_sequence: int | None,
 ) -> None:
-    if not same_identity(row, attempt):
+    if not has_same_identity(row, attempt):
         raise ValueError("attempt의 identity는 바꿀 수 없습니다")
     if is_terminal_replay(row, status, failure, watermark_sequence):
         return

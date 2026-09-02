@@ -156,24 +156,24 @@ def invalid_url(_: httpx.Request) -> httpx.Response:
     raise httpx.InvalidURL("URL 설정이 올바르지 않습니다")
 
 
-async def discover(context: HttpLiveClient) -> object:
-    return await context.discover()
+async def discover_call(context: HttpLiveClient) -> object:
+    return await context.discover_meetings()
 
 
-async def segments(context: HttpLiveClient) -> object:
-    return await context.segments(parse_tsid(NOTE_ID), after_sequence=1)
+async def segments_call(context: HttpLiveClient) -> object:
+    return await context.load_segments(parse_tsid(NOTE_ID), after_sequence=1)
 
 
 async def snapshot_call(context: HttpLiveClient) -> object:
-    return await context.snapshot(parse_tsid(NOTE_ID), from_sequence=2, to_sequence=2)
+    return await context.load_snapshot(parse_tsid(NOTE_ID), from_sequence=2, to_sequence=2)
 
 
 async def apply_call(context: HttpLiveClient) -> object:
-    return await context.apply(parse_tsid(NOTE_ID), run_key=RUN_KEY, payload=PAYLOAD)
+    return await context.apply_run(parse_tsid(NOTE_ID), run_key=RUN_KEY, payload=PAYLOAD)
 
 
-async def recover(context: HttpLiveClient) -> object:
-    return await context.recover(
+async def recover_call(context: HttpLiveClient) -> object:
+    return await context.recover_run(
         parse_tsid(NOTE_ID),
         run_key=RUN_KEY,
         expected_payload_hash=PAYLOAD_HASH,

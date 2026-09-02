@@ -79,7 +79,7 @@ class IndexedProposal:
 
 class ShortlistIndex(ABC):
     @abstractmethod
-    async def measure(self, probe: ShortlistProbe) -> tuple[IndexedProposal, ...]:
+    async def measure_axes(self, probe: ShortlistProbe) -> tuple[IndexedProposal, ...]:
         """이 회의 명제의 검색 축을 재서 돌려줍니다. **질의 하나입니다.**
 
         cycle 안에서 도는 자리라 회의 수에 상관없이 왕복이 하나여야 합니다.

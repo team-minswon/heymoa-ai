@@ -34,10 +34,10 @@ class FakeLiveProgressRepository(LiveProgressRepository):
         self.commits: list[tuple[PreparedAttempt, AttemptStatus, str | None, int | None]] = []
         self._validate_fixtures()
 
-    async def get(self, note_id: Tsid) -> LiveProgress | None:
+    async def load_progress(self, note_id: Tsid) -> LiveProgress | None:
         return self.progress.get(note_id)
 
-    async def state(self, note_id: Tsid) -> LiveNoteState:
+    async def load_state(self, note_id: Tsid) -> LiveNoteState:
         return LiveNoteState(self.progress.get(note_id), self.attempts.get(note_id))
 
     async def pending_note_ids(self) -> tuple[Tsid, ...]:
@@ -94,7 +94,7 @@ class FakeLiveProgressRepository(LiveProgressRepository):
         self.progress[note_id] = resumed
         return resumed
 
-    async def unresolved(self, note_id: Tsid) -> PreparedAttempt | None:
+    async def find_unresolved_attempt(self, note_id: Tsid) -> PreparedAttempt | None:
         return self.attempts.get(note_id)
 
     async def save_prepared(self, attempt: PreparedAttempt) -> None:

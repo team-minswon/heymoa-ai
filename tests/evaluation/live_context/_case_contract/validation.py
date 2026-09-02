@@ -4,7 +4,7 @@ from typing import Any
 from heymoa.application.dto.live_context import CandidateHead, ClassificationSnapshot
 from heymoa.domain.value_objects.change import LineSource, Operation
 from heymoa.domain.value_objects.proposal import ProposalKind, ProposalStatus
-from heymoa.infrastructure.agent.live.inputs.context import build_input
+from heymoa.infrastructure.agent.live.inputs.context import build_model_input
 from heymoa.infrastructure.llm.tokenizer import TiktokenCodec
 from tests.evaluation.live_context._case_contract.models import EvaluationPins
 from tests.evaluation.live_context._case_contract.primitives import (
@@ -24,7 +24,7 @@ def validate_expected(
     raw_item_ids: frozenset[str] | None,
 ) -> None:
     # 평가 케이스의 줄 번호는 앞 맥락과 이번 발화를 한 번호 공간으로 셉니다.
-    model_input = build_input(snapshot, TiktokenCodec())
+    model_input = build_model_input(snapshot, TiktokenCodec())
     line_sources = {
         **dict.fromkeys(range(1, len(model_input.window) + 1), LineSource.WINDOW),
         **{

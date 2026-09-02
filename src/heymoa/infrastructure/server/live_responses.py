@@ -23,14 +23,21 @@ _TERMINAL_ERROR_STATUSES = {
 }
 """거절은 이 짝 하나입니다. 사유는 서버의 run 행과 로그에만 남고 응답에는 안 실립니다.
 
-APP-547 이 회수 응답에 `rejectionReason` 을 더하면 `terminal_error` 가 그 값을 `failure` 로
+APP-547 이 회수 응답에 `rejectionReason` 을 더하면 `terminal_result` 가 그 값을 `failure` 로
 옮기는 자리가 됩니다."""
 
 
-__all__ = ["failure", "input_run_id", "parse", "read", "require_error", "terminal_error"]
+__all__ = [
+    "failure_message",
+    "to_wire_run_id",
+    "parse_body",
+    "read_success",
+    "require_error_code",
+    "terminal_result",
+]
 
 
-def read[B: BaseModel](
+def read_success[B: BaseModel](
     response: httpx.Response,
     path: str,
     body_type: type[B],
@@ -40,41 +47,41 @@ def read[B: BaseModel](
     if response.status_code >= 500:
         raise server_failure_type(f"{path}: server가 일시적으로 실패했습니다")
     if response.status_code != 200:
-        code = parse(response, path, AppErrorResponse).error.code
+        code = parse_body(response, path, AppErrorResponse).error.code
         if code not in error_codes.get(response.status_code, frozenset()):
             raise LiveContractError(f"{path}: HTTP status와 error.code가 계약과 다릅니다")
         if response.status_code == 401:
             raise LiveAuthError(f"{path}: 인증에 실패했습니다")
         raise LiveContractError(f"{path}: server가 요청 계약을 거부했습니다")
-    return parse(response, path, body_type)
+    return parse_body(response, path, body_type)
 
 
-def require_error(response: httpx.Response, path: str, expected_code: str) -> None:
-    code = parse(response, path, AppErrorResponse).error.code
+def require_error_code(response: httpx.Response, path: str, expected_code: str) -> None:
+    code = parse_body(response, path, AppErrorResponse).error.code
     if code != expected_code:
         raise LiveContractError(f"{path}: HTTP status와 error.code가 계약과 다릅니다")
 
 
-def terminal_error(response: httpx.Response, path: str) -> ApplyResult | None:
+def terminal_result(response: httpx.Response, path: str) -> ApplyResult | None:
     if response.status_code != 422:
         return None
-    code = parse(response, path, AppErrorResponse).error.code
+    code = parse_body(response, path, AppErrorResponse).error.code
     status = _TERMINAL_ERROR_STATUSES.get((response.status_code, code))
     return ApplyResult(status, code) if status is not None else None
 
 
-def parse[B: BaseModel](response: httpx.Response, path: str, body_type: type[B]) -> B:
+def parse_body[B: BaseModel](response: httpx.Response, path: str, body_type: type[B]) -> B:
     try:
         return body_type.model_validate_json(response.content, strict=True)
     except (ValidationError, ValueError) as error:
-        raise LiveContractError(failure(path, error)) from error
+        raise LiveContractError(failure_message(path, error)) from error
 
 
-def failure(path: str, error: BaseException) -> str:
+def failure_message(path: str, error: BaseException) -> str:
     return f"{path}: {type(error).__name__}"
 
 
-def input_run_id(run_key: str) -> str:
+def to_wire_run_id(run_key: str) -> str:
     """runId 는 URL path 에 나가는 외부 식별자라 TSID 13자입니다 (docs `adr/0001`)."""
     try:
         return validate_tsid_wire(run_key)

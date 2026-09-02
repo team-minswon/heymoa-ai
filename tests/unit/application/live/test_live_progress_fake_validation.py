@@ -113,7 +113,7 @@ async def test_fake_direct_PREPARED는_retry_count_0만_받고_nonzero는_promot
 
     await repository.save_retryable_failure(_retry())
     await repository.reconcile_timeout(PreparedTransition(nonzero, promotion=True))
-    assert await repository.unresolved(NOTE) == nonzero
+    assert await repository.find_unresolved_attempt(NOTE) == nonzero
 
 
 async def test_terminal_attempt는_재전송을_못_셉니다() -> None:

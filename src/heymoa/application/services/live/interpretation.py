@@ -13,10 +13,10 @@ from heymoa.application.policies.classification import ClassificationPolicy
 from heymoa.domain.exceptions import InvalidChangeError
 from heymoa.domain.value_objects.change import CitationRole, DropReason
 
-__all__ = ["cite", "target_of", "validate_content"]
+__all__ = ["cite_lines", "target_proposal", "validate_content"]
 
 
-def cite(model_input: ModelInput, lines: Sequence[CitedLine]) -> tuple[Citation, ...]:
+def cite_lines(model_input: ModelInput, lines: Sequence[CitedLine]) -> tuple[Citation, ...]:
     """모델이 적은 줄 번호를 발화로 바꿉니다. 없는 줄이면 버립니다."""
     citations: dict[tuple[int, CitationRole], Citation] = {}
     for item in lines:
@@ -28,7 +28,7 @@ def cite(model_input: ModelInput, lines: Sequence[CitedLine]) -> tuple[Citation,
     return tuple(citations.values())
 
 
-def target_of(model_input: ModelInput, slot: int) -> ShortlistedProposal:
+def target_proposal(model_input: ModelInput, slot: int) -> ShortlistedProposal:
     """모델이 적은 슬롯 번호의 명제입니다. 없거나 닫혔으면 버립니다."""
     shortlisted = model_input.proposal_at(slot)
     if shortlisted is None:

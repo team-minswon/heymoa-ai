@@ -17,7 +17,7 @@ from heymoa.application.identifiers.tsid import parse_tsid
 from heymoa.application.interfaces.live.tokenizer import TokenCodec
 from heymoa.application.interfaces.proposal_index import ShortlistProbe
 from heymoa.application.policies.classification import ClassificationPolicy
-from heymoa.application.services.live.retrieval import retrieve
+from heymoa.application.services.live.retrieval import retrieve_proposals
 from heymoa.domain.value_objects.proposal import ProposalKind, ProposalStatus
 from heymoa.infrastructure.agent.live.inputs.context import snapshot_proposals
 from tests.doubles.ports import SnapshotShortlistIndex
@@ -72,7 +72,7 @@ def _snapshot(candidates: tuple[CandidateHead, ...]) -> ClassificationSnapshot:
 
 
 async def _shortlist(index: SnapshotShortlistIndex, snapshot: ClassificationSnapshot) -> list[int]:
-    measured = await index.measure(ShortlistProbe(NOTE, "배포", None))
+    measured = await index.measure_axes(ShortlistProbe(NOTE, "배포", None))
     model_input = ModelInput(
         window=(),
         batch=tuple(Utterance(s.segment_id, s.sequence, s.text, None) for s in snapshot.batch),
@@ -80,7 +80,9 @@ async def _shortlist(index: SnapshotShortlistIndex, snapshot: ClassificationSnap
     )
     ordinals = {head.proposal_id: head.ordinal for head in snapshot.candidates}
     proposals = snapshot_proposals(snapshot)
-    selected = retrieve(model_input, proposals, measured, _WordCodec(), ClassificationPolicy())
+    selected = retrieve_proposals(
+        model_input, proposals, measured, _WordCodec(), ClassificationPolicy()
+    )
     return [ordinals[item.proposal.id] for item in selected.proposals]
 
 
@@ -111,6 +113,6 @@ async def test_회의별로_갈라_담습니다() -> None:
     index.mirror(_snapshot((_candidate(1),)))
     index.mirror(replace(_snapshot((_candidate(2),)), note_id=other))
 
-    measured = await index.measure(ShortlistProbe(NOTE, "질의", None))
+    measured = await index.measure_axes(ShortlistProbe(NOTE, "질의", None))
 
     assert [item.proposal_id for item in measured] == [_candidate(1).proposal_id]

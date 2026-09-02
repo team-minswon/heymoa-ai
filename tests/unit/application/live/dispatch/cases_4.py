@@ -18,7 +18,7 @@ async def test_codec_canonicalization_실패는_retry가_아니라_contract_lane
 
     assert repository.attempts == {}
     assert repository.commits == []
-    assert (await repository.get(NOTE)).lane_status is LaneStatus.BLOCKED_CONTRACT  # type: ignore[union-attr]
+    assert (await repository.load_progress(NOTE)).lane_status is LaneStatus.BLOCKED_CONTRACT  # type: ignore[union-attr]
 
 
 async def test_classifier_contract_실패는_retry가_아니라_lane을_막습니다() -> None:
@@ -29,7 +29,7 @@ async def test_classifier_contract_실패는_retry가_아니라_lane을_막습�
 
     assert repository.attempts == {}
     assert repository.commits == []
-    assert (await repository.get(NOTE)).lane_status is LaneStatus.BLOCKED_CONTRACT  # type: ignore[union-attr]
+    assert (await repository.load_progress(NOTE)).lane_status is LaneStatus.BLOCKED_CONTRACT  # type: ignore[union-attr]
     assert report.notes[0].lane_status is LaneStatus.BLOCKED_CONTRACT
 
 
@@ -40,7 +40,7 @@ async def test_classifier_인증_실패는_lane을_BLOCKED_AUTH로_세웁니다(
 
     await _service(classifier=classifier, repository=repository).tick()
 
-    assert (await repository.get(NOTE)).lane_status is LaneStatus.BLOCKED_AUTH  # type: ignore[union-attr]
+    assert (await repository.load_progress(NOTE)).lane_status is LaneStatus.BLOCKED_AUTH  # type: ignore[union-attr]
 
 
 async def test_classifier_예상밖_실패는_durable_상태를_바꾸지_않습니다() -> None:
@@ -63,7 +63,7 @@ async def test_recovery_contract_block은_attempt를_보존합니다() -> None:
     await _service(runs=runs, repository=repository).tick()
 
     assert repository.attempts[NOTE] == replace(attempt, republish_count=1)
-    assert (await repository.get(NOTE)).lane_status is LaneStatus.BLOCKED_CONTRACT  # type: ignore[union-attr]
+    assert (await repository.load_progress(NOTE)).lane_status is LaneStatus.BLOCKED_CONTRACT  # type: ignore[union-attr]
 
 
 async def test_PREPARED_저장_직후_crash는_다음_tick에_GET_first로_복구합니다() -> None:
@@ -144,14 +144,14 @@ async def test_종료_backlog는_tick마다_평시_batch_하나씩_처리합니�
 
     first = await service.tick()
     assert len(runs.apply_calls) == 1
-    assert (await repository.get(NOTE)).watermark_sequence == 2  # type: ignore[union-attr]
+    assert (await repository.load_progress(NOTE)).watermark_sequence == 2  # type: ignore[union-attr]
     second = await service.tick()
     assert len(runs.apply_calls) == 2
-    assert (await repository.get(NOTE)).watermark_sequence == 4  # type: ignore[union-attr]
+    assert (await repository.load_progress(NOTE)).watermark_sequence == 4  # type: ignore[union-attr]
     third = await service.tick()
 
     assert len(runs.apply_calls) == 3
-    assert (await repository.get(NOTE)).watermark_sequence == 5  # type: ignore[union-attr]
+    assert (await repository.load_progress(NOTE)).watermark_sequence == 5  # type: ignore[union-attr]
     assert source.segment_calls == [(NOTE, 0), (NOTE, 2), (NOTE, 4)]
     assert [first.notes[0].gate, second.notes[0].gate, third.notes[0].gate] == [
         BatchGate.BACKLOG_PAGE,

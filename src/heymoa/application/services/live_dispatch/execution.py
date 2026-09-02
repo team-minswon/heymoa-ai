@@ -34,7 +34,7 @@ from heymoa.application.services.live_dispatch.reports import (
     DispatchExecutionReport,
     DispatchTimings,
     ShortlistReport,
-    execution_report,
+    build_execution_report,
 )
 from heymoa.application.services.live_dispatch.validation import validate_snapshot
 from heymoa.domain.value_objects.live_dispatch import AttemptStatus, LaneStatus
@@ -69,7 +69,7 @@ class AttemptExecutor:
         self._cycles = CycleRunner(repository, deadline, reconciliation_deadline, lane)
         self._outcomes = OutcomeWriter(runs, repository, lane.max_republish_failures)
 
-    async def execute(
+    async def execute_attempt(
         self,
         pending: PendingAttempt,
         expected: ExpectedSnapshot,
@@ -83,7 +83,7 @@ class AttemptExecutor:
             result = await self._execute(pending, expected, current, timings)
 
         await self._cycles.run(action, intent)
-        return execution_report(
+        return build_execution_report(
             intent.transition,
             result,
             intent.failure,
@@ -91,7 +91,7 @@ class AttemptExecutor:
             intent.shortlist,
         )
 
-    async def recover(
+    async def recover_attempt(
         self, attempt: PreparedAttempt, timings: DispatchTimings
     ) -> DispatchExecutionReport:
         result: AttemptStatus | None = None
@@ -99,11 +99,11 @@ class AttemptExecutor:
         async def action(intent: CycleIntent) -> None:
             nonlocal result
             with timings.measure("recovery_ms", self._monotonic):
-                result = await self._outcomes.recover(attempt, intent)
+                result = await self._outcomes.recover_attempt(attempt, intent)
 
         intent = CycleIntent()
         await self._cycles.run(action, intent)
-        report = execution_report(intent.transition, result, intent.failure)
+        report = build_execution_report(intent.transition, result, intent.failure)
         if report.attempt_status is None and report.lane_status is None:
             return DispatchExecutionReport(attempt_status=attempt.status)
         return report
@@ -124,14 +124,14 @@ class AttemptExecutor:
         intent: CycleIntent,
         timings: DispatchTimings,
     ) -> AttemptStatus | None:
-        snapshot = await self._snapshot(pending, expected, intent, timings)
+        snapshot = await self._load_snapshot(pending, expected, intent, timings)
         if snapshot is None:
             return None
         classified = await self._classify(pending, snapshot, intent, timings)
         if classified is None:
             return None
         result, started_at, completed_at = classified
-        prepared = await self._prepare(
+        prepared = await self._write_request(
             pending, snapshot, result, started_at, completed_at, intent, timings
         )
         if prepared is None:
@@ -140,7 +140,7 @@ class AttemptExecutor:
         with timings.measure("prepared_persist_ms", self._monotonic):
             await self._save_prepared(pending, prepared)
         with timings.measure("apply_ms", self._monotonic):
-            status = await self._outcomes.apply(prepared, intent)
+            status = await self._outcomes.apply_prepared(prepared, intent)
         if status is AttemptStatus.PROCESSED:
             with timings.measure("unit_record_ms", self._monotonic):
                 await self._record_batch(snapshot, pending, intent)
@@ -187,7 +187,7 @@ class AttemptExecutor:
         except Exception as error:  # noqa: BLE001
             intent.unit_record_failure = type(error).__name__
 
-    async def _snapshot(
+    async def _load_snapshot(
         self,
         pending: PendingAttempt,
         expected: ExpectedSnapshot,
@@ -197,7 +197,7 @@ class AttemptExecutor:
         try:
             intent.transition = self._outcomes.timeout_retry_transition(pending)
             with timings.measure("snapshot_ms", self._monotonic):
-                snapshot = await self._runs.snapshot(
+                snapshot = await self._runs.load_snapshot(
                     pending.note_id,
                     from_sequence=pending.from_sequence,
                     to_sequence=pending.to_sequence,
@@ -213,13 +213,17 @@ class AttemptExecutor:
             else:
                 intent.transition = None
         except LiveSnapshotStoppedError as error:
-            await self._outcomes.block(pending.note_id, LaneStatus.STOPPED_NOT_FOUND, error, intent)
+            await self._outcomes.block_lane(
+                pending.note_id, LaneStatus.STOPPED_NOT_FOUND, error, intent
+            )
         except LiveAuthError as error:
-            await self._outcomes.block(pending.note_id, LaneStatus.BLOCKED_AUTH, error, intent)
+            await self._outcomes.block_lane(pending.note_id, LaneStatus.BLOCKED_AUTH, error, intent)
         except LiveContractError as error:
-            await self._outcomes.block(pending.note_id, LaneStatus.BLOCKED_CONTRACT, error, intent)
+            await self._outcomes.block_lane(
+                pending.note_id, LaneStatus.BLOCKED_CONTRACT, error, intent
+            )
         except LiveRetryableError as error:
-            await self._outcomes.retry(pending, error, intent)
+            await self._outcomes.record_retry(pending, error, intent)
         return None
 
     async def _save_snapshot_boundary(
@@ -253,10 +257,10 @@ class AttemptExecutor:
         except LiveAuthError as error:
             # 자격 증명은 다시 불러도 같은 답입니다. 여기서 안 세우면 활성 회의마다
             # poll 간격으로 유료 호출이 영원히 나갑니다.
-            await self._outcomes.block(pending.note_id, LaneStatus.BLOCKED_AUTH, error, intent)
+            await self._outcomes.block_lane(pending.note_id, LaneStatus.BLOCKED_AUTH, error, intent)
             return None
         except LiveContractError as error:
-            await self._outcomes.block(
+            await self._outcomes.block_lane(
                 pending.note_id,
                 LaneStatus.BLOCKED_CONTRACT,
                 error,
@@ -264,12 +268,12 @@ class AttemptExecutor:
             )
             return None
         except LiveRetryableError as error:
-            await self._outcomes.retry(pending, error, intent)
+            await self._outcomes.record_retry(pending, error, intent)
             return None
-        intent.shortlist = _shortlist_report(result)
+        intent.shortlist = _build_shortlist_report(result)
         return result, started_at, _milliseconds(self._clock())
 
-    async def _prepare(
+    async def _write_request(
         self,
         pending: PendingAttempt,
         snapshot: ClassificationSnapshot,
@@ -282,7 +286,7 @@ class AttemptExecutor:
         try:
             intent.transition = self._outcomes.timeout_retry_transition(pending)
             with timings.measure("payload_prepare_ms", self._monotonic):
-                prepared = await self._writer.prepare(
+                prepared = await self._writer.write(
                     snapshot,
                     result,
                     run_key=pending.run_key.to_string(),
@@ -293,7 +297,9 @@ class AttemptExecutor:
         except TimeoutError:
             raise
         except Exception as error:  # noqa: BLE001
-            await self._outcomes.block(pending.note_id, LaneStatus.BLOCKED_CONTRACT, error, intent)
+            await self._outcomes.block_lane(
+                pending.note_id, LaneStatus.BLOCKED_CONTRACT, error, intent
+            )
             return None
 
     async def _save_prepared(self, pending: PendingAttempt, prepared: PreparedAttempt) -> None:
@@ -303,7 +309,7 @@ class AttemptExecutor:
             await self._repository.save_prepared(prepared)
 
 
-def _shortlist_report(result: ClassificationResult) -> ShortlistReport:
+def _build_shortlist_report(result: ClassificationResult) -> ShortlistReport:
     counts = Counter(item.channel.value for item in result.model_input.proposals)
     return ShortlistReport(
         size=len(result.model_input.proposals),

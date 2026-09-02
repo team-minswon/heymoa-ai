@@ -10,14 +10,14 @@ from heymoa.application.dto.live.transitions import (
     UnknownTransition,
 )
 from heymoa.infrastructure.persistence.live.reconciliation.attempts import (
-    prepared,
-    retry,
-    terminal,
-    unknown,
+    reconcile_prepared,
+    reconcile_retry,
+    reconcile_terminal,
+    reconcile_unknown,
 )
 from heymoa.infrastructure.persistence.live.reconciliation.progress import (
-    boundary,
-    lane_block,
+    reconcile_boundary,
+    reconcile_lane_block,
 )
 
 __all__ = ["reconcile"]
@@ -25,14 +25,14 @@ __all__ = ["reconcile"]
 
 async def reconcile(session: AsyncSession, transition: DurableTransition) -> None:
     if isinstance(transition, BoundaryTransition):
-        await boundary(session, transition)
+        await reconcile_boundary(session, transition)
     elif isinstance(transition, RetryFailureTransition):
-        await retry(session, transition.attempt)
+        await reconcile_retry(session, transition.attempt)
     elif isinstance(transition, PreparedTransition):
-        await prepared(session, transition)
+        await reconcile_prepared(session, transition)
     elif isinstance(transition, LaneBlockTransition):
-        await lane_block(session, transition)
+        await reconcile_lane_block(session, transition)
     elif isinstance(transition, UnknownTransition):
-        await unknown(session, transition)
+        await reconcile_unknown(session, transition)
     elif isinstance(transition, TerminalTransition):
-        await terminal(session, transition)
+        await reconcile_terminal(session, transition)

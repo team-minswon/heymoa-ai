@@ -13,7 +13,7 @@ from heymoa.application.identifiers.tsid import parse_tsid
 from heymoa.application.interfaces.live.tokenizer import TokenCodec
 from heymoa.application.interfaces.proposal_index import IndexedProposal
 from heymoa.application.policies.classification import ClassificationPolicy
-from heymoa.application.services.live.retrieval import retrieve
+from heymoa.application.services.live.retrieval import retrieve_proposals
 from heymoa.domain.value_objects.proposal import ProposalKind, SelectionChannel
 
 BATCH = (Utterance(parse_tsid("0K9GVJT2C4Q2K"), 20, "API 2026-09-01 정정", None),)
@@ -98,7 +98,7 @@ def _retrieve(
     policy: ClassificationPolicy,
 ) -> _Result:
     """인출 결과를 읽기 쉬운 모양(스냅샷 순서 번호·축)으로 되돌립니다. 판정 대상은 순서와 축입니다."""
-    out = retrieve(ModelInput((), BATCH, ()), proposals, measured, codec, policy)
+    out = retrieve_proposals(ModelInput((), BATCH, ()), proposals, measured, codec, policy)
     ordinals = {item.id: position for position, item in enumerate(proposals, start=1)}
     return _Result(
         tuple(_Item(ordinals[item.proposal.id], item.channel) for item in out.proposals),

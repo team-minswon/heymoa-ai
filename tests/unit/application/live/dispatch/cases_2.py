@@ -57,7 +57,7 @@ async def test_active_retry중_회의가_끝나면_boundary를_저장하고_같�
     ).tick()
 
     assert source.segment_calls == []
-    assert (await repository.get(NOTE)).boundary_sequence == 1  # type: ignore[union-attr]
+    assert (await repository.load_progress(NOTE)).boundary_sequence == 1  # type: ignore[union-attr]
     assert repository.commits[0][0].run_key == RUN
 
 
@@ -79,7 +79,7 @@ async def test_PREPARED_recovery는_discovery_boundary를_저장하지_않고_GE
     assert source.segment_calls == []
     assert classifier.calls == []
     assert runs.recovery_calls == [(NOTE, RUN.to_string(), PAYLOAD_HASH)]
-    assert (await repository.get(NOTE)).boundary_sequence is None  # type: ignore[union-attr]
+    assert (await repository.load_progress(NOTE)).boundary_sequence is None  # type: ignore[union-attr]
 
 
 async def test_retry_snapshot이_바뀌어도_runKey를_유지하고_final_snapshot만_codec에_갑니다() -> (
@@ -174,7 +174,7 @@ async def test_REJECTED_INVALID는_거절_사유를_남기고_lane을_살립니�
     await _service(runs=runs, repository=repository).tick()
 
     assert repository.commits[0][1:] == (AttemptStatus.ABANDONED, "CONTEXT_APPLY_INVALID", 1)
-    assert (await repository.get(NOTE)).lane_status is LaneStatus.ACTIVE  # type: ignore[union-attr]
+    assert (await repository.load_progress(NOTE)).lane_status is LaneStatus.ACTIVE  # type: ignore[union-attr]
 
 
 async def test_거절_사유가_지표에도_실립니다() -> None:
@@ -307,7 +307,7 @@ async def test_apply_UNKNOWN은_watermark를_유지하고_다음_tick에_GET_fir
 
     assert len(classifier.calls) == 1
     assert runs.recovery_calls == [(NOTE, RUN.to_string(), PAYLOAD_HASH)]
-    assert await repository.get(NOTE) == LiveProgress(NOTE, 1, None)
+    assert await repository.load_progress(NOTE) == LiveProgress(NOTE, 1, None)
 
 
 async def test_재전송_상한을_넘으면_ABANDONED로_전진합니다() -> None:

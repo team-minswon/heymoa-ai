@@ -56,7 +56,7 @@ def test_소비도_실패도_없는_회의는_로그를_안_냅니다(caplog: An
     meter = RecordingMeter()
 
     with caplog.at_level(logging.INFO):
-        _observer(meter).report(FeedTickReport((FeedNoteReport(NOTE),)))
+        _observer(meter).report_tick(FeedTickReport((FeedNoteReport(NOTE),)))
 
     assert caplog.records == []
 
@@ -65,7 +65,7 @@ def test_로그를_접어도_지표는_그대로_셉니다() -> None:
     """개수를 잃으면 접은 것이 아니라 버린 것입니다."""
     meter = RecordingMeter()
 
-    _observer(meter).report(FeedTickReport((FeedNoteReport(NOTE),)))
+    _observer(meter).report_tick(FeedTickReport((FeedNoteReport(NOTE),)))
 
     assert len(meter.counters["heymoa.candidate_feed.note"].calls) == 1
 
@@ -74,7 +74,7 @@ def test_소비가_있으면_로그를_냅니다(caplog: Any) -> None:
     meter = RecordingMeter()
 
     with caplog.at_level(logging.INFO):
-        _observer(meter).report(FeedTickReport((FeedNoteReport(NOTE, drained=3),)))
+        _observer(meter).report_tick(FeedTickReport((FeedNoteReport(NOTE, drained=3),)))
 
     assert "drained=3" in caplog.text
 
@@ -85,7 +85,7 @@ def test_주기_소요를_로그에_싣습니다(caplog: Any) -> None:
     report = FeedTickReport((FeedNoteReport(NOTE, drained=3),), elapsed_ms=6000)
 
     with caplog.at_level(logging.INFO):
-        _observer(meter).report(report)
+        _observer(meter).report_tick(report)
 
     assert "elapsed_ms=6000" in caplog.text
 
@@ -94,7 +94,7 @@ def test_주기_소요를_지표로_남깁니다() -> None:
     """로그는 활동이 있을 때만 나므로 분포는 지표가 들고 있어야 합니다."""
     meter = RecordingMeter()
 
-    _observer(meter).report(FeedTickReport((), elapsed_ms=120))
+    _observer(meter).report_tick(FeedTickReport((), elapsed_ms=120))
 
     assert meter.histograms["heymoa.candidate_feed.tick.duration"].calls == [120]
 
@@ -104,6 +104,6 @@ def test_실패는_소비가_없어도_로그를_냅니다(caplog: Any) -> None:
     report = FeedTickReport((FeedNoteReport(NOTE, error_type="LiveContractError"),))
 
     with caplog.at_level(logging.INFO):
-        _observer(meter).report(report)
+        _observer(meter).report_tick(report)
 
     assert "LiveContractError" in caplog.text

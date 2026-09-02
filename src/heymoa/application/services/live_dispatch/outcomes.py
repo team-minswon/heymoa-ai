@@ -34,7 +34,9 @@ class OutcomeWriter:
         self._repository = repository
         self._max_failures = max_failures
 
-    async def recover(self, attempt: PreparedAttempt, intent: CycleIntent) -> AttemptStatus | None:
+    async def recover_attempt(
+        self, attempt: PreparedAttempt, intent: CycleIntent
+    ) -> AttemptStatus | None:
         """durable payload 를 가진 attempt 를 끝냅니다.
 
         **먼저 세고 나갑니다.** 나갔다 온 뒤에 세면 호출 중 종료·결과 불명·GET 실패가
@@ -46,10 +48,10 @@ class OutcomeWriter:
         포기 구간은 종료 뒤 재분류가 받습니다(APP-452 spec).
         """
         try:
-            payload, payload_hash = self._payload(attempt)
+            payload, payload_hash = self._durable_payload(attempt)
             attempt = await self._repository.count_republish(attempt)
             intent.transition = None
-            result = await self._runs.recover(
+            result = await self._runs.recover_run(
                 attempt.note_id,
                 run_key=attempt.run_key.to_string(),
                 expected_payload_hash=payload_hash,
@@ -57,22 +59,22 @@ class OutcomeWriter:
             # **server 가 이미 끝냈으면 그것이 정답입니다.** 상한 판정을 GET 앞에 두면
             # 우리 원장 commit 만 실패한 판에서 적용된 run 을 ABANDONED 로 덮습니다.
             if result is not None and result.status is not ApplyStatus.IN_PROGRESS:
-                return await self.apply_result(attempt, result, intent)
+                return await self.record_apply_result(attempt, result, intent)
             if attempt.republish_count > self._max_failures:
-                return await self._exhausted(attempt, intent)
-            return await self.apply(attempt, intent, payload)
+                return await self._abandon_exhausted(attempt, intent)
+            return await self.apply_prepared(attempt, intent, payload)
         except LiveRecoveryTransientError as error:
             intent.failure = type(error).__name__
             if attempt.republish_count > self._max_failures:
-                return await self._exhausted(attempt, intent)
+                return await self._abandon_exhausted(attempt, intent)
             return attempt.status
         except LiveAuthError as error:
-            await self.block(attempt.note_id, LaneStatus.BLOCKED_AUTH, error, intent)
+            await self.block_lane(attempt.note_id, LaneStatus.BLOCKED_AUTH, error, intent)
         except LiveContractError as error:
-            await self.block(attempt.note_id, LaneStatus.BLOCKED_CONTRACT, error, intent)
+            await self.block_lane(attempt.note_id, LaneStatus.BLOCKED_CONTRACT, error, intent)
         return None
 
-    async def _exhausted(
+    async def _abandon_exhausted(
         self, attempt: PreparedAttempt, intent: CycleIntent
     ) -> AttemptStatus | None:
         """재전송 예산을 다 썼습니다. **사유는 그것이지 이전 실패가 아닙니다.**
@@ -88,33 +90,33 @@ class OutcomeWriter:
             intent,
         )
 
-    async def apply(
+    async def apply_prepared(
         self,
         attempt: PreparedAttempt,
         intent: CycleIntent,
         payload: bytes | None = None,
     ) -> AttemptStatus | None:
         try:
-            body = payload if payload is not None else self._payload(attempt)[0]
+            body = payload if payload is not None else self._durable_payload(attempt)[0]
             intent.transition = UnknownTransition(attempt, CYCLE_TIMEOUT)
-            result = await self._runs.apply(
+            result = await self._runs.apply_run(
                 attempt.note_id,
                 run_key=attempt.run_key.to_string(),
                 payload=body,
             )
-            return await self.apply_result(attempt, result, intent)
+            return await self.record_apply_result(attempt, result, intent)
         except LiveRetryableError as error:
             intent.failure = type(error).__name__
             return AttemptStatus.PREPARED
         except LiveUnknownApplyResultError as error:
             await self.record_unknown_result(attempt, error, intent)
         except LiveAuthError as error:
-            await self.block(attempt.note_id, LaneStatus.BLOCKED_AUTH, error, intent)
+            await self.block_lane(attempt.note_id, LaneStatus.BLOCKED_AUTH, error, intent)
         except LiveContractError as error:
-            await self.block(attempt.note_id, LaneStatus.BLOCKED_CONTRACT, error, intent)
+            await self.block_lane(attempt.note_id, LaneStatus.BLOCKED_CONTRACT, error, intent)
         return None
 
-    async def apply_result(
+    async def record_apply_result(
         self, attempt: PreparedAttempt, result: ApplyResult, intent: CycleIntent
     ) -> AttemptStatus | None:
         outcomes = {
@@ -128,7 +130,9 @@ class OutcomeWriter:
         }
         outcome = outcomes.get(result.status)
         if outcome is None:
-            await self.block(attempt.note_id, LaneStatus.BLOCKED_CONTRACT, result.failure, intent)
+            await self.block_lane(
+                attempt.note_id, LaneStatus.BLOCKED_CONTRACT, result.failure, intent
+            )
             return None
         failure = (
             ApplyStatus.REJECTED_OUTPUT.value
@@ -137,7 +141,7 @@ class OutcomeWriter:
         )
         return await self.record_terminal(attempt, outcome[0], failure, outcome[1], intent)
 
-    async def retry(
+    async def record_retry(
         self, pending: PendingAttempt, failure: BaseException | str, intent: CycleIntent
     ) -> AttemptStatus:
         failed = pending.as_failed(self.failure_of(failure) or "retry")
@@ -185,7 +189,7 @@ class OutcomeWriter:
         )
         return status
 
-    async def block(
+    async def block_lane(
         self,
         note_id: Tsid,
         status: LaneStatus,
@@ -208,7 +212,7 @@ class OutcomeWriter:
         return RetryFailureTransition(failed)
 
     @staticmethod
-    def _payload(attempt: PreparedAttempt) -> tuple[bytes, str]:
+    def _durable_payload(attempt: PreparedAttempt) -> tuple[bytes, str]:
         if attempt.payload is None or attempt.payload_hash is None:
             raise LiveContractError("recovery attempt에 payload가 없습니다")
         return attempt.payload, attempt.payload_hash

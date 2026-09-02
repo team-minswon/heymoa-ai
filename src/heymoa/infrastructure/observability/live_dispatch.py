@@ -30,7 +30,7 @@ class LiveDispatchObserver:
         near-duplicate 의 선행 지표입니다."""
         self._repeated: tuple[str, int] = ("", 0)
 
-    def report(self, report: DispatchTickReport) -> None:
+    def report_tick(self, report: DispatchTickReport) -> None:
         try:
             self._report(report)
         except Exception as error:  # noqa: BLE001
@@ -114,7 +114,7 @@ class LiveDispatchObserver:
         for channel, count in shortlist.channels:
             self._shortlist.add(count, {"channel": channel})
 
-    def failure(self, error: BaseException) -> None:
+    def report_failure(self, error: BaseException) -> None:
         """**지표는 매번, 로그는 처음과 회복 때만.**
 
         1초마다 도는 루프라 server 가 내려가 있으면 같은 줄이 하루 86,400개 쌓입니다.

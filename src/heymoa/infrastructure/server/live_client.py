@@ -21,18 +21,18 @@ from heymoa.application.interfaces.live.runs import LiveRuns
 from heymoa.application.interfaces.live.source import LiveSource
 from heymoa.domain.value_objects.live_dispatch import ApplyStatus
 from heymoa.infrastructure.server.live_mapping import (
-    committed_segment,
-    input_tsid,
-    parse_tsid_body,
-    snapshot,
+    parse_wire_tsid,
+    to_committed_segment,
+    to_snapshot,
+    to_wire_tsid,
     validate_boundary,
 )
 from heymoa.infrastructure.server.live_responses import (
-    failure,
-    input_run_id,
-    read,
-    require_error,
-    terminal_error,
+    failure_message,
+    read_success,
+    require_error_code,
+    terminal_result,
+    to_wire_run_id,
 )
 from heymoa.infrastructure.server.schemas.envelope import SuccessResponse
 from heymoa.infrastructure.server.schemas.live import (
@@ -69,10 +69,10 @@ class HttpLiveClient(LiveSource, LiveRuns):
         """snapshot 요청에 실을 이전 전사의 개수입니다. 넓게 주면 shortlist 와 렌더 입력이
         실제 배포보다 넓어져서, 같은 값으로 재지 않으면 평가가 거짓이 됩니다."""
 
-    async def discover(self) -> tuple[MeetingDiscovery, ...]:
+    async def discover_meetings(self) -> tuple[MeetingDiscovery, ...]:
         path = "/internal/v1/notes/transcript-cursors"
         response = await self._get(path, params=None, failure_type=LiveRetryableError)
-        body = read(
+        body = read_success(
             response, path, SuccessResponse[DiscoveryBody], LiveRetryableError, _READ_ERROR_CODES
         ).data
         discoveries: list[MeetingDiscovery] = []
@@ -82,7 +82,7 @@ class HttpLiveClient(LiveSource, LiveRuns):
                 raise LiveContractError(f"{path}: 종료 경계가 maxSequence와 다릅니다")
             discoveries.append(
                 MeetingDiscovery(
-                    note_id=parse_tsid_body(item.note_id, path),
+                    note_id=parse_wire_tsid(item.note_id, path),
                     meeting_ended=item.meeting_ended,
                     max_sequence=item.max_sequence,
                     boundary_sequence=item.boundary_sequence,
@@ -90,8 +90,8 @@ class HttpLiveClient(LiveSource, LiveRuns):
             )
         return tuple(discoveries)
 
-    async def segments(self, note_id: Tsid, *, after_sequence: int) -> SegmentPage:
-        note_wire = input_tsid(note_id)
+    async def load_segments(self, note_id: Tsid, *, after_sequence: int) -> SegmentPage:
+        note_wire = to_wire_tsid(note_id)
         if not 0 <= after_sequence <= INT64_MAX:
             raise LiveContractError("segments: after_sequence가 signed int64 범위 밖입니다")
         path = f"/internal/v1/notes/{note_wire}/transcript"
@@ -104,9 +104,9 @@ class HttpLiveClient(LiveSource, LiveRuns):
         # 그 lane 이 매 cycle 같은 오류로 재시도합니다. snapshot 과 같은 신호를 내서
         # 서비스가 `STOPPED_NOT_FOUND` 로 lane 을 멈추게 합니다.
         if response.status_code == 404:
-            require_error(response, path, "NOTE_NOT_FOUND")
+            require_error_code(response, path, "NOTE_NOT_FOUND")
             raise LiveSnapshotStoppedError(f"{path}: note를 찾을 수 없습니다")
-        body = read(
+        body = read_success(
             response, path, SuccessResponse[SegmentsBody], LiveRetryableError, _READ_ERROR_CODES
         ).data
         validate_boundary(path, body.meeting_ended, body.boundary_sequence)
@@ -120,13 +120,13 @@ class HttpLiveClient(LiveSource, LiveRuns):
             note_id=note_id,
             meeting_ended=body.meeting_ended,
             boundary_sequence=body.boundary_sequence,
-            segments=tuple(committed_segment(item, path) for item in body.segments),
+            segments=tuple(to_committed_segment(item, path) for item in body.segments),
         )
 
-    async def snapshot(
+    async def load_snapshot(
         self, note_id: Tsid, *, from_sequence: int, to_sequence: int
     ) -> ClassificationSnapshot:
-        note_wire = input_tsid(note_id)
+        note_wire = to_wire_tsid(note_id)
         if not 1 <= from_sequence <= to_sequence <= INT64_MAX:
             raise LiveContractError("snapshot: sequence 범위가 올바르지 않습니다")
         path = f"/internal/v1/notes/{note_wire}/transcript-analysis-snapshot"
@@ -141,12 +141,12 @@ class HttpLiveClient(LiveSource, LiveRuns):
             failure_type=LiveRetryableError,
         )
         if response.status_code == 404:
-            require_error(response, path, "NOTE_NOT_FOUND")
+            require_error_code(response, path, "NOTE_NOT_FOUND")
             raise LiveSnapshotStoppedError(f"{path}: note를 찾을 수 없습니다")
         if response.status_code == 422:
-            require_error(response, path, "CONTEXT_SNAPSHOT_RANGE_INVALID")
+            require_error_code(response, path, "CONTEXT_SNAPSHOT_RANGE_INVALID")
             raise LiveContractError(f"{path}: snapshot 범위를 server가 거부했습니다")
-        body = read(
+        body = read_success(
             response, path, SuccessResponse[SnapshotBody], LiveRetryableError, _READ_ERROR_CODES
         ).data
         if body.note_id != note_wire:
@@ -169,28 +169,28 @@ class HttpLiveClient(LiveSource, LiveRuns):
             raise LiveContractError(f"{path}: 응답 beforeSequence 범위가 요청과 다릅니다")
         if body.boundary_sequence is not None and to_sequence > body.boundary_sequence:
             raise LiveContractError(f"{path}: snapshot이 종료 경계를 넘었습니다")
-        return snapshot(body, path, context_from_sequence=context_from_sequence)
+        return to_snapshot(body, path, context_from_sequence=context_from_sequence)
 
-    async def apply(self, note_id: Tsid, *, run_key: str, payload: bytes) -> ApplyResult:
-        note_wire = input_tsid(note_id)
-        run_wire = input_run_id(run_key)
+    async def apply_run(self, note_id: Tsid, *, run_key: str, payload: bytes) -> ApplyResult:
+        note_wire = to_wire_tsid(note_id)
+        run_wire = to_wire_run_id(run_key)
         path = f"/internal/v1/notes/{note_wire}/transcript-analysis-runs/{run_wire}"
         try:
             response = await self._client.put(
                 path, content=payload, headers={"Content-Type": "application/json"}
             )
         except (httpx.ConnectError, httpx.ConnectTimeout) as error:
-            raise LiveRetryableError(failure(path, error)) from error
+            raise LiveRetryableError(failure_message(path, error)) from error
         except httpx.TransportError as error:
-            raise LiveUnknownApplyResultError(failure(path, error)) from error
+            raise LiveUnknownApplyResultError(failure_message(path, error)) from error
         except httpx.InvalidURL as error:
-            raise LiveContractError(failure(path, error)) from error
+            raise LiveContractError(failure_message(path, error)) from error
         except httpx.HTTPError as error:
-            raise LiveUnknownApplyResultError(failure(path, error)) from error
-        terminal = terminal_error(response, path)
+            raise LiveUnknownApplyResultError(failure_message(path, error)) from error
+        terminal = terminal_result(response, path)
         if terminal is not None:
             return terminal
-        body = read(
+        body = read_success(
             response,
             path,
             SuccessResponse[RunBody],
@@ -203,21 +203,21 @@ class HttpLiveClient(LiveSource, LiveRuns):
             raise LiveContractError(f"{path}: HTTP 200 status가 apply 계약과 다릅니다")
         return ApplyResult(status=ApplyStatus(body.status))
 
-    async def recover(
+    async def recover_run(
         self, note_id: Tsid, *, run_key: str, expected_payload_hash: str
     ) -> ApplyResult | None:
         """같은 runId 의 결과를 되읽습니다. 본문 해시는 계약에서 사라져 대조하지 않습니다."""
-        note_wire = input_tsid(note_id)
-        run_wire = input_run_id(run_key)
+        note_wire = to_wire_tsid(note_id)
+        run_wire = to_wire_run_id(run_key)
         path = f"/internal/v1/notes/{note_wire}/transcript-analysis-runs/{run_wire}"
         response = await self._get(path, params=None, failure_type=LiveRecoveryTransientError)
         if response.status_code == 404:
-            require_error(response, path, "CONTEXT_RUN_NOT_FOUND")
+            require_error_code(response, path, "CONTEXT_RUN_NOT_FOUND")
             return None
-        terminal = terminal_error(response, path)
+        terminal = terminal_result(response, path)
         if terminal is not None:
             return terminal
-        body = read(
+        body = read_success(
             response, path, SuccessResponse[RunBody], LiveRecoveryTransientError, _READ_ERROR_CODES
         ).data
         if body.run_id != run_wire:
@@ -236,8 +236,8 @@ class HttpLiveClient(LiveSource, LiveRuns):
         try:
             return await self._client.get(path, params=params)
         except (httpx.InvalidURL, httpx.UnsupportedProtocol, httpx.LocalProtocolError) as error:
-            raise LiveContractError(failure(path, error)) from error
+            raise LiveContractError(failure_message(path, error)) from error
         except httpx.RequestError as error:
-            raise failure_type(failure(path, error)) from error
+            raise failure_type(failure_message(path, error)) from error
         except httpx.HTTPError as error:
-            raise LiveContractError(failure(path, error)) from error
+            raise LiveContractError(failure_message(path, error)) from error

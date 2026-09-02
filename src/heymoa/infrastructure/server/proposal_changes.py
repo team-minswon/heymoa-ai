@@ -16,8 +16,12 @@ from heymoa.application.interfaces.live.feed import ProposalChangeFeed
 from heymoa.application.policies.runtime import FEED_PAGE_MAX_LIMIT
 from heymoa.domain.value_objects.change import CitationRole
 from heymoa.domain.value_objects.proposal import CloseReason, ProposalKind, ProposalStatus
-from heymoa.infrastructure.server.live_mapping import input_tsid, parse_tsid_body
-from heymoa.infrastructure.server.live_responses import failure, read, require_error
+from heymoa.infrastructure.server.live_mapping import parse_wire_tsid, to_wire_tsid
+from heymoa.infrastructure.server.live_responses import (
+    failure_message,
+    read_success,
+    require_error_code,
+)
 from heymoa.infrastructure.server.schemas.envelope import SuccessResponse
 from heymoa.infrastructure.server.schemas.proposal_changes import (
     FeedChangeBody,
@@ -51,7 +55,7 @@ class HttpProposalChangeFeed(ProposalChangeFeed):
         self._client = client
 
     async def changes(self, note_id: Tsid, *, since: str | None, limit: int) -> ProposalChangePage:
-        note_wire = input_tsid(note_id)
+        note_wire = to_wire_tsid(note_id)
         if not 1 <= limit <= MAX_LIMIT:
             raise LiveContractError("피드 limit이 계약 범위 밖입니다")
         path = f"/internal/v1/notes/{note_wire}/proposal-changes"
@@ -61,25 +65,25 @@ class HttpProposalChangeFeed(ProposalChangeFeed):
         try:
             response = await self._client.get(path, params=params)
         except (httpx.InvalidURL, httpx.UnsupportedProtocol, httpx.LocalProtocolError) as error:
-            raise LiveContractError(failure(path, error)) from error
+            raise LiveContractError(failure_message(path, error)) from error
         except httpx.RequestError as error:
-            raise LiveRetryableError(failure(path, error)) from error
+            raise LiveRetryableError(failure_message(path, error)) from error
         except httpx.HTTPError as error:
-            raise LiveContractError(failure(path, error)) from error
+            raise LiveContractError(failure_message(path, error)) from error
         # **discovery 와 이 호출 사이에 노트가 사라질 수 있습니다.** 계약 위반으로 다루면
         # 그 회의가 매 주기 같은 오류로 재시도합니다.
         if response.status_code == 404:
-            require_error(response, path, "NOTE_NOT_FOUND")
+            require_error_code(response, path, "NOTE_NOT_FOUND")
             raise LiveSnapshotStoppedError(f"{path}: note를 찾을 수 없습니다")
-        body = read(
+        body = read_success(
             response, path, SuccessResponse[ProposalChangesBody], LiveRetryableError, _ERROR_CODES
         ).data
         if len(body.changes) > limit:
             raise LiveContractError(f"{path}: 응답 행 수가 limit을 넘었습니다")
-        return ProposalChangePage(tuple(_change(item, path) for item in body.changes))
+        return ProposalChangePage(tuple(_to_change(item, path) for item in body.changes))
 
 
-def _change(body: FeedChangeBody, path: str) -> ProposalChange:
+def _to_change(body: FeedChangeBody, path: str) -> ProposalChange:
     """행 하나가 그 변경 종류의 모양인지 봅니다.
 
     **변경 종류를 버리고 필드만 보면 모순된 행이 통과합니다.** AMEND 에 인용이 실려
@@ -105,10 +109,10 @@ def _change(body: FeedChangeBody, path: str) -> ProposalChange:
         raise LiveContractError(f"{path}: {body.operation}에 다른 명제의 revision이 실렸습니다")
     return ProposalChange(
         cursor=body.cursor,
-        proposal_id=parse_tsid_body(body.proposal_id, path),
-        revisions=tuple(_revision(item, path) for item in body.revisions),
+        proposal_id=parse_wire_tsid(body.proposal_id, path),
+        revisions=tuple(_to_revision(item, path) for item in body.revisions),
         added_citations_revision=body.added_citations_revision,
-        added_citations=tuple(_citation(item, path) for item in body.added_citations),
+        added_citations=tuple(_to_citation(item, path) for item in body.added_citations),
     )
 
 
@@ -125,22 +129,22 @@ def _check_closing(body: FeedChangeBody, path: str) -> None:
         raise LiveContractError(f"{path}: RESOLVE가 대상 질문을 RESOLVED로 안 닫습니다")
 
 
-def _revision(body: FeedRevisionBody, path: str) -> FeedRevision:
+def _to_revision(body: FeedRevisionBody, path: str) -> FeedRevision:
     return FeedRevision(
-        proposal_id=parse_tsid_body(body.proposal_id, path),
+        proposal_id=parse_wire_tsid(body.proposal_id, path),
         revision=body.revision,
         kind=ProposalKind(body.kind),
         status=ProposalStatus(body.status),
         close_reason=CloseReason(body.close_reason) if body.close_reason else None,
         content=body.content,
         created_sequence=body.created_sequence,
-        citations=tuple(_citation(item, path) for item in body.citations),
+        citations=tuple(_to_citation(item, path) for item in body.citations),
     )
 
 
-def _citation(body: FeedCitationBody, path: str) -> FeedCitation:
+def _to_citation(body: FeedCitationBody, path: str) -> FeedCitation:
     return FeedCitation(
-        segment_id=parse_tsid_body(body.segment_id, path),
+        segment_id=parse_wire_tsid(body.segment_id, path),
         sequence=body.sequence,
         role=CitationRole(body.role),
     )

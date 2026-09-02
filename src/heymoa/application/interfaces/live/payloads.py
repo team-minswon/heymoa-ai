@@ -9,7 +9,7 @@ __all__ = ["ApplyRequestWriter"]
 
 class ApplyRequestWriter(ABC):
     @abstractmethod
-    async def prepare(
+    async def write(
         self,
         snapshot: ClassificationSnapshot,
         result: ClassificationResult,

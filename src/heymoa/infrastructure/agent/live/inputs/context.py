@@ -15,10 +15,10 @@ from heymoa.application.dto.live_context import (
 from heymoa.application.interfaces.live.tokenizer import TokenCodec
 from heymoa.domain.value_objects.proposal import ProposalStatus
 
-__all__ = ["build_input", "snapshot_proposals"]
+__all__ = ["build_model_input", "snapshot_proposals"]
 
 
-def build_input(
+def build_model_input(
     snapshot: ClassificationSnapshot,
     tokenizer: TokenCodec,
     max_window_tokens: int = 300,
@@ -26,12 +26,14 @@ def build_input(
     """명제는 아직 비어 있습니다. 인출이 채웁니다."""
     if max_window_tokens < 0:
         raise ValueError("window token 예산은 음수일 수 없습니다")
-    window = _window(snapshot.before_sequence, tokenizer, max_window_tokens)
-    batch = tuple(_utterance(segment, normalize("NFC", segment.text)) for segment in snapshot.batch)
+    window = _window_utterances(snapshot.before_sequence, tokenizer, max_window_tokens)
+    batch = tuple(
+        _to_utterance(segment, normalize("NFC", segment.text)) for segment in snapshot.batch
+    )
     return ModelInput(window, batch, ())
 
 
-def _window(
+def _window_utterances(
     before_sequence: tuple[SnapshotSegment, ...],
     tokenizer: TokenCodec,
     max_window_tokens: int,
@@ -44,26 +46,26 @@ def _window(
         text = normalize("NFC", segment.text)
         token_count = tokenizer.size_of(text)
         if token_count <= remaining:
-            selected.append(_utterance(segment, text))
+            selected.append(_to_utterance(segment, text))
             remaining -= token_count
             continue
         suffix, _ = tokenizer.longest_suffix(text, remaining)
         if suffix:
-            selected.append(_utterance(segment, suffix))
+            selected.append(_to_utterance(segment, suffix))
         break
     return tuple(reversed(selected))
 
 
-def _utterance(segment: SnapshotSegment, text: str) -> Utterance:
+def _to_utterance(segment: SnapshotSegment, text: str) -> Utterance:
     return Utterance(segment.segment_id, segment.sequence, text, segment.started_at_ms)
 
 
 def snapshot_proposals(snapshot: ClassificationSnapshot) -> tuple[Proposal, ...]:
     """옛 스냅샷의 명제 head 를 표준 모양으로 옮깁니다. `ClassificationSnapshot` 이 걷히면 지웁니다."""
-    return tuple(_proposal(head) for head in snapshot.candidates)
+    return tuple(_to_proposal(head) for head in snapshot.candidates)
 
 
-def _proposal(head: CandidateHead) -> Proposal:
+def _to_proposal(head: CandidateHead) -> Proposal:
     return Proposal(
         id=head.proposal_id,
         revision=head.revision,
