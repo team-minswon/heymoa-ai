@@ -140,6 +140,35 @@ flowchart LR
 
 거꾸로 **파일 하나짜리 폴더는 만들지 않습니다.** 둘째 파일이 생길 때 올려도 늦지 않습니다.
 
+## 이름
+
+**파일과 폴더는 역할 명사입니다.** `models.py`·`utils.py`·`helpers.py`·`common.py`·`state.py`
+처럼 무엇이든 담을 수 있는 이름은 쓰지 않습니다. 열기 전에 무엇이 들었는지 알 수 있어야
+합니다. `reports.py`·`attempt.py`·`discovery.py`·`apply_request.py` 가 그 모양입니다.
+
+**한 관심사의 접두사는 하나입니다.** 실시간 lane 은 `live` 하나이고, 옛 기능 이름
+(`live_context`·`classification`)을 새 파일에 붙이지 않습니다. 같은 것을 두 이름으로
+부르면 어느 파일을 열지 이름으로 못 고릅니다.
+
+**어휘는 서버 계약을 따릅니다.** 명제 `proposal`, 인용 `citation`, 명제 변경 `change`,
+발화 `utterance`, 전사 좌표 `sequence`, 시도 `run`. 옛 어휘(`candidate`·`evidence`·
+`operation`)는 DB 컬럼·설정 키·지표 이름처럼 바깥과 묶인 자리에만 남깁니다.
+
+| 무엇 | 규칙 | 예 |
+|---|---|---|
+| port | 역할 명사. 기술을 말하지 않음 | `LiveRuns`, `ProposalChangeFeed`, `ApplyRequestWriter` |
+| 구현 | 기술 접두사 + port 이름 | `HttpLiveClient`, `PgProposalIndex`, `JsonApplyRequestWriter` |
+| wire 모양 | 바깥 형식임을 접미사로 | `SnapshotBody`, `TsidWire`, `SuccessResponse[B]` |
+| 안쪽 타입 | 접미사 없이 우리 말 | `Utterance`, `Proposal`, `Change` |
+| 동작 메서드 | 동사 + 목적어 | `save_boundary`, `record_terminal`, `discover_notes` |
+| 질의 메서드 | 명사 또는 `is_` | `state`, `next_cursor`, `is_complete` |
+| 팩토리 | `from_`(재료에서) · `as_`(같은 것의 다른 상태로) | `PendingAttempt.from_retry`, `as_prepared` |
+| 보장·성질 | 이름에 넣지 않음. docstring 으로 | `_isolated` ✗ → `_tick_note_isolated` |
+
+**이름이 역할보다 넓으면 줄입니다.** 인코딩만 하는 것을 `Codec` 이라 부르지 않고
+`Writer` 라 부릅니다. `contract` 는 이 레포에서 서버 계약을 뜻하므로 모델 입출력에는
+쓰지 않습니다(`model_io`).
+
 ## 주석
 
 원전이 가장 강하게 말하는 곳이고, 이 레포가 가장 많이 어기는 곳입니다.
