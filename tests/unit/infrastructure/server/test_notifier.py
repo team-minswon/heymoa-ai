@@ -38,14 +38,14 @@ async def _succeeded(
 ) -> httpx.Request:
     client, seen = _capture()
     async with client:
-        await HttpAnalysisNotifier(client).succeeded(target, ANALYSIS_ID, result)
+        await HttpAnalysisNotifier(client).notify_succeeded(target, ANALYSIS_ID, result)
     return seen[0]
 
 
 async def _failed(failure: AnalysisFailedError) -> httpx.Request:
     client, seen = _capture()
     async with client:
-        await HttpAnalysisNotifier(client).failed(TRUSTED, ANALYSIS_ID, failure)
+        await HttpAnalysisNotifier(client).notify_failed(TRUSTED, ANALYSIS_ID, failure)
     return seen[0]
 
 
@@ -122,4 +122,4 @@ async def test_server가_500을_주면_예외가_난다() -> None:
 
     async with client:
         with pytest.raises(httpx.HTTPStatusError):
-            await HttpAnalysisNotifier(client).succeeded(TRUSTED, ANALYSIS_ID, RESULT)
+            await HttpAnalysisNotifier(client).notify_succeeded(TRUSTED, ANALYSIS_ID, RESULT)

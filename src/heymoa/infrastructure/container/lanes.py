@@ -43,6 +43,7 @@ from heymoa.infrastructure.server.context_source import HttpContextSource
 from heymoa.infrastructure.server.live_client import HttpLiveClient
 from heymoa.infrastructure.server.notifier import HttpAnalysisNotifier
 from heymoa.infrastructure.server.proposal_changes import HttpProposalChangeFeed
+from heymoa.infrastructure.server.schemas.callback import require_publishable_sections
 from heymoa.infrastructure.tools import default_catalog
 from heymoa.infrastructure.tools.catalog import ToolDeps
 from heymoa.infrastructure.workers.live_dispatch import LiveDispatchWorker
@@ -145,6 +146,7 @@ def build_analysis(
         TiktokenMeasure(policies.gateway.embedding.model),
         policies.indexing.max_chunk_size,
     )
+    require_publishable_sections(section.key for section in policies.analysis.sections)
     return TranscriptAnalysisService(
         LangGraphAnalyzer(policies.analysis, models, prompts, tracing),
         PgAnalysisArchive(create_session_factory(engine)),

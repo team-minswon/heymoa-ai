@@ -36,14 +36,14 @@ class _Notifier(AnalysisNotifier):
         self.failures: list[AnalysisFailedError] = []
         self.breaks = breaks
 
-    async def succeeded(
+    async def notify_succeeded(
         self, callback: CallbackTarget, analysis_id: str, result: AnalysisResult
     ) -> None:
         self.told.append("succeeded")
         if self.breaks:
             raise RuntimeError("heymoa-server가 500을 줬습니다")
 
-    async def failed(
+    async def notify_failed(
         self, callback: CallbackTarget, analysis_id: str, error: AnalysisFailedError
     ) -> None:
         self.told.append("failed")

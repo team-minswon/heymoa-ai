@@ -45,7 +45,7 @@ class PgAnalysisArchive(AnalysisArchive):
     def __init__(self, session_factory: async_sessionmaker[AsyncSession]) -> None:
         self._session_factory = session_factory
 
-    async def get(self, analysis_id: str) -> AnalysisResult | None:
+    async def load_result(self, analysis_id: str) -> AnalysisResult | None:
         async with self._session_factory() as session:
             row = await session.scalar(
                 select(AnalysisResultRecord).where(AnalysisResultRecord.analysis_id == analysis_id)
@@ -55,7 +55,7 @@ class PgAnalysisArchive(AnalysisArchive):
         sections = _decode(row.sections)
         return None if sections is None else AnalysisResult(sections=sections)
 
-    async def save(self, analysis_id: str, result: AnalysisResult) -> None:
+    async def save_result(self, analysis_id: str, result: AnalysisResult) -> None:
         # 같은 분석이 겹쳐 두 번 저장될 수 있습니다. 그래서 upsert입니다.
         values = _row_values(result)
         statement = insert(AnalysisResultRecord).values(analysis_id=analysis_id, **values)

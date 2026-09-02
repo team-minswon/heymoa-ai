@@ -32,45 +32,6 @@ def _candidate(
     )
 
 
-def test_근거가_이_전사_안에_있으면_쓴다() -> None:
-    ledger = CandidateLedger(candidates=(_candidate(),))
-
-    assert ledger.usable_with(SPOKEN)
-
-
-def test_근거가_이_전사_밖을_가리키면_원장을_안_쓴다() -> None:
-    """다른 회의이거나 전사보다 나중에 읽힌 원장입니다. 실으면 없는 발화가 근거가 됩니다."""
-    ledger = CandidateLedger(candidates=(_candidate(segment_id="01JSEGABSENT0"),))
-
-    assert not ledger.usable_with(SPOKEN)
-
-
-def test_열려_있는데_닫힌_사유가_있으면_안_쓴다() -> None:
-    ledger = CandidateLedger(candidates=(_candidate(close_reason=CloseReason.RETRACTED),))
-
-    assert not ledger.usable_with(SPOKEN)
-
-
-def test_닫혔는데_사유가_없으면_안_쓴다() -> None:
-    ledger = CandidateLedger(candidates=(_candidate(status=ProposalStatus.CLOSED),))
-
-    assert not ledger.usable_with(SPOKEN)
-
-
-def test_하나만_어긋나도_원장_전체를_안_쓴다() -> None:
-    """일부만 믿으면 어느 항목이 검토된 것인지가 모호해집니다."""
-    ledger = CandidateLedger(candidates=(_candidate(), _candidate(segment_id="01JSEGABSENT0")))
-
-    assert not ledger.usable_with(SPOKEN)
-
-
-def test_후보가_없으면_쓸_수_있는_원장이다() -> None:
-    """정상적으로 읽었는데 후보가 0건인 회의입니다. 못 읽은 것과 다릅니다."""
-    ledger = CandidateLedger(candidates=())
-
-    assert ledger.usable_with(SPOKEN)
-
-
 def test_질문이_아닌데_답변됨이면_안_쓴다() -> None:
     """`RESOLVED`는 `QUESTION`에만 허용합니다. 어긴 원장은 우리가 모르는 규칙으로 만든 것입니다."""
     wrong = _candidate(status=ProposalStatus.CLOSED, close_reason=CloseReason.RESOLVED)

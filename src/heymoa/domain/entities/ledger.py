@@ -99,7 +99,3 @@ class CandidateLedger:
             if any(link.segment_id not in known for link in candidate.evidence):
                 return LedgerRejection.UNKNOWN_SEGMENT
         return None
-
-    def usable_with(self, segment_ids: Collection[str]) -> bool:
-        """`rejection`이 없는가. 사유가 필요 없는 자리가 씁니다."""
-        return self.rejection(segment_ids) is None

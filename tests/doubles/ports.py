@@ -118,12 +118,12 @@ class Archive(AnalysisArchive):
         self.breaks_on_get = breaks_on_get
         self.saved: list[str] = []
 
-    async def get(self, analysis_id: str) -> AnalysisResult | None:
+    async def load_result(self, analysis_id: str) -> AnalysisResult | None:
         if self.breaks_on_get:
             raise ConnectionError("DB가 죽었습니다")
         return self.kept
 
-    async def save(self, analysis_id: str, result: AnalysisResult) -> None:
+    async def save_result(self, analysis_id: str, result: AnalysisResult) -> None:
         if self.blocking is not None:
             await self.blocking.block()
         self.saved.append(analysis_id)
