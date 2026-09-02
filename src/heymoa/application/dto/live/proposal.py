@@ -10,11 +10,14 @@ __all__ = ["Proposal"]
 class Proposal:
     """회의에서 뽑아낸, 뒤에 다시 쓸 문장 하나입니다. 서버 원장의 현재 판입니다.
 
-    서버 계약이 같이 실어 오는 revision·ordinal·close_reason 은 여기 없습니다. 모델과
-    비교가 쓰는 것만 둡니다. 계약 필드는 어댑터가 자기 안에서 씁니다.
+    서버 계약이 같이 실어 오는 ordinal·close_reason 은 여기 없습니다. 모델과 비교가 쓰는
+    것만 둡니다. 계약 필드는 어댑터가 자기 안에서 씁니다.
     """
 
     id: Tsid
+    revision: int
+    """몇 번째 판인가입니다. 변경을 보낼 때 이 판을 대상으로 지목해야 서버가 다른 판 위에
+    적용하지 않습니다. 스냅샷과 변경 사이에 어댑터가 따로 기억할 것이 없게 여기 둡니다."""
     kind: CandidateKind
     content: str
     closed: bool
