@@ -10,7 +10,12 @@ from heymoa.application.dto.live.transitions import (
     UnknownTransition,
 )
 from heymoa.application.identifiers.tsid import Tsid
-from heymoa.domain.value_objects.live_dispatch import AttemptStatus
+from heymoa.domain.value_objects.live_dispatch import (
+    TERMINAL_STATUSES,
+    UNRESOLVED_STATUSES,
+    WATERMARK_STATUSES,
+    AttemptStatus,
+)
 from heymoa.infrastructure.persistence.live.reconciliation.progress import lock_progress
 from heymoa.infrastructure.persistence.live.rows import LiveContextAttemptRecord
 from heymoa.infrastructure.persistence.live.statements import (
@@ -18,21 +23,14 @@ from heymoa.infrastructure.persistence.live.statements import (
     ensure_progress_statement,
 )
 from heymoa.infrastructure.persistence.live.transitions import (
-    TERMINAL_STATUSES,
-    UNRESOLVED_STATUSES,
-    WATERMARK_STATUSES,
     advance_watermark,
     committed_retry_count,
     has_same_identity,
-    validate_attempt_shape,
-    validate_direct_prepared,
-    validate_prepared,
-    validate_retry,
 )
 
 
 async def reconcile_retry(session: AsyncSession, attempt: PreparedAttempt) -> None:
-    validate_retry(attempt)
+    attempt.require_retry()
     row = await _lock_attempt(session, attempt.run_key)
     if row is None:
         if attempt.retry_count != 1:
@@ -55,9 +53,9 @@ async def reconcile_retry(session: AsyncSession, attempt: PreparedAttempt) -> No
 async def reconcile_prepared(session: AsyncSession, transition: PreparedTransition) -> None:
     attempt = transition.attempt
     if transition.promotion:
-        validate_prepared(attempt)
+        attempt.require_prepared()
     else:
-        validate_direct_prepared(attempt)
+        attempt.require_direct_prepared()
     row = await _lock_attempt(session, attempt.run_key)
     if row is None:
         if transition.promotion:
@@ -75,7 +73,7 @@ async def reconcile_prepared(session: AsyncSession, transition: PreparedTransiti
 
 
 async def reconcile_unknown(session: AsyncSession, transition: UnknownTransition) -> None:
-    validate_attempt_shape(transition.attempt)
+    transition.attempt.require_shape()
     if not transition.failure:
         raise ValueError("미확정 apply 실패 원인이 필요합니다")
     row = await _required_attempt(session, transition.attempt.run_key)
@@ -93,7 +91,7 @@ async def reconcile_unknown(session: AsyncSession, transition: UnknownTransition
 
 
 async def reconcile_terminal(session: AsyncSession, transition: TerminalTransition) -> None:
-    validate_attempt_shape(transition.attempt)
+    transition.attempt.require_shape()
     if transition.status not in TERMINAL_STATUSES:
         raise ValueError("terminal 상태를 지정해야 합니다")
     row = await _required_attempt(session, transition.attempt.run_key)

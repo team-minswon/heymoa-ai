@@ -13,17 +13,16 @@ from heymoa.application.dto.live.transitions import (
     TerminalTransition,
     UnknownTransition,
 )
-from heymoa.domain.value_objects.live_dispatch import AttemptStatus, LaneStatus
+from heymoa.domain.value_objects.live_dispatch import (
+    TERMINAL_STATUSES,
+    WATERMARK_STATUSES,
+    AttemptStatus,
+    LaneStatus,
+)
 from tests.doubles.live_progress.validation import (
-    TERMINAL,
-    WATERMARK,
     require_identity,
     require_payload,
     require_payload_count,
-    validate_attempt_shape,
-    validate_direct_prepared,
-    validate_prepared,
-    validate_retry,
 )
 
 if TYPE_CHECKING:
@@ -46,7 +45,7 @@ async def reconcile(repository: FakeLiveProgressRepository, transition: DurableT
 
 
 async def _retry(repository: FakeLiveProgressRepository, attempt: PreparedAttempt) -> None:
-    validate_retry(attempt)
+    attempt.require_retry()
     current = repository.find(attempt.run_key)
     if current is not None and current.status is not AttemptStatus.RETRYABLE_FAILURE:
         require_identity(current, attempt)
@@ -57,9 +56,9 @@ async def _retry(repository: FakeLiveProgressRepository, attempt: PreparedAttemp
 async def _prepared(repository: FakeLiveProgressRepository, transition: PreparedTransition) -> None:
     attempt = transition.attempt
     if transition.promotion:
-        validate_prepared(attempt)
+        attempt.require_prepared()
     else:
-        validate_direct_prepared(attempt)
+        attempt.require_direct_prepared()
     current = repository.find(attempt.run_key)
     if current is None:
         if transition.promotion:
@@ -90,7 +89,7 @@ async def _lane(repository: FakeLiveProgressRepository, transition: LaneBlockTra
 
 
 async def _unknown(repository: FakeLiveProgressRepository, transition: UnknownTransition) -> None:
-    validate_attempt_shape(transition.attempt)
+    transition.attempt.require_shape()
     if not transition.failure:
         raise ValueError("미확정 apply 실패 원인이 필요합니다")
     current = repository.find(transition.attempt.run_key)
@@ -98,7 +97,7 @@ async def _unknown(repository: FakeLiveProgressRepository, transition: UnknownTr
         raise ValueError("저장된 attempt를 찾을 수 없습니다")
     require_identity(current, transition.attempt)
     require_payload_count(current, transition.attempt)
-    if current.status in TERMINAL:
+    if current.status in TERMINAL_STATUSES:
         return
     if current.status is AttemptStatus.UNKNOWN_APPLY_RESULT:
         if current.failure != transition.failure:
@@ -115,14 +114,14 @@ async def _unknown(repository: FakeLiveProgressRepository, transition: UnknownTr
 
 
 async def _terminal(repository: FakeLiveProgressRepository, transition: TerminalTransition) -> None:
-    validate_attempt_shape(transition.attempt)
-    if transition.status not in TERMINAL:
+    transition.attempt.require_shape()
+    if transition.status not in TERMINAL_STATUSES:
         raise ValueError("terminal 상태를 지정해야 합니다")
     current = repository.find(transition.attempt.run_key)
     if current is None:
         raise ValueError("저장된 attempt를 찾을 수 없습니다")
     require_identity(current, transition.attempt)
-    if current.status in TERMINAL:
+    if current.status in TERMINAL_STATUSES:
         expected = replace(
             transition.attempt,
             status=transition.status,
@@ -130,7 +129,7 @@ async def _terminal(repository: FakeLiveProgressRepository, transition: Terminal
         )
         if current != expected:
             raise ValueError("terminal attempt의 결과는 바꿀 수 없습니다")
-        expected_watermark = current.to_sequence if current.status in WATERMARK else None
+        expected_watermark = current.to_sequence if current.status in WATERMARK_STATUSES else None
         if transition.watermark_sequence != expected_watermark:
             raise ValueError("terminal watermark intent가 일치하지 않습니다")
         return

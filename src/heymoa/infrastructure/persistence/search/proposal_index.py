@@ -28,10 +28,10 @@ __all__ = ["PgProposalIndex"]
 _LINK_BATCH = text(
     """
     UPDATE transcript_units
-    SET candidate_ids = candidate_ids || CAST(:proposal_id AS text)
+    SET candidate_ids = candidate_ids || CAST(:candidate_id AS text)
     WHERE note_id = :note_id AND kind = :kind
       AND :created_sequence BETWEEN from_sequence AND to_sequence
-      AND NOT (candidate_ids @> ARRAY[CAST(:proposal_id AS text)])
+      AND NOT (candidate_ids @> ARRAY[CAST(:candidate_id AS text)])
     """
 )
 """후보를 그것이 태어난 배치에 잇습니다.
@@ -41,9 +41,9 @@ _LINK_BATCH = text(
 """
 
 _PENDING_CANDIDATES = text(
-    "SELECT proposal_id, content FROM candidate_index "
+    "SELECT candidate_id, content FROM candidate_index "
     "WHERE note_id = :note_id AND embedding_status = :status "
-    "ORDER BY proposal_id LIMIT :limit"
+    "ORDER BY candidate_id LIMIT :limit"
 )
 """**후보 id 순입니다.** TSID 가 시간순이라 먼저 생긴 후보가 먼저 채워집니다."""
 _PENDING_UNITS = text(
@@ -52,14 +52,14 @@ _PENDING_UNITS = text(
     "ORDER BY id LIMIT :limit"
 )
 _ABANDON_CANDIDATE = text(
-    "UPDATE candidate_index SET embedding_status = :status WHERE proposal_id = :key"
+    "UPDATE candidate_index SET embedding_status = :status WHERE candidate_id = :key"
 )
 _ABANDON_UNIT = text("UPDATE transcript_units SET embedding_status = :status WHERE id = :key")
 _SAVE_CANDIDATE_EMBEDDING = text(
     "UPDATE candidate_index "
     "SET embedding = CAST(:embedding AS vector), embedding_model = :model, "
     "    embedding_status = :status "
-    "WHERE proposal_id = :key AND content = :text"
+    "WHERE candidate_id = :key AND content = :text"
 )
 """content 가 그 사이 바뀌었으면 안 씁니다. 옛 content 의 벡터를 물면 의미 축이 거짓입니다."""
 _SAVE_UNIT_EMBEDDING = text(
@@ -96,13 +96,13 @@ _MEASURE = text(
         FROM nearest, unnest(nearest.candidate_ids) AS revived_id
         GROUP BY revived_id
     )
-    SELECT candidate.proposal_id,
+    SELECT candidate.candidate_id,
            similarity(candidate.content, :text) AS surface,
            CASE WHEN candidate.embedding IS NULL OR CAST(:embedding AS vector) IS NULL THEN NULL
                 ELSE 1 - (candidate.embedding <=> CAST(:embedding AS vector)) END AS semantic,
            revived.place AS revival_place
     FROM candidate_index AS candidate
-    LEFT JOIN revived ON revived.revived_id = candidate.proposal_id
+    LEFT JOIN revived ON revived.revived_id = candidate.candidate_id
     WHERE candidate.note_id = :note_id
     """
 )

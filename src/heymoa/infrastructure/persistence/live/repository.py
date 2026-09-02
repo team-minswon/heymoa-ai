@@ -5,7 +5,13 @@ from heymoa.application.dto.live.dispatch import LiveNoteState, LiveProgress, Pr
 from heymoa.application.dto.live.transitions import DurableTransition
 from heymoa.application.identifiers.tsid import Tsid, parse_tsid
 from heymoa.application.interfaces.live.progress import LiveProgressRepository
-from heymoa.domain.value_objects.live_dispatch import AttemptStatus, LaneStatus
+from heymoa.domain.value_objects.live_dispatch import (
+    COMMIT_STATUSES,
+    UNRESOLVED_STATUSES,
+    WATERMARK_STATUSES,
+    AttemptStatus,
+    LaneStatus,
+)
 from heymoa.infrastructure.persistence.live.ledger import lock_attempt, lock_ledger
 from heymoa.infrastructure.persistence.live.reconciliation import reconcile
 from heymoa.infrastructure.persistence.live.rows import (
@@ -20,20 +26,12 @@ from heymoa.infrastructure.persistence.live.statements import (
     retry_upsert_statement,
 )
 from heymoa.infrastructure.persistence.live.transitions import (
-    COMMIT_STATUSES,
-    UNRESOLVED_STATUSES,
-    WATERMARK_STATUSES,
     advance_watermark,
     committed_retry_count,
     has_same_identity,
     is_terminal_replay,
     to_attempt,
     to_progress,
-    validate_attempt_shape,
-    validate_direct_prepared,
-    validate_payload,
-    validate_prepared,
-    validate_retry,
 )
 
 __all__ = ["PgLiveProgressRepository"]
@@ -160,20 +158,20 @@ class PgLiveProgressRepository(LiveProgressRepository):
         return None if row is None else to_attempt(row)
 
     async def save_prepared(self, attempt: PreparedAttempt) -> None:
-        validate_direct_prepared(attempt)
+        attempt.require_direct_prepared()
         async with self._session_factory() as session, session.begin():
             await session.execute(ensure_progress_statement(attempt.note_id))
             session.add(attempt_row_query(attempt))
 
     async def save_retryable_failure(self, attempt: PreparedAttempt) -> None:
-        validate_retry(attempt)
+        attempt.require_retry()
         async with self._session_factory() as session, session.begin():
             await session.execute(ensure_progress_statement(attempt.note_id))
             if (await session.scalar(retry_upsert_statement(attempt))) is None:
                 raise ValueError("retry attempt의 identity와 count는 바꿀 수 없습니다")
 
     async def promote_prepared(self, attempt: PreparedAttempt) -> None:
-        validate_prepared(attempt)
+        attempt.require_prepared()
         async with self._session_factory() as session, session.begin():
             row = await lock_attempt(session, attempt.run_key)
             if row is None or not _can_promote(row, attempt):
@@ -186,7 +184,7 @@ class PgLiveProgressRepository(LiveProgressRepository):
         그러면 그 뒤 recovery 가 완료된 payload 를 다시 PUT 하거나 terminal 변경 오류로
         그 note 가 한 tick 을 통째로 잃습니다.
         """
-        validate_payload(attempt)
+        attempt.require_unresolved_payload()
         async with self._session_factory() as session, session.begin():
             row = await lock_attempt(session, attempt.run_key)
             if row is None:
@@ -205,7 +203,7 @@ class PgLiveProgressRepository(LiveProgressRepository):
         failure: str | None,
         watermark_sequence: int | None,
     ) -> None:
-        validate_attempt_shape(attempt)
+        attempt.require_shape()
         if status not in COMMIT_STATUSES:
             raise ValueError("commit 가능한 상태를 지정해야 합니다")
         async with self._session_factory() as session, session.begin():

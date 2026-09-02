@@ -231,7 +231,7 @@ async def test_담을_배치가_없어도_후보는_색인됩니다(index: PgPro
 
     await index.upsert_proposals(NOTE, [orphan])
 
-    assert _query(empty, "SELECT proposal_id FROM candidate_index") == [(str(CANDIDATE),)]
+    assert _query(empty, "SELECT candidate_id FROM candidate_index") == [(str(CANDIDATE),)]
 
 
 async def test_한도를_넘게_남으면_남은_것이_있다고_알립니다(empty: str) -> None:

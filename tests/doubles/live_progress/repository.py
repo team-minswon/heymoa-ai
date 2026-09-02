@@ -4,21 +4,19 @@ from heymoa.application.dto.live.dispatch import LiveNoteState, LiveProgress, Pr
 from heymoa.application.dto.live.transitions import DurableTransition
 from heymoa.application.identifiers.tsid import Tsid
 from heymoa.application.interfaces.live.progress import LiveProgressRepository
-from heymoa.domain.value_objects.live_dispatch import AttemptStatus, LaneStatus
+from heymoa.domain.value_objects.live_dispatch import (
+    TERMINAL_STATUSES,
+    WATERMARK_STATUSES,
+    AttemptStatus,
+    LaneStatus,
+    next_retry_count,
+)
 from tests.doubles.live_progress.reconciliation import reconcile
 from tests.doubles.live_progress.validation import (
-    TERMINAL,
-    WATERMARK,
     advance_retry,
-    committed_retry_count,
     identity,
     validate_attempt,
-    validate_attempt_shape,
-    validate_direct_prepared,
-    validate_prepared,
     validate_progress,
-    validate_republishable,
-    validate_retry,
 )
 
 
@@ -98,11 +96,11 @@ class FakeLiveProgressRepository(LiveProgressRepository):
         return self.attempts.get(note_id)
 
     async def save_prepared(self, attempt: PreparedAttempt) -> None:
-        validate_direct_prepared(attempt)
+        attempt.require_direct_prepared()
         self._insert_unresolved(attempt)
 
     async def count_republish(self, attempt: PreparedAttempt) -> PreparedAttempt:
-        validate_republishable(attempt)
+        attempt.require_unresolved_payload()
         current = self.attempts.get(attempt.note_id)
         if current is None or current.run_key != attempt.run_key:
             raise ValueError("재전송을 셀 attempt가 없습니다")
@@ -111,7 +109,7 @@ class FakeLiveProgressRepository(LiveProgressRepository):
         return counted
 
     async def save_retryable_failure(self, attempt: PreparedAttempt) -> None:
-        validate_retry(attempt)
+        attempt.require_retry()
         current = self.attempts.get(attempt.note_id)
         if current is None:
             if attempt.retry_count != 1:
@@ -122,7 +120,7 @@ class FakeLiveProgressRepository(LiveProgressRepository):
         self.attempts[attempt.note_id] = attempt
 
     async def promote_prepared(self, attempt: PreparedAttempt) -> None:
-        validate_prepared(attempt)
+        attempt.require_prepared()
         current = self.attempts.get(attempt.note_id)
         if (
             current is None
@@ -141,15 +139,17 @@ class FakeLiveProgressRepository(LiveProgressRepository):
         failure: str | None,
         watermark_sequence: int | None,
     ) -> None:
-        validate_attempt_shape(attempt)
-        if status not in {*TERMINAL, AttemptStatus.UNKNOWN_APPLY_RESULT}:
+        attempt.require_shape()
+        if status not in {*TERMINAL_STATUSES, AttemptStatus.UNKNOWN_APPLY_RESULT}:
             raise ValueError("commit 가능한 상태를 지정해야 합니다")
         current = self.attempts.get(attempt.note_id)
         if current is None or identity(current) != identity(attempt):
             raise ValueError("저장된 attempt를 찾을 수 없습니다")
-        retry_count = committed_retry_count(current, attempt, status)
+        retry_count = next_retry_count(
+            current.status, current.retry_count, attempt.retry_count, status
+        )
         committed = replace(current, status=status, retry_count=retry_count, failure=failure)
-        if status in WATERMARK:
+        if status in WATERMARK_STATUSES:
             self._advance_progress(current, watermark_sequence)
         elif status is not AttemptStatus.UNKNOWN_APPLY_RESULT and watermark_sequence is not None:
             raise ValueError("STALE terminal은 watermark를 바꾸지 않습니다")

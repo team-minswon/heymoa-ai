@@ -13,7 +13,7 @@ _RECORD_BATCH = text(
          run_key, start_ms, embedding_status, candidate_ids, metadata)
     SELECT CAST(:note_id AS text), '{UnitKind.BATCH.value}',
            :from_sequence, :to_sequence, :body, :run_key, :start_ms, 'PENDING',
-           ARRAY(SELECT proposal_id FROM candidate_index
+           ARRAY(SELECT candidate_id FROM candidate_index
                  WHERE note_id = CAST(:note_id AS text)
                    AND created_sequence BETWEEN :from_sequence AND :to_sequence),
            '{{}}'::jsonb
