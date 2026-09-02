@@ -295,3 +295,25 @@ stateDiagram-v2
   `ToolCatalog.contract_name/model_name` 으로만 이어진다.
 - `LangGraphAgentRunner._turn_refs`·`_awaiting_since` 는 프로세스 메모리라 승인 대기 중 배포가
   참조와 대기 지표를 잃는다(코드에 `ponytail:` 표시).
+
+## 다음 이름 정리 작업 목록 (채팅)
+
+실시간 lane 과 회의 뒤 분석 lane 은 `harness` 의 이름 규칙(동사+목적어, 읽기는 `load_`,
+판정은 `is_`, 변환은 `to_`, 조립은 `build_`)으로 옮겼다. 채팅 lane 은 아직이다. 한 단어·형용사
+메서드가 아래에 남아 있고, 그래프 조립 관례(`branch`·`build`·`specs`·`guard`)는 provider 와
+tool 마다 같은 이름을 쓰므로 한 번에 같이 바꿔야 한다.
+
+| 파일 | 이름 | 후보 |
+|---|---|---|
+| `builder.py`, `branches/*` | `branch`, `_build`, `_node`, `wrap`, `claims` | `build_branch`, `build_node`, `claims_intent` |
+| `orchestrator/__init__.py`, `providers/__init__.py`, `tools/catalog.py` | `build` | `build_graph`, `build_provider_graph`, `build_catalog` |
+| `tools/{github,linear,notes,transcripts}.py` | `specs` | `tool_specs` |
+| `providers/{github,linear}.py`, `guard.py` | `guard`, `succeeded` | `guard_call`, `is_succeeded` |
+| `providers/exits.py` | `repeats`, `reason`, `executed`, `_of` | `is_repeating`, `exit_reason`, `was_executed` |
+| `session.py` | `_counted`, `_conclude`, `_refs`, `_payload`, `_config` | `_count_events`, `_conclude_turn`, `_collect_refs`, `_approval_payload`, `_run_config` |
+| `stream/events.py` | `expect`, `translate`, `messages`, `updates`, `_flush`, `_summary`, `_counted` | `expect_result`, `translate_event`, `from_messages`, `from_updates` |
+| `context/history.py` | `_answered`, `_missing`, `_demote`, `_boundaries`, `_size` | `_is_answered`, `_missing_results`, `_demote_to_text`, `_turn_boundaries`, `_token_size` |
+| `tools/result.py` | `of`, `success`, `failure` | `from_output`, `succeeded_with`, `failed_with` |
+
+이 표는 후보이지 결정이 아니다. 바꿀 때는 lane 하나를 한 커밋으로, 단위 테스트와
+`tests/integration/test_chat_*` 를 같이 돌린다.
