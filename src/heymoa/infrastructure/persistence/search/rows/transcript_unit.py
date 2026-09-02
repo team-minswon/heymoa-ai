@@ -12,12 +12,6 @@ __all__ = ["TranscriptUnitRecord"]
 
 
 class TranscriptUnitRecord(Base):
-    """전사에서 파생한 단위 하나입니다. live 의 배치와 분석 lane 의 chunk 가 같이 삽니다.
-
-    검색면 `text` 는 이 단위를 이루는 발화에서 파생합니다 — 둘이 갈릴 수 없게 방향을
-    한쪽으로 정해 둔 것입니다. 발화 자체는 `TranscriptUnitSegmentRecord` 가 갖습니다.
-    """
-
     __tablename__ = "transcript_units"
 
     id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
@@ -31,6 +25,6 @@ class TranscriptUnitRecord(Base):
     run_key: Mapped[str | None] = mapped_column(String(13))
     embedding: Mapped[list[float] | None] = mapped_column(Vector(DIMENSIONS))
     embedding_model: Mapped[str | None] = mapped_column(Text)
-    embedding_status: Mapped[str] = mapped_column(Text)
+    embedding_status: Mapped[str] = mapped_column(Text, default="PENDING")
     candidate_ids: Mapped[list[str]] = mapped_column(ARRAY(Text))
     attributes: Mapped[dict[str, Any]] = mapped_column("metadata", JSONB)

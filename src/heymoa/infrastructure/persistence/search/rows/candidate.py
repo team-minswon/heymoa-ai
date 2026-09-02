@@ -12,8 +12,6 @@ __all__ = ["CandidateIndexRecord"]
 
 
 class CandidateIndexRecord(Base):
-    """피드가 쌓는 후보 색인입니다. 정본은 server 이고 이것은 선별용 구체화입니다."""
-
     __tablename__ = "candidate_index"
 
     candidate_id: Mapped[str] = mapped_column(String(13), primary_key=True)

@@ -34,7 +34,7 @@ _ROWS = (
 def seeded(schema: str) -> Iterator[str]:
     engine = create_engine(schema)
     with engine.begin() as conn:
-        conn.execute(text("TRUNCATE transcript_units"))
+        conn.execute(text("TRUNCATE transcript_units CASCADE"))
         for note_id, chunk_index, body, start_ms in _ROWS:
             conn.execute(
                 text(

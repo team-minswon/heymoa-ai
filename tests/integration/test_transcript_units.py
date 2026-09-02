@@ -11,6 +11,7 @@ import pytest
 from sqlalchemy import create_engine, text
 
 from heymoa.application.dto.candidate_feed import FeedEvidence, FeedRevision
+from heymoa.application.dto.live_context import TranscriptSegment
 from heymoa.application.identifiers.tsid import Tsid, parse_tsid
 from heymoa.application.interfaces.transcript_units import BatchUnit
 from heymoa.domain.value_objects.live_context import (
@@ -62,8 +63,11 @@ def _unit(
         run_key="0K9GVJT2C4Q2B",
         from_sequence=from_sequence,
         to_sequence=to_sequence,
-        segment_ids=(segment,),
-        text=text_body,
+        segments=(
+            TranscriptSegment(
+                segment_id=segment, sequence=from_sequence, text=text_body, started_at_ms=1500
+            ),
+        ),
         start_ms=1500,
     )
 
@@ -105,7 +109,7 @@ def _fill_embeddings(url: str) -> None:
 def empty(schema: str) -> Iterator[str]:
     engine = create_engine(schema)
     with engine.begin() as conn:
-        conn.execute(text("TRUNCATE transcript_units"))
+        conn.execute(text("TRUNCATE transcript_units CASCADE"))
         conn.execute(text("TRUNCATE candidate_index"))
     engine.dispose()
     yield schema
@@ -214,7 +218,7 @@ async def test_배치를_임베딩_없이_먼저_세웁니다(units: PgTranscrip
         row = conn.execute(
             text(
                 "SELECT note_id, kind, segment_ids, from_sequence, to_sequence, text,"
-                " embedding IS NULL, metadata->>'run_key' FROM transcript_units"
+                " embedding IS NULL, run_key FROM transcript_units"
             )
         ).one()
     engine.dispose()
@@ -237,12 +241,10 @@ async def test_배치의_시작_시각을_같이_남깁니다(units: PgTranscrip
 
     engine = create_engine(empty)
     with engine.connect() as conn:
-        start_ms = conn.execute(
-            text("SELECT metadata->>'start_ms' FROM transcript_units")
-        ).scalar_one()
+        start_ms = conn.execute(text("SELECT start_ms FROM transcript_units")).scalar_one()
     engine.dispose()
 
-    assert start_ms == "1500"
+    assert start_ms == 1500
 
 
 async def test_같은_구간을_두_번_적어도_행은_한_벌입니다(

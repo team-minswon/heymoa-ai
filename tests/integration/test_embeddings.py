@@ -38,7 +38,7 @@ OTHER_NOTE = "0NOTE00000002"
 def embeddings_db(schema: str) -> Iterator[str]:
     engine = create_engine(schema)
     with engine.begin() as conn:
-        conn.execute(text("TRUNCATE transcript_units"))
+        conn.execute(text("TRUNCATE transcript_units CASCADE"))
     engine.dispose()
     yield schema
 

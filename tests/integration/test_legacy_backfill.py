@@ -95,7 +95,7 @@ async def _copy(url: str) -> int:
 def empty(schema: str) -> Iterator[str]:
     engine = create_engine(schema)
     with engine.begin() as conn:
-        conn.execute(text("TRUNCATE transcript_units"))
+        conn.execute(text("TRUNCATE transcript_units CASCADE"))
         conn.execute(text("TRUNCATE transcript_embeddings"))
     engine.dispose()
     yield schema

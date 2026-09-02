@@ -42,8 +42,14 @@ async def test_apply가_적용되면_그_구간을_표준_단위로_남깁니다
             run_key=RUN.to_string(),
             from_sequence=1,
             to_sequence=1,
-            segment_ids=(SEGMENT,),
-            text="금요일에 배포합니다",
+            segments=(
+                TranscriptSegment(
+                    segment_id=SEGMENT,
+                    sequence=1,
+                    text="금요일에 배포합니다",
+                    started_at_ms=1500,
+                ),
+            ),
             start_ms=1500,
         )
     ]

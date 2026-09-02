@@ -71,7 +71,7 @@ def empty(schema: str) -> Iterator[str]:
     engine = create_engine(schema)
     with engine.begin() as conn:
         conn.execute(text("TRUNCATE candidate_index"))
-        conn.execute(text("TRUNCATE transcript_units"))
+        conn.execute(text("TRUNCATE transcript_units CASCADE"))
         conn.execute(
             text(
                 "INSERT INTO transcript_units (note_id, kind, from_sequence, to_sequence, text)"

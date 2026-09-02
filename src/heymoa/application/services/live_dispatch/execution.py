@@ -168,8 +168,7 @@ class AttemptExecutor:
                         run_key=pending.run_key.to_string(),
                         from_sequence=pending.from_sequence,
                         to_sequence=pending.to_sequence,
-                        segment_ids=tuple(segment.segment_id for segment in snapshot.batch),
-                        text="\n".join(segment.text for segment in snapshot.batch),
+                        segments=snapshot.batch,
                         # 이 구간의 첫 발화 시각입니다. 검색이 이 행을 물었을 때 붙일
                         # 시각이 여기서만 옵니다.
                         start_ms=min(

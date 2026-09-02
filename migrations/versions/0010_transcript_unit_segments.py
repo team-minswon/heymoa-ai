@@ -1,17 +1,4 @@
-"""발화를 행으로 남기고 파생 색인의 칸을 정리합니다.
-
-덩어리 본문과 세그먼트 식별자를 배열 둘로 나눠 두면 둘을 다시 짝지을 방법이 없습니다.
-이어 붙인 문자로 되쪼개는 것은 "발화 본문에 그 문자가 없다"는, 아무것도 강제하지 않는
-가정 위에 섭니다. 그래서 발화를 행으로 내립니다.
-
-나머지는 승격과 삭제입니다. 질의가 매번 캐스팅하던 `metadata` 키는 컬럼이 되고,
-**`metadata` 의 키는 안 지웁니다** — 읽는 쪽이 컬럼으로 옮겨가기 전까지 옛 행의 시각이
-0 으로 나오면 안 됩니다. 지우는 것은 읽는 쪽이 옮겨간 뒤의 마이그레이션입니다.
-읽는 곳이 없거나 스냅샷이 매 주기 실어 오는 후보 색인의 칸은 사라집니다. 후보 색인은
-여기서 안 건드립니다 — 칸을 지우면 질의가 없어진 칸을 읽어 그 사이가 깨집니다.
-줄이는 것과 질의를 옮기는 것을 같은 단계에서 합니다.
-
-되돌려도 벡터와 본문은 그대로 남습니다. 임베딩을 다시 사지 않습니다.
+"""전사 세그먼트 표 신설과 단위 컬럼 승격.
 
 Revision ID: 0010
 Revises: 0009
@@ -31,12 +18,10 @@ _UNITS = "transcript_units"
 _SEGMENTS = "transcript_unit_segments"
 
 _TSID_WIDTH = 13
-"""계약의 식별자 폭입니다. 네 표가 같은 값을 씁니다."""
 
 _EMBEDDING_STATUSES = ("PENDING", "EMBEDDED", "ABANDONED")
 _ABANDONED_KEY = "embedding_abandoned"
 _ABANDONED_REASON = "provider_rejected"
-"""옛 표식이 담던 유일한 값입니다. 되돌릴 때 이 값으로 씁니다."""
 
 
 def upgrade() -> None:
@@ -72,7 +57,6 @@ def _create_unit_segments() -> None:
         ),
     )
     # 선별을 통과한 후보의 근거를 식별자로 되짚습니다. 비어 있을 때 만듭니다 — 쌓인
-    # 뒤에 만들면 빌드 동안 락이 걸립니다.
     op.create_index("ix_transcript_unit_segments_segment", _SEGMENTS, ["segment_id"])
 
 
@@ -109,10 +93,6 @@ def _demote_unit_columns() -> None:
 
 
 def _add_embedding_columns(table: str) -> None:
-    """어느 모델로 만든 벡터인지, 아직 없는 이유가 무엇인지를 행에서 읽게 합니다.
-
-    모델을 바꿀 때 무엇을 다시 사야 하는지가 행에 없으면 표 전체를 다시 삽니다.
-    """
     op.add_column(table, sa.Column("embedding_model", sa.Text(), nullable=True))
     op.add_column(
         table,
@@ -125,16 +105,9 @@ def _add_embedding_constraints(table: str) -> None:
     op.create_check_constraint(
         f"ck_{table}_embedding_status", table, f"embedding_status IN ({statuses})"
     )
-    # 벡터의 유무와 상태가 갈리면 채울 것이 남았는지를 두 자리가 다르게 답합니다.
-    op.create_check_constraint(
-        f"ck_{table}_embedded",
-        table,
-        "(embedding_status = 'EMBEDDED') = (embedding IS NOT NULL)",
-    )
 
 
 def _drop_embedding_columns(table: str) -> None:
-    op.drop_constraint(f"ck_{table}_embedded", table)
     op.drop_constraint(f"ck_{table}_embedding_status", table)
     op.drop_column(table, "embedding_status")
     op.drop_column(table, "embedding_model")
@@ -142,7 +115,6 @@ def _drop_embedding_columns(table: str) -> None:
 
 def _status_expression() -> str:
     # 벡터가 있으면 그것이 먼저입니다. 포기 표식이 남은 채 채워진 행이 있어도 아래
-    # 제약과 어긋나지 않습니다.
     return (
         "CASE WHEN embedding IS NOT NULL THEN 'EMBEDDED'"
         f" WHEN metadata ? '{_ABANDONED_KEY}' THEN 'ABANDONED' ELSE 'PENDING' END"
