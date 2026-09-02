@@ -282,3 +282,16 @@ stateDiagram-v2
 `recursion_limit`은 **super-step 수**이고 갈래 왕복 수가 아니다. 왕복 하나가
 `orchestrate → 갈래 → orchestrate`라 super-step 둘을 쓴다. `orchestrator_steps: 50`은
 왕복 50회가 아니라 약 25회다.
+
+## 효율과 아직 어긋난 자리 (채팅)
+
+흐름을 한 번 더 따라가며(2026-09-03) 본 것이다. 동작을 바꾸지 않았다.
+
+- **승인 한 번에 스트림 둘.** 한 turn 이 HTTP 스트림 둘, `measure` span 둘, `GraphEvents` 둘로
+  갈린다. 재개가 checkpoint 의 interrupt 에서 기대값을 심어야 맞아떨어진다(`_expect_pending_result`).
+- **`transcript_embeddings` 는 아무도 안 읽는다.** 검색은 전부 `transcript_units` 다. 삭제는
+  APP-514 후속이고 마이그레이션 `0007` docstring 은 아직 살아 있다고 적혀 있다.
+- **도구 이름이 셋.** 계약 `transcripts.search`, 모델 `transcripts_search`, 번들 이름.
+  `ToolCatalog.contract_name/model_name` 으로만 이어진다.
+- `LangGraphAgentRunner._turn_refs`·`_awaiting_since` 는 프로세스 메모리라 승인 대기 중 배포가
+  참조와 대기 지표를 잃는다(코드에 `ponytail:` 표시).

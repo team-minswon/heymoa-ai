@@ -154,7 +154,7 @@ flowchart LR
 **받는 쪽은 모르는 필드를 거절하고 거는 쪽은 안 거절한다.** 우리가 읽는 응답에 server가
 필드를 더해도 조회가 깨지면 안 된다. 내보내는 것은 우리가 모양을 정하니 더할 일이 없다.
 
-둘 다 원본은 [`../docs/contracts/`](https://github.com/team-minswon/docs/tree/main/develop/MVP1/contracts)다.
+둘 다 원본은 [`../docs/contracts/`](https://github.com/team-minswon/docs/tree/main/contracts)다.
 
 ## 설정
 

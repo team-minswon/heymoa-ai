@@ -177,6 +177,51 @@ flowchart LR
 `Writer` 라 부릅니다. `contract` 는 이 레포에서 서버 계약을 뜻하므로 모델 입출력에는
 쓰지 않습니다(`model_io`).
 
+## 기준선
+
+실시간 lane 이 지키는 다섯입니다. 새 코드는 이 다섯을 지키고, 지키지 못하는 자리는 왜 못
+지키는지를 코드 옆 한 줄로 남깁니다. 다른 lane(회의 뒤 분석·채팅)이 이 선에 못 미치면
+그것은 결함이 아니라 아직 안 옮긴 것이고, 옮길 때 이 절이 기준입니다.
+
+| # | 선 | 실시간 lane 의 자리 |
+|---|---|---|
+| 1 | **경계를 넘는 타입은 안쪽 말이다.** 계약 필드 이름이 안쪽 타입에 보이면 누수 | `Utterance`·`Proposal`·`Change` (`application/dto/live/`) |
+| 2 | **규칙은 domain 의 값 객체에 붙는다.** 프레임워크도 서버도 없이 참인 문장은 enum 메서드나 domain 함수 | `Operation.accepts_citations`, `AttemptStatus.is_terminal`, `next_retry_count` |
+| 3 | **정책은 application 의 함수다.** 순서·예산·선별처럼 port 를 부르거나 정책 값을 읽는 것 | `retrieve_proposals`, `derive_changes`, `select_batch` |
+| 4 | **어댑터는 이름을 번역만 한다.** 판정은 안 하고, 모양을 바꾸고 오류를 우리 말로 옮긴다 | `build_apply_request`, `to_proposal`, `read_success` |
+| 5 | **use case 는 결과 값을 돌려주고 관측은 어댑터가 그린다.** 가변 가방을 인자로 돌리지 않는다 | `_CycleOutcome`·`DispatchTickReport` → `observability/live_dispatch.py` |
+
+**같은 규칙이 두 벌이면 하나가 틀린 것입니다.** 저장소와 테스트 대역이 attempt 전이
+규칙을 따로 들고 있었고, 그래서 domain 으로 올렸습니다(`live_dispatch.py`). 대역은 규칙을
+복사하지 않고 domain 을 부릅니다.
+
+## 의존과 상수
+
+**의존은 생성자로 받고, 만드는 자리는 `infrastructure/container/` 하나입니다.** 어댑터는
+세션 팩토리·httpx 클라이언트·엔진을 `__init__` 에서 받아 들고 있고, 자기 안에서 만들지
+않습니다. DI 라이브러리는 쓰지 않습니다 — 객체 그래프가 사람이 못 읽을 만큼 커지는 날
+들이고, 그 전엔 `container()` 한 파일이 더 읽기 쉽습니다. 요청마다 새로 만드는 것은 DB
+세션뿐이고 그것은 어댑터 메서드 안에서 열고 닫습니다.
+
+**상수와 정책은 "누가 언제 바꾸나" 로 가릅니다.**
+
+| | 어디 | 예 |
+|---|---|---|
+| 계약이나 관례라 우리가 안 바꾸는 값 | 모듈 상수. 이름을 붙이고 한 줄로 출처 | `MAX_CITATIONS = 3` (서버 `CitationRule.count`), `_RRF_K = 60` |
+| 실험하거나 배포마다 바꿀 값 | 정책(`application/policies/`)에 필드로. 왜 바꿀 일이 있는지 docstring | `retrieval_scope`, `max_shortlist_items`, `candidate_feed.max_concurrency` |
+| 바깥과 묶인 이름 | 그대로. 코드 어휘가 바뀌어도 안 따라감 | DB 컬럼 `candidate_id`, 지표 `heymoa.candidate_feed.*`, 설정 키 |
+
+상수가 정책 값과 같은 값이어야 하면 그 사실을 상수 옆에 적습니다(`_RETRIES_BEFORE_ABANDON`).
+같은 값이 두 곳에 있는 것 자체가 다음에 정책으로 올릴 후보입니다.
+
+## docstring
+
+**Google 스타일입니다.** `Args:`·`Returns:`·`Raises:` 절을 들여쓰기로 씁니다. 다만 모든
+함수에 다는 것이 아니라, 인자의 뜻이 이름만으로 안 읽히거나 반환값에 조건이 붙을 때만
+답니다. 첫 줄은 그 함수가 **무엇을 하는지** 한 문장이고, 그 뒤 본문은 왜 그렇게 했는지와
+밟으면 비싼 함정만 적습니다. ruff 의 `D` 규칙은 켜지 않았습니다 — 켜면 "docstring 이
+있어야 한다" 가 형식보다 먼저 빨개져서, 코드가 이미 말하는 것을 되풀이하게 됩니다.
+
 ## 주석
 
 원전이 가장 강하게 말하는 곳이고, 이 레포가 가장 많이 어기는 곳입니다.
