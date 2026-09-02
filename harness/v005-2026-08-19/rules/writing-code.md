@@ -20,16 +20,16 @@ Clean Architecture의 유일한 절대 규칙입니다.
 
 원전의 네 원과 이 레포의 폴더는 이렇게 맞습니다.
 
-| 원전 | 지금 | APP-263 뒤 | 무엇이 들어가나 |
-|---|---|---|---|
-| Entities | `domain/` | `<슬라이스>/domain/` | 기술이 없어도 참인 규칙과 그 규칙이 다루는 것 |
-| Use Cases | `application/` | `<슬라이스>/application/` | 요청 하나가 오면 무슨 순서로 일이 벌어지는가 |
-| Interface Adapters | `presentation/`, `infrastructure/`의 어댑터 | `<슬라이스>/api/`, `<슬라이스>/adapters/` | 안팎의 모양을 바꾸는 변환 |
-| Frameworks & Drivers | `infrastructure/` | `<슬라이스>/adapters/`, `platform/` | LangGraph, FastAPI, Postgres, httpx |
+| 원전 | 이 레포 | 무엇이 들어가나 |
+|---|---|---|
+| Entities | `domain/` | 기술이 없어도 참인 규칙과 그 규칙이 다루는 것 |
+| Use Cases | `application/` | 요청 하나가 오면 무슨 순서로 일이 벌어지는가 |
+| Interface Adapters | `presentation/`, `infrastructure/`의 어댑터 | 안팎의 모양을 바꾸는 변환 |
+| Frameworks & Drivers | `infrastructure/` | LangGraph, FastAPI, Postgres, httpx |
 
-**폴더 이름은 바뀌어도 책임은 안 바뀝니다.** APP-263이 관심 영역(`analysis` · `chat` ·
-`platform`)을 최상위로 올리면서 이름만 옮깁니다. 어느 칸에 넣을지는 아래 판정으로 정하고,
-그때 쓰는 폴더 이름만 위 표에서 고릅니다.
+**최상위는 레이어입니다.** 관심 영역(`analysis` · `chat`)을 최상위로 올리는 배치는 APP-263이
+한 번 했고 APP-298이 되돌렸습니다. 사용자가 납득하지 못한 구조였습니다. 다시 올리려면
+사용자 결정이 먼저이고, 그 전까지 폴더 이름은 위 표가 전부입니다.
 
 `uv run lint-imports`가 이 방향을 강제합니다. 계약은 `pyproject.toml`에 있습니다.
 
@@ -43,8 +43,8 @@ Clean Architecture의 유일한 절대 규칙입니다.
 flowchart TD
     A[새 규칙이나 함수] --> B{이 형식은<br/>누구에게 편한가}
     B -->|바깥 주체<br/>서버·모델·DB·브라우저| F{우리가 내는 표면인가<br/>부르는 바깥인가}
-    F -->|낸다| G["presentation<br/>(APP-263 뒤 api)"]
-    F -->|부른다| H["infrastructure<br/>(APP-263 뒤 adapters)"]
+    F -->|낸다| G[presentation]
+    F -->|부른다| H[infrastructure]
     B -->|우리 규칙| C{프레임워크와 바깥 주체를<br/>다 지워도 참인 문장인가}
     C -->|아니오| E[application<br/>순서·정책·예산·port 호출]
     C -->|예| D[domain<br/>어휘·불변식·규칙]
