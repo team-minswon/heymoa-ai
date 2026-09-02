@@ -91,13 +91,13 @@ async def test_retry_snapshot이_바뀌어도_runKey를_유지하고_final_snaps
         applies=[ApplyResult(ApplyStatus.APPLIED)],
     )
     classifier = _ScriptedClassifier([LiveRetryableError("model"), _result()])
-    codec = _ScriptedCodec([PreparedApply(PAYLOAD, PAYLOAD_HASH)])
+    writer = _ScriptedWriter([PreparedApply(PAYLOAD, PAYLOAD_HASH)])
     repository = FakeLiveProgressRepository()
     run_keys = _RunKeys(RUN)
     service = _service(
         runs=runs,
         classifier=classifier,
-        codec=codec,
+        writer=writer,
         repository=repository,
         run_keys=run_keys,
         clock=_Clock(NOW, NOW, NOW, COMPLETED),
@@ -108,7 +108,7 @@ async def test_retry_snapshot이_바뀌어도_runKey를_유지하고_final_snaps
 
     assert run_keys.calls == 1
     assert classifier.calls == [(_snapshot(), RUN.to_string()), (changed, RUN.to_string())]
-    assert codec.calls == [(changed, _result(), RUN.to_string(), NOW, COMPLETED)]
+    assert writer.calls == [(changed, _result(), RUN.to_string(), NOW, COMPLETED)]
     assert runs.apply_calls == [(NOTE, RUN.to_string(), PAYLOAD)]
 
 

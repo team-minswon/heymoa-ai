@@ -64,13 +64,13 @@ async def test_stale_terminal_다음_tick은_새_runKey_bytes만_PUT합니다() 
             ApplyResult(ApplyStatus.APPLIED),
         ],
     )
-    codec = _ScriptedCodec(
+    writer = _ScriptedWriter(
         [PreparedApply(PAYLOAD, PAYLOAD_HASH), PreparedApply(new_payload, new_hash)]
     )
     run_keys = _RunKeys(RUN, next_run)
     service = _service(
         runs=runs,
-        codec=codec,
+        writer=writer,
         run_keys=run_keys,
         clock=_Clock(NOW, NOW, COMPLETED, NOW, NOW, COMPLETED),
     )

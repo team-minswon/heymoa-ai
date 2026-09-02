@@ -32,7 +32,7 @@ from heymoa.application.interfaces.live.errors import (
     LiveRetryableError,
     LiveSnapshotStoppedError,
 )
-from heymoa.application.interfaces.live.payloads import ApplyPayloadCodec
+from heymoa.application.interfaces.live.payloads import ApplyRequestWriter
 from heymoa.application.interfaces.live.progress import LiveProgressRepository
 from heymoa.application.interfaces.live.runs import LiveRuns
 from heymoa.application.interfaces.live.source import LiveSource
@@ -89,7 +89,7 @@ class LiveDispatchService:
         source: LiveSource,
         runs: LiveRuns,
         classifier: ContextClassifier,
-        codec: ApplyPayloadCodec,
+        writer: ApplyRequestWriter,
         repository: LiveProgressRepository,
         tokenizer: TokenCodec,
         running: SingleFlight,
@@ -122,7 +122,7 @@ class LiveDispatchService:
         self._executor = AttemptExecutor(
             runs,
             classifier,
-            codec,
+            writer,
             repository,
             units,
             self._clock,

@@ -2,7 +2,7 @@ from dataclasses import replace
 
 import pytest
 from tests.doubles.live_context import (
-    FakeApplyPayloadCodec,
+    FakeApplyRequestWriter,
     FakeContextClassifier,
     FakeLiveProgressRepository,
 )
@@ -34,14 +34,14 @@ from heymoa.domain.value_objects.live_dispatch import ApplyStatus, AttemptStatus
 async def test_run_timestamp는_payload_전에_millisecond로_절삭합니다() -> None:
     started = NOW.replace(microsecond=123456)
     completed = NOW.replace(microsecond=654321)
-    codec = FakeApplyPayloadCodec(PreparedApply(PAYLOAD, PAYLOAD_HASH))
+    writer = FakeApplyRequestWriter(PreparedApply(PAYLOAD, PAYLOAD_HASH))
 
     await _service(
-        codec=codec,
+        writer=writer,
         clock=_Clock(NOW, started, completed),
     ).tick()
 
-    assert codec.calls[0][3:] == (
+    assert writer.calls[0][3:] == (
         started.replace(microsecond=123000),
         completed.replace(microsecond=654000),
     )
@@ -126,13 +126,13 @@ async def test_persisted_boundary와_불일치한_discovery는_unresolved보다_
     source = RecordingSource((discovery,))
     runs = _ScriptedRuns()
     classifier = FakeContextClassifier(_result())
-    codec = FakeApplyPayloadCodec(PreparedApply(PAYLOAD, PAYLOAD_HASH))
+    writer = FakeApplyRequestWriter(PreparedApply(PAYLOAD, PAYLOAD_HASH))
 
     await _service(
         source=source,
         runs=runs,
         classifier=classifier,
-        codec=codec,
+        writer=writer,
         repository=repository,
     ).tick()
 
@@ -144,7 +144,7 @@ async def test_persisted_boundary와_불일치한_discovery는_unresolved보다_
     assert runs.recovery_calls == []
     assert runs.apply_calls == []
     assert classifier.calls == []
-    assert codec.calls == []
+    assert writer.calls == []
 
 
 async def test_watermark보다_작은_새_종료경계는_save전에_contract_lane을_막습니다() -> None:

@@ -7,7 +7,7 @@ from datetime import UTC, datetime
 
 import pytest
 from tests.doubles.live_context import (
-    FakeApplyPayloadCodec,
+    FakeApplyRequestWriter,
     FakeContextClassifier,
     FakeLiveProgressRepository,
     FakeLiveRuns,
@@ -35,7 +35,7 @@ from heymoa.application.interfaces.live.errors import (
     LiveSnapshotStoppedError,
     LiveUnknownApplyResultError,
 )
-from heymoa.application.interfaces.live.payloads import ApplyPayloadCodec
+from heymoa.application.interfaces.live.payloads import ApplyRequestWriter
 from heymoa.application.interfaces.live.tokenizer import TokenCodec
 from heymoa.application.services.live_dispatch import LiveDispatchService
 from heymoa.domain.value_objects.live_dispatch import (
@@ -216,13 +216,13 @@ __all__ = [
     "LiveSnapshotRequeryError",
     "LiveSnapshotStoppedError",
     "LiveUnknownApplyResultError",
-    "ApplyPayloadCodec",
+    "ApplyRequestWriter",
     "TokenCodec",
     "LiveDispatchService",
     "ApplyStatus",
     "AttemptStatus",
     "LaneStatus",
-    "FakeApplyPayloadCodec",
+    "FakeApplyRequestWriter",
     "FakeContextClassifier",
     "FakeLiveProgressRepository",
     "FakeLiveRuns",

@@ -12,9 +12,9 @@ from heymoa.domain.value_objects.live_batching import BatchGate
 async def test_codec_canonicalization_실패는_retry가_아니라_contract_lane을_막습니다() -> None:
     repository = FakeLiveProgressRepository()
     runs = _ScriptedRuns(snapshots=[_snapshot()])
-    codec = _ScriptedCodec([ValueError("canonical")])
+    writer = _ScriptedWriter([ValueError("canonical")])
 
-    await _service(runs=runs, codec=codec, repository=repository).tick()
+    await _service(runs=runs, writer=writer, repository=repository).tick()
 
     assert repository.attempts == {}
     assert repository.commits == []

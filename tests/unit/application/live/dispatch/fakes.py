@@ -74,7 +74,7 @@ class _ScriptedClassifier(FakeContextClassifier):
         return _take(self.steps)
 
 
-class _ScriptedCodec(FakeApplyPayloadCodec):
+class _ScriptedWriter(FakeApplyRequestWriter):
     def __init__(self, steps: list[PreparedApply | BaseException]) -> None:
         super().__init__(PreparedApply(PAYLOAD, PAYLOAD_HASH))
         self.steps = steps
@@ -175,7 +175,7 @@ def _service(
     source: LiveSource | None = None,
     runs: LiveRuns | None = None,
     classifier: ContextClassifier | None = None,
-    codec: ApplyPayloadCodec | None = None,
+    writer: ApplyRequestWriter | None = None,
     repository: LiveProgressRepository | None = None,
     clock: _Clock | None = None,
     monotonic: _Monotonic | None = None,
@@ -191,7 +191,7 @@ def _service(
         source or FakeLiveSource((_discovery(),), {NOTE: _page()}),
         runs or _ScriptedRuns(snapshots=[_snapshot()], applies=[ApplyResult(ApplyStatus.APPLIED)]),
         classifier or FakeContextClassifier(_result()),
-        codec or FakeApplyPayloadCodec(PreparedApply(PAYLOAD, PAYLOAD_HASH)),
+        writer or FakeApplyRequestWriter(PreparedApply(PAYLOAD, PAYLOAD_HASH)),
         repository or FakeLiveProgressRepository(),
         _Tokenizer(),
         running or Running(),
@@ -210,7 +210,7 @@ def _service(
 __all__ = [
     "_ScriptedRuns",
     "_ScriptedClassifier",
-    "_ScriptedCodec",
+    "_ScriptedWriter",
     "_PagingSource",
     "_FailingSource",
     "_Crash",

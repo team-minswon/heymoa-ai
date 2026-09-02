@@ -41,7 +41,7 @@ from heymoa.infrastructure.policies.loading import Policies
 from heymoa.infrastructure.server.candidate_feed import HttpCandidateFeed
 from heymoa.infrastructure.server.context_source import HttpContextSource
 from heymoa.infrastructure.server.live_context import HttpLiveContext
-from heymoa.infrastructure.server.live_context_payload import ApplyRequestCodec
+from heymoa.infrastructure.server.live_context_payload import JsonApplyRequestWriter
 from heymoa.infrastructure.server.notifier import HttpAnalysisNotifier
 from heymoa.infrastructure.tools import default_catalog
 from heymoa.infrastructure.tools.catalog import ToolDeps
@@ -65,7 +65,7 @@ def live_dispatch(
         remote,
         remote,
         classifier,
-        ApplyRequestCodec(),
+        JsonApplyRequestWriter(),
         PgLiveProgressRepository(session_factory),
         tokenizer,
         PgSingleFlight(engine),

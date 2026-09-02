@@ -18,7 +18,7 @@ from heymoa.application.interfaces.live.errors import (
     LiveSnapshotRequeryError,
     LiveSnapshotStoppedError,
 )
-from heymoa.application.interfaces.live.payloads import ApplyPayloadCodec
+from heymoa.application.interfaces.live.payloads import ApplyRequestWriter
 from heymoa.application.interfaces.live.progress import LiveProgressRepository
 from heymoa.application.interfaces.live.runs import LiveRuns
 from heymoa.application.interfaces.transcript_units import BatchUnit, TranscriptUnits
@@ -48,7 +48,7 @@ class AttemptExecutor:
         self,
         runs: LiveRuns,
         classifier: ContextClassifier,
-        codec: ApplyPayloadCodec,
+        writer: ApplyRequestWriter,
         repository: LiveProgressRepository,
         units: TranscriptUnits,
         clock: Callable[[], datetime],
@@ -59,7 +59,7 @@ class AttemptExecutor:
     ) -> None:
         self._runs = runs
         self._classifier = classifier
-        self._codec = codec
+        self._writer = writer
         self._repository = repository
         self._units = units
         self._clock = clock
@@ -283,7 +283,7 @@ class AttemptExecutor:
         try:
             intent.transition = self._outcomes.timeout_retry(pending)
             with timings.measure("payload_prepare_ms", self._monotonic):
-                prepared = await self._codec.prepare(
+                prepared = await self._writer.prepare(
                     snapshot,
                     result,
                     run_key=pending.run_key.to_string(),

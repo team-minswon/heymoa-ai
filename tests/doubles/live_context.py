@@ -9,13 +9,13 @@ from heymoa.application.dto.live_dispatch import (
 from heymoa.application.dto.live_segments import SegmentPage
 from heymoa.application.identifiers.tsid import Tsid
 from heymoa.application.interfaces.live.classifier import ContextClassifier
-from heymoa.application.interfaces.live.payloads import ApplyPayloadCodec
+from heymoa.application.interfaces.live.payloads import ApplyRequestWriter
 from heymoa.application.interfaces.live.runs import LiveRuns
 from heymoa.application.interfaces.live.source import LiveSource
 from tests.doubles.live_progress import FakeLiveProgressRepository
 
 __all__ = [
-    "FakeApplyPayloadCodec",
+    "FakeApplyRequestWriter",
     "FakeContextClassifier",
     "FakeLiveProgressRepository",
     "FakeLiveRuns",
@@ -75,7 +75,7 @@ class FakeLiveRuns(LiveRuns):
         return self.recovery_result
 
 
-class FakeApplyPayloadCodec(ApplyPayloadCodec):
+class FakeApplyRequestWriter(ApplyRequestWriter):
     def __init__(self, prepared: PreparedApply) -> None:
         self.prepared = prepared
         self.calls: list[
