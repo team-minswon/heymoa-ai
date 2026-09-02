@@ -19,20 +19,20 @@ services:
       # `{user}`·`{password}`는 앱이 채우는 자리라 따옴표로 묶어 YAML flow mapping을 막습니다.
       DATABASE_URL_TEMPLATE: "postgresql+psycopg://{user}:{password}@heymoa-postgres.cb8mcs8m8yru.ap-northeast-2.rds.amazonaws.com:5432/heymoa_ai"
 
-      # heymoa-server의 **사설 IP**입니다. 공개 도메인이 아닙니다 (APP-225).
-      #
       # 이 값은 두 곳에 동시에 쓰입니다 — 컨텍스트 조회 클라이언트의 base_url이자,
       # 분석 요청의 `callbackUrl`이 신뢰 origin인지 보는 기준(APP-160)입니다. 후자 때문에
       # **heymoa-server의 `ANALYSIS_AI_CALLBACK_BASE_URL`과 scheme·host·port가 정확히
       # 같아야 합니다.** 어긋나면 분석 요청이 400으로 전부 거절됩니다.
       #
-      # 예전에는 여기가 `https://api.heymoa.app`이었고 "server의 8080이 127.0.0.1에만
-      # 묶여 있다"는 것이 근거였습니다. **그 전제는 더 이상 사실이 아닙니다** — server는
-      # heymoa-ai가 붙어야 해서 8080을 루프백에 묶지 않고, 인터넷 노출은 heymoa-app-sg가
-      # 막습니다(그 레포 `deploy/app/README.md`). 사설 IP로 실제 도달을 확인했습니다.
+      # 🔴 2026-09-02 — `http://10.30.12.229:8080`(EC2 사설 IP)에서 되돌렸습니다.
+      # server가 ECS Fargate로 갔고(APP-534), **태스크는 재기동마다 사설 IP가 바뀝니다.**
+      # 고정된 사설 IP를 가리킬 대상이 더 이상 없습니다.
       #
-      # EC2를 재생성하면 사설 IP가 바뀝니다. 그때 이 값과 server 쪽 두 값을 같이 맞춰야 합니다.
-      SERVER_BASE_URL: http://10.30.12.229:8080
+      # APP-225가 사설 IP를 고른 근거는 "공개 도메인으로 나가면 제3자 CDN을 지난다"였고
+      # 그건 지금도 사실입니다 — `api.heymoa.app`은 Cloudflare로 풉니다. 다만 **브라우저
+      # 트래픽이 이미 그 경계를 지나므로** 새 노출이 아니라 이미 있는 경계에 합류하는
+      # 것입니다. 사설 호스팅 영역은 그래서 안 만들었습니다(APP-534 spec 7단계).
+      SERVER_BASE_URL: https://api.heymoa.app
       LANGFUSE_ENVIRONMENT: production
       LOG_LEVEL: INFO
 
