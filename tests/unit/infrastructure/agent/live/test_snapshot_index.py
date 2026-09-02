@@ -15,18 +15,29 @@ from heymoa.application.dto.live_context import (
 )
 from heymoa.application.identifiers.tsid import parse_tsid
 from heymoa.application.interfaces.context_index import ShortlistProbe
+from heymoa.application.interfaces.live.tokenizer import TokenCodec
 from heymoa.application.policies.classification import ClassificationPolicy
+from heymoa.application.services.live.retrieval import retrieve
 from heymoa.domain.value_objects.live_context import CandidateKind, CandidateStatus
-from heymoa.infrastructure.agent.live.inputs.retrieve import retrieve
+from heymoa.infrastructure.agent.live.inputs.context import snapshot_proposals
 from tests.doubles.ports import SnapshotShortlistIndex
 
 NOTE = parse_tsid("0HZX2K7M9Q4AF")
 _IDS = ("0K9GVJT2C4Q2A", "0K9GVJT2C4Q2B", "0K9GVJT2C4Q2C")
 
 
-class _WordCodec:
+class _WordCodec(TokenCodec):
+    @property
+    def version(self) -> str:
+        return "word:v1"
+
     def size_of(self, text: str) -> int:
         return len(text.split())
+
+    def longest_suffix(self, text: str, limit: int) -> tuple[str, int]:
+        words = text.split()
+        suffix = " ".join(words[-limit:])
+        return suffix, text.rfind(suffix)
 
 
 def _candidate(ordinal: int) -> CandidateHead:
@@ -68,7 +79,8 @@ async def _shortlist(index: SnapshotShortlistIndex, snapshot: ClassificationSnap
         proposals=(),
     )
     ordinals = {head.candidate_id: head.ordinal for head in snapshot.candidates}
-    selected = retrieve(model_input, snapshot, measured, _WordCodec(), ClassificationPolicy())
+    proposals = snapshot_proposals(snapshot)
+    selected = retrieve(model_input, proposals, measured, _WordCodec(), ClassificationPolicy())
     return [ordinals[item.proposal.id] for item in selected.proposals]
 
 

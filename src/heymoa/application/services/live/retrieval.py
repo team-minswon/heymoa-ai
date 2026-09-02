@@ -11,27 +11,24 @@
 
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import replace
-from typing import Protocol
 
 from heymoa.application.dto.live import ModelInput, Proposal, ShortlistedProposal
-from heymoa.application.dto.live_context import CandidateHead, ClassificationSnapshot
 from heymoa.application.identifiers.tsid import Tsid
 from heymoa.application.interfaces.context_index import IndexedCandidate
-from heymoa.application.policies.classification import ClassificationPolicy
-from heymoa.domain.value_objects.live_context import CandidateStatus, SelectionChannel
+from heymoa.application.interfaces.live.tokenizer import TokenCodec
+from heymoa.application.policies.classification import ClassificationPolicy, RetrievalScope
+from heymoa.domain.value_objects.live_context import SelectionChannel
 
 __all__ = ["retrieval_query", "retrieve"]
-
-
-class _TokenCodec(Protocol):
-    def size_of(self, text: str) -> int: ...
-
 
 _RRF_K = 60
 """RRF 상수입니다. 관례값이고, 순위만 쓰므로 축의 스케일이 달라도 됩니다."""
 
+type _Rank = dict[Tsid, int]
+"""명제 id → 그 축에서의 순위(1 이 최고)입니다. 그 축이 안 세운 명제는 키가 없습니다."""
 
-def retrieval_query(model_input: ModelInput, scope: str) -> str:
+
+def retrieval_query(model_input: ModelInput, scope: RetrievalScope) -> str:
     """검색 질의를 만듭니다. **어느 전사를 질의로 쓸지가 정책입니다.**
 
         batch          방금 발화만. 질의가 짧고 잡담이 덜 섞입니다
@@ -49,127 +46,126 @@ def retrieval_query(model_input: ModelInput, scope: str) -> str:
 
 def retrieve(
     model_input: ModelInput,
-    snapshot: ClassificationSnapshot,
+    proposals: Sequence[Proposal],
     measured: Sequence[IndexedCandidate],
-    tokenizer: _TokenCodec,
+    tokenizer: TokenCodec,
     policy: ClassificationPolicy,
 ) -> ModelInput:
-    """명제를 채운 모델 입력을 냅니다. 순서가 곧 슬롯 번호입니다."""
+    """명제를 채운 모델 입력을 냅니다. 순서가 곧 슬롯 번호입니다.
+
+    Args:
+        model_input: 전사만 채워진 모델 입력.
+        proposals: 스냅샷이 준 순서대로의 명제. 이 순서가 동점을 풉니다.
+        measured: 색인이 잰 축별 값. 여기 없는 명제도 식별자 축에는 섭니다.
+        tokenizer: 명제 본문의 토큰 수를 재는 데만 씁니다.
+        policy: 슬롯 수와 토큰 예산.
+
+    Returns:
+        `proposals` 와 `unindexed` 가 채워진 새 모델 입력.
+    """
     # **닫힌 명제를 먼저 거릅니다.** 순위에 넣고 나중에 거르면 그것들이 12칸을 차지한 채
     # 사라져 모델이 보는 명제가 줄어듭니다. 실측: 20개(열림 10/닫힘 10)에서 12칸을
     # 골랐는데 모델은 6개만 봤습니다.
-    candidates = tuple(
-        item for item in snapshot.candidates if item.status is not CandidateStatus.CLOSED
-    )
-    if not candidates:
+    open_proposals = tuple(item for item in proposals if not item.closed)
+    if not open_proposals:
         return model_input
     indexed = {item.candidate_id: item for item in measured}
-    ranks, channels = _axes(candidates, indexed)
+    order = {item.id: position for position, item in enumerate(open_proposals)}
+    ranks, channels = _axes(open_proposals, indexed, order)
     fused = sorted(
-        candidates,
-        key=lambda item: (
-            -sum(_contribution(rank, item.ordinal) for rank in ranks),
-            item.ordinal,
-        ),
+        open_proposals,
+        key=lambda item: (-sum(_contribution(rank, item.id) for rank in ranks), order[item.id]),
     )
-    unindexed = sum(1 for head in candidates if head.candidate_id not in indexed)
-    proposals = _select(fused, ranks, channels, tokenizer, policy)
-    return replace(model_input, proposals=proposals, unindexed=unindexed)
+    unindexed = sum(1 for item in open_proposals if item.id not in indexed)
+    selected = _select(fused, ranks, channels, tokenizer, policy)
+    return replace(model_input, proposals=selected, unindexed=unindexed)
 
 
 def _axes(
-    candidates: tuple[CandidateHead, ...], indexed: Mapping[Tsid, IndexedCandidate]
-) -> tuple[list[dict[int, int]], list[SelectionChannel]]:
+    proposals: tuple[Proposal, ...],
+    indexed: Mapping[Tsid, IndexedCandidate],
+    order: Mapping[Tsid, int],
+) -> tuple[list[_Rank], list[SelectionChannel]]:
     """축마다 그 축을 잴 수 있는 명제끼리만 세웁니다.
 
     **색인이 모르는 명제도 식별자 축에는 섭니다.** 검색 축이 없다고 순위에서 빼면 그
     명제를 겨냥할 문법이 사라져 모델이 새 명제로 중복을 세웁니다.
     """
-    ranks = []
-    channels = []
-    surfaced = _measurable(candidates, indexed, lambda item: item.surface)
+    ranks: list[_Rank] = []
+    channels: list[SelectionChannel] = []
+    surfaced = _measurable(proposals, indexed, lambda item: item.surface)
     if surfaced:
-        ranks.append(_rank(surfaced, lambda item: indexed[item.candidate_id].surface))
+        ranks.append(_rank(surfaced, lambda item: indexed[item.id].surface, order))
         channels.append(SelectionChannel.SURFACE)
-    ranks.append(_rank(candidates, lambda item: float(item.last_evidence_sequence)))
+    ranks.append(_rank(proposals, lambda item: float(item.last_evidence_sequence), order))
     channels.append(SelectionChannel.IDENTIFIER)
     # **임베딩이 있는 명제끼리만 세웁니다.** 임베딩은 cycle 밖에서 채워지므로 방금 생긴
     # 명제에 아직 없는 것이 정상입니다. 그것까지 세우면 재지도 않은 축이 순위를 바꿉니다.
-    embedded = _measurable(candidates, indexed, lambda item: item.semantic)
+    embedded = _measurable(proposals, indexed, lambda item: item.semantic)
     if embedded:
-        ranks.append(_rank(embedded, lambda item: indexed[item.candidate_id].semantic or 0.0))
+        ranks.append(_rank(embedded, lambda item: indexed[item.id].semantic or 0.0, order))
         channels.append(SelectionChannel.SEMANTIC)
     # **의미 축의 하위 경로입니다.** 명제 본문이 아니라 그 명제를 낳은 **덩어리**가 지금
     # 발화와 얼마나 닮았는가를 봅니다 — 내용이 바뀌어 표면형·의미 축에 안 걸리는 명제가
     # 여기서 돌아옵니다. 축 이름은 안 늘립니다.
-    revived = _measurable(candidates, indexed, lambda item: item.revival_place)
+    revived = _measurable(proposals, indexed, lambda item: item.revival_place)
     if revived:
         ranks.append(
-            _rank(revived, lambda item: -float(indexed[item.candidate_id].revival_place or 0))
+            _rank(revived, lambda item: -float(indexed[item.id].revival_place or 0), order)
         )
         channels.append(SelectionChannel.SEMANTIC)
     return ranks, channels
 
 
 def _measurable(
-    candidates: tuple[CandidateHead, ...],
+    proposals: tuple[Proposal, ...],
     indexed: Mapping[Tsid, IndexedCandidate],
     axis: Callable[[IndexedCandidate], float | None],
-) -> tuple[CandidateHead, ...]:
+) -> tuple[Proposal, ...]:
     return tuple(
-        head
-        for head in candidates
-        if (measured := indexed.get(head.candidate_id)) is not None and axis(measured) is not None
+        item
+        for item in proposals
+        if (measured := indexed.get(item.id)) is not None and axis(measured) is not None
     )
 
 
-def _contribution(rank: dict[int, int], ordinal: int) -> float:
+def _contribution(rank: _Rank, proposal_id: Tsid) -> float:
     """그 축이 안 세운 명제는 그 축에서 점수를 못 받습니다."""
-    place = rank.get(ordinal)
+    place = rank.get(proposal_id)
     return 0.0 if place is None else 1.0 / (_RRF_K + place)
 
 
 def _rank(
-    candidates: tuple[CandidateHead, ...], score: Callable[[CandidateHead], float]
-) -> dict[int, int]:
-    """높은 점수가 1위입니다. 동점은 ordinal 로 풉니다."""
-    ordered = sorted(candidates, key=lambda item: (-score(item), item.ordinal))
-    return {item.ordinal: position for position, item in enumerate(ordered, start=1)}
+    proposals: tuple[Proposal, ...],
+    score: Callable[[Proposal], float],
+    order: Mapping[Tsid, int],
+) -> _Rank:
+    """높은 점수가 1위입니다. 동점은 스냅샷 순서로 풉니다."""
+    ordered = sorted(proposals, key=lambda item: (-score(item), order[item.id]))
+    return {item.id: position for position, item in enumerate(ordered, start=1)}
 
 
 def _select(
-    fused: list[CandidateHead],
-    ranks: list[dict[int, int]],
+    fused: list[Proposal],
+    ranks: list[_Rank],
     channels: list[SelectionChannel],
-    tokenizer: _TokenCodec,
+    tokenizer: TokenCodec,
     policy: ClassificationPolicy,
 ) -> tuple[ShortlistedProposal, ...]:
     """토큰 예산을 넘는 명제는 절단하지 않고 건너뜁니다 (spec)."""
     selected: list[ShortlistedProposal] = []
     token_count = 0
-    for candidate in fused:
-        size = tokenizer.size_of(candidate.content)
+    for proposal in fused:
+        size = tokenizer.size_of(proposal.content)
         if token_count + size > policy.max_shortlist_tokens:
             continue
         best = min(
-            (index for index in range(len(ranks)) if candidate.ordinal in ranks[index]),
-            key=lambda index: ranks[index][candidate.ordinal],
+            (index for index in range(len(ranks)) if proposal.id in ranks[index]),
+            key=lambda index: ranks[index][proposal.id],
         )
         # 근거 원문(`said`)은 아직 비어 있습니다. 채우는 것은 출력 문법 이슈가 받습니다.
-        selected.append(ShortlistedProposal(_proposal(candidate), channels[best], ()))
+        selected.append(ShortlistedProposal(proposal, channels[best], ()))
         token_count += size
         if len(selected) == policy.max_shortlist_items:
             break
     return tuple(selected)
-
-
-def _proposal(head: CandidateHead) -> Proposal:
-    return Proposal(
-        id=head.candidate_id,
-        revision=head.revision,
-        kind=head.kind,
-        content=head.content,
-        closed=head.status is CandidateStatus.CLOSED,
-        created_sequence=head.created_sequence,
-        last_evidence_sequence=head.last_evidence_sequence,
-    )

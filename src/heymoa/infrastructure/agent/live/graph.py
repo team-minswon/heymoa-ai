@@ -30,15 +30,15 @@ from heymoa.application.interfaces.context_index import ShortlistIndex, Shortlis
 from heymoa.application.interfaces.live.tokenizer import TokenCodec
 from heymoa.application.policies.classification import ClassificationPolicy
 from heymoa.application.policies.nodes import NodeSpec
+from heymoa.application.services.live.retrieval import retrieval_query, retrieve
 from heymoa.infrastructure.agent.live.contract.invoke import cache_key, invoke_json
 from heymoa.infrastructure.agent.live.contract.output import (
     RawOutput,
     live_output_schema,
     parse_output,
 )
-from heymoa.infrastructure.agent.live.inputs.context import build_input
+from heymoa.infrastructure.agent.live.inputs.context import build_input, snapshot_proposals
 from heymoa.infrastructure.agent.live.inputs.render import render_model_input
-from heymoa.infrastructure.agent.live.inputs.retrieve import retrieval_query, retrieve
 from heymoa.infrastructure.agent.live.inputs.vectors import QueryVectors
 from heymoa.infrastructure.agent.live.reading.resolve import resolve
 from heymoa.infrastructure.agent.live.state import (
@@ -139,7 +139,8 @@ def _retrieve_node(
         query = retrieval_query(model_input, policy.retrieval_scope)
         embedding = await vectors.build(query) if vectors is not None else None
         measured = await index.measure(ShortlistProbe(snapshot.note_id, query, embedding))
-        return {INPUT: retrieve(model_input, snapshot, measured, tokenizer, policy)}
+        proposals = snapshot_proposals(snapshot)
+        return {INPUT: retrieve(model_input, proposals, measured, tokenizer, policy)}
 
     return node
 

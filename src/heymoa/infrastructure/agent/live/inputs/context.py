@@ -6,11 +6,16 @@
 
 from unicodedata import normalize
 
-from heymoa.application.dto.live import ModelInput, Utterance
-from heymoa.application.dto.live_context import ClassificationSnapshot, SnapshotSegment
+from heymoa.application.dto.live import ModelInput, Proposal, Utterance
+from heymoa.application.dto.live_context import (
+    CandidateHead,
+    ClassificationSnapshot,
+    SnapshotSegment,
+)
 from heymoa.application.interfaces.live.tokenizer import TokenCodec
+from heymoa.domain.value_objects.live_context import CandidateStatus
 
-__all__ = ["build_input"]
+__all__ = ["build_input", "snapshot_proposals"]
 
 
 def build_input(
@@ -51,3 +56,20 @@ def _window(
 
 def _utterance(segment: SnapshotSegment, text: str) -> Utterance:
     return Utterance(segment.segment_id, segment.sequence, text, segment.started_at_ms)
+
+
+def snapshot_proposals(snapshot: ClassificationSnapshot) -> tuple[Proposal, ...]:
+    """옛 스냅샷의 명제 head 를 표준 모양으로 옮깁니다. `ClassificationSnapshot` 이 걷히면 지웁니다."""
+    return tuple(_proposal(head) for head in snapshot.candidates)
+
+
+def _proposal(head: CandidateHead) -> Proposal:
+    return Proposal(
+        id=head.candidate_id,
+        revision=head.revision,
+        kind=head.kind,
+        content=head.content,
+        closed=head.status is CandidateStatus.CLOSED,
+        created_sequence=head.created_sequence,
+        last_evidence_sequence=head.last_evidence_sequence,
+    )

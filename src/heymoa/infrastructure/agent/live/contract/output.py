@@ -54,7 +54,7 @@ STRICT = ConfigDict(extra="forbid", strict=True)
 
 type EvidenceRole = Literal["SUPPORTS", "REFUTES", "CONDITIONS", "RETRACTS"]
 """명제와 발화를 잇는 간선의 라벨입니다. 유효조건이 아닙니다 — 어느 조합이 되는지는
-`change_rules.py` 의 표가 판정하고, 어긴 항목 하나만 버립니다."""
+`interpretation.py` 와 domain 의 표가 판정하고, 어긴 항목 하나만 버립니다."""
 
 type CandidateKind = Literal[
     "AGENDA",
