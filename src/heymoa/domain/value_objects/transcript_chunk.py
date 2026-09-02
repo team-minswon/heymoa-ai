@@ -1,5 +1,7 @@
 from dataclasses import dataclass
 
+from heymoa.domain.value_objects.transcript_segment import TranscriptSegment
+
 __all__ = ["TranscriptChunk"]
 
 
@@ -7,14 +9,16 @@ __all__ = ["TranscriptChunk"]
 class TranscriptChunk:
     """전사를 찾아볼 수 있는 단위로 자른 한 조각입니다."""
 
-    index: int
-    text: str
-    start_ms: int
+    segments: tuple[TranscriptSegment, ...]
 
     def __post_init__(self) -> None:
-        if self.index < 0:
-            raise ValueError("조각 번호가 음수입니다")
-        if not self.text.strip():
+        if not self.segments:
             raise ValueError("빈 조각은 만들 수 없습니다")
-        if self.start_ms < 0:
-            raise ValueError("시각이 음수입니다")
+
+    @property
+    def text(self) -> str:
+        return " ".join(segment.text for segment in self.segments)
+
+    @property
+    def start_ms(self) -> int:
+        return self.segments[0].start_ms

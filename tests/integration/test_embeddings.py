@@ -151,7 +151,7 @@ async def test_전사가_비면_행이_남지_않는다(
     assert len(embeddings.batches) == 1
 
 
-async def test_청크_시각과_번호가_그대로_저장된다(
+async def test_청크_시각과_발화가_그대로_저장된다(
     factory: async_sessionmaker[AsyncSession], embeddings_db: str
 ) -> None:
     """검색 결과가 "언제 나온 얘기인가"를 답하는 값입니다."""
@@ -162,18 +162,18 @@ async def test_청크_시각과_번호가_그대로_저장된다(
     with engine.begin() as conn:
         rows = conn.execute(
             text(
-                "SELECT CAST(metadata->>'chunk_index' AS int),"
-                " CAST(metadata->>'start_ms' AS bigint)"
-                " FROM transcript_units WHERE note_id = :n"
-                " ORDER BY CAST(metadata->>'chunk_index' AS int)"
+                "SELECT u.start_ms, count(s.id)"
+                " FROM transcript_units u"
+                " JOIN transcript_unit_segments s ON s.unit_id = u.id"
+                " WHERE u.note_id = :n GROUP BY u.id, u.start_ms ORDER BY u.id"
             ),
             {"n": NOTE_ID},
         ).fetchall()
     engine.dispose()
 
-    assert [r[0] for r in rows] == list(range(len(rows)))
-    assert rows[0][1] == 0
-    assert rows[1][1] > 0
+    assert rows[0][0] == 0
+    assert rows[1][0] > 0
+    assert all(r[1] > 0 for r in rows)
 
 
 async def test_앱이_색인을_분석에_실제로_문다(embeddings_db: str) -> None:

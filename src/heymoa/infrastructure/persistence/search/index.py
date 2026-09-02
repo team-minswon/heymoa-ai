@@ -7,7 +7,10 @@ from heymoa.application.interfaces.transcript_search import TranscriptIndex
 from heymoa.domain.value_objects.transcript_chunk import TranscriptChunk
 from heymoa.domain.value_objects.transcript_unit import UnitKind
 from heymoa.infrastructure.persistence.search.embeddings import Embeddings
-from heymoa.infrastructure.persistence.search.rows import TranscriptUnitRecord
+from heymoa.infrastructure.persistence.search.rows import (
+    TranscriptUnitRecord,
+    TranscriptUnitSegmentRecord,
+)
 
 __all__ = ["PgTranscriptIndex"]
 
@@ -42,6 +45,33 @@ _SEGMENT_COVERAGE = text(
 임베딩이 비면 벡터 lane 이 `embedding IS NOT NULL` 로 걸러 그 회의가 의미 검색에서
 빕니다 — BATCH 행은 임베딩 없이 먼저 서므로(마지막 apply 직후) 따로 봐야 합니다.
 """
+
+
+def _unit(note_id: str, chunk: TranscriptChunk, vector: list[float]) -> TranscriptUnitRecord:
+    return TranscriptUnitRecord(
+        note_id=note_id,
+        kind=UnitKind.CHUNK.value,
+        segment_ids=[segment.segment_id for segment in chunk.segments],
+        from_sequence=None,
+        to_sequence=None,
+        text=chunk.text,
+        start_ms=chunk.start_ms,
+        embedding=vector,
+        embedding_status="EMBEDDED",
+        candidate_ids=[],
+        attributes={},
+        segments=[
+            TranscriptUnitSegmentRecord(
+                ordinal=ordinal,
+                segment_id=segment.segment_id,
+                # 분석 lane 의 전사에는 sequence 가 없습니다.
+                sequence=None,
+                text=segment.text,
+                start_ms=segment.start_ms,
+            )
+            for ordinal, segment in enumerate(chunk.segments, start=1)
+        ],
+    )
 
 
 class PgTranscriptIndex(TranscriptIndex):
@@ -84,20 +114,7 @@ class PgTranscriptIndex(TranscriptIndex):
             await session.execute(
                 delete(TranscriptUnitRecord).where(TranscriptUnitRecord.note_id == note_id)
             )
-            session.add_all(
-                TranscriptUnitRecord(
-                    note_id=note_id,
-                    kind=UnitKind.CHUNK.value,
-                    # 분석 lane 의 전사에는 sequence 가 없고, 커터는 발화 경계와 무관하게
-                    # 자릅니다. 정본 연결은 이 lane 에서 비어 있습니다.
-                    segment_ids=[],
-                    from_sequence=None,
-                    to_sequence=None,
-                    text=chunk.text,
-                    embedding=vector,
-                    candidate_ids=[],
-                    attributes={"chunk_index": chunk.index, "start_ms": chunk.start_ms},
-                )
-                for chunk, vector in zip(chunks, vectors, strict=True)
-            )
+            for chunk, vector in zip(chunks, vectors, strict=True):
+                session.add(_unit(note_id, chunk, vector))
+            await session.flush()
             await session.commit()

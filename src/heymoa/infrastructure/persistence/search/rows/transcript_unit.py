@@ -3,10 +3,13 @@ from typing import Any
 from pgvector.sqlalchemy import Vector
 from sqlalchemy import BigInteger, String, Text
 from sqlalchemy.dialects.postgresql import ARRAY, JSONB
-from sqlalchemy.orm import Mapped, mapped_column
+from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from heymoa.infrastructure.persistence.engine import Base
 from heymoa.infrastructure.persistence.search.embeddings import DIMENSIONS
+from heymoa.infrastructure.persistence.search.rows.transcript_unit_segment import (
+    TranscriptUnitSegmentRecord,
+)
 
 __all__ = ["TranscriptUnitRecord"]
 
@@ -28,3 +31,8 @@ class TranscriptUnitRecord(Base):
     embedding_status: Mapped[str] = mapped_column(Text, default="PENDING")
     candidate_ids: Mapped[list[str]] = mapped_column(ARRAY(Text))
     attributes: Mapped[dict[str, Any]] = mapped_column("metadata", JSONB)
+    segments: Mapped[list[TranscriptUnitSegmentRecord]] = relationship(
+        cascade="all, delete-orphan",
+        passive_deletes=True,
+        order_by="TranscriptUnitSegmentRecord.ordinal",
+    )

@@ -20,6 +20,7 @@ from heymoa.domain.value_objects.live_context import (
     EvidenceRole,
 )
 from heymoa.domain.value_objects.transcript_chunk import TranscriptChunk
+from heymoa.domain.value_objects.transcript_segment import TranscriptSegment as DomainSegment
 from heymoa.infrastructure.persistence.engine import create_engine as create_async_engine
 from heymoa.infrastructure.persistence.engine import create_session_factory
 from heymoa.infrastructure.persistence.search import (
@@ -49,6 +50,12 @@ SEGMENT = parse_tsid("0K9GVJT2C4Q2C")
 
 TAIL = parse_tsid("0K9GVJT2C4Q2F")
 MIDDLE = parse_tsid("0K9GVJT2C4Q2G")
+
+
+def _chunk(body: str) -> TranscriptChunk:
+    return TranscriptChunk(
+        (DomainSegment(segment_id=str(SEGMENT), text=body, start_ms=0, end_ms=1),)
+    )
 
 
 def _unit(
@@ -306,7 +313,7 @@ async def test_CHUNK_행만_있으면_커터가_돌아야_합니다(empty: str) 
     """**스킵 오판이 검색 구멍입니다.** 커터가 만든 행을 실시간 단위로 세면 안 됩니다."""
     engine = create_async_engine(empty, POOL)
     index = PgTranscriptIndex(create_session_factory(engine), _FixedEmbeddings())
-    await index.reindex(str(NOTE), (TranscriptChunk(index=0, text="조각", start_ms=0),))
+    await index.reindex(str(NOTE), (_chunk("조각"),))
     await engine.dispose()
 
     assert await _covered(empty) is False
@@ -324,7 +331,7 @@ async def test_커터가_전량을_다시_쓸_때_실시간_단위를_지웁니�
     engine = create_async_engine(empty, POOL)
     index = PgTranscriptIndex(create_session_factory(engine), _FixedEmbeddings())
 
-    await index.reindex(str(NOTE), (TranscriptChunk(index=0, text="새 조각", start_ms=0),))
+    await index.reindex(str(NOTE), (_chunk("새 조각"),))
     await engine.dispose()
 
     sync = create_engine(empty)

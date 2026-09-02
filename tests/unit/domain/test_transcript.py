@@ -106,11 +106,8 @@ def test_조각이_한도를_넘지_않는다() -> None:
     assert all(len(c.text) <= MAX for c in _chunks(*LONG))
 
 
-def test_조각_번호가_0부터_이어진다() -> None:
-    """`UNIQUE (note_id, chunk_index)`가 이 값에 걸립니다. 비면 재적재가 조용히 중복됩니다."""
-    chunks = _chunks(*LONG)
-
-    assert [c.index for c in chunks] == list(range(len(chunks)))
+def test_조각이_자기를_이루는_발화를_들고_있다() -> None:
+    assert [s.text for s in _chunks("가", "나")[0].segments] == ["가", "나"]
 
 
 def test_혼자_한도를_넘는_발화는_안_자른다() -> None:
