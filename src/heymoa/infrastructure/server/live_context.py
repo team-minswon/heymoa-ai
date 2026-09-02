@@ -14,7 +14,6 @@ from heymoa.application.interfaces.live.errors import (
     LiveContractError,
     LiveRecoveryTransientError,
     LiveRetryableError,
-    LiveSnapshotRequeryError,
     LiveSnapshotStoppedError,
     LiveUnknownApplyResultError,
 )
@@ -24,22 +23,21 @@ from heymoa.domain.value_objects.live_dispatch import ApplyStatus
 from heymoa.infrastructure.server.live_context_mapping import (
     committed_segment,
     input_tsid,
-    parse_payload_hash,
     parse_tsid_body,
     snapshot,
     validate_boundary,
 )
 from heymoa.infrastructure.server.live_context_responses import (
     failure,
-    input_run_key,
+    input_run_id,
     read,
     require_error,
     terminal_error,
 )
 from heymoa.infrastructure.server.schemas.live_context import (
     INT64_MAX,
-    ApplyResponse,
     DiscoveryResponse,
+    RunResponse,
     SegmentsResponse,
     SnapshotResponse,
 )
@@ -53,12 +51,14 @@ _READ_ERROR_CODES: ErrorCodes = {
 }
 _APPLY_ERROR_CODES: ErrorCodes = {
     **_READ_ERROR_CODES,
-    404: frozenset({"NOTE_NOT_FOUND", "CONTEXT_RUN_NOT_FOUND"}),
-    # 같은 runKey 를 다른 노트나 다른 payload 로 부른 것입니다. lane 을 세우는 것은 같지만,
-    # **여기 없으면 진단이 "계약과 다릅니다" 로 나갑니다** — 계약에 있는 코드라서, 보는
-    # 사람이 없는 서버 위반을 찾으러 갑니다.
-    409: frozenset({"CONTEXT_RUN_KEY_NOTE_MISMATCH", "CONTEXT_RUN_KEY_PAYLOAD_MISMATCH"}),
+    404: frozenset({"NOTE_NOT_FOUND"}),
+    # 같은 runId 를 다른 노트로 부른 것입니다. lane 을 세우는 것은 같지만, **여기 없으면
+    # 진단이 "계약과 다릅니다" 로 나갑니다** — 계약에 있는 코드라서, 보는 사람이 없는
+    # 서버 위반을 찾으러 갑니다.
+    409: frozenset({"CONTEXT_RUN_KEY_NOTE_MISMATCH"}),
 }
+_REJECTED_STATUSES = frozenset({ApplyStatus.REJECTED_INVALID})
+"""거절은 200 본문이 아니라 422 로 옵니다. 200 에 이 status 가 실리면 계약이 바뀐 것입니다."""
 
 
 class HttpLiveContext(LiveSource, LiveRuns):
@@ -124,7 +124,7 @@ class HttpLiveContext(LiveSource, LiveRuns):
         note_wire = input_tsid(note_id)
         if not 1 <= from_sequence <= to_sequence <= INT64_MAX:
             raise LiveContractError("snapshot: sequence 범위가 올바르지 않습니다")
-        path = f"/internal/v1/notes/{note_wire}/classification-snapshot"
+        path = f"/internal/v1/notes/{note_wire}/transcript-analysis-snapshot"
         params = {"afterSequence": from_sequence - 1, "toSequence": to_sequence}
         context_from_sequence = None
         if from_sequence > 1:
@@ -138,9 +138,6 @@ class HttpLiveContext(LiveSource, LiveRuns):
         if response.status_code == 404:
             require_error(response, path, "NOTE_NOT_FOUND")
             raise LiveSnapshotStoppedError(f"{path}: note를 찾을 수 없습니다")
-        if response.status_code == 409:
-            require_error(response, path, "CONTEXT_SNAPSHOT_STALE")
-            raise LiveSnapshotRequeryError(f"{path}: snapshot 범위를 다시 조회해야 합니다")
         if response.status_code == 422:
             require_error(response, path, "CONTEXT_SNAPSHOT_RANGE_INVALID")
             raise LiveContractError(f"{path}: snapshot 범위를 server가 거부했습니다")
@@ -169,9 +166,8 @@ class HttpLiveContext(LiveSource, LiveRuns):
 
     async def apply(self, note_id: Tsid, *, run_key: str, payload: bytes) -> ApplyResult:
         note_wire = input_tsid(note_id)
-        run_wire = input_run_key(run_key)
-        payload_hash = parse_payload_hash(payload)
-        path = f"/internal/v1/notes/{note_wire}/classification-runs/{run_wire}"
+        run_wire = input_run_id(run_key)
+        path = f"/internal/v1/notes/{note_wire}/transcript-analysis-runs/{run_wire}"
         try:
             response = await self._client.put(
                 path, content=payload, headers={"Content-Type": "application/json"}
@@ -190,28 +186,23 @@ class HttpLiveContext(LiveSource, LiveRuns):
         body = read(
             response,
             path,
-            ApplyResponse,
+            RunResponse,
             LiveUnknownApplyResultError,
             _APPLY_ERROR_CODES,
         ).data
-        if body.run_key != run_wire:
-            raise LiveContractError(f"{path}: 응답 runKey가 요청과 다릅니다")
-        if body.status in {
-            ApplyStatus.IN_PROGRESS,
-            ApplyStatus.REJECTED_STALE,
-            ApplyStatus.REJECTED_INVALID,
-        }:
+        if body.run_id != run_wire:
+            raise LiveContractError(f"{path}: 응답 runId가 요청과 다릅니다")
+        if body.status is ApplyStatus.IN_PROGRESS or body.status in _REJECTED_STATUSES:
             raise LiveContractError(f"{path}: HTTP 200 status가 apply 계약과 다릅니다")
-        if body.payload_hash != payload_hash:
-            raise LiveContractError(f"{path}: 응답 payloadHash가 요청과 다릅니다")
         return ApplyResult(status=ApplyStatus(body.status))
 
     async def recover(
         self, note_id: Tsid, *, run_key: str, expected_payload_hash: str
     ) -> ApplyResult | None:
+        """같은 runId 의 결과를 되읽습니다. 본문 해시는 계약에서 사라져 대조하지 않습니다."""
         note_wire = input_tsid(note_id)
-        run_wire = input_run_key(run_key)
-        path = f"/internal/v1/notes/{note_wire}/classification-runs/{run_wire}"
+        run_wire = input_run_id(run_key)
+        path = f"/internal/v1/notes/{note_wire}/transcript-analysis-runs/{run_wire}"
         response = await self._get(path, params=None, failure_type=LiveRecoveryTransientError)
         if response.status_code == 404:
             require_error(response, path, "CONTEXT_RUN_NOT_FOUND")
@@ -219,14 +210,10 @@ class HttpLiveContext(LiveSource, LiveRuns):
         terminal = terminal_error(response, path)
         if terminal is not None:
             return terminal
-        body = read(
-            response, path, ApplyResponse, LiveRecoveryTransientError, _READ_ERROR_CODES
-        ).data
-        if body.run_key != run_wire:
-            raise LiveContractError(f"{path}: 응답 runKey가 요청과 다릅니다")
-        if body.payload_hash != expected_payload_hash:
-            raise LiveContractError(f"{path}: 응답 payloadHash가 durable 값과 다릅니다")
-        if body.status in {ApplyStatus.REJECTED_STALE, ApplyStatus.REJECTED_INVALID}:
+        body = read(response, path, RunResponse, LiveRecoveryTransientError, _READ_ERROR_CODES).data
+        if body.run_id != run_wire:
+            raise LiveContractError(f"{path}: 응답 runId가 요청과 다릅니다")
+        if body.status in _REJECTED_STATUSES:
             raise LiveContractError(f"{path}: HTTP 200 status가 recovery 계약과 다릅니다")
         return ApplyResult(status=ApplyStatus(body.status))
 

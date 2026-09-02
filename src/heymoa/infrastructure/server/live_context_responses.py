@@ -8,6 +8,7 @@ from pydantic import BaseModel, ValidationError
 from heymoa.application.dto.live_dispatch import (
     ApplyResult,
 )
+from heymoa.application.identifiers.tsid import validate_tsid_wire
 from heymoa.application.interfaces.live.errors import (
     LiveAuthError,
     LiveContextError,
@@ -20,12 +21,15 @@ from heymoa.infrastructure.server.schemas.live_context import (
 
 type ErrorCodes = Mapping[int, frozenset[str]]
 _TERMINAL_ERROR_STATUSES = {
-    (409, "CONTEXT_SNAPSHOT_STALE"): ApplyStatus.REJECTED_STALE,
     (422, "CONTEXT_APPLY_INVALID"): ApplyStatus.REJECTED_INVALID,
 }
+"""거절은 이 짝 하나입니다. 사유는 서버의 run 행과 로그에만 남고 응답에는 안 실립니다.
+
+APP-547 이 회수 응답에 `rejectionReason` 을 더하면 `terminal_error` 가 그 값을 `failure` 로
+옮기는 자리가 됩니다."""
 
 
-__all__ = ["failure", "input_run_key", "parse", "read", "require_error", "terminal_error"]
+__all__ = ["failure", "input_run_id", "parse", "read", "require_error", "terminal_error"]
 
 
 def read[B: BaseModel](
@@ -54,7 +58,7 @@ def require_error(response: httpx.Response, path: str, expected_code: str) -> No
 
 
 def terminal_error(response: httpx.Response, path: str) -> ApplyResult | None:
-    if response.status_code not in {409, 422}:
+    if response.status_code != 422:
         return None
     code = parse(response, path, AppErrorResponse).error.code
     status = _TERMINAL_ERROR_STATUSES.get((response.status_code, code))
@@ -72,12 +76,9 @@ def failure(path: str, error: BaseException) -> str:
     return f"{path}: {type(error).__name__}"
 
 
-def input_run_key(run_key: str) -> str:
-    if not isinstance(run_key, str) or not 1 <= len(run_key) <= 64:
-        raise LiveContractError("runKey가 opaque wire 계약과 다릅니다")
-    if any(
-        not (character.isascii() and (character.isalnum() or character in "_-"))
-        for character in run_key
-    ):
-        raise LiveContractError("runKey가 opaque wire 계약과 다릅니다")
-    return run_key
+def input_run_id(run_key: str) -> str:
+    """runId 는 URL path 에 나가는 외부 식별자라 TSID 13자입니다 (docs `adr/0001`)."""
+    try:
+        return validate_tsid_wire(run_key)
+    except (TypeError, ValueError) as error:
+        raise LiveContractError("runId가 canonical TSID가 아닙니다") from error

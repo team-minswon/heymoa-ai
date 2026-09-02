@@ -6,10 +6,10 @@ from pydantic.alias_generators import to_camel
 __all__ = [
     "INT64_MAX",
     "AppErrorResponse",
-    "ApplyResponse",
-    "CandidateBody",
     "CommittedSegmentBody",
     "DiscoveryResponse",
+    "ProposalHeadBody",
+    "RunResponse",
     "SegmentsResponse",
     "SnapshotBody",
     "SnapshotResponse",
@@ -17,8 +17,6 @@ __all__ = [
 ]
 
 type TsidWire = Annotated[str, Field(pattern=r"^[0-9A-F][0-9A-HJKMNP-TV-Z]{12}$")]
-type RunKeyWire = Annotated[str, Field(pattern=r"^[A-Za-z0-9_-]{1,64}$")]
-type Sha256Wire = Annotated[str, Field(pattern=r"^[0-9a-f]{64}$")]
 INT64_MIN = -(2**63)
 INT64_MAX = 2**63 - 1
 type Int64Wire = Annotated[int, Field(ge=INT64_MIN, le=INT64_MAX)]
@@ -112,9 +110,10 @@ class TranscriptBatchBody(StrictServerBody):
     segments: Annotated[tuple[TranscriptSegmentBody, ...], Field(min_length=1)]
 
 
-class CandidateBody(StrictServerBody):
-    candidate_id: TsidWire
-    ordinal: PositiveInt64Wire
+class ProposalHeadBody(StrictServerBody):
+    """명제의 현재 판입니다. 모델에게 보여줄 번호는 여기 없고 우리가 매깁니다."""
+
+    proposal_id: TsidWire
     revision: PositiveInt64Wire
     kind: Literal[
         "AGENDA", "DECISION", "ACTION_ITEM", "ISSUE", "QUESTION", "STATUS_REPORT", "INSIGHT"
@@ -127,26 +126,24 @@ class CandidateBody(StrictServerBody):
     ai_semantic_revision_count: NonNegativeInt64Wire
 
     @model_validator(mode="after")
-    def validate_close_reason(self) -> "CandidateBody":
+    def validate_close_reason(self) -> "ProposalHeadBody":
         if self.status == "OPEN" and self.close_reason is not None:
-            raise ValueError("열린 candidate에는 closeReason이 없어야 합니다")
+            raise ValueError("열린 명제에는 closeReason이 없어야 합니다")
         if self.status == "CLOSED" and self.close_reason is None:
-            raise ValueError("닫힌 candidate에는 closeReason이 있어야 합니다")
+            raise ValueError("닫힌 명제에는 closeReason이 있어야 합니다")
         if self.close_reason == "RESOLVED" and self.kind != "QUESTION":
             raise ValueError("QUESTION만 RESOLVED로 닫을 수 있습니다")
         return self
 
 
 class SnapshotBody(StrictServerBody):
-    schema_version: Literal[1]
-    snapshot_key: Sha256Wire
     note_id: TsidWire
     meeting_ended: bool
     max_sequence: NonNegativeInt64Wire
     boundary_sequence: NonNegativeInt64Wire | None
     batch: TranscriptBatchBody
     before_sequence: tuple[TranscriptSegmentBody, ...]
-    candidates: tuple[CandidateBody, ...]
+    proposals: tuple[ProposalHeadBody, ...]
 
 
 class SnapshotResponse(StrictServerBody):
@@ -155,16 +152,15 @@ class SnapshotResponse(StrictServerBody):
     error: None
 
 
-class ApplyBody(StrictServerBody):
-    run_key: RunKeyWire
-    payload_hash: Sha256Wire
-    conflicting_payload_hash: Sha256Wire | None
+class RunBody(StrictServerBody):
+    """apply 와 회수가 같은 모양을 돌려줍니다. 거절된 run 은 200 이 아니라 422 로 옵니다."""
+
+    run_id: TsidWire
     status: Literal[
         "IN_PROGRESS",
         "APPLIED",
         "PARTIAL_RECORDED",
         "REJECTED_OUTPUT",
-        "REJECTED_STALE",
         "REJECTED_INVALID",
     ]
     applied_operation_count: Annotated[NonNegativeInt64Wire, Field(le=7)]
@@ -172,7 +168,7 @@ class ApplyBody(StrictServerBody):
     applied_at: AwareDatetime | None
 
 
-class ApplyResponse(StrictServerBody):
+class RunResponse(StrictServerBody):
     success: Literal[True]
-    data: ApplyBody
+    data: RunBody
     error: None

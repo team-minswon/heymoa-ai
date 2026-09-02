@@ -13,9 +13,9 @@ SEGMENT_ID = "0K9GVJT2C4Q2B"
 CANDIDATE_ID = "0K9GVJT2C4Q2C"
 RUN_KEY = "0K9GVJT2C4Q2D"
 PAYLOAD_HASH = "a" * 64
-SNAPSHOT_KEY = "b" * 64
+"""wire 에서 사라진 값입니다. `recover` 의 port 인자에만 남아 있어 아무 문자열이나 됩니다."""
 TOKEN = "internal-token"  # noqa: S105
-PAYLOAD = b'{"payloadHash":"' + PAYLOAD_HASH.encode() + b'","text":"\xe1\x84\x80\xe1\x85\xa1"}'
+PAYLOAD = b'{"drops":[],"text":"\xe1\x84\x80\xe1\x85\xa1"}'
 type Handler = Callable[[httpx.Request], httpx.Response]
 type Call = Callable[[HttpLiveContext], Awaitable[object]]
 
@@ -57,8 +57,6 @@ SEGMENTS: dict[str, Any] = {
 SNAPSHOT: dict[str, Any] = {
     "success": True,
     "data": {
-        "schemaVersion": 1,
-        "snapshotKey": SNAPSHOT_KEY,
         "noteId": NOTE_ID,
         "meetingEnded": True,
         "maxSequence": 2,
@@ -85,10 +83,9 @@ SNAPSHOT: dict[str, Any] = {
                 "endedAtMs": 1500,
             }
         ],
-        "candidates": [
+        "proposals": [
             {
-                "candidateId": CANDIDATE_ID,
-                "ordinal": 1,
+                "proposalId": CANDIDATE_ID,
                 "revision": 1,
                 "kind": "DECISION",
                 "status": "OPEN",
@@ -104,13 +101,11 @@ SNAPSHOT: dict[str, Any] = {
 }
 
 
-def apply_response(status: str = "APPLIED", *, run_key: str = RUN_KEY) -> dict[str, Any]:
+def apply_response(status: str = "APPLIED", *, run_id: str = RUN_KEY) -> dict[str, Any]:
     return {
         "success": True,
         "data": {
-            "runKey": run_key,
-            "payloadHash": PAYLOAD_HASH,
-            "conflictingPayloadHash": None,
+            "runId": run_id,
             "status": status,
             "appliedOperationCount": 1 if status == "APPLIED" else 0,
             "appliedSemanticUnitCount": 1 if status == "APPLIED" else 0,

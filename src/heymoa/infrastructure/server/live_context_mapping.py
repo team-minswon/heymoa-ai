@@ -1,6 +1,7 @@
-import json
+import hashlib
 from datetime import UTC
 
+from heymoa.application.dto.live import Proposal, Utterance
 from heymoa.application.dto.live_context import (
     CandidateHead,
     ClassificationSnapshot,
@@ -11,8 +12,8 @@ from heymoa.application.identifiers.tsid import Tsid, parse_tsid, validate_tsid_
 from heymoa.application.interfaces.live.errors import LiveContractError
 from heymoa.domain.value_objects.live_context import CandidateKind, CandidateStatus, CloseReason
 from heymoa.infrastructure.server.schemas.live_context import (
-    CandidateBody,
     CommittedSegmentBody,
+    ProposalHeadBody,
     SnapshotBody,
     TranscriptSegmentBody,
 )
@@ -20,9 +21,10 @@ from heymoa.infrastructure.server.schemas.live_context import (
 __all__ = [
     "committed_segment",
     "input_tsid",
-    "parse_payload_hash",
     "parse_tsid_body",
+    "proposal",
     "snapshot",
+    "utterance",
     "validate_boundary",
 ]
 
@@ -39,14 +41,6 @@ def parse_tsid_body(value: str, path: str) -> Tsid:
         return parse_tsid(value)
     except (TypeError, ValueError) as error:
         raise LiveContractError(_failure(path, error)) from error
-
-
-def parse_payload_hash(payload: bytes) -> str:
-    try:
-        body = json.loads(payload)
-        return _sha256(body["payloadHash"])
-    except (KeyError, TypeError, ValueError, json.JSONDecodeError) as error:
-        raise LiveContractError("apply payloadHash가 계약과 다릅니다") from error
 
 
 def validate_boundary(
@@ -71,6 +65,29 @@ def committed_segment(body: CommittedSegmentBody, path: str) -> CommittedSegment
     )
 
 
+def utterance(body: TranscriptSegmentBody, path: str) -> Utterance:
+    """snapshot 의 발화 한 줄을 표준 모양으로 옮깁니다. 앞 맥락이든 이번 배치든 같습니다."""
+    return Utterance(
+        segment_id=parse_tsid_body(body.segment_id, path),
+        sequence=body.sequence,
+        text=body.text,
+        started_at_ms=body.started_at_ms,
+    )
+
+
+def proposal(body: ProposalHeadBody, path: str) -> Proposal:
+    """명제의 현재 판을 표준 모양으로 옮깁니다. `closeReason` 은 계약의 것이라 여기서 끝납니다."""
+    return Proposal(
+        id=parse_tsid_body(body.proposal_id, path),
+        revision=body.revision,
+        kind=CandidateKind(body.kind),
+        content=body.content,
+        closed=body.status == CandidateStatus.CLOSED,
+        created_sequence=body.created_sequence,
+        last_evidence_sequence=body.last_evidence_sequence,
+    )
+
+
 def snapshot(
     body: SnapshotBody, path: str, *, context_from_sequence: int | None
 ) -> ClassificationSnapshot:
@@ -78,9 +95,13 @@ def snapshot(
 
     계약이 required nullable이라, 안 넘기는 호출자가 생기면 조용히 `null`이 되는 대신
     드러나야 합니다.
+
+    `snapshot_key` 와 `ordinal` 은 계약에서 사라졌습니다. 안쪽 타입이 아직 요구해서
+    응답 바이트의 sha256 과 목록 순서로 채웁니다 — `ClassificationSnapshot`·`CandidateHead`
+    가 걷히면 같이 지웁니다.
     """
     return ClassificationSnapshot(
-        snapshot_key=body.snapshot_key,
+        snapshot_key=hashlib.sha256(body.model_dump_json().encode()).hexdigest(),
         note_id=parse_tsid_body(body.note_id, path),
         meeting_ended=body.meeting_ended,
         max_sequence=body.max_sequence,
@@ -90,7 +111,9 @@ def snapshot(
         context_from_sequence=context_from_sequence,
         batch=tuple(_segment(item, path) for item in body.batch.segments),
         before_sequence=tuple(_segment(item, path) for item in body.before_sequence),
-        candidates=tuple(_candidate(item, path) for item in body.candidates),
+        candidates=tuple(
+            _candidate(item, ordinal, path) for ordinal, item in enumerate(body.proposals, 1)
+        ),
     )
 
 
@@ -103,10 +126,10 @@ def _segment(body: TranscriptSegmentBody, path: str) -> SnapshotSegment:
     )
 
 
-def _candidate(body: CandidateBody, path: str) -> CandidateHead:
+def _candidate(body: ProposalHeadBody, ordinal: int, path: str) -> CandidateHead:
     return CandidateHead(
-        candidate_id=parse_tsid_body(body.candidate_id, path),
-        ordinal=body.ordinal,
+        candidate_id=parse_tsid_body(body.proposal_id, path),
+        ordinal=ordinal,
         revision=body.revision,
         kind=CandidateKind(body.kind),
         status=CandidateStatus(body.status),
@@ -116,14 +139,6 @@ def _candidate(body: CandidateBody, path: str) -> CandidateHead:
         last_evidence_sequence=body.last_evidence_sequence,
         ai_semantic_revision_count=body.ai_semantic_revision_count,
     )
-
-
-def _sha256(value: object) -> str:
-    if not isinstance(value, str) or len(value) != 64:
-        raise ValueError("SHA-256 문자열이 아닙니다")
-    if any(character not in "0123456789abcdef" for character in value):
-        raise ValueError("SHA-256 문자열이 아닙니다")
-    return value
 
 
 def _failure(path: str, error: BaseException) -> str:
