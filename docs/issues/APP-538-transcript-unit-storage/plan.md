@@ -48,7 +48,10 @@
 
 ### 1. 마이그레이션과 행 모델 분리
 
-- 바꾸는 것: `0010` 마이그레이션. `rows.py` 를 표별 파일로 나눈다 — 덩어리 · 발화 · 후보 색인. 후보 색인은 6칸으로 줄이고 계약 어휘로 개명한다
+- 바꾸는 것: `0010` 마이그레이션. `rows.py` 를 표별 파일로 나눈다 — 덩어리 · 세그먼트 · 후보 색인. 매핑 클래스의 접미사를 `Row` 에서 `Record` 로 바꾼다(`Entity` 는 `domain/entities/` 와 부딪힌다)
+- **후보 색인은 여기서 안 건드린다.** 칸을 지우면 질의가 없어진 칸을 읽어 5단계까지 깨진 채로 간다 — 줄이는 것과 질의를 옮기는 것은 같은 단계여야 한다
+- **`metadata` 키를 지우지 않는다.** 컬럼으로 복사만 한다. 읽는 쪽은 4단계에서 옮겨가므로 그 전에 지우면 옛 행의 시각이 0 으로 나온다
+- `chunk_index` 는 승격이 아니라 삭제 대상이다. 읽는 곳이 0 이라 컬럼을 만들지 않는다. `run_key` 는 8단계가 쓰므로 컬럼으로 올린다
 - 새 상수: 없다. 식별자 폭은 기존 세 표의 값을 따른다
 - 검증: `uv run pytest tests/integration/test_migrations.py` · `uv run lint-imports --cache-dir .cache/import-linter`
 - 되돌리기: 이 커밋만 revert 하면 원상복구된다. **`downgrade` 를 실제로 한 번 돌려 값이 돌아오는지 본다** — 여기서 안 보면 뒤 단계에서 못 되돌린다
@@ -69,14 +72,14 @@
 
 ### 4. 읽는 쪽을 새 컬럼으로
 
-- 바꾸는 것: 두 검색 레인이 `start_ms` 컬럼을 읽는다. 커버리지 판정이 자식 표를 본다
+- 바꾸는 것: 두 검색 레인이 `start_ms` 컬럼을 읽는다. 커버리지 판정이 자식 표를 본다. **그 판정이 옮겨간 뒤 `segment_ids` 배열을 지운다** — 정본이 둘인 기간이 2~3단계뿐이다
 - 새 상수: 없다
 - 검증: `uv run pytest tests/integration/test_trigram_search.py tests/unit/infrastructure/persistence`
 - 되돌리기: 된다. 여기까지가 저장 구조 재편이고 동작은 그대로여야 한다. **같은 질의가 이전과 같은 결과를 내는지 이 단계에서 대조한다**
 
-### 5. 후보 색인 축소
+### 5. 후보 색인 축소와 개명
 
-- 바꾸는 것: `context_index.py` 에서 안 읽는 칸과 스냅샷이 실어 오는 칸을 지운다. `evidence` 병합 SQL 과 `_fresh` 의 밀림 대조가 같이 사라진다. `retrieve` 의 순위 조인 키를 후보 식별자로 옮긴다. 식별자 축은 스냅샷 값으로 잰다
+- 바꾸는 것: 마이그레이션으로 후보 색인을 6칸으로 줄이고 표 이름과 식별자를 계약 어휘(`proposal`)에 맞춘다. 같은 단계에서 `context_index.py` 의 안 읽는 칸과 스냅샷이 실어 오는 칸을 지운다. `evidence` 병합 SQL 과 `_fresh` 의 밀림 대조가 같이 사라진다. `retrieve` 의 순위 조인 키를 후보 식별자로 옮긴다. 식별자 축은 스냅샷 값으로 잰다
 - 새 상수: 없다
 - 검증: `uv run pytest tests/integration/test_context_index.py tests/unit/infrastructure/agent/live`
 - 되돌리기: 된다
