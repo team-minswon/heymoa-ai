@@ -2,16 +2,16 @@ import hashlib
 from datetime import UTC
 
 from heymoa.application.dto.live import Proposal, Utterance
+from heymoa.application.dto.live.segments import CommittedSegment
 from heymoa.application.dto.live_context import (
     CandidateHead,
     ClassificationSnapshot,
     SnapshotSegment,
 )
-from heymoa.application.dto.live_segments import CommittedSegment
 from heymoa.application.identifiers.tsid import Tsid, parse_tsid, validate_tsid_wire
 from heymoa.application.interfaces.live.errors import LiveContractError
-from heymoa.domain.value_objects.live_context import CloseReason, ProposalKind, ProposalStatus
-from heymoa.infrastructure.server.schemas.live_context import (
+from heymoa.domain.value_objects.proposal import CloseReason, ProposalKind, ProposalStatus
+from heymoa.infrastructure.server.schemas.live import (
     CommittedSegmentBody,
     ProposalHeadBody,
     SnapshotBody,

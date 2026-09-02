@@ -3,9 +3,9 @@ from typing import cast
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from heymoa.application.dto.live_dispatch import PreparedAttempt
+from heymoa.application.dto.live.dispatch import PreparedAttempt
 from heymoa.application.identifiers.tsid import Tsid
-from heymoa.infrastructure.persistence.live_context.rows import (
+from heymoa.infrastructure.persistence.live.rows import (
     LiveContextAttemptRecord,
     LiveContextProgressRecord,
 )

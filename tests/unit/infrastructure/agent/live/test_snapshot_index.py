@@ -14,11 +14,11 @@ from heymoa.application.dto.live_context import (
     SnapshotSegment,
 )
 from heymoa.application.identifiers.tsid import parse_tsid
-from heymoa.application.interfaces.context_index import ShortlistProbe
 from heymoa.application.interfaces.live.tokenizer import TokenCodec
+from heymoa.application.interfaces.proposal_index import ShortlistProbe
 from heymoa.application.policies.classification import ClassificationPolicy
 from heymoa.application.services.live.retrieval import retrieve
-from heymoa.domain.value_objects.live_context import ProposalKind, ProposalStatus
+from heymoa.domain.value_objects.proposal import ProposalKind, ProposalStatus
 from heymoa.infrastructure.agent.live.inputs.context import snapshot_proposals
 from tests.doubles.ports import SnapshotShortlistIndex
 

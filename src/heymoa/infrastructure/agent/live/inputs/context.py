@@ -13,7 +13,7 @@ from heymoa.application.dto.live_context import (
     SnapshotSegment,
 )
 from heymoa.application.interfaces.live.tokenizer import TokenCodec
-from heymoa.domain.value_objects.live_context import ProposalStatus
+from heymoa.domain.value_objects.proposal import ProposalStatus
 
 __all__ = ["build_input", "snapshot_proposals"]
 

@@ -13,7 +13,7 @@ from heymoa.application.identifiers.tsid import parse_tsid
 from heymoa.domain.value_objects.live_dispatch import LaneStatus
 from heymoa.infrastructure.persistence.engine import create_engine as create_async_engine
 from heymoa.infrastructure.persistence.engine import create_session_factory
-from heymoa.infrastructure.persistence.live_context.feed import PgLiveFeedProgress
+from heymoa.infrastructure.persistence.live.feed import PgLiveFeedProgress
 from tests.factories.policies import POOL
 
 NOTE = parse_tsid("0K9GVJT2C4Q2A")

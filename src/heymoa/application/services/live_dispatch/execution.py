@@ -3,12 +3,12 @@ from collections import Counter
 from collections.abc import Callable
 from datetime import datetime
 
-from heymoa.application.dto.live_context import ClassificationResult, ClassificationSnapshot
-from heymoa.application.dto.live_dispatch import PreparedAttempt
-from heymoa.application.dto.live_transitions import (
+from heymoa.application.dto.live.dispatch import PreparedAttempt
+from heymoa.application.dto.live.transitions import (
     BoundaryTransition,
     PreparedTransition,
 )
+from heymoa.application.dto.live_context import ClassificationResult, ClassificationSnapshot
 from heymoa.application.identifiers.tsid import Tsid
 from heymoa.application.interfaces.live.classifier import ContextClassifier
 from heymoa.application.interfaces.live.errors import (
@@ -23,20 +23,19 @@ from heymoa.application.interfaces.live.progress import LiveProgressRepository
 from heymoa.application.interfaces.live.runs import LiveRuns
 from heymoa.application.interfaces.transcript_units import BatchUnit, TranscriptUnits
 from heymoa.application.policies.runtime import LiveLanePolicy
+from heymoa.application.services.live_dispatch.attempt import ExpectedSnapshot, PendingAttempt
 from heymoa.application.services.live_dispatch.deadlines import (
     CycleIntent,
     CycleRunner,
     Deadline,
 )
-from heymoa.application.services.live_dispatch.models import (
+from heymoa.application.services.live_dispatch.outcomes import OutcomeWriter
+from heymoa.application.services.live_dispatch.reports import (
     DispatchExecutionReport,
     DispatchTimings,
-    ExpectedSnapshot,
-    PendingAttempt,
     ShortlistReport,
     execution_report,
 )
-from heymoa.application.services.live_dispatch.outcomes import OutcomeWriter
 from heymoa.application.services.live_dispatch.validation import validate_snapshot
 from heymoa.domain.value_objects.live_dispatch import AttemptStatus, LaneStatus
 
@@ -76,7 +75,7 @@ class AttemptExecutor:
         expected: ExpectedSnapshot,
         timings: DispatchTimings,
     ) -> DispatchExecutionReport:
-        intent = CycleIntent(self._outcomes.timeout_retry(pending))
+        intent = CycleIntent(self._outcomes.timeout_retry_transition(pending))
         result: AttemptStatus | None = None
 
         async def action(current: CycleIntent) -> None:
@@ -196,7 +195,7 @@ class AttemptExecutor:
         timings: DispatchTimings,
     ) -> ClassificationSnapshot | None:
         try:
-            intent.transition = self._outcomes.timeout_retry(pending)
+            intent.transition = self._outcomes.timeout_retry_transition(pending)
             with timings.measure("snapshot_ms", self._monotonic):
                 snapshot = await self._runs.snapshot(
                     pending.note_id,
@@ -208,8 +207,8 @@ class AttemptExecutor:
             return snapshot
         except LiveSnapshotRequeryError as error:
             if pending.retry_count:
-                await self._outcomes.terminal(
-                    pending.durable_retry(), AttemptStatus.STALE, error, None, intent
+                await self._outcomes.record_terminal(
+                    pending.as_durable_retry(), AttemptStatus.STALE, error, None, intent
                 )
             else:
                 intent.transition = None
@@ -243,7 +242,7 @@ class AttemptExecutor:
     ) -> tuple[ClassificationResult, datetime, datetime] | None:
         started_at = _milliseconds(self._clock())
         try:
-            intent.transition = self._outcomes.timeout_retry(pending)
+            intent.transition = self._outcomes.timeout_retry_transition(pending)
             with timings.measure("model_ms", self._monotonic):
                 result = await self._classifier.classify(
                     snapshot,
@@ -281,7 +280,7 @@ class AttemptExecutor:
         timings: DispatchTimings,
     ) -> PreparedAttempt | None:
         try:
-            intent.transition = self._outcomes.timeout_retry(pending)
+            intent.transition = self._outcomes.timeout_retry_transition(pending)
             with timings.measure("payload_prepare_ms", self._monotonic):
                 prepared = await self._writer.prepare(
                     snapshot,
@@ -290,7 +289,7 @@ class AttemptExecutor:
                     run_started_at=started_at,
                     run_completed_at=completed_at,
                 )
-            return pending.prepared(snapshot, prepared)
+            return pending.as_prepared(snapshot, prepared)
         except TimeoutError:
             raise
         except Exception as error:  # noqa: BLE001

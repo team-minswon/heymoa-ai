@@ -28,7 +28,8 @@ from heymoa.application.dto.live_context import (
 )
 from heymoa.application.policies.classification import ClassificationPolicy
 from heymoa.application.policies.nodes import Effort
-from heymoa.domain.value_objects.live_context import CitationRole, Operation, ProposalKind
+from heymoa.domain.value_objects.change import CitationRole, Operation
+from heymoa.domain.value_objects.proposal import ProposalKind
 from heymoa.infrastructure.agent.live.classifier import build_live_context_classifier
 from heymoa.infrastructure.agent.live.inputs.vectors import QueryVectors
 from heymoa.infrastructure.config.settings import LlmSettings
@@ -518,7 +519,7 @@ def _live_classifier(
     것 자체는 팔로 쓸 수 있으므로 인자로 둡니다. 다만 기본은 배포와 같습니다.
 
     **색인은 snapshot 이 대신합니다.** replay 에는 후보 피드도 DB 도 없어서, 진짜
-    `PgContextIndex` 를 끼우면 색인이 빈 채로 신선도 판정이 후보를 전부 뺍니다 — 여기서
+    `PgProposalIndex` 를 끼우면 색인이 빈 채로 신선도 판정이 후보를 전부 뺍니다 — 여기서
     나오는 것은 축의 상대 순위가 아니라 왕복 시간과 모델 출력입니다.
 
     분류기 하나를 세션들이 나눠 쓰므로 대역도 하나입니다. **회의별로 갈라 담는 것이

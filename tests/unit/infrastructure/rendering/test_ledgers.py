@@ -4,11 +4,7 @@ import pytest
 
 from heymoa.domain.entities.analysis import SourceCandidate
 from heymoa.domain.entities.ledger import CandidateLedger, LedgerCandidate
-from heymoa.domain.value_objects.live_context import (
-    CloseReason,
-    ProposalKind,
-    ProposalStatus,
-)
+from heymoa.domain.value_objects.proposal import CloseReason, ProposalKind, ProposalStatus
 from heymoa.infrastructure.rendering import ledgers
 
 

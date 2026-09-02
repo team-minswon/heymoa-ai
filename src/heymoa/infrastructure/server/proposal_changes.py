@@ -14,14 +14,10 @@ from heymoa.application.interfaces.live.errors import (
 )
 from heymoa.application.interfaces.live.feed import ProposalChangeFeed
 from heymoa.application.policies.runtime import FEED_PAGE_MAX_LIMIT
-from heymoa.domain.value_objects.live_context import (
-    CitationRole,
-    CloseReason,
-    ProposalKind,
-    ProposalStatus,
-)
-from heymoa.infrastructure.server.live_context_mapping import input_tsid, parse_tsid_body
-from heymoa.infrastructure.server.live_context_responses import failure, read, require_error
+from heymoa.domain.value_objects.change import CitationRole
+from heymoa.domain.value_objects.proposal import CloseReason, ProposalKind, ProposalStatus
+from heymoa.infrastructure.server.live_mapping import input_tsid, parse_tsid_body
+from heymoa.infrastructure.server.live_responses import failure, read, require_error
 from heymoa.infrastructure.server.schemas.envelope import SuccessResponse
 from heymoa.infrastructure.server.schemas.proposal_changes import (
     FeedChangeBody,

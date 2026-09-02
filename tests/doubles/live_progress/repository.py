@@ -1,7 +1,7 @@
 from dataclasses import replace
 
-from heymoa.application.dto.live_dispatch import LiveNoteState, LiveProgress, PreparedAttempt
-from heymoa.application.dto.live_transitions import DurableTransition
+from heymoa.application.dto.live.dispatch import LiveNoteState, LiveProgress, PreparedAttempt
+from heymoa.application.dto.live.transitions import DurableTransition
 from heymoa.application.identifiers.tsid import Tsid
 from heymoa.application.interfaces.live.progress import LiveProgressRepository
 from heymoa.domain.value_objects.live_dispatch import AttemptStatus, LaneStatus

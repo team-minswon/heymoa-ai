@@ -3,11 +3,7 @@ from typing import Protocol
 from unicodedata import normalize
 
 from heymoa.application.dto.live_context import CandidateHead, ClassificationSnapshot
-from heymoa.domain.value_objects.live_context import (
-    CloseReason,
-    ProposalKind,
-    ProposalStatus,
-)
+from heymoa.domain.value_objects.proposal import CloseReason, ProposalKind, ProposalStatus
 
 _SHA256 = re.compile(r"^[0-9a-f]{64}$")
 

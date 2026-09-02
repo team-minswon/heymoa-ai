@@ -1,9 +1,6 @@
-from heymoa.domain.value_objects.live_context import (
-    CitationRole,
+from heymoa.domain.value_objects.change import CitationRole, DropReason, LineSource, Operation
+from heymoa.domain.value_objects.proposal import (
     CloseReason,
-    DropReason,
-    LineSource,
-    Operation,
     ProposalKind,
     ProposalStatus,
     SelectionChannel,

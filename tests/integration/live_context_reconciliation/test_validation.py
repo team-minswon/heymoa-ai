@@ -2,8 +2,8 @@ from dataclasses import replace
 
 import pytest
 
-from heymoa.application.dto.live_dispatch import PreparedAttempt
-from heymoa.application.dto.live_transitions import (
+from heymoa.application.dto.live.dispatch import PreparedAttempt
+from heymoa.application.dto.live.transitions import (
     PreparedTransition,
     RetryFailureTransition,
     TerminalTransition,

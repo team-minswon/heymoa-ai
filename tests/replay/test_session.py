@@ -14,12 +14,9 @@ from heymoa.application.dto.live_context import (
     ClassificationSnapshot,
     validate_snapshot,
 )
+from heymoa.domain.value_objects.change import CitationRole, Operation
 from heymoa.domain.value_objects.live_batching import BatchGate
-from heymoa.domain.value_objects.live_context import (
-    CitationRole,
-    Operation,
-    ProposalKind,
-)
+from heymoa.domain.value_objects.proposal import ProposalKind
 from heymoa.infrastructure.llm.tokenizer import TiktokenCodec
 from tests.replay.session import Utterance, replay_session
 

@@ -3,7 +3,7 @@ from collections.abc import Awaitable, Callable
 
 import pytest
 
-from heymoa.application.services.live_dispatch.models import DispatchTickReport
+from heymoa.application.services.live_dispatch.reports import DispatchTickReport
 from heymoa.infrastructure.workers.live_dispatch import LiveDispatchWorker
 
 

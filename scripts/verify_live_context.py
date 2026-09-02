@@ -54,13 +54,8 @@ from heymoa.application.interfaces.live.classifier import ContextClassifier
 from heymoa.domain.entities.analysis import AnalysisResult
 from heymoa.domain.entities.ledger import CandidateLedger, LedgerCandidate, LedgerEvidence
 from heymoa.domain.entities.transcript import Transcript, TranscriptSegment
-from heymoa.domain.value_objects.live_context import (
-    CitationRole,
-    CloseReason,
-    Operation,
-    ProposalKind,
-    ProposalStatus,
-)
+from heymoa.domain.value_objects.change import CitationRole, Operation
+from heymoa.domain.value_objects.proposal import CloseReason, ProposalKind, ProposalStatus
 from heymoa.domain.value_objects.speaker_state import SpeakerState
 from heymoa.infrastructure.agent.analysis.analyzer import LangGraphAnalyzer
 from heymoa.infrastructure.agent.live.classifier import build_live_context_classifier

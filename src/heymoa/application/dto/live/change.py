@@ -3,7 +3,8 @@ from dataclasses import dataclass
 from heymoa.application.dto.json_value import JsonValue
 from heymoa.application.dto.live.citation import Citation
 from heymoa.application.dto.live.proposal import Proposal
-from heymoa.domain.value_objects.live_context import DropReason, Operation, ProposalKind
+from heymoa.domain.value_objects.change import DropReason, Operation
+from heymoa.domain.value_objects.proposal import ProposalKind
 
 __all__ = ["Change", "ChangeResult", "Dropped"]
 

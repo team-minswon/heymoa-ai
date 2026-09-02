@@ -29,18 +29,18 @@ from heymoa.infrastructure.observability.live_dispatch import LiveDispatchObserv
 from heymoa.infrastructure.observability.proposal_changes import ProposalChangeObserver
 from heymoa.infrastructure.persistence.analysis_archive import PgAnalysisArchive
 from heymoa.infrastructure.persistence.engine import create_session_factory
-from heymoa.infrastructure.persistence.live_context import PgLiveProgressRepository
-from heymoa.infrastructure.persistence.live_context.feed import PgLiveFeedProgress
+from heymoa.infrastructure.persistence.live import PgLiveProgressRepository
+from heymoa.infrastructure.persistence.live.feed import PgLiveFeedProgress
 from heymoa.infrastructure.persistence.locks import PgSingleFlight, PgTurnLock
 from heymoa.infrastructure.persistence.search import (
-    PgContextIndex,
+    PgProposalIndex,
     PgTranscriptIndex,
     PgTranscriptUnits,
 )
 from heymoa.infrastructure.policies.loading import Policies
+from heymoa.infrastructure.server.apply_request import JsonApplyRequestWriter
 from heymoa.infrastructure.server.context_source import HttpContextSource
-from heymoa.infrastructure.server.live_context import HttpLiveContext
-from heymoa.infrastructure.server.live_context_payload import JsonApplyRequestWriter
+from heymoa.infrastructure.server.live_client import HttpLiveClient
 from heymoa.infrastructure.server.notifier import HttpAnalysisNotifier
 from heymoa.infrastructure.server.proposal_changes import HttpProposalChangeFeed
 from heymoa.infrastructure.tools import default_catalog
@@ -59,7 +59,7 @@ def live_dispatch(
     tokenizer: TiktokenCodec,
 ) -> LiveDispatchWorker:
     lane = policies.lane
-    remote = HttpLiveContext(server, policies.live.max_context_segments)
+    remote = HttpLiveClient(server, policies.live.max_context_segments)
     session_factory = create_session_factory(engine)
     service = LiveDispatchService(
         remote,
@@ -87,7 +87,7 @@ def proposal_changes(
     service = ProposalChangeService(
         HttpProposalChangeFeed(server),
         PgLiveFeedProgress(session_factory),
-        PgContextIndex(
+        PgProposalIndex(
             session_factory,
             build_embeddings_source(settings, policies),
             policies.indexing.revival_batches,

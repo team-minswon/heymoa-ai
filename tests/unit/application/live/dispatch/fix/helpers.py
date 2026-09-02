@@ -1,8 +1,8 @@
 from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
 
-from heymoa.application.dto.live_dispatch import MeetingDiscovery
-from heymoa.application.dto.live_segments import SegmentPage
+from heymoa.application.dto.live.dispatch import MeetingDiscovery
+from heymoa.application.dto.live.segments import SegmentPage
 from heymoa.application.identifiers.tsid import Tsid
 from heymoa.application.interfaces.live.source import LiveSource
 from heymoa.application.interfaces.locking import SingleFlight

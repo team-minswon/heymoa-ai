@@ -5,7 +5,7 @@ from collections.abc import Mapping
 import httpx
 from pydantic import BaseModel, ValidationError
 
-from heymoa.application.dto.live_dispatch import (
+from heymoa.application.dto.live.dispatch import (
     ApplyResult,
 )
 from heymoa.application.identifiers.tsid import validate_tsid_wire

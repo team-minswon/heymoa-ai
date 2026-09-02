@@ -4,7 +4,7 @@ from typing import Any, cast
 from opentelemetry.metrics import Meter
 
 from heymoa.application.identifiers.tsid import parse_tsid
-from heymoa.application.services.live_dispatch.models import (
+from heymoa.application.services.live_dispatch.reports import (
     DispatchNoteReport,
     DispatchTickReport,
     DispatchTimings,

@@ -5,7 +5,7 @@ from typing import NamedTuple
 
 from heymoa.domain.entities.analysis import SourceCandidate
 from heymoa.domain.entities.ledger import CandidateLedger, LedgerCandidate
-from heymoa.domain.value_objects.live_context import CloseReason
+from heymoa.domain.value_objects.proposal import CloseReason
 
 __all__ = ["Rendered", "markdown"]
 

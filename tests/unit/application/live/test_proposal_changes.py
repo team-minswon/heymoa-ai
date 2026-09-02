@@ -18,10 +18,6 @@ from heymoa.application.dto.proposal_changes import (
     ProposalChangePage,
 )
 from heymoa.application.identifiers.tsid import Tsid, parse_tsid
-from heymoa.application.interfaces.context_index import (
-    ContextIndex,
-    EmbeddingFill,
-)
 from heymoa.application.interfaces.live.errors import (
     LiveAuthError,
     LiveContractError,
@@ -33,13 +29,14 @@ from heymoa.application.interfaces.live.feed import (
     LiveFeedProgress,
     ProposalChangeFeed,
 )
-from heymoa.application.services.proposal_changes import ProposalChangeService
-from heymoa.domain.value_objects.live_context import (
-    CitationRole,
-    ProposalKind,
-    ProposalStatus,
+from heymoa.application.interfaces.proposal_index import (
+    EmbeddingFill,
+    ProposalIndex,
 )
+from heymoa.application.services.proposal_changes import ProposalChangeService
+from heymoa.domain.value_objects.change import CitationRole
 from heymoa.domain.value_objects.live_dispatch import LaneStatus
+from heymoa.domain.value_objects.proposal import ProposalKind, ProposalStatus
 from heymoa.infrastructure.policies.loading import load_policies
 
 NOTE = parse_tsid("0K9GVJT2C4Q2A")
@@ -123,7 +120,7 @@ class _FakeCursors(LiveFeedProgress):
         self.saved.append((note_id, cursor))
 
 
-class _FakeIndex(ContextIndex):
+class _FakeIndex(ProposalIndex):
     def __init__(
         self,
         embedded: int = 0,

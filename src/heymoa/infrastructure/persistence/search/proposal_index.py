@@ -10,20 +10,20 @@ from sqlalchemy.sql.elements import TextClause
 
 from heymoa.application.dto.proposal_changes import FeedRevision
 from heymoa.application.identifiers.tsid import Tsid, parse_tsid
-from heymoa.application.interfaces.context_index import (
-    ContextIndex,
+from heymoa.application.interfaces.live.errors import LiveAuthError
+from heymoa.application.interfaces.proposal_index import (
     EmbeddingFill,
     IndexedProposal,
+    ProposalIndex,
     ShortlistIndex,
     ShortlistProbe,
 )
-from heymoa.application.interfaces.live.errors import LiveAuthError
 from heymoa.domain.value_objects.unit_kind import UnitKind
 from heymoa.infrastructure.llm.failures import FailureKind, translate
 from heymoa.infrastructure.persistence.search.embeddings import Embeddings, EmbeddingStatus
-from heymoa.infrastructure.persistence.search.rows import CandidateIndexRecord
+from heymoa.infrastructure.persistence.search.rows import ProposalIndexRecord
 
-__all__ = ["PgContextIndex"]
+__all__ = ["PgProposalIndex"]
 
 _LINK_BATCH = text(
     """
@@ -114,7 +114,7 @@ _MEASURE = text(
 """
 
 
-class PgContextIndex(ContextIndex, ShortlistIndex):
+class PgProposalIndex(ProposalIndex, ShortlistIndex):
     def __init__(
         self,
         session_factory: async_sessionmaker[AsyncSession],
@@ -330,11 +330,11 @@ def _literal(vector: Sequence[float]) -> str:
 
 
 def _upsert_statement() -> Any:
-    statement = insert(CandidateIndexRecord)
+    statement = insert(ProposalIndexRecord)
     excluded = statement.excluded
     unchanged = text("candidate_index.content = excluded.content")
     return statement.on_conflict_do_update(
-        index_elements=[CandidateIndexRecord.candidate_id],
+        index_elements=[ProposalIndexRecord.candidate_id],
         set_={
             "content": excluded.content,
             # content 가 그대로면 이미 산 벡터를 버리지 않습니다. 바뀌었으면 비워서

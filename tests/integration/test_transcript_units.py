@@ -14,17 +14,14 @@ from heymoa.application.dto.live_context import SnapshotSegment
 from heymoa.application.dto.proposal_changes import FeedCitation, FeedRevision
 from heymoa.application.identifiers.tsid import Tsid, parse_tsid
 from heymoa.application.interfaces.transcript_units import BatchUnit
-from heymoa.domain.value_objects.live_context import (
-    CitationRole,
-    ProposalKind,
-    ProposalStatus,
-)
+from heymoa.domain.value_objects.change import CitationRole
+from heymoa.domain.value_objects.proposal import ProposalKind, ProposalStatus
 from heymoa.domain.value_objects.transcript_segment import TranscriptSegment
 from heymoa.domain.value_objects.transcript_unit import TranscriptUnit
 from heymoa.infrastructure.persistence.engine import create_engine as create_async_engine
 from heymoa.infrastructure.persistence.engine import create_session_factory
 from heymoa.infrastructure.persistence.search import (
-    PgContextIndex,
+    PgProposalIndex,
     PgTranscriptIndex,
     PgTranscriptUnits,
 )
@@ -139,7 +136,7 @@ async def test_먼저_색인된_후보를_배치_삽입이_잇습니다(
     쪽이 연결을 완성해야 합니다.
     """
     engine = create_async_engine(empty, POOL)
-    index = PgContextIndex(create_session_factory(engine), _FixedEmbeddings(), REVIVAL_BATCHES)
+    index = PgProposalIndex(create_session_factory(engine), _FixedEmbeddings(), REVIVAL_BATCHES)
     await index.upsert_proposals(NOTE, [_revision()])
 
     await units.record_batch(_unit())

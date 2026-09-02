@@ -2,7 +2,7 @@ from typing import Final, TypedDict
 
 from heymoa.application.dto.live import ModelInput
 from heymoa.application.dto.live_context import ClassificationResult, ClassificationSnapshot
-from heymoa.infrastructure.agent.live.contract.output import Parsed
+from heymoa.infrastructure.agent.live.model_io.output import Parsed
 
 __all__ = [
     "INPUT",

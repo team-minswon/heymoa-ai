@@ -6,10 +6,10 @@ from collections.abc import Sequence
 from datetime import datetime
 
 from heymoa.application.dto.live import Change, ChangeResult, Citation, Dropped
+from heymoa.application.dto.live.dispatch import PreparedApply
 from heymoa.application.dto.live_context import ClassificationResult, ClassificationSnapshot
-from heymoa.application.dto.live_dispatch import PreparedApply
 from heymoa.application.interfaces.live.payloads import ApplyRequestWriter
-from heymoa.domain.value_objects.live_context import Operation
+from heymoa.domain.value_objects.change import Operation
 
 __all__ = ["JsonApplyRequestWriter", "build_apply_request"]
 

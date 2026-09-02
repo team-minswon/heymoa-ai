@@ -2,7 +2,7 @@ import logging
 from collections.abc import Callable
 from dataclasses import dataclass
 
-from heymoa.application.dto.live_dispatch import MeetingDiscovery
+from heymoa.application.dto.live.dispatch import MeetingDiscovery
 from heymoa.application.identifiers.tsid import Tsid
 from heymoa.application.interfaces.live.errors import (
     LiveAuthError,
@@ -24,22 +24,22 @@ type FailureLog = Callable[[str, Exception | None], None]
 
 
 @dataclass(frozen=True, slots=True)
-class DispatchCandidate:
+class DiscoveredNote:
     note_id: Tsid
     discovery: MeetingDiscovery | None
 
 
 @dataclass(frozen=True, slots=True)
-class DiscoveredCandidates:
+class Discovery:
     """이번 tick 이 볼 회의와, 목록을 읽다 삼킨 실패입니다."""
 
-    candidates: tuple[DispatchCandidate, ...]
+    notes: tuple[DiscoveredNote, ...]
     error_type: str | None
 
 
-async def load_candidates(
+async def discover_notes(
     source: LiveSource, repository: LiveProgressRepository, log: FailureLog
-) -> DiscoveredCandidates | None:
+) -> Discovery | None:
     discovered = await _discover(source, log)
     if discovered is None:
         return None
@@ -50,8 +50,8 @@ async def load_candidates(
         by_note.setdefault(discovery.note_id, discovery)
     for note_id in pending:
         by_note.setdefault(note_id, None)
-    return DiscoveredCandidates(
-        tuple(DispatchCandidate(note_id, discovery) for note_id, discovery in by_note.items()),
+    return Discovery(
+        tuple(DiscoveredNote(note_id, discovery) for note_id, discovery in by_note.items()),
         error_type,
     )
 

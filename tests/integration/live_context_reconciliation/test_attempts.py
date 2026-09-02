@@ -4,8 +4,8 @@ import pytest
 from sqlalchemy import text
 from sqlalchemy.exc import DBAPIError
 
-from heymoa.application.dto.live_dispatch import LiveProgress, PreparedAttempt
-from heymoa.application.dto.live_transitions import (
+from heymoa.application.dto.live.dispatch import LiveProgress, PreparedAttempt
+from heymoa.application.dto.live.transitions import (
     PreparedTransition,
     RetryFailureTransition,
     TerminalTransition,

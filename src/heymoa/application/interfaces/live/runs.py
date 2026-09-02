@@ -1,7 +1,7 @@
 from abc import ABC, abstractmethod
 
+from heymoa.application.dto.live.dispatch import ApplyResult
 from heymoa.application.dto.live_context import ClassificationSnapshot
-from heymoa.application.dto.live_dispatch import ApplyResult
 from heymoa.application.identifiers.tsid import Tsid
 
 __all__ = ["LiveRuns"]

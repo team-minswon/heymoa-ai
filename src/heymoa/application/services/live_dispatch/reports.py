@@ -1,10 +1,10 @@
+"""dispatch 한 주기가 무엇을 했나를 관측에 넘기는 모양입니다."""
+
 from collections.abc import Callable, Generator
 from contextlib import contextmanager
 from dataclasses import dataclass, field, replace
 
-from heymoa.application.dto.live_context import ClassificationSnapshot
-from heymoa.application.dto.live_dispatch import PreparedApply, PreparedAttempt
-from heymoa.application.dto.live_transitions import (
+from heymoa.application.dto.live.transitions import (
     DurableTransition,
     LaneBlockTransition,
     PreparedTransition,
@@ -192,84 +192,3 @@ def _transition_report(transition: DurableTransition | None) -> DispatchExecutio
             error_type=observable_error_type(transition.failure),
         )
     return DispatchExecutionReport()
-
-
-@dataclass(frozen=True, slots=True)
-class PendingAttempt:
-    run_key: Tsid
-    note_id: Tsid
-    from_sequence: int
-    to_sequence: int
-    retry_count: int = 0
-    failure: str | None = None
-
-    @classmethod
-    def from_retry(cls, attempt: PreparedAttempt) -> "PendingAttempt":
-        if attempt.status is not AttemptStatus.RETRYABLE_FAILURE:
-            raise ValueError("payload 전 retry attempt가 필요합니다")
-        return cls(
-            attempt.run_key,
-            attempt.note_id,
-            attempt.from_sequence,
-            attempt.to_sequence,
-            attempt.retry_count,
-            attempt.failure,
-        )
-
-    def failed(self, failure: str) -> PreparedAttempt:
-        return PreparedAttempt(
-            self.run_key,
-            self.note_id,
-            self.from_sequence,
-            self.to_sequence,
-            None,
-            None,
-            None,
-            AttemptStatus.RETRYABLE_FAILURE,
-            self.retry_count + 1,
-            failure,
-        )
-
-    def durable_retry(self) -> PreparedAttempt:
-        if self.retry_count < 1 or self.failure is None:
-            raise ValueError("저장된 retry attempt가 필요합니다")
-        return PreparedAttempt(
-            self.run_key,
-            self.note_id,
-            self.from_sequence,
-            self.to_sequence,
-            None,
-            None,
-            None,
-            AttemptStatus.RETRYABLE_FAILURE,
-            self.retry_count,
-            self.failure,
-        )
-
-    def prepared(
-        self, snapshot: ClassificationSnapshot, prepared: PreparedApply
-    ) -> PreparedAttempt:
-        return PreparedAttempt(
-            self.run_key,
-            self.note_id,
-            self.from_sequence,
-            self.to_sequence,
-            snapshot.snapshot_key,
-            prepared.payload,
-            prepared.payload_hash,
-            AttemptStatus.PREPARED,
-            self.retry_count,
-            None,
-        )
-
-
-@dataclass(frozen=True, slots=True)
-class ExpectedSnapshot:
-    boundary_sequence: int | None
-    minimum_max_sequence: int
-
-
-@dataclass(slots=True)
-class ExecutionCycle:
-    pending: PendingAttempt
-    prepared: PreparedAttempt | None = None

@@ -17,13 +17,8 @@ import pytest
 from heymoa.application.dto.live import Change, ChangeResult, Citation, Proposal, Utterance
 from heymoa.application.dto.live_context import CandidateHead
 from heymoa.application.identifiers.tsid import Tsid, parse_tsid
-from heymoa.domain.value_objects.live_context import (
-    CitationRole,
-    CloseReason,
-    Operation,
-    ProposalKind,
-    ProposalStatus,
-)
+from heymoa.domain.value_objects.change import CitationRole, Operation
+from heymoa.domain.value_objects.proposal import CloseReason, ProposalKind, ProposalStatus
 from tests.replay.ledger import LedgerViolationError, ReferenceLedger
 
 _IDS = ("0K9GVJT2C4Q2B", "0K9GVJT2C4Q2C", "0K9GVJT2C4Q2D", "0K9GVJT2C4Q2E", "0K9GVJT2C4Q2F")

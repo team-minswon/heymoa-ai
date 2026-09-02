@@ -1,6 +1,6 @@
 from typing import Any
 
-from heymoa.domain.value_objects.live_context import Operation
+from heymoa.domain.value_objects.change import Operation
 from tests.evaluation.live_context._case_contract.models import (
     KINDS,
     PHENOMENA,

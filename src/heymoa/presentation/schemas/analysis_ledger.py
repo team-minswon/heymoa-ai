@@ -10,12 +10,8 @@ from typing import Annotated
 from pydantic import Field, WithJsonSchema
 
 from heymoa.domain.entities.ledger import CandidateLedger, LedgerCandidate, LedgerEvidence
-from heymoa.domain.value_objects.live_context import (
-    CitationRole,
-    CloseReason,
-    ProposalKind,
-    ProposalStatus,
-)
+from heymoa.domain.value_objects.change import CitationRole
+from heymoa.domain.value_objects.proposal import CloseReason, ProposalKind, ProposalStatus
 from heymoa.presentation.schemas.base import Id, LedgerContent, Revision, Wire
 
 __all__ = [

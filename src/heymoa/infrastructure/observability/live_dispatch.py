@@ -3,7 +3,7 @@ import logging
 from opentelemetry import metrics
 from opentelemetry.metrics import Meter
 
-from heymoa.application.services.live_dispatch.models import (
+from heymoa.application.services.live_dispatch.reports import (
     DispatchTickReport,
     ShortlistReport,
     observable_error_type,

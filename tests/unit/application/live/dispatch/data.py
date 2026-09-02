@@ -16,15 +16,15 @@ from tests.doubles.live_context import (
 from tests.doubles.ports import Running
 
 from heymoa.application.dto.live import ModelInput
-from heymoa.application.dto.live_context import ClassificationResult, ClassificationSnapshot
-from heymoa.application.dto.live_dispatch import (
+from heymoa.application.dto.live.dispatch import (
     ApplyResult,
     LiveProgress,
     MeetingDiscovery,
     PreparedApply,
     PreparedAttempt,
 )
-from heymoa.application.dto.live_segments import CommittedSegment, SegmentPage
+from heymoa.application.dto.live.segments import CommittedSegment, SegmentPage
+from heymoa.application.dto.live_context import ClassificationResult, ClassificationSnapshot
 from heymoa.application.identifiers.tsid import Tsid, parse_tsid
 from heymoa.application.interfaces.live.errors import (
     LiveAuthError,

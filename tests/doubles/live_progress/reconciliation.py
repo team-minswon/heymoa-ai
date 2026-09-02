@@ -3,8 +3,8 @@ from __future__ import annotations
 from dataclasses import replace
 from typing import TYPE_CHECKING
 
-from heymoa.application.dto.live_dispatch import PreparedAttempt
-from heymoa.application.dto.live_transitions import (
+from heymoa.application.dto.live.dispatch import PreparedAttempt
+from heymoa.application.dto.live.transitions import (
     BoundaryTransition,
     DurableTransition,
     LaneBlockTransition,

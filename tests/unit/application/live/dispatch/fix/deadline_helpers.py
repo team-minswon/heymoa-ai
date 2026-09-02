@@ -4,8 +4,8 @@ from contextlib import contextmanager
 from anyio import Event, sleep_forever
 from tests.doubles.live_context import FakeLiveProgressRepository
 
-from heymoa.application.dto.live_dispatch import PreparedAttempt
-from heymoa.application.dto.live_transitions import DurableTransition
+from heymoa.application.dto.live.dispatch import PreparedAttempt
+from heymoa.application.dto.live.transitions import DurableTransition
 from heymoa.application.identifiers.tsid import Tsid
 from heymoa.domain.value_objects.live_dispatch import AttemptStatus, LaneStatus
 

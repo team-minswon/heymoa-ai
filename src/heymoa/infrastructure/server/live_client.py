@@ -2,12 +2,12 @@ from collections.abc import Mapping
 
 import httpx
 
-from heymoa.application.dto.live_context import ClassificationSnapshot
-from heymoa.application.dto.live_dispatch import (
+from heymoa.application.dto.live.dispatch import (
     ApplyResult,
     MeetingDiscovery,
 )
-from heymoa.application.dto.live_segments import SegmentPage
+from heymoa.application.dto.live.segments import SegmentPage
+from heymoa.application.dto.live_context import ClassificationSnapshot
 from heymoa.application.identifiers.tsid import Tsid
 from heymoa.application.interfaces.live.errors import (
     LiveContextError,
@@ -20,14 +20,14 @@ from heymoa.application.interfaces.live.errors import (
 from heymoa.application.interfaces.live.runs import LiveRuns
 from heymoa.application.interfaces.live.source import LiveSource
 from heymoa.domain.value_objects.live_dispatch import ApplyStatus
-from heymoa.infrastructure.server.live_context_mapping import (
+from heymoa.infrastructure.server.live_mapping import (
     committed_segment,
     input_tsid,
     parse_tsid_body,
     snapshot,
     validate_boundary,
 )
-from heymoa.infrastructure.server.live_context_responses import (
+from heymoa.infrastructure.server.live_responses import (
     failure,
     input_run_id,
     read,
@@ -35,7 +35,7 @@ from heymoa.infrastructure.server.live_context_responses import (
     terminal_error,
 )
 from heymoa.infrastructure.server.schemas.envelope import SuccessResponse
-from heymoa.infrastructure.server.schemas.live_context import (
+from heymoa.infrastructure.server.schemas.live import (
     DiscoveryBody,
     RunBody,
     SegmentsBody,
@@ -43,7 +43,7 @@ from heymoa.infrastructure.server.schemas.live_context import (
 )
 from heymoa.infrastructure.server.schemas.wire import INT64_MAX
 
-__all__ = ["HttpLiveContext"]
+__all__ = ["HttpLiveClient"]
 
 type ErrorCodes = Mapping[int, frozenset[str]]
 _READ_ERROR_CODES: ErrorCodes = {
@@ -62,7 +62,7 @@ _REJECTED_STATUSES = frozenset({ApplyStatus.REJECTED_INVALID})
 """거절은 200 본문이 아니라 422 로 옵니다. 200 에 이 status 가 실리면 계약이 바뀐 것입니다."""
 
 
-class HttpLiveContext(LiveSource, LiveRuns):
+class HttpLiveClient(LiveSource, LiveRuns):
     def __init__(self, client: httpx.AsyncClient, max_context_segments: int) -> None:
         self._client = client
         self._max_context_segments = max_context_segments

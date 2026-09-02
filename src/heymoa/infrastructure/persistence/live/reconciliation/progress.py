@@ -3,10 +3,10 @@ from typing import cast
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from heymoa.application.dto.live_transitions import BoundaryTransition, LaneBlockTransition
+from heymoa.application.dto.live.transitions import BoundaryTransition, LaneBlockTransition
 from heymoa.application.identifiers.tsid import Tsid
 from heymoa.domain.value_objects.live_dispatch import LaneStatus
-from heymoa.infrastructure.persistence.live_context.rows import LiveContextProgressRecord
+from heymoa.infrastructure.persistence.live.rows import LiveContextProgressRecord
 
 
 async def boundary(session: AsyncSession, transition: BoundaryTransition) -> None:

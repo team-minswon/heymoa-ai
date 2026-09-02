@@ -19,7 +19,7 @@ from heymoa.application.interfaces.live.errors import (
     LiveRetryableError,
     LiveSnapshotStoppedError,
 )
-from heymoa.domain.value_objects.live_context import CloseReason
+from heymoa.domain.value_objects.proposal import CloseReason
 from heymoa.infrastructure.server.proposal_changes import MAX_LIMIT, HttpProposalChangeFeed
 
 NOTE_ID = "0K9GVJT2C4Q2A"

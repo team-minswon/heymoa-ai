@@ -14,10 +14,10 @@ from dataclasses import replace
 
 from heymoa.application.dto.live import ModelInput, Proposal, ShortlistedProposal
 from heymoa.application.identifiers.tsid import Tsid
-from heymoa.application.interfaces.context_index import IndexedProposal
 from heymoa.application.interfaces.live.tokenizer import TokenCodec
+from heymoa.application.interfaces.proposal_index import IndexedProposal
 from heymoa.application.policies.classification import ClassificationPolicy, RetrievalScope
-from heymoa.domain.value_objects.live_context import SelectionChannel
+from heymoa.domain.value_objects.proposal import SelectionChannel
 
 __all__ = ["retrieval_query", "retrieve"]
 

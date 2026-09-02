@@ -12,13 +12,9 @@ import pytest
 from heymoa.application.dto.live import Citation, Proposal, Utterance
 from heymoa.application.dto.live.change import Change, ChangeResult, Dropped
 from heymoa.application.identifiers.tsid import parse_tsid
-from heymoa.domain.value_objects.live_context import (
-    CitationRole,
-    DropReason,
-    Operation,
-    ProposalKind,
-)
-from heymoa.infrastructure.server.live_context_payload import build_apply_request
+from heymoa.domain.value_objects.change import CitationRole, DropReason, Operation
+from heymoa.domain.value_objects.proposal import ProposalKind
+from heymoa.infrastructure.server.apply_request import build_apply_request
 
 QUESTION = Proposal(
     id=parse_tsid("0K9GVJT2C4Q2E"),

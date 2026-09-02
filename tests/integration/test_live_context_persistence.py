@@ -13,11 +13,11 @@ from sqlalchemy import text
 from sqlalchemy.exc import DBAPIError, IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
-from heymoa.application.dto.live_dispatch import LiveProgress, PreparedAttempt
+from heymoa.application.dto.live.dispatch import LiveProgress, PreparedAttempt
 from heymoa.application.identifiers.tsid import Tsid, parse_tsid
 from heymoa.domain.value_objects.live_dispatch import AttemptStatus, LaneStatus
 from heymoa.infrastructure.persistence.engine import create_engine, create_session_factory
-from heymoa.infrastructure.persistence.live_context import PgLiveProgressRepository
+from heymoa.infrastructure.persistence.live import PgLiveProgressRepository
 from tests.factories.policies import POOL
 
 RepositoryFixture = tuple[PgLiveProgressRepository, async_sessionmaker[AsyncSession]]

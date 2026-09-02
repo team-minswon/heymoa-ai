@@ -10,12 +10,8 @@ from heymoa.application.dto.live_context import (
     validate_snapshot,
 )
 from heymoa.application.identifiers.tsid import Tsid, new_tsid, parse_tsid, validate_tsid_wire
-from heymoa.domain.value_objects.live_context import (
-    CloseReason,
-    Operation,
-    ProposalKind,
-    ProposalStatus,
-)
+from heymoa.domain.value_objects.change import Operation
+from heymoa.domain.value_objects.proposal import CloseReason, ProposalKind, ProposalStatus
 
 
 class _Tokenizer:

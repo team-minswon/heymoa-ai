@@ -4,11 +4,7 @@ from typing import Protocol
 from heymoa.application.dto.live.change import Change, Dropped
 from heymoa.application.dto.live.model_input import ModelInput
 from heymoa.application.identifiers.tsid import Tsid
-from heymoa.domain.value_objects.live_context import (
-    CloseReason,
-    ProposalKind,
-    ProposalStatus,
-)
+from heymoa.domain.value_objects.proposal import CloseReason, ProposalKind, ProposalStatus
 
 
 class _TextMeasure(Protocol):

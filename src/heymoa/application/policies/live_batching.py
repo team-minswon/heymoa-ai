@@ -1,7 +1,7 @@
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 
-from heymoa.application.dto.live_segments import CommittedSegment, SegmentPage
+from heymoa.application.dto.live.segments import CommittedSegment, SegmentPage
 from heymoa.application.interfaces.live.tokenizer import TokenCodec
 from heymoa.domain.value_objects.live_batching import BatchGate
 

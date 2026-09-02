@@ -13,12 +13,12 @@ from heymoa.application.dto.notes import NoteSnapshot, WorkspaceNotes
 from heymoa.application.identifiers.tsid import Tsid
 from heymoa.application.interfaces.analysis_archive import AnalysisArchive
 from heymoa.application.interfaces.context import ContextSource
-from heymoa.application.interfaces.context_index import (
+from heymoa.application.interfaces.locking import SingleFlight
+from heymoa.application.interfaces.proposal_index import (
     IndexedProposal,
     ShortlistIndex,
     ShortlistProbe,
 )
-from heymoa.application.interfaces.locking import SingleFlight
 from heymoa.domain.entities.analysis import AnalysisResult
 from heymoa.domain.exceptions import ContextUnavailableError
 from heymoa.domain.value_objects.transcript_unit import TranscriptUnit

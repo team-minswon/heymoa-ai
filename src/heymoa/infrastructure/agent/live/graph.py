@@ -26,21 +26,21 @@ from langgraph.graph import END, START, StateGraph
 from langgraph.graph.state import CompiledStateGraph
 
 from heymoa.application.dto.live_context import validate_snapshot
-from heymoa.application.interfaces.context_index import ShortlistIndex, ShortlistProbe
 from heymoa.application.interfaces.live.tokenizer import TokenCodec
+from heymoa.application.interfaces.proposal_index import ShortlistIndex, ShortlistProbe
 from heymoa.application.policies.classification import ClassificationPolicy
 from heymoa.application.policies.nodes import NodeSpec
 from heymoa.application.services.live.retrieval import retrieval_query, retrieve
-from heymoa.infrastructure.agent.live.contract.invoke import cache_key, invoke_json
-from heymoa.infrastructure.agent.live.contract.output import (
+from heymoa.infrastructure.agent.live.inputs.context import build_input, snapshot_proposals
+from heymoa.infrastructure.agent.live.inputs.render import render_model_input
+from heymoa.infrastructure.agent.live.inputs.vectors import QueryVectors
+from heymoa.infrastructure.agent.live.model_io.invoke import cache_key, invoke_json
+from heymoa.infrastructure.agent.live.model_io.output import (
     RawOutput,
     live_output_schema,
     parse_output,
 )
-from heymoa.infrastructure.agent.live.inputs.context import build_input, snapshot_proposals
-from heymoa.infrastructure.agent.live.inputs.render import render_model_input
-from heymoa.infrastructure.agent.live.inputs.vectors import QueryVectors
-from heymoa.infrastructure.agent.live.reading.resolve import resolve
+from heymoa.infrastructure.agent.live.resolve import resolve
 from heymoa.infrastructure.agent.live.state import (
     INPUT,
     OUTPUT,

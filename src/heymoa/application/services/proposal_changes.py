@@ -13,7 +13,6 @@ from dataclasses import dataclass
 
 from heymoa.application.dto.proposal_changes import ProposalChangePage
 from heymoa.application.identifiers.tsid import Tsid
-from heymoa.application.interfaces.context_index import ContextIndex
 from heymoa.application.interfaces.live.errors import (
     LiveAuthError,
     LiveContractError,
@@ -24,6 +23,7 @@ from heymoa.application.interfaces.live.feed import (
     LiveFeedProgress,
     ProposalChangeFeed,
 )
+from heymoa.application.interfaces.proposal_index import ProposalIndex
 from heymoa.application.policies.runtime import ProposalChangePolicy
 from heymoa.domain.value_objects.live_dispatch import LaneStatus
 
@@ -68,7 +68,7 @@ class ProposalChangeService:
         self,
         feed: ProposalChangeFeed,
         progress: LiveFeedProgress,
-        index: ContextIndex,
+        index: ProposalIndex,
         *,
         feed_policy: ProposalChangePolicy,
         enabled: bool = True,
@@ -99,7 +99,7 @@ class ProposalChangeService:
 
         async def bounded(position: FeedPosition) -> FeedNoteReport:
             async with slots:
-                return await self._isolated(position)
+                return await self._drain_note_isolated(position)
 
         reports = await asyncio.gather(*(bounded(position) for position in positions))
         return FeedTickReport(tuple(reports), elapsed_ms=self._elapsed(started))
@@ -107,7 +107,7 @@ class ProposalChangeService:
     def _elapsed(self, started: float) -> int:
         return max(0, round((self._monotonic() - started) * 1000))
 
-    async def _isolated(self, position: FeedPosition) -> FeedNoteReport:
+    async def _drain_note_isolated(self, position: FeedPosition) -> FeedNoteReport:
         """회의 하나의 실패가 뒤 회의로 안 번지게 합니다.
 
         **오류 처리 자체가 실패하는 자리가 있습니다.** `_drain_note` 안에서 lane 을

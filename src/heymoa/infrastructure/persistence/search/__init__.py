@@ -1,8 +1,8 @@
-from heymoa.infrastructure.persistence.search.context_index import PgContextIndex
 from heymoa.infrastructure.persistence.search.embeddings import DIMENSIONS, Embeddings
 from heymoa.infrastructure.persistence.search.index import PgTranscriptIndex
+from heymoa.infrastructure.persistence.search.proposal_index import PgProposalIndex
 from heymoa.infrastructure.persistence.search.rows import (
-    CandidateIndexRecord,
+    ProposalIndexRecord,
     TranscriptUnitRecord,
     TranscriptUnitSegmentRecord,
 )
@@ -13,10 +13,10 @@ from heymoa.infrastructure.persistence.search.vector import PgVectorSearch
 
 __all__ = [
     "DIMENSIONS",
-    "CandidateIndexRecord",
+    "ProposalIndexRecord",
     "Embeddings",
     "FusedSearch",
-    "PgContextIndex",
+    "PgProposalIndex",
     "PgTranscriptIndex",
     "PgTranscriptUnits",
     "PgTrigramSearch",

@@ -1,7 +1,7 @@
 from dataclasses import dataclass
 
 from heymoa.application.identifiers.tsid import Tsid
-from heymoa.domain.value_objects.live_context import ProposalKind
+from heymoa.domain.value_objects.proposal import ProposalKind
 
 __all__ = ["Proposal"]
 

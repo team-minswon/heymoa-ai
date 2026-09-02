@@ -14,10 +14,10 @@ from heymoa.application.interfaces.live.errors import (
     LiveSnapshotStoppedError,
     LiveUnknownApplyResultError,
 )
-from heymoa.domain.value_objects.live_context import ProposalKind
 from heymoa.domain.value_objects.live_dispatch import ApplyStatus
+from heymoa.domain.value_objects.proposal import ProposalKind
 from heymoa.infrastructure.server import INTERNAL_TOKEN_HEADER
-from tests.unit.infrastructure.server.live_context_fixtures import (
+from tests.unit.infrastructure.server.live_client_fixtures import (
     DISCOVERY,
     ERROR,
     NOTE_ID,
@@ -32,31 +32,31 @@ from tests.unit.infrastructure.server.live_context_fixtures import (
     apply_response,
     error_response,
 )
-from tests.unit.infrastructure.server.live_context_fixtures import (
+from tests.unit.infrastructure.server.live_client_fixtures import (
     apply_call as _apply,
 )
-from tests.unit.infrastructure.server.live_context_fixtures import (
+from tests.unit.infrastructure.server.live_client_fixtures import (
     context as _context,
 )
-from tests.unit.infrastructure.server.live_context_fixtures import (
+from tests.unit.infrastructure.server.live_client_fixtures import (
     discover as _discover,
 )
-from tests.unit.infrastructure.server.live_context_fixtures import (
+from tests.unit.infrastructure.server.live_client_fixtures import (
     invalid_url as _invalid_url,
 )
-from tests.unit.infrastructure.server.live_context_fixtures import (
+from tests.unit.infrastructure.server.live_client_fixtures import (
     recover as _recover,
 )
-from tests.unit.infrastructure.server.live_context_fixtures import (
+from tests.unit.infrastructure.server.live_client_fixtures import (
     reply as _reply,
 )
-from tests.unit.infrastructure.server.live_context_fixtures import (
+from tests.unit.infrastructure.server.live_client_fixtures import (
     segments as _segments,
 )
-from tests.unit.infrastructure.server.live_context_fixtures import (
+from tests.unit.infrastructure.server.live_client_fixtures import (
     snapshot_call as _snapshot,
 )
-from tests.unit.infrastructure.server.live_context_fixtures import (
+from tests.unit.infrastructure.server.live_client_fixtures import (
     transport_error as _transport_error,
 )
 

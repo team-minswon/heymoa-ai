@@ -12,7 +12,7 @@ from heymoa.application.dto.live_context import (
     SnapshotSegment,
 )
 from heymoa.application.identifiers.tsid import parse_tsid
-from heymoa.domain.value_objects.live_context import CloseReason, ProposalKind, ProposalStatus
+from heymoa.domain.value_objects.proposal import CloseReason, ProposalKind, ProposalStatus
 from tests.evaluation.live_context.matching import (
     ActualUnit,
     ExpectedUnit,

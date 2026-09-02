@@ -15,7 +15,7 @@ import pytest
 from heymoa.application.policies.sections import AnalysisPolicy, SectionPolicy
 from heymoa.domain.entities.ledger import CandidateLedger, LedgerCandidate
 from heymoa.domain.exceptions import AnalysisFailedError, AnalysisTimeoutError
-from heymoa.domain.value_objects.live_context import ProposalKind, ProposalStatus
+from heymoa.domain.value_objects.proposal import ProposalKind, ProposalStatus
 from heymoa.infrastructure.agent.analysis.analyzer import LangGraphAnalyzer
 from heymoa.infrastructure.observability import ANALYSIS
 from tests.doubles.models import Structured, reply

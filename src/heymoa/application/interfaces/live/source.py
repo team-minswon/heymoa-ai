@@ -1,7 +1,7 @@
 from abc import ABC, abstractmethod
 
-from heymoa.application.dto.live_dispatch import MeetingDiscovery
-from heymoa.application.dto.live_segments import SegmentPage
+from heymoa.application.dto.live.dispatch import MeetingDiscovery
+from heymoa.application.dto.live.segments import SegmentPage
 from heymoa.application.identifiers.tsid import Tsid
 
 __all__ = ["LiveSource"]

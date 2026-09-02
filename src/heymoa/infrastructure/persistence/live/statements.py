@@ -1,10 +1,10 @@
 from sqlalchemy.dialects.postgresql import Insert, insert
 from sqlalchemy.sql.dml import ReturningInsert
 
-from heymoa.application.dto.live_dispatch import PreparedAttempt
+from heymoa.application.dto.live.dispatch import PreparedAttempt
 from heymoa.application.identifiers.tsid import Tsid
 from heymoa.domain.value_objects.live_dispatch import AttemptStatus, LaneStatus
-from heymoa.infrastructure.persistence.live_context.rows import (
+from heymoa.infrastructure.persistence.live.rows import (
     LiveContextAttemptRecord,
     LiveContextProgressRecord,
 )

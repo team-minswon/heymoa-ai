@@ -2,7 +2,7 @@ import json
 
 from heymoa.application.dto.live import ModelInput, Proposal, ShortlistedProposal, Utterance
 from heymoa.application.identifiers.tsid import parse_tsid
-from heymoa.domain.value_objects.live_context import ProposalKind, SelectionChannel
+from heymoa.domain.value_objects.proposal import ProposalKind, SelectionChannel
 from heymoa.infrastructure.agent.live.inputs.render import render_model_input
 
 _SEGMENT_ID = parse_tsid("0HZX2K7M9Q4AH")

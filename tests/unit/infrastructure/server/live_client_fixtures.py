@@ -5,7 +5,7 @@ import httpx
 
 from heymoa.application.identifiers.tsid import parse_tsid
 from heymoa.infrastructure.server import INTERNAL_TOKEN_HEADER
-from heymoa.infrastructure.server.live_context import HttpLiveContext
+from heymoa.infrastructure.server.live_client import HttpLiveClient
 from tests.factories.policies import MAX_CONTEXT_SEGMENTS
 
 NOTE_ID = "0K9GVJT2C4Q2A"
@@ -17,7 +17,7 @@ PAYLOAD_HASH = "a" * 64
 TOKEN = "internal-token"  # noqa: S105
 PAYLOAD = b'{"drops":[],"text":"\xe1\x84\x80\xe1\x85\xa1"}'
 type Handler = Callable[[httpx.Request], httpx.Response]
-type Call = Callable[[HttpLiveContext], Awaitable[object]]
+type Call = Callable[[HttpLiveClient], Awaitable[object]]
 
 SEGMENT: dict[str, Any] = {
     "segmentId": SEGMENT_ID,
@@ -126,7 +126,7 @@ def error_response(code: str) -> dict[str, Any]:
 ERROR = error_response("FAILURE")
 
 
-def context(handler: Handler) -> tuple[HttpLiveContext, list[httpx.Request]]:
+def context(handler: Handler) -> tuple[HttpLiveClient, list[httpx.Request]]:
     seen: list[httpx.Request] = []
 
     def capture(request: httpx.Request) -> httpx.Response:
@@ -138,7 +138,7 @@ def context(handler: Handler) -> tuple[HttpLiveContext, list[httpx.Request]]:
         base_url="http://server",
         headers={INTERNAL_TOKEN_HEADER: TOKEN},
     )
-    return HttpLiveContext(client, MAX_CONTEXT_SEGMENTS), seen
+    return HttpLiveClient(client, MAX_CONTEXT_SEGMENTS), seen
 
 
 def reply(body: dict[str, Any], status: int = 200) -> Handler:
@@ -156,23 +156,23 @@ def invalid_url(_: httpx.Request) -> httpx.Response:
     raise httpx.InvalidURL("URL 설정이 올바르지 않습니다")
 
 
-async def discover(context: HttpLiveContext) -> object:
+async def discover(context: HttpLiveClient) -> object:
     return await context.discover()
 
 
-async def segments(context: HttpLiveContext) -> object:
+async def segments(context: HttpLiveClient) -> object:
     return await context.segments(parse_tsid(NOTE_ID), after_sequence=1)
 
 
-async def snapshot_call(context: HttpLiveContext) -> object:
+async def snapshot_call(context: HttpLiveClient) -> object:
     return await context.snapshot(parse_tsid(NOTE_ID), from_sequence=2, to_sequence=2)
 
 
-async def apply_call(context: HttpLiveContext) -> object:
+async def apply_call(context: HttpLiveClient) -> object:
     return await context.apply(parse_tsid(NOTE_ID), run_key=RUN_KEY, payload=PAYLOAD)
 
 
-async def recover(context: HttpLiveContext) -> object:
+async def recover(context: HttpLiveClient) -> object:
     return await context.recover(
         parse_tsid(NOTE_ID),
         run_key=RUN_KEY,

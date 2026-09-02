@@ -2,8 +2,8 @@
 
 import pytest
 
-from heymoa.domain.value_objects.live_context import CitationRole as R
-from heymoa.domain.value_objects.live_context import Operation
+from heymoa.domain.value_objects.change import CitationRole as R
+from heymoa.domain.value_objects.change import Operation
 
 
 @pytest.mark.parametrize(

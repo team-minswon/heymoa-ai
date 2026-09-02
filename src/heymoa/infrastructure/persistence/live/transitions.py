@@ -1,7 +1,7 @@
-from heymoa.application.dto.live_dispatch import LiveProgress, PreparedAttempt
+from heymoa.application.dto.live.dispatch import LiveProgress, PreparedAttempt
 from heymoa.application.identifiers.tsid import parse_tsid
 from heymoa.domain.value_objects.live_dispatch import AttemptStatus, LaneStatus
-from heymoa.infrastructure.persistence.live_context.rows import (
+from heymoa.infrastructure.persistence.live.rows import (
     LiveContextAttemptRecord,
     LiveContextProgressRecord,
 )

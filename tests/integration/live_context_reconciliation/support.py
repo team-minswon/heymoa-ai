@@ -1,4 +1,4 @@
-from heymoa.application.dto.live_dispatch import PreparedAttempt
+from heymoa.application.dto.live.dispatch import PreparedAttempt
 from heymoa.application.identifiers.tsid import Tsid, parse_tsid
 from heymoa.domain.value_objects.live_dispatch import AttemptStatus
 

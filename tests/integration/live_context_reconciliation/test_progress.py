@@ -2,8 +2,8 @@ import pytest
 from sqlalchemy import event, text
 from sqlalchemy.exc import DBAPIError
 
-from heymoa.application.dto.live_dispatch import LiveProgress
-from heymoa.application.dto.live_transitions import BoundaryTransition, LaneBlockTransition
+from heymoa.application.dto.live.dispatch import LiveProgress
+from heymoa.application.dto.live.transitions import BoundaryTransition, LaneBlockTransition
 from heymoa.application.identifiers.tsid import parse_tsid
 from heymoa.domain.value_objects.live_dispatch import AttemptStatus, LaneStatus
 from tests.integration.live_context_reconciliation.conftest import RepositoryFixture

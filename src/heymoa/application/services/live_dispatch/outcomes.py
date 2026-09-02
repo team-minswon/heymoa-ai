@@ -1,5 +1,5 @@
-from heymoa.application.dto.live_dispatch import ApplyResult, PreparedAttempt
-from heymoa.application.dto.live_transitions import (
+from heymoa.application.dto.live.dispatch import ApplyResult, PreparedAttempt
+from heymoa.application.dto.live.transitions import (
     DurableTransition,
     LaneBlockTransition,
     RetryFailureTransition,
@@ -16,8 +16,8 @@ from heymoa.application.interfaces.live.errors import (
 )
 from heymoa.application.interfaces.live.progress import LiveProgressRepository
 from heymoa.application.interfaces.live.runs import LiveRuns
+from heymoa.application.services.live_dispatch.attempt import PendingAttempt
 from heymoa.application.services.live_dispatch.deadlines import CycleIntent
-from heymoa.application.services.live_dispatch.models import PendingAttempt
 from heymoa.domain.value_objects.live_dispatch import ApplyStatus, AttemptStatus, LaneStatus
 
 CYCLE_TIMEOUT = "CYCLE_TIMEOUT"
@@ -80,7 +80,7 @@ class OutcomeWriter:
         이전 failure 를 그대로 두면 지표와 후속 재분류가 "상한을 소진해서 버렸다" 를
         식별하지 못합니다.
         """
-        return await self.terminal(
+        return await self.record_terminal(
             attempt,
             AttemptStatus.ABANDONED,
             REPUBLISH_EXHAUSTED,
@@ -107,7 +107,7 @@ class OutcomeWriter:
             intent.failure = type(error).__name__
             return AttemptStatus.PREPARED
         except LiveUnknownApplyResultError as error:
-            await self.unknown(attempt, error, intent)
+            await self.record_unknown_result(attempt, error, intent)
         except LiveAuthError as error:
             await self.block(attempt.note_id, LaneStatus.BLOCKED_AUTH, error, intent)
         except LiveContractError as error:
@@ -135,14 +135,14 @@ class OutcomeWriter:
             if result.status is ApplyStatus.REJECTED_OUTPUT
             else result.failure
         )
-        return await self.terminal(attempt, outcome[0], failure, outcome[1], intent)
+        return await self.record_terminal(attempt, outcome[0], failure, outcome[1], intent)
 
     async def retry(
         self, pending: PendingAttempt, failure: BaseException | str, intent: CycleIntent
     ) -> AttemptStatus:
-        failed = pending.failed(self.failure(failure) or "retry")
+        failed = pending.as_failed(self.failure_of(failure) or "retry")
         if failed.retry_count == self._max_failures:
-            await self.terminal(
+            await self.record_terminal(
                 failed,
                 AttemptStatus.ABANDONED,
                 failed.failure,
@@ -154,10 +154,10 @@ class OutcomeWriter:
         await self._repository.save_retryable_failure(failed)
         return AttemptStatus.RETRYABLE_FAILURE
 
-    async def unknown(
+    async def record_unknown_result(
         self, attempt: PreparedAttempt, failure: BaseException | str, intent: CycleIntent
     ) -> AttemptStatus:
-        reason = self.failure(failure) or "unknown"
+        reason = self.failure_of(failure) or "unknown"
         intent.transition = UnknownTransition(attempt, reason)
         await self._repository.commit_terminal(
             attempt,
@@ -167,7 +167,7 @@ class OutcomeWriter:
         )
         return AttemptStatus.UNKNOWN_APPLY_RESULT
 
-    async def terminal(
+    async def record_terminal(
         self,
         attempt: PreparedAttempt,
         status: AttemptStatus,
@@ -175,7 +175,7 @@ class OutcomeWriter:
         watermark: int | None,
         intent: CycleIntent,
     ) -> AttemptStatus:
-        reason = self.failure(failure)
+        reason = self.failure_of(failure)
         intent.transition = TerminalTransition(attempt, status, reason, watermark)
         await self._repository.commit_terminal(
             attempt,
@@ -192,12 +192,12 @@ class OutcomeWriter:
         failure: BaseException | str | None,
         intent: CycleIntent,
     ) -> None:
-        reason = self.failure(failure) or status.value
+        reason = self.failure_of(failure) or status.value
         intent.transition = LaneBlockTransition(note_id, status, reason)
         await self._repository.block_lane(note_id, status=status, failure=reason)
 
-    def timeout_retry(self, pending: PendingAttempt) -> DurableTransition:
-        failed = pending.failed(CYCLE_TIMEOUT)
+    def timeout_retry_transition(self, pending: PendingAttempt) -> DurableTransition:
+        failed = pending.as_failed(CYCLE_TIMEOUT)
         if failed.retry_count == self._max_failures:
             return TerminalTransition(
                 failed,
@@ -214,5 +214,5 @@ class OutcomeWriter:
         return attempt.payload, attempt.payload_hash
 
     @staticmethod
-    def failure(failure: BaseException | str | None) -> str | None:
+    def failure_of(failure: BaseException | str | None) -> str | None:
         return type(failure).__name__ if isinstance(failure, BaseException) else failure

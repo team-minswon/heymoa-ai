@@ -27,13 +27,13 @@ from heymoa.infrastructure.agent.live.classifier import build_live_context_class
 from heymoa.infrastructure.agent.live.inputs.vectors import QueryVectors
 from heymoa.infrastructure.config.settings import ObservabilitySettings, RuntimeSettings
 from heymoa.infrastructure.container.adapters import (
-    build_context_index,
     build_embeddings_source,
     build_gateway_client,
     build_host_of,
     build_index,
     build_live_embeddings,
     build_prompts,
+    build_proposal_index,
     build_search,
     build_server_client,
 )
@@ -228,7 +228,7 @@ def _assemble(
             models,
             prompts,
             policies.live.context,
-            build_context_index(settings, policies, engine),
+            build_proposal_index(settings, policies, engine),
             tokenizer=tokenizer,
             callbacks=tracing,
             vectors=QueryVectors(build_live_embeddings(settings, policies)),

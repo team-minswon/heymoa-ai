@@ -24,13 +24,8 @@ from heymoa.application.interfaces.live.tokenizer import TokenCodec
 from heymoa.application.policies.classification import ClassificationPolicy
 from heymoa.application.services.live.interpretation import cite, target_of, validate_content
 from heymoa.domain.exceptions import InvalidChangeError
-from heymoa.domain.value_objects.live_context import (
-    MAX_CITATIONS,
-    CitationRole,
-    DropReason,
-    Operation,
-    ProposalKind,
-)
+from heymoa.domain.value_objects.change import MAX_CITATIONS, CitationRole, DropReason, Operation
+from heymoa.domain.value_objects.proposal import ProposalKind
 
 __all__ = ["Derivation", "derive_changes"]
 

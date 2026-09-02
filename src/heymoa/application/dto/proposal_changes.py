@@ -7,12 +7,8 @@
 from dataclasses import dataclass
 
 from heymoa.application.identifiers.tsid import Tsid
-from heymoa.domain.value_objects.live_context import (
-    CitationRole,
-    CloseReason,
-    ProposalKind,
-    ProposalStatus,
-)
+from heymoa.domain.value_objects.change import CitationRole
+from heymoa.domain.value_objects.proposal import CloseReason, ProposalKind, ProposalStatus
 
 __all__ = [
     "ProposalChangePage",

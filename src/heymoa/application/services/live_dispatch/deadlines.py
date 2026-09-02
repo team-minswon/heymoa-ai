@@ -6,10 +6,10 @@ from typing import Any, Protocol, cast
 from anyio import fail_after
 from anyio.lowlevel import checkpoint
 
-from heymoa.application.dto.live_transitions import DurableTransition
+from heymoa.application.dto.live.transitions import DurableTransition
 from heymoa.application.interfaces.live.progress import LiveProgressRepository
 from heymoa.application.policies.runtime import LiveLanePolicy
-from heymoa.application.services.live_dispatch.models import ShortlistReport
+from heymoa.application.services.live_dispatch.reports import ShortlistReport
 
 
 class DeadlineScope(Protocol):

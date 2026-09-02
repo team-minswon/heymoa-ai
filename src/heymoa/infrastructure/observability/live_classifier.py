@@ -7,7 +7,7 @@ from opentelemetry import metrics
 from opentelemetry.metrics import Meter
 
 from heymoa.application.dto.live_context import ClassificationResult
-from heymoa.domain.value_objects.live_context import DropReason
+from heymoa.domain.value_objects.change import DropReason
 from heymoa.infrastructure.llm.usage import GatewayUsage, normalize
 
 logger = logging.getLogger(__name__)

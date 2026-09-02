@@ -14,13 +14,13 @@ from collections.abc import Awaitable, Callable, Sequence
 from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime, timedelta
 
+from heymoa.application.dto.live.segments import CommittedSegment, SegmentPage
 from heymoa.application.dto.live_context import (
     CandidateHead,
     ClassificationResult,
     ClassificationSnapshot,
     SnapshotSegment,
 )
-from heymoa.application.dto.live_segments import CommittedSegment, SegmentPage
 from heymoa.application.identifiers.tsid import Tsid, new_tsid
 from heymoa.application.interfaces.live.tokenizer import TokenCodec
 from heymoa.application.policies.live_batching import select_batch

@@ -1,6 +1,6 @@
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from heymoa.application.dto.live_transitions import (
+from heymoa.application.dto.live.transitions import (
     BoundaryTransition,
     DurableTransition,
     LaneBlockTransition,
@@ -9,13 +9,13 @@ from heymoa.application.dto.live_transitions import (
     TerminalTransition,
     UnknownTransition,
 )
-from heymoa.infrastructure.persistence.live_context.reconciliation.attempts import (
+from heymoa.infrastructure.persistence.live.reconciliation.attempts import (
     prepared,
     retry,
     terminal,
     unknown,
 )
-from heymoa.infrastructure.persistence.live_context.reconciliation.progress import (
+from heymoa.infrastructure.persistence.live.reconciliation.progress import (
     boundary,
     lane_block,
 )

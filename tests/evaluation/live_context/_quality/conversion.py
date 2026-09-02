@@ -1,6 +1,6 @@
 from heymoa.application.dto.live import Citation, ModelInput
 from heymoa.application.dto.live_context import CandidateHead, ClassificationResult
-from heymoa.domain.value_objects.live_context import Operation
+from heymoa.domain.value_objects.change import Operation
 from tests.evaluation.live_context.cases import EvaluationPins
 from tests.evaluation.live_context.matching import ActualUnit
 

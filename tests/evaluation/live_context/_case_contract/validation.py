@@ -2,12 +2,8 @@ import hashlib
 from typing import Any
 
 from heymoa.application.dto.live_context import CandidateHead, ClassificationSnapshot
-from heymoa.domain.value_objects.live_context import (
-    LineSource,
-    Operation,
-    ProposalKind,
-    ProposalStatus,
-)
+from heymoa.domain.value_objects.change import LineSource, Operation
+from heymoa.domain.value_objects.proposal import ProposalKind, ProposalStatus
 from heymoa.infrastructure.agent.live.inputs.context import build_input
 from heymoa.infrastructure.llm.tokenizer import TiktokenCodec
 from tests.evaluation.live_context._case_contract.models import EvaluationPins

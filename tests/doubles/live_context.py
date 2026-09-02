@@ -1,12 +1,12 @@
 from datetime import datetime
 
-from heymoa.application.dto.live_context import ClassificationResult, ClassificationSnapshot
-from heymoa.application.dto.live_dispatch import (
+from heymoa.application.dto.live.dispatch import (
     ApplyResult,
     MeetingDiscovery,
     PreparedApply,
 )
-from heymoa.application.dto.live_segments import SegmentPage
+from heymoa.application.dto.live.segments import SegmentPage
+from heymoa.application.dto.live_context import ClassificationResult, ClassificationSnapshot
 from heymoa.application.identifiers.tsid import Tsid
 from heymoa.application.interfaces.live.classifier import ContextClassifier
 from heymoa.application.interfaces.live.payloads import ApplyRequestWriter

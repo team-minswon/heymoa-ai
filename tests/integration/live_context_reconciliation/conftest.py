@@ -5,7 +5,7 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from heymoa.infrastructure.persistence.engine import create_engine, create_session_factory
-from heymoa.infrastructure.persistence.live_context import PgLiveProgressRepository
+from heymoa.infrastructure.persistence.live import PgLiveProgressRepository
 from tests.factories.policies import POOL
 
 RepositoryFixture = tuple[PgLiveProgressRepository, async_sessionmaker[AsyncSession]]

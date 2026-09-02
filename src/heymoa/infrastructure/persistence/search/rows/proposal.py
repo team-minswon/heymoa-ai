@@ -8,10 +8,10 @@ from sqlalchemy.orm import Mapped, mapped_column
 from heymoa.infrastructure.persistence.engine import Base
 from heymoa.infrastructure.persistence.search.embeddings import DIMENSIONS, EmbeddingStatus
 
-__all__ = ["CandidateIndexRecord"]
+__all__ = ["ProposalIndexRecord"]
 
 
-class CandidateIndexRecord(Base):
+class ProposalIndexRecord(Base):
     """후보를 표면형·의미 축으로 재기 위한 최소한입니다.
 
     **후보의 정본이 아닙니다.** revision·status·근거는 스냅샷이 매 주기 실어 오고 그쪽이

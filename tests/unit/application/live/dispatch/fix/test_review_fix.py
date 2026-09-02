@@ -20,14 +20,14 @@ from tests.unit.application.live.dispatch.data import (
 from tests.unit.application.live.dispatch.fakes import _ScriptedRuns, _service
 from tests.unit.application.live.dispatch.fix.helpers import RecordingSource
 
-from heymoa.application.dto.live_dispatch import (
+from heymoa.application.dto.live.dispatch import (
     ApplyResult,
     LiveProgress,
     MeetingDiscovery,
     PreparedApply,
     PreparedAttempt,
 )
-from heymoa.application.dto.live_segments import SegmentPage
+from heymoa.application.dto.live.segments import SegmentPage
 from heymoa.domain.value_objects.live_dispatch import ApplyStatus, AttemptStatus, LaneStatus
 
 

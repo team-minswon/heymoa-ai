@@ -4,8 +4,8 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from heymoa.application.identifiers.tsid import Tsid, parse_tsid
 from heymoa.application.interfaces.live.feed import FeedPosition, LiveFeedProgress
 from heymoa.domain.value_objects.live_dispatch import LaneStatus
-from heymoa.infrastructure.persistence.live_context.rows import LiveContextProgressRecord
-from heymoa.infrastructure.persistence.live_context.statements import lane_upsert
+from heymoa.infrastructure.persistence.live.rows import LiveContextProgressRecord
+from heymoa.infrastructure.persistence.live.statements import lane_upsert
 
 __all__ = ["PgLiveFeedProgress"]
 

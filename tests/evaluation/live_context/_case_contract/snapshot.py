@@ -10,7 +10,7 @@ from heymoa.application.dto.live_context import (
     validate_snapshot,
 )
 from heymoa.application.identifiers.tsid import Tsid, parse_tsid
-from heymoa.domain.value_objects.live_context import CloseReason, ProposalKind, ProposalStatus
+from heymoa.domain.value_objects.proposal import CloseReason, ProposalKind, ProposalStatus
 from heymoa.infrastructure.llm.tokenizer import TiktokenCodec
 from tests.evaluation.live_context._case_contract.primitives import (
     dict_,

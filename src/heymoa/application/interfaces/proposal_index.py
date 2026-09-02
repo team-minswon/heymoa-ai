@@ -6,7 +6,7 @@ from heymoa.application.dto.proposal_changes import FeedRevision
 from heymoa.application.identifiers.tsid import Tsid
 
 __all__ = [
-    "ContextIndex",
+    "ProposalIndex",
     "EmbeddingFill",
     "IndexedProposal",
     "ShortlistIndex",
@@ -32,7 +32,7 @@ class EmbeddingFill:
     """
 
 
-class ContextIndex(ABC):
+class ProposalIndex(ABC):
     """실시간 선별이 읽는 색인의 쓰는 쪽입니다."""
 
     @abstractmethod

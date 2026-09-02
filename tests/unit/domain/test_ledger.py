@@ -9,12 +9,8 @@ from heymoa.domain.entities.ledger import (
     LedgerEvidence,
     LedgerRejection,
 )
-from heymoa.domain.value_objects.live_context import (
-    CitationRole,
-    CloseReason,
-    ProposalKind,
-    ProposalStatus,
-)
+from heymoa.domain.value_objects.change import CitationRole
+from heymoa.domain.value_objects.proposal import CloseReason, ProposalKind, ProposalStatus
 
 SPOKEN = {"01JSEG0000000", "01JSEG0000001"}
 

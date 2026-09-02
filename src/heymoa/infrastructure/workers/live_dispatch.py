@@ -3,7 +3,7 @@ import logging
 from collections.abc import Awaitable, Callable
 from typing import Protocol
 
-from heymoa.application.services.live_dispatch.models import DispatchTickReport
+from heymoa.application.services.live_dispatch.reports import DispatchTickReport
 
 logger = logging.getLogger(__name__)
 

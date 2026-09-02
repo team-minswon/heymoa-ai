@@ -7,20 +7,16 @@ from heymoa.application.dto.live_context import ClassificationResult
 from heymoa.application.identifiers.tsid import parse_tsid
 from heymoa.application.interfaces.live.tokenizer import TokenCodec
 from heymoa.application.policies.classification import ClassificationPolicy
-from heymoa.domain.value_objects.live_context import (
-    DropReason,
-    Operation,
-    ProposalKind,
-    SelectionChannel,
-)
-from heymoa.infrastructure.agent.live.contract.output import (
+from heymoa.domain.value_objects.change import DropReason, Operation
+from heymoa.domain.value_objects.proposal import ProposalKind, SelectionChannel
+from heymoa.infrastructure.agent.live.model_io.output import (
     Create,
     Dropped,
     Evidence,
     Parsed,
     Update,
 )
-from heymoa.infrastructure.agent.live.reading.resolve import resolve
+from heymoa.infrastructure.agent.live.resolve import resolve
 
 
 @dataclass(frozen=True)

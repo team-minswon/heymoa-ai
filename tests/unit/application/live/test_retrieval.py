@@ -10,11 +10,11 @@ from dataclasses import dataclass, replace
 
 from heymoa.application.dto.live import ModelInput, Proposal, Utterance
 from heymoa.application.identifiers.tsid import parse_tsid
-from heymoa.application.interfaces.context_index import IndexedProposal
 from heymoa.application.interfaces.live.tokenizer import TokenCodec
+from heymoa.application.interfaces.proposal_index import IndexedProposal
 from heymoa.application.policies.classification import ClassificationPolicy
 from heymoa.application.services.live.retrieval import retrieve
-from heymoa.domain.value_objects.live_context import ProposalKind, SelectionChannel
+from heymoa.domain.value_objects.proposal import ProposalKind, SelectionChannel
 
 BATCH = (Utterance(parse_tsid("0K9GVJT2C4Q2K"), 20, "API 2026-09-01 정정", None),)
 

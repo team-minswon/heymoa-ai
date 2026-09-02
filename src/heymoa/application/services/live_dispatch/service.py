@@ -19,11 +19,11 @@ from datetime import UTC, datetime, timedelta
 
 import anyio
 
-from heymoa.application.dto.live_dispatch import (
+from heymoa.application.dto.live.dispatch import (
     LiveProgress,
     PreparedAttempt,
 )
-from heymoa.application.dto.live_segments import SegmentPage
+from heymoa.application.dto.live.segments import SegmentPage
 from heymoa.application.identifiers.tsid import Tsid, new_tsid
 from heymoa.application.interfaces.live.classifier import ContextClassifier
 from heymoa.application.interfaces.live.errors import (
@@ -41,22 +41,21 @@ from heymoa.application.interfaces.locking import SingleFlight
 from heymoa.application.interfaces.transcript_units import TranscriptUnits
 from heymoa.application.policies.live_batching import select_batch
 from heymoa.application.policies.runtime import LiveLanePolicy
-from heymoa.application.services.live_dispatch.candidates import (
-    DispatchCandidate,
-    load_candidates,
-)
+from heymoa.application.services.live_dispatch.attempt import ExpectedSnapshot, PendingAttempt
 from heymoa.application.services.live_dispatch.deadlines import (
     Deadline,
     plain_deadline,
     shielded_deadline,
 )
+from heymoa.application.services.live_dispatch.discovery import (
+    DiscoveredNote,
+    discover_notes,
+)
 from heymoa.application.services.live_dispatch.execution import AttemptExecutor
-from heymoa.application.services.live_dispatch.models import (
+from heymoa.application.services.live_dispatch.reports import (
     DispatchNoteReport,
     DispatchTickReport,
     DispatchTimings,
-    ExpectedSnapshot,
-    PendingAttempt,
 )
 from heymoa.application.services.live_dispatch.validation import (
     validate_discovery,
@@ -141,18 +140,18 @@ class LiveDispatchService:
     async def tick(self) -> DispatchTickReport:
         if not self._enabled:
             return DispatchTickReport()
-        discovered = await load_candidates(
+        discovered = await discover_notes(
             self._deps.source, self._deps.repository, self._log_discovery
         )
         if discovered is None:
             return DispatchTickReport(discovery_blocked=True)
-        candidates = discovered.candidates
+        candidates = discovered.notes
         reports: list[DispatchNoteReport | None] = [None] * len(candidates)
         cancelled: list[BaseException] = []
         try:
             async with anyio.create_task_group() as group:
                 for index, candidate in enumerate(candidates):
-                    group.start_soon(self._isolated, candidate, index, reports, cancelled)
+                    group.start_soon(self._tick_note_isolated, candidate, index, reports, cancelled)
         except BaseExceptionGroup as group_error:
             raise _unwrapped(group_error) from None
         # **task group 이 자식의 취소를 삼킵니다.** 바깥이 실제로 취소된 것과 구분이 안 돼서
@@ -165,9 +164,9 @@ class LiveDispatchService:
             discovery_error_type=discovered.error_type,
         )
 
-    async def _isolated(
+    async def _tick_note_isolated(
         self,
-        candidate: DispatchCandidate,
+        candidate: DiscoveredNote,
         index: int,
         reports: list[DispatchNoteReport | None],
         cancelled: list[BaseException],
@@ -236,7 +235,7 @@ class LiveDispatchService:
         )
 
     async def _tick_note(
-        self, candidate: DispatchCandidate, timings: DispatchTimings
+        self, candidate: DiscoveredNote, timings: DispatchTimings
     ) -> DispatchNoteReport:
         # **한 번에 읽습니다.** 따로 부르면 활성 회의 수만큼 왕복이 두 배가 되고,
         # 1초 폴링이라 그 배수가 그대로 부하입니다.
@@ -253,7 +252,7 @@ class LiveDispatchService:
         attempt = state.attempt
         if attempt is not None:
             return await self._resume(attempt, progress, timings)
-        if self._completed(progress):
+        if self._is_complete(progress):
             return DispatchNoteReport(candidate.note_id)
         return await self._start(candidate.note_id, progress, timings)
 
@@ -389,7 +388,7 @@ class LiveDispatchService:
             )
 
     @staticmethod
-    def _completed(progress: LiveProgress | None) -> bool:
+    def _is_complete(progress: LiveProgress | None) -> bool:
         return (
             progress is not None
             and progress.boundary_sequence is not None
