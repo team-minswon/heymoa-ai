@@ -1,4 +1,4 @@
-from sqlalchemy import BigInteger, cast, func, select
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from heymoa.application.interfaces.transcript_search import RetrievedHit, TranscriptSearch
@@ -32,11 +32,7 @@ class PgVectorSearch(TranscriptSearch):
             vector = await self._embeddings.aembed_query(query)
             # 코사인 거리로 정렬해야 HNSW 인덱스를 탑니다.
             distance = TranscriptUnitRecord.embedding.cosine_distance(vector)
-            # 커터의 조각도 실시간 배치도 시각을 남깁니다 — 배치는 그 구간 첫 발화의
-            # `startedAtMs` 입니다. 시각이 없는 행만 0 으로 나갑니다.
-            start_ms = func.coalesce(
-                cast(TranscriptUnitRecord.attributes["start_ms"].astext, BigInteger), 0
-            )
+            start_ms = func.coalesce(TranscriptUnitRecord.start_ms, 0)
             async with self._session_factory() as session:
                 rows = await session.execute(
                     select(TranscriptUnitRecord.note_id, TranscriptUnitRecord.text, start_ms)

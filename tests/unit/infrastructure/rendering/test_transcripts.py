@@ -5,15 +5,16 @@
 번호이므로 드롭도 안 되고 로그도 안 남습니다.
 """
 
+from tsidpy import TSID
+
+from heymoa.application.identifiers.tsid import parse_tsid
 from heymoa.domain.entities.transcript import Transcript, TranscriptSegment
 from heymoa.infrastructure.rendering import transcripts
 
 
-def _segment(
-    segment_id: str, text: str, start_ms: int, end_ms: int | None = None
-) -> TranscriptSegment:
+def _segment(seed: int, text: str, start_ms: int, end_ms: int | None = None) -> TranscriptSegment:
     return TranscriptSegment(
-        segment_id=segment_id,
+        segment_id=parse_tsid(f"01JSEG{seed:07d}"),
         text=text,
         start_ms=start_ms,
         end_ms=start_ms + 1000 if end_ms is None else end_ms,
@@ -22,7 +23,7 @@ def _segment(
 
 def test_줄마다_1부터의_번호가_붙는다() -> None:
     rendered = transcripts.markdown(
-        Transcript(segments=(_segment("s1", "첫 줄", 0), _segment("s2", "둘째 줄", 1000)))
+        Transcript(segments=(_segment(1, "첫 줄", 0), _segment(2, "둘째 줄", 1000)))
     )
 
     assert rendered.text == "[1] 첫 줄\n[2] 둘째 줄"
@@ -30,7 +31,7 @@ def test_줄마다_1부터의_번호가_붙는다() -> None:
 
 def test_화자가_있으면_번호_뒤에_붙는다() -> None:
     segment = TranscriptSegment(
-        segment_id="s1", text="고치자", start_ms=0, end_ms=1, speaker="민수"
+        segment_id=parse_tsid("01JSEG0000001"), text="고치자", start_ms=0, end_ms=1, speaker="민수"
     )
 
     assert transcripts.markdown(Transcript(segments=(segment,))).text == "[1] 민수: 고치자"
@@ -38,20 +39,23 @@ def test_화자가_있으면_번호_뒤에_붙는다() -> None:
 
 def test_번호가_세그먼트_id를_가리킨다() -> None:
     rendered = transcripts.markdown(
-        Transcript(segments=(_segment("s1", "첫 줄", 0), _segment("s2", "둘째 줄", 1000)))
+        Transcript(segments=(_segment(1, "첫 줄", 0), _segment(2, "둘째 줄", 1000)))
     )
 
-    assert rendered.segment_ids == {1: "s1", 2: "s2"}
+    assert rendered.segment_ids == {1: f"01JSEG{1:07d}", 2: f"01JSEG{2:07d}"}
 
 
 def test_번호는_정렬이_끝난_뒤의_순서다() -> None:
     """`Transcript`가 `(start_ms, end_ms)`로 다시 세웁니다. 입력 순서로 번호를 매기면
     모델이 본 `[1]`과 표의 `1`이 다른 발화가 됩니다."""
     rendered = transcripts.markdown(
-        Transcript(segments=(_segment("late", "나중", 5000), _segment("early", "먼저", 0)))
+        Transcript(segments=(_segment(3, "나중", 5000), _segment(4, "먼저", 0)))
     )
 
-    assert (rendered.text, rendered.segment_ids) == ("[1] 먼저\n[2] 나중", {1: "early", 2: "late"})
+    assert (rendered.text, rendered.segment_ids) == (
+        "[1] 먼저\n[2] 나중",
+        {1: f"01JSEG{4:07d}", 2: f"01JSEG{3:07d}"},
+    )
 
 
 def test_못_쓰는_행은_번호를_차지하지_않는다() -> None:
@@ -59,26 +63,29 @@ def test_못_쓰는_행은_번호를_차지하지_않는다() -> None:
     rendered = transcripts.markdown(
         Transcript(
             segments=(
-                _segment("s1", "첫 줄", 0),
-                _segment("blank", "   ", 1000),
-                _segment("s3", "셋째 줄", 2000),
+                _segment(1, "첫 줄", 0),
+                _segment(5, "   ", 1000),
+                _segment(6, "셋째 줄", 2000),
             )
         )
     )
 
-    assert (rendered.text, rendered.segment_ids) == ("[1] 첫 줄\n[2] 셋째 줄", {1: "s1", 2: "s3"})
+    assert (rendered.text, rendered.segment_ids) == (
+        "[1] 첫 줄\n[2] 셋째 줄",
+        {1: f"01JSEG{1:07d}", 2: f"01JSEG{6:07d}"},
+    )
 
 
 def test_표에_없는_번호는_그_자체로_범위_밖이다() -> None:
     """되돌리는 쪽이 드롭 판정에 쓰는 것이 이 표뿐입니다. 줄 수보다 큰 번호가 표에 없어야
     모델이 지어낸 근거가 걸러집니다."""
-    rendered = transcripts.markdown(Transcript(segments=(_segment("s1", "한 줄", 0),)))
+    rendered = transcripts.markdown(Transcript(segments=(_segment(1, "한 줄", 0),)))
 
     assert 2 not in rendered.segment_ids
 
 
 def test_쓸_수_있는_행이_없으면_비어_있다() -> None:
-    rendered = transcripts.markdown(Transcript(segments=(_segment("blank", "  ", 0),)))
+    rendered = transcripts.markdown(Transcript(segments=(_segment(5, "  ", 0),)))
 
     assert (rendered.text, rendered.segment_ids) == ("", {})
 
@@ -90,7 +97,7 @@ def test_화자가_null이면_이름_없이_본문만_싣는다() -> None:
     포맷을 무조건 끼우면 `None: 목요일에 배포하자`가 프롬프트에 박힙니다.
     """
     segment = TranscriptSegment(
-        segment_id="s1", text="목요일에 배포하자", start_ms=0, end_ms=1000, speaker=None
+        segment_id=TSID(1), text="목요일에 배포하자", start_ms=0, end_ms=1000, speaker=None
     )
 
     rendered, _ = transcripts.markdown(Transcript(segments=(segment,)))
@@ -100,7 +107,7 @@ def test_화자가_null이면_이름_없이_본문만_싣는다() -> None:
 
 def test_화자가_빈_문자열이어도_이름_없이_싣는다() -> None:
     segment = TranscriptSegment(
-        segment_id="s1", text="목요일에 배포하자", start_ms=0, end_ms=1000, speaker=""
+        segment_id=TSID(1), text="목요일에 배포하자", start_ms=0, end_ms=1000, speaker=""
     )
 
     rendered, _ = transcripts.markdown(Transcript(segments=(segment,)))

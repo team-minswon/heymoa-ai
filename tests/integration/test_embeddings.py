@@ -13,6 +13,7 @@ import pytest
 from sqlalchemy import create_engine, func, select, text
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
+from heymoa.application.identifiers.tsid import parse_tsid
 from heymoa.application.services.transcript_indexing import TranscriptIndexingService
 from heymoa.domain.entities.transcript import Transcript, TranscriptSegment
 from heymoa.infrastructure.llm.measure import TiktokenMeasure
@@ -78,7 +79,7 @@ def _segments(count: int, prefix: str = "발화") -> tuple[TranscriptSegment, ..
     # 한 세그먼트가 약 120토큰이라 다섯이면 500을 넘어 청크가 갈립니다.
     return tuple(
         TranscriptSegment(
-            segment_id=f"01JSEG{i:07d}",
+            segment_id=parse_tsid(f"01JSEG{i:07d}"),
             text=f"{prefix}{i}번입니다 " + "가나다라마바사아자차" * 10,
             start_ms=i * 1000,
             end_ms=i * 1000 + 900,
@@ -214,7 +215,7 @@ async def test_앱이_색인을_분석에_실제로_문다(embeddings_db: str) -
                     "callbackUrl": "http://server/internal/v1/callbacks/analyses/0K9GVJT2C4Q19",
                     "segments": [
                         {
-                            "segmentId": s.segment_id,
+                            "segmentId": str(s.segment_id),
                             "text": s.text,
                             "startMs": s.start_ms,
                             "endMs": s.end_ms,

@@ -531,7 +531,7 @@ async def main() -> int:
     transcript = Transcript(
         segments=tuple(
             TranscriptSegment(
-                segment_id=s.segment_id.to_string(),
+                segment_id=s.segment_id,
                 text=s.text,
                 start_ms=source.times[s.sequence][0],
                 end_ms=source.times[s.sequence][1],

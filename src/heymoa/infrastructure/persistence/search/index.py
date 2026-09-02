@@ -17,12 +17,12 @@ __all__ = ["PgTranscriptIndex"]
 _SEGMENT_COVERAGE = text(
     """
     WITH batch AS (
-        SELECT segment_ids, embedding FROM transcript_units
+        SELECT id, embedding FROM transcript_units
         WHERE note_id = :note_id AND kind = :kind
     )
     SELECT
-        (SELECT COALESCE(array_agg(DISTINCT covered ORDER BY covered), ARRAY[]::text[])
-         FROM batch, unnest(batch.segment_ids) AS covered)
+        (SELECT COALESCE(array_agg(DISTINCT s.segment_id::text ORDER BY s.segment_id::text), ARRAY[]::text[])
+         FROM transcript_unit_segments s JOIN batch ON batch.id = s.unit_id)
         = (SELECT COALESCE(array_agg(DISTINCT wanted ORDER BY wanted), ARRAY[]::text[])
            FROM unnest(CAST(:segment_ids AS text[])) AS wanted)
         AND NOT EXISTS (SELECT 1 FROM batch WHERE embedding IS NULL)
@@ -51,7 +51,7 @@ def _unit(note_id: str, chunk: TranscriptUnit, vector: list[float]) -> Transcrip
     return TranscriptUnitRecord(
         note_id=note_id,
         kind=UnitKind.CHUNK.value,
-        segment_ids=[segment.segment_id for segment in chunk.segments],
+        segment_ids=[str(segment.segment_id) for segment in chunk.segments],
         from_sequence=None,
         to_sequence=None,
         text=chunk.text,
@@ -63,7 +63,7 @@ def _unit(note_id: str, chunk: TranscriptUnit, vector: list[float]) -> Transcrip
         segments=[
             TranscriptUnitSegmentRecord(
                 ordinal=ordinal,
-                segment_id=segment.segment_id,
+                segment_id=str(segment.segment_id),
                 # 분석 lane 의 전사에는 sequence 가 없습니다.
                 sequence=None,
                 text=segment.text,

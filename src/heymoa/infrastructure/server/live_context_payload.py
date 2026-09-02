@@ -1,5 +1,4 @@
 import hashlib
-import re
 import unicodedata
 from datetime import datetime, timedelta
 from typing import cast
@@ -22,7 +21,7 @@ from heymoa.application.dto.live_context import (
     ShortlistedCandidate,
 )
 from heymoa.application.dto.live_dispatch import PreparedApply
-from heymoa.application.identifiers.tsid import CANONICAL_TSID
+from heymoa.application.identifiers.tsid import validate_tsid_wire
 from heymoa.application.interfaces.live.payloads import ApplyPayloadCodec
 from heymoa.domain.value_objects.live_context import SelectionChannel
 
@@ -56,12 +55,6 @@ WIRE_CHANNEL = {
 type CanonicalValue = (
     str | int | float | bool | None | list[CanonicalValue] | dict[str, CanonicalValue]
 )
-_RUN_KEY = re.compile(CANONICAL_TSID)
-"""**opaque 멱등키가 아니라 canonical TSID 입니다.**
-
-server 가 path 식별자를 TSID 로 통일했고(APP-453), 그 결정은 docs `adr/0001-tsid-external-id.md`
-가 갖습니다. 여기서 형식을 다시 적지 않고 발급자와 같은 것을 씁니다 — 두 벌이 되면 갈립니다.
-"""
 
 
 class CanonicalApplyPayloadCodec(ApplyPayloadCodec):
@@ -258,8 +251,16 @@ def _timestamp(value: datetime) -> str:
 
 
 def _validate_run_key(run_key: str) -> None:
-    if not isinstance(run_key, str) or _RUN_KEY.fullmatch(run_key) is None:
-        raise ValueError("runKey가 opaque wire 계약과 다릅니다")
+    """**opaque 멱등키가 아니라 canonical TSID 입니다.**
+
+    server 가 path 식별자를 TSID 로 통일했고(APP-453), 그 결정은 docs
+    `adr/0001-tsid-external-id.md` 가 갖습니다. 형식을 여기 다시 적지 않고 발급자와 같은
+    것을 씁니다 — 두 벌이 되면 갈립니다.
+    """
+    try:
+        validate_tsid_wire(run_key)
+    except ValueError as error:
+        raise ValueError("runKey가 opaque wire 계약과 다릅니다") from error
 
 
 def _canonicalize(value: object) -> bytes:

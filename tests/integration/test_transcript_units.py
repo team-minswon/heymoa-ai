@@ -53,9 +53,7 @@ MIDDLE = parse_tsid("0K9GVJT2C4Q2G")
 
 
 def _chunk(body: str) -> TranscriptUnit:
-    return TranscriptUnit(
-        (TranscriptSegment(segment_id=str(SEGMENT), text=body, start_ms=0, end_ms=1),)
-    )
+    return TranscriptUnit((TranscriptSegment(segment_id=SEGMENT, text=body, start_ms=0, end_ms=1),))
 
 
 def _unit(

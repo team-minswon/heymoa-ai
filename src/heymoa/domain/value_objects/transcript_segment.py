@@ -1,5 +1,7 @@
 from dataclasses import dataclass
 
+from tsidpy import TSID
+
 from heymoa.domain.value_objects.discard_reason import DiscardReason
 
 __all__ = ["TranscriptSegment"]
@@ -7,8 +9,7 @@ __all__ = ["TranscriptSegment"]
 
 @dataclass(frozen=True, slots=True)
 class TranscriptSegment:
-    segment_id: str
-    """heymoa-server가 발급한 세그먼트 id입니다. 분석 항목의 근거가 이것을 가리킵니다."""
+    segment_id: TSID
 
     text: str
     start_ms: int

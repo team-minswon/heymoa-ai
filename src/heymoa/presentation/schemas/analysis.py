@@ -7,6 +7,7 @@ from typing import Annotated, Literal
 from urllib.parse import urlsplit, urlunsplit
 
 from pydantic import (
+    AfterValidator,
     AnyHttpUrl,
     ConfigDict,
     Field,
@@ -16,7 +17,11 @@ from pydantic import (
 )
 
 from heymoa.application.dto.analysis_job import AnalysisJob
-from heymoa.application.identifiers.tsid import CANONICAL_TSID
+from heymoa.application.identifiers.tsid import (
+    CANONICAL_TSID,
+    parse_tsid,
+    validate_tsid_wire,
+)
 from heymoa.application.policies.callback import CallbackTarget
 from heymoa.domain.entities.ledger import (
     CandidateLedger,
@@ -51,7 +56,9 @@ CALLBACK_PATH = "/internal/v1/callbacks/analyses/{analysis_id}"
 
 
 AnalysisId = Annotated[
-    str, StringConstraints(min_length=1, max_length=ID_MAX_LENGTH, pattern=CANONICAL_TSID)
+    str,
+    StringConstraints(min_length=1, max_length=ID_MAX_LENGTH, pattern=CANONICAL_TSID),
+    AfterValidator(validate_tsid_wire),
 ]
 """**`analysisId`에만 겁니다.** 다른 식별자를 같이 좁히면 어느 것 때문에 거절됐는지 못
 가리고, 지금 실제로 관측된 실패는 이것 하나입니다.
@@ -88,7 +95,7 @@ class TranscriptSegmentIn(Wire):
 
     def to_domain(self) -> TranscriptSegment:
         return TranscriptSegment(
-            segment_id=self.segment_id,
+            segment_id=parse_tsid(self.segment_id),
             text=self.text,
             start_ms=self.start_ms,
             end_ms=self.end_ms,
@@ -247,7 +254,7 @@ class CreateAnalysisRequest(Wire):
         ledger = self.candidate_ledger.to_domain()
         if ledger is None:
             return None, LedgerRejection.MALFORMED_FIELD
-        spoken = {segment.segment_id for segment in self.spoken if segment.usable}
+        spoken = {str(segment.segment_id) for segment in self.spoken if segment.usable}
         rejection = ledger.rejection(spoken)
         return (None, rejection) if rejection else (ledger, None)
 
