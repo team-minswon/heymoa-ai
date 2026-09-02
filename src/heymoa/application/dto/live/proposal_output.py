@@ -1,0 +1,32 @@
+from dataclasses import dataclass
+
+from heymoa.domain.value_objects.live_context import CandidateKind, EvidenceRole
+
+__all__ = ["CitedLine", "ProposalOutput"]
+
+
+@dataclass(frozen=True, slots=True)
+class CitedLine:
+    """모델이 근거로 적은 이번 발화의 줄 번호와 역할입니다. 발화로 바꾸는 것은 `ModelInput` 입니다."""
+
+    line: int
+    role: EvidenceRole
+
+
+@dataclass(frozen=True, slots=True)
+class ProposalOutput:
+    """모델이 낸 명제 하나입니다. **무엇을 하라가 아니라 무엇이 참인가**입니다.
+
+    원장 변경(CREATE·AMEND·CORRECT·RETRACT·RESOLVE·REAFFIRM)은 여기 없습니다. 그것은
+    (기존 명제, 이 값) 의 비교로 어댑터가 냅니다. 모델은 연산 이름을 모릅니다.
+    """
+
+    existing: int | None
+    """이미 있는 명제와 같은 것이면 그 슬롯 번호, 새 명제면 `None` 입니다."""
+    kind: CandidateKind
+    content: str | None
+    """`None` 이면 내용이 그대로라는 뜻입니다. 재확인이 갈아끼움으로 둔갑하지 않게 하는 장치입니다."""
+    closed: bool
+    answers: int | None
+    """이 명제가 답하는 질문의 슬롯 번호입니다."""
+    citations: tuple[CitedLine, ...]

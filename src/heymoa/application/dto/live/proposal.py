@@ -1,0 +1,24 @@
+from dataclasses import dataclass
+
+from heymoa.application.identifiers.tsid import Tsid
+from heymoa.domain.value_objects.live_context import CandidateKind
+
+__all__ = ["Proposal"]
+
+
+@dataclass(frozen=True, slots=True)
+class Proposal:
+    """회의에서 뽑아낸, 뒤에 다시 쓸 문장 하나입니다. 서버 원장의 현재 판입니다.
+
+    서버 계약이 같이 실어 오는 revision·ordinal·close_reason 은 여기 없습니다. 모델과
+    비교가 쓰는 것만 둡니다. 계약 필드는 어댑터가 자기 안에서 씁니다.
+    """
+
+    id: Tsid
+    kind: CandidateKind
+    content: str
+    closed: bool
+    created_sequence: int
+    """이 명제를 낳은 구간의 시작입니다."""
+    last_evidence_sequence: int
+    """가장 늦은 근거 발화의 sequence 입니다. 식별자 축이 지금 구간과의 거리를 잽니다."""
