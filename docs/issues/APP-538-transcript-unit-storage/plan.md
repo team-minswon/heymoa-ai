@@ -93,14 +93,20 @@
 - 검증: `uv run pytest tests/integration -k "not legacy"`
 - 되돌리기: 된다
 
-### 7. 근거 원문 조회와 렌더
+### 7. 근거 원문 조회와 렌더 — **이 이슈에서 뺀다**
+
+2026-09-02 에 사용자와 정해 실시간 lane 표준화 이슈(PRO-45 자식, 미발행)로 넘겼다. 모델 입력을 `발화·명제·선별 명제` 표준으로 다시 짜는 자리에서 근거 원문(`said`)이 같이 실리고, 서버 APP-543 이 연 `REFERENCES` 인용으로 창 밖 발화를 가리킨다. 여기서 옛 모양(`heads`·`items` 평행 튜플) 위에 붙이면 그 이슈가 다시 뜯는다. 아래는 넘긴 시점의 기록이다.
+
 
 - 바꾸는 것: `retrieve` 와 `invoke-model` 사이에 조회가 하나 든다. 선별을 통과한 후보에만 돈다. `render.py` 가 다듬은 내용과 원문을 라벨로 가른다
 - 새 상수: **후보당 실을 근거 개수.** 값을 코드에 박지 않고 정책으로 뺀다 — 원장이 채워진 뒤 정한다. 정책에 자리를 만들고 초기값은 보수적으로 둔다
 - 검증: `uv run pytest tests/unit/infrastructure/agent/live/test_render.py` · `uv run pytest -m "not eval and not integration and not e2e"`
 - 되돌리기: 된다. 출력 스키마를 안 건드리므로 프롬프트 캐시가 유지된다
 
-### 8. 시도 원장에 최소 지표
+### 8. 시도 원장에 최소 지표 — **이 이슈에서 뺀다**
+
+같은 날 같은 이유로 넘겼다. 원장에 남길 것이 "선별 목록" 이 아니라 모델 입력의 번호 표(줄·슬롯·근거의 id 순서 전체)로 넓어졌고, 그 모양은 표준화 이슈가 정한다. 아래는 넘긴 시점의 기록이다.
+
 
 - 바꾸는 것: `live_context_attempts` 에 `metadata` 컬럼. 모델 · 프롬프트 · 모델 호출 시간 · 전체 시간 · 선별 목록 · 제외 수를 남긴다
 - 새 상수: 없다
@@ -109,7 +115,7 @@
 
 ## 마지막 관문
 
-여덟 단계가 끝난 뒤 한 번 통째로 돈다.
+여섯 단계가 끝난 뒤 한 번 통째로 돈다. **2026-09-02 부터 `tests/unit/infrastructure/server/test_server_contract.py` 3건은 이 브랜치와 무관하게 빨갛다** — docs `origin/main` 에 APP-543 계약 미러(#50)가 병합돼 경로 이름이 바뀌었고, 그것을 따라가는 것은 APP-545 다.
 
 ```
 uv run ruff check . && uv run mypy && uv run lint-imports --cache-dir .cache/import-linter && uv run pytest
