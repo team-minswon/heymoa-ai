@@ -50,8 +50,12 @@ uv run ruff check . && uv run ruff format --check . && uv run mypy \
 
 | 직군 | 어디서 부르나 | 무엇을 내나 |
 |---|---|---|
-| `implementer` | `implementing-an-issue` 1 단계 | 코드 · 문서 · 커밋 |
-| `tester` | `implementing-an-issue` 2 단계 | 경계와 실패를 덮는 테스트 |
+| `implementer` | **`implementing-an-issue` 에서는 안 부릅니다.** 단계가 아니라 이슈 하나가 통째로 프롬프트일 때만 | 코드 · 문서 · 커밋 |
+| `tester` | `implementing-an-issue` 의 tester 단계 | 경계와 실패를 덮는 테스트 |
+
+구현은 세션이 직접 씁니다. 단계마다 사람이 diff 를 읽기로 하면서 subagent 가 값을
+잃었습니다 — 이유는 [`implementing-an-issue/references/rules.md`](skills/implementing-an-issue/references/rules.md)
+가 갖습니다.
 
 적대적 리뷰는 직군이 아니라 `codex review` CLI 가 맡습니다. 다른 프로세스이고 다른
 모델이라 그것만으로 다른 눈이 됩니다.
