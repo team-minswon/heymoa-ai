@@ -35,18 +35,40 @@ Clean Architecture의 유일한 절대 규칙입니다.
 
 ## 새 코드를 어디에 둘지
 
-SRP가 판정합니다. 같은 이유로 바뀌는 것을 모으고, 다른 이유로 바뀌는 것을 떼어 놓습니다.
+세 물음을 순서대로 묻습니다. **첫 물음이 형식의 주인**이고, 프레임워크 유무는 그 다음입니다.
+서버 응답 schema 는 pydantic 을 dataclass 로 바꿔도 여전히 서버의 형식이라, 프레임워크
+질문으로는 못 가르고 형식의 주인으로만 가릅니다.
 
 ```mermaid
 flowchart TD
-    A[새 규칙이나 함수] --> B{프레임워크를 다 지워도<br/>이 문장이 참인가}
-    B -->|아니오| F{바깥과 주고받는<br/>형식인가}
-    B -->|예| C{무엇이 바뀔 때<br/>같이 바뀌나}
-    C -->|우리 서비스의 정의| D[domain]
-    C -->|처리 순서와 정책| E[application]
-    F -->|예| G["presentation<br/>(APP-263 뒤 api)"]
-    F -->|아니오| H["infrastructure<br/>(APP-263 뒤 adapters)"]
+    A[새 규칙이나 함수] --> B{이 형식은<br/>누구에게 편한가}
+    B -->|바깥 주체<br/>서버·모델·DB·브라우저| F{우리가 내는 표면인가<br/>부르는 바깥인가}
+    F -->|낸다| G["presentation<br/>(APP-263 뒤 api)"]
+    F -->|부른다| H["infrastructure<br/>(APP-263 뒤 adapters)"]
+    B -->|우리 규칙| C{프레임워크와 바깥 주체를<br/>다 지워도 참인 문장인가}
+    C -->|아니오| E[application<br/>순서·정책·예산·port 호출]
+    C -->|예| D[domain<br/>어휘·불변식·규칙]
 ```
+
+따라오는 것이 둘입니다.
+
+- **규칙은 다루는 것 옆에 둡니다.** `domain/rules/` 같은 폴더를 파지 않고 값 객체의 메서드로
+  붙입니다. `Operation.accepts_citations(roles)` 가 그 모양이고, `if`/`switch` 사슬 대신
+  다형성이라는 원칙과 같은 말입니다
+- **경계를 넘는 것은 안쪽 말이어야 합니다.** `application/dto/` 의 이름과 필드는 우리
+  어휘(`Utterance`·`Proposal`·`Change`)입니다. 계약 이름(`proposalId`·`ordinal`·`snapshotKey`)이
+  안쪽 타입의 필드로 보이면 누수이고, 대가는 계약이 바뀔 때 세 층을 같이 고치는 것입니다.
+  APP-543 이 그랬고 APP-545 가 그것을 어댑터 한 곳으로 되돌렸습니다
+
+| 코드 | 판정 | 자리 |
+|---|---|---|
+| `SnapshotBody`, `SuccessResponse[B]` | 서버에게 편한 형식 | `infrastructure/server/schemas/` |
+| 프롬프트 렌더, 모델 출력 JSON 스키마 | 모델에게 편한 형식 | `infrastructure/agent/live/` |
+| `Utterance`, `Proposal`, `Change` | 경계를 넘는 우리 말 | `application/dto/` |
+| 모델 출력 번호 → 발화·명제 되돌리기, 내용 예산 | 순서·정책 | `application/services/` |
+| 원장 변경 6종 파생 | 순서 | `application/services/` |
+| 연산별 인용 role 표, 인용 상한 | 서비스의 정의 | `domain/`, `Operation` 메서드 |
+| 선별 순위·개수 | 정책 | `application/` |
 
 ## SOLID
 
@@ -92,6 +114,14 @@ pytest 로 강제했는데, 그러면 판단이 사라집니다. 함수가 31줄
 넘은 것을 보는 것은 리뷰의 일입니다. codex 와 사람이 봅니다.
 
 ## 파일에서 폴더로
+
+Python 은 파일을 통째로 컴파일해 한 번 실행하고 캐시합니다. 클래스 문장도 그때 실행되는
+코드라, 파일은 실행 비용이 아니라 **이름 공간과 import 순서**의 단위입니다. 지연 로딩은
+없으니 파일을 가르는 기준은 셋뿐입니다.
+
+1. **같이 import 되는가.** 늘 함께 쓰이면 한 파일, 아니면 가져오는 쪽이 가벼워지게 나눕니다
+2. **순환이 생기는가.** 실행 중인 모듈이 서로를 필요로 하면 반쯤 만들어진 모듈을 봅니다
+3. **바뀌는 이유가 같은가.** SRP 그대로입니다
 
 ```mermaid
 flowchart LR
