@@ -1,6 +1,9 @@
+"""한 회의의 이번 시도를 끝까지 돌립니다 — 스냅샷 → 분류 → 요청 쓰기 → 적용 → 기록."""
+
 import logging
 from collections import Counter
 from collections.abc import Callable
+from dataclasses import dataclass
 from datetime import datetime
 
 from heymoa.application.dto.live.dispatch import PreparedAttempt
@@ -25,9 +28,9 @@ from heymoa.application.interfaces.transcript_units import BatchUnit, Transcript
 from heymoa.application.policies.runtime import LiveLanePolicy
 from heymoa.application.services.live_dispatch.attempt import ExpectedSnapshot, PendingAttempt
 from heymoa.application.services.live_dispatch.deadlines import (
-    CycleIntent,
     CycleRunner,
     Deadline,
+    InFlightTransition,
 )
 from heymoa.application.services.live_dispatch.outcomes import OutcomeWriter
 from heymoa.application.services.live_dispatch.reports import (
@@ -39,10 +42,40 @@ from heymoa.application.services.live_dispatch.reports import (
 from heymoa.application.services.live_dispatch.validation import validate_snapshot
 from heymoa.domain.value_objects.live_dispatch import AttemptStatus, LaneStatus
 
+__all__ = ["AttemptExecutor"]
+
 logger = logging.getLogger(__name__)
 
 
+@dataclass(frozen=True, slots=True)
+class _Classified:
+    """모델이 답한 결과와 그 왕복의 시각·선별 요약입니다."""
+
+    result: ClassificationResult
+    started_at: datetime
+    completed_at: datetime
+    shortlist: ShortlistReport
+
+
+@dataclass(frozen=True, slots=True)
+class _CycleOutcome:
+    """cycle 한 번이 남긴 것 전부입니다. 단계마다 반환값으로 모입니다."""
+
+    status: AttemptStatus | None = None
+    failure: str | None = None
+    unit_record_failure: str | None = None
+    """표준 단위 기록이 실패한 유형입니다. **`failure` 에 실을 수 없습니다** — 그 칸은
+    attempt 의 실패이고 기록은 부가물이라, 실패해도 apply 결과가 그대로 서야 합니다."""
+    shortlist: ShortlistReport | None = None
+
+
 class AttemptExecutor:
+    """시도 하나를 cycle 마감 안에서 끝까지 돌리고 보고서로 돌려줍니다.
+
+    각 단계는 결과를 반환하고, 원장에 쓰려는 durable 전이만 `InFlightTransition` 에 적어
+    둡니다. 마감에 걸리면 `CycleRunner` 가 그 전이를 재생합니다.
+    """
+
     def __init__(
         self,
         runs: LiveRuns,
@@ -75,35 +108,47 @@ class AttemptExecutor:
         expected: ExpectedSnapshot,
         timings: DispatchTimings,
     ) -> DispatchExecutionReport:
-        intent = CycleIntent(self._outcomes.timeout_retry_transition(pending))
-        result: AttemptStatus | None = None
+        """새 배치를 스냅샷부터 적용까지 돌립니다.
 
-        async def action(current: CycleIntent) -> None:
-            nonlocal result
-            result = await self._execute(pending, expected, current, timings)
+        Args:
+            pending: 이번에 처리할 구간과 재시도 횟수.
+            expected: 스냅샷이 맞아야 하는 경계.
+            timings: 단계별 소요를 받아 적는 자리.
 
-        await self._cycles.run(action, intent)
+        Returns:
+            원장 전이·시도 상태·실패 유형·선별 요약을 묶은 보고서.
+        """
+        in_flight = InFlightTransition(self._outcomes.timeout_retry_transition(pending))
+        outcome = _CycleOutcome()
+
+        async def action(current: InFlightTransition) -> None:
+            nonlocal outcome
+            outcome = await self._run_cycle(pending, expected, current, timings)
+
+        await self._cycles.run(action, in_flight)
         return build_execution_report(
-            intent.transition,
-            result,
-            intent.failure,
-            intent.unit_record_failure,
-            intent.shortlist,
+            in_flight.current,
+            outcome.status,
+            outcome.failure,
+            outcome.unit_record_failure,
+            outcome.shortlist,
         )
 
     async def recover_attempt(
         self, attempt: PreparedAttempt, timings: DispatchTimings
     ) -> DispatchExecutionReport:
-        result: AttemptStatus | None = None
+        """원장에 payload 가 남은 시도를 서버 결과로 끝냅니다."""
+        in_flight = InFlightTransition()
+        outcome = _CycleOutcome()
 
-        async def action(intent: CycleIntent) -> None:
-            nonlocal result
+        async def action(current: InFlightTransition) -> None:
+            nonlocal outcome
             with timings.measure("recovery_ms", self._monotonic):
-                result = await self._outcomes.recover_attempt(attempt, intent)
+                recovered = await self._outcomes.recover_attempt(attempt, current)
+            outcome = _CycleOutcome(recovered.status, recovered.failure)
 
-        intent = CycleIntent()
-        await self._cycles.run(action, intent)
-        report = build_execution_report(intent.transition, result, intent.failure)
+        await self._cycles.run(action, in_flight)
+        report = build_execution_report(in_flight.current, outcome.status, outcome.failure)
         if report.attempt_status is None and report.lane_status is None:
             return DispatchExecutionReport(attempt_status=attempt.status)
         return report
@@ -111,49 +156,52 @@ class AttemptExecutor:
     async def save_boundary(self, note_id: Tsid, boundary_sequence: int) -> bool:
         transition = BoundaryTransition(note_id, boundary_sequence)
 
-        async def action(intent: CycleIntent) -> None:
-            intent.transition = transition
+        async def action(current: InFlightTransition) -> None:
+            current.current = transition
             await self._repository.save_boundary(note_id, boundary_sequence)
 
-        return await self._cycles.run(action, CycleIntent(transition))
+        return await self._cycles.run(action, InFlightTransition(transition))
 
-    async def _execute(
+    async def _run_cycle(
         self,
         pending: PendingAttempt,
         expected: ExpectedSnapshot,
-        intent: CycleIntent,
+        in_flight: InFlightTransition,
         timings: DispatchTimings,
-    ) -> AttemptStatus | None:
-        snapshot = await self._load_snapshot(pending, expected, intent, timings)
+    ) -> _CycleOutcome:
+        snapshot = await self._load_snapshot(pending, expected, in_flight, timings)
         if snapshot is None:
-            return None
-        classified = await self._classify(pending, snapshot, intent, timings)
+            return _CycleOutcome()
+        classified = await self._classify(pending, snapshot, in_flight, timings)
         if classified is None:
-            return None
-        result, started_at, completed_at = classified
-        prepared = await self._write_request(
-            pending, snapshot, result, started_at, completed_at, intent, timings
-        )
+            return _CycleOutcome()
+        prepared = await self._write_request(pending, snapshot, classified, in_flight, timings)
         if prepared is None:
-            return None
-        intent.transition = PreparedTransition(prepared, promotion=bool(pending.retry_count))
+            return _CycleOutcome(shortlist=classified.shortlist)
+        in_flight.current = PreparedTransition(prepared, promotion=bool(pending.retry_count))
         with timings.measure("prepared_persist_ms", self._monotonic):
             await self._save_prepared(pending, prepared)
         with timings.measure("apply_ms", self._monotonic):
-            status = await self._outcomes.apply_prepared(prepared, intent)
-        if status is AttemptStatus.PROCESSED:
+            applied = await self._outcomes.apply_prepared(prepared, in_flight)
+        unit_record_failure = None
+        if applied.status is AttemptStatus.PROCESSED:
             with timings.measure("unit_record_ms", self._monotonic):
-                await self._record_batch(snapshot, pending, intent)
-        return status
+                unit_record_failure = await self._record_batch(snapshot, pending)
+        return _CycleOutcome(
+            applied.status, applied.failure, unit_record_failure, classified.shortlist
+        )
 
     async def _record_batch(
-        self, snapshot: ClassificationSnapshot, pending: PendingAttempt, intent: CycleIntent
-    ) -> None:
+        self, snapshot: ClassificationSnapshot, pending: PendingAttempt
+    ) -> str | None:
         """적용된 구간을 표준 단위로 남깁니다. **실패해도 cycle 은 계속 돕니다.**
 
-        회의가 끝난 뒤 이 행들이 chunk 커터를 대신합니다. 복구 경로(`recover`)로 끝난
-        구간에는 snapshot 이 없어 행이 안 남고, 그만큼 그 회의의 검색에 구멍이 납니다 —
+        회의가 끝난 뒤 이 행들이 chunk 커터를 대신합니다. 복구 경로로 끝난 구간에는
+        snapshot 이 없어 행이 안 남고, 그만큼 그 회의의 검색에 구멍이 납니다 —
         지표(`unit_record_error_type`)와 함께 봐야 하는 자리입니다.
+
+        Returns:
+            기록이 실패했으면 그 예외 유형, 아니면 `None`.
         """
         try:
             # **shield 된 자체 scope 입니다.** cycle deadline 이 apply 직후에 떨어지면
@@ -181,21 +229,22 @@ class AttemptExecutor:
                 logger.info(
                     "분석 색인이 정본이라 배치 기록을 건너뜁니다: note_id=%s", pending.note_id
                 )
+            return None
         # **`TimeoutError` 도 같이 접습니다.** 위 scope 의 상한과 port 자기 timeout 이
         # 그 모양으로 옵니다. 올려 보내면 적용에 성공한 cycle 이 실패로 찍혀서, 기록은
         # 부가물이라는 불변식이 거기서 깨집니다.
         except Exception as error:  # noqa: BLE001
-            intent.unit_record_failure = type(error).__name__
+            return type(error).__name__
 
     async def _load_snapshot(
         self,
         pending: PendingAttempt,
         expected: ExpectedSnapshot,
-        intent: CycleIntent,
+        in_flight: InFlightTransition,
         timings: DispatchTimings,
     ) -> ClassificationSnapshot | None:
         try:
-            intent.transition = self._outcomes.timeout_retry_transition(pending)
+            in_flight.current = self._outcomes.timeout_retry_transition(pending)
             with timings.measure("snapshot_ms", self._monotonic):
                 snapshot = await self._runs.load_snapshot(
                     pending.note_id,
@@ -203,27 +252,29 @@ class AttemptExecutor:
                     to_sequence=pending.to_sequence,
                 )
             validate_snapshot(pending, snapshot, expected)
-            await self._save_snapshot_boundary(pending, snapshot, expected, intent)
+            await self._save_snapshot_boundary(pending, snapshot, expected, in_flight)
             return snapshot
         except LiveSnapshotRequeryError as error:
             if pending.retry_count:
                 await self._outcomes.record_terminal(
-                    pending.as_durable_retry(), AttemptStatus.STALE, error, None, intent
+                    pending.as_durable_retry(), AttemptStatus.STALE, error, None, in_flight
                 )
             else:
-                intent.transition = None
+                in_flight.current = None
         except LiveSnapshotStoppedError as error:
             await self._outcomes.block_lane(
-                pending.note_id, LaneStatus.STOPPED_NOT_FOUND, error, intent
+                pending.note_id, LaneStatus.STOPPED_NOT_FOUND, error, in_flight
             )
         except LiveAuthError as error:
-            await self._outcomes.block_lane(pending.note_id, LaneStatus.BLOCKED_AUTH, error, intent)
+            await self._outcomes.block_lane(
+                pending.note_id, LaneStatus.BLOCKED_AUTH, error, in_flight
+            )
         except LiveContractError as error:
             await self._outcomes.block_lane(
-                pending.note_id, LaneStatus.BLOCKED_CONTRACT, error, intent
+                pending.note_id, LaneStatus.BLOCKED_CONTRACT, error, in_flight
             )
         except LiveRetryableError as error:
-            await self._outcomes.record_retry(pending, error, intent)
+            await self._outcomes.record_retry(pending, error, in_flight)
         return None
 
     async def _save_snapshot_boundary(
@@ -231,22 +282,22 @@ class AttemptExecutor:
         pending: PendingAttempt,
         snapshot: ClassificationSnapshot,
         expected: ExpectedSnapshot,
-        intent: CycleIntent,
+        in_flight: InFlightTransition,
     ) -> None:
         if expected.boundary_sequence is None and snapshot.boundary_sequence is not None:
-            intent.transition = BoundaryTransition(pending.note_id, snapshot.boundary_sequence)
+            in_flight.current = BoundaryTransition(pending.note_id, snapshot.boundary_sequence)
             await self._repository.save_boundary(pending.note_id, snapshot.boundary_sequence)
 
     async def _classify(
         self,
         pending: PendingAttempt,
         snapshot: ClassificationSnapshot,
-        intent: CycleIntent,
+        in_flight: InFlightTransition,
         timings: DispatchTimings,
-    ) -> tuple[ClassificationResult, datetime, datetime] | None:
+    ) -> _Classified | None:
         started_at = _milliseconds(self._clock())
         try:
-            intent.transition = self._outcomes.timeout_retry_transition(pending)
+            in_flight.current = self._outcomes.timeout_retry_transition(pending)
             with timings.measure("model_ms", self._monotonic):
                 result = await self._classifier.classify(
                     snapshot,
@@ -257,48 +308,46 @@ class AttemptExecutor:
         except LiveAuthError as error:
             # 자격 증명은 다시 불러도 같은 답입니다. 여기서 안 세우면 활성 회의마다
             # poll 간격으로 유료 호출이 영원히 나갑니다.
-            await self._outcomes.block_lane(pending.note_id, LaneStatus.BLOCKED_AUTH, error, intent)
+            await self._outcomes.block_lane(
+                pending.note_id, LaneStatus.BLOCKED_AUTH, error, in_flight
+            )
             return None
         except LiveContractError as error:
             await self._outcomes.block_lane(
-                pending.note_id,
-                LaneStatus.BLOCKED_CONTRACT,
-                error,
-                intent,
+                pending.note_id, LaneStatus.BLOCKED_CONTRACT, error, in_flight
             )
             return None
         except LiveRetryableError as error:
-            await self._outcomes.record_retry(pending, error, intent)
+            await self._outcomes.record_retry(pending, error, in_flight)
             return None
-        intent.shortlist = _build_shortlist_report(result)
-        return result, started_at, _milliseconds(self._clock())
+        return _Classified(
+            result, started_at, _milliseconds(self._clock()), _build_shortlist_report(result)
+        )
 
     async def _write_request(
         self,
         pending: PendingAttempt,
         snapshot: ClassificationSnapshot,
-        result: ClassificationResult,
-        started_at: datetime,
-        completed_at: datetime,
-        intent: CycleIntent,
+        classified: _Classified,
+        in_flight: InFlightTransition,
         timings: DispatchTimings,
     ) -> PreparedAttempt | None:
         try:
-            intent.transition = self._outcomes.timeout_retry_transition(pending)
+            in_flight.current = self._outcomes.timeout_retry_transition(pending)
             with timings.measure("payload_prepare_ms", self._monotonic):
                 prepared = await self._writer.write(
                     snapshot,
-                    result,
+                    classified.result,
                     run_key=pending.run_key.to_string(),
-                    run_started_at=started_at,
-                    run_completed_at=completed_at,
+                    run_started_at=classified.started_at,
+                    run_completed_at=classified.completed_at,
                 )
             return pending.as_prepared(snapshot, prepared)
         except TimeoutError:
             raise
         except Exception as error:  # noqa: BLE001
             await self._outcomes.block_lane(
-                pending.note_id, LaneStatus.BLOCKED_CONTRACT, error, intent
+                pending.note_id, LaneStatus.BLOCKED_CONTRACT, error, in_flight
             )
             return None
 
