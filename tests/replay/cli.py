@@ -20,14 +20,15 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
-from heymoa.application.dto.live import Change, Citation, ModelInput, Utterance
+from heymoa.application.dto.live import Change, Citation, ModelInput
+from heymoa.application.dto.live import Utterance as SpokenLine
 from heymoa.application.dto.live_context import (
     ClassificationResult,
     ClassificationSnapshot,
 )
 from heymoa.application.policies.classification import ClassificationPolicy
 from heymoa.application.policies.nodes import Effort
-from heymoa.domain.value_objects.live_context import CandidateKind, EvidenceRole
+from heymoa.domain.value_objects.live_context import CandidateKind, EvidenceRole, Operation
 from heymoa.infrastructure.agent.live.classifier import build_live_context_classifier
 from heymoa.infrastructure.agent.live.inputs.vectors import QueryVectors
 from heymoa.infrastructure.config.settings import LlmSettings
@@ -62,7 +63,7 @@ class FakeClassifier:
 
     async def __call__(self, snapshot: ClassificationSnapshot) -> ClassificationResult:
         self.calls += 1
-        batch = tuple(Utterance(s.segment_id, s.sequence, s.text, None) for s in snapshot.batch)
+        batch = tuple(SpokenLine(s.segment_id, s.sequence, s.text, None) for s in snapshot.batch)
         changes: tuple[Change, ...] = ()
         if self.calls % self.create_every == 0:
             changes = (
@@ -168,7 +169,9 @@ def _delta_rows(report: ReplayReport) -> list[dict[str, Any]]:
                         "content": item.content,
                         # 결과마다 근거가 다릅니다. RESOLVE 의 evidenceSequences 는 비어
                         # 있어서(질문 쪽 delta 라) 여기 없으면 답의 근거를 잃습니다.
-                        "evidenceSequences": sorted({entry.utterance.sequence for entry in item.citations}),
+                        "evidenceSequences": sorted(
+                            {entry.utterance.sequence for entry in item.citations}
+                        ),
                         "evidence": _evidence(item.citations),
                     }
                     for item in delta.results
