@@ -9,7 +9,7 @@ from heymoa.application.dto.live_context import ClassificationResult
 from heymoa.application.interfaces.live.tokenizer import TokenCodec
 from heymoa.application.policies.classification import ClassificationPolicy
 from heymoa.application.services.live.derive_changes import derive_changes
-from heymoa.domain.value_objects.live_context import CandidateKind, DropReason, EvidenceRole
+from heymoa.domain.value_objects.live_context import CitationRole, DropReason, ProposalKind
 from heymoa.infrastructure.agent.live.contract.output import Create, Parsed, Update
 
 __all__ = ["resolve"]
@@ -77,7 +77,7 @@ def _read(parsed: Parsed) -> _Read:
 def _from_create(item: Create) -> ProposalOutput:
     return ProposalOutput(
         existing=None,
-        kind=CandidateKind(item.kind),
+        kind=ProposalKind(item.kind),
         content=item.content,
         closed=False,
         answers=item.answers,
@@ -97,4 +97,4 @@ def _from_update(item: Update) -> ProposalOutput:
 
 
 def _cited(item: Create | Update) -> tuple[CitedLine, ...]:
-    return tuple(CitedLine(entry.line, EvidenceRole(entry.role)) for entry in item.evidence)
+    return tuple(CitedLine(entry.line, CitationRole(entry.role)) for entry in item.evidence)

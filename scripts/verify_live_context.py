@@ -55,11 +55,11 @@ from heymoa.domain.entities.analysis import AnalysisResult
 from heymoa.domain.entities.ledger import CandidateLedger, LedgerCandidate, LedgerEvidence
 from heymoa.domain.entities.transcript import Transcript, TranscriptSegment
 from heymoa.domain.value_objects.live_context import (
-    CandidateKind,
-    CandidateStatus,
+    CitationRole,
     CloseReason,
-    EvidenceRole,
     Operation,
+    ProposalKind,
+    ProposalStatus,
 )
 from heymoa.domain.value_objects.speaker_state import SpeakerState
 from heymoa.infrastructure.agent.analysis.analyzer import LangGraphAnalyzer
@@ -128,16 +128,16 @@ SEGMENT_QUERY = """
 class Candidate:
     """원장의 한 후보. server가 저장할 상태를 여기서 흉내 냅니다."""
 
-    candidate_id: Tsid
-    kind: CandidateKind
+    proposal_id: Tsid
+    kind: ProposalKind
     content: str
     revision: int = 1
-    status: CandidateStatus = CandidateStatus.OPEN
+    status: ProposalStatus = ProposalStatus.OPEN
     close_reason: CloseReason | None = None
     created: int = 0
     last: int = 0
     revisions: int = 0
-    evidence: list[tuple[Tsid, int, EvidenceRole]] = field(default_factory=list)
+    evidence: list[tuple[Tsid, int, CitationRole]] = field(default_factory=list)
 
 
 PRIVATE_ENVIRONMENT = "private-eval"
@@ -183,24 +183,24 @@ def _batches(
         yield tuple(batch)
 
 
-def _links(citations: Sequence[Citation]) -> list[tuple[Tsid, int, EvidenceRole]]:
+def _links(citations: Sequence[Citation]) -> list[tuple[Tsid, int, CitationRole]]:
     return [(c.utterance.segment_id, c.utterance.sequence, c.role) for c in citations]
 
 
-def _created_of(links: Sequence[tuple[Tsid, int, EvidenceRole]]) -> int:
+def _created_of(links: Sequence[tuple[Tsid, int, CitationRole]]) -> int:
     """**`SUPPORTS`의 최소 sequence입니다.** 후보가 처음 생긴 자리를 그것으로 봅니다."""
-    supports = [seq for _, seq, role in links if role is EvidenceRole.SUPPORTS]
+    supports = [seq for _, seq, role in links if role is CitationRole.SUPPORTS]
     return min(supports) if supports else min((seq for _, seq, _ in links), default=0)
 
 
-def _last_of(links: Sequence[tuple[Tsid, int, EvidenceRole]]) -> int:
+def _last_of(links: Sequence[tuple[Tsid, int, CitationRole]]) -> int:
     return max((seq for _, seq, _ in links), default=0)
 
 
-def _new_candidate(kind: CandidateKind, content: str, evidence: Sequence[Citation]) -> Candidate:
+def _new_candidate(kind: ProposalKind, content: str, evidence: Sequence[Citation]) -> Candidate:
     links = _links(evidence)
     return Candidate(
-        candidate_id=new_tsid(),
+        proposal_id=new_tsid(),
         kind=kind,
         content=content,
         created=_created_of(links),
@@ -231,18 +231,18 @@ def _apply(ledger: list[Candidate], delta: Change, sequence: int) -> None:
         return
     if delta.target is None:
         raise ValueError("대상 없는 변경입니다")
-    found = next((c for c in ledger if c.candidate_id == delta.target.id), None)
+    found = next((c for c in ledger if c.proposal_id == delta.target.id), None)
     if found is None:
         return
     if delta.operation in (Operation.AMEND, Operation.CORRECT):
         found.content = delta.content or found.content
         _revise(found, delta.citations)
     elif delta.operation is Operation.RETRACT:
-        found.status = CandidateStatus.CLOSED
+        found.status = ProposalStatus.CLOSED
         found.close_reason = CloseReason.RETRACTED
         _revise(found, delta.citations)
     elif delta.operation is Operation.RESOLVE:
-        found.status = CandidateStatus.CLOSED
+        found.status = ProposalStatus.CLOSED
         found.close_reason = CloseReason.RESOLVED
         # **질문의 근거와 `last`는 그대로 둡니다.** 계약이 그렇게 정했습니다 —
         # "`RESOLVE` Question closed revision은 기존 값을 유지"(`spec.md`), 그리고 질문의
@@ -360,7 +360,7 @@ async def _run_lane(
         )
         heads = tuple(
             CandidateHead(
-                candidate_id=c.candidate_id,
+                proposal_id=c.proposal_id,
                 ordinal=index,
                 revision=c.revision,
                 kind=c.kind,
@@ -408,7 +408,7 @@ def _domain_ledger(ledger: list[Candidate]) -> CandidateLedger:
         snapshot_key="verify",
         candidates=tuple(
             LedgerCandidate(
-                candidate_id=c.candidate_id.to_string(),
+                candidate_id=c.proposal_id.to_string(),
                 revision=c.revision,
                 kind=c.kind,
                 status=c.status,
@@ -417,7 +417,7 @@ def _domain_ledger(ledger: list[Candidate]) -> CandidateLedger:
                 evidence=tuple(
                     LedgerEvidence(segment_id=sid.to_string(), sequence=seq, role=role)
                     for sid, seq, role in c.evidence
-                    if role in (EvidenceRole.SUPPORTS, EvidenceRole.REFUTES)
+                    if role in (CitationRole.SUPPORTS, CitationRole.REFUTES)
                 ),
             )
             for c in ledger

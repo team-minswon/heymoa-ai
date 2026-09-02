@@ -1,4 +1,4 @@
-"""후보 피드 관측 — 무엇을 남기고 무엇을 접는가.
+"""명제 변경 피드 관측 — 무엇을 남기고 무엇을 접는가.
 
 **주기가 5초라 빈 tick 로그는 하루 17,000줄입니다.** 그 안에 진짜 신호가 묻힙니다.
 """
@@ -9,8 +9,8 @@ from typing import Any, cast
 from opentelemetry.metrics import Meter
 
 from heymoa.application.identifiers.tsid import parse_tsid
-from heymoa.application.services.candidate_feed import FeedNoteReport, FeedTickReport
-from heymoa.infrastructure.observability.candidate_feed import CandidateFeedObserver
+from heymoa.application.services.proposal_changes import FeedNoteReport, FeedTickReport
+from heymoa.infrastructure.observability.proposal_changes import ProposalChangeObserver
 
 NOTE = parse_tsid("0K9GVJT2C4Q2A")
 
@@ -47,8 +47,8 @@ class RecordingMeter:
         return histogram
 
 
-def _observer(meter: RecordingMeter) -> CandidateFeedObserver:
-    return CandidateFeedObserver(cast(Meter, meter))
+def _observer(meter: RecordingMeter) -> ProposalChangeObserver:
+    return ProposalChangeObserver(cast(Meter, meter))
 
 
 def test_소비도_실패도_없는_회의는_로그를_안_냅니다(caplog: Any) -> None:

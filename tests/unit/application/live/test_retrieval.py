@@ -1,7 +1,7 @@
 """관련 명제 인출 — 색인이 잰 축을 어떻게 합치고 무엇을 빼는가.
 
 **명제는 snapshot 이 주고 순위는 색인이 냅니다.** 그래서 재료가 명제 전문이 아니라
-`IndexedCandidate` 이고, 색인이 snapshot 보다 낡으면 그 명제는 이번 cycle 에서 빠집니다 —
+`IndexedProposal` 이고, 색인이 snapshot 보다 낡으면 그 명제는 이번 cycle 에서 빠집니다 —
 낡은 content 로 고른 CORRECT 대상은 apply 에서 죽습니다.
 """
 
@@ -10,11 +10,11 @@ from dataclasses import dataclass, replace
 
 from heymoa.application.dto.live import ModelInput, Proposal, Utterance
 from heymoa.application.identifiers.tsid import parse_tsid
-from heymoa.application.interfaces.context_index import IndexedCandidate
+from heymoa.application.interfaces.context_index import IndexedProposal
 from heymoa.application.interfaces.live.tokenizer import TokenCodec
 from heymoa.application.policies.classification import ClassificationPolicy
 from heymoa.application.services.live.retrieval import retrieve
-from heymoa.domain.value_objects.live_context import CandidateKind, SelectionChannel
+from heymoa.domain.value_objects.live_context import ProposalKind, SelectionChannel
 
 BATCH = (Utterance(parse_tsid("0K9GVJT2C4Q2K"), 20, "API 2026-09-01 정정", None),)
 
@@ -51,7 +51,7 @@ _IDS = (
 
 
 def _candidate(
-    ordinal: int, content: str, *, kind: CandidateKind = CandidateKind.DECISION
+    ordinal: int, content: str, *, kind: ProposalKind = ProposalKind.DECISION
 ) -> Proposal:
     return Proposal(
         id=parse_tsid(_IDS[ordinal - 1]),
@@ -70,9 +70,9 @@ def _measured(
     surface: float = 0.0,
     semantic: float | None = None,
     revival_place: int | None = None,
-) -> IndexedCandidate:
-    return IndexedCandidate(
-        candidate_id=head.id,
+) -> IndexedProposal:
+    return IndexedProposal(
+        proposal_id=head.id,
         surface=surface,
         semantic=semantic,
         revival_place=revival_place,
@@ -93,7 +93,7 @@ class _Result:
 
 def _retrieve(
     proposals: tuple[Proposal, ...],
-    measured: Sequence[IndexedCandidate],
+    measured: Sequence[IndexedProposal],
     codec: _WordCodec,
     policy: ClassificationPolicy,
 ) -> _Result:
@@ -110,7 +110,7 @@ def _nine() -> tuple[Proposal, ...]:
     return tuple(_candidate(index, f"후보 {index}") for index in range(1, 10))
 
 
-def _surface_only(candidates: tuple[Proposal, ...]) -> list[IndexedCandidate]:
+def _surface_only(candidates: tuple[Proposal, ...]) -> list[IndexedProposal]:
     return [
         _measured(head, surface=0.9 if position == 2 else 0.0)
         for position, head in enumerate(candidates, start=1)

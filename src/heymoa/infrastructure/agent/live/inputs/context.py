@@ -13,7 +13,7 @@ from heymoa.application.dto.live_context import (
     SnapshotSegment,
 )
 from heymoa.application.interfaces.live.tokenizer import TokenCodec
-from heymoa.domain.value_objects.live_context import CandidateStatus
+from heymoa.domain.value_objects.live_context import ProposalStatus
 
 __all__ = ["build_input", "snapshot_proposals"]
 
@@ -65,11 +65,11 @@ def snapshot_proposals(snapshot: ClassificationSnapshot) -> tuple[Proposal, ...]
 
 def _proposal(head: CandidateHead) -> Proposal:
     return Proposal(
-        id=head.candidate_id,
+        id=head.proposal_id,
         revision=head.revision,
         kind=head.kind,
         content=head.content,
-        closed=head.status is CandidateStatus.CLOSED,
+        closed=head.status is ProposalStatus.CLOSED,
         created_sequence=head.created_sequence,
         last_evidence_sequence=head.last_evidence_sequence,
     )

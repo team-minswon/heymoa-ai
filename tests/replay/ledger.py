@@ -16,11 +16,11 @@ from heymoa.application.dto.live import Change, Citation
 from heymoa.application.dto.live_context import CandidateHead
 from heymoa.application.identifiers.tsid import Tsid, new_tsid
 from heymoa.domain.value_objects.live_context import (
-    CandidateKind,
-    CandidateStatus,
+    CitationRole,
     CloseReason,
-    EvidenceRole,
     Operation,
+    ProposalKind,
+    ProposalStatus,
 )
 
 __all__ = ["LedgerViolationError", "ReferenceLedger"]
@@ -36,11 +36,11 @@ type _EvidenceKey = tuple[int, str, str]
 
 @dataclass(frozen=True, slots=True)
 class _Candidate:
-    candidate_id: Tsid
+    proposal_id: Tsid
     ordinal: int
     revision: int
-    kind: CandidateKind
-    status: CandidateStatus
+    kind: ProposalKind
+    status: ProposalStatus
     close_reason: CloseReason | None
     content: str
     created_sequence: int
@@ -50,7 +50,7 @@ class _Candidate:
 
     def head(self) -> CandidateHead:
         return CandidateHead(
-            candidate_id=self.candidate_id,
+            proposal_id=self.proposal_id,
             ordinal=self.ordinal,
             revision=self.revision,
             kind=self.kind,
@@ -65,7 +65,7 @@ class _Candidate:
 
 def _pair(candidate: "_Candidate") -> tuple[str, int]:
     """(candidateId, ordinal). ordinal 만 내면 TSID 로 후보를 찾는 쪽이 못 씁니다."""
-    return candidate.candidate_id.to_string(), candidate.ordinal
+    return candidate.proposal_id.to_string(), candidate.ordinal
 
 
 def _sequences(evidence: Iterable[Citation]) -> tuple[int, ...]:
@@ -74,7 +74,7 @@ def _sequences(evidence: Iterable[Citation]) -> tuple[int, ...]:
 
 
 def _supports(evidence: Iterable[Citation]) -> tuple[int, ...]:
-    return tuple(item.utterance.sequence for item in evidence if item.role is EvidenceRole.SUPPORTS)
+    return tuple(item.utterance.sequence for item in evidence if item.role is CitationRole.SUPPORTS)
 
 
 def _keys(revision: int, evidence: Iterable[Citation]) -> frozenset[_EvidenceKey]:
@@ -101,7 +101,7 @@ class ReferenceLedger:
         """
         for head in heads:
             candidate = _Candidate(
-                candidate_id=head.candidate_id,
+                proposal_id=head.proposal_id,
                 ordinal=head.ordinal,
                 revision=head.revision,
                 kind=head.kind,
@@ -113,21 +113,21 @@ class ReferenceLedger:
                 ai_semantic_revision_count=head.ai_semantic_revision_count,
                 evidence=frozenset(),
             )
-            key = head.candidate_id.to_string()
+            key = head.proposal_id.to_string()
             if key not in self._by_id:
                 self._order.append(key)
             self._by_id[key] = candidate
 
     @property
     def ordinals(self) -> dict[str, int]:
-        """candidate_id → ordinal 입니다. ordinal 은 발급 뒤 안 바뀌므로 최종 상태면 됩니다.
+        """proposal_id → ordinal 입니다. ordinal 은 발급 뒤 안 바뀌므로 최종 상태면 됩니다.
 
-        delta 기록의 `target` 이 candidate_id 라, 이것 없이는 **어느 후보를 건드린
+        delta 기록의 `target` 이 proposal_id 라, 이것 없이는 **어느 후보를 건드린
         delta 인지 사후에 못 맞춥니다.** 그러면 AMEND·CORRECT 의 근거를 후보에 못 붙이고,
         통과선 #9 의 겹침 판정이 CREATE 시점 근거만 보게 됩니다 — 그 편향의 상한을 재보니
         대응률 구간이 43~100% 여서 **아무것도 말하지 못했습니다.**
         """
-        return {candidate_id: candidate.ordinal for candidate_id, candidate in self._by_id.items()}
+        return {proposal_id: candidate.ordinal for proposal_id, candidate in self._by_id.items()}
 
     def apply(self, deltas: Sequence[Change]) -> tuple[tuple[tuple[str, int], ...], ...]:
         """delta 를 순서대로 적용하고 **delta 마다** 그것이 발급한 (candidateId, ordinal) 을 냅니다.
@@ -180,7 +180,7 @@ class ReferenceLedger:
 
     def _create(
         self,
-        kind: CandidateKind,
+        kind: ProposalKind,
         content: str,
         evidence: Sequence[Citation],
     ) -> _Candidate:
@@ -188,11 +188,11 @@ class ReferenceLedger:
         if not sequences:
             raise LedgerViolationError("CREATE 에 evidence 가 없습니다")
         candidate = _Candidate(
-            candidate_id=self._new_id(),
+            proposal_id=self._new_id(),
             ordinal=self._next_ordinal(),
             revision=1,
             kind=kind,
-            status=CandidateStatus.OPEN,
+            status=ProposalStatus.OPEN,
             close_reason=None,
             content=content,
             created_sequence=min(sequences),
@@ -200,7 +200,7 @@ class ReferenceLedger:
             ai_semantic_revision_count=0,
             evidence=_keys(1, evidence),
         )
-        key = candidate.candidate_id.to_string()
+        key = candidate.proposal_id.to_string()
         self._by_id[key] = candidate
         self._order.append(key)
         return candidate
@@ -230,7 +230,7 @@ class ReferenceLedger:
             replace(
                 current,
                 revision=current.revision + 1,
-                status=CandidateStatus.CLOSED,
+                status=ProposalStatus.CLOSED,
                 close_reason=reason,
                 last_evidence_sequence=max(
                     current.last_evidence_sequence, *_sequences(delta.citations)
@@ -243,7 +243,7 @@ class ReferenceLedger:
     def _resolve(self, delta: Change) -> tuple[tuple[str, int], ...]:
         assert delta.target is not None
         question = self._target(delta.target.id, delta.target.revision)
-        if question.kind is not CandidateKind.QUESTION:
+        if question.kind is not ProposalKind.QUESTION:
             raise LedgerViolationError("RESOLVE target 은 QUESTION 이어야 합니다")
         if not 1 <= len(delta.results) <= 3:
             raise LedgerViolationError("RESOLVE 결과는 1~3개입니다")
@@ -252,14 +252,14 @@ class ReferenceLedger:
             replace(
                 question,
                 revision=question.revision + 1,
-                status=CandidateStatus.CLOSED,
+                status=ProposalStatus.CLOSED,
                 close_reason=CloseReason.RESOLVED,
                 ai_semantic_revision_count=question.ai_semantic_revision_count + 1,
             )
         )
         issued: list[tuple[str, int]] = []
         for result in delta.results:
-            if result.kind is CandidateKind.QUESTION:
+            if result.kind is ProposalKind.QUESTION:
                 raise LedgerViolationError("RESOLVE 결과 kind 는 QUESTION 일 수 없습니다")
             created = self._create(result.kind, result.content, result.citations)
             # SUPPORTS 만 세지 않습니다. role 은 간선 라벨이라 어떤 근거든 "건드린 시점"입니다.
@@ -288,11 +288,11 @@ class ReferenceLedger:
 
     # --- helpers --------------------------------------------------------
 
-    def _target(self, candidate_id: Tsid, expected_revision: int) -> _Candidate:
-        current = self._by_id.get(candidate_id.to_string())
+    def _target(self, proposal_id: Tsid, expected_revision: int) -> _Candidate:
+        current = self._by_id.get(proposal_id.to_string())
         if current is None:
-            raise LedgerViolationError(f"모르는 candidate 입니다: {candidate_id.to_string()}")
-        if current.status is CandidateStatus.CLOSED:
+            raise LedgerViolationError(f"모르는 candidate 입니다: {proposal_id.to_string()}")
+        if current.status is ProposalStatus.CLOSED:
             raise LedgerViolationError("닫힌 후보는 target 이 될 수 없습니다")
         if current.revision != expected_revision:
             raise LedgerViolationError(
@@ -301,7 +301,7 @@ class ReferenceLedger:
         return current
 
     def _store(self, candidate: _Candidate) -> None:
-        self._by_id[candidate.candidate_id.to_string()] = candidate
+        self._by_id[candidate.proposal_id.to_string()] = candidate
 
     def _next_ordinal(self) -> int:
         return max((item.ordinal for item in self._by_id.values()), default=0) + 1

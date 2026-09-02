@@ -12,7 +12,7 @@ from heymoa.application.dto.live_context import (
     SnapshotSegment,
 )
 from heymoa.application.identifiers.tsid import parse_tsid
-from heymoa.domain.value_objects.live_context import CandidateKind, CandidateStatus, CloseReason
+from heymoa.domain.value_objects.live_context import CloseReason, ProposalKind, ProposalStatus
 from tests.evaluation.live_context.matching import (
     ActualUnit,
     ExpectedUnit,
@@ -227,11 +227,11 @@ def _segment(raw: dict[str, Any]) -> SnapshotSegment:
 def _candidate(raw: dict[str, Any]) -> CandidateHead:
     close_reason = raw["closeReason"]
     return CandidateHead(
-        candidate_id=parse_tsid(raw["candidateId"]),
+        proposal_id=parse_tsid(raw["candidateId"]),
         ordinal=raw["ordinal"],
         revision=raw["revision"],
-        kind=CandidateKind(raw["kind"]),
-        status=CandidateStatus(raw["status"]),
+        kind=ProposalKind(raw["kind"]),
+        status=ProposalStatus(raw["status"]),
         close_reason=None if close_reason is None else CloseReason(close_reason),
         content=raw["content"],
         created_sequence=raw["createdSequence"],

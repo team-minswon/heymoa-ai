@@ -4,7 +4,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 __all__ = [
     "FEED_PAGE_MAX_LIMIT",
-    "CandidateFeedPolicy",
+    "ProposalChangePolicy",
     "DatabasePolicy",
     "IndexingPolicy",
     "LiveLanePolicy",
@@ -110,7 +110,7 @@ FEED_PAGE_MAX_LIMIT = 500
 요청이 나가기 직전에 계약 위반으로 끊겨서, 활성 회의를 처음 처리할 때에야 드러납니다."""
 
 
-class CandidateFeedPolicy(BaseModel):
+class ProposalChangePolicy(BaseModel):
     """후보 피드를 한 주기에 얼마나 받나입니다."""
 
     model_config = ConfigDict(frozen=True)

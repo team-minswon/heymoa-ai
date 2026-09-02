@@ -8,9 +8,9 @@ from heymoa.application.identifiers.tsid import parse_tsid
 from heymoa.application.interfaces.live.tokenizer import TokenCodec
 from heymoa.application.policies.classification import ClassificationPolicy
 from heymoa.domain.value_objects.live_context import (
-    CandidateKind,
     DropReason,
     Operation,
+    ProposalKind,
     SelectionChannel,
 )
 from heymoa.infrastructure.agent.live.contract.output import (
@@ -47,7 +47,7 @@ POLICY = ClassificationPolicy()
 
 
 def _input() -> ModelInput:
-    proposal = Proposal(parse_tsid("0K9GVJT2C4Q2B"), 9, CandidateKind.DECISION, "Café", False, 1, 2)
+    proposal = Proposal(parse_tsid("0K9GVJT2C4Q2B"), 9, ProposalKind.DECISION, "Café", False, 1, 2)
     return ModelInput(
         window=(),
         batch=(Utterance(parse_tsid("0K9GVJT2C4Q0A"), 2, "현재 배치", None),),

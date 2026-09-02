@@ -2,7 +2,7 @@ import asyncio
 from collections.abc import Awaitable, Callable
 from typing import Protocol
 
-from heymoa.application.services.candidate_feed import FeedTickReport
+from heymoa.application.services.proposal_changes import FeedTickReport
 
 
 class FeedService(Protocol):
@@ -15,7 +15,7 @@ class FeedObserver(Protocol):
     def failure(self, error: BaseException) -> None: ...
 
 
-class CandidateFeedWorker:
+class ProposalChangeWorker:
     """dispatch 와 **다른 주기로 따로 돕니다.** 피드 실패가 분류를 끊으면 안 됩니다."""
 
     def __init__(

@@ -15,7 +15,7 @@ import pytest
 from heymoa.application.policies.sections import AnalysisPolicy, SectionPolicy
 from heymoa.domain.entities.ledger import CandidateLedger, LedgerCandidate
 from heymoa.domain.exceptions import AnalysisFailedError, AnalysisTimeoutError
-from heymoa.domain.value_objects.live_context import CandidateKind, CandidateStatus
+from heymoa.domain.value_objects.live_context import ProposalKind, ProposalStatus
 from heymoa.infrastructure.agent.analysis.analyzer import LangGraphAnalyzer
 from heymoa.infrastructure.observability import ANALYSIS
 from tests.doubles.models import Structured, reply
@@ -89,8 +89,8 @@ async def test_원장이_있어도_섹션마다_model을_한_번만_부른다() 
             LedgerCandidate(
                 candidate_id="01JCAND000001",
                 revision=1,
-                kind=CandidateKind.DECISION,
-                status=CandidateStatus.OPEN,
+                kind=ProposalKind.DECISION,
+                status=ProposalStatus.OPEN,
                 close_reason=None,
                 content="후보 결정",
             ),

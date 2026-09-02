@@ -11,14 +11,14 @@ from heymoa.application.dto.live.shortlisted_proposal import ShortlistedProposal
 from heymoa.application.interfaces.live.tokenizer import TokenCodec
 from heymoa.application.policies.classification import ClassificationPolicy
 from heymoa.domain.exceptions import InvalidChangeError
-from heymoa.domain.value_objects.live_context import DropReason, EvidenceRole
+from heymoa.domain.value_objects.live_context import CitationRole, DropReason
 
 __all__ = ["cite", "target_of", "validate_content"]
 
 
 def cite(model_input: ModelInput, lines: Sequence[CitedLine]) -> tuple[Citation, ...]:
     """모델이 적은 줄 번호를 발화로 바꿉니다. 없는 줄이면 버립니다."""
-    citations: dict[tuple[int, EvidenceRole], Citation] = {}
+    citations: dict[tuple[int, CitationRole], Citation] = {}
     for item in lines:
         utterance = model_input.utterance_at(item.line)
         if utterance is None:

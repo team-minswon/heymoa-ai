@@ -12,12 +12,12 @@ from pydantic import ValidationError
 from heymoa.application.policies.nodes import Capability, Effort
 from heymoa.application.policies.runtime import (
     FEED_PAGE_MAX_LIMIT,
-    CandidateFeedPolicy,
+    ProposalChangePolicy,
     StreamingPolicy,
 )
 from heymoa.infrastructure.policies import loading
 from heymoa.infrastructure.policies.loading import load_policies
-from heymoa.infrastructure.server import candidate_feed
+from heymoa.infrastructure.server import proposal_changes
 from tests.paths import ROOT
 
 _PACKAGED = Path(loading.__file__).parent
@@ -256,7 +256,7 @@ def test_계약_상한을_넘는_피드_페이지는_거절한다() -> None:
     """**계약이 후보 피드 `limit` 을 1..500 으로 못박습니다.** 넘겨 두면 기동은 통과하고,
     활성 회의를 처음 처리할 때에야 그 회의가 계약 위반으로 섭니다."""
     with pytest.raises(ValidationError):
-        CandidateFeedPolicy(
+        ProposalChangePolicy(
             page_limit=FEED_PAGE_MAX_LIMIT + 1, max_pages=5, embedding_batch=64, max_suppressed=256
         )
 
@@ -264,7 +264,7 @@ def test_계약_상한을_넘는_피드_페이지는_거절한다() -> None:
 def test_계약_상한과_같은_피드_페이지는_받는다() -> None:
     """상한이 `le` 인지 `lt` 인지가 갈리는 자리입니다. `lt` 로 잠그면 계약이 허락한
     값이 기동을 막습니다."""
-    policy = CandidateFeedPolicy(
+    policy = ProposalChangePolicy(
         page_limit=FEED_PAGE_MAX_LIMIT, max_pages=5, embedding_batch=64, max_suppressed=256
     )
 
@@ -274,4 +274,4 @@ def test_계약_상한과_같은_피드_페이지는_받는다() -> None:
 def test_피드_페이지_상한의_정본이_하나다() -> None:
     """**나가기 직전 가드와 기동 검증이 같은 수를 봐야 합니다.** 갈리면 기동을 통과한
     값이 요청 직전에 거절되어, 그 회의만 계약 위반으로 섭니다."""
-    assert candidate_feed.MAX_LIMIT == FEED_PAGE_MAX_LIMIT
+    assert proposal_changes.MAX_LIMIT == FEED_PAGE_MAX_LIMIT

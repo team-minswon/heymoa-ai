@@ -11,10 +11,10 @@ from heymoa.application.dto.live_context import (
 )
 from heymoa.application.identifiers.tsid import Tsid, new_tsid, parse_tsid, validate_tsid_wire
 from heymoa.domain.value_objects.live_context import (
-    CandidateKind,
-    CandidateStatus,
     CloseReason,
     Operation,
+    ProposalKind,
+    ProposalStatus,
 )
 
 
@@ -30,11 +30,11 @@ def _segment(sequence: int) -> SnapshotSegment:
 
 def _candidate(**overrides: object) -> CandidateHead:
     values: dict[str, object] = {
-        "candidate_id": parse_tsid("0K9GVJT2C4Q2B"),
+        "proposal_id": parse_tsid("0K9GVJT2C4Q2B"),
         "ordinal": 1,
         "revision": 1,
-        "kind": CandidateKind.DECISION,
-        "status": CandidateStatus.OPEN,
+        "kind": ProposalKind.DECISION,
+        "status": ProposalStatus.OPEN,
         "close_reason": None,
         "content": "금요일에 배포한다",
         "created_sequence": 1,
@@ -162,7 +162,7 @@ def test_tsid_발급자는_canonical값만_반환한다() -> None:
 
 
 def test_frozen_dto는_operation을_wire에_명시적으로_넣는다() -> None:
-    candidate = _candidate(status=CandidateStatus.CLOSED, close_reason=CloseReason.RETRACTED)
+    candidate = _candidate(status=ProposalStatus.CLOSED, close_reason=CloseReason.RETRACTED)
     assert asdict(candidate)["close_reason"] is CloseReason.RETRACTED
 
 

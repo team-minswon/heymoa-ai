@@ -18,7 +18,7 @@ from heymoa.application.interfaces.context_index import ShortlistProbe
 from heymoa.application.interfaces.live.tokenizer import TokenCodec
 from heymoa.application.policies.classification import ClassificationPolicy
 from heymoa.application.services.live.retrieval import retrieve
-from heymoa.domain.value_objects.live_context import CandidateKind, CandidateStatus
+from heymoa.domain.value_objects.live_context import ProposalKind, ProposalStatus
 from heymoa.infrastructure.agent.live.inputs.context import snapshot_proposals
 from tests.doubles.ports import SnapshotShortlistIndex
 
@@ -42,11 +42,11 @@ class _WordCodec(TokenCodec):
 
 def _candidate(ordinal: int) -> CandidateHead:
     return CandidateHead(
-        candidate_id=parse_tsid(_IDS[ordinal - 1]),
+        proposal_id=parse_tsid(_IDS[ordinal - 1]),
         ordinal=ordinal,
         revision=1,
-        kind=CandidateKind.DECISION,
-        status=CandidateStatus.OPEN,
+        kind=ProposalKind.DECISION,
+        status=ProposalStatus.OPEN,
         close_reason=None,
         content=f"후보 {ordinal}",
         created_sequence=ordinal,
@@ -78,7 +78,7 @@ async def _shortlist(index: SnapshotShortlistIndex, snapshot: ClassificationSnap
         batch=tuple(Utterance(s.segment_id, s.sequence, s.text, None) for s in snapshot.batch),
         proposals=(),
     )
-    ordinals = {head.candidate_id: head.ordinal for head in snapshot.candidates}
+    ordinals = {head.proposal_id: head.ordinal for head in snapshot.candidates}
     proposals = snapshot_proposals(snapshot)
     selected = retrieve(model_input, proposals, measured, _WordCodec(), ClassificationPolicy())
     return [ordinals[item.proposal.id] for item in selected.proposals]
@@ -113,4 +113,4 @@ async def test_회의별로_갈라_담습니다() -> None:
 
     measured = await index.measure(ShortlistProbe(NOTE, "질의", None))
 
-    assert [item.candidate_id for item in measured] == [_candidate(1).candidate_id]
+    assert [item.proposal_id for item in measured] == [_candidate(1).proposal_id]

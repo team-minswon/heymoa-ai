@@ -10,10 +10,10 @@ from heymoa.domain.entities.ledger import (
     LedgerRejection,
 )
 from heymoa.domain.value_objects.live_context import (
-    CandidateKind,
-    CandidateStatus,
+    CitationRole,
     CloseReason,
-    EvidenceRole,
+    ProposalKind,
+    ProposalStatus,
 )
 
 SPOKEN = {"01JSEG0000000", "01JSEG0000001"}
@@ -22,17 +22,17 @@ SPOKEN = {"01JSEG0000000", "01JSEG0000001"}
 def _candidate(
     *,
     segment_id: str = "01JSEG0000000",
-    status: CandidateStatus = CandidateStatus.OPEN,
+    status: ProposalStatus = ProposalStatus.OPEN,
     close_reason: CloseReason | None = None,
 ) -> LedgerCandidate:
     return LedgerCandidate(
         candidate_id="01JCAND000001",
         revision=1,
-        kind=CandidateKind.DECISION,
+        kind=ProposalKind.DECISION,
         status=status,
         close_reason=close_reason,
         content="목요일에 배포한다",
-        evidence=(LedgerEvidence(segment_id=segment_id, sequence=1, role=EvidenceRole.SUPPORTS),),
+        evidence=(LedgerEvidence(segment_id=segment_id, sequence=1, role=CitationRole.SUPPORTS),),
     )
 
 
@@ -56,7 +56,7 @@ def test_열려_있는데_닫힌_사유가_있으면_안_쓴다() -> None:
 
 
 def test_닫혔는데_사유가_없으면_안_쓴다() -> None:
-    ledger = CandidateLedger(candidates=(_candidate(status=CandidateStatus.CLOSED),))
+    ledger = CandidateLedger(candidates=(_candidate(status=ProposalStatus.CLOSED),))
 
     assert not ledger.usable_with(SPOKEN)
 
@@ -77,7 +77,7 @@ def test_후보가_없으면_쓸_수_있는_원장이다() -> None:
 
 def test_질문이_아닌데_답변됨이면_안_쓴다() -> None:
     """`RESOLVED`는 `QUESTION`에만 허용합니다. 어긴 원장은 우리가 모르는 규칙으로 만든 것입니다."""
-    wrong = _candidate(status=CandidateStatus.CLOSED, close_reason=CloseReason.RESOLVED)
+    wrong = _candidate(status=ProposalStatus.CLOSED, close_reason=CloseReason.RESOLVED)
 
     assert CandidateLedger(candidates=(wrong,)).rejection(SPOKEN) is LedgerRejection.STATE_MISMATCH
 

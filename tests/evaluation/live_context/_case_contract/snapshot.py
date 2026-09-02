@@ -10,7 +10,7 @@ from heymoa.application.dto.live_context import (
     validate_snapshot,
 )
 from heymoa.application.identifiers.tsid import Tsid, parse_tsid
-from heymoa.domain.value_objects.live_context import CandidateKind, CandidateStatus, CloseReason
+from heymoa.domain.value_objects.live_context import CloseReason, ProposalKind, ProposalStatus
 from heymoa.infrastructure.llm.tokenizer import TiktokenCodec
 from tests.evaluation.live_context._case_contract.primitives import (
     dict_,
@@ -128,8 +128,8 @@ def _candidate(value: object, case_id: str) -> CandidateHead:
     close = item.get("closeReason")
     expect(close is None or isinstance(close, str), "closeReason mismatch")
     try:
-        kind = CandidateKind(string(item, "kind"))
-        status = CandidateStatus(string(item, "status"))
+        kind = ProposalKind(string(item, "kind"))
+        status = ProposalStatus(string(item, "status"))
         close_reason = None if close is None else CloseReason(close)
     except ValueError:
         raise PrivateEvalError("candidate enum mismatch") from None

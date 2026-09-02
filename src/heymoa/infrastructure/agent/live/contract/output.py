@@ -52,11 +52,11 @@ from pydantic import (
 
 STRICT = ConfigDict(extra="forbid", strict=True)
 
-type EvidenceRole = Literal["SUPPORTS", "REFUTES", "CONDITIONS", "RETRACTS"]
+type CitationRole = Literal["SUPPORTS", "REFUTES", "CONDITIONS", "RETRACTS"]
 """명제와 발화를 잇는 간선의 라벨입니다. 유효조건이 아닙니다 — 어느 조합이 되는지는
 `interpretation.py` 와 domain 의 표가 판정하고, 어긴 항목 하나만 버립니다."""
 
-type CandidateKind = Literal[
+type ProposalKind = Literal[
     "AGENDA",
     "DECISION",
     "ACTION_ITEM",
@@ -81,7 +81,7 @@ type Content = Annotated[
 class Evidence(BaseModel):
     model_config = STRICT
 
-    role: EvidenceRole
+    role: CitationRole
     line: StrictInt
 
 
@@ -193,7 +193,7 @@ class Create(BaseModel):
 
     model_config = STRICT
 
-    kind: CandidateKind
+    kind: ProposalKind
     content: Content
     answers: StrictInt | None
     evidence: list[Evidence] = Field(min_length=1, max_length=3)
@@ -205,7 +205,7 @@ class Create(BaseModel):
         if self.answers is not None and self.kind == "QUESTION":
             raise ValueError("answers 가 있는 항목의 kind 는 QUESTION 일 수 없습니다")
         # **role 은 보지 않습니다.** 간선 라벨이지 노드의 유효조건이 아닙니다 —
-        # `wire.EvidenceRole` 에 이유가 있습니다.
+        # `wire.CitationRole` 에 이유가 있습니다.
         return self
 
 

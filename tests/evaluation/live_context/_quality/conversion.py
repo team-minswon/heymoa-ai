@@ -8,7 +8,7 @@ from tests.evaluation.live_context.matching import ActualUnit
 def actual_units(
     result: ClassificationResult, candidates: tuple[CandidateHead, ...]
 ) -> tuple[ActualUnit, ...]:
-    targets = {candidate.candidate_id.to_string(): candidate for candidate in candidates}
+    targets = {candidate.proposal_id.to_string(): candidate for candidate in candidates}
     units: list[ActualUnit] = []
     for change in result.changes:
         if change.target is None:

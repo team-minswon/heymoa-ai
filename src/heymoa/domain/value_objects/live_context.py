@@ -3,18 +3,18 @@ from enum import StrEnum
 
 __all__ = [
     "MAX_CITATIONS",
-    "CandidateKind",
-    "CandidateStatus",
+    "ProposalKind",
+    "ProposalStatus",
     "CloseReason",
     "DropReason",
-    "EvidenceRole",
+    "CitationRole",
     "LineSource",
     "Operation",
     "SelectionChannel",
 ]
 
 
-class CandidateKind(StrEnum):
+class ProposalKind(StrEnum):
     AGENDA = "AGENDA"
     DECISION = "DECISION"
     ACTION_ITEM = "ACTION_ITEM"
@@ -32,7 +32,7 @@ class Operation(StrEnum):
     RESOLVE = "RESOLVE"
     REAFFIRM = "REAFFIRM"
 
-    def accepts_citations(self, roles: "Collection[EvidenceRole]") -> bool:
+    def accepts_citations(self, roles: "Collection[CitationRole]") -> bool:
         """이 변경이 이런 역할의 인용으로 성립하는가입니다. 표는 `_CITATION_ROLES` 입니다."""
         allowed, required_all, required_any = _CITATION_ROLES[self]
         present = frozenset(roles)
@@ -41,7 +41,7 @@ class Operation(StrEnum):
         return not required_any or bool(present & required_any)
 
 
-class CandidateStatus(StrEnum):
+class ProposalStatus(StrEnum):
     OPEN = "OPEN"
     CLOSED = "CLOSED"
 
@@ -51,7 +51,7 @@ class CloseReason(StrEnum):
     RESOLVED = "RESOLVED"
 
 
-class EvidenceRole(StrEnum):
+class CitationRole(StrEnum):
     SUPPORTS = "SUPPORTS"
     REFUTES = "REFUTES"
     CONDITIONS = "CONDITIONS"
@@ -63,37 +63,37 @@ MAX_CITATIONS = 3
 """변경 하나가 가리킬 수 있는 발화 수입니다."""
 
 _CITATION_ROLES: dict[
-    Operation, tuple[frozenset[EvidenceRole], frozenset[EvidenceRole], frozenset[EvidenceRole]]
+    Operation, tuple[frozenset[CitationRole], frozenset[CitationRole], frozenset[CitationRole]]
 ] = {
     Operation.CREATE: (
-        frozenset({EvidenceRole.SUPPORTS, EvidenceRole.REFERENCES}),
-        frozenset({EvidenceRole.SUPPORTS}),
+        frozenset({CitationRole.SUPPORTS, CitationRole.REFERENCES}),
+        frozenset({CitationRole.SUPPORTS}),
         frozenset(),
     ),
     Operation.RESOLVE: (
-        frozenset({EvidenceRole.SUPPORTS, EvidenceRole.REFERENCES}),
-        frozenset({EvidenceRole.SUPPORTS}),
+        frozenset({CitationRole.SUPPORTS, CitationRole.REFERENCES}),
+        frozenset({CitationRole.SUPPORTS}),
         frozenset(),
     ),
     Operation.REAFFIRM: (
-        frozenset({EvidenceRole.SUPPORTS, EvidenceRole.REFERENCES}),
-        frozenset({EvidenceRole.SUPPORTS}),
+        frozenset({CitationRole.SUPPORTS, CitationRole.REFERENCES}),
+        frozenset({CitationRole.SUPPORTS}),
         frozenset(),
     ),
     Operation.CORRECT: (
-        frozenset({EvidenceRole.SUPPORTS, EvidenceRole.REFUTES, EvidenceRole.REFERENCES}),
-        frozenset({EvidenceRole.SUPPORTS, EvidenceRole.REFUTES}),
+        frozenset({CitationRole.SUPPORTS, CitationRole.REFUTES, CitationRole.REFERENCES}),
+        frozenset({CitationRole.SUPPORTS, CitationRole.REFUTES}),
         frozenset(),
     ),
     Operation.RETRACT: (
-        frozenset({EvidenceRole.RETRACTS}),
-        frozenset({EvidenceRole.RETRACTS}),
+        frozenset({CitationRole.RETRACTS}),
+        frozenset({CitationRole.RETRACTS}),
         frozenset(),
     ),
     Operation.AMEND: (
-        frozenset({EvidenceRole.SUPPORTS, EvidenceRole.CONDITIONS, EvidenceRole.REFERENCES}),
+        frozenset({CitationRole.SUPPORTS, CitationRole.CONDITIONS, CitationRole.REFERENCES}),
         frozenset(),
-        frozenset({EvidenceRole.SUPPORTS, EvidenceRole.CONDITIONS}),
+        frozenset({CitationRole.SUPPORTS, CitationRole.CONDITIONS}),
     ),
 }
 """연산마다 (허용 role, 전부 있어야 하는 role, 하나는 있어야 하는 role) 입니다.

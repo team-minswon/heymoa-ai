@@ -10,11 +10,11 @@ from typing import Any
 
 import pytest
 
-from heymoa.application.dto.candidate_feed import (
-    CandidateOperationPage,
-    FeedEvidence,
-    FeedOperation,
+from heymoa.application.dto.proposal_changes import (
+    FeedCitation,
     FeedRevision,
+    ProposalChange,
+    ProposalChangePage,
 )
 from heymoa.application.identifiers.tsid import Tsid, parse_tsid
 from heymoa.application.interfaces.context_index import (
@@ -28,15 +28,15 @@ from heymoa.application.interfaces.live.errors import (
     LiveSnapshotStoppedError,
 )
 from heymoa.application.interfaces.live.feed import (
-    CandidateOperationFeed,
     FeedPosition,
     LiveFeedProgress,
+    ProposalChangeFeed,
 )
-from heymoa.application.services.candidate_feed import CandidateFeedService
+from heymoa.application.services.proposal_changes import ProposalChangeService
 from heymoa.domain.value_objects.live_context import (
-    CandidateKind,
-    CandidateStatus,
-    EvidenceRole,
+    CitationRole,
+    ProposalKind,
+    ProposalStatus,
 )
 from heymoa.domain.value_objects.live_dispatch import LaneStatus
 from heymoa.infrastructure.policies.loading import load_policies
@@ -48,55 +48,53 @@ SEGMENT = parse_tsid("0K9GVJT2C4Q2C")
 
 def _revision(revision: int = 1) -> FeedRevision:
     return FeedRevision(
-        candidate_id=CANDIDATE,
+        proposal_id=CANDIDATE,
         revision=revision,
-        kind=CandidateKind.DECISION,
-        status=CandidateStatus.OPEN,
+        kind=ProposalKind.DECISION,
+        status=ProposalStatus.OPEN,
         close_reason=None,
         content="금요일에 배포한다",
         created_sequence=8,
-        evidence=(FeedEvidence(SEGMENT, 8, EvidenceRole.SUPPORTS),),
+        citations=(FeedCitation(SEGMENT, 8, CitationRole.SUPPORTS),),
     )
 
 
-def _operation(cursor: str) -> FeedOperation:
-    return FeedOperation(
+def _operation(cursor: str) -> ProposalChange:
+    return ProposalChange(
         cursor=cursor,
-        candidate_id=CANDIDATE,
+        proposal_id=CANDIDATE,
         revisions=(_revision(),),
-        added_evidence_revision=None,
-        added_evidence=(),
+        added_citations_revision=None,
+        added_citations=(),
     )
 
 
-def _reaffirm(cursor: str) -> FeedOperation:
-    return FeedOperation(
+def _reaffirm(cursor: str) -> ProposalChange:
+    return ProposalChange(
         cursor=cursor,
-        candidate_id=CANDIDATE,
+        proposal_id=CANDIDATE,
         revisions=(),
-        added_evidence_revision=1,
-        added_evidence=(FeedEvidence(SEGMENT, 9, EvidenceRole.SUPPORTS),),
+        added_citations_revision=1,
+        added_citations=(FeedCitation(SEGMENT, 9, CitationRole.SUPPORTS),),
     )
 
 
-def _page(*cursors: str) -> CandidateOperationPage:
-    return CandidateOperationPage(tuple(_operation(cursor) for cursor in cursors))
+def _page(*cursors: str) -> ProposalChangePage:
+    return ProposalChangePage(tuple(_operation(cursor) for cursor in cursors))
 
 
-def _full_page(start: int) -> CandidateOperationPage:
+def _full_page(start: int) -> ProposalChangePage:
     return _page(*(str(start + index) for index in range(PAGE_LIMIT)))
 
 
-class _ScriptedFeed(CandidateOperationFeed):
-    def __init__(self, pages: Sequence[CandidateOperationPage | BaseException]) -> None:
+class _ScriptedFeed(ProposalChangeFeed):
+    def __init__(self, pages: Sequence[ProposalChangePage | BaseException]) -> None:
         self.pages = list(pages)
         self.calls: list[tuple[Tsid, str | None, int]] = []
 
-    async def operations(
-        self, note_id: Tsid, *, since: str | None, limit: int
-    ) -> CandidateOperationPage:
+    async def changes(self, note_id: Tsid, *, since: str | None, limit: int) -> ProposalChangePage:
         self.calls.append((note_id, since, limit))
-        page = self.pages.pop(0) if self.pages else CandidateOperationPage(())
+        page = self.pages.pop(0) if self.pages else ProposalChangePage(())
         if isinstance(page, BaseException):
             raise page
         return page
@@ -141,7 +139,7 @@ class _FakeIndex(ContextIndex):
         self._upsert_error = upsert_error
         self._fill_error = fill_error
 
-    async def upsert_candidates(self, note_id: Tsid, revisions: Sequence[FeedRevision]) -> None:
+    async def upsert_proposals(self, note_id: Tsid, revisions: Sequence[FeedRevision]) -> None:
         self.events.append(f"upsert:{len(revisions)}")
         if self._upsert_error is not None:
             raise self._upsert_error
@@ -169,8 +167,8 @@ PAGE_LIMIT = FEED.page_limit
 
 def _service(
     feed: _ScriptedFeed, cursors: _FakeCursors, index: _FakeIndex | None = None
-) -> CandidateFeedService:
-    return CandidateFeedService(feed, cursors, index or _FakeIndex(), feed_policy=FEED)
+) -> ProposalChangeService:
+    return ProposalChangeService(feed, cursors, index or _FakeIndex(), feed_policy=FEED)
 
 
 async def test_커서가_없으면_처음부터_받습니다() -> None:
@@ -202,7 +200,7 @@ async def test_빈_결과면_커서를_안_옮깁니다() -> None:
     """옮기면 아직 안 온 행을 건너뜁니다."""
     cursors = _FakeCursors([FeedPosition(NOTE, "9")])
 
-    await _service(_ScriptedFeed([CandidateOperationPage(())]), cursors).tick()
+    await _service(_ScriptedFeed([ProposalChangePage(())]), cursors).tick()
 
     assert cursors.saved == []
 
@@ -400,7 +398,7 @@ async def test_임베딩_행이_남아_있으면_안_동결합니다() -> None:
 async def test_주기_소요를_보고합니다() -> None:
     """**소요가 없으면 6초짜리 HTTP 지연이 안 보입니다.** 성공·실패만으로는 못 가릅니다."""
     clock = iter([10.0, 16.0])
-    service = CandidateFeedService(
+    service = ProposalChangeService(
         _ScriptedFeed([_page("1")]),
         _FakeCursors([FeedPosition(NOTE, None)]),
         _FakeIndex(),
@@ -487,7 +485,7 @@ async def test_차단_전이가_앞선_일시_실패의_억제_항목을_버립�
     with caplog.at_level(logging.ERROR):
         await service.tick()
 
-    assert "후보 피드 소비를 격리했습니다" in caplog.text
+    assert "명제 변경 피드 소비를 격리했습니다" in caplog.text
 
 
 async def test_종결된_회의가_돌아와_다시_실패하면_로그가_다시_납니다(caplog: Any) -> None:
@@ -516,7 +514,7 @@ async def test_상한을_넘은_억제_항목은_오래된_것부터_버립니�
         FeedPosition(parse_tsid("0K9GVJT2C4Q2D"), None),
         FeedPosition(parse_tsid("0K9GVJT2C4Q2E"), None),
     ]
-    service = CandidateFeedService(
+    service = ProposalChangeService(
         _ScriptedFeed([LiveRetryableError("5xx") for _ in range(6)]),
         _FakeCursors(notes),
         _FakeIndex(),

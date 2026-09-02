@@ -1,10 +1,10 @@
 import httpx
 
-from heymoa.application.dto.candidate_feed import (
-    CandidateOperationPage,
-    FeedEvidence,
-    FeedOperation,
+from heymoa.application.dto.proposal_changes import (
+    FeedCitation,
     FeedRevision,
+    ProposalChange,
+    ProposalChangePage,
 )
 from heymoa.application.identifiers.tsid import Tsid
 from heymoa.application.interfaces.live.errors import (
@@ -12,25 +12,25 @@ from heymoa.application.interfaces.live.errors import (
     LiveRetryableError,
     LiveSnapshotStoppedError,
 )
-from heymoa.application.interfaces.live.feed import CandidateOperationFeed
+from heymoa.application.interfaces.live.feed import ProposalChangeFeed
 from heymoa.application.policies.runtime import FEED_PAGE_MAX_LIMIT
 from heymoa.domain.value_objects.live_context import (
-    CandidateKind,
-    CandidateStatus,
+    CitationRole,
     CloseReason,
-    EvidenceRole,
+    ProposalKind,
+    ProposalStatus,
 )
 from heymoa.infrastructure.server.live_context_mapping import input_tsid, parse_tsid_body
 from heymoa.infrastructure.server.live_context_responses import failure, read, require_error
-from heymoa.infrastructure.server.schemas.candidate_feed import (
+from heymoa.infrastructure.server.schemas.envelope import SuccessResponse
+from heymoa.infrastructure.server.schemas.proposal_changes import (
     FeedChangeBody,
     FeedCitationBody,
     FeedRevisionBody,
     ProposalChangesBody,
 )
-from heymoa.infrastructure.server.schemas.envelope import SuccessResponse
 
-__all__ = ["HttpCandidateFeed"]
+__all__ = ["HttpProposalChangeFeed"]
 
 MAX_LIMIT = FEED_PAGE_MAX_LIMIT
 """계약 상한입니다. 넘겨 보내면 400 이라 나가기 전에 여기서 막습니다.
@@ -39,10 +39,10 @@ MAX_LIMIT = FEED_PAGE_MAX_LIMIT
 있어 마지막 가드로 남깁니다."""
 
 _REAFFIRM = "REAFFIRM"
-"""인용만 더하는 유일한 operation 입니다. 나머지는 revision 을 만듭니다."""
+"""인용만 더하는 유일한 변경입니다. 나머지는 revision 을 만듭니다."""
 
 _RESOLVE = "RESOLVE"
-"""여러 명제의 revision 을 한 행에 싣는 유일한 operation 입니다."""
+"""여러 명제의 revision 을 한 행에 싣는 유일한 변경입니다."""
 
 _ERROR_CODES = {
     400: frozenset({"BAD_REQUEST"}),
@@ -50,13 +50,11 @@ _ERROR_CODES = {
 }
 
 
-class HttpCandidateFeed(CandidateOperationFeed):
+class HttpProposalChangeFeed(ProposalChangeFeed):
     def __init__(self, client: httpx.AsyncClient) -> None:
         self._client = client
 
-    async def operations(
-        self, note_id: Tsid, *, since: str | None, limit: int
-    ) -> CandidateOperationPage:
+    async def changes(self, note_id: Tsid, *, since: str | None, limit: int) -> ProposalChangePage:
         note_wire = input_tsid(note_id)
         if not 1 <= limit <= MAX_LIMIT:
             raise LiveContractError("피드 limit이 계약 범위 밖입니다")
@@ -82,13 +80,13 @@ class HttpCandidateFeed(CandidateOperationFeed):
         ).data
         if len(body.changes) > limit:
             raise LiveContractError(f"{path}: 응답 행 수가 limit을 넘었습니다")
-        return CandidateOperationPage(tuple(_operation(item, path) for item in body.changes))
+        return ProposalChangePage(tuple(_change(item, path) for item in body.changes))
 
 
-def _operation(body: FeedChangeBody, path: str) -> FeedOperation:
-    """행 하나가 그 operation 의 모양인지 봅니다.
+def _change(body: FeedChangeBody, path: str) -> ProposalChange:
+    """행 하나가 그 변경 종류의 모양인지 봅니다.
 
-    **operation 을 버리고 필드만 보면 모순된 행이 통과합니다.** AMEND 에 인용이 실려
+    **변경 종류를 버리고 필드만 보면 모순된 행이 통과합니다.** AMEND 에 인용이 실려
     오거나 REAFFIRM 에 revision 이 실려 오면 우리가 모르는 판이고, 그대로 받아 넣으면
     색인이 서버와 갈라집니다.
 
@@ -109,12 +107,12 @@ def _operation(body: FeedChangeBody, path: str) -> FeedOperation:
         _check_closing(body, path)
     elif any(item.proposal_id != body.proposal_id for item in body.revisions):
         raise LiveContractError(f"{path}: {body.operation}에 다른 명제의 revision이 실렸습니다")
-    return FeedOperation(
+    return ProposalChange(
         cursor=body.cursor,
-        candidate_id=parse_tsid_body(body.proposal_id, path),
+        proposal_id=parse_tsid_body(body.proposal_id, path),
         revisions=tuple(_revision(item, path) for item in body.revisions),
-        added_evidence_revision=body.added_citations_revision,
-        added_evidence=tuple(_citation(item, path) for item in body.added_citations),
+        added_citations_revision=body.added_citations_revision,
+        added_citations=tuple(_citation(item, path) for item in body.added_citations),
     )
 
 
@@ -127,26 +125,26 @@ def _check_closing(body: FeedChangeBody, path: str) -> None:
     closing = body.revisions[0]
     if closing.proposal_id != body.proposal_id:
         raise LiveContractError(f"{path}: RESOLVE의 첫 revision이 대상 명제가 아닙니다")
-    if closing.status != CandidateStatus.CLOSED or closing.close_reason != CloseReason.RESOLVED:
+    if closing.status != ProposalStatus.CLOSED or closing.close_reason != CloseReason.RESOLVED:
         raise LiveContractError(f"{path}: RESOLVE가 대상 질문을 RESOLVED로 안 닫습니다")
 
 
 def _revision(body: FeedRevisionBody, path: str) -> FeedRevision:
     return FeedRevision(
-        candidate_id=parse_tsid_body(body.proposal_id, path),
+        proposal_id=parse_tsid_body(body.proposal_id, path),
         revision=body.revision,
-        kind=CandidateKind(body.kind),
-        status=CandidateStatus(body.status),
+        kind=ProposalKind(body.kind),
+        status=ProposalStatus(body.status),
         close_reason=CloseReason(body.close_reason) if body.close_reason else None,
         content=body.content,
         created_sequence=body.created_sequence,
-        evidence=tuple(_citation(item, path) for item in body.citations),
+        citations=tuple(_citation(item, path) for item in body.citations),
     )
 
 
-def _citation(body: FeedCitationBody, path: str) -> FeedEvidence:
-    return FeedEvidence(
+def _citation(body: FeedCitationBody, path: str) -> FeedCitation:
+    return FeedCitation(
         segment_id=parse_tsid_body(body.segment_id, path),
         sequence=body.sequence,
-        role=EvidenceRole(body.role),
+        role=CitationRole(body.role),
     )

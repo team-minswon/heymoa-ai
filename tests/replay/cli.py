@@ -28,7 +28,7 @@ from heymoa.application.dto.live_context import (
 )
 from heymoa.application.policies.classification import ClassificationPolicy
 from heymoa.application.policies.nodes import Effort
-from heymoa.domain.value_objects.live_context import CandidateKind, EvidenceRole, Operation
+from heymoa.domain.value_objects.live_context import CitationRole, Operation, ProposalKind
 from heymoa.infrastructure.agent.live.classifier import build_live_context_classifier
 from heymoa.infrastructure.agent.live.inputs.vectors import QueryVectors
 from heymoa.infrastructure.config.settings import LlmSettings
@@ -48,7 +48,7 @@ _ARMS: dict[str, tuple[int, float]] = {
 }
 """팔마다 (token_threshold, time_threshold_seconds). 구조는 같고 임계만 다릅니다."""
 
-_KINDS = tuple(CandidateKind)
+_KINDS = tuple(ProposalKind)
 
 
 @dataclass(slots=True)
@@ -73,7 +73,7 @@ class FakeClassifier:
                     target=None,
                     kind=_KINDS[self.calls % len(_KINDS)],
                     content=f"세션 {snapshot.note_id.to_string()} cycle {self.calls} 후보",
-                    citations=(Citation(batch[0], EvidenceRole.SUPPORTS),),
+                    citations=(Citation(batch[0], CitationRole.SUPPORTS),),
                 ),
             )
         return ClassificationResult(
@@ -146,8 +146,8 @@ def _delta_rows(report: ReplayReport) -> list[dict[str, Any]]:
                 # **이 delta 가** 발급한 후보입니다. cycle 단위로 실으면 한 cycle 의 delta
                 # 셋이 같은 셋을 저마다 주장해, 채점 결과를 후보에 되붙일 수 없습니다.
                 "created": [
-                    {"candidateId": candidate_id, "ordinal": ordinal}
-                    for candidate_id, ordinal in made
+                    {"candidateId": proposal_id, "ordinal": ordinal}
+                    for proposal_id, ordinal in made
                 ],
                 # `created` 가 비었다는 것만으로는 거절된 cycle 과 update 만 있던 cycle 이
                 # 안 갈립니다. 문자열(`ledgerViolations`)을 파싱해 알아내면 깨집니다.
@@ -160,7 +160,7 @@ def _delta_rows(report: ReplayReport) -> list[dict[str, Any]]:
                 "evidence": _evidence(delta.citations),
             }
             row["target"] = row["target"].to_string() if row["target"] is not None else None
-            # ordinal 로도 싣습니다. candidate_id 만으로는 사후에 후보를 못 맞춥니다.
+            # ordinal 로도 싣습니다. proposal_id 만으로는 사후에 후보를 못 맞춥니다.
             row["targetOrdinal"] = report.ordinals.get(row["target"]) if row["target"] else None
             if delta.operation is Operation.RESOLVE:
                 row["results"] = [

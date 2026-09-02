@@ -14,7 +14,7 @@ from heymoa.application.interfaces.live.errors import (
     LiveSnapshotStoppedError,
     LiveUnknownApplyResultError,
 )
-from heymoa.domain.value_objects.live_context import CandidateKind
+from heymoa.domain.value_objects.live_context import ProposalKind
 from heymoa.domain.value_objects.live_dispatch import ApplyStatus
 from heymoa.infrastructure.server import INTERNAL_TOKEN_HEADER
 from tests.unit.infrastructure.server.live_context_fixtures import (
@@ -137,7 +137,7 @@ async def test_snapshot은_범위와_server가_만든_전체_snapshot을_옮깁�
         b"afterSequence=1&toSequence=2&contextFromSequence=1",
     )
     assert snapshot.batch[0].text == "배포 순서를 정했습니다."
-    assert snapshot.candidates[0].kind is CandidateKind.DECISION
+    assert snapshot.candidates[0].kind is ProposalKind.DECISION
     assert snapshot.boundary_sequence == 2
 
 

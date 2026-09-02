@@ -1,20 +1,20 @@
 from heymoa.domain.value_objects.live_context import (
-    CandidateKind,
-    CandidateStatus,
+    CitationRole,
     CloseReason,
     DropReason,
-    EvidenceRole,
     LineSource,
     Operation,
+    ProposalKind,
+    ProposalStatus,
     SelectionChannel,
 )
 
 __all__ = [
-    "CandidateKind",
-    "CandidateStatus",
+    "ProposalKind",
+    "ProposalStatus",
     "CloseReason",
     "DropReason",
-    "EvidenceRole",
+    "CitationRole",
     "LineSource",
     "Operation",
     "SelectionChannel",

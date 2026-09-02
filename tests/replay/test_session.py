@@ -16,9 +16,9 @@ from heymoa.application.dto.live_context import (
 )
 from heymoa.domain.value_objects.live_batching import BatchGate
 from heymoa.domain.value_objects.live_context import (
-    CandidateKind,
-    EvidenceRole,
+    CitationRole,
     Operation,
+    ProposalKind,
 )
 from heymoa.infrastructure.llm.tokenizer import TiktokenCodec
 from tests.replay.session import Utterance, replay_session
@@ -76,13 +76,13 @@ class _Recorder:
     async def __call__(self, snapshot: ClassificationSnapshot) -> ClassificationResult:
         validate_snapshot(snapshot, self._tokenizer)  # ★ 실제 계약 검증기
         self.seen.append(snapshot)
-        citations = (Citation(_spoken(snapshot), EvidenceRole.SUPPORTS),)
+        citations = (Citation(_spoken(snapshot), CitationRole.SUPPORTS),)
         if not snapshot.candidates:
             delta = Change(
                 output_ordinal=0,
                 operation=Operation.CREATE,
                 target=None,
-                kind=CandidateKind.DECISION,
+                kind=ProposalKind.DECISION,
                 content=f"cycle {len(self.seen)} 에서 만든 결정",
                 citations=citations,
             )
@@ -92,7 +92,7 @@ class _Recorder:
                 output_ordinal=0,
                 operation=Operation.REAFFIRM,
                 target=Proposal(
-                    head.candidate_id,
+                    head.proposal_id,
                     head.revision,
                     head.kind,
                     head.content,

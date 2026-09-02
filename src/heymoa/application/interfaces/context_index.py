@@ -2,13 +2,13 @@ from abc import ABC, abstractmethod
 from collections.abc import Sequence
 from dataclasses import dataclass
 
-from heymoa.application.dto.candidate_feed import FeedRevision
+from heymoa.application.dto.proposal_changes import FeedRevision
 from heymoa.application.identifiers.tsid import Tsid
 
 __all__ = [
     "ContextIndex",
     "EmbeddingFill",
-    "IndexedCandidate",
+    "IndexedProposal",
     "ShortlistIndex",
     "ShortlistProbe",
 ]
@@ -36,8 +36,8 @@ class ContextIndex(ABC):
     """실시간 선별이 읽는 색인의 쓰는 쪽입니다."""
 
     @abstractmethod
-    async def upsert_candidates(self, note_id: Tsid, revisions: Sequence[FeedRevision]) -> None:
-        """후보 본문을 색인하고, 그 후보를 낳은 배치 행에 잇습니다.
+    async def upsert_proposals(self, note_id: Tsid, revisions: Sequence[FeedRevision]) -> None:
+        """명제 본문을 색인하고, 그 명제를 낳은 배치 행에 잇습니다.
 
         **같은 것을 두 번 받아도 결과가 같습니다.** 재기동 직후가 그 경로입니다 —
         content 가 그대로면 이미 산 임베딩도 그대로 둡니다.
@@ -45,7 +45,7 @@ class ContextIndex(ABC):
 
     @abstractmethod
     async def fill_embeddings(self, note_id: Tsid, limit: int) -> EmbeddingFill:
-        """임베딩이 아직 없는 후보와 배치를 채웁니다. 채운 수와 **남은 것이 있는지**를 냅니다.
+        """임베딩이 아직 없는 명제와 배치를 채웁니다. 채운 수와 **남은 것이 있는지**를 냅니다.
 
         **cycle 밖입니다.** 임베딩을 기다리는 것은 질의 하나뿐이고, 색인 쪽은 한 주기
         늦어도 나머지 두 축이 그동안 그 행을 씁니다.
@@ -62,27 +62,27 @@ class ShortlistProbe:
 
 
 @dataclass(frozen=True, slots=True)
-class IndexedCandidate:
-    """색인이 이 후보에 대해 잰 값입니다. 순위와 RRF 는 부르는 쪽이 냅니다."""
+class IndexedProposal:
+    """색인이 이 명제에 대해 잰 값입니다. 순위와 RRF 는 부르는 쪽이 냅니다."""
 
-    candidate_id: Tsid
+    proposal_id: Tsid
     surface: float
     semantic: float | None
     revival_place: int | None = None
-    """이 후보를 낳은 배치가 지금 발화와 몇 번째로 닮았나입니다. 낮을수록 가깝습니다.
+    """이 명제를 낳은 배치가 지금 발화와 몇 번째로 닮았나입니다. 낮을수록 가깝습니다.
 
-    **본문이 달라진 후보를 되살리는 경로입니다.** AMEND 로 content 가 바뀌면 표면형 축에
-    안 걸리고 후보 임베딩도 새로 사야 하는데, 그 후보를 낳은 순간의 전사는 지금 발화와
+    **본문이 달라진 명제를 되살리는 경로입니다.** AMEND 로 content 가 바뀌면 표면형 축에
+    안 걸리고 명제 임베딩도 새로 사야 하는데, 그 명제를 낳은 순간의 전사는 지금 발화와
     닮아 있습니다. 어느 배치에도 안 걸리면 `None` 이고 이 축에 안 섭니다.
     """
 
 
 class ShortlistIndex(ABC):
     @abstractmethod
-    async def measure(self, probe: ShortlistProbe) -> tuple[IndexedCandidate, ...]:
-        """이 회의 후보의 검색 축을 재서 돌려줍니다. **질의 하나입니다.**
+    async def measure(self, probe: ShortlistProbe) -> tuple[IndexedProposal, ...]:
+        """이 회의 명제의 검색 축을 재서 돌려줍니다. **질의 하나입니다.**
 
         cycle 안에서 도는 자리라 회의 수에 상관없이 왕복이 하나여야 합니다.
 
-        색인이 모르는 후보는 안 실립니다. 그 후보는 검색 축 없이 순위에 섭니다.
+        색인이 모르는 명제는 안 실립니다. 그 명제는 검색 축 없이 순위에 섭니다.
         """

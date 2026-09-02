@@ -11,8 +11,8 @@ from collections.abc import Awaitable, Callable
 import pytest
 
 from heymoa.application.identifiers.tsid import parse_tsid
-from heymoa.application.services.candidate_feed import FeedNoteReport, FeedTickReport
-from heymoa.infrastructure.workers.candidate_feed import CandidateFeedWorker
+from heymoa.application.services.proposal_changes import FeedNoteReport, FeedTickReport
+from heymoa.infrastructure.workers.proposal_changes import ProposalChangeWorker
 
 NOTE = parse_tsid("0K9GVJT2C4Q2A")
 REPORT = FeedTickReport((FeedNoteReport(NOTE, drained=2),))
@@ -57,8 +57,8 @@ def _stop_after(calls: int) -> Callable[[float], Awaitable[None]]:
 
 def _worker(
     service: _ScriptedService, observer: _RecordingObserver, *, ticks: int = 1
-) -> CandidateFeedWorker:
-    return CandidateFeedWorker(service, observer, interval_seconds=5.0, sleep=_stop_after(ticks))
+) -> ProposalChangeWorker:
+    return ProposalChangeWorker(service, observer, interval_seconds=5.0, sleep=_stop_after(ticks))
 
 
 async def test_주기_하나가_실패해도_다음_주기를_계속합니다() -> None:

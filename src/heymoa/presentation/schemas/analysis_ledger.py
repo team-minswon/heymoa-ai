@@ -11,10 +11,10 @@ from pydantic import Field, WithJsonSchema
 
 from heymoa.domain.entities.ledger import CandidateLedger, LedgerCandidate, LedgerEvidence
 from heymoa.domain.value_objects.live_context import (
-    CandidateKind,
-    CandidateStatus,
+    CitationRole,
     CloseReason,
-    EvidenceRole,
+    ProposalKind,
+    ProposalStatus,
 )
 from heymoa.presentation.schemas.base import Id, LedgerContent, Revision, Wire
 
@@ -67,10 +67,10 @@ def _member[M: Enum](enum: type[M], value: str | None) -> M | None:
         return None
 
 
-Kind = Annotated[str, _declared(CandidateKind)]
-Status = Annotated[str, _declared(CandidateStatus)]
+Kind = Annotated[str, _declared(ProposalKind)]
+Status = Annotated[str, _declared(ProposalStatus)]
 Closing = Annotated[str, _declared(CloseReason)]
-Role = Annotated[str, _declared(EvidenceRole)]
+Role = Annotated[str, _declared(CitationRole)]
 
 
 def _absent(model: Wire, required: frozenset[str]) -> bool:
@@ -96,7 +96,7 @@ class LedgerEvidenceIn(Wire):
 
         **기본값으로 메우지 않습니다.** 메우면 없는 근거가 있는 것처럼 보입니다.
         """
-        role = _member(EvidenceRole, self.role)
+        role = _member(CitationRole, self.role)
         if self.segment_id is None or self.sequence is None or role is None:
             return None
         return LedgerEvidence(segment_id=self.segment_id, sequence=self.sequence, role=role)
@@ -139,8 +139,8 @@ class LedgerCandidateIn(Wire):
         `aiSemanticRevisionCount`뿐입니다. 나머지에 `null`이 오거나 enum에 모르는 값이 오면
         그 원장은 우리가 모르는 규칙으로 만들어진 것이라 통째로 안 씁니다.
         """
-        kind = _member(CandidateKind, self.kind)
-        status = _member(CandidateStatus, self.status)
+        kind = _member(ProposalKind, self.kind)
+        status = _member(ProposalStatus, self.status)
         if (
             self.candidate_id is None
             or kind is None

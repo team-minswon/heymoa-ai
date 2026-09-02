@@ -81,7 +81,7 @@ class ReplayReport:
     final_candidates: tuple[CandidateHead, ...] = ()
     ledger_violations: list[str] = field(default_factory=list)
     ordinals: dict[str, int] = field(default_factory=dict)
-    """candidate_id → ordinal. delta 의 `target` 을 후보로 되짚는 데 씁니다."""
+    """proposal_id → ordinal. delta 의 `target` 을 후보로 되짚는 데 씁니다."""
 
     @property
     def empty_cycles(self) -> int:
@@ -301,7 +301,7 @@ def _key(
             note_id.to_string(),
             str(from_sequence),
             str(to_sequence),
-            *(f"{item.candidate_id.to_string()}:{item.revision}" for item in candidates),
+            *(f"{item.proposal_id.to_string()}:{item.revision}" for item in candidates),
         )
     )
     return hashlib.sha256(material.encode()).hexdigest()

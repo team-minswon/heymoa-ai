@@ -2,7 +2,7 @@
 
 import pytest
 
-from heymoa.domain.value_objects.live_context import EvidenceRole as R
+from heymoa.domain.value_objects.live_context import CitationRole as R
 from heymoa.domain.value_objects.live_context import Operation
 
 

@@ -1,6 +1,6 @@
 from dataclasses import dataclass
 
-from heymoa.domain.value_objects.live_context import CandidateKind, EvidenceRole
+from heymoa.domain.value_objects.live_context import CitationRole, ProposalKind
 
 __all__ = ["CitedLine", "ProposalOutput"]
 
@@ -10,7 +10,7 @@ class CitedLine:
     """모델이 근거로 적은 이번 발화의 줄 번호와 역할입니다. 발화로 바꾸는 것은 `ModelInput` 입니다."""
 
     line: int
-    role: EvidenceRole
+    role: CitationRole
 
 
 @dataclass(frozen=True, slots=True)
@@ -23,7 +23,7 @@ class ProposalOutput:
 
     existing: int | None
     """이미 있는 명제와 같은 것이면 그 슬롯 번호, 새 명제면 `None` 입니다."""
-    kind: CandidateKind | None
+    kind: ProposalKind | None
     """새 명제의 종류입니다. 기존 명제를 바꿀 때는 그 명제의 종류라 `None` 입니다."""
     content: str | None
     """`None` 이면 내용이 그대로라는 뜻입니다. 재확인이 갈아끼움으로 둔갑하지 않게 하는 장치입니다."""

@@ -41,8 +41,8 @@ from heymoa.infrastructure.container.config import Settings
 from heymoa.infrastructure.container.lanes import (
     build_analysis,
     build_chat,
-    candidate_feed,
     live_dispatch,
+    proposal_changes,
 )
 from heymoa.infrastructure.llm import drift
 from heymoa.infrastructure.llm.prompts import (
@@ -62,12 +62,12 @@ from heymoa.infrastructure.persistence.checkpoints import (
 )
 from heymoa.infrastructure.persistence.engine import create_engine
 from heymoa.infrastructure.policies.loading import Policies, load_policies
-from heymoa.infrastructure.workers.candidate_feed import CandidateFeedWorker
 from heymoa.infrastructure.workers.live_dispatch import LiveDispatchWorker
+from heymoa.infrastructure.workers.proposal_changes import ProposalChangeWorker
 
 __all__ = ["Container", "Settings", "container"]
 
-type _Worker = LiveDispatchWorker | CandidateFeedWorker
+type _Worker = LiveDispatchWorker | ProposalChangeWorker
 
 logger = logging.getLogger(__name__)
 
@@ -127,7 +127,7 @@ async def container(
             lambda: live_dispatch(policy, engine, server, assembled.context_classifier, tokenizer),
         )
         feed = _start_live_dispatch(
-            resolved.runtime, lambda: candidate_feed(resolved, policy, engine, server)
+            resolved.runtime, lambda: proposal_changes(resolved, policy, engine, server)
         )
         yield assembled
     finally:

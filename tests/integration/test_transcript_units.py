@@ -10,14 +10,14 @@ from collections.abc import AsyncIterator, Iterator
 import pytest
 from sqlalchemy import create_engine, text
 
-from heymoa.application.dto.candidate_feed import FeedEvidence, FeedRevision
 from heymoa.application.dto.live_context import SnapshotSegment
+from heymoa.application.dto.proposal_changes import FeedCitation, FeedRevision
 from heymoa.application.identifiers.tsid import Tsid, parse_tsid
 from heymoa.application.interfaces.transcript_units import BatchUnit
 from heymoa.domain.value_objects.live_context import (
-    CandidateKind,
-    CandidateStatus,
-    EvidenceRole,
+    CitationRole,
+    ProposalKind,
+    ProposalStatus,
 )
 from heymoa.domain.value_objects.transcript_segment import TranscriptSegment
 from heymoa.domain.value_objects.transcript_unit import TranscriptUnit
@@ -82,14 +82,14 @@ def _unit(
 def _revision() -> FeedRevision:
     """`_unit()` 이 적는 구간(1..2) 안에서 태어난 후보입니다."""
     return FeedRevision(
-        candidate_id=CANDIDATE,
+        proposal_id=CANDIDATE,
         revision=1,
-        kind=CandidateKind.DECISION,
-        status=CandidateStatus.OPEN,
+        kind=ProposalKind.DECISION,
+        status=ProposalStatus.OPEN,
         close_reason=None,
         content="금요일에 배포한다",
         created_sequence=2,
-        evidence=(FeedEvidence(SEGMENT, 2, EvidenceRole.SUPPORTS),),
+        citations=(FeedCitation(SEGMENT, 2, CitationRole.SUPPORTS),),
     )
 
 
@@ -140,7 +140,7 @@ async def test_먼저_색인된_후보를_배치_삽입이_잇습니다(
     """
     engine = create_async_engine(empty, POOL)
     index = PgContextIndex(create_session_factory(engine), _FixedEmbeddings(), REVIVAL_BATCHES)
-    await index.upsert_candidates(NOTE, [_revision()])
+    await index.upsert_proposals(NOTE, [_revision()])
 
     await units.record_batch(_unit())
     await engine.dispose()

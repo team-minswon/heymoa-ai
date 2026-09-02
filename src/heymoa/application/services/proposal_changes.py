@@ -1,4 +1,4 @@
-"""후보 operation 피드를 cycle 밖에서 소비합니다.
+"""명제 변경 피드를 cycle 밖에서 소비합니다.
 
 **dispatch tick 에 합류시키지 않습니다.** 피드 실패가 그 회의의 분류를 끊으면 안 되고,
 8초 예산 안에 피드 왕복을 넣을 이유도 없습니다. 주기가 따로 돌면 실패도 따로 멈춥니다.
@@ -10,7 +10,7 @@ from collections import OrderedDict
 from collections.abc import Callable
 from dataclasses import dataclass
 
-from heymoa.application.dto.candidate_feed import CandidateOperationPage
+from heymoa.application.dto.proposal_changes import ProposalChangePage
 from heymoa.application.identifiers.tsid import Tsid
 from heymoa.application.interfaces.context_index import ContextIndex
 from heymoa.application.interfaces.live.errors import (
@@ -19,14 +19,14 @@ from heymoa.application.interfaces.live.errors import (
     LiveSnapshotStoppedError,
 )
 from heymoa.application.interfaces.live.feed import (
-    CandidateOperationFeed,
     FeedPosition,
     LiveFeedProgress,
+    ProposalChangeFeed,
 )
-from heymoa.application.policies.runtime import CandidateFeedPolicy
+from heymoa.application.policies.runtime import ProposalChangePolicy
 from heymoa.domain.value_objects.live_dispatch import LaneStatus
 
-__all__ = ["CandidateFeedService", "FeedNoteReport", "FeedTickReport"]
+__all__ = ["ProposalChangeService", "FeedNoteReport", "FeedTickReport"]
 
 logger = logging.getLogger(__name__)
 
@@ -62,14 +62,14 @@ class FeedTickReport:
     """
 
 
-class CandidateFeedService:
+class ProposalChangeService:
     def __init__(
         self,
-        feed: CandidateOperationFeed,
+        feed: ProposalChangeFeed,
         progress: LiveFeedProgress,
         index: ContextIndex,
         *,
-        feed_policy: CandidateFeedPolicy,
+        feed_policy: ProposalChangePolicy,
         enabled: bool = True,
         monotonic: Callable[[], float] = time.monotonic,
     ) -> None:
@@ -128,7 +128,7 @@ class CandidateFeedService:
         except LiveSnapshotStoppedError as error:
             return await self._blocked(position, LaneStatus.STOPPED_NOT_FOUND, error)
         except LiveContractError as error:
-            # **피드만 멈추면 안 됩니다.** 그 회의의 후보가 색인에 안 쌓이는데 cycle 은
+            # **피드만 멈추면 안 됩니다.** 그 회의의 명제가 색인에 안 쌓이는데 cycle 은
             # 계속 돌아서, 낡은 색인으로 고른 shortlist 가 신선도 제외와 CREATE 중복을
             # 조용히 쌓습니다. 이 lane 을 되살리는 경로는 없습니다 — 배포로만 풀립니다.
             return await self._blocked(position, LaneStatus.BLOCKED_CONTRACT, error)
@@ -144,7 +144,7 @@ class CandidateFeedService:
         error_type = type(error).__name__
         # **접기를 안 탑니다.** 회의당 한 번이고, 그 뒤 그 회의는 `active()` 에서 빠집니다.
         logger.error(
-            "후보 피드가 실시간 lane 을 세웠습니다: lane_status=%s error_type=%s",
+            "명제 변경 피드가 실시간 lane 을 세웠습니다: lane_status=%s error_type=%s",
             status,
             error_type,
             extra={"note_id": str(position.note_id)},
@@ -160,24 +160,24 @@ class CandidateFeedService:
         drained = 0
         completed = False
         for _ in range(self._policy.max_pages):
-            page = await self._feed.operations(
+            page = await self._feed.changes(
                 position.note_id, since=cursor, limit=self._policy.page_limit
             )
-            if not page.operations:
+            if not page.changes:
                 # 빈 결과면 커서를 그대로 둡니다. 옮기면 못 받은 행이 생깁니다.
                 completed = True
                 break
             await self._apply(position.note_id, page)
             cursor = page.next_cursor
-            drained += len(page.operations)
+            drained += len(page.changes)
             if cursor is not None:
                 await self._progress.save(position.note_id, cursor)
-            if len(page.operations) < self._policy.page_limit:
+            if len(page.changes) < self._policy.page_limit:
                 completed = True
                 break
         fill = await self._index.fill_embeddings(position.note_id, self._policy.embedding_batch)
         # **여기까지 와야 동결합니다.** dispatch 가 전사를 끝냈고, 더 받을 행도 아직
-        # 임베딩이 없는 행도 없을 때뿐입니다. 하나라도 남았는데 멈추면 마지막 operation
+        # 임베딩이 없는 행도 없을 때뿐입니다. 하나라도 남았는데 멈추면 마지막 변경
         # 이나 그 회의의 벡터 축이 영영 안 채워집니다.
         #
         # **채운 개수가 아니라 남은 행으로 봅니다.** provider 가 빈 응답을 정상으로
@@ -193,10 +193,10 @@ class CandidateFeedService:
             backfilled=position.cursor is None,
         )
 
-    async def _apply(self, note_id: Tsid, page: CandidateOperationPage) -> None:
-        revisions = [revision for operation in page.operations for revision in operation.revisions]
+    async def _apply(self, note_id: Tsid, page: ProposalChangePage) -> None:
+        revisions = [revision for change in page.changes for revision in change.revisions]
         if revisions:
-            await self._index.upsert_candidates(note_id, revisions)
+            await self._index.upsert_proposals(note_id, revisions)
 
     def _log_isolated(self, note_id: Tsid, error: Exception) -> None:
         """처음과 유형이 바뀔 때만 냅니다. 개수는 주기 보고가 들고 있습니다."""
@@ -208,7 +208,7 @@ class CandidateFeedService:
         while len(self._repeated) > self._max_suppressed:
             self._repeated.popitem(last=False)
         logger.error(
-            "후보 피드 소비를 격리했습니다: error_type=%s",
+            "명제 변경 피드 소비를 격리했습니다: error_type=%s",
             error_type,
             extra={"note_id": note},
         )

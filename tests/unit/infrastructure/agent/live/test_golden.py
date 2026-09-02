@@ -18,10 +18,10 @@ from heymoa.application.interfaces.live.tokenizer import TokenCodec
 from heymoa.application.policies.classification import ClassificationPolicy
 from heymoa.application.policies.nodes import Effort, NodeSpec
 from heymoa.domain.value_objects.live_context import (
-    CandidateKind,
-    CandidateStatus,
     CloseReason,
     DropReason,
+    ProposalKind,
+    ProposalStatus,
 )
 from heymoa.infrastructure.agent.live.classifier import LiveContextClassifier
 from heymoa.infrastructure.agent.live.contract.output import RawOutput
@@ -286,11 +286,11 @@ def _segment(raw: dict[str, Any]) -> SnapshotSegment:
 def _candidate(raw: dict[str, Any]) -> CandidateHead:
     close_reason = raw["closeReason"]
     return CandidateHead(
-        candidate_id=parse_tsid(raw["candidateId"]),
+        proposal_id=parse_tsid(raw["candidateId"]),
         ordinal=raw["ordinal"],
         revision=raw["revision"],
-        kind=CandidateKind(raw["kind"]),
-        status=CandidateStatus(raw["status"]),
+        kind=ProposalKind(raw["kind"]),
+        status=ProposalStatus(raw["status"]),
         close_reason=None if close_reason is None else CloseReason(close_reason),
         content=raw["content"],
         created_sequence=raw["createdSequence"],

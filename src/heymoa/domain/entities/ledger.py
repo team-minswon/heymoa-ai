@@ -9,10 +9,10 @@ from dataclasses import dataclass
 from enum import StrEnum
 
 from heymoa.domain.value_objects.live_context import (
-    CandidateKind,
-    CandidateStatus,
+    CitationRole,
     CloseReason,
-    EvidenceRole,
+    ProposalKind,
+    ProposalStatus,
 )
 
 __all__ = ["CandidateLedger", "LedgerCandidate", "LedgerEvidence", "LedgerRejection"]
@@ -41,7 +41,7 @@ class LedgerEvidence:
 
     segment_id: str
     sequence: int
-    role: EvidenceRole
+    role: CitationRole
 
 
 @dataclass(frozen=True, slots=True)
@@ -50,8 +50,8 @@ class LedgerCandidate:
 
     candidate_id: str
     revision: int
-    kind: CandidateKind
-    status: CandidateStatus
+    kind: ProposalKind
+    status: ProposalStatus
     close_reason: CloseReason | None
     content: str
     evidence: tuple[LedgerEvidence, ...] = ()
@@ -63,10 +63,10 @@ class LedgerCandidate:
         `RESOLVED`는 `QUESTION`에만 허용합니다 — 계약이 그렇게 정했고(APP-452), 그것을
         어긴 원장은 다른 서비스가 만든 것이거나 우리가 모르는 규칙으로 만들어진 것입니다.
         """
-        if (self.close_reason is None) != (self.status is CandidateStatus.OPEN):
+        if (self.close_reason is None) != (self.status is ProposalStatus.OPEN):
             return False
         resolved = self.close_reason is CloseReason.RESOLVED
-        return not resolved or self.kind is CandidateKind.QUESTION
+        return not resolved or self.kind is ProposalKind.QUESTION
 
     @property
     def in_range(self) -> bool:

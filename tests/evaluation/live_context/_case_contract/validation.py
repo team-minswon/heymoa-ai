@@ -3,10 +3,10 @@ from typing import Any
 
 from heymoa.application.dto.live_context import CandidateHead, ClassificationSnapshot
 from heymoa.domain.value_objects.live_context import (
-    CandidateKind,
-    CandidateStatus,
     LineSource,
     Operation,
+    ProposalKind,
+    ProposalStatus,
 )
 from heymoa.infrastructure.agent.live.inputs.context import build_input
 from heymoa.infrastructure.llm.tokenizer import TiktokenCodec
@@ -130,8 +130,8 @@ def _validate_question(question: QuestionAnswerSet, candidates: dict[int, Candid
     question_target = candidates.get(question.target_ordinal)
     expect(
         question_target is not None
-        and question_target.kind is CandidateKind.QUESTION
-        and question_target.status is CandidateStatus.OPEN,
+        and question_target.kind is ProposalKind.QUESTION
+        and question_target.status is ProposalStatus.OPEN,
         "Question target ordinal mismatch",
     )
     expect(
@@ -148,7 +148,7 @@ def _validate_question(question: QuestionAnswerSet, candidates: dict[int, Candid
     )
     expect(
         all(
-            unit.expected_kind != CandidateKind.QUESTION.value for unit in question.required_results
+            unit.expected_kind != ProposalKind.QUESTION.value for unit in question.required_results
         ),
         "RESOLVE result kind mismatch",
     )

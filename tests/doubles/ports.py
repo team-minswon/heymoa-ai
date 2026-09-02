@@ -14,7 +14,7 @@ from heymoa.application.identifiers.tsid import Tsid
 from heymoa.application.interfaces.analysis_archive import AnalysisArchive
 from heymoa.application.interfaces.context import ContextSource
 from heymoa.application.interfaces.context_index import (
-    IndexedCandidate,
+    IndexedProposal,
     ShortlistIndex,
     ShortlistProbe,
 )
@@ -193,9 +193,9 @@ class SnapshotShortlistIndex(ShortlistIndex):
         self._by_note[snapshot.note_id] = snapshot.candidates
         return snapshot
 
-    async def measure(self, probe: ShortlistProbe) -> tuple[IndexedCandidate, ...]:
+    async def measure(self, probe: ShortlistProbe) -> tuple[IndexedProposal, ...]:
         self.probes.append(probe)
         return tuple(
-            IndexedCandidate(candidate_id=head.candidate_id, surface=0.0, semantic=None)
+            IndexedProposal(proposal_id=head.proposal_id, surface=0.0, semantic=None)
             for head in self._by_note.get(probe.note_id, self._fallback)
         )

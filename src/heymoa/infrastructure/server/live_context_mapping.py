@@ -10,7 +10,7 @@ from heymoa.application.dto.live_context import (
 from heymoa.application.dto.live_segments import CommittedSegment
 from heymoa.application.identifiers.tsid import Tsid, parse_tsid, validate_tsid_wire
 from heymoa.application.interfaces.live.errors import LiveContractError
-from heymoa.domain.value_objects.live_context import CandidateKind, CandidateStatus, CloseReason
+from heymoa.domain.value_objects.live_context import CloseReason, ProposalKind, ProposalStatus
 from heymoa.infrastructure.server.schemas.live_context import (
     CommittedSegmentBody,
     ProposalHeadBody,
@@ -80,9 +80,9 @@ def proposal(body: ProposalHeadBody, path: str) -> Proposal:
     return Proposal(
         id=parse_tsid_body(body.proposal_id, path),
         revision=body.revision,
-        kind=CandidateKind(body.kind),
+        kind=ProposalKind(body.kind),
         content=body.content,
-        closed=body.status == CandidateStatus.CLOSED,
+        closed=body.status == ProposalStatus.CLOSED,
         created_sequence=body.created_sequence,
         last_evidence_sequence=body.last_evidence_sequence,
     )
@@ -128,11 +128,11 @@ def _segment(body: TranscriptSegmentBody, path: str) -> SnapshotSegment:
 
 def _candidate(body: ProposalHeadBody, ordinal: int, path: str) -> CandidateHead:
     return CandidateHead(
-        candidate_id=parse_tsid_body(body.proposal_id, path),
+        proposal_id=parse_tsid_body(body.proposal_id, path),
         ordinal=ordinal,
         revision=body.revision,
-        kind=CandidateKind(body.kind),
-        status=CandidateStatus(body.status),
+        kind=ProposalKind(body.kind),
+        status=ProposalStatus(body.status),
         close_reason=CloseReason(body.close_reason) if body.close_reason else None,
         content=body.content,
         created_sequence=body.created_sequence,

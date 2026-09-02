@@ -1,7 +1,7 @@
 from dataclasses import dataclass
 
 from heymoa.application.dto.live_context import ClassificationSnapshot
-from heymoa.domain.value_objects.live_context import CandidateKind
+from heymoa.domain.value_objects.live_context import ProposalKind
 from tests.evaluation.live_context.loading import CaseIdentity
 from tests.evaluation.live_context.matching import ExpectedUnit, QuestionAnswerSet
 
@@ -17,7 +17,7 @@ PHENOMENA = (
     "DISSENT",
     "RATIONALE",
 )
-KINDS = tuple(kind.value for kind in CandidateKind)
+KINDS = tuple(kind.value for kind in ProposalKind)
 
 
 @dataclass(frozen=True, slots=True)

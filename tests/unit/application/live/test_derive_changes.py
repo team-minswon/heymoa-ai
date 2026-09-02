@@ -16,10 +16,10 @@ from heymoa.application.interfaces.live.tokenizer import TokenCodec
 from heymoa.application.policies.classification import ClassificationPolicy
 from heymoa.application.services.live.derive_changes import Derivation, derive_changes
 from heymoa.domain.value_objects.live_context import (
-    CandidateKind,
+    CitationRole,
     DropReason,
-    EvidenceRole,
     Operation,
+    ProposalKind,
     SelectionChannel,
 )
 
@@ -43,7 +43,7 @@ def _utterance(sequence: int) -> Utterance:
 
 
 def _proposal(
-    number: int, kind: CandidateKind = CandidateKind.DECISION, closed: bool = False
+    number: int, kind: ProposalKind = ProposalKind.DECISION, closed: bool = False
 ) -> Proposal:
     return Proposal(TSID(100 + number), 1, kind, f"명제 {number}", closed, 1, 1)
 
@@ -59,11 +59,11 @@ def _input(*proposals: Proposal) -> ModelInput:
 def _output(**overrides: object) -> ProposalOutput:
     base = ProposalOutput(
         existing=None,
-        kind=CandidateKind.DECISION,
+        kind=ProposalKind.DECISION,
         content="새 내용",
         closed=False,
         answers=None,
-        citations=(CitedLine(1, EvidenceRole.SUPPORTS),),
+        citations=(CitedLine(1, CitationRole.SUPPORTS),),
     )
     return replace(base, **overrides)  # type: ignore[arg-type]
 
@@ -87,13 +87,13 @@ def test_기존과_내용이_있고_REFUTES가_없으면_AMEND다() -> None:
 def test_REFUTES가_있으면_CORRECT이고_SUPPORTS를_같은_줄로_파생한다() -> None:
     derived = _derive(
         _input(_proposal(1)),
-        _output(existing=1, citations=(CitedLine(2, EvidenceRole.REFUTES),)),
+        _output(existing=1, citations=(CitedLine(2, CitationRole.REFUTES),)),
     )
 
     change = derived.changes[0]
     assert (change.operation, [c.role for c in change.citations]) == (
         Operation.CORRECT,
-        [EvidenceRole.REFUTES, EvidenceRole.SUPPORTS],
+        [CitationRole.REFUTES, CitationRole.SUPPORTS],
     )
 
 
@@ -101,7 +101,7 @@ def test_닫힘이면_RETRACT다() -> None:
     derived = _derive(
         _input(_proposal(1)),
         _output(
-            existing=1, content=None, closed=True, citations=(CitedLine(1, EvidenceRole.RETRACTS),)
+            existing=1, content=None, closed=True, citations=(CitedLine(1, CitationRole.RETRACTS),)
         ),
     )
 
@@ -115,11 +115,11 @@ def test_내용이_없으면_REAFFIRM이다() -> None:
 
 
 def test_같은_질문의_답들은_한_RESOLVE로_묶인다() -> None:
-    question = _proposal(1, CandidateKind.QUESTION)
+    question = _proposal(1, ProposalKind.QUESTION)
     derived = _derive(
         _input(question),
         _output(answers=1, content="답 하나"),
-        _output(answers=1, content="답 둘", kind=CandidateKind.ACTION_ITEM),
+        _output(answers=1, content="답 둘", kind=ProposalKind.ACTION_ITEM),
     )
 
     change = derived.changes[0]
@@ -143,7 +143,7 @@ def test_내용이_기존과_같으면_버린다() -> None:
 
 
 def test_없는_줄을_가리키면_버린다() -> None:
-    derived = _derive(_input(), _output(citations=(CitedLine(9, EvidenceRole.SUPPORTS),)))
+    derived = _derive(_input(), _output(citations=(CitedLine(9, CitationRole.SUPPORTS),)))
 
     assert [d.reason for d in derived.drops] == [DropReason.UNKNOWN_LINE]
 
@@ -157,7 +157,7 @@ def test_같은_기존을_두_번_가리키면_둘_다_버린다() -> None:
 
 
 def test_의미_단위_상한을_넘는_것만_버리고_뒤의_작은_것은_받는다() -> None:
-    question = _proposal(1, CandidateKind.QUESTION)
+    question = _proposal(1, ProposalKind.QUESTION)
     policy = replace(POLICY, max_deltas=2)
     outputs = [
         _output(answers=1, content="답 하나"),

@@ -2,7 +2,7 @@
 
     표면형    명제 content 와 이번 발화의 trigram 유사도
     의미      질의 임베딩과 명제 임베딩의 cosine
-    식별자    명제의 마지막 근거 sequence 가 지금 구간에 얼마나 가까운가
+    식별자    명제의 마지막 인용 sequence 가 지금 구간에 얼마나 가까운가
     되살리기  이번 발화와 가장 닮은 전사 덩어리가 낳은 명제
 
 가중합을 쓰지 않습니다. 상수를 검증한 적이 없고, RRF 는 순위만 쓰므로 스케일이 다른 축을
@@ -14,7 +14,7 @@ from dataclasses import replace
 
 from heymoa.application.dto.live import ModelInput, Proposal, ShortlistedProposal
 from heymoa.application.identifiers.tsid import Tsid
-from heymoa.application.interfaces.context_index import IndexedCandidate
+from heymoa.application.interfaces.context_index import IndexedProposal
 from heymoa.application.interfaces.live.tokenizer import TokenCodec
 from heymoa.application.policies.classification import ClassificationPolicy, RetrievalScope
 from heymoa.domain.value_objects.live_context import SelectionChannel
@@ -47,7 +47,7 @@ def retrieval_query(model_input: ModelInput, scope: RetrievalScope) -> str:
 def retrieve(
     model_input: ModelInput,
     proposals: Sequence[Proposal],
-    measured: Sequence[IndexedCandidate],
+    measured: Sequence[IndexedProposal],
     tokenizer: TokenCodec,
     policy: ClassificationPolicy,
 ) -> ModelInput:
@@ -69,7 +69,7 @@ def retrieve(
     open_proposals = tuple(item for item in proposals if not item.closed)
     if not open_proposals:
         return model_input
-    indexed = {item.candidate_id: item for item in measured}
+    indexed = {item.proposal_id: item for item in measured}
     order = {item.id: position for position, item in enumerate(open_proposals)}
     ranks, channels = _axes(open_proposals, indexed, order)
     fused = sorted(
@@ -83,7 +83,7 @@ def retrieve(
 
 def _axes(
     proposals: tuple[Proposal, ...],
-    indexed: Mapping[Tsid, IndexedCandidate],
+    indexed: Mapping[Tsid, IndexedProposal],
     order: Mapping[Tsid, int],
 ) -> tuple[list[_Rank], list[SelectionChannel]]:
     """축마다 그 축을 잴 수 있는 명제끼리만 세웁니다.
@@ -119,8 +119,8 @@ def _axes(
 
 def _measurable(
     proposals: tuple[Proposal, ...],
-    indexed: Mapping[Tsid, IndexedCandidate],
-    axis: Callable[[IndexedCandidate], float | None],
+    indexed: Mapping[Tsid, IndexedProposal],
+    axis: Callable[[IndexedProposal], float | None],
 ) -> tuple[Proposal, ...]:
     return tuple(
         item
@@ -163,7 +163,7 @@ def _select(
             (index for index in range(len(ranks)) if proposal.id in ranks[index]),
             key=lambda index: ranks[index][proposal.id],
         )
-        # 근거 원문(`said`)은 아직 비어 있습니다. 채우는 것은 출력 문법 이슈가 받습니다.
+        # 인용한 발화 원문(`said`)은 아직 비어 있습니다. 채우는 것은 출력 문법 이슈가 받습니다.
         selected.append(ShortlistedProposal(proposal, channels[best], ()))
         token_count += size
         if len(selected) == policy.max_shortlist_items:

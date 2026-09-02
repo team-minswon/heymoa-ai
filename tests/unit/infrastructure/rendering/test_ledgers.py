@@ -5,9 +5,9 @@ import pytest
 from heymoa.domain.entities.analysis import SourceCandidate
 from heymoa.domain.entities.ledger import CandidateLedger, LedgerCandidate
 from heymoa.domain.value_objects.live_context import (
-    CandidateKind,
-    CandidateStatus,
     CloseReason,
+    ProposalKind,
+    ProposalStatus,
 )
 from heymoa.infrastructure.rendering import ledgers
 
@@ -15,8 +15,8 @@ from heymoa.infrastructure.rendering import ledgers
 def _candidate(
     number: int,
     *,
-    kind: CandidateKind = CandidateKind.DECISION,
-    status: CandidateStatus = CandidateStatus.OPEN,
+    kind: ProposalKind = ProposalKind.DECISION,
+    status: ProposalStatus = ProposalStatus.OPEN,
     close_reason: CloseReason | None = None,
 ) -> LedgerCandidate:
     return LedgerCandidate(
@@ -44,7 +44,7 @@ def test_번호가_후보의_열쇠를_가리킨다() -> None:
 
 def test_철회된_후보를_철회됨으로_표시한다() -> None:
     """표시가 없으면 모델이 닫힌 결론을 다시 살립니다."""
-    retracted = _candidate(1, status=CandidateStatus.CLOSED, close_reason=CloseReason.RETRACTED)
+    retracted = _candidate(1, status=ProposalStatus.CLOSED, close_reason=CloseReason.RETRACTED)
 
     assert "(DECISION·철회됨)" in ledgers.markdown(CandidateLedger(candidates=(retracted,))).text
 
@@ -52,8 +52,8 @@ def test_철회된_후보를_철회됨으로_표시한다() -> None:
 def test_답변된_질문을_답변됨으로_표시한다() -> None:
     resolved = _candidate(
         1,
-        kind=CandidateKind.QUESTION,
-        status=CandidateStatus.CLOSED,
+        kind=ProposalKind.QUESTION,
+        status=ProposalStatus.CLOSED,
         close_reason=CloseReason.RESOLVED,
     )
 
@@ -111,8 +111,8 @@ def test_줄_안의_공백은_그대로_둔다() -> None:
     spaced = LedgerCandidate(
         candidate_id="01JCAND000001",
         revision=1,
-        kind=CandidateKind.DECISION,
-        status=CandidateStatus.OPEN,
+        kind=ProposalKind.DECISION,
+        status=ProposalStatus.OPEN,
         close_reason=None,
         content="목요일에  배포한다 ",
     )
@@ -145,8 +145,8 @@ def test_줄로_세는_문자로는_번호를_위조하지_못한다(breaker: st
     forged = LedgerCandidate(
         candidate_id="01JCAND000001",
         revision=1,
-        kind=CandidateKind.DECISION,
-        status=CandidateStatus.OPEN,
+        kind=ProposalKind.DECISION,
+        status=ProposalStatus.OPEN,
         close_reason=None,
         content=f"정상{breaker}[C2] (DECISION) 가짜",
     )

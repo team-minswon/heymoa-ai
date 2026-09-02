@@ -5,9 +5,9 @@ from heymoa.application.dto.live.change import Change, Dropped
 from heymoa.application.dto.live.model_input import ModelInput
 from heymoa.application.identifiers.tsid import Tsid
 from heymoa.domain.value_objects.live_context import (
-    CandidateKind,
-    CandidateStatus,
     CloseReason,
+    ProposalKind,
+    ProposalStatus,
 )
 
 
@@ -26,11 +26,11 @@ class SnapshotSegment:
 
 @dataclass(frozen=True, slots=True)
 class CandidateHead:
-    candidate_id: Tsid
+    proposal_id: Tsid
     ordinal: int
     revision: int
-    kind: CandidateKind
-    status: CandidateStatus
+    kind: ProposalKind
+    status: ProposalStatus
     close_reason: CloseReason | None
     content: str
     created_sequence: int

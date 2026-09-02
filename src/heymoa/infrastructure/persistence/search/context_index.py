@@ -8,12 +8,12 @@ from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from sqlalchemy.sql.elements import TextClause
 
-from heymoa.application.dto.candidate_feed import FeedRevision
+from heymoa.application.dto.proposal_changes import FeedRevision
 from heymoa.application.identifiers.tsid import Tsid, parse_tsid
 from heymoa.application.interfaces.context_index import (
     ContextIndex,
     EmbeddingFill,
-    IndexedCandidate,
+    IndexedProposal,
     ShortlistIndex,
     ShortlistProbe,
 )
@@ -28,10 +28,10 @@ __all__ = ["PgContextIndex"]
 _LINK_BATCH = text(
     """
     UPDATE transcript_units
-    SET candidate_ids = candidate_ids || CAST(:candidate_id AS text)
+    SET candidate_ids = candidate_ids || CAST(:proposal_id AS text)
     WHERE note_id = :note_id AND kind = :kind
       AND :created_sequence BETWEEN from_sequence AND to_sequence
-      AND NOT (candidate_ids @> ARRAY[CAST(:candidate_id AS text)])
+      AND NOT (candidate_ids @> ARRAY[CAST(:proposal_id AS text)])
     """
 )
 """후보를 그것이 태어난 배치에 잇습니다.
@@ -41,9 +41,9 @@ _LINK_BATCH = text(
 """
 
 _PENDING_CANDIDATES = text(
-    "SELECT candidate_id, content FROM candidate_index "
+    "SELECT proposal_id, content FROM candidate_index "
     "WHERE note_id = :note_id AND embedding_status = :status "
-    "ORDER BY candidate_id LIMIT :limit"
+    "ORDER BY proposal_id LIMIT :limit"
 )
 """**후보 id 순입니다.** TSID 가 시간순이라 먼저 생긴 후보가 먼저 채워집니다."""
 _PENDING_UNITS = text(
@@ -51,31 +51,21 @@ _PENDING_UNITS = text(
     "WHERE note_id = :note_id AND embedding_status = :status "
     "ORDER BY id LIMIT :limit"
 )
-# 되돌린 옛 앱은 상태 컬럼이 아니라 metadata 의 이 표식으로 포기를 읽습니다. 상태와 같이
-# 움직여야 롤백한 앱이 되살아난 후보를 영영 안 임베딩하는 일이 없습니다 (0010·0011 downgrade 와 같은 키).
 _ABANDON_CANDIDATE = text(
-    "UPDATE candidate_index "
-    "SET embedding_status = :status, "
-    "    metadata = metadata || jsonb_build_object('embedding_abandoned', 'provider_rejected') "
-    "WHERE candidate_id = :key"
+    "UPDATE candidate_index SET embedding_status = :status WHERE proposal_id = :key"
 )
-_ABANDON_UNIT = text(
-    "UPDATE transcript_units "
-    "SET embedding_status = :status, "
-    "    metadata = metadata || jsonb_build_object('embedding_abandoned', 'provider_rejected') "
-    "WHERE id = :key"
-)
+_ABANDON_UNIT = text("UPDATE transcript_units SET embedding_status = :status WHERE id = :key")
 _SAVE_CANDIDATE_EMBEDDING = text(
     "UPDATE candidate_index "
     "SET embedding = CAST(:embedding AS vector), embedding_model = :model, "
-    "    embedding_status = :status, metadata = metadata - 'embedding_abandoned' "
-    "WHERE candidate_id = :key AND content = :text"
+    "    embedding_status = :status "
+    "WHERE proposal_id = :key AND content = :text"
 )
 """content 가 그 사이 바뀌었으면 안 씁니다. 옛 content 의 벡터를 물면 의미 축이 거짓입니다."""
 _SAVE_UNIT_EMBEDDING = text(
     "UPDATE transcript_units "
     "SET embedding = CAST(:embedding AS vector), embedding_model = :model, "
-    "    embedding_status = :status, metadata = metadata - 'embedding_abandoned' "
+    "    embedding_status = :status "
     "WHERE id = :key"
 )
 
@@ -106,13 +96,13 @@ _MEASURE = text(
         FROM nearest, unnest(nearest.candidate_ids) AS revived_id
         GROUP BY revived_id
     )
-    SELECT candidate.candidate_id,
+    SELECT candidate.proposal_id,
            similarity(candidate.content, :text) AS surface,
            CASE WHEN candidate.embedding IS NULL OR CAST(:embedding AS vector) IS NULL THEN NULL
                 ELSE 1 - (candidate.embedding <=> CAST(:embedding AS vector)) END AS semantic,
            revived.place AS revival_place
     FROM candidate_index AS candidate
-    LEFT JOIN revived ON revived.revived_id = candidate.candidate_id
+    LEFT JOIN revived ON revived.revived_id = candidate.proposal_id
     WHERE candidate.note_id = :note_id
     """
 )
@@ -135,7 +125,7 @@ class PgContextIndex(ContextIndex, ShortlistIndex):
         self._embeddings = embeddings
         self._revival_batches = revival_batches
 
-    async def measure(self, probe: ShortlistProbe) -> tuple[IndexedCandidate, ...]:
+    async def measure(self, probe: ShortlistProbe) -> tuple[IndexedProposal, ...]:
         params = {
             "note_id": str(probe.note_id),
             "text": probe.text,
@@ -146,16 +136,16 @@ class PgContextIndex(ContextIndex, ShortlistIndex):
         async with self._session_factory() as session:
             rows = (await session.execute(_MEASURE, params)).all()
         return tuple(
-            IndexedCandidate(
-                candidate_id=parse_tsid(candidate_id),
+            IndexedProposal(
+                proposal_id=parse_tsid(proposal_id),
                 surface=float(surface),
                 semantic=None if semantic is None else float(semantic),
                 revival_place=revival_place,
             )
-            for candidate_id, surface, semantic, revival_place in rows
+            for proposal_id, surface, semantic, revival_place in rows
         )
 
-    async def upsert_candidates(self, note_id: Tsid, revisions: Sequence[FeedRevision]) -> None:
+    async def upsert_proposals(self, note_id: Tsid, revisions: Sequence[FeedRevision]) -> None:
         if not revisions:
             return
         rows = [_candidate_values(note_id, revision) for revision in revisions]
@@ -163,7 +153,7 @@ class PgContextIndex(ContextIndex, ShortlistIndex):
             {
                 "note_id": str(note_id),
                 "kind": UnitKind.BATCH.value,
-                "candidate_id": str(revision.candidate_id),
+                "candidate_id": str(revision.proposal_id),
                 "created_sequence": revision.created_sequence,
             }
             for revision in revisions
@@ -347,10 +337,6 @@ def _upsert_statement() -> Any:
         index_elements=[CandidateIndexRecord.candidate_id],
         set_={
             "content": excluded.content,
-            "revision": excluded.revision,
-            "kind": excluded.kind,
-            "status": excluded.status,
-            "close_reason": excluded.close_reason,
             # content 가 그대로면 이미 산 벡터를 버리지 않습니다. 바뀌었으면 비워서
             # 다음 주기가 새로 삽니다 — 옛 벡터를 물면 의미 축이 거짓말을 합니다.
             # **포기한 후보도 그때 되살아납니다.** 초장문으로 거절당한 것이 정상 길이로
@@ -365,26 +351,17 @@ def _upsert_statement() -> Any:
                 f"CASE WHEN {unchanged} THEN candidate_index.embedding_status "
                 f"ELSE '{EmbeddingStatus.PENDING}' END"
             ),
-            CandidateIndexRecord.__table__.c.metadata: text(
-                f"CASE WHEN {unchanged} THEN candidate_index.metadata "
-                "ELSE candidate_index.metadata - 'embedding_abandoned' END"
-            ),
         },
     )
 
 
 def _candidate_values(note_id: Tsid, revision: FeedRevision) -> dict[str, Any]:
     return {
-        "candidate_id": str(revision.candidate_id),
+        "candidate_id": str(revision.proposal_id),
         "note_id": str(note_id),
         "created_sequence": revision.created_sequence,
         "content": revision.content,
         "embedding": None,
         "embedding_model": None,
         "embedding_status": EmbeddingStatus.PENDING,
-        "revision": revision.revision,
-        "kind": revision.kind.value,
-        "status": revision.status.value,
-        "close_reason": None if revision.close_reason is None else revision.close_reason.value,
-        "attributes": {},
     }

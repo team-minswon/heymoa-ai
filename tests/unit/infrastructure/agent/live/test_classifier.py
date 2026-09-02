@@ -26,9 +26,9 @@ from heymoa.application.interfaces.live.tokenizer import TokenCodec
 from heymoa.application.policies.classification import ClassificationPolicy
 from heymoa.application.policies.nodes import Effort, NodeSpec
 from heymoa.domain.value_objects.live_context import (
-    CandidateKind,
-    CandidateStatus,
     Operation,
+    ProposalKind,
+    ProposalStatus,
     SelectionChannel,
 )
 from heymoa.infrastructure.agent.live import classifier as classifier_module
@@ -118,11 +118,11 @@ def _segment(sequence: int, text: str) -> SnapshotSegment:
 
 def _candidate(**overrides: Any) -> CandidateHead:
     values: dict[str, Any] = {
-        "candidate_id": parse_tsid("0K9GVJT2C4Q2B"),
+        "proposal_id": parse_tsid("0K9GVJT2C4Q2B"),
         "ordinal": 1,
         "revision": 3,
-        "kind": CandidateKind.DECISION,
-        "status": CandidateStatus.OPEN,
+        "kind": ProposalKind.DECISION,
+        "status": ProposalStatus.OPEN,
         "close_reason": None,
         "content": "목요일에 배포한다",
         "created_sequence": 1,
@@ -237,7 +237,7 @@ async def test_스키마는_cycle이_달라도_같다() -> None:
         batch=(_segment(1, "전혀 다른 발화"),),
         candidates=(
             _candidate(ordinal=1, content="다른 후보"),
-            _candidate(ordinal=2, candidate_id=parse_tsid("0K9GVJT2C4Q2C")),
+            _candidate(ordinal=2, proposal_id=parse_tsid("0K9GVJT2C4Q2C")),
         ),
     )
 

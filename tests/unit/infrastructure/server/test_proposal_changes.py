@@ -11,7 +11,7 @@ from typing import Any
 import httpx
 import pytest
 
-from heymoa.application.dto.candidate_feed import CandidateOperationPage
+from heymoa.application.dto.proposal_changes import ProposalChangePage
 from heymoa.application.identifiers.tsid import parse_tsid
 from heymoa.application.interfaces.live.errors import (
     LiveAuthError,
@@ -20,7 +20,7 @@ from heymoa.application.interfaces.live.errors import (
     LiveSnapshotStoppedError,
 )
 from heymoa.domain.value_objects.live_context import CloseReason
-from heymoa.infrastructure.server.candidate_feed import MAX_LIMIT, HttpCandidateFeed
+from heymoa.infrastructure.server.proposal_changes import MAX_LIMIT, HttpProposalChangeFeed
 
 NOTE_ID = "0K9GVJT2C4Q2A"
 CANDIDATE_ID = "0K9GVJT2C4Q2B"
@@ -85,7 +85,9 @@ def _error(code: str) -> dict[str, Any]:
     }
 
 
-def _feed(body: dict[str, Any], status: int = 200) -> tuple[HttpCandidateFeed, list[httpx.Request]]:
+def _feed(
+    body: dict[str, Any], status: int = 200
+) -> tuple[HttpProposalChangeFeed, list[httpx.Request]]:
     seen: list[httpx.Request] = []
 
     def handler(request: httpx.Request) -> httpx.Response:
@@ -93,10 +95,10 @@ def _feed(body: dict[str, Any], status: int = 200) -> tuple[HttpCandidateFeed, l
         return httpx.Response(status, json=body)
 
     client = httpx.AsyncClient(transport=httpx.MockTransport(handler), base_url="http://server")
-    return HttpCandidateFeed(client), seen
+    return HttpProposalChangeFeed(client), seen
 
 
-def _broken() -> tuple[HttpCandidateFeed, list[httpx.Request]]:
+def _broken() -> tuple[HttpProposalChangeFeed, list[httpx.Request]]:
     seen: list[httpx.Request] = []
 
     def handler(request: httpx.Request) -> httpx.Response:
@@ -104,13 +106,13 @@ def _broken() -> tuple[HttpCandidateFeed, list[httpx.Request]]:
         raise httpx.ConnectError("커넥션이 없습니다", request=request)
 
     client = httpx.AsyncClient(transport=httpx.MockTransport(handler), base_url="http://server")
-    return HttpCandidateFeed(client), seen
+    return HttpProposalChangeFeed(client), seen
 
 
 async def _operations(
-    feed: HttpCandidateFeed, *, since: str | None = "1000", limit: int = 100
-) -> CandidateOperationPage:
-    return await feed.operations(parse_tsid(NOTE_ID), since=since, limit=limit)
+    feed: HttpProposalChangeFeed, *, since: str | None = "1000", limit: int = 100
+) -> ProposalChangePage:
+    return await feed.changes(parse_tsid(NOTE_ID), since=since, limit=limit)
 
 
 async def test_경로는_proposal_changes다() -> None:
@@ -126,8 +128,8 @@ async def test_인용은_proposalId와_citations_어휘로_받아_안쪽_말로_
 
     page = await _operations(feed)
 
-    revision = page.operations[0].revisions[0]
-    assert (str(revision.candidate_id), str(revision.evidence[0].segment_id)) == (
+    revision = page.changes[0].revisions[0]
+    assert (str(revision.proposal_id), str(revision.citations[0].segment_id)) == (
         CANDIDATE_ID,
         SEGMENT_ID,
     )
@@ -173,7 +175,7 @@ async def test_한_operation이_여러_명제의_revision을_실어_옵니다() 
 
     page = await _operations(feed)
 
-    assert [str(item.candidate_id) for item in page.operations[0].revisions] == [
+    assert [str(item.proposal_id) for item in page.changes[0].revisions] == [
         CANDIDATE_ID,
         OTHER_CANDIDATE_ID,
     ]
@@ -233,7 +235,7 @@ async def test_필수_필드가_빠지면_계약_위반입니다() -> None:
 
 
 async def test_모르는_인용_역할은_계약_위반입니다() -> None:
-    """열거형 밖의 값을 통과시키면 `EvidenceRole` 변환이 뒤에서 터집니다."""
+    """열거형 밖의 값을 통과시키면 `CitationRole` 변환이 뒤에서 터집니다."""
     revision = deepcopy(REVISION) | {"citations": [CITATION | {"role": "IMPLIES"}]}
     feed, _ = _feed(_body(deepcopy(OPERATION) | {"revisions": [revision]}))
 
@@ -331,7 +333,7 @@ async def test_REAFFIRM은_그대로_통과합니다() -> None:
 
     page = await _operations(feed)
 
-    assert page.operations[0].added_evidence_revision == 1
+    assert page.changes[0].added_citations_revision == 1
 
 
 def _with_revision(**fields: Any) -> dict[str, Any]:
@@ -367,7 +369,7 @@ async def test_QUESTION의_RESOLVED는_그대로_통과합니다() -> None:
 
     page = await _operations(feed)
 
-    assert page.operations[0].revisions[0].close_reason is CloseReason.RESOLVED
+    assert page.changes[0].revisions[0].close_reason is CloseReason.RESOLVED
 
 
 async def test_AMEND에_남의_명제_revision이_오면_계약_위반입니다() -> None:
@@ -390,7 +392,7 @@ async def test_RESOLVE는_여러_명제의_revision을_허용합니다() -> None
 
     page = await _operations(feed)
 
-    assert len(page.operations[0].revisions) == 2
+    assert len(page.changes[0].revisions) == 2
 
 
 async def test_RESOLVE의_첫_revision이_대상_질문이_아니면_계약_위반입니다() -> None:

@@ -3,7 +3,7 @@ from dataclasses import dataclass
 from heymoa.application.dto.json_value import JsonValue
 from heymoa.application.dto.live.citation import Citation
 from heymoa.application.dto.live.proposal import Proposal
-from heymoa.domain.value_objects.live_context import CandidateKind, DropReason, Operation
+from heymoa.domain.value_objects.live_context import DropReason, Operation, ProposalKind
 
 __all__ = ["Change", "ChangeResult", "Dropped"]
 
@@ -13,7 +13,7 @@ class ChangeResult:
     """질문에 답하며 새로 서는 명제 하나입니다. RESOLVE 의 결과입니다."""
 
     result_ordinal: int
-    kind: CandidateKind
+    kind: ProposalKind
     content: str
     citations: tuple[Citation, ...]
 
@@ -30,7 +30,7 @@ class Change:
     operation: Operation
     target: Proposal | None
     """바꾸는 기존 명제입니다. CREATE 만 `None` 입니다."""
-    kind: CandidateKind | None
+    kind: ProposalKind | None
     """CREATE 가 세우는 명제의 종류입니다. 기존 명제를 바꿀 때는 그 명제의 종류라 `None` 입니다."""
     content: str | None
     citations: tuple[Citation, ...]

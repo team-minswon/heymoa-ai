@@ -26,10 +26,10 @@ from heymoa.application.services.live.interpretation import cite, target_of, val
 from heymoa.domain.exceptions import InvalidChangeError
 from heymoa.domain.value_objects.live_context import (
     MAX_CITATIONS,
-    CandidateKind,
+    CitationRole,
     DropReason,
-    EvidenceRole,
     Operation,
+    ProposalKind,
 )
 
 __all__ = ["Derivation", "derive_changes"]
@@ -109,7 +109,7 @@ def _derive(
     if output.content is None:
         return _validated(Change(item.ordinal, Operation.REAFFIRM, target, None, None, citations))
     content = validate_content(output.content, tokenizer, policy, unchanged_from=target)
-    if any(entry.role is EvidenceRole.REFUTES for entry in citations):
+    if any(entry.role is CitationRole.REFUTES for entry in citations):
         citations = _with_supports(citations)
         return _validated(Change(item.ordinal, Operation.CORRECT, target, None, content, citations))
     return _validated(Change(item.ordinal, Operation.AMEND, target, None, content, citations))
@@ -136,7 +136,7 @@ def _resolve(
 ) -> Change:
     output = item.value
     question = target_of(model_input, output.answers or 0).proposal
-    if question.kind is not CandidateKind.QUESTION or output.kind in (None, CandidateKind.QUESTION):
+    if question.kind is not ProposalKind.QUESTION or output.kind in (None, ProposalKind.QUESTION):
         raise InvalidChangeError(DropReason.INVALID_TARGET_KIND)
     assert output.kind is not None  # noqa: S101 — 바로 위에서 걸렀습니다
     content = validate_content(output.content or "", tokenizer, policy)
@@ -175,10 +175,10 @@ def _merge_resolve(existing: Change, change: Change) -> Change:
 
 
 def _with_supports(citations: tuple[Citation, ...]) -> tuple[Citation, ...]:
-    if any(c.role is EvidenceRole.SUPPORTS for c in citations) or len(citations) >= MAX_CITATIONS:
+    if any(c.role is CitationRole.SUPPORTS for c in citations) or len(citations) >= MAX_CITATIONS:
         return citations
-    refutes = next(c for c in citations if c.role is EvidenceRole.REFUTES)
-    return (*citations, Citation(refutes.utterance, EvidenceRole.SUPPORTS))
+    refutes = next(c for c in citations if c.role is CitationRole.REFUTES)
+    return (*citations, Citation(refutes.utterance, CitationRole.SUPPORTS))
 
 
 def _validated(change: Change) -> Change:
