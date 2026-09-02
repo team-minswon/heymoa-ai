@@ -83,14 +83,6 @@ async def test_snapshot_색인은_cycle마다_지금_snapshot을_봅니다() -> 
     assert await _shortlist(index, later) == [1, 2]
 
 
-async def test_snapshot_색인이_낡은_revision을_내면_후보가_빠집니다() -> None:
-    """**대역이 실제 색인과 같은 약속을 지키는지가 여기서 갈립니다.**"""
-    snapshot = _snapshot((_candidate(1), replace(_candidate(2), revision=3)))
-    index = SnapshotShortlistIndex((_candidate(1), _candidate(2)))
-
-    assert await _shortlist(index, snapshot) == [1]
-
-
 async def test_회의별로_갈라_담습니다() -> None:
     """**동시 실행이 하나를 나눠 쓰면 세션 간 후보가 섞입니다.**
 

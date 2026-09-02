@@ -20,6 +20,8 @@ SCOPE = NoteScope("w1", ("n1",))
 class _Embeddings:
     """임베딩 대역입니다. `fails`를 주면 그것을 올립니다."""
 
+    model = "fake-embedding"
+
     def __init__(self, fails: Exception | None = None) -> None:
         self._fails = fails
 

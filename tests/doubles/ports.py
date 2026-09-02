@@ -196,13 +196,6 @@ class SnapshotShortlistIndex(ShortlistIndex):
     async def measure(self, probe: ShortlistProbe) -> tuple[IndexedCandidate, ...]:
         self.probes.append(probe)
         return tuple(
-            IndexedCandidate(
-                candidate_id=head.candidate_id,
-                revision=head.revision,
-                status=head.status,
-                surface=0.0,
-                semantic=None,
-                last_evidence_sequence=head.last_evidence_sequence,
-            )
+            IndexedCandidate(candidate_id=head.candidate_id, surface=0.0, semantic=None)
             for head in self._by_note.get(probe.note_id, self._fallback)
         )

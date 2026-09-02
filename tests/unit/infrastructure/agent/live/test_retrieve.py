@@ -76,17 +76,12 @@ def _measured(
     *,
     surface: float = 0.0,
     semantic: float | None = None,
-    revision: int | None = None,
-    status: CandidateStatus = CandidateStatus.OPEN,
     revival_place: int | None = None,
 ) -> IndexedCandidate:
     return IndexedCandidate(
         candidate_id=head.candidate_id,
-        revision=head.revision if revision is None else revision,
-        status=status,
         surface=surface,
         semantic=semantic,
-        last_evidence_sequence=head.last_evidence_sequence,
         revival_place=revival_place,
     )
 
@@ -195,59 +190,22 @@ def test_임베딩이_아직_없는_후보는_의미_축으로_표시되지_않�
     assert channel[1] is not SelectionChannel.SEMANTIC
 
 
-def test_색인이_snapshot보다_낡은_후보는_뺍니다() -> None:
-    """낡은 content 로 고른 CORRECT 대상은 apply 에서 죽습니다."""
-    candidates = (_candidate(1, "하나"), replace(_candidate(2, "둘"), revision=3))
-    measured = [_measured(candidates[0]), _measured(candidates[1], revision=2)]
-
-    result = retrieve(_snapshot(candidates), measured, _WordCodec(), ClassificationPolicy())
-
-    assert [item.ordinal for item in result.items] == [1]
-
-
-def test_색인이_모르는_후보도_뺍니다() -> None:
-    """잴 축이 하나도 없어서 순위를 낼 수 없습니다."""
+def test_색인이_모르는_후보도_순위에_섭니다() -> None:
+    """검색 축이 없어도 식별자 축은 스냅샷이 실어 옵니다."""
     candidates = (_candidate(1, "하나"), _candidate(2, "둘"))
 
     result = retrieve(
         _snapshot(candidates), [_measured(candidates[0])], _WordCodec(), ClassificationPolicy()
     )
 
-    assert [item.ordinal for item in result.items] == [1]
-
-
-def test_색인이_snapshot보다_앞선_후보는_안_뺍니다() -> None:
-    """**피드가 snapshot 보다 먼저 반영한 것은 정상입니다.**
-
-    둘은 다른 주기로 돕니다. 이것까지 빼면 방금 정정된 후보가 그 cycle 에서 사라지고,
-    같은 말이 CREATE 중복으로 새로 섭니다.
-    """
-    candidates = (_candidate(1, "하나"), _candidate(2, "둘"))
-    measured = [_measured(candidates[0]), _measured(candidates[1], revision=5)]
-
-    result = retrieve(_snapshot(candidates), measured, _WordCodec(), ClassificationPolicy())
-
     assert [item.ordinal for item in result.items] == [1, 2]
 
 
-def test_색인이_따라잡으면_다음_cycle에_복귀합니다() -> None:
-    """빠진 것이 영구가 아니라 한 주기라는 것이 이 판정의 전제입니다."""
-    candidates = (_candidate(1, "하나"), replace(_candidate(2, "둘"), revision=3))
-    behind = [_measured(candidates[0]), _measured(candidates[1], revision=2)]
-    caught_up = [_measured(candidates[0]), _measured(candidates[1], revision=3)]
-    snapshot = _snapshot(candidates)
-
-    retrieve(snapshot, behind, _WordCodec(), ClassificationPolicy())
-    result = retrieve(snapshot, caught_up, _WordCodec(), ClassificationPolicy())
-
-    assert (result.stale_excluded, [item.ordinal for item in result.items]) == (0, [1, 2])
-
-
-def test_후보가_하나도_없으면_뺀_건수도_0입니다() -> None:
+def test_후보가_하나도_없으면_모르는_건수도_0입니다() -> None:
     """빈 회의를 색인이 밀린 것으로 세면 지표가 늘 빨갛습니다."""
     result = retrieve(_snapshot(()), [], _WordCodec(), ClassificationPolicy())
 
-    assert result.stale_excluded == 0
+    assert result.unindexed == 0
 
 
 def test_임베딩이_하나만_채워져도_그_축이_섭니다() -> None:
@@ -264,7 +222,7 @@ def test_임베딩이_하나만_채워져도_그_축이_섭니다() -> None:
     assert result.items[0].channel is SelectionChannel.SEMANTIC
 
 
-def test_뺀_건수를_셉니다() -> None:
+def test_색인이_모르는_건수를_셉니다() -> None:
     """상시로 뜨면 피드 주기를 줄여야 한다는 신호입니다."""
     candidates = (_candidate(1, "하나"), _candidate(2, "둘"), _candidate(3, "셋"))
 
@@ -272,16 +230,20 @@ def test_뺀_건수를_셉니다() -> None:
         _snapshot(candidates), [_measured(candidates[0])], _WordCodec(), ClassificationPolicy()
     )
 
-    assert result.stale_excluded == 2
+    assert result.unindexed == 2
 
 
-def test_색인이_비면_shortlist가_빕니다() -> None:
-    """백필이 끝나기 전의 상태입니다. 선별이 좁아질 뿐 틀리지는 않습니다."""
+def test_색인이_비어도_shortlist는_섭니다() -> None:
+    """백필이 끝나기 전의 상태입니다.
+
+    **여기서 빼면 그 후보를 겨냥할 문법이 사라집니다.** `target` 슬롯 enum 에 없는 후보는
+    이을 수가 없어 모델이 CREATE 로 중복을 세웁니다. 검색 축 없이 식별자 축으로 섭니다.
+    """
     candidates = (_candidate(1, "하나"), _candidate(2, "둘"))
 
     result = retrieve(_snapshot(candidates), [], _WordCodec(), ClassificationPolicy())
 
-    assert (result.items, result.stale_excluded) == ((), 2)
+    assert sorted(item.ordinal for item in result.items) == [1, 2]
 
 
 def test_CLOSED는_순위에_들어가기_전에_빠집니다() -> None:
@@ -294,7 +256,7 @@ def test_CLOSED는_순위에_들어가기_전에_빠집니다() -> None:
 
     result = retrieve(_snapshot(candidates), measured, _WordCodec(), ClassificationPolicy())
 
-    assert ([item.ordinal for item in result.items], result.stale_excluded) == ([2], 0)
+    assert [item.ordinal for item in result.items] == [2]
 
 
 def test_token_예산을_넘는_candidate는_자르지_않고_건너뛴다() -> None:
@@ -333,36 +295,6 @@ def test_item_한도는_12개를_넘지_않는다() -> None:
     result = retrieve(_snapshot(candidates), measured, _WordCodec(), ClassificationPolicy())
 
     assert len(result.items) == 12
-
-
-def test_색인이_CLOSED로_아는_후보는_shortlist에서_뺍니다() -> None:
-    """snapshot 이 아직 OPEN 으로 실어도 server 는 이미 닫았습니다."""
-    candidates = (_candidate(1, "하나"), _candidate(2, "둘"))
-    measured = [
-        _measured(candidates[0]),
-        _measured(candidates[1], revision=2, status=CandidateStatus.CLOSED),
-    ]
-
-    result = retrieve(_snapshot(candidates), measured, _WordCodec(), ClassificationPolicy())
-
-    assert [item.ordinal for item in result.items] == [1]
-
-
-def test_색인이_앞선_것을_밀린_것으로_세지_않습니다() -> None:
-    """**처방이 정반대입니다.**
-
-    `stale_excluded` 는 "피드가 뒤처졌으니 주기를 줄여라" 는 신호입니다. 색인이 오히려
-    앞서서 뺀 후보를 여기 세면, 멀쩡한 lane 을 두고 주기만 깎게 됩니다.
-    """
-    candidates = (_candidate(1, "하나"), _candidate(2, "둘"))
-    measured = [
-        _measured(candidates[0]),
-        _measured(candidates[1], revision=2, status=CandidateStatus.CLOSED),
-    ]
-
-    result = retrieve(_snapshot(candidates), measured, _WordCodec(), ClassificationPolicy())
-
-    assert result.stale_excluded == 0
 
 
 def test_비슷한_과거_배치가_낳은_후보를_되살립니다() -> None:

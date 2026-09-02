@@ -10,9 +10,9 @@ from collections import OrderedDict
 from collections.abc import Callable
 from dataclasses import dataclass
 
-from heymoa.application.dto.candidate_feed import CandidateOperationPage, FeedOperation
+from heymoa.application.dto.candidate_feed import CandidateOperationPage
 from heymoa.application.identifiers.tsid import Tsid
-from heymoa.application.interfaces.context_index import ContextIndex, EvidenceAddition
+from heymoa.application.interfaces.context_index import ContextIndex
 from heymoa.application.interfaces.live.errors import (
     LiveAuthError,
     LiveContractError,
@@ -197,9 +197,6 @@ class CandidateFeedService:
         revisions = [revision for operation in page.operations for revision in operation.revisions]
         if revisions:
             await self._index.upsert_candidates(note_id, revisions)
-        additions = [addition for operation in page.operations if (addition := _added(operation))]
-        if additions:
-            await self._index.add_evidence(note_id, additions)
 
     def _log_isolated(self, note_id: Tsid, error: Exception) -> None:
         """처음과 유형이 바뀔 때만 냅니다. 개수는 주기 보고가 들고 있습니다."""
@@ -222,14 +219,4 @@ def _failed(position: FeedPosition, error: Exception) -> FeedNoteReport:
         position.note_id,
         backfilled=position.cursor is None,
         error_type=type(error).__name__,
-    )
-
-
-def _added(operation: FeedOperation) -> EvidenceAddition | None:
-    if operation.added_evidence_revision is None or not operation.added_evidence:
-        return None
-    return EvidenceAddition(
-        operation.candidate_id,
-        operation.added_evidence_revision,
-        operation.added_evidence,
     )

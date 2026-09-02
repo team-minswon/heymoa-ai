@@ -56,7 +56,7 @@ def _create_unit_segments() -> None:
             "sequence IS NULL OR sequence >= 1", name="ck_transcript_unit_segments_sequence"
         ),
     )
-    # 선별을 통과한 후보의 근거를 식별자로 되짚습니다. 비어 있을 때 만듭니다 — 쌓인
+    # 선별을 통과한 후보의 근거를 식별자로 되짚는 자리입니다.
     op.create_index("ix_transcript_unit_segments_segment", _SEGMENTS, ["segment_id"])
 
 
@@ -114,7 +114,7 @@ def _drop_embedding_columns(table: str) -> None:
 
 
 def _status_expression() -> str:
-    # 벡터가 있으면 그것이 먼저입니다. 포기 표식이 남은 채 채워진 행이 있어도 아래
+    # 벡터가 있으면 그것이 먼저입니다. 포기 표식이 남은 채 채워진 행도 EMBEDDED 입니다.
     return (
         "CASE WHEN embedding IS NOT NULL THEN 'EMBEDDED'"
         f" WHEN metadata ? '{_ABANDONED_KEY}' THEN 'ABANDONED' ELSE 'PENDING' END"

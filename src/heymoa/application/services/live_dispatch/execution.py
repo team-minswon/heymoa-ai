@@ -308,7 +308,7 @@ def _shortlist_report(result: ClassificationResult) -> ShortlistReport:
     counts = Counter(item.channel.value for item in result.shortlist)
     return ShortlistReport(
         size=len(result.shortlist),
-        stale_excluded=result.shortlist_stale_excluded,
+        unindexed=result.shortlist_unindexed,
         channels=tuple(sorted(counts.items())),
     )
 

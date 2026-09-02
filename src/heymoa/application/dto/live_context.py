@@ -190,8 +190,8 @@ class ClassificationResult:
     prompt_version: str
     tokenizer_version: str
     shortlist_version: str
-    shortlist_stale_excluded: int = 0
-    """색인이 snapshot 보다 낡아서 shortlist 에서 뺀 후보 수입니다.
+    shortlist_unindexed: int = 0
+    """색인이 아직 모르는 후보 수입니다. 순위에는 서지만 검색 축 없이 식별자 축으로만 섭니다.
 
     **wire payload 에 안 실립니다.** 우리 선별이 얼마나 좁아졌는지를 보는 값이고,
     상시로 뜨면 피드 주기를 줄여야 한다는 신호입니다.

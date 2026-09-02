@@ -30,9 +30,9 @@
 | `domain/value_objects/transcript_chunk.py` | `index`·`text`·`start_ms` | 발화 목록이 붙는다 |
 | `persistence/search/index.py` | 조각을 넣고 커버리지를 배열로 판정 | 발화 행을 넣고 커버리지를 자식 표로 판정 |
 | `persistence/search/trgm.py`·`vector.py` | `metadata->>'start_ms'` 를 행마다 캐스팅 | 컬럼을 읽는다 |
-| `persistence/search/context_index.py` | 후보 색인 12칸을 쓰고 읽음 | 6칸. `evidence` 병합 SQL 과 밀림 대조가 사라진다 |
+| `persistence/search/context_index.py` | 후보 색인 12칸을 쓰고 읽음 | 7칸. `evidence` 병합 SQL 과 밀림 대조가 사라진다 |
 | `application/interfaces/context_index.py` | `IndexedCandidate` 가 색인에서 온 축을 담음 | 식별자 축이 스냅샷에서 온다 |
-| `agent/live/inputs/retrieve.py` | 순위 조인 키가 `ordinal` | 후보 식별자로 옮긴다 |
+| `agent/live/inputs/retrieve.py` | 색인이 밀렸는지 대조해 후보를 뺀다 | 대조가 사라진다. 색인이 모르는 후보도 식별자 축으로 순위에 선다. 순위 조인 키는 `ordinal` 그대로다 — cycle 안에서 유일하다 |
 | `agent/live/graph.py` | `retrieve → invoke-model` | 사이에 근거 원문 조회가 하나 든다 |
 | `agent/live/inputs/render.py` | 후보를 `content` 로만 보냄 | 다듬은 내용과 원문을 라벨로 갈라 보낸다 |
 | `persistence/search/legacy.py` | 기동 시 옛 표 따라잡기 | **삭제.** 되돌리는 조건이 이 재편이다 |
@@ -77,9 +77,10 @@
 - 검증: `uv run pytest tests/integration/test_trigram_search.py tests/unit/infrastructure/persistence`
 - 되돌리기: 된다. 여기까지가 저장 구조 재편이고 동작은 그대로여야 한다. **같은 질의가 이전과 같은 결과를 내는지 이 단계에서 대조한다**
 
-### 5. 후보 색인 축소와 개명
+### 5. 후보 색인 축소
 
-- 바꾸는 것: 마이그레이션으로 후보 색인을 6칸으로 줄이고 표 이름과 식별자를 계약 어휘(`proposal`)에 맞춘다. 같은 단계에서 `context_index.py` 의 안 읽는 칸과 스냅샷이 실어 오는 칸을 지운다. `evidence` 병합 SQL 과 `_fresh` 의 밀림 대조가 같이 사라진다. `retrieve` 의 순위 조인 키를 후보 식별자로 옮긴다. 식별자 축은 스냅샷 값으로 잰다
+- 바꾸는 것: 마이그레이션으로 후보 색인을 7칸으로 줄인다. **6칸이 아니다** — `created_sequence` 는 `units.py` 의 배치 삽입이 후보를 역방향으로 잇는 키라, 스냅샷이 같은 값을 실어 와도 그 자리엔 스냅샷이 없다. 같은 단계에서 `context_index.py` 의 안 읽는 칸과 스냅샷이 실어 오는 칸을 지운다. `evidence` 병합 SQL 과 `_fresh` 의 밀림 대조가 같이 사라진다. 식별자 축은 스냅샷 값으로 잰다
+- **개명은 안 한다.** 이 줄은 원래 표 이름을 `proposal` 로 바꾼다고 적혀 있었는데, spec 이 정한 것은 "계약 어휘에 맞춘다"이고 어휘의 정본은 계약이다. `docs` origin/main 의 `contracts/specs/openapi3-ai.yml` 에 `candidate` 가 15회, `proposal` 은 0회다. 지금 이름이 이미 계약 어휘다
 - 새 상수: 없다
 - 검증: `uv run pytest tests/integration/test_context_index.py tests/unit/infrastructure/agent/live`
 - 되돌리기: 된다

@@ -169,7 +169,7 @@ def _result(
         prompt_version=versions.prompt_version,
         tokenizer_version=versions.tokenizer_version,
         shortlist_version=versions.shortlist_version,
-        shortlist_stale_excluded=retrieved.stale_excluded,
+        shortlist_unindexed=retrieved.unindexed,
         # 투영이 나른 것을 그대로 둡니다. 기록층만 읽습니다.
         analysis=projected.analysis,
     )

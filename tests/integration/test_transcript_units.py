@@ -38,6 +38,8 @@ CANDIDATE = parse_tsid("0K9GVJT2C4Q2D")
 
 
 class _FixedEmbeddings:
+    model = "fixed-embedding"
+
     async def aembed_documents(self, texts: list[str]) -> list[list[float]]:
         return [[0.1] * 1536 for _ in texts]
 
