@@ -9,9 +9,9 @@ __all__ = ["PgTranscriptUnits"]
 _RECORD_BATCH = text(
     f"""
     INSERT INTO transcript_units
-        (note_id, kind, segment_ids, from_sequence, to_sequence, text,
+        (note_id, kind, from_sequence, to_sequence, text,
          run_key, start_ms, embedding_status, candidate_ids, metadata)
-    SELECT CAST(:note_id AS text), '{UnitKind.BATCH.value}', CAST(:segment_ids AS text[]),
+    SELECT CAST(:note_id AS text), '{UnitKind.BATCH.value}',
            :from_sequence, :to_sequence, :body, :run_key, :start_ms, 'PENDING',
            ARRAY(SELECT candidate_id FROM candidate_index
                  WHERE note_id = CAST(:note_id AS text)
@@ -49,7 +49,6 @@ class PgTranscriptUnits(TranscriptUnits):
     async def record_batch(self, unit: BatchUnit) -> bool:
         params = {
             "note_id": str(unit.note_id),
-            "segment_ids": [str(segment.segment_id) for segment in unit.segments],
             "from_sequence": unit.from_sequence,
             "to_sequence": unit.to_sequence,
             "body": unit.text,

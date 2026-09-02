@@ -41,7 +41,7 @@ class TranscriptIndex(ABC):
     async def covered_by_live(self, note_id: str, segment_ids: Sequence[str]) -> bool:
         """실시간 lane 의 배치가 이 전사를 **그대로** 덮었나입니다. 조건은 둘입니다.
 
-            집합 동등    배치들의 `segment_ids` 합집합 == 넘긴 `segment_ids` 집합
+            집합 동등    배치 발화들의 `segment_id` 합집합 == 넘긴 `segment_ids` 집합
             임베딩 완비  모든 배치 행의 임베딩이 채워져 있다
 
         **부분집합도 상위집합도 거짓입니다.** 모자라면 구멍이나 꼬리가 빠진 것이고,

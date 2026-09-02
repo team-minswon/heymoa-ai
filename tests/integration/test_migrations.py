@@ -396,14 +396,47 @@ def test_0009가_옛_chunk를_표준_단위로_이관한다(migrated: str) -> No
     with engine.connect() as conn:
         row = conn.execute(
             text(
-                "SELECT note_id, kind, segment_ids, from_sequence, text,"
+                "SELECT note_id, kind, from_sequence, text,"
                 " metadata->>'chunk_index', start_ms"
                 " FROM transcript_units"
             )
         ).one()
     engine.dispose()
 
-    assert tuple(row) == ("0HZX2K7M9Q4AF", "CHUNK", [], None, "옛 조각", "3", 4200)
+    assert tuple(row) == ("0HZX2K7M9Q4AF", "CHUNK", None, "옛 조각", "3", 4200)
+
+
+def test_0012는_내릴_때_발화_행에서_배열을_되살린다(migrated: str) -> None:
+    """배열을 지운 뒤에도 정본(발화 행)이 남아 있어 역마이그레이션이 값을 돌려놓습니다."""
+    engine = create_engine(migrated)
+    with engine.begin() as conn:
+        unit_id = conn.execute(
+            text(
+                "INSERT INTO transcript_units (note_id, kind, from_sequence, to_sequence, text)"
+                " VALUES ('0HZX2K7M9Q412', 'BATCH', 1, 2, '배치 원문') RETURNING id"
+            )
+        ).scalar_one()
+        conn.execute(
+            text(
+                "INSERT INTO transcript_unit_segments"
+                " (unit_id, ordinal, segment_id, sequence, text)"
+                " VALUES (:u, 2, '0HZX2K7M9Q4S2', 2, '둘'), (:u, 1, '0HZX2K7M9Q4S1', 1, '하나')"
+            ),
+            {"u": unit_id},
+        )
+    engine.dispose()
+
+    _alembic(migrated, "downgrade", "0011")
+
+    engine = create_engine(migrated)
+    with engine.connect() as conn:
+        ids = conn.execute(
+            text("SELECT segment_ids FROM transcript_units WHERE note_id = '0HZX2K7M9Q412'")
+        ).scalar_one()
+    engine.dispose()
+    _alembic(migrated, "upgrade", "head")
+
+    assert ids == ["0HZX2K7M9Q4S1", "0HZX2K7M9Q4S2"]
 
 
 def test_0009는_같은_배치_구간을_두_번_안_쌓는다(migrated: str) -> None:

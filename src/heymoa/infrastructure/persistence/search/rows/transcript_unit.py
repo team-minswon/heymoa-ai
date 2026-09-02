@@ -20,7 +20,6 @@ class TranscriptUnitRecord(Base):
     id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
     note_id: Mapped[str] = mapped_column(String(13))
     kind: Mapped[str] = mapped_column(String(16))
-    segment_ids: Mapped[list[str]] = mapped_column(ARRAY(Text))
     from_sequence: Mapped[int | None] = mapped_column(BigInteger)
     to_sequence: Mapped[int | None] = mapped_column(BigInteger)
     text: Mapped[str] = mapped_column(Text)

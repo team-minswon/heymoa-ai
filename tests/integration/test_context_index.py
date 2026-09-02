@@ -91,10 +91,10 @@ def units_note(empty: str) -> str:
         conn.execute(
             text(
                 "INSERT INTO transcript_units"
-                " (note_id, kind, segment_ids, from_sequence, to_sequence, text)"
-                " VALUES (:n, 'BATCH', ARRAY[:s], 1, 2, '배치 원문')"
+                " (note_id, kind, from_sequence, to_sequence, text)"
+                " VALUES (:n, 'BATCH', 1, 2, '배치 원문')"
             ),
-            {"n": str(NOTE), "s": str(SEGMENT)},
+            {"n": str(NOTE)},
         )
     engine.dispose()
     return empty

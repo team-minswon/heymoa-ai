@@ -30,7 +30,7 @@ _SEGMENT_COVERAGE = text(
 )
 """배치가 이 전사를 그대로 덮었는가입니다. **조건은 둘뿐입니다.**
 
-    집합 동등    BATCH 행들의 `segment_ids` 합집합 == 지금 전사의 `segment_id` 집합
+    집합 동등    BATCH 행 발화들의 `segment_id` 합집합 == 지금 전사의 `segment_id` 집합
     임베딩 완비  모든 BATCH 행의 `embedding` 이 채워져 있다
 
 **부분집합도 상위집합도 거짓입니다.** 모자라면 구멍(복구 경로로 끝난 배치는 행을 안
@@ -51,7 +51,6 @@ def _unit(note_id: str, chunk: TranscriptUnit, vector: list[float]) -> Transcrip
     return TranscriptUnitRecord(
         note_id=note_id,
         kind=UnitKind.CHUNK.value,
-        segment_ids=[str(segment.segment_id) for segment in chunk.segments],
         from_sequence=None,
         to_sequence=None,
         text=chunk.text,

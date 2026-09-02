@@ -159,11 +159,11 @@ def _chunk_row(url: str) -> None:
     with engine.begin() as conn:
         conn.execute(
             text(
-                "INSERT INTO transcript_units (note_id, kind, segment_ids, text,"
-                " candidate_ids, metadata) VALUES (:n, 'CHUNK', ARRAY[:s], '조각 원문',"
+                "INSERT INTO transcript_units (note_id, kind, text,"
+                " candidate_ids, metadata) VALUES (:n, 'CHUNK', '조각 원문',"
                 " ARRAY[]::text[], '{}'::jsonb)"
             ),
-            {"n": str(NOTE), "s": str(SEGMENT)},
+            {"n": str(NOTE)},
         )
     engine.dispose()
 
@@ -224,7 +224,7 @@ async def test_배치를_임베딩_없이_먼저_세웁니다(units: PgTranscrip
     with engine.connect() as conn:
         row = conn.execute(
             text(
-                "SELECT note_id, kind, segment_ids, from_sequence, to_sequence, text,"
+                "SELECT note_id, kind, from_sequence, to_sequence, text,"
                 " embedding IS NULL, run_key FROM transcript_units"
             )
         ).one()
@@ -233,7 +233,6 @@ async def test_배치를_임베딩_없이_먼저_세웁니다(units: PgTranscrip
     assert tuple(row) == (
         str(NOTE),
         "BATCH",
-        [str(SEGMENT)],
         1,
         2,
         "금요일에 배포합니다",
