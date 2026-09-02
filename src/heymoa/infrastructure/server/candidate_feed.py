@@ -26,8 +26,9 @@ from heymoa.infrastructure.server.schemas.candidate_feed import (
     FeedChangeBody,
     FeedCitationBody,
     FeedRevisionBody,
-    ProposalChangesResponse,
+    ProposalChangesBody,
 )
+from heymoa.infrastructure.server.schemas.envelope import SuccessResponse
 
 __all__ = ["HttpCandidateFeed"]
 
@@ -76,7 +77,9 @@ class HttpCandidateFeed(CandidateOperationFeed):
         if response.status_code == 404:
             require_error(response, path, "NOTE_NOT_FOUND")
             raise LiveSnapshotStoppedError(f"{path}: note를 찾을 수 없습니다")
-        body = read(response, path, ProposalChangesResponse, LiveRetryableError, _ERROR_CODES).data
+        body = read(
+            response, path, SuccessResponse[ProposalChangesBody], LiveRetryableError, _ERROR_CODES
+        ).data
         if len(body.changes) > limit:
             raise LiveContractError(f"{path}: 응답 행 수가 limit을 넘었습니다")
         return CandidateOperationPage(tuple(_operation(item, path) for item in body.changes))

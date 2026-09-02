@@ -10,20 +10,16 @@ from typing import Annotated, Any, Literal
 
 from pydantic import Field, model_validator
 
-from heymoa.infrastructure.server.schemas.live_context import (
-    PositiveInt64Wire,
-    StrictServerBody,
-    TsidWire,
-)
+from heymoa.infrastructure.server.schemas.envelope import StrictServerBody
+from heymoa.infrastructure.server.schemas.wire import CursorWire, PositiveInt64Wire, TsidWire
 
 __all__ = [
     "FeedChangeBody",
     "FeedCitationBody",
     "FeedRevisionBody",
-    "ProposalChangesResponse",
+    "ProposalChangesBody",
 ]
 
-type CursorWire = Annotated[str, Field(pattern=r"^[A-Za-z0-9_-]{1,64}$")]
 type MetadataWire = dict[str, Any]
 
 
@@ -71,9 +67,3 @@ class FeedChangeBody(StrictServerBody):
 
 class ProposalChangesBody(StrictServerBody):
     changes: tuple[FeedChangeBody, ...]
-
-
-class ProposalChangesResponse(StrictServerBody):
-    success: Literal[True]
-    data: ProposalChangesBody
-    error: None

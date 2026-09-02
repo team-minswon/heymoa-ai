@@ -1,52 +1,23 @@
 from typing import Annotated, Literal
 
-from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, model_validator
-from pydantic.alias_generators import to_camel
+from pydantic import AwareDatetime, Field, model_validator
+
+from heymoa.infrastructure.server.schemas.envelope import StrictServerBody
+from heymoa.infrastructure.server.schemas.wire import (
+    NonNegativeInt64Wire,
+    PositiveInt64Wire,
+    TsidWire,
+)
 
 __all__ = [
-    "INT64_MAX",
-    "AppErrorResponse",
     "CommittedSegmentBody",
-    "DiscoveryResponse",
+    "DiscoveryBody",
     "ProposalHeadBody",
-    "RunResponse",
-    "SegmentsResponse",
+    "RunBody",
+    "SegmentsBody",
     "SnapshotBody",
-    "SnapshotResponse",
     "TranscriptSegmentBody",
 ]
-
-type TsidWire = Annotated[str, Field(pattern=r"^[0-9A-F][0-9A-HJKMNP-TV-Z]{12}$")]
-INT64_MIN = -(2**63)
-INT64_MAX = 2**63 - 1
-type Int64Wire = Annotated[int, Field(ge=INT64_MIN, le=INT64_MAX)]
-type NonNegativeInt64Wire = Annotated[Int64Wire, Field(ge=0)]
-type PositiveInt64Wire = Annotated[Int64Wire, Field(ge=1)]
-
-
-class StrictServerBody(BaseModel):
-    model_config = ConfigDict(
-        alias_generator=to_camel,
-        extra="forbid",
-        strict=True,
-    )
-
-
-class AppErrorDetail(StrictServerBody):
-    field: str
-    message: str
-
-
-class AppError(StrictServerBody):
-    code: str
-    message: str
-    details: tuple[AppErrorDetail, ...] | None
-
-
-class AppErrorResponse(StrictServerBody):
-    success: Literal[False]
-    data: None
-    error: AppError
 
 
 class DiscoveryItem(StrictServerBody):
@@ -56,14 +27,8 @@ class DiscoveryItem(StrictServerBody):
     boundary_sequence: NonNegativeInt64Wire | None
 
 
-class DiscoveryData(StrictServerBody):
+class DiscoveryBody(StrictServerBody):
     notes: tuple[DiscoveryItem, ...]
-
-
-class DiscoveryResponse(StrictServerBody):
-    success: Literal[True]
-    data: DiscoveryData
-    error: None
 
 
 class CommittedSegmentBody(StrictServerBody):
@@ -76,16 +41,10 @@ class CommittedSegmentBody(StrictServerBody):
     speaker_label: str | None
 
 
-class SegmentsData(StrictServerBody):
+class SegmentsBody(StrictServerBody):
     segments: tuple[CommittedSegmentBody, ...]
     meeting_ended: bool
     boundary_sequence: NonNegativeInt64Wire | None
-
-
-class SegmentsResponse(StrictServerBody):
-    success: Literal[True]
-    data: SegmentsData
-    error: None
 
 
 class TranscriptSegmentBody(StrictServerBody):
@@ -146,12 +105,6 @@ class SnapshotBody(StrictServerBody):
     proposals: tuple[ProposalHeadBody, ...]
 
 
-class SnapshotResponse(StrictServerBody):
-    success: Literal[True]
-    data: SnapshotBody
-    error: None
-
-
 class RunBody(StrictServerBody):
     """apply 와 회수가 같은 모양을 돌려줍니다. 거절된 run 은 200 이 아니라 422 로 옵니다."""
 
@@ -166,9 +119,3 @@ class RunBody(StrictServerBody):
     applied_operation_count: Annotated[NonNegativeInt64Wire, Field(le=7)]
     applied_semantic_unit_count: Annotated[NonNegativeInt64Wire, Field(le=7)]
     applied_at: AwareDatetime | None
-
-
-class RunResponse(StrictServerBody):
-    success: Literal[True]
-    data: RunBody
-    error: None

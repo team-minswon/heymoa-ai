@@ -15,9 +15,7 @@ from heymoa.application.interfaces.live.errors import (
     LiveContractError,
 )
 from heymoa.domain.value_objects.live_dispatch import ApplyStatus
-from heymoa.infrastructure.server.schemas.live_context import (
-    AppErrorResponse,
-)
+from heymoa.infrastructure.server.schemas.envelope import AppErrorResponse
 
 type ErrorCodes = Mapping[int, frozenset[str]]
 _TERMINAL_ERROR_STATUSES = {

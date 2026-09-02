@@ -34,13 +34,14 @@ from heymoa.infrastructure.server.live_context_responses import (
     require_error,
     terminal_error,
 )
+from heymoa.infrastructure.server.schemas.envelope import SuccessResponse
 from heymoa.infrastructure.server.schemas.live_context import (
-    INT64_MAX,
-    DiscoveryResponse,
-    RunResponse,
-    SegmentsResponse,
-    SnapshotResponse,
+    DiscoveryBody,
+    RunBody,
+    SegmentsBody,
+    SnapshotBody,
 )
+from heymoa.infrastructure.server.schemas.wire import INT64_MAX
 
 __all__ = ["HttpLiveContext"]
 
@@ -71,7 +72,9 @@ class HttpLiveContext(LiveSource, LiveRuns):
     async def discover(self) -> tuple[MeetingDiscovery, ...]:
         path = "/internal/v1/notes/transcript-cursors"
         response = await self._get(path, params=None, failure_type=LiveRetryableError)
-        body = read(response, path, DiscoveryResponse, LiveRetryableError, _READ_ERROR_CODES).data
+        body = read(
+            response, path, SuccessResponse[DiscoveryBody], LiveRetryableError, _READ_ERROR_CODES
+        ).data
         discoveries: list[MeetingDiscovery] = []
         for item in body.notes:
             validate_boundary(path, item.meeting_ended, item.boundary_sequence, item.max_sequence)
@@ -103,7 +106,9 @@ class HttpLiveContext(LiveSource, LiveRuns):
         if response.status_code == 404:
             require_error(response, path, "NOTE_NOT_FOUND")
             raise LiveSnapshotStoppedError(f"{path}: note를 찾을 수 없습니다")
-        body = read(response, path, SegmentsResponse, LiveRetryableError, _READ_ERROR_CODES).data
+        body = read(
+            response, path, SuccessResponse[SegmentsBody], LiveRetryableError, _READ_ERROR_CODES
+        ).data
         validate_boundary(path, body.meeting_ended, body.boundary_sequence)
         sequences = tuple(item.sequence for item in body.segments)
         if sequences and sequences != tuple(range(after_sequence + 1, sequences[-1] + 1)):
@@ -141,7 +146,9 @@ class HttpLiveContext(LiveSource, LiveRuns):
         if response.status_code == 422:
             require_error(response, path, "CONTEXT_SNAPSHOT_RANGE_INVALID")
             raise LiveContractError(f"{path}: snapshot 범위를 server가 거부했습니다")
-        body = read(response, path, SnapshotResponse, LiveRetryableError, _READ_ERROR_CODES).data
+        body = read(
+            response, path, SuccessResponse[SnapshotBody], LiveRetryableError, _READ_ERROR_CODES
+        ).data
         if body.note_id != note_wire:
             raise LiveContractError(f"{path}: 응답 noteId가 요청과 다릅니다")
         validate_boundary(path, body.meeting_ended, body.boundary_sequence, body.max_sequence)
@@ -186,7 +193,7 @@ class HttpLiveContext(LiveSource, LiveRuns):
         body = read(
             response,
             path,
-            RunResponse,
+            SuccessResponse[RunBody],
             LiveUnknownApplyResultError,
             _APPLY_ERROR_CODES,
         ).data
@@ -210,7 +217,9 @@ class HttpLiveContext(LiveSource, LiveRuns):
         terminal = terminal_error(response, path)
         if terminal is not None:
             return terminal
-        body = read(response, path, RunResponse, LiveRecoveryTransientError, _READ_ERROR_CODES).data
+        body = read(
+            response, path, SuccessResponse[RunBody], LiveRecoveryTransientError, _READ_ERROR_CODES
+        ).data
         if body.run_id != run_wire:
             raise LiveContractError(f"{path}: 응답 runId가 요청과 다릅니다")
         if body.status in _REJECTED_STATUSES:
