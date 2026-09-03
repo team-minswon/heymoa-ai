@@ -6,6 +6,7 @@ __all__ = [
     "ApprovalNotFoundError",
     "ContextUnavailableError",
     "DomainError",
+    "DrainingError",
     "InvalidChangeError",
     "SearchUnavailableError",
 ]
@@ -33,6 +34,10 @@ class SearchUnavailableError(DomainError):
 
 class ApprovalNotFoundError(DomainError):
     """기다리는 승인이 없습니다. 시간이 지났거나 대화가 이미 끊겼습니다."""
+
+
+class DrainingError(DomainError):
+    """종료 중이라 새 턴을 받지 않습니다. 도는 턴을 마치는 중입니다."""
 
 
 class InvalidChangeError(DomainError):

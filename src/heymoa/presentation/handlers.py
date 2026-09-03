@@ -15,9 +15,10 @@ from starlette.status import (
     HTTP_400_BAD_REQUEST,
     HTTP_404_NOT_FOUND,
     HTTP_500_INTERNAL_SERVER_ERROR,
+    HTTP_503_SERVICE_UNAVAILABLE,
 )
 
-from heymoa.application.policies.failures import NOT_FOUND, code_of
+from heymoa.application.policies.failures import DRAINING, NOT_FOUND, code_of
 from heymoa.domain.exceptions import DomainError
 from heymoa.presentation.schemas.errors import ErrorResponse
 
@@ -28,7 +29,7 @@ INVALID_REQUEST = "INVALID_REQUEST"
 
 logger = logging.getLogger(__name__)
 
-_STATUS = {NOT_FOUND: HTTP_404_NOT_FOUND}
+_STATUS = {NOT_FOUND: HTTP_404_NOT_FOUND, DRAINING: HTTP_503_SERVICE_UNAVAILABLE}
 """나머지는 500입니다.
 
 계약이 승인 재개에서 "`404`만 대기 없음이고 그 밖은 전부 500으로 읽는다"고 정했습니다.

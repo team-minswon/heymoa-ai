@@ -1,0 +1,137 @@
+name: Deploy
+
+# **배포는 사람이 누릅니다.** 이미지가 쌓이는 것은 자동(`image.yml`)이고 나가는 것은 손입니다 (APP-552).
+# 되돌리기도 같은 칸에 옛 SHA 를 넣는 것이라 절차가 하나뿐입니다. heymoa-server 의 deploy.yml 과 같은 모양입니다.
+#
+# 하는 일은 다섯입니다. EC2 시절 deploy.sh 의 순서 그대로입니다.
+#   ① ECR 에 그 SHA 의 이미지가 있는지 본다
+#   ② deploy/ecs/task-definition.json 에 그 이미지를 넣어 새 리비전을 등록한다
+#   ③ 마이그레이션을 일회성 태스크로 돌린다 — 서비스 CMD 에 안 넣는다. 태스크가 늘면 동시에 돌아 서로를 밟는다
+#   ④ 서비스를 새 리비전으로 갱신하고 안정될 때까지 기다린다. 서킷 브레이커가 실패를 되돌린다
+#   ⑤ 프롬프트를 등록한다. 실패해도 앱은 안 되돌리고 배포만 실패로 보고한다
+#
+# `--force-new-deployment` 를 안 씁니다. 태그가 SHA 라 이미지 URI 가 매번 달라 리비전이 바뀌고 그것만으로 새 배포가 뜹니다.
+on:
+  workflow_dispatch:
+    inputs:
+      sha:
+        description: "배포할 커밋 SHA 40자. ECR 에 그 태그의 이미지가 있어야 합니다"
+        required: true
+        type: string
+
+# 배포는 겹치면 안 되고 취소해서도 안 됩니다. 중간에 끊으면 어느 리비전인지 모르는 상태로 남습니다.
+concurrency:
+  group: deploy-heymoa-ai
+  cancel-in-progress: false
+
+permissions: {}
+
+jobs:
+  deploy:
+    name: Deploy to Fargate
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 30
+
+    permissions:
+      id-token: write # OIDC. 저장된 AWS 키가 없습니다
+      contents: read
+
+    env:
+      AWS_REGION: ap-northeast-2
+      DEPLOY_ROLE: arn:aws:iam::110080810555:role/heymoa-ai-deploy-role
+      ECR_REPOSITORY: heymoa-ai
+      CLUSTER: heymoa
+      SERVICE: heymoa-ai
+      TASK_FAMILY: heymoa-ai
+      CONTAINER: heymoa-ai
+      # run-task 가 서비스와 같은 자리에 뜨게 합니다. 시크릿·RDS·Valkey SG 가 이 SG 를 허용합니다.
+      NETWORK: "awsvpcConfiguration={subnets=[subnet-0b7a79a21fbaf14df,subnet-0677c2d75152dc14a],securityGroups=[sg-089179d9e8038f959],assignPublicIp=ENABLED}"
+
+    steps:
+      # 오타 하나가 「이미지 없음」이 아니라 「엉뚱한 태그 등록」으로 끝나지 않게 미리 봅니다.
+      - name: Validate the SHA
+        run: |
+          sha="${{ inputs.sha }}"
+          if ! printf '%s' "${sha}" | grep -Eq '^[0-9a-f]{40}$'; then
+            echo "::error::커밋 SHA 40자(소문자 hex)여야 합니다: ${sha}"
+            exit 1
+          fi
+
+      # task-definition.json 은 배포할 커밋의 것을 씁니다. 이미지와 정의가 같은 커밋이어야 합니다.
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.sha }}
+
+      - name: Assume AWS role
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ env.DEPLOY_ROLE }}
+          aws-region: ${{ env.AWS_REGION }}
+
+      - name: Log in to ECR
+        id: ecr
+        uses: aws-actions/amazon-ecr-login@v2
+
+      - name: Check the image exists
+        run: |
+          if ! aws ecr describe-images --repository-name "${ECR_REPOSITORY}" --image-ids imageTag="${{ inputs.sha }}" >/dev/null 2>&1; then
+            echo "::error::ECR 에 ${{ inputs.sha }} 이미지가 없습니다. image.yml 이 그 커밋에서 돌았는지 보세요."
+            exit 1
+          fi
+
+      - name: Register the task definition
+        id: register
+        run: |
+          image="${{ steps.ecr.outputs.registry }}/${ECR_REPOSITORY}:${{ inputs.sha }}"
+          sed "s|IMAGE_PLACEHOLDER|${image}|" deploy/ecs/task-definition.json > next.json
+          rev="$(aws ecs register-task-definition --cli-input-json file://next.json --query 'taskDefinition.revision' --output text)"
+          echo "revision=${rev}" >> "${GITHUB_OUTPUT}"
+          echo "등록: ${TASK_FAMILY}:${rev} ← ${image}"
+
+      # 일회성 태스크 하나를 돌리고 exit code 를 그대로 돌려줍니다. ③ 과 ⑤ 가 같이 씁니다.
+      - name: Define run_once
+        run: |
+          cat > run_once.sh <<'EOS'
+          #!/usr/bin/env bash
+          set -euo pipefail
+          rev="$1"; shift
+          cmd="$(printf '"%s",' "$@")"; cmd="[${cmd%,}]"
+          task="$(aws ecs run-task --cluster "${CLUSTER}" --launch-type FARGATE \
+            --task-definition "${TASK_FAMILY}:${rev}" --network-configuration "${NETWORK}" \
+            --overrides "{\"containerOverrides\":[{\"name\":\"${CONTAINER}\",\"command\":${cmd}}]}" \
+            --query 'tasks[0].taskArn' --output text)"
+          echo "태스크: ${task}"
+          aws ecs wait tasks-stopped --cluster "${CLUSTER}" --tasks "${task}"
+          code="$(aws ecs describe-tasks --cluster "${CLUSTER}" --tasks "${task}" --query 'tasks[0].containers[0].exitCode' --output text)"
+          echo "exit=${code}"
+          [ "${code}" = "0" ]
+          EOS
+          chmod +x run_once.sh
+
+      - name: Run migrations
+        run: ./run_once.sh "${{ steps.register.outputs.revision }}" alembic upgrade head
+
+      - name: Update the service
+        run: |
+          aws ecs update-service --cluster "${CLUSTER}" --service "${SERVICE}" \
+            --task-definition "${TASK_FAMILY}:${{ steps.register.outputs.revision }}" \
+            --query 'service.deployments[0].{id:id,status:status}' --output json
+
+      # `wait services-stable` 은 실패해도 10분을 채웁니다. 배포 상태를 직접 봅니다.
+      - name: Wait for the deployment
+        run: |
+          for _ in $(seq 1 60); do
+            read -r state reason <<< "$(aws ecs describe-services --cluster "${CLUSTER}" --services "${SERVICE}" \
+              --query 'services[0].deployments[0].[rolloutState, rolloutStateReason]' --output text)"
+            echo "${state}: ${reason}"
+            case "${state}" in
+              COMPLETED) exit 0 ;;
+              FAILED) echo "::error::배포가 실패해 되돌아갔습니다: ${reason}"; exit 1 ;;
+            esac
+            sleep 10
+          done
+          echo "::error::10분 안에 안정되지 않았습니다"; exit 1
+
+      # 코드의 instruction 상수는 fallback 일 뿐입니다. 안 돌리면 Langfuse 의 옛 production 프롬프트가 이깁니다.
+      - name: Register prompts
+        run: ./run_once.sh "${{ steps.register.outputs.revision }}" python -m scripts.register_prompts

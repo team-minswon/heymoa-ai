@@ -214,7 +214,7 @@ async def test_청크_시각과_발화가_그대로_저장된다(
     assert all(r[1] > 0 for r in rows)
 
 
-async def test_앱이_색인을_분석에_실제로_문다(embeddings_db: str) -> None:
+async def test_앱이_색인을_분석에_실제로_문다(embeddings_db: str, valkey_url: str) -> None:
     """**여기가 배선의 나머지 절반입니다.**
 
     `app.py`에서 `LangGraphAnalyzer(...)`의 `embedder` 인자를 지워도 다른 테스트는 전부
@@ -238,6 +238,7 @@ async def test_앱이_색인을_분석에_실제로_문다(embeddings_db: str) -
     app = chat_app(
         embeddings_db,
         StructuredChatModel(messages=iter([AIMessage(content="요약입니다")] * 10)),
+        valkey_url=valkey_url,
         embeddings=FakeEmbeddings(),
         callback=httpx.MockTransport(server),
     )

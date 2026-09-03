@@ -1,4 +1,4 @@
-from collections.abc import AsyncIterator
+from collections.abc import AsyncGenerator
 from contextlib import aclosing
 
 from heymoa.application.dto.credentials import ToolCredentials
@@ -13,11 +13,11 @@ __all__ = ["ChatMessageService"]
 
 
 class ChatMessageService:
-    """스트림 하나가 실행 한 조각입니다.
+    """사건 흐름 하나가 실행 한 조각입니다.
 
     승인이 뜨면 그 조각은 거기서 **끝납니다.** 답을 기다리며 붙잡고 있지 않습니다 —
-    사람이 자리를 뜬 채로 열려 있는 연결이 우리 쪽 자원을 쥐고, 그 시간이 곧 상한이
-    됩니다. 이어 가기는 승인 요청이 새 스트림으로 엽니다.
+    사람이 자리를 뜬 채로 도는 태스크가 우리 쪽 자원을 쥐고, 그 시간이 곧 상한이
+    됩니다. 이어 가기는 승인 요청이 새 조각으로 엽니다.
     """
 
     def __init__(self, runner: AgentRunner, lock: TurnLock) -> None:
@@ -29,10 +29,10 @@ class ChatMessageService:
         turn: ChatTurn,
         credentials: ToolCredentials,
         resolution: ApprovalResolution,
-    ) -> AsyncIterator[TurnEvent]:
+    ) -> AsyncGenerator[TurnEvent, None]:
         """멈춰 선 자리가 그 승인일 때만 이어 갑니다. 아니면 `ApprovalNotFoundError`입니다.
 
-        **스트림을 열기 전에 판정합니다.** 헤더가 나간 뒤에는 404를 낼 방법이 없고,
+        **태스크를 만들기 전에 판정합니다.** `202` 뒤에는 404를 낼 방법이 없고,
         멈춰 있지 않은 자리에 답을 던지면 마지막으로 굳은 지점부터 다시 실행됩니다 —
         승인을 한 번도 안 받은 외부 쓰기가 그때 나갑니다.
         """
@@ -45,7 +45,7 @@ class ChatMessageService:
         turn: ChatTurn,
         credentials: ToolCredentials,
         resume: ApprovalResolution | None = None,
-    ) -> AsyncIterator[TurnEvent]:
+    ) -> AsyncGenerator[TurnEvent, None]:
         async with (
             self._lock.hold(turn.chat_id),
             self._runner.session(turn, credentials) as agent,

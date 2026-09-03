@@ -15,7 +15,12 @@ from heymoa.application.policies.chat import HistoryLimits, ResolvedProfile
 from heymoa.infrastructure.agent.chatbot.context.history import fold_history
 from heymoa.infrastructure.agent.chatbot.context.retrievers import Retriever
 from heymoa.infrastructure.agent.chatbot.orchestrator.binding import Binding
-from heymoa.infrastructure.agent.chatbot.state import MESSAGES, TURN_CONTENT, AgentState
+from heymoa.infrastructure.agent.chatbot.state import (
+    MESSAGES,
+    READ_NOTES,
+    TURN_CONTENT,
+    AgentState,
+)
 from heymoa.infrastructure.agent.chatbot.visible_text import to_visible_text
 from heymoa.infrastructure.agent.nodes import Node
 from heymoa.infrastructure.llm.prompts import (
@@ -74,6 +79,9 @@ def build_model_node(
         return {
             MESSAGES: [response],
             TURN_CONTENT: state.get(TURN_CONTENT, "") + to_visible_text(response.content),
+            # 갈래는 전부 여기로 돌아오므로 이 노드가 마지막입니다. 승인으로 조각나도
+            # 앞 조각의 근거는 state 에, 이번 조각의 근거는 context 에 있습니다.
+            READ_NOTES: {**state.get(READ_NOTES, {}), **runtime.context.read_notes},
         }
 
     return call_model

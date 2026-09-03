@@ -4,6 +4,7 @@
 여기 섞으면 재개할 때마다 반복됩니다. 실행은 다음 노드가 합니다.
 """
 
+import time
 from collections.abc import Callable
 from dataclasses import asdict
 from typing import Any
@@ -17,7 +18,12 @@ from heymoa.infrastructure.agent.chatbot.state import APPROVALS, PROVIDER_MESSAG
 from heymoa.infrastructure.agent.nodes import Node
 from heymoa.infrastructure.tools.catalog import ToolCatalog
 
-__all__ = ["build_approval_node"]
+__all__ = ["ASKED_AT", "build_approval_node"]
+
+ASKED_AT = "asked_at"
+"""카드를 낸 벽시계 시각(초)입니다. interrupt payload 에 실려 checkpoint 에 남으므로 재개 조각이
+다른 프로세스여도 사람이 기다린 시간을 잴 수 있습니다. interrupt 뒤에는 노드가 안 돌아
+state 에 쓸 자리가 없고, 서브그래프의 state 는 부모 snapshot 에 안 보입니다."""
 
 
 def _new_id() -> str:
@@ -27,6 +33,7 @@ def _new_id() -> str:
 def build_approval_node(
     catalog: ToolCatalog,
     new_id: Callable[[], str] = _new_id,
+    clock: Callable[[], float] = time.time,
 ) -> Node:
     write_tools = catalog.write_model_names()
 
@@ -44,7 +51,8 @@ def build_approval_node(
                 summary=catalog.summarize_call(call["name"], call["args"])
                 or catalog.contract_name(call["name"]),
             )
-            decisions[request.tool_call_id] = ApprovalDecision(interrupt(asdict(request)))
+            payload = {**asdict(request), ASKED_AT: clock()}
+            decisions[request.tool_call_id] = ApprovalDecision(interrupt(payload))
         return {APPROVALS: decisions}
 
     return request_approval

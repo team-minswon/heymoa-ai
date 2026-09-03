@@ -31,6 +31,9 @@ def create_app(open_services: Open) -> FastAPI:
         async with open_services() as services:
             setattr(app.state, STATE_KEY, services)
             yield
+            # uvicorn 이 리스닝 소켓을 닫은 뒤입니다. 도는 턴을 마쳐야 자원을 닫을 수 있습니다.
+            # 상한은 안 둡니다 — Fargate 의 stopTimeout 이 실제 상한이고 배포 설정입니다.
+            await services.turns.drain()
 
     app = FastAPI(title=TITLE, version=VERSION, description=DESCRIPTION, lifespan=lifespan)
     install(app)

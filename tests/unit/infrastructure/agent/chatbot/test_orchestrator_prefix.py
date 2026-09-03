@@ -67,7 +67,6 @@ def _profile() -> ResolvedProfile:
         providers={},
         limits=TurnLimits(
             orchestrator_steps=50,
-            turns_kept=256,
             history=HistoryLimits(intact_turns=1, max_chars=1000),
             rendering=RENDERING,
         ),

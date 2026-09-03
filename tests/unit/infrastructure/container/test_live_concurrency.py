@@ -17,6 +17,7 @@ from heymoa.infrastructure.config.settings import (
     ObservabilitySettings,
     RuntimeSettings,
     ServerSettings,
+    StreamSettings,
 )
 from heymoa.infrastructure.container.config import Settings
 from heymoa.infrastructure.container.lanes import live_dispatch
@@ -35,6 +36,7 @@ def _limit(configured: int, pool: DatabasePolicy | None = None) -> int:
         server=ServerSettings(SERVER_BASE_URL="http://server:8080", INTERNAL_API_TOKEN=TOKEN),
         runtime=RuntimeSettings(),
         observability=ObservabilitySettings(),
+        stream=StreamSettings(),
     )
     lane = POLICIES.lane.model_copy(update={"max_concurrency": configured})
     database = pool or POLICIES.database

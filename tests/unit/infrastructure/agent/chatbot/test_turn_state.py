@@ -1,0 +1,190 @@
+"""승인을 건너 살아남아야 하는 둘 — 근거와 대기 시작 시각 — 이 프로세스가 아니라 checkpoint 에 있는가.
+
+두 대에서 돌면 1차와 재개가 다른 프로세스일 수 있습니다. 프로세스 캐시에 두면 그 사이에
+사라집니다.
+"""
+
+from collections.abc import AsyncIterator
+from typing import Any
+
+from langchain_core.messages import AIMessage, AnyMessage, HumanMessage
+from langgraph.runtime import Runtime
+
+from heymoa.application.dto.credentials import ToolCredentials
+from heymoa.application.dto.turn_events import TurnFinished
+from heymoa.application.interfaces.context import ContextSource
+from heymoa.application.policies.chat import (
+    HistoryLimits,
+    OrchestratorSpec,
+    ProfileSpec,
+    ResolvedProfile,
+    TurnLimits,
+)
+from heymoa.application.policies.nodes import Effort
+from heymoa.domain.entities.chat import ChatTurn
+from heymoa.domain.value_objects.approval import ApprovalDecision
+from heymoa.infrastructure.agent.chatbot.context.retrievers.base import Retriever
+from heymoa.infrastructure.agent.chatbot.orchestrator.binding import Binding
+from heymoa.infrastructure.agent.chatbot.orchestrator.model import build_model_node
+from heymoa.infrastructure.agent.chatbot.providers.nodes.approval import ASKED_AT
+from heymoa.infrastructure.agent.chatbot.session import GraphSession
+from heymoa.infrastructure.agent.chatbot.state import MESSAGES, READ_NOTES, TURN_CONTENT
+from heymoa.infrastructure.agent.chatbot.stream.events import GraphEvents
+from heymoa.infrastructure.agent.chatbot.stream.roles import NodeRoles
+from heymoa.infrastructure.llm.prompts import StaticPrompts
+from heymoa.infrastructure.observability import CHAT, TurnMetrics
+from heymoa.infrastructure.runtime import AgentContext
+from heymoa.infrastructure.tools import default_catalog
+from tests.factories.policies import RENDERING
+
+PROMPT = "chat/note"
+
+
+class _Answering:
+    async def ainvoke(self, messages: Any, config: Any = None) -> Any:
+        return AIMessage("답입니다")
+
+
+class _Reading(Retriever):
+    """범위 노트 하나를 근거에 올립니다. 리트리버가 하는 일 그대로입니다."""
+
+    async def build_block(self, context: AgentContext) -> str:
+        context.read_notes["n-scoped"] = "범위 회의"
+        return "범위"
+
+    def excluded_note(self, turn: ChatTurn) -> str | None:
+        return None
+
+
+class _NoSources(ContextSource):
+    async def note(self, note_id: str) -> Any:
+        raise AssertionError("조회를 안 씁니다")
+
+    async def workspace_notes(self, workspace_id: str) -> Any:
+        raise AssertionError("조회를 안 씁니다")
+
+
+def _profile() -> ResolvedProfile:
+    spec = ProfileSpec(
+        orchestrator=OrchestratorSpec(
+            model="openai/gpt-5.6-luna", effort=Effort.LOW, prompt=PROMPT
+        ),
+        context="scoped",
+        tools=(),
+        providers=(),
+    )
+    return ResolvedProfile(
+        key="chat",
+        spec=spec,
+        providers={},
+        limits=TurnLimits(
+            orchestrator_steps=50,
+            history=HistoryLimits(intact_turns=1, max_chars=1000),
+            rendering=RENDERING,
+        ),
+    )
+
+
+def _context() -> AgentContext:
+    return AgentContext(
+        turn=ChatTurn(chat_id="c1", message="질문", workspace_id="w1"),
+        credentials=ToolCredentials(values={}),
+        sources=_NoSources(),
+        metrics=TurnMetrics(feature=CHAT, run_key="c1"),
+    )
+
+
+async def _model_node(state: dict[str, Any], context: AgentContext) -> dict[str, Any]:
+    profile = _profile()
+    node = build_model_node(
+        profile,
+        _Answering(),  # type: ignore[arg-type]
+        StaticPrompts({PROMPT: "지시"}),
+        Binding(profile, []),
+        _Reading(),
+        profile.limits.history,
+    )
+    result: dict[str, Any] = await node(state, Runtime(context=context))
+    return result
+
+
+async def test_모델_노드가_state_의_근거에_이번_실행의_근거를_합쳐_돌려준다() -> None:
+    """1차(state)에서 도구로 연 것과 재개(context)에서 리트리버가 담은 것이 한 목록이 됩니다."""
+    history: list[AnyMessage] = [HumanMessage("질문")]
+
+    result = await _model_node(
+        {MESSAGES: history, READ_NOTES: {"n-tool": "도구로 연 회의"}}, _context()
+    )
+
+    assert result[READ_NOTES] == {"n-tool": "도구로 연 회의", "n-scoped": "범위 회의"}
+
+
+class _Interrupt:
+    def __init__(self, asked_at: float) -> None:
+        self.value = {
+            "approval_id": "ap-1",
+            "tool_call_id": "c1",
+            "tool": "linear_create_issue",
+            ASKED_AT: asked_at,
+        }
+
+
+class _Snapshot:
+    def __init__(self, values: dict[str, Any], interrupts: tuple[Any, ...] = ()) -> None:
+        self.values = values
+        self.interrupts = interrupts
+
+
+class _ResumedGraph:
+    """멈춰 선 자리에서 재개되는 그래프입니다. 재개 뒤에는 답이 굳어 있습니다."""
+
+    def __init__(self, asked_at: float, read_notes: dict[str, str]) -> None:
+        self._asked_at = asked_at
+        self._read_notes = read_notes
+        self._resumed = False
+
+    def astream(self, payload: Any, **kwargs: Any) -> AsyncIterator[Any]:
+        self._resumed = True
+
+        async def items() -> AsyncIterator[Any]:
+            return
+            yield
+
+        return items()
+
+    async def aget_state(self, config: Any) -> _Snapshot:
+        if not self._resumed:
+            return _Snapshot({TURN_CONTENT: ""}, (_Interrupt(self._asked_at),))
+        return _Snapshot({TURN_CONTENT: "답", READ_NOTES: self._read_notes})
+
+
+def _session(graph: Any, context: AgentContext, now: float) -> GraphSession:
+    events = GraphEvents(
+        default_catalog(RENDERING),
+        NodeRoles(answers=frozenset(), narrates=frozenset()),
+        lambda _: False,
+    )
+    return GraphSession(graph, context, events, 10, [], clock=lambda: now)
+
+
+async def test_재개_조각은_카드가_적어_둔_시각으로_대기를_잰다() -> None:
+    """1차와 재개가 다른 프로세스여도 interrupt payload 는 checkpoint 에 있습니다."""
+    context = _context()
+    session = _session(_ResumedGraph(asked_at=1000.0, read_notes={}), context, now=1030.0)
+
+    async for _ in session.stream(resume=ApprovalDecision.APPROVED):
+        pass
+
+    assert context.metrics.approval_wait == 30.0
+
+
+async def test_재개_조각의_근거는_state_에서_온다() -> None:
+    """이 프로세스의 `AgentContext` 는 비어 있습니다. 1차가 state 에 실은 것이 `refs` 에 서야 합니다."""
+    context = _context()
+    session = _session(
+        _ResumedGraph(asked_at=0.0, read_notes={"n-tool": "도구로 연 회의"}), context, now=1.0
+    )
+
+    found = [event async for event in session.stream(resume=ApprovalDecision.APPROVED)]
+
+    assert isinstance(found[-1], TurnFinished) and [r.id for r in found[-1].refs] == ["n-tool"]

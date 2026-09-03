@@ -10,14 +10,15 @@ from contextlib import asynccontextmanager
 from typing import Any
 
 import httpx
+import redis.asyncio as valkey
 from langgraph.checkpoint.postgres.aio import AsyncPostgresSaver
 
 from heymoa.application.policies.callback import TrustedOrigins
-from heymoa.application.policies.runtime import StreamingPolicy
 from heymoa.application.services.chat_message import ChatMessageService
 from heymoa.application.services.transcript_analysis import TranscriptAnalysisService
 from heymoa.application.services.transcript_indexing import TranscriptIndexingService
 from heymoa.application.services.turn_context import TurnScopedContexts
+from heymoa.application.services.turn_runs import TurnRuns
 from heymoa.infrastructure.agent.analysis.analyzer import LangGraphAnalyzer
 from heymoa.infrastructure.agent.chatbot.runner import LangGraphAgentRunner
 from heymoa.infrastructure.llm.measure import TiktokenMeasure
@@ -35,6 +36,7 @@ from heymoa.infrastructure.persistence.search import (
     PgTranscriptIndex,
     PgVectorSearch,
 )
+from heymoa.infrastructure.persistence.turn_stream import ValkeyTurnStream
 from heymoa.infrastructure.policies.loading import load_policies
 from heymoa.infrastructure.server import INTERNAL_TOKEN_HEADER
 from heymoa.infrastructure.server.context_source import HttpContextSource
@@ -42,8 +44,9 @@ from heymoa.infrastructure.server.notifier import HttpAnalysisNotifier
 from heymoa.infrastructure.tools import default_catalog
 from heymoa.infrastructure.tools.catalog import ToolDeps
 from heymoa.presentation.app import create_app
+from heymoa.presentation.schemas.events import entry_of
 from heymoa.presentation.services import Services
-from tests.factories.policies import POOL, RENDERING, STREAMING, transport
+from tests.factories.policies import POOL, RENDERING, transport
 
 __all__ = [
     "SERVER_ORIGIN",
@@ -117,11 +120,15 @@ async def assembled(
     callback: httpx.AsyncBaseTransport | None = None,
     external: httpx.AsyncBaseTransport | None = None,
     analyzer: Any = None,
-    streaming: StreamingPolicy = STREAMING,
+    valkey_url: str = "",
 ) -> AsyncGenerator[Services]:
-    """`container()`가 엮는 것을 같은 순서로 엮습니다. 밖으로 나가는 넷만 대역입니다."""
+    """`container()`가 엮는 것을 같은 순서로 엮습니다. 밖으로 나가는 넷만 대역입니다.
+
+    턴 스트림은 대역이 아닙니다 — server 가 읽는 모양이 계약이라 실제 Valkey 에 씁니다.
+    """
     engine = create_engine(database_url, POOL)
     pool = create_checkpoint_pool(database_url)
+    stream = valkey.Redis.from_url(valkey_url, decode_responses=True)
     client = httpx.AsyncClient(
         base_url=SERVER_ORIGIN,
         transport=server,
@@ -141,9 +148,10 @@ async def assembled(
             embeddings,
             external,
             analyzer,
-            streaming,
+            TurnRuns(ValkeyTurnStream(stream, ttl_seconds=600, maxlen=20_000), entry_of),
         )
     finally:
+        await stream.aclose()
         await notifier_client.aclose()
         await client.aclose()
         await pool.close()
@@ -159,7 +167,7 @@ def _services(
     embeddings: Any,
     external: httpx.AsyncBaseTransport | None,
     analyzer: Any,
-    streaming: StreamingPolicy,
+    turns: TurnRuns,
 ) -> Services:
     models = _FixedRegistry(model)
     prompts = StaticPrompts(load_policies().prompt_fallbacks)
@@ -191,7 +199,7 @@ def _services(
         ),
         chat=ChatMessageService(runner, PgTurnLock(engine)),
         callback_origins=TrustedOrigins.of((SERVER_ORIGIN,), TOKEN),
-        streaming=streaming,
+        turns=turns,
     )
 
 

@@ -1,7 +1,8 @@
 """턴 하나를 스트리밍합니다. 승인으로 멈추고 같은 세션에서 이어집니다."""
 
 import logging
-from collections.abc import AsyncGenerator, Mapping
+import time
+from collections.abc import AsyncGenerator, Callable, Mapping
 from typing import Any
 from uuid import uuid4
 
@@ -25,12 +26,19 @@ from heymoa.application.interfaces.agent import AgentSession
 from heymoa.domain.exceptions import DomainError
 from heymoa.domain.value_objects.approval import ApprovalDecision, ApprovalRequest
 from heymoa.infrastructure.agent.chatbot.orchestrator import AgentGraph
-from heymoa.infrastructure.agent.chatbot.state import MESSAGE_ID, MESSAGES, TURN_CONTENT, AgentState
+from heymoa.infrastructure.agent.chatbot.providers.nodes.approval import ASKED_AT
+from heymoa.infrastructure.agent.chatbot.state import (
+    MESSAGE_ID,
+    MESSAGES,
+    READ_NOTES,
+    TURN_CONTENT,
+    AgentState,
+)
 from heymoa.infrastructure.agent.chatbot.stream.events import MODES, GraphEvents
 from heymoa.infrastructure.observability import ERROR, OK
 from heymoa.infrastructure.runtime import AgentContext
 
-__all__ = ["GraphSession", "to_approval_request"]
+__all__ = ["GraphSession", "asked_at_of", "to_approval_request"]
 
 logger = logging.getLogger(__name__)
 
@@ -47,12 +55,14 @@ class GraphSession(AgentSession):
         events: GraphEvents,
         max_steps: int,
         callbacks: list[Any],
+        clock: Callable[[], float] = time.time,
     ) -> None:
         self._graph = graph
         self._context = context
         self._events = events
         self._max_steps = max_steps
         self._callbacks = callbacks
+        self._clock = clock
         self._message_id = ""
 
     async def stream(
@@ -63,8 +73,7 @@ class GraphSession(AgentSession):
             self._message_id = uuid4().hex
             yield TurnStarted(self._context.turn.chat_id, self._message_id)
         else:
-            self._context.metrics.approval_resolved()
-            await self._expect_pending_result(config)
+            await self._resume_pending(config)
         try:
             async for event in self._run(config, self._build_payload(resume)):
                 yield self._record_event(event)
@@ -107,16 +116,27 @@ class GraphSession(AgentSession):
             metrics.outcome = OK
         return event
 
-    async def _expect_pending_result(self, config: RunnableConfig) -> None:
-        """멈춰 세운 그 호출의 결과를 이 스트림이 낼 수 있게 해 둡니다.
+    async def _resume_pending(self, config: RunnableConfig) -> None:
+        """멈춰 세운 그 호출의 결과를 이 조각이 낼 수 있게 해 두고, 기다린 시간을 잽니다.
 
-        시작 사건은 승인 카드를 낸 앞 스트림이 냈고, 번역기는 요청마다 새로 생깁니다.
+        시작 사건은 승인 카드를 낸 앞 조각이 냈고, 번역기는 요청마다 새로 생깁니다.
+
+        ★ **사람이 기다린 시간이 조각 사이에 있습니다.** 조각마다 새로 재면 1차는 물어보자마자
+        닫혀 0 이고 재개는 물어본 적이 없어 0 입니다 — 5분을 기다려도 둘 다 0 을 냅니다.
+        카드가 payload 에 적은 시각으로 잽니다. 같은 조각 안에서 물었으면(테스트) 계측이
+        스스로 잽니다.
         """
+        metrics = self._context.metrics
+        asked_here = metrics.approval_since is not None
+        metrics.approval_resolved()
         snapshot = await self._graph.aget_state(config)
-        if snapshot.interrupts:
-            self._events.expect_result(
-                to_approval_request(snapshot.interrupts[0].value).tool_call_id
-            )
+        if not snapshot.interrupts:
+            return
+        value = snapshot.interrupts[0].value
+        self._events.expect_result(to_approval_request(value).tool_call_id)
+        asked_at = asked_at_of(value)
+        if not asked_here and asked_at is not None:
+            metrics.approval_wait += max(0.0, self._clock() - asked_at)
 
     async def _run(
         self, config: RunnableConfig, payload: AgentState | Command[Any]
@@ -148,21 +168,7 @@ class GraphSession(AgentSession):
         yield TurnFinished(
             str(values.get(MESSAGE_ID, self._message_id)),
             content,
-            self._note_refs(),
-        )
-
-    def _note_refs(self) -> tuple[NoteRef, ...]:
-        """이 턴에 실제로 본 회의록입니다.
-
-        `AgentContext`가 이미 들고 있습니다 — 리트리버가 컨텍스트에 실은 것과 도구가 읽은 것이
-        거기 모입니다. 새 추적기를 만들지 않는 이유입니다.
-
-        ★ **범위 밖을 봤다는 알림이 이 줄입니다.** 범위가 힌트가 되면서 조회 도구가 밖을 안
-        막는데, 넓힌 것을 조용히 넓히면 사용자는 자기가 붙인 것만 봤다고 믿습니다.
-        범위 밖 회의록이 여기 서는 것이 곧 알림이라 **새 프레임을 안 만듭니다** (APP-482).
-        """
-        return tuple(
-            NoteRef(id=note_id, title=title) for note_id, title in self._context.read_notes.items()
+            _note_refs(values.get(READ_NOTES, {})),
         )
 
     def _build_payload(self, resume: ApprovalDecision | None) -> AgentState | Command[Any]:
@@ -172,6 +178,7 @@ class GraphSession(AgentSession):
             MESSAGES: [HumanMessage(self._context.turn.message)],
             MESSAGE_ID: self._message_id,
             TURN_CONTENT: "",
+            READ_NOTES: {},
         }
         return payload
 
@@ -186,6 +193,23 @@ class GraphSession(AgentSession):
             "metadata": self._context.metrics.as_metadata(),
             "callbacks": self._callbacks,
         }
+
+
+def _note_refs(read_notes: Mapping[str, str]) -> tuple[NoteRef, ...]:
+    """이 턴에 실제로 본 회의록입니다. 승인을 건너온 것까지 state 가 들고 있습니다.
+
+    ★ **범위 밖을 봤다는 알림이 이 줄입니다.** 범위가 힌트가 되면서 조회 도구가 밖을 안
+    막는데, 넓힌 것을 조용히 넓히면 사용자는 자기가 붙인 것만 봤다고 믿습니다.
+    범위 밖 회의록이 여기 서는 것이 곧 알림이라 **새 프레임을 안 만듭니다** (APP-482).
+    """
+    return tuple(NoteRef(id=note_id, title=str(title)) for note_id, title in read_notes.items())
+
+
+def asked_at_of(value: Any) -> float | None:
+    """카드가 payload 에 적은 시각입니다. 옛 checkpoint 에는 없을 수 있습니다."""
+    payload = value if isinstance(value, Mapping) else {}
+    asked = payload.get(ASKED_AT)
+    return float(asked) if isinstance(asked, int | float) else None
 
 
 def to_approval_request(value: Any) -> ApprovalRequest:

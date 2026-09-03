@@ -290,3 +290,29 @@ def test_신선도_제외_건수를_지표로_낸다() -> None:
     observer.report_tick(report)
 
     assert meter.counters["heymoa.live_context.shortlist_unindexed"].calls == [(5, {})]
+
+
+def test_아무_일도_없던_note는_로그를_안_남기고_지표만_센다(caplog: Any) -> None:
+    """1초 루프라 빈 tick 을 매번 찍으면 하루 86,400줄입니다. 지표는 그대로 셉니다."""
+    meter = RecordingMeter()
+    observer = LiveDispatchObserver(cast(Meter, meter))
+    idle = DispatchNoteReport(parse_tsid("0K9GVJT2C4Q2A"), timings=DispatchTimings(total_ms=17))
+
+    with caplog.at_level(logging.INFO, logger="heymoa.infrastructure.observability.live_dispatch"):
+        observer.report_tick(DispatchTickReport((idle,)))
+
+    assert not [
+        record for record in caplog.records if "실시간 dispatch 결과" in record.getMessage()
+    ]
+    assert meter.counters["heymoa.live_context.note"].calls[0][1]["attempt_status"] == "none"
+
+
+def test_lock을_놓친_note는_아무_일도_없던_것이_아니라_로그를_남긴다(caplog: Any) -> None:
+    meter = RecordingMeter()
+    observer = LiveDispatchObserver(cast(Meter, meter))
+    missed = DispatchNoteReport(parse_tsid("0K9GVJT2C4Q2A"), lock_missed=True)
+
+    with caplog.at_level(logging.INFO, logger="heymoa.infrastructure.observability.live_dispatch"):
+        observer.report_tick(DispatchTickReport((missed,)))
+
+    assert [record for record in caplog.records if "실시간 dispatch 결과" in record.getMessage()]

@@ -1,0 +1,84 @@
+"""턴 하나를 백그라운드 태스크로 돌려 사건을 스트림에 씁니다.
+
+요청은 `202` 로 끊기고, 이 태스크가 그래프를 끝까지 돌립니다. server 는 스트림만 봅니다.
+"""
+
+import asyncio
+import logging
+from collections.abc import AsyncGenerator, Callable
+from contextlib import aclosing, suppress
+
+from heymoa.application.dto.turn_events import TurnEvent, TurnFailed
+from heymoa.application.interfaces.turn_stream import TurnStream
+from heymoa.domain.exceptions import DomainError, DrainingError
+
+__all__ = ["TurnRuns", "Wire"]
+
+logger = logging.getLogger(__name__)
+
+type Wire = Callable[[TurnEvent], tuple[str, str]]
+"""사건을 스트림 엔트리(`event`, `data`)로. wire 스키마는 presentation 이 갖고 있어서
+함수로 받습니다 — 여기서 import 하면 의존이 바깥으로 향합니다."""
+
+
+class TurnRuns:
+    def __init__(self, stream: TurnStream, wire: Wire) -> None:
+        self._stream = stream
+        self._wire = wire
+        self._tasks: set[asyncio.Task[None]] = set()
+        self._draining = False
+
+    @property
+    def draining(self) -> bool:
+        return self._draining
+
+    @property
+    def running(self) -> int:
+        return len(self._tasks)
+
+    def start(self, events: AsyncGenerator[TurnEvent, None], *, turn_id: str) -> None:
+        """태스크를 만들어 레지스트리에 넣습니다. 끝나면 스스로 빠집니다 — 성공·실패·취소 전부."""
+        if self._draining:
+            raise DrainingError("종료 중이라 새 턴을 받지 않습니다")
+        task = asyncio.create_task(self._run(events, turn_id), name=f"turn:{turn_id}")
+        self._tasks.add(task)
+        task.add_done_callback(self._tasks.discard)
+
+    async def drain(self) -> None:
+        """등록된 태스크가 전부 끝날 때까지 기다립니다. 취소하지 않고, 새로 안 받습니다."""
+        self._draining = True
+        pending = set(self._tasks)
+        logger.info("드레인을 시작합니다: 남은 턴=%d", len(pending))
+        if pending:
+            await asyncio.wait(pending)
+        logger.info("드레인을 마쳤습니다")
+
+    async def _run(self, events: AsyncGenerator[TurnEvent, None], turn_id: str) -> None:
+        try:
+            async with aclosing(events) as source:
+                async for event in source:
+                    if await self._stream.is_cancelled(turn_id):
+                        logger.info("중지를 봤습니다: turn_id=%s", turn_id)
+                        return
+                    if not await self._append(turn_id, event):
+                        return
+        except Exception as exc:
+            # 사건 하나 못 내고 터진 자리입니다(락·DB). 스트림은 살아 있으니 종료 프레임을
+            # 남겨서 server 가 5분 침묵을 기다리지 않게 합니다.
+            logger.exception("턴이 사건 밖에서 실패했습니다: turn_id=%s", turn_id)
+            cause = exc if isinstance(exc, DomainError) else DomainError(str(exc))
+            with suppress(Exception):
+                await self._append(turn_id, TurnFailed(cause))
+
+    async def _append(self, turn_id: str, event: TurnEvent) -> bool:
+        """썼으면 참입니다. 못 썼으면 여기서 로그 하나를 남기고 거짓입니다 — `error` 프레임을
+        쓰려는 시도도 안 합니다. 쓸 수 없어서 온 자리이고, 워치독이 굳힙니다."""
+        name, data = self._wire(event)
+        try:
+            await self._stream.append(turn_id, name, data)
+        except Exception:
+            logger.exception(
+                "프레임을 스트림에 쓰지 못했습니다: turn_id=%s event=%s", turn_id, name
+            )
+            return False
+        return True

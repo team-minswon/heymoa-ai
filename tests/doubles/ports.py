@@ -19,6 +19,7 @@ from heymoa.application.interfaces.proposal_index import (
     ShortlistIndex,
     ShortlistProbe,
 )
+from heymoa.application.interfaces.turn_stream import TurnStream
 from heymoa.domain.entities.analysis import AnalysisResult
 from heymoa.domain.exceptions import ContextUnavailableError
 from heymoa.domain.value_objects.transcript_unit import TranscriptUnit
@@ -32,6 +33,7 @@ __all__ = [
     "Running",
     "Search",
     "Sources",
+    "Stream",
 ]
 
 
@@ -199,3 +201,23 @@ class SnapshotShortlistIndex(ShortlistIndex):
             IndexedProposal(proposal_id=head.proposal_id, surface=0.0, semantic=None)
             for head in self._by_note.get(probe.note_id, self._fallback)
         )
+
+
+class Stream(TurnStream):
+    """턴 스트림입니다. 쓴 것을 `entries` 에 남기고, `cancelled` 에 든 턴은 중지된 것입니다."""
+
+    def __init__(self, *, breaks: bool = False) -> None:
+        self.entries: list[tuple[str, str, str]] = []
+        self.cancelled: set[str] = set()
+        self.breaks = breaks
+
+    async def append(self, turn_id: str, event: str, data: str) -> None:
+        if self.breaks:
+            raise ConnectionError("Valkey 가 죽었습니다")
+        self.entries.append((turn_id, event, data))
+
+    async def is_cancelled(self, turn_id: str) -> bool:
+        return turn_id in self.cancelled
+
+    def names(self, turn_id: str) -> list[str]:
+        return [event for turn, event, _ in self.entries if turn == turn_id]

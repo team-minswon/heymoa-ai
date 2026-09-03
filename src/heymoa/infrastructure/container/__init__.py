@@ -14,18 +14,23 @@ from contextlib import asynccontextmanager
 from dataclasses import dataclass
 
 import httpx
+import redis.asyncio as valkey
 from langgraph.checkpoint.postgres.aio import AsyncPostgresSaver
 from sqlalchemy.ext.asyncio import AsyncEngine
 
 from heymoa.application.interfaces.live.classifier import ContextClassifier
+from heymoa.application.interfaces.turn_stream import TurnStream
 from heymoa.application.policies.callback import TrustedOrigins
-from heymoa.application.policies.runtime import StreamingPolicy
 from heymoa.application.services.chat_message import ChatMessageService
 from heymoa.application.services.transcript_analysis import TranscriptAnalysisService
 from heymoa.infrastructure import observability
 from heymoa.infrastructure.agent.live.classifier import build_live_context_classifier
 from heymoa.infrastructure.agent.live.inputs.vectors import QueryVectors
-from heymoa.infrastructure.config.settings import ObservabilitySettings, RuntimeSettings
+from heymoa.infrastructure.config.settings import (
+    ObservabilitySettings,
+    RuntimeSettings,
+    StreamSettings,
+)
 from heymoa.infrastructure.container.adapters import (
     build_embeddings_source,
     build_gateway_client,
@@ -61,6 +66,7 @@ from heymoa.infrastructure.persistence.checkpoints import (
     create_checkpointer,
 )
 from heymoa.infrastructure.persistence.engine import create_engine
+from heymoa.infrastructure.persistence.turn_stream import ValkeyTurnStream
 from heymoa.infrastructure.policies.loading import Policies, load_policies
 from heymoa.infrastructure.workers.live_dispatch import LiveDispatchWorker
 from heymoa.infrastructure.workers.proposal_changes import ProposalChangeWorker
@@ -87,8 +93,8 @@ class Container:
     callback_origins: TrustedOrigins
     """어느 주소로 알려도 되는지입니다. 라우트가 접수 단계에서 이것으로 거릅니다."""
 
-    streaming: StreamingPolicy
-    """SSE 를 얼마나 뜸하게 둬도 되는지입니다."""
+    turn_stream: TurnStream
+    """턴 프레임이 쌓이는 자리입니다. `main` 이 여기에 wire 변환기를 붙여 `TurnRuns` 를 만듭니다."""
 
 
 @asynccontextmanager
@@ -108,6 +114,7 @@ async def container(
     engine = create_engine(resolved.database.url, policy.database, echo=resolved.database.echo)
     pool = create_checkpoint_pool(resolved.database.url)
     server = build_server_client(resolved.server)
+    stream = _build_valkey(resolved.stream)
     fallbacks = policy.prompt_fallbacks
     prompts = build_prompts(resolved.observability, policy, fallbacks)
     audit = _start_prompt_audit(resolved.observability, policy, fallbacks)
@@ -121,7 +128,9 @@ async def container(
         logger.info("조립을 마쳤습니다: db=%s", build_host_of(resolved.database.url))
         tokenizer = TiktokenCodec()
         await _verify_standard(resolved, policy)
-        assembled = _assemble(resolved, policy, engine, server, checkpointer, prompts, tokenizer)
+        assembled = _assemble(
+            resolved, policy, engine, server, checkpointer, prompts, tokenizer, stream
+        )
         worker = _start_live_dispatch(
             resolved.runtime,
             lambda: live_dispatch(policy, engine, server, assembled.context_classifier, tokenizer),
@@ -135,6 +144,8 @@ async def container(
         # 안 보낸 trace를 밀어냅니다. 안 부르면 마지막 몇 실행이 Langfuse에 안 뜹니다.
         observability.flush()
         await server.aclose()
+        # 도는 턴은 lifespan 이 여기 오기 전에 드레인했습니다. 남은 것이 없어야 닫습니다.
+        await stream.aclose()
         await pool.close()
         await engine.dispose()
 
@@ -188,6 +199,15 @@ async def _stop_background(*tasks: asyncio.Task[None] | None) -> None:
             )
 
 
+def _build_valkey(settings: StreamSettings) -> valkey.Redis:
+    """붙어 보지 않습니다. Valkey 가 죽어도 앱은 떠 있어야 하고, 실패는 첫 `XADD` 가 냅니다."""
+    return valkey.Redis.from_url(
+        settings.url,
+        password=settings.password.get_secret_value() or None,
+        decode_responses=True,
+    )
+
+
 async def _verify_standard(settings: Settings, policies: Policies) -> None:
     """설정이 게이트웨이와 맞는지 봅니다. 어긋나면 여기서 기동이 끝납니다.
 
@@ -206,6 +226,7 @@ def _assemble(
     checkpointer: AsyncPostgresSaver,
     prompts: PromptSource,
     tokenizer: TiktokenCodec,
+    stream: valkey.Redis,
 ) -> Container:
     """엮기만 합니다. 여기에 조건 분기가 늘어나면 판단이 새어 들어온 것입니다."""
     models = ModelRegistry(
@@ -236,5 +257,7 @@ def _assemble(
         callback_origins=TrustedOrigins.of(
             settings.server.callback_origins, settings.server.internal_token.get_secret_value()
         ),
-        streaming=policies.streaming,
+        turn_stream=ValkeyTurnStream(
+            stream, ttl_seconds=settings.stream.ttl_seconds, maxlen=settings.stream.maxlen
+        ),
     )

@@ -62,7 +62,6 @@ def analysis_policy(
 LIMITS = {
     "history": {"intact_turns": 1, "max_chars": 8000},
     "orchestrator_steps": 6,
-    "turns_kept": 256,
     "rendering": {
         "note_chars": 8000,
         "summary_chars": 4000,
@@ -113,9 +112,6 @@ def transport(handler: Any = None) -> Transport:
     """배포와 같은 상한을 쥔 외부 호출 자리입니다. `handler` 로 응답을 갈아끼웁니다."""
     return Transport(TOOLS.http_timeout_seconds, handler)
 
-
-STREAMING = load_policies().streaming
-"""배포와 같은 SSE 간격입니다."""
 
 RENDERING = load_policies().chat.limits.rendering
 """배포와 같은 렌더링 예산입니다."""

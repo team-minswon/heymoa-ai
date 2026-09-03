@@ -39,20 +39,20 @@ flowchart LR
 | 엔드포인트 | 응답 | 무엇 |
 |---|---|---|
 | `POST /internal/v1/analyses` | `202` | 접수만 하고 결과는 callback으로 (APP-96) |
-| `POST /internal/v1/agent-chats/{chatId}/messages` | `200` | SSE 스트림 (APP-76·102·108) |
-| `POST /internal/v1/agent-chats/{chatId}/approvals/{approvalId}/resolve` | `200` | SSE 재개 스트림 (APP-79) |
+| `POST /internal/v1/agent-chats/{chatId}/messages` | `202` | 접수만 하고 프레임은 Valkey Stream `heymoa:turn:{turnId}` 로 (APP-76·102·108·550) |
+| `POST /internal/v1/agent-chats/{chatId}/approvals/{approvalId}/resolve` | `202` | 같은 스트림에 이어 쓴다 (APP-79·550) |
 | `GET /health` | `200` | — |
 
 **이 표는 손으로 지킵니다** — 메서드·경로·성공 상태코드
 셋을 앱이 실제로 여는 것과 맞춥니다. 에러 응답까지는 안 봅니다. 그건 계약 대조가 할 일이고
-`tests/unit/presentation/test_contract.py`(REST)·`chatbot/test_sse_events.py`(SSE)에 있습니다.
+`tests/unit/presentation/test_contract.py`(REST)·`chatbot/test_sse_events.py`(스트림 이벤트)에 있습니다.
 
 ## 레이어
 
 ```mermaid
 flowchart TB
     M["main<br/>진입점 — 조립과 웹 표면을 둘 다 안다"]
-    PR["presentation<br/>FastAPI 라우터 · wire 스키마 · SSE 프레이밍"]
+    PR["presentation<br/>FastAPI 라우터 · wire 스키마 · 스트림 엔트리 변환"]
     INF["infrastructure<br/>LangGraph · 게이트웨이 · Postgres · httpx"]
     APP["application<br/>서비스 · 정책 · 인터페이스 · DTO"]
     DOM["domain<br/>엔티티 · 값 객체 · 규칙"]
@@ -127,7 +127,7 @@ src/heymoa/
 ├── presentation/        계약과 만나는 표면
 │   ├── api/             라우터
 │   │   └── v1/          `/internal/v1` 아래. 버전이 늘면 폴더가 는다
-│   └── schemas/         wire 모델 · SSE 이벤트
+│   └── schemas/         wire 모델 · 스트림 이벤트
 └── main.py              진입점. 조립과 웹 표면을 엮는다
 ```
 
@@ -173,9 +173,10 @@ flowchart LR
 | `ObservabilitySettings` | 로그 레벨·경로 · Langfuse |
 | `ServerSettings` | heymoa-server 주소 · 내부 토큰 · 타임아웃 · 신뢰 출처 |
 | `RuntimeSettings` | 실시간 lane 토글 · 후보 피드 주기 · 정책 manifest 경로 |
+| `StreamSettings` | 턴 스트림 Valkey 주소·비밀번호 · 스트림 TTL · MAXLEN |
 
 **바꾸면 동작이 바뀌는 값은 설정이 아니라 정책이다.** 모델·추론 강도는 물론이고 시간 예산,
-재시도 한도, 페이지·배치 크기, 렌더링 예산, SSE keepalive 간격까지 `heymoa.yml`과 그것이
+재시도 한도, 페이지·배치 크기, 렌더링 예산까지 `heymoa.yml`과 그것이
 가리키는 `profiles.yml`·`sections.yml`·`live.yml`이 갖는다(APP-520). 환경변수에는 접속
 정보·시크릿·환경 토글만 남는다.
 

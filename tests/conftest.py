@@ -118,6 +118,26 @@ def database_url() -> Iterator[str]:
         yield f"postgresql+psycopg://heymoa:heymoa@{host}:{port}/heymoa_ai_test"
 
 
+VALKEY_IMAGE = "valkey/valkey:9.1"
+"""운영 ElastiCache 와 같은 판입니다. `compose.test.yml` 에 안 붙입니다 — 스트림 하나뿐이라
+컨테이너 하나를 코드로 띄우는 쪽이 짧습니다."""
+
+
+@pytest.fixture(scope="session")
+def valkey_url() -> Iterator[str]:
+    """턴 스트림이 쓰는 Valkey 입니다. `TEST_VALKEY_URL` 이 있으면 그것을 씁니다."""
+    url = os.environ.get("TEST_VALKEY_URL")
+    if url:
+        yield url
+        return
+
+    redis = pytest.importorskip("testcontainers.redis")
+    with redis.RedisContainer(VALKEY_IMAGE) as container:
+        host = container.get_container_host_ip()
+        port = container.get_exposed_port(container.port)
+        yield f"redis://{host}:{port}/0"
+
+
 @pytest.fixture(scope="session")
 def schema(database_url: str) -> str:
     """스키마를 세웁니다. 테스트 순서에 기대지 않도록 fixture로 올렸습니다."""
