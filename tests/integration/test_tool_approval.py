@@ -3,9 +3,9 @@
 **가장 값이 나가는 검사는 "승인 전 외부 호출 0회"입니다.** 이 게이트가 뚫리면
 챗봇이 사용자 몰래 남의 트래커에 이슈를 만듭니다.
 
-승인은 **다른 HTTP 요청**으로 들어옵니다. 1차 스트림은 승인 카드를 끝으로 이미 닫혔으므로
-둘은 겹치지 않습니다 — 읽고, 끝나고, 그다음에 승인을 보냅니다. 두 요청의 이벤트를 이어
-붙인 것이 사용자가 본 한 턴입니다.
+승인은 **다른 HTTP 요청**으로 들어옵니다. 1차 태스크는 승인 카드를 끝으로 이미 끝났으므로
+둘은 겹치지 않습니다 — 읽고, 끝나고, 그다음에 승인을 보냅니다. 두 조각은 **같은 스트림 키**에
+이어 쓰이고, 그 스트림 전체가 사용자가 본 한 턴입니다.
 """
 
 import json
@@ -24,6 +24,9 @@ from tests.integration.conftest import (
     ScriptedChatModel,
     _Server,
     chat_app,
+    new_turn_id,
+    turn_frames,
+    written_frames,
 )
 
 CHAT_ID = "0K9APPROVAL01"
@@ -141,10 +144,11 @@ def _reading_then_creating_model() -> ScriptedChatModel:
     )
 
 
-def _app(db: str, model: ScriptedChatModel, external: _External) -> Any:
+def _app(db: str, valkey_url: str, model: ScriptedChatModel, external: _External) -> Any:
     app = chat_app(
         db,
         model,
+        valkey_url=valkey_url,
         embeddings=FakeEmbeddings(),
         server=httpx.MockTransport(_Server()),
         external=httpx.MockTransport(external),
@@ -154,38 +158,23 @@ def _app(db: str, model: ScriptedChatModel, external: _External) -> Any:
     return app
 
 
-def _message() -> dict[str, Any]:
+def _message(turn_id: str) -> dict[str, Any]:
     return {
         "message": "이거 Linear 이슈로 만들어 주세요",
         "workspaceId": WORKSPACE_ID,
+        "turnId": turn_id,
         "toolCredentials": {"linear": LINEAR_TOKEN, "github": GITHUB_TOKEN},
     }
 
 
-def _resume(decision: str) -> dict[str, Any]:
-    """**재개도 범위와 자격 증명을 다시 실어 옵니다.** 1차가 끝나서 붙잡아 둔 것이 없습니다."""
-    return {**_message(), "decision": decision}
+def _resume(decision: str, turn_id: str) -> dict[str, Any]:
+    """**재개도 범위와 자격 증명을 다시 실어 옵니다.** 1차가 끝나서 붙잡아 둔 것이 없습니다.
+    턴 id 도 같아야 같은 스트림에 이어 씁니다."""
+    return {**_message(turn_id), "decision": decision}
 
 
 def _approvals(approval_id: str) -> str:
     return f"/internal/v1/agent-chats/{CHAT_ID}/approvals/{approval_id}/resolve"
-
-
-async def _stream(app: Any, path: str, payload: dict[str, Any]) -> list[dict[str, Any]]:
-    """한 요청의 SSE를 끝까지 읽습니다."""
-    events: list[dict[str, Any]] = []
-    async with httpx.AsyncClient(
-        transport=ASGITransport(app=app), base_url="http://ai", timeout=10
-    ) as client:
-        async with client.stream("POST", path, json=payload) as response:
-            assert response.status_code == 200, f"스트림이 안 열렸습니다: {response.status_code}"
-            name = ""
-            async for line in response.aiter_lines():
-                if line.startswith("event: "):
-                    name = line.removeprefix("event: ")
-                elif line.startswith("data: "):
-                    events.append({"event": name, **json.loads(line.removeprefix("data: "))})
-    return events
 
 
 async def _post(app: Any, path: str, payload: dict[str, Any]) -> httpx.Response:
@@ -193,21 +182,44 @@ async def _post(app: Any, path: str, payload: dict[str, Any]) -> httpx.Response:
         return await client.post(path, json=payload)
 
 
-async def _run(app: Any, decision: str | None) -> list[dict[str, Any]]:
-    """질문 한 번, 그리고 승인이 있으면 재개 한 번. **두 스트림을 이어 붙입니다.**
+async def _accepted(
+    app: Any, path: str, payload: dict[str, Any], *, after: str | None = None
+) -> list[dict[str, Any]]:
+    """요청 하나를 `202` 로 접수시키고 그 턴의 스트림을 종료 프레임까지 읽습니다.
 
-    사용자가 본 것은 한 턴이라 assert도 이어 붙인 것에 겁니다. 어느 프레임이 어느 요청에서
-    왔는지는 이 파일의 관심이 아닙니다.
+    재개는 `after` 에 카드의 entry id 를 줍니다 — server 가 그렇게 읽습니다.
     """
-    events = await _stream(app, MESSAGES, _message())
+    response = await _post(app, path, payload)
+    assert response.status_code == 202, f"접수되지 않았습니다: {response.status_code}"
+    return await turn_frames(app, payload["turnId"], after=after)
+
+
+def _pending(events: list[dict[str, Any]]) -> str:
+    cards = [e for e in events if e["event"] == "tool_approval_request"]
+    assert cards, f"승인 카드가 없습니다: {events}"
+    return str(cards[0]["approvalId"])
+
+
+async def _run(app: Any, decision: str | None, resume_app: Any = None) -> list[dict[str, Any]]:
+    """질문 한 번, 그리고 승인이 있으면 재개 한 번. **같은 스트림을 끝까지 읽습니다.**
+
+    재개는 `resume_app` 으로 보낼 수 있습니다 — 다른 인스턴스가 이어받는 자리입니다.
+    """
+    turn_id = new_turn_id()
+    events = await _accepted(app, MESSAGES, _message(turn_id))
     if decision is None:
         return events
-    pending = next(e for e in events if e["event"] == "tool_approval_request")["approvalId"]
-    return events + await _stream(app, _approvals(pending), _resume(decision))
+    return events + await _accepted(
+        resume_app or app,
+        _approvals(_pending(events)),
+        _resume(decision, turn_id),
+        after=events[-1]["id"],
+    )
 
 
 async def _events(
     db: str,
+    valkey_url: str,
     *,
     decision: str | None = None,
     external: _External | None = None,
@@ -215,7 +227,7 @@ async def _events(
 ) -> tuple[list[dict[str, Any]], _External]:
     """앱을 세우고 한 턴을 끝까지 돌린 뒤 이벤트와 외부 호출 기록을 돌려줍니다."""
     external = external or _External()
-    app = _app(db, model or _creating_model(), external)
+    app = _app(db, valkey_url, model or _creating_model(), external)
     async with app.router.lifespan_context(app):
         return await _run(app, decision), external
 
@@ -229,38 +241,38 @@ def _seen(model: ScriptedChatModel) -> str:
     return "".join(str(m.content) for batch in model.prompts for m in batch)
 
 
-async def test_승인_전에는_외부_호출이_0회다(approval_db: str) -> None:
+async def test_승인_전에는_외부_호출이_0회다(approval_db: str, valkey_url: str) -> None:
     """**이 파일에서 가장 값이 나가는 검사입니다.**
 
     `interrupt()`가 도구 실행보다 뒤에 있으면 이미 이슈가 생긴 뒤에 승인을 묻게 됩니다.
     """
-    events, external = await _events(approval_db, decision=None)
+    events, external = await _events(approval_db, valkey_url, decision=None)
 
     kinds = [e["event"] for e in events]
     assert "tool_approval_request" in kinds
     assert external.calls == [], "승인 전에 외부 도구가 실행됐습니다"
 
 
-async def test_승인이_안_오면_아무_일도_안_일어난다(approval_db: str) -> None:
+async def test_승인이_안_오면_아무_일도_안_일어난다(approval_db: str, valkey_url: str) -> None:
     """**기다리다 거절로 넘기던 자리가 없어졌습니다.**
 
     승인 카드가 마지막 프레임이고 그대로 멈춰 있습니다. 사람이 안 돌아오면 실행은
     체크포인트에 굳은 채 남고, 그것을 치우는 것은 server의 만료입니다.
     """
-    events, external = await _events(approval_db, decision=None)
+    events, external = await _events(approval_db, valkey_url, decision=None)
 
     assert events[-1]["event"] == "tool_approval_request"
     assert not any(e["event"] == "tool_approval_resolved" for e in events)
     assert external.calls == []
 
 
-async def test_승인하면_외부_도구가_정확히_한_번_돕니다(approval_db: str) -> None:
+async def test_승인하면_외부_도구가_정확히_한_번_돕니다(approval_db: str, valkey_url: str) -> None:
     """**승인이 실제로 도착하는 경로입니다.**
 
     이 테스트가 없으면 `resolve()`를 통째로 `return False`로 죽여도 전부 초록입니다 —
     나머지가 전부 타임아웃 경로만 보기 때문입니다.
     """
-    events, external = await _events(approval_db, decision="APPROVED")
+    events, external = await _events(approval_db, valkey_url, decision="APPROVED")
 
     resolved = next(e for e in events if e["event"] == "tool_approval_resolved")
     assert resolved["decision"] == "APPROVED"
@@ -271,7 +283,9 @@ async def test_승인하면_외부_도구가_정확히_한_번_돕니다(approva
     assert events[-1]["event"] == "message_end"
 
 
-async def test_승인_앞에서_읽은_근거가_재개_뒤에도_남는다(approval_db: str) -> None:
+async def test_승인_앞에서_읽은_근거가_재개_뒤에도_남는다(
+    approval_db: str, valkey_url: str
+) -> None:
     """★ **승인이 스트림을 가르면서 근거가 반으로 잘렸습니다.**
 
     1차에서 연 회의록은 그 스트림의 `AgentContext` 에만 남는데, 그 턴의 유일한
@@ -283,19 +297,51 @@ async def test_승인_앞에서_읽은_근거가_재개_뒤에도_남는다(appr
     (APP-482) 여기가 비면 사용자는 자기가 붙인 것만 봤다고 믿습니다.
     """
     events, _ = await _events(
-        approval_db, decision="APPROVED", model=_reading_then_creating_model()
+        approval_db, valkey_url, decision="APPROVED", model=_reading_then_creating_model()
     )
 
     end = next(e for e in events if e["event"] == "message_end")
     assert OUR_NOTE in {ref["id"] for ref in end["refs"]}
 
 
-async def test_승인하면_도구_이벤트가_짝을_이룬다(approval_db: str) -> None:
+async def test_다른_runner_가_재개해도_근거가_남는다(approval_db: str, valkey_url: str) -> None:
+    """★ **두 대에서 1차와 재개가 다른 프로세스일 수 있습니다.**
+
+    근거를 프로세스 캐시에 두면 여기서 사라집니다. 그래프 state 에 있어야 checkpoint 를 읽는
+    어느 인스턴스든 `refs` 에 세울 수 있습니다. 앱을 둘 세워 1차는 앞에서, 재개는 뒤에서 합니다.
+    """
+    external = _External()
+    first = _app(approval_db, valkey_url, _reading_then_creating_model(), external)
+    turn_id = new_turn_id()
+    async with first.router.lifespan_context(first):
+        card = (await _accepted(first, MESSAGES, _message(turn_id)))[-1]
+
+    second = _app(approval_db, valkey_url, _reading_then_creating_model(), external)
+    async with second.router.lifespan_context(second):
+        events = await _accepted(
+            second, _approvals(card["approvalId"]), _resume("APPROVED", turn_id), after=card["id"]
+        )
+
+    assert events[-1]["event"] == "message_end", events
+    assert OUR_NOTE in {ref["id"] for ref in events[-1]["refs"]}
+
+
+async def test_재개는_같은_스트림에_tool_approval_resolved_부터_이어_쓴다(
+    approval_db: str, valkey_url: str
+) -> None:
+    """server 는 카드의 entry id 뒤부터 읽습니다. 다른 키에 쓰면 아무도 못 읽습니다."""
+    events, _ = await _events(approval_db, valkey_url, decision="APPROVED")
+
+    card = next(i for i, e in enumerate(events) if e["event"] == "tool_approval_request")
+    assert events[card + 1]["event"] == "tool_approval_resolved"
+
+
+async def test_승인하면_도구_이벤트가_짝을_이룬다(approval_db: str, valkey_url: str) -> None:
     """계약의 `tool_call_start` ↔ `tool_call_result`가 `toolCallId`로 짝을 이룹니다.
 
     이게 없으면 web은 도구가 돌았다는 사실도, 생성된 이슈의 링크도 못 받습니다.
     """
-    events, _ = await _events(approval_db, decision="APPROVED")
+    events, _ = await _events(approval_db, valkey_url, decision="APPROVED")
 
     started = [e for e in events if e["event"] == "tool_call_start"]
     finished = [e for e in events if e["event"] == "tool_call_result"]
@@ -306,9 +352,11 @@ async def test_승인하면_도구_이벤트가_짝을_이룬다(approval_db: st
     assert finished[0]["url"] == "http://x/1"
 
 
-async def test_도구_401은_스트림을_안_끊는다(approval_db: str) -> None:
+async def test_도구_401은_스트림을_안_끊는다(approval_db: str, valkey_url: str) -> None:
     """**계약이 못박은 경로입니다** — 401은 `error`가 아니라 `tool_call_result`로 갑니다."""
-    events, _ = await _events(approval_db, decision="APPROVED", external=_External(status=401))
+    events, _ = await _events(
+        approval_db, valkey_url, decision="APPROVED", external=_External(status=401)
+    )
 
     result = next(e for e in events if e["event"] == "tool_call_result")
     assert result["status"] == "error"
@@ -316,10 +364,10 @@ async def test_도구_401은_스트림을_안_끊는다(approval_db: str) -> Non
     assert not any(e["event"] == "error" for e in events)
 
 
-async def test_거절하면_실행_없이_대화가_이어진다(approval_db: str) -> None:
+async def test_거절하면_실행_없이_대화가_이어진다(approval_db: str, valkey_url: str) -> None:
     external = _External()
     model = _creating_model()
-    app = _app(approval_db, model, external)
+    app = _app(approval_db, valkey_url, model, external)
 
     async with app.router.lifespan_context(app):
         events = await _run(app, decision="REJECTED")
@@ -332,16 +380,22 @@ async def test_거절하면_실행_없이_대화가_이어진다(approval_db: st
     assert "거절" in _seen(model)
 
 
-async def test_멈춰_선_적이_없으면_404다(approval_db: str) -> None:
-    app = _app(approval_db, _creating_model(), _External())
+async def test_멈춰_선_적이_없으면_404이고_스트림에_아무것도_없다(
+    approval_db: str, valkey_url: str
+) -> None:
+    """**`202` 전에 판정합니다.** 태스크가 만들어졌으면 스트림에 무언가 쓰였을 것입니다."""
+    app = _app(approval_db, valkey_url, _creating_model(), _External())
+    turn_id = new_turn_id()
 
     async with app.router.lifespan_context(app):
-        response = await _post(app, _approvals(STALE_APPROVAL_ID), _resume("APPROVED"))
+        response = await _post(app, _approvals(STALE_APPROVAL_ID), _resume("APPROVED", turn_id))
+        await app.state.services.turns.drain()
+        frames = await written_frames(app, turn_id)
 
-    assert response.status_code == 404
+    assert (response.status_code, frames) == (404, [])
 
 
-async def test_조회_도구는_승인_없이_실행된다(approval_db: str) -> None:
+async def test_조회_도구는_승인_없이_실행된다(approval_db: str, valkey_url: str) -> None:
     """`kind="read"`는 게이트를 안 탑니다. 승인 이벤트가 아예 안 나와야 합니다."""
     external = _External()
     model = ScriptedChatModel(
@@ -355,7 +409,7 @@ async def test_조회_도구는_승인_없이_실행된다(approval_db: str) -> 
         prompts=[],
         bound=[],
     )
-    app = _app(approval_db, model, external)
+    app = _app(approval_db, valkey_url, model, external)
 
     async with app.router.lifespan_context(app):
         events = await _run(app, decision=None)
@@ -364,9 +418,9 @@ async def test_조회_도구는_승인_없이_실행된다(approval_db: str) -> 
     assert events[-1]["event"] == "message_end"
 
 
-async def test_checkpoint에_외부_토큰이_없다(approval_db: str) -> None:
+async def test_checkpoint에_외부_토큰이_없다(approval_db: str, valkey_url: str) -> None:
     """`toolCredentials`가 `runtime.context`로만 흐르는지 실제 행으로 봅니다."""
-    app = _app(approval_db, _creating_model(), _External())
+    app = _app(approval_db, valkey_url, _creating_model(), _External())
 
     async with app.router.lifespan_context(app):
         await _run(app, decision=None)
@@ -385,7 +439,7 @@ async def test_checkpoint에_외부_토큰이_없다(approval_db: str) -> None:
     assert LINEAR_TOKEN.encode() not in b"".join(chunks)
 
 
-async def test_다른_승인_id로는_재개도_외부_호출도_없다(approval_db: str) -> None:
+async def test_다른_승인_id로는_재개도_외부_호출도_없다(approval_db: str, valkey_url: str) -> None:
     """**`approvalId`가 지금 멈춰 선 자리와 다르면 뚫립니다.**
 
     지난 턴의 카드가 늦게 눌렸을 때 그대로 재개하면, 사용자가 지금 카드를 보지도 않았는데
@@ -395,12 +449,13 @@ async def test_다른_승인_id로는_재개도_외부_호출도_없다(approval
     턴마다 id가 다른 것 자체는 `unit/.../test_approval_ids.py`가 봅니다.
     """
     external = _External()
-    app = _app(approval_db, _creating_model(), external)
+    app = _app(approval_db, valkey_url, _creating_model(), external)
 
+    turn_id = new_turn_id()
     async with app.router.lifespan_context(app):
-        events = await _stream(app, MESSAGES, _message())
-        pending = next(e for e in events if e["event"] == "tool_approval_request")["approvalId"]
-        response = await _post(app, _approvals(STALE_APPROVAL_ID), _resume("APPROVED"))
+        events = await _accepted(app, MESSAGES, _message(turn_id))
+        pending = _pending(events)
+        response = await _post(app, _approvals(STALE_APPROVAL_ID), _resume("APPROVED", turn_id))
 
     assert pending != STALE_APPROVAL_ID
     assert response.status_code == 404, "남의 승인 id가 멈춰 선 실행을 풀었습니다"
@@ -420,14 +475,16 @@ def _listing_then_creating_model() -> ScriptedChatModel:
     )
 
 
-async def test_팀_조회는_승인_없이_실행되고_생성으로_이어진다(approval_db: str) -> None:
+async def test_팀_조회는_승인_없이_실행되고_생성으로_이어진다(
+    approval_db: str, valkey_url: str
+) -> None:
     """**팀 id를 사용자에게 되묻지 않는 경로입니다.**
 
     조회 도구가 승인 게이트에 걸리면 여기서 멈추고, 결과가 프롬프트에 안 실리면
     모델이 team_id를 지어냅니다.
     """
     external = _External()
-    app = _app(approval_db, _listing_then_creating_model(), external)
+    app = _app(approval_db, valkey_url, _listing_then_creating_model(), external)
 
     async with app.router.lifespan_context(app):
         events = await _run(app, decision="APPROVED")
@@ -469,14 +526,16 @@ class _ExternalUuidTeam(_External):
         )
 
 
-async def test_조회_결과의_UUID는_summary에_없고_모델에게는_간다(approval_db: str) -> None:
+async def test_조회_결과의_UUID는_summary에_없고_모델에게는_간다(
+    approval_db: str, valkey_url: str
+) -> None:
     """codex 2회차 지적 — `linear_list_teams`가 돌려준 UUID가 SSE summary로 새면 안 됩니다.
 
     모델은 다음 도구 호출(`linear_create_issue`의 `team_id`)에 UUID가 그대로 필요해서
     `ToolMessage`(=모델 프롬프트)에는 남아야 하고, 사용자에게 나가는 `tool_call_result`
     이벤트에서만 빠져야 합니다 — spec 성공 기준 "UUID를 사용자에게 노출하지 않는다".
     """
-    app = _app(approval_db, _listing_then_creating_model(), _ExternalUuidTeam())
+    app = _app(approval_db, valkey_url, _listing_then_creating_model(), _ExternalUuidTeam())
 
     async with app.router.lifespan_context(app):
         events = await _run(app, decision="APPROVED")
@@ -504,10 +563,10 @@ def _listing_team_options_model() -> ScriptedChatModel:
     )
 
 
-async def test_팀_옵션_조회는_승인_없이_실행된다(approval_db: str) -> None:
+async def test_팀_옵션_조회는_승인_없이_실행된다(approval_db: str, valkey_url: str) -> None:
     """프로젝트도 팀과 같은 규칙입니다 — 하나면 자동, 여럿이면 이름으로 묻습니다."""
     external = _External()
-    app = _app(approval_db, _listing_team_options_model(), external)
+    app = _app(approval_db, valkey_url, _listing_team_options_model(), external)
 
     async with app.router.lifespan_context(app):
         events = await _run(app, decision=None)
@@ -520,7 +579,9 @@ async def test_팀_옵션_조회는_승인_없이_실행된다(approval_db: str)
     assert events[-1]["event"] == "message_end"
 
 
-async def test_팀_옵션_조회의_data가_null이어도_스트림을_안_끊는다(approval_db: str) -> None:
+async def test_팀_옵션_조회의_data가_null이어도_스트림을_안_끊는다(
+    approval_db: str, valkey_url: str
+) -> None:
     """**GraphQL이 request-level 에러에서 `data`를 `null`로 실어 보내는 경로입니다.**
 
     `body.get("data", {})`는 키가 있으면 값이 `None`이어도 기본값을 안 써서 `.get("team")`이
@@ -534,7 +595,7 @@ async def test_팀_옵션_조회의_data가_null이어도_스트림을_안_끊�
     결과가 빈 목록이 아니라 오류 문구인지 확인합니다.
     """
     external = _External(null_data=True)
-    app = _app(approval_db, _listing_team_options_model(), external)
+    app = _app(approval_db, valkey_url, _listing_team_options_model(), external)
 
     async with app.router.lifespan_context(app):
         events = await _run(app, decision=None)
@@ -563,10 +624,10 @@ def _creating_with_project_model() -> ScriptedChatModel:
     )
 
 
-async def test_프로젝트를_지정하면_생성_요청에_실린다(approval_db: str) -> None:
+async def test_프로젝트를_지정하면_생성_요청에_실린다(approval_db: str, valkey_url: str) -> None:
     """`projectId`를 안 실으면 이슈가 팀 백로그에 프로젝트 없이 떨어집니다."""
     external = _External()
-    app = _app(approval_db, _creating_with_project_model(), external)
+    app = _app(approval_db, valkey_url, _creating_with_project_model(), external)
 
     async with app.router.lifespan_context(app):
         await _run(app, decision="APPROVED")
@@ -576,10 +637,10 @@ async def test_프로젝트를_지정하면_생성_요청에_실린다(approval_
     assert created["variables"]["teamId"] == "T1"
 
 
-async def test_프로젝트를_안_지정하면_null이_나간다(approval_db: str) -> None:
+async def test_프로젝트를_안_지정하면_null이_나간다(approval_db: str, valkey_url: str) -> None:
     """프로젝트 없이 만드는 것은 정상 경로입니다. 빈 문자열이 아니라 null이어야 합니다."""
     external = _External()
-    app = _app(approval_db, _creating_model(), external)
+    app = _app(approval_db, valkey_url, _creating_model(), external)
 
     async with app.router.lifespan_context(app):
         await _run(app, decision="APPROVED")
@@ -588,14 +649,14 @@ async def test_프로젝트를_안_지정하면_null이_나간다(approval_db: s
     assert created["variables"]["projectId"] is None
 
 
-async def test_생성_실패가_조회_실패로_보이지_않는다(approval_db: str) -> None:
+async def test_생성_실패가_조회_실패로_보이지_않는다(approval_db: str, valkey_url: str) -> None:
     """codex 5회차 지적 — `_linear_data`는 조회 도구 셋과 `linear_create_issue`가 함께 씁니다.
 
     승인 뒤 팀·프로젝트가 삭제되는 등으로 `issueCreate`가 `errors`를 돌려주면, 문구가
     "조회"로 고정돼 있으면 사용자가 이슈가 안 만들어진 것을 조회 장애로 오인합니다.
     """
     external = _External(null_data=True)
-    app = _app(approval_db, _creating_model(), external)
+    app = _app(approval_db, valkey_url, _creating_model(), external)
 
     async with app.router.lifespan_context(app):
         events = await _run(app, decision="APPROVED")

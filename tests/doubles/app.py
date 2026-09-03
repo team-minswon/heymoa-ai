@@ -11,10 +11,12 @@ from fastapi import FastAPI
 
 from heymoa.application.dto.analysis_job import AnalysisJob
 from heymoa.application.policies.callback import TrustedOrigins
+from heymoa.application.services.turn_runs import TurnRuns
 from heymoa.presentation.app import create_app
 from heymoa.presentation.dependencies import STATE_KEY
+from heymoa.presentation.schemas.events import entry_of
 from heymoa.presentation.services import Services
-from tests.factories.policies import STREAMING
+from tests.doubles.ports import Stream
 
 __all__ = ["Analyze", "SERVER_ORIGIN", "app_with"]
 
@@ -39,6 +41,7 @@ def app_with(
     *,
     analyze: Any = None,
     chat: Any = None,
+    turns: TurnRuns | None = None,
     origins: tuple[str, ...] = (SERVER_ORIGIN,),
 ) -> FastAPI:
     """라우트만 도는 앱입니다.
@@ -50,7 +53,7 @@ def app_with(
         analyze=analyze or Analyze(),  # type: ignore[arg-type]
         chat=chat,
         callback_origins=TrustedOrigins.of(origins, TOKEN),
-        streaming=STREAMING,
+        turns=turns or TurnRuns(Stream(), entry_of),
     )
 
     @asynccontextmanager

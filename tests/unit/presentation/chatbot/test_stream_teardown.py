@@ -1,11 +1,10 @@
-"""승인이 뜨면 스트림이 거기서 끝나는가, 그리고 끊겨도 종료 이벤트가 나가는가.
+"""승인이 뜨면 사건 흐름이 거기서 끝나는가.
 
 예전에는 승인 요청 뒤에도 스트림이 살아서 답을 기다렸고, 이 파일은 「끊었을 때 그 대기가
 치워지는가」를 봤습니다. **이제 기다리는 자리 자체가 없습니다.** 승인 카드가 마지막
-프레임이고 재개는 다른 요청이 엽니다.
+사건이고 재개는 다른 요청이 엽니다.
 
-그래서 여기 남는 물음은 둘입니다 — 승인 뒤에 스트림이 실제로 닫히는가, 사건 하나 못 내고
-터져도 계약대로 끝나는가.
+사건 밖의 실패(락·DB)가 `error` 프레임으로 닫히는지는 `test_turn_runs.py` 가 봅니다.
 """
 
 from collections.abc import AsyncGenerator, AsyncIterator
@@ -16,6 +15,7 @@ import pytest
 from heymoa.application.dto.credentials import ToolCredentials
 from heymoa.application.dto.turn_events import (
     ApprovalRequested,
+    ApprovalResolved,
     TurnEvent,
     TurnFinished,
     TurnStarted,
@@ -30,14 +30,10 @@ from heymoa.domain.value_objects.approval import (
     ApprovalRequest,
     ApprovalResolution,
 )
-from heymoa.presentation.sse import frames
 
 CHAT_ID = "0HZX2K7M9Q4AE"
 APPROVAL_ID = "0K9GVJT2C4Q7F"
 OTHER_APPROVAL_ID = "0K9GVJT2C4Q8G"
-
-KEEPALIVE_SECONDS = 15.0
-"""배포와 같은 간격입니다. 이 파일은 keepalive 자체를 안 봅니다."""
 
 TURN = ChatTurn(chat_id=CHAT_ID, message="이슈 만들어 줘", workspace_id="ws-1")
 
@@ -84,7 +80,7 @@ class _StuckRunner(AgentRunner):
         try:
             yield _StuckSession(self.resumed)
         finally:
-            # 승인 프레임 뒤에 여기까지 와야 실행이 미아로 안 남습니다.
+            # 승인 사건 뒤에 여기까지 와야 실행이 미아로 안 남습니다.
             self.closed = True
 
     async def pending_approval(self, turn: ChatTurn) -> str | None:
@@ -102,28 +98,28 @@ def service(runner: _StuckRunner) -> ChatMessageService:
 
 
 @pytest.fixture
-def stream(service: ChatMessageService) -> AsyncIterator[str]:
-    return frames(service(TURN, ToolCredentials({})), KEEPALIVE_SECONDS)
+def stream(service: ChatMessageService) -> AsyncIterator[TurnEvent]:
+    return service(TURN, ToolCredentials({}))
 
 
-async def test_승인_요청이_흘러온다(stream: AsyncIterator[str]) -> None:
-    seen = [frame async for frame in stream]
+async def test_승인_요청이_흘러온다(stream: AsyncIterator[TurnEvent]) -> None:
+    seen = [event async for event in stream]
 
-    assert APPROVAL_ID in seen[-1]
+    assert isinstance(seen[-1], ApprovalRequested) and seen[-1].request.approval_id == APPROVAL_ID
 
 
-async def test_승인_요청이_스트림의_마지막_프레임이다(stream: AsyncIterator[str]) -> None:
+async def test_승인_요청이_마지막_사건이다(stream: AsyncIterator[TurnEvent]) -> None:
     """**여기가 이 파일의 요점입니다.** 붙잡고 있으면 사람이 자리를 뜬 시간이 그대로
     우리 쪽 자원 점유가 됩니다."""
-    seen = [frame async for frame in stream]
+    seen = [type(event) for event in [e async for e in stream]]
 
-    assert seen[-1].startswith("event: tool_approval_request\n")
+    assert seen == [TurnStarted, ApprovalRequested]
 
 
 async def test_승인_요청_뒤에_runner_세션이_닫힌다(
-    stream: AsyncIterator[str], runner: _StuckRunner
+    stream: AsyncIterator[TurnEvent], runner: _StuckRunner
 ) -> None:
-    """스트림이 끝났는데 실행이 안 닫히면 그래프 실행이 미아가 됩니다."""
+    """사건이 끝났는데 실행이 안 닫히면 그래프 실행이 미아가 됩니다."""
     async for _ in stream:
         pass
 
@@ -136,9 +132,9 @@ async def test_재개는_승인_확정을_먼저_흘린다(service: ChatMessageS
         TURN, ToolCredentials({}), ApprovalResolution(APPROVAL_ID, ApprovalDecision.APPROVED)
     )
 
-    seen = [frame async for frame in frames(events, KEEPALIVE_SECONDS)]
+    seen = [event async for event in events]
 
-    assert seen[0].startswith("event: tool_approval_resolved\n")
+    assert isinstance(seen[0], ApprovalResolved)
 
 
 async def test_재개가_결정을_실행으로_넘긴다(
@@ -147,7 +143,7 @@ async def test_재개가_결정을_실행으로_넘긴다(
     events = await service.resolve(
         TURN, ToolCredentials({}), ApprovalResolution(APPROVAL_ID, ApprovalDecision.REJECTED)
     )
-    async for _ in frames(events, KEEPALIVE_SECONDS):
+    async for _ in events:
         pass
 
     assert runner.resumed == [ApprovalDecision.REJECTED]
@@ -175,36 +171,3 @@ async def test_거절된_재개는_실행을_아예_안_건드린다() -> None:
         )
 
     assert runner.resumed == []
-
-
-class _BrokenRunner(AgentRunner):
-    """락이나 DB가 죽은 상황입니다. 사건 하나도 못 냅니다."""
-
-    @asynccontextmanager
-    async def session(
-        self, turn: ChatTurn, credentials: ToolCredentials
-    ) -> AsyncGenerator[AgentSession]:
-        raise RuntimeError("checkpoint DB가 죽었습니다")
-        yield  # pragma: no cover — 위에서 끝납니다
-
-    async def pending_approval(self, turn: ChatTurn) -> str | None:
-        return APPROVAL_ID
-
-
-async def test_사건_밖에서_터져도_error로_끝낸다() -> None:
-    """계약이 "종료 이벤트 없이 닫히면 위반"이라고 정한 자리입니다.
-
-    헤더가 이미 나가서 상태 코드로는 못 알립니다. 여기가 비면 server가 스트림을 실패로
-    처리하고 사용자는 이유를 못 봅니다.
-    """
-    service = ChatMessageService(_BrokenRunner(), _OpenLock())
-    seen = [frame async for frame in frames(service(TURN, ToolCredentials({})), KEEPALIVE_SECONDS)]
-
-    assert seen[-1].startswith("event: error\n")
-
-
-async def test_그_error에_계약의_코드가_실린다() -> None:
-    service = ChatMessageService(_BrokenRunner(), _OpenLock())
-    seen = [frame async for frame in frames(service(TURN, ToolCredentials({})), KEEPALIVE_SECONDS)]
-
-    assert '"code":"INTERNAL"' in seen[-1]

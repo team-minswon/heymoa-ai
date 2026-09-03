@@ -6,7 +6,7 @@ FastAPI + LangGraph, **내부 전용**. 브라우저는 절대 여기 직접 닿
 책임은 둘뿐이다:
 
 1. `POST /internal/v1/analyses`. 전사 전체를 받아 202로 끊고, 분석이 끝나면 heymoa-server로 callback
-2. `POST /internal/v1/agent-chats/{chatId}/messages`. LangGraph 루프를 SSE로 스트리밍
+2. `POST /internal/v1/agent-chats/{chatId}/messages`. 202로 끊고 LangGraph 루프의 프레임을 Valkey Stream `heymoa:turn:{turnId}` 에 쓴다
 
 ## 규칙 6개
 

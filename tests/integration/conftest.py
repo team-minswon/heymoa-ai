@@ -6,11 +6,13 @@
 
 import asyncio
 import json
+import time
 from collections.abc import AsyncIterator, Callable, Iterator, Sequence
 from typing import Any
 
 import httpx
 import pytest
+import redis.asyncio as valkey
 from fastapi import FastAPI
 from langchain_core.callbacks import AsyncCallbackManagerForLLMRun, CallbackManagerForLLMRun
 from langchain_core.language_models import BaseChatModel
@@ -18,24 +20,88 @@ from langchain_core.messages import AIMessage, AIMessageChunk, BaseMessage
 from langchain_core.outputs import ChatGenerationChunk
 from sqlalchemy import create_engine, text
 
-from heymoa.application.policies.runtime import StreamingPolicy
+from heymoa.application.identifiers.tsid import new_tsid
+from heymoa.infrastructure.persistence.turn_stream import cancel_key, stream_key
 from tests.doubles.assembly import FakeEmbeddings, test_app
-from tests.factories.policies import STREAMING
 
 OUR_NOTE = "0NOTE00000001"
 OUR_TEXT = "결제 모듈 리팩터링을 다음 스프린트에 넣기로 했습니다"
+
+TERMINAL = frozenset({"message_end", "error", "tool_approval_request"})
+"""ai 가 쓰는 종료 프레임입니다. 이 뒤로 이 조각은 아무것도 안 씁니다."""
+
+VALKEY_URL_KEY = "valkey_url"
+"""`chat_app` 이 앱에 남겨 두는 자리입니다. 프로덕션 코드는 이 키를 모릅니다 — 테스트가
+스트림을 되읽으려고 잡아두는 것입니다."""
+
+
+def new_turn_id() -> str:
+    """턴마다 스트림 키가 하나입니다. 같은 id 를 두 테스트가 쓰면 프레임이 섞입니다."""
+    return new_tsid().to_string()
+
+
+async def turn_frames(
+    app: FastAPI, turn_id: str, *, after: str | None = None, wait_seconds: float = 20.0
+) -> list[dict[str, Any]]:
+    """그 턴의 스트림을 종료 프레임까지 읽습니다. server 의 리더가 하는 일과 같습니다.
+
+    `after` 는 배타 커서입니다 — 재개 조각은 카드 뒤부터 읽어야 앞 조각의 카드를 종료로 안 봅니다.
+    """
+    deadline = time.monotonic() + wait_seconds
+    while True:
+        frames = await written_frames(app, turn_id, after=after)
+        if frames and frames[-1]["event"] in TERMINAL:
+            return frames
+        if time.monotonic() > deadline:
+            raise AssertionError(
+                f"종료 프레임이 안 왔습니다: {[frame['event'] for frame in frames]}"
+            )
+        await asyncio.sleep(0.02)
+
+
+async def written_frames(
+    app: FastAPI, turn_id: str, *, after: str | None = None
+) -> list[dict[str, Any]]:
+    """지금까지 쓰인 프레임입니다. 기다리지 않습니다."""
+    client = valkey.Redis.from_url(getattr(app.state, VALKEY_URL_KEY), decode_responses=True)
+    try:
+        return _decoded(await client.xrange(stream_key(turn_id), min=f"({after}" if after else "-"))
+    finally:
+        await client.aclose()
+
+
+async def cancel_turn(app: FastAPI, turn_id: str) -> None:
+    """server 가 중지할 때 세우는 키입니다."""
+    client = valkey.Redis.from_url(getattr(app.state, VALKEY_URL_KEY), decode_responses=True)
+    try:
+        await client.set(cancel_key(turn_id), "1", ex=600)
+    finally:
+        await client.aclose()
+
+
+def _decoded(entries: Any) -> list[dict[str, Any]]:
+    """엔트리 하나를 `{"event", "id", ...data}` 로 폅니다."""
+    return [
+        {"event": fields["event"], "id": entry_id, **json.loads(fields["data"])}
+        for entry_id, fields in entries or []
+    ]
+
+
+def entry_ms(entry_id: str) -> int:
+    """스트림 엔트리 id 의 앞자리가 Valkey 가 찍은 밀리초입니다."""
+    return int(entry_id.split("-", 1)[0])
 
 
 def chat_app(
     database_url: str,
     model: BaseChatModel,
     *,
+    valkey_url: str,
     server: httpx.AsyncBaseTransport | None = None,
     callback: httpx.AsyncBaseTransport | None = None,
     external: httpx.AsyncBaseTransport | None = None,
     embeddings: Any = None,
     analyzer: Any = None,
-    keepalive_seconds: float | None = None,
 ) -> FastAPI:
     """대역을 끼운 앱입니다. 배선은 `tests/doubles/assembly.py`가 갖습니다.
 
@@ -50,8 +116,9 @@ def chat_app(
         callback=callback,
         external=external,
         analyzer=analyzer,
-        streaming=_streaming(keepalive_seconds),
+        valkey_url=valkey_url,
     )
+    setattr(app.state, VALKEY_URL_KEY, valkey_url)
     return app
 
 
@@ -121,7 +188,7 @@ class TimedChatModel(BaseChatModel):
     잡아낼 시간 축이 없습니다.
 
     `script`는 `(지연초, 텍스트)` 목록입니다. 각 청크 **앞에** 그만큼 쉽니다. 첫 항목의
-    지연이 곧 "모델이 답하기까지 조용한 구간"이라 keepalive 검증에 씁니다.
+    지연이 곧 "모델이 답하기까지 조용한 구간"입니다.
 
     `_astream`을 직접 구현합니다. 동기 `_stream`만 두면 LangChain이 그것을 스레드로
     돌려서 `time.sleep`이 이벤트 루프 밖에서 자고, 우리가 재려는 것이 스트리밍 지연인지
@@ -239,10 +306,3 @@ class _Server:
                 "error": None,
             },
         )
-
-
-def _streaming(keepalive_seconds: float | None) -> StreamingPolicy:
-    """간격을 안 주면 배포와 같습니다. 15초를 실제로 기다리는 시험만 줄여 씁니다."""
-    if keepalive_seconds is None:
-        return STREAMING
-    return StreamingPolicy(keepalive_interval_seconds=keepalive_seconds)

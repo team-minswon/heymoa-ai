@@ -1,7 +1,7 @@
 """채팅 요청의 wire 포맷.
 
-**헤더가 나가기 전이라 400을 낼 수 있는 마지막 자리입니다.** 여기서 안 막으면 근거 없는
-답이 SSE로 나가고 server 로그에는 정상 턴으로 남습니다.
+**`202` 전이라 400을 낼 수 있는 마지막 자리입니다.** 여기서 안 막으면 근거 없는
+답이 스트림으로 나가고 server 로그에는 정상 턴으로 남습니다.
 
 `toolCredentials`는 이 모델이 마지막으로 문자열로 보는 자리입니다.
 """
@@ -23,6 +23,7 @@ def _request(**overrides: object) -> AgentChatMessageRequest:
         {
             "message": "지난주 배포 얘기 정리해 줘",
             "workspaceId": WORKSPACE_ID,
+            "turnId": "0K9TURN000001",
             **overrides,
         }
     )
@@ -84,9 +85,10 @@ def test_턴_id가_턴으로_실린다() -> None:
     assert _request(turnId="0K9TURN000001").to_turn(CHAT_ID).turn_id == "0K9TURN000001"
 
 
-def test_턴_id는_없어도_받는다() -> None:
-    """**eval이 server 없이 부릅니다.** 형식을 못 박으면 그쪽이 전부 400이 됩니다."""
-    assert _request().to_turn(CHAT_ID).turn_id == ""
+def test_턴_id가_비면_거절한다() -> None:
+    """스트림 키를 못 만듭니다. 형식은 안 봅니다 — 비었는지만 봅니다."""
+    with pytest.raises(ValidationError):
+        _request(turnId="")
 
 
 def test_자격증명은_값이_아니라_이름만_드러낸다() -> None:
