@@ -1,6 +1,15 @@
 name: CD
 
-# dev에 들어온 것을 EC2 heymoa-ai에 올립니다. 빌드는 EC2에서 합니다.
+# dev 에 들어온 것을 ECS Fargate 서비스 heymoa-ai 에 올립니다 (APP-552).
+#
+# 순서는 EC2 시절 deploy.sh 와 같습니다 — 이미지 → 마이그레이션 → 교체 → 프롬프트 등록.
+#   ① ARM64 이미지를 ECR 에 (커밋 SHA 태그. 저장소가 IMMUTABLE 이라 재실행은 건너뜁니다)
+#   ② task definition 에 그 이미지를 넣어 새 리비전을 등록합니다
+#   ③ 마이그레이션을 일회성 태스크로 돌립니다 — 서비스 CMD 에 안 넣습니다. 태스크가 늘면 동시에 돌아 서로를 밟습니다
+#   ④ 서비스를 새 리비전으로 갱신하고 안정될 때까지 기다립니다. 서킷 브레이커가 실패를 되돌립니다
+#   ⑤ 프롬프트를 등록합니다. 실패해도 앱은 안 되돌리고 배포만 실패로 보고합니다 (deploy.sh 와 같은 규칙)
+#
+# 정본은 deploy/ecs/task-definition.json 입니다. 환경변수·시크릿·헬스체크가 거기 있습니다.
 on:
   push:
     branches:
@@ -18,24 +27,121 @@ concurrency:
 
 env:
   AWS_REGION: ap-northeast-2
-  INSTANCE_ID: i-08691b15dcf1359d5
+  DEPLOY_ROLE: arn:aws:iam::110080810555:role/heymoa-ai-deploy-role
+  ECR_REPOSITORY: heymoa-ai
+  CLUSTER: heymoa
+  SERVICE: heymoa-ai
+  TASK_FAMILY: heymoa-ai
+  CONTAINER: heymoa-ai
+  # run-task 가 서비스와 같은 자리에 뜨게 합니다. 시크릿·RDS·Valkey SG 가 이 SG 를 허용합니다.
+  NETWORK: "awsvpcConfiguration={subnets=[subnet-0b7a79a21fbaf14df,subnet-0677c2d75152dc14a],securityGroups=[sg-089179d9e8038f959],assignPublicIp=ENABLED}"
 
 jobs:
   deploy:
-    name: Deploy to heymoa-ai
-    runs-on: ubuntu-latest
-    timeout-minutes: 25
+    name: Deploy to Fargate
+    # 🔴 ARM64 러너여야 합니다. 태스크 정의가 ARM64 라 x86 이미지는 exec format error 로 죽습니다.
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 30
 
     steps:
-      # 배포 명령이 `deploy/send.sh`에 있어서 받아야 합니다. 사람이 손으로 돌릴 때와
-      # 같은 것을 써야 한쪽만 고쳐진 채로 배포가 도는 일이 없습니다.
+      - name: Fail unless the runner is ARM64
+        run: |
+          arch="$(uname -m)"
+          if [ "${arch}" != "aarch64" ] && [ "${arch}" != "arm64" ]; then
+            echo "::error::ARM64 러너가 아닙니다 (${arch})."
+            exit 1
+          fi
+
       - uses: actions/checkout@v4
 
       - name: Assume AWS role
         uses: aws-actions/configure-aws-credentials@v4
         with:
-          role-to-assume: arn:aws:iam::110080810555:role/heymoa-ai-deploy-role
+          role-to-assume: ${{ env.DEPLOY_ROLE }}
           aws-region: ${{ env.AWS_REGION }}
 
-      - name: Deploy
-        run: ./deploy/send.sh
+      - name: Log in to ECR
+        id: ecr
+        uses: aws-actions/amazon-ecr-login@v2
+
+      - name: Skip the build if this commit already has an image
+        id: exists
+        run: |
+          if aws ecr describe-images --repository-name "${ECR_REPOSITORY}" --image-ids imageTag="${GITHUB_SHA}" >/dev/null 2>&1; then
+            echo "found=true" >> "${GITHUB_OUTPUT}"
+          else
+            echo "found=false" >> "${GITHUB_OUTPUT}"
+          fi
+
+      - name: Set up Buildx
+        if: steps.exists.outputs.found == 'false'
+        uses: docker/setup-buildx-action@v3
+
+      # provenance 를 끕니다. 켜면 태그 없는 attestation 이 같이 올라가고 수명주기 규칙이 그것을 지워 이미지가 깨집니다 (server 와 같은 이유).
+      - name: Build and push
+        if: steps.exists.outputs.found == 'false'
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: infra/Dockerfile
+          push: true
+          provenance: false
+          tags: ${{ steps.ecr.outputs.registry }}/${{ env.ECR_REPOSITORY }}:${{ github.sha }}
+
+      - name: Register the task definition
+        id: register
+        run: |
+          image="${{ steps.ecr.outputs.registry }}/${ECR_REPOSITORY}:${GITHUB_SHA}"
+          sed "s|IMAGE_PLACEHOLDER|${image}|" deploy/ecs/task-definition.json > next.json
+          rev="$(aws ecs register-task-definition --cli-input-json file://next.json --query 'taskDefinition.revision' --output text)"
+          echo "revision=${rev}" >> "${GITHUB_OUTPUT}"
+          echo "등록: ${TASK_FAMILY}:${rev} ← ${image}"
+
+      # 일회성 태스크 하나를 돌리고 exit code 를 그대로 돌려줍니다. ③ 과 ⑤ 가 같이 씁니다.
+      - name: Define run_once
+        run: |
+          cat > run_once.sh <<'EOF'
+          #!/usr/bin/env bash
+          set -euo pipefail
+          rev="$1"; shift
+          cmd="$(printf '"%s",' "$@")"; cmd="[${cmd%,}]"
+          task="$(aws ecs run-task --cluster "${CLUSTER}" --launch-type FARGATE \
+            --task-definition "${TASK_FAMILY}:${rev}" --network-configuration "${NETWORK}" \
+            --overrides "{\"containerOverrides\":[{\"name\":\"${CONTAINER}\",\"command\":${cmd}}]}" \
+            --query 'tasks[0].taskArn' --output text)"
+          echo "태스크: ${task}"
+          aws ecs wait tasks-stopped --cluster "${CLUSTER}" --tasks "${task}"
+          code="$(aws ecs describe-tasks --cluster "${CLUSTER}" --tasks "${task}" --query 'tasks[0].containers[0].exitCode' --output text)"
+          echo "exit=${code}"
+          [ "${code}" = "0" ]
+          EOF
+          chmod +x run_once.sh
+
+      - name: Run migrations
+        run: ./run_once.sh "${{ steps.register.outputs.revision }}" alembic upgrade head
+
+      - name: Update the service
+        run: |
+          aws ecs update-service --cluster "${CLUSTER}" --service "${SERVICE}" \
+            --task-definition "${TASK_FAMILY}:${{ steps.register.outputs.revision }}" \
+            --query 'service.deployments[0].{id:id,status:status}' --output json
+
+      # `wait services-stable` 은 실패해도 10분을 채웁니다. 배포 상태를 직접 봅니다.
+      - name: Wait for the deployment
+        run: |
+          for _ in $(seq 1 60); do
+            read -r state reason <<< "$(aws ecs describe-services --cluster "${CLUSTER}" --services "${SERVICE}" \
+              --query 'services[0].deployments[0].[rolloutState, rolloutStateReason]' --output text)"
+            echo "${state}: ${reason}"
+            case "${state}" in
+              COMPLETED) exit 0 ;;
+              FAILED) echo "::error::배포가 실패해 되돌아갔습니다: ${reason}"; exit 1 ;;
+            esac
+            sleep 10
+          done
+          echo "::error::10분 안에 안정되지 않았습니다"; exit 1
+
+      # 코드의 instruction 상수는 fallback 일 뿐입니다. 안 돌리면 Langfuse 의 옛 production 프롬프트가 이깁니다.
+      # 앱은 이미 새것이라 여기서 실패해도 되돌리지 않습니다. 배포만 실패로 보고합니다.
+      - name: Register prompts
+        run: ./run_once.sh "${{ steps.register.outputs.revision }}" python -m scripts.register_prompts
