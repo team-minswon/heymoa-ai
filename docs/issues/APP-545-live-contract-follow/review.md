@@ -31,3 +31,9 @@ plan.md 없이 시작한 이슈다(피어 세션이 어댑터 층부터 바로 �
 |---|---|---|
 | P1 blast | `recover_run` 이 GET 의 422 `CONTEXT_APPLY_INVALID` 를 REJECTED_INVALID 종결로 번역. 회수 계약의 응답은 200·404·401 뿐이라 계약 위반을 배치 포기로 삼킴 | **수용.** 회수에서 `terminal_result` 호출을 빼고 `read_success` 가 lane 을 세운다 |
 | P2 local | `RunBody.rejection_reason = None` 기본값이 필드 누락을 허용 | **수용.** 기본값 제거. null 가능하지만 필수 |
+
+## 회차 4 — HEAD `b5ec237c` — 범위: 전체(pro-45 대비), 관문
+
+남은 P1·P2: **0**. 리뷰어가 새 실시간 계약 경로의 단위 테스트 207건을 직접 돌려 확인했다.
+
+**병합 관문 통과.** 회차가 셋을 넘은 이유: 세 회차가 각각 다른 자리(RESOLVE 파생 → deltas 합계 → 회수 GET)의 서버 계약 위반이었고 같은 자리의 재귀는 없었다.
