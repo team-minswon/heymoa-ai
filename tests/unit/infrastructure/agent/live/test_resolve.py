@@ -115,3 +115,14 @@ def test_의미_단위가_상한이면_포화다() -> None:
     result = _resolve(Parsed("", creates, (), ()))
 
     assert (result.semantic_unit_count, result.semantic_unit_saturated) == (POLICY.max_deltas, True)
+
+
+def test_변경과_drop_의_합이_서버_상한을_넘지_않는다() -> None:
+    """서버는 `deltas + drops` 합계가 7 을 넘으면 전체를 거절합니다 (`ApplyLimits.MAX_DELTAS`).
+
+    변경 7 에 drop 을 얹어 8 로 보내면 유효한 변경 7 까지 잃습니다. 넘치는 drop 은 요청에서 뺍니다.
+    """
+    creates = tuple(_create(f"명제 {i}") for i in range(POLICY.max_deltas + 1))
+    result = _resolve(Parsed("", creates, (), ()))
+
+    assert (len(result.changes), len(result.drops)) == (POLICY.max_deltas, 0)

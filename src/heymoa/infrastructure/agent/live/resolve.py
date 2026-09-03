@@ -4,7 +4,7 @@ from dataclasses import dataclass
 from typing import Protocol
 
 from heymoa.application.dto.json_value import JsonValue
-from heymoa.application.dto.live import CitedLine, Dropped, ModelInput, ProposalOutput
+from heymoa.application.dto.live import Change, CitedLine, Dropped, ModelInput, ProposalOutput
 from heymoa.application.dto.live_context import ClassificationResult
 from heymoa.application.interfaces.live.tokenizer import TokenCodec
 from heymoa.application.policies.classification import ClassificationPolicy
@@ -42,7 +42,7 @@ def resolve_output(
 ) -> ClassificationResult:
     read = _read_outputs(parsed)
     derived = derive_changes(model_input, read.outputs, tokenizer, policy)
-    drops = (*derived.drops, *read.malformed)
+    drops = _within_delta_limit(derived.changes, (*derived.drops, *read.malformed), policy)
     raw_count = len(read.outputs) + len(read.malformed)
     return ClassificationResult(
         model_input=model_input,
@@ -60,6 +60,16 @@ def resolve_output(
         shortlist_version=versions.shortlist_version,
         analysis=parsed.analysis,
     )
+
+
+def _within_delta_limit(
+    changes: tuple[Change, ...], drops: tuple[Dropped, ...], policy: ClassificationPolicy
+) -> tuple[Dropped, ...]:
+    """서버는 `deltas + drops` 합계를 7 로 제한합니다 (`ApplyLimits.MAX_DELTAS`). 변경은 이미
+    의미 단위 예산 안이므로 넘치는 것은 drop 뿐이고, 앞에서부터 남깁니다. 잘린 drop 은 서버
+    기록에서 빠질 뿐 변경은 잃지 않습니다 — 넘겨 보내면 서버가 전체를 거절해 변경까지 잃습니다."""
+    room = max(0, policy.max_deltas - len(changes))
+    return drops[:room]
 
 
 def _read_outputs(parsed: Parsed) -> _Read:
