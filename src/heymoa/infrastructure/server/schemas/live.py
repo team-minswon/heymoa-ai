@@ -124,4 +124,4 @@ class RunBody(StrictServerBody):
     applied_operation_count: Annotated[NonNegativeInt64Wire, Field(le=7)]
     applied_semantic_unit_count: Annotated[NonNegativeInt64Wire, Field(le=7)]
     applied_at: AwareDatetime | None
-    rejection_reason: str | None = None
+    rejection_reason: str | None

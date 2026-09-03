@@ -475,21 +475,24 @@ async def test_recovery의_409는_계약_밖이_아니라_요청_거부입니다
         )
 
 
-async def test_recovery는_거절된_run의_422를_REJECTED_INVALID로_복원합니다() -> None:
-    """거절된 run 의 회수는 PUT 과 같은 422 입니다."""
+async def test_recovery의_422는_거절이_아니라_계약_차단입니다() -> None:
+    """422 는 PUT 에만 있는 코드입니다. 회수의 거절은 200 본문으로 옵니다."""
     context, _ = _context(_reply(error_response("CONTEXT_APPLY_INVALID"), 422))
 
-    result = await context.recover_run(
-        parse_tsid(NOTE_ID),
-        run_key=RUN_KEY,
-        expected_payload_hash=PAYLOAD_HASH,
-    )
+    with pytest.raises(LiveContractError):
+        await context.recover_run(
+            parse_tsid(NOTE_ID), run_key=RUN_KEY, expected_payload_hash=PAYLOAD_HASH
+        )
 
-    assert result is not None
-    assert (result.status, result.failure) == (
-        ApplyStatus.REJECTED_INVALID,
-        "CONTEXT_APPLY_INVALID",
-    )
+
+async def test_run_응답에_rejectionReason_이_없으면_계약_차단입니다() -> None:
+    """계약상 null 일 수는 있어도 빠질 수는 없는 필드입니다."""
+    body = apply_response("APPLIED")
+    del body["data"]["rejectionReason"]
+    context, _ = _context(_reply(body))
+
+    with pytest.raises(LiveContractError):
+        await context.apply_run(parse_tsid(NOTE_ID), run_key=RUN_KEY, payload=PAYLOAD)
 
 
 @pytest.mark.parametrize(

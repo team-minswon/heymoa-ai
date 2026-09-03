@@ -220,9 +220,8 @@ class HttpLiveClient(LiveSource, LiveRuns):
         if response.status_code == 404:
             require_error_code(response, path, "CONTEXT_RUN_NOT_FOUND")
             return None
-        terminal = terminal_result(response, path)
-        if terminal is not None:
-            return terminal
+        # 회수의 거절은 422 가 아니라 200 본문으로 옵니다. 422 는 PUT 에만 있는 코드라 여기서는
+        # 계약 위반이고, 아래 read_success 가 lane 을 세웁니다.
         body = read_success(
             response,
             path,
