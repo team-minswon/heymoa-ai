@@ -6,6 +6,7 @@ from heymoa.infrastructure.config.settings import (
     ObservabilitySettings,
     RuntimeSettings,
     ServerSettings,
+    StreamSettings,
 )
 
 __all__ = ["Settings"]
@@ -20,6 +21,7 @@ class Settings:
     server: ServerSettings
     runtime: RuntimeSettings
     observability: ObservabilitySettings
+    stream: StreamSettings
 
     @classmethod
     def from_env(cls) -> "Settings":
@@ -29,4 +31,5 @@ class Settings:
             server=ServerSettings(),
             runtime=RuntimeSettings(),
             observability=ObservabilitySettings(),
+            stream=StreamSettings(),
         )

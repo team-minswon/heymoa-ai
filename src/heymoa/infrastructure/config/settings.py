@@ -22,6 +22,7 @@ __all__ = [
     "ObservabilitySettings",
     "RuntimeSettings",
     "ServerSettings",
+    "StreamSettings",
 ]
 
 DEFAULT_DATABASE_URL = "postgresql+psycopg://heymoa:heymoa@localhost:5432/heymoa_ai"
@@ -105,6 +106,20 @@ class ServerSettings(EnvSettings):
             part.strip() for part in self.trusted_callback_origins.split(",") if part.strip()
         )
         return listed or (self.base_url,)
+
+
+class StreamSettings(EnvSettings):
+    """턴 프레임을 쓰는 Valkey 입니다. server 와 같은 클러스터를 봅니다."""
+
+    url: str = Field(default="redis://localhost:6379/0", alias="VALKEY_URL")
+    """운영은 `rediss://` (ElastiCache TLS). 비밀번호는 URL 에 안 넣습니다 — 로그에 남습니다."""
+
+    password: SecretStr = Field(default=SecretStr(""), alias="VALKEY_PASSWORD")
+    ttl_seconds: int = Field(default=600, gt=0, alias="TURN_STREAM_TTL_SECONDS")
+    """스트림의 수명입니다. 프레임을 쓸 때마다 다시 겁니다. server 의 취소 키와 같은 값입니다."""
+
+    maxlen: int = Field(default=20_000, gt=0, alias="TURN_STREAM_MAXLEN")
+    """`MAXLEN ~`. 상한이 아니라 안전밸브입니다."""
 
 
 class RuntimeSettings(EnvSettings):
