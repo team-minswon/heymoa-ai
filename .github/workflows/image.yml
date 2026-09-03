@@ -1,0 +1,86 @@
+name: Image
+
+# dev·main 에 들어온 커밋마다 ARM64 이미지를 ECR 에 올립니다 (APP-552). **배포는 여기서 안 합니다** —
+# 나가는 것은 `deploy.yml` 을 사람이 눌러야 합니다. heymoa-server 와 같은 모양입니다.
+#
+# 저장소가 IMMUTABLE 이라 같은 SHA 를 두 번 올리면 실패합니다. 재실행이 그 모양이라 미리 보고 건너뜁니다 —
+# 커밋 하나에 이미지 하나라는 것이 되돌리기의 근거입니다.
+on:
+  push:
+    branches:
+      - dev
+      - main
+  workflow_dispatch:
+
+permissions:
+  id-token: write # OIDC. 저장된 AWS 키가 없습니다
+  contents: read
+
+concurrency:
+  group: image-${{ github.sha }}
+  cancel-in-progress: false
+
+env:
+  AWS_REGION: ap-northeast-2
+  DEPLOY_ROLE: arn:aws:iam::110080810555:role/heymoa-ai-deploy-role
+  ECR_REPOSITORY: heymoa-ai
+
+jobs:
+  image:
+    name: Build and push to ECR
+    # 🔴 ARM64 러너여야 합니다. 태스크 정의가 ARM64 라 x86 이미지는 exec format error 로 죽습니다.
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 20
+
+    steps:
+      - name: Fail unless the runner is ARM64
+        run: |
+          arch="$(uname -m)"
+          if [ "${arch}" != "aarch64" ] && [ "${arch}" != "arm64" ]; then
+            echo "::error::ARM64 러너가 아닙니다 (${arch})."
+            exit 1
+          fi
+
+      - uses: actions/checkout@v4
+
+      - name: Assume AWS role
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ env.DEPLOY_ROLE }}
+          aws-region: ${{ env.AWS_REGION }}
+
+      - name: Log in to ECR
+        id: ecr
+        uses: aws-actions/amazon-ecr-login@v2
+
+      - name: Skip if this commit already has an image
+        id: exists
+        run: |
+          if aws ecr describe-images --repository-name "${ECR_REPOSITORY}" --image-ids imageTag="${GITHUB_SHA}" >/dev/null 2>&1; then
+            echo "이미 있습니다: ${GITHUB_SHA}"
+            echo "found=true" >> "${GITHUB_OUTPUT}"
+          else
+            echo "found=false" >> "${GITHUB_OUTPUT}"
+          fi
+
+      - name: Set up Buildx
+        if: steps.exists.outputs.found == 'false'
+        uses: docker/setup-buildx-action@v3
+
+      # provenance 를 끕니다. 켜면 태그 없는 attestation 이 같이 올라가고 수명주기 규칙이 그것을 지워 이미지가 깨집니다.
+      - name: Build and push
+        if: steps.exists.outputs.found == 'false'
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: infra/Dockerfile
+          push: true
+          provenance: false
+          tags: ${{ steps.ecr.outputs.registry }}/${{ env.ECR_REPOSITORY }}:${{ github.sha }}
+
+      - name: Summary
+        run: |
+          echo "### 이미지" >> "${GITHUB_STEP_SUMMARY}"
+          echo '```' >> "${GITHUB_STEP_SUMMARY}"
+          echo "${{ steps.ecr.outputs.registry }}/${ECR_REPOSITORY}:${GITHUB_SHA}" >> "${GITHUB_STEP_SUMMARY}"
+          echo '```' >> "${GITHUB_STEP_SUMMARY}"
