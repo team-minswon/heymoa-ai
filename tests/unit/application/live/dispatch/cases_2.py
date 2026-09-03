@@ -106,7 +106,7 @@ async def test_retry_snapshot이_바뀌어도_runKey를_유지하고_final_snaps
 
     assert run_keys.calls == 1
     assert classifier.calls == [(_snapshot(), RUN.to_string()), (changed, RUN.to_string())]
-    assert writer.calls == [(changed, _result(), RUN.to_string(), NOW, COMPLETED)]
+    assert writer.calls == [(changed, _result())]
     assert runs.apply_calls == [(NOTE, RUN.to_string(), PAYLOAD)]
 
 

@@ -1,6 +1,6 @@
 from datetime import UTC
 
-from heymoa.application.dto.live import LiveSnapshot, Proposal, Utterance
+from heymoa.application.dto.live import LiveSnapshot, Proposal, SnapshotValidationError, Utterance
 from heymoa.application.dto.live.segments import CommittedSegment
 from heymoa.application.identifiers.tsid import Tsid, parse_tsid, validate_tsid_wire
 from heymoa.application.interfaces.live.errors import LiveContractError
@@ -16,9 +16,7 @@ __all__ = [
     "to_committed_segment",
     "to_wire_tsid",
     "parse_wire_tsid",
-    "to_proposal",
     "to_snapshot",
-    "to_utterance",
     "validate_boundary",
 ]
 
@@ -59,7 +57,7 @@ def to_committed_segment(body: CommittedSegmentBody, path: str) -> CommittedSegm
     )
 
 
-def to_utterance(body: TranscriptSegmentBody, path: str) -> Utterance:
+def _to_utterance(body: TranscriptSegmentBody, path: str) -> Utterance:
     """snapshot 의 발화 한 줄을 표준 모양으로 옮깁니다. 앞 맥락이든 이번 배치든 같습니다."""
     return Utterance(
         segment_id=parse_wire_tsid(body.segment_id, path),
@@ -69,7 +67,7 @@ def to_utterance(body: TranscriptSegmentBody, path: str) -> Utterance:
     )
 
 
-def to_proposal(body: ProposalHeadBody, path: str) -> Proposal:
+def _to_proposal(body: ProposalHeadBody, path: str) -> Proposal:
     """명제의 현재 판을 표준 모양으로 옮깁니다. `closeReason` 은 계약의 것이라 여기서 끝납니다."""
     return Proposal(
         id=parse_wire_tsid(body.proposal_id, path),
@@ -92,8 +90,17 @@ def to_snapshot(
             기본값을 두지 않습니다 — 안 넘기는 호출자가 생기면 드러나야 합니다.
 
     Raises:
-        SnapshotValidationError: 응답이 분류의 불변식을 어길 때. `LiveSnapshot` 이 올립니다.
+        LiveContractError: 응답이 스냅샷의 불변식을 어길 때.
     """
+    try:
+        return _to_live_snapshot(body, path, context_from_sequence)
+    except SnapshotValidationError as error:
+        raise LiveContractError(f"{path}: {error}") from error
+
+
+def _to_live_snapshot(
+    body: SnapshotBody, path: str, context_from_sequence: int | None
+) -> LiveSnapshot:
     return LiveSnapshot(
         note_id=parse_wire_tsid(body.note_id, path),
         meeting_ended=body.meeting_ended,
@@ -102,9 +109,9 @@ def to_snapshot(
         from_sequence=body.batch.from_sequence,
         to_sequence=body.batch.to_sequence,
         context_from_sequence=context_from_sequence,
-        window=tuple(to_utterance(item, path) for item in body.before_sequence),
-        batch=tuple(to_utterance(item, path) for item in body.batch.segments),
-        proposals=tuple(to_proposal(item, path) for item in body.proposals),
+        window=tuple(_to_utterance(item, path) for item in body.before_sequence),
+        batch=tuple(_to_utterance(item, path) for item in body.batch.segments),
+        proposals=tuple(_to_proposal(item, path) for item in body.proposals),
     )
 
 

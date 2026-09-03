@@ -27,7 +27,7 @@ async def test_한_runKey로_PREPARED를_저장한_뒤_apply하고_watermark를_
     assert run_keys.calls == 1
     run_wire = RUN.to_string()
     assert classifier.calls == [(_snapshot(), run_wire)]
-    assert writer.calls == [(_snapshot(), _result(), run_wire, NOW, COMPLETED)]
+    assert writer.calls == [(_snapshot(), _result())]
     assert runs.apply_calls == [(NOTE, run_wire, PAYLOAD)]
     _assert_committed_success(repository)
     assert deadlines.calls == [8.0]

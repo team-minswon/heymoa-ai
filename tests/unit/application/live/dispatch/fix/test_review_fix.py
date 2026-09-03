@@ -8,11 +8,9 @@ from tests.doubles.live_context import (
 )
 from tests.unit.application.live.dispatch.data import (
     NOTE,
-    NOW,
     PAYLOAD,
     RUN,
     _attempt,
-    _Clock,
     _result,
     _snapshot,
 )
@@ -27,22 +25,6 @@ from heymoa.application.dto.live.dispatch import (
 )
 from heymoa.application.dto.live.segments import SegmentPage
 from heymoa.domain.value_objects.live_dispatch import ApplyStatus, AttemptStatus, LaneStatus
-
-
-async def test_run_timestamp는_payload_전에_millisecond로_절삭합니다() -> None:
-    started = NOW.replace(microsecond=123456)
-    completed = NOW.replace(microsecond=654321)
-    writer = FakeApplyRequestWriter(PAYLOAD)
-
-    await _service(
-        writer=writer,
-        clock=_Clock(NOW, started, completed),
-    ).tick()
-
-    assert writer.calls[0][3:] == (
-        started.replace(microsecond=123000),
-        completed.replace(microsecond=654000),
-    )
 
 
 @pytest.mark.parametrize(

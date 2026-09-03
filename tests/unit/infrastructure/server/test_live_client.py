@@ -232,6 +232,17 @@ async def test_snapshot의_beforeSequence가_요청한_context_연속범위가_�
         await context.load_snapshot(parse_tsid(NOTE_ID), from_sequence=2, to_sequence=2)
 
 
+async def test_snapshot의_불변식_위반은_계약_차단으로_옮깁니다() -> None:
+    body = deepcopy(SNAPSHOT)
+    body["data"]["proposals"].append(deepcopy(body["data"]["proposals"][0]))
+    context, _ = _context(_reply(body))
+
+    with pytest.raises(LiveContractError) as caught:
+        await context.load_snapshot(parse_tsid(NOTE_ID), from_sequence=2, to_sequence=2)
+
+    assert type(caught.value.__cause__).__name__ == "SnapshotValidationError"
+
+
 async def test_apply는_canonical_bytes를_재직렬화하지_않고_content로_보냅니다() -> None:
     context, seen = _context(_reply(apply_response()))
 

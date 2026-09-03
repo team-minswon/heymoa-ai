@@ -29,8 +29,9 @@ from heymoa.application.interfaces.live.tokenizer import TokenCodec
 from heymoa.application.interfaces.proposal_index import ShortlistIndex, ShortlistProbe
 from heymoa.application.policies.classification import ClassificationPolicy
 from heymoa.application.policies.nodes import NodeSpec
+from heymoa.application.services.live.proposal_budget import validate_proposals
 from heymoa.application.services.live.retrieval import build_retrieval_query, retrieve_proposals
-from heymoa.infrastructure.agent.live.inputs.context import build_model_input, validate_proposals
+from heymoa.infrastructure.agent.live.inputs.context import build_model_input
 from heymoa.infrastructure.agent.live.inputs.render import render_model_input
 from heymoa.infrastructure.agent.live.inputs.vectors import QueryVectors
 from heymoa.infrastructure.agent.live.model_io.invoke import cache_key, invoke_json

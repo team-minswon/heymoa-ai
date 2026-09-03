@@ -6,8 +6,8 @@ from tsidpy import TSID
 from heymoa.application.dto.live import LiveSnapshot, Proposal, Utterance
 from heymoa.application.identifiers.tsid import Tsid, parse_tsid
 from heymoa.application.policies.classification import ClassificationPolicy
+from heymoa.application.services.live.proposal_budget import validate_proposals
 from heymoa.domain.value_objects.proposal import ProposalKind, ProposalStatus
-from heymoa.infrastructure.agent.live.inputs.context import validate_proposals
 from heymoa.infrastructure.llm.tokenizer import TiktokenCodec
 from tests.evaluation.live_context._case_contract.primitives import (
     dict_,
@@ -112,7 +112,7 @@ def _segments(
 
 
 def _candidate(value: object, case_id: str) -> tuple[int, Proposal]:
-    """(ordinal, 명제). ordinal 은 주석이 자리 번호로 쓰므로 순서를 정하는 데만 씁니다."""
+    """(ordinal, 명제). ordinal 은 채점표가 자리 번호로 쓰므로 순서를 정하는 데만 씁니다."""
     item = dict_(value, "candidate")
     keys(
         item,

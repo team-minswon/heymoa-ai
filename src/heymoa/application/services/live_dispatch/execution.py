@@ -339,14 +339,8 @@ class AttemptExecutor:
         try:
             in_flight.current = self._outcomes.timeout_retry_transition(pending)
             with timings.measure("payload_prepare_ms", self._monotonic):
-                prepared = await self._writer.write(
-                    snapshot,
-                    classified.result,
-                    run_key=pending.run_key.to_string(),
-                    run_started_at=classified.started_at,
-                    run_completed_at=classified.completed_at,
-                )
-            return pending.as_prepared(snapshot, prepared)
+                prepared = await self._writer.write(snapshot, classified.result)
+            return pending.as_prepared(prepared)
         except TimeoutError:
             raise
         except Exception as error:  # noqa: BLE001

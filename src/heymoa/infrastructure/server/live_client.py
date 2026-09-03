@@ -157,14 +157,8 @@ class HttpLiveClient(LiveSource, LiveRuns):
         ).data
         if body.note_id != note_wire:
             raise LiveContractError(f"{path}: 응답 noteId가 요청과 다릅니다")
-        validate_boundary(path, body.meeting_ended, body.boundary_sequence, body.max_sequence)
-        batch = body.batch
-        sequences = tuple(item.sequence for item in batch.segments)
-        expected = tuple(range(from_sequence, to_sequence + 1))
-        if (batch.from_sequence, batch.to_sequence) != (from_sequence, to_sequence):
+        if (body.batch.from_sequence, body.batch.to_sequence) != (from_sequence, to_sequence):
             raise LiveContractError(f"{path}: 응답 batch 범위가 요청과 다릅니다")
-        if sequences != expected or to_sequence > body.max_sequence:
-            raise LiveContractError(f"{path}: 응답 batch sequence가 계약과 다릅니다")
         before_sequences = tuple(item.sequence for item in body.before_sequence)
         expected_before = (
             tuple(range(context_from_sequence, from_sequence))
@@ -173,8 +167,6 @@ class HttpLiveClient(LiveSource, LiveRuns):
         )
         if before_sequences != expected_before:
             raise LiveContractError(f"{path}: 응답 beforeSequence 범위가 요청과 다릅니다")
-        if body.boundary_sequence is not None and to_sequence > body.boundary_sequence:
-            raise LiveContractError(f"{path}: snapshot이 종료 경계를 넘었습니다")
         return to_snapshot(body, path, context_from_sequence=context_from_sequence)
 
     async def apply_run(self, note_id: Tsid, *, run_key: str, payload: bytes) -> ApplyResult:

@@ -1,5 +1,3 @@
-from datetime import datetime
-
 from heymoa.application.dto.live import ClassificationResult, LiveSnapshot
 from heymoa.application.dto.live.dispatch import (
     ApplyResult,
@@ -75,18 +73,10 @@ class FakeLiveRuns(LiveRuns):
 class FakeApplyRequestWriter(ApplyRequestWriter):
     def __init__(self, payload: bytes) -> None:
         self.payload = payload
-        self.calls: list[tuple[LiveSnapshot, ClassificationResult, str, datetime, datetime]] = []
+        self.calls: list[tuple[LiveSnapshot, ClassificationResult]] = []
 
-    async def write(
-        self,
-        snapshot: LiveSnapshot,
-        result: ClassificationResult,
-        *,
-        run_key: str,
-        run_started_at: datetime,
-        run_completed_at: datetime,
-    ) -> bytes:
-        self.calls.append((snapshot, result, run_key, run_started_at, run_completed_at))
+    async def write(self, snapshot: LiveSnapshot, result: ClassificationResult) -> bytes:
+        self.calls.append((snapshot, result))
         return self.payload
 
 

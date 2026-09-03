@@ -6,12 +6,10 @@
 
 from unicodedata import normalize
 
-from heymoa.application.dto.live import LiveSnapshot, ModelInput, Proposal, Utterance
-from heymoa.application.dto.live.snapshot import SnapshotValidationError
+from heymoa.application.dto.live import LiveSnapshot, ModelInput, Utterance
 from heymoa.application.interfaces.live.tokenizer import TokenCodec
-from heymoa.application.policies.classification import ClassificationPolicy
 
-__all__ = ["build_model_input", "validate_proposals"]
+__all__ = ["build_model_input"]
 
 
 def build_model_input(
@@ -25,25 +23,6 @@ def build_model_input(
     window = _window_utterances(snapshot.window, tokenizer, max_window_tokens)
     batch = tuple(_normalized(utterance) for utterance in snapshot.batch)
     return ModelInput(window, batch, ())
-
-
-def validate_proposals(
-    proposals: tuple[Proposal, ...], tokenizer: TokenCodec, policy: ClassificationPolicy
-) -> None:
-    """명제 본문이 렌더 예산 안인지 봅니다. 스냅샷 불변식이 아니라 정책 값이라 여기 있습니다.
-
-    Raises:
-        SnapshotValidationError: 본문이 비었거나 NFC 가 아니거나 예산을 넘을 때.
-    """
-    for proposal in proposals:
-        content = normalize("NFC", proposal.content)
-        if (
-            not content
-            or content != proposal.content
-            or len(content) > policy.max_candidate_codepoints
-            or tokenizer.size_of(content) > policy.max_candidate_tokens
-        ):
-            raise SnapshotValidationError("명제 content가 허용 범위를 벗어났습니다")
 
 
 def _window_utterances(

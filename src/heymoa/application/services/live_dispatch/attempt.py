@@ -3,7 +3,6 @@
 from dataclasses import dataclass
 
 from heymoa.application.dto.live.dispatch import PreparedAttempt
-from heymoa.application.dto.live.snapshot import LiveSnapshot
 from heymoa.application.identifiers.tsid import Tsid
 from heymoa.domain.value_objects.live_dispatch import AttemptStatus
 
@@ -79,7 +78,7 @@ class PendingAttempt:
             self.failure,
         )
 
-    def as_prepared(self, snapshot: LiveSnapshot, payload: bytes) -> PreparedAttempt:
+    def as_prepared(self, payload: bytes) -> PreparedAttempt:
         return PreparedAttempt(
             self.run_key,
             self.note_id,

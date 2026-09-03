@@ -2,7 +2,6 @@
 
 import json
 from collections.abc import Sequence
-from datetime import datetime
 
 from heymoa.application.dto.live import (
     Change,
@@ -21,27 +20,7 @@ type WireObject = dict[str, object]
 
 
 class JsonApplyRequestWriter(ApplyRequestWriter):
-    async def write(
-        self,
-        snapshot: LiveSnapshot,
-        result: ClassificationResult,
-        *,
-        run_key: str,
-        run_started_at: datetime,
-        run_completed_at: datetime,
-    ) -> bytes:
-        """한 주기의 판정을 apply 요청 바이트로 적습니다.
-
-        Args:
-            snapshot: 이 주기가 읽은 스냅샷. 배치 구간 `from_sequence`·`to_sequence` 만 씁니다.
-            result: 파생된 변경과 탈락. `changes`·`drops` 만 씁니다.
-            run_key: 계약이 받지 않아 버립니다. port 시그니처 때문에 남아 있습니다.
-            run_started_at: 위와 같습니다.
-            run_completed_at: 위와 같습니다.
-
-        Returns:
-            서버에 그대로 보낼 UTF-8 JSON 바이트.
-        """
+    async def write(self, snapshot: LiveSnapshot, result: ClassificationResult) -> bytes:
         return build_apply_request(
             from_sequence=snapshot.from_sequence,
             to_sequence=snapshot.to_sequence,

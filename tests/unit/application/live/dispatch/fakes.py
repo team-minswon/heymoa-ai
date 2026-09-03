@@ -75,16 +75,8 @@ class _ScriptedWriter(FakeApplyRequestWriter):
         super().__init__(PAYLOAD)
         self.steps = steps
 
-    async def write(
-        self,
-        snapshot: LiveSnapshot,
-        result: ClassificationResult,
-        *,
-        run_key: str,
-        run_started_at: datetime,
-        run_completed_at: datetime,
-    ) -> bytes:
-        self.calls.append((snapshot, result, run_key, run_started_at, run_completed_at))
+    async def write(self, snapshot: LiveSnapshot, result: ClassificationResult) -> bytes:
+        self.calls.append((snapshot, result))
         return _take(self.steps)
 
 

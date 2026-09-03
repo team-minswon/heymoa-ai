@@ -26,7 +26,7 @@ __all__ = ["Cycle", "ReplayReport", "Utterance", "replay_session"]
 
 _EPOCH = datetime(2026, 1, 1, tzinfo=UTC)
 _WINDOW_SEGMENTS = 40
-"""앞 맥락으로 실어 보낼 직전 segment 수입니다. build_context 가 300 tok 로 다시 자릅니다."""
+"""앞 맥락으로 실어 보낼 직전 segment 수입니다. `build_model_input` 이 300 토큰으로 다시 자릅니다."""
 
 
 @dataclass(frozen=True, slots=True)
