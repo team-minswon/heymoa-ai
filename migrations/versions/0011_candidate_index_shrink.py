@@ -1,15 +1,18 @@
-"""후보 색인에서 스냅샷이 실어 오는 칸을 걷고 임베딩 출처를 남긴다.
+"""후보 색인에 임베딩 출처를 남기고, 스냅샷 사본 칸은 새 앱이 안 써도 되게 기본값을 준다.
+
+사본 칸(`revision`·`kind`·`status`·`evidence`…) 삭제는 **다음 배포의 후속 마이그레이션**이다.
+`deploy.sh` 가 컨테이너 교체 전에 upgrade 를 돌리고 실패하면 앱만 되돌리므로, 같은 배포에서
+지우면 옛 앱이 없는 칸을 읽는다 (`deploy/README.md`). 이 배포는 새 앱의 INSERT 가 NOT NULL 에
+막히지 않게 기본값만 준다.
 
 Revision ID: 0011
 Revises: 0010
 """
 
 from collections.abc import Sequence
-from typing import Any
 
 import sqlalchemy as sa
 from alembic import op
-from sqlalchemy.dialects.postgresql import ARRAY, JSONB
 
 revision: str = "0011"
 down_revision: str | None = "0010"
@@ -20,35 +23,9 @@ _TABLE = "candidate_index"
 
 _EMBEDDING_STATUSES = ("PENDING", "EMBEDDED", "ABANDONED")
 _ABANDONED_KEY = "embedding_abandoned"
-_CANDIDATE_STATUSES = ("OPEN", "CLOSED")
 
-
-def _derived_columns() -> tuple[sa.Column[Any], ...]:
-    """스냅샷이 매 주기 실어 오는 사본입니다.
-
-    되돌릴 때 값이 아니라 **모양만** 복구합니다 — 후보의 정본은 server 이고 이 표는
-    파생이라, 다음 피드 페이지가 채웁니다.
-    """
-    return (
-        sa.Column("revision", sa.BigInteger(), nullable=False, server_default="1"),
-        sa.Column("kind", sa.String(16), nullable=False, server_default="FACT"),
-        sa.Column("status", sa.String(8), nullable=False, server_default="OPEN"),
-        sa.Column("close_reason", sa.String(16), nullable=True),
-        sa.Column(
-            "evidence_sequences", ARRAY(sa.BigInteger()), nullable=False, server_default="{}"
-        ),
-        sa.Column("evidence", JSONB(), nullable=False, server_default="[]"),
-        sa.Column("metadata", JSONB(), nullable=False, server_default="{}"),
-    )
-
-
-def _derived_constraints() -> tuple[tuple[str, str], ...]:
-    """0009 가 사본 칸에 걸었던 제약입니다. 칸과 같이 사라지고 같이 돌아옵니다."""
-    statuses = ", ".join(repr(status) for status in _CANDIDATE_STATUSES)
-    return (
-        (f"ck_{_TABLE}_status", f"status IN ({statuses})"),
-        (f"ck_{_TABLE}_revision", "revision >= 1"),
-    )
+# 0009 가 NOT NULL 로 만든 사본 칸과, 새 앱이 안 채워도 되게 줄 기본값입니다.
+_COPIED_COLUMN_DEFAULTS = (("revision", "1"), ("kind", "'FACT'"), ("status", "'OPEN'"))
 
 
 def upgrade() -> None:
@@ -70,17 +47,13 @@ def upgrade() -> None:
     op.create_check_constraint(
         f"ck_{_TABLE}_embedding_status", _TABLE, f"embedding_status IN ({statuses})"
     )
-    for name, _ in _derived_constraints():
-        op.drop_constraint(name, _TABLE)
-    for column in _derived_columns():
-        op.drop_column(_TABLE, column.name)
+    for column, default in _COPIED_COLUMN_DEFAULTS:
+        op.alter_column(_TABLE, column, server_default=sa.text(default))
 
 
 def downgrade() -> None:
-    for column in _derived_columns():
-        op.add_column(_TABLE, column)
-    for name, condition in _derived_constraints():
-        op.create_check_constraint(name, _TABLE, condition)
+    for column, _ in _COPIED_COLUMN_DEFAULTS:
+        op.alter_column(_TABLE, column, server_default=None)
     op.drop_constraint(f"ck_{_TABLE}_embedding_status", _TABLE)
     op.execute(
         f"""

@@ -57,7 +57,7 @@
   <header>
     <div class="eyebrow">APP-538 · PRO-45 실시간 맥락 역할 경계 정리 · PR #137 → pro-45</div>
     <h1>전사 단위 저장 구조 분리</h1>
-    <p class="lede">한 표가 다섯 역할을 겸하던 전사 저장을 발화 행 표와 단위 표로 가르고, 후보 색인을 검색 축이 재는 최소한으로 줄였습니다. 계약과 API 는 건드리지 않았고, 마이그레이션 셋이 전부입니다.</p>
+    <p class="lede">한 표가 다섯 역할을 겸하던 전사 저장을 발화 행 표와 단위 표로 가르고, 후보 색인을 검색 축이 재는 최소한으로 줄였습니다. 계약과 API 는 건드리지 않았고, 마이그레이션 둘이 전부입니다. 옛 칸 삭제는 다음 배포입니다.</p>
   </header>
 
   <section>
@@ -86,7 +86,7 @@ erDiagram
         text embedding_status
     }
     </pre>
-    <p>단위 표의 <code>segment_ids</code> 배열은 지웠습니다. 어느 발화가 어느 덩어리에 속하는지는 발화 행이 답합니다. 후보 색인은 12칸에서 7칸이 됐습니다. 스냅샷이 매 주기 실어 오는 사본(revision·status·근거)을 지우고, 그 사본을 대조하던 <code>_fresh</code> 와 근거 병합 SQL 이 같이 사라졌습니다.</p>
+    <p>단위 표의 <code>segment_ids</code> 배열은 더는 안 씁니다. 어느 발화가 어느 덩어리에 속하는지는 발화 행이 답합니다. 후보 색인이 쓰는 칸은 12에서 7로 줄었습니다. 스냅샷이 매 주기 실어 오는 사본(revision·status·근거)을 안 쓰고, 그 사본을 대조하던 <code>_fresh</code> 와 근거 병합 SQL 이 사라졌습니다. 안 쓰게 된 칸은 위 그림에서 뺐고, 실제 삭제는 다음 배포입니다.</p>
   </section>
 
   <section>
@@ -95,8 +95,8 @@ erDiagram
       <thead><tr><th>번호</th><th>무엇을</th><th>되돌리면</th></tr></thead>
       <tbody>
         <tr><td><code>0010</code></td><td>발화 행 표 신설. <code>start_ms</code>·<code>run_key</code> 를 metadata 에서 컬럼으로, <code>embedding_model</code>·<code>embedding_status</code> 추가</td><td>값을 metadata 로 되돌립니다</td></tr>
-        <tr><td><code>0011</code></td><td>후보 색인에서 스냅샷 사본 칸 삭제, 임베딩 출처 컬럼 추가</td><td>모양만 복구합니다. 정본이 서버라 다음 피드가 채웁니다</td></tr>
-        <tr><td><code>0012</code></td><td>단위 표의 <code>segment_ids</code> 배열 삭제</td><td>발화 행에서 배열을 다시 만듭니다</td></tr>
+        <tr><td><code>0011</code></td><td>후보 색인에 임베딩 출처 컬럼 추가. 스냅샷 사본 칸(<code>revision</code>·<code>kind</code>·<code>status</code>)은 새 앱이 안 채워도 되게 기본값만 줍니다</td><td>기본값을 걷습니다</td></tr>
+        <tr><td>다음 배포</td><td>사본 칸과 <code>segment_ids</code> 삭제. 이번 배포에서 지우면 되돌린 옛 앱이 없는 칸을 읽어서 후속 마이그레이션으로 뺐습니다(codex P1)</td><td>—</td></tr>
       </tbody>
     </table></div>
   </section>

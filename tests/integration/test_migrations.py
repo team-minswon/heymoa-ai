@@ -406,37 +406,48 @@ def test_0009가_옛_chunk를_표준_단위로_이관한다(migrated: str) -> No
     assert tuple(row) == ("0HZX2K7M9Q4AF", "CHUNK", None, "옛 조각", "3", 4200)
 
 
-def test_0012는_내릴_때_발화_행에서_배열을_되살린다(migrated: str) -> None:
-    """배열을 지운 뒤에도 정본(발화 행)이 남아 있어 역마이그레이션이 값을 돌려놓습니다."""
+def test_이_배포는_옛_앱이_읽는_사본_칸과_배열을_안_지운다(migrated: str) -> None:
+    """**파괴적 마이그레이션은 두 배포로 나눕니다** (`deploy/README.md`).
+
+    새 앱은 후보 색인의 사본 칸(`revision`·`kind`·`status`…)과 단위 표의 `segment_ids` 를
+    더는 안 씁니다. 그래도 이번 배포는 지우지 않고 기본값만 줍니다 — 새 앱의 INSERT 가
+    NOT NULL 에 막히지 않고, 되돌린 옛 앱이 그 칸을 읽습니다. 지우는 것은 다음 배포의
+    후속 마이그레이션 몫이고, 그때 이 검사도 같이 지웁니다.
+    """
     engine = create_engine(migrated)
     with engine.begin() as conn:
-        unit_id = conn.execute(
-            text(
-                "INSERT INTO transcript_units (note_id, kind, from_sequence, to_sequence, text)"
-                " VALUES ('0HZX2K7M9Q412', 'BATCH', 1, 2, '배치 원문') RETURNING id"
-            )
-        ).scalar_one()
+        candidate_defaults = {
+            row[0]: row[1]
+            for row in conn.execute(
+                text(
+                    "SELECT column_name, column_default FROM information_schema.columns "
+                    "WHERE table_name = 'candidate_index'"
+                )
+            ).fetchall()
+        }
         conn.execute(
             text(
-                "INSERT INTO transcript_unit_segments"
-                " (unit_id, ordinal, segment_id, sequence, text)"
-                " VALUES (:u, 2, '0HZX2K7M9Q4S2', 2, '둘'), (:u, 1, '0HZX2K7M9Q4S1', 1, '하나')"
-            ),
-            {"u": unit_id},
+                "INSERT INTO candidate_index (note_id, candidate_id, created_sequence, content)"
+                " VALUES ('0HZX2K7M9Q412', '0HZX2K7M9Q4C1', 1, '새 앱 모양의 행')"
+            )
         )
-    engine.dispose()
-
-    _alembic(migrated, "downgrade", "0011")
-
-    engine = create_engine(migrated)
-    with engine.connect() as conn:
-        ids = conn.execute(
-            text("SELECT segment_ids FROM transcript_units WHERE note_id = '0HZX2K7M9Q412'")
+        copied = conn.execute(
+            text(
+                "SELECT revision, kind, status FROM candidate_index"
+                " WHERE candidate_id = '0HZX2K7M9Q4C1'"
+            )
+        ).one()
+        unit_ids = conn.execute(
+            text(
+                "INSERT INTO transcript_units (note_id, kind, from_sequence, to_sequence, text)"
+                " VALUES ('0HZX2K7M9Q412', 'BATCH', 1, 2, '배치 원문') RETURNING segment_ids"
+            )
         ).scalar_one()
     engine.dispose()
-    _alembic(migrated, "upgrade", "head")
 
-    assert ids == ["0HZX2K7M9Q4S1", "0HZX2K7M9Q4S2"]
+    assert {"revision", "kind", "status", "evidence"} <= set(candidate_defaults)
+    assert tuple(copied) == (1, "FACT", "OPEN")
+    assert unit_ids == []
 
 
 def test_0009는_같은_배치_구간을_두_번_안_쌓는다(migrated: str) -> None:
