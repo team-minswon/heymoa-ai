@@ -10,6 +10,7 @@ private adjudicated set 은 이 기계에 승인 artifact 가 없어 못 돌렸�
 | before_1 | `59003aea` (4단계) | 옛 | 8 | 0 / 18 | 0 | 92% |
 | after_1 | `c28f0e8f` (5단계) | 새 | 5 | 4 / 14 (29%) | 0 | 92% |
 | after_2 | `c28f0e8f` | 새 | 6 | 4 / 20 (20%) | 0 | 100% |
+| reason_1 | `c28f0e8f` + `effort: medium`, 출력 상한 4096 (임시) | 새 | 5 | 4 / 18 (22%) | 0 | 92% |
 
 ## 읽는 법
 
@@ -25,6 +26,11 @@ private adjudicated set 은 이 기계에 승인 artifact 가 없어 못 돌렸�
 - **잘림 0.** 근거가 3 을 채우는 케이스가 공개 smoke 에 없어서다. 자르기는 골든
   `references_trimmed_over_cap` 과 단위 테스트가 지킨다.
 - **캐시.** 스키마가 813 토큰으로 늘었어도 prefix 가 상수라 입력의 92~100% 가 캐시 읽기다.
+- **추론을 켜도 smoke 는 안 낫는다.** `medium` 한 회차가 5건 실패로 `none` 과 같은 수준이고, 실패
+  집합만 또 다르다(`unrealized_risk`·`rationale_and_insight` 가 새로 빠짐). 추론 토큰은 호출당
+  중앙값 70, 최대 219 로 거의 안 쓰였고, 모델 지연 중앙값은 2.5초 → 3.3초(최대 5.1초)로 늘었다.
+  8초 cycle 예산에서 얻는 것 없이 지연만 내는 셈이라 강도는 `none` 으로 둔다. 편차의 원인은
+  추론 유무가 아니라 케이스·프롬프트 쪽이다.
 
 ## 케이스별
 
@@ -41,6 +47,8 @@ private adjudicated set 은 이 기계에 승인 artifact 가 없어 못 돌렸�
 | unrealized_risk_is_not_issue | 실패 | ok | ok | ok |
 | unvalidated_hypothesis_is_not_insight | 실패 | 실패 | 실패 | 실패 |
 | 나머지 10 | ok | ok | ok | ok |
+
+reason_1 의 실패 다섯: dissent_and_issue · question_resolution · rationale_and_insight · unadopted_proposal · unrealized_risk. `unvalidated_hypothesis` 는 이 회차에만 통과했다.
 
 `omitted_subject` 가 after_2 에서 실패한 모양은 content 에 "결제 API" 를 복원하지 않은 것이다.
 같은 회차에 references 는 line 1 을 가리켰다 — 기대는 줄은 맞게 짚고 본문 복원만 빠진 것으로,
