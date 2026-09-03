@@ -210,7 +210,6 @@ def _derive_change(
         )
     content = validate_content(output.content, tokenizer, policy, unchanged_from=target)
     if any(entry.role is CitationRole.REFUTES for entry in citations):
-        citations = _with_supports(citations)
         return _check_citations(
             Change(item.ordinal, Operation.CORRECT, target, None, content, citations)
         )
@@ -272,13 +271,6 @@ def _answer(
         raise InvalidChangeError(DropReason.INVALID_EVIDENCE_ROLE)
     content = validate_content(output.content or "", tokenizer, policy)
     return ChangeResult(ordinal, output.kind, content, citations)
-
-
-def _with_supports(citations: tuple[Citation, ...]) -> tuple[Citation, ...]:
-    if any(c.role is CitationRole.SUPPORTS for c in citations) or len(citations) >= MAX_CITATIONS:
-        return citations
-    refutes = next(c for c in citations if c.role is CitationRole.REFUTES)
-    return (*citations, Citation(refutes.utterance, CitationRole.SUPPORTS))
 
 
 def _check_citations(change: Change) -> Change:

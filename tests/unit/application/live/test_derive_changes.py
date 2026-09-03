@@ -79,16 +79,29 @@ def test_기존과_내용이_있고_REFUTES가_없으면_AMEND다() -> None:
     assert derived.changes[0].operation is Operation.AMEND
 
 
-def test_REFUTES가_있으면_CORRECT이고_SUPPORTS를_같은_줄로_파생한다() -> None:
+def test_REFUTES만_낸_CORRECT는_INVALID_EVIDENCE_ROLE로_버린다() -> None:
+    """SUPPORTS 를 대신 채워 주지 않습니다. 근거는 모델이 냅니다."""
     derived = _derive(
         _input(_proposal(1)),
         _output(existing=1, citations=(CitedLine(2, CitationRole.REFUTES),)),
     )
 
+    assert [d.reason for d in derived.drops] == [DropReason.INVALID_EVIDENCE_ROLE]
+
+
+def test_REFUTES와_SUPPORTS를_같은_줄에_낸_CORRECT는_그대로_실린다() -> None:
+    derived = _derive(
+        _input(_proposal(1)),
+        _output(
+            existing=1,
+            citations=(CitedLine(2, CitationRole.SUPPORTS), CitedLine(2, CitationRole.REFUTES)),
+        ),
+    )
+
     change = derived.changes[0]
     assert (change.operation, [c.role for c in change.citations]) == (
         Operation.CORRECT,
-        [CitationRole.REFUTES, CitationRole.SUPPORTS],
+        [CitationRole.SUPPORTS, CitationRole.REFUTES],
     )
 
 
