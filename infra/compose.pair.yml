@@ -26,11 +26,22 @@ services:
       timeout: 3s
       retries: 30
 
+  # 서버의 note-topic 리스너가 기동 때 Redis 에 붙습니다(APP-533). 없으면 서버가 안 뜹니다.
+  valkey:
+    image: valkey/valkey:9.1
+    healthcheck:
+      test: ["CMD", "valkey-cli", "ping"]
+      interval: 2s
+      timeout: 2s
+      retries: 15
+
   server:
     image: heymoa-app:local
     environment:
       SPRING_PROFILES_ACTIVE: local
       SERVER_PORT: 8080
+      REDIS_HOST: valkey
+      REDIS_PORT: 6379
       SPRING_DATASOURCE_URL: jdbc:postgresql://server-db:5432/heymoa
       SPRING_DATASOURCE_USERNAME: heymoa
       SPRING_DATASOURCE_PASSWORD: heymoa
@@ -38,6 +49,8 @@ services:
       - "18080:8080"
     depends_on:
       server-db:
+        condition: service_healthy
+      valkey:
         condition: service_healthy
     healthcheck:
       test: ["CMD-SHELL", "curl -sf http://localhost:8080/actuator/health || exit 1"]

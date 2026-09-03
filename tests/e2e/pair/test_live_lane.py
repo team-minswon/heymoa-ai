@@ -13,6 +13,14 @@ pytestmark = [pytest.mark.e2e, pytest.mark.pair]
 
 NOTE = "0K9GVJT2C4N01"
 
+# 서버는 run 상태를 컬럼으로 두지 않고 `completed_at`·`rejection_reason` 에서 셈합니다
+# (`TranscriptAnalysisRun.status`). 그 규칙 중 이 테스트가 보는 가지만 옮긴 것입니다.
+APPLIED_RUNS = (
+    "SELECT CASE WHEN rejection_reason IS NOT NULL THEN 'REJECTED' "
+    "WHEN completed_at IS NULL THEN 'IN_PROGRESS' ELSE 'APPLIED' END "
+    "FROM transcript_analysis_runs"
+)
+
 
 def _wait(read: Callable[[], str], expected: str, *, seconds: int = 30) -> str:
     deadline = time.monotonic() + seconds
@@ -31,7 +39,7 @@ def test_확정_발화가_서버_후보로_적용됩니다(
     """`APPLIED` 가 나야 채널 매핑과 evidence 모양이 전부 통과한 것입니다."""
     say("목요일에 배포하기로 합니다")
 
-    seen = _wait(lambda: server_sql("SELECT status FROM context_classification_runs"), "APPLIED")
+    seen = _wait(lambda: server_sql(APPLIED_RUNS), "APPLIED")
 
     assert "APPLIED" in seen
 
@@ -42,7 +50,7 @@ def test_적용된_run은_거절_사유가_남지_않습니다(
     """**`REJECTED_INVALID` 는 계약을 어긴 것입니다.** 하나라도 있으면 vocabulary 가 틀렸습니다."""
     assert (
         server_sql(
-            "SELECT count(*) FROM context_classification_runs WHERE status='REJECTED_INVALID'"
+            "SELECT count(*) FROM transcript_analysis_runs WHERE rejection_reason IS NOT NULL"
         )
         == "0"
     )
