@@ -65,6 +65,7 @@ def resolve_output(
         tokenizer_version=versions.tokenizer_version,
         shortlist_version=versions.shortlist_version,
         analysis=parsed.analysis,
+        trimmed_references=derived.trimmed_references,
     )
 
 
@@ -99,6 +100,7 @@ def _from_create(item: Create) -> ProposalOutput:
         closed=False,
         answers=item.answers,
         citations=_cited_lines(item),
+        references=tuple(entry.line for entry in item.references),
     )
 
 
@@ -110,6 +112,7 @@ def _from_update(item: Update) -> ProposalOutput:
         closed=item.mode == "CLOSE",
         answers=None,
         citations=_cited_lines(item),
+        references=tuple(entry.line for entry in item.references),
     )
 
 

@@ -10,7 +10,7 @@
 
 그래서 전역 값 대신 **지역 번호**를 씁니다. 줄은 이번 batch 안 1..N, 후보는 shortlist 안
 1..12 입니다. 문법에 들어가는 것은 값이 아니라 정책 상한이므로 스키마가 상수가 됩니다.
-전역으로 되돌리는 것은 `project.py` 가 합니다.
+전역으로 되돌리는 것은 `interpretation.py` 가 합니다.
 
 ## 왜 연산 enum 이 없는가
 
@@ -50,6 +50,8 @@ from pydantic import (
     model_validator,
 )
 
+from heymoa.domain.value_objects.change import MAX_CITATIONS
+
 STRICT = ConfigDict(extra="forbid", strict=True)
 
 type CitationRole = Literal["SUPPORTS", "REFUTES", "CONDITIONS", "RETRACTS"]
@@ -85,11 +87,20 @@ class Evidence(BaseModel):
     line: StrictInt
 
 
+class Reference(BaseModel):
+    """이 명제가 기대는 앞 맥락 줄입니다. 역할이 없습니다 — 늘 REFERENCES 입니다."""
+
+    model_config = STRICT
+
+    line: StrictInt
+
+
 __all__ = [
     "Create",
     "ModelOutput",
     "Parsed",
     "RawOutput",
+    "Reference",
     "Update",
     "build_output_schema",
     "parse_output",
@@ -109,7 +120,8 @@ _KINDS = [
 _ROLES = ["SUPPORTS", "REFUTES", "CONDITIONS", "RETRACTS"]
 """발화가 명제에 대해 무엇을 하는지입니다. **연산 이름이 아닙니다.**
 
-`REFERENCES` 는 없습니다. golden 27건 중 0건이었고, 빼야 line 을 batch 로만 좁힐 수 있습니다.
+`REFERENCES` 는 role 이 아니라 `references` 배열입니다. 앞 맥락 번호에는 역할을 붙일 문법이
+없어서, 배치 밖 줄을 SUPPORTS 류로 가리키는 것이 문법에서 불가능합니다.
 
 role 을 배열별로 좁히지 않습니다(creates 는 SUPPORTS 만, 같은 식). 문법으로 내릴 수 있어
 보이지만, 실측에서 `RETRACTS` 를 "중복"이라며 지웠을 때 CLOSE 남발이 났습니다. **원장이
@@ -134,15 +146,21 @@ def _array_schema(ref: str, max_items: int) -> JsonSchema:
 
 
 @lru_cache(maxsize=8)
-def _schema(max_batch_lines: int, max_slots: int, max_items: int) -> JsonSchema:
+def _schema(
+    max_batch_lines: int, max_slots: int, max_items: int, max_window_lines: int
+) -> JsonSchema:
     lines = list(range(1, max_batch_lines + 1))
     slots = list(range(1, max_slots + 1))
+    window_lines = list(range(1, max_window_lines + 1))
     evidence = _object_schema(
         {
             "role": {"type": "string", "enum": _ROLES},
-            # WINDOW 와 헷갈릴 수 있는 자리라 남깁니다. 번호를 고르는 순간 읽힙니다.
+            # 두 번호 공간이 헷갈릴 수 있는 자리라 남깁니다. 번호를 고르는 순간 읽힙니다.
             "line": {"type": "integer", "enum": lines, "description": "BATCH_LINES의 번호입니다."},
         }
+    )
+    reference = _object_schema(
+        {"line": {"type": "integer", "enum": window_lines, "description": "WINDOW의 번호입니다."}}
     )
     create = _object_schema(
         {
@@ -152,7 +170,8 @@ def _schema(max_batch_lines: int, max_slots: int, max_items: int) -> JsonSchema:
             # 없습니다. 필드 이름과 enum 이 이미 모양을 말합니다.
             "content": {"type": "string"},
             "answers": {"type": ["integer", "null"], "enum": [*slots, None]},
-            "evidence": _array_schema("#/$defs/Evidence", 3) | {"minItems": 1},
+            "evidence": _array_schema("#/$defs/Evidence", MAX_CITATIONS) | {"minItems": 1},
+            "references": _array_schema("#/$defs/Reference", MAX_CITATIONS),
         }
     )
     update = _object_schema(
@@ -162,7 +181,8 @@ def _schema(max_batch_lines: int, max_slots: int, max_items: int) -> JsonSchema:
             # 이 하나는 남깁니다. 필드가 nullable 인데 언제 null 인지는 이름으로 알 수 없고,
             # 값을 내는 바로 그 자리에서 알아야 합니다.
             "content": {"type": ["string", "null"], "description": "REPLACE에만 값이 있습니다."},
-            "evidence": _array_schema("#/$defs/Evidence", 3) | {"minItems": 1},
+            "evidence": _array_schema("#/$defs/Evidence", MAX_CITATIONS) | {"minItems": 1},
+            "references": _array_schema("#/$defs/Reference", MAX_CITATIONS),
         }
     )
     root = _object_schema(
@@ -179,13 +199,20 @@ def _schema(max_batch_lines: int, max_slots: int, max_items: int) -> JsonSchema:
             "updates": _array_schema("#/$defs/Update", max_items),
         }
     )
-    root["$defs"] = {"Evidence": evidence, "Create": create, "Update": update}
+    root["$defs"] = {
+        "Evidence": evidence,
+        "Reference": reference,
+        "Create": create,
+        "Update": update,
+    }
     return {"name": "live_context", "schema": root, "strict": True}
 
 
-def build_output_schema(max_batch_lines: int, max_slots: int, max_items: int) -> JsonSchema:
+def build_output_schema(
+    max_batch_lines: int, max_slots: int, max_items: int, max_window_lines: int
+) -> JsonSchema:
     """인자가 정책 상수뿐입니다 — 그래서 이 스키마는 **모든 cycle 에서 같습니다.**"""
-    return deepcopy(_schema(max_batch_lines, max_slots, max_items))
+    return deepcopy(_schema(max_batch_lines, max_slots, max_items, max_window_lines))
 
 
 class Create(BaseModel):
@@ -196,7 +223,8 @@ class Create(BaseModel):
     kind: ProposalKind
     content: Content
     answers: StrictInt | None
-    evidence: list[Evidence] = Field(min_length=1, max_length=3)
+    evidence: list[Evidence] = Field(min_length=1, max_length=MAX_CITATIONS)
+    references: list[Reference] = Field(default_factory=list, max_length=MAX_CITATIONS)
 
     @model_validator(mode="after")
     def _validate(self) -> "Create":
@@ -223,7 +251,8 @@ class Update(BaseModel):
     target: StrictInt
     mode: Literal["REPLACE", "CLOSE", "CONFIRM"]
     content: Content | None
-    evidence: list[Evidence] = Field(min_length=1, max_length=3)
+    evidence: list[Evidence] = Field(min_length=1, max_length=MAX_CITATIONS)
+    references: list[Reference] = Field(default_factory=list, max_length=MAX_CITATIONS)
 
     @model_validator(mode="after")
     def _validate(self) -> "Update":

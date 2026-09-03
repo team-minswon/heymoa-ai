@@ -51,6 +51,8 @@ REQUIRED_CASE_NAMES = {
     "rationale_and_insight_are_separate_units",
     "four_facets_do_not_partially_resolve",
     "evidence_overflow_does_not_resolve",
+    "window_reference_is_references_only",
+    "references_trimmed_over_cap",
 }
 """`capacity_semantic_unit_limit`이 빠져 있습니다. wire 1칸에 의미 단위 여럿을 싣던
 `RESOLVE`가 사라져서, 통일 shape에서는 `SEMANTIC_UNIT_LIMIT` drop에 도달할 수 없습니다.
@@ -133,6 +135,13 @@ def test_golden_fixture는_placeholder가_아닌_self_contained명제를_쓴다(
     ]
 
     assert not [content for content in contents if placeholders.match(content)]
+
+
+def test_golden_fixture는_INVALID_LINE_SOURCE를_한_건도_내지_않는다() -> None:
+    """앞 맥락 번호에는 role 을 붙일 문법이 없으니 이 사유는 나올 자리가 없습니다."""
+    reasons = {drop["reason"] for case in _cases() for drop in case["expected"]["drops"]}
+
+    assert DropReason.INVALID_LINE_SOURCE.value not in reasons
 
 
 def test_golden_fixture의_batch_input도_의미있는_합성발화다() -> None:

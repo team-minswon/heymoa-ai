@@ -64,6 +64,8 @@ cases:
         line: 1
       - role: REFUTES
         line: 1
+      references:
+      - line: 1
   expected:
     deltas:
     - operation: CORRECT
@@ -78,6 +80,9 @@ cases:
       - role: REFUTES
         line: 2
         segmentId: 0K9GVJT2C4Q0A
+      - role: REFERENCES
+        line: 1
+        segmentId: 0HZX2K7M9Q4AH
       contextAnchors: []
     drops: []
     rawDeltaCount: 1
@@ -234,6 +239,8 @@ cases:
       evidence:
       - role: CONDITIONS
         line: 1
+      references:
+      - line: 1
   expected:
     deltas:
     - operation: AMEND
@@ -245,6 +252,9 @@ cases:
       - role: CONDITIONS
         line: 2
         segmentId: 0K9GVJT2C4Q0A
+      - role: REFERENCES
+        line: 1
+        segmentId: 0HZX2K7M9Q4AH
       contextAnchors: []
     drops: []
     rawDeltaCount: 1
@@ -873,6 +883,8 @@ cases:
       evidence:
       - role: SUPPORTS
         line: 1
+      references:
+      - line: 1
   expected:
     deltas:
     - operation: REAFFIRM
@@ -883,6 +895,9 @@ cases:
       - role: SUPPORTS
         line: 2
         segmentId: 0K9GVJT2C4Q0A
+      - role: REFERENCES
+        line: 1
+        segmentId: 0HZX2K7M9Q4AH
       contextAnchors: []
     drops: []
     rawDeltaCount: 1
@@ -1828,5 +1843,190 @@ cases:
     semanticUnitCount: 4
     expectedQuestionStatus: OPEN
     partialInvalid: true
+    rawDeltaSaturated: false
+    semanticUnitSaturated: false
+- name: window_reference_is_references_only
+  snapshot:
+    noteId: 0HZX2K7M9Q4AF
+    meetingEnded: false
+    maxSequence: 2
+    boundarySequence: null
+    fromSequence: 2
+    toSequence: 2
+    window:
+    - segmentId: 0HZX2K7M9Q4AH
+      sequence: 1
+      text: 결제 API 배포는 보안팀 검토가 끝나야 합니다
+    batch:
+    - segmentId: 0K9GVJT2C4Q0A
+      sequence: 2
+      text: 그 검토는 수요일까지 마치기로 합시다
+    proposals:
+    - id: 0K9GVJT2C4Q2B
+      revision: 9
+      kind: DECISION
+      closed: false
+      content: 목요일에 배포한다
+      createdSequence: 1
+      lastEvidenceSequence: 1
+    - id: 0K9GVJT2C4Q2C
+      revision: 4
+      kind: QUESTION
+      closed: false
+      content: 배포가 끝났나요?
+      createdSequence: 1
+      lastEvidenceSequence: 1
+    - id: 0K9GVJT2C4Q2D
+      revision: 2
+      kind: DECISION
+      closed: true
+      content: 닫힌 결정
+      createdSequence: 1
+      lastEvidenceSequence: 1
+  context:
+    windowTexts:
+    - 결제 API 배포는 보안팀 검토가 끝나야 합니다
+    batchTexts:
+    - 그 검토는 수요일까지 마치기로 합시다
+  shortlist:
+  - ordinal: 1
+    candidateId: 0K9GVJT2C4Q2B
+    channel: IDENTIFIER
+  - ordinal: 2
+    candidateId: 0K9GVJT2C4Q2C
+    channel: IDENTIFIER
+  - ordinal: 3
+    candidateId: 0K9GVJT2C4Q2D
+    channel: IDENTIFIER
+  rawOutput:
+    analysis: (골든은 analysis 를 판정하지 않습니다)
+    creates:
+    - kind: DECISION
+      content: 결제 API 보안팀 검토를 수요일까지 마친다
+      answers: null
+      evidence:
+      - role: SUPPORTS
+        line: 1
+      references:
+      - line: 1
+    updates: []
+  expected:
+    deltas:
+    - operation: CREATE
+      outputOrdinal: 0
+      resultKind: DECISION
+      content: 결제 API 보안팀 검토를 수요일까지 마친다
+      evidence:
+      - role: SUPPORTS
+        line: 2
+        segmentId: 0K9GVJT2C4Q0A
+      - role: REFERENCES
+        line: 1
+        segmentId: 0HZX2K7M9Q4AH
+      contextAnchors: []
+    drops: []
+    rawDeltaCount: 1
+    semanticUnitCount: 1
+    partialInvalid: false
+    rawDeltaSaturated: false
+    semanticUnitSaturated: false
+- name: references_trimmed_over_cap
+  snapshot:
+    noteId: 0HZX2K7M9Q4AF
+    meetingEnded: false
+    maxSequence: 4
+    boundarySequence: null
+    fromSequence: 2
+    toSequence: 4
+    window:
+    - segmentId: 0HZX2K7M9Q4AH
+      sequence: 1
+      text: 결제 API 배포 일정을 다시 잡아야 합니다
+    batch:
+    - segmentId: 0K9GVJT2C4Q0A
+      sequence: 2
+      text: 배포는 금요일로 미룹니다
+    - segmentId: 0K9GVJT2C4Q0B
+      sequence: 3
+      text: 금요일 오전에 결제 API 를 배포합니다
+    - segmentId: 0K9GVJT2C4Q0C
+      sequence: 4
+      text: 그렇게 확정하겠습니다
+    proposals:
+    - id: 0K9GVJT2C4Q2B
+      revision: 9
+      kind: DECISION
+      closed: false
+      content: 목요일에 배포한다
+      createdSequence: 1
+      lastEvidenceSequence: 1
+    - id: 0K9GVJT2C4Q2C
+      revision: 4
+      kind: QUESTION
+      closed: false
+      content: 배포가 끝났나요?
+      createdSequence: 1
+      lastEvidenceSequence: 1
+    - id: 0K9GVJT2C4Q2D
+      revision: 2
+      kind: DECISION
+      closed: true
+      content: 닫힌 결정
+      createdSequence: 1
+      lastEvidenceSequence: 1
+  context:
+    windowTexts:
+    - 결제 API 배포 일정을 다시 잡아야 합니다
+    batchTexts:
+    - 배포는 금요일로 미룹니다
+    - 금요일 오전에 결제 API 를 배포합니다
+    - 그렇게 확정하겠습니다
+  shortlist:
+  - ordinal: 1
+    candidateId: 0K9GVJT2C4Q2B
+    channel: IDENTIFIER
+  - ordinal: 2
+    candidateId: 0K9GVJT2C4Q2C
+    channel: IDENTIFIER
+  - ordinal: 3
+    candidateId: 0K9GVJT2C4Q2D
+    channel: IDENTIFIER
+  rawOutput:
+    analysis: (골든은 analysis 를 판정하지 않습니다)
+    creates:
+    - kind: DECISION
+      content: 결제 API 는 금요일 오전에 배포한다
+      answers: null
+      evidence:
+      - role: SUPPORTS
+        line: 1
+      - role: SUPPORTS
+        line: 2
+      - role: SUPPORTS
+        line: 3
+      references:
+      - line: 1
+    updates: []
+  expected:
+    deltas:
+    - operation: CREATE
+      outputOrdinal: 0
+      resultKind: DECISION
+      content: 결제 API 는 금요일 오전에 배포한다
+      evidence:
+      - role: SUPPORTS
+        line: 2
+        segmentId: 0K9GVJT2C4Q0A
+      - role: SUPPORTS
+        line: 3
+        segmentId: 0K9GVJT2C4Q0B
+      - role: SUPPORTS
+        line: 4
+        segmentId: 0K9GVJT2C4Q0C
+      contextAnchors: []
+    drops: []
+    rawDeltaCount: 1
+    semanticUnitCount: 1
+    partialInvalid: false
     rawDeltaSaturated: false
     semanticUnitSaturated: false

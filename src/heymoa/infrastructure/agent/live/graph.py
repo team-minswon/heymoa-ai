@@ -162,7 +162,10 @@ def _invoke_model_node(
             rendered=render_model_input(state[INPUT]),
             # 인자가 정책 상수뿐입니다 — 그래서 이 스키마는 **모든 cycle 에서 같습니다.**
             schema=build_output_schema(
-                policy.max_batch_lines, policy.max_shortlist_items, policy.max_deltas
+                policy.max_batch_lines,
+                policy.max_shortlist_items,
+                policy.max_deltas,
+                policy.max_window_lines,
             ),
             key=cache_key("context", version, prompt.version, state[SNAPSHOT].note_id),
             config=_trace(prompt.version, state[RUN_KEY], version, model_callbacks, config),

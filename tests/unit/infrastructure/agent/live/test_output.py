@@ -21,6 +21,7 @@ from heymoa.infrastructure.llm.tokenizer import TiktokenCodec
 MAX_BATCH_LINES = 40
 MAX_SLOTS = 12
 MAX_ITEMS = 7
+MAX_WINDOW_LINES = 40
 
 
 def _walk(node: Any) -> list[dict[str, Any]]:
@@ -36,7 +37,7 @@ def _walk(node: Any) -> list[dict[str, Any]]:
 
 
 def _schema() -> dict[str, Any]:
-    return build_output_schema(MAX_BATCH_LINES, MAX_SLOTS, MAX_ITEMS)
+    return build_output_schema(MAX_BATCH_LINES, MAX_SLOTS, MAX_ITEMS, MAX_WINDOW_LINES)
 
 
 def _root() -> dict[str, Any]:
@@ -88,15 +89,39 @@ def test_인자가_정책_상수뿐이라_cycle_값이_들어갈_자리가_없�
     """스키마가 메시지보다 앞이라, 여기가 흔들리면 그 뒤가 전부 캐시에서 무효가 됩니다."""
     policy = ClassificationPolicy()
 
-    assert build_output_schema(
-        policy.max_batch_lines, policy.max_shortlist_items, policy.max_deltas
-    ) == build_output_schema(policy.max_batch_lines, policy.max_shortlist_items, policy.max_deltas)
+    arguments = (
+        policy.max_batch_lines,
+        policy.max_shortlist_items,
+        policy.max_deltas,
+        policy.max_window_lines,
+    )
+
+    assert build_output_schema(*arguments) == build_output_schema(*arguments)
 
 
 def test_line_은_실제_번호가_아니라_1부터_상한까지다() -> None:
     line = _defs("Evidence")["line"]
 
     assert line["enum"] == list(range(1, MAX_BATCH_LINES + 1))
+
+
+def test_references_의_line_은_앞_맥락의_번호_공간이다() -> None:
+    line = _defs("Reference")["line"]
+
+    assert (line["enum"], line["description"]) == (
+        list(range(1, MAX_WINDOW_LINES + 1)),
+        "WINDOW의 번호입니다.",
+    )
+
+
+def test_references_에는_role_이_없다() -> None:
+    assert list(_defs("Reference")) == ["line"]
+
+
+def test_references_는_비어_있어도_되고_상한은_인용_상한과_같다() -> None:
+    references = _defs("Create")["references"]
+
+    assert (references["minItems"], references["maxItems"]) == (0, 3)
 
 
 def test_후보는_ordinal이_아니라_슬롯_1부터_12까지다() -> None:
@@ -118,7 +143,7 @@ def test_같은_인자면_같은_스키마를_재사용한다() -> None:
 
 
 def test_연산_enum_이_없고_배열_소속이_그것을_대신한다() -> None:
-    assert set(_schema()["schema"]["$defs"]) == {"Evidence", "Create", "Update"}
+    assert set(_schema()["schema"]["$defs"]) == {"Evidence", "Reference", "Create", "Update"}
     assert not {"op", "operation"} & (set(_defs("Create")) | set(_defs("Update")))
 
 
@@ -174,11 +199,12 @@ def test_strict_제약을_모든_object가_지킨다() -> None:
         )
 
 
-def test_스키마_토큰_예산은_600_이하다() -> None:
-    """매 cycle 실립니다. 연산별로 나눴을 때 1,395 tok 이었습니다."""
+def test_스키마_토큰_예산은_850_이하다() -> None:
+    """매 cycle 실리지만 상수라 캐시됩니다. 연산별로 나눴을 때 1,395 tok 이었고, 앞 맥락
+    번호 공간(`references`)을 열면서 600 에서 813 이 됐습니다."""
     encoded = json.dumps(_schema(), ensure_ascii=False, separators=(",", ":"))
 
-    assert TiktokenCodec().size_of(encoded) <= 600
+    assert TiktokenCodec().size_of(encoded) <= 850
 
 
 # --- 봉투는 관대하고 항목은 엄격하다 ------------------------------------

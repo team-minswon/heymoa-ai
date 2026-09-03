@@ -31,6 +31,12 @@ class ClassificationPolicy:
     최대 6줄, 평균 2.9줄이고 40 을 넘은 cycle 이 0 입니다. 줄이면 스키마가 작아지지만 그
     토큰은 어차피 캐시되므로 아끼는 게 없고, 최소 단위까지의 여유만 깎입니다.
     """
+    max_window_lines: int = 40
+    """모델이 보는 WINDOW 줄 번호의 상한입니다. 배치와 같은 이유로 값이 아니라 상한만 문법에 들어갑니다.
+
+    `LiveContextPolicy.max_context_segments` 와 같은 값이어야 합니다. 앞 맥락은 그 개수 안에서
+    토큰 예산으로 다시 잘리므로 실제 줄 수는 늘 이 상한 아래입니다.
+    """
     max_shortlist_items: int = 12
     """모델에게 보이는 후보 수이자 `target` 슬롯 enum 의 상한입니다.
 

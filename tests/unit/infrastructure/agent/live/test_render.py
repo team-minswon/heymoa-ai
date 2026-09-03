@@ -44,10 +44,13 @@ def test_줄_번호는_이번_발화_안_1부터다() -> None:
     assert [item["line"] for item in payload["BATCH_LINES"]] == [1, 2]
 
 
-def test_앞_맥락에는_번호가_없다() -> None:
+def test_앞_맥락은_자기_번호_공간에서_1부터다() -> None:
     payload = _render(window=("앞 맥락 하나", "앞 맥락 둘"))
 
-    assert payload["WINDOW"] == ["앞 맥락 하나", "앞 맥락 둘"]
+    assert payload["WINDOW"] == [
+        {"line": 1, "text": "앞 맥락 하나"},
+        {"line": 2, "text": "앞 맥락 둘"},
+    ]
 
 
 def test_명제는_id가_아니라_슬롯으로_보낸다() -> None:

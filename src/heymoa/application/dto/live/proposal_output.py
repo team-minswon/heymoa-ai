@@ -32,3 +32,5 @@ class ProposalOutput:
     answers: int | None
     """이 명제가 답하는 질문의 슬롯 번호입니다."""
     citations: tuple[CitedLine, ...]
+    references: tuple[int, ...] = ()
+    """이 명제가 기대는 앞 맥락의 줄 번호입니다. 역할은 늘 REFERENCES 라 번호만 있습니다."""

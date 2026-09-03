@@ -30,6 +30,8 @@ class ClassificationResult:
     5 배 차이의 이유를 「내용이 없었다 / 전사를 못 읽었다 / 프롬프트가 보수적이다」로
     가르려면 그 cycle 이 무엇을 보고 무슨 생각을 했는지가 있어야 합니다.
     """
+    trimmed_references: int = 0
+    """인용 합계 상한 때문에 파생이 잘라 낸 앞 맥락 참조의 수입니다. 관측이 셉니다."""
 
     @property
     def partial_invalid(self) -> bool:

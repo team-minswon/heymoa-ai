@@ -14,7 +14,8 @@ class ModelInput:
     id 로 되돌리는 표는 따로 없고 이 객체 자체입니다. 렌더와 해석이 같은 객체를 보므로
     번호가 어긋날 자리가 없습니다.
 
-    `window` 는 앞 맥락입니다. 번호가 없고 모델이 가리킬 수 없습니다.
+    `window[k]` 는 앞 맥락 줄 `k+1` 입니다. 배치와 다른 번호 공간이라 같은 정수가 둘 다에
+    있어도, 모델 출력이 어느 배열의 번호인지를 필드로 가르므로 섞이지 않습니다.
     """
 
     window: tuple[Utterance, ...]
@@ -30,6 +31,10 @@ class ModelInput:
     def utterance_at(self, line: int) -> Utterance | None:
         """모델이 적은 줄 번호(1..N)의 발화입니다. 범위 밖이면 `None` 입니다."""
         return self.batch[line - 1] if 1 <= line <= len(self.batch) else None
+
+    def window_at(self, line: int) -> Utterance | None:
+        """모델이 적은 앞 맥락 줄 번호(1..N)의 발화입니다. 범위 밖이면 `None` 입니다."""
+        return self.window[line - 1] if 1 <= line <= len(self.window) else None
 
     def proposal_at(self, slot: int) -> ShortlistedProposal | None:
         """모델이 적은 슬롯 번호(1..N)의 명제입니다. 범위 밖이면 `None` 입니다."""

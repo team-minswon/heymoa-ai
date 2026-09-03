@@ -43,9 +43,9 @@ def _proposal(
     return Proposal(TSID(100 + number), 1, kind, f"명제 {number}", closed, 1, 1)
 
 
-def _input(*proposals: Proposal) -> ModelInput:
+def _input(*proposals: Proposal, window: tuple[Utterance, ...] = ()) -> ModelInput:
     return ModelInput(
-        window=(),
+        window=window,
         batch=(_utterance(1), _utterance(2)),
         proposals=tuple(ShortlistedProposal(p, SelectionChannel.SURFACE, ()) for p in proposals),
     )
@@ -71,6 +71,33 @@ def test_기존이_없으면_CREATE다() -> None:
     derived = _derive(_input(), _output())
 
     assert [c.operation for c in derived.changes] == [Operation.CREATE]
+
+
+def test_references는_앞_맥락_발화를_REFERENCES로_인용한다() -> None:
+    derived = _derive(_input(window=(_utterance(9),)), _output(references=(1,)))
+
+    assert [(c.utterance.sequence, c.role) for c in derived.changes[0].citations] == [
+        (1, CitationRole.SUPPORTS),
+        (9, CitationRole.REFERENCES),
+    ]
+
+
+def test_없는_앞_맥락_줄을_참조하면_UNKNOWN_LINE이다() -> None:
+    derived = _derive(_input(), _output(references=(1,)))
+
+    assert [d.reason for d in derived.drops] == [DropReason.UNKNOWN_LINE]
+
+
+def test_인용_합계가_상한을_넘으면_references를_뒤에서부터_자르고_명제는_남긴다() -> None:
+    window = (_utterance(7), _utterance(8), _utterance(9))
+    evidence = tuple(CitedLine(line, CitationRole.SUPPORTS) for line in (1, 2))
+    derived = _derive(_input(window=window), _output(citations=evidence, references=(1, 2, 3)))
+
+    change = derived.changes[0]
+    assert (
+        [c.utterance.sequence for c in change.citations],
+        derived.trimmed_references,
+    ) == ([1, 2, 7], 2)
 
 
 def test_기존과_내용이_있고_REFUTES가_없으면_AMEND다() -> None:
