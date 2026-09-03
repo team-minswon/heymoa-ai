@@ -1,6 +1,5 @@
 """원장 변경을 heymoa-server 의 apply 요청으로 적습니다."""
 
-import hashlib
 import json
 from collections.abc import Sequence
 from datetime import datetime
@@ -13,7 +12,6 @@ from heymoa.application.dto.live import (
     Dropped,
     LiveSnapshot,
 )
-from heymoa.application.dto.live.dispatch import PreparedApply
 from heymoa.application.interfaces.live.payloads import ApplyRequestWriter
 from heymoa.domain.value_objects.change import Operation
 
@@ -31,7 +29,7 @@ class JsonApplyRequestWriter(ApplyRequestWriter):
         run_key: str,
         run_started_at: datetime,
         run_completed_at: datetime,
-    ) -> PreparedApply:
+    ) -> bytes:
         """한 주기의 판정을 apply 요청 바이트로 적습니다.
 
         Args:
@@ -42,16 +40,14 @@ class JsonApplyRequestWriter(ApplyRequestWriter):
             run_completed_at: 위와 같습니다.
 
         Returns:
-            보낸 바이트와 그 sha256. 해시는 wire 에서 사라졌지만 원장
-            (`live_context_attempts.payload_hash`)이 아직 요구해서 채웁니다. 칸이 없어지면 같이 지웁니다.
+            서버에 그대로 보낼 UTF-8 JSON 바이트.
         """
-        payload = build_apply_request(
+        return build_apply_request(
             from_sequence=snapshot.from_sequence,
             to_sequence=snapshot.to_sequence,
             changes=result.changes,
             drops=result.drops,
         )
-        return PreparedApply(payload=payload, payload_hash=hashlib.sha256(payload).hexdigest())
 
 
 def build_apply_request(

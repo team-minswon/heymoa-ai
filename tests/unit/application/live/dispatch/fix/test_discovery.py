@@ -4,7 +4,6 @@ import pytest
 from tests.doubles.live_context import FakeContextClassifier, FakeLiveProgressRepository
 from tests.unit.application.live.dispatch.data import (
     NOTE,
-    PAYLOAD_HASH,
     RUN,
     _attempt,
     _discovery,
@@ -54,7 +53,7 @@ async def test_discovery에_없는_local_PREPARED는_GET_first로_복구합니�
 
     assert source.discovery_calls == 1
     assert source.segment_calls == []
-    assert runs.recovery_calls == [(NOTE, RUN.to_string(), PAYLOAD_HASH)]
+    assert runs.recovery_calls == [(NOTE, RUN.to_string())]
 
 
 async def test_discovery_retryable_failure에도_local_incomplete를_처리합니다() -> None:

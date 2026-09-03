@@ -67,13 +67,12 @@ class OutcomeWriter:
         포기 구간은 종료 뒤 재분류가 받습니다(APP-452 spec).
         """
         try:
-            payload, payload_hash = self._durable_payload(attempt)
+            payload = self._durable_payload(attempt)
             attempt = await self._repository.count_republish(attempt)
             in_flight.current = None
             result = await self._runs.recover_run(
                 attempt.note_id,
                 run_key=attempt.run_key.to_string(),
-                expected_payload_hash=payload_hash,
             )
             # **server 가 이미 끝냈으면 그것이 정답입니다.** 상한 판정을 GET 앞에 두면
             # 우리 원장 commit 만 실패한 판에서 적용된 run 을 ABANDONED 로 덮습니다.
@@ -126,7 +125,7 @@ class OutcomeWriter:
             시도의 상태와, 재시도로 넘긴 실패가 있으면 그 유형.
         """
         try:
-            body = payload if payload is not None else self._durable_payload(attempt)[0]
+            body = payload if payload is not None else self._durable_payload(attempt)
             in_flight.current = UnknownTransition(attempt, CYCLE_TIMEOUT)
             result = await self._runs.apply_run(
                 attempt.note_id,
@@ -240,10 +239,10 @@ class OutcomeWriter:
         return RetryFailureTransition(failed)
 
     @staticmethod
-    def _durable_payload(attempt: PreparedAttempt) -> tuple[bytes, str]:
-        if attempt.payload is None or attempt.payload_hash is None:
+    def _durable_payload(attempt: PreparedAttempt) -> bytes:
+        if attempt.payload is None:
             raise LiveContractError("recovery attempt에 payload가 없습니다")
-        return attempt.payload, attempt.payload_hash
+        return attempt.payload
 
     @staticmethod
     def failure_of(failure: BaseException | str | None) -> str | None:

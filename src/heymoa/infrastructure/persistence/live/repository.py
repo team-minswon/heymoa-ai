@@ -234,9 +234,7 @@ def _can_promote(row: LiveContextAttemptRecord, attempt: PreparedAttempt) -> boo
 
 
 def _promote(row: LiveContextAttemptRecord, attempt: PreparedAttempt) -> None:
-    row.snapshot_key = attempt.snapshot_key
     row.payload = attempt.payload
-    row.payload_hash = attempt.payload_hash
     row.status = AttemptStatus.PREPARED.value
     row.failure = attempt.failure
 

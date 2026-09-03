@@ -209,10 +209,8 @@ class HttpLiveClient(LiveSource, LiveRuns):
             raise LiveContractError(f"{path}: HTTP 200 status가 apply 계약과 다릅니다")
         return ApplyResult(status=ApplyStatus(body.status))
 
-    async def recover_run(
-        self, note_id: Tsid, *, run_key: str, expected_payload_hash: str
-    ) -> ApplyResult | None:
-        """같은 runId 의 결과를 되읽습니다. 본문 해시는 계약에서 사라져 대조하지 않습니다."""
+    async def recover_run(self, note_id: Tsid, *, run_key: str) -> ApplyResult | None:
+        """같은 runId 의 결과를 되읽습니다."""
         note_wire = to_wire_tsid(note_id)
         run_wire = to_wire_run_id(run_key)
         path = f"/internal/v1/notes/{note_wire}/transcript-analysis-runs/{run_wire}"

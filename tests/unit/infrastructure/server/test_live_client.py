@@ -22,7 +22,6 @@ from tests.unit.infrastructure.server.live_client_fixtures import (
     ERROR,
     NOTE_ID,
     PAYLOAD,
-    PAYLOAD_HASH,
     RUN_KEY,
     SEGMENTS,
     SNAPSHOT,
@@ -344,7 +343,6 @@ async def test_recovery_404는_같은_bytes_PUT을_허용하는_not_found입니�
     result = await context.recover_run(
         parse_tsid(NOTE_ID),
         run_key=RUN_KEY,
-        expected_payload_hash=PAYLOAD_HASH,
     )
 
     assert result is None
@@ -415,7 +413,6 @@ async def test_recovery는_terminal_결과와_정확한_path를_보존합니다(
     result = await context.recover_run(
         parse_tsid(NOTE_ID),
         run_key=RUN_KEY,
-        expected_payload_hash=PAYLOAD_HASH,
     )
 
     assert result is not None
@@ -433,7 +430,6 @@ async def test_recovery_IN_PROGRESS는_진행중_status를_보존합니다() -> 
     result = await context.recover_run(
         parse_tsid(NOTE_ID),
         run_key=RUN_KEY,
-        expected_payload_hash=PAYLOAD_HASH,
     )
 
     assert result is not None
@@ -449,7 +445,6 @@ async def test_recovery는_200으로_온_거절을_사유와_함께_복원합니
     result = await context.recover_run(
         parse_tsid(NOTE_ID),
         run_key=RUN_KEY,
-        expected_payload_hash=PAYLOAD_HASH,
     )
 
     assert result is not None
@@ -460,9 +455,7 @@ async def test_recovery의_200_거절에_사유가_없으면_계약_차단입니
     context, _ = _context(_reply(apply_response("REJECTED_INVALID")))
 
     with pytest.raises(LiveContractError, match="rejectionReason"):
-        await context.recover_run(
-            parse_tsid(NOTE_ID), run_key=RUN_KEY, expected_payload_hash=PAYLOAD_HASH
-        )
+        await context.recover_run(parse_tsid(NOTE_ID), run_key=RUN_KEY)
 
 
 async def test_recovery의_409는_계약_밖이_아니라_요청_거부입니다() -> None:
@@ -470,9 +463,7 @@ async def test_recovery의_409는_계약_밖이_아니라_요청_거부입니다
     context, _ = _context(_reply(error_response("CONTEXT_RUN_KEY_NOTE_MISMATCH"), 409))
 
     with pytest.raises(LiveContractError, match="요청 계약을 거부"):
-        await context.recover_run(
-            parse_tsid(NOTE_ID), run_key=RUN_KEY, expected_payload_hash=PAYLOAD_HASH
-        )
+        await context.recover_run(parse_tsid(NOTE_ID), run_key=RUN_KEY)
 
 
 async def test_recovery의_422는_거절이_아니라_계약_차단입니다() -> None:
@@ -480,9 +471,7 @@ async def test_recovery의_422는_거절이_아니라_계약_차단입니다() -
     context, _ = _context(_reply(error_response("CONTEXT_APPLY_INVALID"), 422))
 
     with pytest.raises(LiveContractError):
-        await context.recover_run(
-            parse_tsid(NOTE_ID), run_key=RUN_KEY, expected_payload_hash=PAYLOAD_HASH
-        )
+        await context.recover_run(parse_tsid(NOTE_ID), run_key=RUN_KEY)
 
 
 async def test_run_응답에_rejectionReason_이_없으면_계약_차단입니다() -> None:
@@ -570,7 +559,6 @@ async def test_recovery_일시_실패는_기존_상태를_유지하는_신호입
         await context.recover_run(
             parse_tsid(NOTE_ID),
             run_key=RUN_KEY,
-            expected_payload_hash=PAYLOAD_HASH,
         )
 
 

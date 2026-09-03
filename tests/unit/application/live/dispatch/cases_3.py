@@ -18,7 +18,7 @@ async def test_PREPARED_PUT_connect_failure는_count없이_보존하고_GET_firs
     await service.tick()
 
     assert len(runs.snapshot_calls) == 1
-    assert runs.recovery_calls == [(NOTE, RUN.to_string(), PAYLOAD_HASH)]
+    assert runs.recovery_calls == [(NOTE, RUN.to_string())]
 
 
 @pytest.mark.parametrize(
@@ -50,13 +50,12 @@ async def test_apply_block은_PREPARED를_보존하고_resume뒤_GET_first입니
     await service.tick()
 
     assert len(classifier.calls) == 1
-    assert runs.recovery_calls == [(NOTE, RUN.to_string(), PAYLOAD_HASH)]
+    assert runs.recovery_calls == [(NOTE, RUN.to_string())]
 
 
 async def test_stale_terminal_다음_tick은_새_runKey_bytes만_PUT합니다() -> None:
     next_run = parse_tsid("0K9GVJT2C4Q2D")
     new_payload = b'{"runKey":"0K9GVJT2C4Q2D"}'
-    new_hash = "d" * 64
     runs = _ScriptedRuns(
         snapshots=[_snapshot(), _snapshot(text="다시 읽은 발화")],
         applies=[
@@ -64,9 +63,7 @@ async def test_stale_terminal_다음_tick은_새_runKey_bytes만_PUT합니다() 
             ApplyResult(ApplyStatus.APPLIED),
         ],
     )
-    writer = _ScriptedWriter(
-        [PreparedApply(PAYLOAD, PAYLOAD_HASH), PreparedApply(new_payload, new_hash)]
-    )
+    writer = _ScriptedWriter([PAYLOAD, new_payload])
     run_keys = _RunKeys(RUN, next_run)
     service = _service(
         runs=runs,

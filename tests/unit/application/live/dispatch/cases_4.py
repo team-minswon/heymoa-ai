@@ -81,7 +81,7 @@ async def test_PREPARED_저장_직후_crash는_다음_tick에_GET_first로_복�
 
     assert len(classifier.calls) == 1
     assert runs.apply_calls == []
-    assert runs.recovery_calls == [(NOTE, RUN.to_string(), PAYLOAD_HASH)]
+    assert runs.recovery_calls == [(NOTE, RUN.to_string())]
 
 
 async def test_첫_durable_write전_crash는_새_runKey와_classifier를_허용합니다() -> None:
@@ -124,7 +124,7 @@ async def test_PUT_commit_직후_crash는_다음_tick에_GET_first로_복구합�
     await service.tick()
 
     assert len(classifier.calls) == 1
-    assert runs.recovery_calls == [(NOTE, RUN.to_string(), PAYLOAD_HASH)]
+    assert runs.recovery_calls == [(NOTE, RUN.to_string())]
 
 
 async def test_cancellation은_retry로_바꾸지_않고_전파합니다() -> None:

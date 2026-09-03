@@ -55,10 +55,8 @@ class _ScriptedRuns(FakeLiveRuns):
         self.apply_calls.append((note_id, run_key, payload))
         return _take(self.applies)
 
-    async def recover_run(
-        self, note_id: Tsid, *, run_key: str, expected_payload_hash: str
-    ) -> ApplyResult | None:
-        self.recovery_calls.append((note_id, run_key, expected_payload_hash))
+    async def recover_run(self, note_id: Tsid, *, run_key: str) -> ApplyResult | None:
+        self.recovery_calls.append((note_id, run_key))
         return _take(self.recoveries)
 
 
@@ -73,8 +71,8 @@ class _ScriptedClassifier(FakeContextClassifier):
 
 
 class _ScriptedWriter(FakeApplyRequestWriter):
-    def __init__(self, steps: list[PreparedApply | BaseException]) -> None:
-        super().__init__(PreparedApply(PAYLOAD, PAYLOAD_HASH))
+    def __init__(self, steps: list[bytes | BaseException]) -> None:
+        super().__init__(PAYLOAD)
         self.steps = steps
 
     async def write(
@@ -85,7 +83,7 @@ class _ScriptedWriter(FakeApplyRequestWriter):
         run_key: str,
         run_started_at: datetime,
         run_completed_at: datetime,
-    ) -> PreparedApply:
+    ) -> bytes:
         self.calls.append((snapshot, result, run_key, run_started_at, run_completed_at))
         return _take(self.steps)
 
@@ -189,7 +187,7 @@ def _service(
         source or FakeLiveSource((_discovery(),), {NOTE: _page()}),
         runs or _ScriptedRuns(snapshots=[_snapshot()], applies=[ApplyResult(ApplyStatus.APPLIED)]),
         classifier or FakeContextClassifier(_result()),
-        writer or FakeApplyRequestWriter(PreparedApply(PAYLOAD, PAYLOAD_HASH)),
+        writer or FakeApplyRequestWriter(PAYLOAD),
         repository or FakeLiveProgressRepository(),
         _Tokenizer(),
         running or Running(),

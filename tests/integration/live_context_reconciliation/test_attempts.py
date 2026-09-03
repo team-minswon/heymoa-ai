@@ -81,9 +81,7 @@ async def test_prepared_reconcile은_direct와_promotion_ack_loss만_멱등적�
     saved_retry = retry(run_key=RUN_2)
     prepared = replace(
         saved_retry,
-        snapshot_key="snapshot-2",
         payload=b"payload-2",
-        payload_hash="hash-2",
         status=AttemptStatus.PREPARED,
         failure=None,
     )
@@ -111,11 +109,10 @@ async def test_prepared_reconcile은_없는_retry의_promotion과_retry_row의_d
     "changed",
     [
         replace(attempt(), payload=b"changed"),
-        replace(attempt(), payload_hash="changed"),
         replace(attempt(), retry_count=1),
     ],
 )
-async def test_prepared_reconcile은_payload_hash_count_불일치를_거부합니다(
+async def test_prepared_reconcile은_payload_count_불일치를_거부합니다(
     repository: RepositoryFixture,
     changed: PreparedAttempt,
 ) -> None:

@@ -58,5 +58,5 @@ def identity(attempt: PreparedAttempt) -> tuple[Tsid, Tsid, int, int]:
     return attempt.run_key, attempt.note_id, attempt.from_sequence, attempt.to_sequence
 
 
-def payload(attempt: PreparedAttempt) -> tuple[str | None, bytes | None, str | None]:
-    return attempt.snapshot_key, attempt.payload, attempt.payload_hash
+def payload(attempt: PreparedAttempt) -> bytes | None:
+    return attempt.payload

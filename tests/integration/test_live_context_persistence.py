@@ -98,9 +98,7 @@ def _attempt(
     run_key: Tsid = RUN_1,
     from_sequence: int = 1,
     to_sequence: int = 3,
-    snapshot_key: str | None = "note:3",
     payload: bytes | None = b'{"segments":[1,2,3]}',
-    payload_hash: str | None = "sha256:prepared",
     status: AttemptStatus = AttemptStatus.PREPARED,
     retry_count: int = 0,
     failure: str | None = None,
@@ -110,9 +108,7 @@ def _attempt(
         note_id=note_id,
         from_sequence=from_sequence,
         to_sequence=to_sequence,
-        snapshot_key=snapshot_key,
         payload=payload,
-        payload_hash=payload_hash,
         status=status,
         retry_count=retry_count,
         failure=failure,
@@ -121,9 +117,7 @@ def _attempt(
 
 def _retry(*, retry_count: int = 1, failure: str = "일시 실패") -> PreparedAttempt:
     return _attempt(
-        snapshot_key=None,
         payload=None,
-        payload_hash=None,
         status=AttemptStatus.RETRYABLE_FAILURE,
         retry_count=retry_count,
         failure=failure,
@@ -312,9 +306,7 @@ async def test_payload_이후_terminal과_멱등_replay는_DB의_retry_count를_
     retry = _retry(retry_count=2, failure="두 번째 실패")
     prepared = replace(
         retry,
-        snapshot_key="note:3",
         payload=b"payload",
-        payload_hash="sha256:prepared",
         status=AttemptStatus.PREPARED,
         failure=None,
     )
@@ -380,9 +372,7 @@ async def test_retryable_failure는_같은_row를_PREPARED로_승격한다(
     retry = _retry()
     prepared = replace(
         retry,
-        snapshot_key="note:3",
         payload=bytes(range(256)),
-        payload_hash="sha256:prepared",
         status=AttemptStatus.PREPARED,
         failure=None,
     )
@@ -422,14 +412,11 @@ async def test_payload전_retry는_NULL_payload_terminal로_닫힌다(
     async with factory() as session:
         row = (
             await session.execute(
-                text(
-                    "SELECT status, snapshot_key, payload, payload_hash "
-                    "FROM live_context_attempts WHERE run_key = :run_key"
-                ),
+                text("SELECT status, payload FROM live_context_attempts WHERE run_key = :run_key"),
                 {"run_key": str(retry.run_key)},
             )
         ).one()
-    assert row == (status.value, None, None, None)
+    assert row == (status.value, None)
     assert await store.find_unresolved_attempt(NOTE) is None
     progress = await store.load_progress(NOTE)
     assert progress is not None
@@ -437,22 +424,18 @@ async def test_payload전_retry는_NULL_payload_terminal로_닫힌다(
 
 
 @pytest.mark.parametrize(
-    ("status", "snapshot_key", "payload", "payload_hash", "retry_count", "failure"),
+    ("status", "payload", "retry_count", "failure"),
     [
-        ("PREPARED", None, None, None, 0, None),
-        ("UNKNOWN_APPLY_RESULT", None, None, None, 0, None),
-        ("PROCESSED", None, None, None, 0, None),
-        ("RETRYABLE_FAILURE", "note:3", b"payload", "sha256:x", 1, "실패"),
-        ("ABANDONED", "note:3", None, None, 0, None),
-        ("STALE", None, b"payload", "sha256:x", 0, None),
+        ("PREPARED", None, 0, None),
+        ("UNKNOWN_APPLY_RESULT", None, 0, None),
+        ("PROCESSED", None, 0, None),
+        ("RETRYABLE_FAILURE", b"payload", 1, "실패"),
     ],
 )
 async def test_attempt_payload_CHECK가_상태별_잘못된_NULL_조합을_거부한다(
     repository: RepositoryFixture,
     status: str,
-    snapshot_key: str | None,
     payload: bytes | None,
-    payload_hash: str | None,
     retry_count: int,
     failure: str | None,
 ) -> None:
@@ -467,19 +450,16 @@ async def test_attempt_payload_CHECK가_상태별_잘못된_NULL_조합을_거�
                 await session.execute(
                     text(
                         "INSERT INTO live_context_attempts "
-                        "(run_key, note_id, from_sequence, to_sequence, snapshot_key, status, "
-                        "retry_count, payload, payload_hash, failure) VALUES "
-                        "(:run_key, :note_id, 1, 3, :snapshot_key, :status, :retry_count, "
-                        ":payload, :payload_hash, :failure)"
+                        "(run_key, note_id, from_sequence, to_sequence, status, "
+                        "retry_count, payload, failure) VALUES "
+                        "(:run_key, :note_id, 1, 3, :status, :retry_count, :payload, :failure)"
                     ),
                     {
                         "run_key": str(RUN_1),
                         "note_id": str(NOTE),
-                        "snapshot_key": snapshot_key,
                         "status": status,
                         "retry_count": retry_count,
                         "payload": payload,
-                        "payload_hash": payload_hash,
                         "failure": failure,
                     },
                 )
@@ -802,7 +782,7 @@ async def test_attempt_SQL_flush_뒤_progress_DB_실패가_transaction을_전부
     assert await store.find_unresolved_attempt(NOTE) == attempt
 
 
-async def test_terminal_update가_run_key와_payload_hash를_바꾸지_않는다(
+async def test_terminal_update가_run_key와_payload를_바꾸지_않는다(
     repository: RepositoryFixture,
 ) -> None:
     store, factory = repository
@@ -810,7 +790,7 @@ async def test_terminal_update가_run_key와_payload_hash를_바꾸지_않는다
     await store.save_boundary(NOTE, 3)
     await store.save_prepared(attempt)
 
-    changed = replace(attempt, payload=b"changed", payload_hash="sha256:changed")
+    changed = replace(attempt, payload=b"changed")
     await store.commit_terminal(
         changed,
         status=AttemptStatus.PROCESSED,
@@ -821,14 +801,11 @@ async def test_terminal_update가_run_key와_payload_hash를_바꾸지_않는다
     async with factory() as session:
         row = (
             await session.execute(
-                text(
-                    "SELECT run_key, payload, payload_hash FROM live_context_attempts "
-                    "WHERE run_key = :run_key"
-                ),
+                text("SELECT run_key, payload FROM live_context_attempts WHERE run_key = :run_key"),
                 {"run_key": str(RUN_1)},
             )
         ).one()
-    assert row == (str(RUN_1), attempt.payload, attempt.payload_hash)
+    assert row == (str(RUN_1), attempt.payload)
 
 
 async def test_없는_note의_진행은_None이다(repository: RepositoryFixture) -> None:

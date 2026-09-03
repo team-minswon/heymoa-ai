@@ -4,7 +4,6 @@ from heymoa.application.dto.live import ClassificationResult, LiveSnapshot
 from heymoa.application.dto.live.dispatch import (
     ApplyResult,
     MeetingDiscovery,
-    PreparedApply,
 )
 from heymoa.application.dto.live.segments import SegmentPage
 from heymoa.application.identifiers.tsid import Tsid
@@ -53,7 +52,7 @@ class FakeLiveRuns(LiveRuns):
         self.apply_result = apply_result
         self.recovery_result = recovery_result
         self.apply_calls: list[tuple[Tsid, str, bytes]] = []
-        self.recovery_calls: list[tuple[Tsid, str, str]] = []
+        self.recovery_calls: list[tuple[Tsid, str]] = []
 
     async def load_snapshot(
         self, note_id: Tsid, *, from_sequence: int, to_sequence: int
@@ -68,16 +67,14 @@ class FakeLiveRuns(LiveRuns):
         self.apply_calls.append((note_id, run_key, payload))
         return self.apply_result
 
-    async def recover_run(
-        self, note_id: Tsid, *, run_key: str, expected_payload_hash: str
-    ) -> ApplyResult | None:
-        self.recovery_calls.append((note_id, run_key, expected_payload_hash))
+    async def recover_run(self, note_id: Tsid, *, run_key: str) -> ApplyResult | None:
+        self.recovery_calls.append((note_id, run_key))
         return self.recovery_result
 
 
 class FakeApplyRequestWriter(ApplyRequestWriter):
-    def __init__(self, prepared: PreparedApply) -> None:
-        self.prepared = prepared
+    def __init__(self, payload: bytes) -> None:
+        self.payload = payload
         self.calls: list[tuple[LiveSnapshot, ClassificationResult, str, datetime, datetime]] = []
 
     async def write(
@@ -88,9 +85,9 @@ class FakeApplyRequestWriter(ApplyRequestWriter):
         run_key: str,
         run_started_at: datetime,
         run_completed_at: datetime,
-    ) -> PreparedApply:
+    ) -> bytes:
         self.calls.append((snapshot, result, run_key, run_started_at, run_completed_at))
-        return self.prepared
+        return self.payload
 
 
 class FakeContextClassifier(ContextClassifier):

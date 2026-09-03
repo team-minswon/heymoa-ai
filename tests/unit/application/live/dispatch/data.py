@@ -20,7 +20,6 @@ from heymoa.application.dto.live.dispatch import (
     ApplyResult,
     LiveProgress,
     MeetingDiscovery,
-    PreparedApply,
     PreparedAttempt,
 )
 from heymoa.application.dto.live.segments import CommittedSegment, SegmentPage
@@ -49,7 +48,6 @@ NOTE = parse_tsid("0K9GVJT2C4Q2A")
 RUN = parse_tsid("0K9GVJT2C4Q2B")
 SEGMENT = parse_tsid("0K9GVJT2C4Q2C")
 PAYLOAD = b'{"runKey":"0K9GVJT2C4Q2B"}'
-PAYLOAD_HASH = "a" * 64
 
 
 class _Tokenizer(TokenCodec):
@@ -172,16 +170,13 @@ def _attempt(
     *,
     retry_count: int = 0,
     payload: bytes | None = PAYLOAD,
-    payload_hash: str | None = PAYLOAD_HASH,
 ) -> PreparedAttempt:
     return PreparedAttempt(
         run_key=RUN,
         note_id=NOTE,
         from_sequence=1,
         to_sequence=1,
-        snapshot_key="b" * 64 if payload is not None else None,
         payload=payload,
-        payload_hash=payload_hash,
         status=status,
         retry_count=retry_count,
         failure="retry" if status is AttemptStatus.RETRYABLE_FAILURE else None,
@@ -203,7 +198,6 @@ __all__ = [
     "CommittedSegment",
     "LiveProgress",
     "MeetingDiscovery",
-    "PreparedApply",
     "PreparedAttempt",
     "SegmentPage",
     "Tsid",
@@ -233,7 +227,6 @@ __all__ = [
     "RUN",
     "SEGMENT",
     "PAYLOAD",
-    "PAYLOAD_HASH",
     "_Tokenizer",
     "_Clock",
     "_Monotonic",

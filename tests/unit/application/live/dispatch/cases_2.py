@@ -9,7 +9,6 @@ async def test_payload전_retry가_성공하면_같은_row를_PREPARED로_승격
         AttemptStatus.RETRYABLE_FAILURE,
         retry_count=1,
         payload=None,
-        payload_hash=None,
     )
     repository = _RecordingRepository(attempts={NOTE: retry})
     runs = _ScriptedRuns(snapshots=[_snapshot()], applies=[ApplyResult(ApplyStatus.APPLIED)])
@@ -41,7 +40,6 @@ async def test_active_retry중_회의가_끝나면_boundary를_저장하고_같�
         AttemptStatus.RETRYABLE_FAILURE,
         retry_count=1,
         payload=None,
-        payload_hash=None,
     )
     repository = _RecordingRepository(attempts={NOTE: retry})
     ended = MeetingDiscovery(NOTE, True, 1, 1)
@@ -78,7 +76,7 @@ async def test_PREPARED_recovery는_discovery_boundary를_저장하지_않고_GE
 
     assert source.segment_calls == []
     assert classifier.calls == []
-    assert runs.recovery_calls == [(NOTE, RUN.to_string(), PAYLOAD_HASH)]
+    assert runs.recovery_calls == [(NOTE, RUN.to_string())]
     assert (await repository.load_progress(NOTE)).boundary_sequence is None  # type: ignore[union-attr]
 
 
@@ -91,7 +89,7 @@ async def test_retry_snapshot이_바뀌어도_runKey를_유지하고_final_snaps
         applies=[ApplyResult(ApplyStatus.APPLIED)],
     )
     classifier = _ScriptedClassifier([LiveRetryableError("model"), _result()])
-    writer = _ScriptedWriter([PreparedApply(PAYLOAD, PAYLOAD_HASH)])
+    writer = _ScriptedWriter([PAYLOAD])
     repository = FakeLiveProgressRepository()
     run_keys = _RunKeys(RUN)
     service = _service(
@@ -127,7 +125,6 @@ async def test_retry_row의_snapshot_409는_STALE_null로_닫습니다() -> None
         AttemptStatus.RETRYABLE_FAILURE,
         retry_count=1,
         payload=None,
-        payload_hash=None,
     )
     repository = FakeLiveProgressRepository(attempts={NOTE: retry})
     runs = _ScriptedRuns(snapshots=[LiveSnapshotRequeryError("stale")])
@@ -298,7 +295,7 @@ async def test_apply_UNKNOWN은_watermark를_유지하고_다음_tick에_GET_fir
     await service.tick()
 
     assert len(classifier.calls) == 1
-    assert runs.recovery_calls == [(NOTE, RUN.to_string(), PAYLOAD_HASH)]
+    assert runs.recovery_calls == [(NOTE, RUN.to_string())]
     assert await repository.load_progress(NOTE) == LiveProgress(NOTE, 1, None)
 
 

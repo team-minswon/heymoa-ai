@@ -7,7 +7,6 @@ __all__ = [
     "ApplyResult",
     "LiveNoteState",
     "MeetingDiscovery",
-    "PreparedApply",
     "PreparedAttempt",
     "LiveProgress",
 ]
@@ -31,20 +30,12 @@ class LiveProgress:
 
 
 @dataclass(frozen=True, slots=True)
-class PreparedApply:
-    payload: bytes
-    payload_hash: str
-
-
-@dataclass(frozen=True, slots=True)
 class PreparedAttempt:
     run_key: Tsid
     note_id: Tsid
     from_sequence: int
     to_sequence: int
-    snapshot_key: str | None
     payload: bytes | None
-    payload_hash: str | None
     status: AttemptStatus
     retry_count: int
     """payload 를 만들기 **전** 실패 횟수입니다."""
@@ -58,8 +49,7 @@ class PreparedAttempt:
 
     @property
     def has_payload(self) -> bool:
-        # 스냅샷 키는 계약에서 사라져 payload 의 일부가 아닙니다. 칸은 다음 단계가 지웁니다.
-        return None not in (self.payload, self.payload_hash)
+        return self.payload is not None
 
     def require_shape(self) -> None:
         if self.from_sequence < 0 or self.to_sequence < self.from_sequence or self.retry_count < 0:
@@ -91,9 +81,7 @@ class PreparedAttempt:
         self.require_shape()
         if (
             self.status is not AttemptStatus.RETRYABLE_FAILURE
-            or self.snapshot_key is not None
             or self.payload is not None
-            or self.payload_hash is not None
             or self.retry_count <= 0
             or self.failure is None
         ):

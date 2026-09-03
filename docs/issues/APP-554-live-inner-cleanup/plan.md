@@ -80,7 +80,7 @@ flowchart LR
 
 ### 2. 해시·스냅샷 키 제거
 
-- 바꾸는 것: `PreparedApply`·`PreparedAttempt`·`LiveRuns.recover_run`·`HttpLiveClient.recover_run`·`JsonApplyRequestWriter.write`·`attempt.as_prepared`·`transitions.py`·`reconciliation/attempts.py`·`OutcomeWriter` 의 해시 인자. `payload_hash_v1.yml` 삭제. 원장 칸은 남긴다.
+- 바꾸는 것: `PreparedApply`·`PreparedAttempt`·`LiveRuns.recover_run`·`HttpLiveClient.recover_run`·`JsonApplyRequestWriter.write`·`attempt.as_prepared`·`transitions.py`·`reconciliation/attempts.py`·`OutcomeWriter` 의 해시 인자. `payload_hash_v1.yml` 삭제. 원장 칸은 남기되 **0008 의 CHECK 는 풀어야 한다** — `ck_live_attempt_payload_trio`·`ck_live_attempt_payload_by_status` 가 payload 가 있으면 `snapshot_key`·`payload_hash` 도 있어야 한다고 묶어 두어서, 안 풀면 새 앱의 PREPARED INSERT 가 막힌다. 마이그레이션 0012 가 payload 만 보는 검사로 바꾼다.
 - 검증: `uv run pytest -m "not eval" -q tests/unit/infrastructure/server tests/unit/application/live/dispatch tests/integration/live_context_reconciliation tests/integration/test_live_context_persistence.py`(통합은 `TEST_POSTGRES_PORT` 로 빈 포트). `grep -rn "payload_hash\|expected_payload_hash" src` 는 `persistence/live/rows.py` 의 칸 정의 한 곳만 남는다.
 - 되돌리기: revert. 원장에 `NULL` 로 남은 칸은 되돌린 앱이 읽어도 값이 없을 뿐이고, 그 앱도 회수 때 해시를 대조하지 않는다(APP-545 에서 이미 대조를 지웠다).
 

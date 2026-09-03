@@ -322,7 +322,6 @@ def test_실시간_Context_진행과_attempt_ledger가_생긴다(migrated: str) 
     assert "BLOCKED" not in unresolved_index and "STOPPED" not in unresolved_index
     assert {
         "ck_live_progress_lane_state",
-        "ck_live_attempt_payload_trio",
         "ck_live_attempt_payload_by_status",
     } <= constraints
 
