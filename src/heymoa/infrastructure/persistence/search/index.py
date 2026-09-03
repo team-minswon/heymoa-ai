@@ -47,7 +47,9 @@ _SEGMENT_COVERAGE = text(
 """
 
 
-def _unit(note_id: str, chunk: TranscriptUnit, vector: list[float]) -> TranscriptUnitRecord:
+def _unit(
+    note_id: str, chunk: TranscriptUnit, vector: list[float], model: str
+) -> TranscriptUnitRecord:
     return TranscriptUnitRecord(
         note_id=note_id,
         kind=UnitKind.CHUNK.value,
@@ -56,6 +58,7 @@ def _unit(note_id: str, chunk: TranscriptUnit, vector: list[float]) -> Transcrip
         text=chunk.text,
         start_ms=chunk.start_ms,
         embedding=vector,
+        embedding_model=model,
         embedding_status="EMBEDDED",
         candidate_ids=[],
         attributes={},
@@ -114,6 +117,6 @@ class PgTranscriptIndex(TranscriptIndex):
                 delete(TranscriptUnitRecord).where(TranscriptUnitRecord.note_id == note_id)
             )
             for chunk, vector in zip(chunks, vectors, strict=True):
-                session.add(_unit(note_id, chunk, vector))
+                session.add(_unit(note_id, chunk, vector, self._embeddings.model))
             await session.flush()
             await session.commit()

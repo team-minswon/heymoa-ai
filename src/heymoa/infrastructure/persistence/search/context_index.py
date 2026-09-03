@@ -51,21 +51,31 @@ _PENDING_UNITS = text(
     "WHERE note_id = :note_id AND embedding_status = :status "
     "ORDER BY id LIMIT :limit"
 )
+# 되돌린 옛 앱은 상태 컬럼이 아니라 metadata 의 이 표식으로 포기를 읽습니다. 상태와 같이
+# 움직여야 롤백한 앱이 되살아난 후보를 영영 안 임베딩하는 일이 없습니다 (0010·0011 downgrade 와 같은 키).
 _ABANDON_CANDIDATE = text(
-    "UPDATE candidate_index SET embedding_status = :status WHERE candidate_id = :key"
+    "UPDATE candidate_index "
+    "SET embedding_status = :status, "
+    "    metadata = metadata || jsonb_build_object('embedding_abandoned', 'provider_rejected') "
+    "WHERE candidate_id = :key"
 )
-_ABANDON_UNIT = text("UPDATE transcript_units SET embedding_status = :status WHERE id = :key")
+_ABANDON_UNIT = text(
+    "UPDATE transcript_units "
+    "SET embedding_status = :status, "
+    "    metadata = metadata || jsonb_build_object('embedding_abandoned', 'provider_rejected') "
+    "WHERE id = :key"
+)
 _SAVE_CANDIDATE_EMBEDDING = text(
     "UPDATE candidate_index "
     "SET embedding = CAST(:embedding AS vector), embedding_model = :model, "
-    "    embedding_status = :status "
+    "    embedding_status = :status, metadata = metadata - 'embedding_abandoned' "
     "WHERE candidate_id = :key AND content = :text"
 )
 """content 가 그 사이 바뀌었으면 안 씁니다. 옛 content 의 벡터를 물면 의미 축이 거짓입니다."""
 _SAVE_UNIT_EMBEDDING = text(
     "UPDATE transcript_units "
     "SET embedding = CAST(:embedding AS vector), embedding_model = :model, "
-    "    embedding_status = :status "
+    "    embedding_status = :status, metadata = metadata - 'embedding_abandoned' "
     "WHERE id = :key"
 )
 
@@ -355,6 +365,10 @@ def _upsert_statement() -> Any:
                 f"CASE WHEN {unchanged} THEN candidate_index.embedding_status "
                 f"ELSE '{EmbeddingStatus.PENDING}' END"
             ),
+            CandidateIndexRecord.__table__.c.metadata: text(
+                f"CASE WHEN {unchanged} THEN candidate_index.metadata "
+                "ELSE candidate_index.metadata - 'embedding_abandoned' END"
+            ),
         },
     )
 
@@ -372,4 +386,5 @@ def _candidate_values(note_id: Tsid, revision: FeedRevision) -> dict[str, Any]:
         "kind": revision.kind.value,
         "status": revision.status.value,
         "close_reason": None if revision.close_reason is None else revision.close_reason.value,
+        "attributes": {},
     }

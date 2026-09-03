@@ -147,6 +147,28 @@ async def test_되돌린_앱이_읽는_호환_칸에_실제_값을_씁니다(
     ]
 
 
+async def test_본문이_바뀌면_옛_앱의_포기_표식도_지웁니다(
+    index: PgContextIndex, empty: str
+) -> None:
+    """표식이 남으면 롤백한 옛 앱이 되살아난 후보를 영영 안 임베딩합니다."""
+    await index.upsert_candidates(NOTE, [_revision()])
+    engine = create_engine(empty)
+    with engine.begin() as conn:
+        conn.execute(
+            text(
+                "UPDATE candidate_index SET embedding_status = 'ABANDONED',"
+                ' metadata = \'{"embedding_abandoned": "provider_rejected"}\''
+            )
+        )
+    engine.dispose()
+
+    await index.upsert_candidates(NOTE, [_revision(2, "월요일로 미룬다")])
+
+    assert _query(empty, "SELECT embedding_status, metadata FROM candidate_index") == [
+        ("PENDING", {})
+    ]
+
+
 async def test_content가_바뀌면_임베딩을_버립니다(index: PgContextIndex, empty: str) -> None:
     """옛 content 의 벡터를 물면 의미 축이 거짓말을 합니다."""
     await index.upsert_candidates(NOTE, [_revision()])

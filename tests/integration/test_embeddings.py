@@ -99,6 +99,25 @@ async def test_분석이_끝나면_임베딩이_쌓인다(
     assert await _count(factory, NOTE_ID) == chunks
 
 
+async def test_분석이_만든_CHUNK에_임베딩_모델이_남는다(
+    factory: async_sessionmaker[AsyncSession],
+) -> None:
+    """모델을 바꾸는 날 어느 행을 다시 색인할지는 이 칸으로 가립니다."""
+    index = _indexing(factory)
+
+    chunks = await index(NOTE_ID, _transcript(8))
+
+    async with factory() as session:
+        with_model = await session.scalar(
+            text(
+                "SELECT count(*) FROM transcript_units"
+                " WHERE note_id = :note_id AND embedding_model IS NOT NULL"
+            ),
+            {"note_id": NOTE_ID},
+        )
+    assert with_model == chunks
+
+
 async def test_같은_분석을_두_번_돌려도_행이_안_늘어난다(
     factory: async_sessionmaker[AsyncSession],
 ) -> None:

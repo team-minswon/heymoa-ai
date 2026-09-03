@@ -20,3 +20,14 @@
 | P2 local | `0010` downgrade 가 `start_ms`·`run_key` 컬럼을 지우면서 metadata 로 안 되돌린다. 이 버전이 만든 행은 metadata 가 비어 있어 값이 사라진다. 테스트가 metadata 에 값을 미리 넣어 결함을 가렸다 | **수용.** downgrade 가 `jsonb_strip_nulls(jsonb_build_object(...))` 로 되돌리고, 테스트는 새 앱 모양 행으로 바꿨다 |
 
 같은 종류 훑기: 0011 downgrade 는 기본값만 걷고 값을 안 잃는다. 0010 upgrade 는 metadata 를 지우지 않고 복사만 한다.
+
+## 회차 3 — HEAD `9dcb3de` — 범위: 전체(pro-45 대비), 관문
+
+남은 P1·P2: **2 → 0** (아래 수용 뒤)
+
+| 등급 | 자리 | 판정 |
+|---|---|---|
+| P2 blocking | `index.py::_unit` 이 회의 뒤 분석의 CHUNK 에 `embedding_model` 을 안 남긴다. 이 PR 이 만든 칸이고 성공 기준 "어느 모델로 만든 행인지 가려낸다" 를 PASS 로 적었는데 CHUNK 가 빠졌다 | **수용.** `self._embeddings.model` 을 넘긴다. 테스트 추가 |
+| P2 local | 후보 본문이 바뀌어 PENDING 으로 되돌릴 때 옛 앱이 읽는 `metadata.embedding_abandoned` 표식을 안 지운다. 롤백한 앱이 되살아난 후보를 영영 안 임베딩한다 | **수용.** 표식을 상태 컬럼과 같이 움직인다 — 본문 변경·임베딩 저장에서 지우고, 포기에서 쓴다. 단위 표도 같게. 행 모델에 `metadata` 를 되살렸다 |
+
+회차가 셋을 넘는 이유: 세 회차 모두 "앱만 되돌리는 배포" 에서 드러나는 호환 결함이고, 매번 다른 자리(마이그레이션 → 후보 값 → CHUNK 모델·포기 표식)였다. 같은 자리의 재귀는 아니다. 호환 원칙을 하나로 세웠다 — **옛 앱이 읽는 칸은 새 앱이 실제 값으로 같이 움직이고, 지우는 것은 다음 배포다.**
