@@ -93,13 +93,14 @@ GitHub CI는 2026-08-03에 지웠다. Actions 과금이 이유다. 되돌리려�
 | codex 리뷰 | [리뷰 프로토콜](../../harness/current/skills/code-review/codex-review-protocol.md). **게이트가 아니다** — 변경이 여러 파일에 걸칠 때만 부르고, 안 부르고 병합해도 된다 |
 | 회차 예산 3회 | 같음. **산문이라 강제 없음** |
 
-### ⑥ 배포 — CD (`.github/workflows/cd.yml`)
+### ⑥ 배포 — `image.yml` 은 자동, `deploy.yml` 은 사람 (APP-552)
 
-`dev`에 push되면 자동으로 EC2에 올라간다. **사람 게이트가 없다.**
-`concurrency`로 겹치는 것만 막는다.
+`dev`·`main` push 마다 `image.yml` 이 ARM64 이미지를 ECR 에 올린다. **거기까지가 자동이다.**
+나가는 것은 `deploy.yml` 을 사람이 열어 커밋 SHA 를 넣고 눌러야 한다 — 리비전 등록 →
+마이그레이션 일회성 태스크 → 서비스 갱신 → 프롬프트 등록. 되돌리기도 같은 칸에 옛 SHA.
+heymoa-server 와 같은 모양이다. 게이트는 사람 하나이고, `concurrency` 가 겹침만 막는다.
 
-Actions가 과금으로 안 뜰 때는 사람이 `./deploy/send.sh`를 돌린다. `cd.yml`이 부르는 것과
-같은 스크립트다. 그쪽은 게이트가 사람 하나뿐이다.
+Actions 가 과금으로 안 뜰 때는 `deploy/README.md` 의 명령을 손으로 같은 순서로 돌린다.
 
 ## 무엇을 걷었나
 

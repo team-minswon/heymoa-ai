@@ -1,8 +1,12 @@
 # 운영 배포 — ECS Fargate (APP-552)
 
-`dev`에 push하면 `cd.yml`이 ARM64 이미지를 ECR `heymoa-ai`에 올리고, 태스크 정의 새 리비전을 등록하고,
-마이그레이션을 일회성 태스크로 돌린 뒤, 서비스 `heymoa/heymoa-ai`를 갱신하고, 프롬프트를 등록한다.
-왜 이 구조인지는 docs repo `projects/PRO-43-서버-이중화/spec/APP-552/spec.md`에 있다.
+heymoa-server 와 같은 모양이다. **이미지는 자동, 배포는 사람이 누른다.**
+
+- `image.yml` — `dev`·`main` push 마다 ARM64 이미지를 ECR `heymoa-ai:<sha>` 에 올린다. 배포는 안 한다
+- `deploy.yml` — Actions 에서 **Deploy** 를 열어 커밋 SHA 40자를 넣고 실행한다. 태스크 정의 새 리비전 등록 →
+  마이그레이션 일회성 태스크 → 서비스 `heymoa/heymoa-ai` 갱신 → 프롬프트 등록. 되돌리기도 같은 칸에 옛 SHA
+
+왜 이 구조인지는 docs repo `projects/PRO-43-서버-이중화/spec/APP-552/spec.md` 에 있다.
 
 | 무엇 | 값 |
 |---|---|
@@ -29,9 +33,9 @@ aws ecs update-service --cluster heymoa --service heymoa-ai --force-new-deployme
 | `OTEL_EXPORTER_OTLP_HEADERS` | `heymoa/ai/prod`의 같은 이름 키 (`Authorization=Basic …`) | `opentelemetry-instrument`가 시작 시점에 읽는다. `GRAFANA_CLOUD_OTLP_TOKEN` 키는 EC2 `deploy.sh`가 쓰던 것이고 값이 같다 |
 | `VALKEY_PASSWORD` | `heymoa/valkey/auth` 통째 | Valkey 클라이언트가 설정에서 읽는다 (PRO-44) |
 
-## 손으로 할 때
+## 손으로 할 때 (Actions 가 안 뜰 때)
 
-CD와 같은 순서를 같은 명령으로 한다. 자격증명을 먼저 얻는다 (`AWS_PROFILE=heymoa`).
+`deploy.yml` 과 같은 순서를 같은 명령으로 한다. 자격증명을 먼저 얻는다 (`AWS_PROFILE=heymoa`).
 
 ```bash
 # 이미지 (로컬 ARM64에서)
@@ -43,7 +47,7 @@ docker buildx build --platform linux/arm64 --provenance=false -f infra/Dockerfil
 sed "s|IMAGE_PLACEHOLDER|$REG/heymoa-ai:$SHA|" deploy/ecs/task-definition.json > /tmp/td.json
 aws ecs register-task-definition --cli-input-json file:///tmp/td.json --query 'taskDefinition.revision'
 
-# 마이그레이션 (일회성 태스크. cd.yml의 run_once와 같다)
+# 마이그레이션 (일회성 태스크. deploy.yml 의 run_once 와 같다)
 aws ecs run-task --cluster heymoa --launch-type FARGATE --task-definition heymoa-ai:<rev> \
   --network-configuration 'awsvpcConfiguration={subnets=[subnet-0b7a79a21fbaf14df,subnet-0677c2d75152dc14a],securityGroups=[sg-089179d9e8038f959],assignPublicIp=ENABLED}' \
   --overrides '{"containerOverrides":[{"name":"heymoa-ai","command":["alembic","upgrade","head"]}]}'
