@@ -1,0 +1,153 @@
+<title>APP-538 전사 단위 저장 구조 분리</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+  :root {
+    --ground: #f3f5f7;
+    --surface: #ffffff;
+    --ink: #1b2430;
+    --muted: #5b6673;
+    --rule: #d5dbe1;
+    --accent: #0f6e6e;
+    --accent-soft: #e2f0f0;
+    --ok: #2f7d4f;
+    --out: #8a6d1f;
+    --sans: "IBM Plex Sans KR", "Noto Sans KR", "Apple SD Gothic Neo", system-ui, sans-serif;
+    --mono: "IBM Plex Mono", "SFMono-Regular", Menlo, Consolas, monospace;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --ground: #141a20; --surface: #1c242c; --ink: #e6ebf0; --muted: #98a4b0;
+      --rule: #2a333c; --accent: #3fb3b3; --accent-soft: #17302f; --ok: #6fc48f; --out: #d3b35a;
+    }
+  }
+  :root[data-theme="dark"] {
+    --ground: #141a20; --surface: #1c242c; --ink: #e6ebf0; --muted: #98a4b0;
+    --rule: #2a333c; --accent: #3fb3b3; --accent-soft: #17302f; --ok: #6fc48f; --out: #d3b35a;
+  }
+  body { background: var(--ground); color: var(--ink); font-family: var(--sans); font-size: 15px; line-height: 1.65; margin: 0; }
+  main { max-width: 76ch; margin: 0 auto; padding: 3rem 1.25rem 5rem; display: grid; gap: 2.75rem; }
+  header { display: grid; gap: .5rem; border-bottom: 1px solid var(--rule); padding-bottom: 1.5rem; }
+  .eyebrow { font-family: var(--mono); font-size: .8rem; letter-spacing: .06em; text-transform: uppercase; color: var(--accent); }
+  h1 { font-size: 1.9rem; font-weight: 600; line-height: 1.25; margin: 0; text-wrap: balance; }
+  h2 { font-size: 1.15rem; font-weight: 600; margin: 0 0 .9rem; text-wrap: balance; }
+  p { margin: 0 0 .8rem; max-width: 66ch; }
+  .lede { color: var(--muted); max-width: 66ch; }
+  section { display: grid; gap: .25rem; }
+  code { font-family: var(--mono); font-size: .88em; background: var(--accent-soft); padding: .05em .35em; border-radius: 3px; }
+  pre { font-family: var(--mono); font-size: .85rem; background: var(--surface); border: 1px solid var(--rule); border-radius: 4px; padding: .9rem 1rem; overflow-x: auto; margin: 0 0 .8rem; }
+  pre.mermaid { background: var(--surface); }
+  .scroll { overflow-x: auto; }
+  table { border-collapse: collapse; width: 100%; font-size: .93rem; font-variant-numeric: tabular-nums; }
+  th, td { text-align: left; vertical-align: top; padding: .55rem .7rem; border-bottom: 1px solid var(--rule); }
+  th { font-weight: 500; color: var(--muted); font-size: .82rem; letter-spacing: .04em; text-transform: uppercase; }
+  td code { white-space: nowrap; }
+  .pill { display: inline-block; font-family: var(--mono); font-size: .75rem; padding: .1em .55em; border-radius: 999px; border: 1px solid currentColor; white-space: nowrap; }
+  .pill.ok { color: var(--ok); }
+  .pill.out { color: var(--out); }
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr)); gap: .75rem; }
+  .tile { background: var(--surface); border: 1px solid var(--rule); border-radius: 4px; padding: .9rem 1rem; display: grid; gap: .2rem; }
+  .tile b { font-weight: 600; }
+  .tile span { color: var(--muted); font-size: .88rem; }
+  ul { padding-left: 1.2rem; margin: 0 0 .8rem; }
+  li { margin-bottom: .35rem; max-width: 66ch; }
+  footer { color: var(--muted); font-size: .85rem; border-top: 1px solid var(--rule); padding-top: 1rem; }
+</style>
+
+<main>
+  <header>
+    <div class="eyebrow">APP-538 · PRO-45 실시간 맥락 역할 경계 정리 · PR #137 → pro-45</div>
+    <h1>전사 단위 저장 구조 분리</h1>
+    <p class="lede">한 표가 다섯 역할을 겸하던 전사 저장을 발화 행 표와 단위 표로 가르고, 후보 색인을 검색 축이 재는 최소한으로 줄였습니다. 계약과 API 는 건드리지 않았고, 마이그레이션 셋이 전부입니다.</p>
+  </header>
+
+  <section>
+    <h2>바뀐 구조</h2>
+    <pre class="mermaid">
+erDiagram
+    "전사 단위 transcript_units" ||--o{ "발화 행 transcript_unit_segments" : "본문의 정본"
+    "전사 단위 transcript_units" {
+        text kind "BATCH | CHUNK"
+        text text "발화에서 파생"
+        bigint start_ms "metadata 에서 컬럼으로"
+        text run_key "metadata 에서 컬럼으로"
+        text embedding_model "어느 모델로 만든 행인가"
+        text embedding_status "PENDING | EMBEDDED | ABANDONED"
+    }
+    "발화 행 transcript_unit_segments" {
+        text segment_id "서버 TSID 그대로"
+        bigint sequence "회의 뒤 분석 lane 은 NULL"
+        text text
+    }
+    "후보 색인 candidate_index" {
+        text candidate_id
+        bigint created_sequence "배치가 후보를 되짚는 키"
+        text content
+        text embedding_model
+        text embedding_status
+    }
+    </pre>
+    <p>단위 표의 <code>segment_ids</code> 배열은 지웠습니다. 어느 발화가 어느 덩어리에 속하는지는 발화 행이 답합니다. 후보 색인은 12칸에서 7칸이 됐습니다. 스냅샷이 매 주기 실어 오는 사본(revision·status·근거)을 지우고, 그 사본을 대조하던 <code>_fresh</code> 와 근거 병합 SQL 이 같이 사라졌습니다.</p>
+  </section>
+
+  <section>
+    <h2>마이그레이션</h2>
+    <div class="scroll"><table>
+      <thead><tr><th>번호</th><th>무엇을</th><th>되돌리면</th></tr></thead>
+      <tbody>
+        <tr><td><code>0010</code></td><td>발화 행 표 신설. <code>start_ms</code>·<code>run_key</code> 를 metadata 에서 컬럼으로, <code>embedding_model</code>·<code>embedding_status</code> 추가</td><td>값을 metadata 로 되돌립니다</td></tr>
+        <tr><td><code>0011</code></td><td>후보 색인에서 스냅샷 사본 칸 삭제, 임베딩 출처 컬럼 추가</td><td>모양만 복구합니다. 정본이 서버라 다음 피드가 채웁니다</td></tr>
+        <tr><td><code>0012</code></td><td>단위 표의 <code>segment_ids</code> 배열 삭제</td><td>발화 행에서 배열을 다시 만듭니다</td></tr>
+      </tbody>
+    </table></div>
+  </section>
+
+  <section>
+    <h2>성공 기준 판정</h2>
+    <p class="lede">spec 의 여덟 기준을 결정적 명령으로 돌린 결과입니다. 7·8단계를 이 이슈에서 뺐기 때문에 셋은 여기서 판정하지 않습니다.</p>
+    <div class="scroll"><table>
+      <thead><tr><th>기준</th><th>무엇으로</th><th>결과</th></tr></thead>
+      <tbody>
+        <tr><td>덩어리마다 발화 본문을 세그먼트 식별자와 짝지어 꺼낼 수 있다</td><td><code>tests/integration/test_transcript_units.py</code></td><td><span class="pill ok">PASS</span> 17건</td></tr>
+        <tr><td>모델 입력에 선별 후보마다 근거 원문이 실린다</td><td>7단계. APP-545 가 받았습니다</td><td><span class="pill out">범위 밖</span></td></tr>
+        <tr><td>선별을 통과하지 못한 후보의 근거는 조회하지 않는다</td><td>7단계. APP-545 가 받았습니다</td><td><span class="pill out">범위 밖</span></td></tr>
+        <tr><td>모델 출력 스키마가 바뀌지 않는다</td><td><code>tests/unit/infrastructure/agent/live/test_golden.py</code></td><td><span class="pill ok">PASS</span> 52건 (xfail 1)</td></tr>
+        <tr><td>마이그레이션 뒤 같은 질의가 같은 결과를 낸다</td><td><code>tests/integration/test_migrations.py</code> (downgrade 값 복구 포함), <code>test_trigram_search.py</code></td><td><span class="pill ok">PASS</span> 23건 + 6건</td></tr>
+        <tr><td>어느 임베딩 모델로 만든 행인지 질의로 가려낼 수 있다</td><td><code>embedding_model</code> 컬럼 (0010·0011), <code>tests/integration/test_context_index.py</code></td><td><span class="pill ok">PASS</span> 32건</td></tr>
+        <tr><td>시도 원장에서 모델·프롬프트와 주기 시간을 읽을 수 있다</td><td>8단계. APP-540 으로 갑니다</td><td><span class="pill out">범위 밖</span></td></tr>
+        <tr><td>옛 임베딩 표를 따라잡던 기동 시 복사가 사라진다</td><td><code>persistence/search/legacy.py</code> 삭제, <code>grep -rn legacy src/heymoa</code> 0건</td><td><span class="pill ok">PASS</span></td></tr>
+      </tbody>
+    </table></div>
+    <p>청킹 정책은 컬럼으로 남기지 않았습니다. 정책이 하나뿐이라 가릴 것이 없고, 둘이 되는 날 <code>0010</code> 과 같은 자리에 컬럼 하나면 됩니다.</p>
+  </section>
+
+  <section>
+    <h2>검사 넷</h2>
+    <div class="grid">
+      <div class="tile"><b>ruff · format</b><span>통과</span></div>
+      <div class="tile"><b>mypy</b><span>557 파일, 0 오류</span></div>
+      <div class="tile"><b>lint-imports</b><span>8 kept, 0 broken</span></div>
+      <div class="tile"><b>pytest (eval·pair 제외)</b><span>2,252 통과 · 7 실패는 계약 미러 몫(아래)</span></div>
+    </div>
+    <p style="margin-top:.8rem">계약 대조 테스트 7건은 이 브랜치와 무관하게 빨갛습니다. 서버 경로 3건은 docs 미러가 APP-543 어휘로 바뀐 것을 APP-545 가 따라가고, 채팅 4건은 PRO-44 재계획(202·503, Valkey Stream)을 PRO-44 가 따라갑니다. pair 는 계약을 안 건드리는 PR 이라 돌리지 않았습니다.</p>
+  </section>
+
+  <section>
+    <h2>뺀 것과 행선지</h2>
+    <ul>
+      <li><b>7단계 근거 원문 조회와 렌더</b>. 모델 입력을 발화·명제 표준으로 다시 짜는 자리에서 같이 해야 해서 APP-545 가 받았습니다. 표준 타입과 선별 명제의 <code>said</code>, <code>REFERENCES</code> 인용이 그쪽 브랜치에 있습니다.</li>
+      <li><b>8단계 시도 원장 최소 지표</b>. 남길 것이 선별 목록이 아니라 모델 입력의 번호 표로 넓어져 APP-540 으로 보냅니다.</li>
+      <li><b><code>snapshot_key</code>·<code>payload_hash</code> 삭제</b>. 계약에서 사라졌지만 서버 배포 전에 지우면 복구 경로가 끊겨 APP-545 뒤로 미룹니다.</li>
+      <li><b>표 이름 개명</b>. 착수 시점 계약 어휘가 <code>candidate</code> 였습니다. 어휘 통일은 PRO-45 용어표 뒤 별도 이슈입니다.</li>
+    </ul>
+  </section>
+
+  <section>
+    <h2>운영에서 볼 것</h2>
+    <ul>
+      <li>카운터 <code>heymoa.live_context.shortlist_stale</code> 가 <code>shortlist_unindexed</code> 로, 로그 키 <code>shortlist_stale_excluded</code> 가 <code>shortlist_unindexed</code> 로 바뀝니다. 대시보드 질의를 바꿔야 합니다.</li>
+      <li>색인이 모르는 후보를 순위에서 빼던 것을 그만두고 식별자 축으로 세웁니다. 빼면 그 후보를 가리킬 문법이 사라져 CREATE 중복이 났습니다.</li>
+    </ul>
+  </section>
+
+  <footer>커밋 11건 · 85 파일 · plan: <code>docs/issues/APP-538-transcript-unit-storage/plan.md</code></footer>
+</main>
