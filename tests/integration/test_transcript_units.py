@@ -10,7 +10,7 @@ from collections.abc import AsyncIterator, Iterator
 import pytest
 from sqlalchemy import create_engine, text
 
-from heymoa.application.dto.live_context import SnapshotSegment
+from heymoa.application.dto.live import Utterance
 from heymoa.application.dto.proposal_changes import FeedCitation, FeedRevision
 from heymoa.application.identifiers.tsid import Tsid, parse_tsid
 from heymoa.application.interfaces.transcript_units import BatchUnit
@@ -68,7 +68,7 @@ def _unit(
         from_sequence=from_sequence,
         to_sequence=to_sequence,
         segments=(
-            SnapshotSegment(
+            Utterance(
                 segment_id=segment, sequence=from_sequence, text=text_body, started_at_ms=1500
             ),
         ),

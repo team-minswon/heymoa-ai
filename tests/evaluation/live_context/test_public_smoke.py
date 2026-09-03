@@ -2,7 +2,7 @@ import json
 
 import pytest
 
-from heymoa.application.dto.live_context import ClassificationResult
+from heymoa.application.dto.live import ClassificationResult
 from heymoa.infrastructure.agent.live.classifier import build_live_context_classifier
 from heymoa.infrastructure.config.settings import LlmSettings
 from heymoa.infrastructure.llm.prompts import StaticPrompts

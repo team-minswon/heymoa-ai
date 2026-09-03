@@ -5,9 +5,15 @@ import json
 from collections.abc import Sequence
 from datetime import datetime
 
-from heymoa.application.dto.live import Change, ChangeResult, Citation, Dropped
+from heymoa.application.dto.live import (
+    Change,
+    ChangeResult,
+    Citation,
+    ClassificationResult,
+    Dropped,
+    LiveSnapshot,
+)
 from heymoa.application.dto.live.dispatch import PreparedApply
-from heymoa.application.dto.live_context import ClassificationResult, ClassificationSnapshot
 from heymoa.application.interfaces.live.payloads import ApplyRequestWriter
 from heymoa.domain.value_objects.change import Operation
 
@@ -19,7 +25,7 @@ type WireObject = dict[str, object]
 class JsonApplyRequestWriter(ApplyRequestWriter):
     async def write(
         self,
-        snapshot: ClassificationSnapshot,
+        snapshot: LiveSnapshot,
         result: ClassificationResult,
         *,
         run_key: str,

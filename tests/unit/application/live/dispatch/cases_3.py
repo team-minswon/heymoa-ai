@@ -58,7 +58,7 @@ async def test_stale_terminal_다음_tick은_새_runKey_bytes만_PUT합니다() 
     new_payload = b'{"runKey":"0K9GVJT2C4Q2D"}'
     new_hash = "d" * 64
     runs = _ScriptedRuns(
-        snapshots=[_snapshot(), replace(_snapshot(), snapshot_key="c" * 64)],
+        snapshots=[_snapshot(), _snapshot(text="다시 읽은 발화")],
         applies=[
             ApplyResult(ApplyStatus.REJECTED_STALE),
             ApplyResult(ApplyStatus.APPLIED),
@@ -172,21 +172,10 @@ async def test_snapshot_block은_lane만_막고_attempt를_만들지_않습니�
     assert (await repository.load_progress(NOTE)).lane_status is lane_status  # type: ignore[union-attr]
 
 
-@pytest.mark.parametrize(
-    "snapshot",
-    [
-        replace(
-            _snapshot(),
-            meeting_ended=True,
-            boundary_sequence=2,
-        ),
-        replace(_snapshot(), max_sequence=0),
-    ],
-)
-async def test_snapshot_state_max_mismatch는_contract_lane만_막습니다(
-    snapshot: ClassificationSnapshot,
-) -> None:
+async def test_snapshot_state_max_mismatch는_contract_lane만_막습니다() -> None:
+    """배치가 범위를 벗어난 스냅샷은 DTO 가 거부하므로, 남는 것은 종료 경계와 max 의 불일치뿐입니다."""
     repository = FakeLiveProgressRepository()
+    snapshot = replace(_snapshot(ended=True, max_sequence=2), boundary_sequence=1)
     runs = _ScriptedRuns(snapshots=[snapshot])
 
     await _service(runs=runs, repository=repository).tick()

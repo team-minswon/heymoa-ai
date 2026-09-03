@@ -9,7 +9,7 @@ from collections.abc import Awaitable, Callable, Iterator
 
 import pytest
 
-from heymoa.application.dto.live_context import ClassificationResult
+from heymoa.application.dto.live import ClassificationResult
 from heymoa.application.interfaces.live.classifier import ContextClassifier
 from heymoa.application.policies.classification import ClassificationPolicy
 from heymoa.domain.entities.analysis import AnalysisResult

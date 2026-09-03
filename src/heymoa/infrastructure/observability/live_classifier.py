@@ -6,7 +6,7 @@ from typing import Any
 from opentelemetry import metrics
 from opentelemetry.metrics import Meter
 
-from heymoa.application.dto.live_context import ClassificationResult
+from heymoa.application.dto.live import ClassificationResult
 from heymoa.domain.value_objects.change import DropReason
 from heymoa.infrastructure.llm.usage import GatewayUsage, normalize
 

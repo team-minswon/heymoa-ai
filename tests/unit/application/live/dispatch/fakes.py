@@ -35,7 +35,7 @@ class _ScriptedRuns(FakeLiveRuns):
     def __init__(
         self,
         *,
-        snapshots: Sequence[ClassificationSnapshot | BaseException] | None = None,
+        snapshots: Sequence[LiveSnapshot | BaseException] | None = None,
         applies: Sequence[ApplyResult | BaseException] | None = None,
         recoveries: Sequence[ApplyResult | None | BaseException] | None = None,
     ) -> None:
@@ -47,7 +47,7 @@ class _ScriptedRuns(FakeLiveRuns):
 
     async def load_snapshot(
         self, note_id: Tsid, *, from_sequence: int, to_sequence: int
-    ) -> ClassificationSnapshot:
+    ) -> LiveSnapshot:
         self.snapshot_calls.append((note_id, from_sequence, to_sequence))
         return _take(self.snapshots)
 
@@ -67,9 +67,7 @@ class _ScriptedClassifier(FakeContextClassifier):
         super().__init__(_result())
         self.steps = steps
 
-    async def classify(
-        self, snapshot: ClassificationSnapshot, *, run_key: str
-    ) -> ClassificationResult:
+    async def classify(self, snapshot: LiveSnapshot, *, run_key: str) -> ClassificationResult:
         self.calls.append((snapshot, run_key))
         return _take(self.steps)
 
@@ -81,7 +79,7 @@ class _ScriptedWriter(FakeApplyRequestWriter):
 
     async def write(
         self,
-        snapshot: ClassificationSnapshot,
+        snapshot: LiveSnapshot,
         result: ClassificationResult,
         *,
         run_key: str,

@@ -25,13 +25,12 @@ from langchain_core.runnables.config import merge_configs
 from langgraph.graph import END, START, StateGraph
 from langgraph.graph.state import CompiledStateGraph
 
-from heymoa.application.dto.live_context import validate_snapshot
 from heymoa.application.interfaces.live.tokenizer import TokenCodec
 from heymoa.application.interfaces.proposal_index import ShortlistIndex, ShortlistProbe
 from heymoa.application.policies.classification import ClassificationPolicy
 from heymoa.application.policies.nodes import NodeSpec
 from heymoa.application.services.live.retrieval import build_retrieval_query, retrieve_proposals
-from heymoa.infrastructure.agent.live.inputs.context import build_model_input, snapshot_proposals
+from heymoa.infrastructure.agent.live.inputs.context import build_model_input, validate_proposals
 from heymoa.infrastructure.agent.live.inputs.render import render_model_input
 from heymoa.infrastructure.agent.live.inputs.vectors import QueryVectors
 from heymoa.infrastructure.agent.live.model_io.invoke import cache_key, invoke_json
@@ -107,7 +106,7 @@ def build_live_context_graph(
 
 def _build_context_node(tokenizer: TokenCodec, policy: ClassificationPolicy) -> Any:
     def node(state: LiveContextState) -> LiveContextState:
-        validate_snapshot(state[SNAPSHOT], tokenizer)
+        validate_proposals(state[SNAPSHOT].proposals, tokenizer, policy)
         return {
             INPUT: build_model_input(
                 state[SNAPSHOT],
@@ -139,8 +138,9 @@ def _retrieve_node(
         query = build_retrieval_query(model_input, policy.retrieval_scope)
         embedding = await vectors.embed_query(query) if vectors is not None else None
         measured = await index.measure_axes(ShortlistProbe(snapshot.note_id, query, embedding))
-        proposals = snapshot_proposals(snapshot)
-        return {INPUT: retrieve_proposals(model_input, proposals, measured, tokenizer, policy)}
+        return {
+            INPUT: retrieve_proposals(model_input, snapshot.proposals, measured, tokenizer, policy)
+        }
 
     return node
 

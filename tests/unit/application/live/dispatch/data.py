@@ -15,7 +15,7 @@ from tests.doubles.live_context import (
 )
 from tests.doubles.ports import Running
 
-from heymoa.application.dto.live import ModelInput
+from heymoa.application.dto.live import ClassificationResult, LiveSnapshot, ModelInput, Utterance
 from heymoa.application.dto.live.dispatch import (
     ApplyResult,
     LiveProgress,
@@ -24,7 +24,6 @@ from heymoa.application.dto.live.dispatch import (
     PreparedAttempt,
 )
 from heymoa.application.dto.live.segments import CommittedSegment, SegmentPage
-from heymoa.application.dto.live_context import ClassificationResult, ClassificationSnapshot
 from heymoa.application.identifiers.tsid import Tsid, parse_tsid
 from heymoa.application.interfaces.live.errors import (
     LiveAuthError,
@@ -120,35 +119,35 @@ def _page_for(note_id: Tsid) -> SegmentPage:
     return SegmentPage(note_id, meeting_ended=False, boundary_sequence=None, segments=(segment,))
 
 
-def _snapshot_for(note_id: Tsid) -> ClassificationSnapshot:
-    return ClassificationSnapshot(
-        snapshot_key="c" * 64,
+def _snapshot_for(note_id: Tsid) -> LiveSnapshot:
+    return _snapshot(note_id=note_id)
+
+
+def _snapshot(
+    from_sequence: int = 1,
+    to_sequence: int = 1,
+    *,
+    note_id: Tsid = NOTE,
+    ended: bool = False,
+    max_sequence: int | None = None,
+    text: str = "가" * 150,
+) -> LiveSnapshot:
+    """구간에 맞는 발화를 채운 스냅샷입니다. 불변식이 배치와 범위의 일치를 요구합니다."""
+    top = max_sequence if max_sequence is not None else to_sequence
+    return LiveSnapshot(
         note_id=note_id,
-        meeting_ended=False,
-        max_sequence=1,
-        boundary_sequence=None,
-        from_sequence=1,
-        to_sequence=1,
-        batch=(),
+        meeting_ended=ended,
+        max_sequence=top,
+        boundary_sequence=top if ended else None,
+        from_sequence=from_sequence,
+        to_sequence=to_sequence,
         context_from_sequence=None,
-        before_sequence=(),
-        candidates=(),
-    )
-
-
-def _snapshot() -> ClassificationSnapshot:
-    return ClassificationSnapshot(
-        snapshot_key="b" * 64,
-        note_id=NOTE,
-        meeting_ended=False,
-        max_sequence=1,
-        boundary_sequence=None,
-        from_sequence=1,
-        to_sequence=1,
-        batch=(),
-        context_from_sequence=None,
-        before_sequence=(),
-        candidates=(),
+        window=(),
+        batch=tuple(
+            Utterance(SEGMENT, sequence, text, None)
+            for sequence in range(from_sequence, to_sequence + 1)
+        ),
+        proposals=(),
     )
 
 
@@ -199,7 +198,7 @@ __all__ = [
     "datetime",
     "pytest",
     "ClassificationResult",
-    "ClassificationSnapshot",
+    "LiveSnapshot",
     "ApplyResult",
     "CommittedSegment",
     "LiveProgress",

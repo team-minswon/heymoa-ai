@@ -85,7 +85,7 @@ async def test_PREPARED_recovery는_discovery_boundary를_저장하지_않고_GE
 async def test_retry_snapshot이_바뀌어도_runKey를_유지하고_final_snapshot만_codec에_갑니다() -> (
     None
 ):
-    changed = replace(_snapshot(), snapshot_key="c" * 64)
+    changed = _snapshot(text="다시 읽은 발화")
     runs = _ScriptedRuns(
         snapshots=[_snapshot(), changed],
         applies=[ApplyResult(ApplyStatus.APPLIED)],
@@ -217,16 +217,8 @@ def _rejected_then_next_batch() -> tuple[
     return service, repository, source
 
 
-def _ended_snapshot(sequence: int) -> ClassificationSnapshot:
-    return replace(
-        _snapshot(),
-        snapshot_key=str(sequence) * 64,
-        meeting_ended=True,
-        boundary_sequence=2,
-        max_sequence=2,
-        from_sequence=sequence,
-        to_sequence=sequence,
-    )
+def _ended_snapshot(sequence: int) -> LiveSnapshot:
+    return _snapshot(sequence, sequence, ended=True, max_sequence=2)
 
 
 async def test_거절로_끝난_배치의_다음_배치는_정상_처리됩니다() -> None:

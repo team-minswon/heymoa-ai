@@ -13,8 +13,8 @@ from langchain_core.runnables import RunnableConfig
 from langchain_core.runnables.config import set_config_context
 from langchain_core.runnables.utils import coro_with_context
 
-from heymoa.application.dto.live_context import ClassificationResult, ClassificationSnapshot
-from heymoa.application.dto.snapshot_validation import SnapshotValidationError
+from heymoa.application.dto.live import ClassificationResult, LiveSnapshot
+from heymoa.application.dto.live.snapshot import SnapshotValidationError
 from heymoa.application.interfaces.live.classifier import ContextClassifier
 from heymoa.application.interfaces.live.errors import (
     LiveAuthError,
@@ -67,9 +67,7 @@ class LiveContextClassifier(ContextClassifier):
         )
         self._callbacks = callbacks
 
-    async def classify(
-        self, snapshot: ClassificationSnapshot, *, run_key: str
-    ) -> ClassificationResult:
+    async def classify(self, snapshot: LiveSnapshot, *, run_key: str) -> ClassificationResult:
         handlers = self._callbacks()
         manager = AsyncCallbackManager(list(handlers), list(handlers))
         config: RunnableConfig = {"callbacks": manager}

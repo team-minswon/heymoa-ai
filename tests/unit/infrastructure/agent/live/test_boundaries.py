@@ -1,4 +1,5 @@
 from collections.abc import Callable
+from dataclasses import replace
 
 import httpx
 import openai
@@ -38,7 +39,7 @@ def _status_error(status: int) -> openai.APIStatusError:
 async def test_snapshot_invariant는_contract_error로_번역하고_model을_호출하지_않는다() -> None:
     model = CapturingModel()
     snapshot = _snapshot()
-    object.__setattr__(snapshot, "snapshot_key", "invalid")
+    snapshot = replace(snapshot, proposals=(replace(snapshot.proposals[0], content=""),))
 
     with pytest.raises(Exception) as caught:
         await _classifier(model).classify(snapshot, run_key="attempt_1")

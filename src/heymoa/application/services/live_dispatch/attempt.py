@@ -3,7 +3,7 @@
 from dataclasses import dataclass
 
 from heymoa.application.dto.live.dispatch import PreparedApply, PreparedAttempt
-from heymoa.application.dto.live_context import ClassificationSnapshot
+from heymoa.application.dto.live.snapshot import LiveSnapshot
 from heymoa.application.identifiers.tsid import Tsid
 from heymoa.domain.value_objects.live_dispatch import AttemptStatus
 
@@ -83,15 +83,14 @@ class PendingAttempt:
             self.failure,
         )
 
-    def as_prepared(
-        self, snapshot: ClassificationSnapshot, prepared: PreparedApply
-    ) -> PreparedAttempt:
+    def as_prepared(self, snapshot: LiveSnapshot, prepared: PreparedApply) -> PreparedAttempt:
         return PreparedAttempt(
             self.run_key,
             self.note_id,
             self.from_sequence,
             self.to_sequence,
-            snapshot.snapshot_key,
+            # 스냅샷 키는 계약에서 사라졌습니다. 원장 칸과 함께 다음 단계가 지웁니다.
+            None,
             prepared.payload,
             prepared.payload_hash,
             AttemptStatus.PREPARED,

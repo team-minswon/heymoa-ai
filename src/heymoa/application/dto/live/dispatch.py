@@ -58,7 +58,8 @@ class PreparedAttempt:
 
     @property
     def has_payload(self) -> bool:
-        return None not in (self.snapshot_key, self.payload, self.payload_hash)
+        # 스냅샷 키는 계약에서 사라져 payload 의 일부가 아닙니다. 칸은 다음 단계가 지웁니다.
+        return None not in (self.payload, self.payload_hash)
 
     def require_shape(self) -> None:
         if self.from_sequence < 0 or self.to_sequence < self.from_sequence or self.retry_count < 0:

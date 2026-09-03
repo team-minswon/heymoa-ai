@@ -7,11 +7,12 @@ from dataclasses import dataclass
 from datetime import datetime
 
 from heymoa.application.dto.live.dispatch import PreparedAttempt
+from heymoa.application.dto.live.result import ClassificationResult
+from heymoa.application.dto.live.snapshot import LiveSnapshot
 from heymoa.application.dto.live.transitions import (
     BoundaryTransition,
     PreparedTransition,
 )
-from heymoa.application.dto.live_context import ClassificationResult, ClassificationSnapshot
 from heymoa.application.identifiers.tsid import Tsid
 from heymoa.application.interfaces.live.classifier import ContextClassifier
 from heymoa.application.interfaces.live.errors import (
@@ -191,9 +192,7 @@ class AttemptExecutor:
             applied.status, applied.failure, unit_record_failure, classified.shortlist
         )
 
-    async def _record_batch(
-        self, snapshot: ClassificationSnapshot, pending: PendingAttempt
-    ) -> str | None:
+    async def _record_batch(self, snapshot: LiveSnapshot, pending: PendingAttempt) -> str | None:
         """적용된 구간을 표준 단위로 남깁니다. **실패해도 cycle 은 계속 돕니다.**
 
         회의가 끝난 뒤 이 행들이 chunk 커터를 대신합니다. 복구 경로로 끝난 구간에는
@@ -219,7 +218,12 @@ class AttemptExecutor:
                         # 이 구간의 첫 발화 시각입니다. 검색이 이 행을 물었을 때 붙일
                         # 시각이 여기서만 옵니다.
                         start_ms=min(
-                            (segment.started_at_ms for segment in snapshot.batch), default=0
+                            (
+                                utterance.started_at_ms
+                                for utterance in snapshot.batch
+                                if utterance.started_at_ms is not None
+                            ),
+                            default=0,
                         ),
                     )
                 )
@@ -242,7 +246,7 @@ class AttemptExecutor:
         expected: ExpectedSnapshot,
         in_flight: InFlightTransition,
         timings: DispatchTimings,
-    ) -> ClassificationSnapshot | None:
+    ) -> LiveSnapshot | None:
         try:
             in_flight.current = self._outcomes.timeout_retry_transition(pending)
             with timings.measure("snapshot_ms", self._monotonic):
@@ -280,7 +284,7 @@ class AttemptExecutor:
     async def _save_snapshot_boundary(
         self,
         pending: PendingAttempt,
-        snapshot: ClassificationSnapshot,
+        snapshot: LiveSnapshot,
         expected: ExpectedSnapshot,
         in_flight: InFlightTransition,
     ) -> None:
@@ -291,7 +295,7 @@ class AttemptExecutor:
     async def _classify(
         self,
         pending: PendingAttempt,
-        snapshot: ClassificationSnapshot,
+        snapshot: LiveSnapshot,
         in_flight: InFlightTransition,
         timings: DispatchTimings,
     ) -> _Classified | None:
@@ -327,7 +331,7 @@ class AttemptExecutor:
     async def _write_request(
         self,
         pending: PendingAttempt,
-        snapshot: ClassificationSnapshot,
+        snapshot: LiveSnapshot,
         classified: _Classified,
         in_flight: InFlightTransition,
         timings: DispatchTimings,

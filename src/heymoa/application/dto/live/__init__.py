@@ -9,7 +9,9 @@ from heymoa.application.dto.live.citation import Citation
 from heymoa.application.dto.live.model_input import ModelInput
 from heymoa.application.dto.live.proposal import Proposal
 from heymoa.application.dto.live.proposal_output import CitedLine, ProposalOutput
+from heymoa.application.dto.live.result import ClassificationResult
 from heymoa.application.dto.live.shortlisted_proposal import ShortlistedProposal
+from heymoa.application.dto.live.snapshot import LiveSnapshot, SnapshotValidationError
 from heymoa.application.dto.live.utterance import Utterance
 
 __all__ = [
@@ -17,10 +19,13 @@ __all__ = [
     "ChangeResult",
     "Citation",
     "CitedLine",
+    "ClassificationResult",
     "Dropped",
+    "LiveSnapshot",
     "ModelInput",
     "Proposal",
     "ProposalOutput",
     "ShortlistedProposal",
+    "SnapshotValidationError",
     "Utterance",
 ]

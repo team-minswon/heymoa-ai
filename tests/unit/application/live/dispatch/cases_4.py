@@ -192,18 +192,10 @@ def _backlog_scenario() -> tuple[
     )
 
 
-def _ended_snapshots() -> list[ClassificationSnapshot]:
+def _ended_snapshots() -> list[LiveSnapshot]:
     return [
-        replace(
-            _snapshot(),
-            snapshot_key=key * 64,
-            meeting_ended=True,
-            max_sequence=5,
-            boundary_sequence=5,
-            from_sequence=from_sequence,
-            to_sequence=to_sequence,
-        )
-        for key, from_sequence, to_sequence in (("b", 1, 2), ("c", 3, 4), ("d", 5, 5))
+        _snapshot(from_sequence, to_sequence, ended=True, max_sequence=5)
+        for from_sequence, to_sequence in ((1, 2), (3, 4), (5, 5))
     ]
 
 
@@ -218,9 +210,7 @@ async def test_회의_둘은_서로를_기다리지_않고_같이_돕니다() ->
     both = anyio.Event()
 
     class _Barrier(FakeContextClassifier):
-        async def classify(
-            self, snapshot: ClassificationSnapshot, *, run_key: str
-        ) -> ClassificationResult:
+        async def classify(self, snapshot: LiveSnapshot, *, run_key: str) -> ClassificationResult:
             arrived.append(run_key)
             if len(arrived) == 2:
                 both.set()
@@ -272,9 +262,7 @@ async def test_동시_실행_상한을_넘으면_lock_밖에서_기다립니다(
                 yield claimed
 
     class _Slow(FakeContextClassifier):
-        async def classify(
-            self, snapshot: ClassificationSnapshot, *, run_key: str
-        ) -> ClassificationResult:
+        async def classify(self, snapshot: LiveSnapshot, *, run_key: str) -> ClassificationResult:
             # 상한이 없으면 이 사이에 둘째 회의가 claim 을 지납니다.
             await anyio.sleep(0.05)
             if not released.is_set():

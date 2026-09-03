@@ -2,8 +2,13 @@
 
 from dataclasses import dataclass
 
-from heymoa.application.dto.live import ModelInput, Proposal, ShortlistedProposal, Utterance
-from heymoa.application.dto.live_context import ClassificationResult
+from heymoa.application.dto.live import (
+    ClassificationResult,
+    ModelInput,
+    Proposal,
+    ShortlistedProposal,
+    Utterance,
+)
 from heymoa.application.identifiers.tsid import parse_tsid
 from heymoa.application.interfaces.live.tokenizer import TokenCodec
 from heymoa.application.policies.classification import ClassificationPolicy

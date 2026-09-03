@@ -35,7 +35,7 @@ async def test_pinned_live_context_semantic_quality(
         evaluations.append(
             CaseEvaluation(
                 case,
-                actual_units(result, case.snapshot.candidates),
+                actual_units(result, case.snapshot.proposals),
                 result.raw_delta_saturated,
                 result.semantic_unit_saturated,
             )

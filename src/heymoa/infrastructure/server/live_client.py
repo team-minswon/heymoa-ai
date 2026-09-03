@@ -2,12 +2,12 @@ from collections.abc import Mapping
 
 import httpx
 
+from heymoa.application.dto.live import LiveSnapshot
 from heymoa.application.dto.live.dispatch import (
     ApplyResult,
     MeetingDiscovery,
 )
 from heymoa.application.dto.live.segments import SegmentPage
-from heymoa.application.dto.live_context import ClassificationSnapshot
 from heymoa.application.identifiers.tsid import Tsid
 from heymoa.application.interfaces.live.errors import (
     LiveContextError,
@@ -131,7 +131,7 @@ class HttpLiveClient(LiveSource, LiveRuns):
 
     async def load_snapshot(
         self, note_id: Tsid, *, from_sequence: int, to_sequence: int
-    ) -> ClassificationSnapshot:
+    ) -> LiveSnapshot:
         note_wire = to_wire_tsid(note_id)
         if not 1 <= from_sequence <= to_sequence <= INT64_MAX:
             raise LiveContractError("snapshot: sequence 범위가 올바르지 않습니다")

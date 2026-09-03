@@ -1,14 +1,15 @@
-from heymoa.application.dto.live import Citation, ModelInput
-from heymoa.application.dto.live_context import CandidateHead, ClassificationResult
+from heymoa.application.dto.live import Citation, ClassificationResult, ModelInput, Proposal
 from heymoa.domain.value_objects.change import Operation
 from tests.evaluation.live_context.cases import EvaluationPins
 from tests.evaluation.live_context.matching import ActualUnit
 
 
 def actual_units(
-    result: ClassificationResult, candidates: tuple[CandidateHead, ...]
+    result: ClassificationResult, proposals: tuple[Proposal, ...]
 ) -> tuple[ActualUnit, ...]:
-    targets = {candidate.proposal_id.to_string(): candidate for candidate in candidates}
+    targets = {
+        proposal.id.to_string(): (number, proposal) for number, proposal in enumerate(proposals, 1)
+    }
     units: list[ActualUnit] = []
     for change in result.changes:
         if change.target is None:
@@ -23,9 +24,10 @@ def actual_units(
                 )
             )
             continue
-        target = targets.get(change.target.id.to_string())
-        if target is None:
+        found = targets.get(change.target.id.to_string())
+        if found is None:
             raise ValueError("ClassificationResult가 snapshot에 없는 target을 가리킵니다")
+        ordinal, target = found
         if change.operation is Operation.RESOLVE:
             units.extend(
                 _actual(
@@ -34,7 +36,7 @@ def actual_units(
                     resolved.content,
                     resolved.citations,
                     result.model_input,
-                    target.ordinal,
+                    ordinal,
                 )
                 for resolved in change.results
             )
@@ -46,7 +48,7 @@ def actual_units(
                 change.content or "",
                 change.citations,
                 result.model_input,
-                target.ordinal,
+                ordinal,
             )
         )
     return tuple(units)

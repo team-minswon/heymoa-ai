@@ -2,7 +2,8 @@ from abc import ABC, abstractmethod
 from datetime import datetime
 
 from heymoa.application.dto.live.dispatch import PreparedApply
-from heymoa.application.dto.live_context import ClassificationResult, ClassificationSnapshot
+from heymoa.application.dto.live.result import ClassificationResult
+from heymoa.application.dto.live.snapshot import LiveSnapshot
 
 __all__ = ["ApplyRequestWriter"]
 
@@ -11,7 +12,7 @@ class ApplyRequestWriter(ABC):
     @abstractmethod
     async def write(
         self,
-        snapshot: ClassificationSnapshot,
+        snapshot: LiveSnapshot,
         result: ClassificationResult,
         *,
         run_key: str,

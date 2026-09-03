@@ -15,18 +15,14 @@ from langchain_core.messages import AIMessage
 from langchain_core.outputs import ChatGeneration, LLMResult
 from langchain_core.runnables import RunnableLambda
 
-from heymoa.application.dto.live_context import (
-    CandidateHead,
-    ClassificationSnapshot,
-    SnapshotSegment,
-)
+from heymoa.application.dto.live import LiveSnapshot, Proposal, Utterance
 from heymoa.application.identifiers.tsid import parse_tsid
 from heymoa.application.interfaces.live.errors import LiveAuthError
 from heymoa.application.interfaces.live.tokenizer import TokenCodec
 from heymoa.application.policies.classification import ClassificationPolicy
 from heymoa.application.policies.nodes import Effort, NodeSpec
 from heymoa.domain.value_objects.change import Operation
-from heymoa.domain.value_objects.proposal import ProposalKind, ProposalStatus, SelectionChannel
+from heymoa.domain.value_objects.proposal import ProposalKind, SelectionChannel
 from heymoa.infrastructure.agent.live import classifier as classifier_module
 from heymoa.infrastructure.agent.live.classifier import (
     LiveContextClassifier,
@@ -107,41 +103,37 @@ def _messages_text(messages: object) -> str:
     return "\n".join(str(getattr(message, "content", message)) for message in messages)
 
 
-def _segment(sequence: int, text: str) -> SnapshotSegment:
+def _segment(sequence: int, text: str) -> Utterance:
     ids = ("0HZX2K7M9Q4AH", "0K9GVJT2C4Q1Z")
-    return SnapshotSegment(parse_tsid(ids[sequence - 1]), sequence, text)
+    return Utterance(parse_tsid(ids[sequence - 1]), sequence, text, None)
 
 
-def _candidate(**overrides: Any) -> CandidateHead:
+def _candidate(**overrides: Any) -> Proposal:
     values: dict[str, Any] = {
-        "proposal_id": parse_tsid("0K9GVJT2C4Q2B"),
-        "ordinal": 1,
+        "id": parse_tsid("0K9GVJT2C4Q2B"),
         "revision": 3,
         "kind": ProposalKind.DECISION,
-        "status": ProposalStatus.OPEN,
-        "close_reason": None,
         "content": "목요일에 배포한다",
+        "closed": False,
         "created_sequence": 1,
         "last_evidence_sequence": 1,
-        "ai_semantic_revision_count": 1,
     }
     values.update(overrides)
-    return CandidateHead(**values)
+    return Proposal(**values)
 
 
-def _snapshot() -> ClassificationSnapshot:
-    return ClassificationSnapshot(
-        snapshot_key="a" * 64,
+def _snapshot() -> LiveSnapshot:
+    return LiveSnapshot(
         note_id=parse_tsid("0K9GVJT2C4Q2A"),
         meeting_ended=False,
         max_sequence=1,
         boundary_sequence=None,
         from_sequence=1,
         to_sequence=1,
-        batch=(_segment(1, "금요일에 배포한다"),),
         context_from_sequence=None,
-        before_sequence=(),
-        candidates=(_candidate(),),
+        window=(),
+        batch=(_segment(1, "금요일에 배포한다"),),
+        proposals=(_candidate(),),
     )
 
 
@@ -178,7 +170,7 @@ def _classifier(
         WordCodec(),
         ClassificationPolicy(max_window_tokens=300),
         callbacks,
-        index=SnapshotShortlistIndex(_snapshot().candidates),
+        index=SnapshotShortlistIndex(_snapshot().proposals),
         model_observer=model_observer,
     )
 
@@ -231,9 +223,9 @@ async def test_스키마는_cycle이_달라도_같다() -> None:
     other = replace(
         _snapshot(),
         batch=(_segment(1, "전혀 다른 발화"),),
-        candidates=(
-            _candidate(ordinal=1, content="다른 후보"),
-            _candidate(ordinal=2, proposal_id=parse_tsid("0K9GVJT2C4Q2C")),
+        proposals=(
+            _candidate(content="다른 후보"),
+            _candidate(id=parse_tsid("0K9GVJT2C4Q2C")),
         ),
     )
 
@@ -493,7 +485,7 @@ async def test_production_factory는_canonical_model과_tokenizer를_같이_조�
         cast(ModelRegistry, registry),
         StaticPrompts({DEPLOYED.prompt: "system prompt"}),
         DEPLOYED,
-        SnapshotShortlistIndex(_snapshot().candidates),
+        SnapshotShortlistIndex(_snapshot().proposals),
     )
 
     result = await classifier.classify(_snapshot(), run_key="0K9GVJT2C4Q2A")
@@ -525,7 +517,7 @@ async def test_production_factory는_주입한_tokenizer를_graph와_공유한�
         cast(ModelRegistry, RecordingRegistry()),
         StaticPrompts({DEPLOYED.prompt: "system prompt"}),
         DEPLOYED,
-        SnapshotShortlistIndex(_snapshot().candidates),
+        SnapshotShortlistIndex(_snapshot().proposals),
         tokenizer=WordCodec(),
     )
 

@@ -137,7 +137,7 @@ async def test_snapshot은_범위와_server가_만든_전체_snapshot을_옮깁�
         b"afterSequence=1&toSequence=2&contextFromSequence=1",
     )
     assert snapshot.batch[0].text == "배포 순서를 정했습니다."
-    assert snapshot.candidates[0].kind is ProposalKind.DECISION
+    assert snapshot.proposals[0].kind is ProposalKind.DECISION
     assert snapshot.boundary_sequence == 2
 
 
@@ -150,7 +150,7 @@ async def test_snapshot의_명제_번호는_목록_순서입니다() -> None:
 
     snapshot = await context.load_snapshot(parse_tsid(NOTE_ID), from_sequence=2, to_sequence=2)
 
-    assert [item.ordinal for item in snapshot.candidates] == [1, 2]
+    assert [item.id for item in snapshot.proposals][1:] == [parse_tsid("0HZX2K7M9Q4AH")]
 
 
 @pytest.mark.parametrize("field", ["schemaVersion", "snapshotKey"])

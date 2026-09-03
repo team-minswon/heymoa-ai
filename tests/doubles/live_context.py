@@ -1,12 +1,12 @@
 from datetime import datetime
 
+from heymoa.application.dto.live import ClassificationResult, LiveSnapshot
 from heymoa.application.dto.live.dispatch import (
     ApplyResult,
     MeetingDiscovery,
     PreparedApply,
 )
 from heymoa.application.dto.live.segments import SegmentPage
-from heymoa.application.dto.live_context import ClassificationResult, ClassificationSnapshot
 from heymoa.application.identifiers.tsid import Tsid
 from heymoa.application.interfaces.live.classifier import ContextClassifier
 from heymoa.application.interfaces.live.payloads import ApplyRequestWriter
@@ -44,7 +44,7 @@ class FakeLiveSource(LiveSource):
 class FakeLiveRuns(LiveRuns):
     def __init__(
         self,
-        snapshot: ClassificationSnapshot | None = None,
+        snapshot: LiveSnapshot | None = None,
         *,
         apply_result: ApplyResult | None = None,
         recovery_result: ApplyResult | None = None,
@@ -57,7 +57,7 @@ class FakeLiveRuns(LiveRuns):
 
     async def load_snapshot(
         self, note_id: Tsid, *, from_sequence: int, to_sequence: int
-    ) -> ClassificationSnapshot:
+    ) -> LiveSnapshot:
         if self.snapshot_result is None:
             raise AssertionError("snapshot 결과를 넣어야 합니다")
         return self.snapshot_result
@@ -78,13 +78,11 @@ class FakeLiveRuns(LiveRuns):
 class FakeApplyRequestWriter(ApplyRequestWriter):
     def __init__(self, prepared: PreparedApply) -> None:
         self.prepared = prepared
-        self.calls: list[
-            tuple[ClassificationSnapshot, ClassificationResult, str, datetime, datetime]
-        ] = []
+        self.calls: list[tuple[LiveSnapshot, ClassificationResult, str, datetime, datetime]] = []
 
     async def write(
         self,
-        snapshot: ClassificationSnapshot,
+        snapshot: LiveSnapshot,
         result: ClassificationResult,
         *,
         run_key: str,
@@ -98,10 +96,8 @@ class FakeApplyRequestWriter(ApplyRequestWriter):
 class FakeContextClassifier(ContextClassifier):
     def __init__(self, result: ClassificationResult) -> None:
         self.result = result
-        self.calls: list[tuple[ClassificationSnapshot, str]] = []
+        self.calls: list[tuple[LiveSnapshot, str]] = []
 
-    async def classify(
-        self, snapshot: ClassificationSnapshot, *, run_key: str
-    ) -> ClassificationResult:
+    async def classify(self, snapshot: LiveSnapshot, *, run_key: str) -> ClassificationResult:
         self.calls.append((snapshot, run_key))
         return self.result

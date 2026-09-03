@@ -1,16 +1,11 @@
+from heymoa.application.dto.live.result import ClassificationResult
 from heymoa.application.dto.live.segments import CommittedSegment, SegmentPage
-from heymoa.application.dto.live_context import (
-    CandidateHead,
-    ClassificationResult,
-    ClassificationSnapshot,
-    SnapshotSegment,
-)
+from heymoa.application.dto.live.snapshot import LiveSnapshot, SnapshotValidationError
 
 __all__ = [
-    "CandidateHead",
     "ClassificationResult",
-    "ClassificationSnapshot",
     "CommittedSegment",
+    "LiveSnapshot",
     "SegmentPage",
-    "SnapshotSegment",
+    "SnapshotValidationError",
 ]

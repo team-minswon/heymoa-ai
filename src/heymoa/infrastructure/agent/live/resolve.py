@@ -4,8 +4,14 @@ from dataclasses import dataclass
 from typing import Protocol
 
 from heymoa.application.dto.json_value import JsonValue
-from heymoa.application.dto.live import Change, CitedLine, Dropped, ModelInput, ProposalOutput
-from heymoa.application.dto.live_context import ClassificationResult
+from heymoa.application.dto.live import (
+    Change,
+    CitedLine,
+    ClassificationResult,
+    Dropped,
+    ModelInput,
+    ProposalOutput,
+)
 from heymoa.application.interfaces.live.tokenizer import TokenCodec
 from heymoa.application.policies.classification import ClassificationPolicy
 from heymoa.application.services.live.derive_changes import derive_changes
