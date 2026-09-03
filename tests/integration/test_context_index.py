@@ -133,6 +133,39 @@ async def test_같은_revision을_두_번_받아도_배치_연결이_한_벌입�
     assert _query(empty, "SELECT candidate_ids FROM transcript_units") == [([str(CANDIDATE)],)]
 
 
+async def test_되돌린_앱이_읽는_호환_칸에_실제_값을_씁니다(
+    index: PgProposalIndex, empty: str
+) -> None:
+    """기본값만 남기면 롤백한 옛 앱이 revision 1 로 읽어 그 명제를 계속 뺍니다."""
+    await index.upsert_proposals(NOTE, [_revision(2, "월요일로 미룬다")])
+
+    assert _query(empty, "SELECT revision, kind, status FROM candidate_index") == [
+        (2, "DECISION", "OPEN")
+    ]
+
+
+async def test_본문이_바뀌면_옛_앱의_포기_표식도_지웁니다(
+    index: PgProposalIndex, empty: str
+) -> None:
+    """표식이 남으면 롤백한 옛 앱이 되살아난 명제를 영영 안 임베딩합니다."""
+    await index.upsert_proposals(NOTE, [_revision()])
+    engine = create_engine(empty)
+    with engine.begin() as conn:
+        conn.execute(
+            text(
+                "UPDATE candidate_index SET embedding_status = 'ABANDONED',"
+                ' metadata = \'{"embedding_abandoned": "provider_rejected"}\''
+            )
+        )
+    engine.dispose()
+
+    await index.upsert_proposals(NOTE, [_revision(2, "월요일로 미룬다")])
+
+    assert _query(empty, "SELECT embedding_status, metadata FROM candidate_index") == [
+        ("PENDING", {})
+    ]
+
+
 async def test_content가_바뀌면_임베딩을_버립니다(index: PgProposalIndex, empty: str) -> None:
     """옛 content 의 벡터를 물면 의미 축이 거짓말을 합니다."""
     await index.upsert_proposals(NOTE, [_revision()])

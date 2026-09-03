@@ -105,7 +105,7 @@ async def test_분석이_만든_CHUNK에_임베딩_모델이_남는다(
     """모델을 바꾸는 날 어느 행을 다시 색인할지는 이 칸으로 가립니다."""
     index = _indexing(factory)
 
-    chunks = await index(NOTE_ID, _transcript(8))
+    chunks = await index.index_transcript(NOTE_ID, _transcript(8))
 
     async with factory() as session:
         with_model = await session.scalar(
@@ -123,7 +123,7 @@ async def test_CHUNK도_되돌린_옛_앱이_읽는_칸을_채운다(
 ) -> None:
     index = _indexing(factory)
 
-    chunks = await index(NOTE_ID, _transcript(8))
+    chunks = await index.index_transcript(NOTE_ID, _transcript(8))
 
     async with factory() as session:
         filled = await session.scalar(
