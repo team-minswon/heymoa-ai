@@ -22,3 +22,12 @@ plan.md 없이 시작한 이슈다(피어 세션이 어댑터 층부터 바로 �
 | 등급 | 자리 | 판정 |
 |---|---|---|
 | P1 blast | `resolve.py` 가 변경(의미 단위)만 7 로 제한하고 drop 을 위에 얹어 `deltas + drops` 가 8 이 될 수 있다. 서버는 합계 7 초과를 DELTA_COUNT_EXCEEDED 로 전체 거절 (`ApplyTranscriptAnalysisRunHandler:127`) | **수용.** `resolve_output` 에서 합계를 자른다. 넘치는 것은 drop 뿐이고 앞에서부터 남긴다 |
+
+## 회차 3 — HEAD `ccdd16e6` — 범위: 전체(pro-45 대비), 관문
+
+남은 P1·P2: **2 → 0** (전부 수용)
+
+| 등급 | 자리 | 판정 |
+|---|---|---|
+| P1 blast | `recover_run` 이 GET 의 422 `CONTEXT_APPLY_INVALID` 를 REJECTED_INVALID 종결로 번역. 회수 계약의 응답은 200·404·401 뿐이라 계약 위반을 배치 포기로 삼킴 | **수용.** 회수에서 `terminal_result` 호출을 빼고 `read_success` 가 lane 을 세운다 |
+| P2 local | `RunBody.rejection_reason = None` 기본값이 필드 누락을 허용 | **수용.** 기본값 제거. null 가능하지만 필수 |
