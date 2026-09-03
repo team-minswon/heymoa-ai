@@ -1,7 +1,7 @@
 from collections.abc import Collection
 from enum import StrEnum
 
-__all__ = ["MAX_CITATIONS", "CitationRole", "DropReason", "LineSource", "Operation"]
+__all__ = ["MAX_CITATIONS", "CitationRole", "DropReason", "Operation"]
 
 
 class Operation(StrEnum):
@@ -70,11 +70,6 @@ _CITATION_ROLES: dict[
 
 우리 검증이 원본입니다. 서버는 APP-547 전까지 같은 표로 거절하지만 그 뒤에는 저장만 합니다.
 """
-
-
-class LineSource(StrEnum):
-    WINDOW = "WINDOW"
-    BATCH = "BATCH"
 
 
 class DropReason(StrEnum):

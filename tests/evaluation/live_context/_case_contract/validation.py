@@ -1,8 +1,9 @@
 import hashlib
+from enum import StrEnum
 from typing import Any
 
 from heymoa.application.dto.live_context import CandidateHead, ClassificationSnapshot
-from heymoa.domain.value_objects.change import LineSource, Operation
+from heymoa.domain.value_objects.change import Operation
 from heymoa.domain.value_objects.proposal import ProposalKind, ProposalStatus
 from heymoa.infrastructure.agent.live.inputs.context import build_model_input
 from heymoa.infrastructure.llm.tokenizer import TiktokenCodec
@@ -15,6 +16,16 @@ from tests.evaluation.live_context._case_contract.primitives import (
     string,
 )
 from tests.evaluation.live_context.matching import ExpectedUnit, QuestionAnswerSet, Support
+
+
+class LineSource(StrEnum):
+    """모델에게 보인 줄이 앞 맥락(WINDOW)인가 이번 배치(BATCH)인가.
+
+    렌더 개념이라 domain 이 아니라 eval 의 case 계약만 씁니다 (APP-545).
+    """
+
+    WINDOW = "WINDOW"
+    BATCH = "BATCH"
 
 
 def validate_expected(
