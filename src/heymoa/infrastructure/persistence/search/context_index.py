@@ -337,6 +337,10 @@ def _upsert_statement() -> Any:
         index_elements=[CandidateIndexRecord.candidate_id],
         set_={
             "content": excluded.content,
+            "revision": excluded.revision,
+            "kind": excluded.kind,
+            "status": excluded.status,
+            "close_reason": excluded.close_reason,
             # content 가 그대로면 이미 산 벡터를 버리지 않습니다. 바뀌었으면 비워서
             # 다음 주기가 새로 삽니다 — 옛 벡터를 물면 의미 축이 거짓말을 합니다.
             # **포기한 후보도 그때 되살아납니다.** 초장문으로 거절당한 것이 정상 길이로
@@ -364,4 +368,8 @@ def _candidate_values(note_id: Tsid, revision: FeedRevision) -> dict[str, Any]:
         "embedding": None,
         "embedding_model": None,
         "embedding_status": EmbeddingStatus.PENDING,
+        "revision": revision.revision,
+        "kind": revision.kind.value,
+        "status": revision.status.value,
+        "close_reason": None if revision.close_reason is None else revision.close_reason.value,
     }

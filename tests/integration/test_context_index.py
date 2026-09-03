@@ -136,6 +136,17 @@ async def test_같은_revision을_두_번_받아도_배치_연결이_한_벌입�
     assert _query(empty, "SELECT candidate_ids FROM transcript_units") == [([str(CANDIDATE)],)]
 
 
+async def test_되돌린_앱이_읽는_호환_칸에_실제_값을_씁니다(
+    index: PgContextIndex, empty: str
+) -> None:
+    """기본값만 남기면 롤백한 옛 앱이 revision 1 로 읽어 그 후보를 계속 뺍니다."""
+    await index.upsert_candidates(NOTE, [_revision(2, "월요일로 미룬다")])
+
+    assert _query(empty, "SELECT revision, kind, status FROM candidate_index") == [
+        (2, "DECISION", "OPEN")
+    ]
+
+
 async def test_content가_바뀌면_임베딩을_버립니다(index: PgContextIndex, empty: str) -> None:
     """옛 content 의 벡터를 물면 의미 축이 거짓말을 합니다."""
     await index.upsert_candidates(NOTE, [_revision()])

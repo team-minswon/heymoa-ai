@@ -625,20 +625,18 @@ def test_0010이_포기_표식을_임베딩_상태로_올린다(migrated: str) -
     assert status == "ABANDONED"
 
 
-def test_0010_downgrade가_포기_표식을_metadata로_되돌린다(migrated: str) -> None:
-    """**되돌릴 수 없으면 앞 단계로 못 갑니다.**
+def test_0010_downgrade가_승격한_값과_포기_표식을_metadata로_되돌린다(migrated: str) -> None:
+    """이 버전의 `record_batch()` 가 만든 행은 `metadata` 가 비어 있고 값은 컬럼에만 있습니다.
 
-    시각과 `run_key` 는 복사만 했으므로 `metadata` 에 그대로 있습니다. 상태 컬럼만
-    옛 표식으로 돌려놓으면 됩니다.
+    되돌릴 때 컬럼을 그냥 지우면 옛 앱이 보는 시각이 `00:00` 이 되고 run_key 가 사라집니다.
     """
     engine = create_engine(migrated)
     with engine.begin() as conn:
         conn.execute(
             text(
                 "INSERT INTO transcript_units"
-                " (note_id, kind, text, start_ms, embedding_status, metadata)"
-                " VALUES ('0HZX2K7M9Q4B7', 'CHUNK', '되돌릴 조각', 8100, 'ABANDONED',"
-                " '{\"start_ms\": 8100}')"
+                " (note_id, kind, text, start_ms, run_key, embedding_status, metadata)"
+                " VALUES ('0HZX2K7M9Q4B7', 'BATCH', '본문', 8100, '0HZX2K7M9Q4R1', 'ABANDONED', '{}')"
             )
         )
     engine.dispose()
@@ -653,4 +651,8 @@ def test_0010_downgrade가_포기_표식을_metadata로_되돌린다(migrated: s
     engine.dispose()
     _alembic(migrated, "upgrade", "head")
 
-    assert metadata == {"start_ms": 8100, "embedding_abandoned": "provider_rejected"}
+    assert metadata == {
+        "start_ms": 8100,
+        "run_key": "0HZX2K7M9Q4R1",
+        "embedding_abandoned": "provider_rejected",
+    }

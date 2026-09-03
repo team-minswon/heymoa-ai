@@ -77,10 +77,12 @@ def _promote_unit_columns() -> None:
 
 
 def _demote_unit_columns() -> None:
+    """승격한 값을 metadata 로 되돌립니다. 이 버전이 만든 행은 컬럼에만 값이 있습니다."""
     op.execute(
         f"""
         UPDATE {_UNITS}
         SET metadata = metadata
+            || jsonb_strip_nulls(jsonb_build_object('start_ms', start_ms, 'run_key', run_key))
             || CASE WHEN embedding_status <> 'ABANDONED' THEN '{{}}'::jsonb
                     ELSE jsonb_build_object(
                         '{_ABANDONED_KEY}', '{_ABANDONED_REASON}') END

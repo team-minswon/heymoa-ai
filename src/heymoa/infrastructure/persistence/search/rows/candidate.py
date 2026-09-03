@@ -29,3 +29,11 @@ class CandidateIndexRecord(Base):
     embedding: Mapped[list[float] | None] = mapped_column(Vector(DIMENSIONS))
     embedding_model: Mapped[str | None] = mapped_column(Text)
     embedding_status: Mapped[str] = mapped_column(Text, default=EmbeddingStatus.PENDING)
+
+    # 되돌린 옛 앱이 읽는 칸입니다. 새 앱은 안 읽지만 실제 값을 씁니다 — 기본값만 남기면
+    # 롤백한 앱이 revision 1 로 읽어 그 후보를 계속 뺍니다. 다음 배포의 후속 마이그레이션이
+    # 칸을 지울 때 같이 지웁니다.
+    revision: Mapped[int] = mapped_column(BigInteger)
+    kind: Mapped[str] = mapped_column(String(16))
+    status: Mapped[str] = mapped_column(String(8))
+    close_reason: Mapped[str | None] = mapped_column(String(16))
