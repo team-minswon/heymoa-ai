@@ -4,6 +4,7 @@ from opentelemetry import metrics
 from opentelemetry.metrics import Meter
 
 from heymoa.application.services.live_dispatch.models import (
+    DispatchNoteReport,
     DispatchTickReport,
     ShortlistReport,
     observable_error_type,
@@ -50,6 +51,11 @@ class LiveDispatchObserver:
         )
         for note in report.notes:
             error_type = _observed(note.error_type)
+            # 아무 일도 없던 note 는 로그를 안 남깁니다. 1초 루프라 회의마다 하루 86,400줄이
+            # 쌓여 진짜 신호가 묻힙니다. 지표는 아래에서 그대로 셉니다.
+            if _idle(note):
+                self._notes.add(1, _note_attributes(note, error_type))
+                continue
             logger.info(
                 "실시간 dispatch 결과: note_id=%s run_key=%s from_sequence=%s "
                 "to_sequence=%s gate=%s attempt_status=%s lane_status=%s "
@@ -83,19 +89,7 @@ class LiveDispatchObserver:
                 _channels(note.shortlist),
             )
             self._observe_shortlist(note.shortlist)
-            self._notes.add(
-                1,
-                {
-                    "gate": str(note.gate or "none"),
-                    "attempt_status": str(note.attempt_status or "none"),
-                    "lane_status": str(note.lane_status or "none"),
-                    "lock_missed": note.lock_missed,
-                    "error_type": error_type or "none",
-                    # **기록 실패는 attempt 실패와 갈라 셉니다.** 색인이 못 쓴 것을
-                    # 분류 실패로 합치면 둘 중 어느 쪽이 도는지 대시보드가 못 가릅니다.
-                    "unit_record_error_type": _observed(note.unit_record_error_type) or "none",
-                },
-            )
+            self._notes.add(1, _note_attributes(note, error_type))
             for stage, value in note.timings.observed():
                 self._stage_duration.record(
                     value,
@@ -143,6 +137,33 @@ class LiveDispatchObserver:
         logger.warning(
             "실시간 dispatch tick이 회복했습니다: error_type=%s repeated=%d", error_type, count
         )
+
+
+def _idle(note: DispatchNoteReport) -> bool:
+    """run 도, 상태 전이도, 실패도, lock 경합도 없던 tick 입니다."""
+    return (
+        note.run_key is None
+        and note.gate is None
+        and note.attempt_status is None
+        and note.lane_status is None
+        and not note.lock_missed
+        and note.error_type is None
+        and note.unit_record_error_type is None
+        and note.shortlist is None
+    )
+
+
+def _note_attributes(note: DispatchNoteReport, error_type: str | None) -> dict[str, str | bool]:
+    return {
+        "gate": str(note.gate or "none"),
+        "attempt_status": str(note.attempt_status or "none"),
+        "lane_status": str(note.lane_status or "none"),
+        "lock_missed": note.lock_missed,
+        "error_type": error_type or "none",
+        # **기록 실패는 attempt 실패와 갈라 셉니다.** 색인이 못 쓴 것을
+        # 분류 실패로 합치면 둘 중 어느 쪽이 도는지 대시보드가 못 가릅니다.
+        "unit_record_error_type": _observed(note.unit_record_error_type) or "none",
+    }
 
 
 def _observed(value: str | None) -> str | None:

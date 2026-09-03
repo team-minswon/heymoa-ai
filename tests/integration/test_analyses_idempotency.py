@@ -88,6 +88,7 @@ class CountingAnalyzer:
 
 def _build(
     migrated: str,
+    valkey_url: str,
     analyzer: CountingAnalyzer,
     callbacks: list[httpx.Request],
     *,
@@ -101,12 +102,13 @@ def _build(
     return chat_app(
         migrated,
         GenericFakeChatModel(messages=iter([AIMessage(content="안 부릅니다")])),
+        valkey_url=valkey_url,
         analyzer=analyzer,
         callback=httpx.MockTransport(handler),
     )
 
 
-def test_같은_잡을_두_번_받아도_한_번만_분석한다(migrated: str) -> None:
+def test_같은_잡을_두_번_받아도_한_번만_분석한다(migrated: str, valkey_url: str) -> None:
     """워치독이 같은 payload로 재요청합니다. 두 번 돌면 요금이 두 배입니다.
 
     **겹쳐서 도는 경우는 여기서 못 봅니다.** `BackgroundTasks`가 응답 뒤에 직렬로
@@ -116,14 +118,14 @@ def test_같은_잡을_두_번_받아도_한_번만_분석한다(migrated: str) 
     analyzer = CountingAnalyzer()
     callbacks: list[httpx.Request] = []
 
-    with TestClient(_build(migrated, analyzer, callbacks)) as client:
+    with TestClient(_build(migrated, valkey_url, analyzer, callbacks)) as client:
         assert client.post("/internal/v1/analyses", json=PAYLOAD).status_code == 202
         assert client.post("/internal/v1/analyses", json=PAYLOAD).status_code == 202
 
     assert analyzer.count == 1
 
 
-def test_완료된_뒤_재요청은_결과를_다시_보낸다(migrated: str) -> None:
+def test_완료된_뒤_재요청은_결과를_다시_보낸다(migrated: str, valkey_url: str) -> None:
     analyzer = CountingAnalyzer()
     callbacks: list[httpx.Request] = []
     payload = {
@@ -132,18 +134,18 @@ def test_완료된_뒤_재요청은_결과를_다시_보낸다(migrated: str) ->
         "callbackUrl": "http://server/internal/v1/callbacks/analyses/0K9GVJT2C4Q12",
     }
 
-    with TestClient(_build(migrated, analyzer, callbacks)) as client:
+    with TestClient(_build(migrated, valkey_url, analyzer, callbacks)) as client:
         assert client.post("/internal/v1/analyses", json=payload).status_code == 202
 
     # 블록을 나가면 큐가 비워집니다. 이제 결과가 캐시에 있습니다.
-    with TestClient(_build(migrated, analyzer, callbacks)) as client:
+    with TestClient(_build(migrated, valkey_url, analyzer, callbacks)) as client:
         assert client.post("/internal/v1/analyses", json=payload).status_code == 202
 
     assert analyzer.count == 1, "두 번째는 보관된 결과를 씁니다"
     assert len(callbacks) == 2, "계약이 재발송을 요구합니다"
 
 
-def test_뒤_요청의_원장이_와도_분석기는_첫_원장만_받는다(migrated: str) -> None:
+def test_뒤_요청의_원장이_와도_분석기는_첫_원장만_받는다(migrated: str, valkey_url: str) -> None:
     """같은 `analysisId`의 첫 payload가 그 잡의 정본입니다.
 
     server가 더 최신 원장을 들고 다시 불러도 진행 중이거나 끝난 잡의 입력을 덮지 않습니다.
@@ -155,14 +157,16 @@ def test_뒤_요청의_원장이_와도_분석기는_첫_원장만_받는다(mig
     first = {**PAYLOAD, "candidateLedger": _ledger("snapshot-a", "목요일에 배포한다")}
     later = {**PAYLOAD, "candidateLedger": _ledger("snapshot-b", "금요일에 배포한다")}
 
-    with TestClient(_build(migrated, analyzer, callbacks)) as client:
+    with TestClient(_build(migrated, valkey_url, analyzer, callbacks)) as client:
         assert client.post("/internal/v1/analyses", json=first).status_code == 202
         assert client.post("/internal/v1/analyses", json=later).status_code == 202
 
     assert [snapshot.snapshot_key for snapshot in analyzer.ledgers if snapshot] == ["snapshot-a"]
 
 
-def test_보관된_뒤_다른_원장으로_재요청해도_첫_결과를_그대로_보낸다(migrated: str) -> None:
+def test_보관된_뒤_다른_원장으로_재요청해도_첫_결과를_그대로_보낸다(
+    migrated: str, valkey_url: str
+) -> None:
     """재분석 없이 보관분을 재발송합니다. **채택 출처까지 그대로여야** 합니다."""
     analyzer = CountingAnalyzer(ADOPTED)
     callbacks: list[httpx.Request] = []
@@ -174,15 +178,15 @@ def test_보관된_뒤_다른_원장으로_재요청해도_첫_결과를_그대�
     }
     later = {**payload, "candidateLedger": _ledger("snapshot-b", "금요일에 배포한다")}
 
-    with TestClient(_build(migrated, analyzer, callbacks)) as client:
+    with TestClient(_build(migrated, valkey_url, analyzer, callbacks)) as client:
         assert client.post("/internal/v1/analyses", json=payload).status_code == 202
-    with TestClient(_build(migrated, analyzer, callbacks)) as client:
+    with TestClient(_build(migrated, valkey_url, analyzer, callbacks)) as client:
         assert client.post("/internal/v1/analyses", json=later).status_code == 202
 
     assert callbacks[0].content == callbacks[1].content
 
 
-def test_보관된_뒤_재요청에도_분석기를_다시_부르지_않는다(migrated: str) -> None:
+def test_보관된_뒤_재요청에도_분석기를_다시_부르지_않는다(migrated: str, valkey_url: str) -> None:
     """앞 테스트와 같은 상황에서 **비용**만 따로 봅니다."""
     analyzer = CountingAnalyzer(ADOPTED)
     callbacks: list[httpx.Request] = []
@@ -194,15 +198,17 @@ def test_보관된_뒤_재요청에도_분석기를_다시_부르지_않는다(m
     }
     later = {**payload, "candidateLedger": _ledger("snapshot-b", "금요일에 배포한다")}
 
-    with TestClient(_build(migrated, analyzer, callbacks)) as client:
+    with TestClient(_build(migrated, valkey_url, analyzer, callbacks)) as client:
         assert client.post("/internal/v1/analyses", json=payload).status_code == 202
-    with TestClient(_build(migrated, analyzer, callbacks)) as client:
+    with TestClient(_build(migrated, valkey_url, analyzer, callbacks)) as client:
         assert client.post("/internal/v1/analyses", json=later).status_code == 202
 
     assert analyzer.count == 1
 
 
-def test_callback이_실패해도_보관분이_남아_재요청에_다시_나간다(migrated: str) -> None:
+def test_callback이_실패해도_보관분이_남아_재요청에_다시_나간다(
+    migrated: str, valkey_url: str
+) -> None:
     """알리기가 실패해도 보관은 됩니다. 보관분이 워치독 재요청의 복구 경로입니다."""
     analyzer = CountingAnalyzer(ADOPTED)
     callbacks: list[httpx.Request] = []
@@ -213,15 +219,15 @@ def test_callback이_실패해도_보관분이_남아_재요청에_다시_나간
         "candidateLedger": _ledger("snapshot-a", "목요일에 배포한다"),
     }
 
-    with TestClient(_build(migrated, analyzer, callbacks, failing=True)) as client:
+    with TestClient(_build(migrated, valkey_url, analyzer, callbacks, failing=True)) as client:
         assert client.post("/internal/v1/analyses", json=payload).status_code == 202
-    with TestClient(_build(migrated, analyzer, callbacks)) as client:
+    with TestClient(_build(migrated, valkey_url, analyzer, callbacks)) as client:
         assert client.post("/internal/v1/analyses", json=payload).status_code == 202
 
     assert analyzer.count == 1
 
 
-def test_다른_잡은_각자의_원장을_받는다(migrated: str) -> None:
+def test_다른_잡은_각자의_원장을_받는다(migrated: str, valkey_url: str) -> None:
     """같은 노트여도 `analysisId`가 다르면 서로 독립입니다."""
     analyzer = CountingAnalyzer()
     callbacks: list[httpx.Request] = []
@@ -238,7 +244,7 @@ def test_다른_잡은_각자의_원장을_받는다(migrated: str) -> None:
         "candidateLedger": _ledger("snapshot-b", "금요일에 배포한다"),
     }
 
-    with TestClient(_build(migrated, analyzer, callbacks)) as client:
+    with TestClient(_build(migrated, valkey_url, analyzer, callbacks)) as client:
         assert client.post("/internal/v1/analyses", json=one).status_code == 202
         assert client.post("/internal/v1/analyses", json=two).status_code == 202
 

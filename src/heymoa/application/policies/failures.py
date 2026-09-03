@@ -11,10 +11,12 @@ from heymoa.domain.exceptions import (
     ApprovalNotFoundError,
     ContextUnavailableError,
     DomainError,
+    DrainingError,
 )
 
 __all__ = [
     "CONTEXT_UNAVAILABLE",
+    "DRAINING",
     "INTERNAL",
     "LLM_PROVIDER_ERROR",
     "NOT_FOUND",
@@ -29,6 +31,9 @@ TIMEOUT = "TIMEOUT"
 CONTEXT_UNAVAILABLE = "CONTEXT_UNAVAILABLE"
 """heymoa-server의 내부 조회에서 맥락을 못 받았습니다. 모델 장애와 구분합니다."""
 
+DRAINING = "DRAINING"
+"""종료 중이라 새 턴을 안 받습니다. server 는 `UPSTREAM_ERROR` 로 굳힙니다."""
+
 INTERNAL = "INTERNAL"
 """모델도 맥락도 아닌 우리 쪽 실패입니다.
 
@@ -41,6 +46,7 @@ _CODES: tuple[tuple[type[DomainError], str], ...] = (
     (AnalysisFailedError, LLM_PROVIDER_ERROR),
     (ContextUnavailableError, CONTEXT_UNAVAILABLE),
     (ApprovalNotFoundError, NOT_FOUND),
+    (DrainingError, DRAINING),
 )
 
 

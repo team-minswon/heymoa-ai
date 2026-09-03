@@ -15,7 +15,7 @@ __all__ = ["AgentChatMessageRequest", "ResolveToolApprovalRequest"]
 
 
 class AgentChatMessageRequest(Wire):
-    """유저 메시지 한 통입니다. 응답은 SSE로 나갑니다."""
+    """유저 메시지 한 통입니다. 응답은 `202` 이고 프레임은 턴 스트림으로 나갑니다."""
 
     model_config = ConfigDict(
         json_schema_extra={
@@ -50,10 +50,10 @@ class AgentChatMessageRequest(Wire):
     )
     requested_by: str = Field(default="", description="메시지 입력자 표시 이름")
     turn_id: str = Field(
-        default="", description="server 가 이 실행에 붙인 턴 id. 로그와 trace 를 잇습니다"
+        default="", description="server 가 이 실행에 붙인 턴 id. 스트림 키이자 로그의 열쇠입니다"
     )
-    """**검사하지 않습니다.** eval 이 server 없이 부르는 경로가 있어서 비는 것이 정상입니다.
-    형식을 못 박으면 그쪽이 전부 400이 되고, 우리가 이 값으로 판단하는 것은 없습니다."""
+    """**비면 거절합니다.** 스트림 키를 못 만듭니다. 형식은 안 봅니다 — 우리가 이 값으로
+    판단하는 것은 없고, eval 은 이 엔드포인트를 안 탑니다."""
 
     tool_credentials: dict[str, str] = Field(
         default_factory=dict, description="워크스페이스에 연동된 외부 도구의 단기 토큰"
@@ -61,14 +61,16 @@ class AgentChatMessageRequest(Wire):
     """**로그에 싣지 않습니다.** 마스킹은 `ToolCredentials.__repr__`이 합니다."""
 
     @model_validator(mode="after")
-    def _require_workspace(self) -> "AgentChatMessageRequest":
-        """계약은 optional로 두지만 우리는 없으면 못 돕니다.
+    def _require_keys(self) -> "AgentChatMessageRequest":
+        """계약은 둘 다 optional로 두지만 우리는 없으면 못 돕니다.
 
-        경계 판정(`WorkspaceNotes.allows`)이 이 값으로 이뤄집니다. 비면 남의 노트를
-        막을 근거가 없어서, 열어두는 대신 거절합니다.
+        경계 판정(`WorkspaceNotes.allows`)이 워크스페이스로 이뤄집니다. 비면 남의 노트를
+        막을 근거가 없어서, 열어두는 대신 거절합니다. 턴 id 는 스트림 키라 비면 쓸 자리가 없습니다.
         """
         if not self.workspace_id:
             raise ValueError("workspaceId가 비었다")
+        if not self.turn_id:
+            raise ValueError("turnId가 비었다")
         return self
 
     def to_turn(self, chat_id: str) -> ChatTurn:
@@ -88,9 +90,9 @@ class AgentChatMessageRequest(Wire):
 
 
 class ResolveToolApprovalRequest(AgentChatMessageRequest):
-    """쓰기 도구를 실행할지 말지입니다. **응답은 이어지는 SSE 스트림입니다.**
+    """쓰기 도구를 실행할지 말지입니다. **나머지 절반은 같은 스트림 키에 이어 씁니다.**
 
-    메시지 요청과 같은 것을 전부 받습니다. 1차 스트림이 이미 끝나서 붙잡아 둔 것이
+    메시지 요청과 같은 것을 전부 받습니다. 1차 태스크가 이미 끝나서 붙잡아 둔 것이
     하나도 없기 때문입니다 — 범위도 자격 증명도 이 요청이 다시 실어 와야 합니다.
     """
 

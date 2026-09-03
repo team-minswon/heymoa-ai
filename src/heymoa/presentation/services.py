@@ -7,9 +7,9 @@
 from dataclasses import dataclass
 
 from heymoa.application.policies.callback import TrustedOrigins
-from heymoa.application.policies.runtime import StreamingPolicy
 from heymoa.application.services.chat_message import ChatMessageService
 from heymoa.application.services.transcript_analysis import TranscriptAnalysisService
+from heymoa.application.services.turn_runs import TurnRuns
 
 __all__ = ["Services"]
 
@@ -25,5 +25,5 @@ class Services:
     callback_origins: TrustedOrigins
     """어느 주소로 알려도 되는지입니다. 라우트가 접수 단계에서 이것으로 거릅니다."""
 
-    streaming: StreamingPolicy
-    """SSE 를 얼마나 뜸하게 둬도 되는지입니다. 계약이 상한을 정합니다."""
+    turns: TurnRuns
+    """턴을 백그라운드로 돌리는 자리입니다. 종료 때 lifespan 이 여기를 기다립니다."""

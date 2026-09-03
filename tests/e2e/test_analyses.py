@@ -73,7 +73,9 @@ def analyzer() -> StubAnalyzer:
 
 
 @pytest.fixture
-def client(callbacks: list[httpx.Request], analyzer: StubAnalyzer, migrated: str) -> TestClient:
+def client(
+    callbacks: list[httpx.Request], analyzer: StubAnalyzer, migrated: str, valkey_url: str
+) -> TestClient:
     """멱등성 캐시가 DB를 치므로 e2e도 실물 Postgres가 필요합니다."""
 
     def handler(request: httpx.Request) -> httpx.Response:
@@ -83,6 +85,7 @@ def client(callbacks: list[httpx.Request], analyzer: StubAnalyzer, migrated: str
     return TestClient(
         test_app(
             migrated,
+            valkey_url=valkey_url,
             # 분석기가 대역이라 모델까지 가지 않습니다. 나머지는 전부 실물입니다.
             model=GenericFakeChatModel(messages=iter([AIMessage(content="안 부릅니다")])),
             analyzer=analyzer,

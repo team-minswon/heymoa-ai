@@ -1,4 +1,4 @@
-"""SSE 이벤트 아홉 종.
+"""턴 스트림 이벤트 아홉 종. server 가 `data` 를 그대로 SSE 로 흘립니다.
 
 OpenAPI가 스트림 이벤트의 스키마를 표현하지 못해서 계약 준수를 강제할 자리가 여기뿐입니다.
 직렬화도 테스트 검증도 이 모델들을 거칩니다.
@@ -21,6 +21,7 @@ from heymoa.application.dto.turn_events import (
     ToolFinished,
     ToolStarted,
     ToolStatus,
+    TurnEvent,
     TurnFailed,
     TurnFinished,
     TurnStarted,
@@ -43,6 +44,7 @@ __all__ = [
     "ToolApprovalResolved",
     "ToolCallResult",
     "ToolCallStart",
+    "entry_of",
     "to_wire",
 ]
 
@@ -57,7 +59,7 @@ Tsid = Annotated[str, StringConstraints(pattern=r"^[0-9A-HJKMNP-TV-Z]{13}$")]
 
 
 def name_field(name: str) -> Any:
-    """이벤트 이름입니다. 프레임의 `event:` 줄로 나가므로 본문에서는 뺍니다."""
+    """이벤트 이름입니다. 엔트리의 `event` 필드로 나가므로 본문에서는 뺍니다."""
     return Field(default=name, exclude=True)
 
 
@@ -261,3 +263,13 @@ _BY_SOURCE: dict[type, type[AnyChatEvent]] = {wire.source: wire for wire in EVEN
 def to_wire(event: Any) -> AnyChatEvent:
     """짝이 없으면 `KeyError`입니다. 흘리기 전에 테스트가 먼저 잡습니다."""
     return _BY_SOURCE[type(event)].of(event)
+
+
+def entry_of(event: TurnEvent) -> tuple[str, str]:
+    """스트림 엔트리의 `event` · `data` 입니다.
+
+    비운 값은 안 싣습니다. 계약이 optional 로 둔 것을 `null` 로 보내면 server 가 빈 값을
+    저장합니다.
+    """
+    wire = to_wire(event)
+    return wire.event, wire.model_dump_json(exclude_none=True)

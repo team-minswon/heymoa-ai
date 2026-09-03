@@ -33,9 +33,9 @@ from heymoa.presentation.schemas.events import (
     MessageEnd,
     Token,
     ToolCallResult,
+    entry_of,
     to_wire,
 )
-from heymoa.presentation.sse import to_frame
 from tests.contracts import read_contract
 
 APPROVAL = ApprovalRequest(
@@ -80,8 +80,9 @@ def test_이벤트_이름이_계약과_같다() -> None:
     ]
 
 
-def test_프레임_형식이_계약과_같다() -> None:
-    assert to_frame(to_wire(TextDelta("안녕"))) == 'event: token\ndata: {"delta":"안녕"}\n\n'
+def test_엔트리는_이름과_JSON_본문_둘이다() -> None:
+    """server 가 `data` 를 변환 없이 SSE 의 `data:` 줄에 싣습니다. camelCase JSON 이어야 합니다."""
+    assert entry_of(TextDelta("안녕")) == ("token", '{"delta":"안녕"}')
 
 
 def test_message_start에_chat_id가_실린다() -> None:
@@ -105,9 +106,9 @@ def test_승인_요청을_펴서_담는다() -> None:
 
 def test_비운_값은_안_싣는다() -> None:
     """계약이 optional로 둔 것입니다. `null`로 보내면 server가 빈 값을 저장합니다."""
-    frame = to_frame(to_wire(ToolStarted("call_01", "linear.search_issues")))
+    _, data = entry_of(ToolStarted("call_01", "linear.search_issues"))
 
-    assert "summary" not in frame
+    assert "summary" not in data
 
 
 def test_도구_인자가_선을_탄다() -> None:
@@ -131,9 +132,9 @@ def test_도구_인자가_선을_탄다() -> None:
 
 def test_인자_없는_도구는_그_자리를_안_싣는다() -> None:
     """계약이 optional 로 둔 자리입니다. `null` 로 보내면 server 가 빈 값을 저장합니다."""
-    frame = to_frame(to_wire(ToolStarted("call_01", "linear.search_issues")))
+    _, data = entry_of(ToolStarted("call_01", "linear.search_issues"))
 
-    assert "args" not in frame
+    assert "args" not in data
 
 
 @pytest.mark.parametrize(
@@ -181,12 +182,12 @@ DEFINITIONS = "contracts/specs/asyncapi-web-server.yml"
 `$ref` 로 web 구간을 가리킵니다 — server 가 passthrough 라 두 구간의 모양이 같아야 하고,
 실제 코드로 검증되는 쪽이 web 구간이기 때문입니다."""
 
-CHANNEL = "agentChatStream"
-"""채팅 스트림 채널입니다. 계약에는 전사 WebSocket 메시지도 함께 있어서 이 채널로 거릅니다."""
+CHANNEL = "agentChatTurnStream"
+"""턴 스트림 채널입니다. 이름이 바뀌면 여기가 `KeyError` 로 붉습니다 — 조용히 건너뛰지 않습니다."""
 
 
 def _contract_messages() -> dict[str, dict[str, Any]]:
-    """`agentChatStream`이 나르는 메시지를 `event 이름 → 정의`로 풉니다.
+    """`agentChatTurnStream`이 나르는 메시지를 `event 이름 → 정의`로 풉니다.
 
     **목록을 여기 적지 않습니다.** 적으면 계약에 이벤트가 늘어도 이 파일이 모르고 지나갑니다.
 
@@ -276,20 +277,19 @@ def test_도구_상태는_계약의_둘만_받는다() -> None:
 
 def test_정상_스트림은_열고_닫는_이벤트가_짝을_이룬다() -> None:
     """`message_start`로 열고 `message_end`로 닫는 것이 계약입니다."""
-    frames = "".join(to_frame(to_wire(event)) for event in EVENTS[:-1])
+    names = [entry_of(event)[0] for event in EVENTS[:-1]]
 
-    assert frames.startswith("event: message_start\n")
-    assert frames.rstrip().rsplit("event: ", 1)[1].startswith("message_end")
+    assert (names[0], names[-1]) == ("message_start", "message_end")
 
 
 def test_도구_시작과_결과가_같은_id로_짝을_이룬다() -> None:
     """짝이 안 맞으면 web이 진행 중 카드를 영영 못 닫습니다."""
-    frames = "".join(
-        to_frame(to_wire(event))
+    entries = "".join(
+        entry_of(event)[1]
         for event in (
             ToolStarted("call_09", "linear.create_issue"),
             ToolFinished("call_09", ToolStatus.SUCCESS),
         )
     )
 
-    assert frames.count('"toolCallId":"call_09"') == 2
+    assert entries.count('"toolCallId":"call_09"') == 2

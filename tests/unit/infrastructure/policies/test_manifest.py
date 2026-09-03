@@ -13,7 +13,6 @@ from heymoa.application.policies.nodes import Capability, Effort
 from heymoa.application.policies.runtime import (
     FEED_PAGE_MAX_LIMIT,
     CandidateFeedPolicy,
-    StreamingPolicy,
 )
 from heymoa.infrastructure.policies import loading
 from heymoa.infrastructure.policies.loading import load_policies
@@ -143,17 +142,6 @@ def test_외부_도구_호출_상한이_정책에서_온다() -> None:
     assert load_policies().tools.http_timeout_seconds == 15.0
 
 
-def test_keepalive_간격이_정책에서_온다() -> None:
-    assert load_policies().streaming.keepalive_interval_seconds == 15.0
-
-
-def test_계약_상한을_넘는_keepalive_는_거절한다() -> None:
-    """**server 의 유휴 read timeout 이 60초입니다.** 계약이 15초 이하로 못박은 값이라,
-    넘겨 두면 대기 중 스트림이 끊깁니다."""
-    with pytest.raises(ValidationError):
-        StreamingPolicy(keepalive_interval_seconds=15.1)
-
-
 def test_짝_검사용_manifest_가_같은_모양을_지킨다(tmp_path: Path) -> None:
     """**사본이라 절이 늘면 낡습니다.** 낡은 것은 짝을 돌릴 때에야 기동 실패로 드러나서,
     여기서 먼저 붉어야 합니다."""
@@ -184,7 +172,7 @@ def test_디렉터리를_가리키면_기동을_막는다(tmp_path: Path) -> Non
         load_policies(tmp_path)
 
 
-@pytest.mark.parametrize("section", ["streaming", "indexing", "tools", "candidate_feed"])
+@pytest.mark.parametrize("section", ["indexing", "tools", "candidate_feed"])
 def test_manifest_에_절이_빠지면_기동을_막는다(tmp_path: Path, section: str) -> None:
     """**빠진 값이 기본값으로 도는 것이 가장 나쁩니다.** 운영이 바꾼 줄 아는 값으로
     안 도는데 아무 데도 안 남습니다."""
@@ -238,18 +226,6 @@ def test_짝_검사용_manifest_는_일부러_다른_값_말고는_배포와_같
         pair[section][key] = packaged[section][key]
 
     assert pair == packaged
-
-
-def test_계약_상한과_같은_keepalive_는_받는다() -> None:
-    """**상한이 `le` 인지 `lt` 인지가 갈리는 자리입니다.** `lt` 로 잠그면 계약이 허락한
-    값이 기동을 막고, 운영이 계약대로 적은 파일이 거절당합니다."""
-    assert StreamingPolicy(keepalive_interval_seconds=15.0).keepalive_interval_seconds == 15.0
-
-
-def test_간격이_0이면_거절한다() -> None:
-    """0 으로 두면 comment 를 쉬지 않고 뿜습니다. 계약 상한만 보면 이쪽이 안 걸립니다."""
-    with pytest.raises(ValidationError):
-        StreamingPolicy(keepalive_interval_seconds=0)
 
 
 def test_계약_상한을_넘는_피드_페이지는_거절한다() -> None:
