@@ -1,7 +1,5 @@
 """`AgentRunner` 구현. 그래프를 profile마다 한 번 컴파일해 두고 턴마다 세션을 엽니다."""
 
-import time
-from collections import OrderedDict
 from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
 
@@ -47,8 +45,6 @@ class LangGraphAgentRunner(AgentRunner):
         self._checkpointer = checkpointer
         self._callbacks = callbacks
         self._graphs: dict[str, AgentGraph] = {}
-        self._turn_refs: OrderedDict[str, dict[str, str]] = OrderedDict()
-        self._awaiting_since: OrderedDict[str, float] = OrderedDict()
 
     @asynccontextmanager
     async def session(
@@ -60,8 +56,10 @@ class LangGraphAgentRunner(AgentRunner):
         조각들을 잇는 것은 `run_key`(턴 id)입니다. 같은 턴의 1차와 재개가 같은 열쇠를
         달고, `langfuse_session_id`가 그 턴들을 다시 한 대화로 묶습니다.
 
-        클라이언트가 끊어 이 컨텍스트가 닫히는 경우도 여기를 지나갑니다. 얼마나
-        기다리다 떠났나가 그때 남습니다.
+        server 가 중지해 이 컨텍스트가 닫히는 경우도 여기를 지나갑니다.
+
+        조각을 건너는 것(근거·승인 대기 시각)은 여기 없습니다 — 두 대에서는 프로세스가
+        다를 수 있어 checkpoint(그래프 state 와 interrupt payload)가 갖습니다.
         """
         profile = self._policy.select(turn)
         graph = self._graph_for(profile)
@@ -73,19 +71,9 @@ class LangGraphAgentRunner(AgentRunner):
         # server 없이 부르는 eval 경로는 turn_id가 비어서 대화로 떨어집니다.
         key = turn.turn_id or turn.chat_id
         with measure(CHAT, key, callbacks, session=turn.chat_id) as metrics:
-            # ★ **사람이 기다린 시간이 조각 사이에 있습니다.** 승인이 스트림을 가르면서
-            # 계측도 갈렸고, 조각마다 새로 재면 1차는 물어보자마자 닫혀 0 이고 재개는
-            # 물어본 적이 없어 0 입니다 -- **5분을 기다려도 둘 다 0 을 냅니다.**
-            since = self._awaiting_since.pop(key, None)
-            if since is not None:
-                metrics.approval_wait += time.perf_counter() - since
             async with self._contexts.session() as sources:
                 context = AgentContext(
-                    turn=turn,
-                    credentials=credentials,
-                    sources=sources,
-                    metrics=metrics,
-                    read_notes=self._refs_of(turn),
+                    turn=turn, credentials=credentials, sources=sources, metrics=metrics
                 )
                 yield GraphSession(
                     graph,
@@ -94,33 +82,6 @@ class LangGraphAgentRunner(AgentRunner):
                     profile.limits.orchestrator_steps,
                     callbacks,
                 )
-        # 계측이 닫힌 뒤라야 「기다리는 채로 닫혔나」가 정해집니다.
-        if metrics.closed_awaiting:
-            self._awaiting_since[key] = time.perf_counter()
-            while len(self._awaiting_since) > self._policy.limits.turns_kept:
-                self._awaiting_since.popitem(last=False)
-
-    def _refs_of(self, turn: ChatTurn) -> dict[str, str]:
-        """★ **한 턴의 근거는 스트림 둘에 걸쳐 있습니다.**
-
-        승인이 스트림을 가르면서(APP-487) 세션이 턴마다 하나가 아니라 조각마다 하나가
-        됐습니다. 근거를 세션에 두면 1차에서 **범위 밖** 회의록을 본 사실이 승인과 함께
-        사라지고, 그 턴의 유일한 `message_end` 는 재개 쪽이라 `refs` 에 안 섭니다.
-
-        범위 안 회의록은 재개 때 리트리버가 다시 담아 스스로 복구되지만, 도구가 연 것은
-        그 도구가 다시 안 돌아 복구되지 않습니다. **넓혔다는 알림이 정확히 그 부분입니다**
-        (APP-482).
-
-        ponytail: 프로세스 안에서만 삽니다. 승인 대기 중에 배포가 끼면 1차의 범위 밖
-        근거를 잃습니다 -- 굳히려면 checkpoint 로 가야 하는데, interrupt 가 걸린 스레드에
-        `aupdate_state` 로 쓰는 것이 그 interrupt 를 흐트러뜨리지 않는지 확인이 먼저입니다.
-        """
-        key = turn.turn_id or turn.chat_id
-        refs = self._turn_refs.pop(key, {})
-        self._turn_refs[key] = refs
-        while len(self._turn_refs) > self._policy.limits.turns_kept:
-            self._turn_refs.popitem(last=False)
-        return refs
 
     async def pending_approval(self, turn: ChatTurn) -> str | None:
         """굳어 있는 지점에 interrupt가 남아 있으면 그 승인 id입니다.

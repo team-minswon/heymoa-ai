@@ -85,14 +85,6 @@ class TurnLimits(BaseModel):
     history: HistoryLimits
     rendering: RenderingLimits
     orchestrator_steps: int = Field(gt=0)
-
-    turns_kept: int = Field(gt=0)
-    """근거를 들고 있을 턴 수입니다.
-
-    승인 대기에는 상한이 없어서(APP-487) 이 목록이 언제 비는지를 턴의 끝으로 정할 수가
-    없습니다 — 1차가 끝난 뒤 사람이 답을 안 하면 그 턴은 영영 안 끝납니다. 그래서 수명
-    대신 개수로 자릅니다.
-    """
     """오케스트레이터가 갈래를 오갈 수 있는 횟수입니다. provider의 `max_steps`와 다릅니다 —
     이쪽은 갈래를 몇 번 갔다 오나이고, 넘으면 그 턴을 실패로 끊습니다."""
 

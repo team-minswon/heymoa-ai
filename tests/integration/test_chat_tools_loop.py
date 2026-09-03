@@ -10,7 +10,6 @@
 그래서 대본대로 답하는 `ScriptedChatModel`을 씁니다.
 """
 
-import json
 from collections.abc import AsyncIterator, Iterator
 from typing import Any
 
@@ -34,6 +33,8 @@ from tests.integration.conftest import (
     ScriptedChatModel,
     _Server,
     chat_app,
+    new_turn_id,
+    turn_frames,
 )
 
 CHAT_ID = "0K9GVJT2C4Q2A"
@@ -86,6 +87,7 @@ async def seeded(tools_db: str) -> AsyncIterator[str]:
 
 def _app(
     db: str,
+    valkey_url: str,
     server: _Server,
     model: ScriptedChatModel,
     transport: httpx.AsyncBaseTransport | None = None,
@@ -93,32 +95,29 @@ def _app(
     return chat_app(
         db,
         model=model,
+        valkey_url=valkey_url,
         embeddings=FakeEmbeddings(),
         server=transport or httpx.MockTransport(server),
     )
 
 
-async def _send(app: Any, message: str) -> list[dict[str, Any]]:
-    events: list[dict[str, Any]] = []
+async def _send(app: Any, message: str, **extra: Any) -> list[dict[str, Any]]:
+    """턴 하나를 보내고 그 스트림을 종료 프레임까지 읽습니다."""
+    turn_id = new_turn_id()
     async with httpx.AsyncClient(transport=ASGITransport(app=app), base_url="http://ai") as client:
-        async with client.stream(
-            "POST",
+        response = await client.post(
             f"/internal/v1/agent-chats/{CHAT_ID}/messages",
             json={
                 "message": message,
                 "workspaceId": WORKSPACE_ID,
                 "requestedBy": "이민형",
+                "turnId": turn_id,
                 "toolCredentials": {},
+                **extra,
             },
-        ) as response:
-            assert response.status_code == 200
-            name = ""
-            async for line in response.aiter_lines():
-                if line.startswith("event: "):
-                    name = line.removeprefix("event: ")
-                elif line.startswith("data: "):
-                    events.append({"event": name, **json.loads(line.removeprefix("data: "))})
-    return events
+        )
+    assert response.status_code == 202, response.text
+    return await turn_frames(app, turn_id)
 
 
 def _searching_model() -> ScriptedChatModel:
@@ -147,9 +146,9 @@ def _seen(model: ScriptedChatModel) -> str:
     return "".join(str(m.content) for batch in model.prompts for m in batch)
 
 
-async def test_검색해서_답까지_이어진다(seeded: str) -> None:
+async def test_검색해서_답까지_이어진다(seeded: str, valkey_url: str) -> None:
     server, model = _Server(), _searching_model()
-    app = _app(seeded, server, model)
+    app = _app(seeded, valkey_url, server, model)
 
     async with app.router.lifespan_context(app):
         events = await _send(app, "결제 모듈 리팩터링 얘기 언제 나왔어요?")
@@ -161,14 +160,14 @@ async def test_검색해서_답까지_이어진다(seeded: str) -> None:
     assert OUR_TEXT in _seen(model)
 
 
-async def test_다른_워크스페이스_전사는_안_잡힌다(seeded: str) -> None:
+async def test_다른_워크스페이스_전사는_안_잡힌다(seeded: str, valkey_url: str) -> None:
     """**이 이슈에서 가장 되돌리기 비싼 자리입니다.**
 
     `OTHER_NOTE`는 DB에 있고 질문과도 관련 있지만, 목록에 없어서 `note_id IN (…)`에서
     빠져야 합니다. 필터가 없으면 남의 회의 내용이 그대로 답에 실립니다.
     """
     server, model = _Server(note_ids=[OUR_NOTE]), _searching_model()
-    app = _app(seeded, server, model)
+    app = _app(seeded, valkey_url, server, model)
 
     async with app.router.lifespan_context(app):
         await _send(app, "결제 얘기 있었나요?")
@@ -178,14 +177,14 @@ async def test_다른_워크스페이스_전사는_안_잡힌다(seeded: str) ->
     assert OTHER_TEXT not in tool_output, "남의 워크스페이스 전사가 샜습니다"
 
 
-async def test_도구_출력이_토큰으로_안_샌다(seeded: str) -> None:
+async def test_도구_출력이_토큰으로_안_샌다(seeded: str, valkey_url: str) -> None:
     """`stream_mode="messages"`는 `tools` 노드의 출력도 흘립니다.
 
     APP-76의 `_text_of`가 `AIMessageChunk`만 통과시켜 막고 있는데, **그 필터가 사라지면
     도구 결과가 유저 화면에 그대로 뜹니다.** 여기가 그걸 지키는 자리입니다.
     """
     server, model = _Server(), _searching_model()
-    app = _app(seeded, server, model)
+    app = _app(seeded, valkey_url, server, model)
 
     async with app.router.lifespan_context(app):
         events = await _send(app, "결제 얘기 있었나요?")
@@ -195,10 +194,10 @@ async def test_도구_출력이_토큰으로_안_샌다(seeded: str) -> None:
     assert OUR_TEXT not in streamed, "도구 출력이 토큰으로 샜습니다"
 
 
-async def test_노트가_없는_워크스페이스도_안_터진다(seeded: str) -> None:
+async def test_노트가_없는_워크스페이스도_안_터진다(seeded: str, valkey_url: str) -> None:
     """`note_id IN ()`은 SQL 문법 오류입니다. 목록이 비면 DB를 아예 안 쳐야 합니다."""
     server, model = _Server(note_ids=[]), _searching_model()
-    app = _app(seeded, server, model)
+    app = _app(seeded, valkey_url, server, model)
 
     async with app.router.lifespan_context(app):
         events = await _send(app, "결제 얘기 있었나요?")
@@ -220,7 +219,7 @@ def _reading_model(note_id: str) -> ScriptedChatModel:
     )
 
 
-async def test_남의_워크스페이스_노트는_못_읽는다(seeded: str) -> None:
+async def test_남의_워크스페이스_노트는_못_읽는다(seeded: str, valkey_url: str) -> None:
     """**계약상 server가 이걸 막을 수 없습니다.**
 
     `getInternalNoteContext`의 파라미터는 `noteId`와 내부 토큰 둘뿐이라 server는 호출자
@@ -229,7 +228,7 @@ async def test_남의_워크스페이스_노트는_못_읽는다(seeded: str) ->
     """
     server = _Server(note_ids=[OUR_NOTE])
     model = _reading_model(OTHER_NOTE)
-    app = _app(seeded, server, model)
+    app = _app(seeded, valkey_url, server, model)
 
     async with app.router.lifespan_context(app):
         await _send(app, f"{OTHER_NOTE} 이 회의 요약해 주세요")
@@ -239,7 +238,7 @@ async def test_남의_워크스페이스_노트는_못_읽는다(seeded: str) ->
     assert "이 워크스페이스에 없습니다" in tool_output
 
 
-async def test_바인딩_안_된_도구는_실행되지_않는다(seeded: str) -> None:
+async def test_바인딩_안_된_도구는_실행되지_않는다(seeded: str, valkey_url: str) -> None:
     """**바인딩과 실행이 같은 집합을 봐야 합니다.**
 
     `ToolNode`에 도구를 통째로 달아두면 바인딩 안 된 이름을 모델이 지어내 불러도 실행되고,
@@ -264,23 +263,15 @@ async def test_바인딩_안_된_도구는_실행되지_않는다(seeded: str) -
         ],
         prompts=[],
     )
-    app = _app(seeded, server, model)
+    app = _app(seeded, valkey_url, server, model)
 
-    async with httpx.AsyncClient(transport=ASGITransport(app=app), base_url="http://ai") as client:
-        async with app.router.lifespan_context(app):
-            async with client.stream(
-                "POST",
-                f"/internal/v1/agent-chats/{CHAT_ID}/messages",
-                json={
-                    "message": "이 노트 읽어 주세요",
-                    "noteIds": [OUR_NOTE],
-                    "workspaceId": WORKSPACE_ID,
-                    "toolCredentials": {"linear": LINEAR_TOKEN},
-                },
-            ) as response:
-                assert response.status_code == 200
-                async for _ in response.aiter_lines():
-                    pass
+    async with app.router.lifespan_context(app):
+        await _send(
+            app,
+            "이 노트 읽어 주세요",
+            noteIds=[OUR_NOTE],
+            toolCredentials={"linear": LINEAR_TOKEN},
+        )
 
     # 외부 연동이 실제로 붙은 상태라야 "안 붙인 것만 거절된다"를 확인하는 것이 됩니다.
     bound = set(model.bound)
@@ -291,7 +282,7 @@ async def test_바인딩_안_된_도구는_실행되지_않는다(seeded: str) -
     assert REFUSED.split("{")[0] in tool_output, f"안 붙인 도구가 실행됐습니다: {bound}"
 
 
-async def test_긴_전사를_읽어도_프롬프트가_무한히_안_커진다(seeded: str) -> None:
+async def test_긴_전사를_읽어도_프롬프트가_무한히_안_커진다(seeded: str, valkey_url: str) -> None:
     """**도구 결과는 checkpoint에 영속화됩니다.** 도구 루프를 쓰는 이상 피할 수 없어서,
     대신 크기를 막습니다. 안 막으면 긴 회의 하나를 읽는 것만으로 그 chat의 모든 후속 턴
     프롬프트가 영원히 커집니다."""
@@ -307,7 +298,7 @@ async def test_긴_전사를_읽어도_프롬프트가_무한히_안_커진다(s
         return httpx.Response(200, json=body)
 
     model = _reading_model(OUR_NOTE)
-    app = _app(seeded, server, model, transport=httpx.MockTransport(handler))
+    app = _app(seeded, valkey_url, server, model, transport=httpx.MockTransport(handler))
 
     async with app.router.lifespan_context(app):
         await _send(app, f"{OUR_NOTE} 요약해 주세요")

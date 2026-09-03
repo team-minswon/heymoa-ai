@@ -25,6 +25,7 @@ AREAS = (
     "heymoa.infrastructure.config.settings.ServerSettings",
     "heymoa.infrastructure.config.settings.RuntimeSettings",
     "heymoa.infrastructure.config.settings.ObservabilitySettings",
+    "heymoa.infrastructure.config.settings.StreamSettings",
 )
 
 ENV_NAMES = {
@@ -45,6 +46,10 @@ ENV_NAMES = {
     "LANGFUSE_SECRET_KEY",
     "LANGFUSE_BASE_URL",
     "LANGFUSE_ENVIRONMENT",
+    "VALKEY_URL",
+    "VALKEY_PASSWORD",
+    "TURN_STREAM_TTL_SECONDS",
+    "TURN_STREAM_MAXLEN",
 }
 """배포와 `.env.example`이 아는 이름 전부입니다. 여기서 빠지면 운영 설정이 조용히 무시됩니다."""
 
@@ -77,7 +82,7 @@ def _areas() -> list[type[EnvSettings]]:
     ]
 
 
-def test_영역이_다섯_다_잡힌다() -> None:
+def test_영역이_여섯_다_잡힌다() -> None:
     """이름을 문자열로 적어서 영역이 늘거나 이름이 바뀌면 아래 대조가 조용히 헐거워집니다."""
     assert len(_areas()) == len(AREAS)
 

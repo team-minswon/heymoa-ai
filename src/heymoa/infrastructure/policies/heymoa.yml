@@ -63,11 +63,6 @@ prompt_fetch:
 tools:
   http_timeout_seconds: 15.0
 
-# SSE 로 흘려보낼 때의 간격입니다. **계약이 15초 이하로 못박습니다** — server 의 유휴
-# read timeout 이 60초라 이보다 뜸하면 대기 중 스트림이 끊깁니다.
-streaming:
-  keepalive_interval_seconds: 15.0
-
 # 자리별 정책 파일입니다. 자리 정의와 그 자리의 설정이 갈라지지 않게 한 파일에 둡니다.
 policies:
   chat: profiles.yml
