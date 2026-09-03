@@ -23,6 +23,7 @@ DECLARED = {
     state.MESSAGES,
     state.MESSAGE_ID,
     state.TURN_CONTENT,
+    state.READ_NOTES,
     state.HANDOFF,
     state.PROVIDER_MESSAGES,
     state.APPROVALS,
