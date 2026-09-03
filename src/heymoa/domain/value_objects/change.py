@@ -1,7 +1,7 @@
 from collections.abc import Collection
 from enum import StrEnum
 
-__all__ = ["MAX_CITATIONS", "CitationRole", "DropReason", "Operation"]
+__all__ = ["MAX_CITATIONS", "MAX_RESOLVE_RESULTS", "CitationRole", "DropReason", "Operation"]
 
 
 class Operation(StrEnum):
@@ -31,6 +31,9 @@ class CitationRole(StrEnum):
 
 MAX_CITATIONS = 3
 """변경 하나가 가리킬 수 있는 발화 수입니다."""
+
+MAX_RESOLVE_RESULTS = 3
+"""RESOLVE 하나가 실을 수 있는 답의 수입니다 (서버 계약 `results` 1~3)."""
 
 _CITATION_ROLES: dict[
     Operation, tuple[frozenset[CitationRole], frozenset[CitationRole], frozenset[CitationRole]]

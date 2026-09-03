@@ -151,7 +151,8 @@ def test_같은_기존을_두_번_가리키면_둘_다_버린다() -> None:
     assert [d.reason for d in derived.drops] == [DropReason.DUPLICATE_TARGET] * 2
 
 
-def test_의미_단위_상한을_넘는_것만_버리고_뒤의_작은_것은_받는다() -> None:
+def test_예산에_안_드는_답_묶음은_통째로_버리고_뒤의_작은_것은_받는다() -> None:
+    """답 둘만 받아 질문을 닫으면 셋째 답을 다음 주기에 되살릴 길이 없습니다."""
     question = _proposal(1, ProposalKind.QUESTION)
     policy = replace(POLICY, max_deltas=2)
     outputs = [
@@ -163,7 +164,48 @@ def test_의미_단위_상한을_넘는_것만_버리고_뒤의_작은_것은_�
     derived = derive_changes(_input(question), [(o, {}) for o in outputs], _Codec(), policy)
 
     assert (derived.semantic_units, [d.reason for d in derived.drops], derived.unit_limit_drop) == (
-        2,
-        [DropReason.SEMANTIC_UNIT_LIMIT, DropReason.SEMANTIC_UNIT_LIMIT],
+        1,
+        [DropReason.SEMANTIC_UNIT_LIMIT] * 3,
         True,
+    )
+
+
+def test_같은_질문을_답과_수정이_같이_겨냥하면_둘_다_버린다() -> None:
+    """서버는 같은 대상을 두 변경이 겨냥하면 apply 전체를 거절합니다."""
+    question = _proposal(1, ProposalKind.QUESTION)
+    derived = _derive(
+        _input(question),
+        _output(answers=1, content="답"),
+        _output(existing=1, content="질문 표현 수정"),
+    )
+
+    assert (derived.changes, [d.reason for d in derived.drops]) == (
+        (),
+        [DropReason.DUPLICATE_TARGET, DropReason.DUPLICATE_TARGET],
+    )
+
+
+def test_같은_질문의_답이_셋을_넘으면_전부_버린다() -> None:
+    """서버 계약의 `results` 는 1~3 입니다. 넷을 보내면 apply 전체가 거절됩니다."""
+    question = _proposal(1, ProposalKind.QUESTION)
+    derived = _derive(_input(question), *[_output(answers=1, content=f"답 {i}") for i in range(4)])
+
+    assert (derived.changes, [d.reason for d in derived.drops]) == (
+        (),
+        [DropReason.OPERATION_INVARIANT] * 4,
+    )
+
+
+def test_답_하나가_탈락하면_그_질문의_답_전부를_버린다() -> None:
+    """일부 답만으로 질문을 닫으면 나머지 답을 다음 주기에 되살릴 길이 없습니다."""
+    question = _proposal(1, ProposalKind.QUESTION)
+    derived = _derive(
+        _input(question),
+        _output(answers=1, content="답 1"),
+        _output(answers=1, content="답 2", citations=(CitedLine(1, CitationRole.REFUTES),)),
+    )
+
+    assert (derived.changes, [d.reason for d in derived.drops]) == (
+        (),
+        [DropReason.INVALID_EVIDENCE_ROLE, DropReason.INVALID_EVIDENCE_ROLE],
     )
