@@ -53,6 +53,7 @@ aws ecs update-service --cluster heymoa --service heymoa-ai --task-definition he
 ```
 
 되돌리기는 이전 리비전으로 `update-service`. 서킷 브레이커가 새 태스크가 못 뜨면 스스로 되돌린다.
+EC2 경로는 없다 — 인스턴스·`heymoa-ai-sg`·`heymoa-ai-ec2-role` 을 2026-09-03 에 지웠다.
 **되돌아가는 것은 앱뿐이다.** 마이그레이션은 적용된 채로 남는다 — 파괴적 마이그레이션은 앱 배포와 분리해 두 번에 올린다.
 
 ## 상태
@@ -71,8 +72,3 @@ aws logs tail /ecs/heymoa-ai --since 10m --follow
 | server가 `heymoa-ai`를 못 푼다 | server 서비스의 Service Connect가 켜져 있나, 같은 네임스페이스인가. 태스크 SG의 8000 자기 참조 인바운드 |
 | Valkey 연결 거부 | `heymoa-valkey-sg`의 6379 인바운드에 `heymoa-ecs-task-sg` |
 | `exec format error` | x86에서 구운 이미지다. ARM64 러너/`--platform linux/arm64` |
-
-## EC2 시절 파일
-
-`compose.yml` · `deploy.sh` · `send.sh`는 EC2 `i-08691b15dcf1359d5`의 것이다. 전환이 확인되면 인스턴스를 종료하면서 같이 지운다.
-그 전까지는 되돌릴 자리로 남겨 둔다 — server 시크릿 `ANALYSIS_AI_BASE_URL`을 사설 IP로 되돌리고 인스턴스를 켜면 옛 경로가 산다.
