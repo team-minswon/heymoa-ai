@@ -77,6 +77,7 @@ flowchart LR
       <li><b>APP-538 의 7단계</b>(모델 입력 표준화, 근거 원문 <code>said</code>, <code>REFERENCES</code> 인용). 538 이 넘긴 자리를 이 브랜치가 받았습니다.</li>
       <li><b>회의 뒤 분석 lane 결함 둘</b>. 실패 callback 이 보호 밖에 있던 것과, 섹션 표가 정책 파일과 따로 놀던 것.</li>
       <li><b>pair fixture</b>. 서버가 Valkey 없이는 안 뜨고 run 표 이름이 바뀐 것을 따라갔습니다.</li>
+      <li><b>codex 리뷰가 잡은 서버 계약 위반 셋</b>. RESOLVE 파생의 원자성과 대상 중복·결과 상한(1~3), <code>deltas + drops</code> 합계 7, 회수 GET 의 422 는 계약 위반.</li>
     </ul>
   </section>
 
@@ -96,9 +97,9 @@ flowchart LR
     <h2>검사</h2>
     <div class="grid">
       <div class="tile"><b>ruff · mypy · lint-imports</b><span>통과 (567 파일, 8 계약)</span></div>
-      <div class="tile"><b>pytest 단위+통합</b><span>2,196 통과 · 4 실패는 PRO-44 채팅 계약 몫</span></div>
+      <div class="tile"><b>pytest 단위+통합</b><span>2,202 통과 · 4 실패는 PRO-44 채팅 계약 몫</span></div>
       <div class="tile"><b>pair 실시간 lane</b><span>4 / 4 통과. 서버 pro-45 최신(fb79c192)</span></div>
-      <div class="tile"><b>codex 리뷰</b><span><code>review.md</code> 참조</span></div>
+      <div class="tile"><b>codex 리뷰</b><span>4회차, 관문 통과. P1 5·P2 1 전부 수용</span></div>
     </div>
     <p style="margin-top:.8rem">실패 4건은 docs 미러의 채팅 계약이 PRO-44 재계획(202·503, SSE 정의 삭제)으로 바뀐 것을 대조하는 테스트이고, 그것을 따라가는 것은 PRO-44 입니다.</p>
   </section>
@@ -113,5 +114,5 @@ flowchart LR
     </ul>
   </section>
 
-  <footer>커밋 33건 · 284 파일 · 설계 기록: <code>docs/design/live-lane.md</code> (plan.md 없이 시작한 이슈라 PR 본문과 설계 문서가 그 자리입니다)</footer>
+  <footer>커밋 41건 · 284 파일 · 설계 기록: <code>docs/design/live-lane.md</code> (plan.md 없이 시작한 이슈라 PR 본문과 설계 문서가 그 자리입니다)</footer>
 </main>
