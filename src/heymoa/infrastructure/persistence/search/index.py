@@ -61,7 +61,9 @@ def _unit(
         embedding_model=model,
         embedding_status="EMBEDDED",
         candidate_ids=[],
-        attributes={},
+        # 옛 앱이 읽는 칸입니다 (`deploy/README.md` 되돌린 앱과의 호환).
+        attributes={} if chunk.start_ms is None else {"start_ms": chunk.start_ms},
+        segment_ids=[str(segment.segment_id) for segment in chunk.segments],
         segments=[
             TranscriptUnitSegmentRecord(
                 ordinal=ordinal,

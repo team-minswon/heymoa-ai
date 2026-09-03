@@ -253,6 +253,21 @@ async def test_배치의_시작_시각을_같이_남깁니다(units: PgTranscrip
     assert start_ms == 1500
 
 
+async def test_되돌린_옛_앱이_읽는_칸에도_같이_씁니다(units: PgTranscriptUnits, empty: str) -> None:
+    """`segment_ids` 와 `metadata.start_ms` 는 새 앱이 안 읽지만, 앱만 되돌리는 배포에서
+    옛 앱의 검색 시각과 덮임 판정이 이 칸에 걸립니다 (`deploy/README.md`)."""
+    await units.record_batch(_unit())
+
+    engine = create_engine(empty)
+    with engine.connect() as conn:
+        row = conn.execute(
+            text("SELECT segment_ids, metadata->>'start_ms' FROM transcript_units")
+        ).one()
+    engine.dispose()
+
+    assert (len(row[0]) > 0, row[1]) == (True, "1500")
+
+
 async def test_같은_구간을_두_번_적어도_행은_한_벌입니다(
     units: PgTranscriptUnits, empty: str
 ) -> None:

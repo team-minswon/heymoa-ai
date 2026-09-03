@@ -118,6 +118,24 @@ async def test_분석이_만든_CHUNK에_임베딩_모델이_남는다(
     assert with_model == chunks
 
 
+async def test_CHUNK도_되돌린_옛_앱이_읽는_칸을_채운다(
+    factory: async_sessionmaker[AsyncSession],
+) -> None:
+    index = _indexing(factory)
+
+    chunks = await index(NOTE_ID, _transcript(8))
+
+    async with factory() as session:
+        filled = await session.scalar(
+            text(
+                "SELECT count(*) FROM transcript_units WHERE note_id = :note_id"
+                " AND cardinality(segment_ids) > 0 AND metadata ? 'start_ms'"
+            ),
+            {"note_id": NOTE_ID},
+        )
+    assert filled == chunks
+
+
 async def test_같은_분석을_두_번_돌려도_행이_안_늘어난다(
     factory: async_sessionmaker[AsyncSession],
 ) -> None:
