@@ -2,8 +2,8 @@ from dataclasses import replace
 
 import pytest
 
-from heymoa.application.dto.live_dispatch import LiveProgress, PreparedAttempt
-from heymoa.application.dto.live_transitions import (
+from heymoa.application.dto.live.dispatch import LiveProgress, PreparedAttempt
+from heymoa.application.dto.live.transitions import (
     BoundaryTransition,
     RetryFailureTransition,
     TerminalTransition,
@@ -111,7 +111,7 @@ async def test_progress_fake는_pending_선택과_retry_replay를_DB와_같게_�
     await repository.reconcile_timeout(RetryFailureTransition(_retry(2, "둘째 실패")))
 
     assert await repository.pending_note_ids() == (NOTE,)
-    assert await repository.unresolved(NOTE) == _retry(2, "둘째 실패")
+    assert await repository.find_unresolved_attempt(NOTE) == _retry(2, "둘째 실패")
 
 
 async def test_progress_fake는_boundary를_넘는_terminal을_원자적으로_거부합니다() -> None:
@@ -130,5 +130,5 @@ async def test_progress_fake는_boundary를_넘는_terminal을_원자적으로_�
     with pytest.raises(ValueError):
         await repository.reconcile_timeout(intent)
 
-    assert await repository.unresolved(NOTE) == retry
-    assert await repository.get(NOTE) == LiveProgress(NOTE, 0, 2)
+    assert await repository.find_unresolved_attempt(NOTE) == retry
+    assert await repository.load_progress(NOTE) == LiveProgress(NOTE, 0, 2)

@@ -11,7 +11,7 @@ from typing import Any
 
 from langchain_core.messages import AnyMessage, ToolMessage
 
-__all__ = ["Guard", "allow_all", "succeeded"]
+__all__ = ["Guard", "allow_all", "has_succeeded"]
 
 type Guard = Callable[[dict[str, Any], Sequence[AnyMessage]], str | None]
 """문자열을 내면 그 문구로 거절하고 실행하지 않습니다. `None`이면 통과입니다."""
@@ -22,7 +22,7 @@ def allow_all(call: dict[str, Any], messages: Sequence[AnyMessage]) -> str | Non
     return None
 
 
-def succeeded(messages: Sequence[AnyMessage], tool: str) -> bool:
+def has_succeeded(messages: Sequence[AnyMessage], tool: str) -> bool:
     """이 핸드오프에서 그 도구가 성공한 적이 있나.
 
     `provider_messages`는 `prep`이 핸드오프마다 비우므로, 여기 남은 것은 이번

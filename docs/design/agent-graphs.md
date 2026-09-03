@@ -273,12 +273,67 @@ stateDiagram-v2
 
 | 빈 곳 | 지금 | 채울 신호 |
 |---|---|---|
-| **오케스트레이터 레벨의 반복 탈출** | provider 루프에는 `exits.repeats`가 있고 직결 도구에는 지문 중복 판정이 있다. **handoff 반복은 아무것도 안 막는다** — 같은 `(provider, intent, task)`를 반복 호출하면 `recursion_limit`까지 provider 루프가 매번 새로 돈다 (`prep`이 이력을 비우므로 모델은 반복을 모른다) | 턴당 handoff 호출 수가 계측에서 튀면 |
-| **전사 블록의 예산** | `history.fold`는 `messages`만 접는다. retriever가 붙이는 컨텍스트 블록에는 상한이 없다 | 긴 회의에서 컨텍스트 초과가 나기 시작하면 |
+| **오케스트레이터 레벨의 반복 탈출** | provider 루프에는 `exits.is_repeating`이 있고 직결 도구에는 지문 중복 판정이 있다. **handoff 반복은 아무것도 안 막는다** — 같은 `(provider, intent, task)`를 반복 호출하면 `recursion_limit`까지 provider 루프가 매번 새로 돈다 (`prep`이 이력을 비우므로 모델은 반복을 모른다) | 턴당 handoff 호출 수가 계측에서 튀면 |
+| **전사 블록의 예산** | `history.fold_history`는 `messages`만 접는다. retriever가 붙이는 컨텍스트 블록에는 상한이 없다 | 긴 회의에서 컨텍스트 초과가 나기 시작하면 |
 | **`output_schema`** | 두 그래프 다 안 건다. 분석은 전사가, 채팅은 이력 전체가 매번 그래프 출력과 trace에 실린다 | 관측 비용이나 trace 크기가 문제되면 |
 | **도달 불가 갈래** | `note` profile은 직결 도구가 없어 `direct_tools` 갈래가 claim할 이름이 0개다. 노드는 그래프에 남는다 | 무해하다. 그래프 그림에 죽은 노드가 보이는 것이 걸리면 |
-| **다중 승인** | `session._conclude`가 `snapshot.interrupts[0]` 하나만 낸다. provider가 `parallel_tool_calls=False`라 쓰기 호출이 한 번에 하나여서 지금은 맞는다 | provider에서 병렬 호출을 켜면 **먼저 깨진다** |
+| **다중 승인** | `session._conclude_turn`이 `snapshot.interrupts[0]` 하나만 낸다. provider가 `parallel_tool_calls=False`라 쓰기 호출이 한 번에 하나여서 지금은 맞는다 | provider에서 병렬 호출을 켜면 **먼저 깨진다** |
 
 `recursion_limit`은 **super-step 수**이고 갈래 왕복 수가 아니다. 왕복 하나가
 `orchestrate → 갈래 → orchestrate`라 super-step 둘을 쓴다. `orchestrator_steps: 50`은
 왕복 50회가 아니라 약 25회다.
+
+## 효율과 아직 어긋난 자리 (채팅)
+
+흐름을 한 번 더 따라가며(2026-09-03) 본 것이다. 동작을 바꾸지 않았다.
+
+- **승인 한 번에 스트림 둘.** 한 turn 이 HTTP 스트림 둘, `measure` span 둘, `GraphEvents` 둘로
+  갈린다. 재개가 checkpoint 의 interrupt 에서 기대값을 심어야 맞아떨어진다(`_expect_pending_result`).
+- **`transcript_embeddings` 는 아무도 안 읽는다.** 검색은 전부 `transcript_units` 다. 삭제는
+  APP-514 후속이고 마이그레이션 `0007` docstring 은 아직 살아 있다고 적혀 있다.
+- **도구 이름이 셋.** 계약 `transcripts.search`, 모델 `transcripts_search`, 번들 이름.
+  `ToolCatalog.contract_name/model_name` 으로만 이어진다.
+- `LangGraphAgentRunner._turn_refs`·`_awaiting_since` 는 프로세스 메모리라 승인 대기 중 배포가
+  참조와 대기 지표를 잃는다(코드에 `ponytail:` 표시).
+
+## 이름 규칙 적용 결과 (채팅, APP-545)
+
+세 lane 이 같은 규칙(동사+목적어, 읽기는 `load_`·`read_`·`find_`, 판정은 `is_`·`has_`,
+변환은 `to_`·`from_`·`parse_`, 조립은 `build_`)을 쓴다. 채팅 lane 에서 바꾼 것은 아래다.
+
+| 어디 | 옛 이름 | 새 이름 |
+|---|---|---|
+| `orchestrator/__init__.py` | `build` | `build_orchestrator_graph` |
+| `providers/__init__.py` · `loop.py` | `build` · `build_loop` | `build_provider_graph` · `build_provider_loop` |
+| `branches/{refusal,direct_tools,handoff}` | `branch` · `_node` · `_build` · `wrap` | `build_branch` · `_build_refusal_node` · `_build_tool_node` · `_build_handoff_graph` · `execute_once` |
+| `orchestrator/branch.py` | `Branch.claims` | `Branch.claims_call` |
+| `branches/handoff/{tool,collect}.py` | `valid` · `task_of` · `collect` · `_leftovers` | `is_valid_call` · `to_intent_task` · `collect_summary` · `_refuse_leftovers` |
+| `providers/{guard,github,linear}.py` | `succeeded` · `guard` | `has_succeeded` · `guard_call` |
+| `providers/exits.py` | `repeats` · `reason` · `executed` · `_of` | `is_repeating` · `stop_reason` · `executed_note` · `_fingerprint_of` |
+| `providers/nodes/summary.py` | `finish` · `build_stop` | `summarize_finish` · `build_stop_node` |
+| `session.py` | `_counted` · `_conclude` · `_refs` · `_payload` · `_config` · `approval_of` | `_record_event` · `_conclude_turn` · `_note_refs` · `_build_payload` · `_build_config` · `to_approval_request` |
+| `stream/events.py` | `expect` · `translate` · `messages` · `updates` · `_flush` | `expect_result` · `translate_event` · `from_messages` · `from_updates` · `_flush_narration` |
+| `context/history.py` | `fold` · `_answered` · `_missing` · `_demote` · `_summarize` · `_boundaries` · `_size` · `_one_line` | `fold_history` · `_with_missing_answers` · `_missing_answers` · `_demote_old_results` · `_fold_to_budget` · `_cut_points` · `_text_size` · `_demoted_line` |
+| `context/retrievers/` | `for_kind` · `Retriever.block` | `build_retriever` · `Retriever.build_block` |
+| `chatbot/text.py` | 파일 `text.py` · `text_of` | 파일 `visible_text.py` · `to_visible_text` |
+| `chatbot/tool_output.py` | `normalize` · `refuse` | `normalize_output` · `refuse_call` |
+| `tools/result.py` | `ToolResult.of` · `success` · `failure` | `ToolResult.from_artifact` · `succeeded_with` · `failed_with` |
+| `tools/catalog.py` | `build` · `build_all` · `summarize` · `clamp` | `build_tools` · `build_all_tools` · `summarize_call` · `clamp_result` |
+| `tools/{notes,transcripts,github,linear}` | `specs` | `tool_specs` |
+| `tools/spec.py` | `one_line` | `to_one_line` |
+| `application/policies/chat.py` | `select` · `connected` | `select_profile` · `connected_providers` |
+| `application/services/chat_message.py` | `resolve` | `resolve_approval` |
+| `presentation/sse.py` · `handlers.py` | `frames` · `_Source.next` · `_describe` · `_body` | `to_frames` · `next_event` · `_describe_errors` · `_error_response` |
+
+`stream/events.py` 는 둘로 갈랐다. 스트림을 가리는 일(`events.py`)과 사람이 읽을 도구
+카드 문구(`tool_cards.py`)는 바뀌는 이유가 다르다.
+
+## 안 바꾼 것
+
+| 무엇 | 왜 |
+|---|---|
+| LangGraph 노드 키(`"model"`·`"collect"`·`"orchestrate"`), SSE 이벤트 이름·필드, 지표 이름, 설정 키, 도구 이름 문자열 | 바깥과 묶인 이름이다. 코드 어휘가 바뀌어도 안 따라간다 |
+| `state.py` · `providers/loop.py` 파일 이름 | 실시간 lane 도 `live/state.py` 로 두고 있고, `loop.py` 는 "탈출 지점이 있는 루프"라는 역할 명사다 |
+| `session.py`(코드 146줄) · `tools/linear/issues.py`(코드 147줄) | 둘 다 쪼개는 선(250줄) 아래다. `issues.py` 의 251 행은 대부분 모델에게 보이는 docstring 이다 |
+| `stream/tool_cards.py` 의 `SUMMARY_CHARS`, `linear/options.py` 의 `SECTION_CHARS` | 배포마다 바꿀 값이 아니라 우리가 정한 관례다. 출처는 상수 옆 docstring 이 갖는다 |
+| `exits`·`history` 의 판정 | `AnyMessage` 를 받아 판정해서 프레임워크 없이는 참이 아니다. domain 으로 못 올린다 |

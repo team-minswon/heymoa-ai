@@ -23,12 +23,12 @@ class HttpAnalysisNotifier(AnalysisNotifier):
     def __init__(self, client: httpx.AsyncClient) -> None:
         self._client = client
 
-    async def succeeded(
+    async def notify_succeeded(
         self, target: CallbackTarget, analysis_id: str, result: AnalysisResult
     ) -> None:
         await self._post(target, SucceededCallback.of(analysis_id, result))
 
-    async def failed(
+    async def notify_failed(
         self, target: CallbackTarget, analysis_id: str, failure: AnalysisFailedError
     ) -> None:
         # server가 재시도할 가치를 이 코드로 판단합니다.

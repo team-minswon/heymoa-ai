@@ -1,116 +1,77 @@
-import hashlib
-from dataclasses import dataclass
+"""스냅샷의 전사를 모델 입력의 앞 맥락과 이번 발화로 만듭니다.
+
+앞 맥락은 토큰 예산 안에서 뒤에서부터 채우고, 예산에 걸리는 가장 오래된 발화 하나만
+꼬리를 잘라 넣습니다. 이번 발화는 통째로 갑니다.
+"""
+
 from unicodedata import normalize
 
+from heymoa.application.dto.live import ModelInput, Proposal, Utterance
 from heymoa.application.dto.live_context import (
+    CandidateHead,
     ClassificationSnapshot,
-    RenderedLine,
     SnapshotSegment,
 )
 from heymoa.application.interfaces.live.tokenizer import TokenCodec
-from heymoa.domain.value_objects.live_context import LineSource
+from heymoa.domain.value_objects.proposal import ProposalStatus
 
-__all__ = ["RenderedContext", "build_context"]
-
-
-@dataclass(frozen=True, slots=True)
-class RenderedContext:
-    window_texts: tuple[str, ...]
-    batch_texts: tuple[str, ...]
-    line_map: tuple[RenderedLine, ...]
+__all__ = ["build_model_input", "snapshot_proposals"]
 
 
-@dataclass(frozen=True, slots=True)
-class _WindowLine:
-    segment: SnapshotSegment
-    text: str
-    start_offset: int
-    end_offset: int
-
-
-def build_context(
+def build_model_input(
     snapshot: ClassificationSnapshot,
     tokenizer: TokenCodec,
     max_window_tokens: int = 300,
-) -> RenderedContext:
+) -> ModelInput:
+    """명제는 아직 비어 있습니다. 인출이 채웁니다."""
     if max_window_tokens < 0:
         raise ValueError("window token 예산은 음수일 수 없습니다")
-
-    window_lines = _build_window_lines(
-        snapshot.before_sequence,
-        tokenizer,
-        max_window_tokens,
+    window = _window_utterances(snapshot.before_sequence, tokenizer, max_window_tokens)
+    batch = tuple(
+        _to_utterance(segment, normalize("NFC", segment.text)) for segment in snapshot.batch
     )
-    batch_lines = tuple(
-        _WindowLine(
-            segment=segment,
-            text=normalize("NFC", segment.text),
-            start_offset=0,
-            end_offset=len(normalize("NFC", segment.text)),
-        )
-        for segment in snapshot.batch
-    )
-    rendered_lines = _render_line_map(window_lines, batch_lines)
-    return RenderedContext(
-        window_texts=tuple(line.text for line in window_lines),
-        batch_texts=tuple(line.text for line in batch_lines),
-        line_map=rendered_lines,
-    )
+    return ModelInput(window, batch, ())
 
 
-def _build_window_lines(
+def _window_utterances(
     before_sequence: tuple[SnapshotSegment, ...],
     tokenizer: TokenCodec,
     max_window_tokens: int,
-) -> tuple[_WindowLine, ...]:
+) -> tuple[Utterance, ...]:
     remaining = max_window_tokens
-    selected: list[_WindowLine] = []
+    selected: list[Utterance] = []
     for segment in reversed(before_sequence):
         if remaining <= 0:
             break
         text = normalize("NFC", segment.text)
         token_count = tokenizer.size_of(text)
         if token_count <= remaining:
-            selected.append(
-                _WindowLine(segment=segment, text=text, start_offset=0, end_offset=len(text))
-            )
+            selected.append(_to_utterance(segment, text))
             remaining -= token_count
             continue
-
-        suffix, start_offset = tokenizer.longest_suffix(text, remaining)
-        if not suffix:
-            break
-        selected.append(
-            _WindowLine(
-                segment=segment,
-                text=suffix,
-                start_offset=start_offset,
-                end_offset=start_offset + len(suffix),
-            )
-        )
+        suffix, _ = tokenizer.longest_suffix(text, remaining)
+        if suffix:
+            selected.append(_to_utterance(segment, suffix))
         break
     return tuple(reversed(selected))
 
 
-def _render_line_map(
-    window_lines: tuple[_WindowLine, ...],
-    batch_lines: tuple[_WindowLine, ...],
-) -> tuple[RenderedLine, ...]:
-    lines: list[RenderedLine] = []
-    for source, source_lines in (
-        (LineSource.WINDOW, window_lines),
-        (LineSource.BATCH, batch_lines),
-    ):
-        for rendered in source_lines:
-            lines.append(
-                RenderedLine(
-                    line=len(lines) + 1,
-                    source=source,
-                    segment_id=rendered.segment.segment_id,
-                    sequence=rendered.segment.sequence,
-                    start_offset=rendered.start_offset,
-                    end_offset=rendered.end_offset,
-                    rendered_text_hash=hashlib.sha256(rendered.text.encode()).hexdigest(),
-                )
-            )
-    return tuple(lines)
+def _to_utterance(segment: SnapshotSegment, text: str) -> Utterance:
+    return Utterance(segment.segment_id, segment.sequence, text, segment.started_at_ms)
+
+
+def snapshot_proposals(snapshot: ClassificationSnapshot) -> tuple[Proposal, ...]:
+    """옛 스냅샷의 명제 head 를 표준 모양으로 옮깁니다. `ClassificationSnapshot` 이 걷히면 지웁니다."""
+    return tuple(_to_proposal(head) for head in snapshot.candidates)
+
+
+def _to_proposal(head: CandidateHead) -> Proposal:
+    return Proposal(
+        id=head.proposal_id,
+        revision=head.revision,
+        kind=head.kind,
+        content=head.content,
+        closed=head.status is ProposalStatus.CLOSED,
+        created_sequence=head.created_sequence,
+        last_evidence_sequence=head.last_evidence_sequence,
+    )

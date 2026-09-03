@@ -18,12 +18,12 @@ from tests.unit.application.live.dispatch.fix.helpers import (
     RecordingSource,
 )
 
-from heymoa.application.dto.live_dispatch import (
+from heymoa.application.dto.live.dispatch import (
     ApplyResult,
     LiveProgress,
     MeetingDiscovery,
 )
-from heymoa.application.dto.live_segments import SegmentPage
+from heymoa.application.dto.live.segments import SegmentPage
 from heymoa.application.identifiers.tsid import Tsid, parse_tsid
 from heymoa.application.interfaces.live.errors import (
     LiveAuthError,

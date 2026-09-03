@@ -113,7 +113,9 @@ async def _embed_and_search(database_url: str) -> _Ranked:
             load_policies().indexing.max_chunk_size,
         )
         for note in [*CASES["notes"], *CASES["outsideNotes"]]:
-            await index(note["noteId"], Transcript(segments=_segments(note["segments"])))
+            await index.index_transcript(
+                note["noteId"], Transcript(segments=_segments(note["segments"]))
+            )
 
         inside: dict[str, list[str]] = {}
         boundary_all: list[str] = []

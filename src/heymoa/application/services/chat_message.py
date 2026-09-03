@@ -24,7 +24,7 @@ class ChatMessageService:
         self._runner = runner
         self._lock = lock
 
-    async def resolve(
+    async def resolve_approval(
         self,
         turn: ChatTurn,
         credentials: ToolCredentials,

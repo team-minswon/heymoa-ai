@@ -45,17 +45,17 @@ class _ScriptedRuns(FakeLiveRuns):
         self.recoveries = list(recoveries or [])
         self.snapshot_calls: list[tuple[Tsid, int, int]] = []
 
-    async def snapshot(
+    async def load_snapshot(
         self, note_id: Tsid, *, from_sequence: int, to_sequence: int
     ) -> ClassificationSnapshot:
         self.snapshot_calls.append((note_id, from_sequence, to_sequence))
         return _take(self.snapshots)
 
-    async def apply(self, note_id: Tsid, *, run_key: str, payload: bytes) -> ApplyResult:
+    async def apply_run(self, note_id: Tsid, *, run_key: str, payload: bytes) -> ApplyResult:
         self.apply_calls.append((note_id, run_key, payload))
         return _take(self.applies)
 
-    async def recover(
+    async def recover_run(
         self, note_id: Tsid, *, run_key: str, expected_payload_hash: str
     ) -> ApplyResult | None:
         self.recovery_calls.append((note_id, run_key, expected_payload_hash))
@@ -74,12 +74,12 @@ class _ScriptedClassifier(FakeContextClassifier):
         return _take(self.steps)
 
 
-class _ScriptedCodec(FakeApplyPayloadCodec):
+class _ScriptedWriter(FakeApplyRequestWriter):
     def __init__(self, steps: list[PreparedApply | BaseException]) -> None:
         super().__init__(PreparedApply(PAYLOAD, PAYLOAD_HASH))
         self.steps = steps
 
-    async def prepare(
+    async def write(
         self,
         snapshot: ClassificationSnapshot,
         result: ClassificationResult,
@@ -105,7 +105,7 @@ class _PagingSource(FakeLiveSource):
         self._boundary = boundary
         self._page_size = page_size
 
-    async def segments(self, note_id: Tsid, *, after_sequence: int) -> SegmentPage:
+    async def load_segments(self, note_id: Tsid, *, after_sequence: int) -> SegmentPage:
         self.segment_calls.append((note_id, after_sequence))
         remaining = tuple(item for item in self._segments if item.sequence > after_sequence)
         if self._page_size is not None:
@@ -118,7 +118,7 @@ class _FailingSource(FakeLiveSource):
         super().__init__((_discovery(),))
         self.error = error
 
-    async def segments(self, note_id: Tsid, *, after_sequence: int) -> SegmentPage:
+    async def load_segments(self, note_id: Tsid, *, after_sequence: int) -> SegmentPage:
         self.segment_calls.append((note_id, after_sequence))
         raise self.error
 
@@ -175,7 +175,7 @@ def _service(
     source: LiveSource | None = None,
     runs: LiveRuns | None = None,
     classifier: ContextClassifier | None = None,
-    codec: ApplyPayloadCodec | None = None,
+    writer: ApplyRequestWriter | None = None,
     repository: LiveProgressRepository | None = None,
     clock: _Clock | None = None,
     monotonic: _Monotonic | None = None,
@@ -191,7 +191,7 @@ def _service(
         source or FakeLiveSource((_discovery(),), {NOTE: _page()}),
         runs or _ScriptedRuns(snapshots=[_snapshot()], applies=[ApplyResult(ApplyStatus.APPLIED)]),
         classifier or FakeContextClassifier(_result()),
-        codec or FakeApplyPayloadCodec(PreparedApply(PAYLOAD, PAYLOAD_HASH)),
+        writer or FakeApplyRequestWriter(PreparedApply(PAYLOAD, PAYLOAD_HASH)),
         repository or FakeLiveProgressRepository(),
         _Tokenizer(),
         running or Running(),
@@ -210,7 +210,7 @@ def _service(
 __all__ = [
     "_ScriptedRuns",
     "_ScriptedClassifier",
-    "_ScriptedCodec",
+    "_ScriptedWriter",
     "_PagingSource",
     "_FailingSource",
     "_Crash",

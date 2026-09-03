@@ -24,18 +24,18 @@ def _vectors(source: _Source) -> QueryVectors:
 
 
 async def test_질의_하나를_임베딩합니다() -> None:
-    assert await _vectors(_Source()).build("배포 일정") == (0.5, 0.25)
+    assert await _vectors(_Source()).embed_query("배포 일정") == (0.5, 0.25)
 
 
 async def test_임베딩이_실패하면_의미_축_없이_돕니다() -> None:
     """검색 한 축이 빠지는 것이 cycle 전체가 죽는 것보다 낫습니다."""
-    assert await _vectors(_Source(RuntimeError("provider 5xx"))).build("배포 일정") is None
+    assert await _vectors(_Source(RuntimeError("provider 5xx"))).embed_query("배포 일정") is None
 
 
 async def test_실패한_호출도_소요를_표본에_남깁니다() -> None:
     """느려서 실패한 것과 바로 실패한 것을 로그로 갈라야 합니다."""
     vectors = _vectors(_Source(RuntimeError("provider 5xx")))
 
-    await vectors.build("배포 일정")
+    await vectors.embed_query("배포 일정")
 
     assert vectors.query_ms == [12]

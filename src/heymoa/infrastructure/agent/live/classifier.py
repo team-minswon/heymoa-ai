@@ -15,7 +15,6 @@ from langchain_core.runnables.utils import coro_with_context
 
 from heymoa.application.dto.live_context import ClassificationResult, ClassificationSnapshot
 from heymoa.application.dto.snapshot_validation import SnapshotValidationError
-from heymoa.application.interfaces.context_index import ShortlistIndex
 from heymoa.application.interfaces.live.classifier import ContextClassifier
 from heymoa.application.interfaces.live.errors import (
     LiveAuthError,
@@ -23,6 +22,7 @@ from heymoa.application.interfaces.live.errors import (
     LiveRetryableError,
 )
 from heymoa.application.interfaces.live.tokenizer import TokenCodec
+from heymoa.application.interfaces.proposal_index import ShortlistIndex
 from heymoa.application.policies.classification import ClassificationPolicy, LiveContextSpec
 from heymoa.application.policies.nodes import Effort, NodeSpec
 from heymoa.infrastructure.agent.live.graph import build_live_context_graph

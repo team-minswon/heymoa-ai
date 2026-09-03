@@ -12,7 +12,7 @@ from heymoa.application.dto.turn_events import ToolTarget
 if TYPE_CHECKING:
     from heymoa.infrastructure.tools.catalog import ToolDeps
 
-__all__ = ["MODEL_NAME_PATTERN", "ToolSpec", "one_line"]
+__all__ = ["MODEL_NAME_PATTERN", "ToolSpec", "to_one_line"]
 
 MODEL_NAME_PATTERN = re.compile(r"^[a-zA-Z0-9_-]+$")
 """모델에게 보이는 이름의 허용 형태입니다. 점이 있으면 첫 요청부터 400입니다."""
@@ -61,7 +61,7 @@ TITLE_CHARS = 60
 """카드에 실을 제목 길이입니다. 카드는 한 줄이고 제목은 아직 검증 전입니다."""
 
 
-def one_line(value: Any) -> str:
+def to_one_line(value: Any) -> str:
     """무엇이 와도 카드 한 줄에 들어가는 문자열로 만듭니다.
 
     모양이 이상한 값도 그대로 보여줍니다. 승인하는 사람에게는 그것도 정보입니다.

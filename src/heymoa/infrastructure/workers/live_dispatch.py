@@ -3,7 +3,7 @@ import logging
 from collections.abc import Awaitable, Callable
 from typing import Protocol
 
-from heymoa.application.services.live_dispatch.models import DispatchTickReport
+from heymoa.application.services.live_dispatch.reports import DispatchTickReport
 
 logger = logging.getLogger(__name__)
 
@@ -15,9 +15,9 @@ class DispatchService(Protocol):
 
 
 class DispatchObserver(Protocol):
-    def report(self, report: DispatchTickReport) -> None: ...
+    def report_tick(self, report: DispatchTickReport) -> None: ...
 
-    def failure(self, error: BaseException) -> None: ...
+    def report_failure(self, error: BaseException) -> None: ...
 
 
 class LiveDispatchWorker:
@@ -45,9 +45,9 @@ class LiveDispatchWorker:
             try:
                 report = await self._service.tick()
             except Exception as error:  # noqa: BLE001
-                self._observer.failure(error)
+                self._observer.report_failure(error)
             else:
-                self._observer.report(report)
+                self._observer.report_tick(report)
             await self._sleep(self._interval)
 
     async def _resume_auth_blocked(self) -> bool:

@@ -16,7 +16,7 @@ import httpx
 from langchain_core.messages import HumanMessage, SystemMessage
 from langchain_openai import ChatOpenAI
 
-from heymoa.infrastructure.agent.analysis.section import section_schema, structured
+from heymoa.infrastructure.agent.analysis.section import bind_section_output, section_schema
 from tests.factories.policies import limits
 
 
@@ -70,7 +70,7 @@ def _sent_body() -> dict[str, Any]:
     )
     # 응답은 안 봅니다. 이 테스트가 보는 것은 **나가는 본문**입니다.
     with contextlib.suppress(Exception):
-        structured(model, section_schema(limits())).invoke(
+        bind_section_output(model, section_schema(limits())).invoke(
             [SystemMessage("지시"), HumanMessage("전사")]
         )
     return sent

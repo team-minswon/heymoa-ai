@@ -3,7 +3,7 @@ from collections.abc import Awaitable, Callable
 
 import pytest
 
-from heymoa.application.services.live_dispatch.models import DispatchTickReport
+from heymoa.application.services.live_dispatch.reports import DispatchTickReport
 from heymoa.infrastructure.workers.live_dispatch import LiveDispatchWorker
 
 
@@ -39,10 +39,10 @@ class RecordingObserver:
         self.reports: list[DispatchTickReport] = []
         self.failures: list[str] = []
 
-    def report(self, report: DispatchTickReport) -> None:
+    def report_tick(self, report: DispatchTickReport) -> None:
         self.reports.append(report)
 
-    def failure(self, error: BaseException) -> None:
+    def report_failure(self, error: BaseException) -> None:
         self.failures.append(type(error).__name__)
 
 

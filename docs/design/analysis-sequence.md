@@ -219,3 +219,18 @@ heymoa-server 소유이기 때문이다 — server가 다시 보내고 보관분
 [ADR](../decisions/2026-07-31-no-analysis-concurrency-cap.md)에 있다.
 
 바꿀 시점은 [`docs/roadmap.md`](../roadmap.md)에 적어뒀다.
+
+## 효율과 아직 어긋난 자리
+
+흐름을 한 번 더 따라가며(2026-09-03) 본 것이다. 동작을 바꾸지 않았다.
+
+- **`KIND_OF` 가 섹션 셋을 박아 둔다.** `sections.yml` 에 섹션을 더하면 그래프는 돌고
+  `_complete` 는 요구하는데 callback 은 조용히 버렸다. 이제 기동 때
+  `require_publishable_sections` 가 정책의 섹션 키와 표를 대조해 다르면 기동을 막는다.
+- **멱등 두 겹의 동작이 다르다.** advisory lock 을 못 잡은 요청은 callback 없이 끝나서, 중복
+  요청은 서버 워치독만 응답한다. 보관 replay 는 색인을 건너뛰어 첫 실행의 색인 timeout 이
+  워치독 재시도에서 안 메워진다.
+- **실패 callback 전송이 try 밖이었다.** 이제 `_notify_failed` 가 삼키고 로그로 남긴다.
+- **전체 마감이 없다.** 섹션당 55초 × 2회 + backoff 가 상한이고 "2분" 은 `sections.yml` 주석에만 있다.
+- 죽은 것 중 지운 것: `section.py` 의 `include_ledger` 인자, `ledger.py` 의 `usable_with`.
+  남은 것: `analysis_archive.py` 의 legacy 컬럼 쓰기(APP-316), `HttpAnalysisNotifier._post` 의 토큰 생략 분기.

@@ -1,5 +1,6 @@
 """분석 callback 계약의 wire 모델. 노트 조회와 다른 이유로 바뀐다."""
 
+from collections.abc import Iterable
 from enum import StrEnum
 from typing import Annotated, Literal
 
@@ -10,6 +11,7 @@ from heymoa.infrastructure.server.schemas.base import ServerBody
 
 __all__ = [
     "KIND_OF",
+    "require_publishable_sections",
     "AnalysisErrorBody",
     "AnalysisSectionBody",
     "FailedCallback",
@@ -36,6 +38,23 @@ KIND_OF = {
 키를 대문자로 바꾸는 규칙이 아니라 표다. `action_items`가 `ACTION_ITEM`으로 가고,
 `decisions`는 계약이 `DECISION`으로 정했다.
 """
+
+
+def require_publishable_sections(section_keys: Iterable[str]) -> None:
+    """정책의 섹션이 전부 callback 으로 나갈 수 있는지 기동 때 확인합니다.
+
+    `sections.yml` 에 섹션을 더하면 그래프는 돌고 `_complete` 는 요구하는데, 이 표에 없으면
+    callback 이 조용히 버립니다. 그 결합을 여기서 소리 나게 만듭니다.
+
+    Raises:
+        ValueError: 표와 정책의 섹션 키 집합이 다를 때.
+    """
+    declared = set(section_keys)
+    if declared != set(KIND_OF):
+        raise ValueError(
+            f"callback kind 표와 섹션 정책이 다릅니다: 정책={sorted(declared)} 표={sorted(KIND_OF)}"
+        )
+
 
 Content = Annotated[str, WithJsonSchema({"type": "string", "minLength": 1})]
 

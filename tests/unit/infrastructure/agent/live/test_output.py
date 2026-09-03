@@ -11,9 +11,9 @@ import json
 from typing import Any, cast
 
 from heymoa.application.policies.classification import ClassificationPolicy
-from heymoa.infrastructure.agent.live.contract.output import (
+from heymoa.infrastructure.agent.live.model_io.output import (
     RawOutput,
-    live_output_schema,
+    build_output_schema,
     parse_output,
 )
 from heymoa.infrastructure.llm.tokenizer import TiktokenCodec
@@ -36,7 +36,7 @@ def _walk(node: Any) -> list[dict[str, Any]]:
 
 
 def _schema() -> dict[str, Any]:
-    return live_output_schema(MAX_BATCH_LINES, MAX_SLOTS, MAX_ITEMS)
+    return build_output_schema(MAX_BATCH_LINES, MAX_SLOTS, MAX_ITEMS)
 
 
 def _root() -> dict[str, Any]:
@@ -88,9 +88,9 @@ def test_인자가_정책_상수뿐이라_cycle_값이_들어갈_자리가_없�
     """스키마가 메시지보다 앞이라, 여기가 흔들리면 그 뒤가 전부 캐시에서 무효가 됩니다."""
     policy = ClassificationPolicy()
 
-    assert live_output_schema(
+    assert build_output_schema(
         policy.max_batch_lines, policy.max_shortlist_items, policy.max_deltas
-    ) == live_output_schema(policy.max_batch_lines, policy.max_shortlist_items, policy.max_deltas)
+    ) == build_output_schema(policy.max_batch_lines, policy.max_shortlist_items, policy.max_deltas)
 
 
 def test_line_은_실제_번호가_아니라_1부터_상한까지다() -> None:

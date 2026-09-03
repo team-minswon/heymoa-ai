@@ -19,12 +19,12 @@ from heymoa.application.dto.notes import (
     WorkspaceNotes,
 )
 from heymoa.application.interfaces.context import ContextSource
-from heymoa.infrastructure.agent.chatbot.tool_output import normalize
+from heymoa.infrastructure.agent.chatbot.tool_output import normalize_output
 from heymoa.infrastructure.rendering import notes
 from heymoa.infrastructure.runtime import AgentContext
 from heymoa.infrastructure.tools.catalog import TRUNCATED, ToolCatalog, ToolDeps
 from heymoa.infrastructure.tools.notes import build_notes_read
-from heymoa.infrastructure.tools.notes import specs as note_specs
+from heymoa.infrastructure.tools.notes import tool_specs as note_specs
 from tests.factories.chat import context as turn_context
 from tests.factories.notes import SPOKEN, TITLE, brief, snapshot, workspace
 from tests.factories.policies import RENDERING, transport
@@ -114,7 +114,7 @@ async def tool_message(note: NoteSnapshot) -> ToolMessage:
 
 async def clamped_tool_text(note: NoteSnapshot) -> str:
     """도구 경로가 모델에게 실제로 내놓는 텍스트입니다. 상한은 `normalize`가 겁니다."""
-    clamped = normalize(ToolCatalog(SPECS), await tool_message(note))
+    clamped = normalize_output(ToolCatalog(SPECS), await tool_message(note))
     assert isinstance(clamped, ToolMessage)
     return str(clamped.content)
 
@@ -233,7 +233,9 @@ def test_요약이_최악이어도_도구_결과에_전사가_남는다() -> Non
     """요약이 도구 예산을 다 먹으면 전사가 0자로 밀려납니다."""
     catalog = ToolCatalog(SPECS)
 
-    assert SPOKEN in catalog.clamp("notes_read", _note(snapshot(summary=long_summary(20000))))
+    assert SPOKEN in catalog.clamp_result(
+        "notes_read", _note(snapshot(summary=long_summary(20000)))
+    )
 
 
 def test_요약이_잘려도_앞_절은_그대로_남는다() -> None:
@@ -260,7 +262,7 @@ def test_잘린_요약_덩어리가_도구_예산을_다_먹지_못한다() -> N
 
 def test_요약이_최악이어도_도구_결과에_전사가_3000자_넘게_남는다() -> None:
     """전사가 한 줄만 남는 것으로는 답을 못 만듭니다. 쓸 만큼 남는지를 봅니다."""
-    clamped = ToolCatalog(SPECS).clamp(
+    clamped = ToolCatalog(SPECS).clamp_result(
         "notes_read", _note(with_transcript(lined_summary(2000), 2000))
     )
 

@@ -1,8 +1,8 @@
 from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
 
-from heymoa.application.dto.live_dispatch import MeetingDiscovery
-from heymoa.application.dto.live_segments import SegmentPage
+from heymoa.application.dto.live.dispatch import MeetingDiscovery
+from heymoa.application.dto.live.segments import SegmentPage
 from heymoa.application.identifiers.tsid import Tsid
 from heymoa.application.interfaces.live.source import LiveSource
 from heymoa.application.interfaces.locking import SingleFlight
@@ -21,13 +21,13 @@ class RecordingSource(LiveSource):
         self.discovery_calls = 0
         self.segment_calls: list[tuple[Tsid, int]] = []
 
-    async def discover(self) -> tuple[MeetingDiscovery, ...]:
+    async def discover_meetings(self) -> tuple[MeetingDiscovery, ...]:
         self.discovery_calls += 1
         if self.discovery_error is not None:
             raise self.discovery_error
         return self.discoveries
 
-    async def segments(self, note_id: Tsid, *, after_sequence: int) -> SegmentPage:
+    async def load_segments(self, note_id: Tsid, *, after_sequence: int) -> SegmentPage:
         self.segment_calls.append((note_id, after_sequence))
         page = self.pages[note_id]
         if isinstance(page, BaseException):

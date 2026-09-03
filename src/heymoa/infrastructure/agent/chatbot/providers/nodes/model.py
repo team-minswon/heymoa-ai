@@ -38,7 +38,7 @@ def build_model_node(
         metrics = runtime.context.metrics
         intent = state[HANDOFF]["intent"]
         with metrics.stage(ASSEMBLE):
-            tools = catalog.build(
+            tools = catalog.build_tools(
                 spec.intents[intent].tools,
                 deps,
                 integrations=runtime.context.credentials.values,

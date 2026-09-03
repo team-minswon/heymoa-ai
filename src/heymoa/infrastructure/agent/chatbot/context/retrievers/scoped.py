@@ -22,7 +22,7 @@ class Scoped(Retriever):
     def __init__(self, summary_chars: int) -> None:
         self._summary_chars = summary_chars
 
-    async def block(self, context: AgentContext) -> str:
+    async def build_block(self, context: AgentContext) -> str:
         turn = context.turn
         found = await context.sources.workspace_notes(turn.workspace_id)
         # 프로젝트는 펼치지 않고 목록을 좁힙니다. 멤버십이 요청 사이에 바뀌고 노트가 수천 개일

@@ -13,12 +13,12 @@ from heymoa.application.dto.notes import NoteSnapshot, WorkspaceNotes
 from heymoa.application.identifiers.tsid import Tsid
 from heymoa.application.interfaces.analysis_archive import AnalysisArchive
 from heymoa.application.interfaces.context import ContextSource
-from heymoa.application.interfaces.context_index import (
-    IndexedCandidate,
+from heymoa.application.interfaces.locking import SingleFlight
+from heymoa.application.interfaces.proposal_index import (
+    IndexedProposal,
     ShortlistIndex,
     ShortlistProbe,
 )
-from heymoa.application.interfaces.locking import SingleFlight
 from heymoa.domain.entities.analysis import AnalysisResult
 from heymoa.domain.exceptions import ContextUnavailableError
 from heymoa.domain.value_objects.transcript_unit import TranscriptUnit
@@ -118,12 +118,12 @@ class Archive(AnalysisArchive):
         self.breaks_on_get = breaks_on_get
         self.saved: list[str] = []
 
-    async def get(self, analysis_id: str) -> AnalysisResult | None:
+    async def load_result(self, analysis_id: str) -> AnalysisResult | None:
         if self.breaks_on_get:
             raise ConnectionError("DB가 죽었습니다")
         return self.kept
 
-    async def save(self, analysis_id: str, result: AnalysisResult) -> None:
+    async def save_result(self, analysis_id: str, result: AnalysisResult) -> None:
         if self.blocking is not None:
             await self.blocking.block()
         self.saved.append(analysis_id)
@@ -193,9 +193,9 @@ class SnapshotShortlistIndex(ShortlistIndex):
         self._by_note[snapshot.note_id] = snapshot.candidates
         return snapshot
 
-    async def measure(self, probe: ShortlistProbe) -> tuple[IndexedCandidate, ...]:
+    async def measure_axes(self, probe: ShortlistProbe) -> tuple[IndexedProposal, ...]:
         self.probes.append(probe)
         return tuple(
-            IndexedCandidate(candidate_id=head.candidate_id, surface=0.0, semantic=None)
+            IndexedProposal(proposal_id=head.proposal_id, surface=0.0, semantic=None)
             for head in self._by_note.get(probe.note_id, self._fallback)
         )

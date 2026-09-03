@@ -7,7 +7,7 @@ async def test_한_runKey로_PREPARED를_저장한_뒤_apply하고_watermark를_
     source = FakeLiveSource((_discovery(),), {NOTE: _page()})
     runs = FakeLiveRuns(_snapshot(), apply_result=ApplyResult(ApplyStatus.APPLIED))
     classifier = FakeContextClassifier(_result())
-    codec = FakeApplyPayloadCodec(PreparedApply(PAYLOAD, PAYLOAD_HASH))
+    writer = FakeApplyRequestWriter(PreparedApply(PAYLOAD, PAYLOAD_HASH))
     repository = _RecordingRepository()
     run_keys = _RunKeys(RUN)
     deadlines = _Deadlines()
@@ -15,7 +15,7 @@ async def test_한_runKey로_PREPARED를_저장한_뒤_apply하고_watermark를_
         source=source,
         runs=runs,
         classifier=classifier,
-        codec=codec,
+        writer=writer,
         repository=repository,
         clock=_Clock(NOW, NOW, COMPLETED),
         run_keys=run_keys,
@@ -27,7 +27,7 @@ async def test_한_runKey로_PREPARED를_저장한_뒤_apply하고_watermark를_
     assert run_keys.calls == 1
     run_wire = RUN.to_string()
     assert classifier.calls == [(_snapshot(), run_wire)]
-    assert codec.calls == [(_snapshot(), _result(), run_wire, NOW, COMPLETED)]
+    assert writer.calls == [(_snapshot(), _result(), run_wire, NOW, COMPLETED)]
     assert runs.apply_calls == [(NOTE, run_wire, PAYLOAD)]
     _assert_committed_success(repository)
     assert deadlines.calls == [8.0]

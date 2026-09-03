@@ -20,7 +20,7 @@ from heymoa.application.dto.turn_events import TurnEvent
 from heymoa.application.policies.failures import code_of
 from heymoa.presentation.schemas.events import FAILED, AnyChatEvent, ErrorEvent, to_wire
 
-__all__ = ["KEEPALIVE_FRAME", "MEDIA_TYPE", "frames", "to_frame"]
+__all__ = ["KEEPALIVE_FRAME", "MEDIA_TYPE", "to_frame", "to_frames"]
 
 logger = logging.getLogger(__name__)
 
@@ -48,7 +48,7 @@ class _Source:
         self._iterator = aiter(events)
         self._pending: asyncio.Task[TurnEvent] | None = None
 
-    async def next(self, idle_seconds: float) -> TurnEvent | None:
+    async def next_event(self, idle_seconds: float) -> TurnEvent | None:
         """다음 이벤트, 또는 그 시간 안에 아무것도 안 오면 `None`입니다.
 
         소스가 끝나면 `StopAsyncIteration`이 그대로 올라갑니다.
@@ -82,7 +82,9 @@ class _Source:
                     await self._iterator.aclose()
 
 
-async def frames(events: AsyncIterator[TurnEvent], keepalive_seconds: float) -> AsyncGenerator[str]:
+async def to_frames(
+    events: AsyncIterator[TurnEvent], keepalive_seconds: float
+) -> AsyncGenerator[str]:
     """사건을 프레임으로 바꾸고, 사이가 비면 keepalive를 흘립니다.
 
     **어떻게 끝나든 마지막 프레임은 종료 이벤트입니다.** 그것 없이 연결이 닫히면 server가
@@ -92,7 +94,7 @@ async def frames(events: AsyncIterator[TurnEvent], keepalive_seconds: float) -> 
     try:
         while True:
             try:
-                event = await source.next(keepalive_seconds)
+                event = await source.next_event(keepalive_seconds)
             except StopAsyncIteration:
                 return
             yield KEEPALIVE_FRAME if event is None else to_frame(to_wire(event))

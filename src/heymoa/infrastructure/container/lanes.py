@@ -7,9 +7,9 @@ from sqlalchemy.ext.asyncio import AsyncEngine
 from heymoa.application.interfaces.live.classifier import ContextClassifier
 from heymoa.application.interfaces.transcript_search import TranscriptSearch
 from heymoa.application.policies.runtime import DatabasePolicy, LiveLanePolicy
-from heymoa.application.services.candidate_feed import CandidateFeedService
 from heymoa.application.services.chat_message import ChatMessageService
 from heymoa.application.services.live_dispatch import LiveDispatchService
+from heymoa.application.services.proposal_changes import ProposalChangeService
 from heymoa.application.services.transcript_analysis import TranscriptAnalysisService
 from heymoa.application.services.transcript_indexing import TranscriptIndexingService
 from heymoa.application.services.turn_context import TurnScopedContexts
@@ -25,30 +25,31 @@ from heymoa.infrastructure.llm.prompts import (
 )
 from heymoa.infrastructure.llm.registry import ModelRegistry
 from heymoa.infrastructure.llm.tokenizer import TiktokenCodec
-from heymoa.infrastructure.observability.candidate_feed import CandidateFeedObserver
 from heymoa.infrastructure.observability.live_dispatch import LiveDispatchObserver
+from heymoa.infrastructure.observability.proposal_changes import ProposalChangeObserver
 from heymoa.infrastructure.persistence.analysis_archive import PgAnalysisArchive
 from heymoa.infrastructure.persistence.engine import create_session_factory
-from heymoa.infrastructure.persistence.live_context import PgLiveProgressRepository
-from heymoa.infrastructure.persistence.live_context.feed import PgLiveFeedProgress
+from heymoa.infrastructure.persistence.live import PgLiveProgressRepository
+from heymoa.infrastructure.persistence.live.feed import PgLiveFeedProgress
 from heymoa.infrastructure.persistence.locks import PgSingleFlight, PgTurnLock
 from heymoa.infrastructure.persistence.search import (
-    PgContextIndex,
+    PgProposalIndex,
     PgTranscriptIndex,
     PgTranscriptUnits,
 )
 from heymoa.infrastructure.policies.loading import Policies
-from heymoa.infrastructure.server.candidate_feed import HttpCandidateFeed
+from heymoa.infrastructure.server.apply_request import JsonApplyRequestWriter
 from heymoa.infrastructure.server.context_source import HttpContextSource
-from heymoa.infrastructure.server.live_context import HttpLiveContext
-from heymoa.infrastructure.server.live_context_payload import CanonicalApplyPayloadCodec
+from heymoa.infrastructure.server.live_client import HttpLiveClient
 from heymoa.infrastructure.server.notifier import HttpAnalysisNotifier
+from heymoa.infrastructure.server.proposal_changes import HttpProposalChangeFeed
+from heymoa.infrastructure.server.schemas.callback import require_publishable_sections
 from heymoa.infrastructure.tools import default_catalog
 from heymoa.infrastructure.tools.catalog import ToolDeps
-from heymoa.infrastructure.workers.candidate_feed import CandidateFeedWorker
 from heymoa.infrastructure.workers.live_dispatch import LiveDispatchWorker
+from heymoa.infrastructure.workers.proposal_changes import ProposalChangeWorker
 
-__all__ = ["build_analysis", "build_chat", "candidate_feed", "live_dispatch"]
+__all__ = ["build_analysis", "build_chat", "live_dispatch", "proposal_changes"]
 
 
 def live_dispatch(
@@ -59,13 +60,13 @@ def live_dispatch(
     tokenizer: TiktokenCodec,
 ) -> LiveDispatchWorker:
     lane = policies.lane
-    remote = HttpLiveContext(server, policies.live.max_context_segments)
+    remote = HttpLiveClient(server, policies.live.max_context_segments)
     session_factory = create_session_factory(engine)
     service = LiveDispatchService(
         remote,
         remote,
         classifier,
-        CanonicalApplyPayloadCodec(),
+        JsonApplyRequestWriter(),
         PgLiveProgressRepository(session_factory),
         tokenizer,
         PgSingleFlight(engine),
@@ -80,23 +81,23 @@ def live_dispatch(
     )
 
 
-def candidate_feed(
+def proposal_changes(
     settings: Settings, policies: Policies, engine: AsyncEngine, server: httpx.AsyncClient
-) -> CandidateFeedWorker:
+) -> ProposalChangeWorker:
     session_factory = create_session_factory(engine)
-    service = CandidateFeedService(
-        HttpCandidateFeed(server),
+    service = ProposalChangeService(
+        HttpProposalChangeFeed(server),
         PgLiveFeedProgress(session_factory),
-        PgContextIndex(
+        PgProposalIndex(
             session_factory,
             build_embeddings_source(settings, policies),
             policies.indexing.revival_batches,
         ),
         feed_policy=policies.candidate_feed,
     )
-    return CandidateFeedWorker(
+    return ProposalChangeWorker(
         service,
-        CandidateFeedObserver(),
+        ProposalChangeObserver(),
         interval_seconds=settings.runtime.candidate_feed_interval_seconds,
     )
 
@@ -145,6 +146,7 @@ def build_analysis(
         TiktokenMeasure(policies.gateway.embedding.model),
         policies.indexing.max_chunk_size,
     )
+    require_publishable_sections(section.key for section in policies.analysis.sections)
     return TranscriptAnalysisService(
         LangGraphAnalyzer(policies.analysis, models, prompts, tracing),
         PgAnalysisArchive(create_session_factory(engine)),

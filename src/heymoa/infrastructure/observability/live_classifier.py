@@ -7,7 +7,7 @@ from opentelemetry import metrics
 from opentelemetry.metrics import Meter
 
 from heymoa.application.dto.live_context import ClassificationResult
-from heymoa.domain.value_objects.live_context import DropReason
+from heymoa.domain.value_objects.change import DropReason
 from heymoa.infrastructure.llm.usage import GatewayUsage, normalize
 
 logger = logging.getLogger(__name__)
@@ -43,11 +43,11 @@ class LiveClassifierObserver:
                 "partial_invalid=%s raw_saturated=%s unit_saturated=%s drop_reasons=%s",
                 run_key,
                 elapsed_ms,
-                len(result.deltas),
+                len(result.changes),
                 len(result.drops),
                 result.raw_delta_count,
                 result.semantic_unit_count,
-                len(result.shortlist),
+                len(result.model_input.proposals),
                 result.partial_invalid,
                 result.raw_delta_saturated,
                 result.semantic_unit_saturated,
@@ -56,13 +56,13 @@ class LiveClassifierObserver:
             self._cycles.add(
                 1,
                 {
-                    "silent": not result.deltas,
+                    "silent": not result.changes,
                     "partial_invalid": result.partial_invalid,
                     "raw_saturated": result.raw_delta_saturated,
                     "unit_saturated": result.semantic_unit_saturated,
                 },
             )
-            self._deltas.add(len(result.deltas), {"shortlist_version": result.shortlist_version})
+            self._deltas.add(len(result.changes), {"shortlist_version": result.shortlist_version})
             for reason, count in reasons.items():
                 self._drops.add(count, {"reason": reason.value})
         except Exception as error:  # noqa: BLE001

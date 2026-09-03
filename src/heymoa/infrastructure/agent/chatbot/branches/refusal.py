@@ -15,11 +15,11 @@ from langgraph.runtime import Runtime
 
 from heymoa.infrastructure.agent.chatbot.orchestrator.branch import Branch, ToolCall
 from heymoa.infrastructure.agent.chatbot.state import MESSAGES, AgentState
-from heymoa.infrastructure.agent.chatbot.tool_output import refuse
+from heymoa.infrastructure.agent.chatbot.tool_output import refuse_call
 from heymoa.infrastructure.agent.nodes import Node
 from heymoa.infrastructure.runtime import AgentContext
 
-__all__ = ["NODE", "REFUSED", "branch"]
+__all__ = ["NODE", "REFUSED", "build_branch"]
 
 NODE = "refusal"
 
@@ -31,16 +31,16 @@ REFUSED = (
 레거시 `ToolNode`가 하던 일이라 갈래로 옮기면서 같이 옮겼습니다."""
 
 
-def branch(known: Sequence[str]) -> Branch:
+def build_branch(known: Sequence[str]) -> Branch:
     """아무것도 맡지 않습니다. 라우터가 남은 것을 여기로 보냅니다."""
-    return Branch(name=NODE, graph=_node(known), claims=_claims_nothing)
+    return Branch(name=NODE, graph=_build_refusal_node(known), claims_call=_claims_nothing)
 
 
 def _claims_nothing(call: ToolCall) -> bool:
     return False
 
 
-def _node(known: Sequence[str]) -> Node:
+def _build_refusal_node(known: Sequence[str]) -> Node:
     content = REFUSED.format(known=", ".join(known) or "없습니다")
 
     def refusal(state: AgentState, runtime: Runtime[AgentContext]) -> dict[str, Any]:
@@ -49,6 +49,8 @@ def _node(known: Sequence[str]) -> Node:
             return {}
         # 여기로 온 왕복 하나는 답을 못 낸 왕복입니다. 늘어나면 병렬 호출을 되돌립니다.
         runtime.context.metrics.count_refusal()
-        return {MESSAGES: [refuse(call, content, status="error") for call in message.tool_calls]}
+        return {
+            MESSAGES: [refuse_call(call, content, status="error") for call in message.tool_calls]
+        }
 
     return refusal

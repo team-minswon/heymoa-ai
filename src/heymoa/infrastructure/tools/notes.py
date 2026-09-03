@@ -11,10 +11,10 @@ from heymoa.application.policies.chat import RenderingLimits
 from heymoa.infrastructure.rendering import notes
 from heymoa.infrastructure.runtime import AgentContext
 from heymoa.infrastructure.tools.catalog import ToolDeps
-from heymoa.infrastructure.tools.result import ToolResult, success
-from heymoa.infrastructure.tools.spec import ToolSpec, one_line
+from heymoa.infrastructure.tools.result import ToolResult, succeeded_with
+from heymoa.infrastructure.tools.spec import ToolSpec, to_one_line
 
-__all__ = ["specs"]
+__all__ = ["tool_specs"]
 
 NOT_IN_WORKSPACE = "그 노트는 이 워크스페이스에 없습니다."
 """**권한입니다.** 범위와 달리 이것은 못 넘습니다 -- server 는 호출자의 워크스페이스를 몰라서
@@ -36,7 +36,7 @@ def build_notes_read(deps: ToolDeps, summary_chars: int) -> BaseTool:
         context = runtime.context
         allowed = await context.sources.workspace_notes(context.turn.workspace_id)
         if not allowed.allows(note_id):
-            return success(NOT_IN_WORKSPACE)
+            return succeeded_with(NOT_IN_WORKSPACE)
         # ★ **범위는 힌트입니다.** 붙인 회의록은 먼저 볼 곳이지 못 넘는 담장이 아니라,
         # 모델이 범위 밖 노트를 지목해도 엽니다. 못 넘는 선은 위의 워크스페이스 하나입니다.
         #
@@ -45,7 +45,7 @@ def build_notes_read(deps: ToolDeps, summary_chars: int) -> BaseTool:
         # 새 프레임을 만들지 않습니다.
         snapshot = await context.sources.note(note_id)
         context.read_notes[note_id] = snapshot.title
-        return success(notes.note(snapshot, summary_chars))
+        return succeeded_with(notes.note(snapshot, summary_chars))
 
     return notes_read
 
@@ -57,12 +57,12 @@ def summarize_read(args: Mapping[str, Any]) -> str:
 
 
 def target_read(args: Mapping[str, Any]) -> ToolTarget | None:
-    note_id = one_line(args.get("note_id"))
+    note_id = to_one_line(args.get("note_id"))
     # 제목은 아직 모릅니다 -- 도구가 돌기 전이라 스냅숏이 없습니다. web 이 id 로 칩을 그립니다.
     return ToolTarget(kind="note", id=note_id) if note_id else None
 
 
-def specs(limits: RenderingLimits) -> tuple[ToolSpec, ...]:
+def tool_specs(limits: RenderingLimits) -> tuple[ToolSpec, ...]:
     """예산을 얹은 선언입니다. 노트는 전사 전문이 와서 다른 도구보다 넉넉합니다."""
 
     def build(deps: ToolDeps) -> BaseTool:

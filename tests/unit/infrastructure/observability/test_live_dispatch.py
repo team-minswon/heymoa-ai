@@ -4,7 +4,7 @@ from typing import Any, cast
 from opentelemetry.metrics import Meter
 
 from heymoa.application.identifiers.tsid import parse_tsid
-from heymoa.application.services.live_dispatch.models import (
+from heymoa.application.services.live_dispatch.reports import (
     DispatchNoteReport,
     DispatchTickReport,
     DispatchTimings,
@@ -81,7 +81,7 @@ def test_note_식별정보는_로그에만_남기고_metric은_저_cardinality�
     )
 
     with caplog.at_level(logging.INFO):
-        observer.report(report)
+        observer.report_tick(report)
 
     assert str(note_id) in caplog.text
     assert str(run_key) in caplog.text
@@ -104,7 +104,7 @@ def test_worker_실패는_예외_종류만_남기고_본문은_남기지_않는�
     observer = LiveDispatchObserver(cast(Meter, meter))
 
     with caplog.at_level(logging.WARNING):
-        observer.failure(RuntimeError("private transcript"))
+        observer.report_failure(RuntimeError("private transcript"))
 
     assert "RuntimeError" in caplog.text
     assert "private transcript" not in caplog.text
@@ -133,7 +133,7 @@ def test_허용되지_않은_error_type은_본문을_안_싣고_other로_모은�
     )
 
     with caplog.at_level(logging.INFO):
-        observer.report(report)
+        observer.report_tick(report)
 
     assert "private transcript payload" not in caplog.text
     attributes = meter.counters["heymoa.live_context.note"].calls[0][1]
@@ -143,8 +143,8 @@ def test_허용되지_않은_error_type은_본문을_안_싣고_other로_모은�
 def test_metric_exporter_실패가_worker_경계로_새지_않는다() -> None:
     observer = LiveDispatchObserver(cast(Meter, ExplodingMeter()))
 
-    observer.report(DispatchTickReport())
-    observer.failure(RuntimeError("tick failure"))
+    observer.report_tick(DispatchTickReport())
+    observer.report_failure(RuntimeError("tick failure"))
 
 
 def test_단계별_시간은_고정된_stage_metric과_한줄_로그로_남긴다(caplog: Any) -> None:
@@ -175,7 +175,7 @@ def test_단계별_시간은_고정된_stage_metric과_한줄_로그로_남긴�
     )
 
     with caplog.at_level(logging.INFO):
-        observer.report(report)
+        observer.report_tick(report)
 
     assert "batch_wait_ms=5000" in caplog.text
     assert "model_ms=1200" in caplog.text
@@ -206,7 +206,7 @@ def test_같은_실패가_이어지면_로그는_한_줄이고_지표는_매번�
 
     with caplog.at_level(logging.WARNING):
         for _ in range(5):
-            observer.failure(RuntimeError("끊김"))
+            observer.report_failure(RuntimeError("끊김"))
 
     logged = caplog.text.count("실시간 dispatch tick에 실패했습니다")
     counted = len(meter.counters["heymoa.live_context.tick_failure"].calls)
@@ -218,8 +218,8 @@ def test_실패_종류가_바뀌면_다시_남긴다(caplog: Any) -> None:
     observer = LiveDispatchObserver(cast(Meter, meter))
 
     with caplog.at_level(logging.WARNING):
-        observer.failure(RuntimeError("하나"))
-        observer.failure(TimeoutError("둘"))
+        observer.report_failure(RuntimeError("하나"))
+        observer.report_failure(TimeoutError("둘"))
 
     assert caplog.text.count("실시간 dispatch tick에 실패했습니다") == 2
 
@@ -231,8 +231,8 @@ def test_회복하면_몇_번_이어졌는지_갚는다(caplog: Any) -> None:
 
     with caplog.at_level(logging.WARNING):
         for _ in range(3):
-            observer.failure(RuntimeError("끊김"))
-        observer.report(DispatchTickReport())
+            observer.report_failure(RuntimeError("끊김"))
+        observer.report_tick(DispatchTickReport())
 
     assert "repeated=3" in caplog.text
 
@@ -242,7 +242,7 @@ def test_실패가_없으면_error_type은_none이다() -> None:
     meter = RecordingMeter()
     observer = LiveDispatchObserver(cast(Meter, meter))
 
-    observer.report(DispatchTickReport((DispatchNoteReport(parse_tsid("0K9GVJT2C4Q2A")),)))
+    observer.report_tick(DispatchTickReport((DispatchNoteReport(parse_tsid("0K9GVJT2C4Q2A")),)))
 
     assert meter.counters["heymoa.live_context.note"].calls[0][1]["error_type"] == "none"
 
@@ -267,7 +267,7 @@ def test_shortlist를_축별로_세고_제외_건수를_따로_남긴다(caplog:
     )
 
     with caplog.at_level(logging.INFO):
-        observer.report(report)
+        observer.report_tick(report)
 
     assert meter.counters["heymoa.live_context.shortlist"].calls == [
         (1, {"channel": "IDENTIFIER"}),
@@ -287,6 +287,6 @@ def test_신선도_제외_건수를_지표로_낸다() -> None:
         )
     )
 
-    observer.report(report)
+    observer.report_tick(report)
 
     assert meter.counters["heymoa.live_context.shortlist_unindexed"].calls == [(5, {})]

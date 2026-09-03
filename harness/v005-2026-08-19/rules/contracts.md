@@ -10,7 +10,7 @@ HTTP 상태 코드만으로 분류하면 틀립니다. 같은 422 라도 apply �
 `CONTEXT_SNAPSHOT_RANGE_INVALID` 는 우리 요청이 계약을 어긴 것이라 lane 을
 세웁니다. 등재 지점은 갈래마다 다릅니다. 도메인 거절은 종결 상태 번역
 (`live_context_responses.py` 의 `_TERMINAL_ERROR_STATUSES`), 계약 위반으로
-막을 코드는 오류 코드 표(`live_context.py` 의 `_APPLY_ERROR_CODES` 류),
+막을 코드는 오류 코드 표(`live_client.py` 의 `_APPLY_ERROR_CODES` 류),
 별도 전이는 엔드포인트의 상태별 분기입니다. 갈래는 이렇게 나뉩니다.
 
 | 갈래 | 무엇 | 처리 |

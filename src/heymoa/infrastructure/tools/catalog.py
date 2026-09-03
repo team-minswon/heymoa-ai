@@ -54,7 +54,7 @@ class ToolCatalog:
         spec = self._by_model_name.get(model_name)
         return spec.name if spec else model_name
 
-    def summarize(self, model_name: str, args: Any) -> str | None:
+    def summarize_call(self, model_name: str, args: Any) -> str | None:
         """승인 카드 한 줄입니다. 모르는 도구나 잘못된 JSON도 실행을 막지 않습니다.
 
         `Exception`을 통째로 잡습니다. 카드를 못 만드는 것이 승인을 못 받는 것보다
@@ -95,7 +95,7 @@ class ToolCatalog:
     def unknown_bundles(self, bundles: Collection[str]) -> frozenset[str]:
         return frozenset(bundles) - self.bundle_names
 
-    def build(
+    def build_tools(
         self,
         bundles: Collection[str],
         deps: ToolDeps,
@@ -109,7 +109,7 @@ class ToolCatalog:
             if spec.credential is None or spec.credential in integrations
         ]
 
-    def build_all(self, bundles: Collection[str], deps: ToolDeps) -> list[BaseTool]:
+    def build_all_tools(self, bundles: Collection[str], deps: ToolDeps) -> list[BaseTool]:
         """연동을 안 보고 전부 폅니다. 실행 노드가 씁니다.
 
         실행 쪽은 무엇이 올지 몰라서 다 들고 있어야 하고, 부를 수 있는지는
@@ -126,7 +126,7 @@ class ToolCatalog:
             if spec.credential is None or spec.credential in integrations
         )
 
-    def clamp(self, model_name: str, text: str) -> str:
+    def clamp_result(self, model_name: str, text: str) -> str:
         """결과를 그 도구의 상한까지 줄입니다. 행 단위로 자릅니다.
 
         글자 수로 자르면 id가 담긴 행이 반토막 나서 모델이 다음 호출에 쓸 값을

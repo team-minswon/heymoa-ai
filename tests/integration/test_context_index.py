@@ -13,21 +13,18 @@ import pytest
 from sqlalchemy import create_engine, text
 from sqlalchemy.ext.asyncio import AsyncEngine
 
-from heymoa.application.dto.candidate_feed import FeedEvidence, FeedRevision
+from heymoa.application.dto.proposal_changes import FeedCitation, FeedRevision
 from heymoa.application.identifiers.tsid import parse_tsid
-from heymoa.application.interfaces.context_index import (
+from heymoa.application.interfaces.live.errors import LiveAuthError
+from heymoa.application.interfaces.proposal_index import (
     EmbeddingFill,
     ShortlistProbe,
 )
-from heymoa.application.interfaces.live.errors import LiveAuthError
-from heymoa.domain.value_objects.live_context import (
-    CandidateKind,
-    CandidateStatus,
-    EvidenceRole,
-)
+from heymoa.domain.value_objects.change import CitationRole
+from heymoa.domain.value_objects.proposal import ProposalKind, ProposalStatus
 from heymoa.infrastructure.persistence.engine import create_engine as create_async_engine
 from heymoa.infrastructure.persistence.engine import create_session_factory
-from heymoa.infrastructure.persistence.search import PgContextIndex, PgTranscriptIndex
+from heymoa.infrastructure.persistence.search import PgProposalIndex, PgTranscriptIndex
 from heymoa.infrastructure.persistence.search.embeddings import Embeddings
 from heymoa.infrastructure.policies.loading import load_policies
 from tests.factories.policies import POOL
@@ -55,14 +52,14 @@ class _FixedEmbeddings:
 
 def _revision(revision: int = 1, content: str = "금요일에 배포한다") -> FeedRevision:
     return FeedRevision(
-        candidate_id=CANDIDATE,
+        proposal_id=CANDIDATE,
         revision=revision,
-        kind=CandidateKind.DECISION,
-        status=CandidateStatus.OPEN,
+        kind=ProposalKind.DECISION,
+        status=ProposalStatus.OPEN,
         close_reason=None,
         content=content,
         created_sequence=3,
-        evidence=(FeedEvidence(SEGMENT, 3, EvidenceRole.SUPPORTS),),
+        citations=(FeedCitation(SEGMENT, 3, CitationRole.SUPPORTS),),
     )
 
 
@@ -100,13 +97,13 @@ def units_note(empty: str) -> str:
     return empty
 
 
-def _index(engine: AsyncEngine, embeddings: Embeddings) -> PgContextIndex:
+def _index(engine: AsyncEngine, embeddings: Embeddings) -> PgProposalIndex:
     """정책이 정한 되살리기 폭으로 세웁니다."""
-    return PgContextIndex(create_session_factory(engine), embeddings, INDEXING.revival_batches)
+    return PgProposalIndex(create_session_factory(engine), embeddings, INDEXING.revival_batches)
 
 
 @pytest.fixture
-async def index(empty: str) -> AsyncIterator[PgContextIndex]:
+async def index(empty: str) -> AsyncIterator[PgProposalIndex]:
     engine = create_async_engine(empty, POOL)
     yield _index(engine, _FixedEmbeddings())
     await engine.dispose()
@@ -120,27 +117,27 @@ def _query(url: str, statement: str) -> list[tuple[object, ...]]:
     return rows
 
 
-async def test_후보를_그것이_태어난_배치에_잇습니다(index: PgContextIndex, empty: str) -> None:
+async def test_후보를_그것이_태어난_배치에_잇습니다(index: PgProposalIndex, empty: str) -> None:
     """apply 응답에 `candidateIds` 가 없어서 `createdSequence` 로 잇습니다."""
-    await index.upsert_candidates(NOTE, [_revision()])
+    await index.upsert_proposals(NOTE, [_revision()])
 
     assert _query(empty, "SELECT candidate_ids FROM transcript_units") == [([str(CANDIDATE)],)]
 
 
 async def test_같은_revision을_두_번_받아도_배치_연결이_한_벌입니다(
-    index: PgContextIndex, empty: str
+    index: PgProposalIndex, empty: str
 ) -> None:
-    await index.upsert_candidates(NOTE, [_revision()])
-    await index.upsert_candidates(NOTE, [_revision()])
+    await index.upsert_proposals(NOTE, [_revision()])
+    await index.upsert_proposals(NOTE, [_revision()])
 
     assert _query(empty, "SELECT candidate_ids FROM transcript_units") == [([str(CANDIDATE)],)]
 
 
 async def test_되돌린_앱이_읽는_호환_칸에_실제_값을_씁니다(
-    index: PgContextIndex, empty: str
+    index: PgProposalIndex, empty: str
 ) -> None:
-    """기본값만 남기면 롤백한 옛 앱이 revision 1 로 읽어 그 후보를 계속 뺍니다."""
-    await index.upsert_candidates(NOTE, [_revision(2, "월요일로 미룬다")])
+    """기본값만 남기면 롤백한 옛 앱이 revision 1 로 읽어 그 명제를 계속 뺍니다."""
+    await index.upsert_proposals(NOTE, [_revision(2, "월요일로 미룬다")])
 
     assert _query(empty, "SELECT revision, kind, status FROM candidate_index") == [
         (2, "DECISION", "OPEN")
@@ -148,10 +145,10 @@ async def test_되돌린_앱이_읽는_호환_칸에_실제_값을_씁니다(
 
 
 async def test_본문이_바뀌면_옛_앱의_포기_표식도_지웁니다(
-    index: PgContextIndex, empty: str
+    index: PgProposalIndex, empty: str
 ) -> None:
-    """표식이 남으면 롤백한 옛 앱이 되살아난 후보를 영영 안 임베딩합니다."""
-    await index.upsert_candidates(NOTE, [_revision()])
+    """표식이 남으면 롤백한 옛 앱이 되살아난 명제를 영영 안 임베딩합니다."""
+    await index.upsert_proposals(NOTE, [_revision()])
     engine = create_engine(empty)
     with engine.begin() as conn:
         conn.execute(
@@ -162,108 +159,110 @@ async def test_본문이_바뀌면_옛_앱의_포기_표식도_지웁니다(
         )
     engine.dispose()
 
-    await index.upsert_candidates(NOTE, [_revision(2, "월요일로 미룬다")])
+    await index.upsert_proposals(NOTE, [_revision(2, "월요일로 미룬다")])
 
     assert _query(empty, "SELECT embedding_status, metadata FROM candidate_index") == [
         ("PENDING", {})
     ]
 
 
-async def test_content가_바뀌면_임베딩을_버립니다(index: PgContextIndex, empty: str) -> None:
+async def test_content가_바뀌면_임베딩을_버립니다(index: PgProposalIndex, empty: str) -> None:
     """옛 content 의 벡터를 물면 의미 축이 거짓말을 합니다."""
-    await index.upsert_candidates(NOTE, [_revision()])
+    await index.upsert_proposals(NOTE, [_revision()])
     await index.fill_embeddings(NOTE, 10)
 
-    await index.upsert_candidates(NOTE, [_revision(2, "월요일로 미룬다")])
+    await index.upsert_proposals(NOTE, [_revision(2, "월요일로 미룬다")])
 
     assert _query(empty, "SELECT embedding IS NULL FROM candidate_index") == [(True,)]
 
 
 async def test_content가_그대로면_이미_산_임베딩을_지킵니다(
-    index: PgContextIndex, empty: str
+    index: PgProposalIndex, empty: str
 ) -> None:
-    await index.upsert_candidates(NOTE, [_revision()])
+    await index.upsert_proposals(NOTE, [_revision()])
     await index.fill_embeddings(NOTE, 10)
 
-    await index.upsert_candidates(NOTE, [_revision(2)])
+    await index.upsert_proposals(NOTE, [_revision(2)])
 
     assert _query(empty, "SELECT embedding IS NULL FROM candidate_index") == [(False,)]
 
 
-async def test_임베딩이_없는_후보와_배치를_같이_채웁니다(index: PgContextIndex, empty: str) -> None:
-    await index.upsert_candidates(NOTE, [_revision()])
+async def test_임베딩이_없는_후보와_배치를_같이_채웁니다(
+    index: PgProposalIndex, empty: str
+) -> None:
+    await index.upsert_proposals(NOTE, [_revision()])
 
     fill = await index.fill_embeddings(NOTE, 10)
 
     assert fill.filled == 2
 
 
-async def test_이미_채운_행은_다시_안_삽니다(index: PgContextIndex) -> None:
-    await index.upsert_candidates(NOTE, [_revision()])
+async def test_이미_채운_행은_다시_안_삽니다(index: PgProposalIndex) -> None:
+    await index.upsert_proposals(NOTE, [_revision()])
     await index.fill_embeddings(NOTE, 10)
 
     assert await index.fill_embeddings(NOTE, 10) == EmbeddingFill(0, pending=False)
 
 
 async def test_표면형_축은_배치_텍스트와_겹치는_후보를_높게_잽니다(
-    index: PgContextIndex,
+    index: PgProposalIndex,
 ) -> None:
     other = parse_tsid("0K9GVJT2C4Q2D")
-    await index.upsert_candidates(
+    await index.upsert_proposals(
         NOTE,
         [
             _revision(content="금요일에 배포한다"),
-            replace(_revision(content="회의실을 옮긴다"), candidate_id=other),
+            replace(_revision(content="회의실을 옮긴다"), proposal_id=other),
         ],
     )
 
-    measured = await index.measure(ShortlistProbe(NOTE, "금요일에 배포한다", None))
-    surface = {item.candidate_id: item.surface for item in measured}
+    measured = await index.measure_axes(ShortlistProbe(NOTE, "금요일에 배포한다", None))
+    surface = {item.proposal_id: item.surface for item in measured}
 
     assert surface[CANDIDATE] > surface[other]
 
 
-async def test_임베딩이_없으면_의미_축이_비어_옵니다(index: PgContextIndex) -> None:
+async def test_임베딩이_없으면_의미_축이_비어_옵니다(index: PgProposalIndex) -> None:
     """방금 생긴 후보의 정상 상태입니다. 두 축으로 서야 합니다."""
-    await index.upsert_candidates(NOTE, [_revision()])
+    await index.upsert_proposals(NOTE, [_revision()])
 
-    measured = await index.measure(ShortlistProbe(NOTE, "배포", (0.1,) * 1536))
+    measured = await index.measure_axes(ShortlistProbe(NOTE, "배포", (0.1,) * 1536))
 
     assert measured[0].semantic is None
 
 
-async def test_질의_임베딩이_없으면_의미_축을_안_잽니다(index: PgContextIndex) -> None:
-    await index.upsert_candidates(NOTE, [_revision()])
+async def test_질의_임베딩이_없으면_의미_축을_안_잽니다(index: PgProposalIndex) -> None:
+    await index.upsert_proposals(NOTE, [_revision()])
     await index.fill_embeddings(NOTE, 10)
 
-    measured = await index.measure(ShortlistProbe(NOTE, "배포", None))
+    measured = await index.measure_axes(ShortlistProbe(NOTE, "배포", None))
 
     assert measured[0].semantic is None
 
 
-async def test_다른_회의의_후보는_안_섞입니다(index: PgContextIndex) -> None:
+async def test_다른_회의의_후보는_안_섞입니다(index: PgProposalIndex) -> None:
     other_note = parse_tsid("0K9GVJT2C4Q2E")
-    await index.upsert_candidates(other_note, [_revision()])
+    await index.upsert_proposals(other_note, [_revision()])
 
-    assert await index.measure(ShortlistProbe(NOTE, "배포", None)) == ()
+    assert await index.measure_axes(ShortlistProbe(NOTE, "배포", None)) == ()
 
 
 async def test_한_페이지에_온_두_revision도_최신이_섭니다(
-    index: PgContextIndex, empty: str
+    index: PgProposalIndex, empty: str
 ) -> None:
     """CREATE 뒤 AMEND 가 같은 drain 페이지에 실려 옵니다 — 묶음 한 번에 같은 후보가 둘입니다."""
-    await index.upsert_candidates(
+    await index.upsert_proposals(
         NOTE, [_revision(1, "금요일에 배포한다"), _revision(2, "월요일로 미룬다")]
     )
 
     assert _query(empty, "SELECT content FROM candidate_index") == [("월요일로 미룬다",)]
 
 
-async def test_담을_배치가_없어도_후보는_색인됩니다(index: PgContextIndex, empty: str) -> None:
+async def test_담을_배치가_없어도_후보는_색인됩니다(index: PgProposalIndex, empty: str) -> None:
     """**배치 기록이 실패한 구간이 그 경로입니다.** 이을 곳이 없다고 후보까지 잃으면 안 됩니다."""
     orphan = replace(_revision(), created_sequence=99)
 
-    await index.upsert_candidates(NOTE, [orphan])
+    await index.upsert_proposals(NOTE, [orphan])
 
     assert _query(empty, "SELECT candidate_id FROM candidate_index") == [(str(CANDIDATE),)]
 
@@ -273,11 +272,11 @@ async def test_한도를_넘게_남으면_남은_것이_있다고_알립니다(e
     영영 안 채워집니다."""
     engine = create_async_engine(empty, POOL)
     index = _index(engine, _FixedEmbeddings())
-    await index.upsert_candidates(
+    await index.upsert_proposals(
         NOTE,
         [
-            replace(_revision(), candidate_id=parse_tsid("0K9GVJT2C4Q2D")),
-            replace(_revision(), candidate_id=parse_tsid("0K9GVJT2C4Q2E")),
+            replace(_revision(), proposal_id=parse_tsid("0K9GVJT2C4Q2D")),
+            replace(_revision(), proposal_id=parse_tsid("0K9GVJT2C4Q2E")),
         ],
     )
 
@@ -296,7 +295,7 @@ async def test_provider가_빈_응답을_줘도_남은_것을_알립니다(empty
 
     engine = create_async_engine(empty, POOL)
     index = _index(engine, _Empty())
-    await index.upsert_candidates(NOTE, [_revision()])
+    await index.upsert_proposals(NOTE, [_revision()])
 
     fill = await index.fill_embeddings(NOTE, 10)
     await engine.dispose()
@@ -305,31 +304,31 @@ async def test_provider가_빈_응답을_줘도_남은_것을_알립니다(empty
 
 
 async def test_비슷한_배치가_낳은_후보에_되살리기_순위를_답니다(
-    index: PgContextIndex, empty: str
+    index: PgProposalIndex, empty: str
 ) -> None:
     """**배치의 `candidate_ids` 가 쓰이기만 하고 안 읽히던 자리입니다.**
 
     후보 본문이 AMEND 로 달라져도 그 후보를 낳은 순간의 전사는 지금 발화와 닮아 있습니다.
     """
-    await index.upsert_candidates(NOTE, [_revision()])
+    await index.upsert_proposals(NOTE, [_revision()])
     await index.fill_embeddings(NOTE, 10)
 
-    measured = await index.measure(ShortlistProbe(NOTE, "배포", (0.1,) * 1536))
+    measured = await index.measure_axes(ShortlistProbe(NOTE, "배포", (0.1,) * 1536))
 
     assert measured[0].revival_place == 1
 
 
 async def test_어느_배치에도_안_걸린_후보는_되살리기_순위가_없습니다(
-    index: PgContextIndex, empty: str
+    index: PgProposalIndex, empty: str
 ) -> None:
     """재지도 않은 축이 순위를 바꾸면 안 됩니다."""
     other = parse_tsid("0K9GVJT2C4Q2F")
-    await index.upsert_candidates(
-        NOTE, [replace(_revision(), candidate_id=other, created_sequence=9)]
+    await index.upsert_proposals(
+        NOTE, [replace(_revision(), proposal_id=other, created_sequence=9)]
     )
     await index.fill_embeddings(NOTE, 10)
 
-    measured = await index.measure(ShortlistProbe(NOTE, "배포", (0.1,) * 1536))
+    measured = await index.measure_axes(ShortlistProbe(NOTE, "배포", (0.1,) * 1536))
 
     assert measured[0].revival_place is None
 
@@ -350,21 +349,21 @@ def two_batches(empty: str) -> str:
     return empty
 
 
-async def _revived(index: PgContextIndex) -> list[int | None]:
+async def _revived(index: PgProposalIndex) -> list[int | None]:
     """두 배치가 낳은 후보 둘을 색인하고 되살리기 순위만 뽑습니다."""
-    await index.upsert_candidates(
+    await index.upsert_proposals(
         NOTE,
         [
             _revision(),
-            replace(_revision(), candidate_id=parse_tsid("0K9GVJT2C4Q2D"), created_sequence=6),
+            replace(_revision(), proposal_id=parse_tsid("0K9GVJT2C4Q2D"), created_sequence=6),
         ],
     )
     await index.fill_embeddings(NOTE, 10)
-    measured = await index.measure(ShortlistProbe(NOTE, "배포", (0.1,) * 1536))
+    measured = await index.measure_axes(ShortlistProbe(NOTE, "배포", (0.1,) * 1536))
     return [item.revival_place for item in measured]
 
 
-async def test_정책이_정한_배치_수만큼_되살립니다(index: PgContextIndex, two_batches: str) -> None:
+async def test_정책이_정한_배치_수만큼_되살립니다(index: PgProposalIndex, two_batches: str) -> None:
     """둘 다 정책의 폭(5) 안이라 두 후보가 순위를 받습니다."""
     places = await _revived(index)
 
@@ -375,7 +374,7 @@ async def test_배치_수를_넘는_배치는_안_봅니다(two_batches: str) ->
     """**상한이 안 걸리면 축이 아니라 전역 재정렬이 됩니다.** 폭을 좁히면 먼 배치가
     낳은 후보는 순위를 못 받습니다."""
     engine = create_async_engine(two_batches, POOL)
-    index = PgContextIndex(create_session_factory(engine), _FixedEmbeddings(), 1)
+    index = PgProposalIndex(create_session_factory(engine), _FixedEmbeddings(), 1)
 
     places = await _revived(index)
     await engine.dispose()
@@ -383,11 +382,11 @@ async def test_배치_수를_넘는_배치는_안_봅니다(two_batches: str) ->
     assert len([place for place in places if place is not None]) == 1
 
 
-async def test_질의_임베딩이_없으면_되살리기를_안_돕니다(index: PgContextIndex) -> None:
-    await index.upsert_candidates(NOTE, [_revision()])
+async def test_질의_임베딩이_없으면_되살리기를_안_돕니다(index: PgProposalIndex) -> None:
+    await index.upsert_proposals(NOTE, [_revision()])
     await index.fill_embeddings(NOTE, 10)
 
-    measured = await index.measure(ShortlistProbe(NOTE, "배포", None))
+    measured = await index.measure_axes(ShortlistProbe(NOTE, "배포", None))
 
     assert measured[0].revival_place is None
 
@@ -445,7 +444,7 @@ async def test_단건_인증_실패도_인증_갈래로_올립니다(empty: str)
     engine = create_async_engine(empty, POOL)
     provider = _RejectingThen(_auth_error())
     index = _index(engine, provider)
-    await index.upsert_candidates(NOTE, [_revision()])
+    await index.upsert_proposals(NOTE, [_revision()])
 
     with pytest.raises(LiveAuthError):
         await index.fill_embeddings(NOTE, 10)
@@ -460,7 +459,7 @@ async def test_단건_일시_실패면_남은_행을_다음_주기로_넘깁니�
     engine = create_async_engine(empty, POOL)
     provider = _RejectingThen(_ProviderError(429))
     index = _index(engine, provider)
-    await index.upsert_candidates(NOTE, [_revision()])
+    await index.upsert_proposals(NOTE, [_revision()])
 
     await index.fill_embeddings(NOTE, 10)
     await engine.dispose()
@@ -471,7 +470,7 @@ async def test_단건_일시_실패면_남은_행을_다음_주기로_넘깁니�
 async def test_단건_일시_실패는_포기로_안_남깁니다(empty: str) -> None:
     engine = create_async_engine(empty, POOL)
     index = _index(engine, _RejectingThen(_ProviderError(429)))
-    await index.upsert_candidates(NOTE, [_revision()])
+    await index.upsert_proposals(NOTE, [_revision()])
 
     await index.fill_embeddings(NOTE, 10)
     await engine.dispose()
@@ -484,7 +483,7 @@ async def test_결정적_거절_뒤에도_남은_행을_계속_봅니다(empty: 
     engine = create_async_engine(empty, POOL)
     provider = _RejectingThen(_ProviderError(400), None)
     index = _index(engine, provider)
-    await index.upsert_candidates(NOTE, [_revision()])
+    await index.upsert_proposals(NOTE, [_revision()])
 
     fill = await index.fill_embeddings(NOTE, 10)
     await engine.dispose()
@@ -499,7 +498,7 @@ async def test_결정적_거절은_그_행을_포기로_남깁니다(empty: str)
     """
     engine = create_async_engine(empty, POOL)
     index = _index(engine, _Rejecting())
-    await index.upsert_candidates(NOTE, [_revision()])
+    await index.upsert_proposals(NOTE, [_revision()])
 
     fill = await index.fill_embeddings(NOTE, 10)
     await engine.dispose()
@@ -511,7 +510,7 @@ async def test_포기한_행은_남은_것으로_안_셉니다(empty: str) -> No
     """동결 판정이 이 값에 걸립니다. 안 빼면 그 회의가 영영 안 끝납니다."""
     engine = create_async_engine(empty, POOL)
     index = _index(engine, _Rejecting())
-    await index.upsert_candidates(NOTE, [_revision()])
+    await index.upsert_proposals(NOTE, [_revision()])
 
     fill = await index.fill_embeddings(NOTE, 10)
     await engine.dispose()
@@ -524,7 +523,7 @@ async def test_포기한_행을_다시_안_두드립니다(empty: str) -> None:
     engine = create_async_engine(empty, POOL)
     provider = _Rejecting()
     index = _index(engine, provider)
-    await index.upsert_candidates(NOTE, [_revision()])
+    await index.upsert_proposals(NOTE, [_revision()])
     await index.fill_embeddings(NOTE, 10)
     asked = len(provider.calls)
 
@@ -538,7 +537,7 @@ async def test_일시_실패는_포기로_안_남깁니다(empty: str) -> None:
     """429·5xx·연결은 다음 tick 이 다시 받습니다."""
     engine = create_async_engine(empty, POOL)
     index = _index(engine, _Rejecting(status=429))
-    await index.upsert_candidates(NOTE, [_revision()])
+    await index.upsert_proposals(NOTE, [_revision()])
 
     with pytest.raises(_ProviderError):
         await index.fill_embeddings(NOTE, 10)
@@ -568,11 +567,11 @@ async def test_본문이_바뀌면_포기_표식을_지웁니다(empty: str) -> 
     """
     engine = create_async_engine(empty, POOL)
     rejecting = _index(engine, _Rejecting())
-    await rejecting.upsert_candidates(NOTE, [_revision()])
+    await rejecting.upsert_proposals(NOTE, [_revision()])
     await rejecting.fill_embeddings(NOTE, 10)
 
     healthy = _index(engine, _FixedEmbeddings())
-    await healthy.upsert_candidates(NOTE, [_revision(2, "짧게 고친 내용")])
+    await healthy.upsert_proposals(NOTE, [_revision(2, "짧게 고친 내용")])
     fill = await healthy.fill_embeddings(NOTE, 10)
     await engine.dispose()
 
@@ -584,10 +583,10 @@ async def test_본문이_그대로면_포기_표식을_지키습니다(empty: st
     """같은 본문은 같은 답입니다. 표식을 지우면 매 주기 유료 호출이 다시 나갑니다."""
     engine = create_async_engine(empty, POOL)
     rejecting = _index(engine, _Rejecting())
-    await rejecting.upsert_candidates(NOTE, [_revision()])
+    await rejecting.upsert_proposals(NOTE, [_revision()])
     await rejecting.fill_embeddings(NOTE, 10)
 
-    await rejecting.upsert_candidates(NOTE, [_revision(2)])
+    await rejecting.upsert_proposals(NOTE, [_revision(2)])
     fill = await rejecting.fill_embeddings(NOTE, 10)
     await engine.dispose()
 
@@ -619,7 +618,7 @@ async def test_인증_실패는_피드의_인증_갈래로_올립니다(empty: s
     """**포기가 아니라 lane 을 세울 실패입니다.** 같은 자격 증명이라 dispatch 도 곧 같은 벽입니다."""
     engine = create_async_engine(empty, POOL)
     index = _index(engine, _Unauthorized())
-    await index.upsert_candidates(NOTE, [_revision()])
+    await index.upsert_proposals(NOTE, [_revision()])
 
     with pytest.raises(LiveAuthError):
         await index.fill_embeddings(NOTE, 10)
@@ -630,7 +629,7 @@ async def test_인증_실패는_포기로_안_남깁니다(empty: str) -> None:
     """**키를 고치면 같은 입력이 통과합니다.** 포기로 영속화하면 그 행이 영영 안 채워집니다."""
     engine = create_async_engine(empty, POOL)
     index = _index(engine, _Unauthorized())
-    await index.upsert_candidates(NOTE, [_revision()])
+    await index.upsert_proposals(NOTE, [_revision()])
 
     with pytest.raises(LiveAuthError):
         await index.fill_embeddings(NOTE, 10)

@@ -28,5 +28,5 @@ class Binding:
         }
 
     def visible(self, context: AgentContext) -> list[BaseTool]:
-        connected = self._profile.connected(context.credentials.values)
+        connected = self._profile.connected_providers(context.credentials.values)
         return [*self._direct, *(self._handoffs[provider] for provider in connected)]

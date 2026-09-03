@@ -19,35 +19,35 @@ def _searched(tool: str) -> ToolMessage:
 
 
 def test_linear는_한_작업에_이슈를_한_번만_만든다() -> None:
-    blocked = linear.guard({"name": linear.CREATE}, [_created(linear.CREATE)])
+    blocked = linear.guard_call({"name": linear.CREATE}, [_created(linear.CREATE)])
     assert blocked == linear.ALREADY_CREATED
 
 
 def test_linear는_첫_생성을_막지_않는다() -> None:
-    assert linear.guard({"name": linear.CREATE}, [AIMessage("만들겠습니다")]) is None
+    assert linear.guard_call({"name": linear.CREATE}, [AIMessage("만들겠습니다")]) is None
 
 
 def test_linear는_수정을_막지_않는다() -> None:
-    assert linear.guard({"name": "linear_update_issue"}, [_created(linear.CREATE)]) is None
+    assert linear.guard_call({"name": "linear_update_issue"}, [_created(linear.CREATE)]) is None
 
 
 def test_실패한_생성은_다시_시도할_수_있다() -> None:
     failed = ToolMessage("실패", tool_call_id="c1", name=linear.CREATE, status="error")
-    assert linear.guard({"name": linear.CREATE}, [failed]) is None
+    assert linear.guard_call({"name": linear.CREATE}, [failed]) is None
 
 
 def test_github는_검색_전에_생성을_막는다() -> None:
-    blocked = github.guard({"name": github.CREATE}, [AIMessage("만들겠습니다")])
+    blocked = github.guard_call({"name": github.CREATE}, [AIMessage("만들겠습니다")])
     assert blocked == github.SEARCH_FIRST
 
 
 def test_github는_검색을_거친_뒤에_통과시킨다() -> None:
-    assert github.guard({"name": github.CREATE}, [_searched(github.SEARCH)]) is None
+    assert github.guard_call({"name": github.CREATE}, [_searched(github.SEARCH)]) is None
 
 
 def test_github도_두_번째_생성을_막는다() -> None:
     history = [_searched(github.SEARCH), _created(github.CREATE)]
-    assert github.guard({"name": github.CREATE}, history) == github.ALREADY_CREATED
+    assert github.guard_call({"name": github.CREATE}, history) == github.ALREADY_CREATED
 
 
 def test_등록_안_된_provider는_아무것도_안_막는다() -> None:
@@ -55,4 +55,4 @@ def test_등록_안_된_provider는_아무것도_안_막는다() -> None:
 
 
 def test_registry가_이름으로_규칙을_찾는다() -> None:
-    assert guard_for(linear.NAME) is linear.guard
+    assert guard_for(linear.NAME) is linear.guard_call

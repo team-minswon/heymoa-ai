@@ -36,14 +36,14 @@ _STATUS = {NOT_FOUND: HTTP_404_NOT_FOUND}
 """
 
 
-def _describe(exc: RequestValidationError) -> str:
+def _describe_errors(exc: RequestValidationError) -> str:
     """어느 필드가 왜 걸렸는지 한 줄로 합칩니다. pydantic 원본 구조는 안 내보냅니다."""
     return "; ".join(
         f"{'.'.join(str(part) for part in error['loc'])}: {error['msg']}" for error in exc.errors()
     )
 
 
-def _body(code: str, message: str, status: int) -> JSONResponse:
+def _error_response(code: str, message: str, status: int) -> JSONResponse:
     return JSONResponse(
         status_code=status, content=ErrorResponse(code=code, message=message).model_dump()
     )
@@ -51,14 +51,14 @@ def _body(code: str, message: str, status: int) -> JSONResponse:
 
 async def validation_error_handler(request: Request, exc: Exception) -> JSONResponse:
     # starlette가 handler 시그니처로 Exception을 요구해서 여기서 좁힙니다.
-    reason = _describe(cast(RequestValidationError, exc))
+    reason = _describe_errors(cast(RequestValidationError, exc))
     # 이유를 로그에도 남깁니다. 응답으로만 나가면 400을 받은 쪽만 알고, 우리는 접근 로그의
     # `400`을 보고 무엇이 틀렸는지 추측하게 됩니다.
     #
     # **`loc`과 `msg`만 담습니다. 그래서 validator가 메시지에 값을 끼우면 안 됩니다.**
     # 이 로그는 30일 남아서 `?token=…`이 한 번 새면 회수할 방법이 없습니다.
     logger.warning("요청 검증에 실패했습니다: %s %s %s", request.method, request.url.path, reason)
-    return _body(INVALID_REQUEST, reason, HTTP_400_BAD_REQUEST)
+    return _error_response(INVALID_REQUEST, reason, HTTP_400_BAD_REQUEST)
 
 
 async def domain_error_handler(request: Request, exc: Exception) -> JSONResponse:
@@ -69,7 +69,7 @@ async def domain_error_handler(request: Request, exc: Exception) -> JSONResponse
     code = code_of(exc)
     status = _STATUS.get(code, HTTP_500_INTERNAL_SERVER_ERROR)
     logger.info("요청을 처리하지 못했습니다: %s %s %s", request.url.path, code, exc)
-    return _body(code, str(exc) or code, status)
+    return _error_response(code, str(exc) or code, status)
 
 
 def install(app: FastAPI) -> None:

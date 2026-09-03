@@ -93,7 +93,7 @@ async def test_분석이_끝나면_임베딩이_쌓인다(
 ) -> None:
     index = _indexing(factory)
 
-    chunks = await index(NOTE_ID, _transcript(8))
+    chunks = await index.index_transcript(NOTE_ID, _transcript(8))
 
     assert chunks > 1, "여덟 세그먼트면 500토큰을 넘어 청크가 갈려야 합니다"
     assert await _count(factory, NOTE_ID) == chunks
@@ -105,7 +105,7 @@ async def test_분석이_만든_CHUNK에_임베딩_모델이_남는다(
     """모델을 바꾸는 날 어느 행을 다시 색인할지는 이 칸으로 가립니다."""
     index = _indexing(factory)
 
-    chunks = await index(NOTE_ID, _transcript(8))
+    chunks = await index.index_transcript(NOTE_ID, _transcript(8))
 
     async with factory() as session:
         with_model = await session.scalar(
@@ -123,7 +123,7 @@ async def test_CHUNK도_되돌린_옛_앱이_읽는_칸을_채운다(
 ) -> None:
     index = _indexing(factory)
 
-    chunks = await index(NOTE_ID, _transcript(8))
+    chunks = await index.index_transcript(NOTE_ID, _transcript(8))
 
     async with factory() as session:
         filled = await session.scalar(
@@ -142,8 +142,8 @@ async def test_같은_분석을_두_번_돌려도_행이_안_늘어난다(
     """재분석은 같은 `note_id`로 옵니다. 안 지우면 검색 결과가 두 배로 나옵니다."""
     index = _indexing(factory)
 
-    first = await index(NOTE_ID, _transcript(8))
-    await index(NOTE_ID, _transcript(8))
+    first = await index.index_transcript(NOTE_ID, _transcript(8))
+    await index.index_transcript(NOTE_ID, _transcript(8))
 
     assert await _count(factory, NOTE_ID) == first
 
@@ -154,8 +154,8 @@ async def test_재분석에서_전사가_줄면_옛_행이_사라진다(
     """지우고 넣기가 아니라 덮어쓰기였다면 여기서 옛 청크가 남습니다."""
     index = _indexing(factory)
 
-    await index(NOTE_ID, _transcript(12))
-    await index(NOTE_ID, _transcript(2))
+    await index.index_transcript(NOTE_ID, _transcript(12))
+    await index.index_transcript(NOTE_ID, _transcript(2))
 
     assert await _count(factory, NOTE_ID) == 1
 
@@ -165,10 +165,10 @@ async def test_다른_노트의_임베딩은_안_건드린다(
 ) -> None:
     """`note_id` 필터가 빠지면 한 노트 재분석이 워크스페이스 전체를 지웁니다."""
     index = _indexing(factory)
-    await index(OTHER_NOTE, _transcript(4, prefix="남의발화"))
+    await index.index_transcript(OTHER_NOTE, _transcript(4, prefix="남의발화"))
     before = await _count(factory, OTHER_NOTE)
 
-    await index(NOTE_ID, _transcript(8))
+    await index.index_transcript(NOTE_ID, _transcript(8))
 
     assert await _count(factory, OTHER_NOTE) == before
 
@@ -181,9 +181,9 @@ async def test_전사가_비면_행이_남지_않는다(
     index = TranscriptIndexingService(
         store, TiktokenMeasure(EMBEDDING.model), INDEXING.max_chunk_size
     )
-    await index(NOTE_ID, _transcript(8))
+    await index.index_transcript(NOTE_ID, _transcript(8))
 
-    assert await index(NOTE_ID, Transcript(segments=())) == 0
+    assert await index.index_transcript(NOTE_ID, Transcript(segments=())) == 0
     assert await _count(factory, NOTE_ID) == 0
     # 청크가 없으면 임베딩 API를 아예 안 부릅니다. 빈 배치도 과금 대상입니다.
     assert len(embeddings.batches) == 1
@@ -194,7 +194,7 @@ async def test_청크_시각과_발화가_그대로_저장된다(
 ) -> None:
     """검색 결과가 "언제 나온 얘기인가"를 답하는 값입니다."""
     index = _indexing(factory)
-    await index(NOTE_ID, _transcript(8))
+    await index.index_transcript(NOTE_ID, _transcript(8))
 
     engine = create_engine(embeddings_db)
     with engine.begin() as conn:
@@ -284,8 +284,8 @@ async def test_같은_노트에_두_분석이_동시에_와도_최신이_남는�
     index = _indexing(create_session_factory(engine))
 
     await asyncio.gather(
-        index(NOTE_ID, _transcript(12, prefix="옛날발화")),
-        index(NOTE_ID, _transcript(4, prefix="최신발화")),
+        index.index_transcript(NOTE_ID, _transcript(12, prefix="옛날발화")),
+        index.index_transcript(NOTE_ID, _transcript(4, prefix="최신발화")),
     )
 
     sync = create_engine(embeddings_db)

@@ -1,15 +1,15 @@
 from abc import ABC, abstractmethod
 from datetime import datetime
 
+from heymoa.application.dto.live.dispatch import PreparedApply
 from heymoa.application.dto.live_context import ClassificationResult, ClassificationSnapshot
-from heymoa.application.dto.live_dispatch import PreparedApply
 
-__all__ = ["ApplyPayloadCodec"]
+__all__ = ["ApplyRequestWriter"]
 
 
-class ApplyPayloadCodec(ABC):
+class ApplyRequestWriter(ABC):
     @abstractmethod
-    async def prepare(
+    async def write(
         self,
         snapshot: ClassificationSnapshot,
         result: ClassificationResult,

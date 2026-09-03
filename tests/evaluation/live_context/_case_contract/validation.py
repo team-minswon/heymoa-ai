@@ -1,14 +1,11 @@
 import hashlib
+from enum import StrEnum
 from typing import Any
 
 from heymoa.application.dto.live_context import CandidateHead, ClassificationSnapshot
-from heymoa.domain.value_objects.live_context import (
-    CandidateKind,
-    CandidateStatus,
-    LineSource,
-    Operation,
-)
-from heymoa.infrastructure.agent.live.inputs.context import build_context
+from heymoa.domain.value_objects.change import Operation
+from heymoa.domain.value_objects.proposal import ProposalKind, ProposalStatus
+from heymoa.infrastructure.agent.live.inputs.context import build_model_input
 from heymoa.infrastructure.llm.tokenizer import TiktokenCodec
 from tests.evaluation.live_context._case_contract.models import EvaluationPins
 from tests.evaluation.live_context._case_contract.primitives import (
@@ -21,14 +18,30 @@ from tests.evaluation.live_context._case_contract.primitives import (
 from tests.evaluation.live_context.matching import ExpectedUnit, QuestionAnswerSet, Support
 
 
+class LineSource(StrEnum):
+    """모델에게 보인 줄이 앞 맥락(WINDOW)인가 이번 배치(BATCH)인가.
+
+    렌더 개념이라 domain 이 아니라 eval 의 case 계약만 씁니다 (APP-545).
+    """
+
+    WINDOW = "WINDOW"
+    BATCH = "BATCH"
+
+
 def validate_expected(
     snapshot: ClassificationSnapshot,
     units: tuple[ExpectedUnit, ...],
     questions: tuple[QuestionAnswerSet, ...],
     raw_item_ids: frozenset[str] | None,
 ) -> None:
+    # 평가 케이스의 줄 번호는 앞 맥락과 이번 발화를 한 번호 공간으로 셉니다.
+    model_input = build_model_input(snapshot, TiktokenCodec())
     line_sources = {
-        line.line: line.source for line in build_context(snapshot, TiktokenCodec()).line_map
+        **dict.fromkeys(range(1, len(model_input.window) + 1), LineSource.WINDOW),
+        **{
+            len(model_input.window) + number: LineSource.BATCH
+            for number in range(1, len(model_input.batch) + 1)
+        },
     }
     candidates = {candidate.ordinal: candidate for candidate in snapshot.candidates}
     targets = tuple(question.target_ordinal for question in questions)
@@ -124,8 +137,8 @@ def _validate_question(question: QuestionAnswerSet, candidates: dict[int, Candid
     question_target = candidates.get(question.target_ordinal)
     expect(
         question_target is not None
-        and question_target.kind is CandidateKind.QUESTION
-        and question_target.status is CandidateStatus.OPEN,
+        and question_target.kind is ProposalKind.QUESTION
+        and question_target.status is ProposalStatus.OPEN,
         "Question target ordinal mismatch",
     )
     expect(
@@ -142,7 +155,7 @@ def _validate_question(question: QuestionAnswerSet, candidates: dict[int, Candid
     )
     expect(
         all(
-            unit.expected_kind != CandidateKind.QUESTION.value for unit in question.required_results
+            unit.expected_kind != ProposalKind.QUESTION.value for unit in question.required_results
         ),
         "RESOLVE result kind mismatch",
     )

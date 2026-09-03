@@ -1,3 +1,5 @@
+"""cycle 하나를 마감 안에서 돌리고, 마감에 걸리면 진행 중이던 durable 전이를 재생합니다."""
+
 from collections.abc import Awaitable, Callable
 from contextlib import AbstractContextManager
 from dataclasses import dataclass
@@ -6,10 +8,17 @@ from typing import Any, Protocol, cast
 from anyio import fail_after
 from anyio.lowlevel import checkpoint
 
-from heymoa.application.dto.live_transitions import DurableTransition
+from heymoa.application.dto.live.transitions import DurableTransition
 from heymoa.application.interfaces.live.progress import LiveProgressRepository
 from heymoa.application.policies.runtime import LiveLanePolicy
-from heymoa.application.services.live_dispatch.models import ShortlistReport
+
+__all__ = [
+    "CycleRunner",
+    "Deadline",
+    "InFlightTransition",
+    "plain_deadline",
+    "shielded_deadline",
+]
 
 
 class DeadlineScope(Protocol):
@@ -21,27 +30,24 @@ class Deadline(Protocol):
 
 
 @dataclass(slots=True)
-class CycleIntent:
-    transition: DurableTransition | None = None
-    failure: str | None = None
-    """durable 상태를 안 바꾸고 지나간 실패입니다.
+class InFlightTransition:
+    """지금 원장에 쓰려는 durable 전이입니다. **cycle 이 마감에 걸리면 이것을 재생합니다.**
 
-    **없으면 지표가 그것을 정상으로 셉니다.** 재시도로 넘긴 apply·recovery 실패는 원장에
-    아무 흔적을 안 남기므로, 여기 안 실으면 server 장애가 모든 회의에 번져도 실패율이
-    안 오릅니다.
+    반환값으로는 못 넘깁니다. 마감은 단계 한가운데서 오고, 그때 어느 전이가 진행 중이었는지를
+    알아야 원장이 "시도 중" 으로 남지 않습니다. 그래서 이 하나만 단계가 갱신하는 레지스터로
+    두고, 나머지 결과는 전부 반환값입니다.
     """
-    unit_record_failure: str | None = None
-    """표준 단위 기록이 실패한 유형입니다.
 
-    **`failure` 에 실을 수 없습니다.** 그 칸은 attempt 의 실패이고, 기록은 부가물이라
-    실패해도 apply 결과가 그대로 서야 합니다. 갈라 두지 않으면 색인이 못 쓴 것이
-    분류 실패로 집계됩니다.
-    """
-    shortlist: ShortlistReport | None = None
-    """이번 cycle 의 선별 결과입니다. 모델이 답한 뒤에만 채워집니다."""
+    current: DurableTransition | None = None
 
 
 class CycleRunner:
+    """action 하나를 cycle 마감 안에서 돌립니다.
+
+    마감에 걸리면 `in_flight.current` 를 재생 마감 안에서 원장에 반영하고 `False` 를
+    돌려줍니다. 마감이 아닌 예외는 그대로 올립니다.
+    """
+
     def __init__(
         self,
         repository: LiveProgressRepository,
@@ -56,19 +62,25 @@ class CycleRunner:
 
     async def run(
         self,
-        action: Callable[[CycleIntent], Awaitable[None]],
-        intent: CycleIntent | None = None,
+        action: Callable[[InFlightTransition], Awaitable[None]],
+        in_flight: InFlightTransition,
     ) -> bool:
-        current = intent or CycleIntent()
+        """Args:
+            action: 마감 안에서 돌릴 일. 진행 중인 전이를 `in_flight.current` 에 적어 둡니다.
+            in_flight: 시작 시점의 전이. 첫 단계가 마감에 걸려도 재생할 것이 있게 채워 옵니다.
+
+        Returns:
+            마감 안에 끝났으면 `True`, 마감에 걸려 전이를 재생했으면 `False`.
+        """
         scope: DeadlineScope | None = None
         try:
             with self._deadline(self._lane.cycle_deadline_seconds) as raw_scope:
                 scope = cast(DeadlineScope, raw_scope)
-                await action(current)
+                await action(in_flight)
         except TimeoutError:
             if scope is None or not scope.cancelled_caught:
                 raise
-            await self._reconcile(current.transition)
+            await self._reconcile(in_flight.current)
             return False
         return True
 

@@ -11,7 +11,7 @@ from tests.unit.application.live.dispatch.fix.deadline_helpers import (
     RecordingRepository,
 )
 
-from heymoa.application.dto.live_transitions import LaneBlockTransition, UnknownTransition
+from heymoa.application.dto.live.transitions import LaneBlockTransition, UnknownTransition
 from heymoa.application.interfaces.live.errors import (
     LiveAuthError,
     LiveUnknownApplyResultError,

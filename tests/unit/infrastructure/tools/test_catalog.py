@@ -39,7 +39,7 @@ DEPS = ToolDeps(search=None, external=transport())  # type: ignore[arg-type]
 
 
 def test_묶음에_속한_것만_편다() -> None:
-    assert len(CATALOG.build_all(["notes"], DEPS)) == 1
+    assert len(CATALOG.build_all_tools(["notes"], DEPS)) == 1
 
 
 def test_모르는_묶음을_알려준다() -> None:
@@ -49,20 +49,20 @@ def test_모르는_묶음을_알려준다() -> None:
 
 def test_연동_안_된_도구는_모델에게_안_보인다() -> None:
     """보이면 모델이 부르고 401로 끝납니다. 사용자에게는 실패로만 보입니다."""
-    built = CATALOG.build(["linear.issues", "notes"], DEPS, integrations=())
+    built = CATALOG.build_tools(["linear.issues", "notes"], DEPS, integrations=())
 
     assert len(built) == 1, "내부 도구만 남아야 합니다"
 
 
 def test_연동되면_그_provider의_도구가_보인다() -> None:
-    built = CATALOG.build(["linear.issues"], DEPS, integrations=("linear",))
+    built = CATALOG.build_tools(["linear.issues"], DEPS, integrations=("linear",))
 
     assert len(built) == 2
 
 
 def test_실행_쪽은_연동을_안_보고_전부_든다() -> None:
     """실행 노드는 무엇이 올지 몰라서 다 들고 있어야 합니다."""
-    assert len(CATALOG.build_all(["linear.issues"], DEPS)) == 2
+    assert len(CATALOG.build_all_tools(["linear.issues"], DEPS)) == 2
 
 
 def test_부를_수_있는_이름은_연동으로_좁힌다() -> None:
@@ -103,15 +103,15 @@ def test_잘못된_인자로도_카드를_만들다_안_터진다() -> None:
     """**카드를 못 만드는 것이 승인을 못 받는 것보다 가볍습니다.**"""
     broken = _spec("linear.x", "b", "write", summarize=_boom)
 
-    assert ToolCatalog((broken,)).summarize("linear_x", {"a": 1}) is None
+    assert ToolCatalog((broken,)).summarize_call("linear_x", {"a": 1}) is None
 
 
 def test_인자가_dict가_아니면_카드를_안_만든다() -> None:
-    assert CATALOG.summarize("linear_create_issue", "문자열") is None
+    assert CATALOG.summarize_call("linear_create_issue", "문자열") is None
 
 
 def test_상한_안이면_결과를_안_자른다() -> None:
-    assert CATALOG.clamp("notes_read", "짧은 결과") == "짧은 결과"
+    assert CATALOG.clamp_result("notes_read", "짧은 결과") == "짧은 결과"
 
 
 def test_상한을_넘으면_행_단위로_자른다() -> None:
@@ -119,7 +119,7 @@ def test_상한을_넘으면_행_단위로_자른다() -> None:
     small = ToolCatalog((_spec("notes.read", "notes", max_chars=20),))
     long = "\n".join(f"APP-{i} 제목입니다" for i in range(10))
 
-    clamped = small.clamp("notes_read", long)
+    clamped = small.clamp_result("notes_read", long)
 
     assert all(line.startswith("APP-") for line in clamped.removesuffix(TRUNCATED).splitlines())
 
@@ -128,16 +128,16 @@ def test_잘랐으면_잘랐다고_알린다() -> None:
     """안 알리면 모델이 그것이 결과 전부인 줄 압니다."""
     small = ToolCatalog((_spec("notes.read", "notes", max_chars=20),))
 
-    assert small.clamp("notes_read", "가" * 100).endswith(TRUNCATED)
+    assert small.clamp_result("notes_read", "가" * 100).endswith(TRUNCATED)
 
 
 def test_첫_행부터_상한을_넘으면_그_행을_자른다() -> None:
     """안 그러면 결과가 통째로 사라져 도구를 부른 의미가 없어집니다."""
     small = ToolCatalog((_spec("notes.read", "notes", max_chars=20),))
 
-    assert small.clamp("notes_read", "가" * 100).removesuffix(TRUNCATED)
+    assert small.clamp_result("notes_read", "가" * 100).removesuffix(TRUNCATED)
 
 
 def test_모르는_이름은_안_자른다() -> None:
     """실행된 적이 없는 이름입니다. 상한을 정할 근거가 없습니다."""
-    assert CATALOG.clamp("지어낸_도구", "가" * 10_000) == "가" * 10_000
+    assert CATALOG.clamp_result("지어낸_도구", "가" * 10_000) == "가" * 10_000

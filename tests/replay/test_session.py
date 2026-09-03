@@ -7,22 +7,16 @@
 
 import pytest
 
+from heymoa.application.dto.live import Change, Citation, ModelInput, Proposal
+from heymoa.application.dto.live import Utterance as SpokenLine
 from heymoa.application.dto.live_context import (
     ClassificationResult,
     ClassificationSnapshot,
-    CreateDelta,
-    ReaffirmDelta,
-    RenderedLine,
-    ResolvedDelta,
-    ResolvedEvidence,
     validate_snapshot,
 )
+from heymoa.domain.value_objects.change import CitationRole, Operation
 from heymoa.domain.value_objects.live_batching import BatchGate
-from heymoa.domain.value_objects.live_context import (
-    CandidateKind,
-    EvidenceRole,
-    LineSource,
-)
+from heymoa.domain.value_objects.proposal import ProposalKind
 from heymoa.infrastructure.llm.tokenizer import TiktokenCodec
 from tests.replay.session import Utterance, replay_session
 
@@ -47,30 +41,19 @@ def _utterances(count: int, *, gap_ms: int) -> list[Utterance]:
     ]
 
 
-def _line(snapshot: ClassificationSnapshot) -> RenderedLine:
+def _spoken(snapshot: ClassificationSnapshot) -> SpokenLine:
     segment = snapshot.batch[0]
-    return RenderedLine(
-        line=len(snapshot.before_sequence) + 1,
-        source=LineSource.BATCH,
-        segment_id=segment.segment_id,
-        sequence=segment.sequence,
-        start_offset=0,
-        end_offset=len(segment.text),
-        rendered_text_hash="0" * 64,
-    )
+    return SpokenLine(segment.segment_id, segment.sequence, segment.text, None)
 
 
-def _result(
-    deltas: tuple[ResolvedDelta, ...], snapshot: ClassificationSnapshot
-) -> ClassificationResult:
+def _result(changes: tuple[Change, ...], snapshot: ClassificationSnapshot) -> ClassificationResult:
+    batch = tuple(SpokenLine(s.segment_id, s.sequence, s.text, None) for s in snapshot.batch)
     return ClassificationResult(
-        raw_delta_count=len(deltas),
-        deltas=deltas,
+        model_input=ModelInput((), batch, ()),
+        changes=changes,
         drops=(),
-        line_map=(),
-        shortlist=(),
-        partial_invalid=False,
-        semantic_unit_count=len(deltas),
+        raw_delta_count=len(changes),
+        semantic_unit_count=len(changes),
         raw_delta_saturated=False,
         semantic_unit_saturated=False,
         model_version="fake",
@@ -90,23 +73,33 @@ class _Recorder:
     async def __call__(self, snapshot: ClassificationSnapshot) -> ClassificationResult:
         validate_snapshot(snapshot, self._tokenizer)  # ★ 실제 계약 검증기
         self.seen.append(snapshot)
-        evidence = (ResolvedEvidence(role=EvidenceRole.SUPPORTS, line=_line(snapshot)),)
+        citations = (Citation(_spoken(snapshot), CitationRole.SUPPORTS),)
         if not snapshot.candidates:
-            delta: ResolvedDelta = CreateDelta(
+            delta = Change(
                 output_ordinal=0,
-                result_kind=CandidateKind.DECISION,
+                operation=Operation.CREATE,
+                target=None,
+                kind=ProposalKind.DECISION,
                 content=f"cycle {len(self.seen)} 에서 만든 결정",
-                evidence=evidence,
-                context_anchors=(),
+                citations=citations,
             )
         else:
             head = snapshot.candidates[0]
-            delta = ReaffirmDelta(
+            delta = Change(
                 output_ordinal=0,
-                target_candidate_id=head.candidate_id,
-                expected_target_revision=head.revision,
-                evidence=evidence,
-                context_anchors=(),
+                operation=Operation.REAFFIRM,
+                target=Proposal(
+                    head.proposal_id,
+                    head.revision,
+                    head.kind,
+                    head.content,
+                    False,
+                    head.created_sequence,
+                    head.last_evidence_sequence,
+                ),
+                kind=None,
+                content=None,
+                citations=citations,
             )
         return _result((delta,), snapshot)
 

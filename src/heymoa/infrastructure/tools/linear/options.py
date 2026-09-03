@@ -13,7 +13,7 @@ from heymoa.infrastructure.external.linear import CREDENTIAL, options
 from heymoa.infrastructure.runtime import AgentContext
 from heymoa.infrastructure.tools.boundary import ToolReturn, external_tool
 from heymoa.infrastructure.tools.catalog import ToolDeps
-from heymoa.infrastructure.tools.result import success
+from heymoa.infrastructure.tools.result import succeeded_with
 
 __all__ = ["build_list_team_options", "build_list_teams"]
 
@@ -54,8 +54,8 @@ def build_list_teams(deps: ToolDeps) -> BaseTool:
         """
         found = await options.list_teams(deps.external, runtime.context.token(CREDENTIAL))
         if not found:
-            return success("연동된 Linear 워크스페이스에 팀이 없습니다.", found=0)
-        return success(
+            return succeeded_with("연동된 Linear 워크스페이스에 팀이 없습니다.", found=0)
+        return succeeded_with(
             "\n".join(f"- {n['name']} ({n['key']}) · id: {n['id']}" for n in found),
             found=len(found),
         )
@@ -87,8 +87,10 @@ def build_list_team_options(deps: ToolDeps) -> BaseTool:
             _section(title, _lines(key, found[key])) for key, title in SECTION_TITLES if found[key]
         ]
         if not parts:
-            return success("그 팀에서 찾은 항목이 없습니다. 프로젝트·담당자 없이 만들 수 있습니다.")
-        return success("\n".join(parts))
+            return succeeded_with(
+                "그 팀에서 찾은 항목이 없습니다. 프로젝트·담당자 없이 만들 수 있습니다."
+            )
+        return succeeded_with("\n".join(parts))
 
     return linear_list_team_options
 

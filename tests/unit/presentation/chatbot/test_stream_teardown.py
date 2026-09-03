@@ -30,7 +30,7 @@ from heymoa.domain.value_objects.approval import (
     ApprovalRequest,
     ApprovalResolution,
 )
-from heymoa.presentation.sse import frames
+from heymoa.presentation.sse import to_frames
 
 CHAT_ID = "0HZX2K7M9Q4AE"
 APPROVAL_ID = "0K9GVJT2C4Q7F"
@@ -103,7 +103,7 @@ def service(runner: _StuckRunner) -> ChatMessageService:
 
 @pytest.fixture
 def stream(service: ChatMessageService) -> AsyncIterator[str]:
-    return frames(service(TURN, ToolCredentials({})), KEEPALIVE_SECONDS)
+    return to_frames(service(TURN, ToolCredentials({})), KEEPALIVE_SECONDS)
 
 
 async def test_승인_요청이_흘러온다(stream: AsyncIterator[str]) -> None:
@@ -132,11 +132,11 @@ async def test_승인_요청_뒤에_runner_세션이_닫힌다(
 
 async def test_재개는_승인_확정을_먼저_흘린다(service: ChatMessageService) -> None:
     """**server가 이 사건으로 승인 행을 확정합니다.** 빠지면 사람이 누른 것이 안 남습니다."""
-    events = await service.resolve(
+    events = await service.resolve_approval(
         TURN, ToolCredentials({}), ApprovalResolution(APPROVAL_ID, ApprovalDecision.APPROVED)
     )
 
-    seen = [frame async for frame in frames(events, KEEPALIVE_SECONDS)]
+    seen = [frame async for frame in to_frames(events, KEEPALIVE_SECONDS)]
 
     assert seen[0].startswith("event: tool_approval_resolved\n")
 
@@ -144,10 +144,10 @@ async def test_재개는_승인_확정을_먼저_흘린다(service: ChatMessageS
 async def test_재개가_결정을_실행으로_넘긴다(
     service: ChatMessageService, runner: _StuckRunner
 ) -> None:
-    events = await service.resolve(
+    events = await service.resolve_approval(
         TURN, ToolCredentials({}), ApprovalResolution(APPROVAL_ID, ApprovalDecision.REJECTED)
     )
-    async for _ in frames(events, KEEPALIVE_SECONDS):
+    async for _ in to_frames(events, KEEPALIVE_SECONDS):
         pass
 
     assert runner.resumed == [ApprovalDecision.REJECTED]
@@ -160,7 +160,7 @@ async def test_멈춰_선_자리가_다르면_재개를_거절한다() -> None:
     service = ChatMessageService(runner, _OpenLock())
 
     with pytest.raises(ApprovalNotFoundError):
-        await service.resolve(
+        await service.resolve_approval(
             TURN, ToolCredentials({}), ApprovalResolution(APPROVAL_ID, ApprovalDecision.APPROVED)
         )
 
@@ -170,7 +170,7 @@ async def test_거절된_재개는_실행을_아예_안_건드린다() -> None:
     service = ChatMessageService(runner, _OpenLock())
 
     with pytest.raises(ApprovalNotFoundError):
-        await service.resolve(
+        await service.resolve_approval(
             TURN, ToolCredentials({}), ApprovalResolution(APPROVAL_ID, ApprovalDecision.APPROVED)
         )
 
@@ -198,13 +198,17 @@ async def test_사건_밖에서_터져도_error로_끝낸다() -> None:
     처리하고 사용자는 이유를 못 봅니다.
     """
     service = ChatMessageService(_BrokenRunner(), _OpenLock())
-    seen = [frame async for frame in frames(service(TURN, ToolCredentials({})), KEEPALIVE_SECONDS)]
+    seen = [
+        frame async for frame in to_frames(service(TURN, ToolCredentials({})), KEEPALIVE_SECONDS)
+    ]
 
     assert seen[-1].startswith("event: error\n")
 
 
 async def test_그_error에_계약의_코드가_실린다() -> None:
     service = ChatMessageService(_BrokenRunner(), _OpenLock())
-    seen = [frame async for frame in frames(service(TURN, ToolCredentials({})), KEEPALIVE_SECONDS)]
+    seen = [
+        frame async for frame in to_frames(service(TURN, ToolCredentials({})), KEEPALIVE_SECONDS)
+    ]
 
     assert '"code":"INTERNAL"' in seen[-1]

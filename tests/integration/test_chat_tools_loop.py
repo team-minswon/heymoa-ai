@@ -71,7 +71,7 @@ async def seeded(tools_db: str) -> AsyncIterator[str]:
         store, TiktokenMeasure(EMBEDDING.model), INDEXING.max_chunk_size
     )
     for note_id, body in ((OUR_NOTE, OUR_TEXT), (OTHER_NOTE, OTHER_TEXT)):
-        await index(
+        await index.index_transcript(
             note_id,
             Transcript(
                 segments=(

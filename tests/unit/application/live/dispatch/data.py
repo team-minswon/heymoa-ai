@@ -7,7 +7,7 @@ from datetime import UTC, datetime
 
 import pytest
 from tests.doubles.live_context import (
-    FakeApplyPayloadCodec,
+    FakeApplyRequestWriter,
     FakeContextClassifier,
     FakeLiveProgressRepository,
     FakeLiveRuns,
@@ -15,15 +15,16 @@ from tests.doubles.live_context import (
 )
 from tests.doubles.ports import Running
 
-from heymoa.application.dto.live_context import ClassificationResult, ClassificationSnapshot
-from heymoa.application.dto.live_dispatch import (
+from heymoa.application.dto.live import ModelInput
+from heymoa.application.dto.live.dispatch import (
     ApplyResult,
     LiveProgress,
     MeetingDiscovery,
     PreparedApply,
     PreparedAttempt,
 )
-from heymoa.application.dto.live_segments import CommittedSegment, SegmentPage
+from heymoa.application.dto.live.segments import CommittedSegment, SegmentPage
+from heymoa.application.dto.live_context import ClassificationResult, ClassificationSnapshot
 from heymoa.application.identifiers.tsid import Tsid, parse_tsid
 from heymoa.application.interfaces.live.errors import (
     LiveAuthError,
@@ -34,7 +35,7 @@ from heymoa.application.interfaces.live.errors import (
     LiveSnapshotStoppedError,
     LiveUnknownApplyResultError,
 )
-from heymoa.application.interfaces.live.payloads import ApplyPayloadCodec
+from heymoa.application.interfaces.live.payloads import ApplyRequestWriter
 from heymoa.application.interfaces.live.tokenizer import TokenCodec
 from heymoa.application.services.live_dispatch import LiveDispatchService
 from heymoa.domain.value_objects.live_dispatch import (
@@ -153,12 +154,10 @@ def _snapshot() -> ClassificationSnapshot:
 
 def _result() -> ClassificationResult:
     return ClassificationResult(
-        raw_delta_count=0,
-        deltas=(),
+        model_input=ModelInput((), (), ()),
+        changes=(),
         drops=(),
-        line_map=(),
-        shortlist=(),
-        partial_invalid=False,
+        raw_delta_count=0,
         semantic_unit_count=0,
         raw_delta_saturated=False,
         semantic_unit_saturated=False,
@@ -217,13 +216,13 @@ __all__ = [
     "LiveSnapshotRequeryError",
     "LiveSnapshotStoppedError",
     "LiveUnknownApplyResultError",
-    "ApplyPayloadCodec",
+    "ApplyRequestWriter",
     "TokenCodec",
     "LiveDispatchService",
     "ApplyStatus",
     "AttemptStatus",
     "LaneStatus",
-    "FakeApplyPayloadCodec",
+    "FakeApplyRequestWriter",
     "FakeContextClassifier",
     "FakeLiveProgressRepository",
     "FakeLiveRuns",

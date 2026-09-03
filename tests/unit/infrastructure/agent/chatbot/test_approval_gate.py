@@ -26,7 +26,7 @@ from heymoa.infrastructure.agent.chatbot.state import ProviderState
 from heymoa.infrastructure.observability import CHAT, TurnMetrics
 from heymoa.infrastructure.runtime import AgentContext
 from heymoa.infrastructure.tools.catalog import ToolCatalog, ToolDeps
-from heymoa.infrastructure.tools.result import ToolResult, success
+from heymoa.infrastructure.tools.result import ToolResult, succeeded_with
 from heymoa.infrastructure.tools.spec import ToolSpec
 from tests.factories.policies import RENDERING, transport
 
@@ -37,13 +37,13 @@ EXECUTED = "실행됐습니다"
 @tool("danger_write", response_format="content_and_artifact")
 def _danger_write(what: str) -> tuple[str, ToolResult]:
     """쓰기 도구입니다."""
-    return success(EXECUTED)
+    return succeeded_with(EXECUTED)
 
 
 @tool("safe_read", response_format="content_and_artifact")
 def _safe_read(what: str) -> tuple[str, ToolResult]:
     """읽기 도구입니다."""
-    return success(EXECUTED)
+    return succeeded_with(EXECUTED)
 
 
 def _catalog() -> ToolCatalog:

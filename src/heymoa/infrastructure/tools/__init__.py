@@ -9,9 +9,9 @@ def default_catalog(limits: RenderingLimits) -> ToolCatalog:
     """배포가 쓰는 도구 전부입니다. 결과 예산은 정책이 정합니다."""
     return ToolCatalog(
         (
-            *notes.specs(limits),
-            *transcripts.specs(limits),
-            *linear.specs(limits),
-            *github.specs(limits),
+            *notes.tool_specs(limits),
+            *transcripts.tool_specs(limits),
+            *linear.tool_specs(limits),
+            *github.tool_specs(limits),
         )
     )

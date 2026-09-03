@@ -18,12 +18,12 @@ from heymoa.application.dto.credentials import ToolCredentials
 from heymoa.application.dto.notes import NoteSnapshot, WorkspaceNotes
 from heymoa.application.interfaces.context import ContextSource
 from heymoa.domain.entities.chat import ChatTurn
-from heymoa.infrastructure.agent.chatbot.branches.direct_tools import branch
+from heymoa.infrastructure.agent.chatbot.branches.direct_tools import build_branch
 from heymoa.infrastructure.agent.chatbot.state import AgentState
 from heymoa.infrastructure.observability import CHAT, TurnMetrics
 from heymoa.infrastructure.runtime import AgentContext
 from heymoa.infrastructure.tools.catalog import ToolCatalog
-from heymoa.infrastructure.tools.result import ToolResult, failure, success
+from heymoa.infrastructure.tools.result import ToolResult, failed_with, succeeded_with
 from heymoa.infrastructure.tools.spec import ToolSpec
 from tests.factories.policies import RENDERING
 
@@ -37,14 +37,14 @@ runs: list[str] = []
 def _search(query: str) -> tuple[str, ToolResult]:
     """검색 도구입니다."""
     runs.append(query)
-    return success(FOUND)
+    return succeeded_with(FOUND)
 
 
 @tool("flaky", response_format="content_and_artifact")
 def _flaky(query: str) -> tuple[str, ToolResult]:
     """처음 한 번만 실패하는 도구입니다."""
     runs.append(query)
-    return failure("잠시 실패했습니다") if len(runs) == 1 else success(FOUND)
+    return failed_with("잠시 실패했습니다") if len(runs) == 1 else succeeded_with(FOUND)
 
 
 def _catalog() -> ToolCatalog:
@@ -101,7 +101,7 @@ async def _run(
     calls: Sequence[tuple[str, str]], context: AgentContext | None = None
 ) -> list[AnyMessage]:
     """직결 갈래의 도구 노드만 그래프에 올려 호출을 차례로 돌립니다."""
-    node = branch([_search, _flaky], _catalog(), _duplicate).graph
+    node = build_branch([_search, _flaky], _catalog(), _duplicate).graph
     graph = StateGraph(AgentState, context_schema=AgentContext, input_schema=AgentState)
     graph.add_node("tools", node)
     graph.add_edge(START, "tools")

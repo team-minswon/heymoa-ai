@@ -3,11 +3,7 @@ from typing import Protocol
 from unicodedata import normalize
 
 from heymoa.application.dto.live_context import CandidateHead, ClassificationSnapshot
-from heymoa.domain.value_objects.live_context import (
-    CandidateKind,
-    CandidateStatus,
-    CloseReason,
-)
+from heymoa.domain.value_objects.proposal import CloseReason, ProposalKind, ProposalStatus
 
 _SHA256 = re.compile(r"^[0-9a-f]{64}$")
 
@@ -70,7 +66,7 @@ def _validate_before_sequence(snapshot: ClassificationSnapshot) -> None:
 
 def _validate_candidates(snapshot: ClassificationSnapshot, tokenizer: TextMeasure) -> None:
     ordinals = tuple(candidate.ordinal for candidate in snapshot.candidates)
-    candidate_ids = tuple(candidate.candidate_id for candidate in snapshot.candidates)
+    candidate_ids = tuple(candidate.proposal_id for candidate in snapshot.candidates)
     if len(set(ordinals)) != len(ordinals) or len(set(candidate_ids)) != len(candidate_ids):
         raise SnapshotValidationError("candidate ordinal과 ID는 snapshot 안에서 유일해야 합니다")
     for candidate in snapshot.candidates:
@@ -94,12 +90,12 @@ def _validate_candidate(candidate: CandidateHead, tokenizer: TextMeasure) -> Non
         or candidate.ai_semantic_revision_count < 0
     ):
         raise SnapshotValidationError("candidate 숫자 필드가 허용 범위를 벗어났습니다")
-    if candidate.status is CandidateStatus.OPEN and candidate.close_reason is not None:
+    if candidate.status is ProposalStatus.OPEN and candidate.close_reason is not None:
         raise SnapshotValidationError("OPEN candidate에는 close reason이 없어야 합니다")
-    if candidate.status is CandidateStatus.CLOSED and candidate.close_reason is None:
+    if candidate.status is ProposalStatus.CLOSED and candidate.close_reason is None:
         raise SnapshotValidationError("CLOSED candidate에는 close reason이 필요합니다")
     if (
         candidate.close_reason is CloseReason.RESOLVED
-        and candidate.kind is not CandidateKind.QUESTION
+        and candidate.kind is not ProposalKind.QUESTION
     ):
         raise SnapshotValidationError("QUESTION만 RESOLVED 상태가 될 수 있습니다")

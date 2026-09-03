@@ -9,11 +9,11 @@ __all__ = ["AnalysisNotifier"]
 
 class AnalysisNotifier(ABC):
     @abstractmethod
-    async def succeeded(
+    async def notify_succeeded(
         self, target: CallbackTarget, analysis_id: str, result: AnalysisResult
     ) -> None: ...
 
     @abstractmethod
-    async def failed(
+    async def notify_failed(
         self, target: CallbackTarget, analysis_id: str, failure: AnalysisFailedError
     ) -> None: ...

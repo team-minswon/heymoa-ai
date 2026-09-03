@@ -21,7 +21,7 @@ def test_같은_도구를_같은_인자로_다시_부르면_헛돎이다() -> No
         ToolMessage("없습니다", tool_call_id="c1", name="linear_search_issues"),
         AIMessage("", tool_calls=[_call("linear_search_issues", {"term": "결제"}, "c2")]),
     ]
-    assert exits.repeats(messages)
+    assert exits.is_repeating(messages)
 
 
 def test_인자가_다르면_헛돎이_아니다() -> None:
@@ -30,7 +30,7 @@ def test_인자가_다르면_헛돎이_아니다() -> None:
         ToolMessage("없습니다", tool_call_id="c1", name="linear_search_issues"),
         AIMessage("", tool_calls=[_call("linear_search_issues", {"term": "환불"}, "c2")]),
     ]
-    assert not exits.repeats(messages)
+    assert not exits.is_repeating(messages)
 
 
 def test_키_순서가_달라도_같은_인자로_본다() -> None:
@@ -38,7 +38,7 @@ def test_키_순서가_달라도_같은_인자로_본다() -> None:
         AIMessage("", tool_calls=[_call("t", {"a": 1, "b": 2}, "c1")]),
         AIMessage("", tool_calls=[_call("t", {"b": 2, "a": 1}, "c2")]),
     ]
-    assert exits.repeats(messages)
+    assert exits.is_repeating(messages)
 
 
 def test_실패가_이어지면_센다() -> None:
@@ -73,7 +73,7 @@ def test_중단_사유는_헛돎이_먼저다() -> None:
         ToolMessage("실패", tool_call_id="c1", name="t", status="error"),
         AIMessage("", tool_calls=[_call("t", {}, "c2")]),
     ]
-    assert exits.reason(messages, max_failures=1) == exits.REPEATED
+    assert exits.stop_reason(messages, max_failures=1) == exits.REPEATED
 
 
 @pytest.mark.parametrize(
@@ -84,7 +84,7 @@ def test_중단_사유는_헛돎이_먼저다() -> None:
     ],
 )
 def test_헛돎이_아니면_실패_다음이_단계_한도다(messages: list[AnyMessage], expected: str) -> None:
-    assert exits.reason(messages, max_failures=1) == expected
+    assert exits.stop_reason(messages, max_failures=1) == expected
 
 
 def test_중단할_때_이미_실행된_것을_같이_올린다() -> None:
@@ -93,9 +93,9 @@ def test_중단할_때_이미_실행된_것을_같이_올린다() -> None:
         AIMessage("", tool_calls=[_call("linear_create_issue", {}, "c1")]),
         ToolMessage("APP-1 이슈를 만들었습니다", tool_call_id="c1", name="linear_create_issue"),
     ]
-    assert "APP-1 이슈를 만들었습니다" in exits.executed(messages)
+    assert "APP-1 이슈를 만들었습니다" in exits.executed_note(messages)
 
 
 def test_실행된_것이_없으면_빈_문자열이다() -> None:
     messages: list[AnyMessage] = [AIMessage("", tool_calls=[_call("t", {}, "c1")])]
-    assert exits.executed(messages) == ""
+    assert exits.executed_note(messages) == ""

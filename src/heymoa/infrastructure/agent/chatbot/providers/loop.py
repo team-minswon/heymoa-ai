@@ -21,12 +21,12 @@ from heymoa.infrastructure.llm.prompts import PromptSource
 from heymoa.infrastructure.runtime import AgentContext
 from heymoa.infrastructure.tools.catalog import ToolCatalog, ToolDeps
 
-__all__ = ["ProviderGraph", "build_loop"]
+__all__ = ["ProviderGraph", "build_provider_loop"]
 
 type ProviderGraph = CompiledStateGraph[ProviderState, AgentContext, ProviderState, ProviderState]
 
 
-def build_loop(
+def build_provider_loop(
     spec: ProviderSpec,
     model: BaseChatModel,
     prompts: PromptSource,
@@ -40,8 +40,8 @@ def build_loop(
     graph.add_node(routing.MODEL, build_model_node(spec, model, prompts, catalog, deps))
     graph.add_node(routing.APPROVAL, build_approval_node(catalog))
     graph.add_node(routing.TOOLS, build_tools_node(bundles, catalog, deps, rejection, guard))
-    graph.add_node(routing.FINISH, summary.finish)
-    graph.add_node(routing.STOP, summary.build_stop(spec.max_failures))
+    graph.add_node(routing.FINISH, summary.summarize_finish)
+    graph.add_node(routing.STOP, summary.build_stop_node(spec.max_failures))
     graph.add_edge(START, routing.MODEL)
     graph.add_conditional_edges(
         routing.MODEL,

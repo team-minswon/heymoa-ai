@@ -39,7 +39,13 @@ from heymoa.infrastructure.llm.prompts import (
 )
 from heymoa.infrastructure.observability import CONTEXT_FETCH, MODEL
 
-__all__ = ["SectionItems", "build_section_node", "node_name", "section_schema", "structured"]
+__all__ = [
+    "SectionItems",
+    "build_section_node",
+    "node_name",
+    "section_schema",
+    "bind_section_output",
+]
 
 logger = logging.getLogger(__name__)
 
@@ -88,19 +94,24 @@ def section_schema(limits: AnalysisLimits) -> type[SectionItems]:
     item = create_model(
         "Item",
         __base__=Item,
-        evidence=(list[int], Field(description=EVIDENCE_HINT, **_cap(limits.max_evidence))),
+        evidence=(
+            list[int],
+            Field(description=EVIDENCE_HINT, **_max_items_schema(limits.max_evidence)),
+        ),
     )
     return create_model(
-        "SectionItems", __base__=SectionItems, items=(list[item], Field(**_cap(limits.max_items)))
+        "SectionItems",
+        __base__=SectionItems,
+        items=(list[item], Field(**_max_items_schema(limits.max_items))),
     )
 
 
-def _cap(limit: int) -> dict[str, Any]:
+def _max_items_schema(limit: int) -> dict[str, Any]:
     """개수를 발행 스키마에만 싣습니다. 검증은 붙지 않습니다."""
     return {"json_schema_extra": {"maxItems": limit}}
 
 
-def structured(model: BaseChatModel, schema: type[SectionItems]) -> Runnable[Any, Any]:
+def bind_section_output(model: BaseChatModel, schema: type[SectionItems]) -> Runnable[Any, Any]:
     """섹션 하나가 받을 출력 모양을 못박습니다. live 분류와 같은 방식입니다.
 
     **방식을 안 적으면 스키마가 함수 호출 봉투를 쓰고 나갑니다.** 그러면 도구를 신고하는
@@ -140,12 +151,12 @@ def build_section_node(
         with metrics.stage(MODEL):
             async with asyncio.timeout(limits.timeout_seconds):
                 response = await call_linked(
-                    structured(model, schema),
+                    bind_section_output(model, schema),
                     prompt,
                     stable(SystemMessage(prompt.text)),
                     # 모든 섹션이 같은 원장 snapshot을 보고, 모델이 항목별 채택 출처를
                     # 같은 응답 안에서 직접 고릅니다.
-                    _sources(state),
+                    _source_messages(state),
                     # **섹션마다 다른 것은 맨 뒤입니다.** 앞에 두면 셋이 같은 전사를 쓰고도
                     # 캐시가 한 번도 안 걸립니다. 지시문이 "위 회의에서"로 시작하는 이유입니다.
                     #
@@ -155,10 +166,10 @@ def build_section_node(
                     _trace(section.key, attempt, runtime.context.run_key),
                 )
         # 응답 값이 어떻든 부른 값은 치렀습니다. 파싱 실패로 던지기 전에 먼저 셉니다.
-        raw = _raw(response)
+        raw = _raw_message(response)
         metrics.record_usage(getattr(raw, "usage_metadata", None), getattr(raw, "id", None))
-        parsed = _parsed(response)
-        items = _resolve(parsed, section.key, runtime.context, limits)
+        parsed = _parsed_items(response)
+        items = _resolve_references(parsed, section.key, runtime.context, limits)
         if len(parsed.items) >= limits.max_items:
             metrics.count_saturated_section()
         # **분석의 첫 산출물은 첫 섹션 완료입니다.** 셋이 같이 도니 가장 빠른 것이 여기를
@@ -171,7 +182,7 @@ def build_section_node(
     return generate
 
 
-def _sources(state: AnalysisState, *, include_ledger: bool = True) -> PerRun:
+def _source_messages(state: AnalysisState) -> PerRun:
     """모델이 읽을 근거입니다. 전사가 정본이고 원장은 그 뒤에 옵니다.
 
     **원장이 없으면 그 자리가 통째로 빕니다.** 실시간 lane이 죽었거나 아직 안 켜진 회의도
@@ -181,17 +192,17 @@ def _sources(state: AnalysisState, *, include_ledger: bool = True) -> PerRun:
     캐시 접두사가 갈립니다.
     """
     messages = [HumanMessage(state[TRANSCRIPT])]
-    if include_ledger and (ledger := state.get(LEDGER)):
+    if ledger := state.get(LEDGER):
         messages.append(HumanMessage(ledger))
     return per_run(*messages)
 
 
-def _raw(response: Any) -> Any:
+def _raw_message(response: Any) -> Any:
     """토큰 사용량이 실려 오는 원본 메시지입니다."""
     return response.get("raw") if isinstance(response, dict) else None
 
 
-def _parsed(response: Any) -> SectionItems:
+def _parsed_items(response: Any) -> SectionItems:
     """**`include_raw=True`는 파싱 실패를 던지지 않고 담아서 줍니다.**
 
     여기서 올리지 않으면 스키마가 어긋난 응답이 빈 섹션으로 조용히 성공합니다.
@@ -206,7 +217,7 @@ def _parsed(response: Any) -> SectionItems:
     raise OutputParserException(f"구조화 출력을 읽지 못했습니다: {type(parsed).__name__}")
 
 
-def _resolve(
+def _resolve_references(
     parsed: SectionItems, key: str, context: AnalysisContext, limits: AnalysisLimits
 ) -> tuple[MeetingItem, ...]:
     """모델이 답한 줄 번호를 세그먼트 id로 되돌립니다.
@@ -233,7 +244,7 @@ def _resolve(
         # 안 듣습니다 — `MeetingItem`의 절단은 그 아래에 남는 계약 지킴이입니다.
         capped = unique[: limits.max_evidence]
         overflowed += len(unique) - len(capped)
-        adopted = _adopted(item.source_candidates, context)
+        adopted = _adopted_candidates(item.source_candidates, context)
         unmatched += len(item.source_candidates) - len(adopted)
         items.append(MeetingItem(content=item.content, evidence=capped, source_candidates=adopted))
     context.metrics.count_dropped(unknown, duplicated, overflowed)
@@ -253,7 +264,9 @@ def _resolve(
     return tuple(items)
 
 
-def _adopted(numbers: list[int], context: AnalysisContext) -> tuple[SourceCandidate, ...]:
+def _adopted_candidates(
+    numbers: list[int], context: AnalysisContext
+) -> tuple[SourceCandidate, ...]:
     """모델이 답한 후보 번호를 채택 출처로 되돌립니다.
 
     **표에 없는 번호는 버립니다.** 원장을 안 실은 실행에서도 모델이 번호를 지어낼 수 있고,
@@ -289,7 +302,7 @@ def _trace(key: str, attempt: int, run_key: str) -> RunnableConfig:
     근거가 없습니다. Langfuse에서 `section`으로 갈라 `attempt`를 보는 것이 그 근거입니다.
     """
     return {
-        "run_name": f"generate-{key.replace('_', '-')}",
+        "run_name": node_name(key),
         "metadata": {"section": key, "attempt": attempt, "run_key": run_key},
         "tags": [f"section:{key}"],
     }
