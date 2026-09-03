@@ -153,7 +153,7 @@ def _idle(note: DispatchNoteReport) -> bool:
     )
 
 
-def _note_attributes(note: DispatchNoteReport, error_type: str | None) -> dict[str, object]:
+def _note_attributes(note: DispatchNoteReport, error_type: str | None) -> dict[str, str | bool]:
     return {
         "gate": str(note.gate or "none"),
         "attempt_status": str(note.attempt_status or "none"),
