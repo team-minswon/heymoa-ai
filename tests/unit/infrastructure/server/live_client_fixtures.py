@@ -101,12 +101,15 @@ SNAPSHOT: dict[str, Any] = {
 }
 
 
-def apply_response(status: str = "APPLIED", *, run_id: str = RUN_KEY) -> dict[str, Any]:
+def apply_response(
+    status: str = "APPLIED", *, run_id: str = RUN_KEY, rejection_reason: str | None = None
+) -> dict[str, Any]:
     return {
         "success": True,
         "data": {
             "runId": run_id,
             "status": status,
+            "rejectionReason": rejection_reason,
             "appliedOperationCount": 1 if status == "APPLIED" else 0,
             "appliedSemanticUnitCount": 1 if status == "APPLIED" else 0,
             "appliedAt": "2026-08-22T01:02:04.005Z" if status == "APPLIED" else None,

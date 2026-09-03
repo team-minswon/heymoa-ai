@@ -58,8 +58,14 @@ _APPLY_ERROR_CODES: ErrorCodes = {
     # 서버 위반을 찾으러 갑니다.
     409: frozenset({"CONTEXT_RUN_KEY_NOTE_MISMATCH"}),
 }
+_RECOVER_ERROR_CODES: ErrorCodes = {
+    **_READ_ERROR_CODES,
+    # 회수도 같은 runId 를 다른 노트로 부르면 409 입니다. PUT 과 같은 코드입니다.
+    409: frozenset({"CONTEXT_RUN_KEY_NOTE_MISMATCH"}),
+}
 _REJECTED_STATUSES = frozenset({ApplyStatus.REJECTED_INVALID})
-"""거절은 200 본문이 아니라 422 로 옵니다. 200 에 이 status 가 실리면 계약이 바뀐 것입니다."""
+"""apply(PUT) 의 거절은 200 본문이 아니라 422 로 옵니다. 200 에 이 status 가 실리면 계약이
+바뀐 것입니다. 회수(GET) 는 다릅니다 — APP-549 부터 200 에 실어 옵니다."""
 
 
 class HttpLiveClient(LiveSource, LiveRuns):
@@ -218,12 +224,18 @@ class HttpLiveClient(LiveSource, LiveRuns):
         if terminal is not None:
             return terminal
         body = read_success(
-            response, path, SuccessResponse[RunBody], LiveRecoveryTransientError, _READ_ERROR_CODES
+            response,
+            path,
+            SuccessResponse[RunBody],
+            LiveRecoveryTransientError,
+            _RECOVER_ERROR_CODES,
         ).data
         if body.run_id != run_wire:
             raise LiveContractError(f"{path}: 응답 runId가 요청과 다릅니다")
         if body.status in _REJECTED_STATUSES:
-            raise LiveContractError(f"{path}: HTTP 200 status가 recovery 계약과 다릅니다")
+            if body.rejection_reason is None:
+                raise LiveContractError(f"{path}: 거절된 run 에 rejectionReason 이 없습니다")
+            return ApplyResult(ApplyStatus(body.status), body.rejection_reason)
         return ApplyResult(status=ApplyStatus(body.status))
 
     async def _get(

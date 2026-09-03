@@ -106,7 +106,12 @@ class SnapshotBody(StrictServerBody):
 
 
 class RunBody(StrictServerBody):
-    """apply 와 회수가 같은 모양을 돌려줍니다. 거절된 run 은 200 이 아니라 422 로 옵니다."""
+    """apply 와 회수가 같은 모양을 돌려줍니다.
+
+    apply(PUT) 의 거절은 422 로 옵니다. 회수(GET) 의 거절은 APP-549 부터 200 에
+    `REJECTED_INVALID` 와 `rejectionReason` 을 실어 옵니다. 사유 값 집합은 서버가 늘릴 수 있어
+    enum 으로 못 박지 않습니다.
+    """
 
     run_id: TsidWire
     status: Literal[
@@ -119,3 +124,4 @@ class RunBody(StrictServerBody):
     applied_operation_count: Annotated[NonNegativeInt64Wire, Field(le=7)]
     applied_semantic_unit_count: Annotated[NonNegativeInt64Wire, Field(le=7)]
     applied_at: AwareDatetime | None
+    rejection_reason: str | None = None

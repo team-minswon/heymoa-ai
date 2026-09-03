@@ -21,10 +21,8 @@ type ErrorCodes = Mapping[int, frozenset[str]]
 _TERMINAL_ERROR_STATUSES = {
     (422, "CONTEXT_APPLY_INVALID"): ApplyStatus.REJECTED_INVALID,
 }
-"""거절은 이 짝 하나입니다. 사유는 서버의 run 행과 로그에만 남고 응답에는 안 실립니다.
-
-APP-547 이 회수 응답에 `rejectionReason` 을 더하면 `terminal_result` 가 그 값을 `failure` 로
-옮기는 자리가 됩니다."""
+"""apply(PUT) 의 거절은 이 짝 하나입니다. 회수(GET) 의 거절은 APP-549 부터 200 본문에
+`rejectionReason` 으로 오고, 그것은 `HttpLiveClient.recover_run` 이 읽습니다."""
 
 
 __all__ = [
