@@ -42,3 +42,15 @@
 |---|---|---|
 | P1 blast | BATCH·CHUNK 행이 `segment_ids` 와 `metadata.start_ms` 를 안 써서, 앱만 되돌리면 옛 앱의 검색 시각이 0 이 되고 덮임 판정이 깨져 전량 재임베딩 | **수용.** 삽입 자리에서 값을 이미 쥐고 있어 같이 쓰는 비용이 없다 |
 | P1 blast | REAFFIRM 의 `added_evidence` 를 `evidence_sequences` 에 안 써서, 되돌린 옛 앱의 식별자 순위가 다음 revision 까지 낡는다 | **반려(정책).** 다음 피드 페이지가 스스로 채우는 파생 값이고, 같이 쓰려면 이 PR 이 지운 근거 병합 코드 161줄을 한 배포용으로 되살려야 한다. 저하는 배포가 실패한 순간 진행 중이던 회의에 갇히고 데이터 손실이 아니다 |
+
+## 회차 5 — HEAD `aab5e90` — 범위: 전체(pro-45 대비), 관문
+
+남은 P1·P2: **1 → 0** (반려)
+
+| 등급 | 자리 | 판정 |
+|---|---|---|
+| P2 local | `domain/value_objects/transcript_segment.py` 가 `tsidpy.TSID` 를 직접 import. domain 에 외부 식별자 라이브러리 의존 | **반려.** ① 이 레포가 코드로 굳힌 규칙(`pyproject.toml` import-linter "안쪽 레이어에 프레임워크 금지")은 프레임워크·DB·HTTP 를 막지 값 타입 라이브러리를 막지 않는다. `tsidpy` 는 `uuid` 와 같은 값 타입이다. ② 재현 경로("tsidpy 를 빼고 domain 만 로드")는 존재하지 않는 환경이다. ③ `str` 로 되돌리면 식별자 검증이 생성자 14곳으로 흩어져 이 PR 의 승격(8f8103a)과 반대다 |
+
+남는 것: domain 의 `ledger.py` 는 아직 `segment_id: str` 이라 domain 안에서 둘이 다르다. 통일은 APP-545 뒤 이름·타입 정리 때. 하네스 규칙에 "값 타입 라이브러리는 domain 에 허용" 한 줄을 적는 것도 그때(545 브랜치가 하네스를 고치고 있어 여기서 안 건드린다).
+
+**병합 관문 통과.** 전체 범위 회차에서 P1·P2 0건.
