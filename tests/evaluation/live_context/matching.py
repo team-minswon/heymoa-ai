@@ -40,6 +40,8 @@ class ActualUnit:
     evidence_lines: frozenset[int]
     content: str
     target_ordinal: int | None = None
+    reference_lines: frozenset[int] = frozenset()
+    """앞 맥락을 REFERENCES 로 가리킨 줄입니다. 매칭에는 안 쓰고 비율만 셉니다."""
 
 
 @dataclass(frozen=True, slots=True)

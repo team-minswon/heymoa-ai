@@ -10,6 +10,7 @@ from tests.evaluation.live_context.public_smoke import (
     PublicSmokeBatch,
     PublicSmokeEvaluation,
 )
+from tests.evaluation.live_context.quality import references_summary
 
 __all__ = ["public_smoke_report"]
 
@@ -43,6 +44,10 @@ def public_smoke_report(
         "cases": {
             evaluation.case.name: _evaluation(evaluation) for evaluation in batch.evaluations
         },
+        "references": references_summary(
+            tuple(unit for evaluation in batch.evaluations for unit in evaluation.emitted),
+            sum(evaluation.result.trimmed_references for evaluation in batch.evaluations),
+        ),
         "judge": None if judge_report is None else dict(judge_report),
         "failures": list(failures),
     }
@@ -68,6 +73,7 @@ def _evaluation(evaluation: PublicSmokeEvaluation) -> dict[str, Any]:
             "rawDelta": result.raw_delta_saturated,
             "semanticUnit": result.semantic_unit_saturated,
         },
+        "trimmedReferences": result.trimmed_references,
         "emittedUnits": [_actual(unit) for unit in evaluation.emitted],
         "failures": list(evaluation.failures),
     }
@@ -79,6 +85,7 @@ def _actual(unit: ActualUnit) -> dict[str, Any]:
         "kind": unit.kind,
         "targetOrdinal": unit.target_ordinal,
         "evidenceLines": sorted(unit.evidence_lines),
+        "referenceLines": sorted(unit.reference_lines),
         "content": unit.content,
     }
 

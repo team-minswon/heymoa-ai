@@ -38,6 +38,7 @@ async def test_pinned_live_context_semantic_quality(
                 actual_units(result, case.snapshot.proposals),
                 result.raw_delta_saturated,
                 result.semantic_unit_saturated,
+                result.trimmed_references,
             )
         )
 
@@ -49,6 +50,7 @@ async def test_pinned_live_context_semantic_quality(
     payload = _v2_entry_payload(report.v2_entry)
     record_property("app452_v2_entry", payload)
     print(f"APP452_V2_ENTRY={payload}")
+    print(f"APP554_REFERENCES={json.dumps(report.references, ensure_ascii=False, sort_keys=True)}")
     require_quality(report)
 
 

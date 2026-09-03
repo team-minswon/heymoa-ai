@@ -1,5 +1,5 @@
 from heymoa.application.dto.live import Citation, ClassificationResult, ModelInput, Proposal
-from heymoa.domain.value_objects.change import Operation
+from heymoa.domain.value_objects.change import CitationRole, Operation
 from tests.evaluation.live_context.cases import EvaluationPins
 from tests.evaluation.live_context.matching import ActualUnit
 
@@ -85,13 +85,15 @@ def _actual(
         (u.segment_id.to_string(), u.sequence): number
         for number, u in enumerate((*model_input.window, *model_input.batch), start=1)
     }
+
+    def line_of(item: Citation) -> int:
+        return lines[(item.utterance.segment_id.to_string(), item.utterance.sequence)]
+
     return ActualUnit(
         operation,
         kind,
-        frozenset(
-            lines[(item.utterance.segment_id.to_string(), item.utterance.sequence)]
-            for item in citations
-        ),
+        frozenset(line_of(item) for item in citations if item.role is not CitationRole.REFERENCES),
         content,
         target_ordinal,
+        frozenset(line_of(item) for item in citations if item.role is CitationRole.REFERENCES),
     )
