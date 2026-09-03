@@ -146,6 +146,7 @@ erDiagram
     <ul>
       <li>카운터 <code>heymoa.live_context.shortlist_stale</code> 가 <code>shortlist_unindexed</code> 로, 로그 키 <code>shortlist_stale_excluded</code> 가 <code>shortlist_unindexed</code> 로 바뀝니다. 대시보드 질의를 바꿔야 합니다.</li>
       <li>색인이 모르는 후보를 순위에서 빼던 것을 그만두고 식별자 축으로 세웁니다. 빼면 그 후보를 가리킬 문법이 사라져 CREATE 중복이 났습니다.</li>
+      <li><b>되돌린 앱과의 호환</b>. 배포가 실패해 앱만 되돌아가면 옛 앱이 옛 칸을 읽습니다. 영구히 틀어지는 칸과 값을 이미 쥔 칸은 새 앱이 같이 쓰고, 다음 피드가 채우는 근거 순서는 안 씁니다. 그 순간 진행 중이던 회의의 후보가 다음 revision 까지 선별에서 밀릴 수 있습니다. 경계는 <code>deploy/README.md</code> 에 있습니다.</li>
     </ul>
   </section>
 
