@@ -60,8 +60,7 @@ from heymoa.infrastructure.persistence.checkpoints import (
     create_checkpoint_pool,
     create_checkpointer,
 )
-from heymoa.infrastructure.persistence.engine import create_engine, create_session_factory
-from heymoa.infrastructure.persistence.search.legacy import copy_legacy_chunks
+from heymoa.infrastructure.persistence.engine import create_engine
 from heymoa.infrastructure.policies.loading import Policies, load_policies
 from heymoa.infrastructure.workers.candidate_feed import CandidateFeedWorker
 from heymoa.infrastructure.workers.live_dispatch import LiveDispatchWorker
@@ -119,7 +118,6 @@ async def container(
         checkpointer = create_checkpointer(pool)
         # checkpoint 테이블을 만듭니다. 안 부르면 첫 채팅 요청에서 죽습니다.
         await checkpointer.setup()
-        await _catch_up_legacy_chunks(engine)
         logger.info("조립을 마쳤습니다: db=%s", build_host_of(resolved.database.url))
         tokenizer = TiktokenCodec()
         await _verify_standard(resolved, policy)
@@ -139,18 +137,6 @@ async def container(
         await server.aclose()
         await pool.close()
         await engine.dispose()
-
-
-async def _catch_up_legacy_chunks(engine: AsyncEngine) -> None:
-    """교체 창에 옛 컨테이너가 쓴 chunk 를 따라잡습니다.
-
-    **기동을 막지 않습니다.** 파생 색인이라 실패해도 다음 기동이 다시 시도하고, 그
-    사이에 잃는 것은 옛 회의의 검색 결과뿐입니다. 여기서 죽으면 배포가 통째로 섭니다.
-    """
-    try:
-        await copy_legacy_chunks(create_session_factory(engine))
-    except Exception:  # noqa: BLE001
-        logger.exception("옛 임베딩 표의 조각을 못 옮겼습니다")
 
 
 def _start_prompt_audit(

@@ -23,11 +23,11 @@ class _TokenCodec(Protocol):
 class Retrieved:
     heads: tuple[CandidateHead, ...]
     items: tuple[ShortlistedCandidate, ...]
-    stale_excluded: int = 0
-    """색인이 snapshot 보다 낡아서 이번 cycle 에서 뺀 후보 수입니다.
+    unindexed: int = 0
+    """색인이 아직 모르는 후보 수입니다. 순위에는 섭니다 — 검색 축 없이 식별자 축으로만.
 
-    **상시로 뜨면 피드 주기를 줄여야 한다는 신호입니다.** 빠진 후보를 겨냥한 정정은
-    CREATE 중복으로 새로 섭니다.
+    **상시로 뜨면 피드 주기를 줄여야 한다는 신호입니다.** 검색 축이 비면 이번 발화와
+    닮아서 뽑히는 길이 막혀, 그 후보를 겨냥한 정정이 CREATE 중복으로 새로 섭니다.
     """
 
 
@@ -85,67 +85,61 @@ def retrieve(
     if not candidates:
         return Retrieved((), ())
     indexed = {item.candidate_id: item for item in measured}
-    fresh, stale = _fresh(candidates, indexed)
-    if not fresh:
-        return Retrieved((), (), stale)
-    ranks, channels = _axes(fresh, indexed)
+    ranks, channels = _axes(candidates, indexed)
     fused = sorted(
-        fresh,
+        candidates,
         key=lambda item: (
             -sum(_contribution(rank, item.ordinal) for rank in ranks),
             item.ordinal,
         ),
     )
-    return _select(fused, ranks, channels, tokenizer, policy, stale)
-
-
-def _fresh(
-    candidates: tuple[CandidateHead, ...], indexed: Mapping[Tsid, IndexedCandidate]
-) -> tuple[tuple[CandidateHead, ...], int]:
-    """순위에 세울 후보와, 색인이 **밀려서** 뺀 수를 함께 냅니다.
-
-    빠지는 이유가 둘인데 처방이 반대입니다.
-
-        색인이 밀렸다   snapshot 이 더 최신이거나 색인이 그 후보를 아직 모른다.
-                       낡은 content 로 고른 CORRECT 대상은 apply 에서 죽으므로 빼고,
-                       **셉니다** — 상시로 뜨면 피드 주기를 줄여야 합니다
-        색인이 앞섰다   server 가 이미 닫았는데 snapshot 이 아직 OPEN 으로 싣고 있다.
-                       빼기는 하되 **안 셉니다** — 여기 세면 멀쩡한 lane 을 두고
-                       주기만 깎게 됩니다
-    """
-    fresh: list[CandidateHead] = []
-    stale = 0
-    for head in candidates:
-        measured = indexed.get(head.candidate_id)
-        if measured is None or head.revision > measured.revision:
-            stale += 1
-        elif measured.status is not CandidateStatus.CLOSED:
-            fresh.append(head)
-    return tuple(fresh), stale
+    unindexed = sum(1 for head in candidates if head.candidate_id not in indexed)
+    return _select(fused, ranks, channels, tokenizer, policy, unindexed)
 
 
 def _axes(
-    fresh: tuple[CandidateHead, ...], indexed: Mapping[Tsid, IndexedCandidate]
+    candidates: tuple[CandidateHead, ...], indexed: Mapping[Tsid, IndexedCandidate]
 ) -> tuple[list[dict[int, int]], list[SelectionChannel]]:
-    ranks = [
-        _rank(fresh, lambda item: indexed[item.candidate_id].surface),
-        _rank(fresh, lambda item: float(indexed[item.candidate_id].last_evidence_sequence or 0)),
-    ]
-    channels = [SelectionChannel.SURFACE, SelectionChannel.IDENTIFIER]
+    """축마다 그 축을 잴 수 있는 후보끼리만 세웁니다.
+
+    **색인이 모르는 후보도 식별자 축에는 섭니다.** 검색 축이 없다고 순위에서 빼면 그
+    후보를 겨냥할 문법이 사라져 모델이 CREATE 로 중복을 세웁니다.
+    """
+    ranks = []
+    channels = []
+    surfaced = _measurable(candidates, indexed, lambda item: item.surface)
+    if surfaced:
+        ranks.append(_rank(surfaced, lambda item: indexed[item.candidate_id].surface))
+        channels.append(SelectionChannel.SURFACE)
+    ranks.append(_rank(candidates, lambda item: float(item.last_evidence_sequence)))
+    channels.append(SelectionChannel.IDENTIFIER)
     # **임베딩이 있는 후보끼리만 세웁니다.** 임베딩은 cycle 밖에서 채워지므로 방금 생긴
     # 후보에 아직 없는 것이 정상입니다. 그것까지 세우면 재지도 않은 축이 순위를 바꿉니다.
-    embedded = tuple(item for item in fresh if indexed[item.candidate_id].semantic is not None)
+    embedded = _measurable(candidates, indexed, lambda item: item.semantic)
     if embedded:
         ranks.append(_rank(embedded, lambda item: indexed[item.candidate_id].semantic or 0.0))
         channels.append(SelectionChannel.SEMANTIC)
     # **의미 축의 하위 경로입니다.** 후보 본문이 아니라 그 후보를 낳은 **배치**가 지금
     # 발화와 얼마나 닮았는가를 봅니다 — AMEND 로 content 가 바뀌어 표면형·의미 축에 안
     # 걸리는 후보가 여기서 돌아옵니다. 축 이름은 안 늘립니다.
-    revived = tuple(item for item in fresh if indexed[item.candidate_id].revival_place is not None)
+    revived = _measurable(candidates, indexed, lambda item: item.revival_place)
     if revived:
         ranks.append(_rank(revived, lambda item: -_revival(indexed[item.candidate_id])))
         channels.append(SelectionChannel.SEMANTIC)
     return ranks, channels
+
+
+def _measurable(
+    candidates: tuple[CandidateHead, ...],
+    indexed: Mapping[Tsid, IndexedCandidate],
+    axis: Callable[[IndexedCandidate], float | None],
+) -> tuple[CandidateHead, ...]:
+    """그 축의 값이 있는 후보만 냅니다."""
+    return tuple(
+        head
+        for head in candidates
+        if (measured := indexed.get(head.candidate_id)) is not None and axis(measured) is not None
+    )
 
 
 def _revival(measured: IndexedCandidate) -> float:
@@ -173,7 +167,7 @@ def _select(
     channels: list[SelectionChannel],
     tokenizer: _TokenCodec,
     policy: ClassificationPolicy,
-    stale: int,
+    unindexed: int,
 ) -> Retrieved:
     """토큰 예산을 넘는 후보는 절단하지 않고 건너뜁니다 (spec)."""
     selected: list[CandidateHead] = []
@@ -194,4 +188,4 @@ def _select(
         token_count += size
         if len(selected) == policy.max_shortlist_items:
             break
-    return Retrieved(tuple(selected), tuple(items), stale)
+    return Retrieved(tuple(selected), tuple(items), unindexed)

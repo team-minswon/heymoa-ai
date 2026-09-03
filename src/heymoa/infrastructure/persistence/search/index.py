@@ -4,21 +4,25 @@ from sqlalchemy import delete, text
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from heymoa.application.interfaces.transcript_search import TranscriptIndex
-from heymoa.domain.value_objects.transcript_chunk import TranscriptChunk
-from heymoa.domain.value_objects.transcript_unit import UnitKind
-from heymoa.infrastructure.persistence.search.rows import Embeddings, TranscriptUnitRow
+from heymoa.domain.value_objects.transcript_unit import TranscriptUnit
+from heymoa.domain.value_objects.unit_kind import UnitKind
+from heymoa.infrastructure.persistence.search.embeddings import Embeddings
+from heymoa.infrastructure.persistence.search.rows import (
+    TranscriptUnitRecord,
+    TranscriptUnitSegmentRecord,
+)
 
 __all__ = ["PgTranscriptIndex"]
 
 _SEGMENT_COVERAGE = text(
     """
     WITH batch AS (
-        SELECT segment_ids, embedding FROM transcript_units
+        SELECT id, embedding FROM transcript_units
         WHERE note_id = :note_id AND kind = :kind
     )
     SELECT
-        (SELECT COALESCE(array_agg(DISTINCT covered ORDER BY covered), ARRAY[]::text[])
-         FROM batch, unnest(batch.segment_ids) AS covered)
+        (SELECT COALESCE(array_agg(DISTINCT s.segment_id::text ORDER BY s.segment_id::text), ARRAY[]::text[])
+         FROM transcript_unit_segments s JOIN batch ON batch.id = s.unit_id)
         = (SELECT COALESCE(array_agg(DISTINCT wanted ORDER BY wanted), ARRAY[]::text[])
            FROM unnest(CAST(:segment_ids AS text[])) AS wanted)
         AND NOT EXISTS (SELECT 1 FROM batch WHERE embedding IS NULL)
@@ -26,7 +30,7 @@ _SEGMENT_COVERAGE = text(
 )
 """배치가 이 전사를 그대로 덮었는가입니다. **조건은 둘뿐입니다.**
 
-    집합 동등    BATCH 행들의 `segment_ids` 합집합 == 지금 전사의 `segment_id` 집합
+    집합 동등    BATCH 행 발화들의 `segment_id` 합집합 == 지금 전사의 `segment_id` 집합
     임베딩 완비  모든 BATCH 행의 `embedding` 이 채워져 있다
 
 **부분집합도 상위집합도 거짓입니다.** 모자라면 구멍(복구 경로로 끝난 배치는 행을 안
@@ -41,6 +45,37 @@ _SEGMENT_COVERAGE = text(
 임베딩이 비면 벡터 lane 이 `embedding IS NOT NULL` 로 걸러 그 회의가 의미 검색에서
 빕니다 — BATCH 행은 임베딩 없이 먼저 서므로(마지막 apply 직후) 따로 봐야 합니다.
 """
+
+
+def _unit(
+    note_id: str, chunk: TranscriptUnit, vector: list[float], model: str
+) -> TranscriptUnitRecord:
+    return TranscriptUnitRecord(
+        note_id=note_id,
+        kind=UnitKind.CHUNK.value,
+        from_sequence=None,
+        to_sequence=None,
+        text=chunk.text,
+        start_ms=chunk.start_ms,
+        embedding=vector,
+        embedding_model=model,
+        embedding_status="EMBEDDED",
+        candidate_ids=[],
+        # 옛 앱이 읽는 칸입니다 (`deploy/README.md` 되돌린 앱과의 호환).
+        attributes={} if chunk.start_ms is None else {"start_ms": chunk.start_ms},
+        segment_ids=[str(segment.segment_id) for segment in chunk.segments],
+        segments=[
+            TranscriptUnitSegmentRecord(
+                ordinal=ordinal,
+                segment_id=str(segment.segment_id),
+                # 분석 lane 의 전사에는 sequence 가 없습니다.
+                sequence=None,
+                text=segment.text,
+                start_ms=segment.start_ms,
+            )
+            for ordinal, segment in enumerate(chunk.segments, start=1)
+        ],
+    )
 
 
 class PgTranscriptIndex(TranscriptIndex):
@@ -65,7 +100,7 @@ class PgTranscriptIndex(TranscriptIndex):
             )
         return bool(covered)
 
-    async def reindex(self, note_id: str, chunks: Sequence[TranscriptChunk]) -> None:
+    async def reindex(self, note_id: str, chunks: Sequence[TranscriptUnit]) -> None:
         vectors = (
             await self._embeddings.aembed_documents([chunk.text for chunk in chunks])
             if chunks
@@ -81,22 +116,9 @@ class PgTranscriptIndex(TranscriptIndex):
             # 같은 말이 두 벌 검색됩니다 — 회의가 끝난 시점이라 그 행을 읽을 실시간
             # 소비자도 없습니다.
             await session.execute(
-                delete(TranscriptUnitRow).where(TranscriptUnitRow.note_id == note_id)
+                delete(TranscriptUnitRecord).where(TranscriptUnitRecord.note_id == note_id)
             )
-            session.add_all(
-                TranscriptUnitRow(
-                    note_id=note_id,
-                    kind=UnitKind.CHUNK.value,
-                    # 분석 lane 의 전사에는 sequence 가 없고, 커터는 발화 경계와 무관하게
-                    # 자릅니다. 정본 연결은 이 lane 에서 비어 있습니다.
-                    segment_ids=[],
-                    from_sequence=None,
-                    to_sequence=None,
-                    text=chunk.text,
-                    embedding=vector,
-                    candidate_ids=[],
-                    attributes={"chunk_index": chunk.index, "start_ms": chunk.start_ms},
-                )
-                for chunk, vector in zip(chunks, vectors, strict=True)
-            )
+            for chunk, vector in zip(chunks, vectors, strict=True):
+                session.add(_unit(note_id, chunk, vector, self._embeddings.model))
+            await session.flush()
             await session.commit()

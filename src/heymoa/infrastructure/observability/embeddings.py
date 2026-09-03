@@ -84,7 +84,7 @@ class MeasuredEmbeddings:
         monotonic: Callable[[], float] = time.perf_counter,
     ) -> None:
         self._inner = inner
-        self._model = model
+        self.model = model
         self._size_of = size_of
         self._use = use or EmbeddingUse()
         self._monotonic = monotonic
@@ -113,7 +113,7 @@ class MeasuredEmbeddings:
         finally:
             self._use.record(
                 kind=kind,
-                model=self._model,
+                model=self.model,
                 texts=len(texts),
                 tokens=self._count(texts),
                 elapsed_ms=round((self._monotonic() - started) * 1000),

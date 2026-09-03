@@ -4,7 +4,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from heymoa.application.identifiers.tsid import Tsid, parse_tsid
 from heymoa.application.interfaces.live.feed import FeedPosition, LiveFeedProgress
 from heymoa.domain.value_objects.live_dispatch import LaneStatus
-from heymoa.infrastructure.persistence.live_context.rows import LiveContextProgressRow
+from heymoa.infrastructure.persistence.live_context.rows import LiveContextProgressRecord
 from heymoa.infrastructure.persistence.live_context.statements import lane_upsert
 
 __all__ = ["PgLiveFeedProgress"]
@@ -25,16 +25,16 @@ class PgLiveFeedProgress(LiveFeedProgress):
         """
         statement = (
             select(
-                LiveContextProgressRow.note_id,
-                LiveContextProgressRow.feed_cursor,
-                LiveContextProgressRow.boundary_sequence,
-                LiveContextProgressRow.watermark_sequence,
+                LiveContextProgressRecord.note_id,
+                LiveContextProgressRecord.feed_cursor,
+                LiveContextProgressRecord.boundary_sequence,
+                LiveContextProgressRecord.watermark_sequence,
             )
             .where(
-                LiveContextProgressRow.lane_status == LaneStatus.ACTIVE.value,
-                LiveContextProgressRow.feed_stopped.is_(False),
+                LiveContextProgressRecord.lane_status == LaneStatus.ACTIVE.value,
+                LiveContextProgressRecord.feed_stopped.is_(False),
             )
-            .order_by(LiveContextProgressRow.note_id)
+            .order_by(LiveContextProgressRecord.note_id)
         )
         async with self._session_factory() as session:
             rows = (await session.execute(statement)).all()
@@ -59,8 +59,8 @@ class PgLiveFeedProgress(LiveFeedProgress):
 
     async def _update(self, note_id: Tsid, **values: object) -> None:
         statement = (
-            update(LiveContextProgressRow)
-            .where(LiveContextProgressRow.note_id == str(note_id))
+            update(LiveContextProgressRecord)
+            .where(LiveContextProgressRecord.note_id == str(note_id))
             .values(**values)
         )
         async with self._session_factory() as session, session.begin():

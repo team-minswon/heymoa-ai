@@ -4,7 +4,7 @@ from dataclasses import dataclass
 
 from heymoa.application.policies.retrieval import RetrievalChannel
 from heymoa.domain.value_objects.search import NoteScope, SearchHit
-from heymoa.domain.value_objects.transcript_chunk import TranscriptChunk
+from heymoa.domain.value_objects.transcript_unit import TranscriptUnit
 
 __all__ = ["RetrievedHit", "TextMeasure", "TranscriptIndex", "TranscriptSearch"]
 
@@ -30,7 +30,7 @@ class TranscriptIndex(ABC):
     """레인이 여럿이어도 색인은 하나입니다. 합쳐 두면 레인마다 같은 조각을 다시 씁니다."""
 
     @abstractmethod
-    async def reindex(self, note_id: str, chunks: Sequence[TranscriptChunk]) -> None:
+    async def reindex(self, note_id: str, chunks: Sequence[TranscriptUnit]) -> None:
         """이 노트의 단위를 커터 조각으로 통째로 갈아끼웁니다. 빈 목록이면 지웁니다.
 
         **실시간 lane 이 남긴 단위도 지웁니다.** 여기 오는 것은 그 단위가 전사를 다 못
@@ -41,7 +41,7 @@ class TranscriptIndex(ABC):
     async def covered_by_live(self, note_id: str, segment_ids: Sequence[str]) -> bool:
         """실시간 lane 의 배치가 이 전사를 **그대로** 덮었나입니다. 조건은 둘입니다.
 
-            집합 동등    배치들의 `segment_ids` 합집합 == 넘긴 `segment_ids` 집합
+            집합 동등    배치 발화들의 `segment_id` 합집합 == 넘긴 `segment_ids` 집합
             임베딩 완비  모든 배치 행의 임베딩이 채워져 있다
 
         **부분집합도 상위집합도 거짓입니다.** 모자라면 구멍이나 꼬리가 빠진 것이고,

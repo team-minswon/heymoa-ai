@@ -7,6 +7,7 @@
 
 import re
 
+from heymoa.application.identifiers.tsid import parse_tsid
 from heymoa.application.policies.classification import ClassificationPolicy
 from heymoa.domain.entities.transcript import Transcript, TranscriptSegment
 from heymoa.domain.value_objects.speaker_state import SpeakerState
@@ -90,7 +91,11 @@ def test_프롬프트가_말하는_전사_형식이_실제_렌더와_같다() ->
         Transcript(
             segments=(
                 TranscriptSegment(
-                    segment_id="01JSEG", text="발화", start_ms=0, end_ms=1000, speaker="화자"
+                    segment_id=parse_tsid("01JSEG0000001"),
+                    text="발화",
+                    start_ms=0,
+                    end_ms=1000,
+                    speaker="화자",
                 ),
             )
         )

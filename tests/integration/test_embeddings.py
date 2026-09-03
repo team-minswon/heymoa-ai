@@ -13,6 +13,7 @@ import pytest
 from sqlalchemy import create_engine, func, select, text
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
+from heymoa.application.identifiers.tsid import parse_tsid
 from heymoa.application.services.transcript_indexing import TranscriptIndexingService
 from heymoa.domain.entities.transcript import Transcript, TranscriptSegment
 from heymoa.infrastructure.llm.measure import TiktokenMeasure
@@ -20,7 +21,7 @@ from heymoa.infrastructure.persistence.engine import create_engine as create_asy
 from heymoa.infrastructure.persistence.engine import create_session_factory
 from heymoa.infrastructure.persistence.search import (
     PgTranscriptIndex,
-    TranscriptUnitRow,
+    TranscriptUnitRecord,
 )
 from heymoa.infrastructure.policies.loading import load_policies
 from tests.doubles.assembly import FakeEmbeddings
@@ -38,7 +39,7 @@ OTHER_NOTE = "0NOTE00000002"
 def embeddings_db(schema: str) -> Iterator[str]:
     engine = create_engine(schema)
     with engine.begin() as conn:
-        conn.execute(text("TRUNCATE transcript_units"))
+        conn.execute(text("TRUNCATE transcript_units CASCADE"))
     engine.dispose()
     yield schema
 
@@ -63,8 +64,8 @@ async def _count(factory: async_sessionmaker[AsyncSession], note_id: str) -> int
         return (
             await session.scalar(
                 select(func.count())
-                .select_from(TranscriptUnitRow)
-                .where(TranscriptUnitRow.note_id == note_id)
+                .select_from(TranscriptUnitRecord)
+                .where(TranscriptUnitRecord.note_id == note_id)
             )
             or 0
         )
@@ -78,7 +79,7 @@ def _segments(count: int, prefix: str = "발화") -> tuple[TranscriptSegment, ..
     # 한 세그먼트가 약 120토큰이라 다섯이면 500을 넘어 청크가 갈립니다.
     return tuple(
         TranscriptSegment(
-            segment_id=f"01JSEG{i:07d}",
+            segment_id=parse_tsid(f"01JSEG{i:07d}"),
             text=f"{prefix}{i}번입니다 " + "가나다라마바사아자차" * 10,
             start_ms=i * 1000,
             end_ms=i * 1000 + 900,
@@ -96,6 +97,43 @@ async def test_분석이_끝나면_임베딩이_쌓인다(
 
     assert chunks > 1, "여덟 세그먼트면 500토큰을 넘어 청크가 갈려야 합니다"
     assert await _count(factory, NOTE_ID) == chunks
+
+
+async def test_분석이_만든_CHUNK에_임베딩_모델이_남는다(
+    factory: async_sessionmaker[AsyncSession],
+) -> None:
+    """모델을 바꾸는 날 어느 행을 다시 색인할지는 이 칸으로 가립니다."""
+    index = _indexing(factory)
+
+    chunks = await index(NOTE_ID, _transcript(8))
+
+    async with factory() as session:
+        with_model = await session.scalar(
+            text(
+                "SELECT count(*) FROM transcript_units"
+                " WHERE note_id = :note_id AND embedding_model IS NOT NULL"
+            ),
+            {"note_id": NOTE_ID},
+        )
+    assert with_model == chunks
+
+
+async def test_CHUNK도_되돌린_옛_앱이_읽는_칸을_채운다(
+    factory: async_sessionmaker[AsyncSession],
+) -> None:
+    index = _indexing(factory)
+
+    chunks = await index(NOTE_ID, _transcript(8))
+
+    async with factory() as session:
+        filled = await session.scalar(
+            text(
+                "SELECT count(*) FROM transcript_units WHERE note_id = :note_id"
+                " AND cardinality(segment_ids) > 0 AND metadata ? 'start_ms'"
+            ),
+            {"note_id": NOTE_ID},
+        )
+    assert filled == chunks
 
 
 async def test_같은_분석을_두_번_돌려도_행이_안_늘어난다(
@@ -151,7 +189,7 @@ async def test_전사가_비면_행이_남지_않는다(
     assert len(embeddings.batches) == 1
 
 
-async def test_청크_시각과_번호가_그대로_저장된다(
+async def test_청크_시각과_발화가_그대로_저장된다(
     factory: async_sessionmaker[AsyncSession], embeddings_db: str
 ) -> None:
     """검색 결과가 "언제 나온 얘기인가"를 답하는 값입니다."""
@@ -162,18 +200,18 @@ async def test_청크_시각과_번호가_그대로_저장된다(
     with engine.begin() as conn:
         rows = conn.execute(
             text(
-                "SELECT CAST(metadata->>'chunk_index' AS int),"
-                " CAST(metadata->>'start_ms' AS bigint)"
-                " FROM transcript_units WHERE note_id = :n"
-                " ORDER BY CAST(metadata->>'chunk_index' AS int)"
+                "SELECT u.start_ms, count(s.id)"
+                " FROM transcript_units u"
+                " JOIN transcript_unit_segments s ON s.unit_id = u.id"
+                " WHERE u.note_id = :n GROUP BY u.id, u.start_ms ORDER BY u.id"
             ),
             {"n": NOTE_ID},
         ).fetchall()
     engine.dispose()
 
-    assert [r[0] for r in rows] == list(range(len(rows)))
-    assert rows[0][1] == 0
-    assert rows[1][1] > 0
+    assert rows[0][0] == 0
+    assert rows[1][0] > 0
+    assert all(r[1] > 0 for r in rows)
 
 
 async def test_앱이_색인을_분석에_실제로_문다(embeddings_db: str) -> None:
@@ -214,7 +252,7 @@ async def test_앱이_색인을_분석에_실제로_문다(embeddings_db: str) -
                     "callbackUrl": "http://server/internal/v1/callbacks/analyses/0K9GVJT2C4Q19",
                     "segments": [
                         {
-                            "segmentId": s.segment_id,
+                            "segmentId": str(s.segment_id),
                             "text": s.text,
                             "startMs": s.start_ms,
                             "endMs": s.end_ms,

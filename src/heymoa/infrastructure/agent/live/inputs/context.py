@@ -5,7 +5,7 @@ from unicodedata import normalize
 from heymoa.application.dto.live_context import (
     ClassificationSnapshot,
     RenderedLine,
-    TranscriptSegment,
+    SnapshotSegment,
 )
 from heymoa.application.interfaces.live.tokenizer import TokenCodec
 from heymoa.domain.value_objects.live_context import LineSource
@@ -22,7 +22,7 @@ class RenderedContext:
 
 @dataclass(frozen=True, slots=True)
 class _WindowLine:
-    segment: TranscriptSegment
+    segment: SnapshotSegment
     text: str
     start_offset: int
     end_offset: int
@@ -59,7 +59,7 @@ def build_context(
 
 
 def _build_window_lines(
-    before_sequence: tuple[TranscriptSegment, ...],
+    before_sequence: tuple[SnapshotSegment, ...],
     tokenizer: TokenCodec,
     max_window_tokens: int,
 ) -> tuple[_WindowLine, ...]:

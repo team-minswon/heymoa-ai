@@ -260,7 +260,7 @@ def test_shortlist를_축별로_세고_제외_건수를_따로_남긴다(caplog:
             DispatchNoteReport(
                 parse_tsid("0K9GVJT2C4Q2A"),
                 shortlist=ShortlistReport(
-                    size=3, stale_excluded=2, channels=(("IDENTIFIER", 1), ("SURFACE", 2))
+                    size=3, unindexed=2, channels=(("IDENTIFIER", 1), ("SURFACE", 2))
                 ),
             ),
         )
@@ -282,11 +282,11 @@ def test_신선도_제외_건수를_지표로_낸다() -> None:
         (
             DispatchNoteReport(
                 parse_tsid("0K9GVJT2C4Q2A"),
-                shortlist=ShortlistReport(size=0, stale_excluded=5, channels=()),
+                shortlist=ShortlistReport(size=0, unindexed=5, channels=()),
             ),
         )
     )
 
     observer.report(report)
 
-    assert meter.counters["heymoa.live_context.shortlist_stale"].calls == [(5, {})]
+    assert meter.counters["heymoa.live_context.shortlist_unindexed"].calls == [(5, {})]

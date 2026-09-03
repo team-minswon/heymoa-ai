@@ -9,8 +9,8 @@ from heymoa.domain.value_objects.live_dispatch import AttemptStatus, LaneStatus
 from heymoa.infrastructure.persistence.live_context.ledger import lock_attempt, lock_ledger
 from heymoa.infrastructure.persistence.live_context.reconciliation import reconcile
 from heymoa.infrastructure.persistence.live_context.rows import (
-    LiveContextAttemptRow,
-    LiveContextProgressRow,
+    LiveContextAttemptRecord,
+    LiveContextProgressRecord,
 )
 from heymoa.infrastructure.persistence.live_context.statements import (
     attempt_row,
@@ -45,25 +45,25 @@ class PgLiveProgressRepository(LiveProgressRepository):
 
     async def get(self, note_id: Tsid) -> LiveProgress | None:
         async with self._session_factory() as session:
-            row = await session.get(LiveContextProgressRow, str(note_id))
+            row = await session.get(LiveContextProgressRecord, str(note_id))
         return None if row is None else to_progress(row)
 
     async def state(self, note_id: Tsid) -> LiveNoteState:
         # attempt 는 `save_prepared` 가 progress 를 먼저 세우므로 progress 없이는 없습니다.
         # 그래서 progress 를 왼쪽에 두고 한 번에 읽습니다.
         statement = (
-            select(LiveContextProgressRow, LiveContextAttemptRow)
-            .select_from(LiveContextProgressRow)
+            select(LiveContextProgressRecord, LiveContextAttemptRecord)
+            .select_from(LiveContextProgressRecord)
             .outerjoin(
-                LiveContextAttemptRow,
+                LiveContextAttemptRecord,
                 and_(
-                    LiveContextAttemptRow.note_id == LiveContextProgressRow.note_id,
-                    LiveContextAttemptRow.status.in_(
+                    LiveContextAttemptRecord.note_id == LiveContextProgressRecord.note_id,
+                    LiveContextAttemptRecord.status.in_(
                         status.value for status in UNRESOLVED_STATUSES
                     ),
                 ),
             )
-            .where(LiveContextProgressRow.note_id == str(note_id))
+            .where(LiveContextProgressRecord.note_id == str(note_id))
         )
         async with self._session_factory() as session:
             row = (await session.execute(statement)).first()
@@ -83,27 +83,27 @@ class PgLiveProgressRepository(LiveProgressRepository):
         `ix_live_context_progress_pending`, 미해결 시도는 `uq_live_context_attempts_unresolved_note`.
         `live_context_progress` 는 영구 보존이라 이 차이가 끝난 회의 수만큼 벌어집니다.
         """
-        active = LiveContextProgressRow.lane_status == LaneStatus.ACTIVE.value
-        behind = select(LiveContextProgressRow.note_id).where(
+        active = LiveContextProgressRecord.lane_status == LaneStatus.ACTIVE.value
+        behind = select(LiveContextProgressRecord.note_id).where(
             active,
             or_(
-                LiveContextProgressRow.boundary_sequence.is_(None),
-                LiveContextProgressRow.watermark_sequence
-                < LiveContextProgressRow.boundary_sequence,
+                LiveContextProgressRecord.boundary_sequence.is_(None),
+                LiveContextProgressRecord.watermark_sequence
+                < LiveContextProgressRecord.boundary_sequence,
             ),
         )
         unresolved = (
-            select(LiveContextProgressRow.note_id)
+            select(LiveContextProgressRecord.note_id)
             .join(
-                LiveContextAttemptRow,
-                LiveContextAttemptRow.note_id == LiveContextProgressRow.note_id,
+                LiveContextAttemptRecord,
+                LiveContextAttemptRecord.note_id == LiveContextProgressRecord.note_id,
             )
             .where(
                 active,
-                LiveContextAttemptRow.status.in_(status.value for status in UNRESOLVED_STATUSES),
+                LiveContextAttemptRecord.status.in_(status.value for status in UNRESOLVED_STATUSES),
             )
         )
-        statement = behind.union(unresolved).order_by(LiveContextProgressRow.note_id)
+        statement = behind.union(unresolved).order_by(LiveContextProgressRecord.note_id)
         async with self._session_factory() as session:
             note_ids = (await session.scalars(statement)).all()
         return tuple(parse_tsid(note_id) for note_id in note_ids)
@@ -128,8 +128,8 @@ class PgLiveProgressRepository(LiveProgressRepository):
     async def resume_lane(self, note_id: Tsid) -> LiveProgress:
         async with self._session_factory() as session, session.begin():
             row = await session.scalar(
-                select(LiveContextProgressRow)
-                .where(LiveContextProgressRow.note_id == str(note_id))
+                select(LiveContextProgressRecord)
+                .where(LiveContextProgressRecord.note_id == str(note_id))
                 .with_for_update()
             )
             if row is None:
@@ -141,19 +141,19 @@ class PgLiveProgressRepository(LiveProgressRepository):
 
     async def resume_auth_blocked(self) -> tuple[Tsid, ...]:
         statement = (
-            update(LiveContextProgressRow)
-            .where(LiveContextProgressRow.lane_status == LaneStatus.BLOCKED_AUTH.value)
+            update(LiveContextProgressRecord)
+            .where(LiveContextProgressRecord.lane_status == LaneStatus.BLOCKED_AUTH.value)
             .values(lane_status=LaneStatus.ACTIVE.value, lane_failure=None)
-            .returning(LiveContextProgressRow.note_id)
+            .returning(LiveContextProgressRecord.note_id)
         )
         async with self._session_factory() as session, session.begin():
             note_ids = (await session.scalars(statement)).all()
         return tuple(parse_tsid(note_id) for note_id in note_ids)
 
     async def unresolved(self, note_id: Tsid) -> PreparedAttempt | None:
-        statement = select(LiveContextAttemptRow).where(
-            LiveContextAttemptRow.note_id == str(note_id),
-            LiveContextAttemptRow.status.in_(status.value for status in UNRESOLVED_STATUSES),
+        statement = select(LiveContextAttemptRecord).where(
+            LiveContextAttemptRecord.note_id == str(note_id),
+            LiveContextAttemptRecord.status.in_(status.value for status in UNRESOLVED_STATUSES),
         )
         async with self._session_factory() as session:
             row = await session.scalar(statement)
@@ -227,7 +227,7 @@ class PgLiveProgressRepository(LiveProgressRepository):
             await reconcile(session, transition)
 
 
-def _can_promote(row: LiveContextAttemptRow, attempt: PreparedAttempt) -> bool:
+def _can_promote(row: LiveContextAttemptRecord, attempt: PreparedAttempt) -> bool:
     return (
         row.status == AttemptStatus.RETRYABLE_FAILURE.value
         and same_identity(row, attempt)
@@ -235,7 +235,7 @@ def _can_promote(row: LiveContextAttemptRow, attempt: PreparedAttempt) -> bool:
     )
 
 
-def _promote(row: LiveContextAttemptRow, attempt: PreparedAttempt) -> None:
+def _promote(row: LiveContextAttemptRecord, attempt: PreparedAttempt) -> None:
     row.snapshot_key = attempt.snapshot_key
     row.payload = attempt.payload
     row.payload_hash = attempt.payload_hash
@@ -244,7 +244,7 @@ def _promote(row: LiveContextAttemptRow, attempt: PreparedAttempt) -> None:
 
 
 def _validate_commit(
-    row: LiveContextAttemptRow,
+    row: LiveContextAttemptRecord,
     attempt: PreparedAttempt,
     status: AttemptStatus,
     failure: str | None,
@@ -260,8 +260,8 @@ def _validate_commit(
 
 async def _apply_commit(
     session: AsyncSession,
-    row: LiveContextAttemptRow,
-    progress: LiveContextProgressRow,
+    row: LiveContextAttemptRecord,
+    progress: LiveContextProgressRecord,
     attempt: PreparedAttempt,
     status: AttemptStatus,
     failure: str | None,

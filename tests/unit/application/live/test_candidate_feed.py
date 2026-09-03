@@ -6,7 +6,6 @@
 
 import logging
 from collections.abc import Sequence
-from dataclasses import replace
 from typing import Any
 
 import pytest
@@ -21,7 +20,6 @@ from heymoa.application.identifiers.tsid import Tsid, parse_tsid
 from heymoa.application.interfaces.context_index import (
     ContextIndex,
     EmbeddingFill,
-    EvidenceAddition,
 )
 from heymoa.application.interfaces.live.errors import (
     LiveAuthError,
@@ -138,7 +136,6 @@ class _FakeIndex(ContextIndex):
     ) -> None:
         self._pending = pending
         self.upserts: list[FeedRevision] = []
-        self.additions: list[EvidenceAddition] = []
         self._embedded = embedded
         self.events = events if events is not None else []
         self._upsert_error = upsert_error
@@ -149,9 +146,6 @@ class _FakeIndex(ContextIndex):
         if self._upsert_error is not None:
             raise self._upsert_error
         self.upserts.extend(revisions)
-
-    async def add_evidence(self, note_id: Tsid, additions: Sequence[EvidenceAddition]) -> None:
-        self.additions.extend(additions)
 
     async def fill_embeddings(self, note_id: Tsid, limit: int) -> EmbeddingFill:
         if self._fill_error is not None:
@@ -232,17 +226,6 @@ async def test_받은_revision을_색인에_넘깁니다() -> None:
     assert index.upserts == [_revision()]
 
 
-async def test_REAFFIRM이_더한_근거를_그_revision에_붙입니다() -> None:
-    index = _FakeIndex()
-    feed = _ScriptedFeed([CandidateOperationPage((_reaffirm("1"),))])
-
-    await _service(feed, _FakeCursors([FeedPosition(NOTE, None)]), index).tick()
-
-    assert index.additions == [
-        EvidenceAddition(CANDIDATE, 1, (FeedEvidence(SEGMENT, 9, EvidenceRole.SUPPORTS),))
-    ]
-
-
 async def test_한_회의의_피드_실패가_다른_회의를_안_막습니다() -> None:
     other = parse_tsid("0K9GVJT2C4Q2D")
     feed = _ScriptedFeed([LiveRetryableError("server 5xx"), _page("1")])
@@ -283,20 +266,6 @@ async def test_페이지_도중에_끊겨도_직전_페이지_커서는_남습�
     await _service(feed, cursors).tick()
 
     assert cursors.saved == [(NOTE, str(PAGE_LIMIT))]
-
-
-async def test_대상_revision이_없는_REAFFIRM은_근거를_안_붙입니다() -> None:
-    """어느 revision 에 붙일지 모르는 근거는 색인에 넣을 자리가 없습니다."""
-    index = _FakeIndex()
-    orphan = replace(_reaffirm("1"), added_evidence_revision=None)
-
-    await _service(
-        _ScriptedFeed([CandidateOperationPage((orphan,))]),
-        _FakeCursors([FeedPosition(NOTE, None)]),
-        index,
-    ).tick()
-
-    assert index.additions == []
 
 
 async def test_임베딩_채우기_실패도_주기를_안_끊습니다() -> None:

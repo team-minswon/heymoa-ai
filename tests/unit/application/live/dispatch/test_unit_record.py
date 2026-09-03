@@ -6,7 +6,7 @@ from tests.unit.application.live.dispatch.fakes import *
 
 import logging
 
-from heymoa.application.dto.live_context import TranscriptSegment
+from heymoa.application.dto.live_context import SnapshotSegment
 from heymoa.application.interfaces.transcript_units import BatchUnit
 from tests.factories.policies import LANE
 from tests.unit.application.live.dispatch.fix.deadline_helpers import (
@@ -21,7 +21,7 @@ def _batched_snapshot() -> ClassificationSnapshot:
     return replace(
         _snapshot(),
         batch=(
-            TranscriptSegment(
+            SnapshotSegment(
                 segment_id=SEGMENT, sequence=1, text="금요일에 배포합니다", started_at_ms=1500
             ),
         ),
@@ -42,8 +42,14 @@ async def test_apply가_적용되면_그_구간을_표준_단위로_남깁니다
             run_key=RUN.to_string(),
             from_sequence=1,
             to_sequence=1,
-            segment_ids=(SEGMENT,),
-            text="금요일에 배포합니다",
+            segments=(
+                SnapshotSegment(
+                    segment_id=SEGMENT,
+                    sequence=1,
+                    text="금요일에 배포합니다",
+                    started_at_ms=1500,
+                ),
+            ),
             start_ms=1500,
         )
     ]

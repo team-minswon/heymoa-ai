@@ -21,7 +21,7 @@ from heymoa.application.interfaces.context_index import (
 from heymoa.application.interfaces.locking import SingleFlight
 from heymoa.domain.entities.analysis import AnalysisResult
 from heymoa.domain.exceptions import ContextUnavailableError
-from heymoa.domain.value_objects.transcript_chunk import TranscriptChunk
+from heymoa.domain.value_objects.transcript_unit import TranscriptUnit
 from heymoa.infrastructure.llm.prompts import PromptSource, ResolvedPrompt
 
 __all__ = [
@@ -78,7 +78,7 @@ class Search:
         self.live_covered = False
         """참이면 실시간 단위가 전사를 전부 덮은 회의입니다 — 커터가 안 돕니다."""
         self.coverage_asked: list[tuple[str, tuple[str, ...]]] = []
-        self.calls: list[tuple[str, tuple[TranscriptChunk, ...]]] = []
+        self.calls: list[tuple[str, tuple[TranscriptUnit, ...]]] = []
 
     @property
     def indexed(self) -> bool:
@@ -92,7 +92,7 @@ class Search:
         self.coverage_asked.append((note_id, tuple(segment_ids)))
         return self.live_covered
 
-    async def reindex(self, note_id: str, chunks: Sequence[TranscriptChunk]) -> None:
+    async def reindex(self, note_id: str, chunks: Sequence[TranscriptUnit]) -> None:
         if self.blocking is not None:
             await self.blocking.block()
         if self.breaks:
@@ -196,13 +196,6 @@ class SnapshotShortlistIndex(ShortlistIndex):
     async def measure(self, probe: ShortlistProbe) -> tuple[IndexedCandidate, ...]:
         self.probes.append(probe)
         return tuple(
-            IndexedCandidate(
-                candidate_id=head.candidate_id,
-                revision=head.revision,
-                status=head.status,
-                surface=0.0,
-                semantic=None,
-                last_evidence_sequence=head.last_evidence_sequence,
-            )
+            IndexedCandidate(candidate_id=head.candidate_id, surface=0.0, semantic=None)
             for head in self._by_note.get(probe.note_id, self._fallback)
         )

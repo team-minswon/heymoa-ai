@@ -7,7 +7,7 @@ from heymoa.application import dto
 from heymoa.application.dto.live_context import (
     CandidateHead,
     ClassificationSnapshot,
-    TranscriptSegment,
+    SnapshotSegment,
     validate_snapshot,
 )
 from heymoa.application.identifiers.tsid import Tsid, new_tsid, parse_tsid, validate_tsid_wire
@@ -23,9 +23,9 @@ class _Tokenizer:
         return len(text)
 
 
-def _segment(sequence: int) -> TranscriptSegment:
+def _segment(sequence: int) -> SnapshotSegment:
     ids = ("0HZX2K7M9Q4AH", "0K9GVJT2C4Q1Z", "0K9GVJT2C4Q2C")
-    return TranscriptSegment(parse_tsid(ids[sequence - 1]), sequence, "확정 전사")
+    return SnapshotSegment(parse_tsid(ids[sequence - 1]), sequence, "확정 전사")
 
 
 def _candidate(**overrides: object) -> CandidateHead:
@@ -92,7 +92,7 @@ def test_batch는_비어있거나_역전될_수_없다() -> None:
 
 
 def test_이전_전사도_sequence와_text최소값을_검증한다() -> None:
-    invalid = TranscriptSegment(parse_tsid("0HZX2K7M9Q4AH"), 0, "")
+    invalid = SnapshotSegment(parse_tsid("0HZX2K7M9Q4AH"), 0, "")
     with pytest.raises(ValueError, match="이전 전사"):
         validate_snapshot(_snapshot(before_sequence=(invalid,)), _Tokenizer())
 

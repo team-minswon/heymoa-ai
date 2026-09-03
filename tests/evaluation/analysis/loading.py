@@ -11,6 +11,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
+from heymoa.application.identifiers.tsid import parse_tsid
 from heymoa.domain.entities.transcript import Transcript, TranscriptSegment
 
 CASE_DIR = Path(__file__).parent / "cases"
@@ -38,7 +39,7 @@ def build_transcript(raw: dict[str, Any]) -> Transcript:
     return Transcript(
         segments=tuple(
             TranscriptSegment(
-                segment_id=f"01JSEG{i:07d}",
+                segment_id=parse_tsid(f"01JSEG{i:07d}"),
                 text=text,
                 start_ms=i * SEGMENT_MS,
                 end_ms=(i + 1) * SEGMENT_MS,

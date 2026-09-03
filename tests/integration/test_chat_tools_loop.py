@@ -20,6 +20,7 @@ from httpx import ASGITransport
 from langchain_core.messages import AIMessage, ToolCall
 from sqlalchemy import create_engine, text
 
+from heymoa.application.identifiers.tsid import parse_tsid
 from heymoa.application.services.transcript_indexing import TranscriptIndexingService
 from heymoa.domain.entities.transcript import Transcript, TranscriptSegment
 from heymoa.infrastructure.agent.chatbot.branches.refusal import REFUSED
@@ -53,7 +54,7 @@ LINEAR_TOKEN = "linear-token"  # noqa: S105 — 테스트용 더미입니다
 def tools_db(schema: str) -> Iterator[str]:
     engine = create_engine(schema)
     with engine.begin() as conn:
-        conn.execute(text("TRUNCATE transcript_units"))
+        conn.execute(text("TRUNCATE transcript_units CASCADE"))
         for table in ("checkpoint_writes", "checkpoint_blobs", "checkpoints"):
             conn.execute(text(f"DROP TABLE IF EXISTS {table} CASCADE"))
         conn.execute(text("DROP TABLE IF EXISTS checkpoint_migrations CASCADE"))
@@ -75,7 +76,10 @@ async def seeded(tools_db: str) -> AsyncIterator[str]:
             Transcript(
                 segments=(
                     TranscriptSegment(
-                        segment_id="01JSEG0120000", text=body, start_ms=120000, end_ms=125000
+                        segment_id=parse_tsid("01JSEG0120000"),
+                        text=body,
+                        start_ms=120000,
+                        end_ms=125000,
                     ),
                 )
             ),

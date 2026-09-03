@@ -55,7 +55,7 @@ class ShortlistReport:
     """
 
     size: int
-    stale_excluded: int
+    unindexed: int
     channels: tuple[tuple[str, int], ...]
 
 

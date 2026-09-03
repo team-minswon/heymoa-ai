@@ -89,6 +89,21 @@ sudo -u ubuntu bash -lc 'cd ~/heymoa-agent && git pull && ./deploy/deploy.sh'
 위에서 대체로 돈다. **파괴적 마이그레이션(컬럼 삭제·타입 변경)은 이 전제를 깨므로 앱 배포와
 분리해 두 번에 나눠 올린다.**
 
+### 되돌린 앱과의 호환
+
+새 앱이 안 읽게 된 칸을 지우기 전 한 배포 동안, 되돌린 옛 앱이 그 칸을 읽는다. 어디까지
+맞춰 줄지는 이렇게 가른다.
+
+| 칸의 성질 | 새 앱이 | 예 |
+|---|---|---|
+| 틀어지면 **영구히** 남는 것 — 상태, revision, 표식, 어느 모델로 만들었나 | 실제 값으로 같이 쓴다 | `candidate_index.revision`·`status`, `metadata.embedding_abandoned`, `embedding_model` |
+| 삽입 자리에서 값을 이미 쥐고 있어 같이 쓰는 비용이 없는 것 | 같이 쓴다 | `transcript_units.segment_ids`, `metadata.start_ms` |
+| 다음 피드 페이지나 재색인이 **스스로 채우는** 파생 값 | 안 쓴다. 옛 앱의 유지 코드를 한 배포용으로 되살리지 않는다 | `candidate_index.evidence`·`evidence_sequences` |
+
+셋째 줄의 대가는 **배포가 실패한 순간 진행 중이던 회의**에 갇힌다. 되돌린 옛 앱은 그 사이
+받은 근거로 순위를 못 매겨 그 후보가 다음 revision 까지 선별에서 밀릴 수 있다. 데이터
+손실은 아니고 다음 revision 이 채운다. 이 표를 넘는 호환 요구는 리뷰에서 반려한다.
+
 ## 시크릿
 
 `heymoa/ai/prod`에 JSON 하나로 있다. 앱이 **기동할 때마다** 읽으므로 값을 바꾼 뒤에는

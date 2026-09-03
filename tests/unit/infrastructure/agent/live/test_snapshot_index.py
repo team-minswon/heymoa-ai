@@ -10,7 +10,7 @@ from dataclasses import replace
 from heymoa.application.dto.live_context import (
     CandidateHead,
     ClassificationSnapshot,
-    TranscriptSegment,
+    SnapshotSegment,
 )
 from heymoa.application.identifiers.tsid import parse_tsid
 from heymoa.application.interfaces.context_index import ShortlistProbe
@@ -52,7 +52,7 @@ def _snapshot(candidates: tuple[CandidateHead, ...]) -> ClassificationSnapshot:
         boundary_sequence=None,
         from_sequence=20,
         to_sequence=20,
-        batch=(TranscriptSegment(parse_tsid("0K9GVJT2C4Q2K"), 20, "배포를 미룹시다"),),
+        batch=(SnapshotSegment(parse_tsid("0K9GVJT2C4Q2K"), 20, "배포를 미룹시다"),),
         context_from_sequence=None,
         before_sequence=(),
         candidates=candidates,
@@ -81,14 +81,6 @@ async def test_snapshot_색인은_cycle마다_지금_snapshot을_봅니다() -> 
     index.mirror(later)
 
     assert await _shortlist(index, later) == [1, 2]
-
-
-async def test_snapshot_색인이_낡은_revision을_내면_후보가_빠집니다() -> None:
-    """**대역이 실제 색인과 같은 약속을 지키는지가 여기서 갈립니다.**"""
-    snapshot = _snapshot((_candidate(1), replace(_candidate(2), revision=3)))
-    index = SnapshotShortlistIndex((_candidate(1), _candidate(2)))
-
-    assert await _shortlist(index, snapshot) == [1]
 
 
 async def test_회의별로_갈라_담습니다() -> None:

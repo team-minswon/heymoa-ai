@@ -11,6 +11,7 @@ import pytest
 from sqlalchemy import create_engine, text
 
 from heymoa.application.dto.candidate_feed import FeedEvidence, FeedRevision
+from heymoa.application.dto.live_context import SnapshotSegment
 from heymoa.application.identifiers.tsid import Tsid, parse_tsid
 from heymoa.application.interfaces.transcript_units import BatchUnit
 from heymoa.domain.value_objects.live_context import (
@@ -18,7 +19,8 @@ from heymoa.domain.value_objects.live_context import (
     CandidateStatus,
     EvidenceRole,
 )
-from heymoa.domain.value_objects.transcript_chunk import TranscriptChunk
+from heymoa.domain.value_objects.transcript_segment import TranscriptSegment
+from heymoa.domain.value_objects.transcript_unit import TranscriptUnit
 from heymoa.infrastructure.persistence.engine import create_engine as create_async_engine
 from heymoa.infrastructure.persistence.engine import create_session_factory
 from heymoa.infrastructure.persistence.search import (
@@ -36,6 +38,8 @@ CANDIDATE = parse_tsid("0K9GVJT2C4Q2D")
 
 
 class _FixedEmbeddings:
+    model = "fixed-embedding"
+
     async def aembed_documents(self, texts: list[str]) -> list[list[float]]:
         return [[0.1] * 1536 for _ in texts]
 
@@ -50,6 +54,10 @@ TAIL = parse_tsid("0K9GVJT2C4Q2F")
 MIDDLE = parse_tsid("0K9GVJT2C4Q2G")
 
 
+def _chunk(body: str) -> TranscriptUnit:
+    return TranscriptUnit((TranscriptSegment(segment_id=SEGMENT, text=body, start_ms=0, end_ms=1),))
+
+
 def _unit(
     text_body: str = "금요일에 배포합니다",
     *,
@@ -62,8 +70,11 @@ def _unit(
         run_key="0K9GVJT2C4Q2B",
         from_sequence=from_sequence,
         to_sequence=to_sequence,
-        segment_ids=(segment,),
-        text=text_body,
+        segments=(
+            SnapshotSegment(
+                segment_id=segment, sequence=from_sequence, text=text_body, started_at_ms=1500
+            ),
+        ),
         start_ms=1500,
     )
 
@@ -105,7 +116,7 @@ def _fill_embeddings(url: str) -> None:
 def empty(schema: str) -> Iterator[str]:
     engine = create_engine(schema)
     with engine.begin() as conn:
-        conn.execute(text("TRUNCATE transcript_units"))
+        conn.execute(text("TRUNCATE transcript_units CASCADE"))
         conn.execute(text("TRUNCATE candidate_index"))
     engine.dispose()
     yield schema
@@ -148,11 +159,11 @@ def _chunk_row(url: str) -> None:
     with engine.begin() as conn:
         conn.execute(
             text(
-                "INSERT INTO transcript_units (note_id, kind, segment_ids, text,"
-                " candidate_ids, metadata) VALUES (:n, 'CHUNK', ARRAY[:s], '조각 원문',"
+                "INSERT INTO transcript_units (note_id, kind, text,"
+                " candidate_ids, metadata) VALUES (:n, 'CHUNK', '조각 원문',"
                 " ARRAY[]::text[], '{}'::jsonb)"
             ),
-            {"n": str(NOTE), "s": str(SEGMENT)},
+            {"n": str(NOTE)},
         )
     engine.dispose()
 
@@ -213,8 +224,8 @@ async def test_배치를_임베딩_없이_먼저_세웁니다(units: PgTranscrip
     with engine.connect() as conn:
         row = conn.execute(
             text(
-                "SELECT note_id, kind, segment_ids, from_sequence, to_sequence, text,"
-                " embedding IS NULL, metadata->>'run_key' FROM transcript_units"
+                "SELECT note_id, kind, from_sequence, to_sequence, text,"
+                " embedding IS NULL, run_key FROM transcript_units"
             )
         ).one()
     engine.dispose()
@@ -222,7 +233,6 @@ async def test_배치를_임베딩_없이_먼저_세웁니다(units: PgTranscrip
     assert tuple(row) == (
         str(NOTE),
         "BATCH",
-        [str(SEGMENT)],
         1,
         2,
         "금요일에 배포합니다",
@@ -237,12 +247,25 @@ async def test_배치의_시작_시각을_같이_남깁니다(units: PgTranscrip
 
     engine = create_engine(empty)
     with engine.connect() as conn:
-        start_ms = conn.execute(
-            text("SELECT metadata->>'start_ms' FROM transcript_units")
-        ).scalar_one()
+        start_ms = conn.execute(text("SELECT start_ms FROM transcript_units")).scalar_one()
     engine.dispose()
 
-    assert start_ms == "1500"
+    assert start_ms == 1500
+
+
+async def test_되돌린_옛_앱이_읽는_칸에도_같이_씁니다(units: PgTranscriptUnits, empty: str) -> None:
+    """`segment_ids` 와 `metadata.start_ms` 는 새 앱이 안 읽지만, 앱만 되돌리는 배포에서
+    옛 앱의 검색 시각과 덮임 판정이 이 칸에 걸립니다 (`deploy/README.md`)."""
+    await units.record_batch(_unit())
+
+    engine = create_engine(empty)
+    with engine.connect() as conn:
+        row = conn.execute(
+            text("SELECT segment_ids, metadata->>'start_ms' FROM transcript_units")
+        ).one()
+    engine.dispose()
+
+    assert (len(row[0]) > 0, row[1]) == (True, "1500")
 
 
 async def test_같은_구간을_두_번_적어도_행은_한_벌입니다(
@@ -304,7 +327,7 @@ async def test_CHUNK_행만_있으면_커터가_돌아야_합니다(empty: str) 
     """**스킵 오판이 검색 구멍입니다.** 커터가 만든 행을 실시간 단위로 세면 안 됩니다."""
     engine = create_async_engine(empty, POOL)
     index = PgTranscriptIndex(create_session_factory(engine), _FixedEmbeddings())
-    await index.reindex(str(NOTE), (TranscriptChunk(index=0, text="조각", start_ms=0),))
+    await index.reindex(str(NOTE), (_chunk("조각"),))
     await engine.dispose()
 
     assert await _covered(empty) is False
@@ -322,7 +345,7 @@ async def test_커터가_전량을_다시_쓸_때_실시간_단위를_지웁니�
     engine = create_async_engine(empty, POOL)
     index = PgTranscriptIndex(create_session_factory(engine), _FixedEmbeddings())
 
-    await index.reindex(str(NOTE), (TranscriptChunk(index=0, text="새 조각", start_ms=0),))
+    await index.reindex(str(NOTE), (_chunk("새 조각"),))
     await engine.dispose()
 
     sync = create_engine(empty)

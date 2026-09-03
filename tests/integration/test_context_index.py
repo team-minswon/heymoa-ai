@@ -17,20 +17,18 @@ from heymoa.application.dto.candidate_feed import FeedEvidence, FeedRevision
 from heymoa.application.identifiers.tsid import parse_tsid
 from heymoa.application.interfaces.context_index import (
     EmbeddingFill,
-    EvidenceAddition,
     ShortlistProbe,
 )
 from heymoa.application.interfaces.live.errors import LiveAuthError
 from heymoa.domain.value_objects.live_context import (
     CandidateKind,
     CandidateStatus,
-    CloseReason,
     EvidenceRole,
 )
 from heymoa.infrastructure.persistence.engine import create_engine as create_async_engine
 from heymoa.infrastructure.persistence.engine import create_session_factory
 from heymoa.infrastructure.persistence.search import PgContextIndex, PgTranscriptIndex
-from heymoa.infrastructure.persistence.search.rows import Embeddings
+from heymoa.infrastructure.persistence.search.embeddings import Embeddings
 from heymoa.infrastructure.policies.loading import load_policies
 from tests.factories.policies import POOL
 
@@ -42,6 +40,8 @@ SEGMENT = parse_tsid("0K9GVJT2C4Q2C")
 
 
 class _FixedEmbeddings:
+    model = "fixed-embedding"
+
     def __init__(self) -> None:
         self.calls: list[list[str]] = []
 
@@ -71,7 +71,7 @@ def empty(schema: str) -> Iterator[str]:
     engine = create_engine(schema)
     with engine.begin() as conn:
         conn.execute(text("TRUNCATE candidate_index"))
-        conn.execute(text("TRUNCATE transcript_units"))
+        conn.execute(text("TRUNCATE transcript_units CASCADE"))
         conn.execute(
             text(
                 "INSERT INTO transcript_units (note_id, kind, from_sequence, to_sequence, text)"
@@ -91,10 +91,10 @@ def units_note(empty: str) -> str:
         conn.execute(
             text(
                 "INSERT INTO transcript_units"
-                " (note_id, kind, segment_ids, from_sequence, to_sequence, text)"
-                " VALUES (:n, 'BATCH', ARRAY[:s], 1, 2, '배치 원문')"
+                " (note_id, kind, from_sequence, to_sequence, text)"
+                " VALUES (:n, 'BATCH', 1, 2, '배치 원문')"
             ),
-            {"n": str(NOTE), "s": str(SEGMENT)},
+            {"n": str(NOTE)},
         )
     engine.dispose()
     return empty
@@ -136,14 +136,36 @@ async def test_같은_revision을_두_번_받아도_배치_연결이_한_벌입�
     assert _query(empty, "SELECT candidate_ids FROM transcript_units") == [([str(CANDIDATE)],)]
 
 
-async def test_늦게_온_낮은_revision이_최신을_안_덮습니다(
+async def test_되돌린_앱이_읽는_호환_칸에_실제_값을_씁니다(
     index: PgContextIndex, empty: str
 ) -> None:
+    """기본값만 남기면 롤백한 옛 앱이 revision 1 로 읽어 그 후보를 계속 뺍니다."""
     await index.upsert_candidates(NOTE, [_revision(2, "월요일로 미룬다")])
-    await index.upsert_candidates(NOTE, [_revision(1, "금요일에 배포한다")])
 
-    assert _query(empty, "SELECT revision, content FROM candidate_index") == [
-        (2, "월요일로 미룬다")
+    assert _query(empty, "SELECT revision, kind, status FROM candidate_index") == [
+        (2, "DECISION", "OPEN")
+    ]
+
+
+async def test_본문이_바뀌면_옛_앱의_포기_표식도_지웁니다(
+    index: PgContextIndex, empty: str
+) -> None:
+    """표식이 남으면 롤백한 옛 앱이 되살아난 후보를 영영 안 임베딩합니다."""
+    await index.upsert_candidates(NOTE, [_revision()])
+    engine = create_engine(empty)
+    with engine.begin() as conn:
+        conn.execute(
+            text(
+                "UPDATE candidate_index SET embedding_status = 'ABANDONED',"
+                ' metadata = \'{"embedding_abandoned": "provider_rejected"}\''
+            )
+        )
+    engine.dispose()
+
+    await index.upsert_candidates(NOTE, [_revision(2, "월요일로 미룬다")])
+
+    assert _query(empty, "SELECT embedding_status, metadata FROM candidate_index") == [
+        ("PENDING", {})
     ]
 
 
@@ -166,55 +188,6 @@ async def test_content가_그대로면_이미_산_임베딩을_지킵니다(
     await index.upsert_candidates(NOTE, [_revision(2)])
 
     assert _query(empty, "SELECT embedding IS NULL FROM candidate_index") == [(False,)]
-
-
-async def test_같은_근거를_두_번_더해도_한_번만_쌓입니다(index: PgContextIndex, empty: str) -> None:
-    await index.upsert_candidates(NOTE, [_revision()])
-    addition = EvidenceAddition(CANDIDATE, 1, (FeedEvidence(SEGMENT, 9, EvidenceRole.SUPPORTS),))
-
-    await index.add_evidence(NOTE, [addition])
-    await index.add_evidence(NOTE, [addition])
-
-    assert _query(empty, "SELECT evidence_sequences FROM candidate_index") == [([3, 9],)]
-
-
-async def test_새_revision이_앞선_근거를_안_덮습니다(index: PgContextIndex, empty: str) -> None:
-    """**색인이 원장보다 후퇴하면 안 됩니다.**
-
-    AMEND 가 그 시점의 근거만 싣고 오면 대입으로는 앞서 쌓인 근거가 사라지고, 식별자
-    축이 그 후보를 실제보다 오래된 것으로 잽니다.
-    """
-    await index.upsert_candidates(NOTE, [_revision()])
-    amended = replace(
-        _revision(2, "월요일로 미룬다"),
-        evidence=(FeedEvidence(SEGMENT, 8, EvidenceRole.SUPPORTS),),
-    )
-
-    await index.upsert_candidates(NOTE, [amended])
-
-    assert _query(empty, "SELECT evidence_sequences FROM candidate_index") == [([3, 8],)]
-
-
-async def test_REAFFIRM으로_쌓인_근거가_upsert에서_안_겹칩니다(
-    index: PgContextIndex, empty: str
-) -> None:
-    """REAFFIRM 이 더한 근거를 다음 revision 이 누적해 실어 옵니다. 그대로 이으면 두 벌입니다."""
-    await index.upsert_candidates(NOTE, [_revision()])
-    await index.add_evidence(
-        NOTE,
-        [EvidenceAddition(CANDIDATE, 1, (FeedEvidence(SEGMENT, 9, EvidenceRole.SUPPORTS),))],
-    )
-    amended = replace(
-        _revision(2, "월요일로 미룬다"),
-        evidence=(
-            FeedEvidence(SEGMENT, 3, EvidenceRole.SUPPORTS),
-            FeedEvidence(SEGMENT, 9, EvidenceRole.SUPPORTS),
-        ),
-    )
-
-    await index.upsert_candidates(NOTE, [amended])
-
-    assert _query(empty, "SELECT jsonb_array_length(evidence) FROM candidate_index") == [(2,)]
 
 
 async def test_임베딩이_없는_후보와_배치를_같이_채웁니다(index: PgContextIndex, empty: str) -> None:
@@ -268,18 +241,6 @@ async def test_질의_임베딩이_없으면_의미_축을_안_잽니다(index: 
     assert measured[0].semantic is None
 
 
-async def test_식별자_축은_가장_늦은_근거_sequence를_냅니다(index: PgContextIndex) -> None:
-    await index.upsert_candidates(NOTE, [_revision()])
-    await index.add_evidence(
-        NOTE,
-        [EvidenceAddition(CANDIDATE, 1, (FeedEvidence(SEGMENT, 11, EvidenceRole.SUPPORTS),))],
-    )
-
-    measured = await index.measure(ShortlistProbe(NOTE, "배포", None))
-
-    assert measured[0].last_evidence_sequence == 11
-
-
 async def test_다른_회의의_후보는_안_섞입니다(index: PgContextIndex) -> None:
     other_note = parse_tsid("0K9GVJT2C4Q2E")
     await index.upsert_candidates(other_note, [_revision()])
@@ -295,9 +256,7 @@ async def test_한_페이지에_온_두_revision도_최신이_섭니다(
         NOTE, [_revision(1, "금요일에 배포한다"), _revision(2, "월요일로 미룬다")]
     )
 
-    assert _query(empty, "SELECT revision, content FROM candidate_index") == [
-        (2, "월요일로 미룬다")
-    ]
+    assert _query(empty, "SELECT content FROM candidate_index") == [("월요일로 미룬다",)]
 
 
 async def test_담을_배치가_없어도_후보는_색인됩니다(index: PgContextIndex, empty: str) -> None:
@@ -307,54 +266,6 @@ async def test_담을_배치가_없어도_후보는_색인됩니다(index: PgCon
     await index.upsert_candidates(NOTE, [orphan])
 
     assert _query(empty, "SELECT candidate_id FROM candidate_index") == [(str(CANDIDATE),)]
-
-
-async def test_같은_페이지에서_revision이_전진해도_REAFFIRM_근거가_남습니다(
-    index: PgContextIndex, empty: str
-) -> None:
-    """**한 페이지 안에서 CREATE 뒤에 AMEND 가 오면 행은 이미 rev2 입니다.**
-
-    REAFFIRM 이 가리키는 것은 rev1 이라 `revision = 1` 로는 아무 행도 안 맞고, 그 근거가
-    통째로 사라집니다. 식별자 축이 그 sequence 를 영영 모르게 됩니다.
-    """
-    await index.upsert_candidates(NOTE, [_revision(1), _revision(2, "월요일로 미룬다")])
-
-    await index.add_evidence(
-        NOTE,
-        [EvidenceAddition(CANDIDATE, 1, (FeedEvidence(SEGMENT, 9, EvidenceRole.SUPPORTS),))],
-    )
-
-    assert _query(empty, "SELECT evidence_sequences FROM candidate_index") == [([3, 9],)]
-
-
-async def test_아직_모르는_revision의_근거는_안_붙입니다(index: PgContextIndex, empty: str) -> None:
-    """색인이 rev1 인데 rev2 의 근거가 오면 우리가 못 본 revision 입니다."""
-    await index.upsert_candidates(NOTE, [_revision(1)])
-
-    await index.add_evidence(
-        NOTE,
-        [EvidenceAddition(CANDIDATE, 2, (FeedEvidence(SEGMENT, 9, EvidenceRole.SUPPORTS),))],
-    )
-
-    assert _query(empty, "SELECT evidence_sequences FROM candidate_index") == [([3],)]
-
-
-async def test_닫힌_후보도_재서_돌려줍니다(index: PgContextIndex) -> None:
-    """**OPEN 만 내면 색인이 앞선 것과 밀린 것을 부르는 쪽이 못 가릅니다.**
-
-    server 가 이미 닫은 후보를 snapshot 이 아직 OPEN 으로 싣고 있으면, 색인에 없는 것으로
-    보여 '피드가 밀렸다' 로 오진됩니다. 처방이 정반대입니다.
-    """
-    closed = replace(
-        _revision(2), status=CandidateStatus.CLOSED, close_reason=CloseReason.RETRACTED
-    )
-    await index.upsert_candidates(NOTE, [closed])
-
-    measured = await index.measure(ShortlistProbe(NOTE, "배포", None))
-
-    assert [(item.candidate_id, item.status) for item in measured] == [
-        (CANDIDATE, CandidateStatus.CLOSED)
-    ]
 
 
 async def test_한도를_넘게_남으면_남은_것이_있다고_알립니다(empty: str) -> None:
@@ -484,6 +395,8 @@ async def test_질의_임베딩이_없으면_되살리기를_안_돕니다(index
 class _Rejecting:
     """provider 가 결정적으로 거절합니다 — 초장문이 그 모양입니다."""
 
+    model = "fixed-embedding"
+
     def __init__(self, status: int = 400) -> None:
         self.calls: list[list[str]] = []
         self._status = status
@@ -507,6 +420,8 @@ class _RejectingThen:
 
     단건 격리 루프가 실패를 어떻게 가르는지 보는 자리입니다.
     """
+
+    model = "fixed-embedding"
 
     def __init__(self, *singles: BaseException | None) -> None:
         self.calls: list[list[str]] = []
@@ -561,9 +476,7 @@ async def test_단건_일시_실패는_포기로_안_남깁니다(empty: str) ->
     await index.fill_embeddings(NOTE, 10)
     await engine.dispose()
 
-    assert _query(empty, "SELECT metadata ? 'embedding_abandoned' FROM candidate_index") == [
-        (False,)
-    ]
+    assert _query(empty, "SELECT embedding_status FROM candidate_index") == [("PENDING",)]
 
 
 async def test_결정적_거절_뒤에도_남은_행을_계속_봅니다(empty: str) -> None:
@@ -693,6 +606,8 @@ def _auth_error() -> openai.AuthenticationError:
 class _Unauthorized:
     """provider 가 자격 증명을 거절합니다 — 키가 틀렸거나 만료됐습니다."""
 
+    model = "fixed-embedding"
+
     async def aembed_documents(self, texts: list[str]) -> list[list[float]]:
         raise _auth_error()
 
@@ -721,6 +636,4 @@ async def test_인증_실패는_포기로_안_남깁니다(empty: str) -> None:
         await index.fill_embeddings(NOTE, 10)
     await engine.dispose()
 
-    assert _query(empty, "SELECT metadata ? 'embedding_abandoned' FROM candidate_index") == [
-        (False,)
-    ]
+    assert _query(empty, "SELECT embedding_status FROM candidate_index") == [("PENDING",)]

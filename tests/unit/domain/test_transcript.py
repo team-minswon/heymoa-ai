@@ -6,15 +6,16 @@
 
 import pytest
 
+from heymoa.application.identifiers.tsid import parse_tsid
 from heymoa.domain.entities.transcript import Transcript, TranscriptSegment
 from heymoa.domain.value_objects.discard_reason import DiscardReason
 from heymoa.domain.value_objects.speaker_state import SpeakerState
-from heymoa.domain.value_objects.transcript_chunk import TranscriptChunk
+from heymoa.domain.value_objects.transcript_unit import TranscriptUnit
 
 
 def _segment(text: str = "있음", start_ms: int = 0, end_ms: int = 1000) -> TranscriptSegment:
     return TranscriptSegment(
-        segment_id="01JSEG0000001", text=text, start_ms=start_ms, end_ms=end_ms
+        segment_id=parse_tsid("01JSEG0000001"), text=text, start_ms=start_ms, end_ms=end_ms
     )
 
 
@@ -75,7 +76,7 @@ MAX = 30
 """글자 수로 셉니다. 실제 토큰 계산은 `TiktokenMeasure`가 갖고 그쪽에서 따로 봅니다."""
 
 
-def _chunks(*texts: str, max_size: int = MAX) -> tuple[TranscriptChunk, ...]:
+def _chunks(*texts: str, max_size: int = MAX) -> tuple[TranscriptUnit, ...]:
     segments = tuple(_segment(text, i * 1000, i * 1000 + 900) for i, text in enumerate(texts))
     return Transcript(segments=segments).chunks(max_size=max_size, measure=len)
 
@@ -106,11 +107,8 @@ def test_조각이_한도를_넘지_않는다() -> None:
     assert all(len(c.text) <= MAX for c in _chunks(*LONG))
 
 
-def test_조각_번호가_0부터_이어진다() -> None:
-    """`UNIQUE (note_id, chunk_index)`가 이 값에 걸립니다. 비면 재적재가 조용히 중복됩니다."""
-    chunks = _chunks(*LONG)
-
-    assert [c.index for c in chunks] == list(range(len(chunks)))
+def test_조각이_자기를_이루는_발화를_들고_있다() -> None:
+    assert [s.text for s in _chunks("가", "나")[0].segments] == ["가", "나"]
 
 
 def test_혼자_한도를_넘는_발화는_안_자른다() -> None:

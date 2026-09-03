@@ -18,7 +18,7 @@ from heymoa.application.dto.live_context import (
     CandidateHead,
     ClassificationResult,
     ClassificationSnapshot,
-    TranscriptSegment,
+    SnapshotSegment,
 )
 from heymoa.application.dto.live_segments import CommittedSegment, SegmentPage
 from heymoa.application.identifiers.tsid import Tsid, new_tsid
@@ -285,8 +285,8 @@ def _snapshot(
     )
 
 
-def _segment(committed: CommittedSegment) -> TranscriptSegment:
-    return TranscriptSegment(
+def _segment(committed: CommittedSegment) -> SnapshotSegment:
+    return SnapshotSegment(
         segment_id=committed.segment_id,
         sequence=committed.sequence,
         text=committed.text,
