@@ -14,6 +14,7 @@ import os
 import subprocess
 from collections.abc import Callable, Iterator
 from pathlib import Path
+from typing import Any
 
 import pytest
 
@@ -96,6 +97,45 @@ def pair() -> Iterator[None]:
     finally:
         if not os.environ.get("PAIR_KEEP"):
             _compose("down", "-v", check=False)
+
+
+STREAM = """
+import json, os, time
+import redis
+from heymoa.infrastructure.persistence.turn_stream import stream_key
+
+TERMINAL = {"message_end", "error", "tool_approval_request"}
+client = redis.Redis.from_url(os.environ["VALKEY_URL"], decode_responses=True)
+deadline = time.monotonic() + 120
+while True:
+    entries = client.xrange(stream_key("__TURN__"), "-", "+")
+    frames = [{"event": fields["event"], **json.loads(fields["data"])} for _, fields in entries]
+    if (frames and frames[-1]["event"] in TERMINAL) or time.monotonic() > deadline:
+        break
+    time.sleep(0.2)
+print(json.dumps(frames, ensure_ascii=False))
+"""
+"""턴 스트림을 종료 프레임까지 읽습니다. server 의 리더(APP-541)가 하는 일과 같습니다.
+`ai` 컨테이너 안에서 돌려 스트림 키와 Valkey 주소를 그쪽 코드와 환경에서 가져옵니다."""
+
+
+@pytest.fixture(scope="session")
+def turn_frames(pair: None) -> Callable[[str], list[dict[str, Any]]]:
+    """그 턴의 프레임을 `{"event", ...data}` 목록으로 돌려줍니다. 종료 프레임까지 기다립니다."""
+
+    def read(turn_id: str) -> list[dict[str, Any]]:
+        done = subprocess.run(
+            ["docker", "compose", "-f", COMPOSE_FILE, "exec", "-T", "ai", "python", "-"],
+            cwd=COMPOSE,
+            input=STREAM.replace("__TURN__", turn_id),
+            capture_output=True,
+            text=True,
+            check=True,
+        )
+        frames: list[dict[str, Any]] = json.loads(done.stdout.splitlines()[-1])
+        return frames
+
+    return read
 
 
 @pytest.fixture(scope="session")
