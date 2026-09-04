@@ -14,6 +14,7 @@ from sqlalchemy import text
 from sqlalchemy.exc import DBAPIError, IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
+from heymoa.application.dto.json_value import JsonValue
 from heymoa.application.dto.live.dispatch import LiveProgress, PreparedAttempt
 from heymoa.application.identifiers.tsid import Tsid, parse_tsid
 from heymoa.domain.value_objects.live_dispatch import AttemptStatus, LaneStatus
@@ -885,3 +886,63 @@ async def test_재전송_횟수는_payload를_지키며_오른다(repository: Re
     counted = await store.count_republish(attempt)
 
     assert (counted.republish_count, counted.payload) == (1, attempt.payload)
+
+
+async def test_save_prepared는_주기_기록을_record에_싣는다(
+    repository: RepositoryFixture,
+) -> None:
+    store, factory = repository
+    record: dict[str, JsonValue] = {"window": ["01JAAAAAAAAAA"], "unindexed": 0}
+    await store.save_prepared(replace(_attempt(), record=record))
+
+    async with factory() as session:
+        row = (
+            await session.execute(
+                text("SELECT record FROM live_context_attempts WHERE run_key = :run_key"),
+                {"run_key": str(RUN_1)},
+            )
+        ).one()
+    assert row == (record,)
+
+
+async def test_기록_없는_시도의_record는_NULL이다(
+    repository: RepositoryFixture,
+) -> None:
+    store, factory = repository
+    await store.save_prepared(_attempt())
+
+    async with factory() as session:
+        row = (
+            await session.execute(
+                text("SELECT record FROM live_context_attempts WHERE run_key = :run_key"),
+                {"run_key": str(RUN_1)},
+            )
+        ).one()
+    assert row == (None,)
+
+
+async def test_retry에서_승격된_PREPARED도_주기_기록을_싣는다(
+    repository: RepositoryFixture,
+) -> None:
+    store, factory = repository
+    retry = _retry()
+    await store.save_retryable_failure(retry)
+    record: dict[str, JsonValue] = {"proposals": []}
+    await store.promote_prepared(
+        replace(
+            retry,
+            payload=b"payload",
+            status=AttemptStatus.PREPARED,
+            failure=None,
+            record=record,
+        )
+    )
+
+    async with factory() as session:
+        row = (
+            await session.execute(
+                text("SELECT record FROM live_context_attempts WHERE run_key = :run_key"),
+                {"run_key": str(retry.run_key)},
+            )
+        ).one()
+    assert row == (record,)

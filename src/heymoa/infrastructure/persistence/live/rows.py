@@ -1,4 +1,7 @@
+from typing import Any
+
 from sqlalchemy import BigInteger, Boolean, LargeBinary, String, Text
+from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
 from heymoa.domain.value_objects.live_dispatch import LaneStatus
@@ -35,3 +38,5 @@ class LiveContextAttemptRecord(Base):
     payload_hash: Mapped[str | None] = mapped_column(Text)
     """`snapshot_key` 와 같습니다."""
     failure: Mapped[str | None] = mapped_column(Text)
+    record: Mapped[dict[str, Any] | None] = mapped_column(JSONB)
+    """이 주기에 모델에게 보여 준 것과 거기서 나온 변경입니다. 모양은 `CycleRecord` 가 정합니다."""

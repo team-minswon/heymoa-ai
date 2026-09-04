@@ -121,4 +121,5 @@ def attempt_values(attempt: PreparedAttempt) -> dict[str, object]:
         "republish_count": attempt.republish_count,
         "payload": attempt.payload,
         "failure": attempt.failure,
+        "record": attempt.record,
     }
