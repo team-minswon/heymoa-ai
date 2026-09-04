@@ -5,14 +5,9 @@ from typing import Any, cast
 
 import yaml
 
-from heymoa.application.dto.live_context import (
-    CandidateHead,
-    ClassificationResult,
-    ClassificationSnapshot,
-    SnapshotSegment,
-)
+from heymoa.application.dto.live import ClassificationResult, LiveSnapshot, Proposal, Utterance
 from heymoa.application.identifiers.tsid import parse_tsid
-from heymoa.domain.value_objects.proposal import CloseReason, ProposalKind, ProposalStatus
+from heymoa.domain.value_objects.proposal import ProposalKind
 from tests.evaluation.live_context.matching import (
     ActualUnit,
     ExpectedUnit,
@@ -52,7 +47,7 @@ SMOKE_CASE_NAMES = (
 @dataclass(frozen=True, slots=True)
 class PublicSmokeCase:
     name: str
-    snapshot: ClassificationSnapshot
+    snapshot: LiveSnapshot
     expected_units: tuple[ExpectedUnit, ...]
     question_answer_sets: tuple[QuestionAnswerSet, ...] = ()
     require_empty: bool = False
@@ -126,7 +121,7 @@ async def _evaluate(
     classify: Callable[[PublicSmokeCase], Awaitable[ClassificationResult]],
 ) -> PublicSmokeEvaluation:
     result = await classify(case)
-    emitted = actual_units(result, case.snapshot.candidates)
+    emitted = actual_units(result, case.snapshot.proposals)
     report = match_units(
         case.expected_units,
         emitted,
@@ -202,39 +197,32 @@ def _unit(raw: dict[str, Any]) -> ExpectedUnit:
     )
 
 
-def _snapshot(raw: dict[str, Any]) -> ClassificationSnapshot:
-    return ClassificationSnapshot(
-        snapshot_key=raw["snapshotKey"],
+def _snapshot(raw: dict[str, Any]) -> LiveSnapshot:
+    return LiveSnapshot(
         note_id=parse_tsid(raw["noteId"]),
         meeting_ended=raw["meetingEnded"],
         max_sequence=raw["maxSequence"],
         boundary_sequence=raw["boundarySequence"],
         from_sequence=raw["fromSequence"],
         to_sequence=raw["toSequence"],
-        batch=tuple(_segment(item) for item in raw["batch"]),
-        context_from_sequence=(
-            raw["beforeSequence"][0]["sequence"] if raw["beforeSequence"] else None
-        ),
-        before_sequence=tuple(_segment(item) for item in raw["beforeSequence"]),
-        candidates=tuple(_candidate(item) for item in raw["candidates"]),
+        context_from_sequence=raw["window"][0]["sequence"] if raw["window"] else None,
+        window=tuple(_utterance(item) for item in raw["window"]),
+        batch=tuple(_utterance(item) for item in raw["batch"]),
+        proposals=tuple(_proposal(item) for item in raw["proposals"]),
     )
 
 
-def _segment(raw: dict[str, Any]) -> SnapshotSegment:
-    return SnapshotSegment(parse_tsid(raw["segmentId"]), raw["sequence"], raw["text"])
+def _utterance(raw: dict[str, Any]) -> Utterance:
+    return Utterance(parse_tsid(raw["segmentId"]), raw["sequence"], raw["text"], None)
 
 
-def _candidate(raw: dict[str, Any]) -> CandidateHead:
-    close_reason = raw["closeReason"]
-    return CandidateHead(
-        proposal_id=parse_tsid(raw["candidateId"]),
-        ordinal=raw["ordinal"],
+def _proposal(raw: dict[str, Any]) -> Proposal:
+    return Proposal(
+        id=parse_tsid(raw["id"]),
         revision=raw["revision"],
         kind=ProposalKind(raw["kind"]),
-        status=ProposalStatus(raw["status"]),
-        close_reason=None if close_reason is None else CloseReason(close_reason),
         content=raw["content"],
+        closed=raw["closed"],
         created_sequence=raw["createdSequence"],
         last_evidence_sequence=raw["lastEvidenceSequence"],
-        ai_semantic_revision_count=raw["aiSemanticRevisionCount"],
     )

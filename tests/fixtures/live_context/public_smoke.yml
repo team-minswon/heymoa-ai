@@ -11,14 +11,13 @@ cases:
     - [runbook]
 - name: decision_creation
   snapshot:
-    snapshotKey: aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
     noteId: 0HZX2K7M9Q4AF
     meetingEnded: false
     maxSequence: 2
     boundarySequence:
     fromSequence: 2
     toSequence: 2
-    beforeSequence:
+    window:
     - segmentId: 0HZX2K7M9Q4AH
       sequence: 1
       text: 이전 합성 발화
@@ -26,7 +25,7 @@ cases:
     - segmentId: 0K9GVJT2C4Q0A
       sequence: 2
       text: 배포는 금요일에 진행하기로 결정했습니다
-    candidates: []
+    proposals: []
   rawOutput:
     analysis: (골든은 analysis 를 판정하지 않습니다)
     creates:
@@ -36,6 +35,7 @@ cases:
       evidence:
       - role: SUPPORTS
         line: 1
+      references: []
     updates: []
   expectedUnits:
   - unitId: explicit-decision
@@ -185,14 +185,13 @@ cases:
     - [모니터링]
 - name: agenda_creation
   snapshot:
-    snapshotKey: aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
     noteId: 0HZX2K7M9Q4AF
     meetingEnded: false
     maxSequence: 2
     boundarySequence:
     fromSequence: 2
     toSequence: 2
-    beforeSequence:
+    window:
     - segmentId: 0HZX2K7M9Q4AH
       sequence: 1
       text: 이전 합성 발화
@@ -200,7 +199,7 @@ cases:
     - segmentId: 0K9GVJT2C4Q0A
       sequence: 2
       text: 다음 회의 안건은 장애 회고입니다
-    candidates: []
+    proposals: []
   rawOutput:
     analysis: (골든은 analysis 를 판정하지 않습니다)
     creates:
@@ -210,6 +209,7 @@ cases:
       evidence:
       - role: SUPPORTS
         line: 1
+      references: []
     updates: []
   expectedUnits:
   - unitId: explicit-agenda
@@ -221,14 +221,13 @@ cases:
     - [회고]
 - name: agenda_transition
   snapshot:
-    snapshotKey: aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
     noteId: 0HZX2K7M9Q4AF
     meetingEnded: false
     maxSequence: 2
     boundarySequence:
     fromSequence: 2
     toSequence: 2
-    beforeSequence:
+    window:
     - segmentId: 0HZX2K7M9Q4AH
       sequence: 1
       text: 이전 합성 발화
@@ -236,7 +235,7 @@ cases:
     - segmentId: 0K9GVJT2C4Q0A
       sequence: 2
       text: 다음 안건으로 넘어가겠습니다
-    candidates: []
+    proposals: []
   rawOutput:
     analysis: (골든은 analysis 를 판정하지 않습니다)
     creates: []
@@ -244,14 +243,13 @@ cases:
   requireEmpty: true
 - name: unverified_completion_stays_unverified
   snapshot:
-    snapshotKey: aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
     noteId: 0HZX2K7M9Q4AF
     meetingEnded: false
     maxSequence: 2
     boundarySequence:
     fromSequence: 2
     toSequence: 2
-    beforeSequence:
+    window:
     - segmentId: 0HZX2K7M9Q4AH
       sequence: 1
       text: 결제 오류 수정 상태를 점검합니다
@@ -259,7 +257,7 @@ cases:
     - segmentId: 0K9GVJT2C4Q0A
       sequence: 2
       text: 수정은 넣었지만 문제가 해결됐는지는 아직 확인하지 못했습니다
-    candidates: []
+    proposals: []
   rawOutput:
     analysis: (골든은 analysis 를 판정하지 않습니다)
     creates:
@@ -269,6 +267,7 @@ cases:
       evidence:
       - role: SUPPORTS
         line: 1
+      references: []
     updates: []
   expectedUnits:
   - unitId: unverified-completion-status
@@ -280,14 +279,13 @@ cases:
     - [미확인, 확인하지, 확인되지]
 - name: meeting_break_is_not_candidate
   snapshot:
-    snapshotKey: aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
     noteId: 0HZX2K7M9Q4AF
     meetingEnded: false
     maxSequence: 2
     boundarySequence:
     fromSequence: 2
     toSequence: 2
-    beforeSequence:
+    window:
     - segmentId: 0HZX2K7M9Q4AH
       sequence: 1
       text: 현재 안건 논의를 마쳤습니다
@@ -295,7 +293,7 @@ cases:
     - segmentId: 0K9GVJT2C4Q0A
       sequence: 2
       text: 10분 쉬었다가 3시에 다시 시작하겠습니다
-    candidates: []
+    proposals: []
   rawOutput:
     analysis: (골든은 analysis 를 판정하지 않습니다)
     creates: []

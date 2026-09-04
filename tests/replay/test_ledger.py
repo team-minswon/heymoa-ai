@@ -14,11 +14,16 @@ import itertools
 
 import pytest
 
-from heymoa.application.dto.live import Change, ChangeResult, Citation, Proposal, Utterance
-from heymoa.application.dto.live_context import CandidateHead
+from heymoa.application.dto.live import (
+    Change,
+    ChangeResult,
+    Citation,
+    Proposal,
+    Utterance,
+)
 from heymoa.application.identifiers.tsid import Tsid, parse_tsid
 from heymoa.domain.value_objects.change import CitationRole, Operation
-from heymoa.domain.value_objects.proposal import CloseReason, ProposalKind, ProposalStatus
+from heymoa.domain.value_objects.proposal import ProposalKind
 from tests.replay.ledger import LedgerViolationError, ReferenceLedger
 
 _IDS = ("0K9GVJT2C4Q2B", "0K9GVJT2C4Q2C", "0K9GVJT2C4Q2D", "0K9GVJT2C4Q2E", "0K9GVJT2C4Q2F")
@@ -38,20 +43,17 @@ def _ev(role: CitationRole, sequence: int) -> Citation:
     return Citation(Utterance(_segment(sequence % len(_IDS)), sequence, "", None), role)
 
 
-def _head(**overrides: object) -> CandidateHead:
+def _head(**overrides: object) -> Proposal:
     base: dict[str, object] = {
-        "proposal_id": _TARGET,
-        "ordinal": 1,
+        "id": _TARGET,
         "revision": 9,
         "kind": ProposalKind.STATUS_REPORT,
-        "status": ProposalStatus.OPEN,
-        "close_reason": None,
         "content": "오류율은 5%다",
+        "closed": False,
         "created_sequence": 1,
         "last_evidence_sequence": 1,
-        "ai_semantic_revision_count": 0,
     }
-    return CandidateHead(**(base | overrides))  # type: ignore[arg-type]
+    return Proposal(**(base | overrides))  # type: ignore[arg-type]
 
 
 def _target(proposal_id: Tsid = _TARGET, revision: int = 9) -> Proposal:
@@ -95,12 +97,27 @@ def test_CREATE는_revision_1과_semantic_count_0으로_새_후보를_만든다(
     )
     (created,) = ledger.candidates
     assert created.revision == 1
-    assert created.ai_semantic_revision_count == 0
-    assert created.status is ProposalStatus.OPEN
-    assert created.close_reason is None
+    assert created.closed is False
     assert created.kind is ProposalKind.DECISION
     assert created.created_sequence == 3, "createdSequence 는 SUPPORTS 의 최소 sequence 다"
     assert created.last_evidence_sequence == 4, "새로 귀속한 evidence sequence 의 최댓값이다"
+
+
+def test_CREATE의_createdSequence는_REFERENCES가_아니라_SUPPORTS의_최소다() -> None:
+    """앞 맥락 참조는 명제가 태어난 자리를 앞으로 당기지 않습니다. 서버와 같습니다."""
+    ledger = _ledger()
+    ledger.apply(
+        [
+            _create(
+                ProposalKind.DECISION,
+                "금요일에 배포한다",
+                _ev(CitationRole.REFERENCES, 1),
+                _ev(CitationRole.SUPPORTS, 2),
+            )
+        ]
+    )
+    (created,) = ledger.candidates
+    assert (created.created_sequence, created.last_evidence_sequence) == (2, 2)
 
 
 @pytest.mark.parametrize("operation", [Operation.AMEND, Operation.CORRECT])
@@ -114,8 +131,7 @@ def test_AMEND와_CORRECT는_revision을_올리고_kind와_상태를_보존한�
     assert updated.revision == 10
     assert updated.content == "오류율은 2%다"
     assert updated.kind is ProposalKind.STATUS_REPORT
-    assert updated.status is ProposalStatus.OPEN
-    assert updated.ai_semantic_revision_count == 1
+    assert updated.closed is False
 
 
 def test_AMEND는_같은_content를_거절한다() -> None:
@@ -141,10 +157,8 @@ def test_RETRACT는_content를_두고_CLOSED_RETRACTED로_닫는다() -> None:
     ledger.apply([_change(Operation.RETRACT, _target(), _ev(CitationRole.RETRACTS, 5))])
     (closed,) = ledger.candidates
     assert closed.revision == 10
-    assert closed.status is ProposalStatus.CLOSED
-    assert closed.close_reason is CloseReason.RETRACTED
+    assert closed.closed is True
     assert closed.content == "오류율은 5%다", "content 는 불변이다"
-    assert closed.ai_semantic_revision_count == 1
 
 
 def test_RESOLVE는_Question을_닫고_결과를_revision_1로_만든다() -> None:
@@ -174,14 +188,11 @@ def test_RESOLVE는_Question을_닫고_결과를_revision_1로_만든다() -> No
     )
     question, result = ledger.candidates
     assert question.revision == 5
-    assert question.status is ProposalStatus.CLOSED
-    assert question.close_reason is CloseReason.RESOLVED
+    assert question.closed is True
     assert question.content == "배포가 끝났나요?", "Question content 는 복사된다"
     assert question.last_evidence_sequence == 1, "Question closed revision 은 기존 값을 유지한다"
-    assert question.ai_semantic_revision_count == 1
     assert result.revision == 1
-    assert result.ai_semantic_revision_count == 0
-    assert result.status is ProposalStatus.OPEN
+    assert result.closed is False
     assert result.kind is ProposalKind.STATUS_REPORT
     assert result.last_evidence_sequence == 2, "결과는 자기 SUPPORTS 의 최대 sequence 를 쓴다"
 
@@ -200,7 +211,7 @@ def test_RESOLVE_결과에_QUESTION_kind는_거절한다() -> None:
                 )
             ]
         )
-    assert ledger.candidates[0].status is ProposalStatus.OPEN
+    assert ledger.candidates[0].closed is False
 
 
 def test_REAFFIRM은_revision을_올리지_않고_evidence만_더한다() -> None:
@@ -209,7 +220,6 @@ def test_REAFFIRM은_revision을_올리지_않고_evidence만_더한다() -> Non
     ledger.apply([_change(Operation.REAFFIRM, _target(), _ev(CitationRole.SUPPORTS, 7))])
     (same,) = ledger.candidates
     assert same.revision == 9, "revision 은 유지된다"
-    assert same.ai_semantic_revision_count == 0, "semantic count 는 불변이다"
     assert same.last_evidence_sequence == 7, "새 evidence 가 있으면 전진한다"
 
 
@@ -226,9 +236,7 @@ def test_REAFFIRM_재전송은_no_op이고_lastEvidenceSequence도_안_움직인
 
 def test_닫힌_후보는_target이_될_수_없다() -> None:
     ledger = _ledger()
-    ledger.seed(
-        [_head(status=ProposalStatus.CLOSED, close_reason=CloseReason.RETRACTED, revision=10)]
-    )
+    ledger.seed([_head(closed=True, revision=10)])
     with pytest.raises(LedgerViolationError):
         ledger.apply(
             [_change(Operation.REAFFIRM, _target(revision=10), _ev(CitationRole.SUPPORTS, 7))]
@@ -264,7 +272,7 @@ def test_apply_는_delta_마다_그것이_발급한_후보만_낸다() -> None:
     assert len(flat) == len(set(flat)) == 3, "같은 후보가 두 delta 에 실리면 안 된다"
     assert [ordinal for _, ordinal in flat] == [1, 2, 3]
     assert [proposal_id for proposal_id, _ in flat] == [
-        candidate.proposal_id.to_string() for candidate in ledger.candidates
+        candidate.id.to_string() for candidate in ledger.candidates
     ], "발급 순서가 원장 순서와 같아야 한다"
 
 
@@ -273,7 +281,7 @@ def test_update_연산은_후보를_발급하지_않는다() -> None:
     ledger.apply(
         [_create(ProposalKind.DECISION, "금요일에 배포한다", _ev(CitationRole.SUPPORTS, 1))]
     )
-    target = ledger.candidates[0].proposal_id
+    target = ledger.candidates[0].id
     issued = ledger.apply(
         [
             _change(
@@ -293,7 +301,7 @@ def test_update_연산은_후보를_발급하지_않는다() -> None:
 def test_RESOLVE_는_결과마다_후보를_그_delta_자리에_낸다() -> None:
     ledger = _ledger()
     ledger.apply([_create(ProposalKind.QUESTION, "누가 맡나?", _ev(CitationRole.SUPPORTS, 1))])
-    question = ledger.candidates[0].proposal_id
+    question = ledger.candidates[0].id
     issued = ledger.apply(
         [
             _resolve(

@@ -2,8 +2,7 @@
 
 from dataclasses import dataclass
 
-from heymoa.application.dto.live.dispatch import PreparedApply, PreparedAttempt
-from heymoa.application.dto.live_context import ClassificationSnapshot
+from heymoa.application.dto.live.dispatch import PreparedAttempt
 from heymoa.application.identifiers.tsid import Tsid
 from heymoa.domain.value_objects.live_dispatch import AttemptStatus
 
@@ -60,8 +59,6 @@ class PendingAttempt:
             self.from_sequence,
             self.to_sequence,
             None,
-            None,
-            None,
             AttemptStatus.RETRYABLE_FAILURE,
             self.retry_count + 1,
             failure,
@@ -76,24 +73,18 @@ class PendingAttempt:
             self.from_sequence,
             self.to_sequence,
             None,
-            None,
-            None,
             AttemptStatus.RETRYABLE_FAILURE,
             self.retry_count,
             self.failure,
         )
 
-    def as_prepared(
-        self, snapshot: ClassificationSnapshot, prepared: PreparedApply
-    ) -> PreparedAttempt:
+    def as_prepared(self, payload: bytes) -> PreparedAttempt:
         return PreparedAttempt(
             self.run_key,
             self.note_id,
             self.from_sequence,
             self.to_sequence,
-            snapshot.snapshot_key,
-            prepared.payload,
-            prepared.payload_hash,
+            payload,
             AttemptStatus.PREPARED,
             self.retry_count,
             None,

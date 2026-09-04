@@ -9,7 +9,6 @@ async def test_payload전_retry가_성공하면_같은_row를_PREPARED로_승격
         AttemptStatus.RETRYABLE_FAILURE,
         retry_count=1,
         payload=None,
-        payload_hash=None,
     )
     repository = _RecordingRepository(attempts={NOTE: retry})
     runs = _ScriptedRuns(snapshots=[_snapshot()], applies=[ApplyResult(ApplyStatus.APPLIED)])
@@ -41,7 +40,6 @@ async def test_active_retry중_회의가_끝나면_boundary를_저장하고_같�
         AttemptStatus.RETRYABLE_FAILURE,
         retry_count=1,
         payload=None,
-        payload_hash=None,
     )
     repository = _RecordingRepository(attempts={NOTE: retry})
     ended = MeetingDiscovery(NOTE, True, 1, 1)
@@ -78,20 +76,20 @@ async def test_PREPARED_recovery는_discovery_boundary를_저장하지_않고_GE
 
     assert source.segment_calls == []
     assert classifier.calls == []
-    assert runs.recovery_calls == [(NOTE, RUN.to_string(), PAYLOAD_HASH)]
+    assert runs.recovery_calls == [(NOTE, RUN.to_string())]
     assert (await repository.load_progress(NOTE)).boundary_sequence is None  # type: ignore[union-attr]
 
 
 async def test_retry_snapshot이_바뀌어도_runKey를_유지하고_final_snapshot만_codec에_갑니다() -> (
     None
 ):
-    changed = replace(_snapshot(), snapshot_key="c" * 64)
+    changed = _snapshot(text="다시 읽은 발화")
     runs = _ScriptedRuns(
         snapshots=[_snapshot(), changed],
         applies=[ApplyResult(ApplyStatus.APPLIED)],
     )
     classifier = _ScriptedClassifier([LiveRetryableError("model"), _result()])
-    writer = _ScriptedWriter([PreparedApply(PAYLOAD, PAYLOAD_HASH)])
+    writer = _ScriptedWriter([PAYLOAD])
     repository = FakeLiveProgressRepository()
     run_keys = _RunKeys(RUN)
     service = _service(
@@ -108,7 +106,7 @@ async def test_retry_snapshot이_바뀌어도_runKey를_유지하고_final_snaps
 
     assert run_keys.calls == 1
     assert classifier.calls == [(_snapshot(), RUN.to_string()), (changed, RUN.to_string())]
-    assert writer.calls == [(changed, _result(), RUN.to_string(), NOW, COMPLETED)]
+    assert writer.calls == [(changed, _result())]
     assert runs.apply_calls == [(NOTE, RUN.to_string(), PAYLOAD)]
 
 
@@ -127,7 +125,6 @@ async def test_retry_row의_snapshot_409는_STALE_null로_닫습니다() -> None
         AttemptStatus.RETRYABLE_FAILURE,
         retry_count=1,
         payload=None,
-        payload_hash=None,
     )
     repository = FakeLiveProgressRepository(attempts={NOTE: retry})
     runs = _ScriptedRuns(snapshots=[LiveSnapshotRequeryError("stale")])
@@ -217,16 +214,8 @@ def _rejected_then_next_batch() -> tuple[
     return service, repository, source
 
 
-def _ended_snapshot(sequence: int) -> ClassificationSnapshot:
-    return replace(
-        _snapshot(),
-        snapshot_key=str(sequence) * 64,
-        meeting_ended=True,
-        boundary_sequence=2,
-        max_sequence=2,
-        from_sequence=sequence,
-        to_sequence=sequence,
-    )
+def _ended_snapshot(sequence: int) -> LiveSnapshot:
+    return _snapshot(sequence, sequence, ended=True, max_sequence=2)
 
 
 async def test_거절로_끝난_배치의_다음_배치는_정상_처리됩니다() -> None:
@@ -306,7 +295,7 @@ async def test_apply_UNKNOWN은_watermark를_유지하고_다음_tick에_GET_fir
     await service.tick()
 
     assert len(classifier.calls) == 1
-    assert runs.recovery_calls == [(NOTE, RUN.to_string(), PAYLOAD_HASH)]
+    assert runs.recovery_calls == [(NOTE, RUN.to_string())]
     assert await repository.load_progress(NOTE) == LiveProgress(NOTE, 1, None)
 
 

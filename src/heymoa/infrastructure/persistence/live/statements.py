@@ -1,3 +1,5 @@
+import hashlib
+
 from sqlalchemy.dialects.postgresql import Insert, insert
 from sqlalchemy.sql.dml import ReturningInsert
 
@@ -95,17 +97,28 @@ def retry_upsert_statement(attempt: PreparedAttempt) -> ReturningInsert[tuple[st
     ).returning(LiveContextAttemptRecord.run_key)
 
 
+def rollback_compat_columns(payload: bytes | None) -> dict[str, str | None]:
+    """되돌린 앱이 읽는 `snapshot_key`·`payload_hash` 입니다.
+
+    옛 앱은 세 칸이 다 있어야 payload 가 있다고 보고, 값은 대조하지 않습니다. 비워 두면
+    되돌린 앱이 미해결 attempt 를 회수하다 그 회의를 `BLOCKED_CONTRACT` 로 영구 차단합니다.
+    payload 를 쥔 자리라 채우는 비용이 없습니다 (`deploy/README.md` "되돌린 앱과의 호환").
+    다음 배포에서 칸과 함께 지웁니다.
+    """
+    digest = None if payload is None else hashlib.sha256(payload).hexdigest()
+    return {"snapshot_key": digest, "payload_hash": digest}
+
+
 def attempt_values(attempt: PreparedAttempt) -> dict[str, object]:
     return {
+        **rollback_compat_columns(attempt.payload),
         "run_key": str(attempt.run_key),
         "note_id": str(attempt.note_id),
         "from_sequence": attempt.from_sequence,
         "to_sequence": attempt.to_sequence,
-        "snapshot_key": attempt.snapshot_key,
         "status": attempt.status.value,
         "retry_count": attempt.retry_count,
         "republish_count": attempt.republish_count,
         "payload": attempt.payload,
-        "payload_hash": attempt.payload_hash,
         "failure": attempt.failure,
     }

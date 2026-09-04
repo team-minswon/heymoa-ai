@@ -4,8 +4,14 @@ from dataclasses import dataclass
 from typing import Protocol
 
 from heymoa.application.dto.json_value import JsonValue
-from heymoa.application.dto.live import Change, CitedLine, Dropped, ModelInput, ProposalOutput
-from heymoa.application.dto.live_context import ClassificationResult
+from heymoa.application.dto.live import (
+    Change,
+    CitedLine,
+    ClassificationResult,
+    Dropped,
+    ModelInput,
+    ProposalOutput,
+)
 from heymoa.application.interfaces.live.tokenizer import TokenCodec
 from heymoa.application.policies.classification import ClassificationPolicy
 from heymoa.application.services.live.derive_changes import derive_changes
@@ -59,6 +65,7 @@ def resolve_output(
         tokenizer_version=versions.tokenizer_version,
         shortlist_version=versions.shortlist_version,
         analysis=parsed.analysis,
+        trimmed_references=derived.trimmed_references,
     )
 
 
@@ -93,6 +100,7 @@ def _from_create(item: Create) -> ProposalOutput:
         closed=False,
         answers=item.answers,
         citations=_cited_lines(item),
+        references=tuple(entry.line for entry in item.references),
     )
 
 
@@ -104,6 +112,7 @@ def _from_update(item: Update) -> ProposalOutput:
         closed=item.mode == "CLOSE",
         answers=None,
         citations=_cited_lines(item),
+        references=tuple(entry.line for entry in item.references),
     )
 
 

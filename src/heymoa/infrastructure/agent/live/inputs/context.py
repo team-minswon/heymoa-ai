@@ -6,72 +6,51 @@
 
 from unicodedata import normalize
 
-from heymoa.application.dto.live import ModelInput, Proposal, Utterance
-from heymoa.application.dto.live_context import (
-    CandidateHead,
-    ClassificationSnapshot,
-    SnapshotSegment,
-)
+from heymoa.application.dto.live import LiveSnapshot, ModelInput, Utterance
 from heymoa.application.interfaces.live.tokenizer import TokenCodec
-from heymoa.domain.value_objects.proposal import ProposalStatus
 
-__all__ = ["build_model_input", "snapshot_proposals"]
+__all__ = ["build_model_input"]
 
 
 def build_model_input(
-    snapshot: ClassificationSnapshot,
+    snapshot: LiveSnapshot,
     tokenizer: TokenCodec,
     max_window_tokens: int = 300,
 ) -> ModelInput:
     """명제는 아직 비어 있습니다. 인출이 채웁니다."""
     if max_window_tokens < 0:
         raise ValueError("window token 예산은 음수일 수 없습니다")
-    window = _window_utterances(snapshot.before_sequence, tokenizer, max_window_tokens)
-    batch = tuple(
-        _to_utterance(segment, normalize("NFC", segment.text)) for segment in snapshot.batch
-    )
+    window = _window_utterances(snapshot.window, tokenizer, max_window_tokens)
+    batch = tuple(_normalized(utterance) for utterance in snapshot.batch)
     return ModelInput(window, batch, ())
 
 
 def _window_utterances(
-    before_sequence: tuple[SnapshotSegment, ...],
+    window: tuple[Utterance, ...],
     tokenizer: TokenCodec,
     max_window_tokens: int,
 ) -> tuple[Utterance, ...]:
     remaining = max_window_tokens
     selected: list[Utterance] = []
-    for segment in reversed(before_sequence):
+    for utterance in reversed(window):
         if remaining <= 0:
             break
-        text = normalize("NFC", segment.text)
+        text = normalize("NFC", utterance.text)
         token_count = tokenizer.size_of(text)
         if token_count <= remaining:
-            selected.append(_to_utterance(segment, text))
+            selected.append(_with_text(utterance, text))
             remaining -= token_count
             continue
         suffix, _ = tokenizer.longest_suffix(text, remaining)
         if suffix:
-            selected.append(_to_utterance(segment, suffix))
+            selected.append(_with_text(utterance, suffix))
         break
     return tuple(reversed(selected))
 
 
-def _to_utterance(segment: SnapshotSegment, text: str) -> Utterance:
-    return Utterance(segment.segment_id, segment.sequence, text, segment.started_at_ms)
+def _normalized(utterance: Utterance) -> Utterance:
+    return _with_text(utterance, normalize("NFC", utterance.text))
 
 
-def snapshot_proposals(snapshot: ClassificationSnapshot) -> tuple[Proposal, ...]:
-    """옛 스냅샷의 명제 head 를 표준 모양으로 옮깁니다. `ClassificationSnapshot` 이 걷히면 지웁니다."""
-    return tuple(_to_proposal(head) for head in snapshot.candidates)
-
-
-def _to_proposal(head: CandidateHead) -> Proposal:
-    return Proposal(
-        id=head.proposal_id,
-        revision=head.revision,
-        kind=head.kind,
-        content=head.content,
-        closed=head.status is ProposalStatus.CLOSED,
-        created_sequence=head.created_sequence,
-        last_evidence_sequence=head.last_evidence_sequence,
-    )
+def _with_text(utterance: Utterance, text: str) -> Utterance:
+    return Utterance(utterance.segment_id, utterance.sequence, text, utterance.started_at_ms)

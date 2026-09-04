@@ -13,7 +13,7 @@ from heymoa.application.policies.classification import ClassificationPolicy
 from heymoa.domain.exceptions import InvalidChangeError
 from heymoa.domain.value_objects.change import CitationRole, DropReason
 
-__all__ = ["cite_lines", "target_proposal", "validate_content"]
+__all__ = ["cite_lines", "cite_references", "target_proposal", "validate_content"]
 
 
 def cite_lines(model_input: ModelInput, lines: Sequence[CitedLine]) -> tuple[Citation, ...]:
@@ -25,6 +25,17 @@ def cite_lines(model_input: ModelInput, lines: Sequence[CitedLine]) -> tuple[Cit
             raise InvalidChangeError(DropReason.UNKNOWN_LINE)
         # 같은 발화에 같은 역할을 두 번 달아도 하나입니다. 서버는 중복이면 run 전체를 거절합니다.
         citations.setdefault((item.line, item.role), Citation(utterance, item.role))
+    return tuple(citations.values())
+
+
+def cite_references(model_input: ModelInput, lines: Sequence[int]) -> tuple[Citation, ...]:
+    """모델이 적은 앞 맥락 줄 번호를 REFERENCES 인용으로 바꿉니다. 없는 줄이면 버립니다."""
+    citations: dict[int, Citation] = {}
+    for line in lines:
+        utterance = model_input.window_at(line)
+        if utterance is None:
+            raise InvalidChangeError(DropReason.UNKNOWN_LINE)
+        citations.setdefault(line, Citation(utterance, CitationRole.REFERENCES))
     return tuple(citations.values())
 
 

@@ -18,7 +18,7 @@ async def test_PREPARED_PUT_connect_failure는_count없이_보존하고_GET_firs
     await service.tick()
 
     assert len(runs.snapshot_calls) == 1
-    assert runs.recovery_calls == [(NOTE, RUN.to_string(), PAYLOAD_HASH)]
+    assert runs.recovery_calls == [(NOTE, RUN.to_string())]
 
 
 @pytest.mark.parametrize(
@@ -50,23 +50,20 @@ async def test_apply_block은_PREPARED를_보존하고_resume뒤_GET_first입니
     await service.tick()
 
     assert len(classifier.calls) == 1
-    assert runs.recovery_calls == [(NOTE, RUN.to_string(), PAYLOAD_HASH)]
+    assert runs.recovery_calls == [(NOTE, RUN.to_string())]
 
 
 async def test_stale_terminal_다음_tick은_새_runKey_bytes만_PUT합니다() -> None:
     next_run = parse_tsid("0K9GVJT2C4Q2D")
     new_payload = b'{"runKey":"0K9GVJT2C4Q2D"}'
-    new_hash = "d" * 64
     runs = _ScriptedRuns(
-        snapshots=[_snapshot(), replace(_snapshot(), snapshot_key="c" * 64)],
+        snapshots=[_snapshot(), _snapshot(text="다시 읽은 발화")],
         applies=[
             ApplyResult(ApplyStatus.REJECTED_STALE),
             ApplyResult(ApplyStatus.APPLIED),
         ],
     )
-    writer = _ScriptedWriter(
-        [PreparedApply(PAYLOAD, PAYLOAD_HASH), PreparedApply(new_payload, new_hash)]
-    )
+    writer = _ScriptedWriter([PAYLOAD, new_payload])
     run_keys = _RunKeys(RUN, next_run)
     service = _service(
         runs=runs,
@@ -172,21 +169,10 @@ async def test_snapshot_block은_lane만_막고_attempt를_만들지_않습니�
     assert (await repository.load_progress(NOTE)).lane_status is lane_status  # type: ignore[union-attr]
 
 
-@pytest.mark.parametrize(
-    "snapshot",
-    [
-        replace(
-            _snapshot(),
-            meeting_ended=True,
-            boundary_sequence=2,
-        ),
-        replace(_snapshot(), max_sequence=0),
-    ],
-)
-async def test_snapshot_state_max_mismatch는_contract_lane만_막습니다(
-    snapshot: ClassificationSnapshot,
-) -> None:
+async def test_snapshot_state_max_mismatch는_contract_lane만_막습니다() -> None:
+    """배치가 범위를 벗어난 스냅샷은 DTO 가 거부하므로, 남는 것은 종료 경계와 max 의 불일치뿐입니다."""
     repository = FakeLiveProgressRepository()
+    snapshot = replace(_snapshot(ended=True, max_sequence=2), boundary_sequence=1)
     runs = _ScriptedRuns(snapshots=[snapshot])
 
     await _service(runs=runs, repository=repository).tick()

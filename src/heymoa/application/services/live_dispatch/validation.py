@@ -1,6 +1,6 @@
 from heymoa.application.dto.live.dispatch import LiveProgress, MeetingDiscovery
 from heymoa.application.dto.live.segments import SegmentPage
-from heymoa.application.dto.live_context import ClassificationSnapshot
+from heymoa.application.dto.live.snapshot import LiveSnapshot
 from heymoa.application.identifiers.tsid import Tsid
 from heymoa.application.interfaces.live.errors import LiveContractError
 from heymoa.application.services.live_dispatch.attempt import ExpectedSnapshot, PendingAttempt
@@ -52,7 +52,7 @@ def validate_page(note_id: Tsid, page: SegmentPage, progress: LiveProgress) -> N
 
 def validate_snapshot(
     pending: PendingAttempt,
-    snapshot: ClassificationSnapshot,
+    snapshot: LiveSnapshot,
     expected: ExpectedSnapshot,
 ) -> None:
     if snapshot.note_id != pending.note_id:
@@ -67,7 +67,7 @@ def validate_snapshot(
 
 def _validate_snapshot_state(
     pending: PendingAttempt,
-    snapshot: ClassificationSnapshot,
+    snapshot: LiveSnapshot,
     expected: ExpectedSnapshot,
 ) -> None:
     ended = snapshot.boundary_sequence is not None

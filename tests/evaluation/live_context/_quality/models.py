@@ -14,6 +14,7 @@ class CaseEvaluation:
     actual_units: tuple[ActualUnit, ...]
     raw_delta_saturated: bool
     semantic_unit_saturated: bool
+    trimmed_references: int = 0
 
 
 @dataclass(frozen=True, slots=True)
@@ -54,3 +55,5 @@ class QualityReport:
     phenomenon_slices: dict[str, PhenomenonReport]
     v2_entry: V2EntryReport
     failures: tuple[str, ...]
+    references: dict[str, object] | None = None
+    """references 비율·분포·잘린 수입니다. 회차끼리 비교하는 숫자이고 게이트가 아닙니다."""

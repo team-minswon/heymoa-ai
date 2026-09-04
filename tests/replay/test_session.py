@@ -7,13 +7,15 @@
 
 import pytest
 
-from heymoa.application.dto.live import Change, Citation, ModelInput, Proposal
-from heymoa.application.dto.live import Utterance as SpokenLine
-from heymoa.application.dto.live_context import (
+from heymoa.application.dto.live import (
+    Change,
+    Citation,
     ClassificationResult,
-    ClassificationSnapshot,
-    validate_snapshot,
+    LiveSnapshot,
+    ModelInput,
+    Proposal,
 )
+from heymoa.application.dto.live import Utterance as SpokenLine
 from heymoa.domain.value_objects.change import CitationRole, Operation
 from heymoa.domain.value_objects.live_batching import BatchGate
 from heymoa.domain.value_objects.proposal import ProposalKind
@@ -41,12 +43,12 @@ def _utterances(count: int, *, gap_ms: int) -> list[Utterance]:
     ]
 
 
-def _spoken(snapshot: ClassificationSnapshot) -> SpokenLine:
+def _spoken(snapshot: LiveSnapshot) -> SpokenLine:
     segment = snapshot.batch[0]
     return SpokenLine(segment.segment_id, segment.sequence, segment.text, None)
 
 
-def _result(changes: tuple[Change, ...], snapshot: ClassificationSnapshot) -> ClassificationResult:
+def _result(changes: tuple[Change, ...], snapshot: LiveSnapshot) -> ClassificationResult:
     batch = tuple(SpokenLine(s.segment_id, s.sequence, s.text, None) for s in snapshot.batch)
     return ClassificationResult(
         model_input=ModelInput((), batch, ()),
@@ -67,14 +69,13 @@ class _Recorder:
     """cycle 마다 snapshot 을 검증하고, 번갈아 CREATE 와 REAFFIRM 을 낸다."""
 
     def __init__(self) -> None:
-        self.seen: list[ClassificationSnapshot] = []
+        self.seen: list[LiveSnapshot] = []
         self._tokenizer = TiktokenCodec()
 
-    async def __call__(self, snapshot: ClassificationSnapshot) -> ClassificationResult:
-        validate_snapshot(snapshot, self._tokenizer)  # ★ 실제 계약 검증기
+    async def __call__(self, snapshot: LiveSnapshot) -> ClassificationResult:
         self.seen.append(snapshot)
         citations = (Citation(_spoken(snapshot), CitationRole.SUPPORTS),)
-        if not snapshot.candidates:
+        if not snapshot.proposals:
             delta = Change(
                 output_ordinal=0,
                 operation=Operation.CREATE,
@@ -84,12 +85,12 @@ class _Recorder:
                 citations=citations,
             )
         else:
-            head = snapshot.candidates[0]
+            head = snapshot.proposals[0]
             delta = Change(
                 output_ordinal=0,
                 operation=Operation.REAFFIRM,
                 target=Proposal(
-                    head.proposal_id,
+                    head.id,
                     head.revision,
                     head.kind,
                     head.content,

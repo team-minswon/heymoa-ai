@@ -189,15 +189,32 @@ flowchart LR
 
 | # | 선 | 실시간 lane 의 자리 |
 |---|---|---|
-| 1 | **경계를 넘는 타입은 안쪽 말이다.** 계약 필드 이름이 안쪽 타입에 보이면 누수 | `Utterance`·`Proposal`·`Change` (`application/dto/live/`) |
+| 1 | **경계를 넘는 타입은 안쪽 말이고, 불변식은 만들 때 검사한다.** 계약 필드 이름이 안쪽 타입에 보이면 누수. 어긴 값은 존재하지 않아야 뒤 단계가 다시 확인하지 않는다. 다른 필드에서 파생되는 값은 필드로 들지 않는다 — 들면 그 일치를 검사해야 한다 | `Utterance`·`Proposal`·`LiveSnapshot.__post_init__` (`application/dto/live/`) |
 | 2 | **규칙은 domain 의 값 객체에 붙는다.** 프레임워크도 서버도 없이 참인 문장은 enum 메서드나 domain 함수 | `Operation.accepts_citations`, `AttemptStatus.is_terminal`, `next_retry_count` |
-| 3 | **정책은 application 의 함수다.** 순서·예산·선별처럼 port 를 부르거나 정책 값을 읽는 것 | `retrieve_proposals`, `derive_changes`, `select_batch` |
-| 4 | **어댑터는 이름을 번역만 한다.** 판정은 안 하고, 모양을 바꾸고 오류를 우리 말로 옮긴다 | `build_apply_request`, `to_proposal`, `read_success` |
+| 3 | **정책은 application 의 함수다.** 순서·예산·선별처럼 port 를 부르거나 정책 값을 읽는 것. 정책 값을 읽는 검사도 여기다 — 프레임워크가 없어도 참인 문장이 렌더 옆에 있으면 바깥으로 샌 것 | `retrieve_proposals`, `derive_changes`, `select_batch`, `validate_proposals` |
+| 4 | **어댑터는 이름을 번역만 한다.** 판정은 안 하고, 모양을 바꾸고 오류를 우리 말로 옮긴다. 안쪽 타입이 만들 때 올리는 불변식 오류도 어댑터가 `Live*Error` 로 옮긴다 — 안 옮기면 `ValueError` 가 use case 를 뚫고 나간다. 안쪽이 보는 것을 어댑터가 다시 보지 않는다 | `build_apply_request`, `to_snapshot`, `read_success` |
 | 5 | **use case 는 결과 값을 돌려주고 관측은 어댑터가 그린다.** 가변 가방을 인자로 돌리지 않는다 | `_CycleOutcome`·`DispatchTickReport` → `observability/live_dispatch.py` |
 
 **같은 규칙이 두 벌이면 하나가 틀린 것입니다.** 저장소와 테스트 대역이 attempt 전이
 규칙을 따로 들고 있었고, 그래서 domain 으로 올렸습니다(`live_dispatch.py`). 대역은 규칙을
-복사하지 않고 domain 을 부릅니다.
+복사하지 않고 domain 을 부릅니다. `HttpLiveClient` 도 배치 연속성을 `LiveSnapshot` 과
+따로 보고 있었고, APP-554 가 어댑터 쪽을 지웠습니다 — 어댑터에 남는 것은 **요청과 응답의
+일치**처럼 안쪽 타입이 알 수 없는 것뿐입니다.
+
+## 공개면
+
+**모듈의 `__all__` 은 바깥이 실제로 가져가는 이름만 둡니다.** 그 모듈 안에서만 부르는
+함수는 `_` 를 붙입니다. 공개면에 있는데 가져가는 곳이 없으면 그 이름은 계약처럼 보이는
+거짓말이고, 나중에 바꿀 때 누가 쓰는지 찾아야 합니다.
+
+| 자리 | 규칙 |
+|---|---|
+| 모듈 함수·클래스 | 바깥이 쓰면 `__all__`, 안에서만 쓰면 `_이름` |
+| 패키지 `__init__.py` 재수출 | `from 패키지 import 이름` 으로 가져가는 곳이 있을 때만. 없으면 비워 둔다 |
+| port 의 메서드와 **인자** | 부르는 쪽이 쓰는 것만. 계약이 안 받아서 버리는 인자는 시그니처에서 뺀다(I 원칙은 인자까지다) |
+| dataclass 의 `require_*`·`_require_*` | 바깥이 상태를 확인하려 부르면 공개, `__post_init__` 만 부르면 비공개 |
+
+확인은 `grep -rn "from <모듈> import"` 한 줄입니다. 가져가는 곳이 0 이면 공개면에서 뺍니다.
 
 ## 의존과 상수
 

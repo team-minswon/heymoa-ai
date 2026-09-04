@@ -12,7 +12,6 @@ NOTE_ID = "0K9GVJT2C4Q2A"
 SEGMENT_ID = "0K9GVJT2C4Q2B"
 CANDIDATE_ID = "0K9GVJT2C4Q2C"
 RUN_KEY = "0K9GVJT2C4Q2D"
-PAYLOAD_HASH = "a" * 64
 """wire 에서 사라진 값입니다. `recover` 의 port 인자에만 남아 있어 아무 문자열이나 됩니다."""
 TOKEN = "internal-token"  # noqa: S105
 PAYLOAD = b'{"drops":[],"text":"\xe1\x84\x80\xe1\x85\xa1"}'
@@ -179,5 +178,4 @@ async def recover_call(context: HttpLiveClient) -> object:
     return await context.recover_run(
         parse_tsid(NOTE_ID),
         run_key=RUN_KEY,
-        expected_payload_hash=PAYLOAD_HASH,
     )

@@ -35,7 +35,7 @@ class _ScriptedRuns(FakeLiveRuns):
     def __init__(
         self,
         *,
-        snapshots: Sequence[ClassificationSnapshot | BaseException] | None = None,
+        snapshots: Sequence[LiveSnapshot | BaseException] | None = None,
         applies: Sequence[ApplyResult | BaseException] | None = None,
         recoveries: Sequence[ApplyResult | None | BaseException] | None = None,
     ) -> None:
@@ -47,7 +47,7 @@ class _ScriptedRuns(FakeLiveRuns):
 
     async def load_snapshot(
         self, note_id: Tsid, *, from_sequence: int, to_sequence: int
-    ) -> ClassificationSnapshot:
+    ) -> LiveSnapshot:
         self.snapshot_calls.append((note_id, from_sequence, to_sequence))
         return _take(self.snapshots)
 
@@ -55,10 +55,8 @@ class _ScriptedRuns(FakeLiveRuns):
         self.apply_calls.append((note_id, run_key, payload))
         return _take(self.applies)
 
-    async def recover_run(
-        self, note_id: Tsid, *, run_key: str, expected_payload_hash: str
-    ) -> ApplyResult | None:
-        self.recovery_calls.append((note_id, run_key, expected_payload_hash))
+    async def recover_run(self, note_id: Tsid, *, run_key: str) -> ApplyResult | None:
+        self.recovery_calls.append((note_id, run_key))
         return _take(self.recoveries)
 
 
@@ -67,28 +65,18 @@ class _ScriptedClassifier(FakeContextClassifier):
         super().__init__(_result())
         self.steps = steps
 
-    async def classify(
-        self, snapshot: ClassificationSnapshot, *, run_key: str
-    ) -> ClassificationResult:
+    async def classify(self, snapshot: LiveSnapshot, *, run_key: str) -> ClassificationResult:
         self.calls.append((snapshot, run_key))
         return _take(self.steps)
 
 
 class _ScriptedWriter(FakeApplyRequestWriter):
-    def __init__(self, steps: list[PreparedApply | BaseException]) -> None:
-        super().__init__(PreparedApply(PAYLOAD, PAYLOAD_HASH))
+    def __init__(self, steps: list[bytes | BaseException]) -> None:
+        super().__init__(PAYLOAD)
         self.steps = steps
 
-    async def write(
-        self,
-        snapshot: ClassificationSnapshot,
-        result: ClassificationResult,
-        *,
-        run_key: str,
-        run_started_at: datetime,
-        run_completed_at: datetime,
-    ) -> PreparedApply:
-        self.calls.append((snapshot, result, run_key, run_started_at, run_completed_at))
+    async def write(self, snapshot: LiveSnapshot, result: ClassificationResult) -> bytes:
+        self.calls.append((snapshot, result))
         return _take(self.steps)
 
 
@@ -191,7 +179,7 @@ def _service(
         source or FakeLiveSource((_discovery(),), {NOTE: _page()}),
         runs or _ScriptedRuns(snapshots=[_snapshot()], applies=[ApplyResult(ApplyStatus.APPLIED)]),
         classifier or FakeContextClassifier(_result()),
-        writer or FakeApplyRequestWriter(PreparedApply(PAYLOAD, PAYLOAD_HASH)),
+        writer or FakeApplyRequestWriter(PAYLOAD),
         repository or FakeLiveProgressRepository(),
         _Tokenizer(),
         running or Running(),

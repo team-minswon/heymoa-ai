@@ -27,9 +27,11 @@ class LiveContextAttemptRecord(Base):
     from_sequence: Mapped[int] = mapped_column(BigInteger)
     to_sequence: Mapped[int] = mapped_column(BigInteger)
     snapshot_key: Mapped[str | None] = mapped_column(Text)
+    """새 앱은 안 읽습니다. 되돌린 앱이 payload 있음으로 보게 payload 의 sha256 을 채워 두고 다음 배포에서 지웁니다."""
     status: Mapped[str] = mapped_column(String(32))
     retry_count: Mapped[int]
     republish_count: Mapped[int]
     payload: Mapped[bytes | None] = mapped_column(LargeBinary)
     payload_hash: Mapped[str | None] = mapped_column(Text)
+    """`snapshot_key` 와 같습니다."""
     failure: Mapped[str | None] = mapped_column(Text)

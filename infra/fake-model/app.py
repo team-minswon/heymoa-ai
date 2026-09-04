@@ -245,9 +245,11 @@ def _live_output(payload: dict[str, Any]) -> dict[str, Any]:
     """batch 첫 줄을 근거로 씁니다. 줄 번호가 실제 입력과 맞아야 server 가 받습니다."""
     if os.environ.get("DELTAS") != "1":
         return {"analysis": "낼 것이 없습니다.", "creates": [], "updates": []}
-    line = _first_batch_line(payload)
-    if line is None:
+    rendered = _rendered_input(payload)
+    batch = rendered.get("BATCH_LINES") or []
+    if not batch:
         return {"analysis": "batch 가 비었습니다.", "creates": [], "updates": []}
+    window = rendered.get("WINDOW") or []
     return {
         "analysis": "결정 하나를 봅니다.",
         "creates": [
@@ -255,15 +257,17 @@ def _live_output(payload: dict[str, Any]) -> dict[str, Any]:
                 "kind": "DECISION",
                 "content": "목요일에 배포한다",
                 "answers": None,
-                "evidence": [{"role": "SUPPORTS", "line": line}],
+                "evidence": [{"role": "SUPPORTS", "line": int(batch[0]["line"])}],
+                # 앞 맥락이 있으면 첫 줄을 참조합니다. REFERENCES 인용이 서버까지 가는지 봅니다.
+                "references": [{"line": int(window[0]["line"])}] if window else [],
             }
         ],
         "updates": [],
     }
 
 
-def _first_batch_line(payload: dict[str, Any]) -> int | None:
-    """입력은 JSON 이고 `BATCH_LINES[].line` 이 근거로 쓸 수 있는 번호입니다."""
+def _rendered_input(payload: dict[str, Any]) -> dict[str, Any]:
+    """입력은 JSON 이고 `BATCH_LINES[].line`·`WINDOW[].line` 이 가리킬 수 있는 번호입니다."""
     for message in reversed(payload.get("input", ())):
         content = message.get("content")
         if not isinstance(content, str):
@@ -272,10 +276,9 @@ def _first_batch_line(payload: dict[str, Any]) -> int | None:
             parsed = json.loads(content)
         except ValueError:
             continue
-        lines = parsed.get("BATCH_LINES") if isinstance(parsed, dict) else None
-        if lines:
-            return int(lines[0]["line"])
-    return None
+        if isinstance(parsed, dict) and "BATCH_LINES" in parsed:
+            return parsed
+    return {}
 
 
 def _stream(response: dict[str, Any]) -> Any:

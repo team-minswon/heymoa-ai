@@ -8,7 +8,7 @@ import asyncio
 from collections.abc import AsyncGenerator, Sequence
 from contextlib import asynccontextmanager
 
-from heymoa.application.dto.live_context import CandidateHead, ClassificationSnapshot
+from heymoa.application.dto.live import LiveSnapshot, Proposal
 from heymoa.application.dto.notes import NoteSnapshot, WorkspaceNotes
 from heymoa.application.identifiers.tsid import Tsid
 from heymoa.application.interfaces.analysis_archive import AnalysisArchive
@@ -178,7 +178,7 @@ class SnapshotShortlistIndex(ShortlistIndex):
 
     피드가 없으면 색인이 비고, 그러면 신선도 판정이 후보를 전부 빼서 shortlist 가
     통째로 빕니다 — 그 상태로는 선별도 모델 출력도 잴 수 없습니다. 축 점수를 전부 같게
-    두므로 순위는 식별자 축과 ordinal 이 정합니다. 신선도 판정 자체는 `test_retrieve.py`,
+    두므로 순위는 식별자 축과 스냅샷의 명제 순서가 정합니다. 신선도 판정 자체는 `test_retrieve.py`,
     실제 세 축은 `test_context_index.py` 가 봅니다.
 
     cycle 마다 `mirror` 로 지금 snapshot 을 넘깁니다. **회의별로 갈라 담습니다** —
@@ -186,20 +186,20 @@ class SnapshotShortlistIndex(ShortlistIndex):
     다른 세션의 질의에 답해서 평가가 오염됩니다.
     """
 
-    def __init__(self, candidates: Sequence[CandidateHead] = ()) -> None:
+    def __init__(self, proposals: Sequence[Proposal] = ()) -> None:
         self.probes: list[ShortlistProbe] = []
-        self._by_note: dict[Tsid, tuple[CandidateHead, ...]] = {}
-        self._fallback = tuple(candidates)
+        self._by_note: dict[Tsid, tuple[Proposal, ...]] = {}
+        self._fallback = tuple(proposals)
 
-    def mirror(self, snapshot: ClassificationSnapshot) -> ClassificationSnapshot:
-        self._by_note[snapshot.note_id] = snapshot.candidates
+    def mirror(self, snapshot: LiveSnapshot) -> LiveSnapshot:
+        self._by_note[snapshot.note_id] = snapshot.proposals
         return snapshot
 
     async def measure_axes(self, probe: ShortlistProbe) -> tuple[IndexedProposal, ...]:
         self.probes.append(probe)
         return tuple(
-            IndexedProposal(proposal_id=head.proposal_id, surface=0.0, semantic=None)
-            for head in self._by_note.get(probe.note_id, self._fallback)
+            IndexedProposal(proposal_id=proposal.id, surface=0.0, semantic=None)
+            for proposal in self._by_note.get(probe.note_id, self._fallback)
         )
 
 

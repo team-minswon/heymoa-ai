@@ -2,9 +2,9 @@ import hashlib
 from enum import StrEnum
 from typing import Any
 
-from heymoa.application.dto.live_context import CandidateHead, ClassificationSnapshot
+from heymoa.application.dto.live import LiveSnapshot, Proposal
 from heymoa.domain.value_objects.change import Operation
-from heymoa.domain.value_objects.proposal import ProposalKind, ProposalStatus
+from heymoa.domain.value_objects.proposal import ProposalKind
 from heymoa.infrastructure.agent.live.inputs.context import build_model_input
 from heymoa.infrastructure.llm.tokenizer import TiktokenCodec
 from tests.evaluation.live_context._case_contract.models import EvaluationPins
@@ -29,7 +29,7 @@ class LineSource(StrEnum):
 
 
 def validate_expected(
-    snapshot: ClassificationSnapshot,
+    snapshot: LiveSnapshot,
     units: tuple[ExpectedUnit, ...],
     questions: tuple[QuestionAnswerSet, ...],
     raw_item_ids: frozenset[str] | None,
@@ -43,7 +43,7 @@ def validate_expected(
             for number in range(1, len(model_input.batch) + 1)
         },
     }
-    candidates = {candidate.ordinal: candidate for candidate in snapshot.candidates}
+    candidates = dict(enumerate(snapshot.proposals, 1))
     targets = tuple(question.target_ordinal for question in questions)
     expect(len(set(targets)) == len(targets), "duplicate Question target")
     all_units = (*units, *(unit for question in questions for unit in question.required_results))
@@ -113,7 +113,7 @@ def validate_provenance(
     string(value, "reasonCode")
 
 
-def _validate_target(unit: ExpectedUnit, candidates: dict[int, CandidateHead]) -> None:
+def _validate_target(unit: ExpectedUnit, candidates: dict[int, Proposal]) -> None:
     if unit.expected_operation == Operation.CREATE.value:
         expect(unit.expected_target_ordinal is None, "CREATE target ordinal mismatch")
         return
@@ -133,12 +133,12 @@ def _validate_target(unit: ExpectedUnit, candidates: dict[int, CandidateHead]) -
     expect(unit.expected_kind == operation_target.kind.value, "target kind mismatch")
 
 
-def _validate_question(question: QuestionAnswerSet, candidates: dict[int, CandidateHead]) -> None:
+def _validate_question(question: QuestionAnswerSet, candidates: dict[int, Proposal]) -> None:
     question_target = candidates.get(question.target_ordinal)
     expect(
         question_target is not None
         and question_target.kind is ProposalKind.QUESTION
-        and question_target.status is ProposalStatus.OPEN,
+        and not question_target.closed,
         "Question target ordinal mismatch",
     )
     expect(

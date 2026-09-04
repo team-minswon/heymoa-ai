@@ -24,6 +24,7 @@ from heymoa.infrastructure.persistence.live.statements import (
     ensure_progress_statement,
     lane_upsert_statement,
     retry_upsert_statement,
+    rollback_compat_columns,
 )
 from heymoa.infrastructure.persistence.live.transitions import (
     advance_watermark,
@@ -234,9 +235,8 @@ def _can_promote(row: LiveContextAttemptRecord, attempt: PreparedAttempt) -> boo
 
 
 def _promote(row: LiveContextAttemptRecord, attempt: PreparedAttempt) -> None:
-    row.snapshot_key = attempt.snapshot_key
     row.payload = attempt.payload
-    row.payload_hash = attempt.payload_hash
+    row.snapshot_key = row.payload_hash = rollback_compat_columns(attempt.payload)["payload_hash"]
     row.status = AttemptStatus.PREPARED.value
     row.failure = attempt.failure
 

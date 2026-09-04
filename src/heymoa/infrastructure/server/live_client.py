@@ -2,12 +2,12 @@ from collections.abc import Mapping
 
 import httpx
 
+from heymoa.application.dto.live import LiveSnapshot
 from heymoa.application.dto.live.dispatch import (
     ApplyResult,
     MeetingDiscovery,
 )
 from heymoa.application.dto.live.segments import SegmentPage
-from heymoa.application.dto.live_context import ClassificationSnapshot
 from heymoa.application.identifiers.tsid import Tsid
 from heymoa.application.interfaces.live.errors import (
     LiveContextError,
@@ -131,7 +131,7 @@ class HttpLiveClient(LiveSource, LiveRuns):
 
     async def load_snapshot(
         self, note_id: Tsid, *, from_sequence: int, to_sequence: int
-    ) -> ClassificationSnapshot:
+    ) -> LiveSnapshot:
         note_wire = to_wire_tsid(note_id)
         if not 1 <= from_sequence <= to_sequence <= INT64_MAX:
             raise LiveContractError("snapshot: sequence 범위가 올바르지 않습니다")
@@ -157,14 +157,8 @@ class HttpLiveClient(LiveSource, LiveRuns):
         ).data
         if body.note_id != note_wire:
             raise LiveContractError(f"{path}: 응답 noteId가 요청과 다릅니다")
-        validate_boundary(path, body.meeting_ended, body.boundary_sequence, body.max_sequence)
-        batch = body.batch
-        sequences = tuple(item.sequence for item in batch.segments)
-        expected = tuple(range(from_sequence, to_sequence + 1))
-        if (batch.from_sequence, batch.to_sequence) != (from_sequence, to_sequence):
+        if (body.batch.from_sequence, body.batch.to_sequence) != (from_sequence, to_sequence):
             raise LiveContractError(f"{path}: 응답 batch 범위가 요청과 다릅니다")
-        if sequences != expected or to_sequence > body.max_sequence:
-            raise LiveContractError(f"{path}: 응답 batch sequence가 계약과 다릅니다")
         before_sequences = tuple(item.sequence for item in body.before_sequence)
         expected_before = (
             tuple(range(context_from_sequence, from_sequence))
@@ -173,8 +167,6 @@ class HttpLiveClient(LiveSource, LiveRuns):
         )
         if before_sequences != expected_before:
             raise LiveContractError(f"{path}: 응답 beforeSequence 범위가 요청과 다릅니다")
-        if body.boundary_sequence is not None and to_sequence > body.boundary_sequence:
-            raise LiveContractError(f"{path}: snapshot이 종료 경계를 넘었습니다")
         return to_snapshot(body, path, context_from_sequence=context_from_sequence)
 
     async def apply_run(self, note_id: Tsid, *, run_key: str, payload: bytes) -> ApplyResult:
@@ -209,10 +201,8 @@ class HttpLiveClient(LiveSource, LiveRuns):
             raise LiveContractError(f"{path}: HTTP 200 status가 apply 계약과 다릅니다")
         return ApplyResult(status=ApplyStatus(body.status))
 
-    async def recover_run(
-        self, note_id: Tsid, *, run_key: str, expected_payload_hash: str
-    ) -> ApplyResult | None:
-        """같은 runId 의 결과를 되읽습니다. 본문 해시는 계약에서 사라져 대조하지 않습니다."""
+    async def recover_run(self, note_id: Tsid, *, run_key: str) -> ApplyResult | None:
+        """같은 runId 의 결과를 되읽습니다."""
         note_wire = to_wire_tsid(note_id)
         run_wire = to_wire_run_id(run_key)
         path = f"/internal/v1/notes/{note_wire}/transcript-analysis-runs/{run_wire}"

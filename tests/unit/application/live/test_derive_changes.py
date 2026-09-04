@@ -43,10 +43,10 @@ def _proposal(
     return Proposal(TSID(100 + number), 1, kind, f"명제 {number}", closed, 1, 1)
 
 
-def _input(*proposals: Proposal) -> ModelInput:
+def _input(*proposals: Proposal, window: tuple[Utterance, ...] = (), lines: int = 2) -> ModelInput:
     return ModelInput(
-        window=(),
-        batch=(_utterance(1), _utterance(2)),
+        window=window,
+        batch=tuple(_utterance(line) for line in range(1, lines + 1)),
         proposals=tuple(ShortlistedProposal(p, SelectionChannel.SURFACE, ()) for p in proposals),
     )
 
@@ -73,22 +73,62 @@ def test_기존이_없으면_CREATE다() -> None:
     assert [c.operation for c in derived.changes] == [Operation.CREATE]
 
 
+def test_references는_앞_맥락_발화를_REFERENCES로_인용한다() -> None:
+    derived = _derive(_input(window=(_utterance(9),)), _output(references=(1,)))
+
+    assert [(c.utterance.sequence, c.role) for c in derived.changes[0].citations] == [
+        (1, CitationRole.SUPPORTS),
+        (9, CitationRole.REFERENCES),
+    ]
+
+
+def test_없는_앞_맥락_줄을_참조하면_UNKNOWN_LINE이다() -> None:
+    derived = _derive(_input(), _output(references=(1,)))
+
+    assert [d.reason for d in derived.drops] == [DropReason.UNKNOWN_LINE]
+
+
+def test_인용_합계가_상한을_넘으면_references를_뒤에서부터_자르고_명제는_남긴다() -> None:
+    window = (_utterance(7), _utterance(8), _utterance(9))
+    evidence = tuple(CitedLine(line, CitationRole.SUPPORTS) for line in (1, 2))
+    derived = _derive(_input(window=window), _output(citations=evidence, references=(1, 2, 3)))
+
+    change = derived.changes[0]
+    assert (
+        [c.utterance.sequence for c in change.citations],
+        derived.trimmed_references,
+    ) == ([1, 2, 7], 2)
+
+
 def test_기존과_내용이_있고_REFUTES가_없으면_AMEND다() -> None:
     derived = _derive(_input(_proposal(1)), _output(existing=1))
 
     assert derived.changes[0].operation is Operation.AMEND
 
 
-def test_REFUTES가_있으면_CORRECT이고_SUPPORTS를_같은_줄로_파생한다() -> None:
+def test_REFUTES만_낸_CORRECT는_INVALID_EVIDENCE_ROLE로_버린다() -> None:
+    """SUPPORTS 를 대신 채워 주지 않습니다. 근거는 모델이 냅니다."""
     derived = _derive(
         _input(_proposal(1)),
         _output(existing=1, citations=(CitedLine(2, CitationRole.REFUTES),)),
     )
 
+    assert [d.reason for d in derived.drops] == [DropReason.INVALID_EVIDENCE_ROLE]
+
+
+def test_REFUTES와_SUPPORTS를_같은_줄에_낸_CORRECT는_그대로_실린다() -> None:
+    derived = _derive(
+        _input(_proposal(1)),
+        _output(
+            existing=1,
+            citations=(CitedLine(2, CitationRole.SUPPORTS), CitedLine(2, CitationRole.REFUTES)),
+        ),
+    )
+
     change = derived.changes[0]
     assert (change.operation, [c.role for c in change.citations]) == (
         Operation.CORRECT,
-        [CitationRole.REFUTES, CitationRole.SUPPORTS],
+        [CitationRole.SUPPORTS, CitationRole.REFUTES],
     )
 
 
@@ -209,3 +249,34 @@ def test_답_하나가_탈락하면_그_질문의_답_전부를_버린다() -> N
         (),
         [DropReason.INVALID_EVIDENCE_ROLE, DropReason.INVALID_EVIDENCE_ROLE],
     )
+
+
+def test_근거가_상한을_채우면_references는_전부_잘린다() -> None:
+    window = (_utterance(7), _utterance(8), _utterance(9))
+    evidence = tuple(CitedLine(line, CitationRole.SUPPORTS) for line in (1, 2, 3))
+    derived = _derive(
+        _input(window=window, lines=3), _output(citations=evidence, references=(1, 2, 3))
+    )
+
+    roles = [c.role for c in derived.changes[0].citations]
+    assert (roles.count(CitationRole.REFERENCES), derived.trimmed_references) == (0, 3)
+
+
+def test_같은_앞_맥락_줄을_두_번_참조하면_하나로_실린다() -> None:
+    """서버는 같은 발화를 두 번 인용하면 run 전체를 거절합니다."""
+    derived = _derive(_input(window=(_utterance(9),)), _output(references=(1, 1)))
+
+    assert (len(derived.changes[0].citations), derived.trimmed_references) == (2, 0)
+
+
+def test_RESOLVE의_답에서도_인용_합계_상한이_적용된다() -> None:
+    """자르지 않으면 답 하나가 인용 넷이 되어 그 질문의 답 전부가 버려집니다."""
+    question = _proposal(1, ProposalKind.QUESTION)
+    evidence = tuple(CitedLine(line, CitationRole.SUPPORTS) for line in (1, 2, 3))
+    derived = _derive(
+        _input(question, window=(_utterance(9),), lines=3),
+        _output(answers=1, content="답", citations=evidence, references=(1,)),
+    )
+
+    results = derived.changes[0].results
+    assert (len(results[0].citations), derived.trimmed_references) == (3, 1)

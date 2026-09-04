@@ -26,7 +26,7 @@ heymoa-server 와 같은 모양이다. **이미지는 자동, 배포는 사람�
 | 칸의 성질 | 새 앱이 | 예 |
 |---|---|---|
 | 틀어지면 **영구히** 남는 것 — 상태, revision, 표식, 어느 모델로 만들었나 | 실제 값으로 같이 쓴다 | `candidate_index.revision`·`status`, `metadata.embedding_abandoned`, `embedding_model` |
-| 삽입 자리에서 값을 이미 쥐고 있어 같이 쓰는 비용이 없는 것 | 같이 쓴다 | `transcript_units.segment_ids`, `metadata.start_ms` |
+| 삽입 자리에서 값을 이미 쥐고 있어 같이 쓰는 비용이 없는 것 | 같이 쓴다 | `transcript_units.segment_ids`, `metadata.start_ms`, `live_context_attempts.snapshot_key`·`payload_hash`(payload 의 sha256) |
 | 다음 피드 페이지나 재색인이 **스스로 채우는** 파생 값 | 안 쓴다. 옛 앱의 유지 코드를 한 배포용으로 되살리지 않는다 | `candidate_index.evidence`·`evidence_sequences` |
 
 셋째 줄의 대가는 **배포가 실패한 순간 진행 중이던 회의**에 갇힌다. 되돌린 옛 앱은 그 사이

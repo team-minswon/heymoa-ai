@@ -22,7 +22,7 @@ LiveDispatchWorker.tick()
           └ AttemptExecutor.execute_attempt(pending, expected) → DispatchExecutionReport
               ├ LiveRuns.load_snapshot(note_id, from, to)          GET …-snapshot
               ├ ContextClassifier.classify(snapshot, run_key)      LangGraph 4노드 (아래)
-              ├ ApplyRequestWriter.write(...) → PreparedApply       build_apply_request
+              ├ ApplyRequestWriter.write(snapshot, result) → bytes  build_apply_request
               ├ LiveProgressRepository.save_prepared(attempt)      DB (durable payload)
               ├ OutcomeWriter.apply_prepared → LiveRuns.apply_run   PUT …/runs/{runId}
               │   └ record_apply_result → commit_terminal(status, watermark)   DB
@@ -33,10 +33,22 @@ LiveDispatchWorker.tick()
 
 | 노드 | 무엇 | 자리 |
 |---|---|---|
-| build-context | 스냅샷 → `ModelInput(window, batch)`. 앞 맥락은 300토큰 예산 | `inputs/context.py` (infra glue) |
+| build-context | 스냅샷 → `ModelInput(window, batch)`. 앞 맥락은 300토큰 예산. 명제 본문 예산은 `validate_proposals` | `inputs/context.py`, `application/services/live/proposal_budget.py` |
 | retrieve | `build_retrieval_query` → `ShortlistIndex.measure_axes` → `retrieve_proposals` (RRF, 12칸·1,500토큰) | `application/services/live/retrieval.py` |
-| invoke-model | `render_model_input` → 프롬프트, `build_output_schema` → 구조화 출력 | `inputs/render.py`, `model_io/` |
-| validate-resolve | `parse_output` → `ProposalOutput` → `derive_changes` → `Change`·`Dropped` | `resolve.py` → `application/services/live/derive_changes.py` |
+| invoke-model | `render_model_input` → 프롬프트, `build_output_schema` → 구조화 출력. 스키마는 정책 상한만 담아 cycle 마다 같다 | `inputs/render.py`, `model_io/` |
+| validate-resolve | `parse_output` → `ProposalOutput` → `derive_changes` → `Change`·`Dropped`. 인용 합계가 3 을 넘으면 참조를 뒤에서 자른다 | `resolve.py` → `application/services/live/derive_changes.py` |
+
+번호는 전부 지역 번호이고 되돌리는 표는 `ModelInput` 자체다(순서가 곧 번호).
+
+| 모델이 보는 것 | 번호 공간 | 모델이 낼 수 있는 것 | 되돌림 |
+|---|---|---|---|
+| `WINDOW` 앞 맥락 | 1..N (자기 공간) | `references` — 번호만, role 없음 → `REFERENCES` 인용 | `window_at` |
+| `BATCH_LINES` 이번 배치 | 1..M | `evidence` — 번호 + role | `utterance_at` |
+| `candidates` 명제 | 슬롯 1..12 | `target`·`answers` | `proposal_at` |
+
+명제를 뽑는 대상은 배치뿐이다. 앞 맥락 번호는 참조할 자리를 열 뿐이고, 앞 맥락에 근거 role 을
+다는 것은 문법에서 불가능하다. 스냅샷 불변식은 `LiveSnapshot` 이 만들 때 검사하고, 서버 응답이
+어기면 어댑터가 `LiveContractError` 로 옮겨 lane 이 선다.
 
 ## 피드 루프 — 별도 주기, 상한 4로 동시
 
@@ -77,7 +89,10 @@ lane 이 서는 자리: 인증 → `BLOCKED_AUTH`(재기동으로만 해제), �
 
 ## 아직 어긋난 자리
 
-- `ClassificationSnapshot`·`CandidateHead` 가 남아 있어 `inputs/context.py` 와 `server/live_mapping.py` 가 옛 모양(`snapshot_key` 자리 채움, `ordinal` 목록 순서)을 만든다. `Utterance`·`Proposal` 로 갈아끼우면 둘 다 사라진다.
+- `LiveSnapshot` 이 `from_sequence`·`to_sequence`·`meeting_ended`·`context_from_sequence` 를 필드로 든다. 전부 `batch`·`boundary_sequence`·`window` 에서 파생되는 값이라 property 로 바꾸면 불변식 검사 넷이 셋으로 준다.
+- `application/dto/live/` 직속 파일이 13개다. 하위 폴더로 가를 자리.
+- `_Classified.started_at`·`completed_at` 을 읽는 곳이 없다. 지우려면 시계를 순서대로 흉내 내는 테스트 열 곳이 같이 움직인다.
+- `live_context_attempts.snapshot_key`·`payload_hash` 칸은 새 앱이 안 쓴다. 되돌린 앱을 위해 한 배포 두고 다음 배포의 마이그레이션이 지운다.
+- public smoke 가 한 회차 판정이라 추론 없는 모델에서 케이스 열 곳이 회차마다 뒤집힌다(`docs/issues/APP-554-live-inner-cleanup/docs/eval.md`). 다수결이나 회차 평균으로 바꿀 자리.
 - `LiveContextState` 가 문자열 키라 어느 노드가 어느 키를 채우는지 타입으로 못 잡는다.
 - `TranscriptAnalysis*` 가 회의 뒤 분석의 이름인데 서버 계약에서는 실시간 lane 을 그렇게 부른다. 뒤집으려면 ADR 과 별도 이슈.
-- 서버 #193 이 내려오면 회수 GET 이 거절 run 에 200 + `rejectionReason` 을 준다. `RunBody`·`recover_run` 이 그때 바뀌어야 새 서버에서 lane 이 안 선다.

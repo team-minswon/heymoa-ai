@@ -71,6 +71,36 @@ def test_watermark가_경계까지_전진합니다(
     assert seen == "t"
 
 
+def test_앞_맥락을_REFERENCES로_인용한_apply가_서버에_남습니다(
+    seeded: None, say: Callable[[str], None], server_sql: Callable[[str], str]
+) -> None:
+    """이 발화를 처리한 run 이 앞 맥락 REFERENCES 를 남기는지를 봅니다.
+
+    개수가 아니라 귀속으로 봅니다 — 인용 → 변경 → run 을 따라가 이 발화의 sequence 를
+    덮는 run 에 REFERENCES 행이 있어야 합니다. 앞 테스트가 남긴 발화와 같은 배치에 묶여도,
+    이전 실행의 행이 남아 있어도 셈에 안 듭니다. 앞 발화가 제 배치로 먼저 적용돼 있어야
+    이 발화에 앞 맥락이 생깁니다."""
+    _wait(lambda: server_sql(APPLIED_RUNS), "APPLIED")
+    text = "그 결정은 보안팀 검토가 끝난 뒤에 적용합니다"
+    say(text)
+
+    seen = _wait(lambda: server_sql(_references_in_run_covering(text)), "t")
+
+    assert seen == "t"
+
+
+def _references_in_run_covering(text: str) -> str:
+    """본문이 같은 발화 중 마지막 것의 sequence 를 덮는 run 의 REFERENCES 인용입니다."""
+    return (
+        "SELECT count(*) > 0 FROM proposal_citations r "
+        "JOIN proposal_changes c ON c.id = r.origin_change_id "
+        "JOIN transcript_analysis_runs run ON run.id = c.run_id "
+        "WHERE r.role = 'REFERENCES' AND "
+        f"(SELECT max(sequence) FROM transcript_segments WHERE text = '{text}') "
+        "BETWEEN run.start_sequence AND run.end_sequence"
+    )
+
+
 def test_lane은_활성으로_남습니다(seeded: None, ai_sql: Callable[[str], str]) -> None:
     """차단으로 끝나면 계약이나 자격 증명이 어긋난 것입니다."""
     assert (

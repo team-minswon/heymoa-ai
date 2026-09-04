@@ -138,18 +138,18 @@ def build_judge_payload(
             "transcript": [
                 {"line": line, "text": segment.text}
                 for line, segment in enumerate(
-                    (*case.snapshot.before_sequence, *case.snapshot.batch), start=1
+                    (*case.snapshot.window, *case.snapshot.batch), start=1
                 )
             ],
             "candidates": [
                 {
-                    "ordinal": candidate.ordinal,
-                    "revision": candidate.revision,
-                    "kind": candidate.kind.value,
-                    "status": candidate.status.value,
-                    "content": candidate.content,
+                    "ordinal": ordinal,
+                    "revision": proposal.revision,
+                    "kind": proposal.kind.value,
+                    "closed": proposal.closed,
+                    "content": proposal.content,
                 }
-                for candidate in case.snapshot.candidates
+                for ordinal, proposal in enumerate(case.snapshot.proposals, 1)
             ],
             "actual": [_actual(unit) for unit in actual],
         }

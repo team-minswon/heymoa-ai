@@ -12,8 +12,11 @@ from collections.abc import Callable, Iterable, Sequence
 from dataclasses import dataclass, replace
 from unicodedata import normalize
 
-from heymoa.application.dto.live import Change, Citation
-from heymoa.application.dto.live_context import CandidateHead
+from heymoa.application.dto.live import (
+    Change,
+    Citation,
+    Proposal,
+)
 from heymoa.application.identifiers.tsid import Tsid, new_tsid
 from heymoa.domain.value_objects.change import CitationRole, Operation
 from heymoa.domain.value_objects.proposal import CloseReason, ProposalKind, ProposalStatus
@@ -40,21 +43,17 @@ class _Candidate:
     content: str
     created_sequence: int
     last_evidence_sequence: int
-    ai_semantic_revision_count: int
     evidence: frozenset[_EvidenceKey]
 
-    def head(self) -> CandidateHead:
-        return CandidateHead(
-            proposal_id=self.proposal_id,
-            ordinal=self.ordinal,
+    def head(self) -> Proposal:
+        return Proposal(
+            id=self.proposal_id,
             revision=self.revision,
             kind=self.kind,
-            status=self.status,
-            close_reason=self.close_reason,
             content=self.content,
+            closed=self.status is ProposalStatus.CLOSED,
             created_sequence=self.created_sequence,
             last_evidence_sequence=self.last_evidence_sequence,
-            ai_semantic_revision_count=self.ai_semantic_revision_count,
         )
 
 
@@ -87,28 +86,27 @@ class ReferenceLedger:
         self._order: list[str] = []
 
     @property
-    def candidates(self) -> tuple[CandidateHead, ...]:
+    def candidates(self) -> tuple[Proposal, ...]:
         return tuple(self._by_id[key].head() for key in self._order)
 
-    def seed(self, heads: Sequence[CandidateHead]) -> None:
+    def seed(self, heads: Sequence[Proposal]) -> None:
         """기존 후보로 원장을 채웁니다. evidence 이력이 없으므로 REAFFIRM 중복 판정은
         seed 이후에 붙은 evidence 에만 적용됩니다.  # ⚠ spec 미정 — 재개 시 evidence 복원 규칙
         """
         for head in heads:
             candidate = _Candidate(
-                proposal_id=head.proposal_id,
-                ordinal=head.ordinal,
+                proposal_id=head.id,
+                ordinal=self._next_ordinal(),
                 revision=head.revision,
                 kind=head.kind,
-                status=head.status,
-                close_reason=head.close_reason,
+                status=ProposalStatus.CLOSED if head.closed else ProposalStatus.OPEN,
+                close_reason=None,
                 content=head.content,
                 created_sequence=head.created_sequence,
                 last_evidence_sequence=head.last_evidence_sequence,
-                ai_semantic_revision_count=head.ai_semantic_revision_count,
                 evidence=frozenset(),
             )
-            key = head.proposal_id.to_string()
+            key = head.id.to_string()
             if key not in self._by_id:
                 self._order.append(key)
             self._by_id[key] = candidate
@@ -179,9 +177,10 @@ class ReferenceLedger:
         content: str,
         evidence: Sequence[Citation],
     ) -> _Candidate:
-        sequences = _sequences(evidence)
-        if not sequences:
-            raise LedgerViolationError("CREATE 에 evidence 가 없습니다")
+        supports = _supports(evidence)
+        cited = _sequences(evidence)
+        if not supports:
+            raise LedgerViolationError("CREATE 에 SUPPORTS evidence 가 없습니다")
         candidate = _Candidate(
             proposal_id=self._new_id(),
             ordinal=self._next_ordinal(),
@@ -190,9 +189,10 @@ class ReferenceLedger:
             status=ProposalStatus.OPEN,
             close_reason=None,
             content=content,
-            created_sequence=min(sequences),
-            last_evidence_sequence=max(sequences),
-            ai_semantic_revision_count=0,
+            # 서버와 같습니다 — createdSequence 는 SUPPORTS 의 최소이고, 앞 맥락 REFERENCES 는
+            # 명제가 태어난 자리를 앞으로 당기지 않습니다.
+            created_sequence=min(supports),
+            last_evidence_sequence=max(cited),
             evidence=_keys(1, evidence),
         )
         key = candidate.proposal_id.to_string()
@@ -213,7 +213,6 @@ class ReferenceLedger:
                 last_evidence_sequence=max(
                     current.last_evidence_sequence, *_sequences(delta.citations)
                 ),
-                ai_semantic_revision_count=current.ai_semantic_revision_count + 1,
                 evidence=current.evidence | _keys(current.revision + 1, delta.citations),
             )
         )
@@ -230,7 +229,6 @@ class ReferenceLedger:
                 last_evidence_sequence=max(
                     current.last_evidence_sequence, *_sequences(delta.citations)
                 ),
-                ai_semantic_revision_count=current.ai_semantic_revision_count + 1,
                 evidence=current.evidence | _keys(current.revision + 1, delta.citations),
             )
         )
@@ -249,7 +247,6 @@ class ReferenceLedger:
                 revision=question.revision + 1,
                 status=ProposalStatus.CLOSED,
                 close_reason=CloseReason.RESOLVED,
-                ai_semantic_revision_count=question.ai_semantic_revision_count + 1,
             )
         )
         issued: list[tuple[str, int]] = []

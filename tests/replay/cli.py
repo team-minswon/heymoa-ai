@@ -20,12 +20,14 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
-from heymoa.application.dto.live import Change, Citation, ModelInput
-from heymoa.application.dto.live import Utterance as SpokenLine
-from heymoa.application.dto.live_context import (
+from heymoa.application.dto.live import (
+    Change,
+    Citation,
     ClassificationResult,
-    ClassificationSnapshot,
+    LiveSnapshot,
+    ModelInput,
 )
+from heymoa.application.dto.live import Utterance as SpokenLine
 from heymoa.application.policies.classification import ClassificationPolicy
 from heymoa.application.policies.nodes import Effort
 from heymoa.domain.value_objects.change import CitationRole, Operation
@@ -62,7 +64,7 @@ class FakeClassifier:
     create_every: int = 3
     calls: int = 0
 
-    async def __call__(self, snapshot: ClassificationSnapshot) -> ClassificationResult:
+    async def __call__(self, snapshot: LiveSnapshot) -> ClassificationResult:
         self.calls += 1
         batch = tuple(SpokenLine(s.segment_id, s.sequence, s.text, None) for s in snapshot.batch)
         changes: tuple[Change, ...] = ()
@@ -318,7 +320,7 @@ def _summary(report: ReplayReport, tokenizer: TiktokenCodec) -> dict[str, Any]:
     lines = report.batch_lines
     candidates = [cycle.candidates_before for cycle in report.cycles]
     window = [
-        sum(tokenizer.size_of(item.text) for item in cycle.snapshot.before_sequence)
+        sum(tokenizer.size_of(item.text) for item in cycle.snapshot.window)
         for cycle in report.cycles
     ]
     return {
@@ -554,6 +556,7 @@ def _live_classifier(
             StaticPrompts(policies.prompt_fallbacks),
             policies.live.context,
             index,
+            window_lines=policies.live.max_context_segments,
             model_observer=observer,
             effort=effort,
             shortlist_items=shortlist,
@@ -584,7 +587,7 @@ async def _one(
         counter = itertools.count()
         session = payload["session"]
 
-        async def classify(snapshot: ClassificationSnapshot) -> ClassificationResult:
+        async def classify(snapshot: LiveSnapshot) -> ClassificationResult:
             result = await live.classify(
                 index.mirror(snapshot), run_key=f"{session}_{next(counter)}"
             )
@@ -614,13 +617,13 @@ async def _one(
         "drops": _drop_rows(report),
         "finalCandidates": [
             {
-                "ordinal": item.ordinal,
+                "ordinal": ordinal,
                 "kind": item.kind.value,
-                "status": item.status.value,
+                "closed": item.closed,
                 "revision": item.revision,
                 "content": item.content,
             }
-            for item in report.final_candidates
+            for ordinal, item in enumerate(report.final_candidates, 1)
         ],
     }
 

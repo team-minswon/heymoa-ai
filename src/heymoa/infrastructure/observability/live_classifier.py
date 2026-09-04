@@ -6,7 +6,7 @@ from typing import Any
 from opentelemetry import metrics
 from opentelemetry.metrics import Meter
 
-from heymoa.application.dto.live_context import ClassificationResult
+from heymoa.application.dto.live import ClassificationResult
 from heymoa.domain.value_objects.change import DropReason
 from heymoa.infrastructure.llm.usage import GatewayUsage, normalize
 
@@ -40,7 +40,8 @@ class LiveClassifierObserver:
             logger.info(
                 "실시간 분류 cycle: run_key=%s elapsed_ms=%d deltas=%d drops=%d "
                 "raw_delta_count=%d semantic_units=%d shortlist=%d "
-                "partial_invalid=%s raw_saturated=%s unit_saturated=%s drop_reasons=%s",
+                "partial_invalid=%s raw_saturated=%s unit_saturated=%s "
+                "trimmed_references=%d drop_reasons=%s",
                 run_key,
                 elapsed_ms,
                 len(result.changes),
@@ -51,6 +52,7 @@ class LiveClassifierObserver:
                 result.partial_invalid,
                 result.raw_delta_saturated,
                 result.semantic_unit_saturated,
+                result.trimmed_references,
                 _reasons(reasons) or "none",
             )
             self._cycles.add(

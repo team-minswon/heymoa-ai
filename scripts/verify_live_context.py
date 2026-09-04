@@ -29,7 +29,6 @@
 
 import argparse
 import asyncio
-import hashlib
 import json
 import os
 import statistics
@@ -43,11 +42,12 @@ from typing import Any
 from tests.doubles.ports import SnapshotShortlistIndex
 from tests.evaluation.analysis.rules import RULES, fields_of
 
-from heymoa.application.dto.live import Change, Citation
-from heymoa.application.dto.live_context import (
-    CandidateHead,
-    ClassificationSnapshot,
-    SnapshotSegment,
+from heymoa.application.dto.live import (
+    Change,
+    Citation,
+    LiveSnapshot,
+    Proposal,
+    Utterance,
 )
 from heymoa.application.identifiers.tsid import Tsid, new_tsid, parse_tsid
 from heymoa.application.interfaces.live.classifier import ContextClassifier
@@ -91,7 +91,7 @@ type Row = tuple[Any, ...]
 class Source:
     """한 회의의 입력입니다. **실시간과 종료 분석이 서로 다른 것을 받습니다.**"""
 
-    segments: tuple[SnapshotSegment, ...]
+    segments: tuple[Utterance, ...]
     speaker_state: SpeakerState
     times: dict[int, tuple[int, int]]
     speakers: dict[int, str | None]
@@ -163,10 +163,10 @@ def _require_private_runtime() -> None:
 
 
 def _batches(
-    segments: tuple[SnapshotSegment, ...], codec: TiktokenCodec
-) -> Iterator[tuple[SnapshotSegment, ...]]:
+    segments: tuple[Utterance, ...], codec: TiktokenCodec
+) -> Iterator[tuple[Utterance, ...]]:
     """발화 경계에서만 자릅니다. 근거 앵커가 발화 식별자라 조각에는 식별자가 없습니다."""
-    batch: list[SnapshotSegment] = []
+    batch: list[Utterance] = []
     total = 0
     for segment in segments:
         batch.append(segment)
@@ -298,17 +298,18 @@ def speaker_context(rows: Sequence[Row]) -> tuple[SpeakerState, dict[str, str]]:
 
 def _read_rows(
     rows: Sequence[Row], names: Mapping[str, str]
-) -> tuple[tuple[SnapshotSegment, ...], dict[int, tuple[int, int]], dict[int, str | None]]:
+) -> tuple[tuple[Utterance, ...], dict[int, tuple[int, int]], dict[int, str | None]]:
     """실시간 입력과 종료 분석 입력을 **갈라서** 만듭니다.
 
     실시간 분류기는 **raw text만** 받습니다 — snapshot 계약이 화자를 뺍니다. 종료 분석은
     화자를 별도 필드로 받습니다.
     """
     segments = tuple(
-        SnapshotSegment(
+        Utterance(
             segment_id=parse_tsid(str(row[0])),
             sequence=int(row[1]),
             text=str(row[2]),
+            started_at_ms=None,
         )
         for row in rows
     )
@@ -322,7 +323,7 @@ def _from_case(path: Path) -> Source:
     case = json.loads(path.read_text())
     # 실시간 입력은 raw text 입니다. 화자는 종료 분석에만 별도 필드로 갑니다.
     segments = tuple(
-        SnapshotSegment(new_tsid(), index, text)
+        Utterance(new_tsid(), index, text, None)
         for index, (_, text) in enumerate(case["segments"], 1)
     )
     times = {s.sequence: (s.sequence * 1000, s.sequence * 1000 + 900) for s in segments}
@@ -336,7 +337,7 @@ def _from_case(path: Path) -> Source:
 
 
 async def _run_lane(
-    segments: tuple[SnapshotSegment, ...],
+    segments: tuple[Utterance, ...],
     classifier: ContextClassifier,
     codec: TiktokenCodec,
     index: SnapshotShortlistIndex,
@@ -354,22 +355,18 @@ async def _run_lane(
             else None
         )
         heads = tuple(
-            CandidateHead(
-                proposal_id=c.proposal_id,
-                ordinal=index,
+            Proposal(
+                id=c.proposal_id,
                 revision=c.revision,
                 kind=c.kind,
-                status=c.status,
-                close_reason=c.close_reason,
                 content=c.content,
+                closed=c.status is ProposalStatus.CLOSED,
                 created_sequence=c.created,
                 last_evidence_sequence=c.last,
-                ai_semantic_revision_count=c.revisions,
             )
-            for index, c in enumerate(ledger, 1)
+            for c in ledger
         )
-        snapshot = ClassificationSnapshot(
-            snapshot_key=hashlib.sha256(str(batch[-1].sequence).encode()).hexdigest(),
+        snapshot = LiveSnapshot(
             note_id=new_tsid(),
             meeting_ended=False,
             max_sequence=segments[-1].sequence,
@@ -377,13 +374,13 @@ async def _run_lane(
             from_sequence=batch[0].sequence,
             to_sequence=batch[-1].sequence,
             context_from_sequence=context_from,
-            batch=batch,
-            before_sequence=tuple(
+            window=tuple(
                 s
                 for s in segments
                 if context_from is not None and context_from <= s.sequence < batch[0].sequence
             ),
-            candidates=heads,
+            batch=batch,
+            proposals=heads,
         )
         started = time.perf_counter()
         result = await classifier.classify(index.mirror(snapshot), run_key=new_tsid().to_string())
@@ -504,7 +501,13 @@ async def main() -> int:
     index = SnapshotShortlistIndex()
     ledger, latencies, drops = await _run_lane(
         segments,
-        build_live_context_classifier(models, prompts, policies.live.context, index),
+        build_live_context_classifier(
+            models,
+            prompts,
+            policies.live.context,
+            index,
+            window_lines=policies.live.max_context_segments,
+        ),
         codec,
         index,
         policies.live.max_context_segments,

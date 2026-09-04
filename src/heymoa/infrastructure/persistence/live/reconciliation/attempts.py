@@ -21,6 +21,7 @@ from heymoa.infrastructure.persistence.live.rows import LiveContextAttemptRecord
 from heymoa.infrastructure.persistence.live.statements import (
     attempt_row_query,
     ensure_progress_statement,
+    rollback_compat_columns,
 )
 from heymoa.infrastructure.persistence.live.transitions import (
     advance_watermark,
@@ -116,9 +117,8 @@ async def reconcile_terminal(session: AsyncSession, transition: TerminalTransiti
 def _promote(row: LiveContextAttemptRecord, attempt: PreparedAttempt, promotion: bool) -> None:
     if not promotion or row.retry_count != attempt.retry_count:
         raise ValueError("같은 retry attempt만 PREPARED로 승격할 수 있습니다")
-    row.snapshot_key = attempt.snapshot_key
     row.payload = attempt.payload
-    row.payload_hash = attempt.payload_hash
+    row.snapshot_key = row.payload_hash = rollback_compat_columns(attempt.payload)["payload_hash"]
     row.status = AttemptStatus.PREPARED.value
     row.failure = attempt.failure
 
@@ -184,11 +184,7 @@ def _require_identity(row: LiveContextAttemptRecord, attempt: PreparedAttempt) -
 
 
 def _require_payload(row: LiveContextAttemptRecord, attempt: PreparedAttempt) -> None:
-    if (row.snapshot_key, row.payload, row.payload_hash) != (
-        attempt.snapshot_key,
-        attempt.payload,
-        attempt.payload_hash,
-    ):
+    if row.payload != attempt.payload:
         raise ValueError("attempt payload는 바꿀 수 없습니다")
 
 
