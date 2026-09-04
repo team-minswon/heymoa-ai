@@ -25,7 +25,7 @@ from heymoa.infrastructure.policies.loading import load_policies
 from tests.doubles.ports import SnapshotShortlistIndex
 from tests.evaluation.execution import require_api_key
 from tests.evaluation.live_context.retraction.dataset import Session, load_retraction_dataset
-from tests.evaluation.live_context.retraction.judge import summarize
+from tests.evaluation.live_context.retraction.judge import Verdict, summarize
 from tests.replay.session import ReplayReport, replay_session
 
 pytestmark = [pytest.mark.asyncio]
@@ -104,12 +104,13 @@ async def test_취소_발화의_철회를_N회_다수결로_잰다() -> None:
             ensure_ascii=False,
         )
     )
-    uncovered = [
-        item for item in summary.cases if all(vote.name == "NO_VOTE" for vote in item.votes)
+    # 모델 호출이 하나라도 실패하면 남은 표로 다수결을 내지 않습니다. 부분 실패는 판정이 아닙니다.
+    failed = [
+        f"{item.case.session}#{item.case.sequence}"
+        for item in summary.cases
+        if item.votes.count(Verdict.NO_VOTE)
     ]
-    assert not uncovered, (
-        f"주기가 안 덮은 케이스: {[f'{c.case.session}#{c.case.sequence}' for c in uncovered]}"
-    )
+    assert summary.no_votes == 0, f"결과 없는 표 {summary.no_votes}: {failed}"
 
 
 def _head() -> str:

@@ -71,6 +71,11 @@ class Summary:
         return sum(1 for item in self.cases if item.verdict is verdict)
 
     @property
+    def no_votes(self) -> int:
+        """결과가 없던 표의 수입니다. 0 이 아니면 그 회차는 판정이 아니라 부분 실패입니다."""
+        return sum(item.votes.count(Verdict.NO_VOTE) for item in self.cases)
+
+    @property
     def miss_rate(self) -> float | None:
         """대상이 있던 양성 중 안 닫힌 비율입니다. `NO_TARGET` 은 분모에서 뺍니다."""
         judged = (
@@ -96,6 +101,7 @@ class Summary:
             "miss_rate": self.miss_rate,
             "overuse_rate": self.overuse_rate,
             "flipped": sum(1 for item in self.cases if item.flipped),
+            "no_votes": self.no_votes,
             "emitted_close": self.emitted_close,
             "dropped_close": self.dropped_close,
             "flipped_cases": [

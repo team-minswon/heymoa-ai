@@ -244,3 +244,14 @@ def test_오표적도_남발로_센다() -> None:
         _summary(Verdict.OVERUSE, Verdict.WRONG_TARGET, Verdict.HIT, Verdict.CLEAN).overuse_rate
         == 0.5
     )
+
+
+def test_결과_없는_표는_요약에_따로_센다() -> None:
+    summary = Summary(
+        (CaseSummary(POSITIVE, Verdict.HIT, (Verdict.NO_VOTE, Verdict.HIT, Verdict.NO_VOTE)),),
+        rounds=3,
+        emitted_close=0,
+        dropped_close=0,
+    )
+
+    assert summary.no_votes == 2
