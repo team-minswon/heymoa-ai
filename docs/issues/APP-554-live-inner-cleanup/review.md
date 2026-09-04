@@ -7,6 +7,7 @@ PR #144 (`feat/app-554/live-inner-cleanup` → `pro-45/실시간-맥락-역할-�
 | 1 | 전체 (base 대비, diff-first) | P2 ×2 (둘 다 local) | 2 | 0 | 0 | `22d5ce44` |
 | 2 | 수정 커밋 `22d5ce44` + 주변 (`parse_output`·`Create`/`Update` 검증·replay `apply`·골든 로더) | 0 | — | — | 0 | — |
 | 3 | 전체 (diff-first) | P1 blast ×1, P2 local ×1 | 2 | 0 | 0 | `48467505` |
+| 4 | 수정 커밋 `48467505`·`75effafb` + 주변 (원장 쓰기 경로 셋·조립 호출처·옛 앱의 읽기 경로) | 0 | — | — | 0 | — |
 
 ## 1회차
 
