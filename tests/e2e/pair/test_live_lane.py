@@ -75,13 +75,15 @@ def test_앞_맥락을_REFERENCES로_인용한_apply가_서버에_남습니다(
     seeded: None, say: Callable[[str], None], server_sql: Callable[[str], str]
 ) -> None:
     """`seeded` 의 첫 발화가 앞 맥락이 되고, 이 발화의 cycle 에서 fake 모델이 그 줄을
-    `references` 로 냅니다. 서버가 배치 밖 REFERENCES 를 받는 것은 여기서만 보입니다."""
+    `references` 로 냅니다. 서버가 배치 밖 REFERENCES 를 받는 것은 여기서만 보입니다.
+
+    첫 발화가 자기 배치로 먼저 적용돼야 합니다. 같은 배치에 묶이면 앞 맥락이 비어
+    참조할 줄이 없습니다."""
+    _wait(lambda: server_sql(APPLIED_RUNS), "APPLIED")
     say("그 결정은 보안팀 검토가 끝난 뒤에 적용합니다")
 
     seen = _wait(
-        lambda: server_sql(
-            "SELECT count(*) > 0 FROM proposal_citations WHERE role = 'REFERENCES'"
-        ),
+        lambda: server_sql("SELECT count(*) > 0 FROM proposal_citations WHERE role = 'REFERENCES'"),
         "t",
     )
 
