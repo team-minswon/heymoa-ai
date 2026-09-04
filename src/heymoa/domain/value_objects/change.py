@@ -59,7 +59,7 @@ _CITATION_ROLES: dict[
         frozenset(),
     ),
     Operation.RETRACT: (
-        frozenset({CitationRole.RETRACTS}),
+        frozenset({CitationRole.RETRACTS, CitationRole.REFERENCES}),
         frozenset({CitationRole.RETRACTS}),
         frozenset(),
     ),
@@ -72,7 +72,8 @@ _CITATION_ROLES: dict[
 """연산마다 (허용 role, 전부 있어야 하는 role, 하나는 있어야 하는 role) 입니다.
 
 우리 검증이 원본입니다. 서버는 APP-547 뒤로 저장만 하고 거절하지 않습니다. 이 표는 그 spec
-의 "AI 가 지키는 것" 과 같고, 바꾸려면 `test_operation_citations.py` 의 문장부터 바꿉니다.
+의 "AI 가 지키는 것" 에서 `RETRACT` 한 줄만 다릅니다 — 앞 맥락 참조(`REFERENCES`)를 다른 연산과
+같이 허용합니다(APP-539). 바꾸려면 `test_operation_citations.py` 의 문장부터 바꿉니다.
 """
 
 

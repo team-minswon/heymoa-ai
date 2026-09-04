@@ -2049,3 +2049,88 @@ cases:
     partialInvalid: false
     rawDeltaSaturated: false
     semanticUnitSaturated: false
+- name: retraction_with_reference
+  snapshot:
+    noteId: 0HZX2K7M9Q4AF
+    meetingEnded: false
+    maxSequence: 2
+    boundarySequence: null
+    fromSequence: 2
+    toSequence: 2
+    window:
+    - segmentId: 0HZX2K7M9Q4AH
+      sequence: 1
+      text: 목요일에 배포하는 걸로 하죠
+    batch:
+    - segmentId: 0K9GVJT2C4Q0A
+      sequence: 2
+      text: 아까 그 배포 건은 취소하자
+    proposals:
+    - id: 0K9GVJT2C4Q2B
+      revision: 9
+      kind: DECISION
+      closed: false
+      content: 목요일에 배포한다
+      createdSequence: 1
+      lastEvidenceSequence: 1
+    - id: 0K9GVJT2C4Q2C
+      revision: 4
+      kind: QUESTION
+      closed: false
+      content: 배포가 끝났나요?
+      createdSequence: 1
+      lastEvidenceSequence: 1
+    - id: 0K9GVJT2C4Q2D
+      revision: 2
+      kind: DECISION
+      closed: true
+      content: 닫힌 결정
+      createdSequence: 1
+      lastEvidenceSequence: 1
+  context:
+    windowTexts:
+    - 목요일에 배포하는 걸로 하죠
+    batchTexts:
+    - 아까 그 배포 건은 취소하자
+  shortlist:
+  - ordinal: 1
+    candidateId: 0K9GVJT2C4Q2B
+    channel: IDENTIFIER
+  - ordinal: 2
+    candidateId: 0K9GVJT2C4Q2C
+    channel: IDENTIFIER
+  - ordinal: 3
+    candidateId: 0K9GVJT2C4Q2D
+    channel: IDENTIFIER
+  rawOutput:
+    analysis: (골든은 analysis 를 판정하지 않습니다)
+    creates: []
+    updates:
+    - target: 1
+      mode: CLOSE
+      content:
+      evidence:
+      - role: RETRACTS
+        line: 1
+      references:
+      - line: 1
+  expected:
+    deltas:
+    - operation: RETRACT
+      outputOrdinal: 0
+      targetCandidateId: 0K9GVJT2C4Q2B
+      expectedTargetRevision: 9
+      evidence:
+      - role: RETRACTS
+        line: 2
+        segmentId: 0K9GVJT2C4Q0A
+      - role: REFERENCES
+        line: 1
+        segmentId: 0HZX2K7M9Q4AH
+      contextAnchors: []
+    drops: []
+    rawDeltaCount: 1
+    semanticUnitCount: 1
+    partialInvalid: false
+    rawDeltaSaturated: false
+    semanticUnitSaturated: false
