@@ -95,8 +95,33 @@ def test_note_식별정보는_로그에만_남기고_metric은_저_cardinality�
         "lock_missed": False,
         "error_type": "none",
         "unit_record_error_type": "none",
+        "cycle_record_error_type": "none",
     }
     assert not {"note_id", "run_key", "from_sequence", "to_sequence"} & attributes.keys()
+
+
+def test_주기_기록_조립_실패는_로그와_지표에_따로_남는다(caplog: Any) -> None:
+    """attempt 는 성공했는데 기록만 빠진 note 가 성공한 note 와 똑같이 보이면 안 됩니다."""
+    meter = RecordingMeter()
+    observer = LiveDispatchObserver(cast(Meter, meter))
+    report = DispatchTickReport(
+        (
+            DispatchNoteReport(
+                parse_tsid("0K9GVJT2C4Q2A"),
+                attempt_status=AttemptStatus.PROCESSED,
+                cycle_record_error_type="RuntimeError",
+            ),
+        )
+    )
+
+    with caplog.at_level(logging.INFO):
+        observer.report_tick(report)
+
+    attributes = meter.counters["heymoa.live_context.note"].calls[0][1]
+    assert (
+        "cycle_record_error_type=RuntimeError" in caplog.text,
+        attributes["cycle_record_error_type"],
+    ) == (True, "RuntimeError")
 
 
 def test_worker_실패는_예외_종류만_남기고_본문은_남기지_않는다(caplog: Any) -> None:

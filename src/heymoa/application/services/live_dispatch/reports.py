@@ -71,6 +71,8 @@ class DispatchNoteReport:
     lock_missed: bool = False
     error_type: str | None = None
     unit_record_error_type: str | None = None
+    cycle_record_error_type: str | None = None
+    """주기 기록을 조립하지 못한 유형입니다. 원장 행은 그대로 서고 기록에 오류 종류만 남습니다."""
     shortlist: "ShortlistReport | None" = None
     timings: "DispatchTimings" = field(default_factory=lambda: DispatchTimings())
 
@@ -132,6 +134,7 @@ class DispatchExecutionReport:
     lane_status: LaneStatus | None = None
     error_type: str | None = None
     unit_record_error_type: str | None = None
+    cycle_record_error_type: str | None = None
     shortlist: ShortlistReport | None = None
 
 
@@ -141,11 +144,13 @@ def build_execution_report(
     failure: str | None = None,
     unit_record_failure: str | None = None,
     shortlist: ShortlistReport | None = None,
+    cycle_record_failure: str | None = None,
 ) -> DispatchExecutionReport:
     report = _build_outcome_report(transition, completed_status, failure)
     return replace(
         report,
         unit_record_error_type=unit_record_failure or report.unit_record_error_type,
+        cycle_record_error_type=cycle_record_failure or report.cycle_record_error_type,
         shortlist=shortlist or report.shortlist,
     )
 

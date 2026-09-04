@@ -67,8 +67,8 @@
 | `src/heymoa/application/dto/live/cycle_record.py` | (신규) | `CycleRecord`·`CycleRecordFailure` 와 그 부분들(pydantic). 위 키 표의 정본 |
 | `src/heymoa/application/services/live/cycle_record.py` | (신규) | `ClassificationResult` → `CycleRecord` 순수 함수 하나와, 예외 → `CycleRecordFailure` 하나 |
 | `src/heymoa/application/services/live_dispatch/execution.py` | `_run_cycle` 이 classify → `_write_request` → `_save_prepared` 순 | classify 와 `_write_request` 사이에서 기록을 조립한다. **`_write_request` 의 try 밖이다** — 그 except 는 lane 을 `BLOCKED_CONTRACT` 로 막는다. 실패 유형은 `_CycleOutcome` 에 실린다 |
-| `src/heymoa/application/services/live_dispatch/reports.py` | `DispatchNoteReport`·`_CycleOutcome` 에 `unit_record_failure` 가 있다 | 같은 모양으로 `record_failure`(조립 실패 유형) 하나 |
-| `src/heymoa/infrastructure/observability/live_dispatch.py` | dispatch 로그 한 줄 | `record_error_type` 필드 하나 |
+| `src/heymoa/application/services/live_dispatch/reports.py` | `DispatchNoteReport`·`_CycleOutcome` 에 `unit_record_failure` 가 있다 | 같은 모양으로 `cycle_record_failure`·`cycle_record_error_type`(조립 실패 유형) 하나 |
+| `src/heymoa/infrastructure/observability/live_dispatch.py` | dispatch 로그 한 줄 | `cycle_record_error_type` 필드 하나 |
 | `scripts/live_cycles.py` | (신규) | note id 를 받아 주기별 JSONL 과 지목 비율을 찍는다. `DATABASE_URL` 로 우리 DB 에 붙는다. `verify_live_context.py` 와 같은 자리, 같은 실행 방식 |
 | `tests/integration/test_live_context_persistence.py` | 원장 INSERT·승격·CHECK 테스트 | `record` 가 INSERT·승격에 실리는 것, NULL 로도 INSERT 되는 것 |
 | `tests/unit/application/live/test_retrieval.py` | 선별 테스트 | `over_budget` 카운트 |

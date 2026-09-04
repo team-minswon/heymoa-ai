@@ -280,6 +280,7 @@ class LiveDispatchService:
             lane_status=outcome.lane_status,
             error_type=outcome.error_type,
             unit_record_error_type=outcome.unit_record_error_type,
+            cycle_record_error_type=outcome.cycle_record_error_type,
             shortlist=outcome.shortlist,
         )
 
@@ -327,6 +328,7 @@ class LiveDispatchService:
             outcome.lane_status,
             error_type=outcome.error_type,
             unit_record_error_type=outcome.unit_record_error_type,
+            cycle_record_error_type=outcome.cycle_record_error_type,
             shortlist=outcome.shortlist,
         )
 
