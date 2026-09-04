@@ -153,6 +153,7 @@ def _create(**extra: Any) -> dict[str, Any]:
         "content": "금요일에 배포한다",
         "answers": None,
         "evidence": [{"role": "SUPPORTS", "line": 1}],
+        "references": [],
     }
     value.update(extra)
     return value
@@ -276,6 +277,7 @@ async def test_슬롯은_shortlist_순서로_전역_ordinal에_되돌아간다()
                     "mode": "CONFIRM",
                     "content": None,
                     "evidence": [{"role": "SUPPORTS", "line": 1}],
+                    "references": [],
                 }
             ]
         )

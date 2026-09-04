@@ -177,9 +177,10 @@ class ReferenceLedger:
         content: str,
         evidence: Sequence[Citation],
     ) -> _Candidate:
-        sequences = _sequences(evidence)
-        if not sequences:
-            raise LedgerViolationError("CREATE 에 evidence 가 없습니다")
+        supports = _supports(evidence)
+        cited = _sequences(evidence)
+        if not supports:
+            raise LedgerViolationError("CREATE 에 SUPPORTS evidence 가 없습니다")
         candidate = _Candidate(
             proposal_id=self._new_id(),
             ordinal=self._next_ordinal(),
@@ -188,8 +189,10 @@ class ReferenceLedger:
             status=ProposalStatus.OPEN,
             close_reason=None,
             content=content,
-            created_sequence=min(sequences),
-            last_evidence_sequence=max(sequences),
+            # 서버와 같습니다 — createdSequence 는 SUPPORTS 의 최소이고, 앞 맥락 REFERENCES 는
+            # 명제가 태어난 자리를 앞으로 당기지 않습니다.
+            created_sequence=min(supports),
+            last_evidence_sequence=max(cited),
             evidence=_keys(1, evidence),
         )
         key = candidate.proposal_id.to_string()

@@ -103,6 +103,23 @@ def test_CREATE는_revision_1과_semantic_count_0으로_새_후보를_만든다(
     assert created.last_evidence_sequence == 4, "새로 귀속한 evidence sequence 의 최댓값이다"
 
 
+def test_CREATE의_createdSequence는_REFERENCES가_아니라_SUPPORTS의_최소다() -> None:
+    """앞 맥락 참조는 명제가 태어난 자리를 앞으로 당기지 않습니다. 서버와 같습니다."""
+    ledger = _ledger()
+    ledger.apply(
+        [
+            _create(
+                ProposalKind.DECISION,
+                "금요일에 배포한다",
+                _ev(CitationRole.REFERENCES, 1),
+                _ev(CitationRole.SUPPORTS, 2),
+            )
+        ]
+    )
+    (created,) = ledger.candidates
+    assert (created.created_sequence, created.last_evidence_sequence) == (2, 2)
+
+
 @pytest.mark.parametrize("operation", [Operation.AMEND, Operation.CORRECT])
 def test_AMEND와_CORRECT는_revision을_올리고_kind와_상태를_보존한다(operation: Operation) -> None:
     ledger = _ledger()

@@ -54,6 +54,7 @@ def _create(**extra: object) -> dict[str, Any]:
         "content": "금요일에 배포한다",
         "answers": None,
         "evidence": [{"role": "SUPPORTS", "line": 1}],
+        "references": [],
     }
     value.update(extra)
     return value
@@ -65,6 +66,7 @@ def _update(**extra: object) -> dict[str, Any]:
         "mode": "REPLACE",
         "content": "토요일에 배포한다",
         "evidence": [{"role": "SUPPORTS", "line": 1}],
+        "references": [],
     }
     value.update(extra)
     return value

@@ -35,6 +35,7 @@ cases:
       evidence:
       - role: SUPPORTS
         line: 1
+      references: []
     updates: []
   expectedUnits:
   - unitId: explicit-decision
@@ -208,6 +209,7 @@ cases:
       evidence:
       - role: SUPPORTS
         line: 1
+      references: []
     updates: []
   expectedUnits:
   - unitId: explicit-agenda
@@ -265,6 +267,7 @@ cases:
       evidence:
       - role: SUPPORTS
         line: 1
+      references: []
     updates: []
   expectedUnits:
   - unitId: unverified-completion-status

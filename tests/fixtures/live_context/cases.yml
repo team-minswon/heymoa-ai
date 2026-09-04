@@ -155,6 +155,7 @@ cases:
         line: 1
       - role: REFUTES
         line: 1
+      references: []
   expected:
     deltas:
     - operation: CORRECT
@@ -325,6 +326,7 @@ cases:
       evidence:
       - role: RETRACTS
         line: 1
+      references: []
   expected:
     deltas:
     - operation: RETRACT
@@ -405,6 +407,7 @@ cases:
       evidence:
       - role: SUPPORTS
         line: 1
+      references: []
   expected:
     deltas:
     - operation: REAFFIRM
@@ -484,6 +487,7 @@ cases:
       evidence:
       - role: SUPPORTS
         line: 1
+      references: []
     updates: []
   expected:
     deltas:
@@ -568,6 +572,7 @@ cases:
       evidence:
       - role: SUPPORTS
         line: 1
+      references: []
     updates: []
   expected:
     deltas:
@@ -652,6 +657,7 @@ cases:
       evidence:
       - role: SUPPORTS
         line: 1
+      references: []
     updates: []
   expected:
     deltas:
@@ -736,6 +742,7 @@ cases:
       evidence:
       - role: SUPPORTS
         line: 1
+      references: []
     updates: []
   expected:
     deltas:
@@ -1376,6 +1383,7 @@ cases:
       evidence:
       - role: SUPPORTS
         line: 1
+      references: []
     updates: []
   expected:
     deltas:
@@ -1462,6 +1470,7 @@ cases:
       evidence:
       - role: SUPPORTS
         line: 1
+      references: []
     updates: []
   expected:
     deltas:
@@ -1547,6 +1556,7 @@ cases:
       evidence:
       - role: SUPPORTS
         line: 1
+      references: []
     updates: []
   expected:
     deltas:
@@ -1627,24 +1637,28 @@ cases:
       evidence:
       - role: SUPPORTS
         line: 1
+      references: []
     - kind: ISSUE
       content: QA 승인 지연이 고객 공지를 막고 있다
       answers:
       evidence:
       - role: SUPPORTS
         line: 1
+      references: []
     - kind: AGENDA
       content: 다음 회의에서 장애 회고 일정을 논의한다
       answers:
       evidence:
       - role: SUPPORTS
         line: 1
+      references: []
     - kind: ACTION_ITEM
       content: 민수가 금요일까지 모니터링 담당자를 확인한다
       answers:
       evidence:
       - role: SUPPORTS
         line: 1
+      references: []
     updates: []
   expected:
     deltas:
@@ -1773,30 +1787,35 @@ cases:
         line: 3
       - role: SUPPORTS
         line: 4
+      references: []
     - kind: STATUS_REPORT
       content: 결제 API health check가 성공했다
       answers:
       evidence:
       - role: SUPPORTS
         line: 1
+      references: []
     - kind: STATUS_REPORT
       content: 결제 smoke test가 통과했다
       answers:
       evidence:
       - role: SUPPORTS
         line: 2
+      references: []
     - kind: STATUS_REPORT
       content: 결제 error rate가 기준 이하다
       answers:
       evidence:
       - role: SUPPORTS
         line: 3
+      references: []
     - kind: STATUS_REPORT
       content: 결제 rollback alarm이 정상이다
       answers:
       evidence:
       - role: SUPPORTS
         line: 4
+      references: []
     updates: []
   expected:
     deltas:

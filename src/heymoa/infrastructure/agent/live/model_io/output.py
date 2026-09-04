@@ -224,7 +224,7 @@ class Create(BaseModel):
     content: Content
     answers: StrictInt | None
     evidence: list[Evidence] = Field(min_length=1, max_length=MAX_CITATIONS)
-    references: list[Reference] = Field(default_factory=list, max_length=MAX_CITATIONS)
+    references: list[Reference] = Field(max_length=MAX_CITATIONS)
 
     @model_validator(mode="after")
     def _validate(self) -> "Create":
@@ -252,7 +252,7 @@ class Update(BaseModel):
     mode: Literal["REPLACE", "CLOSE", "CONFIRM"]
     content: Content | None
     evidence: list[Evidence] = Field(min_length=1, max_length=MAX_CITATIONS)
-    references: list[Reference] = Field(default_factory=list, max_length=MAX_CITATIONS)
+    references: list[Reference] = Field(max_length=MAX_CITATIONS)
 
     @model_validator(mode="after")
     def _validate(self) -> "Update":
