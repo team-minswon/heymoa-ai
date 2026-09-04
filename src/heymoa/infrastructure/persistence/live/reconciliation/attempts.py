@@ -21,6 +21,7 @@ from heymoa.infrastructure.persistence.live.rows import LiveContextAttemptRecord
 from heymoa.infrastructure.persistence.live.statements import (
     attempt_row_query,
     ensure_progress_statement,
+    rollback_compat_columns,
 )
 from heymoa.infrastructure.persistence.live.transitions import (
     advance_watermark,
@@ -117,6 +118,7 @@ def _promote(row: LiveContextAttemptRecord, attempt: PreparedAttempt, promotion:
     if not promotion or row.retry_count != attempt.retry_count:
         raise ValueError("같은 retry attempt만 PREPARED로 승격할 수 있습니다")
     row.payload = attempt.payload
+    row.snapshot_key = row.payload_hash = rollback_compat_columns(attempt.payload)["payload_hash"]
     row.status = AttemptStatus.PREPARED.value
     row.failure = attempt.failure
 

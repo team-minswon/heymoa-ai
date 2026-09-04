@@ -198,6 +198,7 @@ def build_live_context_classifier(
     tokenizer: TokenCodec | None = None,
     callbacks: Callbacks = list,
     *,
+    window_lines: int,
     model_observer: LiveClassifierObserver | None = None,
     vectors: QueryVectors | None = None,
     effort: Effort | None = None,
@@ -205,6 +206,11 @@ def build_live_context_classifier(
     window_tokens: int | None = None,
 ) -> ContextClassifier:
     """배포가 정한 모델·토크나이저·정책을 한 자리에서 조립합니다.
+
+    Args:
+        window_lines: 앞 맥락 줄 번호의 상한. `LiveContextPolicy.max_context_segments` 를
+            그대로 넘깁니다 — 서버에 청하는 개수와 문법의 enum 이 한 값이어야 모델이 본
+            줄을 전부 가리킬 수 있습니다.
 
     `effort`·`shortlist_items`·`window_tokens` 는 계측용 override 입니다. 안 주면
     배포값을 씁니다.
@@ -223,7 +229,7 @@ def build_live_context_classifier(
         if effort is None
         else LiveContextSpec.model_validate(deployed.model_dump() | {"effort": effort})
     )
-    policy = ClassificationPolicy(prompt=spec.prompt)
+    policy = ClassificationPolicy(prompt=spec.prompt, max_window_lines=window_lines)
     if window_tokens is not None:
         # WINDOW 는 제값을 내는 입력의 대부분입니다 — 실측에서 가변분 1,152 중 721 이고
         # 판단 대상인 BATCH(52)의 14배입니다. H-2 는 "직전 발화" 가 값을 한다고 했지

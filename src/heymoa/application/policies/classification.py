@@ -34,8 +34,8 @@ class ClassificationPolicy:
     max_window_lines: int = 40
     """모델이 보는 WINDOW 줄 번호의 상한입니다. 배치와 같은 이유로 값이 아니라 상한만 문법에 들어갑니다.
 
-    `LiveContextPolicy.max_context_segments` 와 같은 값이어야 합니다. 앞 맥락은 그 개수 안에서
-    토큰 예산으로 다시 잘리므로 실제 줄 수는 늘 이 상한 아래입니다.
+    원본은 `LiveContextPolicy.max_context_segments` 이고 조립(`build_live_context_classifier`)이
+    그 값을 여기 넣습니다. 기본값은 정책 파일 없이 만드는 테스트용입니다.
     """
     max_shortlist_items: int = 12
     """모델에게 보이는 후보 수이자 `target` 슬롯 enum 의 상한입니다.

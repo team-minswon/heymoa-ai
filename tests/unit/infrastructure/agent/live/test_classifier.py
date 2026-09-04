@@ -488,6 +488,7 @@ async def test_production_factory는_canonical_model과_tokenizer를_같이_조�
         StaticPrompts({DEPLOYED.prompt: "system prompt"}),
         DEPLOYED,
         SnapshotShortlistIndex(_snapshot().proposals),
+        window_lines=40,
     )
 
     result = await classifier.classify(_snapshot(), run_key="0K9GVJT2C4Q2A")
@@ -520,6 +521,7 @@ async def test_production_factory는_주입한_tokenizer를_graph와_공유한�
         StaticPrompts({DEPLOYED.prompt: "system prompt"}),
         DEPLOYED,
         SnapshotShortlistIndex(_snapshot().proposals),
+        window_lines=40,
         tokenizer=WordCodec(),
     )
 

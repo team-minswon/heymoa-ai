@@ -168,6 +168,7 @@ def live_context_classifier(
         StaticPrompts(prompts),
         deployed,
         live_context_index,
+        window_lines=policies.live.max_context_segments,
     )
 
 

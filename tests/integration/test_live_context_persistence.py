@@ -5,6 +5,7 @@
 """
 
 import asyncio
+import hashlib
 from collections.abc import AsyncIterator
 from dataclasses import replace
 
@@ -527,6 +528,47 @@ async def test_partial_unique가_unresolved만_note당_하나로_막는다(
     else:
         await store.save_prepared(second)
         assert await store.find_unresolved_attempt(NOTE) == second
+
+
+async def test_save_prepared는_되돌린_앱이_읽을_해시_칸을_같이_쓴다(
+    repository: RepositoryFixture,
+) -> None:
+    """옛 앱은 `snapshot_key`·`payload`·`payload_hash` 가 다 있어야 payload 로 봅니다."""
+    store, factory = repository
+    attempt = _attempt()
+    await store.save_prepared(attempt)
+
+    async with factory() as session:
+        row = (
+            await session.execute(
+                text(
+                    "SELECT snapshot_key, payload_hash FROM live_context_attempts "
+                    "WHERE run_key = :run_key"
+                ),
+                {"run_key": str(attempt.run_key)},
+            )
+        ).one()
+    digest = hashlib.sha256(attempt.payload or b"").hexdigest()
+    assert row == (digest, digest)
+
+
+async def test_retry에서_승격된_PREPARED도_해시_칸을_채운다(
+    repository: RepositoryFixture,
+) -> None:
+    store, factory = repository
+    retry = _retry()
+    await store.save_retryable_failure(retry)
+    prepared = replace(retry, payload=b"payload", status=AttemptStatus.PREPARED, failure=None)
+    await store.promote_prepared(prepared)
+
+    async with factory() as session:
+        row = (
+            await session.execute(
+                text("SELECT payload_hash FROM live_context_attempts WHERE run_key = :run_key"),
+                {"run_key": str(retry.run_key)},
+            )
+        ).one()
+    assert row == (hashlib.sha256(b"payload").hexdigest(),)
 
 
 async def test_save_prepared는_PREPARED_status만_허용한다(

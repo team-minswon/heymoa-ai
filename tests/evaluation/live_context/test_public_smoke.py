@@ -43,6 +43,7 @@ async def test_public_live_context_smoke는_실제_openai로_공개_진단_datas
         StaticPrompts(prompts),
         policies.live.context,
         index,
+        window_lines=policies.live.max_context_segments,
         model_observer=model_observer,
     )
     judge = build_live_context_judge(api_key, settings.base_url)

@@ -250,6 +250,7 @@ def _assemble(
             prompts,
             policies.live.context,
             build_proposal_index(settings, policies, engine),
+            window_lines=policies.live.max_context_segments,
             tokenizer=tokenizer,
             callbacks=tracing,
             vectors=QueryVectors(build_live_embeddings(settings, policies)),

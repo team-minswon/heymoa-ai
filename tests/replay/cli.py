@@ -556,6 +556,7 @@ def _live_classifier(
             StaticPrompts(policies.prompt_fallbacks),
             policies.live.context,
             index,
+            window_lines=policies.live.max_context_segments,
             model_observer=observer,
             effort=effort,
             shortlist_items=shortlist,
