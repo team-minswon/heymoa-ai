@@ -23,7 +23,7 @@ LiveDispatchWorker.tick()
               ├ LiveRuns.load_snapshot(note_id, from, to)          GET …-snapshot
               ├ ContextClassifier.classify(snapshot, run_key)      LangGraph 4노드 (아래)
               ├ ApplyRequestWriter.write(snapshot, result) → bytes  build_apply_request
-              ├ LiveProgressRepository.save_prepared(attempt)      DB (durable payload)
+              ├ LiveProgressRepository.save_prepared(attempt)      DB (durable payload + record)
               ├ OutcomeWriter.apply_prepared → LiveRuns.apply_run   PUT …/runs/{runId}
               │   └ record_apply_result → commit_terminal(status, watermark)   DB
               └ [PROCESSED] TranscriptUnits.record_batch           DB
@@ -93,6 +93,7 @@ lane 이 서는 자리: 인증 → `BLOCKED_AUTH`(재기동으로만 해제), �
 - `application/dto/live/` 직속 파일이 13개다. 하위 폴더로 가를 자리.
 - `_Classified.started_at`·`completed_at` 을 읽는 곳이 없다. 지우려면 시계를 순서대로 흉내 내는 테스트 열 곳이 같이 움직인다.
 - `live_context_attempts.snapshot_key`·`payload_hash` 칸은 새 앱이 안 쓴다. 되돌린 앱을 위해 한 배포 두고 다음 배포의 마이그레이션이 지운다.
+- `live_context_attempts.record` 에 주기마다 모델 입력의 번호 표와 변경·탈락이 `CycleRecord`(`schema_version`) 로 남는다. 조립이 실패해도 주기는 가고 오류 종류만 남는다. 회의 하나를 되짚는 경로는 `scripts/live_cycles.py` 다.
 - public smoke 가 한 회차 판정이라 추론 없는 모델에서 케이스 열 곳이 회차마다 뒤집힌다(`docs/issues/APP-554-live-inner-cleanup/docs/eval.md`). 다수결이나 회차 평균으로 바꿀 자리.
 - `LiveContextState` 가 문자열 키라 어느 노드가 어느 키를 채우는지 타입으로 못 잡는다.
 - `TranscriptAnalysis*` 가 회의 뒤 분석의 이름인데 서버 계약에서는 실시간 lane 을 그렇게 부른다. 뒤집으려면 ADR 과 별도 이슈.
