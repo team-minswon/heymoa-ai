@@ -89,6 +89,7 @@ class _Item:
 class _Result:
     items: tuple[_Item, ...]
     unindexed: int
+    over_budget: int
 
 
 def _retrieve(
@@ -103,6 +104,7 @@ def _retrieve(
     return _Result(
         tuple(_Item(ordinals[item.proposal.id], item.channel) for item in out.proposals),
         out.unindexed,
+        out.over_budget,
     )
 
 
@@ -271,6 +273,25 @@ def test_token_예산을_넘는_candidate는_자르지_않고_건너뛴다() -> 
     )
 
     assert 2 not in [item.ordinal for item in result.items]
+
+
+def test_token_예산에_밀린_명제_수를_센다() -> None:
+    """건너뛴 수를 안 세면 슬롯이 왜 비었는지 기록만 보고는 알 수 없습니다."""
+    candidates = (
+        _candidate(1, "하나"),
+        _candidate(2, "너무 긴 후보 내용"),
+        _candidate(3, "또 하나의 긴 후보 내용"),
+    )
+    measured = [_measured(head) for head in candidates]
+
+    result = _retrieve(
+        candidates,
+        measured,
+        _WordCodec(),
+        ClassificationPolicy(max_shortlist_tokens=2),
+    )
+
+    assert result.over_budget == 2
 
 
 def test_동점은_ordinal_오름차순으로_푼다() -> None:

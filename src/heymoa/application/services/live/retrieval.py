@@ -77,8 +77,8 @@ def retrieve_proposals(
         key=lambda item: (-sum(_rrf_contribution(rank, item.id) for rank in ranks), order[item.id]),
     )
     unindexed = sum(1 for item in open_proposals if item.id not in indexed)
-    selected = _select_within_budget(fused, ranks, channels, tokenizer, policy)
-    return replace(model_input, proposals=selected, unindexed=unindexed)
+    selected, over_budget = _select_within_budget(fused, ranks, channels, tokenizer, policy)
+    return replace(model_input, proposals=selected, unindexed=unindexed, over_budget=over_budget)
 
 
 def _rank_axes(
@@ -151,13 +151,19 @@ def _select_within_budget(
     channels: list[SelectionChannel],
     tokenizer: TokenCodec,
     policy: ClassificationPolicy,
-) -> tuple[ShortlistedProposal, ...]:
-    """토큰 예산을 넘는 명제는 절단하지 않고 건너뜁니다 (spec)."""
+) -> tuple[tuple[ShortlistedProposal, ...], int]:
+    """토큰 예산을 넘는 명제는 절단하지 않고 건너뜁니다 (spec).
+
+    Returns:
+        고른 명제와, 예산에 밀려 건너뛴 명제 수.
+    """
     selected: list[ShortlistedProposal] = []
+    over_budget = 0
     token_count = 0
     for proposal in fused:
         size = tokenizer.size_of(proposal.content)
         if token_count + size > policy.max_shortlist_tokens:
+            over_budget += 1
             continue
         best = min(
             (index for index in range(len(ranks)) if proposal.id in ranks[index]),
@@ -168,4 +174,4 @@ def _select_within_budget(
         token_count += size
         if len(selected) == policy.max_shortlist_items:
             break
-    return tuple(selected)
+    return tuple(selected), over_budget
