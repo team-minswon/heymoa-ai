@@ -1,4 +1,4 @@
-"""주기 기록이 원장 행에 실리는가. 조립이 실패해도 주기가 그대로 도는가."""
+"""주기 기록이 원장 행에 실리는지, 조립이 실패해도 주기가 그대로 도는지 봅니다."""
 
 # ruff: noqa: F403, F405, I001
 from tests.unit.application.live.dispatch.data import *
