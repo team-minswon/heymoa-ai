@@ -277,12 +277,11 @@ def test_표가_회차보다_적은_케이스는_완결을_막는다() -> None:
 
 
 def test_라벨_밖_주기의_실패도_완결을_막는다() -> None:
-    summary = Summary(
-        (CaseSummary(POSITIVE, Verdict.HIT, (Verdict.HIT,)),),
-        rounds=1,
-        emitted_close=0,
-        dropped_close=0,
-        failed_cycles=1,
-    )
+    """라벨이 있는 세션은 멀쩡하고 라벨 없는 세션의 주기 하나가 결과 없이 끝난 회차입니다."""
+    shown = (_proposal(4),)
+    labeled = _report(_cycle(10, 10, _result((_retract(shown[0]),)), shown))
+    unlabeled = _report(_cycle(1, 2, None))
 
-    assert summary.complete is False
+    summary = summarize([POSITIVE], {"S1": [labeled], "S2": [unlabeled]})
+
+    assert (summary.failed_cycles, summary.complete) == (1, False)
