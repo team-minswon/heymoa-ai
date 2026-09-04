@@ -20,6 +20,7 @@ APPLIED_RUNS = (
     "WHEN completed_at IS NULL THEN 'IN_PROGRESS' ELSE 'APPLIED' END "
     "FROM transcript_analysis_runs"
 )
+REFERENCES_COUNT = "SELECT count(*) FROM proposal_citations WHERE role = 'REFERENCES'"
 
 
 def _wait(read: Callable[[], str], expected: str, *, seconds: int = 30) -> str:
@@ -80,12 +81,10 @@ def test_앞_맥락을_REFERENCES로_인용한_apply가_서버에_남습니다(
     첫 발화가 자기 배치로 먼저 적용돼야 합니다. 같은 배치에 묶이면 앞 맥락이 비어
     참조할 줄이 없습니다."""
     _wait(lambda: server_sql(APPLIED_RUNS), "APPLIED")
+    before = int(server_sql(REFERENCES_COUNT))
     say("그 결정은 보안팀 검토가 끝난 뒤에 적용합니다")
 
-    seen = _wait(
-        lambda: server_sql("SELECT count(*) > 0 FROM proposal_citations WHERE role = 'REFERENCES'"),
-        "t",
-    )
+    seen = _wait(lambda: server_sql(f"SELECT ({REFERENCES_COUNT}) > {before}"), "t")
 
     assert seen == "t"
 
