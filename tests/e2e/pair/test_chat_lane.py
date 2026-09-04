@@ -1,72 +1,83 @@
-"""채팅 lane 이 SSE 로 끝나고 도구가 heymoa-server 를 실제로 치는가.
+"""채팅 lane 이 `202` 로 끊고 프레임을 턴 스트림에 끝까지 쓰는가, 도구가 heymoa-server 를 실제로 치는가.
+
+응답은 SSE 가 아닙니다(APP-550). 프레임은 Valkey 스트림 `heymoa:turn:{turnId}` 에 서고 server 가
+그것을 읽어 흘립니다(APP-541). 그래서 여기서도 스트림을 읽습니다 — `turn_frames`.
 
 **도구 경로는 컨테이너에서만 지나갑니다.** 진짜 모델만 낼 수 있는 출력이라, 가짜가
 `function_call` 을 낼 줄 알아야 `tool_call_start`·`tool_call_result` 가 열립니다.
 """
 
+import json
 from collections.abc import Callable
+from typing import Any
 
 import pytest
+
+from heymoa.application.identifiers.tsid import new_tsid
 
 pytestmark = [pytest.mark.e2e, pytest.mark.pair]
 
 NOTE = "0K9GVJT2C4N01"
 WORKSPACE = "0K9GVJT2C4W01"
 
+Call = Callable[..., tuple[int, list[str]]]
+Frames = Callable[[str], list[dict[str, Any]]]
 
-def _events(lines: list[str]) -> list[str]:
-    return [line.removeprefix("event: ") for line in lines if line.startswith("event: ")]
+
+def _events(frames: list[dict[str, Any]]) -> list[str]:
+    return [frame["event"] for frame in frames]
 
 
-def _turn(chat_id: str, **extra: object) -> tuple[str, dict[str, object]]:
-    """**범위를 턴마다 받습니다**(APP-482). `noteIds` 가 비면 워크스페이스 범위입니다."""
+def _turn(ai_call: Call, turn_frames: Frames, **extra: object) -> tuple[int, list[dict[str, Any]]]:
+    """새 채팅에 턴 하나를 보내고 그 스트림을 종료까지 읽습니다.
+
+    **범위를 턴마다 받습니다**(APP-482). `noteIds` 가 비면 워크스페이스 범위입니다.
+    chat id 와 turn id 는 호출마다 새로 만듭니다. turn id 가 겹치면 지난 실행의 스트림을
+    읽어 지금 실행의 실패를 못 보고(`PAIR_KEEP=1` 재실행), chat id 가 겹치면 앞 턴의 도구
+    출력이 이력에 남아 가짜 모델이 두 번째 턴으로 보고 도구를 안 부릅니다.
+    """
+    chat_id, turn_id = new_tsid().to_string(), new_tsid().to_string()
     body: dict[str, object] = {
         "message": "이 회의에서 정해진 것을 알려 주세요",
         "workspaceId": WORKSPACE,
         "requestedBy": "민수",
+        "turnId": turn_id,
         **extra,
     }
-    return f"/internal/v1/agent-chats/{chat_id}/messages", body
+    status, _ = ai_call(f"/internal/v1/agent-chats/{chat_id}/messages", body)
+    return status, turn_frames(turn_id)
 
 
-def test_노트를_집은_턴은_message_end로_끝납니다(
-    seeded: None, ai_call: Callable[..., tuple[int, list[str]]]
+def test_턴은_202로_끊고_message_end로_끝납니다(
+    seeded: None, ai_call: Call, turn_frames: Frames
 ) -> None:
-    """**종료 이벤트 없이 닫히면 server 가 응답을 저장하지 않습니다.**"""
-    path, body = _turn("0K9GVJT2C4CE1", noteIds=[NOTE])
+    """**종료 프레임 없이 멈추면 server 의 워치독이 5분 뒤에야 실패로 굳힙니다.**"""
+    status, frames = _turn(ai_call, turn_frames, noteIds=[NOTE])
 
-    _, lines = ai_call(path, body)
-
-    assert _events(lines)[-1] == "message_end"
+    assert (status, _events(frames)[-1]) == (202, "message_end")
 
 
 def test_노트를_집은_턴은_컨텍스트를_서버에서_읽습니다(
-    seeded: None, ai_call: Callable[..., tuple[int, list[str]]]
+    seeded: None, ai_call: Call, turn_frames: Frames
 ) -> None:
-    path, body = _turn("0K9GVJT2C4CE2", noteIds=[NOTE])
+    _, frames = _turn(ai_call, turn_frames, noteIds=[NOTE])
 
-    status, lines = ai_call(path, body)
-
-    assert (status, _events(lines)[0]) == (200, "message_start")
+    assert _events(frames)[0] == "message_start"
 
 
 def test_노트를_안_집은_턴은_도구를_거쳐_갑니다(
-    seeded: None, ai_call: Callable[..., tuple[int, list[str]]]
+    seeded: None, ai_call: Call, turn_frames: Frames
 ) -> None:
     """노트를 안 집으면 워크스페이스 범위라 검색 도구가 붙습니다."""
-    path, body = _turn("0K9GVJT2C4CE3")
+    _, frames = _turn(ai_call, turn_frames)
 
-    _, lines = ai_call(path, body)
-
-    assert _events(lines)[:3] == ["message_start", "tool_call_start", "tool_call_result"]
+    assert _events(frames)[:3] == ["message_start", "tool_call_start", "tool_call_result"]
 
 
 def test_도구_결과가_서버의_실제_노트를_담습니다(
-    seeded: None, ai_call: Callable[..., tuple[int, list[str]]]
+    seeded: None, ai_call: Call, turn_frames: Frames
 ) -> None:
     """**우리 픽스처가 아니라 heymoa-server 가 돌려준 것이어야 합니다.**"""
-    path, body = _turn("0K9GVJT2C4CE4")
+    _, frames = _turn(ai_call, turn_frames)
 
-    _, lines = ai_call(path, body)
-
-    assert any("짝 회의" in line for line in lines)
+    assert any("짝 회의" in json.dumps(frame, ensure_ascii=False) for frame in frames)
