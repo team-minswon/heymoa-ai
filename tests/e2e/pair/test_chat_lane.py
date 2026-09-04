@@ -13,6 +13,8 @@ from typing import Any
 
 import pytest
 
+from heymoa.application.identifiers.tsid import new_tsid
+
 pytestmark = [pytest.mark.e2e, pytest.mark.pair]
 
 NOTE = "0K9GVJT2C4N01"
@@ -26,16 +28,15 @@ def _events(frames: list[dict[str, Any]]) -> list[str]:
     return [frame["event"] for frame in frames]
 
 
-def _turn(
-    ai_call: Call, turn_frames: Frames, chat_id: str, turn_id: str, **extra: object
-) -> tuple[int, list[dict[str, Any]]]:
-    """턴 하나를 보내고 그 스트림을 종료까지 읽습니다.
+def _turn(ai_call: Call, turn_frames: Frames, **extra: object) -> tuple[int, list[dict[str, Any]]]:
+    """새 채팅에 턴 하나를 보내고 그 스트림을 종료까지 읽습니다.
 
     **범위를 턴마다 받습니다**(APP-482). `noteIds` 가 비면 워크스페이스 범위입니다.
-    `turnId` 는 스트림 키라 테스트마다 다른 값을 줍니다 — 같으면 프레임이 섞입니다.
-    `chat_id` 도 테스트마다 다릅니다 — 같으면 앞 턴의 도구 출력이 이력에 남아 가짜 모델이
-    두 번째 턴으로 보고 도구를 안 부릅니다.
+    chat id 와 turn id 는 호출마다 새로 만듭니다. turn id 가 겹치면 지난 실행의 스트림을
+    읽어 지금 실행의 실패를 못 보고(`PAIR_KEEP=1` 재실행), chat id 가 겹치면 앞 턴의 도구
+    출력이 이력에 남아 가짜 모델이 두 번째 턴으로 보고 도구를 안 부릅니다.
     """
+    chat_id, turn_id = new_tsid().to_string(), new_tsid().to_string()
     body: dict[str, object] = {
         "message": "이 회의에서 정해진 것을 알려 주세요",
         "workspaceId": WORKSPACE,
@@ -51,7 +52,7 @@ def test_턴은_202로_끊고_message_end로_끝납니다(
     seeded: None, ai_call: Call, turn_frames: Frames
 ) -> None:
     """**종료 프레임 없이 멈추면 server 의 워치독이 5분 뒤에야 실패로 굳힙니다.**"""
-    status, frames = _turn(ai_call, turn_frames, "0K9GVJT2C4CE1", "0K9GVJT2C4T01", noteIds=[NOTE])
+    status, frames = _turn(ai_call, turn_frames, noteIds=[NOTE])
 
     assert (status, _events(frames)[-1]) == (202, "message_end")
 
@@ -59,7 +60,7 @@ def test_턴은_202로_끊고_message_end로_끝납니다(
 def test_노트를_집은_턴은_컨텍스트를_서버에서_읽습니다(
     seeded: None, ai_call: Call, turn_frames: Frames
 ) -> None:
-    _, frames = _turn(ai_call, turn_frames, "0K9GVJT2C4CE2", "0K9GVJT2C4T02", noteIds=[NOTE])
+    _, frames = _turn(ai_call, turn_frames, noteIds=[NOTE])
 
     assert _events(frames)[0] == "message_start"
 
@@ -68,7 +69,7 @@ def test_노트를_안_집은_턴은_도구를_거쳐_갑니다(
     seeded: None, ai_call: Call, turn_frames: Frames
 ) -> None:
     """노트를 안 집으면 워크스페이스 범위라 검색 도구가 붙습니다."""
-    _, frames = _turn(ai_call, turn_frames, "0K9GVJT2C4CE3", "0K9GVJT2C4T03")
+    _, frames = _turn(ai_call, turn_frames)
 
     assert _events(frames)[:3] == ["message_start", "tool_call_start", "tool_call_result"]
 
@@ -77,6 +78,6 @@ def test_도구_결과가_서버의_실제_노트를_담습니다(
     seeded: None, ai_call: Call, turn_frames: Frames
 ) -> None:
     """**우리 픽스처가 아니라 heymoa-server 가 돌려준 것이어야 합니다.**"""
-    _, frames = _turn(ai_call, turn_frames, "0K9GVJT2C4CE4", "0K9GVJT2C4T04")
+    _, frames = _turn(ai_call, turn_frames)
 
     assert any("짝 회의" in json.dumps(frame, ensure_ascii=False) for frame in frames)
