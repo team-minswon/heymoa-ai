@@ -1,0 +1,136 @@
+<title>APP-540 주기 기록 원장</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+  :root {
+    --ground: #f4f4f1; --surface: #ffffff; --ink: #1f2328; --muted: #5d646c; --rule: #d9dcd6;
+    --accent: #5b4bb7; --accent-soft: #ebe8f7; --ok: #2f7d4f; --part: #8a6d1f; --no: #9a3b3b;
+    --sans: "IBM Plex Sans KR", "Noto Sans KR", "Apple SD Gothic Neo", system-ui, sans-serif;
+    --mono: "IBM Plex Mono", "SFMono-Regular", Menlo, Consolas, monospace;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --ground: #17181c; --surface: #1f2126; --ink: #e8e9ec; --muted: #9aa1a9; --rule: #2e3138;
+      --accent: #a99cf0; --accent-soft: #2a2740; --ok: #6fc48f; --part: #d3b35a; --no: #e08a8a;
+    }
+  }
+  :root[data-theme="dark"] {
+    --ground: #17181c; --surface: #1f2126; --ink: #e8e9ec; --muted: #9aa1a9; --rule: #2e3138;
+    --accent: #a99cf0; --accent-soft: #2a2740; --ok: #6fc48f; --part: #d3b35a; --no: #e08a8a;
+  }
+  body { background: var(--ground); color: var(--ink); font-family: var(--sans); font-size: 15px; line-height: 1.65; margin: 0; }
+  main { max-width: 78ch; margin: 0 auto; padding: 3rem 1.25rem 5rem; display: grid; gap: 2.75rem; }
+  header { display: grid; gap: .5rem; border-bottom: 1px solid var(--rule); padding-bottom: 1.5rem; }
+  .eyebrow { font-family: var(--mono); font-size: .8rem; letter-spacing: .06em; text-transform: uppercase; color: var(--accent); }
+  h1 { font-size: 1.9rem; font-weight: 600; line-height: 1.25; margin: 0; text-wrap: balance; }
+  h2 { font-size: 1.15rem; font-weight: 600; margin: 0 0 .9rem; text-wrap: balance; }
+  p { margin: 0 0 .8rem; max-width: 68ch; }
+  .lede { color: var(--muted); }
+  code { font-family: var(--mono); font-size: .88em; background: var(--accent-soft); padding: .05em .35em; border-radius: 3px; }
+  pre { font-family: var(--mono); font-size: .85rem; background: var(--surface); border: 1px solid var(--rule); border-radius: 4px; padding: .9rem 1rem; overflow-x: auto; margin: 0 0 .8rem; }
+  .scroll { overflow-x: auto; }
+  table { border-collapse: collapse; width: 100%; font-size: .93rem; font-variant-numeric: tabular-nums; }
+  th, td { text-align: left; vertical-align: top; padding: .55rem .7rem; border-bottom: 1px solid var(--rule); }
+  th { font-weight: 500; color: var(--muted); font-size: .82rem; letter-spacing: .04em; text-transform: uppercase; }
+  .pill { display: inline-block; font-family: var(--mono); font-size: .75rem; padding: .1em .55em; border-radius: 999px; border: 1px solid currentColor; white-space: nowrap; }
+  .pill.ok { color: var(--ok); } .pill.part { color: var(--part); } .pill.no { color: var(--no); }
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr)); gap: .75rem; }
+  .tile { background: var(--surface); border: 1px solid var(--rule); border-radius: 4px; padding: .9rem 1rem; display: grid; gap: .2rem; }
+  .tile b { font-weight: 600; font-family: var(--mono); } .tile span { color: var(--muted); font-size: .88rem; }
+  ul { padding-left: 1.2rem; margin: 0 0 .8rem; } li { margin-bottom: .35rem; max-width: 68ch; }
+  footer { color: var(--muted); font-size: .85rem; border-top: 1px solid var(--rule); padding-top: 1rem; }
+</style>
+
+<main>
+  <header>
+    <div class="eyebrow">APP-540 · PRO-45 실시간 맥락 역할 경계 정리 · PR → pro-45</div>
+    <h1>주기마다 모델에게 보여 준 명제 목록 기록</h1>
+    <p class="lede">실시간 분류는 주기마다 열린 명제 중 일부(선별)만 모델에게 보이는데, 무엇을 보였는지가 어디에도 남지 않아 같은 얘기가 명제 둘로 갈렸을 때 검색 탓인지 프롬프트 탓인지 가릴 수 없었습니다. 이제 주기마다 모델 입력의 번호 표(앞 맥락·배치·선별 명제)와 변경·탈락이 시도 원장 한 행에 <code>CycleRecord</code> 문서로 남고, 스크립트 하나가 회의 하나를 시간순으로 되짚어 지목 비율을 냅니다. 선별·렌더·모델 호출·apply 계약은 그대로입니다.</p>
+  </header>
+
+  <section>
+    <h2>바뀐 흐름</h2>
+    <pre class="mermaid">
+sequenceDiagram
+    participant C as 주기 실행 `_run_cycle`
+    participant M as 모델
+    participant L as 시도 원장 `live_context_attempts`
+    participant S as heymoa-server
+    C->>M: 모델 입력 (앞 맥락 W1.. · 배치 1..N · 선별 1..12)
+    M-->>C: 판정 결과
+    Note over C: `_build_cycle_record` — 자기 try 안에서 조립<br/>실패하면 오류 종류만, 주기는 계속
+    C->>L: INSERT 시도 행 + `record` (같은 문장)
+    C->>S: PUT apply
+    S-->>C: 적용 / 거절
+    C->>L: UPDATE 상태·실패 사유 (기존 — `record` 는 안 건드림)
+    </pre>
+    <p>기록은 payload 조립(<code>_write_request</code>)의 try 밖에 있습니다. 그 except 는 lane 을 <code>BLOCKED_CONTRACT</code> 로 막는 경로라, 관측 실패가 거기로 흘러가면 회의가 멈춥니다. 거절된 주기도 같은 행이라 자동으로 남고, 회수 경로는 원장을 다시 읽어 닫으므로 기록을 덮지 않습니다.</p>
+  </section>
+
+  <section>
+    <h2>기록 문서 <code>CycleRecord</code></h2>
+    <p>자유형 <code>metadata</code> 가 아니라 모양이 고정된 문서라 컬럼 이름은 <code>record</code> 이고, 모양과 버전은 <code>application/dto/live/cycle_record.py</code> 하나가 정합니다(pydantic, <code>extra="forbid"</code>). 식별자·번호·enum 값만 있고 전사 본문·명제 내용은 없습니다.</p>
+    <div class="grid">
+      <div class="tile"><b>schema_version</b><span>문서 모양의 버전. 지금 1. 키를 더하거나 뜻을 바꾸면 올림</span></div>
+      <div class="tile"><b>window · batch</b><span>줄 순서대로 세그먼트 id. 순서가 곧 번호</span></div>
+      <div class="tile"><b>proposals[]</b><span>슬롯 순서대로 id · revision · 올린 축(channel) · said</span></div>
+      <div class="tile"><b>unindexed · over_budget</b><span>색인이 몰라 검색 축 없이 선 수 · 토큰 예산에 밀린 수</span></div>
+      <div class="tile"><b>changes[]</b><span>output_ordinal · operation · target_slot · kind</span></div>
+      <div class="tile"><b>drops[]</b><span>output_ordinal · reason · target_slot</span></div>
+      <div class="tile"><b>produced_by</b><span>이 주기를 만든 모델·프롬프트·선별 버전. 모양 버전과 다름</span></div>
+      <div class="tile"><b>CycleRecordFailure</b><span>schema_version · error 뿐. 조립이 깨진 주기</span></div>
+    </div>
+  </section>
+
+  <section>
+    <h2>완료 기준 판정</h2>
+    <div class="scroll"><table>
+      <thead><tr><th>spec 기준</th><th>근거</th><th>판정</th></tr></thead>
+      <tbody>
+        <tr><td>한 회의를 돌린 뒤 스크립트가 주기를 <code>run_key</code> 순으로 나열하고 선별 슬롯이 실려 있다</td><td>smoke — 테스트 DB 에 상한 크기 주기 4개(정상·거절·조립 실패·배포 전)를 심고 <code>scripts/live_cycles.py</code> 가 4줄 + 비율 1줄을 냈다. pair 실시간 lane 은 안 돌렸다</td><td><span class="pill part">부분</span></td></tr>
+        <tr><td>각 선별 명제가 어느 축으로 올라왔는지 조회된다</td><td><code>proposals[].channel</code>. <code>test_cycle_record.py::선별_명제는_슬롯_순서로_id와_축을_든다</code></td><td><span class="pill ok">통과</span></td></tr>
+        <tr><td>변경의 대상 슬롯이 선별 안에 있고 회의 단위 지목 비율이 숫자로 나온다</td><td><code>target_slot</code> 은 <code>ModelInput.proposals</code> 에서 되돌림. smoke 마지막 줄 <code>{"shown": 24, "targeted": 4, "ratio": 0.1667}</code></td><td><span class="pill ok">통과</span></td></tr>
+        <tr><td>거절된 주기의 행에도 <code>record</code> 가 있고 <code>failure</code> 와 함께 읽힌다</td><td>INSERT 가 PUT 앞이라 경로가 같다. smoke 의 <code>ABANDONED · CONTEXT_APPLY_INVALID</code> 행이 문서를 든 채 읽혔다</td><td><span class="pill ok">통과</span></td></tr>
+        <tr><td>조립을 강제로 실패시켜도 행은 INSERT 되고 오류 종류만 남는다</td><td><code>dispatch/test_cycle_record.py</code> 3건 — <code>PROCESSED</code>, 원장엔 <code>{schema_version: 1, error: "RuntimeError"}</code>, 보고엔 유형</td><td><span class="pill ok">통과</span></td></tr>
+        <tr><td><code>record</code> 어디에도 전사 본문·명제 내용이 없다</td><td><code>test_cycle_record.py::본문은_어디에도_없다</code> — 직렬화 JSON 에 본문 문자열 부재</td><td><span class="pill ok">통과</span></td></tr>
+        <tr><td>파서 <code>Dropped</code> 에 <code>lane</code>·<code>index</code> 가 없고 application <code>Dropped</code> 가 대상 슬롯을 든다</td><td><code>grep -rn "\.lane\b\|\.index\b" src/heymoa/infrastructure/agent/live src/heymoa/application/services/live</code> 0건. derive·output·resolve 테스트 각 1건</td><td><span class="pill ok">통과</span></td></tr>
+        <tr><td>골든 fixture 기대값이 바이트까지 같다</td><td><code>git diff --stat origin/pro-45.. -- tests/fixtures/live_context</code> 0줄. <code>test_golden.py</code> 57 passed, 1 xfailed(원래 있던 것)</td><td><span class="pill ok">통과</span></td></tr>
+        <tr><td>검사 넷 통과</td><td>ruff·format·mypy(579)·lint-imports(8 kept). pytest 2440 passed, 1 failed — <code>test_chat_turn_runs::취소_키…</code>, <b>pro-45 base 에서도 같은 자리에서 실패</b></td><td><span class="pill part">기준 브랜치 결함 1</span></td></tr>
+      </tbody>
+    </table></div>
+  </section>
+
+  <section>
+    <h2>실측 (smoke, 합성 기록)</h2>
+    <p>앞 맥락 6줄 · 배치 6줄 · 선별 12 · 변경 5 · 탈락 2 의 상한 크기 문서입니다. 실제 회의 값은 pair 를 돌려야 나오고 아직 없습니다.</p>
+    <pre>SELECT avg(pg_column_size(record))::int, max(pg_column_size(record))
+  FROM live_context_attempts WHERE record IS NOT NULL;        → (446, 639) bytes
+
+EXPLAIN SELECT run_key, record FROM live_context_attempts
+  WHERE note_id = '…' ORDER BY run_key;
+  Sort (cost=12.63..12.64) → Seq Scan, Filter: note_id      → 인덱스 없이 둠</pre>
+    <p>spec 의 짐작 "주기당 수 KB" 보다 작습니다. 8초 주기로 회의 1시간이면 약 300 KB 입니다.</p>
+  </section>
+
+  <section>
+    <h2>검사</h2>
+    <pre>uv run ruff check . && uv run ruff format --check . && uv run mypy \
+  && uv run lint-imports --cache-dir .cache/import-linter          # 전부 통과
+TEST_POSTGRES_PORT=55440 uv run pytest -q                         # 2440 passed, 1 failed(기준 브랜치), 1 xfailed
+DATABASE_URL=… uv run python scripts/live_cycles.py --note 0K9GVJT2C4Q1Z   # smoke 4주기 + 비율</pre>
+    <p>tester 가 더한 6건: 슬롯 포화와 예산 초과를 가르는 경계, <code>CancelledError</code> 가 기록 실패로 접히지 않는 것, 회수로 닫아도 기록이 안 지워지는 것, 스크립트가 모르는 버전·모르는 키를 거절하고 실패 기록은 읽는 것.</p>
+  </section>
+
+  <section>
+    <h2>남은 것</h2>
+    <ul>
+      <li><b>pair 실측.</b> 실제 회의의 <code>pg_column_size</code> 와 되돌리는 조건의 배수 N. finalize 때 spec 에 적는다.</li>
+      <li><b>spec 반영.</b> 컬럼 이름 <code>metadata</code> → <code>record</code>, 문서 스키마·버전(이슈 댓글 ③).</li>
+      <li><code>_admit_answers</code> 에 넘기는 <code>item.value.existing</code> 은 답 묶음에서 늘 <code>None</code> 이다(질문에 답하는 출력은 <code>existing</code> 을 안 든다). 해롭지 않고 모양이 같아 두었다.</li>
+      <li>파서가 버린 항목의 <code>target</code> 을 범위 검사 없이 읽어, 새 명제를 만들려다 스키마를 어긴 항목에 <code>target</code> 키가 있으면 <code>drops[].target_slot</code> 에 그 숫자가 남는다. 지목 비율은 <code>changes</code> 만 세서 숫자는 안 틀린다.</li>
+      <li>근거 원문 <code>said</code> 배관. 자리만 열어 두었고 별도 이슈.</li>
+      <li><code>test_chat_turn_runs</code> 취소 타이밍 결함 — pro-45 기준 브랜치.</li>
+    </ul>
+  </section>
+
+  <footer>spec: docs <code>docs/app-540/shortlist-ledger</code> @ <code>2a0ab52</code> · plan: <code>docs/issues/APP-540-shortlist-ledger/plan.md</code> · 이 파일이 원본이고 URL 은 편의입니다.</footer>
+</main>
