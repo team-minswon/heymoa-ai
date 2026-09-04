@@ -47,7 +47,9 @@ LiveDispatchWorker.tick()
 | `candidates` 명제 | 슬롯 1..12 | `target`·`answers` | `proposal_at` |
 
 명제를 뽑는 대상은 배치뿐이다. 앞 맥락 번호는 참조할 자리를 열 뿐이고, 앞 맥락에 근거 role 을
-다는 것은 문법에서 불가능하다. 스냅샷 불변식은 `LiveSnapshot` 이 만들 때 검사하고, 서버 응답이
+다는 것은 문법에서 불가능하다. 연산별 인용 role 표(`domain/value_objects/change.py::_CITATION_ROLES`)는
+여섯 연산 전부에 `REFERENCES` 를 허용한다 — `RETRACT` 만 빠져 있어 앞 맥락을 참조한 CLOSE 가 조용히
+버려지던 것을 APP-539 가 열었다(`docs/issues/APP-539-retraction-threshold/docs/eval.md`). 스냅샷 불변식은 `LiveSnapshot` 이 만들 때 검사하고, 서버 응답이
 어기면 어댑터가 `LiveContractError` 로 옮겨 lane 이 선다.
 
 ## 피드 루프 — 별도 주기, 상한 4로 동시
