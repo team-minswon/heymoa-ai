@@ -5,6 +5,7 @@
 """
 
 import asyncio
+import time
 from collections.abc import Callable
 from typing import Any
 
@@ -72,6 +73,19 @@ async def _post(app: FastAPI, turn_id: str) -> httpx.Response:
 
 async def _names(app: FastAPI, turn_id: str) -> list[str]:
     return [frame["event"] for frame in await turn_frames(app, turn_id)]
+
+
+async def _first_delta(app: FastAPI, turn_id: str, *, wait_seconds: float = 5.0) -> None:
+    """첫 델타가 스트림에 설 때까지 기다립니다.
+
+    턴 준비(체크포인터·서버 왕복)가 `TICK` 보다 길면 sleep 은 첫 토큰 전에 취소 키를 세우고,
+    그러면 "그 뒤로 안 쓴다" 가 아니라 "아무것도 안 썼다" 를 보게 됩니다.
+    """
+    deadline = time.monotonic() + wait_seconds
+    while not any(frame.get("delta") for frame in await written_frames(app, turn_id)):
+        if time.monotonic() > deadline:
+            raise AssertionError("첫 델타가 안 왔습니다")
+        await asyncio.sleep(0.02)
 
 
 async def test_202가_턴이_끝나기_전에_돌아온다(
@@ -148,7 +162,7 @@ async def test_취소_키를_보면_그_뒤로_아무것도_안_쓴다(
 
     async with app.router.lifespan_context(app):
         await _post(app, turn_id)
-        await asyncio.sleep(TICK)
+        await _first_delta(app, turn_id)
         await cancel_turn(app, turn_id)
         await getattr(app.state, STATE_KEY).turns.drain()
         frames = await written_frames(app, turn_id)
