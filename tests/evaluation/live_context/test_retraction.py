@@ -96,6 +96,7 @@ async def test_취소_발화의_철회를_N회_다수결로_잰다() -> None:
         + json.dumps(
             summary.to_json(
                 dataset=dataset.root.name,
+                model=policies.live.context.model,
                 prompt_hash=hashlib.sha256(
                     prompts[ClassificationPolicy().prompt].encode()
                 ).hexdigest()[:12],
