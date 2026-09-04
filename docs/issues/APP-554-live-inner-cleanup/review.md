@@ -8,6 +8,7 @@ PR #144 (`feat/app-554/live-inner-cleanup` → `pro-45/실시간-맥락-역할-�
 | 2 | 수정 커밋 `22d5ce44` + 주변 (`parse_output`·`Create`/`Update` 검증·replay `apply`·골든 로더) | 0 | — | — | 0 | — |
 | 3 | 전체 (diff-first) | P1 blast ×1, P2 local ×1 | 2 | 0 | 0 | `48467505` |
 | 4 | 수정 커밋 `48467505`·`75effafb` + 주변 (원장 쓰기 경로 셋·조립 호출처·옛 앱의 읽기 경로) | 0 | — | — | 0 | — |
+| 5 | 전체 (diff-first) | P2 local ×1 | 1 | 0 | 0 | `fee00888` |
 
 ## 1회차
 
@@ -22,3 +23,9 @@ PR #144 (`feat/app-554/live-inner-cleanup` → `pro-45/실시간-맥락-역할-�
 - **P2 local** `policies/classification.py` — `max_window_lines` 와 `LiveContextPolicy.max_context_segments` 가 두 벌. 수용. 조립이 후자를 스키마까지 넘긴다.
 
 같은 자리·같은 종류의 재발 없음 (1회차와 다른 자리).
+
+## 5회차
+
+- **P2 local** `tests/e2e/pair/test_live_lane.py` — 새 REFERENCES 테스트가 앞 테스트의 둘째 발화에 기대 단독 실행이면 30초 뒤 실패하고, `PAIR_KEEP` 재실행이면 정확히 1 을 기대해 실패한다. 수용. 자기 발화를 내고 1 이상을 본다 (`fee00888`). 단독 실행과 파일 전체 실행을 pair 로 확인.
+
+같은 자리·같은 종류의 재발 없음.
