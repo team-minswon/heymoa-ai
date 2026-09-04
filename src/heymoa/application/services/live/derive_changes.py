@@ -118,10 +118,12 @@ def _admit_update(
     try:
         change = _derive_change(citing, item, targets, tokenizer, policy)
     except InvalidChangeError as error:
-        drops.append(Dropped(item.ordinal, error.reason, item.raw))
+        drops.append(Dropped(item.ordinal, error.reason, item.raw, item.value.existing))
         return
     if not budget.admit(1):
-        drops.append(Dropped(item.ordinal, DropReason.SEMANTIC_UNIT_LIMIT, item.raw))
+        drops.append(
+            Dropped(item.ordinal, DropReason.SEMANTIC_UNIT_LIMIT, item.raw, item.value.existing)
+        )
         return
     changes.append(change)
 
@@ -140,11 +142,14 @@ def _admit_answers(
     try:
         change = _resolve_change(citing, group, targets, tokenizer, policy)
     except InvalidChangeError as error:
-        drops.extend(Dropped(item.ordinal, error.reason, item.raw) for item in group)
+        drops.extend(
+            Dropped(item.ordinal, error.reason, item.raw, item.value.existing) for item in group
+        )
         return
     if not budget.admit(len(change.results)):
         drops.extend(
-            Dropped(item.ordinal, DropReason.SEMANTIC_UNIT_LIMIT, item.raw) for item in group
+            Dropped(item.ordinal, DropReason.SEMANTIC_UNIT_LIMIT, item.raw, item.value.existing)
+            for item in group
         )
         return
     changes.append(change)

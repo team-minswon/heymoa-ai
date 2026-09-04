@@ -231,6 +231,12 @@ def test_근거_없는_항목은_버린다() -> None:
     assert (parsed.creates, len(parsed.dropped)) == ((), 1)
 
 
+def test_버린_update는_겨냥한_슬롯을_들고_간다() -> None:
+    parsed = _parse(updates=[_update(content=None)])
+
+    assert [item.target for item in parsed.dropped] == [1]
+
+
 def test_근거가_셋을_넘는_항목은_버린다() -> None:
     """스키마가 막지만 거부·절단으로 모양이 깨지는 길이 있습니다."""
     evidence = [{"role": "SUPPORTS", "line": line} for line in range(1, 5)]

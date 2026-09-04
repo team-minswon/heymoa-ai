@@ -177,6 +177,13 @@ def test_내용이_기존과_같으면_버린다() -> None:
     assert [d.reason for d in derived.drops] == [DropReason.OPERATION_INVARIANT]
 
 
+def test_버린_수정은_겨냥한_슬롯을_남긴다() -> None:
+    """슬롯이 없으면 기록에서 "지목했다가 버려졌다" 를 "새로 만들려다 버려졌다" 와 못 가릅니다."""
+    derived = _derive(_input(_proposal(1)), _output(existing=1, content="명제 1"))
+
+    assert [d.target_slot for d in derived.drops] == [1]
+
+
 def test_없는_줄을_가리키면_버린다() -> None:
     derived = _derive(_input(), _output(citations=(CitedLine(9, CitationRole.SUPPORTS),)))
 

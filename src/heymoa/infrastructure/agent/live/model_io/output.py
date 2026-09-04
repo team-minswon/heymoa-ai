@@ -279,15 +279,12 @@ class RawOutput(BaseModel):
 
 @dataclass(frozen=True, slots=True)
 class Dropped:
-    """버린 항목입니다. **어디서 왔는지를 함께 들고 갑니다.**
+    """버린 항목입니다. **겨냥한 슬롯을 함께 들고 갑니다.**
 
-    lane 과 index 가 없으면 버려진 것이 update 인지 create 인지, 어느 후보를 향한 것이었는지
-    알 수 없습니다. 설계 문서가 「updates drop 은 후보에 표시」를 요구하는데 그것을 하려면
-    최소한 target 이 필요합니다.
+    슬롯이 없으면 "원래 명제를 지목했다가 버려졌다" 와 "새로 만들려다 버려졌다" 를 주기 기록에서
+    가를 수 없습니다.
     """
 
-    lane: Literal["creates", "updates"]
-    index: int
     raw: JsonValue
     target: int | None
     """안전하게 읽어낼 수 있을 때의 슬롯 번호입니다. 못 읽으면 `None` 입니다."""
@@ -334,36 +331,27 @@ def parse_output(raw: RawOutput) -> Parsed:
     """
     dropped: list[Dropped] = []
 
-    def kept[T](
-        adapter: TypeAdapter[T], items: list[JsonValue], lane: Literal["creates", "updates"]
-    ) -> list[tuple[int, T]]:
-        result: list[tuple[int, T]] = []
-        for index, item in enumerate(items):
+    def kept[T](adapter: TypeAdapter[T], items: list[JsonValue]) -> list[T]:
+        result: list[T] = []
+        for item in items:
             try:
-                result.append((index, adapter.validate_python(item)))
+                result.append(adapter.validate_python(item))
             except ValidationError:
-                dropped.append(
-                    Dropped(lane, index, item, _slot(item, "target"), _slot(item, "answers"))
-                )
+                dropped.append(Dropped(item, _slot(item, "target"), _slot(item, "answers")))
         return result
 
-    creates = kept(_CREATE, raw.creates, "creates")
-    updates = kept(_UPDATE, raw.updates, "updates")
+    creates = kept(_CREATE, raw.creates)
+    updates = kept(_UPDATE, raw.updates)
 
     # 답 하나가 버려진 질문은 나머지 답도 함께 버립니다.
     broken = {item.answers for item in dropped if item.answers is not None}
     if broken:
-        survivors: list[tuple[int, Create]] = []
-        for index, create in creates:
+        survivors: list[Create] = []
+        for create in creates:
             if create.answers in broken:
-                dropped.append(Dropped("creates", index, create.model_dump(), None, create.answers))
+                dropped.append(Dropped(create.model_dump(), None, create.answers))
                 continue
-            survivors.append((index, create))
+            survivors.append(create)
         creates = survivors
 
-    return Parsed(
-        raw.analysis,
-        tuple(item for _, item in creates),
-        tuple(item for _, item in updates),
-        tuple(dropped),
-    )
+    return Parsed(raw.analysis, tuple(creates), tuple(updates), tuple(dropped))
