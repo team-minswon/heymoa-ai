@@ -30,7 +30,7 @@ aws ecs update-service --cluster heymoa --service heymoa-ai --force-new-deployme
 
 | 환경변수 | 어디서 | 왜 주입인가 |
 |---|---|---|
-| `OTEL_EXPORTER_OTLP_HEADERS` | `heymoa/ai/prod`의 같은 이름 키 (`Authorization=Basic …`) | `opentelemetry-instrument`가 시작 시점에 읽는다. `GRAFANA_CLOUD_OTLP_TOKEN` 키는 EC2 `deploy.sh`가 쓰던 것이고 값이 같다 |
+| `OTEL_EXPORTER_OTLP_HEADERS` | `heymoa/ai/prod`의 같은 이름 키 (`Authorization=Basic …`) | `opentelemetry-instrument`가 시작 시점에 읽는다. 옛 `GRAFANA_CLOUD_OTLP_TOKEN` 키는 EC2 `deploy.sh` 몫이었고 그 스크립트와 함께 쓰임이 사라져 **2026-09-04 에 시크릿에서 지웠다** |
 | `VALKEY_PASSWORD` | `heymoa/valkey/auth` 통째 | Valkey 클라이언트가 설정에서 읽는다 (PRO-44) |
 
 ## 손으로 할 때 (Actions 가 안 뜰 때)
