@@ -361,3 +361,18 @@ def test_배치에_안_걸린_후보는_되살리기_순위에_안_섭니다() -
     result = _retrieve(candidates, measured, _WordCodec(), ClassificationPolicy())
 
     assert [item.ordinal for item in result.items][:2] == [3, 2]
+
+
+def test_슬롯이_차서_못_본_명제는_예산에_밀린_것으로_세지_않는다() -> None:
+    """`over_budget` 은 "길어서 빠졌다" 만 셉니다. 슬롯 포화는 자리 수가 이미 말합니다."""
+    candidates = (_candidate(1, "하나"), _candidate(2, "너무 긴 후보 내용"))
+    measured = [_measured(head) for head in candidates]
+
+    result = _retrieve(
+        candidates,
+        measured,
+        _WordCodec(),
+        ClassificationPolicy(max_shortlist_tokens=1, max_shortlist_items=1),
+    )
+
+    assert result.over_budget == 0

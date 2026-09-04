@@ -946,3 +946,32 @@ async def test_retry에서_승격된_PREPARED도_주기_기록을_싣는다(
             )
         ).one()
     assert row == (record,)
+
+
+async def test_회수로_끝낸_시도는_기록을_지우지_않는다(
+    repository: RepositoryFixture,
+) -> None:
+    """회수 경로는 원장 행에서 attempt 를 다시 읽습니다 — 그 DTO 에는 기록이 없습니다.
+
+    그것을 그대로 써서 terminal 로 닫을 때 컬럼을 같이 덮으면, 되짚을 주기가 회수 하나마다
+    통째로 사라집니다.
+    """
+    store, factory = repository
+    record: dict[str, JsonValue] = {"schema_version": 1, "proposals": []}
+    await store.save_boundary(NOTE, 3)
+    await store.save_prepared(replace(_attempt(), record=record))
+
+    recovered = await store.find_unresolved_attempt(NOTE)
+    assert recovered is not None
+    await store.commit_terminal(
+        recovered, status=AttemptStatus.PROCESSED, failure=None, watermark_sequence=3
+    )
+
+    async with factory() as session:
+        row = (
+            await session.execute(
+                text("SELECT record FROM live_context_attempts WHERE run_key = :run_key"),
+                {"run_key": str(RUN_1)},
+            )
+        ).one()
+    assert row == (record,)

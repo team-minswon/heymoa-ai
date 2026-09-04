@@ -4,6 +4,8 @@
 from tests.unit.application.live.dispatch.data import *
 from tests.unit.application.live.dispatch.fakes import *
 
+import asyncio
+
 import pytest
 
 from heymoa.application.services.live.cycle_record import record_cycle
@@ -42,5 +44,19 @@ async def test_조립_실패는_오류_종류만_원장에_남기고_보고에_�
     )
 
 
+def test_주기_취소는_기록_실패로_접히지_않고_올라간다(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """`except Exception` 이 `BaseException` 으로 넓어지면 취소된 주기가 성공으로 보입니다."""
+    monkeypatch.setattr(execution, "record_cycle", _cancel)
+
+    with pytest.raises(asyncio.CancelledError):
+        execution._build_cycle_record(_result())
+
+
 def _explode(result: object) -> object:
     raise RuntimeError("기록 조립이 깨졌습니다")
+
+
+def _cancel(result: object) -> object:
+    raise asyncio.CancelledError
