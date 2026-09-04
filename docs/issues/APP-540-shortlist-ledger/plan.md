@@ -19,10 +19,11 @@
 
 ### 열린 질문의 답
 
-**`metadata` 안 키 이름.** 계약 어휘(`ordinal`·`snapshotKey`·`candidateId`·`segmentId`)를 쓰지 않는다. 최상위 키와 항목은 아래와 같고, 슬롯·줄 번호는 따로 적지 않는다 — 배열 순서가 번호다(`ModelInput` 과 같은 규칙).
+**`record` 문서의 키 이름.** 컬럼은 자유형 `metadata` 가 아니라 모양이 고정된 문서라 `record` 라 부르고, 모양과 버전은 `application/dto/live/cycle_record.py` 의 `CycleRecord`(pydantic, `schema_version`)가 정한다. 키를 더하거나 뜻을 바꾸면 버전을 올린다. 계약 어휘(`ordinal`·`snapshotKey`·`candidateId`·`segmentId`)를 쓰지 않는다. 최상위 키와 항목은 아래와 같고, 슬롯·줄 번호는 따로 적지 않는다 — 배열 순서가 번호다(`ModelInput` 과 같은 규칙).
 
 | 키 | 값 |
 |---|---|
+| `schema_version` | 문서 모양의 버전. 지금 `1` |
 | `window` | 앞 맥락 줄 순서대로 세그먼트 id 문자열 배열 |
 | `batch` | 배치 줄 순서대로 세그먼트 id 문자열 배열 |
 | `proposals` | 슬롯 순서대로 `{id, revision, channel, said}`. `channel` 은 `SelectionChannel.value`, `said` 는 세그먼트 id 배열(지금은 빈 배열) |
@@ -30,8 +31,8 @@
 | `over_budget` | 토큰 예산으로 밀린 명제 수 (2단계가 만든다) |
 | `changes` | 출력 순서대로 `{output_ordinal, operation, target_slot, kind}`. `target_slot` 은 CREATE 면 `null`, `kind` 는 기존 명제를 바꾸면 `null` |
 | `drops` | `{output_ordinal, reason, target_slot}` |
-| `versions` | `{model, prompt, shortlist}` |
-| `error` | 조립이 실패했을 때만. 예외 클래스 이름 하나. 이 키가 있으면 다른 키는 없다 |
+| `produced_by` | `{model, prompt, shortlist}` — 이 주기를 만든 것의 버전. 문서 모양의 버전과 다르다 |
+| `error` | 조립이 실패했을 때만(`CycleRecordFailure`). `schema_version` 과 예외 클래스 이름뿐이다 |
 
 **지목 비율의 정의.** 분모는 회의 전체 주기의 `proposals` 길이 합, 분자는 `changes` 중 `target_slot` 이 있는 항목의 (주기, 슬롯) 고유 수. 스크립트는 비율과 함께 분자·분모를 그대로 찍어 정의를 바꿀 때 다시 돌리지 않아도 되게 한다.
 
@@ -43,7 +44,7 @@
 
 | 질의 | 누가 | 조건 | 빈도 | 예산 | 볼륨 |
 |---|---|---|---|---|---|
-| 시도 행 INSERT 에 `metadata` 한 컬럼 추가 | `save_prepared`·`promote_prepared` | 기존 문장 그대로 | 주기마다 1회 | 기존 `prepared_persist_ms` 안. 컬럼 하나 늘어난 것이 그 시간을 눈에 띄게 늘리면 안 된다 | 주기당 수 KB (짐작, 6단계에서 실측) |
+| 시도 행 INSERT 에 `record` 한 컬럼 추가 | `save_prepared`·`promote_prepared` | 기존 문장 그대로 | 주기마다 1회 | 기존 `prepared_persist_ms` 안. 컬럼 하나 늘어난 것이 그 시간을 눈에 띄게 늘리면 안 된다 | 주기당 수 KB (짐작, 6단계에서 실측) |
 | note 의 시도 나열 | 스크립트 | `WHERE note_id = ? ORDER BY run_key` | 사람이 돌릴 때 | 없음 (ad hoc) | 회의 하나의 주기 수. 인덱스는 만들지 않는다 — `note_id` 는 미해결 부분 인덱스에만 있고 ad hoc 질의는 seq scan 으로 충분하다. 6단계에서 EXPLAIN 을 한 번 찍어 그 판단을 PR 에 남긴다 |
 | 새 명제 조인 | 스크립트 | `transcript_units WHERE run_key IN (…)` | 사람이 돌릴 때 | 없음 | 위와 같다. `run_key` 에 인덱스가 없다(`0010`). 만들지 않는다 |
 
@@ -51,27 +52,28 @@
 
 | 파일 | 지금 무엇인가 | 무엇으로 바뀌나 |
 |---|---|---|
-| `migrations/versions/0013_live_attempt_metadata.py` | (신규) | `live_context_attempts.metadata` jsonb, NULL 허용. downgrade 는 컬럼 drop |
-| `src/heymoa/infrastructure/persistence/live/rows.py` | 시도 행 ORM | jsonb 컬럼 추가. SQLAlchemy `Base.metadata` 와 이름이 겹치므로 속성 이름은 `record`, 컬럼 이름만 `"metadata"` 로 준다 |
-| `src/heymoa/infrastructure/persistence/live/statements.py` | `attempt_values` 가 컬럼 값을 만든다 | `PreparedAttempt.metadata` 를 함께 싣는다 |
-| `src/heymoa/infrastructure/persistence/live/repository.py` | `_promote` 가 재시도 행을 PREPARED 로 올린다 | `metadata` 도 같이 올린다. `to_attempt` 는 읽지 않는다(회수는 모델 입력이 필요 없다) |
-| `src/heymoa/application/dto/live/dispatch.py` | `PreparedAttempt` | `metadata: JsonValue | None = None` 필드. 기본값이 있어 기존 생성자 호출은 그대로 |
-| `src/heymoa/application/services/live_dispatch/attempt.py` | `PendingAttempt.as_prepared(payload)` | `metadata` 인자를 받아 넘긴다 |
+| `migrations/versions/0013_live_attempt_record.py` | (신규) | `live_context_attempts.record` jsonb, NULL 허용. downgrade 는 컬럼 drop |
+| `src/heymoa/infrastructure/persistence/live/rows.py` | 시도 행 ORM | jsonb 컬럼 `record` 추가 |
+| `src/heymoa/infrastructure/persistence/live/statements.py` | `attempt_values` 가 컬럼 값을 만든다 | `PreparedAttempt.record` 를 함께 싣는다 |
+| `src/heymoa/infrastructure/persistence/live/repository.py` | `_promote` 가 재시도 행을 PREPARED 로 올린다 | `record` 도 같이 올린다. `to_attempt` 는 읽지 않는다(회수는 모델 입력이 필요 없다) |
+| `src/heymoa/application/dto/live/dispatch.py` | `PreparedAttempt` | `record: dict[str, JsonValue] | None = None` 필드(`CycleRecord` 를 JSON 으로 덤프한 것). 기본값이 있어 기존 생성자 호출은 그대로 |
+| `src/heymoa/application/services/live_dispatch/attempt.py` | `PendingAttempt.as_prepared(payload)` | `record` 인자를 받아 넘긴다 |
 | `src/heymoa/application/dto/live/model_input.py` | `ModelInput` | `over_budget: int = 0` 필드 |
 | `src/heymoa/application/services/live/retrieval.py` | `_select_within_budget` 이 예산 초과를 `continue` 로 건너뛴다 | 건너뛴 수를 세어 `ModelInput.over_budget` 에 싣는다. 선별 결과는 같다 |
 | `src/heymoa/application/dto/live/change.py` | application `Dropped(output_ordinal, reason, raw)` | `target_slot: int | None = None` 필드 |
 | `src/heymoa/application/services/live/derive_changes.py` | `Dropped(` 네 곳이 `item.ordinal, reason, item.raw` | `item.value.existing` 을 `target_slot` 으로 넘긴다 |
 | `src/heymoa/infrastructure/agent/live/model_io/output.py` | 파서 `Dropped(lane, index, raw, target, answers)` | `lane`·`index` 삭제. docstring 의 「updates drop 은 후보에 표시」 근거를 이 기록으로 바꿔 적는다 |
 | `src/heymoa/infrastructure/agent/live/resolve.py` | `_read_outputs` 가 파서 `Dropped` 를 `raw` 만 남겨 application `Dropped` 로 바꾼다 | `item.target` 을 `target_slot` 으로 넘긴다 |
-| `src/heymoa/application/services/live/cycle_record.py` | (신규) | `ClassificationResult` → `JsonValue` 순수 함수 하나와, 예외 → `{"error": …}` 하나. 위 키 표가 이 파일의 전부다 |
+| `src/heymoa/application/dto/live/cycle_record.py` | (신규) | `CycleRecord`·`CycleRecordFailure` 와 그 부분들(pydantic). 위 키 표의 정본 |
+| `src/heymoa/application/services/live/cycle_record.py` | (신규) | `ClassificationResult` → `CycleRecord` 순수 함수 하나와, 예외 → `CycleRecordFailure` 하나 |
 | `src/heymoa/application/services/live_dispatch/execution.py` | `_run_cycle` 이 classify → `_write_request` → `_save_prepared` 순 | classify 와 `_write_request` 사이에서 기록을 조립한다. **`_write_request` 의 try 밖이다** — 그 except 는 lane 을 `BLOCKED_CONTRACT` 로 막는다. 실패 유형은 `_CycleOutcome` 에 실린다 |
 | `src/heymoa/application/services/live_dispatch/reports.py` | `DispatchNoteReport`·`_CycleOutcome` 에 `unit_record_failure` 가 있다 | 같은 모양으로 `record_failure`(조립 실패 유형) 하나 |
 | `src/heymoa/infrastructure/observability/live_dispatch.py` | dispatch 로그 한 줄 | `record_error_type` 필드 하나 |
 | `scripts/live_cycles.py` | (신규) | note id 를 받아 주기별 JSONL 과 지목 비율을 찍는다. `DATABASE_URL` 로 우리 DB 에 붙는다. `verify_live_context.py` 와 같은 자리, 같은 실행 방식 |
-| `tests/integration/test_live_context_persistence.py` | 원장 INSERT·승격·CHECK 테스트 | `metadata` 가 INSERT·승격에 실리는 것, NULL 로도 INSERT 되는 것, 본문 문자열이 없는 것 |
+| `tests/integration/test_live_context_persistence.py` | 원장 INSERT·승격·CHECK 테스트 | `record` 가 INSERT·승격에 실리는 것, NULL 로도 INSERT 되는 것 |
 | `tests/unit/application/live/test_retrieval.py` | 선별 테스트 | `over_budget` 카운트 |
 | `tests/unit/application/live/test_derive_changes.py` · `tests/unit/infrastructure/agent/live/test_output.py` · `test_resolve.py` | drop 테스트 | `target_slot` 이 살아 남는 것, 파서 `Dropped` 의 새 모양 |
-| `tests/unit/application/live/test_cycle_record.py` | (신규) | 키 표 그대로의 JSON, 조립 실패 시 `error` 만 |
+| `tests/unit/application/live/test_cycle_record.py` | (신규) | 키 표 그대로의 JSON, 버전이 `1`, 쓴 것을 같은 스키마로 되읽음, 본문 문자열 없음, 조립 실패 시 버전과 `error` 만 |
 | `tests/unit/application/live/dispatch/test_live_dispatch.py` · `test_reporting.py` · `tests/unit/infrastructure/observability/test_live_dispatch.py` | 실행·보고·로그 테스트 | 기록이 `PreparedAttempt` 에 실리는 것, 조립 실패가 주기를 막지 않고 보고에 남는 것 |
 | `tests/unit/infrastructure/agent/live/test_golden.py` · `tests/fixtures/live_context/cases.yml` | 골든 24건 | **바뀌지 않아야 한다.** 바이트 동등이 회귀 판정이다 |
 | `docs/design/erd.md` | 마이그레이션 표가 `0009` 까지 | `0013` 한 줄, `live_context_attempts` 에 컬럼 |
@@ -81,10 +83,10 @@
 
 ## 순서
 
-### 1. 원장에 `metadata` 컬럼과 그것을 싣는 자리
+### 1. 원장에 `record` 컬럼과 그것을 싣는 자리
 
-- 바꾸는 것: `0013` 마이그레이션, `rows.py`, `statements.py::attempt_values`, `repository.py::_promote`, `dto/live/dispatch.py::PreparedAttempt.metadata`(기본 `None`), `attempt.py::as_prepared` 의 인자. 아직 아무도 값을 채우지 않아 NULL 로 들어간다
-- 검증: `TEST_POSTGRES_PORT=… uv run pytest tests/integration/test_live_context_persistence.py tests/integration/test_migrations.py -m "integration and not eval"` — `metadata` 를 준 INSERT 와 승격이 그대로 읽히는 것, 안 준 INSERT 가 NULL 인 것
+- 바꾸는 것: `0013` 마이그레이션, `rows.py`, `statements.py::attempt_values`, `repository.py::_promote`, `dto/live/dispatch.py::PreparedAttempt.record`(기본 `None`), `attempt.py::as_prepared` 의 인자. 아직 아무도 값을 채우지 않아 NULL 로 들어간다
+- 검증: `TEST_POSTGRES_PORT=… uv run pytest tests/integration/test_live_context_persistence.py tests/integration/test_migrations.py -m "integration and not eval"` — `record` 를 준 INSERT 와 승격이 그대로 읽히는 것, 안 준 INSERT 가 NULL 인 것
 - 되돌리기: 이 커밋만 revert 하면 원상복구. 마이그레이션은 컬럼 추가라 downgrade 도 데이터 손실이 관측값에 그친다
 
 ### 2. 예산으로 밀린 명제 수
@@ -101,20 +103,20 @@
 
 ### 4. 기록 조립 함수
 
-- 바꾸는 것: `services/live/cycle_record.py` 신규. `ClassificationResult` 를 받아 위 키 표의 JSON 을 만드는 함수와, 예외를 받아 `{"error": 클래스 이름}` 을 만드는 함수. `target_slot` 은 `Change.target.id` 를 `ModelInput.proposals` 에서 찾아 1 부터 매긴다. 본문·내용 문자열은 어디에도 넣지 않는다
-- 검증: `uv run pytest tests/unit/application/live/test_cycle_record.py -m "not eval"` — 키 집합이 표와 같다, 배열 길이가 `ModelInput` 과 같다, 값 어디에도 `content`·`text` 문자열이 없다, `error` 가 있으면 다른 키가 없다
+- 바꾸는 것: `dto/live/cycle_record.py` 신규(문서 스키마)와 `services/live/cycle_record.py` 신규. `ClassificationResult` 를 받아 `CycleRecord` 를 만드는 함수와, 예외를 받아 `CycleRecordFailure` 를 만드는 함수. `target_slot` 은 `Change.target.id` 를 `ModelInput.proposals` 에서 찾아 1 부터 매긴다. 본문·내용 문자열은 어디에도 넣지 않는다
+- 검증: `uv run pytest tests/unit/application/live/test_cycle_record.py -m "not eval"` — 키 집합이 표와 같다, 버전이 `1` 이다, 쓴 것을 같은 스키마로 되읽는다, 값 어디에도 본문 문자열이 없다, 실패 기록은 버전과 `error` 뿐이다
 - 되돌리기: 이 커밋만 revert. 아직 부르는 곳이 없다
 
 ### 5. 주기에 연결하고 실패를 보고에 싣기
 
 - 바꾸는 것: `execution.py::_run_cycle` 이 classify 뒤·`_write_request` 앞에서 4단계 함수를 자기 try 로 감싸 부르고, 결과를 `as_prepared` 에 넘긴다. 실패하면 `error` JSON 을 싣고 유형을 `_CycleOutcome.record_failure` 에 남긴다. `reports.py::DispatchNoteReport.record_error_type`, `observability/live_dispatch.py` 로그 필드. 테스트 더블은 `PreparedAttempt` 를 통째로 들어 따라온다
-- 검증: `uv run pytest tests/unit/application/live/dispatch tests/unit/infrastructure/observability/test_live_dispatch.py -m "not eval"` — 정상 주기의 `PreparedAttempt.metadata` 가 채워진다, 조립 함수가 예외를 내는 주기도 `PREPARED` 로 INSERT 되고 보고에 유형이 남는다, `_write_request` 의 lane 차단이 발동하지 않는다
+- 검증: `uv run pytest tests/unit/application/live/dispatch tests/unit/infrastructure/observability/test_live_dispatch.py -m "not eval"` — 정상 주기의 `PreparedAttempt.record` 가 채워진다, 조립 함수가 예외를 내는 주기도 `PREPARED` 로 INSERT 되고 보고에 유형이 남는다, `_write_request` 의 lane 차단이 발동하지 않는다
 - 되돌리기: 이 커밋만 revert 하면 4단계 함수가 다시 고아가 되고 원장은 NULL 로 돌아간다
 
 ### 6. 읽는 스크립트와 실측
 
-- 바꾸는 것: `scripts/live_cycles.py` 신규. `--note <TSID>` 로 시도 행을 `run_key` 순으로 읽어 주기마다 `{run_key, from_sequence, to_sequence, status, failure, metadata, created_proposals}` 한 줄, 마지막에 `{targeted, shown, ratio}` 한 줄. `created_proposals` 는 `transcript_units.run_key` 조인. `docs/design/erd.md`·`live-lane.md` 갱신
-- 검증: `uv run pytest -m "pair and not eval" tests/e2e/pair/test_live_lane.py` 로 한 회의를 돌린 뒤 `DATABASE_URL=… uv run python scripts/live_cycles.py --note <id>` 가 주기를 찍고 비율을 낸다. 같은 DB 에서 `SELECT avg(pg_column_size(metadata)), max(pg_column_size(metadata)) FROM live_context_attempts WHERE metadata IS NOT NULL` 과 나열 질의의 `EXPLAIN` 을 PR 본문에 적는다. `heymoa-app:local` 이미지가 없으면 pair 는 큰 소리로 실패한다 — 그때는 이 단계를 통과로 적지 않는다
+- 바꾸는 것: `scripts/live_cycles.py` 신규. `--note <TSID>` 로 시도 행을 `run_key` 순으로 읽어 주기마다 `{run_key, from_sequence, to_sequence, status, failure, record, created_proposals}`. `record` 는 `CycleRecord.model_validate` 로 되읽어 버전을 확인한다 한 줄, 마지막에 `{targeted, shown, ratio}` 한 줄. `created_proposals` 는 `transcript_units.run_key` 조인. `docs/design/erd.md`·`live-lane.md` 갱신
+- 검증: `uv run pytest -m "pair and not eval" tests/e2e/pair/test_live_lane.py` 로 한 회의를 돌린 뒤 `DATABASE_URL=… uv run python scripts/live_cycles.py --note <id>` 가 주기를 찍고 비율을 낸다. 같은 DB 에서 `SELECT avg(pg_column_size(record)), max(pg_column_size(record)) FROM live_context_attempts WHERE record IS NOT NULL` 과 나열 질의의 `EXPLAIN` 을 PR 본문에 적는다. `heymoa-app:local` 이미지가 없으면 pair 는 큰 소리로 실패한다 — 그때는 이 단계를 통과로 적지 않는다
 - 되돌리기: 스크립트와 문서만이라 이 커밋만 revert
 
 ## 마지막 관문
