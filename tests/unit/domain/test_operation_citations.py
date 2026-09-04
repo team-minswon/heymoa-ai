@@ -21,7 +21,8 @@ _SPEC: dict[Operation, Callable[[frozenset[R]], bool]] = {
     Operation.CORRECT: lambda p: (
         {R.SUPPORTS, R.REFUTES} <= p and p <= {R.SUPPORTS, R.REFUTES, R.REFERENCES}
     ),
-    Operation.RETRACT: lambda p: p == {R.RETRACTS},
+    # RETRACT 만 APP-539 가 풀었습니다 — 앞 맥락 참조를 다른 연산과 같이 받습니다.
+    Operation.RETRACT: lambda p: R.RETRACTS in p and p <= {R.RETRACTS, R.REFERENCES},
 }
 
 _ROLE_SETS = [

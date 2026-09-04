@@ -186,6 +186,8 @@ def test_prompt는_온톨로지_정책과_연결_판단만_진다() -> None:
     assert "같은 명제" in prompt
     assert "Bare backchannel" in prompt
     assert "반대 의견만으로 CLOSE하지 않습니다" in prompt
+    assert "그 결정을 하지 않기로 말한 것이 철회입니다" in prompt
+    assert "CLOSE의 evidence에는 RETRACTS를 답니다" in prompt
 
 
 def test_live_context_classifier_prompt가_스키마가_강제하는_것을_다시_말하지_않는다() -> None:

@@ -250,6 +250,8 @@ def _live_output(payload: dict[str, Any]) -> dict[str, Any]:
     if not batch:
         return {"analysis": "batch 가 비었습니다.", "creates": [], "updates": []}
     window = rendered.get("WINDOW") or []
+    if _cancels(batch) and rendered.get("candidates"):
+        return _retraction(batch, window)
     return {
         "analysis": "결정 하나를 봅니다.",
         "creates": [
@@ -263,6 +265,31 @@ def _live_output(payload: dict[str, Any]) -> dict[str, Any]:
             }
         ],
         "updates": [],
+    }
+
+
+CANCEL_WORD = "취소"
+"""batch 에 이 말이 있으면 첫 후보를 닫습니다. 철회가 서버까지 가는지를 보는 자리입니다."""
+
+
+def _cancels(batch: list[dict[str, Any]]) -> bool:
+    return any(CANCEL_WORD in str(line.get("text", "")) for line in batch)
+
+
+def _retraction(batch: list[dict[str, Any]], window: list[dict[str, Any]]) -> dict[str, Any]:
+    """첫 후보를 CLOSE 합니다. 앞 맥락이 있으면 참조를 달아 REFERENCES 가 RETRACT 를 안 버리는지 봅니다."""
+    return {
+        "analysis": "앞의 결정을 무릅니다.",
+        "creates": [],
+        "updates": [
+            {
+                "target": 1,
+                "mode": "CLOSE",
+                "content": None,
+                "evidence": [{"role": "RETRACTS", "line": int(batch[0]["line"])}],
+                "references": [{"line": int(window[0]["line"])}] if window else [],
+            }
+        ],
     }
 
 

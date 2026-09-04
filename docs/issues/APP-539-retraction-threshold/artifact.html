@@ -1,0 +1,127 @@
+<title>APP-539 철회 문턱</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+  :root {
+    --ground: #f4f4f1; --surface: #ffffff; --ink: #1f2328; --muted: #5d646c; --rule: #d9dcd6;
+    --accent: #5b4bb7; --accent-soft: #ebe8f7; --ok: #2f7d4f; --part: #8a6d1f; --no: #9a3b3b;
+    --sans: "IBM Plex Sans KR", "Noto Sans KR", "Apple SD Gothic Neo", system-ui, sans-serif;
+    --mono: "IBM Plex Mono", "SFMono-Regular", Menlo, Consolas, monospace;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --ground: #17181c; --surface: #1f2126; --ink: #e8e9ec; --muted: #9aa1a9; --rule: #2e3138;
+      --accent: #a99cf0; --accent-soft: #2a2740; --ok: #6fc48f; --part: #d3b35a; --no: #e08a8a;
+    }
+  }
+  :root[data-theme="dark"] {
+    --ground: #17181c; --surface: #1f2126; --ink: #e8e9ec; --muted: #9aa1a9; --rule: #2e3138;
+    --accent: #a99cf0; --accent-soft: #2a2740; --ok: #6fc48f; --part: #d3b35a; --no: #e08a8a;
+  }
+  body { background: var(--ground); color: var(--ink); font-family: var(--sans); font-size: 15px; line-height: 1.65; margin: 0; }
+  main { max-width: 78ch; margin: 0 auto; padding: 3rem 1.25rem 5rem; display: grid; gap: 2.75rem; }
+  header { display: grid; gap: .5rem; border-bottom: 1px solid var(--rule); padding-bottom: 1.5rem; }
+  .eyebrow { font-family: var(--mono); font-size: .8rem; letter-spacing: .06em; text-transform: uppercase; color: var(--accent); }
+  h1 { font-size: 1.9rem; font-weight: 600; line-height: 1.25; margin: 0; text-wrap: balance; }
+  h2 { font-size: 1.15rem; font-weight: 600; margin: 0 0 .9rem; text-wrap: balance; }
+  p { margin: 0 0 .8rem; max-width: 68ch; }
+  .lede { color: var(--muted); }
+  code { font-family: var(--mono); font-size: .88em; background: var(--accent-soft); padding: .05em .35em; border-radius: 3px; }
+  pre { font-family: var(--mono); font-size: .85rem; background: var(--surface); border: 1px solid var(--rule); border-radius: 4px; padding: .9rem 1rem; overflow-x: auto; margin: 0 0 .8rem; }
+  .scroll { overflow-x: auto; }
+  table { border-collapse: collapse; width: 100%; font-size: .93rem; font-variant-numeric: tabular-nums; }
+  th, td { text-align: left; vertical-align: top; padding: .55rem .7rem; border-bottom: 1px solid var(--rule); }
+  th { font-weight: 500; color: var(--muted); font-size: .82rem; letter-spacing: .04em; text-transform: uppercase; }
+  .pill { display: inline-block; font-family: var(--mono); font-size: .75rem; padding: .1em .55em; border-radius: 999px; border: 1px solid currentColor; white-space: nowrap; }
+  .pill.ok { color: var(--ok); } .pill.part { color: var(--part); } .pill.no { color: var(--no); }
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr)); gap: .75rem; }
+  .tile { background: var(--surface); border: 1px solid var(--rule); border-radius: 4px; padding: .9rem 1rem; display: grid; gap: .2rem; }
+  .tile b { font-size: 1.5rem; font-weight: 600; font-family: var(--mono); } .tile span { color: var(--muted); font-size: .88rem; }
+  ul { padding-left: 1.2rem; margin: 0 0 .8rem; } li { margin-bottom: .35rem; max-width: 68ch; }
+  footer { color: var(--muted); font-size: .85rem; border-top: 1px solid var(--rule); padding-top: 1rem; }
+</style>
+
+<main>
+  <header>
+    <div class="eyebrow">APP-539 · PRO-45 실시간 맥락 역할 경계 정리 · PR → pro-45</div>
+    <h1>취소한 결정이 철회로 닫힌다</h1>
+    <p class="lede">회의에서 "그건 취소하자"고 해도 실시간 분류가 철회(<code>RETRACT</code>) 대신 정정으로 처리해 취소된 결정이 살아남았습니다. 원인은 프롬프트 문턱 하나가 아니라 둘이었습니다. 실제 회의 위에 재구성한 평가 셋으로 세 판(기준선·규칙·프롬프트)을 같은 자로 재어, 인용 규칙의 비대칭을 먼저 열고 프롬프트를 최소로 만졌습니다. 출력 문법·서버 계약·근거 역할 집합은 그대로입니다.</p>
+  </header>
+
+  <section>
+    <h2>세 판</h2>
+    <div class="grid">
+      <div class="tile"><b>1.00 → 0.05</b><span>미발생률 (기준선 → 프롬프트 판). 취소 발화 20 중 안 닫힌 것</span></div>
+      <div class="tile"><b>68 → 0</b><span>버려진 CLOSE. 모델은 냈는데 인용 규칙이 버린 수 (5회차 합)</span></div>
+      <div class="tile"><b>0 / 40</b><span>음성 남발. 정정·반대·해결·완료·보류를 철회로 닫은 것 — 세 판 다 0</span></div>
+      <div class="tile"><b>4</b><span>오표적. 취소는 냈는데 다른 명제를 닫음 — 남은 문제</span></div>
+    </div>
+    <div class="scroll"><table>
+      <thead><tr><th>판</th><th>코드</th><th>프롬프트</th><th>미발생률</th><th>남발률</th><th>적중/미발생/오표적/대상 없음</th><th>남발/정상</th><th>낸 CLOSE</th><th>버려진 CLOSE</th><th>뒤집힘</th></tr></thead>
+      <tbody>
+        <tr><td>base</td><td><code>2b44503b</code></td><td><code>91ed71282c25</code></td><td>1.00</td><td>0.00</td><td>0 / 19 / 0 / 1</td><td>0 / 40</td><td>71</td><td>68</td><td>5</td></tr>
+        <tr><td>rule</td><td><code>0da093cd</code></td><td><code>c3d7ef06f5fe</code></td><td>0.40</td><td>0.05</td><td>9 / 8 / 3 / 0</td><td>0 / 40</td><td>78</td><td>0</td><td>17</td></tr>
+        <tr><td>prompt</td><td><code>6dc69bec</code></td><td><code>4b0ac3a4aa70</code></td><td><b>0.05</b></td><td>0.07</td><td>15 / 1 / 4 / 0</td><td><b>0 / 40</b></td><td>89</td><td>0</td><td>16</td></tr>
+      </tbody>
+    </table></div>
+    <p>모델 <code>openai/gpt-5.6-luna</code>(추론 없음), 판마다 8세션 × 5회 재생, 케이스마다 다수결. 남발률은 음성의 <code>RETRACT</code>와 양성의 오표적을 합친 것이라 0.05 → 0.07은 오표적 3 → 4의 차이이고, 음성 케이스의 남발은 세 판 다 0입니다. 뒤집힘(회차마다 판정이 갈린 케이스)이 양성 20 중 16~17이라 한 회차 숫자는 의미가 없습니다.</p>
+  </section>
+
+  <section>
+    <h2>바뀐 흐름</h2>
+    <pre class="mermaid">
+sequenceDiagram
+    participant M as 모델
+    participant D as `derive_changes`
+    participant L as 원장
+    M->>D: CLOSE + RETRACTS(배치 줄) + references(앞 맥락 줄)
+    Note over D: 전: RETRACT 허용 role 이 {RETRACTS} 뿐<br/>references 가 REFERENCES 로 붙어 INVALID_EVIDENCE_ROLE<br/>기준선에서 71 중 68 이 여기서 사라짐
+    D--xL: 버려짐
+    Note over D: 후: {RETRACTS, REFERENCES} 허용, RETRACTS 필수
+    D->>L: RETRACT → 서버 proposals CLOSED · RETRACTED
+    </pre>
+    <p>APP-554가 앞 맥락 인용을 열면서 role 표를 그대로 두어 <code>RETRACT</code>만 <code>REFERENCES</code>를 못 받았습니다. 다른 다섯 연산은 이미 받고 있었습니다. 프롬프트의 "역할이 틀렸다고 항목이 버려지지는 않습니다"는 이 자리에서 거짓이었고 같이 지웠습니다.</p>
+  </section>
+
+  <section>
+    <h2>같이 들어간 것</h2>
+    <ul>
+      <li><b>평가 셋</b> — heymoa-ontology <code>meetings-retraction-cases-60</code>. 실제 <code>MEETING_TEAM</code> 세션 8개의 문맥을 씨앗으로 codex가 브리프대로 대본 8개(발화 240)를 재구성(우리 프롬프트를 못 보게), codex 1차 라벨 → 2차 판정. 양성 20 · 음성 40. <code>redistributable: false</code>라 경로 env로 읽습니다. 사람 판정은 대기입니다.</li>
+      <li><b>측정 도구</b> — <code>tests/evaluation/live_context/test_retraction.py</code>(<code>-m eval</code>). 낸 CLOSE · 버려진 CLOSE · 남은 RETRACT를 갈라 세고 여섯 갈래(적중·미발생·오표적·대상 없음·남발·정상)로 판정합니다. 판정 함수는 단위 테스트 25건.</li>
+      <li><b>프롬프트</b> — 세 줄 더하고 한 문장 지움. 실제 표본의 취소 표현 예시, "보류·연기는 철회가 아님", "CLOSE의 evidence에는 RETRACTS".</li>
+      <li><b>골든</b> — <code>retraction_with_reference</code>. 규칙을 고치기 전 코드에서 빨간 것을 먼저 보고 고쳤습니다.</li>
+      <li><b>pair</b> — 가짜 모델이 "취소"에 CLOSE(RETRACTS + 앞 맥락 참조)를 내고, 서버 <code>proposals</code>에서 <code>CLOSED</code>·<code>RETRACTED</code>로 남는 것을 봅니다.</li>
+    </ul>
+  </section>
+
+  <section>
+    <h2>완료 기준 판정</h2>
+    <div class="scroll"><table>
+      <thead><tr><th>spec 기준</th><th>근거</th><th>판정</th></tr></thead>
+      <tbody>
+        <tr><td>기준선의 미발생률·남발률·버려진 CLOSE 수가 N회 다수결 숫자로 남는다</td><td>base 행. <code>docs/eval.md</code> · <code>rounds.jsonl</code></td><td><span class="pill ok">통과</span></td></tr>
+        <tr><td>규칙 수정 판에서 버려진 CLOSE 가 0</td><td>rule 행 <code>dropped_close: 0</code></td><td><span class="pill ok">통과</span></td></tr>
+        <tr><td>프롬프트 판에서 음성 남발 0, 미발생률이 기준선보다 작다</td><td>prompt 행 0/40, 0.05 &lt; 1.00 (규칙 판 0.40 보다도 작다)</td><td><span class="pill ok">통과</span></td></tr>
+        <tr><td>앞 맥락을 참조한 CLOSE 가 골든에서 RETRACT 로 남고 나머지 골든은 바이트 동일</td><td><code>retraction_with_reference</code> 통과, <code>git diff origin/pro-45.. -- cases.yml</code> 는 추가 85줄뿐</td><td><span class="pill ok">통과</span></td></tr>
+        <tr><td><code>test_operation_citations.py</code> 가 새 표를 고정하고 <code>_CITATION_ROLES</code> 와 같다</td><td>31 × 6 전수 파라미터 통과</td><td><span class="pill ok">통과</span></td></tr>
+        <tr><td>pair 에서 취소 발화가 RETRACT 를 만들고 서버에서 CLOSED·RETRACTED</td><td><code>-m "pair and not eval"</code> 6 passed (서버 <code>heymoa-app:local</code>)</td><td><span class="pill ok">통과</span></td></tr>
+        <tr><td>내용만 바뀐 발화는 CORRECT·AMEND, 해결 ISSUE·완료 ACTION_ITEM 은 REPLACE(음성 케이스)</td><td>음성 40 전부 CLEAN. 연산 종류까지는 안 셌다 — RETRACT 가 아니라는 것만</td><td><span class="pill part">부분</span></td></tr>
+        <tr><td>프롬프트 사본이 Langfuse production 에 재등록되어 <code>--check</code> 통과</td><td><code>--check</code> 결과 <code>live/context</code> 갈림. 병합 전에 production 라벨을 덮지 않았다 — 병합 뒤 재등록</td><td><span class="pill part">병합 뒤</span></td></tr>
+        <tr><td>검사 넷</td><td>ruff·format·mypy(585)·lint-imports(8) 통과. pytest 2473 passed, 1 failed — <code>test_chat_turn_runs::취소_키…</code>, pro-45 base 에서도 같은 자리에서 실패</td><td><span class="pill part">기준 브랜치 결함 1</span></td></tr>
+      </tbody>
+    </table></div>
+  </section>
+
+  <section>
+    <h2>남은 것</h2>
+    <ul>
+      <li>오표적 4. 대본 하나에 결정이 여럿일 때 "그건"이 어느 것인지. 선별·렌더의 문제라 후속</li>
+      <li>양성 케이스 안에서 대상을 맞춘 RETRACT 와 엉뚱한 RETRACT 가 같은 주기에 같이 나면 적중으로만 센다(tester 지적). 측정 정의를 바꿀 때 같이 본다</li>
+      <li>회차 편차. 다회차 판정의 하네스 공용화는 APP-554 후속 자리</li>
+      <li>사람 판정. 데이터셋 <code>p=2</code> 60건을 사람이 훑으면 <code>human_single</code></li>
+      <li>Langfuse <code>live/context</code> 재등록과 private set re-pin</li>
+      <li><code>test_chat_turn_runs</code> 취소 타이밍 결함 — pro-45 기준 브랜치</li>
+    </ul>
+  </section>
+
+  <footer>spec: docs <code>docs/app-539/retraction-threshold</code> @ <code>47947f2</code> · plan: <code>docs/issues/APP-539-retraction-threshold/plan.md</code> · 펼쳐 보기: <code>docs/walkthrough.md</code> · 이 파일이 원본이고 URL 은 편의입니다.</footer>
+</main>

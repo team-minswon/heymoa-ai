@@ -53,6 +53,7 @@ REQUIRED_CASE_NAMES = {
     "evidence_overflow_does_not_resolve",
     "window_reference_is_references_only",
     "references_trimmed_over_cap",
+    "retraction_with_reference",
 }
 """`capacity_semantic_unit_limit`이 빠져 있습니다. wire 1칸에 의미 단위 여럿을 싣던
 `RESOLVE`가 사라져서, 통일 shape에서는 `SEMANTIC_UNIT_LIMIT` drop에 도달할 수 없습니다.

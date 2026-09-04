@@ -101,6 +101,26 @@ def _references_in_run_covering(text: str) -> str:
     )
 
 
+def test_취소_발화가_서버에서_철회로_닫힙니다(
+    seeded: None, say: Callable[[str], None], server_sql: Callable[[str], str]
+) -> None:
+    """가짜 모델은 batch 에 "취소" 가 있으면 첫 후보를 CLOSE 합니다(RETRACTS + 앞 맥락 참조).
+
+    보는 것은 모델의 판단이 아니라 배관입니다 — 앞 맥락을 참조한 CLOSE 가 인용 규칙에
+    안 버려지고 서버 원장에서 그 명제가 CLOSED·RETRACTED 로 남는가."""
+    _wait(lambda: server_sql(APPLIED_RUNS), "APPLIED")
+    say("아까 그 배포 건은 취소하자")
+
+    seen = _wait(lambda: server_sql(RETRACTED_PROPOSALS), "t")
+
+    assert seen == "t"
+
+
+RETRACTED_PROPOSALS = (
+    "SELECT count(*) > 0 FROM proposals WHERE status = 'CLOSED' AND close_reason = 'RETRACTED'"
+)
+
+
 def test_lane은_활성으로_남습니다(seeded: None, ai_sql: Callable[[str], str]) -> None:
     """차단으로 끝나면 계약이나 자격 증명이 어긋난 것입니다."""
     assert (
