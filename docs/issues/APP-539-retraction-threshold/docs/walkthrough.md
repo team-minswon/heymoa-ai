@@ -26,6 +26,7 @@ flowchart LR
 | 4 | `6dc69bec` | CLOSE 조건에 취소 표현 예시·"보류는 철회 아님"·"RETRACTS 를 답니다" | `test_policies` 18 passed · 프롬프트 판 회차 1 |
 | 5 | `d7155a4d` | pair 가짜 모델 CLOSE 분기 + 철회 pair 테스트 | `-m "pair and not eval"` 6 passed |
 | 6 | `021e1c87` | `docs/eval.md` 세 판과 읽는 법, `live-lane.md` 한 줄 | — |
+| t | `f7c80c78` | tester — 판정 갈래·다수결·분모·로더 실패 경로 15건 | 각 단언을 한 번 빨갛게 만들어 확인 (표는 tester 보고) |
 
 ## 1. 규칙 한 줄 — `domain/value_objects/change.py`
 
@@ -166,6 +167,8 @@ step.md 의 넷(만든 파일·상수·검증 출력·범위 밖)은 위 커밋 
 
 ## 남은 것
 
+- 양성 케이스에서 대상을 맞춘 RETRACT 와 엉뚱한 RETRACT 가 같은 주기에 나면 적중으로만 센다(tester). 측정 정의의 한계로 적어 둔다
+- `rounds`·`emitted_close`·`dropped_close` 는 회차 합계다. 표를 읽을 때 주기 수로 착각하지 않게 `eval.md` 머리에 적었다
 - 오표적 4. 대본 하나에 결정이 여럿일 때 "그건" 이 어느 것인지. 선별·렌더의 문제라 후속
 - 회차 편차. 양성 20 중 16~17 이 뒤집힌다. 다회차 판정의 하네스 공용화(APP-554 후속)와 같은 자리
 - 사람 판정. 데이터셋 `p=2` 60건을 사람이 훑으면 `human_single`
