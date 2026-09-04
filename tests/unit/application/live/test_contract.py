@@ -145,3 +145,40 @@ def test_원장_변경_여섯이_domain_어휘에_있다() -> None:
         "RESOLVE",
         "REAFFIRM",
     }
+
+
+def test_배치_발화의_text가_비면_거절한다() -> None:
+    with pytest.raises(SnapshotValidationError, match="확정 전사"):
+        _snapshot(batch=(_utterance(1), _utterance(2, "")))
+
+
+def test_진행_중_회의에_경계가_있으면_거절한다() -> None:
+    with pytest.raises(SnapshotValidationError, match="종료 경계"):
+        _snapshot(meeting_ended=False, boundary_sequence=2)
+
+
+def test_종료_경계가_max_sequence를_넘으면_거절한다() -> None:
+    with pytest.raises(SnapshotValidationError, match="snapshot 범위"):
+        _snapshot(meeting_ended=True, boundary_sequence=3)
+
+
+def test_batch가_종료_경계를_넘으면_거절한다() -> None:
+    with pytest.raises(SnapshotValidationError, match="snapshot 범위"):
+        _snapshot(meeting_ended=True, boundary_sequence=1)
+
+
+def test_from_sequence는_1보다_작을_수_없다() -> None:
+    with pytest.raises(SnapshotValidationError, match="batch 범위"):
+        _snapshot(from_sequence=0)
+
+
+def test_배치_하나가_종료_경계에_닿으면_받는다() -> None:
+    """`to_sequence == boundary_sequence` 는 마지막 배치의 정상 모양입니다."""
+    snapshot = _snapshot(
+        meeting_ended=True,
+        boundary_sequence=2,
+        from_sequence=2,
+        batch=(_utterance(2),),
+    )
+
+    assert snapshot.batch[-1].sequence == snapshot.boundary_sequence

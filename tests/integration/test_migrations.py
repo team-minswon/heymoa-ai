@@ -370,6 +370,71 @@ def test_0008은_빈_ledger에서만_downgrade된다(migrated: str) -> None:
     assert attempt_table is None
 
 
+_PAYLOAD_ONLY_NOTE = "0K9GVJT2C4Q90"
+
+
+def _insert_payload_only_attempt(url: str) -> None:
+    """새 앱이 쓰는 모양입니다. `snapshot_key`·`payload_hash` 를 안 채웁니다."""
+    engine = create_engine(url)
+    with engine.begin() as conn:
+        conn.execute(
+            text(
+                "INSERT INTO live_context_progress "
+                "(note_id, watermark_sequence, boundary_sequence) VALUES (:note_id, 0, NULL)"
+            ),
+            {"note_id": _PAYLOAD_ONLY_NOTE},
+        )
+        conn.execute(
+            text(
+                "INSERT INTO live_context_attempts "
+                "(run_key, note_id, from_sequence, to_sequence, status, retry_count, payload) "
+                "VALUES (:run_key, :note_id, 1, 2, 'PREPARED', 0, :payload)"
+            ),
+            {"run_key": "0K9GVJT2C4Q91", "note_id": _PAYLOAD_ONLY_NOTE, "payload": b"{}"},
+        )
+    engine.dispose()
+
+
+def _clear_live_ledger(url: str) -> None:
+    engine = create_engine(url)
+    with engine.begin() as conn:
+        conn.execute(text("DELETE FROM live_context_attempts"))
+        conn.execute(text("DELETE FROM live_context_progress"))
+    engine.dispose()
+
+
+def test_0012는_payload만_있는_PREPARED를_받는다(migrated: str) -> None:
+    """0008 의 CHECK 를 안 풀면 새 앱의 PREPARED INSERT 가 통째로 막힙니다."""
+    try:
+        _insert_payload_only_attempt(migrated)
+        engine = create_engine(migrated)
+        with engine.connect() as conn:
+            stored = conn.scalar(
+                text(
+                    "SELECT payload_hash IS NULL FROM live_context_attempts "
+                    "WHERE note_id = :note_id"
+                ),
+                {"note_id": _PAYLOAD_ONLY_NOTE},
+            )
+        engine.dispose()
+    finally:
+        _clear_live_ledger(migrated)
+
+    assert stored is True
+
+
+def test_0012는_payload만_있는_행이_남아_있으면_downgrade를_거부한다(migrated: str) -> None:
+    """옛 검사를 되살릴 수 없는 데이터입니다. 지우기 전에는 내려가면 안 됩니다."""
+    try:
+        _insert_payload_only_attempt(migrated)
+
+        result = _run_alembic(migrated, "downgrade", "0011")
+    finally:
+        _clear_live_ledger(migrated)
+
+    assert result.returncode != 0
+
+
 def test_0009가_옛_chunk를_표준_단위로_이관한다(migrated: str) -> None:
     """검색 연속성은 지키고 segment 연결은 새 행부터입니다.
 

@@ -236,6 +236,13 @@ def test_근거가_셋을_넘는_항목은_버린다() -> None:
     assert len(_parse(creates=[_create(evidence=evidence)]).dropped) == 1
 
 
+def test_참조가_셋을_넘는_항목은_버린다() -> None:
+    """`references` 도 인용 상한을 함께 씁니다. 넷을 실으면 합계가 상한을 넘습니다."""
+    references = [{"line": line} for line in range(1, 5)]
+
+    assert len(_parse(creates=[_create(references=references)]).dropped) == 1
+
+
 def test_모르는_mode_는_버린다() -> None:
     parsed = _parse(updates=[_update(mode="CORRECT")])
 
