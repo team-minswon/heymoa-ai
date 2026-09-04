@@ -6,6 +6,7 @@ PR #144 (`feat/app-554/live-inner-cleanup` → `pro-45/실시간-맥락-역할-�
 |---|---|---|---|---|---|---|
 | 1 | 전체 (base 대비, diff-first) | P2 ×2 (둘 다 local) | 2 | 0 | 0 | `22d5ce44` |
 | 2 | 수정 커밋 `22d5ce44` + 주변 (`parse_output`·`Create`/`Update` 검증·replay `apply`·골든 로더) | 0 | — | — | 0 | — |
+| 3 | 전체 (diff-first) | P1 blast ×1, P2 local ×1 | 2 | 0 | 0 | `48467505` |
 
 ## 1회차
 
@@ -13,3 +14,10 @@ PR #144 (`feat/app-554/live-inner-cleanup` → `pro-45/실시간-맥락-역할-�
 - **P2 local** `tests/replay/ledger.py` (지적은 `derive_changes.py:165` 를 가리켰지만 자리는 replay 원장) — CREATE 의 `created_sequence` 가 인용 전체의 최소라 REFERENCES 가 명제 자리를 앞으로 당겼다. 수용. SUPPORTS 의 최소로.
 
 같은 자리·같은 종류의 재발 없음.
+
+## 3회차
+
+- **P1 blast** `persistence/live/statements.py` — 새 앱이 `snapshot_key`·`payload_hash` 를 NULL 로 쓰면 앱만 되돌아간 배포에서 옛 앱이 미해결 attempt 를 payload 없음으로 보고 회의를 `BLOCKED_CONTRACT` 로 영구 차단한다. 수용. 2단계에서 "정책 셋째 줄이 받아들인 대가" 로 읽었던 것이 틀렸다 — 차단은 영구라 첫째 줄이고, payload 를 쥔 자리라 둘째 줄이다. sha256 을 두 칸에 같이 쓴다 (`48467505`).
+- **P2 local** `policies/classification.py` — `max_window_lines` 와 `LiveContextPolicy.max_context_segments` 가 두 벌. 수용. 조립이 후자를 스키마까지 넘긴다.
+
+같은 자리·같은 종류의 재발 없음 (1회차와 다른 자리).
