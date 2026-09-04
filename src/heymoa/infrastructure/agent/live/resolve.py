@@ -86,7 +86,7 @@ def _read_outputs(parsed: Parsed) -> _Read:
         *((_from_update(item), item.model_dump()) for item in parsed.updates),
     ]
     malformed = tuple(
-        Dropped(len(outputs) + position, DropReason.SCHEMA_INVALID, item.raw)
+        Dropped(len(outputs) + position, DropReason.SCHEMA_INVALID, item.raw, item.target)
         for position, item in enumerate(parsed.dropped)
     )
     return _Read(tuple(outputs), malformed)

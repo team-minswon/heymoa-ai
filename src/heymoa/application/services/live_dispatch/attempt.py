@@ -2,6 +2,7 @@
 
 from dataclasses import dataclass
 
+from heymoa.application.dto.json_value import JsonValue
 from heymoa.application.dto.live.dispatch import PreparedAttempt
 from heymoa.application.identifiers.tsid import Tsid
 from heymoa.domain.value_objects.live_dispatch import AttemptStatus
@@ -78,7 +79,9 @@ class PendingAttempt:
             self.failure,
         )
 
-    def as_prepared(self, payload: bytes) -> PreparedAttempt:
+    def as_prepared(
+        self, payload: bytes, record: dict[str, JsonValue] | None = None
+    ) -> PreparedAttempt:
         return PreparedAttempt(
             self.run_key,
             self.note_id,
@@ -88,6 +91,7 @@ class PendingAttempt:
             AttemptStatus.PREPARED,
             self.retry_count,
             None,
+            record=record,
         )
 
 

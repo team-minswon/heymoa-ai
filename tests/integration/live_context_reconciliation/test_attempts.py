@@ -4,6 +4,7 @@ import pytest
 from sqlalchemy import text
 from sqlalchemy.exc import DBAPIError
 
+from heymoa.application.dto.json_value import JsonValue
 from heymoa.application.dto.live.dispatch import LiveProgress, PreparedAttempt
 from heymoa.application.dto.live.transitions import (
     PreparedTransition,
@@ -65,6 +66,33 @@ async def test_retry_reconcile은_첫_count_2를_거부하고_ahead_state를_후
     await store.reconcile_timeout(RetryFailureTransition(retry()))
 
     assert await store.find_unresolved_attempt(NOTE) == prepared
+
+
+async def test_promotion_reconcile은_주기_기록을_같이_올립니다(
+    repository: RepositoryFixture,
+) -> None:
+    """직접 승격이 마감에 잘려 재생될 때 기록만 NULL 로 남으면 그 주기는 되짚을 수 없습니다."""
+    store, factory = repository
+    saved_retry = retry(run_key=RUN_2)
+    record: dict[str, JsonValue] = {"schema_version": 1, "error": "RuntimeError"}
+    prepared = replace(
+        saved_retry,
+        payload=b"payload-2",
+        status=AttemptStatus.PREPARED,
+        failure=None,
+        record=record,
+    )
+    await store.reconcile_timeout(RetryFailureTransition(saved_retry))
+    await store.reconcile_timeout(PreparedTransition(prepared, promotion=True))
+
+    async with factory() as session:
+        row = (
+            await session.execute(
+                text("SELECT record FROM live_context_attempts WHERE run_key = :run_key"),
+                {"run_key": str(RUN_2)},
+            )
+        ).one()
+    assert row == (record,)
 
 
 async def test_prepared_reconcile은_direct와_promotion_ack_loss만_멱등적으로_재생합니다(

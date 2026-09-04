@@ -6,6 +6,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import datetime
 
+from heymoa.application.dto.json_value import JsonValue
 from heymoa.application.dto.live.dispatch import PreparedAttempt
 from heymoa.application.dto.live.result import ClassificationResult
 from heymoa.application.dto.live.snapshot import LiveSnapshot
@@ -27,6 +28,7 @@ from heymoa.application.interfaces.live.progress import LiveProgressRepository
 from heymoa.application.interfaces.live.runs import LiveRuns
 from heymoa.application.interfaces.transcript_units import BatchUnit, TranscriptUnits
 from heymoa.application.policies.runtime import LiveLanePolicy
+from heymoa.application.services.live.cycle_record import record_cycle, record_failure
 from heymoa.application.services.live_dispatch.attempt import ExpectedSnapshot, PendingAttempt
 from heymoa.application.services.live_dispatch.deadlines import (
     CycleRunner,
@@ -68,6 +70,8 @@ class _CycleOutcome:
     """표준 단위 기록이 실패한 유형입니다. **`failure` 에 실을 수 없습니다** — 그 칸은
     attempt 의 실패이고 기록은 부가물이라, 실패해도 apply 결과가 그대로 서야 합니다."""
     shortlist: ShortlistReport | None = None
+    cycle_record_failure: str | None = None
+    """주기 기록을 조립하지 못한 유형입니다. `unit_record_failure` 와 같은 이유로 `failure` 에 안 싣습니다."""
 
 
 class AttemptExecutor:
@@ -133,6 +137,7 @@ class AttemptExecutor:
             outcome.failure,
             outcome.unit_record_failure,
             outcome.shortlist,
+            outcome.cycle_record_failure,
         )
 
     async def recover_attempt(
@@ -176,9 +181,14 @@ class AttemptExecutor:
         classified = await self._classify(pending, snapshot, in_flight, timings)
         if classified is None:
             return _CycleOutcome()
-        prepared = await self._write_request(pending, snapshot, classified, in_flight, timings)
+        record, record_failure_type = _build_cycle_record(classified.result)
+        prepared = await self._write_request(
+            pending, snapshot, classified, record, in_flight, timings
+        )
         if prepared is None:
-            return _CycleOutcome(shortlist=classified.shortlist)
+            return _CycleOutcome(
+                shortlist=classified.shortlist, cycle_record_failure=record_failure_type
+            )
         in_flight.current = PreparedTransition(prepared, promotion=bool(pending.retry_count))
         with timings.measure("prepared_persist_ms", self._monotonic):
             await self._save_prepared(pending, prepared)
@@ -189,7 +199,11 @@ class AttemptExecutor:
             with timings.measure("unit_record_ms", self._monotonic):
                 unit_record_failure = await self._record_batch(snapshot, pending)
         return _CycleOutcome(
-            applied.status, applied.failure, unit_record_failure, classified.shortlist
+            applied.status,
+            applied.failure,
+            unit_record_failure,
+            classified.shortlist,
+            record_failure_type,
         )
 
     async def _record_batch(self, snapshot: LiveSnapshot, pending: PendingAttempt) -> str | None:
@@ -333,6 +347,7 @@ class AttemptExecutor:
         pending: PendingAttempt,
         snapshot: LiveSnapshot,
         classified: _Classified,
+        record: dict[str, JsonValue],
         in_flight: InFlightTransition,
         timings: DispatchTimings,
     ) -> PreparedAttempt | None:
@@ -340,7 +355,7 @@ class AttemptExecutor:
             in_flight.current = self._outcomes.timeout_retry_transition(pending)
             with timings.measure("payload_prepare_ms", self._monotonic):
                 prepared = await self._writer.write(snapshot, classified.result)
-            return pending.as_prepared(prepared)
+            return pending.as_prepared(prepared, record)
         except TimeoutError:
             raise
         except Exception as error:  # noqa: BLE001
@@ -354,6 +369,21 @@ class AttemptExecutor:
             await self._repository.promote_prepared(prepared)
         else:
             await self._repository.save_prepared(prepared)
+
+
+def _build_cycle_record(result: ClassificationResult) -> tuple[dict[str, JsonValue], str | None]:
+    """주기 기록은 관측이라 조립이 실패해도 주기를 막지 않습니다.
+
+    **`_write_request` 의 try 밖에서 부릅니다.** 그 except 는 lane 을 `BLOCKED_CONTRACT` 로
+    막는 경로라 기록 실패가 거기로 흘러가면 회의가 멈춥니다.
+
+    Returns:
+        원장에 실을 문서와, 실패했으면 그 예외 종류.
+    """
+    try:
+        return record_cycle(result).model_dump(mode="json"), None
+    except Exception as error:  # noqa: BLE001
+        return record_failure(error).model_dump(), type(error).__name__
 
 
 def _build_shortlist_report(result: ClassificationResult) -> ShortlistReport:

@@ -46,3 +46,5 @@ class Dropped:
     output_ordinal: int
     reason: DropReason
     raw: JsonValue
+    target_slot: int | None = None
+    """겨냥한 기존 명제의 슬롯 번호입니다. 새 명제거나 읽을 수 없으면 `None` 입니다."""

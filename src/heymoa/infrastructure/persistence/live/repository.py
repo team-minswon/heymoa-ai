@@ -23,8 +23,8 @@ from heymoa.infrastructure.persistence.live.statements import (
     boundary_upsert_statement,
     ensure_progress_statement,
     lane_upsert_statement,
+    promote_row,
     retry_upsert_statement,
-    rollback_compat_columns,
 )
 from heymoa.infrastructure.persistence.live.transitions import (
     advance_watermark,
@@ -177,7 +177,7 @@ class PgLiveProgressRepository(LiveProgressRepository):
             row = await lock_attempt(session, attempt.run_key)
             if row is None or not _can_promote(row, attempt):
                 raise ValueError("같은 retry attempt만 PREPARED로 승격할 수 있습니다")
-            _promote(row, attempt)
+            promote_row(row, attempt)
 
     async def count_republish(self, attempt: PreparedAttempt) -> PreparedAttempt:
         """**잠근 row 를 보고 셉니다.** 인자만 보면 낡은 DTO 로 끝난 run 의 횟수가 오릅니다.
@@ -232,13 +232,6 @@ def _can_promote(row: LiveContextAttemptRecord, attempt: PreparedAttempt) -> boo
         and has_same_identity(row, attempt)
         and row.retry_count == attempt.retry_count
     )
-
-
-def _promote(row: LiveContextAttemptRecord, attempt: PreparedAttempt) -> None:
-    row.payload = attempt.payload
-    row.snapshot_key = row.payload_hash = rollback_compat_columns(attempt.payload)["payload_hash"]
-    row.status = AttemptStatus.PREPARED.value
-    row.failure = attempt.failure
 
 
 def _validate_commit(

@@ -1,5 +1,6 @@
 from dataclasses import dataclass
 
+from heymoa.application.dto.json_value import JsonValue
 from heymoa.application.identifiers.tsid import Tsid
 from heymoa.domain.value_objects.live_dispatch import ApplyStatus, AttemptStatus, LaneStatus
 
@@ -46,6 +47,9 @@ class PreparedAttempt:
     **`retry_count` 와 갈라 둡니다.** 합치면 payload 전에 두 번 실패한 attempt 가 첫
     재전송에 바로 상한을 칩니다 — 약속한 세 번이 아니라 한 번 만에 구간을 넘깁니다.
     """
+    record: dict[str, JsonValue] | None = None
+    """이 주기에 모델에게 보여 준 것과 거기서 나온 변경입니다 (`CycleRecord` 를 JSON 으로).
+    관측만 하는 부가물이라 회수 경로는 안 읽고, 조립이 실패해도 attempt 는 그대로 섭니다."""
 
     @property
     def has_payload(self) -> bool:

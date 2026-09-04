@@ -60,7 +60,8 @@ class LiveDispatchObserver:
             logger.info(
                 "실시간 dispatch 결과: note_id=%s run_key=%s from_sequence=%s "
                 "to_sequence=%s gate=%s attempt_status=%s lane_status=%s "
-                "lock_missed=%s error_type=%s unit_record_error_type=%s batch_wait_ms=%s "
+                "lock_missed=%s error_type=%s unit_record_error_type=%s "
+                "cycle_record_error_type=%s batch_wait_ms=%s "
                 "segments_fetch_ms=%s snapshot_ms=%s model_ms=%s payload_prepare_ms=%s "
                 "prepared_persist_ms=%s apply_ms=%s unit_record_ms=%s recovery_ms=%s "
                 "total_ms=%s shortlist_size=%s shortlist_unindexed=%s "
@@ -75,6 +76,7 @@ class LiveDispatchObserver:
                 note.lock_missed,
                 error_type or "none",
                 _observed(note.unit_record_error_type) or "none",
+                _observed(note.cycle_record_error_type) or "none",
                 _shown(note.timings.batch_wait_ms),
                 _shown(note.timings.segments_fetch_ms),
                 _shown(note.timings.snapshot_ms),
@@ -150,6 +152,7 @@ def _idle(note: DispatchNoteReport) -> bool:
         and not note.lock_missed
         and note.error_type is None
         and note.unit_record_error_type is None
+        and note.cycle_record_error_type is None
         and note.shortlist is None
     )
 
@@ -164,6 +167,7 @@ def _note_attributes(note: DispatchNoteReport, error_type: str | None) -> dict[s
         # **기록 실패는 attempt 실패와 갈라 셉니다.** 색인이 못 쓴 것을
         # 분류 실패로 합치면 둘 중 어느 쪽이 도는지 대시보드가 못 가릅니다.
         "unit_record_error_type": _observed(note.unit_record_error_type) or "none",
+        "cycle_record_error_type": _observed(note.cycle_record_error_type) or "none",
     }
 
 

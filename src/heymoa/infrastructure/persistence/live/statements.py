@@ -109,6 +109,19 @@ def rollback_compat_columns(payload: bytes | None) -> dict[str, str | None]:
     return {"snapshot_key": digest, "payload_hash": digest}
 
 
+def promote_row(row: LiveContextAttemptRecord, attempt: PreparedAttempt) -> None:
+    """`RETRYABLE_FAILURE` 행을 PREPARED 로 올립니다.
+
+    승격은 직접 경로와 재조정 재생 두 곳에서 일어납니다. 옮기는 칸을 한 벌만 두어 두 경로가
+    어긋나지 않게 합니다.
+    """
+    row.payload = attempt.payload
+    row.snapshot_key = row.payload_hash = rollback_compat_columns(attempt.payload)["payload_hash"]
+    row.status = AttemptStatus.PREPARED.value
+    row.failure = attempt.failure
+    row.record = attempt.record
+
+
 def attempt_values(attempt: PreparedAttempt) -> dict[str, object]:
     return {
         **rollback_compat_columns(attempt.payload),
@@ -121,4 +134,5 @@ def attempt_values(attempt: PreparedAttempt) -> dict[str, object]:
         "republish_count": attempt.republish_count,
         "payload": attempt.payload,
         "failure": attempt.failure,
+        "record": attempt.record,
     }

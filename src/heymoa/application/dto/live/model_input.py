@@ -28,6 +28,13 @@ class ModelInput:
     닮아서 뽑히는 길이 막혀, 그 명제를 겨냥한 정정이 새 명제로 중복됩니다.
     """
 
+    over_budget: int = 0
+    """토큰 예산에 밀려 슬롯을 못 받은 명제 수입니다.
+
+    **`unindexed` 와 다른 신호입니다.** 이쪽은 축이 세우기는 했는데 자리가 없어 빠진 것이라,
+    상시로 뜨면 예산이나 명제 길이를 봐야 합니다.
+    """
+
     def utterance_at(self, line: int) -> Utterance | None:
         """모델이 적은 줄 번호(1..N)의 발화입니다. 범위 밖이면 `None` 입니다."""
         return self.batch[line - 1] if 1 <= line <= len(self.batch) else None

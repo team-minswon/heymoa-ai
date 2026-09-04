@@ -110,10 +110,17 @@ def test_updates의_mode는_명제_필드로_읽는다() -> None:
 
 
 def test_문법을_어긴_항목은_뒤_번호로_SCHEMA_INVALID다() -> None:
-    malformed = Dropped(lane="creates", index=0, raw={"bad": True}, target=None, answers=None)
+    malformed = Dropped(raw={"bad": True}, target=None, answers=None)
     result = _resolve(Parsed("", (_create(),), (), (malformed,)))
 
     assert [(d.output_ordinal, d.reason) for d in result.drops] == [(1, DropReason.SCHEMA_INVALID)]
+
+
+def test_문법을_어긴_항목의_겨냥한_슬롯이_남는다() -> None:
+    malformed = Dropped(raw={"target": 2}, target=2, answers=None)
+    result = _resolve(Parsed("", (), (), (malformed,)))
+
+    assert [d.target_slot for d in result.drops] == [2]
 
 
 def test_빈_출력은_수와_포화가_전부_비어_있다() -> None:
@@ -128,7 +135,7 @@ def test_빈_출력은_수와_포화가_전부_비어_있다() -> None:
 
 
 def test_전부_버려져도_낸_수와_버전은_남는다() -> None:
-    malformed = Dropped(lane="creates", index=0, raw={}, target=None, answers=None)
+    malformed = Dropped(raw={}, target=None, answers=None)
     result = _resolve(Parsed("생각", (), (), (malformed,)))
 
     assert (result.raw_delta_count, result.model_version, result.analysis) == (
