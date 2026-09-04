@@ -26,6 +26,6 @@ PR #144 (`feat/app-554/live-inner-cleanup` → `pro-45/실시간-맥락-역할-�
 
 ## 5회차
 
-- **P2 local** `tests/e2e/pair/test_live_lane.py` — 새 REFERENCES 테스트가 앞 테스트의 둘째 발화에 기대 단독 실행이면 30초 뒤 실패하고, `PAIR_KEEP` 재실행이면 정확히 1 을 기대해 실패한다. 수용. 자기 발화를 내고 1 이상을 본다 (`fee00888`). 단독 실행과 파일 전체 실행을 pair 로 확인.
+- **P2 local** `tests/e2e/pair/test_live_lane.py` — 새 REFERENCES 테스트가 앞 테스트의 둘째 발화에 기대 단독 실행이면 30초 뒤 실패하고, `PAIR_KEEP` 재실행이면 정확히 1 을 기대해 실패한다. 수용. 자기 발화를 내고 1 이상을 본다 (`fee00888`). 단독 실행에서는 첫 발화와 같은 배치에 묶여 앞 맥락이 비었고, 첫 run 의 APPLIED 를 기다린 뒤 발화하게 했다 (`cd8e74a3`). 단독·파일 전체를 pair 로 확인.
 
 같은 자리·같은 종류의 재발 없음.
