@@ -48,3 +48,15 @@ P1·P2 없음.
 
 - 양성 케이스에서 대상을 맞춘 RETRACT 와 엉뚱한 RETRACT 가 같은 주기에 나면 적중으로만 센다(tester). 측정 정의 후속
 - `infra/seed-pair.sh state` 가 옛 `context_candidates` 를 조회한다. 이 PR 밖
+
+# 후속 PR #148 — pair 채팅 lane 의 Valkey 턴 스트림 계약 정합
+
+pro-45 통합 검증에서 나온 것이다. 제품 코드 변경 없음, 테스트와 pair 조립만.
+
+## 1회차 — HEAD `81a64f95`, 수정 `1a1366e9`
+
+- **P2 local** `tests/e2e/pair/conftest.py` — 리더가 producer 의 `stream_key` 를 가져와 계약 오류를 못 잡는다. 수용. server 의 키 계약 `heymoa:turn:{turnId}` 를 상수로 둔다.
+- **P2 local** 같은 파일 — 기한이 지나도 부분 프레임을 성공처럼 돌려준다. 수용. 스크립트가 종료 코드 1 로 나가고 리더가 `AssertionError` 를 낸다.
+- **P2 local** `tests/e2e/pair/test_chat_lane.py` — 고정 turnId 라 `PAIR_KEEP` 재실행이 지난 스트림으로 통과한다. 수용. chat id·turn id 를 호출마다 `new_tsid` 로 만든다.
+
+pair 17 passed.
