@@ -1,0 +1,184 @@
+<title>APP-554 실시간 lane 안쪽 정리</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+  :root {
+    --paper: #f7f6f1;
+    --ink: #22292d;
+    --muted: #66706f;
+    --line: #d8d4c8;
+    --accent: #1f6f78;
+    --accent-soft: #e3eff0;
+    --window: #c9a227;
+    --window-soft: #fbf3d6;
+    --batch: #1f6f78;
+    --batch-soft: #dbeaec;
+    --ok: #2f7d4f;
+    --warn: #b3641a;
+    --code-bg: #eeeae0;
+    color-scheme: light;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --paper: #16191b;
+      --ink: #e6e3dc;
+      --muted: #9aa3a2;
+      --line: #33393c;
+      --accent: #6fbec6;
+      --accent-soft: #1d3033;
+      --window: #d9b74a;
+      --window-soft: #3a3113;
+      --batch: #6fbec6;
+      --batch-soft: #1c3134;
+      --ok: #6cc08a;
+      --warn: #e0965a;
+      --code-bg: #24282a;
+      color-scheme: dark;
+    }
+  }
+  :root[data-theme="dark"] {
+    --paper: #16191b; --ink: #e6e3dc; --muted: #9aa3a2; --line: #33393c;
+    --accent: #6fbec6; --accent-soft: #1d3033; --window: #d9b74a; --window-soft: #3a3113;
+    --batch: #6fbec6; --batch-soft: #1c3134; --ok: #6cc08a; --warn: #e0965a; --code-bg: #24282a;
+    color-scheme: dark;
+  }
+  body {
+    margin: 0; background: var(--paper); color: var(--ink);
+    font-family: "Noto Sans KR", "Apple SD Gothic Neo", "Malgun Gothic", system-ui, sans-serif;
+    font-size: 15px; line-height: 1.65;
+  }
+  main { max-width: 76ch; margin: 0 auto; padding: 2.5rem 1.25rem 4rem; }
+  h1 { font-size: 1.7rem; font-weight: 700; line-height: 1.3; margin: 0 0 .25rem; text-wrap: balance; }
+  h2 { font-size: 1.15rem; font-weight: 700; margin: 2.4rem 0 .8rem; padding-top: 1.2rem; border-top: 1px solid var(--line); }
+  .eyebrow { color: var(--muted); font-size: .8rem; letter-spacing: .06em; text-transform: uppercase; margin-bottom: .6rem; }
+  .lede { color: var(--muted); margin: .4rem 0 0; }
+  code { font-family: "IBM Plex Mono", ui-monospace, Menlo, monospace; font-size: .86em; background: var(--code-bg); padding: .08em .35em; border-radius: 3px; }
+  table { border-collapse: collapse; width: 100%; font-size: .92rem; font-variant-numeric: tabular-nums; }
+  th, td { text-align: left; vertical-align: top; padding: .5rem .6rem; border-bottom: 1px solid var(--line); }
+  th { color: var(--muted); font-weight: 500; font-size: .82rem; }
+  .scroll { overflow-x: auto; }
+  .pill { display: inline-block; padding: .05em .55em; border-radius: 999px; font-size: .78rem; font-weight: 500; white-space: nowrap; }
+  .pill.ok { background: var(--accent-soft); color: var(--ok); }
+  .pill.warn { background: var(--window-soft); color: var(--warn); }
+  .pill.na { background: var(--code-bg); color: var(--muted); }
+  ul { padding-left: 1.2rem; } li { margin: .3rem 0; }
+  figure { margin: 1.2rem 0; }
+  figcaption { color: var(--muted); font-size: .85rem; margin-top: .4rem; }
+  svg text { font-family: "Noto Sans KR", system-ui, sans-serif; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr)); gap: .8rem; margin: 1rem 0; }
+  .card { border: 1px solid var(--line); border-radius: 6px; padding: .8rem .95rem; }
+  .card b { display: block; font-size: 1.35rem; font-variant-numeric: tabular-nums; }
+  .card span { color: var(--muted); font-size: .85rem; }
+</style>
+<main>
+  <div class="eyebrow">heymoa-ai · PRO-45 · APP-554 · feat/app-554/live-inner-cleanup → pro-45</div>
+  <h1>실시간 lane 안쪽 정리 — 스냅샷을 우리 말로, 앞 맥락에 번호를</h1>
+  <p class="lede">계약 이름을 안쪽 타입에서 걷어 내고, 사라진 해시·키를 지우고, 앞 맥락(WINDOW)에 자기 번호 공간을 열어 모델이 <code>references</code> 로 가리킬 수 있게 했습니다. 명제를 뽑는 대상은 여전히 배치뿐입니다.</p>
+
+  <div class="grid">
+    <div class="card"><b>12</b><span>커밋 (단계 7 + 리뷰 수정 + 하네스)</span></div>
+    <div class="card"><b>24</b><span>골든 케이스 (22 → 24, 기대값 개선 3건)</span></div>
+    <div class="card"><b>5 / 5</b><span>pair 실시간 lane — REFERENCES 인용이 서버 원장에 남음</span></div>
+    <div class="card"><b>0012</b><span>마이그레이션 — attempt CHECK 를 payload 하나로</span></div>
+  </div>
+
+  <h2>무엇이 달라졌나</h2>
+  <figure>
+    <svg viewBox="0 0 720 300" width="100%" role="img" aria-label="앞 맥락과 배치의 두 번호 공간과 모델 출력의 두 배열">
+      <defs>
+        <marker id="arrow" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 z" fill="var(--muted)"/></marker>
+      </defs>
+      <!-- 입력 -->
+      <text x="12" y="26" font-size="12" fill="var(--muted)">모델이 보는 것 (ModelInput)</text>
+      <rect x="12" y="38" width="200" height="96" rx="6" fill="var(--window-soft)" stroke="var(--window)"/>
+      <text x="24" y="60" font-size="13" font-weight="700" fill="var(--ink)">WINDOW · 앞 맥락</text>
+      <text x="24" y="82" font-size="12" fill="var(--ink)">line 1 … N (자기 번호 공간)</text>
+      <text x="24" y="102" font-size="12" fill="var(--muted)">300 토큰 안, 최근 것부터</text>
+      <text x="24" y="122" font-size="12" fill="var(--muted)">명제를 뽑는 대상이 아님</text>
+      <rect x="12" y="150" width="200" height="72" rx="6" fill="var(--batch-soft)" stroke="var(--batch)"/>
+      <text x="24" y="172" font-size="13" font-weight="700" fill="var(--ink)">BATCH_LINES · 이번 배치</text>
+      <text x="24" y="194" font-size="12" fill="var(--ink)">line 1 … M</text>
+      <text x="24" y="212" font-size="12" fill="var(--muted)">명제를 뽑는 유일한 대상</text>
+      <rect x="12" y="238" width="200" height="48" rx="6" fill="none" stroke="var(--line)"/>
+      <text x="24" y="258" font-size="13" font-weight="700" fill="var(--ink)">candidates · 명제</text>
+      <text x="24" y="276" font-size="12" fill="var(--muted)">slot 1 … 12 (RRF 순위)</text>
+      <!-- 출력 -->
+      <text x="300" y="26" font-size="12" fill="var(--muted)">모델이 내는 것 (Create · Update)</text>
+      <rect x="300" y="38" width="190" height="60" rx="6" fill="var(--window-soft)" stroke="var(--window)"/>
+      <text x="312" y="60" font-size="13" font-weight="700" fill="var(--ink)">references</text>
+      <text x="312" y="80" font-size="12" fill="var(--ink)">{ line } × 0..3 — role 없음</text>
+      <rect x="300" y="150" width="190" height="60" rx="6" fill="var(--batch-soft)" stroke="var(--batch)"/>
+      <text x="312" y="172" font-size="13" font-weight="700" fill="var(--ink)">evidence</text>
+      <text x="312" y="192" font-size="12" fill="var(--ink)">{ line, role } × 1..3</text>
+      <path d="M212,70 L300,70" stroke="var(--muted)" stroke-width="1.5" marker-end="url(#arrow)"/>
+      <path d="M212,182 L300,182" stroke="var(--muted)" stroke-width="1.5" marker-end="url(#arrow)"/>
+      <!-- 되돌림 -->
+      <text x="530" y="26" font-size="12" fill="var(--muted)">원장 변경 (Change)</text>
+      <rect x="530" y="38" width="178" height="172" rx="6" fill="none" stroke="var(--accent)"/>
+      <text x="542" y="62" font-size="13" font-weight="700" fill="var(--ink)">citations ≤ 3</text>
+      <text x="542" y="86" font-size="12" fill="var(--ink)">evidence → SUPPORTS…</text>
+      <text x="542" y="106" font-size="12" fill="var(--ink)">references → REFERENCES</text>
+      <text x="542" y="136" font-size="12" fill="var(--warn)">합계가 3 을 넘으면</text>
+      <text x="542" y="154" font-size="12" fill="var(--warn)">참조를 뒤에서부터 자름</text>
+      <text x="542" y="174" font-size="12" fill="var(--muted)">잘린 수 → trimmed_references</text>
+      <text x="542" y="196" font-size="12" fill="var(--muted)">(관측 로그)</text>
+      <path d="M490,68 L530,68" stroke="var(--muted)" stroke-width="1.5" marker-end="url(#arrow)"/>
+      <path d="M490,180 L530,180" stroke="var(--muted)" stroke-width="1.5" marker-end="url(#arrow)"/>
+      <text x="300" y="262" font-size="12" fill="var(--muted)">앞 맥락에 근거 role 을 다는 것은 문법에서 불가능 —</text>
+      <text x="300" y="280" font-size="12" fill="var(--muted)">배치 밖 줄이 SUPPORTS 류로 실릴 길이 없음 (INVALID_LINE_SOURCE = 0)</text>
+    </svg>
+    <figcaption>번호는 전부 지역 번호이고 되돌리는 표는 <code>ModelInput</code> 자체입니다. 스키마는 정책 상한만 담아 cycle 마다 같고, 입력의 92~100% 가 캐시 읽기였습니다.</figcaption>
+  </figure>
+
+  <div class="scroll"><table>
+    <thead><tr><th>단계</th><th>커밋</th><th>바뀐 것</th></tr></thead>
+    <tbody>
+      <tr><td>1</td><td><code>56b1a4cf</code></td><td><code>ClassificationSnapshot</code>·<code>CandidateHead</code>·<code>SnapshotSegment</code> → <code>LiveSnapshot</code>·<code>Proposal</code>·<code>Utterance</code>. 불변식은 만들 때 검사. 골든 22건 기대값 바이트 동일</td></tr>
+      <tr><td>2</td><td><code>2d4ad64d</code></td><td><code>snapshot_key</code>·<code>payload_hash</code> 제거, <code>PreparedApply</code> 삭제. 마이그레이션 0012 가 attempt CHECK 를 payload 하나로 — 안 풀면 새 앱의 PREPARED INSERT 가 막힘 (plan 누락)</td></tr>
+      <tr><td>리뷰</td><td><code>3013f2dc</code> <code>0b9fc4bf</code></td><td>서버 응답의 불변식 위반을 어댑터가 <code>LiveContractError</code> 로 옮김(1단계 결함). <code>validate_proposals</code> 를 application 으로. 공개면·죽은 인자 정리. 하네스 규칙에 기준선·공개면 절 추가</td></tr>
+      <tr><td>3</td><td><code>bdb29abd</code></td><td>CORRECT 의 SUPPORTS 파생 삭제. 인용 role 표를 APP-547 spec 문장으로 고정(부분집합 31 × 연산 6)</td></tr>
+      <tr><td>4</td><td><code>59003aea</code></td><td>앞 맥락 번호 공간, <code>references</code> 문법, <code>cite_references</code>, 합계 자르기, <code>max_window_lines = 40</code>. 골든 3건 갱신 + 2건 신설</td></tr>
+      <tr><td>5</td><td><code>c28f0e8f</code></td><td>프롬프트 다섯 자리 — WINDOW 는 번호가 있지만 뽑는 대상이 아니다, references 의 뜻과 드는 경우 셋</td></tr>
+      <tr><td>6</td><td><code>dffde999</code> <code>91c8dff1</code></td><td>eval 에 references 비율·분포·잘린 수. public smoke 기준선 5회차</td></tr>
+      <tr><td>7</td><td><code>bf4b91a7</code> <code>305276d3</code></td><td><code>live-lane.md</code> 갱신, pair 에 REFERENCES 단언</td></tr>
+    </tbody>
+  </table></div>
+
+  <h2>spec 성공 기준 판정</h2>
+  <div class="scroll"><table>
+    <thead><tr><th>기준</th><th>명령·근거</th><th>판정</th></tr></thead>
+    <tbody>
+      <tr><td>옛 이름이 domain·application 에 없다</td><td><code>grep -rnE "snapshot_key|ordinal|…"</code>. <code>live_context.py</code> 삭제됨. 남은 매치: 회의 뒤 분석 lane 의 <code>CandidateLedger.snapshot_key</code>(범위 밖), <code>output_ordinal</code>·<code>result_ordinal</code>(모델 출력 자리 번호, 우리 개념), <code>Proposal.last_evidence_sequence</code>(식별자 축이 씀)</td><td><span class="pill warn">부분</span></td></tr>
+      <tr><td>교체 커밋 뒤 골든 22건 바이트 동일</td><td><code>56b1a4cf^</code> 와 <code>56b1a4cf</code> 의 expected·rawOutput 비교 → 동일</td><td><span class="pill ok">통과</span></td></tr>
+      <tr><td><code>_with_supports</code> 없음, REFUTES 만 낸 CORRECT 는 드롭, 둘 다 낸 CORRECT 는 그대로</td><td><code>test_derive_changes.py</code> 두 테스트, grep 0건</td><td><span class="pill ok">통과</span></td></tr>
+      <tr><td>role 표가 APP-547 spec 과 같다</td><td><code>test_operation_citations.py</code> 186건</td><td><span class="pill ok">통과</span></td></tr>
+      <tr><td><code>INVALID_LINE_SOURCE</code> 가 골든·단위에서 0</td><td><code>test_golden.py</code> 한 테스트</td><td><span class="pill ok">통과</span></td></tr>
+      <tr><td>합계 초과 시 references 만 잘리고 명제는 남는다</td><td>단위 + 골든 <code>references_trimmed_over_cap</code></td><td><span class="pill ok">통과</span></td></tr>
+      <tr><td>앞 맥락이 근거인 골든에 REFERENCES 가 있고 나머지는 그대로</td><td>4건: omitted_subject · added_condition · explicit_reaffirmation · window_reference_is_references_only</td><td><span class="pill ok">통과</span></td></tr>
+      <tr><td>pair 에서 REFERENCES 인용 apply 가 서버에 받아들여진다</td><td>서버 <code>836204ab</code>, <code>proposal_citations</code> 에 REFERENCES 1행, run 2건 APPLIED, 거절 0</td><td><span class="pill ok">통과</span></td></tr>
+      <tr><td>eval references 비율이 전·후로 남고 게이트가 안 나빠진다</td><td>smoke 5회차. 이슈 전 5건 실패, 후 5·6건. references 20~29%. 편차가 회차마다 케이스 10곳</td><td><span class="pill ok">통과 (편차 별도)</span></td></tr>
+      <tr><td>검사 넷</td><td>ruff·mypy·lint-imports 통과. pytest 2398 통과, 1 실패 — <code>test_chat_turn_runs</code> 취소 타이밍, pro-45 에서도 같은 실패</td><td><span class="pill warn">기준 브랜치 결함 1</span></td></tr>
+    </tbody>
+  </table></div>
+
+  <h2>eval 기준선</h2>
+  <div class="scroll"><table>
+    <thead><tr><th>회차</th><th>코드 · 프롬프트</th><th>실패</th><th>references 있는 변경</th><th>지연 중앙값</th></tr></thead>
+    <tbody>
+      <tr><td>base</td><td>이슈 전, 옛 프롬프트</td><td>5</td><td>문법 없음</td><td>—</td></tr>
+      <tr><td>before</td><td>4단계 문법 + 옛 프롬프트</td><td>8</td><td>0 / 18</td><td>—</td></tr>
+      <tr><td>after ×2</td><td>5단계</td><td>5 · 6</td><td>4 / 14 · 4 / 20</td><td>2.5초</td></tr>
+      <tr><td>reason</td><td>5단계 + effort medium</td><td>5</td><td>4 / 18</td><td>3.3초</td></tr>
+    </tbody>
+  </table></div>
+  <p>추론을 켜도 실패 수가 같고 지연만 늘어 강도는 <code>none</code> 으로 둡니다. 편차의 원인은 한 회차 판정인 smoke 게이트 쪽입니다.</p>
+
+  <h2>후속으로 남긴 것</h2>
+  <ul>
+    <li><code>LiveSnapshot</code> 의 파생 필드 넷(<code>from/to_sequence</code>·<code>meeting_ended</code>·<code>context_from_sequence</code>)을 property 로. 검사 넷이 셋으로 줍니다</li>
+    <li><code>application/dto/live/</code> 13 파일 → 하위 폴더</li>
+    <li><code>snapshot_key</code>·<code>payload_hash</code> 칸 삭제 — 다음 배포의 마이그레이션</li>
+    <li>public smoke 한 회차 게이트 → 다수결·회차 평균</li>
+    <li><code>_Classified.started_at/completed_at</code> 죽은 필드 (시계 스크립트 테스트 열 곳)</li>
+    <li><code>said</code> 배관 → APP-540</li>
+  </ul>
+</main>
