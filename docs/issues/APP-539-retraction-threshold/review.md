@@ -60,3 +60,7 @@ pro-45 통합 검증에서 나온 것이다. 제품 코드 변경 없음, 테스
 - **P2 local** `tests/e2e/pair/test_chat_lane.py` — 고정 turnId 라 `PAIR_KEEP` 재실행이 지난 스트림으로 통과한다. 수용. chat id·turn id 를 호출마다 `new_tsid` 로 만든다.
 
 pair 17 passed.
+
+## 2회차 — HEAD `1a1366e9`
+
+P1·P2 없음.
