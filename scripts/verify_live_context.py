@@ -501,7 +501,13 @@ async def main() -> int:
     index = SnapshotShortlistIndex()
     ledger, latencies, drops = await _run_lane(
         segments,
-        build_live_context_classifier(models, prompts, policies.live.context, index),
+        build_live_context_classifier(
+            models,
+            prompts,
+            policies.live.context,
+            index,
+            window_lines=policies.live.max_context_segments,
+        ),
         codec,
         index,
         policies.live.max_context_segments,
