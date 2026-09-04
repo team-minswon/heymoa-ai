@@ -7,13 +7,14 @@
 새로 만들어진 명제는 `transcript_units.run_key` 조인으로 읽습니다. 피드 한 틱 뒤에 채워지고
 회수 경로로 끝난 주기는 비어 있습니다.
 
+DB 는 앱과 같은 설정(`DatabaseSettings`, `.env` 의 `DATABASE_URL`)으로 붙습니다.
+
 실행:
-  DATABASE_URL='postgresql+psycopg://…' uv run python scripts/live_cycles.py --note 0K9GVJT2C4Q1Z
+  uv run python scripts/live_cycles.py --note 0K9GVJT2C4Q1Z
 """
 
 import argparse
 import json
-import os
 import sys
 from collections.abc import Sequence
 
@@ -21,6 +22,8 @@ from pydantic import TypeAdapter
 from sqlalchemy import create_engine, text
 
 from heymoa.application.dto.live.cycle_record import CycleRecord, CycleRecordFailure
+from heymoa.application.identifiers.tsid import Tsid, parse_tsid
+from heymoa.infrastructure.config.settings import DatabaseSettings
 
 _RECORD: TypeAdapter[CycleRecord | CycleRecordFailure] = TypeAdapter(
     CycleRecord | CycleRecordFailure
@@ -40,21 +43,21 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
         description="회의 하나의 실시간 분류 주기를 시간순으로 찍습니다"
     )
-    parser.add_argument("--note", required=True, help="note 의 TSID")
+    parser.add_argument("--note", required=True, type=_note, help="note 의 TSID")
     args = parser.parse_args(argv)
-    url = os.environ.get("DATABASE_URL")
-    if not url:
-        print("DATABASE_URL 이 필요합니다", file=sys.stderr)
-        return 2
+    note_id = str(args.note)
 
-    engine = create_engine(url)
+    engine = create_engine(DatabaseSettings().url)
     with engine.connect() as connection:
-        cycles = connection.execute(_CYCLES, {"note_id": args.note}).all()
+        cycles = connection.execute(_CYCLES, {"note_id": note_id}).all()
         created = {
             row.run_key: list(row.candidate_ids)
-            for row in connection.execute(_CREATED, {"note_id": args.note})
+            for row in connection.execute(_CREATED, {"note_id": note_id})
         }
     engine.dispose()
+    if not cycles:
+        print(f"note {note_id} 에 기록된 주기가 없습니다", file=sys.stderr)
+        return 1
 
     shown = targeted = 0
     for row in cycles:
@@ -73,6 +76,13 @@ def main(argv: Sequence[str] | None = None) -> int:
         )
     _emit(shown=shown, targeted=targeted, ratio=None if shown == 0 else targeted / shown)
     return 0
+
+
+def _note(value: str) -> Tsid:
+    try:
+        return parse_tsid(value)
+    except ValueError as error:
+        raise argparse.ArgumentTypeError(f"TSID 가 아닙니다: {value}") from error
 
 
 def _emit(**line: object) -> None:
