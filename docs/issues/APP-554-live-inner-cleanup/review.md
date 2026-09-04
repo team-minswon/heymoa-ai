@@ -5,6 +5,7 @@ PR #144 (`feat/app-554/live-inner-cleanup` → `pro-45/실시간-맥락-역할-�
 | 회차 | 범위 | 지적 | 수용 | 반려 | 남은 P1·P2 | 수정 |
 |---|---|---|---|---|---|---|
 | 1 | 전체 (base 대비, diff-first) | P2 ×2 (둘 다 local) | 2 | 0 | 0 | `22d5ce44` |
+| 2 | 수정 커밋 `22d5ce44` + 주변 (`parse_output`·`Create`/`Update` 검증·replay `apply`·골든 로더) | 0 | — | — | 0 | — |
 
 ## 1회차
 
