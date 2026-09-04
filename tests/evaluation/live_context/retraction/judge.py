@@ -66,6 +66,8 @@ class Summary:
     rounds: int
     emitted_close: int
     dropped_close: int
+    failed_cycles: int = 0
+    """모든 보고서에서 결과 없이 끝난 주기의 수입니다. 라벨이 없는 주기도 셉니다."""
 
     def count(self, verdict: Verdict) -> int:
         return sum(1 for item in self.cases if item.verdict is verdict)
@@ -74,6 +76,21 @@ class Summary:
     def no_votes(self) -> int:
         """결과가 없던 표의 수입니다. 0 이 아니면 그 회차는 판정이 아니라 부분 실패입니다."""
         return sum(item.votes.count(Verdict.NO_VOTE) for item in self.cases)
+
+    @property
+    def short_cases(self) -> tuple[CaseSummary, ...]:
+        """표가 회차 수보다 적은 케이스입니다. 회차가 0 이거나 세션이 빠진 것입니다."""
+        return tuple(item for item in self.cases if len(item.votes) < self.rounds)
+
+    @property
+    def complete(self) -> bool:
+        """회차가 하나 이상 돌았고, 실패한 주기도 빠진 표도 없습니다. 판정으로 읽어도 되는 조건입니다."""
+        return (
+            self.rounds >= 1
+            and self.failed_cycles == 0
+            and self.no_votes == 0
+            and not self.short_cases
+        )
 
     @property
     def miss_rate(self) -> float | None:
@@ -102,6 +119,9 @@ class Summary:
             "overuse_rate": self.overuse_rate,
             "flipped": sum(1 for item in self.cases if item.flipped),
             "no_votes": self.no_votes,
+            "failed_cycles": self.failed_cycles,
+            "short_cases": len(self.short_cases),
+            "complete": self.complete,
             "emitted_close": self.emitted_close,
             "dropped_close": self.dropped_close,
             "flipped_cases": [
@@ -166,6 +186,13 @@ def summarize(cases: Sequence[Case], rounds: Mapping[str, Sequence[ReplayReport]
     summaries: list[CaseSummary] = []
     emitted = dropped = 0
     round_count = max((len(reports) for reports in rounds.values()), default=0)
+    failed = sum(
+        1
+        for reports in rounds.values()
+        for report in reports
+        for cycle in report.cycles
+        if cycle.result is None
+    )
     for case in cases:
         votes: list[Verdict] = []
         for report in rounds.get(case.session, ()):
@@ -179,7 +206,7 @@ def summarize(cases: Sequence[Case], rounds: Mapping[str, Sequence[ReplayReport]
             emitted += observation.emitted_close
             dropped += observation.dropped_close
         summaries.append(CaseSummary(case, majority(votes), tuple(votes)))
-    return Summary(tuple(summaries), round_count, emitted, dropped)
+    return Summary(tuple(summaries), round_count, emitted, dropped, failed)
 
 
 def _cycle_for(report: ReplayReport, sequence: int) -> Cycle | None:

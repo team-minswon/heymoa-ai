@@ -255,3 +255,34 @@ def test_결과_없는_표는_요약에_따로_센다() -> None:
     )
 
     assert summary.no_votes == 2
+
+
+def test_회차가_없으면_완결이_아니다() -> None:
+    summary = Summary(
+        (CaseSummary(POSITIVE, Verdict.NO_VOTE, ()),), rounds=0, emitted_close=0, dropped_close=0
+    )
+
+    assert summary.complete is False
+
+
+def test_표가_회차보다_적은_케이스는_완결을_막는다() -> None:
+    summary = Summary(
+        (CaseSummary(POSITIVE, Verdict.HIT, (Verdict.HIT,)),),
+        rounds=2,
+        emitted_close=0,
+        dropped_close=0,
+    )
+
+    assert summary.complete is False
+
+
+def test_라벨_밖_주기의_실패도_완결을_막는다() -> None:
+    summary = Summary(
+        (CaseSummary(POSITIVE, Verdict.HIT, (Verdict.HIT,)),),
+        rounds=1,
+        emitted_close=0,
+        dropped_close=0,
+        failed_cycles=1,
+    )
+
+    assert summary.complete is False
