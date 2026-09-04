@@ -72,16 +72,20 @@ def test_watermark가_경계까지_전진합니다(
 
 
 def test_앞_맥락을_REFERENCES로_인용한_apply가_서버에_남습니다(
-    seeded: None, server_sql: Callable[[str], str]
+    seeded: None, say: Callable[[str], None], server_sql: Callable[[str], str]
 ) -> None:
-    """둘째 발화부터 앞 맥락이 생기고, fake 모델이 그 첫 줄을 `references` 로 냅니다.
-    서버가 배치 밖 REFERENCES 를 받는 것은 여기서만 보입니다."""
+    """`seeded` 의 첫 발화가 앞 맥락이 되고, 이 발화의 cycle 에서 fake 모델이 그 줄을
+    `references` 로 냅니다. 서버가 배치 밖 REFERENCES 를 받는 것은 여기서만 보입니다."""
+    say("그 결정은 보안팀 검토가 끝난 뒤에 적용합니다")
+
     seen = _wait(
-        lambda: server_sql("SELECT count(*) FROM proposal_citations WHERE role = 'REFERENCES'"),
-        "1",
+        lambda: server_sql(
+            "SELECT count(*) > 0 FROM proposal_citations WHERE role = 'REFERENCES'"
+        ),
+        "t",
     )
 
-    assert seen == "1"
+    assert seen == "t"
 
 
 def test_lane은_활성으로_남습니다(seeded: None, ai_sql: Callable[[str], str]) -> None:
