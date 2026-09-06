@@ -2,7 +2,7 @@
 
 **설계 문서는 이 레포에 없습니다.** PRD 와 spec 은 `docs` 레포의
 `projects/PRO-N-<이름>/` 아래에 있고 `/moa:prd` · `/moa:spec` 이 씁니다.
-여기 남는 것은 이슈 하나가 폴더 하나인 구현 계획뿐입니다.
+이 레포에는 이슈별 폴더에 구현 계획을 남깁니다.
 
 ```
 docs/issues/APP-<번호>-<영문-slug>/
@@ -25,7 +25,7 @@ slug 는 브랜치명과 같게 씁니다(`feat/app-123/observability` → `APP-
 | `docs/ideation/` · `docs/archive/` | 옛 하네스가 남긴 것 | 안 고칩니다. 읽기만 합니다 |
 
 이슈가 없는 작업물은 `docs/issues/` 에 넣지 않습니다. 계속 쓰는 것이면 `design/`,
-결정이면 `decisions/`, 그때 끝나고 안 고칠 것이면 `archive/` 에 둡니다.
+결정이면 `decisions/`, 작업이 끝난 뒤 더 수정하지 않을 자료라면 `archive/` 에 둡니다.
 
 superpowers 두 skill 의 기본 경로(`docs/superpowers/specs/`·`plans/`)는 쓰지 않습니다.
 둘 다 사용자 설정이 기본값을 덮는다고 밝히고 있고, 이 레포의 설정이 위 경로입니다.
