@@ -1,6 +1,10 @@
-**이 PR 의 base 브랜치** 대비 이 브랜치의 커밋 변경(diff)을 리뷰해 주세요. base 는 `gh pr view --json baseRefName` 이 말합니다 — 자식 이슈면 `dev` 가 아니라 부모 브랜치입니다. 이 레포는 heymoa-ai(FastAPI + LangGraph, 내부 전용)입니다.
+주 세션이 전달한 기준·대상 SHA와 범위의 diff를 리뷰해 주세요.
+이 레포는 heymoa-ai(FastAPI + LangGraph, 내부 전용)입니다.
+PR 리뷰의 기준은 실제 PR base입니다. 자식 이슈면 `dev`가 아니라 부모 브랜치입니다.
+주 세션이 `gh pr view --json baseRefName`으로 확인해 전달합니다.
+PR 없는 커밋 전 점검에서는 PR 조회 없이 명시된 diff를 봅니다.
 
-**먼저 `.claude/skills/code-review/SKILL.md`를 읽고 그대로 따르세요.**
+**먼저 `harness/current/skills/code-review/SKILL.md`를 읽고 그대로 따르세요.**
 심각도(P1/P2/P3)와 위험도(blast/blocking/local/speculative) 라벨, 먼저 훑을 되풀이된 결함,
 "찾은 것을 전부 한 번에" 규칙, 출력 형식이 전부 거기 있습니다.
 
