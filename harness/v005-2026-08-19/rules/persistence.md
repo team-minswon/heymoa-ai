@@ -8,12 +8,12 @@
 | 성격 | 현재 테이블 |
 |---|---|
 | 소비 커서·시도 원장 | `live_context_progress` · `live_context_attempts` |
-| 대화 상태 | LangGraph checkpoint 표 |
+| 대화 상태 | LangGraph checkpoint 테이블 |
 | 분석 결과 보관 | `analysis_results` |
 | 파생 색인 (재계산 가능) | `transcript_embeddings` |
 
-새 테이블이 이 네 분류에 속하지 않으면 먼저 "이것의 정본은 누구인가"에 답합니다. 답이
-server라면 저장 경로 대신 조회 경로를 만듭니다.
+새 테이블이 이 네 분류에 속하지 않으면 먼저 "이것의 정본은 누구인가"에 답합니다.
+정본이 server에 있다면 저장 경로 대신 조회 경로를 만듭니다.
 
 ## 정본을 복제하지 않습니다
 

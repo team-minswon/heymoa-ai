@@ -41,9 +41,9 @@ implementer 가 정하게 되고, 방향이 틀리면 `lint-imports` 가 막아�
 
 ## 실패 경로를 계획에 넣습니다
 
-정상 경로만 있는 plan 은 절반입니다. 도메인 거절·계약 위반·취소·시간 초과가
-이 변경의 어디를 지나가는지, tester 가 무엇을 깨뜨려 봐야 하는지를 적습니다.
-갈래의 목록은 [`contracts.md`](contracts.md)·[`concurrency.md`](concurrency.md) 입니다.
+정상 경로만 계획해서는 부족합니다. 도메인 거절·계약 위반·취소·시간 초과를
+이 변경의 어디에서 처리하는지, tester가 어떤 실패 경로를 검증해야 하는지 적습니다.
+실패 유형은 [`contracts.md`](contracts.md)·[`concurrency.md`](concurrency.md)를 확인합니다.
 
 ## 어휘는 용어집으로
 
