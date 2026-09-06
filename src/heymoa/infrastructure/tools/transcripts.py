@@ -16,16 +16,19 @@ from heymoa.infrastructure.observability.retrieval import record_channels
 from heymoa.infrastructure.rendering import transcripts
 from heymoa.infrastructure.runtime import AgentContext
 from heymoa.infrastructure.tools.catalog import ToolDeps
-from heymoa.infrastructure.tools.result import ToolResult, success
-from heymoa.infrastructure.tools.spec import ToolSpec, one_line
+from heymoa.infrastructure.tools.result import ToolResult, succeeded_with
+from heymoa.infrastructure.tools.spec import ToolSpec, to_one_line
 
-__all__ = ["specs"]
+__all__ = ["tool_specs"]
+
+DEFAULT_HITS = 5
+"""모델이 `limit`을 안 넘겼을 때의 조각 수입니다. 정책의 `search_hits`가 위를 막습니다."""
 
 
 def build_transcripts_search(deps: ToolDeps, max_hits: int) -> BaseTool:
     @tool("transcripts_search", response_format="content_and_artifact")
     async def transcripts_search(
-        query: str, runtime: ToolRuntime[AgentContext], limit: int = 5
+        query: str, runtime: ToolRuntime[AgentContext], limit: int = DEFAULT_HITS
     ) -> tuple[str, ToolResult]:
         """회의 전사를 의미로 검색합니다.
 
@@ -52,7 +55,7 @@ def build_transcripts_search(deps: ToolDeps, max_hits: int) -> BaseTool:
         context.read_notes.update(
             {found_hit.hit.note_id: by_id.get(found_hit.hit.note_id, "") for found_hit in found}
         )
-        return success(transcripts.hits(found), found=len(found))
+        return succeeded_with(transcripts.hits(found), found=len(found))
 
     return transcripts_search
 
@@ -105,16 +108,16 @@ def summarize_search(args: Mapping[str, Any]) -> str:
     """★ **시제를 안 씁니다.** 이 한 줄은 도는 동안과 끝난 뒤 **양쪽에서** 그대로 서 있습니다
     (`tool_call_result` 는 조회 결과 본문을 안 싣습니다). 「…하는 중」이면 체크 표시가 붙은
     완료된 줄에 「검색 중」이 남습니다. 도는지 끝났는지는 web 의 빛과 점이 말합니다."""
-    query = one_line(args.get("query"))
+    query = to_one_line(args.get("query"))
     return f'전사 검색 · "{query}"' if query else "전사 검색"
 
 
 def target_search(args: Mapping[str, Any]) -> ToolTarget | None:
-    query = one_line(args.get("query"))
+    query = to_one_line(args.get("query"))
     return ToolTarget(kind="query", title=query) if query else None
 
 
-def specs(limits: RenderingLimits) -> tuple[ToolSpec, ...]:
+def tool_specs(limits: RenderingLimits) -> tuple[ToolSpec, ...]:
     def build(deps: ToolDeps) -> BaseTool:
         return build_transcripts_search(deps, limits.search_hits)
 

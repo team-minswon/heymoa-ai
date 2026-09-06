@@ -8,19 +8,14 @@ page 에 담습니다. 남은 전사를 통째로 넘기면 TOKEN prefix 가 항
 영영 안 터집니다 — 실측에서는 TIME 이 지배하므로 그 재생은 A/B 를 무효화합니다.
 """
 
-import hashlib
 import time
 from collections.abc import Awaitable, Callable, Sequence
 from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime, timedelta
 
-from heymoa.application.dto.live_context import (
-    CandidateHead,
-    ClassificationResult,
-    ClassificationSnapshot,
-    TranscriptSegment,
-)
-from heymoa.application.dto.live_segments import CommittedSegment, SegmentPage
+from heymoa.application.dto.live import ClassificationResult, LiveSnapshot, Proposal
+from heymoa.application.dto.live import Utterance as SpokenLine
+from heymoa.application.dto.live.segments import CommittedSegment, SegmentPage
 from heymoa.application.identifiers.tsid import Tsid, new_tsid
 from heymoa.application.interfaces.live.tokenizer import TokenCodec
 from heymoa.application.policies.live_batching import select_batch
@@ -31,7 +26,7 @@ __all__ = ["Cycle", "ReplayReport", "Utterance", "replay_session"]
 
 _EPOCH = datetime(2026, 1, 1, tzinfo=UTC)
 _WINDOW_SEGMENTS = 40
-"""before_sequence 로 실어 보낼 직전 segment 수입니다. build_context 가 300 tok 로 다시 자릅니다."""
+"""앞 맥락으로 실어 보낼 직전 segment 수입니다. `build_model_input` 이 300 토큰으로 다시 자릅니다."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -49,11 +44,11 @@ class Cycle:
     to_sequence: int
     batch_tokens: int
     candidates_before: int
-    snapshot: ClassificationSnapshot
+    snapshot: LiveSnapshot
     result: ClassificationResult | None = None
     error: str | None = None
     created: tuple[tuple[tuple[str, int], ...], ...] = ()
-    """**delta 마다** 원장이 발급한 (candidateId, ordinal) 입니다. `result.deltas` 와 자리가 맞습니다.
+    """**delta 마다** 원장이 발급한 (candidateId, ordinal) 입니다. `result.changes` 와 자리가 맞습니다.
 
     cycle 단위가 아닙니다. cycle 단위로 두면 한 cycle 의 delta 셋이 같은 후보 셋을 저마다
     주장해 합계가 부풀고, **어느 delta 가 어느 후보를 만들었는지가 사라집니다.**
@@ -78,16 +73,16 @@ class ReplayReport:
     note_id: Tsid
     utterances: int
     cycles: list[Cycle] = field(default_factory=list)
-    final_candidates: tuple[CandidateHead, ...] = ()
+    final_candidates: tuple[Proposal, ...] = ()
     ledger_violations: list[str] = field(default_factory=list)
     ordinals: dict[str, int] = field(default_factory=dict)
-    """candidate_id → ordinal. delta 의 `target` 을 후보로 되짚는 데 씁니다."""
+    """proposal_id → ordinal. delta 의 `target` 을 후보로 되짚는 데 씁니다."""
 
     @property
     def empty_cycles(self) -> int:
         """델타가 하나도 안 나온 cycle 입니다. **검출이 없었던 것과 다릅니다.**"""
         return sum(
-            1 for cycle in self.cycles if cycle.result is not None and not cycle.result.deltas
+            1 for cycle in self.cycles if cycle.result is not None and not cycle.result.changes
         )
 
     @property
@@ -126,10 +121,10 @@ class ReplayReport:
 
     @property
     def emitted(self) -> int:
-        return sum(len(cycle.result.deltas) for cycle in self.cycles if cycle.result is not None)
+        return sum(len(cycle.result.changes) for cycle in self.cycles if cycle.result is not None)
 
 
-type Classify = Callable[[ClassificationSnapshot], Awaitable[ClassificationResult]]
+type Classify = Callable[[LiveSnapshot], Awaitable[ClassificationResult]]
 
 
 async def replay_session(
@@ -208,7 +203,7 @@ async def replay_session(
             from_sequence=selection.segments[0].sequence,
             to_sequence=selection.segments[-1].sequence,
             batch_tokens=sum(tokenizer.size_of(item.text) for item in selection.segments),
-            candidates_before=len(snapshot.candidates),
+            candidates_before=len(snapshot.proposals),
             snapshot=snapshot,
         )
         started = monotonic()
@@ -224,7 +219,7 @@ async def replay_session(
             created: tuple[tuple[tuple[str, int], ...], ...] = ()
             applied = True
             try:
-                created = ledger.apply(result.deltas)
+                created = ledger.apply(result.changes)
             except LedgerViolationError as violation:
                 applied = False
                 report.ledger_violations.append(f"cycle {cycle.index}: {violation}")
@@ -264,14 +259,13 @@ def _snapshot(
     committed: tuple[CommittedSegment, ...],
     batch: tuple[CommittedSegment, ...],
     *,
-    candidates: tuple[CandidateHead, ...],
+    candidates: tuple[Proposal, ...],
     ended: bool,
-) -> ClassificationSnapshot:
+) -> LiveSnapshot:
     from_sequence = batch[0].sequence
     before = tuple(item for item in committed if item.sequence < from_sequence)[-_WINDOW_SEGMENTS:]
     max_sequence = len(committed)
-    return ClassificationSnapshot(
-        snapshot_key=_key(note_id, from_sequence, batch[-1].sequence, candidates),
+    return LiveSnapshot(
         note_id=note_id,
         meeting_ended=ended,
         max_sequence=max_sequence,
@@ -279,29 +273,11 @@ def _snapshot(
         from_sequence=from_sequence,
         to_sequence=batch[-1].sequence,
         context_from_sequence=before[0].sequence if before else None,
+        window=tuple(_segment(item) for item in before),
         batch=tuple(_segment(item) for item in batch),
-        before_sequence=tuple(_segment(item) for item in before),
-        candidates=candidates,
+        proposals=candidates,
     )
 
 
-def _segment(committed: CommittedSegment) -> TranscriptSegment:
-    return TranscriptSegment(
-        segment_id=committed.segment_id,
-        sequence=committed.sequence,
-        text=committed.text,
-    )
-
-
-def _key(
-    note_id: Tsid, from_sequence: int, to_sequence: int, candidates: tuple[CandidateHead, ...]
-) -> str:
-    material = "|".join(
-        (
-            note_id.to_string(),
-            str(from_sequence),
-            str(to_sequence),
-            *(f"{item.candidate_id.to_string()}:{item.revision}" for item in candidates),
-        )
-    )
-    return hashlib.sha256(material.encode()).hexdigest()
+def _segment(committed: CommittedSegment) -> SpokenLine:
+    return SpokenLine(committed.segment_id, committed.sequence, committed.text, None)

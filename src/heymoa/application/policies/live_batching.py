@@ -1,7 +1,7 @@
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 
-from heymoa.application.dto.live_segments import CommittedSegment, SegmentPage
+from heymoa.application.dto.live.segments import CommittedSegment, SegmentPage
 from heymoa.application.interfaces.live.tokenizer import TokenCodec
 from heymoa.domain.value_objects.live_batching import BatchGate
 
@@ -39,17 +39,17 @@ def select_batch(
     _validate_page(page)
     if not page.segments:
         return None
-    selected = _fired(
+    selected = _fired_batch(
         page,
         now=now,
         tokenizer=tokenizer,
         token_threshold=token_threshold,
         time_threshold=time_threshold,
     )
-    return None if selected is None else _capped(selected, max_lines)
+    return None if selected is None else _cap_lines(selected, max_lines)
 
 
-def _fired(
+def _fired_batch(
     page: SegmentPage,
     *,
     now: datetime,
@@ -70,7 +70,7 @@ def _fired(
     return None
 
 
-def _capped(selection: BatchSelection, max_lines: int) -> BatchSelection:
+def _cap_lines(selection: BatchSelection, max_lines: int) -> BatchSelection:
     """천장을 넘으면 앞에서 자릅니다. 남은 것은 다음 cycle 이 봅니다.
 
     **자른 batch 는 더 이상 종료 경계에서 끝나지 않습니다.** 그래서 `BOUNDARY` 는

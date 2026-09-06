@@ -11,9 +11,9 @@ from typing import Any
 
 from langchain_core.messages import AnyMessage
 
-from heymoa.infrastructure.agent.chatbot.providers.guard import succeeded
+from heymoa.infrastructure.agent.chatbot.providers.guard import has_succeeded
 
-__all__ = ["NAME", "guard"]
+__all__ = ["NAME", "guard_call"]
 
 NAME = "linear"
 
@@ -25,7 +25,7 @@ ALREADY_CREATED = (
 )
 
 
-def guard(call: dict[str, Any], messages: Sequence[AnyMessage]) -> str | None:
+def guard_call(call: dict[str, Any], messages: Sequence[AnyMessage]) -> str | None:
     if call.get("name") != CREATE:
         return None
-    return ALREADY_CREATED if succeeded(messages, CREATE) else None
+    return ALREADY_CREATED if has_succeeded(messages, CREATE) else None

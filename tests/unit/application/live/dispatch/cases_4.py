@@ -12,13 +12,13 @@ from heymoa.domain.value_objects.live_batching import BatchGate
 async def test_codec_canonicalization_실패는_retry가_아니라_contract_lane을_막습니다() -> None:
     repository = FakeLiveProgressRepository()
     runs = _ScriptedRuns(snapshots=[_snapshot()])
-    codec = _ScriptedCodec([ValueError("canonical")])
+    writer = _ScriptedWriter([ValueError("canonical")])
 
-    await _service(runs=runs, codec=codec, repository=repository).tick()
+    await _service(runs=runs, writer=writer, repository=repository).tick()
 
     assert repository.attempts == {}
     assert repository.commits == []
-    assert (await repository.get(NOTE)).lane_status is LaneStatus.BLOCKED_CONTRACT  # type: ignore[union-attr]
+    assert (await repository.load_progress(NOTE)).lane_status is LaneStatus.BLOCKED_CONTRACT  # type: ignore[union-attr]
 
 
 async def test_classifier_contract_실패는_retry가_아니라_lane을_막습니다() -> None:
@@ -29,7 +29,7 @@ async def test_classifier_contract_실패는_retry가_아니라_lane을_막습�
 
     assert repository.attempts == {}
     assert repository.commits == []
-    assert (await repository.get(NOTE)).lane_status is LaneStatus.BLOCKED_CONTRACT  # type: ignore[union-attr]
+    assert (await repository.load_progress(NOTE)).lane_status is LaneStatus.BLOCKED_CONTRACT  # type: ignore[union-attr]
     assert report.notes[0].lane_status is LaneStatus.BLOCKED_CONTRACT
 
 
@@ -40,7 +40,7 @@ async def test_classifier_인증_실패는_lane을_BLOCKED_AUTH로_세웁니다(
 
     await _service(classifier=classifier, repository=repository).tick()
 
-    assert (await repository.get(NOTE)).lane_status is LaneStatus.BLOCKED_AUTH  # type: ignore[union-attr]
+    assert (await repository.load_progress(NOTE)).lane_status is LaneStatus.BLOCKED_AUTH  # type: ignore[union-attr]
 
 
 async def test_classifier_예상밖_실패는_durable_상태를_바꾸지_않습니다() -> None:
@@ -63,7 +63,7 @@ async def test_recovery_contract_block은_attempt를_보존합니다() -> None:
     await _service(runs=runs, repository=repository).tick()
 
     assert repository.attempts[NOTE] == replace(attempt, republish_count=1)
-    assert (await repository.get(NOTE)).lane_status is LaneStatus.BLOCKED_CONTRACT  # type: ignore[union-attr]
+    assert (await repository.load_progress(NOTE)).lane_status is LaneStatus.BLOCKED_CONTRACT  # type: ignore[union-attr]
 
 
 async def test_PREPARED_저장_직후_crash는_다음_tick에_GET_first로_복구합니다() -> None:
@@ -81,7 +81,7 @@ async def test_PREPARED_저장_직후_crash는_다음_tick에_GET_first로_복�
 
     assert len(classifier.calls) == 1
     assert runs.apply_calls == []
-    assert runs.recovery_calls == [(NOTE, RUN.to_string(), PAYLOAD_HASH)]
+    assert runs.recovery_calls == [(NOTE, RUN.to_string())]
 
 
 async def test_첫_durable_write전_crash는_새_runKey와_classifier를_허용합니다() -> None:
@@ -124,7 +124,7 @@ async def test_PUT_commit_직후_crash는_다음_tick에_GET_first로_복구합�
     await service.tick()
 
     assert len(classifier.calls) == 1
-    assert runs.recovery_calls == [(NOTE, RUN.to_string(), PAYLOAD_HASH)]
+    assert runs.recovery_calls == [(NOTE, RUN.to_string())]
 
 
 async def test_cancellation은_retry로_바꾸지_않고_전파합니다() -> None:
@@ -144,14 +144,14 @@ async def test_종료_backlog는_tick마다_평시_batch_하나씩_처리합니�
 
     first = await service.tick()
     assert len(runs.apply_calls) == 1
-    assert (await repository.get(NOTE)).watermark_sequence == 2  # type: ignore[union-attr]
+    assert (await repository.load_progress(NOTE)).watermark_sequence == 2  # type: ignore[union-attr]
     second = await service.tick()
     assert len(runs.apply_calls) == 2
-    assert (await repository.get(NOTE)).watermark_sequence == 4  # type: ignore[union-attr]
+    assert (await repository.load_progress(NOTE)).watermark_sequence == 4  # type: ignore[union-attr]
     third = await service.tick()
 
     assert len(runs.apply_calls) == 3
-    assert (await repository.get(NOTE)).watermark_sequence == 5  # type: ignore[union-attr]
+    assert (await repository.load_progress(NOTE)).watermark_sequence == 5  # type: ignore[union-attr]
     assert source.segment_calls == [(NOTE, 0), (NOTE, 2), (NOTE, 4)]
     assert [first.notes[0].gate, second.notes[0].gate, third.notes[0].gate] == [
         BatchGate.BACKLOG_PAGE,
@@ -192,18 +192,10 @@ def _backlog_scenario() -> tuple[
     )
 
 
-def _ended_snapshots() -> list[ClassificationSnapshot]:
+def _ended_snapshots() -> list[LiveSnapshot]:
     return [
-        replace(
-            _snapshot(),
-            snapshot_key=key * 64,
-            meeting_ended=True,
-            max_sequence=5,
-            boundary_sequence=5,
-            from_sequence=from_sequence,
-            to_sequence=to_sequence,
-        )
-        for key, from_sequence, to_sequence in (("b", 1, 2), ("c", 3, 4), ("d", 5, 5))
+        _snapshot(from_sequence, to_sequence, ended=True, max_sequence=5)
+        for from_sequence, to_sequence in ((1, 2), (3, 4), (5, 5))
     ]
 
 
@@ -218,9 +210,7 @@ async def test_회의_둘은_서로를_기다리지_않고_같이_돕니다() ->
     both = anyio.Event()
 
     class _Barrier(FakeContextClassifier):
-        async def classify(
-            self, snapshot: ClassificationSnapshot, *, run_key: str
-        ) -> ClassificationResult:
+        async def classify(self, snapshot: LiveSnapshot, *, run_key: str) -> ClassificationResult:
             arrived.append(run_key)
             if len(arrived) == 2:
                 both.set()
@@ -272,9 +262,7 @@ async def test_동시_실행_상한을_넘으면_lock_밖에서_기다립니다(
                 yield claimed
 
     class _Slow(FakeContextClassifier):
-        async def classify(
-            self, snapshot: ClassificationSnapshot, *, run_key: str
-        ) -> ClassificationResult:
+        async def classify(self, snapshot: LiveSnapshot, *, run_key: str) -> ClassificationResult:
             # 상한이 없으면 이 사이에 둘째 회의가 claim 을 지납니다.
             await anyio.sleep(0.05)
             if not released.is_set():

@@ -29,7 +29,6 @@
 
 import argparse
 import asyncio
-import hashlib
 import json
 import os
 import statistics
@@ -43,29 +42,20 @@ from typing import Any
 from tests.doubles.ports import SnapshotShortlistIndex
 from tests.evaluation.analysis.rules import RULES, fields_of
 
-from heymoa.application.dto.live_context import (
-    AmendDelta,
-    CandidateHead,
-    ClassificationSnapshot,
-    CorrectDelta,
-    CreateDelta,
-    ReaffirmDelta,
-    ResolvedDelta,
-    ResolveDelta,
-    RetractDelta,
+from heymoa.application.dto.live import (
+    Change,
+    Citation,
+    LiveSnapshot,
+    Proposal,
+    Utterance,
 )
-from heymoa.application.dto.live_context import TranscriptSegment as LiveSegment
 from heymoa.application.identifiers.tsid import Tsid, new_tsid, parse_tsid
 from heymoa.application.interfaces.live.classifier import ContextClassifier
 from heymoa.domain.entities.analysis import AnalysisResult
 from heymoa.domain.entities.ledger import CandidateLedger, LedgerCandidate, LedgerEvidence
 from heymoa.domain.entities.transcript import Transcript, TranscriptSegment
-from heymoa.domain.value_objects.live_context import (
-    CandidateKind,
-    CandidateStatus,
-    CloseReason,
-    EvidenceRole,
-)
+from heymoa.domain.value_objects.change import CitationRole, Operation
+from heymoa.domain.value_objects.proposal import CloseReason, ProposalKind, ProposalStatus
 from heymoa.domain.value_objects.speaker_state import SpeakerState
 from heymoa.infrastructure.agent.analysis.analyzer import LangGraphAnalyzer
 from heymoa.infrastructure.agent.live.classifier import build_live_context_classifier
@@ -101,7 +91,7 @@ type Row = tuple[Any, ...]
 class Source:
     """한 회의의 입력입니다. **실시간과 종료 분석이 서로 다른 것을 받습니다.**"""
 
-    segments: tuple[LiveSegment, ...]
+    segments: tuple[Utterance, ...]
     speaker_state: SpeakerState
     times: dict[int, tuple[int, int]]
     speakers: dict[int, str | None]
@@ -133,16 +123,16 @@ SEGMENT_QUERY = """
 class Candidate:
     """원장의 한 후보. server가 저장할 상태를 여기서 흉내 냅니다."""
 
-    candidate_id: Tsid
-    kind: CandidateKind
+    proposal_id: Tsid
+    kind: ProposalKind
     content: str
     revision: int = 1
-    status: CandidateStatus = CandidateStatus.OPEN
+    status: ProposalStatus = ProposalStatus.OPEN
     close_reason: CloseReason | None = None
     created: int = 0
     last: int = 0
     revisions: int = 0
-    evidence: list[tuple[Tsid, int, EvidenceRole]] = field(default_factory=list)
+    evidence: list[tuple[Tsid, int, CitationRole]] = field(default_factory=list)
 
 
 PRIVATE_ENVIRONMENT = "private-eval"
@@ -173,10 +163,10 @@ def _require_private_runtime() -> None:
 
 
 def _batches(
-    segments: tuple[LiveSegment, ...], codec: TiktokenCodec
-) -> Iterator[tuple[LiveSegment, ...]]:
+    segments: tuple[Utterance, ...], codec: TiktokenCodec
+) -> Iterator[tuple[Utterance, ...]]:
     """발화 경계에서만 자릅니다. 근거 앵커가 발화 식별자라 조각에는 식별자가 없습니다."""
-    batch: list[LiveSegment] = []
+    batch: list[Utterance] = []
     total = 0
     for segment in segments:
         batch.append(segment)
@@ -188,24 +178,24 @@ def _batches(
         yield tuple(batch)
 
 
-def _links(evidence: Sequence[Any]) -> list[tuple[Tsid, int, EvidenceRole]]:
-    return [(e.line.segment_id, e.line.sequence, e.role) for e in evidence]
+def _links(citations: Sequence[Citation]) -> list[tuple[Tsid, int, CitationRole]]:
+    return [(c.utterance.segment_id, c.utterance.sequence, c.role) for c in citations]
 
 
-def _created_of(links: Sequence[tuple[Tsid, int, EvidenceRole]]) -> int:
+def _created_of(links: Sequence[tuple[Tsid, int, CitationRole]]) -> int:
     """**`SUPPORTS`의 최소 sequence입니다.** 후보가 처음 생긴 자리를 그것으로 봅니다."""
-    supports = [seq for _, seq, role in links if role is EvidenceRole.SUPPORTS]
+    supports = [seq for _, seq, role in links if role is CitationRole.SUPPORTS]
     return min(supports) if supports else min((seq for _, seq, _ in links), default=0)
 
 
-def _last_of(links: Sequence[tuple[Tsid, int, EvidenceRole]]) -> int:
+def _last_of(links: Sequence[tuple[Tsid, int, CitationRole]]) -> int:
     return max((seq for _, seq, _ in links), default=0)
 
 
-def _new_candidate(kind: CandidateKind, content: str, evidence: Sequence[Any]) -> Candidate:
+def _new_candidate(kind: ProposalKind, content: str, evidence: Sequence[Citation]) -> Candidate:
     links = _links(evidence)
     return Candidate(
-        candidate_id=new_tsid(),
+        proposal_id=new_tsid(),
         kind=kind,
         content=content,
         created=_created_of(links),
@@ -214,7 +204,7 @@ def _new_candidate(kind: CandidateKind, content: str, evidence: Sequence[Any]) -
     )
 
 
-def _revise(found: Candidate, evidence: Sequence[Any]) -> None:
+def _revise(found: Candidate, evidence: Sequence[Citation]) -> None:
     """의미 revision입니다. **evidence를 새 revision 것으로 갈고** `last`는 앞으로만 갑니다."""
     links = _links(evidence)
     found.evidence = list(links)
@@ -223,27 +213,31 @@ def _revise(found: Candidate, evidence: Sequence[Any]) -> None:
     found.revisions += 1
 
 
-def _apply(ledger: list[Candidate], delta: ResolvedDelta, sequence: int) -> None:
+def _apply(ledger: list[Candidate], delta: Change, sequence: int) -> None:
     """원장을 APP-453이 저장할 모양대로 굴립니다.
 
     **`sequence`가 아니라 evidence가 `created`·`last`를 정합니다.** batch 끝으로 두면 실제
     저장값과 달라지고, 그 원장으로 잰 품질은 프로덕션의 것이 아닙니다.
     """
-    if isinstance(delta, CreateDelta):
-        ledger.append(_new_candidate(delta.result_kind, delta.content, delta.evidence))
+    if delta.operation is Operation.CREATE:
+        if delta.kind is None or delta.content is None:
+            raise ValueError("CREATE 에 kind 와 content 가 없습니다")
+        ledger.append(_new_candidate(delta.kind, delta.content, delta.citations))
         return
-    found = next((c for c in ledger if c.candidate_id == delta.target_candidate_id), None)
+    if delta.target is None:
+        raise ValueError("대상 없는 변경입니다")
+    found = next((c for c in ledger if c.proposal_id == delta.target.id), None)
     if found is None:
         return
-    if isinstance(delta, AmendDelta | CorrectDelta):
-        found.content = delta.content
-        _revise(found, delta.evidence)
-    elif isinstance(delta, RetractDelta):
-        found.status = CandidateStatus.CLOSED
+    if delta.operation in (Operation.AMEND, Operation.CORRECT):
+        found.content = delta.content or found.content
+        _revise(found, delta.citations)
+    elif delta.operation is Operation.RETRACT:
+        found.status = ProposalStatus.CLOSED
         found.close_reason = CloseReason.RETRACTED
-        _revise(found, delta.evidence)
-    elif isinstance(delta, ResolveDelta):
-        found.status = CandidateStatus.CLOSED
+        _revise(found, delta.citations)
+    elif delta.operation is Operation.RESOLVE:
+        found.status = ProposalStatus.CLOSED
         found.close_reason = CloseReason.RESOLVED
         # **질문의 근거와 `last`는 그대로 둡니다.** 계약이 그렇게 정했습니다 —
         # "`RESOLVE` Question closed revision은 기존 값을 유지"(`spec.md`), 그리고 질문의
@@ -251,12 +245,12 @@ def _apply(ledger: list[Candidate], delta: ResolvedDelta, sequence: int) -> None
         found.revision += 1
         found.revisions += 1
         for result in delta.results:
-            ledger.append(_new_candidate(result.result_kind, result.content, result.evidence))
-    elif isinstance(delta, ReaffirmDelta):
+            ledger.append(_new_candidate(result.kind, result.content, result.citations))
+    elif delta.operation is Operation.REAFFIRM:
         # **새 revision을 안 만듭니다.** 현 revision에 (segmentId, role)로 dedupe해 붙이고
         # 실제로 들어간 것이 있을 때만 `last`가 갑니다.
         seen = {(sid, role) for sid, _, role in found.evidence}
-        added = [link for link in _links(delta.evidence) if (link[0], link[2]) not in seen]
+        added = [link for link in _links(delta.citations) if (link[0], link[2]) not in seen]
         found.evidence.extend(added)
         found.last = max(found.last, _last_of(added)) if added else found.last
 
@@ -304,17 +298,18 @@ def speaker_context(rows: Sequence[Row]) -> tuple[SpeakerState, dict[str, str]]:
 
 def _read_rows(
     rows: Sequence[Row], names: Mapping[str, str]
-) -> tuple[tuple[LiveSegment, ...], dict[int, tuple[int, int]], dict[int, str | None]]:
+) -> tuple[tuple[Utterance, ...], dict[int, tuple[int, int]], dict[int, str | None]]:
     """실시간 입력과 종료 분석 입력을 **갈라서** 만듭니다.
 
     실시간 분류기는 **raw text만** 받습니다 — snapshot 계약이 화자를 뺍니다. 종료 분석은
     화자를 별도 필드로 받습니다.
     """
     segments = tuple(
-        LiveSegment(
+        Utterance(
             segment_id=parse_tsid(str(row[0])),
             sequence=int(row[1]),
             text=str(row[2]),
+            started_at_ms=None,
         )
         for row in rows
     )
@@ -328,7 +323,8 @@ def _from_case(path: Path) -> Source:
     case = json.loads(path.read_text())
     # 실시간 입력은 raw text 입니다. 화자는 종료 분석에만 별도 필드로 갑니다.
     segments = tuple(
-        LiveSegment(new_tsid(), index, text) for index, (_, text) in enumerate(case["segments"], 1)
+        Utterance(new_tsid(), index, text, None)
+        for index, (_, text) in enumerate(case["segments"], 1)
     )
     times = {s.sequence: (s.sequence * 1000, s.sequence * 1000 + 900) for s in segments}
     speakers = {
@@ -341,7 +337,7 @@ def _from_case(path: Path) -> Source:
 
 
 async def _run_lane(
-    segments: tuple[LiveSegment, ...],
+    segments: tuple[Utterance, ...],
     classifier: ContextClassifier,
     codec: TiktokenCodec,
     index: SnapshotShortlistIndex,
@@ -359,22 +355,18 @@ async def _run_lane(
             else None
         )
         heads = tuple(
-            CandidateHead(
-                candidate_id=c.candidate_id,
-                ordinal=index,
+            Proposal(
+                id=c.proposal_id,
                 revision=c.revision,
                 kind=c.kind,
-                status=c.status,
-                close_reason=c.close_reason,
                 content=c.content,
+                closed=c.status is ProposalStatus.CLOSED,
                 created_sequence=c.created,
                 last_evidence_sequence=c.last,
-                ai_semantic_revision_count=c.revisions,
             )
-            for index, c in enumerate(ledger, 1)
+            for c in ledger
         )
-        snapshot = ClassificationSnapshot(
-            snapshot_key=hashlib.sha256(str(batch[-1].sequence).encode()).hexdigest(),
+        snapshot = LiveSnapshot(
             note_id=new_tsid(),
             meeting_ended=False,
             max_sequence=segments[-1].sequence,
@@ -382,23 +374,23 @@ async def _run_lane(
             from_sequence=batch[0].sequence,
             to_sequence=batch[-1].sequence,
             context_from_sequence=context_from,
-            batch=batch,
-            before_sequence=tuple(
+            window=tuple(
                 s
                 for s in segments
                 if context_from is not None and context_from <= s.sequence < batch[0].sequence
             ),
-            candidates=heads,
+            batch=batch,
+            proposals=heads,
         )
         started = time.perf_counter()
         result = await classifier.classify(index.mirror(snapshot), run_key=new_tsid().to_string())
         latencies.append(time.perf_counter() - started)
         drops += len(result.drops)
-        for delta in result.deltas:
+        for delta in result.changes:
             _apply(ledger, delta, batch[-1].sequence)
         print(
             f"  batch {batch[0].sequence:>4}-{batch[-1].sequence:<4} {latencies[-1]:5.2f}s "
-            f"적용={len(result.deltas)} drop={len(result.drops)} 원장={len(ledger)}"
+            f"적용={len(result.changes)} drop={len(result.drops)} 원장={len(ledger)}"
         )
     return ledger, latencies, drops
 
@@ -408,7 +400,7 @@ def _domain_ledger(ledger: list[Candidate]) -> CandidateLedger:
         snapshot_key="verify",
         candidates=tuple(
             LedgerCandidate(
-                candidate_id=c.candidate_id.to_string(),
+                candidate_id=c.proposal_id.to_string(),
                 revision=c.revision,
                 kind=c.kind,
                 status=c.status,
@@ -417,7 +409,7 @@ def _domain_ledger(ledger: list[Candidate]) -> CandidateLedger:
                 evidence=tuple(
                     LedgerEvidence(segment_id=sid.to_string(), sequence=seq, role=role)
                     for sid, seq, role in c.evidence
-                    if role in (EvidenceRole.SUPPORTS, EvidenceRole.REFUTES)
+                    if role in (CitationRole.SUPPORTS, CitationRole.REFUTES)
                 ),
             )
             for c in ledger
@@ -509,7 +501,13 @@ async def main() -> int:
     index = SnapshotShortlistIndex()
     ledger, latencies, drops = await _run_lane(
         segments,
-        build_live_context_classifier(models, prompts, policies.live.context, index),
+        build_live_context_classifier(
+            models,
+            prompts,
+            policies.live.context,
+            index,
+            window_lines=policies.live.max_context_segments,
+        ),
         codec,
         index,
         policies.live.max_context_segments,
@@ -530,7 +528,7 @@ async def main() -> int:
     transcript = Transcript(
         segments=tuple(
             TranscriptSegment(
-                segment_id=s.segment_id.to_string(),
+                segment_id=s.segment_id,
                 text=s.text,
                 start_ms=source.times[s.sequence][0],
                 end_ms=source.times[s.sequence][1],

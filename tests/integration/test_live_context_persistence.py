@@ -5,6 +5,7 @@
 """
 
 import asyncio
+import hashlib
 from collections.abc import AsyncIterator
 from dataclasses import replace
 
@@ -13,11 +14,12 @@ from sqlalchemy import text
 from sqlalchemy.exc import DBAPIError, IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
-from heymoa.application.dto.live_dispatch import LiveProgress, PreparedAttempt
+from heymoa.application.dto.json_value import JsonValue
+from heymoa.application.dto.live.dispatch import LiveProgress, PreparedAttempt
 from heymoa.application.identifiers.tsid import Tsid, parse_tsid
 from heymoa.domain.value_objects.live_dispatch import AttemptStatus, LaneStatus
 from heymoa.infrastructure.persistence.engine import create_engine, create_session_factory
-from heymoa.infrastructure.persistence.live_context import PgLiveProgressRepository
+from heymoa.infrastructure.persistence.live import PgLiveProgressRepository
 from tests.factories.policies import POOL
 
 RepositoryFixture = tuple[PgLiveProgressRepository, async_sessionmaker[AsyncSession]]
@@ -98,9 +100,7 @@ def _attempt(
     run_key: Tsid = RUN_1,
     from_sequence: int = 1,
     to_sequence: int = 3,
-    snapshot_key: str | None = "note:3",
     payload: bytes | None = b'{"segments":[1,2,3]}',
-    payload_hash: str | None = "sha256:prepared",
     status: AttemptStatus = AttemptStatus.PREPARED,
     retry_count: int = 0,
     failure: str | None = None,
@@ -110,9 +110,7 @@ def _attempt(
         note_id=note_id,
         from_sequence=from_sequence,
         to_sequence=to_sequence,
-        snapshot_key=snapshot_key,
         payload=payload,
-        payload_hash=payload_hash,
         status=status,
         retry_count=retry_count,
         failure=failure,
@@ -121,9 +119,7 @@ def _attempt(
 
 def _retry(*, retry_count: int = 1, failure: str = "일시 실패") -> PreparedAttempt:
     return _attempt(
-        snapshot_key=None,
         payload=None,
-        payload_hash=None,
         status=AttemptStatus.RETRYABLE_FAILURE,
         retry_count=retry_count,
         failure=failure,
@@ -142,7 +138,7 @@ async def test_boundary_0을_저장하고_같은_값만_멱등적으로_허용�
     assert second == first
     with pytest.raises(ValueError):
         await store.save_boundary(NOTE, 1)
-    assert await store.get(NOTE) == first
+    assert await store.load_progress(NOTE) == first
 
 
 async def test_canonical_payload를_BYTEA로_한_byte도_바꾸지_않는다(
@@ -154,7 +150,7 @@ async def test_canonical_payload를_BYTEA로_한_byte도_바꾸지_않는다(
 
     await store.save_prepared(attempt)
 
-    assert await store.unresolved(NOTE) == attempt
+    assert await store.find_unresolved_attempt(NOTE) == attempt
 
 
 @pytest.mark.parametrize(
@@ -172,11 +168,11 @@ async def test_lane_block과_resume은_watermark_boundary_attempt를_보존한�
 
     blocked = await store.block_lane(NOTE, status=status, failure="lane 차단")
     assert blocked == LiveProgress(NOTE, 0, 3, status, "lane 차단")
-    assert await store.unresolved(NOTE) == attempt
+    assert await store.find_unresolved_attempt(NOTE) == attempt
 
     resumed = await store.resume_lane(NOTE)
     assert resumed == LiveProgress(NOTE, 0, 3, LaneStatus.ACTIVE, None)
-    assert await store.unresolved(NOTE) == attempt
+    assert await store.find_unresolved_attempt(NOTE) == attempt
 
 
 async def test_retryable_failure는_같은_row의_count와_failure를_누적한다(
@@ -189,7 +185,7 @@ async def test_retryable_failure는_같은_row의_count와_failure를_누적한�
     await store.save_retryable_failure(first)
     await store.save_retryable_failure(second)
 
-    assert await store.unresolved(NOTE) == second
+    assert await store.find_unresolved_attempt(NOTE) == second
 
 
 async def test_retry_count_2는_세번째_실패에서_ABANDONED_count_3으로_닫힌다(
@@ -218,7 +214,7 @@ async def test_retry_count_2는_세번째_실패에서_ABANDONED_count_3으로_�
             )
         ).one()
     assert stored == (AttemptStatus.ABANDONED.value, 3, "세 번째 실패")
-    assert await store.get(NOTE) == LiveProgress(NOTE, 3, 3)
+    assert await store.load_progress(NOTE) == LiveProgress(NOTE, 3, 3)
 
 
 async def test_row_lock_뒤_stale_retry_count로_ABANDONED를_commit하지_않는다(
@@ -250,8 +246,10 @@ async def test_row_lock_뒤_stale_retry_count로_ABANDONED를_commit하지_않�
 
     with pytest.raises(ValueError):
         await closing
-    assert await store.unresolved(NOTE) == replace(stale, retry_count=2, failure="두 번째 실패")
-    assert await store.get(NOTE) == LiveProgress(NOTE, 0, 3)
+    assert await store.find_unresolved_attempt(NOTE) == replace(
+        stale, retry_count=2, failure="두 번째 실패"
+    )
+    assert await store.load_progress(NOTE) == LiveProgress(NOTE, 0, 3)
 
 
 async def test_retry_count를_건너뛰어_ABANDONED로_닫지_않는다(
@@ -270,8 +268,8 @@ async def test_retry_count를_건너뛰어_ABANDONED로_닫지_않는다(
             watermark_sequence=3,
         )
 
-    assert await store.unresolved(NOTE) == current
-    assert await store.get(NOTE) == LiveProgress(NOTE, 0, 3)
+    assert await store.find_unresolved_attempt(NOTE) == current
+    assert await store.load_progress(NOTE) == LiveProgress(NOTE, 0, 3)
 
 
 async def test_retry에서_STALE로_닫을_때_DB의_retry_count를_보존한다(
@@ -310,9 +308,7 @@ async def test_payload_이후_terminal과_멱등_replay는_DB의_retry_count를_
     retry = _retry(retry_count=2, failure="두 번째 실패")
     prepared = replace(
         retry,
-        snapshot_key="note:3",
         payload=b"payload",
-        payload_hash="sha256:prepared",
         status=AttemptStatus.PREPARED,
         failure=None,
     )
@@ -368,7 +364,7 @@ async def test_retryable_failure는_count_후퇴와_건너뛰기와_range_변경
     with pytest.raises(ValueError):
         await store.save_retryable_failure(changed)
 
-    assert await store.unresolved(NOTE) == original
+    assert await store.find_unresolved_attempt(NOTE) == original
 
 
 async def test_retryable_failure는_같은_row를_PREPARED로_승격한다(
@@ -378,9 +374,7 @@ async def test_retryable_failure는_같은_row를_PREPARED로_승격한다(
     retry = _retry()
     prepared = replace(
         retry,
-        snapshot_key="note:3",
         payload=bytes(range(256)),
-        payload_hash="sha256:prepared",
         status=AttemptStatus.PREPARED,
         failure=None,
     )
@@ -388,7 +382,7 @@ async def test_retryable_failure는_같은_row를_PREPARED로_승격한다(
 
     await store.promote_prepared(prepared)
 
-    assert await store.unresolved(NOTE) == prepared
+    assert await store.find_unresolved_attempt(NOTE) == prepared
 
 
 @pytest.mark.parametrize(
@@ -420,37 +414,30 @@ async def test_payload전_retry는_NULL_payload_terminal로_닫힌다(
     async with factory() as session:
         row = (
             await session.execute(
-                text(
-                    "SELECT status, snapshot_key, payload, payload_hash "
-                    "FROM live_context_attempts WHERE run_key = :run_key"
-                ),
+                text("SELECT status, payload FROM live_context_attempts WHERE run_key = :run_key"),
                 {"run_key": str(retry.run_key)},
             )
         ).one()
-    assert row == (status.value, None, None, None)
-    assert await store.unresolved(NOTE) is None
-    progress = await store.get(NOTE)
+    assert row == (status.value, None)
+    assert await store.find_unresolved_attempt(NOTE) is None
+    progress = await store.load_progress(NOTE)
     assert progress is not None
     assert progress.watermark_sequence == (3 if watermark is not None else 0)
 
 
 @pytest.mark.parametrize(
-    ("status", "snapshot_key", "payload", "payload_hash", "retry_count", "failure"),
+    ("status", "payload", "retry_count", "failure"),
     [
-        ("PREPARED", None, None, None, 0, None),
-        ("UNKNOWN_APPLY_RESULT", None, None, None, 0, None),
-        ("PROCESSED", None, None, None, 0, None),
-        ("RETRYABLE_FAILURE", "note:3", b"payload", "sha256:x", 1, "실패"),
-        ("ABANDONED", "note:3", None, None, 0, None),
-        ("STALE", None, b"payload", "sha256:x", 0, None),
+        ("PREPARED", None, 0, None),
+        ("UNKNOWN_APPLY_RESULT", None, 0, None),
+        ("PROCESSED", None, 0, None),
+        ("RETRYABLE_FAILURE", b"payload", 1, "실패"),
     ],
 )
 async def test_attempt_payload_CHECK가_상태별_잘못된_NULL_조합을_거부한다(
     repository: RepositoryFixture,
     status: str,
-    snapshot_key: str | None,
     payload: bytes | None,
-    payload_hash: str | None,
     retry_count: int,
     failure: str | None,
 ) -> None:
@@ -465,19 +452,16 @@ async def test_attempt_payload_CHECK가_상태별_잘못된_NULL_조합을_거�
                 await session.execute(
                     text(
                         "INSERT INTO live_context_attempts "
-                        "(run_key, note_id, from_sequence, to_sequence, snapshot_key, status, "
-                        "retry_count, payload, payload_hash, failure) VALUES "
-                        "(:run_key, :note_id, 1, 3, :snapshot_key, :status, :retry_count, "
-                        ":payload, :payload_hash, :failure)"
+                        "(run_key, note_id, from_sequence, to_sequence, status, "
+                        "retry_count, payload, failure) VALUES "
+                        "(:run_key, :note_id, 1, 3, :status, :retry_count, :payload, :failure)"
                     ),
                     {
                         "run_key": str(RUN_1),
                         "note_id": str(NOTE),
-                        "snapshot_key": snapshot_key,
                         "status": status,
                         "retry_count": retry_count,
                         "payload": payload,
-                        "payload_hash": payload_hash,
                         "failure": failure,
                     },
                 )
@@ -544,7 +528,48 @@ async def test_partial_unique가_unresolved만_note당_하나로_막는다(
             await store.save_prepared(second)
     else:
         await store.save_prepared(second)
-        assert await store.unresolved(NOTE) == second
+        assert await store.find_unresolved_attempt(NOTE) == second
+
+
+async def test_save_prepared는_되돌린_앱이_읽을_해시_칸을_같이_쓴다(
+    repository: RepositoryFixture,
+) -> None:
+    """옛 앱은 `snapshot_key`·`payload`·`payload_hash` 가 다 있어야 payload 로 봅니다."""
+    store, factory = repository
+    attempt = _attempt()
+    await store.save_prepared(attempt)
+
+    async with factory() as session:
+        row = (
+            await session.execute(
+                text(
+                    "SELECT snapshot_key, payload_hash FROM live_context_attempts "
+                    "WHERE run_key = :run_key"
+                ),
+                {"run_key": str(attempt.run_key)},
+            )
+        ).one()
+    digest = hashlib.sha256(attempt.payload or b"").hexdigest()
+    assert row == (digest, digest)
+
+
+async def test_retry에서_승격된_PREPARED도_해시_칸을_채운다(
+    repository: RepositoryFixture,
+) -> None:
+    store, factory = repository
+    retry = _retry()
+    await store.save_retryable_failure(retry)
+    prepared = replace(retry, payload=b"payload", status=AttemptStatus.PREPARED, failure=None)
+    await store.promote_prepared(prepared)
+
+    async with factory() as session:
+        row = (
+            await session.execute(
+                text("SELECT payload_hash FROM live_context_attempts WHERE run_key = :run_key"),
+                {"run_key": str(retry.run_key)},
+            )
+        ).one()
+    assert row == (hashlib.sha256(b"payload").hexdigest(),)
 
 
 async def test_save_prepared는_PREPARED_status만_허용한다(
@@ -555,7 +580,7 @@ async def test_save_prepared는_PREPARED_status만_허용한다(
     with pytest.raises(ValueError):
         await store.save_prepared(replace(_attempt(), status=AttemptStatus.STALE))
 
-    assert await store.get(NOTE) is None
+    assert await store.load_progress(NOTE) is None
 
 
 @pytest.mark.parametrize("status", [AttemptStatus.PROCESSED, AttemptStatus.ABANDONED])
@@ -575,8 +600,8 @@ async def test_terminal_commit은_attempt와_watermark를_함께_반영한다(
         watermark_sequence=3,
     )
 
-    assert await store.unresolved(NOTE) is None
-    assert await store.get(NOTE) == LiveProgress(NOTE, 3, 3)
+    assert await store.find_unresolved_attempt(NOTE) is None
+    assert await store.load_progress(NOTE) == LiveProgress(NOTE, 3, 3)
 
 
 @pytest.mark.parametrize(
@@ -611,7 +636,7 @@ async def test_terminal_attempt를_unresolved_status로_다시_열지_않는다(
             watermark_sequence=None,
         )
 
-    assert await store.unresolved(NOTE) is None
+    assert await store.find_unresolved_attempt(NOTE) is None
 
 
 async def test_row_lock_대기_뒤에도_terminal_attempt를_다시_열지_않는다(
@@ -642,7 +667,7 @@ async def test_row_lock_대기_뒤에도_terminal_attempt를_다시_열지_않�
 
     with pytest.raises(ValueError):
         await reopening
-    assert await store.unresolved(NOTE) is None
+    assert await store.find_unresolved_attempt(NOTE) is None
 
 
 async def test_같은_terminal_결과의_재호출은_후속_watermark를_되돌리지_않는다(
@@ -674,7 +699,7 @@ async def test_같은_terminal_결과의_재호출은_후속_watermark를_되돌
         watermark_sequence=3,
     )
 
-    assert await store.get(NOTE) == LiveProgress(NOTE, 5, 5)
+    assert await store.load_progress(NOTE) == LiveProgress(NOTE, 5, 5)
 
 
 @pytest.mark.parametrize(
@@ -701,8 +726,8 @@ async def test_stale과_blocked_unknown은_watermark를_전진시키지_않는�
         watermark_sequence=3,
     )
 
-    assert await store.get(NOTE) == LiveProgress(NOTE, 0, 3)
-    unresolved = await store.unresolved(NOTE)
+    assert await store.load_progress(NOTE) == LiveProgress(NOTE, 0, 3)
+    unresolved = await store.find_unresolved_attempt(NOTE)
     if remains_unresolved:
         assert unresolved == replace(attempt, status=status, failure="확인 필요")
     else:
@@ -740,8 +765,8 @@ async def test_watermark는_후퇴하거나_boundary를_넘을_수_없다(
             watermark_sequence=4,
         )
 
-    assert await store.get(NOTE) == LiveProgress(NOTE, 2, 3)
-    assert await store.unresolved(NOTE) == second
+    assert await store.load_progress(NOTE) == LiveProgress(NOTE, 2, 3)
+    assert await store.find_unresolved_attempt(NOTE) == second
 
 
 @pytest.mark.parametrize("status", [AttemptStatus.PROCESSED, AttemptStatus.ABANDONED])
@@ -762,8 +787,8 @@ async def test_watermark는_저장된_attempt의_to_sequence와_같아야_한다
             watermark_sequence=10,
         )
 
-    assert await store.get(NOTE) == LiveProgress(NOTE, 0, 10)
-    assert await store.unresolved(NOTE) == attempt
+    assert await store.load_progress(NOTE) == LiveProgress(NOTE, 0, 10)
+    assert await store.find_unresolved_attempt(NOTE) == attempt
 
 
 async def test_attempt_SQL_flush_뒤_progress_DB_실패가_transaction을_전부_rollback한다(
@@ -796,11 +821,11 @@ async def test_attempt_SQL_flush_뒤_progress_DB_실패가_transaction을_전부
         ).one()
     assert probe == (1, True), "attempt UPDATE SQL이 progress 실패보다 먼저 실행돼야 합니다"
     assert stored == (AttemptStatus.PREPARED.value, None)
-    assert await store.get(NOTE) == LiveProgress(NOTE, 0, 3)
-    assert await store.unresolved(NOTE) == attempt
+    assert await store.load_progress(NOTE) == LiveProgress(NOTE, 0, 3)
+    assert await store.find_unresolved_attempt(NOTE) == attempt
 
 
-async def test_terminal_update가_run_key와_payload_hash를_바꾸지_않는다(
+async def test_terminal_update가_run_key와_payload를_바꾸지_않는다(
     repository: RepositoryFixture,
 ) -> None:
     store, factory = repository
@@ -808,7 +833,7 @@ async def test_terminal_update가_run_key와_payload_hash를_바꾸지_않는다
     await store.save_boundary(NOTE, 3)
     await store.save_prepared(attempt)
 
-    changed = replace(attempt, payload=b"changed", payload_hash="sha256:changed")
+    changed = replace(attempt, payload=b"changed")
     await store.commit_terminal(
         changed,
         status=AttemptStatus.PROCESSED,
@@ -819,20 +844,17 @@ async def test_terminal_update가_run_key와_payload_hash를_바꾸지_않는다
     async with factory() as session:
         row = (
             await session.execute(
-                text(
-                    "SELECT run_key, payload, payload_hash FROM live_context_attempts "
-                    "WHERE run_key = :run_key"
-                ),
+                text("SELECT run_key, payload FROM live_context_attempts WHERE run_key = :run_key"),
                 {"run_key": str(RUN_1)},
             )
         ).one()
-    assert row == (str(RUN_1), attempt.payload, attempt.payload_hash)
+    assert row == (str(RUN_1), attempt.payload)
 
 
 async def test_없는_note의_진행은_None이다(repository: RepositoryFixture) -> None:
     store, _ = repository
 
-    assert await store.get(OTHER_NOTE) is None
+    assert await store.load_progress(OTHER_NOTE) is None
 
 
 async def test_재전송_횟수는_미해결_attempt에만_오른다(repository: RepositoryFixture) -> None:
@@ -864,3 +886,92 @@ async def test_재전송_횟수는_payload를_지키며_오른다(repository: Re
     counted = await store.count_republish(attempt)
 
     assert (counted.republish_count, counted.payload) == (1, attempt.payload)
+
+
+async def test_save_prepared는_주기_기록을_record에_싣는다(
+    repository: RepositoryFixture,
+) -> None:
+    store, factory = repository
+    record: dict[str, JsonValue] = {"window": ["01JAAAAAAAAAA"], "unindexed": 0}
+    await store.save_prepared(replace(_attempt(), record=record))
+
+    async with factory() as session:
+        row = (
+            await session.execute(
+                text("SELECT record FROM live_context_attempts WHERE run_key = :run_key"),
+                {"run_key": str(RUN_1)},
+            )
+        ).one()
+    assert row == (record,)
+
+
+async def test_기록_없는_시도의_record는_NULL이다(
+    repository: RepositoryFixture,
+) -> None:
+    store, factory = repository
+    await store.save_prepared(_attempt())
+
+    async with factory() as session:
+        row = (
+            await session.execute(
+                text("SELECT record FROM live_context_attempts WHERE run_key = :run_key"),
+                {"run_key": str(RUN_1)},
+            )
+        ).one()
+    assert row == (None,)
+
+
+async def test_retry에서_승격된_PREPARED도_주기_기록을_싣는다(
+    repository: RepositoryFixture,
+) -> None:
+    store, factory = repository
+    retry = _retry()
+    await store.save_retryable_failure(retry)
+    record: dict[str, JsonValue] = {"proposals": []}
+    await store.promote_prepared(
+        replace(
+            retry,
+            payload=b"payload",
+            status=AttemptStatus.PREPARED,
+            failure=None,
+            record=record,
+        )
+    )
+
+    async with factory() as session:
+        row = (
+            await session.execute(
+                text("SELECT record FROM live_context_attempts WHERE run_key = :run_key"),
+                {"run_key": str(retry.run_key)},
+            )
+        ).one()
+    assert row == (record,)
+
+
+async def test_회수로_끝낸_시도는_기록을_지우지_않는다(
+    repository: RepositoryFixture,
+) -> None:
+    """회수 경로는 원장 행에서 attempt 를 다시 읽습니다 — 그 DTO 에는 기록이 없습니다.
+
+    그것을 그대로 써서 terminal 로 닫을 때 컬럼을 같이 덮으면, 되짚을 주기가 회수 하나마다
+    통째로 사라집니다.
+    """
+    store, factory = repository
+    record: dict[str, JsonValue] = {"schema_version": 1, "proposals": []}
+    await store.save_boundary(NOTE, 3)
+    await store.save_prepared(replace(_attempt(), record=record))
+
+    recovered = await store.find_unresolved_attempt(NOTE)
+    assert recovered is not None
+    await store.commit_terminal(
+        recovered, status=AttemptStatus.PROCESSED, failure=None, watermark_sequence=3
+    )
+
+    async with factory() as session:
+        row = (
+            await session.execute(
+                text("SELECT record FROM live_context_attempts WHERE run_key = :run_key"),
+                {"run_key": str(RUN_1)},
+            )
+        ).one()
+    assert row == (record,)

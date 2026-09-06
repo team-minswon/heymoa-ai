@@ -14,11 +14,11 @@ from heymoa.application.policies.chat import ContextKind
 from heymoa.infrastructure.agent.chatbot.context.retrievers import scoped
 from heymoa.infrastructure.agent.chatbot.context.retrievers.base import Retriever
 
-__all__ = ["RETRIEVERS", "Retriever", "for_kind"]
+__all__ = ["RETRIEVERS", "Retriever", "build_retriever"]
 
 RETRIEVERS: Mapping[ContextKind, Callable[[int], Retriever]] = {ContextKind.SCOPED: scoped.Scoped}
 """근거 방식 하나 = 이 표의 한 줄입니다. 받는 값은 요약 블록의 예산입니다."""
 
 
-def for_kind(kind: ContextKind, summary_chars: int) -> Retriever:
+def build_retriever(kind: ContextKind, summary_chars: int) -> Retriever:
     return RETRIEVERS[kind](summary_chars)

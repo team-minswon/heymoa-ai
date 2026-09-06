@@ -8,21 +8,21 @@ import asyncio
 from collections.abc import AsyncGenerator, Sequence
 from contextlib import asynccontextmanager
 
-from heymoa.application.dto.live_context import CandidateHead, ClassificationSnapshot
+from heymoa.application.dto.live import LiveSnapshot, Proposal
 from heymoa.application.dto.notes import NoteSnapshot, WorkspaceNotes
 from heymoa.application.identifiers.tsid import Tsid
 from heymoa.application.interfaces.analysis_archive import AnalysisArchive
 from heymoa.application.interfaces.context import ContextSource
-from heymoa.application.interfaces.context_index import (
-    IndexedCandidate,
+from heymoa.application.interfaces.locking import SingleFlight
+from heymoa.application.interfaces.proposal_index import (
+    IndexedProposal,
     ShortlistIndex,
     ShortlistProbe,
 )
-from heymoa.application.interfaces.locking import SingleFlight
 from heymoa.application.interfaces.turn_stream import TurnStream
 from heymoa.domain.entities.analysis import AnalysisResult
 from heymoa.domain.exceptions import ContextUnavailableError
-from heymoa.domain.value_objects.transcript_chunk import TranscriptChunk
+from heymoa.domain.value_objects.transcript_unit import TranscriptUnit
 from heymoa.infrastructure.llm.prompts import PromptSource, ResolvedPrompt
 
 __all__ = [
@@ -80,7 +80,7 @@ class Search:
         self.live_covered = False
         """참이면 실시간 단위가 전사를 전부 덮은 회의입니다 — 커터가 안 돕니다."""
         self.coverage_asked: list[tuple[str, tuple[str, ...]]] = []
-        self.calls: list[tuple[str, tuple[TranscriptChunk, ...]]] = []
+        self.calls: list[tuple[str, tuple[TranscriptUnit, ...]]] = []
 
     @property
     def indexed(self) -> bool:
@@ -94,7 +94,7 @@ class Search:
         self.coverage_asked.append((note_id, tuple(segment_ids)))
         return self.live_covered
 
-    async def reindex(self, note_id: str, chunks: Sequence[TranscriptChunk]) -> None:
+    async def reindex(self, note_id: str, chunks: Sequence[TranscriptUnit]) -> None:
         if self.blocking is not None:
             await self.blocking.block()
         if self.breaks:
@@ -120,12 +120,12 @@ class Archive(AnalysisArchive):
         self.breaks_on_get = breaks_on_get
         self.saved: list[str] = []
 
-    async def get(self, analysis_id: str) -> AnalysisResult | None:
+    async def load_result(self, analysis_id: str) -> AnalysisResult | None:
         if self.breaks_on_get:
             raise ConnectionError("DB가 죽었습니다")
         return self.kept
 
-    async def save(self, analysis_id: str, result: AnalysisResult) -> None:
+    async def save_result(self, analysis_id: str, result: AnalysisResult) -> None:
         if self.blocking is not None:
             await self.blocking.block()
         self.saved.append(analysis_id)
@@ -178,7 +178,7 @@ class SnapshotShortlistIndex(ShortlistIndex):
 
     피드가 없으면 색인이 비고, 그러면 신선도 판정이 후보를 전부 빼서 shortlist 가
     통째로 빕니다 — 그 상태로는 선별도 모델 출력도 잴 수 없습니다. 축 점수를 전부 같게
-    두므로 순위는 식별자 축과 ordinal 이 정합니다. 신선도 판정 자체는 `test_retrieve.py`,
+    두므로 순위는 식별자 축과 스냅샷의 명제 순서가 정합니다. 신선도 판정 자체는 `test_retrieve.py`,
     실제 세 축은 `test_context_index.py` 가 봅니다.
 
     cycle 마다 `mirror` 로 지금 snapshot 을 넘깁니다. **회의별로 갈라 담습니다** —
@@ -186,27 +186,20 @@ class SnapshotShortlistIndex(ShortlistIndex):
     다른 세션의 질의에 답해서 평가가 오염됩니다.
     """
 
-    def __init__(self, candidates: Sequence[CandidateHead] = ()) -> None:
+    def __init__(self, proposals: Sequence[Proposal] = ()) -> None:
         self.probes: list[ShortlistProbe] = []
-        self._by_note: dict[Tsid, tuple[CandidateHead, ...]] = {}
-        self._fallback = tuple(candidates)
+        self._by_note: dict[Tsid, tuple[Proposal, ...]] = {}
+        self._fallback = tuple(proposals)
 
-    def mirror(self, snapshot: ClassificationSnapshot) -> ClassificationSnapshot:
-        self._by_note[snapshot.note_id] = snapshot.candidates
+    def mirror(self, snapshot: LiveSnapshot) -> LiveSnapshot:
+        self._by_note[snapshot.note_id] = snapshot.proposals
         return snapshot
 
-    async def measure(self, probe: ShortlistProbe) -> tuple[IndexedCandidate, ...]:
+    async def measure_axes(self, probe: ShortlistProbe) -> tuple[IndexedProposal, ...]:
         self.probes.append(probe)
         return tuple(
-            IndexedCandidate(
-                candidate_id=head.candidate_id,
-                revision=head.revision,
-                status=head.status,
-                surface=0.0,
-                semantic=None,
-                last_evidence_sequence=head.last_evidence_sequence,
-            )
-            for head in self._by_note.get(probe.note_id, self._fallback)
+            IndexedProposal(proposal_id=proposal.id, surface=0.0, semantic=None)
+            for proposal in self._by_note.get(probe.note_id, self._fallback)
         )
 
 

@@ -1,7 +1,7 @@
 from abc import ABC, abstractmethod
 
-from heymoa.application.dto.live_dispatch import LiveNoteState, LiveProgress, PreparedAttempt
-from heymoa.application.dto.live_transitions import DurableTransition
+from heymoa.application.dto.live.dispatch import LiveNoteState, LiveProgress, PreparedAttempt
+from heymoa.application.dto.live.transitions import DurableTransition
 from heymoa.application.identifiers.tsid import Tsid
 from heymoa.domain.value_objects.live_dispatch import AttemptStatus, LaneStatus
 
@@ -10,10 +10,10 @@ __all__ = ["LiveProgressRepository"]
 
 class LiveProgressRepository(ABC):
     @abstractmethod
-    async def get(self, note_id: Tsid) -> LiveProgress | None: ...
+    async def load_progress(self, note_id: Tsid) -> LiveProgress | None: ...
 
     @abstractmethod
-    async def state(self, note_id: Tsid) -> LiveNoteState:
+    async def load_state(self, note_id: Tsid) -> LiveNoteState:
         """진행 상태와 미해결 attempt 를 **한 번에** 돌려줍니다.
 
         `get` 과 `unresolved` 를 따로 부르면 활성 회의 수만큼 왕복이 두 배가 됩니다.
@@ -43,7 +43,7 @@ class LiveProgressRepository(ABC):
         """
 
     @abstractmethod
-    async def unresolved(self, note_id: Tsid) -> PreparedAttempt | None: ...
+    async def find_unresolved_attempt(self, note_id: Tsid) -> PreparedAttempt | None: ...
 
     @abstractmethod
     async def save_prepared(self, attempt: PreparedAttempt) -> None: ...

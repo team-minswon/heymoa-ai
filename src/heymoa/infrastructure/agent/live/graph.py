@@ -25,30 +25,27 @@ from langchain_core.runnables.config import merge_configs
 from langgraph.graph import END, START, StateGraph
 from langgraph.graph.state import CompiledStateGraph
 
-from heymoa.application.dto.live_context import validate_snapshot
-from heymoa.application.interfaces.context_index import ShortlistIndex, ShortlistProbe
 from heymoa.application.interfaces.live.tokenizer import TokenCodec
+from heymoa.application.interfaces.proposal_index import ShortlistIndex, ShortlistProbe
 from heymoa.application.policies.classification import ClassificationPolicy
 from heymoa.application.policies.nodes import NodeSpec
-from heymoa.infrastructure.agent.live.contract.invoke import cache_key, invoke_json
-from heymoa.infrastructure.agent.live.contract.output import (
+from heymoa.application.services.live.proposal_budget import validate_proposals
+from heymoa.application.services.live.retrieval import build_retrieval_query, retrieve_proposals
+from heymoa.infrastructure.agent.live.inputs.context import build_model_input
+from heymoa.infrastructure.agent.live.inputs.render import render_model_input
+from heymoa.infrastructure.agent.live.inputs.vectors import QueryVectors
+from heymoa.infrastructure.agent.live.model_io.invoke import cache_key, invoke_json
+from heymoa.infrastructure.agent.live.model_io.output import (
     RawOutput,
-    live_output_schema,
+    build_output_schema,
     parse_output,
 )
-from heymoa.infrastructure.agent.live.contract.project import project
-from heymoa.infrastructure.agent.live.inputs.context import build_context
-from heymoa.infrastructure.agent.live.inputs.render import open_slots, render_model_input
-from heymoa.infrastructure.agent.live.inputs.retrieve import retrieval_query, retrieve
-from heymoa.infrastructure.agent.live.inputs.vectors import QueryVectors
-from heymoa.infrastructure.agent.live.reading.resolve import resolve
+from heymoa.infrastructure.agent.live.resolve import resolve_output
 from heymoa.infrastructure.agent.live.state import (
-    CONTEXT,
+    INPUT,
     OUTPUT,
-    PROJECTED,
     PROMPT_VERSION,
     RESULT,
-    RETRIEVED,
     RUN_KEY,
     SNAPSHOT,
     LiveContextState,
@@ -110,9 +107,9 @@ def build_live_context_graph(
 
 def _build_context_node(tokenizer: TokenCodec, policy: ClassificationPolicy) -> Any:
     def node(state: LiveContextState) -> LiveContextState:
-        validate_snapshot(state[SNAPSHOT], tokenizer)
+        validate_proposals(state[SNAPSHOT].proposals, tokenizer, policy)
         return {
-            CONTEXT: build_context(
+            INPUT: build_model_input(
                 state[SNAPSHOT],
                 tokenizer,
                 max_window_tokens=policy.max_window_tokens,
@@ -138,11 +135,13 @@ def _retrieve_node(
 
     async def node(state: LiveContextState) -> LiveContextState:
         snapshot = state[SNAPSHOT]
-        context = state[CONTEXT]
-        query = retrieval_query(context.window_texts, context.batch_texts, policy.retrieval_scope)
-        embedding = await vectors.build(query) if vectors is not None else None
-        measured = await index.measure(ShortlistProbe(snapshot.note_id, query, embedding))
-        return {RETRIEVED: retrieve(snapshot, measured, tokenizer, policy)}
+        model_input = state[INPUT]
+        query = build_retrieval_query(model_input, policy.retrieval_scope)
+        embedding = await vectors.embed_query(query) if vectors is not None else None
+        measured = await index.measure_axes(ShortlistProbe(snapshot.note_id, query, embedding))
+        return {
+            INPUT: retrieve_proposals(model_input, snapshot.proposals, measured, tokenizer, policy)
+        }
 
     return node
 
@@ -160,10 +159,13 @@ def _invoke_model_node(
         response = await invoke_json(
             model,
             prompt=prompt,
-            rendered=render_model_input(state[CONTEXT], open_slots(state[RETRIEVED])),
+            rendered=render_model_input(state[INPUT]),
             # 인자가 정책 상수뿐입니다 — 그래서 이 스키마는 **모든 cycle 에서 같습니다.**
-            schema=live_output_schema(
-                policy.max_batch_lines, policy.max_shortlist_items, policy.max_deltas
+            schema=build_output_schema(
+                policy.max_batch_lines,
+                policy.max_shortlist_items,
+                policy.max_deltas,
+                policy.max_window_lines,
             ),
             key=cache_key("context", version, prompt.version, state[SNAPSHOT].note_id),
             config=_trace(prompt.version, state[RUN_KEY], version, model_callbacks, config),
@@ -183,32 +185,13 @@ def _validate_resolve_node(
     policy: ClassificationPolicy,
 ) -> Any:
     def node(state: LiveContextState) -> LiveContextState:
-        retrieved = state[RETRIEVED]
-        slots = open_slots(retrieved)
-        projected = project(
-            state[OUTPUT],
-            slots,
-            {head.ordinal: head for head in retrieved.heads},
-            len(state[CONTEXT].window_texts),
-        )
         versions = _Versions(
             model_version=model_version,
             prompt_version=state[PROMPT_VERSION],
             tokenizer_version=tokenizer.version,
             shortlist_version=policy.shortlist_version,
         )
-        return {
-            PROJECTED: projected,
-            RESULT: resolve(
-                projected,
-                state[SNAPSHOT],
-                state[CONTEXT],
-                retrieved,
-                versions,
-                tokenizer,
-                policy,
-            ),
-        }
+        return {RESULT: resolve_output(state[OUTPUT], state[INPUT], versions, tokenizer, policy)}
 
     return node
 

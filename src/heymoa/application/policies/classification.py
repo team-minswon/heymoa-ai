@@ -31,6 +31,12 @@ class ClassificationPolicy:
     최대 6줄, 평균 2.9줄이고 40 을 넘은 cycle 이 0 입니다. 줄이면 스키마가 작아지지만 그
     토큰은 어차피 캐시되므로 아끼는 게 없고, 최소 단위까지의 여유만 깎입니다.
     """
+    max_window_lines: int = 40
+    """모델이 보는 WINDOW 줄 번호의 상한입니다. 배치와 같은 이유로 값이 아니라 상한만 문법에 들어갑니다.
+
+    원본은 `LiveContextPolicy.max_context_segments` 이고 조립(`build_live_context_classifier`)이
+    그 값을 여기 넣습니다. 기본값은 정책 파일 없이 만드는 테스트용입니다.
+    """
     max_shortlist_items: int = 12
     """모델에게 보이는 후보 수이자 `target` 슬롯 enum 의 상한입니다.
 
@@ -42,7 +48,7 @@ class ClassificationPolicy:
     max_candidate_codepoints: int = 500
     max_candidate_tokens: int = 512
     retrieval_scope: RetrievalScope = "window+batch"
-    """검색 질의로 쓸 전사 범위입니다. `retrieve.retrieval_query` 에 이유가 있습니다.
+    """검색 질의로 쓸 전사 범위입니다. `retrieve.build_retrieval_query` 에 이유가 있습니다.
 
     단일 호출로 돌아오면서 질의가 정제 명제에서 raw 전사로 되돌아왔습니다. 둘 다 그럴듯해서
     팔로 갈라 재야 하는 자리이고, 그래서 상수가 아니라 정책입니다.

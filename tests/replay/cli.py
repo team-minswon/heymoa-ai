@@ -20,18 +20,18 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
-from heymoa.application.dto.live_context import (
+from heymoa.application.dto.live import (
+    Change,
+    Citation,
     ClassificationResult,
-    ClassificationSnapshot,
-    CreateDelta,
-    RenderedLine,
-    ResolvedDelta,
-    ResolveDelta,
-    ResolvedEvidence,
+    LiveSnapshot,
+    ModelInput,
 )
+from heymoa.application.dto.live import Utterance as SpokenLine
 from heymoa.application.policies.classification import ClassificationPolicy
 from heymoa.application.policies.nodes import Effort
-from heymoa.domain.value_objects.live_context import CandidateKind, EvidenceRole, LineSource
+from heymoa.domain.value_objects.change import CitationRole, Operation
+from heymoa.domain.value_objects.proposal import ProposalKind
 from heymoa.infrastructure.agent.live.classifier import build_live_context_classifier
 from heymoa.infrastructure.agent.live.inputs.vectors import QueryVectors
 from heymoa.infrastructure.config.settings import LlmSettings
@@ -51,7 +51,7 @@ _ARMS: dict[str, tuple[int, float]] = {
 }
 """팔마다 (token_threshold, time_threshold_seconds). 구조는 같고 임계만 다릅니다."""
 
-_KINDS = tuple(CandidateKind)
+_KINDS = tuple(ProposalKind)
 
 
 @dataclass(slots=True)
@@ -64,41 +64,27 @@ class FakeClassifier:
     create_every: int = 3
     calls: int = 0
 
-    async def __call__(self, snapshot: ClassificationSnapshot) -> ClassificationResult:
+    async def __call__(self, snapshot: LiveSnapshot) -> ClassificationResult:
         self.calls += 1
-        deltas: tuple[ResolvedDelta, ...] = ()
+        batch = tuple(SpokenLine(s.segment_id, s.sequence, s.text, None) for s in snapshot.batch)
+        changes: tuple[Change, ...] = ()
         if self.calls % self.create_every == 0:
-            segment = snapshot.batch[0]
-            deltas = (
-                CreateDelta(
+            changes = (
+                Change(
                     output_ordinal=0,
-                    result_kind=_KINDS[self.calls % len(_KINDS)],
+                    operation=Operation.CREATE,
+                    target=None,
+                    kind=_KINDS[self.calls % len(_KINDS)],
                     content=f"세션 {snapshot.note_id.to_string()} cycle {self.calls} 후보",
-                    evidence=(
-                        ResolvedEvidence(
-                            role=EvidenceRole.SUPPORTS,
-                            line=RenderedLine(
-                                line=len(snapshot.before_sequence) + 1,
-                                source=LineSource.BATCH,
-                                segment_id=segment.segment_id,
-                                sequence=segment.sequence,
-                                start_offset=0,
-                                end_offset=len(segment.text),
-                                rendered_text_hash="0" * 64,
-                            ),
-                        ),
-                    ),
-                    context_anchors=(),
+                    citations=(Citation(batch[0], CitationRole.SUPPORTS),),
                 ),
             )
         return ClassificationResult(
-            raw_delta_count=len(deltas),
-            deltas=deltas,
+            model_input=ModelInput((), batch, ()),
+            changes=changes,
             drops=(),
-            line_map=(),
-            shortlist=(),
-            partial_invalid=False,
-            semantic_unit_count=len(deltas),
+            raw_delta_count=len(changes),
+            semantic_unit_count=len(changes),
             raw_delta_saturated=False,
             semantic_unit_saturated=False,
             model_version="fake",
@@ -143,7 +129,7 @@ def _evidence(items: Any) -> list[dict[str, Any]]:
     """
     return [
         {"sequence": sequence, "role": role}
-        for sequence, role in sorted({(item.line.sequence, item.role.value) for item in items})
+        for sequence, role in sorted({(item.utterance.sequence, item.role.value) for item in items})
     ]
 
 
@@ -155,50 +141,47 @@ def _delta_rows(report: ReplayReport) -> list[dict[str, Any]]:
             continue
         # `created` 는 delta 와 자리가 맞습니다. 거절된 cycle 은 빈 튜플이라 zip 이 비어
         # 버리므로, 그때는 delta 마다 빈 목록을 채웁니다.
-        issued = cycle.created or ((),) * len(cycle.result.deltas)
-        for delta, made in zip(cycle.result.deltas, issued, strict=True):
+        issued = cycle.created or ((),) * len(cycle.result.changes)
+        for delta, made in zip(cycle.result.changes, issued, strict=True):
             row: dict[str, Any] = {
                 "cycle": cycle.index,
                 "candidatesBefore": cycle.candidates_before,
                 # **이 delta 가** 발급한 후보입니다. cycle 단위로 실으면 한 cycle 의 delta
                 # 셋이 같은 셋을 저마다 주장해, 채점 결과를 후보에 되붙일 수 없습니다.
                 "created": [
-                    {"candidateId": candidate_id, "ordinal": ordinal}
-                    for candidate_id, ordinal in made
+                    {"candidateId": proposal_id, "ordinal": ordinal}
+                    for proposal_id, ordinal in made
                 ],
                 # `created` 가 비었다는 것만으로는 거절된 cycle 과 update 만 있던 cycle 이
                 # 안 갈립니다. 문자열(`ledgerViolations`)을 파싱해 알아내면 깨집니다.
                 "applied": cycle.applied,
                 "operation": delta.operation.value,
-                "target": getattr(delta, "target_candidate_id", None),
+                "target": delta.target.id if delta.target is not None else None,
                 # sequence 만 남기던 자리입니다. 옛 산출과 견주려고 그대로 두고,
                 # role 이 붙은 `evidence` 를 나란히 냅니다.
-                "evidenceSequences": sorted(
-                    {item.line.sequence for item in getattr(delta, "evidence", ())}
-                ),
-                "evidence": _evidence(getattr(delta, "evidence", ())),
+                "evidenceSequences": sorted({item.utterance.sequence for item in delta.citations}),
+                "evidence": _evidence(delta.citations),
             }
             row["target"] = row["target"].to_string() if row["target"] is not None else None
-            # ordinal 로도 싣습니다. candidate_id 만으로는 사후에 후보를 못 맞춥니다.
+            # ordinal 로도 싣습니다. proposal_id 만으로는 사후에 후보를 못 맞춥니다.
             row["targetOrdinal"] = report.ordinals.get(row["target"]) if row["target"] else None
-            if isinstance(delta, ResolveDelta):
+            if delta.operation is Operation.RESOLVE:
                 row["results"] = [
                     {
-                        "kind": item.result_kind.value,
+                        "kind": item.kind.value,
                         "content": item.content,
                         # 결과마다 근거가 다릅니다. RESOLVE 의 evidenceSequences 는 비어
                         # 있어서(질문 쪽 delta 라) 여기 없으면 답의 근거를 잃습니다.
                         "evidenceSequences": sorted(
-                            {entry.line.sequence for entry in item.evidence}
+                            {entry.utterance.sequence for entry in item.citations}
                         ),
-                        "evidence": _evidence(item.evidence),
+                        "evidence": _evidence(item.citations),
                     }
                     for item in delta.results
                 ]
             else:
-                kind = getattr(delta, "result_kind", None)
-                row["kind"] = kind.value if kind is not None else None
-                row["content"] = getattr(delta, "content", None)
+                row["kind"] = delta.kind.value if delta.kind is not None else None
+                row["content"] = delta.content
             rows.append(row)
     return rows
 
@@ -233,7 +216,7 @@ def _cycle_rows(report: ReplayReport) -> list[dict[str, Any]]:
                 "candidatesBefore": cycle.candidates_before,
                 "elapsedMs": cycle.elapsed_ms,
                 # 셋이 다릅니다. 모델이 아무 명제도 안 냈나 · 냈는데 전부 버려졌나 · 호출이 터졌나.
-                "deltas": len(result.deltas) if result else 0,
+                "deltas": len(result.changes) if result else 0,
                 "drops": len(result.drops) if result else 0,
                 "rawDeltaCount": result.raw_delta_count if result else 0,
                 "error": cycle.error,
@@ -255,18 +238,18 @@ def _segment_rows(report: ReplayReport) -> dict[str, dict[str, str]]:
     """
     wanted: set[int] = set()
     for cycle in report.cycles:
-        if cycle.result is None or not cycle.result.deltas:
+        if cycle.result is None or not cycle.result.changes:
             # ★ 침묵한 cycle 의 batch 도 담습니다. 그것이 무엇을 보고 침묵했는지가
             #   이 회차의 질문이고, 원문 없이는 `analysis` 만으로 못 봅니다.
             wanted.update(segment.sequence for segment in cycle.snapshot.batch)
         if cycle.result is None:
             continue
-        for delta in cycle.result.deltas:
-            for item in getattr(delta, "evidence", ()):
-                wanted.add(item.line.sequence)
-            for result in getattr(delta, "results", ()):
-                for item in result.evidence:
-                    wanted.add(item.line.sequence)
+        for delta in cycle.result.changes:
+            for item in delta.citations:
+                wanted.add(item.utterance.sequence)
+            for result in delta.results:
+                for item in result.citations:
+                    wanted.add(item.utterance.sequence)
     texts: dict[str, dict[str, str]] = {}
     for cycle in report.cycles:
         for segment in cycle.snapshot.batch:
@@ -299,7 +282,10 @@ def _shortlist_rows(report: ReplayReport) -> list[dict[str, Any]]:
     for cycle in report.cycles:
         if cycle.result is None or cycle.candidates_before == 0:
             continue
-        offered = [item.ordinal for item in cycle.result.shortlist]
+        offered = [
+            report.ordinals.get(item.proposal.id.to_string())
+            for item in cycle.result.model_input.proposals
+        ]
         rows.append(
             {
                 "cycle": cycle.index,
@@ -322,7 +308,7 @@ def _drop_rows(report: ReplayReport) -> list[dict[str, Any]]:
                     "cycle": cycle.index,
                     "candidatesBefore": cycle.candidates_before,
                     "reason": drop.reason.value,
-                    "raw": json.dumps(drop.raw_delta, ensure_ascii=False)[:400],
+                    "raw": json.dumps(drop.raw, ensure_ascii=False)[:400],
                 }
             )
     return rows
@@ -334,7 +320,7 @@ def _summary(report: ReplayReport, tokenizer: TiktokenCodec) -> dict[str, Any]:
     lines = report.batch_lines
     candidates = [cycle.candidates_before for cycle in report.cycles]
     window = [
-        sum(tokenizer.size_of(item.text) for item in cycle.snapshot.before_sequence)
+        sum(tokenizer.size_of(item.text) for item in cycle.snapshot.window)
         for cycle in report.cycles
     ]
     return {
@@ -379,7 +365,7 @@ def _summary(report: ReplayReport, tokenizer: TiktokenCodec) -> dict[str, Any]:
                 for cycle in report.cycles
                 if cycle.result is not None
                 and cycle.result.raw_delta_count > 0
-                and not cycle.result.deltas
+                and not cycle.result.changes
             ),
         },
         "batchLines": {
@@ -394,7 +380,7 @@ def _summary(report: ReplayReport, tokenizer: TiktokenCodec) -> dict[str, Any]:
                 item.channel.value
                 for cycle in report.cycles
                 if cycle.result is not None
-                for item in cycle.result.shortlist
+                for item in cycle.result.model_input.proposals
             )
         ),
         "ledgerViolations": report.ledger_violations,
@@ -535,7 +521,7 @@ def _live_classifier(
     것 자체는 팔로 쓸 수 있으므로 인자로 둡니다. 다만 기본은 배포와 같습니다.
 
     **색인은 snapshot 이 대신합니다.** replay 에는 후보 피드도 DB 도 없어서, 진짜
-    `PgContextIndex` 를 끼우면 색인이 빈 채로 신선도 판정이 후보를 전부 뺍니다 — 여기서
+    `PgProposalIndex` 를 끼우면 색인이 빈 채로 신선도 판정이 후보를 전부 뺍니다 — 여기서
     나오는 것은 축의 상대 순위가 아니라 왕복 시간과 모델 출력입니다.
 
     분류기 하나를 세션들이 나눠 쓰므로 대역도 하나입니다. **회의별로 갈라 담는 것이
@@ -570,6 +556,7 @@ def _live_classifier(
             StaticPrompts(policies.prompt_fallbacks),
             policies.live.context,
             index,
+            window_lines=policies.live.max_context_segments,
             model_observer=observer,
             effort=effort,
             shortlist_items=shortlist,
@@ -600,7 +587,7 @@ async def _one(
         counter = itertools.count()
         session = payload["session"]
 
-        async def classify(snapshot: ClassificationSnapshot) -> ClassificationResult:
+        async def classify(snapshot: LiveSnapshot) -> ClassificationResult:
             result = await live.classify(
                 index.mirror(snapshot), run_key=f"{session}_{next(counter)}"
             )
@@ -630,13 +617,13 @@ async def _one(
         "drops": _drop_rows(report),
         "finalCandidates": [
             {
-                "ordinal": item.ordinal,
+                "ordinal": ordinal,
                 "kind": item.kind.value,
-                "status": item.status.value,
+                "closed": item.closed,
                 "revision": item.revision,
                 "content": item.content,
             }
-            for item in report.final_candidates
+            for ordinal, item in enumerate(report.final_candidates, 1)
         ],
     }
 

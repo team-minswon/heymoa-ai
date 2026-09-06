@@ -1,5 +1,6 @@
 from collections.abc import Callable
 from functools import partial
+from typing import Any
 
 from tests.evaluation.live_context._quality.gates import (
     MIN_MEETING_SESSIONS,
@@ -16,6 +17,7 @@ from tests.evaluation.live_context._quality.models import (
 )
 from tests.evaluation.live_context.cases import KINDS, PHENOMENA, AnnotatedCase, AnnotationProtocol
 from tests.evaluation.live_context.matching import (
+    ActualUnit,
     ExpectedUnit,
     MatchReport,
     SampleStatus,
@@ -83,7 +85,26 @@ def evaluate_quality(
             meeting_slices,
             phenomena,
         ),
+        references_summary(
+            tuple(unit for item in evaluations for unit in item.actual_units),
+            sum(item.trimmed_references for item in evaluations),
+        ),
     )
+
+
+def references_summary(units: tuple[ActualUnit, ...], trimmed: int) -> dict[str, Any]:
+    """변경 하나당 references 수의 분포와, 하나라도 있는 변경의 비율입니다. 게이트가 아닙니다."""
+    counts = [len(unit.reference_lines) for unit in units]
+    distribution: dict[str, int] = {}
+    for count in counts:
+        distribution[str(count)] = distribution.get(str(count), 0) + 1
+    return {
+        "units": len(counts),
+        "unitsWithReferences": sum(1 for count in counts if count),
+        "rate": (sum(1 for count in counts if count) / len(counts)) if counts else None,
+        "distribution": dict(sorted(distribution.items())),
+        "trimmed": trimmed,
+    }
 
 
 def _match(evaluation: CaseEvaluation) -> MatchReport:

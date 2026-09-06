@@ -4,7 +4,7 @@ from functools import lru_cache
 
 import pytest
 
-from heymoa.application.dto.live_segments import CommittedSegment, SegmentPage
+from heymoa.application.dto.live.segments import CommittedSegment, SegmentPage
 from heymoa.application.identifiers.tsid import parse_tsid
 from heymoa.application.interfaces.live.tokenizer import TokenCodec
 from heymoa.application.policies.live_batching import BatchSelection

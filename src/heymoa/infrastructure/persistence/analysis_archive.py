@@ -10,7 +10,7 @@ from heymoa.application.interfaces.analysis_archive import AnalysisArchive
 from heymoa.domain.entities.analysis import AnalysisResult, MeetingItem
 from heymoa.infrastructure.persistence.engine import Base
 
-__all__ = ["LEGACY_COLUMNS", "AnalysisResultRow", "PgAnalysisArchive"]
+__all__ = ["LEGACY_COLUMNS", "AnalysisResultRecord", "PgAnalysisArchive"]
 
 LEGACY_COLUMNS = {"overview": "overview", "action_items": "action_items", "insights": "decisions"}
 """`sections` 이전의 칼럼 → 지금 그 자리를 잇는 섹션 키입니다. **안 쓰면 저장이 아예 안 됩니다.**
@@ -29,7 +29,7 @@ _SECTIONS = TypeAdapter(dict[str, tuple[MeetingItem, ...]])
 """JSONB 한 칸과 도메인 항목 사이의 변환입니다. 저장한 모양과 읽는 모양이 한 곳에 있습니다."""
 
 
-class AnalysisResultRow(Base):
+class AnalysisResultRecord(Base):
     __tablename__ = "analysis_results"
 
     analysis_id: Mapped[str] = mapped_column(String(32), primary_key=True)
@@ -45,22 +45,22 @@ class PgAnalysisArchive(AnalysisArchive):
     def __init__(self, session_factory: async_sessionmaker[AsyncSession]) -> None:
         self._session_factory = session_factory
 
-    async def get(self, analysis_id: str) -> AnalysisResult | None:
+    async def load_result(self, analysis_id: str) -> AnalysisResult | None:
         async with self._session_factory() as session:
             row = await session.scalar(
-                select(AnalysisResultRow).where(AnalysisResultRow.analysis_id == analysis_id)
+                select(AnalysisResultRecord).where(AnalysisResultRecord.analysis_id == analysis_id)
             )
         if row is None:
             return None
         sections = _decode(row.sections)
         return None if sections is None else AnalysisResult(sections=sections)
 
-    async def save(self, analysis_id: str, result: AnalysisResult) -> None:
+    async def save_result(self, analysis_id: str, result: AnalysisResult) -> None:
         # 같은 분석이 겹쳐 두 번 저장될 수 있습니다. 그래서 upsert입니다.
         values = _row_values(result)
-        statement = insert(AnalysisResultRow).values(analysis_id=analysis_id, **values)
+        statement = insert(AnalysisResultRecord).values(analysis_id=analysis_id, **values)
         statement = statement.on_conflict_do_update(
-            index_elements=[AnalysisResultRow.analysis_id], set_=values
+            index_elements=[AnalysisResultRecord.analysis_id], set_=values
         )
         async with self._session_factory() as session:
             await session.execute(statement)

@@ -16,7 +16,7 @@ from heymoa.application.dto.credentials import ToolCredentials
 from heymoa.application.dto.notes import NoteSnapshot, WorkspaceNotes
 from heymoa.application.interfaces.context import ContextSource
 from heymoa.domain.entities.chat import ChatTurn
-from heymoa.infrastructure.agent.chatbot.branches.refusal import branch
+from heymoa.infrastructure.agent.chatbot.branches.refusal import build_branch
 from heymoa.infrastructure.agent.chatbot.state import MESSAGES, AgentState
 from heymoa.infrastructure.observability import CHAT, TurnMetrics
 from heymoa.infrastructure.runtime import AgentContext
@@ -62,7 +62,7 @@ def _state(*names: str) -> AgentState:
 
 
 def _refuse(state: AgentState, context: AgentContext) -> dict[str, Any]:
-    node = branch(KNOWN).graph
+    node = build_branch(KNOWN).graph
     return dict(node(state, Runtime(context=context)))
 
 

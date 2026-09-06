@@ -13,9 +13,8 @@ from langchain_core.runnables import RunnableConfig
 from langchain_core.runnables.config import set_config_context
 from langchain_core.runnables.utils import coro_with_context
 
-from heymoa.application.dto.live_context import ClassificationResult, ClassificationSnapshot
-from heymoa.application.dto.snapshot_validation import SnapshotValidationError
-from heymoa.application.interfaces.context_index import ShortlistIndex
+from heymoa.application.dto.live import ClassificationResult, LiveSnapshot
+from heymoa.application.dto.live.snapshot import SnapshotValidationError
 from heymoa.application.interfaces.live.classifier import ContextClassifier
 from heymoa.application.interfaces.live.errors import (
     LiveAuthError,
@@ -23,6 +22,7 @@ from heymoa.application.interfaces.live.errors import (
     LiveRetryableError,
 )
 from heymoa.application.interfaces.live.tokenizer import TokenCodec
+from heymoa.application.interfaces.proposal_index import ShortlistIndex
 from heymoa.application.policies.classification import ClassificationPolicy, LiveContextSpec
 from heymoa.application.policies.nodes import Effort, NodeSpec
 from heymoa.infrastructure.agent.live.graph import build_live_context_graph
@@ -67,9 +67,7 @@ class LiveContextClassifier(ContextClassifier):
         )
         self._callbacks = callbacks
 
-    async def classify(
-        self, snapshot: ClassificationSnapshot, *, run_key: str
-    ) -> ClassificationResult:
+    async def classify(self, snapshot: LiveSnapshot, *, run_key: str) -> ClassificationResult:
         handlers = self._callbacks()
         manager = AsyncCallbackManager(list(handlers), list(handlers))
         config: RunnableConfig = {"callbacks": manager}
@@ -200,6 +198,7 @@ def build_live_context_classifier(
     tokenizer: TokenCodec | None = None,
     callbacks: Callbacks = list,
     *,
+    window_lines: int,
     model_observer: LiveClassifierObserver | None = None,
     vectors: QueryVectors | None = None,
     effort: Effort | None = None,
@@ -207,6 +206,11 @@ def build_live_context_classifier(
     window_tokens: int | None = None,
 ) -> ContextClassifier:
     """배포가 정한 모델·토크나이저·정책을 한 자리에서 조립합니다.
+
+    Args:
+        window_lines: 앞 맥락 줄 번호의 상한. `LiveContextPolicy.max_context_segments` 를
+            그대로 넘깁니다 — 서버에 청하는 개수와 문법의 enum 이 한 값이어야 모델이 본
+            줄을 전부 가리킬 수 있습니다.
 
     `effort`·`shortlist_items`·`window_tokens` 는 계측용 override 입니다. 안 주면
     배포값을 씁니다.
@@ -225,7 +229,7 @@ def build_live_context_classifier(
         if effort is None
         else LiveContextSpec.model_validate(deployed.model_dump() | {"effort": effort})
     )
-    policy = ClassificationPolicy(prompt=spec.prompt)
+    policy = ClassificationPolicy(prompt=spec.prompt, max_window_lines=window_lines)
     if window_tokens is not None:
         # WINDOW 는 제값을 내는 입력의 대부분입니다 — 실측에서 가변분 1,152 중 721 이고
         # 판단 대상인 BATCH(52)의 14배입니다. H-2 는 "직전 발화" 가 값을 한다고 했지

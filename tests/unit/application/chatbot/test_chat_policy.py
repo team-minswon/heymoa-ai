@@ -14,7 +14,7 @@ from tests.factories.policies import chat_policy, profile
 
 def test_역할이_하나뿐이다() -> None:
     """조건 0개인 선택 기구는 분기 없는 분기라 `when:`과 함께 지웠습니다."""
-    assert chat_policy().select(_turn()).key == "chat"
+    assert chat_policy().select_profile(_turn()).key == "chat"
 
 
 def test_범위가_있든_없든_같은_역할이다() -> None:
@@ -24,7 +24,10 @@ def test_범위가_있든_없든_같은_역할이다() -> None:
     """
     policy = chat_policy()
 
-    assert policy.select(_turn()).key == policy.select(_turn(note_ids=("0NOTE00000001",))).key
+    assert (
+        policy.select_profile(_turn()).key
+        == policy.select_profile(_turn(note_ids=("0NOTE00000001",))).key
+    )
 
 
 def test_역할이_둘이면_거절한다() -> None:
@@ -48,27 +51,32 @@ def test_안_쓰는_provider를_덮어쓰면_거절한다() -> None:
 def test_역할별_override가_provider에_얹힌다() -> None:
     policy = chat_policy(chat=profile(providers=["linear"], overrides={"linear": {"max_steps": 2}}))
 
-    assert policy.select(_turn()).providers["linear"].max_steps == 2
+    assert policy.select_profile(_turn()).providers["linear"].max_steps == 2
 
 
 def test_override가_원본을_바꾸지_않는다() -> None:
     """**한 번 얹은 값이 다음 요청에 남으면** 다음 대화가 남의 예산으로 돕니다."""
     policy = chat_policy(chat=profile(providers=["linear"], overrides={"linear": {"max_steps": 2}}))
 
-    policy.select(_turn())
+    policy.select_profile(_turn())
 
     assert policy.providers["linear"].max_steps == 8
 
 
 def test_연동_안_된_provider는_안_내놓는다() -> None:
     """자격증명이 없는 곳으로 핸드오프하면 도구가 401로 실패합니다. 아예 안 보여줍니다."""
-    assert chat_policy(chat=profile(providers=["linear"])).select(_turn()).connected(()) == {}
+    assert (
+        chat_policy(chat=profile(providers=["linear"]))
+        .select_profile(_turn())
+        .connected_providers(())
+        == {}
+    )
 
 
 def test_연동된_provider만_남긴다() -> None:
-    resolved = chat_policy(chat=profile(providers=["linear"])).select(_turn())
+    resolved = chat_policy(chat=profile(providers=["linear"])).select_profile(_turn())
 
-    assert set(resolved.connected(("linear", "github"))) == {"linear"}
+    assert set(resolved.connected_providers(("linear", "github"))) == {"linear"}
 
 
 def test_override의_모델_이름도_slug여야_한다() -> None:

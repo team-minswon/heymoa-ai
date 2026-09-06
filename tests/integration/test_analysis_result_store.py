@@ -20,23 +20,23 @@ async def store(migrated: str) -> AsyncIterator[PgResultStore]:
 
 
 async def test_저장한_결과가_그대로_돌아온다(store: PgResultStore) -> None:
-    await store.save("01JAAAAAAAAAA", RESULT)
+    await store.save_result("01JAAAAAAAAAA", RESULT)
 
-    assert await store.get("01JAAAAAAAAAA") == RESULT
+    assert await store.load_result("01JAAAAAAAAAA") == RESULT
 
 
 async def test_없는_id는_None이다(store: PgResultStore) -> None:
-    assert await store.get("01JZZZZZZZZZZ") is None
+    assert await store.load_result("01JZZZZZZZZZZ") is None
 
 
 async def test_같은_id로_다시_저장해도_터지지_않는다(store: PgResultStore) -> None:
     """server가 다시 보낸 요청과 원래 요청이 겹쳐 둘 다 끝날 수 있습니다."""
     second = result(overview=items("다시 분석했다."))
 
-    await store.save("01JBBBBBBBBBB", RESULT)
-    await store.save("01JBBBBBBBBBB", second)
+    await store.save_result("01JBBBBBBBBBB", RESULT)
+    await store.save_result("01JBBBBBBBBBB", second)
 
-    stored = await store.get("01JBBBBBBBBBB")
+    stored = await store.load_result("01JBBBBBBBBBB")
     assert stored is not None
     assert stored.sections["overview"] == items("다시 분석했다.")
     assert "action_items" not in stored.sections, "안 준 섹션은 없는 것입니다"
@@ -45,9 +45,9 @@ async def test_같은_id로_다시_저장해도_터지지_않는다(store: PgRes
 async def test_빈_섹션도_그대로_보관된다(store: PgResultStore) -> None:
     empty = result(overview=())
 
-    await store.save("01JCCCCCCCCCC", empty)
+    await store.save_result("01JCCCCCCCCCC", empty)
 
-    assert await store.get("01JCCCCCCCCCC") == empty
+    assert await store.load_result("01JCCCCCCCCCC") == empty
 
 
 async def test_옛_모양_행은_보관분이_없는_것으로_본다(migrated: str, store: PgResultStore) -> None:
@@ -65,7 +65,7 @@ async def test_옛_모양_행은_보관분이_없는_것으로_본다(migrated: 
         )
     await engine.dispose()
 
-    assert await store.get("01JEEEEEEEEEE") is None
+    assert await store.load_result("01JEEEEEEEEEE") is None
 
 
 @pytest.mark.parametrize(("column", "key"), LEGACY_COLUMNS.items())
@@ -78,7 +78,7 @@ async def test_옛_칼럼에도_같이_쓴다(
     되살아난 옛 앱이 빈 문자열을 "끝난 결과"로 읽고 빈 분석을 callback으로 보냅니다.
     옛 앱이 읽던 모양이 markdown 목록이라 항목을 그 모양으로 폅니다.
     """
-    await store.save("01JDDDDDDDDDD", RESULT)
+    await store.save_result("01JDDDDDDDDDD", RESULT)
 
     engine = create_async_engine(migrated)
     async with engine.connect() as conn:

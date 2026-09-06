@@ -21,11 +21,11 @@ from heymoa.application.policies.classification import LiveContextPolicy
 from heymoa.application.policies.gateway import GatewayPolicy
 from heymoa.application.policies.nodes import ModelSpec
 from heymoa.application.policies.runtime import (
-    CandidateFeedPolicy,
     DatabasePolicy,
     IndexingPolicy,
     LiveLanePolicy,
     PromptFetchPolicy,
+    ProposalChangePolicy,
     ToolsPolicy,
 )
 from heymoa.application.policies.sections import AnalysisPolicy
@@ -52,7 +52,7 @@ class Manifest(BaseModel):
     gateway: GatewayPolicy
     database: DatabasePolicy
     live: LiveLanePolicy
-    candidate_feed: CandidateFeedPolicy
+    candidate_feed: ProposalChangePolicy
     indexing: IndexingPolicy
     prompt_fetch: PromptFetchPolicy
     tools: ToolsPolicy
@@ -66,7 +66,7 @@ class Policies:
     gateway: GatewayPolicy
     database: DatabasePolicy
     lane: LiveLanePolicy
-    candidate_feed: CandidateFeedPolicy
+    candidate_feed: ProposalChangePolicy
     indexing: IndexingPolicy
     prompt_fetch: PromptFetchPolicy
     tools: ToolsPolicy

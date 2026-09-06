@@ -14,9 +14,9 @@ class TranscriptIndexingService:
         self._measure = measure
         self._max_chunk_size = max_chunk_size
 
-    async def __call__(self, note_id: str, transcript: Transcript) -> int:
+    async def index_transcript(self, note_id: str, transcript: Transcript) -> int:
         """색인한 조각 수를 돌려줍니다. 실시간 lane 이 이미 덮었으면 0 입니다."""
-        segment_ids = tuple(segment.segment_id for segment in transcript.segments)
+        segment_ids = tuple(str(segment.segment_id) for segment in transcript.segments)
         if await self._index.covered_by_live(note_id, segment_ids):
             # 실시간 cycle 이 전사를 배치로 빈틈없이 나눠 임베딩까지 마쳤습니다. 여기서
             # 다시 자르면 같은 전사를 두 벌 색인하고 임베딩을 두 번 삽니다.

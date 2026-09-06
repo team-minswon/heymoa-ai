@@ -46,7 +46,7 @@ def markdown(transcript: Transcript) -> Rendered:
     usable = [segment for segment in transcript.segments if segment.usable]
     return Rendered(
         "\n".join(f"[{index}] {_line(segment)}" for index, segment in enumerate(usable, 1)),
-        {index: segment.segment_id for index, segment in enumerate(usable, 1)},
+        {index: str(segment.segment_id) for index, segment in enumerate(usable, 1)},
     )
 
 

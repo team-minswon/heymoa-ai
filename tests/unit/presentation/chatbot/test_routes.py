@@ -42,7 +42,7 @@ class _Chat:
 
         return events()
 
-    async def resolve(self, turn: Any, credentials: Any, resolution: Any) -> Any:
+    async def resolve_approval(self, turn: Any, credentials: Any, resolution: Any) -> Any:
         if self._pending != resolution.approval_id:
             raise ApprovalNotFoundError(resolution.approval_id)
         self.resolutions.append(resolution)

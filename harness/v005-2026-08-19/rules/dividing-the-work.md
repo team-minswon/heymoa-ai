@@ -10,8 +10,8 @@
 하나도 없습니다. 받으면 **자기 층의 말로 옮기거나, 공격합니다.**
 
 ```
-/moa:plan ──plan.md──▶ implementer ──코드──▶ tester ──▶ codex review
-                        옮긴다          깨뜨린다        공격한다
+/moa:plan ──plan.md──▶ 구현 ──코드──▶ 사람 ──▶ tester ──▶ codex review
+                       옮긴다        읽는다      깨뜨린다     공격한다
 ```
 
 옮기기만 하는 직군이 있으면 그 단계는 지워도 됩니다. 실제로 v005 에서 `planner` 가
@@ -21,7 +21,7 @@
 
 | 자리 | 받는 것 | 책임 | 내는 것 |
 |---|---|---|---|
-| **implementer** | `plan.md` | clean code · clean architecture 로 **이 코드베이스의 말로 옮긴다** | 코드 · 커밋 |
+| **구현** (세션 자신) | `plan.md` | clean code · clean architecture 로 **이 코드베이스의 말로 옮긴다.** 단계마다 멈추고 사람이 diff 를 읽는다 | 코드 · 커밋 |
 | **tester** | 코드 | 짠 사람이 못 보는 **실패 경로를 덮는다** | 테스트 |
 
 적대적 리뷰는 직군이 아니라 `codex review` CLI 가 맡습니다. 다른 프로세스이고 다른

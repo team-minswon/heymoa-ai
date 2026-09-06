@@ -48,7 +48,7 @@ class _Answering:
 class _Reading(Retriever):
     """범위 노트 하나를 근거에 올립니다. 리트리버가 하는 일 그대로입니다."""
 
-    async def block(self, context: AgentContext) -> str:
+    async def build_block(self, context: AgentContext) -> str:
         context.read_notes["n-scoped"] = "범위 회의"
         return "범위"
 

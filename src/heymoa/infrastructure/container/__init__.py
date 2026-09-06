@@ -32,13 +32,13 @@ from heymoa.infrastructure.config.settings import (
     StreamSettings,
 )
 from heymoa.infrastructure.container.adapters import (
-    build_context_index,
     build_embeddings_source,
     build_gateway_client,
     build_host_of,
     build_index,
     build_live_embeddings,
     build_prompts,
+    build_proposal_index,
     build_search,
     build_server_client,
 )
@@ -46,8 +46,8 @@ from heymoa.infrastructure.container.config import Settings
 from heymoa.infrastructure.container.lanes import (
     build_analysis,
     build_chat,
-    candidate_feed,
     live_dispatch,
+    proposal_changes,
 )
 from heymoa.infrastructure.llm import drift
 from heymoa.infrastructure.llm.prompts import (
@@ -65,16 +65,15 @@ from heymoa.infrastructure.persistence.checkpoints import (
     create_checkpoint_pool,
     create_checkpointer,
 )
-from heymoa.infrastructure.persistence.engine import create_engine, create_session_factory
-from heymoa.infrastructure.persistence.search.legacy import copy_legacy_chunks
+from heymoa.infrastructure.persistence.engine import create_engine
 from heymoa.infrastructure.persistence.turn_stream import ValkeyTurnStream
 from heymoa.infrastructure.policies.loading import Policies, load_policies
-from heymoa.infrastructure.workers.candidate_feed import CandidateFeedWorker
 from heymoa.infrastructure.workers.live_dispatch import LiveDispatchWorker
+from heymoa.infrastructure.workers.proposal_changes import ProposalChangeWorker
 
 __all__ = ["Container", "Settings", "container"]
 
-type _Worker = LiveDispatchWorker | CandidateFeedWorker
+type _Worker = LiveDispatchWorker | ProposalChangeWorker
 
 logger = logging.getLogger(__name__)
 
@@ -126,7 +125,6 @@ async def container(
         checkpointer = create_checkpointer(pool)
         # checkpoint 테이블을 만듭니다. 안 부르면 첫 채팅 요청에서 죽습니다.
         await checkpointer.setup()
-        await _catch_up_legacy_chunks(engine)
         logger.info("조립을 마쳤습니다: db=%s", build_host_of(resolved.database.url))
         tokenizer = TiktokenCodec()
         await _verify_standard(resolved, policy)
@@ -138,7 +136,7 @@ async def container(
             lambda: live_dispatch(policy, engine, server, assembled.context_classifier, tokenizer),
         )
         feed = _start_live_dispatch(
-            resolved.runtime, lambda: candidate_feed(resolved, policy, engine, server)
+            resolved.runtime, lambda: proposal_changes(resolved, policy, engine, server)
         )
         yield assembled
     finally:
@@ -150,18 +148,6 @@ async def container(
         await stream.aclose()
         await pool.close()
         await engine.dispose()
-
-
-async def _catch_up_legacy_chunks(engine: AsyncEngine) -> None:
-    """교체 창에 옛 컨테이너가 쓴 chunk 를 따라잡습니다.
-
-    **기동을 막지 않습니다.** 파생 색인이라 실패해도 다음 기동이 다시 시도하고, 그
-    사이에 잃는 것은 옛 회의의 검색 결과뿐입니다. 여기서 죽으면 배포가 통째로 섭니다.
-    """
-    try:
-        await copy_legacy_chunks(create_session_factory(engine))
-    except Exception:  # noqa: BLE001
-        logger.exception("옛 임베딩 표의 조각을 못 옮겼습니다")
 
 
 def _start_prompt_audit(
@@ -263,7 +249,8 @@ def _assemble(
             models,
             prompts,
             policies.live.context,
-            build_context_index(settings, policies, engine),
+            build_proposal_index(settings, policies, engine),
+            window_lines=policies.live.max_context_segments,
             tokenizer=tokenizer,
             callbacks=tracing,
             vectors=QueryVectors(build_live_embeddings(settings, policies)),

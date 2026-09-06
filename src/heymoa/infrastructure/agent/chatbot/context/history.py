@@ -1,6 +1,6 @@
 """이력을 모델에게 넘기기 전에 접습니다.
 
-`agent-design.md`의 세 겹 중 뒤 둘입니다. 첫 겹은 `tool_output.normalize`가 상태에
+`agent-design.md`의 세 겹 중 뒤 둘입니다. 첫 겹은 `tool_output.normalize_output`가 상태에
 넣기 전에 이미 잘랐습니다.
 
 **checkpoint는 안 건드립니다.** 접는 것은 이 호출에 실을 사본입니다. 상태를 접으면
@@ -12,9 +12,9 @@ from typing import Any
 
 from langchain_core.messages import AnyMessage, HumanMessage, SystemMessage, ToolMessage
 
-from heymoa.infrastructure.agent.chatbot.text import text_of
+from heymoa.infrastructure.agent.chatbot.visible_text import to_visible_text
 
-__all__ = ["ABORTED", "fold"]
+__all__ = ["ABORTED", "fold_history"]
 
 ABORTED = "(이 도구는 실행되지 않았습니다. 앞선 대화가 중간에 끊겼습니다)"
 """답 없는 `tool_call`에 채워 넣는 답입니다.
@@ -32,7 +32,9 @@ DEMOTED = "({tool} 결과는 오래돼서 접었습니다. 필요하면 다시 �
 FOLDED = "(앞선 대화 {count}개는 길어서 접었습니다. 이어지는 내용만 남겼습니다)"
 
 
-def fold(messages: Sequence[AnyMessage], *, intact_turns: int, max_chars: int) -> list[AnyMessage]:
+def fold_history(
+    messages: Sequence[AnyMessage], *, intact_turns: int, max_chars: int
+) -> list[AnyMessage]:
     """이 호출에 실을 이력입니다. 원본은 안 바뀝니다.
 
     **고치는 것이 접는 것보다 먼저입니다.** 채워 넣은 답도 접기 대상이어야 예산 계산이
@@ -41,10 +43,12 @@ def fold(messages: Sequence[AnyMessage], *, intact_turns: int, max_chars: int) -
     **예산은 부르는 쪽이 줍니다.** 기본값을 두면 `profiles.yml` 의 `limits.history` 와
     정본이 둘이 되어, 한쪽만 고친 배포가 조용히 옛 값으로 돕니다.
     """
-    return _summarize(_demote(_answered(messages), intact_turns), max_chars)
+    return _fold_to_budget(
+        _demote_old_results(_with_missing_answers(messages), intact_turns), max_chars
+    )
 
 
-def _answered(messages: Sequence[AnyMessage]) -> list[AnyMessage]:
+def _with_missing_answers(messages: Sequence[AnyMessage]) -> list[AnyMessage]:
     """답 없는 `tool_call`마다 답을 채웁니다. 이유는 `ABORTED`에 있습니다.
 
     **답을 자리로 짝짓습니다.** 이력 전체에서 `tool_call_id`를 모아 두면, 같은 id가
@@ -69,11 +73,11 @@ def _answered(messages: Sequence[AnyMessage]) -> list[AnyMessage]:
             block.append(following)
             index += 1
         answered.extend(block)
-        answered.extend(_missing(calls, {item.tool_call_id for item in block}))
+        answered.extend(_missing_answers(calls, {item.tool_call_id for item in block}))
     return answered
 
 
-def _missing(calls: Sequence[Any], responded: set[str]) -> Iterator[ToolMessage]:
+def _missing_answers(calls: Sequence[Any], responded: set[str]) -> Iterator[ToolMessage]:
     for call in calls:
         call_id = str(call.get("id") or "")
         if call_id and call_id not in responded:
@@ -82,7 +86,7 @@ def _missing(calls: Sequence[Any], responded: set[str]) -> Iterator[ToolMessage]
             )
 
 
-def _demote(messages: Sequence[AnyMessage], intact_turns: int) -> list[AnyMessage]:
+def _demote_old_results(messages: Sequence[AnyMessage], intact_turns: int) -> list[AnyMessage]:
     """최근 `intact_turns`개 턴의 도구 결과만 온전히 남깁니다.
 
     **경계를 개수가 아니라 턴으로 잡습니다.** 도구 결과를 뒤에서 세면 이번 턴이 도구를
@@ -92,7 +96,7 @@ def _demote(messages: Sequence[AnyMessage], intact_turns: int) -> list[AnyMessag
     """
     boundary = _turn_start(messages, intact_turns)
     return [
-        _one_line(message) if index < boundary and isinstance(message, ToolMessage) else message
+        _demoted_line(message) if index < boundary and isinstance(message, ToolMessage) else message
         for index, message in enumerate(messages)
     ]
 
@@ -108,7 +112,7 @@ def _turn_start(messages: Sequence[AnyMessage], intact_turns: int) -> int:
     return starts[-intact_turns]
 
 
-def _one_line(message: ToolMessage) -> ToolMessage:
+def _demoted_line(message: ToolMessage) -> ToolMessage:
     """같은 `tool_call_id`를 지킵니다. 지우면 대응 없는 `tool_call`이 남습니다."""
     return ToolMessage(
         content=DEMOTED.format(tool=message.name or "도구"),
@@ -118,22 +122,22 @@ def _one_line(message: ToolMessage) -> ToolMessage:
     )
 
 
-def _summarize(messages: list[AnyMessage], max_chars: int) -> list[AnyMessage]:
+def _fold_to_budget(messages: list[AnyMessage], max_chars: int) -> list[AnyMessage]:
     """앞에서부터 접어서 문턱 아래로 내립니다.
 
     **자르는 자리를 사용자 발화로 맞춥니다.** 도구 결과 중간에서 자르면 대응 없는
     `tool_call`이 남아 다음 모델 호출이 400으로 죽습니다.
     """
-    if _size(messages) <= max_chars:
+    if _text_size(messages) <= max_chars:
         return messages
-    for cut in _boundaries(messages):
+    for cut in _cut_points(messages):
         tail = messages[cut:]
-        if _size(tail) <= max_chars:
+        if _text_size(tail) <= max_chars:
             return [SystemMessage(FOLDED.format(count=cut)), *tail]
     return messages
 
 
-def _boundaries(messages: Sequence[AnyMessage]) -> list[int]:
+def _cut_points(messages: Sequence[AnyMessage]) -> list[int]:
     """자를 수 있는 자리입니다. 도구 호출 사슬을 끊지 않는 지점만 고릅니다."""
     return [
         index
@@ -146,11 +150,11 @@ def _has_calls(message: AnyMessage) -> bool:
     return bool(getattr(message, "tool_calls", None))
 
 
-def _size(messages: Sequence[AnyMessage]) -> int:
+def _text_size(messages: Sequence[AnyMessage]) -> int:
     """모델에게 실제로 실릴 텍스트만 셉니다.
 
     답이 블록 목록으로 올 때 통째로 문자열로 찍으면 JSON 껍데기와 추론 블록까지
     예산에 들어갑니다. 그러면 실제 대화보다 훨씬 일찍 앞부분을 접는데, 로그에는
     아무것도 안 남고 답 품질만 떨어집니다.
     """
-    return sum(len(text_of(message.content)) for message in messages)
+    return sum(len(to_visible_text(message.content)) for message in messages)

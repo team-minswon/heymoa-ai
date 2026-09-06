@@ -7,6 +7,7 @@ import httpx
 import openai
 import pytest
 
+from heymoa.application.identifiers.tsid import parse_tsid
 from heymoa.application.policies.sections import AnalysisPolicy
 from heymoa.domain.entities.transcript import Transcript, TranscriptSegment
 from heymoa.domain.exceptions import AnalysisFailedError, AnalysisTimeoutError
@@ -19,7 +20,7 @@ from tests.doubles.ports import Prompts
 TRANSCRIPT = Transcript(
     segments=(
         TranscriptSegment(
-            segment_id="01JSEG0000000",
+            segment_id=parse_tsid("01JSEG0000000"),
             text="배포 스크립트 고치자",
             start_ms=0,
             end_ms=1200,

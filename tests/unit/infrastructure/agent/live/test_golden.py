@@ -6,30 +6,23 @@ import pytest
 import yaml
 from langchain_core.language_models import BaseChatModel
 
-from heymoa.application.dto.live_context import (
-    CandidateHead,
+from heymoa.application.dto.live import (
+    Change,
+    Citation,
     ClassificationResult,
-    ClassificationSnapshot,
-    RenderedLine,
-    ShortlistedCandidate,
-    TranscriptSegment,
+    LiveSnapshot,
+    ModelInput,
+    Proposal,
+    Utterance,
 )
 from heymoa.application.identifiers.tsid import parse_tsid
 from heymoa.application.interfaces.live.tokenizer import TokenCodec
 from heymoa.application.policies.classification import ClassificationPolicy
 from heymoa.application.policies.nodes import Effort, NodeSpec
-from heymoa.domain.value_objects.live_context import (
-    CandidateKind,
-    CandidateStatus,
-    CloseReason,
-    DropReason,
-    EvidenceRole,
-    LineSource,
-    Operation,
-    SelectionChannel,
-)
+from heymoa.domain.value_objects.change import DropReason
+from heymoa.domain.value_objects.proposal import ProposalKind
 from heymoa.infrastructure.agent.live.classifier import LiveContextClassifier
-from heymoa.infrastructure.agent.live.contract.output import RawOutput
+from heymoa.infrastructure.agent.live.model_io.output import RawOutput
 from heymoa.infrastructure.llm.prompts import StaticPrompts
 from tests.doubles.ports import SnapshotShortlistIndex
 
@@ -58,6 +51,9 @@ REQUIRED_CASE_NAMES = {
     "rationale_and_insight_are_separate_units",
     "four_facets_do_not_partially_resolve",
     "evidence_overflow_does_not_resolve",
+    "window_reference_is_references_only",
+    "references_trimmed_over_cap",
+    "retraction_with_reference",
 }
 """`capacity_semantic_unit_limit`이 빠져 있습니다. wire 1칸에 의미 단위 여럿을 싣던
 `RESOLVE`가 사라져서, 통일 shape에서는 `SEMANTIC_UNIT_LIMIT` drop에 도달할 수 없습니다.
@@ -142,13 +138,19 @@ def test_golden_fixture는_placeholder가_아닌_self_contained명제를_쓴다(
     assert not [content for content in contents if placeholders.match(content)]
 
 
+def test_golden_fixture는_INVALID_LINE_SOURCE를_한_건도_내지_않는다() -> None:
+    """앞 맥락 번호에는 role 을 붙일 문법이 없으니 이 사유는 나올 자리가 없습니다."""
+    reasons = {drop["reason"] for case in _cases() for drop in case["expected"]["drops"]}
+
+    assert DropReason.INVALID_LINE_SOURCE.value not in reasons
+
+
 def test_golden_fixture의_batch_input도_의미있는_합성발화다() -> None:
     generic = {"현재 합성 발화", "이전 합성 발화"}
 
     assert all(not (set(case["context"]["batchTexts"]) & generic) for case in _cases())
     assert all(
-        [item["text"] for item in case["snapshot"]["beforeSequence"]]
-        == case["context"]["windowTexts"]
+        [item["text"] for item in case["snapshot"]["window"]] == case["context"]["windowTexts"]
         for case in _cases()
     )
     assert all(
@@ -174,10 +176,10 @@ def test_golden_fixture의_no_delta와_result는_모호하지_않다() -> None:
     resolved = cases["question_resolution"]["rawOutput"]["creates"][0]
     assert "결제 API" in resolved["content"]
     for name in ("bare_backchannel", "non_durable_backchannel"):
-        question = cases[name]["snapshot"]["candidates"][1]["content"]
+        question = cases[name]["snapshot"]["proposals"][1]["content"]
         assert "누구" in question
     rationale = cases["rationale_without_durable_object"]
-    assert rationale["snapshot"]["beforeSequence"][0]["text"]
+    assert rationale["snapshot"]["window"][0]["text"]
     assert "이유" in rationale["snapshot"]["batch"][0]["text"]
     overflow = cases["evidence_overflow_does_not_resolve"]["rawOutput"]["creates"]
     assert len(overflow) == 5
@@ -188,9 +190,9 @@ def test_golden_fixture의_문맥참조와_question_scope가_실제입력에_맞
     cases = {case["name"]: case for case in _cases()}
 
     for name in ("omitted_subject", "added_condition"):
-        assert "결제 API" in cases[name]["snapshot"]["beforeSequence"][0]["text"]
+        assert "결제 API" in cases[name]["snapshot"]["window"][0]["text"]
         assert "결제 API" in cases[name]["rawOutput"]["updates"][0]["content"]
-    question = cases["question_resolution"]["snapshot"]["candidates"][1]["content"]
+    question = cases["question_resolution"]["snapshot"]["proposals"][1]["content"]
     assert "결제 API" in question
     reaffirm = cases["explicit_reaffirmation"]["rawOutput"]["updates"][0]
     assert reaffirm["mode"] == "CONFIRM", "재확인은 후보를 바꾸지 않는다"
@@ -205,16 +207,16 @@ def test_golden_fixture의_정정과_question_target이_의미계약에_맞는�
     assert cases["omitted_subject"]["rawOutput"]["updates"][0]["mode"] == "REPLACE"
 
     numeric = cases["numeric_correction"]
-    assert numeric["snapshot"]["candidates"][0]["kind"] == "STATUS_REPORT"
+    assert numeric["snapshot"]["proposals"][0]["kind"] == "STATUS_REPORT"
     numeric_proposition = numeric["rawOutput"]["updates"][0]
     assert "REFUTES" in {item["role"] for item in numeric_proposition["evidence"]}
 
     blocker = cases["blocker_question_resolution"]
-    assert "blocker" in blocker["snapshot"]["candidates"][1]["content"]
+    assert "blocker" in blocker["snapshot"]["proposals"][1]["content"]
     assert blocker["rawOutput"]["creates"][0]["answers"] == 2
 
     agenda = cases["next_agenda_question_resolution"]
-    assert "다음" in agenda["snapshot"]["candidates"][1]["content"]
+    assert "다음" in agenda["snapshot"]["proposals"][1]["content"]
     assert agenda["rawOutput"]["creates"][0]["answers"] == 2
 
 
@@ -227,8 +229,7 @@ async def test_live_context_golden_case(case: dict[str, Any]) -> None:
     expected = case["expected"]
     assert model.calls == 1
     assert model.structured_options[0]["method"] == "json_schema"
-    assert [_line(line) for line in case["context"]["lineMap"]] == list(result.line_map)
-    assert [_delta(delta) for delta in result.deltas] == expected["deltas"]
+    assert [_delta(change, result.model_input) for change in result.changes] == expected["deltas"]
     assert [_drop(drop) for drop in result.drops] == expected["drops"]
     assert result.raw_delta_count == expected["rawDeltaCount"]
     assert result.semantic_unit_count == expected["semanticUnitCount"]
@@ -236,8 +237,8 @@ async def test_live_context_golden_case(case: dict[str, Any]) -> None:
     assert result.raw_delta_saturated is expected["rawDeltaSaturated"]
     assert result.semantic_unit_saturated is expected["semanticUnitSaturated"]
 
-    operations = {_operation(delta) for delta in result.deltas}
-    kinds = _kinds(result.deltas)
+    operations = {change.operation.value for change in result.changes}
+    kinds = _kinds(result.changes)
     assert not (operations & set(expected.get("forbiddenOperations", [])))
     assert not (kinds & set(expected.get("forbiddenKinds", [])))
     if expected.get("expectedQuestionStatus") == "OPEN":
@@ -264,56 +265,37 @@ async def test_golden_fixture의_shortlist가_현재_retriever와_같다() -> No
     """
     for case in _cases():
         result = await _classify(case)
-        assert _shortlist_literal(case["shortlist"]) == list(result.shortlist), case["name"]
+        assert _shortlist_literal(case["shortlist"]) == _shortlist(result, case), case["name"]
 
 
-def _snapshot(raw: dict[str, Any]) -> ClassificationSnapshot:
-    return ClassificationSnapshot(
-        snapshot_key=raw["snapshotKey"],
+def _snapshot(raw: dict[str, Any]) -> LiveSnapshot:
+    return LiveSnapshot(
         note_id=parse_tsid(raw["noteId"]),
         meeting_ended=raw["meetingEnded"],
         max_sequence=raw["maxSequence"],
         boundary_sequence=raw["boundarySequence"],
         from_sequence=raw["fromSequence"],
         to_sequence=raw["toSequence"],
-        batch=tuple(_segment(segment) for segment in raw["batch"]),
-        context_from_sequence=(
-            raw["beforeSequence"][0]["sequence"] if raw["beforeSequence"] else None
-        ),
-        before_sequence=tuple(_segment(segment) for segment in raw["beforeSequence"]),
-        candidates=tuple(_candidate(candidate) for candidate in raw["candidates"]),
+        context_from_sequence=raw["window"][0]["sequence"] if raw["window"] else None,
+        window=tuple(_utterance(item) for item in raw["window"]),
+        batch=tuple(_utterance(item) for item in raw["batch"]),
+        proposals=tuple(_proposal(item) for item in raw["proposals"]),
     )
 
 
-def _segment(raw: dict[str, Any]) -> TranscriptSegment:
-    return TranscriptSegment(parse_tsid(raw["segmentId"]), raw["sequence"], raw["text"])
+def _utterance(raw: dict[str, Any]) -> Utterance:
+    return Utterance(parse_tsid(raw["segmentId"]), raw["sequence"], raw["text"], None)
 
 
-def _candidate(raw: dict[str, Any]) -> CandidateHead:
-    close_reason = raw["closeReason"]
-    return CandidateHead(
-        candidate_id=parse_tsid(raw["candidateId"]),
-        ordinal=raw["ordinal"],
+def _proposal(raw: dict[str, Any]) -> Proposal:
+    return Proposal(
+        id=parse_tsid(raw["id"]),
         revision=raw["revision"],
-        kind=CandidateKind(raw["kind"]),
-        status=CandidateStatus(raw["status"]),
-        close_reason=None if close_reason is None else CloseReason(close_reason),
+        kind=ProposalKind(raw["kind"]),
         content=raw["content"],
+        closed=raw["closed"],
         created_sequence=raw["createdSequence"],
         last_evidence_sequence=raw["lastEvidenceSequence"],
-        ai_semantic_revision_count=raw["aiSemanticRevisionCount"],
-    )
-
-
-def _line(raw: dict[str, Any]) -> RenderedLine:
-    return RenderedLine(
-        line=raw["line"],
-        source=LineSource(raw["source"]),
-        segment_id=parse_tsid(raw["segmentId"]),
-        sequence=raw["sequence"],
-        start_offset=raw["startOffset"],
-        end_offset=raw["endOffset"],
-        rendered_text_hash=raw["renderedTextHash"],
     )
 
 
@@ -327,96 +309,85 @@ async def _classify(
         StaticPrompts({POLICY.prompt: "golden prompt"}),
         GoldenTokenizer(),
         POLICY,
-        index=SnapshotShortlistIndex(_snapshot(case["snapshot"]).candidates),
+        index=SnapshotShortlistIndex(_snapshot(case["snapshot"]).proposals),
     )
     return await classifier.classify(_snapshot(case["snapshot"]), run_key="0K9GVJT2C4Q2E")
 
 
-def _shortlist_literal(raw: list[dict[str, Any]]) -> list[ShortlistedCandidate]:
+def _shortlist_literal(raw: list[dict[str, Any]]) -> list[tuple[int, str, str]]:
+    return [(item["ordinal"], item["candidateId"], item["channel"]) for item in raw]
+
+
+def _shortlist(result: ClassificationResult, case: dict[str, Any]) -> list[tuple[int, str, str]]:
+    ordinals = {item["id"]: number for number, item in enumerate(case["snapshot"]["proposals"], 1)}
     return [
-        ShortlistedCandidate(
-            item["ordinal"],
-            parse_tsid(item["candidateId"]),
-            SelectionChannel(item["channel"]),
-        )
-        for item in raw
+        (ordinals[item.proposal.id.to_string()], item.proposal.id.to_string(), item.channel.value)
+        for item in result.model_input.proposals
     ]
 
 
-def _delta(delta: object) -> dict[str, Any]:
-    value = cast(Any, delta)
-    operation = _operation(delta)
-    common: dict[str, Any] = {
-        "operation": operation,
-        "outputOrdinal": value.output_ordinal,
-    }
-    if operation == "CREATE":
+def _delta(change: Change, model_input: ModelInput) -> dict[str, Any]:
+    """변경을 골든이 적어 둔 옛 wire 모양으로 폅니다. fixture 를 다시 찍지 않기 위한 번역입니다."""
+    operation = change.operation.value
+    common: dict[str, Any] = {"operation": operation, "outputOrdinal": change.output_ordinal}
+    if change.target is None:
+        assert change.kind is not None
         common.update(
             {
-                "resultKind": value.result_kind.value,
-                "content": value.content,
-                "evidence": _evidence(value.evidence),
-                "contextAnchors": _anchors(value.context_anchors),
+                "resultKind": change.kind.value,
+                "content": change.content,
+                "evidence": _evidence(change.citations, model_input),
+                "contextAnchors": [],
             }
         )
         return common
     common.update(
         {
-            "targetCandidateId": value.target_candidate_id.to_string(),
-            "expectedTargetRevision": value.expected_target_revision,
+            "targetCandidateId": change.target.id.to_string(),
+            "expectedTargetRevision": change.target.revision,
         }
     )
     if operation in {"AMEND", "CORRECT"}:
-        common["content"] = value.content
+        common["content"] = change.content
     if operation == "RESOLVE":
         common["results"] = [
             {
                 "resultOrdinal": item.result_ordinal,
-                "resultKind": item.result_kind.value,
+                "resultKind": item.kind.value,
                 "content": item.content,
-                "evidence": _evidence(item.evidence),
-                "contextAnchors": _anchors(item.context_anchors),
+                "evidence": _evidence(item.citations, model_input),
+                "contextAnchors": [],
             }
-            for item in value.results
+            for item in change.results
         ]
         return common
-    common.update(
-        {
-            "evidence": _evidence(value.evidence),
-            "contextAnchors": _anchors(value.context_anchors),
-        }
-    )
+    common.update({"evidence": _evidence(change.citations, model_input), "contextAnchors": []})
     return common
 
 
-def _operation(delta: object) -> str:
-    operation = cast(Any, delta).operation
-    return operation.value if isinstance(operation, Operation) else str(operation)
-
-
-def _kinds(deltas: tuple[object, ...]) -> set[str]:
+def _kinds(changes: tuple[Change, ...]) -> set[str]:
     kinds: set[str] = set()
-    for delta in deltas:
-        if hasattr(delta, "result_kind"):
-            kinds.add(delta.result_kind.value)
-        if hasattr(delta, "results"):
-            kinds.update(item.result_kind.value for item in delta.results)
+    for change in changes:
+        if change.kind is not None:
+            kinds.add(change.kind.value)
+        kinds.update(item.kind.value for item in change.results)
     return kinds
 
 
-def _evidence(items: tuple[Any, ...]) -> list[dict[str, Any]]:
+def _evidence(items: tuple[Citation, ...], model_input: ModelInput) -> list[dict[str, Any]]:
+    """옛 골든의 줄 번호는 앞 맥락과 이번 발화를 한 번호 공간으로 셌습니다."""
+    lines = {
+        (u.segment_id.to_string(), u.sequence): number
+        for number, u in enumerate((*model_input.window, *model_input.batch), start=1)
+    }
     return [
         {
-            "role": item.role.value if isinstance(item.role, EvidenceRole) else str(item.role),
-            "line": item.line.line,
-            "segmentId": item.line.segment_id.to_string(),
+            "role": item.role.value,
+            "line": lines[(item.utterance.segment_id.to_string(), item.utterance.sequence)],
+            "segmentId": item.utterance.segment_id.to_string(),
         }
         for item in items
     ]
-
-
-def _anchors(items: tuple[RenderedLine, ...]) -> list[dict[str, Any]]:
-    return [{"line": item.line, "segmentId": item.segment_id.to_string()} for item in items]
 
 
 def _drop(drop: object) -> dict[str, Any]:

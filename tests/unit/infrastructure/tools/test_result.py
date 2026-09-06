@@ -6,38 +6,38 @@
 from langchain_core.messages import ToolMessage
 from langgraph.checkpoint.serde.jsonplus import JsonPlusSerializer
 
-from heymoa.infrastructure.tools.result import ToolResult, failure, success
+from heymoa.infrastructure.tools.result import ToolResult, failed_with, succeeded_with
 
 
 def test_성공은_실패가_아니다() -> None:
-    _, result = success("APP-1 이슈를 만들었습니다")
+    _, result = succeeded_with("APP-1 이슈를 만들었습니다")
 
     assert not result.failed
 
 
 def test_실패는_실패다() -> None:
-    _, result = failure("이슈를 만들지 못했습니다")
+    _, result = failed_with("이슈를 만들지 못했습니다")
 
     assert result.failed
 
 
 def test_모델은_깨끗한_문구만_본다() -> None:
     """실패 표시를 문자열에 섞으면 모델이 그것을 답에 옮겨 적습니다."""
-    content, _ = failure("이슈를 만들지 못했습니다")
+    content, _ = failed_with("이슈를 만들지 못했습니다")
 
     assert content == "이슈를 만들지 못했습니다"
 
 
 def test_링크는_도구가_정한다() -> None:
     """본문에서 추측하면 조회 결과에 섞인 남의 링크를 집습니다."""
-    _, result = success("- APP-1 배포 수정 (Todo) http://x/1")
+    _, result = succeeded_with("- APP-1 배포 수정 (Todo) http://x/1")
 
     assert result.url is None
 
 
 def _round_tripped() -> object:
     """checkpoint에 넣었다 뺀 artifact입니다. `ToolMessage`에 실려서 dict가 됩니다."""
-    content, artifact = failure("이슈를 만들지 못했습니다")
+    content, artifact = failed_with("이슈를 만들지 못했습니다")
     message = ToolMessage(content=content, tool_call_id="c1", artifact=artifact)
     serializer = JsonPlusSerializer()
     return serializer.loads_typed(serializer.dumps_typed([message]))[0].artifact
@@ -45,11 +45,11 @@ def _round_tripped() -> object:
 
 def test_dict가_돼도_실패를_읽는다() -> None:
     """**`isinstance`만 보면** 재개된 대화에서 실패한 도구가 조용히 성공으로 보입니다."""
-    restored = ToolResult.of(_round_tripped())
+    restored = ToolResult.from_artifact(_round_tripped())
 
     assert restored is not None and restored.failed
 
 
 def test_남의_artifact는_우리_것이_아니다() -> None:
     """도구가 artifact를 안 실었거나 다른 규약으로 실은 경우입니다."""
-    assert ToolResult.of({"무관한": "값"}) is None
+    assert ToolResult.from_artifact({"무관한": "값"}) is None

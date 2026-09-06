@@ -15,7 +15,7 @@ from heymoa.infrastructure.agent.chatbot.orchestrator.routing import route, rout
 
 
 def _branch(name: str, owns: str) -> Branch:
-    return Branch(name=name, graph=object(), claims=lambda call: call.get("name") == owns)
+    return Branch(name=name, graph=object(), claims_call=lambda call: call.get("name") == owns)
 
 
 def _state(*names: str) -> dict[str, object]:
@@ -25,7 +25,7 @@ def _state(*names: str) -> dict[str, object]:
 
 SEARCH = _branch("direct_tools", "transcripts_search")
 LINEAR = _branch("handoff_linear", "handoff_linear")
-REFUSAL = Branch(name="refusal", graph=object(), claims=lambda call: False)
+REFUSAL = Branch(name="refusal", graph=object(), claims_call=lambda call: False)
 
 
 def test_도구를_안_부르면_그게_답이다() -> None:
@@ -71,5 +71,5 @@ def test_인자가_틀린_핸드오프는_그_갈래가_안_맡는다() -> None:
         args = call.get("args")
         return call.get("name") == "handoff_linear" and isinstance(args, dict) and bool(args)
 
-    picky = Branch(name="handoff_linear", graph=object(), claims=strict)
+    picky = Branch(name="handoff_linear", graph=object(), claims_call=strict)
     assert route(_state("handoff_linear"), [picky], REFUSAL) == "refusal"  # type: ignore[arg-type]

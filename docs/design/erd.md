@@ -94,6 +94,7 @@ lane의 전사에는 sequence 자체가 없다.
 | `0007` | `transcript_embeddings.text`에 trigram GIN | APP-263 |
 | `0008` | `live_context_progress` · `live_context_attempts` | APP-466 |
 | `0009` | `transcript_units` · `candidate_index` · 피드 소비 상태(`feed_cursor`·`feed_stopped`). 옛 chunk를 복사 이관 | APP-514 |
+| `0013` | `live_context_attempts.record` jsonb. 주기마다 모델 입력의 번호 표와 변경·탈락(`CycleRecord`, `schema_version`) | APP-540 |
 
 `0001`은 되돌리지 않는다. 확장을 지우면 그걸 쓰는 다른 스키마까지 깨진다.
 

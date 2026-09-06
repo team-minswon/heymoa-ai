@@ -17,8 +17,9 @@ CONTRACT = "contracts/specs/openapi3-server.yml"
 CALLED_PATHS = (
     "/internal/v1/notes/transcript-cursors",
     "/internal/v1/notes/{noteId}/transcript",
-    "/internal/v1/notes/{noteId}/classification-snapshot",
-    "/internal/v1/notes/{noteId}/classification-runs/{runKey}",
+    "/internal/v1/notes/{noteId}/transcript-analysis-snapshot",
+    "/internal/v1/notes/{noteId}/transcript-analysis-runs/{runId}",
+    "/internal/v1/notes/{noteId}/proposal-changes",
     "/internal/v1/callbacks/analyses/{analysisId}",
     "/internal/v1/notes/{noteId}/context",
     "/internal/v1/workspaces/{workspaceId}/notes",
@@ -55,7 +56,7 @@ def test_전사_조회는_after와_limit을_받는다() -> None:
 
 
 def test_snapshot은_afterSequence와_toSequence를_받는다() -> None:
-    operation = _paths()["/internal/v1/notes/{noteId}/classification-snapshot"]["get"]
+    operation = _paths()["/internal/v1/notes/{noteId}/transcript-analysis-snapshot"]["get"]
     names = {parameter["name"] for parameter in operation.get("parameters", ())}
 
     assert {"afterSequence", "toSequence"} <= names
@@ -63,6 +64,13 @@ def test_snapshot은_afterSequence와_toSequence를_받는다() -> None:
 
 def test_분류_결과_적용은_PUT이고_회수는_GET이다() -> None:
     """적용과 회수가 같은 경로를 메서드로 가릅니다. 하나가 바뀌면 재시도가 통째로 막힙니다."""
-    operation = _paths()["/internal/v1/notes/{noteId}/classification-runs/{runKey}"]
+    operation = _paths()["/internal/v1/notes/{noteId}/transcript-analysis-runs/{runId}"]
 
     assert {"put", "get"} <= set(operation)
+
+
+def test_명제_변경_피드는_since와_limit을_받는다() -> None:
+    operation = _paths()["/internal/v1/notes/{noteId}/proposal-changes"]["get"]
+    names = {parameter["name"] for parameter in operation.get("parameters", ())}
+
+    assert {"since", "limit"} <= names

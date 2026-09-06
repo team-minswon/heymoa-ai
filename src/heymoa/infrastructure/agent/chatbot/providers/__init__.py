@@ -9,16 +9,16 @@ from collections.abc import Awaitable, Callable
 from langchain_core.language_models import BaseChatModel
 
 from heymoa.application.policies.chat import ProviderSpec
-from heymoa.infrastructure.agent.chatbot.providers.loop import ProviderGraph, build_loop
+from heymoa.infrastructure.agent.chatbot.providers.loop import ProviderGraph, build_provider_loop
 from heymoa.infrastructure.agent.chatbot.providers.nodes.routing import MODEL, TOOLS
 from heymoa.infrastructure.agent.chatbot.providers.registry import guard_for
 from heymoa.infrastructure.llm.prompts import PromptSource
 from heymoa.infrastructure.tools.catalog import ToolCatalog, ToolDeps
 
-__all__ = ["MODEL", "TOOLS", "ProviderGraph", "build"]
+__all__ = ["MODEL", "TOOLS", "ProviderGraph", "build_provider_graph"]
 
 
-def build(
+def build_provider_graph(
     name: str,
     spec: ProviderSpec,
     model: BaseChatModel,
@@ -27,4 +27,4 @@ def build(
     deps: ToolDeps,
     rejection: Callable[[], Awaitable[str]],
 ) -> ProviderGraph:
-    return build_loop(spec, model, prompts, catalog, deps, rejection, guard_for(name))
+    return build_provider_loop(spec, model, prompts, catalog, deps, rejection, guard_for(name))

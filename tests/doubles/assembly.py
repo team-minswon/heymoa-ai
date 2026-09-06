@@ -63,6 +63,8 @@ class FakeEmbeddings:
     "결제"가 든 텍스트만 첫 차원을 1로 둬서 검색이 그것을 위로 올립니다.
     """
 
+    model = "fake-embedding"
+
     def __init__(self) -> None:
         self.batches: list[list[str]] = []
         """부른 횟수를 봅니다. 빈 배치도 과금 대상이라 안 부르는 것이 규칙입니다."""

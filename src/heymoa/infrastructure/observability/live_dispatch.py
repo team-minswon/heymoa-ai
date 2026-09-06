@@ -3,7 +3,7 @@ import logging
 from opentelemetry import metrics
 from opentelemetry.metrics import Meter
 
-from heymoa.application.services.live_dispatch.models import (
+from heymoa.application.services.live_dispatch.reports import (
     DispatchNoteReport,
     DispatchTickReport,
     ShortlistReport,
@@ -23,14 +23,15 @@ class LiveDispatchObserver:
             "heymoa.live_context.stage.duration", unit="ms"
         )
         self._shortlist = self._meter.create_counter("heymoa.live_context.shortlist")
-        self._stale = self._meter.create_counter("heymoa.live_context.shortlist_stale")
-        """색인이 snapshot 보다 낡아서 뺀 후보 수입니다.
+        self._unindexed = self._meter.create_counter("heymoa.live_context.shortlist_unindexed")
+        """색인이 아직 모르는 후보 수입니다. 검색 축 없이 식별자 축으로만 순위에 선 것입니다.
 
-        **상시로 뜨면 피드 주기를 줄여야 합니다.** 빠진 후보를 겨냥한 정정은 CREATE
-        중복으로 새로 서므로, 이 값이 곧 near-duplicate 의 선행 지표입니다."""
+        **상시로 뜨면 피드 주기를 줄여야 합니다.** 검색 축이 비면 지금 발화와 닮아서 뽑히는
+        길이 막혀 그 후보를 겨냥한 정정이 CREATE 중복으로 새로 서므로, 이 값이 곧
+        near-duplicate 의 선행 지표입니다."""
         self._repeated: tuple[str, int] = ("", 0)
 
-    def report(self, report: DispatchTickReport) -> None:
+    def report_tick(self, report: DispatchTickReport) -> None:
         try:
             self._report(report)
         except Exception as error:  # noqa: BLE001
@@ -59,10 +60,11 @@ class LiveDispatchObserver:
             logger.info(
                 "실시간 dispatch 결과: note_id=%s run_key=%s from_sequence=%s "
                 "to_sequence=%s gate=%s attempt_status=%s lane_status=%s "
-                "lock_missed=%s error_type=%s unit_record_error_type=%s batch_wait_ms=%s "
+                "lock_missed=%s error_type=%s unit_record_error_type=%s "
+                "cycle_record_error_type=%s batch_wait_ms=%s "
                 "segments_fetch_ms=%s snapshot_ms=%s model_ms=%s payload_prepare_ms=%s "
                 "prepared_persist_ms=%s apply_ms=%s unit_record_ms=%s recovery_ms=%s "
-                "total_ms=%s shortlist_size=%s shortlist_stale_excluded=%s "
+                "total_ms=%s shortlist_size=%s shortlist_unindexed=%s "
                 "shortlist_channels=%s",
                 note.note_id,
                 note.run_key or "none",
@@ -74,6 +76,7 @@ class LiveDispatchObserver:
                 note.lock_missed,
                 error_type or "none",
                 _observed(note.unit_record_error_type) or "none",
+                _observed(note.cycle_record_error_type) or "none",
                 _shown(note.timings.batch_wait_ms),
                 _shown(note.timings.segments_fetch_ms),
                 _shown(note.timings.snapshot_ms),
@@ -85,7 +88,7 @@ class LiveDispatchObserver:
                 _shown(note.timings.recovery_ms),
                 _shown(note.timings.total_ms),
                 _shown(None if note.shortlist is None else note.shortlist.size),
-                _shown(None if note.shortlist is None else note.shortlist.stale_excluded),
+                _shown(None if note.shortlist is None else note.shortlist.unindexed),
                 _channels(note.shortlist),
             )
             self._observe_shortlist(note.shortlist)
@@ -103,11 +106,11 @@ class LiveDispatchObserver:
         """**축별로 셉니다.** 총 개수만 보면 한 축이 죽은 것이 안 드러납니다."""
         if shortlist is None:
             return
-        self._stale.add(shortlist.stale_excluded)
+        self._unindexed.add(shortlist.unindexed)
         for channel, count in shortlist.channels:
             self._shortlist.add(count, {"channel": channel})
 
-    def failure(self, error: BaseException) -> None:
+    def report_failure(self, error: BaseException) -> None:
         """**지표는 매번, 로그는 처음과 회복 때만.**
 
         1초마다 도는 루프라 server 가 내려가 있으면 같은 줄이 하루 86,400개 쌓입니다.
@@ -149,6 +152,7 @@ def _idle(note: DispatchNoteReport) -> bool:
         and not note.lock_missed
         and note.error_type is None
         and note.unit_record_error_type is None
+        and note.cycle_record_error_type is None
         and note.shortlist is None
     )
 
@@ -163,6 +167,7 @@ def _note_attributes(note: DispatchNoteReport, error_type: str | None) -> dict[s
         # **기록 실패는 attempt 실패와 갈라 셉니다.** 색인이 못 쓴 것을
         # 분류 실패로 합치면 둘 중 어느 쪽이 도는지 대시보드가 못 가릅니다.
         "unit_record_error_type": _observed(note.unit_record_error_type) or "none",
+        "cycle_record_error_type": _observed(note.cycle_record_error_type) or "none",
     }
 
 

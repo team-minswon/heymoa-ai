@@ -19,14 +19,14 @@ from heymoa.application.interfaces.transcript_search import RetrievedHit, Transc
 from heymoa.domain.entities.chat import ChatTurn
 from heymoa.domain.value_objects.approval import ApprovalDecision
 from heymoa.domain.value_objects.search import NoteScope
-from heymoa.domain.value_objects.transcript_chunk import TranscriptChunk
+from heymoa.domain.value_objects.transcript_unit import TranscriptUnit
 from heymoa.infrastructure.agent.chatbot.providers.guard import allow_all
 from heymoa.infrastructure.agent.chatbot.providers.nodes.tools import NOT_ALLOWED, build_tools_node
 from heymoa.infrastructure.agent.chatbot.state import ProviderState
 from heymoa.infrastructure.observability import CHAT, TurnMetrics
 from heymoa.infrastructure.runtime import AgentContext
 from heymoa.infrastructure.tools.catalog import ToolCatalog, ToolDeps
-from heymoa.infrastructure.tools.result import ToolResult, success
+from heymoa.infrastructure.tools.result import ToolResult, succeeded_with
 from heymoa.infrastructure.tools.spec import ToolSpec
 from tests.factories.policies import RENDERING, transport
 
@@ -37,13 +37,13 @@ EXECUTED = "실행됐습니다"
 @tool("danger_write", response_format="content_and_artifact")
 def _danger_write(what: str) -> tuple[str, ToolResult]:
     """쓰기 도구입니다."""
-    return success(EXECUTED)
+    return succeeded_with(EXECUTED)
 
 
 @tool("safe_read", response_format="content_and_artifact")
 def _safe_read(what: str) -> tuple[str, ToolResult]:
     """읽기 도구입니다."""
-    return success(EXECUTED)
+    return succeeded_with(EXECUTED)
 
 
 def _catalog() -> ToolCatalog:
@@ -129,7 +129,7 @@ async def _run(
 class _NoSearch(TranscriptSearch):
     """검색 도구를 안 부르는 테스트라 빈 구현입니다."""
 
-    async def reindex(self, note_id: str, chunks: Sequence[TranscriptChunk]) -> None:
+    async def reindex(self, note_id: str, chunks: Sequence[TranscriptUnit]) -> None:
         return None
 
     async def find_similar(self, scope: NoteScope, query: str, limit: int) -> list[RetrievedHit]:

@@ -16,6 +16,7 @@ from typing import Any
 
 import pytest
 
+from heymoa.application.identifiers.tsid import parse_tsid
 from heymoa.application.interfaces.transcript_search import RetrievedHit
 from heymoa.application.services.transcript_indexing import TranscriptIndexingService
 from heymoa.domain.entities.transcript import Transcript, TranscriptSegment
@@ -72,7 +73,10 @@ class _Ranked:
 def _segments(lines: list[str]) -> tuple[TranscriptSegment, ...]:
     return tuple(
         TranscriptSegment(
-            segment_id=f"01JSEG{i:07d}", text=line, start_ms=i * 30_000, end_ms=i * 30_000 + 29_000
+            segment_id=parse_tsid(f"01JSEG{i:07d}"),
+            text=line,
+            start_ms=i * 30_000,
+            end_ms=i * 30_000 + 29_000,
         )
         for i, line in enumerate(lines)
     )
@@ -109,7 +113,9 @@ async def _embed_and_search(database_url: str) -> _Ranked:
             load_policies().indexing.max_chunk_size,
         )
         for note in [*CASES["notes"], *CASES["outsideNotes"]]:
-            await index(note["noteId"], Transcript(segments=_segments(note["segments"])))
+            await index.index_transcript(
+                note["noteId"], Transcript(segments=_segments(note["segments"]))
+            )
 
         inside: dict[str, list[str]] = {}
         boundary_all: list[str] = []

@@ -9,14 +9,14 @@ from heymoa.application.interfaces.live.errors import (
     LiveSnapshotStoppedError,
     LiveUnknownApplyResultError,
 )
-from heymoa.application.interfaces.live.payloads import ApplyPayloadCodec
+from heymoa.application.interfaces.live.payloads import ApplyRequestWriter
 from heymoa.application.interfaces.live.progress import LiveProgressRepository
 from heymoa.application.interfaces.live.runs import LiveRuns
 from heymoa.application.interfaces.live.source import LiveSource
 from heymoa.application.interfaces.live.tokenizer import TokenCodec
 
 __all__ = [
-    "ApplyPayloadCodec",
+    "ApplyRequestWriter",
     "ContextClassifier",
     "LiveAuthError",
     "LiveContextError",

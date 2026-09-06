@@ -20,7 +20,7 @@ from heymoa.infrastructure.agent.chatbot.state import AgentState
 from heymoa.infrastructure.llm.prompts import PromptSource
 from heymoa.infrastructure.runtime import AgentContext
 
-__all__ = ["MODEL", "AgentGraph", "OrchestratorGraph", "build"]
+__all__ = ["MODEL", "AgentGraph", "OrchestratorGraph", "build_orchestrator_graph"]
 
 MODEL = "orchestrate"
 
@@ -28,7 +28,7 @@ type OrchestratorGraph = StateGraph[AgentState, AgentContext, AgentState, AgentS
 type AgentGraph = CompiledStateGraph[AgentState, AgentContext, AgentState, AgentState]
 
 
-def build(
+def build_orchestrator_graph(
     profile: ResolvedProfile,
     model: BaseChatModel,
     prompts: PromptSource,

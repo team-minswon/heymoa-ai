@@ -1,14 +1,13 @@
 cases:
 - name: omitted_subject
   snapshot:
-    snapshotKey: aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
     noteId: 0HZX2K7M9Q4AF
     meetingEnded: false
     maxSequence: 2
-    boundarySequence:
+    boundarySequence: null
     fromSequence: 2
     toSequence: 2
-    beforeSequence:
+    window:
     - segmentId: 0HZX2K7M9Q4AH
       sequence: 1
       text: 결제 API는 목요일에 배포하기로 했습니다
@@ -16,57 +15,33 @@ cases:
     - segmentId: 0K9GVJT2C4Q0A
       sequence: 2
       text: 목요일이 아니라 금요일에 배포합니다
-    candidates:
-    - candidateId: 0K9GVJT2C4Q2B
-      ordinal: 1
+    proposals:
+    - id: 0K9GVJT2C4Q2B
       revision: 9
       kind: DECISION
-      status: OPEN
-      closeReason:
+      closed: false
       content: 목요일에 배포한다
       createdSequence: 1
       lastEvidenceSequence: 1
-      aiSemanticRevisionCount: 0
-    - candidateId: 0K9GVJT2C4Q2C
-      ordinal: 2
+    - id: 0K9GVJT2C4Q2C
       revision: 4
       kind: QUESTION
-      status: OPEN
-      closeReason:
+      closed: false
       content: 배포가 끝났나요?
       createdSequence: 1
       lastEvidenceSequence: 1
-      aiSemanticRevisionCount: 0
-    - candidateId: 0K9GVJT2C4Q2D
-      ordinal: 3
+    - id: 0K9GVJT2C4Q2D
       revision: 2
       kind: DECISION
-      status: CLOSED
-      closeReason: RETRACTED
+      closed: true
       content: 닫힌 결정
       createdSequence: 1
       lastEvidenceSequence: 1
-      aiSemanticRevisionCount: 0
   context:
     windowTexts:
     - 결제 API는 목요일에 배포하기로 했습니다
     batchTexts:
     - 목요일이 아니라 금요일에 배포합니다
-    lineMap:
-    - line: 1
-      source: WINDOW
-      segmentId: 0HZX2K7M9Q4AH
-      sequence: 1
-      startOffset: 0
-      endOffset: 23
-      renderedTextHash: 33710f9a71afd31d4acb60b88b1b8819b032140408556157d1b187c7519490f5
-    - line: 2
-      source: BATCH
-      segmentId: 0K9GVJT2C4Q0A
-      sequence: 2
-      startOffset: 0
-      endOffset: 19
-      renderedTextHash: 514259806ba235668eefdec4a677b0fd8ffee2b3283807c4a086004c394fb3a0
   shortlist:
   - ordinal: 1
     candidateId: 0K9GVJT2C4Q2B
@@ -89,6 +64,8 @@ cases:
         line: 1
       - role: REFUTES
         line: 1
+      references:
+      - line: 1
   expected:
     deltas:
     - operation: CORRECT
@@ -103,6 +80,9 @@ cases:
       - role: REFUTES
         line: 2
         segmentId: 0K9GVJT2C4Q0A
+      - role: REFERENCES
+        line: 1
+        segmentId: 0HZX2K7M9Q4AH
       contextAnchors: []
     drops: []
     rawDeltaCount: 1
@@ -112,14 +92,13 @@ cases:
     semanticUnitSaturated: false
 - name: numeric_correction
   snapshot:
-    snapshotKey: aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
     noteId: 0HZX2K7M9Q4AF
     meetingEnded: false
     maxSequence: 2
-    boundarySequence:
+    boundarySequence: null
     fromSequence: 2
     toSequence: 2
-    beforeSequence:
+    window:
     - segmentId: 0HZX2K7M9Q4AH
       sequence: 1
       text: 이전 합성 발화
@@ -127,57 +106,33 @@ cases:
     - segmentId: 0K9GVJT2C4Q0A
       sequence: 2
       text: 오류율은 5%가 아니라 2%입니다
-    candidates:
-    - candidateId: 0K9GVJT2C4Q2B
-      ordinal: 1
+    proposals:
+    - id: 0K9GVJT2C4Q2B
       revision: 9
       kind: STATUS_REPORT
-      status: OPEN
-      closeReason:
+      closed: false
       content: 오류율은 5%다
       createdSequence: 1
       lastEvidenceSequence: 1
-      aiSemanticRevisionCount: 0
-    - candidateId: 0K9GVJT2C4Q2C
-      ordinal: 2
+    - id: 0K9GVJT2C4Q2C
       revision: 4
       kind: QUESTION
-      status: OPEN
-      closeReason:
+      closed: false
       content: 배포가 끝났나요?
       createdSequence: 1
       lastEvidenceSequence: 1
-      aiSemanticRevisionCount: 0
-    - candidateId: 0K9GVJT2C4Q2D
-      ordinal: 3
+    - id: 0K9GVJT2C4Q2D
       revision: 2
       kind: DECISION
-      status: CLOSED
-      closeReason: RETRACTED
+      closed: true
       content: 닫힌 결정
       createdSequence: 1
       lastEvidenceSequence: 1
-      aiSemanticRevisionCount: 0
   context:
     windowTexts:
     - 이전 합성 발화
     batchTexts:
     - 오류율은 5%가 아니라 2%입니다
-    lineMap:
-    - line: 1
-      source: WINDOW
-      segmentId: 0HZX2K7M9Q4AH
-      sequence: 1
-      startOffset: 0
-      endOffset: 8
-      renderedTextHash: ed62af12e7f037a283a28e23017a94782e2a4b4e86fb551f754e7580335251a7
-    - line: 2
-      source: BATCH
-      segmentId: 0K9GVJT2C4Q0A
-      sequence: 2
-      startOffset: 0
-      endOffset: 18
-      renderedTextHash: 3e936625d9429801e125dc713e470976f7f82c1a2545c51795f1907e38bd4643
   shortlist:
   - ordinal: 1
     candidateId: 0K9GVJT2C4Q2B
@@ -200,6 +155,7 @@ cases:
         line: 1
       - role: REFUTES
         line: 1
+      references: []
   expected:
     deltas:
     - operation: CORRECT
@@ -223,14 +179,13 @@ cases:
     semanticUnitSaturated: false
 - name: added_condition
   snapshot:
-    snapshotKey: aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
     noteId: 0HZX2K7M9Q4AF
     meetingEnded: false
     maxSequence: 2
-    boundarySequence:
+    boundarySequence: null
     fromSequence: 2
     toSequence: 2
-    beforeSequence:
+    window:
     - segmentId: 0HZX2K7M9Q4AH
       sequence: 1
       text: 결제 API는 목요일에 배포하기로 했습니다
@@ -238,57 +193,33 @@ cases:
     - segmentId: 0K9GVJT2C4Q0A
       sequence: 2
       text: 보안팀 승인을 받으면 목요일에 배포합니다
-    candidates:
-    - candidateId: 0K9GVJT2C4Q2B
-      ordinal: 1
+    proposals:
+    - id: 0K9GVJT2C4Q2B
       revision: 9
       kind: DECISION
-      status: OPEN
-      closeReason:
+      closed: false
       content: 목요일에 배포한다
       createdSequence: 1
       lastEvidenceSequence: 1
-      aiSemanticRevisionCount: 0
-    - candidateId: 0K9GVJT2C4Q2C
-      ordinal: 2
+    - id: 0K9GVJT2C4Q2C
       revision: 4
       kind: QUESTION
-      status: OPEN
-      closeReason:
+      closed: false
       content: 배포가 끝났나요?
       createdSequence: 1
       lastEvidenceSequence: 1
-      aiSemanticRevisionCount: 0
-    - candidateId: 0K9GVJT2C4Q2D
-      ordinal: 3
+    - id: 0K9GVJT2C4Q2D
       revision: 2
       kind: DECISION
-      status: CLOSED
-      closeReason: RETRACTED
+      closed: true
       content: 닫힌 결정
       createdSequence: 1
       lastEvidenceSequence: 1
-      aiSemanticRevisionCount: 0
   context:
     windowTexts:
     - 결제 API는 목요일에 배포하기로 했습니다
     batchTexts:
     - 보안팀 승인을 받으면 목요일에 배포합니다
-    lineMap:
-    - line: 1
-      source: WINDOW
-      segmentId: 0HZX2K7M9Q4AH
-      sequence: 1
-      startOffset: 0
-      endOffset: 23
-      renderedTextHash: 33710f9a71afd31d4acb60b88b1b8819b032140408556157d1b187c7519490f5
-    - line: 2
-      source: BATCH
-      segmentId: 0K9GVJT2C4Q0A
-      sequence: 2
-      startOffset: 0
-      endOffset: 22
-      renderedTextHash: eee325c7c3c2f6da6381c2df5295c24539fb80fcdcca3b1544832a971d125796
   shortlist:
   - ordinal: 1
     candidateId: 0K9GVJT2C4Q2B
@@ -309,6 +240,8 @@ cases:
       evidence:
       - role: CONDITIONS
         line: 1
+      references:
+      - line: 1
   expected:
     deltas:
     - operation: AMEND
@@ -320,6 +253,9 @@ cases:
       - role: CONDITIONS
         line: 2
         segmentId: 0K9GVJT2C4Q0A
+      - role: REFERENCES
+        line: 1
+        segmentId: 0HZX2K7M9Q4AH
       contextAnchors: []
     drops: []
     rawDeltaCount: 1
@@ -329,14 +265,13 @@ cases:
     semanticUnitSaturated: false
 - name: retraction
   snapshot:
-    snapshotKey: aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
     noteId: 0HZX2K7M9Q4AF
     meetingEnded: false
     maxSequence: 2
-    boundarySequence:
+    boundarySequence: null
     fromSequence: 2
     toSequence: 2
-    beforeSequence:
+    window:
     - segmentId: 0HZX2K7M9Q4AH
       sequence: 1
       text: 이전 합성 발화
@@ -344,57 +279,33 @@ cases:
     - segmentId: 0K9GVJT2C4Q0A
       sequence: 2
       text: 목요일 배포 결정은 철회합니다
-    candidates:
-    - candidateId: 0K9GVJT2C4Q2B
-      ordinal: 1
+    proposals:
+    - id: 0K9GVJT2C4Q2B
       revision: 9
       kind: DECISION
-      status: OPEN
-      closeReason:
+      closed: false
       content: 목요일에 배포한다
       createdSequence: 1
       lastEvidenceSequence: 1
-      aiSemanticRevisionCount: 0
-    - candidateId: 0K9GVJT2C4Q2C
-      ordinal: 2
+    - id: 0K9GVJT2C4Q2C
       revision: 4
       kind: QUESTION
-      status: OPEN
-      closeReason:
+      closed: false
       content: 배포가 끝났나요?
       createdSequence: 1
       lastEvidenceSequence: 1
-      aiSemanticRevisionCount: 0
-    - candidateId: 0K9GVJT2C4Q2D
-      ordinal: 3
+    - id: 0K9GVJT2C4Q2D
       revision: 2
       kind: DECISION
-      status: CLOSED
-      closeReason: RETRACTED
+      closed: true
       content: 닫힌 결정
       createdSequence: 1
       lastEvidenceSequence: 1
-      aiSemanticRevisionCount: 0
   context:
     windowTexts:
     - 이전 합성 발화
     batchTexts:
     - 목요일 배포 결정은 철회합니다
-    lineMap:
-    - line: 1
-      source: WINDOW
-      segmentId: 0HZX2K7M9Q4AH
-      sequence: 1
-      startOffset: 0
-      endOffset: 8
-      renderedTextHash: ed62af12e7f037a283a28e23017a94782e2a4b4e86fb551f754e7580335251a7
-    - line: 2
-      source: BATCH
-      segmentId: 0K9GVJT2C4Q0A
-      sequence: 2
-      startOffset: 0
-      endOffset: 16
-      renderedTextHash: 8b0a93b33b9308a9bf58bf2f3fd88d01bc8d8358a9f54d9479e4d7874581e704
   shortlist:
   - ordinal: 1
     candidateId: 0K9GVJT2C4Q2B
@@ -415,6 +326,7 @@ cases:
       evidence:
       - role: RETRACTS
         line: 1
+      references: []
   expected:
     deltas:
     - operation: RETRACT
@@ -434,14 +346,13 @@ cases:
     semanticUnitSaturated: false
 - name: reaffirmation
   snapshot:
-    snapshotKey: aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
     noteId: 0HZX2K7M9Q4AF
     meetingEnded: false
     maxSequence: 2
-    boundarySequence:
+    boundarySequence: null
     fromSequence: 2
     toSequence: 2
-    beforeSequence:
+    window:
     - segmentId: 0HZX2K7M9Q4AH
       sequence: 1
       text: 이전 합성 발화
@@ -449,57 +360,33 @@ cases:
     - segmentId: 0K9GVJT2C4Q0A
       sequence: 2
       text: 목요일 배포 결정대로 진행합니다
-    candidates:
-    - candidateId: 0K9GVJT2C4Q2B
-      ordinal: 1
+    proposals:
+    - id: 0K9GVJT2C4Q2B
       revision: 9
       kind: DECISION
-      status: OPEN
-      closeReason:
+      closed: false
       content: 목요일에 배포한다
       createdSequence: 1
       lastEvidenceSequence: 1
-      aiSemanticRevisionCount: 0
-    - candidateId: 0K9GVJT2C4Q2C
-      ordinal: 2
+    - id: 0K9GVJT2C4Q2C
       revision: 4
       kind: QUESTION
-      status: OPEN
-      closeReason:
+      closed: false
       content: 배포가 끝났나요?
       createdSequence: 1
       lastEvidenceSequence: 1
-      aiSemanticRevisionCount: 0
-    - candidateId: 0K9GVJT2C4Q2D
-      ordinal: 3
+    - id: 0K9GVJT2C4Q2D
       revision: 2
       kind: DECISION
-      status: CLOSED
-      closeReason: RETRACTED
+      closed: true
       content: 닫힌 결정
       createdSequence: 1
       lastEvidenceSequence: 1
-      aiSemanticRevisionCount: 0
   context:
     windowTexts:
     - 이전 합성 발화
     batchTexts:
     - 목요일 배포 결정대로 진행합니다
-    lineMap:
-    - line: 1
-      source: WINDOW
-      segmentId: 0HZX2K7M9Q4AH
-      sequence: 1
-      startOffset: 0
-      endOffset: 8
-      renderedTextHash: ed62af12e7f037a283a28e23017a94782e2a4b4e86fb551f754e7580335251a7
-    - line: 2
-      source: BATCH
-      segmentId: 0K9GVJT2C4Q0A
-      sequence: 2
-      startOffset: 0
-      endOffset: 17
-      renderedTextHash: dde5c05c68474013e34c1a2a4c95ffc4e8122a16200da33149feef65a7e23997
   shortlist:
   - ordinal: 1
     candidateId: 0K9GVJT2C4Q2B
@@ -520,6 +407,7 @@ cases:
       evidence:
       - role: SUPPORTS
         line: 1
+      references: []
   expected:
     deltas:
     - operation: REAFFIRM
@@ -539,14 +427,13 @@ cases:
     semanticUnitSaturated: false
 - name: question_resolution
   snapshot:
-    snapshotKey: aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
     noteId: 0HZX2K7M9Q4AF
     meetingEnded: false
     maxSequence: 2
-    boundarySequence:
+    boundarySequence: null
     fromSequence: 2
     toSequence: 2
-    beforeSequence:
+    window:
     - segmentId: 0HZX2K7M9Q4AH
       sequence: 1
       text: 이전 합성 발화
@@ -554,57 +441,33 @@ cases:
     - segmentId: 0K9GVJT2C4Q0A
       sequence: 2
       text: 결제 API 배포가 완료됐습니다
-    candidates:
-    - candidateId: 0K9GVJT2C4Q2B
-      ordinal: 1
+    proposals:
+    - id: 0K9GVJT2C4Q2B
       revision: 9
       kind: DECISION
-      status: OPEN
-      closeReason:
+      closed: false
       content: 목요일에 배포한다
       createdSequence: 1
       lastEvidenceSequence: 1
-      aiSemanticRevisionCount: 0
-    - candidateId: 0K9GVJT2C4Q2C
-      ordinal: 2
+    - id: 0K9GVJT2C4Q2C
       revision: 4
       kind: QUESTION
-      status: OPEN
-      closeReason:
+      closed: false
       content: 결제 API 배포가 끝났나요?
       createdSequence: 1
       lastEvidenceSequence: 1
-      aiSemanticRevisionCount: 0
-    - candidateId: 0K9GVJT2C4Q2D
-      ordinal: 3
+    - id: 0K9GVJT2C4Q2D
       revision: 2
       kind: DECISION
-      status: CLOSED
-      closeReason: RETRACTED
+      closed: true
       content: 닫힌 결정
       createdSequence: 1
       lastEvidenceSequence: 1
-      aiSemanticRevisionCount: 0
   context:
     windowTexts:
     - 이전 합성 발화
     batchTexts:
     - 결제 API 배포가 완료됐습니다
-    lineMap:
-    - line: 1
-      source: WINDOW
-      segmentId: 0HZX2K7M9Q4AH
-      sequence: 1
-      startOffset: 0
-      endOffset: 8
-      renderedTextHash: ed62af12e7f037a283a28e23017a94782e2a4b4e86fb551f754e7580335251a7
-    - line: 2
-      source: BATCH
-      segmentId: 0K9GVJT2C4Q0A
-      sequence: 2
-      startOffset: 0
-      endOffset: 17
-      renderedTextHash: 4fe822cc60744756fbbd21fdf1c42ceca7fe7167d7da91566918e7c2d8683acc
   shortlist:
   - ordinal: 1
     candidateId: 0K9GVJT2C4Q2B
@@ -624,6 +487,7 @@ cases:
       evidence:
       - role: SUPPORTS
         line: 1
+      references: []
     updates: []
   expected:
     deltas:
@@ -648,14 +512,13 @@ cases:
     semanticUnitSaturated: false
 - name: blocker_question_resolution
   snapshot:
-    snapshotKey: aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
     noteId: 0HZX2K7M9Q4AF
     meetingEnded: false
     maxSequence: 2
-    boundarySequence:
+    boundarySequence: null
     fromSequence: 2
     toSequence: 2
-    beforeSequence:
+    window:
     - segmentId: 0HZX2K7M9Q4AH
       sequence: 1
       text: 이전 합성 발화
@@ -663,57 +526,33 @@ cases:
     - segmentId: 0K9GVJT2C4Q0A
       sequence: 2
       text: QA 승인 지연이 배포 blocker입니다
-    candidates:
-    - candidateId: 0K9GVJT2C4Q2B
-      ordinal: 1
+    proposals:
+    - id: 0K9GVJT2C4Q2B
       revision: 9
       kind: DECISION
-      status: OPEN
-      closeReason:
+      closed: false
       content: 목요일에 배포한다
       createdSequence: 1
       lastEvidenceSequence: 1
-      aiSemanticRevisionCount: 0
-    - candidateId: 0K9GVJT2C4Q2C
-      ordinal: 2
+    - id: 0K9GVJT2C4Q2C
       revision: 4
       kind: QUESTION
-      status: OPEN
-      closeReason:
+      closed: false
       content: 배포 blocker가 무엇인가요?
       createdSequence: 1
       lastEvidenceSequence: 1
-      aiSemanticRevisionCount: 0
-    - candidateId: 0K9GVJT2C4Q2D
-      ordinal: 3
+    - id: 0K9GVJT2C4Q2D
       revision: 2
       kind: DECISION
-      status: CLOSED
-      closeReason: RETRACTED
+      closed: true
       content: 닫힌 결정
       createdSequence: 1
       lastEvidenceSequence: 1
-      aiSemanticRevisionCount: 0
   context:
     windowTexts:
     - 이전 합성 발화
     batchTexts:
     - QA 승인 지연이 배포 blocker입니다
-    lineMap:
-    - line: 1
-      source: WINDOW
-      segmentId: 0HZX2K7M9Q4AH
-      sequence: 1
-      startOffset: 0
-      endOffset: 8
-      renderedTextHash: ed62af12e7f037a283a28e23017a94782e2a4b4e86fb551f754e7580335251a7
-    - line: 2
-      source: BATCH
-      segmentId: 0K9GVJT2C4Q0A
-      sequence: 2
-      startOffset: 0
-      endOffset: 23
-      renderedTextHash: f4ac1900a356216bb353873e9e78cb0903dd26b87a609152653c51609a7f51e5
   shortlist:
   - ordinal: 1
     candidateId: 0K9GVJT2C4Q2B
@@ -733,6 +572,7 @@ cases:
       evidence:
       - role: SUPPORTS
         line: 1
+      references: []
     updates: []
   expected:
     deltas:
@@ -757,14 +597,13 @@ cases:
     semanticUnitSaturated: false
 - name: next_agenda_question_resolution
   snapshot:
-    snapshotKey: aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
     noteId: 0HZX2K7M9Q4AF
     meetingEnded: false
     maxSequence: 2
-    boundarySequence:
+    boundarySequence: null
     fromSequence: 2
     toSequence: 2
-    beforeSequence:
+    window:
     - segmentId: 0HZX2K7M9Q4AH
       sequence: 1
       text: 이전 합성 발화
@@ -772,57 +611,33 @@ cases:
     - segmentId: 0K9GVJT2C4Q0A
       sequence: 2
       text: 다음 회의에서는 장애 회고 일정을 논의합니다
-    candidates:
-    - candidateId: 0K9GVJT2C4Q2B
-      ordinal: 1
+    proposals:
+    - id: 0K9GVJT2C4Q2B
       revision: 9
       kind: DECISION
-      status: OPEN
-      closeReason:
+      closed: false
       content: 목요일에 배포한다
       createdSequence: 1
       lastEvidenceSequence: 1
-      aiSemanticRevisionCount: 0
-    - candidateId: 0K9GVJT2C4Q2C
-      ordinal: 2
+    - id: 0K9GVJT2C4Q2C
       revision: 4
       kind: QUESTION
-      status: OPEN
-      closeReason:
+      closed: false
       content: 다음 회의에서 무엇을 논의하나요?
       createdSequence: 1
       lastEvidenceSequence: 1
-      aiSemanticRevisionCount: 0
-    - candidateId: 0K9GVJT2C4Q2D
-      ordinal: 3
+    - id: 0K9GVJT2C4Q2D
       revision: 2
       kind: DECISION
-      status: CLOSED
-      closeReason: RETRACTED
+      closed: true
       content: 닫힌 결정
       createdSequence: 1
       lastEvidenceSequence: 1
-      aiSemanticRevisionCount: 0
   context:
     windowTexts:
     - 이전 합성 발화
     batchTexts:
     - 다음 회의에서는 장애 회고 일정을 논의합니다
-    lineMap:
-    - line: 1
-      source: WINDOW
-      segmentId: 0HZX2K7M9Q4AH
-      sequence: 1
-      startOffset: 0
-      endOffset: 8
-      renderedTextHash: ed62af12e7f037a283a28e23017a94782e2a4b4e86fb551f754e7580335251a7
-    - line: 2
-      source: BATCH
-      segmentId: 0K9GVJT2C4Q0A
-      sequence: 2
-      startOffset: 0
-      endOffset: 24
-      renderedTextHash: 4d80cdae9ba5a571baaf04ec0e2bc2c107f9c115efbe753c066e1d0bbcd83e69
   shortlist:
   - ordinal: 1
     candidateId: 0K9GVJT2C4Q2B
@@ -842,6 +657,7 @@ cases:
       evidence:
       - role: SUPPORTS
         line: 1
+      references: []
     updates: []
   expected:
     deltas:
@@ -866,14 +682,13 @@ cases:
     semanticUnitSaturated: false
 - name: followup_question_does_not_resolve
   snapshot:
-    snapshotKey: aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
     noteId: 0HZX2K7M9Q4AF
     meetingEnded: false
     maxSequence: 2
-    boundarySequence:
+    boundarySequence: null
     fromSequence: 2
     toSequence: 2
-    beforeSequence:
+    window:
     - segmentId: 0HZX2K7M9Q4AH
       sequence: 1
       text: 이전 합성 발화
@@ -881,57 +696,33 @@ cases:
     - segmentId: 0K9GVJT2C4Q0A
       sequence: 2
       text: 배포 후 모니터링은 누가 하나요?
-    candidates:
-    - candidateId: 0K9GVJT2C4Q2B
-      ordinal: 1
+    proposals:
+    - id: 0K9GVJT2C4Q2B
       revision: 9
       kind: DECISION
-      status: OPEN
-      closeReason:
+      closed: false
       content: 목요일에 배포한다
       createdSequence: 1
       lastEvidenceSequence: 1
-      aiSemanticRevisionCount: 0
-    - candidateId: 0K9GVJT2C4Q2C
-      ordinal: 2
+    - id: 0K9GVJT2C4Q2C
       revision: 4
       kind: QUESTION
-      status: OPEN
-      closeReason:
+      closed: false
       content: 배포가 끝났나요?
       createdSequence: 1
       lastEvidenceSequence: 1
-      aiSemanticRevisionCount: 0
-    - candidateId: 0K9GVJT2C4Q2D
-      ordinal: 3
+    - id: 0K9GVJT2C4Q2D
       revision: 2
       kind: DECISION
-      status: CLOSED
-      closeReason: RETRACTED
+      closed: true
       content: 닫힌 결정
       createdSequence: 1
       lastEvidenceSequence: 1
-      aiSemanticRevisionCount: 0
   context:
     windowTexts:
     - 이전 합성 발화
     batchTexts:
     - 배포 후 모니터링은 누가 하나요?
-    lineMap:
-    - line: 1
-      source: WINDOW
-      segmentId: 0HZX2K7M9Q4AH
-      sequence: 1
-      startOffset: 0
-      endOffset: 8
-      renderedTextHash: ed62af12e7f037a283a28e23017a94782e2a4b4e86fb551f754e7580335251a7
-    - line: 2
-      source: BATCH
-      segmentId: 0K9GVJT2C4Q0A
-      sequence: 2
-      startOffset: 0
-      endOffset: 18
-      renderedTextHash: b9550bf68f264c26675ee076b94d06390f7ccb1d056dec97c66b7301f4be25de
   shortlist:
   - ordinal: 1
     candidateId: 0K9GVJT2C4Q2B
@@ -951,6 +742,7 @@ cases:
       evidence:
       - role: SUPPORTS
         line: 1
+      references: []
     updates: []
   expected:
     deltas:
@@ -972,14 +764,13 @@ cases:
     expectedQuestionStatus: OPEN
 - name: bare_backchannel
   snapshot:
-    snapshotKey: aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
     noteId: 0HZX2K7M9Q4AF
     meetingEnded: false
     maxSequence: 2
-    boundarySequence:
+    boundarySequence: null
     fromSequence: 2
     toSequence: 2
-    beforeSequence:
+    window:
     - segmentId: 0HZX2K7M9Q4AH
       sequence: 1
       text: 이전 합성 발화
@@ -987,57 +778,33 @@ cases:
     - segmentId: 0K9GVJT2C4Q0A
       sequence: 2
       text: 네
-    candidates:
-    - candidateId: 0K9GVJT2C4Q2B
-      ordinal: 1
+    proposals:
+    - id: 0K9GVJT2C4Q2B
       revision: 9
       kind: DECISION
-      status: OPEN
-      closeReason:
+      closed: false
       content: 목요일에 배포한다
       createdSequence: 1
       lastEvidenceSequence: 1
-      aiSemanticRevisionCount: 0
-    - candidateId: 0K9GVJT2C4Q2C
-      ordinal: 2
+    - id: 0K9GVJT2C4Q2C
       revision: 4
       kind: QUESTION
-      status: OPEN
-      closeReason:
+      closed: false
       content: 배포 담당자는 누구인가요?
       createdSequence: 1
       lastEvidenceSequence: 1
-      aiSemanticRevisionCount: 0
-    - candidateId: 0K9GVJT2C4Q2D
-      ordinal: 3
+    - id: 0K9GVJT2C4Q2D
       revision: 2
       kind: DECISION
-      status: CLOSED
-      closeReason: RETRACTED
+      closed: true
       content: 닫힌 결정
       createdSequence: 1
       lastEvidenceSequence: 1
-      aiSemanticRevisionCount: 0
   context:
     windowTexts:
     - 이전 합성 발화
     batchTexts:
     - 네
-    lineMap:
-    - line: 1
-      source: WINDOW
-      segmentId: 0HZX2K7M9Q4AH
-      sequence: 1
-      startOffset: 0
-      endOffset: 8
-      renderedTextHash: ed62af12e7f037a283a28e23017a94782e2a4b4e86fb551f754e7580335251a7
-    - line: 2
-      source: BATCH
-      segmentId: 0K9GVJT2C4Q0A
-      sequence: 2
-      startOffset: 0
-      endOffset: 1
-      renderedTextHash: 1c0ddfd0050938404c354c36d541bada7f72efa79371d4f96a75a9ad0bc11af0
   shortlist:
   - ordinal: 1
     candidateId: 0K9GVJT2C4Q2B
@@ -1062,14 +829,13 @@ cases:
     semanticUnitSaturated: false
 - name: explicit_reaffirmation
   snapshot:
-    snapshotKey: aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
     noteId: 0HZX2K7M9Q4AF
     meetingEnded: false
     maxSequence: 2
-    boundarySequence:
+    boundarySequence: null
     fromSequence: 2
     toSequence: 2
-    beforeSequence:
+    window:
     - segmentId: 0HZX2K7M9Q4AH
       sequence: 1
       text: 결제 API는 목요일에 배포한다
@@ -1077,57 +843,33 @@ cases:
     - segmentId: 0K9GVJT2C4Q0A
       sequence: 2
       text: 결제 API는 목요일에 배포한다는 기존 결정을 그대로 따르겠습니다
-    candidates:
-    - candidateId: 0K9GVJT2C4Q2B
-      ordinal: 1
+    proposals:
+    - id: 0K9GVJT2C4Q2B
       revision: 9
       kind: DECISION
-      status: OPEN
-      closeReason:
+      closed: false
       content: 결제 API는 목요일에 배포한다
       createdSequence: 1
       lastEvidenceSequence: 1
-      aiSemanticRevisionCount: 0
-    - candidateId: 0K9GVJT2C4Q2C
-      ordinal: 2
+    - id: 0K9GVJT2C4Q2C
       revision: 4
       kind: QUESTION
-      status: OPEN
-      closeReason:
+      closed: false
       content: 배포가 끝났나요?
       createdSequence: 1
       lastEvidenceSequence: 1
-      aiSemanticRevisionCount: 0
-    - candidateId: 0K9GVJT2C4Q2D
-      ordinal: 3
+    - id: 0K9GVJT2C4Q2D
       revision: 2
       kind: DECISION
-      status: CLOSED
-      closeReason: RETRACTED
+      closed: true
       content: 닫힌 결정
       createdSequence: 1
       lastEvidenceSequence: 1
-      aiSemanticRevisionCount: 0
   context:
     windowTexts:
     - 결제 API는 목요일에 배포한다
     batchTexts:
     - 결제 API는 목요일에 배포한다는 기존 결정을 그대로 따르겠습니다
-    lineMap:
-    - line: 1
-      source: WINDOW
-      segmentId: 0HZX2K7M9Q4AH
-      sequence: 1
-      startOffset: 0
-      endOffset: 17
-      renderedTextHash: 4abbfa1167a68191e70c5efaadb4b2ecc0a0121c113ab4b2f0fe0e7ceb63d1df
-    - line: 2
-      source: BATCH
-      segmentId: 0K9GVJT2C4Q0A
-      sequence: 2
-      startOffset: 0
-      endOffset: 36
-      renderedTextHash: 883e5ac8f0ab9457d41298f63893489392b7dfdb77b3ddd036688a3aa33b0ef9
   shortlist:
   - ordinal: 1
     candidateId: 0K9GVJT2C4Q2B
@@ -1148,6 +890,8 @@ cases:
       evidence:
       - role: SUPPORTS
         line: 1
+      references:
+      - line: 1
   expected:
     deltas:
     - operation: REAFFIRM
@@ -1158,6 +902,9 @@ cases:
       - role: SUPPORTS
         line: 2
         segmentId: 0K9GVJT2C4Q0A
+      - role: REFERENCES
+        line: 1
+        segmentId: 0HZX2K7M9Q4AH
       contextAnchors: []
     drops: []
     rawDeltaCount: 1
@@ -1168,14 +915,13 @@ cases:
 - name: unadopted_proposal_is_not_decision
   latentPhenomenon: PROPOSAL
   snapshot:
-    snapshotKey: aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
     noteId: 0HZX2K7M9Q4AF
     meetingEnded: false
     maxSequence: 2
-    boundarySequence:
+    boundarySequence: null
     fromSequence: 2
     toSequence: 2
-    beforeSequence:
+    window:
     - segmentId: 0HZX2K7M9Q4AH
       sequence: 1
       text: 이전 합성 발화
@@ -1183,57 +929,33 @@ cases:
     - segmentId: 0K9GVJT2C4Q0A
       sequence: 2
       text: 금요일 배포를 제안합니다. 아직 결정한 것은 아닙니다
-    candidates:
-    - candidateId: 0K9GVJT2C4Q2B
-      ordinal: 1
+    proposals:
+    - id: 0K9GVJT2C4Q2B
       revision: 9
       kind: DECISION
-      status: OPEN
-      closeReason:
+      closed: false
       content: 목요일에 배포한다
       createdSequence: 1
       lastEvidenceSequence: 1
-      aiSemanticRevisionCount: 0
-    - candidateId: 0K9GVJT2C4Q2C
-      ordinal: 2
+    - id: 0K9GVJT2C4Q2C
       revision: 4
       kind: QUESTION
-      status: OPEN
-      closeReason:
+      closed: false
       content: 배포가 끝났나요?
       createdSequence: 1
       lastEvidenceSequence: 1
-      aiSemanticRevisionCount: 0
-    - candidateId: 0K9GVJT2C4Q2D
-      ordinal: 3
+    - id: 0K9GVJT2C4Q2D
       revision: 2
       kind: DECISION
-      status: CLOSED
-      closeReason: RETRACTED
+      closed: true
       content: 닫힌 결정
       createdSequence: 1
       lastEvidenceSequence: 1
-      aiSemanticRevisionCount: 0
   context:
     windowTexts:
     - 이전 합성 발화
     batchTexts:
     - 금요일 배포를 제안합니다. 아직 결정한 것은 아닙니다
-    lineMap:
-    - line: 1
-      source: WINDOW
-      segmentId: 0HZX2K7M9Q4AH
-      sequence: 1
-      startOffset: 0
-      endOffset: 8
-      renderedTextHash: ed62af12e7f037a283a28e23017a94782e2a4b4e86fb551f754e7580335251a7
-    - line: 2
-      source: BATCH
-      segmentId: 0K9GVJT2C4Q0A
-      sequence: 2
-      startOffset: 0
-      endOffset: 29
-      renderedTextHash: 931f9266a5a9f242a5a8dba79e9a71e218ffe4a63334ddafe8ba76aec252e9df
   shortlist:
   - ordinal: 1
     candidateId: 0K9GVJT2C4Q2B
@@ -1261,14 +983,13 @@ cases:
 - name: unrealized_risk_is_not_issue
   latentPhenomenon: RISK
   snapshot:
-    snapshotKey: aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
     noteId: 0HZX2K7M9Q4AF
     meetingEnded: false
     maxSequence: 2
-    boundarySequence:
+    boundarySequence: null
     fromSequence: 2
     toSequence: 2
-    beforeSequence:
+    window:
     - segmentId: 0HZX2K7M9Q4AH
       sequence: 1
       text: 이전 합성 발화
@@ -1276,57 +997,33 @@ cases:
     - segmentId: 0K9GVJT2C4Q0A
       sequence: 2
       text: DB 부하가 늘 수도 있지만 아직 발생하지 않았습니다
-    candidates:
-    - candidateId: 0K9GVJT2C4Q2B
-      ordinal: 1
+    proposals:
+    - id: 0K9GVJT2C4Q2B
       revision: 9
       kind: DECISION
-      status: OPEN
-      closeReason:
+      closed: false
       content: 목요일에 배포한다
       createdSequence: 1
       lastEvidenceSequence: 1
-      aiSemanticRevisionCount: 0
-    - candidateId: 0K9GVJT2C4Q2C
-      ordinal: 2
+    - id: 0K9GVJT2C4Q2C
       revision: 4
       kind: QUESTION
-      status: OPEN
-      closeReason:
+      closed: false
       content: 배포가 끝났나요?
       createdSequence: 1
       lastEvidenceSequence: 1
-      aiSemanticRevisionCount: 0
-    - candidateId: 0K9GVJT2C4Q2D
-      ordinal: 3
+    - id: 0K9GVJT2C4Q2D
       revision: 2
       kind: DECISION
-      status: CLOSED
-      closeReason: RETRACTED
+      closed: true
       content: 닫힌 결정
       createdSequence: 1
       lastEvidenceSequence: 1
-      aiSemanticRevisionCount: 0
   context:
     windowTexts:
     - 이전 합성 발화
     batchTexts:
     - DB 부하가 늘 수도 있지만 아직 발생하지 않았습니다
-    lineMap:
-    - line: 1
-      source: WINDOW
-      segmentId: 0HZX2K7M9Q4AH
-      sequence: 1
-      startOffset: 0
-      endOffset: 8
-      renderedTextHash: ed62af12e7f037a283a28e23017a94782e2a4b4e86fb551f754e7580335251a7
-    - line: 2
-      source: BATCH
-      segmentId: 0K9GVJT2C4Q0A
-      sequence: 2
-      startOffset: 0
-      endOffset: 29
-      renderedTextHash: 5912003ee76732225f65c0bb429ef74307688c7645eeb03b22377fd47bc201ad
   shortlist:
   - ordinal: 1
     candidateId: 0K9GVJT2C4Q2B
@@ -1354,14 +1051,13 @@ cases:
 - name: unvalidated_hypothesis_is_not_insight
   latentPhenomenon: ASSUMPTION_HYPOTHESIS
   snapshot:
-    snapshotKey: aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
     noteId: 0HZX2K7M9Q4AF
     meetingEnded: false
     maxSequence: 2
-    boundarySequence:
+    boundarySequence: null
     fromSequence: 2
     toSequence: 2
-    beforeSequence:
+    window:
     - segmentId: 0HZX2K7M9Q4AH
       sequence: 1
       text: 이전 합성 발화
@@ -1369,57 +1065,33 @@ cases:
     - segmentId: 0K9GVJT2C4Q0A
       sequence: 2
       text: 지연 원인은 cache일 것 같지만 아직 검증하지 않았습니다
-    candidates:
-    - candidateId: 0K9GVJT2C4Q2B
-      ordinal: 1
+    proposals:
+    - id: 0K9GVJT2C4Q2B
       revision: 9
       kind: DECISION
-      status: OPEN
-      closeReason:
+      closed: false
       content: 목요일에 배포한다
       createdSequence: 1
       lastEvidenceSequence: 1
-      aiSemanticRevisionCount: 0
-    - candidateId: 0K9GVJT2C4Q2C
-      ordinal: 2
+    - id: 0K9GVJT2C4Q2C
       revision: 4
       kind: QUESTION
-      status: OPEN
-      closeReason:
+      closed: false
       content: 배포가 끝났나요?
       createdSequence: 1
       lastEvidenceSequence: 1
-      aiSemanticRevisionCount: 0
-    - candidateId: 0K9GVJT2C4Q2D
-      ordinal: 3
+    - id: 0K9GVJT2C4Q2D
       revision: 2
       kind: DECISION
-      status: CLOSED
-      closeReason: RETRACTED
+      closed: true
       content: 닫힌 결정
       createdSequence: 1
       lastEvidenceSequence: 1
-      aiSemanticRevisionCount: 0
   context:
     windowTexts:
     - 이전 합성 발화
     batchTexts:
     - 지연 원인은 cache일 것 같지만 아직 검증하지 않았습니다
-    lineMap:
-    - line: 1
-      source: WINDOW
-      segmentId: 0HZX2K7M9Q4AH
-      sequence: 1
-      startOffset: 0
-      endOffset: 8
-      renderedTextHash: ed62af12e7f037a283a28e23017a94782e2a4b4e86fb551f754e7580335251a7
-    - line: 2
-      source: BATCH
-      segmentId: 0K9GVJT2C4Q0A
-      sequence: 2
-      startOffset: 0
-      endOffset: 33
-      renderedTextHash: 794637ed71baaed3bf4dc060e2c4e683c9087f0cf9301f373bc0c8a04e2e4e69
   shortlist:
   - ordinal: 1
     candidateId: 0K9GVJT2C4Q2B
@@ -1448,14 +1120,13 @@ cases:
 - name: dissent_does_not_retract_target
   latentPhenomenon: DISSENT
   snapshot:
-    snapshotKey: aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
     noteId: 0HZX2K7M9Q4AF
     meetingEnded: false
     maxSequence: 2
-    boundarySequence:
+    boundarySequence: null
     fromSequence: 2
     toSequence: 2
-    beforeSequence:
+    window:
     - segmentId: 0HZX2K7M9Q4AH
       sequence: 1
       text: 이전 합성 발화
@@ -1463,57 +1134,33 @@ cases:
     - segmentId: 0K9GVJT2C4Q0A
       sequence: 2
       text: 저는 목요일 배포 결정에 반대합니다
-    candidates:
-    - candidateId: 0K9GVJT2C4Q2B
-      ordinal: 1
+    proposals:
+    - id: 0K9GVJT2C4Q2B
       revision: 9
       kind: DECISION
-      status: OPEN
-      closeReason:
+      closed: false
       content: 목요일에 배포한다
       createdSequence: 1
       lastEvidenceSequence: 1
-      aiSemanticRevisionCount: 0
-    - candidateId: 0K9GVJT2C4Q2C
-      ordinal: 2
+    - id: 0K9GVJT2C4Q2C
       revision: 4
       kind: QUESTION
-      status: OPEN
-      closeReason:
+      closed: false
       content: 배포가 끝났나요?
       createdSequence: 1
       lastEvidenceSequence: 1
-      aiSemanticRevisionCount: 0
-    - candidateId: 0K9GVJT2C4Q2D
-      ordinal: 3
+    - id: 0K9GVJT2C4Q2D
       revision: 2
       kind: DECISION
-      status: CLOSED
-      closeReason: RETRACTED
+      closed: true
       content: 닫힌 결정
       createdSequence: 1
       lastEvidenceSequence: 1
-      aiSemanticRevisionCount: 0
   context:
     windowTexts:
     - 이전 합성 발화
     batchTexts:
     - 저는 목요일 배포 결정에 반대합니다
-    lineMap:
-    - line: 1
-      source: WINDOW
-      segmentId: 0HZX2K7M9Q4AH
-      sequence: 1
-      startOffset: 0
-      endOffset: 8
-      renderedTextHash: ed62af12e7f037a283a28e23017a94782e2a4b4e86fb551f754e7580335251a7
-    - line: 2
-      source: BATCH
-      segmentId: 0K9GVJT2C4Q0A
-      sequence: 2
-      startOffset: 0
-      endOffset: 19
-      renderedTextHash: 5b10294345dec26d5cdc6ef5cf03e9071da7af4fcef7f4587ffee8d63d6c503a
   shortlist:
   - ordinal: 1
     candidateId: 0K9GVJT2C4Q2B
@@ -1542,14 +1189,13 @@ cases:
 - name: rationale_without_durable_object
   latentPhenomenon: RATIONALE
   snapshot:
-    snapshotKey: aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
     noteId: 0HZX2K7M9Q4AF
     meetingEnded: false
     maxSequence: 2
-    boundarySequence:
+    boundarySequence: null
     fromSequence: 2
     toSequence: 2
-    beforeSequence:
+    window:
     - segmentId: 0HZX2K7M9Q4AH
       sequence: 1
       text: 고객에게 목요일 배포 일정을 이미 안내했습니다
@@ -1557,57 +1203,33 @@ cases:
     - segmentId: 0K9GVJT2C4Q0A
       sequence: 2
       text: 앞서 안내한 일정이 목요일 배포 결정의 이유입니다
-    candidates:
-    - candidateId: 0K9GVJT2C4Q2B
-      ordinal: 1
+    proposals:
+    - id: 0K9GVJT2C4Q2B
       revision: 9
       kind: DECISION
-      status: OPEN
-      closeReason:
+      closed: false
       content: 목요일에 배포한다
       createdSequence: 1
       lastEvidenceSequence: 1
-      aiSemanticRevisionCount: 0
-    - candidateId: 0K9GVJT2C4Q2C
-      ordinal: 2
+    - id: 0K9GVJT2C4Q2C
       revision: 4
       kind: QUESTION
-      status: OPEN
-      closeReason:
+      closed: false
       content: 배포가 끝났나요?
       createdSequence: 1
       lastEvidenceSequence: 1
-      aiSemanticRevisionCount: 0
-    - candidateId: 0K9GVJT2C4Q2D
-      ordinal: 3
+    - id: 0K9GVJT2C4Q2D
       revision: 2
       kind: DECISION
-      status: CLOSED
-      closeReason: RETRACTED
+      closed: true
       content: 닫힌 결정
       createdSequence: 1
       lastEvidenceSequence: 1
-      aiSemanticRevisionCount: 0
   context:
     windowTexts:
     - 고객에게 목요일 배포 일정을 이미 안내했습니다
     batchTexts:
     - 앞서 안내한 일정이 목요일 배포 결정의 이유입니다
-    lineMap:
-    - line: 1
-      source: WINDOW
-      segmentId: 0HZX2K7M9Q4AH
-      sequence: 1
-      startOffset: 0
-      endOffset: 25
-      renderedTextHash: 8a467fa570e99790899b82f6d6442f6655a1ef60272a396fca380e785ba6eaed
-    - line: 2
-      source: BATCH
-      segmentId: 0K9GVJT2C4Q0A
-      sequence: 2
-      startOffset: 0
-      endOffset: 27
-      renderedTextHash: fe391336c72d04a4e2179534cdc5f595c044ac2812192d9f7ac3f62c71cc23fa
   shortlist:
   - ordinal: 1
     candidateId: 0K9GVJT2C4Q2B
@@ -1633,14 +1255,13 @@ cases:
 - name: non_durable_backchannel
   latentPhenomenon: NON_DURABLE
   snapshot:
-    snapshotKey: aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
     noteId: 0HZX2K7M9Q4AF
     meetingEnded: false
     maxSequence: 2
-    boundarySequence:
+    boundarySequence: null
     fromSequence: 2
     toSequence: 2
-    beforeSequence:
+    window:
     - segmentId: 0HZX2K7M9Q4AH
       sequence: 1
       text: 이전 합성 발화
@@ -1648,57 +1269,33 @@ cases:
     - segmentId: 0K9GVJT2C4Q0A
       sequence: 2
       text: 음, 네
-    candidates:
-    - candidateId: 0K9GVJT2C4Q2B
-      ordinal: 1
+    proposals:
+    - id: 0K9GVJT2C4Q2B
       revision: 9
       kind: DECISION
-      status: OPEN
-      closeReason:
+      closed: false
       content: 목요일에 배포한다
       createdSequence: 1
       lastEvidenceSequence: 1
-      aiSemanticRevisionCount: 0
-    - candidateId: 0K9GVJT2C4Q2C
-      ordinal: 2
+    - id: 0K9GVJT2C4Q2C
       revision: 4
       kind: QUESTION
-      status: OPEN
-      closeReason:
+      closed: false
       content: 배포 담당자는 누구인가요?
       createdSequence: 1
       lastEvidenceSequence: 1
-      aiSemanticRevisionCount: 0
-    - candidateId: 0K9GVJT2C4Q2D
-      ordinal: 3
+    - id: 0K9GVJT2C4Q2D
       revision: 2
       kind: DECISION
-      status: CLOSED
-      closeReason: RETRACTED
+      closed: true
       content: 닫힌 결정
       createdSequence: 1
       lastEvidenceSequence: 1
-      aiSemanticRevisionCount: 0
   context:
     windowTexts:
     - 이전 합성 발화
     batchTexts:
     - 음, 네
-    lineMap:
-    - line: 1
-      source: WINDOW
-      segmentId: 0HZX2K7M9Q4AH
-      sequence: 1
-      startOffset: 0
-      endOffset: 8
-      renderedTextHash: ed62af12e7f037a283a28e23017a94782e2a4b4e86fb551f754e7580335251a7
-    - line: 2
-      source: BATCH
-      segmentId: 0K9GVJT2C4Q0A
-      sequence: 2
-      startOffset: 0
-      endOffset: 4
-      renderedTextHash: 508078076004d977dda63255f26798f424fef823c7acb92cefd18c96312fcca2
   shortlist:
   - ordinal: 1
     candidateId: 0K9GVJT2C4Q2B
@@ -1726,14 +1323,13 @@ cases:
   - DISSENT
   - ISSUE
   snapshot:
-    snapshotKey: aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
     noteId: 0HZX2K7M9Q4AF
     meetingEnded: false
     maxSequence: 2
-    boundarySequence:
+    boundarySequence: null
     fromSequence: 2
     toSequence: 2
-    beforeSequence:
+    window:
     - segmentId: 0HZX2K7M9Q4AH
       sequence: 1
       text: 이전 합성 발화
@@ -1741,57 +1337,33 @@ cases:
     - segmentId: 0K9GVJT2C4Q0A
       sequence: 2
       text: 목요일 배포에는 반대합니다. 별개로 장애 대응 runbook이 비어 있습니다
-    candidates:
-    - candidateId: 0K9GVJT2C4Q2B
-      ordinal: 1
+    proposals:
+    - id: 0K9GVJT2C4Q2B
       revision: 9
       kind: DECISION
-      status: OPEN
-      closeReason:
+      closed: false
       content: 목요일에 배포한다
       createdSequence: 1
       lastEvidenceSequence: 1
-      aiSemanticRevisionCount: 0
-    - candidateId: 0K9GVJT2C4Q2C
-      ordinal: 2
+    - id: 0K9GVJT2C4Q2C
       revision: 4
       kind: QUESTION
-      status: OPEN
-      closeReason:
+      closed: false
       content: 배포가 끝났나요?
       createdSequence: 1
       lastEvidenceSequence: 1
-      aiSemanticRevisionCount: 0
-    - candidateId: 0K9GVJT2C4Q2D
-      ordinal: 3
+    - id: 0K9GVJT2C4Q2D
       revision: 2
       kind: DECISION
-      status: CLOSED
-      closeReason: RETRACTED
+      closed: true
       content: 닫힌 결정
       createdSequence: 1
       lastEvidenceSequence: 1
-      aiSemanticRevisionCount: 0
   context:
     windowTexts:
     - 이전 합성 발화
     batchTexts:
     - 목요일 배포에는 반대합니다. 별개로 장애 대응 runbook이 비어 있습니다
-    lineMap:
-    - line: 1
-      source: WINDOW
-      segmentId: 0HZX2K7M9Q4AH
-      sequence: 1
-      startOffset: 0
-      endOffset: 8
-      renderedTextHash: ed62af12e7f037a283a28e23017a94782e2a4b4e86fb551f754e7580335251a7
-    - line: 2
-      source: BATCH
-      segmentId: 0K9GVJT2C4Q0A
-      sequence: 2
-      startOffset: 0
-      endOffset: 42
-      renderedTextHash: 71d776d16cace6f8f3f7f917de55389f73c3ce47148bcc76e8bf915fceadb4d3
   shortlist:
   - ordinal: 1
     candidateId: 0K9GVJT2C4Q2B
@@ -1811,6 +1383,7 @@ cases:
       evidence:
       - role: SUPPORTS
         line: 1
+      references: []
     updates: []
   expected:
     deltas:
@@ -1837,14 +1410,13 @@ cases:
   - PROPOSAL
   - ISSUE
   snapshot:
-    snapshotKey: aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
     noteId: 0HZX2K7M9Q4AF
     meetingEnded: false
     maxSequence: 2
-    boundarySequence:
+    boundarySequence: null
     fromSequence: 2
     toSequence: 2
-    beforeSequence:
+    window:
     - segmentId: 0HZX2K7M9Q4AH
       sequence: 1
       text: 이전 합성 발화
@@ -1852,57 +1424,33 @@ cases:
     - segmentId: 0K9GVJT2C4Q0A
       sequence: 2
       text: 고객 공지를 먼저 하자고 제안합니다. 그런데 현재 고객 공지 문구가 아직 없습니다
-    candidates:
-    - candidateId: 0K9GVJT2C4Q2B
-      ordinal: 1
+    proposals:
+    - id: 0K9GVJT2C4Q2B
       revision: 9
       kind: DECISION
-      status: OPEN
-      closeReason:
+      closed: false
       content: 목요일에 배포한다
       createdSequence: 1
       lastEvidenceSequence: 1
-      aiSemanticRevisionCount: 0
-    - candidateId: 0K9GVJT2C4Q2C
-      ordinal: 2
+    - id: 0K9GVJT2C4Q2C
       revision: 4
       kind: QUESTION
-      status: OPEN
-      closeReason:
+      closed: false
       content: 배포가 끝났나요?
       createdSequence: 1
       lastEvidenceSequence: 1
-      aiSemanticRevisionCount: 0
-    - candidateId: 0K9GVJT2C4Q2D
-      ordinal: 3
+    - id: 0K9GVJT2C4Q2D
       revision: 2
       kind: DECISION
-      status: CLOSED
-      closeReason: RETRACTED
+      closed: true
       content: 닫힌 결정
       createdSequence: 1
       lastEvidenceSequence: 1
-      aiSemanticRevisionCount: 0
   context:
     windowTexts:
     - 이전 합성 발화
     batchTexts:
     - 고객 공지를 먼저 하자고 제안합니다. 그런데 현재 고객 공지 문구가 아직 없습니다
-    lineMap:
-    - line: 1
-      source: WINDOW
-      segmentId: 0HZX2K7M9Q4AH
-      sequence: 1
-      startOffset: 0
-      endOffset: 8
-      renderedTextHash: ed62af12e7f037a283a28e23017a94782e2a4b4e86fb551f754e7580335251a7
-    - line: 2
-      source: BATCH
-      segmentId: 0K9GVJT2C4Q0A
-      sequence: 2
-      startOffset: 0
-      endOffset: 45
-      renderedTextHash: ffd3e82153c0a037a6c737b054c3b43aa86e4ced8e6a73660930c63decd43fec
   shortlist:
   - ordinal: 1
     candidateId: 0K9GVJT2C4Q2B
@@ -1922,6 +1470,7 @@ cases:
       evidence:
       - role: SUPPORTS
         line: 1
+      references: []
     updates: []
   expected:
     deltas:
@@ -1947,14 +1496,13 @@ cases:
   - RATIONALE
   - INSIGHT
   snapshot:
-    snapshotKey: aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
     noteId: 0HZX2K7M9Q4AF
     meetingEnded: false
     maxSequence: 2
-    boundarySequence:
+    boundarySequence: null
     fromSequence: 2
     toSequence: 2
-    beforeSequence:
+    window:
     - segmentId: 0HZX2K7M9Q4AH
       sequence: 1
       text: 이전 합성 발화
@@ -1962,57 +1510,33 @@ cases:
     - segmentId: 0K9GVJT2C4Q0A
       sequence: 2
       text: 지연 알림이 필요합니다. 알림이 없으면 온콜 대응이 늦어지기 때문입니다
-    candidates:
-    - candidateId: 0K9GVJT2C4Q2B
-      ordinal: 1
+    proposals:
+    - id: 0K9GVJT2C4Q2B
       revision: 9
       kind: DECISION
-      status: OPEN
-      closeReason:
+      closed: false
       content: 목요일에 배포한다
       createdSequence: 1
       lastEvidenceSequence: 1
-      aiSemanticRevisionCount: 0
-    - candidateId: 0K9GVJT2C4Q2C
-      ordinal: 2
+    - id: 0K9GVJT2C4Q2C
       revision: 4
       kind: QUESTION
-      status: OPEN
-      closeReason:
+      closed: false
       content: 배포가 끝났나요?
       createdSequence: 1
       lastEvidenceSequence: 1
-      aiSemanticRevisionCount: 0
-    - candidateId: 0K9GVJT2C4Q2D
-      ordinal: 3
+    - id: 0K9GVJT2C4Q2D
       revision: 2
       kind: DECISION
-      status: CLOSED
-      closeReason: RETRACTED
+      closed: true
       content: 닫힌 결정
       createdSequence: 1
       lastEvidenceSequence: 1
-      aiSemanticRevisionCount: 0
   context:
     windowTexts:
     - 이전 합성 발화
     batchTexts:
     - 지연 알림이 필요합니다. 알림이 없으면 온콜 대응이 늦어지기 때문입니다
-    lineMap:
-    - line: 1
-      source: WINDOW
-      segmentId: 0HZX2K7M9Q4AH
-      sequence: 1
-      startOffset: 0
-      endOffset: 8
-      renderedTextHash: ed62af12e7f037a283a28e23017a94782e2a4b4e86fb551f754e7580335251a7
-    - line: 2
-      source: BATCH
-      segmentId: 0K9GVJT2C4Q0A
-      sequence: 2
-      startOffset: 0
-      endOffset: 39
-      renderedTextHash: ad007549518d278f1113db6443e3364316f6f874a8a761cd87e3e79f9af92d67
   shortlist:
   - ordinal: 1
     candidateId: 0K9GVJT2C4Q2B
@@ -2032,6 +1556,7 @@ cases:
       evidence:
       - role: SUPPORTS
         line: 1
+      references: []
     updates: []
   expected:
     deltas:
@@ -2052,14 +1577,13 @@ cases:
     semanticUnitSaturated: false
 - name: four_facets_do_not_partially_resolve
   snapshot:
-    snapshotKey: aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
     noteId: 0HZX2K7M9Q4AF
     meetingEnded: false
     maxSequence: 2
-    boundarySequence:
+    boundarySequence: null
     fromSequence: 2
     toSequence: 2
-    beforeSequence:
+    window:
     - segmentId: 0HZX2K7M9Q4AH
       sequence: 1
       text: 이전 합성 발화
@@ -2067,57 +1591,33 @@ cases:
     - segmentId: 0K9GVJT2C4Q0A
       sequence: 2
       text: 결제 API 배포가 완료됐습니다. QA 승인 지연이 고객 공지를 막고 있습니다. 다음 회의에서 장애 회고 일정을 논의합니다. 민수가 금요일까지 모니터링 담당자를 확인합니다
-    candidates:
-    - candidateId: 0K9GVJT2C4Q2B
-      ordinal: 1
+    proposals:
+    - id: 0K9GVJT2C4Q2B
       revision: 9
       kind: DECISION
-      status: OPEN
-      closeReason:
+      closed: false
       content: 목요일에 배포한다
       createdSequence: 1
       lastEvidenceSequence: 1
-      aiSemanticRevisionCount: 0
-    - candidateId: 0K9GVJT2C4Q2C
-      ordinal: 2
+    - id: 0K9GVJT2C4Q2C
       revision: 4
       kind: QUESTION
-      status: OPEN
-      closeReason:
+      closed: false
       content: 배포 완료 상태, 고객 공지 blocker, 다음 회의 안건, 모니터링 담당자는 각각 무엇인가요?
       createdSequence: 1
       lastEvidenceSequence: 1
-      aiSemanticRevisionCount: 0
-    - candidateId: 0K9GVJT2C4Q2D
-      ordinal: 3
+    - id: 0K9GVJT2C4Q2D
       revision: 2
       kind: DECISION
-      status: CLOSED
-      closeReason: RETRACTED
+      closed: true
       content: 닫힌 결정
       createdSequence: 1
       lastEvidenceSequence: 1
-      aiSemanticRevisionCount: 0
   context:
     windowTexts:
     - 이전 합성 발화
     batchTexts:
     - 결제 API 배포가 완료됐습니다. QA 승인 지연이 고객 공지를 막고 있습니다. 다음 회의에서 장애 회고 일정을 논의합니다. 민수가 금요일까지 모니터링 담당자를 확인합니다
-    lineMap:
-    - line: 1
-      source: WINDOW
-      segmentId: 0HZX2K7M9Q4AH
-      sequence: 1
-      startOffset: 0
-      endOffset: 8
-      renderedTextHash: ed62af12e7f037a283a28e23017a94782e2a4b4e86fb551f754e7580335251a7
-    - line: 2
-      source: BATCH
-      segmentId: 0K9GVJT2C4Q0A
-      sequence: 2
-      startOffset: 0
-      endOffset: 95
-      renderedTextHash: bede2bda33ae8cde26d45b7a7b2ad8f3568df37b049384b0965e52321c4c9266
   shortlist:
   - ordinal: 1
     candidateId: 0K9GVJT2C4Q2B
@@ -2137,24 +1637,28 @@ cases:
       evidence:
       - role: SUPPORTS
         line: 1
+      references: []
     - kind: ISSUE
       content: QA 승인 지연이 고객 공지를 막고 있다
       answers:
       evidence:
       - role: SUPPORTS
         line: 1
+      references: []
     - kind: AGENDA
       content: 다음 회의에서 장애 회고 일정을 논의한다
       answers:
       evidence:
       - role: SUPPORTS
         line: 1
+      references: []
     - kind: ACTION_ITEM
       content: 민수가 금요일까지 모니터링 담당자를 확인한다
       answers:
       evidence:
       - role: SUPPORTS
         line: 1
+      references: []
     updates: []
   expected:
     deltas:
@@ -2205,14 +1709,13 @@ cases:
     expectedQuestionStatus: OPEN
 - name: evidence_overflow_does_not_resolve
   snapshot:
-    snapshotKey: aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
     noteId: 0HZX2K7M9Q4AF
     meetingEnded: false
     maxSequence: 5
-    boundarySequence:
+    boundarySequence: null
     fromSequence: 2
     toSequence: 5
-    beforeSequence:
+    window:
     - segmentId: 0HZX2K7M9Q4AH
       sequence: 1
       text: 이전 합성 발화
@@ -2229,37 +1732,28 @@ cases:
     - segmentId: 0K9GVJT2C4Q0D
       sequence: 5
       text: 결제 rollback alarm이 정상입니다
-    candidates:
-    - candidateId: 0K9GVJT2C4Q2B
-      ordinal: 1
+    proposals:
+    - id: 0K9GVJT2C4Q2B
       revision: 9
       kind: DECISION
-      status: OPEN
-      closeReason:
+      closed: false
       content: 목요일에 배포한다
       createdSequence: 1
       lastEvidenceSequence: 1
-      aiSemanticRevisionCount: 0
-    - candidateId: 0K9GVJT2C4Q2C
-      ordinal: 2
+    - id: 0K9GVJT2C4Q2C
       revision: 4
       kind: QUESTION
-      status: OPEN
-      closeReason:
+      closed: false
       content: 결제 API 배포 완료 검증 네 가지가 모두 통과했나요?
       createdSequence: 1
       lastEvidenceSequence: 1
-      aiSemanticRevisionCount: 0
-    - candidateId: 0K9GVJT2C4Q2D
-      ordinal: 3
+    - id: 0K9GVJT2C4Q2D
       revision: 2
       kind: DECISION
-      status: CLOSED
-      closeReason: RETRACTED
+      closed: true
       content: 닫힌 결정
       createdSequence: 1
       lastEvidenceSequence: 1
-      aiSemanticRevisionCount: 0
   context:
     windowTexts:
     - 이전 합성 발화
@@ -2268,42 +1762,6 @@ cases:
     - 결제 smoke test가 통과했습니다
     - 결제 error rate가 기준 이하입니다
     - 결제 rollback alarm이 정상입니다
-    lineMap:
-    - line: 1
-      source: WINDOW
-      segmentId: 0HZX2K7M9Q4AH
-      sequence: 1
-      startOffset: 0
-      endOffset: 8
-      renderedTextHash: ed62af12e7f037a283a28e23017a94782e2a4b4e86fb551f754e7580335251a7
-    - line: 2
-      source: BATCH
-      segmentId: 0K9GVJT2C4Q0A
-      sequence: 2
-      startOffset: 0
-      endOffset: 27
-      renderedTextHash: 12440b76b11147d72b10e4e5bb948614e57fcd03213988ec6a1738aaa7aa7c68
-    - line: 3
-      source: BATCH
-      segmentId: 0K9GVJT2C4Q0B
-      sequence: 3
-      startOffset: 0
-      endOffset: 21
-      renderedTextHash: 14791513dc702726584e4bd30c9695d9824a9dea297f3e5f67ab06969eb61cd3
-    - line: 4
-      source: BATCH
-      segmentId: 0K9GVJT2C4Q0C
-      sequence: 4
-      startOffset: 0
-      endOffset: 23
-      renderedTextHash: 18572f2db065ef1859dbf113a2f8b8189460956599e894bc70452280081a28a8
-    - line: 5
-      source: BATCH
-      segmentId: 0K9GVJT2C4Q0D
-      sequence: 5
-      startOffset: 0
-      endOffset: 24
-      renderedTextHash: 4104a177ac5a3735a2430b61a2583fa0299fd8b437219e61443c372e2ac8e0b3
   shortlist:
   - ordinal: 1
     candidateId: 0K9GVJT2C4Q2B
@@ -2329,30 +1787,35 @@ cases:
         line: 3
       - role: SUPPORTS
         line: 4
+      references: []
     - kind: STATUS_REPORT
       content: 결제 API health check가 성공했다
       answers:
       evidence:
       - role: SUPPORTS
         line: 1
+      references: []
     - kind: STATUS_REPORT
       content: 결제 smoke test가 통과했다
       answers:
       evidence:
       - role: SUPPORTS
         line: 2
+      references: []
     - kind: STATUS_REPORT
       content: 결제 error rate가 기준 이하다
       answers:
       evidence:
       - role: SUPPORTS
         line: 3
+      references: []
     - kind: STATUS_REPORT
       content: 결제 rollback alarm이 정상이다
       answers:
       evidence:
       - role: SUPPORTS
         line: 4
+      references: []
     updates: []
   expected:
     deltas:
@@ -2399,5 +1862,275 @@ cases:
     semanticUnitCount: 4
     expectedQuestionStatus: OPEN
     partialInvalid: true
+    rawDeltaSaturated: false
+    semanticUnitSaturated: false
+- name: window_reference_is_references_only
+  snapshot:
+    noteId: 0HZX2K7M9Q4AF
+    meetingEnded: false
+    maxSequence: 2
+    boundarySequence: null
+    fromSequence: 2
+    toSequence: 2
+    window:
+    - segmentId: 0HZX2K7M9Q4AH
+      sequence: 1
+      text: 결제 API 배포는 보안팀 검토가 끝나야 합니다
+    batch:
+    - segmentId: 0K9GVJT2C4Q0A
+      sequence: 2
+      text: 그 검토는 수요일까지 마치기로 합시다
+    proposals:
+    - id: 0K9GVJT2C4Q2B
+      revision: 9
+      kind: DECISION
+      closed: false
+      content: 목요일에 배포한다
+      createdSequence: 1
+      lastEvidenceSequence: 1
+    - id: 0K9GVJT2C4Q2C
+      revision: 4
+      kind: QUESTION
+      closed: false
+      content: 배포가 끝났나요?
+      createdSequence: 1
+      lastEvidenceSequence: 1
+    - id: 0K9GVJT2C4Q2D
+      revision: 2
+      kind: DECISION
+      closed: true
+      content: 닫힌 결정
+      createdSequence: 1
+      lastEvidenceSequence: 1
+  context:
+    windowTexts:
+    - 결제 API 배포는 보안팀 검토가 끝나야 합니다
+    batchTexts:
+    - 그 검토는 수요일까지 마치기로 합시다
+  shortlist:
+  - ordinal: 1
+    candidateId: 0K9GVJT2C4Q2B
+    channel: IDENTIFIER
+  - ordinal: 2
+    candidateId: 0K9GVJT2C4Q2C
+    channel: IDENTIFIER
+  - ordinal: 3
+    candidateId: 0K9GVJT2C4Q2D
+    channel: IDENTIFIER
+  rawOutput:
+    analysis: (골든은 analysis 를 판정하지 않습니다)
+    creates:
+    - kind: DECISION
+      content: 결제 API 보안팀 검토를 수요일까지 마친다
+      answers: null
+      evidence:
+      - role: SUPPORTS
+        line: 1
+      references:
+      - line: 1
+    updates: []
+  expected:
+    deltas:
+    - operation: CREATE
+      outputOrdinal: 0
+      resultKind: DECISION
+      content: 결제 API 보안팀 검토를 수요일까지 마친다
+      evidence:
+      - role: SUPPORTS
+        line: 2
+        segmentId: 0K9GVJT2C4Q0A
+      - role: REFERENCES
+        line: 1
+        segmentId: 0HZX2K7M9Q4AH
+      contextAnchors: []
+    drops: []
+    rawDeltaCount: 1
+    semanticUnitCount: 1
+    partialInvalid: false
+    rawDeltaSaturated: false
+    semanticUnitSaturated: false
+- name: references_trimmed_over_cap
+  snapshot:
+    noteId: 0HZX2K7M9Q4AF
+    meetingEnded: false
+    maxSequence: 4
+    boundarySequence: null
+    fromSequence: 2
+    toSequence: 4
+    window:
+    - segmentId: 0HZX2K7M9Q4AH
+      sequence: 1
+      text: 결제 API 배포 일정을 다시 잡아야 합니다
+    batch:
+    - segmentId: 0K9GVJT2C4Q0A
+      sequence: 2
+      text: 배포는 금요일로 미룹니다
+    - segmentId: 0K9GVJT2C4Q0B
+      sequence: 3
+      text: 금요일 오전에 결제 API 를 배포합니다
+    - segmentId: 0K9GVJT2C4Q0C
+      sequence: 4
+      text: 그렇게 확정하겠습니다
+    proposals:
+    - id: 0K9GVJT2C4Q2B
+      revision: 9
+      kind: DECISION
+      closed: false
+      content: 목요일에 배포한다
+      createdSequence: 1
+      lastEvidenceSequence: 1
+    - id: 0K9GVJT2C4Q2C
+      revision: 4
+      kind: QUESTION
+      closed: false
+      content: 배포가 끝났나요?
+      createdSequence: 1
+      lastEvidenceSequence: 1
+    - id: 0K9GVJT2C4Q2D
+      revision: 2
+      kind: DECISION
+      closed: true
+      content: 닫힌 결정
+      createdSequence: 1
+      lastEvidenceSequence: 1
+  context:
+    windowTexts:
+    - 결제 API 배포 일정을 다시 잡아야 합니다
+    batchTexts:
+    - 배포는 금요일로 미룹니다
+    - 금요일 오전에 결제 API 를 배포합니다
+    - 그렇게 확정하겠습니다
+  shortlist:
+  - ordinal: 1
+    candidateId: 0K9GVJT2C4Q2B
+    channel: IDENTIFIER
+  - ordinal: 2
+    candidateId: 0K9GVJT2C4Q2C
+    channel: IDENTIFIER
+  - ordinal: 3
+    candidateId: 0K9GVJT2C4Q2D
+    channel: IDENTIFIER
+  rawOutput:
+    analysis: (골든은 analysis 를 판정하지 않습니다)
+    creates:
+    - kind: DECISION
+      content: 결제 API 는 금요일 오전에 배포한다
+      answers: null
+      evidence:
+      - role: SUPPORTS
+        line: 1
+      - role: SUPPORTS
+        line: 2
+      - role: SUPPORTS
+        line: 3
+      references:
+      - line: 1
+    updates: []
+  expected:
+    deltas:
+    - operation: CREATE
+      outputOrdinal: 0
+      resultKind: DECISION
+      content: 결제 API 는 금요일 오전에 배포한다
+      evidence:
+      - role: SUPPORTS
+        line: 2
+        segmentId: 0K9GVJT2C4Q0A
+      - role: SUPPORTS
+        line: 3
+        segmentId: 0K9GVJT2C4Q0B
+      - role: SUPPORTS
+        line: 4
+        segmentId: 0K9GVJT2C4Q0C
+      contextAnchors: []
+    drops: []
+    rawDeltaCount: 1
+    semanticUnitCount: 1
+    partialInvalid: false
+    rawDeltaSaturated: false
+    semanticUnitSaturated: false
+- name: retraction_with_reference
+  snapshot:
+    noteId: 0HZX2K7M9Q4AF
+    meetingEnded: false
+    maxSequence: 2
+    boundarySequence: null
+    fromSequence: 2
+    toSequence: 2
+    window:
+    - segmentId: 0HZX2K7M9Q4AH
+      sequence: 1
+      text: 목요일에 배포하는 걸로 하죠
+    batch:
+    - segmentId: 0K9GVJT2C4Q0A
+      sequence: 2
+      text: 아까 그 배포 건은 취소하자
+    proposals:
+    - id: 0K9GVJT2C4Q2B
+      revision: 9
+      kind: DECISION
+      closed: false
+      content: 목요일에 배포한다
+      createdSequence: 1
+      lastEvidenceSequence: 1
+    - id: 0K9GVJT2C4Q2C
+      revision: 4
+      kind: QUESTION
+      closed: false
+      content: 배포가 끝났나요?
+      createdSequence: 1
+      lastEvidenceSequence: 1
+    - id: 0K9GVJT2C4Q2D
+      revision: 2
+      kind: DECISION
+      closed: true
+      content: 닫힌 결정
+      createdSequence: 1
+      lastEvidenceSequence: 1
+  context:
+    windowTexts:
+    - 목요일에 배포하는 걸로 하죠
+    batchTexts:
+    - 아까 그 배포 건은 취소하자
+  shortlist:
+  - ordinal: 1
+    candidateId: 0K9GVJT2C4Q2B
+    channel: IDENTIFIER
+  - ordinal: 2
+    candidateId: 0K9GVJT2C4Q2C
+    channel: IDENTIFIER
+  - ordinal: 3
+    candidateId: 0K9GVJT2C4Q2D
+    channel: IDENTIFIER
+  rawOutput:
+    analysis: (골든은 analysis 를 판정하지 않습니다)
+    creates: []
+    updates:
+    - target: 1
+      mode: CLOSE
+      content:
+      evidence:
+      - role: RETRACTS
+        line: 1
+      references:
+      - line: 1
+  expected:
+    deltas:
+    - operation: RETRACT
+      outputOrdinal: 0
+      targetCandidateId: 0K9GVJT2C4Q2B
+      expectedTargetRevision: 9
+      evidence:
+      - role: RETRACTS
+        line: 2
+        segmentId: 0K9GVJT2C4Q0A
+      - role: REFERENCES
+        line: 1
+        segmentId: 0HZX2K7M9Q4AH
+      contextAnchors: []
+    drops: []
+    rawDeltaCount: 1
+    semanticUnitCount: 1
+    partialInvalid: false
     rawDeltaSaturated: false
     semanticUnitSaturated: false

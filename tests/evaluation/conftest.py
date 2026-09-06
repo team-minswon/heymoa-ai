@@ -9,7 +9,7 @@ from collections.abc import Awaitable, Callable, Iterator
 
 import pytest
 
-from heymoa.application.dto.live_context import ClassificationResult
+from heymoa.application.dto.live import ClassificationResult
 from heymoa.application.interfaces.live.classifier import ContextClassifier
 from heymoa.application.policies.classification import ClassificationPolicy
 from heymoa.domain.entities.analysis import AnalysisResult
@@ -168,6 +168,7 @@ def live_context_classifier(
         StaticPrompts(prompts),
         deployed,
         live_context_index,
+        window_lines=policies.live.max_context_segments,
     )
 
 

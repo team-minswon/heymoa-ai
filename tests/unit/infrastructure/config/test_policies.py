@@ -7,6 +7,7 @@
 
 import re
 
+from heymoa.application.identifiers.tsid import parse_tsid
 from heymoa.application.policies.classification import ClassificationPolicy
 from heymoa.domain.entities.transcript import Transcript, TranscriptSegment
 from heymoa.domain.value_objects.speaker_state import SpeakerState
@@ -90,7 +91,11 @@ def test_프롬프트가_말하는_전사_형식이_실제_렌더와_같다() ->
         Transcript(
             segments=(
                 TranscriptSegment(
-                    segment_id="01JSEG", text="발화", start_ms=0, end_ms=1000, speaker="화자"
+                    segment_id=parse_tsid("01JSEG0000001"),
+                    text="발화",
+                    start_ms=0,
+                    end_ms=1000,
+                    speaker="화자",
                 ),
             )
         )
@@ -181,6 +186,8 @@ def test_prompt는_온톨로지_정책과_연결_판단만_진다() -> None:
     assert "같은 명제" in prompt
     assert "Bare backchannel" in prompt
     assert "반대 의견만으로 CLOSE하지 않습니다" in prompt
+    assert "그 결정을 하지 않기로 말한 것이 철회입니다" in prompt
+    assert "CLOSE의 evidence에는 RETRACTS를 답니다" in prompt
 
 
 def test_live_context_classifier_prompt가_스키마가_강제하는_것을_다시_말하지_않는다() -> None:

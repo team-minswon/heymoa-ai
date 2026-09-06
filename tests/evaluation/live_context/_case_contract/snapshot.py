@@ -3,14 +3,11 @@ from typing import Any
 
 from tsidpy import TSID
 
-from heymoa.application.dto.live_context import (
-    CandidateHead,
-    ClassificationSnapshot,
-    TranscriptSegment,
-    validate_snapshot,
-)
+from heymoa.application.dto.live import LiveSnapshot, Proposal, Utterance
 from heymoa.application.identifiers.tsid import Tsid, parse_tsid
-from heymoa.domain.value_objects.live_context import CandidateKind, CandidateStatus, CloseReason
+from heymoa.application.policies.classification import ClassificationPolicy
+from heymoa.application.services.live.proposal_budget import validate_proposals
+from heymoa.domain.value_objects.proposal import ProposalKind, ProposalStatus
 from heymoa.infrastructure.llm.tokenizer import TiktokenCodec
 from tests.evaluation.live_context._case_contract.primitives import (
     dict_,
@@ -32,7 +29,7 @@ def parse_snapshot(
     split: str,
     meeting_type: str,
     records: dict[str, PrivateSegmentRecord],
-) -> ClassificationSnapshot:
+) -> LiveSnapshot:
     keys(
         value,
         {
@@ -58,21 +55,28 @@ def parse_snapshot(
     expect(boundary is None or is_integer(boundary), "boundarySequence must be integer or null")
     ended = value.get("meetingEnded")
     expect(isinstance(ended, bool), "meetingEnded must be boolean")
-    snapshot = ClassificationSnapshot(
-        string(value, "snapshotKey"),
-        eval_tsid("note", meeting_key),
-        bool(ended),
-        integer(value, "maxSequence"),
-        boundary,
-        integer(value, "fromSequence"),
-        integer(value, "toSequence"),
-        before[0].sequence if before else None,
-        batch,
-        before,
-        tuple(_candidate(item, case_id) for item in list_(value, "candidates")),
+    string(value, "snapshotKey")
+    candidates = sorted(
+        (_candidate(item, case_id) for item in list_(value, "candidates")), key=lambda c: c[0]
+    )
+    expect(
+        [ordinal for ordinal, _ in candidates] == list(range(1, len(candidates) + 1)),
+        "candidate ordinal must be 1..N",
     )
     try:
-        validate_snapshot(snapshot, TiktokenCodec())
+        snapshot = LiveSnapshot(
+            eval_tsid("note", meeting_key),
+            bool(ended),
+            integer(value, "maxSequence"),
+            boundary,
+            integer(value, "fromSequence"),
+            integer(value, "toSequence"),
+            before[0].sequence if before else None,
+            before,
+            batch,
+            tuple(proposal for _, proposal in candidates),
+        )
+        validate_proposals(snapshot.proposals, TiktokenCodec(), ClassificationPolicy())
     except ValueError as error:
         raise PrivateEvalError(f"snapshot invariant mismatch: {error}") from None
     return snapshot
@@ -90,10 +94,10 @@ def _segments(
     split: str,
     meeting_type: str,
     records: dict[str, PrivateSegmentRecord],
-) -> tuple[TranscriptSegment, ...]:
+) -> tuple[Utterance, ...]:
     segment_keys = string_list(value, key)
     expect(len(set(segment_keys)) == len(segment_keys), f"duplicate {key}")
-    loaded: list[TranscriptSegment] = []
+    loaded: list[Utterance] = []
     for segment_key in segment_keys:
         record = records.get(segment_key)
         expect(record is not None, f"unknown segmentKey in {key}")
@@ -102,12 +106,13 @@ def _segments(
         expect(record.split == split, "segment split mismatch")
         expect(record.meeting_type == meeting_type, "segment meetingType mismatch")
         loaded.append(
-            TranscriptSegment(eval_tsid("segment", segment_key), record.sequence, record.text)
+            Utterance(eval_tsid("segment", segment_key), record.sequence, record.text, None)
         )
     return tuple(loaded)
 
 
-def _candidate(value: object, case_id: str) -> CandidateHead:
+def _candidate(value: object, case_id: str) -> tuple[int, Proposal]:
+    """(ordinal, 명제). ordinal 은 채점표가 자리 번호로 쓰므로 순서를 정하는 데만 씁니다."""
     item = dict_(value, "candidate")
     keys(
         item,
@@ -125,23 +130,24 @@ def _candidate(value: object, case_id: str) -> CandidateHead:
         },
         "candidate",
     )
-    close = item.get("closeReason")
-    expect(close is None or isinstance(close, str), "closeReason mismatch")
+    expect(
+        item.get("closeReason") is None or isinstance(item["closeReason"], str),
+        "closeReason mismatch",
+    )
     try:
-        kind = CandidateKind(string(item, "kind"))
-        status = CandidateStatus(string(item, "status"))
-        close_reason = None if close is None else CloseReason(close)
+        kind = ProposalKind(string(item, "kind"))
+        status = ProposalStatus(string(item, "status"))
     except ValueError:
         raise PrivateEvalError("candidate enum mismatch") from None
-    return CandidateHead(
-        eval_tsid("candidate", f"{case_id}:{string(item, 'candidateKey')}"),
+    return (
         integer(item, "ordinal"),
-        integer(item, "revision"),
-        kind,
-        status,
-        close_reason,
-        string(item, "content"),
-        integer(item, "createdSequence"),
-        integer(item, "lastEvidenceSequence"),
-        integer(item, "aiSemanticRevisionCount"),
+        Proposal(
+            id=eval_tsid("candidate", f"{case_id}:{string(item, 'candidateKey')}"),
+            revision=integer(item, "revision"),
+            kind=kind,
+            content=string(item, "content"),
+            closed=status is ProposalStatus.CLOSED,
+            created_sequence=integer(item, "createdSequence"),
+            last_evidence_sequence=integer(item, "lastEvidenceSequence"),
+        ),
     )

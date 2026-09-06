@@ -15,8 +15,8 @@ from heymoa.infrastructure.external.linear.client import has_more, nodes
 from heymoa.infrastructure.runtime import AgentContext
 from heymoa.infrastructure.tools.boundary import ToolReturn, external_tool
 from heymoa.infrastructure.tools.catalog import ToolDeps
-from heymoa.infrastructure.tools.result import failure, success
-from heymoa.infrastructure.tools.spec import one_line
+from heymoa.infrastructure.tools.result import failed_with, succeeded_with
+from heymoa.infrastructure.tools.spec import to_one_line
 
 __all__ = [
     "build_create_issue",
@@ -60,11 +60,11 @@ def build_search_issues(deps: ToolDeps) -> BaseTool:
         token = runtime.context.token(CREDENTIAL)
         if issues.ISSUE_IDENTIFIER.match(term):
             issue = await issues.issue_by_identifier(deps.external, token, term)
-            return success(_issue_line(issue)) if issue else failure(NOT_FOUND)
+            return succeeded_with(_issue_line(issue)) if issue else failed_with(NOT_FOUND)
         found = await issues.search_by_title(deps.external, token, term)
         if not found:
-            return success("그 제목으로 찾은 이슈가 없습니다.", found=0)
-        return success("\n".join(_issue_line(n) for n in found), found=len(found))
+            return succeeded_with("그 제목으로 찾은 이슈가 없습니다.", found=0)
+        return succeeded_with("\n".join(_issue_line(n) for n in found), found=len(found))
 
     return linear_search_issues
 
@@ -95,7 +95,7 @@ def build_create_issue(deps: ToolDeps) -> BaseTool:
         """
         error = _priority_error(priority)
         if error:
-            return failure(error)
+            return failed_with(error)
         issue = await issues.create_issue(
             deps.external,
             runtime.context.token(CREDENTIAL),
@@ -114,7 +114,7 @@ def build_create_issue(deps: ToolDeps) -> BaseTool:
             },
         )
         if not issue:
-            return failure("이슈를 만들지 못했습니다.")
+            return failed_with("이슈를 만들지 못했습니다.")
         return _write_success(issue, "만들었습니다")
 
     return linear_create_issue
@@ -156,7 +156,7 @@ def build_update_issue(deps: ToolDeps) -> BaseTool:
         """
         error = _priority_error(priority)
         if error:
-            return failure(error)
+            return failed_with(error)
         changes = issues.update_variables(
             {
                 "assignee_id": assignee_id,
@@ -168,12 +168,12 @@ def build_update_issue(deps: ToolDeps) -> BaseTool:
             }
         )
         if not changes:
-            return failure("바꿀 내용이 없습니다. 무엇을 바꿀지 알려 주세요.")
+            return failed_with("바꿀 내용이 없습니다. 무엇을 바꿀지 알려 주세요.")
         issue = await issues.update_issue(
             deps.external, runtime.context.token(CREDENTIAL), issue_id, changes
         )
         if not issue:
-            return failure("이슈를 수정하지 못했습니다.")
+            return failed_with("이슈를 수정하지 못했습니다.")
         return _write_success(issue, "수정했습니다")
 
     return linear_update_issue
@@ -183,7 +183,7 @@ def summarize_search_issues(args: Mapping[str, Any]) -> str:
     """★ **시제를 안 씁니다.** 이 한 줄은 도는 동안과 끝난 뒤 **양쪽에서** 그대로 서 있습니다
     (`tool_call_result` 는 조회 결과 본문을 안 싣습니다). 「…하는 중」이면 체크 표시가 붙은
     완료된 줄에 「검색 중」이 남습니다. 도는지 끝났는지는 web 의 빛과 점이 말합니다."""
-    term = one_line(args.get("term"))
+    term = to_one_line(args.get("term"))
     return f'Linear 이슈 검색 · "{term}"' if term else "Linear 이슈 검색"
 
 
@@ -192,7 +192,7 @@ def summarize_create_issue(args: Mapping[str, Any]) -> str:
     fields = [
         label for _, variable, label in issues.ISSUE_FIELDS if variables.get(variable) is not None
     ]
-    title = one_line(args.get("title"))
+    title = to_one_line(args.get("title"))
     return _summary("Linear 이슈 만들기", ([title] if title else []) + fields)
 
 
@@ -248,4 +248,4 @@ def _write_success(issue: dict[str, Any], verb: str) -> ToolReturn:
     link = url if isinstance(url, str) else None
     named = f"{identifier} 이슈를" if isinstance(identifier, str) and identifier else "이슈를"
     text = f"{named} {verb}"
-    return success(text + f": {link}" if link else text, url=link)
+    return succeeded_with(text + f": {link}" if link else text, url=link)

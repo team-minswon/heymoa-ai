@@ -103,7 +103,11 @@ class IntentSpec(BaseModel):
 
 
 class ProviderSpec(NodeSpec):
-    """provider 하나를 맡는 하위 agent입니다. 체인이 아니라 탈출 지점이 있는 루프입니다."""
+    """provider 하나를 맡는 하위 agent입니다. 체인이 아니라 탈출 지점이 있는 루프입니다.
+
+    탈출 넷 중 둘이 데이터입니다. 나머지 둘(도구를 더 안 부름, 같은 인자로 같은 도구를
+    다시 부름)은 판정이 표현식이라 코드가 봅니다.
+    """
 
     intents: Mapping[str, IntentSpec] = Field(min_length=1)
     """오케스트레이터가 핸드오프할 때 고르는 값입니다. 도구 범위를 여기서 좁힙니다."""
@@ -116,9 +120,6 @@ class ProviderSpec(NodeSpec):
 
     거절은 실패가 아닙니다. 사용자가 막은 작업을 provider가 설명할 기회는 남깁니다.
     """
-
-    """탈출 넷 중 둘이 데이터입니다. 나머지 둘(도구를 더 안 부름, 같은 인자로 같은
-    도구를 다시 부름)은 판정이 표현식이라 코드가 봅니다."""
 
     def required_capabilities(self) -> frozenset[Capability]:
         return super().required_capabilities() | {Capability.TOOLS}
@@ -159,7 +160,7 @@ class ResolvedProfile(BaseModel):
     providers: Mapping[str, ProviderSpec]
     limits: TurnLimits
 
-    def connected(self, integrations: Collection[str]) -> Mapping[str, ProviderSpec]:
+    def connected_providers(self, integrations: Collection[str]) -> Mapping[str, ProviderSpec]:
         """연동된 provider만 남깁니다. 연동 안 된 핸드오프는 모델에게 안 보입니다.
 
         직결 도구(`spec.tools`)는 내부 것이라 여기 안 걸립니다.
@@ -174,7 +175,7 @@ class ChatPolicy(BaseModel):
     providers: Mapping[str, ProviderSpec] = Field(min_length=1)
     profiles: Mapping[str, ProfileSpec] = Field(min_length=1)
 
-    def select(self, turn: ChatTurn) -> ResolvedProfile:
+    def select_profile(self, turn: ChatTurn) -> ResolvedProfile:
         """역할이 하나뿐입니다. **고를 축이 없어졌습니다.**
 
         예전에는 `(scope, kind)`로 셋 중 하나를 골랐는데 공유 챗봇이 사라지면서 `kind`가,

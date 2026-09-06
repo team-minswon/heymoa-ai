@@ -33,7 +33,7 @@ class QueryVectors:
         self.query_ms: list[int] = []
         """**cycle 이 기다리는 유일한 임베딩**의 소요입니다."""
 
-    async def build(self, query: str) -> tuple[float, ...] | None:
+    async def embed_query(self, query: str) -> tuple[float, ...] | None:
         """실패하면 `None` 입니다 — 의미 축 없이 두 축으로 돕니다.
 
         검색 한 축이 빠지는 것과 cycle 전체가 죽는 것 중에는 앞이 낫습니다.

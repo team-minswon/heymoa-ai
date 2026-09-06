@@ -2,8 +2,8 @@ from dataclasses import replace
 
 import pytest
 
-from heymoa.application.dto.live_dispatch import PreparedAttempt
-from heymoa.application.dto.live_transitions import (
+from heymoa.application.dto.live.dispatch import PreparedAttempt
+from heymoa.application.dto.live.transitions import (
     PreparedTransition,
     RetryFailureTransition,
     TerminalTransition,
@@ -24,9 +24,7 @@ def _prepared() -> PreparedAttempt:
         NOTE,
         1,
         3,
-        "snapshot",
         b"payload",
-        "hash",
         AttemptStatus.PREPARED,
         0,
         None,
@@ -39,8 +37,6 @@ def _retry() -> PreparedAttempt:
         NOTE,
         1,
         3,
-        None,
-        None,
         None,
         AttemptStatus.RETRYABLE_FAILURE,
         1,
@@ -113,7 +109,7 @@ async def test_fake_direct_PREPARED는_retry_count_0만_받고_nonzero는_promot
 
     await repository.save_retryable_failure(_retry())
     await repository.reconcile_timeout(PreparedTransition(nonzero, promotion=True))
-    assert await repository.unresolved(NOTE) == nonzero
+    assert await repository.find_unresolved_attempt(NOTE) == nonzero
 
 
 async def test_terminal_attempt는_재전송을_못_셉니다() -> None:

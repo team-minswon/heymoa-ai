@@ -14,33 +14,20 @@ import itertools
 
 import pytest
 
-from heymoa.application.dto.live_context import (
-    AmendDelta,
-    CandidateHead,
-    CorrectDelta,
-    CreateDelta,
-    ReaffirmDelta,
-    RenderedLine,
-    ResolveDelta,
-    ResolvedEvidence,
-    ResolveResult,
-    RetractDelta,
+from heymoa.application.dto.live import (
+    Change,
+    ChangeResult,
+    Citation,
+    Proposal,
+    Utterance,
 )
 from heymoa.application.identifiers.tsid import Tsid, parse_tsid
-from heymoa.domain.value_objects.live_context import (
-    CandidateKind,
-    CandidateStatus,
-    CloseReason,
-    EvidenceRole,
-    LineSource,
-)
+from heymoa.domain.value_objects.change import CitationRole, Operation
+from heymoa.domain.value_objects.proposal import ProposalKind
 from tests.replay.ledger import LedgerViolationError, ReferenceLedger
 
 _IDS = ("0K9GVJT2C4Q2B", "0K9GVJT2C4Q2C", "0K9GVJT2C4Q2D", "0K9GVJT2C4Q2E", "0K9GVJT2C4Q2F")
-
-
-def _ids() -> "itertools.count[int]":
-    return itertools.count()
+_TARGET = parse_tsid("0K9GVJT2C4Q30")
 
 
 def _ledger() -> ReferenceLedger:
@@ -52,135 +39,126 @@ def _segment(index: int = 0) -> Tsid:
     return parse_tsid(_IDS[index])
 
 
-def _ev(
-    role: EvidenceRole, sequence: int, *, source: LineSource = LineSource.BATCH
-) -> ResolvedEvidence:
-    return ResolvedEvidence(
-        role=role,
-        line=RenderedLine(
-            line=sequence,
-            source=source,
-            segment_id=_segment(sequence % len(_IDS)),
-            sequence=sequence,
-            start_offset=0,
-            end_offset=1,
-            rendered_text_hash="0" * 64,
-        ),
-    )
+def _ev(role: CitationRole, sequence: int) -> Citation:
+    return Citation(Utterance(_segment(sequence % len(_IDS)), sequence, "", None), role)
 
 
-def _head(**overrides: object) -> CandidateHead:
+def _head(**overrides: object) -> Proposal:
     base: dict[str, object] = {
-        "candidate_id": parse_tsid("0K9GVJT2C4Q30"),
-        "ordinal": 1,
+        "id": _TARGET,
         "revision": 9,
-        "kind": CandidateKind.STATUS_REPORT,
-        "status": CandidateStatus.OPEN,
-        "close_reason": None,
+        "kind": ProposalKind.STATUS_REPORT,
         "content": "오류율은 5%다",
+        "closed": False,
         "created_sequence": 1,
         "last_evidence_sequence": 1,
-        "ai_semantic_revision_count": 0,
     }
-    return CandidateHead(**(base | overrides))  # type: ignore[arg-type]
+    return Proposal(**(base | overrides))  # type: ignore[arg-type]
+
+
+def _target(proposal_id: Tsid = _TARGET, revision: int = 9) -> Proposal:
+    """원장은 대상의 id 와 판만 봅니다. 나머지 칸은 자리 채움입니다."""
+    return Proposal(proposal_id, revision, ProposalKind.STATUS_REPORT, "", False, 1, 1)
+
+
+def _create(kind: ProposalKind, content: str, *citations: Citation, ordinal: int = 0) -> Change:
+    return Change(ordinal, Operation.CREATE, None, kind, content, citations)
+
+
+def _change(
+    operation: Operation,
+    target: Proposal,
+    *citations: Citation,
+    content: str | None = None,
+    ordinal: int = 0,
+) -> Change:
+    return Change(ordinal, operation, target, None, content, citations)
+
+
+def _resolve(target: Proposal, *results: ChangeResult) -> Change:
+    return Change(0, Operation.RESOLVE, target, None, None, (), results)
+
+
+def _result(ordinal: int, kind: ProposalKind, content: str, *citations: Citation) -> ChangeResult:
+    return ChangeResult(ordinal, kind, content, citations)
 
 
 def test_CREATE는_revision_1과_semantic_count_0으로_새_후보를_만든다() -> None:
     ledger = _ledger()
-
     ledger.apply(
         [
-            CreateDelta(
-                output_ordinal=0,
-                result_kind=CandidateKind.DECISION,
-                content="금요일에 배포한다",
-                evidence=(_ev(EvidenceRole.SUPPORTS, 3), _ev(EvidenceRole.REFERENCES, 4)),
-                context_anchors=(),
+            _create(
+                ProposalKind.DECISION,
+                "금요일에 배포한다",
+                _ev(CitationRole.SUPPORTS, 3),
+                _ev(CitationRole.REFERENCES, 4),
             )
         ]
     )
-
     (created,) = ledger.candidates
     assert created.revision == 1
-    assert created.ai_semantic_revision_count == 0
-    assert created.status is CandidateStatus.OPEN
-    assert created.close_reason is None
-    assert created.kind is CandidateKind.DECISION
+    assert created.closed is False
+    assert created.kind is ProposalKind.DECISION
     assert created.created_sequence == 3, "createdSequence 는 SUPPORTS 의 최소 sequence 다"
     assert created.last_evidence_sequence == 4, "새로 귀속한 evidence sequence 의 최댓값이다"
 
 
-@pytest.mark.parametrize("factory", [AmendDelta, CorrectDelta])
-def test_AMEND와_CORRECT는_revision을_올리고_kind와_상태를_보존한다(
-    factory: type[AmendDelta] | type[CorrectDelta],
-) -> None:
+def test_CREATE의_createdSequence는_REFERENCES가_아니라_SUPPORTS의_최소다() -> None:
+    """앞 맥락 참조는 명제가 태어난 자리를 앞으로 당기지 않습니다. 서버와 같습니다."""
     ledger = _ledger()
-    ledger.seed([_head()])
-
     ledger.apply(
         [
-            factory(
-                output_ordinal=0,
-                target_candidate_id=parse_tsid("0K9GVJT2C4Q30"),
-                expected_target_revision=9,
-                content="오류율은 2%다",
-                evidence=(_ev(EvidenceRole.SUPPORTS, 2),),
-                context_anchors=(),
+            _create(
+                ProposalKind.DECISION,
+                "금요일에 배포한다",
+                _ev(CitationRole.REFERENCES, 1),
+                _ev(CitationRole.SUPPORTS, 2),
             )
         ]
     )
+    (created,) = ledger.candidates
+    assert (created.created_sequence, created.last_evidence_sequence) == (2, 2)
 
+
+@pytest.mark.parametrize("operation", [Operation.AMEND, Operation.CORRECT])
+def test_AMEND와_CORRECT는_revision을_올리고_kind와_상태를_보존한다(operation: Operation) -> None:
+    ledger = _ledger()
+    ledger.seed([_head()])
+    ledger.apply(
+        [_change(operation, _target(), _ev(CitationRole.SUPPORTS, 2), content="오류율은 2%다")]
+    )
     (updated,) = ledger.candidates
     assert updated.revision == 10
     assert updated.content == "오류율은 2%다"
-    assert updated.kind is CandidateKind.STATUS_REPORT
-    assert updated.status is CandidateStatus.OPEN
-    assert updated.ai_semantic_revision_count == 1
+    assert updated.kind is ProposalKind.STATUS_REPORT
+    assert updated.closed is False
 
 
 def test_AMEND는_같은_content를_거절한다() -> None:
     ledger = _ledger()
     ledger.seed([_head()])
-
     with pytest.raises(LedgerViolationError):
         ledger.apply(
             [
-                AmendDelta(
-                    output_ordinal=0,
-                    target_candidate_id=parse_tsid("0K9GVJT2C4Q30"),
-                    expected_target_revision=9,
+                _change(
+                    Operation.AMEND,
+                    _target(),
+                    _ev(CitationRole.SUPPORTS, 2),
                     content="오류율은 5%다",
-                    evidence=(_ev(EvidenceRole.SUPPORTS, 2),),
-                    context_anchors=(),
                 )
             ]
         )
-
     assert ledger.candidates[0].revision == 9, "거절되면 아무것도 바뀌지 않는다"
 
 
 def test_RETRACT는_content를_두고_CLOSED_RETRACTED로_닫는다() -> None:
     ledger = _ledger()
     ledger.seed([_head()])
-
-    ledger.apply(
-        [
-            RetractDelta(
-                output_ordinal=0,
-                target_candidate_id=parse_tsid("0K9GVJT2C4Q30"),
-                expected_target_revision=9,
-                evidence=(_ev(EvidenceRole.RETRACTS, 5),),
-                context_anchors=(),
-            )
-        ]
-    )
-
+    ledger.apply([_change(Operation.RETRACT, _target(), _ev(CitationRole.RETRACTS, 5))])
     (closed,) = ledger.candidates
     assert closed.revision == 10
-    assert closed.status is CandidateStatus.CLOSED
-    assert closed.close_reason is CloseReason.RETRACTED
+    assert closed.closed is True
     assert closed.content == "오류율은 5%다", "content 는 불변이다"
-    assert closed.ai_semantic_revision_count == 1
 
 
 def test_RESOLVE는_Question을_닫고_결과를_revision_1로_만든다() -> None:
@@ -188,111 +166,69 @@ def test_RESOLVE는_Question을_닫고_결과를_revision_1로_만든다() -> No
     ledger.seed(
         [
             _head(
-                kind=CandidateKind.QUESTION,
+                kind=ProposalKind.QUESTION,
                 content="배포가 끝났나요?",
                 revision=4,
                 last_evidence_sequence=1,
             )
         ]
     )
-
     ledger.apply(
         [
-            ResolveDelta(
-                output_ordinal=0,
-                target_candidate_id=parse_tsid("0K9GVJT2C4Q30"),
-                expected_target_revision=4,
-                results=(
-                    ResolveResult(
-                        result_ordinal=0,
-                        result_kind=CandidateKind.STATUS_REPORT,
-                        content="결제 API 배포가 완료됐다",
-                        evidence=(_ev(EvidenceRole.SUPPORTS, 2),),
-                        context_anchors=(),
-                    ),
+            _resolve(
+                _target(revision=4),
+                _result(
+                    0,
+                    ProposalKind.STATUS_REPORT,
+                    "결제 API 배포가 완료됐다",
+                    _ev(CitationRole.SUPPORTS, 2),
                 ),
             )
         ]
     )
-
     question, result = ledger.candidates
     assert question.revision == 5
-    assert question.status is CandidateStatus.CLOSED
-    assert question.close_reason is CloseReason.RESOLVED
+    assert question.closed is True
     assert question.content == "배포가 끝났나요?", "Question content 는 복사된다"
     assert question.last_evidence_sequence == 1, "Question closed revision 은 기존 값을 유지한다"
-    assert question.ai_semantic_revision_count == 1
-
     assert result.revision == 1
-    assert result.ai_semantic_revision_count == 0
-    assert result.status is CandidateStatus.OPEN
-    assert result.kind is CandidateKind.STATUS_REPORT
+    assert result.closed is False
+    assert result.kind is ProposalKind.STATUS_REPORT
     assert result.last_evidence_sequence == 2, "결과는 자기 SUPPORTS 의 최대 sequence 를 쓴다"
 
 
 def test_RESOLVE_결과에_QUESTION_kind는_거절한다() -> None:
     ledger = _ledger()
-    ledger.seed([_head(kind=CandidateKind.QUESTION, revision=4)])
-
+    ledger.seed([_head(kind=ProposalKind.QUESTION, revision=4)])
     with pytest.raises(LedgerViolationError):
         ledger.apply(
             [
-                ResolveDelta(
-                    output_ordinal=0,
-                    target_candidate_id=parse_tsid("0K9GVJT2C4Q30"),
-                    expected_target_revision=4,
-                    results=(
-                        ResolveResult(
-                            result_ordinal=0,
-                            result_kind=CandidateKind.QUESTION,
-                            content="또 다른 질문",
-                            evidence=(_ev(EvidenceRole.SUPPORTS, 2),),
-                            context_anchors=(),
-                        ),
+                _resolve(
+                    _target(revision=4),
+                    _result(
+                        0, ProposalKind.QUESTION, "또 다른 질문", _ev(CitationRole.SUPPORTS, 2)
                     ),
                 )
             ]
         )
-
-    assert ledger.candidates[0].status is CandidateStatus.OPEN
+    assert ledger.candidates[0].closed is False
 
 
 def test_REAFFIRM은_revision을_올리지_않고_evidence만_더한다() -> None:
     ledger = _ledger()
     ledger.seed([_head()])
-
-    ledger.apply(
-        [
-            ReaffirmDelta(
-                output_ordinal=0,
-                target_candidate_id=parse_tsid("0K9GVJT2C4Q30"),
-                expected_target_revision=9,
-                evidence=(_ev(EvidenceRole.SUPPORTS, 7),),
-                context_anchors=(),
-            )
-        ]
-    )
-
+    ledger.apply([_change(Operation.REAFFIRM, _target(), _ev(CitationRole.SUPPORTS, 7))])
     (same,) = ledger.candidates
     assert same.revision == 9, "revision 은 유지된다"
-    assert same.ai_semantic_revision_count == 0, "semantic count 는 불변이다"
     assert same.last_evidence_sequence == 7, "새 evidence 가 있으면 전진한다"
 
 
 def test_REAFFIRM_재전송은_no_op이고_lastEvidenceSequence도_안_움직인다() -> None:
     ledger = _ledger()
     ledger.seed([_head()])
-    delta = ReaffirmDelta(
-        output_ordinal=0,
-        target_candidate_id=parse_tsid("0K9GVJT2C4Q30"),
-        expected_target_revision=9,
-        evidence=(_ev(EvidenceRole.SUPPORTS, 7),),
-        context_anchors=(),
-    )
-
+    delta = _change(Operation.REAFFIRM, _target(), _ev(CitationRole.SUPPORTS, 7))
     ledger.apply([delta])
     ledger.apply([delta])
-
     (same,) = ledger.candidates
     assert same.revision == 9
     assert same.last_evidence_sequence == 7, "같은 tuple 재전송은 sequence 를 밀지 않는다"
@@ -300,39 +236,19 @@ def test_REAFFIRM_재전송은_no_op이고_lastEvidenceSequence도_안_움직인
 
 def test_닫힌_후보는_target이_될_수_없다() -> None:
     ledger = _ledger()
-    ledger.seed(
-        [_head(status=CandidateStatus.CLOSED, close_reason=CloseReason.RETRACTED, revision=10)]
-    )
-
+    ledger.seed([_head(closed=True, revision=10)])
     with pytest.raises(LedgerViolationError):
         ledger.apply(
-            [
-                ReaffirmDelta(
-                    output_ordinal=0,
-                    target_candidate_id=parse_tsid("0K9GVJT2C4Q30"),
-                    expected_target_revision=10,
-                    evidence=(_ev(EvidenceRole.SUPPORTS, 7),),
-                    context_anchors=(),
-                )
-            ]
+            [_change(Operation.REAFFIRM, _target(revision=10), _ev(CitationRole.SUPPORTS, 7))]
         )
 
 
 def test_revision이_어긋나면_거절한다() -> None:
     ledger = _ledger()
     ledger.seed([_head(revision=9)])
-
     with pytest.raises(LedgerViolationError):
         ledger.apply(
-            [
-                RetractDelta(
-                    output_ordinal=0,
-                    target_candidate_id=parse_tsid("0K9GVJT2C4Q30"),
-                    expected_target_revision=8,
-                    evidence=(_ev(EvidenceRole.RETRACTS, 5),),
-                    context_anchors=(),
-                )
-            ]
+            [_change(Operation.RETRACT, _target(revision=8), _ev(CitationRole.RETRACTS, 5))]
         )
 
 
@@ -344,110 +260,61 @@ def test_apply_는_delta_마다_그것이_발급한_후보만_낸다() -> None:
     루브릭이 채점 결과를 후보에 되붙일 수 없었습니다.
     """
     ledger = _ledger()
-
     issued = ledger.apply(
         [
-            CreateDelta(
-                output_ordinal=index,
-                result_kind=CandidateKind.DECISION,
-                content=content,
-                evidence=(_ev(EvidenceRole.SUPPORTS, 1),),
-                context_anchors=(),
-            )
+            _create(ProposalKind.DECISION, content, _ev(CitationRole.SUPPORTS, 1), ordinal=index)
             for index, content in enumerate(("첫째", "둘째", "셋째"))
         ]
     )
-
     assert len(issued) == 3, "delta 와 자리가 맞아야 한다"
     assert all(len(made) == 1 for made in issued), "CREATE 하나는 후보 하나다"
-
     flat = [pair for made in issued for pair in made]
     assert len(flat) == len(set(flat)) == 3, "같은 후보가 두 delta 에 실리면 안 된다"
     assert [ordinal for _, ordinal in flat] == [1, 2, 3]
-    assert [candidate_id for candidate_id, _ in flat] == [
-        candidate.candidate_id.to_string() for candidate in ledger.candidates
+    assert [proposal_id for proposal_id, _ in flat] == [
+        candidate.id.to_string() for candidate in ledger.candidates
     ], "발급 순서가 원장 순서와 같아야 한다"
 
 
 def test_update_연산은_후보를_발급하지_않는다() -> None:
     ledger = _ledger()
     ledger.apply(
-        [
-            CreateDelta(
-                output_ordinal=0,
-                result_kind=CandidateKind.DECISION,
-                content="금요일에 배포한다",
-                evidence=(_ev(EvidenceRole.SUPPORTS, 1),),
-                context_anchors=(),
-            )
-        ]
+        [_create(ProposalKind.DECISION, "금요일에 배포한다", _ev(CitationRole.SUPPORTS, 1))]
     )
-    target = ledger.candidates[0].candidate_id
-
+    target = ledger.candidates[0].id
     issued = ledger.apply(
         [
-            AmendDelta(
-                output_ordinal=0,
-                target_candidate_id=target,
-                expected_target_revision=1,
+            _change(
+                Operation.AMEND,
+                _target(target, 1),
+                _ev(CitationRole.SUPPORTS, 2),
                 content="월요일에 배포한다",
-                evidence=(_ev(EvidenceRole.SUPPORTS, 2),),
-                context_anchors=(),
             ),
-            ReaffirmDelta(
-                output_ordinal=1,
-                target_candidate_id=target,
-                expected_target_revision=2,
-                evidence=(_ev(EvidenceRole.SUPPORTS, 3),),
-                context_anchors=(),
+            _change(
+                Operation.REAFFIRM, _target(target, 2), _ev(CitationRole.SUPPORTS, 3), ordinal=1
             ),
         ]
     )
-
     assert issued == ((), ()), "AMEND·REAFFIRM 은 후보를 만들지 않는다"
 
 
 def test_RESOLVE_는_결과마다_후보를_그_delta_자리에_낸다() -> None:
     ledger = _ledger()
-    ledger.apply(
-        [
-            CreateDelta(
-                output_ordinal=0,
-                result_kind=CandidateKind.QUESTION,
-                content="누가 맡나?",
-                evidence=(_ev(EvidenceRole.SUPPORTS, 1),),
-                context_anchors=(),
-            )
-        ]
-    )
-    question = ledger.candidates[0].candidate_id
-
+    ledger.apply([_create(ProposalKind.QUESTION, "누가 맡나?", _ev(CitationRole.SUPPORTS, 1))])
+    question = ledger.candidates[0].id
     issued = ledger.apply(
         [
-            ResolveDelta(
-                output_ordinal=0,
-                target_candidate_id=question,
-                expected_target_revision=1,
-                results=(
-                    ResolveResult(
-                        result_ordinal=0,
-                        result_kind=CandidateKind.ACTION_ITEM,
-                        content="민지가 맡는다",
-                        evidence=(_ev(EvidenceRole.SUPPORTS, 2),),
-                        context_anchors=(),
-                    ),
-                    ResolveResult(
-                        result_ordinal=1,
-                        result_kind=CandidateKind.INSIGHT,
-                        content="스테이징부터 본다",
-                        evidence=(_ev(EvidenceRole.SUPPORTS, 3),),
-                        context_anchors=(),
-                    ),
+            _resolve(
+                _target(question, 1),
+                _result(
+                    0, ProposalKind.ACTION_ITEM, "민지가 맡는다", _ev(CitationRole.SUPPORTS, 2)
+                ),
+                _result(
+                    1, ProposalKind.INSIGHT, "스테이징부터 본다", _ev(CitationRole.SUPPORTS, 3)
                 ),
             )
         ]
     )
-
     assert len(issued) == 1, "delta 하나이므로 자리도 하나다"
     assert len(issued[0]) == 2, "결과 둘이 그 delta 자리에 함께 실린다"
     assert [ordinal for _, ordinal in issued[0]] == [2, 3]
@@ -456,37 +323,20 @@ def test_RESOLVE_는_결과마다_후보를_그_delta_자리에_낸다() -> None
 def test_거절된_run_은_아무_delta_도_후보를_남기지_않는다() -> None:
     ledger = _ledger()
     ledger.apply(
-        [
-            CreateDelta(
-                output_ordinal=0,
-                result_kind=CandidateKind.DECISION,
-                content="금요일에 배포한다",
-                evidence=(_ev(EvidenceRole.SUPPORTS, 1),),
-                context_anchors=(),
-            )
-        ]
+        [_create(ProposalKind.DECISION, "금요일에 배포한다", _ev(CitationRole.SUPPORTS, 1))]
     )
     before = len(ledger.candidates)
-
     with pytest.raises(LedgerViolationError):
         ledger.apply(
             [
-                CreateDelta(
-                    output_ordinal=0,
-                    result_kind=CandidateKind.INSIGHT,
-                    content="살아남으면 안 된다",
-                    evidence=(_ev(EvidenceRole.SUPPORTS, 2),),
-                    context_anchors=(),
-                ),
-                AmendDelta(
-                    output_ordinal=1,
-                    target_candidate_id=parse_tsid("0K9GVJT2C4Q39"),
-                    expected_target_revision=1,
+                _create(ProposalKind.INSIGHT, "살아남으면 안 된다", _ev(CitationRole.SUPPORTS, 2)),
+                _change(
+                    Operation.AMEND,
+                    _target(parse_tsid("0K9GVJT2C4Q39"), 1),
+                    _ev(CitationRole.SUPPORTS, 3),
                     content="모르는 후보",
-                    evidence=(_ev(EvidenceRole.SUPPORTS, 3),),
-                    context_anchors=(),
+                    ordinal=1,
                 ),
             ]
         )
-
     assert len(ledger.candidates) == before, "앞선 CREATE 도 되돌려진다"

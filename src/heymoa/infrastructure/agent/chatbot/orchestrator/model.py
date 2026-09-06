@@ -12,7 +12,7 @@ from langchain_core.messages import AIMessage, SystemMessage
 from langgraph.runtime import Runtime
 
 from heymoa.application.policies.chat import HistoryLimits, ResolvedProfile
-from heymoa.infrastructure.agent.chatbot.context.history import fold
+from heymoa.infrastructure.agent.chatbot.context.history import fold_history
 from heymoa.infrastructure.agent.chatbot.context.retrievers import Retriever
 from heymoa.infrastructure.agent.chatbot.orchestrator.binding import Binding
 from heymoa.infrastructure.agent.chatbot.state import (
@@ -21,7 +21,7 @@ from heymoa.infrastructure.agent.chatbot.state import (
     TURN_CONTENT,
     AgentState,
 )
-from heymoa.infrastructure.agent.chatbot.text import text_of
+from heymoa.infrastructure.agent.chatbot.visible_text import to_visible_text
 from heymoa.infrastructure.agent.nodes import Node
 from heymoa.infrastructure.llm.prompts import (
     PromptSource,
@@ -49,7 +49,7 @@ def build_model_node(
             # 둘이 서로를 안 기다립니다. 순차로 두면 왕복 하나가 TTFT에 그대로 붙습니다.
             prompt, block = await asyncio.gather(
                 prompts.resolve(profile.spec.orchestrator.prompt),
-                retriever.block(runtime.context),
+                retriever.build_block(runtime.context),
             )
         with metrics.stage(ASSEMBLE):
             tools = binding.visible(runtime.context)
@@ -59,7 +59,7 @@ def build_model_node(
             bound = model.bind_tools(tools, parallel_tool_calls=True) if tools else model
             # 접은 사본을 넘깁니다. 상태는 그대로 둡니다 — 접는 것을 되돌릴 수
             # 없게 되고, 다음 턴에 더 접을 수도 없습니다.
-            messages = fold(
+            messages = fold_history(
                 state[MESSAGES], intact_turns=history.intact_turns, max_chars=history.max_chars
             )
         with metrics.stage(MODEL):
@@ -78,7 +78,7 @@ def build_model_node(
             metrics.count_tool_batch()
         return {
             MESSAGES: [response],
-            TURN_CONTENT: state.get(TURN_CONTENT, "") + text_of(response.content),
+            TURN_CONTENT: state.get(TURN_CONTENT, "") + to_visible_text(response.content),
             # 갈래는 전부 여기로 돌아오므로 이 노드가 마지막입니다. 승인으로 조각나도
             # 앞 조각의 근거는 state 에, 이번 조각의 근거는 context 에 있습니다.
             READ_NOTES: {**state.get(READ_NOTES, {}), **runtime.context.read_notes},

@@ -22,8 +22,8 @@ from tests.unit.application.live.dispatch.fix.deadline_helpers import (
 )
 from tests.unit.application.live.dispatch.fix.helpers import RecordingSource
 
-from heymoa.application.dto.live_dispatch import ApplyResult
-from heymoa.application.dto.live_transitions import (
+from heymoa.application.dto.live.dispatch import ApplyResult
+from heymoa.application.dto.live.transitions import (
     BoundaryTransition,
     PreparedTransition,
     RetryFailureTransition,

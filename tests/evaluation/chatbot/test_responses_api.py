@@ -1,6 +1,6 @@
 """Responses API 분기로 실제 모델을 한 번 부릅니다. **과금됩니다.**
 
-이 전환이 깨지는 방식은 전부 조용합니다. `text_of`는 모르는 블록을 버리고,
+이 전환이 깨지는 방식은 전부 조용합니다. `to_visible_text`는 모르는 블록을 버리고,
 스트림 계층은 빈 텍스트면 그냥 돌아가고, 계측은 없는 값을 0으로 셉니다. 그래서
 대본 모델로는 구조적으로 못 잡습니다 — 대본은 청크를 직접 내서 어떤 인자를 켜든
 초록입니다. 이 레포가 같은 자리에서 두 번 물렸습니다.
@@ -14,7 +14,7 @@ import pytest
 from langchain_core.messages import HumanMessage
 
 from heymoa.application.policies.nodes import NodeSpec
-from heymoa.infrastructure.agent.chatbot.text import text_of
+from heymoa.infrastructure.agent.chatbot.visible_text import to_visible_text
 from heymoa.infrastructure.container import Settings
 from heymoa.infrastructure.llm.models import ClientOptions, build
 from heymoa.infrastructure.policies.loading import load_policies
@@ -60,7 +60,7 @@ async def test_토큰이_두_번_넘게_흐른다(chunks: list[Any]) -> None:
 
     한 번만 오면 스트리밍이 아니라 완성본을 통째로 받은 것입니다.
     """
-    assert len([c for c in chunks if text_of(c.content)]) >= 2
+    assert len([c for c in chunks if to_visible_text(c.content)]) >= 2
 
 
 async def test_프리필_상세가_실린다(chunks: list[Any]) -> None:

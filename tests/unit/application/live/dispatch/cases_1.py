@@ -7,7 +7,7 @@ async def test_한_runKey로_PREPARED를_저장한_뒤_apply하고_watermark를_
     source = FakeLiveSource((_discovery(),), {NOTE: _page()})
     runs = FakeLiveRuns(_snapshot(), apply_result=ApplyResult(ApplyStatus.APPLIED))
     classifier = FakeContextClassifier(_result())
-    codec = FakeApplyPayloadCodec(PreparedApply(PAYLOAD, PAYLOAD_HASH))
+    writer = FakeApplyRequestWriter(PAYLOAD)
     repository = _RecordingRepository()
     run_keys = _RunKeys(RUN)
     deadlines = _Deadlines()
@@ -15,7 +15,7 @@ async def test_한_runKey로_PREPARED를_저장한_뒤_apply하고_watermark를_
         source=source,
         runs=runs,
         classifier=classifier,
-        codec=codec,
+        writer=writer,
         repository=repository,
         clock=_Clock(NOW, NOW, COMPLETED),
         run_keys=run_keys,
@@ -27,7 +27,7 @@ async def test_한_runKey로_PREPARED를_저장한_뒤_apply하고_watermark를_
     assert run_keys.calls == 1
     run_wire = RUN.to_string()
     assert classifier.calls == [(_snapshot(), run_wire)]
-    assert codec.calls == [(_snapshot(), _result(), run_wire, NOW, COMPLETED)]
+    assert writer.calls == [(_snapshot(), _result())]
     assert runs.apply_calls == [(NOTE, run_wire, PAYLOAD)]
     _assert_committed_success(repository)
     assert deadlines.calls == [8.0]
@@ -37,10 +37,10 @@ async def test_한_runKey로_PREPARED를_저장한_뒤_apply하고_watermark를_
 
 def _assert_committed_success(repository: _RecordingRepository) -> None:
     attempt, status, failure, watermark = repository.commits[0]
-    assert (attempt.run_key, attempt.status, attempt.payload_hash) == (
+    assert (attempt.run_key, attempt.status, attempt.payload) == (
         RUN,
         AttemptStatus.PREPARED,
-        PAYLOAD_HASH,
+        PAYLOAD,
     )
     assert (status, failure, watermark) == (AttemptStatus.PROCESSED, None, 1)
 
@@ -57,7 +57,7 @@ async def test_PREPARED와_UNKNOWN은_classifier없이_recovery부터_조회합�
     await _service(runs=runs, classifier=classifier, repository=repository).tick()
 
     assert classifier.calls == []
-    assert runs.recovery_calls == [(NOTE, RUN.to_string(), PAYLOAD_HASH)]
+    assert runs.recovery_calls == [(NOTE, RUN.to_string())]
     assert runs.apply_calls == []
     assert repository.commits[0][1:] == (AttemptStatus.PROCESSED, None, 1)
 
@@ -69,7 +69,7 @@ async def test_recovery_404일_때만_같은_runKey와_exact_bytes로_PUT합니�
 
     await _service(runs=runs, repository=repository).tick()
 
-    assert runs.recovery_calls == [(NOTE, RUN.to_string(), PAYLOAD_HASH)]
+    assert runs.recovery_calls == [(NOTE, RUN.to_string())]
     assert runs.apply_calls == [(NOTE, RUN.to_string(), PAYLOAD)]
     assert repository.commits[0][1:] == (AttemptStatus.PROCESSED, None, 1)
 
@@ -204,7 +204,6 @@ def _assert_first_retry(repository: FakeLiveProgressRepository) -> None:
             AttemptStatus.RETRYABLE_FAILURE,
             retry_count=1,
             payload=None,
-            payload_hash=None,
         ),
         failure="LiveRetryableError",
     )

@@ -1,3 +1,5 @@
+from heymoa.domain.value_objects.change import DropReason
+
 __all__ = [
     "AnalysisFailedError",
     "AnalysisTimeoutError",
@@ -5,6 +7,7 @@ __all__ = [
     "ContextUnavailableError",
     "DomainError",
     "DrainingError",
+    "InvalidChangeError",
     "SearchUnavailableError",
 ]
 
@@ -35,3 +38,11 @@ class ApprovalNotFoundError(DomainError):
 
 class DrainingError(DomainError):
     """종료 중이라 새 턴을 받지 않습니다. 도는 턴을 마치는 중입니다."""
+
+
+class InvalidChangeError(DomainError):
+    """모델이 낸 변경 하나가 규칙을 어겼습니다. 그 하나만 사유와 함께 버립니다."""
+
+    def __init__(self, reason: DropReason) -> None:
+        super().__init__(reason.value)
+        self.reason = reason

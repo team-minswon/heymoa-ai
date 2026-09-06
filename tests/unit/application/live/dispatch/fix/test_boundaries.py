@@ -14,12 +14,13 @@ from tests.unit.application.live.dispatch.data import (
 from tests.unit.application.live.dispatch.fakes import _ScriptedRuns, _service
 from tests.unit.application.live.dispatch.fix.helpers import RecordingSource
 
-from heymoa.application.dto.live_dispatch import (
+from heymoa.application.dto.live import LiveSnapshot
+from heymoa.application.dto.live.dispatch import (
     ApplyResult,
     LiveProgress,
     MeetingDiscovery,
 )
-from heymoa.application.dto.live_segments import CommittedSegment, SegmentPage
+from heymoa.application.dto.live.segments import CommittedSegment, SegmentPage
 from heymoa.domain.value_objects.live_dispatch import ApplyStatus, LaneStatus
 
 
@@ -133,31 +134,15 @@ async def test_active_page를_global_completion으로_추정하지_않습니다(
     assert repository.progress[NOTE].boundary_sequence is None
 
 
-async def test_snapshot_max는_page의_마지막_sequence_이상이어야_합니다() -> None:
-    second = CommittedSegment(SEGMENT, 2, "나" * 75, NOW)
-    page = replace(
-        _page(),
-        segments=(CommittedSegment(SEGMENT, 1, "가" * 75, NOW), second),
-    )
-    source = RecordingSource((_discovery(),), {NOTE: page})
-    snapshot = replace(_snapshot(), to_sequence=2, max_sequence=1)
-    repository = FakeLiveProgressRepository()
-    runs = _ScriptedRuns(snapshots=[snapshot])
-
-    await _service(source=source, runs=runs, repository=repository).tick()
-
-    assert repository.progress[NOTE].lane_status is LaneStatus.BLOCKED_CONTRACT
-
-
 @pytest.mark.parametrize(
     "snapshot",
     [
-        replace(_snapshot(), max_sequence=2),
-        replace(_snapshot(), meeting_ended=True, boundary_sequence=3, max_sequence=3),
-        replace(_snapshot(), meeting_ended=True, boundary_sequence=1),
+        _snapshot(1, 2, max_sequence=2),
+        _snapshot(1, 2, ended=True, max_sequence=3),
     ],
 )
-async def test_persisted_boundary_이후_snapshot_회귀를_block합니다(snapshot) -> None:  # type: ignore[no-untyped-def]
+async def test_persisted_boundary_이후_snapshot_회귀를_block합니다(snapshot: LiveSnapshot) -> None:
+    """경계보다 앞선 스냅샷(`to > boundary`)은 DTO 가 만들지 못하게 하므로 여기서는 안 봅니다."""
     progress = LiveProgress(NOTE, 0, 2)
     repository = FakeLiveProgressRepository(progress={NOTE: progress})
     page = SegmentPage(
@@ -170,7 +155,7 @@ async def test_persisted_boundary_이후_snapshot_회귀를_block합니다(snaps
         ),
     )
     source = RecordingSource(pages={NOTE: page})
-    runs = _ScriptedRuns(snapshots=[replace(snapshot, to_sequence=2)])
+    runs = _ScriptedRuns(snapshots=[snapshot])
 
     await _service(source=source, runs=runs, repository=repository).tick()
 

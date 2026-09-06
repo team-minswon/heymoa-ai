@@ -7,7 +7,7 @@ from datetime import UTC, datetime
 
 import pytest
 from tests.doubles.live_context import (
-    FakeApplyPayloadCodec,
+    FakeApplyRequestWriter,
     FakeContextClassifier,
     FakeLiveProgressRepository,
     FakeLiveRuns,
@@ -15,15 +15,14 @@ from tests.doubles.live_context import (
 )
 from tests.doubles.ports import Running
 
-from heymoa.application.dto.live_context import ClassificationResult, ClassificationSnapshot
-from heymoa.application.dto.live_dispatch import (
+from heymoa.application.dto.live import ClassificationResult, LiveSnapshot, ModelInput, Utterance
+from heymoa.application.dto.live.dispatch import (
     ApplyResult,
     LiveProgress,
     MeetingDiscovery,
-    PreparedApply,
     PreparedAttempt,
 )
-from heymoa.application.dto.live_segments import CommittedSegment, SegmentPage
+from heymoa.application.dto.live.segments import CommittedSegment, SegmentPage
 from heymoa.application.identifiers.tsid import Tsid, parse_tsid
 from heymoa.application.interfaces.live.errors import (
     LiveAuthError,
@@ -34,7 +33,7 @@ from heymoa.application.interfaces.live.errors import (
     LiveSnapshotStoppedError,
     LiveUnknownApplyResultError,
 )
-from heymoa.application.interfaces.live.payloads import ApplyPayloadCodec
+from heymoa.application.interfaces.live.payloads import ApplyRequestWriter
 from heymoa.application.interfaces.live.tokenizer import TokenCodec
 from heymoa.application.services.live_dispatch import LiveDispatchService
 from heymoa.domain.value_objects.live_dispatch import (
@@ -49,7 +48,6 @@ NOTE = parse_tsid("0K9GVJT2C4Q2A")
 RUN = parse_tsid("0K9GVJT2C4Q2B")
 SEGMENT = parse_tsid("0K9GVJT2C4Q2C")
 PAYLOAD = b'{"runKey":"0K9GVJT2C4Q2B"}'
-PAYLOAD_HASH = "a" * 64
 
 
 class _Tokenizer(TokenCodec):
@@ -119,46 +117,44 @@ def _page_for(note_id: Tsid) -> SegmentPage:
     return SegmentPage(note_id, meeting_ended=False, boundary_sequence=None, segments=(segment,))
 
 
-def _snapshot_for(note_id: Tsid) -> ClassificationSnapshot:
-    return ClassificationSnapshot(
-        snapshot_key="c" * 64,
+def _snapshot_for(note_id: Tsid) -> LiveSnapshot:
+    return _snapshot(note_id=note_id)
+
+
+def _snapshot(
+    from_sequence: int = 1,
+    to_sequence: int = 1,
+    *,
+    note_id: Tsid = NOTE,
+    ended: bool = False,
+    max_sequence: int | None = None,
+    text: str = "가" * 150,
+) -> LiveSnapshot:
+    """구간에 맞는 발화를 채운 스냅샷입니다. 불변식이 배치와 범위의 일치를 요구합니다."""
+    top = max_sequence if max_sequence is not None else to_sequence
+    return LiveSnapshot(
         note_id=note_id,
-        meeting_ended=False,
-        max_sequence=1,
-        boundary_sequence=None,
-        from_sequence=1,
-        to_sequence=1,
-        batch=(),
+        meeting_ended=ended,
+        max_sequence=top,
+        boundary_sequence=top if ended else None,
+        from_sequence=from_sequence,
+        to_sequence=to_sequence,
         context_from_sequence=None,
-        before_sequence=(),
-        candidates=(),
-    )
-
-
-def _snapshot() -> ClassificationSnapshot:
-    return ClassificationSnapshot(
-        snapshot_key="b" * 64,
-        note_id=NOTE,
-        meeting_ended=False,
-        max_sequence=1,
-        boundary_sequence=None,
-        from_sequence=1,
-        to_sequence=1,
-        batch=(),
-        context_from_sequence=None,
-        before_sequence=(),
-        candidates=(),
+        window=(),
+        batch=tuple(
+            Utterance(SEGMENT, sequence, text, None)
+            for sequence in range(from_sequence, to_sequence + 1)
+        ),
+        proposals=(),
     )
 
 
 def _result() -> ClassificationResult:
     return ClassificationResult(
-        raw_delta_count=0,
-        deltas=(),
+        model_input=ModelInput((), (), ()),
+        changes=(),
         drops=(),
-        line_map=(),
-        shortlist=(),
-        partial_invalid=False,
+        raw_delta_count=0,
         semantic_unit_count=0,
         raw_delta_saturated=False,
         semantic_unit_saturated=False,
@@ -174,16 +170,13 @@ def _attempt(
     *,
     retry_count: int = 0,
     payload: bytes | None = PAYLOAD,
-    payload_hash: str | None = PAYLOAD_HASH,
 ) -> PreparedAttempt:
     return PreparedAttempt(
         run_key=RUN,
         note_id=NOTE,
         from_sequence=1,
         to_sequence=1,
-        snapshot_key="b" * 64 if payload is not None else None,
         payload=payload,
-        payload_hash=payload_hash,
         status=status,
         retry_count=retry_count,
         failure="retry" if status is AttemptStatus.RETRYABLE_FAILURE else None,
@@ -200,12 +193,11 @@ __all__ = [
     "datetime",
     "pytest",
     "ClassificationResult",
-    "ClassificationSnapshot",
+    "LiveSnapshot",
     "ApplyResult",
     "CommittedSegment",
     "LiveProgress",
     "MeetingDiscovery",
-    "PreparedApply",
     "PreparedAttempt",
     "SegmentPage",
     "Tsid",
@@ -217,13 +209,13 @@ __all__ = [
     "LiveSnapshotRequeryError",
     "LiveSnapshotStoppedError",
     "LiveUnknownApplyResultError",
-    "ApplyPayloadCodec",
+    "ApplyRequestWriter",
     "TokenCodec",
     "LiveDispatchService",
     "ApplyStatus",
     "AttemptStatus",
     "LaneStatus",
-    "FakeApplyPayloadCodec",
+    "FakeApplyRequestWriter",
     "FakeContextClassifier",
     "FakeLiveProgressRepository",
     "FakeLiveRuns",
@@ -235,7 +227,6 @@ __all__ = [
     "RUN",
     "SEGMENT",
     "PAYLOAD",
-    "PAYLOAD_HASH",
     "_Tokenizer",
     "_Clock",
     "_Monotonic",

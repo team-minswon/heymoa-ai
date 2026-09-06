@@ -83,7 +83,7 @@ async def resolve_approval(
         approval_id,
         payload.decision,
     )
-    events = await chat.resolve(
+    events = await chat.resolve_approval(
         payload.to_turn(chat_id),
         payload.credentials(),
         ApprovalResolution(approval_id, payload.decision),

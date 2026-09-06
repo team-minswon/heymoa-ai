@@ -20,9 +20,9 @@ __all__ = [
     "OVER_STEPS",
     "REPEATED",
     "consecutive_failures",
-    "executed",
-    "reason",
-    "repeats",
+    "executed_note",
+    "is_repeating",
+    "stop_reason",
 ]
 
 REPEATED = "같은 도구를 같은 인자로 다시 불러 중단했습니다."
@@ -30,7 +30,7 @@ FAILED = "도구가 잇달아 실패해 중단했습니다."
 OVER_STEPS = "작업 단계 한도를 넘겨 중단했습니다."
 
 
-def repeats(messages: Sequence[AnyMessage]) -> bool:
+def is_repeating(messages: Sequence[AnyMessage]) -> bool:
     """마지막 호출이 앞에서 이미 같은 인자로 나갔나. provider가 헛도는 신호입니다."""
     calls = [
         call
@@ -40,8 +40,8 @@ def repeats(messages: Sequence[AnyMessage]) -> bool:
     ]
     if len(calls) < 2:
         return False
-    last = _of(calls[-1])
-    return any(_of(call) == last for call in calls[:-1])
+    last = _fingerprint_of(calls[-1])
+    return any(_fingerprint_of(call) == last for call in calls[:-1])
 
 
 def consecutive_failures(messages: Sequence[AnyMessage]) -> int:
@@ -60,16 +60,16 @@ def consecutive_failures(messages: Sequence[AnyMessage]) -> int:
     return count
 
 
-def reason(messages: Sequence[AnyMessage], max_failures: int) -> str:
+def stop_reason(messages: Sequence[AnyMessage], max_failures: int) -> str:
     """왜 멈췄나. 라우팅이 본 것과 같은 판정을 다시 봅니다."""
-    if repeats(messages):
+    if is_repeating(messages):
         return REPEATED
     if consecutive_failures(messages) >= max_failures:
         return FAILED
     return OVER_STEPS
 
 
-def executed(messages: Sequence[AnyMessage]) -> str:
+def executed_note(messages: Sequence[AnyMessage]) -> str:
     """마지막 모델 호출 뒤에 실제로 실행된 것들입니다.
 
     사유만 올려보내면 이슈를 만든 뒤 중단한 턴이 오케스트레이터에게 "아무 일도
@@ -86,5 +86,5 @@ def executed(messages: Sequence[AnyMessage]) -> str:
     return f"이미 실행된 것입니다:\n{lines}"
 
 
-def _of(call: Mapping[str, Any]) -> str:
+def _fingerprint_of(call: Mapping[str, Any]) -> str:
     return fingerprint(call.get("name"), call.get("args"))

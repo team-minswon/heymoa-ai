@@ -4,7 +4,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 __all__ = [
     "FEED_PAGE_MAX_LIMIT",
-    "CandidateFeedPolicy",
+    "ProposalChangePolicy",
     "DatabasePolicy",
     "IndexingPolicy",
     "LiveLanePolicy",
@@ -109,7 +109,7 @@ FEED_PAGE_MAX_LIMIT = 500
 요청이 나가기 직전에 계약 위반으로 끊겨서, 활성 회의를 처음 처리할 때에야 드러납니다."""
 
 
-class CandidateFeedPolicy(BaseModel):
+class ProposalChangePolicy(BaseModel):
     """후보 피드를 한 주기에 얼마나 받나입니다."""
 
     model_config = ConfigDict(frozen=True)
@@ -123,6 +123,12 @@ class CandidateFeedPolicy(BaseModel):
 
     embedding_batch: int = Field(gt=0)
     """한 주기에 한 회의가 채우는 임베딩 수입니다. 과금이라 몰아치지 않습니다."""
+
+    max_concurrency: int = Field(gt=0)
+    """한 주기에 동시에 받는 회의 수입니다.
+
+    차례로 돌면 한 회의의 임베딩 왕복이 뒤 회의의 커서 전진을 전부 막습니다. 상한이 없으면
+    회의 수만큼 임베딩 호출이 한꺼번에 나가 provider 상한(429)에 걸립니다."""
 
     max_suppressed: int = Field(gt=0)
     """로그 접기 상태를 담아 둘 회의 수입니다. **상한이 없으면 회의 수에 비례해 늡니다** —

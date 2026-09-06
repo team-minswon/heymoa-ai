@@ -14,6 +14,7 @@ import os
 import subprocess
 from collections.abc import Callable, Iterator
 from pathlib import Path
+from typing import Any
 
 import pytest
 
@@ -96,6 +97,54 @@ def pair() -> Iterator[None]:
     finally:
         if not os.environ.get("PAIR_KEEP"):
             _compose("down", "-v", check=False)
+
+
+STREAM_KEY = "heymoa:turn:{turn_id}"
+"""server 가 읽는 키입니다 — heymoa-server `AgentChatStreamKeys.PREFIX`. 우리 producer 의
+`stream_key` 를 가져오지 않습니다. 같은 오타를 둘이 나눠 가지면 짝이 못 잡습니다."""
+
+STREAM = """
+import json, os, sys, time
+import redis
+
+TERMINAL = {"message_end", "error", "tool_approval_request"}
+client = redis.Redis.from_url(os.environ["VALKEY_URL"], decode_responses=True)
+deadline = time.monotonic() + 120
+while True:
+    entries = client.xrange("__KEY__", "-", "+")
+    frames = [{"event": fields["event"], **json.loads(fields["data"])} for _, fields in entries]
+    if frames and frames[-1]["event"] in TERMINAL:
+        break
+    if time.monotonic() > deadline:
+        print(json.dumps([frame["event"] for frame in frames], ensure_ascii=False), file=sys.stderr)
+        sys.exit(1)
+    time.sleep(0.2)
+print(json.dumps(frames, ensure_ascii=False))
+"""
+"""턴 스트림을 종료 프레임까지 읽습니다. server 의 리더(APP-541)가 하는 일과 같습니다.
+`ai` 컨테이너 안에서 돌리는 것은 Valkey 가 그 네트워크에만 있어서이고, 키는 위 계약 상수입니다.
+종료 프레임이 기한 안에 안 서면 실패입니다 — 부분 프레임을 성공처럼 돌려주지 않습니다."""
+
+
+@pytest.fixture(scope="session")
+def turn_frames(pair: None) -> Callable[[str], list[dict[str, Any]]]:
+    """그 턴의 프레임을 `{"event", ...data}` 목록으로 돌려줍니다. 종료 프레임까지 기다립니다."""
+
+    def read(turn_id: str) -> list[dict[str, Any]]:
+        done = subprocess.run(
+            ["docker", "compose", "-f", COMPOSE_FILE, "exec", "-T", "ai", "python", "-"],
+            cwd=COMPOSE,
+            input=STREAM.replace("__KEY__", STREAM_KEY.format(turn_id=turn_id)),
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        if done.returncode != 0:
+            raise AssertionError(f"종료 프레임이 안 왔습니다: {done.stderr.strip()}")
+        frames: list[dict[str, Any]] = json.loads(done.stdout.splitlines()[-1])
+        return frames
+
+    return read
 
 
 @pytest.fixture(scope="session")

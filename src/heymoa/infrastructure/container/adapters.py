@@ -25,7 +25,7 @@ from heymoa.infrastructure.persistence.engine import create_session_factory
 from heymoa.infrastructure.persistence.search import (
     Embeddings,
     FusedSearch,
-    PgContextIndex,
+    PgProposalIndex,
     PgTranscriptIndex,
     PgTrigramSearch,
     PgVectorSearch,
@@ -35,7 +35,7 @@ from heymoa.infrastructure.policies.retrieval import TRANSCRIPT_SEARCH
 from heymoa.infrastructure.server import INTERNAL_TOKEN_HEADER
 
 __all__ = [
-    "build_context_index",
+    "build_proposal_index",
     "build_gateway_client",
     "build_index",
     "build_live_embeddings",
@@ -71,11 +71,11 @@ def build_index(settings: Settings, policies: Policies, engine: AsyncEngine) -> 
     )
 
 
-def build_context_index(
+def build_proposal_index(
     settings: Settings, policies: Policies, engine: AsyncEngine
-) -> PgContextIndex:
+) -> PgProposalIndex:
     """선별이 읽는 쪽과 피드가 쓰는 쪽이 같은 표라 구현이 하나입니다."""
-    return PgContextIndex(
+    return PgProposalIndex(
         create_session_factory(engine),
         build_embeddings_source(settings, policies),
         policies.indexing.revival_batches,

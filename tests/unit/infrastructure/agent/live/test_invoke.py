@@ -21,8 +21,12 @@ from langchain_core.runnables import Runnable
 from langchain_openai import ChatOpenAI
 
 from heymoa.application.identifiers.tsid import Tsid, parse_tsid
-from heymoa.infrastructure.agent.live.contract.invoke import MAX_CACHE_KEY, cache_key, structured
-from heymoa.infrastructure.agent.live.contract.output import live_output_schema
+from heymoa.infrastructure.agent.live.model_io.invoke import (
+    MAX_CACHE_KEY,
+    bind_structured_output,
+    cache_key,
+)
+from heymoa.infrastructure.agent.live.model_io.output import build_output_schema
 
 _NOTE = parse_tsid("0HZX2K7M9Q4AF")
 _KEY = "live-context:none:aaaa:NOTE"
@@ -53,16 +57,16 @@ def _payload(runnable: Runnable[Any, Any], user: str = "USER") -> dict[str, Any]
 
 
 def test_prompt_cache_key가_payload에_실린다() -> None:
-    payload = _payload(structured(_model(), live_output_schema(40, 12, 7), _KEY))
+    payload = _payload(bind_structured_output(_model(), build_output_schema(40, 12, 7, 40), _KEY))
 
     assert payload["prompt_cache_key"] == _KEY
 
 
 def test_bind로_묶으면_키가_사라진다() -> None:
-    """`structured()` 가 존재하는 이유입니다. 이 배선으로 되돌아가면 여기서 걸립니다."""
+    """`bind_structured_output()` 가 존재하는 이유입니다. 이 배선으로 되돌아가면 여기서 걸립니다."""
     model = _model()
     bound = model.bind(prompt_cache_key=_KEY).with_structured_output(
-        live_output_schema(40, 12, 7), method="json_schema", strict=True, include_raw=True
+        build_output_schema(40, 12, 7, 40), method="json_schema", strict=True, include_raw=True
     )
 
     assert "prompt_cache_key" not in _payload(bound)
@@ -70,7 +74,7 @@ def test_bind로_묶으면_키가_사라진다() -> None:
 
 def test_스키마는_tool이_아니라_text_format으로_나간다() -> None:
     """출력 모양이 하나뿐이고 모델이 고를 여지가 없으므로 함수 호출 봉투를 씌우지 않습니다."""
-    payload = _payload(structured(_model(), live_output_schema(40, 12, 7), _KEY))
+    payload = _payload(bind_structured_output(_model(), build_output_schema(40, 12, 7, 40), _KEY))
 
     assert "tools" not in payload
     assert payload["text"]["format"]["name"] == "live_context"
@@ -93,9 +97,9 @@ def test_키는_provider_상한_안에_들어간다() -> None:
 
 def test_서로_다른_cycle_에서_user_입력만_달라진다() -> None:
     """캐시 적중은 prefix 일치입니다. 스키마와 지시가 흔들리면 키가 같아도 못 씁니다."""
-    schema = live_output_schema(40, 12, 7)
-    first = _payload(structured(_model(), schema, _KEY), user="첫 batch")
-    second = _payload(structured(_model(), schema, _KEY), user="둘째 batch")
+    schema = build_output_schema(40, 12, 7, 40)
+    first = _payload(bind_structured_output(_model(), schema, _KEY), user="첫 batch")
+    second = _payload(bind_structured_output(_model(), schema, _KEY), user="둘째 batch")
 
     assert first["text"] == second["text"]
     assert first["input"][0] == second["input"][0]
@@ -109,7 +113,7 @@ def test_스키마가_흔들리면_그_뒤가_전부_캐시에서_무효다() ->
     """스키마는 메시지보다 앞입니다. 실측에서 enum 만 5→23→41 로 바꾸니 세 호출 다
     캐시 읽기 0 에 쓰기만 났습니다 — 쓰기가 1.25배라 캐시가 없는 것보다 더 냅니다.
     """
-    narrow = _payload(structured(_model(), live_output_schema(5, 12, 7), _KEY))
-    wide = _payload(structured(_model(), live_output_schema(41, 12, 7), _KEY))
+    narrow = _payload(bind_structured_output(_model(), build_output_schema(5, 12, 7, 40), _KEY))
+    wide = _payload(bind_structured_output(_model(), build_output_schema(41, 12, 7, 40), _KEY))
 
     assert narrow["text"] != wide["text"]

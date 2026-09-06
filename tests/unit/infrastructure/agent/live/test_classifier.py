@@ -15,28 +15,20 @@ from langchain_core.messages import AIMessage
 from langchain_core.outputs import ChatGeneration, LLMResult
 from langchain_core.runnables import RunnableLambda
 
-from heymoa.application.dto.live_context import (
-    CandidateHead,
-    ClassificationSnapshot,
-    TranscriptSegment,
-)
+from heymoa.application.dto.live import LiveSnapshot, Proposal, Utterance
 from heymoa.application.identifiers.tsid import parse_tsid
 from heymoa.application.interfaces.live.errors import LiveAuthError
 from heymoa.application.interfaces.live.tokenizer import TokenCodec
 from heymoa.application.policies.classification import ClassificationPolicy
 from heymoa.application.policies.nodes import Effort, NodeSpec
-from heymoa.domain.value_objects.live_context import (
-    CandidateKind,
-    CandidateStatus,
-    Operation,
-    SelectionChannel,
-)
+from heymoa.domain.value_objects.change import Operation
+from heymoa.domain.value_objects.proposal import ProposalKind, SelectionChannel
 from heymoa.infrastructure.agent.live import classifier as classifier_module
 from heymoa.infrastructure.agent.live.classifier import (
     LiveContextClassifier,
     build_live_context_classifier,
 )
-from heymoa.infrastructure.agent.live.contract.output import RawOutput
+from heymoa.infrastructure.agent.live.model_io.output import RawOutput
 from heymoa.infrastructure.llm.prompts import StaticPrompts
 from heymoa.infrastructure.llm.registry import ModelRegistry
 from heymoa.infrastructure.observability.live_classifier import LiveClassifierObserver
@@ -111,41 +103,37 @@ def _messages_text(messages: object) -> str:
     return "\n".join(str(getattr(message, "content", message)) for message in messages)
 
 
-def _segment(sequence: int, text: str) -> TranscriptSegment:
+def _segment(sequence: int, text: str) -> Utterance:
     ids = ("0HZX2K7M9Q4AH", "0K9GVJT2C4Q1Z")
-    return TranscriptSegment(parse_tsid(ids[sequence - 1]), sequence, text)
+    return Utterance(parse_tsid(ids[sequence - 1]), sequence, text, None)
 
 
-def _candidate(**overrides: Any) -> CandidateHead:
+def _candidate(**overrides: Any) -> Proposal:
     values: dict[str, Any] = {
-        "candidate_id": parse_tsid("0K9GVJT2C4Q2B"),
-        "ordinal": 1,
+        "id": parse_tsid("0K9GVJT2C4Q2B"),
         "revision": 3,
-        "kind": CandidateKind.DECISION,
-        "status": CandidateStatus.OPEN,
-        "close_reason": None,
+        "kind": ProposalKind.DECISION,
         "content": "목요일에 배포한다",
+        "closed": False,
         "created_sequence": 1,
         "last_evidence_sequence": 1,
-        "ai_semantic_revision_count": 1,
     }
     values.update(overrides)
-    return CandidateHead(**values)
+    return Proposal(**values)
 
 
-def _snapshot() -> ClassificationSnapshot:
-    return ClassificationSnapshot(
-        snapshot_key="a" * 64,
+def _snapshot() -> LiveSnapshot:
+    return LiveSnapshot(
         note_id=parse_tsid("0K9GVJT2C4Q2A"),
         meeting_ended=False,
         max_sequence=1,
         boundary_sequence=None,
         from_sequence=1,
         to_sequence=1,
-        batch=(_segment(1, "금요일에 배포한다"),),
         context_from_sequence=None,
-        before_sequence=(),
-        candidates=(_candidate(),),
+        window=(),
+        batch=(_segment(1, "금요일에 배포한다"),),
+        proposals=(_candidate(),),
     )
 
 
@@ -165,6 +153,7 @@ def _create(**extra: Any) -> dict[str, Any]:
         "content": "금요일에 배포한다",
         "answers": None,
         "evidence": [{"role": "SUPPORTS", "line": 1}],
+        "references": [],
     }
     value.update(extra)
     return value
@@ -182,7 +171,7 @@ def _classifier(
         WordCodec(),
         ClassificationPolicy(max_window_tokens=300),
         callbacks,
-        index=SnapshotShortlistIndex(_snapshot().candidates),
+        index=SnapshotShortlistIndex(_snapshot().proposals),
         model_observer=model_observer,
     )
 
@@ -235,9 +224,9 @@ async def test_스키마는_cycle이_달라도_같다() -> None:
     other = replace(
         _snapshot(),
         batch=(_segment(1, "전혀 다른 발화"),),
-        candidates=(
-            _candidate(ordinal=1, content="다른 후보"),
-            _candidate(ordinal=2, candidate_id=parse_tsid("0K9GVJT2C4Q2C")),
+        proposals=(
+            _candidate(content="다른 후보"),
+            _candidate(id=parse_tsid("0K9GVJT2C4Q2C")),
         ),
     )
 
@@ -273,8 +262,8 @@ async def test_model에는_id를_숨기고_슬롯과_line만_보낸다() -> None
     assert '"slot":1' in sent
     assert '"line":1' in sent
     assert model.calls == 1
-    assert result.deltas[0].operation is Operation.CREATE
-    assert not hasattr(result.deltas[0], "target_candidate_id")
+    assert result.changes[0].operation is Operation.CREATE
+    assert result.changes[0].target is None
 
 
 @pytest.mark.asyncio
@@ -288,6 +277,7 @@ async def test_슬롯은_shortlist_순서로_전역_ordinal에_되돌아간다()
                     "mode": "CONFIRM",
                     "content": None,
                     "evidence": [{"role": "SUPPORTS", "line": 1}],
+                    "references": [],
                 }
             ]
         )
@@ -295,7 +285,7 @@ async def test_슬롯은_shortlist_순서로_전역_ordinal에_되돌아간다()
 
     result = await _classifier(model).classify(_snapshot(), run_key="attempt_1")
 
-    assert result.deltas[0].operation is Operation.REAFFIRM
+    assert result.changes[0].operation is Operation.REAFFIRM
 
 
 # --- 추적 --------------------------------------------------------------
@@ -444,7 +434,7 @@ async def test_정상_empty_output을_빈_성공으로_보존한다() -> None:
 
     result = await _classifier(model).classify(_snapshot(), run_key="0K9GVJT2C4Q2A")
 
-    assert result.deltas == ()
+    assert result.changes == ()
     assert result.drops == ()
     assert result.raw_delta_count == 0
     assert result.semantic_unit_count == 0
@@ -455,7 +445,7 @@ async def test_정상_empty_output을_빈_성공으로_보존한다() -> None:
     digest = hashlib.sha256(b"system prompt").hexdigest()
     assert result.prompt_version == f"sha256:{digest}"
     assert result.tokenizer_version == "test:word"
-    assert result.shortlist[0].channel is SelectionChannel.SURFACE
+    assert result.model_input.proposals[0].channel is SelectionChannel.SURFACE
 
 
 def test_policy와_model_spec의_prompt가_다르면_조립을_거부한다() -> None:
@@ -497,7 +487,8 @@ async def test_production_factory는_canonical_model과_tokenizer를_같이_조�
         cast(ModelRegistry, registry),
         StaticPrompts({DEPLOYED.prompt: "system prompt"}),
         DEPLOYED,
-        SnapshotShortlistIndex(_snapshot().candidates),
+        SnapshotShortlistIndex(_snapshot().proposals),
+        window_lines=40,
     )
 
     result = await classifier.classify(_snapshot(), run_key="0K9GVJT2C4Q2A")
@@ -529,7 +520,8 @@ async def test_production_factory는_주입한_tokenizer를_graph와_공유한�
         cast(ModelRegistry, RecordingRegistry()),
         StaticPrompts({DEPLOYED.prompt: "system prompt"}),
         DEPLOYED,
-        SnapshotShortlistIndex(_snapshot().candidates),
+        SnapshotShortlistIndex(_snapshot().proposals),
+        window_lines=40,
         tokenizer=WordCodec(),
     )
 

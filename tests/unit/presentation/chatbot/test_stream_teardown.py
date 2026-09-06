@@ -128,7 +128,7 @@ async def test_승인_요청_뒤에_runner_세션이_닫힌다(
 
 async def test_재개는_승인_확정을_먼저_흘린다(service: ChatMessageService) -> None:
     """**server가 이 사건으로 승인 행을 확정합니다.** 빠지면 사람이 누른 것이 안 남습니다."""
-    events = await service.resolve(
+    events = await service.resolve_approval(
         TURN, ToolCredentials({}), ApprovalResolution(APPROVAL_ID, ApprovalDecision.APPROVED)
     )
 
@@ -140,7 +140,7 @@ async def test_재개는_승인_확정을_먼저_흘린다(service: ChatMessageS
 async def test_재개가_결정을_실행으로_넘긴다(
     service: ChatMessageService, runner: _StuckRunner
 ) -> None:
-    events = await service.resolve(
+    events = await service.resolve_approval(
         TURN, ToolCredentials({}), ApprovalResolution(APPROVAL_ID, ApprovalDecision.REJECTED)
     )
     async for _ in events:
@@ -156,7 +156,7 @@ async def test_멈춰_선_자리가_다르면_재개를_거절한다() -> None:
     service = ChatMessageService(runner, _OpenLock())
 
     with pytest.raises(ApprovalNotFoundError):
-        await service.resolve(
+        await service.resolve_approval(
             TURN, ToolCredentials({}), ApprovalResolution(APPROVAL_ID, ApprovalDecision.APPROVED)
         )
 
@@ -166,7 +166,7 @@ async def test_거절된_재개는_실행을_아예_안_건드린다() -> None:
     service = ChatMessageService(runner, _OpenLock())
 
     with pytest.raises(ApprovalNotFoundError):
-        await service.resolve(
+        await service.resolve_approval(
             TURN, ToolCredentials({}), ApprovalResolution(APPROVAL_ID, ApprovalDecision.APPROVED)
         )
 

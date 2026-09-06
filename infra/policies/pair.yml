@@ -34,6 +34,7 @@ candidate_feed:
   page_limit: 100
   max_pages: 5
   embedding_batch: 64
+  max_concurrency: 4
   max_suppressed: 256
 
 indexing:

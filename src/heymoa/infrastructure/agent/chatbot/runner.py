@@ -13,7 +13,7 @@ from heymoa.domain.entities.chat import ChatTurn
 from heymoa.infrastructure.agent.chatbot.branches.handoff.tool import is_handoff
 from heymoa.infrastructure.agent.chatbot.builder import ROLES, build_agent_graph
 from heymoa.infrastructure.agent.chatbot.orchestrator import AgentGraph
-from heymoa.infrastructure.agent.chatbot.session import GraphSession, approval_of
+from heymoa.infrastructure.agent.chatbot.session import GraphSession, to_approval_request
 from heymoa.infrastructure.agent.chatbot.stream.events import GraphEvents
 from heymoa.infrastructure.llm.prompts import PromptSource
 from heymoa.infrastructure.llm.registry import ModelRegistry
@@ -61,7 +61,7 @@ class LangGraphAgentRunner(AgentRunner):
         조각을 건너는 것(근거·승인 대기 시각)은 여기 없습니다 — 두 대에서는 프로세스가
         다를 수 있어 checkpoint(그래프 state 와 interrupt payload)가 갖습니다.
         """
-        profile = self._policy.select(turn)
+        profile = self._policy.select_profile(turn)
         graph = self._graph_for(profile)
         # 조회 창구의 수명은 `TurnContext`가 갖습니다. 여기서 만들고 닫으면 그
         # 뒷정리가 그래프 코드에 섞입니다.
@@ -78,7 +78,7 @@ class LangGraphAgentRunner(AgentRunner):
                 yield GraphSession(
                     graph,
                     context,
-                    self._events(),
+                    self._build_events(),
                     profile.limits.orchestrator_steps,
                     callbacks,
                 )
@@ -89,11 +89,11 @@ class LangGraphAgentRunner(AgentRunner):
         세션을 안 엽니다 — 계측도 조회 창구도 필요 없고, 여는 순간 답하지 않은 실행 하나가
         지표에 남습니다.
         """
-        graph = self._graph_for(self._policy.select(turn))
+        graph = self._graph_for(self._policy.select_profile(turn))
         snapshot = await graph.aget_state({"configurable": {"thread_id": turn.chat_id}})
         if not snapshot.interrupts:
             return None
-        return approval_of(snapshot.interrupts[0].value).approval_id
+        return to_approval_request(snapshot.interrupts[0].value).approval_id
 
     def _graph_for(self, profile: ResolvedProfile) -> AgentGraph:
         """profile 하나에 그래프 하나입니다. 기동 뒤 첫 턴에 한 번 컴파일합니다."""
@@ -108,5 +108,5 @@ class LangGraphAgentRunner(AgentRunner):
             )
         return self._graphs[profile.key]
 
-    def _events(self) -> GraphEvents:
+    def _build_events(self) -> GraphEvents:
         return GraphEvents(self._catalog, ROLES, is_handoff)

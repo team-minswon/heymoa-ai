@@ -35,7 +35,7 @@ class _ScriptedRuns(FakeLiveRuns):
     def __init__(
         self,
         *,
-        snapshots: Sequence[ClassificationSnapshot | BaseException] | None = None,
+        snapshots: Sequence[LiveSnapshot | BaseException] | None = None,
         applies: Sequence[ApplyResult | BaseException] | None = None,
         recoveries: Sequence[ApplyResult | None | BaseException] | None = None,
     ) -> None:
@@ -45,20 +45,18 @@ class _ScriptedRuns(FakeLiveRuns):
         self.recoveries = list(recoveries or [])
         self.snapshot_calls: list[tuple[Tsid, int, int]] = []
 
-    async def snapshot(
+    async def load_snapshot(
         self, note_id: Tsid, *, from_sequence: int, to_sequence: int
-    ) -> ClassificationSnapshot:
+    ) -> LiveSnapshot:
         self.snapshot_calls.append((note_id, from_sequence, to_sequence))
         return _take(self.snapshots)
 
-    async def apply(self, note_id: Tsid, *, run_key: str, payload: bytes) -> ApplyResult:
+    async def apply_run(self, note_id: Tsid, *, run_key: str, payload: bytes) -> ApplyResult:
         self.apply_calls.append((note_id, run_key, payload))
         return _take(self.applies)
 
-    async def recover(
-        self, note_id: Tsid, *, run_key: str, expected_payload_hash: str
-    ) -> ApplyResult | None:
-        self.recovery_calls.append((note_id, run_key, expected_payload_hash))
+    async def recover_run(self, note_id: Tsid, *, run_key: str) -> ApplyResult | None:
+        self.recovery_calls.append((note_id, run_key))
         return _take(self.recoveries)
 
 
@@ -67,28 +65,18 @@ class _ScriptedClassifier(FakeContextClassifier):
         super().__init__(_result())
         self.steps = steps
 
-    async def classify(
-        self, snapshot: ClassificationSnapshot, *, run_key: str
-    ) -> ClassificationResult:
+    async def classify(self, snapshot: LiveSnapshot, *, run_key: str) -> ClassificationResult:
         self.calls.append((snapshot, run_key))
         return _take(self.steps)
 
 
-class _ScriptedCodec(FakeApplyPayloadCodec):
-    def __init__(self, steps: list[PreparedApply | BaseException]) -> None:
-        super().__init__(PreparedApply(PAYLOAD, PAYLOAD_HASH))
+class _ScriptedWriter(FakeApplyRequestWriter):
+    def __init__(self, steps: list[bytes | BaseException]) -> None:
+        super().__init__(PAYLOAD)
         self.steps = steps
 
-    async def prepare(
-        self,
-        snapshot: ClassificationSnapshot,
-        result: ClassificationResult,
-        *,
-        run_key: str,
-        run_started_at: datetime,
-        run_completed_at: datetime,
-    ) -> PreparedApply:
-        self.calls.append((snapshot, result, run_key, run_started_at, run_completed_at))
+    async def write(self, snapshot: LiveSnapshot, result: ClassificationResult) -> bytes:
+        self.calls.append((snapshot, result))
         return _take(self.steps)
 
 
@@ -105,7 +93,7 @@ class _PagingSource(FakeLiveSource):
         self._boundary = boundary
         self._page_size = page_size
 
-    async def segments(self, note_id: Tsid, *, after_sequence: int) -> SegmentPage:
+    async def load_segments(self, note_id: Tsid, *, after_sequence: int) -> SegmentPage:
         self.segment_calls.append((note_id, after_sequence))
         remaining = tuple(item for item in self._segments if item.sequence > after_sequence)
         if self._page_size is not None:
@@ -118,7 +106,7 @@ class _FailingSource(FakeLiveSource):
         super().__init__((_discovery(),))
         self.error = error
 
-    async def segments(self, note_id: Tsid, *, after_sequence: int) -> SegmentPage:
+    async def load_segments(self, note_id: Tsid, *, after_sequence: int) -> SegmentPage:
         self.segment_calls.append((note_id, after_sequence))
         raise self.error
 
@@ -175,7 +163,7 @@ def _service(
     source: LiveSource | None = None,
     runs: LiveRuns | None = None,
     classifier: ContextClassifier | None = None,
-    codec: ApplyPayloadCodec | None = None,
+    writer: ApplyRequestWriter | None = None,
     repository: LiveProgressRepository | None = None,
     clock: _Clock | None = None,
     monotonic: _Monotonic | None = None,
@@ -191,7 +179,7 @@ def _service(
         source or FakeLiveSource((_discovery(),), {NOTE: _page()}),
         runs or _ScriptedRuns(snapshots=[_snapshot()], applies=[ApplyResult(ApplyStatus.APPLIED)]),
         classifier or FakeContextClassifier(_result()),
-        codec or FakeApplyPayloadCodec(PreparedApply(PAYLOAD, PAYLOAD_HASH)),
+        writer or FakeApplyRequestWriter(PAYLOAD),
         repository or FakeLiveProgressRepository(),
         _Tokenizer(),
         running or Running(),
@@ -210,7 +198,7 @@ def _service(
 __all__ = [
     "_ScriptedRuns",
     "_ScriptedClassifier",
-    "_ScriptedCodec",
+    "_ScriptedWriter",
     "_PagingSource",
     "_FailingSource",
     "_Crash",

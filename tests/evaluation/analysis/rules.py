@@ -58,7 +58,9 @@ def fields_of(result: AnalysisResult, transcript: Transcript) -> Fields:
     """분석 결과를 채점 입력으로 폅니다. 게이트와 Langfuse 실행이 같이 씁니다."""
     usable = [segment for segment in transcript.segments if segment.usable]
     segment_speakers = {
-        segment.segment_id: segment.speaker for segment in usable if segment.speaker is not None
+        str(segment.segment_id): segment.speaker
+        for segment in usable
+        if segment.speaker is not None
     }
     return {
         "sections": {
@@ -68,8 +70,8 @@ def fields_of(result: AnalysisResult, transcript: Transcript) -> Fields:
             ]
             for key in SECTION_KEYS
         },
-        "segment_ids": [segment.segment_id for segment in usable],
-        "segments": {segment.segment_id: segment.text for segment in usable},
+        "segment_ids": [str(segment.segment_id) for segment in usable],
+        "segments": {str(segment.segment_id): segment.text for segment in usable},
         "known_speakers": sorted(set(transcript.participants) | set(segment_speakers.values())),
         "segment_speakers": segment_speakers,
     }

@@ -7,7 +7,7 @@
 import pytest
 
 from heymoa.infrastructure.tools import default_catalog
-from heymoa.infrastructure.tools.spec import MODEL_NAME_PATTERN, ToolSpec, one_line
+from heymoa.infrastructure.tools.spec import MODEL_NAME_PATTERN, ToolSpec, to_one_line
 from tests.factories.policies import RENDERING
 
 INTERNAL = ("notes", "transcripts")
@@ -87,9 +87,9 @@ def test_쓰기_도구는_승인_카드_문구를_갖는다(spec: ToolSpec) -> N
 )
 def test_카드_한_줄은_무엇이_와도_문자열이다(value: object, expected: str) -> None:
     """**받는 인자는 모델이 만든 검증 전 JSON입니다.** 타입을 가정하면 승인이 터집니다."""
-    assert one_line(value) == expected
+    assert to_one_line(value) == expected
 
 
 def test_카드_한_줄은_길이가_제한된다() -> None:
     """카드는 한 줄입니다. 넘치면 승인 화면이 무너집니다."""
-    assert len(one_line("가" * 500)) < 500
+    assert len(to_one_line("가" * 500)) < 500

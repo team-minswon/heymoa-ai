@@ -1,19 +1,17 @@
 from abc import ABC, abstractmethod
 from dataclasses import dataclass
 
-from heymoa.application.dto.candidate_feed import CandidateOperationPage
+from heymoa.application.dto.proposal_changes import ProposalChangePage
 from heymoa.application.identifiers.tsid import Tsid
 from heymoa.domain.value_objects.live_dispatch import LaneStatus
 
-__all__ = ["CandidateOperationFeed", "FeedPosition", "LiveFeedProgress"]
+__all__ = ["ProposalChangeFeed", "FeedPosition", "LiveFeedProgress"]
 
 
-class CandidateOperationFeed(ABC):
+class ProposalChangeFeed(ABC):
     @abstractmethod
-    async def operations(
-        self, note_id: Tsid, *, since: str | None, limit: int
-    ) -> CandidateOperationPage:
-        """커서 이후의 operation 을 오래된 순으로 받습니다.
+    async def changes(self, note_id: Tsid, *, since: str | None, limit: int) -> ProposalChangePage:
+        """커서 이후의 변경을 오래된 순으로 받습니다.
 
         `since` 가 `None` 이면 처음부터입니다 — 색인이 비어 있을 때의 백필 경로입니다.
         실패는 `LiveRetryableError` · `LiveAuthError` · `LiveContractError` 셋으로
@@ -28,7 +26,7 @@ class FeedPosition:
     processed_to_end: bool = False
     """dispatch 가 이 회의의 전사를 끝까지 처리했나입니다.
 
-    **참이어도 곧바로 동결하지 않습니다.** 마지막 apply 가 만든 operation 이 아직 피드에
+    **참이어도 곧바로 동결하지 않습니다.** 마지막 apply 가 만든 변경이 아직 피드에
     남아 있을 수 있어서, 그것까지 받아낸 뒤에야 `stop` 합니다.
     """
 
@@ -37,20 +35,20 @@ class LiveFeedProgress(ABC):
     """피드를 어디까지 소비했나입니다. 커서는 ai 소유입니다 (PRO-33)."""
 
     @abstractmethod
-    async def active(self) -> tuple[FeedPosition, ...]:
+    async def load_active_positions(self) -> tuple[FeedPosition, ...]:
         """아직 피드를 받아야 하는 회의를 돌려줍니다.
 
         **dispatch 의 진행 조건을 쓰지 않습니다.** 마지막 apply 로 처리가 끝나는 순간
-        회의가 목록에서 빠지면 그 apply 가 만든 operation 을 영영 못 받습니다. 여기서
+        회의가 목록에서 빠지면 그 apply 가 만든 변경을 영영 못 받습니다. 여기서
         빠지는 것은 lane 이 멈췄거나 `stop` 으로 동결한 회의뿐입니다.
         """
 
     @abstractmethod
-    async def save(self, note_id: Tsid, cursor: str) -> None:
+    async def save_cursor(self, note_id: Tsid, cursor: str) -> None:
         """소비한 마지막 행의 커서를 남깁니다. 재기동은 여기서 이어 받습니다."""
 
     @abstractmethod
-    async def stop(self, note_id: Tsid) -> None:
+    async def stop_feed(self, note_id: Tsid) -> None:
         """이 회의의 피드를 더 안 받습니다.
 
         끝까지 받아냈거나(소비자가 없어졌습니다) 계약 위반으로 그만둔 자리입니다.

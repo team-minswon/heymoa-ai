@@ -87,6 +87,6 @@ async def run(
             "args": {**kwargs, "runtime": _runtime(PROVIDERS)},
         }
     )
-    artifact = ToolResult.of(message.artifact)
+    artifact = ToolResult.from_artifact(message.artifact)
     assert artifact is not None, "도구가 artifact를 안 실었습니다"
     return artifact

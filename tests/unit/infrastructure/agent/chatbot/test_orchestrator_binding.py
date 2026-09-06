@@ -64,7 +64,7 @@ class _Model:
 
 
 class _NoContext(Retriever):
-    async def block(self, context: AgentContext) -> str:
+    async def build_block(self, context: AgentContext) -> str:
         return "근거"
 
     def excluded_note(self, turn: ChatTurn) -> str | None:

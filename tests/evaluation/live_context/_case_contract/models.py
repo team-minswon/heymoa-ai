@@ -1,7 +1,7 @@
 from dataclasses import dataclass
 
-from heymoa.application.dto.live_context import ClassificationSnapshot
-from heymoa.domain.value_objects.live_context import CandidateKind
+from heymoa.application.dto.live import LiveSnapshot
+from heymoa.domain.value_objects.proposal import ProposalKind
 from tests.evaluation.live_context.loading import CaseIdentity
 from tests.evaluation.live_context.matching import ExpectedUnit, QuestionAnswerSet
 
@@ -17,7 +17,7 @@ PHENOMENA = (
     "DISSENT",
     "RATIONALE",
 )
-KINDS = tuple(kind.value for kind in CandidateKind)
+KINDS = tuple(kind.value for kind in ProposalKind)
 
 
 @dataclass(frozen=True, slots=True)
@@ -46,7 +46,7 @@ class AnnotatedCase:
     case_id: str
     identity: CaseIdentity
     meeting_type: str
-    snapshot: ClassificationSnapshot
+    snapshot: LiveSnapshot
     expected_units: tuple[ExpectedUnit, ...]
     question_answer_sets: tuple[QuestionAnswerSet, ...]
 
