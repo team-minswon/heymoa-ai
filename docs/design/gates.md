@@ -33,7 +33,7 @@ flowchart LR
 
 | hook | 무엇 | 막나 |
 |---|---|---|
-| `PreToolUse(Write\|Edit\|Bash)` → `block-harness-edits.sh` | 직군이 **Write·Edit로** `harness/`·`.claude/`·`.codex/`·`CLAUDE.md`·`AGENTS.md`를 고치는 것, `addopts`의 `not eval`을 걷어내는 pytest | **막는다** (exit 2) |
+| `PreToolUse(Write\|Edit\|Bash)` → `block-harness-edits.sh` | 직군이 **Write·Edit로** `harness/`·`.claude/`·`.codex/`·`.agents/`·`CLAUDE.md`·`AGENTS.md`를 고치는 것, `addopts`의 `not eval`을 걷어내는 pytest | **막는다** (exit 2) |
 
 `agent_type`이 있는 세션만 걸린다. 사람이 대화하는 세션은 안 걸리고, 그래서 이 hook
 자신도 고칠 수 있다.
@@ -90,7 +90,7 @@ GitHub CI는 2026-08-03에 지웠다. Actions 과금이 이유다. 되돌리려�
 
 | 무엇 | 어디 |
 |---|---|
-| codex 리뷰 | [리뷰 프로토콜](../../harness/current/skills/code-review/codex-review-protocol.md). **게이트가 아니다** — 변경이 여러 파일에 걸칠 때만 부르고, 안 부르고 병합해도 된다 |
+| 교차 피어 리뷰 | [리뷰 프로토콜](../../harness/current/skills/code-review/codex-review-protocol.md). **게이트가 아니다** — 변경이 여러 파일에 걸칠 때만 부르고, 안 부르고 병합해도 된다 |
 | 회차 예산 3회 | 같음. **산문이라 강제 없음** |
 
 ### ⑥ 배포 — `image.yml` 은 자동, `deploy.yml` 은 사람 (APP-552)
@@ -112,7 +112,7 @@ v005에서 규칙 검사(`tests/unit/rules/`) 여덟을 통째로 지웠다. 하
 사라진 구조를 재고 있었다. 크기로 판정하던 검사(`test_code_size.py`·`test_shell_size.py`)는
 그보다 먼저 같은 이유로 걷었다 — 쪼갤 이유가 있어서가 아니라 검사를 통과하려고 쪼개게 된다.
 
-이제 이것들은 **사람과 codex 리뷰가 본다.** 기준은
+이제 이것들은 **사람과 교차 피어 리뷰에서 확인한다.** 기준은
 [`writing-code`](../../harness/current/rules/writing-code.md)에 있다.
 
 ## 빈 곳
