@@ -11,9 +11,9 @@ Claude와 Codex는 `harness/current/`의 같은 스킬·규칙·역할 본문을
 - 커밋: `$committing`
 - PR 마감: `$landing-a-pr`
 
-`moa`의 설계·계획·마감 스킬은 설치된 공용 플러그인을 사용합니다. 이 디렉터리로
+`moa`의 설계·계획·이슈 마감 스킬은 설치된 공용 플러그인을 사용합니다. 이 디렉터리로
 복제하거나 고정된 플러그인 캐시 경로를 적지 않습니다. `AGENTS.md`에서 `CLAUDE.md`와
-규칙 색인을 읽도록 연결하며, `.agents/rules`가 자동 로딩된다고 가정하지 않습니다.
+규칙 색인을 읽도록 안내하며, `.agents/rules`가 자동 로딩된다고 가정하지 않습니다.
 스킬의 상대 참조는 심볼릭 링크의 실제 대상인 `harness/current/skills/`에서 해석합니다.
 
 ## tester를 부르는 방법
@@ -33,12 +33,12 @@ Claude와 Codex는 `harness/current/`의 같은 스킬·규칙·역할 본문을
 역할 파일의 YAML에 있는 Claude 전용 `model: opus`, `tools`, `skills`, `color`는
 Codex 설정이 아닙니다. 없는 모델·도구·플러그인 스킬을 있다고 가정하지 않습니다.
 필수 기능이나 별도 에이전트 도구가 없으면 그 사실을 알리고 멈춥니다.
-같은 세션의 자체 검사를 독립 tester 검증으로 보고하지 않습니다.
+주 세션에서 수행한 자체 검사를 독립 tester의 검증으로 보고하지 않습니다.
 
 ## 훅과 승인 경계
 
-`.claude/settings.json`의 `PreToolUse` 훅은 Claude 전용입니다. 파일을 연결했다고
-Codex에 같은 차단이 생기지는 않습니다. Codex에서는 위 지침과 실제 diff 확인을 따르며,
+`.claude/settings.json`의 `PreToolUse` 훅은 Claude 전용입니다. 파일을 연결해도
+Codex에 같은 차단 기능이 적용되지는 않습니다. Codex에서는 위 지침과 실제 diff 확인을 따르며,
 이를 도구 수준의 강제 차단이라고 설명하지 않습니다. 공용 계측은 `moa-transition`과
 설치된 플러그인이 맡습니다.
 
