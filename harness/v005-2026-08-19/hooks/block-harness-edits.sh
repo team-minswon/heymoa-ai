@@ -78,7 +78,7 @@ esac
 [ -n "$rel" ] || exit 0
 
 case "$rel" in
-harness/* | .claude/* | .codex/* | CLAUDE.md | AGENTS.md)
+harness/* | .claude/* | .codex/* | .agents/* | CLAUDE.md | AGENTS.md)
     deny "하네스 파일은 직군이 편집할 수 없습니다: $rel" \
          "하네스는 사람이 승인해야 바뀝니다. 고치지 말고 보고하세요." ;;
 esac

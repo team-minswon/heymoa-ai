@@ -1,53 +1,46 @@
 ---
 name: code-review
-description: Use when reviewing a diff in this repo (codex CLI or a review subagent) — defines the risk labels, recurring-defect lenses, and output format every review must follow
+description: Use when reviewing a diff in this repo with Claude CLI, Codex CLI, or a review subagent — defines the risk labels, recurring-defect lenses, and output format every review must follow
 metadata:
   short-description: 이 레포의 코드 리뷰 방법
 ---
 
 # 이 레포의 코드 리뷰 방법
 
-codex와 리뷰 subagent 전부가 이 방법을 씁니다. 이 문서가 정하는 것은 셋입니다.
+Claude·Codex와 리뷰 subagent 전부가 이 방법을 씁니다. 이 문서가 정하는 것은 셋입니다.
 평가 기준(rules 채점표), 라벨과 출력 형식, 그리고 언제 멈추는지(합의 루프).
 
 지적 형식(무엇·어떻게·왜)과 이 레포에서 자주 걸리는 것은
-[`AGENTS.md`](../../../../AGENTS.md)가 원본입니다. 여기 다시 적지 않습니다.
+[`AGENTS.md`](../../../../AGENTS.md)가 원본입니다. 여기에 반복해서 적지 않습니다.
 
 ## rules 가 채점표입니다
 
 리뷰의 평가 기준은 취향이 아니라 [`rules/`](../../rules/README.md)입니다.
 
-- **범위는 독서 지도로 자릅니다.** diff 가 닿는 영역을 implementer 의 「무엇을
+- **검토 범위는 관련 규칙으로 좁힙니다.** diff 가 닿는 영역을 implementer 의 「무엇을
   읽나」 표로 판정하고, 리뷰 브리프에는 **그 장들의 위반 신호만** 체크리스트로
-  싣습니다. 열린 패스는 체크리스트 대조 뒤 한 번입니다. 17장 전부를 매번 다시
-  배우게 하면 리뷰가 느려지고 기준이 흔들립니다.
-- **P1·P2 는 rule 을 인용해야 합니다.** 어느 장의 어느 제약 위반인지 못 대면
+  싣습니다. 체크리스트를 대조한 뒤에는 목록 밖의 문제를 한 번 검토합니다. 매번 17장 전부를 다시
+  읽으면 리뷰가 느려지고 기준이 흔들립니다.
+- **P1·P2 는 rule 을 인용해야 합니다.** 어느 장의 어느 제약 위반인지 제시하지 못하면
   P3 로 강등합니다. 코드와의 사실 대조(rules 가 코드와 다른 주장을 하는 경우)만
   예외이고, 그때는 근거가 코드 경로입니다.
 - **인용할 장이 없는 지적이 두 번 반복되면 rules 에 위반 신호를 추가합니다.**
-  리뷰가 채점표를 키우고, 커진 채점표가 다음 리뷰를 빠르게 합니다.
-- **기계가 볼 수 있는 것은 리뷰 전에 겁니다.** `harness/current/scripts/rules-lint.sh
+  확인한 문제를 규칙에 반영하면 다음 리뷰에서 더 빠르게 확인할 수 있습니다.
+- **자동으로 확인할 항목은 리뷰 전에 검사합니다.** `harness/current/scripts/rules-lint.sh
   <range>` 가 grep 가능한 위반 신호(N+1 근사·config 밖 환경 변수·monkeypatch·
   `not eval` 누락·pair skip·리뷰어 주석)를 미리 뽑습니다. 결과를 브리프에 첨부해
   리뷰가 같은 것을 다시 찾지 않게 합니다. 오탐 판정은 리뷰의 몫입니다.
 
-## 합의 루프 — codex 를 언제 어떻게 다시 부르나
+## 교차 피어 리뷰와 합의 루프
 
-- **1라운드(발견)** 는 새 세션으로 깊게 돕니다. 브리프에 대상·관점·출력 형식·
-  결과 파일 경로를 명시하고 "코드는 고치지 마라"를 넣습니다.
-
-  ```bash
-  codex exec --sandbox workspace-write -C <레포> "$(cat 브리프.md)"
-  ```
-
-- **2라운드부터(판정)** 는 세션을 이어받아 diff 만 봅니다. 전수 재검토를 금지하는
-  문장을 브리프에 넣습니다. 전역 옵션은 `resume` 앞에 씁니다.
-
-  ```bash
-  codex exec -s workspace-write --json -c model_reasoning_effort=\"low\" \
-    -o <요약파일> -C <레포> resume --last \
-    "round N 판정. git diff <이전SHA>..<현재SHA> 만 보고 잔여 지적의 해소 여부만 항목별 판정. 새 모순만 새 항목."
-  ```
+- **Codex가 작성한 변경은 Claude CLI가, Claude가 작성한 변경은 Codex CLI가 봅니다.**
+  선택·실행·실패 판정은 [교차 리뷰 실행](peer-review.md)을 따릅니다.
+- **1라운드(발견)** 는 새 세션으로 시작합니다. 대상 SHA·범위·관점·출력 형식을
+  전달하고 코드 수정·커밋·외부 쓰기를 금지합니다.
+- **후속 라운드(판정)** 는 이전 지적·수용/반려 근거와 수정 diff를 전달합니다.
+  수정과 닿는 주변을 확인하며, 마지막 전체 범위 확인은
+  [리뷰 프로토콜](codex-review-protocol.md)을 따릅니다. 다른 작업이 섞이는
+  `--resume --last`에 의존하지 않습니다.
 
 - **종료는 리뷰 파일의 '합의' 명시입니다.** 잔여 P1·P2 가 0 이어야 하고, 부르는
   쪽의 "대충 됐다" 판단으로 끝내지 않습니다. 지적에는 반박해도 됩니다. 반박에는
@@ -99,8 +92,8 @@ P3는 아끼지 마세요. 병합을 안 막으니 편하게 적되, 등급을 �
 `P1` → `P2` → `P3` 순으로 전부 나열하고, 같은 등급 안에서는 위험도 순으로 놓습니다.
 
 `harness/`의 skill과 rule은 에이전트에게 주는 실행 지시 마크다운입니다. 코드 버그를 찾지
-말고 지시가 일관되고 실행 가능한지를 보세요. 특히 두 문서가 같은 규칙을 다르게 말하는
-자리를 봅니다.
+말고 지시가 일관되고 실행 가능한지를 보세요. 특히 두 문서에서 같은 규칙을 다르게 설명하는
+부분을 확인합니다.
 
 ## 출력 형식
 
@@ -125,5 +118,5 @@ P3는 아끼지 마세요. 병합을 안 막으니 편하게 적되, 등급을 �
 - 지적이 아예 없어도 적습니다
 
 흐름·구조·의존 관계를 짚을 땐 mermaid 한 장을 먼저 그립니다(`AGENTS.md`).
-`Artifact` 툴과 `artifact-design` skill은 이 런타임에 있습니다. 설정 파일에 안 보인다고
-없는 것으로 판단하지 마세요.
+도구·스킬의 가용성은 현재 런타임에서 확인합니다. 다른 클라이언트에서 제공된 도구가
+여기에도 있다고 가정하지 않습니다.

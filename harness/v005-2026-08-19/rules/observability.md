@@ -1,12 +1,12 @@
 # 관측 제약 — 재지 않은 기능은 미완성입니다
 
-관측의 공용 코드(observer·meter·tracing)는 `infrastructure/observability/` 에
-삽니다. 실행 코드가 관측을 어느 모양으로 만나는지는 아래 「메트릭 규율」의
-두 모양이 정합니다.
+관측의 공용 코드(observer·meter·tracing)는 `infrastructure/observability/`에
+둡니다. 실행 코드와 관측 코드를 연결할 때는 아래 「메트릭 규율」의
+두 방식을 따릅니다.
 
 ## 계측 대상은 목록으로 정합니다
 
-모든 함수가 대상이 아닙니다. 계측 의무가 걸리는 것은 넷입니다.
+모든 함수가 대상이 아닙니다. 반드시 계측할 대상은 넷입니다.
 
 1. **경계 I/O** — server HTTP 호출, DB 질의, 모델·임베딩 호출
 2. **백그라운드 cycle** — 폴링 tick, 워커 루프
@@ -35,7 +35,7 @@
 | 보고 → observer | 배치·폴링 lane | `DispatchTickReport` → `LiveDispatchObserver` |
 | runtime context 의 metrics | 그래프 노드 | `runtime.context.metrics` (analysis/section.py) |
 
-observer 모양이 기본값입니다. 실행이 보고를 만들고 observer 가 메트릭으로 바꾸면
+observer 모양이 기본값입니다. 실행 코드가 보고를 만들고 observer가 메트릭으로 변환하면
 단위 테스트가 관측 없이 돌고 백엔드 교체가 한 파일로 끝납니다. 노드처럼 실행
 프레임워크가 context 를 이미 들고 있는 자리만 둘째 모양을 씁니다.
 
@@ -46,7 +46,7 @@ observer 모양이 기본값입니다. 실행이 보고를 만들고 observer �
 ## LLM 호출 관측
 
 - 모델 호출에는 trace 가 남아야 합니다 (`observability/tracing.py` 경유).
-  프롬프트 버전·드리프트 감지는 `llm/` 의 기존 경로를 쓰고 새 벌을 만들지 않습니다.
+  프롬프트 버전·드리프트 감지는 `llm/` 의 기존 경로를 쓰고 별도 경로를 만들지 않습니다.
 - eval 로 재는 품질과 운영 메트릭으로 재는 반응성을 섞지 않습니다 — 전자는 과금이
   걸린 별도 마커입니다 ([`testing.md`](testing.md)).
 

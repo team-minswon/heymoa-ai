@@ -22,8 +22,15 @@ wheels/
 # 도구 캐시는 전부 .cache/ 로 모은다
 .cache/
 
-# 밖에서 받아오는 skill 묶음. 각자 자기 환경에 받는 것이지 레포가 나르는 게 아니다
-.agents/
+# 외부 skill은 제외하고 레포 하네스의 Codex 연결만 추적합니다.
+.agents/*
+!.agents/README.md
+!.agents/skills/
+.agents/skills/*
+!.agents/skills/code-review
+!.agents/skills/committing
+!.agents/skills/implementing-an-issue
+!.agents/skills/landing-a-pr
 skills-lock.json
 
 # eval 실행 로그. 산출물이라 레포에 남기지 않습니다

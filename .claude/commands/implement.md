@@ -10,7 +10,7 @@ argument-hint: "[APP-번호]"
 
 ## 할 일
 
-`implementing-an-issue` skill 을 열어 그 순서대로 $ARGUMENTS 를 구현합니다.
+`implementing-an-issue` skill을 읽고 안내된 순서대로 $ARGUMENTS를 구현합니다.
 
-먼저 `docs/issues/APP-<번호>-<slug>/plan.md` 가 있는지 봅니다.
+먼저 `docs/issues/APP-<번호>-<slug>/plan.md`가 있는지 확인합니다.
 **없으면 `/moa:plan APP-<번호>` 를 먼저 돌리라고 말하고 멈춥니다.**
