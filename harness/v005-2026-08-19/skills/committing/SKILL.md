@@ -6,7 +6,7 @@ description: Use when the working tree has uncommitted changes and you are about
 # 커밋
 
 커밋 하나는 되돌릴 수 있는 단위 하나입니다. 그게 유일한 기준입니다.
-`git revert <sha>` 했을 때 레포가 말이 되는 상태로 남지 않으면 자른 자리가 틀린 것입니다.
+`git revert <sha>` 했을 때 레포가 정상적으로 동작하지 않으면 커밋을 나눈 경계가 잘못된 것입니다.
 
 ## 커밋 하나의 조건
 
@@ -19,7 +19,7 @@ description: Use when the working tree has uncommitted changes and you are about
 
 ## 자르는 순서
 
-의존 방향의 역순으로 쌓습니다. 나중 커밋이 앞 커밋을 필요로 하되, 그 반대는 없어야 합니다.
+의존 방향의 역순으로 커밋합니다. 나중 커밋이 앞 커밋을 필요로 하되, 그 반대는 없어야 합니다.
 
 1. 설정과 의존성 (`pyproject.toml`, CI)
 2. 안쪽 레이어 (domain → application)
@@ -32,7 +32,7 @@ description: Use when the working tree has uncommitted changes and you are about
 ```
 <type>(<scope>): 한글 명사형 한 줄
 
-무엇을 왜 바꿨는지 씁니다. 무엇은 diff에 있으니 왜에 무게를 둡니다.
+무엇을 왜 바꿨는지 씁니다. 변경 내용은 diff에서 확인할 수 있으므로 이유를 중심으로 설명합니다.
 
 - 항목이 여럿이면 불릿
 ```
@@ -57,7 +57,7 @@ GitHub CI 는 2026-08-03 에 지웠습니다 — `--no-verify` 로 우회되니 
 |---|---|
 | `git add -A` 후 바로 커밋 | 무엇이 들어가는지 안 보고 커밋한 것입니다. `git status --short`를 읽으세요 |
 | "다 같은 작업이니까" 한 덩어리 | 되돌릴 때 같이 되돌아갑니다. 리뷰어가 한 diff에서 다섯 가지를 갈라 읽어야 합니다 |
-| 리팩터와 기능 추가를 한 커밋에 | 리뷰가 불가능해집니다. 리팩터 먼저, 기능 나중입니다 |
+| 리팩터와 기능 추가를 같은 커밋에 | 리뷰가 불가능해집니다. 리팩터 먼저, 기능 나중입니다 |
 | 포맷팅 변경을 로직 변경에 섞기 | 진짜 변경이 공백 diff에 묻힙니다 |
 
 ## 멈추고 다시 잘라야 하는 경우
