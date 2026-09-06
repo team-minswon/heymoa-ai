@@ -17,7 +17,7 @@ flowchart LR
     C -->|통과| PR["아티팩트 커밋 → push → PR"]
     PR --> R{"리뷰를 부르나<br/>(프로토콜이 정한다)"}
     R -->|아니오| L
-    R -->|예| RV[codex review]
+    R -->|예| RV[상대 제공자의 CLI 리뷰]
     RV -->|"`P1`·`P2` 남음"| I
     RV -->|"`P1`·`P2` 0건"| L["landing-a-pr<br/>squash · Linear"]
 ```
@@ -71,7 +71,8 @@ git status --short
 입니다. 커밋이 없으면 `tester` 가 안 짜인 코드를 덮습니다. 안 커밋한 변경이 남아 있어도
 그대로 갑니다. 둘 다 1번으로 돌아갑니다.
 
-`Agent` 도구로 `tester` 를 부릅니다. 산출물 형식은 [`tests.md`](tests.md) 가 갖습니다.
+Claude에서는 `Agent`, Codex에서는 [Codex 연결 안내](../../../../../.agents/README.md)의
+서브에이전트 도구로 `tester`를 부릅니다. 산출물 형식은 [`tests.md`](tests.md)가 갖습니다.
 
 ## 4. 검사 넷
 
@@ -86,7 +87,7 @@ uv run ruff check . && uv run ruff format --check . && uv run mypy \
 `pytest` 에 `-m` 을 직접 주지 마세요. `addopts` 의 `not eval` 이 풀려서 과금되는 eval 이
 같이 돕니다. 꼭 줘야 하면 `not eval` 을 같이 적습니다.
 
-## 5. PR 을 열고 codex 리뷰
+## 5. PR 을 열고 교차 피어 리뷰
 
 **리뷰보다 PR 이 먼저입니다.** 리뷰 대상이 PR 의 diff 이고 회차 기록이 PR 코멘트라, PR 이
 없으면 리뷰가 남을 자리가 없습니다.
@@ -102,12 +103,11 @@ gh pr create --base <부모 브랜치 또는 프로젝트 브랜치> --title "[A
 와 달라집니다. 제목·본문·`Closes`·아티팩트의 형식은
 [`landing-a-pr`](../../landing-a-pr/SKILL.md) 이 갖습니다.
 
-```bash
-codex review "$(cat .claude/skills/code-review/codex-review-prompt.md)"
-```
+작성 주체가 Codex면 Claude CLI, Claude면 Codex CLI를 사용합니다.
+명령과 도구 제한은 [교차 리뷰 실행](../../code-review/peer-review.md)을 따릅니다.
 
 **언제 부르고 언제 멈추는지는 여기서 정하지 않습니다.**
-[codex 리뷰 프로토콜](../../code-review/codex-review-protocol.md)이 갖습니다. 같은 규칙을 두
+[공통 리뷰 프로토콜](../../code-review/codex-review-protocol.md)이 갖습니다. 같은 규칙을 두
 문서가 갖게 하지 않습니다.
 
 ## 6. 내리기

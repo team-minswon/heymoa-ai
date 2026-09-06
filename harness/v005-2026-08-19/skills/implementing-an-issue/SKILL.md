@@ -1,6 +1,6 @@
 ---
 name: implementing-an-issue
-description: Use when a HeyMoa issue already has plan.md and the code needs to be written — the session implements one plan step at a time, stops for the human to read each diff, then runs tester, the four checks, and codex review, and hands off to landing-a-pr
+description: Use when a HeyMoa issue already has plan.md and the code needs to be written — implement one step at a time with human diff review, then run tester, checks, and cross-provider peer review before landing
 metadata:
   short-description: plan.md 에서 PR 까지 한 판
 ---
