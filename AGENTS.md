@@ -3,7 +3,22 @@
 heymoa의 AI 서비스. FastAPI + LangGraph, 내부 전용입니다.
 레포 규약(레이어·계약·브랜치·커밋)은 [`CLAUDE.md`](CLAUDE.md)에 있습니다. 그대로 따르세요.
 
-이 파일은 **코드 리뷰를 할 때 지킬 것**만 담습니다.
+## Codex에서 하네스를 사용합니다
+
+작업 전에 `CLAUDE.md`를 직접 읽습니다. 구현·계획·리뷰 작업에서는
+[`harness/current/rules/README.md`](harness/current/rules/README.md)의 해당 규칙도 읽습니다.
+Claude의 `.claude/rules` 자동 로딩을 전제로 하지 않습니다.
+
+레포 스킬은 `.agents/skills/`에서 같은 하네스 원본으로 연결합니다.
+구현 요청은 `implementing-an-issue`를 사용하며, spec·plan과 단계별 사용자 확인을
+건너뛰지 않습니다. 공용 `moa` 스킬은 설치된 플러그인에서 읽습니다.
+
+Codex의 tester 호출과 Claude 전용 설정의 경계는
+[`.agents/README.md`](.agents/README.md)를 먼저 확인합니다.
+하네스 연결을 변경하면 `python3 harness/current/scripts/check-codex-harness.py`로
+실제 Codex 입력에서 스킬 발견 여부를 검사합니다.
+
+아래는 **코드 리뷰를 할 때 지킬 것**입니다.
 
 ## 리뷰는 한국어 존댓말로 씁니다
 
