@@ -7,7 +7,7 @@
 ```
 docs/issues/APP-<번호>-<영문-slug>/
   plan.md        /moa:plan 의 산출물. 이슈 브랜치 안
-  review.md      codex 리뷰 회차와 남은 P1·P2
+  review.md      피어 리뷰 회차와 남은 P1·P2
   artifact.html  내릴 때 남기는 한 장
 ```
 

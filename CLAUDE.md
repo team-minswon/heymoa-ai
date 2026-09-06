@@ -36,7 +36,7 @@ FastAPI + LangGraph, **내부 전용**. 브라우저는 절대 여기 직접 닿
    영어를 직역한 말투를 쓰지 않습니다
 6. **반영은 말할 때만 한다.** — **사람과 대화하는 세션에만 걸리는 규칙이다.**
    `Agent` 도구로 부른 직군은 파일을 고치는 것이 일이므로 여기 걸리지 않는다.
-   그쪽은 자기 `AGENT.md`가 무엇을 낼지 정하고 검사 넷과 codex 리뷰가 판정한다.
+   그쪽은 자기 `AGENT.md`가 무엇을 낼지 정하고 검사 넷과 피어 리뷰가 판정한다.
 
    대화의 기본값은 **말만 하는 것**이다. 조사·읽기·설계안 제시까지가 기본이고,
    파일을 만들거나 고치는 것은 **사용자가 반영을 지시했을 때만** 한다.
@@ -82,8 +82,9 @@ uv run pytest -m "pair and not eval"
 **`plan.md`가 서면 `/implement APP-<번호>`를 돌린다.** `implementing-an-issue` skill이
 implementer → tester → 검사 넷 → PR 순서를 갖는다. 단계마다 직군 하나다.
 
-적대적 리뷰는 `codex review` CLI가 맡는다 — 다른 프로세스이고 다른 모델이라 그것만으로
-다른 눈이 된다. **매 PR마다 도는 게이트가 아니다.** 언제 부르고 언제 멈추는지는
+피어 리뷰는 작성 주체의 반대 CLI가 맡는다 — Claude 작성은 Codex, Codex 작성은 Claude다.
+실행·도구 제한은 `harness/current/skills/code-review/peer-review.md`를 따른다.
+**매 PR마다 도는 게이트가 아니다.** 언제 부르고 언제 멈추는지는
 `code-review` skill의 리뷰 프로토콜 하나가 갖는다. 내리는 절차는 `landing-a-pr`에 있다.
 
 **하네스 수정은 Linear 이슈 없이 바로 한다.** 관문은 `harness/`를 건드린 PR diff를

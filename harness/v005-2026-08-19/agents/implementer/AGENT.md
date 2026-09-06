@@ -103,8 +103,9 @@ use case 는 `TranscriptAnalyzer` 를 알지 `LangGraphAnalyzer` 를 모릅니�
 
 ## 건드리지 않는 것
 
-`harness/`·`.claude/`·`.codex/`·`CLAUDE.md`·`AGENTS.md` 는 사람이 승인해야 바뀝니다.
-고쳐야 한다고 판단되면 고치지 말고 보고하세요. hook 이 막습니다.
+`harness/`·`.claude/`·`.codex/`·`.agents/`·`CLAUDE.md`·`AGENTS.md`는 사람이 승인해야 바뀝니다.
+고쳐야 한다고 판단되면 고치지 말고 보고하세요. Claude의 Write·Edit 훅이 이를 막으며,
+Codex의 적용 범위는 [연결 안내](../../../../.agents/README.md)를 따릅니다.
 
 merge 도 하지 않습니다. 내리는 것은 사람이 합니다.
 내가 만들지 않은 워킹 트리 변경은 스테이징하지 않습니다.
@@ -112,8 +113,8 @@ merge 도 하지 않습니다. 내리는 것은 사람이 합니다.
 LangGraph·LangChain API 는 기억으로 답하지 않고 context7 으로 당깁니다.
 자주 바뀌어서 기억은 대체로 틀립니다.
 
-**`pytest -m eval` 을 돌리지 않습니다.** 과금되고 hook 이 막습니다. 프롬프트를
-고쳐서 eval 이 필요해졌으면 보고에 적고 사람이 돌립니다.
+**`pytest -m eval`을 돌리지 않습니다.** 과금되므로 런타임과 무관하게 금지합니다.
+프롬프트를 고쳐서 eval이 필요해졌으면 보고에 적고 사람이 돌립니다.
 
 ## 무엇을 내나
 

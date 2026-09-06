@@ -16,7 +16,7 @@ flowchart LR
     F -->|"`plan.md`"| G
     subgraph H["여기 (v005)"]
         G["/implement APP-n"] --> I[implementer] --> J[tester]
-        J --> K[검사 넷] --> PR["PR"] --> L["codex review"] --> M["landing-a-pr"]
+        J --> K[검사 넷] --> PR["PR"] --> L["교차 피어 리뷰"] --> M["landing-a-pr"]
     end
 ```
 
@@ -29,12 +29,19 @@ agents/<직군>/AGENT.md    Claude Code 서브에이전트 정의. `.claude/agen
 skills/<이름>/SKILL.md    절차와 형식
 rules/<이름>.md           매 세션 읽히는 것
 hooks/                    직군이 하네스를 못 고치게 막는 훅 하나
+scripts/                  rules 사전 검사와 Codex 스킬 연결 검사
 ```
 
-**셸은 훅 하나뿐입니다.** `bin/`·`lib/`·`board/` 가 v005 에 없습니다. 검사 넷은 명령
+**러너는 없습니다.** `bin/`·`lib/`·`board/`가 v005에 없습니다. 검사 넷은 명령
 한 줄이고, 캐시는 러너가 직군마다 검사를 세 번 돌려서 있던 것이라 이유가 사라졌습니다.
 
 ## 돌리는 법
+
+Codex도 같은 스킬을 사용합니다. `.agents/skills/`의 Git 관리 상대 링크가
+`harness/current/skills/`를 가리키며, 규칙·tester 호출은
+[`AGENTS.md`](../../AGENTS.md)와 [Codex 연결 안내](../../.agents/README.md)가 잇습니다.
+Claude 전용 훅은 Codex에 이식된 것이 아닙니다. 연결을 바꾸면
+`python3 harness/current/scripts/check-codex-harness.py`로 모델 호출 없이 발견 여부를 검사합니다.
 
 ```bash
 /implement APP-<번호>     설계가 선 이슈를 코드로. plan.md 가 없으면 멈춥니다
@@ -57,8 +64,8 @@ uv run ruff check . && uv run ruff format --check . && uv run mypy \
 잃었습니다 — 이유는 [`implementing-an-issue/references/rules.md`](skills/implementing-an-issue/references/rules.md)
 가 갖습니다.
 
-적대적 리뷰는 직군이 아니라 `codex review` CLI 가 맡습니다. 다른 프로세스이고 다른
-모델이라 그것만으로 다른 눈이 됩니다.
+피어 리뷰는 반대 제공자의 CLI가 맡습니다. Claude 작성은 Codex, Codex 작성은 Claude가
+읽습니다. 실행과 실패 판정은 [교차 리뷰 실행](skills/code-review/peer-review.md)에 있습니다.
 
 ## 계측은 플러그인이 갖습니다
 
