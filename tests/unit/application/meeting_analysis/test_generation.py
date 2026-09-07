@@ -1,0 +1,174 @@
+import asyncio
+from dataclasses import replace
+
+import pytest
+
+from heymoa.application.dto.live.dispatch import LiveProgress
+from heymoa.application.dto.meeting_analysis.input import MeetingInput
+from heymoa.application.dto.meeting_analysis.job import MeetingAnalysisJob
+from heymoa.application.dto.meeting_analysis.progress import AnalysisAttempt, AnalysisProgress
+from heymoa.application.dto.meeting_analysis.result import (
+    AnalysisRegion,
+    EvaluationResult,
+    RegionFailure,
+    RegionSuccess,
+    RelationResult,
+)
+from heymoa.application.identifiers.tsid import Tsid
+from heymoa.application.policies.callback import CallbackTarget
+from heymoa.application.services.meeting_analysis import MeetingPreparation
+from heymoa.application.services.meeting_generation import MeetingGeneration
+from heymoa.domain.value_objects.live_dispatch import ApplyStatus, AttemptStatus
+
+
+class Progress:
+    async def load_progress(self, note_id: Tsid) -> AnalysisProgress:
+        return AnalysisProgress(
+            LiveProgress(note_id, 4, 4),
+            (AnalysisAttempt(Tsid(300), note_id, 1, 4, AttemptStatus.PROCESSED),),
+        )
+
+
+class Generator:
+    def __init__(self, failed: AnalysisRegion | None = None, error: BaseException | None = None):
+        self.failed = failed
+        self.error = error or RuntimeError("provider failure")
+        self.calls: list[AnalysisRegion] = []
+
+    async def generate_region(
+        self, inputs: MeetingInput, region: AnalysisRegion, run_id: Tsid
+    ) -> RelationResult | EvaluationResult:
+        self.calls.append(region)
+        if region is self.failed:
+            raise self.error
+        if region is AnalysisRegion.RELATIONS:
+            return RelationResult((), ())
+        return EvaluationResult((), "현재 회의", "근거의 충분성", "근거 부족")
+
+
+@pytest.fixture
+def job(meeting: MeetingInput) -> MeetingAnalysisJob:
+    return MeetingAnalysisJob(
+        Tsid(400),
+        Tsid(401),
+        meeting,
+        "fixture-v1",
+        frozenset(AnalysisRegion),
+        CallbackTarget("http://server/callback", None),
+    )
+
+
+@pytest.mark.parametrize("failed", list(AnalysisRegion))
+async def test_한_영역이_실패해도_다른_결과는_성공으로_남습니다(
+    job: MeetingAnalysisJob, failed: AnalysisRegion
+) -> None:
+    generator = Generator(failed)
+    results = dict(
+        [
+            item
+            async for item in MeetingGeneration(MeetingPreparation(Progress()), generator).generate(
+                job
+            )
+        ]
+    )
+    assert {region: isinstance(result, RegionFailure) for region, result in results.items()} == {
+        region: region is failed for region in AnalysisRegion
+    }
+
+
+@pytest.mark.parametrize("change", ["old_apply", "speaker_source", "incomplete"])
+async def test_준비_실패는_모델을_호출하지_않습니다(job: MeetingAnalysisJob, change: str) -> None:
+    read = job.inputs.read
+    changed = {
+        "old_apply": replace(
+            read, applies=(replace(read.applies[0], status=ApplyStatus.PARTIAL_RECORDED),)
+        ),
+        "speaker_source": replace(read, speaker_source_revision=None),
+        "incomplete": replace(read, complete=False),
+    }[change]
+    generator = Generator()
+    results = [
+        item
+        async for item in MeetingGeneration(MeetingPreparation(Progress()), generator).generate(
+            replace(job, inputs=replace(job.inputs, read=changed))
+        )
+    ]
+    assert (generator.calls, all(isinstance(result, RegionFailure) for _, result in results)) == (
+        [],
+        True,
+    )
+
+
+async def test_평가만_요청하면_관계를_다시_생성하지_않습니다(job: MeetingAnalysisJob) -> None:
+    generator = Generator()
+    results = [
+        item
+        async for item in MeetingGeneration(MeetingPreparation(Progress()), generator).generate(
+            replace(job, requested=frozenset({AnalysisRegion.EVALUATION}))
+        )
+    ]
+    assert (generator.calls, [region for region, _ in results]) == (
+        [AnalysisRegion.EVALUATION],
+        [AnalysisRegion.EVALUATION],
+    )
+
+
+async def test_첫_결과를_보관할_기회가_다음_모델_호출보다_먼저입니다(
+    job: MeetingAnalysisJob,
+) -> None:
+    generator = Generator()
+    stream = MeetingGeneration(MeetingPreparation(Progress()), generator).generate(job)
+    try:
+        region, result = await anext(stream)
+        assert (region, isinstance(result, RegionSuccess), generator.calls) == (
+            AnalysisRegion.RELATIONS,
+            True,
+            [AnalysisRegion.RELATIONS],
+        )
+    finally:
+        await stream.aclose()
+
+
+async def test_취소는_다음_영역을_실행하지_않습니다(job: MeetingAnalysisJob) -> None:
+    generator = Generator(AnalysisRegion.RELATIONS, asyncio.CancelledError())
+    with pytest.raises(asyncio.CancelledError):
+        _ = [
+            item
+            async for item in MeetingGeneration(MeetingPreparation(Progress()), generator).generate(
+                job
+            )
+        ]
+    assert generator.calls == [AnalysisRegion.RELATIONS]
+
+
+async def test_정상_빈_회의는_모델_없이_관계_없음과_평가_불가입니다(
+    job: MeetingAnalysisJob,
+) -> None:
+    class EmptyProgress:
+        async def load_progress(self, note_id: Tsid) -> AnalysisProgress:
+            return AnalysisProgress(None, ())
+
+    generator = Generator()
+    empty = replace(
+        job.inputs,
+        proposals=(),
+        utterances=(),
+        speakers=(),
+        read=replace(job.inputs.read, boundary_sequence=0, applies=()),
+    )
+    results = dict(
+        [
+            item
+            async for item in MeetingGeneration(
+                MeetingPreparation(EmptyProgress()), generator
+            ).generate(replace(job, inputs=empty))
+        ]
+    )
+    relations, evaluation = results[AnalysisRegion.RELATIONS], results[AnalysisRegion.EVALUATION]
+    assert (
+        generator.calls,
+        isinstance(relations, RegionSuccess) and relations.result == RelationResult((), ()),
+        isinstance(evaluation, RegionSuccess)
+        and isinstance(evaluation.result, EvaluationResult)
+        and bool(evaluation.result.unavailable_reason),
+    ) == ([], True, True)
