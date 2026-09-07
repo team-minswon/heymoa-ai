@@ -49,6 +49,7 @@ def meeting() -> MeetingInput:
             True,
             True,
             (AppliedRange(Tsid(300), 1, 4, ApplyStatus.APPLIED),),
+            speaker_source_revision=1,
         ),
         proposals=proposals,
         utterances=tuple(
