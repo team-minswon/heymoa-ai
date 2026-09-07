@@ -1,0 +1,309 @@
+import asyncio
+import json
+import time
+from collections.abc import AsyncIterator
+from dataclasses import replace
+from typing import Any
+
+import pytest
+from sqlalchemy import delete, event, insert, text, update
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
+
+from heymoa.application.dto.meeting_analysis.input import MeetingInput
+from heymoa.application.dto.meeting_analysis.job import MeetingAnalysisJob
+from heymoa.application.dto.meeting_analysis.result import (
+    AnalysisRegion,
+    RegionFailure,
+    RegionSuccess,
+    RelationResult,
+)
+from heymoa.application.dto.meeting_analysis.run import MeetingRunStatus
+from heymoa.application.identifiers.tsid import Tsid, new_tsid
+from heymoa.application.interfaces.meeting_runs import MeetingRunConflictError
+from heymoa.application.policies.callback import CallbackTarget
+from heymoa.domain.value_objects.meeting_relation import MeetingRelationKind
+from heymoa.infrastructure.agent.analysis.meeting_output import RelationOutput
+from heymoa.infrastructure.persistence.engine import create_engine, create_session_factory
+from heymoa.infrastructure.persistence.meeting_analysis import MeetingRunRecord, PgMeetingRuns
+from tests.factories.policies import POOL
+from tests.unit.application.meeting_analysis import conftest as base
+
+# 행 잠금·연결 오류 주입·정리 범위를 같은 DB fixture로 유지하려고 저장 경계 검증을 함께 둡니다.
+meeting = base.meeting
+OWNER = Tsid(901)
+
+
+@pytest.fixture
+async def factory(schema: str) -> AsyncIterator[async_sessionmaker[AsyncSession]]:
+    engine = create_engine(schema, POOL)
+    sessions = create_session_factory(engine)
+    try:
+        yield sessions
+    finally:
+        async with sessions() as session, session.begin():
+            await session.execute(delete(MeetingRunRecord))
+        await engine.dispose()
+
+
+@pytest.fixture
+def job(meeting: MeetingInput) -> MeetingAnalysisJob:
+    return MeetingAnalysisJob(
+        new_tsid(),
+        new_tsid(),
+        meeting,
+        "input-1",
+        frozenset(AnalysisRegion),
+        CallbackTarget("https://server.test/callback", "secret-not-stored"),
+    )
+
+
+async def test_동시_중복_접수는_첫_실행으로_수렴합니다(
+    factory: Any, job: MeetingAnalysisJob
+) -> None:
+    runs = PgMeetingRuns(factory)
+    accepted = await asyncio.gather(runs.accept(job), runs.accept(replace(job, run_id=new_tsid())))
+    assert accepted[0] == accepted[1]
+
+
+@pytest.mark.parametrize("change", ["input", "regions", "callback", "previous"])
+async def test_같은_요청의_다른_내용은_충돌입니다(
+    factory: Any, job: MeetingAnalysisJob, change: str
+) -> None:
+    runs = PgMeetingRuns(factory)
+    await runs.accept(job)
+    changed = {
+        "input": replace(job, inputs=replace(job.inputs, project_id=Tsid(909))),
+        "regions": replace(job, requested=frozenset({AnalysisRegion.RELATIONS})),
+        "callback": replace(job, callback=CallbackTarget("https://server.test/other", None)),
+        "previous": replace(job, previous_run_id=Tsid(908)),
+    }[change]
+    with pytest.raises(MeetingRunConflictError):
+        await runs.accept(changed)
+
+
+async def test_토큰_교체는_요청_충돌이나_토큰_보관을_만들지_않습니다(
+    factory: Any, job: MeetingAnalysisJob
+) -> None:
+    runs = PgMeetingRuns(factory)
+    first = await runs.accept(job)
+    again = await runs.accept(replace(job, callback=replace(job.callback, token=str(new_tsid()))))
+    assert first == again and b"secret" not in first.snapshot
+
+
+async def test_부분_보관_뒤_재진입은_성공을_보존하고_늦은_쓰기를_거절합니다(
+    factory: Any, job: MeetingAnalysisJob
+) -> None:
+    runs = PgMeetingRuns(factory)
+    await runs.accept(job)
+    await runs.start(job.run_id, OWNER)
+    saved = await runs.save_region(
+        job.run_id,
+        OWNER,
+        AnalysisRegion.RELATIONS,
+        RegionSuccess(Tsid(902), RelationResult((), ())),
+    )
+    restarted = PgMeetingRuns(factory)
+    terminal = await restarted.interrupt(job.run_id, OWNER)
+    assert (terminal.status, terminal.results[0], terminal.results[1].failure) == (
+        MeetingRunStatus.TERMINAL,
+        saved.results[0],
+        RegionFailure("EXECUTION_INTERRUPTED", "실행이 중단되어 새 생성 요청이 필요합니다."),
+    )
+    with pytest.raises(MeetingRunConflictError):
+        await runs.save_region(
+            job.run_id, OWNER, AnalysisRegion.EVALUATION, RegionFailure("LATE", "늦은 실패입니다.")
+        )
+
+
+async def test_중복_영역_보관은_같은_결과만_허용합니다(
+    factory: Any, job: MeetingAnalysisJob
+) -> None:
+    runs = PgMeetingRuns(factory)
+    await runs.accept(job)
+    await runs.start(job.run_id, OWNER)
+    result = RegionFailure("FAILED", "실패했습니다.")
+    saved = await runs.save_region(job.run_id, OWNER, AnalysisRegion.RELATIONS, result)
+    assert await runs.save_region(job.run_id, OWNER, AnalysisRegion.RELATIONS, result) == saved
+    with pytest.raises(MeetingRunConflictError):
+        await runs.save_region(
+            job.run_id, OWNER, AnalysisRegion.RELATIONS, RegionFailure("OTHER", "다른 결과입니다.")
+        )
+
+
+async def test_다른_소유자와_중복_시작은_거절합니다(factory: Any, job: MeetingAnalysisJob) -> None:
+    runs = PgMeetingRuns(factory)
+    await runs.accept(job)
+    await runs.start(job.run_id, OWNER)
+    with pytest.raises(MeetingRunConflictError):
+        await runs.start(job.run_id, Tsid(999))
+    with pytest.raises(MeetingRunConflictError):
+        await runs.interrupt(job.run_id, Tsid(999))
+
+
+async def test_없는_보관과_손상된_보관을_구분합니다(factory: Any, job: MeetingAnalysisJob) -> None:
+    runs = PgMeetingRuns(factory)
+    assert await runs.load(job.run_id) is None
+    await runs.accept(job)
+    async with factory() as session, session.begin():
+        await session.execute(update(MeetingRunRecord).values(status="TERMINAL"))
+    with pytest.raises(ValueError):
+        await runs.load(job.run_id)
+
+
+async def test_관계_정의가_바뀌어도_보관_본문은_그대로입니다(
+    factory: Any, job: MeetingAnalysisJob, monkeypatch: Any
+) -> None:
+    runs = PgMeetingRuns(factory)
+    await runs.accept(job)
+    await runs.start(job.run_id, OWNER)
+    output = RelationOutput.model_validate(
+        {
+            "contexts": [],
+            "relations": [
+                {
+                    "source": {"number": 2, "revision": 1},
+                    "target": {"number": 3, "revision": 1},
+                    "kind": "EXECUTES",
+                    "judgment": "PROPOSED",
+                    "reason": "결정의 실행입니다.",
+                    "citations": [1],
+                }
+            ],
+        }
+    )
+    saved = await runs.save_region(
+        job.run_id,
+        OWNER,
+        AnalysisRegion.RELATIONS,
+        RegionSuccess(Tsid(902), output.to_result(job.inputs)),
+    )
+    monkeypatch.setattr(MeetingRelationKind, "definition", property(lambda _: None))
+    reread = await PgMeetingRuns(factory).load(job.run_id)
+    assert reread == saved
+
+
+async def test_본문_손상을_결과_없음으로_숨기지_않습니다(
+    factory: Any, job: MeetingAnalysisJob
+) -> None:
+    runs = PgMeetingRuns(factory)
+    await runs.accept(job)
+    await runs.start(job.run_id, OWNER)
+    await runs.save_region(
+        job.run_id,
+        OWNER,
+        AnalysisRegion.RELATIONS,
+        RegionSuccess(Tsid(902), RelationResult((), ())),
+    )
+    async with factory() as session, session.begin():
+        await session.execute(
+            text(
+                "UPDATE meeting_analysis_runs SET results = jsonb_set(results, '{RELATIONS,body}', CAST(:body AS jsonb))"
+            ),
+            {"body": json.dumps("broken")},
+        )
+    with pytest.raises(ValueError, match="무결성"):
+        await runs.load(job.run_id)
+
+
+async def test_보관_실패는_전파하고_부분_결과는_남지_않습니다(
+    factory: Any, job: MeetingAnalysisJob
+) -> None:
+    runs = PgMeetingRuns(factory)
+    await runs.accept(job)
+    before = await runs.start(job.run_id, OWNER)
+    engine = factory.kw["bind"].sync_engine
+
+    def fail(*args: Any) -> None:
+        if args[2].startswith("UPDATE"):
+            raise RuntimeError("storage failure")
+
+    event.listen(engine, "before_cursor_execute", fail)
+    try:
+        with pytest.raises(RuntimeError, match="storage failure"):
+            await runs.save_region(
+                job.run_id,
+                OWNER,
+                AnalysisRegion.RELATIONS,
+                RegionFailure("FAILED", "실패했습니다."),
+            )
+    finally:
+        event.remove(engine, "before_cursor_execute", fail)
+    assert await runs.load(job.run_id) == before
+
+
+async def test_천_실행에서_단건_조회_계획과_예산을_확인합니다(
+    factory: Any, job: MeetingAnalysisJob
+) -> None:
+    runs = PgMeetingRuns(factory)
+    saved = await runs.accept(job)
+    async with factory() as session, session.begin():
+        await session.execute(
+            insert(MeetingRunRecord),
+            [
+                {
+                    "request_id": str(Tsid(10000 + i)),
+                    "run_id": str(Tsid(20000 + i)),
+                    "input_version": job.input_version,
+                    "requested": sorted(job.requested),
+                    "callback_url": job.callback.url,
+                    "snapshot": saved.snapshot,
+                    "status": "ACCEPTED",
+                    "results": {},
+                }
+                for i in range(999)
+            ],
+        )
+        await session.execute(text("ANALYZE meeting_analysis_runs"))
+        plan = await session.scalar(
+            text(
+                "EXPLAIN (ANALYZE, FORMAT JSON) SELECT * FROM meeting_analysis_runs WHERE run_id = :run"
+            ),
+            {"run": str(job.run_id)},
+        )
+    started = time.monotonic()
+    assert await runs.load(job.run_id) == saved and time.monotonic() - started < 1.0
+    print(json.dumps(plan, ensure_ascii=False))
+
+
+async def test_동시_영역_보관은_서로를_덮지_않고_종결합니다(
+    factory: Any, job: MeetingAnalysisJob
+) -> None:
+    runs = PgMeetingRuns(factory)
+    await runs.accept(job)
+    await runs.start(job.run_id, OWNER)
+    writes = await asyncio.gather(
+        *(
+            runs.save_region(job.run_id, OWNER, region, RegionFailure("FAILED", "실패했습니다."))
+            for region in AnalysisRegion
+        )
+    )
+    saved = await runs.load(job.run_id)
+    assert saved == next(item for item in writes if item.status is MeetingRunStatus.TERMINAL)
+    assert saved is not None and (saved.status, {r.region for r in saved.results}) == (
+        MeetingRunStatus.TERMINAL,
+        set(AnalysisRegion),
+    )
+
+
+async def test_미요청_영역은_거절하고_새_요청은_별도_실행으로_남습니다(
+    factory: Any, job: MeetingAnalysisJob
+) -> None:
+    runs = PgMeetingRuns(factory)
+    job = replace(job, requested=frozenset({AnalysisRegion.RELATIONS}))
+    await runs.accept(job)
+    await runs.start(job.run_id, OWNER)
+    with pytest.raises(MeetingRunConflictError):
+        await runs.save_region(
+            job.run_id, OWNER, AnalysisRegion.EVALUATION, RegionFailure("FAILED", "실패했습니다.")
+        )
+    terminal = await runs.save_region(
+        job.run_id, OWNER, AnalysisRegion.RELATIONS, RegionFailure("FAILED", "실패했습니다.")
+    )
+    fresh = await runs.accept(
+        replace(job, request_id=new_tsid(), run_id=new_tsid(), previous_run_id=job.run_id)
+    )
+    assert (
+        fresh.run_id != terminal.run_id
+        and fresh.results == ()
+        and await runs.load(job.run_id) == terminal
+    )
