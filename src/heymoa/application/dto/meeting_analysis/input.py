@@ -1,0 +1,156 @@
+from dataclasses import dataclass
+
+from heymoa.application.identifiers.tsid import Tsid
+from heymoa.domain.value_objects.change import CitationRole
+from heymoa.domain.value_objects.live_dispatch import ApplyStatus
+from heymoa.domain.value_objects.proposal import CloseReason, ProposalKind, ProposalStatus
+
+__all__ = [
+    "AppliedRange",
+    "MeetingInput",
+    "MeetingProposal",
+    "MeetingSpeaker",
+    "MeetingUtterance",
+    "OriginalCitation",
+    "ProposalReference",
+    "SourceRead",
+]
+
+
+# 같은 읽기의 원본을 구성하는 값들입니다. 전체 참조 검사는 MeetingInput에서 합니다.
+@dataclass(frozen=True, slots=True)
+class ProposalReference:
+    id: Tsid
+    revision: int
+
+    def __post_init__(self) -> None:
+        if self.revision < 1:
+            raise ValueError("명제 revision은 양수여야 합니다")
+
+
+@dataclass(frozen=True, slots=True)
+class OriginalCitation:
+    segment_id: Tsid
+    role: CitationRole
+
+
+@dataclass(frozen=True, slots=True)
+class MeetingProposal:
+    reference: ProposalReference
+    kind: ProposalKind
+    content: str
+    status: ProposalStatus
+    close_reason: CloseReason | None
+    citations: tuple[OriginalCitation, ...]
+    agenda: ProposalReference | None = None
+    resolves: ProposalReference | None = None
+
+    def __post_init__(self) -> None:
+        if not self.content.strip():
+            raise ValueError("원본 명제 내용은 비어 있을 수 없습니다")
+        if (self.status is ProposalStatus.OPEN) != (self.close_reason is None):
+            raise ValueError("명제 상태와 종료 사유가 일치하지 않습니다")
+        if self.close_reason is CloseReason.RESOLVED and self.kind is not ProposalKind.QUESTION:
+            raise ValueError("RESOLVED는 QUESTION에만 허용됩니다")
+
+
+@dataclass(frozen=True, slots=True)
+class MeetingSpeaker:
+    id: str
+    name: str | None
+
+    def __post_init__(self) -> None:
+        if not self.id.strip() or (self.name is not None and not self.name.strip()):
+            raise ValueError("화자 식별자와 알려진 이름은 비어 있을 수 없습니다")
+
+
+@dataclass(frozen=True, slots=True)
+class MeetingUtterance:
+    id: Tsid
+    sequence: int
+    text: str
+    speaker_id: str | None
+
+    def __post_init__(self) -> None:
+        if self.sequence < 1 or not self.text.strip():
+            raise ValueError("전사 sequence와 내용이 올바르지 않습니다")
+
+
+@dataclass(frozen=True, slots=True)
+class AppliedRange:
+    run_id: Tsid
+    from_sequence: int
+    to_sequence: int
+    status: ApplyStatus
+
+    def __post_init__(self) -> None:
+        if not 1 <= self.from_sequence <= self.to_sequence:
+            raise ValueError("반영 구간이 올바르지 않습니다")
+
+
+@dataclass(frozen=True, slots=True)
+class SourceRead:
+    """원본과 함께 읽은 저장 사실입니다. 준비 성공 여부는 담지 않습니다."""
+
+    transcript_revision: int
+    speaker_revision: int
+    boundary_sequence: int | None
+    meeting_ended: bool
+    complete: bool
+    consistent: bool
+    speakers_processed: bool
+    applies: tuple[AppliedRange, ...]
+
+    def __post_init__(self) -> None:
+        if min(self.transcript_revision, self.speaker_revision) < 0:
+            raise ValueError("원본 버전은 음수일 수 없습니다")
+        if self.boundary_sequence is not None and self.boundary_sequence < 0:
+            raise ValueError("종료 경계는 음수일 수 없습니다")
+        if len({run.run_id for run in self.applies}) != len(self.applies):
+            raise ValueError("반영 이력의 실행 식별자가 중복되었습니다")
+
+
+@dataclass(frozen=True, slots=True)
+class MeetingInput:
+    """이 회의·프로젝트의 전체 원본입니다. 배열 순서가 모델용 1 기반 번호와 대응합니다."""
+
+    note_id: Tsid
+    project_id: Tsid
+    read: SourceRead
+    proposals: tuple[MeetingProposal, ...]
+    utterances: tuple[MeetingUtterance, ...]
+    speakers: tuple[MeetingSpeaker, ...]
+
+    def __post_init__(self) -> None:
+        proposals = {item.reference.id: item for item in self.proposals}
+        utterances = {item.id: item for item in self.utterances}
+        speakers = {item.id for item in self.speakers}
+        if len(proposals) != len(self.proposals) or len(utterances) != len(self.utterances):
+            raise ValueError("원본 ID가 중복되었습니다")
+        if len(speakers) != len(self.speakers):
+            raise ValueError("화자 ID가 중복되었습니다")
+        sequences = tuple(item.sequence for item in self.utterances)
+        if sequences != tuple(sorted(set(sequences))):
+            raise ValueError("전사는 sequence 순서로 중복 없이 제공해야 합니다")
+        if any(
+            item.speaker_id is not None and item.speaker_id not in speakers
+            for item in self.utterances
+        ):
+            raise ValueError("전사의 화자 참조가 입력에 없습니다")
+        for item in self.proposals:
+            if any(citation.segment_id not in utterances for citation in item.citations):
+                raise ValueError("명제의 전사 근거가 입력에 없습니다")
+            self._require_link(item.agenda, ProposalKind.AGENDA, proposals)
+            self._require_link(item.resolves, ProposalKind.QUESTION, proposals)
+
+    def _require_link(
+        self,
+        reference: ProposalReference | None,
+        kind: ProposalKind,
+        proposals: dict[Tsid, MeetingProposal],
+    ) -> None:
+        if reference is None:
+            return
+        target = proposals.get(reference.id)
+        if target is None or target.reference != reference or target.kind is not kind:
+            raise ValueError("기존 명제 연결의 참조·revision·유형이 올바르지 않습니다")

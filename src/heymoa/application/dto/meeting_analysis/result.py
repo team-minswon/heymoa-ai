@@ -1,0 +1,134 @@
+from dataclasses import dataclass
+from enum import StrEnum
+
+from heymoa.application.dto.meeting_analysis.input import ProposalReference
+from heymoa.application.identifiers.tsid import Tsid
+from heymoa.domain.value_objects.meeting_relation import MeetingRelationKind, RelationJudgment
+
+__all__ = [
+    "AnalysisRegion",
+    "ContextAddition",
+    "EvaluationAxis",
+    "EvaluationObservation",
+    "EvaluationResult",
+    "MeetingRelation",
+    "MeetingResult",
+    "RegionFailure",
+    "RegionSuccess",
+    "RelationResult",
+]
+
+
+# 영역별 결과와 그 구성 값입니다. 원본 명제의 내용·상태를 갱신하는 필드는 두지 않습니다.
+class AnalysisRegion(StrEnum):
+    RELATIONS = "RELATIONS"
+    EVALUATION = "EVALUATION"
+
+
+@dataclass(frozen=True, slots=True)
+class MeetingRelation:
+    source: ProposalReference
+    target: ProposalReference
+    kind: MeetingRelationKind
+    judgment: RelationJudgment
+    reason: str
+    citations: tuple[Tsid, ...]
+
+    def __post_init__(self) -> None:
+        if self.source.id == self.target.id or not self.reason.strip():
+            raise ValueError("관계에는 서로 다른 끝점과 이유가 필요합니다")
+        if self.judgment is RelationJudgment.PROPOSED and not self.citations:
+            raise ValueError("관계 제안에는 실제 전사 근거가 필요합니다")
+
+
+@dataclass(frozen=True, slots=True)
+class ContextAddition:
+    proposal: ProposalReference
+    explanation: str
+    citations: tuple[Tsid, ...]
+    judgment: RelationJudgment
+
+    def __post_init__(self) -> None:
+        if not self.explanation.strip():
+            raise ValueError("맥락 설명이 비었습니다")
+        if self.judgment is RelationJudgment.PROPOSED and not self.citations:
+            raise ValueError("맥락 설명에는 실제 전사 근거가 필요합니다")
+
+
+@dataclass(frozen=True, slots=True)
+class RelationResult:
+    contexts: tuple[ContextAddition, ...]
+    relations: tuple[MeetingRelation, ...]
+
+
+class EvaluationAxis(StrEnum):
+    DECISION_CLARITY = "DECISION_CLARITY"
+    ACTION_SPECIFICITY = "ACTION_SPECIFICITY"
+    REMAINING_QUESTIONS = "REMAINING_QUESTIONS"
+
+
+@dataclass(frozen=True, slots=True)
+class EvaluationObservation:
+    axis: EvaluationAxis
+    observation: str
+    suggestion: str
+    proposals: tuple[ProposalReference, ...]
+    citations: tuple[Tsid, ...]
+
+    def __post_init__(self) -> None:
+        if not self.observation.strip() or not self.suggestion.strip():
+            raise ValueError("평가에는 관찰과 개선 제안이 필요합니다")
+        if not self.proposals and not self.citations:
+            raise ValueError("평가 관찰에는 원본 근거가 필요합니다")
+
+
+@dataclass(frozen=True, slots=True)
+class EvaluationResult:
+    observations: tuple[EvaluationObservation, ...]
+    scope: str
+    criteria: str
+    unavailable_reason: str | None = None
+
+    def __post_init__(self) -> None:
+        if not self.scope.strip() or not self.criteria.strip():
+            raise ValueError("평가 범위와 생성 기준이 필요합니다")
+        if self.unavailable_reason is not None:
+            if self.observations or not self.unavailable_reason.strip():
+                raise ValueError("평가 불가는 관찰 대신 이유를 남겨야 합니다")
+        elif not self.observations:
+            raise ValueError("평가 근거가 없으면 평가 불가 사유가 필요합니다")
+
+
+@dataclass(frozen=True, slots=True)
+class RegionSuccess[T]:
+    version: Tsid
+    result: T
+
+
+@dataclass(frozen=True, slots=True)
+class RegionFailure:
+    code: str
+    detail: str
+
+    def __post_init__(self) -> None:
+        if not self.code.strip() or not self.detail.strip():
+            raise ValueError("영역 실패에는 오류 코드와 설명이 필요합니다")
+
+
+@dataclass(frozen=True, slots=True)
+class MeetingResult:
+    """요청한 모든 영역이 종결된 결과입니다. None은 미요청 영역에만 허용합니다."""
+
+    requested: frozenset[AnalysisRegion]
+    relations: RegionSuccess[RelationResult] | RegionFailure | None
+    evaluation: RegionSuccess[EvaluationResult] | RegionFailure | None
+
+    def __post_init__(self) -> None:
+        if not self.requested:
+            raise ValueError("요청 영역이 비었습니다")
+        for region, result in (
+            (AnalysisRegion.RELATIONS, self.relations),
+            (AnalysisRegion.EVALUATION, self.evaluation),
+        ):
+            if (region in self.requested) != (result is not None):
+                raise ValueError("요청 영역과 종결 결과가 일치하지 않습니다")
