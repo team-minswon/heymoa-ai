@@ -91,6 +91,9 @@ flowchart LR
 
 ### 2. 준비 판단과 두 영역 생성
 
+- 검토 단위: 2a는 준비 판단·기존 AI 진행 이력 조회와 그 검증, 2b는 관계·평가 모델 호출·출력 검증·렌더·정책 연결로 나눈다. 각 단위를 커밋하고 사용자 diff 확인 뒤 다음으로 간다. 아래 기능 범위와 책임은 그대로 유지한다.
+- 2a 파일: `application/dto/meeting_analysis/progress.py`, `application/interfaces/meeting_analysis.py`, `application/services/meeting_analysis.py`, `infrastructure/persistence/live/analysis_progress.py`와 대응 테스트. 저장 사실은 원본과 같은 읽기에 포함된 반영 순서로 소비한다. 서버 기록에 없는 포기 구간은 복구 순서를 증명할 수 없으므로 성공으로 추정하지 않는다.
+- 2a 검증: `uv run pytest -m "not eval" tests/unit/application/meeting_analysis tests/integration/test_meeting_analysis_progress.py`, `uv run mypy`, `uv run lint-imports --cache-dir .cache/import-linter`. 모델 호출 0회에 대한 실제 생성 경계 검증은 2b에서 수행한다.
 - 바꾸는 것: application 서비스·원본 진행 조회 어댑터·모델 출력 스키마·렌더·프롬프트·정책. 모델 호출 경계에는 기존 LangGraph/모델 호출 패턴을 활용하며 범용 실행기와 동적 노드 등록 체계를 만들지 않는다. 실제 LangGraph API를 추가할 때 공식 문서와 설치 버전을 확인한다.
 - 준비 판정: cursor와 PROCESSED를 전량 성공으로 읽지 않는다. 해당 구간의 실제 APPLIED/PARTIAL_RECORDED/거절 결과, 미해결·포기 시도를 대조한다. 후속 성공으로 복구된 구간은 과거 실패만으로 영구 차단하지 않는다. 결과 조회 실패는 준비 실패이며 정상 빈 회의가 아니다. 판정은 AI application에 둔다.
 - 입력 시점 검증: T1 원본에는 마지막 명제가 없고 T2에 apply가 끝나 T3의 recover_run만 APPLIED인 fixture는 새 원본 필요로 끝난다. 모델 호출은 0회다. T2 반영과 새 명제 revision을 함께 읽은 새 요청에서만 준비 성공을 허용한다. 요청의 반영 사실 누락·불완전 조회·화자 버전 불일치도 같은 경계에서 검증한다.
