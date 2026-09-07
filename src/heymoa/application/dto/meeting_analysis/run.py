@@ -1,10 +1,14 @@
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from enum import StrEnum
 
 from heymoa.application.dto.meeting_analysis.result import AnalysisRegion, RegionFailure
 from heymoa.application.identifiers.tsid import Tsid
 
-__all__ = ["ArchivedRegion", "MeetingRun", "MeetingRunStatus"]
+__all__ = ["ArchivedRegion", "MeetingRun", "MeetingRunStatus", "MeetingRunConflictError"]
+
+
+class MeetingRunConflictError(ValueError):
+    """같은 요청의 입력이나 실행 소유권·상태가 충돌합니다."""
 
 
 class MeetingRunStatus(StrEnum):
@@ -53,3 +57,62 @@ class MeetingRun:
             raise ValueError("접수 실행에는 실행 소유자나 결과가 없어야 합니다")
         if self.status is MeetingRunStatus.RUNNING and self.owner is None:
             raise ValueError("실행 중 기록에는 소유자가 필요합니다")
+
+    def require_snapshot(self, snapshot: bytes) -> None:
+        if self.snapshot != snapshot:
+            raise MeetingRunConflictError("동일 요청 식별자의 입력이 다릅니다")
+
+    def start(self, owner: Tsid) -> "MeetingRun":
+        if self.status is not MeetingRunStatus.ACCEPTED:
+            raise MeetingRunConflictError("접수 상태의 실행만 시작할 수 있습니다")
+        return replace(self, status=MeetingRunStatus.RUNNING, owner=owner)
+
+    def record_region(self, owner: Tsid, result: ArchivedRegion) -> "MeetingRun":
+        self._require_owner(owner)
+        if result.region not in self.requested:
+            raise MeetingRunConflictError("요청하지 않은 영역을 저장할 수 없습니다")
+        existing = {item.region: item for item in self.results}
+        if result.region in existing:
+            if existing[result.region] != result:
+                raise MeetingRunConflictError("이미 보관한 영역은 변경할 수 없습니다")
+            return self
+        if self.status is not MeetingRunStatus.RUNNING:
+            raise MeetingRunConflictError("실행 중 상태에서만 결과를 보관할 수 있습니다")
+        existing[result.region] = result
+        status = (
+            MeetingRunStatus.TERMINAL
+            if set(existing) == self.requested
+            else MeetingRunStatus.RUNNING
+        )
+        return replace(
+            self,
+            status=status,
+            results=tuple(existing[region] for region in AnalysisRegion if region in existing),
+        )
+
+    def interrupt(self, owner: Tsid) -> "MeetingRun":
+        self._require_owner(owner)
+        if self.status is MeetingRunStatus.TERMINAL:
+            return self
+        if self.status is not MeetingRunStatus.RUNNING:
+            raise MeetingRunConflictError("실행 중 기록만 중단으로 종결할 수 있습니다")
+        existing = {item.region: item for item in self.results}
+        results = tuple(
+            existing[region]
+            if region in existing
+            else ArchivedRegion(
+                region,
+                None,
+                None,
+                RegionFailure(
+                    "EXECUTION_INTERRUPTED", "실행이 중단되어 새 생성 요청이 필요합니다."
+                ),
+            )
+            for region in AnalysisRegion
+            if region in self.requested
+        )
+        return replace(self, status=MeetingRunStatus.TERMINAL, results=results)
+
+    def _require_owner(self, owner: Tsid) -> None:
+        if self.owner != owner:
+            raise MeetingRunConflictError("실행 소유권이 다릅니다")

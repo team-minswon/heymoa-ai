@@ -119,6 +119,7 @@ flowchart LR
 ### 3. 실행 기록과 동일 결과 재전달
 
 - 검토 단위: 3a는 실행 기록 DTO·저장 port·보관 직렬화·Postgres·migration·실제 DB 검증, 3b는 기존 lock과 생성 서비스의 접수·중단 복구·재전달 제어 연결이다. 저장 경계를 먼저 독립 검토한다.
+- 사용자 검토 반영: 실행 시작·영역 보관·중단·동일 요청 규칙은 `MeetingRun`이 담당한다. Postgres 어댑터는 잠근 행을 복원하고 이 규칙을 호출한 뒤 저장한다. 별도 DB에서도 같은 규칙을 쓰며 SQL 없는 단위 테스트로 검증한다. 스키마·port 메서드·업무 동작은 유지한다.
 - 3a 배치: `application/dto/meeting_analysis/run.py`, `application/interfaces/meeting_runs.py`, `infrastructure/persistence/meeting_analysis.py`, `infrastructure/persistence/meeting_archive.py`, migration 0014, `tests/integration/test_meeting_analysis_runs.py`. 보관 본문은 생성 시 확정한 표시 이름·정의 버전을 포함하고 읽을 때 현재 AI enum으로 재해석하지 않는다.
 - 저장 질의: 최초 요청은 request_id 충돌 없는 INSERT 후 동일 요청 조회, run_id 단건 조회, 실행 시작과 영역 보관·중단은 해당 행만 잠그는 짧은 트랜잭션이다. 모델·HTTP 호출은 트랜잭션 밖이다. request_id 기본 키와 run_id 고유 제약 외 인덱스는 추가하지 않는다. 원본은 재현용 기록이며 원본 조회 API로 제공하지 않는다. callback 토큰은 보관·동일 요청 비교에서 제외한다.
 - 검증 규모/예산: 로컬 합성 1,000행에서 run_id 단건 조회의 EXPLAIN과 1초 이내 완료를 확인한다. 운영 규모나 성능 보장이 아닌 초기 회귀 기준이다. 접수/재전달 요청 때만 조회하며 폴링 질의는 만들지 않는다.

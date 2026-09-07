@@ -11,11 +11,7 @@ from heymoa.application.dto.meeting_analysis.result import (
 from heymoa.application.dto.meeting_analysis.run import MeetingRun
 from heymoa.application.identifiers.tsid import Tsid
 
-__all__ = ["MeetingRuns", "MeetingRunConflictError"]
-
-
-class MeetingRunConflictError(ValueError):
-    """같은 요청의 입력이나 실행 소유권이 충돌합니다."""
+__all__ = ["MeetingRuns"]
 
 
 class MeetingRuns(Protocol):

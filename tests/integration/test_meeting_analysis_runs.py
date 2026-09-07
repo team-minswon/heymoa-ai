@@ -17,9 +17,8 @@ from heymoa.application.dto.meeting_analysis.result import (
     RegionSuccess,
     RelationResult,
 )
-from heymoa.application.dto.meeting_analysis.run import MeetingRunStatus
+from heymoa.application.dto.meeting_analysis.run import MeetingRunConflictError, MeetingRunStatus
 from heymoa.application.identifiers.tsid import Tsid, new_tsid
-from heymoa.application.interfaces.meeting_runs import MeetingRunConflictError
 from heymoa.application.policies.callback import CallbackTarget
 from heymoa.domain.value_objects.meeting_relation import MeetingRelationKind
 from heymoa.infrastructure.agent.analysis.meeting_output import RelationOutput

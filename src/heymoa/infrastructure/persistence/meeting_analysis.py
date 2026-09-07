@@ -13,9 +13,13 @@ from heymoa.application.dto.meeting_analysis.result import (
     RegionSuccess,
     RelationResult,
 )
-from heymoa.application.dto.meeting_analysis.run import ArchivedRegion, MeetingRun, MeetingRunStatus
+from heymoa.application.dto.meeting_analysis.run import (
+    MeetingRun,
+    MeetingRunConflictError,
+    MeetingRunStatus,
+)
 from heymoa.application.identifiers.tsid import Tsid, parse_tsid
-from heymoa.application.interfaces.meeting_runs import MeetingRunConflictError, MeetingRuns
+from heymoa.application.interfaces.meeting_runs import MeetingRuns
 from heymoa.infrastructure.persistence.engine import Base
 from heymoa.infrastructure.persistence.meeting_archive import (
     archive_region,
@@ -69,9 +73,11 @@ class PgMeetingRuns(MeetingRuns):
             row = await session.scalar(
                 select(MeetingRunRecord).where(MeetingRunRecord.request_id == str(job.request_id))
             )
-            if row is None or row.snapshot != snapshot:
-                raise MeetingRunConflictError("동일 요청 식별자의 입력이 다릅니다")
-            return _decode(row)
+            if row is None:
+                raise MeetingRunConflictError("보관된 실행이 없습니다")
+            run = _decode(row)
+            run.require_snapshot(snapshot)
+            return run
 
     async def load(self, run_id: Tsid) -> MeetingRun | None:
         async with self._sessions() as session:
@@ -81,10 +87,9 @@ class PgMeetingRuns(MeetingRuns):
     async def start(self, run_id: Tsid, owner: Tsid) -> MeetingRun:
         async with self._sessions() as session, session.begin():
             row = await _locked(session, run_id)
-            if row.status != MeetingRunStatus.ACCEPTED:
-                raise MeetingRunConflictError("접수 상태의 실행만 시작할 수 있습니다")
-            row.status, row.owner = MeetingRunStatus.RUNNING.value, str(owner)
-            return _decode(row)
+            run = _decode(row).start(owner)
+            _store(row, run)
+            return run
 
     async def save_region(
         self,
@@ -96,45 +101,16 @@ class PgMeetingRuns(MeetingRuns):
         archived = archive_region(region, result)
         async with self._sessions() as session, session.begin():
             row = await _locked(session, run_id)
-            _require_owner(row, owner)
-            if region not in row.requested:
-                raise MeetingRunConflictError("요청하지 않은 영역을 저장할 수 없습니다")
-            if region in row.results:
-                if decode_region(row.results[region]) != archived:
-                    raise MeetingRunConflictError("이미 보관한 영역은 변경할 수 없습니다")
-                return _decode(row)
-            if row.status != MeetingRunStatus.RUNNING:
-                raise MeetingRunConflictError("실행 중 상태에서만 결과를 보관할 수 있습니다")
-            row.results = {**row.results, region.value: encode_region(archived)}
-            if set(row.results) == set(row.requested):
-                row.status = MeetingRunStatus.TERMINAL.value
-            return _decode(row)
+            run = _decode(row).record_region(owner, archived)
+            _store(row, run)
+            return run
 
     async def interrupt(self, run_id: Tsid, owner: Tsid) -> MeetingRun:
         async with self._sessions() as session, session.begin():
             row = await _locked(session, run_id)
-            _require_owner(row, owner)
-            if row.status == MeetingRunStatus.TERMINAL:
-                return _decode(row)
-            if row.status != MeetingRunStatus.RUNNING:
-                raise MeetingRunConflictError("실행 중 기록만 중단으로 종결할 수 있습니다")
-            missing = {
-                region: encode_region(
-                    ArchivedRegion(
-                        AnalysisRegion(region),
-                        None,
-                        None,
-                        RegionFailure(
-                            "EXECUTION_INTERRUPTED", "실행이 중단되어 새 생성 요청이 필요합니다."
-                        ),
-                    )
-                )
-                for region in row.requested
-                if region not in row.results
-            }
-            row.results = {**row.results, **missing}
-            row.status = MeetingRunStatus.TERMINAL.value
-            return _decode(row)
+            run = _decode(row).interrupt(owner)
+            _store(row, run)
+            return run
 
 
 def _by_run(run_id: Tsid) -> Select[tuple[MeetingRunRecord]]:
@@ -145,13 +121,13 @@ async def _locked(session: AsyncSession, run_id: Tsid) -> MeetingRunRecord:
     row = await session.scalar(_by_run(run_id).with_for_update())
     if row is None:
         raise MeetingRunConflictError("보관된 실행이 없습니다")
-    _decode(row)
     return row
 
 
-def _require_owner(row: MeetingRunRecord, owner: Tsid) -> None:
-    if row.owner != str(owner):
-        raise MeetingRunConflictError("실행 소유권이 다릅니다")
+def _store(row: MeetingRunRecord, run: MeetingRun) -> None:
+    row.status = run.status.value
+    row.owner = str(run.owner) if run.owner is not None else None
+    row.results = {item.region.value: encode_region(item) for item in run.results}
 
 
 def _decode(row: MeetingRunRecord) -> MeetingRun:
