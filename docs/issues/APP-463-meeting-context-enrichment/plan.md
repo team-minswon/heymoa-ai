@@ -1,0 +1,142 @@
+# 명제 기반 회의 맥락 보강 — 구현 순서
+
+- 이슈: [APP-463](https://linear.app/minswon/issue/APP-463)
+- spec: docs `origin/docs/app-463/meeting-context-enrichment:projects/PRO-34-회의-결과-확정과-프로젝트-연결/spec/APP-463/spec.md` @ `a35b655`
+- 프로젝트 브랜치: `pro-34/meeting-results-project-links` ← `dev`
+- APP 브랜치: `feat/app-463/meeting-context-enrichment` ← `pro-34/meeting-results-project-links`
+- 병합: APP → PRO는 squash, PRO → dev는 rebase. 각 단계의 검증과 사용자 diff 검토를 거친다.
+- 검증: `uv run ruff check . && uv run mypy && uv run lint-imports --cache-dir .cache/import-linter && uv run pytest`
+- 코드 기준: `origin/dev @ 0f4d215bcfd9caf8a10530b0b091272d7db641a6`
+
+사용자가 파일 배치·원본 push·별도 접수/callback·AI 실행 기록 테이블 하나와 병합 대상을 확인했다. server pane의 원본 읽기 시점·중단 복구 검토도 반영했다. 식별자는 영어만 쓴다는 레포 규칙에 따라 프로젝트 브랜치도 영어로 정한다.
+
+## spec 검토 결과
+
+| 관점 | 물은 것 | 답 |
+|---|---|---|
+| 계약 | 우리가 발행한 약속과 어긋나나 | 기존 `CreateAnalysisRequest`·`SucceededCallback`은 새 부분 결과를 표현하지 못한다. 구형 DTO에 영역 이름을 끼워 넣지 않고 새 요청·결과 경계를 추가한다. `ProposalHeadBody`는 RESOLVED를 QUESTION에만 허용하므로 CLOSED ISSUE 예시를 spec에서 수정했다. 새로운 QUESTION 관계는 만들지 않는다. |
+| 실측 | 근거로 댄 숫자가 실제로 잰 것인가 | 기존 분석 평가 사례 JSON 여섯 파일을 열어 구조와 전사를 확인했다. 명제 revision·관계 정답은 없어 새 기능의 정확도 기준으로 쓰지 않는다. 점수·정확도·토큰 상한을 임의로 확정하지 않으며 합성 계약 fixture와 실제 품질 평가를 구분한다. |
+| 경계 | 영향받는 호출자·마이그레이션·테스트 더블을 확인했나 | 접수는 `analyses.py`의 BackgroundTasks, 조립은 `container/lanes.py`·`container/__init__.py`, 웹 연결은 `main.py`·`Services`·`dependencies.py`다. `PgAnalysisArchive`는 구형 MeetingItem만 읽고 잘못된 보관분을 None으로 바꾸므로 새 결과를 그대로 넣을 수 없다. `LiveProgressRepository`와 `LiveRuns`에서 진행·반영 결과를 읽을 수 있지만 전체 과거 attempt 조회는 추가해야 한다. |
+| 되돌리기 | 복구 비용은 얼마인가 | 구형 분석 코드와 테이블을 유지하고 새 경로 호출을 중지할 수 있게 한다. AI 재전달용 실행 기록만 추가하며 승인 정본을 쓰지 않는다. 새 테이블을 즉시 삭제하지 않고 코드 롤백 뒤 기록을 보존한다. |
+| 사람에게 물은 것 | 무엇이 결정됐고 무엇이 남았나 | 점수 없는 세 평가 축, AI → server → web 전환, 영역별 실패, PRO-45 소유권과 최소 구현, 아래 파일 배치·새 요청 경로·실행 기록 저장 방식은 사용자 확인을 받았다. 실제 품질 표본·긴 회의 비용은 구현 검증 과제로 남고, 품질 달성으로 보고하지 않는다. |
+
+**구현 방식 제안.** 처음에는 App Server가 회의 전체 원본과 버전·종료·화자 상태를 새 요청에 싣는 방식을 사용한다. 모델용 선별·번호맵·해시는 싣지 않는다. AI가 자기 진행 기록과 기존 `LiveRuns.recover_run`의 반영 결과를 대조하고 모델 입력을 만든다. 이를 위해 새 App Server 조회 API나 별도의 분석 폴링 worker를 이번 이슈에서 만들지 않는다. APP-460은 원본을 일관되게 공급하고 새 callback을 저장하는 소비자 구현을 맡는다.
+
+**원본과 반영 사실의 같은 읽기.** 요청에는 원본 전체와 같은 DB 읽기 시점에 관측한 run별 반영 사실(식별자·전사 구간·저장 결과), 명제 revision, 종료 경계·전사·화자 버전과 조회 완전성을 함께 싣는다. APP-460의 원본 공급은 일관된 DB snapshot에서 이 사실을 읽어야 한다. 서로 다른 시점의 조회를 합친 payload에는 완전한 입력이라는 보장을 붙이지 않는다. 이는 모델용 해시나 의미 계산이 아니라 저장 사실을 원본과 함께 읽는 책임이다.
+
+AI 준비 판단의 기준은 **요청 원본과 함께 읽힌 반영 사실**이다. `recover_run`은 이후 결과 대조와 진단에만 쓰고, status/failure만으로 옛 payload의 명제 포함 여부를 증명하지 않는다. 원본에 포함된 사실에서 미완료·부분 반영인 run이 나중에 APPLIED가 되어도 같은 payload로 분석하지 않는다. 새 원본이 필요하다는 결과를 반환하고 App Server가 다시 읽어 새 요청 식별자로 보낸다. 후속 성공으로 실패 구간을 복구했다고 판정하려면 그 성공과 새 revision이 요청의 같은 읽기에 포함되어야 한다. 원본과 반영 사실을 묶는 정보가 누락된 요청도 준비 성공으로 읽지 않는다.
+
+요청 운반 후보는 새 `POST /internal/v1/meeting-analyses`다. 최초 접수·진행 중은 202, 동일 요청의 종결 상태 조회는 200으로 구분한다. 구형 `/analyses`의 선택 필드를 계속 늘리는 방식보다 구형 종료 분석의 fallback·멱등 처리에 미치는 변경이 적다. callback도 새 결과 형식을 받는 별도 경계를 APP-460과 연결하며, 기존 callback에 새 결과를 보내지 않는다. 정확한 wire 필드와 callback 경로는 이 제안의 승인 후 코드와 계약 fixture에서 구체화한다.
+
+핵심 안쪽 호출 모양은 다음과 같다. 모델이 반환한 구조를 그대로 신뢰하지 않고 결과를 검증한 뒤 보관·전달한다.
+
+```python
+class MeetingAnalyzer(Protocol):
+    async def relate(self, inputs: MeetingInput) -> RelationResult: ...
+    async def evaluate(self, inputs: MeetingInput) -> EvaluationResult: ...
+
+# application/services/meeting_analysis.py의 처리 순서입니다.
+# 접수에서 검증·기록한 요청을 사용하고, 모델 입력 구성은 AI가 합니다.
+progress = await progress_reader.load_progress(job.note_id)
+readiness = assess_readiness(job.source, progress)
+# job.source에는 원본과 같은 읽기의 반영 사실이 들어 있습니다.
+# 이후 recover_run 성공으로 job.source의 준비 상태를 승격하지 않습니다.
+# 준비가 확인된 경우에만 요청한 영역을 실행합니다.
+# 결과 보관을 확인한 뒤 전달하며, 재전달은 보관한 결과만 사용합니다.
+```
+
+## 건드리는 것
+
+경로는 `src/heymoa/` 기준이다. 신규 파일은 사용되는 타입과 함수만 공개한다. 표는 파일 배치 제안이며 사용처 없는 기반 클래스·플러그인 등록 구조는 추가하지 않는다.
+
+| 파일 | 지금 무엇인가 | 무엇으로 바뀌나 |
+|---|---|---|
+| `domain/value_objects/meeting_relation.py` | 신규 | 이번 회의 관계의 방향·허용 유형과 판단 상태. 기존 `ProposalKind`를 사용한다. |
+| `application/dto/meeting_analysis/input.py` | 신규 | 회의 전체 원본 참조·revision·종료 사유·화자 정보·읽은 버전과 고정된 실행 입력. 모델용 번호는 원본 필드에 넣지 않는다. |
+| `application/dto/meeting_analysis/result.py` | 신규 | 맥락·관계 결과와 평가 결과, 요청 영역·성공·실패·평가 불가의 구분. 결과 없음과 요청하지 않음을 구별한다. |
+| `application/dto/meeting_analysis/job.py` | 신규 | 호출자 요청 식별자, AI 실행 식별자, 입력 버전, 요청 영역과 신뢰된 callback 대상. 새 생성과 재전달을 구별한다. |
+| `application/interfaces/meeting_analysis.py` | 신규 | 모델 호출·실행 기록·진행 사실 조회·결과 전달의 필요한 port 메서드. 이번 서비스가 실제 부르는 것만 둔다. |
+| `application/services/meeting_analysis.py` | 신규 | 준비 판단 → 요청 영역 실행 → 결과 보관 → 전달. 영역 실패를 값으로 남기고 취소는 전파한다. |
+| `application/services/meeting_references.py` | 신규 | 모델 번호의 원본 ID 복원, 참조·revision·관계 유형 검증, 기존 관계 중복 제거. 검증 규칙은 notifier에 복사하지 않는다. |
+| `infrastructure/agent/analysis/meeting.py` | 신규 | `ModelRegistry`·`PromptSource`를 사용하는 관계·평가 생성 어댑터. 두 영역의 실패를 각각 반환하는 고정된 실행 흐름. |
+| `infrastructure/agent/analysis/meeting_output.py` | 신규 | 관계·평가 구조화 출력 스키마. 기존 `SectionItems`와 섞지 않는다. |
+| `infrastructure/rendering/meeting.py` | 신규 | 같은 원본을 두 호출이 읽도록 렌더한다. 원본 참조 ↔ 모델용 번호의 일회성 표를 만든다. |
+| `application/policies/meeting_analysis.py`, `infrastructure/policies/meeting-analysis.yml` | 신규 | 관계·평가 호출에 필요한 정책만 둔다. 기존 `NodeSpec`·모델 등록·timeout 규약을 사용한다. |
+| `infrastructure/policies/loading.py`, `heymoa.yml`, `prompts.yml` | 기존 정책·프롬프트 로딩 | 새 호출 두 자리와 프롬프트를 등록하고 기동 시 capability 검사에 포함한다. 기존 섹션의 지시는 바꾸지 않는다. |
+| `infrastructure/persistence/meeting_analysis.py` | 신규 | AI 요청·실행·고정 입력·영역별 결과를 저장하고 동일 결과를 재전달한다. 구형 `analysis_results`를 재해석하지 않는다. |
+| `infrastructure/persistence/live/analysis_progress.py` | 신규 | 기존 AI 진행·attempt 이력의 사실을 읽는다. 서버 반영 결과 확인에는 기존 `LiveRuns`를 사용한다. |
+| `migrations/versions/`의 다음 revision | 신규 | AI 실행 기록 테이블 하나. 입력·결과 보관을 위한 테이블이며 별도 outbox는 만들지 않는다. revision 번호는 구현 때 현재 head 다음으로 정한다. |
+| `infrastructure/server/meeting_notifier.py`, `infrastructure/server/schemas/meeting_callback.py` | 신규 | 새 결과의 wire 변환·HTTP 전달. `CallbackTarget`, 기존 HTTP client와 내부 token 처리를 재사용한다. |
+| `presentation/schemas/meeting_analysis.py`, `presentation/api/v1/meeting_analyses.py` | 신규 | 새 원본 요청과 202 접수. 요청 자체의 오류·신뢰하지 않는 callback은 접수 전에 거절한다. |
+| `presentation/api/__init__.py`, `dependencies.py`, `services.py`, `main.py`, `infrastructure/container/lanes.py`, `container/__init__.py` | 라우트·DI·앱 연결 | 새 서비스만 연결한다. 기존 분석·채팅·실시간 서비스의 역할은 바꾸지 않는다. |
+| `tests/fixtures/meeting_analysis/`, `tests/unit/`의 대응 위치, `tests/integration/` | 신규 검증 | 전체 입력·부분 실패·재전달·참조 오류 fixture와 실제 저장 경계 검증. |
+
+**재사용의 한계.** `PgSingleFlight`·HTTP client·정책 로더·모델 registry·prompt source·기존 식별자/명제 enum은 재사용한다. `AnalysisResult`·`SectionItems`·`PgAnalysisArchive`는 구형 요약 항목·오류 처리와 묶여 있어 새 결과를 억지로 끼워 넣지 않는다. 실시간 `Proposal`은 종료 사유를 안 담으므로 원본 분석 DTO를 closed 값만으로 만들지 않는다. 새 분석의 안전한 보관 순서를 구형 분석의 대규모 리팩터로 확대하지 않는다.
+
+## 순서
+
+```mermaid
+flowchart LR
+    A["1. 입력·결과와 참조 규칙"] --> B["2. 준비 판단과 생성"]
+    B --> C["3. 실행 기록·재전달"]
+    C --> D["4. 요청·callback·DI"]
+    D --> E["5. 독립 검증·계약 인계"]
+```
+
+### 1. 원본 입력과 결과 경계
+
+- 바꾸는 것: DTO, 관계 값 객체, 참조 복원 함수와 합성 fixture. 원본 명제의 ID·내용을 결과 생성으로 교체하지 않는다. 입력에 없는 참조는 실패로 나타낸다.
+- 검증: `uv run pytest -m "not eval" tests/unit/application/meeting_analysis tests/unit/domain/test_meeting_relation.py` 및 `uv run mypy`. 해결된 QUESTION 보존·RETRACTED 제외·원본 ISSUE 상태 유지·관계 없는 명제 보존·유효하지 않은 revision을 확인한다.
+- 되돌리기: 이 커밋만 revert 가능. 서비스 진입점과 저장 변경은 아직 없다.
+
+### 2. 준비 판단과 두 영역 생성
+
+- 바꾸는 것: application 서비스·원본 진행 조회 어댑터·모델 출력 스키마·렌더·프롬프트·정책. 모델 호출 경계에는 기존 LangGraph/모델 호출 패턴을 활용하며 범용 실행기와 동적 노드 등록 체계를 만들지 않는다. 실제 LangGraph API를 추가할 때 공식 문서와 설치 버전을 확인한다.
+- 준비 판정: cursor와 PROCESSED를 전량 성공으로 읽지 않는다. 해당 구간의 실제 APPLIED/PARTIAL_RECORDED/거절 결과, 미해결·포기 시도를 대조한다. 후속 성공으로 복구된 구간은 과거 실패만으로 영구 차단하지 않는다. 결과 조회 실패는 준비 실패이며 정상 빈 회의가 아니다. 판정은 AI application에 둔다.
+- 입력 시점 검증: T1 원본에는 마지막 명제가 없고 T2에 apply가 끝나 T3의 recover_run만 APPLIED인 fixture는 새 원본 필요로 끝난다. 모델 호출은 0회다. T2 반영과 새 명제 revision을 함께 읽은 새 요청에서만 준비 성공을 허용한다. 요청의 반영 사실 누락·불완전 조회·화자 버전 불일치도 같은 경계에서 검증한다.
+- 검증: `uv run pytest -m "not eval" tests/unit/application/meeting_analysis tests/unit/infrastructure/agent/meeting_analysis` 및 `uv run lint-imports --cache-dir .cache/import-linter`. 모델 대역으로 평가만 실패·관계만 실패·출력 파싱 실패·근거 없는 인과·정상 빈 결과·평가 불가·취소를 확인한다. 입력 예산을 넘으면 전체 회의인 척 잘라 호출하지 않는다.
+- 되돌리기: 이 커밋 revert 가능. 생성 기능은 아직 외부 요청에 연결하지 않는다.
+
+### 3. 실행 기록과 동일 결과 재전달
+
+- 바꾸는 것: 실행 기록 port·Postgres 어댑터·추가 migration·application 처리 순서. 최초 요청을 기록하고 AI 실행 식별자를 발급한다. 요청 중복은 같은 실행을 찾으며 다른 입력을 감지할 책임은 AI에 둔다. 새 입력·영역 재생성 요청은 새 AI 실행을 만든다.
+- 결과는 callback 전에 보관한다. 성공 영역을 먼저 보관해 다른 영역의 실패로 잃지 않으며, 완성한 실행 결과는 수정하지 않는다. 저장 실패 때 결과를 보냈다고 처리하지 않는다. 실행 기록은 접수됨·실행 중·종결을 구분한다. 실행 중 표시는 실행 lock을 가진 서비스가 모델 호출 전에 저장한다.
+- 동일 요청이 다시 오면 같은 실행을 조회한다. 아직 접수 상태라면 동일 실행을 BackgroundTasks에 다시 예약할 수 있지만 lock 안에서 시작 여부를 다시 확인해 중복 생성하지 않는다. lock이 잡혀 있으면 202로 진행 중을 반환한다. 다른 실행자가 lock을 획득했는데 기록이 실행 중이면 이전 실행의 중단으로 판정한다. 경과 시간만으로 살아 있는 실행을 중단시키지 않는다.
+- 중단된 실행은 보관한 성공 영역을 유지하고 나머지 요청 영역을 중단 오류로 종결·보관한다. 종결 보관 후 200 응답과 재전달할 callback에 실행 중단, 기존 성공 영역의 결과 버전, 재생성이 필요한 영역을 명시한다. 생성하지 않은 영역을 성공 빈 결과로 채우지 않는다. 종결 보관 실패는 5xx로 노출하며 중단 처리가 끝났다고 응답하지 않는다. lock 소유권을 잃은 실행자의 후발 쓰기도 종결 기록을 바꾸지 못하도록 조건부 저장한다.
+- 새 생성 요청은 새 요청 식별자와 이전 실행 참조, 대상 영역을 갖고 AI가 새 실행 식별자를 부여한다. 원본 버전이 같을 때만 이전 성공 영역의 결과 버전을 참조할 수 있다. 새 실행이 요청하지 않은 영역을 삭제하거나 이전 실행의 결과를 덮지 않는다. 입력 버전이 바뀌면 이전 성공 결과도 현재 입력의 성공으로 재사용하지 않고 새 입력 기준의 필요한 영역 전체를 요청한다.
+- 검증: `uv run pytest -m "not eval" tests/integration/test_meeting_analysis_runs.py tests/unit/application/meeting_analysis`. 실제 DB로 ACK 유실·중복 요청·동일 식별자의 다른 입력·부분 결과 보관·보관 오류·프로세스 재진입을 확인한다. 누락된 보관분과 손상된 보관분을 구별한다.
+- 되돌리기: 새 경로 호출을 중단하고 코드 revert. 기존 테이블은 바꾸지 않으며 새 실행 기록은 보존한다.
+
+### 4. 접수·callback과 앱 연결
+
+- 바꾸는 것: 새 요청·202·callback DTO와 route, notifier, DI. 기존 BackgroundTasks 접수 방식과 `PgSingleFlight`를 사용한다. 새 queue·worker는 만들지 않는다. 접수한 요청과 실행 기록으로 다시 진입할 수 있게 한다.
+- 새 callback은 요청한 모든 영역의 종료 상태를 함께 전달한다. 요청하지 않은 영역의 부재는 허용하되 요청했는데 빠진 결과는 오류다. 평가 재생성 요청은 관계 결과의 삭제를 뜻하지 않는다. server의 승인 CAS는 구현하지 않는다.
+- 접수 이후 준비 미완료·새 원본 필요·반영 결과 조회 실패도 실행 실패로 보관하고 callback을 시도한다. 같은 요청을 재전송하면 동일 실패와 후속 행동을 200 응답에서 확인한다. 같은 실패 요청을 재전송하는 것만으로 새 생성은 시작하지 않는다. 결과 보관을 읽을 수 없으면 5xx이며 재생성으로 우회하지 않는다.
+- APP-460은 요청 식별자와 반환된 AI 실행 식별자로 callback 대기를 기록한다. 응답/ACK 유실이나 callback 대기 만료 시 기존 재요청 정책의 timeout·backoff를 적용해 동일 POST를 재전송한다. 진행 중 202는 대기 연장, 종결 200은 상태 저장과 보관 결과 재전달로 처리한다. 중단·재시도 가능한 조회 실패에는 정책 한도 안에서 새 요청 식별자로 필요한 영역을 요청하고, 새 원본 필요에는 원본을 다시 읽은 뒤 새 요청을 보낸다. 재시도 한도에 도달하거나 입력 계약을 위반하면 실패를 보존하고 자동 반복하지 않는다. 이 요청 관리 책임은 App Server이고 AI 쪽 polling worker는 만들지 않는다.
+- 계약 fixture: 관계 성공만 보관한 뒤 프로세스를 종료하고 동일 POST를 보내면 중단 상태·성공 관계 버전·평가 재생성 필요가 관측된다. 새 요청으로 평가만 생성하면 관계 모델은 다시 호출하지 않는다. 준비 미완료·조회 실패·callback 유실도 동일 POST로 상태를 복구하며, 202 이후 영구 무응답으로 남지 않는다. 실제 App Server의 대기·재요청 정책 연결은 APP-460에서 통합 검증한다.
+- 검증: `uv run pytest -m "not eval" tests/unit/presentation/meeting_analysis tests/unit/infrastructure/server/test_meeting_notifier.py tests/unit/presentation/analysis tests/integration/test_analyses_idempotency.py`. 구형 요청·callback 회귀, 202 이전 검증, 모델 호출 이전 준비 실패, 신뢰하지 않는 callback, token 보존·비노출, 새 wire 실제 직렬화를 확인한다.
+- 되돌리기: 새 경로 호출 중단. 구형 분석 요청과 보관분은 유지된다.
+
+### 5. 독립 검증과 소비자 인계
+
+- 바꾸는 것: tester가 실패·경계 검증을 보완하고 결과 표를 작성한다. 원본 ISSUE 해결 제안·RESOLVED QUESTION 보존·RETRACTED 제외·정상 빈 회의·부분 반영·후속 복구를 포함한다.
+- 기존 여섯 분석 사례는 전사 탐색 자료로만 사용한다. 명제·관계 정답을 별도로 검토한 사례로 품질 검증을 설계하며, 합성 fixture 통과를 실제 회의 품질 확보로 보고하지 않는다. 유료 eval은 이번 계획 작성이나 단위 검증에서 실행하지 않는다.
+- 검증: 다음 마지막 관문. APP-460 소비자가 아직 없으면 새 계약의 fixture 검증과 실제 server 저장 통합 미실행을 구분한다. 사용자에게 기능을 열기 전에는 APP-460·462·464 연결 검증이 필요하다.
+- 되돌리기: 검증·문서만의 변경은 revert 가능. 구현 결과가 spec과 다르면 spec을 먼저 수정한다.
+
+## 마지막 관문
+
+구현 단계별 사용자 diff 확인 뒤 독립 tester와 전체 검사를 수행한다.
+
+`uv run ruff check . && uv run ruff format --check . && uv run mypy && uv run lint-imports --cache-dir .cache/import-linter && uv run pytest`
+
+계약에 영향을 주므로 `uv run pytest -m "pair and not eval"`를 실행한다. server 이미지가 없으면 통과나 skip으로 보고하지 않는다. 새 소비자의 실제 저장·승인 동작은 APP-460·462 구현 뒤 별도로 검증하며 기존 pair 통과로 대체하지 않는다. 피어 리뷰는 repo code-review 프로토콜의 호출 조건과 종료 조건을 따른다.
+
+내부 경계를 코드·fixture로 구체화한 뒤 AI 소유 계약을 docs에 반영해 server spec의 입력으로 넘긴다. 현재 공유 계약과 PRD가 이미 새 기능을 담는다고 가정하지 않는다. 실제 품질 측정과 긴 회의 비용에 답이 없는 동안 성능·정확도 달성 주장은 하지 않는다.
+
+## 안 하는 것
+
+- App Server의 모델 입력 구성·해시 검사·의미 role 검증, 다른 프로젝트 명제 조회, 사용자 승인·화면 구현.
+- 기존 apply의 같은 runKey 첫 결과 반환 규칙 변경, QUESTION 외 RESOLVED 허용, ISSUE 상태를 AI 제안만으로 닫기.
+- 범용 workflow·별도 outbox·새 메시지 브로커·다른 기능을 위한 추상화, 실시간 classifier·임베딩·인출 체계 재작성.
+- 기존 분석 전체 리팩터, unrelated 코드·docstring·포맷 정리, 임의 품질 수치와 새 모델 선택.
