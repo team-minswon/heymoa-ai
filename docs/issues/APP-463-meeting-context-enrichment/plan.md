@@ -66,7 +66,7 @@ readiness = assess_readiness(job.source, progress)
 | `application/policies/meeting_analysis.py`, `infrastructure/policies/meeting-analysis.yml` | 신규 | 관계·평가 호출에 필요한 정책만 둔다. 기존 `NodeSpec`·모델 등록·timeout 규약을 사용한다. |
 | `infrastructure/policies/loading.py`, `heymoa.yml`, `prompts.yml` | 기존 정책·프롬프트 로딩 | 새 호출 두 자리와 프롬프트를 등록하고 기동 시 capability 검사에 포함한다. 기존 섹션의 지시는 바꾸지 않는다. |
 | `infrastructure/persistence/meeting_analysis.py` | 신규 | AI 요청·실행·고정 입력·영역별 결과를 저장하고 동일 결과를 재전달한다. 구형 `analysis_results`를 재해석하지 않는다. |
-| `infrastructure/persistence/live/analysis_progress.py` | 신규 | 기존 AI 진행·attempt 이력의 사실을 읽는다. 서버 반영 결과 확인에는 기존 `LiveRuns`를 사용한다. |
+| `infrastructure/persistence/live/analysis_progress.py` | 신규 | 기존 AI 진행·attempt 이력의 사실을 읽는다. 서버 반영 결과는 원본과 같은 읽기의 사실로만 대조하며 이후 `LiveRuns` 조회로 이전 입력을 승격하지 않는다. |
 | `migrations/versions/`의 다음 revision | 신규 | AI 실행 기록 테이블 하나. 입력·결과 보관을 위한 테이블이며 별도 outbox는 만들지 않는다. revision 번호는 구현 때 현재 head 다음으로 정한다. |
 | `infrastructure/server/meeting_notifier.py`, `infrastructure/server/schemas/meeting_callback.py` | 신규 | 새 결과의 wire 변환·HTTP 전달. `CallbackTarget`, 기존 HTTP client와 내부 token 처리를 재사용한다. |
 | `presentation/schemas/meeting_analysis.py`, `presentation/api/v1/meeting_analyses.py` | 신규 | 새 원본 요청과 202 접수. 요청 자체의 오류·신뢰하지 않는 callback은 접수 전에 거절한다. |
@@ -95,6 +95,8 @@ flowchart LR
 
 - 검토 단위: 2a는 준비 판단·기존 AI 진행 이력 조회와 그 검증, 2b는 관계·평가 모델 호출·출력 검증·렌더·정책 연결로 나눈다. 각 단위를 커밋하고 사용자 diff 확인 뒤 다음으로 간다. 아래 기능 범위와 책임은 그대로 유지한다.
 - 2a 파일: `application/dto/meeting_analysis/progress.py`, `application/interfaces/meeting_analysis.py`, `application/services/meeting_analysis.py`, `infrastructure/persistence/live/analysis_progress.py`와 대응 테스트. 저장 사실은 원본과 같은 읽기에 포함된 반영 순서로 소비한다. 서버 기록에 없는 포기 구간은 복구 순서를 증명할 수 없으므로 성공으로 추정하지 않는다.
+- 2b 배치: 준비 판단 파일의 크기를 유지하기 위해 영역별 생성 순서는 `application/services/meeting_generation.py`에 둔다. 호출은 기존 LangChain `call_linked`·구조화 출력 경로를 재사용하며 새 그래프나 worker는 만들지 않는다. 관계 결과를 먼저 반환해 보관할 기회를 준 뒤 평가를 진행한다. 각 영역은 한 번만 호출하고 SDK 재시도는 끈다. 실패 영역의 재생성은 새 실행 요청으로 추적한다.
+- 2b 정책: 기존 분석 모델·55초 실패 경계를 초기값으로 사용한다. 렌더된 전체 입력의 임시 수용 한도는 200,000자이며 자르지 않고 초과 실패로 반환한다. 모델 토큰 용량이나 실제 긴 회의 품질을 보장하는 수치가 아니다.
 - 2a 검증: `uv run pytest -m "not eval" tests/unit/application/meeting_analysis tests/integration/test_meeting_analysis_progress.py`, `uv run mypy`, `uv run lint-imports --cache-dir .cache/import-linter`. 모델 호출 0회에 대한 실제 생성 경계 검증은 2b에서 수행한다.
 - 바꾸는 것: application 서비스·원본 진행 조회 어댑터·모델 출력 스키마·렌더·프롬프트·정책. 모델 호출 경계에는 기존 LangGraph/모델 호출 패턴을 활용하며 범용 실행기와 동적 노드 등록 체계를 만들지 않는다. 실제 LangGraph API를 추가할 때 공식 문서와 설치 버전을 확인한다.
 - 준비 판정: cursor와 PROCESSED를 전량 성공으로 읽지 않는다. 해당 구간의 실제 APPLIED/PARTIAL_RECORDED/거절 결과, 미해결·포기 시도를 대조한다. 후속 성공으로 복구된 구간은 과거 실패만으로 영구 차단하지 않는다. 결과 조회 실패는 준비 실패이며 정상 빈 회의가 아니다. 판정은 AI application에 둔다.
