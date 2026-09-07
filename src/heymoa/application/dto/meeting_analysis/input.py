@@ -42,7 +42,6 @@ class MeetingProposal:
     status: ProposalStatus
     close_reason: CloseReason | None
     citations: tuple[OriginalCitation, ...]
-    agenda: ProposalReference | None = None
     resolves: ProposalReference | None = None
 
     def __post_init__(self) -> None:
@@ -150,7 +149,6 @@ class MeetingInput:
         for item in self.proposals:
             if any(citation.segment_id not in utterances for citation in item.citations):
                 raise ValueError("명제의 전사 근거가 입력에 없습니다")
-            self._require_link(item.agenda, ProposalKind.AGENDA, proposals)
             self._require_link(item.resolves, ProposalKind.QUESTION, proposals)
 
     def _require_link(

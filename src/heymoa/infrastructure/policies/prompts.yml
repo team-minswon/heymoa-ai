@@ -239,7 +239,14 @@ meeting/relations: |
   허용 방향은 EXECUTES: DECISION→ACTION_ITEM, BACKGROUND: ISSUE→DECISION,
   RESOLVES: DECISION→ISSUE, RESPONDS_TO: ISSUE→ACTION_ITEM입니다.
   RETRACTED 명제는 역사 자료이며 현재 관계 끝점에서 제외하세요. CLOSED 전체를 제외하지 마세요.
-  RESOLVED QUESTION과 기존 agenda·resolves 연결은 원본으로 보존하고 새 QUESTION 관계는 만들지 마세요.
+  BELONGS_TO는 안건 이외의 명제에서 입력의 AGENDA로 향하는 소속 제안입니다. 새 안건이나 안건 간 계층을 만들지 마세요.
+  명제의 주제가 그 안건에 속한다는 근거가 있을 때만 묶으세요. 실제로 여러 안건에 속하면 각각 연결하고, 불명확하면 묶지 마세요.
+  REPORTS_PROGRESS는 STATUS_REPORT에서 진행을 설명하는 DECISION·ACTION_ITEM·ISSUE로 향합니다. 적용 사실과 효과 미확인을 구분하세요.
+  보고만으로 대상의 완료·해결을 단정하거나 원본 상태를 바꾸지 마세요. 같은 주제의 보고라는 이유만으로 연결하지 마세요.
+  SUPPORTS_DECISION은 INSIGHT에서 DECISION으로 향합니다. 그 관찰·제약·판단 기준이 해당 결정의 근거로 사용됐다는 전사 근거가 필요합니다.
+  일반 지식이나 주제 유사성을 판단 근거로 만들지 말고, 인사이트를 새 결정으로 바꾸지 마세요.
+  RESOLVED QUESTION과 기존 결과→질문의 resolves 출처를 보존하세요. 질문 해결을 새로 추론하지 마세요.
+  해결된 질문도 안건에 묶을 수 있습니다. STATUS_REPORT·INSIGHT가 기존 질문의 답이면 그 출처를 지우지 마세요.
   ISSUE 해결은 결정에서 ISSUE로 향하는 미승인 관계 제안이며 ISSUE 상태를 닫지 마세요.
   관계가 없으면 빈 relations로 반환하세요. 관계가 없는 명제를 삭제하거나 별도 요약 명제로 교체하지 마세요.
   설명과 관계는 사용자 검토 전 제안이며 승인·확정 결과가 아닙니다.
@@ -251,6 +258,7 @@ meeting/evaluation: |
   점수, 개인의 능력·성향·순위, 발화량 기반 평가는 하지 마세요.
   담당자 필드가 비어 있다는 이유만으로 회의에서 담당자를 정하지 않았다고 단정하지 마세요.
   RETRACTED는 과거 이력으로 구분하고 RESOLVED QUESTION은 해결된 질문이라는 의미를 유지하세요.
+  안건 소속은 논의 주제, 현황 보고는 대상의 관측된 진행, 인사이트는 판단 근거로 구분하세요. 보고의 미확인 상태나 인사이트를 완료·해결·결정으로 바꾸지 마세요.
   평가할 근거가 없으면 observations를 비우고 unavailable_reason에 한계를 명시하세요.
   관찰이 있으면 unavailable_reason은 null입니다. 평가 불가를 좋은 평가나 실행 오류로 바꾸지 마세요.
   평가를 사실 명제로 승격하거나 회의 승인 여부를 결정하지 마세요.

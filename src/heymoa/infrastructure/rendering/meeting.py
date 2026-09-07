@@ -27,7 +27,6 @@ def render_meeting(inputs: MeetingInput) -> str:
                     "citations": [
                         {"number": utterances[c.segment_id], "role": c.role} for c in item.citations
                     ],
-                    "agenda": reference(item.agenda),
                     "resolves": reference(item.resolves),
                 }
                 for item in inputs.proposals

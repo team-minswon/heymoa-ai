@@ -1,5 +1,6 @@
 import asyncio
 import json
+from dataclasses import replace
 from typing import Any
 from unittest.mock import Mock
 
@@ -15,6 +16,7 @@ from heymoa.application.dto.meeting_analysis.result import (
 )
 from heymoa.application.identifiers.tsid import Tsid
 from heymoa.application.policies.meeting_analysis import MeetingInputTooLargeError
+from heymoa.domain.value_objects.proposal import CloseReason, ProposalStatus
 from heymoa.infrastructure.agent.analysis.meeting import LangChainMeetingGenerator
 from heymoa.infrastructure.agent.analysis.meeting_output import EvaluationOutput, RelationOutput
 from heymoa.infrastructure.llm.prompts import StaticPrompts
@@ -177,3 +179,65 @@ async def test_명제와_전사_번호를_실제_원본_참조로_되돌립니�
         meeting.proposals[2].reference,
         (meeting.utterances[0].id,),
     )
+
+
+@pytest.mark.parametrize(
+    "kind,source,target,citations",
+    [
+        ("BELONGS_TO", 2, 8, [1, 5]),
+        ("BELONGS_TO", 6, 8, [3, 5]),
+        ("REPORTS_PROGRESS", 9, 3, [6]),
+        ("SUPPORTS_DECISION", 10, 2, [7]),
+    ],
+)
+async def test_추가_관계를_생성해도_원본_종류와_상태는_유지합니다(
+    structured_meeting: MeetingInput, kind: str, source: int, target: int, citations: list[int]
+) -> None:
+    before = structured_meeting.proposals
+    item = {
+        **link(),
+        "kind": kind,
+        "source": {"number": source, "revision": 1},
+        "target": {"number": target, "revision": 1},
+        "citations": citations,
+    }
+    result = await build(Model({"contexts": [], "relations": [item]})).generate_region(
+        structured_meeting, AnalysisRegion.RELATIONS, Tsid(401)
+    )
+    assert isinstance(result, RelationResult) and (
+        result.relations[0].source,
+        result.relations[0].target,
+        result.relations[0].kind.value,
+        structured_meeting.proposals,
+    ) == (before[source - 1].reference, before[target - 1].reference, kind, before)
+
+
+@pytest.mark.parametrize(
+    "failure", ["retracted_agenda", "missing_agenda", "no_evidence", "reversed"]
+)
+async def test_안건_소속도_실제_대상과_근거가_필요합니다(
+    structured_meeting: MeetingInput, failure: str
+) -> None:
+    inputs = structured_meeting
+    item = {
+        **link(),
+        "kind": "BELONGS_TO",
+        "target": {"number": 8, "revision": 1},
+        "citations": [5],
+    }
+    if failure == "retracted_agenda":
+        proposals = list(inputs.proposals)
+        proposals[7] = replace(
+            proposals[7], status=ProposalStatus.CLOSED, close_reason=CloseReason.RETRACTED
+        )
+        inputs = replace(inputs, proposals=tuple(proposals))
+    elif failure == "missing_agenda":
+        item["target"]["number"] = 99
+    elif failure == "no_evidence":
+        item["citations"] = []
+    elif failure == "reversed":
+        item["source"], item["target"] = item["target"], item["source"]
+    with pytest.raises(ValueError):
+        await build(Model({"contexts": [], "relations": [item]})).generate_region(
+            inputs, AnalysisRegion.RELATIONS, Tsid(401)
+        )

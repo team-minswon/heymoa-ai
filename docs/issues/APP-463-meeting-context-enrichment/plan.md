@@ -104,10 +104,13 @@ flowchart LR
 - 검증: `uv run pytest -m "not eval" tests/unit/application/meeting_analysis tests/unit/infrastructure/agent/meeting_analysis` 및 `uv run lint-imports --cache-dir .cache/import-linter`. 모델 대역으로 평가만 실패·관계만 실패·출력 파싱 실패·근거 없는 인과·정상 빈 결과·평가 불가·취소를 확인한다. 입력 예산을 넘으면 전체 회의인 척 잘라 호출하지 않는다.
 - 되돌리기: 이 커밋 revert 가능. 생성 기능은 아직 외부 요청에 연결하지 않는다.
 
-### 2c. 명제 종류별 추가 관계
+### 2c. 명제 종류별 추가 관계와 공통 전달 형식
 
 - 사용자 확인: 안건 소속, 현황 보고의 진행 대상, 인사이트의 판단 근거를 PRO-34에 추가한다. 의미·상태 경계는 spec의 종류별 표를 따른다.
 - 바꾸는 것: `MeetingRelationKind`에 `BELONGS_TO`(안건 이외→안건), `REPORTS_PROGRESS`(현황 보고→결정·실행 항목·이슈), `SUPPORTS_DECISION`(인사이트→결정)을 더한다. 기존 출력 스키마는 이 enum을 그대로 사용하고 모델 호출은 늘리지 않는다.
+- 사용자 추가 결정: AI 관계 정의(표시 이름·정의 버전·허용 끝점)를 한 표에 선언하고 공통 검증을 사용한다. AI 내부 생성 어휘는 제한하되 server 전달 kind는 열린 문자열로 둔다. 의미를 변경하면 정의 버전을 올리고 과거 결과의 이름·버전을 보존한다.
+- 배치 추가: `infrastructure/server/schemas/meeting_relation.py`에 끝점·revision·kind 문자열·표시 이름·정의 버전·판단·근거를 옮기는 공통 전달 초안을 둔다. 기존 callback에는 연결하지 않는다. 서버의 실제 수용 계약은 APP-460 통합 전 확정한다.
+- 기능 증명: 합성 모델 출력의 관계를 실제 참조 검증·공통 직렬화에 통과시킨다. 같은 전달 스키마가 AI enum에 없는 미래 kind도 보존하는지 확인한다. 이는 서버 저장 통합이나 모델 의미 정확도 검증이 아니다.
 - 기존에 없는 안건 소속을 원본 사실로 취급하지 않도록 `MeetingProposal.agenda`와 렌더 필드를 제거한다. 소속은 결과 관계로만 제안한다. 질문 출처인 `resolves`는 보존하고 revision 조회가 공급해야 할 사실로 구분한다.
 - 검증: 종류 조합 전체에서 허용 방향을 검사한다. 모델 출력→원본 참조 복원, 철회 끝점 거절, 해결된 질문 소속, 근거 없는 제안 거절, 원본 내용·상태 불변을 확인한다. 관계·평가 프롬프트와 합성 fixture를 보완하며 실제 품질 측정으로 보고하지 않는다.
 - 명령: `uv run pytest -q -m 'not eval' tests/unit/domain/test_meeting_relation.py tests/unit/application/meeting_analysis tests/unit/infrastructure/agent/meeting_analysis`, `uv run mypy`, `uv run lint-imports`와 변경 파일 ruff 검사.
