@@ -30,7 +30,6 @@ class MeetingRelationBody(ServerBody):
 
     @classmethod
     def of(cls, relation: MeetingRelation) -> "MeetingRelationBody":
-        definition = relation.kind.definition
         return cls(
             source=RelationReferenceBody(
                 proposal_id=str(relation.source.id), revision=relation.source.revision
@@ -39,8 +38,8 @@ class MeetingRelationBody(ServerBody):
                 proposal_id=str(relation.target.id), revision=relation.target.revision
             ),
             kind=relation.kind.value,
-            definition_version=definition.version,
-            label=definition.label,
+            definition_version=relation.definition_version,
+            label=relation.label,
             judgment=relation.judgment,
             reason=relation.reason,
             citations=[str(item) for item in relation.citations],

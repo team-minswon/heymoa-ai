@@ -33,18 +33,18 @@ AI 준비 판단의 기준은 **요청 원본과 함께 읽힌 반영 사실**�
 핵심 안쪽 호출 모양은 다음과 같다. 모델이 반환한 구조를 그대로 신뢰하지 않고 결과를 검증한 뒤 보관·전달한다.
 
 ```python
-class MeetingAnalyzer(Protocol):
-    async def relate(self, inputs: MeetingInput) -> RelationResult: ...
-    async def evaluate(self, inputs: MeetingInput) -> EvaluationResult: ...
+class MeetingGenerator(Protocol):
+    async def generate_region(
+        self, inputs: MeetingInput, region: AnalysisRegion, run_id: Tsid
+    ) -> RelationResult | EvaluationResult: ...
 
-# application/services/meeting_analysis.py의 처리 순서입니다.
-# 접수에서 검증·기록한 요청을 사용하고, 모델 입력 구성은 AI가 합니다.
-progress = await progress_reader.load_progress(job.note_id)
-readiness = assess_readiness(job.source, progress)
-# job.source에는 원본과 같은 읽기의 반영 사실이 들어 있습니다.
-# 이후 recover_run 성공으로 job.source의 준비 상태를 승격하지 않습니다.
-# 준비가 확인된 경우에만 요청한 영역을 실행합니다.
-# 결과 보관을 확인한 뒤 전달하며, 재전달은 보관한 결과만 사용합니다.
+class MeetingReadiness(Protocol):
+    async def find_failure(self, inputs: MeetingInput) -> RegionFailure | None: ...
+
+# 생성 서비스는 위 두 port와 result_version_factory를 주입받습니다.
+# 준비 판단은 원본과 같은 읽기의 반영 사실만 소비합니다.
+# 영역 결과를 application에서 검증한 뒤 반환해 다음 생성 전에 보관할 기회를 줍니다.
+# 실행 lock·보관·재전달 조립은 3b에서 연결합니다.
 ```
 
 ## 건드리는 것
@@ -58,7 +58,7 @@ readiness = assess_readiness(job.source, progress)
 | `application/dto/meeting_analysis/result.py` | 신규 | 맥락·관계 결과와 평가 결과, 요청 영역·성공·실패·평가 불가의 구분. 결과 없음과 요청하지 않음을 구별한다. |
 | `application/dto/meeting_analysis/job.py` | 신규 | 호출자 요청 식별자, AI 실행 식별자, 입력 버전, 요청 영역과 신뢰된 callback 대상. 새 생성과 재전달을 구별한다. |
 | `application/interfaces/meeting_analysis.py` | 신규 | 모델 호출·실행 기록·진행 사실 조회·결과 전달의 필요한 port 메서드. 이번 서비스가 실제 부르는 것만 둔다. |
-| `application/services/meeting_analysis.py` | 신규 | 준비 판단 → 요청 영역 실행 → 결과 보관 → 전달. 영역 실패를 값으로 남기고 취소는 전파한다. |
+| `application/services/meeting_readiness.py`, `application/services/meeting_generation.py` | 신규 | 원본·진행 이력의 준비 판정과 요청 영역 생성. 결과 검증은 application에서 한 번 수행하며 영역 실패를 값으로 남기고 취소는 전파한다. 보관·전달 제어는 3b에서 연결한다. |
 | `application/services/meeting_references.py` | 신규 | 모델 번호의 원본 ID 복원, 참조·revision·관계 유형 검증, 기존 관계 중복 제거. 검증 규칙은 notifier에 복사하지 않는다. |
 | `infrastructure/agent/analysis/meeting.py` | 신규 | `ModelRegistry`·`PromptSource`를 사용하는 관계·평가 생성 어댑터. 두 영역의 실패를 각각 반환하는 고정된 실행 흐름. |
 | `infrastructure/agent/analysis/meeting_output.py` | 신규 | 관계·평가 구조화 출력 스키마. 기존 `SectionItems`와 섞지 않는다. |
@@ -94,7 +94,7 @@ flowchart LR
 ### 2. 준비 판단과 두 영역 생성
 
 - 검토 단위: 2a는 준비 판단·기존 AI 진행 이력 조회와 그 검증, 2b는 관계·평가 모델 호출·출력 검증·렌더·정책 연결로 나눈다. 각 단위를 커밋하고 사용자 diff 확인 뒤 다음으로 간다. 아래 기능 범위와 책임은 그대로 유지한다.
-- 2a 파일: `application/dto/meeting_analysis/progress.py`, `application/interfaces/meeting_analysis.py`, `application/services/meeting_analysis.py`, `infrastructure/persistence/live/analysis_progress.py`와 대응 테스트. 저장 사실은 원본과 같은 읽기에 포함된 반영 순서로 소비한다. 서버 기록에 없는 포기 구간은 복구 순서를 증명할 수 없으므로 성공으로 추정하지 않는다.
+- 2a 파일: `application/dto/meeting_analysis/progress.py`, `application/interfaces/meeting_analysis.py`, `application/services/meeting_readiness.py`, `infrastructure/persistence/live/analysis_progress.py`와 대응 테스트. 저장 사실은 원본과 같은 읽기에 포함된 반영 순서로 소비한다. 서버 기록에 없는 포기 구간은 복구 순서를 증명할 수 없으므로 성공으로 추정하지 않는다.
 - 2b 배치: 준비 판단 파일의 크기를 유지하기 위해 영역별 생성 순서는 `application/services/meeting_generation.py`에 둔다. 호출은 기존 LangChain `call_linked`·구조화 출력 경로를 재사용하며 새 그래프나 worker는 만들지 않는다. 관계 결과를 먼저 반환해 보관할 기회를 준 뒤 평가를 진행한다. 각 영역은 한 번만 호출하고 SDK 재시도는 끈다. 실패 영역의 재생성은 새 실행 요청으로 추적한다.
 - 2b 정책: 기존 분석 모델·55초 실패 경계를 초기값으로 사용한다. 렌더된 전체 입력의 임시 수용 한도는 200,000자이며 자르지 않고 초과 실패로 반환한다. 모델 토큰 용량이나 실제 긴 회의 품질을 보장하는 수치가 아니다.
 - 2a 검증: `uv run pytest -m "not eval" tests/unit/application/meeting_analysis tests/integration/test_meeting_analysis_progress.py`, `uv run mypy`, `uv run lint-imports --cache-dir .cache/import-linter`. 모델 호출 0회에 대한 실제 생성 경계 검증은 2b에서 수행한다.
@@ -119,6 +119,8 @@ flowchart LR
 ### 3. 실행 기록과 동일 결과 재전달
 
 - 검토 단위: 3a는 실행 기록 DTO·저장 port·보관 직렬화·Postgres·migration·실제 DB 검증, 3b는 기존 lock과 생성 서비스의 접수·중단 복구·재전달 제어 연결이다. 저장 경계를 먼저 독립 검토한다.
+- 아키텍처 검토 후속: 준비 판정은 `MeetingReadiness` port와 `meeting_readiness.py`의 `MeetingReadinessCheck.find_failure`로 명시하고 결과 버전 발급 callable을 생성 서비스에 주입한다. 모델 어댑터는 파싱·번호 복원까지만 수행하고 결과 판정은 application 한곳에서 한다. 저장 port의 중복·실패·멱등 약속과 중단의 `expected_owner`를 명시한다.
+- 보관/전송 분리: 관계 표시 이름·정의 버전을 관계 결과 생성 시 고정한다. 저장기는 server schema를 사용하지 않는 버전 명시 내부 형식으로 보관한다. 기존 보관 본문은 재조회 시 그대로 유지하고 전송 변환은 후속 notifier가 맡는다. 새 DB·범용 Repository를 추가하지 않는다.
 - 사용자 검토 반영: 실행 시작·영역 보관·중단·동일 요청 규칙은 `MeetingRun`이 담당한다. Postgres 어댑터는 잠근 행을 복원하고 이 규칙을 호출한 뒤 저장한다. 별도 DB에서도 같은 규칙을 쓰며 SQL 없는 단위 테스트로 검증한다. 스키마·port 메서드·업무 동작은 유지한다.
 - 3a 배치: `application/dto/meeting_analysis/run.py`, `application/interfaces/meeting_runs.py`, `infrastructure/persistence/meeting_analysis.py`, `infrastructure/persistence/meeting_archive.py`, migration 0014, `tests/integration/test_meeting_analysis_runs.py`. 보관 본문은 생성 시 확정한 표시 이름·정의 버전을 포함하고 읽을 때 현재 AI enum으로 재해석하지 않는다.
 - 저장 질의: 최초 요청은 request_id 충돌 없는 INSERT 후 동일 요청 조회, run_id 단건 조회, 실행 시작과 영역 보관·중단은 해당 행만 잠그는 짧은 트랜잭션이다. 모델·HTTP 호출은 트랜잭션 밖이다. request_id 기본 키와 run_id 고유 제약 외 인덱스는 추가하지 않는다. 원본은 재현용 기록이며 원본 조회 API로 제공하지 않는다. callback 토큰은 보관·동일 요청 비교에서 제외한다.

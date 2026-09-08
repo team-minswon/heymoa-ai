@@ -13,7 +13,6 @@ from heymoa.application.dto.meeting_analysis.result import (
 )
 from heymoa.application.dto.meeting_analysis.run import ArchivedRegion
 from heymoa.application.identifiers.tsid import Tsid, parse_tsid
-from heymoa.infrastructure.server.schemas.meeting_relation import MeetingRelationBody
 
 __all__ = ["archive_region", "decode_region", "encode_region", "snapshot_job"]
 
@@ -50,17 +49,13 @@ def archive_region(
     if isinstance(outcome, RegionFailure):
         return ArchivedRegion(region, None, None, outcome)
     result = outcome.result
-    if region is AnalysisRegion.RELATIONS and isinstance(result, RelationResult):
-        body = {
-            "contexts": [asdict(item) for item in result.contexts],
-            "relations": [
-                MeetingRelationBody.of(item).model_dump(mode="json") for item in result.relations
-            ],
-        }
-    elif region is AnalysisRegion.EVALUATION and isinstance(result, EvaluationResult):
-        body = asdict(result)
-    else:
+    if not (
+        (region is AnalysisRegion.RELATIONS and isinstance(result, RelationResult))
+        or (region is AnalysisRegion.EVALUATION and isinstance(result, EvaluationResult))
+    ):
         raise ValueError("보관 영역과 결과 종류가 다릅니다")
+    # 내부 보관 형식의 첫 버전입니다. 버전 없는 기존 본문은 읽을 때 그대로 보존합니다.
+    body = {"format_version": 1, **asdict(result)}
     return ArchivedRegion(region, outcome.version, _json(body), None)
 
 

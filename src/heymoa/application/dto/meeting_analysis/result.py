@@ -1,4 +1,4 @@
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from enum import StrEnum
 
 from heymoa.application.dto.meeting_analysis.input import ProposalReference
@@ -33,8 +33,14 @@ class MeetingRelation:
     judgment: RelationJudgment
     reason: str
     citations: tuple[Tsid, ...]
+    label: str = field(init=False)
+    definition_version: int = field(init=False)
 
     def __post_init__(self) -> None:
+        # 생성 당시 정의를 고정해 이후 보관·전달에서 현재 정의로 다시 해석하지 않습니다.
+        definition = self.kind.definition
+        object.__setattr__(self, "label", definition.label)
+        object.__setattr__(self, "definition_version", definition.version)
         if self.source.id == self.target.id or not self.reason.strip():
             raise ValueError("관계에는 서로 다른 끝점과 이유가 필요합니다")
         if self.judgment is RelationJudgment.PROPOSED and not self.citations:
