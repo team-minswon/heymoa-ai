@@ -72,6 +72,7 @@ def validate_project_comparison(
     for addition in result.additions:
         _require_support((addition.source,), reviews, citations)
         _require_text(inputs, (addition.source,), addition.assignee, addition.due)
+    _require_coverage(result, reviews)
     return result
 
 
@@ -96,6 +97,19 @@ def _reviews(inputs: ProjectInput) -> dict[ReviewReference, ReviewItem]:
     if inputs.meeting is None or inputs.meeting.review is None:
         raise ValueError("프로젝트 비교에는 현재 검토본이 필요합니다")
     return {item.reference: item for item in inputs.meeting.review.items if item.included}
+
+
+def _require_coverage(
+    result: ProjectComparison, reviews: dict[ReviewReference, ReviewItem]
+) -> None:
+    unresolved = {item.item for item in result.unresolved}
+    addressed = {item.source for item in result.relations}
+    addressed.update(item.source.item for item in result.additions)
+    addressed.update(source.item for item in result.updates for source in item.support)
+    if len(unresolved) != len(result.unresolved) or not unresolved <= reviews.keys():
+        raise ValueError("판정 불가의 검토 참조가 중복되거나 현재 입력에 없습니다")
+    if addressed | unresolved != reviews.keys():
+        raise ValueError("비교에서 빠진 검토 항목은 판정 불가로 명시해야 합니다")
 
 
 def _require_relation(

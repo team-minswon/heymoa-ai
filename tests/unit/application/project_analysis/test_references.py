@@ -17,6 +17,7 @@ from heymoa.application.dto.project_analysis.comparison import (
     ProjectRelation,
     ReviewSupport,
     TextChange,
+    UnresolvedReview,
 )
 from heymoa.application.dto.project_analysis.input import ProjectInput, ProjectSnapshot, TaskStatus
 from heymoa.application.dto.project_analysis.summary import (
@@ -77,7 +78,10 @@ def comparison(inputs: ProjectInput, kind: ProjectRelationKind) -> ProjectCompar
     relation = ProjectRelation(
         source, target, kind, RelationJudgment.PROPOSED, "관계 이유", None, citations, (Tsid(1),)
     )
-    return ProjectComparison((relation,), (update,), additions)
+    other = resolve_review(inputs, 1 if kind is ProjectRelationKind.MENTIONS else 2, 1)
+    return ProjectComparison(
+        (relation,), (update,), additions, unresolved=(UnresolvedReview(other, "추가 확인 필요"),)
+    )
 
 
 @pytest.mark.parametrize(
@@ -134,3 +138,10 @@ def test_이력_항목을_현재_요약의_근거로_승격하지_않습니다(s
     )
     with pytest.raises(ValueError, match="현재 입력"):
         validate_project_summary(changed, result)
+
+
+def test_비교에서_항목이_누락되면_정상_관계_없음으로_처리하지_않습니다(
+    inputs: ProjectInput,
+) -> None:
+    with pytest.raises(ValueError, match="빠진 검토 항목"):
+        validate_project_comparison(inputs, ProjectComparison((), (), ()))

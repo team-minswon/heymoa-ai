@@ -14,6 +14,7 @@ __all__ = [
     "NewApproval",
     "ProjectRelation",
     "ProjectComparison",
+    "UnresolvedReview",
 ]
 
 
@@ -104,11 +105,22 @@ class ProjectRelation:
 
 
 @dataclass(frozen=True, slots=True)
+class UnresolvedReview:
+    item: ReviewReference
+    reason: str
+
+    def __post_init__(self) -> None:
+        if not self.reason.strip():
+            raise ValueError("검토 항목을 판정하지 못한 이유가 필요합니다")
+
+
+@dataclass(frozen=True, slots=True)
 class ProjectComparison:
     relations: tuple[ProjectRelation, ...]
     updates: tuple[ApprovedUpdate, ...]
     additions: tuple[NewApproval, ...]
     limitations: tuple[str, ...] = ()
+    unresolved: tuple[UnresolvedReview, ...] = ()
 
     def __post_init__(self) -> None:
         updated = [item.target.id for item in self.updates]
