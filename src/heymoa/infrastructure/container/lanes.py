@@ -13,6 +13,8 @@ from heymoa.application.services.live_dispatch import LiveDispatchService
 from heymoa.application.services.meeting_execution import MeetingExecution
 from heymoa.application.services.meeting_generation import MeetingGeneration
 from heymoa.application.services.meeting_readiness import MeetingReadinessCheck
+from heymoa.application.services.project_execution import ProjectExecution
+from heymoa.application.services.project_generation import ProjectGeneration
 from heymoa.application.services.proposal_changes import ProposalChangeService
 from heymoa.application.services.transcript_analysis import TranscriptAnalysisService
 from heymoa.application.services.transcript_indexing import TranscriptIndexingService
@@ -20,6 +22,7 @@ from heymoa.application.services.turn_context import TurnScopedContexts
 from heymoa.infrastructure import observability
 from heymoa.infrastructure.agent.analysis.analyzer import LangGraphAnalyzer
 from heymoa.infrastructure.agent.analysis.meeting import LangChainMeetingGenerator
+from heymoa.infrastructure.agent.analysis.project import LangChainProjectGenerator
 from heymoa.infrastructure.agent.chatbot.runner import LangGraphAgentRunner
 from heymoa.infrastructure.container.adapters import build_embeddings_source
 from heymoa.infrastructure.container.config import Settings
@@ -40,6 +43,8 @@ from heymoa.infrastructure.persistence.live.feed import PgLiveFeedProgress
 from heymoa.infrastructure.persistence.locks import PgSingleFlight, PgTurnLock
 from heymoa.infrastructure.persistence.meeting_analysis import PgMeetingRuns
 from heymoa.infrastructure.persistence.meeting_archive import input_version
+from heymoa.infrastructure.persistence.project_analysis import PgProjectRuns
+from heymoa.infrastructure.persistence.project_archive import input_version as project_input_version
 from heymoa.infrastructure.persistence.search import (
     PgProposalIndex,
     PgTranscriptIndex,
@@ -51,6 +56,7 @@ from heymoa.infrastructure.server.context_source import HttpContextSource
 from heymoa.infrastructure.server.live_client import HttpLiveClient
 from heymoa.infrastructure.server.meeting_notifier import HttpMeetingResultNotifier
 from heymoa.infrastructure.server.notifier import HttpAnalysisNotifier
+from heymoa.infrastructure.server.project_notifier import HttpProjectResultNotifier
 from heymoa.infrastructure.server.proposal_changes import HttpProposalChangeFeed
 from heymoa.infrastructure.server.schemas.callback import require_publishable_sections
 from heymoa.infrastructure.tools import default_catalog
@@ -62,6 +68,7 @@ __all__ = [
     "build_analysis",
     "build_chat",
     "build_meeting_analysis",
+    "build_project_analysis",
     "live_dispatch",
     "proposal_changes",
 ]
@@ -214,4 +221,26 @@ def build_meeting_analysis(
         HttpMeetingResultNotifier(server),
         identifier_factory=new_tsid,
         input_version_factory=input_version,
+    )
+
+
+def build_project_analysis(
+    policies: Policies,
+    engine: AsyncEngine,
+    server: httpx.AsyncClient,
+    models: ModelRegistry,
+    prompts: PromptSource,
+    tracing: observability.Callbacks,
+) -> ProjectExecution:
+    sessions = create_session_factory(engine)
+    return ProjectExecution(
+        PgProjectRuns(sessions),
+        PgSingleFlight(engine),
+        ProjectGeneration(
+            MeetingReadinessCheck(PgMeetingAnalysisProgress(sessions)),
+            LangChainProjectGenerator(policies.project_analysis, models, prompts, tracing),
+        ),
+        HttpProjectResultNotifier(server),
+        identifier_factory=new_tsid,
+        input_version_factory=project_input_version,
     )

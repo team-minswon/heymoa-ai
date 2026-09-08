@@ -38,7 +38,7 @@
 | `infrastructure/policies/loading.py`, `heymoa.yml`, `prompts.yml` | 기존 정책 조립 | 독립 비교/요약 호출 등록과 기동 검사. |
 | `infrastructure/persistence/project_analysis.py`, `project_archive.py`, 다음 migration | 신규 | 프로젝트 AI 실행 테이블 하나와 버전 있는 내부 보관 형식. |
 | `presentation/schemas/project_analysis.py`, `project_input.py` | 신규 | 목적을 구분하는 요청과 상태 응답, 원본 사실의 입력 변환. |
-| `infrastructure/server/schemas/project_callback.py`, `project_results.py`, `project_notifier.py` | 신규 | 종결 결과 변환과 단일 callback 전달. |
+| `infrastructure/server/schemas/project_callback.py`, `project_results.py`, `project_result_archive.py`, `project_notifier.py` | 신규 | 종결 결과 변환과 단일 callback 전달. |
 | `presentation/api/v1/project_analyses.py`, 라우트·Services·dependencies·container 조립 | 기존 조립에 추가 | 별도 POST와 BackgroundTasks 연결. 기존 분석 서비스는 재작성하지 않는다. |
 | `application/interfaces/project_knowledge.py`, `application/dto/project_knowledge.py` | 신규 | 범위·페이지·항목 상세·요약을 읽는 port와 원본 값. |
 | `infrastructure/server/project_knowledge.py`, `schemas/project_knowledge.py` | 신규 | APP-462 제공자 호출·봉투 번역·권한/충돌/조회 실패 분류. |
