@@ -54,7 +54,9 @@ def _source_failure(inputs: MeetingInput) -> RegionFailure | None:
         item.sequence != index for index, item in enumerate(inputs.utterances, 1)
     ):
         return RegionFailure("NEW_SOURCE_REQUIRED", "종료 경계까지의 전체 전사가 필요합니다.")
-    if read.boundary_sequence == 0 and (inputs.proposals or read.applies):
+    if read.boundary_sequence == 0 and (
+        inputs.proposals or read.applies or read.speaker_source_segment_ids
+    ):
         return RegionFailure("NEW_SOURCE_REQUIRED", "빈 전사와 명제·반영 이력이 일치하지 않습니다.")
     if any(item.to_sequence > read.boundary_sequence for item in read.applies):
         return RegionFailure("NEW_SOURCE_REQUIRED", "반영 이력이 종료 경계를 벗어났습니다.")
@@ -67,13 +69,21 @@ def _speaker_failure(inputs: MeetingInput) -> RegionFailure | None:
     read = inputs.read
     if not read.speakers_processed:
         return RegionFailure("NOT_READY", "화자 처리가 아직 준비되지 않았습니다.")
+    if (
+        read.transcript_revision is not None
+        and read.speaker_source_revision is not None
+        and read.transcript_revision != read.speaker_source_revision
+    ):
+        return RegionFailure("NEW_SOURCE_REQUIRED", "화자 처리 대상과 현재 전사 버전이 다릅니다.")
+    if read.speaker_source_segment_ids is not None:
+        if set(read.speaker_source_segment_ids) != {item.id for item in inputs.utterances}:
+            return RegionFailure("NEW_SOURCE_REQUIRED", "화자 처리 대상과 전체 전사 ID가 다릅니다.")
+        return None
     if None in (read.transcript_revision, read.speaker_revision, read.speaker_source_revision):
         return RegionFailure(
             "SOURCE_BINDING_UNAVAILABLE",
             "전사·화자 버전과 화자 처리 대상의 저장 출처를 확인할 수 없습니다.",
         )
-    if read.transcript_revision != read.speaker_source_revision:
-        return RegionFailure("NEW_SOURCE_REQUIRED", "화자 처리 대상과 현재 전사 버전이 다릅니다.")
     return None
 
 

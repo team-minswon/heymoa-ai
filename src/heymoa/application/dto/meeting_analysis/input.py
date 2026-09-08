@@ -102,6 +102,8 @@ class SourceRead:
     """원본과 같은 읽기에 포함된 저장 반영 순서입니다. 실행 식별자 정렬로 대신하지 않습니다."""
     speaker_source_revision: int | None = None
     """화자 처리 대상의 저장 출처입니다. 없는 버전을 현재 전사 버전으로 채우지 않습니다."""
+    speaker_source_segment_ids: tuple[Tsid, ...] | None = None
+    """실제로 매핑한 불변 전사 대상입니다. None과 빈 대상을 구분합니다."""
 
     def __post_init__(self) -> None:
         if any(
@@ -117,6 +119,9 @@ class SourceRead:
             raise ValueError("종료 경계는 음수일 수 없습니다")
         if len({run.run_id for run in self.applies}) != len(self.applies):
             raise ValueError("반영 이력의 실행 식별자가 중복되었습니다")
+        targets = self.speaker_source_segment_ids
+        if targets is not None and len(set(targets)) != len(targets):
+            raise ValueError("화자 처리 대상 ID가 중복되었습니다")
 
 
 @dataclass(frozen=True, slots=True)

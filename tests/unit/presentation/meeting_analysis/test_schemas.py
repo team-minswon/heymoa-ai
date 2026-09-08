@@ -30,7 +30,7 @@ def test_원본과_출처를_버리지_않고_안쪽_입력으로_옮깁니다(p
     assert request.inputs.proposals[1].reference.revision == 2
     assert request.inputs.speakers[0].name is None
     assert request.requested == frozenset(AnalysisRegion)
-    assert wire.model_dump(mode="json") == payload
+    assert wire.model_dump(mode="json", exclude_unset=True) == payload
 
 
 @pytest.mark.parametrize(
@@ -141,3 +141,12 @@ def test_상태_응답은_미완료와_실패를_구별하고_본문을_노출�
     assert "original-private" not in json.dumps(body)
     unrequested = replace(run, requested=frozenset({AnalysisRegion.RELATIONS}))
     assert len(MeetingAnalysisResponse.of(unrequested).regions) == 1
+
+
+@pytest.mark.parametrize("targets", [None, [], ["000000000000Z"]])
+def test_실제_화자_처리_목록의_null과_빈_대상을_구분합니다(payload: Any, targets: Any) -> None:
+    payload["inputs"]["read"]["speakerSourceSegmentIds"] = targets
+    wire = CreateMeetingAnalysisRequest.model_validate(payload)
+    request = wire.to_request(CallbackTarget(str(wire.callback_url), None))
+    actual = request.inputs.read.speaker_source_segment_ids
+    assert (None if actual is None else [str(item) for item in actual]) == targets

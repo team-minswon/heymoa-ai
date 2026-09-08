@@ -106,6 +106,7 @@ class _SourceReadBody(Wire):
     consistent: StrictBool
     speakers_processed: StrictBool
     applies: list[_AppliedRangeBody]
+    speaker_source_segment_ids: list[MeetingTsid] | None = None
 
     def to_value(self) -> SourceRead:
         return SourceRead(
@@ -118,6 +119,9 @@ class _SourceReadBody(Wire):
             self.speakers_processed,
             tuple(item.to_value() for item in self.applies),
             self.speaker_source_revision,
+            tuple(parse_tsid(item) for item in self.speaker_source_segment_ids)
+            if self.speaker_source_segment_ids is not None
+            else None,
         )
 
 

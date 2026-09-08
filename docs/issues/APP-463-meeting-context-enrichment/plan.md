@@ -154,6 +154,7 @@ flowchart LR
 
 ### 5. 독립 검증과 소비자 인계
 
+- APP-460 소비자 계약 보완: 불변 전사의 실제 화자 처리 대상 `speakerSourceSegmentIds`를 선택적 nullable 입력으로 받는다. `SourceRead`와 wire 변환에만 추가하고 AI readiness가 전체 ID 집합을 대조한다. 중복은 입력 오류, 누락·외부 대상은 새 원본 필요다. 기존 nullable revision 검증은 목록이 없을 때 유지하며 모순된 두 증거는 거절한다. `meeting_archive`는 새 값이 null이면 필드를 생략해 기존 입력 digest·snapshot을 그대로 유지한다. 숫자 revision을 새로 만들거나 server에 모델 입력 해시를 요구하지 않는다. 실제 mappingResult 저장·현재 raw 매핑과의 소속 확인은 APP-460이 맡는다. 대상 추가 경합·빈 대상/null·중복·기존 digest 재전달을 관련 fixture로 검증한다.
 - 바꾸는 것: tester가 실패·경계 검증을 보완하고 결과 표를 작성한다. 원본 ISSUE 해결 제안·RESOLVED QUESTION 보존·RETRACTED 제외·정상 빈 회의·부분 반영·후속 복구를 포함한다.
 - 기존 여섯 분석 사례는 전사 탐색 자료로만 사용한다. 명제·관계 정답을 별도로 검토한 사례로 품질 검증을 설계하며, 합성 fixture 통과를 실제 회의 품질 확보로 보고하지 않는다. 유료 eval은 이번 계획 작성이나 단위 검증에서 실행하지 않는다.
 - 검증: 다음 마지막 관문. APP-460 소비자가 아직 없으면 새 계약의 fixture 검증과 실제 server 저장 통합 미실행을 구분한다. 사용자에게 기능을 열기 전에는 APP-460·462·464 연결 검증이 필요하다.

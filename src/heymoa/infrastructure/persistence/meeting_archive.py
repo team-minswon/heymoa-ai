@@ -41,7 +41,7 @@ def snapshot_job(job: MeetingAnalysisJob) -> bytes:
     # token은 호출 시점에 신뢰 출처 정책으로 다시 얻고 보관하지 않습니다.
     return _json(
         {
-            "inputs": asdict(job.inputs),
+            "inputs": _input_body(job.inputs),
             "input_version": job.input_version,
             "requested": sorted(job.requested),
             "callback_url": job.callback.url,
@@ -92,7 +92,15 @@ def decode_region(value: dict[str, Any]) -> ArchivedRegion:
 
 def input_version(inputs: MeetingInput) -> str:
     """AI가 받은 전체 원본과 읽기 사실의 버전을 계산합니다."""
-    return sha256(_json(asdict(inputs))).hexdigest()
+    return sha256(_json(_input_body(inputs))).hexdigest()
+
+
+def _input_body(inputs: MeetingInput) -> dict[str, Any]:
+    body = asdict(inputs)
+    # 출처가 없는 기존 요청은 새 필드 도입 전 digest와 snapshot을 그대로 유지합니다.
+    if inputs.read.speaker_source_segment_ids is None:
+        del body["read"]["speaker_source_segment_ids"]
+    return body
 
 
 def snapshot_references(snapshot: bytes) -> tuple[Tsid, Tsid, tuple[RetainedRegion, ...]]:
