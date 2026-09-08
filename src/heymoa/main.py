@@ -30,6 +30,7 @@ def build(settings: Settings | None = None) -> FastAPI:
         async with container(resolved) as assembled:
             yield Services(
                 analyze=assembled.analyze,
+                meeting_analysis=assembled.meeting_analysis,
                 chat=assembled.chat,
                 callback_origins=assembled.callback_origins,
                 # 변환기는 하나입니다. 스트림 엔트리의 `data` 가 web 이 받는 wire 스키마와
