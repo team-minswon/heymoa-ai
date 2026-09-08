@@ -17,6 +17,7 @@ from heymoa.application.dto.project_analysis.job import (
 from heymoa.application.dto.project_analysis.summary import ProjectSummary
 from heymoa.application.identifiers.tsid import Tsid
 from heymoa.application.policies.callback import CallbackTarget
+from heymoa.application.policies.project_analysis import ProjectInputTooLargeError
 from heymoa.application.services.project_generation import ProjectGeneration
 
 meeting = references.meeting
@@ -108,6 +109,7 @@ async def test_요약할_원본이_없으면_모델_없이_불가_사유를_보�
     "error,code",
     [
         (ValueError("private-output"), "INVALID_OUTPUT"),
+        (ProjectInputTooLargeError("private-input"), "INPUT_TOO_LARGE"),
         (TimeoutError(), "GENERATION_TIMEOUT"),
         (OSError("private-provider"), "GENERATION_FAILED"),
     ],

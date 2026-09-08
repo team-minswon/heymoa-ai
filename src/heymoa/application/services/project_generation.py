@@ -9,6 +9,7 @@ from heymoa.application.dto.project_analysis.job import (
 from heymoa.application.dto.project_analysis.summary import ProjectSummary
 from heymoa.application.interfaces.meeting_analysis import MeetingReadiness
 from heymoa.application.interfaces.project_analysis import ProjectGenerator
+from heymoa.application.policies.project_analysis import ProjectInputTooLargeError
 from heymoa.application.services.project_references import (
     validate_project_comparison,
     validate_project_summary,
@@ -51,6 +52,8 @@ class ProjectGeneration:
             return validate_project_summary(inputs.project, summary)
         except TimeoutError as error:
             return self._failure(job, stage, error, "GENERATION_TIMEOUT")
+        except ProjectInputTooLargeError as error:
+            return self._failure(job, stage, error, "INPUT_TOO_LARGE")
         except ValueError as error:
             return self._failure(job, stage, error, "INVALID_OUTPUT")
         except Exception as error:
