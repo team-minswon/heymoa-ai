@@ -1,0 +1,108 @@
+# 프로젝트 비교·개념 요약과 승인 지식 읽기 — 구현 순서
+
+- 이슈: [APP-461](https://linear.app/minswon/issue/APP-461)
+- spec: docs `origin/docs/app-461/project-analysis:projects/PRO-34-회의-결과-확정과-프로젝트-연결/spec/APP-461/spec.md` @ `2ae5e41`
+- 프로젝트 브랜치: `pro-34/meeting-results-project-links` ← `dev`
+- APP 브랜치: `feat/app-461/project-analysis` ← `pro-34/meeting-results-project-links`
+- 병합: APP → PRO는 squash, PRO → dev는 rebase. 사용자 승인된 기존 PRO-34 브랜치 이름을 유지한다.
+- 검증: `uv run ruff check . && uv run mypy && uv run lint-imports --cache-dir .cache/import-linter && uv run pytest`
+- 코드 기준: PRO `0f4d215b`, 재사용할 APP-463 PR #151 `ca43ea6`. APP-463이 PRO에 병합된 뒤 이 계획 브랜치를 PRO로 rebase하고 구현한다.
+
+## spec 검토 결과
+
+| 관점 | 물은 것 | 확인한 결과 |
+|---|---|---|
+| 계약 | 기존 명제·분석 계약으로 표현 가능한가 | 기존 Proposal은 승인항목·업무 상태를 갖지 않는다. APP-462 owner spec `461583b`의 APPROVED/REVIEW 참조와 버전·목록/상세 경계를 사용한다. 내용 보강은 서버 owner `81b9043`에서 동의했다. 새 AI 요청·callback은 구현 뒤 AI 소유 계약에 반영한다. |
+| 실측 | 실제 품질이나 비용으로 제시한 수치가 있는가 | 없다. 합성 fixture로 효과·참조·실패 분리를 증명하고 실제 회의 정확도는 주장하지 않는다. 모델 호출 한도는 기존 정책 계층에 두고 측정 전 수치를 성능 보장으로 쓰지 않는다. |
+| 경계 | 재사용 코드와 실제 호출자를 확인했는가 | APP-463의 MeetingInput/ReviewSnapshot·readiness·PgSingleFlight·HTTP callback 정책·모델 registry·PromptSource를 확인했다. MeetingRun은 note와 복수 영역에 묶여 있어 프로젝트 요청을 가짜 회의로 만들지 않는다. 새 단일 목적 실행을 별도 port와 저장 형식으로 둔다. |
+| 되돌리기 | 저장 후 되돌리기는 어떻게 하는가 | 새 endpoint·agent 도구 호출을 중지하면 기존 분석·대화는 유지된다. AI 실행 테이블은 재전달 기록이며 승인 정본을 쓰지 않는다. server의 실제 승인 복구는 별도 명시적 승인이다. |
+| 열린 질문 | 착수를 막는 결정이 남았는가 | 담당·기한 원문 문자열, 업무 상태, 독립 비교/요약, 검토본 분리, owner 읽기 경로·페이지는 확정됐다. 실제 server 생성 계약과 왕복 검증은 후속 연결 관문이며 초기 DTO·모델·보관 구현을 가짜 API 성공으로 보고하지 않는다. |
+
+## 건드리는 것
+
+경로는 `src/heymoa/` 기준이다. 안쪽은 우리 명제·근거·효과 어휘를 쓰고 HTTP/모델/DB 형식은 어댑터가 번역한다.
+
+| 파일 | 현재 | 변경 |
+|---|---|---|
+| `application/dto/project_analysis/input.py` | 신규 | 프로젝트 설명·실제 설명 revision·승인 버전, 승인항목·관계·원본 근거와 읽기 완전성. 비교에만 MeetingInput을 함께 받는다. |
+| `application/dto/project_analysis/comparison.py` | 신규 | 신규 승인 의도와 기존 승인항목의 명시적 변경, 관계 설명·적용 조건·불확실성·효과별 근거. |
+| `application/dto/project_analysis/summary.py` | 신규 | 목적·범위·핵심 개념·현재 방향·쟁점의 설명과 원본 출처, 요약 불가 사유. |
+| `domain/value_objects/project_relation.py` | 신규 | AI 관계 어휘의 방향·허용 kind와 생성 당시 label·정의 버전. 저장 소비자는 열린 문자열을 받는다. |
+| `application/services/project_references.py` | 신규 | 모델 번호의 APPROVED/REVIEW·근거 복원과 결과 의미 검증. |
+| `application/interfaces/project_analysis.py` | 신규 | 생성·실행 보관·callback에 필요한 좁은 port. |
+| `application/dto/project_analysis/job.py`, `run.py` | 신규 | 단일 목적 요청과 고정 입력, 접수·실행·종결·소유권 규칙. |
+| `application/services/project_generation.py`, `project_execution.py` | 신규 | 목적별 준비·생성·검증, 기존 lock 안의 접수·중단 종결·보관 결과 재전달. |
+| `infrastructure/agent/analysis/project.py`, `project_output.py` | 신규 | 기존 모델·프롬프트·관측 경계에 두 생성 호출과 구조화 출력 번역. |
+| `infrastructure/rendering/project.py` | 신규 | 설명·승인본·검토본의 출처 종류와 번호, 모델에 실제 제공한 범위. |
+| `application/policies/project_analysis.py`, `infrastructure/policies/project-analysis.yml` | 신규 | 모델 호출·입력 예산의 배포 정책. |
+| `infrastructure/policies/loading.py`, `heymoa.yml`, `prompts.yml` | 기존 정책 조립 | 독립 비교/요약 호출 등록과 기동 검사. |
+| `infrastructure/persistence/project_analysis.py`, `project_archive.py`, 다음 migration | 신규 | 프로젝트 AI 실행 테이블 하나와 버전 있는 내부 보관 형식. |
+| `presentation/schemas/project_analysis.py`, `project_input.py` | 신규 | 목적을 구분하는 요청과 상태 응답, 원본 사실의 입력 변환. |
+| `infrastructure/server/schemas/project_callback.py`, `project_results.py`, `project_notifier.py` | 신규 | 종결 결과 변환과 단일 callback 전달. |
+| `presentation/api/v1/project_analyses.py`, 라우트·Services·dependencies·container 조립 | 기존 조립에 추가 | 별도 POST와 BackgroundTasks 연결. 기존 분석 서비스는 재작성하지 않는다. |
+| `application/interfaces/project_knowledge.py`, `application/dto/project_knowledge.py` | 신규 | 범위·페이지·항목 상세·요약을 읽는 port와 원본 값. |
+| `infrastructure/server/project_knowledge.py`, `schemas/project_knowledge.py` | 신규 | APP-462 제공자 호출·봉투 번역·권한/충돌/조회 실패 분류. |
+| `infrastructure/tools/project_knowledge.py`, `tools/catalog.py`, `tools/__init__.py`, container 도구 조립 | 신규/기존 | 승인항목 목록·상세·개념 요약 읽기 도구와 주입. |
+| `infrastructure/rendering/project_knowledge.py` | 신규 | 승인 여부·현재성·버전·방향·근거와 페이지 위치를 보존하는 도구 결과. |
+| 대응 `tests/unit/`, `tests/integration/`, `tests/fixtures/project_analysis/` | 신규 | 합성 관계/효과·요약·페이지·재전달 fixture 및 실제 PG/HTTP 경계. |
+
+## 순서
+
+### 1. 승인본·검토본 입력과 결과 값
+
+- 원장 ProposalReference와 승인항목 참조를 분리한다. REVIEW는 APP-463의 검토 항목을 사용하며 비교 결과의 APPROVED 참조는 같은 입력의 승인항목 revision만 가리킨다.
+- 입력에는 현재 유효 여부와 실제 근거를 남긴다. 현재 비교·요약에 과거 항목을 끼워 넣지 않고, 빈 승인본과 불완전 조회를 구분한다. 설명의 null은 정상 원본 값이다.
+- 효과는 신규 승인 의도와 기존 항목 변경을 구분한다. 기존 항목은 기대 revision과 내용·현재 유효성·업무 상태·담당 원문·기한 원문의 값 변경 또는 근거 추가를 가진다. 미변경은 명시적 효과 없음이며 null 해제와 다르다. 내용은 null/빈 값 불가다.
+- 대체·공존·충돌·보강·완료·취소·재언급은 AI 의미 판정이다. 서버에 관계 이름으로 상태를 계산시키지 않는다. 재언급은 근거 추가만 허용하고 동일 검토 항목을 새 업무와 기존 업무 재언급으로 동시에 생성하지 않는다.
+- 검증: `uv run pytest -q tests/unit/application/project_analysis tests/unit/domain/test_project_relation.py` 및 변경 파일 mypy. 효과가 원장 CLOSED를 사용하지 않는지, 외부 참조·옛 revision·담당/날짜 추정·누락과 해제 구분을 확인한다.
+- 되돌리기: 안쪽 값과 검증만의 독립 커밋이다. 새 호출 경로는 아직 없다.
+
+### 2. 독립 비교·요약 생성
+
+- 먼저 application 준비·검증과 가짜 generator를 연결하고, 다음 커밋에서 모델 어댑터·렌더·정책을 연결한다. 새 LangChain API를 쓰게 되면 공식 문서를 확인한다.
+- 비교는 완전한 현재 승인본과 준비된 원본·검토본을 사용한다. 설명만의 요약은 회의·화자 준비와 무관하다. 요약 실패가 비교 성공을 바꾸지 않는다.
+- 모델 출력은 입력 번호로만 참조한다. 바깥 어댑터가 번호를 복원하고 application이 실제 입력의 참조·kind·효과·근거를 검증한다. 문장 유사성만으로 재언급·완료를 확정하지 않는다.
+- 예산 초과는 입력을 임의 절단하지 않고 실패다. 원본/승인 버전과 대상 수·호출 결과는 서비스 관측과 기존 Langfuse 경계를 사용한다. 유료 품질 평가는 실행하지 않는다.
+- 검증: 대응 단위 검사와 `tests/unit/infrastructure/agent/project_analysis`. 첫 프로젝트, 대체/공존/충돌, 단순 재언급, 설명 근거만 있는 요약, 없는 이름·상대 날짜 비합성, 생성 실패 분리를 확인한다.
+- 되돌리기: 새 모델 호출 등록만 제거하면 기존 모델 경로가 유지된다.
+
+### 3. 단일 목적 실행 보관과 재전달
+
+- 비교와 개념 요약은 각자의 요청 ID·AI 실행 ID·입력 버전을 가진다. 요청은 목적을 하나만 지정하며 다른 목적의 결과를 retained 영역으로 엮지 않는다.
+- 기존 PgSingleFlight와 짧은 저장 트랜잭션을 사용한다. 최초 접수, 시작 소유권, 종결 보관의 규칙은 안쪽 run 값이 담당한다. 모델·HTTP는 DB 트랜잭션 밖이다.
+- 접수 기록을 먼저 보관한다. 같은 요청/같은 입력은 같은 실행이고 다른 내용은 충돌이다. lock 없는 미완료 RUNNING은 중단 실패로 종결한다. 같은 실행에서 몰래 재생성하지 않고 새 요청이 이전 실행을 참조한다.
+- 관계 이름·표시·정의 버전과 실제 입력을 내부 JSON에 보관한다. HTTP DTO를 저장 포맷으로 쓰지 않고 token을 저장하지 않는다. 현재 enum으로 과거 보관 결과를 재검증하지 않는다.
+- 검증: `tests/integration/test_project_analysis_runs.py`, `test_project_execution.py`. 중복 접수·동시 생성·프로세스 중단·보관 실패·오래된 소유권·입력 변경과 재전달을 PG에서 확인한다.
+- 되돌리기: 새 경로 호출을 끄고 기록은 보존한다. 새 범용 workflow/outbox는 없다.
+
+### 4. 접수·callback 계약과 조립
+
+- 새 `POST /internal/v1/project-analyses`에서 비교/개념 요약 목적을 받는다. 요청·원본 오류는 접수 전, 접수 후 준비·생성 오류는 같은 실행의 종결 결과로 관측한다.
+- 접수/진행 202, 종결 200에서도 보관 callback을 재전달한다. 충돌 409, 접수/복원 저장 실패 503이다. requestId를 callback 경로와 연결하고 신뢰된 origin·정확한 경로만 허용한다. 204만 ACK이며 redirect를 따르지 않는다.
+- server의 현재 요약/승인본 적용 판정은 요청에 고정한 실제 설명 revision·승인 버전·검토본 revision의 저장 CAS다. AI inputVersion으로 server CAS를 대체하지 않는다.
+- 검증: 새 DTO/route/notifier 관련 검사, 기존 meeting/analysis 경로 회귀, 실제 PG+MockTransport 왕복. 코드에서 얻은 schema를 AI 소유 계약에 반영해 server에 checkpoint를 전달한다.
+- 되돌리기: 새 라우트·조립만 제거할 수 있다. 기존 회의 분석과 채팅 계약은 유지된다.
+
+### 5. 승인 지식 읽기 도구
+
+- 별도 ProjectKnowledge port를 ToolDeps에 주입한다. 기존 ContextSource의 노트 조회와 인증 문제 전체를 고치지 않는다. workspace/requestedBy는 AgentContext.turn에서 얻으며 모델 인자로 신뢰하지 않는다. 선택 프로젝트 범위를 자동으로 넓히지 않는다.
+- APP-462의 실제 owner 경로를 호출한다. 목록·상세는 최초 승인 버전을 후속 호출에 유지하고, 관계/근거의 독립 페이지 및 null 생략을 보존한다. 잘못된 after ID·권한 거절·409·조회 실패를 정상 빈 응답으로 바꾸지 않는다.
+- agent가 순서 있는 목록에서 항목을 선택하고, 상세에서 근거와 직접 연결을 확인한다. server에 의미 검색을 요구하거나 새 벡터/그래프 저장소를 만들지 않는다.
+- 출력의 첫머리에 승인 버전·이력 여부·페이지 위치를 둔다. 출력 예산으로 항목을 줄일 때 실제 반환한 마지막 ID에서 이어 읽을 수 있게 하고, 잘림 뒤의 마지막 원본 ID로 건너뛰지 않는다. 단일 항목이 예산을 넘으면 명시적으로 한계를 반환한다.
+- 검증: owner 계약에서 만든 독립 fixture, 페이지 충돌·다른 프로젝트·생략/빈 봉투·긴 항목·관계 방향·요약 오래됨, 도구 runtime→port→HTTP까지 관련 검사. 새 도구 노출은 실제 provider 연결 뒤 한다.
+
+### 6. 독립 검증과 실제 소비자 연결
+
+- tester가 실패·경계 검사와 불필요한 중복 검사를 확인한다. 전체 검사와 기존 pair는 최종 단계에서 실행하고 커밋마다 반복하지 않는다.
+- APP-460/462와 실제 요청→비교/요약→callback 저장, 승인→다음 회의 비교, agent 페이지 읽기를 검증한다. APP-464는 표시·근거 이동·저장 충돌·갱신을 검증한다. fixture만으로 실제 통합 완료를 주장하지 않는다.
+- artifact와 PR에 코드로 증명한 것, 합성 모델의 한계, 실제 통합 실행 여부를 구분해 남긴다.
+
+## 마지막 관문
+
+`uv run ruff check . && uv run ruff format --check . && uv run mypy && uv run lint-imports --cache-dir .cache/import-linter && uv run pytest`
+
+이어 `uv run pytest -m "pair and not eval"`와 신규 server 왕복을 수행한다. 이미지/제공자가 없으면 미실행을 통과로 처리하지 않는다. 여러 파일·계약을 바꾸므로 code-review 프로토콜에 따른 교차 전체 리뷰를 수행한다. APP → PRO 통합 이후 모든 PRO-34 소비자를 연결해 dev로 반영한다.
+
+## 안 하는 것
+
+새 범용 workflow·worker·outbox·벡터 DB·GraphRAG, server 의미 검증기, AI 자동 승인, 계정 ID 추정·날짜 정규화·알림·보드, 다른 프로젝트 자동 탐색, 기존 ContextSource 전체 리팩터는 추가하지 않는다. 실제 품질 수치를 검증 없이 완료 기준으로 만들지 않는다.
