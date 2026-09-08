@@ -69,5 +69,6 @@ policies:
   chat: profiles.yml
   analysis: sections.yml
   meeting_analysis: meeting-analysis.yml
+  project_analysis: project-analysis.yml
   live: live.yml
   prompts: prompts.yml
