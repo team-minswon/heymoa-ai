@@ -1,7 +1,7 @@
 # 명제 기반 회의 맥락 보강 — 구현 순서
 
 - 이슈: [APP-463](https://linear.app/minswon/issue/APP-463)
-- spec: docs `origin/docs/app-463/meeting-context-enrichment:projects/PRO-34-회의-결과-확정과-프로젝트-연결/spec/APP-463/spec.md` @ `0c1da04`
+- spec: docs `origin/docs/app-463/meeting-context-enrichment:projects/PRO-34-회의-결과-확정과-프로젝트-연결/spec/APP-463/spec.md` @ `9ffc71a`
 - 프로젝트 브랜치: `pro-34/meeting-results-project-links` ← `dev`
 - APP 브랜치: `feat/app-463/meeting-context-enrichment` ← `pro-34/meeting-results-project-links`
 - 병합: APP → PRO는 squash, PRO → dev는 rebase. 각 단계의 검증과 사용자 diff 검토를 거친다.
@@ -161,6 +161,17 @@ flowchart LR
 - 되돌리기: 검증·문서만의 변경은 revert 가능. 구현 결과가 spec과 다르면 spec을 먼저 수정한다.
 
 ## 마지막 관문
+
+### 소비자 연결 보완: 사람 검토본
+
+APP-460 `d9de03b`와 APP-462 `19af842`의 별도 검토 항목 결정을 대조했다. 현재 `MeetingInput.proposals`와 결과의 `ProposalReference`만으로는 사람 추가 항목을 표현하지 못한다. 기존 원본 배열을 검토 내용으로 덮으면 readiness와 원본 출처가 잘못되므로 다음 단위로 보완한다. 새 테이블이나 workflow는 필요 없다.
+
+1. `application/dto/meeting_analysis/review.py`에 검토 항목 참조·내용·포함 여부·선택적 원본 출처·검토본을 둔다. `input.py`는 선택적인 검토본을 보관하고 원본 참조·전사 근거·중복을 검사한다. `result.py`는 원본 또는 검토 참조를 받는다. 검토 참조는 별도 타입이며 같은 숫자 ID라도 원본과 같다고 취급하지 않는다. 기존 원본 생성자의 기본값과 동작은 유지한다.
+2. `application/services/meeting_references.py`와 `infrastructure/rendering/meeting.py`는 검토본이 있으면 포함된 검토 항목의 번호·revision·내용을 사용한다. 원본은 선택 출처와 이력으로 구분한다. readiness는 원본만 확인한다. 제외된 항목·편집 전 원본으로 나온 결과는 실패시키며 원본 없는 검토 항목도 가짜 출처 없이 처리한다. 빈 전사에 검토 항목이 있으면 정상 빈 회의 결과로 숨기지 않는다.
+3. `presentation/schemas/meeting_review.py`와 `meeting_input.py`는 기존 `inputs` 원본 구조에 선택적 `reviewSnapshot`을 더한다. sourceSnapshot은 이 원본 필드 묶음의 개념 이름이며 기존 요청 필드를 일괄 변경하지 않는다. `meeting_relation.py`·`meeting_results.py`는 기존 proposalId/revision 결과와 새 type=REVIEW/itemId/revision 결과를 구분해 보낸다. APPROVED 참조는 APP-461의 프로젝트 비교에서만 받는다.
+4. `meeting_archive.py`는 검토본이 없으면 새 필드를 생략해 기존 digest·snapshot을 유지하고 검토본이 있으면 전체 내용을 보관한다. 결과는 검토 참조 종류를 함께 보관한다. 보관된 기존 결과는 이전 형식 그대로 재전달한다. 실제 구현 스키마에서 AI 소유 계약을 갱신하고 소비자에게 checkpoint를 전달한다.
+
+검증은 원본 ID와 검토 ID 충돌, 사람 추가·편집·제외, 오래된 항목 revision, 외부 원본/전사 참조, 검토본 변경의 새 입력 버전, 기존 digest 및 callback 보존을 관련 단위·PG 경로로 수행한다. 각 커밋마다 전체 테스트를 반복하지 않고 마지막 보완 완료 뒤 최종 검사를 수행한다. 새 server 저장 통합은 APP-460의 요청·callback 연결 뒤 실행한다.
 
 구현 단계별 사용자 diff 확인 뒤 독립 tester와 전체 검사를 수행한다.
 
