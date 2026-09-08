@@ -46,6 +46,7 @@ def _approved(project: ProjectSnapshot) -> dict[str, Any]:
                 "label": item.label,
                 "definition_version": item.definition_version,
                 "reason": item.reason,
+                "conditions": item.conditions,
                 "evidence": [evidence[id_] for id_ in item.evidence],
             }
             for item in project.current_relations

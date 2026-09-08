@@ -77,12 +77,15 @@ class ApprovedRelation:
     definition_version: int
     reason: str
     evidence: tuple[Tsid, ...]
+    conditions: str | None = None
 
     def __post_init__(self) -> None:
         if self.source.id == self.target.id or self.definition_version < 1:
             raise ValueError("승인 관계의 끝점·정의 버전이 올바르지 않습니다")
         if any(not value.strip() for value in (self.kind, self.label, self.reason)):
             raise ValueError("승인 관계의 생성 당시 설명이 필요합니다")
+        if self.conditions is not None and not self.conditions.strip():
+            raise ValueError("승인 관계의 조건은 빈 문자열일 수 없습니다")
 
 
 @dataclass(frozen=True, slots=True)

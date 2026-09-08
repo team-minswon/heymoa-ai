@@ -93,6 +93,7 @@ class _ApprovedRelationBody(Wire):
     label: StrictStr
     definition_version: _Positive
     reason: StrictStr
+    conditions: StrictStr | None
     evidence: list[ProjectTsid]
 
     def to_value(self) -> ApprovedRelation:
@@ -105,6 +106,7 @@ class _ApprovedRelationBody(Wire):
             self.definition_version,
             self.reason,
             tuple(parse_tsid(item) for item in self.evidence),
+            self.conditions,
         )
 
 

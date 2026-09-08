@@ -105,3 +105,43 @@ def test_승인항목의_원본_참조와_담당_기한_원문을_보존합니�
         "민수",
         "다음 회의까지",
     )
+
+
+@pytest.mark.parametrize("conditions", [None, "비용 검토를 완료한 경우"])
+def test_승인_관계의_조건을_원문_그대로_받습니다(
+    payload: dict[str, Any], conditions: str | None
+) -> None:
+    project = payload["inputs"]["project"]
+    refs = [
+        {"type": "APPROVED", "itemId": id_, "revision": 1}
+        for id_ in ("0000000000001", "0000000000002")
+    ]
+    project["items"] = [
+        {
+            "reference": ref,
+            "kind": "DECISION",
+            "content": "결정 내용",
+            "current": True,
+            "taskStatus": None,
+            "assigneeText": None,
+            "dueText": None,
+            "evidence": [],
+        }
+        for ref in refs
+    ]
+    project["relations"] = [
+        {
+            "id": "0000000000003",
+            "source": refs[0],
+            "target": refs[1],
+            "kind": "FUTURE_KIND",
+            "label": "승인된 관계",
+            "definitionVersion": 7,
+            "reason": "승인 이유",
+            "conditions": conditions,
+            "evidence": [],
+        }
+    ]
+    model = CreateProjectAnalysisRequest.model_validate(payload)
+    request = model.to_request(CallbackTarget(str(model.callback_url), None))
+    assert request.inputs.project.relations[0].conditions == conditions
