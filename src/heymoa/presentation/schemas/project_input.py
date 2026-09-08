@@ -35,7 +35,7 @@ class _ApprovedReferenceBody(Wire):
         return ApprovedReference(parse_tsid(self.item_id), self.revision)
 
 
-class _ProposalReferenceBody(Wire):
+class _ProjectOriginalProposalBody(Wire):
     proposal_id: ProjectTsid
     revision: _Positive
 
@@ -48,7 +48,7 @@ class _ApprovedEvidenceBody(Wire):
     note_id: ProjectTsid
     segment_id: ProjectTsid
     text: StrictStr
-    original_proposal_ref: _ProposalReferenceBody | None
+    original_proposal_ref: _ProjectOriginalProposalBody | None
 
     def to_value(self) -> ApprovedEvidence:
         return ApprovedEvidence(
