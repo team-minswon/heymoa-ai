@@ -1,6 +1,5 @@
 import asyncio
 import json
-from dataclasses import replace
 from typing import Any
 from unittest.mock import Mock
 
@@ -16,7 +15,6 @@ from heymoa.application.dto.meeting_analysis.result import (
 )
 from heymoa.application.identifiers.tsid import Tsid
 from heymoa.application.policies.meeting_analysis import MeetingInputTooLargeError
-from heymoa.domain.value_objects.proposal import CloseReason, ProposalStatus
 from heymoa.infrastructure.agent.analysis.meeting import LangChainMeetingGenerator
 from heymoa.infrastructure.agent.analysis.meeting_output import EvaluationOutput, RelationOutput
 from heymoa.infrastructure.llm.prompts import StaticPrompts
@@ -81,7 +79,7 @@ async def test_정상_빈_관계와_구조화_출력_설정을_유지합니다(m
 
 @pytest.mark.parametrize(
     "change",
-    ["unknown", "revision", "direction", "no_evidence", "missing", "wrong_number", "retracted"],
+    ["unknown", "revision", "no_evidence", "missing", "wrong_number"],
 )
 async def test_잘못된_출력은_정상_관계_없음으로_바뀌지_않습니다(
     meeting: MeetingInput, change: str
@@ -91,14 +89,10 @@ async def test_잘못된_출력은_정상_관계_없음으로_바뀌지_않습�
         item["citations"] = [999]
     if change == "revision":
         item["source"]["revision"] = 2
-    if change == "direction":
-        item["kind"] = "BACKGROUND"
     if change == "no_evidence":
         item["citations"] = []
     if change == "wrong_number":
         item["source"]["number"] = True
-    if change == "retracted":
-        item["source"]["number"] = 5
     output = {"contexts": [], "relations": [item]}
     if change == "missing":
         del output["relations"]
@@ -210,34 +204,3 @@ async def test_추가_관계를_생성해도_원본_종류와_상태는_유지�
         result.relations[0].kind.value,
         structured_meeting.proposals,
     ) == (before[source - 1].reference, before[target - 1].reference, kind, before)
-
-
-@pytest.mark.parametrize(
-    "failure", ["retracted_agenda", "missing_agenda", "no_evidence", "reversed"]
-)
-async def test_안건_소속도_실제_대상과_근거가_필요합니다(
-    structured_meeting: MeetingInput, failure: str
-) -> None:
-    inputs = structured_meeting
-    item = {
-        **link(),
-        "kind": "BELONGS_TO",
-        "target": {"number": 8, "revision": 1},
-        "citations": [5],
-    }
-    if failure == "retracted_agenda":
-        proposals = list(inputs.proposals)
-        proposals[7] = replace(
-            proposals[7], status=ProposalStatus.CLOSED, close_reason=CloseReason.RETRACTED
-        )
-        inputs = replace(inputs, proposals=tuple(proposals))
-    elif failure == "missing_agenda":
-        item["target"]["number"] = 99
-    elif failure == "no_evidence":
-        item["citations"] = []
-    elif failure == "reversed":
-        item["source"], item["target"] = item["target"], item["source"]
-    with pytest.raises(ValueError):
-        await build(Model({"contexts": [], "relations": [item]})).generate_region(
-            inputs, AnalysisRegion.RELATIONS, Tsid(401)
-        )

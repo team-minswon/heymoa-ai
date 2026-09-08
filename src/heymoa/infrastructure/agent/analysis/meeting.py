@@ -13,7 +13,6 @@ from heymoa.application.dto.meeting_analysis.result import (
 )
 from heymoa.application.identifiers.tsid import Tsid
 from heymoa.application.policies.meeting_analysis import MeetingAnalysisPolicy, require_input_budget
-from heymoa.application.services.meeting_references import validate_evaluation, validate_relations
 from heymoa.infrastructure.agent.analysis.meeting_output import EvaluationOutput, RelationOutput
 from heymoa.infrastructure.llm.prompts import PromptSource, call_linked, per_run, stable
 from heymoa.infrastructure.llm.registry import ModelRegistry
@@ -116,7 +115,7 @@ def _read_result(
     if isinstance(response, dict) and response.get("parsing_error") is not None:
         raise ValueError("영역 구조화 출력을 읽지 못했습니다")
     if region is AnalysisRegion.RELATIONS and isinstance(parsed, RelationOutput):
-        return validate_relations(inputs, parsed.to_result(inputs))
+        return parsed.to_result(inputs)
     if region is AnalysisRegion.EVALUATION and isinstance(parsed, EvaluationOutput):
-        return validate_evaluation(inputs, parsed.to_result(inputs))
+        return parsed.to_result(inputs)
     raise ValueError("요청 영역의 구조화 출력이 누락되었습니다")

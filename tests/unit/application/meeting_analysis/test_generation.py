@@ -1,4 +1,5 @@
 import asyncio
+from collections.abc import Callable
 from dataclasses import replace
 
 import pytest
@@ -16,8 +17,8 @@ from heymoa.application.dto.meeting_analysis.result import (
 )
 from heymoa.application.identifiers.tsid import Tsid
 from heymoa.application.policies.callback import CallbackTarget
-from heymoa.application.services.meeting_analysis import MeetingPreparation
 from heymoa.application.services.meeting_generation import MeetingGeneration
+from heymoa.application.services.meeting_readiness import MeetingReadinessCheck
 from heymoa.domain.value_objects.live_dispatch import ApplyStatus, AttemptStatus
 
 
@@ -66,9 +67,9 @@ async def test_한_영역이_실패해도_다른_결과는_성공으로_남습�
     results = dict(
         [
             item
-            async for item in MeetingGeneration(MeetingPreparation(Progress()), generator).generate(
-                job
-            )
+            async for item in MeetingGeneration(
+                MeetingReadinessCheck(Progress()), generator, result_version_factory=_versions()
+            ).generate(job)
         ]
     )
     assert {region: isinstance(result, RegionFailure) for region, result in results.items()} == {
@@ -89,9 +90,9 @@ async def test_준비_실패는_모델을_호출하지_않습니다(job: Meeting
     generator = Generator()
     results = [
         item
-        async for item in MeetingGeneration(MeetingPreparation(Progress()), generator).generate(
-            replace(job, inputs=replace(job.inputs, read=changed))
-        )
+        async for item in MeetingGeneration(
+            MeetingReadinessCheck(Progress()), generator, result_version_factory=_versions()
+        ).generate(replace(job, inputs=replace(job.inputs, read=changed)))
     ]
     assert (generator.calls, all(isinstance(result, RegionFailure) for _, result in results)) == (
         [],
@@ -103,9 +104,9 @@ async def test_평가만_요청하면_관계를_다시_생성하지_않습니다
     generator = Generator()
     results = [
         item
-        async for item in MeetingGeneration(MeetingPreparation(Progress()), generator).generate(
-            replace(job, requested=frozenset({AnalysisRegion.EVALUATION}))
-        )
+        async for item in MeetingGeneration(
+            MeetingReadinessCheck(Progress()), generator, result_version_factory=_versions()
+        ).generate(replace(job, requested=frozenset({AnalysisRegion.EVALUATION})))
     ]
     assert (generator.calls, [region for region, _ in results]) == (
         [AnalysisRegion.EVALUATION],
@@ -117,7 +118,9 @@ async def test_첫_결과를_보관할_기회가_다음_모델_호출보다_먼�
     job: MeetingAnalysisJob,
 ) -> None:
     generator = Generator()
-    stream = MeetingGeneration(MeetingPreparation(Progress()), generator).generate(job)
+    stream = MeetingGeneration(
+        MeetingReadinessCheck(Progress()), generator, result_version_factory=_versions()
+    ).generate(job)
     try:
         region, result = await anext(stream)
         assert (region, isinstance(result, RegionSuccess), generator.calls) == (
@@ -134,9 +137,9 @@ async def test_취소는_다음_영역을_실행하지_않습니다(job: Meeting
     with pytest.raises(asyncio.CancelledError):
         _ = [
             item
-            async for item in MeetingGeneration(MeetingPreparation(Progress()), generator).generate(
-                job
-            )
+            async for item in MeetingGeneration(
+                MeetingReadinessCheck(Progress()), generator, result_version_factory=_versions()
+            ).generate(job)
         ]
     assert generator.calls == [AnalysisRegion.RELATIONS]
 
@@ -160,7 +163,9 @@ async def test_정상_빈_회의는_모델_없이_관계_없음과_평가_불가
         [
             item
             async for item in MeetingGeneration(
-                MeetingPreparation(EmptyProgress()), generator
+                MeetingReadinessCheck(EmptyProgress()),
+                generator,
+                result_version_factory=_versions(),
             ).generate(replace(job, inputs=empty))
         ]
     )
@@ -172,3 +177,24 @@ async def test_정상_빈_회의는_모델_없이_관계_없음과_평가_불가
         and isinstance(evaluation.result, EvaluationResult)
         and bool(evaluation.result.unavailable_reason),
     ) == ([], True, True)
+
+
+def _versions() -> Callable[[], Tsid]:
+    return iter((Tsid(500), Tsid(501))).__next__
+
+
+async def test_준비_판정과_결과_버전은_주입한_구현을_사용합니다(job: MeetingAnalysisJob) -> None:
+    class Ready:
+        async def find_failure(self, inputs: MeetingInput) -> RegionFailure | None:
+            return None
+
+    results = [
+        outcome
+        async for outcome in MeetingGeneration(
+            Ready(), Generator(), result_version_factory=_versions()
+        ).generate(job)
+    ]
+    assert [result.version for _, result in results if isinstance(result, RegionSuccess)] == [
+        Tsid(500),
+        Tsid(501),
+    ]

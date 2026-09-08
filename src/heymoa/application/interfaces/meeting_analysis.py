@@ -5,11 +5,12 @@ from heymoa.application.dto.meeting_analysis.progress import AnalysisProgress
 from heymoa.application.dto.meeting_analysis.result import (
     AnalysisRegion,
     EvaluationResult,
+    RegionFailure,
     RelationResult,
 )
 from heymoa.application.identifiers.tsid import Tsid
 
-__all__ = ["MeetingAnalysisProgress", "MeetingGenerator"]
+__all__ = ["MeetingAnalysisProgress", "MeetingGenerator", "MeetingReadiness"]
 
 
 class MeetingAnalysisProgress(Protocol):
@@ -20,9 +21,15 @@ class MeetingAnalysisProgress(Protocol):
         ...
 
 
+class MeetingReadiness(Protocol):
+    async def find_failure(self, inputs: MeetingInput) -> RegionFailure | None:
+        """준비 실패를 반환합니다. None은 준비 완료이며 취소는 전파합니다."""
+        ...
+
+
 class MeetingGenerator(Protocol):
     async def generate_region(
         self, inputs: MeetingInput, region: AnalysisRegion, run_id: Tsid
     ) -> RelationResult | EvaluationResult:
-        """지정 영역만 생성합니다. 출력 오류·호출 실패·취소를 호출자에게 전파합니다."""
+        """지정 영역의 출력을 파싱하고 번호를 복원합니다. 파싱·복원·호출 실패와 취소는 전파하며 결과 수용 판정은 호출자가 합니다."""
         ...

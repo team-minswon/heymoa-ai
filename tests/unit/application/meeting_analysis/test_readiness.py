@@ -7,7 +7,7 @@ from heymoa.application.dto.live.dispatch import LiveProgress
 from heymoa.application.dto.meeting_analysis.input import AppliedRange, MeetingInput
 from heymoa.application.dto.meeting_analysis.progress import AnalysisAttempt, AnalysisProgress
 from heymoa.application.identifiers.tsid import Tsid
-from heymoa.application.services.meeting_analysis import MeetingPreparation, assess_readiness
+from heymoa.application.services.meeting_readiness import MeetingReadinessCheck, assess_readiness
 from heymoa.domain.value_objects.live_dispatch import ApplyStatus, AttemptStatus, LaneStatus
 
 
@@ -207,10 +207,12 @@ class FailingProgress:
 
 
 async def test_진행_조회_실패가_정상_빈_회의로_바뀌지_않습니다(meeting: MeetingInput) -> None:
-    failure = await MeetingPreparation(FailingProgress(RuntimeError("DB failure"))).prepare(meeting)
+    failure = await MeetingReadinessCheck(FailingProgress(RuntimeError("DB failure"))).find_failure(
+        meeting
+    )
     assert failure is not None and failure.code == "PROGRESS_READ_FAILED"
 
 
 async def test_준비_조회_취소를_실패_결과로_삼키지_않습니다(meeting: MeetingInput) -> None:
     with pytest.raises(asyncio.CancelledError):
-        await MeetingPreparation(FailingProgress(asyncio.CancelledError())).prepare(meeting)
+        await MeetingReadinessCheck(FailingProgress(asyncio.CancelledError())).find_failure(meeting)

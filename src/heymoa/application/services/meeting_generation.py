@@ -1,4 +1,4 @@
-from collections.abc import AsyncGenerator
+from collections.abc import AsyncGenerator, Callable
 
 from heymoa.application.dto.meeting_analysis.job import MeetingAnalysisJob
 from heymoa.application.dto.meeting_analysis.result import (
@@ -8,18 +8,24 @@ from heymoa.application.dto.meeting_analysis.result import (
     RegionSuccess,
     RelationResult,
 )
-from heymoa.application.identifiers.tsid import new_tsid
-from heymoa.application.interfaces.meeting_analysis import MeetingGenerator
+from heymoa.application.identifiers.tsid import Tsid
+from heymoa.application.interfaces.meeting_analysis import MeetingGenerator, MeetingReadiness
 from heymoa.application.policies.meeting_analysis import MeetingInputTooLargeError
-from heymoa.application.services.meeting_analysis import MeetingPreparation
 from heymoa.application.services.meeting_references import validate_evaluation, validate_relations
 
 __all__ = ["MeetingGeneration"]
 
 
 class MeetingGeneration:
-    def __init__(self, preparation: MeetingPreparation, generator: MeetingGenerator) -> None:
-        self._preparation = preparation
+    def __init__(
+        self,
+        readiness: MeetingReadiness,
+        generator: MeetingGenerator,
+        *,
+        result_version_factory: Callable[[], Tsid],
+    ) -> None:
+        self._readiness = readiness
+        self._result_version_factory = result_version_factory
         self._generator = generator
 
     async def generate(
@@ -28,7 +34,7 @@ class MeetingGeneration:
         tuple[AnalysisRegion, RegionSuccess[RelationResult | EvaluationResult] | RegionFailure]
     ]:
         """영역 하나를 끝낼 때마다 반환해 호출자가 다음 생성 전에 보관할 수 있게 합니다."""
-        failure = await self._preparation.prepare(job.inputs)
+        failure = await self._readiness.find_failure(job.inputs)
         for region in AnalysisRegion:
             if region not in job.requested:
                 continue
@@ -52,7 +58,7 @@ class MeetingGeneration:
                 result = validate_evaluation(job.inputs, result)
             else:
                 raise ValueError("요청 영역과 생성 결과가 다릅니다")
-            return RegionSuccess(new_tsid(), result)
+            return RegionSuccess(self._result_version_factory(), result)
         except MeetingInputTooLargeError:
             return RegionFailure("INPUT_TOO_LARGE", "회의 전체 입력이 처리 한도를 넘었습니다.")
         except TimeoutError:

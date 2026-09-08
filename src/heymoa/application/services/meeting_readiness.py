@@ -6,16 +6,16 @@ from heymoa.application.dto.meeting_analysis.result import RegionFailure
 from heymoa.application.interfaces.meeting_analysis import MeetingAnalysisProgress
 from heymoa.domain.value_objects.live_dispatch import ApplyStatus, AttemptStatus, LaneStatus
 
-__all__ = ["MeetingPreparation", "assess_readiness"]
+__all__ = ["MeetingReadinessCheck", "assess_readiness"]
 
 logger = logging.getLogger(__name__)
 
 
-class MeetingPreparation:
+class MeetingReadinessCheck:
     def __init__(self, progress: MeetingAnalysisProgress) -> None:
         self._progress = progress
 
-    async def prepare(self, inputs: MeetingInput) -> RegionFailure | None:
+    async def find_failure(self, inputs: MeetingInput) -> RegionFailure | None:
         """모델 호출 전 준비를 확인합니다. None은 준비 성공이고, 취소는 전파합니다."""
         if failure := _source_failure(inputs):
             return failure
