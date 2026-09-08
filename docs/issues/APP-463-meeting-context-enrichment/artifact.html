@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="ko">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>APP-463 · 명제 관계와 검토본 분석</title>
+<style>
+body{font:16px/1.65 system-ui,sans-serif;background:#f6f7fa;color:#172238;margin:0}
+main{max-width:980px;margin:auto;padding:40px 24px}h1{font-size:32px;line-height:1.3}h2{font-size:22px;margin-top:36px}
+.muted{color:#56637a}.panel{background:white;border:1px solid #dce1e9;border-radius:14px;padding:24px;margin:20px 0}
+.flow{display:flex;flex-wrap:wrap;gap:12px;align-items:center}.node{flex:1;min-width:180px;border:1px solid #cbd6e8;border-radius:9px;padding:16px}
+.kind{font-size:12px;letter-spacing:.08em;color:#415ba7}.link{color:#415ba7;font-size:14px;text-align:center}
+button{font:inherit;padding:8px 14px;border:1px solid #4563ac;border-radius:7px;background:#edf2ff;color:#233d80;cursor:pointer}
+button:focus-visible{outline:3px solid #e19a23;outline-offset:3px}code{font-size:14px;overflow-wrap:anywhere}table{border-collapse:collapse;width:100%}td,th{text-align:left;vertical-align:top;border-bottom:1px solid #dce1e9;padding:12px 8px}
+.tag{font-size:13px;background:#eaf0fc;border-radius:5px;padding:3px 7px}.notice{border-left:4px solid #d9a547;padding-left:16px}
+</style>
+<main>
+<span class="tag">AI 기능 증명 · APP-463</span>
+<h1>명제를 유지하면서<br>관계와 회의 평가를 더합니다</h1>
+<p class="muted">원본 명제·전사와 실제 처리 사실을 받아 분석 준비를 확인합니다. 사람의 검토본이 있으면 현재 검토 내용을 읽고, 관계와 평가를 각각 보관해 전달합니다.</p>
+<section class="panel" aria-labelledby="example">
+<h2 id="example">직접 연결 예시</h2>
+<p class="muted">아래 내용은 동작 설명용 합성 예시입니다. 실제 모델의 판정이나 제품 화면이 아닙니다.</p>
+<div class="flow">
+<div class="node"><div class="kind">ISSUE</div>첫 응답이 늦어집니다.</div>
+<div class="link">결정의 배경 →<br><code>BACKGROUND</code></div>
+<div class="node"><div class="kind">DECISION</div>결과를 미리 계산합니다.</div>
+<div class="link">실행 항목 →<br><code>EXECUTES</code></div>
+<div class="node"><div class="kind">ACTION_ITEM</div><span id="content">캐시를 추가합니다.</span></div>
+</div>
+<p><button id="toggle" type="button" aria-pressed="false">사람이 수정한 검토본 보기</button></p>
+<p id="reference" aria-live="polite"><code>proposalId · revision</code>으로 원본을 참조합니다.</p>
+<p>각 연결은 방향·표시 이름·정의 버전·이유·실제 전사 근거를 가집니다. 새 관계 이름을 추가해도 App Server가 의미별 분기를 만들지 않습니다.</p>
+</section>
+<h2>서로 다른 책임</h2>
+<table>
+<tr><th>AI Server</th><th>App Server</th></tr>
+<tr><td>원본과 소비 진행을 대조해 준비 여부를 판단합니다.<br>모델 입력·번호 복원·관계 의미를 검증합니다.</td><td>같은 읽기의 원본·반영 결과·화자 처리 대상을 제공합니다.<br>권한·소속·저장 revision과 승인 버전을 확인합니다.</td></tr>
+<tr><td>관계와 평가를 독립적으로 생성·보관합니다.<br>같은 요청에는 보관한 결과를 재전달합니다.</td><td>사람의 수정과 AI 제안을 분리해 저장합니다.<br>프로젝트 비교와 검토 완료 뒤 원자적으로 승인합니다.</td></tr>
+</table>
+<h2>실패를 구분합니다</h2>
+<ul>
+<li>부분 반영·출처 부재·오래된 원본을 준비 성공으로 바꾸지 않습니다.</li>
+<li>관계 성공 뒤 평가가 중단돼도 보관한 관계를 유지합니다.</li>
+<li>동일 POST는 기존 실행과 결과를 복구합니다. 새 생성은 새 요청으로 분리합니다.</li>
+<li>callback은 204만 수신 확인으로 인정합니다. 종결 상태 200은 결과 본문 저장 완료를 뜻하지 않습니다.</li>
+<li>검토본이 바뀌면 이전 성공을 새 입력의 결과로 재사용하지 않습니다.</li>
+</ul>
+<h2>검증과 남은 연결</h2>
+<p>단위 fixture는 참조·영역 실패·기존 입력 버전 호환성을 확인하고, PostgreSQL·HTTP 검증은 접수·보관·재전달 경계를 확인합니다. 합성 모델 결과로 실제 회의의 관계 정확도를 주장하지 않습니다.</p>
+<p class="notice">APP-460의 실제 요청·결과 저장, APP-461의 프로젝트 비교·개념 요약, APP-462의 승인·조회, APP-464의 화면을 연결한 제품 통합 검증은 별도입니다. 이 문서의 그림은 승인된 프로젝트 데이터가 아닙니다.</p>
+<p class="muted">실행 근거와 변경 범위는 같은 폴더의 plan.md 및 PR 검증 기록에서 확인하실 수 있습니다.</p>
+</main>
+<script>
+const toggle=document.getElementById('toggle');
+toggle.addEventListener('click',()=>{
+ const reviewed=toggle.getAttribute('aria-pressed')!=='true';
+ toggle.setAttribute('aria-pressed',String(reviewed));
+ toggle.textContent=reviewed?'원본 보기':'사람이 수정한 검토본 보기';
+ document.getElementById('content').textContent=reviewed?'조회 결과 캐시를 추가하고 만료 조건을 확인합니다.':'캐시를 추가합니다.';
+ document.getElementById('reference').textContent=reviewed?'REVIEW · itemId · revision으로 검토 항목을 참조합니다. 편집 전 원본은 선택적 출처로 보존합니다.':'proposalId · revision으로 원본을 참조합니다.';
+});
+</script>
+</html>
