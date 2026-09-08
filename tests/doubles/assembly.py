@@ -21,7 +21,7 @@ from heymoa.application.services.turn_context import TurnScopedContexts
 from heymoa.application.services.turn_runs import TurnRuns
 from heymoa.infrastructure.agent.analysis.analyzer import LangGraphAnalyzer
 from heymoa.infrastructure.agent.chatbot.runner import LangGraphAgentRunner
-from heymoa.infrastructure.container.lanes import build_meeting_analysis
+from heymoa.infrastructure.container.lanes import build_meeting_analysis, build_project_analysis
 from heymoa.infrastructure.llm.measure import TiktokenMeasure
 from heymoa.infrastructure.llm.prompts import StaticPrompts
 from heymoa.infrastructure.llm.registry import ModelRegistry
@@ -199,6 +199,9 @@ def _services(
             INDEXING.timeout_seconds,
         ),
         meeting_analysis=build_meeting_analysis(
+            load_policies(), engine, notifier_client, models, prompts, list
+        ),
+        project_analysis=build_project_analysis(
             load_policies(), engine, notifier_client, models, prompts, list
         ),
         chat=ChatMessageService(runner, PgTurnLock(engine)),
