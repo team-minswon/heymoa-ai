@@ -1,0 +1,373 @@
+from collections.abc import AsyncGenerator
+from dataclasses import replace
+from typing import Any
+
+import anyio
+import pytest
+from sqlalchemy import event
+
+from heymoa.application.dto.meeting_analysis.job import MeetingAnalysisJob, MeetingAnalysisRequest
+from heymoa.application.dto.meeting_analysis.result import (
+    AnalysisRegion,
+    EvaluationResult,
+    RegionFailure,
+    RegionSuccess,
+    RelationResult,
+)
+from heymoa.application.dto.meeting_analysis.run import (
+    MeetingRun,
+    MeetingRunConflictError,
+    MeetingRunStatus,
+)
+from heymoa.application.identifiers.tsid import Tsid, new_tsid
+from heymoa.application.policies.callback import CallbackTarget
+from heymoa.application.services.meeting_execution import MeetingExecution
+from heymoa.application.services.meeting_generation import MeetingGeneration
+from heymoa.infrastructure.persistence.locks import PgSingleFlight
+from heymoa.infrastructure.persistence.meeting_analysis import PgMeetingRuns
+from heymoa.infrastructure.persistence.meeting_archive import input_version
+from tests.integration import test_meeting_analysis_runs as storage
+
+# 같은 Postgres 수명과 원본 fixture로 저장·lock·실행 재진입을 함께 검증합니다.
+factory = storage.factory
+meeting = storage.meeting
+job = storage.job
+
+
+class Generation:
+    def __init__(self) -> None:
+        self.calls: list[tuple[Tsid, AnalysisRegion]] = []
+        self.crash = False
+        self.short = False
+        self.entered = anyio.Event()
+        self.release: anyio.Event | None = None
+        self.closed = False
+
+    async def generate(
+        self, job: MeetingAnalysisJob
+    ) -> AsyncGenerator[
+        tuple[AnalysisRegion, RegionSuccess[RelationResult | EvaluationResult] | RegionFailure]
+    ]:
+        try:
+            for region in AnalysisRegion:
+                if region not in job.requested:
+                    continue
+                self.calls.append((job.run_id, region))
+                self.entered.set()
+                if self.release is not None:
+                    await self.release.wait()
+                if region is AnalysisRegion.EVALUATION:
+                    if self.crash:
+                        raise RuntimeError("process stopped")
+                    if self.short:
+                        return
+                    yield region, RegionFailure("EVALUATION_FAILED", "평가에 실패했습니다.")
+                else:
+                    yield region, RegionSuccess(Tsid(902), RelationResult((), ()))
+        finally:
+            self.closed = True
+
+
+class Notifier:
+    def __init__(self, runs: PgMeetingRuns) -> None:
+        self.runs = runs
+        self.calls: list[tuple[MeetingRun, CallbackTarget]] = []
+        self.fail = False
+
+    async def notify(self, run: MeetingRun, target: CallbackTarget) -> None:
+        assert await self.runs.load(run.run_id) == run
+        assert run.status is MeetingRunStatus.TERMINAL
+        self.calls.append((run, target))
+        if self.fail:
+            raise OSError("ACK lost")
+
+
+@pytest.fixture
+def request_body(job: MeetingAnalysisJob) -> MeetingAnalysisRequest:
+    return MeetingAnalysisRequest(job.request_id, job.inputs, job.requested, job.callback)
+
+
+@pytest.fixture
+def setup(factory: Any) -> tuple[MeetingExecution, PgMeetingRuns, Generation, Notifier]:
+    runs = PgMeetingRuns(factory)
+    generation = Generation()
+    notifier = Notifier(runs)
+    service = MeetingExecution(
+        runs,
+        PgSingleFlight(factory.kw["bind"]),
+        generation,
+        notifier,
+        identifier_factory=new_tsid,
+        input_version_factory=input_version,
+    )
+    return service, runs, generation, notifier
+
+
+async def test_동시_재접수와_실행은_하나의_생성으로_수렴합니다(
+    setup: Any, request_body: Any
+) -> None:
+    service, runs, generation, notifier = setup
+    accepted = await service.accept(request_body)
+    assert accepted.status is MeetingRunStatus.ACCEPTED and not generation.calls
+    generation.release = anyio.Event()
+    completed: list[MeetingRun] = []
+
+    async def execute() -> None:
+        completed.append(await service.execute(request_body))
+
+    async with anyio.create_task_group() as group:
+        group.start_soon(execute)
+        await generation.entered.wait()
+        pending = await service.accept(request_body)
+        duplicate = await service.execute(request_body)
+        assert pending.status is duplicate.status is MeetingRunStatus.RUNNING
+        assert pending.run_id == accepted.run_id
+        generation.release.set()
+    assert [region for _, region in generation.calls] == list(AnalysisRegion)
+    assert all(run_id == accepted.run_id for run_id, _ in generation.calls)
+    assert completed[0].status is MeetingRunStatus.TERMINAL and len(notifier.calls) == 1
+
+
+async def test_부분_저장_후_재진입은_생성없이_중단을_종결합니다(
+    setup: Any, request_body: Any
+) -> None:
+    service, runs, generation, notifier = setup
+    generation.crash = True
+    with pytest.raises(RuntimeError, match="process stopped"):
+        await service.execute(request_body)
+    assert not notifier.calls and generation.closed
+    recovered = await service.accept(request_body)
+    assert recovered.results[0].version == Tsid(902)
+    assert recovered.results[1].failure.code == "EXECUTION_INTERRUPTED"
+    before = list(generation.calls)
+    assert await service.execute(request_body) == recovered
+    assert generation.calls == before and len(notifier.calls) == 1
+
+
+async def test_전달_ACK_유실은_저장된_동일_결과만_재전달합니다(
+    setup: Any, request_body: Any
+) -> None:
+    service, runs, generation, notifier = setup
+    notifier.fail = True
+    with pytest.raises(OSError, match="ACK lost"):
+        await service.execute(request_body)
+    before = list(generation.calls)
+    notifier.fail = False
+    token = str(new_tsid())
+    rotated = replace(request_body, callback=replace(request_body.callback, token=token))
+    terminal = await service.execute(rotated)
+    assert terminal == notifier.calls[0][0] == notifier.calls[1][0]
+    assert notifier.calls[1][1].token == token and generation.calls == before
+
+
+async def test_보관_실패는_다음_생성과_전달을_막습니다(
+    factory: Any, setup: Any, request_body: Any
+) -> None:
+    service, runs, generation, notifier = setup
+    engine = factory.kw["bind"].sync_engine
+
+    def fail(*args: Any) -> None:
+        if args[2].startswith("UPDATE") and "results=" in args[2]:
+            raise OSError("save failed")
+
+    event.listen(engine, "before_cursor_execute", fail)
+    try:
+        with pytest.raises(OSError, match="save failed"):
+            await service.execute(request_body)
+    finally:
+        event.remove(engine, "before_cursor_execute", fail)
+    assert len(generation.calls) == 1 and generation.closed and not notifier.calls
+    recovered = await service.accept(request_body)
+    assert all(item.failure.code == "EXECUTION_INTERRUPTED" for item in recovered.results)
+
+
+async def test_누락_영역은_성공_빈_결과가_되지_않습니다(setup: Any, request_body: Any) -> None:
+    service, runs, generation, notifier = setup
+    generation.short = True
+    terminal = await service.execute(request_body)
+    assert terminal.results[0].version == Tsid(902)
+    assert terminal.results[1].failure.code == "EXECUTION_INTERRUPTED"
+
+
+async def test_연속_평가_재생성은_원래_관계_버전을_유지합니다(
+    setup: Any, request_body: Any
+) -> None:
+    service, runs, generation, notifier = setup
+    original = previous = await service.execute(request_body)
+    for _ in range(2):
+        retry = replace(
+            request_body,
+            request_id=new_tsid(),
+            previous_run_id=previous.run_id,
+            requested=frozenset({AnalysisRegion.EVALUATION}),
+        )
+        previous = await service.execute(retry)
+        assert previous.retained[0].run_id == original.run_id
+        assert previous.retained[0].version == Tsid(902)
+        assert len(previous.results) == 1
+    assert [r for _, r in generation.calls].count(AnalysisRegion.RELATIONS) == 1
+    assert await runs.load(original.run_id) == original
+
+
+@pytest.mark.parametrize("change", ["note", "project", "partial_input", "running", "missing"])
+async def test_재생성의_출처와_입력_범위를_검사합니다(
+    setup: Any, request_body: Any, change: str
+) -> None:
+    service, runs, generation, notifier = setup
+    previous = (
+        await service.accept(request_body)
+        if change == "running"
+        else await service.execute(request_body)
+    )
+    retry = replace(
+        request_body,
+        request_id=new_tsid(),
+        previous_run_id=previous.run_id,
+        requested=frozenset({AnalysisRegion.EVALUATION}),
+    )
+    if change in {"note", "project"}:
+        retry = replace(retry, inputs=replace(retry.inputs, **{f"{change}_id": Tsid(999)}))
+    elif change == "partial_input":
+        retry = replace(
+            retry,
+            inputs=replace(retry.inputs, read=replace(retry.inputs.read, transcript_revision=2)),
+        )
+    elif change == "missing":
+        retry = replace(retry, previous_run_id=new_tsid())
+    before = list(generation.calls)
+    with pytest.raises(MeetingRunConflictError):
+        await service.accept(retry)
+    assert generation.calls == before
+
+
+async def test_새_입력은_모든_영역을_생성하고_과거_성공을_재사용하지_않습니다(
+    setup: Any, request_body: Any
+) -> None:
+    service, runs, generation, notifier = setup
+    previous = await service.execute(request_body)
+    retry = replace(
+        request_body,
+        request_id=new_tsid(),
+        previous_run_id=previous.run_id,
+        inputs=replace(
+            request_body.inputs, read=replace(request_body.inputs.read, transcript_revision=2)
+        ),
+    )
+    current = await service.execute(retry)
+    assert current.run_id != previous.run_id and current.input_version != previous.input_version
+    assert current.retained == () and len(generation.calls) == 4
+
+
+@pytest.mark.parametrize("code", ["NOT_READY", "NEW_SOURCE_REQUIRED", "PROGRESS_READ_FAILED"])
+async def test_준비_실패는_보관하고_재요청에_관측됩니다(
+    factory: Any, request_body: Any, code: str
+) -> None:
+    class Readiness:
+        async def find_failure(self, inputs: Any) -> RegionFailure:
+            return RegionFailure(code, "준비에 실패했습니다.")
+
+    class Model:
+        async def generate_region(self, *args: Any) -> RelationResult:
+            pytest.fail("준비 실패 뒤 모델을 호출했습니다")
+
+    runs = PgMeetingRuns(factory)
+    notifier = Notifier(runs)
+    service = MeetingExecution(
+        runs,
+        PgSingleFlight(factory.kw["bind"]),
+        MeetingGeneration(Readiness(), Model(), result_version_factory=new_tsid),
+        notifier,
+        identifier_factory=new_tsid,
+        input_version_factory=input_version,
+    )
+    terminal = await service.execute(request_body)
+    assert all(item.failure is not None and item.failure.code == code for item in terminal.results)
+    assert await service.accept(request_body) == terminal
+    assert await service.execute(request_body) == terminal
+
+
+async def test_취소는_전파하고_lock_해제_뒤에만_중단을_종결합니다(
+    setup: Any, request_body: Any
+) -> None:
+    service, runs, generation, notifier = setup
+    generation.release = anyio.Event()
+    completed: list[MeetingRun] = []
+
+    async def execute() -> None:
+        completed.append(await service.execute(request_body))
+
+    async with anyio.create_task_group() as group:
+        group.start_soon(execute)
+        await generation.entered.wait()
+        group.cancel_scope.cancel()
+    assert not completed and not notifier.calls and generation.closed
+    terminal = await service.accept(request_body)
+    assert terminal.status is MeetingRunStatus.TERMINAL
+    assert all(item.failure.code == "EXECUTION_INTERRUPTED" for item in terminal.results)
+
+
+async def test_중단_종결_저장_실패는_접수_응답으로_숨기지_않습니다(
+    factory: Any, setup: Any, request_body: Any
+) -> None:
+    service, runs, generation, notifier = setup
+    generation.crash = True
+    with pytest.raises(RuntimeError):
+        await service.execute(request_body)
+    engine = factory.kw["bind"].sync_engine
+
+    def fail(*args: Any) -> None:
+        if args[2].startswith("UPDATE"):
+            raise OSError("interrupt save failed")
+
+    event.listen(engine, "before_cursor_execute", fail)
+    try:
+        with pytest.raises(OSError, match="interrupt save failed"):
+            await service.accept(request_body)
+    finally:
+        event.remove(engine, "before_cursor_execute", fail)
+    assert not notifier.calls
+    terminal = await service.accept(request_body)
+    assert terminal.status is MeetingRunStatus.TERMINAL
+    assert terminal.results[0].version == Tsid(902)
+
+
+async def test_단순_재접수가_예약된_생성을_막지_않습니다(factory: Any, request_body: Any) -> None:
+    reached = anyio.Event()
+    release = anyio.Event()
+
+    class PausedRead(PgMeetingRuns):
+        pause = True
+
+        async def load(self, run_id: Tsid) -> MeetingRun | None:
+            if self.pause:
+                self.pause = False
+                reached.set()
+                await release.wait()
+            return await super().load(run_id)
+
+    runs = PausedRead(factory)
+    generation = Generation()
+    notifier = Notifier(runs)
+    service = MeetingExecution(
+        runs,
+        PgSingleFlight(factory.kw["bind"]),
+        generation,
+        notifier,
+        identifier_factory=new_tsid,
+        input_version_factory=input_version,
+    )
+
+    async def accept() -> None:
+        await service.accept(request_body)
+        runs.pause = False
+        reached.set()
+
+    async with anyio.create_task_group() as group:
+        group.start_soon(accept)
+        await reached.wait()
+        try:
+            result = await service.execute(request_body)
+        finally:
+            release.set()
+    assert result.status is MeetingRunStatus.TERMINAL
+    assert len(generation.calls) == 2 and len(notifier.calls) == 1

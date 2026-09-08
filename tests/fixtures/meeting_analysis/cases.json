@@ -1,0 +1,17 @@
+{
+  "utterances": [
+    {"id": 101, "sequence": 1, "text": "조회 지연 문제를 줄이기 위해 캐시를 도입하기로 했습니다.", "speaker_id": "speaker-a"},
+    {"id": 102, "sequence": 2, "text": "이 결정에 따라 캐시를 적용하고 부하 테스트도 하겠습니다.", "speaker_id": "speaker-a"},
+    {"id": 103, "sequence": 3, "text": "캐시 위치 질문에는 서버라고 답했습니다. 로컬 캐시 제안은 철회했습니다.", "speaker_id": null},
+    {"id": 104, "sequence": 4, "text": "별도로 회의실을 예약하겠습니다.", "speaker_id": null}
+  ],
+  "proposals": [
+    {"id": 1, "kind": "ISSUE", "content": "조회 지연 문제가 있습니다.", "status": "OPEN", "close_reason": null, "citations": [101]},
+    {"id": 2, "kind": "DECISION", "content": "서버 캐시를 도입합니다.", "status": "OPEN", "close_reason": null, "citations": [101, 103], "resolves": 6},
+    {"id": 3, "kind": "ACTION_ITEM", "content": "캐시를 적용합니다.", "status": "OPEN", "close_reason": null, "citations": [102]},
+    {"id": 4, "kind": "ACTION_ITEM", "content": "회의실을 예약합니다.", "status": "OPEN", "close_reason": null, "citations": [104]},
+    {"id": 5, "kind": "DECISION", "content": "로컬 캐시를 사용합니다.", "status": "CLOSED", "close_reason": "RETRACTED", "citations": [103]},
+    {"id": 6, "kind": "QUESTION", "content": "캐시는 어디에 둡니까?", "status": "CLOSED", "close_reason": "RESOLVED", "citations": [103]},
+    {"id": 7, "kind": "ACTION_ITEM", "content": "부하 테스트를 실행합니다.", "status": "OPEN", "close_reason": null, "citations": [102]}
+  ]
+}

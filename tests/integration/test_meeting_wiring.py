@@ -1,0 +1,51 @@
+from dataclasses import replace
+from typing import Any
+
+import httpx
+
+from heymoa.application.dto.meeting_analysis.job import MeetingAnalysisRequest
+from heymoa.application.dto.meeting_analysis.run import MeetingRunStatus
+from heymoa.infrastructure.container.lanes import build_meeting_analysis
+from heymoa.infrastructure.llm.prompts import StaticPrompts
+from heymoa.infrastructure.policies.loading import load_policies
+from tests.doubles.assembly import _FixedRegistry
+from tests.integration import test_meeting_analysis_runs as storage
+
+factory = storage.factory
+meeting = storage.meeting
+job = storage.job
+
+
+async def test_실제_조립은_빈_회의를_보관하고_동일_결과를_재전달합니다(
+    factory: Any, job: Any
+) -> None:
+    inputs = replace(
+        job.inputs,
+        proposals=(),
+        utterances=(),
+        speakers=(),
+        read=replace(job.inputs.read, boundary_sequence=0, applies=()),
+    )
+    request = MeetingAnalysisRequest(job.request_id, inputs, job.requested, job.callback)
+    callbacks: list[bytes] = []
+
+    def receive(request: httpx.Request) -> httpx.Response:
+        callbacks.append(request.content)
+        return httpx.Response(204)
+
+    policies = load_policies()
+    async with httpx.AsyncClient(transport=httpx.MockTransport(receive)) as client:
+        service = build_meeting_analysis(
+            policies,
+            factory.kw["bind"],
+            client,
+            _FixedRegistry(None),
+            StaticPrompts(policies.prompt_fallbacks),
+            list,
+        )
+        assert (await service.accept(request)).status is MeetingRunStatus.ACCEPTED
+        terminal = await service.execute(request)
+        assert terminal.status is MeetingRunStatus.TERMINAL
+        assert await service.accept(request) == terminal
+        assert await service.execute(request) == terminal
+    assert len(callbacks) == 2 and callbacks[0] == callbacks[1]

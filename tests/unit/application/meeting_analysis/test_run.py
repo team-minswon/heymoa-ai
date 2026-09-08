@@ -1,0 +1,105 @@
+from dataclasses import replace
+
+import pytest
+
+from heymoa.application.dto.meeting_analysis.result import AnalysisRegion, RegionFailure
+from heymoa.application.dto.meeting_analysis.run import (
+    ArchivedRegion,
+    MeetingRun,
+    MeetingRunConflictError,
+    MeetingRunStatus,
+)
+from heymoa.application.identifiers.tsid import Tsid
+
+OWNER = Tsid(10)
+RELATION = ArchivedRegion(AnalysisRegion.RELATIONS, Tsid(20), b'{"relations":[]}', None)
+EVALUATION = ArchivedRegion(
+    AnalysisRegion.EVALUATION, None, None, RegionFailure("FAILED", "실패했습니다.")
+)
+
+
+@pytest.fixture
+def accepted() -> MeetingRun:
+    return MeetingRun(
+        Tsid(1),
+        Tsid(2),
+        "input-1",
+        frozenset(AnalysisRegion),
+        "https://server.test/callback",
+        None,
+        b"input",
+        MeetingRunStatus.ACCEPTED,
+        None,
+        (),
+        Tsid(200),
+        Tsid(201),
+    )
+
+
+def test_상태_전이는_원래_값을_변경하지_않습니다(accepted: MeetingRun) -> None:
+    running = accepted.start(OWNER)
+    partial = running.record_region(OWNER, RELATION)
+    terminal = partial.record_region(OWNER, EVALUATION)
+    assert (
+        accepted.status,
+        running.results,
+        partial.results,
+        terminal.status,
+        terminal.results,
+    ) == (
+        MeetingRunStatus.ACCEPTED,
+        (),
+        (RELATION,),
+        MeetingRunStatus.TERMINAL,
+        (RELATION, EVALUATION),
+    )
+
+
+def test_영역_도착_순서가_달라도_결과는_같습니다(accepted: MeetingRun) -> None:
+    running = accepted.start(OWNER)
+    assert running.record_region(OWNER, RELATION).record_region(OWNER, EVALUATION) == (
+        running.record_region(OWNER, EVALUATION).record_region(OWNER, RELATION)
+    )
+
+
+def test_중단은_보관한_결과를_보존합니다(accepted: MeetingRun) -> None:
+    partial = accepted.start(OWNER).record_region(OWNER, RELATION)
+    terminal = partial.interrupt(OWNER)
+    assert terminal.results == (
+        RELATION,
+        ArchivedRegion(
+            AnalysisRegion.EVALUATION,
+            None,
+            None,
+            RegionFailure("EXECUTION_INTERRUPTED", "실행이 중단되어 새 생성 요청이 필요합니다."),
+        ),
+    )
+
+
+def test_종결_재전달과_동일_결과_재보관은_멱등입니다(accepted: MeetingRun) -> None:
+    terminal = accepted.start(OWNER).record_region(OWNER, RELATION).record_region(OWNER, EVALUATION)
+    assert terminal.interrupt(OWNER).record_region(OWNER, RELATION) == terminal
+
+
+@pytest.mark.parametrize(
+    "action", ["start", "overwrite", "late", "owner", "unrequested", "snapshot"]
+)
+def test_허용하지_않는_변경을_DB_없이_거절합니다(accepted: MeetingRun, action: str) -> None:
+    running = accepted.start(OWNER)
+    with pytest.raises(MeetingRunConflictError):
+        if action == "start":
+            running.start(OWNER)
+        elif action == "overwrite":
+            running.record_region(OWNER, RELATION).record_region(
+                OWNER, replace(RELATION, version=Tsid(21))
+            )
+        elif action == "late":
+            running.interrupt(OWNER).record_region(OWNER, RELATION)
+        elif action == "owner":
+            running.record_region(Tsid(99), RELATION)
+        elif action == "unrequested":
+            replace(accepted, requested=frozenset({AnalysisRegion.RELATIONS})).start(
+                OWNER
+            ).record_region(OWNER, EVALUATION)
+        else:
+            accepted.require_snapshot(b"changed")

@@ -1,0 +1,50 @@
+from typing import Protocol
+
+from heymoa.application.dto.meeting_analysis.job import MeetingAnalysisJob
+from heymoa.application.dto.meeting_analysis.result import (
+    AnalysisRegion,
+    EvaluationResult,
+    RegionFailure,
+    RegionSuccess,
+    RelationResult,
+)
+from heymoa.application.dto.meeting_analysis.run import MeetingRun
+from heymoa.application.identifiers.tsid import Tsid
+
+__all__ = ["MeetingRuns"]
+
+
+class MeetingRuns(Protocol):
+    """고정 요청과 결과를 원자적으로 보관합니다. 보관 오류를 정상 빈 결과로 바꾸지 않습니다."""
+
+    async def accept(self, job: MeetingAnalysisJob) -> MeetingRun:
+        """같은 request_id는 첫 run_id를 반환합니다. 입력·요청 영역·callback 주소·이전 실행이
+        다르면 충돌이며 callback token은 보관·비교하지 않습니다. 새 요청은 별도 실행입니다.
+        """
+        ...
+
+    async def load(self, run_id: Tsid) -> MeetingRun | None:
+        """없는 실행만 None입니다. 손상·조회 오류는 전파하고 보관 본문은 재해석하지 않습니다."""
+        ...
+
+    async def start(self, run_id: Tsid, owner: Tsid) -> MeetingRun:
+        """외부 실행 lock 소유자만 호출합니다. 접수 실행만 시작하고 다른 상태는 충돌입니다."""
+        ...
+
+    async def save_region(
+        self,
+        run_id: Tsid,
+        owner: Tsid,
+        region: AnalysisRegion,
+        result: RegionSuccess[RelationResult | EvaluationResult] | RegionFailure,
+    ) -> MeetingRun:
+        """기록된 owner의 요청 영역만 보관합니다. 같은 결과는 멱등이며 변경은 충돌입니다.
+        모든 요청 영역의 결과가 있으면 종결하고, 보관 실패는 호출자에게 전파합니다.
+        """
+        ...
+
+    async def interrupt(self, run_id: Tsid, expected_owner: Tsid) -> MeetingRun:
+        """실행 lock을 새로 획득한 호출자가 보관된 이전 owner를 비교값으로 전달합니다.
+        expected_owner가 다르면 충돌입니다. 기존 결과는 유지하고 미완료 영역만 중단 실패로
+        종결합니다. 이미 종결된 실행은 그대로 반환하며 늦은 변경 쓰기는 거절합니다."""
+        ...
