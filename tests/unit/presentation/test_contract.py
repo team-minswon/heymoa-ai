@@ -23,6 +23,7 @@ from heymoa.infrastructure.server.schemas.callback import (
     SourceCandidateBody,
     SucceededCallback,
 )
+from heymoa.infrastructure.server.schemas.meeting_callback import MeetingAnalysisCallback
 from heymoa.main import build
 from tests.contracts import read_contract
 
@@ -41,6 +42,36 @@ ALIASES = {
     "CandidateLedger": "CandidateLedgerIn",
     "LedgerCandidate": "LedgerCandidateIn",
     "LedgerEvidence": "LedgerEvidenceIn",
+    "MeetingAnalysisRegion": "AnalysisRegion",
+    "MeetingAppliedRangeBody": "_AppliedRangeBody",
+    "MeetingApplyStatus": "ApplyStatus",
+    "MeetingCitationRole": "CitationRole",
+    "MeetingCloseReason": "CloseReason",
+    "MeetingContextAdditionBody": "_ContextAdditionBody",
+    "MeetingEvaluationAxis": "EvaluationAxis",
+    "MeetingEvaluationObservationBody": "_EvaluationObservationBody",
+    "MeetingEvaluationSucceededBody": "_EvaluationSucceededBody",
+    "MeetingNonNegative": "_NonNegative",
+    "MeetingOriginalCitationBody": "_OriginalCitationBody",
+    "MeetingPositive": "_Positive",
+    "MeetingProposalBody": "_MeetingProposalBody",
+    "MeetingProposalKind": "ProposalKind",
+    "MeetingProposalReferenceBody": "_ProposalReferenceBody",
+    "MeetingProposalStatus": "ProposalStatus",
+    "MeetingRegionBody": "_RegionBody",
+    "MeetingRegionErrorBody": "_MeetingRegionErrorBody",
+    "MeetingRegionErrorReceipt": "_RegionErrorReceipt",
+    "MeetingRegionFailedBody": "_RegionFailedBody",
+    "MeetingRegionReceipt": "_MeetingRegionReceipt",
+    "MeetingRelationJudgment": "RelationJudgment",
+    "MeetingRelationReferenceBody": "RelationReferenceBody",
+    "MeetingRelationsSucceededBody": "_RelationsSucceededBody",
+    "MeetingRetainedResultBody": "_RetainedResultBody",
+    "MeetingRetainedResultReceipt": "_RetainedResultReceipt",
+    "MeetingSourceReadBody": "_SourceReadBody",
+    "MeetingSpeakerBody": "_MeetingSpeakerBody",
+    "MeetingTsidWire": "TsidWire",
+    "MeetingUtteranceBody": "_MeetingUtteranceBody",
 }
 """계약과 구현의 이름이 다른 것입니다.
 
@@ -49,6 +80,7 @@ ALIASES = {
 """
 
 OUTBOUND: dict[str, type[BaseModel]] = {
+    "MeetingAnalysisCallback": MeetingAnalysisCallback,
     "AnalysisSucceededCallback": SucceededCallback,
     "AnalysisFailedCallback": FailedCallback,
     "AnalysisErrorBody": AnalysisErrorBody,
@@ -58,13 +90,8 @@ OUTBOUND: dict[str, type[BaseModel]] = {
 }
 """**우리가 보내는** 것이라 OpenAPI에 안 나옵니다. pydantic 모델이 그 자리를 대신합니다."""
 
-NOT_A_SHAPE = {"AnalysisResultCallback", "MeetingItemKind"}
-"""대조할 제약이 없는 것입니다.
-
-`AnalysisResultCallback`은 `oneOf` 묶음이라 자기 필드가 없고, `MeetingItemKind`는
-값 목록이라 `CONSTRAINTS`의 키워드를 하나도 안 씁니다. 값 집합이 갈리는 것은 제약
-대조가 아니라 `KIND_OF`가 막습니다 — 계약에 없는 kind를 넣으면 그 표에서 걸립니다.
-"""
+NOT_A_SHAPE = {"AnalysisResultCallback"}
+"""필드가 없는 구형 callback union입니다. 개별 성공·실패 스키마는 OUTBOUND로 대조합니다."""
 
 
 def _contract() -> dict[str, Any]:
@@ -84,10 +111,12 @@ def _schemas(document: dict[str, Any]) -> dict[str, Any]:
 
 def _ours_schemas(app: FastAPI) -> dict[str, Any]:
     """생성 스키마에 우리가 **보내는** 모델을 얹습니다."""
-    return {
-        **_schemas(app.openapi()),
-        **{name: model.model_json_schema() for name, model in OUTBOUND.items()},
-    }
+    schemas = _schemas(app.openapi()).copy()
+    for name, model in OUTBOUND.items():
+        schema = model.model_json_schema()
+        schemas.update(schema.pop("$defs", {}))
+        schemas[name] = schema
+    return schemas
 
 
 def _constraints(schema: dict[str, Any]) -> dict[str, dict[str, Any]]:
