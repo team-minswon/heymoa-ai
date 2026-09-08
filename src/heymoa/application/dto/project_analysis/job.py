@@ -1,11 +1,19 @@
 from dataclasses import dataclass
 from enum import StrEnum
 
+from heymoa.application.dto.project_analysis.comparison import ProjectComparison
 from heymoa.application.dto.project_analysis.input import ProjectInput
+from heymoa.application.dto.project_analysis.summary import ProjectSummary
 from heymoa.application.identifiers.tsid import Tsid
 from heymoa.application.policies.callback import CallbackTarget
 
-__all__ = ["ProjectPurpose", "ProjectAnalysisRequest", "ProjectAnalysisJob", "ProjectFailure"]
+__all__ = [
+    "ProjectPurpose",
+    "ProjectAnalysisRequest",
+    "ProjectAnalysisJob",
+    "ProjectFailure",
+    "ProjectSuccess",
+]
 
 
 class ProjectPurpose(StrEnum):
@@ -45,3 +53,9 @@ class ProjectFailure:
     def __post_init__(self) -> None:
         if not self.code.strip() or not self.detail.strip():
             raise ValueError("프로젝트 분석 실패에는 오류 코드와 설명이 필요합니다")
+
+
+@dataclass(frozen=True, slots=True)
+class ProjectSuccess:
+    version: Tsid
+    result: ProjectComparison | ProjectSummary
