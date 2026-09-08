@@ -42,6 +42,10 @@ def assess_readiness(inputs: MeetingInput, history: AnalysisProgress) -> RegionF
 
 def _source_failure(inputs: MeetingInput) -> RegionFailure | None:
     read = inputs.read
+    if not read.apply_order_known:
+        return RegionFailure(
+            "SOURCE_BINDING_UNAVAILABLE", "반영 이력의 실제 종결 순서를 확인할 수 없습니다."
+        )
     if not read.complete or not read.consistent:
         return RegionFailure(
             "NEW_SOURCE_REQUIRED", "원본과 반영 사실을 완전하고 일관되게 다시 읽어야 합니다."

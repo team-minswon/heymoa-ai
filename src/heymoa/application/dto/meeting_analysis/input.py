@@ -110,6 +110,8 @@ class SourceRead:
     """화자 처리 대상의 저장 출처입니다. 없는 버전을 현재 전사 버전으로 채우지 않습니다."""
     speaker_source_segment_ids: tuple[Tsid, ...] | None = None
     """실제로 매핑한 불변 전사 대상입니다. None과 빈 대상을 구분합니다."""
+    apply_order_known: bool = True
+    """반영 배열의 실제 종결 순서 출처가 있는지 나타냅니다."""
 
     def __post_init__(self) -> None:
         if any(

@@ -127,3 +127,24 @@ async def test_출처_생략_요청은_null로_재전달해도_같고_빈_대상
         2,
         True,
     )
+
+
+async def test_종결_순서_출처_부재는_실패로_보관하고_같은_요청에서_승격하지_않습니다(
+    setup: Any, payload: Any
+) -> None:
+    client, model, callbacks, runs = setup
+    payload["inputs"]["read"]["applyOrderKnown"] = False
+    accepted = await client.post(routes.URL, json=payload)
+    repeated = await client.post(routes.URL, json=payload)
+    stored = await runs.load(parse_tsid(accepted.json()["runId"]))
+    payload["inputs"]["read"]["applyOrderKnown"] = True
+    changed = await client.post(routes.URL, json=payload)
+    assert (
+        accepted.status_code,
+        repeated.status_code,
+        repeated.json()["regions"][0]["error"]["code"],
+        json.loads(stored.snapshot)["inputs"]["read"]["apply_order_known"],
+        model.messages,
+        callbacks[0] == callbacks[1],
+        changed.status_code,
+    ) == (202, 200, "SOURCE_BINDING_UNAVAILABLE", False, [], True, 409)
