@@ -110,7 +110,7 @@ def _schemas(document: dict[str, Any]) -> dict[str, Any]:
 
 
 def _ours_schemas(app: FastAPI) -> dict[str, Any]:
-    """생성 스키마에 우리가 **보내는** 모델을 얹습니다."""
+    """출력 모델과 중첩 스키마도 이름으로 찾아 계약의 대조 대상에 포함합니다."""
     schemas = _schemas(app.openapi()).copy()
     for name, model in OUTBOUND.items():
         schema = model.model_json_schema()

@@ -39,6 +39,7 @@ async def create_meeting_analysis(
     background: BackgroundTasks,
     response: Response,
 ) -> MeetingAnalysisResponse:
+    # 접수 전 검증부터 응답 상태·실행 예약까지의 순서를 한 경계에서 유지합니다.
     url = str(payload.callback_url)
     target = origins.target_for(url) if origins.trusts(url) else None
     try:
