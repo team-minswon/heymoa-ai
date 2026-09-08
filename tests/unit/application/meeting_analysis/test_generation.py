@@ -198,3 +198,34 @@ async def test_준비_판정과_결과_버전은_주입한_구현을_사용합�
         Tsid(500),
         Tsid(501),
     ]
+
+
+@pytest.mark.parametrize("stage", ["generation", "validation"])
+async def test_출력_거절은_단계를_남기고_응답_본문은_로그에_싣지_않습니다(
+    job: MeetingAnalysisJob, caplog: pytest.LogCaptureFixture, stage: str
+) -> None:
+    class InvalidGenerator(Generator):
+        async def generate_region(
+            self, inputs: MeetingInput, region: AnalysisRegion, run_id: Tsid
+        ) -> RelationResult | EvaluationResult:
+            if region is AnalysisRegion.RELATIONS:
+                if stage == "generation":
+                    raise ValueError("private-model-response")
+                return EvaluationResult((), "private-model-response", "기준", "근거 부족")
+            return await super().generate_region(inputs, region, run_id)
+
+    results = dict(
+        [
+            item
+            async for item in MeetingGeneration(
+                MeetingReadinessCheck(Progress()),
+                InvalidGenerator(),
+                result_version_factory=_versions(),
+            ).generate(job)
+        ]
+    )
+    assert isinstance(results[AnalysisRegion.RELATIONS], RegionFailure)
+    assert isinstance(results[AnalysisRegion.EVALUATION], RegionSuccess)
+    assert f"run_id={job.run_id} region=RELATIONS stage={stage}" in caplog.text
+    assert "error_type=INVALID_OUTPUT exception_type=ValueError" in caplog.text
+    assert "private-model-response" not in caplog.text

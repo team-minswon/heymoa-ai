@@ -1,3 +1,4 @@
+import logging
 from collections.abc import AsyncGenerator, Callable
 
 from heymoa.application.dto.meeting_analysis.job import MeetingAnalysisJob
@@ -14,6 +15,8 @@ from heymoa.application.policies.meeting_analysis import MeetingInputTooLargeErr
 from heymoa.application.services.meeting_references import validate_evaluation, validate_relations
 
 __all__ = ["MeetingGeneration"]
+
+logger = logging.getLogger(__name__)
 
 
 class MeetingGeneration:
@@ -46,12 +49,14 @@ class MeetingGeneration:
     async def _generate_region(
         self, job: MeetingAnalysisJob, region: AnalysisRegion
     ) -> RegionSuccess[RelationResult | EvaluationResult] | RegionFailure:
+        stage = "generation"
         try:
             result = (
                 _empty_result(region)
                 if not job.inputs.utterances and not job.inputs.analysis_items
                 else await self._generator.generate_region(job.inputs, region, job.run_id)
             )
+            stage = "validation"
             if region is AnalysisRegion.RELATIONS and isinstance(result, RelationResult):
                 result = validate_relations(job.inputs, result)
             elif region is AnalysisRegion.EVALUATION and isinstance(result, EvaluationResult):
@@ -63,7 +68,14 @@ class MeetingGeneration:
             return RegionFailure("INPUT_TOO_LARGE", "회의 전체 입력이 처리 한도를 넘었습니다.")
         except TimeoutError:
             return RegionFailure("GENERATION_TIMEOUT", "영역 생성 제한 시간을 넘었습니다.")
-        except ValueError:
+        except ValueError as error:
+            logger.warning(
+                "회의 영역 출력 거절: run_id=%s region=%s stage=%s error_type=INVALID_OUTPUT exception_type=%s",
+                job.run_id,
+                region.value,
+                stage,
+                type(error).__name__,
+            )
             return RegionFailure("INVALID_OUTPUT", "영역 출력 검증에 실패했습니다.")
         except Exception:
             return RegionFailure("GENERATION_FAILED", "영역을 생성하지 못했습니다.")
