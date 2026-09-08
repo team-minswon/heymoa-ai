@@ -90,8 +90,8 @@ class MeetingRun:
             results=tuple(existing[region] for region in AnalysisRegion if region in existing),
         )
 
-    def interrupt(self, owner: Tsid) -> "MeetingRun":
-        self._require_owner(owner)
+    def interrupt(self, expected_owner: Tsid) -> "MeetingRun":
+        self._require_owner(expected_owner)
         if self.status is MeetingRunStatus.TERMINAL:
             return self
         if self.status is not MeetingRunStatus.RUNNING:

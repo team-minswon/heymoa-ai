@@ -105,10 +105,10 @@ class PgMeetingRuns(MeetingRuns):
             _store(row, run)
             return run
 
-    async def interrupt(self, run_id: Tsid, owner: Tsid) -> MeetingRun:
+    async def interrupt(self, run_id: Tsid, expected_owner: Tsid) -> MeetingRun:
         async with self._sessions() as session, session.begin():
             row = await _locked(session, run_id)
-            run = _decode(row).interrupt(owner)
+            run = _decode(row).interrupt(expected_owner)
             _store(row, run)
             return run
 
