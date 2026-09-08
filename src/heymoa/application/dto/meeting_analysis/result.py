@@ -1,7 +1,7 @@
 from dataclasses import dataclass, field
 from enum import StrEnum
 
-from heymoa.application.dto.meeting_analysis.input import ProposalReference
+from heymoa.application.dto.meeting_analysis.review import AnalysisReference
 from heymoa.application.identifiers.tsid import Tsid
 from heymoa.domain.value_objects.meeting_relation import MeetingRelationKind, RelationJudgment
 
@@ -27,8 +27,8 @@ class AnalysisRegion(StrEnum):
 
 @dataclass(frozen=True, slots=True)
 class MeetingRelation:
-    source: ProposalReference
-    target: ProposalReference
+    source: AnalysisReference
+    target: AnalysisReference
     kind: MeetingRelationKind
     judgment: RelationJudgment
     reason: str
@@ -43,13 +43,15 @@ class MeetingRelation:
         object.__setattr__(self, "definition_version", definition.version)
         if self.source.id == self.target.id or not self.reason.strip():
             raise ValueError("관계에는 서로 다른 끝점과 이유가 필요합니다")
+        if type(self.source) is not type(self.target):
+            raise ValueError("회의 관계는 같은 종류의 끝점을 참조해야 합니다")
         if self.judgment is RelationJudgment.PROPOSED and not self.citations:
             raise ValueError("관계 제안에는 실제 전사 근거가 필요합니다")
 
 
 @dataclass(frozen=True, slots=True)
 class ContextAddition:
-    proposal: ProposalReference
+    proposal: AnalysisReference
     explanation: str
     citations: tuple[Tsid, ...]
     judgment: RelationJudgment
@@ -78,7 +80,7 @@ class EvaluationObservation:
     axis: EvaluationAxis
     observation: str
     suggestion: str
-    proposals: tuple[ProposalReference, ...]
+    proposals: tuple[AnalysisReference, ...]
     citations: tuple[Tsid, ...]
 
     def __post_init__(self) -> None:

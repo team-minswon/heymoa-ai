@@ -49,7 +49,7 @@ class MeetingGeneration:
         try:
             result = (
                 _empty_result(region)
-                if not job.inputs.utterances
+                if not job.inputs.utterances and not job.inputs.analysis_items
                 else await self._generator.generate_region(job.inputs, region, job.run_id)
             )
             if region is AnalysisRegion.RELATIONS and isinstance(result, RelationResult):

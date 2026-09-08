@@ -9,7 +9,7 @@ from heymoa.application.dto.meeting_analysis.input import (
 from heymoa.application.identifiers.tsid import Tsid
 from heymoa.domain.value_objects.proposal import CloseReason, ProposalKind
 
-__all__ = ["ReviewItem", "ReviewReference", "ReviewSnapshot"]
+__all__ = ["AnalysisReference", "ReviewItem", "ReviewReference", "ReviewSnapshot"]
 
 
 @dataclass(frozen=True, slots=True)
@@ -21,6 +21,9 @@ class ReviewReference:
     def __post_init__(self) -> None:
         if self.revision < 1:
             raise ValueError("검토 항목 revision은 양수여야 합니다")
+
+
+type AnalysisReference = ProposalReference | ReviewReference
 
 
 @dataclass(frozen=True, slots=True)

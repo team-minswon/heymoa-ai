@@ -1,6 +1,6 @@
 from pydantic import BaseModel, ConfigDict, StrictInt
 
-from heymoa.application.dto.meeting_analysis.input import MeetingInput, ProposalReference
+from heymoa.application.dto.meeting_analysis.input import MeetingInput
 from heymoa.application.dto.meeting_analysis.result import (
     ContextAddition,
     EvaluationAxis,
@@ -9,6 +9,7 @@ from heymoa.application.dto.meeting_analysis.result import (
     MeetingRelation,
     RelationResult,
 )
+from heymoa.application.dto.meeting_analysis.review import AnalysisReference
 from heymoa.application.services.meeting_references import resolve_citations, resolve_proposal
 from heymoa.domain.value_objects.meeting_relation import MeetingRelationKind, RelationJudgment
 
@@ -23,7 +24,7 @@ class ReferenceOutput(BaseModel):
     number: StrictInt
     revision: StrictInt
 
-    def to_reference(self, inputs: MeetingInput) -> ProposalReference:
+    def to_reference(self, inputs: MeetingInput) -> AnalysisReference:
         return resolve_proposal(inputs, self.number, self.revision)
 
 

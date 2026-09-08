@@ -9,7 +9,7 @@ from heymoa.domain.value_objects.live_dispatch import ApplyStatus
 from heymoa.domain.value_objects.proposal import CloseReason, ProposalKind, ProposalStatus
 
 if TYPE_CHECKING:
-    from heymoa.application.dto.meeting_analysis.review import ReviewSnapshot
+    from heymoa.application.dto.meeting_analysis.review import ReviewItem, ReviewSnapshot
 
 __all__ = [
     "AppliedRange",
@@ -141,6 +141,12 @@ class MeetingInput:
     utterances: tuple[MeetingUtterance, ...]
     speakers: tuple[MeetingSpeaker, ...]
     review: ReviewSnapshot | None = None
+
+    @property
+    def analysis_items(self) -> tuple[MeetingProposal | ReviewItem, ...]:
+        if self.review is None:
+            return self.proposals
+        return tuple(item for item in self.review.items if item.included)
 
     def __post_init__(self) -> None:
         proposals = {item.reference.id: item for item in self.proposals}
