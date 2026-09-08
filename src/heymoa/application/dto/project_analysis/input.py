@@ -126,6 +126,12 @@ class ProjectSnapshot:
         references = {item.reference for item in self.current_items}
         return tuple(item for item in self.relations if {item.source, item.target} <= references)
 
+    @property
+    def current_evidence(self) -> tuple[ApprovedEvidence, ...]:
+        ids = {evidence for item in self.current_items for evidence in item.evidence}
+        ids.update(evidence for item in self.current_relations for evidence in item.evidence)
+        return tuple(item for item in self.evidence if item.id in ids)
+
 
 @dataclass(frozen=True, slots=True)
 class ProjectInput:

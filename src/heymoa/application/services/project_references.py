@@ -26,6 +26,7 @@ from heymoa.domain.value_objects.proposal import ProposalKind
 __all__ = [
     "resolve_approved",
     "resolve_review",
+    "resolve_project_evidence",
     "validate_project_comparison",
     "validate_project_summary",
 ]
@@ -48,6 +49,15 @@ def resolve_review(inputs: ProjectInput, number: int, revision: int) -> ReviewRe
     if reference.revision != revision:
         raise ValueError("검토항목 revision이 모델 입력과 다릅니다")
     return reference
+
+
+def resolve_project_evidence(
+    project: ProjectSnapshot, numbers: tuple[int, ...]
+) -> tuple[Tsid, ...]:
+    evidence = project.current_evidence
+    if any(not 1 <= number <= len(evidence) for number in numbers):
+        raise ValueError("승인 근거 번호가 현재 모델 입력에 없습니다")
+    return tuple(evidence[number - 1].id for number in numbers)
 
 
 def validate_project_comparison(
