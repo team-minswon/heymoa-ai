@@ -86,10 +86,7 @@ class MeetingAnalysisUnavailableError(Exception):
 
 async def meeting_analysis_error_handler(request: Request, exc: Exception) -> JSONResponse:
     if isinstance(exc, MeetingRunConflictError):
-        return _error_response(
-            "MEETING_ANALYSIS_CONFLICT", "기존 실행과 요청이 충돌합니다.", HTTP_409_CONFLICT
-        )
-    logger.warning("회의 분석 접수 실패: path=%s", request.url.path)
+        return _error_response("MEETING_ANALYSIS_CONFLICT", str(exc), HTTP_409_CONFLICT)
     return _error_response(
         "MEETING_ANALYSIS_UNAVAILABLE",
         "회의 분석 기록을 처리하지 못했습니다.",

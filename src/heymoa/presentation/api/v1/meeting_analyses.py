@@ -52,10 +52,22 @@ async def create_meeting_analysis(
     try:
         run = await meeting.accept(request)
         receipt = MeetingAnalysisResponse.of(run)
-    except MeetingRunConflictError:
+    except MeetingRunConflictError as error:
+        logger.info("회의 분석 접수 충돌: request_id=%s reason=%s", request.request_id, error)
         raise
     except Exception as error:
+        logger.warning(
+            "회의 분석 접수 실패: request_id=%s error=%s",
+            request.request_id,
+            type(error).__name__,
+        )
         raise MeetingAnalysisUnavailableError() from error
+    logger.info(
+        "회의 분석 접수 상태: request_id=%s run_id=%s status=%s",
+        run.request_id,
+        run.run_id,
+        run.status.value,
+    )
     if run.status is MeetingRunStatus.TERMINAL:
         response.status_code = status.HTTP_200_OK
     # 200 본문에는 생성 결과가 없으므로 종결된 요청도 보관 callback을 다시 보냅니다.

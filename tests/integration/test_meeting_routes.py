@@ -1,4 +1,5 @@
 import json
+import logging
 from pathlib import Path
 from typing import Any
 
@@ -128,17 +129,24 @@ async def test_잘못된_입력은_접수와_생성_전에_400입니다(
     assert not generation.calls and not callbacks
 
 
-async def test_동일_요청의_다른_입력은_409입니다(setup: Any, payload: Any) -> None:
+async def test_동일_요청의_다른_입력은_409입니다(
+    setup: Any, payload: Any, caplog: pytest.LogCaptureFixture
+) -> None:
+    caplog.set_level(logging.INFO)
     client, generation, callbacks, ack = setup
     await client.post(URL, json=payload)
     payload["inputs"]["proposals"][0]["content"] = "다른 명제입니다."
     response = await client.post(URL, json=payload)
     assert response.status_code == 409 and response.json()["code"] == "MEETING_ANALYSIS_CONFLICT"
     assert len(generation.calls) == 2 and len(callbacks) == 1
+    assert response.json()["message"] == "동일 요청 식별자의 입력이 다릅니다"
+    assert f"request_id={payload['requestId']}" in caplog.text
+    assert response.json()["message"] in caplog.text
+    assert "다른 명제입니다." not in caplog.text
 
 
 async def test_저장_실패는_503이며_원문을_노출하지_않습니다(
-    setup: Any, factory: Any, payload: Any
+    setup: Any, factory: Any, payload: Any, caplog: pytest.LogCaptureFixture
 ) -> None:
     client, generation, callbacks, ack = setup
     engine = factory.kw["bind"].sync_engine
@@ -154,6 +162,8 @@ async def test_저장_실패는_503이며_원문을_노출하지_않습니다(
     assert response.status_code == 503
     assert response.json()["code"] == "MEETING_ANALYSIS_UNAVAILABLE"
     assert "secret-db-url" not in response.text and not generation.calls and not callbacks
+    assert "error=OSError" in caplog.text and f"request_id={payload['requestId']}" in caplog.text
+    assert "secret-db-url" not in caplog.text
 
 
 @pytest.mark.parametrize(
