@@ -31,6 +31,8 @@ def accepted() -> MeetingRun:
         MeetingRunStatus.ACCEPTED,
         None,
         (),
+        Tsid(200),
+        Tsid(201),
     )
 
 

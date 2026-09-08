@@ -122,6 +122,8 @@ flowchart LR
 - 아키텍처 검토 후속: 준비 판정은 `MeetingReadiness` port와 `meeting_readiness.py`의 `MeetingReadinessCheck.find_failure`로 명시하고 결과 버전 발급 callable을 생성 서비스에 주입한다. 모델 어댑터는 파싱·번호 복원까지만 수행하고 결과 판정은 application 한곳에서 한다. 저장 port의 중복·실패·멱등 약속과 중단의 `expected_owner`를 명시한다.
 - 보관/전송 분리: 관계 표시 이름·정의 버전을 관계 결과 생성 시 고정한다. 저장기는 server schema를 사용하지 않는 버전 명시 내부 형식으로 보관한다. 기존 보관 본문은 재조회 시 그대로 유지하고 전송 변환은 후속 notifier가 맡는다. 새 DB·범용 Repository를 추가하지 않는다.
 - 사용자 검토 반영: 실행 시작·영역 보관·중단·동일 요청 규칙은 `MeetingRun`이 담당한다. Postgres 어댑터는 잠근 행을 복원하고 이 규칙을 호출한 뒤 저장한다. 별도 DB에서도 같은 규칙을 쓰며 SQL 없는 단위 테스트로 검증한다. 스키마·port 메서드·업무 동작은 유지한다.
+- 3b 배치: `application/services/meeting_execution.py`에 접수·lock 아래 재확인·보관 후 전달을 둔다. `application/interfaces/meeting_analysis.py`에 영역 스트림과 종결 전달 port를 추가한다. `job.py`에 외부 요청과 이전 성공 영역의 참조, `run.py`에 회의·프로젝트와 보존 참조를 표현한다. 기존 snapshot에 참조를 함께 보관하며 새 테이블·컬럼은 추가하지 않는다. 입력 버전과 실행 식별자 발급은 주입하고 HTTP·container 연결은 4에서 한다.
+- 3b 재생성: 이전 실행은 같은 회의·프로젝트의 종결 실행이어야 한다. 동일 입력에서 미요청 성공 영역의 실행·결과 버전을 직접 참조하며 연속 재생성에도 이 참조를 유지한다. 입력이 다르면 모든 영역을 요청하고 기존 성공을 재사용하지 않는다.
 - 3a 배치: `application/dto/meeting_analysis/run.py`, `application/interfaces/meeting_runs.py`, `infrastructure/persistence/meeting_analysis.py`, `infrastructure/persistence/meeting_archive.py`, migration 0014, `tests/integration/test_meeting_analysis_runs.py`. 보관 본문은 생성 시 확정한 표시 이름·정의 버전을 포함하고 읽을 때 현재 AI enum으로 재해석하지 않는다.
 - 저장 질의: 최초 요청은 request_id 충돌 없는 INSERT 후 동일 요청 조회, run_id 단건 조회, 실행 시작과 영역 보관·중단은 해당 행만 잠그는 짧은 트랜잭션이다. 모델·HTTP 호출은 트랜잭션 밖이다. request_id 기본 키와 run_id 고유 제약 외 인덱스는 추가하지 않는다. 원본은 재현용 기록이며 원본 조회 API로 제공하지 않는다. callback 토큰은 보관·동일 요청 비교에서 제외한다.
 - 검증 규모/예산: 로컬 합성 1,000행에서 run_id 단건 조회의 EXPLAIN과 1초 이내 완료를 확인한다. 운영 규모나 성능 보장이 아닌 초기 회귀 기준이다. 접수/재전달 요청 때만 조회하며 폴링 질의는 만들지 않는다.
@@ -132,7 +134,7 @@ flowchart LR
 - 동일 요청이 다시 오면 같은 실행을 조회한다. 아직 접수 상태라면 동일 실행을 BackgroundTasks에 다시 예약할 수 있지만 lock 안에서 시작 여부를 다시 확인해 중복 생성하지 않는다. lock이 잡혀 있으면 202로 진행 중을 반환한다. 다른 실행자가 lock을 획득했는데 기록이 실행 중이면 이전 실행의 중단으로 판정한다. 경과 시간만으로 살아 있는 실행을 중단시키지 않는다.
 - 중단된 실행은 보관한 성공 영역을 유지하고 나머지 요청 영역을 중단 오류로 종결·보관한다. 종결 보관 후 200 응답과 재전달할 callback에 실행 중단, 기존 성공 영역의 결과 버전, 재생성이 필요한 영역을 명시한다. 생성하지 않은 영역을 성공 빈 결과로 채우지 않는다. 종결 보관 실패는 5xx로 노출하며 중단 처리가 끝났다고 응답하지 않는다. lock 소유권을 잃은 실행자의 후발 쓰기도 종결 기록을 바꾸지 못하도록 조건부 저장한다.
 - 새 생성 요청은 새 요청 식별자와 이전 실행 참조, 대상 영역을 갖고 AI가 새 실행 식별자를 부여한다. 원본 버전이 같을 때만 이전 성공 영역의 결과 버전을 참조할 수 있다. 새 실행이 요청하지 않은 영역을 삭제하거나 이전 실행의 결과를 덮지 않는다. 입력 버전이 바뀌면 이전 성공 결과도 현재 입력의 성공으로 재사용하지 않고 새 입력 기준의 필요한 영역 전체를 요청한다.
-- 검증: `uv run pytest -m "not eval" tests/integration/test_meeting_analysis_runs.py tests/unit/application/meeting_analysis`. 실제 DB로 ACK 유실·중복 요청·동일 식별자의 다른 입력·부분 결과 보관·보관 오류·프로세스 재진입을 확인한다. 누락된 보관분과 손상된 보관분을 구별한다.
+- 검증: `uv run pytest -m "not eval" tests/integration/test_meeting_analysis_runs.py tests/integration/test_meeting_execution.py tests/unit/application/meeting_analysis`. 실제 DB로 ACK 유실·중복 요청·동일 식별자의 다른 입력·부분 결과 보관·보관 오류·프로세스 재진입을 확인한다. 누락된 보관분과 손상된 보관분을 구별한다.
 - 되돌리기: 새 경로 호출을 중단하고 코드 revert. 기존 테이블은 바꾸지 않으며 새 실행 기록은 보존한다.
 
 ### 4. 접수·callback과 앱 연결

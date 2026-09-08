@@ -3,7 +3,8 @@ from dataclasses import asdict
 from hashlib import sha256
 from typing import Any
 
-from heymoa.application.dto.meeting_analysis.job import MeetingAnalysisJob
+from heymoa.application.dto.meeting_analysis.input import MeetingInput
+from heymoa.application.dto.meeting_analysis.job import MeetingAnalysisJob, RetainedRegion
 from heymoa.application.dto.meeting_analysis.result import (
     AnalysisRegion,
     EvaluationResult,
@@ -14,7 +15,14 @@ from heymoa.application.dto.meeting_analysis.result import (
 from heymoa.application.dto.meeting_analysis.run import ArchivedRegion
 from heymoa.application.identifiers.tsid import Tsid, parse_tsid
 
-__all__ = ["archive_region", "decode_region", "encode_region", "snapshot_job"]
+__all__ = [
+    "archive_region",
+    "decode_region",
+    "encode_region",
+    "snapshot_job",
+    "input_version",
+    "snapshot_references",
+]
 
 
 def _json(value: Any) -> bytes:
@@ -38,6 +46,7 @@ def snapshot_job(job: MeetingAnalysisJob) -> bytes:
             "requested": sorted(job.requested),
             "callback_url": job.callback.url,
             "previous_run_id": job.previous_run_id,
+            **({"retained": [asdict(item) for item in job.retained]} if job.retained else {}),
         }
     )
 
@@ -78,4 +87,25 @@ def decode_region(value: dict[str, Any]) -> ArchivedRegion:
         parse_tsid(value["version"]) if value["version"] else None,
         body,
         RegionFailure(**value["failure"]) if value["failure"] is not None else None,
+    )
+
+
+def input_version(inputs: MeetingInput) -> str:
+    """AI가 받은 전체 원본과 읽기 사실의 버전을 계산합니다."""
+    return sha256(_json(asdict(inputs))).hexdigest()
+
+
+def snapshot_references(snapshot: bytes) -> tuple[Tsid, Tsid, tuple[RetainedRegion, ...]]:
+    value = json.loads(snapshot)
+    return (
+        parse_tsid(value["inputs"]["note_id"]),
+        parse_tsid(value["inputs"]["project_id"]),
+        tuple(
+            RetainedRegion(
+                AnalysisRegion(item["region"]),
+                parse_tsid(item["run_id"]),
+                parse_tsid(item["version"]),
+            )
+            for item in value.get("retained", [])
+        ),
     )

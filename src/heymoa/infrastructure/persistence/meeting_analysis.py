@@ -26,6 +26,7 @@ from heymoa.infrastructure.persistence.meeting_archive import (
     decode_region,
     encode_region,
     snapshot_job,
+    snapshot_references,
 )
 
 __all__ = ["MeetingRunRecord", "PgMeetingRuns"]
@@ -149,4 +150,5 @@ def _decode(row: MeetingRunRecord) -> MeetingRun:
         MeetingRunStatus(row.status),
         parse_tsid(row.owner) if row.owner else None,
         results,
+        *snapshot_references(row.snapshot),
     )

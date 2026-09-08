@@ -5,7 +5,23 @@ from heymoa.application.dto.meeting_analysis.result import AnalysisRegion
 from heymoa.application.identifiers.tsid import Tsid
 from heymoa.application.policies.callback import CallbackTarget
 
-__all__ = ["MeetingAnalysisJob"]
+__all__ = ["MeetingAnalysisJob", "MeetingAnalysisRequest", "RetainedRegion"]
+
+
+@dataclass(frozen=True, slots=True)
+class RetainedRegion:
+    region: AnalysisRegion
+    run_id: Tsid
+    version: Tsid
+
+
+@dataclass(frozen=True, slots=True)
+class MeetingAnalysisRequest:
+    request_id: Tsid
+    inputs: MeetingInput
+    requested: frozenset[AnalysisRegion]
+    callback: CallbackTarget
+    previous_run_id: Tsid | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -17,6 +33,8 @@ class MeetingAnalysisJob:
     requested: frozenset[AnalysisRegion]
     callback: CallbackTarget
     previous_run_id: Tsid | None = None
+
+    retained: tuple[RetainedRegion, ...] = ()
 
     def __post_init__(self) -> None:
         if not self.input_version.strip() or not self.requested:

@@ -1,6 +1,7 @@
 from dataclasses import dataclass, replace
 from enum import StrEnum
 
+from heymoa.application.dto.meeting_analysis.job import RetainedRegion
 from heymoa.application.dto.meeting_analysis.result import AnalysisRegion, RegionFailure
 from heymoa.application.identifiers.tsid import Tsid
 
@@ -44,8 +45,16 @@ class MeetingRun:
     status: MeetingRunStatus
     owner: Tsid | None
     results: tuple[ArchivedRegion, ...]
+    note_id: Tsid
+    project_id: Tsid
+    retained: tuple[RetainedRegion, ...] = ()
 
     def __post_init__(self) -> None:
+        retained = {item.region for item in self.retained}
+        if len(retained) != len(self.retained) or retained & self.requested:
+            raise ValueError("보존 참조가 중복되거나 생성 영역과 겹칩니다")
+        if self.retained and self.previous_run_id is None:
+            raise ValueError("보존 참조에는 이전 실행이 필요합니다")
         regions = {item.region for item in self.results}
         if len(regions) != len(self.results) or not regions <= self.requested:
             raise ValueError("보관 영역이 중복되거나 요청 범위를 벗어났습니다")
