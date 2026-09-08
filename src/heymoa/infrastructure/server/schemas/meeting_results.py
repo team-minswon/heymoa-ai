@@ -10,6 +10,7 @@ from heymoa.infrastructure.server.schemas.base import ServerBody
 from heymoa.infrastructure.server.schemas.meeting_relation import (
     MeetingRelationBody,
     RelationReferenceBody,
+    ReviewReferenceBody,
 )
 from heymoa.infrastructure.server.schemas.wire import TsidWire
 
@@ -18,7 +19,7 @@ __all__ = ["MeetingRelationsBody", "MeetingEvaluationBody", "parse_archived_resu
 
 class _ContextAdditionBody(ServerBody):
     model_config = ConfigDict(extra="forbid")
-    proposal: RelationReferenceBody
+    proposal: RelationReferenceBody | ReviewReferenceBody
     explanation: str = Field(min_length=1)
     citations: list[TsidWire]
     judgment: RelationJudgment
@@ -35,7 +36,7 @@ class _EvaluationObservationBody(ServerBody):
     axis: EvaluationAxis
     observation: str = Field(min_length=1)
     suggestion: str = Field(min_length=1)
-    proposals: list[RelationReferenceBody]
+    proposals: list[RelationReferenceBody | ReviewReferenceBody]
     citations: list[TsidWire]
 
 
@@ -67,6 +68,10 @@ def parse_archived_result(archived: ArchivedRegion) -> MeetingRelationsBody | Me
 
 
 def _reference(value: dict[str, Any]) -> dict[str, Any]:
+    if "category" in value:
+        if value["category"] != "REVIEW":
+            raise ValueError("지원하지 않는 보관 참조 종류입니다")
+        return {"type": "REVIEW", "itemId": value["id"], "revision": value["revision"]}
     return {"proposalId": value["id"], "revision": value["revision"]}
 
 

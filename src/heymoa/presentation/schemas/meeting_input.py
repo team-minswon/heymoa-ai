@@ -1,4 +1,4 @@
-from typing import Annotated
+from typing import Annotated, Literal
 
 from pydantic import AfterValidator, Field, StrictBool, StrictStr
 
@@ -11,6 +11,11 @@ from heymoa.application.dto.meeting_analysis.input import (
     OriginalCitation,
     ProposalReference,
     SourceRead,
+)
+from heymoa.application.dto.meeting_analysis.review import (
+    ReviewItem,
+    ReviewReference,
+    ReviewSnapshot,
 )
 from heymoa.application.identifiers.tsid import CANONICAL_TSID, parse_tsid, validate_tsid_wire
 from heymoa.domain.value_objects.change import CitationRole
@@ -125,6 +130,45 @@ class _SourceReadBody(Wire):
         )
 
 
+class _ReviewReferenceBody(Wire):
+    type: Literal["REVIEW"]
+    item_id: MeetingTsid
+    revision: _Positive
+
+    def to_value(self) -> ReviewReference:
+        return ReviewReference(parse_tsid(self.item_id), self.revision)
+
+
+class _ReviewItemBody(Wire):
+    reference: _ReviewReferenceBody
+    kind: ProposalKind
+    content: StrictStr
+    included: StrictBool
+    citations: list[_OriginalCitationBody]
+    original_proposal_ref: _ProposalReferenceBody | None
+
+    def to_value(self) -> ReviewItem:
+        return ReviewItem(
+            self.reference.to_value(),
+            self.kind,
+            self.content,
+            self.included,
+            tuple(item.to_value() for item in self.citations),
+            self.original_proposal_ref.to_value() if self.original_proposal_ref else None,
+        )
+
+
+class _ReviewSnapshotBody(Wire):
+    id: MeetingTsid
+    revision: _Positive
+    items: list[_ReviewItemBody]
+
+    def to_value(self) -> ReviewSnapshot:
+        return ReviewSnapshot(
+            parse_tsid(self.id), self.revision, tuple(item.to_value() for item in self.items)
+        )
+
+
 class MeetingInputBody(Wire):
     note_id: MeetingTsid
     project_id: MeetingTsid
@@ -132,6 +176,7 @@ class MeetingInputBody(Wire):
     proposals: list[_MeetingProposalBody]
     utterances: list[_MeetingUtteranceBody]
     speakers: list[_MeetingSpeakerBody]
+    review_snapshot: _ReviewSnapshotBody | None = None
 
     def to_input(self) -> MeetingInput:
         """누락 원본을 보충하지 않고 참조를 검증해 안쪽 입력으로 옮깁니다."""
@@ -142,4 +187,5 @@ class MeetingInputBody(Wire):
             tuple(item.to_value() for item in self.proposals),
             tuple(item.to_value() for item in self.utterances),
             tuple(item.to_value() for item in self.speakers),
+            self.review_snapshot.to_value() if self.review_snapshot is not None else None,
         )

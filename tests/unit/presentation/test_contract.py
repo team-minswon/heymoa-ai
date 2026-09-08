@@ -72,6 +72,10 @@ ALIASES = {
     "MeetingSpeakerBody": "_MeetingSpeakerBody",
     "MeetingTsidWire": "TsidWire",
     "MeetingUtteranceBody": "_MeetingUtteranceBody",
+    "MeetingReviewSnapshotBody": "_ReviewSnapshotBody",
+    "MeetingReviewItemBody": "_ReviewItemBody",
+    "MeetingReviewReferenceBody": "_ReviewReferenceBody",
+    "MeetingReviewResultReferenceBody": "ReviewReferenceBody",
 }
 """계약과 구현의 이름이 다른 것입니다.
 
