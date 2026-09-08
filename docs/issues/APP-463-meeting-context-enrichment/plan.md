@@ -1,7 +1,7 @@
 # 명제 기반 회의 맥락 보강 — 구현 순서
 
 - 이슈: [APP-463](https://linear.app/minswon/issue/APP-463)
-- spec: docs `origin/docs/app-463/meeting-context-enrichment:projects/PRO-34-회의-결과-확정과-프로젝트-연결/spec/APP-463/spec.md` @ `9ffc71a`
+- spec: docs `origin/docs/app-463/meeting-context-enrichment:projects/PRO-34-회의-결과-확정과-프로젝트-연결/spec/APP-463/spec.md` @ `eef3d8c`
 - 프로젝트 브랜치: `pro-34/meeting-results-project-links` ← `dev`
 - APP 브랜치: `feat/app-463/meeting-context-enrichment` ← `pro-34/meeting-results-project-links`
 - 병합: APP → PRO는 squash, PRO → dev는 rebase. 각 단계의 검증과 사용자 diff 검토를 거친다.
@@ -172,6 +172,8 @@ APP-460 `d9de03b`와 APP-462 `19af842`의 별도 검토 항목 결정을 대조�
 4. `meeting_archive.py`는 검토본이 없으면 새 필드를 생략해 기존 digest·snapshot을 유지하고 검토본이 있으면 전체 내용을 보관한다. 결과는 검토 참조 종류를 함께 보관한다. 보관된 기존 결과는 이전 형식 그대로 재전달한다. 실제 구현 스키마에서 AI 소유 계약을 갱신하고 소비자에게 checkpoint를 전달한다.
 
 검증은 원본 ID와 검토 ID 충돌, 사람 추가·편집·제외, 오래된 항목 revision, 외부 원본/전사 참조, 검토본 변경의 새 입력 버전, 기존 digest 및 callback 보존을 관련 단위·PG 경로로 수행한다. 각 커밋마다 전체 테스트를 반복하지 않고 마지막 보완 완료 뒤 최종 검사를 수행한다. 새 server 저장 통합은 APP-460의 요청·callback 연결 뒤 실행한다.
+
+APP-460 `785468d9`의 실제 completionOrder와 legacy null을 대조했다. `SourceRead`·`meeting_input.py`에 기본 true인 `applyOrderKnown`을 추가하고 `_source_failure`가 false를 SOURCE_BINDING_UNAVAILABLE로 반환한다. `meeting_archive.py`는 기본 true를 생략해 기존 digest를 유지한다. false 입력에서 진행 조회·모델 호출 없이 실패를 보관하는 경계와 기존 digest를 관련 검사로 확인한다. 이 필드는 같은 읽기의 저장 순서 출처 존재 사실이며 서버에 후속 복구의 의미 판정을 맡기지 않는다.
 
 구현 단계별 사용자 diff 확인 뒤 독립 tester와 전체 검사를 수행한다.
 
