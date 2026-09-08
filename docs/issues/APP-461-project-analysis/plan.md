@@ -32,7 +32,7 @@
 | `application/interfaces/project_analysis.py` | 신규 | 생성·실행 보관·callback에 필요한 좁은 port. |
 | `application/dto/project_analysis/job.py`, `run.py` | 신규 | 단일 목적 요청과 고정 입력, 접수·실행·종결·소유권 규칙. |
 | `application/services/project_generation.py`, `project_execution.py` | 신규 | 목적별 준비·생성·검증, 기존 lock 안의 접수·중단 종결·보관 결과 재전달. |
-| `infrastructure/agent/analysis/project.py`, `project_output.py` | 신규 | 기존 모델·프롬프트·관측 경계에 두 생성 호출과 구조화 출력 번역. |
+| `infrastructure/agent/analysis/project.py`, `project_output.py`, `project_summary_output.py` | 신규 | 기존 모델·프롬프트·관측 경계에 두 생성 호출을 연결한다. 서로 독립인 비교 효과와 요약 출처의 구조화 출력 번역을 나눠 둔다. |
 | `infrastructure/rendering/project.py` | 신규 | 설명·승인본·검토본의 출처 종류와 번호, 모델에 실제 제공한 범위. |
 | `application/policies/project_analysis.py`, `infrastructure/policies/project-analysis.yml` | 신규 | 모델 호출·입력 예산의 배포 정책. |
 | `infrastructure/policies/loading.py`, `heymoa.yml`, `prompts.yml` | 기존 정책 조립 | 독립 비교/요약 호출 등록과 기동 검사. |
