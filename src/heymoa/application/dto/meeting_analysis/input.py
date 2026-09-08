@@ -1,9 +1,15 @@
+from __future__ import annotations
+
 from dataclasses import dataclass
+from typing import TYPE_CHECKING
 
 from heymoa.application.identifiers.tsid import Tsid
 from heymoa.domain.value_objects.change import CitationRole
 from heymoa.domain.value_objects.live_dispatch import ApplyStatus
 from heymoa.domain.value_objects.proposal import CloseReason, ProposalKind, ProposalStatus
+
+if TYPE_CHECKING:
+    from heymoa.application.dto.meeting_analysis.review import ReviewSnapshot
 
 __all__ = [
     "AppliedRange",
@@ -134,6 +140,7 @@ class MeetingInput:
     proposals: tuple[MeetingProposal, ...]
     utterances: tuple[MeetingUtterance, ...]
     speakers: tuple[MeetingSpeaker, ...]
+    review: ReviewSnapshot | None = None
 
     def __post_init__(self) -> None:
         proposals = {item.reference.id: item for item in self.proposals}
@@ -155,6 +162,8 @@ class MeetingInput:
             if any(citation.segment_id not in utterances for citation in item.citations):
                 raise ValueError("명제의 전사 근거가 입력에 없습니다")
             self._require_link(item.resolves, ProposalKind.QUESTION, proposals)
+        if self.review is not None:
+            self.review.require_sources(self.proposals, frozenset(utterances))
 
     def _require_link(
         self,

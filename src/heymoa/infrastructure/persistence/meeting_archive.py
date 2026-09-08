@@ -97,6 +97,8 @@ def input_version(inputs: MeetingInput) -> str:
 
 def _input_body(inputs: MeetingInput) -> dict[str, Any]:
     body = asdict(inputs)
+    if inputs.review is None:
+        del body["review"]
     # 출처가 없는 기존 요청은 새 필드 도입 전 digest와 snapshot을 그대로 유지합니다.
     if inputs.read.speaker_source_segment_ids is None:
         del body["read"]["speaker_source_segment_ids"]
