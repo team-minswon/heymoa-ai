@@ -1,7 +1,7 @@
 # 명제 기반 회의 맥락 보강 — 구현 순서
 
 - 이슈: [APP-463](https://linear.app/minswon/issue/APP-463)
-- spec: docs `docs/app-463/meeting-context-enrichment:projects/PRO-34-회의-결과-확정과-프로젝트-연결/spec/APP-463/spec.md` @ `9ff3b1b`
+- spec: docs `origin/docs/app-463/meeting-context-enrichment:projects/PRO-34-회의-결과-확정과-프로젝트-연결/spec/APP-463/spec.md` @ `9ff3b1b`
 - 프로젝트 브랜치: `pro-34/meeting-results-project-links` ← `dev`
 - APP 브랜치: `feat/app-463/meeting-context-enrichment` ← `pro-34/meeting-results-project-links`
 - 병합: APP → PRO는 squash, PRO → dev는 rebase. 각 단계의 검증과 사용자 diff 검토를 거친다.
