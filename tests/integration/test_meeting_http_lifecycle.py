@@ -4,6 +4,7 @@ from typing import Any
 import anyio
 import httpx
 import pytest
+from starlette.types import Message
 
 from heymoa.application.dto.meeting_analysis.job import MeetingAnalysisJob
 from heymoa.application.dto.meeting_analysis.result import (
@@ -47,7 +48,7 @@ class _PausedEvaluation(Generation):
 
 @pytest.fixture
 async def setup(factory: Any) -> Any:
-    sent: list[dict[str, Any]] = []
+    sent: list[Message] = []
     callbacks: list[bytes] = []
     generation = _PausedEvaluation()
 
@@ -67,7 +68,7 @@ async def setup(factory: Any) -> Any:
         app = app_with(meeting_analysis=service, origins=("https://server.test",))
 
         async def record(scope: Any, receive: Any, send: Any) -> None:
-            async def capture(message: dict[str, Any]) -> None:
+            async def capture(message: Message) -> None:
                 sent.append(message)
                 await send(message)
 
