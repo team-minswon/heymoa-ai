@@ -1,0 +1,81 @@
+{
+  "requestId": "0000000000001",
+  "previousRunId": null,
+  "requestedRegions": [
+    "RELATIONS",
+    "EVALUATION"
+  ],
+  "callbackUrl": "https://server.test/internal/v1/callbacks/meeting-analyses/0000000000001",
+  "inputs": {
+    "noteId": "0000000000068",
+    "projectId": "0000000000069",
+    "read": {
+      "transcriptRevision": 1,
+      "speakerRevision": 1,
+      "speakerSourceRevision": 1,
+      "boundarySequence": 1,
+      "meetingEnded": true,
+      "complete": true,
+      "consistent": true,
+      "speakersProcessed": true,
+      "applies": [
+        {
+          "runId": "000000000009C",
+          "fromSequence": 1,
+          "toSequence": 1,
+          "status": "APPLIED"
+        }
+      ]
+    },
+    "proposals": [
+      {
+        "reference": {
+          "proposalId": "000000000000A",
+          "revision": 1
+        },
+        "kind": "DECISION",
+        "content": "캐시를 도입합니다.",
+        "status": "OPEN",
+        "closeReason": null,
+        "citations": [
+          {
+            "segmentId": "000000000000Z",
+            "role": "SUPPORTS"
+          }
+        ],
+        "resolves": null
+      },
+      {
+        "reference": {
+          "proposalId": "000000000000B",
+          "revision": 2
+        },
+        "kind": "ACTION_ITEM",
+        "content": "캐시를 적용합니다.",
+        "status": "OPEN",
+        "closeReason": null,
+        "citations": [
+          {
+            "segmentId": "000000000000Z",
+            "role": "SUPPORTS"
+          }
+        ],
+        "resolves": null
+      }
+    ],
+    "utterances": [
+      {
+        "id": "000000000000Z",
+        "sequence": 1,
+        "text": "캐시를 도입하고 적용하겠습니다.",
+        "speakerId": "speaker-a"
+      }
+    ],
+    "speakers": [
+      {
+        "id": "speaker-a",
+        "name": null
+      }
+    ]
+  }
+}

@@ -10,6 +10,7 @@ from fastapi import Depends, Request
 
 from heymoa.application.policies.callback import TrustedOrigins
 from heymoa.application.services.chat_message import ChatMessageService
+from heymoa.application.services.meeting_execution import MeetingExecution
 from heymoa.application.services.transcript_analysis import TranscriptAnalysisService
 from heymoa.application.services.turn_runs import TurnRuns
 from heymoa.presentation.services import Services
@@ -18,6 +19,7 @@ __all__ = [
     "STATE_KEY",
     "AnalyzeDep",
     "ChatDep",
+    "MeetingAnalysisDep",
     "TrustedOriginsDep",
     "TurnRunsDep",
     "get_services",
@@ -38,6 +40,10 @@ def get_analyze(services: ServicesDep) -> TranscriptAnalysisService:
     return services.analyze
 
 
+def get_meeting_analysis(services: ServicesDep) -> MeetingExecution:
+    return services.meeting_analysis
+
+
 def get_chat(services: ServicesDep) -> ChatMessageService:
     return services.chat
 
@@ -51,6 +57,7 @@ def get_turns(services: ServicesDep) -> TurnRuns:
 
 
 AnalyzeDep = Annotated[TranscriptAnalysisService, Depends(get_analyze)]
+MeetingAnalysisDep = Annotated[MeetingExecution, Depends(get_meeting_analysis)]
 ChatDep = Annotated[ChatMessageService, Depends(get_chat)]
 TrustedOriginsDep = Annotated[TrustedOrigins, Depends(get_callback_origins)]
 TurnRunsDep = Annotated[TurnRuns, Depends(get_turns)]
