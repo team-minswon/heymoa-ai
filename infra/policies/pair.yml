@@ -54,5 +54,6 @@ tools:
 policies:
   chat: profiles.yml
   analysis: sections.yml
+  meeting_analysis: meeting-analysis.yml
   live: live.yml
   prompts: prompts.yml

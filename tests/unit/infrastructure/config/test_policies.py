@@ -125,6 +125,10 @@ def _used_prompts() -> set[str]:
         | {spec.orchestrator.prompt for spec in chat.profiles.values()}
         | {spec.prompt for spec in chat.providers.values()}
         | {ClassificationPolicy().prompt}
+        | {
+            load_policies().meeting_analysis.relations.prompt,
+            load_policies().meeting_analysis.evaluation.prompt,
+        }
         | CODE_PROMPTS
     )
 

@@ -19,6 +19,7 @@ from pydantic import BaseModel, ConfigDict, RootModel
 from heymoa.application.policies.chat import ChatPolicy
 from heymoa.application.policies.classification import LiveContextPolicy
 from heymoa.application.policies.gateway import GatewayPolicy
+from heymoa.application.policies.meeting_analysis import MeetingAnalysisPolicy
 from heymoa.application.policies.nodes import ModelSpec
 from heymoa.application.policies.runtime import (
     DatabasePolicy,
@@ -43,6 +44,7 @@ class PolicyFiles(BaseModel):
     chat: str
     analysis: str
     live: str
+    meeting_analysis: str
     prompts: str
 
 
@@ -73,6 +75,7 @@ class Policies:
     chat: ChatPolicy
     analysis: AnalysisPolicy
     live: LiveContextPolicy
+    meeting_analysis: MeetingAnalysisPolicy
     prompt_fallbacks: Mapping[str, str]
 
     def call_sites(self) -> tuple[ModelSpec, ...]:
@@ -81,7 +84,13 @@ class Policies:
         임베딩은 빠집니다 — 게이트웨이 모델 목록에 임베딩이 하나도 없어서 대조할
         대상이 없습니다. 그쪽은 기동에서 한 번 불러 살아있음만 봅니다.
         """
-        return (*self.analysis.sections, *self.chat.call_specs(), self.live.context)
+        return (
+            *self.analysis.sections,
+            *self.chat.call_specs(),
+            self.live.context,
+            self.meeting_analysis.relations,
+            self.meeting_analysis.evaluation,
+        )
 
 
 class PromptFallbacks(RootModel[dict[str, str]]):
@@ -104,6 +113,7 @@ def load_policies(path: Path | None = None) -> Policies:
         chat=_load(ChatPolicy, files.chat, beside),
         analysis=_load(AnalysisPolicy, files.analysis, beside),
         live=_load(LiveContextPolicy, files.live, beside),
+        meeting_analysis=_load(MeetingAnalysisPolicy, files.meeting_analysis, beside),
         prompt_fallbacks=_load(PromptFallbacks, files.prompts, beside).root,
     )
 

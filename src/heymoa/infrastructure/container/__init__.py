@@ -22,6 +22,7 @@ from heymoa.application.interfaces.live.classifier import ContextClassifier
 from heymoa.application.interfaces.turn_stream import TurnStream
 from heymoa.application.policies.callback import TrustedOrigins
 from heymoa.application.services.chat_message import ChatMessageService
+from heymoa.application.services.meeting_execution import MeetingExecution
 from heymoa.application.services.transcript_analysis import TranscriptAnalysisService
 from heymoa.infrastructure import observability
 from heymoa.infrastructure.agent.live.classifier import build_live_context_classifier
@@ -46,6 +47,7 @@ from heymoa.infrastructure.container.config import Settings
 from heymoa.infrastructure.container.lanes import (
     build_analysis,
     build_chat,
+    build_meeting_analysis,
     live_dispatch,
     proposal_changes,
 )
@@ -88,6 +90,7 @@ class Container:
 
     settings: Settings
     analyze: TranscriptAnalysisService
+    meeting_analysis: MeetingExecution
     chat: ChatMessageService
     context_classifier: ContextClassifier
     callback_origins: TrustedOrigins
@@ -242,6 +245,7 @@ def _assemble(
     return Container(
         settings=settings,
         analyze=build_analysis(settings, policies, engine, server, models, prompts, index, tracing),
+        meeting_analysis=build_meeting_analysis(policies, engine, server, models, prompts, tracing),
         chat=build_chat(
             settings, policies, engine, server, models, prompts, search, checkpointer, tracing
         ),
