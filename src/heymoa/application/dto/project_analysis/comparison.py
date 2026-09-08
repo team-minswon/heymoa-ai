@@ -1,10 +1,20 @@
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 from heymoa.application.dto.meeting_analysis.review import ReviewReference
 from heymoa.application.dto.project_analysis.input import ApprovedReference, TaskStatus
 from heymoa.application.identifiers.tsid import Tsid
+from heymoa.domain.value_objects.meeting_relation import RelationJudgment
+from heymoa.domain.value_objects.project_relation import ProjectRelationKind
 
-__all__ = ["ReviewSupport", "ContentChange", "TextChange", "ApprovedUpdate", "NewApproval"]
+__all__ = [
+    "ReviewSupport",
+    "ContentChange",
+    "TextChange",
+    "ApprovedUpdate",
+    "NewApproval",
+    "ProjectRelation",
+    "ProjectComparison",
+]
 
 
 @dataclass(frozen=True, slots=True)
@@ -64,3 +74,58 @@ class NewApproval:
     source: ReviewSupport
     assignee: TextChange | None = None
     due: TextChange | None = None
+
+
+@dataclass(frozen=True, slots=True)
+class ProjectRelation:
+    source: ReviewReference
+    target: ApprovedReference
+    kind: ProjectRelationKind
+    judgment: RelationJudgment
+    reason: str
+    conditions: str | None
+    citations: tuple[Tsid, ...]
+    approved_evidence: tuple[Tsid, ...]
+    label: str = field(init=False)
+    definition_version: int = field(init=False)
+
+    def __post_init__(self) -> None:
+        definition = self.kind.definition
+        object.__setattr__(self, "label", definition.label)
+        object.__setattr__(self, "definition_version", definition.version)
+        if not self.reason.strip():
+            raise ValueError("프로젝트 관계의 이유가 필요합니다")
+        if self.conditions is not None and not self.conditions.strip():
+            raise ValueError("적용 조건은 빈 문자열 대신 미지정을 구분해야 합니다")
+        if self.judgment is RelationJudgment.PROPOSED and (
+            not self.citations or not self.approved_evidence
+        ):
+            raise ValueError("관계 제안에는 검토본과 승인본 양쪽 근거가 필요합니다")
+
+
+@dataclass(frozen=True, slots=True)
+class ProjectComparison:
+    relations: tuple[ProjectRelation, ...]
+    updates: tuple[ApprovedUpdate, ...]
+    additions: tuple[NewApproval, ...]
+    limitations: tuple[str, ...] = ()
+
+    def __post_init__(self) -> None:
+        updated = [item.target.id for item in self.updates]
+        added = [item.source.item.id for item in self.additions]
+        if len(updated) != len(set(updated)) or len(added) != len(set(added)):
+            raise ValueError("한 항목의 승인 효과를 여러 번 제안할 수 없습니다")
+        supporting = {
+            source.item.id
+            for item in self.updates
+            if item.current is not False
+            or any(
+                value is not None
+                for value in (item.content, item.task_status, item.assignee, item.due)
+            )
+            for source in item.support
+        }
+        if supporting & set(added):
+            raise ValueError("동일 검토 항목을 재언급·보강과 신규 승인에 함께 사용할 수 없습니다")
+        if any(not value.strip() for value in self.limitations):
+            raise ValueError("판정 한계는 빈 설명일 수 없습니다")
