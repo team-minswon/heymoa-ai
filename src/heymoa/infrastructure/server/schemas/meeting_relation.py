@@ -9,7 +9,7 @@ from heymoa.domain.value_objects.meeting_relation import RelationJudgment
 from heymoa.infrastructure.server.schemas.base import ServerBody
 from heymoa.infrastructure.server.schemas.wire import TsidWire
 
-__all__ = ["MeetingRelationBody"]
+__all__ = ["MeetingRelationBody", "RelationReferenceBody"]
 
 
 class RelationReferenceBody(ServerBody):

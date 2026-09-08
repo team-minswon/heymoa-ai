@@ -1,7 +1,7 @@
 # 명제 기반 회의 맥락 보강 — 구현 순서
 
 - 이슈: [APP-463](https://linear.app/minswon/issue/APP-463)
-- spec: docs `origin/docs/app-463/meeting-context-enrichment:projects/PRO-34-회의-결과-확정과-프로젝트-연결/spec/APP-463/spec.md` @ `4c3f2ac`
+- spec: docs `docs/app-463/meeting-context-enrichment:projects/PRO-34-회의-결과-확정과-프로젝트-연결/spec/APP-463/spec.md` @ `9ff3b1b`
 - 프로젝트 브랜치: `pro-34/meeting-results-project-links` ← `dev`
 - APP 브랜치: `feat/app-463/meeting-context-enrichment` ← `pro-34/meeting-results-project-links`
 - 병합: APP → PRO는 squash, PRO → dev는 rebase. 각 단계의 검증과 사용자 diff 검토를 거친다.
@@ -138,6 +138,11 @@ flowchart LR
 - 되돌리기: 새 경로 호출을 중단하고 코드 revert. 기존 테이블은 바꾸지 않으며 새 실행 기록은 보존한다.
 
 ### 4. 접수·callback과 앱 연결
+
+- 검토 단위: 4a는 요청·응답·callback wire와 보관 결과의 HTTP 전달, 4b는 route·오류 응답·BackgroundTasks·DI 연결이다. 전송 계약을 먼저 독립 검증하고 앱 조립을 다음 커밋에서 검토한다.
+- 4a 배치: `presentation/schemas/meeting_input.py`는 원본 wire와 안쪽 입력 변환, `meeting_analysis.py`는 요청과 접수 상태 응답이다. `infrastructure/server/schemas/meeting_results.py`는 영역 결과와 보관 형식 변환, `meeting_callback.py`는 종결 callback이다. `infrastructure/server/meeting_notifier.py`는 단일 HTTP 전달만 맡는다. 두 경계의 대응 단위 테스트를 추가한다.
+- 식별자·전달: 요청은 `requestId`, `previousRunId`, `requestedRegions`, `callbackUrl`, `inputs`를 받는다. AI `runId`·`inputVersion`은 응답과 callback에만 있다. callback 경로는 `/internal/v1/callbacks/meeting-analyses/{requestId}`이며 요청 식별자로 접수와 연결한다. 영역 결과는 `region`, `status`, 성공의 `resultVersion`·`result` 또는 실패의 `error`로 구분한다. `retainedResults`는 이번에 생성하지 않은 과거 성공의 영역·실행·결과 버전 참조이며 결과 삭제를 뜻하지 않는다.
+- 상태 응답은 본문 없이 요청 영역 각각의 PENDING/SUCCEEDED/FAILED와 성공 버전·실패 코드를 나타낸다. callback은 모든 요청 영역이 종결됐을 때만 보낸다. 저장 내부 `format_version`은 전송하지 않으며 버전 없는 기존 보관분과 버전 1을 명시적으로 변환한다. 알 수 없거나 손상된 보관 형식은 HTTP 발송 전에 실패하고 재생성으로 우회하지 않는다.
 
 - 바꾸는 것: 새 요청·202·callback DTO와 route, notifier, DI. 기존 BackgroundTasks 접수 방식과 `PgSingleFlight`를 사용한다. 새 queue·worker는 만들지 않는다. 접수한 요청과 실행 기록으로 다시 진입할 수 있게 한다.
 - 새 callback은 요청한 모든 영역의 종료 상태를 함께 전달한다. 요청하지 않은 영역의 부재는 허용하되 요청했는데 빠진 결과는 오류다. 평가 재생성 요청은 관계 결과의 삭제를 뜻하지 않는다. server의 승인 CAS는 구현하지 않는다.
