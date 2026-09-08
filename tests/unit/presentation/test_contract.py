@@ -24,6 +24,7 @@ from heymoa.infrastructure.server.schemas.callback import (
     SucceededCallback,
 )
 from heymoa.infrastructure.server.schemas.meeting_callback import MeetingAnalysisCallback
+from heymoa.infrastructure.server.schemas.project_callback import ProjectAnalysisCallback
 from heymoa.main import build
 from tests.contracts import read_contract
 
@@ -37,6 +38,26 @@ CONSTRAINTS = ("minItems", "maxItems", "minLength", "maxLength", "minimum", "max
 """우리가 실제로 쓰는 제약만 봅니다. 전부 훑으면 계약이 안 쓰는 키워드까지 요구합니다."""
 
 ALIASES = {
+    "ProjectTaskStatus": "TaskStatus",
+    "ProjectApprovedEvidenceBody": "_ApprovedEvidenceBody",
+    "ProjectApprovedItemBody": "_ApprovedItemBody",
+    "ProjectInputApprovedReferenceBody": "_ApprovedReferenceBody",
+    "ProjectApprovedRelationBody": "_ApprovedRelationBody",
+    "ProjectOriginalProposalBody": "_ProjectOriginalProposalBody",
+    "ProjectSnapshotBody": "_ProjectSnapshotBody",
+    "ProjectErrorReceipt": "_ProjectErrorReceipt",
+    "ProjectApprovedReferenceBody": "ApprovedReferenceBody",
+    "ProjectSummarySection": "SummarySection",
+    "ProjectApprovedSourceBody": "_ApprovedSourceBody",
+    "ProjectApprovedUpdateBody": "_ApprovedUpdateBody",
+    "ProjectDescriptionSourceBody": "_DescriptionSourceBody",
+    "ProjectNewApprovalBody": "_NewApprovalBody",
+    "ProjectErrorBody": "_ProjectErrorBody",
+    "ProjectRelationBody": "_ProjectRelationBody",
+    "ProjectReviewSupportBody": "_ReviewSupportBody",
+    "ProjectSummaryStatementBody": "_SummaryStatementBody",
+    "ProjectUnresolvedBody": "_UnresolvedBody",
+
     "TranscriptSegment": "TranscriptSegmentIn",
     "AnalysisError": "AnalysisErrorBody",
     "CandidateLedger": "CandidateLedgerIn",
@@ -84,6 +105,7 @@ ALIASES = {
 """
 
 OUTBOUND: dict[str, type[BaseModel]] = {
+    "ProjectAnalysisCallback": ProjectAnalysisCallback,
     "MeetingAnalysisCallback": MeetingAnalysisCallback,
     "AnalysisSucceededCallback": SucceededCallback,
     "AnalysisFailedCallback": FailedCallback,
