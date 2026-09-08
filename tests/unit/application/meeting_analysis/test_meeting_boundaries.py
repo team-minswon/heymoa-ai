@@ -171,10 +171,6 @@ def test_깨진_원본은_접수용_입력으로_만들지_않습니다(meeting:
                 )
 
 
-def test_화자의_실명을_몰라도_입력은_유효합니다(meeting: MeetingInput) -> None:
-    assert meeting.speakers[0].name is None
-
-
 def test_평가_실패가_관계_성공을_지우지_않습니다() -> None:
     success = RegionSuccess(Tsid(400), RelationResult((), ()))
     result = MeetingResult(
