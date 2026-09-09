@@ -34,3 +34,4 @@ APP-563 계약 뒤 후속 PR 에서 회차를 이어 적는다.
 | 3 | `e8b0ad1a` | 전체 | 2회차 반려에 동의. P2 1건 — 개념 요약의 승인 출처가 TSID 그대로라 번호만 받는 상세 도구로 못 이어짐 (`rendering/project_knowledge.render_summary`) | 1 |
 
 수용: 3회차 P2. `render_summary` 가 출처의 항목·근거에 요약이 만들어진 승인 버전으로 K·E 번호를 매긴다.
+| 4 | `fb6e2ef6` | 수정 diff + 전체 | P1·P2 없음. 합의 | 0 |
