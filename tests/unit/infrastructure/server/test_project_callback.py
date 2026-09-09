@@ -21,12 +21,16 @@ from heymoa.application.dto.project_analysis.summary import (
 )
 from heymoa.application.identifiers.tsid import Tsid
 from heymoa.application.policies.callback import CallbackTarget
+from heymoa.infrastructure.agent.analysis.project_links_output import LinksOutput
 from heymoa.infrastructure.agent.analysis.project_output import ComparisonOutput
 from heymoa.infrastructure.persistence.project_archive import archive_result, snapshot_job
 from heymoa.infrastructure.server.project_notifier import HttpProjectResultNotifier
 from heymoa.infrastructure.server.schemas.project_callback import ProjectAnalysisCallback
 from heymoa.infrastructure.server.schemas.project_results import ProjectComparisonBody
 from tests.unit.application.project_analysis import test_generation as generation
+from tests.unit.infrastructure.agent.project_analysis.test_links_output import (
+    payload as links_payload,
+)
 from tests.unit.infrastructure.agent.project_analysis.test_outputs import payload
 
 meeting = generation.meeting
@@ -216,3 +220,30 @@ def test_요약의_원본_설명과_승인_출처를_구분합니다(run: Projec
     sources = body["result"]["statements"][0]["sources"]
     assert [source["type"] for source in sources] == ["DESCRIPTION", "APPROVED"]
     assert sources[1]["item"]["type"] == "APPROVED" and body["noteId"] is None
+
+
+def test_프로젝트_간_연결_결과도_보관을_거쳐_같은_본문으로_전달합니다(
+    run: ProjectRun, inputs: ProjectInput
+) -> None:
+    """양쪽 근거는 실제 프로젝트 id 와 승인 참조이고, 다음 프로젝트는 미승인 제안 식별자뿐입니다."""
+    linked = generation.related(inputs)
+    result = LinksOutput.model_validate(links_payload()).to_result(linked)
+    changed = replace(
+        run,
+        purpose=ProjectPurpose.CROSS_PROJECT_LINKS,
+        note_id=None,
+        result=archive_result(ProjectPurpose.CROSS_PROJECT_LINKS, ProjectSuccess(Tsid(56), result)),
+    )
+
+    body = ProjectAnalysisCallback.of(changed).model_dump(mode="json", exclude_unset=True)
+    again = ProjectAnalysisCallback.model_validate(body)
+
+    link = body["result"]["links"][0]
+    assert (
+        link["kind"],
+        link["label"],
+        link["target"]["projectId"],
+        link["target"]["items"][0]["type"],
+        body["result"]["proposals"][0]["proposalId"],
+        again.result == ProjectAnalysisCallback.of(changed).result,
+    ) == ("DEPENDS_ON", "의존", str(Tsid(77)), "APPROVED", "next-1", True)

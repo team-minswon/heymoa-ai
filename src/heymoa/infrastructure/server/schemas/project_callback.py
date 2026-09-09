@@ -8,6 +8,7 @@ from heymoa.infrastructure.server.schemas.base import ServerBody
 from heymoa.infrastructure.server.schemas.project_result_archive import parse_archived_result
 from heymoa.infrastructure.server.schemas.project_results import (
     ProjectComparisonBody,
+    ProjectLinksBody,
     ProjectSummaryBody,
 )
 from heymoa.infrastructure.server.schemas.wire import TsidWire
@@ -19,6 +20,13 @@ class _ProjectErrorBody(ServerBody):
     model_config = ConfigDict(extra="forbid")
     code: str = Field(min_length=1)
     message: str = Field(min_length=1)
+
+
+_RESULT_BODIES: dict[ProjectPurpose, type[ServerBody]] = {
+    ProjectPurpose.COMPARISON: ProjectComparisonBody,
+    ProjectPurpose.CONCEPT_SUMMARY: ProjectSummaryBody,
+    ProjectPurpose.CROSS_PROJECT_LINKS: ProjectLinksBody,
+}
 
 
 class ProjectAnalysisCallback(ServerBody):
@@ -33,7 +41,7 @@ class ProjectAnalysisCallback(ServerBody):
     status: Literal["TERMINAL"]
     outcome: Literal["SUCCEEDED", "FAILED"]
     result_version: TsidWire | None
-    result: ProjectComparisonBody | ProjectSummaryBody | None
+    result: ProjectComparisonBody | ProjectSummaryBody | ProjectLinksBody | None
     error: _ProjectErrorBody | None
 
     @model_validator(mode="after")
@@ -46,16 +54,7 @@ class ProjectAnalysisCallback(ServerBody):
         elif (
             self.error is not None
             or self.result_version is None
-            or not (
-                (
-                    self.purpose is ProjectPurpose.COMPARISON
-                    and isinstance(self.result, ProjectComparisonBody)
-                )
-                or (
-                    self.purpose is ProjectPurpose.CONCEPT_SUMMARY
-                    and isinstance(self.result, ProjectSummaryBody)
-                )
-            )
+            or not isinstance(self.result, _RESULT_BODIES[self.purpose])
         ):
             raise ValueError("성공 callback에는 목적에 맞는 결과와 버전이 필요합니다")
         return self

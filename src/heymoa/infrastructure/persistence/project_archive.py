@@ -11,6 +11,7 @@ from heymoa.application.dto.project_analysis.job import (
     ProjectPurpose,
     ProjectSuccess,
 )
+from heymoa.application.dto.project_analysis.links import CrossProjectLinks
 from heymoa.application.dto.project_analysis.run import ArchivedProjectResult
 from heymoa.application.dto.project_analysis.summary import ProjectSummary
 from heymoa.application.identifiers.tsid import Tsid, parse_tsid
@@ -61,16 +62,20 @@ def archive_result(
 ) -> ArchivedProjectResult:
     if isinstance(outcome, ProjectFailure):
         return ArchivedProjectResult(None, None, outcome)
-    if not (
-        (purpose is ProjectPurpose.COMPARISON and isinstance(outcome.result, ProjectComparison))
-        or (
-            purpose is ProjectPurpose.CONCEPT_SUMMARY and isinstance(outcome.result, ProjectSummary)
-        )
-    ):
+    if not isinstance(outcome.result, _RESULT_TYPES[purpose]):
         raise ValueError("요청 목적과 보관 결과의 종류가 다릅니다")
     return ArchivedProjectResult(
         outcome.version, _json({"format_version": 1, **asdict(outcome.result)}), None
     )
+
+
+_RESULT_TYPES: dict[
+    ProjectPurpose, type[ProjectComparison | ProjectSummary | CrossProjectLinks]
+] = {
+    ProjectPurpose.COMPARISON: ProjectComparison,
+    ProjectPurpose.CONCEPT_SUMMARY: ProjectSummary,
+    ProjectPurpose.CROSS_PROJECT_LINKS: CrossProjectLinks,
+}
 
 
 def encode_result(result: ArchivedProjectResult) -> dict[str, Any]:
