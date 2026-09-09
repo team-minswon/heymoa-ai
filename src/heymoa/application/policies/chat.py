@@ -10,6 +10,7 @@ from typing import Self
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
+from heymoa.application.dto.project_knowledge import MAX_PAGE_SIZE
 from heymoa.application.policies.nodes import Capability, NodeSpec
 from heymoa.domain.entities.chat import ChatTurn
 
@@ -75,6 +76,10 @@ class RenderingLimits(BaseModel):
 
     search_hits: int = Field(gt=0)
     """전사 검색이 한 번에 돌려주는 조각 수입니다."""
+
+    knowledge_page_items: int = Field(gt=0, le=MAX_PAGE_SIZE)
+    """승인 지식 목록·관계·근거를 도구가 한 번에 읽는 수입니다. 한 번 읽기 계약 상한을 넘게
+    적으면 기동이 막힙니다."""
 
 
 class TurnLimits(BaseModel):

@@ -12,12 +12,13 @@ from langchain_core.tools import BaseTool
 from pydantic import BaseModel
 
 from heymoa.application.interfaces.transcript_search import TranscriptSearch
+from heymoa.application.policies.chat import RenderingLimits
 from heymoa.infrastructure.runtime import AgentContext
 from heymoa.infrastructure.server.project_knowledge import HttpProjectKnowledge
 from heymoa.infrastructure.tools.catalog import ToolDeps
 from heymoa.infrastructure.tools.project_knowledge import build_detail, build_list, build_summary
 from tests.factories.chat import context
-from tests.factories.policies import transport
+from tests.factories.policies import RENDERING, transport
 
 PROJECT = "0HZX2K7M9Q4AE"
 ITEM = "0HZX2K7M9Q4AN"
@@ -54,7 +55,7 @@ def runtime(projects: tuple[str, ...] = (PROJECT,)) -> ToolRuntime[AgentContext]
     ],
 )
 async def test_runtime에서_실제_조회_어댑터로_권한_정보를_전달합니다(
-    build: Callable[[ToolDeps, int], BaseTool], name: str, args: dict[str, str]
+    build: Callable[[ToolDeps, RenderingLimits], BaseTool], name: str, args: dict[str, str]
 ) -> None:
     calls: list[httpx.Request] = []
 
@@ -70,7 +71,7 @@ async def test_runtime에서_실제_조회_어댑터로_권한_정보를_전달�
             external=transport(),
             knowledge=HttpProjectKnowledge(client, "test"),
         )
-        tool = build(deps, 4000)
+        tool = build(deps, RENDERING)
         properties = cast(type[BaseModel], tool.tool_call_schema).model_json_schema()["properties"]
         assert (
             "requested_by" not in properties
@@ -101,7 +102,7 @@ async def test_선택_프로젝트_밖으로_조회하지_않습니다(projects:
                 external=transport(),
                 knowledge=HttpProjectKnowledge(client, "test"),
             ),
-            4000,
+            RENDERING,
         )
         text = await tool.ainvoke({"project_id": PROJECT, "runtime": runtime(projects)})
     assert text == "PROJECT_NOT_SELECTED" and not calls
@@ -113,7 +114,10 @@ async def test_선택_프로젝트_밖으로_조회하지_않습니다(projects:
     [(build_list, {}), (build_detail, {"item_id": ITEM}), (build_summary, {})],
 )
 async def test_제공자_거절은_실패_artifact로_반환합니다(
-    status: int, code: str, build: Callable[[ToolDeps, int], BaseTool], args: dict[str, str]
+    status: int,
+    code: str,
+    build: Callable[[ToolDeps, RenderingLimits], BaseTool],
+    args: dict[str, str],
 ) -> None:
     async with httpx.AsyncClient(
         base_url="https://server",
@@ -125,7 +129,7 @@ async def test_제공자_거절은_실패_artifact로_반환합니다(
                 external=transport(),
                 knowledge=HttpProjectKnowledge(client, "test"),
             ),
-            4000,
+            RENDERING,
         )
         message = await tool.ainvoke(
             {
@@ -155,7 +159,7 @@ async def test_상세_생략과_after를_함께_요청하면_HTTP_전에_실패�
                 external=transport(),
                 knowledge=HttpProjectKnowledge(client, "test"),
             ),
-            4000,
+            RENDERING,
         )
         text = await tool.ainvoke(
             {

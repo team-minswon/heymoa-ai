@@ -25,8 +25,8 @@ class KnowledgePage:
 @dataclass(frozen=True, slots=True)
 class KnowledgeItemsRead:
     project_id: Tsid
-    approval_version: int | None = None
-    page: KnowledgePage = KnowledgePage()
+    approval_version: int | None
+    page: KnowledgePage
 
     def __post_init__(self) -> None:
         _require_version(self.approval_version, (self.page,))
@@ -36,9 +36,9 @@ class KnowledgeItemsRead:
 class KnowledgeItemRead:
     project_id: Tsid
     item_id: Tsid
-    approval_version: int | None = None
-    relations: KnowledgePage | None = KnowledgePage()
-    evidence: KnowledgePage | None = KnowledgePage()
+    approval_version: int | None
+    relations: KnowledgePage | None
+    evidence: KnowledgePage | None
 
     def __post_init__(self) -> None:
         _require_version(self.approval_version, (self.relations, self.evidence))

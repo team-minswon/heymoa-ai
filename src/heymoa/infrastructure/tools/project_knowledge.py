@@ -22,8 +22,10 @@ from heymoa.infrastructure.tools.catalog import ToolDeps
 from heymoa.infrastructure.tools.result import ToolResult, failed_with, succeeded_with
 from heymoa.infrastructure.tools.spec import ToolSpec
 
+__all__ = ["build_detail", "build_list", "build_summary", "reader_for", "tool_specs"]
 
-def build_list(deps: ToolDeps, budget: int) -> BaseTool:
+
+def build_list(deps: ToolDeps, limits: RenderingLimits) -> BaseTool:
     knowledge = _knowledge(deps)
 
     @tool("project_knowledge_list", response_format="content_and_artifact")
@@ -32,14 +34,14 @@ def build_list(deps: ToolDeps, budget: int) -> BaseTool:
         runtime: ToolRuntime[AgentContext],
         approval_version: int | None = None,
         after_item_id: str | None = None,
-        limit: int = 50,
+        limit: int = limits.knowledge_page_items,
     ) -> tuple[str, ToolResult]:
         """선택 프로젝트의 현재 승인 항목을 읽습니다. 후속 페이지에는 반환된 approval_version과 next_after_id를 사용합니다."""
         try:
-            reader, project = _reader(runtime.context, project_id)
+            reader, project = reader_for(runtime.context, project_id)
             query = KnowledgeItemsRead(project, approval_version, _page(after_item_id, limit))
             result = await knowledge.read_items(reader, query)
-            return succeeded_with(render_items(result, budget))
+            return succeeded_with(render_items(result, limits.tool_result_chars))
         except KnowledgeReadError as error:
             return failed_with(error.code)
         except ValueError:
@@ -48,7 +50,7 @@ def build_list(deps: ToolDeps, budget: int) -> BaseTool:
     return read_items
 
 
-def build_detail(deps: ToolDeps, budget: int) -> BaseTool:
+def build_detail(deps: ToolDeps, limits: RenderingLimits) -> BaseTool:
     knowledge = _knowledge(deps)
 
     @tool("project_knowledge_detail", response_format="content_and_artifact")
@@ -59,12 +61,12 @@ def build_detail(deps: ToolDeps, budget: int) -> BaseTool:
         approval_version: int | None = None,
         after_relation_id: str | None = None,
         after_evidence_id: str | None = None,
-        relation_limit: int = 50,
-        evidence_limit: int = 50,
+        relation_limit: int = limits.knowledge_page_items,
+        evidence_limit: int = limits.knowledge_page_items,
     ) -> tuple[str, ToolResult]:
         """승인 항목과 직접 관계·전사 근거를 읽습니다. 관계와 근거는 독립 페이지이며 한쪽 limit=0은 생략입니다. 이력의 current=false를 현재 사실로 쓰지 마세요."""
         try:
-            reader, project = _reader(runtime.context, project_id)
+            reader, project = reader_for(runtime.context, project_id)
             query = KnowledgeItemRead(
                 project,
                 parse_tsid(item_id),
@@ -73,7 +75,7 @@ def build_detail(deps: ToolDeps, budget: int) -> BaseTool:
                 _optional_page(after_evidence_id, evidence_limit),
             )
             result = await knowledge.read_item(reader, query)
-            return succeeded_with(render_item(result, budget))
+            return succeeded_with(render_item(result, limits.tool_result_chars))
         except KnowledgeReadError as error:
             return failed_with(error.code)
         except ValueError:
@@ -82,7 +84,7 @@ def build_detail(deps: ToolDeps, budget: int) -> BaseTool:
     return read_item
 
 
-def build_summary(deps: ToolDeps, budget: int) -> BaseTool:
+def build_summary(deps: ToolDeps, limits: RenderingLimits) -> BaseTool:
     knowledge = _knowledge(deps)
 
     @tool("project_knowledge_summary", response_format="content_and_artifact")
@@ -91,9 +93,9 @@ def build_summary(deps: ToolDeps, budget: int) -> BaseTool:
     ) -> tuple[str, ToolResult]:
         """프로젝트 개념 요약을 읽습니다. 생성하지 않습니다. 최신 상태와 마지막 성공은 별개이며 stale=true인 요약은 현재 기준이 아닙니다."""
         try:
-            reader, project = _reader(runtime.context, project_id)
+            reader, project = reader_for(runtime.context, project_id)
             result = await knowledge.read_summary(reader, project, approval_version)
-            return succeeded_with(render_summary(result, budget))
+            return succeeded_with(render_summary(result, limits.tool_result_chars))
         except KnowledgeReadError as error:
             return failed_with(error.code)
         except ValueError:
@@ -102,7 +104,8 @@ def build_summary(deps: ToolDeps, budget: int) -> BaseTool:
     return read_summary
 
 
-def _reader(context: AgentContext, project_id: str) -> tuple[KnowledgeReader, Tsid]:
+def reader_for(context: AgentContext, project_id: str) -> tuple[KnowledgeReader, Tsid]:
+    """턴의 조회 주체와 선택 프로젝트입니다. 선택 밖 프로젝트는 서버에 묻지 않고 여기서 끝냅니다."""
     if project_id not in context.turn.project_ids:
         raise KnowledgeReadError(KnowledgeReadFailure.PROJECT_NOT_SELECTED)
     return KnowledgeReader(
@@ -136,7 +139,7 @@ def tool_specs(limits: RenderingLimits) -> tuple[ToolSpec, ...]:
             "project.knowledge",
             "read",
             None,
-            lambda deps: build_list(deps, budget),
+            lambda deps: build_list(deps, limits),
             budget,
             summarize=lambda _: "프로젝트 승인 항목 읽기",
         ),
@@ -145,7 +148,7 @@ def tool_specs(limits: RenderingLimits) -> tuple[ToolSpec, ...]:
             "project.knowledge",
             "read",
             None,
-            lambda deps: build_detail(deps, budget),
+            lambda deps: build_detail(deps, limits),
             budget,
             summarize=lambda _: "승인 관계와 근거 읽기",
         ),
@@ -154,7 +157,7 @@ def tool_specs(limits: RenderingLimits) -> tuple[ToolSpec, ...]:
             "project.knowledge",
             "read",
             None,
-            lambda deps: build_summary(deps, budget),
+            lambda deps: build_summary(deps, limits),
             budget,
             summarize=lambda _: "프로젝트 개념 요약 읽기",
         ),

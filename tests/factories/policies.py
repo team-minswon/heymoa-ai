@@ -68,6 +68,7 @@ LIMITS = {
         "summary_chars": 4000,
         "tool_result_chars": 4000,
         "search_hits": 10,
+        "knowledge_page_items": 50,
     },
 }
 
