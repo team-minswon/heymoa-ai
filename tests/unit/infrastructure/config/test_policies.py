@@ -273,3 +273,11 @@ def test_예고_문장은_한_문장이고_길이는_정책이_자른다() -> No
         name for name in NARRATION_PROMPTS if "한 문장" not in policies.prompt_fallbacks[name]
     ]
     assert (missing, policies.chat.limits.rendering.narration_chars > 0) == ([], True)
+
+
+def test_분석_셋의_system_prompt_는_바이트_단위로_같다() -> None:
+    """갈라지면 `[system][전사]` 공유 프리픽스가 끊겨 전사가 세 번 풀가격으로 나갑니다.
+    섹션마다 다른 말은 `sections.yml` 의 instruction 에 둡니다."""
+    prompts = load_policies().prompt_fallbacks
+    bodies = {prompts[name] for name in prompts if name.startswith("analysis/")}
+    assert len(bodies) == 1

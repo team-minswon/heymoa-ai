@@ -10,6 +10,7 @@
 
 import asyncio
 import logging
+import re
 from typing import Any
 
 from langchain_core.exceptions import OutputParserException
@@ -246,7 +247,11 @@ def _resolve_references(
         overflowed += len(unique) - len(capped)
         adopted = _adopted_candidates(item.source_candidates, context)
         unmatched += len(item.source_candidates) - len(adopted)
-        items.append(MeetingItem(content=item.content, evidence=capped, source_candidates=adopted))
+        items.append(
+            MeetingItem(
+                content=_plain_line(item.content), evidence=capped, source_candidates=adopted
+            )
+        )
     context.metrics.count_dropped(unknown, duplicated, overflowed)
     excess = len(parsed.items) - len(kept)
     if unknown or duplicated or overflowed or excess or unmatched:
@@ -262,6 +267,16 @@ def _resolve_references(
             unmatched,
         )
     return tuple(items)
+
+
+_LINE_MARKUP = re.compile(r"^\s*(?:#+\s*|[-*•]\s+|\d+[.)]\s+)")
+"""항목 앞에 붙는 목록 기호·번호·제목 표시입니다. 화면이 목록을 따로 그리므로 여기서 벗깁니다."""
+
+
+def _plain_line(content: str) -> str:
+    """항목 본문을 기호 없는 한 줄로 만듭니다. 모델에게 형식을 시키는 대신 코드가 맞춥니다."""
+    lines = [_LINE_MARKUP.sub("", line).strip() for line in content.splitlines()]
+    return " ".join(line for line in lines if line)
 
 
 def _adopted_candidates(

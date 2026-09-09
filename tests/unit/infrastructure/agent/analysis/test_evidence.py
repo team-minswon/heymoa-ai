@@ -72,6 +72,21 @@ async def test_줄_번호가_세그먼트_id가_된다() -> None:
     assert items[0].evidence == ("01JSEGA", "01JSEGB")
 
 
+@pytest.mark.parametrize(
+    "raw,expected",
+    [
+        ("- **결정** 롤백 기준 확정", "**결정** 롤백 기준 확정"),
+        ("## 결제 실패율 4% 롤백 기준 확정", "결제 실패율 4% 롤백 기준 확정"),
+        ("1. 첫 줄\n2. 둘째 줄", "첫 줄 둘째 줄"),
+    ],
+)
+async def test_항목_본문의_목록_기호와_제목은_코드가_벗긴다(raw: str, expected: str) -> None:
+    """화면이 목록을 따로 그립니다. 형식을 모델에게 시키는 대신 여기서 맞춥니다."""
+    items = await _items(reply(raw, evidence=[1]))
+
+    assert items[0].content == expected
+
+
 async def test_표에_없는_번호는_버린다() -> None:
     """모델이 전사에 없는 줄을 지어냅니다. 그대로 보내면 server의 FK에서 터집니다."""
     items = await _items(reply("결제 실패율이 올랐다", evidence=[1, 9]))
