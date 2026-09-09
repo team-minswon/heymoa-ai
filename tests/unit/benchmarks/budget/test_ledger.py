@@ -7,7 +7,7 @@ from benchmarks.budget.ledger import BudgetExceededError, BudgetLedger
 
 
 def _ledger() -> BudgetLedger:
-    return BudgetLedger(total_usd=Decimal("10.00"), max_rounds=2)
+    return BudgetLedger(total_usd=Decimal("10.00"), max_experiments=2)
 
 
 def test_자리를_잡으면_예약에_남는다() -> None:
@@ -36,7 +36,7 @@ def test_총액을_넘는_예약은_거부한다() -> None:
         ledger.reserve("v002", Decimal("5.00"))
 
 
-def test_회차_수를_넘으면_거부한다() -> None:
+def test_실험_수를_넘으면_거부한다() -> None:
     ledger = _ledger()
     ledger.reserve("v001", Decimal("1.00"))
     ledger.reserve("v002", Decimal("1.00"))
@@ -68,10 +68,12 @@ def test_쓰고_되읽으면_예약이_남는다(tmp_path: Path) -> None:
     ledger = _ledger()
     ledger.reserve("v001", Decimal("3.00"))
     ledger.write(tmp_path / "ledger.json")
-    read = BudgetLedger.read(tmp_path / "ledger.json", total_usd=Decimal("10.00"), max_rounds=2)
+    read = BudgetLedger.read(
+        tmp_path / "ledger.json", total_usd=Decimal("10.00"), max_experiments=2
+    )
     assert read.reserved_usd == Decimal("3.00")
 
 
 def test_원장이_없으면_빈_원장이다(tmp_path: Path) -> None:
-    read = BudgetLedger.read(tmp_path / "없다.json", total_usd=Decimal("10.00"), max_rounds=2)
+    read = BudgetLedger.read(tmp_path / "없다.json", total_usd=Decimal("10.00"), max_experiments=2)
     assert read.reserved_usd == Decimal(0)

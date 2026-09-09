@@ -15,7 +15,7 @@ SESSIONS = load_sessions(load_card("synthetic-meetings-2", root=DATASETS), root=
 @pytest.fixture
 def registry() -> ModelRegistry:
     """조립이 클라이언트를 만들 수 있게만 합니다. 이 키로 나가는 요청은 없습니다 —
-    회차에서는 카세트 레지스트리가 이 자리에 들어와 응답을 디스크에서 읽습니다."""
+    실험에서는 카세트 레지스트리가 이 자리에 들어와 응답을 디스크에서 읽습니다."""
     return ModelRegistry(
         "benchmark", "http://gateway.benchmark", timeout_seconds=1.0, providers=("openai",)
     )

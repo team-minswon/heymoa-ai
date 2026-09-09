@@ -2,7 +2,7 @@
 
 **네 항입니다.** 캐시 읽은 만큼을 입력에서 빼고, 읽기는 캐시 단가로, 쓰기는 입력의 배수로,
 거기에 출력을 더합니다. 한 항으로 뭉개면 캐시가 얼마나 걸렸는지가 비용에서 사라지고, 그러면
-프롬프트를 흔든 팔이 왜 비싸졌는지 말할 수 없습니다.
+프롬프트를 바꾼 조건이 왜 비싸졌는지 말할 수 없습니다.
 """
 
 import hashlib
@@ -20,7 +20,7 @@ _PER_MILLION = Decimal(1_000_000)
 
 
 class UnknownModelError(LookupError):
-    """단가표에 없는 모델입니다. **0 으로 세지 않습니다** — 공짜로 보이는 회차가 생깁니다."""
+    """단가표에 없는 모델입니다. **0 으로 세지 않습니다** — 공짜로 보이는 실험이 생깁니다."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -58,7 +58,7 @@ class Pricing:
     currency: str
     rates: dict[str, ModelRate]
     fingerprint: str
-    """단가 파일의 판입니다. 회차 기록이 이 값으로 어느 표를 썼는지 답합니다."""
+    """단가 파일이 무엇이었는지입니다. 실험 기록이 이 값으로 어느 단가표를 썼는지 답합니다."""
 
     def cost_of(self, model: str, usage: GatewayUsage) -> Decimal:
         """그 모델로 부른 호출의 값입니다.

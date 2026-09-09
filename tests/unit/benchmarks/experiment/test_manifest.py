@@ -3,32 +3,32 @@ from pathlib import Path
 
 import yaml
 
-from benchmarks.rounds.definition import Round
-from benchmarks.rounds.manifest import RoundManifest, Tokens, policy_hash, prompt_hashes
-from benchmarks.rounds.recording import RoundDirectory, folder_name
+from benchmarks.experiment.definition import Experiment
+from benchmarks.experiment.manifest import ExperimentRecord, Tokens, policy_hash, prompt_hashes
+from benchmarks.experiment.recording import ExperimentFolder, folder_name
 from heymoa.infrastructure.policies.loading import load_policies
 from tests.paths import ROOT
 
-EXAMPLE = ROOT / "benchmarks" / "rounds" / "examples" / "v001-analysis-prompt.yaml"
-ROUND = Round.model_validate(yaml.safe_load(EXAMPLE.read_text(encoding="utf-8")))
+EXAMPLE = ROOT / "benchmarks" / "experiment" / "examples" / "v001-analysis-prompt.yaml"
+ROUND = Experiment.model_validate(yaml.safe_load(EXAMPLE.read_text(encoding="utf-8")))
 
 
-def _manifest(**overrides: object) -> RoundManifest:
+def _manifest(**overrides: object) -> ExperimentRecord:
     base = {
         "run": ROUND.name,
         "workflow": ROUND.workflow.value,
-        "axis": ROUND.axis.value,
+        "variable": ROUND.variable.value,
         "dataset": ROUND.dataset,
         "mode": ROUND.mode.value,
         "expected": 2,
     }
-    return RoundManifest(**(base | overrides))  # type: ignore[arg-type]
+    return ExperimentRecord(**(base | overrides))  # type: ignore[arg-type]
 
 
 def test_쓰고_되읽으면_같다(tmp_path: Path) -> None:
     written = _manifest(actual=2, finished_at="2026-01-01T00:00:00+00:00")
     written.write(tmp_path)
-    assert RoundManifest.read(tmp_path) == written
+    assert ExperimentRecord.read(tmp_path) == written
 
 
 def test_기대만큼_나오고_끝나야_통과다() -> None:
@@ -50,7 +50,7 @@ def test_실패가_있으면_통과가_아니다() -> None:
 def test_토큰_다섯을_갈라_담는다(tmp_path: Path) -> None:
     written = _manifest(tokens=Tokens(input=100, cache_read=40, output=20))
     written.write(tmp_path)
-    assert RoundManifest.read(tmp_path).tokens.cache_read == 40
+    assert ExperimentRecord.read(tmp_path).tokens.cache_read == 40
 
 
 def test_실비를_모르면_비워_둔다() -> None:
@@ -71,7 +71,7 @@ def test_디렉터리_이름에_날짜와_자리가_있다() -> None:
 
 
 def test_정의를_스냅숏으로_남긴다(tmp_path: Path) -> None:
-    directory = RoundDirectory(tmp_path)
+    directory = ExperimentFolder(tmp_path)
     directory.open(ROUND)
     assert (
         yaml.safe_load((tmp_path / "definition.yaml").read_text(encoding="utf-8"))["name"]
@@ -80,12 +80,12 @@ def test_정의를_스냅숏으로_남긴다(tmp_path: Path) -> None:
 
 
 def test_실패한_케이스도_한_줄을_남긴다(tmp_path: Path) -> None:
-    directory = RoundDirectory(tmp_path)
+    directory = ExperimentFolder(tmp_path)
     directory.open(ROUND)
     directory.record({"case": "a", "ok": True})
     directory.record({"case": "b", "ok": False, "error": "터짐"})
     assert len(directory.rows()) == 2
 
 
-def test_회차마다_카세트를_갈라_담는다(tmp_path: Path) -> None:
-    assert RoundDirectory(tmp_path).cassettes == tmp_path / "cassette"
+def test_실험마다_카세트를_갈라_담는다(tmp_path: Path) -> None:
+    assert ExperimentFolder(tmp_path).cassettes == tmp_path / "cassette"

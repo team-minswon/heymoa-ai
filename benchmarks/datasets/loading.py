@@ -1,8 +1,8 @@
 """데이터셋을 읽습니다. 무엇을 읽었는지 함께 돌려줍니다.
 
 본문(`store/`)은 커밋하지 않으므로 없는 기계가 있습니다. 그때는 샘플로 물러서되 **무엇을
-읽었는지 회차 기록에 남깁니다** — 표본이 둘이면 같은 회차 이름으로 다른 것을 잰 것이 되고,
-그것을 모르면 두 회차를 나란히 놓게 됩니다.
+읽었는지 실험 기록에 남깁니다** — 표본이 둘이면 같은 실험 이름으로 다른 것을 잰 것이 되고,
+그것을 모르면 두 실험을 나란히 놓게 됩니다.
 """
 
 import json
@@ -38,7 +38,9 @@ class TranscriptSession(BaseModel):
 
     session_id: str = Field(min_length=1)
     dataset: str = Field(min_length=1)
-    meeting_type: str = Field(description="팀 회의·멘토링처럼 회의의 종류입니다. 슬라이스 축입니다")
+    meeting_type: str = Field(
+        description="팀 회의·멘토링처럼 회의의 종류입니다. 결과를 이 값으로 나눠 봅니다"
+    )
     speaker_state: SpeakerState
     """화자 정보가 얼마나 실렸는지입니다. **발화를 보고 유도하지 않습니다** — 데이터가
     말해 줍니다. 문자열로 판정하면 「화자」로 시작하는 실명에서 틀립니다."""
@@ -84,7 +86,7 @@ def _from_samples(folder: Path) -> Iterator[TranscriptSession]:
 
 
 def _from_store(folder: Path) -> Iterator[TranscriptSession]:
-    # 무거운 import 라 본문을 읽는 회차에서만 냅니다.
+    # 무거운 import 라 본문을 읽는 실험에서만 냅니다.
     import pyarrow.parquet as parquet
 
     sessions = parquet.read_table(folder / "sessions.parquet").to_pylist()

@@ -2,7 +2,7 @@
 # 적습니다 — 어제 파일의 날짜만 고치면 확인하지 않은 가격으로 과금하는 것과 같습니다.
 #
 # 이 값은 heymoa-ontology 의 2026-08-26 스냅숏에서 가져왔고 우리가 다시 확인하지
-# 않았습니다. 유료 회차를 처음 띄우기 전에 출처를 열어 대조합니다.
+# 않았습니다. 유료 실험을 처음 띄우기 전에 출처를 열어 대조합니다.
 as_of: '2026-08-26'
 source_url: https://developers.openai.com/api/docs/models/gpt-5.6-luna
 currency: USD

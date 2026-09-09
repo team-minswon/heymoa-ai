@@ -2,7 +2,7 @@
 
 **제품 스키마로 만듭니다.** 사전을 손으로 쌓으면 계약이 바뀔 때 목이 조용히 낡고, 그때
 실험은 통과하는데 배포는 죽습니다. 여기서 pydantic 을 통과시키면 계약을 어긴 응답이
-회차에 들어오지 않습니다.
+실험에 들어오지 않습니다.
 """
 
 from pydantic import BaseModel
@@ -38,7 +38,7 @@ def snapshot_body(
     """분류기가 한 번 볼 구간입니다.
 
     배치는 요청 구간 그대로이고 앞 맥락은 `context_from_sequence` 부터 배치 직전까지입니다.
-    서버가 그렇게 답하므로 어댑터가 그 일치를 검사합니다 — 여기서 어긋나면 회차가 아니라
+    서버가 그렇게 답하므로 어댑터가 그 일치를 검사합니다 — 여기서 어긋나면 실험이 아니라
     목이 틀린 것입니다.
     """
     lines = {line.sequence: line.text for line in session.utterances}

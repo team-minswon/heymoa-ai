@@ -1,9 +1,9 @@
-"""회차 하나가 어떤 조건에서 돌았는지입니다.
+"""실험 하나가 어떤 조건에서 돌았는지입니다.
 
 **이것이 없으면 기록은 숫자 묶음일 뿐입니다.** 어느 코드로 어느 프롬프트와 정책을 써서 어느
-데이터를 먹였는지가 여기 없으면, 두 회차를 나란히 놓을 때 무엇이 달랐는지 말할 수 없습니다.
+데이터를 먹였는지가 여기 없으면, 두 실험을 나란히 놓을 때 무엇이 달랐는지 말할 수 없습니다.
 
-JSON 키는 ontology 회차와 대조해야 하므로 그쪽 이름을 유지합니다. 회차를 코드에서는 `Round`
+JSON 키는 ontology 실험과 대조해야 하므로 그쪽 이름을 유지합니다. 실험을 코드에서는 `Experiment`
 라 부르지만 파일에서는 `run` 입니다 — 제품에서 `run` 은 시도라 코드 어휘가 겹칩니다.
 """
 
@@ -22,7 +22,7 @@ import yaml
 from heymoa.infrastructure.policies.loading import MANIFEST_FILE, Manifest
 
 __all__ = [
-    "RoundManifest",
+    "ExperimentRecord",
     "Tokens",
     "code_revision",
     "now",
@@ -35,7 +35,7 @@ _POLICY_PACKAGE = "heymoa.infrastructure.policies"
 
 @dataclass(frozen=True, slots=True)
 class Tokens:
-    """회차가 쓴 토큰입니다. 다섯을 갈라 둡니다 — 캐시를 뭉개면 비용을 못 가릅니다."""
+    """실험이 쓴 토큰입니다. 다섯을 갈라 둡니다 — 캐시를 뭉개면 비용을 못 가릅니다."""
 
     input: int = 0
     cache_read: int = 0
@@ -45,12 +45,12 @@ class Tokens:
 
 
 @dataclass
-class RoundManifest:
-    """회차의 실행 기록입니다."""
+class ExperimentRecord:
+    """실험의 실행 기록입니다."""
 
     run: str
     workflow: str
-    axis: str
+    variable: str
     dataset: str
     mode: str
     expected: int
@@ -58,13 +58,13 @@ class RoundManifest:
     code_rev: str = ""
     code_dirty: bool = False
     dataset_origin: str = ""
-    """본문에서 읽었나 샘플로 물러섰나입니다. 같은 이름으로 다른 표본을 잰 회차를 가릅니다."""
+    """본문에서 읽었나 샘플로 물러섰나입니다. 같은 이름으로 다른 표본을 잰 실험을 가릅니다."""
 
     prompt_hash: dict[str, str] = field(default_factory=dict)
     policy_hash: str = ""
     cassette_hash: str = ""
     pricing_hash: str = ""
-    arms: dict[str, dict[str, object]] = field(default_factory=dict)
+    conditions: dict[str, dict[str, object]] = field(default_factory=dict)
 
     actual: int = 0
     failed: int = 0
@@ -94,15 +94,15 @@ class RoundManifest:
         return target
 
     @classmethod
-    def read(cls, folder: Path) -> "RoundManifest":
-        """마감한 회차를 되읽습니다. 계산 필드는 다시 셉니다."""
+    def read(cls, folder: Path) -> "ExperimentRecord":
+        """마감한 실험을 되읽습니다. 계산 필드는 다시 셉니다."""
         saved = json.loads((folder / "manifest.json").read_text(encoding="utf-8"))
         saved.pop("ok", None)
         return cls(**(saved | {"tokens": Tokens(**saved["tokens"])}))
 
 
 def code_revision(repo: Path) -> tuple[str, bool]:
-    """지금 코드의 판과 트리가 더러운지입니다."""
+    """지금 코드가 어느 커밋이고 트리가 더러운지입니다."""
     git = shutil.which("git")
     if git is None:
         return ("", True)
@@ -116,17 +116,17 @@ def code_revision(repo: Path) -> tuple[str, bool]:
 
 
 def prompt_hashes(fallbacks: Mapping[str, str]) -> dict[str, str]:
-    """프롬프트의 판입니다. 키마다 따로 둡니다 — 하나만 고쳤을 때 그것이 보입니다."""
+    """프롬프트이 무엇이었는지입니다. 키마다 따로 둡니다 — 하나만 고쳤을 때 그것이 보입니다."""
     return {
         name: hashlib.sha256(text.encode()).hexdigest() for name, text in sorted(fallbacks.items())
     }
 
 
 def policy_hash() -> str:
-    """정책 파일 전부의 판입니다.
+    """정책 파일 전부이 무엇이었는지입니다.
 
     **파일 이름을 여기 나열하지 않습니다.** manifest 가 무엇을 읽는지 이미 알고 있고, 자리가
-    늘 때마다 이 함수를 고쳐야 한다면 어느 날 하나가 빠진 채로 회차가 돕니다.
+    늘 때마다 이 함수를 고쳐야 한다면 어느 날 하나가 빠진 채로 실험이 돕니다.
     """
     package = resources.files(_POLICY_PACKAGE)
     digest = hashlib.sha256()

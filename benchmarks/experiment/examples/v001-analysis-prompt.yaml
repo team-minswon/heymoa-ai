@@ -1,17 +1,18 @@
-# 회차 하나 = 이 파일 한 장입니다. 판정선을 결과 보기 전에 적습니다.
+# 실험 하나 = 이 파일 한 장입니다. 판정 기준을 결과 보기 전에 적습니다.
 name: v001-analysis-prompt
+kind: comparison
 workflow: analysis
-axis: prompt
+variable: prompt
 dataset: synthetic-meetings-2
 mode: replay
 
-arms:
+conditions:
   - name: baseline
   - name: candidate
     overrides:
       analysis.sections.overview.effort: low
 
-prereg:
+criteria:
   question: 개요 섹션의 강도를 낮추면 항목이 덜 뽑히는가
   metric: 채택률
   unit: 항목
