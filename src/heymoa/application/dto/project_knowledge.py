@@ -8,7 +8,7 @@ from heymoa.application.dto.project_analysis.input import (
 from heymoa.application.identifiers.tsid import Tsid
 
 # APP-462의 한 번 읽기 계약 상한입니다.
-_MAX_PAGE_SIZE = 100
+MAX_PAGE_SIZE = 100
 
 
 @dataclass(frozen=True, slots=True)
@@ -17,7 +17,7 @@ class KnowledgePage:
     limit: int = 50
 
     def __post_init__(self) -> None:
-        if not 1 <= self.limit <= _MAX_PAGE_SIZE:
+        if not 1 <= self.limit <= MAX_PAGE_SIZE:
             raise ValueError("지식 읽기 크기는 1~100이어야 합니다")
 
 

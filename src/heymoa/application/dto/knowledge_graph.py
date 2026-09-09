@@ -1,0 +1,116 @@
+from collections.abc import Hashable, Iterable
+from dataclasses import dataclass
+
+from heymoa.application.dto.project_analysis.input import (
+    ApprovedItem,
+    ApprovedReference,
+    ApprovedRelation,
+)
+from heymoa.application.dto.project_knowledge import KnowledgePage
+from heymoa.application.identifiers.tsid import Tsid
+from heymoa.domain.value_objects.knowledge_graph import TraversalDirection, TraversalOutcome
+
+__all__ = ["FrontierExpansion", "FrontierRead", "GraphTraversal", "TraversalResult"]
+
+
+@dataclass(frozen=True, slots=True)
+class GraphTraversal:
+    """시작 항목에서 한 승인 버전을 여러 단계 읽어 달라는 요청입니다."""
+
+    project_id: Tsid
+    approval_version: int
+    start: tuple[ApprovedReference, ...]
+    direction: TraversalDirection
+    depth: int
+
+    def __post_init__(self) -> None:
+        _require_version(self.approval_version)
+        _require_frontier(self.start)
+        if self.depth < 1:
+            raise ValueError("탐색 깊이는 양수여야 합니다")
+
+
+@dataclass(frozen=True, slots=True)
+class FrontierRead:
+    """frontier 항목 묶음의 직접 관계와 양 끝점을 한 번에 읽는 요청입니다."""
+
+    project_id: Tsid
+    approval_version: int
+    frontier: tuple[ApprovedReference, ...]
+    direction: TraversalDirection
+    page: KnowledgePage
+
+    def __post_init__(self) -> None:
+        _require_version(self.approval_version)
+        _require_frontier(self.frontier)
+
+
+@dataclass(frozen=True, slots=True)
+class FrontierExpansion:
+    """읽은 승인 버전과 관계, 관계가 가리키는 양 끝점 항목입니다. `after` 가 있으면 페이지가 남았습니다."""
+
+    approval_version: int
+    relations: tuple[ApprovedRelation, ...]
+    endpoints: tuple[ApprovedItem, ...]
+    after: Tsid | None = None
+
+    def __post_init__(self) -> None:
+        _require_version(self.approval_version)
+        _require_graph(self.relations, self.endpoints)
+
+
+@dataclass(frozen=True, slots=True)
+class TraversalResult:
+    """읽은 항목과 원래 방향의 관계 집합입니다. 경로는 여기서 실제 관계로 복원합니다.
+
+    `reads` 와 `depth` 는 답변에 쓰이지 않고 관측이 그립니다 — 어느 상한에 잘렸는지는
+    `outcome` 이, 얼마나 읽고 멈췄는지는 이 둘이 말합니다.
+    """
+
+    approval_version: int
+    outcome: TraversalOutcome
+    items: tuple[ApprovedItem, ...]
+    relations: tuple[ApprovedRelation, ...]
+    unread: tuple[ApprovedReference, ...]
+    reads: int
+    depth: int
+
+    def __post_init__(self) -> None:
+        _require_version(self.approval_version)
+        _require_graph(self.relations, self.items)
+        _require_unique(self.unread, "읽지 못한 frontier")
+        if self.outcome.is_partial != bool(self.unread):
+            raise ValueError("부분 결과에만 읽지 못한 frontier 가 남습니다")
+        if self.outcome is TraversalOutcome.NO_RELATIONS and self.relations:
+            raise ValueError("관계가 있으면 빈 관계로 끝난 것이 아닙니다")
+        if min(self.reads, self.depth) < 0:
+            raise ValueError("조회 횟수와 도달 깊이는 음수일 수 없습니다")
+
+
+def _require_version(version: int) -> None:
+    if version < 0:
+        raise ValueError("승인 버전은 음수일 수 없습니다")
+
+
+def _require_frontier(frontier: tuple[ApprovedReference, ...]) -> None:
+    if not frontier:
+        raise ValueError("읽을 항목이 하나도 없습니다")
+    _require_unique(frontier, "읽을 항목")
+
+
+def _require_graph(
+    relations: tuple[ApprovedRelation, ...], items: tuple[ApprovedItem, ...]
+) -> None:
+    _require_unique((relation.id for relation in relations), "관계 ID")
+    references = {item.reference for item in items}
+    if len(references) != len(items):
+        raise ValueError("항목 ID/revision 이 중복되었습니다")
+    for relation in relations:
+        if not {relation.source, relation.target} <= references:
+            raise ValueError("관계의 끝점이 항목 집합에 없습니다")
+
+
+def _require_unique(values: Iterable[Hashable], what: str) -> None:
+    listed = list(values)
+    if len(listed) != len(set(listed)):
+        raise ValueError(f"{what}이 중복되었습니다")
