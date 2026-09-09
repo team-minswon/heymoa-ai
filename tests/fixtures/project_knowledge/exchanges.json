@@ -1,0 +1,61 @@
+{
+  "serverProductCommit": "e292fc4f",
+  "docsContractCommit": "a62eaa4",
+  "source": "ProjectKnowledgeControllerApiTest: real Spring HTTP and PostgreSQL; synthetic persisted facts; no live AI generation",
+  "exchanges": [
+    {
+      "name": "detail-evidence-only",
+      "request": "detail-evidence-only.request.json",
+      "response": "detail-evidence-only.response.json",
+      "responseSha256": "a9e6a1995ca384d7de5a772248c29749098a7ab5094b2dce28b4fbb75b51ee14",
+      "requestBody": "{\n  \"method\" : \"GET\",\n  \"path\" : \"/internal/v1/projects/0RJAPVVWSKW5P/knowledge/items/0RJAPVW01KW4K\",\n  \"query\" : {\n    \"workspaceId\" : \"0RJAPVVP5KW0K\",\n    \"requestedBy\" : \"0RJAPVVVSKW3S\",\n    \"approvalVersion\" : \"1\",\n    \"afterEvidenceId\" : \"0RJAPVVYSKW0Z\",\n    \"relationLimit\" : \"0\"\n  },\n  \"rawQuery\" : \"workspaceId=0RJAPVVP5KW0K&requestedBy=0RJAPVVVSKW3S&approvalVersion=1&afterEvidenceId=0RJAPVVYSKW0Z&relationLimit=0\",\n  \"status\" : 200\n}",
+      "responseBody": "{\"success\":true,\"data\":{\"approvalVersion\":1,\"item\":{\"reference\":{\"itemId\":\"0RJAPVW01KW4K\",\"revision\":1,\"type\":\"APPROVED\"},\"kind\":\"DECISION\",\"content\":\"승인\",\"current\":true,\"taskStatus\":null,\"assigneeText\":null,\"dueText\":null,\"evidence\":[\"0RJAPVVYSKW0Z\"]},\"relations\":null,\"evidence\":{\"items\":[{\"id\":\"0RJAPVVZHKW0K\",\"noteId\":\"0RJAPVVX9KW4V\",\"segmentId\":\"0RJAPVVZ9KW7W\",\"text\":\"근거 2\",\"originalProposalRef\":null},{\"id\":\"0RJAPVVZSKW7P\",\"noteId\":\"0RJAPVVX9KW4V\",\"segmentId\":\"0RJAPVVZNKW1M\",\"text\":\"근거 3\",\"originalProposalRef\":null}],\"hasMore\":false,\"nextAfterId\":null}},\"error\":null}",
+      "requestSha256": "93454d65aaa547c0eee278969f6a2834cff74b46d58f374d03cde75d78b9fa35"
+    },
+    {
+      "name": "detail-first",
+      "request": "detail-first.request.json",
+      "response": "detail-first.response.json",
+      "responseSha256": "ae450555c8e69b9cdd8d02f4f6ec1b711fb64a08631a831d6ca6ab5d56b8ef59",
+      "requestBody": "{\n  \"method\" : \"GET\",\n  \"path\" : \"/internal/v1/projects/0RJAPVVWSKW5P/knowledge/items/0RJAPVW01KW4K\",\n  \"query\" : {\n    \"workspaceId\" : \"0RJAPVVP5KW0K\",\n    \"requestedBy\" : \"0RJAPVVVSKW3S\",\n    \"relationLimit\" : \"1\",\n    \"evidenceLimit\" : \"1\"\n  },\n  \"rawQuery\" : \"workspaceId=0RJAPVVP5KW0K&requestedBy=0RJAPVVVSKW3S&relationLimit=1&evidenceLimit=1\",\n  \"status\" : 200\n}",
+      "responseBody": "{\"success\":true,\"data\":{\"approvalVersion\":1,\"item\":{\"reference\":{\"itemId\":\"0RJAPVW01KW4K\",\"revision\":1,\"type\":\"APPROVED\"},\"kind\":\"DECISION\",\"content\":\"승인\",\"current\":true,\"taskStatus\":null,\"assigneeText\":null,\"dueText\":null,\"evidence\":[\"0RJAPVVYSKW0Z\"]},\"relations\":{\"items\":[{\"id\":\"0RJAPVW1XKW2X\",\"source\":{\"itemId\":\"0RJAPVW01KW4K\",\"revision\":1,\"type\":\"APPROVED\"},\"target\":{\"itemId\":\"0RJAPVW1NKW7R\",\"revision\":1,\"type\":\"APPROVED\"},\"kind\":\"NEW_KIND\",\"label\":\"당시 이름\",\"definitionVersion\":4,\"reason\":\"관계 이유\",\"conditions\":\"승인 조건\",\"current\":true,\"evidence\":[\"0RJAPVVZHKW0K\"]}],\"hasMore\":true,\"nextAfterId\":\"0RJAPVW1XKW2X\"},\"evidence\":{\"items\":[{\"id\":\"0RJAPVVYSKW0Z\",\"noteId\":\"0RJAPVVX9KW4V\",\"segmentId\":\"0RJAPVVYDKW6Y\",\"text\":\"근거 1\",\"originalProposalRef\":null}],\"hasMore\":true,\"nextAfterId\":\"0RJAPVVYSKW0Z\"}},\"error\":null}",
+      "requestSha256": "14dcaa34c0846e2250a40c15e4d04c84f337ab0ef1f20fb41a28cc87fede2891"
+    },
+    {
+      "name": "detail-relations-only",
+      "request": "detail-relations-only.request.json",
+      "response": "detail-relations-only.response.json",
+      "responseSha256": "153c4384af03de25558e78e91b4db33f8fd24a18f596f476b56456c550443cdb",
+      "requestBody": "{\n  \"method\" : \"GET\",\n  \"path\" : \"/internal/v1/projects/0RJAPVVWSKW5P/knowledge/items/0RJAPVW01KW4K\",\n  \"query\" : {\n    \"workspaceId\" : \"0RJAPVVP5KW0K\",\n    \"requestedBy\" : \"0RJAPVVVSKW3S\",\n    \"approvalVersion\" : \"1\",\n    \"afterRelationId\" : \"0RJAPVW1XKW2X\",\n    \"evidenceLimit\" : \"0\"\n  },\n  \"rawQuery\" : \"workspaceId=0RJAPVVP5KW0K&requestedBy=0RJAPVVVSKW3S&approvalVersion=1&afterRelationId=0RJAPVW1XKW2X&evidenceLimit=0\",\n  \"status\" : 200\n}",
+      "responseBody": "{\"success\":true,\"data\":{\"approvalVersion\":1,\"item\":{\"reference\":{\"itemId\":\"0RJAPVW01KW4K\",\"revision\":1,\"type\":\"APPROVED\"},\"kind\":\"DECISION\",\"content\":\"승인\",\"current\":true,\"taskStatus\":null,\"assigneeText\":null,\"dueText\":null,\"evidence\":[\"0RJAPVVYSKW0Z\"]},\"relations\":{\"items\":[{\"id\":\"0RJAPVW39KW4Z\",\"source\":{\"itemId\":\"0RJAPVW01KW4K\",\"revision\":1,\"type\":\"APPROVED\"},\"target\":{\"itemId\":\"0RJAPVW1NKW7R\",\"revision\":1,\"type\":\"APPROVED\"},\"kind\":\"NEW_KIND\",\"label\":\"당시 이름\",\"definitionVersion\":4,\"reason\":\"관계 이유\",\"conditions\":\"승인 조건\",\"current\":false,\"evidence\":[\"0RJAPVVZSKW7P\"]}],\"hasMore\":false,\"nextAfterId\":null},\"evidence\":null},\"error\":null}",
+      "requestSha256": "d191e6128494359c2ab0be1ccb986c6969133a8220b07a337164b9ffc0de0666"
+    },
+    {
+      "name": "list-first",
+      "request": "list-first.request.json",
+      "response": "list-first.response.json",
+      "responseSha256": "59b6990faa1da05127e8f3073d269ae5bb3d68bd456e766644ec94480f32a5da",
+      "requestBody": "{\n  \"method\" : \"GET\",\n  \"path\" : \"/internal/v1/projects/0RJAPW44HKW2R/knowledge/items\",\n  \"query\" : {\n    \"workspaceId\" : \"0RJAPW43SKW1Q\",\n    \"requestedBy\" : \"0RJAPW445KW3R\",\n    \"limit\" : \"1\"\n  },\n  \"rawQuery\" : \"workspaceId=0RJAPW43SKW1Q&requestedBy=0RJAPW445KW3R&limit=1\",\n  \"status\" : 200\n}",
+      "responseBody": "{\"success\":true,\"data\":{\"approvalVersion\":1,\"items\":[{\"reference\":{\"itemId\":\"0RJAPW44XKW0V\",\"revision\":1,\"type\":\"APPROVED\"},\"kind\":\"DECISION\",\"content\":\"승인 1\",\"current\":true,\"taskStatus\":null,\"assigneeText\":null,\"dueText\":null,\"evidence\":[]}],\"hasMore\":true,\"nextAfterId\":\"0RJAPW44XKW0V\"},\"error\":null}",
+      "requestSha256": "930b09f1bdc29fff5fa8967da6c7f8db17585c887d223914991753721e3d6621"
+    },
+    {
+      "name": "list-next",
+      "request": "list-next.request.json",
+      "response": "list-next.response.json",
+      "responseSha256": "30de2e62ffe73edd14eb00ab2b0085896c519c22d4e661fc5ffd64f9b1f70592",
+      "requestBody": "{\n  \"method\" : \"GET\",\n  \"path\" : \"/internal/v1/projects/0RJAPW44HKW2R/knowledge/items\",\n  \"query\" : {\n    \"workspaceId\" : \"0RJAPW43SKW1Q\",\n    \"requestedBy\" : \"0RJAPW445KW3R\",\n    \"afterItemId\" : \"0RJAPW44XKW0V\",\n    \"approvalVersion\" : \"1\"\n  },\n  \"rawQuery\" : \"workspaceId=0RJAPW43SKW1Q&requestedBy=0RJAPW445KW3R&afterItemId=0RJAPW44XKW0V&approvalVersion=1\",\n  \"status\" : 200\n}",
+      "responseBody": "{\"success\":true,\"data\":{\"approvalVersion\":1,\"items\":[{\"reference\":{\"itemId\":\"0RJAPW451KW0X\",\"revision\":1,\"type\":\"APPROVED\"},\"kind\":\"DECISION\",\"content\":\"승인 2\",\"current\":true,\"taskStatus\":null,\"assigneeText\":null,\"dueText\":null,\"evidence\":[]}],\"hasMore\":false,\"nextAfterId\":null},\"error\":null}",
+      "requestSha256": "051a6f3c2377b6a8e0e62d7fcf19b07b92ed6cd09a9576a5d47c6bb6be736075"
+    },
+    {
+      "name": "summary-failed",
+      "request": "summary-failed.request.json",
+      "response": "summary-failed.response.json",
+      "responseSha256": "dcd4798934235ec2181ea9094dd57bef21060d6bd1619bdfefecb6b4c98fd63d",
+      "requestBody": "{\n  \"method\" : \"GET\",\n  \"path\" : \"/internal/v1/projects/0RJAPW285KW0R/knowledge/concept-summary\",\n  \"query\" : {\n    \"workspaceId\" : \"0RJAPW27DKW0Y\",\n    \"requestedBy\" : \"0RJAPW27SKW5N\"\n  },\n  \"rawQuery\" : \"workspaceId=0RJAPW27DKW0Y&requestedBy=0RJAPW27SKW5N\",\n  \"status\" : 200\n}",
+      "responseBody": "{\"success\":true,\"data\":{\"projectId\":\"0RJAPW285KW0R\",\"descriptionRevision\":1,\"approvalVersion\":0,\"status\":\"FAILED\",\"generation\":{\"requestId\":\"0RJAPW2QBH44Q\",\"descriptionRevision\":1,\"approvalVersion\":0,\"errorCode\":\"MODEL_FAILED\",\"unavailableReason\":null},\"result\":{\"requestId\":\"0RJAPW2QBH44P\",\"runId\":\"0RJAPW2QBH44R\",\"inputVersion\":\"actual-input\",\"resultVersion\":\"0RJAPW2QBH44S\",\"descriptionRevision\":0,\"approvalVersion\":0,\"summary\":{\"statements\":[{\"section\":\"PURPOSE_SCOPE\",\"title\":\"목적\",\"explanation\":\"프로젝트 설명\",\"sources\":[{\"type\":\"DESCRIPTION\",\"revision\":0,\"item\":null,\"evidence\":[]}]}],\"criteria\":\"승인 원본 기준\",\"unavailableReason\":null}},\"stale\":true},\"error\":null}",
+      "requestSha256": "22b21ea574d21f7372de478d329c9fb24aa7c67e9496c929787ec7734a3c9bba"
+    }
+  ]
+}
