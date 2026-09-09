@@ -1,0 +1,221 @@
+import asyncio
+from dataclasses import replace
+
+import pytest
+
+from heymoa.application.dto.knowledge_graph import FrontierExpansion, FrontierRead, GraphTraversal
+from heymoa.application.dto.project_analysis.input import ApprovedItem
+from heymoa.application.dto.project_knowledge import KnowledgeReader, KnowledgeReadError
+from heymoa.application.identifiers.tsid import Tsid
+from heymoa.application.services.knowledge_graph import GraphRetriever
+from heymoa.domain.value_objects.knowledge_graph import TraversalDirection, TraversalOutcome
+from tests.unit.application.knowledge_graph.graph_double import (
+    PROJECT,
+    READER,
+    VERSION,
+    FakeKnowledgeGraph,
+    item,
+    policy,
+    relation,
+)
+
+TASK, DECISION, ISSUE, SIDE = item(1), item(2), item(3), item(4)
+CHAIN = FakeKnowledgeGraph(
+    (TASK, DECISION, ISSUE),
+    (relation(11, TASK, DECISION), relation(12, DECISION, ISSUE)),
+)
+FAN = FakeKnowledgeGraph(
+    (TASK, DECISION, ISSUE, SIDE),
+    (*CHAIN.relations, relation(15, TASK, SIDE)),
+)
+
+
+def traversal(
+    start: tuple[ApprovedItem, ...] = (TASK,),
+    depth: int = 3,
+    direction: TraversalDirection = TraversalDirection.OUTGOING,
+) -> GraphTraversal:
+    return GraphTraversal(
+        PROJECT, VERSION, tuple(entry.reference for entry in start), direction, depth
+    )
+
+
+def fresh(
+    graph: FakeKnowledgeGraph, **policy_overrides: int | float
+) -> tuple[FakeKnowledgeGraph, GraphRetriever]:
+    copy = replace(graph, queries=[])
+    return copy, GraphRetriever(copy, policy(**policy_overrides))
+
+
+async def test_작업에서_결정을_거쳐_배경_이슈까지_읽습니다() -> None:
+    _, retriever = fresh(CHAIN)
+    result = await retriever.traverse(READER, traversal())
+    assert (result.outcome, {i.reference.id for i in result.items}, len(result.relations)) == (
+        TraversalOutcome.COMPLETE,
+        {Tsid(1), Tsid(2), Tsid(3)},
+        2,
+    )
+
+
+async def test_순환_관계는_남기고_다시_확장하지는_않습니다() -> None:
+    graph, retriever = fresh(
+        FakeKnowledgeGraph(
+            (TASK, DECISION), (relation(11, TASK, DECISION), relation(13, DECISION, TASK))
+        )
+    )
+    result = await retriever.traverse(READER, traversal(depth=5))
+    assert (len(result.relations), len(graph.queries), result.outcome) == (
+        2,
+        2,
+        TraversalOutcome.COMPLETE,
+    )
+
+
+async def test_합류하는_항목은_한_번만_들고_관계는_둘_다_남깁니다() -> None:
+    _, retriever = fresh(
+        FakeKnowledgeGraph(
+            (TASK, SIDE, DECISION), (relation(11, TASK, DECISION), relation(14, SIDE, DECISION))
+        )
+    )
+    result = await retriever.traverse(READER, traversal(start=(TASK, SIDE)))
+    assert (len(result.items), len(result.relations)) == (3, 2)
+
+
+async def test_같은_ID_의_다른_revision_은_별개_항목으로_확장합니다() -> None:
+    """방문 키가 ID/revision 이라 이력 끝점은 따로 읽습니다. 현재 사실 여부는 `current` 가 말합니다."""
+    old_task = item(1, revision=2)
+    graph, retriever = fresh(
+        FakeKnowledgeGraph(
+            (TASK, DECISION, old_task),
+            (relation(11, TASK, DECISION), relation(16, DECISION, old_task)),
+        )
+    )
+    result = await retriever.traverse(READER, traversal())
+    assert (len(result.items), graph.queries[2].frontier) == (3, (old_task.reference,))
+
+
+async def test_페이지를_이어_읽고_다음_frontier_에는_cursor_를_재사용하지_않습니다() -> None:
+    graph, retriever = fresh(FAN, page_limit=1)
+    result = await retriever.traverse(READER, traversal())
+    afters = [q.page.after for q in graph.queries]
+    assert (len(result.relations), afters[:3]) == (3, [None, Tsid(11), None])
+
+
+async def test_페이지_사이에_승인_버전이_바뀌면_충돌로_끝냅니다() -> None:
+    graph, retriever = fresh(FAN, page_limit=1)
+    graph.version_after_reads = 1
+    with pytest.raises(KnowledgeReadError, match="CONFLICT"):
+        await retriever.traverse(READER, traversal())
+
+
+async def test_조회_실패는_부분_결과로_바꾸지_않고_그대로_올립니다() -> None:
+    _, retriever = fresh(CHAIN)
+    stale = replace(TASK, reference=replace(TASK.reference, revision=7))
+    with pytest.raises(KnowledgeReadError, match="NOT_FOUND"):
+        await retriever.traverse(READER, traversal(start=(stale,)))
+
+
+async def test_같은_ID_revision_에_다른_본문이_오면_조회_계약_오류입니다() -> None:
+    """한 응답 안의 중복은 값이 거절하고, 여기서는 frontier 사이에 본문이 달라지는 경우입니다."""
+
+    class Drifting(FakeKnowledgeGraph):
+        async def expand_frontier(
+            self, reader: KnowledgeReader, query: FrontierRead
+        ) -> FrontierExpansion:
+            expansion = await super().expand_frontier(reader, query)
+            self.items = (TASK, replace(DECISION, content="다른 본문"), ISSUE)
+            return expansion
+
+    retriever = GraphRetriever(Drifting(CHAIN.items, CHAIN.relations), policy())
+    with pytest.raises(KnowledgeReadError, match="INVALID_RESPONSE"):
+        await retriever.traverse(READER, traversal())
+
+
+async def test_깊이에_닿으면_남은_frontier_를_돌려줍니다() -> None:
+    _, retriever = fresh(CHAIN)
+    result = await retriever.traverse(READER, traversal(depth=1))
+    assert (result.outcome, result.unread, result.depth) == (
+        TraversalOutcome.DEPTH_LIMIT,
+        (DECISION.reference,),
+        1,
+    )
+
+
+async def test_요청_깊이가_정책_상한을_넘으면_자르지_않고_거절합니다() -> None:
+    _, retriever = fresh(CHAIN, max_depth=2)
+    with pytest.raises(ValueError, match="정책 상한"):
+        await retriever.traverse(READER, traversal(depth=3))
+
+
+async def test_조회_횟수_상한에_닿으면_다음_frontier_가_남습니다() -> None:
+    _, retriever = fresh(CHAIN, max_reads=1)
+    result = await retriever.traverse(READER, traversal())
+    assert (result.outcome, result.unread, result.reads) == (
+        TraversalOutcome.READ_LIMIT,
+        (DECISION.reference,),
+        1,
+    )
+
+
+async def test_페이지_중간에_상한에_닿으면_읽던_frontier_도_남습니다() -> None:
+    _, retriever = fresh(FAN, page_limit=1, max_reads=1)
+    result = await retriever.traverse(READER, traversal())
+    assert (result.outcome, result.unread) == (
+        TraversalOutcome.READ_LIMIT,
+        (TASK.reference, DECISION.reference),
+    )
+
+
+async def test_상한이_딱_맞으면_잘린_것이_아니라_완료입니다() -> None:
+    """상한은 읽기 직전에 봅니다. 마지막 읽기가 상한과 같아도 더 읽을 것이 없으면 완료입니다."""
+    _, retriever = fresh(CHAIN, max_reads=3)
+    result = await retriever.traverse(READER, traversal())
+    assert (result.outcome, result.reads) == (TraversalOutcome.COMPLETE, 3)
+
+
+async def test_항목_상한에_닿으면_그_사유로_멈춥니다() -> None:
+    _, retriever = fresh(CHAIN, max_items=2)
+    result = await retriever.traverse(READER, traversal())
+    assert (result.outcome, len(result.items)) == (TraversalOutcome.ITEM_LIMIT, 2)
+
+
+async def test_관계_상한에_닿으면_그_사유로_멈춥니다() -> None:
+    _, retriever = fresh(CHAIN, max_relations=1)
+    result = await retriever.traverse(READER, traversal())
+    assert result.outcome is TraversalOutcome.RELATION_LIMIT
+
+
+async def test_시간_예산이_다하면_그_사유로_멈춥니다() -> None:
+    clock = iter([0.0, 0.0, 11.0, 11.0])
+    retriever = GraphRetriever(replace(CHAIN, queries=[]), policy(), monotonic=lambda: next(clock))
+    result = await retriever.traverse(READER, traversal())
+    assert (result.outcome, result.unread) == (TraversalOutcome.TIME_LIMIT, (DECISION.reference,))
+
+
+async def test_관계가_하나도_없으면_빈_관계로_끝납니다() -> None:
+    _, retriever = fresh(FakeKnowledgeGraph((TASK,), ()))
+    result = await retriever.traverse(READER, traversal())
+    assert (result.outcome, result.items, result.reads) == (TraversalOutcome.NO_RELATIONS, (), 1)
+
+
+async def test_들어오는_방향으로_읽어도_관계는_원래_방향입니다() -> None:
+    _, retriever = fresh(CHAIN)
+    result = await retriever.traverse(
+        READER, traversal(start=(ISSUE,), direction=TraversalDirection.INCOMING)
+    )
+    assert [(r.source.id, r.target.id) for r in result.relations] == [
+        (Tsid(2), Tsid(3)),
+        (Tsid(1), Tsid(2)),
+    ]
+
+
+async def test_취소는_부분_결과로_바꾸지_않고_그대로_올립니다() -> None:
+    class Cancelling(FakeKnowledgeGraph):
+        async def expand_frontier(
+            self, reader: KnowledgeReader, query: FrontierRead
+        ) -> FrontierExpansion:
+            raise asyncio.CancelledError
+
+    retriever = GraphRetriever(Cancelling((TASK,), ()), policy())
+    with pytest.raises(asyncio.CancelledError):
+        await retriever.traverse(READER, traversal())
