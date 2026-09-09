@@ -105,7 +105,7 @@ async def test_선택_프로젝트_밖으로_조회하지_않습니다(projects:
             RENDERING,
         )
         text = await tool.ainvoke({"project_id": PROJECT, "runtime": runtime(projects)})
-    assert text == "PROJECT_NOT_SELECTED" and not calls
+    assert text.startswith("PROJECT_NOT_SELECTED:") and not calls
 
 
 @pytest.mark.parametrize("status,code", [(403, "ACCESS_DENIED"), (503, "UNAVAILABLE")])
@@ -139,7 +139,7 @@ async def test_제공자_거절은_실패_artifact로_반환합니다(
                 "args": {"project_id": PROJECT, "runtime": runtime(), **args},
             }
         )
-    assert message.artifact.failed is True and message.content == code
+    assert message.artifact.failed is True and message.content.startswith(f"{code}:")
 
 
 async def test_상세_생략과_after를_함께_요청하면_HTTP_전에_실패합니다() -> None:
@@ -171,4 +171,4 @@ async def test_상세_생략과_after를_함께_요청하면_HTTP_전에_실패�
                 "approval_version": 4,
             }
         )
-    assert text == "INVALID_REQUEST" and not calls
+    assert text.startswith("INVALID_REQUEST:") and not calls

@@ -22,7 +22,14 @@ from heymoa.infrastructure.tools.catalog import ToolDeps
 from heymoa.infrastructure.tools.result import ToolResult, failed_with, succeeded_with
 from heymoa.infrastructure.tools.spec import ToolSpec
 
-__all__ = ["build_detail", "build_list", "build_summary", "reader_for", "tool_specs"]
+__all__ = [
+    "build_detail",
+    "build_list",
+    "build_summary",
+    "failure_text",
+    "reader_for",
+    "tool_specs",
+]
 
 
 def build_list(deps: ToolDeps, limits: RenderingLimits) -> BaseTool:
@@ -43,9 +50,9 @@ def build_list(deps: ToolDeps, limits: RenderingLimits) -> BaseTool:
             result = await knowledge.read_items(reader, query)
             return succeeded_with(render_items(result, limits.tool_result_chars))
         except KnowledgeReadError as error:
-            return failed_with(error.code)
+            return failed_with(failure_text(error.code))
         except ValueError:
-            return failed_with("INVALID_REQUEST")
+            return failed_with(INVALID_REQUEST)
 
     return read_items
 
@@ -77,9 +84,9 @@ def build_detail(deps: ToolDeps, limits: RenderingLimits) -> BaseTool:
             result = await knowledge.read_item(reader, query)
             return succeeded_with(render_item(result, limits.tool_result_chars))
         except KnowledgeReadError as error:
-            return failed_with(error.code)
+            return failed_with(failure_text(error.code))
         except ValueError:
-            return failed_with("INVALID_REQUEST")
+            return failed_with(INVALID_REQUEST)
 
     return read_item
 
@@ -97,11 +104,33 @@ def build_summary(deps: ToolDeps, limits: RenderingLimits) -> BaseTool:
             result = await knowledge.read_summary(reader, project, approval_version)
             return succeeded_with(render_summary(result, limits.tool_result_chars))
         except KnowledgeReadError as error:
-            return failed_with(error.code)
+            return failed_with(failure_text(error.code))
         except ValueError:
-            return failed_with("INVALID_REQUEST")
+            return failed_with(INVALID_REQUEST)
 
     return read_summary
+
+
+INVALID_REQUEST = (
+    "INVALID_REQUEST: 요청 인자가 올바르지 않습니다. ID 형식과 페이지 인자를 확인하세요."
+)
+
+_FAILURE_TEXT = {
+    KnowledgeReadFailure.ACCESS_DENIED: "이 프로젝트의 승인 지식을 읽을 권한이 없습니다.",
+    KnowledgeReadFailure.CONFLICT: "승인 버전이 바뀌었습니다. 이전 페이지를 버리고 새 승인 버전으로 처음부터 읽으세요.",
+    KnowledgeReadFailure.INPUT_TOO_LARGE: "요청이 서버 상한을 넘었습니다. 범위를 줄여 다시 읽으세요.",
+    KnowledgeReadFailure.INVALID_RESPONSE: "서버 응답이 계약과 달라 읽지 못했습니다.",
+    KnowledgeReadFailure.ITEM_TOO_LARGE: "결과가 너무 큽니다. limit 을 줄여 다시 읽으세요.",
+    KnowledgeReadFailure.NOT_FOUND: "요청한 항목이나 프로젝트가 없습니다.",
+    KnowledgeReadFailure.PROJECT_NOT_SELECTED: "선택 프로젝트가 아닙니다. 「선택 프로젝트」 ID 로만 읽을 수 있습니다.",
+    KnowledgeReadFailure.SUMMARY_TOO_LARGE: "요약이 너무 커서 실을 수 없습니다.",
+    KnowledgeReadFailure.UNAVAILABLE: "서버가 응답하지 않아 읽지 못했습니다. 잠시 뒤 다시 시도하세요.",
+}
+
+
+def failure_text(code: KnowledgeReadFailure) -> str:
+    """모델에게 주는 실패 문장입니다. 코드를 앞에 둬서 프롬프트가 코드로 분기할 수 있게 합니다."""
+    return f"{code}: {_FAILURE_TEXT[code]}"
 
 
 def reader_for(context: AgentContext, project_id: str) -> tuple[KnowledgeReader, Tsid]:
