@@ -1,11 +1,18 @@
 import json
+from collections.abc import Callable
 from dataclasses import replace
 from pathlib import Path
+from typing import cast
+from unittest.mock import Mock
 
 import httpx
 import pytest
 from langchain.tools import ToolRuntime
+from langchain_core.tools import BaseTool
+from pydantic import BaseModel
 
+from heymoa.application.interfaces.transcript_search import TranscriptSearch
+from heymoa.infrastructure.runtime import AgentContext
 from heymoa.infrastructure.server.project_knowledge import HttpProjectKnowledge
 from heymoa.infrastructure.tools.catalog import ToolDeps
 from heymoa.infrastructure.tools.project_knowledge import build_detail, build_list, build_summary
@@ -17,7 +24,7 @@ ITEM = "0HZX2K7M9Q4AN"
 FIXTURES = Path(__file__).resolve().parents[3] / "fixtures/project_knowledge"
 
 
-def runtime(projects=(PROJECT,)):
+def runtime(projects: tuple[str, ...] = (PROJECT,)) -> ToolRuntime[AgentContext]:
     ctx = context()
     ctx = replace(
         ctx,
@@ -46,10 +53,12 @@ def runtime(projects=(PROJECT,)):
         (build_summary, "summary", {}),
     ],
 )
-async def test_runtime에서_실제_조회_어댑터로_권한_정보를_전달합니다(build, name, args):
-    calls = []
+async def test_runtime에서_실제_조회_어댑터로_권한_정보를_전달합니다(
+    build: Callable[[ToolDeps, int], BaseTool], name: str, args: dict[str, str]
+) -> None:
+    calls: list[httpx.Request] = []
 
-    def respond(request):
+    def respond(request: httpx.Request) -> httpx.Response:
         calls.append(request)
         return httpx.Response(200, content=(FIXTURES / f"{name}.json").read_bytes())
 
@@ -57,10 +66,12 @@ async def test_runtime에서_실제_조회_어댑터로_권한_정보를_전달�
         base_url="https://server", transport=httpx.MockTransport(respond)
     ) as client:
         deps = ToolDeps(
-            search=None, external=transport(), knowledge=HttpProjectKnowledge(client, "test")
+            search=Mock(spec=TranscriptSearch),
+            external=transport(),
+            knowledge=HttpProjectKnowledge(client, "test"),
         )
         tool = build(deps, 4000)
-        properties = tool.tool_call_schema.model_json_schema()["properties"]
+        properties = cast(type[BaseModel], tool.tool_call_schema).model_json_schema()["properties"]
         assert (
             "requested_by" not in properties
             and "workspace_id" not in properties
@@ -73,15 +84,22 @@ async def test_runtime에서_실제_조회_어댑터로_권한_정보를_전달�
 
 
 @pytest.mark.parametrize("projects", [(), ("0HZX2K7M9Q4AN",)])
-async def test_선택_프로젝트_밖으로_조회하지_않습니다(projects):
-    calls = []
+async def test_선택_프로젝트_밖으로_조회하지_않습니다(projects: tuple[str, ...]) -> None:
+    calls: list[httpx.Request] = []
+
+    def unexpected(request: httpx.Request) -> httpx.Response:
+        calls.append(request)
+        raise AssertionError("잘못된 범위나 페이지는 HTTP 전에 거절해야 합니다")
+
     async with httpx.AsyncClient(
         base_url="https://server",
-        transport=httpx.MockTransport(lambda request: calls.append(request)),
+        transport=httpx.MockTransport(unexpected),
     ) as client:
         tool = build_list(
             ToolDeps(
-                search=None, external=transport(), knowledge=HttpProjectKnowledge(client, "test")
+                search=Mock(spec=TranscriptSearch),
+                external=transport(),
+                knowledge=HttpProjectKnowledge(client, "test"),
             ),
             4000,
         )
@@ -89,13 +107,15 @@ async def test_선택_프로젝트_밖으로_조회하지_않습니다(projects)
     assert text == "PROJECT_NOT_SELECTED" and not calls
 
 
-async def test_제공자_거절은_실패_artifact로_반환합니다():
+async def test_제공자_거절은_실패_artifact로_반환합니다() -> None:
     async with httpx.AsyncClient(
         base_url="https://server", transport=httpx.MockTransport(lambda _: httpx.Response(403))
     ) as client:
         tool = build_list(
             ToolDeps(
-                search=None, external=transport(), knowledge=HttpProjectKnowledge(client, "test")
+                search=Mock(spec=TranscriptSearch),
+                external=transport(),
+                knowledge=HttpProjectKnowledge(client, "test"),
             ),
             4000,
         )
@@ -110,15 +130,22 @@ async def test_제공자_거절은_실패_artifact로_반환합니다():
     assert message.artifact.failed is True and message.content == "ACCESS_DENIED"
 
 
-async def test_상세_생략과_after를_함께_요청하면_HTTP_전에_실패합니다():
-    calls = []
+async def test_상세_생략과_after를_함께_요청하면_HTTP_전에_실패합니다() -> None:
+    calls: list[httpx.Request] = []
+
+    def unexpected(request: httpx.Request) -> httpx.Response:
+        calls.append(request)
+        raise AssertionError("잘못된 범위나 페이지는 HTTP 전에 거절해야 합니다")
+
     async with httpx.AsyncClient(
         base_url="https://server",
-        transport=httpx.MockTransport(lambda request: calls.append(request)),
+        transport=httpx.MockTransport(unexpected),
     ) as client:
         tool = build_detail(
             ToolDeps(
-                search=None, external=transport(), knowledge=HttpProjectKnowledge(client, "test")
+                search=Mock(spec=TranscriptSearch),
+                external=transport(),
+                knowledge=HttpProjectKnowledge(client, "test"),
             ),
             4000,
         )

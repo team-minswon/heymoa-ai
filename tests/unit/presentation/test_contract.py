@@ -57,7 +57,6 @@ ALIASES = {
     "ProjectReviewSupportBody": "_ReviewSupportBody",
     "ProjectSummaryStatementBody": "_SummaryStatementBody",
     "ProjectUnresolvedBody": "_UnresolvedBody",
-
     "TranscriptSegment": "TranscriptSegmentIn",
     "AnalysisError": "AnalysisErrorBody",
     "CandidateLedger": "CandidateLedgerIn",

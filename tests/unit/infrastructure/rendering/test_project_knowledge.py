@@ -18,7 +18,7 @@ from heymoa.domain.value_objects.proposal import ProposalKind
 from heymoa.infrastructure.rendering.project_knowledge import render_item, render_items
 
 
-def item(number, content="승인한 내용"):
+def item(number: int, content: str = "승인한 내용") -> ApprovedItem:
     return ApprovedItem(
         ApprovedReference(Tsid(number), 1),
         ProposalKind.DECISION,
@@ -31,7 +31,7 @@ def item(number, content="승인한 내용"):
     )
 
 
-def test_잘린_목록은_실제_보여준_마지막_ID로_이어집니다():
+def test_잘린_목록은_실제_보여준_마지막_ID로_이어집니다() -> None:
     values = tuple(item(i) for i in range(1, 5))
     result = KnowledgeItems(7, KnowledgeEntries(values, False, None))
     full = render_items(result, 10000)
@@ -42,13 +42,13 @@ def test_잘린_목록은_실제_보여준_마지막_ID로_이어집니다():
     assert body["items"]["has_more"] is True and body["approval_version"] == 7
 
 
-def test_한_항목이_예산을_넘으면_빈_성공을_반환하지_않습니다():
+def test_한_항목이_예산을_넘으면_빈_성공을_반환하지_않습니다() -> None:
     result = KnowledgeItems(7, KnowledgeEntries((item(1, "본문" * 2000),), False, None))
     with pytest.raises(KnowledgeReadError, match="ITEM_TOO_LARGE"):
         render_items(result, 1000)
 
 
-def test_상세_근거를_줄여도_생략_관계와_실제_다음_위치를_보존합니다():
+def test_상세_근거를_줄여도_생략_관계와_실제_다음_위치를_보존합니다() -> None:
     evidence = tuple(
         ApprovedEvidence(Tsid(i), Tsid(10), Tsid(20 + i), "전사" * 100) for i in range(1, 4)
     )
@@ -61,7 +61,7 @@ def test_상세_근거를_줄여도_생략_관계와_실제_다음_위치를_보
     assert body["evidence"]["has_more"] is True
 
 
-def test_상세_항목_본문을_몰래_자르지_않습니다():
+def test_상세_항목_본문을_몰래_자르지_않습니다() -> None:
     value = KnowledgeItem(3, item(9, "본문" * 2000), None, None)
     with pytest.raises(KnowledgeReadError, match="ITEM_TOO_LARGE"):
         render_item(value, 1000)

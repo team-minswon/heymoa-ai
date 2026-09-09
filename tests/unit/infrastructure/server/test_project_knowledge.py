@@ -1,9 +1,11 @@
 import json
 from pathlib import Path
+from typing import Any
 
 import httpx
 import pytest
 
+from heymoa.application.dto.project_analysis.summary import DescriptionSource
 from heymoa.application.dto.project_knowledge import (
     KnowledgeItemRead,
     KnowledgeItemsRead,
@@ -21,16 +23,17 @@ ITEM = parse_tsid("0HZX2K7M9Q4AN")
 READER = KnowledgeReader(parse_tsid("0HZX2K7M9Q4AD"), parse_tsid("0HZX2K7M9Q4AC"))
 
 
-def fixture(name):
+def fixture(name: str) -> dict[str, Any]:
     # APP-462 owner OpenAPI a62eaa4의 문서화 응답입니다.
-    return json.loads((FIXTURES / f"{name}.json").read_text())
+    value: dict[str, Any] = json.loads((FIXTURES / f"{name}.json").read_text())
+    return value
 
 
 @pytest.mark.asyncio
-async def test_서버_문서의_세_조회_응답을_읽고_생성_요청을_보내지_않습니다():
-    calls = []
+async def test_서버_문서의_세_조회_응답을_읽고_생성_요청을_보내지_않습니다() -> None:
+    calls: list[httpx.Request] = []
 
-    def respond(request):
+    def respond(request: httpx.Request) -> httpx.Response:
         calls.append(request)
         name = (
             "summary"
@@ -49,12 +52,15 @@ async def test_서버_문서의_세_조회_응답을_읽고_생성_요청을_보
         item = await reader.read_item(READER, KnowledgeItemRead(PROJECT, ITEM, 4))
         summary = await reader.read_summary(READER, PROJECT, 4)
     assert items.page.after == ITEM and items.page.more
+    assert item.relations is not None
     assert item.relations.items[0].relation.kind == "NEW_KIND"
     assert item.relations.items[0].relation.conditions == "승인 조건"
     assert item.relations.items[0].current is True
     assert summary.status == "FAILED" and summary.stale is True
+    assert summary.generation is not None and summary.result is not None
     assert summary.generation.approval_version == 4 and summary.result.approval_version == 3
-    assert summary.result.statements[0].sources[1].revision == 1
+    source = summary.result.statements[0].sources[1]
+    assert isinstance(source, DescriptionSource) and source.revision == 1
     assert all(
         x.method == "GET" and x.headers["X-Internal-Token"] == "internal-test" for x in calls
     )
@@ -66,12 +72,12 @@ async def test_서버_문서의_세_조회_응답을_읽고_생성_요청을_보
 
 
 @pytest.mark.asyncio
-async def test_근거만_이어_읽으면_관계는_null로_보존합니다():
+async def test_근거만_이어_읽으면_관계는_null로_보존합니다() -> None:
     data = fixture("item")
     data["data"]["relations"] = None
-    calls = []
+    calls: list[httpx.Request] = []
 
-    def respond(request):
+    def respond(request: httpx.Request) -> httpx.Response:
         calls.append(request)
         return httpx.Response(200, json=data)
 
@@ -88,6 +94,7 @@ async def test_근거만_이어_읽으면_관계는_null로_보존합니다():
                 evidence=KnowledgePage(parse_tsid("0HZX2K7M9Q4AG"), 1),
             ),
         )
+    assert result.evidence is not None
     assert result.relations is None and result.evidence.more
     assert dict(calls[0].url.params) == {
         "workspaceId": str(READER.workspace_id),
@@ -112,10 +119,12 @@ async def test_근거만_이어_읽으면_관계는_null로_보존합니다():
         (302, "REDIRECT", "INVALID_RESPONSE"),
     ],
 )
-async def test_오류와_리다이렉트를_빈_목록으로_숨기지_않습니다(status, code, expected):
-    calls = []
+async def test_오류와_리다이렉트를_빈_목록으로_숨기지_않습니다(
+    status: int, code: str, expected: str
+) -> None:
+    calls: list[httpx.Request] = []
 
-    def respond(request):
+    def respond(request: httpx.Request) -> httpx.Response:
         calls.append(request)
         return httpx.Response(
             status,
@@ -145,7 +154,7 @@ async def test_오류와_리다이렉트를_빈_목록으로_숨기지_않습니
         "bool-version",
     ],
 )
-async def test_부분_응답과_다른_판을_완전한_승인_목록으로_받지_않습니다(fault):
+async def test_부분_응답과_다른_판을_완전한_승인_목록으로_받지_않습니다(fault: str) -> None:
     payload = fixture("items")
     data = payload["data"]
     expected = "INVALID_RESPONSE"
@@ -178,7 +187,7 @@ async def test_부분_응답과_다른_판을_완전한_승인_목록으로_받�
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize("fault", ["project", "stale", "source", "missing-result"])
-async def test_요약의_소속과_성공_기준을_섞지_않습니다(fault):
+async def test_요약의_소속과_성공_기준을_섞지_않습니다(fault: str) -> None:
     payload = fixture("summary")
     data = payload["data"]
     if fault == "project":
@@ -200,11 +209,11 @@ async def test_요약의_소속과_성공_기준을_섞지_않습니다(fault):
 
 
 @pytest.mark.asyncio
-async def test_정상_빈_목록과_미접수_요약은_실패가_아닙니다():
+async def test_정상_빈_목록과_미접수_요약은_실패가_아닙니다() -> None:
     payload = fixture("summary")
     payload["data"].update(status="NOT_REQUESTED", generation=None, result=None, stale=None)
 
-    def respond(request):
+    def respond(request: httpx.Request) -> httpx.Response:
         if request.url.path.endswith("items"):
             return httpx.Response(
                 200,

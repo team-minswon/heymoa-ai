@@ -110,9 +110,7 @@ async def test_토큰_회전은_충돌이나_보관을_만들지_않습니다(
     first = await runs.accept(job)
     changed = replace(
         job,
-        request=replace(
-            job.request, callback=replace(job.request.callback, token=str(new_tsid()))
-        ),
+        request=replace(job.request, callback=replace(job.request.callback, token=str(new_tsid()))),
     )
     assert await runs.accept(changed) == first and b"private-token" not in first.snapshot
 
