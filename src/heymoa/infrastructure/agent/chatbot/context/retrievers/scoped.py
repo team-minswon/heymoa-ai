@@ -20,6 +20,7 @@ from heymoa.application.dto.project_knowledge import (
     KnowledgePage,
     KnowledgeReader,
     KnowledgeReadError,
+    KnowledgeReadFailure,
 )
 from heymoa.application.identifiers.tsid import parse_tsid
 from heymoa.application.interfaces.project_knowledge import ProjectKnowledge
@@ -77,7 +78,11 @@ class Scoped(Retriever):
     async def _approved_items(
         self, knowledge: ProjectKnowledge, context: AgentContext, project_id: str
     ) -> str:
-        """선택 프로젝트의 승인 항목 첫 페이지입니다. 못 읽은 것은 없는 것과 다르게 싣습니다."""
+        """선택 프로젝트의 승인 항목 첫 페이지입니다. 못 읽은 것은 없는 것과 다르게 싣습니다.
+
+        요청을 만들 수 없는 것(`requestedBy` 가 표시 이름이라 TSID 가 아닌 경우)도 실패로 싣고
+        턴을 죽이지 않습니다. 회의록 목록과 전사는 그대로 실려야 합니다.
+        """
         turn = context.turn
         try:
             reader = KnowledgeReader(parse_tsid(turn.workspace_id), parse_tsid(turn.requested_by))
@@ -90,3 +95,7 @@ class Scoped(Retriever):
             return project_knowledge.index(project_id, items, context.references)
         except KnowledgeReadError as error:
             return project_knowledge.index_unavailable(project_id, error.code, context.references)
+        except ValueError:
+            return project_knowledge.index_unavailable(
+                project_id, KnowledgeReadFailure.INVALID_REQUEST, context.references
+            )

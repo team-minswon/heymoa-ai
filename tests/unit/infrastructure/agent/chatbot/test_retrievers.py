@@ -264,3 +264,24 @@ async def test_보정_리트리버는_검색_실패를_빈_결과로_숨기지_�
     )
 
     assert SEARCH_FAILED in block
+
+
+async def test_요청자가_TSID_가_아니면_승인_항목만_못_읽었다고_싣고_턴은_산다() -> None:
+    """서버 채팅 접수는 `requestedBy` 에 표시 이름을 보냅니다. 그 값으로 지식 조회를 만들 수 없어도
+    회의록 목록은 실려야 하고 턴이 죽으면 안 됩니다."""
+    knowledge = _Knowledge(KnowledgeItems(4, KnowledgeEntries((_approved(7),), False, None)))
+    retriever = build_retriever(ContextKind.SCOPED, TURN, _deps(cast(Any, knowledge)))
+    ctx = _context(Sources(notes=workspace()), project_ids=("0HZX2K7M9Q4AE",))
+    ctx = replace(ctx, turn=replace(ctx.turn, workspace_id="0HZX2K7M9Q4AD", requested_by="이민형"))
+
+    block = await _block(retriever, ctx)
+
+    assert (
+        "읽지 못했습니다: INVALID_REQUEST" in block,
+        "워크스페이스 노트 목록" in block,
+        knowledge.asked,
+    ) == (
+        True,
+        True,
+        [],
+    )

@@ -91,6 +91,9 @@ class KnowledgeReadFailure(StrEnum):
     CONFLICT = "CONFLICT"
     GRAPH_TOO_LARGE = "GRAPH_TOO_LARGE"
     INPUT_TOO_LARGE = "INPUT_TOO_LARGE"
+    INVALID_REQUEST = "INVALID_REQUEST"
+    """요청을 만들 수 없는 것입니다. 서버에 닿기 전에 끝납니다 — 번호·페이지 인자, 그리고
+    `requestedBy` 가 TSID 가 아닐 때(서버 채팅 접수는 표시 이름을 보냅니다, APP-563 논의)."""
     INVALID_RESPONSE = "INVALID_RESPONSE"
     ITEM_TOO_LARGE = "ITEM_TOO_LARGE"
     NOT_FOUND = "NOT_FOUND"

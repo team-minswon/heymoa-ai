@@ -147,8 +147,6 @@ def build_summary(deps: ToolDeps, limits: RenderingLimits) -> BaseTool:
     return read_summary
 
 
-INVALID_REQUEST = "INVALID_REQUEST: 요청 인자가 올바르지 않습니다. 번호와 페이지 인자를 확인하세요."
-
 UNKNOWN_REFERENCE = (
     "UNKNOWN_REFERENCE: 그 번호가 이 턴의 목록에 없습니다. "
     "앞에 실린 목록이나 도구 결과에 적힌 번호(P·K·R·E)를 그대로 넘기세요."
@@ -159,6 +157,7 @@ _FAILURE_TEXT = {
     KnowledgeReadFailure.CONFLICT: "승인 버전이 바뀌었습니다. 이전 페이지를 버리고 after 없이 처음부터 읽으세요.",
     KnowledgeReadFailure.GRAPH_TOO_LARGE: "탐색 결과가 너무 큽니다. depth 나 시작 항목을 줄여 다시 읽으세요.",
     KnowledgeReadFailure.INPUT_TOO_LARGE: "요청이 서버 상한을 넘었습니다. 범위를 줄여 다시 읽으세요.",
+    KnowledgeReadFailure.INVALID_REQUEST: "요청 인자가 올바르지 않습니다. 번호와 페이지 인자를 확인하세요.",
     KnowledgeReadFailure.INVALID_RESPONSE: "서버 응답이 계약과 달라 읽지 못했습니다.",
     KnowledgeReadFailure.ITEM_TOO_LARGE: "결과가 너무 큽니다. limit 을 줄여 다시 읽으세요.",
     KnowledgeReadFailure.NOT_FOUND: "요청한 항목이나 프로젝트가 없습니다.",
@@ -171,6 +170,9 @@ _FAILURE_TEXT = {
 def failure_text(code: KnowledgeReadFailure) -> str:
     """모델에게 주는 실패 문장입니다. 코드를 앞에 둬서 프롬프트가 코드로 분기할 수 있게 합니다."""
     return f"{code}: {_FAILURE_TEXT[code]}"
+
+
+INVALID_REQUEST = failure_text(KnowledgeReadFailure.INVALID_REQUEST)
 
 
 def reader_for(context: AgentContext, project_id: str) -> tuple[KnowledgeReader, Tsid]:
