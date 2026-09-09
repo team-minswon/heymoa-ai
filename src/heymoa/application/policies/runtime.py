@@ -1,6 +1,6 @@
 """배포가 아니라 실측이 정하는 운영 값입니다. 환경마다 다르지 않아서 정책에 있습니다."""
 
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+from pydantic import BaseModel, ConfigDict, Field
 
 __all__ = [
     "FEED_PAGE_MAX_LIMIT",
@@ -16,9 +16,6 @@ __all__ = [
 class DatabasePolicy(BaseModel):
     model_config = ConfigDict(frozen=True)
 
-    connection_limit: int = Field(gt=0)
-    checkpoint_pool_size: int = Field(gt=0)
-    checkout_timeout_seconds: float = Field(gt=0)
     pool_size: int = Field(gt=0)
     max_overflow: int = Field(ge=0)
 
@@ -34,15 +31,9 @@ class DatabasePolicy(BaseModel):
 
     최소 2로 상태 조회 연결을 남깁니다. 분석 부하와 다른 경로의 연결 사용량을 보고 조정합니다."""
 
-    @model_validator(mode="after")
-    def _require_connection_budget(self) -> "DatabasePolicy":
-        if self.capacity + self.checkpoint_pool_size > self.connection_limit:
-            raise ValueError("일반 DB와 checkpoint 풀의 합계가 프로세스 연결 예산을 넘습니다")
-        return self
-
     @property
     def capacity(self) -> int:
-        """일반 DB 풀이 동시에 쥘 수 있는 커넥션 수입니다. checkpoint 몫은 별도입니다.
+        """한 프로세스가 동시에 쥘 수 있는 커넥션 수입니다.
 
         **명시합니다.** 실시간 lane 의 동시 실행 상한이 이 값에서 나오는데, 라이브러리
         기본값에 기대면 그쪽이 바뀔 때 상한이 조용히 무의미해집니다.

@@ -119,7 +119,7 @@ async def container(
     # 로그 설정은 여기서 하지 않습니다. 이 함수는 lifespan에서 열리는데 그때는 uvicorn이
     # 이미 기동 로그를 찍었습니다. 진입점이 import 시점에 겁니다 (`presentation/app.py`).
     engine = create_engine(resolved.database.url, policy.database, echo=resolved.database.echo)
-    pool = create_checkpoint_pool(resolved.database.url, policy.database)
+    pool = create_checkpoint_pool(resolved.database.url)
     server = build_server_client(resolved.server)
     stream = _build_valkey(resolved.stream)
     fallbacks = policy.prompt_fallbacks

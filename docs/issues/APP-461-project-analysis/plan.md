@@ -167,6 +167,6 @@ HTTP 성공 후 참조/버전 번역까지 성공한 경우만 조회 성공이�
 사용자 지시에 따라 서비스 조립을 유지하면서 요청마다 단순 속성 조회를 thread pool로 보내는 비용과 프로세스별 DB 풀 합산을 점검한다.
 
 1. `presentation/dependencies.py`의 Services 및 서비스 조회 함수를 async로 전환한다. 기존 주입 그래프와 서비스 수명은 유지한다. 관련 route 검사와 동일 ASGI 비교로 thread pool 전환 제거를 확인한다.
-2. SQLAlchemy와 checkpoint 풀의 실제 수명·드라이버 요구사항을 대조한 뒤 하나의 명시적인 프로세스 연결 예산 안에 배분한다. 배포 인스턴스·교체 중 중첩·App Server 및 관리 연결은 별도 합산하며, 실제 DB 최대 연결을 확인하지 않고 전역 안전을 주장하지 않는다. 구체적인 필드와 배분은 조사 결과를 이 절에 보강한 뒤 구현한다.
+2. SQLAlchemy와 checkpoint 풀의 생성 위치·공유 범위·실제 설정을 확인한다. 연결 수는 배포 인스턴스·교체 중 중첩·App Server 및 관리 연결까지 고려할 검토 자료이며, 임의의 합산 상한으로 정책 로딩을 거절하거나 기본 풀을 축소하지 않는다. 실제 DB 최대 연결과 배포 설정을 확인하지 않고 전역 안전을 주장하지 않는다.
 
-연결 예산 구현: `DatabasePolicy`에 `connection_limit`, `checkpoint_pool_size`, `checkout_timeout_seconds`를 필수 값으로 추가한다. `pool_size + max_overflow + checkpoint_pool_size <= connection_limit`을 정책 로딩 때 검사한다. 기본 총예산 15, 일반 풀 5+6, checkpoint 최대 4/최소 0, 두 풀 대기 30초다. checkpoint의 autocommit·dict row 설정과 일반 트랜잭션을 그대로 유지하여 물리 풀을 무리하게 공유하지 않는다. `create_checkpoint_pool`은 정책을 필수로 받고 production/test 조립도 같은 정책을 전달한다. 실제 PG에서 두 풀 동시 포화·대기 실패·반납·종료를 확인하며 새 기본값은 운영 부하 최적값으로 주장하지 않는다.
+사용자 정정에 따라 합산 예산 필드·강제 검증·기본 풀 축소를 되돌린다. 일반 풀의 기존 최대는 5+10, checkpoint는 설치 라이브러리 기본 최대 4로 프로세스당 합산 19다. App Server는 외부 override가 없으면 Hikari 최대 10이며 실제 복제본 수와 같은 DB 인스턴스 사용 여부는 미확인이다. 이 수치는 진단 기준이며 운영 적정값으로 확정하지 않는다. 풀 재사용·취소 후 반납·종료와 일반 트랜잭션/checkpoint 자동커밋을 실제 PG로 검증한다. 하네스에는 생성·종료 소유권과 설정/점유/대기의 확인 경로를 검토하도록 남긴다.
