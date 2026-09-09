@@ -21,6 +21,7 @@ limits:
     knowledge_page_items: 50 # 승인 지식 목록·관계·근거를 한 번에 읽는 수. 한 번 읽기 계약 상한(100) 안
     knowledge_index_items: 30 # 선택 프로젝트마다 턴 앞에 미리 싣는 승인 항목 수. 넘치면 목록 도구로 이어 읽는다
     narration_chars: 40      # 도구 앞에 흘리는 계획 문장. 화면 단계 줄 한 줄이라 넘치면 코드가 자른다
+    scoped_transcript_chars: 6000 # 범위 회의록의 전사를 통째로 실을 상한. 넘으면 검색으로 닿는다
 
 # intent가 가리키는 묶음은 카탈로그에 실재해야 합니다. 없는 것을 적으면 기동이 막힙니다.
 # projects·cycles·pull_requests는 그 도구가 생길 때 한 줄씩 늘립니다.

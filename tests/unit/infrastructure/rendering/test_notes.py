@@ -42,8 +42,10 @@ def _note(snapshot: NoteSnapshot) -> str:
     return notes.note(snapshot, LIMIT)
 
 
-def _scoped(snapshots: Sequence[NoteSnapshot]) -> str:
-    return notes.scoped(snapshots, LIMIT)
+def _scoped(
+    snapshots: Sequence[NoteSnapshot], transcript_chars: int = RENDERING.scoped_transcript_chars
+) -> str:
+    return notes.scoped(snapshots, LIMIT, transcript_chars)
 
 
 def long_summary(decision_chars: int) -> NoteSummary:
@@ -338,17 +340,29 @@ async def test_도구와_범위_블록이_같은_요약을_본다() -> None:
     assert _summary_of(_scoped([note])) == _summary_of(str((await tool_message(note)).content))
 
 
-async def test_범위_블록은_전사를_안_싣는다() -> None:
-    """**요약만 통째로, 전사는 검색으로.** 전사까지 실으면 회의록 수만큼 곱해집니다.
-
-    그래서 범위 회의록을 검색에서 빼지 않습니다 — 빼면 그 회의의 발언에 닿을 길이 없습니다.
+async def test_범위_블록은_긴_전사를_안_싣고_안_실었다고_적는다() -> None:
+    """전사까지 늘 실으면 회의록 수만큼 곱해집니다. 상한을 넘으면 검색으로 닿게 두되,
+    그 사실을 블록에 적어 모델이 "전사가 없다" 로 읽지 않게 합니다.
     """
     note = with_transcript(lined_summary(200), 50)
 
-    block = _scoped([note])
+    block = _scoped([note], transcript_chars=10)
 
-    assert TITLE in block
-    assert TRANSCRIPT_HEADER not in block
+    assert (TRANSCRIPT_HEADER in block, notes.TRANSCRIPT_OMITTED in block) == (False, True)
+
+
+async def test_범위_블록은_상한_안의_전사를_통째로_싣는다() -> None:
+    """짧은 회의는 근거가 손에 있는데 안 실어서 모델이 "확인할 수 없다" 고 답하던 자리입니다."""
+    block = _scoped([snapshot()])
+
+    assert (TRANSCRIPT_HEADER in block, SPOKEN in block) == (True, True)
+
+
+def test_끝난_회의에_요약이_없으면_진행_중이라고_하지_않는다() -> None:
+    """요약이 없는 이유가 다르면 문장도 달라야 합니다. "진행 중" 은 끝난 회의에서 거짓말입니다."""
+    text = _note(snapshot(status=MeetingStatus.ENDED, summarized=False))
+
+    assert (notes.SUMMARY_PENDING in text, notes.NO_SUMMARY in text) == (True, False)
 
 
 def test_범위_블록에서도_결정사항이_상한을_넘겨_실리지_않는다() -> None:

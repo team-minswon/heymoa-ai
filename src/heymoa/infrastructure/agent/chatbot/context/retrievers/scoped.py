@@ -49,10 +49,17 @@ class Scoped(Retriever):
                     for project in turn.project_ids
                 ]
             )
-        if turn.note_ids:
-            scoped = [await context.sources.note(note_id) for note_id in turn.note_ids]
+        # 범위 id 는 요청 본문 값이라 워크스페이스 밖일 수 있습니다. 도구와 같은 선으로 거릅니다.
+        inside = [note_id for note_id in turn.note_ids if found.allows(note_id)]
+        if inside:
+            scoped = [await context.sources.note(note_id) for note_id in inside]
             context.read_notes.update({each.note_id: each.title for each in scoped})
-            blocks.insert(0, notes.scoped(scoped, self._limits.summary_chars))
+            blocks.insert(
+                0,
+                notes.scoped(
+                    scoped, self._limits.summary_chars, self._limits.scoped_transcript_chars
+                ),
+            )
         return "\n\n".join(blocks)
 
     async def _approved_items(
