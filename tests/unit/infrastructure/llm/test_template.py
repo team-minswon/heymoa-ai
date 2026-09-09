@@ -50,3 +50,11 @@ def test_뒤에_붙는_메시지_종류는_부르는_쪽이_정한다() -> None:
 
 def test_슬롯_이름을_읽는다() -> None:
     assert slot_names("{{ scope }} {{notes}} {{scope}}") == ("scope", "notes")
+
+
+def test_슬롯_뒤의_지시는_매_실행_바뀌는_자리로_넘어간다() -> None:
+    """캐시는 앞에서부터 일치하는 구간만 먹습니다. 슬롯을 중간에 두면 그 뒤의 지시도
+    매 턴 근거와 함께 새로 실려, `Stable` 에 남겨 두면 캐시 접두사가 실제와 어긋납니다."""
+    fixed, shared = assemble("앞 지시\n\n{{notes}}\n\n뒤 지시", {"notes": "목록"})
+
+    assert (_texts(fixed), _texts(shared)) == (["앞 지시"], ["목록\n\n뒤 지시"])

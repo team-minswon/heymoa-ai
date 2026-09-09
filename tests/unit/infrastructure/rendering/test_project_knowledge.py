@@ -20,12 +20,14 @@ from heymoa.application.dto.project_knowledge import (
 from heymoa.application.identifiers.tsid import Tsid
 from heymoa.application.services.turn_references import KnowledgeHandle, TurnReferences
 from heymoa.domain.value_objects.proposal import ProposalKind
+from heymoa.infrastructure.rendering import notes
 from heymoa.infrastructure.rendering.project_knowledge import (
     index,
     index_unavailable,
     render_item,
     render_items,
 )
+from tests.factories.notes import brief, workspace
 
 PROJECT = "0HZX2K7M9Q4AE"
 
@@ -161,3 +163,27 @@ def test_예산에_밀려_뺀_건수를_관측에_남긴다(caplog: pytest.LogCa
     _items(result, len(full) - 1)
 
     assert "rendering=items dropped=1" in caplog.text
+
+
+def test_승인_근거의_회의록도_노트_목록과_같은_번호를_받는다() -> None:
+    """근거의 `note_id` 는 `Tsid` 이고 목록은 문자열입니다. 표기를 안 맞추면 같은 회의록이
+    목록에서는 `N2`, 근거에서는 새 번호로 실려 모델이 둘을 다른 회의로 읽습니다."""
+    references = TurnReferences()
+    note_id = str(Tsid(2))
+    evidence = ApprovedEvidence(Tsid(1), Tsid(2), Tsid(3), "배포는 목요일에 합니다")
+    value = KnowledgeItem(3, item(9), None, KnowledgeEntries((evidence,), False, None))
+
+    listed = notes.index(workspace(brief("0NOTE00000001"), brief(note_id)), references)
+    body = json.loads(render_item(value, PROJECT, 10000, references))
+
+    assert ("- [N2] " in listed, body["evidence"]["items"][0]["note"]) == (True, "N2")
+
+
+def test_예산_안에_다_실으면_잘림을_남기지_않는다(caplog: pytest.LogCaptureFixture) -> None:
+    """잘림 지표가 상시로 뜨면 예산을 다시 잡습니다. 안 자른 렌더가 그 신호를 내면 안 됩니다."""
+    result = KnowledgeItems(7, KnowledgeEntries(tuple(item(i) for i in range(1, 5)), False, None))
+    caplog.set_level(logging.INFO, logger="heymoa.infrastructure.observability.project_knowledge")
+
+    _items(result, 10000)
+
+    assert "승인 지식 렌더 잘림" not in caplog.text

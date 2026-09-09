@@ -1,5 +1,6 @@
 import json
 from dataclasses import replace
+from typing import cast
 
 import httpx
 import pytest
@@ -26,7 +27,11 @@ from heymoa.infrastructure.agent.analysis.project_output import ComparisonOutput
 from heymoa.infrastructure.persistence.project_archive import archive_result, snapshot_job
 from heymoa.infrastructure.server.project_notifier import HttpProjectResultNotifier
 from heymoa.infrastructure.server.schemas.project_callback import ProjectAnalysisCallback
-from heymoa.infrastructure.server.schemas.project_results import ProjectComparisonBody
+from heymoa.infrastructure.server.schemas.project_result_archive import parse_archived_result
+from heymoa.infrastructure.server.schemas.project_results import (
+    ProjectComparisonBody,
+    ProjectLinksBody,
+)
 from tests.unit.application.project_analysis import test_generation as generation
 from tests.unit.infrastructure.agent.project_analysis.test_links_output import (
     payload as links_payload,
@@ -247,3 +252,22 @@ def test_프로젝트_간_연결_결과도_보관을_거쳐_같은_본문으로_
         body["result"]["proposals"][0]["proposalId"],
         again.result == ProjectAnalysisCallback.of(changed).result,
     ) == ("DEPENDS_ON", "의존", str(Tsid(77)), "APPROVED", "next-1", True)
+
+
+def test_보관된_연결의_표시_이름을_현재_정의로_다시_쓰지_않습니다(inputs: ProjectInput) -> None:
+    """어휘가 바뀐 뒤 옛 결과를 다시 전달하면, 사람이 승인한 그때의 이름이 아니라 지금
+    이름이 붙어 나갑니다. 보관 본문의 표시 이름과 정의 버전은 그대로 옮깁니다."""
+    result = LinksOutput.model_validate(links_payload()).to_result(generation.related(inputs))
+    archived = archive_result(ProjectPurpose.CROSS_PROJECT_LINKS, ProjectSuccess(Tsid(56), result))
+    body = json.loads(archived.body or b"{}")
+    body["links"][0] |= {"label": "선행", "definition_version": 3}
+
+    parsed = cast(
+        ProjectLinksBody,
+        parse_archived_result(
+            ProjectPurpose.CROSS_PROJECT_LINKS,
+            replace(archived, body=json.dumps(body, ensure_ascii=False).encode()),
+        ),
+    )
+
+    assert (parsed.links[0].label, parsed.links[0].definition_version) == ("선행", 3)

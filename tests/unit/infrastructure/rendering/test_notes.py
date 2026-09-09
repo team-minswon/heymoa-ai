@@ -19,9 +19,12 @@ from heymoa.application.dto.notes import (
     WorkspaceNotes,
 )
 from heymoa.application.interfaces.context import ContextSource
+from heymoa.application.interfaces.transcript_search import RetrievedHit
+from heymoa.application.policies.retrieval import RetrievalChannel
 from heymoa.application.services.turn_references import TurnReferences
+from heymoa.domain.value_objects.search import SearchHit
 from heymoa.infrastructure.agent.chatbot.tool_output import normalize_output
-from heymoa.infrastructure.rendering import notes
+from heymoa.infrastructure.rendering import notes, transcripts
 from heymoa.infrastructure.runtime import AgentContext
 from heymoa.infrastructure.tools.catalog import TRUNCATED, ToolCatalog, ToolDeps
 from heymoa.infrastructure.tools.notes import build_notes_read
@@ -435,3 +438,25 @@ def test_노트가_없으면_없다고_적는다() -> None:
     empty = WorkspaceNotes(workspace_id="01JWORKSPACE1", notes=())
 
     assert notes.index(empty, TurnReferences()) == notes.EMPTY_INDEX
+
+
+def test_검색_결과의_회의록도_목록과_같은_번호를_받는다() -> None:
+    """**목록과 검색이 표를 따로 들면 같은 회의록이 두 번호로 실립니다.**
+
+    모델은 그것을 다른 회의록으로 읽고, 도구에 넘긴 번호는 엉뚱한 노트를 엽니다.
+    번호가 하나여야 하는 것은 한 턴의 표가 하나이기 때문입니다.
+    """
+    references = TurnReferences()
+    second = "0NOTE00000002"
+
+    listed = notes.index(workspace(brief("0NOTE00000001"), brief(second)), references)
+    found = transcripts.hits(
+        [
+            RetrievedHit(
+                SearchHit(second, "배포 얘기", 30_000), frozenset({RetrievalChannel.VECTOR})
+            )
+        ],
+        references,
+    )
+
+    assert (f"- [N2] {TITLE}" in listed, found.startswith("- [N2] ")) == (True, True)

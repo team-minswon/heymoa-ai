@@ -15,6 +15,7 @@ from heymoa.application.dto.turn_events import (
     ToolFinished,
     ToolStarted,
     ToolStatus,
+    ToolTarget,
     TurnEvent,
 )
 from heymoa.application.services.turn_references import TurnReferences
@@ -38,13 +39,13 @@ UUID = "d64901ac-1111-4a2b-8c3d-000000000001"
 ROOT: tuple[str, ...] = ()
 
 
-def _events(skips: tuple[str, ...] = ()) -> GraphEvents:
+def _events(skips: tuple[str, ...] = (), references: TurnReferences | None = None) -> GraphEvents:
     return GraphEvents(
         default_catalog(RENDERING),
         ROLES,
         lambda name: name in skips,
         RENDERING.narration_chars,
-        TurnReferences(),
+        references or TurnReferences(),
     )
 
 
@@ -389,3 +390,28 @@ def test_한_건도_못_찾은_것도_말한다() -> None:
     found = list(events.from_updates(ROOT, {RUNS_TOOLS: {MESSAGES: [message]}}))
 
     assert cast(ToolFinished, found[0]).summary == "Linear 팀 목록 · 0건"
+
+
+def _started_note(note: str, references: TurnReferences) -> ToolStarted:
+    message = AIMessage(
+        content="", tool_calls=[{"name": "notes_read", "id": "c1", "args": {"note": note}}]
+    )
+    found = list(
+        _events(references=references).from_updates(ROOT, {ANSWERS: {MESSAGES: [message]}})
+    )
+    return cast(ToolStarted, found[0])
+
+
+def test_회의록_칩은_번호가_아니라_id_를_가리킨다() -> None:
+    """모델은 번호로 부르고 web 은 id 로 그 회의록을 엽니다. 번호를 그대로 실으면 칩이 안 열립니다."""
+    references = TurnReferences()
+    references.notes.label_of("0NOTE00000007")
+
+    assert _started_note("N1", references).target == ToolTarget(kind="note", id="0NOTE00000007")
+
+
+def test_표에_없는_번호로_불러도_칩만_비고_시작은_나간다() -> None:
+    """모델이 지어낸 번호에 스트림이 죽으면 그 턴 전체가 사라집니다. 도구가 실패로 답합니다."""
+    started = _started_note("N9", TurnReferences())
+
+    assert (started.target, started.tool) == (None, "notes.read")
