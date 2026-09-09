@@ -30,7 +30,7 @@ __all__ = [
 STATE_KEY = "services"
 
 
-def get_services(request: Request) -> Services:
+async def get_services(request: Request) -> Services:
     services: Services = getattr(request.app.state, STATE_KEY)
     return services
 
@@ -38,27 +38,27 @@ def get_services(request: Request) -> Services:
 ServicesDep = Annotated[Services, Depends(get_services)]
 
 
-def get_analyze(services: ServicesDep) -> TranscriptAnalysisService:
+async def get_analyze(services: ServicesDep) -> TranscriptAnalysisService:
     return services.analyze
 
 
-def get_meeting_analysis(services: ServicesDep) -> MeetingExecution:
+async def get_meeting_analysis(services: ServicesDep) -> MeetingExecution:
     return services.meeting_analysis
 
 
-def get_project_analysis(services: ServicesDep) -> ProjectExecution:
+async def get_project_analysis(services: ServicesDep) -> ProjectExecution:
     return services.project_analysis
 
 
-def get_chat(services: ServicesDep) -> ChatMessageService:
+async def get_chat(services: ServicesDep) -> ChatMessageService:
     return services.chat
 
 
-def get_callback_origins(services: ServicesDep) -> TrustedOrigins:
+async def get_callback_origins(services: ServicesDep) -> TrustedOrigins:
     return services.callback_origins
 
 
-def get_turns(services: ServicesDep) -> TurnRuns:
+async def get_turns(services: ServicesDep) -> TurnRuns:
     return services.turns
 
 
