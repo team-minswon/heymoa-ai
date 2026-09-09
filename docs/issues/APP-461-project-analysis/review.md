@@ -371,3 +371,9 @@ sequenceDiagram
 Codex 작성, Claude CLI 검토. 범위 e8974b8..e1c1e79이며 전체 PR 병합 검토가 아니다. CLI exit 0/is_error=false. P1 0/P2 2를 수용했다: 현행 architecture·YAML 헤더·RuntimeSettings 설명을 환경설정 경계에 맞추고, 테스트 POOL의 import 시점 .env 읽기를 차단한다. 임시 디렉터리의 DB_POOL_SIZE=1/MAX_OVERFLOW=0으로 import를 재현해 capacity 1→수정 후 15를 확인했다. 실제 환경변수는 기존 테스트 계약대로 허용한다.
 
 P3 처리: .env.example 이동 경위는 현재 설정 설명으로 바꾸고 이동 안내는 architecture에 둔다. 로그 분리·factory 인자 축소/이름 정리는 후속 후보로 남긴다. 현재 로그는 생성한 설정의 허용 필드만 기록하며 factory 호출은 동일 설정으로 연결했다. 낡은 YAML extra의 강제 거절은 새 기동 제약이므로 추가하지 않고 이동 안내를 제공한다. P2 수정 후 재검토가 남았다.
+
+## DB 환경설정 이동 증분 2 — b8cfa49
+
+Claude CLI exit 0/is_error=false. 이전 P2 둘의 수정에 합의했다. 새 P2 1건은 배선 테스트가 비공개 `_assemble`을 가져오는 공개면 불일치로, 함수명을 `assemble`로 바꾸고 공개면에 명시한다. `_running` 조회는 모델 실행 없이 공유 잠금 배선을 확인하는 의도를 테스트 옆에 기록한다. 제품 동작 변경은 없다. .env.example의 정책 설명도 DB 환경설정과 혼동하지 않게 보완한다.
+
+P3 중 환경변수 사용은 사용자 승인 검증 대상(환경변수→실제 풀/조립)이므로 유지한다. 소켓 검증은 현재 TCP 테스트 환경 대상이며 unix socket 검증을 주장하지 않는다. 기존 테스트의 assertion/fixture 표현 통일은 후속 후보로 남긴다. architecture의 설정 이동 안내는 배포자가 필요한 정보라 유지한다. 신규 PG 7개를 포함한 관련 36개와 관련 단위 56개가 수정 후 통과했다. 공개면 수정의 재검토가 남았다.

@@ -76,7 +76,7 @@ from heymoa.infrastructure.policies.loading import Policies, load_policies
 from heymoa.infrastructure.workers.live_dispatch import LiveDispatchWorker
 from heymoa.infrastructure.workers.proposal_changes import ProposalChangeWorker
 
-__all__ = ["Container", "Settings", "container"]
+__all__ = ["Container", "Settings", "assemble", "container"]
 
 type _Worker = LiveDispatchWorker | ProposalChangeWorker
 
@@ -154,7 +154,7 @@ async def container(
         logger.info("조립을 마쳤습니다: db=%s", build_host_of(resolved.database.url))
         tokenizer = TiktokenCodec()
         await _verify_standard(resolved, policy)
-        assembled = _assemble(
+        assembled = assemble(
             resolved, policy, engine, server, checkpointer, prompts, tokenizer, stream
         )
         worker = _start_live_dispatch(
@@ -251,7 +251,7 @@ async def _verify_standard(settings: Settings, policies: Policies) -> None:
     await verify_embeddings(build_embeddings_source(settings, policies))
 
 
-def _assemble(
+def assemble(
     settings: Settings,
     policies: Policies,
     engine: AsyncEngine,
@@ -261,7 +261,7 @@ def _assemble(
     tokenizer: TiktokenCodec,
     stream: valkey.Redis,
 ) -> Container:
-    """엮기만 합니다. 여기에 조건 분기가 늘어나면 판단이 새어 들어온 것입니다."""
+    """서비스를 엮습니다. 테스트도 같은 조립 함수로 자원 공유를 검증합니다."""
     models = ModelRegistry(
         settings.llm.api_key.get_secret_value(),
         settings.llm.base_url,

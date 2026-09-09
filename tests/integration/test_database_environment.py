@@ -13,7 +13,7 @@ from sqlalchemy.exc import TimeoutError as SqlTimeout
 
 from heymoa.application.interfaces.locking import SingleFlight
 from heymoa.infrastructure.config.settings import DatabaseSettings
-from heymoa.infrastructure.container import _assemble
+from heymoa.infrastructure.container import assemble
 from heymoa.infrastructure.container.config import Settings
 from heymoa.infrastructure.llm.prompts import StaticPrompts
 from heymoa.infrastructure.llm.tokenizer import TiktokenCodec
@@ -135,7 +135,7 @@ async def test_조립은_환경변수의_연결수를_회의와_프로젝트의_
 
     try:
         async with httpx.AsyncClient() as server:
-            assembled = _assemble(
+            assembled = assemble(
                 settings,
                 policies,
                 engine,
@@ -145,6 +145,7 @@ async def test_조립은_환경변수의_연결수를_회의와_프로젝트의_
                 TiktokenCodec(),
                 stream,
             )
+            # 모델 실행 없이 두 서비스가 같은 잠금 자원을 공유하는지 확인합니다.
             meeting: SingleFlight = cast(Any, assembled.meeting_analysis)._running
             project: SingleFlight = cast(Any, assembled.project_analysis)._running
             with anyio.fail_after(5):
