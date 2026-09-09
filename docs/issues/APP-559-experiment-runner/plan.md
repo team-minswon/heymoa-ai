@@ -178,9 +178,24 @@ benchmarks/
 
 ### 9. 단가와 예산 원장
 
-- 바꾸는 것: `budget/pricing.py`, `pricing-snapshot-2026-08-26.yaml`, `budget/ledger.py`. 임베딩 비용도 같은 원장에 든다
-- 검증: `uv run pytest tests/unit/benchmarks/budget -m "not eval and not pair"`
+**비용은 네 항이다.** 캐시 읽은 만큼을 입력에서 빼고, 읽기는 캐시 단가로, 쓰기는 입력의
+배수로, 거기에 출력을 더한다. 캐시가 제품 비용의 지배 변수라 한 항으로 뭉개면 팔을 비교할
+수 없다 — 실측에서 캐시 읽기가 81.9% 였다가 3% 까지 떨어진 적이 있고, 프롬프트 축을 흔드는
+회차는 슬롯을 앞으로 옮기는 것만으로 그 뒤를 통째로 놓친다.
+
+**배치 API 를 쓰지 않는다.** 실시간 lane 은 앞 cycle 의 원장이 다음 입력이고 검색도 앞
+단계 결과를 받는다. 순차 의존이 있는 것을 묶을 수 없고, 배치는 게이트웨이를 안 지나며
+캐시 할인도 없어 제품 비용 구조와도 다르다.
+
+- 바꾸는 것: `budget/pricing.py`(네 항 환산), `pricing-snapshot-2026-08-26.yaml`(`as_of`·
+  `source_url`·캐시 단가·쓰기 배수), `budget/ledger.py`. 임베딩 비용도 같은 원장에 든다
+- 검증: `uv run pytest tests/unit/benchmarks/budget -m "not eval and not pair"` — 캐시를 읽은
+  호출과 안 읽은 호출의 환산이 손계산과 같은 것, 캐시 쓰기만 하고 안 읽은 호출이 캐시 없는
+  것보다 비싼 것, 상한 초과 예약이 거부되는 것
 - 되돌리기: revert 하나
+
+replay 회차의 캐시 지표는 record 때의 값이다. 재생은 호출을 안 하므로 실측이 아니고,
+manifest 의 모드가 그것을 가른다.
 
 ### 10. 실행기와 CLI
 
