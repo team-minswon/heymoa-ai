@@ -38,7 +38,11 @@ class Model:
             if self.pause:
                 await asyncio.Event().wait()
             try:
-                parsed = schema.model_validate_json(json.dumps(self.output))
+                parsed = (
+                    json.loads(json.dumps(self.output))
+                    if isinstance(schema, dict)
+                    else schema.model_validate(self.output)
+                )
             except ValueError as error:
                 return {"raw": AIMessage(content=""), "parsed": None, "parsing_error": error}
             return {"raw": AIMessage(content=""), "parsed": parsed, "parsing_error": None}
@@ -73,7 +77,7 @@ async def test_정상_빈_관계와_구조화_출력_설정을_유지합니다(m
     result = await build(model).generate_region(meeting, AnalysisRegion.RELATIONS, Tsid(401))
     assert (result, model.options) == (
         RelationResult((), ()),
-        {"method": "json_schema", "strict": True, "include_raw": True},
+        {"method": "json_schema", "include_raw": True},
     )
 
 

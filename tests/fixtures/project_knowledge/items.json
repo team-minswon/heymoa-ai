@@ -1,0 +1,27 @@
+{
+  "success": true,
+  "data": {
+    "approvalVersion": 4,
+    "items": [
+      {
+        "reference": {
+          "itemId": "0HZX2K7M9Q4AN",
+          "revision": 2,
+          "type": "APPROVED"
+        },
+        "kind": "ACTION_ITEM",
+        "content": "확정된 할 일",
+        "current": true,
+        "taskStatus": "OPEN",
+        "assigneeText": "디자인 팀",
+        "dueText": "다음 회의 전",
+        "evidence": [
+          "0HZX2K7M9Q4AH"
+        ]
+      }
+    ],
+    "hasMore": true,
+    "nextAfterId": "0HZX2K7M9Q4AN"
+  },
+  "error": null
+}

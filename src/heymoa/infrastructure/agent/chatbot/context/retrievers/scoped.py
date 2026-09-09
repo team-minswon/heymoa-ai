@@ -28,6 +28,9 @@ class Scoped(Retriever):
         # 프로젝트는 펼치지 않고 목록을 좁힙니다. 멤버십이 요청 사이에 바뀌고 노트가 수천 개일
         # 수 있어서, 스코프에 노트 id 를 통째로 박아 두면 그 시점 스냅숏이 굳어 버립니다.
         index = notes.index(found.within(turn.project_ids))
+        if turn.project_ids:
+            selected = "선택 프로젝트: " + ", ".join(turn.project_ids)
+            index = selected + "\n\n" + index
         if not turn.note_ids:
             return index
         scoped = [await context.sources.note(note_id) for note_id in turn.note_ids]

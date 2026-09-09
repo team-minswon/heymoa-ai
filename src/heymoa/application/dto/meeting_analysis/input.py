@@ -20,6 +20,7 @@ __all__ = [
     "OriginalCitation",
     "ProposalReference",
     "SourceRead",
+    "require_transcript_references",
 ]
 
 
@@ -153,19 +154,9 @@ class MeetingInput:
     def __post_init__(self) -> None:
         proposals = {item.reference.id: item for item in self.proposals}
         utterances = {item.id: item for item in self.utterances}
-        speakers = {item.id for item in self.speakers}
-        if len(proposals) != len(self.proposals) or len(utterances) != len(self.utterances):
+        if len(proposals) != len(self.proposals):
             raise ValueError("원본 ID가 중복되었습니다")
-        if len(speakers) != len(self.speakers):
-            raise ValueError("화자 ID가 중복되었습니다")
-        sequences = tuple(item.sequence for item in self.utterances)
-        if sequences != tuple(sorted(set(sequences))):
-            raise ValueError("전사는 sequence 순서로 중복 없이 제공해야 합니다")
-        if any(
-            item.speaker_id is not None and item.speaker_id not in speakers
-            for item in self.utterances
-        ):
-            raise ValueError("전사의 화자 참조가 입력에 없습니다")
+        require_transcript_references(self.utterances, self.speakers)
         for item in self.proposals:
             if any(citation.segment_id not in utterances for citation in item.citations):
                 raise ValueError("명제의 전사 근거가 입력에 없습니다")
@@ -184,3 +175,20 @@ class MeetingInput:
         target = proposals.get(reference.id)
         if target is None or target.reference != reference or target.kind is not kind:
             raise ValueError("기존 명제 연결의 참조·revision·유형이 올바르지 않습니다")
+
+
+def require_transcript_references(
+    utterances: tuple[MeetingUtterance, ...], speakers: tuple[MeetingSpeaker, ...]
+) -> None:
+    if len({item.id for item in utterances}) != len(utterances):
+        raise ValueError("원본 ID가 중복되었습니다")
+    speaker_ids = {item.id for item in speakers}
+    if len(speaker_ids) != len(speakers):
+        raise ValueError("화자 ID가 중복되었습니다")
+    sequences = tuple(item.sequence for item in utterances)
+    if sequences != tuple(sorted(set(sequences))):
+        raise ValueError("전사는 sequence 순서로 중복 없이 제공해야 합니다")
+    if any(
+        item.speaker_id is not None and item.speaker_id not in speaker_ids for item in utterances
+    ):
+        raise ValueError("전사의 화자 참조가 입력에 없습니다")

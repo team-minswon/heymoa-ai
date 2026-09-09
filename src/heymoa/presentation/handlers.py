@@ -20,6 +20,7 @@ from starlette.status import (
 )
 
 from heymoa.application.dto.meeting_analysis.run import MeetingRunConflictError
+from heymoa.application.dto.project_analysis.run import ProjectRunConflictError
 from heymoa.application.policies.failures import DRAINING, NOT_FOUND, code_of
 from heymoa.domain.exceptions import DomainError
 from heymoa.presentation.schemas.errors import ErrorResponse
@@ -27,6 +28,7 @@ from heymoa.presentation.schemas.errors import ErrorResponse
 __all__ = [
     "INVALID_REQUEST",
     "MeetingAnalysisUnavailableError",
+    "ProjectAnalysisUnavailableError",
     "install",
     "validation_error_handler",
 ]
@@ -94,6 +96,20 @@ async def meeting_analysis_error_handler(request: Request, exc: Exception) -> JS
     )
 
 
+class ProjectAnalysisUnavailableError(Exception):
+    """접수 기록을 읽거나 저장하지 못했습니다."""
+
+
+async def project_analysis_error_handler(request: Request, exc: Exception) -> JSONResponse:
+    if isinstance(exc, ProjectRunConflictError):
+        return _error_response("PROJECT_ANALYSIS_CONFLICT", str(exc), HTTP_409_CONFLICT)
+    return _error_response(
+        "PROJECT_ANALYSIS_UNAVAILABLE",
+        "프로젝트 분석 기록을 처리하지 못했습니다.",
+        HTTP_503_SERVICE_UNAVAILABLE,
+    )
+
+
 def install(app: FastAPI) -> None:
     """handler를 걸고 문서에서 422를 뺍니다.
 
@@ -103,6 +119,8 @@ def install(app: FastAPI) -> None:
     app.add_exception_handler(DomainError, domain_error_handler)
     app.add_exception_handler(MeetingRunConflictError, meeting_analysis_error_handler)
     app.add_exception_handler(MeetingAnalysisUnavailableError, meeting_analysis_error_handler)
+    app.add_exception_handler(ProjectRunConflictError, project_analysis_error_handler)
+    app.add_exception_handler(ProjectAnalysisUnavailableError, project_analysis_error_handler)
     _hide_default_422(app)
 
 

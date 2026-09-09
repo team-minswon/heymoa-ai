@@ -21,7 +21,11 @@ from heymoa.application.services.turn_context import TurnScopedContexts
 from heymoa.application.services.turn_runs import TurnRuns
 from heymoa.infrastructure.agent.analysis.analyzer import LangGraphAnalyzer
 from heymoa.infrastructure.agent.chatbot.runner import LangGraphAgentRunner
-from heymoa.infrastructure.container.lanes import build_meeting_analysis
+from heymoa.infrastructure.container.lanes import (
+    build_analysis_running,
+    build_meeting_analysis,
+    build_project_analysis,
+)
 from heymoa.infrastructure.llm.measure import TiktokenMeasure
 from heymoa.infrastructure.llm.prompts import StaticPrompts
 from heymoa.infrastructure.llm.registry import ModelRegistry
@@ -42,6 +46,7 @@ from heymoa.infrastructure.policies.loading import load_policies
 from heymoa.infrastructure.server import INTERNAL_TOKEN_HEADER
 from heymoa.infrastructure.server.context_source import HttpContextSource
 from heymoa.infrastructure.server.notifier import HttpAnalysisNotifier
+from heymoa.infrastructure.server.project_knowledge import HttpProjectKnowledge
 from heymoa.infrastructure.tools import default_catalog
 from heymoa.infrastructure.tools.catalog import ToolDeps
 from heymoa.presentation.app import create_app
@@ -128,7 +133,7 @@ async def assembled(
     턴 스트림은 대역이 아닙니다 — server 가 읽는 모양이 계약이라 실제 Valkey 에 씁니다.
     """
     engine = create_engine(database_url, POOL)
-    pool = create_checkpoint_pool(database_url)
+    pool = create_checkpoint_pool(database_url, POOL)
     stream = valkey.Redis.from_url(valkey_url, decode_responses=True)
     client = httpx.AsyncClient(
         base_url=SERVER_ORIGIN,
@@ -181,13 +186,20 @@ def _services(
         models,
         prompts,
         default_catalog(RENDERING),
-        ToolDeps(search=search, external=transport(external)),
+        ToolDeps(
+            search=search,
+            external=transport(external),
+            knowledge=HttpProjectKnowledge(client, TOKEN),
+        ),
         TurnScopedContexts(HttpContextSource(client, TOKEN)),
         checkpointer,
         list,
     )
     indexing = TranscriptIndexingService(
         store, TiktokenMeasure(EMBEDDING.model), INDEXING.max_chunk_size
+    )
+    analysis_running = build_analysis_running(
+        engine, load_policies().database, capacity=POOL.capacity
     )
     return Services(
         analyze=TranscriptAnalysisService(
@@ -199,7 +211,10 @@ def _services(
             INDEXING.timeout_seconds,
         ),
         meeting_analysis=build_meeting_analysis(
-            load_policies(), engine, notifier_client, models, prompts, list
+            load_policies(), engine, notifier_client, models, prompts, list, analysis_running
+        ),
+        project_analysis=build_project_analysis(
+            load_policies(), engine, notifier_client, models, prompts, list, analysis_running
         ),
         chat=ChatMessageService(runner, PgTurnLock(engine)),
         callback_origins=TrustedOrigins.of((SERVER_ORIGIN,), TOKEN),

@@ -70,5 +70,5 @@ profiles:
   chat:
     context: scoped
     orchestrator: { model: openai/gpt-5.6-luna, effort: low, prompt: chat/scoped }
-    tools: [notes.read, transcripts.search]
+    tools: [notes.read, transcripts.search, project.knowledge]
     providers: [linear, github]

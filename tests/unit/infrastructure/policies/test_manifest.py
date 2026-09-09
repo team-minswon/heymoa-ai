@@ -30,7 +30,14 @@ def test_패키지에_담긴_manifest_가_자리별_정책까지_읽힌다() -> 
 
 def test_manifest_경로를_주면_그_파일을_읽는다(tmp_path: Path) -> None:
     """배포 환경별로 갈릴 값이 생겼을 때 다른 파일을 가리키는 자리입니다."""
-    for name in ("profiles.yml", "sections.yml", "live.yml", "meeting-analysis.yml", "prompts.yml"):
+    for name in (
+        "profiles.yml",
+        "sections.yml",
+        "live.yml",
+        "meeting-analysis.yml",
+        "project-analysis.yml",
+        "prompts.yml",
+    ):
         (tmp_path / name).write_text((_PACKAGED / name).read_text("utf-8"), encoding="utf-8")
     manifest = tmp_path / "other.yml"
     manifest.write_text(
@@ -145,7 +152,14 @@ def test_외부_도구_호출_상한이_정책에서_온다() -> None:
 def test_짝_검사용_manifest_가_같은_모양을_지킨다(tmp_path: Path) -> None:
     """**사본이라 절이 늘면 낡습니다.** 낡은 것은 짝을 돌릴 때에야 기동 실패로 드러나서,
     여기서 먼저 붉어야 합니다."""
-    for name in ("profiles.yml", "sections.yml", "live.yml", "meeting-analysis.yml", "prompts.yml"):
+    for name in (
+        "profiles.yml",
+        "sections.yml",
+        "live.yml",
+        "meeting-analysis.yml",
+        "project-analysis.yml",
+        "prompts.yml",
+    ):
         (tmp_path / name).write_text((_PACKAGED / name).read_text("utf-8"), encoding="utf-8")
     manifest = tmp_path / "pair.yml"
     manifest.write_text((ROOT / "infra" / "policies" / "pair.yml").read_text("utf-8"), "utf-8")
@@ -155,7 +169,14 @@ def test_짝_검사용_manifest_가_같은_모양을_지킨다(tmp_path: Path) -
 
 def _beside(tmp_path: Path) -> None:
     """자리별 정책 파일을 manifest 옆에 깔아 둡니다."""
-    for name in ("profiles.yml", "sections.yml", "live.yml", "meeting-analysis.yml", "prompts.yml"):
+    for name in (
+        "profiles.yml",
+        "sections.yml",
+        "live.yml",
+        "meeting-analysis.yml",
+        "project-analysis.yml",
+        "prompts.yml",
+    ):
         (tmp_path / name).write_text((_PACKAGED / name).read_text("utf-8"), encoding="utf-8")
 
 

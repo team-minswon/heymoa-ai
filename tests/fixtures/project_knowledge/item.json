@@ -1,0 +1,67 @@
+{
+  "success": true,
+  "data": {
+    "approvalVersion": 4,
+    "item": {
+      "reference": {
+        "itemId": "0HZX2K7M9Q4AN",
+        "revision": 2,
+        "type": "APPROVED"
+      },
+      "kind": "ACTION_ITEM",
+      "content": "확정된 할 일",
+      "current": true,
+      "taskStatus": "OPEN",
+      "assigneeText": "디자인 팀",
+      "dueText": "다음 회의 전",
+      "evidence": [
+        "0HZX2K7M9Q4AH"
+      ]
+    },
+    "relations": {
+      "items": [
+        {
+          "id": "0K9GVJT2C4Q1Z",
+          "source": {
+            "itemId": "0HZX2K7M9Q4AN",
+            "revision": 2,
+            "type": "APPROVED"
+          },
+          "target": {
+            "itemId": "0HZX2K7M9Q4AM",
+            "revision": 1,
+            "type": "APPROVED"
+          },
+          "kind": "NEW_KIND",
+          "label": "생성 당시 이름",
+          "definitionVersion": 3,
+          "reason": "승인 이유",
+          "conditions": "승인 조건",
+          "current": true,
+          "evidence": [
+            "0HZX2K7M9Q4AH"
+          ]
+        }
+      ],
+      "hasMore": true,
+      "nextAfterId": "0K9GVJT2C4Q1Z"
+    },
+    "evidence": {
+      "items": [
+        {
+          "id": "0HZX2K7M9Q4AH",
+          "noteId": "0HZX2K7M9Q4AF",
+          "segmentId": "0HZX2K7M9Q4AH",
+          "text": "전사 근거 원문",
+          "originalProposalRef": {
+            "proposalId": "0HZX2K7M9Q4AP",
+            "revision": 1
+          }
+        }
+      ],
+      "hasMore": true,
+      "nextAfterId": "0HZX2K7M9Q4AH"
+    }
+  },
+  "error": null
+}

@@ -1,0 +1,57 @@
+{
+  "success": true,
+  "data": {
+    "projectId": "0HZX2K7M9Q4AE",
+    "descriptionRevision": 2,
+    "approvalVersion": 4,
+    "status": "FAILED",
+    "generation": {
+      "requestId": "0K9GVJT2C4Q1Z",
+      "descriptionRevision": 2,
+      "approvalVersion": 4,
+      "errorCode": "MODEL_FAILED",
+      "unavailableReason": null
+    },
+    "result": {
+      "requestId": "0HZX2K7M9Q4AF",
+      "runId": "0HZX2K7M9Q4AG",
+      "inputVersion": "input-version",
+      "resultVersion": "0HZX2K7M9Q4AN",
+      "descriptionRevision": 1,
+      "approvalVersion": 3,
+      "summary": {
+        "statements": [
+          {
+            "section": "PURPOSE_SCOPE",
+            "title": "목적",
+            "explanation": "승인 원본의 설명",
+            "sources": [
+              {
+                "type": "APPROVED",
+                "revision": null,
+                "item": {
+                  "itemId": "0HZX2K7M9Q4AN",
+                  "revision": 2,
+                  "type": "APPROVED"
+                },
+                "evidence": [
+                  "0HZX2K7M9Q4AH"
+                ]
+              },
+              {
+                "type": "DESCRIPTION",
+                "revision": 1,
+                "item": null,
+                "evidence": []
+              }
+            ]
+          }
+        ],
+        "criteria": "승인 명제와 설명",
+        "unavailableReason": null
+      }
+    },
+    "stale": true
+  },
+  "error": null
+}
