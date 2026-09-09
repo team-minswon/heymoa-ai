@@ -387,3 +387,12 @@ Claude CLI exit 0/is_error=false. 범위 b8cfa49..848f51d에서 공개면 수정
 Codex 작성, Claude CLI exit 0/is_error=false. 범위 0cd3420..4e07e66의 증분 검토이며 잔여 P1 0/P2 0으로 합의했다. 기존 P3 비JSON 5xx의 INVALID_RESPONSE 오분류를 재현·수정했다. 관련 HTTP/observer/도구 60개를 독립 tester가 두 번, root가 한 번 통과했고 이전 분기 복원 시 새 observer 12개·도구 3개가 실패했다. mypy713/Ruff와 변경파일 format을 통과했다.
 
 P3로 남은 5xx error.code 드리프트 감지 미제공은 의도한 선택으로 유지한다. 서버/프록시 장애 본문 형식과 무관하게 UNAVAILABLE로 분류하며, 404/409의 계약 코드 대조와 200 성공 본문 검증은 유지한다. 자동 재요청은 추가하지 않았다. 실제 서버 장애·전체 승인 통합은 이번 검사 범위가 아니다. APP-462는 이전 revision 관계의 current=false 보존과 명시 승인 관계 생성을 구현 중이며 승인 후 비교 export는 아직 대기한다.
+
+
+## 승인항목 revision 교환 — 402023cd
+
+Codex 작성, Claude 증분 검토 ba543ed9..402023cd. 최초 실행은 사용자 인터럽트로 종료 코드 수집이 끊겼고, 동일 SHA 재확인은 exit 0/is_error=false와 잔여 P1 0/P2 0을 확인했다. 전체 PR 병합 검토는 아니다. 관련 실제 AI HTTP·PG 4개, 변경 파일 mypy/Ruff/format 통과. 독립 tester는 낡은 relation/update revision 두 경우를 추가하고 revision 대조 제거 시 두 테스트 실패를 확인했다.
+
+P3 단언 중복은 경계별 독립 단언으로 유지한다. 임시 export 경로는 최초 출처 기록으로 서버 checkpoint와 함께 보존하고, 재전달 순서의 인덱스 표기는 비차단 후속으로 남긴다. 이는 주 에이전트의 판정이며 사용자 직접 리뷰로 간주하지 않는다.
+
+서버 저장 원문 899cf2da와 수신 cf26b8a6을 대조했다. 요청 전후 SHA, callback SHA 및 server-receipt의 보관 요청/callback 바이트·중복204를 root가 직접 확인했다. 승인 판 2→3/항목 revision 1→2와 옛 관계 제외, AI 실행별 보관 결과·실패 재전달을 검증했다. 서버 수신 fixture의 승인 표는 0건이며 전체 승인 API·승인 CAS 통합·실모델 품질 검증과 구분한다.
