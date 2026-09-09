@@ -1,8 +1,6 @@
 from dataclasses import replace
 
 import pytest
-from tests.unit.application.meeting_analysis import conftest as meetings
-from tests.unit.application.project_analysis import test_values as values
 
 from heymoa.application.dto.meeting_analysis.input import MeetingInput
 from heymoa.application.dto.meeting_analysis.review import (
@@ -35,6 +33,8 @@ from heymoa.application.services.project_references import (
 from heymoa.domain.value_objects.meeting_relation import RelationJudgment
 from heymoa.domain.value_objects.project_relation import ProjectRelationKind
 from heymoa.domain.value_objects.proposal import ProposalKind
+from tests.unit.application.meeting_analysis import conftest as meetings
+from tests.unit.application.project_analysis import test_values as values
 
 meeting = meetings.meeting
 snapshot = values.snapshot
@@ -145,3 +145,33 @@ def test_비교에서_항목이_누락되면_정상_관계_없음으로_처리�
 ) -> None:
     with pytest.raises(ValueError, match="빠진 검토 항목"):
         validate_project_comparison(inputs, ProjectComparison((), (), ()))
+
+
+@pytest.mark.parametrize(
+    "texts,cited,accepted",
+    [
+        (("다음 주", "금요일까지 확인합니다"), (0, 1), False),
+        (("다음 주 금요일까지 확인합니다", "추가 보고"), (0,), True),
+        (("추가 보고", "다음 주 금요일까지 확인합니다"), (0,), False),
+    ],
+)
+def test_기한은_선택한_근거의_개별_발화에서_확인합니다(
+    inputs: ProjectInput, texts: tuple[str, str], cited: tuple[int, ...], accepted: bool
+) -> None:
+    assert inputs.meeting is not None
+    utterances = tuple(
+        replace(item, text=texts[index]) if index < len(texts) else item
+        for index, item in enumerate(inputs.meeting.utterances)
+    )
+    inputs = replace(inputs, meeting=replace(inputs.meeting, utterances=utterances))
+    result = comparison(inputs, ProjectRelationKind.MENTIONS)
+    support = ReviewSupport(
+        result.updates[0].support[0].item, tuple(utterances[i].id for i in cited)
+    )
+    update = replace(result.updates[0], support=(support,), due=TextChange("다음 주 금요일"))
+    result = replace(result, relations=(), updates=(update,))
+    if accepted:
+        assert validate_project_comparison(inputs, result) == result
+    else:
+        with pytest.raises(ValueError, match="기한 표현"):
+            validate_project_comparison(inputs, result)

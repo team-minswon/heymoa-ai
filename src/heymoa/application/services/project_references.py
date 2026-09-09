@@ -1,3 +1,4 @@
+from heymoa.application.dto.meeting_analysis.input import MeetingInput
 from heymoa.application.dto.meeting_analysis.review import ReviewItem, ReviewReference
 from heymoa.application.dto.project_analysis.comparison import (
     ApprovedUpdate,
@@ -157,8 +158,7 @@ def _require_text(
 ) -> None:
     if inputs.meeting is None:
         raise ValueError("담당·기한 변경에 필요한 회의 근거가 없습니다")
-    ids = {citation for source in support for citation in source.citations}
-    texts = [item.text for item in inputs.meeting.utterances if item.id in ids]
+    texts = _supporting_texts(inputs.meeting, support)
     names = [item.name for item in inputs.meeting.speakers if item.name]
     if assignee is not None and assignee.value is not None:
         if not any(assignee.value in text for text in (*texts, *names)):
@@ -166,6 +166,12 @@ def _require_text(
     if due is not None and due.value is not None:
         if not any(due.value in text for text in texts):
             raise ValueError("기한 표현이 근거 발화의 원문에 없습니다")
+
+
+def _supporting_texts(meeting: MeetingInput, support: tuple[ReviewSupport, ...]) -> tuple[str, ...]:
+    """발화 경계를 보존해 서로 다른 근거를 합쳐 새 표현을 만들지 않습니다."""
+    ids = {citation for source in support for citation in source.citations}
+    return tuple(item.text for item in meeting.utterances if item.id in ids)
 
 
 def _require_effect(relation: ProjectRelation, result: ProjectComparison) -> None:

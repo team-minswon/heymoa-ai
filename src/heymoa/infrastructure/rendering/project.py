@@ -2,7 +2,7 @@ import json
 from typing import Any
 
 from heymoa.application.dto.project_analysis.input import ProjectInput, ProjectSnapshot
-from heymoa.infrastructure.rendering.meeting import render_meeting
+from heymoa.infrastructure.rendering.meeting import meeting_content
 
 __all__ = ["render_project"]
 
@@ -11,7 +11,7 @@ def render_project(inputs: ProjectInput) -> str:
     return json.dumps(
         {
             "project": _approved(inputs.project),
-            "meeting": json.loads(render_meeting(inputs.meeting)) if inputs.meeting else None,
+            "meeting": meeting_content(inputs.meeting) if inputs.meeting else None,
         },
         ensure_ascii=False,
         separators=(",", ":"),
