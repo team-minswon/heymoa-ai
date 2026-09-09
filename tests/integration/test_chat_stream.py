@@ -19,7 +19,7 @@ from langchain_core.language_models.fake_chat_models import GenericFakeChatModel
 from langchain_core.messages import AIMessage
 from sqlalchemy import create_engine, text
 
-from tests.integration.conftest import chat_app, new_turn_id, turn_frames
+from tests.integration.conftest import chat_app, new_turn_id, notes_body, turn_frames
 
 CHAT_ID = "0K9GVJT2C4Q2A"
 NOTE_ID = "0NOTE00000001"
@@ -51,6 +51,10 @@ class _Server:
         self.calls.append(request)
         if self.status != 200:
             return httpx.Response(self.status, json={})
+        # 목록은 목록으로 답해야 범위의 회의록이 워크스페이스 안으로 읽힙니다. 노트 본문으로
+        # 답하면 목록이 비어 범위가 워크스페이스 밖으로 걸리고 컨텍스트를 안 당깁니다.
+        if request.url.path.endswith("/notes"):
+            return httpx.Response(200, json=notes_body([NOTE_ID]))
         return httpx.Response(200, json=NOTE_BODY)
 
 
