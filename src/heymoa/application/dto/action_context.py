@@ -33,6 +33,26 @@ class ActionContextQuery:
 
 
 @dataclass(frozen=True, slots=True)
+class ActionSegmentBinding:
+    segment_id: Tsid
+    speaker_label: str | None
+    confirmed: bool
+    participant_id: Tsid | None
+    user_id: Tsid | None
+    name: str | None
+
+    def __post_init__(self) -> None:
+        if not self.confirmed and any(
+            value is not None for value in (self.participant_id, self.user_id, self.name)
+        ):
+            raise ValueError("확인되지 않은 화자에 참여자 정보를 채울 수 없습니다")
+        if self.participant_id is None and (self.user_id is not None or self.name is not None):
+            raise ValueError("참여자 없는 계정·이름 연결은 올바르지 않습니다")
+        if self.participant_id is not None and self.name is None:
+            raise ValueError("연결된 참여자의 저장 이름이 필요합니다")
+
+
+@dataclass(frozen=True, slots=True)
 class ActionContext:
     project_id: Tsid
     note_id: Tsid
@@ -42,8 +62,14 @@ class ActionContext:
     history: tuple[ReviewItem, ...] | None
     meeting_time: datetime | None
     truncated: bool
+    bindings: tuple[ActionSegmentBinding, ...] | None = None
+    review_id: Tsid | None = None
+    review_revision: int | None = None
+    assignee_text: str | None = None
+    due_text: str | None = None
 
     def __post_init__(self) -> None:
+        self._require_bindings()
         if self.item.kind is not ProposalKind.ACTION_ITEM or not self.item.included:
             raise ValueError("포함된 액션 아이템만 재분석할 수 있습니다")
         if self.meeting_time is not None and self.meeting_time.utcoffset() is None:
@@ -63,6 +89,16 @@ class ActionContext:
         ):
             raise ValueError("이력은 같은 검토 항목의 이전 revision 순서여야 합니다")
 
+    def _require_bindings(self) -> None:
+        if (self.review_id is None) != (self.review_revision is None):
+            raise ValueError("검토본 ID와 revision을 함께 제공해야 합니다")
+        if self.review_revision is not None and self.review_revision < 1:
+            raise ValueError("검토본 revision은 양수여야 합니다")
+        if self.bindings is not None:
+            ids = {binding.segment_id for binding in self.bindings}
+            if len(ids) != len(self.bindings) or ids != {item.id for item in self.utterances}:
+                raise ValueError("반환한 발화마다 하나의 화자 연결 사실이 필요합니다")
+
     @property
     def characters(self) -> int:
         return (
@@ -70,4 +106,7 @@ class ActionContext:
             + sum(len(item.text) for item in self.utterances)
             + sum(len(item.content) for item in self.history or ())
             + sum(len(item.name or "") for item in self.speakers)
+            + sum(len(item.name or "") for item in self.bindings or ())
+            + len(self.assignee_text or "")
+            + len(self.due_text or "")
         )
