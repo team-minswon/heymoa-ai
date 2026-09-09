@@ -179,9 +179,7 @@ def reader_for(context: AgentContext, project_id: str) -> tuple[KnowledgeReader,
     """턴의 조회 주체와 선택 프로젝트입니다. 선택 밖 프로젝트는 서버에 묻지 않고 여기서 끝냅니다."""
     if project_id not in context.turn.project_ids:
         raise KnowledgeReadError(KnowledgeReadFailure.PROJECT_NOT_SELECTED)
-    return KnowledgeReader(
-        parse_tsid(context.turn.workspace_id), parse_tsid(context.turn.requested_by)
-    ), parse_tsid(project_id)
+    return KnowledgeReader.of_turn(context.turn), parse_tsid(project_id)
 
 
 def require_project(context: AgentContext, label: object) -> str:

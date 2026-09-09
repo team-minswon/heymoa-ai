@@ -80,12 +80,11 @@ class Scoped(Retriever):
     ) -> str:
         """선택 프로젝트의 승인 항목 첫 페이지입니다. 못 읽은 것은 없는 것과 다르게 싣습니다.
 
-        요청을 만들 수 없는 것(`requestedBy` 가 표시 이름이라 TSID 가 아닌 경우)도 실패로 싣고
-        턴을 죽이지 않습니다. 회의록 목록과 전사는 그대로 실려야 합니다.
+        요청을 만들 수 없는 것(사용자 id 가 비었거나 TSID 가 아닌 경우)도 실패로 싣고 턴을 죽이지
+        않습니다. 회의록 목록과 전사는 그대로 실려야 합니다.
         """
-        turn = context.turn
         try:
-            reader = KnowledgeReader(parse_tsid(turn.workspace_id), parse_tsid(turn.requested_by))
+            reader = KnowledgeReader.of_turn(context.turn)
             query = KnowledgeItemsRead(
                 parse_tsid(project_id),
                 None,

@@ -6,7 +6,8 @@ from heymoa.application.dto.project_analysis.input import (
     ApprovedItem,
     ApprovedRelation,
 )
-from heymoa.application.identifiers.tsid import Tsid
+from heymoa.application.identifiers.tsid import Tsid, parse_tsid
+from heymoa.domain.entities.chat import ChatTurn
 
 # APP-462의 한 번 읽기 계약 상한입니다.
 MAX_PAGE_SIZE = 100
@@ -53,8 +54,19 @@ def _require_version(version: int | None, pages: tuple[KnowledgePage | None, ...
 
 @dataclass(frozen=True, slots=True)
 class KnowledgeReader:
+    """승인 지식을 읽는 주체입니다. 서버가 `requested_by` 로 워크스페이스 멤버인지 확인합니다."""
+
     workspace_id: Tsid
     requested_by: Tsid
+
+    @classmethod
+    def of_turn(cls, turn: ChatTurn) -> "KnowledgeReader":
+        """턴의 조회 주체입니다. 표시 이름이 아니라 사용자 id 를 싣습니다.
+
+        Raises:
+            ValueError: 사용자 id 가 비었거나 TSID 가 아닐 때. 부르는 쪽이 `INVALID_REQUEST` 로 옮깁니다.
+        """
+        return cls(parse_tsid(turn.workspace_id), parse_tsid(turn.requested_by_user_id))
 
 
 @dataclass(frozen=True, slots=True)

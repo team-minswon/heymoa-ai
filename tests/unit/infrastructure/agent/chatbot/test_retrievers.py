@@ -147,7 +147,8 @@ def _approved(number: int) -> ApprovedItem:
 def _knowledge_context(sources: Sources, **turn_kwargs: object) -> AgentContext:
     ctx = _context(sources, **turn_kwargs)
     return replace(
-        ctx, turn=replace(ctx.turn, workspace_id="0HZX2K7M9Q4AD", requested_by="0HZX2K7M9Q4AC")
+        ctx,
+        turn=replace(ctx.turn, workspace_id="0HZX2K7M9Q4AD", requested_by_user_id="0HZX2K7M9Q4AC"),
     )
 
 
@@ -266,13 +267,18 @@ async def test_보정_리트리버는_검색_실패를_빈_결과로_숨기지_�
     assert SEARCH_FAILED in block
 
 
-async def test_요청자가_TSID_가_아니면_승인_항목만_못_읽었다고_싣고_턴은_산다() -> None:
-    """서버 채팅 접수는 `requestedBy` 에 표시 이름을 보냅니다. 그 값으로 지식 조회를 만들 수 없어도
-    회의록 목록은 실려야 하고 턴이 죽으면 안 됩니다."""
+async def test_사용자_id_가_없으면_승인_항목만_못_읽었다고_싣고_턴은_산다() -> None:
+    """서버가 `requestedByUserId` 를 싣기 전 요청과 eval 경로는 표시 이름뿐입니다. 지식 조회를 만들 수
+    없어도 회의록 목록은 실려야 하고 턴이 죽으면 안 됩니다."""
     knowledge = _Knowledge(KnowledgeItems(4, KnowledgeEntries((_approved(7),), False, None)))
     retriever = build_retriever(ContextKind.SCOPED, TURN, _deps(cast(Any, knowledge)))
     ctx = _context(Sources(notes=workspace()), project_ids=("0HZX2K7M9Q4AE",))
-    ctx = replace(ctx, turn=replace(ctx.turn, workspace_id="0HZX2K7M9Q4AD", requested_by="이민형"))
+    ctx = replace(
+        ctx,
+        turn=replace(
+            ctx.turn, workspace_id="0HZX2K7M9Q4AD", requested_by="이민형", requested_by_user_id=""
+        ),
+    )
 
     block = await _block(retriever, ctx)
 
