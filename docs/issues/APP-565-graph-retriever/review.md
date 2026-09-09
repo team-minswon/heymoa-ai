@@ -28,3 +28,6 @@ APP-563 계약 뒤 후속 PR 에서 회차를 이어 적는다.
 ② `cursor.project_id != project_id` 면 HTTP 전 `INVALID_REQUEST`.
 ③ 렌더가 관계를 뺐으면 `partial=true`, 하나도 못 실으면 `GRAPH_TOO_LARGE`.
 반려: 없음.
+| 2 | `f77ddd39` | 수정 diff + 전체 | 1회차 셋 반영 확인. P2 1건 — 사용자 문장의 `@[제목](noteId:…)` 멘션을 번호로 안 바꿈 (`rendering/notes.py`) | 1 (반려) |
+
+반려: 2회차 P2. 그 멘션 표기는 어느 계약에도 없다 — 채팅 접수는 `message` 와 `noteIds` 뿐이고 web·server 는 문장 안에 id 를 만들지 않는다. 4e 가 그 문단을 "죽은 규칙" 으로 지웠고(`d0095767`) 처리 코드는 원래 없었다. 사용자가 회의록을 지목하는 경로는 `noteIds` 범위이고 리트리버가 `### [N1] 제목` 으로 싣는다. 손으로 적은 TSID 는 전에도 서버 404 였고 지금은 `UNKNOWN_NOTE` 가 목록으로 돌려보낸다.
