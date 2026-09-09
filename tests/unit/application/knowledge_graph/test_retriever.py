@@ -158,11 +158,13 @@ async def test_조회_횟수_상한에_닿으면_다음_frontier_가_남습니�
 
 
 async def test_페이지_중간에_상한에_닿으면_읽던_frontier_도_남습니다() -> None:
+    """읽기 시작한 단계는 도달 깊이에 셉니다. 안 세면 관측이 한 단계 작게 봅니다."""
     _, retriever = fresh(FAN, page_limit=1, max_reads=1)
     result = await retriever.traverse(READER, traversal())
-    assert (result.outcome, result.unread) == (
+    assert (result.outcome, result.unread, result.depth) == (
         TraversalOutcome.READ_LIMIT,
         (TASK.reference, DECISION.reference),
+        1,
     )
 
 

@@ -139,8 +139,13 @@ class _TraversalProgress:
             tuple(self._relations.values()),
             unread,
             self._reads,
-            self._request.depth - self._levels_left,
+            self._reached_depth(),
         )
+
+    def _reached_depth(self) -> int:
+        """읽기 시작한 단계 수입니다. 페이지 중간에 멈춘 단계도 읽은 것으로 셉니다."""
+        finished = self._request.depth - self._levels_left
+        return finished + (1 if self._after is not None else 0)
 
 
 def _require_same[T](known: T, seen: T) -> None:
