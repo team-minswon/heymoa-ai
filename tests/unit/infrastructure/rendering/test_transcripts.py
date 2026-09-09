@@ -137,3 +137,19 @@ def test_여러_발화_히트도_한_줄이라_다음_히트와_붙지_않는다
         "- `NOTE_A` [01:01] 민수: 결제 롤백 기준 정합시다 영희: 4% 넘으면 되돌립니다\n"
         "- `NOTE_B` [01:01] 철수: 결제 모듈은 다음 스프린트"
     )
+
+
+def test_히트_본문의_CR_도_빈칸으로_접힌다() -> None:
+    rendered = transcripts.hits([_retrieved("NOTE_A", "민수: 롤백 기준\r\n영희: 4%")])
+
+    assert rendered == "- `NOTE_A` [01:01] 민수: 롤백 기준 영희: 4%"
+
+
+def test_히트_본문의_앞뒤_공백은_남지_않는다() -> None:
+    rendered = transcripts.hits([_retrieved("NOTE_A", "  민수: 롤백 기준\n")])
+
+    assert rendered == "- `NOTE_A` [01:01] 민수: 롤백 기준"
+
+
+def test_찾은_것이_없으면_빈_문자열_대신_안내를_돌려준다() -> None:
+    assert transcripts.hits([]) == transcripts.NOTHING_FOUND
