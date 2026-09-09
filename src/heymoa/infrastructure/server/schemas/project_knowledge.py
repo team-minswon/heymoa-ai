@@ -56,7 +56,7 @@ class _ApprovedEvidenceBody(ServerBody):
         )
 
 
-class _ApprovedItemBody(ServerBody):
+class ApprovedItemBody(ServerBody):
     reference: KnowledgeReferenceBody
     kind: ProposalKind
     content: StrictStr
@@ -79,7 +79,7 @@ class _ApprovedItemBody(ServerBody):
         )
 
 
-class _ApprovedRelationBody(ServerBody):
+class ApprovedRelationBody(ServerBody):
     current: StrictBool
     id: KnowledgeTsid
     source: KnowledgeReferenceBody
@@ -111,14 +111,14 @@ class KnowledgePageBody[T](ServerBody):
     next_after_id: KnowledgeTsid | None
 
 
-class KnowledgeItemsBody(KnowledgePageBody[_ApprovedItemBody]):
+class KnowledgeItemsBody(KnowledgePageBody[ApprovedItemBody]):
     approval_version: Annotated[int, Field(strict=True, ge=0, le=INT64_MAX)]
 
 
 class KnowledgeItemBody(ServerBody):
     approval_version: Annotated[int, Field(strict=True, ge=0, le=INT64_MAX)]
-    item: _ApprovedItemBody
-    relations: KnowledgePageBody[_ApprovedRelationBody] | None
+    item: ApprovedItemBody
+    relations: KnowledgePageBody[ApprovedRelationBody] | None
     evidence: KnowledgePageBody[_ApprovedEvidenceBody] | None
 
 
