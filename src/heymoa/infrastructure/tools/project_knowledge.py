@@ -44,7 +44,7 @@ def build_list(deps: ToolDeps, limits: RenderingLimits) -> BaseTool:
         after_item_id: str | None = None,
         limit: int = limits.knowledge_page_items,
     ) -> tuple[str, ToolResult]:
-        """선택 프로젝트의 현재 승인 항목을 읽습니다. 후속 페이지에는 반환된 approval_version과 next_after_id를 사용합니다."""
+        """선택 프로젝트의 현재 승인 항목을 읽습니다. 앞에 실린 목록에서 넘친 것을 이어 읽을 때 씁니다. 다음 페이지는 돌려받은 approval_version 과 next_after_id 를 그대로 넣습니다. 승인 버전이 바뀌면 CONFLICT 로 끝나니 이전 페이지를 버리고 처음부터 읽습니다."""
         try:
             reader, project = reader_for(runtime.context, project_id)
             query = KnowledgeItemsRead(project, approval_version, _page(after_item_id, limit))
@@ -72,7 +72,7 @@ def build_detail(deps: ToolDeps, limits: RenderingLimits) -> BaseTool:
         relation_limit: int = limits.knowledge_page_items,
         evidence_limit: int = limits.knowledge_page_items,
     ) -> tuple[str, ToolResult]:
-        """승인 항목과 직접 관계·전사 근거를 읽습니다. 관계와 근거는 독립 페이지이며 한쪽 limit=0은 생략입니다. 이력의 current=false를 현재 사실로 쓰지 마세요."""
+        """승인 항목 하나와 직접 관계·전사 근거를 읽습니다. 관계와 근거는 독립 페이지이고 한쪽 limit=0 은 생략입니다. current=false 인 관계는 이력이라 현재 사실로 쓰지 않습니다. 근거 본문이 필요할 때 이 도구로 읽습니다."""
         try:
             reader, project = reader_for(runtime.context, project_id)
             query = KnowledgeItemRead(
@@ -99,7 +99,7 @@ def build_summary(deps: ToolDeps, limits: RenderingLimits) -> BaseTool:
     async def read_summary(
         project_id: str, runtime: ToolRuntime[AgentContext], approval_version: int | None = None
     ) -> tuple[str, ToolResult]:
-        """프로젝트 개념 요약을 읽습니다. 생성하지 않습니다. 최신 상태와 마지막 성공은 별개이며 stale=true인 요약은 현재 기준이 아닙니다."""
+        """프로젝트 개념 요약을 읽습니다. 생성하지 않습니다. status 는 최신 생성 상태이고 result 는 마지막 성공 결과라 둘은 별개입니다. stale=true 면 이전 승인 기준의 요약입니다."""
         try:
             reader, project = reader_for(runtime.context, project_id)
             result = await knowledge.read_summary(reader, project, approval_version)
