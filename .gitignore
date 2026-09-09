@@ -41,3 +41,7 @@ skills-lock.json
 
 # Claude Code 개인 설정. 사람마다 다르고 레포가 정할 것이 아닙니다
 .claude/settings.local.json
+
+# 회차의 원시 기록과 카세트. manifest·정의 스냅숏·보고서는 추적합니다
+benchmarks/experiments/*/records.jsonl
+benchmarks/experiments/*/cassette/
