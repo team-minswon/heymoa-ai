@@ -76,7 +76,7 @@ class TraversalResult:
 
     `reads` 와 `depth` 는 답변에 쓰이지 않고 관측이 그립니다 — 어느 상한에 잘렸는지는
     `outcome` 이, 얼마나 읽고 멈췄는지는 이 둘이 말합니다. `depth` 는 읽기 시작한 단계
-    수라 페이지 중간에 멈춘 단계도 셉니다.
+    수라 조각 중간에 멈춘 단계도 셉니다.
     """
 
     approval_version: int

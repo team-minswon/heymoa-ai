@@ -113,7 +113,7 @@ async def test_잘림은_나누지_않고_받은_만큼과_함께_그대로_올�
 
 
 @pytest.mark.asyncio
-async def test_읽은_판이_요청과_다르면_충돌입니다() -> None:
+async def test_읽은_승인_버전이_요청과_다르면_충돌입니다() -> None:
     with pytest.raises(KnowledgeReadError, match="CONFLICT"):
         await expand(payload(), read(version=5))
 
@@ -164,7 +164,7 @@ async def test_끝점이_빠진_관계는_계약_오류입니다() -> None:
         (400, "BAD_REQUEST", "INVALID_REQUEST"),
     ],
 )
-async def test_판_존재_형식_순의_거절을_사유로_읽습니다(
+async def test_승인_버전_존재_형식_순의_거절을_사유로_읽습니다(
     status: int, code: str, failure: str
 ) -> None:
     """spec 「전부 거절하는 자리」 — 409 는 목록부터 다시, 404 는 번호 다시 고르기, 400 은 인자 확인."""
