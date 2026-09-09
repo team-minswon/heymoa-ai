@@ -72,7 +72,43 @@
 - 검증: 도구 단위 + `tests/integration/test_chat_tools_loop.py` 회귀
 - 되돌리기: 도구 등록만 빼면 기존 목록·상세 도구로 돌아간다
 
-### 5. 단계 보고와 관측 — 4b 뒤
+### 4c. 승인 항목 색인 사전 적재 — 4b 뒤
+
+- 왜: 선택 프로젝트의 승인 사실은 질문과 무관하게 늘 필요한 근거라 모델이 목록 도구를 부를지 고를 일이 아니다. 노트 목록처럼 코드가 싣는다(사용자 결정 — 크기·구조로 정해지는 것은 코드가 싣고 뜻으로 정해지는 것만 모델이 고른다)
+- 바꾸는 것: `context/retrievers/scoped.py` 가 `ProjectKnowledge` 를 받아 `turn.project_ids` 마다 현재 승인 항목 첫 페이지를 읽고, `rendering/project_knowledge.index` 로 `id@revision`·kind·content 한 줄씩 싣는다. 페이지 크기는 `RenderingLimits.knowledge_index_items`(신규). 읽기 실패는 빈 목록으로 숨기지 않고 실패 문장으로 싣는다. `builder.py` 가 `ToolDeps.knowledge` 를 리트리버에 넘긴다
+- 검증: 리트리버 단위(가짜 `ProjectKnowledge`), 기존 `test_retrievers.py` 회귀
+- 되돌리기: 리트리버 인자 하나. 모델은 목록 도구로 돌아간다
+- 깊이 1 이웃 사전 읽기는 **하지 않는다** — 상세 도구 응답이 직접 관계를 이미 싣는다. spec 의 「AI 가 시작 항목·깊이·방향을 정한다」 는 그대로다
+
+### 4d. 서술 문장 길이를 코드로 — 4c 와 독립
+
+- 왜: 화면 단계 줄에 그대로 서는 문장의 길이를 프롬프트의 "40자" 로만 지키고 있었다. 결정적으로 자를 수 있는 값이다
+- 바꾸는 것: `stream/events.py` `_flush_narration` 이 `RenderingLimits.narration_chars`(신규, 40) 로 자른다. 세 프롬프트(`chat/scoped`·`providers/linear`·`providers/github`)에서 글자 수를 빼고 "한 문장" 만 남긴다. `test_예고_문장에_길이_한도가_있다` 는 자르는 코드를 본다
+- 검증: 스트림 단위, 정책 테스트
+- 되돌리기: revert
+
+### 4e. `chat/scoped` 재작성과 도구 docstring — 4c 뒤
+
+- 왜: 프롬프트 절반이 코드가 이미 강제하는 것(범위 먼저·워크스페이스 밖·선택 프로젝트)의 되풀이와 근거 문장이고, `@[제목](noteId:…)` 표기 문단은 web·server 어디도 안 보내는 죽은 규칙이다
+- 바꾸는 것: 프롬프트에는 모델만 정할 수 있는 것만 남긴다 — 말투, 근거 없으면 없다고, 넓혀 찾았으면 어느 회의인지 밝히기(`test_scope_prompt_semantics.py` 가 요구하는 "열어도 됩니다"·"어느 회의" 유지), 승인 사실은 색인에 있고 관계·근거·배경은 지식 도구로 읽는다는 한 줄. current=false·stale·페이지 이어 읽기·depth 기준은 각 도구 docstring 으로 옮긴다. 표기 문단과 근거 문장은 지운다
+- 검증: `test_scope_prompt_semantics.py`, 도구 스키마 테스트. **eval 은 이 PR 에서 안 돌린다** — 프롬프트 효과는 판정 못 함으로 남긴다
+- 되돌리기: revert
+
+### 4f. 분석 셋 — 형식 규칙을 후처리로
+
+- 왜: "목록 기호·제목 금지" 는 결정적이다. "전사에 없는 번호" 와 "1~3개" 는 `_resolve_references` 와 스키마 maxItems 가 이미 처리한다
+- 바꾸는 것: `agent/analysis/section.py` 가 항목 본문 앞의 목록 기호·제목 표시를 벗긴다. 세 프롬프트에서 그 규칙과 번호 규칙을 빼고 판단(어느 줄이 근거인가, 비울지, 명사형)만 남긴다. **셋은 바이트 단위로 같아야 한다**(캐시 프리픽스)
+- 검증: 섹션 단위, 프롬프트 동일성 테스트
+- 되돌리기: revert
+
+### 4g. `live/context` — 생성 시점에 스키마가 제약하는 줄만 삭제
+
+- 왜: 검증기가 **거부** 하는 규칙(CLOSE 의 content 비움, RETRACTS, 한 후보 한 번)은 모델이 알아야 델타가 안 버려지므로 남긴다. 스키마가 **생성을 제약** 하는 것(항목 수 maxItems, 번호 범위, kind·role enum)만 되풀이다
+- 바꾸는 것: "최대 7개" 와 번호 범위 문장을 뺀다. 회의·프로젝트 넷은 되풀이가 거부형 규칙뿐이라 손대지 않는다
+- 검증: 재구성 eval 셋은 안 돌린다 — 판정 못 함
+- 되돌리기: revert
+
+### 5. 단계 보고와 관측 — 4g 뒤
 
 - 바꾸는 것: observer, tool_call_start/result 상관관계. 공개 retrieval 이벤트는 AsyncAPI 소비자 검토 뒤에만. 종료 사유를 지표 라벨로, 기존 지식 조회 observer에도 잘림 여부를 더한다
 - 검증: observer 단위, 기존 관측 회귀
@@ -89,7 +125,12 @@ flowchart LR
     B --> C[3 정책 등록·tester]
     C --> D1[4a 서버 어댑터·스키마]
     D1 --> D2[4b 도구·container]
-    D2 --> E[5 관측]
+    D2 --> D3[4c 색인 사전 적재]
+    D3 --> D5[4e 프롬프트 재작성]
+    D2 --> D4[4d 서술 길이]
+    D5 --> D6[4f 분석 후처리]
+    D6 --> D7[4g live 되풀이 삭제]
+    D7 --> E[5 관측]
     C --> F[6 프로젝트 간 제안]
     S[APP-563 계약 checkpoint] -.->|원문 대조| D1
     S -.->|callback 이름 대조| F
@@ -101,4 +142,4 @@ flowchart LR
 
 ## 안 하는 것
 
-임시 SQL·LLM 생성 query, 새 벡터 저장소·그래프 DB, 사용자가 고르지 않은 프로젝트 자동 탐색, 서버의 일괄 읽기 구현과 제안 저장·승인(APP-563), 회의 제목·요약 영역(화면이 요구할 때 별도 이슈), 액션 아이템 판단 lane(보류, `parked/app-461/action-item-proposal`).
+항목 revision 이력 도구(서버 내부 지식 조회에 이력 계약이 없다 — APP-563 에 요청으로 남김), 깊이 1 이웃 사전 읽기(상세 도구가 이미 싣는다), 임시 SQL·LLM 생성 query, 새 벡터 저장소·그래프 DB, 사용자가 고르지 않은 프로젝트 자동 탐색, 서버의 일괄 읽기 구현과 제안 저장·승인(APP-563), 회의 제목·요약 영역(화면이 요구할 때 별도 이슈), 액션 아이템 판단 lane(보류, `parked/app-461/action-item-proposal`).
