@@ -147,3 +147,11 @@ container가 observer callback을 주입하고 시간 함수도 교체 가능하
 자리가 없으면 SingleFlight의 기존 False 경로로 접수 상태를 유지한다. 새 worker나 숨은 재생성을 만들지 않으며
 동일 POST 재요청을 받으면 실행을 다시 시도한다. server의 자동 재요청/watchdog 연결은 APP-460/462 후속이며 아직 미완료다. 취소·예외·잠금 실패에서도 실행 자리를 반납한다.
 2개 풀의 다중 요청, 포화 중 재접수, 자리 반환 뒤 같은 요청 실행, 동일 요청의 멱등 callback을 PG로 검증한다.
+
+## 지식 조회 관측
+
+기존 도구 시간은 승인 버전 충돌·응답 오류를 개별 조회 결과로 구분하지 않는다.
+`infrastructure/observability/project_knowledge.py`에서 기존 임베딩의 wrapper→observer 방식을 적용한다.
+container가 ProjectKnowledge port를 감싸 목록·상세·요약의 성공/실패/취소, 실패 코드, 시간을 기록한다.
+HTTP 성공 후 참조/버전 번역까지 성공한 경우만 조회 성공이다. 관측 실패는 반환값이나 원래 오류를 바꾸지 않는다.
+본문·자격 증명·ID를 지표에 싣지 않는다. 실제 HTTP 대역으로 오류 분류와 취소를 검증한다.

@@ -38,6 +38,10 @@ from heymoa.infrastructure.llm.tokenizer import TiktokenCodec
 from heymoa.infrastructure.observability.analysis_capacity import AnalysisCapacityObserver
 from heymoa.infrastructure.observability.live_dispatch import LiveDispatchObserver
 from heymoa.infrastructure.observability.project_analysis import ProjectAnalysisObserver
+from heymoa.infrastructure.observability.project_knowledge import (
+    KnowledgeReadObserver,
+    MeasuredProjectKnowledge,
+)
 from heymoa.infrastructure.observability.proposal_changes import ProposalChangeObserver
 from heymoa.infrastructure.persistence.analysis_archive import PgAnalysisArchive
 from heymoa.infrastructure.persistence.engine import create_session_factory
@@ -152,8 +156,9 @@ def build_chat(
         ToolDeps(
             search=search,
             external=Transport(policies.tools.http_timeout_seconds),
-            knowledge=HttpProjectKnowledge(
-                server, settings.server.internal_token.get_secret_value()
+            knowledge=MeasuredProjectKnowledge(
+                HttpProjectKnowledge(server, settings.server.internal_token.get_secret_value()),
+                KnowledgeReadObserver(),
             ),
         ),
         TurnScopedContexts(
