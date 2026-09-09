@@ -59,37 +59,45 @@
 - 검증: `uv run pytest tests/unit/infrastructure/policies tests/unit/application/knowledge_graph -m 'not eval' -q`
 - 되돌리기: revert
 
-### 4. 서버 어댑터와 도구 연결 — APP-563 checkpoint 뒤
+### 4a. 서버 어댑터와 스키마 — 가정 계약으로 먼저
 
-- 바꾸는 것: HTTP 어댑터·스키마, 탐색 도구, container. 서버 export 원문을 `tests/fixtures/knowledge_graph/`에 바이트 그대로 보관하고 어댑터→서비스로 소비 검증. 같은 파일을 만지는 김에 기존 도구의 페이지 기본값 셋을 정책으로 빼고 DTO의 죽은 `KnowledgePage()` 기본값을 지운다
-- 검증: 어댑터·도구 단위 + `tests/integration/test_chat_tools_loop.py` 회귀
+- 바꾸는 것: `infrastructure/server/knowledge_graph.py`(APP-563 GET 소비 어댑터), `schemas/knowledge_graph.py`, 두 지식 어댑터가 같이 쓰는 GET·봉투·페이지 검증을 `server/knowledge_request.py`로 뺀다. 계약 문서가 아직 없으므로 코어가 APP-563 댓글에 적어 둔 가정으로 wire 를 정한다 — 경로는 기존 지식 조회 옆 `knowledge/relations`, 응답은 상세 조회의 관계 페이지와 같은 봉투에 `endpoints` 를 더한 모양. fixture 는 `tests/fixtures/knowledge_graph/`에 **손으로 쓴 표본**이고, 서버 export 원문으로 바꾸는 것은 checkpoint 뒤다(사용자 결정 — 서버를 기다리지 않고 tester 전까지 진행)
+- 검증: 어댑터 단위. 기존 `test_project_knowledge.py` 회귀
+- 되돌리기: revert. 호출자 없음
+- checkpoint 뒤 할 일: 어댑터·스키마·fixture 를 계약 원문과 대조. 코어는 안 바뀐다
+
+### 4b. 도구 연결과 기본값 정리 — 4a 뒤
+
+- 바꾸는 것: `infrastructure/tools/knowledge_graph.py`(탐색 도구 하나), 렌더, `tools/catalog.py`·`tools/__init__.py`·container. 도구 출력에 종료 사유와 읽지 못한 frontier 를 싣는다. 같은 파일을 만지는 김에 기존 도구의 페이지 기본값 셋을 정책으로 빼고 DTO 의 죽은 `KnowledgePage()` 기본값을 지운다
+- 검증: 도구 단위 + `tests/integration/test_chat_tools_loop.py` 회귀
 - 되돌리기: 도구 등록만 빼면 기존 목록·상세 도구로 돌아간다
 
-### 5. 단계 보고와 관측 — 4단계 뒤
+### 5. 단계 보고와 관측 — 4b 뒤
 
 - 바꾸는 것: observer, tool_call_start/result 상관관계. 공개 retrieval 이벤트는 AsyncAPI 소비자 검토 뒤에만. 종료 사유를 지표 라벨로, 기존 지식 조회 observer에도 잘림 여부를 더한다
 - 검증: observer 단위, 기존 관측 회귀
 
-### 6. 프로젝트 간 연결·정제 제안 생성 — APP-563 저장 계약 뒤
+### 6. 프로젝트 간 연결·정제 제안 생성 — 생성은 먼저, callback 본문은 APP-563 저장 계약 뒤
 
-- 바꾸는 것: 단일 목적 실행에 목적 하나, 입력 값(프로젝트별 승인본·승인 버전), 생성기·렌더·출력 스키마, callback 본문. 한 PR로 크면 `/moa:split`
-- 검증: 합성 fixture 단위 + 실제 PG + 서버 export 왕복
+- 바꾸는 것: 단일 목적 실행에 목적 하나, 입력 값(프로젝트별 승인본·승인 버전), 생성기·렌더·출력 스키마. callback 본문 어댑터는 4a 와 같은 가정 방식으로 쓰되 이름 대조는 checkpoint 뒤. 한 PR로 크면 `/moa:split`
+- 검증: 합성 fixture 단위. 실제 PG + 서버 export 왕복은 checkpoint 뒤
 - 되돌리기: 목적 등록만 빼면 기존 비교·요약이 그대로다
 
 ```mermaid
 flowchart LR
     A[1 값·port·정책] --> B[2 frontier 확장 서비스]
     B --> C[3 정책 등록·tester]
-    C --> D[4 서버 어댑터·도구]
-    D --> E[5 관측]
+    C --> D1[4a 서버 어댑터·스키마]
+    D1 --> D2[4b 도구·container]
+    D2 --> E[5 관측]
     C --> F[6 프로젝트 간 제안]
-    S[APP-563 계약 checkpoint] --> D
-    S --> F
+    S[APP-563 계약 checkpoint] -.->|원문 대조| D1
+    S -.->|callback 이름 대조| F
 ```
 
 ## 마지막 관문
 
-1~3단계가 끝나면 `uv run ruff check . && uv run ruff format --check . && uv run mypy && uv run lint-imports --cache-dir .cache/import-linter && uv run pytest`를 한 번 통째로 돌린다(단위는 `-n auto` 가능, 통합은 직렬). 4~6단계는 APP-563 checkpoint 뒤 같은 관문을 다시 돈다. 여러 파일·구조가 바뀌므로 Codex 전체 범위 교차 리뷰를 한 번 돈다. pair는 서버 이미지를 새로 빌드한 뒤 돈다.
+1~3단계가 끝나면 `uv run ruff check . && uv run ruff format --check . && uv run mypy && uv run lint-imports --cache-dir .cache/import-linter && uv run pytest`를 한 번 통째로 돌린다(단위는 `-n auto` 가능, 통합은 직렬). 4~6단계는 같은 관문을 다시 돈다. 여러 파일·구조가 바뀌므로 Codex 전체 범위 교차 리뷰를 한 번 돈다. pair 와 서버 원문 대조는 APP-563 checkpoint 와 서버 이미지가 나온 뒤이고, 그 전까지 서버 계약 정합은 "판정 못 함"으로 둔다.
 
 ## 안 하는 것
 
