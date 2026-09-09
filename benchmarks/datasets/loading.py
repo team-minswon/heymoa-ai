@@ -1,0 +1,114 @@
+"""데이터셋을 읽습니다. 무엇을 읽었는지 함께 돌려줍니다.
+
+본문(`store/`)은 커밋하지 않으므로 없는 기계가 있습니다. 그때는 샘플로 물러서되 **무엇을
+읽었는지 회차 기록에 남깁니다** — 표본이 둘이면 같은 회차 이름으로 다른 것을 잰 것이 되고,
+그것을 모르면 두 회차를 나란히 놓게 됩니다.
+"""
+
+import json
+from collections.abc import Iterator
+from dataclasses import dataclass
+from enum import StrEnum
+from pathlib import Path
+
+from pydantic import BaseModel, ConfigDict, Field
+
+from benchmarks.datasets.card import DatasetCard, Format
+from heymoa.domain.value_objects.speaker_state import SpeakerState
+
+__all__ = ["Origin", "SessionSet", "SpokenLine", "TranscriptSession", "load_sessions"]
+
+
+class Origin(StrEnum):
+    SAMPLES = "samples"
+    STORE = "store"
+
+
+class SpokenLine(BaseModel):
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    sequence: int = Field(ge=1)
+    speaker: str | None
+    text: str = Field(min_length=1)
+    finalized_after_ms: int = Field(ge=0, description="세션 시작 기준 확정 시각입니다")
+
+
+class TranscriptSession(BaseModel):
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    session_id: str = Field(min_length=1)
+    dataset: str = Field(min_length=1)
+    meeting_type: str = Field(description="팀 회의·멘토링처럼 회의의 종류입니다. 슬라이스 축입니다")
+    speaker_state: SpeakerState
+    """화자 정보가 얼마나 실렸는지입니다. **발화를 보고 유도하지 않습니다** — 데이터가
+    말해 줍니다. 문자열로 판정하면 「화자」로 시작하는 실명에서 틀립니다."""
+
+    participants: tuple[str, ...]
+    """회의에 실제로 참여한 사람입니다. 발화한 화자와 다를 수 있습니다 — 언급만 된 사람을
+    참가자로 세면 담당 오귀속이 정답처럼 보입니다."""
+
+    utterances: tuple[SpokenLine, ...] = Field(min_length=1)
+
+
+@dataclass(frozen=True, slots=True)
+class SessionSet:
+    """읽은 세션과 그것이 어디서 왔는지입니다."""
+
+    card: DatasetCard
+    origin: Origin
+    sessions: tuple[TranscriptSession, ...]
+
+    @property
+    def complete(self) -> bool:
+        """카드가 말한 크기만큼 읽었나입니다. 샘플로 물러섰으면 거짓입니다."""
+        return len(self.sessions) == self.card.size
+
+
+def load_sessions(card: DatasetCard, *, root: Path) -> SessionSet:
+    """본문이 있으면 본문을, 없으면 샘플을 읽습니다.
+
+    Raises:
+        FileNotFoundError: 샘플조차 없습니다.
+    """
+    store = root / "store" / card.name
+    if card.format is Format.PARQUET and store.is_dir():
+        return SessionSet(card, Origin.STORE, tuple(_from_store(store)))
+    return SessionSet(card, Origin.SAMPLES, tuple(_from_samples(root / "samples" / card.name)))
+
+
+def _from_samples(folder: Path) -> Iterator[TranscriptSession]:
+    if not folder.is_dir():
+        raise FileNotFoundError(f"샘플이 없습니다: {folder}")
+    for path in sorted(folder.glob("*.json")):
+        yield TranscriptSession.model_validate_json(path.read_text(encoding="utf-8"))
+
+
+def _from_store(folder: Path) -> Iterator[TranscriptSession]:
+    # 무거운 import 라 본문을 읽는 회차에서만 냅니다.
+    import pyarrow.parquet as parquet
+
+    sessions = parquet.read_table(folder / "sessions.parquet").to_pylist()
+    lines = parquet.read_table(folder / "utterances.parquet").to_pylist()
+    grouped: dict[str, list[dict[str, object]]] = {}
+    for line in lines:
+        grouped.setdefault(str(line["session_id"]), []).append(line)
+    for row in sessions:
+        session_id = str(row["session_id"])
+        spoken = sorted(grouped.get(session_id, []), key=lambda item: int(str(item["sequence"])))
+        yield TranscriptSession.model_validate(
+            row | {"utterances": [_line_of(item) for item in spoken]}
+        )
+
+
+def _line_of(row: dict[str, object]) -> dict[str, object]:
+    return {name: row[name] for name in ("sequence", "speaker", "text", "finalized_after_ms")}
+
+
+def load_prompts(name: str, *, root: Path) -> tuple[dict[str, object], ...]:
+    """사용자 프롬프트 대화입니다. 형식은 APP-560 이 케이스 계약과 함께 정합니다."""
+    folder = root / "samples" / name
+    if not folder.is_dir():
+        raise FileNotFoundError(f"프롬프트 샘플이 없습니다: {folder}")
+    return tuple(
+        json.loads(path.read_text(encoding="utf-8")) for path in sorted(folder.glob("*.json"))
+    )
