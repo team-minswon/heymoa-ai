@@ -1,8 +1,8 @@
-"""APP-568 승인 관계 홉 확장 조회의 응답입니다 (docs `spec/APP-568/spec.md @ d035cd5`).
+"""APP-568 승인 관계 홉 확장 조회의 응답 `ProjectKnowledgeRelationsResponse` 입니다.
 
-관계·항목은 기존 조회와 같은 뜻이되 근거가 빠집니다. 이어 읽기 커서는 없고 잘림 여부와 멈춘
-홉만 옵니다. 키 이름(`relations`·`items`·`truncated`·`truncatedAtHop`·관계의 `hop`)은 서버 세션이 확인한
-것이고 생성 계약(openapi3)이 나오면 그것이 정본입니다. 여기 한 곳에만 둡니다.
+정본은 docs 미러 `contracts/specs/openapi3-server.yml` 이고 `@ 1add545` 와 대조했습니다. 관계·항목은
+기존 조회와 같은 뜻이되 근거가 빠집니다. 이어 읽기 커서는 없고 잘림 여부와 멈춘 홉만 옵니다.
+여기 한 곳에만 둡니다.
 """
 
 from typing import Annotated

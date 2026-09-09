@@ -65,7 +65,7 @@
 - 검증: 어댑터 단위. 기존 `test_project_knowledge.py` 회귀
 - 되돌리기: revert. 호출자 없음
 - checkpoint 뒤 할 일: 어댑터·스키마·fixture 를 계약 원문과 대조. 코어는 안 바뀐다
-- 대조 결과(2026-09-10, docs `spec/APP-568/spec.md @ d035cd5`): 요청은 `itemId` 반복·`hops`·`limit`·`direction`(revision 없음), 응답은 `relations`(각 `hop`)·`items`·`truncated`·`truncatedAtHop`, 근거 없음, **이어 읽기 커서 없음**. 어댑터는 `hops=1` 로 한 번 읽고 `truncated` 를 그대로 올린다. 코어가 frontier 를 조각으로 읽다 잘리면 반으로 갈라 다시 읽되 읽기마다 조회 예산에 센다(Codex 6회차 P2 — 어댑터가 나누면 예산 우회). 항목 하나가 잘리면 받은 만큼 싣고 RELATION_LIMIT 부분 결과, 그 항목은 unread(상세 조회의 관계 커서로 읽는 길은 후속). 거절은 승인 버전 → 존재 → 형식 순 409·404·400(`BAD_REQUEST` → INVALID_REQUEST). 키 이름은 서버 생성 계약이 나오면 다시 대조
+- 대조 결과(2026-09-10, docs `spec/APP-568/spec.md @ d035cd5`): 요청은 `itemId` 반복·`hops`·`limit`·`direction`(revision 없음), 응답은 `relations`(각 `hop`)·`items`·`truncated`·`truncatedAtHop`, 근거 없음, **이어 읽기 커서 없음**. 어댑터는 `hops=1` 로 한 번 읽고 `truncated` 를 그대로 올린다. 코어가 frontier 를 조각으로 읽다 잘리면 반으로 갈라 다시 읽되 읽기마다 조회 예산에 센다(Codex 6회차 P2 — 어댑터가 나누면 예산 우회). 항목 하나가 잘리면 받은 만큼 싣고 RELATION_LIMIT 부분 결과, 그 항목은 unread(상세 조회의 관계 커서로 읽는 길은 후속). 거절은 승인 버전 → 존재 → 형식 순 409·404·400(`BAD_REQUEST` → INVALID_REQUEST). 생성 계약 `openapi3-server.yml @ 1add545`(docs `docs/pro-34/specs`) 의 200 예시 원문을 `relations-contract-example.json` 으로 두고 응답 모양을 대조했다 — 키·타입 전부 일치. 예시는 끝점 항목이 하나 빠져 어댑터 경로는 손으로 쓴 표본이 지난다. pair 는 서버 브랜치가 PRO 에 합쳐진 뒤
 
 ### 4b. 도구 연결과 기본값 정리 — 4a 뒤
 
