@@ -6,8 +6,8 @@ from langchain_core.tools import BaseTool
 from heymoa.application.dto.knowledge_graph import GraphTraversal
 from heymoa.application.dto.project_analysis.input import ApprovedReference
 from heymoa.application.dto.project_knowledge import KnowledgeReadError
+from heymoa.application.interfaces.knowledge_graph import GraphTraverser
 from heymoa.application.policies.chat import RenderingLimits
-from heymoa.application.services.knowledge_graph import GraphRetriever
 from heymoa.domain.value_objects.knowledge_graph import TraversalDirection
 from heymoa.infrastructure.rendering.knowledge_graph import render_traversal
 from heymoa.infrastructure.runtime import AgentContext
@@ -71,7 +71,7 @@ def _frontier(
     return projects.pop(), versions.pop(), tuple(handle.reference for handle in handles)
 
 
-def _graph(deps: ToolDeps) -> GraphRetriever:
+def _graph(deps: ToolDeps) -> GraphTraverser:
     if deps.graph is None:
         raise ValueError("승인 지식 탐색 도구에는 Graph Retriever 가 필요합니다")
     return deps.graph

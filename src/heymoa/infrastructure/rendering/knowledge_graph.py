@@ -3,6 +3,7 @@ import json
 from heymoa.application.dto.knowledge_graph import TraversalResult
 from heymoa.application.dto.project_knowledge import KnowledgeReadError, KnowledgeReadFailure
 from heymoa.application.services.turn_references import KnowledgeHandle, TurnReferences
+from heymoa.infrastructure.observability.project_knowledge import record_clipped
 from heymoa.infrastructure.rendering.project_knowledge import render_relation, render_unit
 
 __all__ = ["render_traversal"]
@@ -40,5 +41,6 @@ def render_traversal(
         }
         text = json.dumps(body, ensure_ascii=False, default=str, separators=(",", ":"))
         if len(text) <= limit:
+            record_clipped("traversal", len(value.relations) - count)
             return text
     raise KnowledgeReadError(KnowledgeReadFailure.GRAPH_TOO_LARGE)

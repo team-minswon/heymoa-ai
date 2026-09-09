@@ -37,6 +37,10 @@ from heymoa.infrastructure.llm.prompts import (
 from heymoa.infrastructure.llm.registry import ModelRegistry
 from heymoa.infrastructure.llm.tokenizer import TiktokenCodec
 from heymoa.infrastructure.observability.analysis_capacity import AnalysisCapacityObserver
+from heymoa.infrastructure.observability.knowledge_graph import (
+    MeasuredGraphTraverser,
+    TraversalObserver,
+)
 from heymoa.infrastructure.observability.live_dispatch import LiveDispatchObserver
 from heymoa.infrastructure.observability.project_analysis import ProjectAnalysisObserver
 from heymoa.infrastructure.observability.project_knowledge import (
@@ -164,9 +168,12 @@ def build_chat(
                 HttpProjectKnowledge(server, settings.server.internal_token.get_secret_value()),
                 KnowledgeReadObserver(),
             ),
-            graph=GraphRetriever(
-                HttpKnowledgeGraph(server, settings.server.internal_token.get_secret_value()),
-                policies.knowledge_graph,
+            graph=MeasuredGraphTraverser(
+                GraphRetriever(
+                    HttpKnowledgeGraph(server, settings.server.internal_token.get_secret_value()),
+                    policies.knowledge_graph,
+                ),
+                TraversalObserver(),
             ),
         ),
         TurnScopedContexts(

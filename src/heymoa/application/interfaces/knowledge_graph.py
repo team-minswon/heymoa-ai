@@ -1,6 +1,11 @@
 from typing import Protocol
 
-from heymoa.application.dto.knowledge_graph import FrontierExpansion, FrontierRead
+from heymoa.application.dto.knowledge_graph import (
+    FrontierExpansion,
+    FrontierRead,
+    GraphTraversal,
+    TraversalResult,
+)
 from heymoa.application.dto.project_knowledge import KnowledgeReader
 
 
@@ -18,3 +23,15 @@ class KnowledgeGraph(Protocol):
     async def expand_frontier(
         self, reader: KnowledgeReader, query: FrontierRead
     ) -> FrontierExpansion: ...
+
+
+class GraphTraverser(Protocol):
+    """시작 항목에서 승인된 관계를 여러 단계 읽습니다. 도구가 보는 면입니다.
+
+    구현은 `GraphRetriever` 이고, 관측 어댑터가 같은 면으로 감쌉니다. 실패·취소·버전 충돌은
+    예외로 올리고 부분 결과를 만들지 않습니다.
+    """
+
+    async def traverse(
+        self, reader: KnowledgeReader, request: GraphTraversal
+    ) -> TraversalResult: ...

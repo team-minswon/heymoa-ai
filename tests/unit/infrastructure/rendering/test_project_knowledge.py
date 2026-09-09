@@ -1,4 +1,5 @@
 import json
+import logging
 
 import pytest
 
@@ -148,3 +149,15 @@ def test_빈_승인본은_없다고_말하고_실패는_못_읽었다고_말한�
     failed = index_unavailable(PROJECT, KnowledgeReadFailure.ACCESS_DENIED, references)
 
     assert ("아직 없습니다" in empty, "읽지 못했습니다: ACCESS_DENIED" in failed) == (True, True)
+
+
+def test_예산에_밀려_뺀_건수를_관측에_남긴다(caplog: pytest.LogCaptureFixture) -> None:
+    """서버는 줬는데 모델은 못 본 항목입니다. 상시로 뜨면 예산이나 페이지 크기를 봐야 합니다."""
+    values = tuple(item(i) for i in range(1, 5))
+    result = KnowledgeItems(7, KnowledgeEntries(values, False, None))
+    full = _items(result, 10000)
+    caplog.set_level(logging.INFO, logger="heymoa.infrastructure.observability.project_knowledge")
+
+    _items(result, len(full) - 1)
+
+    assert "rendering=items dropped=1" in caplog.text

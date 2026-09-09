@@ -11,9 +11,9 @@ from typing import Any
 from langchain_core.tools import BaseTool
 
 from heymoa.application.dto.turn_events import ToolTarget
+from heymoa.application.interfaces.knowledge_graph import GraphTraverser
 from heymoa.application.interfaces.project_knowledge import ProjectKnowledge
 from heymoa.application.interfaces.transcript_search import TranscriptSearch
-from heymoa.application.services.knowledge_graph import GraphRetriever
 from heymoa.application.services.turn_references import TurnReferences
 from heymoa.infrastructure.external.http import Transport
 from heymoa.infrastructure.tools.spec import ToolSpec
@@ -36,7 +36,7 @@ class ToolDeps:
 
     knowledge: ProjectKnowledge | None = None
 
-    graph: GraphRetriever | None = None
+    graph: GraphTraverser | None = None
     """승인 지식을 여러 단계 읽는 서비스입니다. `knowledge` 와 같은 서버를 봅니다."""
 
 

@@ -24,6 +24,7 @@ from heymoa.application.dto.project_knowledge import (
     KnowledgeRelation,
 )
 from heymoa.application.services.turn_references import KnowledgeHandle, TurnReferences
+from heymoa.infrastructure.observability.project_knowledge import record_clipped
 from heymoa.infrastructure.rendering.notes import project_label
 
 __all__ = [
@@ -86,6 +87,7 @@ def render_items(
         }
         text = _json(body)
         if len(text) <= limit:
+            record_clipped("items", len(value.page.items) - count)
             return text
     raise KnowledgeReadError(KnowledgeReadFailure.ITEM_TOO_LARGE)
 
@@ -114,6 +116,8 @@ def render_item(
         }
         text = _json(body)
         if len(text) <= limit:
+            record_clipped("relations", _dropped(value.relations, relations))
+            record_clipped("evidence", _dropped(value.evidence, evidence))
             return text
         # 조회한 양쪽에 적어도 한 항목을 남겨, 빈 페이지로 제자리 재요청하지 않습니다.
         if relations <= 1 and evidence <= 1:
@@ -176,6 +180,13 @@ def _evidence(value: ApprovedEvidence, references: TurnReferences) -> dict[str, 
         "note": references.notes.label_of(str(value.note_id)),
         "text": value.text,
     }
+
+
+def _dropped(
+    value: KnowledgeEntries[ApprovedEvidence] | KnowledgeEntries[KnowledgeRelation] | None,
+    kept: int,
+) -> int:
+    return 0 if value is None else len(value.items) - kept
 
 
 def _label(
