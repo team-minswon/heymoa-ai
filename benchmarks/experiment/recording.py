@@ -47,8 +47,8 @@ class ExperimentFolder:
         )
         (self.folder / _RECORDS).write_text("", encoding="utf-8")
 
-    def record(self, row: dict[str, Any]) -> None:
-        """케이스 하나의 산출입니다. 실패도 여기 옵니다."""
+    def append(self, row: dict[str, Any]) -> None:
+        """케이스 하나의 산출을 한 줄 더합니다. 실패도 여기 옵니다."""
         with (self.folder / _RECORDS).open("a", encoding="utf-8") as handle:
             handle.write(json.dumps(row, ensure_ascii=False, sort_keys=True) + "\n")
 

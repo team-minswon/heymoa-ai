@@ -1,7 +1,7 @@
 """실험 하나를 끝까지 돌립니다.
 
 **케이스가 터져도 실험은 계속합니다.** 하나가 실패했다고 멈추면 나머지가 어땠는지 모른 채
-다시 돌려야 하고, 그때 앞의 성공까지 다시 삽니다. 실패는 기록에 한 줄로 남고 manifest 가
+다시 돌려야 하고, 그때 앞의 성공까지 다시 삽니다. 실패는 기록에 한 줄로 남고 실행 기록이
 그것을 셉니다.
 
 **카세트는 실험끼리 나눠 씁니다.** 키가 요청의 본문이라 같은 프롬프트에 같은 입력이면 실험이
@@ -50,7 +50,7 @@ __all__ = ["Outcome", "run_experiment"]
 class Outcome:
     """실험 하나의 결과입니다."""
 
-    manifest: ExperimentRecord
+    record: ExperimentRecord
     directory: ExperimentFolder
 
 
@@ -72,7 +72,7 @@ async def run_experiment(
         load_card(experiment.dataset, root=workspace.datasets), root=workspace.datasets
     )
     revision, dirty = code_revision(workspace.repo)
-    manifest = ExperimentRecord(
+    record = ExperimentRecord(
         run=experiment.name,
         workflow=experiment.workflow.value,
         variable=experiment.variable.value,
@@ -95,14 +95,14 @@ async def run_experiment(
     touched = Touched()
     for condition in experiment.conditions:
         await _run_arm(
-            experiment, condition.name, sessions, cassette, touched, directory, manifest, policy
+            experiment, condition.name, sessions, cassette, touched, directory, record, policy
         )
 
     # 카세트가 공유라 "무엇이 들었나" 는 이 실험을 안 가립니다. 이 실험이 본 것을 남깁니다.
-    manifest.cassette_hash = touched.digest()
-    manifest.finished_at = now()
-    manifest.write(directory.folder)
-    return Outcome(manifest, directory)
+    record.cassette_hash = touched.digest()
+    record.finished_at = now()
+    record.write(directory.folder)
+    return Outcome(record, directory)
 
 
 def _reserve(experiment: Experiment, workspace: Workspace) -> None:
@@ -123,7 +123,7 @@ async def _run_arm(
     cassette: FileCassette,
     touched: Touched,
     directory: ExperimentFolder,
-    manifest: ExperimentRecord,
+    record: ExperimentRecord,
     policy: Policies,
 ) -> None:
     settings = LlmSettings()
@@ -142,11 +142,11 @@ async def _run_arm(
     async with subjects(sessions.sessions, models=models, policies=policy) as built:
         for session in sessions.sessions:
             row = await _run_case(experiment, condition, session, built.analyzer)
-            directory.record(row)
+            directory.append(row)
             if row["ok"]:
-                manifest.actual += 1
+                record.actual += 1
             else:
-                manifest.failed += 1
+                record.failed += 1
 
 
 async def _run_case(

@@ -82,8 +82,8 @@ def test_정의를_스냅숏으로_남긴다(tmp_path: Path) -> None:
 def test_실패한_케이스도_한_줄을_남긴다(tmp_path: Path) -> None:
     directory = ExperimentFolder(tmp_path)
     directory.open(ROUND)
-    directory.record({"case": "a", "ok": True})
-    directory.record({"case": "b", "ok": False, "error": "터짐"})
+    directory.append({"case": "a", "ok": True})
+    directory.append({"case": "b", "ok": False, "error": "터짐"})
     assert len(directory.rows()) == 2
 
 

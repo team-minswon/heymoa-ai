@@ -49,16 +49,16 @@ def _workspace(tmp_path: Path, *, cassettes: Path | None = None) -> Workspace:
     )
 
 
-def _with_cassette(tmp_path: Path, name: str) -> Path:
-    folder = tmp_path / "cassettes" / name
+def _with_cassette(tmp_path: Path) -> Path:
+    folder = tmp_path / "cassettes"
     folder.mkdir(parents=True)
     (folder / "k.json").write_text("{}", encoding="utf-8")
-    return tmp_path / "cassettes"
+    return folder
 
 
 def test_카세트가_있으면_걸리는_것이_없다(tmp_path: Path) -> None:
     experiment = _round()
-    workspace = _workspace(tmp_path, cassettes=_with_cassette(tmp_path, experiment.name))
+    workspace = _workspace(tmp_path, cassettes=_with_cassette(tmp_path))
     assert problems_of(experiment, workspace) == ()
 
 
@@ -69,14 +69,14 @@ def test_재생인데_카세트가_없으면_막는다(tmp_path: Path) -> None:
 
 def test_없는_데이터셋은_막는다(tmp_path: Path) -> None:
     experiment = _round(dataset="없는-데이터셋")
-    workspace = _workspace(tmp_path, cassettes=_with_cassette(tmp_path, experiment.name))
+    workspace = _workspace(tmp_path, cassettes=_with_cassette(tmp_path))
     with pytest.raises(NotReadyError, match="데이터셋 카드"):
         require_ready(experiment, workspace)
 
 
 def test_미커밋_변경이_있으면_막는다(tmp_path: Path) -> None:
     experiment = _round()
-    workspace = _workspace(tmp_path, cassettes=_with_cassette(tmp_path, experiment.name))
+    workspace = _workspace(tmp_path, cassettes=_with_cassette(tmp_path))
     (workspace.repo / "새파일").write_text("x", encoding="utf-8")
     with pytest.raises(NotReadyError, match="미커밋"):
         require_ready(experiment, workspace)
@@ -90,13 +90,13 @@ def test_유료인데_상한이_없으면_막는다(tmp_path: Path) -> None:
 
 def test_유료인데_재생이면_막는다(tmp_path: Path) -> None:
     experiment = _round(paid={"enabled": True, "max_usd": "1.00"})
-    workspace = _workspace(tmp_path, cassettes=_with_cassette(tmp_path, experiment.name))
+    workspace = _workspace(tmp_path, cassettes=_with_cassette(tmp_path))
     with pytest.raises(NotReadyError, match="나가지 않"):
         require_ready(experiment, workspace)
 
 
 def test_검색이_걸린_실험은_아직_막는다(tmp_path: Path) -> None:
     experiment = _round(needs_index=True)
-    workspace = _workspace(tmp_path, cassettes=_with_cassette(tmp_path, experiment.name))
+    workspace = _workspace(tmp_path, cassettes=_with_cassette(tmp_path))
     with pytest.raises(NotReadyError, match="APP-575"):
         require_ready(experiment, workspace)

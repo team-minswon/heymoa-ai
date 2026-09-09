@@ -87,9 +87,14 @@ def _tree_problems(workspace: Workspace) -> tuple[str, ...]:
 
 
 def _cassette_problems(experiment: Experiment, workspace: Workspace) -> tuple[str, ...]:
+    """재생하려면 녹음이 있어야 합니다.
+
+    카세트는 실험끼리 나눠 쓰므로 폴더 하나를 봅니다. 그 안에 이 실험이 필요한 키가 다 있는지는
+    여기서 못 봅니다 — 요청을 만들어 봐야 알 수 있고, 없으면 그 케이스가 실패로 기록됩니다.
+    """
     if experiment.mode is not Mode.REPLAY:
         return ()
-    folder = workspace.cassettes / experiment.name
+    folder = workspace.cassettes
     if not folder.is_dir() or not any(folder.glob("*.json")):
         return (f"재생할 카세트가 없습니다: {folder}",)
     return ()
