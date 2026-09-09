@@ -244,6 +244,22 @@ def test_manifest_에_값_하나가_빠져도_기동을_막는다(tmp_path: Path
         load_policies(manifest)
 
 
+def test_manifest_에_자리별_정책_파일_줄이_빠지면_기동을_막는다(tmp_path: Path) -> None:
+    """**자리별 파일 이름이 빠지면 그 예산만 통째로 사라집니다.** 절을 늘린 배포가 옛
+    manifest 를 쓰는 경우이고, 기본값으로 조용히 돌면 아무 데도 안 남습니다."""
+    _beside(tmp_path)
+    manifest = tmp_path / "heymoa.yml"
+    manifest.write_text(
+        "".join(
+            line for line in _MANIFEST.splitlines(keepends=True) if "knowledge_graph:" not in line
+        ),
+        encoding="utf-8",
+    )
+
+    with pytest.raises(ValidationError):
+        load_policies(manifest)
+
+
 PAIR_ONLY = {("live", "max_concurrency")}
 """짝 검사가 일부러 다르게 두는 값입니다. 나머지가 갈리면 짝이 다른 설정으로 도는 것입니다."""
 

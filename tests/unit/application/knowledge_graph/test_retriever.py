@@ -219,3 +219,87 @@ async def test_취소는_부분_결과로_바꾸지_않고_그대로_올립니�
     retriever = GraphRetriever(Cancelling((TASK,), ()), policy())
     with pytest.raises(asyncio.CancelledError):
         await retriever.traverse(READER, traversal())
+
+
+async def test_승인_버전이_바뀐_응답은_본문까지_달라져도_충돌로_올립니다() -> None:
+    """**승인 버전은 병합 전에 봅니다.** 뒤에서 보면 다른 승인 버전의 항목이 이미 섞인 뒤라,
+    올라가는 오류도 계약 오류로 바뀝니다."""
+
+    class Drifting(FakeKnowledgeGraph):
+        async def expand_frontier(
+            self, reader: KnowledgeReader, query: FrontierRead
+        ) -> FrontierExpansion:
+            expansion = await super().expand_frontier(reader, query)
+            self.items = (TASK, replace(DECISION, content="다른 본문"), ISSUE)
+            return expansion
+
+    graph = Drifting(CHAIN.items, CHAIN.relations, version_after_reads=1)
+    with pytest.raises(KnowledgeReadError, match="CONFLICT"):
+        await GraphRetriever(graph, policy()).traverse(READER, traversal())
+
+
+async def test_같은_관계_ID_에_다른_본문이_오면_조회_계약_오류입니다() -> None:
+    """방향을 양쪽으로 열면 같은 관계가 두 frontier 에서 옵니다. 그때 본문이 갈리면 어느 쪽을
+    답에 실을지 고를 수 없습니다."""
+
+    class Drifting(FakeKnowledgeGraph):
+        async def expand_frontier(
+            self, reader: KnowledgeReader, query: FrontierRead
+        ) -> FrontierExpansion:
+            expansion = await super().expand_frontier(reader, query)
+            self.relations = tuple(replace(rel, reason="다른 이유") for rel in self.relations)
+            return expansion
+
+    graph = Drifting(CHAIN.items, CHAIN.relations)
+    with pytest.raises(KnowledgeReadError, match="INVALID_RESPONSE"):
+        await GraphRetriever(graph, policy()).traverse(
+            READER, traversal(direction=TraversalDirection.BOTH)
+        )
+
+
+async def test_서로를_가리키는_시작_항목은_읽지_못한_frontier_에_한_번만_남습니다() -> None:
+    """이미 frontier 에 있는 항목이 끝점으로 되돌아와도 다음 frontier 로 다시 세지 않습니다."""
+    _, retriever = fresh(
+        FakeKnowledgeGraph(
+            (TASK, DECISION), (relation(11, TASK, DECISION), relation(13, DECISION, TASK))
+        ),
+        page_limit=1,
+        max_reads=1,
+    )
+    result = await retriever.traverse(READER, traversal(start=(TASK, DECISION)))
+    assert result.unread == (TASK.reference, DECISION.reference)
+
+
+async def test_시작_항목_중_하나만_관계가_있어도_완료로_끝납니다() -> None:
+    """관계가 하나도 없을 때만 빈 관계 종료입니다. 고립된 시작 항목 하나가 그 사유를 뺏으면
+    도구가 "연결이 없다"고 잘못 답합니다."""
+    _, retriever = fresh(
+        FakeKnowledgeGraph((TASK, DECISION, SIDE), (relation(11, TASK, DECISION),))
+    )
+    result = await retriever.traverse(READER, traversal(start=(TASK, SIDE)))
+    assert result.outcome is TraversalOutcome.COMPLETE
+
+
+async def test_첫_읽기_전에_시간이_다하면_한_번도_읽지_않습니다() -> None:
+    """시간 상한은 읽기 직전에 봅니다. 시작 직후 이미 넘었으면 조회를 하나도 보내지 않습니다."""
+    graph = replace(CHAIN, queries=[])
+    clock = iter([0.0, 11.0])
+    retriever = GraphRetriever(graph, policy(), monotonic=lambda: next(clock))
+    result = await retriever.traverse(READER, traversal())
+    assert (result.outcome, graph.queries, result.depth) == (TraversalOutcome.TIME_LIMIT, [], 0)
+
+
+async def test_관계_상한을_넘더라도_한_페이지_넘게는_넘지_않습니다() -> None:
+    """상한은 읽기 직전에 보므로 마지막 한 페이지만큼 넘습니다. 그 이상 넘으면 예산이
+    페이지 수만큼 곱해집니다."""
+    _, retriever = fresh(FAN, max_relations=1, page_limit=2)
+    result = await retriever.traverse(READER, traversal())
+    assert (result.outcome, len(result.relations)) == (TraversalOutcome.RELATION_LIMIT, 2)
+
+
+async def test_조회와_항목_상한에_함께_닿으면_조회_상한이_사유로_남습니다() -> None:
+    """종료 사유는 관측 라벨이 됩니다. 둘이 함께 닿았을 때 어느 쪽이 남는지가 흔들리면
+    같은 상황이 배포마다 다른 상한으로 보입니다."""
+    _, retriever = fresh(CHAIN, max_reads=1, max_items=1)
+    result = await retriever.traverse(READER, traversal())
+    assert result.outcome is TraversalOutcome.READ_LIMIT
