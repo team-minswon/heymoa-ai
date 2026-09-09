@@ -141,10 +141,15 @@ async def test_깊이에_닿으면_남은_frontier_를_돌려줍니다() -> None
     )
 
 
-async def test_요청_깊이가_정책_상한을_넘으면_자르지_않고_거절합니다() -> None:
-    _, retriever = fresh(CHAIN, max_depth=2)
-    with pytest.raises(ValueError, match="정책 상한"):
-        await retriever.traverse(READER, traversal(depth=3))
+async def test_요청_깊이가_정책_상한을_넘으면_상한까지_읽고_깊이_제한으로_돌려줍니다() -> None:
+    """거절하면 모델이 다시 부르는 왕복만큼 답이 늦습니다. 잘린 사실은 사유와 깊이로 남습니다."""
+    _, retriever = fresh(CHAIN, max_depth=1)
+    result = await retriever.traverse(READER, traversal(depth=3))
+    assert (result.outcome, result.depth, result.unread) == (
+        TraversalOutcome.DEPTH_LIMIT,
+        1,
+        (DECISION.reference,),
+    )
 
 
 async def test_조회_횟수_상한에_닿으면_다음_frontier_가_남습니다() -> None:

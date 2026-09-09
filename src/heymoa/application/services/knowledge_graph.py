@@ -44,8 +44,11 @@ class GraphRetriever:
         self._monotonic = monotonic
 
     async def traverse(self, reader: KnowledgeReader, request: GraphTraversal) -> TraversalResult:
-        if request.depth > self._policy.max_depth:
-            raise ValueError("탐색 깊이가 정책 상한을 넘습니다")
+        """요청 깊이가 정책 상한을 넘으면 거절하지 않고 상한까지 읽습니다.
+
+        부르는 쪽은 자기가 요청한 깊이를 알고 결과의 `DEPTH_LIMIT` 과 `depth` 를 보므로,
+        잘렸다는 사실을 사용자에게 적을 수 있습니다. 거절하면 그 왕복만큼 답이 늦습니다.
+        """
         progress = _TraversalProgress(request, self._policy, self._monotonic)
         while progress.has_pending_read:
             limit = progress.exceeded_limit()
@@ -71,7 +74,7 @@ class _TraversalProgress:
         self._started = monotonic()
         self._frontier = request.start
         self._after: Tsid | None = None
-        self._levels_left = request.depth
+        self._levels_left = min(request.depth, policy.max_depth)
         self._reads = 0
         self._visited: set[ApprovedReference] = set()
         self._items: dict[ApprovedReference, ApprovedItem] = {}
@@ -144,7 +147,8 @@ class _TraversalProgress:
 
     def _reached_depth(self) -> int:
         """읽기 시작한 단계 수입니다. 페이지 중간에 멈춘 단계도 읽은 것으로 셉니다."""
-        finished = self._request.depth - self._levels_left
+        allowed = min(self._request.depth, self._policy.max_depth)
+        finished = allowed - self._levels_left
         return finished + (1 if self._after is not None else 0)
 
 

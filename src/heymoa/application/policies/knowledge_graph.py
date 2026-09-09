@@ -15,7 +15,8 @@ class KnowledgeGraphPolicy(BaseModel):
     model_config = ConfigDict(frozen=True)
 
     max_depth: int = Field(gt=0)
-    """시작 항목에서 몇 단계까지 확장하나입니다. 요청의 깊이는 이것을 넘지 못합니다."""
+    """시작 항목에서 몇 단계까지 확장하나입니다. 넘게 요청해도 여기까지만 읽고
+    `DEPTH_LIMIT` 으로 돌려줍니다. 거절하지 않는 이유는 그 왕복이 사용자 대기로 가기 때문입니다."""
 
     max_items: int = Field(gt=0)
     max_relations: int = Field(gt=0)
