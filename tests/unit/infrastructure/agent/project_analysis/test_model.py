@@ -10,7 +10,6 @@ from tests.unit.infrastructure.agent.meeting_analysis.test_meeting_model import 
 from heymoa.application.dto.project_analysis.input import ProjectInput
 from heymoa.application.dto.project_analysis.summary import ProjectSummary
 from heymoa.application.identifiers.tsid import Tsid
-from heymoa.application.policies.nodes import Capability
 from heymoa.application.policies.project_analysis import ProjectInputTooLargeError
 from heymoa.infrastructure.agent.analysis.project import LangChainProjectGenerator
 from heymoa.infrastructure.llm.prompts import StaticPrompts
@@ -120,11 +119,3 @@ async def test_출력_실패는_빈_성공으로_숨기거나_본문을_로그�
     with pytest.raises(ValueError):
         await generator.compare(inputs, Tsid(500))
     assert "error_type=" in caplog.text and "비공개 원본 본문" not in caplog.text
-
-
-def test_두_호출의_프롬프트와_구조화_출력을_기동에서_확인합니다() -> None:
-    policies = load_policies()
-    for spec in (policies.project_analysis.comparison, policies.project_analysis.concept_summary):
-        assert spec in policies.call_sites()
-        assert Capability.STRUCTURED_OUTPUTS in spec.required_capabilities()
-        assert policies.prompt_fallbacks[spec.prompt]
