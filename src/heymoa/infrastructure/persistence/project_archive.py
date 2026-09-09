@@ -39,7 +39,19 @@ def _identifier(value: Any) -> str:
 
 
 def input_version(inputs: ProjectInput) -> str:
-    return sha256(_json(asdict(inputs))).hexdigest()
+    return sha256(_json(_inputs(inputs))).hexdigest()
+
+
+def _inputs(inputs: ProjectInput) -> dict[str, Any]:
+    """보관 형식입니다. **관련 프로젝트가 없으면 그 칸을 안 적습니다.**
+
+    적으면 같은 입력의 버전 해시와 스냅숏 바이트가 배포 전후로 달라져, 배포 사이에 걸친
+    같은 요청이 「입력이 다르다」 는 충돌로 끝납니다.
+    """
+    value = asdict(inputs)
+    if not inputs.related:
+        del value["related"]
+    return value
 
 
 def snapshot_job(job: ProjectAnalysisJob) -> bytes:
@@ -48,7 +60,7 @@ def snapshot_job(job: ProjectAnalysisJob) -> bytes:
     return _json(
         {
             "format_version": 1,
-            "inputs": asdict(request.inputs),
+            "inputs": _inputs(request.inputs),
             "input_version": job.input_version,
             "purpose": request.purpose,
             "callback_url": request.callback.url,
