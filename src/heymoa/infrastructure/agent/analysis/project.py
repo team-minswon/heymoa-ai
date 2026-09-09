@@ -108,7 +108,9 @@ class LangChainProjectGenerator:
             config["metadata"] = {**config["metadata"], "prompt_version": prompt.version}
             return await call_linked(
                 model.with_structured_output(
-                    schema, method="json_schema", strict=True, include_raw=True
+                    {"name": schema.__name__, "schema": schema.model_json_schema()},
+                    method="json_schema",
+                    include_raw=True,
                 ),
                 prompt,
                 stable(SystemMessage(prompt.text)),
@@ -124,6 +126,9 @@ def _read_result(
     parsed = response.get("parsed") if isinstance(response, dict) else None
     if isinstance(response, dict) and response.get("parsing_error") is not None:
         raise ValueError("프로젝트 구조화 출력을 읽지 못했습니다")
+    if isinstance(parsed, dict):
+        schema = ComparisonOutput if purpose is ProjectPurpose.COMPARISON else SummaryOutput
+        parsed = schema.model_validate(parsed)
     if purpose is ProjectPurpose.COMPARISON and isinstance(parsed, ComparisonOutput):
         return parsed.to_result(inputs)
     if purpose is ProjectPurpose.CONCEPT_SUMMARY and isinstance(parsed, SummaryOutput):

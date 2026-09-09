@@ -56,7 +56,7 @@ async def test_비교는_현재_검토본_번호와_실제_참조를_연결합�
     registry.chat_model.assert_called_once_with(
         load_policies().project_analysis.comparison, max_retries=0
     )
-    assert model.options == {"method": "json_schema", "strict": True, "include_raw": True}
+    assert model.options == {"method": "json_schema", "include_raw": True}
 
 
 async def test_요약_호출에는_회의_자료가_들어가지_않습니다(inputs: ProjectInput) -> None:
