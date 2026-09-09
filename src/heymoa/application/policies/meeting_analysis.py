@@ -2,7 +2,12 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from heymoa.application.policies.nodes import Capability, NodeSpec
 
-__all__ = ["MeetingAnalysisPolicy", "require_input_budget", "MeetingInputTooLargeError"]
+__all__ = [
+    "MeetingAnalysisPolicy",
+    "RelationGraphPolicy",
+    "require_input_budget",
+    "MeetingInputTooLargeError",
+]
 
 
 class MeetingInputTooLargeError(ValueError):
@@ -16,12 +21,30 @@ class MeetingCall(NodeSpec):
         return super().required_capabilities() | {Capability.STRUCTURED_OUTPUTS}
 
 
+class RelationGraphPolicy(BaseModel):
+    """관계 그래프의 차수 상한입니다. 목표가 아니라 한계선이고 실측으로 조입니다.
+
+    출발 명제 하나가 같은 종류의 관계를 몇 개까지 가질 수 있는지입니다. 넘치면 우선순위(근거 겹침 →
+    판단 → 발화 순)가 낮은 것부터 내립니다.
+    """
+
+    model_config = ConfigDict(frozen=True)
+
+    max_progress_targets: int = Field(gt=0)
+    """현황 보고 하나가 진행을 보고하는 결정·할 일·이슈 수."""
+    max_supported_decisions: int = Field(gt=0)
+    """인사이트 하나가 근거가 되는 결정 수."""
+    max_agenda_memberships: int = Field(gt=0)
+    """명제 하나가 속하는 안건 수. spec 이 다중 소속을 허용합니다."""
+
+
 class MeetingAnalysisPolicy(BaseModel):
     model_config = ConfigDict(frozen=True)
 
     max_input_characters: int = Field(gt=0)
     relations: MeetingCall
     evaluation: MeetingCall
+    graph: RelationGraphPolicy
 
 
 def require_input_budget(rendered: str, policy: MeetingAnalysisPolicy) -> None:

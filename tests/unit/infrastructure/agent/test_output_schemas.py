@@ -1,0 +1,46 @@
+"""구조화 출력 스키마가 게이트웨이의 strict JSON schema 에 그대로 받아들여지는지 봅니다.
+
+enum 필드에 `Field(description=…)` 을 달면 pydantic 이 `$ref` 옆에 `description` 을 붙이고, OpenAI 는
+`$ref` 옆의 키워드를 `invalid_json_schema` 로 거절합니다. 회의 관계 생성이 운영에서 그렇게 전부
+실패했습니다(APP-579). 이 검사가 있어야 새 출력 모델이 같은 길로 못 갑니다.
+"""
+
+from typing import Any
+
+import pytest
+from pydantic import BaseModel
+
+from heymoa.domain.value_objects.meeting_relation import MeetingRelationKind
+from heymoa.infrastructure.agent.analysis.meeting_output import (
+    LINK_OUTPUTS,
+    EvaluationOutput,
+    RelationOutput,
+)
+from heymoa.infrastructure.agent.analysis.project_links_output import LinksOutput
+from heymoa.infrastructure.agent.analysis.project_output import ProjectOutput
+from heymoa.infrastructure.agent.analysis.section import SectionItems
+from heymoa.infrastructure.agent.live.model_io.output import RawOutput
+
+
+def _ref_siblings(node: Any, path: str = "") -> list[str]:
+    if isinstance(node, dict):
+        found = [path] if "$ref" in node and len(node) > 1 else []
+        return found + [x for k, v in node.items() for x in _ref_siblings(v, f"{path}/{k}")]
+    if isinstance(node, list):
+        return [x for i, v in enumerate(node) for x in _ref_siblings(v, f"{path}[{i}]")]
+    return []
+
+
+@pytest.mark.parametrize(
+    "schema",
+    [RelationOutput, EvaluationOutput, LinksOutput, ProjectOutput, SectionItems, RawOutput],
+)
+def test_출력_스키마의_참조_옆에_키워드가_없습니다(schema: type[BaseModel]) -> None:
+    assert _ref_siblings(schema.model_json_schema()) == []
+
+
+def test_관계_출력_클래스가_domain_정의와_같은_종류와_방향을_갖습니다() -> None:
+    """칸 이름이 곧 끝점의 종류이므로 domain 정의가 바뀌면 여기서 먼저 깨져야 합니다."""
+    assert {link.KIND: (link.SOURCE_KINDS, link.TARGET_KINDS) for link in LINK_OUTPUTS} == {
+        kind: (kind.definition.sources, kind.definition.targets) for kind in MeetingRelationKind
+    }

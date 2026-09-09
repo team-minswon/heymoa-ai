@@ -13,6 +13,7 @@ from heymoa.application.dto.meeting_analysis.result import (
     EvaluationResult,
     RegionFailure,
     RegionSuccess,
+    RelationDrafts,
     RelationResult,
 )
 from heymoa.application.identifiers.tsid import Tsid
@@ -38,12 +39,12 @@ class Generator:
 
     async def generate_region(
         self, inputs: MeetingInput, region: AnalysisRegion, run_id: Tsid
-    ) -> RelationResult | EvaluationResult:
+    ) -> RelationDrafts | EvaluationResult:
         self.calls.append(region)
         if region is self.failed:
             raise self.error
         if region is AnalysisRegion.RELATIONS:
-            return RelationResult((), ())
+            return RelationDrafts((), ())
         return EvaluationResult((), "현재 회의", "근거의 충분성", "근거 부족")
 
 
@@ -207,7 +208,7 @@ async def test_출력_거절은_단계를_남기고_응답_본문은_로그에_�
     class InvalidGenerator(Generator):
         async def generate_region(
             self, inputs: MeetingInput, region: AnalysisRegion, run_id: Tsid
-        ) -> RelationResult | EvaluationResult:
+        ) -> RelationDrafts | EvaluationResult:
             if region is AnalysisRegion.RELATIONS:
                 if stage == "generation":
                     raise ValueError("private-model-response")

@@ -7,12 +7,17 @@ from heymoa.application.dto.meeting_analysis.result import (
     EvaluationResult,
     RegionFailure,
     RegionSuccess,
+    RelationDrafts,
     RelationResult,
 )
 from heymoa.application.identifiers.tsid import Tsid
 from heymoa.application.interfaces.meeting_analysis import MeetingGenerator, MeetingReadiness
-from heymoa.application.policies.meeting_analysis import MeetingInputTooLargeError
-from heymoa.application.services.meeting_references import validate_evaluation, validate_relations
+from heymoa.application.policies.meeting_analysis import (
+    MeetingInputTooLargeError,
+    RelationGraphPolicy,
+)
+from heymoa.application.services.meeting_references import screen_relations, validate_evaluation
+from heymoa.application.services.meeting_relation_graph import build_relation_graph
 
 __all__ = ["MeetingGeneration"]
 
@@ -26,10 +31,13 @@ class MeetingGeneration:
         generator: MeetingGenerator,
         *,
         result_version_factory: Callable[[], Tsid],
+        graph: RelationGraphPolicy | None = None,
     ) -> None:
         self._readiness = readiness
         self._result_version_factory = result_version_factory
         self._generator = generator
+        self._graph = graph
+        """관계 차수 상한입니다. 없으면 검증·정렬만 하고 상한은 두지 않습니다."""
 
     async def generate(
         self, job: MeetingAnalysisJob
@@ -57,8 +65,28 @@ class MeetingGeneration:
                 else await self._generator.generate_region(job.inputs, region, job.run_id)
             )
             stage = "validation"
-            if region is AnalysisRegion.RELATIONS and isinstance(result, RelationResult):
-                result = validate_relations(job.inputs, result)
+            if region is AnalysisRegion.RELATIONS and isinstance(result, RelationDrafts):
+                screening = screen_relations(job.inputs, result)
+                if screening.merged or screening.dropped:
+                    logger.warning(
+                        "회의 관계 선별: run_id=%s merged=%d dropped=%d reasons=%s",
+                        job.run_id,
+                        screening.merged,
+                        len(screening.dropped),
+                        [f"{item.kind}: {item.reason}" for item in screening.dropped],
+                    )
+                graph = build_relation_graph(job.inputs, screening.result, self._graph)
+                if graph.capped or graph.round_trips or graph.orphan_agendas:
+                    logger.info(
+                        "회의 관계 그래프: run_id=%s capped=%d round_trips=%d orphan_agendas=%d",
+                        job.run_id,
+                        len(graph.capped),
+                        len(graph.round_trips),
+                        len(graph.orphan_agendas),
+                    )
+                result = graph.result
+            elif region is AnalysisRegion.RELATIONS and isinstance(result, RelationResult):
+                pass  # 정상 빈 회의의 빈 결과입니다. 해석할 초안이 없습니다.
             elif region is AnalysisRegion.EVALUATION and isinstance(result, EvaluationResult):
                 result = validate_evaluation(job.inputs, result)
             else:

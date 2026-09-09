@@ -20,6 +20,7 @@ from heymoa.application.dto.meeting_analysis.result import (
 from heymoa.application.dto.meeting_analysis.run import MeetingRunConflictError, MeetingRunStatus
 from heymoa.application.identifiers.tsid import Tsid, new_tsid
 from heymoa.application.policies.callback import CallbackTarget
+from heymoa.application.services.meeting_references import screen_relations
 from heymoa.domain.value_objects.meeting_relation import MeetingRelationKind
 from heymoa.infrastructure.agent.analysis.meeting_output import RelationOutput
 from heymoa.infrastructure.persistence.engine import create_engine, create_session_factory
@@ -158,23 +159,28 @@ async def test_관계_정의가_바뀌어도_보관_본문은_그대로입니다
     output = RelationOutput.model_validate(
         {
             "contexts": [],
-            "relations": [
+            "executes": [
                 {
-                    "source": {"number": 2, "revision": 1},
-                    "target": {"number": 3, "revision": 1},
-                    "kind": "EXECUTES",
+                    "decision": 1,
+                    "action_item": 1,
                     "judgment": "PROPOSED",
                     "reason": "결정의 실행입니다.",
                     "citations": [1],
                 }
             ],
+            "background": [],
+            "resolves": [],
+            "responds_to": [],
+            "belongs_to": [],
+            "reports_progress": [],
+            "supports_decision": [],
         }
     )
     saved = await runs.save_region(
         job.run_id,
         OWNER,
         AnalysisRegion.RELATIONS,
-        RegionSuccess(Tsid(902), output.to_result(job.inputs)),
+        RegionSuccess(Tsid(902), screen_relations(job.inputs, output.to_drafts()).result),
     )
     monkeypatch.setattr(MeetingRelationKind, "definition", property(lambda _: None))
     reread = await PgMeetingRuns(factory).load(job.run_id)

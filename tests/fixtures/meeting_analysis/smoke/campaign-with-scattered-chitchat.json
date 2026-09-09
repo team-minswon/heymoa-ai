@@ -1,0 +1,426 @@
+{
+  "name": "campaign-with-scattered-chitchat",
+  "why": "분석 eval 전사를 실시간 lane 으로 흘려 얻은 명제입니다(APP-579 실측 회차). 관계 생성 smoke 의 고정 입력입니다.",
+  "utterances": [
+    {
+      "id": "0RJKM3KN33656",
+      "sequence": 1,
+      "speaker": "지아",
+      "text": "Bento 구독 캠페인의 대상과 채널을 정하겠습니다."
+    },
+    {
+      "id": "0RJKM3KN33657",
+      "sequence": 2,
+      "speaker": "현우",
+      "text": "지난 주말 제주도 바람이 정말 세더라고요."
+    },
+    {
+      "id": "0RJKM3KN33658",
+      "sequence": 3,
+      "speaker": "가은",
+      "text": "저는 귤 초콜릿이 제일 기억나요."
+    },
+    {
+      "id": "0RJKM3KN33659",
+      "sequence": 4,
+      "speaker": "지아",
+      "text": "본론으로 돌아오죠. 휴면 30일 고객이 대상입니다."
+    },
+    {
+      "id": "0RJKM3KN3365A",
+      "sequence": 5,
+      "speaker": "현우",
+      "text": "이메일 open rate가 18%라 push를 함께 쓰자는 제안입니다."
+    },
+    {
+      "id": "0RJKM3KN3365B",
+      "sequence": 6,
+      "speaker": "가은",
+      "text": "점심에 새로 생긴 라멘집 가보셨어요?"
+    },
+    {
+      "id": "0RJKM3KN3365C",
+      "sequence": 7,
+      "speaker": "지아",
+      "text": "아직요. Bento 혜택은 첫 달 20%로 봅시다."
+    },
+    {
+      "id": "0RJKM3KN3365D",
+      "sequence": 8,
+      "speaker": "현우",
+      "text": "20%면 margin이 3% 남습니다. 15%가 안전합니다."
+    },
+    {
+      "id": "0RJKM3KN3365E",
+      "sequence": 9,
+      "speaker": "가은",
+      "text": "음... 제주도에서는 비행기가 두 시간 늦었어요."
+    },
+    {
+      "id": "0RJKM3KN3365F",
+      "sequence": 10,
+      "speaker": "지아",
+      "text": "할인율 근거를 더 보죠."
+    },
+    {
+      "id": "0RJKM3KN3365G",
+      "sequence": 11,
+      "speaker": "현우",
+      "text": "A/B test에서 20% 전환율이 15%보다 1.7배였습니다."
+    },
+    {
+      "id": "0RJKM3KN3365H",
+      "sequence": 12,
+      "speaker": "지아",
+      "text": "아침에 본 제주도 다큐가 생각나네요. 다시 할인율로 돌아옵니다."
+    },
+    {
+      "id": "0RJKM3KN3365J",
+      "sequence": 13,
+      "speaker": "가은",
+      "text": "그러면 신규가 아니라 휴면 고객에만 20%를 쓰면 됩니다."
+    },
+    {
+      "id": "0RJKM3KN3365K",
+      "sequence": 14,
+      "speaker": "지아",
+      "text": "조건부로 동의합니다. 휴면 30일, 첫 달 20%입니다."
+    },
+    {
+      "id": "0RJKM3KN3365M",
+      "sequence": 15,
+      "speaker": "현우",
+      "text": "라멘집은 국물이 짜다던데요."
+    },
+    {
+      "id": "0RJKM3KN3365N",
+      "sequence": 16,
+      "speaker": "가은",
+      "text": "맞아요, 친구가 제주도에서 먹은 것보다 짜다고 했어요."
+    },
+    {
+      "id": "0RJKM3KN3365P",
+      "sequence": 17,
+      "speaker": "지아",
+      "text": "채널 얘기로 돌아옵니다. 이메일과 push를 같은 날 보낼까요?"
+    },
+    {
+      "id": "0RJKM3KN3365Q",
+      "sequence": 18,
+      "speaker": "현우",
+      "text": "동시는 피로도가 높습니다. 이메일 뒤 24시간 미열람자에게 push가 낫습니다."
+    },
+    {
+      "id": "0RJKM3KN3365R",
+      "sequence": 19,
+      "speaker": "가은",
+      "text": "제가 segment SQL을 수요일까지 만들겠습니다."
+    },
+    {
+      "id": "0RJKM3KN3365S",
+      "sequence": 20,
+      "speaker": "지아",
+      "text": "좋습니다. 현우님은 카피 두 버전을 목요일까지 준비해 주세요."
+    },
+    {
+      "id": "0RJKM3KN3365T",
+      "sequence": 21,
+      "speaker": "현우",
+      "text": "네, CTA는 '다시 시작하기'와 '이번 달 가볍게'로 하겠습니다."
+    },
+    {
+      "id": "0RJKM3KN3365V",
+      "sequence": 22,
+      "speaker": "가은",
+      "text": "오늘 커피가 좀 연하네요."
+    },
+    {
+      "id": "0RJKM3KN3365W",
+      "sequence": 23,
+      "speaker": "지아",
+      "text": "아 아까 할인율요. 결제 수수료까지 넣어도 20% 가능한가요?"
+    },
+    {
+      "id": "0RJKM3KN3365X",
+      "sequence": 24,
+      "speaker": "현우",
+      "text": "휴면 대상 규모 8천 명이면 예산 안입니다."
+    },
+    {
+      "id": "0RJKM3KN3365Y",
+      "sequence": 25,
+      "speaker": "가은",
+      "text": "제주도 기념품을 사무실에 두고 왔어요."
+    },
+    {
+      "id": "0RJKM3KN3365Z",
+      "sequence": 26,
+      "speaker": "지아",
+      "text": "그 얘기는 뒤에 하고, QA 날짜를 정하죠."
+    },
+    {
+      "id": "0RJKM3KN33660",
+      "sequence": 27,
+      "speaker": "현우",
+      "text": "금요일까지요."
+    },
+    {
+      "id": "0RJKM3KN33661",
+      "sequence": 28,
+      "speaker": "가은",
+      "text": "금요일 오전은 정기 점검이라 오후 2시가 가능합니다."
+    },
+    {
+      "id": "0RJKM3KN33662",
+      "sequence": 29,
+      "speaker": "지아",
+      "text": "제가 금요일 오후 2시에 QA하고 다음 월요일 deploy 승인 여부를 알리겠습니다."
+    },
+    {
+      "id": "0RJKM3KN33663",
+      "sequence": 30,
+      "speaker": "현우",
+      "text": "주말에는 라멘보다 냉면이 낫죠."
+    },
+    {
+      "id": "0RJKM3KN33664",
+      "sequence": 31,
+      "speaker": "가은",
+      "text": "제주도 사진도 나중에 보여드릴게요."
+    },
+    {
+      "id": "0RJKM3KN33665",
+      "sequence": 32,
+      "speaker": "지아",
+      "text": "정리하면 Bento는 휴면 30일 고객, 첫 달 20%, 이메일 미열람 24시간 뒤 push입니다."
+    },
+    {
+      "id": "0RJKM3KN33666",
+      "sequence": 33,
+      "speaker": "현우",
+      "text": "카피 두 버전 목요일까지 맡겠습니다."
+    },
+    {
+      "id": "0RJKM3KN33667",
+      "sequence": 34,
+      "speaker": "가은",
+      "text": "회의 끝나면 라멘집 대신 샌드위치로 정할까요?"
+    },
+    {
+      "id": "0RJKM3KN33668",
+      "sequence": 35,
+      "speaker": "가은",
+      "text": "segment SQL은 수요일까지 맡겠습니다."
+    },
+    {
+      "id": "0RJKM3KN33669",
+      "sequence": 36,
+      "speaker": "지아",
+      "text": "QA는 금요일 오후 2시에 제가 진행합니다."
+    },
+    {
+      "id": "0RJKM3KN3366A",
+      "sequence": 37,
+      "speaker": "현우",
+      "text": "네."
+    },
+    {
+      "id": "0RJKM3KN3366B",
+      "sequence": 38,
+      "speaker": "지아",
+      "text": "캠페인 안건을 닫겠습니다."
+    }
+  ],
+  "proposals": [
+    {
+      "id": "0RJKM43C2ZMXG",
+      "revision": 1,
+      "kind": "DECISION",
+      "content": "Bento 구독 캠페인의 대상은 휴면 30일 고객이다.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0RJKM3KN33659",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0RJKM43C2ZMXH",
+      "revision": 1,
+      "kind": "DECISION",
+      "content": "Bento 혜택은 첫 달 20% 할인으로 정한다.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0RJKM3KN3365C",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0RJKM54YZ9DVS",
+      "revision": 1,
+      "kind": "QUESTION",
+      "content": "Bento 구독 캠페인에서 이메일과 push를 같은 날 보낼지 정해야 한다.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0RJKM3KN3365P",
+          "role": "SUPPORTS"
+        },
+        {
+          "segmentId": "0RJKM3KN3365A",
+          "role": "REFERENCES"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0RJKM54YZ9DVT",
+      "revision": 1,
+      "kind": "INSIGHT",
+      "content": "Bento 구독 캠페인은 이메일 발송 후 24시간 동안 열지 않은 고객에게 push를 보내는 방식이 동시 발송보다 피로도를 낮추는 데 적합하다.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0RJKM3KN3365Q",
+          "role": "SUPPORTS"
+        },
+        {
+          "segmentId": "0RJKM3KN3365A",
+          "role": "REFERENCES"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0RJKM54YZ9DVV",
+      "revision": 1,
+      "kind": "ACTION_ITEM",
+      "content": "발화자는 Bento 구독 캠페인의 segment SQL을 수요일까지 작성한다.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0RJKM3KN3365R",
+          "role": "SUPPORTS"
+        },
+        {
+          "segmentId": "0RJKM3KN33659",
+          "role": "REFERENCES"
+        },
+        {
+          "segmentId": "0RJKM3KN33668",
+          "role": "SUPPORTS"
+        },
+        {
+          "segmentId": "0RJKM3KN3365R",
+          "role": "REFERENCES"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0RJKM54YZ9DVW",
+      "revision": 1,
+      "kind": "ACTION_ITEM",
+      "content": "현우님은 Bento 구독 캠페인의 카피 두 버전을 목요일까지 준비한다.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0RJKM3KN3365S",
+          "role": "SUPPORTS"
+        },
+        {
+          "segmentId": "0RJKM3KN33666",
+          "role": "SUPPORTS"
+        },
+        {
+          "segmentId": "0RJKM3KN3365S",
+          "role": "REFERENCES"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0RJKM54YZ9DVX",
+      "revision": 1,
+      "kind": "DECISION",
+      "content": "Bento 구독 캠페인의 CTA는 '다시 시작하기'와 '이번 달 가볍게' 두 가지로 한다.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0RJKM3KN3365T",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0RJKM54YZ9DVY",
+      "revision": 1,
+      "kind": "QUESTION",
+      "content": "Bento 구독 캠페인의 휴면 고객 대상 첫 달 20% 할인은 결제 수수료를 포함해도 가능한지 확인해야 한다.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0RJKM3KN3365W",
+          "role": "SUPPORTS"
+        },
+        {
+          "segmentId": "0RJKM3KN3365K",
+          "role": "REFERENCES"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0RJKM54YZ9DVZ",
+      "revision": 1,
+      "kind": "INSIGHT",
+      "content": "Bento 구독 캠페인은 휴면 대상 규모가 8천 명이면 예산 범위 안에 있다.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0RJKM3KN3365X",
+          "role": "SUPPORTS"
+        },
+        {
+          "segmentId": "0RJKM3KN33659",
+          "role": "REFERENCES"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0RJKM5X4G6KHQ",
+      "revision": 1,
+      "kind": "ACTION_ITEM",
+      "content": "발화자는 Bento 구독 캠페인의 QA를 금요일 오후 2시에 진행한다.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0RJKM3KN33669",
+          "role": "SUPPORTS"
+        },
+        {
+          "segmentId": "0RJKM3KN33662",
+          "role": "REFERENCES"
+        }
+      ],
+      "resolves": null
+    }
+  ]
+}

@@ -9,7 +9,7 @@ from heymoa.application.dto.meeting_analysis.input import MeetingInput
 from heymoa.application.dto.meeting_analysis.result import (
     AnalysisRegion,
     EvaluationResult,
-    RelationResult,
+    RelationDrafts,
 )
 from heymoa.application.identifiers.tsid import Tsid
 from heymoa.application.policies.meeting_analysis import MeetingAnalysisPolicy, require_input_budget
@@ -50,7 +50,7 @@ class LangChainMeetingGenerator:
 
     async def generate_region(
         self, inputs: MeetingInput, region: AnalysisRegion, run_id: Tsid
-    ) -> RelationResult | EvaluationResult:
+    ) -> RelationDrafts | EvaluationResult:
         callbacks = self._callbacks()
         with measure(f"meeting_{region.value.lower()}", str(run_id), callbacks) as metrics:
             try:
@@ -115,7 +115,7 @@ class LangChainMeetingGenerator:
 
 def _read_result(
     response: Any, inputs: MeetingInput, region: AnalysisRegion
-) -> RelationResult | EvaluationResult:
+) -> RelationDrafts | EvaluationResult:
     parsed = response.get("parsed") if isinstance(response, dict) else None
     if isinstance(response, dict) and response.get("parsing_error") is not None:
         raise ValueError("영역 구조화 출력을 읽지 못했습니다")
@@ -123,7 +123,7 @@ def _read_result(
         schema = RelationOutput if region is AnalysisRegion.RELATIONS else EvaluationOutput
         parsed = schema.model_validate(parsed)
     if region is AnalysisRegion.RELATIONS and isinstance(parsed, RelationOutput):
-        return parsed.to_result(inputs)
+        return parsed.to_drafts()
     if region is AnalysisRegion.EVALUATION and isinstance(parsed, EvaluationOutput):
         return parsed.to_result(inputs)
     raise ValueError("요청 영역의 구조화 출력이 누락되었습니다")

@@ -34,7 +34,18 @@ class _Progress:
 @pytest.fixture
 async def setup(factory: Any, payload: Any) -> Any:
     payload["requestedRegions"] = ["RELATIONS"]
-    model = Model({"contexts": [], "relations": []})
+    model = Model(
+        {
+            "contexts": [],
+            "executes": [],
+            "background": [],
+            "resolves": [],
+            "responds_to": [],
+            "belongs_to": [],
+            "reports_progress": [],
+            "supports_decision": [],
+        }
+    )
     callbacks: list[bytes] = []
     runs = PgMeetingRuns(factory)
 

@@ -11,10 +11,11 @@ from heymoa.application.dto.meeting_analysis.input import MeetingInput
 from heymoa.application.dto.meeting_analysis.result import (
     AnalysisRegion,
     EvaluationResult,
-    RelationResult,
+    RelationDrafts,
 )
 from heymoa.application.identifiers.tsid import Tsid
 from heymoa.application.policies.meeting_analysis import MeetingInputTooLargeError
+from heymoa.application.services.meeting_references import screen_relations
 from heymoa.infrastructure.agent.analysis.meeting import LangChainMeetingGenerator
 from heymoa.infrastructure.agent.analysis.meeting_output import EvaluationOutput, RelationOutput
 from heymoa.infrastructure.llm.prompts import StaticPrompts
@@ -61,45 +62,55 @@ def build(model: Model, **updates: Any) -> LangChainMeetingGenerator:
     )
 
 
-def link() -> dict[str, Any]:
+EMPTY_GROUPS: dict[str, list[Any]] = {
+    "executes": [],
+    "background": [],
+    "resolves": [],
+    "responds_to": [],
+    "belongs_to": [],
+    "reports_progress": [],
+    "supports_decision": [],
+}
+
+
+def relations(**groups: list[dict[str, Any]]) -> dict[str, Any]:
+    """종류별 목록 출력입니다. 안 준 종류는 빈 목록입니다."""
+    return {"contexts": [], **EMPTY_GROUPS, **groups}
+
+
+def link(**fields: Any) -> dict[str, Any]:
+    """결정 D1 → 할 일 T1 의 executes 항목입니다."""
     return {
-        "source": {"number": 2, "revision": 1},
-        "target": {"number": 3, "revision": 1},
-        "kind": "EXECUTES",
+        "decision": 1,
+        "action_item": 1,
         "judgment": "PROPOSED",
         "reason": "결정의 실행 항목입니다.",
         "citations": [1],
+        **fields,
     }
 
 
 async def test_정상_빈_관계와_구조화_출력_설정을_유지합니다(meeting: MeetingInput) -> None:
-    model = Model({"contexts": [], "relations": []})
+    model = Model(relations())
     result = await build(model).generate_region(meeting, AnalysisRegion.RELATIONS, Tsid(401))
     assert (result, model.options) == (
-        RelationResult((), ()),
+        RelationDrafts((), ()),
         {"method": "json_schema", "include_raw": True},
     )
 
 
-@pytest.mark.parametrize(
-    "change",
-    ["unknown", "revision", "no_evidence", "missing", "wrong_number"],
-)
-async def test_잘못된_출력은_정상_관계_없음으로_바뀌지_않습니다(
+@pytest.mark.parametrize("change", ["missing", "wrong_number"])
+async def test_스키마로_읽히지_않는_출력은_정상_관계_없음으로_바뀌지_않습니다(
     meeting: MeetingInput, change: str
 ) -> None:
+    """표 밖 번호·근거 없음은 초안까지는 옵니다(선별이 관계 단위로 버립니다). 여기서는 스키마
+    위반만 봅니다 — 종류별 목록 누락과 번호 자리의 불리언."""
     item = link()
-    if change == "unknown":
-        item["citations"] = [999]
-    if change == "revision":
-        item["source"]["revision"] = 2
-    if change == "no_evidence":
-        item["citations"] = []
     if change == "wrong_number":
-        item["source"]["number"] = True
-    output = {"contexts": [], "relations": [item]}
+        item["decision"] = True
+    output = relations(executes=[item])
     if change == "missing":
-        del output["relations"]
+        del output["executes"]
     with pytest.raises(ValueError):
         await build(Model(output)).generate_region(meeting, AnalysisRegion.RELATIONS, Tsid(401))
 
@@ -107,7 +118,7 @@ async def test_잘못된_출력은_정상_관계_없음으로_바뀌지_않습�
 async def test_입력_예산_초과는_전체를_자르거나_모델을_부르지_않습니다(
     meeting: MeetingInput,
 ) -> None:
-    model = Model({"contexts": [], "relations": []})
+    model = Model(relations())
     with pytest.raises(MeetingInputTooLargeError):
         await build(model, max_input_characters=1).generate_region(
             meeting, AnalysisRegion.RELATIONS, Tsid(401)
@@ -137,15 +148,19 @@ async def test_평가_불가는_오류와_구분합니다(meeting: MeetingInput)
     assert isinstance(result, EvaluationResult) and result.unavailable_reason == "근거 부족"
 
 
-def test_렌더는_철회와_해결된_질문을_포함한_원본_순서를_보존합니다(meeting: MeetingInput) -> None:
+def test_렌더는_종류별로_묶되_철회와_해결된_질문을_빼지_않습니다(meeting: MeetingInput) -> None:
+    """종류 안에서는 원본 순서라 라벨이 1부터 오릅니다. 이력(철회·해결)도 그대로 실립니다."""
     rendered = json.loads(render_meeting(meeting))
+    flat = [item for group in rendered["proposals"].values() for item in group]
     assert (
-        [item["content"] for item in rendered["proposals"]],
-        [item["close_reason"] for item in rendered["proposals"]],
+        [item["label"] for item in rendered["proposals"]["ACTION_ITEM"]],
+        sorted(item["content"] for item in flat),
+        [item["close_reason"] for item in rendered["proposals"]["DECISION"]],
         [item["text"] for item in rendered["utterances"]],
     ) == (
-        [item.content for item in meeting.proposals],
-        [item.close_reason for item in meeting.proposals],
+        ["T1", "T2", "T3"],
+        sorted(item.content for item in meeting.proposals),
+        [None, "RETRACTED"],
         [item.text for item in meeting.utterances],
     )
 
@@ -164,11 +179,13 @@ def test_출력_스키마는_중첩_필드도_누락과_추가를_허용하지_�
     )
 
 
-async def test_명제와_전사_번호를_실제_원본_참조로_되돌립니다(meeting: MeetingInput) -> None:
-    result = await build(Model({"contexts": [], "relations": [link()]})).generate_region(
+async def test_명제_라벨과_전사_번호를_실제_원본_참조로_되돌립니다(meeting: MeetingInput) -> None:
+    drafts = await build(Model(relations(executes=[link()]))).generate_region(
         meeting, AnalysisRegion.RELATIONS, Tsid(401)
     )
-    assert isinstance(result, RelationResult) and (
+    assert isinstance(drafts, RelationDrafts)
+    result = screen_relations(meeting, drafts).result
+    assert (
         result.relations[0].source,
         result.relations[0].target,
         result.relations[0].citations,
@@ -180,29 +197,43 @@ async def test_명제와_전사_번호를_실제_원본_참조로_되돌립니�
 
 
 @pytest.mark.parametrize(
-    "kind,source,target,citations",
+    "group,slots,kind,source,target",
     [
-        ("BELONGS_TO", 2, 8, [1, 5]),
-        ("BELONGS_TO", 6, 8, [3, 5]),
-        ("REPORTS_PROGRESS", 9, 3, [6]),
-        ("SUPPORTS_DECISION", 10, 2, [7]),
+        ("belongs_to", {"member": "D1", "agenda": 1, "citations": [1, 5]}, "BELONGS_TO", 2, 8),
+        ("belongs_to", {"member": "Q1", "agenda": 1, "citations": [3, 5]}, "BELONGS_TO", 6, 8),
+        (
+            "reports_progress",
+            {"status_report": 1, "target": "T1", "citations": [6]},
+            "REPORTS_PROGRESS",
+            9,
+            3,
+        ),
+        (
+            "supports_decision",
+            {"insight": 1, "decision": 1, "citations": [7]},
+            "SUPPORTS_DECISION",
+            10,
+            2,
+        ),
     ],
 )
 async def test_추가_관계를_생성해도_원본_종류와_상태는_유지합니다(
-    structured_meeting: MeetingInput, kind: str, source: int, target: int, citations: list[int]
+    structured_meeting: MeetingInput,
+    group: str,
+    slots: dict[str, Any],
+    kind: str,
+    source: int,
+    target: int,
 ) -> None:
+    """종류별 칸이 끝점의 종류와 방향을 정합니다. 라벨 D1·Q1·T1 은 종류별 번호라 전역 번호와 다릅니다."""
     before = structured_meeting.proposals
-    item = {
-        **link(),
-        "kind": kind,
-        "source": {"number": source, "revision": 1},
-        "target": {"number": target, "revision": 1},
-        "citations": citations,
-    }
-    result = await build(Model({"contexts": [], "relations": [item]})).generate_region(
+    item = {"judgment": "PROPOSED", "reason": "관계 이유입니다.", **slots}
+    drafts = await build(Model(relations(**{group: [item]}))).generate_region(
         structured_meeting, AnalysisRegion.RELATIONS, Tsid(401)
     )
-    assert isinstance(result, RelationResult) and (
+    assert isinstance(drafts, RelationDrafts)
+    result = screen_relations(structured_meeting, drafts).result
+    assert (
         result.relations[0].source,
         result.relations[0].target,
         result.relations[0].kind.value,

@@ -47,12 +47,21 @@ class BasisOutput(LinksValue):
 
 
 class LinkOutput(LinksValue):
+    """연결 하나입니다. enum 필드의 설명은 object 의 description 에 둡니다 — `$ref` 옆 키워드는
+    게이트웨이의 strict JSON schema 가 거절합니다(APP-579)."""
+
+    model_config = ConfigDict(
+        extra="forbid",
+        json_schema_extra={
+            "description": "연결 하나입니다. kind:\n"
+            + _KINDS
+            + "\njudgment: 양쪽 근거로 확인되면 PROPOSED, 해석이 갈리면 UNCERTAIN 입니다."
+        },
+    )
     source: BasisOutput
     target: BasisOutput
-    kind: ProjectLinkKind = Field(description=_KINDS)
-    judgment: RelationJudgment = Field(
-        description="양쪽 근거로 확인되면 PROPOSED, 해석이 갈리면 UNCERTAIN 입니다."
-    )
+    kind: ProjectLinkKind
+    judgment: RelationJudgment
     reason: str
     conditions: str | None = Field(description="UNCERTAIN 이면 무엇이 확인돼야 성립하는지입니다.")
 

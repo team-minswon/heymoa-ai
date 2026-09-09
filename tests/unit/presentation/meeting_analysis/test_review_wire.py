@@ -13,7 +13,7 @@ from heymoa.application.dto.meeting_analysis.result import (
 from heymoa.application.dto.meeting_analysis.review import ReviewReference
 from heymoa.application.identifiers.tsid import Tsid
 from heymoa.application.policies.callback import CallbackTarget
-from heymoa.application.services.meeting_references import resolve_proposal
+from heymoa.application.services.meeting_references import label_of, resolve_label
 from heymoa.domain.value_objects.meeting_relation import RelationJudgment
 from heymoa.infrastructure.persistence.meeting_archive import archive_region
 from heymoa.infrastructure.server.schemas.meeting_results import parse_archived_result
@@ -51,7 +51,8 @@ def test_검토_입력부터_보관_결과까지_원본_ID로_위장하지_않�
 ) -> None:
     wire = CreateMeetingAnalysisRequest.model_validate(reviewed_payload)
     request = wire.to_request(CallbackTarget(str(wire.callback_url), None))
-    reference = resolve_proposal(request.inputs, 1, 3)
+    inputs = request.inputs
+    reference = resolve_label(inputs, label_of(inputs, inputs.analysis_items[0].reference))
     assert isinstance(reference, ReviewReference)
     outcome = RegionSuccess(
         Tsid(901),

@@ -1,0 +1,322 @@
+{
+  "name": "architecture-decision-no-actions",
+  "why": "분석 eval 전사를 실시간 lane 으로 흘려 얻은 명제입니다(APP-579 실측 회차). 관계 생성 smoke 의 고정 입력입니다.",
+  "utterances": [
+    {
+      "id": "0RJKM3KN3364G",
+      "sequence": 1,
+      "speaker": "유진",
+      "text": "오늘은 주문 이벤트 전송을 Kafka로 할지 EventBridge로 할지 판단 기준만 맞춥니다."
+    },
+    {
+      "id": "0RJKM3KN3364H",
+      "sequence": 2,
+      "speaker": "태호",
+      "text": "Kafka는 순서 보장이 강하지만 운영 인력이 필요합니다."
+    },
+    {
+      "id": "0RJKM3KN3364J",
+      "sequence": 3,
+      "speaker": "나리",
+      "text": "현재 트래픽은 초당 40건이고 내년 예상도 120건입니다."
+    },
+    {
+      "id": "0RJKM3KN3364K",
+      "sequence": 4,
+      "speaker": "유진",
+      "text": "오늘 구현 담당이나 기한은 정하지 않습니다."
+    },
+    {
+      "id": "0RJKM3KN3364M",
+      "sequence": 5,
+      "speaker": "태호",
+      "text": "EventBridge는 관리 부담이 낮지만 재처리 흐름이 눈에 덜 보입니다."
+    },
+    {
+      "id": "0RJKM3KN3364N",
+      "sequence": 6,
+      "speaker": "나리",
+      "text": "비용표상 지금 규모에서는 EventBridge가 더 저렴합니다."
+    },
+    {
+      "id": "0RJKM3KN3364P",
+      "sequence": 7,
+      "speaker": "유진",
+      "text": "그러면 비용만으로 결론 내릴 수 있을까요?"
+    },
+    {
+      "id": "0RJKM3KN3364Q",
+      "sequence": 8,
+      "speaker": "태호",
+      "text": "아니요. 결제 이벤트는 key 기준 순서가 중요합니다."
+    },
+    {
+      "id": "0RJKM3KN3364R",
+      "sequence": 9,
+      "speaker": "나리",
+      "text": "다만 소비자가 멱등하면 순서 뒤바뀜을 흡수할 수 있습니다."
+    },
+    {
+      "id": "0RJKM3KN3364S",
+      "sequence": 10,
+      "speaker": "유진",
+      "text": "음... 멱등 보장은 별도 설계가 필요하겠네요."
+    },
+    {
+      "id": "0RJKM3KN3364T",
+      "sequence": 11,
+      "speaker": "태호",
+      "text": "Kafka도 exactly-once라고 부르지만 외부 DB까지 자동으로 묶이지는 않습니다."
+    },
+    {
+      "id": "0RJKM3KN3364V",
+      "sequence": 12,
+      "speaker": "나리",
+      "text": "맞습니다. 어느 쪽이든 idempotency가 필요합니다."
+    },
+    {
+      "id": "0RJKM3KN3364W",
+      "sequence": 13,
+      "speaker": "유진",
+      "text": "아까 운영 인력 얘기로 돌아가죠."
+    },
+    {
+      "id": "0RJKM3KN3364X",
+      "sequence": 14,
+      "speaker": "태호",
+      "text": "야간 broker 장애 대응을 할 사람이 현재 없습니다."
+    },
+    {
+      "id": "0RJKM3KN3364Y",
+      "sequence": 15,
+      "speaker": "나리",
+      "text": "EventBridge 장애는 provider 상태에 의존하고 직접 복구할 수 없습니다."
+    },
+    {
+      "id": "0RJKM3KN3364Z",
+      "sequence": 16,
+      "speaker": "유진",
+      "text": "둘 다 위험이 다르군요."
+    },
+    {
+      "id": "0RJKM3KN33650",
+      "sequence": 17,
+      "speaker": "태호",
+      "text": "네."
+    },
+    {
+      "id": "0RJKM3KN33651",
+      "sequence": 18,
+      "speaker": "나리",
+      "text": "창밖에서 야구 응원 소리가 들리네요. 본론과는 무관합니다."
+    },
+    {
+      "id": "0RJKM3KN33652",
+      "sequence": 19,
+      "speaker": "유진",
+      "text": "결론은 EventBridge를 우선 후보로 보되, 확정은 다음 예산 회의에서 하죠."
+    },
+    {
+      "id": "0RJKM3KN33653",
+      "sequence": 20,
+      "speaker": "나리",
+      "text": "동의합니다. 오늘은 제안일 뿐 실행 결정이 아닙니다."
+    },
+    {
+      "id": "0RJKM3KN33654",
+      "sequence": 21,
+      "speaker": "유진",
+      "text": "정리하면 Kafka와 EventBridge 비교 기준만 합의했고 할 일은 없습니다."
+    }
+  ],
+  "proposals": [
+    {
+      "id": "0RJKM4D83RWAF",
+      "revision": 1,
+      "kind": "AGENDA",
+      "content": "오늘은 주문 이벤트 전송을 Kafka로 할지 EventBridge로 할지 판단 기준을 맞춘다.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0RJKM3KN3364G",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0RJKM4D83RWAG",
+      "revision": 1,
+      "kind": "INSIGHT",
+      "content": "Kafka는 순서 보장이 강하지만 운영 인력이 필요하다.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0RJKM3KN3364H",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0RJKM4D83RWAH",
+      "revision": 1,
+      "kind": "STATUS_REPORT",
+      "content": "현재 주문 이벤트 트래픽은 초당 40건이고 내년 예상 트래픽은 초당 120건이다.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0RJKM3KN3364J",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0RJKM4D83RWAJ",
+      "revision": 1,
+      "kind": "INSIGHT",
+      "content": "EventBridge는 관리 부담이 낮지만 재처리 흐름이 덜 가시적이다.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0RJKM3KN3364M",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0RJKM4D83RWAK",
+      "revision": 1,
+      "kind": "INSIGHT",
+      "content": "현재 규모에서는 EventBridge가 Kafka보다 저렴하다.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0RJKM3KN3364N",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0RJKM4D83RWAM",
+      "revision": 1,
+      "kind": "QUESTION",
+      "content": "주문 이벤트 전송 방식을 비용만으로 결론 내릴 수 있는가?",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0RJKM3KN3364P",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0RJKM4D83RWAN",
+      "revision": 1,
+      "kind": "INSIGHT",
+      "content": "결제 이벤트는 key 기준 순서가 중요하다.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0RJKM3KN3364Q",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0RJKM58AWCV1V",
+      "revision": 1,
+      "kind": "INSIGHT",
+      "content": "멱등 보장은 별도 설계가 필요하다.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0RJKM3KN3364S",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0RJKM58AWCV1W",
+      "revision": 1,
+      "kind": "INSIGHT",
+      "content": "Kafka의 exactly-once 처리는 외부 데이터베이스 작업까지 자동으로 묶지 않는다.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0RJKM3KN3364T",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0RJKM58AWCV1X",
+      "revision": 1,
+      "kind": "INSIGHT",
+      "content": "Kafka와 EventBridge 중 어느 방식을 사용하든 idempotency가 필요하다.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0RJKM3KN3364V",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0RJKM58AWCV1Y",
+      "revision": 1,
+      "kind": "ISSUE",
+      "content": "현재 야간 broker 장애에 대응할 운영 인력이 없다.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0RJKM3KN3364X",
+          "role": "SUPPORTS"
+        },
+        {
+          "segmentId": "0RJKM3KN3364H",
+          "role": "REFERENCES"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0RJKM58AWCV1Z",
+      "revision": 1,
+      "kind": "INSIGHT",
+      "content": "EventBridge 장애가 발생하면 provider 상태에 의존하며 직접 복구할 수 없다.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0RJKM3KN3364Y",
+          "role": "SUPPORTS"
+        },
+        {
+          "segmentId": "0RJKM3KN3364M",
+          "role": "REFERENCES"
+        }
+      ],
+      "resolves": null
+    }
+  ]
+}

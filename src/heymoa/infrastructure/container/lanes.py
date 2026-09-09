@@ -250,6 +250,7 @@ def build_meeting_analysis(
             MeetingReadinessCheck(PgMeetingAnalysisProgress(sessions)),
             LangChainMeetingGenerator(policies.meeting_analysis, models, prompts, tracing),
             result_version_factory=new_tsid,
+            graph=policies.meeting_analysis.graph,
         ),
         HttpMeetingResultNotifier(server),
         identifier_factory=new_tsid,

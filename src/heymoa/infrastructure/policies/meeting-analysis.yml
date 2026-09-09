@@ -11,3 +11,9 @@ evaluation:
   effort: low
   prompt: meeting/evaluation
   timeout_seconds: 55
+# 관계 그래프의 차수 상한입니다. 한계선이고 실측(여섯 회의)으로 조입니다.
+# 넘치면 근거 겹침 → 판단 → 발화 순으로 순위가 낮은 것부터 내립니다.
+graph:
+  max_progress_targets: 3
+  max_supported_decisions: 3
+  max_agenda_memberships: 2
