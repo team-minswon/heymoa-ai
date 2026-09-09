@@ -102,8 +102,8 @@ benchmarks/
 ├── __main__.py · cli.py       진입점과 하위 명령
 ├── datasets/ card · loading · restore
 ├── server/   responses · transport
-├── vectors/  store · embeddings
-├── index/    postgres                       검색이 걸린 회차만 쓴다
+├── vectors/  store · embeddings          APP-575 에서 더한다
+├── index.py                              선별 색인 자리. 지금은 스냅숏이 대신한다
 ├── assembly.py
 ├── cassette/ store · transport · registry
 ├── rounds/   definition · preflight · manifest · recording · execute
@@ -158,11 +158,15 @@ benchmarks/
   replay 에서 안쪽 transport 가 0번 불린 것, miss 가 예외인 것
 - 되돌리기: revert 하나
 
-### 6. 벡터 저장과 인덱스 적재
+### 6. 벡터 저장과 인덱스 적재 — APP-575 로 옮김
 
-- 바꾸는 것: `benchmarks/vectors/store.py`(모델별 디렉터리, `meta.yaml`, Parquet 읽기·쓰기), `embeddings.py`(제품 `Embeddings` 를 감싸 텍스트 해시로 재사용). `benchmarks/index/postgres.py`(testcontainers 로 띄우고 벡터를 넣어 제품 인덱스 어댑터를 세운다)
-- 검증: `uv run pytest tests/unit/benchmarks/vectors -m "not eval and not pair"` 와 인덱스는 통합 마커로 — 같은 텍스트가 두 번 계산되지 않는 것, 모델이 다르면 다른 디렉터리를 보는 것, `meta.yaml` 이 모델·차원·비용을 담는 것, 적재한 인덱스에서 `FusedSearch` 가 순위를 내는 것
-- 되돌리기: revert 하나
+**지금 쓰는 곳이 없다.** 조립이 임베딩을 안 넘기고 선별 색인이 의미 축을 안 재므로 이 이슈의
+어느 경로도 임베딩을 부르지 않는다. 벡터 저장과 실물 인덱스는 검색과 선별이 판정 대상일 때
+값을 하고, 그 회차는 [APP-575](https://linear.app/minswon/issue/APP-575) 다. 먼저 만들면 쓰는
+곳 없이 testcontainers 의존과 코드가 쌓인다.
+
+남기는 것은 회차 정의의 검사 하나다. 검색이 걸린 회차인데 벡터가 없으면 띄우기 전에 막는다
+(7단계). 그 자리가 있으면 APP-575 가 벡터 저장을 더할 때 실행기를 안 고쳐도 된다.
 
 ### 7. 회차 정의와 사전등록 검사
 
