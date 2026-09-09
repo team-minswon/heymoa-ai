@@ -110,7 +110,7 @@ async def tool_message(note: NoteSnapshot) -> ToolMessage:
         "type": "tool_call",
         "id": "c1",
         "name": "notes_read",
-        "args": {"note": context.references.notes.label(note.note_id), "runtime": runtime},
+        "args": {"note": context.references.notes.label_of(note.note_id), "runtime": runtime},
     }
     deps = ToolDeps(search=None, external=transport())  # type: ignore[arg-type]
     message = await build_notes_read(deps, LIMIT).ainvoke(call)
@@ -391,7 +391,7 @@ def test_범위_블록이_제목_옆에_번호를_단다() -> None:
     listed = notes.index(workspace(brief("0NOTE00000009")), references)
 
     assert f"### [N1] {note.title}" in block
-    assert f"- [N1] {note.title}" in listed and references.notes.at("N1") == note.note_id
+    assert f"- [N1] {note.title}" in listed and references.notes.item_at("N1") == note.note_id
 
 
 def test_목록은_프로젝트에도_번호를_단다() -> None:
@@ -400,7 +400,7 @@ def test_목록은_프로젝트에도_번호를_단다() -> None:
 
     listed = notes.index(workspace(brief()), references)
 
-    assert "## [P1] 결제 개편" in listed and references.projects.at("P1") == brief().project_id
+    assert "## [P1] 결제 개편" in listed and references.projects.item_at("P1") == brief().project_id
 
 
 def test_범위가_비면_빈_문자열이다() -> None:

@@ -15,7 +15,7 @@ from heymoa.infrastructure.tools.catalog import ToolDeps
 from heymoa.infrastructure.tools.result import ToolResult, failed_with, succeeded_with
 from heymoa.infrastructure.tools.spec import ToolSpec
 
-__all__ = ["UNKNOWN_NOTE", "tool_specs"]
+__all__ = ["tool_specs"]
 
 NOT_IN_WORKSPACE = "그 노트는 이 워크스페이스에 없습니다."
 """**권한입니다.** 범위와 달리 이것은 못 넘습니다 -- server 는 호출자의 워크스페이스를 몰라서
@@ -35,7 +35,7 @@ def build_notes_read(deps: ToolDeps, summary_chars: int) -> BaseTool:
         요약은 잘린 데까지가 전부라 다시 읽어도 더 오지 않습니다.
         """
         context = runtime.context
-        note_id = context.references.notes.at(note)
+        note_id = context.references.notes.item_at(note)
         if note_id is None:
             return failed_with(UNKNOWN_NOTE)
         # 경계는 우리가 겁니다. server는 호출자의 워크스페이스를 몰라서 404를 못 냅니다.
@@ -63,7 +63,7 @@ def summarize_read(args: Mapping[str, Any]) -> str:
 
 def target_read(args: Mapping[str, Any], references: TurnReferences) -> ToolTarget | None:
     """번호를 id 로 되돌려 칩을 그립니다. 제목은 아직 모릅니다 -- 도구가 돌기 전이라 스냅숏이 없습니다."""
-    note_id = references.notes.at(args.get("note"))
+    note_id = references.notes.item_at(args.get("note"))
     return ToolTarget(kind="note", id=note_id) if note_id else None
 
 

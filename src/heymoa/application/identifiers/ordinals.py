@@ -23,9 +23,9 @@ class OrdinalTable[T: Hashable]:
         self._items: list[T] = []
         self._numbers: dict[T, int] = {}
         for item in items:
-            self.add(item)
+            self.add_item(item)
 
-    def add(self, item: T) -> int:
+    def add_item(self, item: T) -> int:
         """번호를 줍니다. 이미 있으면 그 번호입니다."""
         number = self._numbers.get(item)
         if number is None:
@@ -33,33 +33,33 @@ class OrdinalTable[T: Hashable]:
             number = self._numbers[item] = len(self._items)
         return number
 
-    def label(self, item: T) -> str:
+    def label_of(self, item: T) -> str:
         """모델에게 보이는 표기입니다. 없던 것이면 번호를 새로 줍니다."""
-        return f"{self._prefix}{self.add(item)}"
+        return f"{self._prefix}{self.add_item(item)}"
 
     def number_of(self, item: T) -> int:
         """이미 번호가 있는 것의 번호입니다. 렌더에 안 보인 것은 여기서 `KeyError` 입니다."""
         return self._numbers[item]
 
-    def at(self, value: object) -> T | None:
+    def item_at(self, value: object) -> T | None:
         """모델이 적은 번호의 항목입니다. `3` 도 `N3` 도 `[N3]` 도 받고, 없으면 `None` 입니다."""
         number = self._parse(value)
         if number is None or not 1 <= number <= len(self._items):
             return None
         return self._items[number - 1]
 
-    def require(self, value: object, what: str) -> T:
-        """`at` 과 같되 없으면 올립니다. 결과를 통째로 거절하는 분석 lane 이 씁니다."""
-        found = self.at(value)
+    def require_item(self, value: object, what: str) -> T:
+        """`item_at` 과 같되 없으면 올립니다. 결과를 통째로 거절하는 분석 lane 이 씁니다."""
+        found = self.item_at(value)
         if found is None:
             raise ValueError(f"{what} 번호가 모델 입력에 없습니다")
         return found
 
-    def numbered(self) -> Iterator[tuple[int, T]]:
+    def numbered_items(self) -> Iterator[tuple[int, T]]:
         yield from enumerate(self._items, 1)
 
-    def labeled(self) -> Iterator[tuple[str, T]]:
-        for number, item in self.numbered():
+    def labeled_items(self) -> Iterator[tuple[str, T]]:
+        for number, item in self.numbered_items():
             yield f"{self._prefix}{number}", item
 
     def __contains__(self, item: object) -> bool:

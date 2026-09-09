@@ -35,14 +35,14 @@ __all__ = [
 
 
 def resolve_approved(project: ProjectSnapshot, number: int, revision: int) -> ApprovedReference:
-    reference = project.item_numbers().require(number, "승인항목")
+    reference = project.item_numbers().require_item(number, "승인항목")
     if reference.revision != revision:
         raise ValueError("승인항목 revision이 모델 입력과 다릅니다")
     return reference
 
 
 def resolve_review(inputs: ProjectInput, number: int, revision: int) -> ReviewReference:
-    reference = OrdinalTable(_reviews(inputs)).require(number, "검토항목")
+    reference = OrdinalTable(_reviews(inputs)).require_item(number, "검토항목")
     if reference.revision != revision:
         raise ValueError("검토항목 revision이 모델 입력과 다릅니다")
     return reference
@@ -52,7 +52,7 @@ def resolve_project_evidence(
     project: ProjectSnapshot, numbers: tuple[int, ...]
 ) -> tuple[Tsid, ...]:
     table = project.evidence_numbers()
-    return tuple(table.require(number, "승인 근거") for number in numbers)
+    return tuple(table.require_item(number, "승인 근거") for number in numbers)
 
 
 def validate_project_comparison(

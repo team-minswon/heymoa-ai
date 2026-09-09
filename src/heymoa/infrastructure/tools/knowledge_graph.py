@@ -4,6 +4,7 @@ from langchain.tools import ToolRuntime, tool
 from langchain_core.tools import BaseTool
 
 from heymoa.application.dto.knowledge_graph import GraphTraversal
+from heymoa.application.dto.project_analysis.input import ApprovedReference
 from heymoa.application.dto.project_knowledge import KnowledgeReadError
 from heymoa.application.policies.chat import RenderingLimits
 from heymoa.application.services.knowledge_graph import GraphRetriever
@@ -17,7 +18,7 @@ from heymoa.infrastructure.tools.project_knowledge import (
     UnknownReferenceError,
     failure_text,
     reader_for,
-    require_item,
+    require_handle,
 )
 from heymoa.infrastructure.tools.result import ToolResult, failed_with, succeeded_with
 from heymoa.infrastructure.tools.spec import ToolSpec
@@ -38,19 +39,10 @@ def build_traverse(deps: ToolDeps, limits: RenderingLimits) -> BaseTool:
         """시작 항목에서 승인된 관계를 depth 단계까지 따라가 연결된 항목과 관계를 한 번에 읽습니다. 결정·할 일·이슈가 몇 단계로 이어진 배경이 필요할 때 씁니다. start 는 앞에 실린 승인 항목 목록의 번호(K7)들이고 한 프로젝트의 것이어야 합니다. depth 는 직접 관계만이면 1, 배경까지면 2~3 입니다. partial=true 면 상한에 잘린 결과이고 unread 가 읽지 못한 항목입니다. 근거 본문은 project_knowledge_detail 로 따로 읽습니다."""
         context = runtime.context
         try:
-            handles = [require_item(context, label) for label in start]
-            projects = {handle.project_id for handle in handles}
-            versions = {handle.approval_version for handle in handles}
-            if len(projects) != 1 or len(versions) != 1:
-                raise ValueError("시작 항목은 한 프로젝트, 한 승인 버전의 것이어야 합니다")
-            project_id = projects.pop()
+            project_id, version, frontier = _frontier(context, start)
             reader, project = reader_for(context, project_id)
             request = GraphTraversal(
-                project,
-                versions.pop(),
-                tuple(handle.reference for handle in handles),
-                TraversalDirection(direction),
-                depth,
+                project, version, frontier, TraversalDirection(direction), depth
             )
             result = await graph.traverse(reader, request)
             text = render_traversal(
@@ -65,6 +57,18 @@ def build_traverse(deps: ToolDeps, limits: RenderingLimits) -> BaseTool:
             return failed_with(INVALID_REQUEST)
 
     return traverse_graph
+
+
+def _frontier(
+    context: AgentContext, start: list[str]
+) -> tuple[str, int, tuple[ApprovedReference, ...]]:
+    """시작 번호들을 한 프로젝트·한 승인 버전의 항목 참조로 되돌립니다. 섞이면 요청 오류입니다."""
+    handles = [require_handle(context, label) for label in start]
+    projects = {handle.project_id for handle in handles}
+    versions = {handle.approval_version for handle in handles}
+    if len(projects) != 1 or len(versions) != 1:
+        raise ValueError("시작 항목은 한 프로젝트, 한 승인 버전의 것이어야 합니다")
+    return projects.pop(), versions.pop(), tuple(handle.reference for handle in handles)
 
 
 def _graph(deps: ToolDeps) -> GraphRetriever:

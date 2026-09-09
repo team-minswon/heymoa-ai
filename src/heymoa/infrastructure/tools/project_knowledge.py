@@ -1,5 +1,7 @@
 """승인 지식 읽기 도구. 모델은 번호(`P1`·`K7`·`R2`·`E5`)로 부르고 여기서 id 로 되돌립니다."""
 
+from collections.abc import Hashable
+
 from langchain.tools import ToolRuntime, tool
 from langchain_core.tools import BaseTool
 
@@ -35,7 +37,7 @@ __all__ = [
     "build_summary",
     "failure_text",
     "reader_for",
-    "require_item",
+    "require_handle",
     "require_project",
     "tool_specs",
 ]
@@ -60,7 +62,7 @@ def build_list(deps: ToolDeps, limits: RenderingLimits) -> BaseTool:
         try:
             project_id = require_project(context, project)
             reader, project_tsid = reader_for(context, project_id)
-            cursor = _after_item(context.references.items, after)
+            cursor = _cursor(context.references.items, after)
             query = KnowledgeItemsRead(
                 project_tsid,
                 cursor.approval_version if cursor else None,
@@ -94,18 +96,19 @@ def build_detail(deps: ToolDeps, limits: RenderingLimits) -> BaseTool:
         """승인 항목 하나와 직접 관계·전사 근거를 읽습니다. item 은 항목 번호(K7)입니다. 관계와 근거는 독립 페이지이고 한쪽 limit=0 은 생략, after_relation·after_evidence 는 이전 결과의 next_after 입니다. current=false 인 관계는 이력이라 현재 사실로 쓰지 않습니다. 근거 본문이 필요할 때 이 도구로 읽습니다."""
         context = runtime.context
         try:
-            handle = require_item(context, item)
+            handle = require_handle(context, item)
             reader, project = reader_for(context, handle.project_id)
-            references = context.references
-            query = KnowledgeItemRead(
+            query = _item_read(
+                context,
                 project,
-                handle.reference.id,
-                handle.approval_version,
-                _optional_page(_after(references.relations, after_relation), relation_limit),
-                _optional_page(_after(references.evidence, after_evidence), evidence_limit),
+                handle,
+                (after_relation, relation_limit),
+                (after_evidence, evidence_limit),
             )
             result = await knowledge.read_item(reader, query)
-            text = render_item(result, handle.project_id, limits.tool_result_chars, references)
+            text = render_item(
+                result, handle.project_id, limits.tool_result_chars, context.references
+            )
             return succeeded_with(text)
         except KnowledgeReadError as error:
             return failed_with(failure_text(error.code))
@@ -178,15 +181,15 @@ def reader_for(context: AgentContext, project_id: str) -> tuple[KnowledgeReader,
 
 def require_project(context: AgentContext, label: object) -> str:
     """모델이 적은 프로젝트 번호의 id 입니다."""
-    project_id = context.references.projects.at(label)
+    project_id = context.references.projects.item_at(label)
     if project_id is None:
         raise UnknownReferenceError(label)
     return project_id
 
 
-def require_item(context: AgentContext, label: object) -> KnowledgeHandle:
+def require_handle(context: AgentContext, label: object) -> KnowledgeHandle:
     """모델이 적은 항목 번호의 손잡이입니다. 프로젝트와 승인 버전을 같이 돌려줍니다."""
-    handle = context.references.items.at(label)
+    handle = context.references.items.item_at(label)
     if handle is None:
         raise UnknownReferenceError(label)
     return handle
@@ -198,22 +201,32 @@ def _knowledge(deps: ToolDeps) -> ProjectKnowledge:
     return deps.knowledge
 
 
-def _after_item(table: OrdinalTable[KnowledgeHandle], label: str | None) -> KnowledgeHandle | None:
+def _cursor[T: Hashable](table: OrdinalTable[T], label: str | None) -> T | None:
+    """이어 읽을 자리입니다. 안 주면 처음부터, 표 밖 번호면 모델의 실수입니다."""
     if label is None:
         return None
-    found = table.at(label)
+    found = table.item_at(label)
     if found is None:
         raise UnknownReferenceError(label)
     return found
 
 
-def _after(table: OrdinalTable[Tsid], label: str | None) -> Tsid | None:
-    if label is None:
-        return None
-    found = table.at(label)
-    if found is None:
-        raise UnknownReferenceError(label)
-    return found
+def _item_read(
+    context: AgentContext,
+    project: Tsid,
+    handle: KnowledgeHandle,
+    relations: tuple[str | None, int],
+    evidence: tuple[str | None, int],
+) -> KnowledgeItemRead:
+    """상세 조회 하나입니다. 이어 읽을 자리는 각 페이지의 (번호, 크기) 입니다."""
+    references = context.references
+    return KnowledgeItemRead(
+        project,
+        handle.reference.id,
+        handle.approval_version,
+        _optional_page(_cursor(references.relations, relations[0]), relations[1]),
+        _optional_page(_cursor(references.evidence, evidence[0]), evidence[1]),
+    )
 
 
 def _optional_page(after: Tsid | None, limit: int) -> KnowledgePage | None:

@@ -159,7 +159,7 @@ async def test_선택_프로젝트의_승인_항목을_번호로_미리_싣고_�
 
     block = await _block(retriever, ctx)
 
-    assert ("[K1] [DECISION] 확정된 결정" in block, ctx.references.items.at("K1")) == (
+    assert ("[K1] [DECISION] 확정된 결정" in block, ctx.references.items.item_at("K1")) == (
         True,
         KnowledgeHandle("0HZX2K7M9Q4AE", 4, ApprovedReference(Tsid(7), 2)),
     )

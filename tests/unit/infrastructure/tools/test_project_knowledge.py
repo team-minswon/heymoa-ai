@@ -42,8 +42,8 @@ def runtime(projects: tuple[str, ...] = (PROJECT,)) -> ToolRuntime[AgentContext]
         ),
     )
     # 리트리버가 목록을 실으며 매기는 번호입니다. 도구는 그 번호로만 부를 수 있습니다.
-    ctx.references.projects.label(PROJECT)
-    ctx.references.items.label(HANDLE)
+    ctx.references.projects.label_of(PROJECT)
+    ctx.references.items.label_of(HANDLE)
     return ToolRuntime(
         state={},
         context=ctx,
@@ -174,7 +174,7 @@ async def test_상세_생략과_after를_함께_요청하면_HTTP_전에_실패�
             RENDERING,
         )
         ctx = runtime()
-        ctx.context.references.relations.label(parse_tsid("0K9GVJT2C4Q1Z"))
+        ctx.context.references.relations.label_of(parse_tsid("0K9GVJT2C4Q1Z"))
         text = await tool.ainvoke(
             {"item": "K1", "runtime": ctx, "relation_limit": 0, "after_relation": "R1"}
         )

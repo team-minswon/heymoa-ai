@@ -49,12 +49,12 @@ class ModelInput:
 
     def utterance_at(self, line: int) -> Utterance | None:
         """모델이 적은 줄 번호(1..N)의 발화입니다. 범위 밖이면 `None` 입니다."""
-        return self.lines().at(line)
+        return self.lines().item_at(line)
 
     def window_at(self, line: int) -> Utterance | None:
         """모델이 적은 앞 맥락 줄 번호(1..N)의 발화입니다. 범위 밖이면 `None` 입니다."""
-        return self.window_lines().at(line)
+        return self.window_lines().item_at(line)
 
     def proposal_at(self, slot: int) -> ShortlistedProposal | None:
         """모델이 적은 슬롯 번호(1..N)의 명제입니다. 범위 밖이면 `None` 입니다."""
-        return self.slots().at(slot)
+        return self.slots().item_at(slot)

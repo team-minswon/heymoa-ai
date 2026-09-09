@@ -236,7 +236,7 @@ def _resolve_references(
     # 개수를 넘긴 답도 항목은 쓸 만합니다. 자르는 편이 섹션을 통째로 다시 부르는 것보다 쌉니다.
     kept = parsed.items[: limits.max_items]
     for item in kept:
-        found = [found for index in item.evidence if (found := table.at(index)) is not None]
+        found = [found for index in item.evidence if (found := table.item_at(index)) is not None]
         unknown += len(item.evidence) - len(found)
         # 같은 줄을 두 번 대는 답이 나옵니다. 그대로 보내면 heymoa-server의 UNIQUE에
         # 부딪혀 저장이 통째로 500이 되고, 잡은 SUCCEEDED인데 항목이 반쪽만 남습니다.
@@ -308,7 +308,7 @@ def _adopted_candidates(
     return tuple(
         found
         for number in sorted(dict.fromkeys(numbers))
-        if (found := table.at(number)) is not None
+        if (found := table.item_at(number)) is not None
     )
 
 

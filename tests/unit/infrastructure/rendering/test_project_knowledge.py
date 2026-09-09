@@ -59,7 +59,9 @@ def test_잘린_목록은_실제_보여준_마지막_번호로_이어집니다()
     assert len(body["items"]["items"]) == 3
     assert body["items"]["next_after"] == "K3"
     assert body["items"]["has_more"] is True
-    assert references.items.at("K3") == KnowledgeHandle(PROJECT, 7, ApprovedReference(Tsid(3), 1))
+    assert references.items.item_at("K3") == KnowledgeHandle(
+        PROJECT, 7, ApprovedReference(Tsid(3), 1)
+    )
 
 
 def test_한_항목이_예산을_넘으면_빈_성공을_반환하지_않습니다() -> None:
@@ -136,7 +138,7 @@ def test_색인은_번호_kind_내용을_한_줄에_싣고_다음_페이지를_�
     assert (
         "- [K1] [DECISION] 승인한 내용" in text,
         "project=P1, after=K1" in text,
-        references.items.at("K1"),
+        references.items.item_at("K1"),
     ) == (True, True, KnowledgeHandle(PROJECT, 7, ApprovedReference(Tsid(1), 1)))
 
 

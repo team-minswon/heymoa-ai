@@ -42,7 +42,7 @@ def runtime(projects: tuple[str, ...] = (str(PROJECT),)) -> ToolRuntime[AgentCon
     )
     # 리트리버가 목록을 실으며 매기는 번호입니다. TASK 가 K1 입니다.
     for each in (TASK, DECISION, ISSUE):
-        ctx.references.items.label(KnowledgeHandle(str(PROJECT), 4, each.reference))
+        ctx.references.items.label_of(KnowledgeHandle(str(PROJECT), 4, each.reference))
     return ToolRuntime(
         state={},
         context=ctx,

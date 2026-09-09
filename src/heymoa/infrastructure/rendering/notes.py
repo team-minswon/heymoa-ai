@@ -63,7 +63,7 @@ def scoped(
     if not snapshots:
         return ""
     blocks = "\n\n".join(
-        f"### [{references.notes.label(each.note_id)}] {each.title}\n"
+        f"### [{references.notes.label_of(each.note_id)}] {each.title}\n"
         f"{_summary(each, summary_chars)}\n\n{_scoped_transcript(each, transcript_chars)}"
         for each in snapshots
     )
@@ -99,7 +99,7 @@ def index(notes: WorkspaceNotes, references: TurnReferences) -> str:
 
 def project_label(project_id: str, references: TurnReferences) -> str:
     """선택 프로젝트 줄과 목록 소제목이 같은 표기를 씁니다."""
-    return f"[{references.projects.label(project_id)}]"
+    return f"[{references.projects.label_of(project_id)}]"
 
 
 def _project_heading(project_id: str, title: str, references: TurnReferences) -> str:
@@ -108,7 +108,7 @@ def _project_heading(project_id: str, title: str, references: TurnReferences) ->
 
 def _index_line(each: NoteBrief, references: TurnReferences) -> str:
     return (
-        f"- [{references.notes.label(each.note_id)}] {each.title} ({each.created_at[:10]}, "
+        f"- [{references.notes.label_of(each.note_id)}] {each.title} ({each.created_at[:10]}, "
         f"{each.status}, 요약 {'있음' if each.has_summary else '없음'})"
     )
 

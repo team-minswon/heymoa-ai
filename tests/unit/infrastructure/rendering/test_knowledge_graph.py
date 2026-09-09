@@ -38,7 +38,7 @@ def test_항목과_관계는_id_가_아니라_번호로_보입니다() -> None:
     assert (
         body["relations"][0]["source"],
         body["relations"][0]["number"],
-        references.items.at(body["relations"][0]["source"]),
+        references.items.item_at(body["relations"][0]["source"]),
     ) == ("K1", "R1", KnowledgeHandle(str(PROJECT), 4, TASK.reference))
 
 

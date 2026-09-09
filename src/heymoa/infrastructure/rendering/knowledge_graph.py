@@ -33,7 +33,7 @@ def render_traversal(
                 render_relation(relation, project_id, version, references) for relation in relations
             ],
             "unread": [
-                references.items.label(KnowledgeHandle(project_id, version, reference))
+                references.items.label_of(KnowledgeHandle(project_id, version, reference))
                 for reference in value.unread
             ],
             "omitted_relations": len(value.relations) - count,

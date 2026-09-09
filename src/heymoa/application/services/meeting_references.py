@@ -13,7 +13,7 @@ __all__ = ["resolve_citations", "resolve_proposal", "validate_evaluation", "vali
 
 
 def resolve_proposal(inputs: MeetingInput, number: int, revision: int) -> AnalysisReference:
-    reference = inputs.proposal_numbers().require(number, "명제")
+    reference = inputs.proposal_numbers().require_item(number, "명제")
     if reference.revision != revision:
         raise ValueError("명제 revision이 모델 입력과 다릅니다")
     return reference
@@ -21,7 +21,7 @@ def resolve_proposal(inputs: MeetingInput, number: int, revision: int) -> Analys
 
 def resolve_citations(inputs: MeetingInput, numbers: tuple[int, ...]) -> tuple[Tsid, ...]:
     table = inputs.utterance_numbers()
-    return tuple(table.require(number, "근거") for number in numbers)
+    return tuple(table.require_item(number, "근거") for number in numbers)
 
 
 def validate_relations(inputs: MeetingInput, result: RelationResult) -> RelationResult:

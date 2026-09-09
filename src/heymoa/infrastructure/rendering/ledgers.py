@@ -46,7 +46,7 @@ def markdown(ledger: CandidateLedger) -> Rendered:
     lines = [HEADING, ""]
     table: OrdinalTable[SourceCandidate] = OrdinalTable()
     for candidate in ledger.candidates:
-        number = table.add(
+        number = table.add_item(
             SourceCandidate(candidate_id=candidate.candidate_id, revision=candidate.revision)
         )
         lines.append(f"[C{number}] {_label(candidate)} {_one_line(candidate.content)}")

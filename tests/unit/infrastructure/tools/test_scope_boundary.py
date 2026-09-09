@@ -84,7 +84,7 @@ async def _read(ctx: AgentContext, note_id: str) -> str:
     tool = build_notes_read(deps, RENDERING.summary_chars)
     runtime = _runtime(ctx)
     # 모델은 번호로 부릅니다. 목록에 실렸을 때 받는 번호를 여기서 미리 줍니다.
-    label = ctx.references.notes.label(note_id)
+    label = ctx.references.notes.label_of(note_id)
     # content_and_artifact 도구를 ToolCall 없이 부르면 content 문자열만 옵니다.
     return str(await tool.ainvoke({"note": label, "runtime": runtime}))
 

@@ -17,7 +17,7 @@ def hits(found: list[RetrievedHit], references: TurnReferences) -> str:
     if not found:
         return NOTHING_FOUND
     return "\n".join(
-        f"- [{references.notes.label(retrieved.hit.note_id)}] "
+        f"- [{references.notes.label_of(retrieved.hit.note_id)}] "
         f"[{_stamp(retrieved.hit.start_ms)}] {retrieved.hit.text}"
         for retrieved in found
     )

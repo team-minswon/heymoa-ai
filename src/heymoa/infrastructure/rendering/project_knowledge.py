@@ -53,7 +53,7 @@ def index(project_id: str, value: KnowledgeItems, references: TurnReferences) ->
         )
         lines.append(
             f"(더 있습니다 — project_knowledge_list 에 "
-            f"project={references.projects.label(project_id)}, after={last})"
+            f"project={references.projects.label_of(project_id)}, after={last})"
         )
     return f"# 선택 프로젝트 {project_label(project_id, references)} 의 승인 항목\n" + "\n".join(
         lines
@@ -103,13 +103,13 @@ def render_item(
                 value.relations,
                 relations,
                 lambda x: render_relation(x.relation, project_id, version, references, x.current),
-                lambda x: references.relations.label(x.relation.id),
+                lambda x: references.relations.label_of(x.relation.id),
             ),
             "evidence": _optional_page(
                 value.evidence,
                 evidence,
                 lambda x: _evidence(x, references),
-                lambda x: references.evidence.label(x.id),
+                lambda x: references.evidence.label_of(x.id),
             ),
         }
         text = _json(body)
@@ -145,7 +145,7 @@ def render_unit(
         "task_status": item.task_status,
         "assignee": item.assignee,
         "due": item.due,
-        "evidence": [references.evidence.label(each) for each in item.evidence],
+        "evidence": [references.evidence.label_of(each) for each in item.evidence],
     }
 
 
@@ -158,22 +158,22 @@ def render_relation(
 ) -> dict[str, object]:
     """관계 하나입니다. 양 끝점은 항목 번호라 모델이 그대로 상세·탐색에 넘길 수 있습니다."""
     return {
-        "number": references.relations.label(relation.id),
+        "number": references.relations.label_of(relation.id),
         "source": _label(relation.source, project_id, approval_version, references),
         "target": _label(relation.target, project_id, approval_version, references),
         "kind": relation.kind,
         "label": relation.label,
         "reason": relation.reason,
         "conditions": relation.conditions,
-        "evidence": [references.evidence.label(each) for each in relation.evidence],
+        "evidence": [references.evidence.label_of(each) for each in relation.evidence],
         "current": current,
     }
 
 
 def _evidence(value: ApprovedEvidence, references: TurnReferences) -> dict[str, object]:
     return {
-        "number": references.evidence.label(value.id),
-        "note": references.notes.label(str(value.note_id)),
+        "number": references.evidence.label_of(value.id),
+        "note": references.notes.label_of(str(value.note_id)),
         "text": value.text,
     }
 
@@ -181,7 +181,7 @@ def _evidence(value: ApprovedEvidence, references: TurnReferences) -> dict[str, 
 def _label(
     reference: ApprovedReference, project_id: str, approval_version: int, references: TurnReferences
 ) -> str:
-    return references.items.label(KnowledgeHandle(project_id, approval_version, reference))
+    return references.items.label_of(KnowledgeHandle(project_id, approval_version, reference))
 
 
 def _optional_page[T: (ApprovedItem, ApprovedEvidence, KnowledgeRelation)](
