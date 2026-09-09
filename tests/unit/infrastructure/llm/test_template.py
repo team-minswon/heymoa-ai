@@ -1,0 +1,52 @@
+"""프롬프트의 슬롯에 근거를 끼우는 자리입니다. 캐시 축(첫 슬롯 앞까지가 Stable)이 여기서 갈립니다."""
+
+from langchain_core.messages import HumanMessage
+
+from heymoa.infrastructure.llm.template import assemble, slot_names
+
+
+def _texts(messages: tuple[object, ...]) -> list[str]:
+    return [str(getattr(message, "content", "")) for message in messages]
+
+
+def test_슬롯_앞까지가_배포마다_바뀌는_자리다() -> None:
+    fixed, shared = assemble("지시\n\n{{notes}}", {"notes": "목록"})
+
+    assert (_texts(fixed), _texts(shared)) == (["지시"], ["목록"])
+
+
+def test_슬롯이_없으면_섹션이_지시_뒤에_순서대로_붙는다() -> None:
+    """Langfuse 의 운영 프롬프트가 슬롯을 모르는 채로도 예전과 같은 모양으로 돌아야 합니다."""
+    fixed, shared = assemble("지시", {"scope": "범위", "notes": "목록"})
+
+    assert (_texts(fixed), _texts(shared)) == (["지시"], ["범위", "목록"])
+
+
+def test_슬롯이_안_부른_섹션은_버리지_않고_뒤에_붙는다() -> None:
+    _, shared = assemble("지시\n{{notes}}", {"notes": "목록", "searched": "검색"})
+
+    assert _texts(shared) == ["목록", "검색"]
+
+
+def test_빈_섹션은_슬롯을_비우고_뒤에도_안_붙는다() -> None:
+    _, shared = assemble("지시\n\n{{scope}}\n\n{{notes}}", {"scope": "", "notes": "목록"})
+
+    assert _texts(shared) == ["목록"]
+
+
+def test_모르는_슬롯은_비운다() -> None:
+    """운영 프롬프트의 오타로 턴이 죽지 않습니다. 섹션은 뒤에 붙어 잃지 않습니다."""
+    fixed, shared = assemble("지시\n{{typo}}", {"notes": "목록"})
+
+    assert (_texts(fixed), _texts(shared)) == (["지시"], ["목록"])
+
+
+def test_뒤에_붙는_메시지_종류는_부르는_쪽이_정한다() -> None:
+    """분석은 전사를 사람 메시지로 넘겨 왔습니다. 슬롯이 없으면 그 모양 그대로입니다."""
+    _, shared = assemble("지시", {"transcript": "전사"}, trailing=HumanMessage)
+
+    assert isinstance(shared[0], HumanMessage)
+
+
+def test_슬롯_이름을_읽는다() -> None:
+    assert slot_names("{{ scope }} {{notes}} {{scope}}") == ("scope", "notes")

@@ -22,7 +22,14 @@ from heymoa.application.dto.project_knowledge import (
 from heymoa.application.identifiers.tsid import parse_tsid
 from heymoa.application.interfaces.project_knowledge import ProjectKnowledge
 from heymoa.application.policies.chat import RenderingLimits
-from heymoa.infrastructure.agent.chatbot.context.retrievers.base import Retriever
+from heymoa.infrastructure.agent.chatbot.context.retrievers.base import (
+    KNOWLEDGE,
+    NOTES,
+    PROJECTS,
+    SCOPE,
+    Retriever,
+)
+from heymoa.infrastructure.llm.template import Sections
 from heymoa.infrastructure.rendering import notes, project_knowledge
 from heymoa.infrastructure.runtime import AgentContext
 
@@ -34,38 +41,36 @@ class Scoped(Retriever):
         self._limits = limits
         self._knowledge = knowledge
 
-    async def build_block(self, context: AgentContext) -> str:
+    async def build_sections(self, context: AgentContext) -> Sections:
         turn = context.turn
         found = await context.sources.workspace_notes(turn.workspace_id)
-        # 프로젝트는 펼치지 않고 목록을 좁힙니다. 멤버십이 요청 사이에 바뀌고 노트가 수천 개일
-        # 수 있어서, 스코프에 노트 id 를 통째로 박아 두면 그 시점 스냅숏이 굳어 버립니다.
         references = context.references
-        blocks = [notes.index(found.within(turn.project_ids), references)]
-        if turn.project_ids:
-            labels = ", ".join(notes.project_label(each, references) for each in turn.project_ids)
-            blocks.insert(0, "선택 프로젝트: " + labels)
-        if turn.project_ids and self._knowledge is not None:
-            blocks.extend(
-                [
-                    await self._approved_items(self._knowledge, context, project)
-                    for project in turn.project_ids
-                ]
-            )
+        sections: dict[str, str] = {SCOPE: "", PROJECTS: "", NOTES: "", KNOWLEDGE: ""}
         # 범위 id 는 요청 본문 값이라 워크스페이스 밖일 수 있습니다. 도구와 같은 선으로 거릅니다.
         inside = [note_id for note_id in turn.note_ids if found.allows(note_id)]
         if inside:
             scoped = [await context.sources.note(note_id) for note_id in inside]
             context.read_notes.update({each.note_id: each.title for each in scoped})
-            blocks.insert(
-                0,
-                notes.scoped(
-                    scoped,
-                    references,
-                    self._limits.summary_chars,
-                    self._limits.scoped_transcript_chars,
-                ),
+            sections[SCOPE] = notes.scoped(
+                scoped,
+                references,
+                self._limits.summary_chars,
+                self._limits.scoped_transcript_chars,
             )
-        return "\n\n".join(blocks)
+        if turn.project_ids:
+            labels = ", ".join(notes.project_label(each, references) for each in turn.project_ids)
+            sections[PROJECTS] = "선택 프로젝트: " + labels
+        # 프로젝트는 펼치지 않고 목록을 좁힙니다. 멤버십이 요청 사이에 바뀌고 노트가 수천 개일
+        # 수 있어서, 스코프에 노트 id 를 통째로 박아 두면 그 시점 스냅숏이 굳어 버립니다.
+        sections[NOTES] = notes.index(found.within(turn.project_ids), references)
+        if turn.project_ids and self._knowledge is not None:
+            sections[KNOWLEDGE] = "\n\n".join(
+                [
+                    await self._approved_items(self._knowledge, context, project)
+                    for project in turn.project_ids
+                ]
+            )
+        return sections
 
     async def _approved_items(
         self, knowledge: ProjectKnowledge, context: AgentContext, project_id: str

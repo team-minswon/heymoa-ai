@@ -193,9 +193,7 @@ def _calling(name: str) -> ScriptedChatModel:
     """도구를 한 번 부르고 답을 쓰는 대본입니다."""
     return ScriptedChatModel(
         replies=[
-            AIMessage(
-                content="", tool_calls=[ToolCall(name=name, args={"note": "N1"}, id="c1")]
-            ),
+            AIMessage(content="", tool_calls=[ToolCall(name=name, args={"note": "N1"}, id="c1")]),
             AIMessage(content="회의는 배포 스크립트 얘기였습니다"),
         ],
         prompts=[],

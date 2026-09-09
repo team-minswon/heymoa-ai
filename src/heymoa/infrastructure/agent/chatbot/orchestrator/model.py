@@ -8,7 +8,7 @@ import asyncio
 from typing import Any
 
 from langchain_core.language_models import BaseChatModel
-from langchain_core.messages import AIMessage, SystemMessage
+from langchain_core.messages import AIMessage
 from langgraph.runtime import Runtime
 
 from heymoa.application.policies.chat import HistoryLimits, ResolvedProfile
@@ -23,12 +23,8 @@ from heymoa.infrastructure.agent.chatbot.state import (
 )
 from heymoa.infrastructure.agent.chatbot.visible_text import to_visible_text
 from heymoa.infrastructure.agent.nodes import Node
-from heymoa.infrastructure.llm.prompts import (
-    PromptSource,
-    call_linked,
-    per_run,
-    stable,
-)
+from heymoa.infrastructure.llm.prompts import PromptSource, call_linked
+from heymoa.infrastructure.llm.template import assemble
 from heymoa.infrastructure.observability import ASSEMBLE, CONTEXT_FETCH, MODEL
 from heymoa.infrastructure.runtime import AgentContext
 
@@ -47,9 +43,9 @@ def build_model_node(
         metrics = runtime.context.metrics
         with metrics.stage(CONTEXT_FETCH):
             # 둘이 서로를 안 기다립니다. 순차로 두면 왕복 하나가 TTFT에 그대로 붙습니다.
-            prompt, block = await asyncio.gather(
+            prompt, sections = await asyncio.gather(
                 prompts.resolve(profile.spec.orchestrator.prompt),
-                retriever.build_block(runtime.context),
+                retriever.build_sections(runtime.context),
             )
         with metrics.stage(ASSEMBLE):
             tools = binding.visible(runtime.context)
@@ -63,13 +59,9 @@ def build_model_node(
                 state[MESSAGES], intact_turns=history.intact_turns, max_chars=history.max_chars
             )
         with metrics.stage(MODEL):
-            response = await call_linked(
-                bound,
-                prompt,
-                stable(SystemMessage(prompt.text)),
-                per_run(SystemMessage(block)),
-                messages,
-            )
+            # 프롬프트가 슬롯으로 근거 자리를 정합니다. 슬롯이 없으면 지시 뒤에 순서대로 붙습니다.
+            fixed, shared = assemble(prompt.text, sections)
+            response = await call_linked(bound, prompt, fixed, shared, messages)
         if not isinstance(response, AIMessage):
             raise TypeError("채팅 모델이 AIMessage를 반환하지 않았습니다")
         metrics.record_usage(response.usage_metadata, response.id)

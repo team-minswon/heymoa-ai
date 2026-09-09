@@ -32,6 +32,7 @@ from heymoa.infrastructure.agent.chatbot.state import MESSAGES, READ_NOTES, TURN
 from heymoa.infrastructure.agent.chatbot.stream.events import GraphEvents
 from heymoa.infrastructure.agent.chatbot.stream.roles import NodeRoles
 from heymoa.infrastructure.llm.prompts import StaticPrompts
+from heymoa.infrastructure.llm.template import Sections
 from heymoa.infrastructure.observability import CHAT, TurnMetrics
 from heymoa.infrastructure.runtime import AgentContext
 from heymoa.infrastructure.tools import default_catalog
@@ -48,9 +49,9 @@ class _Answering:
 class _Reading(Retriever):
     """범위 노트 하나를 근거에 올립니다. 리트리버가 하는 일 그대로입니다."""
 
-    async def build_block(self, context: AgentContext) -> str:
+    async def build_sections(self, context: AgentContext) -> Sections:
         context.read_notes["n-scoped"] = "범위 회의"
-        return "범위"
+        return {"scope": "범위"}
 
     def excluded_note(self, turn: ChatTurn) -> str | None:
         return None

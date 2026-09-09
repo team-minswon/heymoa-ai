@@ -1,3 +1,9 @@
+# `{{이름}}` 은 실행마다 바뀌는 근거가 들어오는 슬롯입니다(`llm/template.py`). 첫 슬롯 앞까지가
+# 캐시가 먹는 접두사라 슬롯은 맨 뒤에 몰아 둡니다. 슬롯을 하나도 안 적으면 근거가 지시 뒤에
+# 순서대로 붙고, 안 부른 근거도 뒤에 붙어 잃지 않습니다.
+#   chat/scoped: scope · projects · notes · knowledge · searched
+#   analysis/*: transcript · ledger    meeting/*, project/*: input
+#
 # 분석 셋의 system prompt는 **바이트 단위로 같아야 합니다.** 갈라지면 `[system][전사]`
 # 공유 프리픽스가 끊겨 전사가 3번 풀가격으로 나갑니다 (오류는 안 나고 비용만 늡니다).
 # 섹션마다 다른 말은 `sections.yml`의 instruction에 둡니다.
@@ -82,6 +88,16 @@ chat/scoped: |
 
   외부 작업이 필요하면 허용된 handoff 도구에 필요한 근거와 기대 결과를 task로 넘깁니다.
   handoff 전에 무엇을 할지 한 문장으로 먼저 알립니다.
+
+  {{scope}}
+
+  {{projects}}
+
+  {{notes}}
+
+  {{knowledge}}
+
+  {{searched}}
 providers/linear: |
   맡은 Linear 작업만 수행합니다. 한국어 존댓말로 답합니다.
   첫 도구 호출 앞에서만 무엇을 할지 한 문장으로 알립니다.

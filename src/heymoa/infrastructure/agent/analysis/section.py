@@ -15,7 +15,7 @@ from typing import Any
 
 from langchain_core.exceptions import OutputParserException
 from langchain_core.language_models import BaseChatModel
-from langchain_core.messages import HumanMessage, SystemMessage
+from langchain_core.messages import HumanMessage
 from langchain_core.runnables import Runnable, RunnableConfig
 from langgraph.runtime import Runtime
 from pydantic import BaseModel, ConfigDict, Field, create_model
@@ -32,17 +32,19 @@ from heymoa.infrastructure.agent.analysis.state import (
     Items,
 )
 from heymoa.infrastructure.agent.nodes import Node
-from heymoa.infrastructure.llm.prompts import (
-    PerRun,
-    PromptSource,
-    call_linked,
-    per_run,
-    stable,
-)
+from heymoa.infrastructure.llm.prompts import PromptSource, call_linked
+from heymoa.infrastructure.llm.template import Sections, assemble
 from heymoa.infrastructure.observability import CONTEXT_FETCH, MODEL
 
+TRANSCRIPT_SLOT = "transcript"
+"""분석 프롬프트가 전사를 끼울 슬롯 이름입니다. 슬롯이 없으면 지시 뒤 사람 메시지로 갑니다."""
+
+LEDGER_SLOT = "ledger"
+
 __all__ = [
+    "LEDGER_SLOT",
     "SectionItems",
+    "TRANSCRIPT_SLOT",
     "build_section_node",
     "node_name",
     "section_schema",
@@ -152,13 +154,14 @@ def build_section_node(
             prompt = await prompts.resolve(section.prompt)
         with metrics.stage(MODEL):
             async with asyncio.timeout(limits.timeout_seconds):
+                # 모든 섹션이 같은 원장 snapshot을 보고, 모델이 항목별 채택 출처를
+                # 같은 응답 안에서 직접 고릅니다.
+                fixed, shared = assemble(prompt.text, _sources(state), trailing=HumanMessage)
                 response = await call_linked(
                     bind_section_output(model, schema),
                     prompt,
-                    stable(SystemMessage(prompt.text)),
-                    # 모든 섹션이 같은 원장 snapshot을 보고, 모델이 항목별 채택 출처를
-                    # 같은 응답 안에서 직접 고릅니다.
-                    _source_messages(state),
+                    fixed,
+                    shared,
                     # **섹션마다 다른 것은 맨 뒤입니다.** 앞에 두면 셋이 같은 전사를 쓰고도
                     # 캐시가 한 번도 안 걸립니다. 지시문이 "위 회의에서"로 시작하는 이유입니다.
                     #
@@ -184,7 +187,7 @@ def build_section_node(
     return generate
 
 
-def _source_messages(state: AnalysisState) -> PerRun:
+def _sources(state: AnalysisState) -> Sections:
     """모델이 읽을 근거입니다. 전사가 정본이고 원장은 그 뒤에 옵니다.
 
     **원장이 없으면 그 자리가 통째로 빕니다.** 실시간 lane이 죽었거나 아직 안 켜진 회의도
@@ -193,10 +196,7 @@ def _source_messages(state: AnalysisState) -> PerRun:
     섹션마다 같은 것만 여기 둡니다. 섹션별로 다른 것을 여기 두면 셋이 같은 전사를 쓰고도
     캐시 접두사가 갈립니다.
     """
-    messages = [HumanMessage(state[TRANSCRIPT])]
-    if ledger := state.get(LEDGER):
-        messages.append(HumanMessage(ledger))
-    return per_run(*messages)
+    return {TRANSCRIPT_SLOT: state[TRANSCRIPT], LEDGER_SLOT: state.get(LEDGER, "")}
 
 
 def _raw_message(response: Any) -> Any:

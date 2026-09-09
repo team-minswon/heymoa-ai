@@ -45,6 +45,11 @@ def _deps(knowledge: Any = None, search: Any = None) -> ToolDeps:
     )
 
 
+async def _block(retriever: Any, ctx: AgentContext) -> str:
+    """섹션을 하나로 이어 봅니다. 자리는 프롬프트가 정하고 여기서는 무엇이 실렸는지만 봅니다."""
+    return "\n\n".join(value for value in (await retriever.build_sections(ctx)).values() if value)
+
+
 def _context(sources: Sources, **turn_kwargs: object) -> AgentContext:
     """조회 창구만 갈아끼운 실행 맥락입니다."""
     return replace(context(), sources=sources, turn=turn(**turn_kwargs))  # type: ignore[arg-type]
@@ -54,7 +59,7 @@ async def test_범위가_없으면_워크스페이스_목록만_묻는다() -> N
     """붙은 것이 없으면 옛 `note_index` 역할과 같은 모양입니다."""
     sources = Sources(notes=workspace())
 
-    await build_retriever(ContextKind.SCOPED, TURN, _deps()).build_block(_context(sources))
+    await build_retriever(ContextKind.SCOPED, TURN, _deps()).build_sections(_context(sources))
 
     assert sources.asked == [WORKSPACE_ID]
 
@@ -62,8 +67,8 @@ async def test_범위가_없으면_워크스페이스_목록만_묻는다() -> N
 async def test_범위가_있으면_목록과_그_노트를_같이_묻는다() -> None:
     sources = Sources(note=snapshot(NOTE_ID), notes=workspace(brief(NOTE_ID)))
 
-    block = await build_retriever(ContextKind.SCOPED, TURN, _deps()).build_block(
-        _context(sources, note_ids=(NOTE_ID,))
+    block = await _block(
+        build_retriever(ContextKind.SCOPED, TURN, _deps()), _context(sources, note_ids=(NOTE_ID,))
     )
 
     assert sources.asked == [WORKSPACE_ID, NOTE_ID]
@@ -77,7 +82,7 @@ async def test_범위_노트를_근거로_기록한다() -> None:
     sources = Sources(note=snapshot(NOTE_ID), notes=workspace(brief(NOTE_ID)))
     ctx = _context(sources, note_ids=(NOTE_ID,))
 
-    await build_retriever(ContextKind.SCOPED, TURN, _deps()).build_block(ctx)
+    await build_retriever(ContextKind.SCOPED, TURN, _deps()).build_sections(ctx)
 
     assert NOTE_ID in ctx.read_notes
 
@@ -88,8 +93,9 @@ async def test_프로젝트_범위는_목록을_좁힌다() -> None:
     other = brief("0NOTE00000002", project_id="01JPROJECT002", project_title="다른 것")
     sources = Sources(notes=workspace(mine, other))
 
-    block = await build_retriever(ContextKind.SCOPED, TURN, _deps()).build_block(
-        _context(sources, project_ids=(PROJECT_ID,))
+    block = await _block(
+        build_retriever(ContextKind.SCOPED, TURN, _deps()),
+        _context(sources, project_ids=(PROJECT_ID,)),
     )
 
     assert TITLE in block and "다른 것" not in block
@@ -102,8 +108,9 @@ def test_근거_방식마다_리트리버가_하나씩_있다() -> None:
 
 async def test_회의록이_없는_선택_프로젝트도_지식_조회_ID를_제공합니다() -> None:
     sources = Sources(notes=workspace())
-    block = await build_retriever(ContextKind.SCOPED, TURN, _deps()).build_block(
-        _context(sources, project_ids=(PROJECT_ID,))
+    block = await _block(
+        build_retriever(ContextKind.SCOPED, TURN, _deps()),
+        _context(sources, project_ids=(PROJECT_ID,)),
     )
     assert "선택 프로젝트: [P1]" in block
 
@@ -150,7 +157,7 @@ async def test_선택_프로젝트의_승인_항목을_번호로_미리_싣고_�
 
     ctx = _knowledge_context(Sources(notes=workspace()), project_ids=("0HZX2K7M9Q4AE",))
 
-    block = await retriever.build_block(ctx)
+    block = await _block(retriever, ctx)
 
     assert ("[K1] [DECISION] 확정된 결정" in block, ctx.references.items.at("K1")) == (
         True,
@@ -163,8 +170,8 @@ async def test_승인_항목_읽기_실패는_빈_목록이_아니라_실패로_
         Any, build_retriever(ContextKind.SCOPED, TURN, _deps(cast(Any, _Knowledge(None))))
     )
 
-    block = await retriever.build_block(
-        _knowledge_context(Sources(notes=workspace()), project_ids=("0HZX2K7M9Q4AE",))
+    block = await _block(
+        retriever, _knowledge_context(Sources(notes=workspace()), project_ids=("0HZX2K7M9Q4AE",))
     )
 
     assert "읽지 못했습니다: UNAVAILABLE" in block and "워크스페이스 노트 목록" in block
@@ -175,7 +182,7 @@ async def test_선택_프로젝트가_없으면_승인_항목을_묻지_않는�
 
     await cast(
         Any, build_retriever(ContextKind.SCOPED, TURN, _deps(cast(Any, knowledge)))
-    ).build_block(_knowledge_context(Sources(notes=workspace())))
+    ).build_sections(_knowledge_context(Sources(notes=workspace())))
 
     assert knowledge.asked == []
 
@@ -185,7 +192,7 @@ async def test_승인_항목_페이지_크기는_정책_값이다() -> None:
 
     await cast(
         Any, build_retriever(ContextKind.SCOPED, TURN, _deps(cast(Any, knowledge)))
-    ).build_block(_knowledge_context(Sources(notes=workspace()), project_ids=("0HZX2K7M9Q4AE",)))
+    ).build_sections(_knowledge_context(Sources(notes=workspace()), project_ids=("0HZX2K7M9Q4AE",)))
 
     assert knowledge.asked[0].page.limit == RENDERING.knowledge_index_items
 
@@ -214,7 +221,7 @@ async def test_보정_리트리버는_근거가_질문에_닿으면_검색을_�
     search = _Search((_hit("배포 얘기"),))
     retriever = build_retriever(ContextKind.CORRECTIVE, TURN, _deps(search=search))
 
-    await retriever.build_block(
+    await retriever.build_sections(
         _context(
             Sources(note=snapshot(NOTE_ID), notes=workspace(brief(NOTE_ID))),
             note_ids=(NOTE_ID,),
@@ -234,7 +241,7 @@ async def test_보정_리트리버는_근거가_모자라면_질문으로_검색
         message="결제 모듈 리팩터링 얘기가 어디서 나왔나요",
     )
 
-    block = await retriever.build_block(ctx)
+    block = await _block(retriever, ctx)
 
     assert (
         search.queries,
@@ -248,11 +255,12 @@ async def test_보정_리트리버는_검색_실패를_빈_결과로_숨기지_�
     search = _Search(breaks=True)
     retriever = build_retriever(ContextKind.CORRECTIVE, TURN, _deps(search=search))
 
-    block = await retriever.build_block(
+    block = await _block(
+        retriever,
         _context(
             Sources(notes=workspace(brief(NOTE_ID))),
             message="결제 모듈 리팩터링 얘기가 어디서 나왔나요",
-        )
+        ),
     )
 
     assert SEARCH_FAILED in block

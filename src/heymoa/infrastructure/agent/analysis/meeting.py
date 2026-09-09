@@ -2,7 +2,7 @@ import asyncio
 import logging
 from typing import Any
 
-from langchain_core.messages import HumanMessage, SystemMessage
+from langchain_core.messages import HumanMessage
 from langchain_core.runnables import RunnableConfig
 
 from heymoa.application.dto.meeting_analysis.input import MeetingInput
@@ -14,8 +14,9 @@ from heymoa.application.dto.meeting_analysis.result import (
 from heymoa.application.identifiers.tsid import Tsid
 from heymoa.application.policies.meeting_analysis import MeetingAnalysisPolicy, require_input_budget
 from heymoa.infrastructure.agent.analysis.meeting_output import EvaluationOutput, RelationOutput
-from heymoa.infrastructure.llm.prompts import PromptSource, call_linked, per_run, stable
+from heymoa.infrastructure.llm.prompts import PromptSource, call_linked
 from heymoa.infrastructure.llm.registry import ModelRegistry
+from heymoa.infrastructure.llm.template import assemble
 from heymoa.infrastructure.observability import (
     ABORTED,
     ERROR,
@@ -25,6 +26,9 @@ from heymoa.infrastructure.observability import (
     measure,
 )
 from heymoa.infrastructure.rendering.meeting import render_meeting
+
+INPUT_SLOT = "input"
+"""프롬프트가 분석 입력 JSON 을 끼울 슬롯 이름입니다. 슬롯이 없으면 지시 뒤 사람 메시지로 갑니다."""
 
 __all__ = ["LangChainMeetingGenerator"]
 
@@ -103,8 +107,7 @@ class LangChainMeetingGenerator:
                     include_raw=True,
                 ),
                 prompt,
-                stable(SystemMessage(prompt.text)),
-                per_run(HumanMessage(rendered)),
+                *assemble(prompt.text, {INPUT_SLOT: rendered}, trailing=HumanMessage),
                 [],
                 config,
             )

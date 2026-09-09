@@ -10,7 +10,9 @@ from heymoa.application.policies.chat import TurnLimits
 from heymoa.application.services.context_sufficiency import coverage
 from heymoa.application.services.scoped_search import search_scope_first
 from heymoa.domain.exceptions import DomainError
+from heymoa.infrastructure.agent.chatbot.context.retrievers.base import SEARCHED
 from heymoa.infrastructure.agent.chatbot.context.retrievers.scoped import Scoped
+from heymoa.infrastructure.llm.template import Sections
 from heymoa.infrastructure.rendering import transcripts
 from heymoa.infrastructure.runtime import AgentContext
 from heymoa.infrastructure.tools.catalog import ToolDeps
@@ -29,11 +31,12 @@ class Corrective(Scoped):
         self._correction = limits.correction
         self._search = deps.search
 
-    async def build_block(self, context: AgentContext) -> str:
-        block = await super().build_block(context)
-        if coverage(context.turn.message, block) >= self._correction.min_overlap:
-            return block
-        return "\n\n".join([block, await self._searched(context)])
+    async def build_sections(self, context: AgentContext) -> Sections:
+        sections = dict(await super().build_sections(context))
+        evidence = "\n\n".join(sections.values())
+        if coverage(context.turn.message, evidence) >= self._correction.min_overlap:
+            return sections
+        return {**sections, SEARCHED: await self._searched(context)}
 
     async def _searched(self, context: AgentContext) -> str:
         """도구가 쓰는 검색 경로 그대로입니다. 못 찾은 것과 못 읽은 것을 가릅니다."""

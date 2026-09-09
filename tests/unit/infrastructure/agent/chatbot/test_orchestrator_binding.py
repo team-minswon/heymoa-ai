@@ -28,6 +28,7 @@ from heymoa.infrastructure.agent.chatbot.orchestrator.binding import Binding
 from heymoa.infrastructure.agent.chatbot.orchestrator.model import build_model_node
 from heymoa.infrastructure.agent.chatbot.state import MESSAGES
 from heymoa.infrastructure.llm.prompts import StaticPrompts
+from heymoa.infrastructure.llm.template import Sections
 from heymoa.infrastructure.observability import CHAT, TurnMetrics
 from heymoa.infrastructure.runtime import AgentContext
 from tests.factories.policies import CORRECTION, RENDERING
@@ -64,8 +65,8 @@ class _Model:
 
 
 class _NoContext(Retriever):
-    async def build_block(self, context: AgentContext) -> str:
-        return "근거"
+    async def build_sections(self, context: AgentContext) -> Sections:
+        return {"notes": "근거"}
 
     def excluded_note(self, turn: ChatTurn) -> str | None:
         return None
