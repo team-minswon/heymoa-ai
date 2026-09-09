@@ -5,7 +5,7 @@ import httpx
 import pytest
 from sqlalchemy import event
 
-from heymoa.infrastructure.container.lanes import build_project_analysis
+from heymoa.infrastructure.container.lanes import build_analysis_running, build_project_analysis
 from heymoa.infrastructure.llm.prompts import StaticPrompts
 from heymoa.infrastructure.policies.loading import load_policies
 from tests.doubles.app import app_with
@@ -38,6 +38,7 @@ async def setup(factory: Any) -> Any:
             _FixedRegistry(model),
             StaticPrompts(policies.prompt_fallbacks),
             list,
+            build_analysis_running(factory.kw["bind"], policies.database),
         )
         app = app_with(project_analysis=service, origins=("https://server.test",))
         async with httpx.AsyncClient(

@@ -10,7 +10,7 @@ from sqlalchemy import event
 
 from heymoa.application.identifiers.tsid import new_tsid
 from heymoa.application.services.meeting_execution import MeetingExecution
-from heymoa.infrastructure.container.lanes import build_meeting_analysis
+from heymoa.infrastructure.container.lanes import build_analysis_running, build_meeting_analysis
 from heymoa.infrastructure.llm.prompts import StaticPrompts
 from heymoa.infrastructure.persistence.locks import PgSingleFlight
 from heymoa.infrastructure.persistence.meeting_analysis import PgMeetingRuns
@@ -195,6 +195,7 @@ async def test_실제_조립의_준비_실패도_callback과_200에서_관측됩
             _FixedRegistry(None),
             StaticPrompts(policies.prompt_fallbacks),
             list,
+            build_analysis_running(factory.kw["bind"], policies.database),
         )
         app = app_with(meeting_analysis=service, origins=("https://server.test",))
         if failure == "PROGRESS_READ_FAILED":

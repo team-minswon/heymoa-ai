@@ -220,12 +220,12 @@ def build_meeting_analysis(
     models: ModelRegistry,
     prompts: PromptSource,
     tracing: observability.Callbacks,
-    running: SingleFlight | None = None,
+    running: SingleFlight,
 ) -> MeetingExecution:
     sessions = create_session_factory(engine)
     return MeetingExecution(
         PgMeetingRuns(sessions),
-        running if running is not None else build_analysis_running(engine, policies.database),
+        running,
         MeetingGeneration(
             MeetingReadinessCheck(PgMeetingAnalysisProgress(sessions)),
             LangChainMeetingGenerator(policies.meeting_analysis, models, prompts, tracing),
@@ -244,12 +244,12 @@ def build_project_analysis(
     models: ModelRegistry,
     prompts: PromptSource,
     tracing: observability.Callbacks,
-    running: SingleFlight | None = None,
+    running: SingleFlight,
 ) -> ProjectExecution:
     sessions = create_session_factory(engine)
     return ProjectExecution(
         PgProjectRuns(sessions),
-        running if running is not None else build_analysis_running(engine, policies.database),
+        running,
         ProjectGeneration(
             MeetingReadinessCheck(PgMeetingAnalysisProgress(sessions)),
             LangChainProjectGenerator(policies.project_analysis, models, prompts, tracing),

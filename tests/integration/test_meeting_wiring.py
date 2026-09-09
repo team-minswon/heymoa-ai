@@ -5,7 +5,7 @@ import httpx
 
 from heymoa.application.dto.meeting_analysis.job import MeetingAnalysisRequest
 from heymoa.application.dto.meeting_analysis.run import MeetingRunStatus
-from heymoa.infrastructure.container.lanes import build_meeting_analysis
+from heymoa.infrastructure.container.lanes import build_analysis_running, build_meeting_analysis
 from heymoa.infrastructure.llm.prompts import StaticPrompts
 from heymoa.infrastructure.policies.loading import load_policies
 from tests.doubles.assembly import _FixedRegistry
@@ -42,6 +42,7 @@ async def test_실제_조립은_빈_회의를_보관하고_동일_결과를_재�
             _FixedRegistry(None),
             StaticPrompts(policies.prompt_fallbacks),
             list,
+            build_analysis_running(factory.kw["bind"], policies.database),
         )
         assert (await service.accept(request)).status is MeetingRunStatus.ACCEPTED
         terminal = await service.execute(request)

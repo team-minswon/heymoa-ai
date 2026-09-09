@@ -21,7 +21,11 @@ from heymoa.application.services.turn_context import TurnScopedContexts
 from heymoa.application.services.turn_runs import TurnRuns
 from heymoa.infrastructure.agent.analysis.analyzer import LangGraphAnalyzer
 from heymoa.infrastructure.agent.chatbot.runner import LangGraphAgentRunner
-from heymoa.infrastructure.container.lanes import build_meeting_analysis, build_project_analysis
+from heymoa.infrastructure.container.lanes import (
+    build_analysis_running,
+    build_meeting_analysis,
+    build_project_analysis,
+)
 from heymoa.infrastructure.llm.measure import TiktokenMeasure
 from heymoa.infrastructure.llm.prompts import StaticPrompts
 from heymoa.infrastructure.llm.registry import ModelRegistry
@@ -194,6 +198,7 @@ def _services(
     indexing = TranscriptIndexingService(
         store, TiktokenMeasure(EMBEDDING.model), INDEXING.max_chunk_size
     )
+    analysis_running = build_analysis_running(engine, load_policies().database)
     return Services(
         analyze=TranscriptAnalysisService(
             analyzer or LangGraphAnalyzer(load_policies().analysis, models, prompts),
@@ -204,10 +209,10 @@ def _services(
             INDEXING.timeout_seconds,
         ),
         meeting_analysis=build_meeting_analysis(
-            load_policies(), engine, notifier_client, models, prompts, list
+            load_policies(), engine, notifier_client, models, prompts, list, analysis_running
         ),
         project_analysis=build_project_analysis(
-            load_policies(), engine, notifier_client, models, prompts, list
+            load_policies(), engine, notifier_client, models, prompts, list, analysis_running
         ),
         chat=ChatMessageService(runner, PgTurnLock(engine)),
         callback_origins=TrustedOrigins.of((SERVER_ORIGIN,), TOKEN),

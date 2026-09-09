@@ -4,7 +4,7 @@ from typing import Any
 import httpx
 
 from heymoa.application.dto.project_analysis.job import ProjectAnalysisJob
-from heymoa.infrastructure.container.lanes import build_project_analysis
+from heymoa.infrastructure.container.lanes import build_analysis_running, build_project_analysis
 from heymoa.infrastructure.llm.prompts import StaticPrompts
 from heymoa.infrastructure.policies.loading import load_policies
 from tests.doubles.assembly import _FixedRegistry
@@ -38,6 +38,7 @@ async def test_실제_조립의_요약_모델_출력을_PG에_보관하고_같�
             _FixedRegistry(model),
             StaticPrompts(policies.prompt_fallbacks),
             list,
+            build_analysis_running(factory.kw["bind"], policies.database),
         )
         first = await service.execute(job.request)
         second = await service.execute(job.request)
