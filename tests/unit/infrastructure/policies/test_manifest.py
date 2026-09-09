@@ -36,6 +36,7 @@ def test_manifest_경로를_주면_그_파일을_읽는다(tmp_path: Path) -> No
         "live.yml",
         "meeting-analysis.yml",
         "project-analysis.yml",
+        "knowledge-graph.yml",
         "prompts.yml",
     ):
         (tmp_path / name).write_text((_PACKAGED / name).read_text("utf-8"), encoding="utf-8")
@@ -149,6 +150,13 @@ def test_외부_도구_호출_상한이_정책에서_온다() -> None:
     assert load_policies().tools.http_timeout_seconds == 15.0
 
 
+def test_지식_그래프_예산이_정책에서_온다() -> None:
+    """어느 상한에 잘렸는지가 종료 사유로 남으므로, 상한은 운영이 코드 없이 옮기는 값입니다."""
+    budget = load_policies().knowledge_graph
+
+    assert (budget.max_depth, budget.max_reads, budget.page_limit) == (3, 12, 50)
+
+
 def test_짝_검사용_manifest_가_같은_모양을_지킨다(tmp_path: Path) -> None:
     """**사본이라 절이 늘면 낡습니다.** 낡은 것은 짝을 돌릴 때에야 기동 실패로 드러나서,
     여기서 먼저 붉어야 합니다."""
@@ -158,6 +166,7 @@ def test_짝_검사용_manifest_가_같은_모양을_지킨다(tmp_path: Path) -
         "live.yml",
         "meeting-analysis.yml",
         "project-analysis.yml",
+        "knowledge-graph.yml",
         "prompts.yml",
     ):
         (tmp_path / name).write_text((_PACKAGED / name).read_text("utf-8"), encoding="utf-8")
@@ -175,6 +184,7 @@ def _beside(tmp_path: Path) -> None:
         "live.yml",
         "meeting-analysis.yml",
         "project-analysis.yml",
+        "knowledge-graph.yml",
         "prompts.yml",
     ):
         (tmp_path / name).write_text((_PACKAGED / name).read_text("utf-8"), encoding="utf-8")
@@ -226,6 +236,22 @@ def test_manifest_에_값_하나가_빠져도_기동을_막는다(tmp_path: Path
     manifest.write_text(
         "".join(
             line for line in _MANIFEST.splitlines(keepends=True) if "revival_batches" not in line
+        ),
+        encoding="utf-8",
+    )
+
+    with pytest.raises(ValidationError):
+        load_policies(manifest)
+
+
+def test_manifest_에_자리별_정책_파일_줄이_빠지면_기동을_막는다(tmp_path: Path) -> None:
+    """**자리별 파일 이름이 빠지면 그 예산만 통째로 사라집니다.** 절을 늘린 배포가 옛
+    manifest 를 쓰는 경우이고, 기본값으로 조용히 돌면 아무 데도 안 남습니다."""
+    _beside(tmp_path)
+    manifest = tmp_path / "heymoa.yml"
+    manifest.write_text(
+        "".join(
+            line for line in _MANIFEST.splitlines(keepends=True) if "knowledge_graph:" not in line
         ),
         encoding="utf-8",
     )
