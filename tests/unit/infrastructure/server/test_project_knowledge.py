@@ -1,0 +1,231 @@
+import json
+from pathlib import Path
+
+import httpx
+import pytest
+
+from heymoa.application.dto.project_knowledge import (
+    KnowledgeItemRead,
+    KnowledgeItemsRead,
+    KnowledgePage,
+    KnowledgeReader,
+    KnowledgeReadError,
+)
+from heymoa.application.identifiers.tsid import parse_tsid
+from heymoa.application.interfaces.project_knowledge import ProjectKnowledge
+from heymoa.infrastructure.server.project_knowledge import HttpProjectKnowledge
+
+FIXTURES = Path(__file__).resolve().parents[3] / "fixtures/project_knowledge"
+PROJECT = parse_tsid("0HZX2K7M9Q4AE")
+ITEM = parse_tsid("0HZX2K7M9Q4AN")
+READER = KnowledgeReader(parse_tsid("0HZX2K7M9Q4AD"), parse_tsid("0HZX2K7M9Q4AC"))
+
+
+def fixture(name):
+    # APP-462 owner OpenAPI a62eaa4의 문서화 응답입니다.
+    return json.loads((FIXTURES / f"{name}.json").read_text())
+
+
+@pytest.mark.asyncio
+async def test_서버_문서의_세_조회_응답을_읽고_생성_요청을_보내지_않습니다():
+    calls = []
+
+    def respond(request):
+        calls.append(request)
+        name = (
+            "summary"
+            if request.url.path.endswith("concept-summary")
+            else "items"
+            if request.url.path.endswith("items")
+            else "item"
+        )
+        return httpx.Response(200, json=fixture(name))
+
+    async with httpx.AsyncClient(
+        base_url="https://server", transport=httpx.MockTransport(respond)
+    ) as client:
+        reader: ProjectKnowledge = HttpProjectKnowledge(client, "internal-test")
+        items = await reader.read_items(READER, KnowledgeItemsRead(PROJECT))
+        item = await reader.read_item(READER, KnowledgeItemRead(PROJECT, ITEM, 4))
+        summary = await reader.read_summary(READER, PROJECT, 4)
+    assert items.page.after == ITEM and items.page.more
+    assert item.relations.items[0].relation.kind == "NEW_KIND"
+    assert item.relations.items[0].relation.conditions == "승인 조건"
+    assert item.relations.items[0].current is True
+    assert summary.status == "FAILED" and summary.stale is True
+    assert summary.generation.approval_version == 4 and summary.result.approval_version == 3
+    assert summary.result.statements[0].sources[1].revision == 1
+    assert all(
+        x.method == "GET" and x.headers["X-Internal-Token"] == "internal-test" for x in calls
+    )
+    assert all(
+        x.url.params["requestedBy"] == str(READER.requested_by)
+        and x.url.params["workspaceId"] == str(READER.workspace_id)
+        for x in calls
+    )
+
+
+@pytest.mark.asyncio
+async def test_근거만_이어_읽으면_관계는_null로_보존합니다():
+    data = fixture("item")
+    data["data"]["relations"] = None
+    calls = []
+
+    def respond(request):
+        calls.append(request)
+        return httpx.Response(200, json=data)
+
+    async with httpx.AsyncClient(
+        base_url="https://server", transport=httpx.MockTransport(respond)
+    ) as client:
+        result = await HttpProjectKnowledge(client, "t").read_item(
+            READER,
+            KnowledgeItemRead(
+                PROJECT,
+                ITEM,
+                4,
+                relations=None,
+                evidence=KnowledgePage(parse_tsid("0HZX2K7M9Q4AG"), 1),
+            ),
+        )
+    assert result.relations is None and result.evidence.more
+    assert dict(calls[0].url.params) == {
+        "workspaceId": str(READER.workspace_id),
+        "requestedBy": str(READER.requested_by),
+        "approvalVersion": "4",
+        "relationLimit": "0",
+        "evidenceLimit": "1",
+        "afterEvidenceId": "0HZX2K7M9Q4AG",
+    }
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "status,code,expected",
+    [
+        (401, "UNAUTHORIZED", "ACCESS_DENIED"),
+        (403, "FORBIDDEN", "ACCESS_DENIED"),
+        (404, "NOT_FOUND", "NOT_FOUND"),
+        (409, "PROJECT_KNOWLEDGE_CONFLICT", "CONFLICT"),
+        (503, "PROJECT_KNOWLEDGE_UNAVAILABLE", "UNAVAILABLE"),
+        (409, "OTHER_ERROR", "INVALID_RESPONSE"),
+        (302, "REDIRECT", "INVALID_RESPONSE"),
+    ],
+)
+async def test_오류와_리다이렉트를_빈_목록으로_숨기지_않습니다(status, code, expected):
+    calls = []
+
+    def respond(request):
+        calls.append(request)
+        return httpx.Response(
+            status,
+            headers={"Location": "https://other"},
+            json={"success": False, "data": None, "error": {"code": code}},
+        )
+
+    async with httpx.AsyncClient(
+        base_url="https://server", follow_redirects=True, transport=httpx.MockTransport(respond)
+    ) as client:
+        with pytest.raises(KnowledgeReadError, match=expected):
+            await HttpProjectKnowledge(client, "t").read_items(READER, KnowledgeItemsRead(PROJECT))
+    assert len(calls) == 1
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "fault",
+    [
+        "cursor",
+        "empty-more",
+        "duplicate",
+        "version",
+        "historical",
+        "missing",
+        "error-envelope",
+        "bool-version",
+    ],
+)
+async def test_부분_응답과_다른_판을_완전한_승인_목록으로_받지_않습니다(fault):
+    payload = fixture("items")
+    data = payload["data"]
+    expected = "INVALID_RESPONSE"
+    if fault == "cursor":
+        data["nextAfterId"] = "0HZX2K7M9Q4AM"
+    elif fault == "empty-more":
+        data["items"] = []
+    elif fault == "duplicate":
+        data["items"] *= 2
+    elif fault == "version":
+        data["approvalVersion"] = 5
+        expected = "CONFLICT"
+    elif fault == "historical":
+        data["items"][0]["current"] = False
+    elif fault == "missing":
+        del data["items"]
+    elif fault == "bool-version":
+        data["approvalVersion"] = True
+    else:
+        payload["success"] = False
+    async with httpx.AsyncClient(
+        base_url="https://server",
+        transport=httpx.MockTransport(lambda _: httpx.Response(200, json=payload)),
+    ) as client:
+        with pytest.raises(KnowledgeReadError, match=expected):
+            await HttpProjectKnowledge(client, "t").read_items(
+                READER, KnowledgeItemsRead(PROJECT, 4)
+            )
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("fault", ["project", "stale", "source", "missing-result"])
+async def test_요약의_소속과_성공_기준을_섞지_않습니다(fault):
+    payload = fixture("summary")
+    data = payload["data"]
+    if fault == "project":
+        data["projectId"] = str(ITEM)
+    elif fault == "stale":
+        data["stale"] = False
+    elif fault == "source":
+        data["result"]["summary"]["statements"][0]["sources"][1]["item"] = data["result"][
+            "summary"
+        ]["statements"][0]["sources"][0]["item"]
+    else:
+        del data["result"]
+    async with httpx.AsyncClient(
+        base_url="https://server",
+        transport=httpx.MockTransport(lambda _: httpx.Response(200, json=payload)),
+    ) as client:
+        with pytest.raises(KnowledgeReadError, match="INVALID_RESPONSE"):
+            await HttpProjectKnowledge(client, "t").read_summary(READER, PROJECT)
+
+
+@pytest.mark.asyncio
+async def test_정상_빈_목록과_미접수_요약은_실패가_아닙니다():
+    payload = fixture("summary")
+    payload["data"].update(status="NOT_REQUESTED", generation=None, result=None, stale=None)
+
+    def respond(request):
+        if request.url.path.endswith("items"):
+            return httpx.Response(
+                200,
+                json={
+                    "success": True,
+                    "data": {
+                        "approvalVersion": 0,
+                        "items": [],
+                        "hasMore": False,
+                        "nextAfterId": None,
+                    },
+                    "error": None,
+                },
+            )
+        return httpx.Response(200, json=payload)
+
+    async with httpx.AsyncClient(
+        base_url="https://server", transport=httpx.MockTransport(respond)
+    ) as client:
+        reader = HttpProjectKnowledge(client, "t")
+        items = await reader.read_items(READER, KnowledgeItemsRead(PROJECT))
+        summary = await reader.read_summary(READER, PROJECT)
+    assert items.page.items == () and items.page.more is False
+    assert summary.result is None and summary.stale is None
