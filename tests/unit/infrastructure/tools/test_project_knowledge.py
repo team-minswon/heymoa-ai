@@ -15,7 +15,7 @@ from heymoa.application.dto.project_analysis.input import ApprovedReference
 from heymoa.application.identifiers.tsid import parse_tsid
 from heymoa.application.interfaces.transcript_search import TranscriptSearch
 from heymoa.application.policies.chat import RenderingLimits
-from heymoa.application.services.turn_references import KnowledgeHandle
+from heymoa.application.services.chat_references import KnowledgeHandle
 from heymoa.infrastructure.runtime import AgentContext
 from heymoa.infrastructure.server.project_knowledge import HttpProjectKnowledge
 from heymoa.infrastructure.tools.catalog import ToolDeps
@@ -212,3 +212,30 @@ async def test_목록에_없는_번호는_HTTP_전에_거절합니다(
         )
         text = await tool.ainvoke({"runtime": runtime(), **args})
     assert text.startswith("UNKNOWN_REFERENCE:") and not calls
+
+
+async def test_다른_프로젝트의_항목_번호로는_이어_읽지_않습니다() -> None:
+    """다른 프로젝트의 승인 버전과 id 가 이 프로젝트의 조회에 들어가면 항목을 빼먹거나 헛 CONFLICT 입니다."""
+    calls: list[httpx.Request] = []
+
+    def unexpected(request: httpx.Request) -> httpx.Response:
+        calls.append(request)
+        raise AssertionError("다른 프로젝트의 이어 읽기 번호는 HTTP 전에 거절해야 합니다")
+
+    async with httpx.AsyncClient(
+        base_url="https://server", transport=httpx.MockTransport(unexpected)
+    ) as client:
+        tool = build_list(
+            ToolDeps(
+                search=Mock(spec=TranscriptSearch),
+                external=transport(),
+                knowledge=HttpProjectKnowledge(client, "test"),
+            ),
+            RENDERING,
+        )
+        ctx = runtime()
+        ctx.context.references.items.label_of(
+            KnowledgeHandle("0HZX2K7M9Q4AM", 4, ApprovedReference(parse_tsid(ITEM), 2))
+        )
+        text = await tool.ainvoke({"project": "P1", "after": "K2", "runtime": ctx})
+    assert text.startswith("INVALID_REQUEST:") and not calls

@@ -109,7 +109,7 @@ ul{margin:0;padding-left:20px}li{margin:4px 0}
 <tr><td>범위 회의록의 전사를 읽을지</td><td>전사가 <code>scoped_transcript_chars</code> 안이면 통째로 싣고, 넘으면 "안 실었다, 검색으로" 를 블록에 적습니다</td></tr>
 <tr><td>근거가 모자랄 때 검색을 부를지</td><td>보정 리트리버(CRAG)가 질문 낱말과 근거의 겹침을 재고, 문턱 아래면 도구와 같은 경로로 검색을 미리 돌립니다</td></tr>
 <tr><td>도구 앞 서술 문장 40자, 항목 본문의 목록 기호·제목 금지, 근거 1~3개</td><td>코드가 자르고 벗기고 셉니다. 항목의 말을 하나도 안 담은 근거 줄은 떼고 <code>unsupported</code> 로 셉니다</td></tr>
-<tr><td>회의록·항목을 13자 TSID 로 옮겨 적기</td><td>턴 번호표(<code>N3</code>·<code>P1</code>·<code>K7</code>). 도구는 번호를 받아 id·revision·승인 버전을 표에서 꺼냅니다. 표 밖 번호는 서버에 묻지 않고 끝납니다</td></tr>
+<tr><td>회의록·항목을 13자 TSID 로 옮겨 적기</td><td>대화 번호표(<code>N3</code>·<code>P1</code>·<code>K7</code>, checkpoint 에 남아 턴이 바뀌어도 같은 번호). 도구는 번호를 받아 id·revision·승인 버전을 표에서 꺼냅니다. 표 밖 번호는 서버에 묻지 않고 끝납니다</td></tr>
 <tr><td>지시 뒤에 근거 블록을 코드가 이어 붙임</td><td>프롬프트가 <code>{{scope}}</code> 같은 슬롯으로 자리를 정합니다. 첫 슬롯 앞까지가 캐시 접두사라 슬롯을 맨 뒤에 둡니다. 슬롯 없는 운영 프롬프트는 예전 모양 그대로입니다</td></tr>
 </table></div>
 <p style="margin-top:12px">번호 매기기와 되돌리기는 <code>OrdinalTable</code> 하나입니다. 실시간(줄·슬롯), 회의·프로젝트 분석(명제·발화·승인항목·근거), 전사·원장 렌더가 각자 들고 있던 <code>enumerate(…, 1)</code> 과 <code>items[n-1]</code> 을 같은 표로 옮겼습니다.</p>

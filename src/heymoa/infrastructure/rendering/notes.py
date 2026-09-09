@@ -7,7 +7,7 @@
 from collections.abc import Sequence
 
 from heymoa.application.dto.notes import MeetingStatus, NoteBrief, NoteSnapshot, WorkspaceNotes
-from heymoa.application.services.turn_references import TurnReferences
+from heymoa.application.services.chat_references import ChatReferences
 
 __all__ = [
     "EMPTY_INDEX",
@@ -46,7 +46,7 @@ def note(snapshot: NoteSnapshot, summary_chars: int) -> str:
 
 def scoped(
     snapshots: Sequence[NoteSnapshot],
-    references: TurnReferences,
+    references: ChatReferences,
     summary_chars: int,
     transcript_chars: int,
 ) -> str:
@@ -77,7 +77,7 @@ def _scoped_transcript(snapshot: NoteSnapshot, transcript_chars: int) -> str:
     return f"{TRANSCRIPT_HEADER}\n{text}"
 
 
-def index(notes: WorkspaceNotes, references: TurnReferences) -> str:
+def index(notes: WorkspaceNotes, references: ChatReferences) -> str:
     """목록 한 줄씩입니다. 본문은 도구가 필요할 때 읽습니다.
 
     **프로젝트로 묶습니다.** 사용자가 프로젝트 단위로 범위를 말하므로("결제 개편 쪽 얘기")
@@ -97,16 +97,16 @@ def index(notes: WorkspaceNotes, references: TurnReferences) -> str:
     return "# 워크스페이스 노트 목록\n\n" + "\n\n".join(blocks)
 
 
-def project_label(project_id: str, references: TurnReferences) -> str:
+def project_label(project_id: str, references: ChatReferences) -> str:
     """선택 프로젝트 줄과 목록 소제목이 같은 표기를 씁니다."""
     return f"[{references.projects.label_of(project_id)}]"
 
 
-def _project_heading(project_id: str, title: str, references: TurnReferences) -> str:
+def _project_heading(project_id: str, title: str, references: ChatReferences) -> str:
     return f"{project_label(project_id, references)} {title}" if project_id else title
 
 
-def _index_line(each: NoteBrief, references: TurnReferences) -> str:
+def _index_line(each: NoteBrief, references: ChatReferences) -> str:
     return (
         f"- [{references.notes.label_of(each.note_id)}] {each.title} ({each.created_at[:10]}, "
         f"{each.status}, 요약 {'있음' if each.has_summary else '없음'})"

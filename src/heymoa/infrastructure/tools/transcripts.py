@@ -8,8 +8,8 @@ from langchain_core.tools import BaseTool
 
 from heymoa.application.dto.turn_events import ToolTarget
 from heymoa.application.policies.chat import RenderingLimits
+from heymoa.application.services.chat_references import ChatReferences
 from heymoa.application.services.scoped_search import search_scope_first
-from heymoa.application.services.turn_references import TurnReferences
 from heymoa.infrastructure.observability.retrieval import record_channels
 from heymoa.infrastructure.rendering import transcripts
 from heymoa.infrastructure.runtime import AgentContext
@@ -66,7 +66,7 @@ def summarize_search(args: Mapping[str, Any]) -> str:
     return f'전사 검색 · "{query}"' if query else "전사 검색"
 
 
-def target_search(args: Mapping[str, Any], references: TurnReferences) -> ToolTarget | None:
+def target_search(args: Mapping[str, Any], references: ChatReferences) -> ToolTarget | None:
     query = to_one_line(args.get("query"))
     return ToolTarget(kind="query", title=query) if query else None
 

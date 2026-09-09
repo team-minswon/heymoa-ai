@@ -11,7 +11,7 @@ from collections.abc import Callable, Iterator
 from langchain_core.messages import AIMessage, ToolMessage
 
 from heymoa.application.dto.turn_events import ToolFinished, ToolStarted, ToolStatus
-from heymoa.application.services.turn_references import TurnReferences
+from heymoa.application.services.chat_references import ChatReferences
 from heymoa.infrastructure.tools.catalog import ToolCatalog
 from heymoa.infrastructure.tools.result import ToolResult
 
@@ -29,7 +29,7 @@ _UUID = re.compile(r"[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}
 
 class ToolCards:
     def __init__(
-        self, catalog: ToolCatalog, skips: Callable[[str], bool], references: TurnReferences
+        self, catalog: ToolCatalog, skips: Callable[[str], bool], references: ChatReferences
     ) -> None:
         """`skips`는 카드로 내지 않을 도구 이름을 가릅니다.
 

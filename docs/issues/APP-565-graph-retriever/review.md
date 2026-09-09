@@ -14,3 +14,17 @@ APP-563 계약 뒤 후속 PR 에서 회차를 이어 적는다.
 반려: 없음.
 후속(P3 아님, 기록만): tester 가 적어 둔 "관계 없는 시작 항목은 결과 `items` 에 남지 않는다"
 는 의도된 동작이고, 4단계 도구 출력에서 시작 항목을 요청 쪽에서 채워 보여야 한다.
+
+## 4~6단계 (후속 PR, base `pro-34` = `93dbdac3`)
+
+작성 Claude, 리뷰 Codex CLI(`codex review`, diff-first). 독립 tester 9건 추가·1건 삭제(`a8c9ae47`·`c36a2835`).
+
+| 회차 | HEAD | 범위 | 결과 | 남은 P1·P2 |
+|---|---|---|---|---|
+| 1 | `2ef236d1` | 전체(93dbdac3…HEAD) | P2 3건 — ① 번호표가 턴마다 초기화돼 이력의 `notes_read(note="N1")` 과 승인 재개가 다른 회의록을 가리킴 (`runtime.py`) ② 목록 이어 읽기 `after` 에 다른 프로젝트의 K 번호가 그대로 조회에 들어감 (`tools/project_knowledge.py`) ③ 렌더 예산에 잘린 그래프가 `partial=false`, 관계 0개인 빈 그래프도 성공 (`rendering/knowledge_graph.py`) | 3 |
+
+수용: 1회차 P2 셋 전부.
+① 번호표를 대화 단위로 — `ChatReferences.to_state/merge_state`, state 키 `REFERENCES`, `orchestrator/model` 이 지난 표를 깔고 통째로 다시 씀. checkpoint 를 따로 읽지 않고 노드가 받는 state 로 깔며, 직결 도구는 늘 이 노드 뒤에 돌아 같은 표를 봄.
+② `cursor.project_id != project_id` 면 HTTP 전 `INVALID_REQUEST`.
+③ 렌더가 관계를 뺐으면 `partial=true`, 하나도 못 실으면 `GRAPH_TOO_LARGE`.
+반려: 없음.

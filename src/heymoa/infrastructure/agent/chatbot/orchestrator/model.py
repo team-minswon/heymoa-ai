@@ -18,6 +18,7 @@ from heymoa.infrastructure.agent.chatbot.orchestrator.binding import Binding
 from heymoa.infrastructure.agent.chatbot.state import (
     MESSAGES,
     READ_NOTES,
+    REFERENCES,
     TURN_CONTENT,
     AgentState,
 )
@@ -41,6 +42,9 @@ def build_model_node(
 ) -> Node:
     async def call_model(state: AgentState, runtime: Runtime[AgentContext]) -> dict[str, Any]:
         metrics = runtime.context.metrics
+        # 지난 턴(과 승인 앞 조각)이 매긴 번호를 먼저 깝니다. 직결 도구는 늘 이 노드 뒤에
+        # 도니 여기서 깔면 도구도 같은 표를 봅니다. checkpoint 를 따로 읽지 않습니다.
+        runtime.context.references.merge_state(state.get(REFERENCES))
         with metrics.stage(CONTEXT_FETCH):
             # 둘이 서로를 안 기다립니다. 순차로 두면 왕복 하나가 TTFT에 그대로 붙습니다.
             prompt, sections = await asyncio.gather(
@@ -74,6 +78,8 @@ def build_model_node(
             # 갈래는 전부 여기로 돌아오므로 이 노드가 마지막입니다. 승인으로 조각나도
             # 앞 조각의 근거는 state 에, 이번 조각의 근거는 context 에 있습니다.
             READ_NOTES: {**state.get(READ_NOTES, {}), **runtime.context.read_notes},
+            # 번호표는 대화 단위입니다. 도구가 이 턴에 더한 번호까지 통째로 다시 씁니다.
+            REFERENCES: runtime.context.references.to_state(),
         }
 
     return call_model

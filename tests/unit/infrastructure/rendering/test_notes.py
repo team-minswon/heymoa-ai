@@ -21,7 +21,7 @@ from heymoa.application.dto.notes import (
 from heymoa.application.interfaces.context import ContextSource
 from heymoa.application.interfaces.transcript_search import RetrievedHit
 from heymoa.application.policies.retrieval import RetrievalChannel
-from heymoa.application.services.turn_references import TurnReferences
+from heymoa.application.services.chat_references import ChatReferences
 from heymoa.domain.value_objects.search import SearchHit
 from heymoa.infrastructure.agent.chatbot.tool_output import normalize_output
 from heymoa.infrastructure.rendering import notes, transcripts
@@ -49,9 +49,9 @@ def _note(snapshot: NoteSnapshot) -> str:
 def _scoped(
     snapshots: Sequence[NoteSnapshot],
     transcript_chars: int = RENDERING.scoped_transcript_chars,
-    references: TurnReferences | None = None,
+    references: ChatReferences | None = None,
 ) -> str:
-    return notes.scoped(snapshots, references or TurnReferences(), LIMIT, transcript_chars)
+    return notes.scoped(snapshots, references or ChatReferences(), LIMIT, transcript_chars)
 
 
 def long_summary(decision_chars: int) -> NoteSummary:
@@ -388,7 +388,7 @@ def test_범위_블록이_제목_옆에_번호를_단다() -> None:
     두 블록의 번호도 같습니다.
     """
     note = snapshot("0NOTE00000009")
-    references = TurnReferences()
+    references = ChatReferences()
 
     block = _scoped([note], references=references)
     listed = notes.index(workspace(brief("0NOTE00000009")), references)
@@ -399,7 +399,7 @@ def test_범위_블록이_제목_옆에_번호를_단다() -> None:
 
 def test_목록은_프로젝트에도_번호를_단다() -> None:
     """도구가 프로젝트를 번호로 받으므로 목록 소제목이 그 번호를 줍니다."""
-    references = TurnReferences()
+    references = ChatReferences()
 
     listed = notes.index(workspace(brief()), references)
 
@@ -419,25 +419,25 @@ def _summary_of(text: str) -> str:
 
 def test_목록에_노트_번호가_들어가고_id_는_안_보인다() -> None:
     """**모델이 다음 도구 호출에 쓸 값은 번호입니다.** id 는 옮겨 적다 틀리고 토큰만 씁니다."""
-    listed = notes.index(workspace(), TurnReferences())
+    listed = notes.index(workspace(), ChatReferences())
 
     assert "[N1]" in listed and "0NOTE00000001" not in listed
 
 
 def test_목록에_제목이_들어간다() -> None:
-    assert TITLE in notes.index(workspace(), TurnReferences())
+    assert TITLE in notes.index(workspace(), ChatReferences())
 
 
 def test_목록이_요약_유무를_알려준다() -> None:
     """요약이 없는 노트를 읽으라고 하면 도구 왕복 한 번을 헛씁니다."""
-    assert "요약 없음" in notes.index(workspace(brief(has_summary=False)), TurnReferences())
+    assert "요약 없음" in notes.index(workspace(brief(has_summary=False)), ChatReferences())
 
 
 def test_노트가_없으면_없다고_적는다() -> None:
     """빈 문자열이면 모델이 조회가 실패한 것으로 읽습니다."""
     empty = WorkspaceNotes(workspace_id="01JWORKSPACE1", notes=())
 
-    assert notes.index(empty, TurnReferences()) == notes.EMPTY_INDEX
+    assert notes.index(empty, ChatReferences()) == notes.EMPTY_INDEX
 
 
 def test_검색_결과의_회의록도_목록과_같은_번호를_받는다() -> None:
@@ -446,7 +446,7 @@ def test_검색_결과의_회의록도_목록과_같은_번호를_받는다() ->
     모델은 그것을 다른 회의록으로 읽고, 도구에 넘긴 번호는 엉뚱한 노트를 엽니다.
     번호가 하나여야 하는 것은 한 턴의 표가 하나이기 때문입니다.
     """
-    references = TurnReferences()
+    references = ChatReferences()
     second = "0NOTE00000002"
 
     listed = notes.index(workspace(brief("0NOTE00000001"), brief(second)), references)

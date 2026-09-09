@@ -13,7 +13,7 @@ from pydantic import Field
 
 from heymoa.application.dto.credentials import ToolCredentials
 from heymoa.application.interfaces.context import ContextSource
-from heymoa.application.services.turn_references import TurnReferences
+from heymoa.application.services.chat_references import ChatReferences
 from heymoa.domain.entities.chat import ChatTurn
 from heymoa.infrastructure.observability import TurnMetrics
 
@@ -42,10 +42,12 @@ class AgentContext:
     여기 있습니다. 판정 범위가 이 턴인 것이 그 자체로 규칙입니다.
     """
 
-    references: TurnReferences = field(default_factory=TurnReferences)
-    """이 턴의 번호표입니다. 리트리버와 도구가 번호를 매기고 도구가 되돌립니다.
+    references: ChatReferences = field(default_factory=ChatReferences)
+    """대화의 번호표입니다. 리트리버와 도구가 번호를 매기고 도구가 되돌립니다.
 
-    턴마다 새로 시작합니다 -- 번호는 이번 프롬프트에 실린 순서라 다음 턴에는 뜻이 없습니다.
+    객체는 턴마다 새로 만들지만 내용은 대화 단위입니다 -- `orchestrator/model` 이 state 의
+    지난 번호를 먼저 깔고 끝에 통째로 다시 씁니다. 안 그러면 이력의 `N1` 이 다른 회의록을
+    가리킵니다.
     """
 
     read_notes: dict[str, str] = field(default_factory=dict)

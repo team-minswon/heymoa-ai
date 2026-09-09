@@ -132,7 +132,7 @@
 ### 4k. 번호표와 매퍼 — 모델은 번호만 옮기고 코드가 id 로 되돌린다
 
 - 왜: 채팅만 TSID 를 프롬프트에 그대로 실어 모델이 13자를 옮겨 적었고, 한 글자를 틀리면 서버 404 로 한 왕복 뒤에야 드러났다. 실시간·분석은 이미 번호로 답하는데 그 `enumerate(…, 1)`·`items[number-1]` 이 다섯 자리에 따로 있었다(사용자 결정: 매퍼 모듈화)
-- 바꾸는 것: `application/identifiers/ordinals.py` 의 `OrdinalTable`(번호 매기기·되돌리기·접두사·관대한 파싱) 하나로 실시간 `ModelInput`, 회의·프로젝트 분석 DTO 의 `*_numbers`, 전사·원장 렌더를 옮긴다. 채팅은 턴마다 `TurnReferences`(N 회의록·P 프로젝트·K 승인 항목·R 관계·E 근거)를 `AgentContext` 가 들고, 렌더가 번호를 매기며 도구 다섯이 번호를 받아 id·revision·approval_version 을 표에서 꺼낸다. 표 밖 번호는 서버에 묻지 않고 `UNKNOWN_*` 로 끝난다. 도구 카드 target 은 표로 id 를 되돌린다
+- 바꾸는 것: `application/identifiers/ordinals.py` 의 `OrdinalTable`(번호 매기기·되돌리기·접두사·관대한 파싱) 하나로 실시간 `ModelInput`, 회의·프로젝트 분석 DTO 의 `*_numbers`, 전사·원장 렌더를 옮긴다. 채팅은 대화 단위 `ChatReferences`(N 회의록·P 프로젝트·K 승인 항목·R 관계·E 근거)를 `AgentContext` 가 들고 checkpoint state 로 이어 받으며(리뷰 1회차 P2 — 턴마다 다시 매기면 이력의 번호가 다른 회의록을 가리킴), 렌더가 번호를 매기며 도구 다섯이 번호를 받아 id·revision·approval_version 을 표에서 꺼낸다. 표 밖 번호는 서버에 묻지 않고 `UNKNOWN_*` 로 끝난다. 도구 카드 target 은 표로 id 를 되돌린다
 - 검증: `OrdinalTable` 단위, 렌더·도구·리트리버·스트림 단위, 통합(채팅 셋), 챗봇 eval 전체
 - 되돌리기: revert. 도구 인자 이름(`note`·`project`·`item`·`start`)이 바뀌므로 Langfuse 운영 프롬프트가 옛 이름을 적고 있으면 같이 되돌린다
 

@@ -14,7 +14,7 @@ from heymoa.application.dto.turn_events import ToolTarget
 from heymoa.application.interfaces.knowledge_graph import GraphTraverser
 from heymoa.application.interfaces.project_knowledge import ProjectKnowledge
 from heymoa.application.interfaces.transcript_search import TranscriptSearch
-from heymoa.application.services.turn_references import TurnReferences
+from heymoa.application.services.chat_references import ChatReferences
 from heymoa.infrastructure.external.http import Transport
 from heymoa.infrastructure.tools.spec import ToolSpec
 
@@ -76,7 +76,7 @@ class ToolCatalog:
         except Exception:
             return None
 
-    def target(self, model_name: str, args: Any, references: TurnReferences) -> ToolTarget | None:
+    def target(self, model_name: str, args: Any, references: ChatReferences) -> ToolTarget | None:
         """카드가 가리키는 곳입니다. [summarize]와 같은 이유로 예외를 통째로 잡습니다."""
         spec = self._by_model_name.get(model_name)
         if spec is None or not isinstance(args, dict):

@@ -18,7 +18,7 @@ from heymoa.application.dto.turn_events import (
     ToolTarget,
     TurnEvent,
 )
-from heymoa.application.services.turn_references import TurnReferences
+from heymoa.application.services.chat_references import ChatReferences
 from heymoa.infrastructure.agent.chatbot.branches import refusal
 from heymoa.infrastructure.agent.chatbot.state import MESSAGES, AgentState
 from heymoa.infrastructure.agent.chatbot.stream.events import GraphEvents
@@ -39,13 +39,13 @@ UUID = "d64901ac-1111-4a2b-8c3d-000000000001"
 ROOT: tuple[str, ...] = ()
 
 
-def _events(skips: tuple[str, ...] = (), references: TurnReferences | None = None) -> GraphEvents:
+def _events(skips: tuple[str, ...] = (), references: ChatReferences | None = None) -> GraphEvents:
     return GraphEvents(
         default_catalog(RENDERING),
         ROLES,
         lambda name: name in skips,
         RENDERING.narration_chars,
-        references or TurnReferences(),
+        references or ChatReferences(),
     )
 
 
@@ -392,7 +392,7 @@ def test_한_건도_못_찾은_것도_말한다() -> None:
     assert cast(ToolFinished, found[0]).summary == "Linear 팀 목록 · 0건"
 
 
-def _started_note(note: str, references: TurnReferences) -> ToolStarted:
+def _started_note(note: str, references: ChatReferences) -> ToolStarted:
     message = AIMessage(
         content="", tool_calls=[{"name": "notes_read", "id": "c1", "args": {"note": note}}]
     )
@@ -404,7 +404,7 @@ def _started_note(note: str, references: TurnReferences) -> ToolStarted:
 
 def test_회의록_칩은_번호가_아니라_id_를_가리킨다() -> None:
     """모델은 번호로 부르고 web 은 id 로 그 회의록을 엽니다. 번호를 그대로 실으면 칩이 안 열립니다."""
-    references = TurnReferences()
+    references = ChatReferences()
     references.notes.label_of("0NOTE00000007")
 
     assert _started_note("N1", references).target == ToolTarget(kind="note", id="0NOTE00000007")
@@ -412,6 +412,6 @@ def test_회의록_칩은_번호가_아니라_id_를_가리킨다() -> None:
 
 def test_표에_없는_번호로_불러도_칩만_비고_시작은_나간다() -> None:
     """모델이 지어낸 번호에 스트림이 죽으면 그 턴 전체가 사라집니다. 도구가 실패로 답합니다."""
-    started = _started_note("N9", TurnReferences())
+    started = _started_note("N9", ChatReferences())
 
     assert (started.target, started.tool) == (None, "notes.read")

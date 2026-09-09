@@ -20,7 +20,7 @@ from heymoa.application.identifiers.tsid import Tsid
 from heymoa.application.interfaces.transcript_search import RetrievedHit, TranscriptSearch
 from heymoa.application.policies.chat import ContextKind
 from heymoa.application.policies.retrieval import RetrievalChannel
-from heymoa.application.services.turn_references import KnowledgeHandle
+from heymoa.application.services.chat_references import KnowledgeHandle
 from heymoa.domain.exceptions import SearchUnavailableError
 from heymoa.domain.value_objects.proposal import ProposalKind
 from heymoa.domain.value_objects.search import NoteScope, SearchHit

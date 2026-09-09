@@ -18,7 +18,7 @@ from heymoa.application.dto.project_knowledge import (
     KnowledgeRelation,
 )
 from heymoa.application.identifiers.tsid import Tsid
-from heymoa.application.services.turn_references import KnowledgeHandle, TurnReferences
+from heymoa.application.services.chat_references import ChatReferences, KnowledgeHandle
 from heymoa.domain.value_objects.proposal import ProposalKind
 from heymoa.infrastructure.rendering import notes
 from heymoa.infrastructure.rendering.project_knowledge import (
@@ -32,12 +32,12 @@ from tests.factories.notes import brief, workspace
 PROJECT = "0HZX2K7M9Q4AE"
 
 
-def _items(value: KnowledgeItems, limit: int, references: TurnReferences | None = None) -> str:
-    return render_items(value, PROJECT, limit, references or TurnReferences())
+def _items(value: KnowledgeItems, limit: int, references: ChatReferences | None = None) -> str:
+    return render_items(value, PROJECT, limit, references or ChatReferences())
 
 
 def _item(value: KnowledgeItem, limit: int) -> str:
-    return render_item(value, PROJECT, limit, TurnReferences())
+    return render_item(value, PROJECT, limit, ChatReferences())
 
 
 def item(number: int, content: str = "승인한 내용") -> ApprovedItem:
@@ -56,7 +56,7 @@ def item(number: int, content: str = "승인한 내용") -> ApprovedItem:
 def test_잘린_목록은_실제_보여준_마지막_번호로_이어집니다() -> None:
     values = tuple(item(i) for i in range(1, 5))
     result = KnowledgeItems(7, KnowledgeEntries(values, False, None))
-    references = TurnReferences()
+    references = ChatReferences()
     full = _items(result, 10000, references)
     body = json.loads(_items(result, len(full) - 1, references))
     assert len(body["items"]["items"]) == 3
@@ -134,7 +134,7 @@ def test_양쪽_상세_페이지를_줄여도_각각_마지막_표시_ID에서_�
 def test_색인은_번호_kind_내용을_한_줄에_싣고_다음_페이지를_알린다() -> None:
     """revision 과 승인 버전은 모델이 판단할 값이 아니라 표에 숨고, 모델은 번호만 옮깁니다."""
     value = KnowledgeItems(7, KnowledgeEntries((item(1),), True, Tsid(1)))
-    references = TurnReferences()
+    references = ChatReferences()
 
     text = index(PROJECT, value, references)
 
@@ -146,7 +146,7 @@ def test_색인은_번호_kind_내용을_한_줄에_싣고_다음_페이지를_�
 
 
 def test_빈_승인본은_없다고_말하고_실패는_못_읽었다고_말한다() -> None:
-    references = TurnReferences()
+    references = ChatReferences()
     empty = index(PROJECT, KnowledgeItems(7, KnowledgeEntries((), False, None)), references)
     failed = index_unavailable(PROJECT, KnowledgeReadFailure.ACCESS_DENIED, references)
 
@@ -168,7 +168,7 @@ def test_예산에_밀려_뺀_건수를_관측에_남긴다(caplog: pytest.LogCa
 def test_승인_근거의_회의록도_노트_목록과_같은_번호를_받는다() -> None:
     """근거의 `note_id` 는 `Tsid` 이고 목록은 문자열입니다. 표기를 안 맞추면 같은 회의록이
     목록에서는 `N2`, 근거에서는 새 번호로 실려 모델이 둘을 다른 회의로 읽습니다."""
-    references = TurnReferences()
+    references = ChatReferences()
     note_id = str(Tsid(2))
     evidence = ApprovedEvidence(Tsid(1), Tsid(2), Tsid(3), "배포는 목요일에 합니다")
     value = KnowledgeItem(3, item(9), None, KnowledgeEntries((evidence,), False, None))

@@ -22,7 +22,7 @@ from heymoa.domain.entities.chat import ChatTurn
 from heymoa.infrastructure.agent.chatbot.context.retrievers.base import Retriever
 from heymoa.infrastructure.agent.chatbot.orchestrator.binding import Binding
 from heymoa.infrastructure.agent.chatbot.orchestrator.model import build_model_node
-from heymoa.infrastructure.agent.chatbot.state import MESSAGES
+from heymoa.infrastructure.agent.chatbot.state import MESSAGES, REFERENCES
 from heymoa.infrastructure.llm.prompts import StaticPrompts
 from heymoa.infrastructure.llm.template import Sections
 from heymoa.infrastructure.observability import CHAT, TurnMetrics
@@ -113,3 +113,33 @@ async def test_검색_블록이_이력_앞에_선다() -> None:
     `docs/issues/APP-520-gateway-cutover/report.md` 에 있습니다.
     """
     assert (await _sent([HumanMessage("질문")])) == [INSTRUCTION, BLOCK, "질문"]
+
+
+class _Numbering(Retriever):
+    """리트리버가 이번 턴에 새 회의록을 실으며 번호를 매기는 것을 흉내 냅니다."""
+
+    async def build_sections(self, context: AgentContext) -> Sections:
+        return {"notes": context.references.notes.label_of("n-new")}
+
+
+async def test_지난_턴의_번호표를_깔고_이번_턴의_표를_다시_쓴다() -> None:
+    """번호가 턴마다 다시 매겨지면 이력의 `notes_read(note="N1")` 이 다른 회의록을 가리킵니다."""
+    profile = _profile()
+    node = build_model_node(
+        profile,
+        _Capturing(),  # type: ignore[arg-type]
+        StaticPrompts({PROMPT: INSTRUCTION}),
+        Binding(profile, []),
+        _Numbering(),
+        profile.limits.history,
+    )
+    runtime = _runtime()
+
+    written = await node(
+        {MESSAGES: [HumanMessage("질문")], REFERENCES: {"notes": ["n-old"]}}, runtime
+    )
+
+    assert (runtime.context.references.notes.label_of("n-old"), written[REFERENCES]["notes"]) == (
+        "N1",
+        ["n-old", "n-new"],
+    )

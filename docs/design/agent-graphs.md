@@ -194,7 +194,7 @@ profile당 그래프 하나이고 첫 턴에 컴파일한다. 지금은 profile 
 
 리트리버는 근거를 **섹션**으로 내고(`scope`·`projects`·`notes`·`knowledge`·`searched`), 프롬프트가
 `{{scope}}` 같은 슬롯으로 자리를 정한다(`llm/template.py`). 회의록·프로젝트·승인 항목은 id 가
-아니라 턴 번호표(`N3`·`P1`·`K7`, `TurnReferences`)로 보이고 도구가 번호를 id 로 되돌린다.
+아니라 대화 번호표(`N3`·`P1`·`K7`, `ChatReferences`, checkpoint state 에 남는다)로 보이고 도구가 번호를 id 로 되돌린다.
 
 `Binding.visible()`이 **연동 안 된 provider의 handoff를 아예 안 보여준다.** 없는 것을 부르고
 실패하는 것보다 낫고, 연동은 대화 중에 안 바뀌므로 프롬프트 캐시는 대화 단위로 유지된다.

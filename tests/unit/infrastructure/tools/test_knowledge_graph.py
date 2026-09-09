@@ -15,8 +15,8 @@ from heymoa.application.dto.project_knowledge import (
 from heymoa.application.interfaces.project_knowledge import ProjectKnowledge
 from heymoa.application.interfaces.transcript_search import TranscriptSearch
 from heymoa.application.policies.knowledge_graph import KnowledgeGraphPolicy
+from heymoa.application.services.chat_references import KnowledgeHandle
 from heymoa.application.services.knowledge_graph import GraphRetriever
-from heymoa.application.services.turn_references import KnowledgeHandle
 from heymoa.infrastructure.runtime import AgentContext
 from heymoa.infrastructure.tools.catalog import ToolDeps
 from heymoa.infrastructure.tools.knowledge_graph import build_traverse

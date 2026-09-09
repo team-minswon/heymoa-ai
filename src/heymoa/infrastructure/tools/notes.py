@@ -8,7 +8,7 @@ from langchain_core.tools import BaseTool
 
 from heymoa.application.dto.turn_events import ToolTarget
 from heymoa.application.policies.chat import RenderingLimits
-from heymoa.application.services.turn_references import TurnReferences
+from heymoa.application.services.chat_references import ChatReferences
 from heymoa.infrastructure.rendering import notes
 from heymoa.infrastructure.runtime import AgentContext
 from heymoa.infrastructure.tools.catalog import ToolDeps
@@ -61,7 +61,7 @@ def summarize_read(args: Mapping[str, Any]) -> str:
     return "회의록 읽기"
 
 
-def target_read(args: Mapping[str, Any], references: TurnReferences) -> ToolTarget | None:
+def target_read(args: Mapping[str, Any], references: ChatReferences) -> ToolTarget | None:
     """번호를 id 로 되돌려 칩을 그립니다. 제목은 아직 모릅니다 -- 도구가 돌기 전이라 스냅숏이 없습니다."""
     note_id = references.notes.item_at(args.get("note"))
     return ToolTarget(kind="note", id=note_id) if note_id else None

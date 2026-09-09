@@ -23,7 +23,7 @@ from heymoa.application.dto.project_knowledge import (
     KnowledgeReadFailure,
     KnowledgeRelation,
 )
-from heymoa.application.services.turn_references import KnowledgeHandle, TurnReferences
+from heymoa.application.services.chat_references import ChatReferences, KnowledgeHandle
 from heymoa.infrastructure.observability.project_knowledge import record_clipped
 from heymoa.infrastructure.rendering.notes import project_label
 
@@ -41,7 +41,7 @@ __all__ = [
 EMPTY_KNOWLEDGE = "(승인된 항목이 아직 없습니다)"
 
 
-def index(project_id: str, value: KnowledgeItems, references: TurnReferences) -> str:
+def index(project_id: str, value: KnowledgeItems, references: ChatReferences) -> str:
     """선택 프로젝트의 현재 승인 항목을 한 줄씩 싣습니다. 턴 앞에 코드가 넣는 근거입니다."""
     lines = [
         f"- [{_label(item.reference, project_id, value.approval_version, references)}] "
@@ -62,7 +62,7 @@ def index(project_id: str, value: KnowledgeItems, references: TurnReferences) ->
 
 
 def index_unavailable(
-    project_id: str, code: KnowledgeReadFailure, references: TurnReferences
+    project_id: str, code: KnowledgeReadFailure, references: ChatReferences
 ) -> str:
     """읽기 실패를 빈 목록으로 숨기지 않습니다. 모델이 '없다' 와 '못 읽었다' 를 가르게 합니다."""
     return (
@@ -72,7 +72,7 @@ def index_unavailable(
 
 
 def render_items(
-    value: KnowledgeItems, project_id: str, limit: int, references: TurnReferences
+    value: KnowledgeItems, project_id: str, limit: int, references: ChatReferences
 ) -> str:
     for count in range(len(value.page.items), -1, -1):
         if count == 0 and value.page.items:
@@ -93,7 +93,7 @@ def render_items(
 
 
 def render_item(
-    value: KnowledgeItem, project_id: str, limit: int, references: TurnReferences
+    value: KnowledgeItem, project_id: str, limit: int, references: ChatReferences
 ) -> str:
     relations = len(value.relations.items) if value.relations else 0
     evidence = len(value.evidence.items) if value.evidence else 0
@@ -138,7 +138,7 @@ def render_summary(value: KnowledgeSummary, limit: int) -> str:
 
 
 def render_unit(
-    item: ApprovedItem, project_id: str, approval_version: int, references: TurnReferences
+    item: ApprovedItem, project_id: str, approval_version: int, references: ChatReferences
 ) -> dict[str, object]:
     """승인 항목 하나입니다. 목록·상세·탐색이 같은 모양을 씁니다."""
     return {
@@ -157,7 +157,7 @@ def render_relation(
     relation: ApprovedRelation,
     project_id: str,
     approval_version: int,
-    references: TurnReferences,
+    references: ChatReferences,
     current: bool = True,
 ) -> dict[str, object]:
     """관계 하나입니다. 양 끝점은 항목 번호라 모델이 그대로 상세·탐색에 넘길 수 있습니다."""
@@ -174,7 +174,7 @@ def render_relation(
     }
 
 
-def _evidence(value: ApprovedEvidence, references: TurnReferences) -> dict[str, object]:
+def _evidence(value: ApprovedEvidence, references: ChatReferences) -> dict[str, object]:
     return {
         "number": references.evidence.label_of(value.id),
         "note": references.notes.label_of(str(value.note_id)),
@@ -190,7 +190,7 @@ def _dropped(
 
 
 def _label(
-    reference: ApprovedReference, project_id: str, approval_version: int, references: TurnReferences
+    reference: ApprovedReference, project_id: str, approval_version: int, references: ChatReferences
 ) -> str:
     return references.items.label_of(KnowledgeHandle(project_id, approval_version, reference))
 

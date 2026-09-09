@@ -17,7 +17,7 @@ from heymoa.application.identifiers.ordinals import OrdinalTable
 from heymoa.application.identifiers.tsid import Tsid, parse_tsid
 from heymoa.application.interfaces.project_knowledge import ProjectKnowledge
 from heymoa.application.policies.chat import RenderingLimits
-from heymoa.application.services.turn_references import KnowledgeHandle
+from heymoa.application.services.chat_references import KnowledgeHandle
 from heymoa.infrastructure.rendering.project_knowledge import (
     render_item,
     render_items,
@@ -63,6 +63,8 @@ def build_list(deps: ToolDeps, limits: RenderingLimits) -> BaseTool:
             project_id = require_project(context, project)
             reader, project_tsid = reader_for(context, project_id)
             cursor = _cursor(context.references.items, after)
+            if cursor is not None and cursor.project_id != project_id:
+                raise ValueError("이어 읽을 항목이 다른 프로젝트의 것입니다")
             query = KnowledgeItemsRead(
                 project_tsid,
                 cursor.approval_version if cursor else None,

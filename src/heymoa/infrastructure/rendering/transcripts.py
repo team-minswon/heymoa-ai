@@ -4,7 +4,7 @@ from typing import NamedTuple
 
 from heymoa.application.identifiers.ordinals import OrdinalTable
 from heymoa.application.interfaces.transcript_search import RetrievedHit
-from heymoa.application.services.turn_references import TurnReferences
+from heymoa.application.services.chat_references import ChatReferences
 from heymoa.domain.entities.transcript import Transcript, TranscriptSegment
 
 __all__ = ["NOTHING_FOUND", "Rendered", "hits", "markdown"]
@@ -12,7 +12,7 @@ __all__ = ["NOTHING_FOUND", "Rendered", "hits", "markdown"]
 NOTHING_FOUND = "찾은 것이 없습니다. 다른 말로 다시 찾아보거나 노트를 직접 읽어 보세요."
 
 
-def hits(found: list[RetrievedHit], references: TurnReferences) -> str:
+def hits(found: list[RetrievedHit], references: ChatReferences) -> str:
     """회의록 번호를 같이 씁니다. 모델이 그 번호로 노트를 통째로 읽을 수 있어야 합니다."""
     if not found:
         return NOTHING_FOUND
