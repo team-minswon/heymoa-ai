@@ -9,6 +9,7 @@ from heymoa.infrastructure.container.lanes import build_analysis_running, build_
 from heymoa.infrastructure.llm.prompts import StaticPrompts
 from heymoa.infrastructure.policies.loading import load_policies
 from tests.doubles.assembly import _FixedRegistry
+from tests.factories.policies import POOL
 from tests.integration import test_meeting_analysis_runs as storage
 
 factory = storage.factory
@@ -42,7 +43,7 @@ async def test_실제_조립은_빈_회의를_보관하고_동일_결과를_재�
             _FixedRegistry(None),
             StaticPrompts(policies.prompt_fallbacks),
             list,
-            build_analysis_running(factory.kw["bind"], policies.database),
+            build_analysis_running(factory.kw["bind"], policies.database, capacity=POOL.capacity),
         )
         assert (await service.accept(request)).status is MeetingRunStatus.ACCEPTED
         terminal = await service.execute(request)

@@ -13,7 +13,7 @@ from sqlalchemy.ext.asyncio import (
 )
 from sqlalchemy.orm import DeclarativeBase
 
-from heymoa.application.policies.runtime import DatabasePolicy
+from heymoa.infrastructure.config.settings import DatabaseSettings
 
 __all__ = ["Base", "create_engine", "create_session_factory", "psycopg_url"]
 
@@ -22,7 +22,7 @@ class Base(DeclarativeBase):
     """자체 테이블의 공통 조상입니다. checkpoint 테이블은 checkpointer가 직접 만듭니다."""
 
 
-def create_engine(url: str, pool: DatabasePolicy, *, echo: bool = False) -> AsyncEngine:
+def create_engine(url: str, pool: DatabaseSettings, *, echo: bool = False) -> AsyncEngine:
     """커넥션을 즉시 열지 않습니다. 기동이 DB 상태에 안 묶입니다.
 
     풀 크기를 정책에서 받습니다. 실시간 lane 의 동시 실행 상한이 이 값에서 나오는데,
@@ -34,6 +34,7 @@ def create_engine(url: str, pool: DatabasePolicy, *, echo: bool = False) -> Asyn
         pool_pre_ping=True,
         pool_size=pool.pool_size,
         max_overflow=pool.max_overflow,
+        pool_timeout=pool.pool_timeout_seconds,
     )
 
 

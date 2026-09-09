@@ -9,6 +9,7 @@ from typing import Any
 from heymoa.application.policies.chat import ChatPolicy
 from heymoa.application.policies.sections import AnalysisLimits, AnalysisPolicy, SectionPolicy
 from heymoa.domain.entities.analysis import MAX_EVIDENCE
+from heymoa.infrastructure.config.settings import DatabaseSettings
 from heymoa.infrastructure.external.http import Transport
 from heymoa.infrastructure.policies.loading import load_policies
 
@@ -95,7 +96,7 @@ def profile(**overrides: object) -> dict[str, object]:
     }
 
 
-POOL = load_policies().database
+POOL = DatabaseSettings()
 """배포와 같은 커넥션 풀입니다. 테스트가 풀 크기를 따로 정하면 실제와 다른 조건이 됩니다."""
 
 MAX_CONTEXT_SEGMENTS = load_policies().live.max_context_segments

@@ -11,13 +11,14 @@ from typing import Any
 
 from psycopg_pool import AsyncConnectionPool
 
+from heymoa.infrastructure.config.settings import DatabaseSettings
 from heymoa.infrastructure.persistence.checkpoints import create_checkpoint_pool
 
 URL = "postgresql+psycopg://u:p@localhost/db"
 
 
 def _pool() -> AsyncConnectionPool[Any]:
-    return create_checkpoint_pool(URL)
+    return create_checkpoint_pool(URL, DatabaseSettings())
 
 
 def _kwargs() -> dict[str, Any]:

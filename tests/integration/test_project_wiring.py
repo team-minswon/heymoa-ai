@@ -8,6 +8,7 @@ from heymoa.infrastructure.container.lanes import build_analysis_running, build_
 from heymoa.infrastructure.llm.prompts import StaticPrompts
 from heymoa.infrastructure.policies.loading import load_policies
 from tests.doubles.assembly import _FixedRegistry
+from tests.factories.policies import POOL
 from tests.integration import test_project_analysis_runs as storage
 from tests.unit.infrastructure.agent.meeting_analysis.test_meeting_model import Model
 
@@ -38,7 +39,7 @@ async def test_실제_조립의_요약_모델_출력을_PG에_보관하고_같�
             _FixedRegistry(model),
             StaticPrompts(policies.prompt_fallbacks),
             list,
-            build_analysis_running(factory.kw["bind"], policies.database),
+            build_analysis_running(factory.kw["bind"], policies.database, capacity=POOL.capacity),
         )
         first = await service.execute(job.request)
         second = await service.execute(job.request)

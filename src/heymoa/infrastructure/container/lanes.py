@@ -90,6 +90,8 @@ def live_dispatch(
     server: httpx.AsyncClient,
     classifier: ContextClassifier,
     tokenizer: TiktokenCodec,
+    *,
+    database_capacity: int,
 ) -> LiveDispatchWorker:
     lane = policies.lane
     remote = HttpLiveClient(server, policies.live.max_context_segments)
@@ -104,7 +106,7 @@ def live_dispatch(
         PgSingleFlight(engine),
         PgTranscriptUnits(session_factory),
         lane=lane,
-        max_concurrency=_live_concurrency(lane, policies.database),
+        max_concurrency=_live_concurrency(lane, policies.database, database_capacity),
     )
     return LiveDispatchWorker(
         service,
@@ -196,7 +198,7 @@ def build_analysis(
     )
 
 
-def _live_concurrency(lane: LiveLanePolicy, pool: DatabasePolicy) -> int:
+def _live_concurrency(lane: LiveLanePolicy, pool: DatabasePolicy, capacity: int) -> int:
     """**설정이 풀의 몫보다 크면 상한이 아무것도 안 막습니다.**
 
     회의들이 lock 으로 풀을 다 먹고, 그 다음 원장 쓰기가 커넥션을 기다리는데 그 쓰기가
@@ -206,14 +208,14 @@ def _live_concurrency(lane: LiveLanePolicy, pool: DatabasePolicy) -> int:
     limiter 에서 영원히 기다려 tick 이 끝나지 않습니다. 풀이 회의 하나도 못 감당하는
     것은 풀 설정의 문제이고, 그쪽은 커넥션 대기로 드러납니다.
     """
-    safe = max(1, pool.capacity // pool.live_pool_share)
+    safe = max(1, capacity // pool.live_pool_share)
     if lane.max_concurrency <= safe:
         return lane.max_concurrency
     logger.warning(
         "실시간 동시 실행 상한을 커넥션 풀에 맞춰 낮춥니다: configured=%d capped=%d pool=%d",
         lane.max_concurrency,
         safe,
-        pool.capacity,
+        capacity,
     )
     return safe
 
@@ -266,11 +268,13 @@ def build_project_analysis(
     )
 
 
-def build_analysis_running(engine: AsyncEngine, pool: DatabasePolicy) -> SingleFlight:
-    if pool.capacity < 2:
+def build_analysis_running(
+    engine: AsyncEngine, pool: DatabasePolicy, *, capacity: int
+) -> SingleFlight:
+    if capacity < 2:
         raise ValueError("분석 잠금과 상태 저장에는 DB 연결이 최소 두 개 필요합니다")
     return LimitedSingleFlight(
         PgSingleFlight(engine),
-        max(1, pool.capacity // pool.analysis_pool_share),
+        max(1, capacity // pool.analysis_pool_share),
         AnalysisCapacityObserver().report_claim,
     )

@@ -118,8 +118,27 @@ async def container(
     policy = policies or load_policies(resolved.runtime.policy_manifest_path)
     # 로그 설정은 여기서 하지 않습니다. 이 함수는 lifespan에서 열리는데 그때는 uvicorn이
     # 이미 기동 로그를 찍었습니다. 진입점이 import 시점에 겁니다 (`presentation/app.py`).
-    engine = create_engine(resolved.database.url, policy.database, echo=resolved.database.echo)
-    pool = create_checkpoint_pool(resolved.database.url)
+    engine = create_engine(resolved.database.url, resolved.database, echo=resolved.database.echo)
+    pool = create_checkpoint_pool(resolved.database.url, resolved.database)
+    logger.info(
+        "DB 풀 설정: sql_size=%d sql_overflow=%d sql_timeout_seconds=%s "
+        "checkpoint_min=%d checkpoint_max=%d checkpoint_timeout_seconds=%s",
+        resolved.database.pool_size,
+        resolved.database.max_overflow,
+        resolved.database.pool_timeout_seconds,
+        resolved.database.checkpoint_pool_min_size,
+        resolved.database.checkpoint_pool_max_size,
+        resolved.database.checkpoint_pool_timeout_seconds,
+    )
+    logger.info(
+        "checkpoint 연결 설정: keepalives=%s idle_seconds=%d interval_seconds=%d "
+        "count=%d tcp_user_timeout_ms=%d",
+        resolved.database.checkpoint_keepalives,
+        resolved.database.checkpoint_keepalives_idle_seconds,
+        resolved.database.checkpoint_keepalives_interval_seconds,
+        resolved.database.checkpoint_keepalives_count,
+        resolved.database.checkpoint_tcp_user_timeout_ms,
+    )
     server = build_server_client(resolved.server)
     stream = _build_valkey(resolved.stream)
     fallbacks = policy.prompt_fallbacks
@@ -140,7 +159,14 @@ async def container(
         )
         worker = _start_live_dispatch(
             resolved.runtime,
-            lambda: live_dispatch(policy, engine, server, assembled.context_classifier, tokenizer),
+            lambda: live_dispatch(
+                policy,
+                engine,
+                server,
+                assembled.context_classifier,
+                tokenizer,
+                database_capacity=resolved.database.capacity,
+            ),
         )
         feed = _start_live_dispatch(
             resolved.runtime, lambda: proposal_changes(resolved, policy, engine, server)
@@ -246,7 +272,9 @@ def _assemble(
     index = build_index(settings, policies, engine)
     # 하나를 만들어 둘에 같이 넘깁니다. Langfuse 연결이 한 벌이어야 합니다.
     tracing = observability.build_callback_factory(settings.observability)
-    analysis_running = build_analysis_running(engine, policies.database)
+    analysis_running = build_analysis_running(
+        engine, policies.database, capacity=settings.database.capacity
+    )
     return Container(
         settings=settings,
         analyze=build_analysis(settings, policies, engine, server, models, prompts, index, tracing),

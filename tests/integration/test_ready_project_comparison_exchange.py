@@ -16,6 +16,7 @@ from heymoa.infrastructure.persistence.live.rows import (
 from heymoa.infrastructure.policies.loading import load_policies
 from tests.doubles.app import app_with
 from tests.doubles.assembly import _FixedRegistry
+from tests.factories.policies import POOL
 from tests.integration import test_project_analysis_runs as storage
 from tests.integration.test_project_summary_exchange import CountedModel
 
@@ -116,7 +117,7 @@ async def test_준비된_서버_원문에서_재언급_관계와_근거_추가�
             _FixedRegistry(model),
             StaticPrompts(policies.prompt_fallbacks),
             list,
-            build_analysis_running(engine, policies.database),
+            build_analysis_running(engine, policies.database, capacity=POOL.capacity),
         )
         app = app_with(project_analysis=service, origins=("http://localhost:8080",))
         async with httpx.AsyncClient(

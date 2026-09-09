@@ -133,7 +133,7 @@ async def assembled(
     턴 스트림은 대역이 아닙니다 — server 가 읽는 모양이 계약이라 실제 Valkey 에 씁니다.
     """
     engine = create_engine(database_url, POOL)
-    pool = create_checkpoint_pool(database_url)
+    pool = create_checkpoint_pool(database_url, POOL)
     stream = valkey.Redis.from_url(valkey_url, decode_responses=True)
     client = httpx.AsyncClient(
         base_url=SERVER_ORIGIN,
@@ -198,7 +198,9 @@ def _services(
     indexing = TranscriptIndexingService(
         store, TiktokenMeasure(EMBEDDING.model), INDEXING.max_chunk_size
     )
-    analysis_running = build_analysis_running(engine, load_policies().database)
+    analysis_running = build_analysis_running(
+        engine, load_policies().database, capacity=POOL.capacity
+    )
     return Services(
         analyze=TranscriptAnalysisService(
             analyzer or LangGraphAnalyzer(load_policies().analysis, models, prompts),
