@@ -34,6 +34,7 @@ from heymoa.infrastructure.llm.prompts import (
 from heymoa.infrastructure.llm.registry import ModelRegistry
 from heymoa.infrastructure.llm.tokenizer import TiktokenCodec
 from heymoa.infrastructure.observability.live_dispatch import LiveDispatchObserver
+from heymoa.infrastructure.observability.project_analysis import ProjectAnalysisObserver
 from heymoa.infrastructure.observability.proposal_changes import ProposalChangeObserver
 from heymoa.infrastructure.persistence.analysis_archive import PgAnalysisArchive
 from heymoa.infrastructure.persistence.engine import create_session_factory
@@ -250,4 +251,5 @@ def build_project_analysis(
         HttpProjectResultNotifier(server),
         identifier_factory=new_tsid,
         input_version_factory=project_input_version,
+        report_stage=ProjectAnalysisObserver().report_stage,
     )

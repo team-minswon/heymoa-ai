@@ -1,7 +1,7 @@
 # 프로젝트 비교·개념 요약과 승인 지식 읽기 — 구현 순서
 
 - 이슈: [APP-461](https://linear.app/minswon/issue/APP-461)
-- spec: docs `origin/docs/app-461/project-analysis:projects/PRO-34-회의-결과-확정과-프로젝트-연결/spec/APP-461/spec.md` @ `2ae5e41`
+- spec: docs `origin/docs/app-461/project-analysis:projects/PRO-34-회의-결과-확정과-프로젝트-연결/spec/APP-461/spec.md` @ `fd30f0c`
 - 프로젝트 브랜치: `pro-34/meeting-results-project-links` ← `dev`
 - APP 브랜치: `feat/app-461/project-analysis` ← `pro-34/meeting-results-project-links`
 - 병합: APP → PRO는 squash, PRO → dev는 rebase. 사용자 승인된 기존 PRO-34 브랜치 이름을 유지한다.
@@ -40,8 +40,8 @@
 | `presentation/schemas/project_analysis.py`, `project_input.py` | 신규 | 목적을 구분하는 요청과 상태 응답, 원본 사실의 입력 변환. |
 | `infrastructure/server/schemas/project_callback.py`, `project_results.py`, `project_result_archive.py`, `project_notifier.py` | 신규 | 종결 결과 변환과 단일 callback 전달. |
 | `presentation/api/v1/project_analyses.py`, 라우트·Services·dependencies·container 조립 | 기존 조립에 추가 | 별도 POST와 BackgroundTasks 연결. 기존 분석 서비스는 재작성하지 않는다. |
-| `application/interfaces/project_knowledge.py`, `application/dto/project_knowledge.py` | 신규 | 범위·페이지·항목 상세·요약을 읽는 port와 원본 값. |
-| `infrastructure/server/project_knowledge.py`, `schemas/project_knowledge.py` | 신규 | APP-462 제공자 호출·봉투 번역·권한/충돌/조회 실패 분류. |
+| `application/interfaces/project_knowledge.py`, `application/dto/project_knowledge.py`, `application/dto/knowledge_summary.py` | 신규 | 범위·페이지·항목 상세·요약을 읽는 port와 원본 값. |
+| `infrastructure/server/project_knowledge.py`, `schemas/project_knowledge.py`, `schemas/knowledge_summary.py` | 신규 | APP-462 제공자 호출·봉투 번역·권한/충돌/조회 실패 분류. |
 | `infrastructure/tools/project_knowledge.py`, `tools/catalog.py`, `tools/__init__.py`, container 도구 조립 | 신규/기존 | 승인항목 목록·상세·개념 요약 읽기 도구와 주입. |
 | `infrastructure/rendering/project_knowledge.py` | 신규 | 승인 여부·현재성·버전·방향·근거와 페이지 위치를 보존하는 도구 결과. |
 | 대응 `tests/unit/`, `tests/integration/`, `tests/fixtures/project_analysis/` | 신규 | 합성 관계/효과·요약·페이지·재전달 fixture 및 실제 PG/HTTP 경계. |
@@ -119,3 +119,21 @@ request_id PK와 run_id UNIQUE만 사용한다. 프로젝트·시간·상태 인
 ## 안 하는 것
 
 새 범용 workflow·worker·outbox·벡터 DB·GraphRAG, server 의미 검증기, AI 자동 승인, 계정 ID 추정·날짜 정규화·알림·보드, 다른 프로젝트 자동 탐색, 기존 ContextSource 전체 리팩터는 추가하지 않는다. 실제 품질 수치를 검증 없이 완료 기준으로 만들지 않는다.
+
+## 지식 조회 연결 checkpoint
+
+- 제공자: server `e292fc4f`, owner 생성 계약 `a62eaa4`. 세 GET은 읽기 전용이며 최신 요약 요청과 마지막 성공을 분리한다.
+- AI `431de879`: 목록·상세·요약 도구를 읽기 포트에 연결했다. 요청자·workspace는 runtime만 사용하고 선택 프로젝트 외 탐색은 거절한다. 항목 단위 예산 조정으로 실제 표시한 마지막 ID를 유지한다.
+- 모델이 회의록 없는 프로젝트도 선택할 수 있도록 기존 `context/retrievers/scoped.py`에 선택 프로젝트 ID를 명시했다. 노트 조회 규칙·권한 구현은 변경하지 않았다.
+- server PG HTTP export의 원문과 해시를 `tests/fixtures/project_knowledge/exchanges.json`에 보존했다. 파일별 scope·독립 페이지·과거 관계·최신 실패와 과거 성공 요약의 소비를 검증했다. 이는 응답 교환이며 실모델 품질 또는 승인 통합 완료가 아니다.
+- 독립 tester 189개와 최종 전체 검사 2,955개가 통과했다. 기존 server pair와 교차 리뷰는 진행 중이다. 프로젝트 비교/요약 생성 callback의 실제 server 저장, 전체 승인과 다음 회의 비교 연결은 남아 있다.
+
+## 관측 경계 보강
+
+현재 프로젝트 실행은 모델 호출 외의 저장·복원·callback 시간과 준비 실패의 결과 지표가 없다.
+`application/dto/project_analysis/report.py`의 단계 보고를 `ProjectExecution`이 생성하고,
+`infrastructure/observability/project_analysis.py`가 기존 observer 방식으로 집계한다.
+container가 observer callback을 주입하고 시간 함수도 교체 가능하게 둔다.
+성공·실패·취소를 나누며 반환된 준비/생성 실패 코드도 실패로 집계한다.
+실행 ID는 로그에만 두고 지표 라벨에는 넣지 않는다. 관측 실패가 결과 보관·전달을 깨지 않는다.
+관련 서비스·observer 검증과 기존 실제 PG 실행 회귀를 수행한다.

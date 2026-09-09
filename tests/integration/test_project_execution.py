@@ -1,4 +1,8 @@
+import asyncio
+import time
+from collections.abc import Callable
 from dataclasses import replace
+from itertools import count
 from typing import Any
 
 import anyio
@@ -6,6 +10,7 @@ import pytest
 
 from heymoa.application.dto.project_analysis.comparison import ProjectComparison
 from heymoa.application.dto.project_analysis.job import ProjectAnalysisJob, ProjectFailure
+from heymoa.application.dto.project_analysis.report import ProjectStageReport
 from heymoa.application.dto.project_analysis.run import ProjectRun, ProjectRunStatus
 from heymoa.application.dto.project_analysis.summary import ProjectSummary
 from heymoa.application.identifiers.tsid import new_tsid
@@ -50,7 +55,13 @@ class Notifier:
             raise OSError("ACK 유실")
 
 
-def build(factory: Any, generation: Generation, notifier: Notifier) -> ProjectExecution:
+def build(
+    factory: Any,
+    generation: Generation,
+    notifier: Notifier,
+    report_stage: Callable[[ProjectStageReport], None] | None = None,
+    monotonic: Callable[[], float] = time.perf_counter,
+) -> ProjectExecution:
     return ProjectExecution(
         PgProjectRuns(factory),
         PgSingleFlight(factory.kw["bind"]),
@@ -58,6 +69,8 @@ def build(factory: Any, generation: Generation, notifier: Notifier) -> ProjectEx
         notifier,
         identifier_factory=new_tsid,
         input_version_factory=input_version,
+        report_stage=report_stage,
+        monotonic=monotonic,
     )
 
 
@@ -171,3 +184,75 @@ async def test_callback_도중_취소해도_보관된_성공을_재전달합니�
     with anyio.fail_after(5):
         recovered = await service.execute(job.request)
     assert (recovered, generation.calls, notifier.runs) == (first, 1, [first, first])
+
+
+async def test_실패_결과의_생성과_정상_callback을_구분해_관측합니다(
+    factory: Any, job: ProjectAnalysisJob
+) -> None:
+    class FailedGeneration(Generation):
+        async def generate(self, job: ProjectAnalysisJob) -> ProjectFailure:
+            return ProjectFailure("NEW_SOURCE_REQUIRED", "private-source-detail")
+
+    reports: list[ProjectStageReport] = []
+    service = build(
+        factory, FailedGeneration(), Notifier(), reports.append, count(0, 0.125).__next__
+    )
+    run = await service.execute(job.request)
+    first = tuple(reports)
+    await service.execute(job.request)
+    stages = {report.stage: report for report in first}
+    assert (
+        stages["generation"].outcome,
+        stages["generation"].error_type,
+        stages["callback"].outcome,
+        stages["save_result"].outcome,
+        {report.run_id for report in reports},
+        {report.elapsed_ms for report in reports},
+        sum(report.stage == "generation" for report in reports),
+        sum(report.stage == "callback" for report in reports),
+        "private-source-detail" in repr(reports),
+    ) == (
+        "failure",
+        "NEW_SOURCE_REQUIRED",
+        "success",
+        "success",
+        {run.run_id},
+        {125.0},
+        1,
+        2,
+        False,
+    )
+
+
+@pytest.mark.parametrize("error", [OSError("private-error-detail"), asyncio.CancelledError()])
+async def test_callback_실패와_취소를_성공과_구분합니다(
+    factory: Any, job: ProjectAnalysisJob, error: BaseException
+) -> None:
+    class FailedNotifier(Notifier):
+        async def notify(self, run: ProjectRun, target: CallbackTarget) -> None:
+            raise error
+
+    reports: list[ProjectStageReport] = []
+    service = build(factory, Generation(), FailedNotifier(), reports.append)
+    with pytest.raises(type(error)):
+        await service.execute(job.request)
+    report = reports[-1]
+    assert report.stage == "callback"
+    assert report.outcome == (
+        "cancelled" if isinstance(error, asyncio.CancelledError) else "failure"
+    )
+    assert report.error_type == type(error).__name__
+    assert "private-error-detail" not in repr(reports)
+
+
+async def test_관측_실패가_종결_보관과_재전달을_깨지_않습니다(
+    factory: Any, job: ProjectAnalysisJob
+) -> None:
+    def fail(report: ProjectStageReport) -> None:
+        raise RuntimeError("observer unavailable")
+
+    generation, notifier = Generation(), Notifier()
+    service = build(factory, generation, notifier, fail)
+    run = await service.execute(job.request)
+    assert await service.execute(job.request) == run
+    assert generation.calls == 1 and notifier.runs == [run, run]
