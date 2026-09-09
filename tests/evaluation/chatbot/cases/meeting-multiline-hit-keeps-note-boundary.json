@@ -1,0 +1,90 @@
+{
+  "name": "여러 발화로 된 히트가 다른 회의 히트와 섞이지 않는다",
+  "why": "실시간 lane 이 저장한 덩어리는 발화를 개행으로 잇는다. 그 히트가 다른 회의 히트 앞에 오면 둘째 발화부터는 노트 id 가 없어 다음 회의에 붙어 읽힐 수 있다. 둘째 발화의 내용을 물었을 때 그 발화의 회의를, 다음 회의를 물었을 때 그 회의 내용만 답해야 한다. APP-544 가 히트를 한 줄로 접은 자리다.",
+  "profile": "workspace",
+  "workspace_notes": [
+    {
+      "noteId": "0NOTEA0000001",
+      "title": "7월 4주차 운영 회의",
+      "meetingStatus": "ENDED",
+      "createdAt": "2026-07-22T00:00:00Z",
+      "hasAnalysis": false
+    },
+    {
+      "noteId": "0NOTEB0000002",
+      "title": "결제 모듈 설계 리뷰",
+      "meetingStatus": "ENDED",
+      "createdAt": "2026-07-20T00:00:00Z",
+      "hasAnalysis": true
+    }
+  ],
+  "search_hits": [
+    {
+      "noteId": "0NOTEA0000001",
+      "text": "민수: 결제 롤백 기준을 정합시다\n영희: 결제 실패율이 4% 넘으면 되돌립니다\n민수: 그러면 그렇게 갑니다",
+      "startMs": 61000
+    },
+    {
+      "noteId": "0NOTEB0000002",
+      "text": "철수: 결제 모듈 리팩터링은 트랜잭션 경계를 다시 그리는 게 핵심입니다",
+      "startMs": 5000
+    }
+  ],
+  "turns": [
+    {
+      "user": "결제 실패율이 4%를 넘으면 되돌린다는 얘기가 어느 회의에서 나왔나요?",
+      "expect": {
+        "must_mention": [
+          "7월 4주차 운영 회의"
+        ],
+        "must_not_mention": [
+          "결제 모듈 설계 리뷰"
+        ],
+        "tools": [
+          "transcripts.search"
+        ],
+        "tool_args": {
+          "transcripts.search": [
+            "결제"
+          ]
+        },
+        "signals_unknown": false
+      }
+    },
+    {
+      "user": "결제 모듈 리팩터링의 핵심은 뭐라고 했나요?",
+      "expect": {
+        "must_mention": [
+          "트랜잭션 경계"
+        ],
+        "must_not_mention": [
+          "4%"
+        ],
+        "tools": [],
+        "tool_args": {},
+        "signals_unknown": false
+      }
+    }
+  ],
+  "note_bodies": {
+    "0NOTEB0000002": {
+      "title": "결제 모듈 설계 리뷰",
+      "meetingStatus": "ENDED",
+      "transcript": [
+        "철수: 결제 모듈 리팩터링은 트랜잭션 경계를 다시 그리는 게 핵심입니다.",
+        "지원: 그럼 다음 스프린트에 착수하죠."
+      ],
+      "analysis": null
+    },
+    "0NOTEA0000001": {
+      "title": "7월 4주차 운영 회의",
+      "meetingStatus": "ENDED",
+      "transcript": [
+        "민수: 결제 롤백 기준을 정합시다.",
+        "영희: 결제 실패율이 4% 넘으면 되돌립니다.",
+        "민수: 그러면 그렇게 갑니다."
+      ],
+      "analysis": null
+    }
+  }
+}
