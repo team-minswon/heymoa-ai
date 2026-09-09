@@ -36,6 +36,7 @@ def test_manifest_경로를_주면_그_파일을_읽는다(tmp_path: Path) -> No
         "live.yml",
         "meeting-analysis.yml",
         "project-analysis.yml",
+        "knowledge-graph.yml",
         "prompts.yml",
     ):
         (tmp_path / name).write_text((_PACKAGED / name).read_text("utf-8"), encoding="utf-8")
@@ -149,6 +150,13 @@ def test_외부_도구_호출_상한이_정책에서_온다() -> None:
     assert load_policies().tools.http_timeout_seconds == 15.0
 
 
+def test_지식_그래프_예산이_정책에서_온다() -> None:
+    """어느 상한에 잘렸는지가 종료 사유로 남으므로, 상한은 운영이 코드 없이 옮기는 값입니다."""
+    budget = load_policies().knowledge_graph
+
+    assert (budget.max_depth, budget.max_reads, budget.page_limit) == (3, 12, 50)
+
+
 def test_짝_검사용_manifest_가_같은_모양을_지킨다(tmp_path: Path) -> None:
     """**사본이라 절이 늘면 낡습니다.** 낡은 것은 짝을 돌릴 때에야 기동 실패로 드러나서,
     여기서 먼저 붉어야 합니다."""
@@ -158,6 +166,7 @@ def test_짝_검사용_manifest_가_같은_모양을_지킨다(tmp_path: Path) -
         "live.yml",
         "meeting-analysis.yml",
         "project-analysis.yml",
+        "knowledge-graph.yml",
         "prompts.yml",
     ):
         (tmp_path / name).write_text((_PACKAGED / name).read_text("utf-8"), encoding="utf-8")
@@ -175,6 +184,7 @@ def _beside(tmp_path: Path) -> None:
         "live.yml",
         "meeting-analysis.yml",
         "project-analysis.yml",
+        "knowledge-graph.yml",
         "prompts.yml",
     ):
         (tmp_path / name).write_text((_PACKAGED / name).read_text("utf-8"), encoding="utf-8")
