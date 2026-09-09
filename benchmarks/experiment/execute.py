@@ -74,6 +74,7 @@ async def run_experiment(
     revision, dirty = code_revision(workspace.repo)
     record = ExperimentRecord(
         run=experiment.name,
+        kind=experiment.kind.value,
         workflow=experiment.workflow.value,
         variable=experiment.variable.value,
         dataset=experiment.dataset,
@@ -100,6 +101,7 @@ async def run_experiment(
 
     # 카세트가 공유라 "무엇이 들었나" 는 이 실험을 안 가립니다. 이 실험이 본 것을 남깁니다.
     record.cassette_hash = touched.digest()
+    record.cassette_misses = len(touched.misses)
     record.finished_at = now()
     record.write(directory.folder)
     return Outcome(record, directory)

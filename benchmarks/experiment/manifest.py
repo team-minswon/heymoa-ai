@@ -49,6 +49,9 @@ class ExperimentRecord:
     """실험의 실행 기록입니다."""
 
     run: str
+    kind: str
+    """탐색·기준선·비교 중 무엇인가입니다. 탐색을 판정에 쓰지 않으려면 기록에 있어야 합니다."""
+
     workflow: str
     variable: str
     dataset: str
@@ -68,6 +71,10 @@ class ExperimentRecord:
 
     actual: int = 0
     failed: int = 0
+    cassette_misses: int = 0
+    """재생할 응답이 없어 터진 호출 수입니다. 연결 오류와 가릅니다 — SDK 가 둘을 같은
+    예외로 감싸서, 이 값이 없으면 카세트가 모자란 것을 네트워크 탓으로 읽습니다."""
+
     aborted: int = 0
     tokens: Tokens = field(default_factory=Tokens)
     estimated_usd: str = "0.000000"

@@ -29,6 +29,8 @@ class Touched:
     """
 
     keys: set[str] = field(default_factory=set)
+    misses: set[str] = field(default_factory=set)
+    """재생할 응답이 없던 키입니다. SDK 가 이 실패를 연결 오류로 감싸서 원인이 사라집니다."""
 
     def digest(self) -> str:
         marks = hashlib.sha256()
@@ -73,6 +75,7 @@ class _ReplayTransport(httpx.AsyncBaseTransport):
         self._touched.keys.add(key)
         reply = self._cassette.find(key)
         if reply is None:
+            self._touched.misses.add(key)
             raise CassetteMissError(
                 f"{request.method} {request.url.path}: 카세트에 없습니다 ({key})"
             )
