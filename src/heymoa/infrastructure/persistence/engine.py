@@ -34,6 +34,7 @@ def create_engine(url: str, pool: DatabasePolicy, *, echo: bool = False) -> Asyn
         pool_pre_ping=True,
         pool_size=pool.pool_size,
         max_overflow=pool.max_overflow,
+        pool_timeout=pool.checkout_timeout_seconds,
     )
 
 
