@@ -284,3 +284,84 @@ concurrency.md「취소는 삼키지 않습니다」는 `except CancelledError: 
 - P1·P2 없음
 
 </details>
+
+## 전체 PR 검토 1회차 — `a65642da`
+
+PR #152의 base `65dad9a0` 대비 전체 범위. Codex 작성, Claude CLI 읽기 전용, exit 0/is_error=false. 잔여 P1 0/P2 0, 합의. 제품 코드의 마지막 변경은 `0e44f2d`다. `REQUIRE_CONTRACT_TESTS=1 uv run pytest -q tests/unit/presentation/test_contract.py`도 8개 통과해 skip이 아님을 확인했다.
+
+P3 처리: 요약 불가의 저장 위치는 server `40179e85`의 `ProjectConceptSummary.kt:75-78,96-110`에서 `UNAVAILABLE` 및 `generation.unavailableReason`으로 확인했다. lastSuccess에는 넣지 않아 조회 계약과 일치한다. 나머지 6건은 후속 후보로 남긴다. 벤치마크의 과거 baseline SHA가 로컬에 없으면 재현할 수 없으며 squash 이후에도 해당 객체가 필요하다. 기본값·공개면 정리와 non-JSON 오류 분류는 이번에 추가 구조로 확대하지 않는다.
+
+<details><summary>Claude 전체 리뷰 원문</summary>
+
+리뷰를 마쳤습니다. 이전 회차 합의(중첩 claim·clock 예외·가변 보고 객체·container 조립 미검증 등)는 재론하지 않고, 이번에 처음 보는 전체 범위의 파일 간 상호작용만 새로 봤습니다.
+
+## 검토 범위와 확인한 것
+
+rules `writing-code`·`di`·`observability`·`security`·`contracts`·`persistence`·`concurrency`·`testing`·`ai-slop`의 위반 신호로 대조했습니다. 문제 없이 확인한 상호작용은 다음과 같습니다.
+
+| 상호작용 | 확인한 자리 | 판정 |
+|---|---|---|
+| 모델 번호 ↔ 참조 복원 | `rendering/meeting.py:56-62`가 `included`만 번호 매김, `project_references.py:_reviews`도 `included`만 | 일치 |
+| 승인항목·근거 번호 | `rendering/project.py:22-23` ↔ `resolve_approved`·`resolve_project_evidence` 모두 `current_*` 기준 | 일치 |
+| 준비 검사 예외 | `MeetingReadinessCheck.find_failure`가 DB 오류를 `PROGRESS_READ_FAILED`로 접음 → `ProjectGeneration`이 try 밖에서 불러도 예외가 새지 않음 | 문제 없음 |
+| 보관 → callback 번역 | `project_archive.py`의 `asdict` 키와 `project_result_archive.py`의 변환 키, `_ProjectRelationBody` 필드 집합이 정확히 일치. `exclude_unset`으로 미변경 생략·명시 null 구분 | 일치 |
+| 자격 증명 | 스냅숏에 token 없음, callback 헤더 교체, 지식 조회는 `turn.workspace_id/requested_by`만 사용, 선택 프로젝트 밖 거절 | 준수 |
+| 레이어 | 새 import 전부 안쪽 방향. `rendering/relations.py`(infra→domain), `agent/analysis`→`rendering`(계약에 제한 없음) | 준수 |
+| 취소·격리 | 세 `_measure`/`_measured`/`LimitedSingleFlight` 모두 `CancelledError` 재전파, observer는 `Exception`만 삼킴 | 준수 |
+| 트랜잭션 밖 외부 호출 | 모델·callback은 `PgProjectRuns` 세션 밖 | 준수 |
+
+**미확인:** `../docs` `origin/main`을 이 세션에서 읽지 못했습니다(읽기 도구만 있고 fetch 불가, 워킹 트리에는 해당 계약 파일이 없음). callback·지식 조회 스키마의 계약 일치는 `tests/unit/presentation/test_contract.py`가 실제로 실행됐는지(APP-277의 skip이 아니었는지)로 판단해야 합니다. 보고된 2,991 통과에 그 테스트가 skip 없이 포함됐는지 한 줄 확인을 부탁드립니다.
+
+## 지적
+
+- [P3][speculative] AI가 낸 "요약 불가" 성공 결과를 AI 자신의 조회 어댑터가 읽지 못할 수 있습니다 — `src/heymoa/infrastructure/server/schemas/knowledge_summary.py:54-57`, `src/heymoa/application/dto/knowledge_summary.py:28-37`
+  **무엇:** `_SummaryBody.unavailable_reason: None`은 null만 받고, `KnowledgeSummaryResult`에는 그 필드 자체가 없습니다. 반면 우리 callback은 `statements=[]`·`unavailableReason="…"`을 `outcome=SUCCEEDED`로 보냅니다(`tests/integration/test_project_wiring.py:46-50`, `application/dto/project_analysis/summary.py:55-67`).
+  **어떻게:** server가 그 SUCCEEDED callback을 마지막 성공(`result.summary`)으로 저장해 `unavailableReason` 문자열을 그대로 돌려주면, `read_summary`는 `INVALID_RESPONSE`로 실패하고 도구는 "조회 실패"를 냅니다. server가 대신 `status=UNAVAILABLE`·`generation.unavailableReason`으로 옮기고 `result`를 비운다면 문제가 없습니다. 어느 쪽인지는 server 계약을 못 읽어 단정하지 않습니다.
+  **왜:** 같은 개념(요약 불가)이 보내는 쪽과 읽는 쪽에서 다른 자리에 있습니다. server 쪽 저장 규칙 file:line 하나를 review.md에 적어 주시면 닫힙니다.
+
+```mermaid
+sequenceDiagram
+    participant G as AI 생성
+    participant S as server 저장
+    participant R as AI 조회 어댑터 `read_summary`
+    G->>S: SUCCEEDED, statements=[], unavailableReason="근거 없음"
+    Note over S: 어디에 두나? result.summary 인가 generation 인가 (미확인)
+    S-->>R: result.summary.unavailableReason="근거 없음"
+    rect rgb(255,230,230)
+    Note over R: `_SummaryBody.unavailable_reason: None` → INVALID_RESPONSE
+    end
+```
+
+- [P3][local] 재현 명령의 기준 커밋이 squash 뒤 사라집니다 — `scripts/benchmark_project_prompts.py:181`, `docs/issues/APP-461-project-analysis/prompt-review.md:3,119-125`
+  **무엇:** 기본 `--baseline 5ef01fa1…`은 이 APP 브랜치 위의 커밋이고, `plan.md:7`이 APP→PRO를 squash로 정했습니다. 병합 뒤 그 SHA는 reflog 밖에서 도달 불가라 문서의 "재현" 절이 실행되지 않습니다.
+  **어떻게:** PRO 브랜치에서 문서대로 실행하면 `git show 5ef01fa1…:…`가 실패합니다. `_baseline`의 import 문자열 치환(`:44-46`)도 기준 커밋의 원문에 묶여 있습니다.
+  **왜:** 되풀이된 결함 "문서와 구현 불일치". 기본값을 없애고 문서에 "PRO 병합 전 SHA, 이후 재현 불가"를 한 줄 적거나, 스크립트를 `/tmp` 산출물처럼 레포 밖에 두는 것이 최소 조치입니다.
+
+- [P3][local] 목적↔회의 입력 불변식이 presentation과 application에 두 벌입니다 — `src/heymoa/presentation/schemas/project_analysis.py:39-40`, `src/heymoa/application/dto/project_analysis/job.py:32-34`
+  **무엇:** 같은 조건을 `CreateProjectAnalysisRequest._require_request`와 `ProjectAnalysisRequest.__post_init__`이 각각 검사합니다. 라우트가 `to_request`의 `ValueError`를 이미 같은 400으로 옮기므로(`project_analyses.py:44-50`) 바깥 검사는 결과를 바꾸지 않습니다.
+  **왜:** `writing-code.md` 기준선 4 "안쪽이 보는 것을 어댑터가 다시 보지 않는다", "같은 규칙이 두 벌이면 하나가 틀린 것". 회의 쪽 `CreateMeetingAnalysisRequest`에는 이런 중복이 없습니다.
+
+- [P3][local] `ToolDeps.knowledge`의 `None` 기본값이 조립 누락을 첫 도구 빌드까지 미룹니다 — `src/heymoa/infrastructure/tools/catalog.py:35`, `src/heymoa/infrastructure/tools/project_knowledge.py:111-114`
+  **무엇:** 운영 container와 테스트 조립 둘 다 값을 넘기고, 넘기지 않은 조립은 `_knowledge()`의 `ValueError`로 끝납니다. 즉 기본값의 유일한 효과는 misassembly를 기동 검사가 아니라 `build_tools` 시점으로 옮기는 것입니다.
+  **왜:** `di.md` "생성자 주입이 기본", `ai-slop.md` "'나중을 위한' 파라미터". 필수 필드로 두면 `ToolDeps(...)` 호출부 셋만 바뀝니다.
+
+- [P3][local] 페이지 크기 기본값이 세 곳에 박혀 있습니다 — `src/heymoa/application/dto/project_knowledge.py:11,17`, `src/heymoa/infrastructure/tools/project_knowledge.py:33,60-62`
+  **무엇:** `KnowledgePage.limit=50` 과 도구 시그니처의 `limit=50`·`relation_limit=50`·`evidence_limit=50`, 상한 `_MAX_PAGE_SIZE=100`. 도구 값을 바꾸면 DTO 기본값과 어긋납니다.
+  **왜:** `ai-slop.md` "박힌 상수를 셉니다 … 퍼진 자리를 세어 정본을 하나로". 도구 기본값을 `KnowledgePage().limit`로 읽으면 정본이 하나입니다.
+
+- [P3][local] 새 모듈 여덟에 `__all__`이 없습니다 — `application/dto/project_knowledge.py`, `application/dto/knowledge_summary.py`, `application/interfaces/project_knowledge.py`, `infrastructure/server/project_knowledge.py`, `infrastructure/server/schemas/project_knowledge.py`, `infrastructure/server/schemas/knowledge_summary.py`, `infrastructure/rendering/project_knowledge.py`, `infrastructure/tools/project_knowledge.py`, `infrastructure/observability/project_analysis.py`
+  **무엇:** 같은 PR의 다른 신규 모듈과 이전 회차에서 고친 `report.py`는 공개면을 명시합니다. 이 아홉만 없습니다.
+  **왜:** `writing-code.md` 「공개면」. `_ApprovedItemBody`류는 이미 `_`로 구분돼 있어 한 줄씩이면 됩니다.
+
+- [P3][speculative] JSON이 아닌 5xx 본문은 `UNAVAILABLE`이 아니라 `INVALID_RESPONSE`가 됩니다 — `src/heymoa/infrastructure/server/project_knowledge.py:175-176,143-146`
+  **무엇:** `_failure_code`가 `response.json()`을 먼저 부르므로 503에 텍스트 본문이 오면 `JSONDecodeError`(ValueError)가 `_get`에서 `INVALID_RESPONSE`로 접힙니다.
+  **어떻게:** compose 안에는 프록시가 없어 Spring이 항상 JSON 봉투를 내면 도달하지 않습니다. 추정입니다.
+  **왜:** `contracts.md` 갈래 표에서 transport 실패와 계약 위반의 라벨이 갈립니다. 도구 결과 문자열에만 영향이라 후속 후보로 남깁니다.
+
+## 합의
+
+이전 회차의 P3 보류 항목은 그대로 유지합니다. 위 P3 일곱은 병합을 막지 않으며, 첫 항목은 server 쪽 저장 규칙 한 줄로 닫히면 그것으로 충분합니다.
+
+- P1·P2 없음
+
+</details>
