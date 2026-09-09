@@ -1,0 +1,12 @@
+{
+  "requestId" : "0RJBGQYTBY41X",
+  "projectId" : "0RJBGQXYGRC2S",
+  "noteId" : "0RJBGQXZ0RC0J",
+  "sha256" : "8167fd5b97d0555f0b64d6daf7c742ee9556378cac527a8a01d625708a7f0bd9",
+  "runId" : "0RJBGQY0VY46G",
+  "completionOrder" : 1,
+  "speakerSourceSegmentIds" : [ "0RJBGQY0CRC5Z" ],
+  "speakerResult" : "실제 빈 turn 결과를 수신해 전체 전사를 읽고 null 매핑과 성공을 함께 저장했습니다.",
+  "approvedItemId" : "0RJBGQYR0RC7S",
+  "evidenceId" : "0RJBGQYQGRC6M"
+}

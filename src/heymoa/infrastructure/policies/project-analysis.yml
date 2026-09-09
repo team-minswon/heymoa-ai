@@ -1,0 +1,13 @@
+# 기존 모델을 초기값으로 사용합니다. 실제 품질·비용 측정 뒤 조정합니다.
+# 문자 상한은 수용 한도이며 모델의 토큰 용량을 보장하지 않습니다.
+max_input_characters: 200000
+comparison:
+  model: openai/gpt-5.6-luna
+  effort: low
+  prompt: project/comparison
+  timeout_seconds: 55
+concept_summary:
+  model: openai/gpt-5.6-luna
+  effort: low
+  prompt: project/concept-summary
+  timeout_seconds: 55

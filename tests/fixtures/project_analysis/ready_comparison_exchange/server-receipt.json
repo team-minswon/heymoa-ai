@@ -1,0 +1,19 @@
+{
+  "requestId" : "0RJBGQYTBY41X",
+  "storedCallbackBody" : "{\"requestId\":\"0RJBGQYTBY41X\",\"runId\":\"0RJBJ96W8DGQ1\",\"projectId\":\"0RJBGQXYGRC2S\",\"noteId\":\"0RJBGQXZ0RC0J\",\"inputVersion\":\"1778b81c3551dce85daa7a155c54b1c22036762a8681c2f4e7ccb52c8e3a9c5e\",\"previousRunId\":null,\"purpose\":\"COMPARISON\",\"status\":\"TERMINAL\",\"outcome\":\"SUCCEEDED\",\"resultVersion\":\"0RJBJ970H83J9\",\"result\":{\"relations\":[{\"source\":{\"type\":\"REVIEW\",\"itemId\":\"0RJBGQYMVY42T\",\"revision\":1},\"target\":{\"type\":\"APPROVED\",\"itemId\":\"0RJBGQYR0RC7S\",\"revision\":1},\"kind\":\"MENTIONS\",\"label\":\"재언급\",\"definitionVersion\":1,\"judgment\":\"PROPOSED\",\"reason\":\"동일한 결정의 근거를 다시 확인했습니다.\",\"conditions\":null,\"citations\":[\"0RJBGQY0CRC5Z\"],\"approvedEvidence\":[\"0RJBGQYQGRC6M\"]}],\"updates\":[{\"target\":{\"type\":\"APPROVED\",\"itemId\":\"0RJBGQYR0RC7S\",\"revision\":1},\"support\":[{\"item\":{\"type\":\"REVIEW\",\"itemId\":\"0RJBGQYMVY42T\",\"revision\":1},\"citations\":[\"0RJBGQY0CRC5Z\"]}]}],\"additions\":[],\"limitations\":[\"합성 모델의 계약 왕복 검증입니다.\"],\"unresolved\":[]},\"error\":null}",
+  "responses" : [ {
+    "status" : 204,
+    "body" : ""
+  }, {
+    "status" : 204,
+    "body" : ""
+  } ],
+  "approvalVersion" : 1,
+  "approvedCounts" : {
+    "items" : 0,
+    "relations" : 0,
+    "evidence" : 0
+  },
+  "callbackSha256" : "de0b981994273f267230f2328012106957ecc1ddd70aaf9ac664b551e70dd0a7",
+  "scope" : "실제 PG export의 보관 요청을 복원하여 HTTP 수신 경계를 검증했습니다. 승인 적용은 수행하지 않습니다."
+}

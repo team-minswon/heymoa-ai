@@ -1,0 +1,514 @@
+{
+  "baseline": "5ef01fa14f7f43a7dfc5b5847ff4a62121bbc532",
+  "python": "3.12.13",
+  "platform": "Linux-7.1.8-200.fc44.x86_64-x86_64-with-glibc2.43",
+  "timer": "perf_counter_ns",
+  "rounds": 30,
+  "calls_per_round": 20,
+  "token_estimator": "tiktoken/0.13.0/o200k_base",
+  "candidate_sources": {
+    "src/heymoa/application/services/project_references.py": "3a6e1ef6d61388ed2448357649f4c0e1df98b6937ae05a30a7e5fe8c829d28d7",
+    "src/heymoa/infrastructure/agent/analysis/meeting.py": "dfa451ca4534d9ee7ea4321a19249396f9c3c9429902f4ff405b2bb86ebfd43d",
+    "src/heymoa/infrastructure/agent/analysis/meeting_output.py": "4a5cf87c77a982242aa31546b935c310774b46238c729bb60ee1440c0b84d04f",
+    "src/heymoa/infrastructure/agent/analysis/project.py": "78f47040ebb307a1c5ec741007c93bbda5683589984d91a590c5ffb65a1bdb90",
+    "src/heymoa/infrastructure/agent/analysis/project_output.py": "8582ef7b65fd8489cc228286f4edae9e8334d195c75185022bb6634f8b74ae6f",
+    "src/heymoa/infrastructure/agent/analysis/project_summary_output.py": "e20129317c621af09a5d6abc7b3fb4b37b017edc0df8b86329df9fe8b77a4368",
+    "src/heymoa/infrastructure/rendering/meeting.py": "dffc7834ebccf05a6770998bb771f64f5f9b84dce0f561bfd266c3c018a17325",
+    "src/heymoa/infrastructure/rendering/project.py": "db491560b55f4c68c291db7bc780f1eba74c5e28cfc349e0c6293a65135cb481",
+    "src/heymoa/infrastructure/rendering/relations.py": "7a313259c1cd26bf202d8ec3171e6e8ca0ce8e084b1ecb5866f5941397624245"
+  },
+  "model_calls": 0,
+  "quality_measured": false,
+  "prompts": [
+    {
+      "name": "analysis/overview",
+      "changed": false,
+      "before_characters": 600,
+      "after_characters": 600,
+      "before_estimated_tokens": 351,
+      "after_estimated_tokens": 351,
+      "before_sha256": "0690ce3afa177ab773b018743a140198b26c7f1e5e51f0942fe5018e3d2e317d",
+      "after_sha256": "0690ce3afa177ab773b018743a140198b26c7f1e5e51f0942fe5018e3d2e317d"
+    },
+    {
+      "name": "analysis/action_items",
+      "changed": false,
+      "before_characters": 600,
+      "after_characters": 600,
+      "before_estimated_tokens": 351,
+      "after_estimated_tokens": 351,
+      "before_sha256": "0690ce3afa177ab773b018743a140198b26c7f1e5e51f0942fe5018e3d2e317d",
+      "after_sha256": "0690ce3afa177ab773b018743a140198b26c7f1e5e51f0942fe5018e3d2e317d"
+    },
+    {
+      "name": "analysis/decisions",
+      "changed": false,
+      "before_characters": 600,
+      "after_characters": 600,
+      "before_estimated_tokens": 351,
+      "after_estimated_tokens": 351,
+      "before_sha256": "0690ce3afa177ab773b018743a140198b26c7f1e5e51f0942fe5018e3d2e317d",
+      "after_sha256": "0690ce3afa177ab773b018743a140198b26c7f1e5e51f0942fe5018e3d2e317d"
+    },
+    {
+      "name": "chat/scoped",
+      "changed": true,
+      "before_characters": 1134,
+      "after_characters": 1111,
+      "before_estimated_tokens": 600,
+      "after_estimated_tokens": 586,
+      "before_sha256": "f1725aed787e22cbb4b73c2e23730e28049479df8946f272e23e5b480ea14793",
+      "after_sha256": "00a2f94e1185c91a7d6ff92d84dbaf6c2e9423d708c3ab8c5a591b3ac433c777"
+    },
+    {
+      "name": "providers/linear",
+      "changed": false,
+      "before_characters": 211,
+      "after_characters": 211,
+      "before_estimated_tokens": 123,
+      "after_estimated_tokens": 123,
+      "before_sha256": "e2ea2efd5cc53840f7a1f0e49fe2b7a068d26998bdde0b9e01f7adb7e3ae1ca2",
+      "after_sha256": "e2ea2efd5cc53840f7a1f0e49fe2b7a068d26998bdde0b9e01f7adb7e3ae1ca2"
+    },
+    {
+      "name": "providers/github",
+      "changed": false,
+      "before_characters": 208,
+      "after_characters": 208,
+      "before_estimated_tokens": 124,
+      "after_estimated_tokens": 124,
+      "before_sha256": "4c82dc51b0e64e6feb0772f4378630c43cdd8f5f60606a2be4b6c5e4a1ec1f01",
+      "after_sha256": "4c82dc51b0e64e6feb0772f4378630c43cdd8f5f60606a2be4b6c5e4a1ec1f01"
+    },
+    {
+      "name": "chat/duplicate",
+      "changed": false,
+      "before_characters": 70,
+      "after_characters": 70,
+      "before_estimated_tokens": 36,
+      "after_estimated_tokens": 36,
+      "before_sha256": "a12a2fb782cd6380f78254dd25fdf4cee2e300db4afe2ce6d11e04efcbfc9e2d",
+      "after_sha256": "a12a2fb782cd6380f78254dd25fdf4cee2e300db4afe2ce6d11e04efcbfc9e2d"
+    },
+    {
+      "name": "chat/rejection",
+      "changed": false,
+      "before_characters": 79,
+      "after_characters": 79,
+      "before_estimated_tokens": 44,
+      "after_estimated_tokens": 44,
+      "before_sha256": "db4a3abcc7d43230f3762f655cd273282ff569e199353524806e1352b71cf34b",
+      "after_sha256": "db4a3abcc7d43230f3762f655cd273282ff569e199353524806e1352b71cf34b"
+    },
+    {
+      "name": "live/context",
+      "changed": false,
+      "before_characters": 4053,
+      "after_characters": 4053,
+      "before_estimated_tokens": 2062,
+      "after_estimated_tokens": 2062,
+      "before_sha256": "4b0ac3a4aa703e12187850fde753e2aa7224c2c268621d0f681933b2939f014c",
+      "after_sha256": "4b0ac3a4aa703e12187850fde753e2aa7224c2c268621d0f681933b2939f014c"
+    },
+    {
+      "name": "meeting/relations",
+      "changed": true,
+      "before_characters": 1337,
+      "after_characters": 684,
+      "before_estimated_tokens": 648,
+      "after_estimated_tokens": 330,
+      "before_sha256": "7a4436c1be2245a4bf931e971e4b43d7b249a92e70ec84d9b8afa67a97a954a0",
+      "after_sha256": "105ad9e6e756e4c6a43b62b6c633383e7f765f4f506c87d444a6b12e42d197ba"
+    },
+    {
+      "name": "meeting/evaluation",
+      "changed": true,
+      "before_characters": 677,
+      "after_characters": 581,
+      "before_estimated_tokens": 335,
+      "after_estimated_tokens": 277,
+      "before_sha256": "eb810758f5a0b3849d58565393f70a3edfaff99691dbfef1f08138157aecace6",
+      "after_sha256": "7f71b67774e2577281859184f463bb17970f376cb4f4678403c60ee909e84f11"
+    },
+    {
+      "name": "project/comparison",
+      "changed": true,
+      "before_characters": 1483,
+      "after_characters": 654,
+      "before_estimated_tokens": 611,
+      "after_estimated_tokens": 297,
+      "before_sha256": "7678e01f9bd74b6cf225ddb7097b490cd38d990aa8bb175702722bffda97d996",
+      "after_sha256": "be1ecacd2b0e72981ffb4c554549fe833c0126569ed8ad0d1800786d6af08715"
+    },
+    {
+      "name": "project/concept-summary",
+      "changed": true,
+      "before_characters": 560,
+      "after_characters": 219,
+      "before_estimated_tokens": 239,
+      "after_estimated_tokens": 122,
+      "before_sha256": "7a0f491ba17b63435354af9f00c4f5049441211e44e9289d26837aff6495d7a1",
+      "after_sha256": "5a37fa67d94e04ce7fd3639417c656f4cadb50cfc8f55afd86bf50ea4478c407"
+    }
+  ],
+  "schemas": [
+    {
+      "name": "meeting/relations",
+      "contract_unchanged": true,
+      "before": {
+        "estimated_tokens": 413,
+        "sha256": "2ea4d027176d3e7715d8adb4bcaabf53d177e078cf62983354b2d01e17920ccb"
+      },
+      "after": {
+        "estimated_tokens": 539,
+        "sha256": "44778cd448d0773bb2fbc9e0bbb3177723f71230d03fe8dc84582054e8461beb"
+      }
+    },
+    {
+      "name": "meeting/evaluation",
+      "contract_unchanged": true,
+      "before": {
+        "estimated_tokens": 308,
+        "sha256": "1fb109ccdb8d47f50d712f1407f210cb835826dfb72524ff0885d62ff361e860"
+      },
+      "after": {
+        "estimated_tokens": 308,
+        "sha256": "1fb109ccdb8d47f50d712f1407f210cb835826dfb72524ff0885d62ff361e860"
+      }
+    },
+    {
+      "name": "project/comparison",
+      "contract_unchanged": true,
+      "before": {
+        "estimated_tokens": 941,
+        "sha256": "f159e99ed046a7d0122132d340f0769031d75c5502d70704f1a1665fc8698c80"
+      },
+      "after": {
+        "estimated_tokens": 1388,
+        "sha256": "934b49f55b7a959483ed8abfde57be8fcbbb560b616bc5dae92d4769a21b2100"
+      }
+    },
+    {
+      "name": "project/concept-summary",
+      "contract_unchanged": true,
+      "before": {
+        "estimated_tokens": 373,
+        "sha256": "455c7d9ce12bbbc7f025577b41ac66febf3414c00a987400510a887dd820c011"
+      },
+      "after": {
+        "estimated_tokens": 471,
+        "sha256": "d8ffc3a22f3cbf9ff0a56711ba134989c5fab27d04086b94ed352f84b16351ca"
+      }
+    }
+  ],
+  "rendering": {
+    "0": {
+      "input_sha256": "40e58ea3afb510d4b954903dc5d6565e4550293bdf9876b689470237c0c851c6",
+      "input_bytes": 193,
+      "byte_identical": true,
+      "milliseconds_per_render": {
+        "before": {
+          "median": 0.00998785,
+          "samples": [
+            0.012354299999999999,
+            0.0126013,
+            0.012148899999999999,
+            0.0097529,
+            0.0100114,
+            0.0097649,
+            0.00966175,
+            0.009737850000000001,
+            0.009702299999999999,
+            0.0097434,
+            0.0098907,
+            0.00978145,
+            0.0096943,
+            0.0097434,
+            0.009707299999999999,
+            0.009964299999999999,
+            0.009725850000000001,
+            0.009778950000000002,
+            0.00967375,
+            0.01294495,
+            0.01184985,
+            0.012005700000000001,
+            0.01169455,
+            0.012280200000000002,
+            0.011890399999999999,
+            0.0121254,
+            0.01180125,
+            0.011834850000000001,
+            0.01205125,
+            0.01178875
+          ]
+        },
+        "after": {
+          "median": 0.0084264,
+          "samples": [
+            0.0089048,
+            0.00874045,
+            0.0088602,
+            0.00829565,
+            0.00708335,
+            0.0069992,
+            0.007100899999999999,
+            0.007230149999999999,
+            0.0070508,
+            0.0070363000000000005,
+            0.00702525,
+            0.0070383,
+            0.007214600000000001,
+            0.00701575,
+            0.0070613,
+            0.0070082,
+            0.0070608500000000005,
+            0.0070608500000000005,
+            0.00982655,
+            0.008973450000000001,
+            0.008595700000000001,
+            0.00898345,
+            0.00866985,
+            0.0085617,
+            0.008618299999999999,
+            0.00867935,
+            0.00861975,
+            0.008569700000000001,
+            0.00860125,
+            0.00855715
+          ]
+        }
+      }
+    },
+    "10": {
+      "input_sha256": "3beb0e9bb9382f646ad3aef8a630358cdbb3307ce6cc3d9684a289e48d923570",
+      "input_bytes": 1954,
+      "byte_identical": true,
+      "milliseconds_per_render": {
+        "before": {
+          "median": 0.0277038,
+          "samples": [
+            0.02768725,
+            0.0277784,
+            0.02747635,
+            0.02806345,
+            0.02742075,
+            0.02747585,
+            0.02768425,
+            0.02774335,
+            0.027251400000000002,
+            0.027697299999999998,
+            0.027237400000000002,
+            0.027331599999999998,
+            0.0276617,
+            0.027845,
+            0.0276011,
+            0.027740849999999997,
+            0.02804345,
+            0.02785905,
+            0.02819975,
+            0.02810655,
+            0.0277233,
+            0.0276281,
+            0.0277103,
+            0.02757855,
+            0.0277308,
+            0.0278395,
+            0.0274488,
+            0.0276517,
+            0.027818,
+            0.0279217
+          ]
+        },
+        "after": {
+          "median": 0.01338575,
+          "samples": [
+            0.013304100000000001,
+            0.01332465,
+            0.0133156,
+            0.013204450000000001,
+            0.013398299999999998,
+            0.01397785,
+            0.01332565,
+            0.0132535,
+            0.0137249,
+            0.013239,
+            0.01326555,
+            0.01353955,
+            0.01342635,
+            0.01322445,
+            0.01390825,
+            0.01338425,
+            0.0135611,
+            0.01459255,
+            0.013508,
+            0.013360200000000001,
+            0.013774,
+            0.01333815,
+            0.01338725,
+            0.01368835,
+            0.0134173,
+            0.0133442,
+            0.0136337,
+            0.0133632,
+            0.013364200000000001,
+            0.0135977
+          ]
+        }
+      }
+    },
+    "100": {
+      "input_sha256": "679dc963c71c5cd65c53cd2de63fd82611e5812a11d35496a39de954728caa12",
+      "input_bytes": 17976,
+      "byte_identical": true,
+      "milliseconds_per_render": {
+        "before": {
+          "median": 0.17951974999999998,
+          "samples": [
+            0.1795007,
+            0.17983735,
+            0.17872529999999998,
+            0.17953029999999998,
+            0.17959095,
+            0.17951825,
+            0.18143985,
+            0.18030725,
+            0.18023160000000002,
+            0.1796545,
+            0.17919715,
+            0.1792232,
+            0.17937645000000002,
+            0.1797041,
+            0.1792092,
+            0.1791531,
+            0.17922770000000002,
+            0.1795328,
+            0.17935595000000001,
+            0.1807356,
+            0.17952125,
+            0.1797687,
+            0.17929635,
+            0.179383,
+            0.17889054999999998,
+            0.1797507,
+            0.18174045,
+            0.17994305,
+            0.17867670000000002,
+            0.17951275
+          ]
+        },
+        "after": {
+          "median": 0.06890327500000001,
+          "samples": [
+            0.0692662,
+            0.06846819999999999,
+            0.0686245,
+            0.06864305,
+            0.06872165,
+            0.06869360000000001,
+            0.06870565,
+            0.06869315,
+            0.0688043,
+            0.06886745,
+            0.06902225,
+            0.06902725,
+            0.06906335000000001,
+            0.06918405,
+            0.0693018,
+            0.06893155000000001,
+            0.068903,
+            0.068908,
+            0.0689892,
+            0.06933885000000001,
+            0.06896315,
+            0.06882435,
+            0.06890355000000001,
+            0.0685629,
+            0.06911895,
+            0.0687332,
+            0.08854110000000001,
+            0.0689216,
+            0.0684106,
+            0.06865255
+          ]
+        }
+      }
+    },
+    "1000": {
+      "input_sha256": "7afcd7fc5e774cf5991a3d4ed226e1d80e3a99ed08af0aaeda1341f52c515652",
+      "input_bytes": 179978,
+      "byte_identical": true,
+      "milliseconds_per_render": {
+        "before": {
+          "median": 1.714437775,
+          "samples": [
+            1.73037485,
+            1.68465705,
+            1.6962069,
+            1.7172906499999998,
+            1.714562,
+            1.70092375,
+            1.71738835,
+            1.69001315,
+            1.6883886499999998,
+            1.71256125,
+            1.7207973,
+            1.9852873500000001,
+            1.69075205,
+            1.7096226499999998,
+            1.71431355,
+            1.7176438,
+            1.7137429499999999,
+            1.6887022,
+            1.68644445,
+            1.68892515,
+            1.71555385,
+            1.7226853,
+            1.68632125,
+            1.70990525,
+            1.7191707,
+            1.71894425,
+            1.71883705,
+            1.72318175,
+            1.7245428500000002,
+            1.7239337
+          ]
+        },
+        "after": {
+          "median": 0.64261865,
+          "samples": [
+            0.6350133,
+            0.65032725,
+            0.6438891,
+            0.64314465,
+            0.6389773000000001,
+            0.630604,
+            0.6421974,
+            0.6324895500000001,
+            0.6463111500000001,
+            0.629275,
+            0.70126835,
+            0.630615,
+            0.6361555,
+            0.63151925,
+            0.6450733000000001,
+            0.64235515,
+            0.6490438000000001,
+            0.6398644499999999,
+            0.629545,
+            0.6289759,
+            0.65114275,
+            0.64590385,
+            0.630599,
+            0.6412571,
+            0.6503152,
+            0.64313515,
+            0.64568445,
+            0.64397825,
+            0.65252035,
+            0.64288215
+          ]
+        }
+      }
+    }
+  }
+}

@@ -7,6 +7,9 @@
 """
 
 from dataclasses import dataclass, field
+from typing import Annotated
+
+from pydantic import Field
 
 from heymoa.application.dto.credentials import ToolCredentials
 from heymoa.application.interfaces.context import ContextSource
@@ -21,7 +24,7 @@ class AgentContext:
     """턴마다 새로 만듭니다. 여기 있는 값은 모델이 정할 수 없습니다."""
 
     turn: ChatTurn
-    credentials: ToolCredentials
+    credentials: Annotated[ToolCredentials, Field(exclude=True)]
     sources: ContextSource
     """이 턴 동안 쓰는 조회 창구입니다. 턴이 끝나면 같이 버려집니다."""
 

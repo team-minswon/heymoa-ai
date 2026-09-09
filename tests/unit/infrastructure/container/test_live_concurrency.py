@@ -10,7 +10,6 @@ from typing import Any, cast
 
 import httpx
 
-from heymoa.application.policies.runtime import DatabasePolicy
 from heymoa.infrastructure.config.settings import (
     DatabaseSettings,
     LlmSettings,
@@ -28,7 +27,7 @@ TOKEN = "not-a-secret"  # noqa: S105 — 조립만 지나가면 되는 자리 �
 POLICIES = load_policies()
 
 
-def _limit(configured: int, pool: DatabasePolicy | None = None) -> int:
+def _limit(configured: int, pool: DatabaseSettings | None = None) -> int:
     """**조립을 실제로 지납니다.** helper 만 재면 조립에서 그것을 빼도 안 걸립니다."""
     settings = Settings(
         database=DatabaseSettings(DATABASE_URL="postgresql+psycopg://x:y@localhost:5432/z"),
@@ -39,22 +38,23 @@ def _limit(configured: int, pool: DatabasePolicy | None = None) -> int:
         stream=StreamSettings(),
     )
     lane = POLICIES.lane.model_copy(update={"max_concurrency": configured})
-    database = pool or POLICIES.database
+    database = pool or settings.database
     engine = create_engine(settings.database.url, database)
     worker = live_dispatch(
-        dataclasses.replace(POLICIES, lane=lane, database=database),
+        dataclasses.replace(POLICIES, lane=lane),
         engine,
         httpx.AsyncClient(),
         cast(Any, None),
         cast(Any, None),
+        database_capacity=database.capacity,
     )
     return int(cast(Any, worker)._service._limiter.total_tokens)
 
 
 def test_조립이_풀보다_큰_설정을_자릅니다() -> None:
-    capped = _limit(POLICIES.database.capacity * 10)
+    capped = _limit(DatabaseSettings().capacity * 10)
 
-    assert capped < POLICIES.database.capacity
+    assert capped < DatabaseSettings().capacity
 
 
 def test_조립이_풀_안의_설정은_그대로_씁니다() -> None:
@@ -63,14 +63,12 @@ def test_조립이_풀_안의_설정은_그대로_씁니다() -> None:
 
 def test_잘린_상한은_회의당_두_커넥션을_써도_풀을_안_넘습니다() -> None:
     """회의 하나가 lock 하나와 원장 쓰기 하나를 씁니다."""
-    assert _limit(POLICIES.database.capacity) * 2 < POLICIES.database.capacity
+    assert _limit(DatabaseSettings().capacity) * 2 < DatabaseSettings().capacity
 
 
 def test_풀이_작아도_상한이_0이_되지_않습니다() -> None:
     """**0 이면 자르기가 lane 을 세웁니다.** `CapacityLimiter(0)` 은 예외 없이 만들어지고,
     첫 회의가 거기서 영원히 기다려 tick 이 안 끝납니다 — 가드의 목적과 정반대입니다."""
-    tiny = DatabasePolicy(
-        pool_size=1, max_overflow=0, live_pool_share=POLICIES.database.live_pool_share
-    )
+    tiny = DatabaseSettings(pool_size=1, max_overflow=0)
 
     assert _limit(1, tiny) == 1

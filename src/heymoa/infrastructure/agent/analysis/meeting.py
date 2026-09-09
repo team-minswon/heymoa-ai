@@ -98,7 +98,9 @@ class LangChainMeetingGenerator:
             config["metadata"] = {**config["metadata"], "prompt_version": prompt.version}
             return await call_linked(
                 model.with_structured_output(
-                    schema, method="json_schema", strict=True, include_raw=True
+                    {"name": schema.__name__, "schema": schema.model_json_schema()},
+                    method="json_schema",
+                    include_raw=True,
                 ),
                 prompt,
                 stable(SystemMessage(prompt.text)),
@@ -114,6 +116,9 @@ def _read_result(
     parsed = response.get("parsed") if isinstance(response, dict) else None
     if isinstance(response, dict) and response.get("parsing_error") is not None:
         raise ValueError("영역 구조화 출력을 읽지 못했습니다")
+    if isinstance(parsed, dict):
+        schema = RelationOutput if region is AnalysisRegion.RELATIONS else EvaluationOutput
+        parsed = schema.model_validate(parsed)
     if region is AnalysisRegion.RELATIONS and isinstance(parsed, RelationOutput):
         return parsed.to_result(inputs)
     if region is AnalysisRegion.EVALUATION and isinstance(parsed, EvaluationOutput):

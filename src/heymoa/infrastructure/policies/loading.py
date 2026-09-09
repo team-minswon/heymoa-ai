@@ -21,6 +21,7 @@ from heymoa.application.policies.classification import LiveContextPolicy
 from heymoa.application.policies.gateway import GatewayPolicy
 from heymoa.application.policies.meeting_analysis import MeetingAnalysisPolicy
 from heymoa.application.policies.nodes import ModelSpec
+from heymoa.application.policies.project_analysis import ProjectAnalysisPolicy
 from heymoa.application.policies.runtime import (
     DatabasePolicy,
     IndexingPolicy,
@@ -45,6 +46,7 @@ class PolicyFiles(BaseModel):
     analysis: str
     live: str
     meeting_analysis: str
+    project_analysis: str
     prompts: str
 
 
@@ -76,6 +78,7 @@ class Policies:
     analysis: AnalysisPolicy
     live: LiveContextPolicy
     meeting_analysis: MeetingAnalysisPolicy
+    project_analysis: ProjectAnalysisPolicy
     prompt_fallbacks: Mapping[str, str]
 
     def call_sites(self) -> tuple[ModelSpec, ...]:
@@ -90,6 +93,8 @@ class Policies:
             self.live.context,
             self.meeting_analysis.relations,
             self.meeting_analysis.evaluation,
+            self.project_analysis.comparison,
+            self.project_analysis.concept_summary,
         )
 
 
@@ -114,6 +119,7 @@ def load_policies(path: Path | None = None) -> Policies:
         analysis=_load(AnalysisPolicy, files.analysis, beside),
         live=_load(LiveContextPolicy, files.live, beside),
         meeting_analysis=_load(MeetingAnalysisPolicy, files.meeting_analysis, beside),
+        project_analysis=_load(ProjectAnalysisPolicy, files.project_analysis, beside),
         prompt_fallbacks=_load(PromptFallbacks, files.prompts, beside).root,
     )
 

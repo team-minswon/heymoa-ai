@@ -16,9 +16,6 @@ __all__ = [
 class DatabasePolicy(BaseModel):
     model_config = ConfigDict(frozen=True)
 
-    pool_size: int = Field(gt=0)
-    max_overflow: int = Field(ge=0)
-
     live_pool_share: int = Field(gt=0)
     """실시간 lane 이 커넥션 풀에서 가져갈 수 있는 몫의 역수입니다.
 
@@ -26,14 +23,10 @@ class DatabasePolicy(BaseModel):
     쓰기가 하나 더. 나머지가 채팅·분석 몫으로 남습니다.
     """
 
-    @property
-    def capacity(self) -> int:
-        """한 프로세스가 동시에 쥘 수 있는 커넥션 수입니다.
+    analysis_pool_share: int = Field(default=3, ge=2)
+    """회의·프로젝트 분석이 함께 점유할 잠금 연결 몫의 역수입니다.
 
-        **명시합니다.** 실시간 lane 의 동시 실행 상한이 이 값에서 나오는데, 라이브러리
-        기본값에 기대면 그쪽이 바뀔 때 상한이 조용히 무의미해집니다.
-        """
-        return self.pool_size + self.max_overflow
+    최소 2로 상태 조회 연결을 남깁니다. 분석 부하와 다른 경로의 연결 사용량을 보고 조정합니다."""
 
 
 class LiveLanePolicy(BaseModel):

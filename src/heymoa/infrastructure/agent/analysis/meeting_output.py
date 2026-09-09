@@ -1,4 +1,4 @@
-from pydantic import BaseModel, ConfigDict, StrictInt
+from pydantic import BaseModel, ConfigDict, Field, StrictInt
 
 from heymoa.application.dto.meeting_analysis.input import MeetingInput
 from heymoa.application.dto.meeting_analysis.result import (
@@ -12,6 +12,7 @@ from heymoa.application.dto.meeting_analysis.result import (
 from heymoa.application.dto.meeting_analysis.review import AnalysisReference
 from heymoa.application.services.meeting_references import resolve_citations, resolve_proposal
 from heymoa.domain.value_objects.meeting_relation import MeetingRelationKind, RelationJudgment
+from heymoa.infrastructure.rendering.relations import describe_relations
 
 __all__ = ["RelationOutput", "EvaluationOutput"]
 
@@ -40,7 +41,7 @@ class LinkOutput(BaseModel):
     model_config = STRICT
     source: ReferenceOutput
     target: ReferenceOutput
-    kind: MeetingRelationKind
+    kind: MeetingRelationKind = Field(description=describe_relations(MeetingRelationKind))
     judgment: RelationJudgment
     reason: str
     citations: list[StrictInt]

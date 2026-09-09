@@ -23,6 +23,7 @@ from heymoa.application.interfaces.turn_stream import TurnStream
 from heymoa.application.policies.callback import TrustedOrigins
 from heymoa.application.services.chat_message import ChatMessageService
 from heymoa.application.services.meeting_execution import MeetingExecution
+from heymoa.application.services.project_execution import ProjectExecution
 from heymoa.application.services.transcript_analysis import TranscriptAnalysisService
 from heymoa.infrastructure import observability
 from heymoa.infrastructure.agent.live.classifier import build_live_context_classifier
@@ -46,8 +47,10 @@ from heymoa.infrastructure.container.adapters import (
 from heymoa.infrastructure.container.config import Settings
 from heymoa.infrastructure.container.lanes import (
     build_analysis,
+    build_analysis_running,
     build_chat,
     build_meeting_analysis,
+    build_project_analysis,
     live_dispatch,
     proposal_changes,
 )
@@ -73,7 +76,7 @@ from heymoa.infrastructure.policies.loading import Policies, load_policies
 from heymoa.infrastructure.workers.live_dispatch import LiveDispatchWorker
 from heymoa.infrastructure.workers.proposal_changes import ProposalChangeWorker
 
-__all__ = ["Container", "Settings", "container"]
+__all__ = ["Container", "Settings", "assemble", "container"]
 
 type _Worker = LiveDispatchWorker | ProposalChangeWorker
 
@@ -91,6 +94,7 @@ class Container:
     settings: Settings
     analyze: TranscriptAnalysisService
     meeting_analysis: MeetingExecution
+    project_analysis: ProjectExecution
     chat: ChatMessageService
     context_classifier: ContextClassifier
     callback_origins: TrustedOrigins
@@ -114,8 +118,27 @@ async def container(
     policy = policies or load_policies(resolved.runtime.policy_manifest_path)
     # 로그 설정은 여기서 하지 않습니다. 이 함수는 lifespan에서 열리는데 그때는 uvicorn이
     # 이미 기동 로그를 찍었습니다. 진입점이 import 시점에 겁니다 (`presentation/app.py`).
-    engine = create_engine(resolved.database.url, policy.database, echo=resolved.database.echo)
-    pool = create_checkpoint_pool(resolved.database.url)
+    engine = create_engine(resolved.database.url, resolved.database, echo=resolved.database.echo)
+    pool = create_checkpoint_pool(resolved.database.url, resolved.database)
+    logger.info(
+        "DB 풀 설정: sql_size=%d sql_overflow=%d sql_timeout_seconds=%s "
+        "checkpoint_min=%d checkpoint_max=%d checkpoint_timeout_seconds=%s",
+        resolved.database.pool_size,
+        resolved.database.max_overflow,
+        resolved.database.pool_timeout_seconds,
+        resolved.database.checkpoint_pool_min_size,
+        resolved.database.checkpoint_pool_max_size,
+        resolved.database.checkpoint_pool_timeout_seconds,
+    )
+    logger.info(
+        "checkpoint 연결 설정: keepalives=%s idle_seconds=%d interval_seconds=%d "
+        "count=%d tcp_user_timeout_ms=%d",
+        resolved.database.checkpoint_keepalives,
+        resolved.database.checkpoint_keepalives_idle_seconds,
+        resolved.database.checkpoint_keepalives_interval_seconds,
+        resolved.database.checkpoint_keepalives_count,
+        resolved.database.checkpoint_tcp_user_timeout_ms,
+    )
     server = build_server_client(resolved.server)
     stream = _build_valkey(resolved.stream)
     fallbacks = policy.prompt_fallbacks
@@ -131,12 +154,19 @@ async def container(
         logger.info("조립을 마쳤습니다: db=%s", build_host_of(resolved.database.url))
         tokenizer = TiktokenCodec()
         await _verify_standard(resolved, policy)
-        assembled = _assemble(
+        assembled = assemble(
             resolved, policy, engine, server, checkpointer, prompts, tokenizer, stream
         )
         worker = _start_live_dispatch(
             resolved.runtime,
-            lambda: live_dispatch(policy, engine, server, assembled.context_classifier, tokenizer),
+            lambda: live_dispatch(
+                policy,
+                engine,
+                server,
+                assembled.context_classifier,
+                tokenizer,
+                database_capacity=resolved.database.capacity,
+            ),
         )
         feed = _start_live_dispatch(
             resolved.runtime, lambda: proposal_changes(resolved, policy, engine, server)
@@ -221,7 +251,7 @@ async def _verify_standard(settings: Settings, policies: Policies) -> None:
     await verify_embeddings(build_embeddings_source(settings, policies))
 
 
-def _assemble(
+def assemble(
     settings: Settings,
     policies: Policies,
     engine: AsyncEngine,
@@ -231,7 +261,7 @@ def _assemble(
     tokenizer: TiktokenCodec,
     stream: valkey.Redis,
 ) -> Container:
-    """엮기만 합니다. 여기에 조건 분기가 늘어나면 판단이 새어 들어온 것입니다."""
+    """서비스를 엮습니다. 테스트도 같은 조립 함수로 자원 공유를 검증합니다."""
     models = ModelRegistry(
         settings.llm.api_key.get_secret_value(),
         settings.llm.base_url,
@@ -242,10 +272,18 @@ def _assemble(
     index = build_index(settings, policies, engine)
     # 하나를 만들어 둘에 같이 넘깁니다. Langfuse 연결이 한 벌이어야 합니다.
     tracing = observability.build_callback_factory(settings.observability)
+    analysis_running = build_analysis_running(
+        engine, policies.database, capacity=settings.database.capacity
+    )
     return Container(
         settings=settings,
         analyze=build_analysis(settings, policies, engine, server, models, prompts, index, tracing),
-        meeting_analysis=build_meeting_analysis(policies, engine, server, models, prompts, tracing),
+        meeting_analysis=build_meeting_analysis(
+            policies, engine, server, models, prompts, tracing, analysis_running
+        ),
+        project_analysis=build_project_analysis(
+            policies, engine, server, models, prompts, tracing, analysis_running
+        ),
         chat=build_chat(
             settings, policies, engine, server, models, prompts, search, checkpointer, tracing
         ),

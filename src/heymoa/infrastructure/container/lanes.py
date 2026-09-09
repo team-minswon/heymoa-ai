@@ -6,13 +6,17 @@ from sqlalchemy.ext.asyncio import AsyncEngine
 
 from heymoa.application.identifiers.tsid import new_tsid
 from heymoa.application.interfaces.live.classifier import ContextClassifier
+from heymoa.application.interfaces.locking import SingleFlight
 from heymoa.application.interfaces.transcript_search import TranscriptSearch
 from heymoa.application.policies.runtime import DatabasePolicy, LiveLanePolicy
 from heymoa.application.services.chat_message import ChatMessageService
+from heymoa.application.services.limited_single_flight import LimitedSingleFlight
 from heymoa.application.services.live_dispatch import LiveDispatchService
 from heymoa.application.services.meeting_execution import MeetingExecution
 from heymoa.application.services.meeting_generation import MeetingGeneration
 from heymoa.application.services.meeting_readiness import MeetingReadinessCheck
+from heymoa.application.services.project_execution import ProjectExecution
+from heymoa.application.services.project_generation import ProjectGeneration
 from heymoa.application.services.proposal_changes import ProposalChangeService
 from heymoa.application.services.transcript_analysis import TranscriptAnalysisService
 from heymoa.application.services.transcript_indexing import TranscriptIndexingService
@@ -20,6 +24,7 @@ from heymoa.application.services.turn_context import TurnScopedContexts
 from heymoa.infrastructure import observability
 from heymoa.infrastructure.agent.analysis.analyzer import LangGraphAnalyzer
 from heymoa.infrastructure.agent.analysis.meeting import LangChainMeetingGenerator
+from heymoa.infrastructure.agent.analysis.project import LangChainProjectGenerator
 from heymoa.infrastructure.agent.chatbot.runner import LangGraphAgentRunner
 from heymoa.infrastructure.container.adapters import build_embeddings_source
 from heymoa.infrastructure.container.config import Settings
@@ -30,7 +35,13 @@ from heymoa.infrastructure.llm.prompts import (
 )
 from heymoa.infrastructure.llm.registry import ModelRegistry
 from heymoa.infrastructure.llm.tokenizer import TiktokenCodec
+from heymoa.infrastructure.observability.analysis_capacity import AnalysisCapacityObserver
 from heymoa.infrastructure.observability.live_dispatch import LiveDispatchObserver
+from heymoa.infrastructure.observability.project_analysis import ProjectAnalysisObserver
+from heymoa.infrastructure.observability.project_knowledge import (
+    KnowledgeReadObserver,
+    MeasuredProjectKnowledge,
+)
 from heymoa.infrastructure.observability.proposal_changes import ProposalChangeObserver
 from heymoa.infrastructure.persistence.analysis_archive import PgAnalysisArchive
 from heymoa.infrastructure.persistence.engine import create_session_factory
@@ -40,6 +51,8 @@ from heymoa.infrastructure.persistence.live.feed import PgLiveFeedProgress
 from heymoa.infrastructure.persistence.locks import PgSingleFlight, PgTurnLock
 from heymoa.infrastructure.persistence.meeting_analysis import PgMeetingRuns
 from heymoa.infrastructure.persistence.meeting_archive import input_version
+from heymoa.infrastructure.persistence.project_analysis import PgProjectRuns
+from heymoa.infrastructure.persistence.project_archive import input_version as project_input_version
 from heymoa.infrastructure.persistence.search import (
     PgProposalIndex,
     PgTranscriptIndex,
@@ -51,6 +64,8 @@ from heymoa.infrastructure.server.context_source import HttpContextSource
 from heymoa.infrastructure.server.live_client import HttpLiveClient
 from heymoa.infrastructure.server.meeting_notifier import HttpMeetingResultNotifier
 from heymoa.infrastructure.server.notifier import HttpAnalysisNotifier
+from heymoa.infrastructure.server.project_knowledge import HttpProjectKnowledge
+from heymoa.infrastructure.server.project_notifier import HttpProjectResultNotifier
 from heymoa.infrastructure.server.proposal_changes import HttpProposalChangeFeed
 from heymoa.infrastructure.server.schemas.callback import require_publishable_sections
 from heymoa.infrastructure.tools import default_catalog
@@ -60,8 +75,10 @@ from heymoa.infrastructure.workers.proposal_changes import ProposalChangeWorker
 
 __all__ = [
     "build_analysis",
+    "build_analysis_running",
     "build_chat",
     "build_meeting_analysis",
+    "build_project_analysis",
     "live_dispatch",
     "proposal_changes",
 ]
@@ -73,6 +90,8 @@ def live_dispatch(
     server: httpx.AsyncClient,
     classifier: ContextClassifier,
     tokenizer: TiktokenCodec,
+    *,
+    database_capacity: int,
 ) -> LiveDispatchWorker:
     lane = policies.lane
     remote = HttpLiveClient(server, policies.live.max_context_segments)
@@ -87,7 +106,7 @@ def live_dispatch(
         PgSingleFlight(engine),
         PgTranscriptUnits(session_factory),
         lane=lane,
-        max_concurrency=_live_concurrency(lane, policies.database),
+        max_concurrency=_live_concurrency(lane, policies.database, database_capacity),
     )
     return LiveDispatchWorker(
         service,
@@ -136,7 +155,14 @@ def build_chat(
         models,
         prompts,
         default_catalog(policies.chat.limits.rendering),
-        ToolDeps(search=search, external=Transport(policies.tools.http_timeout_seconds)),
+        ToolDeps(
+            search=search,
+            external=Transport(policies.tools.http_timeout_seconds),
+            knowledge=MeasuredProjectKnowledge(
+                HttpProjectKnowledge(server, settings.server.internal_token.get_secret_value()),
+                KnowledgeReadObserver(),
+            ),
+        ),
         TurnScopedContexts(
             HttpContextSource(server, settings.server.internal_token.get_secret_value())
         ),
@@ -172,7 +198,7 @@ def build_analysis(
     )
 
 
-def _live_concurrency(lane: LiveLanePolicy, pool: DatabasePolicy) -> int:
+def _live_concurrency(lane: LiveLanePolicy, pool: DatabasePolicy, capacity: int) -> int:
     """**설정이 풀의 몫보다 크면 상한이 아무것도 안 막습니다.**
 
     회의들이 lock 으로 풀을 다 먹고, 그 다음 원장 쓰기가 커넥션을 기다리는데 그 쓰기가
@@ -182,14 +208,14 @@ def _live_concurrency(lane: LiveLanePolicy, pool: DatabasePolicy) -> int:
     limiter 에서 영원히 기다려 tick 이 끝나지 않습니다. 풀이 회의 하나도 못 감당하는
     것은 풀 설정의 문제이고, 그쪽은 커넥션 대기로 드러납니다.
     """
-    safe = max(1, pool.capacity // pool.live_pool_share)
+    safe = max(1, capacity // pool.live_pool_share)
     if lane.max_concurrency <= safe:
         return lane.max_concurrency
     logger.warning(
         "실시간 동시 실행 상한을 커넥션 풀에 맞춰 낮춥니다: configured=%d capped=%d pool=%d",
         lane.max_concurrency,
         safe,
-        pool.capacity,
+        capacity,
     )
     return safe
 
@@ -201,11 +227,12 @@ def build_meeting_analysis(
     models: ModelRegistry,
     prompts: PromptSource,
     tracing: observability.Callbacks,
+    running: SingleFlight,
 ) -> MeetingExecution:
     sessions = create_session_factory(engine)
     return MeetingExecution(
         PgMeetingRuns(sessions),
-        PgSingleFlight(engine),
+        running,
         MeetingGeneration(
             MeetingReadinessCheck(PgMeetingAnalysisProgress(sessions)),
             LangChainMeetingGenerator(policies.meeting_analysis, models, prompts, tracing),
@@ -214,4 +241,40 @@ def build_meeting_analysis(
         HttpMeetingResultNotifier(server),
         identifier_factory=new_tsid,
         input_version_factory=input_version,
+    )
+
+
+def build_project_analysis(
+    policies: Policies,
+    engine: AsyncEngine,
+    server: httpx.AsyncClient,
+    models: ModelRegistry,
+    prompts: PromptSource,
+    tracing: observability.Callbacks,
+    running: SingleFlight,
+) -> ProjectExecution:
+    sessions = create_session_factory(engine)
+    return ProjectExecution(
+        PgProjectRuns(sessions),
+        running,
+        ProjectGeneration(
+            MeetingReadinessCheck(PgMeetingAnalysisProgress(sessions)),
+            LangChainProjectGenerator(policies.project_analysis, models, prompts, tracing),
+        ),
+        HttpProjectResultNotifier(server),
+        identifier_factory=new_tsid,
+        input_version_factory=project_input_version,
+        report_stage=ProjectAnalysisObserver().report_stage,
+    )
+
+
+def build_analysis_running(
+    engine: AsyncEngine, pool: DatabasePolicy, *, capacity: int
+) -> SingleFlight:
+    if capacity < 2:
+        raise ValueError("분석 잠금과 상태 저장에는 DB 연결이 최소 두 개 필요합니다")
+    return LimitedSingleFlight(
+        PgSingleFlight(engine),
+        max(1, capacity // pool.analysis_pool_share),
+        AnalysisCapacityObserver().report_claim,
     )

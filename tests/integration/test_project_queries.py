@@ -1,0 +1,61 @@
+import time
+from typing import Any
+
+from sqlalchemy import insert, text
+
+from heymoa.application.dto.project_analysis.job import ProjectAnalysisJob
+from heymoa.application.identifiers.tsid import new_tsid
+from heymoa.infrastructure.persistence.project_analysis import PgProjectRuns, ProjectRunRecord
+from tests.integration import test_project_analysis_runs as storage
+
+factory = storage.factory
+job = storage.job
+inputs = storage.inputs
+snapshot = storage.snapshot
+meeting = storage.meeting
+
+
+async def test_만개_실행에서_식별자_조회는_기존_고유_인덱스로_끝납니다(
+    factory: Any,
+    job: ProjectAnalysisJob,
+) -> None:
+    run = await PgProjectRuns(factory).accept(job)
+    rows = [
+        {
+            "request_id": str(new_tsid()),
+            "run_id": str(new_tsid()),
+            "input_version": run.input_version,
+            "purpose": run.purpose.value,
+            "callback_url": run.callback_url,
+            "previous_run_id": None,
+            "snapshot": run.snapshot,
+            "status": "ACCEPTED",
+            "owner": None,
+            "result": None,
+        }
+        for _ in range(9999)
+    ]
+    async with factory() as session, session.begin():
+        await session.execute(insert(ProjectRunRecord), rows)
+        await session.execute(text("ANALYZE project_analysis_runs"))
+    async with factory() as session:
+        queries = (
+            (
+                "EXPLAIN (ANALYZE, FORMAT JSON) SELECT * FROM project_analysis_runs WHERE request_id = :value",
+                run.request_id,
+            ),
+            (
+                "EXPLAIN (ANALYZE, FORMAT JSON) SELECT * FROM project_analysis_runs WHERE run_id = :value",
+                run.run_id,
+            ),
+        )
+        for query, value in queries:
+            started = time.monotonic()
+            result = await session.scalar(
+                text(query),
+                {"value": str(value)},
+            )
+            elapsed = time.monotonic() - started
+            assert result[0]["Plan"]["Node Type"] == "Index Scan"
+            assert result[0]["Plan"]["Actual Rows"] == 1 and elapsed < 1
+            print(f"lookup: {elapsed:.4f}s, {result[0]['Plan']['Index Name']}")
