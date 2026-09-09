@@ -151,13 +151,25 @@ def rule_owner_task_pairs(run: TurnRun, turn: Turn, case: ChatCase) -> bool | No
 
 
 def rule_search_hit(run: TurnRun, turn: Turn, case: ChatCase) -> bool | None:
-    """검색이 빈 결과가 아니었는가. 주입된 목록 제목만으로 답했는지를 가릅니다."""
-    if not case.search_returns:
+    """검색이 돌았다면 빈 결과가 아니었는가. hit 를 심어 둔 케이스에서 0건이면 목록 제목만으로 답한 것입니다.
+
+    조회 도구 카드에는 본문이 안 실리고 `전사 검색 · "질의" · N건` 만 실립니다. 그래서
+    본문 토막이 아니라 건수로 봅니다.
+    """
+    if not case.search_hits:
         return None
     summaries = [summary for name, _status, summary in run.results if name == "transcripts.search"]
     if not summaries:
         return None
-    return any(case.search_returns in summary for summary in summaries)
+    return any(_hit_count(summary) > 0 for summary in summaries)
+
+
+def _hit_count(summary: str) -> int:
+    matched = _COUNTED.search(summary)
+    return int(matched.group(1)) if matched else 0
+
+
+_COUNTED = re.compile(r"(\d+)건$")
 
 
 def rule_preamble_first(run: TurnRun, turn: Turn, case: ChatCase) -> bool | None:

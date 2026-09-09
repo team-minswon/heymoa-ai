@@ -78,7 +78,6 @@ class ChatCase:
     """note_id → 노트 컨텍스트. workspace에서 notes.read가 맞는 노트를 받게 합니다."""
     workspace_notes: list[dict[str, Any]]
     search_hits: list[dict[str, Any]]
-    search_returns: str
     """검색 도구 결과에 반드시 담겨야 하는 조각. 검색이 빈 결과였는지(주입 제목으로만 답했는지)를 잡습니다."""
     turns: tuple[Turn, ...]
 
@@ -123,7 +122,6 @@ def build_case(raw: dict[str, Any]) -> ChatCase:
         note_bodies=raw.get("note_bodies", {}),
         workspace_notes=raw.get("workspace_notes", []),
         search_hits=raw.get("search_hits", []),
-        search_returns=raw.get("search_returns", ""),
         turns=turns,
     )
 
