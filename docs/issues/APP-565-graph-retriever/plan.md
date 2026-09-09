@@ -65,6 +65,7 @@
 - 검증: 어댑터 단위. 기존 `test_project_knowledge.py` 회귀
 - 되돌리기: revert. 호출자 없음
 - checkpoint 뒤 할 일: 어댑터·스키마·fixture 를 계약 원문과 대조. 코어는 안 바뀐다
+- 대조 결과(2026-09-10, docs `spec/APP-568/spec.md @ d035cd5`): 요청은 `itemId` 반복·`hops`·`limit`·`direction`(revision 없음), 응답은 `relations`(각 `hop`)·`items`·`truncated`·`truncatedAtHop`, 근거 없음, **이어 읽기 커서 없음**. 어댑터가 `hops=1` 로 부르고 잘리면 frontier 를 반으로 갈라 다시 읽어 합친다. 항목 하나가 잘리면 `INPUT_TOO_LARGE`(상세 조회의 관계 커서로 읽는 길은 후속). 거절은 판 → 존재 → 형식 순 409·404·400(`BAD_REQUEST` → INVALID_REQUEST). 키 이름은 서버 생성 계약이 나오면 다시 대조
 
 ### 4b. 도구 연결과 기본값 정리 — 4a 뒤
 

@@ -122,4 +122,6 @@ def _failure_code(response: httpx.Response) -> KnowledgeReadFailure:
     return {
         (409, "PROJECT_KNOWLEDGE_CONFLICT"): KnowledgeReadFailure.CONFLICT,
         (404, "NOT_FOUND"): KnowledgeReadFailure.NOT_FOUND,
+        # 요청 자체가 잘못된 것(빈·중복 frontier, 상한 초과, TSID 아님). 계약 오류와 가릅니다.
+        (400, "BAD_REQUEST"): KnowledgeReadFailure.INVALID_REQUEST,
     }.get((response.status_code, code), KnowledgeReadFailure.INVALID_RESPONSE)
