@@ -73,3 +73,98 @@ flowchart LR
   **무엇:** 같은 폴더의 dto 모듈 여섯이 모두 `__all__` 을 두고 있고, `ProjectStage`·`ProjectStageReport` 둘 다 바깥에서 가져갑니다 (`writing-code.md` 「공개면」).
 
 - P1·P2 없음
+
+
+## 실행 한도 1회차 — `2239e56` (기준 `4c891e9`)
+
+Codex 작성, Claude CLI 읽기 전용 증분 점검. exit 0/is_error=false.
+production diff SHA256 `952a559ffcd65d6b1e32155a2263342618df414ac631c82ccd4e74ca5ab06783`.
+발견 P1 0/P2 2. `8ef046f`, `6093ccd`에서 둘을 수정했고 재판정 대기다. 전체 PR 리뷰는 아니다.
+
+- P2 별도 limiter 기본 조립: 한도 인자를 필수로 변경하고 실제·테스트 조립 모두 공유 인스턴스를 전달한다.
+- P2 저장소 아래 정책: `application/services/limited_single_flight.py`로 옮긴다.
+- P3 포화 원인 추적: 실행 key 로그 추가. P3 자동 재요청 전제: APP-460/462 미완료임을 plan에 명시.
+- P3 정책 설명: 최소 2의 이유와 조정 근거, 기존 전사 분석 제외를 명시한다.
+- P3 pool 최소 검사의 전역 이동: 이번 builder가 요구하는 연결 수이며 기존 lane 전체 설정 변경은 하지 않는다.
+- P3 analysis 어휘: 기존 analysis는 포괄 기능명으로도 사용한다. 새 지표는 회의·프로젝트 합산이라는 설명을 유지하고 이름 변경은 유보한다.
+- P3 전체 경로 예산: 이번 수정이 모든 live/chat 연결 수를 보장하지 않는 한계를 유지한다. 합산 잠금 10개 뒤 남는 5개 연결에서 짧은 상태 조회가 순환하므로 모든 동시 상태 조회 개수를 더한 계산만으로 교착을 단정하지 않는다.
+
+검증: tester 관련 9개 동일 PG 두 번 통과, root 관련 41개 통과. 이동 후 단위 7개 통과. 타입 11파일·의존 8계약 통과.
+자리 반환/관측 격리/포화 집계/한도 제거를 메모리에서 변경하면 각각 테스트가 실패했다.
+요약 교환은 `d9b04e2`의 원문 fixture이며 server `40179e85`, docs `675b2f1`과 대조했다. 모델 품질·제품 전체 통합은 검증 범위가 아니다.
+
+<details><summary>Claude 리뷰 원문</summary>
+
+## 리뷰 대상
+
+기준 `4c891e9`, 미커밋 production diff(plan.md · runtime.py · container/__init__.py · lanes.py · analysis_capacity.py · limited_lock.py · heymoa.yml). 규칙은 `di` · `concurrency` · `observability` · `persistence` · `writing-code` 로 좁혔습니다. 이전 P3 반영(중복 info 로그 삭제, `report.py` `__all__`, elapsed 125ms 단언)은 HEAD 에서 확인했습니다.
+
+## 문제 흐름
+
+```mermaid
+sequenceDiagram
+    participant A as 조립 (`_assemble`)
+    participant T as 테스트 조립 (`tests/doubles/assembly.py`)
+    participant M as 회의 실행
+    participant P as 프로젝트 실행
+    participant L as LimitedSingleFlight
+    A->>L: build_analysis_running() 한 번
+    A->>M: running=공유
+    A->>P: running=공유
+    Note over A,P: 운영: 회의+프로젝트 합산 5자리
+    T->>M: running 생략 → build_analysis_running() 새로
+    T->>P: running 생략 → build_analysis_running() 새로
+    rect rgb(255,230,230)
+    Note over T,P: 테스트 조립: 자리 5+5, 프로젝트가 꽉 차도 회의가 통과<br/>plan.md:144 "같은 인스턴스를 받는다"와 다름
+    end
+    P->>L: claim() 포화 → False
+    P-->>P: _load 뒤 ACCEPTED 로 조용히 return
+    Note over P: 로그 없음, run_id 없는 counter 하나<br/>server 재POST 호출자는 server src/main 에 없음(미확인)
+```
+
+## 지적
+
+- [P2][local] `running` 을 생략하면 회의·프로젝트가 각자 예산을 새로 만듭니다 — `src/heymoa/infrastructure/container/lanes.py:223,228,247,252`
+  **무엇:** `build_meeting_analysis` · `build_project_analysis` 의 `running: SingleFlight | None = None` 기본값이 호출마다 `build_analysis_running` 을 새로 불러 별도 `CapacityLimiter` 를 만듭니다. "합산 잠금 수 제한"이 조립 한 곳(`_assemble`)의 호출 방식에만 걸려 있습니다.
+  **어떻게:** `tests/doubles/assembly.py:206-211` 이 둘 다 `running` 없이 부릅니다. 이 조립으로 프로젝트 분석 5건이 자리를 다 쥔 상태에서 회의 분석 POST 를 보내면 회의는 자기 limiter(별도 5자리)에서 자리를 얻어 실행됩니다. 이번 변경이 막으려던 "두 lane 합산 초과"가 테스트 앱(pair 포함)에서는 재현되지 않고, `plan.md:144` 의 "회의·프로젝트 분석은 container에서 같은 인스턴스를 받는다"가 코드와 다른 말이 됩니다.
+  **왜:** `di.md` "조립은 container 한 곳에서만 · 생성자 주입이 기본", `writing-code.md` "의존은 주입받습니다. 자기 안에서 만들지 않습니다", "같은 규칙이 두 벌이면 하나가 틀린 것입니다". 공유가 계약이면 인자를 필수로 하고, 테스트 5곳(`test_project_wiring.py:34`, `test_project_routes.py:34`, `test_meeting_wiring.py:38`, `test_meeting_routes.py:191`, `doubles/assembly.py:206-211`)이 `build_analysis_running(engine, policies.database)` 을 넘기는 쪽이 맞습니다. 되풀이된 결함 "문서와 구현 불일치"에도 해당합니다.
+
+- [P2][local] 예산 정책이 `infrastructure/persistence/` 에 있습니다 — `src/heymoa/infrastructure/persistence/limited_lock.py:14-40`
+  **무엇:** `LimitedSingleFlight` 는 port(`SingleFlight`)를 감싸 실행 자리 예산을 적용하는 순수 정책이고 DB · SQLAlchemy 를 전혀 만지지 않습니다. 그런데 파일이 `persistence/` 에 있어 이름이 내용을 말하지 않습니다.
+  **어떻게:** 같은 도구(`anyio.CapacityLimiter`)로 같은 일을 하는 기존 자리는 `application/services/live_dispatch/service.py:118` 입니다. 다음 사람이 "분석 동시 실행 상한"을 찾을 때 `persistence/` 를 열 이유가 없고, 반대로 `limited_lock.py` 를 열면 저장소가 없어 다시 찾게 됩니다. 단위 테스트도 `tests/unit/infrastructure/test_limited_lock.py` 로 `persistence/` 테스트 폴더 밖에 떨어져 있습니다.
+  **왜:** `writing-code.md` "새 코드를 어디에 둘지" 흐름도에서 프레임워크와 바깥 주체를 지워도 참인 "예산 · port 호출"은 `application`, 기준선 3 "정책은 application 의 함수다", 이름 규칙 "파일과 폴더는 역할 명사 … 열기 전에 무엇이 들었는지 알 수 있어야". `application` 은 이미 `anyio` 를 씁니다(import-linter 계약이 막지 않습니다). "커넥션 예산은 인프라 사정"이라 반박하신다면 최소한 `persistence/` 가 아닌 폴더 이름이어야 합니다.
+
+- [P3][local] 포화로 돌아간 요청이 로그에 남지 않습니다 — `limited_lock.py:31-34`, `project_execution.py:70-71`, `meeting_execution.py:67-68`
+  **무엇:** `False` 경로는 `available=false` counter 하나만 올리고 `request_id` · `run_id` 를 어디에도 남기지 않습니다. 라우트 로그(`project_analyses.py:66-71`)는 정상 접수와 같은 `status=ACCEPTED` 입니다.
+  **어떻게:** "요청 X 가 callback 이 안 온다"를 조사할 때 집계 counter 로는 X 가 포화 때문인지 알 수 없습니다. 이전에는 `False` 가 "같은 run 을 다른 프로세스가 쥐고 있다"뿐이었는데, 이제 "아무도 안 돌린다"도 같은 값입니다. `SingleFlight.claim` docstring("못 잡으면 기다리지 않고 False")도 둘째 뜻을 말하지 않습니다.
+  **왜:** `observability.md` "정책 상수가 걸린 판정 — 상한이 실제로 어떻게 작동하는지", 되풀이된 결함 "실패 은폐". 포화 판정 자리에서 키(run_id)를 담은 로그 한 줄이면 됩니다.
+
+- [P3][speculative] "server 의 동일 POST 재요청이 실행을 다시 시도한다"는 미확인입니다 — `plan.md:147-148`
+  **무엇:** 이 변경의 "새 worker 없음" 설계는 서버가 ACCEPTED 로 멈춘 실행을 같은 POST 로 다시 깨운다는 전제 위에 있습니다.
+  **어떻게:** `heymoa-server` 워킹 트리 `src/main` 에는 `/project-analyses` · `/meeting-analyses` 호출자가 없고, 워치독(`AnalysisWatchdogScheduler.kt`, `RetryStaleAnalysisJobsService.kt`)은 전사 `analyses` 잡만 다룹니다. 워킹 트리가 다른 브랜치일 수 있어 단정하지 않습니다(CLAUDE.md 규칙 2). 서버 쪽 file:line 을 plan 에 적어 주시면 닫힙니다.
+
+- [P3][local] 같은 `DatabasePolicy` 를 두고 live 는 경고로 자르고 분석은 기동을 거절합니다 — `lanes.py:265-266`, `lanes.py:194-213`
+  **무엇:** `capacity < 2` 검사는 `analysis_pool_share` 와 무관한 풀 자체의 불변식인데 builder 안에서 `ValueError` 로 던집니다.
+  **어떻게:** `pool_size=1, max_overflow=0` 은 `_live_concurrency` 에서 "풀 설정의 문제는 커넥션 대기로 드러난다"며 통과하지만, 바로 아래 builder 에서 기동이 끝납니다. 어느 쪽이 정책인지 코드가 두 말을 합니다.
+  **왜:** `writing-code.md` 기준선 1 "불변식은 만들 때 검사한다". `DatabasePolicy` 의 validator 로 올리면 한 곳에서 한 번 판정됩니다. `analysis_pool_share` 의 `ge=2` 도 왜 2 인지(1 이면 잠금이 풀 전부를 먹어 재현한 timeout 이 그대로 남는다) docstring 에 없습니다.
+
+- [P3][local] `analysis` 라는 이름이 이 레포에서 다른 lane 을 가리킵니다 — `analysis_capacity.py:10`, `runtime.py:29`, `lanes.py:264`
+  **무엇:** 지표 `heymoa.analysis.capacity`, 정책 `analysis_pool_share`, 빌더 `build_analysis_running` 이 "analysis" 를 쓰는데, 코드에서 `analysis` 는 전사 분석 lane(`build_analysis`, `Container.analyze`, `ANALYSIS_SPACE`)입니다. 그 lane 은 이 limiter 밖(`lanes.py:189` 는 그대로 `PgSingleFlight`)입니다.
+  **어떻게:** 대시보드에서 `heymoa.analysis.capacity` 를 보고 전사 분석 포화로 읽게 됩니다.
+  **왜:** `observability.md` "이름은 용어집 어휘로 … 메트릭 이름의 은유는 대시보드에서 십 년 삽니다", `writing-code.md` "한 관심사의 접두사는 하나".
+
+- [P3][speculative] 기본값 3 은 재현한 불변식(잠금 + 상태 조회 연결)을 운영 크기에서 지키지 못합니다 — `heymoa.yml:29`
+  **무엇:** capacity 15 에서 분석 5자리 × (잠금 1 + 상태 조회 1) = 10, live 5회의 × 2 = 10. 합이 풀을 넘습니다.
+  **어떻게:** 실측 없이 계산만 한 값이라 speculative 입니다. 전체 예산은 범위 밖이라 밝히셨으니 기록만 남깁니다. 다만 새 정책 값의 docstring 이 "왜 바꿀 일이 있는지"(`writing-code.md` 상수와 정책 표)를 말하지 않아, 이 계산을 다음 사람이 다시 해야 합니다.
+
+- [P3][local] `heymoa.yml` 의 `analysis_pool_share` 에 설명이 없습니다 — `heymoa.yml:27-29`
+  바로 위 `live_pool_share` 는 주석이 있고, `database:` 머리말은 "실시간 lane 이 … 유도됩니다"만 말합니다. 한 줄이면 됩니다.
+
+## 확인한 것(문제 없음)
+
+- `claim` 의 자리 반납: 정상 · 예외 · 취소 · inner 진입/종료 오류 전부 `finally` 로 반납되고, `acquire_nowait` 는 취소점이 없습니다(`concurrency.md` "lock 은 줄을 선 뒤에 잡습니다"에 맞습니다).
+- 관측 실패 격리: `_report` 가 `Exception` 만 삼키고 debug 로 남깁니다. 기존 `ProjectExecution._measure` 와 같은 모양입니다.
+- 관측 모양: 콜백 주입 → observer 로 기존 첫째 모양입니다.
+- 레이어: infrastructure → application port 방향만 있습니다.
+
+</details>

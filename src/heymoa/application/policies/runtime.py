@@ -27,7 +27,9 @@ class DatabasePolicy(BaseModel):
     """
 
     analysis_pool_share: int = Field(default=3, ge=2)
-    """회의·프로젝트 분석이 함께 점유할 잠금 연결 몫의 역수입니다."""
+    """회의·프로젝트 분석이 함께 점유할 잠금 연결 몫의 역수입니다.
+
+    최소 2로 상태 조회 연결을 남깁니다. 분석 부하와 다른 경로의 연결 사용량을 보고 조정합니다."""
 
     @property
     def capacity(self) -> int:
