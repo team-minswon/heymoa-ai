@@ -2,9 +2,9 @@ import anyio
 from opentelemetry.sdk.metrics import MeterProvider
 from opentelemetry.sdk.metrics.export import InMemoryMetricReader, Sum
 
+from heymoa.application.services.limited_single_flight import LimitedSingleFlight
 from heymoa.infrastructure.observability.analysis_capacity import AnalysisCapacityObserver
-from heymoa.infrastructure.persistence.limited_lock import LimitedSingleFlight
-from tests.unit.infrastructure.test_limited_lock import Lock
+from tests.unit.application.test_limited_single_flight import Lock
 
 
 async def test_실제_확보와_포화_판정을_서로_다른_지표로_남깁니다() -> None:

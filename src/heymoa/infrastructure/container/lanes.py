@@ -10,6 +10,7 @@ from heymoa.application.interfaces.locking import SingleFlight
 from heymoa.application.interfaces.transcript_search import TranscriptSearch
 from heymoa.application.policies.runtime import DatabasePolicy, LiveLanePolicy
 from heymoa.application.services.chat_message import ChatMessageService
+from heymoa.application.services.limited_single_flight import LimitedSingleFlight
 from heymoa.application.services.live_dispatch import LiveDispatchService
 from heymoa.application.services.meeting_execution import MeetingExecution
 from heymoa.application.services.meeting_generation import MeetingGeneration
@@ -40,7 +41,6 @@ from heymoa.infrastructure.observability.project_analysis import ProjectAnalysis
 from heymoa.infrastructure.observability.proposal_changes import ProposalChangeObserver
 from heymoa.infrastructure.persistence.analysis_archive import PgAnalysisArchive
 from heymoa.infrastructure.persistence.engine import create_session_factory
-from heymoa.infrastructure.persistence.limited_lock import LimitedSingleFlight
 from heymoa.infrastructure.persistence.live import PgLiveProgressRepository
 from heymoa.infrastructure.persistence.live.analysis_progress import PgMeetingAnalysisProgress
 from heymoa.infrastructure.persistence.live.feed import PgLiveFeedProgress

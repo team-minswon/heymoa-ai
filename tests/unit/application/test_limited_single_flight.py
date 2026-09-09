@@ -6,7 +6,7 @@ import anyio
 import pytest
 
 from heymoa.application.interfaces.locking import SingleFlight
-from heymoa.infrastructure.persistence.limited_lock import LimitedSingleFlight
+from heymoa.application.services.limited_single_flight import LimitedSingleFlight
 
 
 class Lock(SingleFlight):

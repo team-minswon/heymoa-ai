@@ -12,7 +12,7 @@ logger = logging.getLogger(__name__)
 
 
 class LimitedSingleFlight(SingleFlight):
-    """DB 연결을 잡기 전에 실행 자리를 확보합니다. 자리가 없으면 재접수에서 다시 시도합니다."""
+    """잠금을 잡기 전에 실행 자리를 확보합니다. 자리가 없으면 재접수에서 다시 시도합니다."""
 
     def __init__(
         self,
@@ -29,6 +29,7 @@ class LimitedSingleFlight(SingleFlight):
         try:
             self._capacity.acquire_nowait()
         except anyio.WouldBlock:
+            logger.info("분석 실행 자리 부족: key=%s", key)
             self._report(False)
             yield False
             return
