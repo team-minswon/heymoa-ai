@@ -19,6 +19,7 @@ from pydantic import BaseModel, ConfigDict, RootModel
 from heymoa.application.policies.chat import ChatPolicy
 from heymoa.application.policies.classification import LiveContextPolicy
 from heymoa.application.policies.gateway import GatewayPolicy
+from heymoa.application.policies.knowledge_graph import KnowledgeGraphPolicy
 from heymoa.application.policies.meeting_analysis import MeetingAnalysisPolicy
 from heymoa.application.policies.nodes import ModelSpec
 from heymoa.application.policies.project_analysis import ProjectAnalysisPolicy
@@ -47,6 +48,7 @@ class PolicyFiles(BaseModel):
     live: str
     meeting_analysis: str
     project_analysis: str
+    knowledge_graph: str
     prompts: str
 
 
@@ -79,12 +81,13 @@ class Policies:
     live: LiveContextPolicy
     meeting_analysis: MeetingAnalysisPolicy
     project_analysis: ProjectAnalysisPolicy
+    knowledge_graph: KnowledgeGraphPolicy
     prompt_fallbacks: Mapping[str, str]
 
     def call_sites(self) -> tuple[ModelSpec, ...]:
         """모델을 부르는 채팅 자리 전부입니다. 기동 검증이 이것을 게이트웨이와 대조합니다.
 
-        임베딩은 빠집니다 — 게이트웨이 모델 목록에 임베딩이 하나도 없어서 대조할
+        지식 그래프 예산은 모델을 부르지 않아 여기 없습니다. 임베딩은 빠집니다 — 게이트웨이 모델 목록에 임베딩이 하나도 없어서 대조할
         대상이 없습니다. 그쪽은 기동에서 한 번 불러 살아있음만 봅니다.
         """
         return (
@@ -120,6 +123,7 @@ def load_policies(path: Path | None = None) -> Policies:
         live=_load(LiveContextPolicy, files.live, beside),
         meeting_analysis=_load(MeetingAnalysisPolicy, files.meeting_analysis, beside),
         project_analysis=_load(ProjectAnalysisPolicy, files.project_analysis, beside),
+        knowledge_graph=_load(KnowledgeGraphPolicy, files.knowledge_graph, beside),
         prompt_fallbacks=_load(PromptFallbacks, files.prompts, beside).root,
     )
 
