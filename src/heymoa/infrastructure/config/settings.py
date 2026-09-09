@@ -157,7 +157,7 @@ class StreamSettings(EnvSettings):
 class RuntimeSettings(EnvSettings):
     """배포마다 켜고 끄는 스위치입니다.
 
-    바꾸면 동작이 바뀌는 값은 `policies/heymoa.yml`이 갖습니다. 후보 피드 주기가 아직
+    분석 동작의 기준은 `policies/heymoa.yml`이 갖습니다. 후보 피드 주기가 아직
     여기 있는 것은 APP-514가 들여온 값이라서이고, 옮기는 것은 그쪽 범위입니다.
     """
 

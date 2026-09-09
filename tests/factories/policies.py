@@ -96,8 +96,8 @@ def profile(**overrides: object) -> dict[str, object]:
     }
 
 
-POOL = DatabaseSettings()
-"""배포와 같은 커넥션 풀입니다. 테스트가 풀 크기를 따로 정하면 실제와 다른 조건이 됩니다."""
+POOL = DatabaseSettings(_env_file=None)
+"""제품 기본값과 명시적인 환경변수를 쓰며 개발자 .env는 읽지 않습니다."""
 
 MAX_CONTEXT_SEGMENTS = load_policies().live.max_context_segments
 """배포와 같은 폭입니다. 넓게 주면 shortlist 와 렌더 입력이 실제보다 넓어집니다."""

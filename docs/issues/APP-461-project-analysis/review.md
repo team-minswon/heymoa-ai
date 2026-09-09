@@ -365,3 +365,9 @@ sequenceDiagram
 - P1·P2 없음
 
 </details>
+
+## DB 환경설정 이동 증분 1 — e1c1e79
+
+Codex 작성, Claude CLI 검토. 범위 e8974b8..e1c1e79이며 전체 PR 병합 검토가 아니다. CLI exit 0/is_error=false. P1 0/P2 2를 수용했다: 현행 architecture·YAML 헤더·RuntimeSettings 설명을 환경설정 경계에 맞추고, 테스트 POOL의 import 시점 .env 읽기를 차단한다. 임시 디렉터리의 DB_POOL_SIZE=1/MAX_OVERFLOW=0으로 import를 재현해 capacity 1→수정 후 15를 확인했다. 실제 환경변수는 기존 테스트 계약대로 허용한다.
+
+P3 처리: .env.example 이동 경위는 현재 설정 설명으로 바꾸고 이동 안내는 architecture에 둔다. 로그 분리·factory 인자 축소/이름 정리는 후속 후보로 남긴다. 현재 로그는 생성한 설정의 허용 필드만 기록하며 factory 호출은 동일 설정으로 연결했다. 낡은 YAML extra의 강제 거절은 새 기동 제약이므로 추가하지 않고 이동 안내를 제공한다. P2 수정 후 재검토가 남았다.
