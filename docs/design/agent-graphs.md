@@ -185,13 +185,16 @@ provider의 마지막 답은 오케스트레이터가 다시 쓰므로, 그냥 �
 
 ## profile이 그래프를 고른다
 
-같은 코드가 세 벌의 다른 그래프로 컴파일된다. profile당 하나이고 첫 턴에 컴파일한다.
+profile당 그래프 하나이고 첫 턴에 컴파일한다. 지금은 profile 이 하나다 — 범위(붙인 회의록·선택
+프로젝트)는 지시가 아니라 리트리버가 가른다.
 
 | profile | `when` | context | 직결 도구 | providers |
 |---|---|---|---|---|
-| `meeting` | `scope=note, kind=shared` | `whole_note` | `notes.read` · `transcripts.search` | linear · github |
-| `note` | `scope=note` | `whole_note` | **없다** | linear · github |
-| `workspace` | `{}` | `note_index` | `notes.read` · `transcripts.search` | linear · github |
+| `chat` | `{}` | `corrective` (범위 회의록 → 선택 프로젝트 → 노트 목록 → 승인 항목 색인, 근거가 질문에 모자라면 검색을 미리 돌림) | `notes.read` · `transcripts.search` · `project.knowledge` | linear · github |
+
+리트리버는 근거를 **섹션**으로 내고(`scope`·`projects`·`notes`·`knowledge`·`searched`), 프롬프트가
+`{{scope}}` 같은 슬롯으로 자리를 정한다(`llm/template.py`). 회의록·프로젝트·승인 항목은 id 가
+아니라 대화 번호표(`N3`·`P1`·`K7`, `ChatReferences`, checkpoint state 에 남는다)로 보이고 도구가 번호를 id 로 되돌린다.
 
 `Binding.visible()`이 **연동 안 된 provider의 handoff를 아예 안 보여준다.** 없는 것을 부르고
 실패하는 것보다 낫고, 연동은 대화 중에 안 바뀌므로 프롬프트 캐시는 대화 단위로 유지된다.
@@ -314,7 +317,7 @@ stateDiagram-v2
 | `session.py` | `_counted` · `_conclude` · `_refs` · `_payload` · `_config` · `approval_of` | `_record_event` · `_conclude_turn` · `_note_refs` · `_build_payload` · `_build_config` · `to_approval_request` |
 | `stream/events.py` | `expect` · `translate` · `messages` · `updates` · `_flush` | `expect_result` · `translate_event` · `from_messages` · `from_updates` · `_flush_narration` |
 | `context/history.py` | `fold` · `_answered` · `_missing` · `_demote` · `_summarize` · `_boundaries` · `_size` · `_one_line` | `fold_history` · `_with_missing_answers` · `_missing_answers` · `_demote_old_results` · `_fold_to_budget` · `_cut_points` · `_text_size` · `_demoted_line` |
-| `context/retrievers/` | `for_kind` · `Retriever.block` | `build_retriever` · `Retriever.build_block` |
+| `context/retrievers/` | `for_kind` · `Retriever.block` | `build_retriever` · `Retriever.build_sections` |
 | `chatbot/text.py` | 파일 `text.py` · `text_of` | 파일 `visible_text.py` · `to_visible_text` |
 | `chatbot/tool_output.py` | `normalize` · `refuse` | `normalize_output` · `refuse_call` |
 | `tools/result.py` | `ToolResult.of` · `success` · `failure` | `ToolResult.from_artifact` · `succeeded_with` · `failed_with` |

@@ -3,6 +3,7 @@ from enum import StrEnum
 from typing import Literal
 
 from heymoa.application.dto.meeting_analysis.input import MeetingInput, ProposalReference
+from heymoa.application.identifiers.ordinals import OrdinalTable
 from heymoa.application.identifiers.tsid import Tsid
 from heymoa.domain.value_objects.proposal import ProposalKind
 
@@ -135,11 +136,20 @@ class ProjectSnapshot:
         ids.update(evidence for item in self.current_relations for evidence in item.evidence)
         return tuple(item for item in self.evidence if item.id in ids)
 
+    def item_numbers(self) -> OrdinalTable[ApprovedReference]:
+        """모델이 보는 현재 승인항목 번호표입니다. 렌더와 되돌리기가 같은 표를 봅니다."""
+        return OrdinalTable(item.reference for item in self.current_items)
+
+    def evidence_numbers(self) -> OrdinalTable[Tsid]:
+        return OrdinalTable(item.id for item in self.current_evidence)
+
 
 @dataclass(frozen=True, slots=True)
 class ProjectInput:
     project: ProjectSnapshot
     meeting: MeetingInput | None = None
+    related: tuple[ProjectSnapshot, ...] = ()
+    """프로젝트 간 연결에서 함께 읽는 다른 프로젝트들입니다. 각각 자기 승인 버전을 갖습니다."""
 
     def __post_init__(self) -> None:
         if self.meeting is not None:
@@ -147,3 +157,22 @@ class ProjectInput:
                 raise ValueError("비교할 회의와 승인본의 프로젝트가 다릅니다")
             if self.meeting.review is None:
                 raise ValueError("프로젝트 비교에는 현재 검토본이 필요합니다")
+            if self.related:
+                raise ValueError("회의 비교와 프로젝트 간 연결은 한 입력에 같이 오지 않습니다")
+        ids = [snapshot.project_id for snapshot in self.snapshots]
+        if len(ids) != len(set(ids)):
+            raise ValueError("프로젝트 간 연결의 프로젝트가 중복되었습니다")
+
+    @property
+    def snapshots(self) -> tuple[ProjectSnapshot, ...]:
+        """모델이 보는 프로젝트 전부입니다. 순서가 곧 번호입니다."""
+        return (self.project, *self.related)
+
+    def project_numbers(self) -> OrdinalTable[Tsid]:
+        return OrdinalTable(snapshot.project_id for snapshot in self.snapshots)
+
+    def snapshot_of(self, project_id: Tsid) -> ProjectSnapshot:
+        for snapshot in self.snapshots:
+            if snapshot.project_id == project_id:
+                return snapshot
+        raise ValueError("프로젝트 간 연결의 프로젝트가 입력에 없습니다")

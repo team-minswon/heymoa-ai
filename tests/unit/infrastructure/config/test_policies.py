@@ -130,6 +130,7 @@ def _used_prompts() -> set[str]:
             load_policies().meeting_analysis.evaluation.prompt,
             load_policies().project_analysis.comparison.prompt,
             load_policies().project_analysis.concept_summary.prompt,
+            load_policies().project_analysis.cross_project_links.prompt,
         }
         | CODE_PROMPTS
     )
@@ -264,13 +265,20 @@ NARRATION_PROMPTS = ("chat/scoped", "providers/linear", "providers/github")
 """화면의 「단계」 레일에 **그대로 서는** 문장을 시키는 자리들입니다."""
 
 
-def test_예고_문장에_길이_한도가_있다() -> None:
-    """★ 「한 문장」만으로는 안 짧습니다.
-
-    이 문장은 `ThinkingDelta` 로 나가 화면의 단계 한 줄이 되는데, **거기에는 자르는 곳이
-    없습니다**(`SUMMARY_CHARS` 는 쓰기 도구의 결과에만 걸립니다). 실제로 80자짜리 「한
-    문장」이 나와서 레일 한 줄이 세 줄로 접혔습니다. 한도를 글자로 못박습니다.
+def test_예고_문장은_한_문장이고_길이는_정책이_자른다() -> None:
+    """길이는 프롬프트가 아니라 `narration_chars` 로 코드가 자릅니다(`stream/events.py`).
+    프롬프트에는 「한 문장」 만 남습니다 — 글자 수를 모델에게 맡기면 확률이고 코드가 자르면 결정입니다.
     """
+    policies = load_policies()
+    missing = [
+        name for name in NARRATION_PROMPTS if "한 문장" not in policies.prompt_fallbacks[name]
+    ]
+    assert (missing, policies.chat.limits.rendering.narration_chars > 0) == ([], True)
+
+
+def test_분석_셋의_system_prompt_는_바이트_단위로_같다() -> None:
+    """갈라지면 `[system][전사]` 공유 프리픽스가 끊겨 전사가 세 번 풀가격으로 나갑니다.
+    섹션마다 다른 말은 `sections.yml` 의 instruction 에 둡니다."""
     prompts = load_policies().prompt_fallbacks
-    missing = [name for name in NARRATION_PROMPTS if "40자" not in prompts[name]]
-    assert missing == []
+    bodies = {prompts[name] for name in prompts if name.startswith("analysis/")}
+    assert len(bodies) == 1

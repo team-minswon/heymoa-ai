@@ -39,7 +39,7 @@ from heymoa.infrastructure.tools.transcripts import summarize_search
 ALL_LABELS = [
     summarize_search({"query": "배포"}),
     summarize_search({}),
-    summarize_read({"note_id": "n1"}),
+    summarize_read({"note": "N1"}),
     summarize_read({}),
     summarize_linear_search({"term": "APP-1"}),
     summarize_linear_search({}),
@@ -68,9 +68,9 @@ def test_질의는_남긴다() -> None:
     assert "배포" in summarize_search({"query": "배포"})
 
 
-def test_회의록_id는_안_싣는다() -> None:
-    """어느 회의록인지는 바로 아래 칩(`target`)이 이미 말합니다. id 는 사람 말이 아닙니다."""
-    assert "n1" not in summarize_read({"note_id": "n1"})
+def test_회의록_번호는_안_싣는다() -> None:
+    """어느 회의록인지는 바로 아래 칩(`target`)이 이미 말합니다. 번호는 사람 말이 아닙니다."""
+    assert "N1" not in summarize_read({"note": "N1"})
 
 
 CARD_LABELS = [

@@ -3,13 +3,18 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
+from heymoa.application.identifiers.ordinals import OrdinalTable
 from heymoa.application.identifiers.tsid import Tsid
 from heymoa.domain.value_objects.change import CitationRole
 from heymoa.domain.value_objects.live_dispatch import ApplyStatus
 from heymoa.domain.value_objects.proposal import CloseReason, ProposalKind, ProposalStatus
 
 if TYPE_CHECKING:
-    from heymoa.application.dto.meeting_analysis.review import ReviewItem, ReviewSnapshot
+    from heymoa.application.dto.meeting_analysis.review import (
+        AnalysisReference,
+        ReviewItem,
+        ReviewSnapshot,
+    )
 
 __all__ = [
     "AppliedRange",
@@ -150,6 +155,16 @@ class MeetingInput:
         if self.review is None:
             return self.proposals
         return tuple(item for item in self.review.items if item.included)
+
+    def proposal_numbers(self) -> OrdinalTable[AnalysisReference]:
+        """모델이 보는 명제 번호표입니다. 렌더와 되돌리기가 같은 표를 봅니다."""
+        return OrdinalTable(item.reference for item in self.analysis_items)
+
+    def utterance_numbers(self) -> OrdinalTable[Tsid]:
+        return OrdinalTable(item.id for item in self.utterances)
+
+    def speaker_numbers(self) -> OrdinalTable[str]:
+        return OrdinalTable(item.id for item in self.speakers)
 
     def __post_init__(self) -> None:
         proposals = {item.reference.id: item for item in self.proposals}

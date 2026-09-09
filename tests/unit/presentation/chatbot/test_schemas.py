@@ -80,6 +80,13 @@ def test_턴으로_옮길_때_값이_안_새어_나간다() -> None:
     )
 
 
+def test_사용자_id_가_표시_이름과_나란히_턴으로_실린다() -> None:
+    """지식 조회의 조회 주체는 표시 이름이 아니라 사용자 id 입니다. 서버가 안 보내면 빈 값입니다."""
+    turn = _request(requestedBy="민수", requestedByUserId="0HZX2K7M9Q4AC").to_turn(CHAT_ID)
+
+    assert (turn.requested_by, turn.requested_by_user_id) == ("민수", "0HZX2K7M9Q4AC")
+
+
 def test_턴_id가_턴으로_실린다() -> None:
     """로그와 trace를 server의 턴 행에 잇는 열쇠입니다. 여기서 안 실으면 계측이 대화로만 압니다."""
     assert _request(turnId="0K9TURN000001").to_turn(CHAT_ID).turn_id == "0K9TURN000001"

@@ -8,7 +8,11 @@ from heymoa.application.dto.project_analysis.input import (
     ApprovedReference,
     ApprovedRelation,
 )
-from heymoa.application.dto.project_knowledge import KnowledgeReader, KnowledgeReadError
+from heymoa.application.dto.project_knowledge import (
+    KnowledgeReader,
+    KnowledgeReadError,
+    KnowledgeReadFailure,
+)
 from heymoa.application.identifiers.tsid import Tsid
 from heymoa.application.policies.knowledge_graph import KnowledgeGraphPolicy
 from heymoa.domain.value_objects.proposal import ProposalKind
@@ -64,10 +68,10 @@ class FakeKnowledgeGraph:
     ) -> FrontierExpansion:
         self.queries.append(query)
         if query.project_id != PROJECT:
-            raise KnowledgeReadError("ACCESS_DENIED")
+            raise KnowledgeReadError(KnowledgeReadFailure.ACCESS_DENIED)
         known = {entry.reference for entry in self.items}
         if not set(query.frontier) <= known:
-            raise KnowledgeReadError("NOT_FOUND")
+            raise KnowledgeReadError(KnowledgeReadFailure.NOT_FOUND)
         if self.version_after_reads is not None and len(self.queries) > self.version_after_reads:
             self.approval_version += 1
         frontier = set(query.frontier)
@@ -78,15 +82,12 @@ class FakeKnowledgeGraph:
                 source_in_frontier=rel.source in frontier, target_in_frontier=rel.target in frontier
             )
         ]
-        start = 0
-        if query.page.after is not None:
-            start = next(i for i, rel in enumerate(matched) if rel.id == query.page.after) + 1
-        page = matched[start : start + query.page.limit]
-        after = page[-1].id if start + query.page.limit < len(matched) else None
+        # 이어 읽기 커서가 없습니다. 상한을 넘으면 앞부분만 주고 잘렸다고 알립니다.
+        page = matched[: query.limit]
         endpoints = {rel.source for rel in page} | {rel.target for rel in page}
         return FrontierExpansion(
             self.approval_version,
             tuple(page),
             tuple(entry for entry in self.items if entry.reference in endpoints),
-            after,
+            len(matched) > query.limit,
         )

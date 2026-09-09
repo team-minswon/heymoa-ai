@@ -8,11 +8,12 @@ from langchain_core.tools import BaseTool
 
 from heymoa.application.dto.turn_events import ToolTarget
 from heymoa.application.policies.chat import RenderingLimits
+from heymoa.application.services.chat_references import ChatReferences
 from heymoa.infrastructure.rendering import notes
 from heymoa.infrastructure.runtime import AgentContext
 from heymoa.infrastructure.tools.catalog import ToolDeps
-from heymoa.infrastructure.tools.result import ToolResult, succeeded_with
-from heymoa.infrastructure.tools.spec import ToolSpec, to_one_line
+from heymoa.infrastructure.tools.result import ToolResult, failed_with, succeeded_with
+from heymoa.infrastructure.tools.spec import ToolSpec
 
 __all__ = ["tool_specs"]
 
@@ -20,20 +21,24 @@ NOT_IN_WORKSPACE = "그 노트는 이 워크스페이스에 없습니다."
 """**권한입니다.** 범위와 달리 이것은 못 넘습니다 -- server 는 호출자의 워크스페이스를 몰라서
 404 를 못 내고, 그 경계를 우리가 겁니다."""
 
+UNKNOWN_NOTE = "그 번호의 회의록이 이 턴의 목록에 없습니다. 목록이나 검색 결과의 N 번호를 넘기세요."
+"""번호표에 없는 번호입니다. 서버에 묻기 전에 여기서 끝나고 모델에게 어디서 고를지 알립니다."""
+
 
 def build_notes_read(deps: ToolDeps, summary_chars: int) -> BaseTool:
     @tool("notes_read", response_format="content_and_artifact")
-    async def notes_read(
-        note_id: str, runtime: ToolRuntime[AgentContext]
-    ) -> tuple[str, ToolResult]:
+    async def notes_read(note: str, runtime: ToolRuntime[AgentContext]) -> tuple[str, ToolResult]:
         """노트 하나의 요약과 전사를 통째로 읽습니다.
 
-        `note_id`는 노트 목록이나 전사 검색 결과에서 고릅니다.
+        `note` 는 노트 목록이나 전사 검색 결과에 적힌 번호(`N3`)입니다.
         요약과 전사는 길면 뒤가 잘립니다. 전사의 뒤쪽은 전사 검색으로 찾습니다.
         요약은 잘린 데까지가 전부라 다시 읽어도 더 오지 않습니다.
         """
-        # 경계는 우리가 겁니다. server는 호출자의 워크스페이스를 몰라서 404를 못 냅니다.
         context = runtime.context
+        note_id = context.references.notes.item_at(note)
+        if note_id is None:
+            return failed_with(UNKNOWN_NOTE)
+        # 경계는 우리가 겁니다. server는 호출자의 워크스페이스를 몰라서 404를 못 냅니다.
         allowed = await context.sources.workspace_notes(context.turn.workspace_id)
         if not allowed.allows(note_id):
             return succeeded_with(NOT_IN_WORKSPACE)
@@ -51,14 +56,14 @@ def build_notes_read(deps: ToolDeps, summary_chars: int) -> BaseTool:
 
 
 def summarize_read(args: Mapping[str, Any]) -> str:
-    """★ **시제도 id 도 안 씁니다.** 시제는 완료된 줄에서 거짓말이 되고, id 는 사람 말이
+    """★ **시제도 번호도 안 씁니다.** 시제는 완료된 줄에서 거짓말이 되고, 번호는 사람 말이
     아닙니다 — 어느 회의록인지는 바로 아래 칩(`target`)이 이미 말합니다."""
     return "회의록 읽기"
 
 
-def target_read(args: Mapping[str, Any]) -> ToolTarget | None:
-    note_id = to_one_line(args.get("note_id"))
-    # 제목은 아직 모릅니다 -- 도구가 돌기 전이라 스냅숏이 없습니다. web 이 id 로 칩을 그립니다.
+def target_read(args: Mapping[str, Any], references: ChatReferences) -> ToolTarget | None:
+    """번호를 id 로 되돌려 칩을 그립니다. 제목은 아직 모릅니다 -- 도구가 돌기 전이라 스냅숏이 없습니다."""
+    note_id = references.notes.item_at(args.get("note"))
     return ToolTarget(kind="note", id=note_id) if note_id else None
 
 

@@ -63,11 +63,16 @@ def analysis_policy(
 LIMITS = {
     "history": {"intact_turns": 1, "max_chars": 8000},
     "orchestrator_steps": 6,
+    "correction": {"min_overlap": 0.5, "search_hits": 5},
     "rendering": {
         "note_chars": 8000,
         "summary_chars": 4000,
         "tool_result_chars": 4000,
         "search_hits": 10,
+        "knowledge_page_items": 50,
+        "knowledge_index_items": 30,
+        "narration_chars": 40,
+        "scoped_transcript_chars": 6000,
     },
 }
 
@@ -115,4 +120,6 @@ def transport(handler: Any = None) -> Transport:
 
 
 RENDERING = load_policies().chat.limits.rendering
+TURN = load_policies().chat.limits
+CORRECTION = TURN.correction
 """배포와 같은 렌더링 예산입니다."""

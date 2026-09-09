@@ -295,7 +295,8 @@ def _owner_in_evidence(f: Fields, item: Item, owner: str, quoted: str) -> bool:
 
 _COMPLETION_CLAIMS = (
     (
-        re.compile(r"완료(?:\s*(?:[.!?]|$)|했|됐|되었|함|됨|이다|입니다)"),
+        # "수요일까지 완료" 는 기한이지 완료 주장이 아닙니다. 명사형 한 줄이 그렇게 끝납니다.
+        re.compile(r"(?<!까지\s)(?<!까지)완료(?:\s*(?:[.!?]|$)|했|됐|되었|함|됨|이다|입니다)"),
         (
             "완료",
             "끝냈",

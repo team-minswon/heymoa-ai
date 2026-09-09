@@ -11,6 +11,7 @@ import pytest
 from langchain_core.exceptions import OutputParserException
 from langgraph.runtime import Runtime
 
+from heymoa.application.identifiers.ordinals import OrdinalTable
 from heymoa.application.policies.sections import AnalysisLimits, SectionPolicy
 from heymoa.domain.entities.analysis import MAX_EVIDENCE, MeetingItem
 from heymoa.infrastructure.agent.analysis.runtime import AnalysisContext
@@ -41,7 +42,10 @@ class _Model(Structured):
 
 
 async def _run(
-    response: dict[str, Any], max_items: int = 5, max_evidence: int = MAX_EVIDENCE
+    response: dict[str, Any],
+    max_items: int = 5,
+    max_evidence: int = MAX_EVIDENCE,
+    segment_texts: dict[str, str] | None = None,
 ) -> tuple[tuple[MeetingItem, ...], AnalysisContext]:
     node = build_section_node(
         SECTION,
@@ -52,7 +56,8 @@ async def _run(
     context = AnalysisContext(
         run_key="r-1",
         metrics=TurnMetrics(feature=ANALYSIS, run_key="r-1"),
-        segment_ids=TABLE,
+        segments=OrdinalTable(TABLE.values()),
+        segment_texts=segment_texts or {},
     )
     state = await node({TRANSCRIPT: "회의 전사"}, Runtime(context=context))
     items: tuple[MeetingItem, ...] = state[SECTIONS][SECTION.key]
@@ -67,6 +72,36 @@ async def _items(
 
 
 async def test_줄_번호가_세그먼트_id가_된다() -> None:
+    items = await _items(reply("결제 실패율이 올랐다", evidence=[1, 2]))
+
+    assert items[0].evidence == ("01JSEGA", "01JSEGB")
+
+
+@pytest.mark.parametrize(
+    "raw,expected",
+    [
+        ("- **결정** 롤백 기준 확정", "**결정** 롤백 기준 확정"),
+        ("## 결제 실패율 4% 롤백 기준 확정", "결제 실패율 4% 롤백 기준 확정"),
+        ("1. 첫 줄\n2. 둘째 줄", "첫 줄 둘째 줄"),
+    ],
+)
+async def test_항목_본문의_목록_기호와_제목은_코드가_벗긴다(raw: str, expected: str) -> None:
+    """화면이 목록을 따로 그립니다. 형식을 모델에게 시키는 대신 여기서 맞춥니다."""
+    items = await _items(reply(raw, evidence=[1]))
+
+    assert items[0].content == expected
+
+
+async def test_항목의_말을_하나도_안_담은_근거_줄은_떼고_센다() -> None:
+    """근거를 잘못 댄 줄은 항목을 남기고 근거만 뗍니다. eval 규칙이 하던 대조를 코드가 합니다."""
+    texts = {"01JSEGA": "결제 실패율이 4%로 올랐습니다", "01JSEGB": "점심은 떡볶이로 하죠"}
+
+    items, context = await _run(reply("결제 실패율이 올랐다", evidence=[1, 2]), segment_texts=texts)
+
+    assert (items[0].evidence, context.metrics.dropped_unsupported) == (("01JSEGA",), 1)
+
+
+async def test_본문_표가_없으면_근거를_대조하지_않는다() -> None:
     items = await _items(reply("결제 실패율이 올랐다", evidence=[1, 2]))
 
     assert items[0].evidence == ("01JSEGA", "01JSEGB")
@@ -212,8 +247,9 @@ def test_구조화_출력_스키마가_항목_개수를_막는다() -> None:
     assert schema["properties"]["items"]["maxItems"] == 5
 
 
-def test_배포_정책이_개요는_다섯_실행항목과_결정은_열둘까지_보존한다() -> None:
-    """긴 회의의 결정이 7개 상한을 채우면 뒤의 MUST가 구조적으로 사라집니다."""
+def test_배포_정책이_개요는_다섯_실행항목은_열둘_결정은_열여섯까지_보존한다() -> None:
+    """긴 회의의 결정이 상한을 채우면 뒤의 MUST가 구조적으로 사라집니다. 100발화 넘는 회의가
+    결정 12개에서 포화했습니다(eval long-commerce-release)."""
     policy = load_policies().analysis
 
     actual = {
@@ -223,7 +259,7 @@ def test_배포_정책이_개요는_다섯_실행항목과_결정은_열둘까�
         for section in policy.sections
     }
 
-    assert actual == {"overview": 5, "action_items": 12, "decisions": 12}
+    assert actual == {"overview": 5, "action_items": 12, "decisions": 16}
 
 
 def test_근거를_넷_댄_응답도_파싱은_통과한다() -> None:
@@ -320,7 +356,7 @@ async def test_파싱에_실패한_호출의_id도_남는다() -> None:
     context = AnalysisContext(
         run_key="r-1",
         metrics=TurnMetrics(feature=ANALYSIS, run_key="r-1"),
-        segment_ids=TABLE,
+        segments=OrdinalTable(TABLE.values()),
     )
 
     with pytest.raises(OutputParserException):

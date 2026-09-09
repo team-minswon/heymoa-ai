@@ -13,6 +13,7 @@ from heymoa.application.dto.project_analysis.job import (
     ProjectFailure,
     ProjectPurpose,
 )
+from heymoa.application.dto.project_analysis.links import CrossProjectLinks
 from heymoa.application.dto.project_analysis.summary import ProjectSummary
 from heymoa.application.identifiers.tsid import Tsid
 from heymoa.application.policies.callback import CallbackTarget
@@ -62,9 +63,21 @@ class Generator:
             raise self.error
         return ProjectSummary((), "원본 기준", "추가 근거 필요")
 
+    async def link(self, inputs: ProjectInput, run_id: Tsid) -> CrossProjectLinks:
+        self.calls.append("links")
+        if self.error:
+            raise self.error
+        return CrossProjectLinks((), (), ("근거가 겹치는 항목이 없습니다",))
+
 
 def job(inputs: ProjectInput) -> ProjectAnalysisJob:
-    purpose = ProjectPurpose.COMPARISON if inputs.meeting else ProjectPurpose.CONCEPT_SUMMARY
+    purpose = (
+        ProjectPurpose.COMPARISON
+        if inputs.meeting
+        else ProjectPurpose.CROSS_PROJECT_LINKS
+        if inputs.related
+        else ProjectPurpose.CONCEPT_SUMMARY
+    )
     return ProjectAnalysisJob(
         ProjectAnalysisRequest(
             Tsid(50), purpose, inputs, CallbackTarget("http://server/callback", None)
@@ -135,3 +148,36 @@ async def test_첫_승인본이_비어_있어도_검토_항목별_판정은_남�
     changed = replace(inputs, project=replace(inputs.project, items=(), relations=(), evidence=()))
     result = await ProjectGeneration(Ready(), Generator()).generate(job(changed))
     assert isinstance(result, ProjectComparison) and len(result.unresolved) == 2
+
+
+def related(inputs: ProjectInput) -> ProjectInput:
+    """다른 프로젝트 하나를 함께 읽는 프로젝트 간 연결 입력입니다."""
+    other = replace(inputs.project, project_id=Tsid(77))
+    return ProjectInput(inputs.project, None, (other,))
+
+
+async def test_프로젝트_간_연결은_회의_준비_없이_link_만_부릅니다(inputs: ProjectInput) -> None:
+    ready, generator = Ready(), Generator()
+
+    result = await ProjectGeneration(ready, generator).generate(job(related(inputs)))
+
+    assert (ready.calls, generator.calls, isinstance(result, CrossProjectLinks)) == (
+        0,
+        ["links"],
+        True,
+    )
+
+
+async def test_관련_프로젝트_하나가_불완전하면_전체를_성공으로_돌려주지_않습니다(
+    inputs: ProjectInput,
+) -> None:
+    generator = Generator()
+    changed = related(inputs)
+    changed = replace(changed, related=(replace(changed.related[0], consistent=False),))
+
+    result = await ProjectGeneration(Ready(), generator).generate(job(changed))
+
+    assert (generator.calls, isinstance(result, ProjectFailure) and result.code) == (
+        [],
+        "NEW_SOURCE_REQUIRED",
+    )

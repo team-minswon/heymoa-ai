@@ -98,6 +98,7 @@ class TurnMetrics:
     dropped_unknown: int = 0
     dropped_duplicated: int = 0
     dropped_overflowed: int = 0
+    dropped_unsupported: int = 0
     """우리가 버린 근거 수입니다. 사유마다 고칠 자리가 달라서 따로 셉니다.
 
     없는 번호는 프롬프트나 인덱스 표의 문제이고, 중복은 모델이 같은 줄을 두 번 댄 것이고,
@@ -215,11 +216,14 @@ class TurnMetrics:
         """항목이 설정 상한까지 찬 섹션 하나를 셉니다."""
         self.saturated_sections += 1
 
-    def count_dropped(self, unknown: int, duplicated: int, overflowed: int) -> None:
+    def count_dropped(
+        self, unknown: int, duplicated: int, overflowed: int, unsupported: int = 0
+    ) -> None:
         """섹션 하나가 버린 근거를 사유별로 더합니다."""
         self.dropped_unknown += unknown
         self.dropped_duplicated += duplicated
         self.dropped_overflowed += overflowed
+        self.dropped_unsupported += unsupported
 
     def count_event(self) -> None:
         self.events += 1

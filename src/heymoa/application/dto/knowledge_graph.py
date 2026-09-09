@@ -6,7 +6,7 @@ from heymoa.application.dto.project_analysis.input import (
     ApprovedReference,
     ApprovedRelation,
 )
-from heymoa.application.dto.project_knowledge import KnowledgePage
+from heymoa.application.dto.project_knowledge import MAX_PAGE_SIZE
 from heymoa.application.identifiers.tsid import Tsid
 from heymoa.domain.value_objects.knowledge_graph import TraversalDirection, TraversalOutcome
 
@@ -32,31 +32,38 @@ class GraphTraversal:
 
 @dataclass(frozen=True, slots=True)
 class FrontierRead:
-    """frontier 항목 묶음의 직접 관계와 양 끝점을 한 번에 읽는 요청입니다."""
+    """frontier 항목 묶음의 직접 관계와 양 끝점을 한 번에 읽는 요청입니다.
+
+    `limit` 은 이 읽기가 받을 관계 상한입니다. 이어 읽기 커서는 없습니다 — 넘치면 서버가
+    잘라 알리고(`FrontierExpansion.truncated`) 부르는 쪽이 frontier 를 줄여 다시 읽습니다.
+    """
 
     project_id: Tsid
     approval_version: int
     frontier: tuple[ApprovedReference, ...]
     direction: TraversalDirection
-    page: KnowledgePage
+    limit: int
 
     def __post_init__(self) -> None:
         _require_version(self.approval_version)
         _require_frontier(self.frontier)
+        if not 1 <= self.limit <= MAX_PAGE_SIZE:
+            raise ValueError("한 번 읽기 관계 상한은 1~100이어야 합니다")
 
 
 @dataclass(frozen=True, slots=True)
 class FrontierExpansion:
-    """읽은 승인 버전과 관계, 그 관계들의 양 끝점 항목입니다. `after` 가 있으면 페이지가 남았습니다.
+    """읽은 승인 버전과 관계, 그 관계들의 양 끝점 항목입니다.
 
-    끝점은 관계에서만 옵니다. 관계 없이 온 항목은 어디서 왔는지 알 수 없어 값이 거절합니다 —
-    받아 두면 예산을 쓰며 한 단계 더 읽힙니다.
+    `truncated` 면 상한에 잘린 앞부분입니다. 이어 읽을 커서는 없고, 부르는 쪽이 frontier 를
+    줄여 다시 읽습니다. 끝점은 관계에서만 옵니다. 관계 없이 온 항목은 어디서 왔는지 알 수 없어
+    값이 거절합니다 — 받아 두면 예산을 쓰며 한 단계 더 읽힙니다.
     """
 
     approval_version: int
     relations: tuple[ApprovedRelation, ...]
     endpoints: tuple[ApprovedItem, ...]
-    after: Tsid | None = None
+    truncated: bool = False
 
     def __post_init__(self) -> None:
         _require_version(self.approval_version)
@@ -69,7 +76,7 @@ class TraversalResult:
 
     `reads` 와 `depth` 는 답변에 쓰이지 않고 관측이 그립니다 — 어느 상한에 잘렸는지는
     `outcome` 이, 얼마나 읽고 멈췄는지는 이 둘이 말합니다. `depth` 는 읽기 시작한 단계
-    수라 페이지 중간에 멈춘 단계도 셉니다.
+    수라 조각 중간에 멈춘 단계도 셉니다.
     """
 
     approval_version: int

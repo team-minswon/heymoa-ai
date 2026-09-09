@@ -19,8 +19,12 @@ from heymoa.application.dto.notes import (
     WorkspaceNotes,
 )
 from heymoa.application.interfaces.context import ContextSource
+from heymoa.application.interfaces.transcript_search import RetrievedHit
+from heymoa.application.policies.retrieval import RetrievalChannel
+from heymoa.application.services.chat_references import ChatReferences
+from heymoa.domain.value_objects.search import SearchHit
 from heymoa.infrastructure.agent.chatbot.tool_output import normalize_output
-from heymoa.infrastructure.rendering import notes
+from heymoa.infrastructure.rendering import notes, transcripts
 from heymoa.infrastructure.runtime import AgentContext
 from heymoa.infrastructure.tools.catalog import TRUNCATED, ToolCatalog, ToolDeps
 from heymoa.infrastructure.tools.notes import build_notes_read
@@ -42,8 +46,12 @@ def _note(snapshot: NoteSnapshot) -> str:
     return notes.note(snapshot, LIMIT)
 
 
-def _scoped(snapshots: Sequence[NoteSnapshot]) -> str:
-    return notes.scoped(snapshots, LIMIT)
+def _scoped(
+    snapshots: Sequence[NoteSnapshot],
+    transcript_chars: int = RENDERING.scoped_transcript_chars,
+    references: ChatReferences | None = None,
+) -> str:
+    return notes.scoped(snapshots, references or ChatReferences(), LIMIT, transcript_chars)
 
 
 def long_summary(decision_chars: int) -> NoteSummary:
@@ -92,9 +100,10 @@ def turn_for(note: NoteSnapshot) -> AgentContext:
 
 async def tool_message(note: NoteSnapshot) -> ToolMessage:
     """도구를 실제로 한 번 돌립니다. 워크스페이스 경계까지 그대로 탑니다."""
+    context = turn_for(note)
     runtime: ToolRuntime[AgentContext] = ToolRuntime(
         state={},
-        context=turn_for(note),
+        context=context,
         config={},
         stream_writer=lambda _: None,
         tool_call_id="c1",
@@ -104,7 +113,7 @@ async def tool_message(note: NoteSnapshot) -> ToolMessage:
         "type": "tool_call",
         "id": "c1",
         "name": "notes_read",
-        "args": {"note_id": note.note_id, "runtime": runtime},
+        "args": {"note": context.references.notes.label_of(note.note_id), "runtime": runtime},
     }
     deps = ToolDeps(search=None, external=transport())  # type: ignore[arg-type]
     message = await build_notes_read(deps, LIMIT).ainvoke(call)
@@ -338,17 +347,29 @@ async def test_도구와_범위_블록이_같은_요약을_본다() -> None:
     assert _summary_of(_scoped([note])) == _summary_of(str((await tool_message(note)).content))
 
 
-async def test_범위_블록은_전사를_안_싣는다() -> None:
-    """**요약만 통째로, 전사는 검색으로.** 전사까지 실으면 회의록 수만큼 곱해집니다.
-
-    그래서 범위 회의록을 검색에서 빼지 않습니다 — 빼면 그 회의의 발언에 닿을 길이 없습니다.
+async def test_범위_블록은_긴_전사를_안_싣고_안_실었다고_적는다() -> None:
+    """전사까지 늘 실으면 회의록 수만큼 곱해집니다. 상한을 넘으면 검색으로 닿게 두되,
+    그 사실을 블록에 적어 모델이 "전사가 없다" 로 읽지 않게 합니다.
     """
     note = with_transcript(lined_summary(200), 50)
 
-    block = _scoped([note])
+    block = _scoped([note], transcript_chars=10)
 
-    assert TITLE in block
-    assert TRANSCRIPT_HEADER not in block
+    assert (TRANSCRIPT_HEADER in block, notes.TRANSCRIPT_OMITTED in block) == (False, True)
+
+
+async def test_범위_블록은_상한_안의_전사를_통째로_싣는다() -> None:
+    """짧은 회의는 근거가 손에 있는데 안 실어서 모델이 "확인할 수 없다" 고 답하던 자리입니다."""
+    block = _scoped([snapshot()])
+
+    assert (TRANSCRIPT_HEADER in block, SPOKEN in block) == (True, True)
+
+
+def test_끝난_회의에_요약이_없으면_진행_중이라고_하지_않는다() -> None:
+    """요약이 없는 이유가 다르면 문장도 달라야 합니다. "진행 중" 은 끝난 회의에서 거짓말입니다."""
+    text = _note(snapshot(status=MeetingStatus.ENDED, summarized=False))
+
+    assert (notes.SUMMARY_PENDING in text, notes.NO_SUMMARY in text) == (True, False)
 
 
 def test_범위_블록에서도_결정사항이_상한을_넘겨_실리지_않는다() -> None:
@@ -359,18 +380,30 @@ def test_범위_블록에서도_결정사항이_상한을_넘겨_실리지_않�
     assert _scoped([small]) == _scoped([huge])
 
 
-def test_범위_블록이_제목_옆에_id_를_단다() -> None:
-    """**id 가 없으면 모델이 목록 블록을 제목으로 되짚습니다.**
+def test_범위_블록이_제목_옆에_번호를_단다() -> None:
+    """**번호가 없으면 모델이 목록 블록을 제목으로 되짚습니다.**
 
     동명 회의록이면 그 되짚기가 엉뚱한 것을 집습니다. 표기가 목록 한 줄과 같아야 같은
-    노트로 읽힙니다 -- 갈라지면 모델이 둘을 다른 것으로 봅니다.
+    노트로 읽힙니다 -- 갈라지면 모델이 둘을 다른 것으로 봅니다. 같은 턴의 표를 쓰면
+    두 블록의 번호도 같습니다.
     """
     note = snapshot("0NOTE00000009")
+    references = ChatReferences()
 
-    block = _scoped([note])
+    block = _scoped([note], references=references)
+    listed = notes.index(workspace(brief("0NOTE00000009")), references)
 
-    assert f"### `{note.note_id}` {note.title}" in block
-    assert f"`{note.note_id}`" in notes.index(workspace(brief("0NOTE00000009")))
+    assert f"### [N1] {note.title}" in block
+    assert f"- [N1] {note.title}" in listed and references.notes.item_at("N1") == note.note_id
+
+
+def test_목록은_프로젝트에도_번호를_단다() -> None:
+    """도구가 프로젝트를 번호로 받으므로 목록 소제목이 그 번호를 줍니다."""
+    references = ChatReferences()
+
+    listed = notes.index(workspace(brief()), references)
+
+    assert "## [P1] 결제 개편" in listed and references.projects.item_at("P1") == brief().project_id
 
 
 def test_범위가_비면_빈_문자열이다() -> None:
@@ -384,22 +417,46 @@ def _summary_of(text: str) -> str:
     return body.split(TRANSCRIPT_HEADER, 1)[0].strip()
 
 
-def test_목록에_노트_id가_들어간다() -> None:
-    """**모델이 다음 도구 호출에 쓸 값입니다.** 없으면 제목으로 지어냅니다."""
-    assert "0NOTE00000001" in notes.index(workspace())
+def test_목록에_노트_번호가_들어가고_id_는_안_보인다() -> None:
+    """**모델이 다음 도구 호출에 쓸 값은 번호입니다.** id 는 옮겨 적다 틀리고 토큰만 씁니다."""
+    listed = notes.index(workspace(), ChatReferences())
+
+    assert "[N1]" in listed and "0NOTE00000001" not in listed
 
 
 def test_목록에_제목이_들어간다() -> None:
-    assert TITLE in notes.index(workspace())
+    assert TITLE in notes.index(workspace(), ChatReferences())
 
 
 def test_목록이_요약_유무를_알려준다() -> None:
     """요약이 없는 노트를 읽으라고 하면 도구 왕복 한 번을 헛씁니다."""
-    assert "요약 없음" in notes.index(workspace(brief(has_summary=False)))
+    assert "요약 없음" in notes.index(workspace(brief(has_summary=False)), ChatReferences())
 
 
 def test_노트가_없으면_없다고_적는다() -> None:
     """빈 문자열이면 모델이 조회가 실패한 것으로 읽습니다."""
     empty = WorkspaceNotes(workspace_id="01JWORKSPACE1", notes=())
 
-    assert notes.index(empty) == notes.EMPTY_INDEX
+    assert notes.index(empty, ChatReferences()) == notes.EMPTY_INDEX
+
+
+def test_검색_결과의_회의록도_목록과_같은_번호를_받는다() -> None:
+    """**목록과 검색이 표를 따로 들면 같은 회의록이 두 번호로 실립니다.**
+
+    모델은 그것을 다른 회의록으로 읽고, 도구에 넘긴 번호는 엉뚱한 노트를 엽니다.
+    번호가 하나여야 하는 것은 한 턴의 표가 하나이기 때문입니다.
+    """
+    references = ChatReferences()
+    second = "0NOTE00000002"
+
+    listed = notes.index(workspace(brief("0NOTE00000001"), brief(second)), references)
+    found = transcripts.hits(
+        [
+            RetrievedHit(
+                SearchHit(second, "배포 얘기", 30_000), frozenset({RetrievalChannel.VECTOR})
+            )
+        ],
+        references,
+    )
+
+    assert (f"- [N2] {TITLE}" in listed, found.startswith("- [N2] ")) == (True, True)

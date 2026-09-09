@@ -49,6 +49,9 @@ class AgentChatMessageRequest(Wire):
         description="이 턴에 볼 프로젝트. 펼치지 않고 그 안에서 찾습니다",
     )
     requested_by: str = Field(default="", description="메시지 입력자 표시 이름")
+    requested_by_user_id: str = Field(
+        default="", description="메시지 입력자의 사용자 id(TSID). 승인 지식 조회의 조회 주체입니다"
+    )
     turn_id: str = Field(
         default="", description="server 가 이 실행에 붙인 턴 id. 스트림 키이자 로그의 열쇠입니다"
     )
@@ -82,6 +85,7 @@ class AgentChatMessageRequest(Wire):
             note_ids=self.note_ids,
             project_ids=self.project_ids,
             requested_by=self.requested_by,
+            requested_by_user_id=self.requested_by_user_id,
             turn_id=self.turn_id,
         )
 

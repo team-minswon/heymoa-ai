@@ -3,6 +3,7 @@ from enum import StrEnum
 
 from heymoa.application.dto.project_analysis.comparison import ProjectComparison
 from heymoa.application.dto.project_analysis.input import ProjectInput
+from heymoa.application.dto.project_analysis.links import CrossProjectLinks
 from heymoa.application.dto.project_analysis.summary import ProjectSummary
 from heymoa.application.identifiers.tsid import Tsid
 from heymoa.application.policies.callback import CallbackTarget
@@ -19,6 +20,7 @@ __all__ = [
 class ProjectPurpose(StrEnum):
     COMPARISON = "COMPARISON"
     CONCEPT_SUMMARY = "CONCEPT_SUMMARY"
+    CROSS_PROJECT_LINKS = "CROSS_PROJECT_LINKS"
 
 
 @dataclass(frozen=True, slots=True)
@@ -32,6 +34,8 @@ class ProjectAnalysisRequest:
     def __post_init__(self) -> None:
         if (self.purpose is ProjectPurpose.COMPARISON) != (self.inputs.meeting is not None):
             raise ValueError("프로젝트 비교에만 회의 검토본 입력이 필요합니다")
+        if (self.purpose is ProjectPurpose.CROSS_PROJECT_LINKS) != bool(self.inputs.related):
+            raise ValueError("프로젝트 간 연결에만 관련 프로젝트 입력이 필요합니다")
 
 
 @dataclass(frozen=True, slots=True)
@@ -58,4 +62,4 @@ class ProjectFailure:
 @dataclass(frozen=True, slots=True)
 class ProjectSuccess:
     version: Tsid
-    result: ProjectComparison | ProjectSummary
+    result: ProjectComparison | ProjectSummary | CrossProjectLinks

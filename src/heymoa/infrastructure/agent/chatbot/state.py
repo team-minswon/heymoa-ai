@@ -7,7 +7,7 @@
 채널은 어느 노드의 것도 아닙니다. 그래서 한 자리에 모으고 임자를 아래 주석이 답니다.
 """
 
-from typing import Annotated, Final, TypedDict
+from typing import Annotated, Any, Final, TypedDict
 
 from langchain_core.messages import AnyMessage
 from langgraph.graph.message import add_messages
@@ -16,6 +16,7 @@ from heymoa.domain.value_objects.approval import ApprovalDecision
 
 __all__ = [
     "APPROVALS",
+    "REFERENCES",
     "HANDOFF",
     "MESSAGES",
     "MESSAGE_ID",
@@ -55,6 +56,14 @@ state 의 것과 이번 실행의 것(`AgentContext.read_notes`)을 합쳐 반�
 `{}` 로 비웁니다. 리듀서가 아니라 노드가 합치는 이유는 리듀서로는 턴마다 비울 수 없어서입니다.
 """
 
+REFERENCES: Final = "references"
+"""대화의 번호표(`ChatReferences.to_state()`)입니다. 새 턴의 입력이 비우지 **않습니다.**
+
+이력에 지난 턴의 `notes_read(note="N1")` 이 남고 승인 재개는 새 프로세스라, 번호가 턴마다 다시
+매겨지면 같은 번호가 다른 회의록을 가리킵니다. `session` 이 턴 시작에 state 의 것을 `AgentContext`
+에 깔고, `orchestrator/model` 이 부를 때마다 통째로 다시 씁니다.
+"""
+
 HANDOFF: Final = "handoff"
 """이번 핸드오프가 무엇인가. `branches/handoff/prep`이 쓰고 provider 노드들이 읽습니다."""
 
@@ -86,6 +95,7 @@ class AgentState(TypedDict, total=False):
     message_id: str
     turn_content: str
     read_notes: dict[str, str]
+    references: dict[str, list[Any]]
     handoff: Handoff
     provider_messages: Annotated[list[AnyMessage], add_messages]
     provider_approvals: dict[str, ApprovalDecision]

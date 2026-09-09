@@ -210,12 +210,13 @@ async def test_노트가_없는_워크스페이스도_안_터진다(seeded: str,
     assert "노트가 없습니다" in _seen(model)
 
 
-def _reading_model(note_id: str) -> ScriptedChatModel:
+def _reading_model(note: str) -> ScriptedChatModel:
+    """모델은 목록의 번호로 읽습니다. `N1` 이 워크스페이스 목록의 첫 회의록입니다."""
     return ScriptedChatModel(
         replies=[
             AIMessage(
                 content="",
-                tool_calls=[ToolCall(name="notes_read", args={"note_id": note_id}, id="c1")],
+                tool_calls=[ToolCall(name="notes_read", args={"note": note}, id="c1")],
             ),
             AIMessage(content="확인했습니다"),
         ],
@@ -231,7 +232,8 @@ async def test_남의_워크스페이스_노트는_못_읽는다(seeded: str, va
     남의 노트 id를 적는 것만으로 그 회의 전사가 통째로 프롬프트에 실립니다.
     """
     server = _Server(note_ids=[OUR_NOTE])
-    model = _reading_model(OTHER_NOTE)
+    # 남의 노트는 목록에 안 실려 번호가 없습니다. 모델이 번호를 지어내도 표 밖입니다.
+    model = _reading_model("N2")
     app = _app(seeded, valkey_url, server, model)
 
     async with app.router.lifespan_context(app):
@@ -239,7 +241,7 @@ async def test_남의_워크스페이스_노트는_못_읽는다(seeded: str, va
 
     tool_output = _seen(model)
     assert OTHER_TEXT not in tool_output, "남의 워크스페이스 노트를 읽었습니다"
-    assert "이 워크스페이스에 없습니다" in tool_output
+    assert "이 턴의 목록에 없습니다" in tool_output
 
 
 async def test_바인딩_안_된_도구는_실행되지_않는다(seeded: str, valkey_url: str) -> None:
@@ -301,7 +303,7 @@ async def test_긴_전사를_읽어도_프롬프트가_무한히_안_커진다(s
         body["data"]["transcript"] = [{"text": long_line, "startMs": 0}]
         return httpx.Response(200, json=body)
 
-    model = _reading_model(OUR_NOTE)
+    model = _reading_model("N1")
     app = _app(seeded, valkey_url, server, model, transport=httpx.MockTransport(handler))
 
     async with app.router.lifespan_context(app):

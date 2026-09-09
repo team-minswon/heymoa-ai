@@ -38,6 +38,8 @@ class CreateProjectAnalysisRequest(Wire):
             raise ValueError("callback 경로가 계약과 다릅니다")
         if (self.purpose is ProjectPurpose.COMPARISON) != (self.inputs.meeting is not None):
             raise ValueError("프로젝트 비교에만 회의 검토본 입력이 필요합니다")
+        if (self.purpose is ProjectPurpose.CROSS_PROJECT_LINKS) != bool(self.inputs.related):
+            raise ValueError("프로젝트 간 연결에만 관련 프로젝트 입력이 필요합니다")
         return self
 
     def to_request(self, callback: CallbackTarget) -> ProjectAnalysisRequest:

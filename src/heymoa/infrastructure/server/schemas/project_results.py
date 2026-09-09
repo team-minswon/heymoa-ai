@@ -10,7 +10,12 @@ from heymoa.infrastructure.server.schemas.base import ServerBody
 from heymoa.infrastructure.server.schemas.meeting_relation import ReviewReferenceBody
 from heymoa.infrastructure.server.schemas.wire import TsidWire
 
-__all__ = ["ProjectComparisonBody", "ProjectSummaryBody", "ApprovedReferenceBody"]
+__all__ = [
+    "ApprovedReferenceBody",
+    "ProjectComparisonBody",
+    "ProjectLinksBody",
+    "ProjectSummaryBody",
+]
 
 
 class _ProjectValueBody(ServerBody):
@@ -102,3 +107,37 @@ class ProjectSummaryBody(_ProjectValueBody):
     statements: list[_SummaryStatementBody]
     criteria: str = Field(min_length=1)
     unavailable_reason: str | None
+
+
+class _ProjectBasisBody(_ProjectValueBody):
+    project_id: TsidWire
+    items: list[ApprovedReferenceBody] = Field(min_length=1)
+
+
+class _ProjectLinkBody(_ProjectValueBody):
+    source: _ProjectBasisBody
+    target: _ProjectBasisBody
+    # 승인 관계와 같이 열린 문자열입니다. enum 으로 두면 어휘가 바뀐 뒤 옛 결과를 재전달할 수 없습니다.
+    kind: Annotated[StrictStr, Field(min_length=1)]
+    label: Annotated[StrictStr, Field(min_length=1)]
+    definition_version: Annotated[int, Field(strict=True, gt=0)]
+    judgment: RelationJudgment
+    reason: Annotated[StrictStr, Field(min_length=1)]
+    conditions: StrictStr | None
+
+
+class _NextProjectBody(_ProjectValueBody):
+    proposal_id: Annotated[StrictStr, Field(min_length=1)]
+    title: Annotated[StrictStr, Field(min_length=1)]
+    purpose: Annotated[StrictStr, Field(min_length=1)]
+    scope: Annotated[StrictStr, Field(min_length=1)]
+    reason: Annotated[StrictStr, Field(min_length=1)]
+    basis: list[_ProjectBasisBody] = Field(min_length=1)
+
+
+class ProjectLinksBody(_ProjectValueBody):
+    """프로젝트 간 연결 제안입니다. APP-563 저장 계약과 이름을 대조하기 전의 가정 wire 입니다."""
+
+    links: list[_ProjectLinkBody]
+    proposals: list[_NextProjectBody]
+    limitations: list[str]

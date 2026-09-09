@@ -14,6 +14,7 @@ from langchain_core.messages import AIMessage, AIMessageChunk, ToolMessage
 from langgraph.types import StreamMode
 
 from heymoa.application.dto.turn_events import TextDelta, ThinkingDelta, TurnEvent
+from heymoa.application.services.chat_references import ChatReferences
 from heymoa.infrastructure.agent.chatbot.state import MESSAGES, PROVIDER_MESSAGES
 from heymoa.infrastructure.agent.chatbot.stream.roles import NodeRoles
 from heymoa.infrastructure.agent.chatbot.stream.tool_cards import ToolCards
@@ -33,9 +34,12 @@ class GraphEvents:
         catalog: ToolCatalog,
         roles: NodeRoles,
         skips: Callable[[str], bool],
+        narration_chars: int,
+        references: ChatReferences,
     ) -> None:
         self._roles = roles
-        self._cards = ToolCards(catalog, skips)
+        self._narration_chars = narration_chars
+        self._cards = ToolCards(catalog, skips, references)
         self._narrated: dict[tuple[str, ...], list[str]] = {}
 
     def expect_result(self, tool_call_id: str) -> None:
@@ -106,4 +110,11 @@ class GraphEvents:
             return
         buffered = "".join(self._narrated.pop(namespace, []))
         if buffered:
-            yield ThinkingDelta(buffered)
+            yield ThinkingDelta(_clip(buffered, self._narration_chars))
+
+
+def _clip(text: str, limit: int) -> str:
+    """화면 단계 줄은 자르는 곳이 없어서 여기서 자릅니다. 실제로 80자짜리가 세 줄로 접혔습니다."""
+    if len(text) <= limit:
+        return text
+    return text[:limit].rstrip() + "…"

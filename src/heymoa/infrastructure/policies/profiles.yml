@@ -13,11 +13,18 @@ limits:
     intact_turns: 1      # 이 턴 수만큼만 도구 결과를 온전히 둔다. 지난 턴 것은 한 줄로 접는다
     max_chars: 24000     # 이력만의 예산. 전사 블록에는 아직 상한이 없다
   orchestrator_steps: 50 # 갈래를 몇 번 갔다 오나. provider의 max_steps와 다르다
+  correction:
+    min_overlap: 0.5   # 질문 낱말 중 근거 블록에 있는 비율. 아래면 코드가 검색을 미리 돌린다
+    search_hits: 5     # 미리 돌리는 검색의 조각 수
   rendering:
     note_chars: 8000       # 노트 하나를 통째로 읽을 때. 전사 전문이 와서 넉넉하다
     summary_chars: 4000    # 요약 세 절의 합. 요약이 전사를 밀어내지 못하게 잡는다
     tool_result_chars: 4000 # 도구 결과 하나. checkpoint 에 남아 이후 턴에 계속 실린다
     search_hits: 10        # 전사 검색이 한 번에 돌려주는 조각 수
+    knowledge_page_items: 50 # 승인 지식 목록·관계·근거를 한 번에 읽는 수. 한 번 읽기 계약 상한(100) 안
+    knowledge_index_items: 30 # 선택 프로젝트마다 턴 앞에 미리 싣는 승인 항목 수. 넘치면 목록 도구로 이어 읽는다
+    narration_chars: 40      # 도구 앞에 흘리는 계획 문장. 화면 단계 줄 한 줄이라 넘치면 코드가 자른다
+    scoped_transcript_chars: 6000 # 범위 회의록의 전사를 통째로 실을 상한. 넘으면 검색으로 닿는다
 
 # intent가 가리키는 묶음은 카탈로그에 실재해야 합니다. 없는 것을 적으면 기동이 막힙니다.
 # projects·cycles·pull_requests는 그 도구가 생길 때 한 줄씩 늘립니다.
@@ -59,8 +66,9 @@ profiles:
   # 역할이 하나입니다. 예전에는 `(scope, kind)`로 meeting·note·workspace 셋을 갈랐는데
   # 공유 챗봇이 사라지면서 kind가, 범위가 턴에 붙으면서 scope가 없어졌습니다.
   #
-  # 갈림은 리트리버(`context: scoped`)가 합니다 — 붙인 회의록은 요약을 통째로, 나머지는
-  # 목록으로. 붙은 것이 없으면 옛 workspace 역할과 같은 모양이 됩니다.
+  # 갈림은 리트리버(`context: corrective`)가 합니다 — 붙인 회의록은 요약과 짧은 전사를
+  # 통째로, 나머지는 목록으로, 근거가 질문에 모자라면 검색을 미리 돌립니다. 붙은 것이
+  # 없으면 옛 workspace 역할과 같은 모양이 됩니다.
   #
   # 되돌리는 신호는 **범위 유무로 지시가 실제로 달라져야 할 때**입니다. 그때 `when:`과
   # 선택 기구를 되살립니다. 지금은 한 프롬프트가 둘 다 덮습니다.
@@ -68,7 +76,7 @@ profiles:
   # gpt-5.6-luna/low: 가장 흔한 턴이 가장 싸야 합니다. 되돌리는 신호는 eval의 근거 인용
   # 규칙입니다 — 답이 범위 밖으로 나가기 시작하면 여기부터 올립니다.
   chat:
-    context: scoped
+    context: corrective
     orchestrator: { model: openai/gpt-5.6-luna, effort: low, prompt: chat/scoped }
     tools: [notes.read, transcripts.search, project.knowledge]
     providers: [linear, github]

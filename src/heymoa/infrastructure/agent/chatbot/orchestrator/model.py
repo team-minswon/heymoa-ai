@@ -8,7 +8,7 @@ import asyncio
 from typing import Any
 
 from langchain_core.language_models import BaseChatModel
-from langchain_core.messages import AIMessage, SystemMessage
+from langchain_core.messages import AIMessage
 from langgraph.runtime import Runtime
 
 from heymoa.application.policies.chat import HistoryLimits, ResolvedProfile
@@ -18,17 +18,14 @@ from heymoa.infrastructure.agent.chatbot.orchestrator.binding import Binding
 from heymoa.infrastructure.agent.chatbot.state import (
     MESSAGES,
     READ_NOTES,
+    REFERENCES,
     TURN_CONTENT,
     AgentState,
 )
 from heymoa.infrastructure.agent.chatbot.visible_text import to_visible_text
 from heymoa.infrastructure.agent.nodes import Node
-from heymoa.infrastructure.llm.prompts import (
-    PromptSource,
-    call_linked,
-    per_run,
-    stable,
-)
+from heymoa.infrastructure.llm.prompts import PromptSource, call_linked
+from heymoa.infrastructure.llm.template import assemble
 from heymoa.infrastructure.observability import ASSEMBLE, CONTEXT_FETCH, MODEL
 from heymoa.infrastructure.runtime import AgentContext
 
@@ -45,11 +42,14 @@ def build_model_node(
 ) -> Node:
     async def call_model(state: AgentState, runtime: Runtime[AgentContext]) -> dict[str, Any]:
         metrics = runtime.context.metrics
+        # 지난 턴(과 승인 앞 조각)이 매긴 번호를 먼저 깝니다. 직결 도구는 늘 이 노드 뒤에
+        # 도니 여기서 깔면 도구도 같은 표를 봅니다. checkpoint 를 따로 읽지 않습니다.
+        runtime.context.references.merge_state(state.get(REFERENCES))
         with metrics.stage(CONTEXT_FETCH):
             # 둘이 서로를 안 기다립니다. 순차로 두면 왕복 하나가 TTFT에 그대로 붙습니다.
-            prompt, block = await asyncio.gather(
+            prompt, sections = await asyncio.gather(
                 prompts.resolve(profile.spec.orchestrator.prompt),
-                retriever.build_block(runtime.context),
+                retriever.build_sections(runtime.context),
             )
         with metrics.stage(ASSEMBLE):
             tools = binding.visible(runtime.context)
@@ -63,13 +63,9 @@ def build_model_node(
                 state[MESSAGES], intact_turns=history.intact_turns, max_chars=history.max_chars
             )
         with metrics.stage(MODEL):
-            response = await call_linked(
-                bound,
-                prompt,
-                stable(SystemMessage(prompt.text)),
-                per_run(SystemMessage(block)),
-                messages,
-            )
+            # 프롬프트가 슬롯으로 근거 자리를 정합니다. 슬롯이 없으면 지시 뒤에 순서대로 붙습니다.
+            fixed, shared = assemble(prompt.text, sections)
+            response = await call_linked(bound, prompt, fixed, shared, messages)
         if not isinstance(response, AIMessage):
             raise TypeError("채팅 모델이 AIMessage를 반환하지 않았습니다")
         metrics.record_usage(response.usage_metadata, response.id)
@@ -82,6 +78,8 @@ def build_model_node(
             # 갈래는 전부 여기로 돌아오므로 이 노드가 마지막입니다. 승인으로 조각나도
             # 앞 조각의 근거는 state 에, 이번 조각의 근거는 context 에 있습니다.
             READ_NOTES: {**state.get(READ_NOTES, {}), **runtime.context.read_notes},
+            # 번호표는 대화 단위입니다. 도구가 이 턴에 더한 번호까지 통째로 다시 씁니다.
+            REFERENCES: runtime.context.references.to_state(),
         }
 
     return call_model

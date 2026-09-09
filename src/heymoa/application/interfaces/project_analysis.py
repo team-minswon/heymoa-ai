@@ -7,6 +7,7 @@ from heymoa.application.dto.project_analysis.job import (
     ProjectFailure,
     ProjectSuccess,
 )
+from heymoa.application.dto.project_analysis.links import CrossProjectLinks
 from heymoa.application.dto.project_analysis.run import ProjectRun
 from heymoa.application.dto.project_analysis.summary import ProjectSummary
 from heymoa.application.identifiers.tsid import Tsid
@@ -24,11 +25,15 @@ class ProjectGenerator(Protocol):
         """원본 설명·현재 승인본으로 요약합니다. 비교 생성이나 회의 준비 판정을 실행하지 않습니다."""
         ...
 
+    async def link(self, inputs: ProjectInput, run_id: Tsid) -> CrossProjectLinks:
+        """여러 프로젝트의 승인본으로 프로젝트 간 연결과 다음 프로젝트 제안을 냅니다. 번호를 복원합니다."""
+        ...
+
 
 class ProjectResultGeneration(Protocol):
     async def generate(
         self, job: ProjectAnalysisJob
-    ) -> ProjectComparison | ProjectSummary | ProjectFailure:
+    ) -> ProjectComparison | ProjectSummary | CrossProjectLinks | ProjectFailure:
         """준비·생성 실패를 종결 값으로 반환하며 취소는 전파합니다."""
         ...
 

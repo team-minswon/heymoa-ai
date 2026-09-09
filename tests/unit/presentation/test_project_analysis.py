@@ -145,3 +145,22 @@ def test_승인_관계의_조건을_원문_그대로_받습니다(
     model = CreateProjectAnalysisRequest.model_validate(payload)
     request = model.to_request(CallbackTarget(str(model.callback_url), None))
     assert request.inputs.project.relations[0].conditions == conditions
+
+
+@pytest.mark.parametrize("purpose", ["CONCEPT_SUMMARY", "CROSS_PROJECT_LINKS"])
+def test_프로젝트_간_연결에만_관련_프로젝트를_요구합니다(
+    payload: dict[str, Any], purpose: str
+) -> None:
+    """관련 프로젝트가 있으면 연결 목적, 없으면 요약 목적입니다. 어긋나면 접수하지 않습니다."""
+    other = dict(payload["inputs"]["project"], projectId="0000000000008")
+    payload["purpose"] = purpose
+    payload["inputs"]["related"] = [other] if purpose == "CONCEPT_SUMMARY" else []
+    with pytest.raises(ValidationError):
+        CreateProjectAnalysisRequest.model_validate(payload)
+    payload["inputs"]["related"] = [] if purpose == "CONCEPT_SUMMARY" else [other]
+    model = CreateProjectAnalysisRequest.model_validate(payload)
+    request = model.to_request(CallbackTarget(str(model.callback_url), None))
+    assert (request.purpose.value, len(request.inputs.related)) == (
+        purpose,
+        0 if purpose == "CONCEPT_SUMMARY" else 1,
+    )

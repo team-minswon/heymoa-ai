@@ -17,7 +17,7 @@ from heymoa.application.policies.retrieval import RetrievalChannel
 from heymoa.domain.value_objects.search import NoteScope, SearchHit
 from heymoa.infrastructure.runtime import AgentContext
 from heymoa.infrastructure.tools.catalog import ToolDeps
-from heymoa.infrastructure.tools.notes import NOT_IN_WORKSPACE, build_notes_read
+from heymoa.infrastructure.tools.notes import NOT_IN_WORKSPACE, UNKNOWN_NOTE, build_notes_read
 from heymoa.infrastructure.tools.transcripts import build_transcripts_search
 from tests.doubles.ports import Sources
 from tests.factories.chat import context, turn
@@ -83,8 +83,10 @@ async def _read(ctx: AgentContext, note_id: str) -> str:
     deps = ToolDeps(search=_Search(), external=transport())  # type: ignore[arg-type]
     tool = build_notes_read(deps, RENDERING.summary_chars)
     runtime = _runtime(ctx)
+    # 모델은 번호로 부릅니다. 목록에 실렸을 때 받는 번호를 여기서 미리 줍니다.
+    label = ctx.references.notes.label_of(note_id)
     # content_and_artifact 도구를 ToolCall 없이 부르면 content 문자열만 옵니다.
-    return str(await tool.ainvoke({"note_id": note_id, "runtime": runtime}))
+    return str(await tool.ainvoke({"note": label, "runtime": runtime}))
 
 
 async def _search(ctx: AgentContext, search: _Search, query: str = "배포", limit: int = 5) -> None:
@@ -211,3 +213,14 @@ async def test_범위_밖에서_찾은_회의록도_근거로_남는다() -> Non
     await _search(ctx, search)
 
     assert OUT_SCOPE in ctx.read_notes
+
+
+async def test_목록에_없는_번호는_서버에_묻지_않고_거절한다() -> None:
+    """번호표 밖의 번호는 모델의 실수입니다. 어디서 고를지를 알리고 끝냅니다."""
+    ctx = _context(note_ids=(IN_SCOPE,))
+    deps = ToolDeps(search=_Search(), external=transport())  # type: ignore[arg-type]
+    tool = build_notes_read(deps, RENDERING.summary_chars)
+
+    text = str(await tool.ainvoke({"note": "N9", "runtime": _runtime(ctx)}))
+
+    assert text == UNKNOWN_NOTE and ctx.sources.asked == []  # type: ignore[attr-defined]
