@@ -47,7 +47,11 @@ class FrontierRead:
 
 @dataclass(frozen=True, slots=True)
 class FrontierExpansion:
-    """읽은 승인 버전과 관계, 관계가 가리키는 양 끝점 항목입니다. `after` 가 있으면 페이지가 남았습니다."""
+    """읽은 승인 버전과 관계, 그 관계들의 양 끝점 항목입니다. `after` 가 있으면 페이지가 남았습니다.
+
+    끝점은 관계에서만 옵니다. 관계 없이 온 항목은 어디서 왔는지 알 수 없어 값이 거절합니다 —
+    받아 두면 예산을 쓰며 한 단계 더 읽힙니다.
+    """
 
     approval_version: int
     relations: tuple[ApprovedRelation, ...]
@@ -105,9 +109,11 @@ def _require_graph(
     references = {item.reference for item in items}
     if len(references) != len(items):
         raise ValueError("항목 ID/revision 이 중복되었습니다")
-    for relation in relations:
-        if not {relation.source, relation.target} <= references:
-            raise ValueError("관계의 끝점이 항목 집합에 없습니다")
+    touched = {end for relation in relations for end in (relation.source, relation.target)}
+    if not touched <= references:
+        raise ValueError("관계의 끝점이 항목 집합에 없습니다")
+    if touched != references:
+        raise ValueError("관계가 가리키지 않는 항목이 섞였습니다")
 
 
 def _require_unique(values: Iterable[Hashable], what: str) -> None:

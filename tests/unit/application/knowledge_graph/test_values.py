@@ -65,6 +65,12 @@ def test_같은_항목의_같은_revision_은_한_번만_듭니다() -> None:
         FrontierExpansion(4, (), (TASK, TASK))
 
 
+def test_관계가_가리키지_않는_항목은_끝점으로_받지_않습니다() -> None:
+    """받아 두면 결과에 섞이고 한 단계 더 읽혀 예산을 씁니다. 여분은 어댑터가 거릅니다."""
+    with pytest.raises(ValueError, match="가리키지 않는 항목"):
+        FrontierExpansion(4, (LINK,), (TASK, DECISION, item(3)))
+
+
 def test_완료된_결과에는_읽지_못한_frontier_가_없습니다() -> None:
     with pytest.raises(ValueError, match="부분 결과"):
         result(TraversalOutcome.COMPLETE, unread=(DECISION.reference,))
