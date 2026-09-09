@@ -13,7 +13,6 @@ from heymoa.application.dto.project_analysis.input import (
     ApprovedRelation,
 )
 from heymoa.application.dto.project_knowledge import (
-    KnowledgePage,
     KnowledgeReader,
     KnowledgeReadError,
     KnowledgeReadFailure,
@@ -63,6 +62,11 @@ class GraphRetriever:
 class _TraversalProgress:
     """탐색 하나의 진행 상태입니다. 무엇을 다음에 읽고 언제 멈추는지가 전부 여기 있습니다.
 
+    한 단계의 frontier 는 조각(chunk) 줄로 읽습니다. 서버가 상한에 잘라 알리면 그 조각을 반으로
+    갈라 줄 앞에 되돌려 놓습니다 — 이어 읽기 커서가 없어서 좁혀서 다시 읽는 것이 계약입니다.
+    조각 하나가 항목 하나인데도 잘리면 더 줄일 수 없어 받은 만큼만 싣고 관계 상한으로 멈춥니다.
+    읽기 하나가 조회 하나이므로 조회·시간 예산은 조각마다 봅니다.
+
     이 서비스 밖에서 부르지 않는 상태라 같은 파일에 둡니다.
     """
 
@@ -73,9 +77,13 @@ class _TraversalProgress:
         self._policy = policy
         self._monotonic = monotonic
         self._started = monotonic()
-        self._frontier = request.start
-        self._after: Tsid | None = None
         self._levels_left = min(request.depth, policy.max_depth)
+        self._level: tuple[ApprovedReference, ...] = request.start
+        self._chunks: list[tuple[ApprovedReference, ...]] = (
+            [request.start] if self._levels_left > 0 else []
+        )
+        self._level_started = False
+        self._clipped = False
         self._reads = 0
         self._visited: set[ApprovedReference] = set()
         self._items: dict[ApprovedReference, ApprovedItem] = {}
@@ -84,37 +92,55 @@ class _TraversalProgress:
 
     @property
     def has_pending_read(self) -> bool:
-        """현재 frontier 의 다음 페이지가 있거나, 새 단계를 시작할 깊이가 남았습니다."""
-        return bool(self._frontier) and (self._after is not None or self._levels_left > 0)
+        """이 단계에 아직 안 읽은 조각이 있습니다. 단계가 끝나면 다음 단계의 조각으로 채웁니다."""
+        return bool(self._chunks)
 
     def build_query(self) -> FrontierRead:
         return FrontierRead(
             self._request.project_id,
             self._request.approval_version,
-            self._frontier,
+            self._chunks[0],
             self._request.direction,
-            KnowledgePage(self._after, self._policy.page_limit),
+            self._policy.page_limit,
         )
 
     def merge_expansion(self, expansion: FrontierExpansion) -> None:
         if expansion.approval_version != self._request.approval_version:
             raise KnowledgeReadError(KnowledgeReadFailure.CONFLICT)
         self._reads += 1
+        self._level_started = True
+        chunk = self._chunks.pop(0)
         for item in expansion.endpoints:
             _require_same(self._items.setdefault(item.reference, item), item)
-            if item.reference not in self._visited and item.reference not in self._frontier:
+            if item.reference not in self._visited and item.reference not in self._level:
                 self._discovered.append(item.reference)
         for relation in expansion.relations:
             _require_same(self._relations.setdefault(relation.id, relation), relation)
-        self._after = expansion.after
-        if self._after is None:
+        if expansion.truncated:
+            self._requeue_narrower(chunk)
+        elif not self._chunks:
             self._advance_level()
 
+    def _requeue_narrower(self, chunk: tuple[ApprovedReference, ...]) -> None:
+        """잘린 조각을 반으로 갈라 줄 앞에 되돌립니다. 받은 앞부분은 이미 실었고 다시 읽으면 겹칩니다.
+
+        항목 하나인데도 잘리면 더 줄일 수 없습니다. 그 항목을 줄에 그대로 두어 unread 에
+        서게 하고, 관계 상한으로 멈추게 표시합니다.
+        """
+        if len(chunk) == 1:
+            self._clipped = True
+            self._chunks.insert(0, chunk)
+            return
+        half = len(chunk) // 2
+        self._chunks[:0] = [chunk[:half], chunk[half:]]
+
     def _advance_level(self) -> None:
-        self._visited.update(self._frontier)
-        self._frontier = tuple(dict.fromkeys(self._discovered))
+        self._visited.update(self._level)
+        self._level = tuple(dict.fromkeys(self._discovered))
         self._discovered = []
         self._levels_left -= 1
+        self._level_started = False
+        self._chunks = [self._level] if self._level and self._levels_left > 0 else []
 
     def exceeded_limit(self) -> TraversalOutcome | None:
         policy = self._policy
@@ -124,18 +150,18 @@ class _TraversalProgress:
             return TraversalOutcome.TIME_LIMIT
         if len(self._items) >= policy.max_items:
             return TraversalOutcome.ITEM_LIMIT
-        if len(self._relations) >= policy.max_relations:
+        if len(self._relations) >= policy.max_relations or self._clipped:
             return TraversalOutcome.RELATION_LIMIT
         return None
 
     def settled_outcome(self) -> TraversalOutcome:
-        """더 읽을 것이 없을 때의 사유입니다. frontier 가 남았으면 깊이가 다한 것입니다."""
-        if self._frontier:
+        """더 읽을 것이 없을 때의 사유입니다. 다음 단계 항목이 남았으면 깊이가 다한 것입니다."""
+        if self._level:
             return TraversalOutcome.DEPTH_LIMIT
         return TraversalOutcome.COMPLETE if self._relations else TraversalOutcome.NO_RELATIONS
 
     def build_result(self, outcome: TraversalOutcome) -> TraversalResult:
-        unread = (*self._frontier, *dict.fromkeys(self._discovered)) if outcome.is_partial else ()
+        unread = self._unread() if outcome.is_partial else ()
         return TraversalResult(
             self._request.approval_version,
             outcome,
@@ -146,11 +172,18 @@ class _TraversalProgress:
             self._reached_depth(),
         )
 
+    def _unread(self) -> tuple[ApprovedReference, ...]:
+        """단계 중간이면 남은 조각과 그때까지 발견한 다음 단계, 단계 사이면 다음 단계 전부입니다."""
+        if not self._chunks:
+            return self._level
+        pending = (reference for chunk in self._chunks for reference in chunk)
+        return tuple(dict.fromkeys((*pending, *self._discovered)))
+
     def _reached_depth(self) -> int:
-        """읽기 시작한 단계 수입니다. 페이지 중간에 멈춘 단계도 읽은 것으로 셉니다."""
+        """읽기 시작한 단계 수입니다. 조각 중간에 멈춘 단계도 읽은 것으로 셉니다."""
         allowed = min(self._request.depth, self._policy.max_depth)
         finished = allowed - self._levels_left
-        return finished + (1 if self._after is not None else 0)
+        return finished + (1 if self._level_started else 0)
 
 
 def _require_same[T](known: T, seen: T) -> None:

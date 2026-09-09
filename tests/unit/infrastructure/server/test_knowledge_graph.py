@@ -11,11 +11,7 @@ import pytest
 
 from heymoa.application.dto.knowledge_graph import FrontierExpansion, FrontierRead
 from heymoa.application.dto.project_analysis.input import ApprovedReference
-from heymoa.application.dto.project_knowledge import (
-    KnowledgePage,
-    KnowledgeReader,
-    KnowledgeReadError,
-)
+from heymoa.application.dto.project_knowledge import KnowledgeReader, KnowledgeReadError
 from heymoa.application.identifiers.tsid import parse_tsid
 from heymoa.application.interfaces.knowledge_graph import KnowledgeGraph
 from heymoa.domain.value_objects.knowledge_graph import TraversalDirection
@@ -39,7 +35,7 @@ def read(
     direction: TraversalDirection = TraversalDirection.BOTH,
     version: int = 4,
 ) -> FrontierRead:
-    return FrontierRead(PROJECT, version, frontier, direction, KnowledgePage(None, 50))
+    return FrontierRead(PROJECT, version, frontier, direction, 50)
 
 
 async def expand(
@@ -68,11 +64,11 @@ async def test_표본의_관계와_양_끝점을_우리_값으로_옮깁니다()
     assert (
         {x.id for x in result.relations},
         {x.reference for x in result.endpoints},
-        result.after,
+        result.truncated,
     ) == (
         {parse_tsid("0K9GVJT2C4Q1Z"), parse_tsid("0K9GVJT2C4Q20")},
         {TASK, DECISION, ISSUE},
-        None,
+        False,
     )
 
 
@@ -104,40 +100,16 @@ async def test_frontier_는_itemId_반복이고_revision_은_안_보내며_한_�
 
 
 @pytest.mark.asyncio
-async def test_잘리면_frontier_를_반으로_갈라_다시_읽어_합칩니다() -> None:
-    """서버는 이어 읽기 커서를 주지 않습니다. 잘림은 요청이 과했다는 신호라 좁혀서 다시 부릅니다."""
-    full = payload()
-    calls: list[list[str]] = []
-
-    def respond(request: httpx.Request) -> httpx.Response:
-        ids = request.url.params.get_list("itemId")
-        calls.append(ids)
-        if len(ids) > 1:
-            body = json.loads(json.dumps(full))
-            body["data"].update(relations=[], items=[], truncated=True, truncatedAtHop=1)
-            return httpx.Response(200, json=body)
-        keep = {"0HZX2K7M9Q4AN": "0K9GVJT2C4Q1Z", "0HZX2K7M9Q4AM": "0K9GVJT2C4Q1Z"}
-        body = json.loads(json.dumps(full))
-        body["data"]["relations"] = [
-            r for r in body["data"]["relations"] if r["id"] == keep[ids[0]]
-        ]
-        return httpx.Response(200, json=body)
-
-    result = await expand(respond, read((TASK, DECISION)))
-
-    assert (calls, {x.id for x in result.relations}) == (
-        [["0HZX2K7M9Q4AN", "0HZX2K7M9Q4AM"], ["0HZX2K7M9Q4AN"], ["0HZX2K7M9Q4AM"]],
-        {parse_tsid("0K9GVJT2C4Q1Z")},
-    )
-
-
-@pytest.mark.asyncio
-async def test_항목_하나짜리_frontier_가_잘리면_더_줄일_수_없어_상한_초과입니다() -> None:
+async def test_잘림은_나누지_않고_받은_만큼과_함께_그대로_올립니다() -> None:
+    """서버는 이어 읽기 커서를 주지 않습니다. frontier 를 줄여 다시 읽을지는 예산을 세는 코어가
+    정하므로 어댑터가 몰래 다시 부르지 않습니다 — 그러면 조회 예산이 호출 수만큼 곱해집니다."""
     body = payload()
     body["data"].update(truncated=True, truncatedAtHop=1)
+    calls: list[httpx.Request] = []
 
-    with pytest.raises(KnowledgeReadError, match="INPUT_TOO_LARGE"):
-        await expand(body, read())
+    result = await expand(body, read((TASK, DECISION)), calls)
+
+    assert (len(calls), result.truncated, len(result.relations)) == (1, True, 2)
 
 
 @pytest.mark.asyncio
