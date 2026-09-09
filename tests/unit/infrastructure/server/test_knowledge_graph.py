@@ -1,8 +1,8 @@
 """APP-568 관계 조회 표본으로 어댑터가 요청과 응답의 일치만 보는지 봅니다.
 
 `relations.json` 은 어댑터 경로를 끝까지 지나는 표본이고, `relations-contract-example.json` 은 서버
-생성 계약(docs `openapi3-server.yml @ 1add545`) 의 200 예시 원문입니다. 예시는 끝점 항목이 하나 빠져
-어댑터 경로는 못 지나므로 응답 모양(키 이름·타입)만 대조합니다."""
+생성 계약(docs `openapi3-server.yml @ 1add545`) 의 200 예시 원문입니다. 예시의 두 번째 항목은 업무가
+아니라 `taskStatus`·`assigneeText`·`dueText` 키가 아예 없습니다 — 어댑터는 없는 것과 null 을 같게 읽습니다."""
 
 import json
 from collections.abc import Callable
@@ -68,12 +68,13 @@ def test_서버_생성_계약의_예시_원문이_응답_모양에_그대로_맞
     """키 이름이 하나라도 다르면 여기서 먼저 깨집니다 — 표본이 손으로 쓴 것이라 계약과 갈릴 수 있습니다."""
     body = KnowledgeGraphBody.model_validate(json.loads(CONTRACT_EXAMPLE.read_text())["data"])
 
-    assert (body.truncated, body.truncated_at_hop, body.relations[0].hop, body.items[0].kind) == (
-        True,
-        2,
-        1,
-        ProposalKind.ACTION_ITEM,
-    )
+    assert (
+        body.truncated,
+        body.truncated_at_hop,
+        body.relations[0].hop,
+        [x.kind for x in body.items],
+        body.items[1].task_status,
+    ) == (True, 2, 1, [ProposalKind.ACTION_ITEM, ProposalKind.DECISION], None)
 
 
 @pytest.mark.asyncio
