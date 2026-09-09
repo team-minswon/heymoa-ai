@@ -1,0 +1,111 @@
+<title>승인 지식 Graph Retriever</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+:root{
+  --bg:#f3f5f7;--panel:#ffffff;--ink:#1c2733;--muted:#5b6b7b;--line:#d6dde5;
+  --accent:#0f766e;--accent-soft:#d9efec;--warn:#9a5b0f;--warn-soft:#f7ebd6;--stop:#8b2f2f;--stop-soft:#f6e1e1;
+  --mono:"IBM Plex Mono",ui-monospace,SFMono-Regular,Menlo,monospace;
+  --sans:"Noto Sans KR",system-ui,-apple-system,"Segoe UI",sans-serif;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#131a21;--panel:#1b242d;--ink:#e6ecf1;--muted:#a3b1be;--line:#2d3944;
+    --accent:#4fc1b5;--accent-soft:#173c39;--warn:#e0a94a;--warn-soft:#3a2d16;--stop:#e08383;--stop-soft:#3d2222;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#131a21;--panel:#1b242d;--ink:#e6ecf1;--muted:#a3b1be;--line:#2d3944;
+  --accent:#4fc1b5;--accent-soft:#173c39;--warn:#e0a94a;--warn-soft:#3a2d16;--stop:#e08383;--stop-soft:#3d2222;
+}
+body{background:var(--bg);color:var(--ink);font:16px/1.75 var(--sans);margin:0}
+main{max-width:920px;margin:0 auto;padding:48px 24px 80px}
+h1{font-size:30px;line-height:1.3;margin:0 0 6px;text-wrap:balance;letter-spacing:-.01em}
+h2{font-size:19px;margin:0 0 14px;letter-spacing:-.005em}
+p{margin:0 0 12px;max-width:68ch}
+.eyebrow{font:500 12px/1 var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--muted);margin-bottom:14px}
+.lede{color:var(--muted);font-size:15px;margin-bottom:36px}
+section{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:24px 26px;margin:18px 0}
+code{font:14px var(--mono);background:var(--accent-soft);color:var(--ink);padding:1px 5px;border-radius:4px}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{padding:9px 10px;text-align:left;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-weight:500;color:var(--muted);font-size:13px;letter-spacing:.02em}
+td.num{font-family:var(--mono);font-variant-numeric:tabular-nums;white-space:nowrap}
+.scroll{overflow-x:auto}
+.flow{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin:8px 0 14px}
+.step{border:1px solid var(--line);border-radius:8px;padding:12px 14px;background:var(--bg)}
+.step b{display:block;font-size:14px;margin-bottom:4px}
+.step span{font-size:13px;color:var(--muted);line-height:1.5;display:block}
+.step.gate{border-color:var(--accent);background:var(--accent-soft)}
+.pill{display:inline-block;font:500 12px/1 var(--mono);padding:4px 8px;border-radius:999px;white-space:nowrap}
+.pill.ok{background:var(--accent-soft);color:var(--accent)}
+.pill.cut{background:var(--warn-soft);color:var(--warn)}
+.pill.err{background:var(--stop-soft);color:var(--stop)}
+.note{border-left:3px solid var(--warn);padding:8px 14px;background:var(--warn-soft);border-radius:0 6px 6px 0;font-size:15px}
+ul{margin:0;padding-left:20px}li{margin:4px 0}
+.meta{font:13px var(--mono);color:var(--muted)}
+</style>
+<main>
+<div class="eyebrow">APP-565 · PRO-34 · 1~3단계</div>
+<h1>승인 지식을 여러 단계 읽는 Graph Retriever</h1>
+<p class="lede">"이 작업은 왜 생겼나요?"에 답하려면 작업 → 결정 → 배경 이슈를 따라가야 합니다. 지금까지는 모델이 상세 도구를 항목마다 되풀이 호출했고 방문·깊이·예산 관리가 없었습니다. 이 PR은 그 탐색을 한 승인 버전 안에서 예산을 지키며 도는 코어와 정책을 넣습니다. 서버 어댑터와 agent 도구 연결은 APP-563 계약 뒤입니다.</p>
+
+<section>
+<h2>탐색은 이렇게 돕니다</h2>
+<div class="flow">
+  <div class="step"><b>시작 항목</b><span>agent가 승인 목록에서 고른 항목 묶음. 프로젝트·승인 버전·방향·깊이를 고정</span></div>
+  <div class="step gate"><b>상한 검사</b><span>읽기 직전에 조회 횟수 → 시간 → 항목 → 관계 순으로 봅니다</span></div>
+  <div class="step"><b>frontier 확장</b><span>묶음의 직접 관계와 양 끝점을 한 페이지 읽습니다. 다음 페이지는 같은 묶음·방향·버전으로만</span></div>
+  <div class="step"><b>병합</b><span>버전이 다르면 충돌. 항목은 ID/revision, 관계는 ID로 한 번만. 순환·합류 관계는 남깁니다</span></div>
+  <div class="step"><b>다음 단계</b><span>아직 방문 안 한 끝점이 다음 frontier. 깊이가 다하면 멈춥니다</span></div>
+</div>
+<p>결과는 항목과 <em>원래 방향</em>의 관계 집합입니다. 답변에 쓸 경로는 이 집합에서 실제 관계로 복원하고, 모든 경로를 열거하지 않습니다.</p>
+</section>
+
+<section>
+<h2>왜 멈췄는지가 결과에 남습니다</h2>
+<div class="scroll"><table>
+<tr><th>종료 사유</th><th>뜻</th><th>읽지 못한 frontier</th></tr>
+<tr><td><span class="pill ok">COMPLETE</span></td><td>깊이 안의 그래프를 다 읽었습니다</td><td>없음</td></tr>
+<tr><td><span class="pill ok">NO_RELATIONS</span></td><td>시작 항목에 관계가 하나도 없습니다</td><td>없음</td></tr>
+<tr><td><span class="pill cut">DEPTH_LIMIT</span></td><td>요청한 깊이에 닿았습니다</td><td>다음 단계 항목</td></tr>
+<tr><td><span class="pill cut">READ_LIMIT</span> <span class="pill cut">TIME_LIMIT</span></td><td>조회 횟수·시간 예산이 다했습니다</td><td>읽던 묶음과 발견한 끝점</td></tr>
+<tr><td><span class="pill cut">ITEM_LIMIT</span> <span class="pill cut">RELATION_LIMIT</span></td><td>항목·관계 예산이 다했습니다</td><td>읽던 묶음과 발견한 끝점</td></tr>
+</table></div>
+<p style="margin-top:12px">사유와 함께 조회 횟수·도달 깊이가 결과 값에 실립니다. 어느 상한이 실제로 잘라내는지는 5단계 지표에서 이 사유를 라벨로 보고, 값을 옮길 근거가 거기서 나옵니다. 상한은 읽기 직전에 보므로 한 페이지·한 조회 시간만큼은 넘을 수 있습니다.</p>
+</section>
+
+<section>
+<h2>부분 결과로 바꾸지 않는 것</h2>
+<div class="scroll"><table>
+<tr><th>상황</th><th>처리</th></tr>
+<tr><td>페이지 사이에 승인 버전이 바뀜</td><td><span class="pill err">CONFLICT</span> 앞서 읽은 것과 합치지 않고 끝냅니다. 새 실행에서 다시 읽습니다</td></tr>
+<tr><td>같은 ID/revision 또는 같은 관계 ID에 다른 본문</td><td><span class="pill err">INVALID_RESPONSE</span> 조회 계약 오류입니다</td></tr>
+<tr><td>서버가 관계와 무관한 항목을 섞어 보냄</td><td>값이 거절합니다. 받아 두면 결과에 섞이고 한 단계 더 읽혀 예산을 씁니다. 여분은 어댑터가 거릅니다</td></tr>
+<tr><td>요청 깊이가 정책 상한을 넘음</td><td>거절하지 않고 상한까지 읽어 <span class="pill cut">DEPTH_LIMIT</span>으로 돌려줍니다. 거절하면 모델이 다시 부르는 왕복만큼 사람의 답이 늦습니다</td></tr>
+<tr><td>취소</td><td>그대로 올립니다. 사유로 바꾸지 않습니다</td></tr>
+</table></div>
+</section>
+
+<section>
+<h2>예산은 정책 파일이 갖습니다</h2>
+<p><code>infrastructure/policies/knowledge-graph.yml</code>. 합성 사례로 검증한 초기값이고 운영 최적값이 아닙니다. 짝 검사 사본과 배포 manifest가 같은 값인지는 기존 테스트가 대조합니다.</p>
+<div class="scroll"><table>
+<tr><th>값</th><th>초기값</th><th>무엇을 자르나</th></tr>
+<tr><td><code>max_depth</code></td><td class="num">3</td><td>시작 항목에서 몇 단계까지. 요청이 넘어도 여기까지만 읽습니다</td></tr>
+<tr><td><code>max_items</code> · <code>max_relations</code></td><td class="num">60 · 120</td><td>결과에 담는 항목·관계 수</td></tr>
+<tr><td><code>max_reads</code></td><td class="num">12</td><td>서버 조회 횟수. 페이지 하나가 한 번</td></tr>
+<tr><td><code>page_limit</code></td><td class="num">50</td><td>한 페이지의 관계 수. 계약 상한 100을 넘게 적으면 기동이 막힙니다</td></tr>
+<tr><td><code>max_evidence_characters</code></td><td class="num">12000</td><td>선택한 경로의 근거 본문 문자 수. 4단계 도구가 씁니다</td></tr>
+<tr><td><code>timeout_seconds</code></td><td class="num">10.0</td><td>탐색 전체 시간. 읽기 사이에만 봅니다</td></tr>
+</table></div>
+</section>
+
+<section>
+<h2>검증</h2>
+<p id="gate">검사 넷과 의존 계약 8개 통과. 단위 테스트 전체와 통합 테스트를 돌렸고 결과는 PR 본문의 표에 있습니다. 이 이슈의 테스트는 값 불변식 16, domain 규칙 2, 서비스 사례 27, 정책 등록 3입니다.</p>
+<p>독립 tester가 실패 경로 8건을 더했습니다. 버전 충돌이 병합 전에 나는지, 관계 ID 중복의 다른 본문, 서로를 가리키는 시작 항목의 unread 중복, 한쪽만 관계 있는 시작 묶음, 첫 읽기 전 시간 초과, 상한 초과분이 한 페이지 이내인지, 상한 우선순위, manifest에서 정책 파일 줄이 빠지면 기동이 막히는지입니다. 각 단언은 구현을 잠깐 망가뜨려 붉어지는 것을 확인했습니다. tester가 찾은 여분 끝점 허용은 값 불변식으로 막았습니다.</p>
+<div class="note">아직 안 된 것: 실제 서버 export 소비(4단계), 도구·문맥 예산·관측 연결(4·5단계), 프로젝트 간 연결·정제 제안(6단계). 전부 APP-563 계약 checkpoint 뒤입니다. 서버 제공자와 agent 연결 전에는 이슈를 완료로 보고하지 않습니다.</div>
+</section>
+
+<p class="meta">브랜치 feat/app-565/graph-retriever → pro-34/meeting-results-project-links · plan: docs/issues/APP-565-graph-retriever/plan.md</p>
+</main>
