@@ -396,3 +396,16 @@ Codex 작성, Claude 증분 검토 ba543ed9..402023cd. 최초 실행은 사용�
 P3 단언 중복은 경계별 독립 단언으로 유지한다. 임시 export 경로는 최초 출처 기록으로 서버 checkpoint와 함께 보존하고, 재전달 순서의 인덱스 표기는 비차단 후속으로 남긴다. 이는 주 에이전트의 판정이며 사용자 직접 리뷰로 간주하지 않는다.
 
 서버 저장 원문 899cf2da와 수신 cf26b8a6을 대조했다. 요청 전후 SHA, callback SHA 및 server-receipt의 보관 요청/callback 바이트·중복204를 root가 직접 확인했다. 승인 판 2→3/항목 revision 1→2와 옛 관계 제외, AI 실행별 보관 결과·실패 재전달을 검증했다. 서버 수신 fixture의 승인 표는 0건이며 전체 승인 API·승인 CAS 통합·실모델 품질 검증과 구분한다.
+
+## 액션 아이템 문맥 HTTP 어댑터 — 커밋 전 점검 (53ab8d0e 로 반영)
+
+작성 Codex(이전 세션), 점검 Claude CLI. `/tmp/app461-action-http-review.json` exit 0/is_error=false.
+P1 0/P2 2/P3 8. 전체 PR 검토가 아니다.
+
+수용(53ab8d0e·8c068adc): 서버가 등재한 404 `MEETING_REVIEW_NOT_FOUND` 를 NOT_FOUND 로 옮긴다.
+`history` 를 서버 DTO 선언(`List<Item>?`)대로 받는다. 요청 한도 상한(20·100·100000)을
+`ActionContextQuery` 에서 검사한다(계약 checkpoint f81648e 로 값이 확정돼 반영). fixture 출처를
+서버 3ff3d063·docs f81648e 로 바꿨다. binding 실패 분기·meetingTime 경로는 tester 가 420cc277 로 덮었다.
+
+P3 후속 후보: 봉투 분류 로직이 `project_knowledge` 와 두 벌, `_Revision` 별칭의 sequence 재사용,
+담당·기한 원문이 항목이 아니라 문맥 상위에 있음, `infrastructure/server` 직속 12파일, 단언 둘인 테스트 5개.

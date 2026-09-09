@@ -182,3 +182,16 @@ HTTP 성공 후 참조/버전 번역까지 성공한 경우만 조회 성공이�
 ### 승인항목 수정 뒤 비교 입력 교환
 
 APP-462의 실제 revision 쓰기와 Capture 저장에서 내보낸 수정 전/후 요청을 `tests/fixtures/project_analysis/revision_comparison_exchange/`에 바이트 그대로 보관한다. 전체 승인 API가 아닌 저장 단위 교환이며 상위 fixture의 approvalVersion 증가를 구분한다. 기존 ready 비교 fixture의 준비 진행 설정은 입력 경로를 주입받아 재사용한다. 새 `test_revision_project_comparison_exchange.py`에서 동일 회의/변경 승인 판·항목 revision/과거 관계 제외를 실제 모델 입력에서 대조하고, 두 실행의 inputVersion 분리·callback 참조·각 요청 재전달을 실제 AI HTTP+PG로 확인한다. 모델은 합성이며 원본 본문·식별자·입력 버전을 임의로 수정하지 않는다. callback/receipt를 서버에 돌려주고 수신 확인은 별도 기록한다.
+### Graph Retriever와 읽기 이벤트 — APP-565 로 이관
+
+목록·상세 도구를 넘는 다단계 탐색과 프로젝트 간 연결·정제 제안은 APP-565(AI)·APP-563(서버 계약)에서 진행한다.
+근거 spec은 docs/app-461/project-analysis `13d3206`의 「Agentic RAG의 그래프 읽기」 절이다.
+
+### 액션 아이템 문맥 읽기 — 어댑터만 남기고 판단 lane 보류
+
+APP-462 checkpoint(서버 `3ff3d063`, docs `f81648e`)의 `GET …/review-items/{itemId}/action-context` 소비 어댑터
+(`infrastructure/server/action_context.py`)와 export 원문(`tests/fixtures/action_context/`)만 남긴다.
+소비자는 당분간 없다. 담당·기한·내용을 축으로 갈라 제안하던 `ACTION_ITEM_UPDATE` lane 은 서버와 합의해
+보류했고 `parked/app-461/action-item-proposal` 브랜치에 보관한다. 검토 항목의 담당·기한은 사람이 검토 화면에서
+입력하고, AI 채움이 필요해지면 새 목적 대신 비교 결과 additions 의 `assigneeText`/`dueText`(이미 callback 에 있음)를
+서버가 읽는다.
