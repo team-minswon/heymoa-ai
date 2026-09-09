@@ -409,3 +409,12 @@ P1 0/P2 2/P3 8. 전체 PR 검토가 아니다.
 
 P3 후속 후보: 봉투 분류 로직이 `project_knowledge` 와 두 벌, `_Revision` 별칭의 sequence 재사용,
 담당·기한 원문이 항목이 아니라 문맥 상위에 있음, `infrastructure/server` 직속 12파일, 단언 둘인 테스트 5개.
+
+## 전체 범위 최종 회차 — 65dad9a0..c35b5437 (docs 8ef92fe3 포함)
+
+작성 Claude(오늘)·Codex(이전), 리뷰 Codex CLI `codex review`. 범위는 PR #152 base
+`pro-34/meeting-results-project-links`(65dad9a0) 대비 전체다. 첫 실행은 exit 0 이었으나
+규정된 결과 줄이 없어 형식 실패로 보고 같은 범위로 한 번 재시도했다. 재시도 exit 0,
+"새로 재현 경로를 제시할 결함은 찾지 못했다", `- P1·P2 없음`. 이전 증분 회차의 합의 사항은
+재론하지 않았고 검사는 주 세션이 통과시킨 것을 그대로 썼다(PR 본문). 잔여 P1 0/P2 0.
+P3 후속 후보는 위 회차들의 목록 그대로 남긴다. 원문은 `/tmp/claude-1000/app461-full-review-r{1,2}.out`.
