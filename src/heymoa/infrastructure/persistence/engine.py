@@ -25,7 +25,7 @@ class Base(DeclarativeBase):
 def create_engine(url: str, pool: DatabaseSettings, *, echo: bool = False) -> AsyncEngine:
     """커넥션을 즉시 열지 않습니다. 기동이 DB 상태에 안 묶입니다.
 
-    풀 크기를 정책에서 받습니다. 실시간 lane 의 동시 실행 상한이 이 값에서 나오는데,
+    풀 크기를 환경설정에서 받습니다. 실시간 lane 의 동시 실행 상한이 이 값에서 나오는데,
     라이브러리 기본값에 기대면 그쪽이 바뀔 때 상한이 조용히 무의미해집니다.
     """
     return create_async_engine(
