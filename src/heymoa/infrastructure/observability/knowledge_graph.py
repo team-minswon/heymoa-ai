@@ -49,6 +49,7 @@ class TraversalObserver:
         error_type: str | None,
         elapsed_ms: float,
     ) -> None:
+        # 실패·취소면 결과가 없습니다. 라벨은 "none", 분포는 안 남깁니다.
         attributes = {
             "outcome": outcome,
             "stop_reason": result.outcome.value if result is not None else "none",
@@ -61,18 +62,22 @@ class TraversalObserver:
             self._reads.record(result.reads, attributes)
             self._depth.record(result.depth, attributes)
         logger.info(
-            "승인 지식 탐색: outcome=%s stop_reason=%s items=%d relations=%d unread=%d "
-            "reads=%d depth=%d error_type=%s elapsed_ms=%.1f",
+            "승인 지식 탐색: outcome=%s stop_reason=%s error_type=%s elapsed_ms=%.1f %s",
             outcome,
             attributes["stop_reason"],
-            len(result.items) if result is not None else 0,
-            len(result.relations) if result is not None else 0,
-            len(result.unread) if result is not None else 0,
-            result.reads if result is not None else 0,
-            result.depth if result is not None else 0,
             attributes["error_type"],
             elapsed_ms,
+            _counts(result),
         )
+
+
+def _counts(result: TraversalResult | None) -> str:
+    if result is None:
+        return "items=0 relations=0 unread=0 reads=0 depth=0"
+    return (
+        f"items={len(result.items)} relations={len(result.relations)} "
+        f"unread={len(result.unread)} reads={result.reads} depth={result.depth}"
+    )
 
 
 class MeasuredGraphTraverser:
