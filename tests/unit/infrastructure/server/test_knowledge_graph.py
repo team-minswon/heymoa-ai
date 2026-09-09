@@ -184,10 +184,11 @@ async def test_끝점이_빠진_관계는_계약_오류입니다() -> None:
         (400, "BAD_REQUEST", "INVALID_REQUEST"),
     ],
 )
-async def test_승인_버전_존재_형식_순의_거절을_사유로_읽습니다(
+async def test_인자_승인_버전_존재_순의_거절을_사유로_읽습니다(
     status: int, code: str, failure: str
 ) -> None:
-    """spec 「전부 거절하는 자리」 — 409 는 목록부터 다시, 404 는 번호 다시 고르기, 400 은 인자 확인."""
+    """spec 「전부 거절하는 자리」(@ 6dbb23f) — 인자가 틀리면 400 이 판보다 먼저, 그다음 409 는 목록부터
+    다시, 404 는 번호 다시 고르기. 어댑터는 순서를 모르고 코드만 사유로 옮깁니다."""
     error = httpx.Response(status, json={"success": False, "data": None, "error": {"code": code}})
 
     with pytest.raises(KnowledgeReadError, match=failure):
