@@ -1,0 +1,101 @@
+{
+  "success": true,
+  "data": {
+    "approvalVersion": 4,
+    "relations": {
+      "items": [
+        {
+          "id": "0K9GVJT2C4Q1Z",
+          "source": {
+            "itemId": "0HZX2K7M9Q4AN",
+            "revision": 2,
+            "type": "APPROVED"
+          },
+          "target": {
+            "itemId": "0HZX2K7M9Q4AM",
+            "revision": 1,
+            "type": "APPROVED"
+          },
+          "kind": "CAUSED_BY",
+          "label": "배경",
+          "definitionVersion": 1,
+          "reason": "할 일이 결정에서 나왔다",
+          "conditions": null,
+          "current": true,
+          "evidence": [
+            "0HZX2K7M9Q4AH"
+          ]
+        },
+        {
+          "id": "0K9GVJT2C4Q20",
+          "source": {
+            "itemId": "0HZX2K7M9Q4AQ",
+            "revision": 1,
+            "type": "APPROVED"
+          },
+          "target": {
+            "itemId": "0HZX2K7M9Q4AN",
+            "revision": 2,
+            "type": "APPROVED"
+          },
+          "kind": "BLOCKS",
+          "label": "막음",
+          "definitionVersion": 1,
+          "reason": "이슈가 할 일을 막는다",
+          "conditions": "이슈가 닫히기 전까지",
+          "current": true,
+          "evidence": []
+        }
+      ],
+      "hasMore": false,
+      "nextAfterId": null
+    },
+    "endpoints": [
+      {
+        "reference": {
+          "itemId": "0HZX2K7M9Q4AN",
+          "revision": 2,
+          "type": "APPROVED"
+        },
+        "kind": "ACTION_ITEM",
+        "content": "확정된 할 일",
+        "current": true,
+        "taskStatus": "OPEN",
+        "assigneeText": "디자인 팀",
+        "dueText": "다음 회의 전",
+        "evidence": [
+          "0HZX2K7M9Q4AH"
+        ]
+      },
+      {
+        "reference": {
+          "itemId": "0HZX2K7M9Q4AM",
+          "revision": 1,
+          "type": "APPROVED"
+        },
+        "kind": "DECISION",
+        "content": "확정된 결정",
+        "current": true,
+        "taskStatus": null,
+        "assigneeText": null,
+        "dueText": null,
+        "evidence": []
+      },
+      {
+        "reference": {
+          "itemId": "0HZX2K7M9Q4AQ",
+          "revision": 1,
+          "type": "APPROVED"
+        },
+        "kind": "ISSUE",
+        "content": "배경 이슈",
+        "current": true,
+        "taskStatus": null,
+        "assigneeText": null,
+        "dueText": null,
+        "evidence": []
+      }
+    ]
+  },
+  "error": null
+}
