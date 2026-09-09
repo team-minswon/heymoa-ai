@@ -23,28 +23,33 @@
 
 | 파일 | 지금 무엇인가 | 무엇으로 바뀌나 |
 |---|---|---|
-| `application/dto/knowledge_graph.py` | (신규) | 탐색 scope·승인 판·시작 항목·방향·깊이 요청 값, frontier 확장 요청·응답 값, 결과 값(항목·원래 방향 관계 집합·부분 결과·종료 사유). 불변식은 만들 때 검사 |
-| `application/interfaces/knowledge_graph.py` | (신규) | frontier 항목 묶음의 직접 관계·양 끝점을 같은 판에서 읽는 port 하나. 근거 본문은 기존 `ProjectKnowledge.read_item` 재사용 |
-| `application/policies/knowledge_graph.py` | (신규) | 깊이·항목·관계·조회 횟수·본문·시간 예산. 기본값 없이 필수 |
-| `application/services/knowledge_graph.py` | (신규) | 같은 판에서 frontier 순차 확장. 방문 키 항목 ID/revision, 중복 키 관계 ID. 종료 사유 구분, 판 변경은 CONFLICT |
+| `application/dto/knowledge_graph.py` | (신규) | 탐색 scope·승인 버전·시작 항목·방향·깊이 요청 값, frontier 확장 요청·응답 값, 결과 값(항목·원래 방향 관계 집합·부분 결과·종료 사유·조회 횟수·도달 깊이). 불변식은 만들 때 검사. frontier 페이지는 기본값 없이 정책이 준다. 조회 횟수·도달 깊이는 답변이 아니라 관측이 쓴다 |
+| `application/dto/project_knowledge.py` | 한 번 읽기 계약 상한 `_MAX_PAGE_SIZE`, 운영 코드가 안 쓰는 `KnowledgePage()` 기본값 | 상한을 `MAX_PAGE_SIZE`로 공개해 정책이 대조한다(1단계). 죽은 기본값은 4단계에서 지운다 |
+| `application/interfaces/knowledge_graph.py` | (신규) | frontier 항목 묶음의 직접 관계·양 끝점을 같은 승인 버전에서 읽는 port 하나. 근거 본문은 기존 `ProjectKnowledge.read_item` 재사용 |
+| `application/policies/knowledge_graph.py` | (신규) | 깊이·항목·관계·조회 횟수·페이지·본문·시간 예산. 기본값 없이 필수. 페이지는 `MAX_PAGE_SIZE`를 기동에서 대조 |
+| `application/services/knowledge_graph.py` | (신규) | `GraphRetriever`(I/O 와 루프)와 `_TraversalProgress`(다음에 무엇을 읽고 언제 멈추나). 방문 키 항목 ID/revision, 중복 키 관계 ID. 종료 사유 구분, 승인 버전 변경은 CONFLICT |
 | `infrastructure/policies/knowledge-graph.yml` · `heymoa.yml` · `loading.py` · `infra/policies/pair.yml` | 기존 정책 조립 | 예산 정책 등록. 모델 호출 자리가 없으므로 `call_sites()`에는 안 든다 |
-| `domain/value_objects/knowledge_graph.py` | (신규) | 탐색 방향과 종료 사유 enum. 프레임워크 없이 참인 규칙(부분 결과인지, 다시 읽어야 하는지)이 여기 붙는다 |
-| `infrastructure/server/knowledge_graph.py` · `schemas/knowledge_graph.py` | (신규, 4단계) | APP-563 GET 소비 어댑터. 봉투·판·오류 코드 번역 |
-| `infrastructure/tools/knowledge_graph.py` · `tools/catalog.py` · container | (신규/기존, 4단계) | 승인 목록에서 시작 항목을 고르는 기존 도구 위에 탐색 도구 하나 |
-| `infrastructure/observability/knowledge_graph.py` | (신규, 5단계) | 단계 보고를 기존 observer 방식으로 |
+| `domain/value_objects/knowledge_graph.py` | (신규) | 탐색 방향과 종료 사유 enum. 종료 사유는 **어느 상한에 잘렸는지**까지 가른다(깊이·항목·관계·조회·시간). 부분 결과인지가 여기 붙는다. 실패·취소·버전 충돌은 사유가 아니라 오류(`KnowledgeReadError`·`CancelledError`)로 올린다 — 기존 어댑터가 `CONFLICT`를 이미 그렇게 약속했다 |
+| `infrastructure/server/knowledge_graph.py` · `schemas/knowledge_graph.py` | (신규, 4단계) | APP-563 GET 소비 어댑터. 봉투·승인 버전·오류 코드 번역 |
+| `infrastructure/tools/knowledge_graph.py` · `tools/catalog.py` · container | (신규/기존, 4단계) | 승인 목록에서 시작 항목을 고르는 기존 도구 위에 탐색 도구 하나. 도구 출력에 종료 사유와 읽지 못한 frontier를 싣는다 |
+| `infrastructure/tools/project_knowledge.py` | 도구 인자 기본값 `limit = 50` 셋이 코드에 박힘 | 4단계에서 정책으로 뺀다 |
+| `infrastructure/observability/knowledge_graph.py` | (신규, 5단계) | 단계 보고를 기존 observer 방식으로. 종료 사유를 라벨로 남겨 어느 상한에 잘렸는지가 지표에 보인다 |
+| `infrastructure/observability/project_knowledge.py` | 기존 지식 조회 관측. 렌더가 잘라낸 것(`has_more`)은 모델에게만 보이고 지표에 없다 | 5단계에서 잘림 여부를 함께 기록한다 |
 | `application/dto/project_analysis/job.py` 등 (6단계) | 목적 enum | 프로젝트 간 연결·정제 제안 목적. APP-563 저장 계약 뒤 |
 
 ## 순서
 
 ### 1. 탐색 값과 port, 예산 정책
 
-- 바꾸는 것: `application/dto/knowledge_graph.py`, `interfaces/knowledge_graph.py`, `policies/knowledge_graph.py`, `domain/value_objects/knowledge_graph.py`. 요청·응답·결과 값의 불변식(같은 판, 방향 고정, 항목 revision 양수, 관계 끝점이 항목 집합 안), 예산 필수 필드
+- 바꾸는 것: `application/dto/knowledge_graph.py`, `interfaces/knowledge_graph.py`, `policies/knowledge_graph.py`, `domain/value_objects/knowledge_graph.py`. 요청·응답·결과 값의 불변식(같은 승인 버전, 방향 고정, 항목 revision 양수, 관계 끝점이 항목 집합 안), 예산 필수 필드
+- 정한 것: 종료 사유는 상한별(`DEPTH_LIMIT`·`ITEM_LIMIT`·`RELATION_LIMIT`·`READ_LIMIT`·`TIME_LIMIT`)과 `NO_RELATIONS`·`COMPLETE`. 부분 결과일 때만 읽지 못한 frontier가 남는다. 실패·취소·버전 충돌은 오류. 페이지 크기는 정책 `page_limit`
 - 검증: `uv run pytest tests/unit/application/knowledge_graph -m 'not eval' -q`, 변경 파일 mypy·ruff
 - 되돌리기: 이 커밋만 revert. 호출자 없음
 
 ### 2. frontier 확장 서비스
 
-- 바꾸는 것: `application/services/knowledge_graph.py`. 합성 Reader로 작업→결정→이슈, 순환·합류, 페이지와 판 변경, 외부 scope·옛 revision·같은 ID 다른 본문, 제한 종료·취소
+- 바꾸는 것: `application/services/knowledge_graph.py`. 합성 Reader로 작업→결정→이슈, 순환·합류, 페이지와 승인 버전 변경, 외부 scope·옛 revision·같은 ID 다른 본문, 제한 종료·취소
+- 정한 것: 요청 깊이가 정책 `max_depth`를 넘으면 조용히 자르지 않고 거절한다. 상한마다 어느 것에 닿았는지를 종료 사유로 돌려준다. 상한은 읽기 직전에 보므로 한 페이지·한 조회 시간만큼은 넘을 수 있다. 시간 상한은 진행 중인 조회를 끊지 않는다(HTTP timeout 이 자른다)
 - 검증: 위 단위 + `uv run lint-imports --cache-dir .cache/import-linter`
 - 되돌리기: revert. 저장 없음
 
@@ -56,18 +61,18 @@
 
 ### 4. 서버 어댑터와 도구 연결 — APP-563 checkpoint 뒤
 
-- 바꾸는 것: HTTP 어댑터·스키마, 탐색 도구, container. 서버 export 원문을 `tests/fixtures/knowledge_graph/`에 바이트 그대로 보관하고 어댑터→서비스로 소비 검증
+- 바꾸는 것: HTTP 어댑터·스키마, 탐색 도구, container. 서버 export 원문을 `tests/fixtures/knowledge_graph/`에 바이트 그대로 보관하고 어댑터→서비스로 소비 검증. 같은 파일을 만지는 김에 기존 도구의 페이지 기본값 셋을 정책으로 빼고 DTO의 죽은 `KnowledgePage()` 기본값을 지운다
 - 검증: 어댑터·도구 단위 + `tests/integration/test_chat_tools_loop.py` 회귀
 - 되돌리기: 도구 등록만 빼면 기존 목록·상세 도구로 돌아간다
 
 ### 5. 단계 보고와 관측 — 4단계 뒤
 
-- 바꾸는 것: observer, tool_call_start/result 상관관계. 공개 retrieval 이벤트는 AsyncAPI 소비자 검토 뒤에만
+- 바꾸는 것: observer, tool_call_start/result 상관관계. 공개 retrieval 이벤트는 AsyncAPI 소비자 검토 뒤에만. 종료 사유를 지표 라벨로, 기존 지식 조회 observer에도 잘림 여부를 더한다
 - 검증: observer 단위, 기존 관측 회귀
 
 ### 6. 프로젝트 간 연결·정제 제안 생성 — APP-563 저장 계약 뒤
 
-- 바꾸는 것: 단일 목적 실행에 목적 하나, 입력 값(프로젝트별 승인본·판), 생성기·렌더·출력 스키마, callback 본문. 한 PR로 크면 `/moa:split`
+- 바꾸는 것: 단일 목적 실행에 목적 하나, 입력 값(프로젝트별 승인본·승인 버전), 생성기·렌더·출력 스키마, callback 본문. 한 PR로 크면 `/moa:split`
 - 검증: 합성 fixture 단위 + 실제 PG + 서버 export 왕복
 - 되돌리기: 목적 등록만 빼면 기존 비교·요약이 그대로다
 
