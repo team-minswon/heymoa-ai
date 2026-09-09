@@ -48,7 +48,7 @@ from heymoa.infrastructure.server.project_knowledge import HttpProjectKnowledge
 from heymoa.infrastructure.tools import default_catalog
 from heymoa.infrastructure.tools.catalog import ToolDeps
 from tests.evaluation.chatbot.evidence import evidence
-from tests.evaluation.chatbot.loading import ChatCase
+from tests.evaluation.chatbot.loading import EVAL_NOTE_ID, ChatCase
 from tests.evaluation.chatbot.metrics import METRIC_LOGGER, MetricRows
 from tests.factories.policies import RENDERING
 from tests.factories.policies import transport as external_transport
@@ -132,7 +132,7 @@ def context_transport(case: ChatCase) -> httpx.MockTransport:
         if "/workspaces/" in request.url.path:
             return httpx.Response(
                 200,
-                json={"success": True, "data": {"notes": case.workspace_notes}, "error": None},
+                json={"success": True, "data": {"notes": _workspace_notes(case)}, "error": None},
             )
         # `/notes/{id}/context` — path의 note_id를 봅니다. workspace에서 모델이 검색 결과의
         # 노트를 `notes.read`로 확인할 때, 요청한 노트를 돌려줘야 실제 서비스와 같습니다.
@@ -191,7 +191,28 @@ def provider_transport(case: ChatCase) -> httpx.MockTransport:
     return httpx.MockTransport(handler)
 
 
-EVAL_NOTE_ID = "0NOTEA0000001"
+def _workspace_notes(case: ChatCase) -> list[dict[str, Any]]:
+    """붙인 회의록은 워크스페이스 목록에도 있어야 합니다. 실제 서비스는 늘 그렇습니다.
+
+    목록에 없으면 리트리버와 `notes.read` 가 경계 밖으로 보고 걸러서, 모델이 손에 있는
+    전사를 두고 "회의록이 없다" 고 답합니다 — 모델이 아니라 하네스의 결함이었습니다.
+    """
+    listed = list(case.workspace_notes)
+    if (
+        case.profile == "note"
+        and case.note
+        and not any(each.get("noteId") == EVAL_NOTE_ID for each in listed)
+    ):
+        listed.append(
+            {
+                "noteId": EVAL_NOTE_ID,
+                "title": case.note.get("title", ""),
+                "meetingStatus": case.note.get("meetingStatus", "ENDED"),
+                "createdAt": "2026-08-01T00:00:00Z",
+                "hasAnalysis": case.note.get("analysis") is not None,
+            }
+        )
+    return listed
 
 
 def case_turn(case: ChatCase, message: str) -> ChatTurn:

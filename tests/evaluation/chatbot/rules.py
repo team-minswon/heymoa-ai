@@ -152,12 +152,10 @@ def rule_owner_task_pairs(run: TurnRun, turn: Turn, case: ChatCase) -> bool | No
 
 def rule_search_hit(run: TurnRun, turn: Turn, case: ChatCase) -> bool | None:
     """검색이 빈 결과가 아니었는가. 주입된 목록 제목만으로 답했는지를 가릅니다."""
-    if not case.search_returns:
+    if not case.search_returns or "transcripts.search" not in run.tools:
         return None
-    summaries = [summary for name, _status, summary in run.results if name == "transcripts.search"]
-    if not summaries:
-        return None
-    return any(case.search_returns in summary for summary in summaries)
+    # 카드 요약은 조회 결과 본문을 안 싣습니다. 모델이 실제로 받은 근거에서 봅니다.
+    return any(case.search_returns in text for text in run.contexts)
 
 
 def rule_preamble_first(run: TurnRun, turn: Turn, case: ChatCase) -> bool | None:

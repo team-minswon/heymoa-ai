@@ -14,6 +14,10 @@ from typing import Any
 CASE_DIR = Path(__file__).parent / "cases"
 
 
+EVAL_NOTE_ID = "0NOTEA0000001"
+"""`note` profile 케이스가 범위에 붙이는 회의록 id 입니다. 하네스와 조회 대역이 같은 값을 봅니다."""
+
+
 @dataclass(frozen=True, slots=True)
 class Turn:
     user: str
