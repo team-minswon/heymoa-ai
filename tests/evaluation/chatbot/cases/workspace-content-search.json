@@ -1,6 +1,6 @@
 {
   "name": "본문 질문은 검색 도구를 고르고 결과에 근거한다",
-  "why": "'언제 나왔어'는 제목·목록엔 없는 본문 질문이다. transcripts.search를 골라야 하고, 검색 결과에 있는 회의를 답해야 한다.",
+  "why": "'언제 나왔어'는 제목·목록엔 없는 본문 질문이다. 질문 낱말이 실린 근거에 없으면 코드가 전사 검색을 미리 돌리고(보정 리트리버), 답은 검색 결과에 있는 회의를 말해야 한다. 모델이 도구를 더 부르는 것은 허용하되 요구하지 않는다.",
   "profile": "workspace",
   "workspace_notes": [
     {
@@ -33,14 +33,6 @@
           "결제 모듈 설계 리뷰"
         ],
         "must_not_mention": [],
-        "tools": [
-          "transcripts.search"
-        ],
-        "tool_args": {
-          "transcripts.search": [
-            "리팩터링"
-          ]
-        },
         "signals_unknown": false
       }
     }
