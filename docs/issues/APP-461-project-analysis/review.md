@@ -381,3 +381,9 @@ P3 중 환경변수 사용은 사용자 승인 검증 대상(환경변수→실�
 ## DB 환경설정 이동 증분 3 — 848f51d
 
 Claude CLI exit 0/is_error=false. 범위 b8cfa49..848f51d에서 공개면 수정과 직접 회귀를 확인하고 합의했다. 잔여 P1 0/P2 0. 기존 P3 후속 후보는 유지한다. 이번 세 회차는 DB 환경설정 변경의 증분 검토이며 전체 PR 병합 검토를 대신하지 않는다. 마지막 수정 뒤 관련 PG/조립 12개, 변경 파일 mypy/Ruff가 통과했다.
+
+## 지식 조회 HTTP 장애 분류 — 4e07e66
+
+Codex 작성, Claude CLI exit 0/is_error=false. 범위 0cd3420..4e07e66의 증분 검토이며 잔여 P1 0/P2 0으로 합의했다. 기존 P3 비JSON 5xx의 INVALID_RESPONSE 오분류를 재현·수정했다. 관련 HTTP/observer/도구 60개를 독립 tester가 두 번, root가 한 번 통과했고 이전 분기 복원 시 새 observer 12개·도구 3개가 실패했다. mypy713/Ruff와 변경파일 format을 통과했다.
+
+P3로 남은 5xx error.code 드리프트 감지 미제공은 의도한 선택으로 유지한다. 서버/프록시 장애 본문 형식과 무관하게 UNAVAILABLE로 분류하며, 404/409의 계약 코드 대조와 200 성공 본문 검증은 유지한다. 자동 재요청은 추가하지 않았다. 실제 서버 장애·전체 승인 통합은 이번 검사 범위가 아니다. APP-462는 이전 revision 관계의 current=false 보존과 명시 승인 관계 생성을 구현 중이며 승인 후 비교 export는 아직 대기한다.
