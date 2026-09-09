@@ -1,0 +1,91 @@
+from datetime import date
+from pathlib import Path
+
+import yaml
+
+from benchmarks.rounds.definition import Round
+from benchmarks.rounds.manifest import RoundManifest, Tokens, policy_hash, prompt_hashes
+from benchmarks.rounds.recording import RoundDirectory, folder_name
+from heymoa.infrastructure.policies.loading import load_policies
+from tests.paths import ROOT
+
+EXAMPLE = ROOT / "benchmarks" / "rounds" / "examples" / "v001-analysis-prompt.yaml"
+ROUND = Round.model_validate(yaml.safe_load(EXAMPLE.read_text(encoding="utf-8")))
+
+
+def _manifest(**overrides: object) -> RoundManifest:
+    base = {
+        "run": ROUND.name,
+        "workflow": ROUND.workflow.value,
+        "axis": ROUND.axis.value,
+        "dataset": ROUND.dataset,
+        "mode": ROUND.mode.value,
+        "expected": 2,
+    }
+    return RoundManifest(**(base | overrides))  # type: ignore[arg-type]
+
+
+def test_쓰고_되읽으면_같다(tmp_path: Path) -> None:
+    written = _manifest(actual=2, finished_at="2026-01-01T00:00:00+00:00")
+    written.write(tmp_path)
+    assert RoundManifest.read(tmp_path) == written
+
+
+def test_기대만큼_나오고_끝나야_통과다() -> None:
+    assert _manifest(actual=2, finished_at="2026-01-01T00:00:00+00:00").ok
+
+
+def test_안_끝났으면_통과가_아니다() -> None:
+    assert not _manifest(actual=2).ok
+
+
+def test_모자라게_나왔으면_통과가_아니다() -> None:
+    assert not _manifest(actual=1, finished_at="2026-01-01T00:00:00+00:00").ok
+
+
+def test_실패가_있으면_통과가_아니다() -> None:
+    assert not _manifest(actual=2, failed=1, finished_at="2026-01-01T00:00:00+00:00").ok
+
+
+def test_토큰_다섯을_갈라_담는다(tmp_path: Path) -> None:
+    written = _manifest(tokens=Tokens(input=100, cache_read=40, output=20))
+    written.write(tmp_path)
+    assert RoundManifest.read(tmp_path).tokens.cache_read == 40
+
+
+def test_실비를_모르면_비워_둔다() -> None:
+    assert _manifest().actual_usd is None
+
+
+def test_정책_판이_열세_자리_해시다() -> None:
+    assert len(policy_hash()) == 64
+
+
+def test_프롬프트를_키마다_따로_센다() -> None:
+    hashes = prompt_hashes(load_policies().prompt_fallbacks)
+    assert len(hashes) == len(load_policies().prompt_fallbacks)
+
+
+def test_디렉터리_이름에_날짜와_자리가_있다() -> None:
+    assert folder_name(ROUND, date(2026, 9, 10)) == "v001-analysis-prompt-2026-09-10-analysis"
+
+
+def test_정의를_스냅숏으로_남긴다(tmp_path: Path) -> None:
+    directory = RoundDirectory(tmp_path)
+    directory.open(ROUND)
+    assert (
+        yaml.safe_load((tmp_path / "definition.yaml").read_text(encoding="utf-8"))["name"]
+        == ROUND.name
+    )
+
+
+def test_실패한_케이스도_한_줄을_남긴다(tmp_path: Path) -> None:
+    directory = RoundDirectory(tmp_path)
+    directory.open(ROUND)
+    directory.record({"case": "a", "ok": True})
+    directory.record({"case": "b", "ok": False, "error": "터짐"})
+    assert len(directory.rows()) == 2
+
+
+def test_회차마다_카세트를_갈라_담는다(tmp_path: Path) -> None:
+    assert RoundDirectory(tmp_path).cassettes == tmp_path / "cassette"
