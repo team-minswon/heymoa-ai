@@ -94,18 +94,40 @@ async def test_같은_ID_의_다른_revision_은_별개_항목으로_확장합�
     assert (len(result.items), graph.queries[2].frontier) == (3, (old_task.reference,))
 
 
-async def test_페이지를_이어_읽고_다음_frontier_에는_cursor_를_재사용하지_않습니다() -> None:
-    graph, retriever = fresh(FAN, page_limit=1)
+async def test_잘린_조각은_반으로_갈라_다시_읽고_읽기마다_조회로_셉니다() -> None:
+    """이어 읽기 커서가 없습니다. 잘림은 요청이 과했다는 신호라 좁혀서 다시 부르고, 그 재조회도
+    조회 예산에 듭니다 — 어댑터가 몰래 나누면 예산이 조회 수만큼 곱해집니다."""
+    graph, retriever = fresh(CHAIN, page_limit=1)
+    result = await retriever.traverse(READER, traversal(start=(TASK, DECISION), depth=1))
+    assert (
+        [q.frontier for q in graph.queries],
+        len(result.relations),
+        result.reads,
+        result.outcome,
+    ) == (
+        [(TASK.reference, DECISION.reference), (TASK.reference,), (DECISION.reference,)],
+        2,
+        3,
+        TraversalOutcome.DEPTH_LIMIT,
+    )
+
+
+async def test_항목_하나가_상한을_넘으면_받은_만큼_싣고_관계_상한으로_멈춥니다() -> None:
+    """더 줄일 조각이 없습니다. 부분 결과로 끝내고 그 항목을 읽지 못한 것으로 남깁니다."""
+    _, retriever = fresh(FAN, page_limit=1)
     result = await retriever.traverse(READER, traversal())
-    afters = [q.page.after for q in graph.queries]
-    assert (len(result.relations), afters[:3]) == (3, [None, Tsid(11), None])
+    assert (result.outcome, len(result.relations), TASK.reference in result.unread) == (
+        TraversalOutcome.RELATION_LIMIT,
+        1,
+        True,
+    )
 
 
-async def test_페이지_사이에_승인_버전이_바뀌면_충돌로_끝냅니다() -> None:
-    graph, retriever = fresh(FAN, page_limit=1)
+async def test_조각_사이에_승인_버전이_바뀌면_충돌로_끝냅니다() -> None:
+    graph, retriever = fresh(CHAIN, page_limit=1)
     graph.version_after_reads = 1
     with pytest.raises(KnowledgeReadError, match="CONFLICT"):
-        await retriever.traverse(READER, traversal())
+        await retriever.traverse(READER, traversal(start=(TASK, DECISION)))
 
 
 async def test_조회_실패는_부분_결과로_바꾸지_않고_그대로_올립니다() -> None:
@@ -162,10 +184,10 @@ async def test_조회_횟수_상한에_닿으면_다음_frontier_가_남습니�
     )
 
 
-async def test_페이지_중간에_상한에_닿으면_읽던_frontier_도_남습니다() -> None:
+async def test_조각_중간에_상한에_닿으면_읽던_frontier_도_남습니다() -> None:
     """읽기 시작한 단계는 도달 깊이에 셉니다. 안 세면 관측이 한 단계 작게 봅니다."""
-    _, retriever = fresh(FAN, page_limit=1, max_reads=1)
-    result = await retriever.traverse(READER, traversal())
+    _, retriever = fresh(CHAIN, page_limit=1, max_reads=1)
+    result = await retriever.traverse(READER, traversal(start=(TASK, DECISION)))
     assert (result.outcome, result.unread, result.depth) == (
         TraversalOutcome.READ_LIMIT,
         (TASK.reference, DECISION.reference),
@@ -296,9 +318,9 @@ async def test_첫_읽기_전에_시간이_다하면_한_번도_읽지_않습니
     assert (result.outcome, graph.queries, result.depth) == (TraversalOutcome.TIME_LIMIT, [], 0)
 
 
-async def test_관계_상한을_넘더라도_한_페이지_넘게는_넘지_않습니다() -> None:
-    """상한은 읽기 직전에 보므로 마지막 한 페이지만큼 넘습니다. 그 이상 넘으면 예산이
-    페이지 수만큼 곱해집니다."""
+async def test_관계_상한을_넘더라도_한_번_읽기_넘게는_넘지_않습니다() -> None:
+    """상한은 읽기 직전에 보므로 마지막 한 번 읽기만큼 넘습니다. 그 이상 넘으면 예산이
+    읽기 수만큼 곱해집니다."""
     _, retriever = fresh(FAN, max_relations=1, page_limit=2)
     result = await retriever.traverse(READER, traversal())
     assert (result.outcome, len(result.relations)) == (TraversalOutcome.RELATION_LIMIT, 2)

@@ -23,17 +23,17 @@ def render_model_input(model_input: ModelInput) -> str:
         {
             "WINDOW": [
                 {"line": number, "text": utterance.text}
-                for number, utterance in enumerate(model_input.window, start=1)
+                for number, utterance in model_input.window_lines().numbered_items()
             ],
             "BATCH_LINES": [
                 {"line": number, "text": utterance.text}
-                for number, utterance in enumerate(model_input.batch, start=1)
+                for number, utterance in model_input.lines().numbered_items()
             ],
             # id·판·상태·축은 안 보냅니다. 판은 모델이 안 쓰고, 상태는 열린 것만 보내므로 늘
             # 같으며, 축은 검색 내부 구현이라 프롬프트가 설명한 적이 없습니다.
             "candidates": [
                 {"slot": number, "kind": item.proposal.kind.value, "content": item.proposal.content}
-                for number, item in enumerate(model_input.proposals, start=1)
+                for number, item in model_input.slots().numbered_items()
             ],
         },
         ensure_ascii=False,

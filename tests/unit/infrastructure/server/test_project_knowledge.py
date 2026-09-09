@@ -20,6 +20,7 @@ from heymoa.infrastructure.server.project_knowledge import HttpProjectKnowledge
 FIXTURES = Path(__file__).resolve().parents[3] / "fixtures/project_knowledge"
 PROJECT = parse_tsid("0HZX2K7M9Q4AE")
 ITEM = parse_tsid("0HZX2K7M9Q4AN")
+PAGE = KnowledgePage(None, 50)
 READER = KnowledgeReader(parse_tsid("0HZX2K7M9Q4AD"), parse_tsid("0HZX2K7M9Q4AC"))
 
 
@@ -48,8 +49,8 @@ async def test_서버_문서의_세_조회_응답을_읽고_생성_요청을_보
         base_url="https://server", transport=httpx.MockTransport(respond)
     ) as client:
         reader: ProjectKnowledge = HttpProjectKnowledge(client, "internal-test")
-        items = await reader.read_items(READER, KnowledgeItemsRead(PROJECT))
-        item = await reader.read_item(READER, KnowledgeItemRead(PROJECT, ITEM, 4))
+        items = await reader.read_items(READER, KnowledgeItemsRead(PROJECT, None, PAGE))
+        item = await reader.read_item(READER, KnowledgeItemRead(PROJECT, ITEM, 4, PAGE, PAGE))
         summary = await reader.read_summary(READER, PROJECT, 4)
     assert items.page.after == ITEM and items.page.more
     assert item.relations is not None
@@ -136,7 +137,9 @@ async def test_오류와_리다이렉트를_빈_목록으로_숨기지_않습니
         base_url="https://server", follow_redirects=True, transport=httpx.MockTransport(respond)
     ) as client:
         with pytest.raises(KnowledgeReadError, match=expected):
-            await HttpProjectKnowledge(client, "t").read_items(READER, KnowledgeItemsRead(PROJECT))
+            await HttpProjectKnowledge(client, "t").read_items(
+                READER, KnowledgeItemsRead(PROJECT, None, PAGE)
+            )
     assert len(calls) == 1
 
 
@@ -181,7 +184,7 @@ async def test_부분_응답과_다른_판을_완전한_승인_목록으로_받�
     ) as client:
         with pytest.raises(KnowledgeReadError, match=expected):
             await HttpProjectKnowledge(client, "t").read_items(
-                READER, KnowledgeItemsRead(PROJECT, 4)
+                READER, KnowledgeItemsRead(PROJECT, 4, PAGE)
             )
 
 
@@ -234,7 +237,7 @@ async def test_정상_빈_목록과_미접수_요약은_실패가_아닙니다()
         base_url="https://server", transport=httpx.MockTransport(respond)
     ) as client:
         reader = HttpProjectKnowledge(client, "t")
-        items = await reader.read_items(READER, KnowledgeItemsRead(PROJECT))
+        items = await reader.read_items(READER, KnowledgeItemsRead(PROJECT, None, PAGE))
         summary = await reader.read_summary(READER, PROJECT)
     assert items.page.items == () and items.page.more is False
     assert summary.result is None and summary.stale is None

@@ -26,6 +26,13 @@ class ChatTurn:
     note_ids: tuple[str, ...] = ()
     project_ids: tuple[str, ...] = ()
     requested_by: str = ""
+    """메시지 입력자의 표시 이름입니다. 도구 실행 기록과 승인 카드에 보입니다."""
+    requested_by_user_id: str = ""
+    """메시지 입력자의 사용자 id(TSID) 입니다. 승인 지식 조회의 조회 주체라 서버가 멤버를 확인합니다.
+
+    **검사하지 않습니다.** 비면 지식 조회만 `INVALID_REQUEST` 로 끝나고 턴은 삽니다 — 서버가
+    이 값을 싣기 전(APP-568)의 요청과 eval 경로가 그렇습니다.
+    """
     turn_id: str = ""
     """server 가 이 실행에 붙인 id 입니다. **검사하지 않습니다.**
 

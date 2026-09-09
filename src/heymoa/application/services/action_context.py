@@ -1,5 +1,5 @@
 from heymoa.application.dto.action_context import ActionContext, ActionContextQuery
-from heymoa.application.dto.project_knowledge import KnowledgeReadError
+from heymoa.application.dto.project_knowledge import KnowledgeReadError, KnowledgeReadFailure
 from heymoa.application.interfaces.action_context import ActionContextReader
 
 
@@ -14,11 +14,11 @@ class ReadActionContext:
             query.note_id,
             query.target,
         ):
-            raise KnowledgeReadError("CONFLICT")
+            raise KnowledgeReadError(KnowledgeReadFailure.CONFLICT)
         if (
             len(context.utterances) > query.max_segments
             or len(context.history or ()) > query.max_history
             or context.characters > query.max_characters
         ):
-            raise KnowledgeReadError("INPUT_TOO_LARGE")
+            raise KnowledgeReadError(KnowledgeReadFailure.INPUT_TOO_LARGE)
         return context

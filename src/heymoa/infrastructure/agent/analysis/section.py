@@ -10,16 +10,18 @@
 
 import asyncio
 import logging
+import re
 from typing import Any
 
 from langchain_core.exceptions import OutputParserException
 from langchain_core.language_models import BaseChatModel
-from langchain_core.messages import HumanMessage, SystemMessage
+from langchain_core.messages import HumanMessage
 from langchain_core.runnables import Runnable, RunnableConfig
 from langgraph.runtime import Runtime
 from pydantic import BaseModel, ConfigDict, Field, create_model
 
 from heymoa.application.policies.sections import AnalysisLimits, SectionPolicy
+from heymoa.application.services.context_sufficiency import is_supported
 from heymoa.domain.entities.analysis import MeetingItem, SourceCandidate
 from heymoa.infrastructure.agent.analysis.runtime import AnalysisContext
 from heymoa.infrastructure.agent.analysis.state import (
@@ -30,17 +32,19 @@ from heymoa.infrastructure.agent.analysis.state import (
     Items,
 )
 from heymoa.infrastructure.agent.nodes import Node
-from heymoa.infrastructure.llm.prompts import (
-    PerRun,
-    PromptSource,
-    call_linked,
-    per_run,
-    stable,
-)
+from heymoa.infrastructure.llm.prompts import PromptSource, call_linked
+from heymoa.infrastructure.llm.template import Sections, assemble
 from heymoa.infrastructure.observability import CONTEXT_FETCH, MODEL
 
+TRANSCRIPT_SLOT = "transcript"
+"""분석 프롬프트가 전사를 끼울 슬롯 이름입니다. 슬롯이 없으면 지시 뒤 사람 메시지로 갑니다."""
+
+LEDGER_SLOT = "ledger"
+
 __all__ = [
+    "LEDGER_SLOT",
     "SectionItems",
+    "TRANSCRIPT_SLOT",
     "build_section_node",
     "node_name",
     "section_schema",
@@ -150,13 +154,14 @@ def build_section_node(
             prompt = await prompts.resolve(section.prompt)
         with metrics.stage(MODEL):
             async with asyncio.timeout(limits.timeout_seconds):
+                # 모든 섹션이 같은 원장 snapshot을 보고, 모델이 항목별 채택 출처를
+                # 같은 응답 안에서 직접 고릅니다.
+                fixed, shared = assemble(prompt.text, _sources(state), trailing=HumanMessage)
                 response = await call_linked(
                     bind_section_output(model, schema),
                     prompt,
-                    stable(SystemMessage(prompt.text)),
-                    # 모든 섹션이 같은 원장 snapshot을 보고, 모델이 항목별 채택 출처를
-                    # 같은 응답 안에서 직접 고릅니다.
-                    _source_messages(state),
+                    fixed,
+                    shared,
                     # **섹션마다 다른 것은 맨 뒤입니다.** 앞에 두면 셋이 같은 전사를 쓰고도
                     # 캐시가 한 번도 안 걸립니다. 지시문이 "위 회의에서"로 시작하는 이유입니다.
                     #
@@ -182,7 +187,7 @@ def build_section_node(
     return generate
 
 
-def _source_messages(state: AnalysisState) -> PerRun:
+def _sources(state: AnalysisState) -> Sections:
     """모델이 읽을 근거입니다. 전사가 정본이고 원장은 그 뒤에 옵니다.
 
     **원장이 없으면 그 자리가 통째로 빕니다.** 실시간 lane이 죽었거나 아직 안 켜진 회의도
@@ -191,10 +196,7 @@ def _source_messages(state: AnalysisState) -> PerRun:
     섹션마다 같은 것만 여기 둡니다. 섹션별로 다른 것을 여기 두면 셋이 같은 전사를 쓰고도
     캐시 접두사가 갈립니다.
     """
-    messages = [HumanMessage(state[TRANSCRIPT])]
-    if ledger := state.get(LEDGER):
-        messages.append(HumanMessage(ledger))
-    return per_run(*messages)
+    return {TRANSCRIPT_SLOT: state[TRANSCRIPT], LEDGER_SLOT: state.get(LEDGER, "")}
 
 
 def _raw_message(response: Any) -> Any:
@@ -228,13 +230,13 @@ def _resolve_references(
 
     셋 다 조용히 버리면 안 됩니다. 그것이 이 레포가 원장에 올려둔 "실패 은폐"입니다.
     """
-    table = context.segment_ids
+    table = context.segments
     items: list[MeetingItem] = []
-    unknown = duplicated = overflowed = unmatched = 0
+    unknown = duplicated = overflowed = unsupported = unmatched = 0
     # 개수를 넘긴 답도 항목은 쓸 만합니다. 자르는 편이 섹션을 통째로 다시 부르는 것보다 쌉니다.
     kept = parsed.items[: limits.max_items]
     for item in kept:
-        found = [table[index] for index in item.evidence if index in table]
+        found = [found for index in item.evidence if (found := table.item_at(index)) is not None]
         unknown += len(item.evidence) - len(found)
         # 같은 줄을 두 번 대는 답이 나옵니다. 그대로 보내면 heymoa-server의 UNIQUE에
         # 부딪혀 저장이 통째로 500이 되고, 잡은 SUCCEEDED인데 항목이 반쪽만 남습니다.
@@ -244,24 +246,52 @@ def _resolve_references(
         # 안 듣습니다 — `MeetingItem`의 절단은 그 아래에 남는 계약 지킴이입니다.
         capped = unique[: limits.max_evidence]
         overflowed += len(unique) - len(capped)
+        content = _plain_line(item.content)
+        # 근거 줄이 항목의 말을 하나도 안 담으면 잘못 댄 줄입니다. 항목은 두고 근거만 뗍니다.
+        supported = _supported_evidence(content, capped, context)
+        unsupported += len(capped) - len(supported)
         adopted = _adopted_candidates(item.source_candidates, context)
         unmatched += len(item.source_candidates) - len(adopted)
-        items.append(MeetingItem(content=item.content, evidence=capped, source_candidates=adopted))
-    context.metrics.count_dropped(unknown, duplicated, overflowed)
+        items.append(MeetingItem(content=content, evidence=supported, source_candidates=adopted))
+    context.metrics.count_dropped(unknown, duplicated, overflowed, unsupported)
     excess = len(parsed.items) - len(kept)
-    if unknown or duplicated or overflowed or excess or unmatched:
+    if unknown or duplicated or overflowed or unsupported or excess or unmatched:
         logger.warning(
             "버린 것이 있습니다: section=%s run_key=%s "
-            "unknown=%d duplicated=%d overflowed=%d items_over=%d unmatched_candidates=%d",
+            "unknown=%d duplicated=%d overflowed=%d unsupported=%d items_over=%d "
+            "unmatched_candidates=%d",
             key,
             context.run_key,
             unknown,
             duplicated,
             overflowed,
+            unsupported,
             excess,
             unmatched,
         )
     return tuple(items)
+
+
+_LINE_MARKUP = re.compile(r"^\s*(?:#+\s*|[-*•]\s+|\d+[.)]\s+)")
+"""항목 앞에 붙는 목록 기호·번호·제목 표시입니다. 화면이 목록을 따로 그리므로 여기서 벗깁니다."""
+
+
+def _plain_line(content: str) -> str:
+    """항목 본문을 기호 없는 한 줄로 만듭니다. 모델에게 형식을 시키는 대신 코드가 맞춥니다."""
+    lines = [_LINE_MARKUP.sub("", line).strip() for line in content.splitlines()]
+    return " ".join(line for line in lines if line)
+
+
+def _supported_evidence(
+    content: str, evidence: tuple[str, ...], context: AnalysisContext
+) -> tuple[str, ...]:
+    """본문 표가 없으면 대조하지 않습니다 — 없는 것을 근거로 버리면 안 됩니다."""
+    texts = context.segment_texts
+    return tuple(
+        segment_id
+        for segment_id in evidence
+        if segment_id not in texts or is_supported(content, texts[segment_id])
+    )
 
 
 def _adopted_candidates(
@@ -275,7 +305,11 @@ def _adopted_candidates(
     table = context.candidates
     # **원장에 실린 순서로 냅니다.** 모델이 답한 순서를 그대로 쓰면 같은 입력에서 순서가
     # 흔들려 server가 저장한 링크를 비교할 수 없습니다.
-    return tuple(table[number] for number in sorted(dict.fromkeys(numbers)) if number in table)
+    return tuple(
+        found
+        for number in sorted(dict.fromkeys(numbers))
+        if (found := table.item_at(number)) is not None
+    )
 
 
 def _count_attempt(context: AnalysisContext, key: str) -> int:

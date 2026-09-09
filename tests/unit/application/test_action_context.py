@@ -16,7 +16,11 @@ from heymoa.application.dto.meeting_analysis.input import (
     OriginalCitation,
 )
 from heymoa.application.dto.meeting_analysis.review import ReviewItem, ReviewReference
-from heymoa.application.dto.project_knowledge import KnowledgeReader, KnowledgeReadError
+from heymoa.application.dto.project_knowledge import (
+    KnowledgeReader,
+    KnowledgeReadError,
+    KnowledgeReadFailure,
+)
 from heymoa.application.identifiers.tsid import Tsid
 from heymoa.application.services.action_context import ReadActionContext
 from heymoa.domain.value_objects.change import CitationRole
@@ -211,7 +215,9 @@ async def test_제공할_수_없는_수정_이력을_확인된_빈_이력으로_
     assert result.history is None
 
 
-@pytest.mark.parametrize("error", [KnowledgeReadError("FORBIDDEN"), asyncio.CancelledError()])
+@pytest.mark.parametrize(
+    "error", [KnowledgeReadError(KnowledgeReadFailure.ACCESS_DENIED), asyncio.CancelledError()]
+)
 async def test_조회_실패와_취소는_빈_문맥으로_은폐하지_않습니다(
     query: ActionContextQuery, error: BaseException
 ) -> None:

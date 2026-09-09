@@ -15,8 +15,10 @@ from heymoa.application.dto.turn_events import (
     ToolFinished,
     ToolStarted,
     ToolStatus,
+    ToolTarget,
     TurnEvent,
 )
+from heymoa.application.services.chat_references import ChatReferences
 from heymoa.infrastructure.agent.chatbot.branches import refusal
 from heymoa.infrastructure.agent.chatbot.state import MESSAGES, AgentState
 from heymoa.infrastructure.agent.chatbot.stream.events import GraphEvents
@@ -37,8 +39,14 @@ UUID = "d64901ac-1111-4a2b-8c3d-000000000001"
 ROOT: tuple[str, ...] = ()
 
 
-def _events(skips: tuple[str, ...] = ()) -> GraphEvents:
-    return GraphEvents(default_catalog(RENDERING), ROLES, lambda name: name in skips)
+def _events(skips: tuple[str, ...] = (), references: ChatReferences | None = None) -> GraphEvents:
+    return GraphEvents(
+        default_catalog(RENDERING),
+        ROLES,
+        lambda name: name in skips,
+        RENDERING.narration_chars,
+        references or ChatReferences(),
+    )
 
 
 def _call(
@@ -292,6 +300,22 @@ def test_계획_문장은_호출이_확정될_때_생각으로_흘린다() -> No
     assert found[0] == ThinkingDelta("찾아볼게요")
 
 
+def test_계획_문장이_정책_상한을_넘으면_코드가_자른다() -> None:
+    """화면 단계 줄에 그대로 서는 문장입니다. 프롬프트의 글자 수 지시에 기대지 않습니다."""
+    from langchain_core.messages import AIMessageChunk
+
+    events = _events()
+    long = "가" * (RENDERING.narration_chars + 20)
+    list(events.from_messages(ROOT, (AIMessageChunk(content=long), {"langgraph_node": NARRATES})))
+    message = AIMessage(
+        content="", tool_calls=[{"name": "linear_list_teams", "id": "c1", "args": {}}]
+    )
+
+    found = list(events.from_updates(ROOT, {NARRATES: {MESSAGES: [message]}}))
+
+    assert found[0] == ThinkingDelta("가" * RENDERING.narration_chars + "…")
+
+
 def test_완성된_메시지는_다시_안_흘린다() -> None:
     """노드가 반환한 메시지도 이 스트림으로 옵니다. 같이 흘리면 답이 두 벌 나갑니다."""
     found = list(
@@ -366,3 +390,28 @@ def test_한_건도_못_찾은_것도_말한다() -> None:
     found = list(events.from_updates(ROOT, {RUNS_TOOLS: {MESSAGES: [message]}}))
 
     assert cast(ToolFinished, found[0]).summary == "Linear 팀 목록 · 0건"
+
+
+def _started_note(note: str, references: ChatReferences) -> ToolStarted:
+    message = AIMessage(
+        content="", tool_calls=[{"name": "notes_read", "id": "c1", "args": {"note": note}}]
+    )
+    found = list(
+        _events(references=references).from_updates(ROOT, {ANSWERS: {MESSAGES: [message]}})
+    )
+    return cast(ToolStarted, found[0])
+
+
+def test_회의록_칩은_번호가_아니라_id_를_가리킨다() -> None:
+    """모델은 번호로 부르고 web 은 id 로 그 회의록을 엽니다. 번호를 그대로 실으면 칩이 안 열립니다."""
+    references = ChatReferences()
+    references.notes.label_of("0NOTE00000007")
+
+    assert _started_note("N1", references).target == ToolTarget(kind="note", id="0NOTE00000007")
+
+
+def test_표에_없는_번호로_불러도_칩만_비고_시작은_나간다() -> None:
+    """모델이 지어낸 번호에 스트림이 죽으면 그 턴 전체가 사라집니다. 도구가 실패로 답합니다."""
+    started = _started_note("N9", ChatReferences())
+
+    assert (started.target, started.tool) == (None, "notes.read")

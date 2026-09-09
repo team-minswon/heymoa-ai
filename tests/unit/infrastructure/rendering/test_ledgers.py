@@ -35,7 +35,9 @@ def test_번호가_후보의_열쇠를_가리킨다() -> None:
     """모델은 번호로 답하고 노드가 이 표로 `(candidateId, revision)`을 되찾습니다."""
     rendered = ledgers.markdown(CandidateLedger(candidates=(_candidate(1), _candidate(2))))
 
-    assert rendered.candidates[2] == SourceCandidate(candidate_id="01JCAND000002", revision=2)
+    assert rendered.candidates.item_at(2) == SourceCandidate(
+        candidate_id="01JCAND000002", revision=2
+    )
 
 
 def test_철회된_후보를_철회됨으로_표시한다() -> None:

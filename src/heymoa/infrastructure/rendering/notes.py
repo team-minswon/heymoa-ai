@@ -6,21 +6,28 @@
 
 from collections.abc import Sequence
 
-from heymoa.application.dto.notes import NoteBrief, NoteSnapshot, WorkspaceNotes
+from heymoa.application.dto.notes import MeetingStatus, NoteBrief, NoteSnapshot, WorkspaceNotes
+from heymoa.application.services.chat_references import ChatReferences
 
 __all__ = [
     "EMPTY_INDEX",
     "NO_PROJECT",
     "NO_SUMMARY",
+    "SUMMARY_PENDING",
+    "TRANSCRIPT_OMITTED",
     "NO_TRANSCRIPT",
     "SUMMARY_CLIPPED",
     "note",
     "index",
+    "project_label",
     "scoped",
 ]
 
 NO_TRANSCRIPT = "(전사가 아직 없습니다)"
+TRANSCRIPT_HEADER = "## 전사"
 NO_SUMMARY = "이 회의는 아직 진행 중이라 요약이 없습니다."
+SUMMARY_PENDING = "이 회의는 끝났지만 요약이 아직 없습니다."
+TRANSCRIPT_OMITTED = "(전사가 길어 싣지 않았습니다. 발언 내용은 전사 검색으로 찾습니다)"
 EMPTY_INDEX = "# 워크스페이스 노트 목록\n\n(아직 노트가 없습니다)"
 NO_PROJECT = "(프로젝트 없음)"
 
@@ -34,32 +41,48 @@ SUMMARY_CLIPPED = "\n\n(요약은 여기까지가 전부입니다)"
 def note(snapshot: NoteSnapshot, summary_chars: int) -> str:
     """제목, 요약, 전사 순서입니다. 자라는 것이 맨 뒤여야 프롬프트 캐시가 삽니다."""
     summary = _summary(snapshot, summary_chars)
-    return f"# {snapshot.title}\n\n{summary}\n\n## 전사\n{_transcript(snapshot)}"
+    return f"# {snapshot.title}\n\n{summary}\n\n{TRANSCRIPT_HEADER}\n{_transcript(snapshot)}"
 
 
-def scoped(snapshots: Sequence[NoteSnapshot], summary_chars: int) -> str:
-    """범위에 붙은 회의록입니다. **요약만 통째로 싣고 전사는 검색에 맡깁니다.**
+def scoped(
+    snapshots: Sequence[NoteSnapshot],
+    references: ChatReferences,
+    summary_chars: int,
+    transcript_chars: int,
+) -> str:
+    """범위에 붙은 회의록입니다. **요약은 통째로, 전사는 상한 안이면 통째로, 넘으면 검색으로.**
 
-    전사까지 실으면 회의록 수만큼 곱해져 예산을 넘깁니다(전사에는 상한이 없습니다).
-    검색은 이 노트들을 우선으로 봅니다.
+    전사를 늘 실으면 회의록 수만큼 곱해져 예산을 넘깁니다(전사에는 상한이 없습니다).
+    그렇다고 늘 빼면 짧은 회의는 근거가 손에 있는데도 모델이 "확인할 수 없다" 고 답합니다.
+    어느 쪽인지는 크기가 정하므로 코드가 고르고, 그 사실을 블록에 적습니다.
 
-    **제목 옆에 id 를 답니다.** 없으면 모델이 도구를 부를 때 목록 블록을 제목으로 되짚어야
+    **제목 옆에 번호를 답니다.** 없으면 모델이 도구를 부를 때 목록 블록을 제목으로 되짚어야
     하고, 동명 회의록이면 그 되짚기가 엉뚱한 것을 집습니다. 표기는 [_index_line] 과 같습니다 --
     같은 노트가 두 블록에서 다른 모양이면 둘을 같은 것으로 못 읽습니다.
     """
     if not snapshots:
         return ""
     blocks = "\n\n".join(
-        f"### `{each.note_id}` {each.title}\n{_summary(each, summary_chars)}" for each in snapshots
+        f"### [{references.notes.label_of(each.note_id)}] {each.title}\n"
+        f"{_summary(each, summary_chars)}\n\n{_scoped_transcript(each, transcript_chars)}"
+        for each in snapshots
     )
     return f"# 이 질문의 범위\n\n{blocks}"
 
 
-def index(notes: WorkspaceNotes) -> str:
+def _scoped_transcript(snapshot: NoteSnapshot, transcript_chars: int) -> str:
+    text = _transcript(snapshot)
+    if len(text) > transcript_chars:
+        return TRANSCRIPT_OMITTED
+    return f"{TRANSCRIPT_HEADER}\n{text}"
+
+
+def index(notes: WorkspaceNotes, references: ChatReferences) -> str:
     """목록 한 줄씩입니다. 본문은 도구가 필요할 때 읽습니다.
 
     **프로젝트로 묶습니다.** 사용자가 프로젝트 단위로 범위를 말하므로("결제 개편 쪽 얘기")
-    모델도 같은 단위로 봐야 고르기가 쉽습니다.
+    모델도 같은 단위로 봐야 고르기가 쉽습니다. 회의록과 프로젝트 모두 번호를 받고, 도구는
+    그 번호로 부릅니다.
     """
     if not notes.notes:
         return EMPTY_INDEX
@@ -67,22 +90,32 @@ def index(notes: WorkspaceNotes) -> str:
     for each in notes.notes:
         grouped.setdefault((each.project_id, each.project_title or NO_PROJECT), []).append(each)
     blocks = [
-        f"## {title}\n" + "\n".join(_index_line(each) for each in members)
-        for (_, title), members in grouped.items()
+        f"## {_project_heading(project_id, title, references)}\n"
+        + "\n".join(_index_line(each, references) for each in members)
+        for (project_id, title), members in grouped.items()
     ]
     return "# 워크스페이스 노트 목록\n\n" + "\n\n".join(blocks)
 
 
-def _index_line(each: NoteBrief) -> str:
+def project_label(project_id: str, references: ChatReferences) -> str:
+    """선택 프로젝트 줄과 목록 소제목이 같은 표기를 씁니다."""
+    return f"[{references.projects.label_of(project_id)}]"
+
+
+def _project_heading(project_id: str, title: str, references: ChatReferences) -> str:
+    return f"{project_label(project_id, references)} {title}" if project_id else title
+
+
+def _index_line(each: NoteBrief, references: ChatReferences) -> str:
     return (
-        f"- `{each.note_id}` {each.title} ({each.created_at[:10]}, {each.status}, "
-        f"요약 {'있음' if each.has_summary else '없음'})"
+        f"- [{references.notes.label_of(each.note_id)}] {each.title} ({each.created_at[:10]}, "
+        f"{each.status}, 요약 {'있음' if each.has_summary else '없음'})"
     )
 
 
 def _summary(snapshot: NoteSnapshot, summary_chars: int) -> str:
     if snapshot.summary is None:
-        return NO_SUMMARY
+        return SUMMARY_PENDING if snapshot.status is MeetingStatus.ENDED else NO_SUMMARY
     return _clip(
         f"## 요약\n{snapshot.summary.overview}\n\n"
         f"## 액션아이템\n{snapshot.summary.action_items}\n\n"

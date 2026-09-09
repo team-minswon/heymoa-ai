@@ -11,8 +11,10 @@ from typing import Any
 from langchain_core.tools import BaseTool
 
 from heymoa.application.dto.turn_events import ToolTarget
+from heymoa.application.interfaces.knowledge_graph import GraphTraverser
 from heymoa.application.interfaces.project_knowledge import ProjectKnowledge
 from heymoa.application.interfaces.transcript_search import TranscriptSearch
+from heymoa.application.services.chat_references import ChatReferences
 from heymoa.infrastructure.external.http import Transport
 from heymoa.infrastructure.tools.spec import ToolSpec
 
@@ -33,6 +35,9 @@ class ToolDeps:
     """외부 provider 호출을 낼 자리입니다. 테스트가 transport를 갈아끼웁니다."""
 
     knowledge: ProjectKnowledge | None = None
+
+    graph: GraphTraverser | None = None
+    """승인 지식을 여러 단계 읽는 서비스입니다. `knowledge` 와 같은 서버를 봅니다."""
 
 
 class ToolCatalog:
@@ -71,13 +76,13 @@ class ToolCatalog:
         except Exception:
             return None
 
-    def target(self, model_name: str, args: Any) -> ToolTarget | None:
+    def target(self, model_name: str, args: Any, references: ChatReferences) -> ToolTarget | None:
         """카드가 가리키는 곳입니다. [summarize]와 같은 이유로 예외를 통째로 잡습니다."""
         spec = self._by_model_name.get(model_name)
         if spec is None or not isinstance(args, dict):
             return None
         try:
-            return spec.target(args)
+            return spec.target(args, references)
         except Exception:
             return None
 

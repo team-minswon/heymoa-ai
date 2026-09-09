@@ -134,7 +134,7 @@ def _reading_then_creating_model() -> ScriptedChatModel:
     """
     return ScriptedChatModel(
         replies=[
-            _call("notes_read", {"note_id": OUR_NOTE}, call_id="r1"),
+            _call("notes_read", {"note": "N1"}, call_id="r1"),
             _call("handoff_linear", {"intent": "issues", "task": "이슈를 만들어 주세요"}),
             _call("linear_create_issue", {"team_id": "T1", "title": "배포 스크립트 수정"}),
             AIMessage(content="처리했습니다"),

@@ -11,7 +11,7 @@ from heymoa.application.identifiers.tsid import Tsid
 
 
 def test_목록_이어_읽기에_이전_승인_버전이_필요합니다() -> None:
-    first = KnowledgeItemsRead(Tsid(1))
+    first = KnowledgeItemsRead(Tsid(1), None, KnowledgePage())
     with pytest.raises(ValueError, match="최초 승인 버전"):
         replace(first, page=KnowledgePage(after=Tsid(2)))
     following = replace(first, approval_version=0, page=KnowledgePage(after=Tsid(2)))
@@ -25,6 +25,7 @@ def test_한쪽_상세만_이어_읽어도_승인_버전이_필요합니다(regi
         KnowledgeItemRead(
             Tsid(1),
             Tsid(2),
+            None,
             relations=page if region == "relations" else None,
             evidence=page if region == "evidence" else None,
         )
@@ -52,4 +53,4 @@ def test_생략은_없는_페이지로_표현하고_조회_크기는_계약_안�
 
 def test_음수_승인_버전으로_처음부터_읽는_것도_거절합니다() -> None:
     with pytest.raises(ValueError, match="음수"):
-        KnowledgeItemsRead(Tsid(1), approval_version=-1)
+        KnowledgeItemsRead(Tsid(1), -1, KnowledgePage())

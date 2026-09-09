@@ -1,0 +1,91 @@
+from typing import Literal
+
+from langchain.tools import ToolRuntime, tool
+from langchain_core.tools import BaseTool
+
+from heymoa.application.dto.knowledge_graph import GraphTraversal
+from heymoa.application.dto.project_analysis.input import ApprovedReference
+from heymoa.application.dto.project_knowledge import KnowledgeReadError
+from heymoa.application.interfaces.knowledge_graph import GraphTraverser
+from heymoa.application.policies.chat import RenderingLimits
+from heymoa.domain.value_objects.knowledge_graph import TraversalDirection
+from heymoa.infrastructure.rendering.knowledge_graph import render_traversal
+from heymoa.infrastructure.runtime import AgentContext
+from heymoa.infrastructure.tools.catalog import ToolDeps
+from heymoa.infrastructure.tools.project_knowledge import (
+    INVALID_REQUEST,
+    UNKNOWN_REFERENCE,
+    UnknownReferenceError,
+    failure_text,
+    reader_for,
+    require_handle,
+)
+from heymoa.infrastructure.tools.result import ToolResult, failed_with, succeeded_with
+from heymoa.infrastructure.tools.spec import ToolSpec
+
+__all__ = ["build_traverse", "tool_specs"]
+
+
+def build_traverse(deps: ToolDeps, limits: RenderingLimits) -> BaseTool:
+    graph = _graph(deps)
+
+    @tool("project_knowledge_graph", response_format="content_and_artifact")
+    async def traverse_graph(
+        start: list[str],
+        depth: int,
+        runtime: ToolRuntime[AgentContext],
+        direction: Literal["OUTGOING", "INCOMING", "BOTH"] = "BOTH",
+    ) -> tuple[str, ToolResult]:
+        """시작 항목에서 승인된 관계를 depth 단계까지 따라가 연결된 항목과 관계를 한 번에 읽습니다. 결정·할 일·이슈가 몇 단계로 이어진 배경이 필요할 때 씁니다. start 는 앞에 실린 승인 항목 목록의 번호(K7)들이고 한 프로젝트의 것이어야 합니다. depth 는 직접 관계만이면 1, 배경까지면 2~3 입니다. partial=true 면 상한에 잘린 결과이고 unread 가 읽지 못한 항목입니다. 근거 본문은 project_knowledge_detail 로 따로 읽습니다."""
+        context = runtime.context
+        try:
+            project_id, version, frontier = _frontier(context, start)
+            reader, project = reader_for(context, project_id)
+            request = GraphTraversal(
+                project, version, frontier, TraversalDirection(direction), depth
+            )
+            result = await graph.traverse(reader, request)
+            text = render_traversal(
+                result, project_id, limits.tool_result_chars, context.references
+            )
+            return succeeded_with(text, found=len(result.items))
+        except KnowledgeReadError as error:
+            return failed_with(failure_text(error.code))
+        except UnknownReferenceError:
+            return failed_with(UNKNOWN_REFERENCE)
+        except ValueError:
+            return failed_with(INVALID_REQUEST)
+
+    return traverse_graph
+
+
+def _frontier(
+    context: AgentContext, start: list[str]
+) -> tuple[str, int, tuple[ApprovedReference, ...]]:
+    """시작 번호들을 한 프로젝트·한 승인 버전의 항목 참조로 되돌립니다. 섞이면 요청 오류입니다."""
+    handles = [require_handle(context, label) for label in start]
+    projects = {handle.project_id for handle in handles}
+    versions = {handle.approval_version for handle in handles}
+    if len(projects) != 1 or len(versions) != 1:
+        raise ValueError("시작 항목은 한 프로젝트, 한 승인 버전의 것이어야 합니다")
+    return projects.pop(), versions.pop(), tuple(handle.reference for handle in handles)
+
+
+def _graph(deps: ToolDeps) -> GraphTraverser:
+    if deps.graph is None:
+        raise ValueError("승인 지식 탐색 도구에는 Graph Retriever 가 필요합니다")
+    return deps.graph
+
+
+def tool_specs(limits: RenderingLimits) -> tuple[ToolSpec, ...]:
+    return (
+        ToolSpec(
+            "project.knowledge_graph",
+            "project.knowledge",
+            "read",
+            None,
+            lambda deps: build_traverse(deps, limits),
+            limits.tool_result_chars,
+            summarize=lambda _: "승인 지식 여러 단계 읽기",
+        ),
+    )

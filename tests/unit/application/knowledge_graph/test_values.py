@@ -10,7 +10,7 @@ from heymoa.application.dto.knowledge_graph import (
     TraversalResult,
 )
 from heymoa.application.dto.project_analysis.input import ApprovedReference
-from heymoa.application.dto.project_knowledge import MAX_PAGE_SIZE, KnowledgePage
+from heymoa.application.dto.project_knowledge import MAX_PAGE_SIZE
 from heymoa.application.identifiers.tsid import Tsid
 from heymoa.application.policies.knowledge_graph import KnowledgeGraphPolicy
 from heymoa.domain.value_objects.knowledge_graph import TraversalDirection, TraversalOutcome
@@ -47,7 +47,7 @@ def test_탐색_깊이는_양수입니다() -> None:
 
 def test_음수_승인_버전으로는_읽지_않습니다() -> None:
     with pytest.raises(ValueError, match="음수"):
-        FrontierRead(Tsid(7), -1, (TASK.reference,), TraversalDirection.BOTH, KnowledgePage())
+        FrontierRead(Tsid(7), -1, (TASK.reference,), TraversalDirection.BOTH, 50)
 
 
 def test_확장_응답의_관계_끝점은_돌려준_항목_안에_있어야_합니다() -> None:

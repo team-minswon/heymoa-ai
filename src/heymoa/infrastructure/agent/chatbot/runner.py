@@ -9,6 +9,7 @@ from heymoa.application.dto.credentials import ToolCredentials
 from heymoa.application.interfaces.agent import AgentRunner, AgentSession
 from heymoa.application.interfaces.context import TurnContext
 from heymoa.application.policies.chat import ChatPolicy, ResolvedProfile
+from heymoa.application.services.chat_references import ChatReferences
 from heymoa.domain.entities.chat import ChatTurn
 from heymoa.infrastructure.agent.chatbot.branches.handoff.tool import is_handoff
 from heymoa.infrastructure.agent.chatbot.builder import ROLES, build_agent_graph
@@ -78,7 +79,7 @@ class LangGraphAgentRunner(AgentRunner):
                 yield GraphSession(
                     graph,
                     context,
-                    self._build_events(),
+                    self._build_events(context.references),
                     profile.limits.orchestrator_steps,
                     callbacks,
                 )
@@ -108,5 +109,11 @@ class LangGraphAgentRunner(AgentRunner):
             )
         return self._graphs[profile.key]
 
-    def _build_events(self) -> GraphEvents:
-        return GraphEvents(self._catalog, ROLES, is_handoff)
+    def _build_events(self, references: ChatReferences) -> GraphEvents:
+        return GraphEvents(
+            self._catalog,
+            ROLES,
+            is_handoff,
+            self._policy.limits.rendering.narration_chars,
+            references,
+        )

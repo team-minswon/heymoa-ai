@@ -2,7 +2,12 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from heymoa.application.policies.nodes import Capability, NodeSpec
 
-__all__ = ["ProjectAnalysisPolicy", "ProjectInputTooLargeError", "require_input_budget"]
+__all__ = [
+    "ProjectAnalysisPolicy",
+    "ProjectCall",
+    "ProjectInputTooLargeError",
+    "require_input_budget",
+]
 
 
 class ProjectInputTooLargeError(ValueError):
@@ -22,6 +27,7 @@ class ProjectAnalysisPolicy(BaseModel):
     max_input_characters: int = Field(gt=0)
     comparison: ProjectCall
     concept_summary: ProjectCall
+    cross_project_links: ProjectCall
 
 
 def require_input_budget(rendered: str, policy: ProjectAnalysisPolicy) -> None:

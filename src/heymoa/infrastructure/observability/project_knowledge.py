@@ -19,11 +19,32 @@ from heymoa.application.dto.project_knowledge import (
 from heymoa.application.identifiers.tsid import Tsid
 from heymoa.application.interfaces.project_knowledge import ProjectKnowledge
 
-__all__ = ["KnowledgeReadObserver", "KnowledgeReadRecorder", "MeasuredProjectKnowledge"]
+__all__ = [
+    "KnowledgeReadObserver",
+    "KnowledgeReadRecorder",
+    "MeasuredProjectKnowledge",
+    "record_clipped",
+]
 
 logger = logging.getLogger(__name__)
 type Operation = Literal["items", "item", "summary"]
 type Outcome = Literal["success", "failure", "cancelled"]
+type Rendering = Literal["items", "relations", "evidence", "traversal"]
+
+_clipped = metrics.get_meter(__name__).create_counter("heymoa.project_knowledge.clipped")
+"""도구 결과 예산에 밀려 모델에게 안 보인 항목 수입니다. 서버는 줬는데 모델은 못 본 것입니다."""
+
+
+def record_clipped(rendering: Rendering, dropped: int) -> None:
+    """렌더가 예산에 맞추려고 뺀 건수입니다. 0 이면 아무것도 안 남깁니다.
+
+    잘림이 상시로 뜨면 예산(`tool_result_chars`)이나 페이지 크기를 봐야 합니다 — 모델이
+    이어 읽기를 반복하며 왕복을 쓰고 있다는 뜻입니다.
+    """
+    if dropped <= 0:
+        return
+    _clipped.add(dropped, {"rendering": rendering})
+    logger.info("승인 지식 렌더 잘림: rendering=%s dropped=%d", rendering, dropped)
 
 
 class KnowledgeReadRecorder(Protocol):

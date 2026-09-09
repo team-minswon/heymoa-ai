@@ -22,10 +22,11 @@ class KnowledgeGraphPolicy(BaseModel):
     max_relations: int = Field(gt=0)
 
     max_reads: int = Field(gt=0)
-    """서버 조회 횟수의 상한입니다. 페이지 하나가 한 번입니다."""
+    """서버 조회 횟수의 상한입니다. 읽기 하나가 한 번이고, 잘려서 갈라 다시 읽는 것도 셉니다."""
 
     page_limit: int = Field(gt=0, le=MAX_PAGE_SIZE)
-    """frontier 한 페이지에 받는 관계 수입니다. 계약 상한을 넘게 적으면 기동이 막힙니다."""
+    """한 홉 읽기 하나에 서버에 시키는 관계 상한(`limit`)입니다. 넘치면 서버가 잘라 알리고 코어가
+    frontier 를 갈라 다시 읽습니다. 계약 상한을 넘게 적으면 기동이 막힙니다."""
 
     max_evidence_characters: int = Field(gt=0)
     """선택한 경로의 근거 본문을 문맥에 실을 때의 문자 상한입니다."""

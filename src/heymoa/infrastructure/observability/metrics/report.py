@@ -34,7 +34,7 @@ def _emit(metrics: TurnMetrics) -> None:
         "실행 지표: feature=%s run_key=%s first_token_ms=%s total_ms=%d entry_ms=%d %s %s"
         " approval_wait_ms=%d residual_ms=%d prefill_tokens=%d cache_read_tokens=%d"
         " cache_write_tokens=%d reasoning_tokens=%d output_tokens=%d dropped_unknown=%d"
-        " dropped_duplicated=%d dropped_overflowed=%d saturated_sections=%d"
+        " dropped_duplicated=%d dropped_overflowed=%d dropped_unsupported=%d saturated_sections=%d"
         " unreadable_usage_calls=%d provider_request_ids=%s"
         " events=%d tools=%d tool_batches=%d"
         " tool_seq=%s tool_repeats=%d refusals=%d outcome=%s",
@@ -55,6 +55,7 @@ def _emit(metrics: TurnMetrics) -> None:
         metrics.dropped_unknown,
         metrics.dropped_duplicated,
         metrics.dropped_overflowed,
+        metrics.dropped_unsupported,
         metrics.saturated_sections,
         metrics.unreadable_usage_calls,
         _request_ids(metrics),
@@ -157,7 +158,12 @@ def _scores(metrics: TurnMetrics, total: float) -> list[tuple[str, float]]:
         scores.append(("evidence_per_item", metrics.evidence / metrics.items))
     if metrics.saturated_sections:
         scores.append(("saturated_sections", float(metrics.saturated_sections)))
-    dropped = metrics.dropped_unknown + metrics.dropped_duplicated + metrics.dropped_overflowed
+    dropped = (
+        metrics.dropped_unknown
+        + metrics.dropped_duplicated
+        + metrics.dropped_overflowed
+        + metrics.dropped_unsupported
+    )
     if dropped:
         # 0을 늘 남기면 분포가 "드롭 없음"으로 눌립니다. 사유는 로그가 갖습니다.
         scores.append(("evidence_dropped", float(dropped)))

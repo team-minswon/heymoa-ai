@@ -1,0 +1,94 @@
+"""한 대화에서 모델이 번호로 가리키는 것들의 표입니다.
+
+회의록·프로젝트·승인 항목·관계·근거는 TSID 로 옵니다. 모델에게는 실린 순서의 번호
+(`N3`·`P1`·`K7`·`R2`·`E5`)로 보이고, 도구는 그 번호를 받아 여기서 id 로 되돌립니다. 번호는 먼저 실린
+순서이고 같은 것이 다시 실려도(목록과 검색 결과에 같은 회의록) 바뀌지 않습니다.
+
+**대화 단위입니다.** 이력에는 지난 턴의 도구 호출(`notes_read(note="N1")`)이 그대로 남고 승인
+재개는 새 프로세스일 수 있어, 번호가 턴마다 다시 매겨지면 같은 번호가 다른 회의록을 가리킵니다.
+그래서 표를 checkpoint state 에 남기고 턴마다 이어 받습니다(`to_state`·`merge_state`).
+
+id 를 그대로 보이던 때는 모델이 13자 TSID 를 옮겨 적다 한 글자를 틀렸고, 그 실패는 서버의 404 로
+한 왕복 뒤에야 드러났습니다. 실시간·분석 lane 이 번호로 답하게 한 것과 같은 이유입니다.
+"""
+
+from collections.abc import Mapping
+from dataclasses import dataclass, field
+from typing import Any
+
+from heymoa.application.dto.project_analysis.input import ApprovedReference
+from heymoa.application.identifiers.ordinals import OrdinalTable
+from heymoa.application.identifiers.tsid import Tsid, parse_tsid
+
+__all__ = ["ChatReferences", "KnowledgeHandle"]
+
+
+@dataclass(frozen=True, slots=True)
+class KnowledgeHandle:
+    """모델이 번호로 가리키는 승인 항목입니다. 도구가 서버에 다시 물을 때 필요한 것 전부입니다."""
+
+    project_id: str
+    approval_version: int
+    reference: ApprovedReference
+
+
+@dataclass(slots=True)
+class ChatReferences:
+    notes: OrdinalTable[str] = field(default_factory=lambda: OrdinalTable(prefix="N"))
+    projects: OrdinalTable[str] = field(default_factory=lambda: OrdinalTable(prefix="P"))
+    items: OrdinalTable[KnowledgeHandle] = field(default_factory=lambda: OrdinalTable(prefix="K"))
+    relations: OrdinalTable[Tsid] = field(default_factory=lambda: OrdinalTable(prefix="R"))
+    evidence: OrdinalTable[Tsid] = field(default_factory=lambda: OrdinalTable(prefix="E"))
+
+    def to_state(self) -> dict[str, list[Any]]:
+        """checkpoint 에 남길 모양입니다. 번호 순서가 곧 목록 순서라 번호는 안 적습니다."""
+        return {
+            "notes": list(self.notes),
+            "projects": list(self.projects),
+            "items": [_handle_state(handle) for handle in self.items],
+            "relations": [str(each) for each in self.relations],
+            "evidence": [str(each) for each in self.evidence],
+        }
+
+    def merge_state(self, value: object) -> None:
+        """지난 턴의 표를 앞에 깔아 같은 것이 같은 번호를 받게 합니다. 없거나 모양이 다르면 건너뜁니다."""
+        if not isinstance(value, Mapping):
+            return
+        for note_id in _strings(value.get("notes")):
+            self.notes.add_item(note_id)
+        for project_id in _strings(value.get("projects")):
+            self.projects.add_item(project_id)
+        for entry in value.get("items") or ():
+            handle = _handle_of(entry)
+            if handle is not None:
+                self.items.add_item(handle)
+        for relation in _strings(value.get("relations")):
+            self.relations.add_item(parse_tsid(relation))
+        for evidence in _strings(value.get("evidence")):
+            self.evidence.add_item(parse_tsid(evidence))
+
+
+def _handle_state(handle: KnowledgeHandle) -> dict[str, Any]:
+    return {
+        "project_id": handle.project_id,
+        "approval_version": handle.approval_version,
+        "id": str(handle.reference.id),
+        "revision": handle.reference.revision,
+    }
+
+
+def _handle_of(entry: object) -> KnowledgeHandle | None:
+    if not isinstance(entry, Mapping):
+        return None
+    try:
+        return KnowledgeHandle(
+            str(entry["project_id"]),
+            int(entry["approval_version"]),
+            ApprovedReference(parse_tsid(str(entry["id"])), int(entry["revision"])),
+        )
+    except (KeyError, TypeError, ValueError):
+        return None
+
+
+def _strings(value: object) -> list[str]:
+    return [str(each) for each in value] if isinstance(value, list | tuple) else []

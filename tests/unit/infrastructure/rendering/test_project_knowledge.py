@@ -1,23 +1,50 @@
 import json
+import logging
 
 import pytest
 
+from heymoa.application.dto.knowledge_summary import (
+    KnowledgeStatement,
+    KnowledgeSummary,
+    KnowledgeSummaryResult,
+)
 from heymoa.application.dto.project_analysis.input import (
     ApprovedEvidence,
     ApprovedItem,
     ApprovedReference,
     ApprovedRelation,
 )
+from heymoa.application.dto.project_analysis.summary import ApprovedSource, DescriptionSource
 from heymoa.application.dto.project_knowledge import (
     KnowledgeEntries,
     KnowledgeItem,
     KnowledgeItems,
     KnowledgeReadError,
+    KnowledgeReadFailure,
     KnowledgeRelation,
 )
 from heymoa.application.identifiers.tsid import Tsid
+from heymoa.application.services.chat_references import ChatReferences, KnowledgeHandle
 from heymoa.domain.value_objects.proposal import ProposalKind
-from heymoa.infrastructure.rendering.project_knowledge import render_item, render_items
+from heymoa.infrastructure.rendering import notes
+from heymoa.infrastructure.rendering.project_knowledge import (
+    index,
+    index_unavailable,
+    render_item,
+    render_items,
+    render_summary,
+)
+from tests.factories.notes import brief, workspace
+
+PROJECT = "0HZX2K7M9Q4AE"
+
+
+def _items(value: KnowledgeItems, limit: int, references: ChatReferences | None = None) -> str:
+    return render_items(value, PROJECT, limit, references or ChatReferences())
+
+
+def _item(value: KnowledgeItem, limit: int) -> str:
+    return render_item(value, PROJECT, limit, ChatReferences())
 
 
 def item(number: int, content: str = "승인한 내용") -> ApprovedItem:
@@ -33,21 +60,24 @@ def item(number: int, content: str = "승인한 내용") -> ApprovedItem:
     )
 
 
-def test_잘린_목록은_실제_보여준_마지막_ID로_이어집니다() -> None:
+def test_잘린_목록은_실제_보여준_마지막_번호로_이어집니다() -> None:
     values = tuple(item(i) for i in range(1, 5))
     result = KnowledgeItems(7, KnowledgeEntries(values, False, None))
-    full = render_items(result, 10000)
-    rendered = render_items(result, len(full) - 1)
-    body = json.loads(rendered)
+    references = ChatReferences()
+    full = _items(result, 10000, references)
+    body = json.loads(_items(result, len(full) - 1, references))
     assert len(body["items"]["items"]) == 3
-    assert body["items"]["next_after_id"] == str(Tsid(3))
-    assert body["items"]["has_more"] is True and body["approval_version"] == 7
+    assert body["items"]["next_after"] == "K3"
+    assert body["items"]["has_more"] is True
+    assert references.items.item_at("K3") == KnowledgeHandle(
+        PROJECT, 7, ApprovedReference(Tsid(3), 1)
+    )
 
 
 def test_한_항목이_예산을_넘으면_빈_성공을_반환하지_않습니다() -> None:
     result = KnowledgeItems(7, KnowledgeEntries((item(1, "본문" * 2000),), False, None))
     with pytest.raises(KnowledgeReadError, match="ITEM_TOO_LARGE"):
-        render_items(result, 1000)
+        _items(result, 1000)
 
 
 def test_상세_근거를_줄여도_생략_관계와_실제_다음_위치를_보존합니다() -> None:
@@ -55,18 +85,18 @@ def test_상세_근거를_줄여도_생략_관계와_실제_다음_위치를_보
         ApprovedEvidence(Tsid(i), Tsid(10), Tsid(20 + i), "전사" * 100) for i in range(1, 4)
     )
     value = KnowledgeItem(3, item(9), None, KnowledgeEntries(evidence, False, None))
-    full = render_item(value, 10000)
-    body = json.loads(render_item(value, len(full) - 1))
+    full = _item(value, 10000)
+    body = json.loads(_item(value, len(full) - 1))
     assert body["relations"] is None
     assert len(body["evidence"]["items"]) == 2
-    assert body["evidence"]["next_after_id"] == str(Tsid(2))
+    assert body["evidence"]["next_after"] == "E2"
     assert body["evidence"]["has_more"] is True
 
 
 def test_상세_항목_본문을_몰래_자르지_않습니다() -> None:
     value = KnowledgeItem(3, item(9, "본문" * 2000), None, None)
     with pytest.raises(KnowledgeReadError, match="ITEM_TOO_LARGE"):
-        render_item(value, 1000)
+        _item(value, 1000)
 
 
 @pytest.mark.parametrize("budget", [1800, 2400])
@@ -97,12 +127,107 @@ def test_양쪽_상세_페이지를_줄여도_각각_마지막_표시_ID에서_�
         KnowledgeEntries(relations, True, Tsid(4)),
         KnowledgeEntries(evidence, True, Tsid(14)),
     )
-    body = json.loads(render_item(value, budget))
+    body = json.loads(_item(value, budget))
     actual = {
-        name: (len(body[name]["items"]) > 0, body[name]["has_more"], body[name]["next_after_id"])
+        name: (len(body[name]["items"]) > 0, body[name]["has_more"], body[name]["next_after"])
         for name in ("relations", "evidence")
     }
     assert actual == {
-        "relations": (True, True, body["relations"]["items"][-1]["relation"]["id"]),
-        "evidence": (True, True, body["evidence"]["items"][-1]["id"]),
+        "relations": (True, True, body["relations"]["items"][-1]["number"]),
+        "evidence": (True, True, body["evidence"]["items"][-1]["number"]),
     }
+
+
+def test_색인은_번호_kind_내용을_한_줄에_싣고_다음_페이지를_알린다() -> None:
+    """revision 과 승인 버전은 모델이 판단할 값이 아니라 표에 숨고, 모델은 번호만 옮깁니다."""
+    value = KnowledgeItems(7, KnowledgeEntries((item(1),), True, Tsid(1)))
+    references = ChatReferences()
+
+    text = index(PROJECT, value, references)
+
+    assert (
+        "- [K1] [DECISION] 승인한 내용" in text,
+        "project=P1, after=K1" in text,
+        references.items.item_at("K1"),
+    ) == (True, True, KnowledgeHandle(PROJECT, 7, ApprovedReference(Tsid(1), 1)))
+
+
+def test_빈_승인본은_없다고_말하고_실패는_못_읽었다고_말한다() -> None:
+    references = ChatReferences()
+    empty = index(PROJECT, KnowledgeItems(7, KnowledgeEntries((), False, None)), references)
+    failed = index_unavailable(PROJECT, KnowledgeReadFailure.ACCESS_DENIED, references)
+
+    assert ("아직 없습니다" in empty, "읽지 못했습니다: ACCESS_DENIED" in failed) == (True, True)
+
+
+def test_예산에_밀려_뺀_건수를_관측에_남긴다(caplog: pytest.LogCaptureFixture) -> None:
+    """서버는 줬는데 모델은 못 본 항목입니다. 상시로 뜨면 예산이나 페이지 크기를 봐야 합니다."""
+    values = tuple(item(i) for i in range(1, 5))
+    result = KnowledgeItems(7, KnowledgeEntries(values, False, None))
+    full = _items(result, 10000)
+    caplog.set_level(logging.INFO, logger="heymoa.infrastructure.observability.project_knowledge")
+
+    _items(result, len(full) - 1)
+
+    assert "rendering=items dropped=1" in caplog.text
+
+
+def test_승인_근거의_회의록도_노트_목록과_같은_번호를_받는다() -> None:
+    """근거의 `note_id` 는 `Tsid` 이고 목록은 문자열입니다. 표기를 안 맞추면 같은 회의록이
+    목록에서는 `N2`, 근거에서는 새 번호로 실려 모델이 둘을 다른 회의로 읽습니다."""
+    references = ChatReferences()
+    note_id = str(Tsid(2))
+    evidence = ApprovedEvidence(Tsid(1), Tsid(2), Tsid(3), "배포는 목요일에 합니다")
+    value = KnowledgeItem(3, item(9), None, KnowledgeEntries((evidence,), False, None))
+
+    listed = notes.index(workspace(brief("0NOTE00000001"), brief(note_id)), references)
+    body = json.loads(render_item(value, PROJECT, 10000, references))
+
+    assert ("- [N2] " in listed, body["evidence"]["items"][0]["note"]) == (True, "N2")
+
+
+def test_예산_안에_다_실으면_잘림을_남기지_않는다(caplog: pytest.LogCaptureFixture) -> None:
+    """잘림 지표가 상시로 뜨면 예산을 다시 잡습니다. 안 자른 렌더가 그 신호를 내면 안 됩니다."""
+    result = KnowledgeItems(7, KnowledgeEntries(tuple(item(i) for i in range(1, 5)), False, None))
+    caplog.set_level(logging.INFO, logger="heymoa.infrastructure.observability.project_knowledge")
+
+    _items(result, 10000)
+
+    assert "승인 지식 렌더 잘림" not in caplog.text
+
+
+def test_요약의_승인_출처도_번호를_받아_상세로_이어진다() -> None:
+    """요약이 인용한 항목이 사전 색인에 없어도 상세 도구가 받는 K 번호로 나가야 합니다."""
+    approved = ApprovedSource(ApprovedReference(Tsid(9), 2), (Tsid(21),))
+    summary = KnowledgeSummary(
+        Tsid(100),
+        2,
+        4,
+        "SUCCEEDED",
+        None,
+        KnowledgeSummaryResult(
+            Tsid(1),
+            Tsid(2),
+            Tsid(3),
+            "input-version",
+            1,
+            3,
+            "승인본 기준",
+            (
+                KnowledgeStatement(
+                    "PURPOSE_SCOPE", "목적", "설명", (approved, DescriptionSource(1))
+                ),
+            ),
+        ),
+        True,
+    )
+    references = ChatReferences()
+
+    body = json.loads(render_summary(summary, PROJECT, 10000, references))
+    sources = body["result"]["statements"][0]["sources"]
+
+    assert (sources[0]["item"], sources[1], references.items.item_at("K1")) == (
+        "K1",
+        {"type": "DESCRIPTION", "revision": 1},
+        KnowledgeHandle(PROJECT, 3, ApprovedReference(Tsid(9), 2)),
+    )

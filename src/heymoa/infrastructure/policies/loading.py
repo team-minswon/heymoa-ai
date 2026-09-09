@@ -98,6 +98,7 @@ class Policies:
             self.meeting_analysis.evaluation,
             self.project_analysis.comparison,
             self.project_analysis.concept_summary,
+            self.project_analysis.cross_project_links,
         )
 
 
