@@ -155,3 +155,46 @@ async def test_지표에도_충돌_분류와_소요_시간을_남깁니다() -> 
         assert values == [(attributes, 1), (attributes, 125.0)]
     finally:
         provider.shutdown()
+
+
+@pytest.mark.parametrize("operation", ["items", "item", "summary"])
+@pytest.mark.parametrize(
+    "status,body,code",
+    [
+        (200, b"Service Unavailable", "INVALID_RESPONSE"),
+        (500, b"<html>upstream error</html>", "UNAVAILABLE"),
+        (502, b"", "UNAVAILABLE"),
+        (503, b"Service Unavailable", "UNAVAILABLE"),
+        (504, b'{"error":{"code":"OTHER_ERROR"}}', "UNAVAILABLE"),
+    ],
+)
+async def test_세_조회가_HTTP_장애_본문과_무관하게_실패를_한번_보고합니다(
+    operation: str, status: int, body: bytes, code: str
+) -> None:
+    calls: list[httpx.Request] = []
+
+    def respond(request: httpx.Request) -> httpx.Response:
+        calls.append(request)
+        return httpx.Response(status, content=body)
+
+    recorder = Recorder()
+    async with httpx.AsyncClient(
+        base_url="https://server", transport=httpx.MockTransport(respond)
+    ) as client:
+        reader = MeasuredProjectKnowledge(
+            HttpProjectKnowledge(client, "internal-test"),
+            recorder,
+            monotonic=count(0, 0.125).__next__,
+        )
+        with pytest.raises(KnowledgeReadError) as caught:
+            if operation == "items":
+                await reader.read_items(READER, KnowledgeItemsRead(PROJECT))
+            elif operation == "item":
+                await reader.read_item(READER, KnowledgeItemRead(PROJECT, ITEM))
+            else:
+                await reader.read_summary(READER, PROJECT)
+    assert (caught.value.code, len(calls), recorder.calls) == (
+        code,
+        1,
+        [(operation, "failure", code, 125.0)],
+    )

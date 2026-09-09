@@ -107,11 +107,19 @@ async def test_선택_프로젝트_밖으로_조회하지_않습니다(projects:
     assert text == "PROJECT_NOT_SELECTED" and not calls
 
 
-async def test_제공자_거절은_실패_artifact로_반환합니다() -> None:
+@pytest.mark.parametrize("status,code", [(403, "ACCESS_DENIED"), (503, "UNAVAILABLE")])
+@pytest.mark.parametrize(
+    "build,args",
+    [(build_list, {}), (build_detail, {"item_id": ITEM}), (build_summary, {})],
+)
+async def test_제공자_거절은_실패_artifact로_반환합니다(
+    status: int, code: str, build: Callable[[ToolDeps, int], BaseTool], args: dict[str, str]
+) -> None:
     async with httpx.AsyncClient(
-        base_url="https://server", transport=httpx.MockTransport(lambda _: httpx.Response(403))
+        base_url="https://server",
+        transport=httpx.MockTransport(lambda _: httpx.Response(status, text="Service Unavailable")),
     ) as client:
-        tool = build_list(
+        tool = build(
             ToolDeps(
                 search=Mock(spec=TranscriptSearch),
                 external=transport(),
@@ -124,10 +132,10 @@ async def test_제공자_거절은_실패_artifact로_반환합니다() -> None:
                 "type": "tool_call",
                 "id": "k1",
                 "name": tool.name,
-                "args": {"project_id": PROJECT, "runtime": runtime()},
+                "args": {"project_id": PROJECT, "runtime": runtime(), **args},
             }
         )
-    assert message.artifact.failed is True and message.content == "ACCESS_DENIED"
+    assert message.artifact.failed is True and message.content == code
 
 
 async def test_상세_생략과_after를_함께_요청하면_HTTP_전에_실패합니다() -> None:
