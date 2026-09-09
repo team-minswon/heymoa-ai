@@ -163,6 +163,7 @@ def _session(graph: Any, context: AgentContext, now: float) -> GraphSession:
         default_catalog(RENDERING),
         NodeRoles(answers=frozenset(), narrates=frozenset()),
         lambda _: False,
+        RENDERING.narration_chars,
     )
     return GraphSession(graph, context, events, 10, [], clock=lambda: now)
 

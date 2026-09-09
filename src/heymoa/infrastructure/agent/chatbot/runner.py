@@ -109,4 +109,6 @@ class LangGraphAgentRunner(AgentRunner):
         return self._graphs[profile.key]
 
     def _build_events(self) -> GraphEvents:
-        return GraphEvents(self._catalog, ROLES, is_handoff)
+        return GraphEvents(
+            self._catalog, ROLES, is_handoff, self._policy.limits.rendering.narration_chars
+        )

@@ -70,6 +70,7 @@ LIMITS = {
         "search_hits": 10,
         "knowledge_page_items": 50,
         "knowledge_index_items": 30,
+        "narration_chars": 40,
     },
 }
 

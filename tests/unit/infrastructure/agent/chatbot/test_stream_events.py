@@ -38,7 +38,9 @@ ROOT: tuple[str, ...] = ()
 
 
 def _events(skips: tuple[str, ...] = ()) -> GraphEvents:
-    return GraphEvents(default_catalog(RENDERING), ROLES, lambda name: name in skips)
+    return GraphEvents(
+        default_catalog(RENDERING), ROLES, lambda name: name in skips, RENDERING.narration_chars
+    )
 
 
 def _call(
@@ -290,6 +292,22 @@ def test_계획_문장은_호출이_확정될_때_생각으로_흘린다() -> No
     found = list(events.from_updates(ROOT, {NARRATES: {MESSAGES: [message]}}))
 
     assert found[0] == ThinkingDelta("찾아볼게요")
+
+
+def test_계획_문장이_정책_상한을_넘으면_코드가_자른다() -> None:
+    """화면 단계 줄에 그대로 서는 문장입니다. 프롬프트의 글자 수 지시에 기대지 않습니다."""
+    from langchain_core.messages import AIMessageChunk
+
+    events = _events()
+    long = "가" * (RENDERING.narration_chars + 20)
+    list(events.from_messages(ROOT, (AIMessageChunk(content=long), {"langgraph_node": NARRATES})))
+    message = AIMessage(
+        content="", tool_calls=[{"name": "linear_list_teams", "id": "c1", "args": {}}]
+    )
+
+    found = list(events.from_updates(ROOT, {NARRATES: {MESSAGES: [message]}}))
+
+    assert found[0] == ThinkingDelta("가" * RENDERING.narration_chars + "…")
 
 
 def test_완성된_메시지는_다시_안_흘린다() -> None:

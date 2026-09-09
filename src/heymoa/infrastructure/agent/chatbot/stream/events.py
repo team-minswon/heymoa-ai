@@ -33,8 +33,10 @@ class GraphEvents:
         catalog: ToolCatalog,
         roles: NodeRoles,
         skips: Callable[[str], bool],
+        narration_chars: int,
     ) -> None:
         self._roles = roles
+        self._narration_chars = narration_chars
         self._cards = ToolCards(catalog, skips)
         self._narrated: dict[tuple[str, ...], list[str]] = {}
 
@@ -106,4 +108,11 @@ class GraphEvents:
             return
         buffered = "".join(self._narrated.pop(namespace, []))
         if buffered:
-            yield ThinkingDelta(buffered)
+            yield ThinkingDelta(_clip(buffered, self._narration_chars))
+
+
+def _clip(text: str, limit: int) -> str:
+    """화면 단계 줄은 자르는 곳이 없어서 여기서 자릅니다. 실제로 80자짜리가 세 줄로 접혔습니다."""
+    if len(text) <= limit:
+        return text
+    return text[:limit].rstrip() + "…"
