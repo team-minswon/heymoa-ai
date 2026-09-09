@@ -6,12 +6,14 @@ from heymoa.application.dto.project_analysis.input import (
     ApprovedEvidence,
     ApprovedItem,
     ApprovedReference,
+    ApprovedRelation,
 )
 from heymoa.application.dto.project_knowledge import (
     KnowledgeEntries,
     KnowledgeItem,
     KnowledgeItems,
     KnowledgeReadError,
+    KnowledgeRelation,
 )
 from heymoa.application.identifiers.tsid import Tsid
 from heymoa.domain.value_objects.proposal import ProposalKind
@@ -65,3 +67,42 @@ def test_상세_항목_본문을_몰래_자르지_않습니다() -> None:
     value = KnowledgeItem(3, item(9, "본문" * 2000), None, None)
     with pytest.raises(KnowledgeReadError, match="ITEM_TOO_LARGE"):
         render_item(value, 1000)
+
+
+@pytest.mark.parametrize("budget", [1800, 2400])
+def test_양쪽_상세_페이지를_줄여도_각각_마지막_표시_ID에서_이어집니다(budget: int) -> None:
+    relations = tuple(
+        KnowledgeRelation(
+            ApprovedRelation(
+                Tsid(i),
+                item(9).reference,
+                item(10).reference,
+                "FUTURE_KIND",
+                "조건부 관계",
+                7,
+                "이유" * 70,
+                (),
+                "승인 당시 조건",
+            ),
+            False,
+        )
+        for i in range(1, 5)
+    )
+    evidence = tuple(
+        ApprovedEvidence(Tsid(i), Tsid(10), Tsid(20 + i), "전사" * 70) for i in range(11, 15)
+    )
+    value = KnowledgeItem(
+        3,
+        item(9),
+        KnowledgeEntries(relations, True, Tsid(4)),
+        KnowledgeEntries(evidence, True, Tsid(14)),
+    )
+    body = json.loads(render_item(value, budget))
+    actual = {
+        name: (len(body[name]["items"]) > 0, body[name]["has_more"], body[name]["next_after_id"])
+        for name in ("relations", "evidence")
+    }
+    assert actual == {
+        "relations": (True, True, body["relations"]["items"][-1]["relation"]["id"]),
+        "evidence": (True, True, body["evidence"]["items"][-1]["id"]),
+    }

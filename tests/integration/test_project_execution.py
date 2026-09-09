@@ -125,3 +125,49 @@ async def test_동시_재접수는_진행_중_실행을_중단하지_않습니�
         finally:
             generation.release.set()
     assert generation.calls == 1 and len(notifier.runs) == 1
+
+
+async def test_생성_도중_취소된_실행은_재접수에서_실패로_종결합니다(
+    factory: Any, job: ProjectAnalysisJob
+) -> None:
+    generation, notifier = Generation(), Notifier()
+    generation.release = anyio.Event()
+    service = build(factory, generation, notifier)
+    async with anyio.create_task_group() as group:
+        group.start_soon(service.execute, job.request)
+        await generation.entered.wait()
+        group.cancel_scope.cancel()
+    with anyio.fail_after(5):
+        recovered = await service.accept(job.request)
+        await service.execute(job.request)
+    assert (
+        recovered.status,
+        recovered.result.failure.code if recovered.result and recovered.result.failure else None,
+        generation.calls,
+        notifier.runs,
+    ) == (ProjectRunStatus.TERMINAL, "EXECUTION_INTERRUPTED", 1, [recovered])
+
+
+async def test_callback_도중_취소해도_보관된_성공을_재전달합니다(
+    factory: Any, job: ProjectAnalysisJob
+) -> None:
+    entered = anyio.Event()
+    release = anyio.Event()
+
+    class InterruptedNotifier(Notifier):
+        async def notify(self, run: ProjectRun, target: CallbackTarget) -> None:
+            await super().notify(run, target)
+            entered.set()
+            await release.wait()
+
+    generation, notifier = Generation(), InterruptedNotifier()
+    service = build(factory, generation, notifier)
+    async with anyio.create_task_group() as group:
+        group.start_soon(service.execute, job.request)
+        await entered.wait()
+        group.cancel_scope.cancel()
+    first = notifier.runs[0]
+    release.set()
+    with anyio.fail_after(5):
+        recovered = await service.execute(job.request)
+    assert (recovered, generation.calls, notifier.runs) == (first, 1, [first, first])
