@@ -129,7 +129,21 @@
 - 검증: 섹션 단위, 분석 eval 전체
 - 되돌리기: revert
 
-### 5. 단계 보고와 관측 — 4j 뒤
+### 4k. 번호표와 매퍼 — 모델은 번호만 옮기고 코드가 id 로 되돌린다
+
+- 왜: 채팅만 TSID 를 프롬프트에 그대로 실어 모델이 13자를 옮겨 적었고, 한 글자를 틀리면 서버 404 로 한 왕복 뒤에야 드러났다. 실시간·분석은 이미 번호로 답하는데 그 `enumerate(…, 1)`·`items[number-1]` 이 다섯 자리에 따로 있었다(사용자 결정: 매퍼 모듈화)
+- 바꾸는 것: `application/identifiers/ordinals.py` 의 `OrdinalTable`(번호 매기기·되돌리기·접두사·관대한 파싱) 하나로 실시간 `ModelInput`, 회의·프로젝트 분석 DTO 의 `*_numbers`, 전사·원장 렌더를 옮긴다. 채팅은 턴마다 `TurnReferences`(N 회의록·P 프로젝트·K 승인 항목·R 관계·E 근거)를 `AgentContext` 가 들고, 렌더가 번호를 매기며 도구 다섯이 번호를 받아 id·revision·approval_version 을 표에서 꺼낸다. 표 밖 번호는 서버에 묻지 않고 `UNKNOWN_*` 로 끝난다. 도구 카드 target 은 표로 id 를 되돌린다
+- 검증: `OrdinalTable` 단위, 렌더·도구·리트리버·스트림 단위, 통합(채팅 셋), 챗봇 eval 전체
+- 되돌리기: revert. 도구 인자 이름(`note`·`project`·`item`·`start`)이 바뀌므로 Langfuse 운영 프롬프트가 옛 이름을 적고 있으면 같이 되돌린다
+
+### 4l. 프롬프트 슬롯 조립기 — 근거 자리는 프롬프트가 정한다
+
+- 왜: 지시문 뒤에 근거 블록을 코드가 이어 붙여서 프롬프트 템플릿이 자리를 정할 수 없었다(사용자 결정: 템플릿 슬롯화, 캐시에 지장 없게)
+- 바꾸는 것: `llm/template.py` `assemble` 이 `{{scope}}` 같은 슬롯에 섹션을 끼운다. 첫 슬롯 앞까지가 `Stable`, 그 뒤가 `PerRun` 이라 슬롯을 맨 뒤에 두면 캐시 접두사가 그대로다. 슬롯이 없으면 지시 뒤에 순서대로 붙어 예전과 바이트 단위로 같고, 안 부른 섹션도 뒤에 붙어 잃지 않는다. 리트리버는 `build_sections`(scope·projects·notes·knowledge·searched). 분석(transcript·ledger)·회의·프로젝트(input)·provider 도 같은 조립기를 지나되 슬롯은 아직 안 적는다
+- 검증: 조립기 단위, 오케스트레이터 접두사 순서 단위, 챗봇 eval 전체
+- 되돌리기: 프롬프트에서 슬롯 줄을 지우면 코드 변경 없이 예전 모양이다
+
+### 5. 단계 보고와 관측 — 4l 뒤
 
 - 바꾸는 것: observer, tool_call_start/result 상관관계. 공개 retrieval 이벤트는 AsyncAPI 소비자 검토 뒤에만. 종료 사유를 지표 라벨로, 기존 지식 조회 observer에도 잘림 여부를 더한다
 - 검증: observer 단위, 기존 관측 회귀
@@ -154,7 +168,9 @@ flowchart LR
     D7 --> D8[4h 짧은 전사 통째 적재]
     D8 --> D9[4i 챗봇 보정 리트리버]
     D9 --> D10[4j 분석 근거 보정]
-    D10 --> E[5 관측]
+    D10 --> D11[4k 번호표·매퍼]
+    D11 --> D12[4l 프롬프트 슬롯]
+    D12 --> E[5 관측]
     C --> F[6 프로젝트 간 제안]
     S[APP-563 계약 checkpoint] -.->|원문 대조| D1
     S -.->|callback 이름 대조| F
