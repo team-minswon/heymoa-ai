@@ -168,3 +168,63 @@ sequenceDiagram
 - 레이어: infrastructure → application port 방향만 있습니다.
 
 </details>
+
+
+## 실행 한도 2회차 — `6afe536`
+
+Claude CLI 읽기 전용, 범위 `4c891e9..6afe536`의 실행 한도·관련 테스트·요약 교환. exit 0/is_error=false.
+이전 P2 두 건의 반영을 확인하고 합의했다. 잔여 P1 0/P2 0. 전체 APP-461 PR 리뷰는 아직 아니다.
+
+P3 네 건은 후속 후보로 남긴다: 포화 except 안 yield의 예외 context, pool 최소 기동 실패 테스트, 기록용 receipt 용도 설명, 동일 task 중첩 claim.
+현재 호출자는 중첩 claim을 하지 않는다. receipt는 서버 교환 근거로 보존하며 request/callback 이외 파일은 현재 회귀 테스트에서 직접 사용하지 않는다.
+이번 합의 이후 별도 `3f2f7d5` 지식 조회 관측은 새 검토 대상이다.
+
+<details><summary>Claude 재리뷰 원문</summary>
+
+## 판정
+
+이전 P2 둘은 HEAD `6afe536` 에서 닫혔고, 새 P1·P2 는 없습니다. 아래 P3 넷은 전부 한 줄짜리이고 합의를 막지 않습니다. 검사 실행 결과(41 passed, mypy, import-linter)는 제가 돌리지 않았으므로 작성자 보고를 그대로 인용합니다.
+
+## 이전 지적 처리 확인
+
+| 이전 지적 | HEAD 에서 확인한 것 | 판정 |
+|---|---|---|
+| P2 `running` 기본값이 예산을 새로 만듦 | `lanes.py:223,247` 에서 `running: SingleFlight` 필수. `container/__init__.py:249` 와 `tests/doubles/assembly.py:201` 이 한 번 만들어 둘에 넘김. 호출자 4곳(`test_project_wiring.py:41`·`test_project_routes.py:41`·`test_meeting_wiring.py:45`·`test_meeting_routes.py:198`)과 신규 `test_project_summary_exchange.py:55` 전부 명시 전달. `test_analysis_capacity.py:79-100` 이 프로젝트 실행 중 회의가 같은 예산에서 `ACCEPTED` 로 돌아오는 것을 PG 로 검증 | 닫힘 |
+| P2 정책이 `persistence/` 에 있음 | `application/services/limited_single_flight.py` 로 이동, 옛 소스·테스트 삭제(`__pycache__` 잔재만 남고 `.gitignore:2` 가 무시). import 는 `anyio` 와 port 뿐이고 `pyproject.toml:211-221` 금지 목록에 `anyio` 없음 | 닫힘 |
+| P3 포화 로그 없음 | `limited_single_flight.py:32` 가 `key`(`project-analysis:{run_id}`) 를 info 로 남김 | 닫힘 |
+| P3 server 재POST 전제 미확인 | `plan.md:147` 이 APP-460/462 미완료를 명시. server 쪽 코드는 여전히 미확인이나 전제가 문서에 드러났으므로 충분 | 닫힘 |
+| P3 `capacity < 2` 위치, `analysis` 어휘, 기본값 3, yml 주석 | `review.md:87-90` 의 보류 근거를 읽었습니다. builder 요구조건이라는 설명과 "기존 전사 분석 제외" 주석(`heymoa.yml:29`)·docstring(`runtime.py:30-32`)으로 범위가 확정됨 | 보류 수용 |
+
+## 지적
+
+- **[P3][local] 포화 경로의 `yield` 가 `except` 블록 안에 있습니다** — `limited_single_flight.py:31-35`
+  **무엇:** `yield False` 가 `except anyio.WouldBlock:` 핸들러 안에서 실행됩니다. 본문(`_load`)이 `ProjectRunConflictError` 나 풀 `TimeoutError` 를 올리면 그 예외의 `__context__` 가 `WouldBlock` 이 되어, 로그에 "During handling of anyio.WouldBlock, another exception occurred" 가 붙습니다. 자리 부족과 무관한 실패가 자리 부족의 결과처럼 읽힙니다.
+  **재현(읽기로 판단, 실행하지 않음):** 자리 1개를 다른 task 가 쥔 상태에서 `async with running.claim("x"): raise RuntimeError()` 를 잡아 `error.__context__` 를 보면 `WouldBlock` 입니다.
+  **왜:** `writing-code.md` 냄새 표 "불투명", `observability.md` "장애 재현을 로그 대신 추측으로 한다" 위반 신호의 전 단계입니다. `except` 에서는 플래그만 세우고 `yield` 를 블록 밖으로 빼면 됩니다. 위험도 낮음.
+
+- **[P3][local] `capacity < 2` 거절에 테스트가 없습니다** — `lanes.py:265-266`
+  **무엇:** `tests/` 전체에서 `build_analysis_running` 을 `pool_size=1` 로 부르는 곳이 없습니다. 이 `raise` 를 지워도 보고된 41개가 그대로 통과합니다.
+  **왜:** `testing.md` "새 검사·단언은 실제로 실패하는지 한 번 확인합니다", `dividing-the-work.md` "tester 는 실패 경로를 검증합니다". `POOL.model_copy(update={"pool_size": 1, "max_overflow": 0})` 로 `pytest.raises(ValueError)` 한 줄이면 됩니다. 위험도 낮음.
+
+- **[P3][local] fixture 4개 중 3개를 어느 테스트도 읽지 않습니다** — `tests/fixtures/project_analysis/summary_exchange/{receipt,terminal-receipt,server-receipt}.json`
+  **무엇:** `test_project_summary_exchange.py:28,30` 은 `request.json`·`callback.json` 만 읽습니다. 202 본문과 200 본문은 `runId`·`resultVersion` 세 필드만 비교하고(`:76-80`) `receipt.json`·`terminal-receipt.json` 의 나머지 필드(`status`·`outcome`·`inputVersion` 등)는 대조하지 않습니다. `server-receipt.json` 은 server 측 기록이라 우리 테스트가 쓸 자리가 없습니다.
+  **왜:** `writing-code.md` 냄새 표 "불필요한 복잡함: 지금 필요 없는 것이 들어 있습니다". 다만 `testing.md` "완료 기준에 pair 또는 실서버 왕복 하나를 둡니다" 의 증거로 남기는 것이면 README 에 "기록용, 테스트 미사용" 한 줄이면 됩니다. 두 receipt 는 기존 튜플 단언에 `responses[0].json()`·`responses[1].json()` 전체 비교를 넣으면 죽은 파일이 검사로 바뀝니다. 위험도 낮음.
+
+- **[P3][speculative] 같은 task 가 `claim` 을 겹쳐 부르면 `False` 가 아니라 `RuntimeError` 입니다** — `limited_single_flight.py:30`
+  **무엇:** anyio `CapacityLimiter.acquire_on_behalf_of_nowait` 는 같은 borrower(현재 task)가 이미 토큰을 쥐고 있으면 `WouldBlock` 대신 `RuntimeError` 를 올립니다(`.venv/.../anyio/_backends/_asyncio.py:2107-2111`). `SingleFlight.claim` docstring "못 잡으면 기다리지 않고 `False`" 와 다르게 굽니다.
+  **어떻게:** 지금 호출자는 겹치지 않습니다. 라우트의 `accept` 는 claim 을 닫은 뒤 `BackgroundTasks` 로 `execute` 를 예약하고(`project_analyses.py:54,75`), `execute`·`accept` 각각 한 번만 claim 합니다. 도달 경로가 없어 speculative 입니다.
+  **왜:** `writing-code.md` SOLID L "port 구현이 port 가 약속한 것과 다르게 굴면 안 됩니다". 조치 없이 클래스 docstring 에 "같은 task 안에서 겹쳐 잡지 않습니다" 한 줄이면 다음 사람이 함정을 피합니다.
+
+## 확인한 것(문제 없음)
+
+- 자리 반납: 정상·예외·취소·inner 진입/종료 오류 전부 `finally` 로 반납되고, `acquire_nowait` 는 취소점이 없습니다. `concurrency.md` "lock 은 줄을 선 뒤에 잡습니다" 에 맞습니다.
+- 관측 모양: 콜백 주입 → observer, `Exception` 만 삼켜 debug. 기존 첫째 모양이고 `test_analysis_capacity.py`(unit)가 available 2/1 집계를 실제 `MeterProvider` 로 봅니다.
+- 통합 테스트 산수: `pool_size=2, share=3` → `max(1, 0) = 1` 자리. 포화 중 `execute` 가 `ACCEPTED`, `accept` 가 `RUNNING`, 해제 뒤 같은 요청이 실행되고 반복 호출이 같은 결과·callback 3회. 기대값이 코드 경로와 맞습니다.
+- 요약 교환 테스트: 두 번째 POST 가 200 이고 callback 바이트가 첫째와 같으며 모델 호출 1회. 라우트 `project_analyses.py:72-75` 의 "종결된 요청도 보관 callback 을 다시 보냅니다" 와 일치합니다. server `40179e85` 와의 원문 일치는 다른 리포라 미확인입니다.
+- 레이어·이름: `LimitedSingleFlight` 는 한정어 + port 이름, 파일은 역할 명사. import 방향은 infrastructure → application 뿐입니다.
+
+## 합의
+
+- P1·P2 없음
+
+</details>
