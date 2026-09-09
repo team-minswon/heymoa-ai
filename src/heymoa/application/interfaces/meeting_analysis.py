@@ -9,6 +9,7 @@ from heymoa.application.dto.meeting_analysis.result import (
     EvaluationResult,
     RegionFailure,
     RegionSuccess,
+    RelationDrafts,
     RelationResult,
 )
 from heymoa.application.dto.meeting_analysis.run import MeetingRun
@@ -41,8 +42,9 @@ class MeetingReadiness(Protocol):
 class MeetingGenerator(Protocol):
     async def generate_region(
         self, inputs: MeetingInput, region: AnalysisRegion, run_id: Tsid
-    ) -> RelationResult | EvaluationResult:
-        """지정 영역의 출력을 파싱하고 번호를 복원합니다. 파싱·복원·호출 실패와 취소는 전파하며 결과 수용 판정은 호출자가 합니다."""
+    ) -> RelationDrafts | EvaluationResult:
+        """지정 영역의 출력을 파싱합니다. 관계는 라벨 그대로의 초안이고 해석·선별은 호출자가 합니다.
+        파싱·호출 실패와 취소는 전파합니다."""
         ...
 
 

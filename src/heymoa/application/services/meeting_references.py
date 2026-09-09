@@ -1,22 +1,81 @@
+from dataclasses import dataclass, replace
+
 from heymoa.application.dto.meeting_analysis.input import MeetingInput, MeetingProposal
 from heymoa.application.dto.meeting_analysis.result import (
+    ContextAddition,
     EvaluationResult,
     MeetingRelation,
+    RelationDrafts,
     RelationResult,
 )
 from heymoa.application.dto.meeting_analysis.review import AnalysisReference, ReviewItem
+from heymoa.application.identifiers.ordinals import OrdinalTable
 from heymoa.application.identifiers.tsid import Tsid
-from heymoa.domain.value_objects.meeting_relation import MeetingRelationKind
-from heymoa.domain.value_objects.proposal import CloseReason
+from heymoa.domain.value_objects.meeting_relation import MeetingRelationKind, RelationJudgment
+from heymoa.domain.value_objects.proposal import CloseReason, ProposalKind
 
-__all__ = ["resolve_citations", "resolve_proposal", "validate_evaluation", "validate_relations"]
+__all__ = [
+    "KIND_PREFIXES",
+    "DroppedRelation",
+    "RelationScreening",
+    "label_of",
+    "proposal_tables",
+    "resolve_citations",
+    "resolve_label",
+    "resolve_slot",
+    "screen_relations",
+    "validate_evaluation",
+]
+
+KIND_PREFIXES: dict[ProposalKind, str] = {
+    ProposalKind.AGENDA: "A",
+    ProposalKind.DECISION: "D",
+    ProposalKind.ACTION_ITEM: "T",
+    ProposalKind.ISSUE: "I",
+    ProposalKind.QUESTION: "Q",
+    ProposalKind.STATUS_REPORT: "S",
+    ProposalKind.INSIGHT: "N",
+}
+"""모델이 보는 명제 라벨의 종류 글자입니다. 종류마다 표가 따로라 `D1` 은 결정, `T1` 은 할 일입니다.
+
+관계 출력이 종류별 칸을 채우는 구조라, 라벨의 글자가 곧 그 칸에 들어갈 수 있는 종류입니다.
+글자 하나로 종류를 가르므로 새 종류가 생기면 여기 한 글자를 더합니다.
+"""
+
+_KIND_BY_PREFIX = {prefix: kind for kind, prefix in KIND_PREFIXES.items()}
 
 
-def resolve_proposal(inputs: MeetingInput, number: int, revision: int) -> AnalysisReference:
-    reference = inputs.proposal_numbers().require_item(number, "명제")
-    if reference.revision != revision:
-        raise ValueError("명제 revision이 모델 입력과 다릅니다")
-    return reference
+def proposal_tables(inputs: MeetingInput) -> dict[ProposalKind, OrdinalTable[AnalysisReference]]:
+    """종류마다 하나씩, 원본 순서대로 매긴 명제 번호표입니다. 렌더와 되돌리기가 같은 표를 봅니다."""
+    tables = {
+        kind: OrdinalTable[AnalysisReference](prefix=prefix)
+        for kind, prefix in KIND_PREFIXES.items()
+    }
+    for item in inputs.analysis_items:
+        tables[item.kind].add_item(item.reference)
+    return tables
+
+
+def label_of(inputs: MeetingInput, reference: AnalysisReference) -> str:
+    kind = next(item.kind for item in inputs.analysis_items if item.reference == reference)
+    return proposal_tables(inputs)[kind].label_of(reference)
+
+
+def resolve_label(inputs: MeetingInput, label: str) -> AnalysisReference:
+    """`D1` 같은 라벨을 입력의 명제 참조로 되돌립니다. 종류 글자가 표를 고르고 번호가 항목을 고릅니다.
+
+    Raises:
+        ValueError: 종류 글자가 없거나 그 표에 없는 번호일 때.
+    """
+    kind = _KIND_BY_PREFIX.get(label[:1].upper()) if label else None
+    if kind is None:
+        raise ValueError("명제 라벨은 종류 글자로 시작해야 합니다")
+    return proposal_tables(inputs)[kind].require_item(label, "명제")
+
+
+def resolve_slot(inputs: MeetingInput, kind: ProposalKind, number: int) -> AnalysisReference:
+    """종류가 정해진 칸의 번호를 그 종류 표에서 되돌립니다. 다른 종류의 명제는 여기로 못 옵니다."""
+    return proposal_tables(inputs)[kind].require_item(number, "명제")
 
 
 def resolve_citations(inputs: MeetingInput, numbers: tuple[int, ...]) -> tuple[Tsid, ...]:
@@ -24,30 +83,97 @@ def resolve_citations(inputs: MeetingInput, numbers: tuple[int, ...]) -> tuple[T
     return tuple(table.require_item(number, "근거") for number in numbers)
 
 
-def validate_relations(inputs: MeetingInput, result: RelationResult) -> RelationResult:
+@dataclass(frozen=True, slots=True)
+class DroppedRelation:
+    """모델이 낸 관계 중 규칙에 맞지 않아 버린 하나입니다. 조용히 사라지지 않고 사유로 남깁니다."""
+
+    kind: MeetingRelationKind | None
+    """맥락 설명을 버렸으면 `None` 입니다."""
+    reason: str
+
+
+@dataclass(frozen=True, slots=True)
+class RelationScreening:
+    result: RelationResult
+    merged: int
+    """같은 관계가 두 번 와서 하나로 합친 수입니다. 판단이 갈렸으면 UNCERTAIN 으로 남습니다."""
+    dropped: tuple[DroppedRelation, ...]
+
+
+def screen_relations(inputs: MeetingInput, drafts: RelationDrafts) -> RelationScreening:
+    """라벨 그대로의 초안을 입력의 참조로 해석하고, 관계 하나 단위로 받거나 버립니다.
+
+    출력 구조가 종류·방향을 정하므로 남는 것은 해석과 셋뿐입니다 — 표 밖 라벨·없는 근거 번호·
+    근거 없는 제안처럼 관계 값을 만들 수 없는 것, 철회한 명제를 끝점으로 쓴 것, (여러 종류를
+    받는 칸에) 정의가 허용하지 않는 종류가 온 것은 그 관계만 사유와 함께 버립니다. 같은 관계를
+    두 번 내면 하나로 합치고 판단이 갈렸으면 UNCERTAIN 으로 둡니다. 관계 하나 때문에 영역 전체를
+    버리지 않습니다(APP-579). 영역이 실패하는 것은 출력이 스키마로 안 읽힐 때뿐입니다.
+    """
     proposals: dict[AnalysisReference, MeetingProposal | ReviewItem] = {
         item.reference: item for item in inputs.analysis_items
     }
-    seen: dict[
+    kept: dict[
         tuple[AnalysisReference, AnalysisReference, MeetingRelationKind], MeetingRelation
     ] = {}
-    for relation in result.relations:
-        _require_references(inputs, (relation.source, relation.target), relation.citations)
+    merged = 0
+    dropped: list[DroppedRelation] = []
+    for draft in drafts.relations:
+        try:
+            relation = MeetingRelation(
+                resolve_label(inputs, draft.source),
+                resolve_label(inputs, draft.target),
+                draft.kind,
+                draft.judgment,
+                draft.reason,
+                resolve_citations(inputs, draft.citations),
+            )
+        except ValueError as error:
+            dropped.append(DroppedRelation(draft.kind, str(error)))
+            continue
         source, target = proposals[relation.source], proposals[relation.target]
         if any(
             isinstance(item, MeetingProposal) and item.close_reason is CloseReason.RETRACTED
             for item in (source, target)
         ):
-            raise ValueError("철회한 명제는 현재 관계 끝점으로 사용할 수 없습니다")
+            dropped.append(DroppedRelation(relation.kind, "철회한 명제를 끝점으로 썼습니다"))
+            continue
         if not relation.kind.accepts(source.kind, target.kind):
-            raise ValueError("관계 방향과 명제 유형이 맞지 않습니다")
+            dropped.append(
+                DroppedRelation(
+                    relation.kind, f"{source.kind}→{target.kind} 는 정의가 허용하지 않는 종류입니다"
+                )
+            )
+            continue
         key = (relation.source, relation.target, relation.kind)
-        if key in seen and seen[key] != relation:
-            raise ValueError("동일 관계의 판단·근거가 충돌합니다")
-        seen[key] = relation
-    for context in result.contexts:
-        _require_references(inputs, (context.proposal,), context.citations)
-    return RelationResult(result.contexts, tuple(seen.values()))
+        if key in kept:
+            kept[key] = _merge(kept[key], relation)
+            merged += 1
+            continue
+        kept[key] = relation
+    contexts: list[ContextAddition] = []
+    for context in drafts.contexts:
+        try:
+            contexts.append(
+                ContextAddition(
+                    resolve_label(inputs, context.proposal),
+                    context.explanation,
+                    resolve_citations(inputs, context.citations),
+                    context.judgment,
+                )
+            )
+        except ValueError as error:
+            dropped.append(DroppedRelation(None, str(error)))
+    return RelationScreening(
+        RelationResult(tuple(contexts), tuple(kept.values())), merged, tuple(dropped)
+    )
+
+
+def _merge(first: MeetingRelation, second: MeetingRelation) -> MeetingRelation:
+    if first == second:
+        return first
+    judgment = first.judgment if first.judgment is second.judgment else RelationJudgment.UNCERTAIN
+    citations = tuple(dict.fromkeys((*first.citations, *second.citations)))
+    return replace(first, judgment=judgment, citations=citations)
 
 
 def validate_evaluation(inputs: MeetingInput, result: EvaluationResult) -> EvaluationResult:

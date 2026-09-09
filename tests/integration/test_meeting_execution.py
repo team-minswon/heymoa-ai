@@ -12,6 +12,7 @@ from heymoa.application.dto.meeting_analysis.result import (
     EvaluationResult,
     RegionFailure,
     RegionSuccess,
+    RelationDrafts,
     RelationResult,
 )
 from heymoa.application.dto.meeting_analysis.run import (
@@ -267,7 +268,7 @@ async def test_준비_실패는_보관하고_재요청에_관측됩니다(
             return RegionFailure(code, "준비에 실패했습니다.")
 
     class Model:
-        async def generate_region(self, *args: Any) -> RelationResult:
+        async def generate_region(self, *args: Any) -> RelationDrafts | EvaluationResult:
             pytest.fail("준비 실패 뒤 모델을 호출했습니다")
 
     runs = PgMeetingRuns(factory)

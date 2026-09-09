@@ -219,6 +219,67 @@ cases:
     contentAny:
     - [장애]
     - [회고]
+- name: current_agenda_declaration
+  snapshot:
+    noteId: 0HZX2K7M9Q4AF
+    meetingEnded: false
+    maxSequence: 2
+    boundarySequence:
+    fromSequence: 2
+    toSequence: 2
+    window:
+    - segmentId: 0HZX2K7M9Q4AH
+      sequence: 1
+      text: 이전 합성 발화
+    batch:
+    - segmentId: 0K9GVJT2C4Q0A
+      sequence: 2
+      text: 오늘은 결제 안정화, 검색 지연, 금요일 배포 세 안건입니다
+    proposals: []
+  rawOutput:
+    analysis: (골든은 analysis 를 판정하지 않습니다)
+    creates:
+    - kind: AGENDA
+      content: 오늘 안건은 결제 안정화다
+      answers:
+      evidence:
+      - role: SUPPORTS
+        line: 1
+      references: []
+    - kind: AGENDA
+      content: 오늘 안건은 검색 지연이다
+      answers:
+      evidence:
+      - role: SUPPORTS
+        line: 1
+      references: []
+    - kind: AGENDA
+      content: 오늘 안건은 금요일 배포다
+      answers:
+      evidence:
+      - role: SUPPORTS
+        line: 1
+      references: []
+    updates: []
+  expectedUnits:
+  - unitId: agenda-payment
+    operation: CREATE
+    kind: AGENDA
+    evidenceLines: [2]
+    contentAny:
+    - [결제]
+  - unitId: agenda-search
+    operation: CREATE
+    kind: AGENDA
+    evidenceLines: [2]
+    contentAny:
+    - [검색]
+  - unitId: agenda-deploy
+    operation: CREATE
+    kind: AGENDA
+    evidenceLines: [2]
+    contentAny:
+    - [배포]
 - name: agenda_transition
   snapshot:
     noteId: 0HZX2K7M9Q4AF

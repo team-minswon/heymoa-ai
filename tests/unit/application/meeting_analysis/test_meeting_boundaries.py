@@ -6,7 +6,7 @@ from heymoa.application.dto.meeting_analysis.input import MeetingInput, Proposal
 from heymoa.application.dto.meeting_analysis.job import MeetingAnalysisJob
 from heymoa.application.dto.meeting_analysis.result import (
     AnalysisRegion,
-    ContextAddition,
+    ContextDraft,
     EvaluationAxis,
     EvaluationObservation,
     EvaluationResult,
@@ -14,43 +14,64 @@ from heymoa.application.dto.meeting_analysis.result import (
     MeetingResult,
     RegionFailure,
     RegionSuccess,
+    RelationDraft,
+    RelationDrafts,
     RelationResult,
 )
 from heymoa.application.identifiers.tsid import Tsid
 from heymoa.application.policies.callback import CallbackTarget
 from heymoa.application.services.meeting_references import (
     resolve_citations,
-    resolve_proposal,
+    resolve_label,
+    screen_relations,
     validate_evaluation,
-    validate_relations,
 )
 from heymoa.domain.value_objects.meeting_relation import MeetingRelationKind, RelationJudgment
 from heymoa.domain.value_objects.proposal import CloseReason, ProposalStatus
 
 
-def relation(meeting: MeetingInput, source: int = 2, target: int = 3) -> MeetingRelation:
-    return MeetingRelation(
-        resolve_proposal(meeting, source, 1),
-        resolve_proposal(meeting, target, 1),
-        MeetingRelationKind.EXECUTES,
-        RelationJudgment.PROPOSED,
-        "캐시 도입 결정의 후속 작업입니다.",
-        resolve_citations(meeting, (1, 2)),
+def draft(
+    source: str = "D1",
+    target: str = "T1",
+    kind: MeetingRelationKind = MeetingRelationKind.EXECUTES,
+    judgment: RelationJudgment = RelationJudgment.PROPOSED,
+    citations: tuple[int, ...] = (1, 2),
+) -> RelationDraft:
+    """fixture 의 라벨: I1 이슈, D1 결정, T1·T2·T3 할 일, D2 철회된 결정, Q1 해결된 질문."""
+    return RelationDraft(
+        kind, source, target, judgment, "캐시 도입 결정의 후속 작업입니다.", citations
     )
+
+
+def resolved(meeting: MeetingInput, item: RelationDraft) -> MeetingRelation:
+    return MeetingRelation(
+        resolve_label(meeting, item.source),
+        resolve_label(meeting, item.target),
+        item.kind,
+        item.judgment,
+        item.reason,
+        resolve_citations(meeting, item.citations),
+    )
+
+
+def screened(meeting: MeetingInput, *items: RelationDraft) -> RelationResult:
+    return screen_relations(meeting, RelationDrafts((), items)).result
 
 
 def test_한_결정의_두_작업을_연결해도_원본과_관련_없는_명제는_남습니다(
     meeting: MeetingInput,
 ) -> None:
     original = meeting.proposals
-    expected = RelationResult((), (relation(meeting), relation(meeting, target=7)))
-    result = validate_relations(meeting, expected)
-    assert (result, meeting.proposals) == (expected, original)
+    first, second = draft(), draft(target="T3")
+    result = screened(meeting, first, second)
+    assert (result.relations, meeting.proposals) == (
+        (resolved(meeting, first), resolved(meeting, second)),
+        original,
+    )
 
 
 def test_이슈_해결_제안은_원본_상태를_닫지_않습니다(meeting: MeetingInput) -> None:
-    proposed = replace(relation(meeting, target=1), kind=MeetingRelationKind.RESOLVES)
-    validate_relations(meeting, RelationResult((), (proposed,)))
+    screened(meeting, draft(target="I1", kind=MeetingRelationKind.RESOLVES))
     assert meeting.proposals[0].status is ProposalStatus.OPEN
 
 
@@ -61,7 +82,7 @@ def test_해결된_질문을_평가_근거로_보존합니다(meeting: MeetingIn
                 EvaluationAxis.REMAINING_QUESTIONS,
                 "캐시 위치 질문은 해소되었습니다.",
                 "적용 이후 결과를 확인해 주세요.",
-                (resolve_proposal(meeting, 6, 1),),
+                (resolve_label(meeting, "Q1"),),
                 resolve_citations(meeting, (3,)),
             ),
         ),
@@ -71,17 +92,59 @@ def test_해결된_질문을_평가_근거로_보존합니다(meeting: MeetingIn
     assert validate_evaluation(meeting, evaluation) == evaluation
 
 
-def test_철회한_명제의_현재_관계는_빈_성공으로_버리지_않습니다(meeting: MeetingInput) -> None:
-    with pytest.raises(ValueError, match="철회"):
-        validate_relations(meeting, RelationResult((), (relation(meeting, source=5),)))
+def test_철회한_명제를_끝점으로_쓴_관계만_버리고_나머지는_남깁니다(meeting: MeetingInput) -> None:
+    """관계 하나가 틀렸다고 영역 전체를 버리면 맞는 관계까지 잃습니다."""
+    kept = draft()
+    screening = screen_relations(meeting, RelationDrafts((), (kept, draft(source="D2"))))
+    assert (screening.result.relations, [item.reason for item in screening.dropped]) == (
+        (resolved(meeting, kept),),
+        ["철회한 명제를 끝점으로 썼습니다"],
+    )
 
 
-@pytest.mark.parametrize("number,revision", [(0, 1), (-1, 1), (8, 1), (1, 2), (1, 0)])
-def test_번호와_revision_불일치를_거절합니다(
-    meeting: MeetingInput, number: int, revision: int
+@pytest.mark.parametrize(
+    "broken,why",
+    [
+        (draft(source="D9"), "명제 번호"),
+        (draft(source="X1"), "종류 글자"),
+        (draft(citations=(999,)), "근거 번호"),
+        (draft(citations=()), "전사 근거"),
+    ],
+)
+def test_해석할_수_없는_관계는_그것만_사유와_함께_버립니다(
+    meeting: MeetingInput, broken: RelationDraft, why: str
 ) -> None:
+    """표 밖 라벨, 없는 근거 번호, 근거 없는 제안은 모델이 관계 하나를 잘못 쓴 것입니다.
+    어댑터가 해석했다면 여기서 영역 전체가 죽었습니다."""
+    screening = screen_relations(meeting, RelationDrafts((), (draft(), broken)))
+    assert (len(screening.result.relations), why in screening.dropped[0].reason) == (1, True)
+
+
+def test_정의가_허용하지_않는_종류는_사유와_함께_버립니다(meeting: MeetingInput) -> None:
+    """출력 구조가 막지 못하는 유일한 자리는 여러 종류를 받는 칸입니다. 결정 → 할 일에
+    BACKGROUND 를 붙인 초안으로 그 규칙만 봅니다."""
+    screening = screen_relations(
+        meeting, RelationDrafts((), (draft(kind=MeetingRelationKind.BACKGROUND),))
+    )
+    assert (screening.result.relations, screening.dropped[0].kind) == (
+        (),
+        MeetingRelationKind.BACKGROUND,
+    )
+
+
+@pytest.mark.parametrize("label", ["D0", "D3", "T4", "X1", "1", ""])
+def test_표_밖_라벨을_거절합니다(meeting: MeetingInput, label: str) -> None:
+    """종류 글자가 표를 고르고 번호가 항목을 고릅니다. 둘 중 하나라도 어긋나면 그 명제는 없습니다."""
     with pytest.raises(ValueError):
-        resolve_proposal(meeting, number, revision)
+        resolve_label(meeting, label)
+
+
+def test_라벨은_종류마다_따로_매겨집니다(meeting: MeetingInput) -> None:
+    """전역 순서로 셋째인 할 일이 T1 입니다. 철회된 결정도 표에는 있어 D2 입니다."""
+    assert (resolve_label(meeting, "T1"), resolve_label(meeting, "d2")) == (
+        meeting.proposals[2].reference,
+        meeting.proposals[4].reference,
+    )
 
 
 @pytest.mark.parametrize("numbers", [(0,), (-1,), (1, 5)])
@@ -97,55 +160,37 @@ def test_근거_네_개를_세_개로_자르지_않습니다(meeting: MeetingInp
 
 
 def test_동일_관계만_중복_제거합니다(meeting: MeetingInput) -> None:
-    item = relation(meeting)
-    assert validate_relations(meeting, RelationResult((), (item, item))).relations == (item,)
+    item = draft()
+    assert screened(meeting, item, item).relations == (resolved(meeting, item),)
 
 
-def test_중복_관계의_다른_판단을_숨기지_않습니다(meeting: MeetingInput) -> None:
-    item = relation(meeting)
-    with pytest.raises(ValueError, match="충돌"):
-        validate_relations(
-            meeting, RelationResult((), (item, replace(item, judgment=RelationJudgment.UNCERTAIN)))
-        )
-
-
-@pytest.mark.parametrize("failure", ["revision", "outside", "citation", "direction"])
-def test_잘못된_관계_참조는_영역_검증을_실패시킵니다(meeting: MeetingInput, failure: str) -> None:
-    item = relation(meeting)
-    broken = {
-        "revision": replace(item, source=replace(item.source, revision=2)),
-        "outside": replace(item, source=ProposalReference(Tsid(999), 1)),
-        "citation": replace(item, citations=(Tsid(999),)),
-        "direction": replace(item, kind=MeetingRelationKind.BACKGROUND),
-    }[failure]
-    with pytest.raises(ValueError):
-        validate_relations(meeting, RelationResult((), (broken,)))
-
-
-def test_근거_없는_관계_제안은_거절합니다(meeting: MeetingInput) -> None:
-    with pytest.raises(ValueError, match="전사 근거"):
-        replace(relation(meeting), citations=())
+def test_같은_관계의_판단이_갈리면_하나로_합쳐_불확실로_둡니다(meeting: MeetingInput) -> None:
+    """모델 스스로 확신하지 못한 관계입니다. 앞의 것을 고르는 것은 근거가 없습니다."""
+    item = draft()
+    screening = screen_relations(
+        meeting, RelationDrafts((), (item, replace(item, judgment=RelationJudgment.UNCERTAIN)))
+    )
+    assert (screening.result.relations, screening.merged) == (
+        (replace(resolved(meeting, item), judgment=RelationJudgment.UNCERTAIN),),
+        1,
+    )
 
 
 def test_불확실_판단은_관계_없음과_구분됩니다(meeting: MeetingInput) -> None:
     item = replace(
-        relation(meeting),
+        draft(),
         judgment=RelationJudgment.UNCERTAIN,
         citations=(),
         reason="인과를 확인할 근거가 부족합니다.",
     )
-    assert validate_relations(meeting, RelationResult((), (item,))).relations == (item,)
+    assert screened(meeting, item).relations == (resolved(meeting, item),)
 
 
 def test_맥락_설명도_없는_근거를_버리지_않습니다(meeting: MeetingInput) -> None:
-    context = ContextAddition(
-        resolve_proposal(meeting, 2, 1),
-        "도입 배경입니다.",
-        (Tsid(999),),
-        RelationJudgment.PROPOSED,
-    )
-    with pytest.raises(ValueError, match="전사 근거"):
-        validate_relations(meeting, RelationResult((context,), ()))
+    """근거 번호가 없는 맥락 설명은 그것만 빠지고 사유가 남습니다."""
+    context = ContextDraft("D1", "도입 배경입니다.", (999,), RelationJudgment.PROPOSED)
+    screening = screen_relations(meeting, RelationDrafts((context,), ()))
+    assert (screening.result.contexts, screening.dropped[0].kind) == ((), None)
 
 
 @pytest.mark.parametrize(
@@ -221,7 +266,7 @@ def test_빈_회의의_관계_없음을_실패로_바꾸지_않습니다(meeting
         speakers=(),
         read=replace(meeting.read, boundary_sequence=0, applies=()),
     )
-    assert validate_relations(empty, RelationResult((), ())) == RelationResult((), ())
+    assert screen_relations(empty, RelationDrafts((), ())).result == RelationResult((), ())
 
 
 def test_평가의_없는_명제_근거를_성공으로_버리지_않습니다(meeting: MeetingInput) -> None:

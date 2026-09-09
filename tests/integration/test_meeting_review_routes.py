@@ -68,10 +68,11 @@ async def setup(factory: Any, reviewed_payload: Any) -> Any:
             yield client, model, callbacks, runs, progress
 
 
-@pytest.mark.parametrize("revision", [3, 1])
-async def test_검토_관계는_현재_revision만_보관하고_같은_REVIEW_참조로_재전달합니다(
-    setup: Any, reviewed_payload: Any, revision: int
+async def test_검토_관계는_검토_참조로_보관하고_같은_REVIEW_참조로_재전달합니다(
+    setup: Any, reviewed_payload: Any
 ) -> None:
+    """모델은 라벨(D1·T1)만 적고 revision 은 코드가 검토 항목의 현재 값에서 꺼냅니다. 옛 revision 을
+    적을 자리가 출력에 없으므로 '옛 revision 거절' 케이스는 사라졌습니다(APP-579)."""
     client, model, callbacks, runs, progress = setup
     inputs = reviewed_payload["inputs"]
     edited = inputs["reviewSnapshot"]["items"][0]
@@ -83,23 +84,32 @@ async def test_검토_관계는_현재_revision만_보관하고_같은_REVIEW_�
     inputs["reviewSnapshot"]["items"] = [excluded, edited, added]
     model.output = {
         "contexts": [],
-        "relations": [
+        "executes": [
             {
-                "source": {"number": 1, "revision": revision},
-                "target": {"number": 2, "revision": 1},
-                "kind": "EXECUTES",
+                "decision": 1,
+                "action_item": 1,
                 "judgment": "PROPOSED",
                 "reason": "결정의 실행입니다.",
                 "citations": [1],
             }
         ],
+        "background": [],
+        "resolves": [],
+        "responds_to": [],
+        "belongs_to": [],
+        "reports_progress": [],
+        "supports_decision": [],
     }
     accepted = await client.post(routes.URL, json=reviewed_payload)
     repeated = await client.post(routes.URL, json=reviewed_payload)
     stored = await runs.load(parse_tsid(accepted.json()["runId"]))
     outcome = json.loads(callbacks[-1])["regions"][0]
-    rendered = json.loads(model.messages[-1].content)["proposals"]
-    expected = [edited["reference"], added["reference"]] if revision == 3 else "INVALID_OUTPUT"
+    rendered = [
+        item
+        for group in json.loads(model.messages[-1].content)["proposals"].values()
+        for item in group
+    ]
+    expected = [edited["reference"], added["reference"]]
     actual = (
         [outcome["result"]["relations"][0][key] for key in ("source", "target")]
         if outcome["status"] == "SUCCEEDED"
@@ -128,13 +138,19 @@ async def test_빈_전사의_사람_추가_항목은_빈_회의_결과로_사라
     model.output = {
         "contexts": [
             {
-                "proposal": {"number": 1, "revision": 3},
+                "proposal": "D1",
                 "explanation": "전사 근거가 없어 확인이 필요합니다.",
                 "citations": [],
                 "judgment": "UNCERTAIN",
             }
         ],
-        "relations": [],
+        "executes": [],
+        "background": [],
+        "resolves": [],
+        "responds_to": [],
+        "belongs_to": [],
+        "reports_progress": [],
+        "supports_decision": [],
     }
     await client.post(routes.URL, json=reviewed_payload)
     outcome = json.loads(callbacks[0])["regions"][0]

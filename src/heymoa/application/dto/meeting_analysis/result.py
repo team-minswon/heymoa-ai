@@ -8,6 +8,9 @@ from heymoa.domain.value_objects.meeting_relation import MeetingRelationKind, Re
 __all__ = [
     "AnalysisRegion",
     "ContextAddition",
+    "ContextDraft",
+    "RelationDraft",
+    "RelationDrafts",
     "EvaluationAxis",
     "EvaluationObservation",
     "EvaluationResult",
@@ -47,6 +50,36 @@ class MeetingRelation:
             raise ValueError("회의 관계는 같은 종류의 끝점을 참조해야 합니다")
         if self.judgment is RelationJudgment.PROPOSED and not self.citations:
             raise ValueError("관계 제안에는 실제 전사 근거가 필요합니다")
+
+
+@dataclass(frozen=True, slots=True)
+class RelationDraft:
+    """모델이 낸 관계 하나를 라벨 그대로 옮긴 것입니다. 해석과 선별은 application 이 합니다.
+
+    어댑터는 이름만 옮기므로 표 밖 라벨·없는 근거 번호도 여기까지는 옵니다. 그것을 관계 하나의
+    문제로 가르는 것이 `screen_relations` 입니다 — 어댑터가 해석하면 하나가 틀릴 때 영역이 죽습니다.
+    """
+
+    kind: MeetingRelationKind
+    source: str
+    target: str
+    judgment: RelationJudgment
+    reason: str
+    citations: tuple[int, ...]
+
+
+@dataclass(frozen=True, slots=True)
+class ContextDraft:
+    proposal: str
+    explanation: str
+    citations: tuple[int, ...]
+    judgment: RelationJudgment
+
+
+@dataclass(frozen=True, slots=True)
+class RelationDrafts:
+    contexts: tuple[ContextDraft, ...]
+    relations: tuple[RelationDraft, ...]
 
 
 @dataclass(frozen=True, slots=True)

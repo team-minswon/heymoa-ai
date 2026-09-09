@@ -1,0 +1,456 @@
+{
+  "name": "mentioned-nonparticipants",
+  "why": "분석 eval 전사를 실시간 lane 으로 흘려 얻은 명제입니다(APP-579 실측 회차). 관계 생성 smoke 의 고정 입력입니다.",
+  "utterances": [
+    {
+      "id": "0RJKM3KN3369T",
+      "sequence": 1,
+      "speaker": "정우",
+      "text": "MediPing 예약 알림 누락과 문구를 점검하겠습니다."
+    },
+    {
+      "id": "0RJKM3KN3369V",
+      "sequence": 2,
+      "speaker": "혜진",
+      "text": "어제 3개 병원에서 SMS가 예약 2시간 전에 안 왔다고 했습니다."
+    },
+    {
+      "id": "0RJKM3KN3369W",
+      "sequence": 3,
+      "speaker": "다은",
+      "text": "queue에는 들어갔지만 provider callback이 중간에 끊겼습니다."
+    },
+    {
+      "id": "0RJKM3KN3369X",
+      "sequence": 4,
+      "speaker": "정우",
+      "text": "지훈은 지난달 계약 검토자라 오늘 참석자는 아닙니다."
+    },
+    {
+      "id": "0RJKM3KN3369Y",
+      "sequence": 5,
+      "speaker": "혜진",
+      "text": "수빈도 고객 인터뷰에서 이름만 나온 분이고 이 회의에는 없습니다."
+    },
+    {
+      "id": "0RJKM3KN3369Z",
+      "sequence": 6,
+      "speaker": "다은",
+      "text": "재시도는 현재 없어서 callback timeout이면 그대로 종료됩니다."
+    },
+    {
+      "id": "0RJKM3KN336A0",
+      "sequence": 7,
+      "speaker": "정우",
+      "text": "재시도 한 번을 30초 뒤에 넣는 건 어떤가요?"
+    },
+    {
+      "id": "0RJKM3KN336A1",
+      "sequence": 8,
+      "speaker": "혜진",
+      "text": "중복 SMS 비용과 환자 혼란이 걱정됩니다."
+    },
+    {
+      "id": "0RJKM3KN336A2",
+      "sequence": 9,
+      "speaker": "다은",
+      "text": "message id로 중복 전송을 막을 수 있습니다. 다만 provider가 id를..."
+    },
+    {
+      "id": "0RJKM3KN336A3",
+      "sequence": 10,
+      "speaker": "정우",
+      "text": "말이 끊겼어요. 다시요."
+    },
+    {
+      "id": "0RJKM3KN336A4",
+      "sequence": 11,
+      "speaker": "다은",
+      "text": "provider가 같은 message id를 받으면 두 번째 요청을 무시합니다."
+    },
+    {
+      "id": "0RJKM3KN336A5",
+      "sequence": 12,
+      "speaker": "혜진",
+      "text": "그 근거면 timeout에만 재시도하는 조건으로 동의합니다."
+    },
+    {
+      "id": "0RJKM3KN336A6",
+      "sequence": 13,
+      "speaker": "정우",
+      "text": "MediPing은 callback timeout 시 30초 뒤 재시도 1회로 정리합니다."
+    },
+    {
+      "id": "0RJKM3KN336A7",
+      "sequence": 14,
+      "speaker": "다은",
+      "text": "제가 retry PR을 목요일까지 올리겠습니다."
+    },
+    {
+      "id": "0RJKM3KN336A8",
+      "sequence": 15,
+      "speaker": "혜진",
+      "text": "목요일은 공휴일이라 금요일 오전으로 바꿔야 합니다."
+    },
+    {
+      "id": "0RJKM3KN336A9",
+      "sequence": 16,
+      "speaker": "다은",
+      "text": "네, 금요일 오전 10시까지 올리겠습니다."
+    },
+    {
+      "id": "0RJKM3KN336AA",
+      "sequence": 17,
+      "speaker": "정우",
+      "text": "문구 안건으로 갑니다. '내원 바랍니다'가 딱딱하다는 의견이었습니다."
+    },
+    {
+      "id": "0RJKM3KN336AB",
+      "sequence": 18,
+      "speaker": "혜진",
+      "text": "'예약 시간이 다가옵니다'로 바꾸고 병원 전화번호를 넣죠."
+    },
+    {
+      "id": "0RJKM3KN336AC",
+      "sequence": 19,
+      "speaker": "다은",
+      "text": "전화번호가 없는 병원은 빈 괄호가 나올 수 있습니다."
+    },
+    {
+      "id": "0RJKM3KN336AD",
+      "sequence": 20,
+      "speaker": "정우",
+      "text": "그 경우 해당 줄을 숨기는 조건이 필요합니다."
+    },
+    {
+      "id": "0RJKM3KN336AE",
+      "sequence": 21,
+      "speaker": "혜진",
+      "text": "제가 새 문구 두 버전을 수요일까지 QA하겠습니다."
+    },
+    {
+      "id": "0RJKM3KN336AF",
+      "sequence": 22,
+      "speaker": "정우",
+      "text": "주말 등산 사진은 회의 뒤에 봅시다. 재시도 얘기로 돌아가죠."
+    },
+    {
+      "id": "0RJKM3KN336AG",
+      "sequence": 23,
+      "speaker": "정우",
+      "text": "아 아까 재시도요. 야간에도 동일하게 보내나요?"
+    },
+    {
+      "id": "0RJKM3KN336AH",
+      "sequence": 24,
+      "speaker": "다은",
+      "text": "예약 2시간 전 기준이라 야간 예약이 없지만 test 계정은 생길 수 있습니다."
+    },
+    {
+      "id": "0RJKM3KN336AJ",
+      "sequence": 25,
+      "speaker": "혜진",
+      "text": "실사용 예약만 대상으로 제한하면 됩니다."
+    },
+    {
+      "id": "0RJKM3KN336AK",
+      "sequence": 26,
+      "speaker": "정우",
+      "text": "좋습니다. test 계정 제외도 PR 조건에 넣죠."
+    },
+    {
+      "id": "0RJKM3KN336AM",
+      "sequence": 27,
+      "speaker": "다은",
+      "text": "제가 같이 반영하겠습니다."
+    },
+    {
+      "id": "0RJKM3KN336AN",
+      "sequence": 28,
+      "speaker": "정우",
+      "text": "최종 담당은 다은의 retry PR, 혜진의 문구 QA입니다."
+    },
+    {
+      "id": "0RJKM3KN336AP",
+      "sequence": 29,
+      "speaker": "혜진",
+      "text": "지훈이나 수빈에게 요청할 일은 없습니다."
+    },
+    {
+      "id": "0RJKM3KN336AQ",
+      "sequence": 30,
+      "speaker": "다은",
+      "text": "네, 두 분은 참석자도 아닙니다."
+    },
+    {
+      "id": "0RJKM3KN336AR",
+      "sequence": 31,
+      "speaker": "정우",
+      "text": "MediPing 안건 종료합니다."
+    }
+  ],
+  "proposals": [
+    {
+      "id": "0RJKM45YGVM85",
+      "revision": 1,
+      "kind": "STATUS_REPORT",
+      "content": "어제 3개 병원에서 SMS 예약 알림이 예약 2시간 전에 도착하지 않았다고 보고했습니다.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0RJKM3KN3369V",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0RJKM45YGVM86",
+      "revision": 1,
+      "kind": "INSIGHT",
+      "content": "MediPing 예약 알림은 queue에 들어간 뒤 provider callback이 중간에 끊기는 경로에서 누락되고 있습니다.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0RJKM3KN3369W",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0RJKM45YGVM87",
+      "revision": 1,
+      "kind": "STATUS_REPORT",
+      "content": "지훈은 지난달 계약 검토자이며 오늘 회의 참석자가 아닙니다.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0RJKM3KN3369X",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0RJKM45YGVM88",
+      "revision": 1,
+      "kind": "STATUS_REPORT",
+      "content": "수빈은 고객 인터뷰에서 이름만 언급되었으며 이 회의 참석자가 아닙니다.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0RJKM3KN3369Y",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0RJKM45YGVM89",
+      "revision": 1,
+      "kind": "ISSUE",
+      "content": "MediPing 예약 알림에는 재시도 로직이 없어 callback timeout이 발생하면 처리가 그대로 종료됩니다.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0RJKM3KN3369Z",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0RJKM4YRX9EW5",
+      "revision": 1,
+      "kind": "INSIGHT",
+      "content": "MediPing은 동일한 message id를 사용하면 provider가 두 번째 요청을 무시하므로 중복 SMS 전송을 막을 수 있습니다.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0RJKM3KN336A2",
+          "role": "SUPPORTS"
+        },
+        {
+          "segmentId": "0RJKM3KN336A4",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0RJKM4YRX9EW6",
+      "revision": 2,
+      "kind": "DECISION",
+      "content": "MediPing은 실사용 예약의 callback timeout일 때만 30초 뒤 재시도 1회를 수행하고 test 계정은 제외하기로 결정했습니다.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0RJKM3KN336A5",
+          "role": "SUPPORTS"
+        },
+        {
+          "segmentId": "0RJKM3KN336A6",
+          "role": "SUPPORTS"
+        },
+        {
+          "segmentId": "0RJKM3KN3369Z",
+          "role": "REFERENCES"
+        },
+        {
+          "segmentId": "0RJKM3KN336AK",
+          "role": "CONDITIONS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0RJKM5PW9QFMD",
+      "revision": 1,
+      "kind": "ISSUE",
+      "content": "병원 전화번호가 없는 경우 예약 알림 문구에 빈 괄호가 표시될 수 있습니다.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0RJKM3KN336AC",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0RJKM5PW9QFME",
+      "revision": 1,
+      "kind": "DECISION",
+      "content": "병원 전화번호가 없는 경우 해당 전화번호 줄을 숨기기로 결정했습니다.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0RJKM3KN336AD",
+          "role": "SUPPORTS"
+        },
+        {
+          "segmentId": "0RJKM3KN3369T",
+          "role": "REFERENCES"
+        },
+        {
+          "segmentId": "0RJKM3KN3369V",
+          "role": "REFERENCES"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0RJKM5PW9QFMF",
+      "revision": 2,
+      "kind": "ACTION_ITEM",
+      "content": "혜진은 새 예약 알림 문구 두 버전을 수요일까지 QA하기로 했습니다.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0RJKM3KN336AE",
+          "role": "SUPPORTS"
+        },
+        {
+          "segmentId": "0RJKM3KN3369T",
+          "role": "REFERENCES"
+        },
+        {
+          "segmentId": "0RJKM3KN3369V",
+          "role": "REFERENCES"
+        },
+        {
+          "segmentId": "0RJKM3KN336AN",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0RJKM5PW9QFMG",
+      "revision": 2,
+      "kind": "QUESTION",
+      "content": "MediPing은 야간에도 예약 알림을 동일하게 전송합니까?",
+      "status": "CLOSED",
+      "closeReason": "RESOLVED",
+      "citations": [
+        {
+          "segmentId": "0RJKM3KN336AG",
+          "role": "SUPPORTS"
+        },
+        {
+          "segmentId": "0RJKM3KN336A6",
+          "role": "REFERENCES"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0RJKM5PW9QFMH",
+      "revision": 1,
+      "kind": "STATUS_REPORT",
+      "content": "MediPing은 예약 2시간 전 기준으로 야간 예약은 없지만 테스트 계정에서 야간 예약이 생길 수 있습니다.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0RJKM3KN336AH",
+          "role": "SUPPORTS"
+        },
+        {
+          "segmentId": "0RJKM3KN336A6",
+          "role": "REFERENCES"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0RJKM6PB8TPJP",
+      "revision": 1,
+      "kind": "DECISION",
+      "content": "MediPing 재시도는 실사용 예약에만 적용하기로 결정했습니다.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0RJKM3KN336AJ",
+          "role": "SUPPORTS"
+        },
+        {
+          "segmentId": "0RJKM3KN336AH",
+          "role": "REFERENCES"
+        }
+      ],
+      "resolves": "0RJKM5PW9QFMG"
+    },
+    {
+      "id": "0RJKM6PB8TPJQ",
+      "revision": 1,
+      "kind": "DECISION",
+      "content": "MediPing 재시도 PR 조건에 test 계정을 제외하는 조건을 포함하기로 결정했습니다.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0RJKM3KN336AK",
+          "role": "SUPPORTS"
+        },
+        {
+          "segmentId": "0RJKM3KN336AH",
+          "role": "REFERENCES"
+        }
+      ],
+      "resolves": "0RJKM5PW9QFMG"
+    }
+  ]
+}
