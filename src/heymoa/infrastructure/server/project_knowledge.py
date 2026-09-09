@@ -8,6 +8,7 @@ from heymoa.application.dto.project_knowledge import (
     KnowledgeItemsRead,
     KnowledgeReader,
     KnowledgeReadError,
+    KnowledgeReadFailure,
     KnowledgeRelation,
 )
 from heymoa.application.identifiers.tsid import Tsid
@@ -46,7 +47,7 @@ class HttpProjectKnowledge:
             page = read_page(body, values, tuple(item.reference.id for item in values), query.page)
             return KnowledgeItems(body.approval_version, page)
         except ValueError as error:
-            raise KnowledgeReadError("INVALID_RESPONSE") from error
+            raise KnowledgeReadError(KnowledgeReadFailure.INVALID_RESPONSE) from error
 
     async def read_item(self, reader: KnowledgeReader, query: KnowledgeItemRead) -> KnowledgeItem:
         params = reader_params(reader, query.approval_version)
@@ -90,7 +91,7 @@ class HttpProjectKnowledge:
                 raise ValueError("요청한 상세 페이지가 누락되거나 생략이 바뀌었습니다")
             return KnowledgeItem(body.approval_version, item, relations, evidence)
         except ValueError as error:
-            raise KnowledgeReadError("INVALID_RESPONSE") from error
+            raise KnowledgeReadError(KnowledgeReadFailure.INVALID_RESPONSE) from error
 
     async def read_summary(
         self,
@@ -113,4 +114,4 @@ class HttpProjectKnowledge:
                 raise ValueError("요청한 프로젝트와 요약 소속이 다릅니다")
             return summary
         except ValueError as error:
-            raise KnowledgeReadError("INVALID_RESPONSE") from error
+            raise KnowledgeReadError(KnowledgeReadFailure.INVALID_RESPONSE) from error

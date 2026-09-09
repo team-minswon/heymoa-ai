@@ -16,6 +16,7 @@ from heymoa.application.dto.project_knowledge import (
     KnowledgePage,
     KnowledgeReader,
     KnowledgeReadError,
+    KnowledgeReadFailure,
 )
 from heymoa.application.identifiers.tsid import Tsid
 from heymoa.application.interfaces.knowledge_graph import KnowledgeGraph
@@ -97,7 +98,7 @@ class _TraversalProgress:
 
     def merge_expansion(self, expansion: FrontierExpansion) -> None:
         if expansion.approval_version != self._request.approval_version:
-            raise KnowledgeReadError("CONFLICT")
+            raise KnowledgeReadError(KnowledgeReadFailure.CONFLICT)
         self._reads += 1
         for item in expansion.endpoints:
             _require_same(self._items.setdefault(item.reference, item), item)
@@ -155,4 +156,4 @@ class _TraversalProgress:
 def _require_same[T](known: T, seen: T) -> None:
     """같은 승인 버전·같은 키로 다른 본문이 오면 조회 계약 오류입니다."""
     if known != seen:
-        raise KnowledgeReadError("INVALID_RESPONSE")
+        raise KnowledgeReadError(KnowledgeReadFailure.INVALID_RESPONSE)

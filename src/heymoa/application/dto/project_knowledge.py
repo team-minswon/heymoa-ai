@@ -1,4 +1,5 @@
 from dataclasses import dataclass
+from enum import StrEnum
 
 from heymoa.application.dto.project_analysis.input import (
     ApprovedEvidence,
@@ -83,7 +84,21 @@ class KnowledgeItem:
     evidence: KnowledgeEntries[ApprovedEvidence] | None
 
 
+class KnowledgeReadFailure(StrEnum):
+    """승인 지식을 읽지 못한 이유입니다. 도구 결과와 관측 라벨이 이 값을 그대로 씁니다."""
+
+    ACCESS_DENIED = "ACCESS_DENIED"
+    CONFLICT = "CONFLICT"
+    INPUT_TOO_LARGE = "INPUT_TOO_LARGE"
+    INVALID_RESPONSE = "INVALID_RESPONSE"
+    ITEM_TOO_LARGE = "ITEM_TOO_LARGE"
+    NOT_FOUND = "NOT_FOUND"
+    PROJECT_NOT_SELECTED = "PROJECT_NOT_SELECTED"
+    SUMMARY_TOO_LARGE = "SUMMARY_TOO_LARGE"
+    UNAVAILABLE = "UNAVAILABLE"
+
+
 class KnowledgeReadError(Exception):
-    def __init__(self, code: str) -> None:
+    def __init__(self, code: KnowledgeReadFailure) -> None:
         self.code = code
         super().__init__(code)

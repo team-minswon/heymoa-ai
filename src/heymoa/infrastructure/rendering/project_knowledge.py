@@ -9,6 +9,7 @@ from heymoa.application.dto.project_knowledge import (
     KnowledgeItem,
     KnowledgeItems,
     KnowledgeReadError,
+    KnowledgeReadFailure,
     KnowledgeRelation,
 )
 from heymoa.application.identifiers.tsid import Tsid
@@ -25,7 +26,7 @@ def render_items(value: KnowledgeItems, limit: int) -> str:
         text = _json(body)
         if len(text) <= limit:
             return text
-    raise KnowledgeReadError("ITEM_TOO_LARGE")
+    raise KnowledgeReadError(KnowledgeReadFailure.ITEM_TOO_LARGE)
 
 
 def render_item(value: KnowledgeItem, limit: int) -> str:
@@ -43,7 +44,7 @@ def render_item(value: KnowledgeItem, limit: int) -> str:
             return text
         # 조회한 양쪽에 적어도 한 항목을 남겨, 빈 페이지로 제자리 재요청하지 않습니다.
         if relations <= 1 and evidence <= 1:
-            raise KnowledgeReadError("ITEM_TOO_LARGE")
+            raise KnowledgeReadError(KnowledgeReadFailure.ITEM_TOO_LARGE)
         relation_size = len(_json(body["relations"])) if relations > 1 else -1
         evidence_size = len(_json(body["evidence"])) if evidence > 1 else -1
         if relation_size >= evidence_size:
@@ -55,7 +56,7 @@ def render_item(value: KnowledgeItem, limit: int) -> str:
 def render_summary(value: KnowledgeSummary, limit: int) -> str:
     text = _json(asdict(value))
     if len(text) > limit:
-        raise KnowledgeReadError("SUMMARY_TOO_LARGE")
+        raise KnowledgeReadError(KnowledgeReadFailure.SUMMARY_TOO_LARGE)
     return text
 
 

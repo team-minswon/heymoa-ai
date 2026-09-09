@@ -7,6 +7,7 @@ from heymoa.application.dto.project_knowledge import (
     KnowledgePage,
     KnowledgeReader,
     KnowledgeReadError,
+    KnowledgeReadFailure,
 )
 from heymoa.application.identifiers.tsid import Tsid, parse_tsid
 from heymoa.application.interfaces.project_knowledge import ProjectKnowledge
@@ -103,7 +104,7 @@ def build_summary(deps: ToolDeps, budget: int) -> BaseTool:
 
 def _reader(context: AgentContext, project_id: str) -> tuple[KnowledgeReader, Tsid]:
     if project_id not in context.turn.project_ids:
-        raise KnowledgeReadError("PROJECT_NOT_SELECTED")
+        raise KnowledgeReadError(KnowledgeReadFailure.PROJECT_NOT_SELECTED)
     return KnowledgeReader(
         parse_tsid(context.turn.workspace_id), parse_tsid(context.turn.requested_by)
     ), parse_tsid(project_id)
