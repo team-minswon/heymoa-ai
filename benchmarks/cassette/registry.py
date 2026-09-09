@@ -1,0 +1,54 @@
+"""카세트를 문 클라이언트로 모델을 만듭니다.
+
+`ModelRegistry` 를 상속해 **만드는 자리만** 덮습니다. 같은 요청이면 같은 인스턴스를 주는
+규칙은 부모가 갖고 있고, 그것을 복제하면 두 벌이 되어 한쪽만 낡습니다.
+"""
+
+import httpx
+from langchain_core.language_models import BaseChatModel
+
+from heymoa.application.policies.nodes import NodeSpec
+from heymoa.infrastructure.llm import models
+from heymoa.infrastructure.llm.registry import ModelRegistry
+
+__all__ = ["CassetteRegistry"]
+
+
+class CassetteRegistry(ModelRegistry):
+    """모델 클라이언트가 카세트 transport 로 나가게 합니다."""
+
+    def __init__(
+        self,
+        api_key: str,
+        base_url: str,
+        *,
+        timeout_seconds: float,
+        providers: tuple[str, ...],
+        client: httpx.AsyncClient,
+    ) -> None:
+        super().__init__(api_key, base_url, timeout_seconds=timeout_seconds, providers=providers)
+        self._client = client
+
+    def chat_model(
+        self,
+        spec: NodeSpec,
+        *,
+        max_retries: int | None = None,
+        output_token_limit: int | None = None,
+    ) -> BaseChatModel:
+        options = models.ClientOptions.of(
+            spec,
+            spec.providers or self._providers,
+            max_retries=max_retries,
+            output_token_limit=output_token_limit,
+        )
+        key = options.cache_key
+        if key not in self._models:
+            self._models[key] = models.build(
+                options,
+                self._api_key,
+                self._base_url,
+                timeout_seconds=self._timeout_seconds,
+                http_async_client=self._client,
+            )
+        return self._models[key]
