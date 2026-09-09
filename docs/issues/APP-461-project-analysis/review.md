@@ -228,3 +228,59 @@ P3 네 건은 후속 후보로 남긴다: 포화 except 안 yield의 예외 cont
 - P1·P2 없음
 
 </details>
+
+## 지식 조회 관측 검토 — `cdb3c2c`
+
+Claude CLI 읽기 전용, 범위 `6afe536..cdb3c2c`. 첫 응답의 결과 줄 형식만 재출력했으며 코드 재검토로 세지 않는다. 두 실행 exit 0/is_error=false, 잔여 P1 0/P2 0, 합의. 전체 PR 리뷰는 아직 아니다.
+
+<details><summary>Claude 판정 원문</summary>
+
+지식 조회 관측 증분(6afe536..cdb3c2cb) 최종 검토 결과입니다. HEAD cdb3c2cb, 코드 변경 없음, 새 탐색 없이 직전 회차 판정을 형식만 맞춰 다시 냅니다. 읽기 전용으로 diff·port·HTTP 어댑터·임베딩 선례·도구 소비자·규칙 5종(di·observability·testing·concurrency·contracts)을 대조한 결과입니다.
+
+## 계획 마지막 절 ↔ src 연결 대조
+
+| plan.md 「지식 조회 관측」 문장 | 실제 자리 | 판정 |
+|---|---|---|
+| `infrastructure/observability/project_knowledge.py`에 wrapper→observer | 신규 파일, `MeasuredProjectKnowledge` + `KnowledgeReadObserver` | 일치 |
+| container가 port를 감싼다 | `lanes.py:159-162` `build_chat` | 일치. 소비자는 `tools/project_knowledge.py:40,74,94` 셋뿐이라 감싸는 자리 하나로 전부 덮임 |
+| 성공/실패/취소 + 실패 코드 + 시간 | `_measured` outcome 3종, `KnowledgeReadError.code` → `error_type`, `elapsed_ms` | 일치. observability.md의 라벨 3종·`error_type` 필수와 같음 |
+| HTTP 성공 후 번역까지 성공해야 success | `HttpProjectKnowledge`가 `_require_version`·`to_value` 검증을 inner 안에서 함. wrapper는 inner 반환 뒤에만 `success` | 일치. 테스트 `version→CONFLICT`, `invalid→INVALID_RESPONSE`가 이 경계를 찍음 |
+| 관측 실패는 반환값·원래 오류를 안 바꾼다 | `finally` 안의 `try/except Exception` | 일치. `Recorder(broken=True)` 파라미터가 검증 |
+| 본문·자격 증명·ID를 지표에 안 싣는다 | attributes = operation/outcome/error_type 셋 | 일치. 로그도 recorder 실패 시 `error_type`만 |
+| 실제 HTTP 대역으로 분류·취소 검증 | `httpx.MockTransport` 위에 실제 `HttpProjectKnowledge` | 일치. `CancelledError` 동일 객체 재전파 확인 |
+
+concurrency.md「취소는 삼키지 않습니다」는 `except CancelledError: ...; raise`로 준수합니다. di.md는 생성자 타입이 port(`ProjectKnowledge`), 시간 주입(`monotonic`), 조립은 container만으로 준수합니다.
+
+## 발견
+
+**P3 · local** — `build_chat`이 실제로 `MeasuredProjectKnowledge`로 감싸는지 확인하는 테스트가 없습니다. `tests/unit/infrastructure/test_container.py`에 knowledge 관련 단언이 0건이고, `MeasuredProjectKnowledge`는 자기 단위 테스트에서만 생성됩니다. 누군가 `lanes.py:159`를 되돌리면 검사 넷이 전부 통과한 채 지표만 사라집니다. testing.md「새 검사·단언은 실제로 실패하는지 확인」의 정신에서, wrapper 단위 테스트의 mutation은 wrapper 내부만 지키고 조립은 안 지킵니다. 정적 확인이며 재현은 없습니다.
+
+| 자리 | 지키는 테스트 | 상태 |
+|---|---|---|
+| `MeasuredProjectKnowledge` 내부 (성공·실패·취소·recorder 고장) | 단위 테스트 11개 | 덮임 |
+| `MeasuredProjectKnowledge` → `HttpProjectKnowledge` 위임 | 단위 테스트 | 덮임 |
+| `build_chat`이 wrapper로 감싸는 조립 | container 테스트 | **단언 없음** |
+
+**P3 · local** — `KnowledgeReadRecorder`가 `__all__`에 있으나 모듈 밖에서 import하는 곳이 0건입니다. writing-code.md「공개면」규칙("가져가는 곳이 0이면 공개면에서 뺀다")에 걸립니다. 다만 임베딩의 `UseRecorder`도 같은 상태라 선례가 있고, 차단 사유는 아닙니다.
+
+**P3 · local** — "기존 패턴 재사용"이라 했지만 세부 모양이 갈립니다. `UseRecorder.record`는 keyword-only·`elapsed_ms: int(round)`, `KnowledgeReadRecorder.record`는 positional·`float(max(0, …))`. 히스토그램 단위는 둘 다 ms라 대시보드 영향은 없습니다. 다음에 셋째 wrapper가 생기면 어느 쪽이 정본인지 정해야 합니다.
+
+**P3 · speculative** — `self._inner.read_items(...)` 코루틴을 먼저 만든 뒤 `_measured`에 넘기므로, `self._monotonic()`이 예외를 내면 코루틴이 await되지 않은 채 버려집니다. `perf_counter`가 던질 일은 사실상 없고 임베딩과 같은 모양이라 추정만 남깁니다.
+
+## 합의 상태
+
+| 항목 | 상태 |
+|---|---|
+| 실행 한도(`LimitedSingleFlight`) | 이전 회차에서 합의 완료. 이번 범위 아님, 재론하지 않음 |
+| 지식 조회 관측 wrapper·조립·테스트 | 이번 회차 대조 완료. 차단 사항 없음 |
+| 위 P3 4건 | 후속 손질 후보로 남김. 이 PR의 차단 조건이 아님 |
+
+## 범위 밖·미검증 명시
+
+- 비교 준비 미완료 fixture(`comparison_exchange/request.json`)는 README가 밝히듯 성공 비교·승인 통합 fixture가 아닙니다. 통합 테스트가 확인하는 것은 `NOT_READY` 종결·멱등 callback·모델 0회뿐이며, **원문 데이터가 서버 현재 계약에 참인지는 이 검토에서 검증하지 않았습니다.**
+- `HttpProjectKnowledge` 자체의 분류 표(`_failure_code`)는 이번 diff가 건드리지 않아 대조하지 않았습니다.
+- 지표가 실제 collector까지 도달하는지는 실행하지 않았습니다. 정적 대조와 단위 테스트 결과에 근거한 판정입니다.
+
+- P1·P2 없음
+
+</details>
