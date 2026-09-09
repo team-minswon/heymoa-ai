@@ -1,6 +1,7 @@
 import asyncio
 from dataclasses import replace
 from datetime import UTC, datetime
+from typing import Any
 
 import pytest
 
@@ -61,6 +62,25 @@ class Reader:
     async def read(self, query: ActionContextQuery) -> ActionContext:
         self.calls.append(query)
         return self.context
+
+
+@pytest.mark.parametrize(
+    "limit",
+    [
+        {"surrounding_segments": -1},
+        {"surrounding_segments": 21},
+        {"max_segments": 0},
+        {"max_segments": 101},
+        {"max_history": 0},
+        {"max_characters": 0},
+        {"max_characters": 100_001},
+    ],
+)
+def test_계약_상한을_넘는_읽기_요청은_만들지_않습니다(
+    query: ActionContextQuery, limit: dict[str, Any]
+) -> None:
+    with pytest.raises(ValueError):
+        replace(query, **limit)
 
 
 @pytest.mark.parametrize(

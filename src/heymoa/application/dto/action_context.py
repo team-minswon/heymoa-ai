@@ -11,6 +11,11 @@ from heymoa.application.dto.project_knowledge import KnowledgeReader
 from heymoa.application.identifiers.tsid import Tsid
 from heymoa.domain.value_objects.proposal import ProposalKind
 
+# APP-462 action-context 계약(docs f81648e)의 요청 상한입니다. 넘기면 서버가 400 을 냅니다.
+_MAX_SURROUNDING_SEGMENTS = 20
+_MAX_SEGMENTS = 100
+_MAX_CHARACTERS = 100_000
+
 
 @dataclass(frozen=True, slots=True)
 class ActionContextQuery:
@@ -26,10 +31,14 @@ class ActionContextQuery:
     max_characters: int
 
     def __post_init__(self) -> None:
-        if self.surrounding_segments < 0:
-            raise ValueError("주변 발언 범위는 음수일 수 없습니다")
-        if min(self.max_segments, self.max_history, self.max_characters) < 1:
-            raise ValueError("읽기 한도는 양수여야 합니다")
+        if not 0 <= self.surrounding_segments <= _MAX_SURROUNDING_SEGMENTS:
+            raise ValueError("주변 발언 범위는 0~20이어야 합니다")
+        if self.max_history < 1:
+            raise ValueError("이력 한도는 양수여야 합니다")
+        if not (
+            1 <= self.max_segments <= _MAX_SEGMENTS and 1 <= self.max_characters <= _MAX_CHARACTERS
+        ):
+            raise ValueError("읽기 한도는 계약 상한 안의 양수여야 합니다")
 
 
 @dataclass(frozen=True, slots=True)
