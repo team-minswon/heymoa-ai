@@ -1,0 +1,89 @@
+<title>APP-544 전사 검색 히트 한 줄 렌더</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+  :root {
+    --paper: #f7f6f1; --ink: #22292d; --muted: #66706f; --line: #d8d4c8;
+    --accent: #1f6f78; --accent-soft: #e3eff0; --bad: #b3401a; --bad-soft: #f9e6df;
+    --ok: #2f7d4f; --ok-soft: #e2f0e6; --code-bg: #eeeae0;
+    color-scheme: light;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --paper: #16191b; --ink: #e6e3dc; --muted: #9aa3a2; --line: #33393c;
+      --accent: #6fbec6; --accent-soft: #1d3033; --bad: #e08a63; --bad-soft: #3a2118;
+      --ok: #6cc08a; --ok-soft: #1b3324; --code-bg: #24282a;
+      color-scheme: dark;
+    }
+  }
+  :root[data-theme="dark"] {
+    --paper: #16191b; --ink: #e6e3dc; --muted: #9aa3a2; --line: #33393c;
+    --accent: #6fbec6; --accent-soft: #1d3033; --bad: #e08a63; --bad-soft: #3a2118;
+    --ok: #6cc08a; --ok-soft: #1b3324; --code-bg: #24282a;
+    color-scheme: dark;
+  }
+  body {
+    margin: 0; background: var(--paper); color: var(--ink);
+    font-family: "Noto Sans KR", "Apple SD Gothic Neo", "Malgun Gothic", system-ui, sans-serif;
+    font-size: 15px; line-height: 1.65;
+  }
+  main { max-width: 76ch; margin: 0 auto; padding: 2.5rem 1.25rem 4rem; }
+  h1 { font-size: 1.7rem; font-weight: 700; line-height: 1.3; margin: 0 0 .25rem; text-wrap: balance; }
+  h2 { font-size: 1.15rem; font-weight: 700; margin: 2.4rem 0 .8rem; padding-top: 1.2rem; border-top: 1px solid var(--line); }
+  .eyebrow { color: var(--muted); font-size: .8rem; letter-spacing: .06em; text-transform: uppercase; margin-bottom: .6rem; }
+  .lede { color: var(--muted); margin: .4rem 0 0; }
+  code, pre { font-family: "IBM Plex Mono", ui-monospace, Menlo, monospace; }
+  code { font-size: .86em; background: var(--code-bg); padding: .08em .35em; border-radius: 3px; }
+  pre { margin: 0; padding: .9rem 1rem; background: var(--code-bg); border-radius: 6px; font-size: .84rem; line-height: 1.6; overflow-x: auto; }
+  pre code { background: none; padding: 0; font-size: inherit; }
+  .pair { display: grid; grid-template-columns: repeat(auto-fit, minmax(20rem, 1fr)); gap: 1rem; margin: 1rem 0; }
+  .pair figure { margin: 0; }
+  figcaption { font-size: .82rem; font-weight: 500; margin-bottom: .4rem; display: flex; align-items: center; gap: .5rem; }
+  .tag { display: inline-block; padding: .05em .55em; border-radius: 999px; font-size: .76rem; font-weight: 500; }
+  .tag.bad { background: var(--bad-soft); color: var(--bad); }
+  .tag.ok { background: var(--ok-soft); color: var(--ok); }
+  .orphan { color: var(--bad); }
+  .owner { color: var(--accent); font-weight: 500; }
+  table { border-collapse: collapse; width: 100%; font-size: .92rem; }
+  th, td { text-align: left; vertical-align: top; padding: .5rem .6rem; border-bottom: 1px solid var(--line); }
+  th { color: var(--muted); font-weight: 500; font-size: .82rem; }
+  .scroll { overflow-x: auto; }
+  ul { padding-left: 1.2rem; } li { margin: .3rem 0; }
+</style>
+<main>
+  <div class="eyebrow">heymoa-ai · APP-544 · fix/app-544/search-hit-one-line → dev</div>
+  <h1>전사 검색 히트 한 줄 렌더</h1>
+  <p class="lede">챗봇의 전사 검색 결과에서 히트 하나가 여러 줄로 퍼져 다음 회의의 히트와 한 덩어리로 읽히던 것을, 히트 하나를 한 줄로 접어 회의 경계가 늘 보이게 했습니다.</p>
+
+  <h2>모델이 보는 것</h2>
+  <div class="pair">
+    <figure>
+      <figcaption><span class="tag bad">전</span> 둘째 줄부터 노트 id 가 없습니다</figcaption>
+<pre><code>- <span class="owner">`NOTE_A`</span> [01:01] 민수: 결제 롤백 기준 정합시다
+<span class="orphan">영희: 4% 넘으면 되돌립니다</span>
+<span class="orphan">민수: 그러면 그렇게 갑니다</span>
+- <span class="owner">`NOTE_B`</span> [00:05] 철수: 결제 모듈은 다음 스프린트</code></pre>
+    </figure>
+    <figure>
+      <figcaption><span class="tag ok">후</span> 줄마다 자기 노트를 답니다</figcaption>
+<pre><code>- <span class="owner">`NOTE_A`</span> [01:01] 민수: 결제 롤백 기준 정합시다 영희: 4% 넘으면 되돌립니다 민수: 그러면 그렇게 갑니다
+- <span class="owner">`NOTE_B`</span> [00:05] 철수: 결제 모듈은 다음 스프린트</code></pre>
+    </figure>
+  </div>
+  <p>실시간 lane 은 발화를 개행으로 이어 저장하고 분석 lane 은 빈칸으로 잇습니다. 두 lane 이 한 표에 살아 검색이 둘을 가리지 않으므로, 저장은 그대로 두고 <strong>보이는 자리 한 곳</strong>에서 개행을 빈칸으로 접습니다. 분석 lane 조각과 같은 모양이 됩니다.</p>
+
+  <h2>바뀐 것</h2>
+  <div class="scroll"><table>
+    <tr><th>자리</th><th>전</th><th>후</th></tr>
+    <tr><td><code>infrastructure/rendering/transcripts.py::hits</code></td><td>본문을 그대로 f-string 에 넣음</td><td>줄바꿈과 연속 공백을 빈칸 하나로 접음</td></tr>
+    <tr><td><code>infrastructure/tools/catalog.py::clamp_result</code></td><td>행 단위 절단이 히트 중간을 자름</td><td>손대지 않음. 행 == 히트라 절단이 히트 단위가 됨</td></tr>
+    <tr><td>저장 (두 lane 의 이음 문자)</td><td colspan="2">손대지 않음. APP-538 의 몫</td></tr>
+  </table></div>
+
+  <h2>완료 기준</h2>
+  <div class="scroll"><table>
+    <tr><th>이슈의 기준</th><th>무엇으로 확인했나</th></tr>
+    <tr><td>여러 발화 덩어리가 다음 히트와 붙지 않는다</td><td>두 발화짜리 히트 뒤에 다른 노트 히트가 와도 결과가 두 줄인 테스트</td></tr>
+    <tr><td>모든 줄이 자기 회의를 달고 있다</td><td>결과 줄 수 == 히트 수이면 모든 줄이 <code>- `note_id`</code> 로 시작함</td></tr>
+    <tr><td>상한에 걸려도 주인 없는 조각이 없다</td><td>절단은 행 단위이고 행이 곧 히트이므로 따로 검사하지 않음</td></tr>
+  </table></div>
+</main>
