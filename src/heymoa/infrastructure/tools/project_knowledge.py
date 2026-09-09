@@ -131,11 +131,12 @@ def build_summary(deps: ToolDeps, limits: RenderingLimits) -> BaseTool:
     ) -> tuple[str, ToolResult]:
         """프로젝트 개념 요약을 읽습니다. 생성하지 않습니다. project 는 프로젝트 번호(P1)입니다. status 는 최신 생성 상태이고 result 는 마지막 성공 결과라 둘은 별개입니다. stale=true 면 이전 승인 기준의 요약입니다."""
         try:
-            reader, project_tsid = reader_for(
-                runtime.context, require_project(runtime.context, project)
-            )
+            context = runtime.context
+            project_id = require_project(context, project)
+            reader, project_tsid = reader_for(context, project_id)
             result = await knowledge.read_summary(reader, project_tsid, None)
-            return succeeded_with(render_summary(result, limits.tool_result_chars))
+            text = render_summary(result, project_id, limits.tool_result_chars, context.references)
+            return succeeded_with(text)
         except KnowledgeReadError as error:
             return failed_with(failure_text(error.code))
         except UnknownReferenceError:

@@ -3,12 +3,18 @@ import logging
 
 import pytest
 
+from heymoa.application.dto.knowledge_summary import (
+    KnowledgeStatement,
+    KnowledgeSummary,
+    KnowledgeSummaryResult,
+)
 from heymoa.application.dto.project_analysis.input import (
     ApprovedEvidence,
     ApprovedItem,
     ApprovedReference,
     ApprovedRelation,
 )
+from heymoa.application.dto.project_analysis.summary import ApprovedSource, DescriptionSource
 from heymoa.application.dto.project_knowledge import (
     KnowledgeEntries,
     KnowledgeItem,
@@ -26,6 +32,7 @@ from heymoa.infrastructure.rendering.project_knowledge import (
     index_unavailable,
     render_item,
     render_items,
+    render_summary,
 )
 from tests.factories.notes import brief, workspace
 
@@ -187,3 +194,40 @@ def test_예산_안에_다_실으면_잘림을_남기지_않는다(caplog: pytes
     _items(result, 10000)
 
     assert "승인 지식 렌더 잘림" not in caplog.text
+
+
+def test_요약의_승인_출처도_번호를_받아_상세로_이어진다() -> None:
+    """요약이 인용한 항목이 사전 색인에 없어도 상세 도구가 받는 K 번호로 나가야 합니다."""
+    approved = ApprovedSource(ApprovedReference(Tsid(9), 2), (Tsid(21),))
+    summary = KnowledgeSummary(
+        Tsid(100),
+        2,
+        4,
+        "SUCCEEDED",
+        None,
+        KnowledgeSummaryResult(
+            Tsid(1),
+            Tsid(2),
+            Tsid(3),
+            "input-version",
+            1,
+            3,
+            "승인본 기준",
+            (
+                KnowledgeStatement(
+                    "PURPOSE_SCOPE", "목적", "설명", (approved, DescriptionSource(1))
+                ),
+            ),
+        ),
+        True,
+    )
+    references = ChatReferences()
+
+    body = json.loads(render_summary(summary, PROJECT, 10000, references))
+    sources = body["result"]["statements"][0]["sources"]
+
+    assert (sources[0]["item"], sources[1], references.items.item_at("K1")) == (
+        "K1",
+        {"type": "DESCRIPTION", "revision": 1},
+        KnowledgeHandle(PROJECT, 3, ApprovedReference(Tsid(9), 2)),
+    )

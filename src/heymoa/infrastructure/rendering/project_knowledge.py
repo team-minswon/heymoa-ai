@@ -6,7 +6,6 @@
 
 import json
 from collections.abc import Callable
-from dataclasses import asdict
 
 from heymoa.application.dto.knowledge_summary import KnowledgeSummary
 from heymoa.application.dto.project_analysis.input import (
@@ -15,6 +14,7 @@ from heymoa.application.dto.project_analysis.input import (
     ApprovedReference,
     ApprovedRelation,
 )
+from heymoa.application.dto.project_analysis.summary import ApprovedSource, DescriptionSource
 from heymoa.application.dto.project_knowledge import (
     KnowledgeEntries,
     KnowledgeItem,
@@ -130,11 +130,67 @@ def render_item(
             evidence -= 1
 
 
-def render_summary(value: KnowledgeSummary, limit: int) -> str:
-    text = _json(asdict(value))
+def render_summary(
+    value: KnowledgeSummary, project_id: str, limit: int, references: ChatReferences
+) -> str:
+    """개념 요약입니다. 출처의 승인 항목도 번호를 받아 상세·탐색 도구로 이어집니다.
+
+    요약이 만들어진 승인 버전으로 번호를 매깁니다 — 출처의 revision 이 그 버전의 것이라
+    현재 버전으로 읽으면 다른 revision 을 가리킬 수 있습니다. stale 이면 모델이 이력으로 씁니다.
+    """
+    result = value.result
+    body = {
+        "status": value.status,
+        "stale": value.stale,
+        "description_revision": value.description_revision,
+        "approval_version": value.approval_version,
+        "generation": None
+        if value.generation is None
+        else {
+            "description_revision": value.generation.description_revision,
+            "approval_version": value.generation.approval_version,
+            "error": value.generation.error,
+            "unavailable_reason": value.generation.unavailable_reason,
+        },
+        "result": None
+        if result is None
+        else {
+            "description_revision": result.description_revision,
+            "approval_version": result.approval_version,
+            "criteria": result.criteria,
+            "statements": [
+                {
+                    "section": statement.section,
+                    "title": statement.title,
+                    "explanation": statement.explanation,
+                    "sources": [
+                        _source(source, project_id, result.approval_version, references)
+                        for source in statement.sources
+                    ],
+                }
+                for statement in result.statements
+            ],
+        },
+    }
+    text = _json(body)
     if len(text) > limit:
         raise KnowledgeReadError(KnowledgeReadFailure.SUMMARY_TOO_LARGE)
     return text
+
+
+def _source(
+    source: DescriptionSource | ApprovedSource,
+    project_id: str,
+    approval_version: int,
+    references: ChatReferences,
+) -> dict[str, object]:
+    if isinstance(source, DescriptionSource):
+        return {"type": "DESCRIPTION", "revision": source.revision}
+    return {
+        "type": "APPROVED",
+        "item": _label(source.item, project_id, approval_version, references),
+        "evidence": [references.evidence.label_of(each) for each in source.evidence],
+    }
 
 
 def render_unit(
