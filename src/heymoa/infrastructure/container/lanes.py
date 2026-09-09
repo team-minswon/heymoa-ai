@@ -6,6 +6,7 @@ from sqlalchemy.ext.asyncio import AsyncEngine
 
 from heymoa.application.identifiers.tsid import new_tsid
 from heymoa.application.interfaces.live.classifier import ContextClassifier
+from heymoa.application.interfaces.locking import SingleFlight
 from heymoa.application.interfaces.transcript_search import TranscriptSearch
 from heymoa.application.policies.runtime import DatabasePolicy, LiveLanePolicy
 from heymoa.application.services.chat_message import ChatMessageService
@@ -33,11 +34,13 @@ from heymoa.infrastructure.llm.prompts import (
 )
 from heymoa.infrastructure.llm.registry import ModelRegistry
 from heymoa.infrastructure.llm.tokenizer import TiktokenCodec
+from heymoa.infrastructure.observability.analysis_capacity import AnalysisCapacityObserver
 from heymoa.infrastructure.observability.live_dispatch import LiveDispatchObserver
 from heymoa.infrastructure.observability.project_analysis import ProjectAnalysisObserver
 from heymoa.infrastructure.observability.proposal_changes import ProposalChangeObserver
 from heymoa.infrastructure.persistence.analysis_archive import PgAnalysisArchive
 from heymoa.infrastructure.persistence.engine import create_session_factory
+from heymoa.infrastructure.persistence.limited_lock import LimitedSingleFlight
 from heymoa.infrastructure.persistence.live import PgLiveProgressRepository
 from heymoa.infrastructure.persistence.live.analysis_progress import PgMeetingAnalysisProgress
 from heymoa.infrastructure.persistence.live.feed import PgLiveFeedProgress
@@ -68,6 +71,7 @@ from heymoa.infrastructure.workers.proposal_changes import ProposalChangeWorker
 
 __all__ = [
     "build_analysis",
+    "build_analysis_running",
     "build_chat",
     "build_meeting_analysis",
     "build_project_analysis",
@@ -216,11 +220,12 @@ def build_meeting_analysis(
     models: ModelRegistry,
     prompts: PromptSource,
     tracing: observability.Callbacks,
+    running: SingleFlight | None = None,
 ) -> MeetingExecution:
     sessions = create_session_factory(engine)
     return MeetingExecution(
         PgMeetingRuns(sessions),
-        PgSingleFlight(engine),
+        running if running is not None else build_analysis_running(engine, policies.database),
         MeetingGeneration(
             MeetingReadinessCheck(PgMeetingAnalysisProgress(sessions)),
             LangChainMeetingGenerator(policies.meeting_analysis, models, prompts, tracing),
@@ -239,11 +244,12 @@ def build_project_analysis(
     models: ModelRegistry,
     prompts: PromptSource,
     tracing: observability.Callbacks,
+    running: SingleFlight | None = None,
 ) -> ProjectExecution:
     sessions = create_session_factory(engine)
     return ProjectExecution(
         PgProjectRuns(sessions),
-        PgSingleFlight(engine),
+        running if running is not None else build_analysis_running(engine, policies.database),
         ProjectGeneration(
             MeetingReadinessCheck(PgMeetingAnalysisProgress(sessions)),
             LangChainProjectGenerator(policies.project_analysis, models, prompts, tracing),
@@ -252,4 +258,14 @@ def build_project_analysis(
         identifier_factory=new_tsid,
         input_version_factory=project_input_version,
         report_stage=ProjectAnalysisObserver().report_stage,
+    )
+
+
+def build_analysis_running(engine: AsyncEngine, pool: DatabasePolicy) -> SingleFlight:
+    if pool.capacity < 2:
+        raise ValueError("분석 잠금과 상태 저장에는 DB 연결이 최소 두 개 필요합니다")
+    return LimitedSingleFlight(
+        PgSingleFlight(engine),
+        max(1, pool.capacity // pool.analysis_pool_share),
+        AnalysisCapacityObserver().report_claim,
     )

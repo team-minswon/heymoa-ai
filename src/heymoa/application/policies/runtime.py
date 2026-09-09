@@ -26,6 +26,9 @@ class DatabasePolicy(BaseModel):
     쓰기가 하나 더. 나머지가 채팅·분석 몫으로 남습니다.
     """
 
+    analysis_pool_share: int = Field(default=3, ge=2)
+    """회의·프로젝트 분석이 함께 점유할 잠금 연결 몫의 역수입니다."""
+
     @property
     def capacity(self) -> int:
         """한 프로세스가 동시에 쥘 수 있는 커넥션 수입니다.

@@ -47,6 +47,7 @@ from heymoa.infrastructure.container.adapters import (
 from heymoa.infrastructure.container.config import Settings
 from heymoa.infrastructure.container.lanes import (
     build_analysis,
+    build_analysis_running,
     build_chat,
     build_meeting_analysis,
     build_project_analysis,
@@ -245,11 +246,16 @@ def _assemble(
     index = build_index(settings, policies, engine)
     # 하나를 만들어 둘에 같이 넘깁니다. Langfuse 연결이 한 벌이어야 합니다.
     tracing = observability.build_callback_factory(settings.observability)
+    analysis_running = build_analysis_running(engine, policies.database)
     return Container(
         settings=settings,
         analyze=build_analysis(settings, policies, engine, server, models, prompts, index, tracing),
-        meeting_analysis=build_meeting_analysis(policies, engine, server, models, prompts, tracing),
-        project_analysis=build_project_analysis(policies, engine, server, models, prompts, tracing),
+        meeting_analysis=build_meeting_analysis(
+            policies, engine, server, models, prompts, tracing, analysis_running
+        ),
+        project_analysis=build_project_analysis(
+            policies, engine, server, models, prompts, tracing, analysis_running
+        ),
         chat=build_chat(
             settings, policies, engine, server, models, prompts, search, checkpointer, tracing
         ),
