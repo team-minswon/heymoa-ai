@@ -2,7 +2,6 @@ import asyncio
 from dataclasses import replace
 
 import pytest
-from tests.unit.application.project_analysis import test_references as references
 
 from heymoa.application.dto.meeting_analysis.input import MeetingInput
 from heymoa.application.dto.meeting_analysis.result import RegionFailure
@@ -19,6 +18,7 @@ from heymoa.application.identifiers.tsid import Tsid
 from heymoa.application.policies.callback import CallbackTarget
 from heymoa.application.policies.project_analysis import ProjectInputTooLargeError
 from heymoa.application.services.project_generation import ProjectGeneration
+from tests.unit.application.project_analysis import test_references as references
 
 meeting = references.meeting
 snapshot = references.snapshot
