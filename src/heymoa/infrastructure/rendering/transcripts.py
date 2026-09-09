@@ -12,13 +12,21 @@ NOTHING_FOUND = "찾은 것이 없습니다. 다른 말로 다시 찾아보거�
 
 
 def hits(found: list[RetrievedHit]) -> str:
-    """`note_id`를 같이 씁니다. 모델이 그 값으로 노트를 통째로 읽을 수 있어야 합니다."""
+    """`note_id`를 같이 씁니다. 모델이 그 값으로 노트를 통째로 읽을 수 있어야 합니다.
+
+    히트 하나가 한 줄입니다. 본문에 줄바꿈이 있으면 빈칸으로 접습니다 -- 둘째 줄부터는
+    노트 id 가 없어 다음 히트와 한 덩어리로 읽히고, 행 단위 절단이 히트 중간을 자릅니다.
+    """
     if not found:
         return NOTHING_FOUND
     return "\n".join(
-        f"- `{retrieved.hit.note_id}` [{_stamp(retrieved.hit.start_ms)}] {retrieved.hit.text}"
+        f"- `{retrieved.hit.note_id}` [{_stamp(retrieved.hit.start_ms)}] {_one_line(retrieved.hit.text)}"
         for retrieved in found
     )
+
+
+def _one_line(text: str) -> str:
+    return " ".join(text.split())
 
 
 def _stamp(start_ms: int) -> str:
