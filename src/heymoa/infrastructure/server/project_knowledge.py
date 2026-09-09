@@ -116,6 +116,8 @@ class HttpProjectKnowledge:
                 headers={INTERNAL_TOKEN_HEADER: self._token},
                 follow_redirects=False,
             )
+            if response.status_code >= 500:
+                raise KnowledgeReadError("UNAVAILABLE")
             if response.status_code in (401, 403):
                 raise KnowledgeReadError("ACCESS_DENIED")
             if response.status_code != 200:
@@ -188,5 +190,4 @@ def _failure_code(response: httpx.Response) -> str:
     return {
         (409, "PROJECT_KNOWLEDGE_CONFLICT"): "CONFLICT",
         (404, "NOT_FOUND"): "NOT_FOUND",
-        (503, "PROJECT_KNOWLEDGE_UNAVAILABLE"): "UNAVAILABLE",
     }.get((response.status_code, code), "INVALID_RESPONSE")

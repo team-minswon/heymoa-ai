@@ -174,3 +174,7 @@ HTTP 성공 후 참조/버전 번역까지 성공한 경우만 조회 성공이�
 ### DB 환경설정과 적용값 확인
 
 사용자 승인에 따라 풀 크기·대여 대기·checkpoint keepalive/TCP timeout을 기존 DatabaseSettings로 이동한다. 일반 풀 5+10, checkpoint 최소/최대 4, 대기 30초와 기존 네트워크 기본값을 유지한다. DatabasePolicy에는 배분 비율만 남기고 container가 최종 환경설정의 capacity를 실시간/분석 조립에 전달한다. 합산 예산 검증은 추가하지 않는다. engine/checkpoint factory, 조립, 두 YAML, .env.example 및 기존 테스트 호출부를 함께 수정한다. 기동 로그는 URL/자격 증명 없이 허용한 설정 필드만 기록한다. 환경변수→실제 풀 및 동시 실행 제한의 연결, PG 수명/트랜잭션, 관련 route를 검증하며 전체 테스트는 매 커밋 반복하지 않는다.
+
+### 승인 지식 조회의 HTTP 장애 분류
+
+503 text 응답이 `HttpProjectKnowledge.read_items`에서 INVALID_RESPONSE로 분류되는 것을 실제 HTTP 대역으로 재현했다. 기존 실시간 read_success와 같은 순서로 5xx는 본문 파싱 전에 UNAVAILABLE로 분류한다. 성공 200의 잘못된 본문은 INVALID_RESPONSE, 인증 401/403과 계약상 404/409 분류는 유지한다. 자동 재시도·새 worker·정상 빈 응답은 추가하지 않는다. project_knowledge.py의 상태 분기와 중복 503 코드 표를 정리하고 기존 adapter/observer/도구 테스트로 목록·상세·요약의 전달과 오류 라벨을 검증한다.
