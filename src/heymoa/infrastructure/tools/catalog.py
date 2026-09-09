@@ -11,6 +11,7 @@ from typing import Any
 from langchain_core.tools import BaseTool
 
 from heymoa.application.dto.turn_events import ToolTarget
+from heymoa.application.interfaces.project_knowledge import ProjectKnowledge
 from heymoa.application.interfaces.transcript_search import TranscriptSearch
 from heymoa.infrastructure.external.http import Transport
 from heymoa.infrastructure.tools.spec import ToolSpec
@@ -30,6 +31,8 @@ class ToolDeps:
     search: TranscriptSearch
     external: Transport
     """외부 provider 호출을 낼 자리입니다. 테스트가 transport를 갈아끼웁니다."""
+
+    knowledge: ProjectKnowledge | None = None
 
 
 class ToolCatalog:

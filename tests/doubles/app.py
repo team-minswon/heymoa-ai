@@ -42,6 +42,7 @@ def app_with(
     analyze: Any = None,
     chat: Any = None,
     meeting_analysis: Any = None,
+    project_analysis: Any = None,
     turns: TurnRuns | None = None,
     origins: tuple[str, ...] = (SERVER_ORIGIN,),
 ) -> FastAPI:
@@ -54,6 +55,7 @@ def app_with(
         analyze=analyze or Analyze(),  # type: ignore[arg-type]
         chat=chat,
         meeting_analysis=meeting_analysis,
+        project_analysis=project_analysis,
         callback_origins=TrustedOrigins.of(origins, TOKEN),
         turns=turns or TurnRuns(Stream(), entry_of),
     )

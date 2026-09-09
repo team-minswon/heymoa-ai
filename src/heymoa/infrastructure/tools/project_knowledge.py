@@ -1,0 +1,160 @@
+from langchain.tools import ToolRuntime, tool
+from langchain_core.tools import BaseTool
+
+from heymoa.application.dto.project_knowledge import (
+    KnowledgeItemRead,
+    KnowledgeItemsRead,
+    KnowledgePage,
+    KnowledgeReader,
+    KnowledgeReadError,
+)
+from heymoa.application.identifiers.tsid import Tsid, parse_tsid
+from heymoa.application.interfaces.project_knowledge import ProjectKnowledge
+from heymoa.application.policies.chat import RenderingLimits
+from heymoa.infrastructure.rendering.project_knowledge import (
+    render_item,
+    render_items,
+    render_summary,
+)
+from heymoa.infrastructure.runtime import AgentContext
+from heymoa.infrastructure.tools.catalog import ToolDeps
+from heymoa.infrastructure.tools.result import ToolResult, failed_with, succeeded_with
+from heymoa.infrastructure.tools.spec import ToolSpec
+
+
+def build_list(deps: ToolDeps, budget: int) -> BaseTool:
+    knowledge = _knowledge(deps)
+
+    @tool("project_knowledge_list", response_format="content_and_artifact")
+    async def read_items(
+        project_id: str,
+        runtime: ToolRuntime[AgentContext],
+        approval_version: int | None = None,
+        after_item_id: str | None = None,
+        limit: int = 50,
+    ) -> tuple[str, ToolResult]:
+        """선택 프로젝트의 현재 승인 항목을 읽습니다. 후속 페이지에는 반환된 approval_version과 next_after_id를 사용합니다."""
+        try:
+            reader, project = _reader(runtime.context, project_id)
+            query = KnowledgeItemsRead(project, approval_version, _page(after_item_id, limit))
+            result = await knowledge.read_items(reader, query)
+            return succeeded_with(render_items(result, budget))
+        except KnowledgeReadError as error:
+            return failed_with(error.code)
+        except ValueError:
+            return failed_with("INVALID_REQUEST")
+
+    return read_items
+
+
+def build_detail(deps: ToolDeps, budget: int) -> BaseTool:
+    knowledge = _knowledge(deps)
+
+    @tool("project_knowledge_detail", response_format="content_and_artifact")
+    async def read_item(
+        project_id: str,
+        item_id: str,
+        runtime: ToolRuntime[AgentContext],
+        approval_version: int | None = None,
+        after_relation_id: str | None = None,
+        after_evidence_id: str | None = None,
+        relation_limit: int = 50,
+        evidence_limit: int = 50,
+    ) -> tuple[str, ToolResult]:
+        """승인 항목과 직접 관계·전사 근거를 읽습니다. 관계와 근거는 독립 페이지이며 한쪽 limit=0은 생략입니다. 이력의 current=false를 현재 사실로 쓰지 마세요."""
+        try:
+            reader, project = _reader(runtime.context, project_id)
+            query = KnowledgeItemRead(
+                project,
+                parse_tsid(item_id),
+                approval_version,
+                _optional_page(after_relation_id, relation_limit),
+                _optional_page(after_evidence_id, evidence_limit),
+            )
+            result = await knowledge.read_item(reader, query)
+            return succeeded_with(render_item(result, budget))
+        except KnowledgeReadError as error:
+            return failed_with(error.code)
+        except ValueError:
+            return failed_with("INVALID_REQUEST")
+
+    return read_item
+
+
+def build_summary(deps: ToolDeps, budget: int) -> BaseTool:
+    knowledge = _knowledge(deps)
+
+    @tool("project_knowledge_summary", response_format="content_and_artifact")
+    async def read_summary(
+        project_id: str, runtime: ToolRuntime[AgentContext], approval_version: int | None = None
+    ) -> tuple[str, ToolResult]:
+        """프로젝트 개념 요약을 읽습니다. 생성하지 않습니다. 최신 상태와 마지막 성공은 별개이며 stale=true인 요약은 현재 기준이 아닙니다."""
+        try:
+            reader, project = _reader(runtime.context, project_id)
+            result = await knowledge.read_summary(reader, project, approval_version)
+            return succeeded_with(render_summary(result, budget))
+        except KnowledgeReadError as error:
+            return failed_with(error.code)
+        except ValueError:
+            return failed_with("INVALID_REQUEST")
+
+    return read_summary
+
+
+def _reader(context: AgentContext, project_id: str) -> tuple[KnowledgeReader, Tsid]:
+    if project_id not in context.turn.project_ids:
+        raise KnowledgeReadError("PROJECT_NOT_SELECTED")
+    return KnowledgeReader(
+        parse_tsid(context.turn.workspace_id), parse_tsid(context.turn.requested_by)
+    ), parse_tsid(project_id)
+
+
+def _knowledge(deps: ToolDeps) -> ProjectKnowledge:
+    if deps.knowledge is None:
+        raise ValueError("프로젝트 지식 도구에는 조회 제공자가 필요합니다")
+    return deps.knowledge
+
+
+def _page(after: str | None, limit: int) -> KnowledgePage:
+    return KnowledgePage(parse_tsid(after) if after is not None else None, limit)
+
+
+def _optional_page(after: str | None, limit: int) -> KnowledgePage | None:
+    if limit == 0:
+        if after is not None:
+            raise ValueError("생략한 페이지의 이어 읽기 위치는 사용할 수 없습니다")
+        return None
+    return _page(after, limit)
+
+
+def tool_specs(limits: RenderingLimits) -> tuple[ToolSpec, ...]:
+    budget = limits.tool_result_chars
+    return (
+        ToolSpec(
+            "project.knowledge_list",
+            "project.knowledge",
+            "read",
+            None,
+            lambda deps: build_list(deps, budget),
+            budget,
+            summarize=lambda _: "프로젝트 승인 항목 읽기",
+        ),
+        ToolSpec(
+            "project.knowledge_detail",
+            "project.knowledge",
+            "read",
+            None,
+            lambda deps: build_detail(deps, budget),
+            budget,
+            summarize=lambda _: "승인 관계와 근거 읽기",
+        ),
+        ToolSpec(
+            "project.knowledge_summary",
+            "project.knowledge",
+            "read",
+            None,
+            lambda deps: build_summary(deps, budget),
+            budget,
+            summarize=lambda _: "프로젝트 개념 요약 읽기",
+        ),
+    )

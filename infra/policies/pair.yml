@@ -12,10 +12,9 @@ gateway:
     timeout_seconds: 20
 
 database:
-  pool_size: 5
-  max_overflow: 10
   # 실시간 lane 이 가져갈 몫의 역수입니다. 조립이 이 몫으로 동시 실행 상한을 자릅니다.
   live_pool_share: 3
+  analysis_pool_share: 3
 
 live:
   # **일부러 풀 몫보다 큽니다.** 조립이 커넥션 풀에 맞춰 자르는지를 짝이 여기서 봅니다.
@@ -55,5 +54,6 @@ policies:
   chat: profiles.yml
   analysis: sections.yml
   meeting_analysis: meeting-analysis.yml
+  project_analysis: project-analysis.yml
   live: live.yml
   prompts: prompts.yml

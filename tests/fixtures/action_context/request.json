@@ -1,0 +1,12 @@
+{
+  "method" : "GET",
+  "path" : "/internal/v1/notes/0RJD3PQ8G2C0G/review-items/0RJD3PQAY2G7G/action-context",
+  "query" : {
+    "workspaceId" : "0RJD3PQ7R2C3N",
+    "projectId" : "0RJD3PQ8C2C7T",
+    "requestedBy" : "0RJD3PQ802C1M",
+    "revision" : "2"
+  },
+  "rawQuery" : "workspaceId=0RJD3PQ7R2C3N&projectId=0RJD3PQ8C2C7T&requestedBy=0RJD3PQ802C1M&revision=2",
+  "status" : 200
+}

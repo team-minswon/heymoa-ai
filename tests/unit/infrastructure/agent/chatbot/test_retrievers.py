@@ -70,3 +70,11 @@ async def test_프로젝트_범위는_목록을_좁힌다() -> None:
 def test_근거_방식마다_리트리버가_하나씩_있다() -> None:
     """**profile이 `context:` 한 줄로 고릅니다.** 짝이 없으면 그 역할의 첫 요청에서 `KeyError`입니다."""
     assert all(build_retriever(kind, RENDERING.summary_chars) is not None for kind in ContextKind)
+
+
+async def test_회의록이_없는_선택_프로젝트도_지식_조회_ID를_제공합니다() -> None:
+    sources = Sources(notes=workspace())
+    block = await build_retriever(ContextKind.SCOPED, RENDERING.summary_chars).build_block(
+        _context(sources, project_ids=(PROJECT_ID,))
+    )
+    assert "선택 프로젝트: " + PROJECT_ID in block
