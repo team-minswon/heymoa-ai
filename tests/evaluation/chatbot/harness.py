@@ -31,6 +31,7 @@ from heymoa.application.interfaces.transcript_search import (
     TranscriptSearch,
 )
 from heymoa.application.policies.retrieval import RetrievalChannel
+from heymoa.application.services.knowledge_graph import GraphRetriever
 from heymoa.application.services.turn_context import TurnScopedContexts
 from heymoa.domain.entities.chat import ChatTurn
 from heymoa.domain.value_objects.approval import ApprovalDecision
@@ -42,6 +43,7 @@ from heymoa.infrastructure.llm.prompts import LangfusePrompts, PromptSource, Sta
 from heymoa.infrastructure.llm.registry import ModelRegistry
 from heymoa.infrastructure.policies.loading import load_policies
 from heymoa.infrastructure.server.context_source import HttpContextSource
+from heymoa.infrastructure.server.knowledge_graph import HttpKnowledgeGraph
 from heymoa.infrastructure.server.project_knowledge import HttpProjectKnowledge
 from heymoa.infrastructure.tools import default_catalog
 from heymoa.infrastructure.tools.catalog import ToolDeps
@@ -301,6 +303,9 @@ async def run_case(case: ChatCase, settings: Settings) -> list[TurnRun]:
         default_catalog(RENDERING),
         ToolDeps(
             knowledge=HttpProjectKnowledge(client, "eval"),
+            graph=GraphRetriever(
+                HttpKnowledgeGraph(client, "eval"), load_policies().knowledge_graph
+            ),
             search=FakeSearch(case.search_hits),
             external=external_transport(provider_transport(case)),
         ),

@@ -15,6 +15,7 @@ from langgraph.checkpoint.postgres.aio import AsyncPostgresSaver
 
 from heymoa.application.policies.callback import TrustedOrigins
 from heymoa.application.services.chat_message import ChatMessageService
+from heymoa.application.services.knowledge_graph import GraphRetriever
 from heymoa.application.services.transcript_analysis import TranscriptAnalysisService
 from heymoa.application.services.transcript_indexing import TranscriptIndexingService
 from heymoa.application.services.turn_context import TurnScopedContexts
@@ -45,6 +46,7 @@ from heymoa.infrastructure.persistence.turn_stream import ValkeyTurnStream
 from heymoa.infrastructure.policies.loading import load_policies
 from heymoa.infrastructure.server import INTERNAL_TOKEN_HEADER
 from heymoa.infrastructure.server.context_source import HttpContextSource
+from heymoa.infrastructure.server.knowledge_graph import HttpKnowledgeGraph
 from heymoa.infrastructure.server.notifier import HttpAnalysisNotifier
 from heymoa.infrastructure.server.project_knowledge import HttpProjectKnowledge
 from heymoa.infrastructure.tools import default_catalog
@@ -190,6 +192,9 @@ def _services(
             search=search,
             external=transport(external),
             knowledge=HttpProjectKnowledge(client, TOKEN),
+            graph=GraphRetriever(
+                HttpKnowledgeGraph(client, TOKEN), load_policies().knowledge_graph
+            ),
         ),
         TurnScopedContexts(HttpContextSource(client, TOKEN)),
         checkpointer,

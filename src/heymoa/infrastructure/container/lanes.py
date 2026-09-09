@@ -10,6 +10,7 @@ from heymoa.application.interfaces.locking import SingleFlight
 from heymoa.application.interfaces.transcript_search import TranscriptSearch
 from heymoa.application.policies.runtime import DatabasePolicy, LiveLanePolicy
 from heymoa.application.services.chat_message import ChatMessageService
+from heymoa.application.services.knowledge_graph import GraphRetriever
 from heymoa.application.services.limited_single_flight import LimitedSingleFlight
 from heymoa.application.services.live_dispatch import LiveDispatchService
 from heymoa.application.services.meeting_execution import MeetingExecution
@@ -61,6 +62,7 @@ from heymoa.infrastructure.persistence.search import (
 from heymoa.infrastructure.policies.loading import Policies
 from heymoa.infrastructure.server.apply_request import JsonApplyRequestWriter
 from heymoa.infrastructure.server.context_source import HttpContextSource
+from heymoa.infrastructure.server.knowledge_graph import HttpKnowledgeGraph
 from heymoa.infrastructure.server.live_client import HttpLiveClient
 from heymoa.infrastructure.server.meeting_notifier import HttpMeetingResultNotifier
 from heymoa.infrastructure.server.notifier import HttpAnalysisNotifier
@@ -161,6 +163,10 @@ def build_chat(
             knowledge=MeasuredProjectKnowledge(
                 HttpProjectKnowledge(server, settings.server.internal_token.get_secret_value()),
                 KnowledgeReadObserver(),
+            ),
+            graph=GraphRetriever(
+                HttpKnowledgeGraph(server, settings.server.internal_token.get_secret_value()),
+                policies.knowledge_graph,
             ),
         ),
         TurnScopedContexts(

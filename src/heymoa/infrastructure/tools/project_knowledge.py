@@ -23,6 +23,7 @@ from heymoa.infrastructure.tools.result import ToolResult, failed_with, succeede
 from heymoa.infrastructure.tools.spec import ToolSpec
 
 __all__ = [
+    "INVALID_REQUEST",
     "build_detail",
     "build_list",
     "build_summary",
@@ -118,6 +119,7 @@ INVALID_REQUEST = (
 _FAILURE_TEXT = {
     KnowledgeReadFailure.ACCESS_DENIED: "이 프로젝트의 승인 지식을 읽을 권한이 없습니다.",
     KnowledgeReadFailure.CONFLICT: "승인 버전이 바뀌었습니다. 이전 페이지를 버리고 새 승인 버전으로 처음부터 읽으세요.",
+    KnowledgeReadFailure.GRAPH_TOO_LARGE: "탐색 결과가 너무 큽니다. depth 나 시작 항목을 줄여 다시 읽으세요.",
     KnowledgeReadFailure.INPUT_TOO_LARGE: "요청이 서버 상한을 넘었습니다. 범위를 줄여 다시 읽으세요.",
     KnowledgeReadFailure.INVALID_RESPONSE: "서버 응답이 계약과 달라 읽지 못했습니다.",
     KnowledgeReadFailure.ITEM_TOO_LARGE: "결과가 너무 큽니다. limit 을 줄여 다시 읽으세요.",

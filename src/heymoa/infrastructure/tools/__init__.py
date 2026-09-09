@@ -1,5 +1,12 @@
 from heymoa.application.policies.chat import RenderingLimits
-from heymoa.infrastructure.tools import github, linear, notes, project_knowledge, transcripts
+from heymoa.infrastructure.tools import (
+    github,
+    knowledge_graph,
+    linear,
+    notes,
+    project_knowledge,
+    transcripts,
+)
 from heymoa.infrastructure.tools.catalog import ToolCatalog
 
 __all__ = ["default_catalog"]
@@ -11,6 +18,7 @@ def default_catalog(limits: RenderingLimits) -> ToolCatalog:
         (
             *notes.tool_specs(limits),
             *project_knowledge.tool_specs(limits),
+            *knowledge_graph.tool_specs(limits),
             *transcripts.tool_specs(limits),
             *linear.tool_specs(limits),
             *github.tool_specs(limits),
