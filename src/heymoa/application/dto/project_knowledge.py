@@ -1,5 +1,10 @@
 from dataclasses import dataclass
 
+from heymoa.application.dto.project_analysis.input import (
+    ApprovedEvidence,
+    ApprovedItem,
+    ApprovedRelation,
+)
 from heymoa.application.identifiers.tsid import Tsid
 
 # APP-462의 한 번 읽기 계약 상한입니다.
@@ -43,3 +48,42 @@ def _require_version(version: int | None, pages: tuple[KnowledgePage | None, ...
         raise ValueError("승인 버전은 음수일 수 없습니다")
     if version is None and any(page is not None and page.after is not None for page in pages):
         raise ValueError("지식 이어 읽기에는 최초 승인 버전이 필요합니다")
+
+
+@dataclass(frozen=True, slots=True)
+class KnowledgeReader:
+    workspace_id: Tsid
+    requested_by: Tsid
+
+
+@dataclass(frozen=True, slots=True)
+class KnowledgeRelation:
+    relation: ApprovedRelation
+    current: bool
+
+
+@dataclass(frozen=True, slots=True)
+class KnowledgeEntries[T]:
+    items: tuple[T, ...]
+    more: bool
+    after: Tsid | None
+
+
+@dataclass(frozen=True, slots=True)
+class KnowledgeItems:
+    approval_version: int
+    page: KnowledgeEntries[ApprovedItem]
+
+
+@dataclass(frozen=True, slots=True)
+class KnowledgeItem:
+    approval_version: int
+    item: ApprovedItem
+    relations: KnowledgeEntries[KnowledgeRelation] | None
+    evidence: KnowledgeEntries[ApprovedEvidence] | None
+
+
+class KnowledgeReadError(Exception):
+    def __init__(self, code: str) -> None:
+        self.code = code
+        super().__init__(code)
