@@ -56,6 +56,7 @@ from heymoa.infrastructure.server.context_source import HttpContextSource
 from heymoa.infrastructure.server.live_client import HttpLiveClient
 from heymoa.infrastructure.server.meeting_notifier import HttpMeetingResultNotifier
 from heymoa.infrastructure.server.notifier import HttpAnalysisNotifier
+from heymoa.infrastructure.server.project_knowledge import HttpProjectKnowledge
 from heymoa.infrastructure.server.project_notifier import HttpProjectResultNotifier
 from heymoa.infrastructure.server.proposal_changes import HttpProposalChangeFeed
 from heymoa.infrastructure.server.schemas.callback import require_publishable_sections
@@ -143,7 +144,13 @@ def build_chat(
         models,
         prompts,
         default_catalog(policies.chat.limits.rendering),
-        ToolDeps(search=search, external=Transport(policies.tools.http_timeout_seconds)),
+        ToolDeps(
+            search=search,
+            external=Transport(policies.tools.http_timeout_seconds),
+            knowledge=HttpProjectKnowledge(
+                server, settings.server.internal_token.get_secret_value()
+            ),
+        ),
         TurnScopedContexts(
             HttpContextSource(server, settings.server.internal_token.get_secret_value())
         ),

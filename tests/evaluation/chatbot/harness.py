@@ -42,6 +42,7 @@ from heymoa.infrastructure.llm.prompts import LangfusePrompts, PromptSource, Sta
 from heymoa.infrastructure.llm.registry import ModelRegistry
 from heymoa.infrastructure.policies.loading import load_policies
 from heymoa.infrastructure.server.context_source import HttpContextSource
+from heymoa.infrastructure.server.project_knowledge import HttpProjectKnowledge
 from heymoa.infrastructure.tools import default_catalog
 from heymoa.infrastructure.tools.catalog import ToolDeps
 from tests.evaluation.chatbot.evidence import evidence
@@ -299,6 +300,7 @@ async def run_case(case: ChatCase, settings: Settings) -> list[TurnRun]:
         build_prompts(settings),
         default_catalog(RENDERING),
         ToolDeps(
+            knowledge=HttpProjectKnowledge(client, "eval"),
             search=FakeSearch(case.search_hits),
             external=external_transport(provider_transport(case)),
         ),

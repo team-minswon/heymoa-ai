@@ -42,6 +42,7 @@ from heymoa.infrastructure.policies.loading import load_policies
 from heymoa.infrastructure.server import INTERNAL_TOKEN_HEADER
 from heymoa.infrastructure.server.context_source import HttpContextSource
 from heymoa.infrastructure.server.notifier import HttpAnalysisNotifier
+from heymoa.infrastructure.server.project_knowledge import HttpProjectKnowledge
 from heymoa.infrastructure.tools import default_catalog
 from heymoa.infrastructure.tools.catalog import ToolDeps
 from heymoa.presentation.app import create_app
@@ -181,7 +182,11 @@ def _services(
         models,
         prompts,
         default_catalog(RENDERING),
-        ToolDeps(search=search, external=transport(external)),
+        ToolDeps(
+            search=search,
+            external=transport(external),
+            knowledge=HttpProjectKnowledge(client, TOKEN),
+        ),
         TurnScopedContexts(HttpContextSource(client, TOKEN)),
         checkpointer,
         list,
