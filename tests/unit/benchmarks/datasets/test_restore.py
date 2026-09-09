@@ -1,13 +1,13 @@
-from pathlib import Path
-
 from benchmarks.datasets.card import load_card
 from benchmarks.datasets.loading import load_sessions
 from benchmarks.datasets.restore import segment_id_of, to_transcript
+from tests.paths import DATASETS
 
-ROOT = Path(__file__).resolve().parents[4] / "datasets"
 SESSIONS = {
     item.session_id: item
-    for item in load_sessions(load_card("synthetic-meetings-2", root=ROOT), root=ROOT).sessions
+    for item in load_sessions(
+        load_card("synthetic-meetings-2", root=DATASETS), root=DATASETS
+    ).sessions
 }
 
 

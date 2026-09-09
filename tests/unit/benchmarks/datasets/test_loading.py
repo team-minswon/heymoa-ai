@@ -1,56 +1,65 @@
-from pathlib import Path
+from typing import Any
 
 import pytest
-from benchmarks.datasets.card import load_card
-from benchmarks.datasets.loading import Origin, TranscriptSession, load_sessions
 from pydantic import ValidationError
 
-ROOT = Path(__file__).resolve().parents[4] / "datasets"
-CARD = load_card("synthetic-meetings-2", root=ROOT)
+from benchmarks.datasets.card import load_card
+from benchmarks.datasets.loading import Origin, TranscriptSession, load_sessions
+from tests.paths import DATASETS
+
+CARD = load_card("synthetic-meetings-2", root=DATASETS)
+
+
+def _session(**overrides: Any) -> dict[str, Any]:
+    """규격을 지키는 세션 하나입니다. 어긴 자리만 덮어 무엇이 거절을 부르는지 드러냅니다."""
+    return {
+        "session_id": "syn-x",
+        "dataset": "synthetic-meetings-2",
+        "meeting_type": "team_meeting",
+        "speaker_state": "NAMED",
+        "participants": ["민형"],
+        "utterances": [{"sequence": 1, "speaker": "민형", "text": "말", "finalized_after_ms": 0}],
+    } | overrides
+
+
+def test_규격을_지킨_세션은_선다() -> None:
+    assert TranscriptSession.model_validate(_session()).session_id == "syn-x"
 
 
 def test_본문이_없으면_샘플에서_읽는다() -> None:
-    assert load_sessions(CARD, root=ROOT).origin is Origin.SAMPLES
+    assert load_sessions(CARD, root=DATASETS).origin is Origin.SAMPLES
 
 
 def test_카드가_말한_크기만큼_있다() -> None:
-    assert load_sessions(CARD, root=ROOT).complete
+    assert load_sessions(CARD, root=DATASETS).complete
 
 
 def test_화자_없는_발화를_그대로_싣는다() -> None:
-    sessions = {item.session_id: item for item in load_sessions(CARD, root=ROOT).sessions}
+    sessions = {item.session_id: item for item in load_sessions(CARD, root=DATASETS).sessions}
     unlabelled = [line for line in sessions["syn-deploy-01"].utterances if line.speaker is None]
     assert len(unlabelled) == 1
 
 
 def test_빈_발화는_거부한다() -> None:
+    broken = _session(
+        utterances=[{"sequence": 1, "speaker": None, "text": "", "finalized_after_ms": 0}]
+    )
     with pytest.raises(ValidationError):
-        TranscriptSession.model_validate(
-            {
-                "session_id": "x",
-                "dataset": "x",
-                "register": "team_meeting",
-                "speaker_state": "NAMED",
-                "participants": [],
-                "utterances": [
-                    {"sequence": 1, "speaker": None, "text": "", "finalized_after_ms": 0}
-                ],
-            }
-        )
+        TranscriptSession.model_validate(broken)
+
+
+def test_발화가_없는_세션은_거부한다() -> None:
+    with pytest.raises(ValidationError):
+        TranscriptSession.model_validate(_session(utterances=[]))
 
 
 def test_모르는_필드는_거부한다() -> None:
     with pytest.raises(ValidationError):
-        TranscriptSession.model_validate(
-            {
-                "session_id": "x",
-                "dataset": "x",
-                "register": "team_meeting",
-                "speaker_state": "NAMED",
-                "participants": [],
-                "utterances": [
-                    {"sequence": 1, "speaker": None, "text": "말", "finalized_after_ms": 0}
-                ],
-                "낯선": 1,
-            }
-        )
+        TranscriptSession.model_validate(_session(낯선=1))
+
+
+def test_옛_이름은_모르는_필드다() -> None:
+    broken = _session(register="team_meeting")
+    del broken["meeting_type"]
+    with pytest.raises(ValidationError):
+        TranscriptSession.model_validate(broken)

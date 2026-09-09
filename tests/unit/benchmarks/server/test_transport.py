@@ -1,17 +1,16 @@
-from pathlib import Path
-
 import httpx
 import pytest
+
 from benchmarks.datasets.card import load_card
 from benchmarks.datasets.loading import load_sessions
 from benchmarks.server.responses import note_id_of
 from benchmarks.server.transport import build_transport
-
+from heymoa.application.identifiers.tsid import Tsid
 from heymoa.application.interfaces.live.errors import LiveSnapshotStoppedError
 from heymoa.infrastructure.server.live_client import HttpLiveClient
+from tests.paths import DATASETS
 
-ROOT = Path(__file__).resolve().parents[4] / "datasets"
-SESSIONS = load_sessions(load_card("synthetic-meetings-2", root=ROOT), root=ROOT).sessions
+SESSIONS = load_sessions(load_card("synthetic-meetings-2", root=DATASETS), root=DATASETS).sessions
 DEPLOY = next(item for item in SESSIONS if item.session_id == "syn-deploy-01")
 WINDOW_LINES = 40
 
@@ -45,9 +44,7 @@ async def test_마지막_발화까지_읽으면_회의가_끝난_것이다() -> 
 
 async def test_없는_노트는_멈춤으로_끝난다() -> None:
     with pytest.raises(LiveSnapshotStoppedError):
-        await _client().load_snapshot(
-            note_id_of(DEPLOY).__class__(1), from_sequence=1, to_sequence=1
-        )
+        await _client().load_snapshot(Tsid(1), from_sequence=1, to_sequence=1)
 
 
 async def test_모르는_경로는_404다() -> None:

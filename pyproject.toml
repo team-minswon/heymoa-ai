@@ -80,7 +80,7 @@ packages = ["src/heymoa"]
 cache-dir = ".cache/ruff"
 target-version = "py312"
 line-length = 100
-src = ["src", "tests", "benchmarks"]
+src = [".", "src", "tests"]  # benchmarks 는 루트 직속이라 "." 이 있어야 first-party 로 잡힌다
 
 [tool.ruff.lint]
 select = ["E4", "E7", "E9", "F", "I", "B", "UP", "C4", "N", "S", "ASYNC"]
