@@ -11,6 +11,7 @@ from collections.abc import Callable, Iterator
 from langchain_core.messages import AIMessage, ToolMessage
 
 from heymoa.application.dto.turn_events import ToolFinished, ToolStarted, ToolStatus
+from heymoa.application.services.turn_references import TurnReferences
 from heymoa.infrastructure.tools.catalog import ToolCatalog
 from heymoa.infrastructure.tools.result import ToolResult
 
@@ -27,14 +28,20 @@ _UUID = re.compile(r"[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}
 
 
 class ToolCards:
-    def __init__(self, catalog: ToolCatalog, skips: Callable[[str], bool]) -> None:
+    def __init__(
+        self, catalog: ToolCatalog, skips: Callable[[str], bool], references: TurnReferences
+    ) -> None:
         """`skips`는 카드로 내지 않을 도구 이름을 가릅니다.
 
         핸드오프는 도구로 생겼지만 사용자에게는 도구가 아닙니다. 그 안에서 실제로
         불린 것들이 따로 카드로 나갑니다.
+
+        `references` 는 이 턴의 번호표입니다. 모델은 회의록을 번호로 부르는데 칩은 id 로
+        그려야 web 이 그 회의록으로 갑니다.
         """
         self._catalog = catalog
         self._skips = skips
+        self._references = references
         # 시작이 말한 한 줄. 끝날 때 건수를 붙여 같은 문장을 더 말하게 합니다.
         self._labels: dict[str, str] = {}
         self._started: set[str] = set()
@@ -61,7 +68,7 @@ class ToolCards:
                 tool_call_id=call_id,
                 tool=self._catalog.contract_name(call["name"]),
                 summary=label,
-                target=self._catalog.target(call["name"], call["args"]),
+                target=self._catalog.target(call["name"], call["args"], self._references),
                 args=call["args"],
             )
 

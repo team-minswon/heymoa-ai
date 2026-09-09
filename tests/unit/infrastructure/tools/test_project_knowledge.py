@@ -11,8 +11,11 @@ from langchain.tools import ToolRuntime
 from langchain_core.tools import BaseTool
 from pydantic import BaseModel
 
+from heymoa.application.dto.project_analysis.input import ApprovedReference
+from heymoa.application.identifiers.tsid import parse_tsid
 from heymoa.application.interfaces.transcript_search import TranscriptSearch
 from heymoa.application.policies.chat import RenderingLimits
+from heymoa.application.services.turn_references import KnowledgeHandle
 from heymoa.infrastructure.runtime import AgentContext
 from heymoa.infrastructure.server.project_knowledge import HttpProjectKnowledge
 from heymoa.infrastructure.tools.catalog import ToolDeps
@@ -23,6 +26,8 @@ from tests.factories.policies import RENDERING, transport
 PROJECT = "0HZX2K7M9Q4AE"
 ITEM = "0HZX2K7M9Q4AN"
 FIXTURES = Path(__file__).resolve().parents[3] / "fixtures/project_knowledge"
+HANDLE = KnowledgeHandle(PROJECT, 4, ApprovedReference(parse_tsid(ITEM), 2))
+"""fixture 의 항목입니다. 목록에 실릴 때 받는 번호(`K1`)로 상세를 부릅니다."""
 
 
 def runtime(projects: tuple[str, ...] = (PROJECT,)) -> ToolRuntime[AgentContext]:
@@ -36,6 +41,9 @@ def runtime(projects: tuple[str, ...] = (PROJECT,)) -> ToolRuntime[AgentContext]
             requested_by="0HZX2K7M9Q4AC",
         ),
     )
+    # 리트리버가 목록을 실으며 매기는 번호입니다. 도구는 그 번호로만 부를 수 있습니다.
+    ctx.references.projects.label(PROJECT)
+    ctx.references.items.label(HANDLE)
     return ToolRuntime(
         state={},
         context=ctx,
@@ -49,9 +57,9 @@ def runtime(projects: tuple[str, ...] = (PROJECT,)) -> ToolRuntime[AgentContext]
 @pytest.mark.parametrize(
     "build,name,args",
     [
-        (build_list, "items", {}),
-        (build_detail, "item", {"item_id": ITEM}),
-        (build_summary, "summary", {}),
+        (build_list, "items", {"project": "P1"}),
+        (build_detail, "item", {"item": "K1"}),
+        (build_summary, "summary", {"project": "P1"}),
     ],
 )
 async def test_runtime에서_실제_조회_어댑터로_권한_정보를_전달합니다(
@@ -78,8 +86,8 @@ async def test_runtime에서_실제_조회_어댑터로_권한_정보를_전달�
             and "workspace_id" not in properties
             and "runtime" not in properties
         )
-        text = await tool.ainvoke({"project_id": PROJECT, "runtime": runtime(), **args})
-    assert json.loads(text)["approval_version"] == 4
+        text = await tool.ainvoke({"runtime": runtime(), **args})
+    assert json.loads(text)
     assert calls[0].url.params["workspaceId"] == "0HZX2K7M9Q4AD"
     assert calls[0].url.params["requestedBy"] == "0HZX2K7M9Q4AC"
 
@@ -104,14 +112,18 @@ async def test_선택_프로젝트_밖으로_조회하지_않습니다(projects:
             ),
             RENDERING,
         )
-        text = await tool.ainvoke({"project_id": PROJECT, "runtime": runtime(projects)})
+        text = await tool.ainvoke({"project": "P1", "runtime": runtime(projects)})
     assert text.startswith("PROJECT_NOT_SELECTED:") and not calls
 
 
 @pytest.mark.parametrize("status,code", [(403, "ACCESS_DENIED"), (503, "UNAVAILABLE")])
 @pytest.mark.parametrize(
     "build,args",
-    [(build_list, {}), (build_detail, {"item_id": ITEM}), (build_summary, {})],
+    [
+        (build_list, {"project": "P1"}),
+        (build_detail, {"item": "K1"}),
+        (build_summary, {"project": "P1"}),
+    ],
 )
 async def test_제공자_거절은_실패_artifact로_반환합니다(
     status: int,
@@ -136,7 +148,7 @@ async def test_제공자_거절은_실패_artifact로_반환합니다(
                 "type": "tool_call",
                 "id": "k1",
                 "name": tool.name,
-                "args": {"project_id": PROJECT, "runtime": runtime(), **args},
+                "args": {"runtime": runtime(), **args},
             }
         )
     assert message.artifact.failed is True and message.content.startswith(f"{code}:")
@@ -161,14 +173,42 @@ async def test_상세_생략과_after를_함께_요청하면_HTTP_전에_실패�
             ),
             RENDERING,
         )
+        ctx = runtime()
+        ctx.context.references.relations.label(parse_tsid("0K9GVJT2C4Q1Z"))
         text = await tool.ainvoke(
-            {
-                "project_id": PROJECT,
-                "item_id": ITEM,
-                "runtime": runtime(),
-                "relation_limit": 0,
-                "after_relation_id": ITEM,
-                "approval_version": 4,
-            }
+            {"item": "K1", "runtime": ctx, "relation_limit": 0, "after_relation": "R1"}
         )
     assert text.startswith("INVALID_REQUEST:") and not calls
+
+
+@pytest.mark.parametrize(
+    "build,args",
+    [
+        (build_list, {"project": "P9"}),
+        (build_detail, {"item": "K9"}),
+        (build_list, {"project": "P1", "after": "K9"}),
+    ],
+)
+async def test_목록에_없는_번호는_HTTP_전에_거절합니다(
+    build: Callable[[ToolDeps, RenderingLimits], BaseTool], args: dict[str, str]
+) -> None:
+    """번호표 밖의 번호는 모델의 실수입니다. 서버에 묻지 않고 어디서 고를지 알립니다."""
+    calls: list[httpx.Request] = []
+
+    def unexpected(request: httpx.Request) -> httpx.Response:
+        calls.append(request)
+        raise AssertionError("모르는 번호는 HTTP 전에 거절해야 합니다")
+
+    async with httpx.AsyncClient(
+        base_url="https://server", transport=httpx.MockTransport(unexpected)
+    ) as client:
+        tool = build(
+            ToolDeps(
+                search=Mock(spec=TranscriptSearch),
+                external=transport(),
+                knowledge=HttpProjectKnowledge(client, "test"),
+            ),
+            RENDERING,
+        )
+        text = await tool.ainvoke({"runtime": runtime(), **args})
+    assert text.startswith("UNKNOWN_REFERENCE:") and not calls

@@ -9,6 +9,7 @@ from langchain_core.tools import BaseTool
 from heymoa.application.dto.turn_events import ToolTarget
 from heymoa.application.policies.chat import RenderingLimits
 from heymoa.application.services.scoped_search import search_scope_first
+from heymoa.application.services.turn_references import TurnReferences
 from heymoa.infrastructure.observability.retrieval import record_channels
 from heymoa.infrastructure.rendering import transcripts
 from heymoa.infrastructure.runtime import AgentContext
@@ -31,7 +32,7 @@ def build_transcripts_search(deps: ToolDeps, max_hits: int) -> BaseTool:
 
         제목이나 요약에 없는 본문 얘기를 찾을 때 씁니다.
         예: "결제 모듈 리팩터링 얘기 언제 나왔어?"
-        결과의 `note_id`로 그 노트를 통째로 읽을 수 있습니다.
+        결과의 회의록 번호(`N3`)로 그 노트를 통째로 읽을 수 있습니다.
         """
         context = runtime.context
         turn = context.turn
@@ -52,7 +53,7 @@ def build_transcripts_search(deps: ToolDeps, max_hits: int) -> BaseTool:
         context.read_notes.update(
             {found_hit.hit.note_id: by_id.get(found_hit.hit.note_id, "") for found_hit in found}
         )
-        return succeeded_with(transcripts.hits(found), found=len(found))
+        return succeeded_with(transcripts.hits(found, context.references), found=len(found))
 
     return transcripts_search
 
@@ -65,7 +66,7 @@ def summarize_search(args: Mapping[str, Any]) -> str:
     return f'전사 검색 · "{query}"' if query else "전사 검색"
 
 
-def target_search(args: Mapping[str, Any]) -> ToolTarget | None:
+def target_search(args: Mapping[str, Any], references: TurnReferences) -> ToolTarget | None:
     query = to_one_line(args.get("query"))
     return ToolTarget(kind="query", title=query) if query else None
 

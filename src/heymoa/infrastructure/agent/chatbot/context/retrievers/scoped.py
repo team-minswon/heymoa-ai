@@ -39,9 +39,11 @@ class Scoped(Retriever):
         found = await context.sources.workspace_notes(turn.workspace_id)
         # 프로젝트는 펼치지 않고 목록을 좁힙니다. 멤버십이 요청 사이에 바뀌고 노트가 수천 개일
         # 수 있어서, 스코프에 노트 id 를 통째로 박아 두면 그 시점 스냅숏이 굳어 버립니다.
-        blocks = [notes.index(found.within(turn.project_ids))]
+        references = context.references
+        blocks = [notes.index(found.within(turn.project_ids), references)]
         if turn.project_ids:
-            blocks.insert(0, "선택 프로젝트: " + ", ".join(turn.project_ids))
+            labels = ", ".join(notes.project_label(each, references) for each in turn.project_ids)
+            blocks.insert(0, "선택 프로젝트: " + labels)
         if turn.project_ids and self._knowledge is not None:
             blocks.extend(
                 [
@@ -57,7 +59,10 @@ class Scoped(Retriever):
             blocks.insert(
                 0,
                 notes.scoped(
-                    scoped, self._limits.summary_chars, self._limits.scoped_transcript_chars
+                    scoped,
+                    references,
+                    self._limits.summary_chars,
+                    self._limits.scoped_transcript_chars,
                 ),
             )
         return "\n\n".join(blocks)
@@ -75,6 +80,6 @@ class Scoped(Retriever):
                 KnowledgePage(None, self._limits.knowledge_index_items),
             )
             items = await knowledge.read_items(reader, query)
-            return project_knowledge.index(project_id, items)
+            return project_knowledge.index(project_id, items, context.references)
         except KnowledgeReadError as error:
-            return project_knowledge.index_unavailable(project_id, error.code)
+            return project_knowledge.index_unavailable(project_id, error.code, context.references)

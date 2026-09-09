@@ -194,7 +194,7 @@ def _calling(name: str) -> ScriptedChatModel:
     return ScriptedChatModel(
         replies=[
             AIMessage(
-                content="", tool_calls=[ToolCall(name=name, args={"note_id": NOTE_ID}, id="c1")]
+                content="", tool_calls=[ToolCall(name=name, args={"note": "N1"}, id="c1")]
             ),
             AIMessage(content="회의는 배포 스크립트 얘기였습니다"),
         ],

@@ -49,4 +49,4 @@ class Corrective(Scoped):
         context.read_notes.update(
             {each.hit.note_id: by_id.get(each.hit.note_id, "") for each in found}
         )
-        return f"{SEARCHED_HEADING}\n{transcripts.hits(found)}"
+        return f"{SEARCHED_HEADING}\n{transcripts.hits(found, context.references)}"

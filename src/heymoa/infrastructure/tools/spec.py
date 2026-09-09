@@ -10,6 +10,7 @@ from langchain_core.tools import BaseTool
 from heymoa.application.dto.turn_events import ToolTarget
 
 if TYPE_CHECKING:
+    from heymoa.application.services.turn_references import TurnReferences
     from heymoa.infrastructure.tools.catalog import ToolDeps
 
 __all__ = ["MODEL_NAME_PATTERN", "ToolSpec", "to_one_line"]
@@ -48,8 +49,11 @@ class ToolSpec:
     와도 문자열을 내야 합니다.
     """
 
-    target: Callable[[Mapping[str, Any]], ToolTarget | None] = lambda _: None
-    """카드가 가리키는 곳입니다. `summarize` 와 같은 계약(검증 전 JSON, 어떤 값이 와도 안 터짐)입니다."""
+    target: Callable[[Mapping[str, Any], "TurnReferences"], ToolTarget | None] = (
+        lambda _args, _references: None
+    )
+    """카드가 가리키는 곳입니다. `summarize` 와 같은 계약(검증 전 JSON, 어떤 값이 와도 안 터짐)에
+    이 턴의 번호표가 더해집니다 -- 모델은 번호로 부르고 칩은 id 로 그립니다."""
 
     @property
     def model_name(self) -> str:

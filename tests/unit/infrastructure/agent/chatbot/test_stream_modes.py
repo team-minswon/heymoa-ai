@@ -117,6 +117,7 @@ def _session(graph: _FakeGraph, context: AgentContext) -> GraphSession:
         NodeRoles(answers=frozenset({ANSWERS})),
         lambda _: False,
         RENDERING.narration_chars,
+        context.references,
     )
     return GraphSession(cast(Any, graph), context, events, max_steps=10, callbacks=[])
 

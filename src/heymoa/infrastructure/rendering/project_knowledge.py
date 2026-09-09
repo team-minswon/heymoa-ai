@@ -1,9 +1,20 @@
+"""승인 지식을 모델이 읽는 텍스트로 옮깁니다. id 는 안 보이고 번호표(`K`·`R`·`E`)만 보입니다.
+
+항목의 revision 과 프로젝트의 approval_version 은 도구가 서버에 다시 물을 때 필요한 값이지
+모델이 판단할 값이 아니라 `KnowledgeHandle` 에 숨깁니다. 모델은 번호만 옮깁니다.
+"""
+
 import json
 from collections.abc import Callable
 from dataclasses import asdict
 
 from heymoa.application.dto.knowledge_summary import KnowledgeSummary
-from heymoa.application.dto.project_analysis.input import ApprovedEvidence, ApprovedItem
+from heymoa.application.dto.project_analysis.input import (
+    ApprovedEvidence,
+    ApprovedItem,
+    ApprovedReference,
+    ApprovedRelation,
+)
 from heymoa.application.dto.project_knowledge import (
     KnowledgeEntries,
     KnowledgeItem,
@@ -12,40 +23,66 @@ from heymoa.application.dto.project_knowledge import (
     KnowledgeReadFailure,
     KnowledgeRelation,
 )
-from heymoa.application.identifiers.tsid import Tsid
+from heymoa.application.services.turn_references import KnowledgeHandle, TurnReferences
+from heymoa.infrastructure.rendering.notes import project_label
+
+__all__ = [
+    "EMPTY_KNOWLEDGE",
+    "index",
+    "index_unavailable",
+    "render_item",
+    "render_items",
+    "render_relation",
+    "render_summary",
+    "render_unit",
+]
 
 EMPTY_KNOWLEDGE = "(승인된 항목이 아직 없습니다)"
 
 
-def index(project_id: str, value: KnowledgeItems) -> str:
-    """선택 프로젝트의 현재 승인 항목을 한 줄씩 싣습니다. 턴 앞에 코드가 넣는 근거입니다.
-
-    id 와 revision 을 그대로 적어 모델이 상세·탐색 도구를 부를 때 되짚지 않게 합니다.
-    """
+def index(project_id: str, value: KnowledgeItems, references: TurnReferences) -> str:
+    """선택 프로젝트의 현재 승인 항목을 한 줄씩 싣습니다. 턴 앞에 코드가 넣는 근거입니다."""
     lines = [
-        f"- `{item.reference.id}` (revision {item.reference.revision}) [{item.kind}] {item.content}"
+        f"- [{_label(item.reference, project_id, value.approval_version, references)}] "
+        f"[{item.kind}] {item.content}"
         for item in value.page.items
     ] or [EMPTY_KNOWLEDGE]
-    if value.page.more and value.page.after is not None:
-        lines.append(f"(더 있습니다 — project_knowledge_list 에 after_item_id={value.page.after})")
-    return (
-        f"# 선택 프로젝트 `{project_id}` 의 승인 항목 (approval_version {value.approval_version})\n"
-        + "\n".join(lines)
+    if value.page.more and value.page.items:
+        last = _label(
+            value.page.items[-1].reference, project_id, value.approval_version, references
+        )
+        lines.append(
+            f"(더 있습니다 — project_knowledge_list 에 "
+            f"project={references.projects.label(project_id)}, after={last})"
+        )
+    return f"# 선택 프로젝트 {project_label(project_id, references)} 의 승인 항목\n" + "\n".join(
+        lines
     )
 
 
-def index_unavailable(project_id: str, code: KnowledgeReadFailure) -> str:
+def index_unavailable(
+    project_id: str, code: KnowledgeReadFailure, references: TurnReferences
+) -> str:
     """읽기 실패를 빈 목록으로 숨기지 않습니다. 모델이 '없다' 와 '못 읽었다' 를 가르게 합니다."""
-    return f"# 선택 프로젝트 `{project_id}` 의 승인 항목\n(읽지 못했습니다: {code})"
+    return (
+        f"# 선택 프로젝트 {project_label(project_id, references)} 의 승인 항목\n"
+        f"(읽지 못했습니다: {code})"
+    )
 
 
-def render_items(value: KnowledgeItems, limit: int) -> str:
+def render_items(
+    value: KnowledgeItems, project_id: str, limit: int, references: TurnReferences
+) -> str:
     for count in range(len(value.page.items), -1, -1):
         if count == 0 and value.page.items:
             break
         body = {
-            "approval_version": value.approval_version,
-            "items": _page(value.page, count, lambda x: x.reference.id),
+            "items": _page(
+                value.page,
+                count,
+                lambda item: render_unit(item, project_id, value.approval_version, references),
+                lambda item: _label(item.reference, project_id, value.approval_version, references),
+            )
         }
         text = _json(body)
         if len(text) <= limit:
@@ -53,15 +90,27 @@ def render_items(value: KnowledgeItems, limit: int) -> str:
     raise KnowledgeReadError(KnowledgeReadFailure.ITEM_TOO_LARGE)
 
 
-def render_item(value: KnowledgeItem, limit: int) -> str:
+def render_item(
+    value: KnowledgeItem, project_id: str, limit: int, references: TurnReferences
+) -> str:
     relations = len(value.relations.items) if value.relations else 0
     evidence = len(value.evidence.items) if value.evidence else 0
+    version = value.approval_version
     while True:
         body = {
-            "approval_version": value.approval_version,
-            "item": asdict(value.item),
-            "relations": _optional_page(value.relations, relations, lambda x: x.relation.id),
-            "evidence": _optional_page(value.evidence, evidence, lambda x: x.id),
+            "item": render_unit(value.item, project_id, version, references),
+            "relations": _optional_page(
+                value.relations,
+                relations,
+                lambda x: render_relation(x.relation, project_id, version, references, x.current),
+                lambda x: references.relations.label(x.relation.id),
+            ),
+            "evidence": _optional_page(
+                value.evidence,
+                evidence,
+                lambda x: _evidence(x, references),
+                lambda x: references.evidence.label(x.id),
+            ),
         }
         text = _json(body)
         if len(text) <= limit:
@@ -84,22 +133,80 @@ def render_summary(value: KnowledgeSummary, limit: int) -> str:
     return text
 
 
+def render_unit(
+    item: ApprovedItem, project_id: str, approval_version: int, references: TurnReferences
+) -> dict[str, object]:
+    """승인 항목 하나입니다. 목록·상세·탐색이 같은 모양을 씁니다."""
+    return {
+        "number": _label(item.reference, project_id, approval_version, references),
+        "kind": item.kind,
+        "content": item.content,
+        "current": item.current,
+        "task_status": item.task_status,
+        "assignee": item.assignee,
+        "due": item.due,
+        "evidence": [references.evidence.label(each) for each in item.evidence],
+    }
+
+
+def render_relation(
+    relation: ApprovedRelation,
+    project_id: str,
+    approval_version: int,
+    references: TurnReferences,
+    current: bool = True,
+) -> dict[str, object]:
+    """관계 하나입니다. 양 끝점은 항목 번호라 모델이 그대로 상세·탐색에 넘길 수 있습니다."""
+    return {
+        "number": references.relations.label(relation.id),
+        "source": _label(relation.source, project_id, approval_version, references),
+        "target": _label(relation.target, project_id, approval_version, references),
+        "kind": relation.kind,
+        "label": relation.label,
+        "reason": relation.reason,
+        "conditions": relation.conditions,
+        "evidence": [references.evidence.label(each) for each in relation.evidence],
+        "current": current,
+    }
+
+
+def _evidence(value: ApprovedEvidence, references: TurnReferences) -> dict[str, object]:
+    return {
+        "number": references.evidence.label(value.id),
+        "note": references.notes.label(str(value.note_id)),
+        "text": value.text,
+    }
+
+
+def _label(
+    reference: ApprovedReference, project_id: str, approval_version: int, references: TurnReferences
+) -> str:
+    return references.items.label(KnowledgeHandle(project_id, approval_version, reference))
+
+
 def _optional_page[T: (ApprovedItem, ApprovedEvidence, KnowledgeRelation)](
-    value: KnowledgeEntries[T] | None, count: int, identity: Callable[[T], Tsid]
+    value: KnowledgeEntries[T] | None,
+    count: int,
+    render: Callable[[T], dict[str, object]],
+    label: Callable[[T], str],
 ) -> dict[str, object] | None:
-    return None if value is None else _page(value, count, identity)
+    return None if value is None else _page(value, count, render, label)
 
 
 def _page[T: (ApprovedItem, ApprovedEvidence, KnowledgeRelation)](
-    value: KnowledgeEntries[T], count: int, identity: Callable[[T], Tsid]
+    value: KnowledgeEntries[T],
+    count: int,
+    render: Callable[[T], dict[str, object]],
+    label: Callable[[T], str],
 ) -> dict[str, object]:
+    """이어 읽을 자리는 실제로 보여준 마지막 것의 번호입니다. 안 보인 것은 번호가 없습니다."""
     selected = value.items[:count]
     shortened = count < len(value.items)
-    after = identity(selected[-1]) if shortened else value.after
+    has_more = shortened or value.more
     return {
-        "items": [asdict(item) for item in selected],
-        "has_more": shortened or value.more,
-        "next_after_id": str(after) if after is not None else None,
+        "items": [render(item) for item in selected],
+        "has_more": has_more,
+        "next_after": label(selected[-1]) if has_more and selected else None,
     }
 
 

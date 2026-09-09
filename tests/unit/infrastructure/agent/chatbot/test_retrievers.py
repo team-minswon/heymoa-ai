@@ -20,6 +20,7 @@ from heymoa.application.identifiers.tsid import Tsid
 from heymoa.application.interfaces.transcript_search import RetrievedHit, TranscriptSearch
 from heymoa.application.policies.chat import ContextKind
 from heymoa.application.policies.retrieval import RetrievalChannel
+from heymoa.application.services.turn_references import KnowledgeHandle
 from heymoa.domain.exceptions import SearchUnavailableError
 from heymoa.domain.value_objects.proposal import ProposalKind
 from heymoa.domain.value_objects.search import NoteScope, SearchHit
@@ -32,7 +33,7 @@ from heymoa.infrastructure.runtime import AgentContext
 from heymoa.infrastructure.tools.catalog import ToolDeps
 from tests.doubles.ports import Sources
 from tests.factories.chat import NOTE_ID, WORKSPACE_ID, context, turn
-from tests.factories.notes import PROJECT_ID, brief, snapshot, workspace
+from tests.factories.notes import PROJECT_ID, TITLE, brief, snapshot, workspace
 from tests.factories.policies import RENDERING, TURN, transport
 
 
@@ -91,8 +92,7 @@ async def test_프로젝트_범위는_목록을_좁힌다() -> None:
         _context(sources, project_ids=(PROJECT_ID,))
     )
 
-    assert "0NOTE00000001" in block
-    assert "0NOTE00000002" not in block
+    assert TITLE in block and "다른 것" not in block
 
 
 def test_근거_방식마다_리트리버가_하나씩_있다() -> None:
@@ -105,7 +105,7 @@ async def test_회의록이_없는_선택_프로젝트도_지식_조회_ID를_�
     block = await build_retriever(ContextKind.SCOPED, TURN, _deps()).build_block(
         _context(sources, project_ids=(PROJECT_ID,))
     )
-    assert "선택 프로젝트: " + PROJECT_ID in block
+    assert "선택 프로젝트: [P1]" in block
 
 
 class _Knowledge:
@@ -144,15 +144,18 @@ def _knowledge_context(sources: Sources, **turn_kwargs: object) -> AgentContext:
     )
 
 
-async def test_선택_프로젝트의_승인_항목을_id_와_revision_으로_미리_싣는다() -> None:
+async def test_선택_프로젝트의_승인_항목을_번호로_미리_싣고_표가_id_와_revision_을_든다() -> None:
     knowledge = _Knowledge(KnowledgeItems(4, KnowledgeEntries((_approved(7),), False, None)))
     retriever = cast(Any, build_retriever(ContextKind.SCOPED, TURN, _deps(cast(Any, knowledge))))
 
-    block = await retriever.build_block(
-        _knowledge_context(Sources(notes=workspace()), project_ids=("0HZX2K7M9Q4AE",))
-    )
+    ctx = _knowledge_context(Sources(notes=workspace()), project_ids=("0HZX2K7M9Q4AE",))
 
-    assert (f"`{Tsid(7)}` (revision 2)" in block, "approval_version 4" in block) == (True, True)
+    block = await retriever.build_block(ctx)
+
+    assert ("[K1] [DECISION] 확정된 결정" in block, ctx.references.items.at("K1")) == (
+        True,
+        KnowledgeHandle("0HZX2K7M9Q4AE", 4, ApprovedReference(Tsid(7), 2)),
+    )
 
 
 async def test_승인_항목_읽기_실패는_빈_목록이_아니라_실패로_싣는다() -> None:

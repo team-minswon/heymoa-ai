@@ -14,6 +14,7 @@ from langchain_core.messages import AIMessage, AIMessageChunk, ToolMessage
 from langgraph.types import StreamMode
 
 from heymoa.application.dto.turn_events import TextDelta, ThinkingDelta, TurnEvent
+from heymoa.application.services.turn_references import TurnReferences
 from heymoa.infrastructure.agent.chatbot.state import MESSAGES, PROVIDER_MESSAGES
 from heymoa.infrastructure.agent.chatbot.stream.roles import NodeRoles
 from heymoa.infrastructure.agent.chatbot.stream.tool_cards import ToolCards
@@ -34,10 +35,11 @@ class GraphEvents:
         roles: NodeRoles,
         skips: Callable[[str], bool],
         narration_chars: int,
+        references: TurnReferences,
     ) -> None:
         self._roles = roles
         self._narration_chars = narration_chars
-        self._cards = ToolCards(catalog, skips)
+        self._cards = ToolCards(catalog, skips, references)
         self._narrated: dict[tuple[str, ...], list[str]] = {}
 
     def expect_result(self, tool_call_id: str) -> None:

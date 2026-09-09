@@ -17,6 +17,7 @@ from heymoa.application.dto.turn_events import (
     ToolStatus,
     TurnEvent,
 )
+from heymoa.application.services.turn_references import TurnReferences
 from heymoa.infrastructure.agent.chatbot.branches import refusal
 from heymoa.infrastructure.agent.chatbot.state import MESSAGES, AgentState
 from heymoa.infrastructure.agent.chatbot.stream.events import GraphEvents
@@ -39,7 +40,11 @@ ROOT: tuple[str, ...] = ()
 
 def _events(skips: tuple[str, ...] = ()) -> GraphEvents:
     return GraphEvents(
-        default_catalog(RENDERING), ROLES, lambda name: name in skips, RENDERING.narration_chars
+        default_catalog(RENDERING),
+        ROLES,
+        lambda name: name in skips,
+        RENDERING.narration_chars,
+        TurnReferences(),
     )
 
 

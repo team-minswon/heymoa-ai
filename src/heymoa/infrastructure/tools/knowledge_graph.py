@@ -2,30 +2,27 @@ from typing import Literal
 
 from langchain.tools import ToolRuntime, tool
 from langchain_core.tools import BaseTool
-from pydantic import BaseModel
 
 from heymoa.application.dto.knowledge_graph import GraphTraversal
-from heymoa.application.dto.project_analysis.input import ApprovedReference
 from heymoa.application.dto.project_knowledge import KnowledgeReadError
-from heymoa.application.identifiers.tsid import parse_tsid
 from heymoa.application.policies.chat import RenderingLimits
 from heymoa.application.services.knowledge_graph import GraphRetriever
 from heymoa.domain.value_objects.knowledge_graph import TraversalDirection
 from heymoa.infrastructure.rendering.knowledge_graph import render_traversal
 from heymoa.infrastructure.runtime import AgentContext
 from heymoa.infrastructure.tools.catalog import ToolDeps
-from heymoa.infrastructure.tools.project_knowledge import INVALID_REQUEST, failure_text, reader_for
+from heymoa.infrastructure.tools.project_knowledge import (
+    INVALID_REQUEST,
+    UNKNOWN_REFERENCE,
+    UnknownReferenceError,
+    failure_text,
+    reader_for,
+    require_item,
+)
 from heymoa.infrastructure.tools.result import ToolResult, failed_with, succeeded_with
 from heymoa.infrastructure.tools.spec import ToolSpec
 
-__all__ = ["StartItem", "build_traverse", "tool_specs"]
-
-
-class StartItem(BaseModel):
-    """모델이 넘기는 시작 항목입니다. `project_knowledge_list` 가 돌려준 reference 그대로입니다."""
-
-    item_id: str
-    revision: int
+__all__ = ["build_traverse", "tool_specs"]
 
 
 def build_traverse(deps: ToolDeps, limits: RenderingLimits) -> BaseTool:
@@ -33,28 +30,37 @@ def build_traverse(deps: ToolDeps, limits: RenderingLimits) -> BaseTool:
 
     @tool("project_knowledge_graph", response_format="content_and_artifact")
     async def traverse_graph(
-        project_id: str,
-        approval_version: int,
-        start: list[StartItem],
+        start: list[str],
         depth: int,
         runtime: ToolRuntime[AgentContext],
         direction: Literal["OUTGOING", "INCOMING", "BOTH"] = "BOTH",
     ) -> tuple[str, ToolResult]:
-        """시작 항목에서 승인된 관계를 depth 단계까지 따라가 연결된 항목과 관계를 한 번에 읽습니다. 결정·할 일·이슈가 몇 단계로 이어진 배경이 필요할 때 씁니다. start 는 앞에 실린 승인 항목 목록의 id 와 revision 입니다. depth 는 직접 관계만이면 1, 배경까지면 2~3 입니다. partial=true 면 상한에 잘린 결과이고 unread 가 읽지 못한 항목입니다. 근거 본문은 project_knowledge_detail 로 따로 읽습니다."""
+        """시작 항목에서 승인된 관계를 depth 단계까지 따라가 연결된 항목과 관계를 한 번에 읽습니다. 결정·할 일·이슈가 몇 단계로 이어진 배경이 필요할 때 씁니다. start 는 앞에 실린 승인 항목 목록의 번호(K7)들이고 한 프로젝트의 것이어야 합니다. depth 는 직접 관계만이면 1, 배경까지면 2~3 입니다. partial=true 면 상한에 잘린 결과이고 unread 가 읽지 못한 항목입니다. 근거 본문은 project_knowledge_detail 로 따로 읽습니다."""
+        context = runtime.context
         try:
-            reader, project = reader_for(runtime.context, project_id)
+            handles = [require_item(context, label) for label in start]
+            projects = {handle.project_id for handle in handles}
+            versions = {handle.approval_version for handle in handles}
+            if len(projects) != 1 or len(versions) != 1:
+                raise ValueError("시작 항목은 한 프로젝트, 한 승인 버전의 것이어야 합니다")
+            project_id = projects.pop()
+            reader, project = reader_for(context, project_id)
             request = GraphTraversal(
                 project,
-                approval_version,
-                tuple(ApprovedReference(parse_tsid(x.item_id), x.revision) for x in start),
+                versions.pop(),
+                tuple(handle.reference for handle in handles),
                 TraversalDirection(direction),
                 depth,
             )
             result = await graph.traverse(reader, request)
-            text = render_traversal(result, limits.tool_result_chars)
+            text = render_traversal(
+                result, project_id, limits.tool_result_chars, context.references
+            )
             return succeeded_with(text, found=len(result.items))
         except KnowledgeReadError as error:
             return failed_with(failure_text(error.code))
+        except UnknownReferenceError:
+            return failed_with(UNKNOWN_REFERENCE)
         except ValueError:
             return failed_with(INVALID_REQUEST)
 

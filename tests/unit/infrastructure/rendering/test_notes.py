@@ -19,6 +19,7 @@ from heymoa.application.dto.notes import (
     WorkspaceNotes,
 )
 from heymoa.application.interfaces.context import ContextSource
+from heymoa.application.services.turn_references import TurnReferences
 from heymoa.infrastructure.agent.chatbot.tool_output import normalize_output
 from heymoa.infrastructure.rendering import notes
 from heymoa.infrastructure.runtime import AgentContext
@@ -43,9 +44,11 @@ def _note(snapshot: NoteSnapshot) -> str:
 
 
 def _scoped(
-    snapshots: Sequence[NoteSnapshot], transcript_chars: int = RENDERING.scoped_transcript_chars
+    snapshots: Sequence[NoteSnapshot],
+    transcript_chars: int = RENDERING.scoped_transcript_chars,
+    references: TurnReferences | None = None,
 ) -> str:
-    return notes.scoped(snapshots, LIMIT, transcript_chars)
+    return notes.scoped(snapshots, references or TurnReferences(), LIMIT, transcript_chars)
 
 
 def long_summary(decision_chars: int) -> NoteSummary:
@@ -94,9 +97,10 @@ def turn_for(note: NoteSnapshot) -> AgentContext:
 
 async def tool_message(note: NoteSnapshot) -> ToolMessage:
     """도구를 실제로 한 번 돌립니다. 워크스페이스 경계까지 그대로 탑니다."""
+    context = turn_for(note)
     runtime: ToolRuntime[AgentContext] = ToolRuntime(
         state={},
-        context=turn_for(note),
+        context=context,
         config={},
         stream_writer=lambda _: None,
         tool_call_id="c1",
@@ -106,7 +110,7 @@ async def tool_message(note: NoteSnapshot) -> ToolMessage:
         "type": "tool_call",
         "id": "c1",
         "name": "notes_read",
-        "args": {"note_id": note.note_id, "runtime": runtime},
+        "args": {"note": context.references.notes.label(note.note_id), "runtime": runtime},
     }
     deps = ToolDeps(search=None, external=transport())  # type: ignore[arg-type]
     message = await build_notes_read(deps, LIMIT).ainvoke(call)
@@ -373,18 +377,30 @@ def test_범위_블록에서도_결정사항이_상한을_넘겨_실리지_않�
     assert _scoped([small]) == _scoped([huge])
 
 
-def test_범위_블록이_제목_옆에_id_를_단다() -> None:
-    """**id 가 없으면 모델이 목록 블록을 제목으로 되짚습니다.**
+def test_범위_블록이_제목_옆에_번호를_단다() -> None:
+    """**번호가 없으면 모델이 목록 블록을 제목으로 되짚습니다.**
 
     동명 회의록이면 그 되짚기가 엉뚱한 것을 집습니다. 표기가 목록 한 줄과 같아야 같은
-    노트로 읽힙니다 -- 갈라지면 모델이 둘을 다른 것으로 봅니다.
+    노트로 읽힙니다 -- 갈라지면 모델이 둘을 다른 것으로 봅니다. 같은 턴의 표를 쓰면
+    두 블록의 번호도 같습니다.
     """
     note = snapshot("0NOTE00000009")
+    references = TurnReferences()
 
-    block = _scoped([note])
+    block = _scoped([note], references=references)
+    listed = notes.index(workspace(brief("0NOTE00000009")), references)
 
-    assert f"### `{note.note_id}` {note.title}" in block
-    assert f"`{note.note_id}`" in notes.index(workspace(brief("0NOTE00000009")))
+    assert f"### [N1] {note.title}" in block
+    assert f"- [N1] {note.title}" in listed and references.notes.at("N1") == note.note_id
+
+
+def test_목록은_프로젝트에도_번호를_단다() -> None:
+    """도구가 프로젝트를 번호로 받으므로 목록 소제목이 그 번호를 줍니다."""
+    references = TurnReferences()
+
+    listed = notes.index(workspace(brief()), references)
+
+    assert "## [P1] 결제 개편" in listed and references.projects.at("P1") == brief().project_id
 
 
 def test_범위가_비면_빈_문자열이다() -> None:
@@ -398,22 +414,24 @@ def _summary_of(text: str) -> str:
     return body.split(TRANSCRIPT_HEADER, 1)[0].strip()
 
 
-def test_목록에_노트_id가_들어간다() -> None:
-    """**모델이 다음 도구 호출에 쓸 값입니다.** 없으면 제목으로 지어냅니다."""
-    assert "0NOTE00000001" in notes.index(workspace())
+def test_목록에_노트_번호가_들어가고_id_는_안_보인다() -> None:
+    """**모델이 다음 도구 호출에 쓸 값은 번호입니다.** id 는 옮겨 적다 틀리고 토큰만 씁니다."""
+    listed = notes.index(workspace(), TurnReferences())
+
+    assert "[N1]" in listed and "0NOTE00000001" not in listed
 
 
 def test_목록에_제목이_들어간다() -> None:
-    assert TITLE in notes.index(workspace())
+    assert TITLE in notes.index(workspace(), TurnReferences())
 
 
 def test_목록이_요약_유무를_알려준다() -> None:
     """요약이 없는 노트를 읽으라고 하면 도구 왕복 한 번을 헛씁니다."""
-    assert "요약 없음" in notes.index(workspace(brief(has_summary=False)))
+    assert "요약 없음" in notes.index(workspace(brief(has_summary=False)), TurnReferences())
 
 
 def test_노트가_없으면_없다고_적는다() -> None:
     """빈 문자열이면 모델이 조회가 실패한 것으로 읽습니다."""
     empty = WorkspaceNotes(workspace_id="01JWORKSPACE1", notes=())
 
-    assert notes.index(empty) == notes.EMPTY_INDEX
+    assert notes.index(empty, TurnReferences()) == notes.EMPTY_INDEX
