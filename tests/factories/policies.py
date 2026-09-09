@@ -69,6 +69,7 @@ LIMITS = {
         "tool_result_chars": 4000,
         "search_hits": 10,
         "knowledge_page_items": 50,
+        "knowledge_index_items": 30,
     },
 }
 

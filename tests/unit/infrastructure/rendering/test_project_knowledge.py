@@ -13,11 +13,17 @@ from heymoa.application.dto.project_knowledge import (
     KnowledgeItem,
     KnowledgeItems,
     KnowledgeReadError,
+    KnowledgeReadFailure,
     KnowledgeRelation,
 )
 from heymoa.application.identifiers.tsid import Tsid
 from heymoa.domain.value_objects.proposal import ProposalKind
-from heymoa.infrastructure.rendering.project_knowledge import render_item, render_items
+from heymoa.infrastructure.rendering.project_knowledge import (
+    index,
+    index_unavailable,
+    render_item,
+    render_items,
+)
 
 
 def item(number: int, content: str = "승인한 내용") -> ApprovedItem:
@@ -106,3 +112,21 @@ def test_양쪽_상세_페이지를_줄여도_각각_마지막_표시_ID에서_�
         "relations": (True, True, body["relations"]["items"][-1]["relation"]["id"]),
         "evidence": (True, True, body["evidence"]["items"][-1]["id"]),
     }
+
+
+def test_색인은_id_revision_kind_내용을_한_줄에_싣고_다음_페이지를_알린다() -> None:
+    value = KnowledgeItems(7, KnowledgeEntries((item(1),), True, Tsid(1)))
+
+    text = index("0HZX2K7M9Q4AE", value)
+
+    assert (
+        f"- `{Tsid(1)}` (revision 1) [DECISION] 승인한 내용" in text,
+        f"after_item_id={Tsid(1)}" in text,
+    ) == (True, True)
+
+
+def test_빈_승인본은_없다고_말하고_실패는_못_읽었다고_말한다() -> None:
+    empty = index("0HZX2K7M9Q4AE", KnowledgeItems(7, KnowledgeEntries((), False, None)))
+    failed = index_unavailable("0HZX2K7M9Q4AE", KnowledgeReadFailure.ACCESS_DENIED)
+
+    assert ("아직 없습니다" in empty, "읽지 못했습니다: ACCESS_DENIED" in failed) == (True, True)

@@ -81,6 +81,10 @@ class RenderingLimits(BaseModel):
     """승인 지식 목록·관계·근거를 도구가 한 번에 읽는 수입니다. 한 번 읽기 계약 상한을 넘게
     적으면 기동이 막힙니다."""
 
+    knowledge_index_items: int = Field(gt=0, le=MAX_PAGE_SIZE)
+    """선택 프로젝트마다 턴 앞에 미리 싣는 승인 항목 수입니다. 턴마다 실리므로 목록 도구의
+    페이지보다 작게 잡고, 넘치는 것은 모델이 목록 도구로 이어 읽습니다."""
+
 
 class TurnLimits(BaseModel):
     """한 턴이 태울 수 있는 예산입니다. 역할 정의의 일부라 환경이 아니라 yml에 있습니다."""

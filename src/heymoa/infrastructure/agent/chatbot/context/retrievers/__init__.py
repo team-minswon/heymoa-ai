@@ -10,15 +10,20 @@ profile이 `context:` 한 줄로 고릅니다. 새 근거 방식은 모듈 하�
 
 from collections.abc import Callable, Mapping
 
-from heymoa.application.policies.chat import ContextKind
+from heymoa.application.interfaces.project_knowledge import ProjectKnowledge
+from heymoa.application.policies.chat import ContextKind, RenderingLimits
 from heymoa.infrastructure.agent.chatbot.context.retrievers import scoped
 from heymoa.infrastructure.agent.chatbot.context.retrievers.base import Retriever
 
 __all__ = ["RETRIEVERS", "Retriever", "build_retriever"]
 
-RETRIEVERS: Mapping[ContextKind, Callable[[int], Retriever]] = {ContextKind.SCOPED: scoped.Scoped}
-"""근거 방식 하나 = 이 표의 한 줄입니다. 받는 값은 요약 블록의 예산입니다."""
+RETRIEVERS: Mapping[
+    ContextKind, Callable[[RenderingLimits, ProjectKnowledge | None], Retriever]
+] = {ContextKind.SCOPED: scoped.Scoped}
+"""근거 방식 하나 = 이 표의 한 줄입니다. 받는 값은 근거 블록의 예산과 승인 지식 조회 창구입니다."""
 
 
-def build_retriever(kind: ContextKind, summary_chars: int) -> Retriever:
-    return RETRIEVERS[kind](summary_chars)
+def build_retriever(
+    kind: ContextKind, limits: RenderingLimits, knowledge: ProjectKnowledge | None
+) -> Retriever:
+    return RETRIEVERS[kind](limits, knowledge)

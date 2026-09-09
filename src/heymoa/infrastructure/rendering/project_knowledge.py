@@ -14,6 +14,30 @@ from heymoa.application.dto.project_knowledge import (
 )
 from heymoa.application.identifiers.tsid import Tsid
 
+EMPTY_KNOWLEDGE = "(승인된 항목이 아직 없습니다)"
+
+
+def index(project_id: str, value: KnowledgeItems) -> str:
+    """선택 프로젝트의 현재 승인 항목을 한 줄씩 싣습니다. 턴 앞에 코드가 넣는 근거입니다.
+
+    id 와 revision 을 그대로 적어 모델이 상세·탐색 도구를 부를 때 되짚지 않게 합니다.
+    """
+    lines = [
+        f"- `{item.reference.id}` (revision {item.reference.revision}) [{item.kind}] {item.content}"
+        for item in value.page.items
+    ] or [EMPTY_KNOWLEDGE]
+    if value.page.more and value.page.after is not None:
+        lines.append(f"(더 있습니다 — project_knowledge_list 에 after_item_id={value.page.after})")
+    return (
+        f"# 선택 프로젝트 `{project_id}` 의 승인 항목 (approval_version {value.approval_version})\n"
+        + "\n".join(lines)
+    )
+
+
+def index_unavailable(project_id: str, code: KnowledgeReadFailure) -> str:
+    """읽기 실패를 빈 목록으로 숨기지 않습니다. 모델이 '없다' 와 '못 읽었다' 를 가르게 합니다."""
+    return f"# 선택 프로젝트 `{project_id}` 의 승인 항목\n(읽지 못했습니다: {code})"
+
 
 def render_items(value: KnowledgeItems, limit: int) -> str:
     for count in range(len(value.page.items), -1, -1):
