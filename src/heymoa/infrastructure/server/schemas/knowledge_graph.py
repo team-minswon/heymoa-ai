@@ -1,6 +1,6 @@
 """APP-568 승인 관계 홉 확장 조회의 응답 `ProjectKnowledgeRelationsResponse` 입니다.
 
-정본은 docs 미러 `contracts/specs/openapi3-server.yml` 이고 `@ 1add545` 와 대조했습니다. 관계·항목은
+정본은 docs 미러 `contracts/specs/openapi3-server.yml` 이고 `@ 4e8e35f` 와 대조했습니다. 관계·항목은
 기존 조회와 같은 뜻이되 근거가 빠집니다. 이어 읽기 커서는 없고 잘림 여부와 멈춘 홉만 옵니다.
 여기 한 곳에만 둡니다.
 """

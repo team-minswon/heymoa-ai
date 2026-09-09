@@ -46,7 +46,10 @@
         },
         "kind": "DECISION",
         "content": "확정된 결정",
-        "current": true
+        "current": true,
+        "taskStatus": null,
+        "assigneeText": null,
+        "dueText": null
       }
     ],
     "truncated": true,

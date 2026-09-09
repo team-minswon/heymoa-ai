@@ -61,10 +61,9 @@ class ApprovedItemBody(ServerBody):
     kind: ProposalKind
     content: StrictStr
     current: StrictBool
-    # 업무가 아닌 항목은 서버가 셋을 null 로 주거나 아예 뺍니다(APP-568 계약 예시). 둘 다 같은 뜻입니다.
-    task_status: TaskStatus | None = None
-    assignee_text: StrictStr | None = None
-    due_text: StrictStr | None = None
+    task_status: TaskStatus | None
+    assignee_text: StrictStr | None
+    due_text: StrictStr | None
     evidence: list[KnowledgeTsid]
 
     def to_value(self) -> ApprovedItem:
