@@ -19,6 +19,7 @@ from heymoa.application.dto.project_analysis.summary import (
     DescriptionSource,
     ProjectSummary,
 )
+from heymoa.application.identifiers.ordinals import OrdinalTable
 from heymoa.application.identifiers.tsid import Tsid
 from heymoa.domain.value_objects.meeting_relation import RelationJudgment
 from heymoa.domain.value_objects.project_relation import ProjectRelationKind
@@ -34,19 +35,14 @@ __all__ = [
 
 
 def resolve_approved(project: ProjectSnapshot, number: int, revision: int) -> ApprovedReference:
-    if not 1 <= number <= len(project.current_items):
-        raise ValueError("승인항목 번호가 현재 모델 입력에 없습니다")
-    reference = project.current_items[number - 1].reference
+    reference = project.item_numbers().require(number, "승인항목")
     if reference.revision != revision:
         raise ValueError("승인항목 revision이 모델 입력과 다릅니다")
     return reference
 
 
 def resolve_review(inputs: ProjectInput, number: int, revision: int) -> ReviewReference:
-    items = tuple(_reviews(inputs).values())
-    if not 1 <= number <= len(items):
-        raise ValueError("검토항목 번호가 모델 입력에 없습니다")
-    reference = items[number - 1].reference
+    reference = OrdinalTable(_reviews(inputs)).require(number, "검토항목")
     if reference.revision != revision:
         raise ValueError("검토항목 revision이 모델 입력과 다릅니다")
     return reference
@@ -55,10 +51,8 @@ def resolve_review(inputs: ProjectInput, number: int, revision: int) -> ReviewRe
 def resolve_project_evidence(
     project: ProjectSnapshot, numbers: tuple[int, ...]
 ) -> tuple[Tsid, ...]:
-    evidence = project.current_evidence
-    if any(not 1 <= number <= len(evidence) for number in numbers):
-        raise ValueError("승인 근거 번호가 현재 모델 입력에 없습니다")
-    return tuple(evidence[number - 1].id for number in numbers)
+    table = project.evidence_numbers()
+    return tuple(table.require(number, "승인 근거") for number in numbers)
 
 
 def validate_project_comparison(

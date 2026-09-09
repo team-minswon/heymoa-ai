@@ -3,6 +3,7 @@ from enum import StrEnum
 from typing import Literal
 
 from heymoa.application.dto.meeting_analysis.input import MeetingInput, ProposalReference
+from heymoa.application.identifiers.ordinals import OrdinalTable
 from heymoa.application.identifiers.tsid import Tsid
 from heymoa.domain.value_objects.proposal import ProposalKind
 
@@ -134,6 +135,13 @@ class ProjectSnapshot:
         ids = {evidence for item in self.current_items for evidence in item.evidence}
         ids.update(evidence for item in self.current_relations for evidence in item.evidence)
         return tuple(item for item in self.evidence if item.id in ids)
+
+    def item_numbers(self) -> OrdinalTable[ApprovedReference]:
+        """모델이 보는 현재 승인항목 번호표입니다. 렌더와 되돌리기가 같은 표를 봅니다."""
+        return OrdinalTable(item.reference for item in self.current_items)
+
+    def evidence_numbers(self) -> OrdinalTable[Tsid]:
+        return OrdinalTable(item.id for item in self.current_evidence)
 
 
 @dataclass(frozen=True, slots=True)

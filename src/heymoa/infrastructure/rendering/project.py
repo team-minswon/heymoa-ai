@@ -19,40 +19,40 @@ def render_project(inputs: ProjectInput) -> str:
 
 
 def _approved(project: ProjectSnapshot) -> dict[str, Any]:
-    items = {item.reference: index for index, item in enumerate(project.current_items, 1)}
-    evidence = {item.id: index for index, item in enumerate(project.current_evidence, 1)}
+    items = project.item_numbers()
+    evidence = project.evidence_numbers()
     return {
         "description": project.description,
         "description_revision": project.description_revision,
         "approval_version": project.approval_version,
         "items": [
             {
-                "number": index,
+                "number": items.number_of(item.reference),
                 "revision": item.reference.revision,
                 "kind": item.kind,
                 "content": item.content,
                 "task_status": item.task_status,
                 "assignee": item.assignee,
                 "due": item.due,
-                "evidence": [evidence[id_] for id_ in item.evidence],
+                "evidence": [evidence.number_of(id_) for id_ in item.evidence],
             }
-            for index, item in enumerate(project.current_items, 1)
+            for item in project.current_items
         ],
         "relations": [
             {
-                "source": items[item.source],
-                "target": items[item.target],
+                "source": items.number_of(item.source),
+                "target": items.number_of(item.target),
                 "kind": item.kind,
                 "label": item.label,
                 "definition_version": item.definition_version,
                 "reason": item.reason,
                 "conditions": item.conditions,
-                "evidence": [evidence[id_] for id_ in item.evidence],
+                "evidence": [evidence.number_of(id_) for id_ in item.evidence],
             }
             for item in project.current_relations
         ],
         "evidence": [
-            {"number": index, "text": item.text}
-            for index, item in enumerate(project.current_evidence, 1)
+            {"number": evidence.number_of(item.id), "text": item.text}
+            for item in project.current_evidence
         ],
     }

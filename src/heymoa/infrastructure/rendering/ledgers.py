@@ -1,8 +1,8 @@
 """회의 중에 쌓인 후보 원장을 모델이 읽는 텍스트로 옮깁니다."""
 
-from collections.abc import Mapping
 from typing import NamedTuple
 
+from heymoa.application.identifiers.ordinals import OrdinalTable
 from heymoa.domain.entities.analysis import SourceCandidate
 from heymoa.domain.entities.ledger import CandidateLedger, LedgerCandidate
 from heymoa.domain.value_objects.proposal import CloseReason
@@ -34,7 +34,7 @@ class Rendered(NamedTuple):
     """모델이 읽는 원장과, 그 번호가 가리키는 후보입니다."""
 
     text: str
-    candidates: Mapping[int, SourceCandidate]
+    candidates: OrdinalTable[SourceCandidate]
 
 
 def markdown(ledger: CandidateLedger) -> Rendered:
@@ -44,12 +44,12 @@ def markdown(ledger: CandidateLedger) -> Rendered:
     옮기지도 못합니다. 번호로 답하게 하고 표로 되돌립니다.
     """
     lines = [HEADING, ""]
-    table: dict[int, SourceCandidate] = {}
-    for number, candidate in enumerate(ledger.candidates, 1):
-        lines.append(f"[C{number}] {_label(candidate)} {_one_line(candidate.content)}")
-        table[number] = SourceCandidate(
-            candidate_id=candidate.candidate_id, revision=candidate.revision
+    table: OrdinalTable[SourceCandidate] = OrdinalTable()
+    for candidate in ledger.candidates:
+        number = table.add(
+            SourceCandidate(candidate_id=candidate.candidate_id, revision=candidate.revision)
         )
+        lines.append(f"[C{number}] {_label(candidate)} {_one_line(candidate.content)}")
     return Rendered("\n".join(lines), table)
 
 

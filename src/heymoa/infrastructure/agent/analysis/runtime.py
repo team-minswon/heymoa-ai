@@ -6,6 +6,7 @@
 from collections.abc import Mapping
 from dataclasses import dataclass, field
 
+from heymoa.application.identifiers.ordinals import OrdinalTable
 from heymoa.domain.entities.analysis import SourceCandidate
 from heymoa.domain.value_objects.speaker_state import SpeakerState
 from heymoa.infrastructure.observability import TurnMetrics
@@ -29,11 +30,11 @@ class AnalysisContext:
     speaker_state: SpeakerState = SpeakerState.NONE
     """전사에 화자 정보가 얼마나 실렸나. 담당자를 뽑아도 되는지가 여기서 갈립니다.
 
-    상태가 아니라 여기 싣는 이유는 `segment_ids`와 같습니다 — 노드가 읽기만 하고 실행마다
+    상태가 아니라 여기 싣는 이유는 `segments`와 같습니다 — 노드가 읽기만 하고 실행마다
     다릅니다.
     """
 
-    segment_ids: Mapping[int, str] = field(default_factory=dict)
+    segments: OrdinalTable[str] = field(default_factory=OrdinalTable)
     """전사 줄 번호 → 세그먼트 id. 모델이 답한 번호를 근거로 되돌리는 표입니다.
 
     상태가 아니라 여기 싣습니다. 노드가 쓰기만 하는 칸이라 `AnalysisState`에 자리가 없고,
@@ -44,9 +45,9 @@ class AnalysisContext:
     """세그먼트 id → 그 줄의 본문. 모델이 댄 근거가 항목을 실제로 받치는지 대조하는 표입니다.
     비어 있으면 대조하지 않습니다."""
 
-    candidates: Mapping[int, SourceCandidate] = field(default_factory=dict)
+    candidates: OrdinalTable[SourceCandidate] = field(default_factory=OrdinalTable)
     """원장 후보 번호 → 그 후보의 열쇠. 모델이 답한 번호를 채택 출처로 되돌리는 표입니다.
 
-    `segment_ids`와 같은 자리에 같은 이유로 있습니다. 원장이 안 왔으면 비어 있고, 그때
+    `segments`와 같은 자리에 같은 이유로 있습니다. 원장이 안 왔으면 비어 있고, 그때
     모델이 번호를 답해도 되돌릴 것이 없어 전부 버려집니다.
     """

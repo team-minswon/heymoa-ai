@@ -42,7 +42,7 @@ def test_번호가_세그먼트_id를_가리킨다() -> None:
         Transcript(segments=(_segment(1, "첫 줄", 0), _segment(2, "둘째 줄", 1000)))
     )
 
-    assert rendered.segment_ids == {1: f"01JSEG{1:07d}", 2: f"01JSEG{2:07d}"}
+    assert dict(rendered.segments.numbered()) == {1: f"01JSEG{1:07d}", 2: f"01JSEG{2:07d}"}
 
 
 def test_번호는_정렬이_끝난_뒤의_순서다() -> None:
@@ -52,7 +52,7 @@ def test_번호는_정렬이_끝난_뒤의_순서다() -> None:
         Transcript(segments=(_segment(3, "나중", 5000), _segment(4, "먼저", 0)))
     )
 
-    assert (rendered.text, rendered.segment_ids) == (
+    assert (rendered.text, dict(rendered.segments.numbered())) == (
         "[1] 먼저\n[2] 나중",
         {1: f"01JSEG{4:07d}", 2: f"01JSEG{3:07d}"},
     )
@@ -70,7 +70,7 @@ def test_못_쓰는_행은_번호를_차지하지_않는다() -> None:
         )
     )
 
-    assert (rendered.text, rendered.segment_ids) == (
+    assert (rendered.text, dict(rendered.segments.numbered())) == (
         "[1] 첫 줄\n[2] 셋째 줄",
         {1: f"01JSEG{1:07d}", 2: f"01JSEG{6:07d}"},
     )
@@ -81,13 +81,13 @@ def test_표에_없는_번호는_그_자체로_범위_밖이다() -> None:
     모델이 지어낸 근거가 걸러집니다."""
     rendered = transcripts.markdown(Transcript(segments=(_segment(1, "한 줄", 0),)))
 
-    assert 2 not in rendered.segment_ids
+    assert rendered.segments.at(2) is None
 
 
 def test_쓸_수_있는_행이_없으면_비어_있다() -> None:
     rendered = transcripts.markdown(Transcript(segments=(_segment(5, "  ", 0),)))
 
-    assert (rendered.text, rendered.segment_ids) == ("", {})
+    assert (rendered.text, dict(rendered.segments.numbered())) == ("", {})
 
 
 def test_화자가_null이면_이름_없이_본문만_싣는다() -> None:

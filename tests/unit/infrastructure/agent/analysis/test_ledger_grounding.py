@@ -1,5 +1,6 @@
 """원장이 근거로 실리고, 모델이 답한 번호가 채택 출처로 되돌아오는 자리입니다."""
 
+from heymoa.application.identifiers.ordinals import OrdinalTable
 from heymoa.domain.entities.analysis import SourceCandidate
 from heymoa.infrastructure.agent.analysis.runtime import AnalysisContext
 from heymoa.infrastructure.agent.analysis.section import _adopted_candidates, _source_messages
@@ -14,7 +15,7 @@ def _context() -> AnalysisContext:
     return AnalysisContext(
         run_key="01JRUN0000001",
         metrics=TurnMetrics(feature=ANALYSIS, run_key="01JRUN0000001"),
-        candidates={1: ONE, 2: TWO},
+        candidates=OrdinalTable((ONE, TWO)),
     )
 
 

@@ -230,13 +230,13 @@ def _resolve_references(
 
     셋 다 조용히 버리면 안 됩니다. 그것이 이 레포가 원장에 올려둔 "실패 은폐"입니다.
     """
-    table = context.segment_ids
+    table = context.segments
     items: list[MeetingItem] = []
     unknown = duplicated = overflowed = unsupported = unmatched = 0
     # 개수를 넘긴 답도 항목은 쓸 만합니다. 자르는 편이 섹션을 통째로 다시 부르는 것보다 쌉니다.
     kept = parsed.items[: limits.max_items]
     for item in kept:
-        found = [table[index] for index in item.evidence if index in table]
+        found = [found for index in item.evidence if (found := table.at(index)) is not None]
         unknown += len(item.evidence) - len(found)
         # 같은 줄을 두 번 대는 답이 나옵니다. 그대로 보내면 heymoa-server의 UNIQUE에
         # 부딪혀 저장이 통째로 500이 되고, 잡은 SUCCEEDED인데 항목이 반쪽만 남습니다.
@@ -305,7 +305,11 @@ def _adopted_candidates(
     table = context.candidates
     # **원장에 실린 순서로 냅니다.** 모델이 답한 순서를 그대로 쓰면 같은 입력에서 순서가
     # 흔들려 server가 저장한 링크를 비교할 수 없습니다.
-    return tuple(table[number] for number in sorted(dict.fromkeys(numbers)) if number in table)
+    return tuple(
+        found
+        for number in sorted(dict.fromkeys(numbers))
+        if (found := table.at(number)) is not None
+    )
 
 
 def _count_attempt(context: AnalysisContext, key: str) -> int:

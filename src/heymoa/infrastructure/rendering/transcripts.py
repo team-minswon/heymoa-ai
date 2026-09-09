@@ -1,8 +1,8 @@
 """전사 검색 결과를 모델이 읽는 텍스트로 옮깁니다."""
 
-from collections.abc import Mapping
 from typing import NamedTuple
 
+from heymoa.application.identifiers.ordinals import OrdinalTable
 from heymoa.application.interfaces.transcript_search import RetrievedHit
 from heymoa.domain.entities.transcript import Transcript, TranscriptSegment
 
@@ -30,7 +30,7 @@ class Rendered(NamedTuple):
     """모델이 읽는 전사와, 그 줄 번호가 가리키는 세그먼트입니다."""
 
     text: str
-    segment_ids: Mapping[int, str]
+    segments: OrdinalTable[str]
 
 
 def markdown(transcript: Transcript) -> Rendered:
@@ -44,9 +44,13 @@ def markdown(transcript: Transcript) -> Rendered:
     세그먼트 id를 그대로 보이지 않는 것은 토큰 낭비이고 모델이 정확히 옮기지도 못해서입니다.
     """
     usable = [segment for segment in transcript.segments if segment.usable]
+    segments = OrdinalTable(str(segment.segment_id) for segment in usable)
     return Rendered(
-        "\n".join(f"[{index}] {_line(segment)}" for index, segment in enumerate(usable, 1)),
-        {index: str(segment.segment_id) for index, segment in enumerate(usable, 1)},
+        "\n".join(
+            f"[{segments.number_of(str(segment.segment_id))}] {_line(segment)}"
+            for segment in usable
+        ),
+        segments,
     )
 
 

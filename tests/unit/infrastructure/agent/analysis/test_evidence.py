@@ -11,6 +11,7 @@ import pytest
 from langchain_core.exceptions import OutputParserException
 from langgraph.runtime import Runtime
 
+from heymoa.application.identifiers.ordinals import OrdinalTable
 from heymoa.application.policies.sections import AnalysisLimits, SectionPolicy
 from heymoa.domain.entities.analysis import MAX_EVIDENCE, MeetingItem
 from heymoa.infrastructure.agent.analysis.runtime import AnalysisContext
@@ -55,7 +56,7 @@ async def _run(
     context = AnalysisContext(
         run_key="r-1",
         metrics=TurnMetrics(feature=ANALYSIS, run_key="r-1"),
-        segment_ids=TABLE,
+        segments=OrdinalTable(TABLE.values()),
         segment_texts=segment_texts or {},
     )
     state = await node({TRANSCRIPT: "회의 전사"}, Runtime(context=context))
@@ -355,7 +356,7 @@ async def test_파싱에_실패한_호출의_id도_남는다() -> None:
     context = AnalysisContext(
         run_key="r-1",
         metrics=TurnMetrics(feature=ANALYSIS, run_key="r-1"),
-        segment_ids=TABLE,
+        segments=OrdinalTable(TABLE.values()),
     )
 
     with pytest.raises(OutputParserException):

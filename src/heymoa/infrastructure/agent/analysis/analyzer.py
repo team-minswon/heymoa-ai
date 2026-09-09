@@ -1,11 +1,11 @@
 """`TranscriptAnalyzer` 구현. 그래프를 기동 때 한 번 컴파일해 두고 요청마다 돌립니다."""
 
 import logging
-from collections.abc import Mapping
 from typing import Any
 
 from langchain_core.runnables import RunnableConfig
 
+from heymoa.application.identifiers.ordinals import OrdinalTable
 from heymoa.application.interfaces.analyzer import TranscriptAnalyzer
 from heymoa.application.policies.sections import AnalysisPolicy
 from heymoa.domain.entities.analysis import AnalysisResult, SourceCandidate
@@ -60,7 +60,7 @@ class LangGraphAnalyzer(TranscriptAnalyzer):
         payload: AnalysisState = {TRANSCRIPT: rendered.text}
         # 원장은 검토 대상이라 없으면 그 자리가 통째로 빕니다. 전사만으로 도는 실행과
         # 프롬프트가 정확히 같아집니다.
-        candidates: Mapping[int, SourceCandidate] = {}
+        candidates: OrdinalTable[SourceCandidate] = OrdinalTable()
         if ledger is not None and ledger.candidates:
             reviewed = ledgers.markdown(ledger)
             payload[LEDGER] = reviewed.text
@@ -72,7 +72,7 @@ class LangGraphAnalyzer(TranscriptAnalyzer):
                 run_key=run_key,
                 metrics=metrics,
                 speaker_state=transcript.speaker_state,
-                segment_ids=rendered.segment_ids,
+                segments=rendered.segments,
                 segment_texts={str(s.segment_id): s.text for s in transcript.segments},
                 candidates=candidates,
             )
