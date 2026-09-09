@@ -41,7 +41,10 @@ class _Model(Structured):
 
 
 async def _run(
-    response: dict[str, Any], max_items: int = 5, max_evidence: int = MAX_EVIDENCE
+    response: dict[str, Any],
+    max_items: int = 5,
+    max_evidence: int = MAX_EVIDENCE,
+    segment_texts: dict[str, str] | None = None,
 ) -> tuple[tuple[MeetingItem, ...], AnalysisContext]:
     node = build_section_node(
         SECTION,
@@ -53,6 +56,7 @@ async def _run(
         run_key="r-1",
         metrics=TurnMetrics(feature=ANALYSIS, run_key="r-1"),
         segment_ids=TABLE,
+        segment_texts=segment_texts or {},
     )
     state = await node({TRANSCRIPT: "회의 전사"}, Runtime(context=context))
     items: tuple[MeetingItem, ...] = state[SECTIONS][SECTION.key]
@@ -85,6 +89,21 @@ async def test_항목_본문의_목록_기호와_제목은_코드가_벗긴다(r
     items = await _items(reply(raw, evidence=[1]))
 
     assert items[0].content == expected
+
+
+async def test_항목의_말을_하나도_안_담은_근거_줄은_떼고_센다() -> None:
+    """근거를 잘못 댄 줄은 항목을 남기고 근거만 뗍니다. eval 규칙이 하던 대조를 코드가 합니다."""
+    texts = {"01JSEGA": "결제 실패율이 4%로 올랐습니다", "01JSEGB": "점심은 떡볶이로 하죠"}
+
+    items, context = await _run(reply("결제 실패율이 올랐다", evidence=[1, 2]), segment_texts=texts)
+
+    assert (items[0].evidence, context.metrics.dropped_unsupported) == (("01JSEGA",), 1)
+
+
+async def test_본문_표가_없으면_근거를_대조하지_않는다() -> None:
+    items = await _items(reply("결제 실패율이 올랐다", evidence=[1, 2]))
+
+    assert items[0].evidence == ("01JSEGA", "01JSEGB")
 
 
 async def test_표에_없는_번호는_버린다() -> None:

@@ -73,6 +73,7 @@ class LangGraphAnalyzer(TranscriptAnalyzer):
                 metrics=metrics,
                 speaker_state=transcript.speaker_state,
                 segment_ids=rendered.segment_ids,
+                segment_texts={str(s.segment_id): s.text for s in transcript.segments},
                 candidates=candidates,
             )
             try:

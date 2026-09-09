@@ -21,6 +21,7 @@ from langgraph.runtime import Runtime
 from pydantic import BaseModel, ConfigDict, Field, create_model
 
 from heymoa.application.policies.sections import AnalysisLimits, SectionPolicy
+from heymoa.application.services.context_sufficiency import is_supported
 from heymoa.domain.entities.analysis import MeetingItem, SourceCandidate
 from heymoa.infrastructure.agent.analysis.runtime import AnalysisContext
 from heymoa.infrastructure.agent.analysis.state import (
@@ -231,7 +232,7 @@ def _resolve_references(
     """
     table = context.segment_ids
     items: list[MeetingItem] = []
-    unknown = duplicated = overflowed = unmatched = 0
+    unknown = duplicated = overflowed = unsupported = unmatched = 0
     # 개수를 넘긴 답도 항목은 쓸 만합니다. 자르는 편이 섹션을 통째로 다시 부르는 것보다 쌉니다.
     kept = parsed.items[: limits.max_items]
     for item in kept:
@@ -245,24 +246,26 @@ def _resolve_references(
         # 안 듣습니다 — `MeetingItem`의 절단은 그 아래에 남는 계약 지킴이입니다.
         capped = unique[: limits.max_evidence]
         overflowed += len(unique) - len(capped)
+        content = _plain_line(item.content)
+        # 근거 줄이 항목의 말을 하나도 안 담으면 잘못 댄 줄입니다. 항목은 두고 근거만 뗍니다.
+        supported = _supported_evidence(content, capped, context)
+        unsupported += len(capped) - len(supported)
         adopted = _adopted_candidates(item.source_candidates, context)
         unmatched += len(item.source_candidates) - len(adopted)
-        items.append(
-            MeetingItem(
-                content=_plain_line(item.content), evidence=capped, source_candidates=adopted
-            )
-        )
-    context.metrics.count_dropped(unknown, duplicated, overflowed)
+        items.append(MeetingItem(content=content, evidence=supported, source_candidates=adopted))
+    context.metrics.count_dropped(unknown, duplicated, overflowed, unsupported)
     excess = len(parsed.items) - len(kept)
-    if unknown or duplicated or overflowed or excess or unmatched:
+    if unknown or duplicated or overflowed or unsupported or excess or unmatched:
         logger.warning(
             "버린 것이 있습니다: section=%s run_key=%s "
-            "unknown=%d duplicated=%d overflowed=%d items_over=%d unmatched_candidates=%d",
+            "unknown=%d duplicated=%d overflowed=%d unsupported=%d items_over=%d "
+            "unmatched_candidates=%d",
             key,
             context.run_key,
             unknown,
             duplicated,
             overflowed,
+            unsupported,
             excess,
             unmatched,
         )
@@ -277,6 +280,18 @@ def _plain_line(content: str) -> str:
     """항목 본문을 기호 없는 한 줄로 만듭니다. 모델에게 형식을 시키는 대신 코드가 맞춥니다."""
     lines = [_LINE_MARKUP.sub("", line).strip() for line in content.splitlines()]
     return " ".join(line for line in lines if line)
+
+
+def _supported_evidence(
+    content: str, evidence: tuple[str, ...], context: AnalysisContext
+) -> tuple[str, ...]:
+    """본문 표가 없으면 대조하지 않습니다 — 없는 것을 근거로 버리면 안 됩니다."""
+    texts = context.segment_texts
+    return tuple(
+        segment_id
+        for segment_id in evidence
+        if segment_id not in texts or is_supported(content, texts[segment_id])
+    )
 
 
 def _adopted_candidates(

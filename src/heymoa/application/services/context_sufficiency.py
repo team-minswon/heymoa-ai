@@ -6,7 +6,7 @@
 
 import re
 
-__all__ = ["coverage", "question_terms"]
+__all__ = ["coverage", "is_supported", "question_terms"]
 
 _TERM = re.compile(r"[가-힣A-Za-z0-9]{2,}")
 """대조에 쓸 낱말입니다. 한 글자는 어디에나 있어서 아무 블록이나 통과시킵니다."""
@@ -33,3 +33,12 @@ def _present(term: str, evidence: str) -> bool:
     if term in evidence:
         return True
     return len(term) > 2 and term[:-1] in evidence
+
+
+def is_supported(content: str, evidence: str) -> bool:
+    """근거 줄이 항목 본문의 낱말을 하나라도 담고 있는가입니다.
+
+    한 낱말이면 통과로 봅니다 — 조사 때문에 엄격하게 보면 늘 실패하고, 근거를 통째로 잘못
+    댄 항목은 겹치는 낱말이 하나도 없어서 여기서 걸립니다.
+    """
+    return coverage(content, evidence) > 0

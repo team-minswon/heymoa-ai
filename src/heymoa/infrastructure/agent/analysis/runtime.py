@@ -40,6 +40,10 @@ class AnalysisContext:
     실행마다 달라서 노드 클로저에도 담을 수 없습니다.
     """
 
+    segment_texts: Mapping[str, str] = field(default_factory=dict)
+    """세그먼트 id → 그 줄의 본문. 모델이 댄 근거가 항목을 실제로 받치는지 대조하는 표입니다.
+    비어 있으면 대조하지 않습니다."""
+
     candidates: Mapping[int, SourceCandidate] = field(default_factory=dict)
     """원장 후보 번호 → 그 후보의 열쇠. 모델이 답한 번호를 채택 출처로 되돌리는 표입니다.
 
