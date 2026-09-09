@@ -10,20 +10,19 @@ profile이 `context:` 한 줄로 고릅니다. 새 근거 방식은 모듈 하�
 
 from collections.abc import Callable, Mapping
 
-from heymoa.application.interfaces.project_knowledge import ProjectKnowledge
-from heymoa.application.policies.chat import ContextKind, RenderingLimits
-from heymoa.infrastructure.agent.chatbot.context.retrievers import scoped
+from heymoa.application.policies.chat import ContextKind, TurnLimits
+from heymoa.infrastructure.agent.chatbot.context.retrievers import corrective, scoped
 from heymoa.infrastructure.agent.chatbot.context.retrievers.base import Retriever
+from heymoa.infrastructure.tools.catalog import ToolDeps
 
 __all__ = ["RETRIEVERS", "Retriever", "build_retriever"]
 
-RETRIEVERS: Mapping[
-    ContextKind, Callable[[RenderingLimits, ProjectKnowledge | None], Retriever]
-] = {ContextKind.SCOPED: scoped.Scoped}
-"""근거 방식 하나 = 이 표의 한 줄입니다. 받는 값은 근거 블록의 예산과 승인 지식 조회 창구입니다."""
+RETRIEVERS: Mapping[ContextKind, Callable[[TurnLimits, ToolDeps], Retriever]] = {
+    ContextKind.SCOPED: lambda limits, deps: scoped.Scoped(limits.rendering, deps.knowledge),
+    ContextKind.CORRECTIVE: corrective.Corrective,
+}
+"""근거 방식 하나 = 이 표의 한 줄입니다. 받는 값은 턴 예산과 도구가 물고 있는 조회 창구입니다."""
 
 
-def build_retriever(
-    kind: ContextKind, limits: RenderingLimits, knowledge: ProjectKnowledge | None
-) -> Retriever:
-    return RETRIEVERS[kind](limits, knowledge)
+def build_retriever(kind: ContextKind, limits: TurnLimits, deps: ToolDeps) -> Retriever:
+    return RETRIEVERS[kind](limits, deps)

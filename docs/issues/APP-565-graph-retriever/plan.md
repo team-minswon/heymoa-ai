@@ -115,7 +115,21 @@
 - 검증: 렌더·리트리버 단위, 챗봇 eval `note-*` 9건 재실행
 - 되돌리기: revert
 
-### 5. 단계 보고와 관측 — 4h 뒤
+### 4i. 챗봇 보정 리트리버 — 가져온 근거가 부족하면 코드가 먼저 넓힌다 (CRAG)
+
+- 왜: "검색을 부를지" 를 모델이 정하던 자리가 eval 에서 흔들렸다. 질문의 낱말이 실린 블록에 얼마나 겹치는지는 코드가 결정적으로 잴 수 있고, 부족하면 도구가 쓰는 것과 같은 검색 경로(범위 먼저 → 워크스페이스)를 미리 돌려 hit 를 뒤에 붙이면 왕복 하나가 준다(사용자 결정)
+- 바꾸는 것: `context/retrievers/corrective.py`(`Scoped` 위에 판정과 사전 검색), `ContextKind.CORRECTIVE`, 정책 `ContextCorrection`(겹침 문턱·미리 읽을 hit 수)을 `TurnLimits` 에, `profiles.yml` 의 `context: corrective`. 검색 경로 `_scope_first` 는 도구와 리트리버가 같이 쓰므로 `application/services/scoped_search.py` 로 올린다. 리트리버는 `ToolDeps` 를 받는다
+- 검증: 리트리버 단위(겹침 충분·부족·검색 실패), 도구 회귀, 챗봇 eval 전체
+- 되돌리기: `profiles.yml` 을 `context: scoped` 로
+
+### 4j. 최종 분석의 근거 보정 — 낸 항목의 근거가 그 줄을 받치는지 코드가 대조
+
+- 왜: eval 규칙 `evidence_supports_item` 이 하는 대조(낱말 겹침·완료 주장·담당자)를 운영 코드는 안 한다. 근거가 안 받치는 항목은 지금 조용히 나간다
+- 바꾸는 것: `agent/analysis/section.py` 가 항목마다 근거 줄과 본문의 겹침을 보고, 안 받치는 근거는 떼고 센다(`unsupported`). 섹션의 절반 넘게 떨어지면 그 섹션만 한 번 다시 묻는다(정책 `retry` 안에서)
+- 검증: 섹션 단위, 분석 eval 전체
+- 되돌리기: revert
+
+### 5. 단계 보고와 관측 — 4j 뒤
 
 - 바꾸는 것: observer, tool_call_start/result 상관관계. 공개 retrieval 이벤트는 AsyncAPI 소비자 검토 뒤에만. 종료 사유를 지표 라벨로, 기존 지식 조회 observer에도 잘림 여부를 더한다
 - 검증: observer 단위, 기존 관측 회귀
@@ -138,7 +152,9 @@ flowchart LR
     D5 --> D6[4f 분석 후처리]
     D6 --> D7[4g live 되풀이 삭제]
     D7 --> D8[4h 짧은 전사 통째 적재]
-    D8 --> E[5 관측]
+    D8 --> D9[4i 챗봇 보정 리트리버]
+    D9 --> D10[4j 분석 근거 보정]
+    D10 --> E[5 관측]
     C --> F[6 프로젝트 간 제안]
     S[APP-563 계약 checkpoint] -.->|원문 대조| D1
     S -.->|callback 이름 대조| F

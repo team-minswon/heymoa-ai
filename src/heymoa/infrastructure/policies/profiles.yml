@@ -13,6 +13,9 @@ limits:
     intact_turns: 1      # 이 턴 수만큼만 도구 결과를 온전히 둔다. 지난 턴 것은 한 줄로 접는다
     max_chars: 24000     # 이력만의 예산. 전사 블록에는 아직 상한이 없다
   orchestrator_steps: 50 # 갈래를 몇 번 갔다 오나. provider의 max_steps와 다르다
+  correction:
+    min_overlap: 0.5   # 질문 낱말 중 근거 블록에 있는 비율. 아래면 코드가 검색을 미리 돌린다
+    search_hits: 5     # 미리 돌리는 검색의 조각 수
   rendering:
     note_chars: 8000       # 노트 하나를 통째로 읽을 때. 전사 전문이 와서 넉넉하다
     summary_chars: 4000    # 요약 세 절의 합. 요약이 전사를 밀어내지 못하게 잡는다
@@ -72,7 +75,7 @@ profiles:
   # gpt-5.6-luna/low: 가장 흔한 턴이 가장 싸야 합니다. 되돌리는 신호는 eval의 근거 인용
   # 규칙입니다 — 답이 범위 밖으로 나가기 시작하면 여기부터 올립니다.
   chat:
-    context: scoped
+    context: corrective
     orchestrator: { model: openai/gpt-5.6-luna, effort: low, prompt: chat/scoped }
     tools: [notes.read, transcripts.search, project.knowledge]
     providers: [linear, github]

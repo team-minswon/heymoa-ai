@@ -227,8 +227,9 @@ def test_구조화_출력_스키마가_항목_개수를_막는다() -> None:
     assert schema["properties"]["items"]["maxItems"] == 5
 
 
-def test_배포_정책이_개요는_다섯_실행항목과_결정은_열둘까지_보존한다() -> None:
-    """긴 회의의 결정이 7개 상한을 채우면 뒤의 MUST가 구조적으로 사라집니다."""
+def test_배포_정책이_개요는_다섯_실행항목은_열둘_결정은_열여섯까지_보존한다() -> None:
+    """긴 회의의 결정이 상한을 채우면 뒤의 MUST가 구조적으로 사라집니다. 100발화 넘는 회의가
+    결정 12개에서 포화했습니다(eval long-commerce-release)."""
     policy = load_policies().analysis
 
     actual = {
@@ -238,7 +239,7 @@ def test_배포_정책이_개요는_다섯_실행항목과_결정은_열둘까�
         for section in policy.sections
     }
 
-    assert actual == {"overview": 5, "action_items": 12, "decisions": 12}
+    assert actual == {"overview": 5, "action_items": 12, "decisions": 16}
 
 
 def test_근거를_넷_댄_응답도_파싱은_통과한다() -> None:

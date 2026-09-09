@@ -6,12 +6,9 @@ from typing import Any
 from langchain.tools import ToolRuntime, tool
 from langchain_core.tools import BaseTool
 
-from heymoa.application.dto.notes import WorkspaceNotes
 from heymoa.application.dto.turn_events import ToolTarget
-from heymoa.application.interfaces.transcript_search import RetrievedHit
 from heymoa.application.policies.chat import RenderingLimits
-from heymoa.domain.entities.chat import ChatTurn
-from heymoa.domain.value_objects.search import NoteScope
+from heymoa.application.services.scoped_search import search_scope_first
 from heymoa.infrastructure.observability.retrieval import record_channels
 from heymoa.infrastructure.rendering import transcripts
 from heymoa.infrastructure.runtime import AgentContext
@@ -47,7 +44,7 @@ def build_transcripts_search(deps: ToolDeps, max_hits: int) -> BaseTool:
         # **넓힌 것을 조용히 넓히지 않습니다.** 아래 `read_notes` 가 곧 알림입니다 --
         # 범위 밖 노트가 `message_end.refs` 에 서는 것으로 사용자가 압니다.
         want = min(limit, max_hits)
-        found = await _scope_first(deps, allowed, turn, query, want)
+        found = await search_scope_first(deps.search, allowed, turn, query, want)
         # 어느 인출 레인이 올렸는지 개수만 남깁니다. 질의도 결과 본문도 안 싣습니다.
         record_channels(found)
         # 조각에는 제목이 없습니다. 이미 손에 있는 목록에서 붙입니다 -- 조회를 더 돌지 않습니다.
@@ -58,50 +55,6 @@ def build_transcripts_search(deps: ToolDeps, max_hits: int) -> BaseTool:
         return succeeded_with(transcripts.hits(found), found=len(found))
 
     return transcripts_search
-
-
-async def _scope_first(
-    deps: ToolDeps,
-    allowed: WorkspaceNotes,
-    turn: ChatTurn,
-    query: str,
-    want: int,
-) -> list[RetrievedHit]:
-    """붙인 범위를 **먼저** 채우고 모자란 만큼 워크스페이스로 넓힙니다.
-
-    한 번에 다 던지면 거리순 상한이 전역이라, 범위 밖 회의록이 더 가깝다는 이유로
-    **붙인 회의록을 결과에서 통째로 밀어냅니다.** 사용자가 A 를 지목했는데 A 를 아예
-    안 본 답이 나오는 자리입니다.
-
-    범위가 없으면 왕복이 하나입니다 -- 좁힐 것이 없어 두 번 부를 이유가 없습니다.
-    """
-    everything = NoteScope(turn.workspace_id, allowed.note_ids)
-    pinned = allowed.within(turn.project_ids).note_ids if turn.project_ids else ()
-    # ★ **`turn.note_ids` 는 요청 본문 값입니다.** 범위 밖은 힌트라 넘어가도 되지만
-    # **워크스페이스 밖은 권한**이라 안 됩니다. 여기서 안 거르면 아무도 안 거릅니다 --
-    # `NoteScope.workspace_id` 는 질의에 안 쓰이고(`transcript_units` 에 workspace
-    # 컬럼이 없습니다) SQL 은 `note_id in (...)` 하나로만 좁힙니다.
-    #
-    # `pinned` 는 `allowed.within(...)` 을 지나 이미 안전하고, 넓히는 2차 패스도
-    # `everything` 이라 안전합니다. **1차만 뚫려 있었습니다.**
-    inside_workspace = tuple(note_id for note_id in turn.note_ids if allowed.allows(note_id))
-    scoped = tuple(dict.fromkeys((*inside_workspace, *pinned)))
-    if not scoped:
-        return await deps.search.find_similar(everything, query, want)
-
-    inside = await deps.search.find_similar(NoteScope(turn.workspace_id, scoped), query, want)
-    if len(inside) >= want:
-        return inside
-
-    # 넓힐 때도 경계는 워크스페이스입니다. 방금 본 것은 빼고 남은 자리만 채웁니다.
-    seen = {retrieved.hit.note_id for retrieved in inside}
-    outside = await deps.search.find_similar(everything, query, want)
-    return (
-        inside
-        + [retrieved for retrieved in outside if retrieved.hit.note_id not in seen][
-            : want - len(inside)
-        ]
-    )
 
 
 def summarize_search(args: Mapping[str, Any]) -> str:
