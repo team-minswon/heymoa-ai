@@ -155,3 +155,9 @@ container가 observer callback을 주입하고 시간 함수도 교체 가능하
 container가 ProjectKnowledge port를 감싸 목록·상세·요약의 성공/실패/취소, 실패 코드, 시간을 기록한다.
 HTTP 성공 후 참조/버전 번역까지 성공한 경우만 조회 성공이다. 관측 실패는 반환값이나 원래 오류를 바꾸지 않는다.
 본문·자격 증명·ID를 지표에 싣지 않는다. 실제 HTTP 대역으로 오류 분류와 취소를 검증한다.
+
+## 도구 실행 맥락의 직렬화 경계
+
+실제 직결 ToolNode에서 합성 단기 토큰이 Pydantic의 mappingproxy 직렬화 경고에 포함됨을 재현했다.
+인프라 AgentContext의 credentials를 Pydantic 직렬화에서 제외한다. 도구는 같은 런타임 객체로 토큰을 읽으며 값의 불변성도 유지한다.
+경고를 전역으로 숨기거나 domain에 직렬화 의존을 넣지 않는다. 실제 도구 graph의 경고·입력 직렬화 제외와 토큰 전달을 함께 검증한다.
