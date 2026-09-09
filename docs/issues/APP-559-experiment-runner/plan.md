@@ -28,7 +28,7 @@ flowchart LR
 |---|---|---|
 | 데이터셋 | 최상위 `datasets/` | 코드가 아니다. 본문은 크고 라이선스가 걸려 커밋하지 않는다 |
 | 목 서버 | httpx `MockTransport` | port 를 대역으로 바꾸면 서버 어댑터와 wire 파싱이 실험에서 빠진다. transport 를 바꾸면 그 둘까지 제품 코드가 돈다 |
-| 카세트 | `ModelRegistry` 가 돌려주는 모델을 감싼다 | 렌더·파싱·출력 검증이 제품 코드 그대로 돈다 |
+| 카세트 | httpx transport. `ChatOpenAI` 의 `http_async_client` 자리 | 렌더·파싱·출력 검증뿐 아니라 LangChain 과 SDK 의 스트리밍·구조화 출력 경로까지 제품 코드가 돈다 |
 | 벡터와 인덱스 | 벡터는 Parquet, 인덱스는 testcontainers 의 실물 Postgres | 순위 합치기(`FusedSearch`)는 파이썬이지만 표면형 축이 `pg_trgm` 이라 파이썬으로 재현하면 순위가 달라진다. `docs/llmops/eval.md` 가 같은 판단을 이미 내렸다 |
 
 ## spec 검토 결과
@@ -105,7 +105,7 @@ benchmarks/
 ├── vectors/  store · embeddings
 ├── index/    postgres                       검색이 걸린 회차만 쓴다
 ├── assembly.py
-├── cassette/ store · chat_model · embeddings · registry
+├── cassette/ store · transport · registry
 ├── rounds/   definition · preflight · manifest · recording · execute
 └── budget/   pricing · ledger
 ```
@@ -142,8 +142,20 @@ benchmarks/
 
 ### 5. 카세트 record·replay 왕복
 
-- 바꾸는 것: `cassette/store.py`(키는 `ClientOptions.cache_key` + 메시지 직렬화 + 요청을 바꾸는 bind 인자의 sha256), `chat_model.py`, `embeddings.py`, `registry.py`. replay 에서 없는 키는 `CassetteMissError` 다. 가장 위험한 단계다 — 제품이 `with_structured_output`·`bind_tools`·`streaming=True` 를 쓰므로 감싼 모델이 셋을 통과시켜야 한다
-- 검증: `uv run pytest tests/unit/benchmarks/cassette -m "not eval and not pair"` — 4단계 조립 위에서 전사 하나로 분석 섹션을 record 로 돌리고 같은 입력을 replay 로 돌려 결과가 같은지, replay 에서 안쪽 모델이 0번 불린 것, miss 가 예외인 것
+**모델을 감싸지 않고 httpx 층에 둔다.** `ChatOpenAI` 가 `http_async_client` 를 받으므로 그
+자리를 바꾸면 `with_structured_output`·`bind_tools`·`streaming`·Responses API 가 전부 제품
+코드로 돈다. 모델 클래스를 감싸면 `_agenerate` 와 `_astream` 중 어느 쪽이 불리는지, 구조화
+출력이 binding 을 어떻게 뚫는지를 우리가 흉내 내야 하고, 그 흉내가 어긋나는 날 회차는
+통과하는데 배포는 다르게 돈다. 목 서버를 transport 에 둔 것과 같은 이유다.
+
+- 바꾸는 것: `cassette/store.py`(port `Cassette`·`FileCassette`·모드 셋. 키는 요청의
+  method·경로·본문 sha256 이라 프롬프트·스키마·도구가 전부 들어간다), `cassette/transport.py`
+  (record 는 안쪽으로 보내고 저장, replay 는 저장된 것을 내고 없으면 `CassetteMissError`),
+  `cassette/registry.py`(`CassetteRegistry`. `ModelRegistry` 를 상속해 `build` 에 카세트
+  클라이언트를 넘긴다). 임베딩도 같은 클라이언트를 쓰므로 파일이 따로 필요 없다
+- 검증: `uv run pytest tests/unit/benchmarks/cassette -m "not eval and not pair"` — 4단계 조립
+  위에서 전사 하나로 분석 섹션을 record 로 돌리고 같은 입력을 replay 로 돌려 결과가 같은지,
+  replay 에서 안쪽 transport 가 0번 불린 것, miss 가 예외인 것
 - 되돌리기: revert 하나
 
 ### 6. 벡터 저장과 인덱스 적재
