@@ -5,7 +5,11 @@ from typing import Any
 
 import pytest
 
-from heymoa.application.dto.action_context import ActionContext, ActionContextQuery
+from heymoa.application.dto.action_context import (
+    ActionContext,
+    ActionContextQuery,
+    ActionSegmentBinding,
+)
 from heymoa.application.dto.meeting_analysis.input import (
     MeetingSpeaker,
     MeetingUtterance,
@@ -232,3 +236,29 @@ def test_깨진_화자_참조와_전사_순서를_거절합니다(context: Actio
                 context,
                 utterances=context.utterances + (MeetingUtterance(Tsid(5), 79, "먼저", None),),
             )
+
+
+@pytest.mark.parametrize("user,name", [(Tsid(21), None), (None, "민수"), (Tsid(21), "민수")])
+def test_참여자_없는_계정_이름_연결을_받지_않습니다(user: Tsid | None, name: str | None) -> None:
+    with pytest.raises(ValueError, match="참여자 없는"):
+        ActionSegmentBinding(Tsid(4), "speaker-1", True, None, user, name)
+
+
+def test_연결된_참여자의_이름_없음을_익명_담당으로_받지_않습니다() -> None:
+    with pytest.raises(ValueError, match="저장 이름"):
+        ActionSegmentBinding(Tsid(4), "speaker-1", True, Tsid(11), Tsid(21), None)
+
+
+def test_revision_없는_검토본_ID를_받지_않습니다(context: ActionContext) -> None:
+    with pytest.raises(ValueError, match="함께"):
+        replace(context, review_id=Tsid(7))
+
+
+def test_ID_없는_검토본_revision을_받지_않습니다(context: ActionContext) -> None:
+    with pytest.raises(ValueError, match="함께"):
+        replace(context, review_revision=1)
+
+
+def test_검토본_revision_0을_유효한_판단_기준으로_받지_않습니다(context: ActionContext) -> None:
+    with pytest.raises(ValueError, match="양수"):
+        replace(context, review_id=Tsid(7), review_revision=0)

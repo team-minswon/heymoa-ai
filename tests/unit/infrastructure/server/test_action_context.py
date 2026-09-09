@@ -1,5 +1,6 @@
 import asyncio
 from dataclasses import replace
+from datetime import datetime, timedelta, timezone
 from typing import Any
 
 import httpx
@@ -323,3 +324,19 @@ async def test_취소는_전파하고_타임아웃은_조회_실패입니다(
         expected = asyncio.CancelledError if cancelled else KnowledgeReadError
         with pytest.raises(expected, match=None if cancelled else "UNAVAILABLE"):
             await ReadActionContext(HttpActionContextReader(client, "t")).read(query)
+
+
+async def test_시간대가_붙은_회의_시각을_그대로_잇습니다(
+    payload: dict[str, Any], query: ActionContextQuery
+) -> None:
+    payload["data"]["meetingTime"] = "2026-09-09T10:00:00+09:00"
+    result = await read(payload, query)
+    assert result.meeting_time == datetime(2026, 9, 9, 10, tzinfo=timezone(timedelta(hours=9)))
+
+
+async def test_시간대_없는_회의_시각을_서버_기준으로_보정하지_않습니다(
+    payload: dict[str, Any], query: ActionContextQuery
+) -> None:
+    payload["data"]["meetingTime"] = "2026-09-09T10:00:00"
+    with pytest.raises(KnowledgeReadError, match="INVALID_RESPONSE"):
+        await read(payload, query)
