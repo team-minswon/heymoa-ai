@@ -27,8 +27,19 @@ SOURCE = (
 
 
 @pytest.fixture
-async def ready_factory(factory: Any) -> AsyncIterator[Any]:
-    meeting = json.loads(SOURCE.read_bytes())["inputs"]["meeting"]
+def comparison_source() -> Path:
+    return SOURCE
+
+
+@pytest.fixture
+def comparison_meeting(comparison_source: Path) -> dict[str, Any]:
+    meeting: dict[str, Any] = json.loads(comparison_source.read_bytes())["inputs"]["meeting"]
+    return meeting
+
+
+@pytest.fixture
+async def ready_factory(factory: Any, comparison_meeting: dict[str, Any]) -> AsyncIterator[Any]:
+    meeting = comparison_meeting
     note = meeting["noteId"]
     boundary = meeting["read"]["boundarySequence"]
     async with factory() as session, session.begin():

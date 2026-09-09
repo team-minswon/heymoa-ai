@@ -178,3 +178,7 @@ HTTP 성공 후 참조/버전 번역까지 성공한 경우만 조회 성공이�
 ### 승인 지식 조회의 HTTP 장애 분류
 
 503 text 응답이 `HttpProjectKnowledge.read_items`에서 INVALID_RESPONSE로 분류되는 것을 실제 HTTP 대역으로 재현했다. 기존 실시간 read_success와 같은 순서로 5xx는 본문 파싱 전에 UNAVAILABLE로 분류한다. 성공 200의 잘못된 본문은 INVALID_RESPONSE, 인증 401/403과 계약상 404/409 분류는 유지한다. 자동 재시도·새 worker·정상 빈 응답은 추가하지 않는다. project_knowledge.py의 상태 분기와 중복 503 코드 표를 정리하고 기존 adapter/observer/도구 테스트로 목록·상세·요약의 전달과 오류 라벨을 검증한다.
+
+### 승인항목 수정 뒤 비교 입력 교환
+
+APP-462의 실제 revision 쓰기와 Capture 저장에서 내보낸 수정 전/후 요청을 `tests/fixtures/project_analysis/revision_comparison_exchange/`에 바이트 그대로 보관한다. 전체 승인 API가 아닌 저장 단위 교환이며 상위 fixture의 approvalVersion 증가를 구분한다. 기존 ready 비교 fixture의 준비 진행 설정은 입력 경로를 주입받아 재사용한다. 새 `test_revision_project_comparison_exchange.py`에서 동일 회의/변경 승인 판·항목 revision/과거 관계 제외를 실제 모델 입력에서 대조하고, 두 실행의 inputVersion 분리·callback 참조·각 요청 재전달을 실제 AI HTTP+PG로 확인한다. 모델은 합성이며 원본 본문·식별자·입력 버전을 임의로 수정하지 않는다. callback/receipt를 서버에 돌려주고 수신 확인은 별도 기록한다.
