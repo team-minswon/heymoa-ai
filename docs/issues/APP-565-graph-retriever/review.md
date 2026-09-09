@@ -36,5 +36,9 @@ APP-563 계약 뒤 후속 PR 에서 회차를 이어 적는다.
 수용: 3회차 P2. `render_summary` 가 출처의 항목·근거에 요약이 만들어진 승인 버전으로 K·E 번호를 매긴다.
 | 4 | `fb6e2ef6` | 수정 diff + 전체 | P1·P2 없음. 합의 | 0 |
 | 5 | `325858bd` | 수정 diff + 주변 | 합의 뒤 서버 대조로 찾은 수정(표시 이름 `requestedBy` 로 리트리버가 턴을 죽이던 것) 판정. P1·P2 없음 | 0 |
+| 6 | `b1c0b9bf` | 수정 diff + 주변 | 서버 spec(APP-568 @ d035cd5) 대조 수정 판정. P2 1건 — 어댑터의 분할 재조회가 코어의 조회·시간 예산을 우회 (`server/knowledge_graph.py`). `max_reads=1`·`page_limit=1` 에서 HTTP 3회인데 `reads=1` | 1 |
+| 7 | `1d7b94c0` | 수정 diff + 주변 | 6회차 반영 확인. 중복 병합·잘림 뒤 종료·조각 중간 도달 깊이·`max_reads` 갇힘에 결함 없음. P1·P2 없음 | 0 |
+
+수용: 6회차 P2. 분할을 코어 `_TraversalProgress` 로 옮겼다 — port 는 커서 대신 `truncated`, 코어가 조각 줄로 읽고 잘리면 반으로 갈라 되돌리며 읽기마다 조회로 센다. 항목 하나가 잘리면 받은 만큼 싣고 RELATION_LIMIT, 그 항목은 unread. 어댑터의 INPUT_TOO_LARGE 판정은 지웠다(`1d7b94c0`).
 
 서버 대조(2026-09-10): 채팅 접수는 `requestedBy` 에 표시 이름, 지식 조회는 사용자 TSID. 계약 요청은 APP-568 댓글. 그 전까지 `project.knowledge` 도구는 운영에서 `INVALID_REQUEST` 로 끝난다.
