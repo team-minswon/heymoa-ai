@@ -30,13 +30,6 @@ def test_원장이_없으면_근거가_전사_하나다() -> None:
     assert not _sources(state)[LEDGER_SLOT]
 
 
-def test_원장이_있으면_전사_뒤에_붙는다() -> None:
-    """섹션마다 같은 것이라 셋이 캐시 접두사를 그대로 나눠 씁니다."""
-    state: AnalysisState = {TRANSCRIPT: "[1] 목요일에 배포하자", LEDGER: "[C1] (DECISION) …"}
-
-    assert _sources(state)[LEDGER_SLOT] == "[C1] (DECISION) …"
-
-
 def test_모든_섹션이_같은_원장을_전사_뒤에_받는다() -> None:
     """원장은 모든 섹션의 보조 입력이고 전사-only 비교가 정본 보존을 맡습니다."""
     state: AnalysisState = {TRANSCRIPT: "[1] 결정", LEDGER: "[C1] (DECISION) 후보"}
