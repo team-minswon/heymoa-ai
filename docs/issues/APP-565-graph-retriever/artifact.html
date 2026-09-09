@@ -45,9 +45,9 @@ ul{margin:0;padding-left:20px}li{margin:4px 0}
 .meta{font:13px var(--mono);color:var(--muted)}
 </style>
 <main>
-<div class="eyebrow">APP-565 · PRO-34 · 1~3단계</div>
+<div class="eyebrow">APP-565 · PRO-34 · 1~6단계</div>
 <h1>승인 지식을 여러 단계 읽는 Graph Retriever</h1>
-<p class="lede">"이 작업은 왜 생겼나요?"에 답하려면 작업 → 결정 → 배경 이슈를 따라가야 합니다. 지금까지는 모델이 상세 도구를 항목마다 되풀이 호출했고 방문·깊이·예산 관리가 없었습니다. 이 PR은 그 탐색을 한 승인 버전 안에서 예산을 지키며 도는 코어와 정책을 넣습니다. 서버 어댑터와 agent 도구 연결은 APP-563 계약 뒤입니다.</p>
+<p class="lede">"이 작업은 왜 생겼나요?"에 답하려면 작업 → 결정 → 배경 이슈를 따라가야 합니다. 지금까지는 모델이 상세 도구를 항목마다 되풀이 호출했고 방문·깊이·예산 관리가 없었습니다. 첫 PR(#154)은 그 탐색을 한 승인 버전 안에서 예산을 지키며 도는 코어와 정책을 넣었습니다. 이번 PR은 가정 계약으로 서버 어댑터와 agent 도구를 붙이고, 프롬프트가 고르던 것 중 크기와 구조로 정해지는 것을 코드로 옮기고, 모델이 id 대신 번호만 옮기게 하고, 프로젝트 간 연결 제안 목적을 더합니다. 서버 계약 원문과의 대조는 APP-563 checkpoint 뒤입니다.</p>
 
 <section>
 <h2>탐색은 이렇게 돕니다</h2>
@@ -101,10 +101,49 @@ ul{margin:0;padding-left:20px}li{margin:4px 0}
 </section>
 
 <section>
+<h2>4단계 — 프롬프트가 고르던 것을 코드가 싣습니다</h2>
+<p>원칙은 하나입니다. <em>크기와 구조로 정해지는 것은 코드가 싣고, 뜻으로 정해지는 것만 모델이 고릅니다.</em> 프롬프트 넷(채팅·실시간·분석 셋)을 전수 조사해 아래를 코드로 옮겼고, 남은 프롬프트는 덧대지 않고 애매한 지점이 없는 판정 순서로 다시 썼습니다.</p>
+<div class="scroll"><table>
+<tr><th>모델이 고르던 것</th><th>지금은</th></tr>
+<tr><td>선택 프로젝트의 승인 항목을 목록 도구로 읽을지</td><td>리트리버가 턴 앞에 첫 페이지를 싣습니다(정책 <code>knowledge_index_items</code>)</td></tr>
+<tr><td>범위 회의록의 전사를 읽을지</td><td>전사가 <code>scoped_transcript_chars</code> 안이면 통째로 싣고, 넘으면 "안 실었다, 검색으로" 를 블록에 적습니다</td></tr>
+<tr><td>근거가 모자랄 때 검색을 부를지</td><td>보정 리트리버(CRAG)가 질문 낱말과 근거의 겹침을 재고, 문턱 아래면 도구와 같은 경로로 검색을 미리 돌립니다</td></tr>
+<tr><td>도구 앞 서술 문장 40자, 항목 본문의 목록 기호·제목 금지, 근거 1~3개</td><td>코드가 자르고 벗기고 셉니다. 항목의 말을 하나도 안 담은 근거 줄은 떼고 <code>unsupported</code> 로 셉니다</td></tr>
+<tr><td>회의록·항목을 13자 TSID 로 옮겨 적기</td><td>턴 번호표(<code>N3</code>·<code>P1</code>·<code>K7</code>). 도구는 번호를 받아 id·revision·승인 버전을 표에서 꺼냅니다. 표 밖 번호는 서버에 묻지 않고 끝납니다</td></tr>
+<tr><td>지시 뒤에 근거 블록을 코드가 이어 붙임</td><td>프롬프트가 <code>{{scope}}</code> 같은 슬롯으로 자리를 정합니다. 첫 슬롯 앞까지가 캐시 접두사라 슬롯을 맨 뒤에 둡니다. 슬롯 없는 운영 프롬프트는 예전 모양 그대로입니다</td></tr>
+</table></div>
+<p style="margin-top:12px">번호 매기기와 되돌리기는 <code>OrdinalTable</code> 하나입니다. 실시간(줄·슬롯), 회의·프로젝트 분석(명제·발화·승인항목·근거), 전사·원장 렌더가 각자 들고 있던 <code>enumerate(…, 1)</code> 과 <code>items[n-1]</code> 을 같은 표로 옮겼습니다.</p>
+</section>
+
+<section>
+<h2>eval 로 판정했습니다</h2>
+<p>프롬프트를 고치면 효과는 eval 전까지 판정 못 함입니다. 코드 프롬프트로(Langfuse 운영본이 아니라) 전부 돌렸고, 실패는 "테스트가 잘못됐나, 코드가 잘못됐나" 로 하나씩 갈랐습니다.</p>
+<div class="scroll"><table>
+<tr><th>eval</th><th>기준선</th><th>결과</th><th>갈라낸 것</th></tr>
+<tr><td>챗봇 골든 12</td><td>9 실패</td><td><span class="pill ok">11 passed · 1 skipped</span></td><td>하네스 결함 4(빈 워크스페이스 목록, 검색 규칙이 카드 요약을 읽음, 낡은 "반드시 검색" 기대, "까지 완료" 오판) · 코드 결함(요약 없는 회의의 전사 미적재)</td></tr>
+<tr><td>분석 68</td><td>11 실패</td><td><span class="pill ok">68 passed</span></td><td>결정 상한 12 포화 → 16 · 근거 보정 · 프롬프트 재작성</td></tr>
+<tr><td>실시간 공개 smoke 20 · 철회 60</td><td>8 실패</td><td><span class="pill ok">통과 ×2 · 다수결 통과</span></td><td>여섯 단계 판정 절차로 재작성. 마지막 흔들림(주어 없는 후보의 REPLACE)은 "후보 문장 복사" 규칙이 원인이라 WINDOW 주어 복원으로 정정</td></tr>
+</table></div>
+</section>
+
+<section>
+<h2>5·6단계 — 관측과 프로젝트 간 제안</h2>
+<p>탐색은 종료 사유(<code>stop_reason</code>)·부분 결과 여부·오류 코드가 지표 라벨이고 조회 횟수·도달 깊이·소요 시간이 분포로 남습니다. 목록·상세·탐색 렌더가 예산에 맞추려고 뺀 건수는 <code>clipped</code> 로 셉니다 — 서버는 줬는데 모델은 못 본 항목입니다.</p>
+<p>프로젝트 간 연결은 기존 단일 목적 실행에 목적 하나(<code>CROSS_PROJECT_LINKS</code>)를 더한 것입니다. 사용자가 고른 프로젝트들의 승인본을 각자의 승인 버전으로 독립해 읽고, 후속·의존·관련 연결과 어느 프로젝트에도 속하지 않는 다음 프로젝트 후보를 냅니다.</p>
+<div class="scroll"><table>
+<tr><th>산출물</th><th>가리키는 것</th><th>거절하는 것</th></tr>
+<tr><td>연결(FOLLOWS · DEPENDS_ON · RELATES_TO)</td><td>실제 프로젝트 둘과 양쪽의 승인 근거 항목(id·revision)</td><td>같은 프로젝트끼리, 근거 없는 쪽, 입력에 없는 프로젝트, 옛 revision</td></tr>
+<tr><td>다음 프로젝트 제안</td><td>제목·목적·범위·이유와 프로젝트별 근거. 식별자는 코드가 매긴 <code>next-n</code></td><td>모델이 프로젝트 id 를 지어낼 자리가 없습니다</td></tr>
+<tr><td>승인본 하나라도 불완전·불일치</td><td colspan="2">전체를 완전한 성공으로 돌려주지 않습니다(<code>NEW_SOURCE_REQUIRED</code>)</td></tr>
+</table></div>
+<div class="note">가정 계약: 일괄 확장 조회 wire(<code>knowledge/relations</code>)와 프로젝트 간 제안의 callback 본문 이름은 APP-563 저장 계약과 대조하기 전입니다. 이름이 다르게 정해지면 어댑터·스키마·fixture 만 고칩니다. 도구 인자 이름이 바뀌었으므로(<code>note</code>·<code>project</code>·<code>item</code>·<code>start</code>) Langfuse 운영 프롬프트는 배포 때 코드 프롬프트로 다시 등록합니다.</div>
+</section>
+
+<section>
 <h2>검증</h2>
-<p id="gate">검사 넷과 의존 계약 8개 통과. 단위 테스트 전체와 통합 테스트를 돌렸고 결과는 PR 본문의 표에 있습니다. 이 이슈의 테스트는 값 불변식 16, domain 규칙 2, 서비스 사례 27, 정책 등록 3입니다.</p>
-<p>독립 tester가 실패 경로 8건을 더했습니다. 버전 충돌이 병합 전에 나는지, 관계 ID 중복의 다른 본문, 서로를 가리키는 시작 항목의 unread 중복, 한쪽만 관계 있는 시작 묶음, 첫 읽기 전 시간 초과, 상한 초과분이 한 페이지 이내인지, 상한 우선순위, manifest에서 정책 파일 줄이 빠지면 기동이 막히는지입니다. 각 단언은 구현을 잠깐 망가뜨려 붉어지는 것을 확인했습니다. tester가 찾은 여분 끝점 허용은 값 불변식으로 막았습니다.</p>
-<div class="note">아직 안 된 것: 실제 서버 export 소비(4단계), 도구·문맥 예산·관측 연결(4·5단계), 프로젝트 간 연결·정제 제안(6단계). 전부 APP-563 계약 checkpoint 뒤입니다. 서버 제공자와 agent 연결 전에는 이슈를 완료로 보고하지 않습니다.</div>
+<p id="gate">검사 넷과 의존 계약 8개 통과. 단위 2773+, 통합 전체(직렬), 챗봇·분석·실시간 eval 은 위 표대로입니다. 첫 PR 의 검증(값 불변식 16, domain 규칙 2, 서비스 사례 27, tester 8건)은 그대로입니다.</p>
+<p id="tester">독립 tester 가 실패 경로 9건을 더하고 중복 단언 1건을 지웠습니다. 목록과 검색 결과가 한 표를 쓰는지, 근거의 회의록 번호가 목록과 같은지, 잘림 0건은 관측이 안 남는지, 슬롯 뒤 지시가 Stable 에 남지 않는지, 승인 버전이 섞인 시작 항목 거절, 탐색이 새로 실은 이웃의 K 번호가 상세 도구로 이어지는지, 도구 카드 target 이 id 로 돌아가는지, 보관된 연결의 표시 이름이 현재 enum 으로 재해석되지 않는지입니다. 각 단언은 검출할 변경을 실제로 넣어 붉어지는 것을 확인했습니다. tester 가 짚은 두 가지도 고쳤습니다 — 보관 wire 의 연결 종류를 승인 관계와 같은 열린 문자열로(enum 이면 어휘가 바뀐 뒤 옛 결과를 재전달 못 함), 같은 프로젝트를 두 번 넣은 접수가 400 으로 끝나는 라우트 사례 추가.</p>
+<div class="note">아직 안 된 것: 서버 계약 원문 대조와 실제 export 소비, 짝 검사, 실제 PG + APP-563 export 왕복. 전부 checkpoint 와 서버 이미지 뒤이고 그 전까지 서버 계약 정합은 "판정 못 함" 입니다. 그래프 정제(검색용 단문·클러스터)는 소비자 계약이 없어 이 이슈에서 만들지 않았습니다.</div>
 </section>
 
 <p class="meta">브랜치 feat/app-565/graph-retriever → pro-34/meeting-results-project-links · plan: docs/issues/APP-565-graph-retriever/plan.md</p>

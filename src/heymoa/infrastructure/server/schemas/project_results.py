@@ -6,7 +6,6 @@ from pydantic.json_schema import SkipJsonSchema
 from heymoa.application.dto.project_analysis.input import TaskStatus
 from heymoa.application.dto.project_analysis.summary import SummarySection
 from heymoa.domain.value_objects.meeting_relation import RelationJudgment
-from heymoa.domain.value_objects.project_link import ProjectLinkKind
 from heymoa.infrastructure.server.schemas.base import ServerBody
 from heymoa.infrastructure.server.schemas.meeting_relation import ReviewReferenceBody
 from heymoa.infrastructure.server.schemas.wire import TsidWire
@@ -118,7 +117,8 @@ class _ProjectBasisBody(_ProjectValueBody):
 class _ProjectLinkBody(_ProjectValueBody):
     source: _ProjectBasisBody
     target: _ProjectBasisBody
-    kind: ProjectLinkKind
+    # 승인 관계와 같이 열린 문자열입니다. enum 으로 두면 어휘가 바뀐 뒤 옛 결과를 재전달할 수 없습니다.
+    kind: Annotated[StrictStr, Field(min_length=1)]
     label: Annotated[StrictStr, Field(min_length=1)]
     definition_version: Annotated[int, Field(strict=True, gt=0)]
     judgment: RelationJudgment
