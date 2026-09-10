@@ -1,0 +1,16 @@
+name: synthetic-meetings-2
+unit: session
+size: 2
+visibility: full
+access: public
+redistributable: true
+fetch: |
+  이 레포에 들어 있습니다. `datasets/samples/synthetic-meetings-2/` 를 그대로 씁니다.
+format: json
+tier: bronze
+license: 내부 합성. 재배포 제한 없음
+source: 로더와 목 서버를 세우려고 손으로 쓴 회의입니다. 품질 판정에 쓰지 않습니다
+collected_by: 손으로
+description: |
+  배포 자동화 회의와 가격 정책 회의 둘입니다. 화자가 없는 발화와 앞말을 뒤집는 발화를
+  일부러 넣어 담당 오귀속과 번복 처리가 드러나게 했습니다.

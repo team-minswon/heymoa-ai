@@ -11,3 +11,4 @@ ROOT = Path(__file__).resolve().parent.parent
 SRC = ROOT / "src"
 DOCS = ROOT / "docs"
 SCRIPTS = ROOT / "scripts"
+DATASETS = ROOT / "datasets"

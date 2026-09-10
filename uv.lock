@@ -976,6 +976,9 @@ dependencies = [
 ]
 
 [package.dev-dependencies]
+benchmarks = [
+    { name = "pyarrow" },
+]
 dev = [
     { name = "claude-agent-sdk" },
     { name = "httpx" },
@@ -1024,6 +1027,7 @@ requires-dist = [
 ]
 
 [package.metadata.requires-dev]
+benchmarks = [{ name = "pyarrow", specifier = ">=18" }]
 dev = [
     { name = "claude-agent-sdk", specifier = ">=0.2.126" },
     { name = "httpx", specifier = ">=0.28.1" },

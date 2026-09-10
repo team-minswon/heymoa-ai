@@ -1,0 +1,126 @@
+import subprocess
+from pathlib import Path
+
+import pytest
+import yaml
+
+from benchmarks.cassette.store import Mode
+from benchmarks.experiment.definition import Experiment
+from benchmarks.experiment.preflight import NotReadyError, Workspace, problems_of, require_ready
+from tests.paths import DATASETS, ROOT
+
+EXAMPLE = ROOT / "benchmarks" / "experiment" / "examples" / "analysis-prompt.yaml"
+
+
+def _experiment(**overrides: object) -> Experiment:
+    """기본을 탐색으로 둡니다. 비교는 조건 덮어쓰기가 아직 안 붙어 따로 막힙니다."""
+    overrides.setdefault("kind", "probe")
+    return Experiment.model_validate(
+        dict(yaml.safe_load(EXAMPLE.read_text(encoding="utf-8"))) | overrides
+    )
+
+
+def _git(*args: str, cwd: Path | None = None) -> None:
+    subprocess.run(  # noqa: S603, S607
+        ["git", *args],
+        check=True,
+        cwd=cwd,
+        env={
+            "GIT_AUTHOR_NAME": "t",
+            "GIT_AUTHOR_EMAIL": "t@t",
+            "GIT_COMMITTER_NAME": "t",
+            "GIT_COMMITTER_EMAIL": "t@t",
+            "PATH": "/usr/bin:/bin",
+        },
+    )
+
+
+def _clean_repo(tmp_path: Path) -> Path:
+    """커밋이 하나 있는 깨끗한 트리입니다. 트리 검사만 떼어 보려고 만듭니다."""
+    _git("init", "-q", str(tmp_path))
+    _git("commit", "-q", "--allow-empty", "-m", "x", cwd=tmp_path)
+    return tmp_path
+
+
+def _workspace(tmp_path: Path, *, cassettes: Path | None = None) -> Workspace:
+    return Workspace(
+        repo=_clean_repo(tmp_path / "repo"),
+        datasets=DATASETS,
+        cassettes=cassettes or (tmp_path / "cassettes"),
+        results=tmp_path / "results",
+    )
+
+
+def _with_cassette(tmp_path: Path) -> Path:
+    folder = tmp_path / "cassettes"
+    folder.mkdir(parents=True)
+    (folder / "k.json").write_text("{}", encoding="utf-8")
+    return folder
+
+
+def test_카세트가_있으면_걸리는_것이_없다(tmp_path: Path) -> None:
+    experiment = _experiment()
+    workspace = _workspace(tmp_path, cassettes=_with_cassette(tmp_path))
+    assert problems_of(experiment, workspace) == ()
+
+
+def test_재생인데_카세트가_없으면_막는다(tmp_path: Path) -> None:
+    with pytest.raises(NotReadyError, match="카세트"):
+        require_ready(_experiment(), _workspace(tmp_path))
+
+
+def test_없는_데이터셋은_막는다(tmp_path: Path) -> None:
+    experiment = _experiment(dataset="없는-데이터셋")
+    workspace = _workspace(tmp_path, cassettes=_with_cassette(tmp_path))
+    with pytest.raises(NotReadyError, match="데이터셋 카드"):
+        require_ready(experiment, workspace)
+
+
+def test_미커밋_변경이_있으면_막는다(tmp_path: Path) -> None:
+    experiment = _experiment()
+    workspace = _workspace(tmp_path, cassettes=_with_cassette(tmp_path))
+    (workspace.repo / "새파일").write_text("x", encoding="utf-8")
+    with pytest.raises(NotReadyError, match="미커밋"):
+        require_ready(experiment, workspace)
+
+
+def test_검색이_걸린_실험은_아직_막는다(tmp_path: Path) -> None:
+    experiment = _experiment(needs_index=True)
+    workspace = _workspace(tmp_path, cassettes=_with_cassette(tmp_path))
+    with pytest.raises(NotReadyError, match="벡터도 실물 인덱스도"):
+        require_ready(experiment, workspace)
+
+
+def test_덮어쓰기가_있는_비교는_아직_막는다(tmp_path: Path) -> None:
+    experiment = _experiment(kind="comparison")
+    workspace = _workspace(tmp_path, cassettes=_with_cassette(tmp_path))
+    with pytest.raises(NotReadyError, match="덮어쓰기"):
+        require_ready(experiment, workspace)
+
+
+def test_탐색은_덮어쓰기가_있어도_돈다(tmp_path: Path) -> None:
+    experiment = _experiment(kind="probe")
+    workspace = _workspace(tmp_path, cassettes=_with_cassette(tmp_path))
+    assert problems_of(experiment, workspace) == ()
+
+
+def test_실행기에_없는_자리는_막는다(tmp_path: Path) -> None:
+    experiment = _experiment(workflow="live")
+    workspace = _workspace(tmp_path, cassettes=_with_cassette(tmp_path))
+    with pytest.raises(NotReadyError, match="실행기에 아직 없습니다"):
+        require_ready(experiment, workspace)
+
+
+def test_실시간은_아직_막는다(tmp_path: Path) -> None:
+    """모드 하나로 게이트웨이에 요청이 나갑니다. 쓴 값을 세는 자리가 아직 없습니다."""
+    experiment = _experiment(mode=Mode.LIVE)
+    workspace = _workspace(tmp_path, cassettes=_with_cassette(tmp_path))
+    with pytest.raises(NotReadyError, match="게이트웨이로 나갑니다"):
+        require_ready(experiment, workspace)
+
+
+def test_녹음도_아직_막는다(tmp_path: Path) -> None:
+    experiment = _experiment(mode=Mode.RECORD)
+    workspace = _workspace(tmp_path, cassettes=_with_cassette(tmp_path))
+    with pytest.raises(NotReadyError, match="게이트웨이로 나갑니다"):
+        require_ready(experiment, workspace)

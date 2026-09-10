@@ -59,6 +59,15 @@ dev = [
     "langchain-community==0.4.0",
     "networkx>=3.6",
 ]
+# 실험만 쓰는 의존입니다. `infra/Dockerfile` 이 `--no-group benchmarks` 로 빼서
+# 제품 이미지에 안 들어갑니다.
+benchmarks = [
+    "pyarrow>=18",
+]
+
+[tool.uv]
+# 로컬 검사 넷이 실험 코드까지 보게 기본에 넣습니다. 이미지 빌드만 빼냅니다.
+default-groups = ["dev", "benchmarks"]
 
 [build-system]
 requires = ["hatchling"]
@@ -72,6 +81,11 @@ cache-dir = ".cache/ruff"
 target-version = "py312"
 line-length = 100
 src = ["src", "tests"]
+
+[tool.ruff.lint.isort]
+# benchmarks 는 루트 직속이라 `src` 로는 안 잡힙니다. 여기만 적어 두면 `scripts` 의
+# 분류는 그대로 둔 채 실험 패키지가 제 블록으로 갑니다.
+known-first-party = ["benchmarks"]
 
 [tool.ruff.lint]
 select = ["E4", "E7", "E9", "F", "I", "B", "UP", "C4", "N", "S", "ASYNC"]
@@ -98,7 +112,7 @@ plugins = ["pydantic.mypy"]
 cache_dir = ".cache/mypy"
 python_version = "3.12"
 strict = true
-files = ["src", "tests", "scripts"]
+files = ["src", "tests", "scripts", "benchmarks"]
 # src는 패키지 루트, .은 tests 루트다. tests는 패키지라 conftest도 정규 경로로 import한다.
 mypy_path = "src:."
 explicit_package_bases = true
@@ -113,6 +127,11 @@ ignore_missing_imports = true
 [[tool.mypy.overrides]]
 module = ["langgraph.graph.state"]
 implicit_reexport = true
+
+# pyarrow도 py.typed를 안 싣는다. 실험에서 Parquet 본문을 읽는 자리 하나에만 쓴다.
+[[tool.mypy.overrides]]
+module = ["pyarrow.*"]
+ignore_missing_imports = true
 
 # boto3는 py.typed를 싣지 않는다. 스텁(boto3-stubs)은 서비스별로 무거워서
 # 시크릿 조회 한 곳 때문에 들이지 않는다.
@@ -142,7 +161,7 @@ markers = [
 ]
 
 [tool.importlinter]
-root_packages = ["heymoa"]
+root_packages = ["heymoa", "benchmarks"]
 include_external_packages = true  # forbidden 계약이 외부 패키지를 가리키므로 필수
 
 # ── heymoa (새 패키지) ────────────────────────────────────────────────
@@ -226,3 +245,25 @@ name = "domain은 표준 라이브러리만"
 type = "forbidden"
 source_modules = ["heymoa.domain"]
 forbidden_modules = ["pydantic", "heymoa.application"]
+
+[[tool.importlinter.contracts]]
+# 실험이 제품을 부르지 제품이 실험을 부르지 않는다. 이 방향이 뒤집히면 실험 의존이
+# 제품 기동 경로에 붙는다.
+name = "제품은 실험을 모른다"
+type = "forbidden"
+source_modules = ["heymoa"]
+forbidden_modules = ["benchmarks"]
+
+[[tool.importlinter.contracts]]
+# 실험은 use case 와 어댑터를 부른다. 웹 표면과 진입점을 부르면 회차가 서버를 띄우게 된다.
+name = "실험은 제품의 표면과 진입점을 모른다"
+type = "forbidden"
+source_modules = ["benchmarks"]
+forbidden_modules = ["heymoa.presentation", "heymoa.main"]
+
+[[tool.importlinter.contracts]]
+# 실험이 테스트 대역을 쓰면 테스트를 고칠 때 회차가 깨진다. 같은 port 를 제 자리에서 구현한다.
+name = "실험은 테스트를 모른다"
+type = "forbidden"
+source_modules = ["benchmarks"]
+forbidden_modules = ["tests"]

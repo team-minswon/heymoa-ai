@@ -5,14 +5,14 @@ WORKDIR /app
 
 # 의존성 레이어를 소스와 분리해 캐시를 살린다
 COPY pyproject.toml uv.lock README.md ./
-RUN uv sync --frozen --no-install-project --no-dev
+RUN uv sync --frozen --no-install-project --no-dev --no-group benchmarks
 
 COPY src ./src
 COPY migrations ./migrations
 COPY alembic.ini ./
 # 배포가 부르는 것만 넣습니다. `harness_loop`는 개발용이라 이미지에 안 들어갑니다.
 COPY scripts/__init__.py scripts/register_prompts.py ./scripts/
-RUN uv sync --frozen --no-dev
+RUN uv sync --frozen --no-dev --no-group benchmarks
 
 ENV PATH="/app/.venv/bin:$PATH"
 

@@ -1,0 +1,22 @@
+# 실험 하나 = 이 파일 한 장입니다. 판정 기준을 결과 보기 전에 적습니다.
+name: analysis-prompt
+kind: comparison
+workflow: analysis
+variable: prompt
+dataset: synthetic-meetings-2
+mode: replay
+
+conditions:
+  - name: baseline
+  - name: candidate
+    overrides:
+      analysis.sections.overview.effort: low
+
+criteria:
+  question: 개요 섹션의 강도를 낮추면 항목이 덜 뽑히는가
+  metric: 채택률
+  unit: 항목
+  decision: 기준선 대비 채택률이 5%p 넘게 떨어지면 기각
+  n_min: 100
+  measurable: true
+  baseline_measured: false
