@@ -108,7 +108,7 @@ def test_앞_실험이_있으면_다음_번호다(tmp_path: Path) -> None:
 
 
 def test_번호가_없는_폴더는_안_센다(tmp_path: Path) -> None:
-    (tmp_path / "ledger.json").write_text("{}", encoding="utf-8")
+    (tmp_path / "메모.txt").write_text("x", encoding="utf-8")
     assert next_sequence(tmp_path) == 1
 
 
