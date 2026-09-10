@@ -218,10 +218,14 @@ manifest 의 모드가 그것을 가른다.
 
 11단계 뒤 검증 전문을 통째로 한 번. 그리고 넷을 손으로 확인한다.
 
-1. `GATEWAY_API_KEY` 를 비운 채 10단계 명령이 통과한다.
+1. `GATEWAY_API_KEY` 를 비운 채 10단계 명령을 돌리면 **띄우기 전 검사가 "재생할 카세트가
+   없습니다" 로 막는다**(exit 2). 9단계를 걷어내면서 게이트웨이로 나가는 모드를 막았고,
+   그래서 카세트를 살 수가 없다. 제품 경로가 카세트를 지나는지는 목 게이트웨이를 쓰는
+   `tests/unit/benchmarks/cassette/test_analysis_roundtrip.py` 가 대신 본다.
 2. `uv sync --frozen --no-dev --no-group benchmarks` 뒤 `python -c "import heymoa.main"` 이 선다.
 3. `lint-imports` 가 `benchmarks` 계약 셋을 통과한다.
-4. 기존 테스트가 하나도 안 깨진다.
+4. 기존 테스트가 하나도 안 깨진다. `tests/unit/presentation/test_contract.py` 둘은 이
+   브랜치 전부터 `dev` 에서 실패하던 것이다.
 
 PR 을 `pro-46/제품-AI-코드-기반-실험-체계-통합` 으로 연다 — [#157](https://github.com/team-minswon/heymoa-ai/pull/157).
 
