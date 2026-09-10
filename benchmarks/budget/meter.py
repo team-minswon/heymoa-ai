@@ -35,8 +35,27 @@ class Meter:
     unpriced_models: set[str] = field(default_factory=set)
     """단가표에 없어 값을 못 매긴 모델입니다. 유료 실행에서는 여기 들어오기 전에 막힙니다."""
 
-    def require_room(self) -> None:
-        """다음 호출을 낼 자리가 있는지입니다.
+    def require_call(self, model: str) -> None:
+        """이 모델로 다음 호출을 낼 수 있는지입니다.
+
+        **응답을 받기 전에 봅니다.** 받고 나서 값을 못 매기는 것을 알면 이미 청구된 뒤이고,
+        SDK 가 그 예외를 연결 실패로 감싸 같은 유료 요청을 다시 냅니다.
+
+        Raises:
+            BudgetExceededError: 이미 상한을 채웠습니다.
+            UnknownModelError: 유료 실행인데 단가표에 없는 모델입니다.
+        """
+        if self.cap_usd is None:
+            return
+        if not model:
+            raise UnknownModelError(
+                "요청에서 모델을 못 읽었습니다. 값을 못 매기는 호출은 안 냅니다"
+            )
+        self.pricing.require_rate(model)
+        self.require_call_room()
+
+    def require_call_room(self) -> None:
+        """남은 값이 있는지입니다.
 
         Raises:
             BudgetExceededError: 이미 상한을 채웠습니다.

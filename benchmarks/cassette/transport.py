@@ -118,7 +118,7 @@ class _RecordTransport(httpx.AsyncBaseTransport):
 
     async def handle_async_request(self, request: httpx.Request) -> httpx.Response:
         if self._meter is not None:
-            self._meter.require_room()
+            self._meter.require_call(read_model(request.content))
         response = await self._inner.handle_async_request(request)
         # 스트림을 다 읽어 저장하고 같은 바이트로 새로 만듭니다. 안 읽고 넘기면 SDK 가
         # 소비한 뒤라 저장할 것이 남지 않습니다.

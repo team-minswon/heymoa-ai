@@ -74,18 +74,25 @@ class BudgetLedger:
     def record(self, experiment_name: str, usd: Decimal) -> None:
         """실제로 쓴 값을 더합니다.
 
+        **넘겼어도 적습니다.** 이미 청구된 것은 사실이고, 적기를 거절하면 다음 실행이 남은
+        예산을 실제보다 많다고 봅니다. 넘기지 않게 막는 것은 호출 전에 보는 `Meter` 입니다.
+
         Raises:
-            BudgetExceededError: 그 실험의 상한을 넘습니다.
+            BudgetExceededError: 자리를 안 잡은 실험입니다.
         """
         held = self.reservations.get(experiment_name)
         if held is None:
             raise BudgetExceededError(f"{experiment_name} 은 자리를 안 잡았습니다")
-        total = self.spent.get(experiment_name, Decimal(0)) + usd
-        if total > held:
-            raise BudgetExceededError(
-                f"{experiment_name} 이 상한 {held} USD 를 넘었습니다: {total}"
-            )
-        self.spent[experiment_name] = total
+        self.spent[experiment_name] = self.spent.get(experiment_name, Decimal(0)) + usd
+
+    def remaining(self, experiment_name: str) -> Decimal:
+        """그 실험이 아직 쓸 수 있는 값입니다. 다 썼으면 0 입니다.
+
+        재실행이 흔한데 예약은 이름당 하나라, 이 값을 안 보면 두 번째 실행이 상한을 통째로
+        다시 받습니다.
+        """
+        held = self.reservations.get(experiment_name, Decimal(0))
+        return max(Decimal(0), held - self.spent.get(experiment_name, Decimal(0)))
 
     def write(self, path: Path) -> None:
         path.parent.mkdir(parents=True, exist_ok=True)

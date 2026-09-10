@@ -27,7 +27,9 @@ class _Counting(httpx.AsyncBaseTransport):
 
 async def _post(transport: httpx.AsyncBaseTransport) -> httpx.Response:
     async with httpx.AsyncClient(transport=transport, base_url="http://gateway") as client:
-        return await client.post("/v1/responses", content=b'{"input":"x"}')
+        return await client.post(
+            "/v1/responses", content=b'{"model":"openai/gpt-5.6-luna","input":"x"}'
+        )
 
 
 async def test_녹음한_뒤_재생하면_본문이_같다(tmp_path: Path) -> None:

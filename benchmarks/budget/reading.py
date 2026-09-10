@@ -41,14 +41,21 @@ def read_usage(body: bytes) -> GatewayUsage | None:
 
 
 def _payloads(body: bytes) -> Iterator[Any]:
-    """본문에 들어 있는 JSON 덩어리입니다. SSE 면 사건마다 하나입니다."""
-    if _DATA in body:
-        for line in body.splitlines():
-            stripped = line.strip()
-            if stripped.startswith(_DATA) and _DONE not in stripped:
-                yield _loads(stripped[len(_DATA) :].strip())
+    """본문에 들어 있는 JSON 덩어리입니다. SSE 면 사건마다 하나입니다.
+
+    **본문 전체를 먼저 JSON 으로 읽어 봅니다.** `data:` 가 들어 있나로 가리면 모델이 그
+    문자열을 답에 실은 날 응답 하나가 통째로 SSE 로 읽히고 사용량이 사라집니다.
+    """
+    if (whole := _loads(body)) is not None:
+        yield whole
         return
-    yield _loads(body)
+    for line in body.splitlines():
+        stripped = line.strip()
+        if not stripped.startswith(_DATA):
+            continue
+        payload = stripped[len(_DATA) :].strip()
+        if payload != _DONE:
+            yield _loads(payload)
 
 
 def _usage_in(payload: Any) -> Mapping[str, Any] | None:

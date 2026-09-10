@@ -49,11 +49,10 @@ def test_자리를_안_잡고_쓰면_거부한다() -> None:
         _ledger().record("v001", Decimal("0.01"))
 
 
-def test_상한을_넘게_쓰면_거부한다() -> None:
-    ledger = _ledger()
-    ledger.reserve("v001", Decimal("1.00"))
-    with pytest.raises(BudgetExceededError, match="상한"):
-        ledger.record("v001", Decimal("1.01"))
+def test_자리를_안_잡은_실험은_적을_수_없다() -> None:
+    """예약 없이 쓴 값이 쌓이면 상한이 무엇을 지켰는지 말할 수 없습니다."""
+    with pytest.raises(BudgetExceededError, match="자리를 안 잡았습니다"):
+        _ledger().record("v001", Decimal("0.01"))
 
 
 def test_쓴_값이_쌓인다() -> None:
@@ -77,3 +76,26 @@ def test_쓰고_되읽으면_예약이_남는다(tmp_path: Path) -> None:
 def test_원장이_없으면_빈_원장이다(tmp_path: Path) -> None:
     read = BudgetLedger.read(tmp_path / "없다.json", total_usd=Decimal("10.00"), max_experiments=2)
     assert read.reserved_usd == Decimal(0)
+
+
+def test_상한을_넘겨도_쓴_값을_적는다() -> None:
+    """적기를 거절하면 다음 실행이 남은 예산을 실제보다 많다고 봅니다."""
+    ledger = _ledger()
+    ledger.reserve("v001", Decimal("1.00"))
+    ledger.record("v001", Decimal("1.50"))
+    assert ledger.spent["v001"] == Decimal("1.50")
+
+
+def test_쓴_만큼_잔액이_준다() -> None:
+    ledger = _ledger()
+    ledger.reserve("v001", Decimal("1.00"))
+    ledger.record("v001", Decimal("0.40"))
+    assert ledger.remaining("v001") == Decimal("0.60")
+
+
+def test_다_쓰면_잔액이_0_이다() -> None:
+    """재실행이 상한을 통째로 다시 받으면 안 됩니다."""
+    ledger = _ledger()
+    ledger.reserve("v001", Decimal("1.00"))
+    ledger.record("v001", Decimal("2.00"))
+    assert ledger.remaining("v001") == Decimal(0)

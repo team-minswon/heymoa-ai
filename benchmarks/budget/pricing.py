@@ -64,14 +64,22 @@ class Pricing:
     fingerprint: str
     """단가 파일이 무엇이었는지입니다. 실험 기록이 이 값으로 어느 단가표를 썼는지 답합니다."""
 
-    def cost_of(self, model: str, usage: GatewayUsage) -> Decimal:
-        """그 모델로 부른 호출의 값입니다.
+    def require_rate(self, model: str) -> None:
+        """그 모델의 단가가 표에 있는지입니다.
 
         Raises:
             UnknownModelError: 단가표에 없는 모델입니다.
         """
         if model not in self.rates:
             raise UnknownModelError(f"{model} 의 단가가 {self.as_of} 표에 없습니다")
+
+    def cost_of(self, model: str, usage: GatewayUsage) -> Decimal:
+        """그 모델로 부른 호출의 값입니다.
+
+        Raises:
+            UnknownModelError: 단가표에 없는 모델입니다.
+        """
+        self.require_rate(model)
         return self.rates[model].cost_of(usage)
 
 
