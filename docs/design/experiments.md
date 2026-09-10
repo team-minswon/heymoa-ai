@@ -21,13 +21,21 @@ spec에 있습니다. 여기는 무엇이 어디 있고 어떻게 부르는지�
 
 ## 실험 한 번
 
+카세트는 커밋하지 않으므로 **처음 한 번은 녹음이고 과금됩니다.** 그 뒤로는 재생이라 공짜이고
+몇 번을 돌려도 같은 답이 나옵니다.
+
 ```bash
-uv run python -m benchmarks run benchmarks/experiment/examples/analysis-prompt.yaml
+# 녹음. 정의에 paid.enabled 와 상한이 있어야 하고 --paid 도 같이 줘야 나갑니다
+uv run python -m benchmarks run <정의> --mode record --paid --total-usd 5 --max-experiments 1
+
+# 재생. 정의의 기본 모드입니다
+uv run python -m benchmarks run benchmarks/experiment/examples/analysis-baseline.yaml
 uv run python -m benchmarks ledger
 ```
 
 종료 코드가 0이 아니면 안 떴거나 실패로 끝난 것입니다. 2는 띄우기 전 검사에 걸린 것이고
-1은 기대만큼 안 나온 것입니다.
+1은 기대만큼 안 나온 것입니다. **미커밋 변경이 있으면 안 뜹니다** — 기록의 코드 커밋이
+아무것도 안 가리키게 되기 때문입니다.
 
 **실험을 돌리는 데는 Linear 이슈를 안 팝니다** (CLAUDE.md). 브랜치는 `exp/<실험-이름>`입니다.
 정의에는 번호가 없고, 몇 번째 실험인지는 실행이 결과 폴더에 붙입니다 — 정의 파일을 돌려쓰는
