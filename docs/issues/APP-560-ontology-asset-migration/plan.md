@@ -1,0 +1,132 @@
+# 실험 자산 이관 구현 순서
+
+- 이슈: [APP-560](https://linear.app/minswon/issue/APP-560)
+- spec: docs `origin/docs/app-560/ontology-asset-migration:projects/PRO-46-제품-AI-코드-기반-실험-체계-통합/spec/APP-560/spec.md` @ `9c70960`
+- 프로젝트 브랜치: `pro-46/제품-AI-코드-기반-실험-체계-통합` ← `dev`
+- APP 브랜치: `feat/app-560/ontology-asset-migration` ← `pro-46/제품-AI-코드-기반-실험-체계-통합`
+- 병합: APP → PRO 는 squash(PR 없이 `merge-worktree.sh`), PRO → `dev` 는 rebase. PRO 는 APP-561 까지 끝난 뒤에 내린다
+- 검증: `uv run ruff check . && uv run mypy && uv run lint-imports --cache-dir .cache/import-linter && uv run pytest`
+
+## spec 검토 결과
+
+| 관점 | 물은 것 | 답 |
+|---|---|---|
+| 계약 | 우리가 발행한 약속과 어긋나나 | **어긋나지 않는다.** 서비스 간 계약을 안 건드린다. 제약이 되는 것은 import-linter 계약 셋인데, `pyproject.toml` 의 `root_packages = ["heymoa", "benchmarks"]` 라 **`scripts/` 는 계약 밖이다.** 변환 스크립트가 무엇을 import 하든 `lint-imports` 가 안 본다. mypy 는 `files = ["src", "tests", "scripts", "benchmarks"]` 라 본다. 그래서 스크립트는 `benchmarks` 의 공개면만 부르고 `heymoa` 를 직접 안 부른다 — 검사가 아니라 규율로 지킨다 |
+| 실측 | 근거로 댄 숫자가 실제로 잰 것인가 | 전부 이 세션에서 쟀다. ontology 17개 카드 frontmatter, `git ls-files` 로 추적 파일 수, 회의록 시리즈당 40개 표본의 대화 문서·참석자 명단·발화 수, AMI 층별 XML 수와 회의 171건, `LICENCE.txt` 의 CC BY 4.0. **회의록 첫 측정은 틀렸다** — 정규식이 대문자 약칭만 봐서 `w3ctag` 의 `dan:` 를 놓쳤고, 다시 재서 spec 을 고쳤다 |
+| 경계 | 영향받는 호출자·마이그레이션·테스트 더블을 모두 확인했나 | `benchmarks.datasets` 를 부르는 곳은 제품 코드에 0, `benchmarks/` 안 6곳(`assembly`·`experiment/execute`·`experiment/preflight`·`server/responses`·`server/transport`·`datasets` 내부), 테스트 7파일이다. **`load_sessions` 는 이미 정규화된 `store/<이름>/{sessions,utterances}.parquet` 을 읽는다** — 그래서 형식별 파싱을 로더에 넣지 않고 변환에 둔다. 이 배치를 spec 에 반영해 `9c70960` 으로 고쳤다. DB 마이그레이션 없음 |
+| 되돌리기 | 복구 비용은 얼마인가 | 파일을 더할 뿐이라 단계마다 revert 하나다. 못 되돌리는 지점은 **재배포가 막힌 본문을 커밋해 push 한 경우** 하나이고, `.gitignore` 51행 `datasets/store/` 가 유일한 방벽이다. 그래서 순서 1이 그 방벽을 먼저 검증한다 |
+| 사람에게 물은 것 | spec 의 열린 질문에 답이 났나 | 세 개는 났다 — AMI 를 범위에 넣는다, 대화 없는 시리즈 셋도 카드를 넣는다, 화자 미해결·없음은 결함이 아니라 다뤄야 할 경우다. **안 난 둘은 이 이슈를 막지 않는다** — `store/` 전달 경로와 회의록 라이선스는 카드의 `fetch`·`redistributable` 이 빈 채로도 카드·색인·샘플이 들어가고, 검증기가 빈 `fetch` 를 잡는다 |
+
+## 건드리는 것
+
+| 파일 | 지금 무엇인가 | 무엇으로 바뀌나 |
+|---|---|---|
+| `scripts/migrate_datasets.py` | (신규) | 원본을 표준 형식으로 옮기는 진입점. 원본 경로를 인자로 받고 카드·색인·샘플·store 를 낸다 |
+| `scripts/migration/ontology.py` | (신규) | ontology frontmatter → `DatasetCard`, `curated/` → 정규화 parquet·jsonl |
+| `scripts/migration/notes.py` | (신규) | 회의록 markdown. 공통 층이 화자 접두를 읽고 시리즈별 어댑터가 참석자 명단만 찾는다 |
+| `scripts/migration/ami.py` | (신규) | NXT stand-off. 범위 참조를 푸는 자리 하나와 `words`·`segments`·`abstractive` 세 층 |
+| `benchmarks/datasets/validate.py` | (신규) | 카드와 실물의 일치. `size`·`format`·`visibility`·빈 `fetch` |
+| `benchmarks/datasets/loading.py` | `store` parquet 과 `samples` json 을 읽는다 | **안 고친다.** 변환이 정규화해서 낸다 |
+| `benchmarks/datasets/card.py` | `DatasetCard` (`extra="forbid"`) | **안 고친다.** 안 받는 필드는 `description` 으로 간다 |
+| `datasets/cards/*.yaml` | 합성 하나 | 스물일곱 |
+| `datasets/index/*/*.jsonl` | 합성 하나 | 스물일곱. 회의록·AMI 는 화자 상태별 건수를 든다 |
+| `datasets/samples/*/*.json` | 합성 둘 | 데이터셋마다 소수 |
+| `datasets/README.md` | 규격. 전사와 프롬프트 둘이 원천이라 적음 | 회의록과 NXT 를 원천에 더하고, 커밋 여부를 `redistributable` 과 `fetch` 둘로 가르는 규칙을 적는다 |
+| `docs/archive/ontology/` | (신규) | `experiments/` · `NUMBERS.md` · `REGULATIONS.md` · `MAPPING.md` 를 형식 그대로 |
+| `docs/README.md` | 문서 색인 | 아카이브 한 줄 |
+| `tests/unit/benchmarks/datasets/test_validate.py` | (신규) | 검증기가 어긋난 카드를 잡는지 |
+| `tests/unit/scripts/test_migration.py` | (신규) | 파서 셋의 경계 — 명단 없음, 범위 참조 미해결, 화자 표기 없음 |
+
+`scripts/migration/` 이 폴더인 이유는 파서가 셋이고 원본마다 바뀌는 이유가 다르기 때문이다. 파일 하나에 넣으면 회의록 어댑터를 더할 때 AMI 파서를 건드리게 된다.
+
+## 순서
+
+### 1. 본문을 막는 방벽 검증
+
+- 바꾸는 것: `tests/unit/benchmarks/datasets/test_store_is_ignored.py` (신규). `datasets/store/` 아래 파일이 `git check-ignore` 를 통과하는지 본다
+- 검증: `uv run pytest tests/unit/benchmarks/datasets/test_store_is_ignored.py`
+- 되돌리기: revert 하나
+- 왜 먼저인가: 이 이슈에서 못 되돌리는 지점이 하나뿐이고 그 방벽이 `.gitignore` 한 줄이다. 뒤에 두면 본문을 만든 뒤에 방벽을 확인하게 된다
+
+### 2. 카드 검증기
+
+- 바꾸는 것: `benchmarks/datasets/validate.py`, `tests/unit/benchmarks/datasets/test_validate.py`. 카드의 `size` 와 실물 줄 수, `format` 과 실제 확장자, `visibility` 와 색인에 든 내용의 범위, 빈 `fetch`
+- 검증: `uv run pytest tests/unit/benchmarks/datasets/test_validate.py`
+- 되돌리기: revert 하나
+- 왜 여기인가: 뒤 단계가 카드를 스물여섯 개 만든다. 판정할 것이 먼저 있어야 만들면서 확인한다
+
+### 3. ontology 카드와 색인
+
+- 바꾸는 것: `scripts/migrate_datasets.py`, `scripts/migration/ontology.py`, `datasets/cards/*.yaml` 17개, `datasets/index/` 17개, `datasets/samples/` 소수
+- 검증: `uv run python -m scripts.migrate_datasets ontology --source ../heymoa-ontology` 뒤 검증기가 17개를 통과. 대조표가 원본 frontmatter 의 필드마다 새 카드의 자리 또는 `description` 을 가리킨다
+- 되돌리기: revert 하나. 본문을 안 만들었으므로 `store/` 는 비어 있다
+
+### 4. ontology 본문
+
+- 바꾸는 것: `scripts/migration/ontology.py` 에 `curated/` → 정규화 parquet·jsonl. 재배포 되는 둘의 가공 결과만 커밋한다
+- 검증: 본문이 있는 기계에서 `load_sessions` 가 전사 데이터셋을 읽고 `SessionSet.complete` 가 참. `git status` 에 `store/` 가 안 보인다
+- 되돌리기: revert 하나
+
+### 5. 회의록 공통 층과 시리즈 어댑터
+
+- 바꾸는 것: `scripts/migration/notes.py`, `tests/unit/scripts/test_migration.py`. 화자 접두를 읽는 공통 층과 참석자 명단을 찾는 어댑터 셋(표·줄·없음)
+- 검증: `uv run pytest tests/unit/scripts/test_migration.py`. 시리즈마다 색인 한 건을 열어 화자 상태 건수가 표본 실측과 같은 자릿수인지 사람이 본다
+- 되돌리기: revert 하나
+- 주의: 명단을 **찾은 척하고 틀리게 찾는 것**은 검사가 못 잡는다. 그래서 사람이 한 건씩 본다
+
+### 6. 회의록 아홉의 카드와 색인
+
+- 바꾸는 것: `datasets/cards/*.yaml` 9개, `datasets/index/` 9개. `access: public`, `fetch` 는 clone URL 과 고정 커밋, `redistributable: false`(라이선스 미확인)
+- 검증: 검증기가 9개를 통과. 대화가 없는 시리즈 셋의 색인이 발화 0으로 서고 `EmptyDatasetError` 가 아니라 정상으로 끝난다
+- 되돌리기: revert 하나
+
+### 7. AMI 범위 참조와 전사
+
+- 바꾸는 것: `scripts/migration/ami.py`. 범위 참조(`words.xml#id(a)..id(b)`)를 푸는 자리, `words`·`segments` → `TranscriptSession`
+- 검증: AMI 회의 하나가 복원되고 발화 시각이 `words` 의 실제 값이다. `restore.py` 의 꾸며낸 구간을 안 쓴다
+- 되돌리기: revert 하나
+
+### 8. AMI 참조 항목과 카드
+
+- 바꾸는 것: `scripts/migration/ami.py` 에 `abstractive` 층, `datasets/cards/ami-meetings-171.yaml`, 색인
+- 검증: `abstract`·`actions`·`decisions` 세 절이 색인에 있고 **범위 참조가 안 풀린 항목이 0건**이다. 검증기가 카드를 통과
+- 되돌리기: revert 하나
+
+### 9. 과거 회차 아카이브
+
+- 바꾸는 것: `docs/archive/ontology/` 에 `experiments/`·`NUMBERS.md`·`REGULATIONS.md`·`MAPPING.md`, `docs/README.md` 색인 한 줄
+- 검증: `NUMBERS.md` 철회표의 수마다 그것이 가리키는 회차 폴더가 아카이브 안에 있는지 확인한다. 없는 것이 있으면 그 사실을 표 옆에 적는다
+- 되돌리기: revert 하나
+
+### 10. 규격 문서
+
+- 바꾸는 것: `datasets/README.md` 에 원천 다섯과 커밋 규칙(`redistributable` × `fetch`), 화자 상태 셋
+- 검증: `uv run ruff format --check .` 와 색인 링크 확인
+- 되돌리기: revert 하나
+
+## 마지막 관문
+
+10단계 뒤 검증 전문을 통째로 한 번.
+
+```
+uv run ruff check . && uv run mypy && uv run lint-imports --cache-dir .cache/import-linter && uv run pytest
+```
+
+`tests/unit/presentation/test_contract.py` 의 실패 둘은 이 브랜치 전부터 `dev` 에서 실패하던 것이다. 그 둘 말고 실패가 있으면 이 브랜치가 만든 것이다.
+
+그리고 셋을 손으로 확인한다.
+
+1. `git log --all --stat -- 'datasets/store/**'` 이 아무것도 안 낸다. 재배포가 막힌 본문이 이력에 없다는 뜻이다
+2. ontology 를 checkout 하지 않은 상태에서 카드 스물일곱을 열거하고 각각의 출처·접근 방법·재배포 가능 여부가 읽힌다
+3. 본문이 없는 기계에서 실험 하나가 샘플로 물러서고 기록의 `dataset_origin` 이 `samples` 로 남는다
+
+`MOA_USES_PR=true` 라 PR CI 가 한 번 더 돌지만, **1은 CI 가 안 본다.** 사람이 본다.
+
+## 안 하는 것
+
+- AMI 주석 층 여섯(`dialogueActs`·`argumentation`·`extractive`·`topics`·`namedEntities`·`decision`). 카드와 색인에 있다는 사실만 남긴다. 어느 지표가 쓸지 정해질 때 그 지표와 함께 읽는다
+- AMI 주석 어휘를 ontology `DialogueAct` 에 맺는 것. 이름이 겹칠 뿐 정의가 같은지 확인한 적이 없다
+- 루브릭·판정 수집 도구·단가·예산 — APP-561
+- ontology `legacy/` 2.0G 와 `data/` DB 덤프
+- 회의록 라이선스 확정과 `store/` 전달 경로 결정. 카드가 빈 채로 들어가고 검증기가 표시한다
+- `benchmarks/datasets/loading.py`·`card.py` 수정. 변환이 정규화해서 내므로 고칠 것이 없다
