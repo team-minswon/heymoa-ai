@@ -100,7 +100,7 @@ def test_유료인데_재생이면_막는다(tmp_path: Path) -> None:
 def test_검색이_걸린_실험은_아직_막는다(tmp_path: Path) -> None:
     experiment = _experiment(needs_index=True)
     workspace = _workspace(tmp_path, cassettes=_with_cassette(tmp_path))
-    with pytest.raises(NotReadyError, match="APP-575"):
+    with pytest.raises(NotReadyError, match="벡터도 실물 인덱스도"):
         require_ready(experiment, workspace)
 
 
