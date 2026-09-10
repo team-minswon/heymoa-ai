@@ -103,16 +103,29 @@ class BackgroundOutput(LinkOutput):
 
 
 class ResolvesOutput(LinkOutput):
-    """해결 제안: 결정 → 이슈."""
+    """해결 제안: 결정 → 이슈·질문. 결정이 이슈를 해결하거나 질문에 답합니다."""
 
     KIND = MeetingRelationKind.RESOLVES
     SOURCE_KINDS = frozenset({ProposalKind.DECISION})
-    TARGET_KINDS = frozenset({ProposalKind.ISSUE})
+    TARGET_KINDS = frozenset({ProposalKind.ISSUE, ProposalKind.QUESTION})
     decision: StrictInt = Field(description="결정 D# 의 번호")
-    issue: StrictInt = Field(description="이슈 I# 의 번호")
+    target: StrictStr = Field(description="해결하는 이슈 I# 또는 답하는 질문 Q# 의 라벨")
 
     def endpoints(self) -> tuple[str, str]:
-        return _label(ProposalKind.DECISION, self.decision), _label(ProposalKind.ISSUE, self.issue)
+        return _label(ProposalKind.DECISION, self.decision), self.target
+
+
+class ExplainsOutput(LinkOutput):
+    """원인·답이 되는 관찰: 인사이트 → 이슈·질문. 발화에서 원인이나 답이 확인될 때만입니다."""
+
+    KIND = MeetingRelationKind.EXPLAINS
+    SOURCE_KINDS = frozenset({ProposalKind.INSIGHT})
+    TARGET_KINDS = frozenset({ProposalKind.ISSUE, ProposalKind.QUESTION})
+    insight: StrictInt = Field(description="인사이트 N# 의 번호")
+    target: StrictStr = Field(description="원인을 설명하는 이슈 I# 또는 답하는 질문 Q# 의 라벨")
+
+    def endpoints(self) -> tuple[str, str]:
+        return _label(ProposalKind.INSIGHT, self.insight), self.target
 
 
 class RespondsToOutput(LinkOutput):
@@ -180,6 +193,7 @@ class RelationOutput(BaseModel):
     background: list[BackgroundOutput]
     resolves: list[ResolvesOutput]
     responds_to: list[RespondsToOutput]
+    explains: list[ExplainsOutput]
     belongs_to: list[BelongsToOutput]
     reports_progress: list[ReportsProgressOutput]
     supports_decision: list[SupportsDecisionOutput]
@@ -189,6 +203,7 @@ class RelationOutput(BaseModel):
         yield from self.background
         yield from self.resolves
         yield from self.responds_to
+        yield from self.explains
         yield from self.belongs_to
         yield from self.reports_progress
         yield from self.supports_decision
@@ -209,6 +224,7 @@ LINK_OUTPUTS: tuple[type[LinkOutput], ...] = (
     BackgroundOutput,
     ResolvesOutput,
     RespondsToOutput,
+    ExplainsOutput,
     BelongsToOutput,
     ReportsProgressOutput,
     SupportsDecisionOutput,

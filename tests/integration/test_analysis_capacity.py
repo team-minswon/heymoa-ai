@@ -104,7 +104,7 @@ async def test_프로젝트가_실행_중이면_회의도_같은_예산으로_�
     request = MeetingAnalysisRequest(
         new_tsid(),
         meeting,
-        frozenset(AnalysisRegion),
+        frozenset({AnalysisRegion.RELATIONS, AnalysisRegion.EVALUATION}),
         job.request.callback,
     )
     try:

@@ -40,6 +40,7 @@ async def setup(factory: Any, payload: Any) -> Any:
             "executes": [],
             "background": [],
             "resolves": [],
+            "explains": [],
             "responds_to": [],
             "belongs_to": [],
             "reports_progress": [],

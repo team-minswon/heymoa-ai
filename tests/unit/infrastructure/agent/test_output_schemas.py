@@ -10,6 +10,7 @@ from typing import Any
 import pytest
 from pydantic import BaseModel
 
+from heymoa.application.policies.meeting_analysis import SummaryLimits
 from heymoa.domain.value_objects.meeting_relation import MeetingRelationKind
 from heymoa.infrastructure.agent.analysis.meeting_output import (
     LINK_OUTPUTS,
@@ -19,6 +20,7 @@ from heymoa.infrastructure.agent.analysis.meeting_output import (
 from heymoa.infrastructure.agent.analysis.project_links_output import LinksOutput
 from heymoa.infrastructure.agent.analysis.project_output import ProjectOutput
 from heymoa.infrastructure.agent.analysis.section import SectionItems
+from heymoa.infrastructure.agent.analysis.summary_output import build_summary_output
 from heymoa.infrastructure.agent.live.model_io.output import RawOutput
 
 
@@ -33,7 +35,23 @@ def _ref_siblings(node: Any, path: str = "") -> list[str]:
 
 @pytest.mark.parametrize(
     "schema",
-    [RelationOutput, EvaluationOutput, LinksOutput, ProjectOutput, SectionItems, RawOutput],
+    [
+        RelationOutput,
+        EvaluationOutput,
+        build_summary_output(
+            SummaryLimits(
+                max_lead_sentences=2,
+                max_paragraph_sentences=6,
+                max_sentence_characters=200,
+                max_headline_characters=60,
+                max_cluster_members=8,
+            )
+        ),
+        LinksOutput,
+        ProjectOutput,
+        SectionItems,
+        RawOutput,
+    ],
 )
 def test_출력_스키마의_참조_옆에_키워드가_없습니다(schema: type[BaseModel]) -> None:
     assert _ref_siblings(schema.model_json_schema()) == []

@@ -11,9 +11,23 @@ evaluation:
   effort: low
   prompt: meeting/evaluation
   timeout_seconds: 55
+summary:
+  model: openai/gpt-5.6-luna
+  effort: low
+  prompt: meeting/summary
+  timeout_seconds: 55
 # 관계 그래프의 차수 상한입니다. 한계선이고 실측(여섯 회의)으로 조입니다.
 # 넘치면 근거 겹침 → 판단 → 발화 순으로 순위가 낮은 것부터 내립니다.
 graph:
   max_progress_targets: 3
   max_supported_decisions: 3
   max_agenda_memberships: 2
+  max_resolvers: 2
+  max_explanations: 2
+# 요약 서술의 상한입니다. 한계선이고 smoke eval 로 조입니다. 넘친 출력은 거절합니다.
+summary_limits:
+  max_lead_sentences: 2
+  max_paragraph_sentences: 6
+  max_sentence_characters: 200
+  max_headline_characters: 60
+  max_cluster_members: 8

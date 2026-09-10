@@ -1,0 +1,368 @@
+{
+  "name": "anonymous-incident-triage",
+  "why": "분석 eval 전사를 실시간 lane 으로 흘려 얻은 명제입니다(APP-577 실측 회차). 관계·요약 smoke 의 고정 입력입니다.",
+  "utterances": [
+    {
+      "id": "0RJM790TTR8N2",
+      "sequence": 1,
+      "speaker": "준호",
+      "text": "Checkout API 502 장애를 분류하겠습니다."
+    },
+    {
+      "id": "0RJM790TTR8N3",
+      "sequence": 2,
+      "speaker": "unknown",
+      "text": "오전 9시 12분부터 error rate가 올랐습니다."
+    },
+    {
+      "id": "0RJM790TTR8N4",
+      "sequence": 3,
+      "speaker": "예린",
+      "text": "gateway 로그에는 upstream reset이 보입니다."
+    },
+    {
+      "id": "0RJM790TTR8N5",
+      "sequence": 4,
+      "speaker": "unknown",
+      "text": "deploy는 8시 50분에 끝났고 버전은 3.7.2입니다."
+    },
+    {
+      "id": "0RJM790TTR8N6",
+      "sequence": 5,
+      "speaker": "unknown",
+      "text": "DB connection pool은 80%까지 갔지만 고갈은 아닙니다."
+    },
+    {
+      "id": "0RJM790TTR8N7",
+      "sequence": 6,
+      "speaker": "소라",
+      "text": "제가 gateway timeout 설정을 오늘 4시까지 비교하겠습니다."
+    },
+    {
+      "id": "0RJM790TTR8N8",
+      "sequence": 7,
+      "speaker": "unknown",
+      "text": "'업스트림 리셋' 구간에 pod 두 개가 재시작했습니다."
+    },
+    {
+      "id": "0RJM790TTR8N9",
+      "sequence": 8,
+      "speaker": "준호",
+      "text": "재시작 원인은 아직 모릅니다."
+    },
+    {
+      "id": "0RJM790TTR8NA",
+      "sequence": 9,
+      "speaker": "unknown",
+      "text": "메모리 그래프가 70%에서 갑자기 끊겨서 수치가 없습니다."
+    },
+    {
+      "id": "0RJM790TTR8NB",
+      "sequence": 10,
+      "speaker": "예린",
+      "text": "제가 3.7.1과 3.7.2 diff를 오늘 3시까지 확인하겠습니다."
+    },
+    {
+      "id": "0RJM790TTR8NC",
+      "sequence": 11,
+      "speaker": "unknown",
+      "text": "rollback 뒤 502는 0.2%로 내려갔습니다."
+    },
+    {
+      "id": "0RJM790TTR8ND",
+      "sequence": 12,
+      "speaker": "준호",
+      "text": "그럼 신규 버전 연관성은 높지만 단정하지 맙시다."
+    },
+    {
+      "id": "0RJM790TTR8NE",
+      "sequence": 13,
+      "speaker": "unknown",
+      "text": "아 아까 pool 얘기요. read replica 쪽은 35%였습니다."
+    },
+    {
+      "id": "0RJM790TTR8NF",
+      "sequence": 14,
+      "speaker": "소라",
+      "text": "timeout만 바꿔서 해결됐다고 보긴 어렵습니다."
+    },
+    {
+      "id": "0RJM790TTR8NG",
+      "sequence": 15,
+      "speaker": "예린",
+      "text": "점심 떡볶이 주문 알림이 왔네요. 장애 얘기로 돌아가죠."
+    },
+    {
+      "id": "0RJM790TTR8NH",
+      "sequence": 16,
+      "speaker": "unknown",
+      "text": "pod 종료 직전 로그가 중간에 잘려서 oom 키... 아닐 수도 있습니다."
+    },
+    {
+      "id": "0RJM790TTR8NJ",
+      "sequence": 17,
+      "speaker": "준호",
+      "text": "현재 결정은 3.7.1 유지입니다."
+    },
+    {
+      "id": "0RJM790TTR8NK",
+      "sequence": 18,
+      "speaker": "unknown",
+      "text": "고객 재시도 성공률은 88%였습니다."
+    },
+    {
+      "id": "0RJM790TTR8NM",
+      "sequence": 19,
+      "speaker": "예린",
+      "text": "diff에서 connection 종료 코드도 같이 보겠습니다."
+    },
+    {
+      "id": "0RJM790TTR8NN",
+      "sequence": 20,
+      "speaker": "소라",
+      "text": "저는 설정 비교 결과만 공유하겠습니다."
+    },
+    {
+      "id": "0RJM790TTR8NP",
+      "sequence": 21,
+      "speaker": "준호",
+      "text": "Checkout API, 3.7.2, rollback 세 가지를 기록하고 종료하죠."
+    }
+  ],
+  "proposals": [
+    {
+      "id": "0RJM79SK5Y92A",
+      "revision": 1,
+      "kind": "STATUS_REPORT",
+      "content": "Checkout API의 error rate가 오전 9시 12분부터 상승했습니다.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0RJM790TTR8N3",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0RJM79SK5Y92B",
+      "revision": 1,
+      "kind": "STATUS_REPORT",
+      "content": "Checkout API의 gateway 로그에서 upstream reset이 확인됐습니다.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0RJM790TTR8N4",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0RJM79SK5Y92C",
+      "revision": 1,
+      "kind": "STATUS_REPORT",
+      "content": "Checkout API의 deploy가 오전 8시 50분에 완료됐으며 버전은 3.7.2입니다.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0RJM790TTR8N5",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0RJM79SK5Y92D",
+      "revision": 1,
+      "kind": "STATUS_REPORT",
+      "content": "Checkout API의 DB connection pool 사용률이 80%까지 상승했지만 고갈되지는 않았습니다.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0RJM790TTR8N6",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0RJM79SK5Y92E",
+      "revision": 1,
+      "kind": "ACTION_ITEM",
+      "content": "발화자는 오늘 오후 4시까지 gateway timeout 설정을 비교합니다.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0RJM790TTR8N7",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0RJM79SK5Y92F",
+      "revision": 1,
+      "kind": "STATUS_REPORT",
+      "content": "업스트림 리셋 구간에서 Checkout API pod 두 개가 재시작했습니다.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0RJM790TTR8N8",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0RJM79SK5Y92G",
+      "revision": 1,
+      "kind": "ISSUE",
+      "content": "Checkout API pod 두 개가 재시작한 원인은 아직 확인되지 않았습니다.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0RJM790TTR8N9",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0RJM7AG4JJTB2",
+      "revision": 2,
+      "kind": "ACTION_ITEM",
+      "content": "발화자는 Checkout API 버전 3.7.1과 3.7.2의 diff에서 connection 종료 코드도 오늘 오후 3시까지 확인한다.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0RJM790TTR8NB",
+          "role": "SUPPORTS"
+        },
+        {
+          "segmentId": "0RJM790TTR8NM",
+          "role": "SUPPORTS"
+        },
+        {
+          "segmentId": "0RJM790TTR8NM",
+          "role": "REFUTES"
+        },
+        {
+          "segmentId": "0RJM790TTR8NB",
+          "role": "REFERENCES"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0RJM7AG4JJTB3",
+      "revision": 1,
+      "kind": "STATUS_REPORT",
+      "content": "Checkout API는 rollback 후 502 비율이 0.2%로 감소했습니다.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0RJM790TTR8NC",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0RJM7AG4JJTB4",
+      "revision": 1,
+      "kind": "STATUS_REPORT",
+      "content": "Checkout API read replica의 connection pool 사용률은 35%였습니다.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0RJM790TTR8NE",
+          "role": "SUPPORTS"
+        },
+        {
+          "segmentId": "0RJM790TTR8N6",
+          "role": "REFERENCES"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0RJM7B5H69GPJ",
+      "revision": 1,
+      "kind": "DECISION",
+      "content": "Checkout API의 현재 유지 버전은 3.7.1이다.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0RJM790TTR8NJ",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0RJM7B5H69GPK",
+      "revision": 1,
+      "kind": "STATUS_REPORT",
+      "content": "Checkout API 고객 재시도 성공률은 88%였다.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0RJM790TTR8NK",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0RJM7B5H69GPM",
+      "revision": 1,
+      "kind": "ACTION_ITEM",
+      "content": "발화자는 Checkout API 버전 3.7.1과 3.7.2의 diff에서 connection 종료 코드도 오늘 오후 3시까지 확인한다.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0RJM790TTR8NM",
+          "role": "SUPPORTS"
+        },
+        {
+          "segmentId": "0RJM790TTR8NB",
+          "role": "REFERENCES"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0RJM7B5H69GPN",
+      "revision": 1,
+      "kind": "ACTION_ITEM",
+      "content": "발화자는 Checkout API gateway timeout 설정 비교 결과만 공유한다.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0RJM790TTR8NN",
+          "role": "SUPPORTS"
+        },
+        {
+          "segmentId": "0RJM790TTR8N7",
+          "role": "REFERENCES"
+        }
+      ],
+      "resolves": null
+    }
+  ]
+}

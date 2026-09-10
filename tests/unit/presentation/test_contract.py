@@ -96,6 +96,19 @@ ALIASES = {
     "MeetingReviewItemBody": "_ReviewItemBody",
     "MeetingReviewReferenceBody": "_ReviewReferenceBody",
     "MeetingReviewResultReferenceBody": "ReviewReferenceBody",
+    "MeetingSummarySucceededBody": "_SummarySucceededBody",
+    "MeetingClusterBody": "_ClusterBody",
+    "MeetingClusterMemberBody": "_ClusterMemberBody",
+    "MeetingRelationKeyBody": "_RelationKeyBody",
+    "MeetingClusterSignalsBody": "_ClusterSignalsBody",
+    "MeetingHeadlineBody": "_ClusterSentenceBody",
+    "MeetingLeadSentenceBody": "_ClusterSentenceBody",
+    "MeetingSummaryParagraphBody": "_SummaryParagraphBody",
+    "MeetingParagraphSlotsBody": "_ParagraphSlotsBody",
+    "MeetingDecisionSlotBody": "_DecisionSlotBody",
+    "MeetingActionSlotBody": "_ActionSlotBody",
+    "MeetingIssueSlotBody": "_IssueSlotBody",
+    "MeetingSummarySentenceBody": "_SummarySentenceBody",
 }
 """계약과 구현의 이름이 다른 것입니다.
 

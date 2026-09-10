@@ -80,6 +80,7 @@ flowchart LR
 | 2026-08-08 | [섹션 타임아웃은 실패 경계이고 성능 목표가 아니다](decisions/2026-08-08-section-timeout-is-a-failure-boundary.md) | service | active |
 | 2026-08-19 | [하네스는 구현부터만 갖고, 러너 대신 skill 이 순서를 갖는다](decisions/2026-08-19-harness-v005-implementation-only.md) | harness | active |
 | 2026-09-06 | [Codex도 같은 하네스를 쓰고 상대 CLI가 리뷰한다](decisions/2026-09-06-codex-harness-cross-review.md) | harness | active |
+| 2026-09-10 | [안건은 틀이고, 실시간은 시작 선언만 잡으며, 주제는 요약이 낸다](decisions/2026-09-10-agenda-is-user-set-topics-are-summary-output.md) | service | active |
 
 첫 번째는 결정 넷 중 하나(in-process 큐)가 APP-298에서 뒤집혔다. 나머지 셋이 살아 있어서
 문서 전체를 `superseded`로 두지 않고 본문에 표시했다.

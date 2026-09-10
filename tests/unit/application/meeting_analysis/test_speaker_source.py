@@ -86,7 +86,7 @@ def test_출처_필드가_없는_기존_입력과_보관_digest를_유지합니�
         Tsid(2),
         meeting,
         version,
-        frozenset(AnalysisRegion),
+        frozenset({AnalysisRegion.RELATIONS, AnalysisRegion.EVALUATION}),
         CallbackTarget(
             "https://server.test/internal/v1/callbacks/meeting-analyses/0000000000001", "secret"
         ),

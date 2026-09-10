@@ -8,10 +8,9 @@ from sqlalchemy.orm import Mapped, mapped_column
 from heymoa.application.dto.meeting_analysis.job import MeetingAnalysisJob
 from heymoa.application.dto.meeting_analysis.result import (
     AnalysisRegion,
-    EvaluationResult,
     RegionFailure,
+    RegionResult,
     RegionSuccess,
-    RelationResult,
 )
 from heymoa.application.dto.meeting_analysis.run import (
     MeetingRun,
@@ -97,7 +96,7 @@ class PgMeetingRuns(MeetingRuns):
         run_id: Tsid,
         owner: Tsid,
         region: AnalysisRegion,
-        result: RegionSuccess[RelationResult | EvaluationResult] | RegionFailure,
+        result: RegionSuccess[RegionResult] | RegionFailure,
     ) -> MeetingRun:
         archived = archive_region(region, result)
         async with self._sessions() as session, session.begin():

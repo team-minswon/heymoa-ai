@@ -21,7 +21,11 @@ from heymoa.domain.value_objects.meeting_relation import MeetingRelationKind, Re
 from heymoa.domain.value_objects.proposal import ProposalKind, ProposalStatus
 
 POLICY = RelationGraphPolicy(
-    max_progress_targets=2, max_supported_decisions=2, max_agenda_memberships=1
+    max_progress_targets=2,
+    max_supported_decisions=2,
+    max_agenda_memberships=1,
+    max_resolvers=1,
+    max_explanations=1,
 )
 
 
@@ -109,7 +113,7 @@ def test_차수_상한을_넘으면_순위_낮은_것부터_내리고_사유를_
     graph = build_relation_graph(graph_meeting, RelationResult((), reports), POLICY)
     assert (
         [r.target for r in graph.result.relations],
-        [c.reason for c in graph.capped],
+        [c.reason for c in graph.dropped],
     ) == (
         [reports[2].target, reports[1].target],
         ["출발 명제 하나의 차수 상한 2 을 넘었습니다"],
@@ -122,7 +126,7 @@ def test_정책이_없으면_상한을_두지_않습니다(graph_meeting: Meetin
         for target in ("D1", "T1", "I1")
     )
     graph = build_relation_graph(graph_meeting, RelationResult((), reports), None)
-    assert (len(graph.result.relations), graph.capped) == (3, ())
+    assert (len(graph.result.relations), graph.dropped) == (3, ())
 
 
 def test_이슈와_결정의_왕복은_정상이라_표시만_합니다(graph_meeting: MeetingInput) -> None:
@@ -135,16 +139,58 @@ def test_이슈와_결정의_왕복은_정상이라_표시만_합니다(graph_me
     )
 
 
-def test_왕복_밖의_cycle_은_어휘_정의가_어긋난_것이라_올립니다(
+def test_cycle_을_닫는_관계는_순위가_낮은_쪽을_사유와_함께_내립니다(
     graph_meeting: MeetingInput,
 ) -> None:
-    """종류 흐름상 성립할 수 없는 cycle 입니다. 값 객체는 종류 짝을 보지 않으므로 여기서 잡습니다."""
+    """어휘가 cycle 을 못 만들게 설계하는 대신 여기서 내립니다. 관계 하나 때문에 영역이 죽지 않습니다."""
     forward = relation(graph_meeting, MeetingRelationKind.EXECUTES, "D1", "T1", (2,))
-    backward = relation(graph_meeting, MeetingRelationKind.EXECUTES, "T1", "D1", (2,))
-    with pytest.raises(ValueError, match="cycle"):
-        build_relation_graph(graph_meeting, RelationResult((), (forward, backward)), None)
+    backward = relation(
+        graph_meeting, MeetingRelationKind.EXECUTES, "T1", "D1", (2,), RelationJudgment.UNCERTAIN
+    )
+    graph = build_relation_graph(graph_meeting, RelationResult((), (backward, forward)), None)
+    assert (graph.result.relations, [d.reason for d in graph.dropped]) == (
+        (forward,),
+        ["먼저 채택한 관계와 cycle 을 이루어 내렸습니다"],
+    )
+
+
+def test_세_관계가_도는_cycle_도_마지막_하나만_내립니다(graph_meeting: MeetingInput) -> None:
+    chain = (
+        relation(graph_meeting, MeetingRelationKind.EXECUTES, "D1", "T1", (2,)),
+        relation(graph_meeting, MeetingRelationKind.REPORTS_PROGRESS, "S1", "D1", (6,)),
+        relation(
+            graph_meeting,
+            MeetingRelationKind.EXECUTES,
+            "T1",
+            "S1",
+            (2,),
+            RelationJudgment.UNCERTAIN,
+        ),
+    )
+    graph = build_relation_graph(graph_meeting, RelationResult((), chain), None)
+    assert (len(graph.result.relations), len(graph.dropped)) == (2, 1)
 
 
 def test_아무_명제도_속하지_않은_안건을_표시합니다(graph_meeting: MeetingInput) -> None:
     graph = build_relation_graph(graph_meeting, RelationResult((), ()), None)
     assert graph.orphan_agendas == (resolve_label(graph_meeting, "A1"),)
+
+
+def test_해결과_설명은_도착_명제_기준으로_상한을_겁니다(graph_meeting: MeetingInput) -> None:
+    """이슈·질문 하나가 받는 해결·설명의 수입니다. 출발 기준이면 결정마다 따로 세어 상한이 안 걸립니다."""
+    resolves = (
+        relation(graph_meeting, MeetingRelationKind.RESOLVES, "D1", "Q1", (3,)),
+        relation(
+            graph_meeting,
+            MeetingRelationKind.RESOLVES,
+            "D2",
+            "Q1",
+            (3,),
+            RelationJudgment.UNCERTAIN,
+        ),
+    )
+    graph = build_relation_graph(graph_meeting, RelationResult((), resolves), POLICY)
+    assert (graph.result.relations, [d.reason for d in graph.dropped]) == (
+        (resolves[0],),
+        ["도착 명제 하나의 차수 상한 1 을 넘었습니다"],
+    )

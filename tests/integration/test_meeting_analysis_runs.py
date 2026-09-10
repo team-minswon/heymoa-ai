@@ -52,7 +52,7 @@ def job(meeting: MeetingInput) -> MeetingAnalysisJob:
         new_tsid(),
         meeting,
         "input-1",
-        frozenset(AnalysisRegion),
+        frozenset({AnalysisRegion.RELATIONS, AnalysisRegion.EVALUATION}),
         CallbackTarget("https://server.test/callback", "secret-not-stored"),
     )
 
@@ -115,6 +115,40 @@ async def test_부분_보관_뒤_재진입은_성공을_보존하고_늦은_쓰�
         )
 
 
+async def test_영역_셋의_부분_보관은_관계_성공과_요약_실패를_함께_종결합니다(
+    factory: Any, job: MeetingAnalysisJob
+) -> None:
+    three = replace(job, requested=frozenset(AnalysisRegion))
+    runs = PgMeetingRuns(factory)
+    await runs.accept(three)
+    await runs.start(three.run_id, OWNER)
+    await runs.save_region(
+        three.run_id,
+        OWNER,
+        AnalysisRegion.RELATIONS,
+        RegionSuccess(Tsid(902), RelationResult((), ())),
+    )
+    await runs.save_region(
+        three.run_id,
+        OWNER,
+        AnalysisRegion.SUMMARY,
+        RegionFailure("INVALID_OUTPUT", "영역 출력 검증에 실패했습니다."),
+    )
+    terminal = await runs.save_region(
+        three.run_id,
+        OWNER,
+        AnalysisRegion.EVALUATION,
+        RegionFailure("GENERATION_TIMEOUT", "영역 생성 제한 시간을 넘었습니다."),
+    )
+    saved = await runs.load(three.run_id)
+    assert saved == terminal and saved is not None
+    assert [(item.region, item.failure is None) for item in saved.results] == [
+        (AnalysisRegion.RELATIONS, True),
+        (AnalysisRegion.EVALUATION, False),
+        (AnalysisRegion.SUMMARY, False),
+    ]
+
+
 async def test_중복_영역_보관은_같은_결과만_허용합니다(
     factory: Any, job: MeetingAnalysisJob
 ) -> None:
@@ -170,6 +204,7 @@ async def test_관계_정의가_바뀌어도_보관_본문은_그대로입니다
             ],
             "background": [],
             "resolves": [],
+            "explains": [],
             "responds_to": [],
             "belongs_to": [],
             "reports_progress": [],
@@ -279,14 +314,14 @@ async def test_동시_영역_보관은_서로를_덮지_않고_종결합니다(
     writes = await asyncio.gather(
         *(
             runs.save_region(job.run_id, OWNER, region, RegionFailure("FAILED", "실패했습니다."))
-            for region in AnalysisRegion
+            for region in job.requested
         )
     )
     saved = await runs.load(job.run_id)
     assert saved == next(item for item in writes if item.status is MeetingRunStatus.TERMINAL)
     assert saved is not None and (saved.status, {r.region for r in saved.results}) == (
         MeetingRunStatus.TERMINAL,
-        set(AnalysisRegion),
+        set(job.requested),
     )
 
 

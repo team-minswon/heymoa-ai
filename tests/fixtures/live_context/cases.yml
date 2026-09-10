@@ -651,7 +651,7 @@ cases:
   rawOutput:
     analysis: (골든은 analysis 를 판정하지 않습니다)
     creates:
-    - kind: AGENDA
+    - kind: DECISION
       content: 다음 회의에서는 장애 회고 일정을 논의한다
       answers: 2
       evidence:
@@ -667,7 +667,7 @@ cases:
       expectedTargetRevision: 4
       results:
       - resultOrdinal: 0
-        resultKind: AGENDA
+        resultKind: DECISION
         content: 다음 회의에서는 장애 회고 일정을 논의한다
         evidence:
         - role: SUPPORTS
@@ -1645,7 +1645,7 @@ cases:
       - role: SUPPORTS
         line: 1
       references: []
-    - kind: AGENDA
+    - kind: DECISION
       content: 다음 회의에서 장애 회고 일정을 논의한다
       answers:
       evidence:
@@ -1682,7 +1682,7 @@ cases:
       contextAnchors: []
     - operation: CREATE
       outputOrdinal: 2
-      resultKind: AGENDA
+      resultKind: DECISION
       content: 다음 회의에서 장애 회고 일정을 논의한다
       evidence:
       - role: SUPPORTS

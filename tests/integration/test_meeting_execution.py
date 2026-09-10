@@ -20,6 +20,7 @@ from heymoa.application.dto.meeting_analysis.run import (
     MeetingRunConflictError,
     MeetingRunStatus,
 )
+from heymoa.application.dto.meeting_analysis.summary import SummaryDrafts
 from heymoa.application.identifiers.tsid import Tsid, new_tsid
 from heymoa.application.policies.callback import CallbackTarget
 from heymoa.application.services.meeting_execution import MeetingExecution
@@ -124,7 +125,10 @@ async def test_동시_재접수와_실행은_하나의_생성으로_수렴합니
         assert pending.status is duplicate.status is MeetingRunStatus.RUNNING
         assert pending.run_id == accepted.run_id
         generation.release.set()
-    assert [region for _, region in generation.calls] == list(AnalysisRegion)
+    assert [region for _, region in generation.calls] == [
+        AnalysisRegion.RELATIONS,
+        AnalysisRegion.EVALUATION,
+    ]
     assert all(run_id == accepted.run_id for run_id, _ in generation.calls)
     assert completed[0].status is MeetingRunStatus.TERMINAL and len(notifier.calls) == 1
 
@@ -269,6 +273,9 @@ async def test_준비_실패는_보관하고_재요청에_관측됩니다(
 
     class Model:
         async def generate_region(self, *args: Any) -> RelationDrafts | EvaluationResult:
+            pytest.fail("준비 실패 뒤 모델을 호출했습니다")
+
+        async def generate_summary(self, *args: Any) -> SummaryDrafts:
             pytest.fail("준비 실패 뒤 모델을 호출했습니다")
 
     runs = PgMeetingRuns(factory)

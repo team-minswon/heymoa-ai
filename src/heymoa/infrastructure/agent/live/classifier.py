@@ -199,6 +199,7 @@ def build_live_context_classifier(
     callbacks: Callbacks = list,
     *,
     window_lines: int,
+    agenda_window: int | None = None,
     model_observer: LiveClassifierObserver | None = None,
     vectors: QueryVectors | None = None,
     effort: Effort | None = None,
@@ -230,6 +231,8 @@ def build_live_context_classifier(
         else LiveContextSpec.model_validate(deployed.model_dump() | {"effort": effort})
     )
     policy = ClassificationPolicy(prompt=spec.prompt, max_window_lines=window_lines)
+    if agenda_window is not None:
+        policy = replace(policy, agenda_window_utterances=agenda_window)
     if window_tokens is not None:
         # WINDOW 는 제값을 내는 입력의 대부분입니다 — 실측에서 가변분 1,152 중 721 이고
         # 판단 대상인 BATCH(52)의 14배입니다. H-2 는 "직전 발화" 가 값을 한다고 했지

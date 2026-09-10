@@ -125,8 +125,13 @@ class MeetingExecution:
         if previous.status is not MeetingRunStatus.TERMINAL:
             raise MeetingRunConflictError("이전 실행을 종결한 뒤 재생성해야 합니다")
         if previous.input_version != version:
-            if request.requested != frozenset(AnalysisRegion):
-                raise MeetingRunConflictError("입력이 바뀌면 모든 영역을 새로 요청해야 합니다")
+            # 이전 실행이 갖고 있던 영역이 낡은 입력의 결과로 남지 않게 합니다. 서버가 아직
+            # 요청하지 않는 영역(SUMMARY)까지 강제하지는 않습니다.
+            stale = previous.requested | {item.region for item in previous.retained}
+            if not stale <= request.requested:
+                raise MeetingRunConflictError(
+                    "입력이 바뀌면 이전 실행의 영역을 전부 새로 요청해야 합니다"
+                )
             return ()
         references = {item.region: item for item in previous.retained}
         references.update(

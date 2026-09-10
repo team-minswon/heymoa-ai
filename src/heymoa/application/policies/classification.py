@@ -37,6 +37,9 @@ class ClassificationPolicy:
     원본은 `LiveContextPolicy.max_context_segments` 이고 조립(`build_live_context_classifier`)이
     그 값을 여기 넣습니다. 기본값은 정책 파일 없이 만드는 테스트용입니다.
     """
+    agenda_window_utterances: int = 15
+    """안건(AGENDA)을 받아 주는 회의 앞부분의 발화 수입니다. 안건은 시작에 선언되는 틀이라 이 밖에서
+    온 AGENDA 는 내용을 틀로 착각한 것으로 보고 버립니다. 원본은 `LiveContextPolicy.agenda_window_utterances`."""
     max_shortlist_items: int = 12
     """모델에게 보이는 후보 수이자 `target` 슬롯 enum 의 상한입니다.
 
@@ -78,3 +81,5 @@ class LiveContextPolicy(BaseModel):
     context: LiveContextSpec
     max_context_segments: int = Field(gt=0)
     """batch 앞에 붙여 주는 이전 발화의 최대 개수입니다."""
+    agenda_window_utterances: int = Field(gt=0)
+    """안건 선언을 받아 주는 회의 앞부분의 발화 수입니다. 그 밖의 AGENDA 는 코드가 버립니다."""

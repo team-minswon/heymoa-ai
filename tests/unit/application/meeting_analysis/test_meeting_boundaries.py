@@ -219,9 +219,10 @@ def test_깨진_원본은_접수용_입력으로_만들지_않습니다(meeting:
 def test_평가_실패가_관계_성공을_지우지_않습니다() -> None:
     success = RegionSuccess(Tsid(400), RelationResult((), ()))
     result = MeetingResult(
-        frozenset(AnalysisRegion),
+        frozenset({AnalysisRegion.RELATIONS, AnalysisRegion.EVALUATION}),
         success,
         RegionFailure("MODEL_FAILED", "평가 호출에 실패했습니다."),
+        None,
     )
     assert result.relations == success
 
@@ -232,6 +233,7 @@ def test_평가_불가와_실행_실패는_다릅니다() -> None:
         frozenset({AnalysisRegion.EVALUATION}),
         None,
         RegionSuccess(Tsid(400), evaluation),
+        None,
     )
     assert isinstance(result.evaluation, RegionSuccess)
 
@@ -241,13 +243,14 @@ def test_평가_불가와_실행_실패는_다릅니다() -> None:
 )
 def test_요청_영역과_누락된_결과를_혼동하지_않습니다(requested: frozenset[AnalysisRegion]) -> None:
     with pytest.raises(ValueError):
-        MeetingResult(requested, RegionSuccess(Tsid(400), RelationResult((), ())), None)
+        MeetingResult(requested, RegionSuccess(Tsid(400), RelationResult((), ())), None, None)
 
 
 def test_미요청_평가의_부재는_허용합니다() -> None:
     result = MeetingResult(
         frozenset({AnalysisRegion.RELATIONS}),
         RegionSuccess(Tsid(400), RelationResult((), ())),
+        None,
         None,
     )
     assert result.evaluation is None

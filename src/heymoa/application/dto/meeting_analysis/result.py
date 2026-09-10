@@ -2,6 +2,7 @@ from dataclasses import dataclass, field
 from enum import StrEnum
 
 from heymoa.application.dto.meeting_analysis.review import AnalysisReference
+from heymoa.application.dto.meeting_analysis.summary import SummaryResult
 from heymoa.application.identifiers.tsid import Tsid
 from heymoa.domain.value_objects.meeting_relation import MeetingRelationKind, RelationJudgment
 
@@ -17,6 +18,7 @@ __all__ = [
     "MeetingRelation",
     "MeetingResult",
     "RegionFailure",
+    "RegionResult",
     "RegionSuccess",
     "RelationResult",
 ]
@@ -26,6 +28,7 @@ __all__ = [
 class AnalysisRegion(StrEnum):
     RELATIONS = "RELATIONS"
     EVALUATION = "EVALUATION"
+    SUMMARY = "SUMMARY"
 
 
 @dataclass(frozen=True, slots=True)
@@ -156,6 +159,10 @@ class RegionFailure:
             raise ValueError("영역 실패에는 오류 코드와 설명이 필요합니다")
 
 
+type RegionResult = RelationResult | EvaluationResult | SummaryResult
+"""영역 하나가 성공했을 때의 결과입니다. 영역과 결과 종류의 짝은 보관이 확인합니다."""
+
+
 @dataclass(frozen=True, slots=True)
 class MeetingResult:
     """요청한 모든 영역이 종결된 결과입니다. None은 미요청 영역에만 허용합니다."""
@@ -163,6 +170,7 @@ class MeetingResult:
     requested: frozenset[AnalysisRegion]
     relations: RegionSuccess[RelationResult] | RegionFailure | None
     evaluation: RegionSuccess[EvaluationResult] | RegionFailure | None
+    summary: RegionSuccess[SummaryResult] | RegionFailure | None
 
     def __post_init__(self) -> None:
         if not self.requested:
@@ -170,6 +178,7 @@ class MeetingResult:
         for region, result in (
             (AnalysisRegion.RELATIONS, self.relations),
             (AnalysisRegion.EVALUATION, self.evaluation),
+            (AnalysisRegion.SUMMARY, self.summary),
         ):
             if (region in self.requested) != (result is not None):
                 raise ValueError("요청 영역과 종결 결과가 일치하지 않습니다")
