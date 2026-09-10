@@ -1,5 +1,5 @@
 # 실험 하나 = 이 파일 한 장입니다. 판정 기준을 결과 보기 전에 적습니다.
-name: v001-analysis-prompt
+name: analysis-prompt
 kind: comparison
 workflow: analysis
 variable: prompt

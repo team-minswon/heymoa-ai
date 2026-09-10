@@ -22,7 +22,7 @@ from benchmarks.experiment.preflight import NotReadyError, Workspace
 from heymoa.infrastructure.policies.loading import Policies, load_policies
 from tests.paths import DATASETS, ROOT
 
-EXAMPLE = ROOT / "benchmarks" / "experiment" / "examples" / "v001-analysis-prompt.yaml"
+EXAMPLE = ROOT / "benchmarks" / "experiment" / "examples" / "analysis-prompt.yaml"
 ON = date(2026, 9, 10)
 
 
@@ -103,7 +103,7 @@ def test_정의를_스냅숏으로_남긴다(outcome: Outcome) -> None:
     saved = yaml.safe_load(
         (outcome.directory.folder / "definition.yaml").read_text(encoding="utf-8")
     )
-    assert saved["name"] == "v001-analysis-prompt"
+    assert saved["name"] == "analysis-prompt"
 
 
 def test_실행_조건을_기록에_남긴다(outcome: Outcome) -> None:

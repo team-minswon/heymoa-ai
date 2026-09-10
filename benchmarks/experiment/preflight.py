@@ -12,7 +12,7 @@ from pathlib import Path
 
 from benchmarks.cassette.store import Mode
 from benchmarks.datasets.card import CardNotFoundError, load_card
-from benchmarks.experiment.definition import Experiment
+from benchmarks.experiment.definition import Experiment, Kind
 
 __all__ = ["NotReadyError", "Workspace", "problems_of", "require_ready"]
 
@@ -59,6 +59,21 @@ def require_ready(experiment: Experiment, workspace: Workspace) -> None:
     """
     if problems := problems_of(experiment, workspace):
         raise NotReadyError(problems)
+
+
+def _comparison_problems(experiment: Experiment) -> tuple[str, ...]:
+    """비교는 조건의 정책 덮어쓰기가 붙기 전까지 막습니다.
+
+    **막지 않으면 틀린 결론이 납니다.** 지금은 덮어쓸 값을 기록에만 남기고 실제로 안 바꿔서,
+    두 조건이 같은 요청을 보내고 같은 답을 받습니다. 그 결과가 "차이 없음" 으로 읽힙니다.
+    """
+    if experiment.kind is not Kind.COMPARISON:
+        return ()
+    if any(condition.overrides for condition in experiment.conditions):
+        return (
+            "조건의 정책 덮어쓰기가 아직 안 붙습니다. 지금 비교하면 두 조건이 같은 답을 냅니다",
+        )
+    return ()
 
 
 def _dataset_problems(experiment: Experiment, workspace: Workspace) -> tuple[str, ...]:

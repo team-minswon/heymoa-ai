@@ -104,7 +104,13 @@ class Experiment(BaseModel):
 
     model_config = ConfigDict(frozen=True, extra="forbid")
 
-    name: str = Field(min_length=1, description="`vNNN-<slug>` 형태입니다")
+    name: str = Field(
+        min_length=1,
+        pattern=r"^[a-z][a-z0-9-]*$",
+        description="무엇을 재는지 알려주는 영문 이름입니다. 번호는 실행이 붙입니다",
+    )
+    """**번호를 여기 적지 않습니다.** 손으로 매기면 같은 번호를 두 번 쓰게 되고, 그때 어느
+    쪽 기록인지 이름으로 못 가립니다. 실행이 결과 폴더를 세어 다음 번호를 붙입니다."""
     kind: Kind
     """무엇을 하는 실험인가입니다. 기본값을 두지 않습니다 — 안 적으면 무엇을 할 것인지
     정하지 않은 채로 돌게 됩니다."""

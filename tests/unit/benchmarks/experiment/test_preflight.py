@@ -9,7 +9,7 @@ from benchmarks.experiment.definition import Experiment
 from benchmarks.experiment.preflight import NotReadyError, Workspace, problems_of, require_ready
 from tests.paths import DATASETS, ROOT
 
-EXAMPLE = ROOT / "benchmarks" / "experiment" / "examples" / "v001-analysis-prompt.yaml"
+EXAMPLE = ROOT / "benchmarks" / "experiment" / "examples" / "analysis-prompt.yaml"
 
 
 def _round(**overrides: object) -> Experiment:

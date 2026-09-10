@@ -38,7 +38,7 @@ from benchmarks.experiment.manifest import (
     prompt_hashes,
 )
 from benchmarks.experiment.preflight import Workspace, require_ready
-from benchmarks.experiment.recording import ExperimentFolder, folder_name
+from benchmarks.experiment.recording import ExperimentFolder, folder_name, next_sequence
 from heymoa.application.interfaces.analyzer import TranscriptAnalyzer
 from heymoa.infrastructure.config.settings import LlmSettings
 from heymoa.infrastructure.policies.loading import Policies, load_policies
@@ -65,7 +65,8 @@ async def run_experiment(
     """
     require_ready(experiment, workspace)
     policy = policies or load_policies()
-    directory = ExperimentFolder(workspace.results / folder_name(experiment, on))
+    sequence = next_sequence(workspace.results)
+    directory = ExperimentFolder(workspace.results / folder_name(experiment, sequence, on))
     directory.open(experiment)
 
     sessions = load_sessions(
@@ -74,6 +75,7 @@ async def run_experiment(
     revision, dirty = code_revision(workspace.repo)
     record = ExperimentRecord(
         run=experiment.name,
+        sequence=sequence,
         kind=experiment.kind.value,
         workflow=experiment.workflow.value,
         variable=experiment.variable.value,

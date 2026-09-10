@@ -5,17 +5,18 @@ import yaml
 
 from benchmarks.experiment.definition import Experiment
 from benchmarks.experiment.manifest import ExperimentRecord, Tokens, policy_hash, prompt_hashes
-from benchmarks.experiment.recording import ExperimentFolder, folder_name
+from benchmarks.experiment.recording import ExperimentFolder, folder_name, next_sequence
 from heymoa.infrastructure.policies.loading import load_policies
 from tests.paths import ROOT
 
-EXAMPLE = ROOT / "benchmarks" / "experiment" / "examples" / "v001-analysis-prompt.yaml"
+EXAMPLE = ROOT / "benchmarks" / "experiment" / "examples" / "analysis-prompt.yaml"
 EXPERIMENT = Experiment.model_validate(yaml.safe_load(EXAMPLE.read_text(encoding="utf-8")))
 
 
 def _record(**overrides: object) -> ExperimentRecord:
     base = {
         "run": EXPERIMENT.name,
+        "sequence": 1,
         "kind": EXPERIMENT.kind.value,
         "workflow": EXPERIMENT.workflow.value,
         "variable": EXPERIMENT.variable.value,
@@ -68,7 +69,9 @@ def test_프롬프트를_키마다_따로_센다() -> None:
 
 
 def test_디렉터리_이름에_날짜와_자리가_있다() -> None:
-    assert folder_name(EXPERIMENT, date(2026, 9, 10)) == "v001-analysis-prompt-2026-09-10-analysis"
+    assert (
+        folder_name(EXPERIMENT, 1, date(2026, 9, 10)) == "e001-analysis-prompt-2026-09-10-analysis"
+    )
 
 
 def test_정의를_스냅숏으로_남긴다(tmp_path: Path) -> None:
@@ -90,3 +93,22 @@ def test_실패한_케이스도_한_줄을_남긴다(tmp_path: Path) -> None:
 
 def test_실험마다_카세트를_갈라_담는다(tmp_path: Path) -> None:
     assert ExperimentFolder(tmp_path).cassettes == tmp_path / "cassette"
+
+
+def test_결과가_없으면_첫_번호다(tmp_path: Path) -> None:
+    assert next_sequence(tmp_path) == 1
+
+
+def test_앞_실험이_있으면_다음_번호다(tmp_path: Path) -> None:
+    (tmp_path / "e003-무엇-2026-09-10-analysis").mkdir(parents=True)
+    assert next_sequence(tmp_path) == 4
+
+
+def test_번호가_없는_폴더는_안_센다(tmp_path: Path) -> None:
+    (tmp_path / "ledger.json").write_text("{}", encoding="utf-8")
+    assert next_sequence(tmp_path) == 1
+
+
+def test_ontology_번호를_잇지_않는다(tmp_path: Path) -> None:
+    (tmp_path / "v090-2026-09-02-schema-integrated-v1").mkdir(parents=True)
+    assert next_sequence(tmp_path) == 1

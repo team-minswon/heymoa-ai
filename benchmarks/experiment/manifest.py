@@ -49,6 +49,9 @@ class ExperimentRecord:
     """실험의 실행 기록입니다."""
 
     run: str
+    sequence: int
+    """실행이 붙인 번호입니다. 1 부터 세고 ontology 의 번호를 잇지 않습니다."""
+
     kind: str
     """탐색·기준선·비교 중 무엇인가입니다. 탐색을 판정에 쓰지 않으려면 기록에 있어야 합니다."""
 

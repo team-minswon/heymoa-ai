@@ -7,7 +7,7 @@ from pydantic import ValidationError
 from benchmarks.experiment.definition import Experiment, Variable, Workflow, load_experiment
 from tests.paths import ROOT
 
-EXAMPLE = ROOT / "benchmarks" / "experiment" / "examples" / "v001-analysis-prompt.yaml"
+EXAMPLE = ROOT / "benchmarks" / "experiment" / "examples" / "analysis-prompt.yaml"
 
 
 def _definition(**overrides: Any) -> dict[str, Any]:

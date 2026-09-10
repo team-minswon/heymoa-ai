@@ -5,6 +5,7 @@
 """
 
 import json
+import re
 from dataclasses import dataclass
 from datetime import date
 from pathlib import Path
@@ -14,19 +15,36 @@ import yaml
 
 from benchmarks.experiment.definition import Experiment
 
-__all__ = ["ExperimentFolder", "folder_name"]
+__all__ = ["ExperimentFolder", "folder_name", "next_sequence"]
+
+_PREFIX = "e"
+"""우리 실험의 접두사입니다. ontology 의 `v` 번호를 잇지 않습니다 — 그쪽은 다른 코드로
+다른 것을 쟀고, 번호를 이어 붙이면 두 기록이 한 줄에 선 것처럼 보입니다."""
+
+_NUMBERED = re.compile(rf"^{_PREFIX}(\d+)-")
 
 _RECORDS = "records.jsonl"
 _DEFINITION = "definition.yaml"
 
 
-def folder_name(experiment: Experiment, on: date) -> str:
+def next_sequence(results: Path) -> int:
+    """다음 실험 번호입니다. 1 부터 셉니다.
+
+    **한 번에 하나씩 돈다고 봅니다.** 둘을 동시에 띄우면 같은 번호를 받을 수 있습니다.
+    실험은 사람이 결과를 보며 하나씩 돌리는 일이라 잠금을 두지 않았습니다.
+    """
+    if not results.is_dir():
+        return 1
+    used = [int(found[1]) for path in results.iterdir() if (found := _NUMBERED.match(path.name))]
+    return max(used, default=0) + 1
+
+
+def folder_name(experiment: Experiment, sequence: int, on: date) -> str:
     """실험 디렉터리 이름입니다.
 
-    ontology 규칙을 잇습니다. 순서는 이름 앞의 번호가 알려주고 날짜는 그 실험이 언제
-    돌았는지를 파일 목록에서 바로 보이게 합니다.
+    번호가 순서를, 날짜가 언제 돌았는지를, 이름과 자리가 무엇을 쟀는지를 알려줍니다.
     """
-    return f"{experiment.name}-{on.isoformat()}-{experiment.workflow.value}"
+    return f"{_PREFIX}{sequence:03d}-{experiment.name}-{on.isoformat()}-{experiment.workflow.value}"
 
 
 @dataclass(frozen=True, slots=True)
