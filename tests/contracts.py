@@ -3,6 +3,11 @@
 계약은 `../docs`의 `origin/main`입니다. **워킹 트리는 남의 브랜치일 수 있어서 안 읽습니다** —
 실제로 그것 때문에 낡은 스키마로 설계를 한 번 썼습니다 (CLAUDE.md 규칙 2).
 
+**`DOCS_CONTRACT_REF`가 대조 ref를 바꿉니다.** 계약 미러는 이슈의 spec 브랜치에 실려 PRO
+브랜치(`docs/pro-<n>/specs`)에 먼저 들어가고 main 에는 프로젝트 마감 때 갑니다. 그 사이
+계약을 넓힌 이슈는 main 기준으로는 어긋나므로 자기 미러가 있는 ref 로 대조합니다
+(예: `DOCS_CONTRACT_REF=origin/docs/pro-34/specs`). 기본은 `origin/main`입니다.
+
 **`REQUIRE_CONTRACT_TESTS`가 켜져 있으면 건너뛰지 않고 실패합니다.** CI는 `DOCS_TOKEN`
 시크릿이 있을 때 계약을 받고 이 값을 켭니다 — 받아두고도 조용히 건너뛰면 검사가 도는 줄
 알면서 안 도는 상태가 됩니다. 토큰이 없으면 예전처럼 건너뛰고 실행 요약에 경고가 남습니다
@@ -18,9 +23,10 @@ from typing import Any
 import pytest
 import yaml
 
-__all__ = ["DOCS_REPO", "read_contract"]
+__all__ = ["CONTRACT_REF", "DOCS_REPO", "read_contract"]
 
 REQUIRED = os.environ.get("REQUIRE_CONTRACT_TESTS") == "1"
+CONTRACT_REF = os.environ.get("DOCS_CONTRACT_REF") or "origin/main"
 
 
 def _docs_repo() -> str:
@@ -78,18 +84,19 @@ def _fetch_once() -> None:
 
 
 def read_contract(path: str) -> dict[str, Any]:
-    """`../docs`의 `origin/main`에서 계약 하나를 읽어 파싱합니다."""
+    """`../docs`의 `CONTRACT_REF`(기본 `origin/main`)에서 계약 하나를 읽어 파싱합니다."""
     if not os.path.isdir(DOCS_REPO):
         _unavailable(f"{DOCS_REPO}가 없습니다")
     _fetch_once()
     result = subprocess.run(  # noqa: S603 — 인자가 전부 호출부의 상수입니다
-        ["git", "-C", DOCS_REPO, "show", f"origin/main:{path}"],
+        ["git", "-C", DOCS_REPO, "show", f"{CONTRACT_REF}:{path}"],
         capture_output=True,
         text=True,
     )
     if result.returncode != 0:
         _unavailable(
-            f"계약을 읽지 못했습니다. 파일명이 또 바뀌었는지 확인해 주세요: {result.stderr.strip()}"
+            f"계약을 {CONTRACT_REF} 에서 읽지 못했습니다. 파일명이 또 바뀌었는지 확인해 주세요: "
+            f"{result.stderr.strip()}"
         )
     loaded: dict[str, Any] = yaml.safe_load(result.stdout)
     return loaded

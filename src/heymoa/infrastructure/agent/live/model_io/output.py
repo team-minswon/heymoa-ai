@@ -108,6 +108,9 @@ __all__ = [
 
 type JsonSchema = dict[str, Any]
 
+# 안건(AGENDA)은 틀이지 내용이 아닙니다. 사회자가 시작에 이름 붙여 선언한 주제만 여기서 만들고,
+# 회의 중간에 나온 것은 코드가 위치로 버립니다(`derive_changes`). 이슈·할 일이 안건으로 잡히는 오분류가
+# 그 자리에서 났습니다.
 _KINDS = [
     "AGENDA",
     "DECISION",

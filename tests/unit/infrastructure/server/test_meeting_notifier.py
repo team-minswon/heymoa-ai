@@ -27,6 +27,7 @@ from heymoa.infrastructure.server import INTERNAL_TOKEN_HEADER
 from heymoa.infrastructure.server.meeting_notifier import HttpMeetingResultNotifier
 from heymoa.infrastructure.server.schemas.meeting_callback import MeetingAnalysisCallback
 from heymoa.presentation.schemas.meeting_analysis import CreateMeetingAnalysisRequest
+from tests.unit.infrastructure.persistence.test_meeting_archive import summary
 
 
 # 같은 보관 fixture로 형식 변환·전달 실패·토큰 경계를 함께 대조합니다.
@@ -65,7 +66,7 @@ def run() -> MeetingRun:
         Tsid(1),
         Tsid(2),
         "input-version",
-        frozenset(AnalysisRegion),
+        frozenset({AnalysisRegion.RELATIONS, AnalysisRegion.EVALUATION}),
         str(wire.callback_url),
         None,
         b"private-input",
@@ -303,3 +304,30 @@ async def test_초기_writer의_실제_보관_본문을_재전달합니다(run: 
     original = replace(run.results[0], body=_LEGACY_RESULT)
     sent = json.loads((await _deliver(replace(run, results=(original, run.results[1]))))[0].content)
     assert sent == MeetingAnalysisCallback.of(run).model_dump(mode="json")
+
+
+async def test_요약_성공_본문은_camelCase_로_전달하고_영역_셋을_싣습니다(run: MeetingRun) -> None:
+    with_summary = replace(
+        run,
+        requested=frozenset(AnalysisRegion),
+        results=(
+            *run.results,
+            archive_region(AnalysisRegion.SUMMARY, RegionSuccess(Tsid(92), summary())),
+        ),
+    )
+    body = json.loads((await _deliver(with_summary))[0].content)
+    summary_body = body["regions"][2]
+    cluster = summary_body["result"]["clusters"][0]
+    assert (body["requestedRegions"], summary_body["region"], summary_body["resultVersion"]) == (
+        ["RELATIONS", "EVALUATION", "SUMMARY"],
+        "SUMMARY",
+        str(Tsid(92)),
+    )
+    assert (cluster["signals"]["agendaSequence"], cluster["members"][1]["proposal"]["itemId"]) == (
+        4,
+        str(Tsid(3)),
+    )
+    assert (
+        summary_body["result"]["paragraphs"][0]["slots"]["decisions"][0]["insights"][0]["type"]
+        == "REVIEW"
+    )

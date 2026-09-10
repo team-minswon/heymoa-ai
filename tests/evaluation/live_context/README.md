@@ -9,7 +9,8 @@ APP-466 전체 상태 기계와 이 평가가 증명하는 범위는
 - CORRECT: 생략된 주어를 이전 문맥에서 복원해 기존 DECISION을 고칩니다.
 - RETRACT: 명시적으로 철회한 DECISION을 닫습니다.
 - RESOLVE: 답이 나온 QUESTION을 결과와 함께 해결합니다.
-- AGENDA: 명시한 다음 회의 안건을 새 AGENDA로 만듭니다.
+- AGENDA: 회의 시작에 사회자가 이름 붙여 선언한 주제만 새 AGENDA 로 만듭니다. 회의 앞부분 밖의 AGENDA 는 코드가 버립니다.
+- 다음 회의 안건: "다음 회의에서 X를 논의한다"는 안건이 아니라 그 회의에 대한 DECISION입니다.
 - ignore: 내용 없이 다음 안건으로 넘어가는 진행 발화에서 durable 출력을 만들지 않습니다.
 - 경계: 제안·미발생 위험·미검증 가설을 DECISION·ISSUE·INSIGHT로 과잉 분류하지 않습니다.
 - 복합 발화: 네 durable facet을 각각 만들고 불완전한 QUESTION을 닫지 않습니다.

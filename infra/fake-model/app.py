@@ -22,6 +22,12 @@ from fastapi.responses import JSONResponse, StreamingResponse
 
 app = FastAPI()
 seen: list[dict[str, Any]] = []
+knobs: dict[str, str] = {}
+"""`/configure` 로 실행 중에 덮은 손잡이입니다. 컨테이너를 다시 띄우지 않고 도구 선택을 바꿉니다."""
+
+
+def _knob(name: str) -> str | None:
+    return knobs.get(name) or os.environ.get(name) or None
 
 
 @app.get("/health")
@@ -74,6 +80,18 @@ async def recorded() -> dict[str, Any]:
     return {"count": len(seen), "last": seen[-1] if seen else None}
 
 
+@app.post("/configure")
+async def configure(request: Request) -> dict[str, str]:
+    """손잡이를 통째로 바꿉니다. 빈 본문이면 환경변수 값으로 돌아갑니다.
+
+    짝 검사가 도구 하나를 골라 부르게 할 때 씁니다(`TOOLCALL_NAME`·`TOOLCALL_ARGS`). 컨테이너를
+    다시 띄우면 ai 쪽의 살아 있는 연결이 끊긴 컨테이너를 가리키므로 실행 중에 바꿉니다.
+    """
+    knobs.clear()
+    knobs.update({key: str(value) for key, value in (await request.json()).items()})
+    return dict(knobs)
+
+
 @app.post("/v1/responses", response_model=None)
 async def responses(request: Request) -> Any:
     if (rejected := _rejected_key(request)) is not None:
@@ -122,17 +140,22 @@ def _tool_call(payload: dict[str, Any]) -> dict[str, Any] | None:
     **도구 경로는 이것 없이는 컨테이너에서 한 번도 안 지나갑니다.** 진짜 모델만 낼 수 있는
     출력이라, 여기서 흉내 내지 않으면 tool_call_start·tool_call_result 가 미확인으로 남습니다.
     """
-    if os.environ.get("TOOLCALL") != "1":
+    if _knob("TOOLCALL") != "1":
         return None
     tools = payload.get("tools") or []
     if not tools or _has_tool_output(payload):
+        return None
+    # `TOOLCALL_NAME` 이 있으면 그 이름의 도구를, 없으면 첫 도구를 부릅니다.
+    name = _knob("TOOLCALL_NAME")
+    tool = next((each for each in tools if each.get("name") == name), None) if name else tools[0]
+    if tool is None:
         return None
     return {
         "id": f"fc_pair_{len(seen)}",
         "call_id": f"call_pair_{len(seen)}",
         "type": "function_call",
-        "name": tools[0].get("name"),
-        "arguments": json.dumps(_arguments(tools[0]), ensure_ascii=False),
+        "name": tool.get("name"),
+        "arguments": json.dumps(_arguments(tool), ensure_ascii=False),
         "status": "completed",
     }
 
@@ -149,11 +172,15 @@ def _arguments(tool: dict[str, Any]) -> dict[str, Any]:
     """선언된 인자 스키마의 필수 항목만 채웁니다.
 
     id 자리에는 `PAIR_NOTE_ID` 를 넣습니다. 아무 문자열이나 넣으면 워크스페이스 경계에서
-    막혀서 도구가 heymoa-server 를 실제로 치는지를 못 봅니다.
+    막혀서 도구가 heymoa-server 를 실제로 치는지를 못 봅니다. `TOOLCALL_ARGS`(JSON) 가 있으면
+    그것을 그대로 씁니다 — 번호표(K1)처럼 스키마로는 못 채우는 인자가 있습니다.
     """
+    given = _knob("TOOLCALL_ARGS")
+    if given:
+        return json.loads(given)
     schema = tool.get("parameters") or {}
     filled = _minimal(schema, schema)
-    note = os.environ.get("PAIR_NOTE_ID")
+    note = _knob("PAIR_NOTE_ID")
     if note and isinstance(filled, dict):
         for key in filled:
             if key.lower().endswith("id"):

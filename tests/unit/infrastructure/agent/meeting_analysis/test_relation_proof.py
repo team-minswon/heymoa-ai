@@ -22,6 +22,7 @@ def proof_payload() -> dict[str, Any]:
         ],
         "background": [],
         "resolves": [],
+        "explains": [],
         "responds_to": [],
         "belongs_to": [
             item([1, 5], "캐시 도입 결정은 조회 성능 안건에 속합니다.", member="D1", agenda=1)

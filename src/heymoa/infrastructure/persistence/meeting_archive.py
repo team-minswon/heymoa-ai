@@ -9,10 +9,12 @@ from heymoa.application.dto.meeting_analysis.result import (
     AnalysisRegion,
     EvaluationResult,
     RegionFailure,
+    RegionResult,
     RegionSuccess,
     RelationResult,
 )
 from heymoa.application.dto.meeting_analysis.run import ArchivedRegion
+from heymoa.application.dto.meeting_analysis.summary import SummaryResult
 from heymoa.application.identifiers.tsid import Tsid, parse_tsid
 
 __all__ = [
@@ -53,7 +55,7 @@ def snapshot_job(job: MeetingAnalysisJob) -> bytes:
 
 def archive_region(
     region: AnalysisRegion,
-    outcome: RegionSuccess[RelationResult | EvaluationResult] | RegionFailure,
+    outcome: RegionSuccess[RegionResult] | RegionFailure,
 ) -> ArchivedRegion:
     if isinstance(outcome, RegionFailure):
         return ArchivedRegion(region, None, None, outcome)
@@ -61,6 +63,7 @@ def archive_region(
     if not (
         (region is AnalysisRegion.RELATIONS and isinstance(result, RelationResult))
         or (region is AnalysisRegion.EVALUATION and isinstance(result, EvaluationResult))
+        or (region is AnalysisRegion.SUMMARY and isinstance(result, SummaryResult))
     ):
         raise ValueError("보관 영역과 결과 종류가 다릅니다")
     # 내부 보관 형식의 첫 버전입니다. 버전 없는 기존 본문은 읽을 때 그대로 보존합니다.

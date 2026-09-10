@@ -3,10 +3,9 @@ from typing import Protocol
 from heymoa.application.dto.meeting_analysis.job import MeetingAnalysisJob
 from heymoa.application.dto.meeting_analysis.result import (
     AnalysisRegion,
-    EvaluationResult,
     RegionFailure,
+    RegionResult,
     RegionSuccess,
-    RelationResult,
 )
 from heymoa.application.dto.meeting_analysis.run import MeetingRun
 from heymoa.application.identifiers.tsid import Tsid
@@ -36,7 +35,7 @@ class MeetingRuns(Protocol):
         run_id: Tsid,
         owner: Tsid,
         region: AnalysisRegion,
-        result: RegionSuccess[RelationResult | EvaluationResult] | RegionFailure,
+        result: RegionSuccess[RegionResult] | RegionFailure,
     ) -> MeetingRun:
         """기록된 owner의 요청 영역만 보관합니다. 같은 결과는 멱등이며 변경은 충돌입니다.
         모든 요청 영역의 결과가 있으면 종결하고, 보관 실패는 호출자에게 전파합니다.

@@ -128,6 +128,7 @@ def _used_prompts() -> set[str]:
         | {
             load_policies().meeting_analysis.relations.prompt,
             load_policies().meeting_analysis.evaluation.prompt,
+            load_policies().meeting_analysis.summary.prompt,
             load_policies().project_analysis.comparison.prompt,
             load_policies().project_analysis.concept_summary.prompt,
             load_policies().project_analysis.cross_project_links.prompt,

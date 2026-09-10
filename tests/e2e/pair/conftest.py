@@ -31,7 +31,7 @@ pytestmark = [pytest.mark.e2e, pytest.mark.pair]
 REQUEST = """
 import json, urllib.error, urllib.request
 
-body = json.loads('''__BODY__''')
+body = json.loads(r'''__BODY__''')
 data = None if body is None else json.dumps(body).encode()
 req = urllib.request.Request(
     "http://localhost:8000__PATH__",
@@ -163,6 +163,44 @@ def ai_call(pair: None) -> Callable[..., tuple[int, list[str]]]:
         )
         lines = done.stdout.splitlines()
         return int(lines[0]), lines[1:]
+
+    return call
+
+
+FAKE_MODEL = """
+import json, urllib.request
+
+body = json.loads(r'''__BODY__''')
+data = None if body is None else json.dumps(body).encode()
+req = urllib.request.Request(
+    "http://fake-model:8100__PATH__",
+    data=data,
+    method="GET" if data is None else "POST",
+    headers={"Content-Type": "application/json"},
+)
+print(urllib.request.urlopen(req, timeout=30).read().decode())
+"""
+
+
+@pytest.fixture(scope="session")
+def fake_model(pair: None) -> Callable[..., dict[str, Any]]:
+    """가짜 모델의 손잡이를 실행 중에 바꾸거나(`/configure`) 마지막으로 본 입력을 읽습니다(`/seen`).
+
+    `ai` 컨테이너 안에서 부릅니다 — 가짜 모델은 그 네트워크에만 있습니다.
+    """
+
+    def call(path: str, body: dict[str, object] | None = None) -> dict[str, Any]:
+        script = FAKE_MODEL.replace("__PATH__", path).replace("__BODY__", json.dumps(body))
+        done = subprocess.run(
+            ["docker", "compose", "-f", COMPOSE_FILE, "exec", "-T", "ai", "python", "-"],
+            cwd=COMPOSE,
+            input=script,
+            capture_output=True,
+            text=True,
+            check=True,
+        )
+        result: dict[str, Any] = json.loads(done.stdout.splitlines()[-1])
+        return result
 
     return call
 

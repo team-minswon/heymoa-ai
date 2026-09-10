@@ -122,6 +122,9 @@ def _failure_code(response: httpx.Response) -> KnowledgeReadFailure:
     return {
         (409, "PROJECT_KNOWLEDGE_CONFLICT"): KnowledgeReadFailure.CONFLICT,
         (404, "NOT_FOUND"): KnowledgeReadFailure.NOT_FOUND,
+        # 멤버가 아닌 조회 주체에게 서버는 워크스페이스가 없다고 답합니다(존재를 숨김). 짝에서 봤습니다.
+        (404, "WORKSPACE_NOT_FOUND"): KnowledgeReadFailure.ACCESS_DENIED,
+        (404, "PROJECT_NOT_FOUND"): KnowledgeReadFailure.NOT_FOUND,
         # 요청 자체가 잘못된 것(빈·중복 frontier, 상한 초과, TSID 아님). 계약 오류와 가릅니다.
         (400, "BAD_REQUEST"): KnowledgeReadFailure.INVALID_REQUEST,
     }.get((response.status_code, code), KnowledgeReadFailure.INVALID_RESPONSE)

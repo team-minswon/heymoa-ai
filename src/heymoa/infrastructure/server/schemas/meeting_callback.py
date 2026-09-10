@@ -8,6 +8,7 @@ from heymoa.infrastructure.server.schemas.base import ServerBody
 from heymoa.infrastructure.server.schemas.meeting_results import (
     MeetingEvaluationBody,
     MeetingRelationsBody,
+    MeetingSummaryBody,
     parse_archived_result,
 )
 from heymoa.infrastructure.server.schemas.wire import TsidWire
@@ -36,6 +37,14 @@ class _EvaluationSucceededBody(ServerBody):
     result: MeetingEvaluationBody
 
 
+class _SummarySucceededBody(ServerBody):
+    model_config = ConfigDict(extra="forbid")
+    region: Literal[AnalysisRegion.SUMMARY] = AnalysisRegion.SUMMARY
+    status: Literal["SUCCEEDED"] = "SUCCEEDED"
+    result_version: TsidWire
+    result: MeetingSummaryBody
+
+
 class _RegionFailedBody(ServerBody):
     model_config = ConfigDict(extra="forbid")
     region: AnalysisRegion
@@ -49,7 +58,9 @@ class _RetainedResultBody(ServerBody):
     result_version: TsidWire
 
 
-type _RegionBody = _RelationsSucceededBody | _EvaluationSucceededBody | _RegionFailedBody
+type _RegionBody = (
+    _RelationsSucceededBody | _EvaluationSucceededBody | _SummarySucceededBody | _RegionFailedBody
+)
 
 
 class MeetingAnalysisCallback(ServerBody):
@@ -61,7 +72,7 @@ class MeetingAnalysisCallback(ServerBody):
     input_version: str = Field(min_length=1)
     previous_run_id: TsidWire | None
     status: Literal["TERMINAL"] = "TERMINAL"
-    requested_regions: list[AnalysisRegion] = Field(min_length=1, max_length=2)
+    requested_regions: list[AnalysisRegion] = Field(min_length=1, max_length=3)
     regions: list[_RegionBody]
     retained_results: list[_RetainedResultBody]
 
@@ -96,4 +107,6 @@ def _region(item: ArchivedRegion) -> _RegionBody:
     result = parse_archived_result(item)
     if isinstance(result, MeetingRelationsBody):
         return _RelationsSucceededBody(result_version=str(item.version), result=result)
+    if isinstance(result, MeetingSummaryBody):
+        return _SummarySucceededBody(result_version=str(item.version), result=result)
     return _EvaluationSucceededBody(result_version=str(item.version), result=result)

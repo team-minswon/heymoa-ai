@@ -24,7 +24,7 @@ def accepted() -> MeetingRun:
         Tsid(1),
         Tsid(2),
         "input-1",
-        frozenset(AnalysisRegion),
+        frozenset({AnalysisRegion.RELATIONS, AnalysisRegion.EVALUATION}),
         "https://server.test/callback",
         None,
         b"input",

@@ -8,11 +8,12 @@ from heymoa.application.dto.meeting_analysis.result import (
     AnalysisRegion,
     EvaluationResult,
     RegionFailure,
+    RegionResult,
     RegionSuccess,
     RelationDrafts,
-    RelationResult,
 )
 from heymoa.application.dto.meeting_analysis.run import MeetingRun
+from heymoa.application.dto.meeting_analysis.summary import SummaryDrafts, SummaryInput
 from heymoa.application.identifiers.tsid import Tsid
 from heymoa.application.policies.callback import CallbackTarget
 
@@ -43,17 +44,19 @@ class MeetingGenerator(Protocol):
     async def generate_region(
         self, inputs: MeetingInput, region: AnalysisRegion, run_id: Tsid
     ) -> RelationDrafts | EvaluationResult:
-        """지정 영역의 출력을 파싱합니다. 관계는 라벨 그대로의 초안이고 해석·선별은 호출자가 합니다.
+        """관계·평가 영역의 출력을 파싱합니다. 관계는 라벨 그대로의 초안이고 해석·선별은 호출자가 합니다.
         파싱·호출 실패와 취소는 전파합니다."""
+        ...
+
+    async def generate_summary(self, inputs: SummaryInput, run_id: Tsid) -> SummaryDrafts:
+        """클러스터 골격 위의 서술을 라벨·번호 그대로의 초안으로 받습니다. 해석·검증은 호출자가 합니다."""
         ...
 
 
 class MeetingRegionGeneration(Protocol):
     def generate(
         self, job: MeetingAnalysisJob
-    ) -> AsyncGenerator[
-        tuple[AnalysisRegion, RegionSuccess[RelationResult | EvaluationResult] | RegionFailure]
-    ]:
+    ) -> AsyncGenerator[tuple[AnalysisRegion, RegionSuccess[RegionResult] | RegionFailure]]:
         """요청 영역을 한 번씩 반환합니다. 다음 생성 전 호출자가 보관하며 취소는 전파합니다."""
         ...
 

@@ -112,7 +112,7 @@ cases:
   expectedUnits:
   - unitId: question-agenda-answer
     operation: RESOLVE
-    kind: AGENDA
+    kind: DECISION
     targetOrdinal: 2
     evidenceLines: [2]
     contentAny:
@@ -168,9 +168,9 @@ cases:
     contentAny:
     - [QA]
     - [고객 공지]
-  - unitId: retrospective-agenda
+  - unitId: retrospective-decision
     operation: CREATE
-    kind: AGENDA
+    kind: DECISION
     evidenceLines: [2]
     contentAny:
     - [장애]
@@ -183,7 +183,7 @@ cases:
     - [민수]
     - [금요일]
     - [모니터링]
-- name: agenda_creation
+- name: next_meeting_agenda_is_a_decision
   snapshot:
     noteId: 0HZX2K7M9Q4AF
     meetingEnded: false
@@ -203,8 +203,8 @@ cases:
   rawOutput:
     analysis: (골든은 analysis 를 판정하지 않습니다)
     creates:
-    - kind: AGENDA
-      content: 다음 회의 안건은 장애 회고다
+    - kind: DECISION
+      content: 다음 회의에서 장애 회고를 논의한다
       answers:
       evidence:
       - role: SUPPORTS
@@ -212,9 +212,9 @@ cases:
       references: []
     updates: []
   expectedUnits:
-  - unitId: explicit-agenda
+  - unitId: next-meeting-decision
     operation: CREATE
-    kind: AGENDA
+    kind: DECISION
     evidenceLines: [2]
     contentAny:
     - [장애]

@@ -251,6 +251,7 @@ def build_meeting_analysis(
             LangChainMeetingGenerator(policies.meeting_analysis, models, prompts, tracing),
             result_version_factory=new_tsid,
             graph=policies.meeting_analysis.graph,
+            summary_limits=policies.meeting_analysis.summary_limits,
         ),
         HttpMeetingResultNotifier(server),
         identifier_factory=new_tsid,

@@ -16,10 +16,19 @@ from heymoa.application.dto.meeting_analysis.result import (
     RelationDrafts,
     RelationResult,
 )
+from heymoa.application.dto.meeting_analysis.summary import (
+    ClusterSentenceDraft,
+    ParagraphDraft,
+    SentenceDraft,
+    SummaryDrafts,
+    SummaryInput,
+    SummaryResult,
+)
 from heymoa.application.identifiers.tsid import Tsid
 from heymoa.application.policies.callback import CallbackTarget
 from heymoa.application.services.meeting_generation import MeetingGeneration
 from heymoa.application.services.meeting_readiness import MeetingReadinessCheck
+from heymoa.application.services.meeting_references import label_of
 from heymoa.domain.value_objects.live_dispatch import ApplyStatus, AttemptStatus
 
 
@@ -47,6 +56,28 @@ class Generator:
             return RelationDrafts((), ())
         return EvaluationResult((), "현재 회의", "근거의 충분성", "근거 부족")
 
+    async def generate_summary(self, inputs: SummaryInput, run_id: Tsid) -> SummaryDrafts:
+        """클러스터마다 구성원 하나를 가리키는 문장 하나를 내는 정직한 초안입니다."""
+        self.calls.append(AnalysisRegion.SUMMARY)
+        if self.failed is AnalysisRegion.SUMMARY:
+            raise self.error
+        return SummaryDrafts(
+            ClusterSentenceDraft("한 줄", (1,)),
+            (ClusterSentenceDraft("회의 전체.", (1,)),),
+            tuple(
+                ParagraphDraft(
+                    cluster.ordinal,
+                    "주제",
+                    (
+                        SentenceDraft(
+                            "문장.", (label_of(inputs.meeting, cluster.members[0].proposal),), ()
+                        ),
+                    ),
+                )
+                for cluster in inputs.clustering.clusters
+            ),
+        )
+
 
 @pytest.fixture
 def job(meeting: MeetingInput) -> MeetingAnalysisJob:
@@ -64,6 +95,7 @@ def job(meeting: MeetingInput) -> MeetingAnalysisJob:
 async def test_한_영역이_실패해도_다른_결과는_성공으로_남습니다(
     job: MeetingAnalysisJob, failed: AnalysisRegion
 ) -> None:
+    """관계 위에 서는 요약만 관계 실패를 따라갑니다. 평가는 어느 쪽에도 매이지 않습니다."""
     generator = Generator(failed)
     results = dict(
         [
@@ -74,8 +106,51 @@ async def test_한_영역이_실패해도_다른_결과는_성공으로_남습�
         ]
     )
     assert {region: isinstance(result, RegionFailure) for region, result in results.items()} == {
-        region: region is failed for region in AnalysisRegion
+        region: region is failed
+        or (failed is AnalysisRegion.RELATIONS and region is AnalysisRegion.SUMMARY)
+        for region in AnalysisRegion
     }
+
+
+async def test_관계가_실패하면_요약은_같은_사유로_실패하고_모델을_부르지_않습니다(
+    job: MeetingAnalysisJob,
+) -> None:
+    generator = Generator(AnalysisRegion.RELATIONS, TimeoutError())
+    results = dict(
+        [
+            item
+            async for item in MeetingGeneration(
+                MeetingReadinessCheck(Progress()), generator, result_version_factory=_versions()
+            ).generate(job)
+        ]
+    )
+    assert (results[AnalysisRegion.SUMMARY], generator.calls.count(AnalysisRegion.SUMMARY)) == (
+        results[AnalysisRegion.RELATIONS],
+        0,
+    )
+
+
+async def test_관계_없이_요약만_요청하면_오류입니다(job: MeetingAnalysisJob) -> None:
+    only_summary = replace(job, requested=frozenset({AnalysisRegion.SUMMARY}))
+    generation = MeetingGeneration(
+        MeetingReadinessCheck(Progress()), Generator(), result_version_factory=_versions()
+    )
+    with pytest.raises(ValueError, match="관계 결과"):
+        _ = [item async for item in generation.generate(only_summary)]
+
+
+async def test_요약은_관계_결과의_클러스터_위에_섭니다(job: MeetingAnalysisJob) -> None:
+    results = dict(
+        [
+            item
+            async for item in MeetingGeneration(
+                MeetingReadinessCheck(Progress()), Generator(), result_version_factory=_versions()
+            ).generate(job)
+        ]
+    )
+    summary = results[AnalysisRegion.SUMMARY]
+    assert isinstance(summary, RegionSuccess) and isinstance(summary.result, SummaryResult)
+    assert len(summary.result.paragraphs) == len(summary.result.clustering.clusters) >= 1
 
 
 @pytest.mark.parametrize("change", ["old_apply", "speaker_source", "incomplete"])
@@ -171,17 +246,21 @@ async def test_정상_빈_회의는_모델_없이_관계_없음과_평가_불가
         ]
     )
     relations, evaluation = results[AnalysisRegion.RELATIONS], results[AnalysisRegion.EVALUATION]
+    summary = results[AnalysisRegion.SUMMARY]
     assert (
         generator.calls,
         isinstance(relations, RegionSuccess) and relations.result == RelationResult((), ()),
         isinstance(evaluation, RegionSuccess)
         and isinstance(evaluation.result, EvaluationResult)
         and bool(evaluation.result.unavailable_reason),
-    ) == ([], True, True)
+        isinstance(summary, RegionSuccess)
+        and isinstance(summary.result, SummaryResult)
+        and summary.result.headline is None,
+    ) == ([], True, True, True)
 
 
 def _versions() -> Callable[[], Tsid]:
-    return iter((Tsid(500), Tsid(501))).__next__
+    return iter((Tsid(500), Tsid(501), Tsid(502))).__next__
 
 
 async def test_준비_판정과_결과_버전은_주입한_구현을_사용합니다(job: MeetingAnalysisJob) -> None:
@@ -198,6 +277,7 @@ async def test_준비_판정과_결과_버전은_주입한_구현을_사용합�
     assert [result.version for _, result in results if isinstance(result, RegionSuccess)] == [
         Tsid(500),
         Tsid(501),
+        Tsid(502),
     ]
 
 

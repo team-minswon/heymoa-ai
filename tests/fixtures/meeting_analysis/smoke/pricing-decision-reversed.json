@@ -1,0 +1,349 @@
+{
+  "name": "pricing-decision-reversed",
+  "why": "분석 eval 전사를 실시간 lane 으로 흘려 얻은 명제입니다(APP-577 실측 회차). 관계·요약 smoke 의 고정 입력입니다.",
+  "utterances": [
+    {
+      "id": "0RJM790TTR8W2",
+      "sequence": 1,
+      "speaker": "은지",
+      "text": "Orbit 요금제를 연간 전용으로 갈지 월간도 둘지 결정합니다."
+    },
+    {
+      "id": "0RJM790TTR8W3",
+      "sequence": 2,
+      "speaker": "성호",
+      "text": "연간 전용이면 cash flow가 좋아지고 할인은 12%까지 가능합니다."
+    },
+    {
+      "id": "0RJM790TTR8W4",
+      "sequence": 3,
+      "speaker": "미나",
+      "text": "초기 고객이 1년 계약을 부담스러워할 위험이 큽니다."
+    },
+    {
+      "id": "0RJM790TTR8W5",
+      "sequence": 4,
+      "speaker": "성호",
+      "text": "월간 churn이 높아서 지원 비용도 늘어납니다."
+    },
+    {
+      "id": "0RJM790TTR8W6",
+      "sequence": 5,
+      "speaker": "은지",
+      "text": "우선 연간 전용으로 잠정 합의할까요?"
+    },
+    {
+      "id": "0RJM790TTR8W7",
+      "sequence": 6,
+      "speaker": "미나",
+      "text": "반대하지만 trial 30일이 있으면 받아들일 수 있습니다."
+    },
+    {
+      "id": "0RJM790TTR8W8",
+      "sequence": 7,
+      "speaker": "성호",
+      "text": "그 조건으로 동의합니다."
+    },
+    {
+      "id": "0RJM790TTR8W9",
+      "sequence": 8,
+      "speaker": "은지",
+      "text": "일단 연간 전용, trial 30일로 적어두죠."
+    },
+    {
+      "id": "0RJM790TTR8WA",
+      "sequence": 9,
+      "speaker": "미나",
+      "text": "아 아까 그거요. 베타 설문 원문을 다시 보니 10곳 중 7곳이 월간 없으면 도입하지 않는다고 했습니다."
+    },
+    {
+      "id": "0RJM790TTR8WB",
+      "sequence": 10,
+      "speaker": "성호",
+      "text": "7곳이 실제 결제 권한자인가요?"
+    },
+    {
+      "id": "0RJM790TTR8WC",
+      "sequence": 11,
+      "speaker": "미나",
+      "text": "그중 5곳은 구매 담당자고 두 곳은 실무자입니다."
+    },
+    {
+      "id": "0RJM790TTR8WD",
+      "sequence": 12,
+      "speaker": "은지",
+      "text": "그러면 잠정 결정을 다시 열어야겠네요."
+    },
+    {
+      "id": "0RJM790TTR8WE",
+      "sequence": 13,
+      "speaker": "성호",
+      "text": "월간 가격을 연간 환산보다 20% 높이면 churn 비용을 상쇄할 수 있습니다."
+    },
+    {
+      "id": "0RJM790TTR8WF",
+      "sequence": 14,
+      "speaker": "미나",
+      "text": "20%는 과합니다. 15%면 경쟁사 범위 안입니다."
+    },
+    {
+      "id": "0RJM790TTR8WG",
+      "sequence": 15,
+      "speaker": "성호",
+      "text": "결제 수수료를 넣으면 15%는 margin 목표보다 1% 낮습니다."
+    },
+    {
+      "id": "0RJM790TTR8WH",
+      "sequence": 16,
+      "speaker": "은지",
+      "text": "월간은 18% 프리미엄으로 절충하면요?"
+    },
+    {
+      "id": "0RJM790TTR8WJ",
+      "sequence": 17,
+      "speaker": "미나",
+      "text": "월간 옵션 자체가 있으면 베타 고객 이탈은 막습니다. 동의합니다."
+    },
+    {
+      "id": "0RJM790TTR8WK",
+      "sequence": 18,
+      "speaker": "성호",
+      "text": "18%라면 동의합니다."
+    },
+    {
+      "id": "0RJM790TTR8WM",
+      "sequence": 19,
+      "speaker": "은지",
+      "text": "최종 결정은 연간 전용을 폐기하고 월간 옵션을 유지, 월간은 18% 프리미엄입니다."
+    },
+    {
+      "id": "0RJM790TTR8WN",
+      "sequence": 20,
+      "speaker": "미나",
+      "text": "trial은 월간에도 14일만 제공하죠."
+    },
+    {
+      "id": "0RJM790TTR8WP",
+      "sequence": 21,
+      "speaker": "성호",
+      "text": "아까 30일은 연간 전용 조건이었으니 없애는 게 맞습니다."
+    },
+    {
+      "id": "0RJM790TTR8WQ",
+      "sequence": 22,
+      "speaker": "은지",
+      "text": "월간 trial 14일, 연간 trial 30일로 나눕니다."
+    },
+    {
+      "id": "0RJM790TTR8WR",
+      "sequence": 23,
+      "speaker": "성호",
+      "text": "제가 가격표 PR을 목요일까지 수정하겠습니다."
+    },
+    {
+      "id": "0RJM790TTR8WS",
+      "sequence": 24,
+      "speaker": "미나",
+      "text": "저는 베타 5곳 안내 메일을 금요일까지 준비하겠습니다."
+    },
+    {
+      "id": "0RJM790TTR8WT",
+      "sequence": 25,
+      "speaker": "은지",
+      "text": "목요일이 공휴일이네요. PR은 금요일 오전까지 가능할까요?"
+    },
+    {
+      "id": "0RJM790TTR8WV",
+      "sequence": 26,
+      "speaker": "성호",
+      "text": "네, 금요일 오전 11시까지로 바꾸겠습니다."
+    },
+    {
+      "id": "0RJM790TTR8WW",
+      "sequence": 27,
+      "speaker": "미나",
+      "text": "복도에서 축구 얘기가 크게 들리네요. 일정 확인 계속할게요."
+    },
+    {
+      "id": "0RJM790TTR8WX",
+      "sequence": 28,
+      "speaker": "미나",
+      "text": "안내 메일은 PR 확인 뒤 금요일 오후 3시까지로 바꾸겠습니다."
+    },
+    {
+      "id": "0RJM790TTR8WY",
+      "sequence": 29,
+      "speaker": "은지",
+      "text": "정리하면 Orbit 월간 옵션 유지와 18% 프리미엄이 최종입니다."
+    }
+  ],
+  "proposals": [
+    {
+      "id": "0RJM79HEHRPPM",
+      "revision": 2,
+      "kind": "DECISION",
+      "content": "Orbit 요금제는 연간 전용을 폐기하고 월간 옵션을 유지하며, 월간 가격에 18% 프리미엄을 적용하고 trial 기간은 월간 14일, 연간 30일로 한다.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0RJM790TTR8W8",
+          "role": "SUPPORTS"
+        },
+        {
+          "segmentId": "0RJM790TTR8W9",
+          "role": "SUPPORTS"
+        },
+        {
+          "segmentId": "0RJM790TTR8WY",
+          "role": "REFUTES"
+        },
+        {
+          "segmentId": "0RJM790TTR8WY",
+          "role": "SUPPORTS"
+        },
+        {
+          "segmentId": "0RJM790TTR8WM",
+          "role": "REFERENCES"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0RJM7AD141MAQ",
+      "revision": 1,
+      "kind": "STATUS_REPORT",
+      "content": "베타 설문에서 10곳 중 7곳은 월간 요금제가 없으면 Orbit 요금제를 도입하지 않는다고 응답했다.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0RJM790TTR8WA",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0RJM7AD141MAR",
+      "revision": 1,
+      "kind": "QUESTION",
+      "content": "베타 설문에서 월간 요금제가 없으면 도입하지 않는다고 응답한 7곳은 실제 결제 권한자인가?",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0RJM790TTR8WB",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0RJM7AD141MAS",
+      "revision": 1,
+      "kind": "AGENDA",
+      "content": "Orbit 요금제를 연간 전용으로 운영하고 30일 trial을 제공한다는 잠정 결정을 다시 검토한다.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0RJM790TTR8WD",
+          "role": "SUPPORTS"
+        },
+        {
+          "segmentId": "0RJM790TTR8W9",
+          "role": "REFERENCES"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0RJM7AD141MAT",
+      "revision": 1,
+      "kind": "INSIGHT",
+      "content": "월간 가격을 연간 환산 가격보다 20% 높이면 월간 요금제의 churn 비용을 상쇄할 수 있다.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0RJM790TTR8WE",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0RJM7AD141MAV",
+      "revision": 1,
+      "kind": "INSIGHT",
+      "content": "결제 수수료를 반영하면 월간 가격을 연간 환산 가격보다 15% 높이는 방안은 margin 목표보다 1% 낮다.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0RJM790TTR8WG",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0RJM7B81KDQBB",
+      "revision": 1,
+      "kind": "ACTION_ITEM",
+      "content": "담당자는 가격표 PR을 금요일 오전 11시까지 수정한다.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0RJM790TTR8WV",
+          "role": "SUPPORTS"
+        },
+        {
+          "segmentId": "0RJM790TTR8WR",
+          "role": "REFERENCES"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0RJM7B81KDQBC",
+      "revision": 1,
+      "kind": "ACTION_ITEM",
+      "content": "담당자는 베타 5곳 안내 메일을 PR 확인 뒤 금요일 오후 3시까지 준비한다.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0RJM790TTR8WX",
+          "role": "SUPPORTS"
+        },
+        {
+          "segmentId": "0RJM790TTR8WS",
+          "role": "REFERENCES"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0RJM7B81KDQBD",
+      "revision": 1,
+      "kind": "DECISION",
+      "content": "Orbit 요금제는 월간 옵션을 유지하고 월간 가격에 18% 프리미엄을 적용한다.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0RJM790TTR8WY",
+          "role": "SUPPORTS"
+        },
+        {
+          "segmentId": "0RJM790TTR8WM",
+          "role": "REFERENCES"
+        }
+      ],
+      "resolves": null
+    }
+  ]
+}

@@ -66,6 +66,7 @@ EMPTY_GROUPS: dict[str, list[Any]] = {
     "executes": [],
     "background": [],
     "resolves": [],
+    "explains": [],
     "responds_to": [],
     "belongs_to": [],
     "reports_progress": [],
