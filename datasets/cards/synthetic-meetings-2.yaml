@@ -2,6 +2,10 @@ name: synthetic-meetings-2
 unit: session
 size: 2
 visibility: full
+access: public
+redistributable: true
+fetch: |
+  이 레포에 들어 있습니다. `datasets/samples/synthetic-meetings-2/` 를 그대로 씁니다.
 format: json
 tier: bronze
 license: 내부 합성. 재배포 제한 없음

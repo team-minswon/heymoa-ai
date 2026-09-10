@@ -19,6 +19,7 @@
 | 그래프 노드가 어떻게 이어져 있나, 어디서 멈추나 | [design/agent-graphs.md](design/agent-graphs.md) |
 | 테이블과 마이그레이션 | [design/erd.md](design/erd.md) |
 | 무엇이 앱을 띄우나, 배포는 어떻게 되나 | [design/serving.md](design/serving.md) |
+| 제품 코드로 실험을 돌리고 무엇을 남기나 | [design/experiments.md](design/experiments.md) |
 | 무엇이 무엇을 막나, 어디가 과하고 어디가 비었나 | [design/gates.md](design/gates.md) |
 | 출력 품질을 어떻게 재나 | [llmops/eval.md](llmops/eval.md) |
 | 왜 그렇게 정했나, 언제 뒤집나 | [decisions/](decisions/) — 아래 표 |

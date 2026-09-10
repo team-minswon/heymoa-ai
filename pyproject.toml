@@ -80,7 +80,12 @@ packages = ["src/heymoa"]
 cache-dir = ".cache/ruff"
 target-version = "py312"
 line-length = 100
-src = [".", "src", "tests"]  # benchmarks 는 루트 직속이라 "." 이 있어야 first-party 로 잡힌다
+src = ["src", "tests"]
+
+[tool.ruff.lint.isort]
+# benchmarks 는 루트 직속이라 `src` 로는 안 잡힙니다. 여기만 적어 두면 `scripts` 의
+# 분류는 그대로 둔 채 실험 패키지가 제 블록으로 갑니다.
+known-first-party = ["benchmarks"]
 
 [tool.ruff.lint]
 select = ["E4", "E7", "E9", "F", "I", "B", "UP", "C4", "N", "S", "ASYNC"]

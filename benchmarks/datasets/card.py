@@ -10,7 +10,7 @@ from pathlib import Path
 import yaml
 from pydantic import BaseModel, ConfigDict, Field
 
-__all__ = ["CardNotFoundError", "DatasetCard", "Format", "Visibility", "load_card"]
+__all__ = ["Access", "CardNotFoundError", "DatasetCard", "Format", "Visibility", "load_card"]
 
 
 class Visibility(StrEnum):
@@ -19,6 +19,17 @@ class Visibility(StrEnum):
 
     STRUCTURE_ONLY = "structure_only"
     """식별자와 종류만 커밋합니다. 재배포가 막히거나 개인정보가 섞인 것입니다."""
+
+
+class Access(StrEnum):
+    """본문을 어디서 얻나입니다."""
+
+    PUBLIC = "public"
+    """공개된 것입니다. 카드의 `fetch` 가 받는 법을 적습니다."""
+
+    INTERNAL = "internal"
+    """우리 것이거나 재배포가 막힌 것입니다. **원격에 올리지 않습니다.**
+    카드의 `fetch` 가 팀 안에서 어떻게 주고받는지 적습니다."""
 
 
 class Format(StrEnum):
@@ -40,6 +51,14 @@ class DatasetCard(BaseModel):
     unit: str = Field(description="세션·질의처럼 크기를 세는 단위입니다")
     size: int = Field(ge=0, description="그 단위로 몇 개인지입니다. 실물과 대조합니다")
     visibility: Visibility
+    access: Access
+    redistributable: bool = Field(
+        description="우리가 이 본문을 다시 배포해도 되나입니다. 거짓이면 원격에 안 올립니다"
+    )
+    fetch: str = Field(
+        min_length=1,
+        description="본문을 얻는 법입니다. 공개면 명령이나 주소, 내부면 팀 안의 경로입니다",
+    )
     format: Format
     tier: str = Field(description="증거 신뢰도입니다. 잣대가 어디서 왔는지를 가릅니다")
     license: str
