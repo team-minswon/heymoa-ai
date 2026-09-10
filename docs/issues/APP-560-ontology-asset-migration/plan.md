@@ -1,7 +1,7 @@
 # 실험 자산 이관 구현 순서
 
 - 이슈: [APP-560](https://linear.app/minswon/issue/APP-560)
-- spec: docs `origin/docs/app-560/ontology-asset-migration:projects/PRO-46-제품-AI-코드-기반-실험-체계-통합/spec/APP-560/spec.md` @ `9c70960`
+- spec: docs `origin/docs/app-560/ontology-asset-migration:projects/PRO-46-제품-AI-코드-기반-실험-체계-통합/spec/APP-560/spec.md` @ `15e9dd2`
 - 프로젝트 브랜치: `pro-46/제품-AI-코드-기반-실험-체계-통합` ← `dev`
 - APP 브랜치: `feat/app-560/ontology-asset-migration` ← `pro-46/제품-AI-코드-기반-실험-체계-통합`
 - 병합: APP → PRO 는 squash(PR 없이 `merge-worktree.sh`), PRO → `dev` 는 rebase. PRO 는 APP-561 까지 끝난 뒤에 내린다
@@ -15,17 +15,17 @@
 | 실측 | 근거로 댄 숫자가 실제로 잰 것인가 | 전부 이 세션에서 쟀다. ontology 17개 카드 frontmatter, `git ls-files` 로 추적 파일 수, 회의록 시리즈당 40개 표본의 대화 문서·참석자 명단·발화 수, AMI 층별 XML 수와 회의 171건, `LICENCE.txt` 의 CC BY 4.0. **회의록 첫 측정은 틀렸다** — 정규식이 대문자 약칭만 봐서 `w3ctag` 의 `dan:` 를 놓쳤고, 다시 재서 spec 을 고쳤다 |
 | 경계 | 영향받는 호출자·마이그레이션·테스트 더블을 모두 확인했나 | `benchmarks.datasets` 를 부르는 곳은 제품 코드에 0, `benchmarks/` 안 6곳(`assembly`·`experiment/execute`·`experiment/preflight`·`server/responses`·`server/transport`·`datasets` 내부), 테스트 7파일이다. **`load_sessions` 는 이미 정규화된 `store/<이름>/{sessions,utterances}.parquet` 을 읽는다** — 그래서 형식별 파싱을 로더에 넣지 않고 변환에 둔다. 이 배치를 spec 에 반영해 `9c70960` 으로 고쳤다. DB 마이그레이션 없음 |
 | 되돌리기 | 복구 비용은 얼마인가 | 파일을 더할 뿐이라 단계마다 revert 하나다. 못 되돌리는 지점은 **재배포가 막힌 본문을 커밋해 push 한 경우** 하나이고, `.gitignore` 51행 `datasets/store/` 가 유일한 방벽이다. 그래서 순서 1이 그 방벽을 먼저 검증한다 |
-| 사람에게 물은 것 | spec 의 열린 질문에 답이 났나 | 세 개는 났다 — AMI 를 범위에 넣는다, 대화 없는 시리즈 셋도 카드를 넣는다, 화자 미해결·없음은 결함이 아니라 다뤄야 할 경우다. **안 난 둘은 이 이슈를 막지 않는다** — `store/` 전달 경로와 회의록 라이선스는 카드의 `fetch`·`redistributable` 이 빈 채로도 카드·색인·샘플이 들어가고, 검증기가 빈 `fetch` 를 잡는다 |
+| 사람에게 물은 것 | spec 의 열린 질문에 답이 났나 | 세 개는 났다 — AMI 를 범위에 넣는다, 대화 없는 시리즈 셋도 카드를 넣는다, 화자 미해결·없음은 결함이 아니라 다뤄야 할 경우다. **`store/` 전달 경로도 났다** — ontology 고정 커밋이다. `curated/` 열일곱이 전부 ontology git에 추적돼 있다. **안 난 하나(회의록 라이선스)는 이 이슈를 막지 않는다** — 확인 전까지 `redistributable: false` 라 본문을 안 올린다 |
 
 ## 건드리는 것
 
 | 파일 | 지금 무엇인가 | 무엇으로 바뀌나 |
 |---|---|---|
 | `scripts/migrate_datasets.py` | (신규) | 원본을 표준 형식으로 옮기는 진입점. 원본 경로를 인자로 받고 카드·색인·샘플·store 를 낸다 |
-| `scripts/migration/ontology.py` | (신규) | ontology frontmatter → `DatasetCard`, `curated/` → 정규화 parquet·jsonl |
+| `scripts/migration/ontology.py` | (신규) | ontology frontmatter → `DatasetCard`, `curated/` → `store/` parquet 하나 |
 | `scripts/migration/notes.py` | (신규) | 회의록 markdown. 공통 층이 화자 접두를 읽고 시리즈별 어댑터가 참석자 명단만 찾는다 |
 | `scripts/migration/ami.py` | (신규) | NXT stand-off. 범위 참조를 푸는 자리 하나와 `words`·`segments`·`abstractive` 세 층 |
-| `benchmarks/datasets/validate.py` | (신규) | 카드와 실물의 일치. `size`·`format`·`visibility`·빈 `fetch` |
+| `benchmarks/datasets/validate.py` | (신규) | 카드와 실물의 일치. `size`·`visibility`·읽을 자리의 존재 |
 | `benchmarks/datasets/loading.py` | `store` parquet 과 `samples` json 을 읽는다 | **안 고친다.** 변환이 정규화해서 낸다 |
 | `benchmarks/datasets/card.py` | `DatasetCard` (`extra="forbid"`) | **안 고친다.** 안 받는 필드는 `description` 으로 간다 |
 | `datasets/cards/*.yaml` | 합성 하나 | 스물일곱 |
@@ -60,12 +60,27 @@
 ### 3. ontology 카드와 색인
 
 - 바꾸는 것: `scripts/migrate_datasets.py`, `scripts/migration/ontology.py`, `datasets/cards/*.yaml` 17개, `datasets/index/` 17개, `datasets/samples/` 소수
+- 카드 값
+
+  | 필드 | 값 |
+  |---|---|
+  | `format` | 전부 `parquet`. `store/` 가 parquet 하나라서다 |
+  | `access` | 전부 `internal`. 외부 원본도 우리 사본(ontology)에서 받는다 |
+  | `fetch` | ontology clone 과 `4e2f86a` checkout, `curated/` 를 `store/<이름>/` 로 |
+  | `visibility` | `redistributable` 참이면 `full`, 거짓이면 `structure_only` |
+  | `size` | frontmatter `n` |
+  | `source` | frontmatter `source`(ours·external)와 `built_from` 을 문장으로 |
+  | `collected_by` | `built_by`, 없으면 `built_from` |
+  | `description` | 받는 자리가 없는 `pii`·`language`·`register`·`transcription`·`evidence`·`schema`·`speaker_coverage` |
+
+- 색인 한 줄은 `unit_id` 하나다. 모든 `curated/` 행이 `unit_id` 를 갖고, 열여섯은 한 파일의 고유 `unit_id` 수가 `n` 과 같다
+- **예외 하나.** `meetings-retraction-cases-60` 은 `labels.jsonl` 에 1차 라벨(`p=1`, 80)과 2차 판정(`p=2`, 60)이 섞여 있고 `n` 은 2차만 센다. 이 데이터셋만 `p=2` 로 거른다. 고유 수가 `n` 과 맞는 파일이 없는 데이터셋이 더 나오면 변환이 멈추고 이름을 댄다 — 조용히 첫 파일을 고르지 않는다
 - 검증: `uv run python -m scripts.migrate_datasets ontology --source ../heymoa-ontology` 뒤 검증기가 17개를 통과. 대조표가 원본 frontmatter 의 필드마다 새 카드의 자리 또는 `description` 을 가리킨다
 - 되돌리기: revert 하나. 본문을 안 만들었으므로 `store/` 는 비어 있다
 
 ### 4. ontology 본문
 
-- 바꾸는 것: `scripts/migration/ontology.py` 에 `curated/` → 정규화 parquet·jsonl. 재배포 되는 둘의 가공 결과만 커밋한다
+- 바꾸는 것: `scripts/migration/ontology.py` 에 `curated/` → `store/<이름>/*.parquet`. parquet 원본은 그대로 옮기고 jsonl 은 변환한다. **`store/` 에서 커밋하는 것은 없다** — 재배포가 되는 둘도 ontology 고정 커밋에서 받는다
 - 검증: 본문이 있는 기계에서 `load_sessions` 가 전사 데이터셋을 읽고 `SessionSet.complete` 가 참. `git status` 에 `store/` 가 안 보인다
 - 되돌리기: revert 하나
 
