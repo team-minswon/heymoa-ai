@@ -115,3 +115,10 @@ def test_탐색은_덮어쓰기가_있어도_돈다(tmp_path: Path) -> None:
     experiment = _experiment(kind="probe")
     workspace = _workspace(tmp_path, cassettes=_with_cassette(tmp_path))
     assert problems_of(experiment, workspace) == ()
+
+
+def test_실행기에_없는_자리는_막는다(tmp_path: Path) -> None:
+    experiment = _experiment(workflow="live")
+    workspace = _workspace(tmp_path, cassettes=_with_cassette(tmp_path))
+    with pytest.raises(NotReadyError, match="실행기에 아직 없습니다"):
+        require_ready(experiment, workspace)

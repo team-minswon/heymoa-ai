@@ -12,7 +12,7 @@ from pathlib import Path
 
 from benchmarks.cassette.store import Mode
 from benchmarks.datasets.card import CardNotFoundError, load_card
-from benchmarks.experiment.definition import Experiment, Kind
+from benchmarks.experiment.definition import Experiment, Kind, Workflow
 
 __all__ = ["NotReadyError", "Workspace", "problems_of", "require_ready"]
 
@@ -44,6 +44,7 @@ def problems_of(experiment: Experiment, workspace: Workspace) -> tuple[str, ...]
     """띄우기 전에 걸리는 것 전부입니다. 비었으면 띄울 수 있습니다."""
     return (
         *_comparison_problems(experiment),
+        *_workflow_problems(experiment),
         *_dataset_problems(experiment, workspace),
         *_tree_problems(workspace),
         *_cassette_problems(experiment, workspace),
@@ -75,6 +76,17 @@ def _comparison_problems(experiment: Experiment) -> tuple[str, ...]:
             "조건의 정책 덮어쓰기가 아직 안 붙습니다. 지금 비교하면 두 조건이 같은 답을 냅니다",
         )
     return ()
+
+
+def _workflow_problems(experiment: Experiment) -> tuple[str, ...]:
+    """실행기가 아직 회의 뒤 분석만 돌립니다.
+
+    띄운 뒤에 케이스마다 실패로 남기면 실험 폴더가 하나 생기고 기록이 전부 실패로 찹니다.
+    무엇을 못 하는지는 띄우기 전에 아는 것이라 여기서 막습니다.
+    """
+    if experiment.workflow is Workflow.ANALYSIS:
+        return ()
+    return (f"{experiment.workflow.value} 자리는 실행기에 아직 없습니다",)
 
 
 def _dataset_problems(experiment: Experiment, workspace: Workspace) -> tuple[str, ...]:

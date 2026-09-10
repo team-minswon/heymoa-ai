@@ -9,9 +9,9 @@
 돌리면 열 번 냅니다. 조건이 프롬프트나 모델을 바꿔야 새 키가 되고, 그때 사는 것이 실제로
 새로 재는 값입니다.
 
-조건의 정책 오버라이드는 아직 적용하지 않습니다. 덮어쓸 자리가 workflow 마다 다르고 그것은
-각 workflow 이슈가 정합니다. 지금은 기록에 남겨 두 실험을 나란히 놓을 때 무엇이 달랐어야
-하는지가 보이게 합니다.
+조건의 정책 오버라이드는 기록에만 남기고 아직 적용하지 않습니다. 덮어쓸 자리가 workflow 마다
+다릅니다. 그래서 비교 실험은 띄우기 전에 막고, 지금 남기는 값은 두 실험을 나란히 놓을 때
+무엇이 달랐어야 하는지를 보여 주는 데까지만 씁니다.
 """
 
 from dataclasses import dataclass
@@ -29,7 +29,7 @@ from benchmarks.cassette.transport import Touched, build_cassette_transport
 from benchmarks.datasets.card import load_card
 from benchmarks.datasets.loading import SessionSet, TranscriptSession, load_sessions
 from benchmarks.datasets.restore import to_transcript
-from benchmarks.experiment.definition import Experiment, Workflow
+from benchmarks.experiment.definition import Experiment
 from benchmarks.experiment.manifest import (
     ExperimentRecord,
     code_revision,
@@ -97,7 +97,7 @@ async def run_experiment(
     cassette = FileCassette(workspace.cassettes)
     touched = Touched()
     for condition in experiment.conditions:
-        await _run_arm(
+        await _run_condition(
             experiment, condition.name, sessions, cassette, touched, directory, record, policy
         )
 
@@ -120,7 +120,7 @@ def _reserve(experiment: Experiment, workspace: Workspace) -> None:
     ledger.write(path)
 
 
-async def _run_arm(
+async def _run_condition(
     experiment: Experiment,
     condition: str,
     sessions: SessionSet,
@@ -132,25 +132,25 @@ async def _run_arm(
 ) -> None:
     settings = LlmSettings()
     inner = None if experiment.mode is Mode.REPLAY else httpx.AsyncHTTPTransport()
-    client = httpx.AsyncClient(
+    async with httpx.AsyncClient(
         transport=build_cassette_transport(experiment.mode, cassette, inner, touched),
         timeout=policy.gateway.request_timeout_seconds,
-    )
-    models = CassetteRegistry(
-        settings.api_key.get_secret_value() or "benchmark",
-        settings.base_url,
-        timeout_seconds=policy.gateway.request_timeout_seconds,
-        providers=policy.gateway.allowed_providers,
-        client=client,
-    )
-    async with subjects(sessions.sessions, models=models, policies=policy) as built:
-        for session in sessions.sessions:
-            row = await _run_case(experiment, condition, session, built.analyzer)
-            directory.append(row)
-            if row["ok"]:
-                record.actual += 1
-            else:
-                record.failed += 1
+    ) as client:
+        models = CassetteRegistry(
+            settings.api_key.get_secret_value() or "benchmark",
+            settings.base_url,
+            timeout_seconds=policy.gateway.request_timeout_seconds,
+            providers=policy.gateway.allowed_providers,
+            client=client,
+        )
+        async with subjects(sessions.sessions, models=models, policies=policy) as built:
+            for session in sessions.sessions:
+                row = await _run_case(experiment, condition, session, built.analyzer)
+                directory.append(row)
+                if row["ok"]:
+                    record.actual += 1
+                else:
+                    record.failed += 1
 
 
 async def _run_case(
@@ -162,8 +162,6 @@ async def _run_case(
         "session_id": session.session_id,
         "workflow": experiment.workflow.value,
     }
-    if experiment.workflow is not Workflow.ANALYSIS:
-        return row | {"ok": False, "error": f"{experiment.workflow.value} 자리는 아직 없습니다"}
     try:
         result = await analyzer.analyze(
             to_transcript(session), run_key=f"{experiment.name}-{condition}-{session.session_id}"
