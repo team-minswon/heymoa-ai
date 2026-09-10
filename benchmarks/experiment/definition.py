@@ -17,7 +17,6 @@ __all__ = [
     "Condition",
     "Variable",
     "Kind",
-    "Paid",
     "Criteria",
     "Experiment",
     "Workflow",
@@ -89,16 +88,6 @@ class Criteria(BaseModel):
     baseline_measured: bool = Field(description="기준선을 실측했나입니다")
 
 
-class Paid(BaseModel):
-    """유료 실행 설정입니다. 꺼져 있으면 재생만 합니다."""
-
-    model_config = ConfigDict(frozen=True, extra="forbid")
-
-    enabled: bool = False
-    max_usd: str | None = None
-    """이 실험이 쓸 수 있는 상한입니다. 문자열로 두어 부동소수 오차 없이 Decimal 로 읽습니다."""
-
-
 class Experiment(BaseModel):
     """실험 정의 한 장입니다."""
 
@@ -121,7 +110,6 @@ class Experiment(BaseModel):
     mode: Mode = Mode.REPLAY
     conditions: tuple[Condition, ...] = Field(min_length=1)
     criteria: Criteria | None = None
-    paid: Paid = Paid()
     needs_index: bool = False
     """검색이나 선별이 판정 대상인가입니다. 참이면 벡터와 실물 인덱스가 필요합니다."""
 
@@ -130,7 +118,7 @@ class Experiment(BaseModel):
         """유형이 요구하는 것을 확인합니다.
 
         Raises:
-            ValueError: 비교인데 팔이 하나이거나 판정 기준이 없습니다.
+            ValueError: 비교인데 조건이 하나이거나 판정 기준이 없습니다.
         """
         if self.kind is not Kind.COMPARISON:
             return self

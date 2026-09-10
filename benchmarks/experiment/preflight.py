@@ -7,7 +7,6 @@
 import shutil
 import subprocess
 from dataclasses import dataclass
-from decimal import Decimal
 from pathlib import Path
 
 from benchmarks.cassette.store import Mode
@@ -33,11 +32,6 @@ class Workspace:
     datasets: Path
     cassettes: Path
     results: Path
-    total_usd: Decimal = Decimal("0")
-    """유료 실행 전부를 합쳐 쓸 수 있는 돈입니다. 사람이 정합니다."""
-
-    max_experiments: int = 0
-    """유료로 돌릴 수 있는 실험 수입니다. 기본이 0 이라 아무것도 안 정하면 유료가 안 뜹니다."""
 
 
 def problems_of(experiment: Experiment, workspace: Workspace) -> tuple[str, ...]:
@@ -48,7 +42,7 @@ def problems_of(experiment: Experiment, workspace: Workspace) -> tuple[str, ...]
         *_dataset_problems(experiment, workspace),
         *_tree_problems(workspace),
         *_cassette_problems(experiment, workspace),
-        *_paid_problems(experiment),
+        *_gateway_problems(experiment),
         *_index_problems(experiment),
     )
 
@@ -128,23 +122,19 @@ def _cassette_problems(experiment: Experiment, workspace: Workspace) -> tuple[st
     return ()
 
 
-def _paid_problems(experiment: Experiment) -> tuple[str, ...]:
-    """돈이 나가는 모드에는 승인과 상한이 둘 다 있어야 합니다.
+def _gateway_problems(experiment: Experiment) -> tuple[str, ...]:
+    """실제 게이트웨이로 나가는 실행은 아직 막습니다.
 
-    **모드만으로 과금이 시작됩니다.** `--mode live` 하나면 게이트웨이로 실제 요청이 나가므로,
-    승인을 정의에만 물어보면 실행 인자 하나로 그 승인이 없는 실험이 돈을 씁니다.
+    **막지 않으면 승인도 상한도 없이 과금됩니다.** 모드 하나만으로 요청이 나가고, 쓴 값을
+    세는 자리가 아직 없어 얼마가 나갔는지도 안 남습니다. 예산이 붙을 때 풀립니다
+    ([APP-561](https://linear.app/minswon/issue/APP-561)).
     """
     if experiment.mode is Mode.REPLAY:
-        if experiment.paid.enabled:
-            return ("유료를 켰는데 모드가 재생입니다. 나가지 않으므로 둘 중 하나가 틀렸습니다",)
         return ()
-    if not experiment.paid.enabled:
-        return (
-            f"{experiment.mode.value} 모드는 게이트웨이로 나갑니다. paid.enabled 가 필요합니다",
-        )
-    if experiment.paid.max_usd is None:
-        return ("유료 실행에는 상한이 필요합니다",)
-    return ()
+    return (
+        f"{experiment.mode.value} 모드는 게이트웨이로 나갑니다. 쓴 값을 세는 자리가 "
+        "아직 없어 막습니다",
+    )
 
 
 def _index_problems(experiment: Experiment) -> tuple[str, ...]:

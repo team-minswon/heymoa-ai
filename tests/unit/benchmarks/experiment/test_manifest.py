@@ -5,7 +5,7 @@ from pathlib import Path
 import yaml
 
 from benchmarks.experiment.definition import Experiment
-from benchmarks.experiment.manifest import ExperimentRecord, Tokens, policy_hash, prompt_hashes
+from benchmarks.experiment.manifest import ExperimentRecord, policy_hash, prompt_hashes
 from benchmarks.experiment.recording import ExperimentFolder, folder_name, next_sequence
 from heymoa.infrastructure.policies.loading import load_policies
 from tests.paths import ROOT
@@ -50,14 +50,10 @@ def test_실패가_있으면_통과가_아니다() -> None:
     assert not _record(actual=2, failed=1, finished_at="2026-01-01T00:00:00+00:00").ok
 
 
-def test_토큰_다섯을_갈라_담는다(tmp_path: Path) -> None:
-    written = _record(tokens=Tokens(input=100, cache_read=40, output=20))
+def test_적은_것을_그대로_되읽는다(tmp_path: Path) -> None:
+    written = _record(actual=2, failed=1)
     written.write(tmp_path)
-    assert ExperimentRecord.read(tmp_path).tokens.cache_read == 40
-
-
-def test_실비를_모르면_비워_둔다() -> None:
-    assert _record().actual_usd is None
+    assert ExperimentRecord.read(tmp_path) == written
 
 
 def test_정책이_다르면_해시도_다르다() -> None:

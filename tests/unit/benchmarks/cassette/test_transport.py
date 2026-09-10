@@ -1,15 +1,10 @@
-from decimal import Decimal
 from pathlib import Path
 
 import httpx
 import pytest
 
-from benchmarks.budget.ledger import BudgetExceededError
-from benchmarks.budget.meter import Meter
-from benchmarks.budget.pricing import SNAPSHOT, load_pricing
 from benchmarks.cassette.store import CassetteMissError, FileCassette, Mode, Reply
 from benchmarks.cassette.transport import Touched, build_cassette_transport
-from heymoa.infrastructure.llm.usage import GatewayUsage
 
 
 class _Counting(httpx.AsyncBaseTransport):
@@ -100,14 +95,3 @@ async def test_실시간은_카세트에_안_남는다(tmp_path: Path) -> None:
     touched = Touched()
     await _post(build_cassette_transport(Mode.LIVE, cassette, _Counting(), touched))
     assert cassette.find(next(iter(touched.keys))) is None
-
-
-async def test_상한을_채우면_밖으로_안_나간다(tmp_path: Path) -> None:
-    meter = Meter(load_pricing(SNAPSHOT), cap_usd=Decimal("0.01"))
-    meter.record("openai/gpt-5.6-luna", GatewayUsage(input_tokens=1_000_000))
-    inner = _Counting()
-    with pytest.raises(BudgetExceededError):
-        await _post(
-            build_cassette_transport(Mode.RECORD, FileCassette(tmp_path), inner, meter=meter)
-        )
-    assert inner.calls == 0

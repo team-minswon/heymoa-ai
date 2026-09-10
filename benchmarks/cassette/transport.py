@@ -11,8 +11,6 @@ from dataclasses import dataclass, field
 
 import httpx
 
-from benchmarks.budget.meter import Meter
-from benchmarks.budget.reading import read_model, read_usage
 from benchmarks.cassette.store import Cassette, CassetteMissError, Mode, Reply, key_of
 
 __all__ = ["Touched", "build_cassette_transport"]
@@ -57,32 +55,29 @@ def build_cassette_transport(
     cassette: Cassette,
     inner: httpx.AsyncBaseTransport | None = None,
     touched: Touched | None = None,
-    meter: Meter | None = None,
 ) -> httpx.AsyncBaseTransport:
     """모드에 맞는 transport 를 만듭니다.
 
     Args:
         inner: 실제로 나가는 transport 입니다. 재생 모드에서는 안 씁니다.
-        meter: 호출을 세고 상한을 지킵니다. 비면 세지 않습니다.
 
     Raises:
         ValueError: 나가야 하는 모드인데 안쪽 transport 가 없습니다.
     """
     marks = touched or Touched()
     if mode is Mode.REPLAY:
-        return _ReplayTransport(cassette, marks, meter)
+        return _ReplayTransport(cassette, marks)
     if inner is None:
         raise ValueError(f"{mode} 모드는 나가는 transport 가 필요합니다")
-    return _RecordTransport(cassette, inner, marks, meter, saves=mode is Mode.RECORD)
+    return _RecordTransport(cassette, inner, marks, saves=mode is Mode.RECORD)
 
 
 class _ReplayTransport(httpx.AsyncBaseTransport):
     """저장된 것만 냅니다. 없으면 실패합니다."""
 
-    def __init__(self, cassette: Cassette, touched: Touched, meter: Meter | None) -> None:
+    def __init__(self, cassette: Cassette, touched: Touched) -> None:
         self._cassette = cassette
         self._touched = touched
-        self._meter = meter
 
     async def handle_async_request(self, request: httpx.Request) -> httpx.Response:
         key = _key(request)
@@ -94,7 +89,6 @@ class _ReplayTransport(httpx.AsyncBaseTransport):
                 f"{request.method} {request.url.path}: 카세트에 없습니다 ({key})"
             )
         self._touched.mark(key, reply.body)
-        _count_call(self._meter, request, reply.body)
         return httpx.Response(reply.status, headers=reply.headers, content=reply.body)
 
 
@@ -106,19 +100,15 @@ class _RecordTransport(httpx.AsyncBaseTransport):
         cassette: Cassette,
         inner: httpx.AsyncBaseTransport,
         touched: Touched,
-        meter: Meter | None,
         *,
         saves: bool,
     ) -> None:
         self._cassette = cassette
         self._inner = inner
         self._touched = touched
-        self._meter = meter
         self._saves = saves
 
     async def handle_async_request(self, request: httpx.Request) -> httpx.Response:
-        if self._meter is not None:
-            self._meter.require_call(read_model(request.content))
         response = await self._inner.handle_async_request(request)
         # 스트림을 다 읽어 저장하고 같은 바이트로 새로 만듭니다. 안 읽고 넘기면 SDK 가
         # 소비한 뒤라 저장할 것이 남지 않습니다.
@@ -129,19 +119,11 @@ class _RecordTransport(httpx.AsyncBaseTransport):
         self._touched.mark(key, body)
         if self._saves:
             self._cassette.save(key, Reply(response.status_code, headers, body))
-        _count_call(self._meter, request, body)
         return httpx.Response(response.status_code, headers=headers, content=body)
 
     async def aclose(self) -> None:
         """안쪽 transport 의 연결 풀까지 닫습니다. 안 닫으면 조건마다 풀이 하나씩 남습니다."""
         await self._inner.aclose()
-
-
-def _count_call(meter: Meter | None, request: httpx.Request, body: bytes) -> None:
-    if meter is None:
-        return
-    if (usage := read_usage(body)) is not None:
-        meter.record(read_model(request.content), usage)
 
 
 def _key(request: httpx.Request) -> str:

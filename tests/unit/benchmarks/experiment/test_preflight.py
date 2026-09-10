@@ -84,19 +84,6 @@ def test_미커밋_변경이_있으면_막는다(tmp_path: Path) -> None:
         require_ready(experiment, workspace)
 
 
-def test_유료인데_상한이_없으면_막는다(tmp_path: Path) -> None:
-    experiment = _experiment(mode=Mode.RECORD, paid={"enabled": True})
-    with pytest.raises(NotReadyError, match="상한"):
-        require_ready(experiment, _workspace(tmp_path))
-
-
-def test_유료인데_재생이면_막는다(tmp_path: Path) -> None:
-    experiment = _experiment(paid={"enabled": True, "max_usd": "1.00"})
-    workspace = _workspace(tmp_path, cassettes=_with_cassette(tmp_path))
-    with pytest.raises(NotReadyError, match="나가지 않"):
-        require_ready(experiment, workspace)
-
-
 def test_검색이_걸린_실험은_아직_막는다(tmp_path: Path) -> None:
     experiment = _experiment(needs_index=True)
     workspace = _workspace(tmp_path, cassettes=_with_cassette(tmp_path))
@@ -124,16 +111,16 @@ def test_실행기에_없는_자리는_막는다(tmp_path: Path) -> None:
         require_ready(experiment, workspace)
 
 
-def test_승인_없이_실시간으로_돌리면_막는다(tmp_path: Path) -> None:
-    """`--mode live` 하나면 게이트웨이로 나갑니다. 정의에만 물으면 인자 하나가 승인을 지납니다."""
+def test_실시간은_아직_막는다(tmp_path: Path) -> None:
+    """모드 하나로 게이트웨이에 요청이 나갑니다. 쓴 값을 세는 자리가 아직 없습니다."""
     experiment = _experiment(mode=Mode.LIVE)
     workspace = _workspace(tmp_path, cassettes=_with_cassette(tmp_path))
-    with pytest.raises(NotReadyError, match="paid.enabled 가 필요합니다"):
+    with pytest.raises(NotReadyError, match="게이트웨이로 나갑니다"):
         require_ready(experiment, workspace)
 
 
-def test_승인_없이_녹음하면_막는다(tmp_path: Path) -> None:
+def test_녹음도_아직_막는다(tmp_path: Path) -> None:
     experiment = _experiment(mode=Mode.RECORD)
     workspace = _workspace(tmp_path, cassettes=_with_cassette(tmp_path))
-    with pytest.raises(NotReadyError, match="paid.enabled 가 필요합니다"):
+    with pytest.raises(NotReadyError, match="게이트웨이로 나갑니다"):
         require_ready(experiment, workspace)

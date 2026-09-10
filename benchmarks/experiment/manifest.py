@@ -22,23 +22,11 @@ from heymoa.infrastructure.policies.loading import Policies
 
 __all__ = [
     "ExperimentRecord",
-    "Tokens",
     "code_revision",
     "now",
     "policy_hash",
     "prompt_hashes",
 ]
-
-
-@dataclass(frozen=True, slots=True)
-class Tokens:
-    """실험이 쓴 토큰입니다. 다섯을 갈라 둡니다 — 캐시를 뭉개면 비용을 못 가릅니다."""
-
-    input: int = 0
-    cache_read: int = 0
-    cache_write: int = 0
-    reasoning: int = 0
-    output: int = 0
 
 
 @dataclass
@@ -66,7 +54,6 @@ class ExperimentRecord:
     prompt_hash: dict[str, str] = field(default_factory=dict)
     policy_hash: str = ""
     cassette_hash: str = ""
-    pricing_hash: str = ""
     conditions: dict[str, dict[str, object]] = field(default_factory=dict)
 
     actual: int = 0
@@ -81,15 +68,6 @@ class ExperimentRecord:
     stopped_by: str = ""
     """중간에 멈춘 이유입니다. 비면 끝까지 돈 것입니다 — 못 돈 케이스가 있는데 이유가
     비어 있으면 그 자체가 결함입니다."""
-
-    tokens: Tokens = field(default_factory=Tokens)
-    estimated_usd: str = "0.000000"
-    """단가표로 매긴 값입니다. **단가를 모르는 모델이 섞이면 비웁니다** — 덜 센 값이 이 칸에
-    있으면 그것을 그대로 비용으로 읽습니다."""
-
-    actual_usd: str | None = None
-    """게이트웨이가 실비를 실어 주면 채웁니다. 안 주면 비워 둡니다 — 추정치를 실비로
-    적으면 보고서가 안 잰 것을 쟀다고 말합니다."""
 
     started_at: str | None = None
     finished_at: str | None = None
@@ -114,7 +92,7 @@ class ExperimentRecord:
         """마감한 실험을 되읽습니다. 계산 필드는 다시 셉니다."""
         saved = json.loads((folder / "manifest.json").read_text(encoding="utf-8"))
         saved.pop("ok", None)
-        return cls(**(saved | {"tokens": Tokens(**saved["tokens"])}))
+        return cls(**saved)
 
 
 def code_revision(repo: Path) -> tuple[str, bool]:
