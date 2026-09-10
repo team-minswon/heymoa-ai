@@ -22,12 +22,16 @@ spec에 있습니다. 여기는 무엇이 어디 있고 어떻게 부르는지�
 ## 실험 한 번
 
 ```bash
-uv run python -m benchmarks run benchmarks/experiment/examples/v001-analysis-prompt.yaml
+uv run python -m benchmarks run benchmarks/experiment/examples/analysis-prompt.yaml
 uv run python -m benchmarks ledger
 ```
 
 종료 코드가 0이 아니면 안 떴거나 실패로 끝난 것입니다. 2는 띄우기 전 검사에 걸린 것이고
 1은 기대만큼 안 나온 것입니다.
+
+**실험을 돌리는 데는 Linear 이슈를 안 팝니다** (CLAUDE.md). 브랜치는 `exp/<실험-이름>`입니다.
+정의에는 번호가 없고, 몇 번째 실험인지는 실행이 결과 폴더에 붙입니다 — 정의 파일을 돌려쓰는
+일이 흔해서 번호를 정의에 박으면 이름과 실제 순서가 어긋납니다.
 
 ## 유형 셋
 
@@ -57,7 +61,7 @@ uv run python -m benchmarks ledger
 ## 남는 것
 
 ```
-benchmarks/results/<이름>-<날짜>-<자리>/
+benchmarks/results/e001-<이름>-<날짜>-<자리>/
 ├── definition.yaml   정의 스냅숏. 정의 파일이 나중에 바뀌어도 이 실험이 무엇을 물었는지 남습니다
 ├── manifest.json     실행 조건과 집계
 └── records.jsonl     케이스별 산출. 실패도 한 줄입니다
@@ -69,6 +73,8 @@ benchmarks/results/<이름>-<날짜>-<자리>/
 
 ## 아직 없는 것
 
-- 조건의 정책 오버라이드 적용. 덮어쓸 자리가 자리마다 달라 각 workflow 이슈가 정합니다
+- 조건의 정책 오버라이드 적용. 덮어쓸 자리가 자리마다 다릅니다. 붙기 전까지 비교 실험은
+  띄우기 전 검사가 막습니다 — 안 막으면 두 조건이 같은 답을 내고 그것이 "차이 없음" 으로 읽힙니다
+- 실시간 자리(`workflow: live`). 실행기가 회의 뒤 분석만 돌고 나머지는 검사가 막습니다
 - 벡터 저장과 실물 인덱스. 검색이 판정 대상인 실험에서 값을 합니다
 - 채점과 비교 보고서. [APP-561](https://linear.app/minswon/issue/APP-561)입니다
