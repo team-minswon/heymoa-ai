@@ -50,7 +50,9 @@
 
 ### 2. 카드 검증기
 
-- 바꾸는 것: `benchmarks/datasets/validate.py`, `tests/unit/benchmarks/datasets/test_validate.py`. 카드의 `size` 와 실물 줄 수, `format` 과 실제 확장자, `visibility` 와 색인에 든 내용의 범위, 빈 `fetch`
+- 바꾸는 것: `benchmarks/datasets/validate.py`, `tests/unit/benchmarks/datasets/test_validate.py`. 카드의 `size` 와 색인 줄 수, `visibility` 와 색인에 든 내용의 범위, 읽을 자리(`store` 또는 `samples`)의 존재
+- **빈 `fetch` 는 안 본다.** `DatasetCard.fetch` 가 `Field(min_length=1)` 이라 `load_card` 가 먼저 막는다. 같은 규칙이 두 벌이면 하나가 틀린 것이고, 안쪽이 보는 것을 어댑터가 다시 보지 않는다
+- 색인 파일 이름은 단위가 정한다 — `unit: session` 이면 `sessions.jsonl`. 카드 필드로 두지 않는다. 파생되는 값을 필드로 들면 둘이 어긋났을 때 어느 쪽이 맞는지 다시 정해야 한다
 - 검증: `uv run pytest tests/unit/benchmarks/datasets/test_validate.py`
 - 되돌리기: revert 하나
 - 왜 여기인가: 뒤 단계가 카드를 스물여섯 개 만든다. 판정할 것이 먼저 있어야 만들면서 확인한다
