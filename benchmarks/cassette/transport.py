@@ -11,6 +11,8 @@ from dataclasses import dataclass, field
 
 import httpx
 
+from benchmarks.budget.meter import Meter
+from benchmarks.budget.reading import read_model, read_usage
 from benchmarks.cassette.store import Cassette, CassetteMissError, Mode, Reply, key_of
 
 __all__ = ["Touched", "build_cassette_transport"]
@@ -28,14 +30,25 @@ class Touched:
     기록에 남을 값입니다.
     """
 
-    keys: set[str] = field(default_factory=set)
+    seen: dict[str, str] = field(default_factory=dict)
+    """본 키와 그때 받은 응답의 지문입니다. 키만 두면 같은 키의 응답을 다시 녹음해 바꿔도
+    지문이 같아서, 다른 답을 읽은 실험이 기록에서 앞 실험과 구분되지 않습니다."""
+
     misses: set[str] = field(default_factory=set)
     """재생할 응답이 없던 키입니다. SDK 가 이 실패를 연결 오류로 감싸서 원인이 사라집니다."""
 
+    @property
+    def keys(self) -> set[str]:
+        return set(self.seen)
+
+    def mark(self, key: str, body: bytes) -> None:
+        self.seen[key] = hashlib.sha256(body).hexdigest()
+
     def digest(self) -> str:
         marks = hashlib.sha256()
-        for key in sorted(self.keys):
+        for key, body in sorted(self.seen.items()):
             marks.update(key.encode())
+            marks.update(body.encode())
         return marks.hexdigest()
 
 
@@ -44,55 +57,68 @@ def build_cassette_transport(
     cassette: Cassette,
     inner: httpx.AsyncBaseTransport | None = None,
     touched: Touched | None = None,
+    meter: Meter | None = None,
 ) -> httpx.AsyncBaseTransport:
     """모드에 맞는 transport 를 만듭니다.
 
     Args:
         inner: 실제로 나가는 transport 입니다. 재생 모드에서는 안 씁니다.
+        meter: 호출을 세고 상한을 지킵니다. 비면 세지 않습니다.
 
     Raises:
         ValueError: 나가야 하는 모드인데 안쪽 transport 가 없습니다.
     """
     marks = touched or Touched()
     if mode is Mode.REPLAY:
-        return _ReplayTransport(cassette, marks)
+        return _ReplayTransport(cassette, marks, meter)
     if inner is None:
         raise ValueError(f"{mode} 모드는 나가는 transport 가 필요합니다")
-    if mode is Mode.LIVE:
-        return inner
-    return _RecordTransport(cassette, inner, marks)
+    return _RecordTransport(cassette, inner, marks, meter, saves=mode is Mode.RECORD)
 
 
 class _ReplayTransport(httpx.AsyncBaseTransport):
     """저장된 것만 냅니다. 없으면 실패합니다."""
 
-    def __init__(self, cassette: Cassette, touched: Touched) -> None:
+    def __init__(self, cassette: Cassette, touched: Touched, meter: Meter | None) -> None:
         self._cassette = cassette
         self._touched = touched
+        self._meter = meter
 
     async def handle_async_request(self, request: httpx.Request) -> httpx.Response:
         key = _key(request)
-        self._touched.keys.add(key)
         reply = self._cassette.find(key)
         if reply is None:
             self._touched.misses.add(key)
+            self._touched.mark(key, b"")
             raise CassetteMissError(
                 f"{request.method} {request.url.path}: 카세트에 없습니다 ({key})"
             )
+        self._touched.mark(key, reply.body)
+        _count_call(self._meter, request, reply.body)
         return httpx.Response(reply.status, headers=reply.headers, content=reply.body)
 
 
 class _RecordTransport(httpx.AsyncBaseTransport):
-    """나가는 응답을 저장합니다."""
+    """나가는 응답을 세고, 녹음이면 저장합니다."""
 
     def __init__(
-        self, cassette: Cassette, inner: httpx.AsyncBaseTransport, touched: Touched
+        self,
+        cassette: Cassette,
+        inner: httpx.AsyncBaseTransport,
+        touched: Touched,
+        meter: Meter | None,
+        *,
+        saves: bool,
     ) -> None:
         self._cassette = cassette
         self._inner = inner
         self._touched = touched
+        self._meter = meter
+        self._saves = saves
 
     async def handle_async_request(self, request: httpx.Request) -> httpx.Response:
+        if self._meter is not None:
+            self._meter.require_room()
         response = await self._inner.handle_async_request(request)
         # 스트림을 다 읽어 저장하고 같은 바이트로 새로 만듭니다. 안 읽고 넘기면 SDK 가
         # 소비한 뒤라 저장할 것이 남지 않습니다.
@@ -100,9 +126,22 @@ class _RecordTransport(httpx.AsyncBaseTransport):
         await response.aclose()
         headers = {name: response.headers[name] for name in _KEEP if name in response.headers}
         key = _key(request)
-        self._touched.keys.add(key)
-        self._cassette.save(key, Reply(response.status_code, headers, body))
+        self._touched.mark(key, body)
+        if self._saves:
+            self._cassette.save(key, Reply(response.status_code, headers, body))
+        _count_call(self._meter, request, body)
         return httpx.Response(response.status_code, headers=headers, content=body)
+
+    async def aclose(self) -> None:
+        """안쪽 transport 의 연결 풀까지 닫습니다. 안 닫으면 조건마다 풀이 하나씩 남습니다."""
+        await self._inner.aclose()
+
+
+def _count_call(meter: Meter | None, request: httpx.Request, body: bytes) -> None:
+    if meter is None:
+        return
+    if (usage := read_usage(body)) is not None:
+        meter.record(read_model(request.content), usage)
 
 
 def _key(request: httpx.Request) -> str:

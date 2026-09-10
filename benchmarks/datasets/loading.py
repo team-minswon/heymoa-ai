@@ -16,7 +16,18 @@ from pydantic import BaseModel, ConfigDict, Field
 from benchmarks.datasets.card import DatasetCard, Format
 from heymoa.domain.value_objects.speaker_state import SpeakerState
 
-__all__ = ["Origin", "SessionSet", "SpokenLine", "TranscriptSession", "load_sessions"]
+__all__ = [
+    "EmptyDatasetError",
+    "Origin",
+    "SessionSet",
+    "SpokenLine",
+    "TranscriptSession",
+    "load_sessions",
+]
+
+
+class EmptyDatasetError(ValueError):
+    """읽은 세션이 하나도 없습니다. 기대가 0 인 실험은 언제나 기대만큼 나옵니다."""
 
 
 class Origin(StrEnum):
@@ -54,11 +65,19 @@ class TranscriptSession(BaseModel):
 
 @dataclass(frozen=True, slots=True)
 class SessionSet:
-    """읽은 세션과 그것이 어디서 왔는지입니다."""
+    """읽은 세션과 그것이 어디서 왔는지입니다.
+
+    **비어 있으면 만들어지지 않습니다.** 표본이 0 이면 기대도 0 이라 아무것도 안 잰 실험이
+    기대만큼 나온 것으로 끝납니다.
+    """
 
     card: DatasetCard
     origin: Origin
     sessions: tuple[TranscriptSession, ...]
+
+    def __post_init__(self) -> None:
+        if not self.sessions:
+            raise EmptyDatasetError(f"{self.card.name} 에서 읽은 세션이 없습니다")
 
     @property
     def complete(self) -> bool:
@@ -71,6 +90,7 @@ def load_sessions(card: DatasetCard, *, root: Path) -> SessionSet:
 
     Raises:
         FileNotFoundError: 샘플조차 없습니다.
+        EmptyDatasetError: 자리는 있는데 읽을 것이 없습니다.
     """
     store = root / "store" / card.name
     if card.format is Format.PARQUET and store.is_dir():

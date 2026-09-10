@@ -12,14 +12,13 @@ import json
 import shutil
 import subprocess
 from collections.abc import Mapping
-from dataclasses import asdict, dataclass, field
+from dataclasses import asdict, dataclass, field, fields
 from datetime import UTC, datetime
-from importlib import resources
 from pathlib import Path
 
-import yaml
+from pydantic import BaseModel
 
-from heymoa.infrastructure.policies.loading import MANIFEST_FILE, Manifest
+from heymoa.infrastructure.policies.loading import Policies
 
 __all__ = [
     "ExperimentRecord",
@@ -29,8 +28,6 @@ __all__ = [
     "policy_hash",
     "prompt_hashes",
 ]
-
-_POLICY_PACKAGE = "heymoa.infrastructure.policies"
 
 
 @dataclass(frozen=True, slots=True)
@@ -79,8 +76,17 @@ class ExperimentRecord:
     예외로 감싸서, 이 값이 없으면 카세트가 모자란 것을 네트워크 탓으로 읽습니다."""
 
     aborted: int = 0
+    """돌기 전에 멈춰서 못 돈 케이스 수입니다."""
+
+    stopped_by: str = ""
+    """중간에 멈춘 이유입니다. 비면 끝까지 돈 것입니다 — 못 돈 케이스가 있는데 이유가
+    비어 있으면 그 자체가 결함입니다."""
+
     tokens: Tokens = field(default_factory=Tokens)
     estimated_usd: str = "0.000000"
+    """단가표로 매긴 값입니다. **단가를 모르는 모델이 섞이면 비웁니다** — 덜 센 값이 이 칸에
+    있으면 그것을 그대로 비용으로 읽습니다."""
+
     actual_usd: str | None = None
     """게이트웨이가 실비를 실어 주면 채웁니다. 안 주면 비워 둡니다 — 추정치를 실비로
     적으면 보고서가 안 잰 것을 쟀다고 말합니다."""
@@ -126,33 +132,33 @@ def code_revision(repo: Path) -> tuple[str, bool]:
 
 
 def prompt_hashes(fallbacks: Mapping[str, str]) -> dict[str, str]:
-    """프롬프트이 무엇이었는지입니다. 키마다 따로 둡니다 — 하나만 고쳤을 때 그것이 보입니다."""
+    """프롬프트가 무엇이었는지입니다. 키마다 따로 둡니다 — 하나만 고쳤을 때 그것이 보입니다."""
     return {
         name: hashlib.sha256(text.encode()).hexdigest() for name, text in sorted(fallbacks.items())
     }
 
 
-def policy_hash() -> str:
-    """정책 파일 전부이 무엇이었는지입니다.
+def policy_hash(policies: Policies) -> str:
+    """실험이 **실제로 주입한** 정책이 무엇이었는지입니다.
 
-    **파일 이름을 여기 나열하지 않습니다.** manifest 가 무엇을 읽는지 이미 알고 있고, 자리가
-    늘 때마다 이 함수를 고쳐야 한다면 어느 날 하나가 빠진 채로 실험이 돕니다.
+    파일을 읽지 않고 값을 해시합니다. 배포 파일을 읽으면, 값을 바꿔 넣고 돌린 실험이 배포와
+    같은 지문을 갖습니다 — 조건을 바꾼 실험 둘이 기록에서 구분되지 않습니다.
+
+    프롬프트는 여기 안 넣습니다. `prompt_hashes` 가 키마다 따로 들어서, 하나만 고쳤을 때
+    어느 것이 움직였는지 보입니다.
     """
-    package = resources.files(_POLICY_PACKAGE)
-    digest = hashlib.sha256()
-    for name in _policy_files():
-        digest.update(name.encode())
-        digest.update(package.joinpath(name).read_bytes())
-    return digest.hexdigest()
+    values = {
+        name: _hashable(getattr(policies, name))
+        for name in sorted(f.name for f in fields(policies))
+        if name != "prompt_fallbacks"
+    }
+    return hashlib.sha256(
+        json.dumps(values, sort_keys=True, ensure_ascii=False, default=str).encode()
+    ).hexdigest()
 
 
-def _policy_files() -> tuple[str, ...]:
-    """정책이 읽는 파일 전부입니다. manifest 와 그것이 가리키는 것들입니다."""
-    package = resources.files(_POLICY_PACKAGE)
-    manifest = Manifest.model_validate(
-        yaml.safe_load(package.joinpath(MANIFEST_FILE).read_text(encoding="utf-8"))
-    )
-    return (MANIFEST_FILE, *sorted(manifest.policies.model_dump().values()))
+def _hashable(value: object) -> object:
+    return value.model_dump(mode="json") if isinstance(value, BaseModel) else value
 
 
 def now() -> str:

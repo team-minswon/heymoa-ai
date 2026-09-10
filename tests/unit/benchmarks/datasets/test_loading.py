@@ -1,10 +1,16 @@
+from pathlib import Path
 from typing import Any
 
 import pytest
 from pydantic import ValidationError
 
 from benchmarks.datasets.card import load_card
-from benchmarks.datasets.loading import Origin, TranscriptSession, load_sessions
+from benchmarks.datasets.loading import (
+    EmptyDatasetError,
+    Origin,
+    TranscriptSession,
+    load_sessions,
+)
 from tests.paths import DATASETS
 
 CARD = load_card("synthetic-meetings-2", root=DATASETS)
@@ -63,3 +69,11 @@ def test_옛_이름은_모르는_필드다() -> None:
     del broken["meeting_type"]
     with pytest.raises(ValidationError):
         TranscriptSession.model_validate(broken)
+
+
+def test_읽은_세션이_없으면_거절한다(tmp_path: Path) -> None:
+    """기대가 0 인 실험은 아무것도 안 재고도 기대만큼 나온 것으로 끝납니다."""
+    folder = tmp_path / "samples" / CARD.name
+    folder.mkdir(parents=True)
+    with pytest.raises(EmptyDatasetError):
+        load_sessions(CARD, root=tmp_path)

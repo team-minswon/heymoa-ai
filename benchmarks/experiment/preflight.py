@@ -129,10 +129,19 @@ def _cassette_problems(experiment: Experiment, workspace: Workspace) -> tuple[st
 
 
 def _paid_problems(experiment: Experiment) -> tuple[str, ...]:
-    if not experiment.paid.enabled:
-        return ()
+    """돈이 나가는 모드에는 승인과 상한이 둘 다 있어야 합니다.
+
+    **모드만으로 과금이 시작됩니다.** `--mode live` 하나면 게이트웨이로 실제 요청이 나가므로,
+    승인을 정의에만 물어보면 실행 인자 하나로 그 승인이 없는 실험이 돈을 씁니다.
+    """
     if experiment.mode is Mode.REPLAY:
-        return ("유료를 켰는데 모드가 재생입니다. 나가지 않으므로 둘 중 하나가 틀렸습니다",)
+        if experiment.paid.enabled:
+            return ("유료를 켰는데 모드가 재생입니다. 나가지 않으므로 둘 중 하나가 틀렸습니다",)
+        return ()
+    if not experiment.paid.enabled:
+        return (
+            f"{experiment.mode.value} 모드는 게이트웨이로 나갑니다. paid.enabled 가 필요합니다",
+        )
     if experiment.paid.max_usd is None:
         return ("유료 실행에는 상한이 필요합니다",)
     return ()

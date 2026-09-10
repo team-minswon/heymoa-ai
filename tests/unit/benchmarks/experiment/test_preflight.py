@@ -122,3 +122,18 @@ def test_실행기에_없는_자리는_막는다(tmp_path: Path) -> None:
     workspace = _workspace(tmp_path, cassettes=_with_cassette(tmp_path))
     with pytest.raises(NotReadyError, match="실행기에 아직 없습니다"):
         require_ready(experiment, workspace)
+
+
+def test_승인_없이_실시간으로_돌리면_막는다(tmp_path: Path) -> None:
+    """`--mode live` 하나면 게이트웨이로 나갑니다. 정의에만 물으면 인자 하나가 승인을 지납니다."""
+    experiment = _experiment(mode=Mode.LIVE)
+    workspace = _workspace(tmp_path, cassettes=_with_cassette(tmp_path))
+    with pytest.raises(NotReadyError, match="paid.enabled 가 필요합니다"):
+        require_ready(experiment, workspace)
+
+
+def test_승인_없이_녹음하면_막는다(tmp_path: Path) -> None:
+    experiment = _experiment(mode=Mode.RECORD)
+    workspace = _workspace(tmp_path, cassettes=_with_cassette(tmp_path))
+    with pytest.raises(NotReadyError, match="paid.enabled 가 필요합니다"):
+        require_ready(experiment, workspace)

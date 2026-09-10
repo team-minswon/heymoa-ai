@@ -1,3 +1,4 @@
+from dataclasses import replace
 from datetime import date
 from pathlib import Path
 
@@ -59,8 +60,14 @@ def test_실비를_모르면_비워_둔다() -> None:
     assert _record().actual_usd is None
 
 
-def test_정책_판이_열세_자리_해시다() -> None:
-    assert len(policy_hash()) == 64
+def test_정책이_다르면_해시도_다르다() -> None:
+    """배포 파일이 아니라 주입한 값을 셉니다. 파일을 세면 값을 바꿔 넣은 실험이
+    배포와 같은 지문을 갖습니다."""
+    deployed = load_policies()
+    changed = replace(
+        deployed, gateway=deployed.gateway.model_copy(update={"request_timeout_seconds": 999.0})
+    )
+    assert policy_hash(changed) != policy_hash(deployed)
 
 
 def test_프롬프트를_키마다_따로_센다() -> None:
