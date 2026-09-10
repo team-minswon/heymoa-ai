@@ -43,6 +43,7 @@ class Workspace:
 def problems_of(experiment: Experiment, workspace: Workspace) -> tuple[str, ...]:
     """띄우기 전에 걸리는 것 전부입니다. 비었으면 띄울 수 있습니다."""
     return (
+        *_comparison_problems(experiment),
         *_dataset_problems(experiment, workspace),
         *_tree_problems(workspace),
         *_cassette_problems(experiment, workspace),

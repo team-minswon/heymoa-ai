@@ -12,7 +12,9 @@ from tests.paths import DATASETS, ROOT
 EXAMPLE = ROOT / "benchmarks" / "experiment" / "examples" / "analysis-prompt.yaml"
 
 
-def _round(**overrides: object) -> Experiment:
+def _experiment(**overrides: object) -> Experiment:
+    """기본을 탐색으로 둡니다. 비교는 조건 덮어쓰기가 아직 안 붙어 따로 막힙니다."""
+    overrides.setdefault("kind", "probe")
     return Experiment.model_validate(
         dict(yaml.safe_load(EXAMPLE.read_text(encoding="utf-8"))) | overrides
     )
@@ -57,25 +59,25 @@ def _with_cassette(tmp_path: Path) -> Path:
 
 
 def test_카세트가_있으면_걸리는_것이_없다(tmp_path: Path) -> None:
-    experiment = _round()
+    experiment = _experiment()
     workspace = _workspace(tmp_path, cassettes=_with_cassette(tmp_path))
     assert problems_of(experiment, workspace) == ()
 
 
 def test_재생인데_카세트가_없으면_막는다(tmp_path: Path) -> None:
     with pytest.raises(NotReadyError, match="카세트"):
-        require_ready(_round(), _workspace(tmp_path))
+        require_ready(_experiment(), _workspace(tmp_path))
 
 
 def test_없는_데이터셋은_막는다(tmp_path: Path) -> None:
-    experiment = _round(dataset="없는-데이터셋")
+    experiment = _experiment(dataset="없는-데이터셋")
     workspace = _workspace(tmp_path, cassettes=_with_cassette(tmp_path))
     with pytest.raises(NotReadyError, match="데이터셋 카드"):
         require_ready(experiment, workspace)
 
 
 def test_미커밋_변경이_있으면_막는다(tmp_path: Path) -> None:
-    experiment = _round()
+    experiment = _experiment()
     workspace = _workspace(tmp_path, cassettes=_with_cassette(tmp_path))
     (workspace.repo / "새파일").write_text("x", encoding="utf-8")
     with pytest.raises(NotReadyError, match="미커밋"):
@@ -83,20 +85,33 @@ def test_미커밋_변경이_있으면_막는다(tmp_path: Path) -> None:
 
 
 def test_유료인데_상한이_없으면_막는다(tmp_path: Path) -> None:
-    experiment = _round(mode=Mode.RECORD, paid={"enabled": True})
+    experiment = _experiment(mode=Mode.RECORD, paid={"enabled": True})
     with pytest.raises(NotReadyError, match="상한"):
         require_ready(experiment, _workspace(tmp_path))
 
 
 def test_유료인데_재생이면_막는다(tmp_path: Path) -> None:
-    experiment = _round(paid={"enabled": True, "max_usd": "1.00"})
+    experiment = _experiment(paid={"enabled": True, "max_usd": "1.00"})
     workspace = _workspace(tmp_path, cassettes=_with_cassette(tmp_path))
     with pytest.raises(NotReadyError, match="나가지 않"):
         require_ready(experiment, workspace)
 
 
 def test_검색이_걸린_실험은_아직_막는다(tmp_path: Path) -> None:
-    experiment = _round(needs_index=True)
+    experiment = _experiment(needs_index=True)
     workspace = _workspace(tmp_path, cassettes=_with_cassette(tmp_path))
     with pytest.raises(NotReadyError, match="APP-575"):
         require_ready(experiment, workspace)
+
+
+def test_덮어쓰기가_있는_비교는_아직_막는다(tmp_path: Path) -> None:
+    experiment = _experiment(kind="comparison")
+    workspace = _workspace(tmp_path, cassettes=_with_cassette(tmp_path))
+    with pytest.raises(NotReadyError, match="덮어쓰기"):
+        require_ready(experiment, workspace)
+
+
+def test_탐색은_덮어쓰기가_있어도_돈다(tmp_path: Path) -> None:
+    experiment = _experiment(kind="probe")
+    workspace = _workspace(tmp_path, cassettes=_with_cassette(tmp_path))
+    assert problems_of(experiment, workspace) == ()
