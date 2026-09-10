@@ -129,9 +129,9 @@ def _paid_problems(experiment: Experiment) -> tuple[str, ...]:
 def _index_problems(experiment: Experiment) -> tuple[str, ...]:
     """검색이 판정 대상이면 벡터와 실물 인덱스가 필요합니다.
 
-    그 둘은 APP-575 가 만듭니다. 지금은 그런 실험을 띄우지 않게 막기만 합니다 — 막지 않으면
+    그 둘은 채점을 붙일 때 만듭니다. 지금은 그런 실험을 띄우지 않게 막기만 합니다 — 막지 않으면
     임베딩이 한 번도 안 돈 결과를 검색 품질로 읽게 됩니다.
     """
     if experiment.needs_index:
-        return ("검색이 걸린 실험은 아직 못 돕니다. 벡터와 실물 인덱스는 APP-575 입니다",)
+        return ("검색이 걸린 실험은 아직 못 돕니다. 벡터도 실물 인덱스도 없습니다",)
     return ()

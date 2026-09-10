@@ -43,8 +43,9 @@ skills-lock.json
 .claude/settings.local.json
 
 # 회차의 원시 기록과 카세트. manifest·정의 스냅숏·보고서는 추적합니다
-benchmarks/experiments/*/records.jsonl
-benchmarks/experiments/*/cassette/
+benchmarks/results/*/records.jsonl
+benchmarks/results/*/grades.jsonl
+benchmarks/cassettes/
 
 # 데이터셋 본문. 크고 라이선스가 걸립니다. 카드·색인·샘플만 추적합니다
 datasets/store/

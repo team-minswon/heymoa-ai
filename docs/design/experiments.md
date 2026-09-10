@@ -70,6 +70,5 @@ benchmarks/results/<이름>-<날짜>-<자리>/
 ## 아직 없는 것
 
 - 조건의 정책 오버라이드 적용. 덮어쓸 자리가 자리마다 달라 각 workflow 이슈가 정합니다
-- 벡터 저장과 실물 인덱스. 검색이 판정 대상인 실험에서 값을 하므로
-  [APP-575](https://linear.app/minswon/issue/APP-575)입니다
+- 벡터 저장과 실물 인덱스. 검색이 판정 대상인 실험에서 값을 합니다
 - 채점과 비교 보고서. [APP-561](https://linear.app/minswon/issue/APP-561)입니다

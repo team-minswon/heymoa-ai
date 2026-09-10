@@ -102,7 +102,7 @@ benchmarks/
 ├── __main__.py · cli.py       진입점과 하위 명령
 ├── datasets/ card · loading · restore
 ├── server/   responses · transport
-├── vectors/  store · embeddings          APP-575 에서 더한다
+├── vectors/  store · embeddings          채점을 붙일 때 더한다
 ├── index.py                              선별 색인 자리. 지금은 스냅숏이 대신한다
 ├── assembly.py
 ├── cassette/ store · transport · registry
@@ -158,15 +158,15 @@ benchmarks/
   replay 에서 안쪽 transport 가 0번 불린 것, miss 가 예외인 것
 - 되돌리기: revert 하나
 
-### 6. 벡터 저장과 인덱스 적재 — APP-575 로 옮김
+### 6. 벡터 저장과 인덱스 적재 — APP-561 로 옮김
 
 **지금 쓰는 곳이 없다.** 조립이 임베딩을 안 넘기고 선별 색인이 의미 축을 안 재므로 이 이슈의
 어느 경로도 임베딩을 부르지 않는다. 벡터 저장과 실물 인덱스는 검색과 선별이 판정 대상일 때
-값을 하고, 그 회차는 [APP-575](https://linear.app/minswon/issue/APP-575) 다. 먼저 만들면 쓰는
+값을 하고, 그것은 [APP-561](https://linear.app/minswon/issue/APP-561) 이다. 먼저 만들면 쓰는
 곳 없이 testcontainers 의존과 코드가 쌓인다.
 
 남기는 것은 회차 정의의 검사 하나다. 검색이 걸린 회차인데 벡터가 없으면 띄우기 전에 막는다
-(7단계). 그 자리가 있으면 APP-575 가 벡터 저장을 더할 때 실행기를 안 고쳐도 된다.
+(7단계). 그 자리가 있으면 나중에 벡터 저장을 더할 때 실행기를 안 고쳐도 된다.
 
 ### 7. 회차 정의와 사전등록 검사
 
@@ -228,7 +228,7 @@ PR 을 `pro-46/제품-AI-코드-기반-실험-체계-통합` 으로 연다. 제�
 - AIHub·YouTube 수집 스크립트와 실제 적재 — APP-560. 이 이슈는 규격·로더·합성 예시까지다
 - qrels 와 사람 판정 수집 — APP-560
 - 루브릭 등급 체계·judge 검증·비교 보고서 — APP-561
-- workflow 별 케이스와 루브릭 — APP-571~575
+- 자리별 케이스와 루브릭 — APP-561
 - `tests/replay/` 이동 — 세션을 끝까지 굴리는 자리다. 레인 계층 실험이 필요해지면 별도 이슈로 본다
 - `tests/doubles/`·`tests/evaluation/` 이동 — 테스트가 계속 쓴다
 - record 회차로 게이트웨이 실비 필드 확인 — 유료라 사용자가 명시할 때
