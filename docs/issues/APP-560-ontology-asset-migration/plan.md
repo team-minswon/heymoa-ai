@@ -124,7 +124,9 @@
 ### 8. AMI 범위 참조와 전사
 
 - 바꾸는 것: `scripts/migration/ami.py`. 범위 참조(`words.xml#id(a)..id(b)`)를 푸는 자리, `words`·`segments` → `TranscriptSession`
-- 검증: AMI 회의 하나가 복원되고 발화 시각이 `words` 의 실제 값이다. `restore.py` 의 꾸며낸 구간을 안 쓴다
+- 발화 하나는 세그먼트 하나다. 글자는 범위 안의 `w` 만 잇고(`vocalsound`·`disfmarker`·`gap` 은 뺀다) 구두점(`punc="true"`)은 앞 단어에 붙인다. 채널(`A`~`D`)을 가로질러 시작 시각순으로 번호를 붙인다. 소리만 있는 세그먼트는 발화가 아니다
+- 풀지 못한 참조(없는 파일·없는 id)는 버리지 않고 센다. 일부만 빠지면 결과가 그럴듯해 보여 알아채지 못한다
+- 검증: 171 회의 전부를 읽어 풀지 못한 참조가 0 이다. 회의 하나가 `TranscriptSession` 과 `restore.to_transcript` 를 지난다. **`SpokenLine.finalized_after_ms` 는 세그먼트의 실제 끝 시각이다.** 다만 `restore.to_transcript` 가 겹치지 않는 순서를 만들려고 끝을 `max(실제 끝, 앞 발화의 끝)` 로 잡아서, 채널이 겹쳐 말한 발화는 제품이 받는 `Transcript` 에서 끝이 밀린다(ES2002a 에서 236 중 86). `restore` 의 설계이고 이 이슈는 고치지 않는다 — AMI 로 시각·겹침을 재는 실험은 이 경로로 못 한다
 - 되돌리기: revert 하나
 
 ### 9. AMI 참조 항목과 카드
