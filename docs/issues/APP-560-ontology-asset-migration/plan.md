@@ -1,7 +1,7 @@
 # 실험 자산 이관 구현 순서
 
 - 이슈: [APP-560](https://linear.app/minswon/issue/APP-560)
-- spec: docs `origin/docs/app-560/ontology-asset-migration:projects/PRO-46-제품-AI-코드-기반-실험-체계-통합/spec/APP-560/spec.md` @ `03e685e`
+- spec: docs `origin/docs/app-560/ontology-asset-migration:projects/PRO-46-제품-AI-코드-기반-실험-체계-통합/spec/APP-560/spec.md` @ `8576574`
 - 프로젝트 브랜치: `pro-46/제품-AI-코드-기반-실험-체계-통합` ← `dev`
 - APP 브랜치: `feat/app-560/ontology-asset-migration` ← `pro-46/제품-AI-코드-기반-실험-체계-통합`
 - 병합: APP → PRO 는 squash(PR 없이 `merge-worktree.sh`), PRO → `dev` 는 rebase. PRO 는 APP-561 까지 끝난 뒤에 내린다
@@ -26,6 +26,10 @@
 | `scripts/migration/notes.py` | (신규) | 회의록 markdown. 공통 층이 화자 접두를 읽고 시리즈별 어댑터가 참석자 명단만 찾는다 |
 | `scripts/migration/ami.py` | (신규) | NXT stand-off. 범위 참조를 푸는 자리 하나와 `words`·`segments`·`abstractive` 세 층 |
 | `benchmarks/datasets/validate.py` | (신규) | 카드와 실물의 일치. `size`·`visibility`·`json` 샘플의 존재 |
+| `benchmarks/experiment/overrides.py` | (신규) | 조건의 덮어쓰기를 배포 정책에 적용한 `Policies`. 없는 경로와 틀린 값은 `OverrideError` |
+| `benchmarks/experiment/preflight.py` | 덮어쓰기가 있는 비교를 막는다 | 조건마다 덮어쓰기를 적용해 보고 실패하면 막는다 |
+| `benchmarks/experiment/execute.py` | 정책 하나를 모든 조건에 넘긴다 | 조건마다 적용한 정책을 넘기고 `conditions[이름].policy_hash` 를 남긴다 |
+| `docs/design/experiments.md` | 덮어쓰기가 아직 안 붙었다고 적음 | 조건마다 적용된다고 고친다 |
 | `benchmarks/datasets/loading.py` | `store` parquet 과 `samples` json 을 읽는다 | **안 고친다.** 변환이 정규화해서 낸다 |
 | `benchmarks/datasets/card.py` | `DatasetCard` (`extra="forbid"`) | **안 고친다.** 안 받는 필드는 `description` 으로 간다 |
 | `datasets/cards/*.yaml` | 합성 하나 | 스물일곱 |
@@ -79,44 +83,53 @@
 - 검증: `uv run python -m scripts.migrate_datasets ontology --source ../heymoa-ontology` 뒤 검증기가 17개를 통과. 대조표가 원본 frontmatter 의 필드마다 새 카드의 자리 또는 `description` 을 가리킨다
 - 되돌리기: revert 하나. 본문을 안 만들었으므로 `store/` 는 비어 있다
 
-### 4. ontology 본문
+### 4. 조건별 정책 덮어쓰기
+
+- **APP-561 에서 옮겨 온 항목이다**(사용자 결정 — 이슈를 늘리지 않는다)
+- 바꾸는 것: `benchmarks/experiment/overrides.py`(신규), `preflight.py` 의 `_comparison_problems` → 조건마다 적용해 보는 검사, `execute.py` 가 조건마다 적용한 정책을 넘기고 `conditions[이름].policy_hash` 를 남김, `tests/unit/benchmarks/experiment/test_preflight.py`·`test_execute.py`, `docs/design/experiments.md`
+- 경로 규칙: 첫 조각은 `Policies` 필드, 그 뒤 dict 는 키, 목록은 `key`(없으면 `name`)가 같은 항목. **정책 모델이 `extra="forbid"` 가 아니라 모르는 키를 조용히 버리므로 경로가 있는지를 먼저 본다.** 값은 원래 모델 클래스로 다시 검증한다
+- 제품 코드(`load_policies`, 정책 모델)는 안 고친다
+- 검증: `uv run pytest tests/unit/benchmarks/experiment/ -q`. 오타 경로가 띄우기 전에 막히고, `effort: huge` 가 제품 검증으로 막히고, 유효한 덮어쓰기의 비교 실험이 검사를 통과한다. 실행 기록에서 기준선과 후보의 `policy_hash` 가 다르다
+- 되돌리기: revert 하나
+
+### 5. ontology 본문
 
 - 바꾸는 것: `scripts/migration/ontology.py` 에 외부 공개 데이터 중 ontology `raw/` 에 텍스트가 추적된 넷 → `store/<이름>/*.parquet`. 세션인 `hf-meetingbank-sessions-100` 은 `_from_store` 가 읽는 `sessions.parquet`·`utterances.parquet` 모양으로 낸다. **우리 회의 전사는 `store/` 를 안 만든다**(사용자 결정 C). `store/` 에서 커밋하는 것은 없다
 - 검증: ontology 가 있는 기계에서 `load_sessions` 가 `hf-meetingbank-sessions-100` 을 `Origin.STORE` 로 읽고 `SessionSet.complete` 가 참. `git status` 에 `store/` 가 안 보인다
 - 되돌리기: revert 하나
 
-### 5. 회의록 공통 층과 시리즈 어댑터
+### 6. 회의록 공통 층과 시리즈 어댑터
 
 - 바꾸는 것: `scripts/migration/notes.py`, `tests/unit/scripts/test_migration.py`. 화자 접두를 읽는 공통 층과 참석자 명단을 찾는 어댑터 셋(표·줄·없음)
 - 검증: `uv run pytest tests/unit/scripts/test_migration.py`. 시리즈마다 색인 한 건을 열어 화자 상태 건수가 표본 실측과 같은 자릿수인지 사람이 본다
 - 되돌리기: revert 하나
 - 주의: 명단을 **찾은 척하고 틀리게 찾는 것**은 검사가 못 잡는다. 그래서 사람이 한 건씩 본다
 
-### 6. 회의록 아홉의 카드와 색인
+### 7. 회의록 아홉의 카드와 색인
 
 - 바꾸는 것: `datasets/cards/*.yaml` 9개, `datasets/index/` 9개. `access: public`, `fetch` 는 clone URL 과 고정 커밋, `redistributable: false`(라이선스 미확인)
 - 검증: 검증기가 9개를 통과. 대화가 없는 시리즈 셋의 색인이 발화 0으로 서고 `EmptyDatasetError` 가 아니라 정상으로 끝난다
 - 되돌리기: revert 하나
 
-### 7. AMI 범위 참조와 전사
+### 8. AMI 범위 참조와 전사
 
 - 바꾸는 것: `scripts/migration/ami.py`. 범위 참조(`words.xml#id(a)..id(b)`)를 푸는 자리, `words`·`segments` → `TranscriptSession`
 - 검증: AMI 회의 하나가 복원되고 발화 시각이 `words` 의 실제 값이다. `restore.py` 의 꾸며낸 구간을 안 쓴다
 - 되돌리기: revert 하나
 
-### 8. AMI 참조 항목과 카드
+### 9. AMI 참조 항목과 카드
 
 - 바꾸는 것: `scripts/migration/ami.py` 에 `abstractive` 층, `datasets/cards/ami-meetings-171.yaml`, 색인
 - 검증: `abstract`·`actions`·`decisions` 세 절이 색인에 있고 **범위 참조가 안 풀린 항목이 0건**이다. 검증기가 카드를 통과
 - 되돌리기: revert 하나
 
-### 9. 과거 회차 아카이브
+### 10. 과거 회차 아카이브
 
 - 바꾸는 것: `docs/archive/ontology/` 에 `experiments/`·`NUMBERS.md`·`REGULATIONS.md`·`MAPPING.md`, `docs/README.md` 색인 한 줄
 - 검증: `NUMBERS.md` 철회표의 수마다 그것이 가리키는 회차 폴더가 아카이브 안에 있는지 확인한다. 없는 것이 있으면 그 사실을 표 옆에 적는다
 - 되돌리기: revert 하나
 
-### 10. 규격 문서
+### 11. 규격 문서
 
 - 바꾸는 것: `datasets/README.md` 에 원천 다섯과 커밋 규칙(`redistributable` × `fetch`), 화자 상태 셋
 - 검증: `uv run ruff format --check .` 와 색인 링크 확인
@@ -124,7 +137,7 @@
 
 ## 마지막 관문
 
-10단계 뒤 검증 전문을 통째로 한 번.
+11단계 뒤 검증 전문을 통째로 한 번.
 
 ```
 uv run ruff check . && uv run mypy && uv run lint-imports --cache-dir .cache/import-linter && uv run pytest
@@ -141,6 +154,8 @@ uv run ruff check . && uv run mypy && uv run lint-imports --cache-dir .cache/imp
 `MOA_USES_PR=true` 라 PR CI 가 한 번 더 돌지만, **1은 CI 가 안 본다.** 사람이 본다.
 
 ## 안 하는 것
+
+- 실험의 `variable` 과 덮어쓰기 대상의 일치 검사. 실제로 생기면 그때 넣는다
 
 - AMI 주석 층 여섯(`dialogueActs`·`argumentation`·`extractive`·`topics`·`namedEntities`·`decision`). 카드와 색인에 있다는 사실만 남긴다. 어느 지표가 쓸지 정해질 때 그 지표와 함께 읽는다
 - AMI 주석 어휘를 ontology `DialogueAct` 에 맺는 것. 이름이 겹칠 뿐 정의가 같은지 확인한 적이 없다
