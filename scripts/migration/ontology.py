@@ -74,11 +74,17 @@ def migrate(source: Path, *, out: Path) -> tuple[str, ...]:
     """ontology 데이터셋 전부를 `out` 의 카드와 색인으로 옮기고 검증기로 확인합니다.
 
     Raises:
-        ValueError: 카드의 크기와 맞는 파일을 못 찾았습니다. 조용히 첫 파일을 고르지 않습니다.
+        ValueError: 옮길 데이터셋이 하나도 없거나, 카드의 크기와 맞는 파일을 못 찾았습니다. 원본
+            위치가 틀린 것을 성공으로 끝내지 않고, 조용히 첫 파일을 고르지 않습니다.
         MismatchError: 옮긴 카드가 실물과 다릅니다.
     """
+    folders = _datasets(source)
+    if not folders:
+        raise ValueError(
+            f"{source}: 옮길 데이터셋이 없습니다. heymoa-ontology 체크아웃을 가리킵니다"
+        )
     names = []
-    for folder in _datasets(source):
+    for folder in folders:
         meta = _frontmatter(folder / "README.md")
         card = _card(meta)
         write_card(card, out)

@@ -6,6 +6,7 @@ import pytest
 from scripts.migration.ami import migrate_ami, read_meeting, read_summary
 from scripts.migration.notes import read_note
 from scripts.migration.notes_series import migrate_notes
+from scripts.migration.ontology import migrate as migrate_ontology
 from scripts.migration.store import write_qrels, write_rows, write_sessions
 
 from benchmarks.datasets.card import DatasetCard
@@ -294,6 +295,12 @@ def test_요약의_절마다_문장을_읽는다(tmp_path: Path) -> None:
         "decisions": ("Use rubber.",),
         "problems": (),
     }
+
+
+def test_데이터셋이_없는_ontology_원본은_옮기지_않는다(tmp_path: Path) -> None:
+    (tmp_path / "datasets").mkdir()
+    with pytest.raises(ValueError, match="데이터셋이 없습니다"):
+        migrate_ontology(tmp_path, out=tmp_path / "out")
 
 
 def test_회의가_없는_원본은_옮기지_않는다(tmp_path: Path) -> None:
