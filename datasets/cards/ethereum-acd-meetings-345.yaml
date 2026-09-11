@@ -12,6 +12,6 @@ source: '외부 공개 회의록입니다. 원천: https://github.com/ethereum/p
 collected_by: 회의 참석자가 쓴 회의록
 description: |
   회의로 세는 파일: AllCoreDevs-EL-Meetings/*.md, AllCoreDevs-CL-Meetings/*.md 중 이름이 `.+\.md` 에 맞는 것. 뺀 이름: Meeting Template.md, README.md, perma-archive.md
-  화자 상태: NAMED 7 · LABELED 171 · NONE 167
+  화자 상태: NAMED 7 · LABELED 164 · NONE 174
   사람이 쓴 회의록이라 시각이 없어 `finalized_after_ms` 는 0 입니다.
   발화가 없는 회의록은 색인에만 있고 store 세션에는 없습니다.

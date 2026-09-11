@@ -225,8 +225,13 @@ def _write_store(folder: Path, card: DatasetCard, meta: Mapping[str, object], ou
         for source in sorted((folder / part).glob("*")):
             if source.suffix in {".parquet", ".jsonl"}:
                 write_rows(source, store / part)
-    for qrels in sorted((folder / "qrels").glob("*.qrels")):
-        write_qrels(qrels, store)
+    qrels = sorted((folder / "qrels").glob("*.qrels"))
+    if len(qrels) > 1:
+        raise ValueError(
+            f"{folder.name}: qrels 가 {len(qrels)} 개입니다. `qrels.parquet` 하나에 못 담습니다"
+        )
+    for source in qrels:
+        write_qrels(source, store)
     sessions = _sessions_from_raw(folder / "raw", card, meta)
     if sessions:
         write_sessions(sessions, store)

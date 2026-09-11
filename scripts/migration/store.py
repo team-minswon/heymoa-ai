@@ -36,7 +36,8 @@ def write_sessions(sessions: Sequence[TranscriptSession], folder: Path) -> None:
 def write_rows(source: Path, folder: Path) -> Path:
     """원본 파일 하나를 모양 그대로 parquet 으로 옮깁니다. parquet 은 복사하고 jsonl 은 변환합니다.
 
-    줄마다 필드가 다르면 없는 필드가 `null` 로 채워집니다. 값을 잃지는 않습니다.
+    줄마다 필드가 다르면 모든 줄의 필드를 합쳐 열로 만들고, 없는 필드는 `null` 로 채웁니다.
+    첫 줄의 필드만 열로 삼으면 뒤 줄에만 있는 필드가 조용히 사라집니다.
 
     Raises:
         ValueError: parquet 도 jsonl 도 아닙니다.
@@ -48,7 +49,11 @@ def write_rows(source: Path, folder: Path) -> Path:
     elif source.suffix == ".jsonl":
         text = source.read_text(encoding="utf-8")
         rows = [json.loads(line) for line in text.splitlines() if line.strip()]
-        parquet.write_table(pa.Table.from_pylist(rows), target)
+        columns = dict.fromkeys(key for row in rows for key in row)
+        table = pa.Table.from_pydict(
+            {column: [row.get(column) for row in rows] for column in columns}
+        )
+        parquet.write_table(table, target)
     else:
         raise ValueError(f"옮길 수 없는 형식입니다: {source}")
     return target

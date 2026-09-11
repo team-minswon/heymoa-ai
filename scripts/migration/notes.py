@@ -9,7 +9,8 @@
 안에서도 해에 따라 모양이 바뀝니다.
 
 **빈 줄이 발화를 끝냅니다.** 화자 접두가 없는 다음 문단은 설명일 수 있어서 앞 화자에게 붙이지
-않습니다.
+않습니다. 화자 접두 모양인데 화자가 아닌 줄(`When: 4pm`, `GitHub Issue: https://…`)도 발화를
+끝냅니다 — 앞 화자에게 붙으면 그 사람이 한 말이 됩니다.
 
 회의록에는 시각이 없어 `finalized_after_ms` 는 0 입니다. 순서만 갖습니다.
 """
@@ -24,8 +25,15 @@ from benchmarks.datasets.loading import SpokenLine
 __all__ = ["NoteDocument", "read_note"]
 
 _SPEAKER = re.compile(
-    r"^\s*(?:[-*]\s+)?\*{0,2}([A-Za-z][A-Za-z .'-]{0,24}?)\*{0,2}\s*:\*{0,2}\s+(\S.*)$"
+    r"^\s*(?:[-*]\s+)?\*{0,2}([^\W\d_](?:[^\W\d_]|[ .'-]){0,24}?)(?:\s*\([^)]{0,60}\))?"
+    r"\*{0,2}\s*:\*{0,2}\s+(\S.*)$"
 )
+"""화자 접두입니다. 이름은 글자로 시작하고(`José`), 이름 뒤 괄호(`Dan (Google)`)는 화자에 넣지
+않습니다."""
+
+_LINK_ONLY = re.compile(r"^(?:[<(\[]*(?:https?://\S+|\[[^\]]*\]\(https?://[^)]*\))[>)\]]*[\s,]*)+$")
+"""값이 링크뿐인 줄입니다. `Recording: https://…` 처럼 회의 안내의 항목이지 발화가 아닙니다."""
+
 _ROSTER_HEADING = re.compile(
     r"^\s*#+\s*[*_]*(attendees?|present|participants|guests)\b[*_]*\s*:?[*_]*\s*$", re.I
 )
@@ -47,20 +55,30 @@ _NOT_SPEAKERS = frozenset(
         "attendee",
         "attendees",
         "conclusion",
+        "date",
+        "doc",
         "guests",
+        "location",
+        "minutes",
         "note",
         "notes",
         "present",
         "presenter",
+        "proposal",
         "q",
         "regrets",
         "related",
         "slides",
         "summary",
+        "time",
         "topic",
+        "when",
+        "where",
     }
 )
-"""화자 자리에 오지만 사람이 아닌 접두입니다. 시리즈마다 60개 표본에서 센 접두에서 뽑았습니다.
+"""화자 자리에 오지만 사람이 아닌 접두입니다. 시리즈마다 60개 표본에서 센 접두에서 뽑았고,
+`date`·`doc`·`location`·`minutes`·`proposal`·`time`·`when`·`where` 는 이관한 store 의 화자
+빈도에서 더했습니다.
 
 `From 누구 to Everyone` 처럼 화상 회의 채팅을 붙여 넣은 줄은 이 목록이 아니라 `from ` 으로
 시작하는지로 거릅니다.
@@ -117,10 +135,12 @@ def _turns(lines: list[str]) -> Iterator[tuple[str, list[str]]]:
     for line in lines:
         stripped = line.strip()
         match = _SPEAKER.match(line)
-        if match and _is_speaker(match.group(1)):
+        if match:
             if label is not None:
                 yield label, words
-            label, words = match.group(1).strip(), [match.group(2).strip()]
+            said = match.group(2).strip()
+            is_turn = _is_speaker(match.group(1)) and not _LINK_ONLY.match(said)
+            label, words = (match.group(1).strip(), [said]) if is_turn else (None, [])
         elif not stripped or stripped.startswith(("#", "|")):
             if label is not None:
                 yield label, words

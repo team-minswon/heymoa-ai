@@ -68,6 +68,13 @@ def test_jsonl_을_모양_그대로_parquet_으로_옮긴다(tmp_path: Path) -> 
     assert parquet.read_table(target).to_pylist() == [{"a": 1, "b": "x"}, {"a": 2, "b": "y"}]
 
 
+def test_뒤_줄에만_있는_jsonl_필드도_열로_남긴다(tmp_path: Path) -> None:
+    source = tmp_path / "rows.jsonl"
+    source.write_text('{"a": 1}\n{"a": 2, "b": "x"}\n', encoding="utf-8")
+    target = write_rows(source, tmp_path / "store")
+    assert parquet.read_table(target).to_pylist() == [{"a": 1, "b": None}, {"a": 2, "b": "x"}]
+
+
 _TABLE_NOTE = """# 112th Meeting
 
 **Attendees:**
@@ -111,6 +118,26 @@ def test_하나라도_못_맺으면_LABELED_다() -> None:
 def test_사람이_아닌_접두는_발화가_아니다() -> None:
     note = "Presenter: Dan\nNote: 녹화합니다\nFrom Micah to Everyone: 링크\nDan: 시작하죠.\n"
     assert len(read_note(note).utterances) == 1
+
+
+def test_비ASCII_이름의_화자를_읽는다() -> None:
+    note = "Dan: 제안합니다.\nJosé: 반대합니다.\n"
+    assert read_note(note).utterances[1].speaker == "José"
+
+
+def test_이름_뒤_괄호는_화자에_넣지_않는다() -> None:
+    note = "Dan: 제안합니다.\nZak (Whiteblock): 반대합니다.\n"
+    assert read_note(note).utterances[1].speaker == "Zak"
+
+
+def test_값이_링크뿐인_줄은_발화가_아니다() -> None:
+    note = "GitHub Issue: https://github.com/nodejs/TSC/issues/1\nDan: 시작하죠.\n"
+    assert len(read_note(note).utterances) == 1
+
+
+def test_화자가_아닌_접두는_앞_발화에_붙지_않는다() -> None:
+    note = "Dan: 시작하죠.\nNote: 녹화합니다\n"
+    assert read_note(note).utterances[0].text == "시작하죠."
 
 
 def test_이어진_줄은_같은_발화다() -> None:
