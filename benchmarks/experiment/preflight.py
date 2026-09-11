@@ -11,7 +11,9 @@ from pathlib import Path
 
 from benchmarks.cassette.store import Mode
 from benchmarks.datasets.card import CardNotFoundError, load_card
-from benchmarks.experiment.definition import Experiment, Kind, Workflow
+from benchmarks.experiment.definition import Experiment, Workflow
+from benchmarks.experiment.overrides import OverrideError, apply_overrides
+from heymoa.infrastructure.policies.loading import load_policies
 
 __all__ = ["NotReadyError", "Workspace", "problems_of", "require_ready"]
 
@@ -37,7 +39,7 @@ class Workspace:
 def problems_of(experiment: Experiment, workspace: Workspace) -> tuple[str, ...]:
     """띄우기 전에 걸리는 것 전부입니다. 비었으면 띄울 수 있습니다."""
     return (
-        *_comparison_problems(experiment),
+        *_override_problems(experiment),
         *_workflow_problems(experiment),
         *_dataset_problems(experiment, workspace),
         *_tree_problems(workspace),
@@ -57,19 +59,22 @@ def require_ready(experiment: Experiment, workspace: Workspace) -> None:
         raise NotReadyError(problems)
 
 
-def _comparison_problems(experiment: Experiment) -> tuple[str, ...]:
-    """비교는 조건의 정책 덮어쓰기가 붙기 전까지 막습니다.
+def _override_problems(experiment: Experiment) -> tuple[str, ...]:
+    """조건마다 덮어쓰기를 한 번씩 적용해 봅니다.
 
-    **막지 않으면 틀린 결론이 납니다.** 지금은 덮어쓸 값을 기록에만 남기고 실제로 안 바꿔서,
-    두 조건이 같은 요청을 보내고 같은 답을 받습니다. 그 결과가 "차이 없음" 으로 읽힙니다.
+    **모르는 키는 정책 모델이 조용히 버립니다.** 띄운 뒤에 알면 조건이 안 바뀐 결과를 이미
+    기록한 뒤라 여기서 막습니다.
     """
-    if experiment.kind is not Kind.COMPARISON:
+    if not any(condition.overrides for condition in experiment.conditions):
         return ()
-    if any(condition.overrides for condition in experiment.conditions):
-        return (
-            "조건의 정책 덮어쓰기가 아직 안 붙습니다. 지금 비교하면 두 조건이 같은 답을 냅니다",
-        )
-    return ()
+    policies = load_policies()
+    problems = []
+    for condition in experiment.conditions:
+        try:
+            apply_overrides(policies, condition.overrides)
+        except OverrideError as error:
+            problems.append(f"{condition.name}: {error}")
+    return tuple(problems)
 
 
 def _workflow_problems(experiment: Experiment) -> tuple[str, ...]:

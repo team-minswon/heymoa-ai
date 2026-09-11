@@ -55,6 +55,9 @@ class ExperimentRecord:
     policy_hash: str = ""
     cassette_hash: str = ""
     conditions: dict[str, dict[str, object]] = field(default_factory=dict)
+    policy_hashes: dict[str, str] = field(default_factory=dict)
+    """조건마다 실제로 주입한 정책의 지문입니다. 덮어쓰기 요청만 남기면 무엇이 주입됐는지 말하지
+    못합니다."""
 
     actual: int = 0
     failed: int = 0

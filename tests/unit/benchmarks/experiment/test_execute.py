@@ -41,7 +41,7 @@ def _policies() -> Policies:
 
 
 def _experiment(**overrides: object) -> Experiment:
-    """탐색으로 돌립니다. 조건의 정책 덮어쓰기가 아직 안 붙어서 비교는 막혀 있습니다."""
+    """탐색으로 돌립니다. 비교의 판정 기준은 여기서 다루지 않습니다."""
     overrides.setdefault("kind", "probe")
     return Experiment.model_validate(
         dict(yaml.safe_load(EXAMPLE.read_text(encoding="utf-8"))) | overrides

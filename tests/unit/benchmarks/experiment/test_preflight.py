@@ -91,10 +91,30 @@ def test_검색이_걸린_실험은_아직_막는다(tmp_path: Path) -> None:
         require_ready(experiment, workspace)
 
 
-def test_덮어쓰기가_있는_비교는_아직_막는다(tmp_path: Path) -> None:
+def _comparison_with(overrides: dict[str, object]) -> Experiment:
+    return _experiment(
+        kind="comparison",
+        conditions=[{"name": "baseline"}, {"name": "candidate", "overrides": overrides}],
+    )
+
+
+def test_유효한_덮어쓰기가_있는_비교는_돈다(tmp_path: Path) -> None:
     experiment = _experiment(kind="comparison")
     workspace = _workspace(tmp_path, cassettes=_with_cassette(tmp_path))
-    with pytest.raises(NotReadyError, match="덮어쓰기"):
+    assert problems_of(experiment, workspace) == ()
+
+
+def test_정책에_없는_덮어쓰기_경로는_막는다(tmp_path: Path) -> None:
+    experiment = _comparison_with({"analysis.sections.overview.effortt": "low"})
+    workspace = _workspace(tmp_path, cassettes=_with_cassette(tmp_path))
+    with pytest.raises(NotReadyError, match="effortt"):
+        require_ready(experiment, workspace)
+
+
+def test_정책_검증을_못_넘는_덮어쓰기는_막는다(tmp_path: Path) -> None:
+    experiment = _comparison_with({"analysis.sections.overview.effort": "huge"})
+    workspace = _workspace(tmp_path, cassettes=_with_cassette(tmp_path))
+    with pytest.raises(NotReadyError, match="검증"):
         require_ready(experiment, workspace)
 
 
