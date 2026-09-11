@@ -23,7 +23,7 @@
 |---|---|---|
 | `scripts/migrate_datasets.py` | (신규) | 원본을 표준 형식으로 옮기는 진입점. 원본 경로를 인자로 받고 카드·색인·샘플·store 를 낸다 |
 | `scripts/migration/ontology.py` | (신규) | frontmatter → `DatasetCard`, `curated/` → 색인, 텍스트가 추적된 외부 `raw/` → `store/` parquet |
-| `scripts/migration/notes.py` | (신규) | 회의록 markdown. 공통 층이 화자 접두를 읽고 시리즈별 어댑터가 참석자 명단만 찾는다 |
+| `scripts/migration/notes.py` | (신규) | 회의록 markdown. 화자 접두를 읽는 층과, 명단 모양 셋(표·괄호 약칭 목록·한 줄)을 차례로 보는 명단 찾기 하나 |
 | `scripts/migration/ami.py` | (신규) | NXT stand-off. 범위 참조를 푸는 자리 하나와 `words`·`segments`·`abstractive` 세 층 |
 | `benchmarks/datasets/validate.py` | (신규) | 카드와 실물의 일치. `size`·`visibility`·`json` 샘플의 존재 |
 | `benchmarks/experiment/overrides.py` | (신규) | 조건의 덮어쓰기를 배포 정책에 적용한 `Policies`. 없는 경로와 틀린 값은 `OverrideError` |
@@ -100,7 +100,10 @@
 
 ### 6. 회의록 공통 층과 시리즈 어댑터
 
-- 바꾸는 것: `scripts/migration/notes.py`, `tests/unit/scripts/test_migration.py`. 화자 접두를 읽는 공통 층과 참석자 명단을 찾는 어댑터 셋(표·줄·없음)
+- 바꾸는 것: `scripts/migration/notes.py`, `tests/unit/scripts/test_migration.py`. 화자 접두를 읽는 층과 참석자 명단을 찾는 층
+- **시리즈별 어댑터를 두지 않는다.** 명단 모양이 셋(표·괄호 약칭 목록·한 줄)이고 같은 시리즈 안에서도 해에 따라 바뀐다. 시리즈마다 짜면 한 시리즈 안의 모양 변화를 놓치므로 셋을 차례로 보는 것 하나로 둔다
+- 사람이 아닌 접두(`Presenter`·`Note`·`Action Item`·화상 회의 채팅)는 시리즈마다 60개 표본에서 센 접두에서 뽑은 목록으로 거른다
+- 빈 줄이 발화를 끝낸다. 화자 없는 다음 문단을 앞 화자에게 붙이지 않는다
 - 검증: `uv run pytest tests/unit/scripts/test_migration.py`. 시리즈마다 색인 한 건을 열어 화자 상태 건수가 표본 실측과 같은 자릿수인지 사람이 본다
 - 되돌리기: revert 하나
 - 주의: 명단을 **찾은 척하고 틀리게 찾는 것**은 검사가 못 잡는다. 그래서 사람이 한 건씩 본다
