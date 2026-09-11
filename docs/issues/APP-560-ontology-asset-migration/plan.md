@@ -24,6 +24,8 @@
 | `scripts/migrate_datasets.py` | (신규) | 원본을 표준 형식으로 옮기는 진입점. 원본 경로를 인자로 받고 카드·색인·샘플·store 를 낸다 |
 | `scripts/migration/ontology.py` | (신규) | frontmatter → `DatasetCard`, `curated/` → 색인, 텍스트가 추적된 외부 `raw/` → `store/` parquet |
 | `scripts/migration/notes.py` | (신규) | 회의록 markdown. 화자 접두를 읽는 층과, 명단 모양 셋(표·괄호 약칭 목록·한 줄)을 차례로 보는 명단 찾기 하나 |
+| `scripts/migration/notes_series.py` | (신규) | 회의록 시리즈 아홉의 고르기 규칙과 카드·색인·store |
+| `scripts/migration/catalog.py` | (신규) | 카드·색인을 파일로 쓰기. `ontology.py` 에서 옮김 |
 | `scripts/migration/ami.py` | (신규) | NXT stand-off. 범위 참조를 푸는 자리 하나와 `words`·`segments`·`abstractive` 세 층 |
 | `benchmarks/datasets/validate.py` | (신규) | 카드와 실물의 일치. `size`·`visibility`·`json` 샘플의 존재 |
 | `benchmarks/experiment/overrides.py` | (신규) | 조건의 덮어쓰기를 배포 정책에 적용한 `Policies`. 없는 경로와 틀린 값은 `OverrideError` |
@@ -110,8 +112,13 @@
 
 ### 7. 회의록 아홉의 카드와 색인
 
-- 바꾸는 것: `datasets/cards/*.yaml` 9개, `datasets/index/` 9개. `access: public`, `fetch` 는 clone URL 과 고정 커밋, `redistributable: false`(라이선스 미확인)
-- 검증: 검증기가 9개를 통과. 대화가 없는 시리즈 셋의 색인이 발화 0으로 서고 `EmptyDatasetError` 가 아니라 정상으로 끝난다
+- 바꾸는 것: `scripts/migration/notes_series.py`(신규), 카드·색인 쓰기를 `ontology.py` 에서 `scripts/migration/catalog.py` 로 옮김, `migrate_datasets.py` 에 `notes` 하위 명령, `datasets/cards/*.yaml` 9개, `datasets/index/` 9개, `store/` 세션(추적 안 함)
+- **회의로 세는 파일은 시리즈마다 폴더와 이름 규칙으로 고른다.** 안건·운영 문서·제안서 첨부가 섞여 있다. w3ctag 의 `raw-minutes/` 가 연도 폴더 minutes 와 같은 날짜를 담은 것은 뺀다 — 같은 회의가 두 번 들어가면 회의 간 연결이 틀리게 잡힌다. 정리본인 연도 폴더 쪽을 남긴다. 날짜는 파일 이름 형식이 넷이라(`2016-03-29`·`29-03-2016`·`MM-DD-주제`·`MM-장소/DD`) 넷을 다 읽어 맞춘다. 이름에 날짜가 없는 멜버른 대면 회의(`2016/01-mel/minutes-day1~3`)는 머리의 참석자 줄로 같은 회의임을 확인했다. 뺀 것은 8건이다 ethereum-pm 은 AllCoreDevs EL·CL 만 넣는다
+- 라이선스: openjs-cpc 는 MIT 라 `redistributable: true`, tc39-ecma402 는 Ecma IPR 정책이라 재배포 조건 미확인으로 거짓, 나머지는 라이선스 파일이 없어 거짓. `access` 는 전부 `public`, `fetch` 는 clone·고정 커밋·이 변환 명령
+- 색인 필드는 `utterance_count`·`named`·`labeled`·`speaker_state`·`roster_size`·`content_sha`. **`utterances` 로 부르면 검증기가 본문으로 본다**
+- 발화가 없는 회의록은 색인에만 있고 store 세션에는 없다(세션은 발화가 하나 이상). 카드 크기와 store 세션 수가 다를 수 있다
+- 대화가 사실상 없는 시리즈는 `tc39-proposals` 하나다. spec 은 셋이라 적었는데 첫 측정 정규식이 `* James:` 처럼 글머리표로 시작하는 화자를 못 잡았다 — 마감 때 spec 을 고친다
+- 검증: 검증기가 9개를 통과. `tc39-proposals` 가 발화 0 으로 선다. 회의록 한 시리즈가 `load_sessions` 로 복원된다. ontology 변환을 다시 돌려 `datasets/` 에 diff 가 없다(카드·색인 쓰기를 옮긴 것의 확인)
 - 되돌리기: revert 하나
 
 ### 8. AMI 범위 참조와 전사
