@@ -10,6 +10,7 @@
 
 import hashlib
 import re
+import shutil
 import subprocess
 from collections import Counter
 from collections.abc import Mapping
@@ -150,6 +151,9 @@ SERIES = (
 def migrate_notes(source: Path, *, out: Path) -> tuple[str, ...]:
     """`source` 에 받아 둔 시리즈를 옮기고 카드마다 검증기로 확인합니다.
 
+    다시 돌리면 그 시리즈의 store 를 지우고 새로 씁니다. 발화가 없어진 회의록의 옛 세션이
+    남으면 색인은 0 인데 로더가 옛 발화를 읽습니다.
+
     아홉을 다 요구하지 않습니다. 카드의 `fetch` 가 저장소 하나만 받으라고 안내하므로, 없는
     시리즈는 건너뛰고 그 카드와 색인은 건드리지 않습니다.
 
@@ -177,8 +181,10 @@ def migrate_notes(source: Path, *, out: Path) -> tuple[str, ...]:
         sessions = [
             _session(key, doc, card, series) for key, (_, doc) in docs.items() if doc.utterances
         ]
+        store = out / "store" / card.name
+        shutil.rmtree(store, ignore_errors=True)
         if sessions:
-            write_sessions(sessions, out / "store" / card.name)
+            write_sessions(sessions, store)
         require_matches(load_card(card.name, root=out), root=out)
         names.append(card.name)
     return tuple(names)

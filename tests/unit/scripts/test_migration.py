@@ -142,6 +142,11 @@ def test_화자가_아닌_접두는_앞_발화에_붙지_않는다() -> None:
     assert read_note(note).utterances[0].text == "시작하죠."
 
 
+def test_명단_접두는_발화가_아니다() -> None:
+    note = "Participants: Dan, Yves\n\nDan: 시작하죠.\n"
+    assert read_note(note).speaker_state == "NAMED"
+
+
 def test_이어진_줄은_같은_발화다() -> None:
     note = "Dan: 첫 줄입니다.\n둘째 줄입니다.\n"
     assert read_note(note).utterances[0].text == "첫 줄입니다. 둘째 줄입니다."
@@ -176,15 +181,28 @@ def _git(*args: str, cwd: Path | None = None) -> None:
     )
 
 
-def test_받아_둔_시리즈만_옮긴다(tmp_path: Path) -> None:
+def _openjs_note(tmp_path: Path, text: str) -> Path:
+    """openjs-cpc 시리즈 저장소 하나에 회의록 한 장을 커밋하고 원본 폴더를 돌려줍니다."""
     series = tmp_path / "source" / "openjs-foundation-cross-project-council"
-    (series / "meetings").mkdir(parents=True)
-    (series / "meetings" / "2020-01-01.md").write_text("Dan: 시작하죠.\n", encoding="utf-8")
-    _git("init", "-q", str(series))
+    (series / "meetings").mkdir(parents=True, exist_ok=True)
+    (series / "meetings" / "2020-01-01.md").write_text(text, encoding="utf-8")
+    if not (series / ".git").exists():
+        _git("init", "-q", str(series))
     _git("add", ".", cwd=series)
-    _git("commit", "-q", "-m", "x", cwd=series)
-    names = migrate_notes(tmp_path / "source", out=tmp_path / "datasets")
-    assert names == ("openjs-cpc-meetings-1",)
+    _git("commit", "-q", "--allow-empty", "-m", "x", cwd=series)
+    return tmp_path / "source"
+
+
+def test_받아_둔_시리즈만_옮긴다(tmp_path: Path) -> None:
+    source = _openjs_note(tmp_path, "Dan: 시작하죠.\n")
+    assert migrate_notes(source, out=tmp_path / "datasets") == ("openjs-cpc-meetings-1",)
+
+
+def test_다시_옮길_때_발화가_없어지면_옛_세션을_지운다(tmp_path: Path) -> None:
+    out = tmp_path / "datasets"
+    migrate_notes(_openjs_note(tmp_path, "Dan: 시작하죠.\n"), out=out)
+    migrate_notes(_openjs_note(tmp_path, "# 안건\n\n- 예산\n"), out=out)
+    assert not (out / "store" / "openjs-cpc-meetings-1" / "sessions.parquet").exists()
 
 
 _NITE = 'xmlns:nite="http://nite.sourceforge.net/"'

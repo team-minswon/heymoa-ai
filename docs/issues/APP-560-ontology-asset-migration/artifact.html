@@ -173,7 +173,7 @@
         <tr><td class="name">tc39-incubator-meetings-32</td><td>meeting</td><td class="num">32</td><td><span class="chip no">불가</span></td><td class="num">31 / 1,976</td><td class="dash">—</td></tr>
         <tr><td class="name">tc39-plenary-meetings-274</td><td>meeting</td><td class="num">274</td><td><span class="chip no">불가</span></td><td class="num">273 / 87,952</td><td class="dash">—</td></tr>
         <tr><td class="name">tc39-proposals-documents-9</td><td>document</td><td class="num">9</td><td><span class="chip no">불가</span></td><td class="dash">—</td><td class="dash">—</td></tr>
-        <tr><td class="name">w3ctag-meetings-534</td><td>meeting</td><td class="num">534</td><td><span class="chip no">불가</span></td><td class="num">521 / 55,088</td><td class="dash">—</td></tr>
+        <tr><td class="name">w3ctag-meetings-534</td><td>meeting</td><td class="num">534</td><td><span class="chip no">불가</span></td><td class="num">521 / 55,043</td><td class="dash">—</td></tr>
         <tr><td class="name">wasm-cg-meetings-808</td><td>meeting</td><td class="num">808</td><td><span class="chip no">불가</span></td><td class="num">661 / 33,470</td><td class="dash">—</td></tr>
         <tr class="group"><td colspan="6">AMI · 1</td></tr>
         <tr><td class="name">ami-meetings-171</td><td>meeting</td><td class="num">171</td><td><span class="chip yes">가능</span></td><td class="num">171 / 83,868</td><td class="dash">—</td></tr>
@@ -185,7 +185,7 @@
   <p class="note">회의록은 발화가 없는 문서가 색인에만 있고 store 세션에는 없어서 크기와 세션 수가 다릅니다.</p>
 
   <h2>회의록의 화자 상태</h2>
-  <p>화자를 추측해서 사람에게 맺지 않습니다. 참석자 명단에서 두 사람에게 걸리는 첫 이름은 버리고, 명단에 없는 화자는 적힌 그대로 둡니다. 문서마다의 건수가 색인에 있습니다.</p>
+  <p>화자를 추측해서 사람에게 맺지 않습니다. 참석자 명단에서 두 사람에게 걸리는 첫 이름은 버리고, 명단에 없는 화자는 적힌 그대로 둡니다. <code>Participants:</code> 처럼 명단을 여는 줄과 링크뿐인 줄은 발화로 세지 않습니다. 문서마다의 건수가 색인에 있습니다.</p>
   <div class="legend">
     <span style="--c: var(--named)">NAMED 명단의 사람에게 맺힘</span>
     <span style="--c: var(--labeled)">LABELED 표기는 있고 사람을 모름</span>
@@ -199,7 +199,7 @@
     <div class="bar-row"><span class="mono">tc39-incubator</span><div class="bar"><i class="n" style="width:43.8%"></i><i class="l" style="width:53.1%"></i><i class="x" style="width:3.1%"></i></div><span class="counts">14 · 17 · 1</span></div>
     <div class="bar-row"><span class="mono">tc39-plenary</span><div class="bar"><i class="n" style="width:2.2%"></i><i class="l" style="width:97.4%"></i><i class="x" style="width:0.4%"></i></div><span class="counts">6 · 267 · 1</span></div>
     <div class="bar-row"><span class="mono">tc39-proposals</span><div class="bar"><i class="x" style="width:100%"></i></div><span class="counts">0 · 0 · 9</span></div>
-    <div class="bar-row"><span class="mono">w3ctag</span><div class="bar"><i class="n" style="width:17.2%"></i><i class="l" style="width:80.3%"></i><i class="x" style="width:2.4%"></i></div><span class="counts">92 · 429 · 13</span></div>
+    <div class="bar-row"><span class="mono">w3ctag</span><div class="bar"><i class="n" style="width:17.4%"></i><i class="l" style="width:80.1%"></i><i class="x" style="width:2.4%"></i></div><span class="counts">93 · 428 · 13</span></div>
     <div class="bar-row"><span class="mono">wasm-cg</span><div class="bar"><i class="n" style="width:0.1%"></i><i class="l" style="width:81.7%"></i><i class="x" style="width:18.2%"></i></div><span class="counts">1 · 660 · 147</span></div>
   </div>
   <p class="note">문서 수 기준입니다. 하나라도 못 맺은 발화가 있으면 그 문서는 LABELED 입니다. AMI 는 채널 문자(A~D)라 전부 LABELED 입니다.</p>
@@ -217,13 +217,15 @@
       <tbody>
         <tr><td>정책에 없는 경로 <code>…overview.effortt</code></td><td>띄우기 전에 막히고 경로를 댑니다. 정책 모델이 모르는 키를 조용히 버리므로 경로부터 봅니다</td></tr>
         <tr><td>제품 검증을 못 넘는 값 <code>effort: huge</code></td><td>원래 모델 클래스로 다시 검증해 띄우기 전에 막힙니다</td></tr>
-        <tr><td>조건 여럿에 틀린 덮어쓰기</td><td>조건마다 전부 보고합니다</td></tr>
+        <tr><td>객체를 통째로 덮어쓰는 값 <code>analysis.limits: {…}</code></td><td>거부합니다. 객체 안의 오타 키도 조용히 사라지므로 안의 값마다 경로를 적습니다</td></tr>
+        <tr><td>이름이 같은 조건 둘</td><td>정의를 읽을 때 거부합니다. 뒤 조건의 정책이 앞 조건을 덮어쓰기 때문입니다</td></tr>
+        <tr><td>조건 여럿에 틀린 덮어쓰기</td><td>조건마다 전부 보고합니다. 기준 정책은 실행이 주입할 정책입니다</td></tr>
         <tr><td>실행 기록</td><td>조건마다 실제로 주입한 <code>policy_hashes</code> 와 <code>prompt_hashes</code>. 덮어쓰기가 없는 조건의 정책 지문은 배포 정책과 같습니다</td></tr>
       </tbody>
     </table>
   </div>
 
-  <h2>tester 가 찾아 고친 결함</h2>
+  <h2>tester 와 교차 리뷰가 찾아 고친 결함</h2>
   <div class="scroll">
     <table>
       <thead><tr><th>결함</th><th>실제 데이터에서</th></tr></thead>
@@ -233,6 +235,13 @@
         <tr><td><code>José:</code>·<code>Dan (Google):</code> 를 못 읽어 앞 사람 말에 붙음</td><td>시리즈마다 수십 건 이하</td></tr>
         <tr><td>jsonl 을 옮길 때 첫 줄에 없는 필드를 버림</td><td>ontology jsonl 36개 중 0개. 다시 이관해도 store 지문이 같음</td></tr>
         <tr><td>qrels 파일이 둘이면 마지막 것만 남음</td><td>세 데이터셋 모두 1개. 둘 이상이면 멈추게 함</td></tr>
+        <tr><td>Codex 1회차 · 사전 검사가 주입한 정책이 아니라 배포 정책으로 덮어쓰기를 봄</td><td>주입한 정책에만 있는 프롬프트를 덮어쓰면 유효한데도 막힘</td></tr>
+        <tr><td>Codex 1회차 · 객체 값 안의 오타 키가 사라짐</td><td><code>retryy: 9</code> 가 통과하고 정책 지문이 배포와 같았음</td></tr>
+        <tr><td>Codex 1회차 · 카드 안내대로 시리즈 하나만 받으면 <code>notes</code> 가 멈춤</td><td>받아 둔 시리즈만 옮김</td></tr>
+        <tr><td>Codex 1회차 · 회의 없는 AMI 원본이 <code>ami-meetings-0</code> 카드를 만들고 성공</td><td>쓰기 전에 멈춤</td></tr>
+        <tr><td>Codex 2회차 · 이름이 같은 조건 둘이면 기준선이 후보 정책으로 돔</td><td>정의 단계에서 거부</td></tr>
+        <tr><td>Codex 2회차 · <code>Participants:</code> 명단 줄이 발화로 들어감</td><td>w3ctag 29건. 고친 뒤 NAMED 92 → 93</td></tr>
+        <tr><td>Codex 2회차 · 다시 이관해 발화가 없어지면 옛 세션이 남음</td><td>시리즈마다 store 를 지우고 새로 씀</td></tr>
       </tbody>
     </table>
   </div>
@@ -247,7 +256,7 @@
     <li><span class="v pass">통과</span><span>본문이 없는 기계에서 샘플로 물러서고 <code>dataset_origin</code> 이 가릅니다<small><code>test_본문이_없으면_샘플에서_읽는다</code></small></span></li>
     <li><span class="v pass">통과</span><span><code>NUMBERS.md</code> 철회표의 회차 17개 링크가 전부 아카이브 안의 파일로 풀립니다</span></li>
     <li><span class="v part">조건</span><span>AMI 발화의 끝 시각은 세그먼트의 실제 값이지만, <code>restore.to_transcript</code> 가 채널이 겹친 발화의 끝을 밉니다(발화의 약 37%). 시각·겹침을 재는 실험은 이 경로로 못 합니다</span></li>
-    <li><span class="v pass">통과</span><span>검사 넷: ruff · format · mypy 639 파일 · import 계약 11 통과. pytest 2,626 통과, <code>test_contract.py</code> 2 실패는 이 브랜치 전부터(dev 에서도 실패)</span></li>
+    <li><span class="v pass">통과</span><span>검사 넷: ruff · format · mypy 639 파일 · import 계약 11 통과. pytest 2,633 통과, <code>test_contract.py</code> 2 실패는 이 브랜치 전부터(dev 에서도 실패)</span></li>
   </ul>
 
   <h2>아직 없는 것</h2>

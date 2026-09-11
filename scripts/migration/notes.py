@@ -34,12 +34,11 @@ _SPEAKER = re.compile(
 _LINK_ONLY = re.compile(r"^(?:[<(\[]*(?:https?://\S+|\[[^\]]*\]\(https?://[^)]*\))[>)\]]*[\s,]*)+$")
 """값이 링크뿐인 줄입니다. `Recording: https://…` 처럼 회의 안내의 항목이지 발화가 아닙니다."""
 
-_ROSTER_HEADING = re.compile(
-    r"^\s*#+\s*[*_]*(attendees?|present|participants|guests)\b[*_]*\s*:?[*_]*\s*$", re.I
-)
-_ROSTER_LABEL = re.compile(
-    r"^\s*[*_]*(attendees?|present|participants|guests)\b[*_]*\s*:[*_]*\s*(.*)$", re.I
-)
+_ROSTER_WORDS = r"(attendees?|present|participants?|guests?)"
+"""명단을 여는 말입니다. 명단을 찾는 데 쓰고, 같은 말이 화자 자리에 오면 발화가 아닙니다."""
+
+_ROSTER_HEADING = re.compile(rf"^\s*#+\s*[*_]*{_ROSTER_WORDS}\b[*_]*\s*:?[*_]*\s*$", re.I)
+_ROSTER_LABEL = re.compile(rf"^\s*[*_]*{_ROSTER_WORDS}\b[*_]*\s*:[*_]*\s*(.*)$", re.I)
 _ABBREVIATION = re.compile(r"\(([A-Z]{1,5})\)")
 _HANDLE = re.compile(r"@([\w-]+)")
 _BULLET = re.compile(r"^\s*[-*]\s+(.*)$")
@@ -52,17 +51,13 @@ _NOT_SPEAKERS = frozenset(
         "agenda",
         "ai",
         "all",
-        "attendee",
-        "attendees",
         "conclusion",
         "date",
         "doc",
-        "guests",
         "location",
         "minutes",
         "note",
         "notes",
-        "present",
         "presenter",
         "proposal",
         "q",
@@ -76,7 +71,8 @@ _NOT_SPEAKERS = frozenset(
         "where",
     }
 )
-"""화자 자리에 오지만 사람이 아닌 접두입니다. 시리즈마다 60개 표본에서 센 접두에서 뽑았고,
+"""화자 자리에 오지만 사람이 아닌 접두입니다. 명단 접두(`Attendees`·`Participants` 등)는 여기가
+아니라 `_ROSTER_WORDS` 가 가립니다. 시리즈마다 60개 표본에서 센 접두에서 뽑았고,
 `date`·`doc`·`location`·`minutes`·`proposal`·`time`·`when`·`where` 는 이관한 store 의 화자
 빈도에서 더했습니다.
 
@@ -153,7 +149,11 @@ def _turns(lines: list[str]) -> Iterator[tuple[str, list[str]]]:
 
 def _is_speaker(label: str) -> bool:
     lowered = label.strip().lower()
-    return lowered not in _NOT_SPEAKERS and not lowered.startswith("from ")
+    return (
+        lowered not in _NOT_SPEAKERS
+        and not lowered.startswith("from ")
+        and not re.fullmatch(_ROSTER_WORDS, lowered)
+    )
 
 
 def _roster(lines: list[str]) -> dict[str, str]:
