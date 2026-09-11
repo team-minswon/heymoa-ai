@@ -1,8 +1,8 @@
 """heymoa-ontology 데이터셋을 표준 카드와 색인으로 옮깁니다.
 
 **`curated/` 에는 본문 텍스트가 없고 구조만 있습니다.** 그래서 카드와 색인은 본문 없이
-만들어집니다. `store/` 는 외부 공개 데이터 중 ontology `raw/` 에 텍스트가 추적된 넷만 만듭니다 —
-운영 DB 에서 뽑은 것은 본문을 받는 길을 정하지 않았습니다.
+만들어집니다. `store/` 에는 원본에 있는 것을 전부 씁니다 — `raw/` 는 이 기계에 있을 때만 오고,
+운영 DB 에서 뽑은 원본은 ontology git 에 없습니다. 카드의 받는 길은 그와 별개로 미정입니다.
 
 원본 frontmatter 의 필드가 어디로 가는지입니다.
 
@@ -21,6 +21,7 @@ ontology 의 `source` 를 출처로 안 쓰는 이유는 `server-items-*` 에서
 
 import hashlib
 import json
+import shutil
 from collections import defaultdict
 from collections.abc import Callable, Mapping
 from pathlib import Path
@@ -32,7 +33,7 @@ from benchmarks.datasets.card import Access, DatasetCard, Format, Visibility, lo
 from benchmarks.datasets.loading import TranscriptSession
 from benchmarks.datasets.validate import require_matches
 from scripts.migration.catalog import write_card, write_index
-from scripts.migration.store import write_rows, write_sessions
+from scripts.migration.store import write_qrels, write_rows, write_sessions
 
 __all__ = ["migrate"]
 
@@ -210,39 +211,67 @@ def _index_row(unit_id: str, rows: list[dict[str, object]]) -> dict[str, object]
 
 
 def _write_store(folder: Path, card: DatasetCard, meta: Mapping[str, object], out: Path) -> None:
-    """ontology `raw/` 에 텍스트가 추적된 외부 데이터의 본문을 씁니다. 나머지는 건너뜁니다."""
-    if card.name not in _TEXT_IN_ONTOLOGY:
-        return
+    """원본에 있는 것을 전부 `store/<이름>/` 에 씁니다.
+
+    `curated/`·`raw/` 는 모양 그대로 parquet 으로, qrels 는 `qrels.parquet` 으로 옮기고, 발화
+    텍스트가 있으면 `load_sessions` 가 읽는 세션 모양으로도 씁니다.
+
+    다시 돌리면 그 데이터셋의 store 를 지우고 새로 씁니다. 옛 배치의 파일이 남아 섞이면 무엇을
+    읽었는지 모르게 됩니다.
+    """
     store = out / "store" / card.name
-    raw = folder / "raw"
-    if card.unit == "session":
-        write_sessions(_sessions_from_raw(raw / "utterances.parquet", card, meta), store)
-        return
-    for source in sorted(raw.iterdir()):
-        write_rows(source, store)
+    shutil.rmtree(store, ignore_errors=True)
+    for part in ("curated", "raw"):
+        for source in sorted((folder / part).glob("*")):
+            if source.suffix in {".parquet", ".jsonl"}:
+                write_rows(source, store / part)
+    for qrels in sorted((folder / "qrels").glob("*.qrels")):
+        write_qrels(qrels, store)
+    sessions = _sessions_from_raw(folder / "raw", card, meta)
+    if sessions:
+        write_sessions(sessions, store)
 
 
 def _sessions_from_raw(
-    path: Path, card: DatasetCard, meta: Mapping[str, object]
+    raw: Path, card: DatasetCard, meta: Mapping[str, object]
 ) -> tuple[TranscriptSession, ...]:
-    """ontology 발화 줄을 세션으로 묶습니다.
+    """원본 발화를 세션으로 묶습니다. 발화 텍스트가 없으면 빈 튜플입니다.
 
-    원본에 시각이 없어 `finalized_after_ms` 는 0 입니다. `restore.to_transcript` 는 이 값을 순서에만
-    쓰고 지속 시간을 재지 않습니다. 화자가 있으면 이름인지 모르므로 `LABELED` 이지 `NAMED` 가
-    아닙니다.
+    원본마다 키가 다릅니다 — 세션은 `session` 이나 `session_id`, 순서는 `line_no` 나 `sequence`
+    입니다. 원본에 끝 시각(`ended_at_ms`)이 있으면 그것을 쓰고 없으면 0 입니다. 화자가 있어도
+    이름인지 모르므로 `LABELED` 이지 `NAMED` 가 아닙니다.
     """
+    nested = raw / "sessions.jsonl"
+    if nested.is_file():
+        return tuple(
+            _session_of(str(row["session"]), _nested_lines(row), card, meta)
+            for row in _rows(nested)
+        )
+    flat = raw / "utterances.parquet"
+    if not flat.is_file():
+        return ()
     grouped: defaultdict[str, list[dict[str, object]]] = defaultdict(list)
-    for row in _rows(path):
-        grouped[str(row["session"])].append(row)
+    for row in _rows(flat):
+        if row.get("text"):
+            grouped[str(row.get("session_id") or row.get("session"))].append(row)
     return tuple(
         _session_of(session_id, grouped[session_id], card, meta) for session_id in sorted(grouped)
+    )
+
+
+def _nested_lines(row: Mapping[str, object]) -> list[dict[str, object]]:
+    lines = row.get("utterances")
+    return (
+        [line for line in lines if isinstance(line, dict) and line.get("text")]
+        if isinstance(lines, list)
+        else []
     )
 
 
 def _session_of(
     session_id: str, rows: list[dict[str, object]], card: DatasetCard, meta: Mapping[str, object]
 ) -> TranscriptSession:
-    ordered = sorted(rows, key=lambda row: int(str(row["line_no"])))
+    ordered = sorted(rows, key=lambda row: int(str(row.get("line_no", row.get("sequence")))))
     return TranscriptSession.model_validate(
         {
             "session_id": session_id,
@@ -255,9 +284,15 @@ def _session_of(
                     "sequence": sequence,
                     "speaker": row.get("speaker") or None,
                     "text": row["text"],
-                    "finalized_after_ms": 0,
+                    "finalized_after_ms": _ended_at(row),
                 }
                 for sequence, row in enumerate(ordered, start=1)
             ],
         }
     )
+
+
+def _ended_at(row: Mapping[str, object]) -> int:
+    """원본의 끝 시각입니다. 없으면 0 이고, 순서에만 쓰입니다."""
+    value = row.get("ended_at_ms", row.get("finalized_after_ms"))
+    return max(int(str(value)), 0) if value is not None else 0

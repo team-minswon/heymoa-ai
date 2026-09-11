@@ -17,7 +17,7 @@ import pyarrow.parquet as parquet
 
 from benchmarks.datasets.loading import TranscriptSession
 
-__all__ = ["write_rows", "write_sessions"]
+__all__ = ["write_qrels", "write_rows", "write_sessions"]
 
 
 def write_sessions(sessions: Sequence[TranscriptSession], folder: Path) -> None:
@@ -51,4 +51,32 @@ def write_rows(source: Path, folder: Path) -> Path:
         parquet.write_table(pa.Table.from_pylist(rows), target)
     else:
         raise ValueError(f"옮길 수 없는 형식입니다: {source}")
+    return target
+
+
+def write_qrels(source: Path, folder: Path) -> Path:
+    """TREC qrels(`질의 반복 문서 관련도`)를 `qrels.parquet` 으로 옮깁니다.
+
+    Raises:
+        ValueError: 네 칸이 아닌 줄이 있거나 관련도가 정수가 아닙니다.
+    """
+    folder.mkdir(parents=True, exist_ok=True)
+    rows = []
+    for number, line in enumerate(source.read_text(encoding="utf-8").splitlines(), start=1):
+        if not line.strip():
+            continue
+        cells = line.split()
+        if len(cells) != 4:
+            raise ValueError(f"{source}:{number}: qrels 는 네 칸입니다 — {len(cells)} 칸")
+        query_id, iteration, doc_id, relevance = cells
+        rows.append(
+            {
+                "query_id": query_id,
+                "iteration": iteration,
+                "doc_id": doc_id,
+                "relevance": int(relevance),
+            }
+        )
+    target = folder / "qrels.parquet"
+    parquet.write_table(pa.Table.from_pylist(rows), target)
     return target

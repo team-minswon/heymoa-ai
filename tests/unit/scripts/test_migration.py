@@ -1,9 +1,10 @@
 from pathlib import Path
 
 import pyarrow.parquet as parquet
+import pytest
 from scripts.migration.ami import read_meeting, read_summary
 from scripts.migration.notes import read_note
-from scripts.migration.store import write_rows, write_sessions
+from scripts.migration.store import write_qrels, write_rows, write_sessions
 
 from benchmarks.datasets.card import DatasetCard
 from benchmarks.datasets.loading import Origin, TranscriptSession, load_sessions
@@ -225,3 +226,20 @@ def test_요약의_절마다_문장을_읽는다(tmp_path: Path) -> None:
 def test_요약이_없는_회의는_None_이다(tmp_path: Path) -> None:
     (tmp_path / "abstractive").mkdir()
     assert read_summary(tmp_path, "M1") is None
+
+
+def test_qrels_를_네_칸_그대로_parquet_으로_옮긴다(tmp_path: Path) -> None:
+    source = tmp_path / "x.qrels"
+    source.write_text("q1 0 d1 1\nq1 0 d2 0\n", encoding="utf-8")
+    target = write_qrels(source, tmp_path / "store")
+    assert parquet.read_table(target).to_pylist() == [
+        {"query_id": "q1", "iteration": "0", "doc_id": "d1", "relevance": 1},
+        {"query_id": "q1", "iteration": "0", "doc_id": "d2", "relevance": 0},
+    ]
+
+
+def test_네_칸이_아닌_qrels_줄은_거부한다(tmp_path: Path) -> None:
+    source = tmp_path / "x.qrels"
+    source.write_text("q1 d1 1\n", encoding="utf-8")
+    with pytest.raises(ValueError, match="네 칸"):
+        write_qrels(source, tmp_path / "store")
