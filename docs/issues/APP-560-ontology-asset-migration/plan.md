@@ -38,7 +38,7 @@
 | `datasets/index/*/*.jsonl` | 합성 하나 | 스물일곱. 회의록·AMI 는 화자 상태별 건수를 든다 |
 | `datasets/samples/*/*.json` | 합성 둘 | 재배포되는 데이터셋만. 막힌 것은 만들지 않는다 — 샘플은 커밋된다 |
 | `datasets/README.md` | 규격. 전사와 프롬프트 둘이 원천이라 적음 | 회의록과 NXT 를 원천에 더하고, 커밋 여부를 `redistributable` 과 `fetch` 둘로 가르는 규칙을 적는다 |
-| `docs/archive/ontology/` | (신규) | `experiments/` · `NUMBERS.md` · `REGULATIONS.md` · `MAPPING.md` 를 형식 그대로 |
+| `docs/archive/ontology/` | (신규) | 본문 없는 실험 보고서·설정·확정 수치·규정·옛 경로 대응표와 철회표가 가리키는 legacy 보고서. 형식 그대로. 뺀 것은 README 가 든다 |
 | `docs/README.md` | 문서 색인 | 아카이브 한 줄 |
 | `tests/unit/benchmarks/datasets/test_validate.py` | (신규) | 검증기가 어긋난 카드를 잡는지 |
 | `tests/unit/scripts/test_migration.py` | (신규) | 파서 셋의 경계 — 명단 없음, 범위 참조 미해결, 화자 표기 없음 |
@@ -140,8 +140,12 @@
 
 ### 10. 과거 회차 아카이브
 
-- 바꾸는 것: `docs/archive/ontology/` 에 `experiments/`·`NUMBERS.md`·`REGULATIONS.md`·`MAPPING.md`, `docs/README.md` 색인 한 줄
-- 검증: `NUMBERS.md` 철회표의 수마다 그것이 가리키는 회차 폴더가 아카이브 안에 있는지 확인한다. 없는 것이 있으면 그 사실을 표 옆에 적는다
+- 바꾸는 것: `docs/archive/ontology/` 에 `experiments/`·`NUMBERS.md`·`REGULATIONS.md`·`MAPPING.md`·`legacy-experiments/`·`README.md`, `docs/README.md` 색인 한 줄
+- **`experiments/` 를 폴더째 옮기지 않는다.** 추적 파일 113 중 55 에 운영 회의 발화나 재배포가 막힌 외부 본문이 들어 있다(`artifacts/*.jsonl`·`samples/`·재생 기록·전사 대조 페이지). 커밋하면 이력에서 지워도 남는다. 본문을 담는 필드에 긴 문자열이 있거나 데이터 파일에 긴 한국어 문장이 20개를 넘으면 뺀다. 뺀 목록은 아카이브 README 가 든다
+- 남은 보고서와 확정 수치·규정 문서의 한국어 조각을 실제 회의 전사와 대조해 일치 0건을 확인한다. 대조 기준에 없는 원본(`meetings-sessions-88` 전체·운영 DB 명제 내용·AI Hub)이 있다는 한계를 README 에 적는다
+- 실험 코드 `code/*.py` 는 옮기지 않는다. ruff 에 제외 설정이 없어 `ruff check .` 가 옛 코드를 검사한다. 원본에 그대로 있다
+- **철회표가 가리키는 v43~v60 은 `legacy/work/experiments/` 에 있다.** PRD 가 `legacy/` 를 뺐지만 이 열둘은 회차마다 본문 없는 보고서 한 장(3~7KB)이라 `legacy-experiments/` 로 옮긴다. 그래야 철회표의 수마다 회차 기록이 아카이브에 있다
+- 검증: 철회표가 가리키는 회차 17개 전부가 아카이브에 있다. 옮긴 파일에 본문 필드가 없고 실제 발화 대조가 0건이다. `ruff check .` 가 통과한다
 - 되돌리기: revert 하나
 
 ### 11. 규격 문서
