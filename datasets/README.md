@@ -133,6 +133,10 @@ datasets/
 세션 본문은 `load_sessions` 가 읽는 `sessions.parquet`·`utterances.parquet` 두 파일입니다. 열
 이름은 `TranscriptSession` 을 덤프한 것이라 따로 적지 않습니다.
 
+**ontology 에서 옮긴 세션의 `sequence` 는 원본 번호 그대로입니다.** qrels 와 라벨이 그 번호로
+발화를 가리킵니다. 원본 세션이 발췌라 1 에서 시작하지 않을 수 있고, 빈 발화를 뺀 자리는 번호가
+빕니다. 회의록과 AMI 는 원본에 번호가 없어 1 부터 매깁니다.
+
 ## 시각
 
 **회의록과 MeetingBank 에는 시각이 없어 `finalized_after_ms` 가 0 입니다.** 순서만 갖습니다.
