@@ -26,7 +26,7 @@
 | `scripts/migration/notes.py` | (신규) | 회의록 markdown. 화자 접두를 읽는 층과, 명단 모양 셋(표·괄호 약칭 목록·한 줄)을 차례로 보는 명단 찾기 하나 |
 | `scripts/migration/notes_series.py` | (신규) | 회의록 시리즈 아홉의 고르기 규칙과 카드·색인·store |
 | `scripts/migration/catalog.py` | (신규) | 카드·색인을 파일로 쓰기. `ontology.py` 에서 옮김 |
-| `scripts/migration/ami.py` | (신규) | NXT stand-off. 범위 참조를 푸는 자리 하나와 `words`·`segments`·`abstractive` 세 층 |
+| `scripts/migration/ami.py` | (신규) | NXT stand-off. 범위 참조를 푸는 자리 하나, `words`·`segments` 발화, `abstractive` 요약, 카드·색인·store |
 | `benchmarks/datasets/validate.py` | (신규) | 카드와 실물의 일치. `size`·`visibility`·`json` 샘플의 존재 |
 | `benchmarks/experiment/overrides.py` | (신규) | 조건의 덮어쓰기를 배포 정책에 적용한 `Policies`. 없는 경로와 틀린 값은 `OverrideError` |
 | `benchmarks/experiment/preflight.py` | 덮어쓰기가 있는 비교를 막는다 | 조건마다 덮어쓰기를 적용해 보고 실패하면 막는다 |
@@ -131,8 +131,11 @@
 
 ### 9. AMI 참조 항목과 카드
 
-- 바꾸는 것: `scripts/migration/ami.py` 에 `abstractive` 층, `datasets/cards/ami-meetings-171.yaml`, 색인
-- 검증: `abstract`·`actions`·`decisions` 세 절이 색인에 있고 **범위 참조가 안 풀린 항목이 0건**이다. 검증기가 카드를 통과
+- 바꾸는 것: `scripts/migration/ami.py` 에 요약 읽기와 카드·색인·store, `migrate_datasets.py` 에 `ami` 하위 명령, `datasets/cards/ami-meetings-171.yaml`, 색인
+- **요약이 있는 회의는 171 중 142 다.** 29 회의는 요약이 없고 색인의 `has_summary` 가 가른다. 절은 `abstract`·`actions`·`decisions`·`problems` 넷이고 넷 다 싣는다 — `problems` 는 우리 분석에 대응하는 섹션이 없다
+- **요약 문장은 글자를 직접 담고 본문을 범위로 가리키지 않는다.** 그래서 "안 풀린 참조 0건" 은 이 층에 해당하지 않는다. 참조 풀기는 순서 8 에서 words·segments 로 끝났다. 요약 문장과 근거 발화의 연결은 `extractive` 층이라 이 이슈는 읽지 않는다
+- CC BY 4.0 이라 `visibility: full` 이고 색인에 요약 글자를 싣는다. 카드의 `source` 가 출처를 밝힌다. 풀지 못한 범위 참조가 있으면 변환이 멈춘다
+- 검증: 검증기가 카드를 통과. 요약이 있는 회의 142·없는 29, 절별 문장 1,199·306·694·450. `load_sessions` 가 171 세션을 본문에서 읽고 `complete` 가 참
 - 되돌리기: revert 하나
 
 ### 10. 과거 회차 아카이브
