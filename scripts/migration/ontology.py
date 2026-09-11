@@ -1,7 +1,8 @@
 """heymoa-ontology 데이터셋을 표준 카드와 색인으로 옮깁니다.
 
 **`curated/` 에는 본문 텍스트가 없고 구조만 있습니다.** 그래서 카드와 색인은 본문 없이
-만들어지고, `store/` 는 이 모듈이 만들지 않습니다.
+만들어집니다. `store/` 는 외부 공개 데이터 중 ontology `raw/` 에 텍스트가 추적된 넷만 만듭니다 —
+운영 DB 에서 뽑은 것은 본문을 받는 길을 정하지 않았습니다.
 
 원본 frontmatter 의 필드가 어디로 가는지입니다.
 
@@ -28,7 +29,9 @@ import pyarrow.parquet as parquet
 import yaml
 
 from benchmarks.datasets.card import Access, DatasetCard, Format, Visibility, load_card
+from benchmarks.datasets.loading import TranscriptSession
 from benchmarks.datasets.validate import index_path, require_matches
+from scripts.migration.store import write_rows, write_sessions
 
 __all__ = ["migrate"]
 
@@ -78,6 +81,7 @@ def migrate(source: Path, *, out: Path) -> tuple[str, ...]:
         card = _card(meta)
         _write_card(card, out)
         _write_index(card, _index_rows(folder, card), out)
+        _write_store(folder, card, meta, out)
         require_matches(load_card(card.name, root=out), root=out)
         names.append(card.name)
     return tuple(names)
@@ -202,6 +206,60 @@ def _index_row(unit_id: str, rows: list[dict[str, object]]) -> dict[str, object]
     ):
         digest.update(row.encode())
     return {"unit_id": unit_id, "rows": len(rows), "content_sha": digest.hexdigest()}
+
+
+def _write_store(folder: Path, card: DatasetCard, meta: Mapping[str, object], out: Path) -> None:
+    """ontology `raw/` 에 텍스트가 추적된 외부 데이터의 본문을 씁니다. 나머지는 건너뜁니다."""
+    if card.name not in _TEXT_IN_ONTOLOGY:
+        return
+    store = out / "store" / card.name
+    raw = folder / "raw"
+    if card.unit == "session":
+        write_sessions(_sessions_from_raw(raw / "utterances.parquet", card, meta), store)
+        return
+    for source in sorted(raw.iterdir()):
+        write_rows(source, store)
+
+
+def _sessions_from_raw(
+    path: Path, card: DatasetCard, meta: Mapping[str, object]
+) -> tuple[TranscriptSession, ...]:
+    """ontology 발화 줄을 세션으로 묶습니다.
+
+    원본에 시각이 없어 `finalized_after_ms` 는 0 입니다. `restore.to_transcript` 는 이 값을 순서에만
+    쓰고 지속 시간을 재지 않습니다. 화자가 있으면 이름인지 모르므로 `LABELED` 이지 `NAMED` 가
+    아닙니다.
+    """
+    grouped: defaultdict[str, list[dict[str, object]]] = defaultdict(list)
+    for row in _rows(path):
+        grouped[str(row["session"])].append(row)
+    return tuple(
+        _session_of(session_id, grouped[session_id], card, meta) for session_id in sorted(grouped)
+    )
+
+
+def _session_of(
+    session_id: str, rows: list[dict[str, object]], card: DatasetCard, meta: Mapping[str, object]
+) -> TranscriptSession:
+    ordered = sorted(rows, key=lambda row: int(str(row["line_no"])))
+    return TranscriptSession.model_validate(
+        {
+            "session_id": session_id,
+            "dataset": card.name,
+            "meeting_type": str(meta["register"]),
+            "speaker_state": "LABELED" if any(row.get("speaker") for row in ordered) else "NONE",
+            "participants": [],
+            "utterances": [
+                {
+                    "sequence": sequence,
+                    "speaker": row.get("speaker") or None,
+                    "text": row["text"],
+                    "finalized_after_ms": 0,
+                }
+                for sequence, row in enumerate(ordered, start=1)
+            ],
+        }
+    )
 
 
 def _write_card(card: DatasetCard, out: Path) -> None:
