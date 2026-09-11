@@ -1,6 +1,7 @@
 from pathlib import Path
 
 import pyarrow.parquet as parquet
+from scripts.migration.ami import read_meeting
 from scripts.migration.notes import read_note
 from scripts.migration.store import write_rows, write_sessions
 
@@ -128,3 +129,75 @@ def test_대화가_없으면_NONE_이다() -> None:
 def test_첫_이름이_겹치면_맺지_않는다() -> None:
     note = "## Present\n* Michael Dawson\n* Michael Ficarra\n\nMichael: 반대합니다.\n"
     assert read_note(note).utterances[0].speaker == "Michael"
+
+
+_NITE = 'xmlns:nite="http://nite.sourceforge.net/"'
+
+
+def _ami(tmp_path: Path, channels: dict[str, tuple[str, list[tuple[float, float, str]]]]) -> Path:
+    """채널마다 (단어 XML 본문, [(시작, 끝, href)]) 로 작은 코퍼스를 씁니다."""
+    (tmp_path / "words").mkdir()
+    (tmp_path / "segments").mkdir()
+    for channel, (words, segments) in channels.items():
+        (tmp_path / "words" / f"M1.{channel}.words.xml").write_text(
+            f"<nite:root {_NITE}>{words}</nite:root>", encoding="utf-8"
+        )
+        body = "".join(
+            f'<segment nite:id="s{index}" transcriber_start="{start}" transcriber_end="{end}">'
+            f'<nite:child href="{href}"/></segment>'
+            for index, (start, end, href) in enumerate(segments)
+        )
+        (tmp_path / "segments" / f"M1.{channel}.segments.xml").write_text(
+            f"<nite:root {_NITE}>{body}</nite:root>", encoding="utf-8"
+        )
+    return tmp_path
+
+
+_WORDS_A = (
+    '<w nite:id="a0" starttime="1.0" endtime="1.2">Okay</w>'
+    '<w nite:id="a1" starttime="1.2" endtime="1.2" punc="true">.</w>'
+    '<vocalsound nite:id="a2" type="laugh"/>'
+    '<w nite:id="a3" starttime="2.0" endtime="2.3">Next</w>'
+)
+
+
+def test_범위_참조가_가리키는_단어를_읽는다(tmp_path: Path) -> None:
+    corpus = _ami(tmp_path, {"A": (_WORDS_A, [(1.0, 2.3, "M1.A.words.xml#id(a0)..id(a3)")])})
+    assert read_meeting(corpus, "M1").utterances[0].text == "Okay. Next"
+
+
+def test_단일_참조도_읽는다(tmp_path: Path) -> None:
+    corpus = _ami(tmp_path, {"A": (_WORDS_A, [(2.0, 2.3, "M1.A.words.xml#id(a3)")])})
+    assert read_meeting(corpus, "M1").utterances[0].text == "Next"
+
+
+def test_소리만_있는_세그먼트는_발화가_아니다(tmp_path: Path) -> None:
+    corpus = _ami(tmp_path, {"A": (_WORDS_A, [(1.5, 1.6, "M1.A.words.xml#id(a2)")])})
+    assert read_meeting(corpus, "M1").utterances == ()
+
+
+def test_발화_시각은_세그먼트의_끝_시각이다(tmp_path: Path) -> None:
+    corpus = _ami(tmp_path, {"A": (_WORDS_A, [(1.0, 2.345, "M1.A.words.xml#id(a0)..id(a3)")])})
+    assert read_meeting(corpus, "M1").utterances[0].finalized_after_ms == 2345
+
+
+def test_채널을_가로질러_시작_시각순으로_번호를_붙인다(tmp_path: Path) -> None:
+    words_b = '<w nite:id="b0" starttime="0.5" endtime="0.9">Hello</w>'
+    corpus = _ami(
+        tmp_path,
+        {
+            "A": (_WORDS_A, [(1.0, 1.2, "M1.A.words.xml#id(a0)..id(a1)")]),
+            "B": (words_b, [(0.5, 0.9, "M1.B.words.xml#id(b0)")]),
+        },
+    )
+    assert [line.speaker for line in read_meeting(corpus, "M1").utterances] == ["B", "A"]
+
+
+def test_없는_id_를_가리키면_풀지_못한_참조로_센다(tmp_path: Path) -> None:
+    corpus = _ami(tmp_path, {"A": (_WORDS_A, [(1.0, 2.0, "M1.A.words.xml#id(a0)..id(zz)")])})
+    assert read_meeting(corpus, "M1").unresolved == 1
+
+
+def test_없는_파일을_가리키면_풀지_못한_참조로_센다(tmp_path: Path) -> None:
+    corpus = _ami(tmp_path, {"A": (_WORDS_A, [(1.0, 2.0, "M1.Z.words.xml#id(a0)")])})
+    assert read_meeting(corpus, "M1").unresolved == 1
