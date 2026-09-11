@@ -4,7 +4,7 @@ from typing import Any
 import pytest
 from pydantic import ValidationError
 
-from benchmarks.datasets.card import load_card
+from benchmarks.datasets.card import Format, load_card
 from benchmarks.datasets.loading import (
     EmptyDatasetError,
     Origin,
@@ -77,3 +77,11 @@ def test_읽은_세션이_없으면_거절한다(tmp_path: Path) -> None:
     folder.mkdir(parents=True)
     with pytest.raises(EmptyDatasetError):
         load_sessions(CARD, root=tmp_path)
+
+
+def test_세션이_없는_store_는_전사가_없다고_멈춘다(tmp_path: Path) -> None:
+    """전사가 없는 데이터셋도 구조(`curated/`)는 store 에 섭니다."""
+    card = CARD.model_copy(update={"format": Format.PARQUET})
+    (tmp_path / "store" / card.name / "curated").mkdir(parents=True)
+    with pytest.raises(FileNotFoundError, match="전사가 없습니다"):
+        load_sessions(card, root=tmp_path)

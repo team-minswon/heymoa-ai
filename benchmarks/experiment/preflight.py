@@ -11,6 +11,7 @@ from pathlib import Path
 
 from benchmarks.cassette.store import Mode
 from benchmarks.datasets.card import CardNotFoundError, load_card
+from benchmarks.datasets.loading import session_origin
 from benchmarks.experiment.definition import Experiment, Workflow
 from benchmarks.experiment.overrides import OverrideError, apply_overrides
 from heymoa.infrastructure.policies.loading import Policies, load_policies
@@ -100,10 +101,13 @@ def _workflow_problems(experiment: Experiment) -> tuple[str, ...]:
 
 
 def _dataset_problems(experiment: Experiment, workspace: Workspace) -> tuple[str, ...]:
+    """카드가 있고 읽을 전사가 있는지 봅니다. 전사가 없으면 결과 폴더를 연 뒤에야 멈춥니다."""
     try:
-        load_card(experiment.dataset, root=workspace.datasets)
+        card = load_card(experiment.dataset, root=workspace.datasets)
     except CardNotFoundError:
         return (f"데이터셋 카드가 없습니다: {experiment.dataset}",)
+    if session_origin(card, root=workspace.datasets) is None:
+        return (f"{experiment.dataset} 에 읽을 전사가 없습니다. 카드의 fetch 로 본문을 받습니다",)
     return ()
 
 

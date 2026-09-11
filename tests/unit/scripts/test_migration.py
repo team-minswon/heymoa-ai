@@ -1,6 +1,7 @@
 import subprocess
 from pathlib import Path
 
+import pyarrow as pa
 import pyarrow.parquet as parquet
 import pytest
 from scripts.migration.ami import migrate_ami, read_meeting, read_summary
@@ -9,7 +10,7 @@ from scripts.migration.notes_series import migrate_notes
 from scripts.migration.ontology import migrate as migrate_ontology
 from scripts.migration.store import write_qrels, write_rows, write_sessions
 
-from benchmarks.datasets.card import DatasetCard
+from benchmarks.datasets.card import DatasetCard, load_card
 from benchmarks.datasets.loading import Origin, TranscriptSession, load_sessions
 
 
@@ -295,6 +296,34 @@ def test_요약의_절마다_문장을_읽는다(tmp_path: Path) -> None:
         "decisions": ("Use rubber.",),
         "problems": (),
     }
+
+
+def _ontology_source(tmp_path: Path, lines: list[dict[str, object]]) -> Path:
+    """세션 하나짜리 ontology 데이터셋을 씁니다. 원본 발화는 `raw/utterances.parquet` 입니다."""
+    folder = tmp_path / "ontology" / "datasets" / "toy-sessions-1"
+    (folder / "curated").mkdir(parents=True)
+    (folder / "raw").mkdir()
+    (folder / "README.md").write_text(
+        "---\nname: toy-sessions-1\nunit: session\nn: 1\ntier: bronze\nlicense: internal\n"
+        "redistributable: false\nbuilt_from: external.toy\nregister: team_meeting\n---\n",
+        encoding="utf-8",
+    )
+    (folder / "curated" / "sessions.jsonl").write_text('{"unit_id": "S1"}\n', encoding="utf-8")
+    parquet.write_table(pa.Table.from_pylist(lines), folder / "raw" / "utterances.parquet")
+    return tmp_path / "ontology"
+
+
+def test_ontology_세션은_원본_발화_번호를_그대로_둔다(tmp_path: Path) -> None:
+    """원본 세션이 발췌라 68 에서 시작하고, 빈 발화를 뺀 69 는 비어 있습니다."""
+    lines: list[dict[str, object]] = [
+        {"session_id": "S1", "line_no": 68, "text": "시작하죠."},
+        {"session_id": "S1", "line_no": 69, "text": ""},
+        {"session_id": "S1", "line_no": 70, "text": "네."},
+    ]
+    out = tmp_path / "out"
+    migrate_ontology(_ontology_source(tmp_path, lines), out=out)
+    session = load_sessions(load_card("toy-sessions-1", root=out), root=out).sessions[0]
+    assert [line.sequence for line in session.utterances] == [68, 70]
 
 
 def test_데이터셋이_없는_ontology_원본은_옮기지_않는다(tmp_path: Path) -> None:

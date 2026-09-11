@@ -23,6 +23,7 @@ __all__ = [
     "SpokenLine",
     "TranscriptSession",
     "load_sessions",
+    "session_origin",
 ]
 
 
@@ -85,22 +86,40 @@ class SessionSet:
         return len(self.sessions) == self.card.size
 
 
+def session_origin(card: DatasetCard, *, root: Path) -> Origin | None:
+    """세션을 어디서 읽을지입니다. 본문의 세션이 먼저이고, 없으면 샘플이고, 둘 다 없으면 `None` 입니다.
+
+    store 폴더가 있다고 세션이 있는 것이 아닙니다 — 전사가 없는 데이터셋도 구조(`curated/`)는
+    store 에 섭니다. 로더와 띄우기 전 검사가 이 판단을 같이 씁니다.
+    """
+    if (
+        card.format is Format.PARQUET
+        and (root / "store" / card.name / "sessions.parquet").is_file()
+    ):
+        return Origin.STORE
+    if (root / "samples" / card.name).is_dir():
+        return Origin.SAMPLES
+    return None
+
+
 def load_sessions(card: DatasetCard, *, root: Path) -> SessionSet:
-    """본문이 있으면 본문을, 없으면 샘플을 읽습니다.
+    """본문에 세션이 있으면 본문을, 없으면 샘플을 읽습니다.
 
     Raises:
-        FileNotFoundError: 샘플조차 없습니다.
+        FileNotFoundError: 본문의 세션도 샘플도 없습니다. 전사가 없는 데이터셋이거나 본문을 안 받았습니다.
         EmptyDatasetError: 자리는 있는데 읽을 것이 없습니다.
     """
-    store = root / "store" / card.name
-    if card.format is Format.PARQUET and store.is_dir():
-        return SessionSet(card, Origin.STORE, tuple(_from_store(store)))
-    return SessionSet(card, Origin.SAMPLES, tuple(_from_samples(root / "samples" / card.name)))
+    origin = session_origin(card, root=root)
+    if origin is Origin.STORE:
+        return SessionSet(card, origin, tuple(_from_store(root / "store" / card.name)))
+    if origin is Origin.SAMPLES:
+        return SessionSet(card, origin, tuple(_from_samples(root / "samples" / card.name)))
+    raise FileNotFoundError(
+        f"{card.name} 에 읽을 전사가 없습니다 — store 에 세션도, 샘플도 없습니다. 카드의 fetch 를 봅니다"
+    )
 
 
 def _from_samples(folder: Path) -> Iterator[TranscriptSession]:
-    if not folder.is_dir():
-        raise FileNotFoundError(f"샘플이 없습니다: {folder}")
     for path in sorted(folder.glob("*.json")):
         yield TranscriptSession.model_validate_json(path.read_text(encoding="utf-8"))
 

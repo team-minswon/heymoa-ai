@@ -1,3 +1,4 @@
+import shutil
 import subprocess
 from dataclasses import replace
 from pathlib import Path
@@ -182,3 +183,11 @@ def test_주입한_정책에만_있는_프롬프트의_덮어쓰기는_막지_�
     )
     workspace = _workspace(tmp_path, cassettes=_with_cassette(tmp_path))
     assert problems_of(experiment, workspace, custom) == ()
+
+
+def test_전사가_없는_데이터셋은_막는다(tmp_path: Path) -> None:
+    datasets = tmp_path / "datasets"
+    (datasets / "cards").mkdir(parents=True)
+    shutil.copy(DATASETS / "cards" / "synthetic-meetings-2.yaml", datasets / "cards")
+    workspace = replace(_workspace(tmp_path, cassettes=_with_cassette(tmp_path)), datasets=datasets)
+    assert any("전사가 없습니다" in problem for problem in problems_of(_experiment(), workspace))
