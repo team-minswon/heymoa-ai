@@ -1,0 +1,21 @@
+name: hf-meetingbank-sessions-100
+unit: session
+size: 100
+visibility: structure_only
+access: internal
+redistributable: false
+fetch: heymoa-ontology 를 받아 `4e2f86a` 로 checkout 한 뒤 `datasets/hf-meetingbank-sessions-100/raw/` 에서 `datasets/store/hf-meetingbank-sessions-100/` 를 만듭니다.
+format: parquet
+tier: bronze
+license: unverified
+source: '외부 공개 데이터입니다. 원천: hf-meetingbank-sessions-100'
+collected_by: heymoa-ontology 적재
+description: |
+  heymoa-ontology 카드에서 받는 자리가 없어 옮긴 값입니다.
+  - evidence: single_run
+  - language: en
+  - pii: redacted
+  - register: parliamentary
+  - schema: schemas/utterance.json
+  - source: external
+  - transcription: unknown

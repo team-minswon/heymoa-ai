@@ -1,0 +1,21 @@
+name: server-candidates-211
+unit: candidate
+size: 211
+visibility: structure_only
+access: internal
+redistributable: false
+fetch: 본문은 운영 RDS `heymoa-postgres` 에 있고 이 레포에서 받는 길은 아직 정하지 않았습니다. 구조는 heymoa-ontology `4e2f86a` 의 `datasets/server-candidates-211/curated/` 에 있습니다.
+format: parquet
+tier: bronze
+license: internal
+source: '우리 운영 DB 에서 뽑았습니다. 원천: public.context_candidates, public.context_candidate_revisions, public.context_candidate_evidence'
+collected_by: heymoa-ontology 적재
+description: |
+  heymoa-ontology 카드에서 받는 자리가 없어 옮긴 값입니다.
+  - evidence: single_run
+  - language: ko
+  - pii: redacted
+  - register: meeting
+  - schema: schemas/candidate_revision.json
+  - schemas: {"candidate_evidence": "schemas/candidate_evidence.json"}
+  - source: ours

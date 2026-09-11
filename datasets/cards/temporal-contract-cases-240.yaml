@@ -1,0 +1,21 @@
+name: temporal-contract-cases-240
+unit: scenario
+size: 240
+visibility: full
+access: internal
+redistributable: true
+fetch: 본문 위치를 확인하지 못했습니다. 구조는 heymoa-ontology `4e2f86a` 의 `datasets/temporal-contract-cases-240/curated/` 에 있습니다.
+format: parquet
+tier: silver
+license: CC0-1.0
+source: '우리가 만들었습니다. 원천: docs/product/definition/domains/프로젝트-기억/현재-프로젝트-상태.md, docs/product/definition/domains/프로젝트-기억/변경-이력.md'
+collected_by: heymoa_ontology.research.v076.build_temporal_cases
+description: |
+  heymoa-ontology 카드에서 받는 자리가 없어 옮긴 값입니다.
+  - evidence: rule_verified
+  - language: zxx
+  - pii: redacted
+  - register: project_memory
+  - schema: schemas/temporal-case.json
+  - source: ours
+  - transcription: null
