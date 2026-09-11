@@ -37,7 +37,7 @@
 | `datasets/cards/*.yaml` | 합성 하나 | 스물일곱 |
 | `datasets/index/*/*.jsonl` | 합성 하나 | 스물일곱. 회의록·AMI 는 화자 상태별 건수를 든다 |
 | `datasets/samples/*/*.json` | 합성 둘 | 재배포되는 데이터셋만. 막힌 것은 만들지 않는다 — 샘플은 커밋된다 |
-| `datasets/README.md` | 규격. 전사와 프롬프트 둘이 원천이라 적음 | 회의록과 NXT 를 원천에 더하고, 커밋 여부를 `redistributable` 과 `fetch` 둘로 가르는 규칙을 적는다 |
+| `datasets/README.md` | 규격. 전사와 프롬프트 둘이 원천이라 적음 | 들어온 원천 넷과 변환 명령, `store/` 예외 없음, 색인 이름 규칙, 화자 상태, 시각의 한계 |
 | `docs/archive/ontology/` | (신규) | 본문 없는 실험 보고서·설정·확정 수치·규정·옛 경로 대응표와 철회표가 가리키는 legacy 보고서. 형식 그대로. 뺀 것은 README 가 든다 |
 | `docs/README.md` | 문서 색인 | 아카이브 한 줄 |
 | `tests/unit/benchmarks/datasets/test_validate.py` | (신규) | 검증기가 어긋난 카드를 잡는지 |
@@ -97,6 +97,7 @@
 ### 5. ontology 본문
 
 - 바꾸는 것: `scripts/migration/ontology.py` 에 외부 공개 데이터 중 ontology `raw/` 에 텍스트가 추적된 넷 → `store/<이름>/*.parquet`. 세션인 `hf-meetingbank-sessions-100` 은 `_from_store` 가 읽는 `sessions.parquet`·`utterances.parquet` 모양으로 낸다. **우리 회의 전사는 `store/` 를 안 만든다**(사용자 결정 C). `store/` 에서 커밋하는 것은 없다
+- **사용자가 C 의 이 부분을 뒤집었다(순서 11 도중).** 원본에 있는 것을 전부 store 에 쓴다 — 모든 데이터셋의 `curated/`·`raw/`(이 기계에 있을 때)·qrels 를 모양 그대로, 발화 텍스트가 있으면 세션 모양으로도. 원본의 `ended_at_ms` 가 있으면 끝 시각으로 쓴다. **카드의 받는 길은 그대로 미정이다** — 팀이 운영 발화를 받는 경로가 정해진 것이 아니라 이 기계의 추적 안 되는 store 가 찬 것이다. `meetings-sessions-88` 과 AI Hub 는 이 기계에도 본문이 없어 `curated/` 만 선다
 - 검증: ontology 가 있는 기계에서 `load_sessions` 가 `hf-meetingbank-sessions-100` 을 `Origin.STORE` 로 읽고 `SessionSet.complete` 가 참. `git status` 에 `store/` 가 안 보인다
 - 되돌리기: revert 하나
 
@@ -150,8 +151,11 @@
 
 ### 11. 규격 문서
 
-- 바꾸는 것: `datasets/README.md` 에 원천 다섯과 커밋 규칙(`redistributable` × `fetch`), 화자 상태 셋
-- 검증: `uv run ruff format --check .` 와 색인 링크 확인
+- 바꾸는 것: `datasets/README.md` 를 실제 들어온 것에 맞춘다 — 원천 넷(ontology·공개 회의록·AMI·합성)과 변환 명령 셋, `store/` 에 예외 없음, 재배포가 막힌 데이터셋은 샘플 없음, 색인 파일 이름 규칙과 색인에 쓰면 안 되는 필드 이름, 화자 상태 셋, 시각이 없거나 밀리는 데이터셋
+- **순서 5 가 qrels 를 빠뜨렸다.** ontology 의 qrels 세 벌은 `raw/` 가 아니라 옆의 `qrels/` 에 있어서 변환이 안 봤다. `store.write_qrels` 로 `store/<이름>/qrels.parquet` 을 만든다
+- `.dockerignore` 에 `datasets/store` 를 더한다. Dockerfile 이 COPY 하지는 않지만 로컬 빌드의 컨텍스트로 운영 발화가 올라가지 않게 한다
+- ontology `datasets/schemas/*.json`(curated 행의 필드 정의)은 아카이브에 넣는다. 본문이 없고 store 의 열 뜻을 읽을 때 필요하다
+- 검증: 세 문서의 링크와 명령이 실제로 있다. qrels 세 벌이 store 에 줄 수 그대로 선다. `uv run ruff format --check .`
 - 되돌리기: revert 하나
 
 ## 마지막 관문
