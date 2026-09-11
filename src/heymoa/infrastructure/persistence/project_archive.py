@@ -11,7 +11,6 @@ from heymoa.application.dto.project_analysis.job import (
     ProjectPurpose,
     ProjectSuccess,
 )
-from heymoa.application.dto.project_analysis.links import CrossProjectLinks
 from heymoa.application.dto.project_analysis.run import ArchivedProjectResult
 from heymoa.application.dto.project_analysis.summary import ProjectSummary
 from heymoa.application.identifiers.tsid import Tsid, parse_tsid
@@ -39,19 +38,7 @@ def _identifier(value: Any) -> str:
 
 
 def input_version(inputs: ProjectInput) -> str:
-    return sha256(_json(_inputs(inputs))).hexdigest()
-
-
-def _inputs(inputs: ProjectInput) -> dict[str, Any]:
-    """보관 형식입니다. **관련 프로젝트가 없으면 그 칸을 안 적습니다.**
-
-    적으면 같은 입력의 버전 해시와 스냅숏 바이트가 배포 전후로 달라져, 배포 사이에 걸친
-    같은 요청이 「입력이 다르다」 는 충돌로 끝납니다.
-    """
-    value = asdict(inputs)
-    if not inputs.related:
-        del value["related"]
-    return value
+    return sha256(_json(asdict(inputs))).hexdigest()
 
 
 def snapshot_job(job: ProjectAnalysisJob) -> bytes:
@@ -60,7 +47,7 @@ def snapshot_job(job: ProjectAnalysisJob) -> bytes:
     return _json(
         {
             "format_version": 1,
-            "inputs": _inputs(request.inputs),
+            "inputs": asdict(request.inputs),
             "input_version": job.input_version,
             "purpose": request.purpose,
             "callback_url": request.callback.url,
@@ -81,12 +68,9 @@ def archive_result(
     )
 
 
-_RESULT_TYPES: dict[
-    ProjectPurpose, type[ProjectComparison | ProjectSummary | CrossProjectLinks]
-] = {
+_RESULT_TYPES: dict[ProjectPurpose, type[ProjectComparison | ProjectSummary]] = {
     ProjectPurpose.COMPARISON: ProjectComparison,
     ProjectPurpose.CONCEPT_SUMMARY: ProjectSummary,
-    ProjectPurpose.CROSS_PROJECT_LINKS: CrossProjectLinks,
 }
 
 

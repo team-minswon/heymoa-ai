@@ -7,14 +7,12 @@ from heymoa.application.dto.project_analysis.job import (
     ProjectFailure,
     ProjectPurpose,
 )
-from heymoa.application.dto.project_analysis.links import CrossProjectLinks
 from heymoa.application.dto.project_analysis.summary import ProjectSummary
 from heymoa.application.identifiers.tsid import Tsid
 from heymoa.application.interfaces.meeting_analysis import MeetingReadiness
 from heymoa.application.interfaces.project_analysis import ProjectGenerator
 from heymoa.application.policies.project_analysis import ProjectInputTooLargeError
 from heymoa.application.services.project_references import (
-    validate_cross_project_links,
     validate_project_comparison,
     validate_project_summary,
 )
@@ -31,10 +29,9 @@ class ProjectGeneration:
 
     async def generate(
         self, job: ProjectAnalysisJob
-    ) -> ProjectComparison | ProjectSummary | CrossProjectLinks | ProjectFailure:
+    ) -> ProjectComparison | ProjectSummary | ProjectFailure:
         inputs = job.request.inputs
-        # 여러 프로젝트를 읽을 때도 하나라도 불완전하면 전체를 완전한 성공으로 돌려주지 않습니다.
-        if any(not snapshot.complete or not snapshot.consistent for snapshot in inputs.snapshots):
+        if not inputs.project.complete or not inputs.project.consistent:
             return ProjectFailure(
                 "NEW_SOURCE_REQUIRED", "프로젝트 승인본의 완전하고 일관된 원본이 필요합니다."
             )
@@ -58,12 +55,10 @@ class ProjectGeneration:
 
     async def _generate(
         self, purpose: ProjectPurpose, inputs: ProjectInput, run_id: Tsid
-    ) -> ProjectComparison | ProjectSummary | CrossProjectLinks:
+    ) -> ProjectComparison | ProjectSummary:
         """목적마다 생성 하나입니다. 설명할 원본이 없는 요약은 모델을 부르지 않고 불가 사유를 냅니다."""
         if purpose is ProjectPurpose.COMPARISON:
             return await self._generator.compare(inputs, run_id)
-        if purpose is ProjectPurpose.CROSS_PROJECT_LINKS:
-            return await self._generator.link(inputs, run_id)
         if not (inputs.project.description or "").strip() and not inputs.project.current_items:
             return ProjectSummary((), "프로젝트 설명·현재 승인본", "설명할 원본 근거가 없습니다.")
         return await self._generator.summarize(inputs.project, run_id)
@@ -83,10 +78,8 @@ class ProjectGeneration:
 
 
 def _validate(
-    inputs: ProjectInput, result: ProjectComparison | ProjectSummary | CrossProjectLinks
-) -> ProjectComparison | ProjectSummary | CrossProjectLinks:
+    inputs: ProjectInput, result: ProjectComparison | ProjectSummary
+) -> ProjectComparison | ProjectSummary:
     if isinstance(result, ProjectComparison):
         return validate_project_comparison(inputs, result)
-    if isinstance(result, CrossProjectLinks):
-        return validate_cross_project_links(inputs, result)
     return validate_project_summary(inputs.project, result)

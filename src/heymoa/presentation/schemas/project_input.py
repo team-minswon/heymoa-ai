@@ -138,12 +138,9 @@ class _ProjectSnapshotBody(Wire):
 class ProjectInputBody(Wire):
     project: _ProjectSnapshotBody
     meeting: MeetingInputBody | None
-    related: list[_ProjectSnapshotBody] = Field(default_factory=list)
-    """프로젝트 간 연결에서 함께 읽는 다른 프로젝트들입니다. 각각 자기 승인 버전을 갖습니다."""
 
     def to_input(self) -> ProjectInput:
         return ProjectInput(
             self.project.to_value(),
             self.meeting.to_input() if self.meeting is not None else None,
-            tuple(snapshot.to_value() for snapshot in self.related),
         )

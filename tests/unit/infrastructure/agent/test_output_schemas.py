@@ -17,7 +17,6 @@ from heymoa.infrastructure.agent.analysis.meeting_output import (
     EvaluationOutput,
     RelationOutput,
 )
-from heymoa.infrastructure.agent.analysis.project_links_output import LinksOutput
 from heymoa.infrastructure.agent.analysis.project_output import ProjectOutput
 from heymoa.infrastructure.agent.analysis.section import SectionItems
 from heymoa.infrastructure.agent.analysis.summary_output import build_summary_output
@@ -47,7 +46,6 @@ def _ref_siblings(node: Any, path: str = "") -> list[str]:
                 max_cluster_members=8,
             )
         ),
-        LinksOutput,
         ProjectOutput,
         SectionItems,
         RawOutput,

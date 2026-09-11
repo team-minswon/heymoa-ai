@@ -8,7 +8,6 @@ from heymoa.infrastructure.server.schemas.base import ServerBody
 from heymoa.infrastructure.server.schemas.project_result_archive import parse_archived_result
 from heymoa.infrastructure.server.schemas.project_results import (
     ProjectComparisonBody,
-    ProjectLinksBody,
     ProjectSummaryBody,
 )
 from heymoa.infrastructure.server.schemas.wire import TsidWire
@@ -25,7 +24,6 @@ class _ProjectErrorBody(ServerBody):
 _RESULT_BODIES: dict[ProjectPurpose, type[ServerBody]] = {
     ProjectPurpose.COMPARISON: ProjectComparisonBody,
     ProjectPurpose.CONCEPT_SUMMARY: ProjectSummaryBody,
-    ProjectPurpose.CROSS_PROJECT_LINKS: ProjectLinksBody,
 }
 
 
@@ -41,7 +39,7 @@ class ProjectAnalysisCallback(ServerBody):
     status: Literal["TERMINAL"]
     outcome: Literal["SUCCEEDED", "FAILED"]
     result_version: TsidWire | None
-    result: ProjectComparisonBody | ProjectSummaryBody | ProjectLinksBody | None
+    result: ProjectComparisonBody | ProjectSummaryBody | None
     error: _ProjectErrorBody | None
 
     @model_validator(mode="after")

@@ -27,7 +27,6 @@ class ProjectAnalysisPolicy(BaseModel):
     max_input_characters: int = Field(gt=0)
     comparison: ProjectCall
     concept_summary: ProjectCall
-    cross_project_links: ProjectCall
 
 
 def require_input_budget(rendered: str, policy: ProjectAnalysisPolicy) -> None:

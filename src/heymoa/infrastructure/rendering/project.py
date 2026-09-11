@@ -4,7 +4,7 @@ from typing import Any
 from heymoa.application.dto.project_analysis.input import ProjectInput, ProjectSnapshot
 from heymoa.infrastructure.rendering.meeting import meeting_content
 
-__all__ = ["render_project", "render_projects"]
+__all__ = ["render_project"]
 
 
 def render_project(inputs: ProjectInput) -> str:
@@ -12,21 +12,6 @@ def render_project(inputs: ProjectInput) -> str:
         {
             "project": _approved(inputs.project),
             "meeting": meeting_content(inputs.meeting) if inputs.meeting else None,
-        },
-        ensure_ascii=False,
-        separators=(",", ":"),
-    )
-
-
-def render_projects(inputs: ProjectInput) -> str:
-    """프로젝트 간 연결의 입력입니다. 프로젝트마다 번호를 달고 각자의 승인본을 통째로 싣습니다."""
-    numbers = inputs.project_numbers()
-    return json.dumps(
-        {
-            "projects": [
-                {"number": numbers.number_of(snapshot.project_id), **_approved(snapshot)}
-                for snapshot in inputs.snapshots
-            ]
         },
         ensure_ascii=False,
         separators=(",", ":"),

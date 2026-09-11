@@ -9,7 +9,6 @@ from langchain_core.runnables import RunnableConfig
 from heymoa.application.dto.project_analysis.comparison import ProjectComparison
 from heymoa.application.dto.project_analysis.input import ProjectInput, ProjectSnapshot
 from heymoa.application.dto.project_analysis.job import ProjectPurpose
-from heymoa.application.dto.project_analysis.links import CrossProjectLinks
 from heymoa.application.dto.project_analysis.summary import ProjectSummary
 from heymoa.application.identifiers.tsid import Tsid
 from heymoa.application.policies.project_analysis import (
@@ -17,7 +16,6 @@ from heymoa.application.policies.project_analysis import (
     ProjectCall,
     require_input_budget,
 )
-from heymoa.infrastructure.agent.analysis.project_links_output import LinksOutput
 from heymoa.infrastructure.agent.analysis.project_output import ComparisonOutput
 from heymoa.infrastructure.agent.analysis.project_summary_output import SummaryOutput
 from heymoa.infrastructure.llm.prompts import PromptSource, call_linked
@@ -31,7 +29,7 @@ from heymoa.infrastructure.observability import (
     Callbacks,
     measure,
 )
-from heymoa.infrastructure.rendering.project import render_project, render_projects
+from heymoa.infrastructure.rendering.project import render_project
 
 INPUT_SLOT = "input"
 """프롬프트가 분석 입력 JSON 을 끼울 슬롯 이름입니다. 슬롯이 없으면 지시 뒤 사람 메시지로 갑니다."""
@@ -65,15 +63,9 @@ class LangChainProjectGenerator:
             await self._generate(ProjectInput(project), ProjectPurpose.CONCEPT_SUMMARY, run_id),
         )
 
-    async def link(self, inputs: ProjectInput, run_id: Tsid) -> CrossProjectLinks:
-        return cast(
-            CrossProjectLinks,
-            await self._generate(inputs, ProjectPurpose.CROSS_PROJECT_LINKS, run_id),
-        )
-
     async def _generate(
         self, inputs: ProjectInput, purpose: ProjectPurpose, run_id: Tsid
-    ) -> ProjectComparison | ProjectSummary | CrossProjectLinks:
+    ) -> ProjectComparison | ProjectSummary:
         callbacks = self._callbacks()
         with measure(f"project_{purpose.value.lower()}", str(run_id), callbacks) as metrics:
             try:
@@ -132,31 +124,27 @@ class LangChainProjectGenerator:
             )
 
 
-_SCHEMAS: dict[ProjectPurpose, type[ComparisonOutput | SummaryOutput | LinksOutput]] = {
+_SCHEMAS: dict[ProjectPurpose, type[ComparisonOutput | SummaryOutput]] = {
     ProjectPurpose.COMPARISON: ComparisonOutput,
     ProjectPurpose.CONCEPT_SUMMARY: SummaryOutput,
-    ProjectPurpose.CROSS_PROJECT_LINKS: LinksOutput,
 }
 """목적마다 출력 스키마 하나입니다. 새 목적은 여기와 아래 두 표에 한 줄씩입니다."""
 
 _RENDERERS: dict[ProjectPurpose, Callable[[ProjectInput], str]] = {
     ProjectPurpose.COMPARISON: render_project,
     ProjectPurpose.CONCEPT_SUMMARY: render_project,
-    ProjectPurpose.CROSS_PROJECT_LINKS: render_projects,
 }
 
 
 def _call_spec(policy: ProjectAnalysisPolicy, purpose: ProjectPurpose) -> ProjectCall:
     if purpose is ProjectPurpose.COMPARISON:
         return policy.comparison
-    if purpose is ProjectPurpose.CROSS_PROJECT_LINKS:
-        return policy.cross_project_links
     return policy.concept_summary
 
 
 def _read_result(
     response: Any, inputs: ProjectInput, purpose: ProjectPurpose
-) -> ProjectComparison | ProjectSummary | CrossProjectLinks:
+) -> ProjectComparison | ProjectSummary:
     parsed = response.get("parsed") if isinstance(response, dict) else None
     if isinstance(response, dict) and response.get("parsing_error") is not None:
         raise ValueError("프로젝트 구조화 출력을 읽지 못했습니다")
@@ -164,6 +152,6 @@ def _read_result(
         parsed = _SCHEMAS[purpose].model_validate(parsed)
     if isinstance(parsed, SummaryOutput):
         return parsed.to_result(inputs.project)
-    if isinstance(parsed, ComparisonOutput | LinksOutput) and isinstance(parsed, _SCHEMAS[purpose]):
+    if isinstance(parsed, ComparisonOutput) and isinstance(parsed, _SCHEMAS[purpose]):
         return parsed.to_result(inputs)
     raise ValueError("요청 목적의 구조화 출력이 누락되었습니다")

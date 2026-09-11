@@ -14,7 +14,6 @@ from heymoa.application.dto.project_analysis.input import (
     ProjectSnapshot,
     TaskStatus,
 )
-from heymoa.application.dto.project_analysis.links import CrossProjectLinks, ProjectBasis
 from heymoa.application.dto.project_analysis.summary import (
     ApprovedSource,
     DescriptionSource,
@@ -30,7 +29,6 @@ __all__ = [
     "resolve_approved",
     "resolve_review",
     "resolve_project_evidence",
-    "validate_cross_project_links",
     "validate_project_comparison",
     "validate_project_summary",
 ]
@@ -98,25 +96,6 @@ def validate_project_summary(project: ProjectSnapshot, result: ProjectSummary) -
                 if item is None or not set(source.evidence) <= set(item.evidence):
                     raise ValueError("요약의 승인항목·근거가 현재 입력에 없습니다")
     return result
-
-
-def validate_cross_project_links(
-    inputs: ProjectInput, result: CrossProjectLinks
-) -> CrossProjectLinks:
-    """연결과 제안의 근거가 입력의 프로젝트와 현재 승인본에 있는지 봅니다. 없는 것은 결과째 거절합니다."""
-    for link in result.links:
-        _require_basis(inputs, link.source)
-        _require_basis(inputs, link.target)
-    for proposal in result.proposals:
-        for basis in proposal.basis:
-            _require_basis(inputs, basis)
-    return result
-
-
-def _require_basis(inputs: ProjectInput, basis: ProjectBasis) -> None:
-    current = {item.reference for item in inputs.snapshot_of(basis.project_id).current_items}
-    if not set(basis.items) <= current:
-        raise ValueError("프로젝트 근거의 승인항목·revision 이 현재 승인본에 없습니다")
 
 
 def _reviews(inputs: ProjectInput) -> dict[ReviewReference, ReviewItem]:
