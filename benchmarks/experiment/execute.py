@@ -10,8 +10,8 @@
 새로 재는 값입니다.
 
 **조건마다 덮어쓰기를 적용한 정책으로 돕니다.** 실행 기록의 `conditions` 는 무엇을 덮어쓰라고
-했는지이고 `policy_hashes` 는 조건마다 실제로 주입한 정책입니다. 둘이 따로 있어야 요청과 주입이
-어긋났을 때 기록이 그것을 말합니다.
+했는지이고 `policy_hashes`·`prompt_hashes` 는 조건마다 실제로 주입한 정책과 프롬프트입니다.
+요청과 주입이 따로 있어야 둘이 어긋났을 때 기록이 그것을 말합니다.
 """
 
 from dataclasses import dataclass
@@ -93,6 +93,9 @@ async def run_experiment(
             condition.name: dict(condition.overrides) for condition in experiment.conditions
         },
         policy_hashes={name: policy_hash(each) for name, each in applied.items()},
+        prompt_hashes={
+            name: prompt_hashes(each.prompt_fallbacks) for name, each in applied.items()
+        },
         started_at=now(),
     )
     cassette = FileCassette(workspace.cassettes)

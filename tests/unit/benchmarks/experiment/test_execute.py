@@ -125,6 +125,18 @@ async def test_덮어쓴_조건은_기준선과_다른_요청을_보낸다(outco
     assert outcome.record.cassette_misses > same.record.cassette_misses
 
 
+async def test_프롬프트만_덮어쓴_조건도_기준선과_다른_지문을_남긴다(tmp_path: Path) -> None:
+    experiment = _experiment(
+        conditions=[
+            {"name": "baseline"},
+            {"name": "candidate", "overrides": {"prompt_fallbacks.analysis/overview": "다른 지시"}},
+        ]
+    )
+    run = await run_experiment(experiment, _workspace(tmp_path), on=ON, policies=_policies())
+    hashes = run.record.prompt_hashes
+    assert hashes["baseline"] != hashes["candidate"]
+
+
 async def test_같은_입력이_같은_기록을_남긴다(tmp_path: Path) -> None:
     once = await run_experiment(
         _experiment(), _workspace(tmp_path / "a"), on=ON, policies=_policies()
