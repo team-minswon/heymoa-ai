@@ -1,0 +1,241 @@
+<title>v090 사전등록</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Serif+KR:wght@600&family=Noto+Sans+KR:wght@400;600&family=JetBrains+Mono:wght@400&display=swap">
+<style>
+:root{--paper:#fbfaf7;--ink:#1f2328;--dim:#5f6570;--line:#dcd8d0;--card:#ffffff;
+  --accent:#1f6f78;--accent-soft:#e6f0f1;--gate:#a33228;--gate-soft:#f8ebe9;--pass:#3f7d4e;
+  --mono:"JetBrains Mono","SFMono-Regular",Menlo,monospace}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--paper:#17191c;--ink:#e8e6e1;
+  --dim:#9a9fa8;--line:#2e3238;--card:#1e2126;--accent:#7fc4cb;--accent-soft:#1c2c2f;
+  --gate:#f08a7e;--gate-soft:#3a1f1c;--pass:#8fd3a0}}
+:root[data-theme="dark"]{--paper:#17191c;--ink:#e8e6e1;--dim:#9a9fa8;--line:#2e3238;--card:#1e2126;
+  --accent:#7fc4cb;--accent-soft:#1c2c2f;--gate:#f08a7e;--gate-soft:#3a1f1c;--pass:#8fd3a0}
+*{box-sizing:border-box}
+body{margin:0;background:var(--paper);color:var(--ink);
+  font:16px/1.75 "Noto Sans KR","Apple SD Gothic Neo","Pretendard",system-ui,sans-serif;
+  -webkit-font-smoothing:antialiased}
+.shell{display:grid;grid-template-columns:220px minmax(0,72ch);gap:48px;max-width:1080px;
+  margin:0 auto;padding:40px 24px 120px}
+@media (max-width:900px){.shell{grid-template-columns:minmax(0,1fr)}nav.toc{display:none}}
+nav.toc{position:sticky;top:24px;align-self:start;font-size:13px;line-height:1.6}
+nav.toc a{display:block;color:var(--dim);text-decoration:none;padding:3px 0 3px 10px;
+  border-left:2px solid var(--line)}
+nav.toc a.l3{padding-left:22px;font-size:12px}
+nav.toc a:hover{color:var(--accent);border-left-color:var(--accent)}
+header.masthead{grid-column:1/-1;border-bottom:1px solid var(--line);padding-bottom:18px;margin-bottom:8px}
+header.masthead h1{font:600 30px/1.3 "Noto Serif KR",Georgia,serif;letter-spacing:-.01em;margin:0 0 6px;text-wrap:balance}
+header.masthead .meta{color:var(--dim);font-size:13px;font-family:var(--mono)}
+main{min-width:0}
+h1,h2,h3,h4{font-family:"Noto Serif KR",Georgia,serif;font-weight:600;letter-spacing:-.01em;text-wrap:balance}
+h1{font-size:26px;margin:56px 0 12px;padding-top:24px;border-top:1px solid var(--line)}
+h1:first-child{margin-top:0;border-top:0;padding-top:0}
+h2{font-size:21px;margin:40px 0 10px}
+h3{font-size:17px;margin:28px 0 8px}
+p{margin:0 0 14px}
+a{color:var(--accent)}
+code{font-family:var(--mono);font-size:.88em;background:var(--accent-soft);padding:1px 5px;border-radius:4px}
+pre{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:14px 16px;
+  overflow-x:auto;font:13px/1.65 var(--mono);margin:0 0 18px}
+pre code{background:none;padding:0;font-size:inherit}
+pre.mermaid{background:var(--card);text-align:center}
+table{border-collapse:collapse;width:100%;margin:0 0 20px;font-size:14px;display:block;overflow-x:auto}
+th,td{border-bottom:1px solid var(--line);padding:8px 10px;text-align:left;vertical-align:top}
+th{font-weight:600;color:var(--dim);font-size:12px;letter-spacing:.04em;text-transform:uppercase;
+  border-bottom:2px solid var(--line)}
+td:first-child{white-space:nowrap}
+ul,ol{padding-left:22px;margin:0 0 14px}
+li{margin:3px 0}
+blockquote{margin:0 0 16px;padding:10px 16px;border-left:3px solid var(--accent);
+  background:var(--accent-soft);color:var(--ink)}
+hr{border:0;border-top:1px solid var(--line);margin:32px 0}
+strong{font-weight:600}
+.src{color:var(--dim);font-size:12px;font-family:var(--mono);margin:-6px 0 18px}
+.gate{color:var(--gate)}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+<div class="shell">
+<header class="masthead"><h1>v090 사전등록</h1>
+<div class="meta">AsPredicted 9문항 · exp/v090-integrated-v1 · 8b50513 · 서명 대기</div></header>
+<nav class="toc"><a href="#결정할-항목" class="l1">결정할 항목</a><a href="#v090-통합-구조-v1-대-현재-구조" class="l1">v090 — 통합 구조 v1 대 현재 구조</a><a href="#1-data-collection" class="l2">1. Data collection</a><a href="#2-hypothesis" class="l2">2. Hypothesis</a><a href="#3-dependent-variable" class="l2">3. Dependent variable</a><a href="#4-conditions" class="l2">4. Conditions</a><a href="#5-analyses" class="l2">5. Analyses</a><a href="#6-outliers-and-exclusions" class="l2">6. Outliers and Exclusions</a><a href="#7-sample-size" class="l2">7. Sample size</a><a href="#8-other" class="l2">8. Other</a><a href="#9-name" class="l2">9. Name</a><a href="#데이터" class="l2">데이터</a><a href="#예산" class="l2">예산</a><a href="#참조와-반박" class="l2">참조와 반박</a></nav>
+<main><section><p class="src">/tmp/claude-1000/-home-min-Projects-HeyMoa-heymoa-ontology/58dfb962-9d41-4f01-a981-d560094b1215/scratchpad/v090-prereg.md</p><h1 id="결정할-항목">결정할 항목</h1>
+<p>이 사전등록에 <strong>서명</strong>할지 결정합니다. 서명하면 파일럿(조건마다 20 cycle)을 돌리고 실측 단가로 본 실험 승인을 다시 받습니다.</p>
+<table>
+<thead>
+<tr>
+<th>항목</th>
+<th>값</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>판정 기준</td>
+<td>처치 승률 0.60 이상이면 confirmed, 0.50 미만이면 disconfirmed, 사이는 inconclusive</td>
+</tr>
+<tr>
+<td>표본</td>
+<td>세션 4 (팀 회의, dev) · 짝비교 40쌍</td>
+</tr>
+<tr>
+<td>예산</td>
+<td>3,000,000 토큰 · $3.0 · 사람 45분</td>
+</tr>
+<tr>
+<td>판정자</td>
+<td>1명 — 신뢰도 미측정을 결과에 병기</td>
+</tr>
+<tr>
+<td>이 실험이 답하지 않는 것</td>
+<td>어느 변경이 효과를 냈는가 (v091~ 절제)</td>
+</tr>
+</tbody>
+</table>
+<p>검토자: (미서명)</p>
+<hr />
+<h1 id="v090-통합-구조-v1-대-현재-구조">v090 — 통합 구조 v1 대 현재 구조</h1>
+<p>가설 H-02 · 예측 P-02-1 · 축 schema · 하네스 v1</p>
+<h2 id="1-data-collection">1. Data collection</h2>
+<p><em>Have any data been collected for this study already?</em></p>
+<p>아니오. 재생에 쓰는 전사(server-meeting-replay-sessions-61)는 이미 수집돼 있으나 두 조건의 산출은 이 실험이 새로 만든다. 사람 짝비교 판정은 산출이 나온 뒤 받는다.</p>
+<h2 id="2-hypothesis">2. Hypothesis</h2>
+<p><em>What's the main question being asked or hypothesis being tested?</em></p>
+<p>계약(role 제거·operation 명시)·프롬프트 표준화·창 줄 인용·질의 범위 확장을 함께 적용한 통합 구조 v1이 현재 배포 구조보다 회의록에 남길 만한 명제를 더 낸다.</p>
+<h2 id="3-dependent-variable">3. Dependent variable</h2>
+<p><em>Describe the key dependent variable(s) specifying how they will be measured.</em></p>
+<p>지표: <code>research/metrics/pairwise-win-rate.md</code></p>
+<p>같은 세션·같은 배치 구간에서 두 조건의 산출을 좌우 무작위로 나란히 놓고 판정자가 「어느 쪽을 회의록에 남기겠는가 / 무승부」를 고른다. 승률 = 처치 선택 / 무승부 제외. 판정자 1명. κ를 내지 못하므로 결과에 「단일 판정자 · 신뢰도 미측정」을 병기한다.</p>
+<p>판정 기준: 처치 승률 0.60 이상이면 confirmed, 0.50 미만이면 disconfirmed, 사이는 inconclusive</p>
+<h2 id="4-conditions">4. Conditions</h2>
+<p><em>How many and which conditions will participants be assigned to?</em></p>
+<p><strong>표 1.</strong> 조건</p>
+<table>
+<thead>
+<tr>
+<th>조건</th>
+<th>설명</th>
+<th>구조적으로 불가능한 결과</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>baseline</td>
+<td>src/heymoa_ontology/live/vendor/h5074250 그대로 — 배포 프롬프트(prompts.yml /live/context)·출력 계약·투영·질의 범위</td>
+<td>WINDOW 줄을 근거로 인용할 수 없다; CORRECT 를 role 없이 낼 수 없다</td>
+</tr>
+<tr>
+<td>integrated-v1</td>
+<td>vendor 밖의 변형(live/variants/integrated_v1)으로 덮어씌운 묶음. A 계약: evidence[{line, source}], updates.operation ∈ {AMEND, CORRECT, RETRACT, REAFFIRM}, role 없음 — 투영이 role=f(operation)으로 파생해 vendor 원장·server_parity 를 그대로 통과시킨다. B 프롬프트: 배포 프롬프트에서 어휘 한 벌·같은 명제 규칙(같은 대상 + 같은 종류)·서버 규칙 명시·kind 정의 틀 통일. D 창 인용: 렌더러가 WINDOW 줄에 번호를 주고 근거 source 를 허용. R 질의 범위: 리트리버 질의를 batch+window 로.</td>
+<td>role 라벨 드롭을 낼 수 없다 — 그래서 드롭률로 처치를 지지하지 않는다</td>
+</tr>
+</tbody>
+</table>
+<h2 id="5-analyses">5. Analyses</h2>
+<p><em>Specify exactly which analyses you will conduct.</em></p>
+<p>주 분석: 짝비교 승률에 3번 규칙을 적용한다. 보조 분석(라벨 없음): 회의록 대조 누락 수 (minutes-miss, 처치가 기준선의 절반 이하면 P-02-2 지지), cycle당 CORRECT·RETRACT 발생률 (operation-rate, 처치 ≥ 기준선이면 P-02-3 지지), 중복 생성률(missed-link), 계약 준수율. 묶음 실험이므로 어느 변경이 효과를 냈는지는 이 실험이 답하지 않는다 — v091 이후 절제가 맡는다.</p>
+<h2 id="6-outliers-and-exclusions">6. Outliers and Exclusions</h2>
+<p><em>Describe exactly how outliers will be defined and handled, and your precise rule(s) for excluding observations.</em></p>
+<p>호출 실패(error) cycle 은 분모에서 뺀다. 짝비교에서 두 조건 모두 산출이 없는 배치는 쌍에서 뺀다. 무승부는 승률 분모에서 뺀다. 호출 실패율이 5%를 넘거나 파일럿 단가가 추정의 2배를 넘으면 무효. 두 조건의 배치 경계가 다르면(게이트가 같으므로 다르지 않아야 함) 그 세션은 뺀다.</p>
+<h2 id="7-sample-size">7. Sample size</h2>
+<p><em>How many observations will be collected or what will determine sample size?</em></p>
+<p>세션 4 · 짝비교 최소 40쌍</p>
+<p>짝비교 40쌍은 live-delta-rubric 이 정한 짝비교 표본(40~60)의 하한. 세션 4개는 dev 분할의 팀 회의 중 화자 라벨이 있고 500 발화 이상인 것 전부.</p>
+<h2 id="8-other">8. Other</h2>
+<p><em>Anything else you would like to pre-register?</em></p>
+<p><strong>보조 변수:</strong> <code>research/metrics/minutes-miss.md</code>, <code>research/metrics/operation-rate.md</code>, <code>research/metrics/missed-link.md</code></p>
+<p><strong>탐색적 분석:</strong> 층 C 목적 적합성 — 회의 4개; 기여/무관/방해</p>
+<p><strong>표 2.</strong> 결과를 보기 전에 적은 세 갈래</p>
+<table>
+<thead>
+<tr>
+<th>갈래</th>
+<th>무엇이 보일 것인가</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>supported</td>
+<td>처치 승률 ≥ 0.60, 누락 절반 이하, CORRECT·RETRACT 발생률 유지 또는 상승</td>
+</tr>
+<tr>
+<td>rejected</td>
+<td>승률 &lt; 0.50 또는 누락 불변. 정정·철회가 오히려 줄면 라벨이 행동을 돕고 있었다는 뜻</td>
+</tr>
+<tr>
+<td>invalid</td>
+<td>실패율 &gt; 5%, 단가 2배 초과, 배치 경계 불일치</td>
+</tr>
+</tbody>
+</table>
+<h2 id="9-name">9. Name</h2>
+<p><em>Give a title for this pre-registration.</em></p>
+<p>v090 — 통합 구조 v1 대 현재 구조 (experiment)</p>
+<h2 id="데이터">데이터</h2>
+<p><code>server-meeting-replay-sessions-61</code> (silver, MEETING_TEAM). 분할: 튜닝 train · 정답 dev · 평가 dev. 단절: 전사기 교체 (2026-08-18) — 교체 이후 세션만 쓴다</p>
+<p>세션: <code>0RD725789VRZH</code>, <code>0RFTWDYR1SRSQ</code>, <code>0RFV4G4DHSRXR</code>, <code>0RFVDEFTXSRXZ</code></p>
+<p>H-02 가 요구하는 성질 — 정정·철회가 실제로 일어나는 팀 회의, 화자 라벨, 배치 경계를 넘는 근거. dev 분할의 팀 회의 중 화자 ≥ 90%·발화 ≥ 500 인 세션.</p>
+<h2 id="예산">예산</h2>
+<p>토큰 3,000,000 · $3.0 · 사람 45분 · 파일럿 세션 1, cycle 20</p>
+<h2 id="참조와-반박">참조와 반박</h2>
+<p><strong>표 3.</strong> 참조</p>
+<table>
+<thead>
+<tr>
+<th>무엇</th>
+<th>어디</th>
+<th>방향</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>드롭 사유 INVALID_EVIDENCE_ROLE 19/20</td>
+<td>context_run_drops (덤프 2026-08-31)</td>
+<td>A</td>
+</tr>
+<tr>
+<td>회의록 대조 누락 6~8건 전부 배치 경계</td>
+<td>docs/protocol/live-batch-rubric.md</td>
+<td>D</td>
+</tr>
+<tr>
+<td>중복 생성 기저율 1.0%</td>
+<td>experiments/v088-dup.jsonl</td>
+<td>R 은 범위만 넓힌다</td>
+</tr>
+<tr>
+<td>짝비교가 판정선을 갖는다</td>
+<td>docs/protocol/live-delta-rubric.md</td>
+<td>주 지표</td>
+</tr>
+</tbody>
+</table>
+<p><strong>표 4.</strong> 반박에 답함</p>
+<table>
+<thead>
+<tr>
+<th>질문</th>
+<th>답</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>종속변수가 어느 조건의 cannot 위에 정의되어 있는가</td>
+<td>아니오. 짝비교는 두 조건 다 낼 수 있는 산출의 비교다. 드롭률은 처치가 정의상 0이라 주 지표에서 뺐다</td>
+</tr>
+<tr>
+<td>이 지표의 소비자가 실재하는가</td>
+<td>회의록. 「회의록에 남기겠는가」가 곧 소비자의 질문이다</td>
+</tr>
+<tr>
+<td>이 실험이 실패하면 무엇을 배우는가</td>
+<td>통합 v1 이 품질을 못 내면 절제로 갈 이유가 없다. 정정·철회 발생률이 떨어지면 라벨이 행동을 위한 것이었다는 실측이 선다</td>
+</tr>
+<tr>
+<td>판정자가 한 명인데</td>
+<td>신뢰도를 못 잰다. 결과에 병기한다. 승률 0.60 문턱은 그 불확실성을 감안해 0.50 보다 높게 잡았다</td>
+</tr>
+<tr>
+<td>묶음이면 귀속을 못 하는데</td>
+<td>맞다. 5번 분석에 적었다. 귀속은 v091~ 절제</td>
+</tr>
+</tbody>
+</table></section></main>
+</div>

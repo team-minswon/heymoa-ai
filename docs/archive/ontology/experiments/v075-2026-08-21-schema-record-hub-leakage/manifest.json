@@ -1,0 +1,37 @@
+{
+  "run": "v075",
+  "axis": "schema",
+  "dataset": "qmsum-specific-queries-1576",
+  "expected": 244,
+  "code_rev": "0027deb",
+  "code_dirty": false,
+  "migration_head": null,
+  "prompt_hash": {},
+  "arms": {
+    "scope-property": {
+      "src": "experiments/v075-2026-08-21-schema-record-hub-leakage/code/schema.py",
+      "sha256": "b2c169b2390f",
+      "base": "src/heymoa_ontology/schema/base_v2.py"
+    },
+    "record-hub": {
+      "src": "experiments/v075-2026-08-21-schema-record-hub-leakage/code/schema.py",
+      "sha256": "b2c169b2390f",
+      "base": "src/heymoa_ontology/schema/base_v2.py"
+    }
+  },
+  "dataset_rev": null,
+  "actual": 244,
+  "started_at": "2026-08-21T09:40:38.102057+00:00",
+  "finished_at": "2026-08-21T09:44:32.528282+00:00",
+  "openai_model": null,
+  "openai_mode": null,
+  "openai_max_usd": null,
+  "openai_input_tokens": 0,
+  "openai_cached_input_tokens": 0,
+  "openai_output_tokens": 0,
+  "openai_reasoning_tokens": 0,
+  "openai_actual_usd": "0.000000",
+  "openai_batch_ids": [],
+  "openai_request_ids": [],
+  "ok": true
+}

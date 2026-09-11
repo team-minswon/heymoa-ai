@@ -1,0 +1,25 @@
+name: server-speaker-sessions-29
+unit: session
+size: 29
+visibility: structure_only
+access: internal
+redistributable: false
+fetch: 본문은 운영 RDS `heymoa-postgres` 에 있고 이 레포에서 받는 길은 아직 정하지 않았습니다. 구조는 heymoa-ontology `4e2f86a` 의 `datasets/server-speaker-sessions-29/curated/` 에 있습니다.
+format: parquet
+tier: silver
+license: internal
+source: '우리 운영 DB 에서 뽑았습니다. 원천: public.transcript_segments, public.diarization_jobs'
+collected_by: heymoa-ontology 적재
+description: |
+  heymoa-ontology 카드에서 받는 자리가 없어 옮긴 값입니다.
+  - diarization: pyannote
+  - evidence: rule_verified
+  - language: ko
+  - pii: redacted
+  - register: meeting
+  - schema: schemas/utterance.json
+  - schemas: {"speaker_attribution": "schemas/speaker_attribution.json"}
+  - source: ours
+  - speaker_coverage: 0.981
+  - track: analysis
+  - transcription: soniox_stt

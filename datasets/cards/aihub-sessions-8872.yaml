@@ -1,0 +1,21 @@
+name: aihub-sessions-8872
+unit: session
+size: 8872
+visibility: structure_only
+access: public
+redistributable: false
+fetch: AI Hub 에 가입한 뒤 직접 받습니다. 구조는 heymoa-ontology `4e2f86a` 의 `datasets/aihub-sessions-8872/curated/` 에 있습니다.
+format: parquet
+tier: gold
+license: aihub-nc
+source: '외부 공개 데이터입니다. 원천: legacy/work/WS4-live-retrieval/data/replay-aihub'
+collected_by: heymoa-ontology 적재
+description: |
+  heymoa-ontology 카드에서 받는 자리가 없어 옮긴 값입니다.
+  - evidence: external
+  - language: ko
+  - pii: redacted
+  - register: broadcast
+  - schema: schemas/utterance.json
+  - source: external
+  - transcription: human_annotated

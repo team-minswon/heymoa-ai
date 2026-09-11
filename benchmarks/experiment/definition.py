@@ -114,6 +114,21 @@ class Experiment(BaseModel):
     """검색이나 선별이 판정 대상인가입니다. 참이면 벡터와 실물 인덱스가 필요합니다."""
 
     @model_validator(mode="after")
+    def require_unique_condition_names(self) -> "Experiment":
+        """조건 이름이 겹치지 않는지 확인합니다.
+
+        실행이 조건마다 정책과 기록을 이름으로 가립니다. 이름이 겹치면 뒤 조건의 정책이 앞 조건을
+        덮어써서 기준선이 후보 정책으로 돕니다.
+
+        Raises:
+            ValueError: 같은 이름의 조건이 둘 이상입니다.
+        """
+        names = [condition.name for condition in self.conditions]
+        if repeated := sorted({name for name in names if names.count(name) > 1}):
+            raise ValueError(f"조건 이름이 겹칩니다: {', '.join(repeated)}")
+        return self
+
+    @model_validator(mode="after")
     def require_what_the_kind_needs(self) -> "Experiment":
         """유형이 요구하는 것을 확인합니다.
 

@@ -1,0 +1,19 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://heymoa.local/schemas/speaker_attribution.json",
+  "allOf": [{"$ref": "_common.json"}],
+  "unevaluatedProperties": false,
+  "properties": {
+    "rec": {"const": "speaker_attribution"},
+    "segment_id": {"type": "string", "minLength": 1},
+    "speaker_cluster_id": {"type": "string", "minLength": 1},
+    "principal_id": {"type": ["string", "null"]},
+    "method": {"type": "string", "minLength": 1},
+    "confidence": {"type": "number", "minimum": 0, "maximum": 1},
+    "attribution_run_id": {"type": "string", "minLength": 1},
+    "created_at": {"type": "string", "format": "date-time"},
+    "note_id": {"type": "string"},
+    "split": {"enum": ["train", "dev", "test"]}
+  },
+  "required": ["segment_id", "speaker_cluster_id", "principal_id", "method", "confidence", "attribution_run_id", "created_at", "note_id", "split"]
+}

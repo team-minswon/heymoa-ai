@@ -1,0 +1,31 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://heymoa.local/schemas/replay_utterance.json",
+  "title": "실제 회의 실시간 리플레이 Segment",
+  "description": "curated에는 원문과 시각과 speaker를 두지 않는다. 원문 replay payload는 raw 전용이다.",
+  "allOf": [
+    {"$ref": "_common.json"}
+  ],
+  "unevaluatedProperties": false,
+  "properties": {
+    "rec": {"const": "utterance"},
+    "session_id": {"type": "string", "minLength": 1},
+    "note_id": {"type": "string", "minLength": 1},
+    "segment_id": {"type": "string", "minLength": 1},
+    "sequence": {"type": "integer", "minimum": 1},
+    "text_len": {"type": "integer", "minimum": 0},
+    "text_sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+    "fragment": {"type": "boolean"},
+    "split": {"enum": ["train", "dev", "test"]}
+  },
+  "required": [
+    "session_id",
+    "note_id",
+    "segment_id",
+    "sequence",
+    "text_len",
+    "text_sha256",
+    "fragment",
+    "split"
+  ]
+}

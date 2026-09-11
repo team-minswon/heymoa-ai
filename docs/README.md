@@ -89,6 +89,7 @@ flowchart LR
 | 문서 | 무엇 |
 |---|---|
 | [2026-07-22-repo-knowledge-structure.md](archive/2026-07-22-repo-knowledge-structure.md) | 레포 지식 구조와 하네스 버전 관리를 정한 경위 |
+| [ontology/](archive/ontology/README.md) | heymoa-ontology `4e2f86a` 의 실험 보고서와 확정 수치·규정. 발화 본문은 옮기지 않았다 |
 
 ## 여기 없는 것
 

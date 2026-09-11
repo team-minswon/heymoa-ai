@@ -1,0 +1,58 @@
+[
+ {
+  "arm": "control-long",
+  "fixedPrefix": 1235,
+  "call": 1,
+  "inputTokens": 1261,
+  "cachedTokens": 0
+ },
+ {
+  "arm": "control-long",
+  "fixedPrefix": 1235,
+  "call": 2,
+  "inputTokens": 1261,
+  "cachedTokens": 1224
+ },
+ {
+  "arm": "prompt-short",
+  "fixedPrefix": 827,
+  "call": 1,
+  "inputTokens": 853,
+  "cachedTokens": 0
+ },
+ {
+  "arm": "prompt-short",
+  "fixedPrefix": 827,
+  "call": 2,
+  "inputTokens": 853,
+  "cachedTokens": 0
+ },
+ {
+  "arm": "detect-real",
+  "fixedPrefix": 1139,
+  "call": 1,
+  "inputTokens": 1237,
+  "cachedTokens": 0
+ },
+ {
+  "arm": "detect-real",
+  "fixedPrefix": 1139,
+  "call": 2,
+  "inputTokens": 1237,
+  "cachedTokens": 1200
+ },
+ {
+  "arm": "short-prefix-big-body",
+  "fixedPrefix": 827,
+  "call": 1,
+  "inputTokens": 4931,
+  "cachedTokens": 0
+ },
+ {
+  "arm": "short-prefix-big-body",
+  "fixedPrefix": 827,
+  "call": 2,
+  "inputTokens": 4931,
+  "cachedTokens": 0
+ }
+]

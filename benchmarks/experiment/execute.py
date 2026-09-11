@@ -9,9 +9,9 @@
 돌리면 열 번 냅니다. 조건이 프롬프트나 모델을 바꿔야 새 키가 되고, 그때 사는 것이 실제로
 새로 재는 값입니다.
 
-조건의 정책 오버라이드는 기록에만 남기고 아직 적용하지 않습니다. 덮어쓸 자리가 workflow 마다
-다릅니다. 그래서 비교 실험은 띄우기 전에 막고, 지금 남기는 값은 두 실험을 나란히 놓을 때
-무엇이 달랐어야 하는지를 보여 주는 데까지만 씁니다.
+**조건마다 덮어쓰기를 적용한 정책으로 돕니다.** 실행 기록의 `conditions` 는 무엇을 덮어쓰라고
+했는지이고 `policy_hashes`·`prompt_hashes` 는 조건마다 실제로 주입한 정책과 프롬프트입니다.
+요청과 주입이 따로 있어야 둘이 어긋났을 때 기록이 그것을 말합니다.
 """
 
 from dataclasses import dataclass
@@ -35,6 +35,7 @@ from benchmarks.experiment.manifest import (
     policy_hash,
     prompt_hashes,
 )
+from benchmarks.experiment.overrides import apply_overrides
 from benchmarks.experiment.preflight import Workspace, require_ready
 from benchmarks.experiment.recording import ExperimentFolder, folder_name, next_sequence
 from heymoa.application.interfaces.analyzer import TranscriptAnalyzer
@@ -60,8 +61,8 @@ async def run_experiment(
     Raises:
         NotReadyError: 띄우기 전 검사에 걸렸습니다.
     """
-    require_ready(experiment, workspace)
     policy = policies or load_policies()
+    require_ready(experiment, workspace, policy)
     sequence = next_sequence(workspace.results)
     directory = ExperimentFolder(workspace.results / folder_name(experiment, sequence, on))
     directory.open(experiment)
@@ -70,6 +71,10 @@ async def run_experiment(
         load_card(experiment.dataset, root=workspace.datasets), root=workspace.datasets
     )
     revision, dirty = code_revision(workspace.repo)
+    applied = {
+        condition.name: apply_overrides(policy, condition.overrides)
+        for condition in experiment.conditions
+    }
     record = ExperimentRecord(
         run=experiment.name,
         sequence=sequence,
@@ -87,6 +92,10 @@ async def run_experiment(
         conditions={
             condition.name: dict(condition.overrides) for condition in experiment.conditions
         },
+        policy_hashes={name: policy_hash(each) for name, each in applied.items()},
+        prompt_hashes={
+            name: prompt_hashes(each.prompt_fallbacks) for name, each in applied.items()
+        },
         started_at=now(),
     )
     cassette = FileCassette(workspace.cassettes)
@@ -94,7 +103,14 @@ async def run_experiment(
     try:
         for condition in experiment.conditions:
             await _run_condition(
-                experiment, condition.name, sessions, cassette, touched, directory, record, policy
+                experiment,
+                condition.name,
+                sessions,
+                cassette,
+                touched,
+                directory,
+                record,
+                applied[condition.name],
             )
     finally:
         # 취소로 빠져나가도 어디까지 갔는지는 남깁니다. 안 남기면 돌다 만 실험과 안 돈

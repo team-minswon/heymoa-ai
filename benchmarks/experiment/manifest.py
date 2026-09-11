@@ -55,6 +55,13 @@ class ExperimentRecord:
     policy_hash: str = ""
     cassette_hash: str = ""
     conditions: dict[str, dict[str, object]] = field(default_factory=dict)
+    policy_hashes: dict[str, str] = field(default_factory=dict)
+    """조건마다 실제로 주입한 정책의 지문입니다. 덮어쓰기 요청만 남기면 무엇이 주입됐는지 말하지
+    못합니다."""
+
+    prompt_hashes: dict[str, dict[str, str]] = field(default_factory=dict)
+    """조건마다 실제로 주입한 프롬프트의 지문입니다. `policy_hashes` 는 프롬프트를 빼서, 프롬프트만
+    바꾼 조건은 이것이 있어야 기준선과 갈립니다."""
 
     actual: int = 0
     failed: int = 0

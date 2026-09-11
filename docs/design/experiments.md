@@ -21,6 +21,22 @@ spec에 있습니다. 여기는 무엇이 어디 있고 어떻게 부르는지�
 
 ## 실험 한 번
 
+**돌리기 전에 데이터셋 본문을 이관합니다.** `datasets/store/` 는 커밋되지 않아서 `exp/<실험-이름>`
+워크트리를 새로 파면 비어 있습니다. 비어 있으면 샘플이 있는 데이터셋은 샘플로 물러서 다른 표본을
+재고, 샘플이 없는 데이터셋은 띄우기 전 검사가 "읽을 전사가 없습니다" 로 막습니다. 실험이 쓰는
+데이터셋 카드의 `fetch` 가 원본을 받는 법을 적고, 이관 명령은
+[`datasets/README.md`](../../datasets/README.md) 에 있습니다.
+
+```bash
+uv run python -m scripts.migrate_datasets ontology --source <heymoa-ontology 체크아웃>
+uv run python -m scripts.migrate_datasets notes --source <회의록 clone 들의 부모 폴더>
+uv run python -m scripts.migrate_datasets ami --source <AMI manual 폴더>
+```
+
+필요한 명령만 돌립니다. 같은 기계에 이미 만든 store 가 있으면 그 폴더를 복사해도 됩니다. 우리 회의
+전사는 운영 DB 에서 뽑은 원본(ontology `raw/`)이 있는 기계에서만 store 가 섭니다. 돌린 뒤
+`manifest.json` 의 `dataset_origin` 이 `store` 인지 봅니다 — `samples` 면 본문을 안 읽은 것입니다.
+
 ```bash
 uv run python -m benchmarks run benchmarks/experiment/examples/analysis-baseline.yaml
 ```
@@ -83,10 +99,13 @@ benchmarks/results/e001-<이름>-<날짜>-<자리>/
 **정책 해시는 배포 파일이 아니라 실제로 주입한 값을 셉니다.** 파일을 세면 값을 바꿔 넣고
 돌린 실험이 배포와 같은 지문을 갖고, 그러면 조건이 다른 실험 둘이 기록에서 구분되지 않습니다.
 
+**조건마다 덮어쓰기를 적용한 정책으로 돕니다.** 경로는 점으로 잇고(`analysis.sections.overview.effort`)
+목록은 항목의 `key` 로 가립니다. 경로가 정책에 없거나 값이 검증을 못 넘으면 띄우기 전에 막습니다 —
+정책 모델이 모르는 키를 조용히 버려서, 안 막으면 오타가 기준선과 같은 결과를 냅니다. 조건마다
+실제로 주입한 정책의 지문이 기록의 `policy_hashes` 에 남습니다.
+
 ## 아직 없는 것
 
-- 조건의 정책 오버라이드 적용. 덮어쓸 자리가 자리마다 다릅니다. 붙기 전까지 비교 실험은
-  띄우기 전 검사가 막습니다 — 안 막으면 두 조건이 같은 답을 내고 그것이 "차이 없음" 으로 읽힙니다
 - 실시간 자리(`workflow: live`). 실행기가 회의 뒤 분석만 돌고 나머지는 검사가 막습니다
 - **예산.** 쓴 토큰을 세고 값을 매기고 상한이 호출을 막는 자리입니다. 이것이 없어서
   게이트웨이로 나가는 모드를 통째로 막고 있습니다

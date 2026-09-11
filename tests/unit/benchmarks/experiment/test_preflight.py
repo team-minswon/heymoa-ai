@@ -1,4 +1,6 @@
+import shutil
 import subprocess
+from dataclasses import replace
 from pathlib import Path
 
 import pytest
@@ -7,6 +9,7 @@ import yaml
 from benchmarks.cassette.store import Mode
 from benchmarks.experiment.definition import Experiment
 from benchmarks.experiment.preflight import NotReadyError, Workspace, problems_of, require_ready
+from heymoa.infrastructure.policies.loading import load_policies
 from tests.paths import DATASETS, ROOT
 
 EXAMPLE = ROOT / "benchmarks" / "experiment" / "examples" / "analysis-prompt.yaml"
@@ -91,10 +94,30 @@ def test_검색이_걸린_실험은_아직_막는다(tmp_path: Path) -> None:
         require_ready(experiment, workspace)
 
 
-def test_덮어쓰기가_있는_비교는_아직_막는다(tmp_path: Path) -> None:
+def _comparison_with(overrides: dict[str, object]) -> Experiment:
+    return _experiment(
+        kind="comparison",
+        conditions=[{"name": "baseline"}, {"name": "candidate", "overrides": overrides}],
+    )
+
+
+def test_유효한_덮어쓰기가_있는_비교는_돈다(tmp_path: Path) -> None:
     experiment = _experiment(kind="comparison")
     workspace = _workspace(tmp_path, cassettes=_with_cassette(tmp_path))
-    with pytest.raises(NotReadyError, match="덮어쓰기"):
+    assert problems_of(experiment, workspace) == ()
+
+
+def test_정책에_없는_덮어쓰기_경로는_막는다(tmp_path: Path) -> None:
+    experiment = _comparison_with({"analysis.sections.overview.effortt": "low"})
+    workspace = _workspace(tmp_path, cassettes=_with_cassette(tmp_path))
+    with pytest.raises(NotReadyError, match="effortt"):
+        require_ready(experiment, workspace)
+
+
+def test_정책_검증을_못_넘는_덮어쓰기는_막는다(tmp_path: Path) -> None:
+    experiment = _comparison_with({"analysis.sections.overview.effort": "huge"})
+    workspace = _workspace(tmp_path, cassettes=_with_cassette(tmp_path))
+    with pytest.raises(NotReadyError, match="검증"):
         require_ready(experiment, workspace)
 
 
@@ -124,3 +147,47 @@ def test_녹음도_아직_막는다(tmp_path: Path) -> None:
     workspace = _workspace(tmp_path, cassettes=_with_cassette(tmp_path))
     with pytest.raises(NotReadyError, match="게이트웨이로 나갑니다"):
         require_ready(experiment, workspace)
+
+
+def test_탐색_실험의_틀린_덮어쓰기도_막는다(tmp_path: Path) -> None:
+    experiment = _experiment(
+        conditions=[
+            {"name": "baseline"},
+            {"name": "candidate", "overrides": {"analysis.sections.overview.effortt": "low"}},
+        ]
+    )
+    workspace = _workspace(tmp_path, cassettes=_with_cassette(tmp_path))
+    with pytest.raises(NotReadyError, match="effortt"):
+        require_ready(experiment, workspace)
+
+
+def test_조건마다_걸린_덮어쓰기를_전부_보고한다(tmp_path: Path) -> None:
+    typo = {"analysis.sections.overview.effortt": "low"}
+    experiment = _experiment(
+        conditions=[{"name": "a", "overrides": typo}, {"name": "b", "overrides": typo}]
+    )
+    workspace = _workspace(tmp_path, cassettes=_with_cassette(tmp_path))
+    assert len(problems_of(experiment, workspace)) == 2
+
+
+def test_주입한_정책에만_있는_프롬프트의_덮어쓰기는_막지_않는다(tmp_path: Path) -> None:
+    deployed = load_policies()
+    custom = replace(
+        deployed, prompt_fallbacks={**deployed.prompt_fallbacks, "analysis/custom": "지시"}
+    )
+    experiment = _experiment(
+        conditions=[
+            {"name": "baseline"},
+            {"name": "candidate", "overrides": {"prompt_fallbacks.analysis/custom": "다른 지시"}},
+        ]
+    )
+    workspace = _workspace(tmp_path, cassettes=_with_cassette(tmp_path))
+    assert problems_of(experiment, workspace, custom) == ()
+
+
+def test_전사가_없는_데이터셋은_막는다(tmp_path: Path) -> None:
+    datasets = tmp_path / "datasets"
+    (datasets / "cards").mkdir(parents=True)
+    shutil.copy(DATASETS / "cards" / "synthetic-meetings-2.yaml", datasets / "cards")
+    workspace = replace(_workspace(tmp_path, cassettes=_with_cassette(tmp_path)), datasets=datasets)
+    assert any("전사가 없습니다" in problem for problem in problems_of(_experiment(), workspace))

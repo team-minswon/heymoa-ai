@@ -41,7 +41,7 @@ def _policies() -> Policies:
 
 
 def _experiment(**overrides: object) -> Experiment:
-    """탐색으로 돌립니다. 조건의 정책 덮어쓰기가 아직 안 붙어서 비교는 막혀 있습니다."""
+    """탐색으로 돌립니다. 비교의 판정 기준은 여기서 다루지 않습니다."""
     overrides.setdefault("kind", "probe")
     return Experiment.model_validate(
         dict(yaml.safe_load(EXAMPLE.read_text(encoding="utf-8"))) | overrides
@@ -111,6 +111,30 @@ def test_정의를_스냅숏으로_남긴다(outcome: Outcome) -> None:
 def test_실행_조건을_기록에_남긴다(outcome: Outcome) -> None:
     saved = json.loads((outcome.directory.folder / "manifest.json").read_text(encoding="utf-8"))
     assert saved["policy_hash"]
+
+
+def test_조건마다_다른_정책_지문을_남긴다(outcome: Outcome) -> None:
+    hashes = outcome.record.policy_hashes
+    assert hashes["baseline"] != hashes["candidate"]
+
+
+async def test_덮어쓴_조건은_기준선과_다른_요청을_보낸다(outcome: Outcome, tmp_path: Path) -> None:
+    """덮어쓰기를 뺀 같은 실험보다 재생할 응답이 없던 요청 키가 많아야 후보가 바뀐 정책으로 돈 것입니다."""
+    unchanged = _experiment(conditions=[{"name": "baseline"}, {"name": "candidate"}])
+    same = await run_experiment(unchanged, _workspace(tmp_path), on=ON, policies=_policies())
+    assert outcome.record.cassette_misses > same.record.cassette_misses
+
+
+async def test_프롬프트만_덮어쓴_조건도_기준선과_다른_지문을_남긴다(tmp_path: Path) -> None:
+    experiment = _experiment(
+        conditions=[
+            {"name": "baseline"},
+            {"name": "candidate", "overrides": {"prompt_fallbacks.analysis/overview": "다른 지시"}},
+        ]
+    )
+    run = await run_experiment(experiment, _workspace(tmp_path), on=ON, policies=_policies())
+    hashes = run.record.prompt_hashes
+    assert hashes["baseline"] != hashes["candidate"]
 
 
 async def test_같은_입력이_같은_기록을_남긴다(tmp_path: Path) -> None:

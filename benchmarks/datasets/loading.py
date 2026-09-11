@@ -11,7 +11,7 @@ from dataclasses import dataclass
 from enum import StrEnum
 from pathlib import Path
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from benchmarks.datasets.card import DatasetCard, Format
 from heymoa.domain.value_objects.speaker_state import SpeakerState
@@ -23,6 +23,7 @@ __all__ = [
     "SpokenLine",
     "TranscriptSession",
     "load_sessions",
+    "session_origin",
 ]
 
 
@@ -42,6 +43,13 @@ class SpokenLine(BaseModel):
     speaker: str | None
     text: str = Field(min_length=1)
     finalized_after_ms: int = Field(ge=0, description="세션 시작 기준 확정 시각입니다")
+    source_sequence: int | None = Field(
+        default=None,
+        ge=0,
+        description="원본 데이터셋의 발화 번호입니다. qrels·라벨이 이 번호로 발화를 가리킵니다",
+    )
+    """`sequence` 와 따로 둡니다. `sequence` 는 제품의 전사 좌표라 1 부터 빈틈이 없어야 하는데,
+    원본은 발췌라 68 에서 시작하거나 빈 발화를 뺀 자리가 빕니다. 원본에 번호가 없으면 비웁니다."""
 
 
 class TranscriptSession(BaseModel):
@@ -61,6 +69,20 @@ class TranscriptSession(BaseModel):
     참가자로 세면 담당 오귀속이 정답처럼 보입니다."""
 
     utterances: tuple[SpokenLine, ...] = Field(min_length=1)
+
+    @model_validator(mode="after")
+    def require_contiguous_sequence(self) -> "TranscriptSession":
+        """발화 번호가 1 부터 빈틈 없이 이어지는지 확인합니다.
+
+        실시간 스냅숏이 배치 번호의 연속을 요구해서, 빈틈이 있는 세션은 그 경로에서 멈춥니다.
+
+        Raises:
+            ValueError: 번호가 1 에서 시작하지 않거나 비거나 겹칩니다.
+        """
+        numbers = sorted(line.sequence for line in self.utterances)
+        if numbers != list(range(1, len(numbers) + 1)):
+            raise ValueError(f"{self.session_id}: 발화 번호는 1 부터 빈틈 없이 이어져야 합니다")
+        return self
 
 
 @dataclass(frozen=True, slots=True)
@@ -85,22 +107,40 @@ class SessionSet:
         return len(self.sessions) == self.card.size
 
 
+def session_origin(card: DatasetCard, *, root: Path) -> Origin | None:
+    """세션을 어디서 읽을지입니다. 본문의 세션이 먼저이고, 없으면 샘플이고, 둘 다 없으면 `None` 입니다.
+
+    store 폴더가 있다고 세션이 있는 것이 아닙니다 — 전사가 없는 데이터셋도 구조(`curated/`)는
+    store 에 섭니다. 로더와 띄우기 전 검사가 이 판단을 같이 씁니다.
+    """
+    if (
+        card.format is Format.PARQUET
+        and (root / "store" / card.name / "sessions.parquet").is_file()
+    ):
+        return Origin.STORE
+    if (root / "samples" / card.name).is_dir():
+        return Origin.SAMPLES
+    return None
+
+
 def load_sessions(card: DatasetCard, *, root: Path) -> SessionSet:
-    """본문이 있으면 본문을, 없으면 샘플을 읽습니다.
+    """본문에 세션이 있으면 본문을, 없으면 샘플을 읽습니다.
 
     Raises:
-        FileNotFoundError: 샘플조차 없습니다.
+        FileNotFoundError: 본문의 세션도 샘플도 없습니다. 전사가 없는 데이터셋이거나 본문을 안 받았습니다.
         EmptyDatasetError: 자리는 있는데 읽을 것이 없습니다.
     """
-    store = root / "store" / card.name
-    if card.format is Format.PARQUET and store.is_dir():
-        return SessionSet(card, Origin.STORE, tuple(_from_store(store)))
-    return SessionSet(card, Origin.SAMPLES, tuple(_from_samples(root / "samples" / card.name)))
+    origin = session_origin(card, root=root)
+    if origin is Origin.STORE:
+        return SessionSet(card, origin, tuple(_from_store(root / "store" / card.name)))
+    if origin is Origin.SAMPLES:
+        return SessionSet(card, origin, tuple(_from_samples(root / "samples" / card.name)))
+    raise FileNotFoundError(
+        f"{card.name} 에 읽을 전사가 없습니다 — store 에 세션도, 샘플도 없습니다. 카드의 fetch 를 봅니다"
+    )
 
 
 def _from_samples(folder: Path) -> Iterator[TranscriptSession]:
-    if not folder.is_dir():
-        raise FileNotFoundError(f"샘플이 없습니다: {folder}")
     for path in sorted(folder.glob("*.json")):
         yield TranscriptSession.model_validate_json(path.read_text(encoding="utf-8"))
 
@@ -123,7 +163,8 @@ def _from_store(folder: Path) -> Iterator[TranscriptSession]:
 
 
 def _line_of(row: dict[str, object]) -> dict[str, object]:
-    return {name: row[name] for name in ("sequence", "speaker", "text", "finalized_after_ms")}
+    line = {name: row[name] for name in ("sequence", "speaker", "text", "finalized_after_ms")}
+    return line | {"source_sequence": row.get("source_sequence")}
 
 
 def load_prompts(name: str, *, root: Path) -> tuple[dict[str, object], ...]:

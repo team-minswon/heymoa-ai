@@ -47,3 +47,13 @@ def test_판정_기준_필드가_빠지면_거부한다() -> None:
 def test_모르는_필드는_거부한다() -> None:
     with pytest.raises(ValidationError):
         Experiment.model_validate(_definition(낯선=1))
+
+
+def test_조건_이름이_겹치면_거부한다() -> None:
+    definition = dict(yaml.safe_load(EXAMPLE.read_text(encoding="utf-8")))
+    definition["conditions"] = [
+        {"name": "baseline"},
+        {"name": "baseline", "overrides": {"analysis.sections.overview.effort": "none"}},
+    ]
+    with pytest.raises(ValidationError, match="겹칩니다"):
+        Experiment.model_validate(definition)

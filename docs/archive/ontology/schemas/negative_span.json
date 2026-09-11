@@ -1,0 +1,15 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://heymoa.local/schemas/negative_span.json",
+  "allOf": [{"$ref": "_common.json"}],
+  "unevaluatedProperties": false,
+  "properties": {
+    "rec": {"const": "negative_span"},
+    "negative_span_id": {"type": "string", "minLength": 1},
+    "segment_ids": {"type": "array", "items": {"type": "string"}, "minItems": 1, "uniqueItems": true},
+    "reason_code": {"const": "NO_EVENT"},
+    "note_id": {"type": "string"},
+    "split": {"enum": ["train", "dev", "test"]}
+  },
+  "required": ["negative_span_id", "segment_ids", "reason_code", "note_id", "split"]
+}

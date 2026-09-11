@@ -10,7 +10,7 @@ conditions:
   - name: baseline
   - name: candidate
     overrides:
-      analysis.sections.overview.effort: low
+      analysis.sections.overview.effort: none
 
 criteria:
   question: 개요 섹션의 강도를 낮추면 항목이 덜 뽑히는가

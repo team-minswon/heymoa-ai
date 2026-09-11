@@ -94,7 +94,9 @@ implementer → tester → 검사 넷 → PR 순서를 갖는다. 단계마다 �
 
 **실험을 돌리는 것도 Linear 이슈를 안 판다.** 실험은 코드를 안 바꾸고 무엇이 나왔는지만
 남기므로, 이슈를 파면 결론 하나에 이슈 하나가 쌓인다. 브랜치는 `exp/<실험-이름>`이고
-커밋되는 것은 `definition.yaml`과 `manifest.json`뿐이다(기록 본문은 gitignore). 이슈를
+커밋되는 것은 `definition.yaml`과 `manifest.json`뿐이다(기록 본문은 gitignore).
+**실험 워크트리는 `datasets/store/`가 비어 있으므로 돌리기 전에 데이터셋을 이관한다**
+(명령과 확인법은 `docs/design/experiments.md`). 안 하면 샘플로 물러서 다른 표본을 잰다. 이슈를
 파는 자리는 **실험 코드나 채점을 고칠 때**다 — 그건 제품 코드와 같은 규칙을 받는다.
 
 항상 적용할 규칙만 남긴다.

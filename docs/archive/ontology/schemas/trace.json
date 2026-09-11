@@ -1,0 +1,25 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://heymoa.local/schemas/trace.json",
+  "title": "관측 — 세그먼트마다 무엇이 열렸나",
+  "description": "e2e · end-to-end · sweep · gen · p8~p11 · h2-context 계열. 표본 3,386 줄에서 seq 100%, n_aspects·lanes·roles 89.6%, open_now 84.9%.",
+  "allOf": [{"$ref": "_common.json"}],
+  "unevaluatedProperties": false,
+  "properties": {
+    "rec": {"const": "trace"},
+    "seq": {"type": "integer"},
+    "seg": {"type": ["string", "null"]},
+    "n_aspects": {"type": ["integer", "null"], "minimum": 0, "description": "★ v21 — 세그먼트당 평균 2.25 · 최대 5 였다. 병기 과잉의 계측점"},
+    "lanes": {"type": "array", "items": {"type": "string"}},
+    "roles": {"type": "array", "items": {"type": "string"}},
+    "open_now": {"type": ["integer", "null"], "minimum": 0},
+    "subjects": {"type": "array"},
+    "values": {"type": "array"},
+    "text_len": {"type": ["integer", "null"], "minimum": 0},
+    "error": {"type": ["string", "null"]},
+    "parse_error": {"type": ["boolean", "null"]},
+    "inp": {"type": ["integer", "null"]},
+    "out": {"type": ["integer", "null"]}
+  },
+  "required": ["seq"]
+}
