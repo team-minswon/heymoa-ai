@@ -1,0 +1,266 @@
+<title>APP-560 실험 자산 이관</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+  :root {
+    --paper: #f7f6f1; --ink: #22292d; --muted: #66706f; --line: #d8d4c8; --panel: #efece3;
+    --accent: #1f6f78; --accent-soft: #e3eff0;
+    --kept: #2f7d4f; --kept-soft: #e2f0e6; --local: #b3641a; --local-soft: #f6e8d8;
+    --named: #1f6f78; --labeled: #c9a227; --none: #c8c3b6;
+    --code-bg: #eeeae0;
+    color-scheme: light;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --paper: #16191b; --ink: #e6e3dc; --muted: #9aa3a2; --line: #33393c; --panel: #1e2224;
+      --accent: #6fbec6; --accent-soft: #1d3033;
+      --kept: #6cc08a; --kept-soft: #1b3024; --local: #e0965a; --local-soft: #3a2616;
+      --named: #6fbec6; --labeled: #d9b74a; --none: #4a5053;
+      --code-bg: #24282a;
+      color-scheme: dark;
+    }
+  }
+  :root[data-theme="dark"] {
+    --paper: #16191b; --ink: #e6e3dc; --muted: #9aa3a2; --line: #33393c; --panel: #1e2224;
+    --accent: #6fbec6; --accent-soft: #1d3033;
+    --kept: #6cc08a; --kept-soft: #1b3024; --local: #e0965a; --local-soft: #3a2616;
+    --named: #6fbec6; --labeled: #d9b74a; --none: #4a5053;
+    --code-bg: #24282a;
+    color-scheme: dark;
+  }
+  body {
+    margin: 0; background: var(--paper); color: var(--ink);
+    font-family: "Noto Sans KR", "Apple SD Gothic Neo", "Malgun Gothic", system-ui, sans-serif;
+    font-size: 15px; line-height: 1.65;
+  }
+  main { max-width: 78ch; margin: 0 auto; padding: 2.5rem 1.25rem 4rem; }
+  h1 { font-size: 1.75rem; font-weight: 700; line-height: 1.3; margin: 0 0 .4rem; text-wrap: balance; }
+  h2 { font-size: 1.15rem; font-weight: 700; margin: 2.8rem 0 .7rem; text-wrap: balance; }
+  p { margin: .5rem 0; }
+  .eyebrow { font: 500 .78rem "IBM Plex Mono", ui-monospace, monospace; letter-spacing: .06em; color: var(--muted); text-transform: uppercase; }
+  .lede { color: var(--muted); max-width: 64ch; }
+  code, .mono { font-family: "IBM Plex Mono", ui-monospace, "SFMono-Regular", Menlo, monospace; font-size: .86em; }
+  code { background: var(--code-bg); padding: .08em .35em; border-radius: 3px; }
+  pre { background: var(--code-bg); padding: .9rem 1rem; border-radius: 4px; overflow-x: auto; font-size: .85rem; line-height: 1.55; margin: .8rem 0; }
+  pre code { background: none; padding: 0; }
+  .note { color: var(--muted); font-size: .88rem; }
+
+  /* 흐름 */
+  .flow { display: grid; grid-template-columns: 1fr auto 1fr; gap: .6rem 1rem; align-items: stretch; margin: 1rem 0; }
+  .col { display: grid; gap: .5rem; align-content: start; }
+  .col-title { font-size: .8rem; color: var(--muted); letter-spacing: .04em; }
+  .box { border: 1px solid var(--line); background: var(--paper); padding: .55rem .7rem; border-radius: 4px; font-size: .9rem; line-height: 1.45; }
+  .box b { font-weight: 500; }
+  .box .mono { color: var(--muted); display: block; font-size: .78rem; }
+  .arrow { align-self: center; color: var(--muted); font-size: 1.3rem; }
+  .shelf { display: grid; grid-template-columns: 1fr 1fr; gap: .8rem; margin-top: .4rem; }
+  .shelf > div { padding: .8rem .9rem; border-radius: 4px; }
+  .kept { background: var(--kept-soft); }
+  .local { background: var(--local-soft); }
+  .shelf h3 { margin: 0 0 .35rem; font-size: .92rem; }
+  .kept h3 { color: var(--kept); }
+  .local h3 { color: var(--local); }
+  .shelf ul { margin: 0; padding-left: 1.1rem; font-size: .9rem; }
+
+  /* 표 */
+  .scroll { overflow-x: auto; margin: .8rem 0; }
+  table { border-collapse: collapse; width: 100%; font-size: .88rem; }
+  th, td { text-align: left; padding: .42rem .6rem; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { font-weight: 500; color: var(--muted); font-size: .8rem; white-space: nowrap; }
+  td.num { text-align: right; font-variant-numeric: tabular-nums; font-family: "IBM Plex Mono", ui-monospace, monospace; font-size: .82rem; white-space: nowrap; }
+  td.name { font-family: "IBM Plex Mono", ui-monospace, monospace; font-size: .82rem; white-space: nowrap; }
+  tr.group td { background: var(--panel); font-weight: 500; font-size: .82rem; color: var(--muted); }
+  .chip { display: inline-block; font-size: .74rem; padding: 0 .45rem; border-radius: 999px; white-space: nowrap; }
+  .chip.yes { background: var(--kept-soft); color: var(--kept); }
+  .chip.no { background: var(--local-soft); color: var(--local); }
+  .dash { color: var(--muted); }
+
+  /* 화자 상태 */
+  .legend { display: flex; flex-wrap: wrap; gap: 1rem; font-size: .82rem; color: var(--muted); margin: .4rem 0 .8rem; }
+  .legend span::before { content: ""; display: inline-block; width: .7rem; height: .7rem; border-radius: 2px; margin-right: .35rem; vertical-align: -.05rem; background: var(--c); }
+  .bars { display: grid; gap: .45rem; }
+  .bar-row { display: grid; grid-template-columns: 13rem 1fr 7.5rem; gap: .7rem; align-items: center; }
+  .bar-row .mono { font-size: .8rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .bar { display: flex; height: .8rem; border-radius: 2px; overflow: hidden; background: var(--panel); }
+  .bar i { display: block; height: 100%; }
+  .bar .n { background: var(--named); } .bar .l { background: var(--labeled); } .bar .x { background: var(--none); }
+  .bar-row .counts { font: .76rem "IBM Plex Mono", ui-monospace, monospace; color: var(--muted); text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+
+  /* 판정 */
+  .verdicts { list-style: none; padding: 0; margin: .6rem 0; display: grid; gap: .45rem; }
+  .verdicts li { display: grid; grid-template-columns: 2.6rem 1fr; gap: .6rem; font-size: .9rem; }
+  .verdicts .v { font: 500 .74rem "IBM Plex Mono", ui-monospace, monospace; padding: .1rem 0; text-align: center; border-radius: 3px; height: fit-content; }
+  .verdicts .pass { background: var(--kept-soft); color: var(--kept); }
+  .verdicts .part { background: var(--local-soft); color: var(--local); }
+  .verdicts small { display: block; color: var(--muted); font-size: .82rem; }
+
+  @media (max-width: 640px) {
+    .flow { grid-template-columns: 1fr; }
+    .arrow { transform: rotate(90deg); justify-self: center; }
+    .shelf { grid-template-columns: 1fr; }
+    .bar-row { grid-template-columns: 1fr; gap: .2rem; }
+    .bar-row .counts { text-align: left; }
+  }
+</style>
+
+<main>
+  <div class="eyebrow">APP-560 · PRO-46 제품 AI 코드 기반 실험 체계 통합</div>
+  <h1>ontology 실험 자산 이관</h1>
+  <p class="lede">heymoa-ontology 데이터셋 열일곱, 사람이 쓴 공개 회의록 아홉 시리즈, AMI 회의 코퍼스를 APP-559 규격의 카드·색인·store 로 옮겼습니다. 과거 회차 보고서는 읽기 전용 아카이브로 옮겼고, 실험 조건마다 정책을 덮어써서 돌 수 있게 했습니다.</p>
+
+  <h2>무엇이 어디로 갔나</h2>
+  <div class="flow">
+    <div class="col">
+      <div class="col-title">원본</div>
+      <div class="box"><b>heymoa-ontology</b><span class="mono">4e2f86a · datasets/ 17 · experiments/</span></div>
+      <div class="box"><b>공개 회의록 아홉 시리즈</b><span class="mono">tc39 · w3ctag · wasm · ethereum · node …</span></div>
+      <div class="box"><b>AMI Meeting Corpus</b><span class="mono">Manual Annotations 1.7 · 171 회의</span></div>
+    </div>
+    <div class="arrow" aria-hidden="true">→</div>
+    <div class="col">
+      <div class="col-title">변환 · <code>scripts.migrate_datasets</code></div>
+      <div class="box"><b>ontology · notes · ami</b><span class="mono">하위 명령 셋, 다시 돌려도 카드와 색인이 같음</span></div>
+      <div class="box"><b>검증기가 카드와 실물을 대조</b><span class="mono">benchmarks/datasets/validate.py · 어긋나면 멈춤</span></div>
+    </div>
+  </div>
+  <div class="shelf">
+    <div class="kept">
+      <h3>커밋되는 것</h3>
+      <ul>
+        <li>카드 28장 <code>datasets/cards/</code></li>
+        <li>색인 <code>datasets/index/&lt;이름&gt;/&lt;단위&gt;.jsonl</code> — 식별자·건수·지문</li>
+        <li>과거 회차 아카이브 79 파일 <code>docs/archive/ontology/</code></li>
+      </ul>
+    </div>
+    <div class="local">
+      <h3>이 기계에만 남는 것</h3>
+      <ul>
+        <li>본문 전량 <code>datasets/store/&lt;이름&gt;/*.parquet</code></li>
+        <li><code>.gitignore</code>·<code>.dockerignore</code> 가 빼고, 줄이 지워지면 테스트가 걸림</li>
+        <li>28 중 23 이 재배포 불가라 샘플도 만들지 않음</li>
+      </ul>
+    </div>
+  </div>
+
+  <h2>카탈로그</h2>
+  <p>store 열은 이 PR 을 만든 기계에서 <code>load_sessions</code> 가 읽은 세션과 발화 수입니다. 운영 DB 에서 뽑은 원본은 받는 길이 아직 없어 기계마다 다릅니다.</p>
+  <div class="scroll">
+    <table>
+      <thead><tr><th>이름</th><th>단위</th><th>크기</th><th>재배포</th><th>store 세션 / 발화</th><th>그 밖의 store</th></tr></thead>
+      <tbody>
+        <tr class="group"><td colspan="6">heymoa-ontology · 17</td></tr>
+        <tr><td class="name">aihub-sessions-8872</td><td>session</td><td class="num">8,872</td><td><span class="chip no">불가</span></td><td class="dash">—</td><td>curated</td></tr>
+        <tr><td class="name">elitr-cs-queries-1170</td><td>query</td><td class="num">1,170</td><td><span class="chip no">불가</span></td><td class="num">22 / 25,061</td><td>curated · raw · qrels</td></tr>
+        <tr><td class="name">elitr-en-queries-2482</td><td>query</td><td class="num">2,482</td><td><span class="chip no">불가</span></td><td class="num">49 / 36,431</td><td>curated · raw · qrels</td></tr>
+        <tr><td class="name">hf-meetingbank-sessions-100</td><td>session</td><td class="num">100</td><td><span class="chip no">불가</span></td><td class="num">100 / 33,740</td><td>curated · raw</td></tr>
+        <tr><td class="name">meetings-retraction-cases-60</td><td>utterance</td><td class="num">60</td><td><span class="chip no">불가</span></td><td class="num">8 / 240</td><td>curated · raw</td></tr>
+        <tr><td class="name">meetings-segments-2222</td><td>segment</td><td class="num">2,222</td><td><span class="chip no">불가</span></td><td class="dash">—</td><td>curated</td></tr>
+        <tr><td class="name">meetings-sessions-161</td><td>session</td><td class="num">161</td><td><span class="chip no">불가</span></td><td class="num">161 / 20,066</td><td>curated · raw</td></tr>
+        <tr><td class="name">meetings-sessions-88</td><td>session</td><td class="num">88</td><td><span class="chip no">불가</span></td><td class="dash">—</td><td>curated</td></tr>
+        <tr><td class="name">qmsum-specific-queries-1576</td><td>query</td><td class="num">1,576</td><td><span class="chip yes">가능</span></td><td class="num">232 / 129,065</td><td>curated · raw · qrels</td></tr>
+        <tr><td class="name">server-candidates-211</td><td>candidate</td><td class="num">211</td><td><span class="chip no">불가</span></td><td class="dash">—</td><td>curated · raw</td></tr>
+        <tr><td class="name">server-items-1032</td><td>item</td><td class="num">1,032</td><td><span class="chip no">불가</span></td><td class="dash">—</td><td>curated · raw</td></tr>
+        <tr><td class="name">server-items-370</td><td>item</td><td class="num">370</td><td><span class="chip no">불가</span></td><td class="dash">—</td><td>curated</td></tr>
+        <tr><td class="name">server-meeting-replay-sessions-26</td><td>session</td><td class="num">26</td><td><span class="chip no">불가</span></td><td class="num">26 / 9,170</td><td>curated · raw</td></tr>
+        <tr><td class="name">server-meeting-replay-sessions-61</td><td>session</td><td class="num">61</td><td><span class="chip no">불가</span></td><td class="num">61 / 16,304</td><td>curated · raw</td></tr>
+        <tr><td class="name">server-speaker-sessions-24</td><td>session</td><td class="num">24</td><td><span class="chip no">불가</span></td><td class="num">24 / 5,273</td><td>curated · raw</td></tr>
+        <tr><td class="name">server-speaker-sessions-29</td><td>session</td><td class="num">29</td><td><span class="chip no">불가</span></td><td class="num">29 / 8,202</td><td>curated · raw</td></tr>
+        <tr><td class="name">temporal-contract-cases-240</td><td>scenario</td><td class="num">240</td><td><span class="chip yes">가능</span></td><td class="dash">—</td><td>curated</td></tr>
+        <tr class="group"><td colspan="6">공개 회의록 · 9</td></tr>
+        <tr><td class="name">ethereum-acd-meetings-345</td><td>meeting</td><td class="num">345</td><td><span class="chip no">불가</span></td><td class="num">171 / 10,826</td><td class="dash">—</td></tr>
+        <tr><td class="name">nodejs-tsc-meetings-400</td><td>meeting</td><td class="num">400</td><td><span class="chip no">불가</span></td><td class="num">346 / 3,564</td><td class="dash">—</td></tr>
+        <tr><td class="name">openjs-cpc-meetings-213</td><td>meeting</td><td class="num">213</td><td><span class="chip yes">가능</span></td><td class="num">147 / 968</td><td class="dash">—</td></tr>
+        <tr><td class="name">tc39-ecma402-meetings-105</td><td>meeting</td><td class="num">105</td><td><span class="chip no">불가</span></td><td class="num">99 / 11,713</td><td class="dash">—</td></tr>
+        <tr><td class="name">tc39-incubator-meetings-32</td><td>meeting</td><td class="num">32</td><td><span class="chip no">불가</span></td><td class="num">31 / 1,976</td><td class="dash">—</td></tr>
+        <tr><td class="name">tc39-plenary-meetings-274</td><td>meeting</td><td class="num">274</td><td><span class="chip no">불가</span></td><td class="num">273 / 87,952</td><td class="dash">—</td></tr>
+        <tr><td class="name">tc39-proposals-documents-9</td><td>document</td><td class="num">9</td><td><span class="chip no">불가</span></td><td class="dash">—</td><td class="dash">—</td></tr>
+        <tr><td class="name">w3ctag-meetings-534</td><td>meeting</td><td class="num">534</td><td><span class="chip no">불가</span></td><td class="num">521 / 55,088</td><td class="dash">—</td></tr>
+        <tr><td class="name">wasm-cg-meetings-808</td><td>meeting</td><td class="num">808</td><td><span class="chip no">불가</span></td><td class="num">661 / 33,470</td><td class="dash">—</td></tr>
+        <tr class="group"><td colspan="6">AMI · 1</td></tr>
+        <tr><td class="name">ami-meetings-171</td><td>meeting</td><td class="num">171</td><td><span class="chip yes">가능</span></td><td class="num">171 / 83,868</td><td class="dash">—</td></tr>
+        <tr class="group"><td colspan="6">합성 · 1 (APP-559 에서 들어옴)</td></tr>
+        <tr><td class="name">synthetic-meetings-2</td><td>session</td><td class="num">2</td><td><span class="chip yes">가능</span></td><td class="dash">샘플</td><td class="dash">—</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p class="note">회의록은 발화가 없는 문서가 색인에만 있고 store 세션에는 없어서 크기와 세션 수가 다릅니다.</p>
+
+  <h2>회의록의 화자 상태</h2>
+  <p>화자를 추측해서 사람에게 맺지 않습니다. 참석자 명단에서 두 사람에게 걸리는 첫 이름은 버리고, 명단에 없는 화자는 적힌 그대로 둡니다. 문서마다의 건수가 색인에 있습니다.</p>
+  <div class="legend">
+    <span style="--c: var(--named)">NAMED 명단의 사람에게 맺힘</span>
+    <span style="--c: var(--labeled)">LABELED 표기는 있고 사람을 모름</span>
+    <span style="--c: var(--none)">NONE 화자 표기 없음</span>
+  </div>
+  <div class="bars">
+    <div class="bar-row"><span class="mono">ethereum-acd</span><div class="bar"><i class="n" style="width:2.0%"></i><i class="l" style="width:47.5%"></i><i class="x" style="width:50.5%"></i></div><span class="counts">7 · 164 · 174</span></div>
+    <div class="bar-row"><span class="mono">nodejs-tsc</span><div class="bar"><i class="n" style="width:8.3%"></i><i class="l" style="width:78.2%"></i><i class="x" style="width:13.5%"></i></div><span class="counts">33 · 313 · 54</span></div>
+    <div class="bar-row"><span class="mono">openjs-cpc</span><div class="bar"><i class="n" style="width:9.4%"></i><i class="l" style="width:59.6%"></i><i class="x" style="width:31.0%"></i></div><span class="counts">20 · 127 · 66</span></div>
+    <div class="bar-row"><span class="mono">tc39-ecma402</span><div class="bar"><i class="n" style="width:24.8%"></i><i class="l" style="width:69.5%"></i><i class="x" style="width:5.7%"></i></div><span class="counts">26 · 73 · 6</span></div>
+    <div class="bar-row"><span class="mono">tc39-incubator</span><div class="bar"><i class="n" style="width:43.8%"></i><i class="l" style="width:53.1%"></i><i class="x" style="width:3.1%"></i></div><span class="counts">14 · 17 · 1</span></div>
+    <div class="bar-row"><span class="mono">tc39-plenary</span><div class="bar"><i class="n" style="width:2.2%"></i><i class="l" style="width:97.4%"></i><i class="x" style="width:0.4%"></i></div><span class="counts">6 · 267 · 1</span></div>
+    <div class="bar-row"><span class="mono">tc39-proposals</span><div class="bar"><i class="x" style="width:100%"></i></div><span class="counts">0 · 0 · 9</span></div>
+    <div class="bar-row"><span class="mono">w3ctag</span><div class="bar"><i class="n" style="width:17.2%"></i><i class="l" style="width:80.3%"></i><i class="x" style="width:2.4%"></i></div><span class="counts">92 · 429 · 13</span></div>
+    <div class="bar-row"><span class="mono">wasm-cg</span><div class="bar"><i class="n" style="width:0.1%"></i><i class="l" style="width:81.7%"></i><i class="x" style="width:18.2%"></i></div><span class="counts">1 · 660 · 147</span></div>
+  </div>
+  <p class="note">문서 수 기준입니다. 하나라도 못 맺은 발화가 있으면 그 문서는 LABELED 입니다. AMI 는 채널 문자(A~D)라 전부 LABELED 입니다.</p>
+
+  <h2>조건마다 정책을 덮어써서 돕니다</h2>
+  <p>APP-559 에서는 덮어쓰기가 기록에만 남아 비교 실험을 검사가 막았습니다. 이제 조건마다 배포 정책에 덮어쓰기를 적용한 정책으로 돕니다.</p>
+<pre><code>conditions:
+  - name: baseline
+  - name: candidate
+    overrides:
+      analysis.sections.overview.effort: none</code></pre>
+  <div class="scroll">
+    <table>
+      <thead><tr><th>상황</th><th>무엇이 되나</th></tr></thead>
+      <tbody>
+        <tr><td>정책에 없는 경로 <code>…overview.effortt</code></td><td>띄우기 전에 막히고 경로를 댑니다. 정책 모델이 모르는 키를 조용히 버리므로 경로부터 봅니다</td></tr>
+        <tr><td>제품 검증을 못 넘는 값 <code>effort: huge</code></td><td>원래 모델 클래스로 다시 검증해 띄우기 전에 막힙니다</td></tr>
+        <tr><td>조건 여럿에 틀린 덮어쓰기</td><td>조건마다 전부 보고합니다</td></tr>
+        <tr><td>실행 기록</td><td>조건마다 실제로 주입한 <code>policy_hashes</code> 와 <code>prompt_hashes</code>. 덮어쓰기가 없는 조건의 정책 지문은 배포 정책과 같습니다</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h2>tester 가 찾아 고친 결함</h2>
+  <div class="scroll">
+    <table>
+      <thead><tr><th>결함</th><th>실제 데이터에서</th></tr></thead>
+      <tbody>
+        <tr><td>프롬프트만 바꾼 조건이 기록에서 기준선과 같게 남음</td><td>이 이슈가 만든 기능이 기록에 안 드러남</td></tr>
+        <tr><td>회의록의 <code>GitHub Issue: https://…</code> 같은 링크 줄과 <code>When</code>·<code>Where</code>·<code>Location</code> 을 발화로 셈</td><td>nodejs-tsc 발화의 22%, openjs-cpc 의 37%. 고친 뒤 openjs-cpc 발화 1,665 → 968</td></tr>
+        <tr><td><code>José:</code>·<code>Dan (Google):</code> 를 못 읽어 앞 사람 말에 붙음</td><td>시리즈마다 수십 건 이하</td></tr>
+        <tr><td>jsonl 을 옮길 때 첫 줄에 없는 필드를 버림</td><td>ontology jsonl 36개 중 0개. 다시 이관해도 store 지문이 같음</td></tr>
+        <tr><td>qrels 파일이 둘이면 마지막 것만 남음</td><td>세 데이터셋 모두 1개. 둘 이상이면 멈추게 함</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h2>판정</h2>
+  <ul class="verdicts">
+    <li><span class="v pass">통과</span><span>틀린 덮어쓰기 경로와 제품 검증을 못 넘는 값이 띄우기 전에 막히고, 유효한 비교가 검사를 통과하고, 조건마다 지문이 다릅니다<small><code>pytest tests/unit/benchmarks -k "덮어쓰기 or 덮어쓴 or 샘플에서 or 지문"</code> 12 passed</small></span></li>
+    <li><span class="v pass">통과</span><span>카드 28장을 <code>DatasetCard</code> 가 전부 읽고 검증기 문제가 0건입니다</span></li>
+    <li><span class="v pass">통과</span><span><code>datasets/store/</code> 아래 파일이 이력에 커밋된 적이 없습니다<small><code>git log --all --name-only -- datasets/store</code> 0 파일</small></span></li>
+    <li><span class="v pass">통과</span><span>회의록 한 시리즈(openjs-cpc 147 세션)와 AMI 171 회의가 store 에서 <code>TranscriptSession</code> 으로 읽힙니다</span></li>
+    <li><span class="v pass">통과</span><span>AMI 요약이 있는 회의 142·없는 29, 절별 문장 1,199·306·694·450. 이관을 다시 돌려 풀지 못한 참조 0, 카드와 색인 diff 없음</span></li>
+    <li><span class="v pass">통과</span><span>본문이 없는 기계에서 샘플로 물러서고 <code>dataset_origin</code> 이 가릅니다<small><code>test_본문이_없으면_샘플에서_읽는다</code></small></span></li>
+    <li><span class="v pass">통과</span><span><code>NUMBERS.md</code> 철회표의 회차 17개 링크가 전부 아카이브 안의 파일로 풀립니다</span></li>
+    <li><span class="v part">조건</span><span>AMI 발화의 끝 시각은 세그먼트의 실제 값이지만, <code>restore.to_transcript</code> 가 채널이 겹친 발화의 끝을 밉니다(발화의 약 37%). 시각·겹침을 재는 실험은 이 경로로 못 합니다</span></li>
+    <li><span class="v pass">통과</span><span>검사 넷: ruff · format · mypy 639 파일 · import 계약 11 통과. pytest 2,626 통과, <code>test_contract.py</code> 2 실패는 이 브랜치 전부터(dev 에서도 실패)</span></li>
+  </ul>
+
+  <h2>아직 없는 것</h2>
+  <div class="scroll">
+    <table>
+      <thead><tr><th>무엇</th><th>어디서</th></tr></thead>
+      <tbody>
+        <tr><td>운영 DB 에서 뽑은 본문을 팀이 받는 길</td><td>운영 발화 복사 범위가 먼저 정해져야 함. 카드의 <code>fetch</code> 만 고치면 됨</td></tr>
+        <tr><td>공개 회의록 일곱 시리즈의 라이선스</td><td>확인 전까지 재배포 불가. 확인되면 카드만 고침</td></tr>
+        <tr><td>openjs-cpc 의 <code>JS: Joe Sepi</code> 모양 명단 약 130줄이 발화로 들어감</td><td>명단 모양을 하나 더 읽게 하면 없어짐</td></tr>
+        <tr><td>AMI 주석 층 여섯(dialogueActs·extractive·topics …)</td><td>쓰는 지표가 정해질 때</td></tr>
+        <tr><td>루브릭·판정 수집·단가·예산</td><td>APP-561</td></tr>
+      </tbody>
+    </table>
+  </div>
+</main>
