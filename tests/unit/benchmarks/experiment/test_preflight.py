@@ -1,4 +1,5 @@
 import subprocess
+from dataclasses import replace
 from pathlib import Path
 
 import pytest
@@ -7,6 +8,7 @@ import yaml
 from benchmarks.cassette.store import Mode
 from benchmarks.experiment.definition import Experiment
 from benchmarks.experiment.preflight import NotReadyError, Workspace, problems_of, require_ready
+from heymoa.infrastructure.policies.loading import load_policies
 from tests.paths import DATASETS, ROOT
 
 EXAMPLE = ROOT / "benchmarks" / "experiment" / "examples" / "analysis-prompt.yaml"
@@ -165,3 +167,18 @@ def test_조건마다_걸린_덮어쓰기를_전부_보고한다(tmp_path: Path)
     )
     workspace = _workspace(tmp_path, cassettes=_with_cassette(tmp_path))
     assert len(problems_of(experiment, workspace)) == 2
+
+
+def test_주입한_정책에만_있는_프롬프트의_덮어쓰기는_막지_않는다(tmp_path: Path) -> None:
+    deployed = load_policies()
+    custom = replace(
+        deployed, prompt_fallbacks={**deployed.prompt_fallbacks, "analysis/custom": "지시"}
+    )
+    experiment = _experiment(
+        conditions=[
+            {"name": "baseline"},
+            {"name": "candidate", "overrides": {"prompt_fallbacks.analysis/custom": "다른 지시"}},
+        ]
+    )
+    workspace = _workspace(tmp_path, cassettes=_with_cassette(tmp_path))
+    assert problems_of(experiment, workspace, custom) == ()

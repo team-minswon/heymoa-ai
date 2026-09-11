@@ -13,7 +13,7 @@ from benchmarks.cassette.store import Mode
 from benchmarks.datasets.card import CardNotFoundError, load_card
 from benchmarks.experiment.definition import Experiment, Workflow
 from benchmarks.experiment.overrides import OverrideError, apply_overrides
-from heymoa.infrastructure.policies.loading import load_policies
+from heymoa.infrastructure.policies.loading import Policies, load_policies
 
 __all__ = ["NotReadyError", "Workspace", "problems_of", "require_ready"]
 
@@ -36,10 +36,19 @@ class Workspace:
     results: Path
 
 
-def problems_of(experiment: Experiment, workspace: Workspace) -> tuple[str, ...]:
-    """띄우기 전에 걸리는 것 전부입니다. 비었으면 띄울 수 있습니다."""
+def problems_of(
+    experiment: Experiment, workspace: Workspace, policies: Policies | None = None
+) -> tuple[str, ...]:
+    """띄우기 전에 걸리는 것 전부입니다. 비었으면 띄울 수 있습니다.
+
+    Args:
+        experiment: 띄울 실험입니다.
+        workspace: 실험이 읽고 쓰는 자리입니다.
+        policies: 덮어쓰기를 적용해 볼 기준 정책입니다. 실행이 주입할 정책과 같아야 검사와
+            실행이 같은 답을 냅니다. 없으면 배포 정책입니다.
+    """
     return (
-        *_override_problems(experiment),
+        *_override_problems(experiment, policies),
         *_workflow_problems(experiment),
         *_dataset_problems(experiment, workspace),
         *_tree_problems(workspace),
@@ -49,17 +58,19 @@ def problems_of(experiment: Experiment, workspace: Workspace) -> tuple[str, ...]
     )
 
 
-def require_ready(experiment: Experiment, workspace: Workspace) -> None:
-    """띄울 수 없으면 멈춥니다.
+def require_ready(
+    experiment: Experiment, workspace: Workspace, policies: Policies | None = None
+) -> None:
+    """띄울 수 없으면 멈춥니다. 인자는 `problems_of` 와 같습니다.
 
     Raises:
         NotReadyError: 하나라도 걸리면 걸린 것을 전부 담아 올립니다.
     """
-    if problems := problems_of(experiment, workspace):
+    if problems := problems_of(experiment, workspace, policies):
         raise NotReadyError(problems)
 
 
-def _override_problems(experiment: Experiment) -> tuple[str, ...]:
+def _override_problems(experiment: Experiment, policies: Policies | None) -> tuple[str, ...]:
     """조건마다 덮어쓰기를 한 번씩 적용해 봅니다.
 
     **모르는 키는 정책 모델이 조용히 버립니다.** 띄운 뒤에 알면 조건이 안 바뀐 결과를 이미
@@ -67,11 +78,11 @@ def _override_problems(experiment: Experiment) -> tuple[str, ...]:
     """
     if not any(condition.overrides for condition in experiment.conditions):
         return ()
-    policies = load_policies()
+    base = policies or load_policies()
     problems = []
     for condition in experiment.conditions:
         try:
-            apply_overrides(policies, condition.overrides)
+            apply_overrides(base, condition.overrides)
         except OverrideError as error:
             problems.append(f"{condition.name}: {error}")
     return tuple(problems)

@@ -4,6 +4,9 @@
 오타를 낸 덮어쓰기도 검증을 통과하고, 기준선과 같은 정책으로 돕니다. 결과는 나오는데 조건이
 안 바뀌어서 "차이 없음" 으로 읽힙니다. 그래서 경로가 실제로 있는지를 여기서 먼저 봅니다.
 
+**객체를 통째로 덮어쓰지 않습니다.** 경로의 끝 키만 확인하므로, 객체 값 안의 오타 키는 같은
+이유로 조용히 사라집니다. 안의 값마다 경로를 적습니다.
+
 값은 원래 모델 클래스로 다시 검증합니다. `effort` 의 enum 이나 `model` 의 slug 검사 같은
 제품 검증을 그대로 씁니다.
 """
@@ -54,6 +57,8 @@ def _apply_one(policies: Policies, path: str, value: object) -> Policies:
 
 
 def _override_model(model: BaseModel, rest: str, value: object, path: str) -> BaseModel:
+    if _has_mapping(value):
+        raise OverrideError(f"{path}: 객체를 통째로 덮어쓰지 않습니다. 안의 값마다 경로를 적습니다")
     tree = model.model_dump(mode="python")
     *walk, leaf = rest.split(".")
     node: Any = tree
@@ -67,6 +72,12 @@ def _override_model(model: BaseModel, rest: str, value: object, path: str) -> Ba
     except ValidationError as error:
         reason = error.errors()[0]["msg"]
         raise OverrideError(f"{path}: 정책 검증을 못 넘었습니다 — {reason}") from error
+
+
+def _has_mapping(value: object) -> bool:
+    if isinstance(value, Mapping):
+        return True
+    return isinstance(value, list | tuple) and any(_has_mapping(item) for item in value)
 
 
 def _override_mapping(

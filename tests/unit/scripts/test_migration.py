@@ -1,9 +1,11 @@
+import subprocess
 from pathlib import Path
 
 import pyarrow.parquet as parquet
 import pytest
-from scripts.migration.ami import read_meeting, read_summary
+from scripts.migration.ami import migrate_ami, read_meeting, read_summary
 from scripts.migration.notes import read_note
+from scripts.migration.notes_series import migrate_notes
 from scripts.migration.store import write_qrels, write_rows, write_sessions
 
 from benchmarks.datasets.card import DatasetCard
@@ -159,6 +161,32 @@ def test_첫_이름이_겹치면_맺지_않는다() -> None:
     assert read_note(note).utterances[0].speaker == "Michael"
 
 
+def _git(*args: str, cwd: Path | None = None) -> None:
+    subprocess.run(  # noqa: S603, S607
+        ["git", *args],
+        check=True,
+        cwd=cwd,
+        env={
+            "GIT_AUTHOR_NAME": "t",
+            "GIT_AUTHOR_EMAIL": "t@t",
+            "GIT_COMMITTER_NAME": "t",
+            "GIT_COMMITTER_EMAIL": "t@t",
+            "PATH": "/usr/bin:/bin",
+        },
+    )
+
+
+def test_받아_둔_시리즈만_옮긴다(tmp_path: Path) -> None:
+    series = tmp_path / "source" / "openjs-foundation-cross-project-council"
+    (series / "meetings").mkdir(parents=True)
+    (series / "meetings" / "2020-01-01.md").write_text("Dan: 시작하죠.\n", encoding="utf-8")
+    _git("init", "-q", str(series))
+    _git("add", ".", cwd=series)
+    _git("commit", "-q", "-m", "x", cwd=series)
+    names = migrate_notes(tmp_path / "source", out=tmp_path / "datasets")
+    assert names == ("openjs-cpc-meetings-1",)
+
+
 _NITE = 'xmlns:nite="http://nite.sourceforge.net/"'
 
 
@@ -248,6 +276,11 @@ def test_요약의_절마다_문장을_읽는다(tmp_path: Path) -> None:
         "decisions": ("Use rubber.",),
         "problems": (),
     }
+
+
+def test_회의가_없는_원본은_옮기지_않는다(tmp_path: Path) -> None:
+    with pytest.raises(ValueError, match="회의가 없습니다"):
+        migrate_ami(tmp_path / "없음", out=tmp_path / "datasets")
 
 
 def test_요약이_없는_회의는_None_이다(tmp_path: Path) -> None:

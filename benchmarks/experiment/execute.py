@@ -61,8 +61,8 @@ async def run_experiment(
     Raises:
         NotReadyError: 띄우기 전 검사에 걸렸습니다.
     """
-    require_ready(experiment, workspace)
     policy = policies or load_policies()
+    require_ready(experiment, workspace, policy)
     sequence = next_sequence(workspace.results)
     directory = ExperimentFolder(workspace.results / folder_name(experiment, sequence, on))
     directory.open(experiment)

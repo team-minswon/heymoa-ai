@@ -169,9 +169,13 @@ def migrate_ami(source: Path, *, out: Path) -> tuple[str, ...]:
     """AMI 를 카드·색인·store 로 옮기고 검증기로 확인합니다.
 
     Raises:
-        ValueError: 풀지 못한 범위 참조가 있습니다. 발화가 빠진 채로 옮기지 않습니다.
+        ValueError: 회의가 하나도 없거나 풀지 못한 범위 참조가 있습니다. 빈 카드나 발화가 빠진
+            카드를 만들지 않습니다.
     """
-    meetings = {meeting: read_meeting(source, meeting) for meeting in meeting_ids(source)}
+    found = meeting_ids(source)
+    if not found:
+        raise ValueError(f"{source}: 세그먼트가 있는 회의가 없습니다. manual 폴더를 가리킵니다")
+    meetings = {meeting: read_meeting(source, meeting) for meeting in found}
     broken = sorted(meeting for meeting, read in meetings.items() if read.unresolved)
     if broken:
         raise ValueError(f"풀지 못한 범위 참조가 있는 회의: {', '.join(broken)}")

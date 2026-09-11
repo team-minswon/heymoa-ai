@@ -148,14 +148,21 @@ SERIES = (
 
 
 def migrate_notes(source: Path, *, out: Path) -> tuple[str, ...]:
-    """시리즈 아홉을 옮기고 카드마다 검증기로 확인합니다.
+    """`source` 에 받아 둔 시리즈를 옮기고 카드마다 검증기로 확인합니다.
+
+    아홉을 다 요구하지 않습니다. 카드의 `fetch` 가 저장소 하나만 받으라고 안내하므로, 없는
+    시리즈는 건너뛰고 그 카드와 색인은 건드리지 않습니다.
 
     Raises:
-        ValueError: 회의로 셀 파일이 하나도 없습니다. 원본 위치가 틀렸을 때입니다.
+        ValueError: 시리즈 폴더가 하나도 없거나, 있는 폴더에 회의로 셀 파일이 없습니다. 원본
+            위치가 틀렸을 때입니다.
         MismatchError: 옮긴 카드가 실물과 다릅니다.
     """
+    present = [series for series in SERIES if (source / series.folder).is_dir()]
+    if not present:
+        raise ValueError(f"{source}: 회의록 시리즈 폴더가 하나도 없습니다. 원본 위치를 확인합니다")
     names = []
-    for series in SERIES:
+    for series in present:
         files = series.select(source)
         if not files:
             raise ValueError(f"{series.folder}: 회의로 셀 파일이 없습니다. 원본 위치를 확인합니다")

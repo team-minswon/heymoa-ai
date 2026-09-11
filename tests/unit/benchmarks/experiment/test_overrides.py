@@ -43,3 +43,9 @@ def test_덮어써도_받은_정책의_프롬프트는_그대로다(policies: Po
     before = policies.prompt_fallbacks[_PROMPT]
     apply_overrides(policies, {f"prompt_fallbacks.{_PROMPT}": "다른 프롬프트"})
     assert policies.prompt_fallbacks[_PROMPT] == before
+
+
+def test_객체를_통째로_덮어쓰면_거부한다(policies: Policies) -> None:
+    limits = policies.analysis.limits.model_dump() | {"retryy": 9}
+    with pytest.raises(OverrideError, match="통째로"):
+        apply_overrides(policies, {"analysis.limits": limits})
