@@ -87,15 +87,13 @@ def _visibility_problems(card: DatasetCard, rows: tuple[dict[str, object], ...])
 
 
 def _format_problems(card: DatasetCard, *, root: Path) -> tuple[str, ...]:
-    """읽을 자리가 실제로 있나입니다.
+    """샘플이 곧 본문인 데이터셋에 샘플이 있나입니다.
 
-    `parquet` 은 본문이 없는 기계에서 샘플로 물러서므로 둘 중 하나만 있으면 됩니다.
-    `json` 은 물러설 곳이 샘플뿐이라 샘플이 없으면 읽을 것이 없습니다.
+    `parquet` 카드는 본문이 `store/` 에 있어도 없어도 보지 않습니다. 재배포가 막힌 데이터셋은
+    새로 clone 한 트리에 본문이 없는 것이 정상이라, 보면 CI 가 늘 걸리고 통과시키려고 샘플을
+    만들면 실사용자 발화가 커밋됩니다. 본문이 없으면 `load_sessions` 가 읽을 때 막습니다.
     """
-    samples = root / "samples" / card.name
-    if card.format is Format.JSON:
-        return () if any(samples.glob("*.json")) else (f"샘플이 없습니다: {samples}",)
-    store = root / "store" / card.name
-    if store.is_dir() or any(samples.glob("*.json")):
+    if card.format is not Format.JSON:
         return ()
-    return (f"본문도 샘플도 없습니다: {store}",)
+    samples = root / "samples" / card.name
+    return () if any(samples.glob("*.json")) else (f"샘플이 없습니다: {samples}",)

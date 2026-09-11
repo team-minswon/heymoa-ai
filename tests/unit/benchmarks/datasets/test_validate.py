@@ -82,12 +82,11 @@ def test_json_인데_샘플이_없으면_걸린다(tmp_path: Path) -> None:
     assert "샘플이 없습니다" in problems_of(card, root=tmp_path)[0]
 
 
-def test_parquet_은_본문이_있으면_샘플이_없어도_된다(tmp_path: Path) -> None:
+def test_parquet_은_본문도_샘플도_없어도_걸리지_않는다(tmp_path: Path) -> None:
     card = _card(format="parquet", size=1)
     index = index_path(card, root=tmp_path)
     index.parent.mkdir(parents=True)
     index.write_text('{"session_id": "1"}\n', encoding="utf-8")
-    (tmp_path / "store" / card.name).mkdir(parents=True)
     assert problems_of(card, root=tmp_path) == ()
 
 
