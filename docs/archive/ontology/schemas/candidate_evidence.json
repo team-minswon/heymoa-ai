@@ -1,0 +1,24 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://heymoa.local/schemas/candidate_evidence.json",
+  "title": "후보 한 판이 가리킨 전사 줄",
+  "description": "☠ 전사 원문을 담지 않는다. segment_id 로 가리키고, 그 줄의 본문은 전사 데이터셋이 든다. rendered_text_hash 는 모델이 본 그 시점의 본문 해시라 나중에 전사가 고쳐졌는지 이것으로 갈린다.",
+  "allOf": [{"$ref": "_common.json"}],
+  "unevaluatedProperties": false,
+  "properties": {
+    "rec": {"const": "candidate_evidence"},
+    "revision_no": {"type": "integer", "minimum": 1},
+    "segment_id": {"type": "string", "minLength": 1},
+    "sequence": {"type": "integer", "minimum": 1},
+    "evidence_role": {"enum": ["SUPPORTS", "REFUTES", "CONDITIONS", "RETRACTS", "REFERENCES"]},
+    "line_no": {"type": "integer", "minimum": 1},
+    "line_source": {"enum": ["BATCH", "WINDOW"]},
+    "start_offset": {"type": "integer", "minimum": 0},
+    "end_offset": {"type": "integer", "minimum": 0},
+    "rendered_text_hash": {"type": "string", "minLength": 64, "maxLength": 64},
+    "note_id": {"type": "string", "minLength": 1},
+    "split": {"type": ["string", "null"]}
+  },
+  "required": ["revision_no", "segment_id", "sequence", "evidence_role", "line_no", "line_source",
+               "start_offset", "end_offset", "rendered_text_hash", "note_id", "split"]
+}

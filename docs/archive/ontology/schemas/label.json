@@ -1,0 +1,118 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://heymoa.local/schemas/label.json",
+  "title": "라벨 — 발화 단위 판정",
+  "description": "옛 labels-A/B · labels-seq-* · classify-on-labels 계열에서 뽑았다. 표본 2,080 줄에서 seg·seq·tlen·prompt_hash 가 100%, sess·p·act·links_to·ambiguous 가 92.3%. ☠ 같은 파일에 라벨과 429 오류가 섞여 있었다 (34.0%).",
+  "allOf": [
+    {
+      "$ref": "_common.json"
+    }
+  ],
+  "unevaluatedProperties": false,
+  "properties": {
+    "rec": {
+      "const": "label"
+    },
+    "seg": {
+      "type": "string",
+      "description": "세그먼트 id"
+    },
+    "seq": {
+      "type": "integer"
+    },
+    "tlen": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "★ 원문 대신 길이만 담는다. ⬜ text_len 과 600 중 84 건에서 다르다 — 정의 미해결"
+    },
+    "p": {
+      "type": "integer",
+      "description": "라벨러 번호. 두 판 이상이면 silver 승격 후보"
+    },
+    "act": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "links_to": {
+      "type": [
+        "integer",
+        "null"
+      ],
+      "description": "가리키는 앞 발화의 seq. ★ 문자열이 아니라 번호다"
+    },
+    "ambiguous": {
+      "type": "boolean"
+    },
+    "note_len": {
+      "type": [
+        "integer",
+        "null"
+      ],
+      "minimum": 0
+    },
+    "kinds": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "roles": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "n_aspects": {
+      "type": [
+        "integer",
+        "null"
+      ],
+      "minimum": 0
+    },
+    "inp": {
+      "type": [
+        "integer",
+        "null"
+      ]
+    },
+    "out": {
+      "type": [
+        "integer",
+        "null"
+      ]
+    },
+    "session": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "옛 키 sess 를 옮긴 것"
+    },
+    "text_len": {
+      "type": [
+        "integer",
+        "null"
+      ],
+      "minimum": 0,
+      "description": "⬜ tlen 과 다른 값이 나온다. 어느 쪽이 무엇의 길이인지 미확정"
+    },
+    "error": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "실패 줄. ★ 라벨과 같은 파일에 섞여 있었다"
+    },
+    "src_file": {
+      "type": "string",
+      "description": "★ 어느 옛 파일에서 왔나. 같은 (세그먼트, 라벨러) 쌍이 파일을 넘어 중복된다"
+    }
+  },
+  "required": [
+    "seg",
+    "seq",
+    "tlen"
+  ]
+}

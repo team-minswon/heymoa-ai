@@ -1,0 +1,80 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://heymoa.local/schemas/run.json",
+  "title": "실행 산출 — rec 로 갈라지는 네 종류",
+  "description": "실측에서 나온 구조다. 옛 산출 19,000 줄을 읽어 rec 판별자와 키 출현율로 뽑았다. line 6,833 · revision 12,459 · step 10,984 · meta 189.",
+  "allOf": [{"$ref": "_common.json"}],
+  "unevaluatedProperties": false,
+  "properties": {
+    "rec": {"enum": ["line", "revision", "step", "meta"]},
+    "session": {"type": "string"},
+    "src": {"type": "string", "description": "산출 디렉터리. 어느 실행에서 왔나"}
+  },
+  "oneOf": [
+    {
+      "title": "line — 화면 줄의 최종 상태",
+      "properties": {
+        "rec": {"const": "line"},
+        "id": {"type": "string"},
+        "kind": {"type": ["string", "null"]},
+        "state": {"type": ["string", "null"]},
+        "content_len": {"type": "integer", "minimum": 0},
+        "value_len": {"type": ["integer", "null"], "minimum": 0},
+        "evidence": {"type": "array", "items": {"type": "string"}},
+        "history": {"type": "array"},
+        "opened_at": {"type": ["integer", "null"]},
+        "last_seq": {"type": ["integer", "null"]},
+        "n_amended": {"type": "integer", "minimum": 0},
+        "ever_viewer": {"type": "boolean"}
+      },
+      "required": ["id", "content_len", "evidence"]
+    },
+    {
+      "title": "revision — 줄의 변화. 모델이 아니라 diff 가 낸다",
+      "properties": {
+        "rec": {"const": "revision"},
+        "line_id": {"type": "string"},
+        "seq": {"type": "integer"},
+        "change": {"type": "string"},
+        "applied": {"type": "boolean"},
+        "kind": {"type": ["string", "null"]},
+        "role": {"type": ["string", "null"]},
+        "from_state": {"type": ["string", "null"]},
+        "to_state": {"type": ["string", "null"]},
+        "value_changed": {"type": "boolean"},
+        "had_value": {"type": "boolean"},
+        "closed_before": {"type": "boolean"},
+        "severity": {"type": ["string", "null"]},
+        "reason_len": {"type": ["integer", "null"], "minimum": 0}
+      },
+      "required": ["line_id", "seq", "change"]
+    },
+    {
+      "title": "step — 세그먼트 하나를 처리한 결과",
+      "properties": {
+        "rec": {"const": "step"},
+        "seq": {"type": "integer"},
+        "n_deltas": {"type": "integer", "minimum": 0},
+        "n_applied": {"type": "integer", "minimum": 0},
+        "n_members": {"type": "integer", "minimum": 0},
+        "touched": {"type": "array"},
+        "screen_order": {"type": "array"},
+        "last_seqs": {"type": "array"}
+      },
+      "required": ["seq", "n_deltas", "n_applied"]
+    },
+    {
+      "title": "meta — 실행 한 판의 총계",
+      "properties": {
+        "rec": {"const": "meta"},
+        "n_segments": {"type": "integer", "minimum": 0},
+        "n_units": {"type": "integer", "minimum": 0},
+        "errors": {"type": "integer", "minimum": 0},
+        "latency": {"type": ["number", "null"]},
+        "wall": {"type": ["number", "null"]},
+        "tokens": {"type": ["object", "null"]}
+      },
+      "required": ["n_segments", "errors"]
+    }
+  ]
+}

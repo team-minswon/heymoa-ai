@@ -1,0 +1,17 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://heymoa.local/schemas/discourse.json",
+  "allOf": [{"$ref": "_common.json"}],
+  "unevaluatedProperties": false,
+  "properties": {
+    "rec": {"const": "discourse"},
+    "discourse_unit_id": {"type": "string", "minLength": 1},
+    "segment_ids": {"type": "array", "items": {"type": "string"}, "minItems": 1, "uniqueItems": true},
+    "dialogue_acts": {"type": "array", "items": {"enum": ["STATEMENT", "QUESTION", "REQUEST", "PROPOSAL", "ACCEPT", "REJECT", "COMMITMENT", "CONDITION", "ANSWER", "NON_ANSWER", "TOPIC_SHIFT", "BACKCHANNEL", "OTHER"]}, "minItems": 1, "uniqueItems": true},
+    "relation_to_previous": {"enum": ["ANSWERS", "ACCEPTS", "REJECTS", "CONDITIONS", "CLARIFIES", "CONTINUES", "NONE"]},
+    "status": {"const": "FINAL"},
+    "note_id": {"type": "string"},
+    "split": {"enum": ["train", "dev", "test"]}
+  },
+  "required": ["discourse_unit_id", "segment_ids", "dialogue_acts", "relation_to_previous", "status", "note_id", "split"]
+}

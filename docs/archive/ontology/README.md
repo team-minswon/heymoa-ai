@@ -15,6 +15,7 @@
 | [`MAPPING.md`](MAPPING.md) | ontology 옛 경로 대응표 |
 | `experiments/` | v072~v090 회차의 보고서·설정·manifest·판정 요약 (44개 파일) |
 | `legacy-experiments/` | 철회표가 가리키는 v43~v60 회차 보고서 12장 |
+| `schemas/` | ontology 데이터셋 `curated/` 행의 필드 정의. `datasets/store/` 의 열 뜻을 읽을 때 쓴다 |
 
 ## 철회표의 회차가 있는 곳
 
@@ -112,6 +113,16 @@
 - `experiments/v086-2026-08-25-schema-creates-branch/code/schema.py`
 
 `legacy/` 의 나머지(2.0G)는 옮기지 않았다. 철회표가 가리키는 보고서만 옮겼다.
+
+**데이터셋 정제 기록 넷과 AI Hub 표본.** 인용의 출처로 읽는 자료가 아니고, 영어 외부 원본 조각이 섞였는지
+대조할 기준이 없다(아래 대조는 한국어 회의 전사만 기준으로 한다). 원본에 그대로 있다.
+
+- `datasets/elitr-en-queries-2482/dropped.jsonl` — 정제에서 뺀 416 줄(`where`·`why`)
+- `datasets/server-speaker-sessions-24/dropped.jsonl`·`-29/dropped.jsonl` — 정제에서 뺀 132 줄씩(`doc_id`·`unit_id`·`why`)
+- `datasets/meetings-segments-2222/errors.jsonl` — 라벨링 오류 3,319 줄
+- `datasets/aihub-sessions-8872/sample.tsv` — AI Hub 표본. 비상업 라이선스라 재배포하지 않는다
+
+나머지 열넷의 `dropped.jsonl` 은 비어 있다.
 
 ## 본문을 뺐는지 어떻게 확인했나
 
