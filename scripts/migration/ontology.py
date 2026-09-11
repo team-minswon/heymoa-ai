@@ -249,8 +249,8 @@ def _sessions_from_raw(
     """원본 발화를 세션으로 묶습니다. 발화 텍스트가 없으면 빈 튜플입니다.
 
     원본마다 키가 다릅니다 — 세션은 `session` 이나 `session_id`, 순서는 `line_no` 나 `sequence`
-    입니다. **번호는 원본 그대로 둡니다.** qrels·라벨이 그 번호로 발화를 가리키는데, 원본 세션이
-    발췌라 1 부터 다시 매기면 다른 발화를 가리킵니다. 원본에 끝 시각(`ended_at_ms`)이 있으면 그것을 쓰고 없으면 0 입니다. 화자가 있어도
+    입니다. **원본 번호는 `source_sequence` 로 남깁니다.** qrels·라벨이 그 번호로 발화를 가리키는데,
+    원본 세션이 발췌라 전사 좌표 `sequence`(1 부터 연속)와 다릅니다. 원본에 끝 시각(`ended_at_ms`)이 있으면 그것을 쓰고 없으면 0 입니다. 화자가 있어도
     이름인지 모르므로 `LABELED` 이지 `NAMED` 가 아닙니다.
     """
     nested = raw / "sessions.jsonl"
@@ -295,12 +295,13 @@ def _session_of(
             "participants": [],
             "utterances": [
                 {
-                    "sequence": _line_number(row),
+                    "sequence": sequence,
                     "speaker": row.get("speaker") or None,
                     "text": row["text"],
                     "finalized_after_ms": _ended_at(row),
+                    "source_sequence": _line_number(row),
                 }
-                for row in ordered
+                for sequence, row in enumerate(ordered, start=1)
             ],
         }
     )

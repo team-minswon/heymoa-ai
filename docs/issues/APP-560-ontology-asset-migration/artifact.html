@@ -243,7 +243,8 @@
         <tr><td>Codex 2회차 · <code>Participants:</code> 명단 줄이 발화로 들어감</td><td>w3ctag 29건. 고친 뒤 NAMED 92 → 93</td></tr>
         <tr><td>Codex 2회차 · 다시 이관해 발화가 없어지면 옛 세션이 남음</td><td>시리즈마다 store 를 지우고 새로 씀</td></tr>
         <tr><td>Codex 3회차 · 데이터셋 없는 경로로 <code>ontology</code> 를 돌리면 0 개를 옮기고 성공</td><td>멈춤. 셋 모두 빈 원본에서 멈춤</td></tr>
-        <tr><td>전체 점검 · ontology 세션 번호를 1 부터 다시 매겨 원본 번호로 발화를 가리키는 qrels·라벨이 어긋남</td><td>qmsum qrels 의 9.3%, elitr-en 의 5.6% 가 다른 발화를 가리켰음. 원본 번호를 보존해 0%</td></tr>
+        <tr><td>전체 점검 · ontology 세션 번호를 1 부터 다시 매겨 원본 번호로 발화를 가리키는 qrels·라벨이 어긋남</td><td>qmsum qrels 의 9.3%, elitr-en 의 5.6% 가 다른 발화를 가리켰음. 원본 번호를 <code>source_sequence</code> 로 따로 남겨 0%</td></tr>
+        <tr><td>Codex 5회차 · 원본 번호를 전사 좌표로 쓰면 실시간 스냅숏의 연속 번호 불변식에 걸림</td><td><code>sequence</code> 는 1 부터 연속, 세션을 만들 때 검사</td></tr>
         <tr><td>전체 점검 · 전사가 없는 데이터셋이 결과 폴더를 연 뒤 pyarrow 오류로 멈춤</td><td>띄우기 전에 "읽을 전사가 없습니다" 로 막음. 해당 8개</td></tr>
       </tbody>
     </table>
@@ -255,13 +256,13 @@
     <li><span class="v pass">통과</span><span>카드 28장을 <code>DatasetCard</code> 가 전부 읽고 검증기 문제가 0건입니다</span></li>
     <li><span class="v pass">통과</span><span><code>datasets/store/</code> 아래 파일이 이력에 커밋된 적이 없습니다<small><code>git log --all --name-only -- datasets/store</code> 0 파일</small></span></li>
     <li><span class="v pass">통과</span><span>회의록 한 시리즈(openjs-cpc 147 세션)와 AMI 171 회의가 store 에서 <code>TranscriptSession</code> 으로 읽힙니다</span></li>
-    <li><span class="v pass">통과</span><span>28개 전부를 실험 경로(<code>load_sessions</code> → <code>to_transcript</code>)로 돌려 전사가 있는 20개가 복원 실패 0, 전사가 없는 8개(구조만 있는 ontology 7, 대화 없는 tc39-proposals)는 띄우기 전에 막힙니다</span></li>
-    <li><span class="v pass">통과</span><span>ontology 세션 9개의 발화가 원본 번호와 글자 그대로 store 에 있고(어긋남 0), qrels 171,722 건이 빈 발화를 가리키는 41 건을 빼고 전부 맞는 발화로 풀립니다</span></li>
+    <li><span class="v pass">통과</span><span>28개 전부를 실험 경로(<code>load_sessions</code> → <code>to_transcript</code>)로 돌려 전사가 있는 20개가 복원 실패 0·실시간 스냅숏 경로 통과, 전사가 없는 8개(구조만 있는 ontology 7, 대화 없는 tc39-proposals)는 띄우기 전에 막힙니다</span></li>
+    <li><span class="v pass">통과</span><span>ontology 세션 9개의 발화가 원본 번호(<code>source_sequence</code>)와 글자 그대로 store 에 있고(어긋남 0), qrels 171,722 건이 빈 발화를 가리키는 41 건을 빼고 전부 맞는 발화로 풀립니다</span></li>
     <li><span class="v pass">통과</span><span>AMI 요약이 있는 회의 142·없는 29, 절별 문장 1,199·306·694·450. 이관을 다시 돌려 풀지 못한 참조 0, 카드와 색인 diff 없음</span></li>
     <li><span class="v pass">통과</span><span>본문이 없는 기계에서 샘플로 물러서고 <code>dataset_origin</code> 이 가릅니다<small><code>test_본문이_없으면_샘플에서_읽는다</code></small></span></li>
     <li><span class="v pass">통과</span><span><code>NUMBERS.md</code> 철회표의 회차 17개 링크가 전부 아카이브 안의 파일로 풀립니다</span></li>
     <li><span class="v part">조건</span><span>AMI 발화의 끝 시각은 세그먼트의 실제 값이지만, <code>restore.to_transcript</code> 가 채널이 겹친 발화의 끝을 밉니다(발화의 약 37%). 시각·겹침을 재는 실험은 이 경로로 못 합니다</span></li>
-    <li><span class="v pass">통과</span><span>검사 넷: ruff · format · mypy 639 파일 · import 계약 11 통과. pytest 2,637 통과, <code>test_contract.py</code> 2 실패는 이 브랜치 전부터(dev 에서도 실패)</span></li>
+    <li><span class="v pass">통과</span><span>검사 넷: ruff · format · mypy 639 파일 · import 계약 11 통과. pytest 2,638 통과, <code>test_contract.py</code> 2 실패는 이 브랜치 전부터(dev 에서도 실패)</span></li>
   </ul>
 
   <h2>아직 없는 것</h2>

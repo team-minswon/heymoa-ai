@@ -313,7 +313,7 @@ def _ontology_source(tmp_path: Path, lines: list[dict[str, object]]) -> Path:
     return tmp_path / "ontology"
 
 
-def test_ontology_세션은_원본_발화_번호를_그대로_둔다(tmp_path: Path) -> None:
+def test_ontology_세션은_원본_발화_번호를_따로_남긴다(tmp_path: Path) -> None:
     """원본 세션이 발췌라 68 에서 시작하고, 빈 발화를 뺀 69 는 비어 있습니다."""
     lines: list[dict[str, object]] = [
         {"session_id": "S1", "line_no": 68, "text": "시작하죠."},
@@ -323,7 +323,7 @@ def test_ontology_세션은_원본_발화_번호를_그대로_둔다(tmp_path: P
     out = tmp_path / "out"
     migrate_ontology(_ontology_source(tmp_path, lines), out=out)
     session = load_sessions(load_card("toy-sessions-1", root=out), root=out).sessions[0]
-    assert [line.sequence for line in session.utterances] == [68, 70]
+    assert [line.source_sequence for line in session.utterances] == [68, 70]
 
 
 def test_데이터셋이_없는_ontology_원본은_옮기지_않는다(tmp_path: Path) -> None:

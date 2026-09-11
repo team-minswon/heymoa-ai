@@ -11,7 +11,7 @@ from dataclasses import dataclass
 from enum import StrEnum
 from pathlib import Path
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from benchmarks.datasets.card import DatasetCard, Format
 from heymoa.domain.value_objects.speaker_state import SpeakerState
@@ -43,6 +43,13 @@ class SpokenLine(BaseModel):
     speaker: str | None
     text: str = Field(min_length=1)
     finalized_after_ms: int = Field(ge=0, description="세션 시작 기준 확정 시각입니다")
+    source_sequence: int | None = Field(
+        default=None,
+        ge=0,
+        description="원본 데이터셋의 발화 번호입니다. qrels·라벨이 이 번호로 발화를 가리킵니다",
+    )
+    """`sequence` 와 따로 둡니다. `sequence` 는 제품의 전사 좌표라 1 부터 빈틈이 없어야 하는데,
+    원본은 발췌라 68 에서 시작하거나 빈 발화를 뺀 자리가 빕니다. 원본에 번호가 없으면 비웁니다."""
 
 
 class TranscriptSession(BaseModel):
@@ -62,6 +69,20 @@ class TranscriptSession(BaseModel):
     참가자로 세면 담당 오귀속이 정답처럼 보입니다."""
 
     utterances: tuple[SpokenLine, ...] = Field(min_length=1)
+
+    @model_validator(mode="after")
+    def require_contiguous_sequence(self) -> "TranscriptSession":
+        """발화 번호가 1 부터 빈틈 없이 이어지는지 확인합니다.
+
+        실시간 스냅숏이 배치 번호의 연속을 요구해서, 빈틈이 있는 세션은 그 경로에서 멈춥니다.
+
+        Raises:
+            ValueError: 번호가 1 에서 시작하지 않거나 비거나 겹칩니다.
+        """
+        numbers = sorted(line.sequence for line in self.utterances)
+        if numbers != list(range(1, len(numbers) + 1)):
+            raise ValueError(f"{self.session_id}: 발화 번호는 1 부터 빈틈 없이 이어져야 합니다")
+        return self
 
 
 @dataclass(frozen=True, slots=True)
@@ -142,7 +163,8 @@ def _from_store(folder: Path) -> Iterator[TranscriptSession]:
 
 
 def _line_of(row: dict[str, object]) -> dict[str, object]:
-    return {name: row[name] for name in ("sequence", "speaker", "text", "finalized_after_ms")}
+    line = {name: row[name] for name in ("sequence", "speaker", "text", "finalized_after_ms")}
+    return line | {"source_sequence": row.get("source_sequence")}
 
 
 def load_prompts(name: str, *, root: Path) -> tuple[dict[str, object], ...]:

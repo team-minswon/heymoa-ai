@@ -133,9 +133,10 @@ datasets/
 세션 본문은 `load_sessions` 가 읽는 `sessions.parquet`·`utterances.parquet` 두 파일입니다. 열
 이름은 `TranscriptSession` 을 덤프한 것이라 따로 적지 않습니다.
 
-**ontology 에서 옮긴 세션의 `sequence` 는 원본 번호 그대로입니다.** qrels 와 라벨이 그 번호로
-발화를 가리킵니다. 원본 세션이 발췌라 1 에서 시작하지 않을 수 있고, 빈 발화를 뺀 자리는 번호가
-빕니다. 회의록과 AMI 는 원본에 번호가 없어 1 부터 매깁니다.
+**발화 번호는 둘입니다.** `sequence` 는 제품의 전사 좌표라 세션마다 1 부터 빈틈 없이 이어지고,
+세션을 만들 때 검사합니다. `source_sequence` 는 원본 데이터셋의 번호이고 qrels 와 라벨이 이것으로
+발화를 가리킵니다 — ontology 원본 세션은 발췌라 68 에서 시작하거나 빈 발화를 뺀 자리가 빕니다.
+회의록과 AMI 는 원본에 번호가 없어 `source_sequence` 가 비어 있습니다.
 
 ## 시각
 

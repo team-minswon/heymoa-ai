@@ -54,6 +54,15 @@ def test_빈_발화는_거부한다() -> None:
         TranscriptSession.model_validate(broken)
 
 
+def test_발화_번호에_빈틈이_있으면_거부한다() -> None:
+    lines = [
+        {"sequence": number, "speaker": None, "text": "말", "finalized_after_ms": 0}
+        for number in (1, 3)
+    ]
+    with pytest.raises(ValidationError, match="빈틈"):
+        TranscriptSession.model_validate(_session(utterances=lines))
+
+
 def test_발화가_없는_세션은_거부한다() -> None:
     with pytest.raises(ValidationError):
         TranscriptSession.model_validate(_session(utterances=[]))

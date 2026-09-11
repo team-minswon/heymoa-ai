@@ -98,7 +98,7 @@
 
 - 바꾸는 것: `scripts/migration/ontology.py` 에 외부 공개 데이터 중 ontology `raw/` 에 텍스트가 추적된 넷 → `store/<이름>/*.parquet`. 세션인 `hf-meetingbank-sessions-100` 은 `_from_store` 가 읽는 `sessions.parquet`·`utterances.parquet` 모양으로 낸다. **우리 회의 전사는 `store/` 를 안 만든다**(사용자 결정 C). `store/` 에서 커밋하는 것은 없다
 - **사용자가 C 의 이 부분을 뒤집었다(순서 11 도중).** 원본에 있는 것을 전부 store 에 쓴다 — 모든 데이터셋의 `curated/`·`raw/`(이 기계에 있을 때)·qrels 를 모양 그대로, 발화 텍스트가 있으면 세션 모양으로도. 원본의 `ended_at_ms` 가 있으면 끝 시각으로 쓴다. **카드의 받는 길은 그대로 미정이다** — 팀이 운영 발화를 받는 경로가 정해진 것이 아니라 이 기계의 추적 안 되는 store 가 찬 것이다. `meetings-sessions-88` 과 AI Hub 는 이 기계에도 본문이 없어 `curated/` 만 선다
-- **세션의 `sequence` 는 원본 번호(`line_no`·`sequence`) 그대로 둔다.** qrels·라벨이 원본 번호로 발화를 가리키는데, 원본 세션이 회의 중간부터의 발췌라(`line_no 4`·`sequence 68` 에서 시작) 1 부터 다시 매기면 qmsum qrels 의 9.3%·elitr-en 의 5.6% 가 다른 발화를 가리켰다. 빈 발화를 뺀 자리는 번호가 빈다. 한 세션 안에서 번호가 겹치면 멈춘다
+- **원본 발화 번호(`line_no`·`sequence`)는 `source_sequence` 로 따로 남긴다.** qrels·라벨이 원본 번호로 발화를 가리키는데, 원본 세션이 회의 중간부터의 발췌라(`line_no 4`·`sequence 68` 에서 시작) 전사 좌표만 남기면 qmsum qrels 의 9.3%·elitr-en 의 5.6% 가 다른 발화를 가리켰다. **전사 좌표 `sequence` 는 1 부터 빈틈 없이 매긴다** — 원본 번호를 좌표로 쓰면 실시간 스냅숏의 연속 번호 불변식에 걸린다(교차 리뷰 5회차). `TranscriptSession` 이 만들 때 연속을 검사한다. 한 세션 안에서 원본 번호가 겹치면 멈춘다
 - **전사가 없는 데이터셋은 띄우기 전에 막는다.** store 에 `sessions.parquet` 이 없고 샘플도 없으면 `load_sessions` 가 읽을 것이 없다. 검사가 카드만 보면 결과 폴더를 연 뒤에 pyarrow 오류로 멈춘다. store 와 샘플 중 무엇을 읽을지는 `session_origin` 하나가 정하고 로더와 검사가 같이 쓴다
 - 검증: ontology 가 있는 기계에서 `load_sessions` 가 `hf-meetingbank-sessions-100` 을 `Origin.STORE` 로 읽고 `SessionSet.complete` 가 참. `git status` 에 `store/` 가 안 보인다
 - 되돌리기: revert 하나
