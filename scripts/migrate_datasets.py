@@ -4,24 +4,37 @@
 
 실행:
   uv run python -m scripts.migrate_datasets ontology --source ../heymoa-ontology
+  uv run python -m scripts.migrate_datasets notes --source ../datasets-store
 """
 
 import argparse
 import sys
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from pathlib import Path
 
-from scripts.migration.ontology import migrate
+from scripts.migration.notes_series import migrate_notes
+from scripts.migration.ontology import migrate as migrate_ontology
+
+_COMMANDS: dict[str, tuple[Callable[..., tuple[str, ...]], str, str]] = {
+    "ontology": (
+        migrate_ontology,
+        "heymoa-ontology 의 datasets/ 를 옮깁니다",
+        "heymoa-ontology 체크아웃",
+    ),
+    "notes": (migrate_notes, "공개 회의록 시리즈를 옮깁니다", "시리즈 clone 들이 든 폴더"),
+}
 
 
 def main(argv: Sequence[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     commands = parser.add_subparsers(dest="command", required=True)
-    ontology = commands.add_parser("ontology", help="heymoa-ontology 의 datasets/ 를 옮깁니다")
-    ontology.add_argument("--source", type=Path, required=True, help="heymoa-ontology 체크아웃")
-    ontology.add_argument("--datasets", type=Path, default=Path("datasets"))
+    for name, (_, summary, source) in _COMMANDS.items():
+        command = commands.add_parser(name, help=summary)
+        command.add_argument("--source", type=Path, required=True, help=source)
+        command.add_argument("--datasets", type=Path, default=Path("datasets"))
     args = parser.parse_args(argv)
 
+    migrate = _COMMANDS[args.command][0]
     names = migrate(args.source, out=args.datasets)
     print(f"{len(names)} 개를 옮겼고 전부 검증기를 통과했습니다", file=sys.stderr)
     return 0

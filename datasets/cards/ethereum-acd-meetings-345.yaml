@@ -1,0 +1,17 @@
+name: ethereum-acd-meetings-345
+unit: meeting
+size: 345
+visibility: structure_only
+access: public
+redistributable: false
+fetch: '`git clone https://github.com/ethereum/pm.git ethereum-pm` 뒤 `git -C ethereum-pm checkout ce1303b07f32` 하고 `uv run python -m scripts.migrate_datasets notes --source <그 폴더의 부모>` 로 `datasets/store/ethereum-acd-meetings-345/` 를 만듭니다.'
+format: parquet
+tier: bronze
+license: 미확인. 저장소에 라이선스 파일이 없습니다
+source: '외부 공개 회의록입니다. 원천: https://github.com/ethereum/pm.git'
+collected_by: 회의 참석자가 쓴 회의록
+description: |
+  회의로 세는 파일: AllCoreDevs-EL-Meetings/*.md, AllCoreDevs-CL-Meetings/*.md 중 이름이 `.+\.md` 에 맞는 것. 뺀 이름: Meeting Template.md, README.md, perma-archive.md
+  화자 상태: NAMED 7 · LABELED 171 · NONE 167
+  사람이 쓴 회의록이라 시각이 없어 `finalized_after_ms` 는 0 입니다.
+  발화가 없는 회의록은 색인에만 있고 store 세션에는 없습니다.

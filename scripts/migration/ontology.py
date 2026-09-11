@@ -30,7 +30,8 @@ import yaml
 
 from benchmarks.datasets.card import Access, DatasetCard, Format, Visibility, load_card
 from benchmarks.datasets.loading import TranscriptSession
-from benchmarks.datasets.validate import index_path, require_matches
+from benchmarks.datasets.validate import require_matches
+from scripts.migration.catalog import write_card, write_index
 from scripts.migration.store import write_rows, write_sessions
 
 __all__ = ["migrate"]
@@ -79,8 +80,8 @@ def migrate(source: Path, *, out: Path) -> tuple[str, ...]:
     for folder in _datasets(source):
         meta = _frontmatter(folder / "README.md")
         card = _card(meta)
-        _write_card(card, out)
-        _write_index(card, _index_rows(folder, card), out)
+        write_card(card, out)
+        write_index(card, _index_rows(folder, card), out)
         _write_store(folder, card, meta, out)
         require_matches(load_card(card.name, root=out), root=out)
         names.append(card.name)
@@ -260,43 +261,3 @@ def _session_of(
             ],
         }
     )
-
-
-def _write_card(card: DatasetCard, out: Path) -> None:
-    path = out / "cards" / f"{card.name}.yaml"
-    path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(
-        yaml.dump(
-            card.model_dump(mode="json"),
-            Dumper=_CardDumper,
-            allow_unicode=True,
-            sort_keys=False,
-            width=_ONE_LINE,
-        ),
-        encoding="utf-8",
-    )
-
-
-def _write_index(card: DatasetCard, rows: list[dict[str, object]], out: Path) -> None:
-    path = index_path(card, root=out)
-    path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(
-        "".join(json.dumps(row, ensure_ascii=False, sort_keys=True) + "\n" for row in rows),
-        encoding="utf-8",
-    )
-
-
-_ONE_LINE = 10_000
-"""yaml 이 긴 문장을 80자에서 접지 않게 합니다. 접어도 값은 같지만 사람이 읽기 어렵습니다."""
-
-
-class _CardDumper(yaml.SafeDumper):
-    """여러 줄 문자열을 손으로 쓴 카드처럼 `|` 블록으로 냅니다."""
-
-
-def _represent_str(dumper: yaml.SafeDumper, value: str) -> yaml.ScalarNode:
-    style = "|" if "\n" in value else None
-    return dumper.represent_scalar("tag:yaml.org,2002:str", value, style=style)
-
-
-_CardDumper.add_representer(str, _represent_str)

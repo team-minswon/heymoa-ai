@@ -1,0 +1,17 @@
+name: tc39-ecma402-meetings-105
+unit: meeting
+size: 105
+visibility: structure_only
+access: public
+redistributable: false
+fetch: '`git clone https://github.com/tc39/ecma402.git tc39-ecma402` 뒤 `git -C tc39-ecma402 checkout b1c961988b9a` 하고 `uv run python -m scripts.migrate_datasets notes --source <그 폴더의 부모>` 로 `datasets/store/tc39-ecma402-meetings-105/` 를 만듭니다.'
+format: parquet
+tier: bronze
+license: Ecma TC39 IPR 정책(자연어는 Ecma 대체 저작권 고지). 재배포 조건 미확인
+source: '외부 공개 회의록입니다. 원천: https://github.com/tc39/ecma402.git'
+collected_by: 회의 참석자가 쓴 회의록
+description: |
+  회의로 세는 파일: meetings/notes-*.md, meetings/*/notes-*.md 중 이름이 `.+\.md` 에 맞는 것. 뺀 이름: README.md
+  화자 상태: NAMED 22 · LABELED 77 · NONE 6
+  사람이 쓴 회의록이라 시각이 없어 `finalized_after_ms` 는 0 입니다.
+  발화가 없는 회의록은 색인에만 있고 store 세션에는 없습니다.
