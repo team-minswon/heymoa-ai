@@ -113,6 +113,18 @@ def test_실행_조건을_기록에_남긴다(outcome: Outcome) -> None:
     assert saved["policy_hash"]
 
 
+def test_조건마다_다른_정책_지문을_남긴다(outcome: Outcome) -> None:
+    hashes = outcome.record.policy_hashes
+    assert hashes["baseline"] != hashes["candidate"]
+
+
+async def test_덮어쓴_조건은_기준선과_다른_요청을_보낸다(outcome: Outcome, tmp_path: Path) -> None:
+    """덮어쓰기를 뺀 같은 실험보다 재생할 응답이 없던 요청 키가 많아야 후보가 바뀐 정책으로 돈 것입니다."""
+    unchanged = _experiment(conditions=[{"name": "baseline"}, {"name": "candidate"}])
+    same = await run_experiment(unchanged, _workspace(tmp_path), on=ON, policies=_policies())
+    assert outcome.record.cassette_misses > same.record.cassette_misses
+
+
 async def test_같은_입력이_같은_기록을_남긴다(tmp_path: Path) -> None:
     once = await run_experiment(
         _experiment(), _workspace(tmp_path / "a"), on=ON, policies=_policies()

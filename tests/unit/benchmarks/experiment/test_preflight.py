@@ -144,3 +144,24 @@ def test_녹음도_아직_막는다(tmp_path: Path) -> None:
     workspace = _workspace(tmp_path, cassettes=_with_cassette(tmp_path))
     with pytest.raises(NotReadyError, match="게이트웨이로 나갑니다"):
         require_ready(experiment, workspace)
+
+
+def test_탐색_실험의_틀린_덮어쓰기도_막는다(tmp_path: Path) -> None:
+    experiment = _experiment(
+        conditions=[
+            {"name": "baseline"},
+            {"name": "candidate", "overrides": {"analysis.sections.overview.effortt": "low"}},
+        ]
+    )
+    workspace = _workspace(tmp_path, cassettes=_with_cassette(tmp_path))
+    with pytest.raises(NotReadyError, match="effortt"):
+        require_ready(experiment, workspace)
+
+
+def test_조건마다_걸린_덮어쓰기를_전부_보고한다(tmp_path: Path) -> None:
+    typo = {"analysis.sections.overview.effortt": "low"}
+    experiment = _experiment(
+        conditions=[{"name": "a", "overrides": typo}, {"name": "b", "overrides": typo}]
+    )
+    workspace = _workspace(tmp_path, cassettes=_with_cassette(tmp_path))
+    assert len(problems_of(experiment, workspace)) == 2
