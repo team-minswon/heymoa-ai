@@ -1,0 +1,83 @@
+schema:
+  name: base-v2
+  kinds:
+  - AGENDA
+  - DECISION
+  - ACTION_ITEM
+  - ISSUE
+  - QA
+  - STATUS_REPORT
+  - SPEC
+  - REFERENCE
+  - OPINION
+  - UNTYPED
+  node_types:
+  - EVENT
+  - ENTITY
+  - EVIDENCE
+  record_as_node: false
+  subject_node: false
+  hop_budget: 2
+  approved_only: true
+state:
+  name: base-v1
+  window: 5
+  ttl: 5
+  merge_threshold: 0.1
+  checkpointer: null
+  context_cap: null
+index:
+  name: trgm
+  _target_: heymoa_ontology.index.variants.trgm.TrgmRetriever
+  threshold: 0.1
+dataset:
+  name: temporal-contract-cases-240
+  path: datasets/temporal-contract-cases-240
+  tier: silver
+  unit: scenario
+  'n': 240
+  language: zxx
+  register: project_memory
+  license: CC0-1.0
+judge:
+  name: rules
+  gate: true
+  checks:
+  - format
+  - hallucination
+  - overproduction
+  - omission
+  - evidence
+  - tool_choice
+baseline: overwrite-current
+seed: 20260819
+run: v076
+axis: schema
+slug: bitemporal
+arms:
+- overwrite-current
+- append-bitemporal
+expected: 240
+prereg:
+  question: 덮어쓰기보다 append-only 이중시간 기억이 과거 답과 지연 도착 순서를 보존하는가
+  metric: historical_answer_preservation
+  unit: scenario
+  decision: append-bitemporal이 240/240을 보존하지 못하면 기각
+  n_min: 100
+  measurable: true
+  baseline_measured: true
+  scenarios: 240
+  patterns:
+    succession: 40
+    future-effective: 40
+    late-arrival: 40
+    retro-correction: 40
+    out-of-order-valid: 40
+    retraction: 40
+  evidence_grade: '[silver/ours]'
+  openai:
+    enabled: false
+note: '제품 시간 계약에서 만든 결정적 판이므로 외부 행동 근거가 아니라 [silver/ours] 구현 안전성 증거다. valid_at과 recorded_at을
+  독립적으로 질의한다.
+
+  '

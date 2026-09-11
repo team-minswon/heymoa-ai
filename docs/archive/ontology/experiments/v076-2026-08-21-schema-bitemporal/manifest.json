@@ -1,0 +1,37 @@
+{
+  "run": "v076",
+  "axis": "schema",
+  "dataset": "temporal-contract-cases-240",
+  "expected": 240,
+  "code_rev": "0027deb",
+  "code_dirty": false,
+  "migration_head": null,
+  "prompt_hash": {},
+  "arms": {
+    "overwrite-current": {
+      "src": "experiments/v076-2026-08-21-schema-bitemporal/code/schema.py",
+      "sha256": "f03b56dab91a",
+      "base": "src/heymoa_ontology/schema/base_v2.py"
+    },
+    "append-bitemporal": {
+      "src": "experiments/v076-2026-08-21-schema-bitemporal/code/schema.py",
+      "sha256": "f03b56dab91a",
+      "base": "src/heymoa_ontology/schema/base_v2.py"
+    }
+  },
+  "dataset_rev": null,
+  "actual": 240,
+  "started_at": "2026-08-21T09:40:38.291224+00:00",
+  "finished_at": "2026-08-21T09:44:53.775055+00:00",
+  "openai_model": null,
+  "openai_mode": null,
+  "openai_max_usd": null,
+  "openai_input_tokens": 0,
+  "openai_cached_input_tokens": 0,
+  "openai_output_tokens": 0,
+  "openai_reasoning_tokens": 0,
+  "openai_actual_usd": "0.000000",
+  "openai_batch_ids": [],
+  "openai_request_ids": [],
+  "ok": true
+}

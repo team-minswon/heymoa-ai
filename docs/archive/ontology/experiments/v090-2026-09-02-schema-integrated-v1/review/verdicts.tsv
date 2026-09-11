@@ -1,0 +1,41 @@
+run	code_rev	prompt_hash	dataset	item_id	unit_id	kind	reason	verdict	query	note	seconds
+v090	8739c7c	pair	server-meeting-replay-sessions-61	v090:0RD725789VRZH:96	96		pair	오른쪽			3
+v090	8739c7c	pair	server-meeting-replay-sessions-61	v090:0RFV4G4DHSRXR:2	2		pair	오른쪽			18
+v090	8739c7c	pair	server-meeting-replay-sessions-61	v090:0RD725789VRZH:171	171		pair	애매			35
+v090	8739c7c	pair	server-meeting-replay-sessions-61	v090:0RD725789VRZH:139	139		pair	왼쪽			22
+v090	8739c7c	pair	server-meeting-replay-sessions-61	v090:0RFTWDYR1SRSQ:69	69		pair	왼쪽			27
+v090	8739c7c	pair	server-meeting-replay-sessions-61	v090:0RFVDEFTXSRXZ:84	84		pair	왼쪽			12
+v090	8739c7c	pair	server-meeting-replay-sessions-61	v090:0RFV4G4DHSRXR:44	44		pair	왼쪽			9
+v090	8739c7c	pair	server-meeting-replay-sessions-61	v090:0RFVDEFTXSRXZ:62	62		pair	오른쪽			14
+v090	8739c7c	pair	server-meeting-replay-sessions-61	v090:0RD725789VRZH:56	56		pair	오른쪽			15
+v090	8739c7c	pair	server-meeting-replay-sessions-61	v090:0RD725789VRZH:21	21		pair	오른쪽			7
+v090	8739c7c	pair	server-meeting-replay-sessions-61	v090:0RFVDEFTXSRXZ:101	101		pair	애매		안건도 보고도 아님	6
+v090	8739c7c	pair	server-meeting-replay-sessions-61	v090:0RFTWDYR1SRSQ:95	95		pair	오른쪽		보고서 쓰기	27
+v090	8739c7c	pair	server-meeting-replay-sessions-61	v090:0RD725789VRZH:78	78		pair	오른쪽			11
+v090	8739c7c	pair	server-meeting-replay-sessions-61	v090:0RD725789VRZH:131	131		pair	오른쪽			4
+v090	8739c7c	pair	server-meeting-replay-sessions-61	v090:0RFTWDYR1SRSQ:49	49		pair	오른쪽			9
+v090	8739c7c	pair	server-meeting-replay-sessions-61	v090:0RFTWDYR1SRSQ:35	35		pair	오른쪽			3
+v090	8739c7c	pair	server-meeting-replay-sessions-61	v090:0RFTWDYR1SRSQ:6	6		pair	애매		이게 보고인가?	8
+v090	8739c7c	pair	server-meeting-replay-sessions-61	v090:0RD725789VRZH:163	163		pair	애매			19
+v090	8739c7c	pair	server-meeting-replay-sessions-61	v090:0RFV4G4DHSRXR:48	48		pair	왼쪽			5
+v090	8739c7c	pair	server-meeting-replay-sessions-61	v090:0RFV4G4DHSRXR:1	1		pair				
+v090	8739c7c	pair	server-meeting-replay-sessions-61	v090:0RFTWDYR1SRSQ:42	42		pair				
+v090	8739c7c	pair	server-meeting-replay-sessions-61	v090:0RD725789VRZH:136	136		pair				
+v090	8739c7c	pair	server-meeting-replay-sessions-61	v090:0RFV4G4DHSRXR:17	17		pair				
+v090	8739c7c	pair	server-meeting-replay-sessions-61	v090:0RFVDEFTXSRXZ:50	50		pair				
+v090	8739c7c	pair	server-meeting-replay-sessions-61	v090:0RFV4G4DHSRXR:67	67		pair				
+v090	8739c7c	pair	server-meeting-replay-sessions-61	v090:0RFV4G4DHSRXR:72	72		pair				
+v090	8739c7c	pair	server-meeting-replay-sessions-61	v090:0RFV4G4DHSRXR:69	69		pair				
+v090	8739c7c	pair	server-meeting-replay-sessions-61	v090:0RFVDEFTXSRXZ:127	127		pair				
+v090	8739c7c	pair	server-meeting-replay-sessions-61	v090:0RFV4G4DHSRXR:31	31		pair				
+v090	8739c7c	pair	server-meeting-replay-sessions-61	v090:0RFV4G4DHSRXR:59	59		pair				
+v090	8739c7c	pair	server-meeting-replay-sessions-61	v090:0RFVDEFTXSRXZ:119	119		pair				
+v090	8739c7c	pair	server-meeting-replay-sessions-61	v090:0RFVDEFTXSRXZ:132	132		pair				
+v090	8739c7c	pair	server-meeting-replay-sessions-61	v090:0RFTWDYR1SRSQ:41	41		pair				
+v090	8739c7c	pair	server-meeting-replay-sessions-61	v090:0RFVDEFTXSRXZ:15	15		pair				
+v090	8739c7c	pair	server-meeting-replay-sessions-61	v090:0RFTWDYR1SRSQ:64	64		pair				
+v090	8739c7c	pair	server-meeting-replay-sessions-61	v090:0RFTWDYR1SRSQ:59	59		pair				
+v090	8739c7c	pair	server-meeting-replay-sessions-61	v090:0RFTWDYR1SRSQ:76	76		pair				
+v090	8739c7c	pair	server-meeting-replay-sessions-61	v090:0RD725789VRZH:84	84		pair				
+v090	8739c7c	pair	server-meeting-replay-sessions-61	v090:0RFVDEFTXSRXZ:80	80		pair				
+v090	8739c7c	pair	server-meeting-replay-sessions-61	v090:0RFVDEFTXSRXZ:77	77		pair				

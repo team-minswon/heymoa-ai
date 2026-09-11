@@ -1,0 +1,24 @@
+{
+  "run": "v090",
+  "code_rev": "8739c7c",
+  "prompt_hash": "pair",
+  "dataset": "server-meeting-replay-sessions-61",
+  "question": "두 산출 중 어느 쪽을 회의록에 남기겠는가",
+  "query_question": "",
+  "scale": [
+    "왼쪽",
+    "오른쪽",
+    "애매"
+  ],
+  "n": 40,
+  "requested": 40,
+  "seed": 0,
+  "must_include": {},
+  "strata": "state",
+  "composition": {
+    "pool": 40,
+    "targeted": 0,
+    "random": 40,
+    "targets": {}
+  }
+}

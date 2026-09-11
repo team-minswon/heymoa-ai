@@ -1,0 +1,155 @@
+{
+  "run": "v075",
+  "dataset": "qmsum-specific-queries-1576",
+  "split": "test",
+  "synthetic_project_key": "qmsum-domain",
+  "evidence_grade": "[silver/ours]",
+  "retrieval_k": 12,
+  "seed_k": 3,
+  "hub_bonus": 1.0,
+  "queries": 244,
+  "arms": {
+    "scope-property": {
+      "queries": 244,
+      "leaked_queries": 235,
+      "retrieved_rows": 2928,
+      "leaked_rows": 2138,
+      "query_rate": 0.9631147540983607,
+      "row_rate": 0.730191256830601,
+      "evidence_retrieval": {
+        "queries": 244,
+        "relevant_retrieved": 240,
+        "relevant_total": 13322,
+        "queries_with_hit": 121,
+        "macro_recall": 0.10040875413451195
+      }
+    },
+    "record-hub": {
+      "queries": 244,
+      "leaked_queries": 188,
+      "retrieved_rows": 2928,
+      "leaked_rows": 1780,
+      "query_rate": 0.7704918032786885,
+      "row_rate": 0.6079234972677595,
+      "evidence_retrieval": {
+        "queries": 244,
+        "relevant_retrieved": 279,
+        "relevant_total": 13322,
+        "queries_with_hit": 111,
+        "macro_recall": 0.11103283992390177
+      }
+    }
+  },
+  "domains": {
+    "academic": {
+      "queries": 49,
+      "arms": {
+        "scope-property": {
+          "queries": 49,
+          "leaked_queries": 49,
+          "retrieved_rows": 588,
+          "leaked_rows": 437,
+          "query_rate": 1.0,
+          "row_rate": 0.7431972789115646,
+          "evidence_retrieval": {
+            "queries": 49,
+            "relevant_retrieved": 43,
+            "relevant_total": 2325,
+            "queries_with_hit": 20,
+            "macro_recall": 0.017693107701215145
+          }
+        },
+        "record-hub": {
+          "queries": 49,
+          "leaked_queries": 38,
+          "retrieved_rows": 588,
+          "leaked_rows": 359,
+          "query_rate": 0.7755102040816326,
+          "row_rate": 0.6105442176870748,
+          "evidence_retrieval": {
+            "queries": 49,
+            "relevant_retrieved": 49,
+            "relevant_total": 2325,
+            "queries_with_hit": 18,
+            "macro_recall": 0.02130183127824464
+          }
+        }
+      }
+    },
+    "committee": {
+      "queries": 66,
+      "arms": {
+        "scope-property": {
+          "queries": 66,
+          "leaked_queries": 57,
+          "retrieved_rows": 792,
+          "leaked_rows": 324,
+          "query_rate": 0.8636363636363636,
+          "row_rate": 0.4090909090909091,
+          "evidence_retrieval": {
+            "queries": 66,
+            "relevant_retrieved": 128,
+            "relevant_total": 791,
+            "queries_with_hit": 55,
+            "macro_recall": 0.3288513464633945
+          }
+        },
+        "record-hub": {
+          "queries": 66,
+          "leaked_queries": 24,
+          "retrieved_rows": 792,
+          "leaked_rows": 126,
+          "query_rate": 0.36363636363636365,
+          "row_rate": 0.1590909090909091,
+          "evidence_retrieval": {
+            "queries": 66,
+            "relevant_retrieved": 141,
+            "relevant_total": 791,
+            "queries_with_hit": 56,
+            "macro_recall": 0.3620138136686881
+          }
+        }
+      }
+    },
+    "product": {
+      "queries": 129,
+      "arms": {
+        "scope-property": {
+          "queries": 129,
+          "leaked_queries": 129,
+          "retrieved_rows": 1548,
+          "leaked_rows": 1377,
+          "query_rate": 1.0,
+          "row_rate": 0.8895348837209303,
+          "evidence_retrieval": {
+            "queries": 129,
+            "relevant_retrieved": 69,
+            "relevant_total": 10206,
+            "queries_with_hit": 46,
+            "macro_recall": 0.01495027027036692
+          }
+        },
+        "record-hub": {
+          "queries": 129,
+          "leaked_queries": 126,
+          "retrieved_rows": 1548,
+          "leaked_rows": 1295,
+          "query_rate": 0.9767441860465116,
+          "row_rate": 0.83656330749354,
+          "evidence_retrieval": {
+            "queries": 129,
+            "relevant_retrieved": 89,
+            "relevant_total": 10206,
+            "queries_with_hit": 37,
+            "macro_recall": 0.016707841136935065
+          }
+        }
+      }
+    }
+  },
+  "decision": {
+    "record_hub": "reject",
+    "rule": "reject if leakage is nonzero or higher than scope-property"
+  },
+  "openai_actual_usd": "0.000000"
+}

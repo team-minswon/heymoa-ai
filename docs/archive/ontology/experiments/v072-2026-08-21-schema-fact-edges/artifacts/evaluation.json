@@ -1,0 +1,145 @@
+{
+  "run": "v072",
+  "dataset": "qmsum-specific-queries-1576",
+  "split": "test",
+  "queries": 244,
+  "retrieval_k": 12,
+  "responses": 780,
+  "arms": {
+    "event-only": {
+      "queries": 244,
+      "relevant_retrieved": 1242,
+      "relevant_total": 13322,
+      "queries_with_hit": 190,
+      "macro_recall": 0.16527764045305451,
+      "projection_docs": 2506,
+      "retrieved_projection_rows": 2928,
+      "gold_miss_projection_rows": 2444,
+      "gold_miss_projection_rate": 0.8346994535519126,
+      "contract_errors": 10,
+      "unsupported_citation_errors": 5,
+      "unsupported_citation_rate": 0.001991238550378335
+    },
+    "event-entity-fact": {
+      "queries": 244,
+      "relevant_retrieved": 22,
+      "relevant_total": 13322,
+      "queries_with_hit": 4,
+      "macro_recall": 0.0027677420885583843,
+      "projection_docs": 76,
+      "retrieved_projection_rows": 360,
+      "gold_miss_projection_rows": 348,
+      "gold_miss_projection_rate": 0.9666666666666667,
+      "contract_errors": 377,
+      "unsupported_citation_errors": 0,
+      "unsupported_citation_rate": 0.0
+    }
+  },
+  "domains": {
+    "academic": {
+      "queries": 49,
+      "arms": {
+        "event-only": {
+          "queries": 49,
+          "relevant_retrieved": 206,
+          "relevant_total": 2325,
+          "queries_with_hit": 38,
+          "macro_recall": 0.10012008502781751,
+          "projection_docs": 946,
+          "retrieved_projection_rows": 588,
+          "gold_miss_projection_rows": 506,
+          "gold_miss_projection_rate": 0.8605442176870748,
+          "contract_errors": 5,
+          "unsupported_citation_errors": 5,
+          "unsupported_citation_rate": 0.005257623554153523
+        },
+        "event-entity-fact": {
+          "queries": 49,
+          "relevant_retrieved": 3,
+          "relevant_total": 2325,
+          "queries_with_hit": 1,
+          "macro_recall": 0.0026619343389529724,
+          "projection_docs": 37,
+          "retrieved_projection_rows": 94,
+          "gold_miss_projection_rows": 93,
+          "gold_miss_projection_rate": 0.9893617021276596,
+          "contract_errors": 145,
+          "unsupported_citation_errors": 0,
+          "unsupported_citation_rate": 0.0
+        }
+      }
+    },
+    "committee": {
+      "queries": 66,
+      "arms": {
+        "event-only": {
+          "queries": 66,
+          "relevant_retrieved": 125,
+          "relevant_total": 791,
+          "queries_with_hit": 43,
+          "macro_recall": 0.26325676296705397,
+          "projection_docs": 242,
+          "retrieved_projection_rows": 792,
+          "gold_miss_projection_rows": 718,
+          "gold_miss_projection_rate": 0.9065656565656566,
+          "contract_errors": 5,
+          "unsupported_citation_errors": 0,
+          "unsupported_citation_rate": 0.0
+        },
+        "event-entity-fact": {
+          "queries": 66,
+          "relevant_retrieved": 0,
+          "relevant_total": 791,
+          "queries_with_hit": 0,
+          "macro_recall": 0.0,
+          "projection_docs": 0,
+          "retrieved_projection_rows": 0,
+          "gold_miss_projection_rows": 0,
+          "gold_miss_projection_rate": null,
+          "contract_errors": 26,
+          "unsupported_citation_errors": 0,
+          "unsupported_citation_rate": 0.0
+        }
+      }
+    },
+    "product": {
+      "queries": 129,
+      "arms": {
+        "event-only": {
+          "queries": 129,
+          "relevant_retrieved": 911,
+          "relevant_total": 10206,
+          "queries_with_hit": 109,
+          "macro_recall": 0.13989855618881147,
+          "projection_docs": 1318,
+          "retrieved_projection_rows": 1548,
+          "gold_miss_projection_rows": 1220,
+          "gold_miss_projection_rate": 0.7881136950904393,
+          "contract_errors": 0,
+          "unsupported_citation_errors": 0,
+          "unsupported_citation_rate": 0.0
+        },
+        "event-entity-fact": {
+          "queries": 129,
+          "relevant_retrieved": 19,
+          "relevant_total": 10206,
+          "queries_with_hit": 3,
+          "macro_recall": 0.004223986720926745,
+          "projection_docs": 39,
+          "retrieved_projection_rows": 266,
+          "gold_miss_projection_rows": 255,
+          "gold_miss_projection_rate": 0.9586466165413534,
+          "contract_errors": 206,
+          "unsupported_citation_errors": 0,
+          "unsupported_citation_rate": 0.0
+        }
+      }
+    }
+  },
+  "decision": {
+    "minimum_delta": 0.03,
+    "delta_macro_recall": -0.16250989836449614,
+    "unsupported_citation_not_increased": true,
+    "fact_edges": "reject"
+  }
+}
