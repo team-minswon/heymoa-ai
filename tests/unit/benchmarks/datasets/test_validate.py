@@ -43,7 +43,7 @@ def _lay_out(root: Path, card: DatasetCard, rows: list[dict[str, object]]) -> No
 
 
 def test_색인_이름은_단위가_정한다() -> None:
-    assert index_path(_card(), root=Path("d")).name == "sessions.jsonl"
+    assert index_path(_card(), root=Path("d")).name == "session.jsonl"
 
 
 def test_카드와_색인이_맞으면_걸리지_않는다(tmp_path: Path) -> None:

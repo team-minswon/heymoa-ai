@@ -53,7 +53,7 @@
 - 바꾸는 것: `benchmarks/datasets/validate.py`, `tests/unit/benchmarks/datasets/test_validate.py`. 카드의 `size` 와 색인 줄 수, `visibility` 와 색인에 든 내용의 범위, `json` 카드의 샘플 존재
 - **`parquet` 카드의 본문 존재는 안 본다.** 처음엔 봤다가 뺐다. 재배포가 막힌 데이터셋은 새로 clone 한 트리에 본문이 없는 것이 정상이라 CI 가 영원히 걸리고, 통과시키려고 샘플을 만들면 실사용자 발화가 커밋된다. 본문이 없으면 `load_sessions` 가 읽을 때 막는다
 - **빈 `fetch` 는 안 본다.** `DatasetCard.fetch` 가 `Field(min_length=1)` 이라 `load_card` 가 먼저 막는다. 같은 규칙이 두 벌이면 하나가 틀린 것이고, 안쪽이 보는 것을 어댑터가 다시 보지 않는다
-- 색인 파일 이름은 단위가 정한다 — `unit: session` 이면 `sessions.jsonl`. 카드 필드로 두지 않는다. 파생되는 값을 필드로 들면 둘이 어긋났을 때 어느 쪽이 맞는지 다시 정해야 한다
+- 색인 파일 이름은 단위가 정한다 — `unit: session` 이면 `session.jsonl`. 복수형을 만들지 않는다(`query` 가 `querys` 가 된다). 카드 필드로 두지 않는다. 파생되는 값을 필드로 들면 둘이 어긋났을 때 어느 쪽이 맞는지 다시 정해야 한다
 - 검증: `uv run pytest tests/unit/benchmarks/datasets/test_validate.py`
 - 되돌리기: revert 하나
 - 왜 여기인가: 뒤 단계가 카드를 스물여섯 개 만든다. 판정할 것이 먼저 있어야 만들면서 확인한다

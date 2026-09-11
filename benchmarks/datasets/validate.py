@@ -30,11 +30,12 @@ class MismatchError(ValueError):
 def index_path(card: DatasetCard, *, root: Path) -> Path:
     """그 카드의 색인 자리입니다.
 
-    이름은 단위가 정합니다 — `unit: session` 이면 `sessions.jsonl` 입니다. 카드에 파일
-    이름을 따로 두지 않는 것은 그 값이 단위에서 나오기 때문입니다. 파생되는 값을 필드로
-    들면 둘이 어긋났을 때 어느 쪽이 맞는지 다시 정해야 합니다.
+    이름은 단위가 정합니다 — `unit: session` 이면 `session.jsonl` 입니다. 복수형을 만들지
+    않는 것은 `query` 가 `querys` 가 되기 때문입니다. 카드에 파일 이름을 따로 두지 않는 것은
+    그 값이 단위에서 나오기 때문입니다. 파생되는 값을 필드로 들면 둘이 어긋났을 때 어느 쪽이
+    맞는지 다시 정해야 합니다.
     """
-    return root / "index" / card.name / f"{card.unit}s.jsonl"
+    return root / "index" / card.name / f"{card.unit}.jsonl"
 
 
 def problems_of(card: DatasetCard, *, root: Path) -> tuple[str, ...]:
