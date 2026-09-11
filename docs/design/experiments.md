@@ -21,6 +21,22 @@ spec에 있습니다. 여기는 무엇이 어디 있고 어떻게 부르는지�
 
 ## 실험 한 번
 
+**돌리기 전에 데이터셋 본문을 이관합니다.** `datasets/store/` 는 커밋되지 않아서 `exp/<실험-이름>`
+워크트리를 새로 파면 비어 있습니다. 비어 있으면 샘플이 있는 데이터셋은 샘플로 물러서 다른 표본을
+재고, 샘플이 없는 데이터셋은 띄우기 전 검사가 "읽을 전사가 없습니다" 로 막습니다. 실험이 쓰는
+데이터셋 카드의 `fetch` 가 원본을 받는 법을 적고, 이관 명령은
+[`datasets/README.md`](../../datasets/README.md) 에 있습니다.
+
+```bash
+uv run python -m scripts.migrate_datasets ontology --source <heymoa-ontology 체크아웃>
+uv run python -m scripts.migrate_datasets notes --source <회의록 clone 들의 부모 폴더>
+uv run python -m scripts.migrate_datasets ami --source <AMI manual 폴더>
+```
+
+필요한 명령만 돌립니다. 같은 기계에 이미 만든 store 가 있으면 그 폴더를 복사해도 됩니다. 우리 회의
+전사는 운영 DB 에서 뽑은 원본(ontology `raw/`)이 있는 기계에서만 store 가 섭니다. 돌린 뒤
+`manifest.json` 의 `dataset_origin` 이 `store` 인지 봅니다 — `samples` 면 본문을 안 읽은 것입니다.
+
 ```bash
 uv run python -m benchmarks run benchmarks/experiment/examples/analysis-baseline.yaml
 ```
