@@ -1,7 +1,7 @@
 from pathlib import Path
 
 import pyarrow.parquet as parquet
-from scripts.migration.ami import read_meeting
+from scripts.migration.ami import read_meeting, read_summary
 from scripts.migration.notes import read_note
 from scripts.migration.store import write_rows, write_sessions
 
@@ -201,3 +201,27 @@ def test_없는_id_를_가리키면_풀지_못한_참조로_센다(tmp_path: Pat
 def test_없는_파일을_가리키면_풀지_못한_참조로_센다(tmp_path: Path) -> None:
     corpus = _ami(tmp_path, {"A": (_WORDS_A, [(1.0, 2.0, "M1.Z.words.xml#id(a0)")])})
     assert read_meeting(corpus, "M1").unresolved == 1
+
+
+def test_요약의_절마다_문장을_읽는다(tmp_path: Path) -> None:
+    (tmp_path / "abstractive").mkdir()
+    (tmp_path / "abstractive" / "M1.abssumm.xml").write_text(
+        f"<nite:root {_NITE}>"
+        '<abstract nite:id="a"><sentence nite:id="s1">The team met.</sentence></abstract>'
+        '<actions nite:id="b"/>'
+        '<decisions nite:id="c"><sentence nite:id="s2">Use rubber.</sentence></decisions>'
+        '<problems nite:id="d"/>'
+        "</nite:root>",
+        encoding="utf-8",
+    )
+    assert read_summary(tmp_path, "M1") == {
+        "abstract": ("The team met.",),
+        "actions": (),
+        "decisions": ("Use rubber.",),
+        "problems": (),
+    }
+
+
+def test_요약이_없는_회의는_None_이다(tmp_path: Path) -> None:
+    (tmp_path / "abstractive").mkdir()
+    assert read_summary(tmp_path, "M1") is None

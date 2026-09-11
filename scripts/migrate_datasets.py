@@ -5,6 +5,7 @@
 실행:
   uv run python -m scripts.migrate_datasets ontology --source ../heymoa-ontology
   uv run python -m scripts.migrate_datasets notes --source ../datasets-store
+  uv run python -m scripts.migrate_datasets ami --source ../datasets-store/ami/manual
 """
 
 import argparse
@@ -12,6 +13,7 @@ import sys
 from collections.abc import Callable, Sequence
 from pathlib import Path
 
+from scripts.migration.ami import migrate_ami
 from scripts.migration.notes_series import migrate_notes
 from scripts.migration.ontology import migrate as migrate_ontology
 
@@ -22,6 +24,7 @@ _COMMANDS: dict[str, tuple[Callable[..., tuple[str, ...]], str, str]] = {
         "heymoa-ontology 체크아웃",
     ),
     "notes": (migrate_notes, "공개 회의록 시리즈를 옮깁니다", "시리즈 clone 들이 든 폴더"),
+    "ami": (migrate_ami, "AMI 코퍼스를 옮깁니다", "AMI 수동 주석의 manual 폴더"),
 }
 
 
