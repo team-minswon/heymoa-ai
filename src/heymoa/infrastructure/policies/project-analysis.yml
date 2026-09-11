@@ -11,8 +11,3 @@ concept_summary:
   effort: low
   prompt: project/concept-summary
   timeout_seconds: 55
-cross_project_links:
-  model: openai/gpt-5.6-luna
-  effort: low
-  prompt: project/cross-project-links
-  timeout_seconds: 55

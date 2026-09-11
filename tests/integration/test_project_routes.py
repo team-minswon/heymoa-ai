@@ -67,7 +67,7 @@ async def test_ACK_실패는_같은_POST로_복구합니다(setup: Any, payload:
     assert callbacks[0] == callbacks[1]
 
 
-@pytest.mark.parametrize("invalid", ["origin", "path", "purpose", "source", "related"])
+@pytest.mark.parametrize("invalid", ["origin", "path", "purpose", "source"])
 async def test_입력_오류는_접수_전_400입니다(setup: Any, payload: Any, invalid: str) -> None:
     client, callbacks, model, ack = setup
     if invalid == "origin":
@@ -76,10 +76,6 @@ async def test_입력_오류는_접수_전_400입니다(setup: Any, payload: Any
         payload["callbackUrl"] += "/other"
     elif invalid == "purpose":
         payload["purpose"] = "COMPARISON"
-    elif invalid == "related":
-        # 프로젝트 간 연결에 같은 프로젝트를 두 번 넣은 것. 값 불변식이 접수 전에 거릅니다.
-        payload["purpose"] = "CROSS_PROJECT_LINKS"
-        payload["inputs"]["related"] = [payload["inputs"]["project"]]
     else:
         payload["inputs"]["project"]["approvalVersion"] = True
     response = await client.post(URL, json=payload)

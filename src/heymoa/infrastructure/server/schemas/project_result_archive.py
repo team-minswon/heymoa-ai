@@ -5,7 +5,6 @@ from heymoa.application.dto.project_analysis.job import ProjectPurpose
 from heymoa.application.dto.project_analysis.run import ArchivedProjectResult
 from heymoa.infrastructure.server.schemas.project_results import (
     ProjectComparisonBody,
-    ProjectLinksBody,
     ProjectSummaryBody,
 )
 
@@ -15,7 +14,7 @@ __all__ = ["parse_archived_result"]
 def parse_archived_result(
     purpose: ProjectPurpose,
     archived: ArchivedProjectResult,
-) -> ProjectComparisonBody | ProjectSummaryBody | ProjectLinksBody:
+) -> ProjectComparisonBody | ProjectSummaryBody:
     """보관 형식을 옮기며 현재 관계 어휘로 과거 결과를 재판정하지 않습니다."""
     if archived.body is None:
         raise ValueError("성공 결과의 보관 본문이 없습니다")
@@ -28,8 +27,6 @@ def parse_archived_result(
     try:
         if purpose is ProjectPurpose.COMPARISON:
             return _comparison(value)
-        if purpose is ProjectPurpose.CROSS_PROJECT_LINKS:
-            return _links(value)
         return _summary(value)
     except (KeyError, TypeError) as error:
         raise ValueError("보관 결과의 필드 형식이 올바르지 않습니다") from error
@@ -105,26 +102,6 @@ def _summary(value: dict[str, Any]) -> ProjectSummaryBody:
             statements=[
                 dict(item, sources=[_source(source) for source in item["sources"]])
                 for item in value["statements"]
-            ],
-        )
-    )
-
-
-def _basis(value: dict[str, Any]) -> dict[str, Any]:
-    return {"project_id": value["project_id"], "items": [_reference(i) for i in value["items"]]}
-
-
-def _links(value: dict[str, Any]) -> ProjectLinksBody:
-    return ProjectLinksBody.model_validate(
-        dict(
-            value,
-            links=[
-                dict(item, source=_basis(item["source"]), target=_basis(item["target"]))
-                for item in value["links"]
-            ],
-            proposals=[
-                dict(item, basis=[_basis(basis) for basis in item["basis"]])
-                for item in value["proposals"]
             ],
         )
     )
