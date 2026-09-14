@@ -17,7 +17,6 @@ __all__ = ["CreateMeetingAnalysisRequest", "MeetingAnalysisResponse"]
 
 class CreateMeetingAnalysisRequest(Wire):
     request_id: MeetingTsid
-    previous_run_id: MeetingTsid | None = None
     requested_regions: Annotated[list[AnalysisRegion], Field(min_length=1, max_length=3)]
     callback_url: AnyHttpUrl
     workspace_id: MeetingTsid
@@ -39,7 +38,7 @@ class CreateMeetingAnalysisRequest(Wire):
             AnalysisRegion.SUMMARY in self.requested_regions
             and AnalysisRegion.RELATIONS not in self.requested_regions
         ):
-            # 요약은 같은 실행의 관계 결과 위에 섭니다. 보존 참조로 대신할 수 없습니다.
+            # 요약은 같은 실행의 관계 결과 위에 섭니다.
             raise ValueError("요약 영역은 같은 요청에 관계 영역이 있어야 합니다")
         parts = urlsplit(str(self.callback_url))
         if (
@@ -58,7 +57,6 @@ class CreateMeetingAnalysisRequest(Wire):
             frozenset(self.requested_regions),
             callback,
             KnowledgeReader(parse_tsid(self.workspace_id), parse_tsid(self.requested_by)),
-            parse_tsid(self.previous_run_id) if self.previous_run_id is not None else None,
         )
 
 
@@ -74,23 +72,15 @@ class _MeetingRegionReceipt(Wire):
     error: _RegionErrorReceipt | None = None
 
 
-class _RetainedResultReceipt(Wire):
-    region: AnalysisRegion
-    run_id: MeetingTsid
-    result_version: MeetingTsid
-
-
 class MeetingAnalysisResponse(Wire):
     request_id: MeetingTsid
     run_id: MeetingTsid
     note_id: MeetingTsid
     project_id: MeetingTsid
     input_version: str
-    previous_run_id: MeetingTsid | None
     status: MeetingRunStatus
     requested_regions: list[AnalysisRegion]
     regions: list[_MeetingRegionReceipt]
-    retained_results: list[_RetainedResultReceipt]
 
     @classmethod
     def of(cls, run: MeetingRun) -> "MeetingAnalysisResponse":
@@ -100,16 +90,9 @@ class MeetingAnalysisResponse(Wire):
             note_id=str(run.note_id),
             project_id=str(run.project_id),
             input_version=run.input_version,
-            previous_run_id=str(run.previous_run_id) if run.previous_run_id is not None else None,
             status=run.status,
             requested_regions=[region for region in AnalysisRegion if region in run.requested],
             regions=_regions(run),
-            retained_results=[
-                _RetainedResultReceipt(
-                    region=item.region, run_id=str(item.run_id), result_version=str(item.version)
-                )
-                for item in run.retained
-            ],
         )
 
 

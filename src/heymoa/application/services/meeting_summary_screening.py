@@ -15,7 +15,7 @@
 
 from collections import defaultdict
 
-from heymoa.application.dto.meeting_analysis.review import AnalysisReference
+from heymoa.application.dto.meeting_analysis.input import ProposalReference
 from heymoa.application.dto.meeting_analysis.summary import (
     ClusterSentence,
     ClusterSentenceDraft,
@@ -95,10 +95,10 @@ def _renumbered(cluster: MeetingCluster, ordinal: int) -> MeetingCluster:
 
 def _groups(
     inputs: SummaryInput, cluster: MeetingCluster, items: list[ParagraphDraft]
-) -> tuple[tuple[AnalysisReference, ...], ...]:
+) -> tuple[tuple[ProposalReference, ...], ...]:
     """단락의 인용에서 구성원 배치를 도출합니다. 먼저 인용한 단락이 소속이고 안건은 뿌리라 세지 않습니다."""
     meeting = inputs.meeting
-    placed: dict[AnalysisReference, int] = {}
+    placed: dict[ProposalReference, int] = {}
     for index, item in enumerate(items):
         for sentence in item.sentences:
             for label in sentence.proposals:
@@ -109,7 +109,7 @@ def _groups(
         raise ValueError("나눈 단락마다 이 묶음의 명제를 하나 이상 말해야 합니다")
 
     lookup = ClusterItems(meeting)
-    neighbors: dict[AnalysisReference, list[AnalysisReference]] = defaultdict(list)
+    neighbors: dict[ProposalReference, list[ProposalReference]] = defaultdict(list)
     for key in cluster.relations:
         neighbors[key.source].append(key.target)
         neighbors[key.target].append(key.source)
@@ -168,7 +168,7 @@ def _paragraph(
         heading = topic
     elif cluster.agenda is not None:
         heading = next(
-            item.content for item in meeting.analysis_items if item.reference == cluster.agenda
+            item.content for item in meeting.proposals if item.reference == cluster.agenda
         )
     else:
         raise ValueError("뿌리 없는 클러스터의 단락에는 모델이 쓴 주제가 필요합니다")

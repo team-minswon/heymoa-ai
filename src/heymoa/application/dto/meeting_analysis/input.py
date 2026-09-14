@@ -3,7 +3,6 @@ from __future__ import annotations
 from dataclasses import dataclass
 from datetime import date
 from enum import StrEnum
-from typing import TYPE_CHECKING
 
 from heymoa.application.identifiers.ordinals import OrdinalTable
 from heymoa.application.identifiers.tsid import Tsid
@@ -11,13 +10,6 @@ from heymoa.domain.entities.transcript import Transcript, TranscriptSegment
 from heymoa.domain.value_objects.change import CitationRole
 from heymoa.domain.value_objects.live_dispatch import ApplyStatus
 from heymoa.domain.value_objects.proposal import CloseReason, ProposalKind, ProposalStatus
-
-if TYPE_CHECKING:
-    from heymoa.application.dto.meeting_analysis.review import (
-        AnalysisReference,
-        ReviewItem,
-        ReviewSnapshot,
-    )
 
 __all__ = [
     "AppliedRange",
@@ -193,28 +185,17 @@ class MeetingInput:
     """충돌 판정이 읽는 프로젝트 판입니다."""
     participants: tuple[MeetingParticipant, ...]
     agendas: tuple[MeetingAgenda, ...]
-    review: ReviewSnapshot | None = None
 
     @property
-    def analysis_items(self) -> tuple[MeetingProposal | ReviewItem, ...]:
-        if self.review is None:
-            return self.proposals
-        return tuple(item for item in self.review.items if item.included)
-
-    @property
-    def current_items(self) -> tuple[MeetingProposal | ReviewItem, ...]:
+    def current_items(self) -> tuple[MeetingProposal, ...]:
         """철회하지 않은 명제입니다. 담당·기한과 프로젝트 대비는 이것들만 판정합니다."""
         return tuple(
-            item
-            for item in self.analysis_items
-            if not (
-                isinstance(item, MeetingProposal) and item.close_reason is CloseReason.RETRACTED
-            )
+            item for item in self.proposals if item.close_reason is not CloseReason.RETRACTED
         )
 
-    def proposal_numbers(self) -> OrdinalTable[AnalysisReference]:
+    def proposal_numbers(self) -> OrdinalTable[ProposalReference]:
         """모델이 보는 명제 번호표입니다. 렌더와 되돌리기가 같은 표를 봅니다."""
-        return OrdinalTable(item.reference for item in self.analysis_items)
+        return OrdinalTable(item.reference for item in self.proposals)
 
     def utterance_numbers(self) -> OrdinalTable[Tsid]:
         return OrdinalTable(item.id for item in self.utterances)
@@ -250,8 +231,6 @@ class MeetingInput:
             if any(citation.segment_id not in utterances for citation in item.citations):
                 raise ValueError("명제의 전사 근거가 입력에 없습니다")
             self._require_link(item.resolves, ProposalKind.QUESTION, proposals)
-        if self.review is not None:
-            self.review.require_sources(self.proposals, frozenset(utterances))
 
     def _require_link(
         self,

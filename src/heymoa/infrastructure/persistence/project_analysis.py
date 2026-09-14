@@ -38,7 +38,6 @@ class ProjectRunRecord(Base):
     input_version: Mapped[str] = mapped_column(String)
     purpose: Mapped[str] = mapped_column(String)
     callback_url: Mapped[str] = mapped_column(String)
-    previous_run_id: Mapped[str | None] = mapped_column(String(13))
     snapshot: Mapped[bytes] = mapped_column(LargeBinary)
     status: Mapped[str] = mapped_column(String)
     owner: Mapped[str | None] = mapped_column(String(13))
@@ -60,7 +59,6 @@ class PgProjectRuns(ProjectRuns):
                 input_version=job.input_version,
                 purpose=request.purpose.value,
                 callback_url=request.callback.url,
-                previous_run_id=str(request.previous_run_id) if request.previous_run_id else None,
                 snapshot=snapshot,
                 status=ProjectRunStatus.ACCEPTED.value,
                 owner=None,
@@ -79,11 +77,6 @@ class PgProjectRuns(ProjectRuns):
                 raise ProjectRunConflictError("보관된 프로젝트 실행이 없습니다")
             run = _decode(row)
             run.require_snapshot(snapshot)
-            if run.previous_run_id is not None:
-                previous = await session.scalar(_by_run(run.previous_run_id))
-                if previous is None:
-                    raise ProjectRunConflictError("이전 프로젝트 실행이 없습니다")
-                run.require_previous(_decode(previous))
             return run
 
     async def load(self, run_id: Tsid) -> ProjectRun | None:
@@ -144,7 +137,6 @@ def _decode(row: ProjectRunRecord) -> ProjectRun:
         ProjectPurpose(row.purpose),
         snapshot_project_id(row.snapshot),
         row.callback_url,
-        parse_tsid(row.previous_run_id) if row.previous_run_id else None,
         row.snapshot,
         ProjectRunStatus(row.status),
         parse_tsid(row.owner) if row.owner else None,

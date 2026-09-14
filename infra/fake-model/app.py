@@ -214,9 +214,12 @@ def _output(payload: dict[str, Any]) -> dict[str, Any]:
     lane 이 늘어도 여기를 안 고칩니다.
     """
     declared = _declared_schema(payload)
-    if declared.get("name") != LIVE_SCHEMA:
-        return _minimal(declared.get("schema") or {}, declared.get("schema") or {})
-    return _live_output(payload)
+    name = declared.get("name")
+    if name == LIVE_SCHEMA:
+        return _live_output(payload)
+    if name in MEETING_OUTPUTS:
+        return MEETING_OUTPUTS[name](_rendered_input(payload))
+    return _minimal(declared.get("schema") or {}, declared.get("schema") or {})
 
 
 LIVE_SCHEMA = "live_context"
@@ -272,7 +275,7 @@ def _live_output(payload: dict[str, Any]) -> dict[str, Any]:
     """batch 첫 줄을 근거로 씁니다. 줄 번호가 실제 입력과 맞아야 server 가 받습니다."""
     if os.environ.get("DELTAS") != "1":
         return {"analysis": "낼 것이 없습니다.", "creates": [], "updates": []}
-    rendered = _rendered_input(payload)
+    rendered = _rendered_input(payload, "BATCH_LINES")
     batch = rendered.get("BATCH_LINES") or []
     if not batch:
         return {"analysis": "batch 가 비었습니다.", "creates": [], "updates": []}
@@ -289,10 +292,29 @@ def _live_output(payload: dict[str, Any]) -> dict[str, Any]:
                 "evidence": [{"role": "SUPPORTS", "line": int(batch[0]["line"])}],
                 # 앞 맥락이 있으면 첫 줄을 참조합니다. REFERENCES 인용이 서버까지 가는지 봅니다.
                 "references": [{"line": int(window[0]["line"])}] if window else [],
-            }
+            },
+            *_action_items(batch),
         ],
         "updates": [],
     }
+
+
+TASK_WORD = "할게요"
+"""batch 에 이 말이 있으면 그 줄로 할 일을 만듭니다. 회의 뒤 분석의 담당·기한 호출이 도는 자리입니다."""
+
+
+def _action_items(batch: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    return [
+        {
+            "kind": "ACTION_ITEM",
+            "content": str(line["text"]),
+            "answers": None,
+            "evidence": [{"role": "SUPPORTS", "line": int(line["line"])}],
+            "references": [],
+        }
+        for line in batch
+        if TASK_WORD in str(line.get("text", ""))
+    ]
 
 
 CANCEL_WORD = "취소"
@@ -320,19 +342,196 @@ def _retraction(batch: list[dict[str, Any]], window: list[dict[str, Any]]) -> di
     }
 
 
-def _rendered_input(payload: dict[str, Any]) -> dict[str, Any]:
-    """입력은 JSON 이고 `BATCH_LINES[].line`·`WINDOW[].line` 이 가리킬 수 있는 번호입니다."""
+def _rendered_input(payload: dict[str, Any], key: str | None = None) -> dict[str, Any]:
+    """마지막 JSON 입력 메시지입니다. `key` 를 주면 그 키가 있는 메시지만 봅니다.
+
+    실시간 입력은 `BATCH_LINES[].line`·`WINDOW[].line` 이, 회의 뒤 분석 입력은 라벨(`D1`)과
+    발화·화자·항목 번호가 가리킬 수 있는 값입니다.
+    """
     for message in reversed(payload.get("input", ())):
         content = message.get("content")
+        if isinstance(content, list):
+            content = "".join(part.get("text", "") for part in content if isinstance(part, dict))
         if not isinstance(content, str):
             continue
         try:
             parsed = json.loads(content)
         except ValueError:
             continue
-        if isinstance(parsed, dict) and "BATCH_LINES" in parsed:
+        if isinstance(parsed, dict) and (key is None or key in parsed):
             return parsed
     return {}
+
+
+def _relations(rendered: dict[str, Any]) -> dict[str, Any]:
+    """명제마다 맥락 하나, 결정·할 일이 둘 다 있으면 첫 결정 → 첫 할 일 실행 관계 하나입니다."""
+    groups = rendered.get("proposals") or {}
+    executes = (
+        [{"decision": 1, "action_item": 1, **_judged(_first_utterance(rendered))}]
+        if groups.get("DECISION") and groups.get("ACTION_ITEM")
+        else []
+    )
+    return {
+        "contexts": [
+            {
+                "proposal": item["label"],
+                "explanation": "짝 확인용 맥락입니다",
+                "citations": [citation["number"] for citation in item.get("citations", [])][:1],
+                "judgment": "PROPOSED",
+            }
+            for item in _labelled(rendered)
+        ],
+        "executes": executes,
+        **{name: [] for name in _EMPTY_LINKS},
+    }
+
+
+_EMPTY_LINKS = (
+    "background",
+    "resolves",
+    "responds_to",
+    "explains",
+    "belongs_to",
+    "reports_progress",
+    "supports_decision",
+)
+
+
+def _evaluation(rendered: dict[str, Any]) -> dict[str, Any]:
+    labels = [item["label"] for item in _labelled(rendered)][:1]
+    return {
+        "observations": [
+            {
+                "axis": "DECISION_CLARITY",
+                "observation": "짝 확인용 관찰입니다",
+                "suggestion": "짝 확인용 제안입니다",
+                "proposals": labels,
+                "citations": _first_utterance(rendered),
+            }
+        ]
+        if labels
+        else [],
+        "scope": "짝 확인용 범위",
+        "criteria": "짝 확인용 기준",
+        "unavailable_reason": None,
+    }
+
+
+def _summary(rendered: dict[str, Any]) -> dict[str, Any]:
+    """클러스터마다 단락 하나, 단락마다 첫 구성원과 첫 관계를 말하는 문장 하나입니다."""
+    clusters = rendered.get("clusters") or []
+    return {
+        "headline": {
+            "text": "짝 확인용 헤드라인",
+            "clusters": [c["ordinal"] for c in clusters][:1],
+        },
+        "lead": [],
+        "paragraphs": [
+            {
+                "cluster": cluster["ordinal"],
+                "topic": "짝 확인용 주제",
+                "sentences": [
+                    {
+                        "text": "짝 확인용 문장입니다",
+                        "proposals": [member["label"] for member in cluster["members"]][:1],
+                        "relations": [1] if cluster["relations"] else [],
+                    }
+                ],
+            }
+            for cluster in clusters
+        ],
+    }
+
+
+def _assignments(rendered: dict[str, Any]) -> dict[str, Any]:
+    """할 일마다 첫 화자(없으면 첫 참여자)를 담당으로, 분석 기준 날짜를 기한으로 둡니다."""
+    return {
+        "assignments": [
+            {
+                "action_item": item["number"],
+                "assignee": _assignee(rendered),
+                "assignee_candidates": [],
+                "due": rendered["analysis_date"],
+                "due_candidates": [],
+                "citations": (item["citations"] or item["window"])[:1],
+            }
+            for item in rendered.get("action_items") or []
+        ]
+    }
+
+
+def _project_relations(rendered: dict[str, Any]) -> dict[str, Any]:
+    """명제마다 첫 후보와 종류가 허용하는 관계 하나, 할 일끼리면 담당·기한 변경 하나입니다."""
+    targets = {item["number"]: item for item in rendered.get("project_items") or []}
+    relations: list[dict[str, Any]] = []
+    changes: list[dict[str, Any]] = []
+    for proposal in rendered.get("proposals") or []:
+        for number in proposal.get("candidates", [])[:1]:
+            target_kind = targets[number]["kind"]
+            kind = _PROJECT_KINDS.get((proposal["kind"], target_kind))
+            if kind is None and proposal["kind"] == target_kind:
+                kind = "MENTIONS"
+            if kind is None:
+                continue
+            citations = proposal.get("citations", [])[:1]
+            relations.append(
+                {"source": proposal["label"], "target": number, "kind": kind, "conditions": None}
+                | _judged(citations)
+            )
+            if kind == "REFINES" and target_kind == "ACTION_ITEM":
+                changes.append(
+                    {
+                        "source": proposal["label"],
+                        "target": number,
+                        "assignee": {"value": _assignee(rendered)},
+                        "due": {"value": rendered["analysis_date"]},
+                        "reason": "짝 확인용 변경입니다",
+                        "citations": citations,
+                    }
+                )
+    return {"relations": relations, "task_changes": changes}
+
+
+_PROJECT_KINDS = {
+    ("DECISION", "DECISION"): "CONFLICTS_WITH",
+    ("ACTION_ITEM", "ACTION_ITEM"): "REFINES",
+}
+"""충돌과 할 일 변경이 서버까지 가는지 보려고 고른 종류입니다. 나머지 같은 종류는 재언급입니다."""
+
+
+def _labelled(rendered: dict[str, Any]) -> list[dict[str, Any]]:
+    return [item for group in (rendered.get("proposals") or {}).values() for item in group]
+
+
+def _first_utterance(rendered: dict[str, Any]) -> list[int]:
+    return [item["number"] for item in rendered.get("utterances") or []][:1]
+
+
+def _judged(citations: list[int]) -> dict[str, Any]:
+    return {"judgment": "PROPOSED", "reason": "짝 확인용 관계입니다", "citations": citations}
+
+
+def _assignee(rendered: dict[str, Any]) -> dict[str, int | None] | None:
+    speakers = rendered.get("speakers") or []
+    participants = rendered.get("participants") or []
+    if speakers:
+        return {"speaker": speakers[0]["number"], "participant": None}
+    if participants:
+        return {"speaker": None, "participant": participants[0]["number"]}
+    return None
+
+
+MEETING_OUTPUTS = {
+    "RelationOutput": _relations,
+    "EvaluationOutput": _evaluation,
+    "SummaryOutput": _summary,
+    "AssignmentOutput": _assignments,
+    "ProjectRelationOutput": _project_relations,
+}
+"""회의 뒤 분석이 선언하는 스키마 이름(클래스 `__name__`)과 입력의 라벨·번호로 맞춘 답입니다.
+
+**최소 인스턴스로는 선별을 못 지납니다.** `"짝 확인용 값"` 라벨은 표 밖이라 평가·요약이
+`INVALID_OUTPUT` 으로 떨어졌고, 담당·프로젝트 관계는 한 건도 서버까지 안 갔습니다."""
 
 
 def _stream(response: dict[str, Any]) -> Any:

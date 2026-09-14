@@ -1,16 +1,16 @@
 """새 회의 관계의 공통 전달 초안입니다. 기존 callback에는 연결하지 않습니다."""
 
-from typing import Annotated, Literal
+from typing import Annotated
 
 from pydantic import ConfigDict, Field
 
+from heymoa.application.dto.meeting_analysis.input import ProposalReference
 from heymoa.application.dto.meeting_analysis.result import MeetingRelation
-from heymoa.application.dto.meeting_analysis.review import AnalysisReference, ReviewReference
 from heymoa.domain.value_objects.meeting_relation import RelationJudgment
 from heymoa.infrastructure.server.schemas.base import ServerBody
 from heymoa.infrastructure.server.schemas.wire import TsidWire
 
-__all__ = ["MeetingRelationBody", "RelationReferenceBody", "ReviewReferenceBody"]
+__all__ = ["MeetingRelationBody", "RelationReferenceBody"]
 
 
 class RelationReferenceBody(ServerBody):
@@ -19,16 +19,9 @@ class RelationReferenceBody(ServerBody):
     revision: Annotated[int, Field(strict=True, gt=0)]
 
 
-class ReviewReferenceBody(ServerBody):
-    model_config = ConfigDict(extra="forbid")
-    type: Literal["REVIEW"]
-    item_id: TsidWire
-    revision: Annotated[int, Field(strict=True, gt=0)]
-
-
 class MeetingRelationBody(ServerBody):
-    source: RelationReferenceBody | ReviewReferenceBody
-    target: RelationReferenceBody | ReviewReferenceBody
+    source: RelationReferenceBody
+    target: RelationReferenceBody
     # 종류의 의미는 AI가 소유합니다. 소비자는 미등록 이름도 같은 형식으로 보존합니다.
     kind: Annotated[str, Field(strict=True, pattern=r"^[A-Z][A-Z0-9_]*$")]
     definition_version: Annotated[int, Field(strict=True, gt=0)]
@@ -51,9 +44,5 @@ class MeetingRelationBody(ServerBody):
         )
 
 
-def _reference(reference: AnalysisReference) -> RelationReferenceBody | ReviewReferenceBody:
-    if isinstance(reference, ReviewReference):
-        return ReviewReferenceBody(
-            type="REVIEW", item_id=str(reference.id), revision=reference.revision
-        )
+def _reference(reference: ProposalReference) -> RelationReferenceBody:
     return RelationReferenceBody(proposal_id=str(reference.id), revision=reference.revision)

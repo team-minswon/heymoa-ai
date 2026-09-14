@@ -46,7 +46,6 @@ def test_프로젝트_관계는_끝낼_표시와_도착_근거를_싣습니다()
         "이전 결정을 뒤집었습니다",
         None,
         (Tsid(10),),
-        (Tsid(11),),
     )
     assert _wire(RelationResult((), (), project_relations=(relation,)))["projectRelations"] == [
         {
@@ -60,7 +59,6 @@ def test_프로젝트_관계는_끝낼_표시와_도착_근거를_싣습니다()
             "reason": "이전 결정을 뒤집었습니다",
             "conditions": None,
             "citations": [str(Tsid(10))],
-            "approvedEvidence": [str(Tsid(11))],
         }
     ]
 

@@ -53,3 +53,8 @@ project_candidates:
   index_embedding_batch: 64
 # 할 일 인용 발화 앞뒤로 함께 싣는 발화 수입니다. 한계선이고 담당·기한 골든 셋으로 조입니다.
 assignment_window: 3
+# 요청의 종료 경계까지 AI 진행 기록이 따라오기를 기다리는 상한과 간격입니다. lane 이 막혔을 때 끝내는 안전장치이고,
+# 실시간 lane 은 종료 경계를 알면 폴링 1초와 cycle 상한 8초 안에 남은 발화를 보냅니다.
+readiness_wait:
+  timeout_seconds: 30
+  interval_seconds: 1

@@ -1,9 +1,13 @@
+import asyncio
 import logging
+import time
+from collections.abc import Awaitable, Callable
 
 from heymoa.application.dto.meeting_analysis.input import AppliedRange, MeetingInput
 from heymoa.application.dto.meeting_analysis.progress import AnalysisProgress
 from heymoa.application.dto.meeting_analysis.result import RegionFailure
 from heymoa.application.interfaces.meeting_analysis import MeetingAnalysisProgress
+from heymoa.application.policies.meeting_analysis import ReadinessWaitPolicy
 from heymoa.domain.value_objects.live_dispatch import ApplyStatus, AttemptStatus, LaneStatus
 
 __all__ = ["MeetingReadinessCheck", "assess_readiness"]
@@ -12,13 +16,36 @@ logger = logging.getLogger(__name__)
 
 
 class MeetingReadinessCheck:
-    def __init__(self, progress: MeetingAnalysisProgress) -> None:
+    def __init__(
+        self,
+        progress: MeetingAnalysisProgress,
+        wait: ReadinessWaitPolicy,
+        *,
+        sleep: Callable[[float], Awaitable[None]] = asyncio.sleep,
+        monotonic: Callable[[], float] = time.monotonic,
+    ) -> None:
         self._progress = progress
+        self._wait = wait
+        self._sleep = sleep
+        self._monotonic = monotonic
 
     async def find_failure(self, inputs: MeetingInput) -> RegionFailure | None:
-        """모델 호출 전 준비를 확인합니다. None은 준비 성공이고, 취소는 전파합니다."""
+        """모델 호출 전 준비를 확인합니다. None은 준비 성공이고, 취소는 전파합니다.
+
+        AI 진행 기록이 요청의 종료 경계를 아직 못 따라왔으면(NOT_READY) 상한까지 다시 봅니다. 목표는 요청에
+        실린 최종 경계이고 상한은 lane 이 막혔을 때 끝내는 안전장치입니다. 요청의 원본 사실은 기다려도 바뀌지
+        않으므로 다른 실패는 바로 돌려줍니다.
+        """
         if failure := _source_failure(inputs):
             return failure
+        deadline = self._monotonic() + self._wait.timeout_seconds
+        while True:
+            failure = await self._assess(inputs)
+            if failure is None or failure.code != "NOT_READY" or self._monotonic() >= deadline:
+                return failure
+            await self._sleep(self._wait.interval_seconds)
+
+    async def _assess(self, inputs: MeetingInput) -> RegionFailure | None:
         try:
             history = await self._progress.load_progress(inputs.note_id)
         except Exception as error:
@@ -51,9 +78,7 @@ def _source_failure(inputs: MeetingInput) -> RegionFailure | None:
             "NEW_SOURCE_REQUIRED", "원본과 반영 사실을 완전하고 일관되게 다시 읽어야 합니다."
         )
     if not read.meeting_ended or read.boundary_sequence is None:
-        return RegionFailure(
-            "NOT_READY", "회의 종료 경계 또는 화자 처리가 아직 준비되지 않았습니다."
-        )
+        return RegionFailure("NOT_READY", "회의 종료 경계가 아직 준비되지 않았습니다.")
     if len(inputs.utterances) != read.boundary_sequence or any(
         item.sequence != index for index, item in enumerate(inputs.utterances, 1)
     ):
@@ -72,7 +97,12 @@ def _source_failure(inputs: MeetingInput) -> RegionFailure | None:
 def _speaker_failure(inputs: MeetingInput) -> RegionFailure | None:
     read = inputs.read
     if not read.speakers_processed:
-        return RegionFailure("NOT_READY", "화자 처리가 아직 준비되지 않았습니다.")
+        # 화자 분리 잡이 없거나 실패한 회의는 화자 정보 없이 분석합니다. 서버는 기다릴 화자 분리가 있으면 요청하지 않습니다
+        if read.speaker_source_segment_ids is not None:
+            return RegionFailure(
+                "NEW_SOURCE_REQUIRED", "화자 처리를 하지 않았는데 처리 대상 발화가 있습니다."
+            )
+        return None
     if (
         read.transcript_revision is not None
         and read.speaker_source_revision is not None
@@ -100,7 +130,11 @@ def _progress_failure(inputs: MeetingInput, history: AnalysisProgress) -> Region
         return RegionFailure("NOT_READY", "AI 소비 진행이 아직 없습니다.")
     if progress.note_id != inputs.note_id:
         return RegionFailure("PROGRESS_READ_FAILED", "요청과 다른 회의의 진행 이력입니다.")
-    if progress.boundary_sequence != boundary or progress.watermark_sequence != boundary:
+    # AI 가 종료 경계를 아직 기록하지 않았을 뿐이면 요청의 최종 경계를 믿고 소비가 거기 닿았는지만 봅니다
+    if progress.watermark_sequence != boundary or progress.boundary_sequence not in (
+        None,
+        boundary,
+    ):
         return RegionFailure("NOT_READY", "AI 소비 진행과 입력의 종료 경계가 일치하지 않습니다.")
     if progress.lane_status is not LaneStatus.ACTIVE:
         return RegionFailure("NOT_READY", "AI 소비가 차단되어 있습니다.")

@@ -39,7 +39,6 @@ class MeetingRunRecord(Base):
     input_version: Mapped[str] = mapped_column(String)
     requested: Mapped[list[str]] = mapped_column(JSONB)
     callback_url: Mapped[str] = mapped_column(String)
-    previous_run_id: Mapped[str | None] = mapped_column(String(13))
     snapshot: Mapped[bytes] = mapped_column(LargeBinary)
     status: Mapped[str] = mapped_column(String)
     owner: Mapped[str | None] = mapped_column(String(13))
@@ -60,7 +59,6 @@ class PgMeetingRuns(MeetingRuns):
                 input_version=job.input_version,
                 requested=sorted(job.requested),
                 callback_url=job.callback.url,
-                previous_run_id=str(job.previous_run_id) if job.previous_run_id else None,
                 snapshot=snapshot,
                 status=MeetingRunStatus.ACCEPTED.value,
                 owner=None,
@@ -144,7 +142,6 @@ def _decode(row: MeetingRunRecord) -> MeetingRun:
         row.input_version,
         frozenset(AnalysisRegion(value) for value in row.requested),
         row.callback_url,
-        parse_tsid(row.previous_run_id) if row.previous_run_id else None,
         row.snapshot,
         MeetingRunStatus(row.status),
         parse_tsid(row.owner) if row.owner else None,

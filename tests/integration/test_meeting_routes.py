@@ -81,9 +81,7 @@ async def test_202_후_ACK_실패는_같은_POST의_200과_보관_callback으로
     assert generation.calls == before
 
 
-async def test_프로세스_중단은_관계_성공을_보존하고_재생성과_연결됩니다(
-    setup: Any, payload: Any
-) -> None:
+async def test_프로세스_중단은_관계_성공을_보존합니다(setup: Any, payload: Any) -> None:
     client, generation, callbacks, ack = setup
     generation.crash = True
     accepted = await client.post(URL, json=payload)
@@ -94,25 +92,6 @@ async def test_프로세스_중단은_관계_성공을_보존하고_재생성과
     assert [r["status"] for r in body["regions"]] == ["SUCCEEDED", "FAILED"]
     assert body["regions"][1]["error"]["code"] == "EXECUTION_INTERRUPTED"
     assert len(generation.calls) == 2 and len(callbacks) == 1
-    generation.crash = False
-    payload.update(
-        requestId=str(new_tsid()), previousRunId=body["runId"], requestedRegions=["EVALUATION"]
-    )
-    payload["callbackUrl"] = (
-        f"https://server.test/internal/v1/callbacks/meeting-analyses/{payload['requestId']}"
-    )
-    regenerated = await client.post(URL, json=payload)
-    assert regenerated.status_code == 202
-    latest = json.loads(callbacks[-1].content)
-    assert latest["previousRunId"] == body["runId"] and latest["runId"] != body["runId"]
-    assert latest["retainedResults"] == [
-        {
-            "region": "RELATIONS",
-            "runId": body["runId"],
-            "resultVersion": body["regions"][0]["resultVersion"],
-        }
-    ]
-    assert len(generation.calls) == 3
 
 
 @pytest.mark.parametrize("invalid", ["origin", "citation", "region", "path"])

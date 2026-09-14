@@ -18,7 +18,6 @@ from heymoa.application.dto.meeting_analysis.result import (
 )
 from heymoa.application.dto.meeting_analysis.run import (
     MeetingRun,
-    MeetingRunConflictError,
     MeetingRunStatus,
 )
 from heymoa.application.dto.meeting_analysis.summary import SummaryDrafts
@@ -279,75 +278,6 @@ async def test_누락_영역은_성공_빈_결과가_되지_않습니다(setup: 
     terminal = await service.execute(request_body)
     assert terminal.results[0].version == Tsid(902)
     assert terminal.results[1].failure.code == "EXECUTION_INTERRUPTED"
-
-
-async def test_연속_평가_재생성은_원래_관계_버전을_유지합니다(
-    setup: Any, request_body: Any
-) -> None:
-    service, runs, generation, notifier = setup
-    original = previous = await service.execute(request_body)
-    for _ in range(2):
-        retry = replace(
-            request_body,
-            request_id=new_tsid(),
-            previous_run_id=previous.run_id,
-            requested=frozenset({AnalysisRegion.EVALUATION}),
-        )
-        previous = await service.execute(retry)
-        assert previous.retained[0].run_id == original.run_id
-        assert previous.retained[0].version == Tsid(902)
-        assert len(previous.results) == 1
-    assert [r for _, r in generation.calls].count(AnalysisRegion.RELATIONS) == 1
-    assert await runs.load(original.run_id) == original
-
-
-@pytest.mark.parametrize("change", ["note", "project", "partial_input", "running", "missing"])
-async def test_재생성의_출처와_입력_범위를_검사합니다(
-    setup: Any, request_body: Any, change: str
-) -> None:
-    service, runs, generation, notifier = setup
-    previous = (
-        await service.accept(request_body)
-        if change == "running"
-        else await service.execute(request_body)
-    )
-    retry = replace(
-        request_body,
-        request_id=new_tsid(),
-        previous_run_id=previous.run_id,
-        requested=frozenset({AnalysisRegion.EVALUATION}),
-    )
-    if change in {"note", "project"}:
-        retry = replace(retry, inputs=replace(retry.inputs, **{f"{change}_id": Tsid(999)}))
-    elif change == "partial_input":
-        retry = replace(
-            retry,
-            inputs=replace(retry.inputs, read=replace(retry.inputs.read, transcript_revision=2)),
-        )
-    elif change == "missing":
-        retry = replace(retry, previous_run_id=new_tsid())
-    before = list(generation.calls)
-    with pytest.raises(MeetingRunConflictError):
-        await service.accept(retry)
-    assert generation.calls == before
-
-
-async def test_새_입력은_모든_영역을_생성하고_과거_성공을_재사용하지_않습니다(
-    setup: Any, request_body: Any
-) -> None:
-    service, runs, generation, notifier = setup
-    previous = await service.execute(request_body)
-    retry = replace(
-        request_body,
-        request_id=new_tsid(),
-        previous_run_id=previous.run_id,
-        inputs=replace(
-            request_body.inputs, read=replace(request_body.inputs.read, transcript_revision=2)
-        ),
-    )
-    current = await service.execute(retry)
-    assert current.run_id != previous.run_id and current.input_version != previous.input_version
-    assert current.retained == () and len(generation.calls) == 4
 
 
 @pytest.mark.parametrize("code", ["NOT_READY", "NEW_SOURCE_REQUIRED", "PROGRESS_READ_FAILED"])

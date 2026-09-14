@@ -51,7 +51,6 @@ def snapshot_job(job: ProjectAnalysisJob) -> bytes:
             "input_version": job.input_version,
             "purpose": request.purpose,
             "callback_url": request.callback.url,
-            "previous_run_id": request.previous_run_id,
         }
     )
 

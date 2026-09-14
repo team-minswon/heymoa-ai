@@ -26,7 +26,6 @@ class ProjectAnalysisCallback(ServerBody):
     note_id: TsidWire | None
     """계약에 남은 회의 칸입니다. 회의와 견주는 목적이 없어져 늘 비어 있습니다."""
     input_version: str = Field(min_length=1)
-    previous_run_id: TsidWire | None
     purpose: ProjectPurpose
     status: Literal["TERMINAL"]
     outcome: Literal["SUCCEEDED", "FAILED"]
@@ -54,7 +53,6 @@ class ProjectAnalysisCallback(ServerBody):
             project_id=str(run.project_id),
             note_id=None,
             input_version=run.input_version,
-            previous_run_id=str(run.previous_run_id) if run.previous_run_id is not None else None,
             purpose=run.purpose,
             status="TERMINAL",
             outcome="FAILED" if result.failure is not None else "SUCCEEDED",

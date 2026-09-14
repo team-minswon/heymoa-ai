@@ -15,7 +15,6 @@ __all__ = ["CreateProjectAnalysisRequest", "ProjectAnalysisResponse"]
 
 class CreateProjectAnalysisRequest(Wire):
     request_id: ProjectTsid
-    previous_run_id: ProjectTsid | None = None
     purpose: ProjectPurpose
     callback_url: AnyHttpUrl
     inputs: ProjectInputBody
@@ -44,7 +43,6 @@ class CreateProjectAnalysisRequest(Wire):
             self.purpose,
             self.inputs.to_input(),
             callback,
-            parse_tsid(self.previous_run_id) if self.previous_run_id is not None else None,
         )
 
 
@@ -59,7 +57,6 @@ class ProjectAnalysisResponse(Wire):
     project_id: ProjectTsid
     note_id: ProjectTsid | None
     input_version: str
-    previous_run_id: ProjectTsid | None
     purpose: ProjectPurpose
     status: ProjectRunStatus
     outcome: Literal["PENDING", "SUCCEEDED", "FAILED"]
@@ -75,7 +72,6 @@ class ProjectAnalysisResponse(Wire):
             project_id=str(run.project_id),
             note_id=None,
             input_version=run.input_version,
-            previous_run_id=str(run.previous_run_id) if run.previous_run_id is not None else None,
             purpose=run.purpose,
             status=run.status,
             outcome="PENDING"

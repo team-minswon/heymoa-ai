@@ -5,7 +5,7 @@ from hashlib import sha256
 from typing import Any
 
 from heymoa.application.dto.meeting_analysis.input import MeetingInput
-from heymoa.application.dto.meeting_analysis.job import MeetingAnalysisJob, RetainedRegion
+from heymoa.application.dto.meeting_analysis.job import MeetingAnalysisJob
 from heymoa.application.dto.meeting_analysis.result import (
     AnalysisRegion,
     EvaluationResult,
@@ -50,8 +50,6 @@ def snapshot_job(job: MeetingAnalysisJob) -> bytes:
             "input_version": job.input_version,
             "requested": sorted(job.requested),
             "callback_url": job.callback.url,
-            "previous_run_id": job.previous_run_id,
-            **({"retained": [asdict(item) for item in job.retained]} if job.retained else {}),
         }
     )
 
@@ -111,8 +109,6 @@ def input_version(inputs: MeetingInput) -> str:
 
 def _input_body(inputs: MeetingInput) -> dict[str, Any]:
     body = asdict(inputs)
-    if inputs.review is None:
-        del body["review"]
     if inputs.read.apply_order_known:
         del body["read"]["apply_order_known"]
     # 출처가 없는 기존 요청은 새 필드 도입 전 digest와 snapshot을 그대로 유지합니다.
@@ -121,17 +117,6 @@ def _input_body(inputs: MeetingInput) -> dict[str, Any]:
     return body
 
 
-def snapshot_references(snapshot: bytes) -> tuple[Tsid, Tsid, tuple[RetainedRegion, ...]]:
+def snapshot_references(snapshot: bytes) -> tuple[Tsid, Tsid]:
     value = json.loads(snapshot)
-    return (
-        parse_tsid(value["inputs"]["note_id"]),
-        parse_tsid(value["inputs"]["project_id"]),
-        tuple(
-            RetainedRegion(
-                AnalysisRegion(item["region"]),
-                parse_tsid(item["run_id"]),
-                parse_tsid(item["version"]),
-            )
-            for item in value.get("retained", [])
-        ),
-    )
+    return parse_tsid(value["inputs"]["note_id"]), parse_tsid(value["inputs"]["project_id"])

@@ -3,7 +3,6 @@ from dataclasses import replace
 import pytest
 
 from heymoa.application.dto.meeting_analysis.input import MeetingInput, ProposalReference
-from heymoa.application.dto.meeting_analysis.job import MeetingAnalysisJob
 from heymoa.application.dto.meeting_analysis.result import (
     AnalysisRegion,
     ContextDraft,
@@ -18,9 +17,7 @@ from heymoa.application.dto.meeting_analysis.result import (
     RelationDrafts,
     RelationResult,
 )
-from heymoa.application.dto.project_knowledge import KnowledgeReader
 from heymoa.application.identifiers.tsid import Tsid
-from heymoa.application.policies.callback import CallbackTarget
 from heymoa.application.services.meeting_references import (
     resolve_citations,
     resolve_label,
@@ -284,18 +281,4 @@ def test_평가의_없는_명제_근거를_성공으로_버리지_않습니다(m
     with pytest.raises(ValueError, match="명제 참조"):
         validate_evaluation(
             meeting, EvaluationResult((observation,), "전체 회의", "명확성을 확인합니다.")
-        )
-
-
-def test_재생성은_이전_실행과_같은_식별자를_쓰지_않습니다(meeting: MeetingInput) -> None:
-    with pytest.raises(ValueError, match="다른 식별자"):
-        MeetingAnalysisJob(
-            Tsid(500),
-            Tsid(501),
-            meeting,
-            "ai-input-version",
-            frozenset({AnalysisRegion.EVALUATION}),
-            CallbackTarget("https://server.example/callback", None),
-            KnowledgeReader(Tsid(1), Tsid(2)),
-            Tsid(501),
         )

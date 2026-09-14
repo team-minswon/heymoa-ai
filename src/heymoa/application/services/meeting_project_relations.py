@@ -9,7 +9,11 @@ from dataclasses import dataclass
 from datetime import date
 
 from heymoa.application.dto.assignee import MeetingAssignee
-from heymoa.application.dto.meeting_analysis.input import MeetingInput, MeetingProposal
+from heymoa.application.dto.meeting_analysis.input import (
+    MeetingInput,
+    MeetingProposal,
+    ProposalReference,
+)
 from heymoa.application.dto.meeting_analysis.project_relation import (
     FieldChange,
     MeetingProjectRelation,
@@ -19,7 +23,6 @@ from heymoa.application.dto.meeting_analysis.project_relation import (
     TaskChange,
     TaskChangeDraft,
 )
-from heymoa.application.dto.meeting_analysis.review import AnalysisReference, ReviewItem
 from heymoa.application.dto.project_analysis.input import ApprovedItem, ApprovedReference
 from heymoa.application.identifiers.ordinals import OrdinalTable
 from heymoa.application.services.meeting_assignments import resolve_assignee
@@ -29,7 +32,7 @@ from heymoa.domain.value_objects.proposal import ProposalKind
 
 __all__ = ["ProjectRelationScreening", "screen_project_relations"]
 
-type _Pair = tuple[AnalysisReference, ApprovedReference]
+type _Pair = tuple[ProposalReference, ApprovedReference]
 type _Judged[T] = tuple[T | None, tuple[str, ...]]
 """받을 값(없으면 버림)과 버리거나 줄인 사유입니다."""
 
@@ -71,7 +74,7 @@ class _Lookup:
     """초안의 라벨·번호를 되돌리는 표입니다. 선별 한 번에 한 번 만듭니다."""
 
     meeting: MeetingInput
-    current: dict[AnalysisReference, MeetingProposal | ReviewItem]
+    current: dict[ProposalReference, MeetingProposal]
     numbers: OrdinalTable[ApprovedReference]
     targets: dict[ApprovedReference, ApprovedItem]
 
@@ -84,9 +87,7 @@ class _Lookup:
             {item.reference: item for item in inputs.targets},
         )
 
-    def endpoints(
-        self, source: str, target: int
-    ) -> tuple[MeetingProposal | ReviewItem, ApprovedItem]:
+    def endpoints(self, source: str, target: int) -> tuple[MeetingProposal, ApprovedItem]:
         """출발 라벨과 도착 번호를 이번 입력의 명제·프로젝트 항목으로 되돌립니다.
 
         Raises:
@@ -126,7 +127,6 @@ def _judge_relation(
             draft.reason,
             draft.conditions if draft.conditions and draft.conditions.strip() else None,
             resolve_citations(lookup.meeting, draft.citations),
-            target.evidence,
         )
     except ValueError as error:
         return None, (str(error),)
@@ -227,10 +227,17 @@ def _status_change(relation: MeetingProjectRelation) -> TaskChange:
 def _assignee_change(
     meeting: MeetingInput, draft: TaskChangeDraft
 ) -> tuple[FieldChange[MeetingAssignee | None] | None, str | None]:
+    """담당 변경 한 칸입니다. 화자 정보가 없는 회의는 새 담당 지정을 빼고 비우기만 받습니다.
+
+    할 일 변경에는 후보 칸이 없어 확정 담당을 후보로 내릴 자리가 없습니다. 발화의 주인을 모르는 회의에서
+    틀린 담당이 박히는 것보다 바꾸지 않는 편이 낫습니다(`SpeakerState`).
+    """
     if draft.assignee is None:
         return None, None
     if draft.assignee.value is None:
         return FieldChange(None), None
+    if not meeting.read.speakers_processed:
+        return None, "화자 정보가 없어 담당 지정 변경을 두지 않았습니다"
     try:
         return FieldChange(resolve_assignee(meeting, draft.assignee.value)), None
     except ValueError as error:

@@ -13,7 +13,6 @@ from heymoa.infrastructure.server.schemas.base import ServerBody
 from heymoa.infrastructure.server.schemas.meeting_relation import (
     MeetingRelationBody,
     RelationReferenceBody,
-    ReviewReferenceBody,
 )
 from heymoa.infrastructure.server.schemas.project_results import ApprovedReferenceBody
 from heymoa.infrastructure.server.schemas.wire import TsidWire
@@ -24,12 +23,10 @@ __all__ = [
     "MeetingSummaryBody",
 ]
 
-type _Reference = RelationReferenceBody | ReviewReferenceBody
-
 
 class _ContextAdditionBody(ServerBody):
     model_config = ConfigDict(extra="forbid")
-    proposal: RelationReferenceBody | ReviewReferenceBody
+    proposal: RelationReferenceBody
     explanation: str = Field(min_length=1)
     citations: list[TsidWire]
     judgment: RelationJudgment
@@ -53,7 +50,7 @@ type _Assignee = _SpeakerAssigneeBody | _ParticipantAssigneeBody
 
 class _AssignmentBody(ServerBody):
     model_config = ConfigDict(extra="forbid")
-    proposal: _Reference
+    proposal: RelationReferenceBody
     assignee: _Assignee | None
     assignee_candidates: list[_Assignee]
     due: date | None
@@ -63,7 +60,7 @@ class _AssignmentBody(ServerBody):
 
 class _ProjectRelationBody(ServerBody):
     model_config = ConfigDict(extra="forbid")
-    source: _Reference
+    source: RelationReferenceBody
     target: ApprovedReferenceBody
     kind: Annotated[str, Field(strict=True, pattern=r"^[A-Z][A-Z0-9_]*$")]
     label: str = Field(min_length=1)
@@ -73,7 +70,6 @@ class _ProjectRelationBody(ServerBody):
     reason: str = Field(min_length=1)
     conditions: Annotated[str, Field(min_length=1)] | None
     citations: list[TsidWire]
-    approved_evidence: list[TsidWire]
 
 
 class _AssigneeChangeBody(ServerBody):
@@ -94,7 +90,7 @@ class _TaskChangeBody(ServerBody):
     """적지 않은 필드는 미변경이라 보내지 않습니다. 계약에서 세 필드는 null 을 받지 않습니다."""
 
     model_config = ConfigDict(extra="forbid")
-    proposal: _Reference
+    proposal: RelationReferenceBody
     target: ApprovedReferenceBody
     status: TaskStatus | SkipJsonSchema[None] = Field(default=None, exclude_if=_is_unchanged)
     assignee: _AssigneeChangeBody | SkipJsonSchema[None] = Field(
@@ -119,7 +115,7 @@ class _EvaluationObservationBody(ServerBody):
     axis: EvaluationAxis
     observation: str = Field(min_length=1)
     suggestion: str = Field(min_length=1)
-    proposals: list[RelationReferenceBody | ReviewReferenceBody]
+    proposals: list[RelationReferenceBody]
     citations: list[TsidWire]
 
 
@@ -133,7 +129,7 @@ class MeetingEvaluationBody(ServerBody):
 
 class _ClusterMemberBody(ServerBody):
     model_config = ConfigDict(extra="forbid")
-    proposal: _Reference
+    proposal: RelationReferenceBody
     kind: ProposalKind
     uncertain: bool
 
@@ -142,8 +138,8 @@ class _RelationKeyBody(ServerBody):
     """같은 실행의 관계 결과 안에서 관계 하나를 가리키는 삼중항입니다."""
 
     model_config = ConfigDict(extra="forbid")
-    source: _Reference
-    target: _Reference
+    source: RelationReferenceBody
+    target: RelationReferenceBody
     kind: Annotated[str, Field(strict=True, pattern=r"^[A-Z][A-Z0-9_]*$")]
 
 
@@ -158,11 +154,11 @@ class _ClusterSignalsBody(ServerBody):
 class _ClusterBody(ServerBody):
     model_config = ConfigDict(extra="forbid")
     ordinal: Annotated[int, Field(strict=True, gt=0)]
-    agenda: _Reference | None
-    center: _Reference | None
+    agenda: RelationReferenceBody | None
+    center: RelationReferenceBody | None
     members: list[_ClusterMemberBody]
     relations: list[_RelationKeyBody]
-    also: list[_Reference]
+    also: list[RelationReferenceBody]
     signals: _ClusterSignalsBody
 
 
@@ -176,21 +172,21 @@ class _ClusterSentenceBody(ServerBody):
 
 class _DecisionSlotBody(ServerBody):
     model_config = ConfigDict(extra="forbid")
-    proposal: _Reference
-    insights: list[_Reference]
+    proposal: RelationReferenceBody
+    insights: list[RelationReferenceBody]
 
 
 class _ActionSlotBody(ServerBody):
     model_config = ConfigDict(extra="forbid")
-    proposal: _Reference
-    progress: list[_Reference]
+    proposal: RelationReferenceBody
+    progress: list[RelationReferenceBody]
 
 
 class _IssueSlotBody(ServerBody):
     model_config = ConfigDict(extra="forbid")
-    proposal: _Reference
-    background: list[_Reference]
-    resolved_by: list[_Reference]
+    proposal: RelationReferenceBody
+    background: list[RelationReferenceBody]
+    resolved_by: list[RelationReferenceBody]
 
 
 class _ParagraphSlotsBody(ServerBody):
@@ -198,13 +194,13 @@ class _ParagraphSlotsBody(ServerBody):
     decisions: list[_DecisionSlotBody]
     actions: list[_ActionSlotBody]
     issues: list[_IssueSlotBody]
-    observations: list[_Reference]
+    observations: list[RelationReferenceBody]
 
 
 class _SummarySentenceBody(ServerBody):
     model_config = ConfigDict(extra="forbid")
     text: str = Field(min_length=1)
-    proposals: list[_Reference] = Field(min_length=1)
+    proposals: list[RelationReferenceBody] = Field(min_length=1)
     relations: list[_RelationKeyBody]
 
 
@@ -214,7 +210,7 @@ class _SummaryParagraphBody(ServerBody):
     topic: str = Field(min_length=1)
     slots: _ParagraphSlotsBody
     sentences: list[_SummarySentenceBody]
-    open: list[_Reference]
+    open: list[RelationReferenceBody]
 
 
 class MeetingSummaryBody(ServerBody):

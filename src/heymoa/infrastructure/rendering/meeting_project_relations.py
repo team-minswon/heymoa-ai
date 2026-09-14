@@ -9,9 +9,8 @@ import json
 from collections.abc import Sequence
 from typing import Any
 
-from heymoa.application.dto.meeting_analysis.input import MeetingProposal
+from heymoa.application.dto.meeting_analysis.input import MeetingProposal, ProposalReference
 from heymoa.application.dto.meeting_analysis.project_relation import ProjectRelationInput
-from heymoa.application.dto.meeting_analysis.review import ReviewItem
 from heymoa.application.services.meeting_references import proposal_tables
 from heymoa.domain.value_objects.project_relation import ProjectRelationKind
 from heymoa.infrastructure.rendering.meeting_transcript import (
@@ -31,7 +30,9 @@ def render_project_relation_input(inputs: ProjectRelationInput) -> str:
 
 def _content(inputs: ProjectRelationInput) -> dict[str, Any]:
     meeting = inputs.meeting
-    proposals = {item.reference: item for item in meeting.analysis_items}
+    proposals: dict[ProposalReference, MeetingProposal] = {
+        item.reference: item for item in meeting.proposals
+    }
     sources = [proposals[source.proposal] for source in inputs.sources]
     cited = {citation.segment_id for item in sources for citation in item.citations}
     return {
@@ -47,7 +48,7 @@ def _content(inputs: ProjectRelationInput) -> dict[str, Any]:
 
 
 def _render_sources(
-    inputs: ProjectRelationInput, sources: Sequence[MeetingProposal | ReviewItem]
+    inputs: ProjectRelationInput, sources: Sequence[MeetingProposal]
 ) -> list[dict[str, Any]]:
     """이번 회의 명제와 그 명제에 고른 후보 번호입니다. `sources` 는 `inputs.sources` 의 명제 순서입니다."""
     tables = proposal_tables(inputs.meeting)

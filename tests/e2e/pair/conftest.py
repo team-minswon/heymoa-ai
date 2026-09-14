@@ -9,9 +9,13 @@ snapshot 필드, channel vocabulary, 도구 인자, 자격 증명 실패가 전�
 skip 하면 이 검사가 통째로 사라진 것이 초록으로 보입니다.
 """
 
+import base64
+import hashlib
+import hmac
 import json
 import os
 import subprocess
+import time
 from collections.abc import Callable, Iterator
 from pathlib import Path
 from typing import Any
@@ -244,3 +248,171 @@ def say() -> Callable[[str], None]:
         )
 
     return emit
+
+
+@pytest.fixture(scope="session")
+def seed(pair: None) -> Callable[..., None]:
+    """`infra/seed-pair.sh` 를 `prefix` 로 가른 회의 하나에 부릅니다. 기본 회의는 `seeded`·`say` 가 씁니다."""
+
+    def run(prefix: str, *args: str) -> None:
+        subprocess.run(
+            [str(COMPOSE / "seed-pair.sh"), *args],
+            cwd=COMPOSE,
+            capture_output=True,
+            check=True,
+            env={**os.environ, "PAIR_PREFIX": prefix},
+        )
+
+    return run
+
+
+MEMBER = "0K9GVJT2C4B01"
+"""`seed-pair.sh init` 이 심는 회의 시작자입니다."""
+ACCESS_SECRET = b"access-token-jwt-secret-12345678901234567890-!@#$%^&*()"  # noqa: S105 — 서버 local 프로필의 더미입니다
+
+SERVER_REQUEST = """
+import json, urllib.error, urllib.request
+
+body = json.loads(r'''__BODY__''')
+req = urllib.request.Request(
+    "http://server:8080__PATH__",
+    data=None if body is None else json.dumps(body).encode(),
+    method="__METHOD__",
+    headers={"Content-Type": "application/json", "Cookie": "access_token=__TOKEN__"},
+)
+try:
+    response = urllib.request.urlopen(req, timeout=30)
+    print(response.status)
+    print(response.read().decode())
+except urllib.error.HTTPError as error:
+    print(error.code)
+    print(error.read().decode())
+"""
+
+
+@pytest.fixture(scope="session")
+def server_api(pair: None) -> Callable[..., tuple[int, Any]]:
+    """회의 시작자로 heymoa-server 의 공개 API 를 부릅니다. `ai` 컨테이너 안에서 서비스 이름으로 닿습니다."""
+
+    def call(method: str, path: str, body: dict[str, object] | None = None) -> tuple[int, Any]:
+        script = (
+            SERVER_REQUEST.replace("__PATH__", path)
+            .replace("__METHOD__", method)
+            .replace("__BODY__", json.dumps(body))
+            .replace("__TOKEN__", _access_token(MEMBER))
+        )
+        done = subprocess.run(
+            ["docker", "compose", "-f", COMPOSE_FILE, "exec", "-T", "ai", "python", "-"],
+            cwd=COMPOSE,
+            input=script,
+            capture_output=True,
+            text=True,
+            check=True,
+        )
+        status, *rest = done.stdout.splitlines()
+        text = "\n".join(rest).strip()
+        return int(status), json.loads(text) if text else None
+
+    return call
+
+
+def _access_token(user: str) -> str:
+    """서버가 쿠키로 받는 HS256 접근 토큰입니다. 로그인 흐름은 이 검사의 대상이 아닙니다."""
+
+    def encode(raw: bytes) -> bytes:
+        return base64.urlsafe_b64encode(raw).rstrip(b"=")
+
+    now = int(time.time())
+    claims = {"sub": user, "token_type": "access", "iat": now, "exp": now + 3600}
+    signing = (
+        encode(json.dumps({"alg": "HS256", "typ": "JWT"}).encode())
+        + b"."
+        + encode(json.dumps(claims).encode())
+    )
+    signature = hmac.new(ACCESS_SECRET, signing, hashlib.sha256).digest()
+    return (signing + b"." + encode(signature)).decode()
+
+
+APPROVED_MEETING = "0K9GVJT2M4"
+"""분석하고 확정까지 하는 회의입니다. 승인 지식 lane 도 이 확정이 만든 항목·관계를 읽습니다."""
+TASK_UTTERANCE = "배포 체크리스트는 제가 할게요"
+"""`init` 의 첫 발화가 결정을, 이것이 할 일을 만듭니다(가짜 모델의 `TASK_WORD`)."""
+SETTLED = ("REVIEWABLE", "ANALYSIS_FAILED", "CONFIRMED")
+
+
+def wait_until(read: Callable[[], str], done: Callable[[str], bool], *, seconds: int = 90) -> str:
+    deadline = time.monotonic() + seconds
+    seen = read()
+    while not done(seen) and time.monotonic() < deadline:
+        time.sleep(1)
+        seen = read()
+    return seen
+
+
+DIARIZATION_STEPS = {"SUCCEEDED": "diarize", "FAILED": "diarize-failed"}
+"""`seed-pair.sh` 의 화자 분리 단계입니다. None 은 잡을 안 만든 회의(pyannote 꺼짐·소리 없음)입니다."""
+
+
+@pytest.fixture(scope="session")
+def analyse(
+    seed: Callable[..., None],
+    ai_sql: Callable[[str], str],
+    server_api: Callable[..., tuple[int, Any]],
+) -> Callable[..., str]:
+    """`prefix` 의 회의를 발화 직후 곧바로 끝내고 분석이 멈출 때까지 기다립니다. 노트 id 를 돌려줍니다.
+
+    서버는 화자 분리가 없거나 성공했고 종료 경계까지 반영이 끝나면 스스로 한 번 요청합니다. 그래서 마지막
+    발화가 반영되기 전에 회의가 끝나는 경합을 모든 시나리오가 지납니다. 화자 분리가 실패한 회의는 서버가
+    요청하지 않아, 반영이 끝난 뒤 회의 시작자로 다시 요청합니다.
+    """
+
+    def run(prefix: str, diarization: str | None = "SUCCEEDED") -> str:
+        note = f"{prefix}N01"
+        seed(prefix, "init")
+        seed(prefix, "say", TASK_UTTERANCE)
+        seed(prefix, "meeting")
+        if diarization is not None:
+            seed(prefix, DIARIZATION_STEPS[diarization])
+        assert server_api("POST", f"/v1/notes/{note}/meeting-end")[0] == 204
+        if diarization == "FAILED":
+            consumed = (
+                "SELECT watermark_sequence = boundary_sequence FROM live_context_progress "
+                f"WHERE note_id='{note}'"
+            )
+            wait_until(lambda: ai_sql(consumed), lambda s: s == "t")
+            assert server_api("POST", f"/v1/notes/{note}/analyses")[0] == 202
+        wait_until(lambda: flow_status(server_api, note), lambda s: s in SETTLED)
+        return note
+
+    return run
+
+
+def flow_status(server_api: Callable[..., tuple[int, Any]], note: str) -> str:
+    status: str = server_api("GET", f"/v1/notes/{note}/analyses/flow")[1]["data"]["status"]
+    return status
+
+
+@pytest.fixture(scope="session")
+def analysed(analyse: Callable[[str], str]) -> str:
+    return analyse(APPROVED_MEETING)
+
+
+@pytest.fixture(scope="session")
+def approved(
+    analysed: str, server_sql: Callable[[str], str], server_api: Callable[..., tuple[int, Any]]
+) -> int:
+    """분석한 회의의 검토를 고치지 않고 확정합니다. 응답 상태를 돌려줍니다."""
+    review, revision = server_sql(
+        f"SELECT id, revision FROM meeting_reviews WHERE note_id='{analysed}'"
+    ).split("|")
+    status, _ = server_api(
+        "POST",
+        f"/v1/notes/{analysed}/approval",
+        {
+            "requestId": f"{APPROVED_MEETING}K01",
+            "reviewId": review,
+            "reviewRevision": int(revision),
+            "endNodeIds": [],
+        },
+    )
+    return status

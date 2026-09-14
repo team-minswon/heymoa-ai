@@ -7,6 +7,7 @@ import json
 from typing import Any
 
 from heymoa.application.dto.meeting_analysis.assignment import AssignmentInput
+from heymoa.application.dto.meeting_analysis.input import MeetingProposal, ProposalReference
 from heymoa.application.services.meeting_references import proposal_tables
 from heymoa.domain.value_objects.proposal import ProposalKind
 from heymoa.infrastructure.rendering.meeting_transcript import (
@@ -25,7 +26,9 @@ def render_assignment_input(inputs: AssignmentInput) -> str:
 def _assignment_content(inputs: AssignmentInput) -> dict[str, Any]:
     meeting = inputs.meeting
     actions = proposal_tables(meeting)[ProposalKind.ACTION_ITEM]
-    items = {item.reference: item for item in meeting.analysis_items}
+    items: dict[ProposalReference, MeetingProposal] = {
+        item.reference: item for item in meeting.proposals
+    }
     utterances = meeting.utterance_numbers()
     shown = {utterance for window in inputs.windows for utterance in window.utterances}
     return {

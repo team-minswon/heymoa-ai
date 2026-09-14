@@ -75,7 +75,7 @@ async def test_동시_접수는_첫_실행으로_수렴합니다(factory: Any, j
     assert results[0] == results[1]
 
 
-@pytest.mark.parametrize("change", ["input", "callback", "previous"])
+@pytest.mark.parametrize("change", ["input", "callback"])
 async def test_동일_요청의_다른_내용은_충돌입니다(
     factory: Any, job: ProjectAnalysisJob, change: str
 ) -> None:
@@ -89,10 +89,8 @@ async def test_동일_요청의_다른_내용은_충돌입니다(
                 request.inputs, project=replace(request.inputs.project, description="변경")
             ),
         )
-    elif change == "callback":
-        request = replace(request, callback=CallbackTarget("https://server.test/other", None))
     else:
-        request = replace(request, previous_run_id=new_tsid())
+        request = replace(request, callback=CallbackTarget("https://server.test/other", None))
     with pytest.raises(ProjectRunConflictError):
         await runs.accept(
             replace(job, request=request, input_version=input_version(request.inputs))
@@ -134,35 +132,6 @@ async def test_중단_실행은_같은_요청으로_재생성하지_않습니다
     assert await runs.accept(job) == terminal
     with pytest.raises(ProjectRunConflictError):
         await runs.start(job.run_id, new_tsid())
-
-
-@pytest.mark.parametrize("invalid", ["missing", "unfinished", "scope"])
-async def test_잘못된_이전_실행은_접수_전체를_롤백합니다(
-    factory: Any, job: ProjectAnalysisJob, invalid: str
-) -> None:
-    runs = PgProjectRuns(factory)
-    previous = await runs.accept(job)
-    if invalid == "scope":
-        await runs.start(previous.run_id, OWNER)
-        await runs.save_result(previous.run_id, OWNER, success())
-    request = replace(
-        job.request,
-        request_id=new_tsid(),
-        previous_run_id=new_tsid() if invalid == "missing" else previous.run_id,
-    )
-    if invalid == "scope":
-        request = replace(
-            request,
-            inputs=replace(
-                request.inputs, project=replace(request.inputs.project, project_id=new_tsid())
-            ),
-        )
-    next_job = replace(
-        job, request=request, run_id=new_tsid(), input_version=input_version(request.inputs)
-    )
-    with pytest.raises(ProjectRunConflictError):
-        await runs.accept(next_job)
-    assert await runs.load(next_job.run_id) is None
 
 
 async def test_보관_오류는_성공이나_종결로_바뀌지_않습니다(

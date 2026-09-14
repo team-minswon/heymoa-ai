@@ -14,9 +14,12 @@ from collections import Counter
 from collections.abc import Iterable
 from dataclasses import dataclass, replace
 
-from heymoa.application.dto.meeting_analysis.input import MeetingInput, MeetingProposal
+from heymoa.application.dto.meeting_analysis.input import (
+    MeetingInput,
+    MeetingProposal,
+    ProposalReference,
+)
 from heymoa.application.dto.meeting_analysis.result import MeetingRelation, RelationResult
-from heymoa.application.dto.meeting_analysis.review import AnalysisReference, ReviewItem
 from heymoa.application.identifiers.tsid import Tsid
 from heymoa.application.policies.meeting_analysis import RelationGraphPolicy
 from heymoa.application.services.meeting_references import DroppedRelation
@@ -33,9 +36,9 @@ _ROUND_TRIP = frozenset({MeetingRelationKind.BACKGROUND, MeetingRelationKind.RES
 class RelationGraph:
     result: RelationResult
     """우선순위로 정렬된 관계입니다. cycle 이나 상한으로 내린 것은 빠져 있습니다."""
-    round_trips: tuple[tuple[AnalysisReference, AnalysisReference], ...]
+    round_trips: tuple[tuple[ProposalReference, ProposalReference], ...]
     """서로를 배경·해결로 가리키는 (이슈, 결정) 쌍입니다. 정상이라 표시만 합니다."""
-    orphan_agendas: tuple[AnalysisReference, ...]
+    orphan_agendas: tuple[ProposalReference, ...]
     """아무 명제도 소속되지 않은 안건입니다. 요약이 "논의 없음" 으로 알 수 있게 남깁니다."""
     dropped: tuple[DroppedRelation, ...]
     """cycle 이나 차수 상한으로 내린 관계와 사유입니다."""
@@ -45,8 +48,8 @@ def build_relation_graph(
     inputs: MeetingInput, result: RelationResult, policy: RelationGraphPolicy | None
 ) -> RelationGraph:
     """관계를 정렬하고 cycle 을 내린 뒤 상한을 적용합니다. `policy` 가 없으면 상한은 두지 않습니다."""
-    proposals: dict[AnalysisReference, MeetingProposal | ReviewItem] = {
-        item.reference: item for item in inputs.analysis_items
+    proposals: dict[ProposalReference, MeetingProposal] = {
+        item.reference: item for item in inputs.proposals
     }
     sequences = {item.id: item.sequence for item in inputs.utterances}
 
@@ -118,7 +121,7 @@ def _cap_degrees(
         MeetingRelationKind.RESOLVES: ("도착", policy.max_resolvers),
         MeetingRelationKind.EXPLAINS: ("도착", policy.max_explanations),
     }
-    seen: Counter[tuple[MeetingRelationKind, AnalysisReference]] = Counter()
+    seen: Counter[tuple[MeetingRelationKind, ProposalReference]] = Counter()
     kept: list[MeetingRelation] = []
     capped: list[DroppedRelation] = []
     for relation in ranked:
@@ -142,7 +145,7 @@ def _cap_degrees(
 
 def _round_trips(
     relations: Iterable[MeetingRelation],
-) -> tuple[tuple[AnalysisReference, AnalysisReference], ...]:
+) -> tuple[tuple[ProposalReference, ProposalReference], ...]:
     background = {
         (r.source, r.target) for r in relations if r.kind is MeetingRelationKind.BACKGROUND
     }
@@ -154,9 +157,9 @@ def _round_trips(
 
 
 def _orphan_agendas(
-    proposals: dict[AnalysisReference, MeetingProposal | ReviewItem],
+    proposals: dict[ProposalReference, MeetingProposal],
     relations: Iterable[MeetingRelation],
-) -> tuple[AnalysisReference, ...]:
+) -> tuple[ProposalReference, ...]:
     members = {r.target for r in relations if r.kind is MeetingRelationKind.BELONGS_TO}
     return tuple(
         reference

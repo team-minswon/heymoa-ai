@@ -13,7 +13,6 @@ from heymoa.application.dto.meeting_analysis.project_relation import (
     ProjectRelationSource,
 )
 from heymoa.application.dto.meeting_analysis.report import TargetCollectionReport
-from heymoa.application.dto.meeting_analysis.review import ReviewItem
 from heymoa.application.dto.project_analysis.input import (
     ApprovedItem,
     ApprovedReference,
@@ -84,7 +83,7 @@ class ProjectCandidates:
         self,
         reader: KnowledgeReader,
         inputs: MeetingInput,
-        proposals: tuple[MeetingProposal | ReviewItem, ...],
+        proposals: tuple[MeetingProposal, ...],
         recollections: int,
         started: float,
     ) -> ProjectRelationInput | None:
@@ -127,7 +126,7 @@ class ProjectCandidates:
         self,
         reader: KnowledgeReader,
         inputs: MeetingInput,
-        proposals: tuple[MeetingProposal | ReviewItem, ...],
+        proposals: tuple[MeetingProposal, ...],
         version: int,
     ) -> tuple[ProjectRelationInput, TargetCollectionReport]:
         """승인 버전 하나로 후보를 고르고 넓혀, 모은 입력과 그 보고를 돌려줍니다.

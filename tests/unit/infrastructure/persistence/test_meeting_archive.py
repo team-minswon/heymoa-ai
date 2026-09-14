@@ -16,7 +16,6 @@ from heymoa.application.dto.meeting_analysis.result import (
     RegionSuccess,
     RelationResult,
 )
-from heymoa.application.dto.meeting_analysis.review import ReviewReference
 from heymoa.application.dto.meeting_analysis.summary import (
     ClusterMember,
     ClusterSentence,
@@ -41,7 +40,6 @@ from heymoa.infrastructure.persistence.meeting_archive import (
 from heymoa.infrastructure.server.schemas.meeting_relation import (
     MeetingRelationBody,
     RelationReferenceBody,
-    ReviewReferenceBody,
 )
 from heymoa.infrastructure.server.schemas.meeting_result_archive import parse_archived_result
 from heymoa.infrastructure.server.schemas.meeting_results import (
@@ -101,11 +99,11 @@ def test_버전_없는_기존_전송_본문도_그대로_재조회합니다() ->
 
 
 def summary() -> SummaryResult:
-    """안건 A(1) 뿌리에 결정 D(2)·인사이트 N(3), 검토 참조 하나를 also 로 가진 요약입니다."""
+    """안건 A(1) 뿌리에 결정 D(2)·인사이트 N(3)을 둔 요약입니다."""
     agenda, decision, insight = (
         ProposalReference(Tsid(1), 1),
         ProposalReference(Tsid(2), 1),
-        ReviewReference(Tsid(3), 2),
+        ProposalReference(Tsid(3), 2),
     )
     supports = RelationKey(insight, decision, MeetingRelationKind.SUPPORTS_DECISION)
     cluster = MeetingCluster(
@@ -148,9 +146,9 @@ def test_요약_보관은_같은_봉투이고_참조만_wire_모양으로_돌아
         body.paragraphs[0].slots.decisions[0].insights[0].model_dump(by_alias=True),
     ) == (
         RelationReferenceBody(proposal_id=str(Tsid(1)), revision=1),
-        ReviewReferenceBody(type="REVIEW", item_id=str(Tsid(3)), revision=2),
+        RelationReferenceBody(proposal_id=str(Tsid(3)), revision=2),
         "SUPPORTS_DECISION",
-        {"type": "REVIEW", "itemId": str(Tsid(3)), "revision": 2},
+        {"proposalId": str(Tsid(3)), "revision": 2},
     )
 
 
@@ -194,7 +192,7 @@ def test_요약_왕복은_보관_본문을_바꾸지_않습니다() -> None:
                         EvaluationAxis.DECISION_CLARITY,
                         "관찰",
                         "제안",
-                        (ReviewReference(Tsid(3), 1),),
+                        (ProposalReference(Tsid(3), 1),),
                         (Tsid(31),),
                     ),
                 ),
@@ -202,7 +200,7 @@ def test_요약_왕복은_보관_본문을_바꾸지_않습니다() -> None:
                 "기준",
                 None,
             ),
-            "3293932a51941ea3739ffc4f544dfbcdfd5135cf4fecaf9387c9d4cc74004132",
+            "83df07460dedd06eba88759d3adade3b417a85ad9c5f197c6a022f1636c42786",
         ),
     ],
     ids=["RELATIONS", "EVALUATION"],

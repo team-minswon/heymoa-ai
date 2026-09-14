@@ -21,7 +21,6 @@ def accepted() -> ProjectRun:
         ProjectPurpose.CONCEPT_SUMMARY,
         Tsid(3),
         "http://server/callback",
-        None,
         b"snapshot",
         ProjectRunStatus.ACCEPTED,
         None,
@@ -74,33 +73,6 @@ def test_잘못된_저장_상태를_정상_실행으로_복원하지_않습니�
             replace(accepted, status=ProjectRunStatus.TERMINAL, owner=Tsid(6))
         else:
             replace(accepted, owner=Tsid(6))
-
-
-@pytest.mark.parametrize("different", ["project", "unfinished"])
-def test_이전_실행은_같은_범위의_종결_실행만_허용합니다(
-    accepted: ProjectRun, different: str
-) -> None:
-    previous = accepted.start(Tsid(6)).record_result(Tsid(6), success())
-    request = replace(accepted, request_id=Tsid(8), run_id=Tsid(9), previous_run_id=previous.run_id)
-    if different == "project":
-        request = replace(request, project_id=Tsid(10))
-    else:
-        previous = accepted.start(Tsid(6))
-    with pytest.raises(ProjectRunConflictError):
-        request.require_previous(previous)
-
-
-def test_새_요청은_바뀐_입력으로_같은_목적을_재생성할_수_있습니다(accepted: ProjectRun) -> None:
-    previous = accepted.start(Tsid(6)).interrupt(Tsid(6))
-    request = replace(
-        accepted,
-        request_id=Tsid(8),
-        run_id=Tsid(9),
-        previous_run_id=previous.run_id,
-        input_version="input-2",
-        snapshot=b"new snapshot",
-    )
-    request.require_previous(previous)
 
 
 def test_동일_요청의_바뀐_본문은_충돌입니다(accepted: ProjectRun) -> None:

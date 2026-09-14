@@ -7,6 +7,7 @@ from heymoa.application.dto.live.dispatch import LiveProgress
 from heymoa.application.dto.meeting_analysis.input import AppliedRange, MeetingInput
 from heymoa.application.dto.meeting_analysis.progress import AnalysisAttempt, AnalysisProgress
 from heymoa.application.identifiers.tsid import Tsid
+from heymoa.application.policies.meeting_analysis import ReadinessWaitPolicy
 from heymoa.application.services.meeting_readiness import MeetingReadinessCheck, assess_readiness
 from heymoa.domain.value_objects.live_dispatch import ApplyStatus, AttemptStatus, LaneStatus
 
@@ -48,12 +49,28 @@ def test_소비_미해결과_포기를_성공으로_바꾸지_않습니다(
     assert assess_readiness(meeting, changed) is not None
 
 
+def test_화자_처리를_안_한_회의는_화자_정보_없이_준비됩니다(
+    meeting: MeetingInput, history: AnalysisProgress
+) -> None:
+    """화자 분리 잡이 없거나 실패한 회의입니다. 서버는 기다릴 화자 분리가 있으면 요청하지 않습니다."""
+    read = replace(meeting.read, speakers_processed=False, speaker_source_segment_ids=None)
+    assert assess_readiness(replace(meeting, read=read), history) is None
+
+
+def test_화자_처리를_안_했는데_처리_대상이_있으면_새_원본이_필요합니다(
+    meeting: MeetingInput, history: AnalysisProgress
+) -> None:
+    ids = tuple(item.id for item in meeting.utterances)
+    read = replace(meeting.read, speakers_processed=False, speaker_source_segment_ids=ids)
+    failure = assess_readiness(replace(meeting, read=read), history)
+    assert failure is not None and failure.code == "NEW_SOURCE_REQUIRED"
+
+
 @pytest.mark.parametrize(
     "change",
     [
         "incomplete",
         "inconsistent",
-        "speakers",
         "boundary",
         "ended",
         "transcript",
@@ -198,6 +215,14 @@ def test_정상_빈_회의는_이전_시도가_없어도_준비됩니다(meeting
     assert assess_readiness(empty, AnalysisProgress(None, ())) is None
 
 
+def test_AI가_종료_경계를_아직_기록하지_않았어도_소비가_경계에_닿았으면_준비됩니다(
+    meeting: MeetingInput, history: AnalysisProgress
+) -> None:
+    """회의 종료 직후의 요청입니다. 요청의 경계는 최종값이라 AI 진행 기록이 늦은 것만으로 막지 않습니다."""
+    lagging = replace(history, progress=LiveProgress(meeting.note_id, 4, None))
+    assert assess_readiness(meeting, lagging) is None
+
+
 class FailingProgress:
     def __init__(self, failure: BaseException) -> None:
         self.failure = failure
@@ -206,13 +231,79 @@ class FailingProgress:
         raise self.failure
 
 
+NO_WAIT = ReadinessWaitPolicy(timeout_seconds=0, interval_seconds=1)
+
+
 async def test_진행_조회_실패가_정상_빈_회의로_바뀌지_않습니다(meeting: MeetingInput) -> None:
-    failure = await MeetingReadinessCheck(FailingProgress(RuntimeError("DB failure"))).find_failure(
-        meeting
-    )
+    failure = await MeetingReadinessCheck(
+        FailingProgress(RuntimeError("DB failure")), NO_WAIT
+    ).find_failure(meeting)
     assert failure is not None and failure.code == "PROGRESS_READ_FAILED"
 
 
 async def test_준비_조회_취소를_실패_결과로_삼키지_않습니다(meeting: MeetingInput) -> None:
     with pytest.raises(asyncio.CancelledError):
-        await MeetingReadinessCheck(FailingProgress(asyncio.CancelledError())).find_failure(meeting)
+        await MeetingReadinessCheck(
+            FailingProgress(asyncio.CancelledError()), NO_WAIT
+        ).find_failure(meeting)
+
+
+class ChangingProgress:
+    """부를 때마다 다음 진행을 돌려주고, 다 쓰면 마지막 것을 계속 돌려줍니다."""
+
+    def __init__(self, *histories: AnalysisProgress) -> None:
+        self.histories = histories
+        self.reads = 0
+
+    async def load_progress(self, note_id: Tsid) -> AnalysisProgress:
+        self.reads += 1
+        return self.histories[min(self.reads, len(self.histories)) - 1]
+
+
+class Clock:
+    """잠든 만큼만 시간이 흐르는 가짜 시계입니다."""
+
+    def __init__(self) -> None:
+        self.now = 0.0
+        self.sleeps: list[float] = []
+
+    def monotonic(self) -> float:
+        return self.now
+
+    async def sleep(self, seconds: float) -> None:
+        self.sleeps.append(seconds)
+        self.now += seconds
+
+
+def _waiting(progress: ChangingProgress, clock: Clock) -> MeetingReadinessCheck:
+    wait = ReadinessWaitPolicy(timeout_seconds=3, interval_seconds=1)
+    return MeetingReadinessCheck(progress, wait, sleep=clock.sleep, monotonic=clock.monotonic)
+
+
+async def test_AI_진행이_요청의_종료_경계를_따라오면_기다렸다가_준비됩니다(
+    meeting: MeetingInput, history: AnalysisProgress
+) -> None:
+    behind = replace(history, progress=LiveProgress(meeting.note_id, 3, None))
+    clock = Clock()
+    failure = await _waiting(ChangingProgress(behind, history), clock).find_failure(meeting)
+    assert (failure, clock.sleeps) == (None, [1])
+
+
+async def test_상한까지_따라오지_않으면_NOT_READY로_끝냅니다(
+    meeting: MeetingInput, history: AnalysisProgress
+) -> None:
+    behind = replace(history, progress=LiveProgress(meeting.note_id, 3, None))
+    clock = Clock()
+    failure = await _waiting(ChangingProgress(behind), clock).find_failure(meeting)
+    assert (failure is not None and failure.code, clock.sleeps) == ("NOT_READY", [1, 1, 1])
+
+
+async def test_요청의_원본_사실이_막는_실패는_기다리지_않습니다(
+    meeting: MeetingInput, history: AnalysisProgress
+) -> None:
+    """요청에 실린 반영 사실은 기다려도 바뀌지 않습니다. 새 원본은 서버가 다시 읽어야 합니다."""
+    partial = replace(meeting.read.applies[0], status=ApplyStatus.PARTIAL_RECORDED)
+    source = replace(meeting, read=replace(meeting.read, applies=(partial,)))
+    clock = Clock()
+    failure = await _waiting(ChangingProgress(history), clock).find_failure(source)
+    assert (failure is not None and failure.code, clock.sleeps) == ("NEW_SOURCE_REQUIRED", [])

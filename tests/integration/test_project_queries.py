@@ -26,7 +26,6 @@ async def test_만개_실행에서_식별자_조회는_기존_고유_인덱스�
             "input_version": run.input_version,
             "purpose": run.purpose.value,
             "callback_url": run.callback_url,
-            "previous_run_id": None,
             "snapshot": run.snapshot,
             "status": "ACCEPTED",
             "owner": None,
