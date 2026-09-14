@@ -27,16 +27,18 @@ from benchmarks.cassette.registry import CassetteRegistry
 from benchmarks.cassette.store import FileCassette, Mode
 from benchmarks.cassette.transport import Gateway, Touched, build_cassette_transport
 from benchmarks.correspondence import correspondence_of
-from benchmarks.datasets.card import load_card
+from benchmarks.datasets.card import DatasetCard, load_card
 from benchmarks.datasets.fingerprint import (
     body_check,
+    content_sha_of,
     dataset_fingerprint,
     load_index_rows,
     sample_split,
 )
-from benchmarks.experiment.adapters import ADAPTERS, CASE_LOADERS
+from benchmarks.experiment.adapters import ADAPTERS, CASE_LOADERS, CASE_SELECTORS
+from benchmarks.experiment.candidate_gate import case_ids_of
 from benchmarks.experiment.definition import Experiment
-from benchmarks.experiment.execution_ledger import ExecutionStatus
+from benchmarks.experiment.execution_ledger import AlreadyConsumedError, ExecutionStatus
 from benchmarks.experiment.manifest import (
     ExperimentRecord,
     call_site_settings,
@@ -54,6 +56,7 @@ from benchmarks.experiment.preflight import (
     Workspace,
     record_candidate_execution,
     require_ready,
+    reserve_candidate_holdout,
 )
 from benchmarks.experiment.recording import ExperimentFolder, folder_name, next_sequence
 from benchmarks.experiment.workflows.port import CaseSet, RunContext, WorkflowAdapter
@@ -109,20 +112,31 @@ async def run_experiment(
             reason="; ".join(error.problems),
         )
         raise
-    budget = _budget_of(experiment, workspace)
-    adapter = ADAPTERS[experiment.workflow]
-    loaded = _limit_cases(
-        CASE_LOADERS[experiment.workflow](experiment.dataset, workspace.datasets),
-        experiment.max_cases,
-    )
-    card = load_card(experiment.dataset, root=workspace.datasets)
-    index = load_index_rows(card, root=workspace.datasets)
-    fingerprint = dataset_fingerprint(card, index)
-    _require_baseline(experiment, workspace, archive, fingerprint)
-    case_ids = [case_id for case_id, _ in loaded.cases]
-    sequence = next_sequence(workspace.results)
-    directory = ExperimentFolder(workspace.results / folder_name(experiment, sequence, on))
-    directory.open(experiment)
+    try:
+        reserve_candidate_holdout(experiment, workspace)
+        budget = _budget_of(experiment, workspace)
+        adapter = ADAPTERS[experiment.workflow]
+        card = load_card(experiment.dataset, root=workspace.datasets)
+        index = load_index_rows(card, root=workspace.datasets)
+        loaded = _load_cases(experiment, workspace, card, index)
+        fingerprint = dataset_fingerprint(card, index)
+        _require_baseline(experiment, workspace, archive, fingerprint)
+        case_ids = [case_id for case_id, _ in loaded.cases]
+        sequence = next_sequence(workspace.results)
+        directory = ExperimentFolder(workspace.results / folder_name(experiment, sequence, on))
+        directory.open(experiment)
+    except AlreadyConsumedError:
+        # 예약 원장이 같은 잠금 구간에서 BLOCKED를 먼저 남겼습니다.
+        raise
+    except BaseException as error:
+        if experiment.candidate_bundle is not None:
+            record_candidate_execution(
+                experiment,
+                workspace,
+                ExecutionStatus.FAILED,
+                reason=f"{type(error).__name__}: {error}",
+            )
+        raise
 
     revision, dirty = code_revision(workspace.repo)
     declared = {
@@ -192,15 +206,43 @@ async def run_experiment(
         # 실험이 파일에서 똑같아 보입니다.
         _close_record(recording, budget)
         record.write(directory.folder)
+        status = ExecutionStatus.FINISHED if record.ok else ExecutionStatus.FAILED
         record_candidate_execution(
             experiment,
             workspace,
-            ExecutionStatus.FINISHED,
+            status,
             reason=record.stopped_by
             or ("실행 결과가 완결되지 않았습니다" if not record.ok else ""),
             run=directory.folder.name,
         )
     return Outcome(record, directory)
+
+
+def _load_cases(
+    experiment: Experiment,
+    workspace: Workspace,
+    card: DatasetCard,
+    index: dict[str, dict[str, Any]],
+) -> CaseSet[Any]:
+    """Candidate는 동결한 phase만 읽고 그 본문을 색인과 즉시 대조합니다."""
+    if experiment.candidate_bundle is None:
+        return _limit_cases(
+            CASE_LOADERS[experiment.workflow](experiment.dataset, workspace.datasets),
+            experiment.max_cases,
+        )
+    selected = case_ids_of(experiment, workspace.definitions)
+    loaded = CASE_SELECTORS[experiment.workflow](experiment.dataset, workspace.datasets, selected)
+    folder = workspace.datasets / "samples" / experiment.dataset
+    stale = [
+        case_id
+        for case_id in selected
+        if index.get(case_id, {}).get("content_sha") != content_sha_of(folder / f"{case_id}.json")
+    ]
+    if stale:
+        raise NotReadyError((f"선택한 candidate 본문이 동결 색인과 다릅니다: {', '.join(stale)}",))
+    if tuple(case_id for case_id, _ in loaded.cases) != selected:
+        raise NotReadyError(("candidate loader가 동결된 case 순서를 적용하지 않았습니다",))
+    return loaded
 
 
 def _require_baseline(

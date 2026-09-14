@@ -26,7 +26,7 @@ from benchmarks.datasets.loading import Origin, load_store_sessions, session_ori
 from benchmarks.datasets.validate import index_path
 from benchmarks.experiment.adapters import ADAPTERS
 from benchmarks.experiment.candidate_gate import problems_of as candidate_problems
-from benchmarks.experiment.candidate_gate import record_execution
+from benchmarks.experiment.candidate_gate import record_execution, reserve_holdout
 from benchmarks.experiment.definition import Experiment, Workflow
 from benchmarks.experiment.execution_ledger import ExecutionStatus
 from benchmarks.experiment.overrides import OverrideError, apply_overrides, prompt_file_problems
@@ -38,6 +38,7 @@ __all__ = [
     "Workspace",
     "problems_of",
     "record_candidate_execution",
+    "reserve_candidate_holdout",
     "require_ready",
 ]
 
@@ -100,8 +101,15 @@ def problems_of(
             실행이 같은 답을 냅니다. 없으면 배포 정책입니다.
         minimum_samples: 판정 기준의 `n_min` 이 넘어야 할 설정의 표본 하한입니다.
     """
+    policy = policies or load_policies()
     return (
-        *candidate_problems(experiment, workspace.definitions, workspace.execution_ledger),
+        *candidate_problems(
+            experiment,
+            workspace.definitions,
+            workspace.datasets,
+            workspace.execution_ledger,
+            policy,
+        ),
         *_sample_problems(experiment, minimum_samples),
         *_override_problems(experiment, policies),
         *_prompt_file_problems(experiment, workspace, policies),
@@ -131,6 +139,11 @@ def record_candidate_execution(
         reason=reason,
         run=run,
     )
+
+
+def reserve_candidate_holdout(experiment: Experiment, workspace: Workspace) -> bool:
+    """Candidate holdout의 단일 소비권을 첫 본문 접근 전에 잡습니다."""
+    return reserve_holdout(experiment, workspace.definitions, workspace.execution_ledger)
 
 
 def require_ready(
@@ -227,6 +240,9 @@ def _dataset_problems(experiment: Experiment, workspace: Workspace) -> tuple[str
         )
     if not index_path(card, root=workspace.datasets).is_file():
         problems.append(f"{experiment.dataset} 의 색인이 없습니다. 본문 지문을 색인에서 읽습니다")
+    elif experiment.candidate_bundle is not None:
+        # Candidate 본문은 holdout 예약 뒤 phase partition만 선택해 읽고 검증합니다.
+        pass
     elif origin is Origin.SAMPLES:
         rows = load_index_rows(card, root=workspace.datasets)
         if stale := find_stale_sample_cases(card, rows, root=workspace.datasets):

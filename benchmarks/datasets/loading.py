@@ -123,7 +123,9 @@ def session_origin(card: DatasetCard, *, root: Path) -> Origin | None:
     return None
 
 
-def load_sessions(card: DatasetCard, *, root: Path) -> SessionSet:
+def load_sessions(
+    card: DatasetCard, *, root: Path, case_ids: tuple[str, ...] | None = None
+) -> SessionSet:
     """본문에 세션이 있으면 본문을, 없으면 샘플을 읽습니다.
 
     Raises:
@@ -132,16 +134,27 @@ def load_sessions(card: DatasetCard, *, root: Path) -> SessionSet:
     """
     origin = session_origin(card, root=root)
     if origin is Origin.STORE:
+        if case_ids is not None:
+            raise ValueError("store dataset은 case별 선택 로딩을 지원하지 않습니다")
         return SessionSet(card, origin, load_store_sessions(root / "store" / card.name))
     if origin is Origin.SAMPLES:
-        return SessionSet(card, origin, tuple(_from_samples(root / "samples" / card.name)))
+        return SessionSet(
+            card, origin, tuple(_from_samples(root / "samples" / card.name, case_ids))
+        )
     raise FileNotFoundError(
         f"{card.name} 에 읽을 전사가 없습니다 — store 에 세션도, 샘플도 없습니다. 카드의 fetch 를 봅니다"
     )
 
 
-def _from_samples(folder: Path) -> Iterator[TranscriptSession]:
-    for path in sorted(folder.glob("*.json")):
+def _from_samples(
+    folder: Path, case_ids: tuple[str, ...] | None = None
+) -> Iterator[TranscriptSession]:
+    paths = (
+        tuple(folder / f"{case_id}.json" for case_id in case_ids)
+        if case_ids is not None
+        else tuple(sorted(folder.glob("*.json")))
+    )
+    for path in paths:
         yield TranscriptSession.model_validate_json(path.read_text(encoding="utf-8"))
 
 

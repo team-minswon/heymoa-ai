@@ -25,7 +25,6 @@ class ReviewStatus(StrEnum):
 
 class HoldoutAExposure(StrEnum):
     ENFORCE_SINGLE = "ENFORCE_SINGLE"
-    ALLOW_REUSE = "ALLOW_REUSE"
 
 
 class DesignReview(BaseModel):
@@ -53,6 +52,6 @@ def review_problems(bundle: CandidateBundle, review: DesignReview) -> tuple[str,
         problems.append("design review 뒤 candidate bundle hash가 바뀌었습니다")
     if review.status is not ReviewStatus.APPROVE:
         problems.append(f"design review가 APPROVE가 아닙니다: {review.status.value}")
-    elif review.holdout_a_exposure is None:
-        problems.append("design review가 holdout A 단일 노출 여부를 판정하지 않았습니다")
+    elif review.holdout_a_exposure is not HoldoutAExposure.ENFORCE_SINGLE:
+        problems.append("design review가 holdout A 단일 노출을 강제하지 않았습니다")
     return tuple(problems)

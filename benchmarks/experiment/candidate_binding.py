@@ -1,0 +1,147 @@
+"""Candidate bundle을 runner가 실제로 쓰는 값과 결속합니다."""
+
+import hashlib
+import json
+from pathlib import Path
+
+from benchmarks.cassette.store import Mode
+from benchmarks.datasets.card import DataClass, Format, load_card
+from benchmarks.datasets.fingerprint import dataset_fingerprint, load_index_rows
+from benchmarks.experiment.candidate_bundle import (
+    CandidateBundle,
+    ConditionBinding,
+    ExperimentPhase,
+    RuntimeBinding,
+)
+from benchmarks.experiment.definition import Condition, Experiment
+from benchmarks.experiment.overrides import apply_overrides, with_prompt_files
+from heymoa.application.policies.classification import ClassificationPolicy
+from heymoa.infrastructure.agent.live.model_io.output import build_output_schema
+from heymoa.infrastructure.policies.loading import Policies
+
+__all__ = ["candidate_case_ids", "problems_of", "runtime_binding_of"]
+
+
+def _sha(value: object) -> str:
+    canonical = json.dumps(value, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
+    return hashlib.sha256(canonical.encode()).hexdigest()
+
+
+def runtime_binding_of(
+    experiment: Experiment, definitions: Path, policies: Policies
+) -> RuntimeBinding:
+    """Runner가 적용할 condition·prompt·policy·model·schema의 실제 hash를 만듭니다."""
+    conditions = tuple(
+        _condition_binding(item, definitions, policies) for item in experiment.conditions
+    )
+    output_schema = _output_schema(policies)
+    values = {
+        "workflow": experiment.workflow.value,
+        "conditions": [item.model_dump(mode="json") for item in conditions],
+        "output_schema_sha256": _sha(output_schema),
+    }
+    return RuntimeBinding.model_validate(values | {"sha256": _sha(values)})
+
+
+def _condition_binding(
+    condition: Condition, definitions: Path, policies: Policies
+) -> ConditionBinding:
+    prompt_files = {
+        name: hashlib.sha256((definitions / path).read_bytes()).hexdigest()
+        for name, path in sorted(condition.prompts.items())
+    }
+    declaration = {
+        "name": condition.name,
+        "overrides": condition.overrides,
+        "prompt_files": prompt_files,
+    }
+    applied = apply_overrides(policies, with_prompt_files(condition, definitions))
+    prompt_name = applied.live.context.prompt
+    return ConditionBinding(
+        name=condition.name,
+        declaration_sha256=_sha(declaration),
+        live_policy_sha256=_sha(applied.live.model_dump(mode="json")),
+        model_spec_sha256=_sha(applied.live.context.model_dump(mode="json")),
+        prompt_hashes={
+            prompt_name: hashlib.sha256(applied.prompt_fallbacks[prompt_name].encode()).hexdigest()
+        },
+    )
+
+
+def _output_schema(policies: Policies) -> dict[str, object]:
+    policy = ClassificationPolicy(max_window_lines=policies.live.max_context_segments)
+    return build_output_schema(
+        policy.max_batch_lines,
+        policy.max_shortlist_items,
+        policy.max_deltas,
+        policy.max_window_lines,
+    )
+
+
+def candidate_case_ids(experiment: Experiment, bundle: CandidateBundle) -> tuple[str, ...]:
+    """정의의 max_cases가 아니라 동결된 phase partition에서 실제 case를 고릅니다."""
+    if experiment.phase is None or experiment.phase is ExperimentPhase.DESIGN_REVIEW:
+        return ()
+    return bundle.dataset.phases[experiment.phase]
+
+
+def problems_of(
+    experiment: Experiment,
+    bundle: CandidateBundle,
+    definitions: Path,
+    datasets: Path,
+    policies: Policies,
+) -> tuple[str, ...]:
+    """동결 dataset과 실제 runner binding이 지금 실행값과 같은지 확인합니다."""
+    problems = [*_dataset_problems(experiment, bundle, datasets)]
+    try:
+        actual = runtime_binding_of(experiment, definitions, policies)
+    except (KeyError, OSError, ValueError) as error:
+        problems.append(f"candidate runtime binding을 계산하지 못했습니다: {error}")
+    else:
+        problems.extend(_runtime_problems(bundle.runtime_binding, actual))
+    if experiment.experimental_lane in bundle.retrieval.required_lanes:
+        problems.append("live retrieval lane을 실행할 실제 index-backed adapter와 증거가 없습니다")
+    return tuple(problems)
+
+
+def _dataset_problems(experiment: Experiment, bundle: CandidateBundle, datasets: Path) -> list[str]:
+    try:
+        card = load_card(experiment.dataset, root=datasets)
+        rows = load_index_rows(card, root=datasets)
+    except (KeyError, OSError, ValueError) as error:
+        return [f"candidate dataset metadata를 읽지 못했습니다: {error}"]
+    expected = bundle.dataset
+    problems = []
+    if experiment.dataset != expected.name:
+        problems.append(f"candidate bundle이 잠근 dataset이 아닙니다: {experiment.dataset}")
+    if card.data_class is None and experiment.mode is not Mode.REPLAY:
+        problems.append("data_class가 분류되지 않은 dataset은 외부 provider로 보내지 않습니다")
+    elif card.data_class is DataClass.MEETING_BODY and experiment.mode is not Mode.REPLAY:
+        problems.append("실제 회의 본문은 외부 provider로 보내지 않습니다")
+    if card.data_class is not expected.data_class:
+        problems.append("dataset card의 data_class가 candidate bundle과 다릅니다")
+    if dataset_fingerprint(card, rows) != expected.fingerprint:
+        problems.append("dataset fingerprint가 candidate bundle의 동결값과 다릅니다")
+    if card.format is not Format.JSON:
+        problems.append("candidate partition을 선택적으로 읽는 JSON adapter가 아닌 dataset입니다")
+    selected = candidate_case_ids(experiment, bundle)
+    if missing := sorted(set(selected) - rows.keys()):
+        problems.append(f"candidate partition case가 index에 없습니다: {', '.join(missing)}")
+    if experiment.max_cases != len(selected):
+        phase = experiment.phase.value if experiment.phase is not None else "미지정 phase"
+        problems.append(f"{phase}는 동결된 case {len(selected)}건을 써야 합니다")
+    return problems
+
+
+def _runtime_problems(expected: RuntimeBinding, actual: RuntimeBinding) -> list[str]:
+    problems = []
+    if actual.workflow != expected.workflow:
+        problems.append(f"candidate workflow가 다릅니다: {actual.workflow} != {expected.workflow}")
+    if actual.conditions != expected.conditions:
+        problems.append("candidate prompt·model·policy override binding이 runner 적용값과 다릅니다")
+    if actual.output_schema_sha256 != expected.output_schema_sha256:
+        problems.append("candidate output schema가 runner 적용 schema와 다릅니다")
+    if actual.sha256 != expected.sha256:
+        problems.append("candidate runtime binding hash가 runner 적용값과 다릅니다")
+    return problems

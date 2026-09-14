@@ -6,7 +6,11 @@ from typing import Any
 
 from benchmarks.experiment.definition import Workflow
 from benchmarks.experiment.workflows.chat import ChatAdapter, load_chat_cases
-from benchmarks.experiment.workflows.live import LiveAdapter, load_transcript_sessions
+from benchmarks.experiment.workflows.live import (
+    LiveAdapter,
+    load_selected_transcript_sessions,
+    load_transcript_sessions,
+)
 from benchmarks.experiment.workflows.meeting import MeetingAdapter, load_meeting_cases
 from benchmarks.experiment.workflows.port import CaseSet, WorkflowAdapter
 from benchmarks.experiment.workflows.project import (
@@ -28,6 +32,10 @@ CASE_LOADERS: dict[Workflow, Callable[[str, Path], CaseSet[Any]]] = {
     Workflow.SUMMARY_LOSS: load_transcript_sessions,
     Workflow.PROJECT_RELATION: load_relation_case_set,
     Workflow.PROJECT_SUMMARY: load_summary_case_set,
+}
+
+CASE_SELECTORS: dict[Workflow, Callable[[str, Path, tuple[str, ...]], CaseSet[Any]]] = {
+    Workflow.LIVE: load_selected_transcript_sessions
 }
 """채점이 앞서 실행된 기록도 읽을 수 있도록 모든 workflow를 등록합니다."""
 

@@ -16,19 +16,66 @@ frozen_artifacts:
   - path: compiled-prompt.md
     sha256: "11b44df3c1be5d9b6739fa79c0c92b9d595100d1b210fe9d1a82991b1952bb0a"
   - path: candidate-contract.yaml
-    sha256: "e6c9c95c2ec5c5ae6a31a7dfe4535d2c210b7c2900a62130545c99f5375ec37f"
+    sha256: "c5000324843e8340bac1ab355927fac40481b2344045271268a8526da57b3440"
   - path: output-schema.json
     sha256: "50cd7b99f166c6e77a05bc5272d12f1b5970ee2328efd0738b0377ad59f1fc8e"
   - path: korean-rubric.yaml
     sha256: "59c590d6a1023a4de5dd9043059b26106d9eeaf60c4fb2398a87a420f7916ef3"
   - path: phase-plan.yaml
-    sha256: "e6f82c211d28bcd45a41a965d6055ad584f1eab826ff2e7112d40d6a4b90f274"
+    sha256: "3d95371c750da848fcde44df02d15f3a3938689fbe668f838fa5257202cc093d"
 smoke_sequence: [1, 2, 4]
 holdout:
-  a: threshold 조정과 power analysis에만 사용합니다.
+  a: 같은 bundle hash에서 단일 노출하며 실패·취소도 소비로 유지합니다.
   b: 최종 bundle hash를 잠근 뒤 후보 하나에 한 번만 사용합니다.
+  a_uses: 1
   b_uses: 1
-  a_single_exposure_review: holdout A도 같은 bundle hash에서 단일 노출·소진할지 독립 reviewer가 판정합니다.
+dataset:
+  name: synthetic-live-meetings-22
+  data_class: synthetic
+  fingerprint: "51e9ed1a432cb4fd8179236d2ee016fc559c104c135038fa60f177499d81888d"
+  groups:
+    smoke:
+      - syn-live-01-deploy-create
+      - syn-live-02-mediping-create
+      - syn-live-03-amend-deliverable
+      - syn-live-04-amend-condition
+    holdout_a:
+      - syn-live-05-correct-date
+      - syn-live-06-correct-owner
+      - syn-live-07-correct-metric
+      - syn-live-08-retract-without-replacement
+      - syn-live-09-selective-retract
+      - syn-live-10-resolve-fact
+      - syn-live-11-resolve-two-results
+      - syn-live-12-reaffirm-paraphrase
+      - syn-live-13-reaffirm-after-correction
+    holdout_b:
+      - syn-live-14-agenda-opening
+      - syn-live-15-agenda-window-edge
+      - syn-live-16-speakerless-all
+      - syn-live-17-speakerless-correction
+      - syn-live-18-long-context-correction
+      - syn-live-19-chitchat-scattered
+      - syn-live-20-cross-batch-completion
+      - syn-live-21-cross-batch-condition
+      - syn-live-22-dispute-to-agreement
+  phases:
+    smoke_1: [syn-live-01-deploy-create]
+    smoke_2: [syn-live-01-deploy-create, syn-live-02-mediping-create]
+    smoke_4: [syn-live-01-deploy-create, syn-live-02-mediping-create, syn-live-03-amend-deliverable, syn-live-04-amend-condition]
+    holdout_a: [syn-live-05-correct-date, syn-live-06-correct-owner, syn-live-07-correct-metric, syn-live-08-retract-without-replacement, syn-live-09-selective-retract, syn-live-10-resolve-fact, syn-live-11-resolve-two-results, syn-live-12-reaffirm-paraphrase, syn-live-13-reaffirm-after-correction]
+    holdout_b: [syn-live-14-agenda-opening, syn-live-15-agenda-window-edge, syn-live-16-speakerless-all, syn-live-17-speakerless-correction, syn-live-18-long-context-correction, syn-live-19-chitchat-scattered, syn-live-20-cross-batch-completion, syn-live-21-cross-batch-condition, syn-live-22-dispute-to-agreement]
+runtime_binding:
+  workflow: live
+  conditions:
+    - name: candidate
+      declaration_sha256: "661508068903cffde89dfcfc88a4d26b5086feffbfc136fd537c80a33744c1f0"
+      live_policy_sha256: "ccf75ce74b33a8c216e99d11a14a2d05f1c13ec79e409c0b7506760c8b8a9d4c"
+      model_spec_sha256: "fb39f1600d0548550b6986ccada63a15fc9a0f735e65c0b86cf9b4f7d4405d7c"
+      prompt_hashes:
+        live/context: "11b44df3c1be5d9b6739fa79c0c92b9d595100d1b210fe9d1a82991b1952bb0a"
+  output_schema_sha256: "df4cdec10c339ded60c534956e6bf320dabe3c19abe793a734de30adace667aa"
+  sha256: "2acad2fdd40e0ddd7f781c98062157cbe4a764faab42cd348561057733b7828f"
 rubrics:
   korean:
     metric: 사용자 노출 원생성 결과의 hard-negative 적격성 precision·recall, humanize-korean 전체 S1/S2, 의미·수치·날짜·고유명사·인용·내용 앵커 보존
@@ -63,7 +110,7 @@ hypotheses:
   - stale snapshot 기반 CREATE는 server가 판별하지 못하므로 compiler의 보수적 freshness gate가 필요합니다.
   - 사용자 노출 원생성에서 humanize-korean S1 0건과 S2 밀도 감소를 달성하며 후처리 없이 의미·수치·날짜·고유명사·인용·내용 앵커를 보존합니다.
 review_questions:
-  - holdout A도 holdout B처럼 같은 bundle hash에서 단일 노출·소진을 강제해야 합니까?
+  - holdout A/B가 같은 bundle hash에서 단일 노출되고 실패·취소도 소비로 유지됩니까?
   - snapshotKey와 cutoff token이 없는 계약에서 freshness를 입증하지 못한 CREATE를 compiler가 거절하는 정책이 충분합니까?
   - 동일 runId 재사용을 byte-identical prepared payload 복구에만 제한했습니까?
   - delta 하나의 실패가 run 전체를 거절하므로 apply 전 묶음 원자성을 완결했습니까?

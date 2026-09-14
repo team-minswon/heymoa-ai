@@ -8,11 +8,13 @@ from pathlib import Path
 import yaml
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
+from benchmarks.datasets.card import DataClass
+
 __all__ = [
     "CandidateBundle",
-    "DataClass",
     "ExperimentPhase",
     "HoldoutPart",
+    "runtime_binding_hash",
     "bundle_hash",
     "bundle_problems",
     "load_bundle",
@@ -34,12 +36,6 @@ class HoldoutPart(StrEnum):
     B = "b"
 
 
-class DataClass(StrEnum):
-    SYNTHETIC = "synthetic"
-    DEIDENTIFIED = "deidentified"
-    MEETING_BODY = "meeting_body"
-
-
 class FrozenArtifact(BaseModel):
     model_config = ConfigDict(frozen=True, extra="forbid")
 
@@ -52,8 +48,67 @@ class HoldoutPolicy(BaseModel):
 
     a: str = Field(min_length=1)
     b: str = Field(min_length=1)
+    a_uses: int = Field(ge=1, le=1)
     b_uses: int = Field(ge=1, le=1)
-    a_single_exposure_review: str = Field(min_length=1)
+
+
+class DatasetBinding(BaseModel):
+    """결과를 보기 전에 잠근 데이터 지문과 phase별 case입니다."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    name: str = Field(min_length=1)
+    data_class: DataClass
+    fingerprint: str = Field(pattern=r"^[0-9a-f]{64}$")
+    groups: dict[str, tuple[str, ...]]
+    phases: dict[ExperimentPhase, tuple[str, ...]]
+
+    @model_validator(mode="after")
+    def require_partition(self) -> "DatasetBinding":
+        required_groups = {"smoke", "holdout_a", "holdout_b"}
+        required_phases = set(ExperimentPhase) - {ExperimentPhase.DESIGN_REVIEW}
+        if set(self.groups) != required_groups:
+            raise ValueError("dataset groups는 smoke, holdout_a, holdout_b여야 합니다")
+        if set(self.phases) != required_phases:
+            raise ValueError("dataset phases는 smoke 1·2·4와 holdout A·B여야 합니다")
+        group_sets = [set(self.groups[name]) for name in sorted(self.groups)]
+        if sum(map(len, group_sets)) != len(set().union(*group_sets)):
+            raise ValueError("dataset group의 case가 겹칩니다")
+        if tuple(self.phases[ExperimentPhase.SMOKE_4]) != self.groups["smoke"]:
+            raise ValueError("smoke_4는 smoke group 전체여야 합니다")
+        if self.phases[ExperimentPhase.SMOKE_1] != self.groups["smoke"][:1]:
+            raise ValueError("smoke_1은 smoke group의 첫 case여야 합니다")
+        if self.phases[ExperimentPhase.SMOKE_2] != self.groups["smoke"][:2]:
+            raise ValueError("smoke_2는 smoke group의 첫 두 case여야 합니다")
+        for part in ("holdout_a", "holdout_b"):
+            if tuple(self.phases[ExperimentPhase(part)]) != self.groups[part]:
+                raise ValueError(f"{part} phase와 group이 다릅니다")
+        return self
+
+
+class ConditionBinding(BaseModel):
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    name: str = Field(min_length=1)
+    declaration_sha256: str = Field(pattern=r"^[0-9a-f]{64}$")
+    live_policy_sha256: str = Field(pattern=r"^[0-9a-f]{64}$")
+    model_spec_sha256: str = Field(pattern=r"^[0-9a-f]{64}$")
+    prompt_hashes: dict[str, str]
+
+
+class RuntimeBinding(BaseModel):
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    workflow: str = Field(pattern="^live$")
+    conditions: tuple[ConditionBinding, ...] = Field(min_length=1)
+    output_schema_sha256: str = Field(pattern=r"^[0-9a-f]{64}$")
+    sha256: str = Field(pattern=r"^[0-9a-f]{64}$")
+
+    @model_validator(mode="after")
+    def require_hash(self) -> "RuntimeBinding":
+        if self.sha256 != runtime_binding_hash(self):
+            raise ValueError("runtime binding hash가 내용과 다릅니다")
+        return self
 
 
 class Rubric(BaseModel):
@@ -84,6 +139,8 @@ class CandidateBundle(BaseModel):
     frozen_artifacts: tuple[FrozenArtifact, ...] = Field(min_length=1)
     smoke_sequence: tuple[int, ...]
     holdout: HoldoutPolicy
+    dataset: DatasetBinding
+    runtime_binding: RuntimeBinding
     rubrics: dict[str, Rubric]
     decision: str = Field(min_length=1)
     retrieval: RetrievalPlan
@@ -115,6 +172,13 @@ def bundle_hash(bundle: CandidateBundle) -> str:
     canonical = json.dumps(
         bundle.model_dump(mode="json"), ensure_ascii=False, sort_keys=True, separators=(",", ":")
     )
+    return hashlib.sha256(canonical.encode()).hexdigest()
+
+
+def runtime_binding_hash(binding: RuntimeBinding) -> str:
+    """자기 hash를 제외한 실제 runner binding의 SHA-256입니다."""
+    value = binding.model_dump(mode="json", exclude={"sha256"})
+    canonical = json.dumps(value, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
     return hashlib.sha256(canonical.encode()).hexdigest()
 
 

@@ -24,9 +24,9 @@ sequenceDiagram
 3. 동일 `runId`가 payload hash를 대조하지 않는 server 계약에서 동일 prepared payload 복구에만 재사용되는가
 4. delta 하나의 오류가 apply run 전체를 거절하므로 compiler가 묶음 원자성을 apply 전에 완결하는가
 5. retrieval lane, reserve, 실제 index 실행, 미선언 lane 차단이 명시됐는가
-6. holdout A도 같은 bundle hash에서 단일 노출·소진할지 `holdout_a_exposure`로 판정했는가
+6. holdout A/B를 같은 bundle hash에서 단일 노출·소진하고 STARTED 뒤 실패·취소도 소비로 유지하는가
 7. 실제 pair 검증이 tmpfs ephemeral compose에서만 가능하고 실제 회의 본문 외부 전송이 금지됐는가
 8. `humanize-korean` v2.0.1의 전체 S1/S2 분류를 원생성 결과에 적용하고, 후처리 은폐와 의미·수치·날짜·고유명사·인용·내용 앵커 변경을 hard failure로 두었는가
 
 결론은 `design-review.yaml`의 `status`를 `APPROVE` 또는 `REQUEST_CHANGES`로 바꾸고,
-`holdout_a_exposure`를 `ENFORCE_SINGLE` 또는 `ALLOW_REUSE`로 반드시 채웁니다.
+`holdout_a_exposure`는 `ENFORCE_SINGLE`만 허용됩니다.

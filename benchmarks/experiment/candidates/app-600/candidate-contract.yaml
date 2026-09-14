@@ -19,9 +19,10 @@ validator:
   envelope: retryable_model_failure
   items: isolated_rejection
   required_checks: [source, note_scope, cutoff, target_revision, citation, group_atomicity]
-  on_group_failure: reject_entire_run_before_apply
+  on_group_failure: reject_failed_action_group_and_keep_independent_groups
   on_all_relevance_lanes_failed: fail_cycle_without_apply
   prepared_payload:
+    validate_remaining_payload_as_one_atomic_bundle_before_apply: true
     validate_all_deltas_before_apply: true
     reuse_run_id: identical_payload_recovery_only
     payload_hash_checked_by_server: false

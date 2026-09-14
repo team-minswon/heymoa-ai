@@ -23,6 +23,16 @@ def load_transcript_sessions(dataset: str, root: Path) -> CaseSet[TranscriptSess
     )
 
 
+def load_selected_transcript_sessions(
+    dataset: str, root: Path, case_ids: tuple[str, ...]
+) -> CaseSet[TranscriptSession]:
+    """Candidate가 동결한 case만 읽어 smoke가 holdout 본문을 건드리지 않게 합니다."""
+    sessions = load_sessions(load_card(dataset, root=root), root=root, case_ids=case_ids)
+    return CaseSet(
+        sessions.origin.value, tuple((each.session_id, each) for each in sessions.sessions)
+    )
+
+
 class LiveAdapter:
     """회의를 배치로 잘라 분류하고 변경을 메모리 원장에 쌓습니다."""
 

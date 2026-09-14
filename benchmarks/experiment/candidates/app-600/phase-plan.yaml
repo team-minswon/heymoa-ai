@@ -15,7 +15,7 @@ sequence:
   - phase: holdout_a
     partition: a
     requires: [smoke_4_finished]
-    exposure_policy: reviewer_decides_single_or_reusable
+    exposure_policy: single_per_bundle_hash
   - phase: holdout_b
     partition: b
     requires: [holdout_a_finished, final_bundle_hash_locked]
@@ -35,4 +35,4 @@ decision_inputs:
   - mandatory_invariant_violations
 hypotheses:
   - smoke 표본 1→2→4는 구조·비용·지연 실패를 holdout 노출 전에 찾습니다.
-  - holdout A 단일 노출 강제의 편향 감소가 threshold 조정 반복의 효용보다 큰지는 reviewer 판정이 필요합니다.
+  - holdout A와 B는 STARTED 이후 실패·취소도 소진으로 유지해야 선택 편향을 막습니다.

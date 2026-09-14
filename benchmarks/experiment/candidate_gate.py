@@ -4,10 +4,10 @@ from pathlib import Path
 
 import yaml
 
-from benchmarks.cassette.store import Mode
+from benchmarks.experiment.candidate_binding import candidate_case_ids
+from benchmarks.experiment.candidate_binding import problems_of as binding_problems
 from benchmarks.experiment.candidate_bundle import (
     CandidateBundle,
-    DataClass,
     ExperimentPhase,
     HoldoutPart,
     bundle_hash,
@@ -15,33 +15,33 @@ from benchmarks.experiment.candidate_bundle import (
     load_bundle,
 )
 from benchmarks.experiment.definition import Experiment
-from benchmarks.experiment.design_review import (
-    DesignReview,
-    HoldoutAExposure,
-    load_review,
-    review_problems,
-)
+from benchmarks.experiment.design_review import load_review, review_problems
 from benchmarks.experiment.execution_ledger import ExecutionEntry, ExecutionLedger, ExecutionStatus
+from heymoa.infrastructure.policies.loading import Policies
 
-__all__ = ["problems_of", "record_execution"]
+__all__ = ["case_ids_of", "load_candidate", "problems_of", "record_execution", "reserve_holdout"]
 
 
 def problems_of(
-    experiment: Experiment, definitions: Path, ledger_path: Path | None
+    experiment: Experiment,
+    definitions: Path,
+    datasets: Path,
+    ledger_path: Path | None,
+    policies: Policies,
 ) -> tuple[str, ...]:
     """승인·phase·lane·holdout·artifact를 결과 폴더를 열기 전에 확인합니다."""
     if experiment.candidate_bundle is None:
         return ()
     try:
-        bundle_path = _inside(definitions, experiment.candidate_bundle)
+        bundle_path, bundle = load_candidate(experiment, definitions)
         review = load_review(_inside(definitions, experiment.design_review or ""))
-        bundle = load_bundle(bundle_path)
     except (OSError, ValueError, yaml.YAMLError) as error:
         return (f"candidate bundle 또는 design review를 읽지 못했습니다: {error}",)
     problems = [*bundle_problems(bundle, bundle_path.parent), *review_problems(bundle, review)]
     problems.extend(_execution_declaration_problems(experiment, bundle))
+    problems.extend(binding_problems(experiment, bundle, definitions, datasets, policies))
     try:
-        problems.extend(_phase_problems(experiment, bundle, review, ledger_path))
+        problems.extend(_phase_problems(experiment, bundle, ledger_path))
     except (OSError, ValueError) as error:
         problems.append(f"candidate execution ledger를 읽지 못했습니다: {error}")
     return tuple(problems)
@@ -55,22 +55,28 @@ def _inside(definitions: Path, relative: str) -> Path:
     return path
 
 
+def load_candidate(experiment: Experiment, definitions: Path) -> tuple[Path, CandidateBundle]:
+    """정의 폴더 안의 candidate bundle만 읽습니다."""
+    path = _inside(definitions, experiment.candidate_bundle or "")
+    return path, load_bundle(path)
+
+
+def case_ids_of(experiment: Experiment, definitions: Path) -> tuple[str, ...]:
+    """동결된 phase partition의 실제 case ID입니다."""
+    return candidate_case_ids(experiment, load_candidate(experiment, definitions)[1])
+
+
 def _execution_declaration_problems(experiment: Experiment, bundle: CandidateBundle) -> list[str]:
     lane = experiment.experimental_lane or ""
     problems = []
     if lane not in bundle.experimental_lanes:
         problems.append(f"candidate bundle에 선언하지 않은 lane입니다: {lane}")
-    if experiment.data_class is DataClass.MEETING_BODY and experiment.mode is not Mode.REPLAY:
-        problems.append("실제 회의 본문은 외부 provider로 보내지 않습니다")
-    if lane in bundle.retrieval.required_lanes and not experiment.retrieval_execution:
-        problems.append(f"retrieval lane은 실제 검색 실행을 선언해야 합니다: {lane}")
     return problems
 
 
 def _phase_problems(
     experiment: Experiment,
     bundle: CandidateBundle,
-    review: DesignReview,
     ledger_path: Path | None,
 ) -> list[str]:
     phase = experiment.phase
@@ -81,9 +87,10 @@ def _phase_problems(
     if ledger_path is None:
         return ["candidate 실행의 단일 execution ledger가 없습니다"]
     finished = _finished_phases(bundle, ledger_path)
+    consumed = _consumed_phases(bundle, ledger_path)
     return [
         *_sequence_problems(experiment, phase, finished),
-        *_holdout_problems(experiment, phase, review, finished),
+        *_holdout_problems(experiment, phase, consumed),
     ]
 
 
@@ -94,6 +101,22 @@ def _finished_phases(bundle: CandidateBundle, ledger_path: Path) -> set[str]:
             bundle.candidate_bundle, bundle_hash(bundle)
         )
         if entry.status == ExecutionStatus.FINISHED.value and not entry.reason
+    }
+
+
+def _consumed_phases(bundle: CandidateBundle, ledger_path: Path) -> set[str]:
+    consumed = {
+        ExecutionStatus.RESERVED.value,
+        ExecutionStatus.STARTED.value,
+        ExecutionStatus.FINISHED.value,
+        ExecutionStatus.FAILED.value,
+    }
+    return {
+        entry.phase
+        for entry in ExecutionLedger(ledger_path).entries(
+            bundle.candidate_bundle, bundle_hash(bundle)
+        )
+        if entry.status in consumed
     }
 
 
@@ -116,7 +139,7 @@ def _sequence_problems(
 
 
 def _holdout_problems(
-    experiment: Experiment, phase: ExperimentPhase, review: DesignReview, finished: set[str]
+    experiment: Experiment, phase: ExperimentPhase, consumed: set[str]
 ) -> list[str]:
     expected = {
         ExperimentPhase.HOLDOUT_A: HoldoutPart.A,
@@ -125,11 +148,8 @@ def _holdout_problems(
     problems = []
     if experiment.holdout is not expected:
         problems.append(f"{phase.value}의 holdout은 {expected.value}이어야 합니다")
-    single_a = review.holdout_a_exposure is HoldoutAExposure.ENFORCE_SINGLE
-    if phase is ExperimentPhase.HOLDOUT_A and single_a and phase.value in finished:
-        problems.append("review 판정에 따라 holdout A도 같은 bundle hash에서 한 번만 실행합니다")
-    if phase is ExperimentPhase.HOLDOUT_B and phase.value in finished:
-        problems.append("잠근 holdout B는 같은 bundle hash에서 한 번만 실행합니다")
+    if phase in {ExperimentPhase.HOLDOUT_A, ExperimentPhase.HOLDOUT_B} and phase.value in consumed:
+        problems.append(f"{phase.value}는 같은 bundle hash에서 이미 소진했습니다")
     return problems
 
 
@@ -147,9 +167,37 @@ def record_execution(
         return
     try:
         bundle = load_bundle(_inside(definitions, experiment.candidate_bundle))
-    except (OSError, ValueError, yaml.YAMLError):
+    except (OSError, ValueError, yaml.YAMLError) as error:
+        ExecutionLedger(ledger_path).append(
+            ExecutionEntry(
+                candidate_bundle=experiment.candidate_bundle,
+                bundle_hash="unresolved",
+                experiment=experiment.name,
+                lane=experiment.experimental_lane or "",
+                phase=experiment.phase.value if experiment.phase is not None else "",
+                holdout=experiment.holdout.value,
+                status=status.value,
+                reason=reason or f"bundle을 읽지 못했습니다: {error}",
+                run=run,
+            )
+        )
         return
     ExecutionLedger(ledger_path).append(_entry(experiment, bundle, status, reason, run))
+
+
+def reserve_holdout(experiment: Experiment, definitions: Path, ledger_path: Path | None) -> bool:
+    """holdout이면 본문 접근 전에 같은 hash의 단일 소비권을 잡습니다."""
+    if experiment.candidate_bundle is None or experiment.phase not in {
+        ExperimentPhase.HOLDOUT_A,
+        ExperimentPhase.HOLDOUT_B,
+    }:
+        return False
+    if ledger_path is None:
+        raise ValueError("candidate 실행의 단일 execution ledger가 없습니다")
+    bundle = load_candidate(experiment, definitions)[1]
+    entry = _entry(experiment, bundle, ExecutionStatus.RESERVED, "", "")
+    ExecutionLedger(ledger_path).reserve(entry)
+    return True
 
 
 def _entry(

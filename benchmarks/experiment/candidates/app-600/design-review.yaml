@@ -1,6 +1,14 @@
 candidate_bundle: app-600-live-proposition-retrieval
-bundle_hash: "4fb30cfab601887019d5176eb6de18f69ad7047f5cac40b3a26cd8099267b8d8"
-status: PENDING
+bundle_hash: "8e3956a6b22c07d2e214a8692174c2049cd6f4e3da25452ed2576db8e911feb6"
+status: REQUEST_CHANGES
 reviewer: independent-reviewer
-findings: []
-holdout_a_exposure: null
+findings:
+  - data_class 자기신고를 제거하고 dataset card 정본에서 분류하며 미분류·실제 회의 본문의 외부 전송을 차단해야 합니다.
+  - holdout A/B를 최초 본문 접근 전에 원자적으로 예약하고 실패·취소 뒤에도 소진을 유지해야 합니다.
+  - 승인 hash를 실제 workflow·prompt·schema·model·policy override와 결속하고 runner 적용값을 대조해야 합니다.
+  - dataset fingerprint와 case group·phase partition을 동결하고 smoke가 holdout 본문을 읽지 않게 해야 합니다.
+  - 실제 index-backed adapter와 실행 증거가 없는 retrieval lane은 자기신고와 무관하게 차단해야 합니다.
+  - 실패한 action group만 버리고 독립 정상 group을 유지한 뒤 남은 payload 전체를 apply 전에 검증해야 합니다.
+  - bundle artifact 변경 시 hash를 다시 계산하고 기존 승인을 무효화해야 합니다.
+  - 차단·실패 시도를 단일 원장에 남기고 holdout 예약 경쟁을 검증해야 합니다.
+holdout_a_exposure: ENFORCE_SINGLE

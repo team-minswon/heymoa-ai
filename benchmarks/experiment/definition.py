@@ -13,7 +13,7 @@ import yaml
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from benchmarks.cassette.store import Mode
-from benchmarks.experiment.candidate_bundle import DataClass, ExperimentPhase, HoldoutPart
+from benchmarks.experiment.candidate_bundle import ExperimentPhase, HoldoutPart
 
 __all__ = [
     "INITIAL_BANDS",
@@ -175,8 +175,6 @@ class Experiment(BaseModel):
     experimental_lane: str | None = Field(default=None, pattern=r"^[a-z0-9][a-z0-9._-]*$")
     phase: ExperimentPhase | None = None
     holdout: HoldoutPart = HoldoutPart.NONE
-    data_class: DataClass = DataClass.SYNTHETIC
-    retrieval_execution: bool = False
 
     @model_validator(mode="after")
     def require_unique_condition_names(self) -> "Experiment":
@@ -249,8 +247,8 @@ class Experiment(BaseModel):
     def require_complete_candidate_declaration(self) -> "Experiment":
         fields = (self.candidate_bundle, self.design_review, self.experimental_lane, self.phase)
         if not any(fields):
-            if self.holdout is not HoldoutPart.NONE or self.retrieval_execution:
-                raise ValueError("holdout과 retrieval_execution은 candidate bundle 실행에만 씁니다")
+            if self.holdout is not HoldoutPart.NONE:
+                raise ValueError("holdout은 candidate bundle 실행에만 씁니다")
             return self
         if not all(fields):
             raise ValueError(
