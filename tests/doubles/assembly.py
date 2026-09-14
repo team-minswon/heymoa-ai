@@ -18,9 +18,8 @@ from heymoa.application.services.chat_message import ChatMessageService
 from heymoa.application.services.knowledge_graph import GraphRetriever
 from heymoa.application.services.project_candidates import ProjectCandidates
 from heymoa.application.services.project_index_sync import ProjectIndexSync
-from heymoa.application.services.turn_context import TurnScopedContexts
 from heymoa.application.services.turn_runs import TurnRuns
-from heymoa.infrastructure.agent.chatbot.runner import LangGraphAgentRunner
+from heymoa.infrastructure.agent.chatbot.runner import build_chat_runner
 from heymoa.infrastructure.container.lanes import (
     build_analysis_running,
     build_meeting_analysis,
@@ -44,15 +43,12 @@ from heymoa.infrastructure.persistence.search import (
 from heymoa.infrastructure.persistence.turn_stream import ValkeyTurnStream
 from heymoa.infrastructure.policies.loading import load_policies
 from heymoa.infrastructure.server import INTERNAL_TOKEN_HEADER
-from heymoa.infrastructure.server.context_source import HttpContextSource
 from heymoa.infrastructure.server.knowledge_graph import HttpKnowledgeGraph
 from heymoa.infrastructure.server.project_knowledge import HttpProjectKnowledge
-from heymoa.infrastructure.tools import default_catalog
-from heymoa.infrastructure.tools.catalog import ToolDeps
 from heymoa.presentation.app import create_app
 from heymoa.presentation.schemas.events import entry_of
 from heymoa.presentation.services import Services
-from tests.factories.policies import POOL, RENDERING, transport
+from tests.factories.policies import POOL
 
 __all__ = [
     "SERVER_ORIGIN",
@@ -177,22 +173,16 @@ def _services(
     search = PgVectorSearch(sessions, vectors)
     store = PgTranscriptIndex(sessions, vectors)
     knowledge_index = PgProjectKnowledgeIndex(sessions, vectors, 64)
-    runner = LangGraphAgentRunner(
-        load_policies().chat,
+    runner = build_chat_runner(
+        load_policies(),
         models,
         prompts,
-        default_catalog(RENDERING),
-        ToolDeps(
-            search=search,
-            external=transport(external),
-            knowledge=HttpProjectKnowledge(client, TOKEN),
-            graph=GraphRetriever(
-                HttpKnowledgeGraph(client, TOKEN), load_policies().knowledge_graph
-            ),
-        ),
-        TurnScopedContexts(HttpContextSource(client, TOKEN)),
-        checkpointer,
-        list,
+        server=client,
+        token=TOKEN,
+        search=search,
+        provider=external,
+        checkpointer=checkpointer,
+        tracing=list,
     )
     analysis_running = build_analysis_running(
         engine, load_policies().database, capacity=POOL.capacity

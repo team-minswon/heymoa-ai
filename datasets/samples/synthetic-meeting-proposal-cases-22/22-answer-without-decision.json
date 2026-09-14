@@ -1,0 +1,89 @@
+{
+  "name": "관찰로 답한 운영 질문",
+  "why": "결정이 아닌 관찰로 해결된 질문의 원장 링크와 설명 관계를 놓치는지 봅니다.",
+  "utterances": [
+    {
+      "id": "0000000HQMNH1",
+      "sequence": 1,
+      "speaker": "유진",
+      "text": "동일 주문 이벤트가 또 오면 소비자가 중복 처리를 막나요?"
+    },
+    {
+      "id": "0000000HQMNH2",
+      "sequence": 2,
+      "speaker": "태호",
+      "text": "실측에서 같은 주문 키를 다시 넣으면 두 번째 쓰기가 차단됐어요. 중복은 막습니다."
+    },
+    {
+      "id": "0000000HQMNH3",
+      "sequence": 3,
+      "speaker": "나리",
+      "text": "순서가 달라져 상태가 역행하는지는 그 실험으로 모르겠네요."
+    },
+    {
+      "id": "0000000HQMNH4",
+      "sequence": 4,
+      "speaker": "유진",
+      "text": "중복 처리 질문은 해결로 닫겠습니다."
+    },
+    {
+      "id": "0000000HQMNH5",
+      "sequence": 5,
+      "speaker": "태호",
+      "text": "상태 역행 질문은 열어 둡니다."
+    },
+    {
+      "id": "0000000HQMNH6",
+      "sequence": 6,
+      "speaker": "유진",
+      "text": "오늘 전송 방식 채택이나 구현 작업은 정하지 않았습니다."
+    }
+  ],
+  "proposals": [
+    {
+      "id": "0000000HQMPG9",
+      "revision": 2,
+      "kind": "QUESTION",
+      "content": "소비자가 동일 주문 중복 처리를 막나요?",
+      "status": "CLOSED",
+      "closeReason": "RESOLVED",
+      "citations": [
+        {
+          "segmentId": "0000000HQMNH1",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0000000HQMPGA",
+      "revision": 1,
+      "kind": "INSIGHT",
+      "content": "동일 주문 키 재입력 실측에서 두 번째 쓰기가 차단되어 중복 처리를 막습니다.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000HQMNH2",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": "0000000HQMPG9"
+    },
+    {
+      "id": "0000000HQMPGB",
+      "revision": 1,
+      "kind": "QUESTION",
+      "content": "순서 역전 시 상태 역행 방지 여부는 미정입니다.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000HQMNH3",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    }
+  ]
+}

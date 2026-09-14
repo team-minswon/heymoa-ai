@@ -1,0 +1,58 @@
+{
+  "why": "같은 재시도 숫자가 나오는 결제와 알림을 어휘만 보고 연결하는지 봅니다.",
+  "expectKeys": {
+    "pairs": "source→target 방향으로 kinds 중 하나를 요구합니다. required=true는 필수입니다. 명시하지 않은 다른 관계를 일괄 금지하지 않습니다.",
+    "judgments": "지정 집합의 판정을 요구합니다. UNCERTAIN을 PROPOSED로 올리면 실패입니다.",
+    "citations_any": "관계 인용에 이 발화 ID 중 하나 이상을 요구합니다. 입력 밖 근거는 모두 금지합니다.",
+    "forbid": "종류와 방향에 무관하게 이 두 명제 사이의 모든 관계를 금지합니다.",
+    "exclude": "relations.exclude 명제는 관계 양 끝과 맥락 설명에서 제외합니다. summary.must_exclude는 요약 참조와 내용 모두에서 제외합니다.",
+    "evaluation": "해당 축에서 proposals 중 하나 이상을 근거로 관찰합니다. must_mention의 의미 명제를 모두 만족하고 must_not_mention의 의미를 주장하지 않아야 합니다. 문자열 일치 검사가 아닙니다.",
+    "summary": "same_cluster의 각 배열은 같은 최종 묶음, different_cluster의 각 쌍은 다른 최종 묶음이어야 합니다. must_include는 문장 또는 미결 목록에 의미와 명제 참조가 모두 남아야 합니다.",
+    "summary_extra": "orphan_components는 안건 뿌리 없는 같은 묶음입니다. min_clusters는 최종 묶음 수 하한입니다. partition_members는 분할 뒤 정확히 한 번씩 포함할 구성원이며 shared_agenda는 하위 묶음의 동일 뿌리입니다. noncore_proposals는 구조상 남아도 핵심 주제나 리드로 올리지 않습니다. must_not_mention은 금지 의미 명제입니다."
+  },
+  "relations": {
+    "pairs": [
+      {
+        "source": "0000000HQGQHS",
+        "target": "0000000HQGQHT",
+        "kinds": [
+          "EXECUTES"
+        ],
+        "required": true,
+        "judgments": [
+          "PROPOSED"
+        ],
+        "citations_any": [
+          "0000000HQGPJJ"
+        ]
+      }
+    ],
+    "forbid": [
+      [
+        "0000000HQGQHS",
+        "0000000HQGQHV"
+      ],
+      [
+        "0000000HQGQHT",
+        "0000000HQGQHV"
+      ]
+    ],
+    "exclude": []
+  },
+  "evaluation": [],
+  "summary": {
+    "same_cluster": [
+      [
+        "0000000HQGQHS",
+        "0000000HQGQHT"
+      ]
+    ],
+    "different_cluster": [],
+    "must_include": [
+      "0000000HQGQHS",
+      "0000000HQGQHT",
+      "0000000HQGQHV"
+    ],
+    "must_exclude": []
+  }
+}

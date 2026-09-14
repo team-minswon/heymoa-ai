@@ -1,0 +1,110 @@
+{
+  "name": "결론 없는 이벤트 검토",
+  "why": "대안 비교와 미결 질문을 채택 결정이나 실행 약속으로 바꾸는지 봅니다.",
+  "utterances": [
+    {
+      "id": "0000000HQJTY1",
+      "sequence": 1,
+      "speaker": "유진",
+      "text": "오늘 주문 이벤트 전송 방식은 비교만 합니다."
+    },
+    {
+      "id": "0000000HQJTY2",
+      "sequence": 2,
+      "speaker": "태호",
+      "text": "Kafka는 순서 보장이 좋지만 운영 인력이 필요합니다."
+    },
+    {
+      "id": "0000000HQJTY3",
+      "sequence": 3,
+      "speaker": "나리",
+      "text": "EventBridge 비용표에 재처리 비용은 빠져 있습니다."
+    },
+    {
+      "id": "0000000HQJTY4",
+      "sequence": 4,
+      "speaker": "유진",
+      "text": "그럼 누락 비용을 포함해 최종 비용을 비교할 수 있나요?"
+    },
+    {
+      "id": "0000000HQJTY5",
+      "sequence": 5,
+      "speaker": "나리",
+      "text": "아직 답을 못 합니다."
+    },
+    {
+      "id": "0000000HQJTY6",
+      "sequence": 6,
+      "speaker": "태호",
+      "text": "담당과 기한도 오늘 정하지 않았습니다."
+    },
+    {
+      "id": "0000000HQJTY7",
+      "sequence": 7,
+      "speaker": "유진",
+      "text": "채택 결정 없이 끝내겠습니다."
+    }
+  ],
+  "proposals": [
+    {
+      "id": "0000000HQJVX9",
+      "revision": 1,
+      "kind": "AGENDA",
+      "content": "주문 이벤트 전송 방식을 비교합니다.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000HQJTY1",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0000000HQJVXA",
+      "revision": 1,
+      "kind": "INSIGHT",
+      "content": "Kafka는 순서 보장이 좋지만 운영 인력이 필요합니다.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000HQJTY2",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0000000HQJVXB",
+      "revision": 1,
+      "kind": "ISSUE",
+      "content": "EventBridge 비용표에 재처리 비용이 빠져 있습니다.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000HQJTY3",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0000000HQJVXC",
+      "revision": 1,
+      "kind": "QUESTION",
+      "content": "누락 비용을 포함한 최종 비용 비교가 가능한가요?",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000HQJTY4",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    }
+  ]
+}

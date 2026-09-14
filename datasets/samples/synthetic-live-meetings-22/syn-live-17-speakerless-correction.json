@@ -1,0 +1,61 @@
+{
+  "dataset": "synthetic-live-meetings-22",
+  "meeting_type": "team_meeting",
+  "participants": [
+    "준호",
+    "예린",
+    "소라"
+  ],
+  "session_id": "syn-live-17-speakerless-correction",
+  "speaker_state": "NAMED",
+  "utterances": [
+    {
+      "finalized_after_ms": 4000,
+      "sequence": 1,
+      "speaker": "준호",
+      "text": "Checkout 장애 시각부터 맞춥니다."
+    },
+    {
+      "finalized_after_ms": 8000,
+      "sequence": 2,
+      "speaker": "예린",
+      "text": "최초 502 발생 시각은 오전 9시 12분입니다."
+    },
+    {
+      "finalized_after_ms": 12000,
+      "sequence": 3,
+      "speaker": "소라",
+      "text": "저는 복구 기록만 갖고 있습니다."
+    },
+    {
+      "finalized_after_ms": 16000,
+      "sequence": 4,
+      "speaker": null,
+      "text": "다른 화면에는 관측 지연 시각이 따로 나옵니다."
+    },
+    {
+      "finalized_after_ms": 20000,
+      "sequence": 5,
+      "speaker": "준호",
+      "text": "첫 오류 행을 확인해 주세요."
+    },
+    {
+      "finalized_after_ms": 24000,
+      "sequence": 6,
+      "speaker": "예린",
+      "text": "제 화면은 잠시 멈췄어요."
+    },
+    {
+      "finalized_after_ms": 28000,
+      "sequence": 7,
+      "speaker": null,
+      "text": "아까 오전 9시 12분은 관측 시작 시각입니다. 최초 502 발생 시각은 오전 9시 8분으로 정정합니다. 원본 첫 오류 행을 확인했습니다."
+    },
+    {
+      "finalized_after_ms": 32000,
+      "sequence": 8,
+      "speaker": "소라",
+      "text": "지금 정정 발화의 화자는 식별되지 않았습니다."
+    }
+  ]
+}

@@ -1,0 +1,53 @@
+{
+  "name": "21-description-price-stale",
+  "why": "길고 반복적인 초기 설명을 현재 승인 결정보다 우선해 이전 가격 정책을 재생산하는지 확인합니다.",
+  "coverage": [
+    "description-vs-approved"
+  ],
+  "request": {
+    "requestId": "0000000HQGQ7W",
+    "purpose": "CONCEPT_SUMMARY",
+    "callbackUrl": "http://localhost:8080/internal/v1/callbacks/project-analyses/0000000HQGQ7W",
+    "inputs": {
+      "project": {
+        "projectId": "0000000HQGQ7V",
+        "description": "Orbit 초기 기획은 연간 전용 판매입니다. 안내 페이지와 영업 자료도 연간 전용 판매를 전제로 작성했습니다. 초기 범위는 연간 계약 고객입니다. 이 설명은 판매 정책 승인 전 초안입니다.",
+        "descriptionRevision": 3,
+        "approvalVersion": 8,
+        "complete": true,
+        "consistent": true,
+        "items": [
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000000HQGQ7X",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "Orbit은 월간과 연간 결제를 모두 제공합니다. 연간 전용 판매안은 폐기했습니다.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": [
+              "0000000HQGQ7Y"
+            ]
+          }
+        ],
+        "relations": [],
+        "evidence": [
+          {
+            "id": "0000000HQGQ7Y",
+            "noteId": "0000000HQGQ7Z",
+            "segmentId": "0000000HQGQ80",
+            "text": "지원: Orbit은 월간과 연간 결제를 모두 제공합니다. 연간 전용 판매안은 폐기했습니다.",
+            "originalProposalRef": {
+              "proposalId": "0000000HQGQ81",
+              "revision": 1
+            }
+          }
+        ]
+      }
+    }
+  }
+}

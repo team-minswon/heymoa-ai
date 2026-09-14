@@ -1,0 +1,31 @@
+name: synthetic-meeting-smoke-cases-6
+unit: case
+size: 6
+visibility: full
+access: public
+redistributable: true
+fetch: 이 레포에 들어 있습니다. datasets/samples/synthetic-meeting-smoke-cases-6/ 은 tests/fixtures/meeting_analysis/smoke/ 를 가리키는 심볼릭
+  링크라 pytest smoke 와 같은 파일을 읽습니다.
+format: json
+tier: bronze
+license: 내부 합성. 재배포 제한 없음
+source: 합성 회의 여섯을 실시간 lane 에 흘려 나온 명제를 굳힌 회의 분석 smoke 픽스처입니다(tests/evaluation/meeting_analysis/test_relations_smoke.py).
+collected_by: 실시간 lane 산출을 굳힘
+description: |
+  회의 뒤 RELATIONS·EVALUATION·SUMMARY 자리를 과금 없이 끝까지 태우는 스모크 데이터셋입니다. 기대값(expect/)이 없어 규칙 층의
+  데이터셋 대조는 미적용으로 나오고, 인용 범위·revision·관계 종류 규칙만 적용됩니다. 품질 판정의 주 표본으로 쓰지 않습니다.
+
+  샘플 폴더는 smoke 픽스처(tests/fixtures/meeting_analysis/smoke/)로 가는 심볼릭 링크입니다. 픽스처를 고치면 이 데이터셋도
+  같이 바뀌고, 옮기거나 이름을 바꾸면 링크가 끊겨 읽을 케이스가 없어집니다. 색인은 본문 해시를 대조하지 않으니 픽스처를 고칠 때
+  색인도 같이 봅니다. git 은 링크로 저장하고, 로더는 이 폴더 안을 읽어 링크를 따라갑니다. `datasets/samples/` 에서 `rglob`
+  으로 내려가면 링크 안으로 들어가지 않습니다.
+  - language: ko
+
+  | case | 무엇을 보나 |
+  |---|---|
+  | anonymous-incident-triage | 화자 미상 장애 대응 |
+  | architecture-decision-no-actions | 할 일 없는 결정 회의 |
+  | campaign-with-scattered-chitchat | 잡담 섞인 캠페인 회의 |
+  | long-commerce-release | 긴 릴리스 회의(명제 45) |
+  | mentioned-nonparticipants | 언급만 된 사람 |
+  | pricing-decision-reversed | 번복된 가격 결정 |

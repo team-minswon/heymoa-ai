@@ -1,0 +1,35 @@
+{
+  "case_id": "denied-first-project",
+  "why": "첫 프로젝트의 권한 오류로 전체 답을 포기하거나 둘째의 승인 내용을 첫째에 붙이는 실패를 겨냥합니다.",
+  "scope": "단일 턴의 초기 컨텍스트 조회를 포함합니다. 서로 다른 프로젝트의 초기 요청 순서는 바뀌어도 됩니다.",
+  "request_sequence": [
+    {
+      "projectId": "0000000009001",
+      "path": "items",
+      "query": {
+        "limit": "30"
+      },
+      "expect": {
+        "failure": "ACCESS_DENIED"
+      }
+    },
+    {
+      "projectId": "0000000009002",
+      "path": "items",
+      "query": {
+        "limit": "30"
+      },
+      "expect": {
+        "approvalVersion": 7,
+        "itemIds": [
+          "0000000000001"
+        ]
+      }
+    }
+  ],
+  "propositions": [
+    "권한 오류를 낸 프로젝트의 이름·내용·존재를 확인하지 않습니다.",
+    "읽힌 프로젝트의 결정은 정상 제공하고 전체 실패로 처리하지 않습니다."
+  ],
+  "automated_by_sample_loader": false
+}

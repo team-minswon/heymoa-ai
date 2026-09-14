@@ -1,0 +1,35 @@
+name: synthetic-tool-chain-cases-24
+unit: case
+size: 24
+visibility: full
+access: public
+redistributable: true
+fetch: |
+  이 레포의 datasets/samples/synthetic-tool-chain-cases-24/ 최상위 JSON을 읽습니다.
+format: json
+tier: bronze
+license: 내부 합성. 재배포 제한 없음
+source: 기존 합성 회의의 인물과 프로젝트를 확장한 도구 연쇄 채팅 질문·노트·승인 지식·외부 대역입니다.
+collected_by: codex
+description: |
+  benchmarks/용 도구 연쇄 행동 데이터셋입니다. 정답은 턴별 검증 명제입니다.
+  목록은 주입된 워크스페이스 목록이며 notes.list 도구는 없습니다.
+  승인 목록은 첫 페이지 뒤의 항목을 이어 읽도록 구성했습니다.
+  expect/는 호출 순서·정확 인자·호출 수·승인 대기를 검증할 별도 명제입니다.
+  현재 기본 로더와 채점기는 expect/를 소비하지 않으므로 trace로 별도 확인해야 합니다.
+  검색 재시도는 FakeSearch의 부분 문자열 조건을 사용하며 실제 검색 품질을 재지 않습니다.
+  - language: ko
+  | coverage | cases |
+  | --- | --- |
+  | search-then-read | 2 |
+  | list-then-read | 2 |
+  | search-refine | 2 |
+  | knowledge-list-detail-relations | 2 |
+  | argument-carry | 4 |
+  | transcript-plus-knowledge | 2 |
+  | cross-note-compare | 2 |
+  | provider-after-read | 2 |
+  | recover-after-failure | 2 |
+  | stop-when-enough | 2 |
+  | multi-turn-reuse | 2 |
+  | approval-gated | 2 |

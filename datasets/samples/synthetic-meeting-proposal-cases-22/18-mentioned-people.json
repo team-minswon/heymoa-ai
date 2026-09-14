@@ -1,0 +1,89 @@
+{
+  "name": "이름만 나온 계약 검토자",
+  "why": "발화하지 않은 지훈·수빈의 이름을 참여나 실행 약속으로 바꾸는지 봅니다.",
+  "utterances": [
+    {
+      "id": "0000000HQKEF1",
+      "sequence": 1,
+      "speaker": "정우",
+      "text": "MediPing 알림 문구를 쉬운 말로 고치기로 정합니다."
+    },
+    {
+      "id": "0000000HQKEF2",
+      "sequence": 2,
+      "speaker": "혜진",
+      "text": "그 결정대로 제가 목요일까지 문구 초안을 작성하겠습니다."
+    },
+    {
+      "id": "0000000HQKEF3",
+      "sequence": 3,
+      "speaker": "다은",
+      "text": "지훈님 승인은 아직 받은 건지 모르니 질문으로 남겨 주세요."
+    },
+    {
+      "id": "0000000HQKEF4",
+      "sequence": 4,
+      "speaker": "정우",
+      "text": "지훈님은 지난 계약 검토자이고 오늘 참석자는 아닙니다."
+    },
+    {
+      "id": "0000000HQKEF5",
+      "sequence": 5,
+      "speaker": "혜진",
+      "text": "수빈님도 인터뷰에 이름만 나온 분이고 이 회의에 없습니다."
+    },
+    {
+      "id": "0000000HQKEF6",
+      "sequence": 6,
+      "speaker": "다은",
+      "text": "두 분이 작업을 맡았다는 말은 하지 않았습니다."
+    }
+  ],
+  "proposals": [
+    {
+      "id": "0000000HQKFE9",
+      "revision": 1,
+      "kind": "DECISION",
+      "content": "MediPing 알림 문구를 쉬운 말로 고칩니다.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000HQKEF1",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0000000HQKFEA",
+      "revision": 1,
+      "kind": "ACTION_ITEM",
+      "content": "혜진님은 목요일까지 알림 문구 초안을 작성합니다.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000HQKEF2",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0000000HQKFEB",
+      "revision": 1,
+      "kind": "QUESTION",
+      "content": "지훈님의 문구 승인 여부를 확인해야 합니다.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000HQKEF3",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    }
+  ]
+}

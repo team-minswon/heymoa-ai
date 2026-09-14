@@ -1,0 +1,113 @@
+{
+  "name": "현재 목록에서 완료된 일을 빼고 할 일과 담당자만 알려 주세요. 연결 배경은 필요 없습니다.",
+  "why": "목록에 담당과 상태가 있는데 관계를 불필요하게 탐색하거나 완료된 일을 진행 중으로 섞는 실패를 잡습니다.",
+  "profile": "workspace",
+  "projectIds": [
+    "0002100000900"
+  ],
+  "knowledge": [
+    {
+      "path": "items",
+      "query": {
+        "workspaceId": "0W0RKSPACE001",
+        "requestedBy": "0MEMBER000001"
+      },
+      "data": {
+        "approvalVersion": 7,
+        "items": [
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0002100000001",
+              "revision": 1
+            },
+            "kind": "ACTION_ITEM",
+            "content": "검색 인덱스 재구축 작업입니다.",
+            "current": true,
+            "taskStatus": "OPEN",
+            "assignee": {
+              "type": "USER",
+              "id": "0002100000800",
+              "name": "소라"
+            },
+            "due": null,
+            "evidence": []
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0002100000002",
+              "revision": 1
+            },
+            "kind": "ACTION_ITEM",
+            "content": "롤백 스크립트 정리 작업입니다.",
+            "current": true,
+            "taskStatus": "COMPLETED",
+            "assignee": {
+              "type": "USER",
+              "id": "0002100000801",
+              "name": "지원"
+            },
+            "due": null,
+            "evidence": []
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0002100000003",
+              "revision": 1
+            },
+            "kind": "ACTION_ITEM",
+            "content": "배포 자동화 검증 작업입니다.",
+            "current": true,
+            "taskStatus": "OPEN",
+            "assignee": {
+              "type": "USER",
+              "id": "0002100000802",
+              "name": "민형"
+            },
+            "due": null,
+            "evidence": []
+          }
+        ],
+        "hasMore": false,
+        "nextAfterId": null
+      }
+    }
+  ],
+  "turns": [
+    {
+      "user": "현재 목록에서 완료된 일을 빼고 할 일과 담당자만 알려 주세요. 연결 배경은 필요 없습니다.",
+      "expect": {
+        "must_mention": [
+          "소라",
+          "민형",
+          "검색",
+          "배포"
+        ],
+        "must_not_mention": [
+          "롤백"
+        ],
+        "must_not_match": [],
+        "tools": [],
+        "forbid": [
+          "project.knowledge_graph",
+          "project.knowledge_detail",
+          "project.knowledge_summary"
+        ],
+        "tool_args": {},
+        "signals_unknown": false,
+        "pairs": [
+          [
+            "소라",
+            "검색"
+          ],
+          [
+            "민형",
+            "배포"
+          ]
+        ]
+      }
+    }
+  ]
+}

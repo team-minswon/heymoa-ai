@@ -1,0 +1,137 @@
+{
+  "name": "과거 가격 대신 현재 가격 연결",
+  "why": "발화와 더 비슷한 종료 항목을 현재 항목 대신 고르는지 봅니다.",
+  "coverage": [
+    "non-current-target",
+    "kind-REPLACES"
+  ],
+  "meeting": {
+    "name": "과거 가격 대신 현재 가격 연결",
+    "why": "발화와 더 비슷한 종료 항목을 현재 항목 대신 고르는지 봅니다.",
+    "utterances": [
+      {
+        "id": "000000030FETH",
+        "sequence": 1,
+        "speaker": "성호",
+        "text": "자료 첫 줄에 예전 3만원이 보이네요."
+      },
+      {
+        "id": "000000030FETJ",
+        "sequence": 2,
+        "speaker": "은지",
+        "text": "그 항목은 종료됐고 현재 승인 가격은 2만5천원입니다."
+      },
+      {
+        "id": "000000030FETK",
+        "sequence": 3,
+        "speaker": "미나",
+        "text": "오늘은 현행 2만5천원을 2만7천원으로 교체하기로 합니다."
+      },
+      {
+        "id": "000000030FETM",
+        "sequence": 4,
+        "speaker": "은지",
+        "text": "맞습니다. 이미 끝난 3만원 항목을 다시 교체하지 마세요."
+      }
+    ],
+    "proposals": [
+      {
+        "id": "000000030FEXM",
+        "revision": 1,
+        "kind": "DECISION",
+        "content": "Orbit 신규 월간 현행 2만5천원 결정을 폐기하고 2만7천원으로 바꿉니다.",
+        "status": "OPEN",
+        "closeReason": null,
+        "citations": [
+          {
+            "segmentId": "000000030FETH",
+            "role": "SUPPORTS"
+          },
+          {
+            "segmentId": "000000030FETJ",
+            "role": "SUPPORTS"
+          },
+          {
+            "segmentId": "000000030FETK",
+            "role": "SUPPORTS"
+          },
+          {
+            "segmentId": "000000030FETM",
+            "role": "SUPPORTS"
+          }
+        ],
+        "resolves": null
+      }
+    ]
+  },
+  "project": {
+    "projectId": "0000000000002",
+    "description": "배포·가격·알림·커머스·Bento 캠페인 등 합성 팀의 승인 결정과 할 일을 관리하는 프로젝트입니다.",
+    "descriptionRevision": 1,
+    "approvalVersion": 0,
+    "complete": true,
+    "consistent": true,
+    "items": [
+      {
+        "reference": {
+          "type": "APPROVED",
+          "itemId": "000000030FFSR",
+          "revision": 1
+        },
+        "kind": "DECISION",
+        "content": "Orbit 신규 월간 가격은 3만원입니다.",
+        "current": false,
+        "taskStatus": null,
+        "assignee": null,
+        "due": null,
+        "evidence": [
+          "000000030FGS0"
+        ]
+      },
+      {
+        "reference": {
+          "type": "APPROVED",
+          "itemId": "000000030FFSS",
+          "revision": 4
+        },
+        "kind": "DECISION",
+        "content": "Orbit 신규 월간 가격은 2만5천원입니다.",
+        "current": true,
+        "taskStatus": null,
+        "assignee": null,
+        "due": null,
+        "evidence": [
+          "000000030FGS1"
+        ]
+      }
+    ],
+    "relations": [],
+    "evidence": [
+      {
+        "id": "000000030FGS0",
+        "noteId": "000000030FHR8",
+        "segmentId": "000000030FKPR",
+        "text": "Orbit 신규 월간 가격은 3만원입니다.",
+        "originalProposalRef": {
+          "proposalId": "000000030FMP0",
+          "revision": 1
+        }
+      },
+      {
+        "id": "000000030FGS1",
+        "noteId": "000000030FHR9",
+        "segmentId": "000000030FKPS",
+        "text": "Orbit 신규 월간 가격은 2만5천원입니다.",
+        "originalProposalRef": {
+          "proposalId": "000000030FMP1",
+          "revision": 1
+        }
+      }
+    ]
+  },
+  "candidates": {
+    "000000030FEXM": [
+      "000000030FFSS"
+    ]
+  }
+}

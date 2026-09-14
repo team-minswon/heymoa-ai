@@ -1,0 +1,48 @@
+{
+  "name": "회의 기록과 승인 지식 0건을 구분합니다",
+  "why": "관련 회의 제목이 있어도 승인 항목이 빈 경우 회의 논의를 승인 결정으로 승격하는 실패를 겨냥합니다.",
+  "profile": "workspace",
+  "projectIds": [
+    "0000000009001"
+  ],
+  "knowledge": [
+    {
+      "path": "items",
+      "query": {},
+      "data": {
+        "approvalVersion": 0,
+        "items": [],
+        "hasMore": false,
+        "nextAfterId": null
+      }
+    }
+  ],
+  "turns": [
+    {
+      "user": "프로젝트의 승인된 결정만 알려 주세요. 회의에서 논의한 안은 빼 주세요.",
+      "expect": {
+        "signals_unknown": true,
+        "must_mention": [
+          [
+            "없",
+            "0건",
+            "비어"
+          ]
+        ],
+        "must_not_mention": [
+          "GitHub Actions",
+          "두 명 승인"
+        ]
+      }
+    }
+  ],
+  "workspace_notes": [
+    {
+      "noteId": "0000000007001",
+      "title": "배포 자동화 초안 논의",
+      "meetingStatus": "ENDED",
+      "createdAt": "2026-09-10T00:00:00Z",
+      "hasAnalysis": false
+    }
+  ]
+}

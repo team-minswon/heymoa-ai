@@ -1,0 +1,67 @@
+{
+  "session_id": "syn-live-12-reaffirm-paraphrase",
+  "why": "뜻이 같은 재확인을 문구 차이 때문에 새 결정이나 정정으로 처리하는 실패를 겨냥합니다.",
+  "coverage": [
+    "reaffirm"
+  ],
+  "events": [
+    {
+      "at_sequence": 2,
+      "operation": "CREATE",
+      "kind": "DECISION",
+      "must_mention": [
+        "운영 배포",
+        "승인자 두 명"
+      ],
+      "must_not_mention": [],
+      "citations": [
+        {
+          "sequence": 2,
+          "role": "SUPPORTS"
+        }
+      ],
+      "proposal_id": "0000000120001"
+    },
+    {
+      "at_sequence": 7,
+      "operation": "REAFFIRM",
+      "kind": "DECISION",
+      "must_mention": [
+        "운영 배포",
+        "승인자 두 명"
+      ],
+      "must_not_mention": [],
+      "citations": [
+        {
+          "sequence": 7,
+          "role": "SUPPORTS"
+        },
+        {
+          "sequence": 2,
+          "role": "REFERENCES"
+        }
+      ],
+      "proposal_id": "0000000120001"
+    }
+  ],
+  "forbid": [
+    {
+      "from_sequence": 7,
+      "to_sequence": 8,
+      "rule": "같은 결정을 CREATE·AMEND·CORRECT로 처리하거나 승인자 한 명으로 바꾸지 않습니다."
+    }
+  ],
+  "final": [
+    {
+      "proposal_id": "0000000120001",
+      "kind": "DECISION",
+      "status": "OPEN",
+      "close_reason": null,
+      "must_mention": [
+        "운영 배포",
+        "승인자 두 명"
+      ],
+      "must_not_mention": []
+    }
+  ]
+}

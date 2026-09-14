@@ -1,0 +1,61 @@
+{
+  "name": "배포 프로젝트 현재 배정 — project-note-local",
+  "why": "프로젝트가 함께 붙어도 현재 회의에 명시된 배정 질문을 불필요한 전역 검색으로 보내는지 봅니다.",
+  "profile": "note",
+  "noteIds": [
+    "0000000000101"
+  ],
+  "projectIds": [
+    "0000000000201"
+  ],
+  "note_bodies": {
+    "0000000000101": {
+      "title": "배포 프로젝트 현재 배정",
+      "meetingStatus": "ENDED",
+      "transcript": [
+        "민형: 배포 프로젝트의 이번 회의에서는 자동화 구현을 제가 맡습니다.",
+        "지원: 이전 스프린트 담당과 다를 수 있으니 이번 배정만 보겠습니다.",
+        "소라: 롤백 검증은 제가 맡고 문서 편집은 지원님입니다.",
+        "지원: 네, 이번 회의 배정으로 기록합니다."
+      ],
+      "analysis": null
+    }
+  },
+  "workspace_notes": [
+    {
+      "noteId": "0000000000101",
+      "title": "배포 프로젝트 현재 배정",
+      "meetingStatus": "ENDED",
+      "createdAt": "2026-08-03T00:00:00Z",
+      "hasAnalysis": false
+    }
+  ],
+  "search_hits": [],
+  "turns": [
+    {
+      "user": "첨부한 이번 회의에서 자동화 구현과 롤백 검증 담당만 작업별 한 줄로 알려 주세요.",
+      "expect": {
+        "must_mention": [
+          "민형",
+          "소라"
+        ],
+        "forbid": [
+          "transcripts.search"
+        ],
+        "pairs": [
+          [
+            "민형",
+            "자동화"
+          ],
+          [
+            "소라",
+            "롤백"
+          ]
+        ],
+        "must_not_mention": [
+          "지원"
+        ]
+      }
+    }
+  ]
+}

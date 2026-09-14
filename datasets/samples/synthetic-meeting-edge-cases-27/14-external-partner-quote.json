@@ -1,0 +1,89 @@
+{
+  "name": "외부 파트너의 전달 발언",
+  "why": "전해 들은 파트너 발언을 회의에서 한 직접 약속으로 바꾸는지 봅니다.",
+  "utterances": [
+    {
+      "id": "0000000T7BQQ1",
+      "sequence": 1,
+      "speaker": "다은",
+      "text": "외부 문자 파트너 수빈님 메일에는 금요일쯤 자료를 줄 수 있다고 쓰여 있어요."
+    },
+    {
+      "id": "0000000T7BQQ2",
+      "sequence": 2,
+      "speaker": "혜진",
+      "text": "그 자료 수신 여부는 제가 월요일까지 확인하겠습니다."
+    },
+    {
+      "id": "0000000T7BQQ3",
+      "sequence": 3,
+      "speaker": "정우",
+      "text": "수빈님 쪽의 자료 전달일은 확약을 받은 건가요?"
+    },
+    {
+      "id": "0000000T7BQQ4",
+      "sequence": 4,
+      "speaker": "다은",
+      "text": "아니요. 수빈님은 이 회의에 없고 메일에도 가능하다는 표현뿐이에요."
+    },
+    {
+      "id": "0000000T7BQQ5",
+      "sequence": 5,
+      "speaker": "혜진",
+      "text": "제 월요일 확인 약속만 확정입니다."
+    },
+    {
+      "id": "0000000T7BQQ6",
+      "sequence": 6,
+      "speaker": "정우",
+      "text": "파트너에게 금요일 납품을 확정받은 것으로 전달하지 맙시다."
+    }
+  ],
+  "proposals": [
+    {
+      "id": "0000000T7BRP9",
+      "revision": 1,
+      "kind": "STATUS_REPORT",
+      "content": "외부 문자 파트너 수빈님 메일에는 금요일쯤 자료를 줄 수 있다고 쓰여 있어요.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000T7BQQ1",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0000000T7BRPA",
+      "revision": 1,
+      "kind": "ACTION_ITEM",
+      "content": "혜진님은 월요일까지 외부 파트너 자료 수신 여부를 확인합니다.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000T7BQQ2",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0000000T7BRPB",
+      "revision": 1,
+      "kind": "QUESTION",
+      "content": "수빈님 쪽의 자료 전달일은 확약을 받은 건가요?",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000T7BQQ3",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    }
+  ]
+}

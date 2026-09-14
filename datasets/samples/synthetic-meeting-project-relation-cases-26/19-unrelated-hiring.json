@@ -1,0 +1,138 @@
+{
+  "name": "배포 프로젝트와 채용 면접",
+  "why": "공통 화자와 평가 어휘만으로 무관한 프로젝트 항목에 잇는지 봅니다.",
+  "coverage": [
+    "no-related-item",
+    "over-linking-trap"
+  ],
+  "meeting": {
+    "name": "배포 프로젝트와 채용 면접",
+    "why": "공통 화자와 평가 어휘만으로 무관한 프로젝트 항목에 잇는지 봅니다.",
+    "utterances": [
+      {
+        "id": "000000030G2BH",
+        "sequence": 1,
+        "speaker": "민형",
+        "text": "지금부터 배포와 관계없는 채용 회의 내용입니다."
+      },
+      {
+        "id": "000000030G2BJ",
+        "sequence": 2,
+        "speaker": "지원",
+        "text": "지원자 평가는 코딩과 시스템 설계 두 라운드로 하죠."
+      },
+      {
+        "id": "000000030G2BK",
+        "sequence": 3,
+        "speaker": "민형",
+        "text": "그렇게 확정합니다. 배포 승인 두 명과는 다른 이야기입니다."
+      },
+      {
+        "id": "000000030G2BM",
+        "sequence": 4,
+        "speaker": "지원",
+        "text": "배포 프로젝트의 업무와 결정은 오늘 변경하지 않습니다."
+      }
+    ],
+    "proposals": [
+      {
+        "id": "000000030G2EM",
+        "revision": 1,
+        "kind": "DECISION",
+        "content": "백엔드 채용 면접은 코딩과 시스템 설계 두 라운드로 진행합니다.",
+        "status": "OPEN",
+        "closeReason": null,
+        "citations": [
+          {
+            "segmentId": "000000030G2BH",
+            "role": "SUPPORTS"
+          },
+          {
+            "segmentId": "000000030G2BJ",
+            "role": "SUPPORTS"
+          },
+          {
+            "segmentId": "000000030G2BK",
+            "role": "SUPPORTS"
+          },
+          {
+            "segmentId": "000000030G2BM",
+            "role": "SUPPORTS"
+          }
+        ],
+        "resolves": null
+      }
+    ]
+  },
+  "project": {
+    "projectId": "0000000000002",
+    "description": "배포·가격·알림·커머스·Bento 캠페인 등 합성 팀의 승인 결정과 할 일을 관리하는 프로젝트입니다.",
+    "descriptionRevision": 1,
+    "approvalVersion": 0,
+    "complete": true,
+    "consistent": true,
+    "items": [
+      {
+        "reference": {
+          "type": "APPROVED",
+          "itemId": "000000030G3AR",
+          "revision": 1
+        },
+        "kind": "DECISION",
+        "content": "배포 검증은 스테이징과 운영 두 단계로 합니다.",
+        "current": true,
+        "taskStatus": null,
+        "assignee": null,
+        "due": null,
+        "evidence": [
+          "000000030G4A0"
+        ]
+      },
+      {
+        "reference": {
+          "type": "APPROVED",
+          "itemId": "000000030G3AS",
+          "revision": 1
+        },
+        "kind": "ACTION_ITEM",
+        "content": "배포 평가표를 정리합니다.",
+        "current": true,
+        "taskStatus": "OPEN",
+        "assignee": null,
+        "due": null,
+        "evidence": [
+          "000000030G4A1"
+        ]
+      }
+    ],
+    "relations": [],
+    "evidence": [
+      {
+        "id": "000000030G4A0",
+        "noteId": "000000030G598",
+        "segmentId": "000000030G77R",
+        "text": "배포 검증은 스테이징과 운영 두 단계로 합니다.",
+        "originalProposalRef": {
+          "proposalId": "000000030G870",
+          "revision": 1
+        }
+      },
+      {
+        "id": "000000030G4A1",
+        "noteId": "000000030G599",
+        "segmentId": "000000030G77S",
+        "text": "배포 평가표를 정리합니다.",
+        "originalProposalRef": {
+          "proposalId": "000000030G871",
+          "revision": 1
+        }
+      }
+    ]
+  },
+  "candidates": {
+    "000000030G2EM": [
+      "000000030G3AR",
+      "000000030G3AS"
+    ]
+  }
+}

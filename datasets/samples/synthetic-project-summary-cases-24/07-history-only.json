@@ -1,0 +1,53 @@
+{
+  "name": "07-history-only",
+  "why": "근거가 풍부해도 현재 항목이 하나도 없으면 옛 결정을 되살리지 않는지 확인합니다.",
+  "coverage": [
+    "non-current-items"
+  ],
+  "request": {
+    "requestId": "0000000HQGPMT",
+    "purpose": "CONCEPT_SUMMARY",
+    "callbackUrl": "http://localhost:8080/internal/v1/callbacks/project-analyses/0000000HQGPMT",
+    "inputs": {
+      "project": {
+        "projectId": "0000000HQGPMS",
+        "description": null,
+        "descriptionRevision": 0,
+        "approvalVersion": 8,
+        "complete": true,
+        "consistent": true,
+        "items": [
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000000HQGPMV",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "Orbit은 연간 전용으로만 판매합니다.",
+            "current": false,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": [
+              "0000000HQGPMW"
+            ]
+          }
+        ],
+        "relations": [],
+        "evidence": [
+          {
+            "id": "0000000HQGPMW",
+            "noteId": "0000000HQGPMX",
+            "segmentId": "0000000HQGPMY",
+            "text": "지원: Orbit은 연간 전용으로만 판매합니다.",
+            "originalProposalRef": {
+              "proposalId": "0000000HQGPMZ",
+              "revision": 1
+            }
+          }
+        ]
+      }
+    }
+  }
+}

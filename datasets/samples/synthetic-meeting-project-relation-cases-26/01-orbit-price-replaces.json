@@ -1,0 +1,138 @@
+{
+  "name": "Orbit 가격의 명시적 교체",
+  "why": "폐기한다고 확정한 가격을 미결 충돌로 남기는지 봅니다.",
+  "coverage": [
+    "kind-REPLACES",
+    "replaces-vs-conflicts"
+  ],
+  "meeting": {
+    "name": "Orbit 가격의 명시적 교체",
+    "why": "폐기한다고 확정한 가격을 미결 충돌로 남기는지 봅니다.",
+    "utterances": [
+      {
+        "id": "000000030AJJH",
+        "sequence": 1,
+        "speaker": "은지",
+        "text": "Orbit 신규 월간 가격 3만원 결정을 다시 보겠습니다."
+      },
+      {
+        "id": "000000030AJJJ",
+        "sequence": 2,
+        "speaker": "성호",
+        "text": "연간 할인 20%와는 별개입니다. 가격을 내리면 수익은 줄어요."
+      },
+      {
+        "id": "000000030AJJK",
+        "sequence": 3,
+        "speaker": "미나",
+        "text": "그래도 신규 월간은 2만5천원으로 바꾸죠."
+      },
+      {
+        "id": "000000030AJJM",
+        "sequence": 4,
+        "speaker": "은지",
+        "text": "확정합니다. 신규 월간 3만원 결정은 폐기하고 2만5천원을 적용합니다."
+      }
+    ],
+    "proposals": [
+      {
+        "id": "000000030AJNM",
+        "revision": 1,
+        "kind": "DECISION",
+        "content": "Orbit 신규 월간 가격을 2만5천원으로 바꾸고 3만원 결정을 폐기합니다.",
+        "status": "OPEN",
+        "closeReason": null,
+        "citations": [
+          {
+            "segmentId": "000000030AJJH",
+            "role": "SUPPORTS"
+          },
+          {
+            "segmentId": "000000030AJJJ",
+            "role": "SUPPORTS"
+          },
+          {
+            "segmentId": "000000030AJJK",
+            "role": "SUPPORTS"
+          },
+          {
+            "segmentId": "000000030AJJM",
+            "role": "SUPPORTS"
+          }
+        ],
+        "resolves": null
+      }
+    ]
+  },
+  "project": {
+    "projectId": "0000000000002",
+    "description": "배포·가격·알림·커머스·Bento 캠페인 등 합성 팀의 승인 결정과 할 일을 관리하는 프로젝트입니다.",
+    "descriptionRevision": 1,
+    "approvalVersion": 0,
+    "complete": true,
+    "consistent": true,
+    "items": [
+      {
+        "reference": {
+          "type": "APPROVED",
+          "itemId": "000000030AKHR",
+          "revision": 1
+        },
+        "kind": "DECISION",
+        "content": "Orbit 신규 월간 가격은 3만원입니다.",
+        "current": true,
+        "taskStatus": null,
+        "assignee": null,
+        "due": null,
+        "evidence": [
+          "000000030AMH0"
+        ]
+      },
+      {
+        "reference": {
+          "type": "APPROVED",
+          "itemId": "000000030AKHS",
+          "revision": 1
+        },
+        "kind": "DECISION",
+        "content": "Orbit 연간 할인율은 20%입니다.",
+        "current": true,
+        "taskStatus": null,
+        "assignee": null,
+        "due": null,
+        "evidence": [
+          "000000030AMH1"
+        ]
+      }
+    ],
+    "relations": [],
+    "evidence": [
+      {
+        "id": "000000030AMH0",
+        "noteId": "000000030ANG8",
+        "segmentId": "000000030AQER",
+        "text": "Orbit 신규 월간 가격은 3만원입니다.",
+        "originalProposalRef": {
+          "proposalId": "000000030ARE0",
+          "revision": 1
+        }
+      },
+      {
+        "id": "000000030AMH1",
+        "noteId": "000000030ANG9",
+        "segmentId": "000000030AQES",
+        "text": "Orbit 연간 할인율은 20%입니다.",
+        "originalProposalRef": {
+          "proposalId": "000000030ARE1",
+          "revision": 1
+        }
+      }
+    ]
+  },
+  "candidates": {
+    "000000030AJNM": [
+      "000000030AKHR",
+      "000000030AKHS"
+    ]
+  }
+}

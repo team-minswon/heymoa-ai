@@ -18,6 +18,7 @@ def make_folder(
     *,
     mode: str = "record",
     workflow: str = "analysis",
+    variable: str = "prompt",
     dataset: str = "synthetic-meetings-2",
     grades: tuple[int | None, ...] = (),
     tags: tuple[str, ...] = (),
@@ -27,13 +28,14 @@ def make_folder(
     bands: str = "bands-initial.yaml",
     bands_reason: str | None = None,
 ) -> Path:
+    # 정의·manifest·등급이 서로 맞물리는 완성된 결과 폴더를 한 fixture 조립에서 보여 줍니다.
     folder = root / name
     experiment = Experiment.model_validate(
         {
             "name": "probe",
             "kind": "probe",
             "workflow": workflow,
-            "variable": "prompt",
+            "variable": variable,
             "dataset": dataset,
             "mode": mode,
             "conditions": [{"name": "baseline"}],
@@ -47,7 +49,7 @@ def make_folder(
         1,
         "probe",
         workflow,
-        "prompt",
+        variable,
         dataset,
         mode,
         actual + failed,

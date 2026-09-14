@@ -1,0 +1,24 @@
+{
+  "must_cover": {
+    "PURPOSE_SCOPE": [
+      "0000000HQGPSQ"
+    ],
+    "CONCEPTS": [],
+    "DIRECTION": [
+      "0000000HQGPX5"
+    ],
+    "OPEN_QUESTIONS": [
+      "0000000HQGQ0K"
+    ]
+  },
+  "must_not_source": [],
+  "must_not_mention": [],
+  "unavailable": false,
+  "evidence_subset_of_input": true,
+  "evidence_subset_of_source_item": true,
+  "source_revision_matches_input": true,
+  "forbid": [
+    "점검 중인 항목을 모두 검증 완료했다고 서술"
+  ],
+  "minimum_input_items": 40
+}

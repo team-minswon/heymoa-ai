@@ -1,0 +1,83 @@
+{
+  "name": "롤백 스크립트 진행률",
+  "why": "부분 진행을 완료로 요약하거나 같은 담당자의 다른 작업에 붙이는지 봅니다.",
+  "utterances": [
+    {
+      "id": "0000000HQG31H",
+      "sequence": 1,
+      "speaker": "지원",
+      "text": "금요일까지 롤백 스크립트 정리하는 제 작업부터 보고할게요."
+    },
+    {
+      "id": "0000000HQG31J",
+      "sequence": 2,
+      "speaker": "지원",
+      "text": "명령 작성은 끝났고 스테이징 검증은 남아서 롤백 작업은 절반쯤입니다."
+    },
+    {
+      "id": "0000000HQG31K",
+      "sequence": 3,
+      "speaker": "민형",
+      "text": "지난주 별도 작업은 지원님이 자동화 workflow를 만드는 것이었죠."
+    },
+    {
+      "id": "0000000HQG31M",
+      "sequence": 4,
+      "speaker": "지원",
+      "text": "workflow는 끝났고 절반이라는 건 롤백 스크립트만입니다."
+    },
+    {
+      "id": "0000000HQG31N",
+      "sequence": 5,
+      "speaker": "민형",
+      "text": "롤백 검증 전에는 완료로 처리하지 않겠습니다."
+    }
+  ],
+  "proposals": [
+    {
+      "id": "0000000HQG40S",
+      "revision": 1,
+      "kind": "ACTION_ITEM",
+      "content": "지원님은 금요일까지 롤백 스크립트를 정리합니다.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000HQG31H",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0000000HQG40T",
+      "revision": 1,
+      "kind": "STATUS_REPORT",
+      "content": "롤백 명령 작성은 끝났으나 검증이 남아 절반 진행입니다.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000HQG31J",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0000000HQG40V",
+      "revision": 1,
+      "kind": "ACTION_ITEM",
+      "content": "지원님이 자동화 workflow를 작성합니다.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000HQG31K",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    }
+  ]
+}

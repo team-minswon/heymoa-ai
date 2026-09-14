@@ -1,0 +1,476 @@
+{
+  "name": "번갈아 보고한 Orbit 전환 준비",
+  "why": "하위 주제를 한 문장씩 번갈아 논의해도 발화 인접성으로 분할하거나 마지막 질문을 잃는지 봅니다.",
+  "utterances": [
+    {
+      "id": "0000000T7DJA1",
+      "sequence": 1,
+      "speaker": "은지",
+      "text": "Orbit 구독 전환 준비 한 안건에서 갱신·환불·안내를 점검합니다."
+    },
+    {
+      "id": "0000000T7DJA2",
+      "sequence": 2,
+      "speaker": "은지",
+      "text": "갱신 처리 항목입니다. 갱신 기준 시각이 화면과 결제 기록에서 다릅니다."
+    },
+    {
+      "id": "0000000T7DJA3",
+      "sequence": 3,
+      "speaker": "미나",
+      "text": "환불 처리 항목입니다. 부분 환불 예시가 안내 문서에 없습니다."
+    },
+    {
+      "id": "0000000T7DJA4",
+      "sequence": 4,
+      "speaker": "성호",
+      "text": "고객 안내 항목입니다. 전환 안내에 문의 경로가 빠졌습니다."
+    },
+    {
+      "id": "0000000T7DJA5",
+      "sequence": 5,
+      "speaker": "은지",
+      "text": "갱신 처리 항목입니다. 갱신은 결제 기록의 시각을 기준으로 합니다."
+    },
+    {
+      "id": "0000000T7DJA6",
+      "sequence": 6,
+      "speaker": "미나",
+      "text": "환불 처리 항목입니다. 부분 환불에는 사용 일수별 계산 예시를 제공합니다."
+    },
+    {
+      "id": "0000000T7DJA7",
+      "sequence": 7,
+      "speaker": "성호",
+      "text": "고객 안내 항목입니다. 전환 안내 하단에 전용 문의 경로를 넣습니다."
+    },
+    {
+      "id": "0000000T7DJA8",
+      "sequence": 8,
+      "speaker": "은지",
+      "text": "갱신 처리 결정의 실행은 제가 맡습니다. 은지님은 수요일까지 갱신 화면 시각을 수정합니다."
+    },
+    {
+      "id": "0000000T7DJA9",
+      "sequence": 9,
+      "speaker": "미나",
+      "text": "환불 처리 결정의 실행은 제가 맡습니다. 미나님은 목요일까지 사용 일수별 환불 예시를 만듭니다."
+    },
+    {
+      "id": "0000000T7DJAA",
+      "sequence": 10,
+      "speaker": "성호",
+      "text": "고객 안내 결정의 실행은 제가 맡습니다. 성호님은 금요일까지 전용 문의 경로를 안내에 반영합니다."
+    },
+    {
+      "id": "0000000T7DJAB",
+      "sequence": 11,
+      "speaker": "은지",
+      "text": "갱신 처리 항목입니다. 시각 변환 표는 있고 화면 수정은 남았습니다."
+    },
+    {
+      "id": "0000000T7DJAC",
+      "sequence": 12,
+      "speaker": "미나",
+      "text": "환불 처리 항목입니다. 기본 환불식은 확인했고 예시 숫자는 검토 전입니다."
+    },
+    {
+      "id": "0000000T7DJAD",
+      "sequence": 13,
+      "speaker": "성호",
+      "text": "고객 안내 항목입니다. 문의 주소는 개설됐고 안내 반영은 아직입니다."
+    },
+    {
+      "id": "0000000T7DJAE",
+      "sequence": 14,
+      "speaker": "은지",
+      "text": "갱신 처리 항목입니다. 서로 다른 시간대의 갱신 안내 표기는 미정입니다."
+    },
+    {
+      "id": "0000000T7DJAF",
+      "sequence": 15,
+      "speaker": "미나",
+      "text": "환불 처리 항목입니다. 쿠폰 사용분의 부분 환불 계산은 미정입니다."
+    },
+    {
+      "id": "0000000T7DJAG",
+      "sequence": 16,
+      "speaker": "성호",
+      "text": "고객 안내 항목입니다. 주말 문의 응답 담당은 미정입니다."
+    },
+    {
+      "id": "0000000T7DJAH",
+      "sequence": 17,
+      "speaker": "은지",
+      "text": "갱신 처리 항목입니다. 결제 기록을 기준으로 하면 날짜 경계의 오차를 줄일 수 있습니다."
+    },
+    {
+      "id": "0000000T7DJAJ",
+      "sequence": 18,
+      "speaker": "미나",
+      "text": "환불 처리 항목입니다. 예시가 없으면 같은 환불식을 서로 다르게 해석합니다."
+    },
+    {
+      "id": "0000000T7DJAK",
+      "sequence": 19,
+      "speaker": "성호",
+      "text": "고객 안내 항목입니다. 문의 경로가 한곳에 있어야 중복 응답을 줄일 수 있습니다."
+    },
+    {
+      "id": "0000000T7DJAM",
+      "sequence": 20,
+      "speaker": "은지",
+      "text": "갱신 처리 항목입니다. 갱신 이력 보관 기간은 미정입니다."
+    },
+    {
+      "id": "0000000T7DJAN",
+      "sequence": 21,
+      "speaker": "미나",
+      "text": "환불 처리 항목입니다. 해외 통화 환산 시점은 미정입니다."
+    },
+    {
+      "id": "0000000T7DJAP",
+      "sequence": 22,
+      "speaker": "성호",
+      "text": "고객 안내 항목입니다. 전환 안내의 추가 언어는 미정입니다."
+    },
+    {
+      "id": "0000000T7DJAQ",
+      "sequence": 23,
+      "speaker": "은지",
+      "text": "세 항목은 이번 준비 안건의 하위 주제입니다. 뒤에 나온 미결도 각 항목에 남겨 주세요."
+    }
+  ],
+  "proposals": [
+    {
+      "id": "0000000T7DK99",
+      "revision": 1,
+      "kind": "AGENDA",
+      "content": "Orbit 구독 전환 준비 한 안건에서 갱신·환불·안내를 점검합니다.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000T7DJA1",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0000000T7DK9A",
+      "revision": 1,
+      "kind": "ISSUE",
+      "content": "갱신 기준 시각이 화면과 결제 기록에서 다릅니다.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000T7DJA2",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0000000T7DK9B",
+      "revision": 1,
+      "kind": "ISSUE",
+      "content": "부분 환불 예시가 안내 문서에 없습니다.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000T7DJA3",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0000000T7DK9C",
+      "revision": 1,
+      "kind": "ISSUE",
+      "content": "전환 안내에 문의 경로가 빠졌습니다.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000T7DJA4",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0000000T7DK9D",
+      "revision": 1,
+      "kind": "DECISION",
+      "content": "갱신은 결제 기록의 시각을 기준으로 합니다.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000T7DJA5",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0000000T7DK9E",
+      "revision": 1,
+      "kind": "DECISION",
+      "content": "부분 환불에는 사용 일수별 계산 예시를 제공합니다.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000T7DJA6",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0000000T7DK9F",
+      "revision": 1,
+      "kind": "DECISION",
+      "content": "전환 안내 하단에 전용 문의 경로를 넣습니다.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000T7DJA7",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0000000T7DK9G",
+      "revision": 1,
+      "kind": "ACTION_ITEM",
+      "content": "은지님은 수요일까지 갱신 화면 시각을 수정합니다.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000T7DJA8",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0000000T7DK9H",
+      "revision": 1,
+      "kind": "ACTION_ITEM",
+      "content": "미나님은 목요일까지 사용 일수별 환불 예시를 만듭니다.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000T7DJA9",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0000000T7DK9J",
+      "revision": 1,
+      "kind": "ACTION_ITEM",
+      "content": "성호님은 금요일까지 전용 문의 경로를 안내에 반영합니다.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000T7DJAA",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0000000T7DK9K",
+      "revision": 1,
+      "kind": "STATUS_REPORT",
+      "content": "시각 변환 표는 있고 화면 수정은 남았습니다.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000T7DJAB",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0000000T7DK9M",
+      "revision": 1,
+      "kind": "STATUS_REPORT",
+      "content": "기본 환불식은 확인했고 예시 숫자는 검토 전입니다.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000T7DJAC",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0000000T7DK9N",
+      "revision": 1,
+      "kind": "STATUS_REPORT",
+      "content": "문의 주소는 개설됐고 안내 반영은 아직입니다.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000T7DJAD",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0000000T7DK9P",
+      "revision": 1,
+      "kind": "QUESTION",
+      "content": "서로 다른 시간대의 갱신 안내 표기는 미정입니다.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000T7DJAE",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0000000T7DK9Q",
+      "revision": 1,
+      "kind": "QUESTION",
+      "content": "쿠폰 사용분의 부분 환불 계산은 미정입니다.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000T7DJAF",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0000000T7DK9R",
+      "revision": 1,
+      "kind": "QUESTION",
+      "content": "주말 문의 응답 담당은 미정입니다.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000T7DJAG",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0000000T7DK9S",
+      "revision": 1,
+      "kind": "INSIGHT",
+      "content": "결제 기록을 기준으로 하면 날짜 경계의 오차를 줄일 수 있습니다.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000T7DJAH",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0000000T7DK9T",
+      "revision": 1,
+      "kind": "INSIGHT",
+      "content": "예시가 없으면 같은 환불식을 서로 다르게 해석합니다.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000T7DJAJ",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0000000T7DK9V",
+      "revision": 1,
+      "kind": "INSIGHT",
+      "content": "문의 경로가 한곳에 있어야 중복 응답을 줄일 수 있습니다.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000T7DJAK",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0000000T7DK9W",
+      "revision": 1,
+      "kind": "QUESTION",
+      "content": "갱신 이력 보관 기간은 미정입니다.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000T7DJAM",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0000000T7DK9X",
+      "revision": 1,
+      "kind": "QUESTION",
+      "content": "해외 통화 환산 시점은 미정입니다.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000T7DJAN",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0000000T7DK9Y",
+      "revision": 1,
+      "kind": "QUESTION",
+      "content": "전환 안내의 추가 언어는 미정입니다.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000T7DJAP",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    }
+  ]
+}

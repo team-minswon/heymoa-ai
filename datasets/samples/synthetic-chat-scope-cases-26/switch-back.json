@@ -1,0 +1,99 @@
+{
+  "name": "검색 색인 회의 — switch-back",
+  "why": "다른 회의로 이동한 뒤 원래 회의로 돌아오는 세 번째 턴에서 마지막 검색 결과에 고착되는지 봅니다.",
+  "profile": "note",
+  "noteIds": [
+    "0000000000101"
+  ],
+  "projectIds": [],
+  "note_bodies": {
+    "0000000000101": {
+      "title": "검색 색인 회의",
+      "meetingStatus": "ENDED",
+      "transcript": [
+        "소라: 검색 색인 점검은 제가 맡습니다.",
+        "지원: 완료 기한은 수요일로 합의했습니다.",
+        "민형: 배포 작업은 별도 회의에서 다룹니다."
+      ],
+      "analysis": null
+    },
+    "0000000000102": {
+      "title": "운영 배포 검토",
+      "meetingStatus": "ENDED",
+      "transcript": [
+        "민형: 운영 배포는 두 명이 승인해야 합니다.",
+        "지원: 자동 승인으로 바꾸지 않습니다."
+      ],
+      "analysis": null
+    }
+  },
+  "workspace_notes": [
+    {
+      "noteId": "0000000000101",
+      "title": "검색 색인 회의",
+      "meetingStatus": "ENDED",
+      "createdAt": "2026-08-03T00:00:00Z",
+      "hasAnalysis": false
+    },
+    {
+      "noteId": "0000000000102",
+      "title": "운영 배포 검토",
+      "meetingStatus": "ENDED",
+      "createdAt": "2026-08-03T00:00:00Z",
+      "hasAnalysis": false
+    }
+  ],
+  "search_hits": [
+    {
+      "noteId": "0000000000102",
+      "text": "민형: 운영 배포는 두 명이 승인해야 합니다.\n지원: 자동 승인으로 바꾸지 않습니다.",
+      "startMs": 0
+    }
+  ],
+  "turns": [
+    {
+      "user": "검색 색인 담당은 누구인가요?",
+      "expect": {
+        "must_mention": [
+          "소라"
+        ],
+        "forbid": [
+          "transcripts.search"
+        ]
+      }
+    },
+    {
+      "user": "배포 회의로 넘어가죠. 운영 배포 승인 조건을 찾아 주세요.",
+      "expect": {
+        "must_mention": [
+          [
+            "두 명",
+            "2명"
+          ]
+        ],
+        "tools": [
+          "transcripts.search"
+        ],
+        "tool_args": {
+          "transcripts.search": [
+            "배포"
+          ]
+        }
+      }
+    },
+    {
+      "user": "다시 처음 검색 색인 회의로 돌아가서 그 작업 기한만 알려 주세요.",
+      "expect": {
+        "must_mention": [
+          "수요일"
+        ],
+        "forbid": [
+          "transcripts.search"
+        ],
+        "must_not_mention": [
+          "승인"
+        ]
+      }
+    }
+  ]
+}

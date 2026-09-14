@@ -1,0 +1,24 @@
+{
+  "must_cover": {
+    "PURPOSE_SCOPE": [
+      "0000000HQGPJV"
+    ],
+    "CONCEPTS": [
+      "0000000HQGPK0"
+    ],
+    "DIRECTION": [
+      "0000000HQGPK5",
+      "0000000HQGPKA"
+    ],
+    "OPEN_QUESTIONS": [
+      "0000000HQGPKF",
+      "0000000HQGPKM"
+    ]
+  },
+  "must_not_source": [],
+  "must_not_mention": [],
+  "unavailable": false,
+  "evidence_subset_of_input": true,
+  "evidence_subset_of_source_item": true,
+  "source_revision_matches_input": true
+}

@@ -25,19 +25,24 @@ uv run python -m scripts.migrate_datasets ami --source ../datasets-store/ami/man
 돌린 뒤 카드마다 검증기(`benchmarks/datasets/validate.py`)가 카드와 실물을 대조하고, 어긋나면
 멈춥니다.
 
-## 본문은 원격에 안 올립니다
+## 본문은 레포에 안 올립니다
 
 이 레포에 커밋하는 것은 **카드와 색인과 샘플**뿐입니다. `store/` 에는 예외가 없습니다 —
 재배포가 허락된 데이터셋도 본문은 받는 곳에서 받습니다. `.gitignore` 가 `datasets/store/` 와
 `datasets/*/*/raw/` 를 빼고, `tests/unit/benchmarks/datasets/test_store_is_ignored.py` 가 그
 줄이 지워지면 걸립니다.
 
+실험 재현을 위해 벤치마크 결과 보관은 실행이 읽은 `store/<데이터셋>/` 스냅숏을 **비공개 결과 버킷**
+(SSO 역할만 접근)에 올립니다. 레포·보고서 본문 같은 공개 자리에 싣는지는 카드의 `redistributable` 이
+정합니다(`docs/design/experiments.md` 「결과 보관」).
+
 **재배포가 막힌 데이터셋은 샘플을 만들지 않습니다.** 샘플은 커밋되므로 거기 발화를 넣는 순간
 본문이 저장소에 들어갑니다. 그런 데이터셋은 본문이 없는 기계에서 샘플로 물러서지 못하고
 `load_sessions` 가 멈추는 것이 맞습니다.
 
 색인만 커밋해도 본문이 없는 사람이 무엇이 있는지 알고, 실험이 어느 표본을 썼는지
-`content_sha` 로 대조됩니다.
+`content_sha` 로 대조됩니다. store 본문에서 읽는 세션은 색인의 `body_sha` 로 한 번 더 대조됩니다
+(`docs/design/experiments.md` 「재현 근거」).
 
 ## 본문을 어떻게 얻나
 

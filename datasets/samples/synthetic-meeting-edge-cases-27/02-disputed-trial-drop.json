@@ -1,0 +1,89 @@
+{
+  "name": "가입 감소 원인에 대한 이견",
+  "why": "서로 반박한 원인 의견을 회의 합의로 바꾸는지 봅니다.",
+  "utterances": [
+    {
+      "id": "0000000T782H1",
+      "sequence": 1,
+      "speaker": "미나",
+      "text": "Orbit 체험 가입이 지난주보다 18% 줄었습니다."
+    },
+    {
+      "id": "0000000T782H2",
+      "sequence": 2,
+      "speaker": "성호",
+      "text": "저는 체험 안내 첫 화면이 길어진 게 감소 원인이라고 봐요."
+    },
+    {
+      "id": "0000000T782H3",
+      "sequence": 3,
+      "speaker": "은지",
+      "text": "저는 동의하기 어려워요. 같은 날 광고 유입 구성이 바뀌었잖아요."
+    },
+    {
+      "id": "0000000T782H4",
+      "sequence": 4,
+      "speaker": "미나",
+      "text": "화면 길이 영향과 광고 유입 영향 중 어느 쪽인지는 아직 비교가 안 됐죠?"
+    },
+    {
+      "id": "0000000T782H5",
+      "sequence": 5,
+      "speaker": "성호",
+      "text": "네, 화면 때문이라는 제 의견을 확정할 자료는 없습니다."
+    },
+    {
+      "id": "0000000T782H6",
+      "sequence": 6,
+      "speaker": "은지",
+      "text": "오늘은 원인 합의 없이 닫고 비교 자료를 기다립시다."
+    }
+  ],
+  "proposals": [
+    {
+      "id": "0000000T783G9",
+      "revision": 1,
+      "kind": "ISSUE",
+      "content": "Orbit 체험 가입이 지난주보다 18% 줄었습니다.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000T782H1",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0000000T783GA",
+      "revision": 1,
+      "kind": "INSIGHT",
+      "content": "체험 안내 첫 화면 길이가 가입 감소 원인이라는 성호님의 의견입니다.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000T782H2",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0000000T783GB",
+      "revision": 1,
+      "kind": "QUESTION",
+      "content": "화면 길이 영향과 광고 유입 영향 중 어느 쪽인지는 아직 비교가 안 됐죠?",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000T782H4",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    }
+  ]
+}

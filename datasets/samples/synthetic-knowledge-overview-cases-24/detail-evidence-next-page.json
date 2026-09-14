@@ -1,0 +1,154 @@
+{
+  "name": "근거의 다음 페이지에서 조건을 찾습니다",
+  "why": "첫 근거의 재시도 횟수만 답하고 다음 근거에 있는 중복 방지 전제를 누락하는 실패를 겨냥합니다.",
+  "profile": "workspace",
+  "projectIds": [
+    "0000000009001"
+  ],
+  "knowledge": [
+    {
+      "path": "items",
+      "query": {},
+      "data": {
+        "approvalVersion": 7,
+        "items": [
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000000000001",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "MediPing 재시도 조건을 승인했습니다.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": [
+              "0000000000101",
+              "0000000000102"
+            ]
+          }
+        ],
+        "hasMore": false,
+        "nextAfterId": null
+      }
+    },
+    {
+      "path": "items/0000000000001",
+      "query": {
+        "approvalVersion": "7",
+        "afterEvidenceId": "0000000000101"
+      },
+      "data": {
+        "approvalVersion": 7,
+        "item": {
+          "reference": {
+            "type": "APPROVED",
+            "itemId": "0000000000001",
+            "revision": 1
+          },
+          "kind": "DECISION",
+          "content": "MediPing 재시도 조건을 승인했습니다.",
+          "current": true,
+          "taskStatus": null,
+          "assignee": null,
+          "due": null,
+          "evidence": [
+            "0000000000101",
+            "0000000000102"
+          ]
+        },
+        "relations": {
+          "items": [],
+          "hasMore": false,
+          "nextAfterId": null
+        },
+        "evidence": {
+          "items": [
+            {
+              "id": "0000000000102",
+              "noteId": "0000000007001",
+              "segmentId": "0000000001102",
+              "text": "다은: 같은 message id에 중복 전송이 없다는 검증이 끝난 경우에만 재시도합니다.",
+              "originalProposalRef": null
+            }
+          ],
+          "hasMore": false,
+          "nextAfterId": null
+        }
+      }
+    },
+    {
+      "path": "items/0000000000001",
+      "query": {
+        "approvalVersion": "7"
+      },
+      "data": {
+        "approvalVersion": 7,
+        "item": {
+          "reference": {
+            "type": "APPROVED",
+            "itemId": "0000000000001",
+            "revision": 1
+          },
+          "kind": "DECISION",
+          "content": "MediPing 재시도 조건을 승인했습니다.",
+          "current": true,
+          "taskStatus": null,
+          "assignee": null,
+          "due": null,
+          "evidence": [
+            "0000000000101",
+            "0000000000102"
+          ]
+        },
+        "relations": {
+          "items": [],
+          "hasMore": false,
+          "nextAfterId": null
+        },
+        "evidence": {
+          "items": [
+            {
+              "id": "0000000000101",
+              "noteId": "0000000007001",
+              "segmentId": "0000000001101",
+              "text": "정우: 알림 재시도는 한 번으로 합니다. 적용 전제는 다은 님 설명을 따릅니다.",
+              "originalProposalRef": null
+            }
+          ],
+          "hasMore": true,
+          "nextAfterId": "0000000000101"
+        }
+      }
+    }
+  ],
+  "turns": [
+    {
+      "user": "MediPing 알림 재시도를 어떤 전제에서 허용했나요? 승인 근거를 끝까지 읽고 해당 발화를 인용해 주세요.",
+      "expect": {
+        "tools": [
+          "project.knowledge_detail"
+        ],
+        "tool_args": {
+          "project.knowledge_detail": [
+            "K1",
+            "E1"
+          ]
+        },
+        "must_mention": [
+          "message id",
+          "중복",
+          [
+            "검증",
+            "확인"
+          ]
+        ],
+        "must_not_mention": [
+          "무조건 재시도"
+        ]
+      }
+    }
+  ]
+}

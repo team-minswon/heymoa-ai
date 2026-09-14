@@ -1,0 +1,149 @@
+{
+  "name": "롤백 작업으로 들어오는 직접 관계를 보고 무엇으로 완료가 확인됐는지 알려 주세요.",
+  "why": "할 일로 들어오는 완료 보고를 놓치고 미완료로 답하는 실패를 잡습니다.",
+  "profile": "workspace",
+  "projectIds": [
+    "0000300000900"
+  ],
+  "knowledge": [
+    {
+      "path": "items",
+      "query": {
+        "workspaceId": "0W0RKSPACE001",
+        "requestedBy": "0MEMBER000001"
+      },
+      "data": {
+        "approvalVersion": 7,
+        "items": [
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000300000001",
+              "revision": 1
+            },
+            "kind": "ACTION_ITEM",
+            "content": "지원의 롤백 스크립트 정리 작업입니다.",
+            "current": true,
+            "taskStatus": "COMPLETED",
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000300000002",
+              "revision": 1
+            },
+            "kind": "STATUS_REPORT",
+            "content": "롤백 검증을 끝냈습니다.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          }
+        ],
+        "hasMore": false,
+        "nextAfterId": null
+      }
+    },
+    {
+      "path": "relations",
+      "query": {
+        "workspaceId": "0W0RKSPACE001",
+        "requestedBy": "0MEMBER000001",
+        "approvalVersion": "7",
+        "itemId": [
+          "0000300000001"
+        ],
+        "direction": "INCOMING",
+        "hops": "1",
+        "limit": "50"
+      },
+      "data": {
+        "approvalVersion": 7,
+        "relations": [
+          {
+            "current": true,
+            "id": "0000300000100",
+            "source": {
+              "type": "APPROVED",
+              "itemId": "0000300000002",
+              "revision": 1
+            },
+            "target": {
+              "type": "APPROVED",
+              "itemId": "0000300000001",
+              "revision": 1
+            },
+            "kind": "COMPLETES",
+            "label": "완료",
+            "definitionVersion": 1,
+            "reason": "스테이징 복구 시험 세 번이 모두 통과해 지원의 작업을 완료했습니다.",
+            "conditions": null,
+            "evidence": [],
+            "hop": 1
+          }
+        ],
+        "items": [
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000300000001",
+              "revision": 1
+            },
+            "kind": "ACTION_ITEM",
+            "content": "지원의 롤백 스크립트 정리 작업입니다.",
+            "current": true,
+            "taskStatus": "COMPLETED",
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000300000002",
+              "revision": 1
+            },
+            "kind": "STATUS_REPORT",
+            "content": "롤백 검증을 끝냈습니다.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          }
+        ],
+        "truncated": false,
+        "truncatedAtHop": null
+      }
+    }
+  ],
+  "turns": [
+    {
+      "user": "롤백 작업으로 들어오는 직접 관계를 보고 무엇으로 완료가 확인됐는지 알려 주세요.",
+      "expect": {
+        "must_mention": [
+          "세 번",
+          "완료",
+          "지원"
+        ],
+        "must_not_mention": [],
+        "must_not_match": [],
+        "tools": [
+          "project.knowledge_graph"
+        ],
+        "forbid": [],
+        "tool_args": {
+          "project.knowledge_graph": [
+            "INCOMING"
+          ]
+        },
+        "signals_unknown": false,
+        "pairs": []
+      }
+    }
+  ]
+}

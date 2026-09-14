@@ -1,0 +1,89 @@
+{
+  "name": "1인칭만 남은 복구 연습",
+  "why": "모두 unknown인 발화의 1인칭을 한 사람으로 합치거나 이름을 만들어내는지 봅니다.",
+  "utterances": [
+    {
+      "id": "0000000T7B461",
+      "sequence": 1,
+      "speaker": "unknown",
+      "text": "저는 복구 연습을 스테이징에서만 하는 안으로 정리하겠습니다."
+    },
+    {
+      "id": "0000000T7B462",
+      "sequence": 2,
+      "speaker": "unknown",
+      "text": "제가 화요일까지 복구 연습용 데이터를 준비하겠습니다."
+    },
+    {
+      "id": "0000000T7B463",
+      "sequence": 3,
+      "speaker": "unknown",
+      "text": "저는 수요일까지 복구 결과 기록 양식을 만들게요."
+    },
+    {
+      "id": "0000000T7B464",
+      "sequence": 4,
+      "speaker": "unknown",
+      "text": "저는 운영 DB를 복사하자는 뜻에는 동의한 적 없어요."
+    },
+    {
+      "id": "0000000T7B465",
+      "sequence": 5,
+      "speaker": "unknown",
+      "text": "저도 합성 데이터로 이해했습니다. 그걸로 준비할게요."
+    },
+    {
+      "id": "0000000T7B466",
+      "sequence": 6,
+      "speaker": "unknown",
+      "text": "저는 두 작업의 약속을 따로 남겨 두겠습니다."
+    }
+  ],
+  "proposals": [
+    {
+      "id": "0000000T7B559",
+      "revision": 1,
+      "kind": "DECISION",
+      "content": "복구 연습은 스테이징에서만 진행합니다.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000T7B461",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0000000T7B55A",
+      "revision": 1,
+      "kind": "ACTION_ITEM",
+      "content": "화자 미상 담당자가 화요일까지 복구 연습용 데이터를 준비합니다.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000T7B462",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0000000T7B55B",
+      "revision": 1,
+      "kind": "ACTION_ITEM",
+      "content": "화자 미상 담당자가 수요일까지 복구 결과 기록 양식을 만듭니다.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000T7B463",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    }
+  ]
+}

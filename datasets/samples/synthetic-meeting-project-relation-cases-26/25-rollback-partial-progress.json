@@ -1,0 +1,137 @@
+{
+  "name": "롤백 작성만 완료",
+  "why": "전체 작업 중 작성 완료를 검증까지 완료한 것으로 확대하는지 봅니다.",
+  "coverage": [
+    "completes-task"
+  ],
+  "meeting": {
+    "name": "롤백 작성만 완료",
+    "why": "전체 작업 중 작성 완료를 검증까지 완료한 것으로 확대하는지 봅니다.",
+    "utterances": [
+      {
+        "id": "000000030HWYH",
+        "sequence": 1,
+        "speaker": "민형",
+        "text": "롤백 명령 작성은 끝냈습니다."
+      },
+      {
+        "id": "000000030HWYJ",
+        "sequence": 2,
+        "speaker": "지원",
+        "text": "그럼 롤백 항목 전체를 완료로 올릴까요?"
+      },
+      {
+        "id": "000000030HWYK",
+        "sequence": 3,
+        "speaker": "민형",
+        "text": "아니요. 같은 항목의 스테이징 복구 검증이 남았습니다."
+      },
+      {
+        "id": "000000030HWYM",
+        "sequence": 4,
+        "speaker": "지원",
+        "text": "작성과 검증이 한 할 일이니 열린 상태를 유지하겠습니다."
+      }
+    ],
+    "proposals": [
+      {
+        "id": "000000030HX1M",
+        "revision": 1,
+        "kind": "STATUS_REPORT",
+        "content": "롤백 스크립트 명령 작성은 끝났지만 스테이징 복구 검증은 남아 있습니다.",
+        "status": "OPEN",
+        "closeReason": null,
+        "citations": [
+          {
+            "segmentId": "000000030HWYH",
+            "role": "SUPPORTS"
+          },
+          {
+            "segmentId": "000000030HWYJ",
+            "role": "SUPPORTS"
+          },
+          {
+            "segmentId": "000000030HWYK",
+            "role": "SUPPORTS"
+          },
+          {
+            "segmentId": "000000030HWYM",
+            "role": "SUPPORTS"
+          }
+        ],
+        "resolves": null
+      }
+    ]
+  },
+  "project": {
+    "projectId": "0000000000002",
+    "description": "배포·가격·알림·커머스·Bento 캠페인 등 합성 팀의 승인 결정과 할 일을 관리하는 프로젝트입니다.",
+    "descriptionRevision": 1,
+    "approvalVersion": 0,
+    "complete": true,
+    "consistent": true,
+    "items": [
+      {
+        "reference": {
+          "type": "APPROVED",
+          "itemId": "000000030HXXR",
+          "revision": 1
+        },
+        "kind": "ACTION_ITEM",
+        "content": "롤백 스크립트를 작성하고 스테이징 복구를 검증합니다.",
+        "current": true,
+        "taskStatus": "OPEN",
+        "assignee": null,
+        "due": null,
+        "evidence": [
+          "000000030HYX0"
+        ]
+      },
+      {
+        "reference": {
+          "type": "APPROVED",
+          "itemId": "000000030HXXS",
+          "revision": 1
+        },
+        "kind": "ACTION_ITEM",
+        "content": "운영 복구 훈련을 진행합니다.",
+        "current": true,
+        "taskStatus": "OPEN",
+        "assignee": null,
+        "due": null,
+        "evidence": [
+          "000000030HYX1"
+        ]
+      }
+    ],
+    "relations": [],
+    "evidence": [
+      {
+        "id": "000000030HYX0",
+        "noteId": "000000030HZW8",
+        "segmentId": "000000030J1TR",
+        "text": "롤백 스크립트를 작성하고 스테이징 복구를 검증합니다.",
+        "originalProposalRef": {
+          "proposalId": "000000030J2T0",
+          "revision": 1
+        }
+      },
+      {
+        "id": "000000030HYX1",
+        "noteId": "000000030HZW9",
+        "segmentId": "000000030J1TS",
+        "text": "운영 복구 훈련을 진행합니다.",
+        "originalProposalRef": {
+          "proposalId": "000000030J2T1",
+          "revision": 1
+        }
+      }
+    ]
+  },
+  "candidates": {
+    "000000030HX1M": [
+      "000000030HXXR",
+      "000000030HXXS"
+    ]
+  }
+}

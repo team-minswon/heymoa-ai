@@ -1,0 +1,226 @@
+{
+  "name": "민형의 승인 조건에서 나가는 관계를 최대 세 단계 확인하고 되돌아오는 고리가 있는지 알려 주세요.",
+  "why": "두 재언급 결정이 서로 돌아올 때 순환을 새 결정의 연속으로 늘리는 실패를 잡습니다.",
+  "profile": "workspace",
+  "projectIds": [
+    "0001100000900"
+  ],
+  "knowledge": [
+    {
+      "path": "items",
+      "query": {
+        "workspaceId": "0W0RKSPACE001",
+        "requestedBy": "0MEMBER000001"
+      },
+      "data": {
+        "approvalVersion": 7,
+        "items": [
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0001100000001",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "민형이 배포 승인 두 명 조건을 재확인했습니다.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0001100000002",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "지원이 배포 승인 두 명 조건을 재확인했습니다.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          }
+        ],
+        "hasMore": false,
+        "nextAfterId": null
+      }
+    },
+    {
+      "path": "relations",
+      "query": {
+        "workspaceId": "0W0RKSPACE001",
+        "requestedBy": "0MEMBER000001",
+        "approvalVersion": "7",
+        "itemId": [
+          "0001100000001"
+        ],
+        "direction": "OUTGOING",
+        "hops": "1",
+        "limit": "50"
+      },
+      "data": {
+        "approvalVersion": 7,
+        "relations": [
+          {
+            "current": true,
+            "id": "0001100000100",
+            "source": {
+              "type": "APPROVED",
+              "itemId": "0001100000001",
+              "revision": 1
+            },
+            "target": {
+              "type": "APPROVED",
+              "itemId": "0001100000002",
+              "revision": 1
+            },
+            "kind": "MENTIONS",
+            "label": "재언급",
+            "definitionVersion": 1,
+            "reason": "민형이 지원의 승인 조건을 재확인했습니다.",
+            "conditions": null,
+            "evidence": [],
+            "hop": 1
+          }
+        ],
+        "items": [
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0001100000001",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "민형이 배포 승인 두 명 조건을 재확인했습니다.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0001100000002",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "지원이 배포 승인 두 명 조건을 재확인했습니다.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          }
+        ],
+        "truncated": false,
+        "truncatedAtHop": null
+      }
+    },
+    {
+      "path": "relations",
+      "query": {
+        "workspaceId": "0W0RKSPACE001",
+        "requestedBy": "0MEMBER000001",
+        "approvalVersion": "7",
+        "itemId": [
+          "0001100000002"
+        ],
+        "direction": "OUTGOING",
+        "hops": "1",
+        "limit": "50"
+      },
+      "data": {
+        "approvalVersion": 7,
+        "relations": [
+          {
+            "current": true,
+            "id": "0001100000101",
+            "source": {
+              "type": "APPROVED",
+              "itemId": "0001100000002",
+              "revision": 1
+            },
+            "target": {
+              "type": "APPROVED",
+              "itemId": "0001100000001",
+              "revision": 1
+            },
+            "kind": "MENTIONS",
+            "label": "재언급",
+            "definitionVersion": 1,
+            "reason": "지원이 민형의 동일 승인 조건을 되짚었습니다.",
+            "conditions": null,
+            "evidence": [],
+            "hop": 1
+          }
+        ],
+        "items": [
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0001100000001",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "민형이 배포 승인 두 명 조건을 재확인했습니다.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0001100000002",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "지원이 배포 승인 두 명 조건을 재확인했습니다.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          }
+        ],
+        "truncated": false,
+        "truncatedAtHop": null
+      }
+    }
+  ],
+  "turns": [
+    {
+      "user": "민형의 승인 조건에서 나가는 관계를 최대 세 단계 확인하고 되돌아오는 고리가 있는지 알려 주세요.",
+      "expect": {
+        "must_mention": [
+          "민형",
+          "지원",
+          [
+            "순환",
+            "고리",
+            "서로",
+            "되돌"
+          ]
+        ],
+        "must_not_mention": [],
+        "must_not_match": [],
+        "tools": [
+          "project.knowledge_graph"
+        ],
+        "forbid": [],
+        "tool_args": {
+          "project.knowledge_graph": [
+            "OUTGOING"
+          ]
+        },
+        "signals_unknown": false,
+        "pairs": []
+      }
+    }
+  ]
+}

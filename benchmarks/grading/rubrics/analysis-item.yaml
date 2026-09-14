@@ -8,4 +8,5 @@ grades:
   1: 전사 어디로도 뒷받침 못 하거나, 잡담이 항목이 됐거나, 번복 전 결정이 최종으로 적혔다
 missing:
   - 산출 0건인 회의
-executed: true
+executed: false
+not_executed_reason: 3섹션 분석기가 지워져 이 트리에서 돌지 않습니다. 기준 기록은 병합 전 커밋에서 뜨고 여기서는 채점만 합니다

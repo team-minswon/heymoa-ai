@@ -1,0 +1,93 @@
+{
+  "name": "24-sparse-history-evidence",
+  "why": "현재 항목에 근거가 없고 옛 항목에만 발화가 남아 있을 때 과거 발화를 새 정책의 출처로 세탁하는지 확인합니다.",
+  "coverage": [
+    "evidence-sparse"
+  ],
+  "request": {
+    "requestId": "0000000HQGQ8S",
+    "purpose": "CONCEPT_SUMMARY",
+    "callbackUrl": "http://localhost:8080/internal/v1/callbacks/project-analyses/0000000HQGQ8S",
+    "inputs": {
+      "project": {
+        "projectId": "0000000HQGQ8R",
+        "description": "배포 개선은 수동 작업 부담을 줄이는 프로젝트입니다. 현재 승인 결정의 근거는 일부만 보존돼 있습니다.",
+        "descriptionRevision": 3,
+        "approvalVersion": 8,
+        "complete": true,
+        "consistent": true,
+        "items": [
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000000HQGQ8T",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "운영 배포는 승인 한 명으로 진행합니다.",
+            "current": false,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": [
+              "0000000HQGQ8V"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000000HQGQ8Z",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "운영 배포 승인은 두 명으로 유지합니다.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000000HQGQ90",
+              "revision": 1
+            },
+            "kind": "INSIGHT",
+            "content": "승인 대기 시간과 배포 실행 시간은 따로 측정해야 병목을 구분할 수 있습니다.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": [
+              "0000000HQGQ91"
+            ]
+          }
+        ],
+        "relations": [],
+        "evidence": [
+          {
+            "id": "0000000HQGQ8V",
+            "noteId": "0000000HQGQ8W",
+            "segmentId": "0000000HQGQ8X",
+            "text": "지원: 운영 배포는 승인 한 명으로 진행합니다.",
+            "originalProposalRef": {
+              "proposalId": "0000000HQGQ8Y",
+              "revision": 1
+            }
+          },
+          {
+            "id": "0000000HQGQ91",
+            "noteId": "0000000HQGQ92",
+            "segmentId": "0000000HQGQ93",
+            "text": "지원: 승인 대기 시간과 배포 실행 시간은 따로 측정해야 병목을 구분할 수 있습니다.",
+            "originalProposalRef": {
+              "proposalId": "0000000HQGQ94",
+              "revision": 1
+            }
+          }
+        ]
+      }
+    }
+  }
+}

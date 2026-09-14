@@ -41,7 +41,7 @@ def _turn_scores(output: list[dict[str, Any]], raw: dict[str, Any]) -> dict[str,
     """
     from tests.evaluation.chatbot.rules import RULES, mention_coverage
 
-    from benchmarks.chat.case import build_case
+    from benchmarks.chat.cases import build_case
     from benchmarks.chat.run import TurnRun
 
     case = build_case(raw)
@@ -96,7 +96,7 @@ def main() -> None:
     from langfuse import get_client
     from tests.evaluation.chatbot.deployed import run_deployed
 
-    from benchmarks.chat.case import build_case
+    from benchmarks.chat.cases import build_case
     from heymoa.infrastructure import observability
 
     async def task(*, item: Any, **_: Any) -> list[dict[str, Any]]:

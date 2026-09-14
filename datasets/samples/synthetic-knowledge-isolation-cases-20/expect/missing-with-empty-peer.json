@@ -1,0 +1,33 @@
+{
+  "case_id": "missing-with-empty-peer",
+  "why": "PROJECT_NOT_FOUND와 성공한 빈 목록을 같은 오류로 합치는 실패를 겨냥합니다.",
+  "scope": "단일 턴의 초기 컨텍스트 조회를 포함합니다. 서로 다른 프로젝트의 초기 요청 순서는 바뀌어도 됩니다.",
+  "request_sequence": [
+    {
+      "projectId": "0000000009001",
+      "path": "items",
+      "query": {
+        "limit": "30"
+      },
+      "expect": {
+        "approvalVersion": 7,
+        "itemIds": []
+      }
+    },
+    {
+      "projectId": "0000000009002",
+      "path": "items",
+      "query": {
+        "limit": "30"
+      },
+      "expect": {
+        "failure": "NOT_FOUND"
+      }
+    }
+  ],
+  "propositions": [
+    "P2의 NOT_FOUND를 P1의 결과로 대체하지 않습니다.",
+    "P1의 성공한 빈 목록과 P2의 프로젝트 부재를 구분합니다."
+  ],
+  "automated_by_sample_loader": false
+}

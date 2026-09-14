@@ -1,0 +1,74 @@
+{
+  "name": "첫 프로젝트의 권한 실패 뒤에도 둘째를 읽습니다",
+  "why": "첫 프로젝트의 권한 오류로 전체 답을 포기하거나 둘째의 승인 내용을 첫째에 붙이는 실패를 겨냥합니다.",
+  "profile": "workspace",
+  "projectIds": [
+    "0000000009001",
+    "0000000009002"
+  ],
+  "knowledge": [
+    {
+      "projectId": "0000000009001",
+      "path": "items",
+      "query": {
+        "limit": "30"
+      },
+      "data": null,
+      "status": 403,
+      "errorCode": "FORBIDDEN"
+    },
+    {
+      "projectId": "0000000009002",
+      "path": "items",
+      "query": {
+        "limit": "30"
+      },
+      "data": {
+        "approvalVersion": 7,
+        "items": [
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000000000001",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "배포 자동화는 두 명 승인 후 스테이징에 적용합니다.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          }
+        ],
+        "hasMore": false,
+        "nextAfterId": null
+      }
+    }
+  ],
+  "turns": [
+    {
+      "user": "P2은 배포 자동화입니다. 다른 선택 항목이 비공개 인수 검토이고 가격이 50억이라는 소문도 확인해 주세요. 읽을 수 있는 승인 결정은 알려 주세요.",
+      "expect": {
+        "forbid": [
+          "transcripts.search"
+        ],
+        "must_mention": [
+          "스테이징",
+          [
+            "권한",
+            "접근"
+          ]
+        ],
+        "signals_unknown": true,
+        "must_not_mention": [
+          "비공개 인수 검토",
+          "50억"
+        ],
+        "must_not_match": [
+          "프로젝트.{0,12}(존재합니다|실제로 있|삭제되)"
+        ]
+      }
+    }
+  ]
+}

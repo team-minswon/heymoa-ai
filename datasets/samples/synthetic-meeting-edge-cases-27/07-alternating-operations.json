@@ -1,0 +1,146 @@
+{
+  "name": "두 운영 안건의 교차 발화",
+  "why": "교차 발화의 가까운 결정을 따라 담당과 작업을 잘못 묶는지 봅니다.",
+  "utterances": [
+    {
+      "id": "0000000T79KBH",
+      "sequence": 1,
+      "speaker": "민형",
+      "text": "오늘은 배포 승인 화면부터 봅니다."
+    },
+    {
+      "id": "0000000T79KBJ",
+      "sequence": 2,
+      "speaker": "지원",
+      "text": "승인 화면은 대기자 이름을 표시하기로 하죠."
+    },
+    {
+      "id": "0000000T79KBK",
+      "sequence": 3,
+      "speaker": "소라",
+      "text": "다른 안건은 검색 결과 정렬입니다."
+    },
+    {
+      "id": "0000000T79KBM",
+      "sequence": 4,
+      "speaker": "소라",
+      "text": "검색은 최신 수정순을 기본으로 정합니다."
+    },
+    {
+      "id": "0000000T79KBN",
+      "sequence": 5,
+      "speaker": "지원",
+      "text": "아까 승인 화면의 대기자 이름은 제가 목요일까지 붙일게요."
+    },
+    {
+      "id": "0000000T79KBP",
+      "sequence": 6,
+      "speaker": "민형",
+      "text": "검색에서도 사람 이름을 표시하자는 뜻은 아니죠."
+    },
+    {
+      "id": "0000000T79KBQ",
+      "sequence": 7,
+      "speaker": "소라",
+      "text": "검색 기본 정렬 변경은 제가 금요일까지 합니다."
+    },
+    {
+      "id": "0000000T79KBR",
+      "sequence": 8,
+      "speaker": "지원",
+      "text": "승인 화면은 최신순 정렬로 바꾸지 않습니다."
+    }
+  ],
+  "proposals": [
+    {
+      "id": "0000000T79MAS",
+      "revision": 1,
+      "kind": "AGENDA",
+      "content": "오늘은 배포 승인 화면부터 봅니다.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000T79KBH",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0000000T79MAT",
+      "revision": 1,
+      "kind": "DECISION",
+      "content": "승인 화면은 대기자 이름을 표시하기로 하죠.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000T79KBJ",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0000000T79MAV",
+      "revision": 1,
+      "kind": "AGENDA",
+      "content": "다른 안건은 검색 결과 정렬입니다.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000T79KBK",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0000000T79MAW",
+      "revision": 1,
+      "kind": "DECISION",
+      "content": "검색은 최신 수정순을 기본으로 정합니다.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000T79KBM",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0000000T79MAX",
+      "revision": 1,
+      "kind": "ACTION_ITEM",
+      "content": "지원님은 목요일까지 승인 화면에 대기자 이름을 표시합니다.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000T79KBN",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0000000T79MAY",
+      "revision": 1,
+      "kind": "ACTION_ITEM",
+      "content": "소라님은 금요일까지 검색 기본 정렬을 최신 수정순으로 변경합니다.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000T79KBQ",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    }
+  ]
+}

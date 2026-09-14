@@ -1,0 +1,16 @@
+{
+  "case_id": "stop-budget-known",
+  "consumer": "수동 trace 검증용입니다. 현재 ChatCase 로더와 기본 채점기는 이 파일을 읽지 않습니다.",
+  "turn": 1,
+  "ordered_tools": [
+    "notes.read"
+  ],
+  "tool_counts": {
+    "notes.read": {
+      "exact": 1
+    }
+  },
+  "total_tool_calls": {
+    "exact": 1
+  }
+}

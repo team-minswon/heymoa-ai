@@ -3,9 +3,11 @@ from pathlib import Path
 
 import pytest
 
-from benchmarks.budget.pricing import SNAPSHOT, Pricing, UnknownModelError, load_pricing
+from benchmarks.budget.pricing import Pricing, UnknownModelError, load_pricing
+from benchmarks.settings import DEFAULT_SETTINGS, load_settings
 from heymoa.infrastructure.llm.usage import GatewayUsage
 from heymoa.infrastructure.policies.loading import load_policies
+from tests.paths import ROOT
 
 MODEL = "test/model"
 
@@ -67,4 +69,5 @@ def test_단가_파일이_바뀌면_지문이_바뀐다(tmp_path: Path, pricing:
 def test_지금_스냅숏이_배포_정책의_모델을_전부_값을_매긴다() -> None:
     """정책의 모델을 바꾸고 단가표를 안 고치면 유료 실행이 띄우기 전에 막힙니다."""
     models = {spec.model for spec in load_policies().call_sites()}
-    assert models <= load_pricing(SNAPSHOT).rates.keys()
+    snapshot = ROOT / load_settings(DEFAULT_SETTINGS).pricing.snapshot
+    assert models <= load_pricing(snapshot).rates.keys()

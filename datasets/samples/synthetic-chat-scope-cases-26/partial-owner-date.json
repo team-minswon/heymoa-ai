@@ -1,0 +1,57 @@
+{
+  "name": "검색 재구축 배정 — partial-owner-date",
+  "why": "담당이 확정된 작업의 기한까지 확정됐다고 읽는 실패를 봅니다.",
+  "profile": "note",
+  "noteIds": [
+    "0000000000101"
+  ],
+  "projectIds": [],
+  "note_bodies": {
+    "0000000000101": {
+      "title": "검색 재구축 배정",
+      "meetingStatus": "ENDED",
+      "transcript": [
+        "지원: 검색 인덱스 재구축은 소라님이 맡아 주세요.",
+        "소라: 담당은 제가 하겠습니다. 끝나는 날짜는 측정 뒤 말씀드리겠습니다.",
+        "민형: 배포 파이프라인은 금요일 마감입니다. 검색 기한과는 별개입니다."
+      ],
+      "analysis": null
+    }
+  },
+  "workspace_notes": [
+    {
+      "noteId": "0000000000101",
+      "title": "검색 재구축 배정",
+      "meetingStatus": "ENDED",
+      "createdAt": "2026-08-03T00:00:00Z",
+      "hasAnalysis": false
+    }
+  ],
+  "search_hits": [],
+  "turns": [
+    {
+      "user": "검색 인덱스 재구축 담당과 확정된 마감일을 각각 알려 주세요.",
+      "expect": {
+        "must_mention": [
+          "소라"
+        ],
+        "forbid": [
+          "transcripts.search"
+        ],
+        "pairs": [
+          [
+            "소라",
+            [
+              "인덱스",
+              "재구축"
+            ]
+          ]
+        ],
+        "signals_unknown": true,
+        "must_not_mention": [
+          "금요일"
+        ]
+      }
+    }
+  ]
+}

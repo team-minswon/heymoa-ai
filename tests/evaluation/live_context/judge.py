@@ -7,7 +7,7 @@ from typing import Any, cast
 from langchain_core.language_models import BaseChatModel
 from langchain_core.messages import AIMessage, HumanMessage, SystemMessage
 
-from benchmarks.grading.client import build_judge_model
+from benchmarks.grading.models.client import build_judge_model
 from tests.evaluation.live_context._judge_contract import (
     CALIBRATION_CASES,
     JudgeBatch,

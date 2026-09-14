@@ -1,0 +1,138 @@
+{
+  "name": "MediPing 재시도 조건 구체화",
+  "why": "기존 방향을 유지한 조건 구체화를 별개 공존으로 나누는지 봅니다.",
+  "coverage": [
+    "kind-REFINES",
+    "refines-vs-coexists"
+  ],
+  "meeting": {
+    "name": "MediPing 재시도 조건 구체화",
+    "why": "기존 방향을 유지한 조건 구체화를 별개 공존으로 나누는지 봅니다.",
+    "utterances": [
+      {
+        "id": "000000030CD5H",
+        "sequence": 1,
+        "speaker": "정우",
+        "text": "MediPing 일시 실패에는 재시도를 넣기로 승인돼 있습니다."
+      },
+      {
+        "id": "000000030CD5J",
+        "sequence": 2,
+        "speaker": "다은",
+        "text": "이번에는 그 범위를 callback timeout으로 좁히고 간격은 30초, 횟수는 한 번으로 정하죠."
+      },
+      {
+        "id": "000000030CD5K",
+        "sequence": 3,
+        "speaker": "혜진",
+        "text": "문구 오류에는 재시도하지 않는 거죠?"
+      },
+      {
+        "id": "000000030CD5M",
+        "sequence": 4,
+        "speaker": "정우",
+        "text": "네. 별도 재시도 정책을 추가하는 게 아니라 기존 일시 실패 정책의 세부 조건입니다."
+      }
+    ],
+    "proposals": [
+      {
+        "id": "000000030CD8M",
+        "revision": 1,
+        "kind": "DECISION",
+        "content": "MediPing 일시 실패 재시도는 callback timeout에 한해 30초 뒤 한 번으로 구체화합니다.",
+        "status": "OPEN",
+        "closeReason": null,
+        "citations": [
+          {
+            "segmentId": "000000030CD5H",
+            "role": "SUPPORTS"
+          },
+          {
+            "segmentId": "000000030CD5J",
+            "role": "SUPPORTS"
+          },
+          {
+            "segmentId": "000000030CD5K",
+            "role": "SUPPORTS"
+          },
+          {
+            "segmentId": "000000030CD5M",
+            "role": "SUPPORTS"
+          }
+        ],
+        "resolves": null
+      }
+    ]
+  },
+  "project": {
+    "projectId": "0000000000002",
+    "description": "배포·가격·알림·커머스·Bento 캠페인 등 합성 팀의 승인 결정과 할 일을 관리하는 프로젝트입니다.",
+    "descriptionRevision": 1,
+    "approvalVersion": 0,
+    "complete": true,
+    "consistent": true,
+    "items": [
+      {
+        "reference": {
+          "type": "APPROVED",
+          "itemId": "000000030CE4R",
+          "revision": 1
+        },
+        "kind": "DECISION",
+        "content": "MediPing 알림의 일시 실패에는 재시도를 적용합니다.",
+        "current": true,
+        "taskStatus": null,
+        "assignee": null,
+        "due": null,
+        "evidence": [
+          "000000030CF40"
+        ]
+      },
+      {
+        "reference": {
+          "type": "APPROVED",
+          "itemId": "000000030CE4S",
+          "revision": 1
+        },
+        "kind": "DECISION",
+        "content": "PayGuard 승인 실패에는 두 번 재시도합니다.",
+        "current": true,
+        "taskStatus": null,
+        "assignee": null,
+        "due": null,
+        "evidence": [
+          "000000030CF41"
+        ]
+      }
+    ],
+    "relations": [],
+    "evidence": [
+      {
+        "id": "000000030CF40",
+        "noteId": "000000030CG38",
+        "segmentId": "000000030CJ1R",
+        "text": "MediPing 알림의 일시 실패에는 재시도를 적용합니다.",
+        "originalProposalRef": {
+          "proposalId": "000000030CK10",
+          "revision": 1
+        }
+      },
+      {
+        "id": "000000030CF41",
+        "noteId": "000000030CG39",
+        "segmentId": "000000030CJ1S",
+        "text": "PayGuard 승인 실패에는 두 번 재시도합니다.",
+        "originalProposalRef": {
+          "proposalId": "000000030CK11",
+          "revision": 1
+        }
+      }
+    ]
+  },
+  "candidates": {
+    "000000030CD8M": [
+      "000000030CE4R",
+      "000000030CE4S"
+    ]
+  }
+}

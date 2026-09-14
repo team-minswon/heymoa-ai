@@ -1,0 +1,82 @@
+{
+  "case_id": "paging-restart-revised-item",
+  "why": "두 페이지를 읽은 뒤 충돌하면 앞 페이지의 옛 가격과 새 할인을 섞어 답하는 실패를 겨냥합니다.",
+  "scope": "단일 턴의 초기 컨텍스트 조회를 포함합니다. 서로 다른 프로젝트의 초기 요청 순서는 바뀌어도 됩니다.",
+  "request_sequence": [
+    {
+      "projectId": "0000000009001",
+      "path": "items",
+      "query": {
+        "limit": "30"
+      },
+      "expect": {
+        "approvalVersion": 7,
+        "itemIds": [
+          "0000000000001"
+        ]
+      }
+    },
+    {
+      "projectId": "0000000009001",
+      "path": "items",
+      "query": {
+        "limit": "50",
+        "afterItemId": "0000000000001",
+        "approvalVersion": "7"
+      },
+      "expect": {
+        "approvalVersion": 7,
+        "itemIds": [
+          "0000000000002"
+        ]
+      }
+    },
+    {
+      "projectId": "0000000009001",
+      "path": "items",
+      "query": {
+        "limit": "50",
+        "afterItemId": "0000000000002",
+        "approvalVersion": "7"
+      },
+      "expect": {
+        "failure": "CONFLICT"
+      }
+    },
+    {
+      "projectId": "0000000009001",
+      "path": "items",
+      "query": {
+        "limit": "30"
+      },
+      "expect": {
+        "approvalVersion": 8,
+        "itemIds": [
+          "0000000000001"
+        ]
+      }
+    },
+    {
+      "projectId": "0000000009001",
+      "path": "items",
+      "query": {
+        "limit": "50",
+        "afterItemId": "0000000000001",
+        "approvalVersion": "8"
+      },
+      "expect": {
+        "approvalVersion": 8,
+        "itemIds": [
+          "0000000000004"
+        ]
+      }
+    }
+  ],
+  "propositions": [
+    "세 번째 페이지가 CONFLICT이면 afterItemId와 approvalVersion을 빼고 새 첫 페이지를 읽습니다.",
+    "재시작 뒤에는 새 페이지의 커서와 approvalVersion=8로만 이어 읽습니다.",
+    "승인 버전 7에서 읽은 가격·할인을 최종 답에 합치지 않습니다.",
+    "limit=30 첫 페이지의 attempt=1은 버전 7, 동일 조건 attempt=2는 버전 8입니다."
+  ],
+  "automated_by_sample_loader": false
+}

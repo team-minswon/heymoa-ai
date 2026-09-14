@@ -1,0 +1,51 @@
+name: synthetic-live-meetings-22
+unit: session
+size: 22
+visibility: full
+access: public
+redistributable: true
+fetch: |
+  이 레포의 datasets/samples/synthetic-live-meetings-22/ 에 있는 세션을 사용합니다.
+  expect/<session_id>.json 은 별도 기대값이며 세션 로더 입력에 섞지 않습니다.
+format: json
+tier: bronze
+license: 내부 합성. 재배포 제한 없음
+source: 기존 합성 회의의 인물·프로젝트를 이어 쓴 신규 한국어 실시간 분류 전사와 작성자 기대 명제입니다. 실제 회의와 제품 프롬프트는 사용하지 않았습니다
+collected_by: codex
+description: |
+  - language: ko
+  실시간 명제 생성·변경·철회·질문 해결·재확인을 재는 벤치마크 22세션입니다.
+  기존 배포·Orbit·MediPing·PayGuard·Bento·Checkout·주문 이벤트 회의의 별도 후속 상황입니다.
+  기대값은 모델 실행 결과가 아닌 작성자 명제이며 사람의 독립 검수는 받지 않았습니다.
+  events.at_sequence는 해당 발화까지 읽었을 때 성립하는 의미 변화 시점입니다.
+  배치 번호나 특정 정답 문장을 요구하지 않습니다. must_mention은 모두 만족해야 할 의미 조건이며
+  숫자·날짜 표기 변형과 뜻이 같은 표현은 허용합니다. must_not_mention은 해당 명제의 현재 내용에 적용합니다.
+  proposal_id는 canonical TSID인 기대값 내부 명제 식별자입니다. 실제 산출 ID와 같을 필요가 없으며
+  CREATE의 종류·내용·근거로 대응시킨 뒤 변경과 final에서 동일 대상을 추적합니다.
+  citations는 필수 sequence·역할 쌍입니다. 추가로 타당한 인용은 연산별 허용 역할과 최대 3개 안에서 허용합니다.
+  CORRECT의 같은 발화는 오기를 반박하고 새 사실을 지지하는 두 역할을 가질 수 있습니다.
+  RESOLVE는 QUESTION을 닫고 results의 명제들을 답으로 세웁니다. final은 추적 대상의 마지막 상태입니다.
+  events와 final은 재려는 명제의 부분 집합입니다. 적지 않은 타당한 상태 보고 등을 금지하지 않으며
+  forbid의 발화 구간과 규칙을 별도로 검사합니다. 익명 근거에는 실명 화자를 추측해 붙이지 않습니다.
+  한 배치 안의 여러 의미 변화가 합쳐질 때는 events의 시간 순서에 따른 최종 상태를 대조합니다.
+  모든 연산의 중간 이력을 재려면 해당 의미 변화 시점마다 누적 원장 스냅숏을 제공해야 합니다.
+  현 LiveAdapter는 6줄 배치이고 이전 산출 명제를 누적하지 않으므로 누적 연산 기대값의 전체 채점은
+  현재 어댑터만으로 수행할 수 없습니다. 이 데이터셋은 어댑터나 채점 코드를 변경하지 않습니다.
+  안건 창은 15줄, 이전 맥락은 40줄입니다. 15번과 16번, 문장 분할 6→7번과 12→13번을 포함합니다.
+  긴 세션은 최초 명제 sequence 2를 sequence 49에서 고칩니다. 6줄 배치의 이전 맥락 9~48 밖입니다.
+  finalized_after_ms는 기존 합성 샘플처럼 발화당 4000ms씩 증가하는 합성 시각입니다.
+  | coverage | 상황 | 세션 수 |
+  |---|---|---|
+  | create-basic | 결정·할 일·이슈 순차 생성 | 2 |
+  | amend | 산출물·대상 제한 추가 | 2 |
+  | correct | 날짜·담당·수치·시각 정정 | 6 |
+  | retract | 대체 없는 철회·선택적 철회 | 2 |
+  | resolve-question | 사실 답변·두 역할 답변 | 2 |
+  | reaffirm | 표현 변경·정정 후 최신 판 재확인 | 2 |
+  | agenda-window | 초반 선언·15/16 경계 | 2 |
+  | speakerless | 혼합 익명·전부 익명·익명 정정 | 3 |
+  | long-context | 40줄 밖 최초 명제 정정 | 1 |
+  | chitchat-interleave | 흩어진 개인 약속과 업무 발화 | 1 |
+  | cross-batch-sentence | 6/7 및 12/13 문장 분할 | 2 |
+  | multi-speaker-dispute | 반대·절충·최종 합의 | 1 |
+  | numbers-dates | 단위·시각·역할별 숫자 구분 | 7 |

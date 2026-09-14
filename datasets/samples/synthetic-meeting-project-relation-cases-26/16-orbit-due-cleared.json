@@ -1,0 +1,145 @@
+{
+  "name": "Orbit 공지 기한 해제",
+  "why": "기한 해제를 취소나 임의 새 날짜 지정으로 바꾸는지 봅니다.",
+  "coverage": [
+    "assignee-due-change"
+  ],
+  "meeting": {
+    "name": "Orbit 공지 기한 해제",
+    "why": "기한 해제를 취소나 임의 새 날짜 지정으로 바꾸는지 봅니다.",
+    "utterances": [
+      {
+        "id": "000000030F521",
+        "sequence": 1,
+        "speaker": "미나",
+        "text": "Orbit 안내 메일 기한이 9월 18일로 잡혀 있습니다."
+      },
+      {
+        "id": "000000030F522",
+        "sequence": 2,
+        "speaker": "은지",
+        "text": "검토 일정이 미정이니 그 기한만 비워 주세요. 메일 자체는 계속 준비합니다."
+      },
+      {
+        "id": "000000030F523",
+        "sequence": 3,
+        "speaker": "미나",
+        "text": "담당은 저 그대로이고 새 날짜는 안 정하는 거죠?"
+      },
+      {
+        "id": "000000030F524",
+        "sequence": 4,
+        "speaker": "은지",
+        "text": "네. 할 일 취소가 아니라 기한 해제입니다."
+      }
+    ],
+    "proposals": [
+      {
+        "id": "000000030F554",
+        "revision": 1,
+        "kind": "ACTION_ITEM",
+        "content": "Orbit 베타 안내 메일 기한을 해제하고 미나님 담당과 열린 상태는 유지합니다.",
+        "status": "OPEN",
+        "closeReason": null,
+        "citations": [
+          {
+            "segmentId": "000000030F521",
+            "role": "SUPPORTS"
+          },
+          {
+            "segmentId": "000000030F522",
+            "role": "SUPPORTS"
+          },
+          {
+            "segmentId": "000000030F523",
+            "role": "SUPPORTS"
+          },
+          {
+            "segmentId": "000000030F524",
+            "role": "SUPPORTS"
+          }
+        ],
+        "resolves": null
+      }
+    ]
+  },
+  "project": {
+    "projectId": "0000000000002",
+    "description": "배포·가격·알림·커머스·Bento 캠페인 등 합성 팀의 승인 결정과 할 일을 관리하는 프로젝트입니다.",
+    "descriptionRevision": 1,
+    "approvalVersion": 0,
+    "complete": true,
+    "consistent": true,
+    "items": [
+      {
+        "reference": {
+          "type": "APPROVED",
+          "itemId": "000000030F618",
+          "revision": 1
+        },
+        "kind": "ACTION_ITEM",
+        "content": "미나님은 Orbit 베타 안내 메일을 준비합니다.",
+        "current": true,
+        "taskStatus": "OPEN",
+        "assignee": {
+          "type": "USER",
+          "id": "000000030F8Z0",
+          "name": "미나"
+        },
+        "due": "2026-09-18",
+        "evidence": [
+          "000000030F70G"
+        ]
+      },
+      {
+        "reference": {
+          "type": "APPROVED",
+          "itemId": "000000030F619",
+          "revision": 1
+        },
+        "kind": "ACTION_ITEM",
+        "content": "성호님은 Orbit 가격표를 수정합니다.",
+        "current": true,
+        "taskStatus": "OPEN",
+        "assignee": {
+          "type": "USER",
+          "id": "000000030F8Z1",
+          "name": "성호"
+        },
+        "due": "2026-09-18",
+        "evidence": [
+          "000000030F70H"
+        ]
+      }
+    ],
+    "relations": [],
+    "evidence": [
+      {
+        "id": "000000030F70G",
+        "noteId": "000000030F7ZR",
+        "segmentId": "000000030F9Y8",
+        "text": "미나님은 Orbit 베타 안내 메일을 준비합니다.",
+        "originalProposalRef": {
+          "proposalId": "000000030FAXG",
+          "revision": 1
+        }
+      },
+      {
+        "id": "000000030F70H",
+        "noteId": "000000030F7ZS",
+        "segmentId": "000000030F9Y9",
+        "text": "성호님은 Orbit 가격표를 수정합니다.",
+        "originalProposalRef": {
+          "proposalId": "000000030FAXH",
+          "revision": 1
+        }
+      }
+    ]
+  },
+  "candidates": {
+    "000000030F554": [
+      "000000030F619",
+      "000000030F618"
+    ]
+  }
+}

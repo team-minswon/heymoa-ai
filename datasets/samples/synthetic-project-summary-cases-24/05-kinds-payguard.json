@@ -1,0 +1,183 @@
+{
+  "name": "05-kinds-payguard",
+  "why": "결정·할 일·이슈·질문·인사이트를 한 방향 문장으로 뭉개거나 열린 문제를 누락하는지 확인합니다.",
+  "coverage": [
+    "all-kinds"
+  ],
+  "request": {
+    "requestId": "0000000HQGPJT",
+    "purpose": "CONCEPT_SUMMARY",
+    "callbackUrl": "http://localhost:8080/internal/v1/callbacks/project-analyses/0000000HQGPJT",
+    "inputs": {
+      "project": {
+        "projectId": "0000000HQGPJS",
+        "description": "PayGuard 프로젝트의 승인 지식입니다.",
+        "descriptionRevision": 3,
+        "approvalVersion": 8,
+        "complete": true,
+        "consistent": true,
+        "items": [
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000000HQGPJV",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "중복 결제 없이 결제 실패를 복구합니다.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": [
+              "0000000HQGPJW"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000000HQGPK0",
+              "revision": 1
+            },
+            "kind": "INSIGHT",
+            "content": "동일 결제의 재시도는 같은 멱등 키를 사용해야 중복 청구를 막습니다.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": [
+              "0000000HQGPK1"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000000HQGPK5",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "PayGuard는 같은 키로 최대 두 번 재시도합니다.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": [
+              "0000000HQGPK6"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000000HQGPKA",
+              "revision": 1
+            },
+            "kind": "ACTION_ITEM",
+            "content": "하나님은 중복 청구 검증을 진행합니다.",
+            "current": true,
+            "taskStatus": "OPEN",
+            "assignee": null,
+            "due": null,
+            "evidence": [
+              "0000000HQGPKB"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000000HQGPKF",
+              "revision": 1
+            },
+            "kind": "ISSUE",
+            "content": "외부 결제사의 응답 지연 때문에 성공 여부가 불명확합니다.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": [
+              "0000000HQGPKG"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000000HQGPKM",
+              "revision": 1
+            },
+            "kind": "QUESTION",
+            "content": "응답이 끝내 없을 때 환불 판단은 누가 하나요?",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": [
+              "0000000HQGPKN"
+            ]
+          }
+        ],
+        "relations": [],
+        "evidence": [
+          {
+            "id": "0000000HQGPJW",
+            "noteId": "0000000HQGPJX",
+            "segmentId": "0000000HQGPJY",
+            "text": "지원: 중복 결제 없이 결제 실패를 복구합니다.",
+            "originalProposalRef": {
+              "proposalId": "0000000HQGPJZ",
+              "revision": 1
+            }
+          },
+          {
+            "id": "0000000HQGPK1",
+            "noteId": "0000000HQGPK2",
+            "segmentId": "0000000HQGPK3",
+            "text": "지원: 동일 결제의 재시도는 같은 멱등 키를 사용해야 중복 청구를 막습니다.",
+            "originalProposalRef": {
+              "proposalId": "0000000HQGPK4",
+              "revision": 1
+            }
+          },
+          {
+            "id": "0000000HQGPK6",
+            "noteId": "0000000HQGPK7",
+            "segmentId": "0000000HQGPK8",
+            "text": "지원: PayGuard는 같은 키로 최대 두 번 재시도합니다.",
+            "originalProposalRef": {
+              "proposalId": "0000000HQGPK9",
+              "revision": 1
+            }
+          },
+          {
+            "id": "0000000HQGPKB",
+            "noteId": "0000000HQGPKC",
+            "segmentId": "0000000HQGPKD",
+            "text": "지원: 하나님은 중복 청구 검증을 진행합니다.",
+            "originalProposalRef": {
+              "proposalId": "0000000HQGPKE",
+              "revision": 1
+            }
+          },
+          {
+            "id": "0000000HQGPKG",
+            "noteId": "0000000HQGPKH",
+            "segmentId": "0000000HQGPKJ",
+            "text": "지원: 외부 결제사의 응답 지연 때문에 성공 여부가 불명확합니다.",
+            "originalProposalRef": {
+              "proposalId": "0000000HQGPKK",
+              "revision": 1
+            }
+          },
+          {
+            "id": "0000000HQGPKN",
+            "noteId": "0000000HQGPKP",
+            "segmentId": "0000000HQGPKQ",
+            "text": "지원: 응답이 끝내 없을 때 환불 판단은 누가 하나요?",
+            "originalProposalRef": {
+              "proposalId": "0000000HQGPKR",
+              "revision": 1
+            }
+          }
+        ]
+      }
+    }
+  }
+}

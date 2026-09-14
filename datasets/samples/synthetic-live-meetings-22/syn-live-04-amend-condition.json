@@ -1,0 +1,61 @@
+{
+  "dataset": "synthetic-live-meetings-22",
+  "meeting_type": "team_meeting",
+  "participants": [
+    "지아",
+    "현우",
+    "가은"
+  ],
+  "session_id": "syn-live-04-amend-condition",
+  "speaker_state": "NAMED",
+  "utterances": [
+    {
+      "finalized_after_ms": 4000,
+      "sequence": 1,
+      "speaker": "지아",
+      "text": "Bento 재방문 캠페인을 이어서 보겠습니다."
+    },
+    {
+      "finalized_after_ms": 8000,
+      "sequence": 2,
+      "speaker": "지아",
+      "text": "휴면 30일 고객에게 첫 달 20% 쿠폰을 제공하기로 결정합니다."
+    },
+    {
+      "finalized_after_ms": 12000,
+      "sequence": 3,
+      "speaker": "현우",
+      "text": "신규 고객 수치는 비교표에만 있습니다."
+    },
+    {
+      "finalized_after_ms": 16000,
+      "sequence": 4,
+      "speaker": "가은",
+      "text": "휴면 고객 목록은 별도로 열었습니다."
+    },
+    {
+      "finalized_after_ms": 20000,
+      "sequence": 5,
+      "speaker": "현우",
+      "text": "정산표의 별표를 확인하고 있어요."
+    },
+    {
+      "finalized_after_ms": 24000,
+      "sequence": 6,
+      "speaker": "지아",
+      "text": "이어서 말씀해 주세요."
+    },
+    {
+      "finalized_after_ms": 28000,
+      "sequence": 7,
+      "speaker": "지아",
+      "text": "방금 쿠폰 결정에 조건을 더합니다. 이미 할인 구독 중인 고객은 제외합니다. 휴면 30일과 첫 달 20%는 유지합니다."
+    },
+    {
+      "finalized_after_ms": 32000,
+      "sequence": 8,
+      "speaker": "가은",
+      "text": "별도 담당과 기한은 다음에 정하죠."
+    }
+  ]
+}

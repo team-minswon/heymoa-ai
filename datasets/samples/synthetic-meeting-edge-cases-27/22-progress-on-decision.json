@@ -1,0 +1,89 @@
+{
+  "name": "부분 적용된 보관 결정",
+  "why": "정책 결정의 부분 적용 보고를 동일 주제의 새 작업 진행률로 오연결하는지 봅니다.",
+  "utterances": [
+    {
+      "id": "0000000T7E5V1",
+      "sequence": 1,
+      "speaker": "민형",
+      "text": "배포 승인 기록은 90일 보관하기로 했습니다."
+    },
+    {
+      "id": "0000000T7E5V2",
+      "sequence": 2,
+      "speaker": "지원",
+      "text": "그 90일 보관 정책은 스테이징에만 적용됐고 운영은 아직 기본값입니다."
+    },
+    {
+      "id": "0000000T7E5V3",
+      "sequence": 3,
+      "speaker": "소라",
+      "text": "승인 기록 다운로드 버튼은 제가 금요일까지 만들겠습니다."
+    },
+    {
+      "id": "0000000T7E5V4",
+      "sequence": 4,
+      "speaker": "민형",
+      "text": "스테이징 적용 보고가 다운로드 버튼 진행 보고는 아니죠?"
+    },
+    {
+      "id": "0000000T7E5V5",
+      "sequence": 5,
+      "speaker": "지원",
+      "text": "네. 보관 정책 적용 범위만 보고한 겁니다."
+    },
+    {
+      "id": "0000000T7E5V6",
+      "sequence": 6,
+      "speaker": "소라",
+      "text": "버튼 작업은 아직 시작 전입니다."
+    }
+  ],
+  "proposals": [
+    {
+      "id": "0000000T7E6T9",
+      "revision": 1,
+      "kind": "DECISION",
+      "content": "배포 승인 기록은 90일 보관하기로 했습니다.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000T7E5V1",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0000000T7E6TA",
+      "revision": 1,
+      "kind": "STATUS_REPORT",
+      "content": "그 90일 보관 정책은 스테이징에만 적용됐고 운영은 아직 기본값입니다.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000T7E5V2",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0000000T7E6TB",
+      "revision": 1,
+      "kind": "ACTION_ITEM",
+      "content": "소라님은 금요일까지 승인 기록 다운로드 버튼을 만듭니다.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000T7E5V3",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    }
+  ]
+}

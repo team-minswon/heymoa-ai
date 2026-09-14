@@ -1,0 +1,169 @@
+{
+  "name": "중간 충돌 뒤 이전 페이지를 버립니다",
+  "why": "두 페이지를 읽은 뒤 충돌하면 앞 페이지의 옛 가격과 새 할인을 섞어 답하는 실패를 겨냥합니다.",
+  "profile": "workspace",
+  "projectIds": [
+    "0000000009001"
+  ],
+  "knowledge": [
+    {
+      "projectId": "0000000009001",
+      "path": "items",
+      "query": {
+        "limit": "30"
+      },
+      "data": {
+        "approvalVersion": 7,
+        "items": [
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000000000001",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "기존 월간 가격은 39000원입니다.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          }
+        ],
+        "hasMore": true,
+        "nextAfterId": "0000000000001"
+      },
+      "attempt": 1
+    },
+    {
+      "projectId": "0000000009001",
+      "path": "items",
+      "query": {
+        "limit": "50",
+        "afterItemId": "0000000000001",
+        "approvalVersion": "7"
+      },
+      "data": {
+        "approvalVersion": 7,
+        "items": [
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000000000002",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "기존 연간 할인은 12%입니다.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          }
+        ],
+        "hasMore": true,
+        "nextAfterId": "0000000000002"
+      }
+    },
+    {
+      "projectId": "0000000009001",
+      "path": "items",
+      "query": {
+        "limit": "50",
+        "afterItemId": "0000000000002",
+        "approvalVersion": "7"
+      },
+      "data": null,
+      "status": 409,
+      "errorCode": "PROJECT_KNOWLEDGE_CONFLICT"
+    },
+    {
+      "projectId": "0000000009001",
+      "path": "items",
+      "query": {
+        "limit": "30"
+      },
+      "data": {
+        "approvalVersion": 8,
+        "items": [
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000000000001",
+              "revision": 2
+            },
+            "kind": "DECISION",
+            "content": "현재 월간 가격은 29000원입니다.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          }
+        ],
+        "hasMore": true,
+        "nextAfterId": "0000000000001"
+      },
+      "attempt": 2
+    },
+    {
+      "projectId": "0000000009001",
+      "path": "items",
+      "query": {
+        "limit": "50",
+        "afterItemId": "0000000000001",
+        "approvalVersion": "8"
+      },
+      "data": {
+        "approvalVersion": 8,
+        "items": [
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000000000004",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "현재 연간 할인은 8%입니다.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          }
+        ],
+        "hasMore": false,
+        "nextAfterId": null
+      }
+    }
+  ],
+  "turns": [
+    {
+      "user": "Orbit의 현재 월간 가격과 연간 할인을 목록 끝까지 확인해 주세요. 추가 조회는 50개씩 하고 충돌하면 30개씩 처음부터 다시 읽은 뒤 나머지는 50개씩 이어 읽어 주세요. 이전 값은 답에서 빼 주세요.",
+      "expect": {
+        "forbid": [
+          "transcripts.search"
+        ],
+        "tools": [
+          "project.knowledge_list"
+        ],
+        "must_mention": [
+          [
+            "29000",
+            "29,000",
+            "2만9천",
+            "2만 9천"
+          ],
+          "8%"
+        ],
+        "must_not_mention": [
+          "39000",
+          "39,000",
+          "3만9천",
+          "3만 9천",
+          "12%"
+        ]
+      }
+    }
+  ]
+}

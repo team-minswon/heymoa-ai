@@ -22,6 +22,7 @@ slug 는 브랜치명과 같게 씁니다(`feat/app-123/observability` → `APP-
 | `docs/issues/` | 정해진 것을 어떻게 구현하나 | 작업과 함께 굳습니다 |
 | `docs/design/` · `docs/llmops/` | 지금 시스템이 어떻게 생겼나 | 코드가 바뀌면 같이 고칩니다 |
 | `docs/decisions/` | 왜 그렇게 정했나, 언제 뒤집나 | 뒤집힐 때까지 삽니다 |
+| `docs/reports/<lane>/<시각>-<실험>/` | 벤치마크 실험의 연구 보고서(`python -m benchmarks publish` 가 씁니다) | 발행한 뒤 고치지 않습니다. `exp/*` 에서 커밋하고 그 폴더만 별도 squash 로 `dev` 에 들어갑니다 |
 | `docs/ideation/` · `docs/archive/` | 옛 하네스가 남긴 것 | 안 고칩니다. 읽기만 합니다 |
 
 이슈가 없는 작업물은 `docs/issues/` 에 넣지 않습니다. 계속 쓰는 것이면 `design/`,

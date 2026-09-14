@@ -1,0 +1,83 @@
+{
+  "name": "알림 누락 해결 결정",
+  "why": "배경과 해결의 정상 왕복 관계 중 하나를 중복이라고 지우는지 봅니다.",
+  "utterances": [
+    {
+      "id": "0000000HQEVZH",
+      "sequence": 1,
+      "speaker": "정우",
+      "text": "MediPing은 일시 callback timeout 때 알림이 누락됩니다."
+    },
+    {
+      "id": "0000000HQEVZJ",
+      "sequence": 2,
+      "speaker": "정우",
+      "text": "그 누락을 막기 위해 timeout 뒤 30초에 한 번 재시도하기로 결정합니다."
+    },
+    {
+      "id": "0000000HQEVZK",
+      "sequence": 3,
+      "speaker": "다은",
+      "text": "수신 거부 알림은 재시도 대상이 아니에요."
+    },
+    {
+      "id": "0000000HQEVZM",
+      "sequence": 4,
+      "speaker": "혜진",
+      "text": "일시 실패만 대상이라는 조건에 동의합니다."
+    },
+    {
+      "id": "0000000HQEVZN",
+      "sequence": 5,
+      "speaker": "다은",
+      "text": "중복 방지 키는 유지하고요."
+    }
+  ],
+  "proposals": [
+    {
+      "id": "0000000HQEWYS",
+      "revision": 1,
+      "kind": "ISSUE",
+      "content": "일시 callback timeout으로 MediPing 알림이 누락됩니다.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000HQEVZH",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0000000HQEWYT",
+      "revision": 1,
+      "kind": "DECISION",
+      "content": "timeout 알림 누락을 막으려고 30초 뒤 한 번 재시도합니다.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000HQEVZJ",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0000000HQEWYV",
+      "revision": 1,
+      "kind": "STATUS_REPORT",
+      "content": "수신 거부 알림은 재시도 대상에서 제외됩니다.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000HQEVZK",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    }
+  ]
+}

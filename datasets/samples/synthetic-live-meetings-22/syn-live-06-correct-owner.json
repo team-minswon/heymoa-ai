@@ -1,0 +1,61 @@
+{
+  "dataset": "synthetic-live-meetings-22",
+  "meeting_type": "team_meeting",
+  "participants": [
+    "정우",
+    "혜진",
+    "다은"
+  ],
+  "session_id": "syn-live-06-correct-owner",
+  "speaker_state": "NAMED",
+  "utterances": [
+    {
+      "finalized_after_ms": 4000,
+      "sequence": 1,
+      "speaker": "정우",
+      "text": "MediPing 재시도 점검표를 읽겠습니다."
+    },
+    {
+      "finalized_after_ms": 8000,
+      "sequence": 2,
+      "speaker": "정우",
+      "text": "예약 알림 재시도 검증은 혜진님이 9월 19일까지 맡습니다."
+    },
+    {
+      "finalized_after_ms": 12000,
+      "sequence": 3,
+      "speaker": "혜진",
+      "text": "제 이름으로 읽으셨네요. 원본을 확인해 주세요."
+    },
+    {
+      "finalized_after_ms": 16000,
+      "sequence": 4,
+      "speaker": "다은",
+      "text": "잠시 제가 분담표를 찾겠습니다."
+    },
+    {
+      "finalized_after_ms": 20000,
+      "sequence": 5,
+      "speaker": "정우",
+      "text": "옆 칸에는 문구 검수 작업이 있습니다."
+    },
+    {
+      "finalized_after_ms": 24000,
+      "sequence": 6,
+      "speaker": "혜진",
+      "text": "그 칸과 헷갈렸을 것 같아요."
+    },
+    {
+      "finalized_after_ms": 28000,
+      "sequence": 7,
+      "speaker": "정우",
+      "text": "제가 잘못 읽었습니다. 아까 재시도 검증 담당은 혜진님이 아니라 다은님입니다. 9월 19일 기한은 같습니다."
+    },
+    {
+      "finalized_after_ms": 32000,
+      "sequence": 8,
+      "speaker": "다은",
+      "text": "네, 그 분담표가 맞습니다."
+    }
+  ]
+}

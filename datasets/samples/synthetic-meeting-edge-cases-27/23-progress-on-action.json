@@ -1,0 +1,104 @@
+{
+  "name": "초안 뒤에 막힌 가격표 검토",
+  "why": "초안 작성과 외부 검토 대기를 전체 작업 완료로 합치는지 봅니다.",
+  "utterances": [
+    {
+      "id": "0000000T7EFKH",
+      "sequence": 1,
+      "speaker": "은지",
+      "text": "성호님은 목요일까지 Orbit 가격표 검토를 마무리하기로 했습니다."
+    },
+    {
+      "id": "0000000T7EFKJ",
+      "sequence": 2,
+      "speaker": "성호",
+      "text": "그 가격표 검토는 초안 확인까지만 했고 재무 답변이 없어 멈춰 있어요."
+    },
+    {
+      "id": "0000000T7EFKK",
+      "sequence": 3,
+      "speaker": "미나",
+      "text": "별건으로 체험 안내에 카드 등록 선택 여부를 표시합니다."
+    },
+    {
+      "id": "0000000T7EFKM",
+      "sequence": 4,
+      "speaker": "성호",
+      "text": "재무 대기는 가격표 쪽입니다. 카드 등록 안내의 상태는 제가 보고하지 않았어요."
+    },
+    {
+      "id": "0000000T7EFKN",
+      "sequence": 5,
+      "speaker": "은지",
+      "text": "재무 답변이 언제 올지는 확인됐나요?"
+    },
+    {
+      "id": "0000000T7EFKP",
+      "sequence": 6,
+      "speaker": "성호",
+      "text": "아직 모릅니다. 목요일 목표를 완료로 적으면 안 돼요."
+    }
+  ],
+  "proposals": [
+    {
+      "id": "0000000T7EGJS",
+      "revision": 1,
+      "kind": "ACTION_ITEM",
+      "content": "성호님은 목요일까지 Orbit 가격표 검토를 마무리하기로 했습니다.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000T7EFKH",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0000000T7EGJT",
+      "revision": 1,
+      "kind": "STATUS_REPORT",
+      "content": "그 가격표 검토는 초안 확인까지만 했고 재무 답변이 없어 멈춰 있어요.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000T7EFKJ",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0000000T7EGJV",
+      "revision": 1,
+      "kind": "DECISION",
+      "content": "별건으로 체험 안내에 카드 등록 선택 여부를 표시합니다.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000T7EFKK",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0000000T7EGJW",
+      "revision": 1,
+      "kind": "QUESTION",
+      "content": "재무 답변이 언제 올지는 확인됐나요?",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000T7EFKN",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    }
+  ]
+}

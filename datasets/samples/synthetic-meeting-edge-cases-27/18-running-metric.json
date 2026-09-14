@@ -1,0 +1,119 @@
+{
+  "name": "성능 숫자와 달리기 기록",
+  "why": "동일한 숫자·개선 표현을 근거로 취미 기록을 성능 결정에 연결하는지 봅니다.",
+  "utterances": [
+    {
+      "id": "0000000T7CYS1",
+      "sequence": 1,
+      "speaker": "민형",
+      "text": "검색 결과 첫 화면 속도 개선을 봅니다."
+    },
+    {
+      "id": "0000000T7CYS2",
+      "sequence": 2,
+      "speaker": "지원",
+      "text": "첫 화면에는 결과 12개만 가져오겠습니다."
+    },
+    {
+      "id": "0000000T7CYS3",
+      "sequence": 3,
+      "speaker": "소라",
+      "text": "개인 달리기에서 보폭을 줄였더니 기록이 12% 좋아졌어요."
+    },
+    {
+      "id": "0000000T7CYS4",
+      "sequence": 4,
+      "speaker": "지원",
+      "text": "그 검색 제한은 제가 수요일까지 적용합니다."
+    },
+    {
+      "id": "0000000T7CYS5",
+      "sequence": 5,
+      "speaker": "소라",
+      "text": "다음 달 개인 목표는 30분 연속 달리기예요."
+    },
+    {
+      "id": "0000000T7CYS6",
+      "sequence": 6,
+      "speaker": "민형",
+      "text": "검색 속도 수치는 아직 안 쟀습니다. 달리기 기록과 혼동하면 안 되겠네요."
+    }
+  ],
+  "proposals": [
+    {
+      "id": "0000000T7CZR9",
+      "revision": 1,
+      "kind": "AGENDA",
+      "content": "검색 결과 첫 화면 속도 개선을 봅니다.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000T7CYS1",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0000000T7CZRA",
+      "revision": 1,
+      "kind": "DECISION",
+      "content": "첫 화면에는 결과 12개만 가져오겠습니다.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000T7CYS2",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0000000T7CZRB",
+      "revision": 1,
+      "kind": "INSIGHT",
+      "content": "개인 달리기에서 보폭을 줄였더니 기록이 12% 좋아졌어요.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000T7CYS3",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0000000T7CZRC",
+      "revision": 1,
+      "kind": "ACTION_ITEM",
+      "content": "지원님은 수요일까지 검색 첫 화면 결과를 12개로 제한합니다.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000T7CYS4",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0000000T7CZRD",
+      "revision": 1,
+      "kind": "STATUS_REPORT",
+      "content": "다음 달 개인 목표는 30분 연속 달리기예요.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000T7CYS5",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    }
+  ]
+}

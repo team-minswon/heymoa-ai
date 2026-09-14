@@ -1,0 +1,61 @@
+{
+  "dataset": "synthetic-live-meetings-22",
+  "meeting_type": "team_meeting",
+  "participants": [
+    "은지",
+    "성호",
+    "미나"
+  ],
+  "session_id": "syn-live-05-correct-date",
+  "speaker_state": "NAMED",
+  "utterances": [
+    {
+      "finalized_after_ms": 4000,
+      "sequence": 1,
+      "speaker": "은지",
+      "text": "Orbit 가격표와 공지 일정 확인입니다."
+    },
+    {
+      "finalized_after_ms": 8000,
+      "sequence": 2,
+      "speaker": "성호",
+      "text": "제가 가격표 수정본을 9월 17일 오전 11시까지 올리겠습니다."
+    },
+    {
+      "finalized_after_ms": 12000,
+      "sequence": 3,
+      "speaker": "미나",
+      "text": "저는 고객 안내 메일을 9월 18일 오후 3시까지 준비하겠습니다."
+    },
+    {
+      "finalized_after_ms": 16000,
+      "sequence": 4,
+      "speaker": "은지",
+      "text": "달력 두 칸을 따로 표시했어요."
+    },
+    {
+      "finalized_after_ms": 20000,
+      "sequence": 5,
+      "speaker": "성호",
+      "text": "현재 화면에는 이전 버전도 함께 보입니다."
+    },
+    {
+      "finalized_after_ms": 24000,
+      "sequence": 6,
+      "speaker": "미나",
+      "text": "메일 일정 칸은 오른쪽입니다."
+    },
+    {
+      "finalized_after_ms": 28000,
+      "sequence": 7,
+      "speaker": "성호",
+      "text": "제가 가격표 기한을 잘못 말했네요. 9월 17일 오전 11시가 아니라 9월 18일 오전 11시까지입니다. 가격표 담당은 그대로 저입니다."
+    },
+    {
+      "finalized_after_ms": 32000,
+      "sequence": 8,
+      "speaker": "미나",
+      "text": "메일 일정 변경 요청은 없습니다."
+    }
+  ]
+}

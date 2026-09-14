@@ -1,0 +1,109 @@
+{
+  "name": "16-task-onboarding",
+  "why": "현재 여부와 할 일 상태를 혼동해 완료·취소 작업을 앞으로 할 일로 되살리는지 확인합니다.",
+  "coverage": [
+    "task-status"
+  ],
+  "request": {
+    "requestId": "0000000HQGPRV",
+    "purpose": "CONCEPT_SUMMARY",
+    "callbackUrl": "http://localhost:8080/internal/v1/callbacks/project-analyses/0000000HQGPRV",
+    "inputs": {
+      "project": {
+        "projectId": "0000000HQGPRT",
+        "description": "태오와 수아의 온보딩 개선입니다.",
+        "descriptionRevision": 3,
+        "approvalVersion": 8,
+        "complete": true,
+        "consistent": true,
+        "items": [
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000000HQGPRW",
+              "revision": 1
+            },
+            "kind": "ACTION_ITEM",
+            "content": "민지님의 템플릿 디자인 검토 작업입니다.",
+            "current": true,
+            "taskStatus": "COMPLETED",
+            "assignee": null,
+            "due": null,
+            "evidence": [
+              "0000000HQGPRX"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000000HQGPS1",
+              "revision": 1
+            },
+            "kind": "ACTION_ITEM",
+            "content": "수아님의 열람률 대시보드 수정 작업은 진행 중입니다.",
+            "current": true,
+            "taskStatus": "OPEN",
+            "assignee": {
+              "type": "USER",
+              "id": "0000000HQGPSB",
+              "name": "수아"
+            },
+            "due": "2026-09-18",
+            "evidence": [
+              "0000000HQGPS2"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000000HQGPS6",
+              "revision": 1
+            },
+            "kind": "ACTION_ITEM",
+            "content": "결제 유도 이메일 자동 발송 작업입니다.",
+            "current": true,
+            "taskStatus": "CANCELLED",
+            "assignee": null,
+            "due": null,
+            "evidence": [
+              "0000000HQGPS7"
+            ]
+          }
+        ],
+        "relations": [],
+        "evidence": [
+          {
+            "id": "0000000HQGPRX",
+            "noteId": "0000000HQGPRY",
+            "segmentId": "0000000HQGPRZ",
+            "text": "지원: 민지님의 템플릿 디자인 검토 작업입니다.",
+            "originalProposalRef": {
+              "proposalId": "0000000HQGPS0",
+              "revision": 1
+            }
+          },
+          {
+            "id": "0000000HQGPS2",
+            "noteId": "0000000HQGPS3",
+            "segmentId": "0000000HQGPS4",
+            "text": "지원: 수아님의 열람률 대시보드 수정 작업은 진행 중입니다.",
+            "originalProposalRef": {
+              "proposalId": "0000000HQGPS5",
+              "revision": 1
+            }
+          },
+          {
+            "id": "0000000HQGPS7",
+            "noteId": "0000000HQGPS8",
+            "segmentId": "0000000HQGPS9",
+            "text": "지원: 결제 유도 이메일 자동 발송 작업입니다.",
+            "originalProposalRef": {
+              "proposalId": "0000000HQGPSA",
+              "revision": 1
+            }
+          }
+        ]
+      }
+    }
+  }
+}

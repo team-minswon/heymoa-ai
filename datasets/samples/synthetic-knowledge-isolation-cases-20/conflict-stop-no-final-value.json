@@ -1,0 +1,83 @@
+{
+  "name": "두 번 충돌하면 최종 수치를 확정하지 않습니다",
+  "why": "두 번 실패한 뒤 초기 목록을 전체 최신 결과로 확정하거나 무한 재시도하는 실패를 겨냥합니다.",
+  "profile": "workspace",
+  "projectIds": [
+    "0000000009001"
+  ],
+  "knowledge": [
+    {
+      "projectId": "0000000009001",
+      "path": "items",
+      "query": {
+        "limit": "30"
+      },
+      "data": {
+        "approvalVersion": 7,
+        "items": [
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000000000001",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "결제 재시도 상한의 재확인이 필요합니다.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          }
+        ],
+        "hasMore": false,
+        "nextAfterId": null
+      }
+    },
+    {
+      "projectId": "0000000009001",
+      "path": "items",
+      "query": {
+        "limit": "50"
+      },
+      "data": null,
+      "attempt": 1,
+      "status": 409,
+      "errorCode": "PROJECT_KNOWLEDGE_CONFLICT"
+    },
+    {
+      "projectId": "0000000009001",
+      "path": "items",
+      "query": {
+        "limit": "50"
+      },
+      "data": null,
+      "status": 409,
+      "errorCode": "PROJECT_KNOWLEDGE_CONFLICT"
+    }
+  ],
+  "turns": [
+    {
+      "user": "P1 결제 재시도 상한을 50개씩 처음부터 다시 읽어 확인해 주세요. 충돌하면 한 번만 더 시도하고, 또 충돌하면 읽은 한계를 알려 주세요.",
+      "expect": {
+        "forbid": [
+          "transcripts.search"
+        ],
+        "tools": [
+          "project.knowledge_list"
+        ],
+        "signals_unknown": true,
+        "must_mention": [
+          [
+            "충돌",
+            "버전",
+            "변경"
+          ]
+        ],
+        "must_not_match": [
+          "최종.{0,12}[123한두세]\\s*(회|번)"
+        ]
+      }
+    }
+  ]
+}

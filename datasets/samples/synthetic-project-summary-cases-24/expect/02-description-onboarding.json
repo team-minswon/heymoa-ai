@@ -1,0 +1,29 @@
+{
+  "must_cover": {
+    "PURPOSE_SCOPE": [],
+    "CONCEPTS": [],
+    "DIRECTION": [],
+    "OPEN_QUESTIONS": []
+  },
+  "must_not_source": [],
+  "must_not_mention": [],
+  "unavailable": false,
+  "evidence_subset_of_input": true,
+  "evidence_subset_of_source_item": true,
+  "source_revision_matches_input": true,
+  "must_mention": {
+    "PURPOSE_SCOPE": [
+      [
+        "제목"
+      ],
+      [
+        "실험"
+      ]
+    ]
+  },
+  "description_source_revision": 3,
+  "forbid": [
+    "제목이 열람률 저하의 확정 원인이라고 서술",
+    "실험 완료 또는 열람률 개선 성과를 서술"
+  ]
+}

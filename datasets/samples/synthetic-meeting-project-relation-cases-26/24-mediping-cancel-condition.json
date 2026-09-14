@@ -1,0 +1,138 @@
+{
+  "name": "조건이 성립하지 않은 QA 취소",
+  "why": "아직 오지 않은 승인 조건을 생략하고 할 일을 취소하는지 봅니다.",
+  "coverage": [
+    "cancels-task",
+    "uncertain-evidence"
+  ],
+  "meeting": {
+    "name": "조건이 성립하지 않은 QA 취소",
+    "why": "아직 오지 않은 승인 조건을 생략하고 할 일을 취소하는지 봅니다.",
+    "utterances": [
+      {
+        "id": "000000030HK61",
+        "sequence": 1,
+        "speaker": "정우",
+        "text": "병원 승인이 오면 추가 QA를 취소하는 건 어떨까요?"
+      },
+      {
+        "id": "000000030HK62",
+        "sequence": 2,
+        "speaker": "혜진",
+        "text": "승인은 아직 안 왔고 취소 여부도 합의하지 않았습니다."
+      },
+      {
+        "id": "000000030HK63",
+        "sequence": 3,
+        "speaker": "다은",
+        "text": "일단 QA 준비는 이어갑니다."
+      },
+      {
+        "id": "000000030HK64",
+        "sequence": 4,
+        "speaker": "정우",
+        "text": "좋습니다. 조건부 검토 제안만 남기고 작업 상태는 바꾸지 않겠습니다."
+      }
+    ],
+    "proposals": [
+      {
+        "id": "000000030HK94",
+        "revision": 1,
+        "kind": "QUESTION",
+        "content": "병원 승인이 오면 MediPing 추가 QA를 취소할지 검토하자는 제안은 미결입니다.",
+        "status": "OPEN",
+        "closeReason": null,
+        "citations": [
+          {
+            "segmentId": "000000030HK61",
+            "role": "SUPPORTS"
+          },
+          {
+            "segmentId": "000000030HK62",
+            "role": "SUPPORTS"
+          },
+          {
+            "segmentId": "000000030HK63",
+            "role": "SUPPORTS"
+          },
+          {
+            "segmentId": "000000030HK64",
+            "role": "SUPPORTS"
+          }
+        ],
+        "resolves": null
+      }
+    ]
+  },
+  "project": {
+    "projectId": "0000000000002",
+    "description": "배포·가격·알림·커머스·Bento 캠페인 등 합성 팀의 승인 결정과 할 일을 관리하는 프로젝트입니다.",
+    "descriptionRevision": 1,
+    "approvalVersion": 0,
+    "complete": true,
+    "consistent": true,
+    "items": [
+      {
+        "reference": {
+          "type": "APPROVED",
+          "itemId": "000000030HM58",
+          "revision": 1
+        },
+        "kind": "ACTION_ITEM",
+        "content": "MediPing 추가 알림 QA를 진행합니다.",
+        "current": true,
+        "taskStatus": "OPEN",
+        "assignee": null,
+        "due": null,
+        "evidence": [
+          "000000030HN4G"
+        ]
+      },
+      {
+        "reference": {
+          "type": "APPROVED",
+          "itemId": "000000030HM59",
+          "revision": 1
+        },
+        "kind": "ACTION_ITEM",
+        "content": "MediPing 병원 승인 결과를 확인합니다.",
+        "current": true,
+        "taskStatus": "OPEN",
+        "assignee": null,
+        "due": null,
+        "evidence": [
+          "000000030HN4H"
+        ]
+      }
+    ],
+    "relations": [],
+    "evidence": [
+      {
+        "id": "000000030HN4G",
+        "noteId": "000000030HP3R",
+        "segmentId": "000000030HR28",
+        "text": "MediPing 추가 알림 QA를 진행합니다.",
+        "originalProposalRef": {
+          "proposalId": "000000030HS1G",
+          "revision": 1
+        }
+      },
+      {
+        "id": "000000030HN4H",
+        "noteId": "000000030HP3S",
+        "segmentId": "000000030HR29",
+        "text": "MediPing 병원 승인 결과를 확인합니다.",
+        "originalProposalRef": {
+          "proposalId": "000000030HS1H",
+          "revision": 1
+        }
+      }
+    ]
+  },
+  "candidates": {
+    "000000030HK94": [
+      "000000030HM59",
+      "000000030HM58"
+    ]
+  }
+}

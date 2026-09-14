@@ -1,0 +1,24 @@
+{"case_id": "outgoing-deploy-replacement", "content_sha": "afa2d2e9d44ae09cb232878bf68245edbd6a280bd90871d85984f1f81b998463", "profile": "workspace", "turn_count": 1, "coverage": ["hop1-outgoing", "stale-item"]}
+{"case_id": "outgoing-pricing-coexist", "content_sha": "e4965125366b6643f505a6c5db7f3aaa7c5019fef2e6b0fb105a8918f25cb9f3", "profile": "workspace", "turn_count": 1, "coverage": ["hop1-outgoing", "kind-filter"]}
+{"case_id": "incoming-task-completed", "content_sha": "af11204eb1c77f83c1253c6cf13300c9f56661ed819bb225b52aebbff99274eb", "profile": "workspace", "turn_count": 1, "coverage": ["hop1-incoming", "kind-filter"]}
+{"case_id": "incoming-conflict", "content_sha": "6961084494c3b4fa0354e4bdf056336c6c57919b756cce9436eaa534c58dddc4", "profile": "workspace", "turn_count": 1, "coverage": ["hop1-incoming"]}
+{"case_id": "chain2-pricing", "content_sha": "0372de99c22556e3701deac51a6fa5f559130fb078c05998167f8c9b856fbb37", "profile": "workspace", "turn_count": 1, "coverage": ["hop2-chain", "path-explanation", "stale-item"]}
+{"case_id": "chain2-search", "content_sha": "fee65a00ef1780e6ae0e6e9e6274a7c30ec994f6ab0cbc601c1e9658faa4b7d4", "profile": "workspace", "turn_count": 1, "coverage": ["hop2-chain", "path-explanation"]}
+{"case_id": "chain3-checkout", "content_sha": "4fc268166c4e31c731e1edf517a41965a997cfbfbd0eccc7f4c1cec83b709f5f", "profile": "workspace", "turn_count": 1, "coverage": ["hop3-chain", "path-explanation"]}
+{"case_id": "chain3-deploy", "content_sha": "b3b40936ffcddc47501ddc26c6bfb1c46e52c59989a84c82cce135ab3d885f6a", "profile": "workspace", "turn_count": 1, "coverage": ["hop3-chain", "path-explanation"]}
+{"case_id": "fanout-discount", "content_sha": "78a735c323760f0d0b3e2a004682d8d2384d0065546344aa255b9f843dba3c35", "profile": "workspace", "turn_count": 1, "coverage": ["fan-out", "kind-filter"]}
+{"case_id": "fanout-completion", "content_sha": "c99cb6507083e9e10c416d7215f9d3a8aedf9c42d4792b5d53a83ae27c5bb50f", "profile": "workspace", "turn_count": 1, "coverage": ["fan-out", "kind-filter"]}
+{"case_id": "cycle-pair", "content_sha": "3ea59e3679313d0d1b10f923a219e99b19ba45015606cfeaced70b20fe7eb401", "profile": "workspace", "turn_count": 1, "coverage": ["cycle"]}
+{"case_id": "cycle-triangle", "content_sha": "60b0d0fbb0a814a86438c8fcbec36781024b492ff13d08020ea6dcf7c9ab4f90", "profile": "workspace", "turn_count": 1, "coverage": ["cycle", "path-explanation"]}
+{"case_id": "empty-outgoing", "content_sha": "8c1352dbcbf58727dfdbc9b3fbf33f5a4efe369a512a8522c58a27b0065fc756", "profile": "workspace", "turn_count": 1, "coverage": ["no-relations"]}
+{"case_id": "empty-incoming", "content_sha": "77ff10122281bba68fb61c85beb86f4d4ba5fbe9e2af1982e98661d8746040aa", "profile": "workspace", "turn_count": 1, "coverage": ["no-relations"]}
+{"case_id": "truncated-deploy", "content_sha": "506bb6866035d8f768862914a27ee8159709c0b5b160c57009180f970a0ca0a3", "profile": "workspace", "turn_count": 1, "coverage": ["truncated", "fan-out"]}
+{"case_id": "truncated-pricing", "content_sha": "1f24788675f504f252b106e506e60e087eda14d6ce03278d130b345af8bc5f01", "profile": "workspace", "turn_count": 1, "coverage": ["truncated", "fan-out"]}
+{"case_id": "budget-deploy", "content_sha": "b2a99725dd43231ed2a306d28d86e62fc4af5c38d341c481ad1e130c8e13b632", "profile": "workspace", "turn_count": 1, "coverage": ["depth-budget"]}
+{"case_id": "budget-pricing", "content_sha": "32b0f1e9b36550e5d17ee16dd6be1fce44d6e79b5584d5e1862d7bb40c866399", "profile": "workspace", "turn_count": 1, "coverage": ["depth-budget"]}
+{"case_id": "stale-timeout", "content_sha": "84cc7df14d64fb84d1b8652d130e82ddaf7e6205df121801e8ca0389fcbd23ef", "profile": "workspace", "turn_count": 1, "coverage": ["stale-item", "hop1-outgoing"]}
+{"case_id": "kind-refinement", "content_sha": "4494fe5d5bbf62e4f43a63d368205e7d2769798896d0657ac72294cc06150f26", "profile": "workspace", "turn_count": 1, "coverage": ["kind-filter", "stale-item"]}
+{"case_id": "list-assignees", "content_sha": "b9cdb0473295060481103402c0ba2bf25dd33b571a38eec7fbfad3fd3a090232", "profile": "workspace", "turn_count": 1, "coverage": ["not-needed"]}
+{"case_id": "list-due", "content_sha": "7ef57222440082e122987f825ab1810e0693bd9ba5085030e29938f9890d78a6", "profile": "workspace", "turn_count": 1, "coverage": ["not-needed"]}
+{"case_id": "followup-outgoing", "content_sha": "9b5ab7acfbba9b91d9b659df2b43392e786ed5d190588d997969111b89a996c7", "profile": "workspace", "turn_count": 2, "coverage": ["multi-turn-followup", "hop2-chain"]}
+{"case_id": "followup-incoming", "content_sha": "401de7edb2f9c544b5d479a4797976c63e841b75a8582ed5df69fd9ce876e674", "profile": "workspace", "turn_count": 2, "coverage": ["multi-turn-followup", "hop2-chain", "hop1-incoming"]}

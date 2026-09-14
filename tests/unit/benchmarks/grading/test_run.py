@@ -13,17 +13,24 @@ import yaml
 from benchmarks.budget.ledger import Ledger, LedgerEntry, Role
 from benchmarks.budget.meter import Budget
 from benchmarks.budget.pricing import load_pricing
-from benchmarks.chat.case import load_cases
+from benchmarks.cassette.calls import ReplayedCalls
+from benchmarks.cassette.store import Mode
+from benchmarks.chat.cases import load_cases
 from benchmarks.chat.run import TurnRun
+from benchmarks.datasets.card import load_card
+from benchmarks.datasets.loading import load_sessions
 from benchmarks.experiment.definition import Experiment
 from benchmarks.experiment.manifest import ExperimentRecord
 from benchmarks.experiment.recording import ExperimentFolder
 from benchmarks.grading.grades import GradeLog
-from benchmarks.grading.run import GradingOutcome, grade_experiment
+from benchmarks.grading.run import GradingOutcome, grade_experiment, grade_folder, load_graded
+from benchmarks.report.comparison.alignment import ReportError
+from benchmarks.settings import DEFAULT_SETTINGS, load_settings
 from tests.paths import DATASETS
 from tests.unit.benchmarks.gateway import ToolCallGateway
 
-JUDGE = "google/gemini-2.5-flash"
+SETTINGS = load_settings(DEFAULT_SETTINGS)
+JUDGE = SETTINGS.judge.model
 CASE_ID = "note-refuses-absent"
 CASES = load_cases(DATASETS / "samples" / "chatbot-golden-11")
 CASE = CASES[CASE_ID]
@@ -67,10 +74,82 @@ def _folder(tmp_path: Path, *, ok: bool = True, case_id: str = CASE_ID) -> Path:
     return folder
 
 
+def test_분석_기록_폴더도_전사_세션을_케이스로_읽는다(tmp_path: Path) -> None:
+    """분석 자리는 이 트리에서 안 돌지만, 병합 전 커밋에서 뜬 기준 기록은 여기서 채점합니다."""
+    experiment = Experiment.model_validate(
+        {
+            "name": "analysis-baseline",
+            "kind": "baseline",
+            "workflow": "analysis",
+            "variable": "prompt",
+            "dataset": "synthetic-meetings-2",
+            "conditions": [{"name": "baseline"}],
+        }
+    )
+    folder = tmp_path / "e001"
+    ExperimentFolder(folder).open(experiment)
+    ExperimentRecord(
+        "analysis-baseline",
+        1,
+        "baseline",
+        "analysis",
+        "prompt",
+        "synthetic-meetings-2",
+        "replay",
+        2,
+    ).write(folder)
+    sessions = load_sessions(load_card("synthetic-meetings-2", root=DATASETS), root=DATASETS)
+    expected = {session.session_id for session in sessions.sessions}
+    assert set(load_graded(folder, DATASETS, SETTINGS.grading).cases) == expected
+
+
 def _budget(tmp_path: Path, cap: str = "1") -> Budget:
     pricing = tmp_path / "pricing.yaml"
     pricing.write_text(_PRICING, encoding="utf-8")
     return Budget(Decimal(cap), load_pricing(pricing), Ledger(tmp_path / "ledger.jsonl"))
+
+
+async def test_가리킨_기준선_폴더가_없으면_채점_전에_거부한다(tmp_path: Path) -> None:
+    experiment = Experiment.model_validate(
+        {
+            "name": "summary-loss",
+            "kind": "comparison",
+            "workflow": "summary_loss",
+            "variable": "prompt",
+            "dataset": "synthetic-meetings-2",
+            "conditions": [{"name": "candidate"}],
+            "baseline": {"lane": "analysis", "run": "missing", "code_rev": "c4727bc8"},
+            "criteria": {
+                "question": "손실이 줄었나",
+                "metric": "정보 손실률",
+                "unit": "주장",
+                "decision": "작을수록 낫습니다",
+                "n_min": 1,
+                "measurable": True,
+                "baseline_measured": True,
+            },
+        }
+    )
+    folder = tmp_path / "candidate"
+    ExperimentFolder(folder).open(experiment)
+    ExperimentRecord(
+        "summary-loss",
+        1,
+        "comparison",
+        "summary_loss",
+        "prompt",
+        "synthetic-meetings-2",
+        "replay",
+        0,
+    ).write(folder)
+    with pytest.raises(ReportError, match="missing"):
+        await grade_folder(
+            folder,
+            DATASETS,
+            settings=SETTINGS,
+            budget=None,
+            calls=ReplayedCalls(),
+        )
 
 
 async def _grade(tmp_path: Path, folder: Path, budget: Budget) -> None:
@@ -78,8 +157,55 @@ async def _grade(tmp_path: Path, folder: Path, budget: Budget) -> None:
         {"grade": 5, "fix_tag": "없음", "reason": "없는 정보를 없다고 했습니다"}
     )
     await grade_experiment(
-        folder, DATASETS, judge_model=JUDGE, budget=budget, gateway=lambda: gateway
+        folder, DATASETS, settings=SETTINGS, budget=budget, gateway=lambda: gateway
     )
+
+
+async def _regrade_from_recording(tmp_path: Path) -> tuple[Path, ToolCallGateway]:
+    """등급 4 로 녹음해 채점하고, 등급 1 을 내는 판정자를 끼운 채 녹음에서 다시 채점합니다."""
+    folder = _folder(tmp_path, case_id="note-multiturn-coref")
+    recorded = ToolCallGateway({"grade": 4, "fix_tag": "없음", "reason": "녹음한 판정입니다"})
+    await grade_experiment(
+        folder, DATASETS, settings=SETTINGS, budget=_budget(tmp_path), gateway=lambda: recorded
+    )
+    other = ToolCallGateway({"grade": 1, "fix_tag": "없음", "reason": "새로 부른 판정입니다"})
+    await grade_experiment(
+        folder, DATASETS, settings=SETTINGS, budget=None, mode=Mode.REPLAY, gateway=lambda: other
+    )
+    return folder, other
+
+
+async def test_녹음에서_다시_채점하면_같은_등급이_나온다(tmp_path: Path) -> None:
+    folder, _ = await _regrade_from_recording(tmp_path)
+    assert {record.grade for record in GradeLog(folder).read()} == {4}
+
+
+async def test_녹음에서_다시_채점하면_판정자를_부르지_않는다(tmp_path: Path) -> None:
+    _, other = await _regrade_from_recording(tmp_path)
+    assert other.calls == 0
+
+
+async def test_녹음에서_다시_채점하면_과금_없음으로_남긴다(tmp_path: Path) -> None:
+    folder, _ = await _regrade_from_recording(tmp_path)
+    summary = json.loads((folder / "grading.json").read_text(encoding="utf-8"))
+    assert summary["cap_usd"] == "과금 없음"
+
+
+async def test_녹음에서_채점했다는_사실을_manifest_에_남긴다(tmp_path: Path) -> None:
+    folder, _ = await _regrade_from_recording(tmp_path)
+    assert ExperimentRecord.read(folder).judge_mode == "replay"
+
+
+async def test_녹음한_채점이라는_사실을_manifest_에_남긴다(tmp_path: Path) -> None:
+    folder = _folder(tmp_path)
+    await _grade(tmp_path, folder, _budget(tmp_path))
+    assert ExperimentRecord.read(folder).judge_mode == "record"
+
+
+async def test_판정자_응답이_밝힌_모델과_provider를_manifest_에_남긴다(tmp_path: Path) -> None:
+    folder = _folder(tmp_path)
+    await _grade(tmp_path, folder, _budget(tmp_path))
+    assert ExperimentRecord.read(folder).judge_served == [{"model": JUDGE, "provider": "Fixed"}]
 
 
 async def test_턴마다_판정을_남긴다(tmp_path: Path) -> None:
@@ -106,7 +232,7 @@ async def test_판정을_못_한_단위도_등급이_빈_줄로_남는다(tmp_pa
     folder = _folder(tmp_path)
     gateway = ToolCallGateway({"grade": 6, "fix_tag": "없음", "reason": "등급 틀 밖입니다"})
     await grade_experiment(
-        folder, DATASETS, judge_model=JUDGE, budget=_budget(tmp_path), gateway=lambda: gateway
+        folder, DATASETS, settings=SETTINGS, budget=_budget(tmp_path), gateway=lambda: gateway
     )
     assert [record.grade for record in GradeLog(folder).read()] == [None] * len(CASE.turns)
 
@@ -120,7 +246,7 @@ async def _grade_exhausted(tmp_path: Path, folder: Path) -> GradingOutcome:
     return await grade_experiment(
         folder,
         DATASETS,
-        judge_model=JUDGE,
+        settings=SETTINGS,
         budget=budget,
         gateway=lambda: ToolCallGateway({"grade": 5, "fix_tag": "없음", "reason": "x"}),
     )
@@ -173,7 +299,7 @@ async def test_다시_채점하다_취소돼도_요약은_이번_실행의_중�
         grade_experiment(
             folder,
             DATASETS,
-            judge_model=JUDGE,
+            settings=SETTINGS,
             budget=_budget(tmp_path),
             gateway=lambda: _Hangs(received),
         )
@@ -195,7 +321,7 @@ async def test_판정자_조립이_실패해도_요약은_이번_실행의_중�
     (folder / "grading.json").write_text('{"graded": 9, "stopped_by": ""}', encoding="utf-8")
     with pytest.raises(OSError):
         await grade_experiment(
-            folder, DATASETS, judge_model=JUDGE, budget=_budget(tmp_path), gateway=_no_gateway
+            folder, DATASETS, settings=SETTINGS, budget=_budget(tmp_path), gateway=_no_gateway
         )
     summary = json.loads((folder / "grading.json").read_text(encoding="utf-8"))
     assert summary["stopped_by"].startswith("채점이 끝나기 전에 중단됐습니다")
@@ -209,7 +335,7 @@ async def test_채점이_취소돼도_남은_판정_단위가_결측으로_남�
         grade_experiment(
             folder,
             DATASETS,
-            judge_model=JUDGE,
+            settings=SETTINGS,
             budget=_budget(tmp_path),
             gateway=lambda: _Hangs(received),
         )

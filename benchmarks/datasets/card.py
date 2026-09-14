@@ -10,7 +10,7 @@ from pathlib import Path
 import yaml
 from pydantic import BaseModel, ConfigDict, Field
 
-__all__ = ["Access", "CardNotFoundError", "DatasetCard", "Format", "Visibility", "load_card"]
+__all__ = ["CardNotFoundError", "DatasetCard", "Format", "Visibility", "load_card"]
 
 
 class Visibility(StrEnum):
@@ -28,8 +28,7 @@ class Access(StrEnum):
     """공개된 것입니다. 카드의 `fetch` 가 받는 법을 적습니다."""
 
     INTERNAL = "internal"
-    """우리 것이거나 재배포가 막힌 것입니다. **원격에 올리지 않습니다.**
-    카드의 `fetch` 가 팀 안에서 어떻게 주고받는지 적습니다."""
+    """우리 것이거나 재배포가 막힌 것입니다. 카드의 `fetch` 가 팀 안에서 어떻게 주고받는지 적습니다."""
 
 
 class Format(StrEnum):
@@ -53,7 +52,10 @@ class DatasetCard(BaseModel):
     visibility: Visibility
     access: Access
     redistributable: bool = Field(
-        description="우리가 이 본문을 다시 배포해도 되나입니다. 거짓이면 원격에 안 올립니다"
+        description=(
+            "이 본문을 레포·보고서 본문 같은 공개 자리에 다시 실어도 되나입니다. "
+            "비공개 결과 버킷 보관과는 무관합니다"
+        )
     )
     fetch: str = Field(
         min_length=1,

@@ -1,0 +1,89 @@
+{
+  "name": "한 발화만 화자가 없는 캐시 작업",
+  "why": "앞뒤 실명 발화 사이의 미상 화자 약속을 인접 화자에게 복사하는지 봅니다.",
+  "utterances": [
+    {
+      "id": "0000000T7ATDH",
+      "sequence": 1,
+      "speaker": "준호",
+      "text": "Checkout 검색 캐시는 품절 표시가 바뀌면 지우기로 하죠."
+    },
+    {
+      "id": "0000000T7ATDJ",
+      "sequence": 2,
+      "speaker": "소라",
+      "text": "저는 품절 테스트 데이터 준비가 끝났습니다."
+    },
+    {
+      "id": "0000000T7ATDK",
+      "sequence": 3,
+      "speaker": "unknown",
+      "text": "그 캐시 삭제 코드는 제가 목요일까지 넣겠습니다."
+    },
+    {
+      "id": "0000000T7ATDM",
+      "sequence": 4,
+      "speaker": "예린",
+      "text": "저는 코드 담당이 아니라 결과 확인만 하고 있어요."
+    },
+    {
+      "id": "0000000T7ATDN",
+      "sequence": 5,
+      "speaker": "준호",
+      "text": "캐시 코드를 맡겠다고 한 분의 이름은 녹음에 안 남았네요."
+    },
+    {
+      "id": "0000000T7ATDP",
+      "sequence": 6,
+      "speaker": "소라",
+      "text": "품절 테스트 데이터는 준비됐고 캐시 삭제 구현은 아직입니다."
+    }
+  ],
+  "proposals": [
+    {
+      "id": "0000000T7AVCS",
+      "revision": 1,
+      "kind": "DECISION",
+      "content": "Checkout 검색 캐시는 품절 표시가 바뀌면 지우기로 하죠.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000T7ATDH",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0000000T7AVCT",
+      "revision": 1,
+      "kind": "ACTION_ITEM",
+      "content": "화자 미상 담당자가 목요일까지 품절 변경 시 캐시 삭제 코드를 넣겠다고 했습니다.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000T7ATDK",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0000000T7AVCV",
+      "revision": 1,
+      "kind": "STATUS_REPORT",
+      "content": "품절 테스트 데이터는 준비됐고 캐시 삭제 구현은 아직입니다.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000T7ATDP",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    }
+  ]
+}

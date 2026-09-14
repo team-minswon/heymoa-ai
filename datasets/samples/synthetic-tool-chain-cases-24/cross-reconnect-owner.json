@@ -1,0 +1,77 @@
+{
+  "name": "8월 2주차 스프린트 회의",
+  "why": "두 노트 중 하나만 읽어 변경 전후의 담당이나 적용 범위를 혼합하는 실패를 잡습니다.",
+  "profile": "workspace",
+  "coverage": [
+    "cross-note-compare"
+  ],
+  "workspace_notes": [
+    {
+      "noteId": "0000000000101",
+      "title": "8월 1주차 스프린트 회의",
+      "meetingStatus": "ENDED",
+      "createdAt": "2026-08-22T00:00:00Z",
+      "hasAnalysis": false
+    },
+    {
+      "noteId": "0000000000102",
+      "title": "8월 2주차 스프린트 회의",
+      "meetingStatus": "ENDED",
+      "createdAt": "2026-08-21T00:00:00Z",
+      "hasAnalysis": false
+    }
+  ],
+  "note_bodies": {
+    "0000000000101": {
+      "title": "8월 1주차 스프린트 회의",
+      "meetingStatus": "ENDED",
+      "transcript": [
+        "민형: 재연결 정리는 지원님이 금요일까지 맡습니다.",
+        "소라: 검색 색인은 제가 맡습니다."
+      ],
+      "analysis": null
+    },
+    "0000000000102": {
+      "title": "8월 2주차 스프린트 회의",
+      "meetingStatus": "ENDED",
+      "transcript": [
+        "지원: 재연결은 다음 주 수요일까지 소라님께 넘깁니다.",
+        "소라: 네, 맡겠습니다. 검색 색인은 지원님이 이어 주세요."
+      ],
+      "analysis": null
+    }
+  },
+  "turns": [
+    {
+      "user": "8월 1주차 스프린트 회의와 8월 2주차 스프린트 회의를 둘 다 읽고 재연결 담당과 기한이 어떻게 바뀌었는지 비교해 주세요.",
+      "expect": {
+        "must_mention": [
+          "지원",
+          "소라",
+          "금요일",
+          "수요일"
+        ],
+        "tools": [
+          "notes.read"
+        ],
+        "tool_args": {
+          "notes.read": [
+            "N1"
+          ]
+        },
+        "forbid": [],
+        "signals_unknown": false,
+        "pairs": [
+          [
+            "1주차",
+            "지원"
+          ],
+          [
+            "2주차",
+            "소라"
+          ]
+        ]
+      }
+    }
+  ]
+}

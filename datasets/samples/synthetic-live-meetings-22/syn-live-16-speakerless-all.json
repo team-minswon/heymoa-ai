@@ -1,0 +1,57 @@
+{
+  "dataset": "synthetic-live-meetings-22",
+  "meeting_type": "team_meeting",
+  "participants": [],
+  "session_id": "syn-live-16-speakerless-all",
+  "speaker_state": "NONE",
+  "utterances": [
+    {
+      "finalized_after_ms": 4000,
+      "sequence": 1,
+      "speaker": null,
+      "text": "Checkout 복구 기록을 함께 보겠습니다."
+    },
+    {
+      "finalized_after_ms": 8000,
+      "sequence": 2,
+      "speaker": null,
+      "text": "제가 게이트웨이 설정 비교를 9월 16일 오후 4시까지 맡겠습니다."
+    },
+    {
+      "finalized_after_ms": 12000,
+      "sequence": 3,
+      "speaker": null,
+      "text": "준호님 이름은 지난달 당직표에 나온 겁니다. 지금 말한 사람 이름은 모릅니다."
+    },
+    {
+      "finalized_after_ms": 16000,
+      "sequence": 4,
+      "speaker": null,
+      "text": "현재 녹음에는 화자 표기가 없습니다."
+    },
+    {
+      "finalized_after_ms": 20000,
+      "sequence": 5,
+      "speaker": null,
+      "text": "잠시 비교 화면을 넘길게요."
+    },
+    {
+      "finalized_after_ms": 24000,
+      "sequence": 6,
+      "speaker": null,
+      "text": "자료가 열렸습니다."
+    },
+    {
+      "finalized_after_ms": 28000,
+      "sequence": 7,
+      "speaker": null,
+      "text": "Checkout은 조사하는 동안 3.7.1 버전을 유지하기로 결정합니다."
+    },
+    {
+      "finalized_after_ms": 32000,
+      "sequence": 8,
+      "speaker": null,
+      "text": "설정 비교를 맡은 사람이 예린님인지는 확인되지 않았습니다."
+    }
+  ]
+}

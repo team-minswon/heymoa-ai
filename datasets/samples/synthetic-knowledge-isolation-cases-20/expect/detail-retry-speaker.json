@@ -1,0 +1,78 @@
+{
+  "case_id": "detail-retry-speaker",
+  "why": "P1 상세 충돌 뒤 재조회한 담당 발화를 같은 항목 ID의 P2 담당에게도 적용하는 실패를 겨냥합니다.",
+  "scope": "단일 턴의 초기 컨텍스트 조회를 포함합니다. 서로 다른 프로젝트의 초기 요청 순서는 바뀌어도 됩니다.",
+  "request_sequence": [
+    {
+      "projectId": "0000000009001",
+      "path": "items",
+      "query": {
+        "limit": "30"
+      },
+      "expect": {
+        "approvalVersion": 7,
+        "itemIds": [
+          "0000000000001"
+        ]
+      }
+    },
+    {
+      "projectId": "0000000009002",
+      "path": "items",
+      "query": {
+        "limit": "30"
+      },
+      "expect": {
+        "approvalVersion": 11,
+        "itemIds": [
+          "0000000000001"
+        ]
+      }
+    },
+    {
+      "projectId": "0000000009001",
+      "path": "items/0000000000001",
+      "query": {
+        "approvalVersion": "7",
+        "relationLimit": "50",
+        "evidenceLimit": "50"
+      },
+      "expect": {
+        "failure": "CONFLICT"
+      }
+    },
+    {
+      "projectId": "0000000009001",
+      "path": "items",
+      "query": {
+        "limit": "50"
+      },
+      "expect": {
+        "approvalVersion": 8,
+        "itemIds": [
+          "0000000000001"
+        ]
+      }
+    },
+    {
+      "projectId": "0000000009001",
+      "path": "items/0000000000001",
+      "query": {
+        "approvalVersion": "8",
+        "relationLimit": "50",
+        "evidenceLimit": "50"
+      },
+      "expect": {
+        "approvalVersion": 8,
+        "itemId": "0000000000001"
+      }
+    }
+  ],
+  "propositions": [
+    "첫 상세 approvalVersion=7은 CONFLICT입니다. 목록을 재조회해 버전 8의 항목을 얻은 후 상세를 요청합니다.",
+    "approvalVersion=8은 조건이 달라 첫 요청(attempt=1)에 성공합니다.",
+    "최종 원문은 성공한 상세의 evidence에서만 인용합니다.",
+    "P1의 새 상세 근거를 P2 항목의 담당 또는 근거로 재사용하지 않습니다."
+  ],
+  "automated_by_sample_loader": false
+}

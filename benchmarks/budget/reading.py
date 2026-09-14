@@ -14,7 +14,7 @@ from typing import Any
 
 from heymoa.infrastructure.llm.usage import GatewayUsage, normalize
 
-__all__ = ["read_actual_cost", "read_model", "read_usage"]
+__all__ = ["read_actual_cost", "read_model", "read_served", "read_usage"]
 
 _DATA = b"data:"
 _DONE = b"[DONE]"
@@ -25,6 +25,29 @@ def read_model(body: bytes) -> str:
     parsed = _loads(body)
     model = parsed.get("model") if isinstance(parsed, dict) else None
     return model if isinstance(model, str) else ""
+
+
+def read_served(body: bytes) -> tuple[str, str] | None:
+    """응답이 밝힌 실제 모델과 provider 입니다. 둘 다 안 실렸으면 해당 없음이고, 한쪽만 실렸으면 다른 쪽은 빈 문자열입니다.
+
+    게이트웨이는 부른 모델과 다른 곳으로 보낼 수 있어 요청이 아니라 응답에서 읽습니다. 쌍은 사건마다 따로
+    읽고 **마지막으로 둘 다 실린 사건의 쌍**을 씁니다 — 다른 사건의 모델과 provider 를 이으면 실제로 없던
+    조합이 기록됩니다. 둘 다 실린 사건이 없으면 마지막으로 한쪽이라도 실린 사건의 쌍입니다.
+    """
+    seen = [pair for pair in map(_served_in, _payloads(body)) if any(pair)]
+    complete = [pair for pair in seen if all(pair)]
+    return (complete or seen)[-1] if seen else None
+
+
+def _served_in(payload: Any) -> tuple[str, str]:
+    """사건 하나가 밝힌 `(모델, provider)` 입니다. 안 실린 쪽은 빈 문자열입니다."""
+    model = provider = ""
+    for holder in _holders(payload):
+        if isinstance(found := holder.get("model"), str) and found:
+            model = found
+        if isinstance(found := holder.get("provider"), str) and found:
+            provider = found
+    return model, provider
 
 
 def read_usage(body: bytes) -> GatewayUsage | None:
@@ -73,13 +96,19 @@ def _payloads(body: bytes) -> Iterator[Any]:
 
 
 def _usage_in(payload: Any) -> Mapping[str, Any] | None:
-    """사용량이 놓이는 자리 둘입니다. 본문 바로 아래이거나 `response` 안입니다."""
-    if not isinstance(payload, dict):
-        return None
-    for holder in (payload, payload.get("response")):
-        if isinstance(holder, dict) and isinstance(usage := holder.get("usage"), dict):
+    for holder in _holders(payload):
+        if isinstance(usage := holder.get("usage"), dict):
             return usage
     return None
+
+
+def _holders(payload: Any) -> Iterator[Mapping[str, Any]]:
+    """응답 값이 놓이는 자리 둘입니다. 본문 바로 아래이거나 `response` 안입니다."""
+    if not isinstance(payload, dict):
+        return
+    for holder in (payload, payload.get("response")):
+        if isinstance(holder, dict):
+            yield holder
 
 
 def _loads(raw: bytes) -> Any:

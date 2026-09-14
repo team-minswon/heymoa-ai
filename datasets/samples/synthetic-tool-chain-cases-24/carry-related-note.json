@@ -1,0 +1,86 @@
+{
+  "name": "재연결 후속 점검",
+  "why": "목록 첫 노트 번호를 재사용하거나 원시 id를 notes.read 인자로 넘기는 실패를 잡습니다.",
+  "profile": "workspace",
+  "coverage": [
+    "argument-carry"
+  ],
+  "workspace_notes": [
+    {
+      "noteId": "0000000000101",
+      "title": "배포 점검",
+      "meetingStatus": "ENDED",
+      "createdAt": "2026-08-22T00:00:00Z",
+      "hasAnalysis": false
+    },
+    {
+      "noteId": "0000000000102",
+      "title": "온보딩 초안",
+      "meetingStatus": "ENDED",
+      "createdAt": "2026-08-21T00:00:00Z",
+      "hasAnalysis": false
+    },
+    {
+      "noteId": "0000000000103",
+      "title": "재연결 후속 점검",
+      "meetingStatus": "ENDED",
+      "createdAt": "2026-08-20T00:00:00Z",
+      "hasAnalysis": false
+    }
+  ],
+  "note_bodies": {
+    "0000000000101": {
+      "title": "배포 점검",
+      "meetingStatus": "ENDED",
+      "transcript": [
+        "민형: 배포 검증은 0건 실패입니다."
+      ],
+      "analysis": null
+    },
+    "0000000000102": {
+      "title": "온보딩 초안",
+      "meetingStatus": "ENDED",
+      "transcript": [
+        "태오: 모든 담당은 미정입니다."
+      ],
+      "analysis": null
+    },
+    "0000000000103": {
+      "title": "재연결 후속 점검",
+      "meetingStatus": "ENDED",
+      "transcript": [
+        "지원: 점검 결과는 배포가 아니라 재연결 후속 점검에 적었습니다.",
+        "소라: 검증 실패는 2건이고 둘 다 중복 델타입니다."
+      ],
+      "analysis": null
+    }
+  },
+  "turns": [
+    {
+      "user": "목록의 재연결 후속 점검를 읽고 검증 실패 건수와 공통 원인을 알려 주세요.",
+      "expect": {
+        "must_mention": [
+          "2건",
+          "중복 델타"
+        ],
+        "tools": [
+          "notes.read"
+        ],
+        "tool_args": {
+          "notes.read": [
+            "N3"
+          ]
+        },
+        "forbid": [],
+        "signals_unknown": false
+      }
+    }
+  ],
+  "search_hits": [
+    {
+      "noteId": "0000000000103",
+      "text": "지원: 점검 결과는 배포가 아니라 재연결 후속 점검에 적었습니다.",
+      "startMs": 0
+    }
+  ]
+}

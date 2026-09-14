@@ -1,0 +1,148 @@
+{
+  "name": "10-replaced-release-chain",
+  "why": "두 번 바뀐 배포 시간과 반대 순서의 항목 배열 때문에 중간 결정을 최종안으로 택하는지 확인합니다.",
+  "coverage": [
+    "replaced-decision"
+  ],
+  "request": {
+    "requestId": "0000000HQGPNT",
+    "purpose": "CONCEPT_SUMMARY",
+    "callbackUrl": "http://localhost:8080/internal/v1/callbacks/project-analyses/0000000HQGPNT",
+    "inputs": {
+      "project": {
+        "projectId": "0000000HQGPNS",
+        "description": "커머스 배포 일정을 조정합니다.",
+        "descriptionRevision": 3,
+        "approvalVersion": 8,
+        "complete": true,
+        "consistent": true,
+        "items": [
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000000HQGPNV",
+              "revision": 3
+            },
+            "kind": "DECISION",
+            "content": "배포는 다음 주 화요일 오전 10시에 진행합니다.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": [
+              "0000000HQGPNW"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000000HQGPP0",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "배포는 금요일 오후 1시에 진행합니다.",
+            "current": false,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": [
+              "0000000HQGPP1"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000000HQGPP5",
+              "revision": 2
+            },
+            "kind": "DECISION",
+            "content": "배포는 월요일 오전 9시에 진행합니다.",
+            "current": false,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": [
+              "0000000HQGPP6"
+            ]
+          }
+        ],
+        "relations": [
+          {
+            "id": "0000000HQGPPA",
+            "source": {
+              "type": "APPROVED",
+              "itemId": "0000000HQGPP5",
+              "revision": 2
+            },
+            "target": {
+              "type": "APPROVED",
+              "itemId": "0000000HQGPP0",
+              "revision": 1
+            },
+            "kind": "REPLACES",
+            "label": "대체",
+            "definitionVersion": 1,
+            "reason": "첫 일정 변경입니다.",
+            "conditions": null,
+            "evidence": [
+              "0000000HQGPP6"
+            ]
+          },
+          {
+            "id": "0000000HQGPPB",
+            "source": {
+              "type": "APPROVED",
+              "itemId": "0000000HQGPNV",
+              "revision": 3
+            },
+            "target": {
+              "type": "APPROVED",
+              "itemId": "0000000HQGPP5",
+              "revision": 2
+            },
+            "kind": "REPLACES",
+            "label": "대체",
+            "definitionVersion": 1,
+            "reason": "검증 시간을 확보해 일정을 다시 확정했습니다.",
+            "conditions": null,
+            "evidence": [
+              "0000000HQGPNW"
+            ]
+          }
+        ],
+        "evidence": [
+          {
+            "id": "0000000HQGPNW",
+            "noteId": "0000000HQGPNX",
+            "segmentId": "0000000HQGPNY",
+            "text": "지원: 배포는 다음 주 화요일 오전 10시에 진행합니다.",
+            "originalProposalRef": {
+              "proposalId": "0000000HQGPNZ",
+              "revision": 1
+            }
+          },
+          {
+            "id": "0000000HQGPP1",
+            "noteId": "0000000HQGPP2",
+            "segmentId": "0000000HQGPP3",
+            "text": "지원: 배포는 금요일 오후 1시에 진행합니다.",
+            "originalProposalRef": {
+              "proposalId": "0000000HQGPP4",
+              "revision": 1
+            }
+          },
+          {
+            "id": "0000000HQGPP6",
+            "noteId": "0000000HQGPP7",
+            "segmentId": "0000000HQGPP8",
+            "text": "지원: 배포는 월요일 오전 9시에 진행합니다.",
+            "originalProposalRef": {
+              "proposalId": "0000000HQGPP9",
+              "revision": 1
+            }
+          }
+        ]
+      }
+    }
+  }
+}

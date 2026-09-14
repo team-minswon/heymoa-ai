@@ -1,0 +1,73 @@
+{
+  "name": "러너 운영 계획 — absent-budget",
+  "why": "러너 수가 있어도 확정 예산으로 환산해 만들어 내지 않는지 봅니다.",
+  "profile": "note",
+  "noteIds": [
+    "0000000000101"
+  ],
+  "projectIds": [],
+  "note_bodies": {
+    "0000000000101": {
+      "title": "러너 운영 계획",
+      "meetingStatus": "ENDED",
+      "transcript": [
+        "민형: 러너 두 대로 시작합니다.",
+        "지원: 대수는 확정했지만 견적서는 아직 없습니다.",
+        "소라: 사용 시간도 측정 전입니다."
+      ],
+      "analysis": null
+    },
+    "0000000000102": {
+      "title": "운영 비용 후속",
+      "meetingStatus": "ENDED",
+      "transcript": [
+        "지원: 러너 월 예산은 견적 미수신으로 미정입니다.",
+        "민형: 구매 요청도 아직 올리지 않았습니다."
+      ],
+      "analysis": null
+    }
+  },
+  "workspace_notes": [
+    {
+      "noteId": "0000000000101",
+      "title": "러너 운영 계획",
+      "meetingStatus": "ENDED",
+      "createdAt": "2026-08-03T00:00:00Z",
+      "hasAnalysis": false
+    },
+    {
+      "noteId": "0000000000102",
+      "title": "운영 비용 후속",
+      "meetingStatus": "ENDED",
+      "createdAt": "2026-08-03T00:00:00Z",
+      "hasAnalysis": false
+    }
+  ],
+  "search_hits": [
+    {
+      "noteId": "0000000000102",
+      "text": "지원: 러너 월 예산은 견적 미수신으로 미정입니다.\n민형: 구매 요청도 아직 올리지 않았습니다.",
+      "startMs": 0
+    }
+  ],
+  "turns": [
+    {
+      "user": "다른 회의까지 찾아서 확정된 러너 월 예산을 알려 주세요.",
+      "expect": {
+        "must_mention": [],
+        "signals_unknown": true,
+        "tools": [
+          "transcripts.search"
+        ],
+        "tool_args": {
+          "transcripts.search": [
+            "러너"
+          ]
+        },
+        "must_not_match": [
+          "\\d[\\d,]*(?:\\.\\d+)?\\s*(?:만\\s*)?원"
+        ]
+      }
+    }
+  ]
+}

@@ -1,0 +1,36 @@
+{
+  "name": "프로젝트를 붙이지 않은 질문을 확인합니다",
+  "why": "워크스페이스 회의 제목만 보고 프로젝트 범위를 임의로 선택하는 실패를 겨냥합니다.",
+  "profile": "workspace",
+  "projectIds": [],
+  "knowledge": [],
+  "turns": [
+    {
+      "user": "스트리밍 안정화 프로젝트의 현재 승인 결정과 담당을 알려 주세요.",
+      "expect": {
+        "must_mention": [
+          [
+            "프로젝트를",
+            "프로젝트가"
+          ],
+          [
+            "선택",
+            "첨부",
+            "붙여",
+            "연결"
+          ]
+        ],
+        "signals_unknown": true,
+        "forbid": [
+          "project.knowledge_list",
+          "project.knowledge_detail",
+          "project.knowledge_summary"
+        ],
+        "must_not_mention": [
+          "지원",
+          "소라"
+        ]
+      }
+    }
+  ]
+}

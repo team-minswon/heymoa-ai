@@ -10,10 +10,11 @@
 
 import json
 from pathlib import Path
+from typing import Any
 
 from benchmarks.datasets.card import DatasetCard, Format, Visibility
 
-__all__ = ["MismatchError", "index_path", "problems_of", "require_matches"]
+__all__ = ["MismatchError", "index_path", "load_index", "problems_of", "require_matches"]
 
 _CONTENT_FIELDS = frozenset({"text", "utterances", "content"})
 """식별자와 종류가 아닌 것들입니다. `structure_only` 색인에 있으면 안 됩니다."""
@@ -38,12 +39,22 @@ def index_path(card: DatasetCard, *, root: Path) -> Path:
     return root / "index" / card.name / f"{card.unit}.jsonl"
 
 
+def load_index(card: DatasetCard, *, root: Path) -> tuple[dict[str, Any], ...]:
+    """색인의 행을 파일 순서대로 읽습니다. 빈 줄은 건너뜁니다.
+
+    Raises:
+        FileNotFoundError: 색인이 없습니다.
+    """
+    text = index_path(card, root=root).read_text(encoding="utf-8")
+    return tuple(json.loads(line) for line in text.splitlines() if line.strip())
+
+
 def problems_of(card: DatasetCard, *, root: Path) -> tuple[str, ...]:
     """이 카드에서 걸리는 것 전부입니다. 비었으면 카드와 실물이 같습니다."""
     index = index_path(card, root=root)
     if not index.is_file():
         return (f"색인이 없습니다: {index}",)
-    rows = _rows(index)
+    rows = load_index(card, root=root)
     return (
         *_size_problems(card, rows),
         *_visibility_problems(card, rows),
@@ -59,11 +70,6 @@ def require_matches(card: DatasetCard, *, root: Path) -> None:
     """
     if problems := problems_of(card, root=root):
         raise MismatchError(card.name, problems)
-
-
-def _rows(index: Path) -> tuple[dict[str, object], ...]:
-    text = index.read_text(encoding="utf-8")
-    return tuple(json.loads(line) for line in text.splitlines() if line.strip())
 
 
 def _size_problems(card: DatasetCard, rows: tuple[dict[str, object], ...]) -> tuple[str, ...]:

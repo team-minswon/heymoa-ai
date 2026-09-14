@@ -1,0 +1,83 @@
+{
+  "name": "스테이징 자동화 실행 범위",
+  "why": "배포 회의에 나온 별도 작업을 자동화 결정의 실행으로 잘못 잇는지 봅니다.",
+  "utterances": [
+    {
+      "id": "0000000HQE8EH",
+      "sequence": 1,
+      "speaker": "민형",
+      "text": "GitHub Actions는 스테이징에만 도입합니다. 운영은 이번 범위가 아니에요."
+    },
+    {
+      "id": "0000000HQE8EJ",
+      "sequence": 2,
+      "speaker": "지원",
+      "text": "그 결정대로 제가 금요일까지 스테이징 workflow를 만들겠습니다."
+    },
+    {
+      "id": "0000000HQE8EK",
+      "sequence": 3,
+      "speaker": "지원",
+      "text": "별도로 법인 카드 영수증은 제가 오늘 제출하겠습니다."
+    },
+    {
+      "id": "0000000HQE8EM",
+      "sequence": 4,
+      "speaker": "민형",
+      "text": "영수증은 배포 작업과는 무관합니다."
+    },
+    {
+      "id": "0000000HQE8EN",
+      "sequence": 5,
+      "speaker": "지원",
+      "text": "운영 배포 자동화는 아직 약속한 게 아닙니다."
+    }
+  ],
+  "proposals": [
+    {
+      "id": "0000000HQE9DS",
+      "revision": 1,
+      "kind": "DECISION",
+      "content": "GitHub Actions를 스테이징에만 도입합니다.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000HQE8EH",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0000000HQE9DT",
+      "revision": 1,
+      "kind": "ACTION_ITEM",
+      "content": "지원님은 금요일까지 스테이징 workflow를 만듭니다.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000HQE8EJ",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0000000HQE9DV",
+      "revision": 1,
+      "kind": "ACTION_ITEM",
+      "content": "지원님은 오늘 법인 카드 영수증을 제출합니다.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000HQE8EK",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    }
+  ]
+}

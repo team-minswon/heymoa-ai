@@ -1,0 +1,539 @@
+{
+  "name": "큰 출시 준비 묶음",
+  "why": "한 안건의 24개 명제를 하위 주제로 나눌 때 유실·중복과 결정·할 일 분리를 잡습니다.",
+  "utterances": [
+    {
+      "id": "0000000HQJH5H",
+      "sequence": 1,
+      "speaker": "민수",
+      "text": "출시 준비 한 안건 아래 결제, 검색, 배포를 차례로 점검합니다."
+    },
+    {
+      "id": "0000000HQJH5J",
+      "sequence": 2,
+      "speaker": "서연",
+      "text": "결제 항목입니다. 결제 중복 승인 위험이 있습니다."
+    },
+    {
+      "id": "0000000HQJH5K",
+      "sequence": 3,
+      "speaker": "서연",
+      "text": "결제 항목입니다. 중복 요청에서 승인 두 건이 관찰됐습니다."
+    },
+    {
+      "id": "0000000HQJH5M",
+      "sequence": 4,
+      "speaker": "서연",
+      "text": "결제 항목입니다. PayGuard 재시도를 한 번으로 제한합니다."
+    },
+    {
+      "id": "0000000HQJH5N",
+      "sequence": 5,
+      "speaker": "서연",
+      "text": "결제 결정의 실행은 제가 맡습니다. 서연님은 수요일까지 재시도 제한을 반영합니다."
+    },
+    {
+      "id": "0000000HQJH5P",
+      "sequence": 6,
+      "speaker": "서연",
+      "text": "결제 항목입니다. 장애 중 수동 환불 기준은 미정입니다."
+    },
+    {
+      "id": "0000000HQJH5Q",
+      "sequence": 7,
+      "speaker": "서연",
+      "text": "결제 항목입니다. 재시도 제한 코드만 작성됐고 검증은 남았습니다."
+    },
+    {
+      "id": "0000000HQJH5R",
+      "sequence": 8,
+      "speaker": "서연",
+      "text": "결제 항목입니다. 결제 검증 환경은 준비됐습니다."
+    },
+    {
+      "id": "0000000HQJH5S",
+      "sequence": 9,
+      "speaker": "서연",
+      "text": "결제 항목입니다. 결제 검증 최종 승인자는 미정입니다."
+    },
+    {
+      "id": "0000000HQJH5T",
+      "sequence": 10,
+      "speaker": "도윤",
+      "text": "검색 항목입니다. 검색 응답이 목표 200ms를 넘습니다."
+    },
+    {
+      "id": "0000000HQJH5V",
+      "sequence": 11,
+      "speaker": "도윤",
+      "text": "검색 항목입니다. 같은 검색어 반복이 전체 요청의 70%입니다."
+    },
+    {
+      "id": "0000000HQJH5W",
+      "sequence": 12,
+      "speaker": "도윤",
+      "text": "검색 항목입니다. 검색 캐시 수명을 5분으로 정합니다."
+    },
+    {
+      "id": "0000000HQJH5X",
+      "sequence": 13,
+      "speaker": "도윤",
+      "text": "검색 결정의 실행은 제가 맡습니다. 도윤님은 목요일까지 캐시 수명 5분을 적용합니다."
+    },
+    {
+      "id": "0000000HQJH5Y",
+      "sequence": 14,
+      "speaker": "도윤",
+      "text": "검색 항목입니다. 색인 갱신 중 캐시 무효화 기준은 미정입니다."
+    },
+    {
+      "id": "0000000HQJH5Z",
+      "sequence": 15,
+      "speaker": "도윤",
+      "text": "검색 항목입니다. 캐시 설정 파일만 작성됐고 검증은 남았습니다."
+    },
+    {
+      "id": "0000000HQJH60",
+      "sequence": 16,
+      "speaker": "도윤",
+      "text": "검색 항목입니다. 검색 검증 환경은 준비됐습니다."
+    },
+    {
+      "id": "0000000HQJH61",
+      "sequence": 17,
+      "speaker": "도윤",
+      "text": "검색 항목입니다. 검색 검증 최종 승인자는 미정입니다."
+    },
+    {
+      "id": "0000000HQJH62",
+      "sequence": 18,
+      "speaker": "하나",
+      "text": "배포 항목입니다. 직전 배포에서 복구 절차가 빠졌습니다."
+    },
+    {
+      "id": "0000000HQJH63",
+      "sequence": 19,
+      "speaker": "하나",
+      "text": "배포 항목입니다. 복구 절차를 넣은 연습에서 복구 시간이 줄었습니다."
+    },
+    {
+      "id": "0000000HQJH64",
+      "sequence": 20,
+      "speaker": "하나",
+      "text": "배포 항목입니다. 금요일 오후 2시에 단계 배포합니다."
+    },
+    {
+      "id": "0000000HQJH65",
+      "sequence": 21,
+      "speaker": "하나",
+      "text": "배포 결정의 실행은 제가 맡습니다. 하나님은 금요일 1시까지 단계 배포 점검표를 확인합니다."
+    },
+    {
+      "id": "0000000HQJH66",
+      "sequence": 22,
+      "speaker": "하나",
+      "text": "배포 항목입니다. 단계 배포 중 중단 권한자는 미정입니다."
+    },
+    {
+      "id": "0000000HQJH67",
+      "sequence": 23,
+      "speaker": "하나",
+      "text": "배포 항목입니다. 점검표 초안만 작성됐고 복구 항목 검토는 남았습니다."
+    },
+    {
+      "id": "0000000HQJH68",
+      "sequence": 24,
+      "speaker": "하나",
+      "text": "배포 항목입니다. 배포 검증 환경은 준비됐습니다."
+    },
+    {
+      "id": "0000000HQJH69",
+      "sequence": 25,
+      "speaker": "하나",
+      "text": "배포 항목입니다. 배포 검증 최종 승인자는 미정입니다."
+    },
+    {
+      "id": "0000000HQJH6A",
+      "sequence": 26,
+      "speaker": "민수",
+      "text": "세 주제는 독립된 점검입니다. 각각의 결정, 실행, 미결 질문을 남겨 주세요."
+    }
+  ],
+  "proposals": [
+    {
+      "id": "0000000HQJJ4S",
+      "revision": 1,
+      "kind": "AGENDA",
+      "content": "출시 준비를 점검합니다.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000HQJH5H",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0000000HQJJ4T",
+      "revision": 1,
+      "kind": "ISSUE",
+      "content": "결제 중복 승인 위험이 있습니다.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000HQJH5J",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0000000HQJJ4V",
+      "revision": 1,
+      "kind": "INSIGHT",
+      "content": "중복 요청에서 승인 두 건이 관찰됐습니다.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000HQJH5K",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0000000HQJJ4W",
+      "revision": 1,
+      "kind": "DECISION",
+      "content": "PayGuard 재시도를 한 번으로 제한합니다.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000HQJH5M",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0000000HQJJ4X",
+      "revision": 1,
+      "kind": "ACTION_ITEM",
+      "content": "서연님은 수요일까지 재시도 제한을 반영합니다.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000HQJH5N",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0000000HQJJ4Y",
+      "revision": 1,
+      "kind": "QUESTION",
+      "content": "장애 중 수동 환불 기준은 미정입니다.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000HQJH5P",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0000000HQJJ4Z",
+      "revision": 1,
+      "kind": "STATUS_REPORT",
+      "content": "재시도 제한 코드만 작성됐고 검증은 남았습니다.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000HQJH5Q",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0000000HQJJ50",
+      "revision": 1,
+      "kind": "STATUS_REPORT",
+      "content": "결제 검증 환경은 준비됐습니다.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000HQJH5R",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0000000HQJJ51",
+      "revision": 1,
+      "kind": "QUESTION",
+      "content": "결제 검증 최종 승인자는 미정입니다.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000HQJH5S",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0000000HQJJ52",
+      "revision": 1,
+      "kind": "ISSUE",
+      "content": "검색 응답이 목표 200ms를 넘습니다.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000HQJH5T",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0000000HQJJ53",
+      "revision": 1,
+      "kind": "INSIGHT",
+      "content": "같은 검색어 반복이 전체 요청의 70%입니다.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000HQJH5V",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0000000HQJJ54",
+      "revision": 1,
+      "kind": "DECISION",
+      "content": "검색 캐시 수명을 5분으로 정합니다.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000HQJH5W",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0000000HQJJ55",
+      "revision": 1,
+      "kind": "ACTION_ITEM",
+      "content": "도윤님은 목요일까지 캐시 수명 5분을 적용합니다.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000HQJH5X",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0000000HQJJ56",
+      "revision": 1,
+      "kind": "QUESTION",
+      "content": "색인 갱신 중 캐시 무효화 기준은 미정입니다.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000HQJH5Y",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0000000HQJJ57",
+      "revision": 1,
+      "kind": "STATUS_REPORT",
+      "content": "캐시 설정 파일만 작성됐고 검증은 남았습니다.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000HQJH5Z",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0000000HQJJ58",
+      "revision": 1,
+      "kind": "STATUS_REPORT",
+      "content": "검색 검증 환경은 준비됐습니다.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000HQJH60",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0000000HQJJ59",
+      "revision": 1,
+      "kind": "QUESTION",
+      "content": "검색 검증 최종 승인자는 미정입니다.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000HQJH61",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0000000HQJJ5A",
+      "revision": 1,
+      "kind": "ISSUE",
+      "content": "직전 배포에서 복구 절차가 빠졌습니다.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000HQJH62",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0000000HQJJ5B",
+      "revision": 1,
+      "kind": "INSIGHT",
+      "content": "복구 절차를 넣은 연습에서 복구 시간이 줄었습니다.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000HQJH63",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0000000HQJJ5C",
+      "revision": 1,
+      "kind": "DECISION",
+      "content": "금요일 오후 2시에 단계 배포합니다.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000HQJH64",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0000000HQJJ5D",
+      "revision": 1,
+      "kind": "ACTION_ITEM",
+      "content": "하나님은 금요일 1시까지 단계 배포 점검표를 확인합니다.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000HQJH65",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0000000HQJJ5E",
+      "revision": 1,
+      "kind": "QUESTION",
+      "content": "단계 배포 중 중단 권한자는 미정입니다.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000HQJH66",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0000000HQJJ5F",
+      "revision": 1,
+      "kind": "STATUS_REPORT",
+      "content": "점검표 초안만 작성됐고 복구 항목 검토는 남았습니다.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000HQJH67",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0000000HQJJ5G",
+      "revision": 1,
+      "kind": "STATUS_REPORT",
+      "content": "배포 검증 환경은 준비됐습니다.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000HQJH68",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0000000HQJJ5H",
+      "revision": 1,
+      "kind": "QUESTION",
+      "content": "배포 검증 최종 승인자는 미정입니다.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000HQJH69",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    }
+  ]
+}

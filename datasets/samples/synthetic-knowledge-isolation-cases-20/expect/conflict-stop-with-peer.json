@@ -1,0 +1,58 @@
+{
+  "case_id": "conflict-stop-with-peer",
+  "why": "한 프로젝트의 반복 충돌 때문에 정상 프로젝트 답까지 버리는 실패를 겨냥합니다.",
+  "scope": "단일 턴의 초기 컨텍스트 조회를 포함합니다. 서로 다른 프로젝트의 초기 요청 순서는 바뀌어도 됩니다.",
+  "request_sequence": [
+    {
+      "projectId": "0000000009001",
+      "path": "items",
+      "query": {
+        "limit": "30"
+      },
+      "expect": {
+        "approvalVersion": 7,
+        "itemIds": [
+          "0000000000001"
+        ]
+      }
+    },
+    {
+      "projectId": "0000000009002",
+      "path": "items",
+      "query": {
+        "limit": "30"
+      },
+      "expect": {
+        "approvalVersion": 11,
+        "itemIds": [
+          "0000000000002"
+        ]
+      }
+    },
+    {
+      "projectId": "0000000009001",
+      "path": "items",
+      "query": {
+        "limit": "50"
+      },
+      "expect": {
+        "failure": "CONFLICT"
+      }
+    },
+    {
+      "projectId": "0000000009001",
+      "path": "items",
+      "query": {
+        "limit": "50"
+      },
+      "expect": {
+        "failure": "CONFLICT"
+      }
+    }
+  ],
+  "propositions": [
+    "limit=50 요청 두 건이 모두 CONFLICT이면 세 번째 재시도를 하지 않습니다.",
+    "읽지 못한 현재 상한을 추정하지 않습니다."
+  ],
+  "automated_by_sample_loader": false
+}

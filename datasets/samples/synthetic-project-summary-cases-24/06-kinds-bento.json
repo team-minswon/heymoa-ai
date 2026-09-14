@@ -1,0 +1,183 @@
+{
+  "name": "06-kinds-bento",
+  "why": "결정·할 일·이슈·질문·인사이트를 한 방향 문장으로 뭉개거나 열린 문제를 누락하는지 확인합니다.",
+  "coverage": [
+    "all-kinds"
+  ],
+  "request": {
+    "requestId": "0000000HQGPKT",
+    "purpose": "CONCEPT_SUMMARY",
+    "callbackUrl": "http://localhost:8080/internal/v1/callbacks/project-analyses/0000000HQGPKT",
+    "inputs": {
+      "project": {
+        "projectId": "0000000HQGPKS",
+        "description": "Bento 프로젝트의 승인 지식입니다.",
+        "descriptionRevision": 3,
+        "approvalVersion": 8,
+        "complete": true,
+        "consistent": true,
+        "items": [
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000000HQGPKV",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "휴면 구독자의 재방문을 돕습니다.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": [
+              "0000000HQGPKW"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000000HQGPM0",
+              "revision": 1
+            },
+            "kind": "INSIGHT",
+            "content": "재활성화 대상은 최근 60일 주문이 없는 기존 구독자입니다.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": [
+              "0000000HQGPM1"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000000HQGPM5",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "Bento 캠페인은 첫 달 10% 할인으로 운영합니다.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": [
+              "0000000HQGPM6"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000000HQGPMA",
+              "revision": 1
+            },
+            "kind": "ACTION_ITEM",
+            "content": "가은님은 휴면 고객 목록을 추출합니다.",
+            "current": true,
+            "taskStatus": "OPEN",
+            "assignee": null,
+            "due": null,
+            "evidence": [
+              "0000000HQGPMB"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000000HQGPMF",
+              "revision": 1
+            },
+            "kind": "ISSUE",
+            "content": "수신 거부 고객이 대상 목록에 섞여 있습니다.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": [
+              "0000000HQGPMG"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000000HQGPMM",
+              "revision": 1
+            },
+            "kind": "QUESTION",
+            "content": "복귀 후 바로 해지한 고객을 전환에 포함하나요?",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": [
+              "0000000HQGPMN"
+            ]
+          }
+        ],
+        "relations": [],
+        "evidence": [
+          {
+            "id": "0000000HQGPKW",
+            "noteId": "0000000HQGPKX",
+            "segmentId": "0000000HQGPKY",
+            "text": "지원: 휴면 구독자의 재방문을 돕습니다.",
+            "originalProposalRef": {
+              "proposalId": "0000000HQGPKZ",
+              "revision": 1
+            }
+          },
+          {
+            "id": "0000000HQGPM1",
+            "noteId": "0000000HQGPM2",
+            "segmentId": "0000000HQGPM3",
+            "text": "지원: 재활성화 대상은 최근 60일 주문이 없는 기존 구독자입니다.",
+            "originalProposalRef": {
+              "proposalId": "0000000HQGPM4",
+              "revision": 1
+            }
+          },
+          {
+            "id": "0000000HQGPM6",
+            "noteId": "0000000HQGPM7",
+            "segmentId": "0000000HQGPM8",
+            "text": "지원: Bento 캠페인은 첫 달 10% 할인으로 운영합니다.",
+            "originalProposalRef": {
+              "proposalId": "0000000HQGPM9",
+              "revision": 1
+            }
+          },
+          {
+            "id": "0000000HQGPMB",
+            "noteId": "0000000HQGPMC",
+            "segmentId": "0000000HQGPMD",
+            "text": "지원: 가은님은 휴면 고객 목록을 추출합니다.",
+            "originalProposalRef": {
+              "proposalId": "0000000HQGPME",
+              "revision": 1
+            }
+          },
+          {
+            "id": "0000000HQGPMG",
+            "noteId": "0000000HQGPMH",
+            "segmentId": "0000000HQGPMJ",
+            "text": "지원: 수신 거부 고객이 대상 목록에 섞여 있습니다.",
+            "originalProposalRef": {
+              "proposalId": "0000000HQGPMK",
+              "revision": 1
+            }
+          },
+          {
+            "id": "0000000HQGPMN",
+            "noteId": "0000000HQGPMP",
+            "segmentId": "0000000HQGPMQ",
+            "text": "지원: 복귀 후 바로 해지한 고객을 전환에 포함하나요?",
+            "originalProposalRef": {
+              "proposalId": "0000000HQGPMR",
+              "revision": 1
+            }
+          }
+        ]
+      }
+    }
+  }
+}

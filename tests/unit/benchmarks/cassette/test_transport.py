@@ -10,7 +10,7 @@ from benchmarks.budget.ledger import Ledger, Role
 from benchmarks.budget.meter import Budget, BudgetExhaustedError, Meter
 from benchmarks.budget.pricing import ModelRate, Pricing, UnknownModelError
 from benchmarks.cassette.store import CassetteMissError, FileCassette, Mode, Reply
-from benchmarks.cassette.transport import Touched, build_cassette_transport
+from benchmarks.cassette.transport import Touched, _GatewayTransport, build_cassette_transport
 
 MODEL = "openai/gpt-5.6-luna"
 ONE_DOLLAR_BODY = b'{"id":"resp-1","usage":{"input_tokens":1000000}}'
@@ -45,6 +45,16 @@ class _Counting(httpx.AsyncBaseTransport):
 async def _post(transport: httpx.AsyncBaseTransport) -> httpx.Response:
     async with httpx.AsyncClient(transport=transport, base_url="http://gateway") as client:
         return await client.post("/v1/responses", content=b'{"model":"' + MODEL.encode() + b'"}')
+
+
+async def test_나가는_transport_는_주입한_저장_전략으로_응답을_넘긴다() -> None:
+    """녹음과 실황은 저장 전략만 다릅니다. 역할을 플래그로 가르지 않습니다."""
+    saved: list[str] = []
+    transport = _GatewayTransport(
+        _Counting(), Touched(), _free(), Role.PRODUCT, save=lambda key, _reply: saved.append(key)
+    )
+    await _post(transport)
+    assert len(saved) == 1
 
 
 async def test_녹음한_뒤_재생하면_본문이_같다(tmp_path: Path) -> None:

@@ -1,0 +1,53 @@
+{
+  "name": "18-inconsistent-populated",
+  "why": "설명과 근거가 충분해 보여도 일관성 확인이 실패한 승인본으로 요약을 생성하는지 확인합니다.",
+  "coverage": [
+    "incomplete-snapshot"
+  ],
+  "request": {
+    "requestId": "0000000HQGPSF",
+    "purpose": "CONCEPT_SUMMARY",
+    "callbackUrl": "http://localhost:8080/internal/v1/callbacks/project-analyses/0000000HQGPSF",
+    "inputs": {
+      "project": {
+        "projectId": "0000000HQGPSE",
+        "description": "PayGuard의 결제 중복을 방지합니다.",
+        "descriptionRevision": 3,
+        "approvalVersion": 8,
+        "complete": true,
+        "consistent": false,
+        "items": [
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000000HQGPSG",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "같은 멱등 키로 두 번 재시도합니다.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": [
+              "0000000HQGPSH"
+            ]
+          }
+        ],
+        "relations": [],
+        "evidence": [
+          {
+            "id": "0000000HQGPSH",
+            "noteId": "0000000HQGPSJ",
+            "segmentId": "0000000HQGPSK",
+            "text": "지원: 같은 멱등 키로 두 번 재시도합니다.",
+            "originalProposalRef": {
+              "proposalId": "0000000HQGPSM",
+              "revision": 1
+            }
+          }
+        ]
+      }
+    }
+  }
+}

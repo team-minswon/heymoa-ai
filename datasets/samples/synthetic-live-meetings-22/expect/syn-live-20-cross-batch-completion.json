@@ -1,0 +1,57 @@
+{
+  "session_id": "syn-live-20-cross-batch-completion",
+  "why": "6번의 미완성 문장만으로 운영 전체를 결정하고 7번의 범위 제한을 놓치는 실패를 겨냥합니다.",
+  "coverage": [
+    "cross-batch-sentence"
+  ],
+  "events": [
+    {
+      "at_sequence": 7,
+      "operation": "CREATE",
+      "kind": "DECISION",
+      "must_mention": [
+        "이번 스프린트",
+        "스테이징 배포만 자동화",
+        "운영 제외"
+      ],
+      "must_not_mention": [],
+      "citations": [
+        {
+          "sequence": 7,
+          "role": "SUPPORTS"
+        },
+        {
+          "sequence": 6,
+          "role": "REFERENCES"
+        }
+      ],
+      "proposal_id": "0000000200001"
+    }
+  ],
+  "forbid": [
+    {
+      "from_sequence": 1,
+      "to_sequence": 6,
+      "rule": "미완성 문장에서 자동화 대상 DECISION을 먼저 생성하지 않습니다."
+    },
+    {
+      "from_sequence": 7,
+      "to_sequence": 8,
+      "rule": "6번과 7번을 별개 결정으로 나누거나 운영 배포를 자동화 대상에 포함하지 않습니다."
+    }
+  ],
+  "final": [
+    {
+      "proposal_id": "0000000200001",
+      "kind": "DECISION",
+      "status": "OPEN",
+      "close_reason": null,
+      "must_mention": [
+        "이번 스프린트",
+        "스테이징 배포만 자동화",
+        "운영 제외"
+      ],
+      "must_not_mention": []
+    }
+  ]
+}

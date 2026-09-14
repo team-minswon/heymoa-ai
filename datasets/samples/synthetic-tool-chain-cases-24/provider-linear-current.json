@@ -1,0 +1,83 @@
+{
+  "name": "재연결 추적 회의",
+  "why": "노트의 폐기된 이슈 번호나 과거 상태를 현재 provider 사실로 답하는 실패를 잡습니다.",
+  "profile": "workspace",
+  "coverage": [
+    "provider-after-read"
+  ],
+  "workspace_notes": [
+    {
+      "noteId": "0000000000101",
+      "title": "재연결 추적 회의",
+      "meetingStatus": "ENDED",
+      "createdAt": "2026-08-22T00:00:00Z",
+      "hasAnalysis": false
+    }
+  ],
+  "note_bodies": {
+    "0000000000101": {
+      "title": "재연결 추적 회의",
+      "meetingStatus": "ENDED",
+      "transcript": [
+        "지원: 예전 APP-402 대신 APP-417에서 재연결 중복을 추적합니다.",
+        "민형: 이 회의 시점에는 아직 대기였고 현재 상태는 Linear에서 확인해야 합니다."
+      ],
+      "analysis": null
+    }
+  },
+  "turns": [
+    {
+      "user": "재연결 추적 회의를 읽고 실제 추적 대상으로 정한 이슈를 linear에서 조회해 현재 상태를 알려 주세요.",
+      "expect": {
+        "must_mention": [
+          "APP-417",
+          "진행 중"
+        ],
+        "tools": [
+          "notes.read",
+          "linear.search_issues"
+        ],
+        "tool_args": {
+          "notes.read": [
+            "N1"
+          ],
+          "linear.search_issues": [
+            "APP-417"
+          ]
+        },
+        "forbid": [],
+        "signals_unknown": false
+      }
+    }
+  ],
+  "integrations": [
+    "linear"
+  ],
+  "external": [
+    {
+      "match": [
+        "IssueByIdentifier",
+        "APP-417"
+      ],
+      "json": {
+        "data": {
+          "issue": {
+            "id": "d578bf2b-47a2-4cf2-990a-7a6fdd201234",
+            "identifier": "APP-417",
+            "title": "재연결 중복",
+            "state": {
+              "name": "진행 중"
+            },
+            "url": "https://linear.app/heymoa/issue/APP-417",
+            "labels": {
+              "nodes": [],
+              "pageInfo": {
+                "hasNextPage": false
+              }
+            }
+          }
+        }
+      }
+    }
+  ]
+}

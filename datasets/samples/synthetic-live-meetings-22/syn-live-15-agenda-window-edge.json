@@ -1,0 +1,121 @@
+{
+  "dataset": "synthetic-live-meetings-22",
+  "meeting_type": "team_meeting",
+  "participants": [
+    "유진",
+    "태호",
+    "나리"
+  ],
+  "session_id": "syn-live-15-agenda-window-edge",
+  "speaker_state": "NAMED",
+  "utterances": [
+    {
+      "finalized_after_ms": 4000,
+      "sequence": 1,
+      "speaker": "유진",
+      "text": "아직 참석자 연결을 기다리는 중입니다."
+    },
+    {
+      "finalized_after_ms": 8000,
+      "sequence": 2,
+      "speaker": "태호",
+      "text": "제 마이크는 들리나요?"
+    },
+    {
+      "finalized_after_ms": 12000,
+      "sequence": 3,
+      "speaker": "나리",
+      "text": "네, 들립니다."
+    },
+    {
+      "finalized_after_ms": 16000,
+      "sequence": 4,
+      "speaker": "유진",
+      "text": "화면 공유 창을 바꿀게요."
+    },
+    {
+      "finalized_after_ms": 20000,
+      "sequence": 5,
+      "speaker": "태호",
+      "text": "아직 대기 화면이에요."
+    },
+    {
+      "finalized_after_ms": 24000,
+      "sequence": 6,
+      "speaker": "나리",
+      "text": "이제 슬라이드가 보입니다."
+    },
+    {
+      "finalized_after_ms": 28000,
+      "sequence": 7,
+      "speaker": "유진",
+      "text": "글자가 너무 작은가요?"
+    },
+    {
+      "finalized_after_ms": 32000,
+      "sequence": 8,
+      "speaker": "태호",
+      "text": "조금만 키워 주세요."
+    },
+    {
+      "finalized_after_ms": 36000,
+      "sequence": 9,
+      "speaker": "나리",
+      "text": "저는 괜찮습니다."
+    },
+    {
+      "finalized_after_ms": 40000,
+      "sequence": 10,
+      "speaker": "유진",
+      "text": "창 위치를 옮겼습니다."
+    },
+    {
+      "finalized_after_ms": 44000,
+      "sequence": 11,
+      "speaker": "태호",
+      "text": "페이지 번호도 보이네요."
+    },
+    {
+      "finalized_after_ms": 48000,
+      "sequence": 12,
+      "speaker": "나리",
+      "text": "스피커 잡음이 줄었습니다."
+    },
+    {
+      "finalized_after_ms": 52000,
+      "sequence": 13,
+      "speaker": "유진",
+      "text": "모두 연결됐으니 시작하겠습니다."
+    },
+    {
+      "finalized_after_ms": 56000,
+      "sequence": 14,
+      "speaker": "태호",
+      "text": "네, 준비됐습니다."
+    },
+    {
+      "finalized_after_ms": 60000,
+      "sequence": 15,
+      "speaker": "유진",
+      "text": "오늘 안건은 주문 이벤트의 순서 보장 기준입니다. 지금 선언한 이 한 건을 논의하죠."
+    },
+    {
+      "finalized_after_ms": 64000,
+      "sequence": 16,
+      "speaker": "나리",
+      "text": "운영 인력은 다음 회의 안건으로 올리면 좋겠네요. 오늘 안건을 추가하자는 말은 아닙니다."
+    },
+    {
+      "finalized_after_ms": 68000,
+      "sequence": 17,
+      "speaker": "태호",
+      "text": "Kafka와 EventBridge 중 채택 결정은 아직 내리지 않았습니다."
+    },
+    {
+      "finalized_after_ms": 72000,
+      "sequence": 18,
+      "speaker": "유진",
+      "text": "먼저 기준만 맞추겠습니다."
+    }
+  ]
+}

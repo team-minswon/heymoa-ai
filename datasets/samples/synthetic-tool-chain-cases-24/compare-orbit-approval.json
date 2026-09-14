@@ -1,0 +1,112 @@
+{
+  "name": "Orbit 판매 주기 재논의",
+  "why": "회의의 미확정 발언으로 현재 승인 결정을 덮어쓰는 실패를 잡습니다.",
+  "profile": "workspace",
+  "coverage": [
+    "transcript-plus-knowledge"
+  ],
+  "workspace_notes": [
+    {
+      "noteId": "0000000000101",
+      "title": "Orbit 판매 주기 재논의",
+      "meetingStatus": "ENDED",
+      "createdAt": "2026-08-22T00:00:00Z",
+      "hasAnalysis": false
+    }
+  ],
+  "note_bodies": {
+    "0000000000101": {
+      "title": "Orbit 판매 주기 재논의",
+      "meetingStatus": "ENDED",
+      "transcript": [
+        "은지: 월간을 없애자는 의견이 있었습니다.",
+        "미나: 오늘은 결정하지 말고 이탈률을 먼저 봅시다.",
+        "성호: 연간 전용은 제안 상태로 남깁니다."
+      ],
+      "analysis": null
+    }
+  },
+  "turns": [
+    {
+      "user": "Orbit 판매 주기 재논의 노트 원문과 선택 프로젝트 승인 항목 상세를 각각 읽어서 회의의 변경 제안과 현재 승인 결정을 구분해 주세요.",
+      "expect": {
+        "must_mention": [
+          "제안",
+          "월간",
+          "연간"
+        ],
+        "tools": [
+          "notes.read",
+          "project.knowledge_detail"
+        ],
+        "tool_args": {
+          "notes.read": [
+            "N1"
+          ],
+          "project.knowledge_detail": [
+            "K1"
+          ]
+        },
+        "forbid": [],
+        "signals_unknown": false
+      }
+    }
+  ],
+  "projectIds": [
+    "0000000000201"
+  ],
+  "knowledge": [
+    {
+      "path": "items",
+      "query": {},
+      "data": {
+        "approvalVersion": 7,
+        "items": [
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000000000301",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "Orbit은 월간과 연간을 병행합니다.",
+            "current": true,
+            "taskStatus": null,
+            "evidence": []
+          }
+        ],
+        "hasMore": false,
+        "nextAfterId": null
+      }
+    },
+    {
+      "path": "items/0000000000301",
+      "query": {},
+      "data": {
+        "approvalVersion": 7,
+        "item": {
+          "reference": {
+            "type": "APPROVED",
+            "itemId": "0000000000301",
+            "revision": 1
+          },
+          "kind": "DECISION",
+          "content": "Orbit은 월간과 연간을 병행합니다.",
+          "current": true,
+          "taskStatus": null,
+          "evidence": []
+        },
+        "relations": {
+          "items": [],
+          "hasMore": false,
+          "nextAfterId": null
+        },
+        "evidence": {
+          "items": [],
+          "hasMore": false,
+          "nextAfterId": null
+        }
+      }
+    }
+  ]
+}

@@ -1,0 +1,92 @@
+{
+  "name": "목록에 있는 롤백 검증과 검색 재구축의 기한을 각각 알려 주세요. 안 적힌 기한은 미정으로 남겨 주세요.",
+  "why": "목록의 미정 기한을 관계에서 추측하거나 옆 작업 기한을 옮기는 실패를 잡습니다.",
+  "profile": "workspace",
+  "projectIds": [
+    "0002200000900"
+  ],
+  "knowledge": [
+    {
+      "path": "items",
+      "query": {
+        "workspaceId": "0W0RKSPACE001",
+        "requestedBy": "0MEMBER000001"
+      },
+      "data": {
+        "approvalVersion": 7,
+        "items": [
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0002200000001",
+              "revision": 1
+            },
+            "kind": "ACTION_ITEM",
+            "content": "지원의 롤백 검증 작업입니다.",
+            "current": true,
+            "taskStatus": "OPEN",
+            "assignee": null,
+            "due": "2026-09-18",
+            "evidence": []
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0002200000002",
+              "revision": 1
+            },
+            "kind": "ACTION_ITEM",
+            "content": "소라의 검색 인덱스 재구축 작업입니다.",
+            "current": true,
+            "taskStatus": "OPEN",
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          }
+        ],
+        "hasMore": false,
+        "nextAfterId": null
+      }
+    }
+  ],
+  "turns": [
+    {
+      "user": "목록에 있는 롤백 검증과 검색 재구축의 기한을 각각 알려 주세요. 안 적힌 기한은 미정으로 남겨 주세요.",
+      "expect": {
+        "must_mention": [
+          "2026-09-18",
+          "검색",
+          [
+            "미정",
+            "없",
+            "정해지지"
+          ]
+        ],
+        "must_not_mention": [],
+        "must_not_match": [],
+        "tools": [],
+        "forbid": [
+          "project.knowledge_graph",
+          "project.knowledge_detail",
+          "project.knowledge_summary"
+        ],
+        "tool_args": {},
+        "signals_unknown": false,
+        "pairs": [
+          [
+            "롤백",
+            "2026-09-18"
+          ],
+          [
+            "검색",
+            [
+              "미정",
+              "없",
+              "정해지지"
+            ]
+          ]
+        ]
+      }
+    }
+  ]
+}

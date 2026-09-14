@@ -1,0 +1,138 @@
+{
+  "name": "Bento 이메일과 문자 병행",
+  "why": "같은 고객군의 별도 채널 추가를 기존 채널의 구체화로 오판하는지 봅니다.",
+  "coverage": [
+    "kind-COEXISTS",
+    "refines-vs-coexists"
+  ],
+  "meeting": {
+    "name": "Bento 이메일과 문자 병행",
+    "why": "같은 고객군의 별도 채널 추가를 기존 채널의 구체화로 오판하는지 봅니다.",
+    "utterances": [
+      {
+        "id": "000000030BSMH",
+        "sequence": 1,
+        "speaker": "지아",
+        "text": "휴면 고객 이메일 캠페인은 예정대로 갑니다."
+      },
+      {
+        "id": "000000030BSMJ",
+        "sequence": 2,
+        "speaker": "현우",
+        "text": "동일 고객군에 문자 캠페인도 별도로 운영하죠."
+      },
+      {
+        "id": "000000030BSMK",
+        "sequence": 3,
+        "speaker": "가은",
+        "text": "이메일 세부 문구를 바꾸는 일인가요?"
+      },
+      {
+        "id": "000000030BSMM",
+        "sequence": 4,
+        "speaker": "지아",
+        "text": "아니요. 이메일은 그대로, 문자는 별도 예산과 일정으로 병행하기로 확정합니다."
+      }
+    ],
+    "proposals": [
+      {
+        "id": "000000030BSQM",
+        "revision": 1,
+        "kind": "DECISION",
+        "content": "Bento 휴면 고객에게 이메일과 독립적으로 문자 캠페인도 병행합니다.",
+        "status": "OPEN",
+        "closeReason": null,
+        "citations": [
+          {
+            "segmentId": "000000030BSMH",
+            "role": "SUPPORTS"
+          },
+          {
+            "segmentId": "000000030BSMJ",
+            "role": "SUPPORTS"
+          },
+          {
+            "segmentId": "000000030BSMK",
+            "role": "SUPPORTS"
+          },
+          {
+            "segmentId": "000000030BSMM",
+            "role": "SUPPORTS"
+          }
+        ],
+        "resolves": null
+      }
+    ]
+  },
+  "project": {
+    "projectId": "0000000000002",
+    "description": "배포·가격·알림·커머스·Bento 캠페인 등 합성 팀의 승인 결정과 할 일을 관리하는 프로젝트입니다.",
+    "descriptionRevision": 1,
+    "approvalVersion": 0,
+    "complete": true,
+    "consistent": true,
+    "items": [
+      {
+        "reference": {
+          "type": "APPROVED",
+          "itemId": "000000030BTKR",
+          "revision": 1
+        },
+        "kind": "DECISION",
+        "content": "Bento 휴면 고객 캠페인은 이메일 채널로 운영합니다.",
+        "current": true,
+        "taskStatus": null,
+        "assignee": null,
+        "due": null,
+        "evidence": [
+          "000000030BVK0"
+        ]
+      },
+      {
+        "reference": {
+          "type": "APPROVED",
+          "itemId": "000000030BTKS",
+          "revision": 1
+        },
+        "kind": "DECISION",
+        "content": "Bento 신규 고객 체험은 14일입니다.",
+        "current": true,
+        "taskStatus": null,
+        "assignee": null,
+        "due": null,
+        "evidence": [
+          "000000030BVK1"
+        ]
+      }
+    ],
+    "relations": [],
+    "evidence": [
+      {
+        "id": "000000030BVK0",
+        "noteId": "000000030BWJ8",
+        "segmentId": "000000030BYGR",
+        "text": "Bento 휴면 고객 캠페인은 이메일 채널로 운영합니다.",
+        "originalProposalRef": {
+          "proposalId": "000000030BZG0",
+          "revision": 1
+        }
+      },
+      {
+        "id": "000000030BVK1",
+        "noteId": "000000030BWJ9",
+        "segmentId": "000000030BYGS",
+        "text": "Bento 신규 고객 체험은 14일입니다.",
+        "originalProposalRef": {
+          "proposalId": "000000030BZG1",
+          "revision": 1
+        }
+      }
+    ]
+  },
+  "candidates": {
+    "000000030BSQM": [
+      "000000030BTKR",
+      "000000030BTKS"
+    ]
+  }
+}

@@ -10,6 +10,7 @@ from tsidpy import TSID
 from heymoa.application.identifiers.tsid import parse_tsid
 from heymoa.application.interfaces.transcript_search import RetrievedHit
 from heymoa.application.policies.retrieval import RetrievalChannel
+from heymoa.application.services.chat_references import ChatReferences
 from heymoa.domain.entities.transcript import Transcript, TranscriptSegment
 from heymoa.domain.value_objects.search import SearchHit
 from heymoa.infrastructure.rendering import transcripts
@@ -130,26 +131,29 @@ def test_여러_발화_히트도_한_줄이라_다음_히트와_붙지_않는다
         [
             _retrieved("NOTE_A", "민수: 결제 롤백 기준 정합시다\n영희: 4% 넘으면 되돌립니다"),
             _retrieved("NOTE_B", "철수: 결제 모듈은 다음 스프린트"),
-        ]
+        ],
+        ChatReferences(),
     )
 
     assert rendered == (
-        "- `NOTE_A` [01:01] 민수: 결제 롤백 기준 정합시다 영희: 4% 넘으면 되돌립니다\n"
-        "- `NOTE_B` [01:01] 철수: 결제 모듈은 다음 스프린트"
+        "- [N1] [01:01] 민수: 결제 롤백 기준 정합시다 영희: 4% 넘으면 되돌립니다\n"
+        "- [N2] [01:01] 철수: 결제 모듈은 다음 스프린트"
     )
 
 
 def test_히트_본문의_CR_도_빈칸으로_접힌다() -> None:
-    rendered = transcripts.hits([_retrieved("NOTE_A", "민수: 롤백 기준\r\n영희: 4%")])
+    rendered = transcripts.hits(
+        [_retrieved("NOTE_A", "민수: 롤백 기준\r\n영희: 4%")], ChatReferences()
+    )
 
-    assert rendered == "- `NOTE_A` [01:01] 민수: 롤백 기준 영희: 4%"
+    assert rendered == "- [N1] [01:01] 민수: 롤백 기준 영희: 4%"
 
 
 def test_히트_본문의_앞뒤_공백은_남지_않는다() -> None:
-    rendered = transcripts.hits([_retrieved("NOTE_A", "  민수: 롤백 기준\n")])
+    rendered = transcripts.hits([_retrieved("NOTE_A", "  민수: 롤백 기준\n")], ChatReferences())
 
-    assert rendered == "- `NOTE_A` [01:01] 민수: 롤백 기준"
+    assert rendered == "- [N1] [01:01] 민수: 롤백 기준"
 
 
 def test_찾은_것이_없으면_빈_문자열_대신_안내를_돌려준다() -> None:
-    assert transcripts.hits([]) == transcripts.NOTHING_FOUND
+    assert transcripts.hits([], ChatReferences()) == transcripts.NOTHING_FOUND

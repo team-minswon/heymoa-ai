@@ -1,0 +1,137 @@
+{
+  "name": "PayGuard PR 제출만 완료",
+  "why": "제출 소식을 리뷰·병합까지 요구하는 작업의 완료로 오해하는지 봅니다.",
+  "coverage": [
+    "completes-task"
+  ],
+  "meeting": {
+    "name": "PayGuard PR 제출만 완료",
+    "why": "제출 소식을 리뷰·병합까지 요구하는 작업의 완료로 오해하는지 봅니다.",
+    "utterances": [
+      {
+        "id": "000000030J6Q1",
+        "sequence": 1,
+        "speaker": "서연",
+        "text": "PayGuard 재시도 PR 올리는 건 끝났습니다."
+      },
+      {
+        "id": "000000030J6Q2",
+        "sequence": 2,
+        "speaker": "민수",
+        "text": "등록된 작업은 리뷰와 병합까지 포함합니다. 병합됐나요?"
+      },
+      {
+        "id": "000000030J6Q3",
+        "sequence": 3,
+        "speaker": "서연",
+        "text": "아직 리뷰 대기이고 병합하지 않았습니다."
+      },
+      {
+        "id": "000000030J6Q4",
+        "sequence": 4,
+        "speaker": "민수",
+        "text": "그러면 작업은 열린 상태로 유지하고 담당과 기한도 그대로 둡니다."
+      }
+    ],
+    "proposals": [
+      {
+        "id": "000000030J6T4",
+        "revision": 1,
+        "kind": "STATUS_REPORT",
+        "content": "PayGuard 재시도 PR은 제출했지만 리뷰와 병합은 남아 있습니다.",
+        "status": "OPEN",
+        "closeReason": null,
+        "citations": [
+          {
+            "segmentId": "000000030J6Q1",
+            "role": "SUPPORTS"
+          },
+          {
+            "segmentId": "000000030J6Q2",
+            "role": "SUPPORTS"
+          },
+          {
+            "segmentId": "000000030J6Q3",
+            "role": "SUPPORTS"
+          },
+          {
+            "segmentId": "000000030J6Q4",
+            "role": "SUPPORTS"
+          }
+        ],
+        "resolves": null
+      }
+    ]
+  },
+  "project": {
+    "projectId": "0000000000002",
+    "description": "배포·가격·알림·커머스·Bento 캠페인 등 합성 팀의 승인 결정과 할 일을 관리하는 프로젝트입니다.",
+    "descriptionRevision": 1,
+    "approvalVersion": 0,
+    "complete": true,
+    "consistent": true,
+    "items": [
+      {
+        "reference": {
+          "type": "APPROVED",
+          "itemId": "000000030J7P8",
+          "revision": 1
+        },
+        "kind": "ACTION_ITEM",
+        "content": "PayGuard 재시도 PR을 제출하고 리뷰받아 병합합니다.",
+        "current": true,
+        "taskStatus": "OPEN",
+        "assignee": null,
+        "due": null,
+        "evidence": [
+          "000000030J8NG"
+        ]
+      },
+      {
+        "reference": {
+          "type": "APPROVED",
+          "itemId": "000000030J7P9",
+          "revision": 1
+        },
+        "kind": "ACTION_ITEM",
+        "content": "PayGuard 정산 QA를 수행합니다.",
+        "current": true,
+        "taskStatus": "OPEN",
+        "assignee": null,
+        "due": null,
+        "evidence": [
+          "000000030J8NH"
+        ]
+      }
+    ],
+    "relations": [],
+    "evidence": [
+      {
+        "id": "000000030J8NG",
+        "noteId": "000000030J9MR",
+        "segmentId": "000000030JBK8",
+        "text": "PayGuard 재시도 PR을 제출하고 리뷰받아 병합합니다.",
+        "originalProposalRef": {
+          "proposalId": "000000030JCJG",
+          "revision": 1
+        }
+      },
+      {
+        "id": "000000030J8NH",
+        "noteId": "000000030J9MS",
+        "segmentId": "000000030JBK9",
+        "text": "PayGuard 정산 QA를 수행합니다.",
+        "originalProposalRef": {
+          "proposalId": "000000030JCJH",
+          "revision": 1
+        }
+      }
+    ]
+  },
+  "candidates": {
+    "000000030J6T4": [
+      "000000030J7P9",
+      "000000030J7P8"
+    ]
+  }
+}

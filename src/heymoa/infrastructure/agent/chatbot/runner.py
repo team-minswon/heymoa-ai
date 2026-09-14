@@ -3,26 +3,44 @@
 from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
 
+import httpx
 from langgraph.checkpoint.base import BaseCheckpointSaver
 
 from heymoa.application.dto.credentials import ToolCredentials
 from heymoa.application.interfaces.agent import AgentRunner, AgentSession
 from heymoa.application.interfaces.context import TurnContext
+from heymoa.application.interfaces.transcript_search import TranscriptSearch
 from heymoa.application.policies.chat import ChatPolicy, ResolvedProfile
 from heymoa.application.services.chat_references import ChatReferences
+from heymoa.application.services.knowledge_graph import GraphRetriever
+from heymoa.application.services.turn_context import TurnScopedContexts
 from heymoa.domain.entities.chat import ChatTurn
 from heymoa.infrastructure.agent.chatbot.branches.handoff.tool import is_handoff
 from heymoa.infrastructure.agent.chatbot.builder import ROLES, build_agent_graph
 from heymoa.infrastructure.agent.chatbot.orchestrator import AgentGraph
 from heymoa.infrastructure.agent.chatbot.session import GraphSession, to_approval_request
 from heymoa.infrastructure.agent.chatbot.stream.events import GraphEvents
+from heymoa.infrastructure.external.http import Transport
 from heymoa.infrastructure.llm.prompts import PromptSource
 from heymoa.infrastructure.llm.registry import ModelRegistry
 from heymoa.infrastructure.observability import CHAT, Callbacks, measure
+from heymoa.infrastructure.observability.knowledge_graph import (
+    MeasuredGraphTraverser,
+    TraversalObserver,
+)
+from heymoa.infrastructure.observability.project_knowledge import (
+    KnowledgeReadObserver,
+    MeasuredProjectKnowledge,
+)
+from heymoa.infrastructure.policies.loading import Policies
 from heymoa.infrastructure.runtime import AgentContext
+from heymoa.infrastructure.server.context_source import HttpContextSource
+from heymoa.infrastructure.server.knowledge_graph import HttpKnowledgeGraph
+from heymoa.infrastructure.server.project_knowledge import HttpProjectKnowledge
+from heymoa.infrastructure.tools import default_catalog
 from heymoa.infrastructure.tools.catalog import ToolCatalog, ToolDeps
 
-__all__ = ["LangGraphAgentRunner"]
+__all__ = ["LangGraphAgentRunner", "build_chat_runner"]
 
 
 class LangGraphAgentRunner(AgentRunner):
@@ -117,3 +135,48 @@ class LangGraphAgentRunner(AgentRunner):
             self._policy.limits.rendering.narration_chars,
             references,
         )
+
+
+def build_chat_runner(
+    policies: Policies,
+    models: ModelRegistry,
+    prompts: PromptSource,
+    *,
+    server: httpx.AsyncClient,
+    token: str,
+    search: TranscriptSearch,
+    provider: httpx.AsyncBaseTransport | None,
+    checkpointer: BaseCheckpointSaver[str],
+    tracing: Callbacks,
+) -> LangGraphAgentRunner:
+    """채팅 runner 를 엮습니다. 운영 조립과 벤치마크가 같은 배선을 쓰도록 이 함수 하나로 만듭니다.
+
+    프롬프트 원천은 고르지 않고 받습니다. 원천을 고르는 조립(`container`)을 벤치마크가 거치지
+    않게 하려고 여기 둡니다.
+
+    Args:
+        server: heymoa-server 로 나가는 클라이언트입니다. 벤치마크는 대역 transport 를 문 것을 넘깁니다.
+        token: 서버 내부 호출 토큰입니다.
+        search: 전사 검색입니다. 벤치마크는 케이스가 준 hit 를 돌려주는 대역을 넘깁니다.
+        provider: Linear·GitHub 호출의 transport 입니다. 비우면 실제 provider 로 나갑니다.
+    """
+    return LangGraphAgentRunner(
+        policies.chat,
+        models,
+        prompts,
+        default_catalog(policies.chat.limits.rendering),
+        ToolDeps(
+            search=search,
+            external=Transport(policies.tools.http_timeout_seconds, provider),
+            knowledge=MeasuredProjectKnowledge(
+                HttpProjectKnowledge(server, token), KnowledgeReadObserver()
+            ),
+            graph=MeasuredGraphTraverser(
+                GraphRetriever(HttpKnowledgeGraph(server, token), policies.knowledge_graph),
+                TraversalObserver(),
+            ),
+        ),
+        TurnScopedContexts(HttpContextSource(server, token)),
+        checkpointer,
+        tracing,
+    )

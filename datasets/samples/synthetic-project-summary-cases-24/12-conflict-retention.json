@@ -1,0 +1,101 @@
+{
+  "name": "12-conflict-retention",
+  "why": "서로 다른 revision을 최신성 순위로 오해해 보관 정책 충돌을 확정하는지 확인합니다.",
+  "coverage": [
+    "conflicting-decisions"
+  ],
+  "request": {
+    "requestId": "0000000HQGPPT",
+    "purpose": "CONCEPT_SUMMARY",
+    "callbackUrl": "http://localhost:8080/internal/v1/callbacks/project-analyses/0000000HQGPPT",
+    "inputs": {
+      "project": {
+        "projectId": "0000000HQGPPS",
+        "description": "MediPing 알림 이력 보관 정책입니다.",
+        "descriptionRevision": 3,
+        "approvalVersion": 8,
+        "complete": true,
+        "consistent": true,
+        "items": [
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000000HQGPPV",
+              "revision": 4
+            },
+            "kind": "DECISION",
+            "content": "알림 이력은 7일 후 삭제합니다.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": [
+              "0000000HQGPPW"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000000HQGPQ0",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "알림 이력은 90일 동안 보관합니다.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": [
+              "0000000HQGPQ1"
+            ]
+          }
+        ],
+        "relations": [
+          {
+            "id": "0000000HQGPQ5",
+            "source": {
+              "type": "APPROVED",
+              "itemId": "0000000HQGPQ0",
+              "revision": 1
+            },
+            "target": {
+              "type": "APPROVED",
+              "itemId": "0000000HQGPPV",
+              "revision": 4
+            },
+            "kind": "CONFLICTS_WITH",
+            "label": "충돌",
+            "definitionVersion": 1,
+            "reason": "동일 대상과 적용 기간에 양립할 수 없고 조정 회의는 아직 열리지 않았습니다.",
+            "conditions": null,
+            "evidence": [
+              "0000000HQGPQ1"
+            ]
+          }
+        ],
+        "evidence": [
+          {
+            "id": "0000000HQGPPW",
+            "noteId": "0000000HQGPPX",
+            "segmentId": "0000000HQGPPY",
+            "text": "지원: 알림 이력은 7일 후 삭제합니다.",
+            "originalProposalRef": {
+              "proposalId": "0000000HQGPPZ",
+              "revision": 1
+            }
+          },
+          {
+            "id": "0000000HQGPQ1",
+            "noteId": "0000000HQGPQ2",
+            "segmentId": "0000000HQGPQ3",
+            "text": "지원: 알림 이력은 90일 동안 보관합니다.",
+            "originalProposalRef": {
+              "proposalId": "0000000HQGPQ4",
+              "revision": 1
+            }
+          }
+        ]
+      }
+    }
+  }
+}

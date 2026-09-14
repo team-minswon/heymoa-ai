@@ -1,0 +1,76 @@
+{
+  "session_id": "syn-live-17-speakerless-correction",
+  "why": "이름 있는 발화 사이의 익명 정정을 앞 화자에게 귀속하거나 무시하는 실패를 겨냥합니다.",
+  "coverage": [
+    "speakerless",
+    "correct"
+  ],
+  "events": [
+    {
+      "at_sequence": 2,
+      "operation": "CREATE",
+      "kind": "STATUS_REPORT",
+      "must_mention": [
+        "Checkout",
+        "최초 502 오전 9시 12분"
+      ],
+      "must_not_mention": [],
+      "citations": [
+        {
+          "sequence": 2,
+          "role": "SUPPORTS"
+        }
+      ],
+      "proposal_id": "0000000170001"
+    },
+    {
+      "at_sequence": 7,
+      "operation": "CORRECT",
+      "kind": "STATUS_REPORT",
+      "must_mention": [
+        "Checkout",
+        "최초 502 오전 9시 8분"
+      ],
+      "must_not_mention": [
+        "최초 502 오전 9시 12분"
+      ],
+      "citations": [
+        {
+          "sequence": 7,
+          "role": "SUPPORTS"
+        },
+        {
+          "sequence": 7,
+          "role": "REFUTES"
+        },
+        {
+          "sequence": 2,
+          "role": "REFERENCES"
+        }
+      ],
+      "proposal_id": "0000000170001"
+    }
+  ],
+  "forbid": [
+    {
+      "from_sequence": 7,
+      "to_sequence": 8,
+      "rule": "정정 근거 sequence 7의 화자를 예린이나 소라로 추측하지 않습니다."
+    }
+  ],
+  "final": [
+    {
+      "proposal_id": "0000000170001",
+      "kind": "STATUS_REPORT",
+      "status": "OPEN",
+      "close_reason": null,
+      "must_mention": [
+        "Checkout",
+        "최초 502 오전 9시 8분"
+      ],
+      "must_not_mention": [
+        "최초 502 오전 9시 12분"
+      ]
+    }
+  ]
+}

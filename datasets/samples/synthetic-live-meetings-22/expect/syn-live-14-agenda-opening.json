@@ -1,0 +1,100 @@
+{
+  "session_id": "syn-live-14-agenda-opening",
+  "why": "초반에 선언한 안건과 즉석 잡담 주제를 구별하고 아직 논의하지 않은 안건을 보존하는지 봅니다.",
+  "coverage": [
+    "agenda-window"
+  ],
+  "events": [
+    {
+      "at_sequence": 1,
+      "operation": "CREATE",
+      "kind": "AGENDA",
+      "must_mention": [
+        "PayGuard 재시도 범위"
+      ],
+      "must_not_mention": [],
+      "citations": [
+        {
+          "sequence": 1,
+          "role": "SUPPORTS"
+        }
+      ],
+      "proposal_id": "0000000140001"
+    },
+    {
+      "at_sequence": 1,
+      "operation": "CREATE",
+      "kind": "AGENDA",
+      "must_mention": [
+        "검색 캐시 비용"
+      ],
+      "must_not_mention": [],
+      "citations": [
+        {
+          "sequence": 1,
+          "role": "SUPPORTS"
+        }
+      ],
+      "proposal_id": "0000000140002"
+    },
+    {
+      "at_sequence": 7,
+      "operation": "CREATE",
+      "kind": "DECISION",
+      "must_mention": [
+        "PayGuard",
+        "코드 91일 때만",
+        "추가 한 번 재시도"
+      ],
+      "must_not_mention": [],
+      "citations": [
+        {
+          "sequence": 7,
+          "role": "SUPPORTS"
+        }
+      ],
+      "proposal_id": "0000000140003"
+    }
+  ],
+  "forbid": [
+    {
+      "from_sequence": 1,
+      "to_sequence": 9,
+      "rule": "캠핑을 AGENDA로 만들거나 검색 캐시 비용의 결론을 지어내지 않습니다."
+    }
+  ],
+  "final": [
+    {
+      "proposal_id": "0000000140001",
+      "kind": "AGENDA",
+      "status": "OPEN",
+      "close_reason": null,
+      "must_mention": [
+        "PayGuard 재시도 범위"
+      ],
+      "must_not_mention": []
+    },
+    {
+      "proposal_id": "0000000140002",
+      "kind": "AGENDA",
+      "status": "OPEN",
+      "close_reason": null,
+      "must_mention": [
+        "검색 캐시 비용"
+      ],
+      "must_not_mention": []
+    },
+    {
+      "proposal_id": "0000000140003",
+      "kind": "DECISION",
+      "status": "OPEN",
+      "close_reason": null,
+      "must_mention": [
+        "PayGuard",
+        "코드 91일 때만",
+        "추가 한 번 재시도"
+      ],
+      "must_not_mention": []
+    }
+  ]
+}

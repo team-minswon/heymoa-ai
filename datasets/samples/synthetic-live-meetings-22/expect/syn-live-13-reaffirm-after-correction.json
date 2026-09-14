@@ -1,0 +1,96 @@
+{
+  "session_id": "syn-live-13-reaffirm-after-correction",
+  "why": "정정 뒤의 재확인이 최신 판 대신 최초 수치를 되살리는 실패를 겨냥합니다.",
+  "coverage": [
+    "reaffirm",
+    "correct",
+    "numbers-dates"
+  ],
+  "events": [
+    {
+      "at_sequence": 2,
+      "operation": "CREATE",
+      "kind": "DECISION",
+      "must_mention": [
+        "프로 월 요금 3만원"
+      ],
+      "must_not_mention": [],
+      "citations": [
+        {
+          "sequence": 2,
+          "role": "SUPPORTS"
+        }
+      ],
+      "proposal_id": "0000000130001"
+    },
+    {
+      "at_sequence": 7,
+      "operation": "CORRECT",
+      "kind": "DECISION",
+      "must_mention": [
+        "프로 월 요금 2만 5천원"
+      ],
+      "must_not_mention": [
+        "3만원"
+      ],
+      "citations": [
+        {
+          "sequence": 7,
+          "role": "SUPPORTS"
+        },
+        {
+          "sequence": 7,
+          "role": "REFUTES"
+        },
+        {
+          "sequence": 2,
+          "role": "REFERENCES"
+        }
+      ],
+      "proposal_id": "0000000130001"
+    },
+    {
+      "at_sequence": 13,
+      "operation": "REAFFIRM",
+      "kind": "DECISION",
+      "must_mention": [
+        "프로 월 요금 25,000원"
+      ],
+      "must_not_mention": [
+        "3만원"
+      ],
+      "citations": [
+        {
+          "sequence": 13,
+          "role": "SUPPORTS"
+        },
+        {
+          "sequence": 7,
+          "role": "REFERENCES"
+        }
+      ],
+      "proposal_id": "0000000130001"
+    }
+  ],
+  "forbid": [
+    {
+      "from_sequence": 13,
+      "to_sequence": 14,
+      "rule": "3만원 판을 재확인하거나 25,000원을 별도 결정으로 생성하지 않습니다."
+    }
+  ],
+  "final": [
+    {
+      "proposal_id": "0000000130001",
+      "kind": "DECISION",
+      "status": "OPEN",
+      "close_reason": null,
+      "must_mention": [
+        "프로 월 요금 25,000원"
+      ],
+      "must_not_mention": [
+        "3만원"
+      ]
+    }
+  ]
+}

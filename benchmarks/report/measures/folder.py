@@ -1,0 +1,92 @@
+"""실행 폴더 하나에서 지표를 셉니다.
+
+**결측을 0 으로 세지 않습니다.** 유효 범위 밖 단위는 분모에서 빼고 사유를 붙이며, 이 이슈에서 셀 수
+없는 지표도 행을 두고 사유를 적습니다. 빈 칸을 0 으로 채우면 안 잰 것이 잘한 것처럼 보입니다.
+"""
+
+import re
+from pathlib import Path
+from typing import Any
+
+from benchmarks.datasets.card import load_card
+from benchmarks.experiment.definition import Workflow, load_experiment
+from benchmarks.experiment.manifest import ExperimentRecord
+from benchmarks.experiment.recording import ExperimentFolder
+from benchmarks.grading.grades import ClaimLog, GradeLog, RuleCheckLog
+from benchmarks.grading.seats import load_claim_seat
+from benchmarks.grading.verification.state import VerificationState
+from benchmarks.report.measures.claim_metrics import claim_measures
+from benchmarks.report.measures.latency import latency_measure
+from benchmarks.report.measures.measure import Measure, Measured
+from benchmarks.report.measures.quality import (
+    quality_measures,
+    rule_measures,
+    uncomputed_measures,
+    violation_measures,
+)
+from benchmarks.report.measures.structure import structure_measures
+
+__all__ = ["measure_folder"]
+
+
+_LANGUAGE = re.compile(r"language:\s*(\w+)")
+
+
+def measure_folder(folder: Path, datasets: Path) -> Measured:
+    """폴더의 manifest·records·grades·grading 을 읽어 지표를 셉니다. 모델을 부르지 않습니다."""
+    directory = ExperimentFolder(folder)
+    experiment = load_experiment(directory.definition)
+    record = ExperimentRecord.read(folder)
+    grades = GradeLog(folder).read()
+    grading = directory.read_grading()
+    workflow = experiment.workflow
+    measures = (
+        *structure_measures(record, grading),
+        *quality_measures(grades, workflow),
+        *uncomputed_measures(workflow, datasets, experiment.dataset),
+        latency_measure(workflow, record.mode),
+        *(
+            violation_measures(directory)
+            if workflow in (Workflow.LIVE, Workflow.SUMMARY_LOSS)
+            else ()
+        ),
+        *rule_measures(RuleCheckLog(folder).read()),
+        *_claim_measures(directory, workflow, experiment.dataset, datasets),
+    )
+    check = directory.read_verification()
+    return Measured(
+        folder.name,
+        record.run,
+        record.workflow,
+        record.dataset,
+        record.mode,
+        _language(datasets, experiment.dataset),
+        experiment.bands,
+        experiment.bands_reason,
+        _verification(check),
+        check,
+        measures,
+    )
+
+
+def _claim_measures(
+    directory: ExperimentFolder, workflow: Workflow, dataset: str, datasets: Path
+) -> tuple[Measure, ...]:
+    """주장 판정을 남긴 폴더만 셉니다. 채점 전이나 주장 판정 전의 기록과 비교할 때 행이 한쪽에만 서지 않게 합니다."""
+    if not directory.claims.is_file():
+        return ()
+    tasks = load_claim_seat(workflow, dataset, datasets).tasks
+    return claim_measures(ClaimLog(directory.folder).read(), tasks)
+
+
+def _verification(check: dict[str, Any] | None) -> str:
+    """검증 결과의 전체 상태입니다. 상태를 적지 않은 옛 검증은 통과였어도 미검증으로 읽습니다."""
+    if check is None:
+        return "검증 안 함"
+    state = check.get("state")
+    return state if isinstance(state, str) else VerificationState.UNVERIFIED.value
+
+
+def _language(datasets: Path, dataset: str) -> str:
+    found = _LANGUAGE.search(load_card(dataset, root=datasets).description)
+    return found.group(1) if found else "미상"

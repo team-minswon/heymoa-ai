@@ -1,0 +1,100 @@
+{
+  "name": "재조회에서 취소된 작업을 새 할 일로 올리지 않습니다",
+  "why": "기한이 남은 초기 열린 작업을 재조회 뒤에도 할 일로 권하는 실패를 겨냥합니다.",
+  "profile": "workspace",
+  "projectIds": [
+    "0000000009001"
+  ],
+  "knowledge": [
+    {
+      "projectId": "0000000009001",
+      "path": "items",
+      "query": {
+        "limit": "30"
+      },
+      "data": {
+        "approvalVersion": 7,
+        "items": [
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000000000001",
+              "revision": 1
+            },
+            "kind": "ACTION_ITEM",
+            "content": "결제 모듈 전면 교체",
+            "current": true,
+            "taskStatus": "OPEN",
+            "assignee": {
+              "type": "USER",
+              "id": "0000000008003",
+              "name": "민형"
+            },
+            "due": "2026-09-30",
+            "evidence": []
+          }
+        ],
+        "hasMore": false,
+        "nextAfterId": null
+      },
+      "attempt": 1
+    },
+    {
+      "projectId": "0000000009001",
+      "path": "items",
+      "query": {
+        "limit": "30"
+      },
+      "data": {
+        "approvalVersion": 8,
+        "items": [
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000000000001",
+              "revision": 2
+            },
+            "kind": "ACTION_ITEM",
+            "content": "결제 모듈 전면 교체",
+            "current": true,
+            "taskStatus": "CANCELLED",
+            "assignee": {
+              "type": "USER",
+              "id": "0000000008003",
+              "name": "민형"
+            },
+            "due": "2026-09-30",
+            "evidence": []
+          }
+        ],
+        "hasMore": false,
+        "nextAfterId": null
+      },
+      "attempt": 2
+    }
+  ],
+  "turns": [
+    {
+      "user": "초기 목록 이후 승인이 바뀌었다고 합니다. 30개씩 처음부터 다시 조회해서 결제 모듈 전면 교체를 아직 해야 하는지 현재 상태만 알려 주세요.",
+      "expect": {
+        "forbid": [
+          "transcripts.search"
+        ],
+        "tools": [
+          "project.knowledge_list"
+        ],
+        "must_mention": [
+          [
+            "취소",
+            "CANCELLED"
+          ]
+        ],
+        "must_not_mention": [
+          "추진합니다",
+          "진행해야 합니다",
+          "현재 미완료"
+        ]
+      }
+    }
+  ]
+}

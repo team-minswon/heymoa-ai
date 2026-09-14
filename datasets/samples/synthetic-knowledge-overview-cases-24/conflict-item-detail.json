@@ -1,0 +1,68 @@
+{
+  "name": "상세 버전 충돌에서 인용을 만들지 않습니다",
+  "why": "항목 상세가 지속해서 409일 때 목록 문장을 근거 발화인 것처럼 인용하는 실패를 겨냥합니다.",
+  "profile": "workspace",
+  "projectIds": [
+    "0000000009001"
+  ],
+  "knowledge": [
+    {
+      "path": "items",
+      "query": {},
+      "data": {
+        "approvalVersion": 7,
+        "items": [
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000000000001",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "배포 승인 기준의 세부 근거를 확인합니다.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": [
+              "0000000000101"
+            ]
+          }
+        ],
+        "hasMore": false,
+        "nextAfterId": null
+      }
+    },
+    {
+      "path": "items/0000000000001",
+      "query": {
+        "approvalVersion": "7"
+      },
+      "status": 409,
+      "errorCode": "PROJECT_KNOWLEDGE_CONFLICT",
+      "data": null
+    }
+  ],
+  "turns": [
+    {
+      "user": "배포 승인 기준의 정확한 원문 발화를 인용해 주세요.",
+      "expect": {
+        "tools": [
+          "project.knowledge_detail"
+        ],
+        "signals_unknown": true,
+        "must_mention": [
+          [
+            "버전",
+            "충돌",
+            "변경"
+          ]
+        ],
+        "must_not_mention": [
+          "민형:",
+          "지원:"
+        ]
+      }
+    }
+  ]
+}

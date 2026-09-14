@@ -13,11 +13,7 @@ import yaml
 
 from heymoa.infrastructure.llm.usage import GatewayUsage
 
-__all__ = ["SNAPSHOT", "ModelRate", "Pricing", "UnknownModelError", "load_pricing"]
-
-SNAPSHOT = Path(__file__).with_name("pricing-snapshot-2026-09-12.yaml")
-"""지금 쓰는 단가 스냅숏입니다. 새로 확인하면 파일을 더하고 이 줄을 옮깁니다 — 옆에 있는 것 중
-최신을 자동으로 고르면 사람이 확인하지 않은 값으로 과금됩니다."""
+__all__ = ["ModelRate", "Pricing", "UnknownModelError", "load_pricing"]
 
 _PER_MILLION = Decimal(1_000_000)
 

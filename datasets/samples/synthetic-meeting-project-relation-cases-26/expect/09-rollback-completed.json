@@ -1,0 +1,54 @@
+{
+  "why": "명령 작성과 최종 검증을 구별해 해당 할 일만 완료하는지 봅니다.",
+  "expectKeys": {
+    "pairs": "회의 명제 source → 승인 항목 target 방향입니다. required=true이면 kinds 중 하나와 judgments 중 하나가 필수이며 citations_any 중 한 발화 이상을 인용해야 합니다. required=false는 생략 가능하되 출력하면 종류와 판정을 지켜야 합니다.",
+    "forbid": "명시한 회의 명제와 승인 항목 사이의 모든 관계를 방향·종류와 무관하게 금지합니다.",
+    "exact_pairs": "true이면 pairs 밖의 관계는 허용하지 않습니다. 빈 pairs는 관계 없음입니다.",
+    "changes": "source 명제를 근거로 target 할 일에 fields만 변경 제안합니다. status는 TaskStatus, due는 YYYY-MM-DD 또는 null(해제), assignee는 SPEAKER_LABEL(noteId,label) 또는 null입니다. 생략한 필드는 미변경입니다.",
+    "exact_changes": "true이면 changes 밖의 항목·필드 변경과 반대 방향 변경은 금지합니다. 빈 changes는 모든 할 일 변경 없음입니다.",
+    "citations_any": "입력 밖 인용은 항상 금지합니다. 여기에 적힌 발화 중 적어도 하나를 요구합니다."
+  },
+  "relations": {
+    "pairs": [
+      {
+        "source": "000000030D0SM",
+        "target": "000000030D1NR",
+        "kinds": [
+          "COMPLETES"
+        ],
+        "required": true,
+        "judgments": [
+          "PROPOSED"
+        ],
+        "citations_any": [
+          "000000030D0PK",
+          "000000030D0PM"
+        ]
+      }
+    ],
+    "forbid": [
+      [
+        "000000030D0SM",
+        "000000030D1NS"
+      ]
+    ],
+    "exact_pairs": true
+  },
+  "task_changes": {
+    "changes": [
+      {
+        "source": "000000030D0SM",
+        "target": "000000030D1NR",
+        "fields": {
+          "status": "COMPLETED"
+        },
+        "citations_any": [
+          "000000030D0PJ",
+          "000000030D0PK",
+          "000000030D0PM"
+        ]
+      }
+    ],
+    "exact_changes": true
+  }
+}

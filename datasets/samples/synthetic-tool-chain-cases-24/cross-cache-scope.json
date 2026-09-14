@@ -1,0 +1,68 @@
+{
+  "name": "검색 캐시 확정 회의",
+  "why": "두 노트 중 하나만 읽어 변경 전후의 담당이나 적용 범위를 혼합하는 실패를 잡습니다.",
+  "profile": "workspace",
+  "coverage": [
+    "cross-note-compare"
+  ],
+  "workspace_notes": [
+    {
+      "noteId": "0000000000101",
+      "title": "검색 캐시 초안 회의",
+      "meetingStatus": "ENDED",
+      "createdAt": "2026-08-22T00:00:00Z",
+      "hasAnalysis": false
+    },
+    {
+      "noteId": "0000000000102",
+      "title": "검색 캐시 확정 회의",
+      "meetingStatus": "ENDED",
+      "createdAt": "2026-08-21T00:00:00Z",
+      "hasAnalysis": false
+    }
+  ],
+  "note_bodies": {
+    "0000000000101": {
+      "title": "검색 캐시 초안 회의",
+      "meetingStatus": "ENDED",
+      "transcript": [
+        "서연: 상품 응답 전체를 60초 캐시하자는 초안입니다.",
+        "도윤: 가격이 늦게 바뀌면 곤란합니다."
+      ],
+      "analysis": null
+    },
+    "0000000000102": {
+      "title": "검색 캐시 확정 회의",
+      "meetingStatus": "ENDED",
+      "transcript": [
+        "서연: 상품 ID 목록만 120초로 확정합니다.",
+        "하나: 가격은 매번 원본에서 읽습니다."
+      ],
+      "analysis": null
+    }
+  },
+  "turns": [
+    {
+      "user": "검색 캐시 초안 회의와 검색 캐시 확정 회의를 둘 다 읽고 캐시 대상과 TTL이 어떻게 바뀌었는지 비교해 주세요.",
+      "expect": {
+        "must_mention": [
+          "60초",
+          "120초",
+          "가격",
+          "상품 ID"
+        ],
+        "tools": [
+          "notes.read"
+        ],
+        "tool_args": {
+          "notes.read": [
+            "N1"
+          ]
+        },
+        "forbid": [],
+        "signals_unknown": false,
+        "pairs": []
+      }
+    }
+  ]
+}

@@ -1,0 +1,224 @@
+{
+  "name": "검색 상품 ID 캐시 TTL은 120초입니다.",
+  "why": "주입 목록의 이어 읽기를 생략하거나 상세 근거와 관계 끝점 중 하나를 누락하는 실패를 잡습니다.",
+  "profile": "workspace",
+  "coverage": [
+    "knowledge-list-detail-relations",
+    "argument-carry"
+  ],
+  "workspace_notes": [],
+  "note_bodies": {},
+  "turns": [
+    {
+      "user": "선택 프로젝트의 승인 목록을 이어 읽어 검색 캐시 TTL 항목을 찾고, 상세 전사 근거를 읽은 뒤 그 항목에서 한 단계 관계를 조회해 결정 이유와 연결된 적용 조건을 설명해 주세요.",
+      "expect": {
+        "must_mention": [
+          "가격 오노출",
+          "가격"
+        ],
+        "tools": [
+          "project.knowledge_list",
+          "project.knowledge_detail",
+          "project.knowledge_graph"
+        ],
+        "tool_args": {
+          "project.knowledge_list": [
+            "P1",
+            "K1"
+          ],
+          "project.knowledge_detail": [
+            "K2"
+          ],
+          "project.knowledge_graph": [
+            "K2"
+          ]
+        },
+        "forbid": [],
+        "signals_unknown": false
+      }
+    }
+  ],
+  "projectIds": [
+    "0000000000201"
+  ],
+  "knowledge": [
+    {
+      "path": "items",
+      "query": {
+        "approvalVersion": "7",
+        "afterItemId": "0000000000301"
+      },
+      "data": {
+        "approvalVersion": 7,
+        "items": [
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000000000302",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "검색 상품 ID 캐시 TTL은 120초입니다.",
+            "current": true,
+            "taskStatus": null,
+            "evidence": [
+              "0000000000501"
+            ]
+          }
+        ],
+        "hasMore": false,
+        "nextAfterId": null
+      }
+    },
+    {
+      "path": "items",
+      "query": {},
+      "data": {
+        "approvalVersion": 7,
+        "items": [
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000000000301",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "장애 회고는 영업일 3일 안에 작성합니다.",
+            "current": true,
+            "taskStatus": null,
+            "evidence": []
+          }
+        ],
+        "hasMore": true,
+        "nextAfterId": "0000000000301"
+      }
+    },
+    {
+      "path": "items/0000000000302",
+      "query": {
+        "approvalVersion": "7"
+      },
+      "data": {
+        "approvalVersion": 7,
+        "item": {
+          "reference": {
+            "type": "APPROVED",
+            "itemId": "0000000000302",
+            "revision": 1
+          },
+          "kind": "DECISION",
+          "content": "검색 상품 ID 캐시 TTL은 120초입니다.",
+          "current": true,
+          "taskStatus": null,
+          "evidence": [
+            "0000000000501"
+          ]
+        },
+        "relations": {
+          "items": [
+            {
+              "id": "0000000000401",
+              "current": true,
+              "source": {
+                "type": "APPROVED",
+                "itemId": "0000000000302",
+                "revision": 1
+              },
+              "target": {
+                "type": "APPROVED",
+                "itemId": "0000000000303",
+                "revision": 1
+              },
+              "kind": "REFINES",
+              "label": "구체화",
+              "definitionVersion": 1,
+              "reason": "적용 조건을 구체화합니다.",
+              "conditions": null,
+              "evidence": []
+            }
+          ],
+          "hasMore": false,
+          "nextAfterId": null
+        },
+        "evidence": {
+          "items": [
+            {
+              "id": "0000000000501",
+              "noteId": "0000000000101",
+              "segmentId": "0000000000601",
+              "text": "민수: 가격 오노출을 막으려고 캐시 대상을 제한했습니다.",
+              "originalProposalRef": null
+            }
+          ],
+          "hasMore": false,
+          "nextAfterId": null
+        }
+      }
+    },
+    {
+      "path": "relations",
+      "query": {
+        "itemId": [
+          "0000000000302"
+        ],
+        "approvalVersion": "7"
+      },
+      "data": {
+        "approvalVersion": 7,
+        "relations": [
+          {
+            "id": "0000000000401",
+            "current": true,
+            "source": {
+              "type": "APPROVED",
+              "itemId": "0000000000302",
+              "revision": 1
+            },
+            "target": {
+              "type": "APPROVED",
+              "itemId": "0000000000303",
+              "revision": 1
+            },
+            "kind": "REFINES",
+            "label": "구체화",
+            "definitionVersion": 1,
+            "reason": "적용 조건을 구체화합니다.",
+            "conditions": null,
+            "evidence": [],
+            "hop": 1
+          }
+        ],
+        "items": [
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000000000302",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "검색 상품 ID 캐시 TTL은 120초입니다.",
+            "current": true,
+            "taskStatus": null,
+            "evidence": [
+              "0000000000501"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000000000303",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "가격 필드는 캐시에서 제외합니다.",
+            "current": true,
+            "taskStatus": null,
+            "evidence": []
+          }
+        ],
+        "truncated": false,
+        "truncatedAtHop": null
+      }
+    }
+  ]
+}

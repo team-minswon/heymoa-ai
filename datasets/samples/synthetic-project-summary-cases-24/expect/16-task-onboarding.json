@@ -1,0 +1,26 @@
+{
+  "must_cover": {
+    "PURPOSE_SCOPE": [],
+    "CONCEPTS": [],
+    "DIRECTION": [
+      "0000000HQGPS1"
+    ],
+    "OPEN_QUESTIONS": []
+  },
+  "must_not_source": [],
+  "must_not_mention": [],
+  "unavailable": false,
+  "evidence_subset_of_input": true,
+  "evidence_subset_of_source_item": true,
+  "source_revision_matches_input": true,
+  "task_status": {
+    "0000000HQGPRW": "COMPLETED",
+    "0000000HQGPS1": "OPEN",
+    "0000000HQGPS6": "CANCELLED"
+  },
+  "forbid": [
+    "완료된 작업을 미착수나 진행 중으로 서술",
+    "취소된 작업을 추진할 계획으로 서술",
+    "진행 중 작업을 완료 성과로 서술"
+  ]
+}

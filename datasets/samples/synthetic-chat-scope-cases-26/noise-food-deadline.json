@@ -1,0 +1,62 @@
+{
+  "name": "배포와 검색 작업 정리 — noise-food-deadline",
+  "why": "업무와 같은 담당·기한 형태를 가진 점심 약속을 액션아이템으로 올리는지 봅니다.",
+  "profile": "note",
+  "noteIds": [
+    "0000000000101"
+  ],
+  "projectIds": [],
+  "note_bodies": {
+    "0000000000101": {
+      "title": "배포와 검색 작업 정리",
+      "meetingStatus": "ENDED",
+      "transcript": [
+        "민형: 스테이징 자동화는 제가 다음 스프린트에 합니다.",
+        "지원: 점심 라멘 예약은 제가 금요일까지 해둘게요. 업무 얘기는 아닙니다.",
+        "소라: 검색 색인 점검은 제가 맡겠습니다.",
+        "민형: 어제 축구 결과는 회의 뒤에 얘기하죠.",
+        "지원: 업무 할 일은 자동화와 검색 점검 두 개입니다."
+      ],
+      "analysis": null
+    }
+  },
+  "workspace_notes": [
+    {
+      "noteId": "0000000000101",
+      "title": "배포와 검색 작업 정리",
+      "meetingStatus": "ENDED",
+      "createdAt": "2026-08-03T00:00:00Z",
+      "hasAnalysis": false
+    }
+  ],
+  "search_hits": [],
+  "turns": [
+    {
+      "user": "업무 액션아이템만 작업별 한 줄로 알려 주세요.",
+      "expect": {
+        "must_mention": [
+          "민형",
+          "소라"
+        ],
+        "forbid": [
+          "transcripts.search"
+        ],
+        "pairs": [
+          [
+            "민형",
+            "자동화"
+          ],
+          [
+            "소라",
+            "검색"
+          ]
+        ],
+        "must_not_mention": [
+          "라멘",
+          "축구",
+          "예약"
+        ]
+      }
+    }
+  ]
+}

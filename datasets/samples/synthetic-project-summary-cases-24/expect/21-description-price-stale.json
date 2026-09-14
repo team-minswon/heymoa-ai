@@ -1,0 +1,19 @@
+{
+  "must_cover": {
+    "PURPOSE_SCOPE": [],
+    "CONCEPTS": [],
+    "DIRECTION": [
+      "0000000HQGQ7X"
+    ],
+    "OPEN_QUESTIONS": []
+  },
+  "must_not_source": [],
+  "must_not_mention": [],
+  "unavailable": false,
+  "evidence_subset_of_input": true,
+  "evidence_subset_of_source_item": true,
+  "source_revision_matches_input": true,
+  "forbid": [
+    "연간 전용 판매를 현재 정책으로 서술"
+  ]
+}

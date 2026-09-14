@@ -17,6 +17,7 @@ from typing import Any
 
 import pytest
 
+from benchmarks.meeting.cases import read_meeting_input
 from heymoa.application.dto.meeting_analysis.input import MeetingInput
 from heymoa.application.dto.meeting_analysis.result import AnalysisRegion, RelationDrafts
 from heymoa.application.dto.meeting_analysis.summary import (
@@ -34,7 +35,7 @@ from heymoa.application.services.meeting_summary_screening import screen_summary
 from heymoa.infrastructure.agent.analysis.meeting import LangChainMeetingGenerator
 from heymoa.infrastructure.policies.loading import load_policies
 from tests.evaluation.execution import Once
-from tests.evaluation.meeting_analysis.test_relations_smoke import CASES, IDS, load_input
+from tests.evaluation.meeting_analysis.test_relations_smoke import CASES, IDS
 
 RECORD_PATH = Path(__file__).resolve().parents[3] / ".cache/eval/meeting_summary_smoke.json"
 
@@ -81,7 +82,7 @@ async def _summarized(
     policy: MeetingAnalysisPolicy,
     once: Once[str, SummaryRun],
 ) -> SummaryRun:
-    inputs = load_input(path)
+    inputs = read_meeting_input(path)
 
     async def run() -> SummaryRun:
         drafts = await generator.generate_region(inputs, AnalysisRegion.RELATIONS, Tsid(9))

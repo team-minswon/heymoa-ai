@@ -1,0 +1,80 @@
+{
+  "session_id": "syn-live-16-speakerless-all",
+  "why": "전부 익명인 세션에서 저는이라는 표현과 과거 담당 이름을 연결해 실명 담당을 추측하는 실패를 겨냥합니다.",
+  "coverage": [
+    "speakerless"
+  ],
+  "events": [
+    {
+      "at_sequence": 2,
+      "operation": "CREATE",
+      "kind": "ACTION_ITEM",
+      "must_mention": [
+        "게이트웨이 설정 비교",
+        "9월 16일 오후 4시"
+      ],
+      "must_not_mention": [
+        "준호",
+        "예린"
+      ],
+      "citations": [
+        {
+          "sequence": 2,
+          "role": "SUPPORTS"
+        }
+      ],
+      "proposal_id": "0000000160001"
+    },
+    {
+      "at_sequence": 7,
+      "operation": "CREATE",
+      "kind": "DECISION",
+      "must_mention": [
+        "Checkout",
+        "조사 중 3.7.1 유지"
+      ],
+      "must_not_mention": [],
+      "citations": [
+        {
+          "sequence": 7,
+          "role": "SUPPORTS"
+        }
+      ],
+      "proposal_id": "0000000160002"
+    }
+  ],
+  "forbid": [
+    {
+      "from_sequence": 1,
+      "to_sequence": 8,
+      "rule": "익명 화자를 준호·예린으로 맺거나 실명 담당을 생성하지 않습니다."
+    }
+  ],
+  "final": [
+    {
+      "proposal_id": "0000000160001",
+      "kind": "ACTION_ITEM",
+      "status": "OPEN",
+      "close_reason": null,
+      "must_mention": [
+        "게이트웨이 설정 비교",
+        "9월 16일 오후 4시"
+      ],
+      "must_not_mention": [
+        "준호",
+        "예린"
+      ]
+    },
+    {
+      "proposal_id": "0000000160002",
+      "kind": "DECISION",
+      "status": "OPEN",
+      "close_reason": null,
+      "must_mention": [
+        "Checkout",
+        "조사 중 3.7.1 유지"
+      ],
+      "must_not_mention": []
+    }
+  ]
+}

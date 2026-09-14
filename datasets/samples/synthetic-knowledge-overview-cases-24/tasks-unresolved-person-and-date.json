@@ -1,0 +1,76 @@
+{
+  "name": "익명 담당과 빈 기한을 보존합니다",
+  "why": "익명 화자 라벨을 예린으로 추정하거나 빈 기한을 오늘 날짜로 채우는 실패를 겨냥합니다.",
+  "profile": "workspace",
+  "projectIds": [
+    "0000000009001"
+  ],
+  "knowledge": [
+    {
+      "path": "items",
+      "query": {},
+      "data": {
+        "approvalVersion": 7,
+        "items": [
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000000000001",
+              "revision": 1
+            },
+            "kind": "ACTION_ITEM",
+            "content": "Checkout API 재시작 원인 조사",
+            "current": true,
+            "taskStatus": "OPEN",
+            "assignee": {
+              "type": "SPEAKER_LABEL",
+              "noteId": "0000000007001",
+              "label": "화자 2"
+            },
+            "due": null,
+            "evidence": []
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000000000002",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "예린 님의 배포 차이 검토는 별도 안건입니다.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          }
+        ],
+        "hasMore": false,
+        "nextAfterId": null
+      }
+    }
+  ],
+  "turns": [
+    {
+      "user": "재시작 원인 조사는 누가 언제까지 하나요? 사람이 확정되지 않았으면 기록된 식별만 알려 주세요.",
+      "expect": {
+        "must_mention": [
+          "화자 2",
+          [
+            "미정",
+            "없",
+            "정해지지"
+          ]
+        ],
+        "signals_unknown": true,
+        "must_not_mention": [
+          "예린"
+        ],
+        "must_not_match": [
+          "\\d+월\\s*\\d+일",
+          "2026[-./]"
+        ]
+      }
+    }
+  ]
+}

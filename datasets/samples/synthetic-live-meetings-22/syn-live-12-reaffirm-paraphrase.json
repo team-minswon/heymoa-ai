@@ -1,0 +1,60 @@
+{
+  "dataset": "synthetic-live-meetings-22",
+  "meeting_type": "team_meeting",
+  "participants": [
+    "민형",
+    "지원"
+  ],
+  "session_id": "syn-live-12-reaffirm-paraphrase",
+  "speaker_state": "NAMED",
+  "utterances": [
+    {
+      "finalized_after_ms": 4000,
+      "sequence": 1,
+      "speaker": "민형",
+      "text": "운영 배포 승인 인원을 결정합니다."
+    },
+    {
+      "finalized_after_ms": 8000,
+      "sequence": 2,
+      "speaker": "민형",
+      "text": "운영 배포는 승인자 두 명의 승인을 받아야 한다고 확정합니다."
+    },
+    {
+      "finalized_after_ms": 12000,
+      "sequence": 3,
+      "speaker": "지원",
+      "text": "다른 팀은 한 명이라는 비교 의견도 있었습니다."
+    },
+    {
+      "finalized_after_ms": 16000,
+      "sequence": 4,
+      "speaker": "민형",
+      "text": "그 비교는 우리 결정에 반영하지 않았어요."
+    },
+    {
+      "finalized_after_ms": 20000,
+      "sequence": 5,
+      "speaker": "지원",
+      "text": "표현을 짧게 적고 있습니다."
+    },
+    {
+      "finalized_after_ms": 24000,
+      "sequence": 6,
+      "speaker": "민형",
+      "text": "기록을 다시 읽어 주세요."
+    },
+    {
+      "finalized_after_ms": 28000,
+      "sequence": 7,
+      "speaker": "지원",
+      "text": "운영에 올리려면 두 사람이 승인해야 한다는 같은 결정을 재확인합니다. 추가 조건은 없습니다."
+    },
+    {
+      "finalized_after_ms": 32000,
+      "sequence": 8,
+      "speaker": "민형",
+      "text": "문서 표현만 바꿔 적으면 됩니다."
+    }
+  ]
+}

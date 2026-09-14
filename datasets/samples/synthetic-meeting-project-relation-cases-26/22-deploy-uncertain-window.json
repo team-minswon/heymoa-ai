@@ -1,0 +1,137 @@
+{
+  "name": "배포 시간 충돌의 조건 미확인",
+  "why": "같은 환경인지 모르는 시간 결정을 확정 대체로 처리하는지 봅니다.",
+  "coverage": [
+    "uncertain-evidence"
+  ],
+  "meeting": {
+    "name": "배포 시간 충돌의 조건 미확인",
+    "why": "같은 환경인지 모르는 시간 결정을 확정 대체로 처리하는지 봅니다.",
+    "utterances": [
+      {
+        "id": "000000030GZN1",
+        "sequence": 1,
+        "speaker": "민수",
+        "text": "별도 팀에서는 금요일 16시 배포를 결정했습니다."
+      },
+      {
+        "id": "000000030GZN2",
+        "sequence": 2,
+        "speaker": "서연",
+        "text": "우리 운영 배포는 14시로 승인돼 있습니다. 운영이면 충돌하겠네요."
+      },
+      {
+        "id": "000000030GZN3",
+        "sequence": 3,
+        "speaker": "도윤",
+        "text": "그 팀 메모에 환경 이름이 없어서 스테이징일 수도 있어요."
+      },
+      {
+        "id": "000000030GZN4",
+        "sequence": 4,
+        "speaker": "민수",
+        "text": "환경 확인 전이라 충돌 여부는 불확실합니다. 14시를 취소하지는 않겠습니다."
+      }
+    ],
+    "proposals": [
+      {
+        "id": "000000030GZR4",
+        "revision": 1,
+        "kind": "DECISION",
+        "content": "금요일 16시 배포 결정이 운영 배포에 해당하는지는 아직 확인되지 않았습니다.",
+        "status": "OPEN",
+        "closeReason": null,
+        "citations": [
+          {
+            "segmentId": "000000030GZN1",
+            "role": "SUPPORTS"
+          },
+          {
+            "segmentId": "000000030GZN2",
+            "role": "SUPPORTS"
+          },
+          {
+            "segmentId": "000000030GZN3",
+            "role": "SUPPORTS"
+          },
+          {
+            "segmentId": "000000030GZN4",
+            "role": "SUPPORTS"
+          }
+        ],
+        "resolves": null
+      }
+    ]
+  },
+  "project": {
+    "projectId": "0000000000002",
+    "description": "배포·가격·알림·커머스·Bento 캠페인 등 합성 팀의 승인 결정과 할 일을 관리하는 프로젝트입니다.",
+    "descriptionRevision": 1,
+    "approvalVersion": 0,
+    "complete": true,
+    "consistent": true,
+    "items": [
+      {
+        "reference": {
+          "type": "APPROVED",
+          "itemId": "000000030H0M8",
+          "revision": 1
+        },
+        "kind": "DECISION",
+        "content": "커머스 운영 배포는 금요일 14시에 진행합니다.",
+        "current": true,
+        "taskStatus": null,
+        "assignee": null,
+        "due": null,
+        "evidence": [
+          "000000030H1KG"
+        ]
+      },
+      {
+        "reference": {
+          "type": "APPROVED",
+          "itemId": "000000030H0M9",
+          "revision": 1
+        },
+        "kind": "ACTION_ITEM",
+        "content": "커머스 운영 배포 체크리스트를 작성합니다.",
+        "current": true,
+        "taskStatus": "OPEN",
+        "assignee": null,
+        "due": null,
+        "evidence": [
+          "000000030H1KH"
+        ]
+      }
+    ],
+    "relations": [],
+    "evidence": [
+      {
+        "id": "000000030H1KG",
+        "noteId": "000000030H2JR",
+        "segmentId": "000000030H4H8",
+        "text": "커머스 운영 배포는 금요일 14시에 진행합니다.",
+        "originalProposalRef": {
+          "proposalId": "000000030H5GG",
+          "revision": 1
+        }
+      },
+      {
+        "id": "000000030H1KH",
+        "noteId": "000000030H2JS",
+        "segmentId": "000000030H4H9",
+        "text": "커머스 운영 배포 체크리스트를 작성합니다.",
+        "originalProposalRef": {
+          "proposalId": "000000030H5GH",
+          "revision": 1
+        }
+      }
+    ]
+  },
+  "candidates": {
+    "000000030GZR4": [
+      "000000030H0M9",
+      "000000030H0M8"
+    ]
+  }
+}

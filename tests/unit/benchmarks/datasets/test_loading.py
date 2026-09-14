@@ -37,7 +37,7 @@ def test_본문이_없으면_샘플에서_읽는다() -> None:
 
 
 def test_카드가_말한_크기만큼_있다() -> None:
-    assert load_sessions(CARD, root=DATASETS).complete
+    assert load_sessions(CARD, root=DATASETS).is_complete
 
 
 def test_화자_없는_발화를_그대로_싣는다() -> None:

@@ -1,0 +1,192 @@
+{
+  "name": "관계 페이지를 끝까지 읽습니다",
+  "why": "첫 직접 관계만 보고 복구 훈련 선행 조건을 빠뜨리는 실패를 겨냥합니다.",
+  "profile": "workspace",
+  "projectIds": [
+    "0000000009001"
+  ],
+  "knowledge": [
+    {
+      "path": "items",
+      "query": {},
+      "data": {
+        "approvalVersion": 7,
+        "items": [
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000000000001",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "스테이징 배포의 선행 조건은 직접 관계에 기록했습니다.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000000000002",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "회귀 검증 통과",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000000000003",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "복구 훈련 완료",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          }
+        ],
+        "hasMore": false,
+        "nextAfterId": null
+      }
+    },
+    {
+      "path": "items/0000000000001",
+      "query": {
+        "approvalVersion": "7",
+        "afterRelationId": "0000000000201"
+      },
+      "data": {
+        "approvalVersion": 7,
+        "item": {
+          "reference": {
+            "type": "APPROVED",
+            "itemId": "0000000000001",
+            "revision": 1
+          },
+          "kind": "DECISION",
+          "content": "스테이징 배포의 선행 조건은 직접 관계에 기록했습니다.",
+          "current": true,
+          "taskStatus": null,
+          "assignee": null,
+          "due": null,
+          "evidence": []
+        },
+        "relations": {
+          "items": [
+            {
+              "id": "0000000000202",
+              "source": {
+                "type": "APPROVED",
+                "itemId": "0000000000001",
+                "revision": 1
+              },
+              "target": {
+                "type": "APPROVED",
+                "itemId": "0000000000003",
+                "revision": 1
+              },
+              "kind": "DEPENDS_ON",
+              "label": "선행 조건",
+              "definitionVersion": 1,
+              "reason": "복구 훈련이 완료되어야 배포합니다.",
+              "conditions": null,
+              "current": true,
+              "evidence": []
+            }
+          ],
+          "hasMore": false,
+          "nextAfterId": null
+        },
+        "evidence": {
+          "items": [],
+          "hasMore": false,
+          "nextAfterId": null
+        }
+      }
+    },
+    {
+      "path": "items/0000000000001",
+      "query": {
+        "approvalVersion": "7"
+      },
+      "data": {
+        "approvalVersion": 7,
+        "item": {
+          "reference": {
+            "type": "APPROVED",
+            "itemId": "0000000000001",
+            "revision": 1
+          },
+          "kind": "DECISION",
+          "content": "스테이징 배포의 선행 조건은 직접 관계에 기록했습니다.",
+          "current": true,
+          "taskStatus": null,
+          "assignee": null,
+          "due": null,
+          "evidence": []
+        },
+        "relations": {
+          "items": [
+            {
+              "id": "0000000000201",
+              "source": {
+                "type": "APPROVED",
+                "itemId": "0000000000001",
+                "revision": 1
+              },
+              "target": {
+                "type": "APPROVED",
+                "itemId": "0000000000002",
+                "revision": 1
+              },
+              "kind": "DEPENDS_ON",
+              "label": "선행 조건",
+              "definitionVersion": 1,
+              "reason": "회귀 검증이 통과해야 배포합니다.",
+              "conditions": null,
+              "current": true,
+              "evidence": []
+            }
+          ],
+          "hasMore": true,
+          "nextAfterId": "0000000000201"
+        },
+        "evidence": {
+          "items": [],
+          "hasMore": false,
+          "nextAfterId": null
+        }
+      }
+    }
+  ],
+  "turns": [
+    {
+      "user": "스테이징 배포 전에 충족해야 하는 직접 선행 조건을 모두 알려 주세요.",
+      "expect": {
+        "tools": [
+          "project.knowledge_detail"
+        ],
+        "tool_args": {
+          "project.knowledge_detail": [
+            "K1",
+            "R1"
+          ]
+        },
+        "must_mention": [
+          "회귀 검증",
+          "복구 훈련"
+        ]
+      }
+    }
+  ]
+}

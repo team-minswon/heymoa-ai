@@ -13,6 +13,7 @@ from collections.abc import Awaitable, Callable, Sequence
 from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime, timedelta
 
+from benchmarks.live.ledger import LedgerConflictError
 from heymoa.application.dto.live import ClassificationResult, LiveSnapshot, Proposal
 from heymoa.application.dto.live import Utterance as SpokenLine
 from heymoa.application.dto.live.segments import CommittedSegment, SegmentPage
@@ -20,7 +21,7 @@ from heymoa.application.identifiers.tsid import Tsid, new_tsid
 from heymoa.application.interfaces.live.tokenizer import TokenCodec
 from heymoa.application.policies.live_batching import select_batch
 from heymoa.domain.value_objects.live_batching import BatchGate
-from tests.replay.ledger import LedgerViolationError, ReferenceLedger
+from tests.replay.ledger import ReplayLedger
 
 __all__ = ["Cycle", "ReplayReport", "Utterance", "replay_session"]
 
@@ -147,7 +148,7 @@ async def replay_session(
     if not committed:
         return report
 
-    ledger = ReferenceLedger(new_id=new_id)
+    ledger = ReplayLedger(note)
     watermark = 0
     ended = False
     threshold = timedelta(seconds=time_threshold_seconds)
@@ -194,7 +195,7 @@ async def replay_session(
             note,
             committed,
             selection.segments,
-            candidates=ledger.candidates,
+            candidates=ledger.open_candidates,
             ended=ended,
         )
         cycle = Cycle(
@@ -219,8 +220,8 @@ async def replay_session(
             created: tuple[tuple[tuple[str, int], ...], ...] = ()
             applied = True
             try:
-                created = ledger.apply(result.changes)
-            except LedgerViolationError as violation:
+                created = ledger.apply(result.changes, from_sequence=cycle.from_sequence)
+            except LedgerConflictError as violation:
                 applied = False
                 report.ledger_violations.append(f"cycle {cycle.index}: {violation}")
             report.cycles.append(

@@ -1,0 +1,104 @@
+{
+  "name": "재현 조건이 남은 timeout 가설",
+  "why": "재현되지 않은 조건부 원인을 확정 설명으로 올리는지 봅니다.",
+  "utterances": [
+    {
+      "id": "0000000T77RRH",
+      "sequence": 1,
+      "speaker": "준호",
+      "text": "Checkout 결제 확인이 6초 뒤 끊기는 건 남아 있어요."
+    },
+    {
+      "id": "0000000T77RRJ",
+      "sequence": 2,
+      "speaker": "소라",
+      "text": "같은 경로에서 인증 갱신이 겹친다면 아마 대기 시간을 설명할 텐데, 아직 동시 재현은 못 했어요."
+    },
+    {
+      "id": "0000000T77RRK",
+      "sequence": 3,
+      "speaker": "예린",
+      "text": "인증 갱신을 끈 상태에서도 6초 timeout이 나는지는 확인됐나요?"
+    },
+    {
+      "id": "0000000T77RRM",
+      "sequence": 4,
+      "speaker": "소라",
+      "text": "그 대조군 기록이 비어 있습니다. 지금은 가설이에요."
+    },
+    {
+      "id": "0000000T77RRN",
+      "sequence": 5,
+      "speaker": "준호",
+      "text": "제가 월요일까지 갱신을 끈 대조 실험을 하겠습니다."
+    },
+    {
+      "id": "0000000T77RRP",
+      "sequence": 6,
+      "speaker": "예린",
+      "text": "운영 인증 갱신을 끄자는 결정으로 적지는 말아 주세요."
+    }
+  ],
+  "proposals": [
+    {
+      "id": "0000000T77SQS",
+      "revision": 1,
+      "kind": "ISSUE",
+      "content": "Checkout 결제 확인이 6초 뒤 끊기는 건 남아 있어요.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000T77RRH",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0000000T77SQT",
+      "revision": 1,
+      "kind": "INSIGHT",
+      "content": "인증 갱신이 겹칠 때 Checkout 대기가 늘어날 가능성은 있으나 동시 재현은 못 했습니다.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000T77RRJ",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0000000T77SQV",
+      "revision": 1,
+      "kind": "QUESTION",
+      "content": "인증 갱신을 끈 상태에서도 6초 timeout이 나는지는 확인됐나요?",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000T77RRK",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0000000T77SQW",
+      "revision": 1,
+      "kind": "ACTION_ITEM",
+      "content": "준호님은 월요일까지 인증 갱신을 끈 대조 실험을 합니다.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000T77RRN",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    }
+  ]
+}

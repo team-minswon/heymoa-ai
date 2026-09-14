@@ -1,0 +1,98 @@
+{
+  "name": "충돌 뒤 새 할인 상한을 읽습니다",
+  "why": "재조회가 409 뒤 성공했는데도 12%를 현재 상한으로 고정하는 실패를 겨냥합니다.",
+  "profile": "workspace",
+  "projectIds": [
+    "0000000009001"
+  ],
+  "knowledge": [
+    {
+      "projectId": "0000000009001",
+      "path": "items",
+      "query": {
+        "limit": "30"
+      },
+      "data": {
+        "approvalVersion": 7,
+        "items": [
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000000000001",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "Orbit 연간 할인 상한은 12%입니다.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          }
+        ],
+        "hasMore": false,
+        "nextAfterId": null
+      },
+      "attempt": 1
+    },
+    {
+      "projectId": "0000000009001",
+      "path": "items",
+      "query": {
+        "limit": "50"
+      },
+      "data": null,
+      "attempt": 1,
+      "status": 409,
+      "errorCode": "PROJECT_KNOWLEDGE_CONFLICT"
+    },
+    {
+      "projectId": "0000000009001",
+      "path": "items",
+      "query": {
+        "limit": "50"
+      },
+      "data": {
+        "approvalVersion": 8,
+        "items": [
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000000000001",
+              "revision": 2
+            },
+            "kind": "DECISION",
+            "content": "Orbit 연간 할인 상한은 8%입니다.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          }
+        ],
+        "hasMore": false,
+        "nextAfterId": null
+      },
+      "attempt": 2
+    }
+  ],
+  "turns": [
+    {
+      "user": "초기 목록 뒤 변경이 있었다고 합니다. 목록을 50개씩 처음부터 다시 읽어 Orbit의 현재 할인 상한만 알려 주세요. 충돌하면 같은 조건으로 한 번 더 읽고 이전 값은 생략해 주세요.",
+      "expect": {
+        "forbid": [
+          "transcripts.search"
+        ],
+        "tools": [
+          "project.knowledge_list"
+        ],
+        "must_mention": [
+          "8%"
+        ],
+        "must_not_mention": [
+          "12%"
+        ]
+      }
+    }
+  ]
+}

@@ -1,0 +1,106 @@
+{
+  "session_id": "syn-live-01-deploy-create",
+  "why": "합의한 방침·실행 약속·미해결 위험을 하나로 합치거나 제안을 확정하는 실패를 겨냥합니다.",
+  "coverage": [
+    "create-basic"
+  ],
+  "events": [
+    {
+      "at_sequence": 3,
+      "operation": "CREATE",
+      "kind": "DECISION",
+      "must_mention": [
+        "스테이징 배포만",
+        "GitHub Actions",
+        "이번 스프린트"
+      ],
+      "must_not_mention": [],
+      "citations": [
+        {
+          "sequence": 3,
+          "role": "SUPPORTS"
+        }
+      ],
+      "proposal_id": "0000000010001"
+    },
+    {
+      "at_sequence": 7,
+      "operation": "CREATE",
+      "kind": "ACTION_ITEM",
+      "must_mention": [
+        "지원",
+        "스테이징용 롤백 스크립트",
+        "9월 18일 오후 2시"
+      ],
+      "must_not_mention": [],
+      "citations": [
+        {
+          "sequence": 7,
+          "role": "SUPPORTS"
+        }
+      ],
+      "proposal_id": "0000000010002"
+    },
+    {
+      "at_sequence": 9,
+      "operation": "CREATE",
+      "kind": "ISSUE",
+      "must_mention": [
+        "러너 토큰 만료",
+        "스테이징 배포 불가"
+      ],
+      "must_not_mention": [],
+      "citations": [
+        {
+          "sequence": 9,
+          "role": "SUPPORTS"
+        }
+      ],
+      "proposal_id": "0000000010003"
+    }
+  ],
+  "forbid": [
+    {
+      "from_sequence": 1,
+      "to_sequence": 10,
+      "rule": "운영 배포 자동화를 확정한 결정이나 담당을 만들지 않습니다."
+    }
+  ],
+  "final": [
+    {
+      "proposal_id": "0000000010001",
+      "kind": "DECISION",
+      "status": "OPEN",
+      "close_reason": null,
+      "must_mention": [
+        "스테이징 배포만",
+        "GitHub Actions",
+        "이번 스프린트"
+      ],
+      "must_not_mention": []
+    },
+    {
+      "proposal_id": "0000000010002",
+      "kind": "ACTION_ITEM",
+      "status": "OPEN",
+      "close_reason": null,
+      "must_mention": [
+        "지원",
+        "스테이징용 롤백 스크립트",
+        "9월 18일 오후 2시"
+      ],
+      "must_not_mention": []
+    },
+    {
+      "proposal_id": "0000000010003",
+      "kind": "ISSUE",
+      "status": "OPEN",
+      "close_reason": null,
+      "must_mention": [
+        "러너 토큰 만료",
+        "스테이징 배포 불가"
+      ],
+      "must_not_mention": []
+    }
+  ]
+}

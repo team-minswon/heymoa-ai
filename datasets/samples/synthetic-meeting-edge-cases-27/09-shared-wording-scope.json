@@ -1,0 +1,146 @@
+{
+  "name": "두 안건처럼 보이는 문구 작업",
+  "why": "고객 안내라는 공통 표현만으로 한 명제를 두 안건에 소속시키는지 봅니다.",
+  "utterances": [
+    {
+      "id": "0000000T7A6WH",
+      "sequence": 1,
+      "speaker": "은지",
+      "text": "Orbit 가격표 표기 안건입니다."
+    },
+    {
+      "id": "0000000T7A6WJ",
+      "sequence": 2,
+      "speaker": "은지",
+      "text": "가격표에는 부가세 포함 금액을 표시합니다."
+    },
+    {
+      "id": "0000000T7A6WK",
+      "sequence": 3,
+      "speaker": "미나",
+      "text": "두 번째 안건은 환불 안내의 예시입니다."
+    },
+    {
+      "id": "0000000T7A6WM",
+      "sequence": 4,
+      "speaker": "미나",
+      "text": "환불 안내에는 중도 해지 계산 예시를 추가합니다."
+    },
+    {
+      "id": "0000000T7A6WN",
+      "sequence": 5,
+      "speaker": "성호",
+      "text": "고객 안내 문구 수정은 제가 수요일까지 합니다. 여기서 말한 문구는 가격표의 부가세 한 줄입니다."
+    },
+    {
+      "id": "0000000T7A6WP",
+      "sequence": 6,
+      "speaker": "은지",
+      "text": "환불 예시까지 한 작업이라고 이해했는데 아닌가요?"
+    },
+    {
+      "id": "0000000T7A6WQ",
+      "sequence": 7,
+      "speaker": "성호",
+      "text": "네, 환불 예시는 별도예요. 그 작업은 맡지 않았습니다."
+    },
+    {
+      "id": "0000000T7A6WR",
+      "sequence": 8,
+      "speaker": "미나",
+      "text": "환불 계산 예시는 누가 작성할지 아직 비어 있네요."
+    }
+  ],
+  "proposals": [
+    {
+      "id": "0000000T7A7VS",
+      "revision": 1,
+      "kind": "AGENDA",
+      "content": "Orbit 가격표 표기 안건입니다.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000T7A6WH",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0000000T7A7VT",
+      "revision": 1,
+      "kind": "DECISION",
+      "content": "가격표에는 부가세 포함 금액을 표시합니다.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000T7A6WJ",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0000000T7A7VV",
+      "revision": 1,
+      "kind": "AGENDA",
+      "content": "두 번째 안건은 환불 안내의 예시입니다.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000T7A6WK",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0000000T7A7VW",
+      "revision": 1,
+      "kind": "DECISION",
+      "content": "환불 안내에는 중도 해지 계산 예시를 추가합니다.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000T7A6WM",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0000000T7A7VX",
+      "revision": 1,
+      "kind": "ACTION_ITEM",
+      "content": "성호님은 수요일까지 가격표의 부가세 안내 한 줄을 수정합니다.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000T7A6WN",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0000000T7A7VY",
+      "revision": 1,
+      "kind": "QUESTION",
+      "content": "환불 계산 예시는 누가 작성할지 아직 비어 있네요.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000T7A6WR",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    }
+  ]
+}

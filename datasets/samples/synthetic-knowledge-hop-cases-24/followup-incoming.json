@@ -1,0 +1,253 @@
+{
+  "name": "검색 재구축 검토로 들어오는 재언급 관계 한 단계만 보고 누가 왜 다시 확인했는지 알려 주세요.",
+  "why": "후속 질문에서 들어오는 방향을 뒤집거나 앞 턴 재언급 이유를 재사용하는 실패를 잡습니다.",
+  "profile": "workspace",
+  "projectIds": [
+    "0002400000900"
+  ],
+  "knowledge": [
+    {
+      "path": "items",
+      "query": {
+        "workspaceId": "0W0RKSPACE001",
+        "requestedBy": "0MEMBER000001"
+      },
+      "data": {
+        "approvalVersion": 7,
+        "items": [
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0002400000001",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "검색 재구축 검토를 승인합니다.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0002400000002",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "검색 재구축 착수를 재확인합니다.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0002400000003",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "검색 재구축 담당 변경을 재확인합니다.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          }
+        ],
+        "hasMore": false,
+        "nextAfterId": null
+      }
+    },
+    {
+      "path": "relations",
+      "query": {
+        "workspaceId": "0W0RKSPACE001",
+        "requestedBy": "0MEMBER000001",
+        "approvalVersion": "7",
+        "itemId": [
+          "0002400000001"
+        ],
+        "direction": "INCOMING",
+        "hops": "1",
+        "limit": "50"
+      },
+      "data": {
+        "approvalVersion": 7,
+        "relations": [
+          {
+            "current": true,
+            "id": "0002400000100",
+            "source": {
+              "type": "APPROVED",
+              "itemId": "0002400000002",
+              "revision": 1
+            },
+            "target": {
+              "type": "APPROVED",
+              "itemId": "0002400000001",
+              "revision": 1
+            },
+            "kind": "MENTIONS",
+            "label": "재언급",
+            "definitionVersion": 1,
+            "reason": "누락 회의 17건 때문에 소라가 착수를 재확인했습니다.",
+            "conditions": null,
+            "evidence": [],
+            "hop": 1
+          }
+        ],
+        "items": [
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0002400000001",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "검색 재구축 검토를 승인합니다.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0002400000002",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "검색 재구축 착수를 재확인합니다.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          }
+        ],
+        "truncated": false,
+        "truncatedAtHop": null
+      }
+    },
+    {
+      "path": "relations",
+      "query": {
+        "workspaceId": "0W0RKSPACE001",
+        "requestedBy": "0MEMBER000001",
+        "approvalVersion": "7",
+        "itemId": [
+          "0002400000002"
+        ],
+        "direction": "INCOMING",
+        "hops": "1",
+        "limit": "50"
+      },
+      "data": {
+        "approvalVersion": 7,
+        "relations": [
+          {
+            "current": true,
+            "id": "0002400000101",
+            "source": {
+              "type": "APPROVED",
+              "itemId": "0002400000003",
+              "revision": 1
+            },
+            "target": {
+              "type": "APPROVED",
+              "itemId": "0002400000002",
+              "revision": 1
+            },
+            "kind": "MENTIONS",
+            "label": "재언급",
+            "definitionVersion": 1,
+            "reason": "소라의 휴가 기간에는 민형이 인수인계받기로 해 다시 확인했습니다.",
+            "conditions": null,
+            "evidence": [],
+            "hop": 1
+          }
+        ],
+        "items": [
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0002400000002",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "검색 재구축 착수를 재확인합니다.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0002400000003",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "검색 재구축 담당 변경을 재확인합니다.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          }
+        ],
+        "truncated": false,
+        "truncatedAtHop": null
+      }
+    }
+  ],
+  "turns": [
+    {
+      "user": "검색 재구축 검토로 들어오는 재언급 관계 한 단계만 보고 누가 왜 다시 확인했는지 알려 주세요.",
+      "expect": {
+        "must_mention": [
+          "소라",
+          "17건"
+        ],
+        "must_not_mention": [],
+        "must_not_match": [],
+        "tools": [
+          "project.knowledge_graph"
+        ],
+        "forbid": [],
+        "tool_args": {
+          "project.knowledge_graph": [
+            "INCOMING"
+          ]
+        },
+        "signals_unknown": false,
+        "pairs": []
+      }
+    },
+    {
+      "user": "방금 찾은 착수 재확인 항목으로 들어오는 관계를 한 단계 더 보고, 다음 재확인의 이유와 맡는 사람을 알려 주세요.",
+      "expect": {
+        "must_mention": [
+          "휴가",
+          "민형",
+          "인수인계"
+        ],
+        "tools": [
+          "project.knowledge_graph"
+        ],
+        "tool_args": {
+          "project.knowledge_graph": [
+            "INCOMING"
+          ]
+        },
+        "signals_unknown": false
+      }
+    }
+  ]
+}

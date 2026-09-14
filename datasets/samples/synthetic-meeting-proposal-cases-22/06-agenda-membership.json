@@ -1,0 +1,89 @@
+{
+  "name": "가격 적용 시점 안건",
+  "why": "안건 소속 방향을 뒤집거나 별도 채용 질문을 요금 안건에 붙이는지 봅니다.",
+  "utterances": [
+    {
+      "id": "0000000HQFS91",
+      "sequence": 1,
+      "speaker": "지원",
+      "text": "오늘 안건은 프로 요금 적용 시점입니다."
+    },
+    {
+      "id": "0000000HQFS92",
+      "sequence": 2,
+      "speaker": "민형",
+      "text": "이 안건 결론은 기존 구독자는 다음 갱신부터 새 가격 적용입니다."
+    },
+    {
+      "id": "0000000HQFS93",
+      "sequence": 3,
+      "speaker": "민형",
+      "text": "별건인데 백엔드 면접관은 정했나요?"
+    },
+    {
+      "id": "0000000HQFS94",
+      "sequence": 4,
+      "speaker": "지원",
+      "text": "그건 인사팀에 물어야 합니다. 가격과 관계없어요."
+    },
+    {
+      "id": "0000000HQFS95",
+      "sequence": 5,
+      "speaker": "민형",
+      "text": "이미 결제한 기간은 새 가격으로 바꾸지 않는 거죠."
+    },
+    {
+      "id": "0000000HQFS96",
+      "sequence": 6,
+      "speaker": "지원",
+      "text": "네, 다음 갱신부터입니다."
+    }
+  ],
+  "proposals": [
+    {
+      "id": "0000000HQFT89",
+      "revision": 1,
+      "kind": "AGENDA",
+      "content": "프로 요금 적용 시점을 정합니다.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000HQFS91",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0000000HQFT8A",
+      "revision": 1,
+      "kind": "DECISION",
+      "content": "기존 구독자는 다음 갱신부터 새 가격을 적용합니다.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000HQFS92",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0000000HQFT8B",
+      "revision": 1,
+      "kind": "QUESTION",
+      "content": "백엔드 면접관이 정해졌는지 미정입니다.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000HQFS93",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    }
+  ]
+}

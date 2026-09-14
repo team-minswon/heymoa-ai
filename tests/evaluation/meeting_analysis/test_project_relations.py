@@ -17,6 +17,7 @@ from typing import Any
 
 import pytest
 
+from benchmarks.meeting.cases import read_meeting_input
 from heymoa.application.dto.meeting_analysis.project_relation import (
     ProjectRelationInput,
     ProjectRelationSource,
@@ -32,7 +33,6 @@ from heymoa.domain.value_objects.proposal import ProposalKind
 from heymoa.domain.value_objects.task import TaskStatus
 from heymoa.infrastructure.agent.analysis.meeting import LangChainMeetingGenerator
 from tests.evaluation.execution import Once
-from tests.evaluation.meeting_analysis.test_relations_smoke import load_input
 
 TESTS_ROOT = Path(__file__).resolve().parents[2]
 CASES: dict[str, Any] = json.loads(
@@ -128,7 +128,7 @@ def approved_item(target: dict[str, Any]) -> ApprovedItem:
 
 
 def _project_input(case: dict[str, Any]) -> ProjectRelationInput:
-    meeting = load_input(TESTS_ROOT / case["input"])
+    meeting = read_meeting_input(TESTS_ROOT / case["input"])
     targets = tuple(approved_item(target) for target in case["targets"])
     references = tuple(item.reference for item in targets)
     sources = tuple(

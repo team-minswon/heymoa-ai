@@ -1,0 +1,79 @@
+{
+  "name": "스프린트 인수인계",
+  "why": "직전 턴에서 읽고 답한 정보를 재조회하거나 대명사의 대상을 다른 작업으로 바꾸는 실패를 잡습니다.",
+  "profile": "workspace",
+  "coverage": [
+    "multi-turn-reuse"
+  ],
+  "workspace_notes": [
+    {
+      "noteId": "0000000000101",
+      "title": "스프린트 인수인계",
+      "meetingStatus": "ENDED",
+      "createdAt": "2026-08-22T00:00:00Z",
+      "hasAnalysis": false
+    }
+  ],
+  "note_bodies": {
+    "0000000000101": {
+      "title": "스프린트 인수인계",
+      "meetingStatus": "ENDED",
+      "transcript": [
+        "지원: 검색 인덱스 재구축은 소라님이 수요일까지 맡습니다.",
+        "민형: 배포 파이프라인은 제가 금요일까지 맡습니다."
+      ],
+      "analysis": null
+    }
+  },
+  "turns": [
+    {
+      "user": "스프린트 인수인계를 읽고 두 작업의 담당과 기한을 알려 주세요.",
+      "expect": {
+        "must_mention": [
+          "소라",
+          "민형",
+          "수요일",
+          "금요일"
+        ],
+        "tools": [
+          "notes.read"
+        ],
+        "tool_args": {
+          "notes.read": [
+            "N1"
+          ]
+        },
+        "forbid": [],
+        "signals_unknown": false
+      }
+    },
+    {
+      "user": "그중 검색 작업의 담당과 기한만 다시 알려 주세요.",
+      "expect": {
+        "must_mention": [
+          "소라",
+          "수요일"
+        ],
+        "tools": [],
+        "tool_args": {},
+        "forbid": [
+          "notes.read",
+          "transcripts.search",
+          "project.knowledge_list",
+          "project.knowledge_detail",
+          "project.knowledge_graph",
+          "project.knowledge_summary",
+          "linear.list_teams",
+          "linear.list_team_options",
+          "linear.search_issues",
+          "linear.create_issue",
+          "linear.update_issue",
+          "github.list_repos",
+          "github.search_issues",
+          "github.create_issue"
+        ],
+        "signals_unknown": false
+      }
+    }
+  ]
+}

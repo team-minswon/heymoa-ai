@@ -61,10 +61,11 @@ uv run pytest -m eval          # LLM 품질 평가. 과금된다
 ```
 
 계층은 디렉토리로 나뉘고 마커는 자동으로 붙는다 — `tests/unit` 경로로도 `-m "not e2e"`로도 고를 수 있다.
-**`-m`을 직접 주면 기본 실행의 `not eval`이 풀린다.** 마커를 줄 때는 항상 같이 적는다.
+**`-m`을 직접 주면 기본 실행의 `not eval and not pair and not benchmark`가 풀린다.** 마커를 줄 때는 `not eval`을 항상 같이 적는다.
 
 ```bash
-uv run pytest -m "not eval and not integration and not e2e"
+uv run pytest -m "not eval and not integration and not e2e and not benchmark"
+uv run pytest -m "benchmark and not eval"   # benchmarks/ 연구 도구의 단위 테스트. 기본 실행에서 빠진다
 ```
 
 - `unit` — 아무것도 안 띄운다. `src/`의 모듈 하나에 테스트 파일 하나다.
@@ -81,6 +82,32 @@ uv run pytest -m "not eval and not integration and not e2e"
   [tests/evaluation/README.md](tests/evaluation/README.md)
 
 공용 자료는 계층 밖에 있다 — `tests/factories/`(테스트 데이터)와 `tests/doubles/`(port 대역).
+
+## 벤치마크 결과 보관
+
+`benchmarks/` 실험 기록·카세트·데이터셋 스냅숏은 S3 버킷에 AWS SSO 로 올린다. `.env` 에 셋을 채운다.
+버킷을 비우면 원격 보관을 안 하고 로컬에만 남긴다. 키 접두사는 `benchmarks/settings.yml` 의 `storage` 가 갖는다.
+
+| 변수 | 무엇 | 팀 값 |
+|---|---|---|
+| `BENCHMARK_AWS_PROFILE` | `~/.aws/config` 의 SSO 프로필 이름. 비면 boto3 기본 자격 증명 | `heymoa-sso` |
+| `BENCHMARK_AWS_REGION` | 버킷 리전 | `ap-northeast-2` |
+| `BENCHMARK_RESULTS_BUCKET` | 결과 버킷. 비면 원격 보관 안 함 | `heymoa-prod-benchmarks-110080810555` |
+
+```bash
+aws sso login --profile heymoa-sso                       # 세션이 끊기면 다시
+aws sts get-caller-identity --profile heymoa-sso         # 로그인 확인
+aws s3api head-bucket --bucket heymoa-prod-benchmarks-110080810555 --profile heymoa-sso   # 접근 확인
+
+uv run python -m benchmarks storage check                              # 호출자 역할·버킷 접근. 쓰지 않음
+uv run python -m benchmarks storage upload <결과 폴더>                  # 실패한 올리기를 다시
+uv run python -m benchmarks storage fetch <lane> <실행> [--cassettes]   # 결과 폴더(·카세트)를 로컬 자리로
+uv run python -m benchmarks storage fetch --dataset <이름> <지문>       # 데이터셋 스냅숏을 datasets/store/ 로
+```
+
+`run`·`grade`·`verify-judge` 는 과금 전에 보관을 점검하고 끝나면 자동으로 올린다(`docs/design/experiments.md` 「결과 보관」).
+
+**버킷 객체는 정책상 지울 수 없다**(버전 관리·삭제 거부). 시험 삼아 올리지 않는다.
 
 ## 검사
 

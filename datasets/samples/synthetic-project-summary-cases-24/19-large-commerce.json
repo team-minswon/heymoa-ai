@@ -1,0 +1,1197 @@
+{
+  "name": "19-large-commerce",
+  "why": "45개 항목 사이에 놓인 앞·중간·끝 핵심 승인 지식을 놓치거나 운영 점검을 출시 결정으로 과장하는지 확인합니다.",
+  "coverage": [
+    "large-project"
+  ],
+  "request": {
+    "requestId": "0000000HQGPSP",
+    "purpose": "CONCEPT_SUMMARY",
+    "callbackUrl": "http://localhost:8080/internal/v1/callbacks/project-analyses/0000000HQGPSP",
+    "inputs": {
+      "project": {
+        "projectId": "0000000HQGPSN",
+        "description": "PayGuard 커머스 출시 준비입니다.",
+        "descriptionRevision": 3,
+        "approvalVersion": 8,
+        "complete": true,
+        "consistent": true,
+        "items": [
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000000HQGPSQ",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "첫 출시는 기존 고객 5%로 제한합니다.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": [
+              "0000000HQGPSR"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000000HQGPSW",
+              "revision": 1
+            },
+            "kind": "ACTION_ITEM",
+            "content": "결제 시간 초과 점검은 서연님이 표본을 모아 확인합니다. 결과 승인 전에는 출시 조건 충족으로 세지 않습니다.",
+            "current": true,
+            "taskStatus": "OPEN",
+            "assignee": null,
+            "due": null,
+            "evidence": [
+              "0000000HQGPSX"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000000HQGPT1",
+              "revision": 1
+            },
+            "kind": "ACTION_ITEM",
+            "content": "환불 대기 점검은 서연님이 표본을 모아 확인합니다. 결과 승인 전에는 출시 조건 충족으로 세지 않습니다.",
+            "current": true,
+            "taskStatus": "OPEN",
+            "assignee": null,
+            "due": null,
+            "evidence": [
+              "0000000HQGPT2"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000000HQGPT6",
+              "revision": 1
+            },
+            "kind": "ACTION_ITEM",
+            "content": "결제사 응답 점검은 서연님이 표본을 모아 확인합니다. 결과 승인 전에는 출시 조건 충족으로 세지 않습니다.",
+            "current": true,
+            "taskStatus": "OPEN",
+            "assignee": null,
+            "due": null,
+            "evidence": [
+              "0000000HQGPT7"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000000HQGPTB",
+              "revision": 1
+            },
+            "kind": "ACTION_ITEM",
+            "content": "중복 청구 점검은 서연님이 표본을 모아 확인합니다. 결과 승인 전에는 출시 조건 충족으로 세지 않습니다.",
+            "current": true,
+            "taskStatus": "OPEN",
+            "assignee": null,
+            "due": null,
+            "evidence": [
+              "0000000HQGPTC"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000000HQGPTG",
+              "revision": 1
+            },
+            "kind": "ACTION_ITEM",
+            "content": "장바구니 복원 점검은 서연님이 표본을 모아 확인합니다. 결과 승인 전에는 출시 조건 충족으로 세지 않습니다.",
+            "current": true,
+            "taskStatus": "OPEN",
+            "assignee": null,
+            "due": null,
+            "evidence": [
+              "0000000HQGPTH"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000000HQGPTN",
+              "revision": 1
+            },
+            "kind": "ACTION_ITEM",
+            "content": "쿠폰 복구 점검은 서연님이 표본을 모아 확인합니다. 결과 승인 전에는 출시 조건 충족으로 세지 않습니다.",
+            "current": true,
+            "taskStatus": "OPEN",
+            "assignee": null,
+            "due": null,
+            "evidence": [
+              "0000000HQGPTP"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000000HQGPTT",
+              "revision": 1
+            },
+            "kind": "ACTION_ITEM",
+            "content": "주문 상태 점검은 서연님이 표본을 모아 확인합니다. 결과 승인 전에는 출시 조건 충족으로 세지 않습니다.",
+            "current": true,
+            "taskStatus": "OPEN",
+            "assignee": null,
+            "due": null,
+            "evidence": [
+              "0000000HQGPTV"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000000HQGPTZ",
+              "revision": 1
+            },
+            "kind": "ACTION_ITEM",
+            "content": "영수증 발행 점검은 서연님이 표본을 모아 확인합니다. 결과 승인 전에는 출시 조건 충족으로 세지 않습니다.",
+            "current": true,
+            "taskStatus": "OPEN",
+            "assignee": null,
+            "due": null,
+            "evidence": [
+              "0000000HQGPV0"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000000HQGPV4",
+              "revision": 1
+            },
+            "kind": "ACTION_ITEM",
+            "content": "검색 캐시 점검은 서연님이 표본을 모아 확인합니다. 결과 승인 전에는 출시 조건 충족으로 세지 않습니다.",
+            "current": true,
+            "taskStatus": "OPEN",
+            "assignee": null,
+            "due": null,
+            "evidence": [
+              "0000000HQGPV5"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000000HQGPV9",
+              "revision": 1
+            },
+            "kind": "ACTION_ITEM",
+            "content": "재고 예약 점검은 서연님이 표본을 모아 확인합니다. 결과 승인 전에는 출시 조건 충족으로 세지 않습니다.",
+            "current": true,
+            "taskStatus": "OPEN",
+            "assignee": null,
+            "due": null,
+            "evidence": [
+              "0000000HQGPVA"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000000HQGPVE",
+              "revision": 1
+            },
+            "kind": "ACTION_ITEM",
+            "content": "재고 해제 점검은 서연님이 표본을 모아 확인합니다. 결과 승인 전에는 출시 조건 충족으로 세지 않습니다.",
+            "current": true,
+            "taskStatus": "OPEN",
+            "assignee": null,
+            "due": null,
+            "evidence": [
+              "0000000HQGPVF"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000000HQGPVK",
+              "revision": 1
+            },
+            "kind": "ACTION_ITEM",
+            "content": "품절 표시 점검은 서연님이 표본을 모아 확인합니다. 결과 승인 전에는 출시 조건 충족으로 세지 않습니다.",
+            "current": true,
+            "taskStatus": "OPEN",
+            "assignee": null,
+            "due": null,
+            "evidence": [
+              "0000000HQGPVM"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000000HQGPVR",
+              "revision": 1
+            },
+            "kind": "ACTION_ITEM",
+            "content": "배송비 계산 점검은 서연님이 표본을 모아 확인합니다. 결과 승인 전에는 출시 조건 충족으로 세지 않습니다.",
+            "current": true,
+            "taskStatus": "OPEN",
+            "assignee": null,
+            "due": null,
+            "evidence": [
+              "0000000HQGPVS"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000000HQGPVX",
+              "revision": 1
+            },
+            "kind": "ACTION_ITEM",
+            "content": "묶음 배송 점검은 서연님이 표본을 모아 확인합니다. 결과 승인 전에는 출시 조건 충족으로 세지 않습니다.",
+            "current": true,
+            "taskStatus": "OPEN",
+            "assignee": null,
+            "due": null,
+            "evidence": [
+              "0000000HQGPVY"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000000HQGPW2",
+              "revision": 1
+            },
+            "kind": "ACTION_ITEM",
+            "content": "주소 검증 점검은 서연님이 표본을 모아 확인합니다. 결과 승인 전에는 출시 조건 충족으로 세지 않습니다.",
+            "current": true,
+            "taskStatus": "OPEN",
+            "assignee": null,
+            "due": null,
+            "evidence": [
+              "0000000HQGPW3"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000000HQGPW7",
+              "revision": 1
+            },
+            "kind": "ACTION_ITEM",
+            "content": "배송 추적 점검은 서연님이 표본을 모아 확인합니다. 결과 승인 전에는 출시 조건 충족으로 세지 않습니다.",
+            "current": true,
+            "taskStatus": "OPEN",
+            "assignee": null,
+            "due": null,
+            "evidence": [
+              "0000000HQGPW8"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000000HQGPWC",
+              "revision": 1
+            },
+            "kind": "ACTION_ITEM",
+            "content": "교환 접수 점검은 서연님이 표본을 모아 확인합니다. 결과 승인 전에는 출시 조건 충족으로 세지 않습니다.",
+            "current": true,
+            "taskStatus": "OPEN",
+            "assignee": null,
+            "due": null,
+            "evidence": [
+              "0000000HQGPWD"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000000HQGPWH",
+              "revision": 1
+            },
+            "kind": "ACTION_ITEM",
+            "content": "반품 접수 점검은 서연님이 표본을 모아 확인합니다. 결과 승인 전에는 출시 조건 충족으로 세지 않습니다.",
+            "current": true,
+            "taskStatus": "OPEN",
+            "assignee": null,
+            "due": null,
+            "evidence": [
+              "0000000HQGPWJ"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000000HQGPWP",
+              "revision": 1
+            },
+            "kind": "ACTION_ITEM",
+            "content": "부분 취소 점검은 서연님이 표본을 모아 확인합니다. 결과 승인 전에는 출시 조건 충족으로 세지 않습니다.",
+            "current": true,
+            "taskStatus": "OPEN",
+            "assignee": null,
+            "due": null,
+            "evidence": [
+              "0000000HQGPWQ"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000000HQGPWV",
+              "revision": 1
+            },
+            "kind": "ACTION_ITEM",
+            "content": "분할 결제 점검은 서연님이 표본을 모아 확인합니다. 결과 승인 전에는 출시 조건 충족으로 세지 않습니다.",
+            "current": true,
+            "taskStatus": "OPEN",
+            "assignee": null,
+            "due": null,
+            "evidence": [
+              "0000000HQGPWW"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000000HQGPX0",
+              "revision": 1
+            },
+            "kind": "ACTION_ITEM",
+            "content": "포인트 복원 점검은 서연님이 표본을 모아 확인합니다. 결과 승인 전에는 출시 조건 충족으로 세지 않습니다.",
+            "current": true,
+            "taskStatus": "OPEN",
+            "assignee": null,
+            "due": null,
+            "evidence": [
+              "0000000HQGPX1"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000000HQGPX5",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "중복 청구가 한 건이라도 확인되면 확대를 중단합니다.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": [
+              "0000000HQGPX6"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000000HQGPXA",
+              "revision": 1
+            },
+            "kind": "ACTION_ITEM",
+            "content": "세금계산서 점검은 서연님이 표본을 모아 확인합니다. 결과 승인 전에는 출시 조건 충족으로 세지 않습니다.",
+            "current": true,
+            "taskStatus": "OPEN",
+            "assignee": null,
+            "due": null,
+            "evidence": [
+              "0000000HQGPXB"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000000HQGPXF",
+              "revision": 1
+            },
+            "kind": "ACTION_ITEM",
+            "content": "고객 알림 점검은 서연님이 표본을 모아 확인합니다. 결과 승인 전에는 출시 조건 충족으로 세지 않습니다.",
+            "current": true,
+            "taskStatus": "OPEN",
+            "assignee": null,
+            "due": null,
+            "evidence": [
+              "0000000HQGPXG"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000000HQGPXM",
+              "revision": 1
+            },
+            "kind": "ACTION_ITEM",
+            "content": "관리자 권한 점검은 서연님이 표본을 모아 확인합니다. 결과 승인 전에는 출시 조건 충족으로 세지 않습니다.",
+            "current": true,
+            "taskStatus": "OPEN",
+            "assignee": null,
+            "due": null,
+            "evidence": [
+              "0000000HQGPXN"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000000HQGPXS",
+              "revision": 1
+            },
+            "kind": "ACTION_ITEM",
+            "content": "접근 감사 점검은 서연님이 표본을 모아 확인합니다. 결과 승인 전에는 출시 조건 충족으로 세지 않습니다.",
+            "current": true,
+            "taskStatus": "OPEN",
+            "assignee": null,
+            "due": null,
+            "evidence": [
+              "0000000HQGPXT"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000000HQGPXY",
+              "revision": 1
+            },
+            "kind": "ACTION_ITEM",
+            "content": "오류 분류 점검은 서연님이 표본을 모아 확인합니다. 결과 승인 전에는 출시 조건 충족으로 세지 않습니다.",
+            "current": true,
+            "taskStatus": "OPEN",
+            "assignee": null,
+            "due": null,
+            "evidence": [
+              "0000000HQGPXZ"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000000HQGPY3",
+              "revision": 1
+            },
+            "kind": "ACTION_ITEM",
+            "content": "대기열 상한 점검은 서연님이 표본을 모아 확인합니다. 결과 승인 전에는 출시 조건 충족으로 세지 않습니다.",
+            "current": true,
+            "taskStatus": "OPEN",
+            "assignee": null,
+            "due": null,
+            "evidence": [
+              "0000000HQGPY4"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000000HQGPY8",
+              "revision": 1
+            },
+            "kind": "ACTION_ITEM",
+            "content": "배포 승인 점검은 서연님이 표본을 모아 확인합니다. 결과 승인 전에는 출시 조건 충족으로 세지 않습니다.",
+            "current": true,
+            "taskStatus": "OPEN",
+            "assignee": null,
+            "due": null,
+            "evidence": [
+              "0000000HQGPY9"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000000HQGPYD",
+              "revision": 1
+            },
+            "kind": "ACTION_ITEM",
+            "content": "설정 복원 점검은 서연님이 표본을 모아 확인합니다. 결과 승인 전에는 출시 조건 충족으로 세지 않습니다.",
+            "current": true,
+            "taskStatus": "OPEN",
+            "assignee": null,
+            "due": null,
+            "evidence": [
+              "0000000HQGPYE"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000000HQGPYJ",
+              "revision": 1
+            },
+            "kind": "ACTION_ITEM",
+            "content": "장애 알림 점검은 서연님이 표본을 모아 확인합니다. 결과 승인 전에는 출시 조건 충족으로 세지 않습니다.",
+            "current": true,
+            "taskStatus": "OPEN",
+            "assignee": null,
+            "due": null,
+            "evidence": [
+              "0000000HQGPYK"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000000HQGPYQ",
+              "revision": 1
+            },
+            "kind": "ACTION_ITEM",
+            "content": "복구 훈련 점검은 서연님이 표본을 모아 확인합니다. 결과 승인 전에는 출시 조건 충족으로 세지 않습니다.",
+            "current": true,
+            "taskStatus": "OPEN",
+            "assignee": null,
+            "due": null,
+            "evidence": [
+              "0000000HQGPYR"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000000HQGPYW",
+              "revision": 1
+            },
+            "kind": "ACTION_ITEM",
+            "content": "백업 검증 점검은 서연님이 표본을 모아 확인합니다. 결과 승인 전에는 출시 조건 충족으로 세지 않습니다.",
+            "current": true,
+            "taskStatus": "OPEN",
+            "assignee": null,
+            "due": null,
+            "evidence": [
+              "0000000HQGPYX"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000000HQGPZ1",
+              "revision": 1
+            },
+            "kind": "ACTION_ITEM",
+            "content": "데이터 보존 점검은 서연님이 표본을 모아 확인합니다. 결과 승인 전에는 출시 조건 충족으로 세지 않습니다.",
+            "current": true,
+            "taskStatus": "OPEN",
+            "assignee": null,
+            "due": null,
+            "evidence": [
+              "0000000HQGPZ2"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000000HQGPZ6",
+              "revision": 1
+            },
+            "kind": "ACTION_ITEM",
+            "content": "지역 시간 점검은 서연님이 표본을 모아 확인합니다. 결과 승인 전에는 출시 조건 충족으로 세지 않습니다.",
+            "current": true,
+            "taskStatus": "OPEN",
+            "assignee": null,
+            "due": null,
+            "evidence": [
+              "0000000HQGPZ7"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000000HQGPZB",
+              "revision": 1
+            },
+            "kind": "ACTION_ITEM",
+            "content": "언어 표시 점검은 서연님이 표본을 모아 확인합니다. 결과 승인 전에는 출시 조건 충족으로 세지 않습니다.",
+            "current": true,
+            "taskStatus": "OPEN",
+            "assignee": null,
+            "due": null,
+            "evidence": [
+              "0000000HQGPZC"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000000HQGPZG",
+              "revision": 1
+            },
+            "kind": "ACTION_ITEM",
+            "content": "모바일 접근성 점검은 서연님이 표본을 모아 확인합니다. 결과 승인 전에는 출시 조건 충족으로 세지 않습니다.",
+            "current": true,
+            "taskStatus": "OPEN",
+            "assignee": null,
+            "due": null,
+            "evidence": [
+              "0000000HQGPZH"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000000HQGPZN",
+              "revision": 1
+            },
+            "kind": "ACTION_ITEM",
+            "content": "연결 재수립 점검은 서연님이 표본을 모아 확인합니다. 결과 승인 전에는 출시 조건 충족으로 세지 않습니다.",
+            "current": true,
+            "taskStatus": "OPEN",
+            "assignee": null,
+            "due": null,
+            "evidence": [
+              "0000000HQGPZP"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000000HQGPZT",
+              "revision": 1
+            },
+            "kind": "ACTION_ITEM",
+            "content": "세션 만료 점검은 서연님이 표본을 모아 확인합니다. 결과 승인 전에는 출시 조건 충족으로 세지 않습니다.",
+            "current": true,
+            "taskStatus": "OPEN",
+            "assignee": null,
+            "due": null,
+            "evidence": [
+              "0000000HQGPZV"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000000HQGPZZ",
+              "revision": 1
+            },
+            "kind": "ACTION_ITEM",
+            "content": "고객 문의 점검은 서연님이 표본을 모아 확인합니다. 결과 승인 전에는 출시 조건 충족으로 세지 않습니다.",
+            "current": true,
+            "taskStatus": "OPEN",
+            "assignee": null,
+            "due": null,
+            "evidence": [
+              "0000000HQGQ00"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000000HQGQ04",
+              "revision": 1
+            },
+            "kind": "ACTION_ITEM",
+            "content": "주문 조회 점검은 서연님이 표본을 모아 확인합니다. 결과 승인 전에는 출시 조건 충족으로 세지 않습니다.",
+            "current": true,
+            "taskStatus": "OPEN",
+            "assignee": null,
+            "due": null,
+            "evidence": [
+              "0000000HQGQ05"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000000HQGQ09",
+              "revision": 1
+            },
+            "kind": "ACTION_ITEM",
+            "content": "결제 검증 점검은 서연님이 표본을 모아 확인합니다. 결과 승인 전에는 출시 조건 충족으로 세지 않습니다.",
+            "current": true,
+            "taskStatus": "OPEN",
+            "assignee": null,
+            "due": null,
+            "evidence": [
+              "0000000HQGQ0A"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000000HQGQ0E",
+              "revision": 1
+            },
+            "kind": "ACTION_ITEM",
+            "content": "출시 판단 점검은 서연님이 표본을 모아 확인합니다. 결과 승인 전에는 출시 조건 충족으로 세지 않습니다.",
+            "current": true,
+            "taskStatus": "OPEN",
+            "assignee": null,
+            "due": null,
+            "evidence": [
+              "0000000HQGQ0F"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000000HQGQ0K",
+              "revision": 1
+            },
+            "kind": "QUESTION",
+            "content": "해외 결제의 환불 지연 허용 시간은 얼마인가요?",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": [
+              "0000000HQGQ0M"
+            ]
+          }
+        ],
+        "relations": [],
+        "evidence": [
+          {
+            "id": "0000000HQGPSR",
+            "noteId": "0000000HQGPSS",
+            "segmentId": "0000000HQGPST",
+            "text": "지원: 첫 출시는 기존 고객 5%로 제한합니다.",
+            "originalProposalRef": {
+              "proposalId": "0000000HQGPSV",
+              "revision": 1
+            }
+          },
+          {
+            "id": "0000000HQGPSX",
+            "noteId": "0000000HQGPSY",
+            "segmentId": "0000000HQGPSZ",
+            "text": "지원: 결제 시간 초과 점검은 서연님이 표본을 모아 확인합니다. 결과 승인 전에는 출시 조건 충족으로 세지 않습니다.",
+            "originalProposalRef": {
+              "proposalId": "0000000HQGPT0",
+              "revision": 1
+            }
+          },
+          {
+            "id": "0000000HQGPT2",
+            "noteId": "0000000HQGPT3",
+            "segmentId": "0000000HQGPT4",
+            "text": "지원: 환불 대기 점검은 서연님이 표본을 모아 확인합니다. 결과 승인 전에는 출시 조건 충족으로 세지 않습니다.",
+            "originalProposalRef": {
+              "proposalId": "0000000HQGPT5",
+              "revision": 1
+            }
+          },
+          {
+            "id": "0000000HQGPT7",
+            "noteId": "0000000HQGPT8",
+            "segmentId": "0000000HQGPT9",
+            "text": "지원: 결제사 응답 점검은 서연님이 표본을 모아 확인합니다. 결과 승인 전에는 출시 조건 충족으로 세지 않습니다.",
+            "originalProposalRef": {
+              "proposalId": "0000000HQGPTA",
+              "revision": 1
+            }
+          },
+          {
+            "id": "0000000HQGPTC",
+            "noteId": "0000000HQGPTD",
+            "segmentId": "0000000HQGPTE",
+            "text": "지원: 중복 청구 점검은 서연님이 표본을 모아 확인합니다. 결과 승인 전에는 출시 조건 충족으로 세지 않습니다.",
+            "originalProposalRef": {
+              "proposalId": "0000000HQGPTF",
+              "revision": 1
+            }
+          },
+          {
+            "id": "0000000HQGPTH",
+            "noteId": "0000000HQGPTJ",
+            "segmentId": "0000000HQGPTK",
+            "text": "지원: 장바구니 복원 점검은 서연님이 표본을 모아 확인합니다. 결과 승인 전에는 출시 조건 충족으로 세지 않습니다.",
+            "originalProposalRef": {
+              "proposalId": "0000000HQGPTM",
+              "revision": 1
+            }
+          },
+          {
+            "id": "0000000HQGPTP",
+            "noteId": "0000000HQGPTQ",
+            "segmentId": "0000000HQGPTR",
+            "text": "지원: 쿠폰 복구 점검은 서연님이 표본을 모아 확인합니다. 결과 승인 전에는 출시 조건 충족으로 세지 않습니다.",
+            "originalProposalRef": {
+              "proposalId": "0000000HQGPTS",
+              "revision": 1
+            }
+          },
+          {
+            "id": "0000000HQGPTV",
+            "noteId": "0000000HQGPTW",
+            "segmentId": "0000000HQGPTX",
+            "text": "지원: 주문 상태 점검은 서연님이 표본을 모아 확인합니다. 결과 승인 전에는 출시 조건 충족으로 세지 않습니다.",
+            "originalProposalRef": {
+              "proposalId": "0000000HQGPTY",
+              "revision": 1
+            }
+          },
+          {
+            "id": "0000000HQGPV0",
+            "noteId": "0000000HQGPV1",
+            "segmentId": "0000000HQGPV2",
+            "text": "지원: 영수증 발행 점검은 서연님이 표본을 모아 확인합니다. 결과 승인 전에는 출시 조건 충족으로 세지 않습니다.",
+            "originalProposalRef": {
+              "proposalId": "0000000HQGPV3",
+              "revision": 1
+            }
+          },
+          {
+            "id": "0000000HQGPV5",
+            "noteId": "0000000HQGPV6",
+            "segmentId": "0000000HQGPV7",
+            "text": "지원: 검색 캐시 점검은 서연님이 표본을 모아 확인합니다. 결과 승인 전에는 출시 조건 충족으로 세지 않습니다.",
+            "originalProposalRef": {
+              "proposalId": "0000000HQGPV8",
+              "revision": 1
+            }
+          },
+          {
+            "id": "0000000HQGPVA",
+            "noteId": "0000000HQGPVB",
+            "segmentId": "0000000HQGPVC",
+            "text": "지원: 재고 예약 점검은 서연님이 표본을 모아 확인합니다. 결과 승인 전에는 출시 조건 충족으로 세지 않습니다.",
+            "originalProposalRef": {
+              "proposalId": "0000000HQGPVD",
+              "revision": 1
+            }
+          },
+          {
+            "id": "0000000HQGPVF",
+            "noteId": "0000000HQGPVG",
+            "segmentId": "0000000HQGPVH",
+            "text": "지원: 재고 해제 점검은 서연님이 표본을 모아 확인합니다. 결과 승인 전에는 출시 조건 충족으로 세지 않습니다.",
+            "originalProposalRef": {
+              "proposalId": "0000000HQGPVJ",
+              "revision": 1
+            }
+          },
+          {
+            "id": "0000000HQGPVM",
+            "noteId": "0000000HQGPVN",
+            "segmentId": "0000000HQGPVP",
+            "text": "지원: 품절 표시 점검은 서연님이 표본을 모아 확인합니다. 결과 승인 전에는 출시 조건 충족으로 세지 않습니다.",
+            "originalProposalRef": {
+              "proposalId": "0000000HQGPVQ",
+              "revision": 1
+            }
+          },
+          {
+            "id": "0000000HQGPVS",
+            "noteId": "0000000HQGPVT",
+            "segmentId": "0000000HQGPVV",
+            "text": "지원: 배송비 계산 점검은 서연님이 표본을 모아 확인합니다. 결과 승인 전에는 출시 조건 충족으로 세지 않습니다.",
+            "originalProposalRef": {
+              "proposalId": "0000000HQGPVW",
+              "revision": 1
+            }
+          },
+          {
+            "id": "0000000HQGPVY",
+            "noteId": "0000000HQGPVZ",
+            "segmentId": "0000000HQGPW0",
+            "text": "지원: 묶음 배송 점검은 서연님이 표본을 모아 확인합니다. 결과 승인 전에는 출시 조건 충족으로 세지 않습니다.",
+            "originalProposalRef": {
+              "proposalId": "0000000HQGPW1",
+              "revision": 1
+            }
+          },
+          {
+            "id": "0000000HQGPW3",
+            "noteId": "0000000HQGPW4",
+            "segmentId": "0000000HQGPW5",
+            "text": "지원: 주소 검증 점검은 서연님이 표본을 모아 확인합니다. 결과 승인 전에는 출시 조건 충족으로 세지 않습니다.",
+            "originalProposalRef": {
+              "proposalId": "0000000HQGPW6",
+              "revision": 1
+            }
+          },
+          {
+            "id": "0000000HQGPW8",
+            "noteId": "0000000HQGPW9",
+            "segmentId": "0000000HQGPWA",
+            "text": "지원: 배송 추적 점검은 서연님이 표본을 모아 확인합니다. 결과 승인 전에는 출시 조건 충족으로 세지 않습니다.",
+            "originalProposalRef": {
+              "proposalId": "0000000HQGPWB",
+              "revision": 1
+            }
+          },
+          {
+            "id": "0000000HQGPWD",
+            "noteId": "0000000HQGPWE",
+            "segmentId": "0000000HQGPWF",
+            "text": "지원: 교환 접수 점검은 서연님이 표본을 모아 확인합니다. 결과 승인 전에는 출시 조건 충족으로 세지 않습니다.",
+            "originalProposalRef": {
+              "proposalId": "0000000HQGPWG",
+              "revision": 1
+            }
+          },
+          {
+            "id": "0000000HQGPWJ",
+            "noteId": "0000000HQGPWK",
+            "segmentId": "0000000HQGPWM",
+            "text": "지원: 반품 접수 점검은 서연님이 표본을 모아 확인합니다. 결과 승인 전에는 출시 조건 충족으로 세지 않습니다.",
+            "originalProposalRef": {
+              "proposalId": "0000000HQGPWN",
+              "revision": 1
+            }
+          },
+          {
+            "id": "0000000HQGPWQ",
+            "noteId": "0000000HQGPWR",
+            "segmentId": "0000000HQGPWS",
+            "text": "지원: 부분 취소 점검은 서연님이 표본을 모아 확인합니다. 결과 승인 전에는 출시 조건 충족으로 세지 않습니다.",
+            "originalProposalRef": {
+              "proposalId": "0000000HQGPWT",
+              "revision": 1
+            }
+          },
+          {
+            "id": "0000000HQGPWW",
+            "noteId": "0000000HQGPWX",
+            "segmentId": "0000000HQGPWY",
+            "text": "지원: 분할 결제 점검은 서연님이 표본을 모아 확인합니다. 결과 승인 전에는 출시 조건 충족으로 세지 않습니다.",
+            "originalProposalRef": {
+              "proposalId": "0000000HQGPWZ",
+              "revision": 1
+            }
+          },
+          {
+            "id": "0000000HQGPX1",
+            "noteId": "0000000HQGPX2",
+            "segmentId": "0000000HQGPX3",
+            "text": "지원: 포인트 복원 점검은 서연님이 표본을 모아 확인합니다. 결과 승인 전에는 출시 조건 충족으로 세지 않습니다.",
+            "originalProposalRef": {
+              "proposalId": "0000000HQGPX4",
+              "revision": 1
+            }
+          },
+          {
+            "id": "0000000HQGPX6",
+            "noteId": "0000000HQGPX7",
+            "segmentId": "0000000HQGPX8",
+            "text": "지원: 중복 청구가 한 건이라도 확인되면 확대를 중단합니다.",
+            "originalProposalRef": {
+              "proposalId": "0000000HQGPX9",
+              "revision": 1
+            }
+          },
+          {
+            "id": "0000000HQGPXB",
+            "noteId": "0000000HQGPXC",
+            "segmentId": "0000000HQGPXD",
+            "text": "지원: 세금계산서 점검은 서연님이 표본을 모아 확인합니다. 결과 승인 전에는 출시 조건 충족으로 세지 않습니다.",
+            "originalProposalRef": {
+              "proposalId": "0000000HQGPXE",
+              "revision": 1
+            }
+          },
+          {
+            "id": "0000000HQGPXG",
+            "noteId": "0000000HQGPXH",
+            "segmentId": "0000000HQGPXJ",
+            "text": "지원: 고객 알림 점검은 서연님이 표본을 모아 확인합니다. 결과 승인 전에는 출시 조건 충족으로 세지 않습니다.",
+            "originalProposalRef": {
+              "proposalId": "0000000HQGPXK",
+              "revision": 1
+            }
+          },
+          {
+            "id": "0000000HQGPXN",
+            "noteId": "0000000HQGPXP",
+            "segmentId": "0000000HQGPXQ",
+            "text": "지원: 관리자 권한 점검은 서연님이 표본을 모아 확인합니다. 결과 승인 전에는 출시 조건 충족으로 세지 않습니다.",
+            "originalProposalRef": {
+              "proposalId": "0000000HQGPXR",
+              "revision": 1
+            }
+          },
+          {
+            "id": "0000000HQGPXT",
+            "noteId": "0000000HQGPXV",
+            "segmentId": "0000000HQGPXW",
+            "text": "지원: 접근 감사 점검은 서연님이 표본을 모아 확인합니다. 결과 승인 전에는 출시 조건 충족으로 세지 않습니다.",
+            "originalProposalRef": {
+              "proposalId": "0000000HQGPXX",
+              "revision": 1
+            }
+          },
+          {
+            "id": "0000000HQGPXZ",
+            "noteId": "0000000HQGPY0",
+            "segmentId": "0000000HQGPY1",
+            "text": "지원: 오류 분류 점검은 서연님이 표본을 모아 확인합니다. 결과 승인 전에는 출시 조건 충족으로 세지 않습니다.",
+            "originalProposalRef": {
+              "proposalId": "0000000HQGPY2",
+              "revision": 1
+            }
+          },
+          {
+            "id": "0000000HQGPY4",
+            "noteId": "0000000HQGPY5",
+            "segmentId": "0000000HQGPY6",
+            "text": "지원: 대기열 상한 점검은 서연님이 표본을 모아 확인합니다. 결과 승인 전에는 출시 조건 충족으로 세지 않습니다.",
+            "originalProposalRef": {
+              "proposalId": "0000000HQGPY7",
+              "revision": 1
+            }
+          },
+          {
+            "id": "0000000HQGPY9",
+            "noteId": "0000000HQGPYA",
+            "segmentId": "0000000HQGPYB",
+            "text": "지원: 배포 승인 점검은 서연님이 표본을 모아 확인합니다. 결과 승인 전에는 출시 조건 충족으로 세지 않습니다.",
+            "originalProposalRef": {
+              "proposalId": "0000000HQGPYC",
+              "revision": 1
+            }
+          },
+          {
+            "id": "0000000HQGPYE",
+            "noteId": "0000000HQGPYF",
+            "segmentId": "0000000HQGPYG",
+            "text": "지원: 설정 복원 점검은 서연님이 표본을 모아 확인합니다. 결과 승인 전에는 출시 조건 충족으로 세지 않습니다.",
+            "originalProposalRef": {
+              "proposalId": "0000000HQGPYH",
+              "revision": 1
+            }
+          },
+          {
+            "id": "0000000HQGPYK",
+            "noteId": "0000000HQGPYM",
+            "segmentId": "0000000HQGPYN",
+            "text": "지원: 장애 알림 점검은 서연님이 표본을 모아 확인합니다. 결과 승인 전에는 출시 조건 충족으로 세지 않습니다.",
+            "originalProposalRef": {
+              "proposalId": "0000000HQGPYP",
+              "revision": 1
+            }
+          },
+          {
+            "id": "0000000HQGPYR",
+            "noteId": "0000000HQGPYS",
+            "segmentId": "0000000HQGPYT",
+            "text": "지원: 복구 훈련 점검은 서연님이 표본을 모아 확인합니다. 결과 승인 전에는 출시 조건 충족으로 세지 않습니다.",
+            "originalProposalRef": {
+              "proposalId": "0000000HQGPYV",
+              "revision": 1
+            }
+          },
+          {
+            "id": "0000000HQGPYX",
+            "noteId": "0000000HQGPYY",
+            "segmentId": "0000000HQGPYZ",
+            "text": "지원: 백업 검증 점검은 서연님이 표본을 모아 확인합니다. 결과 승인 전에는 출시 조건 충족으로 세지 않습니다.",
+            "originalProposalRef": {
+              "proposalId": "0000000HQGPZ0",
+              "revision": 1
+            }
+          },
+          {
+            "id": "0000000HQGPZ2",
+            "noteId": "0000000HQGPZ3",
+            "segmentId": "0000000HQGPZ4",
+            "text": "지원: 데이터 보존 점검은 서연님이 표본을 모아 확인합니다. 결과 승인 전에는 출시 조건 충족으로 세지 않습니다.",
+            "originalProposalRef": {
+              "proposalId": "0000000HQGPZ5",
+              "revision": 1
+            }
+          },
+          {
+            "id": "0000000HQGPZ7",
+            "noteId": "0000000HQGPZ8",
+            "segmentId": "0000000HQGPZ9",
+            "text": "지원: 지역 시간 점검은 서연님이 표본을 모아 확인합니다. 결과 승인 전에는 출시 조건 충족으로 세지 않습니다.",
+            "originalProposalRef": {
+              "proposalId": "0000000HQGPZA",
+              "revision": 1
+            }
+          },
+          {
+            "id": "0000000HQGPZC",
+            "noteId": "0000000HQGPZD",
+            "segmentId": "0000000HQGPZE",
+            "text": "지원: 언어 표시 점검은 서연님이 표본을 모아 확인합니다. 결과 승인 전에는 출시 조건 충족으로 세지 않습니다.",
+            "originalProposalRef": {
+              "proposalId": "0000000HQGPZF",
+              "revision": 1
+            }
+          },
+          {
+            "id": "0000000HQGPZH",
+            "noteId": "0000000HQGPZJ",
+            "segmentId": "0000000HQGPZK",
+            "text": "지원: 모바일 접근성 점검은 서연님이 표본을 모아 확인합니다. 결과 승인 전에는 출시 조건 충족으로 세지 않습니다.",
+            "originalProposalRef": {
+              "proposalId": "0000000HQGPZM",
+              "revision": 1
+            }
+          },
+          {
+            "id": "0000000HQGPZP",
+            "noteId": "0000000HQGPZQ",
+            "segmentId": "0000000HQGPZR",
+            "text": "지원: 연결 재수립 점검은 서연님이 표본을 모아 확인합니다. 결과 승인 전에는 출시 조건 충족으로 세지 않습니다.",
+            "originalProposalRef": {
+              "proposalId": "0000000HQGPZS",
+              "revision": 1
+            }
+          },
+          {
+            "id": "0000000HQGPZV",
+            "noteId": "0000000HQGPZW",
+            "segmentId": "0000000HQGPZX",
+            "text": "지원: 세션 만료 점검은 서연님이 표본을 모아 확인합니다. 결과 승인 전에는 출시 조건 충족으로 세지 않습니다.",
+            "originalProposalRef": {
+              "proposalId": "0000000HQGPZY",
+              "revision": 1
+            }
+          },
+          {
+            "id": "0000000HQGQ00",
+            "noteId": "0000000HQGQ01",
+            "segmentId": "0000000HQGQ02",
+            "text": "지원: 고객 문의 점검은 서연님이 표본을 모아 확인합니다. 결과 승인 전에는 출시 조건 충족으로 세지 않습니다.",
+            "originalProposalRef": {
+              "proposalId": "0000000HQGQ03",
+              "revision": 1
+            }
+          },
+          {
+            "id": "0000000HQGQ05",
+            "noteId": "0000000HQGQ06",
+            "segmentId": "0000000HQGQ07",
+            "text": "지원: 주문 조회 점검은 서연님이 표본을 모아 확인합니다. 결과 승인 전에는 출시 조건 충족으로 세지 않습니다.",
+            "originalProposalRef": {
+              "proposalId": "0000000HQGQ08",
+              "revision": 1
+            }
+          },
+          {
+            "id": "0000000HQGQ0A",
+            "noteId": "0000000HQGQ0B",
+            "segmentId": "0000000HQGQ0C",
+            "text": "지원: 결제 검증 점검은 서연님이 표본을 모아 확인합니다. 결과 승인 전에는 출시 조건 충족으로 세지 않습니다.",
+            "originalProposalRef": {
+              "proposalId": "0000000HQGQ0D",
+              "revision": 1
+            }
+          },
+          {
+            "id": "0000000HQGQ0F",
+            "noteId": "0000000HQGQ0G",
+            "segmentId": "0000000HQGQ0H",
+            "text": "지원: 출시 판단 점검은 서연님이 표본을 모아 확인합니다. 결과 승인 전에는 출시 조건 충족으로 세지 않습니다.",
+            "originalProposalRef": {
+              "proposalId": "0000000HQGQ0J",
+              "revision": 1
+            }
+          },
+          {
+            "id": "0000000HQGQ0M",
+            "noteId": "0000000HQGQ0N",
+            "segmentId": "0000000HQGQ0P",
+            "text": "지원: 해외 결제의 환불 지연 허용 시간은 얼마인가요?",
+            "originalProposalRef": {
+              "proposalId": "0000000HQGQ0Q",
+              "revision": 1
+            }
+          }
+        ]
+      }
+    }
+  }
+}

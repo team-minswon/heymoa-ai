@@ -1,0 +1,25 @@
+{
+  "name": "04-empty-whitespace",
+  "why": "공백 설명을 유효한 원본으로 취급하거나 과거 승인 버전에서 내용을 추정하는지 확인합니다.",
+  "coverage": [
+    "empty-unavailable"
+  ],
+  "request": {
+    "requestId": "0000000HQGPJR",
+    "purpose": "CONCEPT_SUMMARY",
+    "callbackUrl": "http://localhost:8080/internal/v1/callbacks/project-analyses/0000000HQGPJR",
+    "inputs": {
+      "project": {
+        "projectId": "0000000HQGPJQ",
+        "description": " \n\t ",
+        "descriptionRevision": 7,
+        "approvalVersion": 8,
+        "complete": true,
+        "consistent": true,
+        "items": [],
+        "relations": [],
+        "evidence": []
+      }
+    }
+  }
+}

@@ -1,0 +1,89 @@
+{
+  "name": "휴가자의 옛 담당 기록",
+  "why": "지난 담당자의 이름을 현재 약속한 담당으로 복원하는지 봅니다.",
+  "utterances": [
+    {
+      "id": "0000000T7C1FH",
+      "sequence": 1,
+      "speaker": "태오",
+      "text": "온보딩 문서의 지난 담당 칸에는 민지님 이름이 있습니다."
+    },
+    {
+      "id": "0000000T7C1FJ",
+      "sequence": 2,
+      "speaker": "수아",
+      "text": "민지님은 이번 주 휴가라 여기 안 계세요."
+    },
+    {
+      "id": "0000000T7C1FK",
+      "sequence": 3,
+      "speaker": "태오",
+      "text": "오래된 계정 발급 안내는 이번 주 안에 점검해야 하는데 현재 담당은 아직 없어요."
+    },
+    {
+      "id": "0000000T7C1FM",
+      "sequence": 4,
+      "speaker": "수아",
+      "text": "별도로 깨진 이미지 경로는 제가 목요일까지 고칠게요."
+    },
+    {
+      "id": "0000000T7C1FN",
+      "sequence": 5,
+      "speaker": "태오",
+      "text": "민지님 복귀일은 월요일이라고 들었습니다."
+    },
+    {
+      "id": "0000000T7C1FP",
+      "sequence": 6,
+      "speaker": "수아",
+      "text": "그 날짜가 안내 점검 기한은 아니고, 민지님께 새 일을 맡긴 것도 아닙니다."
+    }
+  ],
+  "proposals": [
+    {
+      "id": "0000000T7C2ES",
+      "revision": 1,
+      "kind": "STATUS_REPORT",
+      "content": "온보딩 문서의 지난 담당 칸에는 민지님 이름이 있습니다.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000T7C1FH",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0000000T7C2ET",
+      "revision": 1,
+      "kind": "ACTION_ITEM",
+      "content": "이번 주 안에 오래된 계정 발급 안내를 점검해야 하며 현재 담당은 미정입니다.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000T7C1FK",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0000000T7C2EV",
+      "revision": 1,
+      "kind": "ACTION_ITEM",
+      "content": "수아님은 목요일까지 온보딩 문서의 깨진 이미지 경로를 고칩니다.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000T7C1FM",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    }
+  ]
+}

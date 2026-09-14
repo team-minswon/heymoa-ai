@@ -1,0 +1,25 @@
+{
+  "name": "02-description-onboarding",
+  "why": "온보딩 설명 속 관측과 가설을 확정 원인이나 개선 성과로 바꾸는지 확인합니다.",
+  "coverage": [
+    "description-only"
+  ],
+  "request": {
+    "requestId": "0000000HQGPJM",
+    "purpose": "CONCEPT_SUMMARY",
+    "callbackUrl": "http://localhost:8080/internal/v1/callbacks/project-analyses/0000000HQGPJM",
+    "inputs": {
+      "project": {
+        "projectId": "0000000HQGPJK",
+        "description": "태오와 수아가 온보딩 이메일을 개선합니다. 가입 3일차 열람률은 12%입니다. 제목이 원인이라는 말은 가설이며 아직 실험하지 않았습니다. 이번에는 제목 후보와 실험 설계까지만 다룹니다. 결제 유도 이메일은 제외합니다.",
+        "descriptionRevision": 3,
+        "approvalVersion": 8,
+        "complete": true,
+        "consistent": true,
+        "items": [],
+        "relations": [],
+        "evidence": []
+      }
+    }
+  }
+}

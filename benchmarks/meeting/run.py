@@ -1,0 +1,77 @@
+"""회의 하나를 제품의 영역 생성(`MeetingGeneration`)으로 돌립니다.
+
+**제품 use case 를 그대로 부릅니다.** 관계 → 담당·기한 → 프로젝트 대비 → 평가 → 클러스터 → 요약의 순서와
+선별은 제품이 갖고, 정책 값을 꽂는 조립도 제품 container 와 같은 `MeetingGeneration.from_policy` 입니다. 바깥과 닿는
+둘만 갈아끼웁니다 — 준비 확인은 DB 의 진행 기록을 읽는 일이라 늘 준비됨이고, 프로젝트 대비의 도착 항목은
+서버 승인 지식이라 비어 그 호출을 건너뜁니다. 회의 → 프로젝트 관계는 따로 재는 자리입니다.
+"""
+
+from benchmarks.meeting.cases import MeetingCase
+from heymoa.application.dto.meeting_analysis.input import MeetingInput
+from heymoa.application.dto.meeting_analysis.job import MeetingAnalysisJob
+from heymoa.application.dto.meeting_analysis.project_relation import ProjectRelationInput
+from heymoa.application.dto.meeting_analysis.result import (
+    AnalysisRegion,
+    RegionFailure,
+    RegionResult,
+    RegionSuccess,
+)
+from heymoa.application.dto.project_knowledge import KnowledgeReader
+from heymoa.application.identifiers.tsid import Tsid
+from heymoa.application.policies.callback import CallbackTarget
+from heymoa.application.services.meeting_generation import MeetingGeneration
+from heymoa.infrastructure.agent.analysis.meeting import LangChainMeetingGenerator
+from heymoa.infrastructure.llm.prompts import PromptSource
+from heymoa.infrastructure.llm.registry import ModelRegistry
+from heymoa.infrastructure.policies.loading import Policies
+
+__all__ = ["RegionOutcome", "analyze_meeting"]
+
+type RegionOutcome = RegionSuccess[RegionResult] | RegionFailure
+
+_RUN_ID = Tsid(9)
+"""모델 요청 본문에 실리지 않는 값이라 고정합니다. 케이스끼리 같아도 카세트 키가 갈리지 않습니다."""
+
+
+class _AlwaysReady:
+    async def find_failure(self, inputs: MeetingInput) -> RegionFailure | None:
+        return None
+
+
+class _NoProjectTargets:
+    async def collect_targets(
+        self, reader: KnowledgeReader, inputs: MeetingInput
+    ) -> ProjectRelationInput:
+        return ProjectRelationInput(inputs, (), (), ())
+
+
+async def analyze_meeting(
+    case: MeetingCase,
+    regions: frozenset[AnalysisRegion],
+    *,
+    policies: Policies,
+    models: ModelRegistry,
+    prompts: PromptSource,
+) -> tuple[tuple[AnalysisRegion, RegionOutcome], ...]:
+    """요청한 영역을 제품 순서로 한 번씩 돌립니다. 영역 실패는 예외가 아니라 결과로 돌아옵니다.
+
+    Args:
+        regions: 요약을 요청하면 관계도 같이 요청해야 합니다. 제품 접수 규칙과 같습니다.
+    """
+    policy = policies.meeting_analysis
+    generation = MeetingGeneration.from_policy(
+        _AlwaysReady(),
+        LangChainMeetingGenerator(policy, models, prompts),
+        policy,
+        projects=_NoProjectTargets(),
+    )
+    job = MeetingAnalysisJob(
+        request_id=_RUN_ID,
+        run_id=_RUN_ID,
+        inputs=case.inputs,
+        input_version="benchmark",
+        requested=regions,
+        callback=CallbackTarget("http://server.benchmark", None),
+        reader=KnowledgeReader(Tsid(1), Tsid(1)),
+    )
+    return tuple([outcome async for outcome in generation.generate(job)])

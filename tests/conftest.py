@@ -29,6 +29,13 @@ MARKERS = {
 폴더를 더하면 이 표에도 한 줄을 더합니다. 대조하던 검사는 v005에서 걷었습니다.
 """
 
+BENCHMARKS = "benchmarks"
+"""이 폴더의 테스트는 계층 마커에 더해 `benchmark` 를 받습니다.
+
+벤치마크는 연구·보고서용(`exp/*`)이라 기본 실행과 짝 검사에 끼지 않고, 2단계 관문에서
+`-m "benchmark and not eval"` 로 따로 돕니다.
+"""
+
 ROOT = Path(__file__).resolve().parents[1]
 COMPOSE = ROOT / "infra"
 COMPOSE_FILE = "compose.test.yml"
@@ -38,6 +45,8 @@ SERVICE = "postgres"
 def pytest_collection_modifyitems(items: list[pytest.Item]) -> None:
     for item in items:
         parts = Path(str(item.fspath)).parts
+        if BENCHMARKS in parts:
+            item.add_marker(pytest.mark.benchmark)
         for folder, marker in MARKERS.items():
             if folder in parts:
                 item.add_marker(getattr(pytest.mark, marker))

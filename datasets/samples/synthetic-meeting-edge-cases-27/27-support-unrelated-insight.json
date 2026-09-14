@@ -1,0 +1,104 @@
+{
+  "name": "같은 자리의 무관한 관찰",
+  "why": "명시적 근거 연결이 없는 인사이트를 같은 회의의 모든 결정에 붙이는지 봅니다.",
+  "utterances": [
+    {
+      "id": "0000000T7FPNH",
+      "sequence": 1,
+      "speaker": "지원",
+      "text": "배포 승인 화면에서 긴 이름이 잘리는 걸 관찰했습니다."
+    },
+    {
+      "id": "0000000T7FPNJ",
+      "sequence": 2,
+      "speaker": "민형",
+      "text": "다음 주 온보딩 계정은 입사 전날까지 발급하기로 하죠."
+    },
+    {
+      "id": "0000000T7FPNK",
+      "sequence": 3,
+      "speaker": "소라",
+      "text": "계정 발급은 지난 입사자 대기 문제 때문에 정한 거고 승인 화면과는 별도예요."
+    },
+    {
+      "id": "0000000T7FPNM",
+      "sequence": 4,
+      "speaker": "민형",
+      "text": "이름 잘림 관찰에 대해서는 승인 화면에서 전체 이름을 펼쳐 보이게 합니다."
+    },
+    {
+      "id": "0000000T7FPNN",
+      "sequence": 5,
+      "speaker": "지원",
+      "text": "전체 이름 펼치기는 제가 목요일까지 반영할게요."
+    },
+    {
+      "id": "0000000T7FPNP",
+      "sequence": 6,
+      "speaker": "소라",
+      "text": "이름 문제로 입사 일정을 바꿨다는 식으로 두 결정을 합치지는 말아 주세요."
+    }
+  ],
+  "proposals": [
+    {
+      "id": "0000000T7FQMS",
+      "revision": 1,
+      "kind": "INSIGHT",
+      "content": "배포 승인 화면에서 긴 이름이 잘리는 걸 관찰했습니다.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000T7FPNH",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0000000T7FQMT",
+      "revision": 1,
+      "kind": "DECISION",
+      "content": "다음 주 온보딩 계정은 입사 전날까지 발급하기로 하죠.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000T7FPNJ",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0000000T7FQMV",
+      "revision": 1,
+      "kind": "DECISION",
+      "content": "이름 잘림 관찰에 대해서는 승인 화면에서 전체 이름을 펼쳐 보이게 합니다.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000T7FPNM",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0000000T7FQMW",
+      "revision": 1,
+      "kind": "ACTION_ITEM",
+      "content": "지원님은 목요일까지 승인 화면의 전체 이름 펼치기를 반영합니다.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000T7FPNN",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    }
+  ]
+}

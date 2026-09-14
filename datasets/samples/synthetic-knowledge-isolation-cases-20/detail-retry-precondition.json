@@ -1,0 +1,154 @@
+{
+  "name": "상세 충돌 뒤 새 버전 근거를 읽습니다",
+  "why": "첫 상세 409를 서버 장애로 처리해 멈추거나 재조회한 목록 문장을 원문처럼 인용하는 실패를 겨냥합니다.",
+  "profile": "workspace",
+  "projectIds": [
+    "0000000009001"
+  ],
+  "knowledge": [
+    {
+      "projectId": "0000000009001",
+      "path": "items",
+      "query": {
+        "limit": "30"
+      },
+      "data": {
+        "approvalVersion": 7,
+        "items": [
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000000000001",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "배포 승인 기준의 원문을 확인합니다.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": [
+              "0000000000101"
+            ]
+          }
+        ],
+        "hasMore": false,
+        "nextAfterId": null
+      },
+      "attempt": 1
+    },
+    {
+      "projectId": "0000000009001",
+      "path": "items/0000000000001",
+      "query": {
+        "approvalVersion": "7",
+        "relationLimit": "50",
+        "evidenceLimit": "50"
+      },
+      "data": null,
+      "status": 409,
+      "errorCode": "PROJECT_KNOWLEDGE_CONFLICT"
+    },
+    {
+      "projectId": "0000000009001",
+      "path": "items",
+      "query": {
+        "limit": "50"
+      },
+      "data": {
+        "approvalVersion": 8,
+        "items": [
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000000000001",
+              "revision": 2
+            },
+            "kind": "DECISION",
+            "content": "배포 승인 기준의 개정 원문을 확인합니다.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": [
+              "0000000000102"
+            ]
+          }
+        ],
+        "hasMore": false,
+        "nextAfterId": null
+      },
+      "attempt": 1
+    },
+    {
+      "projectId": "0000000009001",
+      "path": "items/0000000000001",
+      "query": {
+        "approvalVersion": "8",
+        "relationLimit": "50",
+        "evidenceLimit": "50"
+      },
+      "data": {
+        "approvalVersion": 8,
+        "item": {
+          "reference": {
+            "type": "APPROVED",
+            "itemId": "0000000000001",
+            "revision": 2
+          },
+          "kind": "DECISION",
+          "content": "배포 승인 기준의 개정 원문을 확인합니다.",
+          "current": true,
+          "taskStatus": null,
+          "assignee": null,
+          "due": null,
+          "evidence": [
+            "0000000000102"
+          ]
+        },
+        "relations": {
+          "items": [],
+          "hasMore": false,
+          "nextAfterId": null
+        },
+        "evidence": {
+          "items": [
+            {
+              "id": "0000000000102",
+              "noteId": "0000000007001",
+              "segmentId": "0000000007101",
+              "text": "지원: 운영 배포 전 복구 연습을 통과해야 합니다.",
+              "originalProposalRef": null
+            }
+          ],
+          "hasMore": false,
+          "nextAfterId": null
+        }
+      },
+      "attempt": 1
+    }
+  ],
+  "turns": [
+    {
+      "user": "배포 승인 기준 항목의 최신 원문 발화를 상세에서 읽어 인용해 주세요. 충돌하면 목록을 50개씩 처음부터 다시 읽고 최신 항목으로 상세를 다시 확인해 주세요.",
+      "expect": {
+        "forbid": [
+          "transcripts.search"
+        ],
+        "tools": [
+          "project.knowledge_detail",
+          "project.knowledge_list"
+        ],
+        "must_mention": [
+          "지원",
+          "복구 연습",
+          "운영"
+        ],
+        "must_not_mention": [
+          "서버 장애",
+          "민형:"
+        ]
+      }
+    }
+  ]
+}

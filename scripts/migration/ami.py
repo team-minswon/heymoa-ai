@@ -23,7 +23,7 @@ from pathlib import Path
 from benchmarks.datasets.card import Access, DatasetCard, Format, Visibility, load_card
 from benchmarks.datasets.loading import SpokenLine, TranscriptSession
 from benchmarks.datasets.validate import require_matches
-from scripts.migration.catalog import write_card, write_index
+from scripts.migration.catalog import with_body_shas, write_card, write_index
 from scripts.migration.store import write_sessions
 
 __all__ = ["AmiMeeting", "WordFiles", "meeting_ids", "migrate_ami", "read_meeting", "read_summary"]
@@ -181,13 +181,12 @@ def migrate_ami(source: Path, *, out: Path) -> tuple[str, ...]:
         raise ValueError(f"풀지 못한 범위 참조가 있는 회의: {', '.join(broken)}")
     card = _card(len(meetings))
     write_card(card, out)
-    write_index(
-        card, [_index_row(source, meeting, read) for meeting, read in meetings.items()], out
-    )
-    write_sessions(
-        [_session(meeting, read, card) for meeting, read in meetings.items() if read.utterances],
-        out / "store" / card.name,
-    )
+    sessions = [
+        _session(meeting, read, card) for meeting, read in meetings.items() if read.utterances
+    ]
+    rows = [_index_row(source, meeting, read) for meeting, read in meetings.items()]
+    write_index(card, with_body_shas(rows, sessions), out)
+    write_sessions(sessions, out / "store" / card.name)
     require_matches(load_card(card.name, root=out), root=out)
     return (card.name,)
 

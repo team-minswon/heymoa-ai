@@ -1,0 +1,60 @@
+{
+  "dataset": "synthetic-live-meetings-22",
+  "meeting_type": "team_meeting",
+  "participants": [
+    "민형",
+    "지원"
+  ],
+  "session_id": "syn-live-03-amend-deliverable",
+  "speaker_state": "NAMED",
+  "utterances": [
+    {
+      "finalized_after_ms": 4000,
+      "sequence": 1,
+      "speaker": "민형",
+      "text": "롤백 문서 작업 범위를 먼저 들을게요."
+    },
+    {
+      "finalized_after_ms": 8000,
+      "sequence": 2,
+      "speaker": "지원",
+      "text": "제가 스테이징 롤백 절차서를 9월 18일까지 쓰겠습니다."
+    },
+    {
+      "finalized_after_ms": 12000,
+      "sequence": 3,
+      "speaker": "민형",
+      "text": "운영 절차서는 이번 작업 범위 밖입니다."
+    },
+    {
+      "finalized_after_ms": 16000,
+      "sequence": 4,
+      "speaker": "지원",
+      "text": "운영 화면은 참고로만 띄웠습니다."
+    },
+    {
+      "finalized_after_ms": 20000,
+      "sequence": 5,
+      "speaker": "민형",
+      "text": "부록이 필요한지 확인하죠."
+    },
+    {
+      "finalized_after_ms": 24000,
+      "sequence": 6,
+      "speaker": "지원",
+      "text": "기존 절차서 틀은 준비돼 있습니다."
+    },
+    {
+      "finalized_after_ms": 28000,
+      "sequence": 7,
+      "speaker": "지원",
+      "text": "아까 맡은 스테이징 롤백 절차서에 복구 확인 체크리스트도 부록으로 넣겠습니다. 원래 본문과 9월 18일 기한은 그대로입니다."
+    },
+    {
+      "finalized_after_ms": 32000,
+      "sequence": 8,
+      "speaker": "민형",
+      "text": "별도 문서 요청은 없습니다."
+    }
+  ]
+}

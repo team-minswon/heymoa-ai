@@ -9,29 +9,17 @@
 안건 소속이 붙고, 버린 관계가 낸 관계의 절반을 넘지 않습니다.
 """
 
-import json
-from datetime import date
 from pathlib import Path
 
 import pytest
 
-from heymoa.application.dto.meeting_analysis.input import (
-    AppliedRange,
-    MeetingInput,
-    MeetingProposal,
-    MeetingSpeaker,
-    MeetingUtterance,
-    OriginalCitation,
-    ProposalReference,
-    SourceRead,
-)
+from benchmarks.meeting.cases import read_meeting_input
+from heymoa.application.dto.meeting_analysis.input import MeetingInput
 from heymoa.application.dto.meeting_analysis.result import AnalysisRegion, RelationDrafts
-from heymoa.application.identifiers.tsid import Tsid, parse_tsid
+from heymoa.application.identifiers.tsid import Tsid
 from heymoa.application.services.meeting_references import RelationScreening, screen_relations
-from heymoa.domain.value_objects.change import CitationRole
-from heymoa.domain.value_objects.live_dispatch import ApplyStatus
 from heymoa.domain.value_objects.meeting_relation import MeetingRelationKind
-from heymoa.domain.value_objects.proposal import CloseReason, ProposalKind, ProposalStatus
+from heymoa.domain.value_objects.proposal import ProposalKind
 from heymoa.infrastructure.agent.analysis.meeting import LangChainMeetingGenerator
 from tests.evaluation.execution import Once
 
@@ -42,60 +30,6 @@ IDS = tuple(path.stem for path in CASES)
 pytestmark = pytest.mark.parametrize("path", CASES, ids=IDS)
 
 
-def load_input(path: Path) -> MeetingInput:
-    raw = json.loads(path.read_text(encoding="utf-8"))
-    # 굳힌 전사에 발화 시각이 없어 순번으로 채웁니다. 관계 판정은 시각을 읽지 않습니다.
-    utterances = tuple(
-        MeetingUtterance(
-            parse_tsid(u["id"]), u["sequence"], u["text"], u["speaker"], u["sequence"] * 1000
-        )
-        for u in raw["utterances"]
-    )
-    speakers = tuple(
-        MeetingSpeaker(s, s) for s in dict.fromkeys(u["speaker"] for u in raw["utterances"])
-    )
-    revisions = {p["id"]: p["revision"] for p in raw["proposals"]}
-    proposals = tuple(
-        MeetingProposal(
-            reference=ProposalReference(parse_tsid(p["id"]), p["revision"]),
-            kind=ProposalKind(p["kind"]),
-            content=p["content"],
-            status=ProposalStatus(p["status"]),
-            close_reason=CloseReason(p["closeReason"]) if p["closeReason"] else None,
-            citations=tuple(
-                OriginalCitation(parse_tsid(c["segmentId"]), CitationRole(c["role"]))
-                for c in p["citations"]
-            ),
-            resolves=ProposalReference(parse_tsid(p["resolves"]), revisions[p["resolves"]])
-            if p["resolves"]
-            else None,
-        )
-        for p in raw["proposals"]
-    )
-    last = utterances[-1].sequence
-    return MeetingInput(
-        note_id=Tsid(1),
-        project_id=Tsid(2),
-        read=SourceRead(
-            1,
-            1,
-            last,
-            True,
-            True,
-            True,
-            True,
-            (AppliedRange(Tsid(3), 1, last, ApplyStatus.APPLIED),),
-        ),
-        proposals=proposals,
-        utterances=utterances,
-        speakers=speakers,
-        analysis_date=date(2026, 9, 11),
-        approval_version=0,
-        participants=(),
-        agendas=(),
-    )
-
-
 @pytest.fixture(scope="session")
 def screen_once() -> Once[str, RelationScreening]:
     return Once()
@@ -104,7 +38,7 @@ def screen_once() -> Once[str, RelationScreening]:
 async def _screened(
     path: Path, generator: LangChainMeetingGenerator, once: Once[str, RelationScreening]
 ) -> tuple[MeetingInput, RelationScreening]:
-    inputs = load_input(path)
+    inputs = read_meeting_input(path)
 
     async def run() -> RelationScreening:
         drafts = await generator.generate_region(inputs, AnalysisRegion.RELATIONS, Tsid(9))

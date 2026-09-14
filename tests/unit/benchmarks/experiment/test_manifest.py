@@ -4,13 +4,18 @@ from pathlib import Path
 
 import yaml
 
-from benchmarks.experiment.definition import Experiment
-from benchmarks.experiment.manifest import ExperimentRecord, policy_hash, prompt_hashes
+from benchmarks.experiment.definition import Condition, Experiment
+from benchmarks.experiment.manifest import (
+    ExperimentRecord,
+    policy_hash,
+    prompt_hashes,
+    prompt_sources,
+)
 from benchmarks.experiment.recording import ExperimentFolder, folder_name, next_sequence
 from heymoa.infrastructure.policies.loading import load_policies
 from tests.paths import ROOT
 
-EXAMPLE = ROOT / "benchmarks" / "experiment" / "examples" / "analysis-prompt.yaml"
+EXAMPLE = ROOT / "benchmarks" / "experiment" / "examples" / "live-prompt.yaml"
 EXPERIMENT = Experiment.model_validate(yaml.safe_load(EXAMPLE.read_text(encoding="utf-8")))
 
 
@@ -71,10 +76,21 @@ def test_프롬프트를_키마다_따로_센다() -> None:
     assert len(hashes) == len(load_policies().prompt_fallbacks)
 
 
-def test_디렉터리_이름에_날짜와_자리가_있다() -> None:
-    assert (
-        folder_name(EXPERIMENT, 1, date(2026, 9, 10)) == "e001-analysis-prompt-2026-09-10-analysis"
+def test_프롬프트_원천은_파일과_인라인과_정책_기본값을_가른다() -> None:
+    condition = Condition(
+        name="candidate",
+        overrides={"prompt_fallbacks.b": "인라인 지시"},
+        prompts={"a": "prompts/a.md"},
     )
+    assert prompt_sources(condition, ("a", "b", "c")) == {
+        "a": "file:prompts/a.md",
+        "b": "inline",
+        "c": "policy",
+    }
+
+
+def test_디렉터리_이름에_날짜와_자리가_있다() -> None:
+    assert folder_name(EXPERIMENT, 1, date(2026, 9, 10)) == "e001-live-prompt-2026-09-10-live"
 
 
 def test_정의를_스냅숏으로_남긴다(tmp_path: Path) -> None:
@@ -94,8 +110,17 @@ def test_실패한_케이스도_한_줄을_남긴다(tmp_path: Path) -> None:
     assert len(directory.rows()) == 2
 
 
-def test_실험마다_카세트를_갈라_담는다(tmp_path: Path) -> None:
-    assert ExperimentFolder(tmp_path).cassettes == tmp_path / "cassette"
+def test_채점하지_않은_폴더의_채점_요약은_해당_없음이다(tmp_path: Path) -> None:
+    assert ExperimentFolder(tmp_path).read_grading() is None
+
+
+def test_채점_요약을_폴더에서_읽는다(tmp_path: Path) -> None:
+    (tmp_path / "grading.json").write_text('{"judge_model": "m"}', encoding="utf-8")
+    assert ExperimentFolder(tmp_path).read_grading() == {"judge_model": "m"}
+
+
+def test_비교_보고서는_기준선_이름으로_갈린다(tmp_path: Path) -> None:
+    assert ExperimentFolder(tmp_path).report("e001") == tmp_path / "report-e001.md"
 
 
 def test_결과가_없으면_첫_번호다(tmp_path: Path) -> None:

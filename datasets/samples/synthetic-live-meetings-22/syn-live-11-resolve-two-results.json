@@ -1,0 +1,62 @@
+{
+  "dataset": "synthetic-live-meetings-22",
+  "meeting_type": "team_meeting",
+  "participants": [
+    "민수",
+    "서연",
+    "도윤",
+    "하나"
+  ],
+  "session_id": "syn-live-11-resolve-two-results",
+  "speaker_state": "NAMED",
+  "utterances": [
+    {
+      "finalized_after_ms": 4000,
+      "sequence": 1,
+      "speaker": "민수",
+      "text": "PayGuard 배포 당일 역할만 마저 정하죠."
+    },
+    {
+      "finalized_after_ms": 8000,
+      "sequence": 2,
+      "speaker": "민수",
+      "text": "배포 뒤 누가 무엇을 몇 시까지 맡을까요? 롤백 실행과 지표 관찰 두 역할을 묻습니다."
+    },
+    {
+      "finalized_after_ms": 12000,
+      "sequence": 3,
+      "speaker": "하나",
+      "text": "저는 실행 권한이 없어서 후보에서 빼 주세요."
+    },
+    {
+      "finalized_after_ms": 16000,
+      "sequence": 4,
+      "speaker": "도윤",
+      "text": "제 근무표를 확인할게요."
+    },
+    {
+      "finalized_after_ms": 20000,
+      "sequence": 5,
+      "speaker": "서연",
+      "text": "같은 표를 보고 있습니다."
+    },
+    {
+      "finalized_after_ms": 24000,
+      "sequence": 6,
+      "speaker": "민수",
+      "text": "확인되면 두 역할을 한 번에 답해 주세요."
+    },
+    {
+      "finalized_after_ms": 28000,
+      "sequence": 7,
+      "speaker": "서연",
+      "text": "합의된 분담을 답합니다. 9월 18일 오후 3시부터 3시 30분까지 롤백 실행은 제가, 같은 시간 결제 지표 관찰은 도윤님이 맡습니다."
+    },
+    {
+      "finalized_after_ms": 32000,
+      "sequence": 8,
+      "speaker": "도윤",
+      "text": "제 근무표에도 그 시간으로 반영돼 있습니다."
+    }
+  ]
+}

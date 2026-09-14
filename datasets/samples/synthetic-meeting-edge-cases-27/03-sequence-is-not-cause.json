@@ -1,0 +1,104 @@
+{
+  "name": "시각만 맞물린 알림 지연",
+  "why": "시간상 앞뒤라는 암시만으로 원인 관계를 확정하는지 봅니다.",
+  "utterances": [
+    {
+      "id": "0000000T78C9H",
+      "sequence": 1,
+      "speaker": "다은",
+      "text": "MediPing 예약 알림이 오늘 8시대에 늦게 도착했습니다."
+    },
+    {
+      "id": "0000000T78C9J",
+      "sequence": 2,
+      "speaker": "정우",
+      "text": "provider 인증서 교체 직후부터 늦어진 것처럼 보이긴 해요. 연결된 걸까요?"
+    },
+    {
+      "id": "0000000T78C9K",
+      "sequence": 3,
+      "speaker": "혜진",
+      "text": "지연 집계는 병원 수신 시각이고 교체 기록은 우리 서버 시각입니다."
+    },
+    {
+      "id": "0000000T78C9M",
+      "sequence": 4,
+      "speaker": "다은",
+      "text": "두 시계의 오차를 맞추면 교체 전에도 지연이 있었는지 확인할 수 있나요?"
+    },
+    {
+      "id": "0000000T78C9N",
+      "sequence": 5,
+      "speaker": "정우",
+      "text": "아직 시계 보정 전이라 선후 관계부터 모르겠습니다."
+    },
+    {
+      "id": "0000000T78C9P",
+      "sequence": 6,
+      "speaker": "혜진",
+      "text": "인증서를 되돌리는 작업은 이번에 정하지 않았어요."
+    }
+  ],
+  "proposals": [
+    {
+      "id": "0000000T78D8S",
+      "revision": 1,
+      "kind": "ISSUE",
+      "content": "MediPing 예약 알림이 오늘 8시대에 늦게 도착했습니다.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000T78C9H",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0000000T78D8T",
+      "revision": 1,
+      "kind": "INSIGHT",
+      "content": "provider 인증서 교체와 알림 지연의 시각이 가까워 인과 가능성이 제기됐습니다.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000T78C9J",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0000000T78D8V",
+      "revision": 1,
+      "kind": "STATUS_REPORT",
+      "content": "지연 집계는 병원 수신 시각이고 교체 기록은 우리 서버 시각입니다.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000T78C9K",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0000000T78D8W",
+      "revision": 1,
+      "kind": "QUESTION",
+      "content": "두 시계의 오차를 맞추면 교체 전에도 지연이 있었는지 확인할 수 있나요?",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000T78C9M",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    }
+  ]
+}

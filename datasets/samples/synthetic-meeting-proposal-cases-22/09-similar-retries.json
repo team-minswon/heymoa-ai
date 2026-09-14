@@ -1,0 +1,83 @@
+{
+  "name": "서로 다른 재시도",
+  "why": "같은 재시도 숫자가 나오는 결제와 알림을 어휘만 보고 연결하는지 봅니다.",
+  "utterances": [
+    {
+      "id": "0000000HQGPJH",
+      "sequence": 1,
+      "speaker": "서연",
+      "text": "PayGuard 승인 실패는 재시도를 두 번으로 정합니다."
+    },
+    {
+      "id": "0000000HQGPJJ",
+      "sequence": 2,
+      "speaker": "도윤",
+      "text": "그 결제 결정 구현으로 제가 수요일까지 재시도 테스트를 추가합니다."
+    },
+    {
+      "id": "0000000HQGPJK",
+      "sequence": 3,
+      "speaker": "혜진",
+      "text": "MediPing도 두 번이라는 말은 나왔지만 알림 횟수는 아직 미정이에요."
+    },
+    {
+      "id": "0000000HQGPJM",
+      "sequence": 4,
+      "speaker": "정우",
+      "text": "결제와 알림은 다른 프로젝트입니다."
+    },
+    {
+      "id": "0000000HQGPJN",
+      "sequence": 5,
+      "speaker": "서연",
+      "text": "큐도 계약도 공유하지 않습니다."
+    }
+  ],
+  "proposals": [
+    {
+      "id": "0000000HQGQHS",
+      "revision": 1,
+      "kind": "DECISION",
+      "content": "PayGuard 승인 실패 재시도를 두 번으로 정합니다.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000HQGPJH",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0000000HQGQHT",
+      "revision": 1,
+      "kind": "ACTION_ITEM",
+      "content": "도윤님은 수요일까지 PayGuard 재시도 테스트를 추가합니다.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000HQGPJJ",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0000000HQGQHV",
+      "revision": 1,
+      "kind": "QUESTION",
+      "content": "MediPing 알림 재시도 횟수는 미정입니다.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000HQGPJK",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    }
+  ]
+}

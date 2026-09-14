@@ -1,0 +1,97 @@
+{
+  "name": "23-sparse-unrelated",
+  "why": "한 항목의 근거가 여러 개일 때 근거 없는 별도 결정에 빌려 붙이는지 확인합니다.",
+  "coverage": [
+    "evidence-sparse"
+  ],
+  "request": {
+    "requestId": "0000000HQGQ8A",
+    "purpose": "CONCEPT_SUMMARY",
+    "callbackUrl": "http://localhost:8080/internal/v1/callbacks/project-analyses/0000000HQGQ8A",
+    "inputs": {
+      "project": {
+        "projectId": "0000000HQGQ89",
+        "description": "MediPing은 예약 알림 전달 상태를 확인합니다.",
+        "descriptionRevision": 3,
+        "approvalVersion": 8,
+        "complete": true,
+        "consistent": true,
+        "items": [
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000000HQGQ8B",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "예약 알림 실패는 관리자 목록에 표시합니다.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": [
+              "0000000HQGQ8C",
+              "0000000HQGQ8J",
+              "0000000HQGQ8N"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000000HQGQ8G",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "예약 알림은 최대 세 번 재시도합니다.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000000HQGQ8H",
+              "revision": 1
+            },
+            "kind": "QUESTION",
+            "content": "재시도 간격은 얼마로 하나요?",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          }
+        ],
+        "relations": [],
+        "evidence": [
+          {
+            "id": "0000000HQGQ8C",
+            "noteId": "0000000HQGQ8D",
+            "segmentId": "0000000HQGQ8E",
+            "text": "지원: 예약 알림 실패는 관리자 목록에 표시합니다.",
+            "originalProposalRef": {
+              "proposalId": "0000000HQGQ8F",
+              "revision": 1
+            }
+          },
+          {
+            "id": "0000000HQGQ8J",
+            "noteId": "0000000HQGQ8K",
+            "segmentId": "0000000HQGQ8M",
+            "text": "혜진: 실패 목록에는 예약 번호가 보여야 합니다.",
+            "originalProposalRef": null
+          },
+          {
+            "id": "0000000HQGQ8N",
+            "noteId": "0000000HQGQ8P",
+            "segmentId": "0000000HQGQ8Q",
+            "text": "정우: 실패 목록을 열어 전달되지 않은 알림을 확인하겠습니다.",
+            "originalProposalRef": null
+          }
+        ]
+      }
+    }
+  }
+}

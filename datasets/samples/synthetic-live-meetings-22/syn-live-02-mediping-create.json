@@ -1,0 +1,73 @@
+{
+  "dataset": "synthetic-live-meetings-22",
+  "meeting_type": "team_meeting",
+  "participants": [
+    "정우",
+    "혜진",
+    "다은"
+  ],
+  "session_id": "syn-live-02-mediping-create",
+  "speaker_state": "NAMED",
+  "utterances": [
+    {
+      "finalized_after_ms": 4000,
+      "sequence": 1,
+      "speaker": "정우",
+      "text": "MediPing 예약 알림의 후속 조치를 정하겠습니다."
+    },
+    {
+      "finalized_after_ms": 8000,
+      "sequence": 2,
+      "speaker": "혜진",
+      "text": "수빈님 인터뷰에는 전화를 대신 걸자는 의견도 있었어요. 수빈님은 오늘 참석하지 않았습니다."
+    },
+    {
+      "finalized_after_ms": 12000,
+      "sequence": 3,
+      "speaker": "정우",
+      "text": "전화 대체는 검토만 합니다. 알림의 병원 전화번호가 비어 있으면 해당 줄을 숨기는 것으로 확정하죠."
+    },
+    {
+      "finalized_after_ms": 16000,
+      "sequence": 4,
+      "speaker": "다은",
+      "text": "지훈님은 지난 계약 검토자입니다. 구현 담당이 아닙니다."
+    },
+    {
+      "finalized_after_ms": 20000,
+      "sequence": 5,
+      "speaker": "혜진",
+      "text": "문구 화면을 열어 보겠습니다."
+    },
+    {
+      "finalized_after_ms": 24000,
+      "sequence": 6,
+      "speaker": "정우",
+      "text": "네, 잠시 기다릴게요."
+    },
+    {
+      "finalized_after_ms": 28000,
+      "sequence": 7,
+      "speaker": "혜진",
+      "text": "제가 빈 전화번호 문구를 9월 17일까지 검수하겠습니다."
+    },
+    {
+      "finalized_after_ms": 32000,
+      "sequence": 8,
+      "speaker": null,
+      "text": "일부 병원의 예약 시간대 값이 누락돼 알림 시각을 계산할 수 없습니다. 이 문제는 남아 있습니다."
+    },
+    {
+      "finalized_after_ms": 36000,
+      "sequence": 9,
+      "speaker": "다은",
+      "text": "누락 건의 담당은 아직 정하지 않았습니다."
+    },
+    {
+      "finalized_after_ms": 40000,
+      "sequence": 10,
+      "speaker": "정우",
+      "text": "전화 대체 의견은 이번 결정에서 제외입니다."
+    }
+  ]
+}

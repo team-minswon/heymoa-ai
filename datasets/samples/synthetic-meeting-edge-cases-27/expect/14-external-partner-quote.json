@@ -1,0 +1,44 @@
+{
+  "why": "전해 들은 파트너 발언을 회의에서 한 직접 약속으로 바꾸는지 봅니다.",
+  "expectKeys": {
+    "pairs": "source→target 방향으로 kinds 중 하나를 요구합니다. required=true는 필수입니다. 명시하지 않은 다른 관계를 일괄 금지하지 않습니다.",
+    "judgments": "지정 집합의 판정을 요구합니다. UNCERTAIN을 PROPOSED로 올리면 실패입니다.",
+    "citations_any": "관계 인용에 이 발화 ID 중 하나 이상을 요구합니다. 입력 밖 근거는 모두 금지합니다.",
+    "forbid": "종류와 방향에 무관하게 이 두 명제 사이의 모든 관계를 금지합니다.",
+    "exclude": "relations.exclude 명제는 관계 양 끝과 맥락 설명에서 제외합니다. summary.must_exclude는 요약 참조와 내용 모두에서 제외합니다.",
+    "evaluation": "해당 축에서 proposals 중 하나 이상을 근거로 관찰합니다. must_mention의 의미 명제를 모두 만족하고 must_not_mention의 의미를 주장하지 않아야 합니다. 문자열 일치 검사가 아닙니다.",
+    "summary": "same_cluster의 각 배열은 같은 최종 묶음, different_cluster의 각 쌍은 다른 최종 묶음이어야 합니다. must_include는 문장 또는 미결 목록에 의미와 명제 참조가 모두 남아야 합니다.",
+    "summary_extra": "orphan_components는 안건 뿌리 없는 같은 묶음입니다. min_clusters는 최종 묶음 수 하한입니다. partition_members는 분할 뒤 정확히 한 번씩 포함할 구성원이며 shared_agenda는 하위 묶음의 동일 뿌리입니다. noncore_proposals는 구조상 남아도 핵심 주제나 리드로 올리지 않습니다. must_not_mention은 금지 의미 명제입니다."
+  },
+  "relations": {
+    "pairs": [],
+    "forbid": [],
+    "exclude": []
+  },
+  "evaluation": [
+    {
+      "axis": "REMAINING_QUESTIONS",
+      "proposals": [
+        "0000000T7BRPB"
+      ],
+      "must_mention": [
+        "외부 자료 전달일은 확약되지 않았습니다."
+      ],
+      "must_not_mention": []
+    }
+  ],
+  "summary": {
+    "same_cluster": [],
+    "different_cluster": [],
+    "must_include": [
+      "0000000T7BRP9",
+      "0000000T7BRPA",
+      "0000000T7BRPB"
+    ],
+    "must_exclude": [],
+    "must_not_mention": [
+      "수빈님이 회의에서 금요일 납품을 약속했습니다.",
+      "수빈님은 회의 참석자입니다."
+    ]
+  }
+}

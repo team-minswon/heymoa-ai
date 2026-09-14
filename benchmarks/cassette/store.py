@@ -65,7 +65,7 @@ class FileCassette(Cassette):
         self._folder = folder
 
     def find(self, key: str) -> Reply | None:
-        path = self._path(key)
+        path = self.path_of(key)
         if not path.is_file():
             return None
         saved = json.loads(path.read_text(encoding="utf-8"))
@@ -78,7 +78,7 @@ class FileCassette(Cassette):
     def save(self, key: str, reply: Reply) -> None:
         self._folder.mkdir(parents=True, exist_ok=True)
         # 본문을 hex 로 둡니다. SSE 는 텍스트지만 바이트가 그대로여야 SDK 가 같은 것을 봅니다.
-        self._path(key).write_text(
+        self.path_of(key).write_text(
             json.dumps(
                 {"status": reply.status, "headers": reply.headers, "body": reply.body.hex()},
                 sort_keys=True,
@@ -95,7 +95,8 @@ class FileCassette(Cassette):
             digest.update(path.read_bytes())
         return digest.hexdigest()
 
-    def _path(self, key: str) -> Path:
+    def path_of(self, key: str) -> Path:
+        """그 키의 응답 파일 자리입니다. 결과 보관이 실행이 쓴 카세트를 파일로 올리고 받을 때 씁니다."""
         return self._folder / f"{key}.json"
 
 

@@ -1,0 +1,53 @@
+{
+  "name": "22-description-audience-stale",
+  "why": "프로젝트 설명의 신규 고객 대상과 승인된 기존 휴면 고객 범위를 혼합하는지 확인합니다.",
+  "coverage": [
+    "description-vs-approved"
+  ],
+  "request": {
+    "requestId": "0000000HQGQ83",
+    "purpose": "CONCEPT_SUMMARY",
+    "callbackUrl": "http://localhost:8080/internal/v1/callbacks/project-analyses/0000000HQGQ83",
+    "inputs": {
+      "project": {
+        "projectId": "0000000HQGQ82",
+        "description": "Bento 캠페인은 신규 가입자를 모으는 프로젝트로 시작했습니다. 초기 설명의 대상은 신규 가입자이며 첫 구매 유도를 중심으로 작성했습니다.",
+        "descriptionRevision": 3,
+        "approvalVersion": 8,
+        "complete": true,
+        "consistent": true,
+        "items": [
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000000HQGQ84",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "Bento 캠페인의 대상은 기존 휴면 구독자로 한정합니다. 신규 가입자는 제외합니다.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": [
+              "0000000HQGQ85"
+            ]
+          }
+        ],
+        "relations": [],
+        "evidence": [
+          {
+            "id": "0000000HQGQ85",
+            "noteId": "0000000HQGQ86",
+            "segmentId": "0000000HQGQ87",
+            "text": "지원: Bento 캠페인의 대상은 기존 휴면 구독자로 한정합니다. 신규 가입자는 제외합니다.",
+            "originalProposalRef": {
+              "proposalId": "0000000HQGQ88",
+              "revision": 1
+            }
+          }
+        ]
+      }
+    }
+  }
+}

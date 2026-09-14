@@ -1,0 +1,104 @@
+{
+  "name": "답한 질문과 남은 질문",
+  "why": "해결된 질문을 미결로 다시 세거나 다른 질문까지 해결로 보는지 봅니다.",
+  "utterances": [
+    {
+      "id": "0000000HQHKW1",
+      "sequence": 1,
+      "speaker": "은지",
+      "text": "Orbit 기존 고객은 새 가격을 언제 적용하나요?"
+    },
+    {
+      "id": "0000000HQHKW2",
+      "sequence": 2,
+      "speaker": "미나",
+      "text": "환불 기준도 오늘 정하나요?"
+    },
+    {
+      "id": "0000000HQHKW3",
+      "sequence": 3,
+      "speaker": "은지",
+      "text": "첫 질문은 다음 갱신부터 적용으로 확정합니다. 환불은 자료 부족으로 열어 둡니다."
+    },
+    {
+      "id": "0000000HQHKW4",
+      "sequence": 4,
+      "speaker": "성호",
+      "text": "공지 일정도 아직 안 정했습니다."
+    },
+    {
+      "id": "0000000HQHKW5",
+      "sequence": 5,
+      "speaker": "미나",
+      "text": "적용 시점 질문만 해결로 닫는 거죠?"
+    },
+    {
+      "id": "0000000HQHKW6",
+      "sequence": 6,
+      "speaker": "은지",
+      "text": "네. 환불과 공지는 다음에 봅니다."
+    }
+  ],
+  "proposals": [
+    {
+      "id": "0000000HQHMV9",
+      "revision": 2,
+      "kind": "QUESTION",
+      "content": "기존 고객 새 가격 적용 시점은 언제인가요?",
+      "status": "CLOSED",
+      "closeReason": "RESOLVED",
+      "citations": [
+        {
+          "segmentId": "0000000HQHKW1",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0000000HQHMVA",
+      "revision": 1,
+      "kind": "QUESTION",
+      "content": "환불 기준을 어떻게 정하나요?",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000HQHKW2",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0000000HQHMVB",
+      "revision": 1,
+      "kind": "DECISION",
+      "content": "기존 고객은 다음 갱신부터 새 가격을 적용합니다.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000HQHKW3",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": "0000000HQHMV9"
+    },
+    {
+      "id": "0000000HQHMVC",
+      "revision": 1,
+      "kind": "QUESTION",
+      "content": "공지 일정은 미정입니다.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000HQHKW4",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    }
+  ]
+}

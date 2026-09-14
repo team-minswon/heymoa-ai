@@ -1,0 +1,83 @@
+{
+  "name": "잠금 원인과 관찰",
+  "why": "원인 관찰을 설명으로 잇고 같은 시각의 별도 검색 지표는 연결하지 않는지 봅니다.",
+  "utterances": [
+    {
+      "id": "0000000HQFFGH",
+      "sequence": 1,
+      "speaker": "지원",
+      "text": "결제 조회가 잠금을 오래 잡아 대기 요청이 쌓였습니다."
+    },
+    {
+      "id": "0000000HQFFGJ",
+      "sequence": 2,
+      "speaker": "민형",
+      "text": "실행 계획에 주문 번호 인덱스가 없어 전체를 읽었어요. 그게 긴 잠금 원인입니다."
+    },
+    {
+      "id": "0000000HQFFGK",
+      "sequence": 3,
+      "speaker": "지원",
+      "text": "같은 시각 검색 요청도 늘었지만 별도 DB입니다."
+    },
+    {
+      "id": "0000000HQFFGM",
+      "sequence": 4,
+      "speaker": "민형",
+      "text": "검색 증가는 결제 잠금 근거에서 빼죠."
+    },
+    {
+      "id": "0000000HQFFGN",
+      "sequence": 5,
+      "speaker": "지원",
+      "text": "인덱스 추가 승인은 다음 회의입니다."
+    }
+  ],
+  "proposals": [
+    {
+      "id": "0000000HQFGFS",
+      "revision": 1,
+      "kind": "ISSUE",
+      "content": "결제 조회의 긴 잠금으로 대기 요청이 쌓였습니다.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000HQFFGH",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0000000HQFGFT",
+      "revision": 1,
+      "kind": "INSIGHT",
+      "content": "주문 번호 인덱스 부재에 따른 전체 조회가 긴 잠금의 원인입니다.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000HQFFGJ",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0000000HQFGFV",
+      "revision": 1,
+      "kind": "STATUS_REPORT",
+      "content": "별도 DB 검색 요청이 같은 시각 증가했습니다.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000HQFFGK",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    }
+  ]
+}

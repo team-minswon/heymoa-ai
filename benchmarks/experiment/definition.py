@@ -16,17 +16,13 @@ from benchmarks.cassette.store import Mode
 
 __all__ = [
     "INITIAL_BANDS",
+    "BaselineReference",
     "Condition",
     "Variable",
-    "Kind",
-    "Criteria",
     "Experiment",
     "Workflow",
     "load_experiment",
 ]
-
-MINIMUM_SAMPLES = 100
-"""게이트 표본 하한입니다. 이 아래로는 통과·미통과를 선언하지 않습니다."""
 
 INITIAL_BANDS = "bands-initial.yaml"
 """spec 의 초기 해석 구간입니다(`benchmarks/report/` 안). 다른 구간을 고르면 이유를 적어야 합니다."""
@@ -46,7 +42,7 @@ class Kind(StrEnum):
     """기준선 측정입니다. 조건 하나입니다. 비교할 상대가 아직 없습니다."""
 
     COMPARISON = "comparison"
-    """비교입니다. 조건이 둘 이상이고 판정 기준을 결과 보기 전에 적습니다."""
+    """비교입니다. 조건이 둘 이상이거나, 조건 하나와 기준선 결과를 가리키고, 판정 기준을 결과 보기 전에 적습니다."""
 
 
 class Workflow(StrEnum):
@@ -55,6 +51,19 @@ class Workflow(StrEnum):
     ANALYSIS = "analysis"
     CHAT = "chat"
     LIVE = "live"
+    MEETING_RELATION = "meeting_relation"
+    """회의 뒤 분석의 RELATIONS 영역입니다."""
+    MEETING_EVALUATION = "meeting_evaluation"
+    """회의 뒤 분석의 EVALUATION 영역입니다."""
+    MEETING_SUMMARY = "meeting_summary"
+    """회의 뒤 분석의 SUMMARY 영역입니다. 제품처럼 같은 요청의 RELATIONS 위에 섭니다."""
+    SUMMARY_LOSS = "summary_loss"
+    """실시간 누적 명제로 만든 회의 요약을 병합 전 전체 전사 요약과 비교합니다."""
+    PROJECT_RELATION = "project_relation"
+    """회의 명제 → 프로젝트 승인 항목 관계와 할 일 변경입니다. 회의 안 관계(RELATIONS)와 다른 자리입니다."""
+
+    PROJECT_SUMMARY = "project_summary"
+    """프로젝트 개념 요약(`POST /project-analyses`)입니다."""
 
 
 class Variable(StrEnum):
@@ -78,6 +87,10 @@ class Condition(BaseModel):
     overrides: dict[str, Any] = Field(default_factory=dict)
     """배포 정책에서 덮어쓸 값입니다. 비면 배포 그대로이고 그것이 기준선입니다."""
 
+    prompts: dict[str, str] = Field(default_factory=dict)
+    """프롬프트 이름 → 정의 파일 옆의 프롬프트 파일 경로입니다. 파일 내용이 그 이름의 프롬프트로
+    주입됩니다. 같은 이름을 `overrides` 의 `prompt_fallbacks.<이름>` 으로도 주면 띄우기 전에 막습니다."""
+
 
 class Criteria(BaseModel):
     """판정 기준입니다. 실험을 띄우기 전에 채웁니다."""
@@ -88,10 +101,28 @@ class Criteria(BaseModel):
     metric: str = Field(min_length=1)
     unit: str = Field(min_length=1, description="지표를 세는 자연 단위입니다")
     decision: str = Field(min_length=1, description="어떤 값이면 무엇으로 판정하는가입니다")
-    n_min: int = Field(ge=MINIMUM_SAMPLES)
+    n_min: int = Field(ge=1)
+    """설정의 표본 하한(`experiment.minimum_samples`)과는 띄우기 전 검사가 대조합니다."""
 
     measurable: bool = Field(description="띄우기 전에 주 지표를 잴 수 있는지 확인했나입니다")
     baseline_measured: bool = Field(description="기준선을 실측했나입니다")
+
+
+class BaselineReference(BaseModel):
+    """한 번 돌린 기준선 결과를 가리킵니다. 비교마다 기준선을 다시 돌리지 않으려는 것입니다."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    lane: Workflow
+    """기준선 결과의 자리입니다. 결과 버킷에서 자리별로 받습니다. 요약 손실만 후보와 다른 analysis 자리를
+    받습니다."""
+
+    run: str = Field(pattern=r"^[A-Za-z0-9_][A-Za-z0-9._-]*$")
+    """결과 폴더 이름(`e001-<이름>-<날짜>-<자리>`)입니다. 로컬 결과 자리와 버킷에서 이 이름으로 찾습니다."""
+
+    code_rev: str = Field(pattern=r"^[0-9a-f]{7,40}$")
+    """기준선을 돌린 코드 커밋입니다. 기록의 커밋과 앞에서부터 일치해야 합니다. 결과 폴더 번호는 브랜치마다
+    따로 세서 이름만으로는 다른 결과를 가리킬 수 있습니다."""
 
 
 class Experiment(BaseModel):
@@ -115,6 +146,9 @@ class Experiment(BaseModel):
     dataset: str = Field(min_length=1)
     mode: Mode = Mode.REPLAY
     conditions: tuple[Condition, ...] = Field(min_length=1)
+    baseline: BaselineReference | None = None
+    """비교할 기준선 결과입니다. 있으면 조건 하나만 돌리고 기준선 조건을 다시 부르지 않습니다."""
+
     criteria: Criteria | None = None
     needs_index: bool = False
     """검색이나 선별이 판정 대상인가입니다. 참이면 벡터와 실물 인덱스가 필요합니다."""
@@ -155,14 +189,38 @@ class Experiment(BaseModel):
         """유형이 요구하는 것을 확인합니다.
 
         Raises:
-            ValueError: 비교인데 조건이 하나이거나 판정 기준이 없습니다.
+            ValueError: 비교가 아닌데 기준선 결과를 가리키거나, 비교인데 비교할 상대나 판정 기준이
+                없거나, 기준선 결과를 가리키면서 조건이 하나가 아닙니다.
         """
         if self.kind is not Kind.COMPARISON:
+            if self.baseline is not None:
+                raise ValueError(
+                    "기준선 결과는 비교 실험만 가리킵니다. 판정 기준을 적는 유형입니다"
+                )
             return self
-        if len(self.conditions) < 2:
-            raise ValueError("비교 실험은 조건이 둘 이상이어야 합니다. 비교할 상대가 없습니다")
+        if self.baseline is None and len(self.conditions) < 2:
+            raise ValueError(
+                "비교 실험은 조건이 둘 이상이거나 기준선 결과를 가리켜야 합니다. 비교할 상대가 없습니다"
+            )
+        if self.baseline is not None and len(self.conditions) != 1:
+            raise ValueError(
+                "기준선 결과를 가리키는 비교는 조건 하나만 돌립니다. 기준선 조건을 다시 부르지 않습니다"
+            )
         if self.criteria is None:
             raise ValueError("비교 실험은 판정 기준을 결과 보기 전에 적어야 합니다")
+        return self
+
+    @model_validator(mode="after")
+    def require_summary_loss_baseline(self) -> "Experiment":
+        """요약 손실만 병합 전 분석 결과와 자리를 건너 비교합니다."""
+        if self.workflow is not Workflow.SUMMARY_LOSS:
+            if self.baseline is not None and self.baseline.lane is not self.workflow:
+                raise ValueError("기준선 결과는 후보와 같은 자리여야 합니다")
+            return self
+        if self.kind is not Kind.COMPARISON or self.baseline is None:
+            raise ValueError("요약 손실은 기준선 결과를 가리키는 비교 실험이어야 합니다")
+        if self.baseline.lane is not Workflow.ANALYSIS:
+            raise ValueError("요약 손실의 기준선 자리는 analysis 여야 합니다")
         return self
 
     @model_validator(mode="after")

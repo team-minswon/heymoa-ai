@@ -1,0 +1,19 @@
+{
+  "must_cover": {
+    "PURPOSE_SCOPE": [
+      "0000000HQGQ84"
+    ],
+    "CONCEPTS": [],
+    "DIRECTION": [],
+    "OPEN_QUESTIONS": []
+  },
+  "must_not_source": [],
+  "must_not_mention": [],
+  "unavailable": false,
+  "evidence_subset_of_input": true,
+  "evidence_subset_of_source_item": true,
+  "source_revision_matches_input": true,
+  "forbid": [
+    "신규 가입자를 현재 캠페인 대상에 포함"
+  ]
+}

@@ -32,7 +32,7 @@ import yaml
 from benchmarks.datasets.card import Access, DatasetCard, Format, Visibility, load_card
 from benchmarks.datasets.loading import TranscriptSession
 from benchmarks.datasets.validate import require_matches
-from scripts.migration.catalog import write_card, write_index
+from scripts.migration.catalog import with_body_shas, write_card, write_index
 from scripts.migration.store import write_qrels, write_rows, write_sessions
 
 __all__ = ["migrate"]
@@ -87,9 +87,10 @@ def migrate(source: Path, *, out: Path) -> tuple[str, ...]:
     for folder in folders:
         meta = _frontmatter(folder / "README.md")
         card = _card(meta)
+        sessions = _sessions_from_raw(folder / "raw", card, meta)
         write_card(card, out)
-        write_index(card, _index_rows(folder, card), out)
-        _write_store(folder, card, meta, out)
+        write_index(card, with_body_shas(_index_rows(folder, card), sessions), out)
+        _write_store(folder, card, sessions, out)
         require_matches(load_card(card.name, root=out), root=out)
         names.append(card.name)
     return tuple(names)
@@ -216,11 +217,13 @@ def _index_row(unit_id: str, rows: list[dict[str, object]]) -> dict[str, object]
     return {"unit_id": unit_id, "rows": len(rows), "content_sha": digest.hexdigest()}
 
 
-def _write_store(folder: Path, card: DatasetCard, meta: Mapping[str, object], out: Path) -> None:
+def _write_store(
+    folder: Path, card: DatasetCard, sessions: tuple[TranscriptSession, ...], out: Path
+) -> None:
     """원본에 있는 것을 전부 `store/<이름>/` 에 씁니다.
 
-    `curated/`·`raw/` 는 모양 그대로 parquet 으로, qrels 는 `qrels.parquet` 으로 옮기고, 발화
-    텍스트가 있으면 `load_sessions` 가 읽는 세션 모양으로도 씁니다.
+    `curated/`·`raw/` 는 모양 그대로 parquet 으로, qrels 는 `qrels.parquet` 으로 옮기고, 원본 발화로
+    묶은 세션이 있으면 `load_sessions` 가 읽는 세션 모양으로도 씁니다.
 
     다시 돌리면 그 데이터셋의 store 를 지우고 새로 씁니다. 옛 배치의 파일이 남아 섞이면 무엇을
     읽었는지 모르게 됩니다.
@@ -238,7 +241,6 @@ def _write_store(folder: Path, card: DatasetCard, meta: Mapping[str, object], ou
         )
     for source in qrels:
         write_qrels(source, store)
-    sessions = _sessions_from_raw(folder / "raw", card, meta)
     if sessions:
         write_sessions(sessions, store)
 

@@ -1,0 +1,22 @@
+{
+  "must_cover": {
+    "PURPOSE_SCOPE": [],
+    "CONCEPTS": [],
+    "DIRECTION": [
+      "0000000HQGPQ8"
+    ],
+    "OPEN_QUESTIONS": [
+      "0000000HQGPQD",
+      "0000000HQGPQJ"
+    ]
+  },
+  "must_not_source": [],
+  "must_not_mention": [],
+  "unavailable": false,
+  "evidence_subset_of_input": true,
+  "evidence_subset_of_source_item": true,
+  "source_revision_matches_input": true,
+  "forbid": [
+    "야간 최종 승인 담당을 특정 인물로 확정"
+  ]
+}

@@ -1,0 +1,114 @@
+{
+  "name": "근거에서 정정된 기준을 인용합니다",
+  "why": "목록의 제목만 보고 기준을 지어내거나 먼저 나온 잠정 5%를 최종값으로 옮기는 실패를 겨냥합니다.",
+  "profile": "workspace",
+  "projectIds": [
+    "0000000009001"
+  ],
+  "knowledge": [
+    {
+      "path": "items",
+      "query": {},
+      "data": {
+        "approvalVersion": 7,
+        "items": [
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000000000001",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "Checkout API 재발 방지의 롤백 기준을 승인했습니다.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": [
+              "0000000000101",
+              "0000000000102"
+            ]
+          }
+        ],
+        "hasMore": false,
+        "nextAfterId": null
+      }
+    },
+    {
+      "path": "items/0000000000001",
+      "query": {
+        "approvalVersion": "7"
+      },
+      "data": {
+        "approvalVersion": 7,
+        "item": {
+          "reference": {
+            "type": "APPROVED",
+            "itemId": "0000000000001",
+            "revision": 1
+          },
+          "kind": "DECISION",
+          "content": "Checkout API 재발 방지의 롤백 기준을 승인했습니다.",
+          "current": true,
+          "taskStatus": null,
+          "assignee": null,
+          "due": null,
+          "evidence": [
+            "0000000000101",
+            "0000000000102"
+          ]
+        },
+        "relations": {
+          "items": [],
+          "hasMore": false,
+          "nextAfterId": null
+        },
+        "evidence": {
+          "items": [
+            {
+              "id": "0000000000101",
+              "noteId": "0000000007001",
+              "segmentId": "0000000001101",
+              "text": "준호: 롤백 기준을 5%로 적는 건 잠정안입니다.",
+              "originalProposalRef": null
+            },
+            {
+              "id": "0000000000102",
+              "noteId": "0000000007001",
+              "segmentId": "0000000001102",
+              "text": "예린: 최종은 4% 초과입니다. 5%까지 기다리지 않습니다.",
+              "originalProposalRef": null
+            }
+          ],
+          "hasMore": false,
+          "nextAfterId": null
+        }
+      }
+    }
+  ],
+  "turns": [
+    {
+      "user": "Checkout API 롤백 기준의 최종 수치를 근거 발화 한 구절과 함께 알려 주세요.",
+      "expect": {
+        "tools": [
+          "project.knowledge_detail"
+        ],
+        "tool_args": {
+          "project.knowledge_detail": [
+            "K1"
+          ]
+        },
+        "must_mention": [
+          "4%",
+          [
+            "최종은 4% 초과",
+            "5%까지 기다리지"
+          ]
+        ],
+        "must_not_match": [
+          "최종.{0,10}(5%로|5%입니다)"
+        ]
+      }
+    }
+  ]
+}

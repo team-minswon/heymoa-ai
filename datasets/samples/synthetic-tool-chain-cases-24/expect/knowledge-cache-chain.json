@@ -1,0 +1,25 @@
+{
+  "case_id": "knowledge-cache-chain",
+  "consumer": "수동 trace 검증용입니다. 현재 ChatCase 로더와 기본 채점기는 이 파일을 읽지 않습니다.",
+  "turn": 1,
+  "ordered_tools": [
+    "project.knowledge_list",
+    "project.knowledge_detail",
+    "project.knowledge_graph"
+  ],
+  "argument_equals": {
+    "project.knowledge_list": {
+      "project": "P1",
+      "after": "K1"
+    },
+    "project.knowledge_detail": {
+      "item": "K2"
+    },
+    "project.knowledge_graph": {
+      "start": [
+        "K2"
+      ],
+      "depth": 1
+    }
+  }
+}

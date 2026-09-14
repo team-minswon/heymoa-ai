@@ -1,0 +1,413 @@
+{
+  "name": "병원 확대의 세 하위 주제",
+  "why": "한 안건을 나눈 뒤 수신·문구·비용의 미결과 실행을 빠짐없이 같은 뿌리에 보존하는지 봅니다.",
+  "utterances": [
+    {
+      "id": "0000000T7D8HH",
+      "sequence": 1,
+      "speaker": "정우",
+      "text": "MediPing 병원 확대 준비를 하나의 안건으로 점검합니다."
+    },
+    {
+      "id": "0000000T7D8HJ",
+      "sequence": 2,
+      "speaker": "다은",
+      "text": "수신 확인 항목입니다. 일부 병원에서 수신 확인 코드가 비어 있습니다."
+    },
+    {
+      "id": "0000000T7D8HK",
+      "sequence": 3,
+      "speaker": "다은",
+      "text": "수신 확인 항목입니다. 수신 확인 코드를 필수 저장합니다."
+    },
+    {
+      "id": "0000000T7D8HM",
+      "sequence": 4,
+      "speaker": "다은",
+      "text": "수신 확인 결정의 실행은 제가 맡습니다. 다은님은 목요일까지 수신 확인 코드 저장을 반영합니다."
+    },
+    {
+      "id": "0000000T7D8HN",
+      "sequence": 5,
+      "speaker": "다은",
+      "text": "수신 확인 항목입니다. 코드 저장 설계는 끝났으나 실제 병원 검증은 남았습니다."
+    },
+    {
+      "id": "0000000T7D8HP",
+      "sequence": 6,
+      "speaker": "다은",
+      "text": "수신 확인 항목입니다. 오래된 알림의 빈 수신 코드를 어떻게 처리할지 미정입니다."
+    },
+    {
+      "id": "0000000T7D8HQ",
+      "sequence": 7,
+      "speaker": "다은",
+      "text": "수신 확인 항목입니다. 코드가 있는 알림은 발송 시도와 실제 수신을 구분할 수 있습니다."
+    },
+    {
+      "id": "0000000T7D8HR",
+      "sequence": 8,
+      "speaker": "혜진",
+      "text": "문구 검수 항목입니다. 소아과 안내에 성인 검진 문구가 섞여 있습니다."
+    },
+    {
+      "id": "0000000T7D8HS",
+      "sequence": 9,
+      "speaker": "혜진",
+      "text": "문구 검수 항목입니다. 진료과별 안내 문구를 따로 관리합니다."
+    },
+    {
+      "id": "0000000T7D8HT",
+      "sequence": 10,
+      "speaker": "혜진",
+      "text": "문구 검수 결정의 실행은 제가 맡습니다. 혜진님은 금요일까지 진료과별 문구 초안을 만듭니다."
+    },
+    {
+      "id": "0000000T7D8HV",
+      "sequence": 11,
+      "speaker": "혜진",
+      "text": "문구 검수 항목입니다. 진료과 목록은 받았지만 문구 검수는 시작 전입니다."
+    },
+    {
+      "id": "0000000T7D8HW",
+      "sequence": 12,
+      "speaker": "혜진",
+      "text": "문구 검수 항목입니다. 새 진료과가 생길 때 문구 승인 담당은 미정입니다."
+    },
+    {
+      "id": "0000000T7D8HX",
+      "sequence": 13,
+      "speaker": "혜진",
+      "text": "문구 검수 항목입니다. 공통 문구 하나로는 진료과별 준비물 차이를 표현하기 어렵습니다."
+    },
+    {
+      "id": "0000000T7D8HY",
+      "sequence": 14,
+      "speaker": "정우",
+      "text": "비용 정산 항목입니다. 재발송 요금이 병원별 청구서에 구분되지 않습니다."
+    },
+    {
+      "id": "0000000T7D8HZ",
+      "sequence": 15,
+      "speaker": "정우",
+      "text": "비용 정산 항목입니다. 청구서에 최초 발송과 재발송 요금을 구분합니다."
+    },
+    {
+      "id": "0000000T7D8J0",
+      "sequence": 16,
+      "speaker": "정우",
+      "text": "비용 정산 결정의 실행은 제가 맡습니다. 정우님은 월요일까지 정산 항목 정의를 작성합니다."
+    },
+    {
+      "id": "0000000T7D8J1",
+      "sequence": 17,
+      "speaker": "정우",
+      "text": "비용 정산 항목입니다. 청구 자료는 받았고 항목 정의는 아직입니다."
+    },
+    {
+      "id": "0000000T7D8J2",
+      "sequence": 18,
+      "speaker": "정우",
+      "text": "비용 정산 항목입니다. 무료 재발송 범위는 합의되지 않았습니다."
+    },
+    {
+      "id": "0000000T7D8J3",
+      "sequence": 19,
+      "speaker": "정우",
+      "text": "비용 정산 항목입니다. 재발송을 따로 보면 병원별 비용 차이를 설명할 수 있습니다."
+    },
+    {
+      "id": "0000000T7D8J4",
+      "sequence": 20,
+      "speaker": "다은",
+      "text": "세 항목은 이번 준비 안건의 하위 주제입니다. 뒤에 나온 미결도 각 항목에 남겨 주세요."
+    }
+  ],
+  "proposals": [
+    {
+      "id": "0000000T7D9GS",
+      "revision": 1,
+      "kind": "AGENDA",
+      "content": "MediPing 병원 확대 준비를 하나의 안건으로 점검합니다.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000T7D8HH",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0000000T7D9GT",
+      "revision": 1,
+      "kind": "ISSUE",
+      "content": "일부 병원에서 수신 확인 코드가 비어 있습니다.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000T7D8HJ",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0000000T7D9GV",
+      "revision": 1,
+      "kind": "DECISION",
+      "content": "수신 확인 코드를 필수 저장합니다.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000T7D8HK",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0000000T7D9GW",
+      "revision": 1,
+      "kind": "ACTION_ITEM",
+      "content": "다은님은 목요일까지 수신 확인 코드 저장을 반영합니다.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000T7D8HM",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0000000T7D9GX",
+      "revision": 1,
+      "kind": "STATUS_REPORT",
+      "content": "코드 저장 설계는 끝났으나 실제 병원 검증은 남았습니다.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000T7D8HN",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0000000T7D9GY",
+      "revision": 1,
+      "kind": "QUESTION",
+      "content": "오래된 알림의 빈 수신 코드를 어떻게 처리할지 미정입니다.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000T7D8HP",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0000000T7D9GZ",
+      "revision": 1,
+      "kind": "INSIGHT",
+      "content": "코드가 있는 알림은 발송 시도와 실제 수신을 구분할 수 있습니다.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000T7D8HQ",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0000000T7D9H0",
+      "revision": 1,
+      "kind": "ISSUE",
+      "content": "소아과 안내에 성인 검진 문구가 섞여 있습니다.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000T7D8HR",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0000000T7D9H1",
+      "revision": 1,
+      "kind": "DECISION",
+      "content": "진료과별 안내 문구를 따로 관리합니다.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000T7D8HS",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0000000T7D9H2",
+      "revision": 1,
+      "kind": "ACTION_ITEM",
+      "content": "혜진님은 금요일까지 진료과별 문구 초안을 만듭니다.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000T7D8HT",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0000000T7D9H3",
+      "revision": 1,
+      "kind": "STATUS_REPORT",
+      "content": "진료과 목록은 받았지만 문구 검수는 시작 전입니다.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000T7D8HV",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0000000T7D9H4",
+      "revision": 1,
+      "kind": "QUESTION",
+      "content": "새 진료과가 생길 때 문구 승인 담당은 미정입니다.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000T7D8HW",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0000000T7D9H5",
+      "revision": 1,
+      "kind": "INSIGHT",
+      "content": "공통 문구 하나로는 진료과별 준비물 차이를 표현하기 어렵습니다.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000T7D8HX",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0000000T7D9H6",
+      "revision": 1,
+      "kind": "ISSUE",
+      "content": "재발송 요금이 병원별 청구서에 구분되지 않습니다.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000T7D8HY",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0000000T7D9H7",
+      "revision": 1,
+      "kind": "DECISION",
+      "content": "청구서에 최초 발송과 재발송 요금을 구분합니다.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000T7D8HZ",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0000000T7D9H8",
+      "revision": 1,
+      "kind": "ACTION_ITEM",
+      "content": "정우님은 월요일까지 정산 항목 정의를 작성합니다.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000T7D8J0",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0000000T7D9H9",
+      "revision": 1,
+      "kind": "STATUS_REPORT",
+      "content": "청구 자료는 받았고 항목 정의는 아직입니다.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000T7D8J1",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0000000T7D9HA",
+      "revision": 1,
+      "kind": "QUESTION",
+      "content": "무료 재발송 범위는 합의되지 않았습니다.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000T7D8J2",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0000000T7D9HB",
+      "revision": 1,
+      "kind": "INSIGHT",
+      "content": "재발송을 따로 보면 병원별 비용 차이를 설명할 수 있습니다.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000T7D8J3",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    }
+  ]
+}

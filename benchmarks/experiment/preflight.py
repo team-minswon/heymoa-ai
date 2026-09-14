@@ -7,15 +7,26 @@
 import shutil
 import subprocess
 from dataclasses import dataclass
+from decimal import Decimal
 from pathlib import Path
 
+from benchmarks.budget.ledger import Ledger
+from benchmarks.budget.meter import Budget
 from benchmarks.budget.pricing import load_pricing
 from benchmarks.cassette.store import Mode
-from benchmarks.datasets.card import CardNotFoundError, load_card
-from benchmarks.datasets.loading import session_origin
+from benchmarks.datasets.card import CardNotFoundError, DatasetCard, load_card
+from benchmarks.datasets.fingerprint import (
+    BodyCheck,
+    body_check,
+    find_stale_sample_cases,
+    find_stale_store_sessions,
+    load_index_rows,
+)
+from benchmarks.datasets.loading import Origin, load_store_sessions, session_origin
+from benchmarks.datasets.validate import index_path
 from benchmarks.experiment.adapters import ADAPTERS
-from benchmarks.experiment.definition import Experiment
-from benchmarks.experiment.overrides import OverrideError, apply_overrides
+from benchmarks.experiment.definition import Experiment, Workflow
+from benchmarks.experiment.overrides import OverrideError, apply_overrides, prompt_file_problems
 from heymoa.infrastructure.policies.loading import Policies, load_policies
 
 __all__ = ["NotReadyError", "PaidRun", "Workspace", "problems_of", "require_ready"]
@@ -40,6 +51,10 @@ class PaidRun:
     ledger: Path
     """기계 하나에 하나인 원장입니다."""
 
+    def to_budget(self, cap_usd: Decimal) -> Budget:
+        """단가표를 읽어 이 원장에 적는 예산을 만듭니다. 원장 파일은 첫 기록 때 만듭니다."""
+        return Budget(cap_usd, load_pricing(self.pricing), Ledger(self.ledger))
+
 
 @dataclass(frozen=True, slots=True)
 class Workspace:
@@ -49,12 +64,19 @@ class Workspace:
     datasets: Path
     cassettes: Path
     results: Path
+    definitions: Path
+    """실험 정의 파일이 있는 폴더입니다. 조건의 프롬프트 파일 경로를 여기서 풉니다."""
+
     paid: PaidRun | None = None
     """없으면 게이트웨이로 나가는 모드를 띄우지 않습니다."""
 
 
 def problems_of(
-    experiment: Experiment, workspace: Workspace, policies: Policies | None = None
+    experiment: Experiment,
+    workspace: Workspace,
+    policies: Policies | None = None,
+    *,
+    minimum_samples: int,
 ) -> tuple[str, ...]:
     """띄우기 전에 걸리는 것 전부입니다. 비었으면 띄울 수 있습니다.
 
@@ -63,9 +85,12 @@ def problems_of(
         workspace: 실험이 읽고 쓰는 자리입니다.
         policies: 덮어쓰기를 적용해 볼 기준 정책입니다. 실행이 주입할 정책과 같아야 검사와
             실행이 같은 답을 냅니다. 없으면 배포 정책입니다.
+        minimum_samples: 판정 기준의 `n_min` 이 넘어야 할 설정의 표본 하한입니다.
     """
     return (
+        *_sample_problems(experiment, minimum_samples),
         *_override_problems(experiment, policies),
+        *_prompt_file_problems(experiment, workspace, policies),
         *_workflow_problems(experiment),
         *_dataset_problems(experiment, workspace),
         *_tree_problems(workspace),
@@ -76,15 +101,27 @@ def problems_of(
 
 
 def require_ready(
-    experiment: Experiment, workspace: Workspace, policies: Policies | None = None
+    experiment: Experiment,
+    workspace: Workspace,
+    policies: Policies | None = None,
+    *,
+    minimum_samples: int,
 ) -> None:
     """띄울 수 없으면 멈춥니다. 인자는 `problems_of` 와 같습니다.
 
     Raises:
         NotReadyError: 하나라도 걸리면 걸린 것을 전부 담아 올립니다.
     """
-    if problems := problems_of(experiment, workspace, policies):
+    if problems := problems_of(experiment, workspace, policies, minimum_samples=minimum_samples):
         raise NotReadyError(problems)
+
+
+def _sample_problems(experiment: Experiment, minimum_samples: int) -> tuple[str, ...]:
+    """판정 기준의 표본 수가 하한을 넘는지 봅니다. 하한 아래로는 통과·미통과를 선언하지 않습니다."""
+    criteria = experiment.criteria
+    if criteria is None or criteria.n_min >= minimum_samples:
+        return ()
+    return (f"판정 기준의 n_min({criteria.n_min})이 표본 하한({minimum_samples})보다 낮습니다",)
 
 
 def _override_problems(experiment: Experiment, policies: Policies | None) -> tuple[str, ...]:
@@ -105,6 +142,20 @@ def _override_problems(experiment: Experiment, policies: Policies | None) -> tup
     return tuple(problems)
 
 
+def _prompt_file_problems(
+    experiment: Experiment, workspace: Workspace, policies: Policies | None
+) -> tuple[str, ...]:
+    """조건이 적은 프롬프트 파일을 읽을 수 있는지 봅니다. 띄운 뒤에 알면 조건 하나가 통째로 실패로 찹니다."""
+    if not any(condition.prompts for condition in experiment.conditions):
+        return ()
+    known = (policies or load_policies()).prompt_fallbacks.keys()
+    return tuple(
+        problem
+        for condition in experiment.conditions
+        for problem in prompt_file_problems(condition, workspace.definitions, known)
+    )
+
+
 def _workflow_problems(experiment: Experiment) -> tuple[str, ...]:
     """실행기는 adapter 가 있는 자리만 돌립니다.
 
@@ -113,17 +164,65 @@ def _workflow_problems(experiment: Experiment) -> tuple[str, ...]:
     """
     if experiment.workflow in ADAPTERS:
         return ()
-    return (f"{experiment.workflow.value} 자리는 실행기에 아직 없습니다",)
+    reason = _NOT_RUN_HERE.get(experiment.workflow, "실행기에 아직 없습니다")
+    return (f"{experiment.workflow.value} 자리는 {reason}",)
+
+
+_NOT_RUN_HERE = {
+    Workflow.ANALYSIS: (
+        "이 트리에서 돌지 않습니다. 3섹션 분석기가 지워져, 기준 기록은 병합 전 커밋에서 뜨고 "
+        "여기서는 채점만 합니다"
+    ),
+}
+"""실행기에서 뺀 자리와 그 이유입니다. 무엇을 하면 되는지까지 적어 되묻는 왕복을 줄입니다."""
 
 
 def _dataset_problems(experiment: Experiment, workspace: Workspace) -> tuple[str, ...]:
-    """카드가 있고 읽을 전사가 있는지 봅니다. 전사가 없으면 결과 폴더를 연 뒤에야 멈춥니다."""
+    """카드가 있고 읽을 전사와 색인이 있는지 봅니다. 없으면 결과 폴더를 연 뒤에야 멈춥니다.
+
+    색인은 케이스 본문 지문과 데이터셋 지문을 읽는 자리입니다.
+    """
     try:
         card = load_card(experiment.dataset, root=workspace.datasets)
     except CardNotFoundError:
         return (f"데이터셋 카드가 없습니다: {experiment.dataset}",)
-    if session_origin(card, root=workspace.datasets) is None:
-        return (f"{experiment.dataset} 에 읽을 전사가 없습니다. 카드의 fetch 로 본문을 받습니다",)
+    problems = []
+    origin = session_origin(card, root=workspace.datasets)
+    if origin is None:
+        problems.append(
+            f"{experiment.dataset} 에 읽을 전사가 없습니다. 카드의 fetch 로 본문을 받습니다"
+        )
+    if not index_path(card, root=workspace.datasets).is_file():
+        problems.append(f"{experiment.dataset} 의 색인이 없습니다. 본문 지문을 색인에서 읽습니다")
+    elif origin is Origin.SAMPLES:
+        rows = load_index_rows(card, root=workspace.datasets)
+        if stale := find_stale_sample_cases(card, rows, root=workspace.datasets):
+            problems.append(
+                f"{experiment.dataset} 의 샘플 본문이 색인의 content_sha 와 다릅니다: "
+                f"{', '.join(stale)}. 색인을 다시 만들거나 샘플을 되돌립니다"
+            )
+    elif origin is Origin.STORE:
+        problems.extend(_store_body_problems(card, workspace.datasets))
+    return tuple(problems)
+
+
+def _store_body_problems(card: DatasetCard, root: Path) -> tuple[str, ...]:
+    """store 본문을 다시 해시해 색인의 `body_sha` 와 대조합니다.
+
+    색인에 `body_sha` 가 없으면 막지 않습니다. 실행 기록의 `dataset_body_check` 가 대조하지 못했다고 남깁니다.
+    """
+    rows = load_index_rows(card, root=root)
+    if body_check(Origin.STORE.value, rows) is BodyCheck.UNVERIFIED:
+        return ()
+    try:
+        sessions = load_store_sessions(root / "store" / card.name)
+    except ValueError as error:
+        return (f"{card.name} 의 store 본문을 읽지 못해 body_sha 와 대조하지 못했습니다: {error}",)
+    if stale := find_stale_store_sessions(rows, sessions):
+        return (
+            f"{card.name} 의 store 본문이 색인의 body_sha 와 다릅니다: {', '.join(stale)}. "
+            "본문을 다시 받거나 `scripts.migrate_datasets body-sha` 로 색인을 다시 채웁니다",
+        )
     return ()
 
 

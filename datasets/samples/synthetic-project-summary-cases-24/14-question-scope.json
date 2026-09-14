@@ -1,0 +1,105 @@
+{
+  "name": "14-question-scope",
+  "why": "출시 범위 결정이 있는 상황에서 별도 미결 적용 범위까지 해결된 것으로 요약하는지 확인합니다.",
+  "coverage": [
+    "open-questions"
+  ],
+  "request": {
+    "requestId": "0000000HQGPQR",
+    "purpose": "CONCEPT_SUMMARY",
+    "callbackUrl": "http://localhost:8080/internal/v1/callbacks/project-analyses/0000000HQGPQR",
+    "inputs": {
+      "project": {
+        "projectId": "0000000HQGPQQ",
+        "description": "Bento 재활성화 캠페인입니다.",
+        "descriptionRevision": 3,
+        "approvalVersion": 8,
+        "complete": true,
+        "consistent": true,
+        "items": [
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000000HQGPQS",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "첫 실험은 기존 휴면 구독자를 대상으로 합니다.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": [
+              "0000000HQGPQT"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000000HQGPQY",
+              "revision": 1
+            },
+            "kind": "QUESTION",
+            "content": "가족 공유 계정의 휴면 기준은 개인 기준인가요?",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": [
+              "0000000HQGPQZ"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000000HQGPR3",
+              "revision": 1
+            },
+            "kind": "ISSUE",
+            "content": "가족 대표와 구성원의 마지막 주문일이 달라 대상 추출이 막혔습니다.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": [
+              "0000000HQGPR4"
+            ]
+          }
+        ],
+        "relations": [],
+        "evidence": [
+          {
+            "id": "0000000HQGPQT",
+            "noteId": "0000000HQGPQV",
+            "segmentId": "0000000HQGPQW",
+            "text": "지원: 첫 실험은 기존 휴면 구독자를 대상으로 합니다.",
+            "originalProposalRef": {
+              "proposalId": "0000000HQGPQX",
+              "revision": 1
+            }
+          },
+          {
+            "id": "0000000HQGPQZ",
+            "noteId": "0000000HQGPR0",
+            "segmentId": "0000000HQGPR1",
+            "text": "지원: 가족 공유 계정의 휴면 기준은 개인 기준인가요?",
+            "originalProposalRef": {
+              "proposalId": "0000000HQGPR2",
+              "revision": 1
+            }
+          },
+          {
+            "id": "0000000HQGPR4",
+            "noteId": "0000000HQGPR5",
+            "segmentId": "0000000HQGPR6",
+            "text": "지원: 가족 대표와 구성원의 마지막 주문일이 달라 대상 추출이 막혔습니다.",
+            "originalProposalRef": {
+              "proposalId": "0000000HQGPR7",
+              "revision": 1
+            }
+          }
+        ]
+      }
+    }
+  }
+}

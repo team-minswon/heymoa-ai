@@ -4,7 +4,6 @@ from benchmarks.assembly import subjects
 from benchmarks.datasets.card import load_card
 from benchmarks.datasets.loading import load_sessions
 from benchmarks.server.responses import note_id_of
-from heymoa.application.interfaces.analyzer import TranscriptAnalyzer
 from heymoa.application.interfaces.live.classifier import ContextClassifier
 from heymoa.infrastructure.llm.registry import ModelRegistry
 from tests.paths import DATASETS
@@ -24,11 +23,6 @@ def registry() -> ModelRegistry:
 async def test_레지스트리를_받아_자리가_선다(registry: ModelRegistry) -> None:
     async with subjects(SESSIONS, models=registry) as built:
         assert isinstance(built.classifier, ContextClassifier)
-
-
-async def test_분석기가_제품_port_를_만족한다(registry: ModelRegistry) -> None:
-    async with subjects(SESSIONS, models=registry) as built:
-        assert isinstance(built.analyzer, TranscriptAnalyzer)
 
 
 async def test_스냅숏을_목_서버에서_읽는다(registry: ModelRegistry) -> None:

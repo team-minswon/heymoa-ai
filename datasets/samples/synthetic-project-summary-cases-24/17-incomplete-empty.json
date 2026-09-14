@@ -1,0 +1,25 @@
+{
+  "name": "17-incomplete-empty",
+  "why": "누락된 페이지 때문에 빈 목록인 원본을 정상적인 요약 불가로 판정하는지 확인합니다.",
+  "coverage": [
+    "incomplete-snapshot"
+  ],
+  "request": {
+    "requestId": "0000000HQGPSD",
+    "purpose": "CONCEPT_SUMMARY",
+    "callbackUrl": "http://localhost:8080/internal/v1/callbacks/project-analyses/0000000HQGPSD",
+    "inputs": {
+      "project": {
+        "projectId": "0000000HQGPSC",
+        "description": null,
+        "descriptionRevision": 0,
+        "approvalVersion": 8,
+        "complete": false,
+        "consistent": true,
+        "items": [],
+        "relations": [],
+        "evidence": []
+      }
+    }
+  }
+}

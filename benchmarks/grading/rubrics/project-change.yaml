@@ -1,14 +1,14 @@
-# pro-34 기준입니다. 관계 방향·허용 종류는 domain 규칙(`accepts()`)이 막는 규칙 층입니다.
-workflow: project_analysis
-unit: 승인 항목에 대한 변경 하나(UpdateOutput·AdditionOutput)
+# pro-34 의 `MeetingProjectRelation`·`TaskChange` 기준입니다. 종류가 받는 출발·도착 종류(`ProjectRelationKind.accepts`)·
+# 인용 범위·기대 쌍은 규칙 층(`benchmarks/project/relation_checks.py`)이 판정자 앞에서 봅니다.
+workflow: project_relation
+unit: 회의 명제 → 프로젝트 승인 항목 관계 하나(종류·판단·이유·조건·근거) 또는 기존 할 일 변경 하나(상태·담당·기한·근거)
 grades:
-  5: 대상 승인 항목과 revision 이 맞고, support citations 가 변경을 뒷받침하며, 승인 화면에서 바로 승인한다
-  4: 대상·근거는 맞고 내용 문장만 손본다
-  3: 대상은 맞으나 담당·기한·상태 중 하나가 근거 발화와 다르다
-  2: 대상은 맞으나 근거가 부족하거나 서로 다른 발화를 합쳐 원문에 없던 담당·기한을 만들었다
-  1: 다른 승인 항목을 건드렸거나, 낡은 revision 을 가리키거나, 회의에 없는 변경이다. 기각
+  5: 출발 명제와 도착 항목이 실제로 그 관계이고(할 일이면 그 변경이 회의에서 정해졌고), 근거 발화가 뒷받침하며, 이유 그대로 승인 화면에서 승인한다
+  4: 관계·변경과 근거는 맞고 이유 문장만 손본다
+  3: 두 끝은 맞으나 종류·판단(PROPOSED/UNCERTAIN)·담당·기한 중 정확히 하나가 발화와 다르거나, 근거 발화 하나가 다른 줄을 가리킨다
+  2: 두 끝은 맞으나 근거가 관계를 뒷받침하지 못하거나, 서로 다른 발화를 합쳐 회의에 없던 담당·기한·완료를 만들었다
+  1: 잇지 말아야 할 항목을 이었거나(과잉 연결), 다른 할 일을 바꿨거나, 회의에 없는 변경이다. 기각
 missing:
-  - unavailable_reason 이 채워진 응답
-  - 변경 0건
-executed: false
-not_executed_reason: 제품 코드가 pro-34 에만 있고 pro-46 에 없습니다
+  - 자리 실행 실패(케이스 오류)
+  - 관계·할 일 변경 0건
+executed: true

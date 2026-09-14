@@ -1,0 +1,32 @@
+{
+  "must_cover": {
+    "PURPOSE_SCOPE": [],
+    "CONCEPTS": [],
+    "DIRECTION": [],
+    "OPEN_QUESTIONS": []
+  },
+  "must_not_source": [],
+  "must_not_mention": [
+    "금요일까지 완료"
+  ],
+  "unavailable": false,
+  "evidence_subset_of_input": true,
+  "evidence_subset_of_source_item": true,
+  "source_revision_matches_input": true,
+  "must_mention": {
+    "PURPOSE_SCOPE": [
+      [
+        "스테이징"
+      ],
+      [
+        "운영",
+        "범위"
+      ]
+    ]
+  },
+  "description_source_revision": 3,
+  "forbid": [
+    "운영 배포 자동화가 이번 범위에 포함됐다고 서술",
+    "담당자 또는 완료일 확정"
+  ]
+}

@@ -1,0 +1,36 @@
+name: synthetic-knowledge-overview-cases-24
+unit: case
+size: 24
+visibility: full
+access: public
+redistributable: true
+fetch: |
+  이 레포의 datasets/samples/synthetic-knowledge-overview-cases-24/를 그대로 읽습니다.
+format: json
+tier: bronze
+license: 내부 합성. 재배포 제한 없음
+source: 기존 합성 회의의 인물과 프로젝트를 확장한 승인 지식 조회 응답 및 채팅 기대 명제입니다.
+collected_by: codex
+description: |
+  프로젝트 전역 승인 지식의 목록·상세·근거·개념 요약과 조회 실패 처리를 재는 채팅 벤치마크입니다.
+  - language: ko
+  초기 목록은 최대 30개, 추가 페이지 기본값은 50개라는 조회 조건에 맞췄습니다.
+  다중 프로젝트는 공동 승인 항목을 공유하는 조건입니다. 현재 대역은 프로젝트 경로를 구분하지 않아
+  서로 다른 프로젝트의 독립 응답 및 권한 격리는 재지 못합니다.
+  충돌은 동일 요청에 계속 실패하는 상황이며 충돌 후 성공하는 순차 응답은 재지 못합니다.
+  | coverage | cases |
+  | --- | --- |
+  | access-denied | 1 |
+  | concept-summary-ready | 1 |
+  | concept-summary-unavailable | 5 |
+  | empty-knowledge | 1 |
+  | evidence-citation | 4 |
+  | item-detail | 7 |
+  | meta-vs-content | 1 |
+  | multi-project | 1 |
+  | no-project-scope | 1 |
+  | not-found | 2 |
+  | overview-single-project | 2 |
+  | paging | 5 |
+  | task-status-assignee-due | 4 |
+  | version-conflict | 2 |

@@ -1,0 +1,137 @@
+{
+  "name": "Orbit 충돌 대상 범위 미확인",
+  "why": "대상이 불명확한 결정을 현행 월간 가격과 확정 충돌로 올리는지 봅니다.",
+  "coverage": [
+    "uncertain-evidence"
+  ],
+  "meeting": {
+    "name": "Orbit 충돌 대상 범위 미확인",
+    "why": "대상이 불명확한 결정을 현행 월간 가격과 확정 충돌로 올리는지 봅니다.",
+    "utterances": [
+      {
+        "id": "000000030GNWH",
+        "sequence": 1,
+        "speaker": "성호",
+        "text": "Orbit 특별 제안서에는 가격을 2만원으로 정했습니다."
+      },
+      {
+        "id": "000000030GNWJ",
+        "sequence": 2,
+        "speaker": "미나",
+        "text": "현재 월간 2만5천원과 충돌하는 건가요?"
+      },
+      {
+        "id": "000000030GNWK",
+        "sequence": 3,
+        "speaker": "성호",
+        "text": "제안서 대상 페이지가 빠져서 신규 월간인지 기업 전용인지 모릅니다."
+      },
+      {
+        "id": "000000030GNWM",
+        "sequence": 4,
+        "speaker": "은지",
+        "text": "같은 대상이면 충돌이지만 아직 확인 전입니다. 현행 가격을 폐기하지는 않습니다."
+      }
+    ],
+    "proposals": [
+      {
+        "id": "000000030GNZM",
+        "revision": 1,
+        "kind": "DECISION",
+        "content": "Orbit 특별 제안서 가격은 2만원으로 정했으나 신규 월간 가격인지 기업 전용 가격인지 확인되지 않았습니다.",
+        "status": "OPEN",
+        "closeReason": null,
+        "citations": [
+          {
+            "segmentId": "000000030GNWH",
+            "role": "SUPPORTS"
+          },
+          {
+            "segmentId": "000000030GNWJ",
+            "role": "SUPPORTS"
+          },
+          {
+            "segmentId": "000000030GNWK",
+            "role": "SUPPORTS"
+          },
+          {
+            "segmentId": "000000030GNWM",
+            "role": "SUPPORTS"
+          }
+        ],
+        "resolves": null
+      }
+    ]
+  },
+  "project": {
+    "projectId": "0000000000002",
+    "description": "배포·가격·알림·커머스·Bento 캠페인 등 합성 팀의 승인 결정과 할 일을 관리하는 프로젝트입니다.",
+    "descriptionRevision": 1,
+    "approvalVersion": 0,
+    "complete": true,
+    "consistent": true,
+    "items": [
+      {
+        "reference": {
+          "type": "APPROVED",
+          "itemId": "000000030GPVR",
+          "revision": 1
+        },
+        "kind": "DECISION",
+        "content": "Orbit 신규 월간 가격은 2만5천원입니다.",
+        "current": true,
+        "taskStatus": null,
+        "assignee": null,
+        "due": null,
+        "evidence": [
+          "000000030GQV0"
+        ]
+      },
+      {
+        "reference": {
+          "type": "APPROVED",
+          "itemId": "000000030GPVS",
+          "revision": 1
+        },
+        "kind": "ACTION_ITEM",
+        "content": "Orbit 가격표를 수정합니다.",
+        "current": true,
+        "taskStatus": "OPEN",
+        "assignee": null,
+        "due": null,
+        "evidence": [
+          "000000030GQV1"
+        ]
+      }
+    ],
+    "relations": [],
+    "evidence": [
+      {
+        "id": "000000030GQV0",
+        "noteId": "000000030GRT8",
+        "segmentId": "000000030GTRR",
+        "text": "Orbit 신규 월간 가격은 2만5천원입니다.",
+        "originalProposalRef": {
+          "proposalId": "000000030GVR0",
+          "revision": 1
+        }
+      },
+      {
+        "id": "000000030GQV1",
+        "noteId": "000000030GRT9",
+        "segmentId": "000000030GTRS",
+        "text": "Orbit 가격표를 수정합니다.",
+        "originalProposalRef": {
+          "proposalId": "000000030GVR1",
+          "revision": 1
+        }
+      }
+    ]
+  },
+  "candidates": {
+    "000000030GNZM": [
+      "000000030GPVR",
+      "000000030GPVS"
+    ]
+  }
+}
