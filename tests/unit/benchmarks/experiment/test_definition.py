@@ -1,3 +1,4 @@
+from decimal import Decimal
 from typing import Any
 
 import pytest
@@ -32,6 +33,15 @@ def test_비교인데_조건이_하나면_거부한다() -> None:
         Experiment.model_validate(_definition(conditions=[{"name": "혼자"}]))
 
 
+def test_상한이_0_이하면_거부한다() -> None:
+    with pytest.raises(ValidationError):
+        Experiment.model_validate(_definition(max_usd="0"))
+
+
+def test_상한은_문자열로_적어도_정확히_읽는다() -> None:
+    assert Experiment.model_validate(_definition(max_usd="0.1")).max_usd == Decimal("0.1")
+
+
 def test_표본_하한이_낮으면_거부한다() -> None:
     criteria = dict(_definition()["criteria"]) | {"n_min": 30}
     with pytest.raises(ValidationError):
@@ -57,3 +67,13 @@ def test_조건_이름이_겹치면_거부한다() -> None:
     ]
     with pytest.raises(ValidationError, match="겹칩니다"):
         Experiment.model_validate(definition)
+
+
+def test_케이스_수_상한은_0보다_커야_한다() -> None:
+    with pytest.raises(ValidationError):
+        Experiment.model_validate(_definition(max_cases=0))
+
+
+def test_초기값이_아닌_구간은_이유가_없으면_거부한다() -> None:
+    with pytest.raises(ValidationError):
+        Experiment.model_validate(_definition(bands="bands-tuned.yaml"))

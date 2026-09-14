@@ -9,7 +9,7 @@ from typing import Any
 from langchain_core.messages import HumanMessage
 from langchain_openai import ChatOpenAI
 
-from tests.evaluation.judges import build_judge_model
+from benchmarks.grading.client import build_judge_model
 
 JUDGE_TIMEOUT_SECONDS = 60.0
 

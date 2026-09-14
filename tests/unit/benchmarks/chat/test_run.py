@@ -1,0 +1,89 @@
+"""제품 채팅 경로가 카세트를 지나는지 봅니다. 분석 왕복과 같은 모양입니다.
+
+손으로 만든 게이트웨이 응답이라 모델 답은 비고, 여기서 보는 것은 나가는 경로와 사용량입니다.
+"""
+
+import logging
+from pathlib import Path
+
+import httpx
+from langchain_core.callbacks import BaseCallbackHandler
+
+from benchmarks.budget.ledger import Role
+from benchmarks.budget.meter import Meter
+from benchmarks.cassette.registry import CassetteRegistry
+from benchmarks.cassette.store import FileCassette, Mode
+from benchmarks.cassette.transport import build_cassette_transport
+from benchmarks.chat.case import load_cases
+from benchmarks.chat.metrics import METRIC_LOGGER
+from benchmarks.chat.run import TurnRun, run_case
+from heymoa.infrastructure.llm.prompts import StaticPrompts
+from heymoa.infrastructure.policies.loading import load_policies
+from tests.paths import DATASETS
+from tests.unit.benchmarks.gateway import SseGateway
+
+CASE = load_cases(DATASETS / "samples" / "chatbot-golden-11")["note-refuses-absent"]
+POLICIES = load_policies()
+
+
+def _no_callbacks() -> list[BaseCallbackHandler]:
+    return []
+
+
+async def _chat(
+    mode: Mode, cassette: FileCassette, inner: httpx.AsyncBaseTransport | None, meter: Meter
+) -> list[TurnRun]:
+    client = httpx.AsyncClient(
+        transport=build_cassette_transport(mode, cassette, inner, meter=meter)
+    )
+    models = CassetteRegistry(
+        "benchmark",
+        "http://gateway.benchmark/v1",
+        timeout_seconds=5.0,
+        providers=("openai",),
+        client=client,
+    )
+    try:
+        return await run_case(
+            CASE,
+            policies=POLICIES,
+            models=models,
+            prompts=StaticPrompts(POLICIES.prompt_fallbacks),
+            callbacks=_no_callbacks,
+        )
+    finally:
+        await client.aclose()
+
+
+async def test_채팅이_게이트웨이로_나간다(tmp_path: Path) -> None:
+    gateway = SseGateway()
+    await _chat(Mode.RECORD, FileCassette(tmp_path), gateway, Meter("chat", 1, budget=None))
+    assert gateway.calls > 0
+
+
+async def test_채팅_재생은_게이트웨이로_안_나간다(tmp_path: Path) -> None:
+    cassette = FileCassette(tmp_path)
+    await _chat(Mode.RECORD, cassette, SseGateway(), Meter("chat", 1, budget=None))
+    gateway = SseGateway()
+    await _chat(Mode.REPLAY, cassette, gateway, Meter("chat", 1, budget=None))
+    assert gateway.calls == 0
+
+
+async def test_채팅_녹음이_제품_토큰을_센다(tmp_path: Path) -> None:
+    meter = Meter("chat", 1, budget=None)
+    await _chat(Mode.RECORD, FileCassette(tmp_path), SseGateway(), meter)
+    assert meter.tallies[Role.PRODUCT].input_tokens > 0
+
+
+async def test_턴마다_결과를_낸다(tmp_path: Path) -> None:
+    runs = await _chat(
+        Mode.RECORD, FileCassette(tmp_path), SseGateway(), Meter("chat", 1, budget=None)
+    )
+    assert len(runs) == len(CASE.turns)
+
+
+async def test_채팅_실행이_끝나면_지표_로거_레벨을_되돌린다(tmp_path: Path) -> None:
+    logger = logging.getLogger(METRIC_LOGGER)
+    before = logger.level
+    await _chat(Mode.RECORD, FileCassette(tmp_path), SseGateway(), Meter("chat", 1, budget=None))
+    assert logger.level == before

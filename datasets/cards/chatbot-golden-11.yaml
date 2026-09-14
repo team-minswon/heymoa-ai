@@ -1,0 +1,17 @@
+name: chatbot-golden-11
+unit: case
+size: 11
+visibility: full
+access: public
+redistributable: true
+fetch: |
+  이 레포에 들어 있습니다. `datasets/samples/chatbot-golden-11/` 를 그대로 씁니다.
+format: json
+tier: bronze
+license: 내부 합성. 재배포 제한 없음
+source: 채팅 품질 게이트를 세우려고 손으로 쓴 합성 노트·전사·검색 hit 와 턴별 기대 명제입니다
+collected_by: 손으로
+description: |
+  pytest 채팅 게이트(`tests/evaluation/chatbot/`)와 Langfuse `chatbot-golden` 데이터셋과 채팅
+  실험이 같은 파일을 읽습니다. 턴마다 `expect` 에 정답 문장이 아니라 검증 가능한 명제를 적습니다.
+  - language: ko

@@ -77,7 +77,10 @@ DATASETS = (
         "analysis-golden", "분석 골든셋 (합성 전사)", EVAL / "analysis" / "cases", _analysis_payload
     ),
     Dataset(
-        "chatbot-golden", "챗봇 골든셋 (합성 노트)", EVAL / "chatbot" / "cases", _chatbot_payload
+        "chatbot-golden",
+        "챗봇 골든셋 (합성 노트)",
+        ROOT / "datasets" / "samples" / "chatbot-golden-11",
+        _chatbot_payload,
     ),
     Dataset(
         "retrieval-golden",

@@ -1,0 +1,16 @@
+# spec 의 초기 해석 구간입니다. 실측 분포가 없어 시작점으로 둔 값이고, 첫 기준선 실험의 분포를 본 뒤
+# **결과를 보기 전에** 사전등록에서만 옮깁니다. 양호: 이 지표로는 후보를 막지 않는다. 주의: 원인을
+# 해석 절에 적어야 후보를 올린다. 불량: 이 지표 하나로 후보를 기각한다.
+#
+# relative 가 참인 지표는 기준선 대비 배수입니다. 기준선 자신에는 구간이 없습니다.
+채택률: {good: 0.70, bad: 0.50, higher_is_better: true, source: 초기값}
+등급 평균: {good: 4.0, bad: 3.0, higher_is_better: true, source: 초기값}
+폐기율: {good: 0.05, bad: 0.15, higher_is_better: false, source: 초기값}
+헛것률: {good: 0.05, bad: 0.15, higher_is_better: false, source: "초기값. 규칙 층 UNGROUNDED_CEILING 과 같은 자리를 등급으로 다시 잰 것"}
+오귀속률: {good: 0.05, bad: 0.15, higher_is_better: false, source: 초기값}
+종류 오류율: {good: 0.05, bad: 0.15, higher_is_better: false, source: 초기값}
+실패율: {good: 0.02, bad: 0.05, higher_is_better: false, source: "ontology v090 사전등록의 무효 조건(호출 실패율 5% 초과)"}
+캐시 읽기 비율: {good: 0.60, bad: 0.20, higher_is_better: true, source: "APP-517 실측 81.9%"}
+케이스당 비용: {good: 1.0, bad: 1.5, higher_is_better: false, relative: true, source: "초기값. 기준선의 1.5배 초과면 불량"}
+케이스당 입력 토큰: {good: 1.2, bad: 1.5, higher_is_better: false, relative: true, source: "초기값. 기준선 +20% 까지 양호"}
+원장 위반률: {good: 0.02, bad: 0.10, higher_is_better: false, source: 초기값}

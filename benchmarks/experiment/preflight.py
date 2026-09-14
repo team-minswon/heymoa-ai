@@ -9,14 +9,16 @@ import subprocess
 from dataclasses import dataclass
 from pathlib import Path
 
+from benchmarks.budget.pricing import load_pricing
 from benchmarks.cassette.store import Mode
 from benchmarks.datasets.card import CardNotFoundError, load_card
 from benchmarks.datasets.loading import session_origin
-from benchmarks.experiment.definition import Experiment, Workflow
+from benchmarks.experiment.adapters import ADAPTERS
+from benchmarks.experiment.definition import Experiment
 from benchmarks.experiment.overrides import OverrideError, apply_overrides
 from heymoa.infrastructure.policies.loading import Policies, load_policies
 
-__all__ = ["NotReadyError", "Workspace", "problems_of", "require_ready"]
+__all__ = ["NotReadyError", "PaidRun", "Workspace", "problems_of", "require_ready"]
 
 
 class NotReadyError(RuntimeError):
@@ -27,6 +29,18 @@ class NotReadyError(RuntimeError):
         self.problems = problems
 
 
+# 승인한 유료 실행 조건은 실험 자리의 일부로만 쓰여 자리와 한 파일에 둡니다.
+@dataclass(frozen=True, slots=True)
+class PaidRun:
+    """사람이 유료 실행을 승인했을 때의 조건입니다."""
+
+    pricing: Path
+    """값을 매길 단가 스냅숏입니다."""
+
+    ledger: Path
+    """기계 하나에 하나인 원장입니다."""
+
+
 @dataclass(frozen=True, slots=True)
 class Workspace:
     """실험이 읽고 쓰는 자리들과 사람이 승인한 한도입니다."""
@@ -35,6 +49,8 @@ class Workspace:
     datasets: Path
     cassettes: Path
     results: Path
+    paid: PaidRun | None = None
+    """없으면 게이트웨이로 나가는 모드를 띄우지 않습니다."""
 
 
 def problems_of(
@@ -54,7 +70,7 @@ def problems_of(
         *_dataset_problems(experiment, workspace),
         *_tree_problems(workspace),
         *_cassette_problems(experiment, workspace),
-        *_gateway_problems(experiment),
+        *_gateway_problems(experiment, workspace, policies),
         *_index_problems(experiment),
     )
 
@@ -90,12 +106,12 @@ def _override_problems(experiment: Experiment, policies: Policies | None) -> tup
 
 
 def _workflow_problems(experiment: Experiment) -> tuple[str, ...]:
-    """실행기가 아직 회의 뒤 분석만 돌립니다.
+    """실행기는 adapter 가 있는 자리만 돌립니다.
 
     띄운 뒤에 케이스마다 실패로 남기면 실험 폴더가 하나 생기고 기록이 전부 실패로 찹니다.
     무엇을 못 하는지는 띄우기 전에 아는 것이라 여기서 막습니다.
     """
-    if experiment.workflow is Workflow.ANALYSIS:
+    if experiment.workflow in ADAPTERS:
         return ()
     return (f"{experiment.workflow.value} 자리는 실행기에 아직 없습니다",)
 
@@ -142,19 +158,48 @@ def _cassette_problems(experiment: Experiment, workspace: Workspace) -> tuple[st
     return ()
 
 
-def _gateway_problems(experiment: Experiment) -> tuple[str, ...]:
-    """실제 게이트웨이로 나가는 실행은 아직 막습니다.
+def _gateway_problems(
+    experiment: Experiment, workspace: Workspace, policies: Policies | None
+) -> tuple[str, ...]:
+    """게이트웨이로 나가는 실행은 사람의 승인과 상한과 단가표가 있어야 뜹니다.
 
-    **막지 않으면 승인도 상한도 없이 과금됩니다.** 모드 하나만으로 요청이 나가고, 쓴 값을
-    세는 자리가 아직 없어 얼마가 나갔는지도 안 남습니다. 예산이 붙을 때 풀립니다
-    ([APP-561](https://linear.app/minswon/issue/APP-561)).
+    **잔액은 여기서 안 봅니다.** 다 쓴 실험은 첫 요청에서 계측이 막고, 멈춘 이유가 기록에
+    남습니다. 여기서 막으면 그 실험을 다시 띄웠다는 사실이 어디에도 안 남습니다.
     """
     if experiment.mode is Mode.REPLAY:
         return ()
-    return (
-        f"{experiment.mode.value} 모드는 게이트웨이로 나갑니다. 쓴 값을 세는 자리가 "
-        "아직 없어 막습니다",
-    )
+    problems = []
+    if experiment.max_usd is None:
+        problems.append("유료 실행은 정의에 max_usd 가 있어야 합니다")
+    if workspace.paid is None:
+        problems.append(
+            f"{experiment.mode.value} 모드는 게이트웨이로 나가 과금됩니다. --paid 로 승인해야 뜹니다"
+        )
+        return tuple(problems)
+    return (*problems, *_pricing_problems(experiment, workspace.paid.pricing, policies))
+
+
+def _pricing_problems(
+    experiment: Experiment, pricing: Path, policies: Policies | None
+) -> tuple[str, ...]:
+    """조건마다 부를 모델이 단가표에 있는지 봅니다.
+
+    없는 모델은 계측이 요청 전에 막지만, 띄운 뒤에 알면 결과 폴더가 실패로 찬 채 남습니다.
+    """
+    if not pricing.is_file():
+        return (f"단가 스냅숏이 없습니다: {pricing}",)
+    rates = load_pricing(pricing).rates
+    base = policies or load_policies()
+    models: set[str] = set()
+    for condition in experiment.conditions:
+        try:
+            applied = apply_overrides(base, condition.overrides)
+        except OverrideError:
+            continue  # `_override_problems` 가 이미 보고합니다
+        models |= {spec.model for spec in applied.call_sites()}
+    if missing := sorted(models - rates.keys()):
+        return (f"단가표에 없는 모델입니다: {', '.join(missing)}",)
+    return ()
 
 
 def _index_problems(experiment: Experiment) -> tuple[str, ...]:

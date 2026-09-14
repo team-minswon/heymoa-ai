@@ -1,4 +1,4 @@
-"""챗봇 골든 데이터셋을 읽습니다.
+"""채팅 케이스를 읽습니다.
 
 전사·노트는 전부 합성입니다. 실제 회의 녹취를 넣지 마세요 — 개인정보이고 저장소에 남습니다.
 
@@ -11,9 +11,10 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-CASE_DIR = Path(__file__).parent / "cases"
+__all__ = ["ChatCase", "Stub", "Turn", "build_case", "load_cases"]
 
 
+# 턴·대역·케이스는 케이스 JSON 한 벌의 모양이라 같은 이유로 함께 바뀌어 한 파일에 둡니다.
 @dataclass(frozen=True, slots=True)
 class Turn:
     user: str
@@ -126,9 +127,9 @@ def build_case(raw: dict[str, Any]) -> ChatCase:
     )
 
 
-def _load(path: Path) -> ChatCase:
-    return build_case(json.loads(path.read_text(encoding="utf-8")))
-
-
-CHAT_CASES = tuple(_load(path) for path in sorted(CASE_DIR.glob("*.json")))
-CHAT_IDS = tuple(path.stem for path in sorted(CASE_DIR.glob("*.json")))
+def load_cases(folder: Path) -> dict[str, ChatCase]:
+    """폴더의 케이스를 파일 이름 순으로 읽습니다. 키는 확장자를 뺀 파일 이름입니다."""
+    return {
+        path.stem: build_case(json.loads(path.read_text(encoding="utf-8")))
+        for path in sorted(folder.glob("*.json"))
+    }

@@ -7,12 +7,16 @@
 도구 결과든 주입된 컨텍스트든 모델에게 가려면 반드시 모델 입력을 지납니다. 거기서 잡습니다.
 """
 
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from typing import Any
 
+from langchain_core.callbacks import BaseCallbackHandler
 from langchain_core.messages import SystemMessage, ToolMessage
 
-__all__ = ["evidence"]
+__all__ = ["EvidenceCallback", "evidence"]
+
+Capture = Callable[[str], None]
+"""모델에게 흘러간 근거 한 조각을 기록합니다. 중복 제거·순서 유지는 호출부가 맡습니다."""
 
 
 def evidence(model_input: Any) -> Iterator[str]:
@@ -27,3 +31,21 @@ def evidence(model_input: Any) -> Iterator[str]:
     for message in messages:
         if isinstance(message, SystemMessage | ToolMessage):
             yield str(message.content)
+
+
+class EvidenceCallback(BaseCallbackHandler):
+    """**모델이 실제로 받은 메시지**를 근거로 기록합니다.
+
+    모델을 감싸지 않고 콜백으로 붙습니다. 감싸면 Langfuse 프롬프트 링크가 끊깁니다.
+    """
+
+    def __init__(self, capture: Capture) -> None:
+        super().__init__()
+        self._capture = capture
+
+    def on_chat_model_start(
+        self, serialized: dict[str, Any], messages: list[list[Any]], **kwargs: Any
+    ) -> None:
+        for batch in messages:
+            for text in evidence(batch):
+                self._capture(text)

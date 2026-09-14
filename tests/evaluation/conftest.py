@@ -9,6 +9,8 @@ from collections.abc import Awaitable, Callable, Iterator
 
 import pytest
 
+from benchmarks.chat.case import ChatCase
+from benchmarks.chat.run import TurnRun
 from heymoa.application.dto.live import ClassificationResult
 from heymoa.application.interfaces.live.classifier import ContextClassifier
 from heymoa.application.policies.classification import ClassificationPolicy
@@ -26,8 +28,7 @@ from heymoa.infrastructure.policies.live import configured_model_version
 from heymoa.infrastructure.policies.loading import load_policies
 from tests.doubles.ports import SnapshotShortlistIndex
 from tests.evaluation.analysis.loading import CASES
-from tests.evaluation.chatbot.harness import TurnRun, build_models, build_prompts, run_case
-from tests.evaluation.chatbot.loading import ChatCase
+from tests.evaluation.chatbot.deployed import build_models, build_prompts, run_deployed
 from tests.evaluation.execution import Once, require_api_key
 from tests.evaluation.live_context.cases import (
     AnnotatedCase,
@@ -100,7 +101,7 @@ def chat_settings() -> Settings:
 def run_chat(chat_settings: Settings) -> Iterator[RunChat]:
     """케이스 하나를 한 번만 돌리고 결과를 캐시합니다. 다시 부르면 비용이 배로 듭니다.
 
-    답을 만드는 일은 `chatbot/harness.py`가 합니다. 데이터셋 실행 스크립트가 같은 함수를
+    답을 만드는 일은 `chatbot/deployed.py`가 `benchmarks.chat.run`으로 합니다. 데이터셋 실행 스크립트가 같은 함수를
     부르므로, 게이트와 스코어가 같은 답을 봅니다.
 
     **끝에 `observability.flush()`을 부릅니다** — analyzer fixture와 같은 이유입니다.
@@ -109,7 +110,7 @@ def run_chat(chat_settings: Settings) -> Iterator[RunChat]:
     once: Once[str, list[TurnRun]] = Once()
 
     async def run(case: ChatCase) -> list[TurnRun]:
-        return await once.run(case.name, lambda: run_case(case, chat_settings))
+        return await once.run(case.name, lambda: run_deployed(case, chat_settings))
 
     yield run
     observability.flush()

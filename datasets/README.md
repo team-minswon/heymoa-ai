@@ -11,7 +11,7 @@
 | heymoa-ontology `4e2f86a` | 17장 | 외부 공개 넷은 ontology 고정 커밋, 운영 DB 에서 뽑은 아홉은 받는 길을 아직 정하지 않았습니다 |
 | 공개 회의록 시리즈 | 9장 | 상류 공개 git 과 고정 커밋 |
 | AMI Meeting Corpus 1.7 | 1장 | AMI 배포처. CC BY 4.0 |
-| 합성 | 1장 | 이 레포 |
+| 합성 | 2장 | 이 레포. 회의 둘(`synthetic-meetings-2`)과 채팅 케이스 열하나(`chatbot-golden-11`) |
 
 카드는 `scripts.migrate_datasets` 의 하위 명령이 만듭니다. 손으로 고치지 않고 원본과 변환을
 고쳐 다시 돌립니다.
@@ -158,6 +158,19 @@ store/<이름>/vectors/<모델>@<차원>/
 
 모델과 차원이 디렉터리 이름에 있어서 다른 모델로 만든 벡터를 집어 쓰는 일이 막힙니다. 없는
 텍스트는 record 모드에서 계산해 넣고 replay 모드에서는 실패합니다.
+
+## 언어와 참조
+
+카드 `description` 의 `- language: ko` 한 줄이 표본 언어입니다. 보고서가 지표마다 이것을 붙이고,
+없으면 "미상" 입니다.
+
+AMI 색인의 `abstract`·`actions`·`decisions` 가 회의 분석의 참조 항목입니다(`overview`·`action_items`·
+`decisions` 에 대응, `benchmarks/datasets/references.py`). 요약이 없는 회의는 참조 0건으로 결측이고,
+한국어 데이터셋에는 참조가 없습니다.
+
+판정자 앵커(등급을 아는 산출)는 데이터셋 본문과 같은 규칙을 따릅니다. 재배포가 되는 데이터셋은
+`index/<이름>/anchors.jsonl`, 안 되는 것은 `store/<이름>/anchors.jsonl` 입니다. 아직 만든 앵커는
+없습니다.
 
 ## 카드가 정본입니다
 

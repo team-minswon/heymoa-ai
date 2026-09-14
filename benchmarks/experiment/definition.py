@@ -4,6 +4,7 @@
 말할 수 없게 됩니다. 판정 기준 필드가 비면 띄우기 전에 막습니다.
 """
 
+from decimal import Decimal
 from enum import StrEnum
 from pathlib import Path
 from typing import Any
@@ -14,6 +15,7 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 from benchmarks.cassette.store import Mode
 
 __all__ = [
+    "INITIAL_BANDS",
     "Condition",
     "Variable",
     "Kind",
@@ -25,6 +27,9 @@ __all__ = [
 
 MINIMUM_SAMPLES = 100
 """게이트 표본 하한입니다. 이 아래로는 통과·미통과를 선언하지 않습니다."""
+
+INITIAL_BANDS = "bands-initial.yaml"
+"""spec 의 초기 해석 구간입니다(`benchmarks/report/` 안). 다른 구간을 고르면 이유를 적어야 합니다."""
 
 
 class Kind(StrEnum):
@@ -48,6 +53,7 @@ class Workflow(StrEnum):
     """무엇을 재는 실험인가입니다. 자리마다 입력과 채점이 다릅니다."""
 
     ANALYSIS = "analysis"
+    CHAT = "chat"
     LIVE = "live"
 
 
@@ -113,6 +119,22 @@ class Experiment(BaseModel):
     needs_index: bool = False
     """검색이나 선별이 판정 대상인가입니다. 참이면 벡터와 실물 인덱스가 필요합니다."""
 
+    max_usd: Decimal | None = Field(default=None, gt=0)
+    """이 실험 이름이 원장 전체에서 쓸 수 있는 추정 USD 입니다. 게이트웨이로 나가는 모드는 이것이
+    있어야 뜹니다. **실행 한 번의 상한이 아닙니다** — 다시 돌리면 남은 값만 씁니다. 부동소수
+    오차를 피하려고 문자열로 적습니다."""
+
+    max_cases: int | None = Field(default=None, gt=0)
+    """데이터셋에서 앞에서부터 이만큼만 돕니다. 비면 전부입니다. 표본을 1·2·4 로 늘려 가며 한
+    케이스의 비용과 시간을 먼저 볼 때 씁니다 — 판정에 쓸 실험은 표본 하한을 넘겨야 합니다."""
+
+    bands: str = Field(default=INITIAL_BANDS, pattern=r"^[a-z0-9-]+\.yaml$")
+    """보고서가 판정에 쓸 구간 파일입니다(`benchmarks/report/` 안). **결과를 보기 전에 정의에 적어서**
+    실행 폴더의 정의 스냅숏이 사전등록이 됩니다."""
+
+    bands_reason: str | None = None
+    """초기값이 아닌 구간을 고른 이유입니다. 보고서 머리에 그대로 실립니다."""
+
     @model_validator(mode="after")
     def require_unique_condition_names(self) -> "Experiment":
         """조건 이름이 겹치지 않는지 확인합니다.
@@ -141,6 +163,19 @@ class Experiment(BaseModel):
             raise ValueError("비교 실험은 조건이 둘 이상이어야 합니다. 비교할 상대가 없습니다")
         if self.criteria is None:
             raise ValueError("비교 실험은 판정 기준을 결과 보기 전에 적어야 합니다")
+        return self
+
+    @model_validator(mode="after")
+    def require_reason_for_changed_bands(self) -> "Experiment":
+        """초기값이 아닌 구간을 고르면 이유가 있는지 확인합니다.
+
+        Raises:
+            ValueError: 구간을 바꿨는데 이유가 없습니다.
+        """
+        if self.bands != INITIAL_BANDS and not self.bands_reason:
+            raise ValueError(
+                f"초기값이 아닌 구간({self.bands})을 쓰려면 bands_reason 을 적어야 합니다"
+            )
         return self
 
 

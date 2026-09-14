@@ -16,14 +16,15 @@ from ragas.embeddings import LangchainEmbeddingsWrapper
 from ragas.llms import LangchainLLMWrapper
 from ragas.metrics import Faithfulness, ResponseRelevancy
 
+from benchmarks.chat.case import ChatCase, Turn
+from benchmarks.chat.run import TurnRun
+from benchmarks.grading.client import build_judge_model
 from heymoa.infrastructure.container import Settings
 from heymoa.infrastructure.llm.embeddings import build_embeddings
 from heymoa.infrastructure.policies.loading import load_policies
-from tests.evaluation.chatbot.harness import TurnRun
-from tests.evaluation.chatbot.loading import CHAT_CASES, CHAT_IDS, ChatCase, Turn
+from tests.evaluation.chatbot.golden import CHAT_CASES, CHAT_IDS
 from tests.evaluation.chatbot.rules import HALLUCINATION_FLOOR, faithful
 from tests.evaluation.conftest import RunChat
-from tests.evaluation.judges import build_judge_model
 
 JUDGE_MODEL = "google/gemini-2.5-flash"
 """판정자입니다. **대상과 다른 family를 씁니다** — 대상은 OpenAI 계열입니다.
@@ -46,7 +47,7 @@ JUDGE_MODEL = "google/gemini-2.5-flash"
 **최신이 낫다는 보장이 없습니다.** `3.7-flash`는 5회 중 2회 근거대로 답을 0.00으로
 매겨 자 노릇을 못 합니다. `flash-lite`는 추론 토큰이 출력 예산을 먹어 판정을 못 끝냅니다.
 
-**이 판정자는 허용 provider 목록을 안 지납니다**(`tests/evaluation/judges.py`).
+**이 판정자는 허용 provider 목록을 안 지납니다**(`benchmarks/grading/client.py`).
 여기가 보는 전사는 픽스처라 실제 회의가 아니지만, 실데이터를 물리려면 그 사실을
 먼저 다시 봐야 합니다.
 
@@ -89,7 +90,7 @@ def _judge_model(settings: Settings) -> Any:
     함께 움직여서 비교가 무의미해집니다. effort를 낮춘 답을 effort를 낮춘 판정자가 재면
     점수가 안 떨어질 수 있는데, 그건 답이 좋아서가 아니라 자가 무뎌져서입니다.
 
-    나머지 근거는 `tests/evaluation/judges.py`에 있습니다.
+    나머지 근거는 `benchmarks/grading/client.py`에 있습니다.
     """
     return build_judge_model(
         JUDGE_MODEL,

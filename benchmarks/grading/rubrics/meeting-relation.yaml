@@ -1,0 +1,14 @@
+# pro-34 의 `MeetingRelation` 기준입니다. 종류가 받는 출발·도착 명제 종류는 `MeetingRelationKind.accepts` 가 막는 규칙 층입니다.
+workflow: meeting_relation
+unit: 회의 관계 하나(종류·출발·도착·판단·이유·근거). 판단이 UNCERTAIN 인 관계는 따로 센다
+grades:
+  5: 두 명제가 실제로 그 관계이고, 근거 발화가 관계를 뒷받침하며, 이유 문장 그대로 화면에 실린다
+  4: 관계와 근거는 맞고 이유 문장만 손본다
+  3: 두 명제를 이은 것은 맞으나 종류가 하나 틀렸거나(예 결정의 배경을 해결 제안으로), 근거 발화 하나가 다른 줄을 가리킨다
+  2: 한쪽 명제가 다른 것을 가리키거나, 근거가 관계를 뒷받침하지 못한다
+  1: 잇지 말아야 할 두 명제를 이었다(과잉 연결). 삭제
+missing:
+  - 관계 영역 실패(RegionFailure)
+  - 관계 0건
+executed: false
+not_executed_reason: 제품 코드가 pro-34 에만 있고 pro-46 에 없습니다

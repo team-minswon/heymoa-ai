@@ -8,7 +8,13 @@ import yaml
 
 from benchmarks.cassette.store import Mode
 from benchmarks.experiment.definition import Experiment
-from benchmarks.experiment.preflight import NotReadyError, Workspace, problems_of, require_ready
+from benchmarks.experiment.preflight import (
+    NotReadyError,
+    PaidRun,
+    Workspace,
+    problems_of,
+    require_ready,
+)
 from heymoa.infrastructure.policies.loading import load_policies
 from tests.paths import DATASETS, ROOT
 
@@ -127,26 +133,61 @@ def test_탐색은_덮어쓰기가_있어도_돈다(tmp_path: Path) -> None:
     assert problems_of(experiment, workspace) == ()
 
 
-def test_실행기에_없는_자리는_막는다(tmp_path: Path) -> None:
-    experiment = _experiment(workflow="live")
+def _paid(tmp_path: Path, model: str = "openai/gpt-5.6-luna") -> PaidRun:
+    pricing = tmp_path / "pricing.yaml"
+    pricing.write_text(
+        "as_of: '2026-09-12'\n"
+        "source_url: https://example.test/pricing\n"
+        "models:\n"
+        f"  {model}:\n"
+        "    input_per_million: '1'\n"
+        "    cached_input_per_million: '0.1'\n"
+        "    output_per_million: '2'\n"
+        "    cache_write_per_million: '1'\n",
+        encoding="utf-8",
+    )
+    return PaidRun(pricing=pricing, ledger=tmp_path / "ledger.jsonl")
+
+
+def test_승인_없이_녹음은_막는다(tmp_path: Path) -> None:
+    experiment = _experiment(mode=Mode.RECORD, max_usd="1")
+    with pytest.raises(NotReadyError, match="--paid"):
+        require_ready(experiment, _workspace(tmp_path))
+
+
+def test_승인_없이_실황도_막는다(tmp_path: Path) -> None:
+    experiment = _experiment(mode=Mode.LIVE, max_usd="1")
+    with pytest.raises(NotReadyError, match="--paid"):
+        require_ready(experiment, _workspace(tmp_path))
+
+
+def test_상한_없는_유료_실행은_막는다(tmp_path: Path) -> None:
+    workspace = replace(_workspace(tmp_path), paid=_paid(tmp_path))
+    with pytest.raises(NotReadyError, match="max_usd"):
+        require_ready(_experiment(mode=Mode.RECORD), workspace)
+
+
+def test_단가_스냅숏이_없으면_막는다(tmp_path: Path) -> None:
+    paid = PaidRun(pricing=tmp_path / "없는.yaml", ledger=tmp_path / "ledger.jsonl")
+    workspace = replace(_workspace(tmp_path), paid=paid)
+    with pytest.raises(NotReadyError, match="단가 스냅숏이 없습니다"):
+        require_ready(_experiment(mode=Mode.RECORD, max_usd="1"), workspace)
+
+
+def test_단가표에_없는_모델은_막는다(tmp_path: Path) -> None:
+    workspace = replace(_workspace(tmp_path), paid=_paid(tmp_path, model="다른/모델"))
+    with pytest.raises(NotReadyError, match="단가표에 없는 모델"):
+        require_ready(_experiment(mode=Mode.RECORD, max_usd="1"), workspace)
+
+
+def test_승인과_상한과_단가가_있으면_녹음이_뜬다(tmp_path: Path) -> None:
+    workspace = replace(_workspace(tmp_path), paid=_paid(tmp_path))
+    assert problems_of(_experiment(mode=Mode.RECORD, max_usd="1"), workspace) == ()
+
+
+def test_재생은_승인이_없어도_뜬다(tmp_path: Path) -> None:
     workspace = _workspace(tmp_path, cassettes=_with_cassette(tmp_path))
-    with pytest.raises(NotReadyError, match="실행기에 아직 없습니다"):
-        require_ready(experiment, workspace)
-
-
-def test_실시간은_아직_막는다(tmp_path: Path) -> None:
-    """모드 하나로 게이트웨이에 요청이 나갑니다. 쓴 값을 세는 자리가 아직 없습니다."""
-    experiment = _experiment(mode=Mode.LIVE)
-    workspace = _workspace(tmp_path, cassettes=_with_cassette(tmp_path))
-    with pytest.raises(NotReadyError, match="게이트웨이로 나갑니다"):
-        require_ready(experiment, workspace)
-
-
-def test_녹음도_아직_막는다(tmp_path: Path) -> None:
-    experiment = _experiment(mode=Mode.RECORD)
-    workspace = _workspace(tmp_path, cassettes=_with_cassette(tmp_path))
-    with pytest.raises(NotReadyError, match="게이트웨이로 나갑니다"):
-        require_ready(experiment, workspace)
+    assert problems_of(_experiment(), workspace) == ()
 
 
 def test_탐색_실험의_틀린_덮어쓰기도_막는다(tmp_path: Path) -> None:
@@ -191,3 +232,11 @@ def test_전사가_없는_데이터셋은_막는다(tmp_path: Path) -> None:
     shutil.copy(DATASETS / "cards" / "synthetic-meetings-2.yaml", datasets / "cards")
     workspace = replace(_workspace(tmp_path, cassettes=_with_cassette(tmp_path)), datasets=datasets)
     assert any("전사가 없습니다" in problem for problem in problems_of(_experiment(), workspace))
+
+
+def test_채팅_자리는_띄운다(tmp_path: Path) -> None:
+    experiment = _experiment(
+        workflow="chat", dataset="chatbot-golden-11", conditions=[{"name": "baseline"}]
+    )
+    workspace = _workspace(tmp_path, cassettes=_with_cassette(tmp_path))
+    assert problems_of(experiment, workspace) == ()

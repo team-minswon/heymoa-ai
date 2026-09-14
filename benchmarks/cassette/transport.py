@@ -11,6 +11,9 @@ from dataclasses import dataclass, field
 
 import httpx
 
+from benchmarks.budget.ledger import Role
+from benchmarks.budget.meter import Meter
+from benchmarks.budget.reading import read_actual_cost, read_model, read_usage
 from benchmarks.cassette.store import Cassette, CassetteMissError, Mode, Reply, key_of
 
 __all__ = ["Touched", "build_cassette_transport"]
@@ -55,29 +58,36 @@ def build_cassette_transport(
     cassette: Cassette,
     inner: httpx.AsyncBaseTransport | None = None,
     touched: Touched | None = None,
+    *,
+    meter: Meter,
+    role: Role = Role.PRODUCT,
 ) -> httpx.AsyncBaseTransport:
     """모드에 맞는 transport 를 만듭니다.
 
     Args:
         inner: 실제로 나가는 transport 입니다. 재생 모드에서는 안 씁니다.
+        meter: 호출을 세는 자리입니다. 나가는 모드는 요청마다 이것으로 먼저 막습니다.
+        role: 누구의 호출로 셀지입니다. 판정자 호출은 제품 비용과 따로 셉니다.
 
     Raises:
         ValueError: 나가야 하는 모드인데 안쪽 transport 가 없습니다.
     """
     marks = touched or Touched()
     if mode is Mode.REPLAY:
-        return _ReplayTransport(cassette, marks)
+        return _ReplayTransport(cassette, marks, meter, role)
     if inner is None:
         raise ValueError(f"{mode} 모드는 나가는 transport 가 필요합니다")
-    return _RecordTransport(cassette, inner, marks, saves=mode is Mode.RECORD)
+    return _RecordTransport(cassette, inner, marks, meter, role, saves=mode is Mode.RECORD)
 
 
 class _ReplayTransport(httpx.AsyncBaseTransport):
-    """저장된 것만 냅니다. 없으면 실패합니다."""
+    """저장된 것만 냅니다. 없으면 실패합니다. 토큰은 녹음 당시 값으로 셉니다."""
 
-    def __init__(self, cassette: Cassette, touched: Touched) -> None:
+    def __init__(self, cassette: Cassette, touched: Touched, meter: Meter, role: Role) -> None:
         self._cassette = cassette
         self._touched = touched
+        self._meter = meter
+        self._role = role
 
     async def handle_async_request(self, request: httpx.Request) -> httpx.Response:
         key = _key(request)
@@ -89,31 +99,59 @@ class _ReplayTransport(httpx.AsyncBaseTransport):
                 f"{request.method} {request.url.path}: 카세트에 없습니다 ({key})"
             )
         self._touched.mark(key, reply.body)
+        self._meter.record(self._role, read_model(request.content), read_usage(reply.body))
         return httpx.Response(reply.status, headers=reply.headers, content=reply.body)
 
 
+_NOT_SENT = (
+    httpx.ConnectError,
+    httpx.ConnectTimeout,
+    httpx.PoolTimeout,
+    httpx.ProxyError,
+    httpx.UnsupportedProtocol,
+    httpx.LocalProtocolError,
+)
+"""요청이 게이트웨이에 닿기 전에 난 실패입니다. 청구될 수 없어 값을 못 매긴 호출로 세지 않습니다."""
+
+
 class _RecordTransport(httpx.AsyncBaseTransport):
-    """나가는 응답을 세고, 녹음이면 저장합니다."""
+    """나가기 전에 계측으로 막고, 나간 응답을 세고, 녹음이면 저장합니다."""
 
     def __init__(
         self,
         cassette: Cassette,
         inner: httpx.AsyncBaseTransport,
         touched: Touched,
+        meter: Meter,
+        role: Role,
         *,
         saves: bool,
     ) -> None:
         self._cassette = cassette
         self._inner = inner
         self._touched = touched
+        self._meter = meter
+        self._role = role
         self._saves = saves
 
     async def handle_async_request(self, request: httpx.Request) -> httpx.Response:
-        response = await self._inner.handle_async_request(request)
+        model = read_model(request.content)
+        self._meter.require_call(model)
         # 스트림을 다 읽어 저장하고 같은 바이트로 새로 만듭니다. 안 읽고 넘기면 SDK 가
         # 소비한 뒤라 저장할 것이 남지 않습니다.
-        body = await response.aread()
-        await response.aclose()
+        try:
+            response = await self._inner.handle_async_request(request)
+            try:
+                body = await response.aread()
+            finally:
+                await response.aclose()
+        except _NOT_SENT:
+            raise
+        except BaseException:
+            # 요청은 나갔는데 결과를 모릅니다. 청구됐을 수 있어 값을 못 매긴 호출로 세고 뒤 요청을 막습니다.
+            self._meter.record(self._role, model, None)
+            raise
+        self._meter.record(self._role, model, read_usage(body), actual_usd=read_actual_cost(body))
         headers = {name: response.headers[name] for name in _KEEP if name in response.headers}
         key = _key(request)
         self._touched.mark(key, body)

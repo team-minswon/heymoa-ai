@@ -18,15 +18,22 @@ from pathlib import Path
 
 from pydantic import BaseModel
 
+from benchmarks.budget.meter import Meter
 from heymoa.infrastructure.policies.loading import Policies
 
 __all__ = [
+    "NOT_BILLED",
     "ExperimentRecord",
+    "call_site_settings",
     "code_revision",
     "now",
     "policy_hash",
     "prompt_hashes",
+    "usage_of",
 ]
+
+NOT_BILLED = "과금 없음"
+"""과금되지 않은 실행의 비용 칸입니다. 0 을 적으면 공짜로 잰 실행과 안 잰 실행이 같아 보입니다."""
 
 
 @dataclass
@@ -68,6 +75,27 @@ class ExperimentRecord:
     cassette_misses: int = 0
     """재생할 응답이 없어 터진 호출 수입니다. 연결 오류와 가릅니다 — SDK 가 둘을 같은
     예외로 감싸서, 이 값이 없으면 카세트가 모자란 것을 네트워크 탓으로 읽습니다."""
+
+    usage: dict[str, dict[str, object]] = field(default_factory=dict)
+    """자리(제품·판정자)마다 호출 수·못 읽은 호출 수·토큰 다섯 종·추정 USD 입니다.
+
+    재생의 토큰은 녹음 당시 값입니다. 과금되지 않은 실행의 추정 USD 는 `NOT_BILLED` 입니다.
+    """
+
+    call_sites: dict[str, list[dict[str, object]]] = field(default_factory=dict)
+    """조건마다 모델을 부르는 자리의 모델·effort·provider 입니다. 모델만 바꾼 조건이 여기서 갈립니다."""
+
+    correspondence: dict[str, str] = field(default_factory=dict)
+    """조건마다 배포와 어떻게 다른지입니다. "동작 같음"이 아닌 조건의 결과를 제품 동작으로 읽지 않습니다."""
+
+    pricing_hash: str = NOT_BILLED
+    """값을 매긴 단가 스냅숏의 지문입니다. 단가를 바꾸면 같은 토큰이라도 실험이 갈립니다."""
+
+    cap_usd: str = NOT_BILLED
+    """이 실험 이름의 상한입니다. 실행 한 번이 아니라 원장 전체에 걸립니다."""
+
+    overspent_usd: str = NOT_BILLED
+    """상한을 넘긴 추정 USD 입니다. 동시에 나간 호출이 각자 잔액을 보고 나가면 0 이 아닙니다."""
 
     aborted: int = 0
     """돌기 전에 멈춰서 못 돈 케이스 수입니다."""
@@ -140,6 +168,29 @@ def policy_hash(policies: Policies) -> str:
     return hashlib.sha256(
         json.dumps(values, sort_keys=True, ensure_ascii=False, default=str).encode()
     ).hexdigest()
+
+
+def call_site_settings(policies: Policies) -> list[dict[str, object]]:
+    """모델을 부르는 자리마다 무엇으로 불렀는지입니다."""
+    return [
+        spec.model_dump(mode="json", include={"key", "model", "effort", "providers", "prompt"})
+        for spec in policies.call_sites()
+    ]
+
+
+def usage_of(meter: Meter) -> dict[str, dict[str, object]]:
+    """계측이 센 것을 기록에 옮깁니다."""
+    return {
+        role.value: asdict(tally)
+        | {
+            "estimated_usd": str(tally.estimated_usd) if meter.is_billed else NOT_BILLED,
+            "actual_usd": str(tally.actual_usd) if meter.is_billed else NOT_BILLED,
+            "estimated_without_actual_usd": (
+                str(tally.estimated_without_actual_usd) if meter.is_billed else NOT_BILLED
+            ),
+        }
+        for role, tally in meter.tallies.items()
+    }
 
 
 def _hashable(value: object) -> object:

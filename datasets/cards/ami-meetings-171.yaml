@@ -16,3 +16,4 @@ description: |
   요약이 없는 회의가 있고 색인의 `has_summary` 가 가릅니다.
   발화의 끝 시각은 실제 값이지만 `restore.to_transcript` 가 겹친 발화의 끝을 밉니다. 시각이나 말 겹침을 재는 실험에 쓰지 않습니다.
   영어입니다.
+  - language: en
