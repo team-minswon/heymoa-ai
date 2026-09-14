@@ -1,0 +1,22 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://heymoa.local/schemas/mention.json",
+  "allOf": [{"$ref": "_common.json"}],
+  "unevaluatedProperties": false,
+  "properties": {
+    "rec": {"const": "mention"},
+    "mention_id": {"type": "string", "minLength": 1},
+    "surface_len": {"type": "integer", "minimum": 1},
+    "surface_sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+    "mention_type": {"enum": ["FIRST_PERSON", "SECOND_PERSON", "COLLECTIVE", "DEMONSTRATIVE", "ELLIPSIS", "RELATIVE_TIME"]},
+    "evidence_segment_ids": {"type": "array", "items": {"type": "string"}, "minItems": 1, "uniqueItems": true},
+    "live_resolution_state": {"enum": ["PENDING_SPEAKER", "UNRESOLVED", "PROPOSED"]},
+    "live_candidate_id": {"type": ["string", "null"]},
+    "post_resolution_state": {"enum": ["RESOLVED", "UNRESOLVED"]},
+    "post_candidate_id": {"type": ["string", "null"]},
+    "resolution_basis": {"type": "string", "minLength": 1},
+    "note_id": {"type": "string"},
+    "split": {"enum": ["train", "dev", "test"]}
+  },
+  "required": ["mention_id", "surface_len", "surface_sha256", "mention_type", "evidence_segment_ids", "live_resolution_state", "live_candidate_id", "post_resolution_state", "post_candidate_id", "resolution_basis", "note_id", "split"]
+}

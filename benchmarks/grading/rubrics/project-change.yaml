@@ -1,0 +1,14 @@
+# pro-34 기준입니다. 관계 방향·허용 종류는 domain 규칙(`accepts()`)이 막는 규칙 층입니다.
+workflow: project_analysis
+unit: 승인 항목에 대한 변경 하나(UpdateOutput·AdditionOutput)
+grades:
+  5: 대상 승인 항목과 revision 이 맞고, support citations 가 변경을 뒷받침하며, 승인 화면에서 바로 승인한다
+  4: 대상·근거는 맞고 내용 문장만 손본다
+  3: 대상은 맞으나 담당·기한·상태 중 하나가 근거 발화와 다르다
+  2: 대상은 맞으나 근거가 부족하거나 서로 다른 발화를 합쳐 원문에 없던 담당·기한을 만들었다
+  1: 다른 승인 항목을 건드렸거나, 낡은 revision 을 가리키거나, 회의에 없는 변경이다. 기각
+missing:
+  - unavailable_reason 이 채워진 응답
+  - 변경 0건
+executed: false
+not_executed_reason: 제품 코드가 pro-34 에만 있고 pro-46 에 없습니다

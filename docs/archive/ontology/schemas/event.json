@@ -1,0 +1,23 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://heymoa.local/schemas/event.json",
+  "allOf": [{"$ref": "_common.json"}],
+  "unevaluatedProperties": false,
+  "properties": {
+    "rec": {"const": "event"},
+    "event_id": {"type": "string", "minLength": 1},
+    "kind": {"enum": ["AGENDA", "DECISION", "ACTION_ITEM", "ISSUE", "QA", "STATUS_REPORT", "SPEC", "REFERENCE", "OPINION", "UNTYPED"]},
+    "content_len": {"type": "integer", "minimum": 1},
+    "content_sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+    "formation_state": {"enum": ["PROPOSED", "DISCUSSED", "AGREED", "RESOLVED"]},
+    "lifecycle": {"const": "CANDIDATE"},
+    "evidence_segment_ids": {"type": "array", "items": {"type": "string"}, "minItems": 1, "uniqueItems": true},
+    "first_candidate_seq": {"type": "integer", "minimum": 1},
+    "first_viewer_eligible_seq": {"type": "integer", "minimum": 1},
+    "finalized_seq": {"type": "integer", "minimum": 1},
+    "should_appear_live": {"type": "boolean"},
+    "note_id": {"type": "string"},
+    "split": {"enum": ["train", "dev", "test"]}
+  },
+  "required": ["event_id", "kind", "content_len", "content_sha256", "formation_state", "lifecycle", "evidence_segment_ids", "first_candidate_seq", "first_viewer_eligible_seq", "finalized_seq", "should_appear_live", "note_id", "split"]
+}

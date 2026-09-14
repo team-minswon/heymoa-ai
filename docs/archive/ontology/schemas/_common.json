@@ -1,0 +1,18 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://heymoa.local/schemas/_common.json",
+  "title": "예약 키 — 모든 줄이 들고 다닌다",
+  "description": "출처는 실어 나른다. 사후 매칭으로 되짚지 않는다 (REGULATIONS §4).",
+  "type": "object",
+  "properties": {
+    "dataset":     {"type": "string", "description": "데이터셋 이름. <출처>-<단위>-<크기>"},
+    "run":         {"type": "string", "pattern": "^(v[0-9]{1,4}|ingest-[a-z0-9-]+)$", "description": "회차. ★ 밖에서 들여온 코퍼스는 회차 산출이 아니므로 ingest-<출처> 로 적는다 — 없는 회차 번호를 달면 줄이 거짓말을 한다"},
+    "arm":         {"type": "string", "description": "팔. 축=변형 형태로 적는다"},
+    "prompt_hash": {"type": "string", "minLength": 8, "description": "판을 비교하기 전에 대조한다 (§7)"},
+    "code_rev":    {"type": "string", "minLength": 7, "description": "git sha"},
+    "rec":         {"type": "string", "description": "줄 종류. 스키마 판별자"},
+    "unit_id":     {"type": "string", "description": "이 줄이 말하는 대상의 id"},
+    "tier":        {"enum": ["gold", "silver", "bronze"]}
+  },
+  "required": ["dataset", "run", "arm", "prompt_hash", "code_rev", "rec", "unit_id", "tier"]
+}

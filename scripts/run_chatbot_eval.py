@@ -39,9 +39,10 @@ def _turn_scores(output: list[dict[str, Any]], raw: dict[str, Any]) -> dict[str,
     **턴 수가 케이스와 다르면 아무것도 안 남깁니다.** 덜 채점하면 대표값이 최솟값이라
     어긴 턴이 빠진 채 만점으로 보고됩니다. 실패가 성공으로 보이는 쪽이라 침묵을 고릅니다.
     """
-    from tests.evaluation.chatbot.harness import TurnRun
-    from tests.evaluation.chatbot.loading import build_case
     from tests.evaluation.chatbot.rules import RULES, mention_coverage
+
+    from benchmarks.chat.case import build_case
+    from benchmarks.chat.run import TurnRun
 
     case = build_case(raw)
     if len(output) != len(case.turns):
@@ -93,15 +94,15 @@ def main() -> None:
         return
 
     from langfuse import get_client
-    from tests.evaluation.chatbot.harness import run_case
-    from tests.evaluation.chatbot.loading import build_case
+    from tests.evaluation.chatbot.deployed import run_deployed
 
+    from benchmarks.chat.case import build_case
     from heymoa.infrastructure import observability
 
     async def task(*, item: Any, **_: Any) -> list[dict[str, Any]]:
         # 케이스 하나가 실패해도 회차는 계속 돕니다. 실패한 아이템만 빈 결과로 남습니다.
         try:
-            runs = await run_case(build_case(item.input), settings)
+            runs = await run_deployed(build_case(item.input), settings)
         except Exception as error:  # noqa: BLE001
             print(f"실패  {item.id}  {error}")
             return []

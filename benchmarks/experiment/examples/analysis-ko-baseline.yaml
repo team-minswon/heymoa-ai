@@ -1,0 +1,11 @@
+# 회의 분석 한국어 기준선입니다. 사람 참조가 없어 놓침률은 결측이고 등급 지표만 잽니다.
+# 본문은 이 기계의 store 에만 있습니다. 재배포가 막힌 데이터라 결과 폴더를 원격에 올리지 않습니다.
+name: analysis-ko-baseline
+kind: baseline
+workflow: analysis
+variable: prompt
+dataset: meetings-sessions-161
+mode: replay
+
+conditions:
+  - name: baseline

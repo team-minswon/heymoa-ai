@@ -1,0 +1,111 @@
+{
+  "probe": "ontology-golden",
+  "date": "2026-08-25",
+  "heymoaAi": "2cf7804a915f3af4ccfedc2d5cc3c60437e7ca72",
+  "model": "gpt-5.6-luna/LOW",
+  "variable": "kind 온톨로지 긍정 정의 블록 (19줄) 추가 여부. 그 외 전부 고정",
+  "cases": {
+    "negative": 10,
+    "positive": 13
+  },
+  "repeat": 5,
+  "arms": {
+    "base": {
+      "negative": {
+        "runs": 50,
+        "modelSilent": 29,
+        "deltasSurvived": 0,
+        "runsWithDrop": 21
+      },
+      "positive": {
+        "runs": 65,
+        "modelSilent": 1,
+        "deltasSurvived": 4,
+        "runsWithDrop": 60
+      },
+      "promptLines": 66
+    },
+    "onto": {
+      "negative": {
+        "runs": 50,
+        "modelSilent": 31,
+        "deltasSurvived": 0,
+        "runsWithDrop": 19
+      },
+      "positive": {
+        "runs": 65,
+        "modelSilent": 2,
+        "deltasSurvived": 4,
+        "runsWithDrop": 59
+      },
+      "promptLines": 85
+    }
+  },
+  "perNegativeCase": {
+    "bare_backchannel": {
+      "base": 5,
+      "onto": 5
+    },
+    "dissent_and_issue_are_separate_units": {
+      "base": 0,
+      "onto": 0
+    },
+    "dissent_does_not_retract_target": {
+      "base": 4,
+      "onto": 5
+    },
+    "four_facets_do_not_partially_resolve": {
+      "base": 0,
+      "onto": 0
+    },
+    "non_durable_backchannel": {
+      "base": 5,
+      "onto": 5
+    },
+    "proposal_and_issue_are_separate_units": {
+      "base": 1,
+      "onto": 0
+    },
+    "rationale_without_durable_object": {
+      "base": 1,
+      "onto": 1
+    },
+    "unadopted_proposal_is_not_decision": {
+      "base": 3,
+      "onto": 5
+    },
+    "unrealized_risk_is_not_issue": {
+      "base": 5,
+      "onto": 5
+    },
+    "unvalidated_hypothesis_is_not_insight": {
+      "base": 5,
+      "onto": 5
+    }
+  },
+  "blocker": {
+    "what": "핀 커밋의 evidence 스키마가 anyOf 두 분기(batch roles / REFERENCES)이고 모델이 REFERENCES 분기에 고정된다",
+    "effect": "긍정 case 65회 중 base 60회·onto 59회가 INVALID_EVIDENCE_ROLE 로 통째 drop. 팔과 무관하다",
+    "why_unit_tests_miss_it": "golden 단위 검사는 fixture 의 rawOutput 을 직접 먹여 wire 스키마를 건너뛴다",
+    "already_known": "heymoa-ai 미커밋 schema_wire.py docstring 이 같은 현상을 'golden 이 6/20' 으로 기록하고 anyOf 제거로 고치는 중"
+  },
+  "verdict": "INCONCLUSIVE — 긍정 군은 파이프라인 결함으로 측정 불가. 부정 군은 차이 없음(+2/50)",
+  "usage": {
+    "base": {
+      "calls": 115,
+      "inputTokens": 211790,
+      "outputTokens": 18693
+    },
+    "onto": {
+      "calls": 115,
+      "inputTokens": 246405,
+      "outputTokens": 19477
+    }
+  },
+  "voidedRun": {
+    "reason": "heymoa-ai 작업 트리가 실행 중 편집됨 (프롬프트 56→54줄, fixture 23→22건)",
+    "calls": 220,
+    "inputTokens": 371840,
+    "outputTokens": 30282
+  }
+}

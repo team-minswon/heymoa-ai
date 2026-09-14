@@ -1,0 +1,48 @@
+{
+  "dataset": "synthetic-meetings-2",
+  "meeting_type": "team_meeting",
+  "participants": [
+    "민형",
+    "지원"
+  ],
+  "session_id": "syn-deploy-01",
+  "speaker_state": "NAMED",
+  "utterances": [
+    {
+      "finalized_after_ms": 4000,
+      "sequence": 1,
+      "speaker": "민형",
+      "text": "배포가 전부 수동이라 매번 30분씩 걸립니다."
+    },
+    {
+      "finalized_after_ms": 8000,
+      "sequence": 2,
+      "speaker": "지원",
+      "text": "GitHub Actions 로 자동화하죠. 민형님이 맡아 주시겠어요?"
+    },
+    {
+      "finalized_after_ms": 12000,
+      "sequence": 3,
+      "speaker": "민형",
+      "text": "네, 다음 스프린트에 스테이징부터 붙이겠습니다."
+    },
+    {
+      "finalized_after_ms": 16000,
+      "sequence": 4,
+      "speaker": "지원",
+      "text": "저는 롤백 스크립트를 이번 주 금요일까지 정리하겠습니다."
+    },
+    {
+      "finalized_after_ms": 20000,
+      "sequence": 5,
+      "speaker": null,
+      "text": "점심은 뭐 먹을까요."
+    },
+    {
+      "finalized_after_ms": 24000,
+      "sequence": 6,
+      "speaker": "민형",
+      "text": "결제 모듈 리팩터링은 이번 분기엔 보류합니다."
+    }
+  ]
+}

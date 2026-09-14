@@ -8,7 +8,8 @@
 
 import pytest
 
-from tests.evaluation.chatbot.loading import CHAT_CASES, CHAT_IDS, ChatCase
+from benchmarks.chat.case import ChatCase
+from tests.evaluation.chatbot.golden import CHAT_CASES, CHAT_IDS
 from tests.evaluation.chatbot.rules import (
     mention_coverage,
     missing_mentions,

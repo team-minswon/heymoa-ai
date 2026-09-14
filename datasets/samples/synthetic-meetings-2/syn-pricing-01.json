@@ -1,0 +1,36 @@
+{
+  "dataset": "synthetic-meetings-2",
+  "meeting_type": "team_meeting",
+  "participants": [
+    "민형",
+    "지원"
+  ],
+  "session_id": "syn-pricing-01",
+  "speaker_state": "NAMED",
+  "utterances": [
+    {
+      "finalized_after_ms": 4000,
+      "sequence": 1,
+      "speaker": "지원",
+      "text": "프로 요금제를 월 3만원으로 올리기로 합니다."
+    },
+    {
+      "finalized_after_ms": 8000,
+      "sequence": 2,
+      "speaker": "민형",
+      "text": "연간 결제 할인은 20% 그대로 두죠."
+    },
+    {
+      "finalized_after_ms": 12000,
+      "sequence": 3,
+      "speaker": "지원",
+      "text": "다시 보니 3만원은 과합니다. 2만 5천원으로 내립니다."
+    },
+    {
+      "finalized_after_ms": 16000,
+      "sequence": 4,
+      "speaker": null,
+      "text": "공지는 다음 주에 나갑니다."
+    }
+  ]
+}

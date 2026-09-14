@@ -1,0 +1,11 @@
+run: v073
+axis: semantic_taxonomy
+slug: semantic-taxonomy-readiness
+status: preregistered_silver_type_labels_built_insufficient_quota
+source_config: conf/experiment/v073-semantic-taxonomy-readiness.yaml
+codebook: docs/protocol/v073-semantic-codebook.md
+prompt: prompts/research/v073-semantic-taxonomy.md
+dataset: meetings-sessions-88-plus-approved-collection
+private_root: work/annotation/v073
+aggregate_artifact: artifacts/evaluation.json
+report: report.md

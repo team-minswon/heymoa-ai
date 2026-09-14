@@ -1,0 +1,81 @@
+schema:
+  name: base-v2
+  kinds:
+  - AGENDA
+  - DECISION
+  - ACTION_ITEM
+  - ISSUE
+  - QA
+  - STATUS_REPORT
+  - SPEC
+  - REFERENCE
+  - OPINION
+  - UNTYPED
+  node_types:
+  - EVENT
+  - ENTITY
+  - EVIDENCE
+  record_as_node: false
+  subject_node: false
+  hop_budget: 2
+  approved_only: true
+state:
+  name: base-v1
+  window: 5
+  ttl: 5
+  merge_threshold: 0.1
+  checkpointer: null
+  context_cap: null
+index:
+  name: trgm
+  _target_: heymoa_ontology.index.variants.trgm.TrgmRetriever
+  threshold: 0.1
+dataset:
+  name: qmsum-specific-queries-1576
+  path: datasets/qmsum-specific-queries-1576
+  tier: gold
+  unit: query
+  'n': 1576
+  language: en
+  register: mixed_meeting
+  license: MIT
+judge:
+  name: rules
+  gate: true
+  checks:
+  - format
+  - hallucination
+  - overproduction
+  - omission
+  - evidence
+  - tool_choice
+baseline: scope-property
+seed: 20260819
+run: v075
+axis: schema
+slug: record-hub-leakage
+arms:
+- scope-property
+- record-hub
+expected: 244
+prereg:
+  question: Record 허브 2-hop 확장이 scope 속성 팔보다 다른 회의 근거를 더 섞는가
+  metric: cross_record_leakage_at_12
+  unit: query
+  decision: Record 허브 query leakage가 0이 아니거나 scope-property보다 높으면 기각
+  n_min: 100
+  measurable: true
+  baseline_measured: true
+  dataset_split: test
+  locked_queries: 244
+  synthetic_project_key: qmsum-domain
+  retrieval_k: 12
+  seed_k: 3
+  hub_bonus: 1.0
+  evidence_grade: '[silver/ours]'
+  openai:
+    enabled: false
+note: 'QMSum 회의들은 실제 같은 프로젝트가 아니므로 domain별 합성 project stress test로만 쓴다. 외부 qrels는
+  근거 recall에 쓰지만 회의 간 누출 판정은 [silver/ours]다.
+
+  '

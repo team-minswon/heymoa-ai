@@ -1,0 +1,10 @@
+# 채팅 기준선 한 번입니다. 합성 케이스 11개를 배포 정책 그대로 돌립니다.
+name: chat-baseline
+kind: baseline
+workflow: chat
+variable: prompt
+dataset: chatbot-golden-11
+mode: replay
+
+conditions:
+  - name: baseline

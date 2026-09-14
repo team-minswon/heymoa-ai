@@ -1,0 +1,21 @@
+name: elitr-en-queries-2482
+unit: query
+size: 2482
+visibility: structure_only
+access: internal
+redistributable: false
+fetch: heymoa-ontology 를 받아 `4e2f86a` 로 checkout 한 뒤 `datasets/elitr-en-queries-2482/raw/` 에서 `datasets/store/elitr-en-queries-2482/` 를 만듭니다.
+format: parquet
+tier: gold
+license: unverified
+source: '외부 공개 데이터입니다. 원천: data/elitr/elitr-minuting-corpus-en'
+collected_by: heymoa-ontology 적재
+description: |
+  heymoa-ontology 카드에서 받는 자리가 없어 옮긴 값입니다.
+  - evidence: external
+  - language: en
+  - pii: redacted
+  - register: project_meeting
+  - schema: schemas/query.json
+  - source: external
+  - transcription: human_revised

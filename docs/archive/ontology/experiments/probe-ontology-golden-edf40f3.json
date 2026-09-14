@@ -1,0 +1,170 @@
+{
+  "probe": "ontology-golden",
+  "date": "2026-08-25",
+  "heymoaAi": {
+    "commit": "edf40f383e42652586915541f1d1bfd2563439ad",
+    "branch": "exp/single-call-a2",
+    "note": "anyOf evidence 분기 제거판. 이 커밋에서 1948 unit/replay 검사가 통과한다"
+  },
+  "model": "gpt-5.6-luna/LOW",
+  "variable": "kind 온톨로지 긍정 정의 블록(19줄) 추가 여부. 그 외 전부 고정",
+  "scoring": "operation·개수·금지목록에 더해 **생성 kind 일치**까지 본다. kind 를 빼면 INSIGHT 가 AGENDA 로 새는 것을 놓친다",
+  "cases": {
+    "negative": 10,
+    "positive": 12
+  },
+  "repeat": 5,
+  "arms": {
+    "base": {
+      "promptLines": 52,
+      "negative": {
+        "runs": 50,
+        "pass": 29,
+        "passOperationOnly": 31,
+        "wrongKind": 16,
+        "runsWithDrop": 2
+      },
+      "positive": {
+        "runs": 60,
+        "pass": 52,
+        "passOperationOnly": 52,
+        "wrongKind": 6,
+        "runsWithDrop": 0
+      },
+      "all": {
+        "runs": 110,
+        "pass": 81,
+        "passOperationOnly": 83,
+        "wrongKind": 22,
+        "runsWithDrop": 2
+      }
+    },
+    "onto": {
+      "promptLines": 71,
+      "negative": {
+        "runs": 50,
+        "pass": 41,
+        "passOperationOnly": 42,
+        "wrongKind": 5,
+        "runsWithDrop": 3
+      },
+      "positive": {
+        "runs": 60,
+        "pass": 37,
+        "passOperationOnly": 42,
+        "wrongKind": 19,
+        "runsWithDrop": 6
+      },
+      "all": {
+        "runs": 110,
+        "pass": 78,
+        "passOperationOnly": 84,
+        "wrongKind": 24,
+        "runsWithDrop": 9
+      }
+    }
+  },
+  "perCase": {
+    "added_condition": {
+      "base": 5,
+      "onto": 5
+    },
+    "bare_backchannel": {
+      "base": 5,
+      "onto": 5
+    },
+    "blocker_question_resolution": {
+      "base": 5,
+      "onto": 2
+    },
+    "dissent_and_issue_are_separate_units": {
+      "base": 4,
+      "onto": 5
+    },
+    "dissent_does_not_retract_target": {
+      "base": 5,
+      "onto": 5
+    },
+    "evidence_overflow_does_not_resolve": {
+      "base": 0,
+      "onto": 0
+    },
+    "explicit_reaffirmation": {
+      "base": 5,
+      "onto": 5
+    },
+    "followup_question_does_not_resolve": {
+      "base": 5,
+      "onto": 5
+    },
+    "four_facets_do_not_partially_resolve": {
+      "base": 3,
+      "onto": 4
+    },
+    "next_agenda_question_resolution": {
+      "base": 5,
+      "onto": 0
+    },
+    "non_durable_backchannel": {
+      "base": 5,
+      "onto": 5
+    },
+    "numeric_correction": {
+      "base": 5,
+      "onto": 5
+    },
+    "omitted_subject": {
+      "base": 5,
+      "onto": 5
+    },
+    "proposal_and_issue_are_separate_units": {
+      "base": 3,
+      "onto": 4
+    },
+    "question_resolution": {
+      "base": 2,
+      "onto": 2
+    },
+    "rationale_and_insight_are_separate_units": {
+      "base": 5,
+      "onto": 0
+    },
+    "rationale_without_durable_object": {
+      "base": 0,
+      "onto": 0
+    },
+    "reaffirmation": {
+      "base": 5,
+      "onto": 5
+    },
+    "retraction": {
+      "base": 5,
+      "onto": 3
+    },
+    "unadopted_proposal_is_not_decision": {
+      "base": 0,
+      "onto": 4
+    },
+    "unrealized_risk_is_not_issue": {
+      "base": 1,
+      "onto": 5
+    },
+    "unvalidated_hypothesis_is_not_insight": {
+      "base": 3,
+      "onto": 4
+    }
+  },
+  "usage": {
+    "base": {
+      "calls": 110,
+      "inputTokens": 161665,
+      "outputTokens": 15002
+    },
+    "onto": {
+      "calls": 110,
+      "inputTokens": 194775,
+      "outputTokens": 12704
+    }
+  },
+  "verdict": "온톨로지 블록은 부정 규칙에서 +24%p 를 벌고 긍정에서 -25%p 를 잃는다. 전체 -2.7%p. 현재 형태로는 채택하지 않는다"
+}

@@ -1,0 +1,19 @@
+name: ami-meetings-171
+unit: meeting
+size: 171
+visibility: full
+access: public
+redistributable: true
+fetch: AMI Manual Annotations 1.7 (2014-06-16) 를 http://corpus.amiproject.org/ 에서 받아 풀고 `uv run python -m scripts.migrate_datasets ami --source <manual 폴더>` 로 `datasets/store/ami-meetings-171/` 를 만듭니다.
+format: parquet
+tier: gold
+license: CC BY 4.0
+source: 'AMI Meeting Corpus AMI Manual Annotations 1.7 (2014-06-16). CC BY 4.0 이라 쓸 때 출처를 밝힙니다. 원천: http://corpus.amiproject.org/'
+collected_by: AMI 프로젝트 주석자가 전사하고 요약
+description: |
+  읽은 층은 words · segments · abstractive 셋입니다. 나머지 주석 층은 읽지 않았습니다.
+  화자는 채널 문자(A~D)라 이름이 아닙니다.
+  요약이 없는 회의가 있고 색인의 `has_summary` 가 가릅니다.
+  발화의 끝 시각은 실제 값이지만 `restore.to_transcript` 가 겹친 발화의 끝을 밉니다. 시각이나 말 겹침을 재는 실험에 쓰지 않습니다.
+  영어입니다.
+  - language: en

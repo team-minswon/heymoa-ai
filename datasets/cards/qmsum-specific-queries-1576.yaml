@@ -1,0 +1,21 @@
+name: qmsum-specific-queries-1576
+unit: query
+size: 1576
+visibility: full
+access: internal
+redistributable: true
+fetch: heymoa-ontology 를 받아 `4e2f86a` 로 checkout 한 뒤 `datasets/qmsum-specific-queries-1576/raw/` 에서 `datasets/store/qmsum-specific-queries-1576/` 를 만듭니다.
+format: parquet
+tier: gold
+license: MIT
+source: '외부 공개 데이터입니다. 원천: https://github.com/Yale-LILY/QMSum, 83d7768c1f2b4dfeb091385d3dc7e239b8e5bb7e'
+collected_by: kg build qmsum
+description: |
+  heymoa-ontology 카드에서 받는 자리가 없어 옮긴 값입니다.
+  - evidence: external
+  - language: en
+  - pii: redacted
+  - register: mixed_meeting
+  - schema: schemas/query.json
+  - source: external
+  - transcription: human_revised

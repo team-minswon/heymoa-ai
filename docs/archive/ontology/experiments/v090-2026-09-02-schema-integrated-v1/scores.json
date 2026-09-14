@@ -1,0 +1,248 @@
+{
+  "baseline": {
+    "operation-rate": {
+      "sessions": 4,
+      "cycles": 549,
+      "errors": 1,
+      "parse_fail_rate": 0.0018,
+      "emitted": 592,
+      "dropped": 67,
+      "drop_rate": 0.1017,
+      "drops_by_reason": {
+        "INVALID_EVIDENCE_ROLE": 10,
+        "OPERATION_INVARIANT": 2,
+        "SCHEMA_INVALID": 43,
+        "DUPLICATE_TARGET": 11,
+        "UNKNOWN_ORDINAL": 1
+      },
+      "operations": {
+        "CREATE": 348,
+        "REAFFIRM": 119,
+        "AMEND": 105,
+        "RETRACT": 11,
+        "RESOLVE": 6,
+        "CORRECT": 3
+      },
+      "create_per_100cycles": 63.5,
+      "amend_per_100cycles": 19.16,
+      "correct_per_100cycles": 0.55,
+      "retract_per_100cycles": 2.01,
+      "reaffirm_per_100cycles": 21.72,
+      "resolve_per_100cycles": 1.09,
+      "repairs": {
+        "answers_filled": 375,
+        "content_filled": 148
+      },
+      "window_evidence": 0,
+      "window_only_items": 0,
+      "model_operations": {}
+    },
+    "missed-link": 0.0,
+    "creates": 347,
+    "cycles": 548,
+    "missed-link@0.45": 0.0,
+    "in-slots@0.45": 7,
+    "missed-link@0.55": 0.0,
+    "in-slots@0.55": 1,
+    "missed-link@0.65": 0.0,
+    "in-slots@0.65": 0,
+    "minutes-miss": 81,
+    "minutes-miss-rate": 0.6639,
+    "minutes-total": 122,
+    "minutes-threshold": 0.65,
+    "minutes-per-note": {
+      "0RD724Z0SVRZV": {
+        "minutes": 83,
+        "candidates": 139,
+        "miss": 52
+      },
+      "0RFTWDAKSSRS7": {
+        "minutes": 18,
+        "candidates": 125,
+        "miss": 15
+      },
+      "0RFVDC2ENSRVC": {
+        "minutes": 21,
+        "candidates": 90,
+        "miss": 14
+      }
+    },
+    "minutes-miss-examples": [
+      {
+        "note": "0RD724Z0SVRZV",
+        "minutes": "회의 중 맥락 전환 시 이전 전사를 바탕으로 새 회의를 생성하고 회의를 자동 분리하는 기능 제안",
+        "best": 0.596
+      },
+      {
+        "note": "0RD724Z0SVRZV",
+        "minutes": "회의 맥락 전환 시 이전 전사를 바탕으로 새 회의를 생성하고 회의 내용을 자동 분리하는 기능 아이디어",
+        "best": 0.568
+      },
+      {
+        "note": "0RD724Z0SVRZV",
+        "minutes": "발화 중 앞부분이 사라지는 문제 수정 완료",
+        "best": 0.521
+      },
+      {
+        "note": "0RD724Z0SVRZV",
+        "minutes": "발화 종료 시 앞 내용이 사라지는 문제 수정 완료",
+        "best": 0.538
+      },
+      {
+        "note": "0RD724Z0SVRZV",
+        "minutes": "김민수: 저지연 모드 옵션 추가 테스트",
+        "best": 0.439
+      },
+      {
+        "note": "0RD724Z0SVRZV",
+        "minutes": "회의 맥락 변경 시 기존 전사를 바탕으로 새 회의를 생성하고 회의를 자동 분리하는 기능 아이디어",
+        "best": 0.57
+      },
+      {
+        "note": "0RD724Z0SVRZV",
+        "minutes": "실시간 전사를 10~15초 단위로 모아 처리하는 방식으로 정함",
+        "best": 0.639
+      },
+      {
+        "note": "0RD724Z0SVRZV",
+        "minutes": "실시간 전사를 10~15초 단위로 모아 분할 출력하도록 조정",
+        "best": 0.59
+      }
+    ],
+    "embed_tokens": 0,
+    "minutes-miss-curve": {
+      "0.45": 8,
+      "0.55": 34,
+      "0.65": 81
+    },
+    "pairwise-win-rate": 0.4848,
+    "pairwise-n": 40,
+    "pairwise-ties": 7,
+    "pairwise-raters": 1
+  },
+  "integrated-v1": {
+    "operation-rate": {
+      "sessions": 4,
+      "cycles": 549,
+      "errors": 0,
+      "parse_fail_rate": 0.0,
+      "emitted": 615,
+      "dropped": 45,
+      "drop_rate": 0.0682,
+      "drops_by_reason": {
+        "UNKNOWN_LINE": 4,
+        "SCHEMA_INVALID": 20,
+        "DUPLICATE_TARGET": 12,
+        "OPERATION_INVARIANT": 9
+      },
+      "operations": {
+        "CREATE": 264,
+        "AMEND": 195,
+        "CORRECT": 31,
+        "REAFFIRM": 116,
+        "RESOLVE": 5,
+        "RETRACT": 4
+      },
+      "create_per_100cycles": 48.09,
+      "amend_per_100cycles": 35.52,
+      "correct_per_100cycles": 5.65,
+      "retract_per_100cycles": 0.73,
+      "reaffirm_per_100cycles": 21.13,
+      "resolve_per_100cycles": 0.91,
+      "repairs": {
+        "answers_filled": 277
+      },
+      "window_evidence": 224,
+      "window_only_items": 1,
+      "model_operations": {
+        "AMEND": 205,
+        "CORRECT": 40,
+        "REAFFIRM": 123,
+        "RETRACT": 4,
+        "REAFIRM": 1
+      }
+    },
+    "missed-link": 0.0,
+    "creates": 264,
+    "cycles": 549,
+    "missed-link@0.45": 0.0,
+    "in-slots@0.45": 1,
+    "missed-link@0.55": 0.0,
+    "in-slots@0.55": 1,
+    "missed-link@0.65": 0.0,
+    "in-slots@0.65": 1,
+    "minutes-miss": 92,
+    "minutes-miss-rate": 0.7541,
+    "minutes-total": 122,
+    "minutes-threshold": 0.65,
+    "minutes-per-note": {
+      "0RD724Z0SVRZV": {
+        "minutes": 83,
+        "candidates": 94,
+        "miss": 66
+      },
+      "0RFTWDAKSSRS7": {
+        "minutes": 18,
+        "candidates": 100,
+        "miss": 11
+      },
+      "0RFVDC2ENSRVC": {
+        "minutes": 21,
+        "candidates": 75,
+        "miss": 15
+      }
+    },
+    "minutes-miss-examples": [
+      {
+        "note": "0RD724Z0SVRZV",
+        "minutes": "회의 중 맥락 전환 시 이전 전사를 바탕으로 새 회의를 생성하고 회의를 자동 분리하는 기능 제안",
+        "best": 0.623
+      },
+      {
+        "note": "0RD724Z0SVRZV",
+        "minutes": "전사와 요약 메모에 클립보드 복사하기 버튼 추가",
+        "best": 0.5
+      },
+      {
+        "note": "0RD724Z0SVRZV",
+        "minutes": "회의 맥락 전환 시 이전 전사를 바탕으로 새 회의를 생성하고 회의 내용을 자동 분리하는 기능 아이디어",
+        "best": 0.59
+      },
+      {
+        "note": "0RD724Z0SVRZV",
+        "minutes": "전사와 요약 결과의 클립보드 복사 기능 추가",
+        "best": 0.572
+      },
+      {
+        "note": "0RD724Z0SVRZV",
+        "minutes": "발화 중 앞부분이 사라지는 문제 수정 완료",
+        "best": 0.594
+      },
+      {
+        "note": "0RD724Z0SVRZV",
+        "minutes": "한지원: 전사와 요약 내용을 클립보드로 복사하는 기능 추가",
+        "best": 0.555
+      },
+      {
+        "note": "0RD724Z0SVRZV",
+        "minutes": "발화 종료 시 앞 내용이 사라지는 문제 수정 완료",
+        "best": 0.566
+      },
+      {
+        "note": "0RD724Z0SVRZV",
+        "minutes": "김민수: 저지연 모드 옵션 추가 테스트",
+        "best": 0.389
+      }
+    ],
+    "embed_tokens": 0,
+    "minutes-miss-curve": {
+      "0.45": 21,
+      "0.55": 51,
+      "0.65": 92
+    },
+    "pairwise-win-rate": 0.5152,
+    "pairwise-n": 40,
+    "pairwise-ties": 7,
+    "pairwise-raters": 1
+  }
+}

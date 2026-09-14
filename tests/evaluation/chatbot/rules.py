@@ -14,12 +14,12 @@ import json
 import re
 from collections.abc import Callable
 
+from benchmarks.chat.case import ChatCase, Turn
+from benchmarks.chat.metrics import number
+from benchmarks.chat.run import TurnRun
 from heymoa.application.dto.turn_events import ToolStatus
 from heymoa.infrastructure.policies.loading import load_policies
 from heymoa.infrastructure.tools import default_catalog
-from tests.evaluation.chatbot.harness import TurnRun
-from tests.evaluation.chatbot.loading import ChatCase, Turn
-from tests.evaluation.chatbot.metrics import number
 from tests.factories.policies import RENDERING
 
 

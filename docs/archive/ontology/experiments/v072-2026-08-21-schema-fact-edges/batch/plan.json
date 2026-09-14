@@ -1,0 +1,23 @@
+{
+  "run": "v072",
+  "code_rev": "fa53e63",
+  "dataset": "qmsum-specific-queries-1576",
+  "split": "test",
+  "meetings": 35,
+  "chunks": 390,
+  "requests": 780,
+  "expected": 780,
+  "input_sha256": "04b1bad72ce38ee70d1818236bf98d17670ce9a2cb0404246ee7a84d75dfdf05",
+  "input_token_upper_bound": 6410490,
+  "output_token_upper_bound": 936000,
+  "cost_upper_bound_usd": "1.202687",
+  "max_usd": "5.00",
+  "submitted": true,
+  "openai_actual_usd": "0.583265",
+  "batch_id": "batch_6a881e6a96ec8190b0f0713708111a0b",
+  "collected": true,
+  "completed": 780,
+  "failed": 0,
+  "evaluated": true,
+  "decision": "reject"
+}

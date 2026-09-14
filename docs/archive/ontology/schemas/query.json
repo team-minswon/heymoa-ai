@@ -1,0 +1,24 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://heymoa.local/schemas/query.json",
+  "title": "질의와 정답",
+  "description": "축 3 채점의 입력이다. ☠ J10 질의는 정답을 보고 쓰였다 — 참값 구간 0.32~0.77 (REGULATIONS §1). 새 질의는 밖에서 오거나 절제로 크기를 낸다.",
+  "allOf": [{"$ref": "_common.json"}],
+  "unevaluatedProperties": false,
+  "properties": {
+    "rec": {"const": "query"},
+    "query_id": {"type": "string"},
+    "q_len": {"type": "integer", "minimum": 0},
+    "answer_len": {"type": "integer", "minimum": 0},
+    "session": {"type": ["string", "null"]},
+    "split": {"type": ["string", "null"], "description": "★ 외부 코퍼스의 train/dev/test. 튜닝한 분할로 채점하지 않기 위해 줄이 들고 다닌다"},
+    "kind": {"type": ["string", "null"]},
+    "authored_by": {"enum": ["human", "llm", "external"], "description": "★ 누가 썼나. llm 이면 환언이 많아 벡터에 구조적으로 유리하다"},
+    "chunk": {"type": ["integer", "null"]},
+    "harness": {"type": ["string", "null"]},
+    "rep": {"type": ["integer", "null"]},
+    "domain": {"type": ["string", "null"]},
+    "n_spans": {"type": "integer", "minimum": 1}
+  },
+  "required": ["query_id", "authored_by"]
+}

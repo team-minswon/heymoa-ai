@@ -1,0 +1,70 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://heymoa.local/schemas/item.json",
+  "title": "회의 항목 — 다른 시스템이 쓴 문장",
+  "description": "☠ 참값이 아니다. origin='AI' 인 두 번째 판이다. 우리가 안 만들었고 우리 규칙서를 안 봤고 근거 모형이 같아서 밖에서 온 잣대로 쓴다 (v59·v60). ★ 원문(content)은 raw/ 에만 둔다 — curated 는 길이만 담는다.",
+  "allOf": [
+    {
+      "$ref": "_common.json"
+    }
+  ],
+  "unevaluatedProperties": false,
+  "properties": {
+    "rec": {
+      "const": "item"
+    },
+    "note_id": {
+      "type": "string",
+      "description": "회의 노트 id"
+    },
+    "kind": {
+      "type": "string",
+      "description": "ACTION_ITEM · DECISION · OVERVIEW …"
+    },
+    "state": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "★ 서버 컬럼 이름은 status 다. 우리 어휘로 옮겨 담는다"
+    },
+    "origin": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "☠ 전부 AI 다. 사람 확정이 아직 없다"
+    },
+    "position": {
+      "type": [
+        "integer",
+        "null"
+      ],
+      "description": "노트 안 순서"
+    },
+    "content": {
+      "type": "string",
+      "description": "☠ 원문. raw/ 전용"
+    },
+    "content_len": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "evidence": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "근거 전사 세그먼트 id. ★ 없으면 잣대가 못 된다"
+    },
+    "n_evidence": {
+      "type": "integer",
+      "minimum": 1
+    }
+  },
+  "required": [
+    "note_id",
+    "kind",
+    "n_evidence"
+  ]
+}

@@ -19,6 +19,7 @@
 | 그래프 노드가 어떻게 이어져 있나, 어디서 멈추나 | [design/agent-graphs.md](design/agent-graphs.md) |
 | 테이블과 마이그레이션 | [design/erd.md](design/erd.md) |
 | 무엇이 앱을 띄우나, 배포는 어떻게 되나 | [design/serving.md](design/serving.md) |
+| 제품 코드로 실험을 돌리고 무엇을 남기나 | [design/experiments.md](design/experiments.md) |
 | 무엇이 무엇을 막나, 어디가 과하고 어디가 비었나 | [design/gates.md](design/gates.md) |
 | 출력 품질을 어떻게 재나 | [llmops/eval.md](llmops/eval.md) |
 | 왜 그렇게 정했나, 언제 뒤집나 | [decisions/](decisions/) — 아래 표 |
@@ -88,6 +89,7 @@ flowchart LR
 | 문서 | 무엇 |
 |---|---|
 | [2026-07-22-repo-knowledge-structure.md](archive/2026-07-22-repo-knowledge-structure.md) | 레포 지식 구조와 하네스 버전 관리를 정한 경위 |
+| [ontology/](archive/ontology/README.md) | heymoa-ontology `4e2f86a` 의 실험 보고서와 확정 수치·규정. 발화 본문은 옮기지 않았다 |
 
 ## 여기 없는 것
 

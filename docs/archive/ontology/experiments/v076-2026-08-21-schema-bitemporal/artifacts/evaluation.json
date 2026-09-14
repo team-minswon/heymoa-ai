@@ -1,0 +1,81 @@
+{
+  "run": "v076",
+  "dataset": "temporal-contract-cases-240",
+  "evidence_grade": "[silver/ours]",
+  "scenarios": 240,
+  "arms": {
+    "overwrite-current": {
+      "preserved_scenarios": 0,
+      "total_scenarios": 240,
+      "scenario_rate": 0.0,
+      "correct_probes": 240,
+      "total_probes": 480,
+      "probe_rate": 0.5,
+      "by_pattern": {
+        "succession": {
+          "preserved": 0,
+          "total": 40
+        },
+        "future-effective": {
+          "preserved": 0,
+          "total": 40
+        },
+        "late-arrival": {
+          "preserved": 0,
+          "total": 40
+        },
+        "retro-correction": {
+          "preserved": 0,
+          "total": 40
+        },
+        "out-of-order-valid": {
+          "preserved": 0,
+          "total": 40
+        },
+        "retraction": {
+          "preserved": 0,
+          "total": 40
+        }
+      }
+    },
+    "append-bitemporal": {
+      "preserved_scenarios": 240,
+      "total_scenarios": 240,
+      "scenario_rate": 1.0,
+      "correct_probes": 480,
+      "total_probes": 480,
+      "probe_rate": 1.0,
+      "by_pattern": {
+        "succession": {
+          "preserved": 40,
+          "total": 40
+        },
+        "future-effective": {
+          "preserved": 40,
+          "total": 40
+        },
+        "late-arrival": {
+          "preserved": 40,
+          "total": 40
+        },
+        "retro-correction": {
+          "preserved": 40,
+          "total": 40
+        },
+        "out-of-order-valid": {
+          "preserved": 40,
+          "total": 40
+        },
+        "retraction": {
+          "preserved": 40,
+          "total": 40
+        }
+      }
+    }
+  },
+  "decision": {
+    "append_bitemporal": "retain",
+    "rule": "retain only if at least 100 scenarios and all are preserved"
+  },
+  "openai_actual_usd": "0.000000"
+}

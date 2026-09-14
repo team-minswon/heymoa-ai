@@ -1,0 +1,74 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://heymoa.local/schemas/selection.json",
+  "title": "회의 리플레이 노트 선정",
+  "description": "사람이 노트 단위로 확정한 register와 split이다. 내용 키워드나 모델 판정을 쓰지 않는다.",
+  "allOf": [
+    {"$ref": "_common.json"},
+    {
+      "if": {"properties": {"included": {"const": true}}, "required": ["included"]},
+      "then": {
+        "properties": {
+          "register": {
+            "enum": [
+              "MEETING_TEAM",
+              "MEETING_PROJECT_DECISION",
+              "MEETING_DESIGN_REVIEW",
+              "MEETING_STATUS_PLANNING"
+            ]
+          },
+          "exclusion_reason": {"type": "null"},
+          "split": {"enum": ["train", "dev", "test"]}
+        }
+      },
+      "else": {
+        "properties": {
+          "exclusion_reason": {"type": "string", "minLength": 1},
+          "split": {"type": "null"}
+        }
+      }
+    }
+  ],
+  "unevaluatedProperties": false,
+  "properties": {
+    "rec": {"const": "selection"},
+    "note_id": {"type": "string", "minLength": 1},
+    "transcription_session_ids": {
+      "type": "array",
+      "items": {"type": "string", "minLength": 1},
+      "minItems": 1,
+      "uniqueItems": true
+    },
+    "register": {
+      "enum": [
+        "MEETING_TEAM",
+        "MEETING_PROJECT_DECISION",
+        "MEETING_DESIGN_REVIEW",
+        "MEETING_STATUS_PLANNING",
+        "LECTURE",
+        "TALK",
+        "EDUCATION",
+        "MENTORING",
+        "COACHING",
+        "BROADCAST",
+        "PUBLIC_DEBATE",
+        "UNKNOWN"
+      ]
+    },
+    "included": {"type": "boolean"},
+    "exclusion_reason": {"type": ["string", "null"]},
+    "classification_origin": {"const": "HUMAN"},
+    "classified_at": {"type": "string", "format": "date-time"},
+    "split": {"type": ["string", "null"]}
+  },
+  "required": [
+    "note_id",
+    "transcription_session_ids",
+    "register",
+    "included",
+    "exclusion_reason",
+    "classification_origin",
+    "classified_at",
+    "split"
+  ]
+}

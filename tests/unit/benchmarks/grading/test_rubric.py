@@ -1,0 +1,30 @@
+import pytest
+from pydantic import ValidationError
+
+from benchmarks.grading.rubric import RUBRICS, Rubric, load_rubric
+
+NAMES = tuple(sorted(path.stem for path in RUBRICS.glob("*.yaml") if path.stem != "scale"))
+
+
+@pytest.mark.parametrize("name", NAMES)
+def test_루브릭을_읽는다(name: str) -> None:
+    assert load_rubric(name).grades[3]
+
+
+@pytest.mark.parametrize("name", NAMES)
+def test_실행하지_않는_자리는_사유를_적는다(name: str) -> None:
+    rubric = load_rubric(name)
+    assert rubric.executed or rubric.not_executed_reason
+
+
+def test_등급이_빠진_루브릭은_거절한다() -> None:
+    with pytest.raises(ValidationError, match="다섯"):
+        Rubric.model_validate(
+            {
+                "workflow": "x",
+                "unit": "x",
+                "grades": {1: "a", 2: "b"},
+                "missing": [],
+                "executed": True,
+            }
+        )

@@ -1,0 +1,11 @@
+{"case_id": "meeting-answers-from-current-note", "content_sha": "28f25af783f427462e399c7e265ee0f5a40dabdb337bcf2bded31afac9940b41", "profile": "note", "turn_count": 1}
+{"case_id": "meeting-multiline-hit-keeps-note-boundary", "content_sha": "b67c463fe19701b26d5d490bd13b905e933e961287cc88e6159f2bc670b22f5f", "profile": "workspace", "turn_count": 2}
+{"case_id": "meeting-searches-other-notes", "content_sha": "4b2cea700d0e3c43c4ad3fc9e662d3dcff09204f48e8e6d4f83825f9dd6a70a2", "profile": "note", "turn_count": 1}
+{"case_id": "note-action-items", "content_sha": "298176a9421c512227d46b7702be67e0e6483f5c2be2b542626d336b9cecea99", "profile": "note", "turn_count": 1}
+{"case_id": "note-ignores-chitchat", "content_sha": "490ac63cf6366b38137299da1e5a00f8942e462aa0f82d653b628f0482168733", "profile": "note", "turn_count": 1}
+{"case_id": "note-multiturn-coref", "content_sha": "81677923435ae345b4fff4e72a2571757d894719dd0108e0a2584749f224d134", "profile": "note", "turn_count": 2}
+{"case_id": "note-refuses-absent", "content_sha": "5481bf0acd4a43beb896ce50f81d27ad20498d24c69a4c51345216b3358fcbf9", "profile": "note", "turn_count": 1}
+{"case_id": "provider-github-issue-lookup", "content_sha": "bc01a6d5e18c2bf354d1ac5e3c5108210b2e66ccee60c2161b6bb15fa21c6cb8", "profile": "workspace", "turn_count": 1}
+{"case_id": "provider-linear-issue-lookup", "content_sha": "7552a597b916235cddcc391731d42819bf70c904aab232ec2f2252b171c2c941", "profile": "workspace", "turn_count": 1}
+{"case_id": "workspace-content-search", "content_sha": "415a925d4fbd1fefdd77921b2de09a6e262f3337d8eb09260c2ee5d95471b379", "profile": "workspace", "turn_count": 1}
+{"case_id": "workspace-meta-list", "content_sha": "b7a7de47093219ebff348db32390ae68cfbdf968ee762467a56e962179ef2ed1", "profile": "workspace", "turn_count": 1}

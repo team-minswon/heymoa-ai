@@ -1,0 +1,54 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "dataset": {"const": "temporal-contract-cases-240"},
+    "run": {"type": "string"},
+    "arm": {"type": "string"},
+    "prompt_hash": {"type": "string"},
+    "code_rev": {"type": "string"},
+    "rec": {"type": "string"},
+    "unit_id": {"type": "string"},
+    "tier": {"const": "silver"},
+    "pattern": {
+      "enum": [
+        "succession", "future-effective", "late-arrival",
+        "retro-correction", "out-of-order-valid", "retraction"
+      ]
+    },
+    "topic": {"type": "string"},
+    "events": {
+      "type": "array",
+      "minItems": 2,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "revision": {"type": ["integer", "null"]},
+          "valid_at": {"type": "integer"},
+          "recorded_at": {"type": "integer"}
+        },
+        "required": ["revision", "valid_at", "recorded_at"]
+      }
+    },
+    "probes": {
+      "type": "array",
+      "minItems": 2,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "valid_at": {"type": "integer"},
+          "known_at": {"type": "integer"},
+          "expected_revision": {"type": ["integer", "null"]}
+        },
+        "required": ["valid_at", "known_at", "expected_revision"]
+      }
+    }
+  },
+  "required": [
+    "dataset", "run", "arm", "prompt_hash", "code_rev", "rec", "unit_id",
+    "tier", "pattern", "topic", "events", "probes"
+  ]
+}

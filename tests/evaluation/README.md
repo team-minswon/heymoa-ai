@@ -40,7 +40,7 @@ LANGFUSE_ENVIRONMENT=eval uv run pytest -m eval
 
 ```
 analysis/    cases/ · loading.py · rules.py · test_quality.py
-chatbot/     cases/ · loading.py · evidence.py · harness.py · metrics.py · rules.py
+chatbot/     golden.py · deployed.py · rules.py (케이스는 datasets/samples/chatbot-golden-11, 조립은 benchmarks/chat)
              test_quality.py · test_generation_quality.py
 retrieval/   cases/ · test_quality.py
 conftest.py  답을 만드는 fixture (`analyze` · `run_chat`)
@@ -99,7 +99,7 @@ LLM_API_KEY=... uv run pytest -o addopts=--strict-markers tests/evaluation/live_
 `rules.py`는 pytest 게이트와 Langfuse 평가자가 함께 쓴다. 규칙 본체가 두 벌이 되면
 스코어와 게이트가 서로 다른 것을 재게 된다.
 
-`chatbot/harness.py`는 같은 이유로 **답을 만드는 쪽**을 한 벌로 둔다. conftest의 fixture와
+`benchmarks/chat/run.py`는 같은 이유로 **답을 만드는 쪽**을 한 벌로 둔다. conftest의 fixture와
 `scripts/run_chatbot_eval.py`가 이 함수를 부른다. 두 곳이 답을 따로 만들면 게이트와 스코어가
 다른 실행을 재게 된다.
 
@@ -189,7 +189,7 @@ uv run pytest -m eval -k generation_quality
 
 ### 챗봇 케이스
 
-`chatbot/cases/*.json` 한 파일이 대화 하나다. `profile`(scope)과 `kind`가 어떤 역할이
+`datasets/samples/chatbot-golden-11/*.json` 한 파일이 대화 하나다. `profile`(scope)과 `kind`가 어떤 역할이
 걸릴지를 정하고, 나머지는 그 대화가 서는 무대를 세운다. 스키마는 `chatbot/loading.py`가 갖는다.
 
 | 키 | 기본값 | 무엇 |
@@ -211,7 +211,7 @@ uv run pytest -m eval -k generation_quality
 ]
 ```
 
-전체 예시는 [`chatbot/cases/provider-linear-issue-lookup.json`](chatbot/cases/provider-linear-issue-lookup.json)에 있다.
+전체 예시는 [`datasets/samples/chatbot-golden-11/provider-linear-issue-lookup.json`](../../datasets/samples/chatbot-golden-11/provider-linear-issue-lookup.json)에 있다.
 
 Langfuse 키가 있으면 같은 골든셋을 데이터셋 실행으로 돌려 규칙을 스코어로 남길 수 있다.
 등록 스크립트가 `analysis-golden`과 `chatbot-golden`을 같이 올린다.

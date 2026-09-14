@@ -1,0 +1,24 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://heymoa.local/schemas/judge.json",
+  "title": "판정 — 심판 산출",
+  "description": "j6~j11 · rubric · confirmation · merge · selfcontained 계열. ★ 판정 3층 중 이 층은 숫자만 낸다. 게이트로 쓰지 않는다 (ADR 0057·0179).",
+  "allOf": [{"$ref": "_common.json"}],
+  "unevaluatedProperties": false,
+  "properties": {
+    "rec": {"const": "judge"},
+    "session": {"type": ["string", "null"]},
+    "rep": {"type": "integer", "minimum": 1, "description": "반복. 같은 입력을 여러 번 — 흔들림이 측정값이다"},
+    "harness": {"type": ["string", "null"], "description": "claude | codex | gpt-…"},
+    "target": {"type": ["string", "null"], "description": "무엇을 판정했나 (event_id · case_id · 쌍)"},
+    "verdict": {"type": ["string", "null"]},
+    "confidence": {"type": ["string", "number", "null"]},
+    "evidence": {"type": "array", "items": {"type": "string"}},
+    "chunk": {"type": ["integer", "null"]},
+    "scores": {"type": ["object", "null"], "description": "루브릭 차원별 점수. 자립·지지·가치·범위"},
+    "reason_len": {"type": ["integer", "null"], "minimum": 0},
+    "inp": {"type": ["integer", "null"]},
+    "out": {"type": ["integer", "null"]}
+  },
+  "required": ["rep"]
+}

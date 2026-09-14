@@ -1,0 +1,12 @@
+# 회의 분석 영어 기준선입니다. AMI 의 사람 요약이 놓침률의 분모가 됩니다.
+# 본문은 store 에만 있어 돌리기 전에 datasets/store 를 이관합니다. 표본을 늘려 갈 때는
+# max_cases 를 1·2·4 로 올리고 max_usd 를 함께 정합니다.
+name: analysis-ami-baseline
+kind: baseline
+workflow: analysis
+variable: prompt
+dataset: ami-meetings-171
+mode: replay
+
+conditions:
+  - name: baseline

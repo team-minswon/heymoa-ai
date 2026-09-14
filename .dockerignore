@@ -8,3 +8,6 @@ contracts
 tests
 __pycache__
 *.pyc
+
+# 데이터셋 본문. 운영 회의 발화가 들어 있어 빌드 컨텍스트로도 보내지 않습니다
+datasets/store

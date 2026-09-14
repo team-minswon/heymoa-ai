@@ -1,0 +1,14 @@
+# pro-34 의 `EvaluationObservation` 기준입니다.
+workflow: meeting_evaluation
+unit: 회의 평가 관찰 하나(축·관찰·개선 제안·근거)
+grades:
+  5: 관찰이 회의에서 실제로 일어난 일이고, 가리키는 명제·발화가 그것을 보여 주며, 개선 제안이 그 관찰에서 바로 나온다
+  4: 위와 같되 문장만 손본다
+  3: 관찰은 맞으나 축이 틀렸거나(예 남은 질문을 결정 명확성으로), 개선 제안이 관찰과 한 걸음 떨어졌다. 그중 하나
+  2: 관찰이 일부만 맞거나 근거가 관찰을 보여 주지 못한다
+  1: 회의에 없던 일을 관찰로 적었다
+missing:
+  - unavailable_reason 이 채워진 평가
+  - 평가 영역 실패(RegionFailure)
+executed: false
+not_executed_reason: 제품 코드가 pro-34 에만 있고 pro-46 에 없습니다

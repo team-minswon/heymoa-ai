@@ -1,0 +1,86 @@
+schema:
+  name: base-v2
+  kinds:
+  - AGENDA
+  - DECISION
+  - ACTION_ITEM
+  - ISSUE
+  - QA
+  - STATUS_REPORT
+  - SPEC
+  - REFERENCE
+  - OPINION
+  - UNTYPED
+  node_types:
+  - EVENT
+  - ENTITY
+  - EVIDENCE
+  record_as_node: false
+  subject_node: false
+  hop_budget: 2
+  approved_only: true
+state:
+  name: base-v1
+  window: 5
+  ttl: 5
+  merge_threshold: 0.1
+  checkpointer: null
+  context_cap: null
+index:
+  name: trgm
+  _target_: heymoa_ontology.index.variants.trgm.TrgmRetriever
+  threshold: 0.1
+dataset:
+  name: qmsum-specific-queries-1576
+  path: datasets/qmsum-specific-queries-1576
+  tier: gold
+  unit: query
+  'n': 1576
+  language: en
+  register: mixed_meeting
+  license: MIT
+judge:
+  name: rules
+  gate: true
+  checks:
+  - format
+  - hallucination
+  - overproduction
+  - omission
+  - evidence
+  - tool_choice
+baseline: event-only
+seed: 20260819
+run: v072
+axis: schema
+slug: fact-edges
+arms:
+- event-only
+- event-entity-fact
+expected: 780
+prereg:
+  question: 승인 event에 entity/fact 직접 edge를 더하면 event-only보다 근거 인출이 좋아지는가
+  metric: evidence_recall_at_12
+  unit: query
+  decision: 잠금 test에서 +3%p 미만이거나 unsupported citation이 늘면 fact edge 팔을 기각
+  n_min: 100
+  measurable: true
+  baseline_measured: true
+  dataset_split: test
+  locked_queries: 244
+  retrieval_k: 12
+  chunk_size: 60
+  chunk_overlap: 5
+  openai:
+    enabled: true
+    model: gpt-5.6-luna
+    mode: batch
+    max_usd: '5.00'
+    estimated_input_tokens: 6410490
+    estimated_output_tokens: 936000
+    pricing_as_of: '2026-08-21'
+    pricing_source: https://developers.openai.com/api/docs/models/compare
+note: 'QMSum train/val 결과로 prompt를 바꾸지 않고 locked test 35회의 390개 동일 chunk를 두 schema
+  arm에 준다. random/BM25 k=12는 b75c274에서 먼저 실측했다.
+
+  '

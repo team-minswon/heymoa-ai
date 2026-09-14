@@ -1,0 +1,123 @@
+pages:
+- stage: prereg-review
+  version: 1
+  file: experiments/v090-2026-09-02-schema-integrated-v1/pages/prereg-review-1.html
+  url: https://claude.ai/code/artifact/9e00f7fb-6563-47b5-a6fb-3ef1a23592fe
+  label: 서명대기
+  at: '2026-09-02T07:50:36+00:00'
+- stage: pairs
+  version: 1
+  file: experiments/v090-2026-09-02-schema-integrated-v1/pages/pairs-1.html
+  url: https://claude.ai/code/artifact/5bdc3265-504a-4ab9-8c44-52f20395b58f
+  label: 40쌍-판정대기
+  at: '2026-09-02T09:16:27+00:00'
+- stage: transcript
+  version: 1
+  file: experiments/v090-2026-09-02-schema-integrated-v1/pages/transcript-1.html
+  url: https://claude.ai/code/artifact/428f343a-b996-471e-9621-5a229e06ba87
+  label: 전사대조-AB가림
+  at: '2026-09-02T10:10:25+00:00'
+- stage: report
+  version: 1
+  file: experiments/v090-2026-09-02-schema-integrated-v1/pages/report-1.html
+  url: https://claude.ai/code/artifact/087a9fde-bde9-4e7d-8fbb-2877310e7eb8
+  label: 보고서-초안
+  at: '2026-09-02T10:46:03+00:00'
+pilot:
+  at: '2026-09-02T08:12:44+00:00'
+  rows:
+  - condition: baseline
+    cycles: 20
+    errors: 0
+    tokens: 73596
+    usd: 0.019
+    consumed_utterances: 119
+  - condition: integrated-v1
+    cycles: 20
+    errors: 0
+    tokens: 73696
+    usd: 0.0187
+    consumed_utterances: 119
+  tokens_per_cycle: 3682
+  usd_per_cycle: 0.00094
+  error_rate: 0.0
+  utterances_per_cycle: 5.95
+code_rev: 1885f9c
+main:
+  approved_by: min
+  at: '2026-09-02T08:15:16+00:00'
+  parallel: 4
+  expected: 8
+  complete: true
+  runs:
+  - condition: integrated-v1
+    session: 0RFV4G4DHSRXR
+    cycles: 77
+    errors: 0
+    tokens: 326213
+    usd: 0.0822
+    file: integrated-v1.0RFV4G4DHSRXR.jsonl
+  - condition: integrated-v1
+    session: 0RFTWDYR1SRSQ
+    cycles: 120
+    errors: 0
+    tokens: 525291
+    usd: 0.1312
+    file: integrated-v1.0RFTWDYR1SRSQ.jsonl
+  - condition: integrated-v1
+    session: 0RD725789VRZH
+    cycles: 209
+    errors: 0
+    tokens: 959225
+    usd: 0.2404
+    file: integrated-v1.0RD725789VRZH.jsonl
+  - condition: integrated-v1
+    session: 0RFVDEFTXSRXZ
+    cycles: 143
+    errors: 0
+    tokens: 621778
+    usd: 0.1559
+    file: integrated-v1.0RFVDEFTXSRXZ.jsonl
+  - condition: baseline
+    session: 0RD725789VRZH
+    cycles: 209
+    errors: 0
+    tokens: 879157
+    usd: 0.227
+    file: baseline.0RD725789VRZH.jsonl
+  - condition: baseline
+    session: 0RFTWDYR1SRSQ
+    cycles: 120
+    errors: 1
+    tokens: 488312
+    usd: 0.1252
+    file: baseline.0RFTWDYR1SRSQ.jsonl
+  - condition: baseline
+    session: 0RFV4G4DHSRXR
+    cycles: 77
+    errors: 0
+    tokens: 302068
+    usd: 0.0786
+    file: baseline.0RFV4G4DHSRXR.jsonl
+  - condition: baseline
+    session: 0RFVDEFTXSRXZ
+    cycles: 143
+    errors: 0
+    tokens: 576222
+    usd: 0.1472
+    file: baseline.0RFVDEFTXSRXZ.jsonl
+  failures: []
+  reruns:
+  - condition: baseline
+    at: '2026-09-02T08:41:19+00:00'
+    approved_by: min
+    reason: 전송 층 content 누락 수리를 기준선에도 적용. 공정성 재실행
+    outcome: 중단 — 조각 파일을 지운 채 시작한 것을 발견해 멈춤. baseline.jsonl 에서 복원
+  - condition: baseline
+    at: '2026-09-02T08:46:31+00:00'
+    approved_by: min
+    reason: 전송 층 content 누락 수리(content_filled)를 기준선에도 적용. 스모크 20 cycle 로 확인 뒤 재실행.
+      원본은 superseded/
+    note: 첫 재실행을 멈출 때 자식 둘이 살아남아 두 세션이 두 번 돌았다. 둘째 줄은 superseded/duplicate-runs 에
+      보존, 추가 비용 ≈ $0.35
+  extra_usd: 0.352
