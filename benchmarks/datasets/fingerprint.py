@@ -129,11 +129,29 @@ def dataset_fingerprint(card: DatasetCard, rows: Mapping[str, Mapping[str, Any]]
     카드의 이름·크기와, 색인 행의 `(단위 식별자, content_sha)` 를 식별자 순으로 늘어놓은 목록을 JSON 으로
     적어 sha256 을 냅니다. 색인에 `body_sha` 가 하나라도 있으면 판 번호 `version: 2` 를 싣고 행마다
     `body_sha`(없으면 `null`)를 셋째 칸에 둡니다 — 원천이 같아도 변환이 달라진 본문이 같은 지문을 갖지
-    않게 합니다. `body_sha` 가 없는 색인의 지문은 예전 정의 그대로입니다. 달라도 실행을 막지 않고
-    보고서가 두 실행의 지문을 나란히 싣습니다.
+    않게 합니다. card가 `group_keys`를 선언하면 판 번호 3으로 source group 값까지 셉니다. 같은
+    원천에서 파생한 case의 partition을 index 수정으로 바꿔도 지문이 유지되지 않습니다.
+    `body_sha`와 group key가 없는 색인의 지문은 예전 정의 그대로입니다.
     """
-    if any("body_sha" in row for row in rows.values()):
-        body: dict[str, object] = {
+    body: dict[str, object]
+    if card.group_keys:
+        body = {
+            "version": 3,
+            "name": card.name,
+            "size": card.size,
+            "group_keys": card.group_keys,
+            "rows": sorted(
+                (
+                    key,
+                    row.get("content_sha"),
+                    row.get("body_sha"),
+                    tuple(row.get(group_key) for group_key in card.group_keys),
+                )
+                for key, row in rows.items()
+            ),
+        }
+    elif any("body_sha" in row for row in rows.values()):
+        body = {
             "version": _FINGERPRINT_WITH_BODY_SHA,
             "name": card.name,
             "size": card.size,

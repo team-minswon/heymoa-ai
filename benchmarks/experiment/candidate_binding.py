@@ -10,16 +10,19 @@ from benchmarks.datasets.fingerprint import dataset_fingerprint, load_index_rows
 from benchmarks.experiment.candidate_bundle import (
     CandidateBundle,
     ConditionBinding,
-    ExperimentPhase,
     RuntimeBinding,
 )
+from benchmarks.experiment.candidate_lanes import identity_for
+from benchmarks.experiment.candidate_partition import load_partition, phase_cases
+from benchmarks.experiment.candidate_power import load_power_plan, power_problems
 from benchmarks.experiment.definition import Condition, Experiment
 from benchmarks.experiment.overrides import apply_overrides, with_prompt_files
+from benchmarks.settings import BenchmarkSettings
 from heymoa.application.policies.classification import ClassificationPolicy
 from heymoa.infrastructure.agent.live.model_io.output import build_output_schema
 from heymoa.infrastructure.policies.loading import Policies
 
-__all__ = ["candidate_case_ids", "problems_of", "runtime_binding_of"]
+__all__ = ["candidate_case_ids", "output_schema_of", "problems_of", "runtime_binding_of"]
 
 
 def _sha(value: object) -> str:
@@ -28,15 +31,22 @@ def _sha(value: object) -> str:
 
 
 def runtime_binding_of(
-    experiment: Experiment, definitions: Path, policies: Policies
+    experiment: Experiment,
+    definitions: Path,
+    policies: Policies,
+    settings: BenchmarkSettings,
 ) -> RuntimeBinding:
     """Runner가 적용할 condition·prompt·policy·model·schema의 실제 hash를 만듭니다."""
     conditions = tuple(
         _condition_binding(item, definitions, policies) for item in experiment.conditions
     )
-    output_schema = _output_schema(policies)
+    output_schema = output_schema_of(policies)
+    lane = experiment.experimental_lane or ""
     values = {
         "workflow": experiment.workflow.value,
+        "experimental_lane": lane,
+        "lane_implementation": identity_for(lane, experiment.workflow).model_dump(mode="json"),
+        "benchmark_live": settings.live.model_dump(mode="json"),
         "conditions": [item.model_dump(mode="json") for item in conditions],
         "output_schema_sha256": _sha(output_schema),
     }
@@ -68,7 +78,7 @@ def _condition_binding(
     )
 
 
-def _output_schema(policies: Policies) -> dict[str, object]:
+def output_schema_of(policies: Policies) -> dict[str, object]:
     policy = ClassificationPolicy(max_window_lines=policies.live.max_context_segments)
     return build_output_schema(
         policy.max_batch_lines,
@@ -78,11 +88,12 @@ def _output_schema(policies: Policies) -> dict[str, object]:
     )
 
 
-def candidate_case_ids(experiment: Experiment, bundle: CandidateBundle) -> tuple[str, ...]:
+def candidate_case_ids(
+    experiment: Experiment, bundle: CandidateBundle, bundle_root: Path
+) -> tuple[str, ...]:
     """정의의 max_cases가 아니라 동결된 phase partition에서 실제 case를 고릅니다."""
-    if experiment.phase is None or experiment.phase is ExperimentPhase.DESIGN_REVIEW:
-        return ()
-    return bundle.dataset.phases[experiment.phase]
+    partition = load_partition(bundle_root / bundle.dataset.partition_artifact)
+    return tuple(case.case_id for case in phase_cases(partition, experiment.phase))
 
 
 def problems_of(
@@ -91,11 +102,13 @@ def problems_of(
     definitions: Path,
     datasets: Path,
     policies: Policies,
+    settings: BenchmarkSettings,
+    bundle_root: Path,
 ) -> tuple[str, ...]:
     """동결 dataset과 실제 runner binding이 지금 실행값과 같은지 확인합니다."""
-    problems = [*_dataset_problems(experiment, bundle, datasets)]
+    problems = [*_dataset_problems(experiment, bundle, datasets, bundle_root)]
     try:
-        actual = runtime_binding_of(experiment, definitions, policies)
+        actual = runtime_binding_of(experiment, definitions, policies, settings)
     except (KeyError, OSError, ValueError) as error:
         problems.append(f"candidate runtime binding을 계산하지 못했습니다: {error}")
     else:
@@ -105,10 +118,14 @@ def problems_of(
     return tuple(problems)
 
 
-def _dataset_problems(experiment: Experiment, bundle: CandidateBundle, datasets: Path) -> list[str]:
+def _dataset_problems(
+    experiment: Experiment, bundle: CandidateBundle, datasets: Path, bundle_root: Path
+) -> list[str]:
     try:
         card = load_card(experiment.dataset, root=datasets)
         rows = load_index_rows(card, root=datasets)
+        partition = load_partition(bundle_root / bundle.dataset.partition_artifact)
+        power = load_power_plan(bundle_root / bundle.power.artifact)
     except (KeyError, OSError, ValueError) as error:
         return [f"candidate dataset metadata를 읽지 못했습니다: {error}"]
     expected = bundle.dataset
@@ -121,11 +138,28 @@ def _dataset_problems(experiment: Experiment, bundle: CandidateBundle, datasets:
         problems.append("실제 회의 본문은 외부 provider로 보내지 않습니다")
     if card.data_class is not expected.data_class:
         problems.append("dataset card의 data_class가 candidate bundle과 다릅니다")
+    if card.group_keys != expected.group_keys or partition.group_keys != expected.group_keys:
+        problems.append("dataset card·partition의 source group key가 bundle과 다릅니다")
     if dataset_fingerprint(card, rows) != expected.fingerprint:
         problems.append("dataset fingerprint가 candidate bundle의 동결값과 다릅니다")
     if card.format is not Format.JSON:
         problems.append("candidate partition을 선택적으로 읽는 JSON adapter가 아닌 dataset입니다")
-    selected = candidate_case_ids(experiment, bundle)
+    problems.extend(power_problems(power, bundle.power))
+    all_cases = tuple(case for group in partition.groups.values() for case in group)
+    if len(rows) != len(all_cases) or set(rows) != {case.case_id for case in all_cases}:
+        problems.append("dataset index와 동결 partition의 전체 case가 다릅니다")
+    for case in all_cases:
+        row = rows.get(case.case_id, {})
+        if (
+            row.get("source_project_id") != case.source_project_id
+            or row.get("source_meeting_id") != case.source_meeting_id
+        ):
+            problems.append(f"{case.case_id}의 source meeting/project group이 다릅니다")
+    if len(partition.groups["holdout_a"]) != power.holdout_a_cases:
+        problems.append("holdout A 표본 수가 power plan과 다릅니다")
+    if len(partition.groups["holdout_b"]) != power.holdout_b_cases:
+        problems.append("holdout B 표본 수가 power plan과 다릅니다")
+    selected = tuple(case.case_id for case in phase_cases(partition, experiment.phase))
     if missing := sorted(set(selected) - rows.keys()):
         problems.append(f"candidate partition case가 index에 없습니다: {', '.join(missing)}")
     if experiment.max_cases != len(selected):
@@ -138,6 +172,12 @@ def _runtime_problems(expected: RuntimeBinding, actual: RuntimeBinding) -> list[
     problems = []
     if actual.workflow != expected.workflow:
         problems.append(f"candidate workflow가 다릅니다: {actual.workflow} != {expected.workflow}")
+    if actual.experimental_lane != expected.experimental_lane:
+        problems.append("candidate experimental_lane이 승인 binding과 다릅니다")
+    if actual.lane_implementation != expected.lane_implementation:
+        problems.append("candidate lane의 adapter·dispatch 구현 정체성이 다릅니다")
+    if actual.benchmark_live != expected.benchmark_live:
+        problems.append("candidate BenchmarkSettings.live 적용값이 다릅니다")
     if actual.conditions != expected.conditions:
         problems.append("candidate prompt·model·policy override binding이 runner 적용값과 다릅니다")
     if actual.output_schema_sha256 != expected.output_schema_sha256:

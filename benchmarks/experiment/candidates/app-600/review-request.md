@@ -27,6 +27,9 @@ sequenceDiagram
 6. holdout A/B를 같은 bundle hash에서 단일 노출·소진하고 STARTED 뒤 실패·취소도 소비로 유지하는가
 7. 실제 pair 검증이 tmpfs ephemeral compose에서만 가능하고 실제 회의 본문 외부 전송이 금지됐는가
 8. `humanize-korean` v2.0.1의 전체 S1/S2 분류를 원생성 결과에 적용하고, 후처리 은폐와 의미·수치·날짜·고유명사·인용·내용 앵커 변경을 hard failure로 두었는가
+9. holdout A/B 각 111건이 exact conditional McNemar의 α=0.05·power=0.80 가정과 계산에 묶이고 source project/meeting group이 서로 겹치지 않는가
+10. lane adapter·dispatch 구현과 `BenchmarkSettings.live`가 runtime hash에 들어가며 label-only lane이 차단되는가
+11. `output-schema.json`이 현재 `build_output_schema` 결과와 정확히 같고 승인 외 gate가 정상 smoke_1을 막지 않는가
 
 결론은 `design-review.yaml`의 `status`를 `APPROVE` 또는 `REQUEST_CHANGES`로 바꾸고,
 `holdout_a_exposure`는 `ENFORCE_SINGLE`만 허용됩니다.

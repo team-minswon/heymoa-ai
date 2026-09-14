@@ -37,6 +37,7 @@ from benchmarks.datasets.fingerprint import (
 )
 from benchmarks.experiment.adapters import ADAPTERS, CASE_LOADERS, CASE_SELECTORS
 from benchmarks.experiment.candidate_gate import case_ids_of
+from benchmarks.experiment.candidate_lanes import adapter_for as candidate_adapter_for
 from benchmarks.experiment.definition import Experiment
 from benchmarks.experiment.execution_ledger import AlreadyConsumedError, ExecutionStatus
 from benchmarks.experiment.manifest import (
@@ -102,7 +103,11 @@ async def run_experiment(
     policy = policies or load_policies()
     try:
         require_ready(
-            experiment, workspace, policy, minimum_samples=settings.experiment.minimum_samples
+            experiment,
+            workspace,
+            policy,
+            settings,
+            minimum_samples=settings.experiment.minimum_samples,
         )
     except NotReadyError as error:
         record_candidate_execution(
@@ -112,10 +117,23 @@ async def run_experiment(
             reason="; ".join(error.problems),
         )
         raise
+    except BaseException as error:
+        if experiment.candidate_bundle is not None:
+            record_candidate_execution(
+                experiment,
+                workspace,
+                ExecutionStatus.BLOCKED,
+                reason=f"preflight {type(error).__name__}: {error}",
+            )
+        raise
     try:
         reserve_candidate_holdout(experiment, workspace)
         budget = _budget_of(experiment, workspace)
-        adapter = ADAPTERS[experiment.workflow]
+        adapter = (
+            candidate_adapter_for(experiment.experimental_lane or "", experiment.workflow)
+            if experiment.candidate_bundle is not None
+            else ADAPTERS[experiment.workflow]
+        )
         card = load_card(experiment.dataset, root=workspace.datasets)
         index = load_index_rows(card, root=workspace.datasets)
         loaded = _load_cases(experiment, workspace, card, index)
@@ -125,6 +143,18 @@ async def run_experiment(
         sequence = next_sequence(workspace.results)
         directory = ExperimentFolder(workspace.results / folder_name(experiment, sequence, on))
         directory.open(experiment)
+        recording, applied = _prepare_recording(
+            experiment,
+            workspace,
+            policy,
+            budget,
+            loaded,
+            index,
+            fingerprint,
+            case_ids,
+            sequence,
+            directory,
+        )
     except AlreadyConsumedError:
         # 예약 원장이 같은 잠금 구간에서 BLOCKED를 먼저 남겼습니다.
         raise
@@ -138,55 +168,6 @@ async def run_experiment(
             )
         raise
 
-    revision, dirty = code_revision(workspace.repo)
-    declared = {
-        condition.name: with_prompt_files(condition, workspace.definitions)
-        for condition in experiment.conditions
-    }
-    applied = {name: apply_overrides(policy, each) for name, each in declared.items()}
-    # 기록 한 장의 필드를 한자리에서 채워 무엇이 빠졌는지 보이게 하려고 이 함수를 쪼개지 않습니다.
-    record = ExperimentRecord(
-        run=experiment.name,
-        sequence=sequence,
-        kind=experiment.kind.value,
-        workflow=experiment.workflow.value,
-        variable=experiment.variable.value,
-        dataset=experiment.dataset,
-        mode=experiment.mode.value,
-        expected=len(experiment.conditions) * len(loaded.cases),
-        code_rev=revision,
-        code_dirty=dirty,
-        dataset_origin=loaded.origin,
-        dataset_fingerprint=fingerprint,
-        dataset_body_check=body_check(loaded.origin, index).value,
-        case_content_shas={
-            case_id: index.get(case_id, {}).get("content_sha") for case_id in case_ids
-        },
-        sample_split=sample_split(index, case_ids),
-        prompt_hash=prompt_hashes(policy.prompt_fallbacks),
-        policy_hash=policy_hash(policy),
-        conditions={
-            condition.name: dict(condition.overrides) for condition in experiment.conditions
-        },
-        policy_hashes={name: policy_hash(each) for name, each in applied.items()},
-        prompt_hashes={
-            name: prompt_hashes(each.prompt_fallbacks) for name, each in applied.items()
-        },
-        prompt_sources={
-            condition.name: prompt_sources(condition, applied[condition.name].prompt_fallbacks)
-            for condition in experiment.conditions
-        },
-        call_sites={name: call_site_settings(each) for name, each in applied.items()},
-        correspondence=correspondence_of(declared, applied, load_policies()),
-        started_at=now(),
-    )
-    recording = _Recording(
-        FileCassette(workspace.cassettes),
-        Touched(),
-        Meter(experiment.name, sequence, budget),
-        directory,
-        record,
-    )
     record_candidate_execution(
         experiment, workspace, ExecutionStatus.STARTED, run=directory.folder.name
     )
@@ -204,18 +185,28 @@ async def run_experiment(
     finally:
         # 취소로 빠져나가도 어디까지 갔는지는 남깁니다. 안 남기면 돌다 만 실험과 안 돈
         # 실험이 파일에서 똑같아 보입니다.
-        _close_record(recording, budget)
-        record.write(directory.folder)
-        status = ExecutionStatus.FINISHED if record.ok else ExecutionStatus.FAILED
+        try:
+            _close_record(recording, budget)
+            recording.record.write(directory.folder)
+        except BaseException as error:
+            record_candidate_execution(
+                experiment,
+                workspace,
+                ExecutionStatus.FAILED,
+                reason=f"실행 기록 마감 {type(error).__name__}: {error}",
+                run=directory.folder.name,
+            )
+            raise
+        status = ExecutionStatus.FINISHED if recording.record.ok else ExecutionStatus.FAILED
         record_candidate_execution(
             experiment,
             workspace,
             status,
-            reason=record.stopped_by
-            or ("실행 결과가 완결되지 않았습니다" if not record.ok else ""),
+            reason=recording.record.stopped_by
+            or ("실행 결과가 완결되지 않았습니다" if not recording.record.ok else ""),
             run=directory.folder.name,
         )
-    return Outcome(record, directory)
+    return Outcome(recording.record, directory)
 
 
 def _load_cases(
@@ -307,6 +298,70 @@ class _Condition:
     experiment: str
     name: str
     policies: Policies
+
+
+def _prepare_recording(
+    experiment: Experiment,
+    workspace: Workspace,
+    policy: Policies,
+    budget: Budget | None,
+    loaded: CaseSet[Any],
+    index: dict[str, dict[str, Any]],
+    fingerprint: str,
+    case_ids: list[str],
+    sequence: int,
+    directory: ExperimentFolder,
+) -> tuple[_Recording, dict[str, Policies]]:
+    """예약 뒤 prompt·manifest·meter 준비까지 한 실패 기록 경계 안에서 끝냅니다."""
+    revision, dirty = code_revision(workspace.repo)
+    declared = {
+        condition.name: with_prompt_files(condition, workspace.definitions)
+        for condition in experiment.conditions
+    }
+    applied = {name: apply_overrides(policy, each) for name, each in declared.items()}
+    record = ExperimentRecord(
+        run=experiment.name,
+        sequence=sequence,
+        kind=experiment.kind.value,
+        workflow=experiment.workflow.value,
+        variable=experiment.variable.value,
+        dataset=experiment.dataset,
+        mode=experiment.mode.value,
+        expected=len(experiment.conditions) * len(loaded.cases),
+        code_rev=revision,
+        code_dirty=dirty,
+        dataset_origin=loaded.origin,
+        dataset_fingerprint=fingerprint,
+        dataset_body_check=body_check(loaded.origin, index).value,
+        case_content_shas={
+            case_id: index.get(case_id, {}).get("content_sha") for case_id in case_ids
+        },
+        sample_split=sample_split(index, case_ids),
+        prompt_hash=prompt_hashes(policy.prompt_fallbacks),
+        policy_hash=policy_hash(policy),
+        conditions={
+            condition.name: dict(condition.overrides) for condition in experiment.conditions
+        },
+        policy_hashes={name: policy_hash(each) for name, each in applied.items()},
+        prompt_hashes={
+            name: prompt_hashes(each.prompt_fallbacks) for name, each in applied.items()
+        },
+        prompt_sources={
+            condition.name: prompt_sources(condition, applied[condition.name].prompt_fallbacks)
+            for condition in experiment.conditions
+        },
+        call_sites={name: call_site_settings(each) for name, each in applied.items()},
+        correspondence=correspondence_of(declared, applied, load_policies()),
+        started_at=now(),
+    )
+    recording = _Recording(
+        FileCassette(workspace.cassettes),
+        Touched(),
+        Meter(experiment.name, sequence, budget),
+        directory,
+        record,
+    )
+    return recording, applied
 
 
 def _close_record(recording: _Recording, budget: Budget | None) -> None:

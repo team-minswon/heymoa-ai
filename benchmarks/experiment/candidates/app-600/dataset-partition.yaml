@@ -1,0 +1,686 @@
+schema_version: 1
+group_keys:
+- source_project_id
+- source_meeting_id
+groups:
+  smoke:
+  - case_id: syn-power-001
+    source_meeting_id: synthetic-meeting-001
+    source_project_id: synthetic-project-001
+  - case_id: syn-power-002
+    source_meeting_id: synthetic-meeting-002
+    source_project_id: synthetic-project-002
+  - case_id: syn-power-003
+    source_meeting_id: synthetic-meeting-003
+    source_project_id: synthetic-project-003
+  - case_id: syn-power-004
+    source_meeting_id: synthetic-meeting-004
+    source_project_id: synthetic-project-004
+  holdout_a:
+  - case_id: syn-power-005
+    source_meeting_id: synthetic-meeting-005
+    source_project_id: synthetic-project-005
+  - case_id: syn-power-006
+    source_meeting_id: synthetic-meeting-006
+    source_project_id: synthetic-project-006
+  - case_id: syn-power-007
+    source_meeting_id: synthetic-meeting-007
+    source_project_id: synthetic-project-007
+  - case_id: syn-power-008
+    source_meeting_id: synthetic-meeting-008
+    source_project_id: synthetic-project-008
+  - case_id: syn-power-009
+    source_meeting_id: synthetic-meeting-009
+    source_project_id: synthetic-project-009
+  - case_id: syn-power-010
+    source_meeting_id: synthetic-meeting-010
+    source_project_id: synthetic-project-010
+  - case_id: syn-power-011
+    source_meeting_id: synthetic-meeting-011
+    source_project_id: synthetic-project-011
+  - case_id: syn-power-012
+    source_meeting_id: synthetic-meeting-012
+    source_project_id: synthetic-project-012
+  - case_id: syn-power-013
+    source_meeting_id: synthetic-meeting-013
+    source_project_id: synthetic-project-013
+  - case_id: syn-power-014
+    source_meeting_id: synthetic-meeting-014
+    source_project_id: synthetic-project-014
+  - case_id: syn-power-015
+    source_meeting_id: synthetic-meeting-015
+    source_project_id: synthetic-project-015
+  - case_id: syn-power-016
+    source_meeting_id: synthetic-meeting-016
+    source_project_id: synthetic-project-016
+  - case_id: syn-power-017
+    source_meeting_id: synthetic-meeting-017
+    source_project_id: synthetic-project-017
+  - case_id: syn-power-018
+    source_meeting_id: synthetic-meeting-018
+    source_project_id: synthetic-project-018
+  - case_id: syn-power-019
+    source_meeting_id: synthetic-meeting-019
+    source_project_id: synthetic-project-019
+  - case_id: syn-power-020
+    source_meeting_id: synthetic-meeting-020
+    source_project_id: synthetic-project-020
+  - case_id: syn-power-021
+    source_meeting_id: synthetic-meeting-021
+    source_project_id: synthetic-project-021
+  - case_id: syn-power-022
+    source_meeting_id: synthetic-meeting-022
+    source_project_id: synthetic-project-022
+  - case_id: syn-power-023
+    source_meeting_id: synthetic-meeting-023
+    source_project_id: synthetic-project-023
+  - case_id: syn-power-024
+    source_meeting_id: synthetic-meeting-024
+    source_project_id: synthetic-project-024
+  - case_id: syn-power-025
+    source_meeting_id: synthetic-meeting-025
+    source_project_id: synthetic-project-025
+  - case_id: syn-power-026
+    source_meeting_id: synthetic-meeting-026
+    source_project_id: synthetic-project-026
+  - case_id: syn-power-027
+    source_meeting_id: synthetic-meeting-027
+    source_project_id: synthetic-project-027
+  - case_id: syn-power-028
+    source_meeting_id: synthetic-meeting-028
+    source_project_id: synthetic-project-028
+  - case_id: syn-power-029
+    source_meeting_id: synthetic-meeting-029
+    source_project_id: synthetic-project-029
+  - case_id: syn-power-030
+    source_meeting_id: synthetic-meeting-030
+    source_project_id: synthetic-project-030
+  - case_id: syn-power-031
+    source_meeting_id: synthetic-meeting-031
+    source_project_id: synthetic-project-031
+  - case_id: syn-power-032
+    source_meeting_id: synthetic-meeting-032
+    source_project_id: synthetic-project-032
+  - case_id: syn-power-033
+    source_meeting_id: synthetic-meeting-033
+    source_project_id: synthetic-project-033
+  - case_id: syn-power-034
+    source_meeting_id: synthetic-meeting-034
+    source_project_id: synthetic-project-034
+  - case_id: syn-power-035
+    source_meeting_id: synthetic-meeting-035
+    source_project_id: synthetic-project-035
+  - case_id: syn-power-036
+    source_meeting_id: synthetic-meeting-036
+    source_project_id: synthetic-project-036
+  - case_id: syn-power-037
+    source_meeting_id: synthetic-meeting-037
+    source_project_id: synthetic-project-037
+  - case_id: syn-power-038
+    source_meeting_id: synthetic-meeting-038
+    source_project_id: synthetic-project-038
+  - case_id: syn-power-039
+    source_meeting_id: synthetic-meeting-039
+    source_project_id: synthetic-project-039
+  - case_id: syn-power-040
+    source_meeting_id: synthetic-meeting-040
+    source_project_id: synthetic-project-040
+  - case_id: syn-power-041
+    source_meeting_id: synthetic-meeting-041
+    source_project_id: synthetic-project-041
+  - case_id: syn-power-042
+    source_meeting_id: synthetic-meeting-042
+    source_project_id: synthetic-project-042
+  - case_id: syn-power-043
+    source_meeting_id: synthetic-meeting-043
+    source_project_id: synthetic-project-043
+  - case_id: syn-power-044
+    source_meeting_id: synthetic-meeting-044
+    source_project_id: synthetic-project-044
+  - case_id: syn-power-045
+    source_meeting_id: synthetic-meeting-045
+    source_project_id: synthetic-project-045
+  - case_id: syn-power-046
+    source_meeting_id: synthetic-meeting-046
+    source_project_id: synthetic-project-046
+  - case_id: syn-power-047
+    source_meeting_id: synthetic-meeting-047
+    source_project_id: synthetic-project-047
+  - case_id: syn-power-048
+    source_meeting_id: synthetic-meeting-048
+    source_project_id: synthetic-project-048
+  - case_id: syn-power-049
+    source_meeting_id: synthetic-meeting-049
+    source_project_id: synthetic-project-049
+  - case_id: syn-power-050
+    source_meeting_id: synthetic-meeting-050
+    source_project_id: synthetic-project-050
+  - case_id: syn-power-051
+    source_meeting_id: synthetic-meeting-051
+    source_project_id: synthetic-project-051
+  - case_id: syn-power-052
+    source_meeting_id: synthetic-meeting-052
+    source_project_id: synthetic-project-052
+  - case_id: syn-power-053
+    source_meeting_id: synthetic-meeting-053
+    source_project_id: synthetic-project-053
+  - case_id: syn-power-054
+    source_meeting_id: synthetic-meeting-054
+    source_project_id: synthetic-project-054
+  - case_id: syn-power-055
+    source_meeting_id: synthetic-meeting-055
+    source_project_id: synthetic-project-055
+  - case_id: syn-power-056
+    source_meeting_id: synthetic-meeting-056
+    source_project_id: synthetic-project-056
+  - case_id: syn-power-057
+    source_meeting_id: synthetic-meeting-057
+    source_project_id: synthetic-project-057
+  - case_id: syn-power-058
+    source_meeting_id: synthetic-meeting-058
+    source_project_id: synthetic-project-058
+  - case_id: syn-power-059
+    source_meeting_id: synthetic-meeting-059
+    source_project_id: synthetic-project-059
+  - case_id: syn-power-060
+    source_meeting_id: synthetic-meeting-060
+    source_project_id: synthetic-project-060
+  - case_id: syn-power-061
+    source_meeting_id: synthetic-meeting-061
+    source_project_id: synthetic-project-061
+  - case_id: syn-power-062
+    source_meeting_id: synthetic-meeting-062
+    source_project_id: synthetic-project-062
+  - case_id: syn-power-063
+    source_meeting_id: synthetic-meeting-063
+    source_project_id: synthetic-project-063
+  - case_id: syn-power-064
+    source_meeting_id: synthetic-meeting-064
+    source_project_id: synthetic-project-064
+  - case_id: syn-power-065
+    source_meeting_id: synthetic-meeting-065
+    source_project_id: synthetic-project-065
+  - case_id: syn-power-066
+    source_meeting_id: synthetic-meeting-066
+    source_project_id: synthetic-project-066
+  - case_id: syn-power-067
+    source_meeting_id: synthetic-meeting-067
+    source_project_id: synthetic-project-067
+  - case_id: syn-power-068
+    source_meeting_id: synthetic-meeting-068
+    source_project_id: synthetic-project-068
+  - case_id: syn-power-069
+    source_meeting_id: synthetic-meeting-069
+    source_project_id: synthetic-project-069
+  - case_id: syn-power-070
+    source_meeting_id: synthetic-meeting-070
+    source_project_id: synthetic-project-070
+  - case_id: syn-power-071
+    source_meeting_id: synthetic-meeting-071
+    source_project_id: synthetic-project-071
+  - case_id: syn-power-072
+    source_meeting_id: synthetic-meeting-072
+    source_project_id: synthetic-project-072
+  - case_id: syn-power-073
+    source_meeting_id: synthetic-meeting-073
+    source_project_id: synthetic-project-073
+  - case_id: syn-power-074
+    source_meeting_id: synthetic-meeting-074
+    source_project_id: synthetic-project-074
+  - case_id: syn-power-075
+    source_meeting_id: synthetic-meeting-075
+    source_project_id: synthetic-project-075
+  - case_id: syn-power-076
+    source_meeting_id: synthetic-meeting-076
+    source_project_id: synthetic-project-076
+  - case_id: syn-power-077
+    source_meeting_id: synthetic-meeting-077
+    source_project_id: synthetic-project-077
+  - case_id: syn-power-078
+    source_meeting_id: synthetic-meeting-078
+    source_project_id: synthetic-project-078
+  - case_id: syn-power-079
+    source_meeting_id: synthetic-meeting-079
+    source_project_id: synthetic-project-079
+  - case_id: syn-power-080
+    source_meeting_id: synthetic-meeting-080
+    source_project_id: synthetic-project-080
+  - case_id: syn-power-081
+    source_meeting_id: synthetic-meeting-081
+    source_project_id: synthetic-project-081
+  - case_id: syn-power-082
+    source_meeting_id: synthetic-meeting-082
+    source_project_id: synthetic-project-082
+  - case_id: syn-power-083
+    source_meeting_id: synthetic-meeting-083
+    source_project_id: synthetic-project-083
+  - case_id: syn-power-084
+    source_meeting_id: synthetic-meeting-084
+    source_project_id: synthetic-project-084
+  - case_id: syn-power-085
+    source_meeting_id: synthetic-meeting-085
+    source_project_id: synthetic-project-085
+  - case_id: syn-power-086
+    source_meeting_id: synthetic-meeting-086
+    source_project_id: synthetic-project-086
+  - case_id: syn-power-087
+    source_meeting_id: synthetic-meeting-087
+    source_project_id: synthetic-project-087
+  - case_id: syn-power-088
+    source_meeting_id: synthetic-meeting-088
+    source_project_id: synthetic-project-088
+  - case_id: syn-power-089
+    source_meeting_id: synthetic-meeting-089
+    source_project_id: synthetic-project-089
+  - case_id: syn-power-090
+    source_meeting_id: synthetic-meeting-090
+    source_project_id: synthetic-project-090
+  - case_id: syn-power-091
+    source_meeting_id: synthetic-meeting-091
+    source_project_id: synthetic-project-091
+  - case_id: syn-power-092
+    source_meeting_id: synthetic-meeting-092
+    source_project_id: synthetic-project-092
+  - case_id: syn-power-093
+    source_meeting_id: synthetic-meeting-093
+    source_project_id: synthetic-project-093
+  - case_id: syn-power-094
+    source_meeting_id: synthetic-meeting-094
+    source_project_id: synthetic-project-094
+  - case_id: syn-power-095
+    source_meeting_id: synthetic-meeting-095
+    source_project_id: synthetic-project-095
+  - case_id: syn-power-096
+    source_meeting_id: synthetic-meeting-096
+    source_project_id: synthetic-project-096
+  - case_id: syn-power-097
+    source_meeting_id: synthetic-meeting-097
+    source_project_id: synthetic-project-097
+  - case_id: syn-power-098
+    source_meeting_id: synthetic-meeting-098
+    source_project_id: synthetic-project-098
+  - case_id: syn-power-099
+    source_meeting_id: synthetic-meeting-099
+    source_project_id: synthetic-project-099
+  - case_id: syn-power-100
+    source_meeting_id: synthetic-meeting-100
+    source_project_id: synthetic-project-100
+  - case_id: syn-power-101
+    source_meeting_id: synthetic-meeting-101
+    source_project_id: synthetic-project-101
+  - case_id: syn-power-102
+    source_meeting_id: synthetic-meeting-102
+    source_project_id: synthetic-project-102
+  - case_id: syn-power-103
+    source_meeting_id: synthetic-meeting-103
+    source_project_id: synthetic-project-103
+  - case_id: syn-power-104
+    source_meeting_id: synthetic-meeting-104
+    source_project_id: synthetic-project-104
+  - case_id: syn-power-105
+    source_meeting_id: synthetic-meeting-105
+    source_project_id: synthetic-project-105
+  - case_id: syn-power-106
+    source_meeting_id: synthetic-meeting-106
+    source_project_id: synthetic-project-106
+  - case_id: syn-power-107
+    source_meeting_id: synthetic-meeting-107
+    source_project_id: synthetic-project-107
+  - case_id: syn-power-108
+    source_meeting_id: synthetic-meeting-108
+    source_project_id: synthetic-project-108
+  - case_id: syn-power-109
+    source_meeting_id: synthetic-meeting-109
+    source_project_id: synthetic-project-109
+  - case_id: syn-power-110
+    source_meeting_id: synthetic-meeting-110
+    source_project_id: synthetic-project-110
+  - case_id: syn-power-111
+    source_meeting_id: synthetic-meeting-111
+    source_project_id: synthetic-project-111
+  - case_id: syn-power-112
+    source_meeting_id: synthetic-meeting-112
+    source_project_id: synthetic-project-112
+  - case_id: syn-power-113
+    source_meeting_id: synthetic-meeting-113
+    source_project_id: synthetic-project-113
+  - case_id: syn-power-114
+    source_meeting_id: synthetic-meeting-114
+    source_project_id: synthetic-project-114
+  - case_id: syn-power-115
+    source_meeting_id: synthetic-meeting-115
+    source_project_id: synthetic-project-115
+  holdout_b:
+  - case_id: syn-power-116
+    source_meeting_id: synthetic-meeting-116
+    source_project_id: synthetic-project-116
+  - case_id: syn-power-117
+    source_meeting_id: synthetic-meeting-117
+    source_project_id: synthetic-project-117
+  - case_id: syn-power-118
+    source_meeting_id: synthetic-meeting-118
+    source_project_id: synthetic-project-118
+  - case_id: syn-power-119
+    source_meeting_id: synthetic-meeting-119
+    source_project_id: synthetic-project-119
+  - case_id: syn-power-120
+    source_meeting_id: synthetic-meeting-120
+    source_project_id: synthetic-project-120
+  - case_id: syn-power-121
+    source_meeting_id: synthetic-meeting-121
+    source_project_id: synthetic-project-121
+  - case_id: syn-power-122
+    source_meeting_id: synthetic-meeting-122
+    source_project_id: synthetic-project-122
+  - case_id: syn-power-123
+    source_meeting_id: synthetic-meeting-123
+    source_project_id: synthetic-project-123
+  - case_id: syn-power-124
+    source_meeting_id: synthetic-meeting-124
+    source_project_id: synthetic-project-124
+  - case_id: syn-power-125
+    source_meeting_id: synthetic-meeting-125
+    source_project_id: synthetic-project-125
+  - case_id: syn-power-126
+    source_meeting_id: synthetic-meeting-126
+    source_project_id: synthetic-project-126
+  - case_id: syn-power-127
+    source_meeting_id: synthetic-meeting-127
+    source_project_id: synthetic-project-127
+  - case_id: syn-power-128
+    source_meeting_id: synthetic-meeting-128
+    source_project_id: synthetic-project-128
+  - case_id: syn-power-129
+    source_meeting_id: synthetic-meeting-129
+    source_project_id: synthetic-project-129
+  - case_id: syn-power-130
+    source_meeting_id: synthetic-meeting-130
+    source_project_id: synthetic-project-130
+  - case_id: syn-power-131
+    source_meeting_id: synthetic-meeting-131
+    source_project_id: synthetic-project-131
+  - case_id: syn-power-132
+    source_meeting_id: synthetic-meeting-132
+    source_project_id: synthetic-project-132
+  - case_id: syn-power-133
+    source_meeting_id: synthetic-meeting-133
+    source_project_id: synthetic-project-133
+  - case_id: syn-power-134
+    source_meeting_id: synthetic-meeting-134
+    source_project_id: synthetic-project-134
+  - case_id: syn-power-135
+    source_meeting_id: synthetic-meeting-135
+    source_project_id: synthetic-project-135
+  - case_id: syn-power-136
+    source_meeting_id: synthetic-meeting-136
+    source_project_id: synthetic-project-136
+  - case_id: syn-power-137
+    source_meeting_id: synthetic-meeting-137
+    source_project_id: synthetic-project-137
+  - case_id: syn-power-138
+    source_meeting_id: synthetic-meeting-138
+    source_project_id: synthetic-project-138
+  - case_id: syn-power-139
+    source_meeting_id: synthetic-meeting-139
+    source_project_id: synthetic-project-139
+  - case_id: syn-power-140
+    source_meeting_id: synthetic-meeting-140
+    source_project_id: synthetic-project-140
+  - case_id: syn-power-141
+    source_meeting_id: synthetic-meeting-141
+    source_project_id: synthetic-project-141
+  - case_id: syn-power-142
+    source_meeting_id: synthetic-meeting-142
+    source_project_id: synthetic-project-142
+  - case_id: syn-power-143
+    source_meeting_id: synthetic-meeting-143
+    source_project_id: synthetic-project-143
+  - case_id: syn-power-144
+    source_meeting_id: synthetic-meeting-144
+    source_project_id: synthetic-project-144
+  - case_id: syn-power-145
+    source_meeting_id: synthetic-meeting-145
+    source_project_id: synthetic-project-145
+  - case_id: syn-power-146
+    source_meeting_id: synthetic-meeting-146
+    source_project_id: synthetic-project-146
+  - case_id: syn-power-147
+    source_meeting_id: synthetic-meeting-147
+    source_project_id: synthetic-project-147
+  - case_id: syn-power-148
+    source_meeting_id: synthetic-meeting-148
+    source_project_id: synthetic-project-148
+  - case_id: syn-power-149
+    source_meeting_id: synthetic-meeting-149
+    source_project_id: synthetic-project-149
+  - case_id: syn-power-150
+    source_meeting_id: synthetic-meeting-150
+    source_project_id: synthetic-project-150
+  - case_id: syn-power-151
+    source_meeting_id: synthetic-meeting-151
+    source_project_id: synthetic-project-151
+  - case_id: syn-power-152
+    source_meeting_id: synthetic-meeting-152
+    source_project_id: synthetic-project-152
+  - case_id: syn-power-153
+    source_meeting_id: synthetic-meeting-153
+    source_project_id: synthetic-project-153
+  - case_id: syn-power-154
+    source_meeting_id: synthetic-meeting-154
+    source_project_id: synthetic-project-154
+  - case_id: syn-power-155
+    source_meeting_id: synthetic-meeting-155
+    source_project_id: synthetic-project-155
+  - case_id: syn-power-156
+    source_meeting_id: synthetic-meeting-156
+    source_project_id: synthetic-project-156
+  - case_id: syn-power-157
+    source_meeting_id: synthetic-meeting-157
+    source_project_id: synthetic-project-157
+  - case_id: syn-power-158
+    source_meeting_id: synthetic-meeting-158
+    source_project_id: synthetic-project-158
+  - case_id: syn-power-159
+    source_meeting_id: synthetic-meeting-159
+    source_project_id: synthetic-project-159
+  - case_id: syn-power-160
+    source_meeting_id: synthetic-meeting-160
+    source_project_id: synthetic-project-160
+  - case_id: syn-power-161
+    source_meeting_id: synthetic-meeting-161
+    source_project_id: synthetic-project-161
+  - case_id: syn-power-162
+    source_meeting_id: synthetic-meeting-162
+    source_project_id: synthetic-project-162
+  - case_id: syn-power-163
+    source_meeting_id: synthetic-meeting-163
+    source_project_id: synthetic-project-163
+  - case_id: syn-power-164
+    source_meeting_id: synthetic-meeting-164
+    source_project_id: synthetic-project-164
+  - case_id: syn-power-165
+    source_meeting_id: synthetic-meeting-165
+    source_project_id: synthetic-project-165
+  - case_id: syn-power-166
+    source_meeting_id: synthetic-meeting-166
+    source_project_id: synthetic-project-166
+  - case_id: syn-power-167
+    source_meeting_id: synthetic-meeting-167
+    source_project_id: synthetic-project-167
+  - case_id: syn-power-168
+    source_meeting_id: synthetic-meeting-168
+    source_project_id: synthetic-project-168
+  - case_id: syn-power-169
+    source_meeting_id: synthetic-meeting-169
+    source_project_id: synthetic-project-169
+  - case_id: syn-power-170
+    source_meeting_id: synthetic-meeting-170
+    source_project_id: synthetic-project-170
+  - case_id: syn-power-171
+    source_meeting_id: synthetic-meeting-171
+    source_project_id: synthetic-project-171
+  - case_id: syn-power-172
+    source_meeting_id: synthetic-meeting-172
+    source_project_id: synthetic-project-172
+  - case_id: syn-power-173
+    source_meeting_id: synthetic-meeting-173
+    source_project_id: synthetic-project-173
+  - case_id: syn-power-174
+    source_meeting_id: synthetic-meeting-174
+    source_project_id: synthetic-project-174
+  - case_id: syn-power-175
+    source_meeting_id: synthetic-meeting-175
+    source_project_id: synthetic-project-175
+  - case_id: syn-power-176
+    source_meeting_id: synthetic-meeting-176
+    source_project_id: synthetic-project-176
+  - case_id: syn-power-177
+    source_meeting_id: synthetic-meeting-177
+    source_project_id: synthetic-project-177
+  - case_id: syn-power-178
+    source_meeting_id: synthetic-meeting-178
+    source_project_id: synthetic-project-178
+  - case_id: syn-power-179
+    source_meeting_id: synthetic-meeting-179
+    source_project_id: synthetic-project-179
+  - case_id: syn-power-180
+    source_meeting_id: synthetic-meeting-180
+    source_project_id: synthetic-project-180
+  - case_id: syn-power-181
+    source_meeting_id: synthetic-meeting-181
+    source_project_id: synthetic-project-181
+  - case_id: syn-power-182
+    source_meeting_id: synthetic-meeting-182
+    source_project_id: synthetic-project-182
+  - case_id: syn-power-183
+    source_meeting_id: synthetic-meeting-183
+    source_project_id: synthetic-project-183
+  - case_id: syn-power-184
+    source_meeting_id: synthetic-meeting-184
+    source_project_id: synthetic-project-184
+  - case_id: syn-power-185
+    source_meeting_id: synthetic-meeting-185
+    source_project_id: synthetic-project-185
+  - case_id: syn-power-186
+    source_meeting_id: synthetic-meeting-186
+    source_project_id: synthetic-project-186
+  - case_id: syn-power-187
+    source_meeting_id: synthetic-meeting-187
+    source_project_id: synthetic-project-187
+  - case_id: syn-power-188
+    source_meeting_id: synthetic-meeting-188
+    source_project_id: synthetic-project-188
+  - case_id: syn-power-189
+    source_meeting_id: synthetic-meeting-189
+    source_project_id: synthetic-project-189
+  - case_id: syn-power-190
+    source_meeting_id: synthetic-meeting-190
+    source_project_id: synthetic-project-190
+  - case_id: syn-power-191
+    source_meeting_id: synthetic-meeting-191
+    source_project_id: synthetic-project-191
+  - case_id: syn-power-192
+    source_meeting_id: synthetic-meeting-192
+    source_project_id: synthetic-project-192
+  - case_id: syn-power-193
+    source_meeting_id: synthetic-meeting-193
+    source_project_id: synthetic-project-193
+  - case_id: syn-power-194
+    source_meeting_id: synthetic-meeting-194
+    source_project_id: synthetic-project-194
+  - case_id: syn-power-195
+    source_meeting_id: synthetic-meeting-195
+    source_project_id: synthetic-project-195
+  - case_id: syn-power-196
+    source_meeting_id: synthetic-meeting-196
+    source_project_id: synthetic-project-196
+  - case_id: syn-power-197
+    source_meeting_id: synthetic-meeting-197
+    source_project_id: synthetic-project-197
+  - case_id: syn-power-198
+    source_meeting_id: synthetic-meeting-198
+    source_project_id: synthetic-project-198
+  - case_id: syn-power-199
+    source_meeting_id: synthetic-meeting-199
+    source_project_id: synthetic-project-199
+  - case_id: syn-power-200
+    source_meeting_id: synthetic-meeting-200
+    source_project_id: synthetic-project-200
+  - case_id: syn-power-201
+    source_meeting_id: synthetic-meeting-201
+    source_project_id: synthetic-project-201
+  - case_id: syn-power-202
+    source_meeting_id: synthetic-meeting-202
+    source_project_id: synthetic-project-202
+  - case_id: syn-power-203
+    source_meeting_id: synthetic-meeting-203
+    source_project_id: synthetic-project-203
+  - case_id: syn-power-204
+    source_meeting_id: synthetic-meeting-204
+    source_project_id: synthetic-project-204
+  - case_id: syn-power-205
+    source_meeting_id: synthetic-meeting-205
+    source_project_id: synthetic-project-205
+  - case_id: syn-power-206
+    source_meeting_id: synthetic-meeting-206
+    source_project_id: synthetic-project-206
+  - case_id: syn-power-207
+    source_meeting_id: synthetic-meeting-207
+    source_project_id: synthetic-project-207
+  - case_id: syn-power-208
+    source_meeting_id: synthetic-meeting-208
+    source_project_id: synthetic-project-208
+  - case_id: syn-power-209
+    source_meeting_id: synthetic-meeting-209
+    source_project_id: synthetic-project-209
+  - case_id: syn-power-210
+    source_meeting_id: synthetic-meeting-210
+    source_project_id: synthetic-project-210
+  - case_id: syn-power-211
+    source_meeting_id: synthetic-meeting-211
+    source_project_id: synthetic-project-211
+  - case_id: syn-power-212
+    source_meeting_id: synthetic-meeting-212
+    source_project_id: synthetic-project-212
+  - case_id: syn-power-213
+    source_meeting_id: synthetic-meeting-213
+    source_project_id: synthetic-project-213
+  - case_id: syn-power-214
+    source_meeting_id: synthetic-meeting-214
+    source_project_id: synthetic-project-214
+  - case_id: syn-power-215
+    source_meeting_id: synthetic-meeting-215
+    source_project_id: synthetic-project-215
+  - case_id: syn-power-216
+    source_meeting_id: synthetic-meeting-216
+    source_project_id: synthetic-project-216
+  - case_id: syn-power-217
+    source_meeting_id: synthetic-meeting-217
+    source_project_id: synthetic-project-217
+  - case_id: syn-power-218
+    source_meeting_id: synthetic-meeting-218
+    source_project_id: synthetic-project-218
+  - case_id: syn-power-219
+    source_meeting_id: synthetic-meeting-219
+    source_project_id: synthetic-project-219
+  - case_id: syn-power-220
+    source_meeting_id: synthetic-meeting-220
+    source_project_id: synthetic-project-220
+  - case_id: syn-power-221
+    source_meeting_id: synthetic-meeting-221
+    source_project_id: synthetic-project-221
+  - case_id: syn-power-222
+    source_meeting_id: synthetic-meeting-222
+    source_project_id: synthetic-project-222
+  - case_id: syn-power-223
+    source_meeting_id: synthetic-meeting-223
+    source_project_id: synthetic-project-223
+  - case_id: syn-power-224
+    source_meeting_id: synthetic-meeting-224
+    source_project_id: synthetic-project-224
+  - case_id: syn-power-225
+    source_meeting_id: synthetic-meeting-225
+    source_project_id: synthetic-project-225
+  - case_id: syn-power-226
+    source_meeting_id: synthetic-meeting-226
+    source_project_id: synthetic-project-226

@@ -14,10 +14,12 @@ sequence:
     requires: [smoke_2_finished]
   - phase: holdout_a
     partition: a
+    cases: 111
     requires: [smoke_4_finished]
     exposure_policy: single_per_bundle_hash
   - phase: holdout_b
     partition: b
+    cases: 111
     requires: [holdout_a_finished, final_bundle_hash_locked]
     exposure_policy: single_per_bundle_hash
 execution:
@@ -26,6 +28,17 @@ execution:
   undeclared_lane: block_and_record
   external_meeting_body: forbidden
   pair_verification: tmpfs_ephemeral_compose_only
+  source_group_keys: [source_project_id, source_meeting_id]
+  group_overlap_across_smoke_a_b: forbidden
+power:
+  artifact: power-analysis.yaml
+  method: exact_conditional_mcnemar
+  alternative: candidate_better_one_sided
+  alpha: 0.05
+  target_power: 0.80
+  effect_hypothesis: 0.12
+  discordance_hypothesis: 0.24
+  computed_minimum_cases: 111
 decision_inputs:
   - korean_raw_generation
   - latency_total_and_productive
@@ -36,3 +49,4 @@ decision_inputs:
 hypotheses:
   - smoke 표본 1→2→4는 구조·비용·지연 실패를 holdout 노출 전에 찾습니다.
   - holdout A와 B는 STARTED 이후 실패·취소도 소진으로 유지해야 선택 편향을 막습니다.
+  - A/B의 111건은 관측 성능이 아니라 사전등록 discordant-pair 가설로 계산한 최소 표본입니다.

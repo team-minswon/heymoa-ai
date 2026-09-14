@@ -1,133 +1,283 @@
 {
-  "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "type": "object",
-  "properties": {
-    "clusters": {
-      "type": "array",
-      "items": { "$ref": "#/$defs/TranscriptCluster" },
-      "maxItems": 7
-    },
-    "drafts": {
-      "type": "array",
-      "items": { "$ref": "#/$defs/DraftUnit" },
-      "maxItems": 7
-    },
-    "transitions": {
-      "type": "array",
-      "items": { "$ref": "#/$defs/SemanticTransition" },
-      "maxItems": 7
-    },
-    "refinement_reasons": {
-      "type": "array",
-      "items": {
-        "type": "string",
-        "enum": ["AMBIGUOUS_TARGET", "STRONG_CREATE_COLLISION", "OVERLAPPING_TOPOLOGY"]
+  "name": "live_context",
+  "schema": {
+    "$defs": {
+      "Create": {
+        "additionalProperties": false,
+        "properties": {
+          "answers": {
+            "enum": [
+              1,
+              2,
+              3,
+              4,
+              5,
+              6,
+              7,
+              8,
+              9,
+              10,
+              11,
+              12,
+              null
+            ],
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "content": {
+            "type": "string"
+          },
+          "evidence": {
+            "items": {
+              "$ref": "#/$defs/Evidence"
+            },
+            "maxItems": 3,
+            "minItems": 1,
+            "type": "array"
+          },
+          "kind": {
+            "enum": [
+              "AGENDA",
+              "DECISION",
+              "ACTION_ITEM",
+              "ISSUE",
+              "QUESTION",
+              "STATUS_REPORT",
+              "INSIGHT"
+            ],
+            "type": "string"
+          },
+          "references": {
+            "items": {
+              "$ref": "#/$defs/Reference"
+            },
+            "maxItems": 3,
+            "minItems": 0,
+            "type": "array"
+          }
+        },
+        "required": [
+          "kind",
+          "content",
+          "answers",
+          "evidence",
+          "references"
+        ],
+        "type": "object"
       },
-      "uniqueItems": true
-    }
+      "Evidence": {
+        "additionalProperties": false,
+        "properties": {
+          "line": {
+            "description": "BATCH_LINES의 번호입니다.",
+            "enum": [
+              1,
+              2,
+              3,
+              4,
+              5,
+              6,
+              7,
+              8,
+              9,
+              10,
+              11,
+              12,
+              13,
+              14,
+              15,
+              16,
+              17,
+              18,
+              19,
+              20,
+              21,
+              22,
+              23,
+              24,
+              25,
+              26,
+              27,
+              28,
+              29,
+              30,
+              31,
+              32,
+              33,
+              34,
+              35,
+              36,
+              37,
+              38,
+              39,
+              40
+            ],
+            "type": "integer"
+          },
+          "role": {
+            "enum": [
+              "SUPPORTS",
+              "REFUTES",
+              "CONDITIONS",
+              "RETRACTS"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "role",
+          "line"
+        ],
+        "type": "object"
+      },
+      "Reference": {
+        "additionalProperties": false,
+        "properties": {
+          "line": {
+            "description": "WINDOW의 번호입니다.",
+            "enum": [
+              1,
+              2,
+              3,
+              4,
+              5,
+              6,
+              7,
+              8,
+              9,
+              10,
+              11,
+              12,
+              13,
+              14,
+              15,
+              16,
+              17,
+              18,
+              19,
+              20,
+              21,
+              22,
+              23,
+              24,
+              25,
+              26,
+              27,
+              28,
+              29,
+              30,
+              31,
+              32,
+              33,
+              34,
+              35,
+              36,
+              37,
+              38,
+              39,
+              40
+            ],
+            "type": "integer"
+          }
+        },
+        "required": [
+          "line"
+        ],
+        "type": "object"
+      },
+      "Update": {
+        "additionalProperties": false,
+        "properties": {
+          "content": {
+            "description": "REPLACE에만 값이 있습니다.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "evidence": {
+            "items": {
+              "$ref": "#/$defs/Evidence"
+            },
+            "maxItems": 3,
+            "minItems": 1,
+            "type": "array"
+          },
+          "mode": {
+            "enum": [
+              "REPLACE",
+              "CLOSE",
+              "CONFIRM"
+            ],
+            "type": "string"
+          },
+          "references": {
+            "items": {
+              "$ref": "#/$defs/Reference"
+            },
+            "maxItems": 3,
+            "minItems": 0,
+            "type": "array"
+          },
+          "target": {
+            "enum": [
+              1,
+              2,
+              3,
+              4,
+              5,
+              6,
+              7,
+              8,
+              9,
+              10,
+              11,
+              12
+            ],
+            "type": "integer"
+          }
+        },
+        "required": [
+          "target",
+          "mode",
+          "content",
+          "evidence",
+          "references"
+        ],
+        "type": "object"
+      }
+    },
+    "additionalProperties": false,
+    "properties": {
+      "analysis": {
+        "description": "먼저 채웁니다. 지시한 세 가지를 한 문장씩 씁니다.",
+        "type": "string"
+      },
+      "creates": {
+        "items": {
+          "$ref": "#/$defs/Create"
+        },
+        "maxItems": 7,
+        "minItems": 0,
+        "type": "array"
+      },
+      "updates": {
+        "items": {
+          "$ref": "#/$defs/Update"
+        },
+        "maxItems": 7,
+        "minItems": 0,
+        "type": "array"
+      }
+    },
+    "required": [
+      "analysis",
+      "creates",
+      "updates"
+    ],
+    "type": "object"
   },
-  "required": ["clusters", "drafts", "transitions", "refinement_reasons"],
-  "additionalProperties": false,
-  "$defs": {
-    "Evidence": {
-      "type": "object",
-      "properties": {
-        "source": { "type": "string", "enum": ["BATCH", "WINDOW"] },
-        "line": { "type": "integer", "minimum": 1 },
-        "role": {
-          "type": "string",
-          "enum": ["SUPPORTS", "REFUTES", "CONDITIONS", "RETRACTS", "REFERENCES"]
-        }
-      },
-      "required": ["source", "line", "role"],
-      "additionalProperties": false
-    },
-    "TranscriptCluster": {
-      "type": "object",
-      "properties": {
-        "cluster_id": { "type": "integer", "minimum": 1, "maximum": 7 },
-        "role": {
-          "type": "string",
-          "enum": ["NOISE", "CONTEXT_ONLY", "PROPOSITION", "UNCERTAIN"]
-        },
-        "batch_lines": {
-          "type": "array",
-          "items": { "type": "integer", "minimum": 1 },
-          "minItems": 1,
-          "uniqueItems": true
-        },
-        "context_lines": {
-          "type": "array",
-          "items": { "type": "integer", "minimum": 1 },
-          "uniqueItems": true
-        }
-      },
-      "required": ["cluster_id", "role", "batch_lines", "context_lines"],
-      "additionalProperties": false
-    },
-    "DraftUnit": {
-      "type": "object",
-      "properties": {
-        "draft_id": { "type": "integer", "minimum": 1, "maximum": 7 },
-        "cluster_ids": {
-          "type": "array",
-          "items": { "type": "integer", "minimum": 1, "maximum": 7 },
-          "minItems": 1,
-          "uniqueItems": true
-        },
-        "admission": { "type": "string", "enum": ["ACCEPT", "ABSTAIN", "REJECT"] },
-        "reason": {
-          "type": ["string", "null"],
-          "enum": [
-            "NOT_ASSERTED",
-            "UNSUPPORTED",
-            "NO_PROJECT_UTILITY",
-            "NOT_INDEPENDENT",
-            "KIND_MISMATCH",
-            "AMBIGUOUS",
-            "EXCLUDED",
-            null
-          ]
-        },
-        "kind": {
-          "type": ["string", "null"],
-          "enum": ["DECISION", "ACTION_ITEM", "ISSUE", "STATUS_REPORT", "INSIGHT", null]
-        },
-        "content": { "type": ["string", "null"], "maxLength": 500 },
-        "evidence": {
-          "type": "array",
-          "items": { "$ref": "#/$defs/Evidence" },
-          "maxItems": 3
-        }
-      },
-      "required": ["draft_id", "cluster_ids", "admission", "reason", "kind", "content", "evidence"],
-      "additionalProperties": false
-    },
-    "SemanticTransition": {
-      "type": "object",
-      "properties": {
-        "draft_ids": {
-          "type": "array",
-          "items": { "type": "integer", "minimum": 1, "maximum": 7 },
-          "minItems": 1,
-          "uniqueItems": true
-        },
-        "target_slots": {
-          "type": "array",
-          "items": { "type": "integer", "minimum": 1, "maximum": 12 },
-          "uniqueItems": true
-        },
-        "topology": {
-          "type": "string",
-          "enum": ["ONE_TO_ONE", "CONVERGENCE", "DISTRIBUTION", "RECOMPOSITION"]
-        },
-        "proposal": {
-          "type": "string",
-          "enum": ["CREATE", "REPLACE", "CLOSE", "CONFIRM", "ABSTAIN"]
-        }
-      },
-      "required": ["draft_ids", "target_slots", "topology", "proposal"],
-      "additionalProperties": false
-    }
-  }
+  "strict": true
 }

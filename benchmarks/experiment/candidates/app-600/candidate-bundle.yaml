@@ -1,4 +1,4 @@
-schema_version: 1
+schema_version: 2
 candidate_bundle: app-600-live-proposition-retrieval
 phase: design_review
 experimental_lanes:
@@ -16,13 +16,17 @@ frozen_artifacts:
   - path: compiled-prompt.md
     sha256: "11b44df3c1be5d9b6739fa79c0c92b9d595100d1b210fe9d1a82991b1952bb0a"
   - path: candidate-contract.yaml
-    sha256: "c5000324843e8340bac1ab355927fac40481b2344045271268a8526da57b3440"
+    sha256: "7273d6affa5403364add98aec3412ee03dd0fc70ab2f570b1e90555067283c11"
   - path: output-schema.json
-    sha256: "50cd7b99f166c6e77a05bc5272d12f1b5970ee2328efd0738b0377ad59f1fc8e"
+    sha256: "eca2b71cb72651f57d1eb5eee67fe7c2bac5dd664f8b9cfb11133607ade6e964"
   - path: korean-rubric.yaml
     sha256: "59c590d6a1023a4de5dd9043059b26106d9eeaf60c4fb2398a87a420f7916ef3"
   - path: phase-plan.yaml
-    sha256: "3d95371c750da848fcde44df02d15f3a3938689fbe668f838fa5257202cc093d"
+    sha256: "f6f1db8b30b10413632577949906e15e700c0dd22ae2dccc67aedbdf93c2ee36"
+  - path: dataset-partition.yaml
+    sha256: "e00e5c7b2e48d50d9ee507eb7b3125c16d626a0d62c36b60d6524859d50bb0b1"
+  - path: power-analysis.yaml
+    sha256: "b5406ddf520dbc3783be9e633b4aa682d58cc77c32d903228aae908d81244bc1"
 smoke_sequence: [1, 2, 4]
 holdout:
   a: 같은 bundle hash에서 단일 노출하며 실패·취소도 소비로 유지합니다.
@@ -30,43 +34,27 @@ holdout:
   a_uses: 1
   b_uses: 1
 dataset:
-  name: synthetic-live-meetings-22
+  name: synthetic-live-power-226
   data_class: synthetic
-  fingerprint: "51e9ed1a432cb4fd8179236d2ee016fc559c104c135038fa60f177499d81888d"
-  groups:
-    smoke:
-      - syn-live-01-deploy-create
-      - syn-live-02-mediping-create
-      - syn-live-03-amend-deliverable
-      - syn-live-04-amend-condition
-    holdout_a:
-      - syn-live-05-correct-date
-      - syn-live-06-correct-owner
-      - syn-live-07-correct-metric
-      - syn-live-08-retract-without-replacement
-      - syn-live-09-selective-retract
-      - syn-live-10-resolve-fact
-      - syn-live-11-resolve-two-results
-      - syn-live-12-reaffirm-paraphrase
-      - syn-live-13-reaffirm-after-correction
-    holdout_b:
-      - syn-live-14-agenda-opening
-      - syn-live-15-agenda-window-edge
-      - syn-live-16-speakerless-all
-      - syn-live-17-speakerless-correction
-      - syn-live-18-long-context-correction
-      - syn-live-19-chitchat-scattered
-      - syn-live-20-cross-batch-completion
-      - syn-live-21-cross-batch-condition
-      - syn-live-22-dispute-to-agreement
-  phases:
-    smoke_1: [syn-live-01-deploy-create]
-    smoke_2: [syn-live-01-deploy-create, syn-live-02-mediping-create]
-    smoke_4: [syn-live-01-deploy-create, syn-live-02-mediping-create, syn-live-03-amend-deliverable, syn-live-04-amend-condition]
-    holdout_a: [syn-live-05-correct-date, syn-live-06-correct-owner, syn-live-07-correct-metric, syn-live-08-retract-without-replacement, syn-live-09-selective-retract, syn-live-10-resolve-fact, syn-live-11-resolve-two-results, syn-live-12-reaffirm-paraphrase, syn-live-13-reaffirm-after-correction]
-    holdout_b: [syn-live-14-agenda-opening, syn-live-15-agenda-window-edge, syn-live-16-speakerless-all, syn-live-17-speakerless-correction, syn-live-18-long-context-correction, syn-live-19-chitchat-scattered, syn-live-20-cross-batch-completion, syn-live-21-cross-batch-condition, syn-live-22-dispute-to-agreement]
+  fingerprint: "36b07349739ed51c91faf49bebdc7666bf0d0d30521827d8d78de0061dc8b751"
+  group_keys: [source_project_id, source_meeting_id]
+  partition_artifact: dataset-partition.yaml
+power:
+  artifact: power-analysis.yaml
+  minimum_holdout_cases: 100
 runtime_binding:
   workflow: live
+  experimental_lane: live.s1
+  lane_implementation:
+    name: live.s1
+    workflow: live
+    adapter: benchmarks.experiment.workflows.live.LiveAdapter
+    behavior: candidate compiled prompt를 쓰는 단일 structured live classification
+    implementation_sha256: "0c3309974f3fed53ca93ad52b7c937a324f5abf56da70ce02c2eedcc058cdc0d"
+    dispatch_sha256: "a8a4537a2a9bbd067ccbf06e93b1ac74673929892bb39103fbc3bcb74eb9c9f1"
+  benchmark_live:
+    batch_lines: 6
+    feed_proposals: true
   conditions:
     - name: candidate
       declaration_sha256: "661508068903cffde89dfcfc88a4d26b5086feffbfc136fd537c80a33744c1f0"
@@ -74,8 +62,8 @@ runtime_binding:
       model_spec_sha256: "fb39f1600d0548550b6986ccada63a15fc9a0f735e65c0b86cf9b4f7d4405d7c"
       prompt_hashes:
         live/context: "11b44df3c1be5d9b6739fa79c0c92b9d595100d1b210fe9d1a82991b1952bb0a"
-  output_schema_sha256: "df4cdec10c339ded60c534956e6bf320dabe3c19abe793a734de30adace667aa"
-  sha256: "2acad2fdd40e0ddd7f781c98062157cbe4a764faab42cd348561057733b7828f"
+  output_schema_sha256: "4a1eff9fd6742d4c4189dd9b551afae52ce3ae427d59a5a0f5b004aa0305977d"
+  sha256: "8f07fc553caeca4fa04abbc67f2d088200c404c1e20675779525b728f2a14b50"
 rubrics:
   korean:
     metric: 사용자 노출 원생성 결과의 hard-negative 적격성 precision·recall, humanize-korean 전체 S1/S2, 의미·수치·날짜·고유명사·인용·내용 앵커 보존

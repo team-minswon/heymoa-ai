@@ -2,13 +2,15 @@
 
 import hashlib
 import json
-from enum import StrEnum
 from pathlib import Path
 
 import yaml
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
-from benchmarks.datasets.card import DataClass
+from benchmarks.experiment.candidate_bundle_phase import ExperimentPhase, HoldoutPart
+from benchmarks.experiment.candidate_lanes import LaneIdentity
+from benchmarks.experiment.candidate_partition import DatasetBinding
+from benchmarks.experiment.candidate_power import PowerBinding
 
 __all__ = [
     "CandidateBundle",
@@ -19,21 +21,6 @@ __all__ = [
     "bundle_problems",
     "load_bundle",
 ]
-
-
-class ExperimentPhase(StrEnum):
-    DESIGN_REVIEW = "design_review"
-    SMOKE_1 = "smoke_1"
-    SMOKE_2 = "smoke_2"
-    SMOKE_4 = "smoke_4"
-    HOLDOUT_A = "holdout_a"
-    HOLDOUT_B = "holdout_b"
-
-
-class HoldoutPart(StrEnum):
-    NONE = "none"
-    A = "a"
-    B = "b"
 
 
 class FrozenArtifact(BaseModel):
@@ -52,40 +39,6 @@ class HoldoutPolicy(BaseModel):
     b_uses: int = Field(ge=1, le=1)
 
 
-class DatasetBinding(BaseModel):
-    """결과를 보기 전에 잠근 데이터 지문과 phase별 case입니다."""
-
-    model_config = ConfigDict(frozen=True, extra="forbid")
-
-    name: str = Field(min_length=1)
-    data_class: DataClass
-    fingerprint: str = Field(pattern=r"^[0-9a-f]{64}$")
-    groups: dict[str, tuple[str, ...]]
-    phases: dict[ExperimentPhase, tuple[str, ...]]
-
-    @model_validator(mode="after")
-    def require_partition(self) -> "DatasetBinding":
-        required_groups = {"smoke", "holdout_a", "holdout_b"}
-        required_phases = set(ExperimentPhase) - {ExperimentPhase.DESIGN_REVIEW}
-        if set(self.groups) != required_groups:
-            raise ValueError("dataset groups는 smoke, holdout_a, holdout_b여야 합니다")
-        if set(self.phases) != required_phases:
-            raise ValueError("dataset phases는 smoke 1·2·4와 holdout A·B여야 합니다")
-        group_sets = [set(self.groups[name]) for name in sorted(self.groups)]
-        if sum(map(len, group_sets)) != len(set().union(*group_sets)):
-            raise ValueError("dataset group의 case가 겹칩니다")
-        if tuple(self.phases[ExperimentPhase.SMOKE_4]) != self.groups["smoke"]:
-            raise ValueError("smoke_4는 smoke group 전체여야 합니다")
-        if self.phases[ExperimentPhase.SMOKE_1] != self.groups["smoke"][:1]:
-            raise ValueError("smoke_1은 smoke group의 첫 case여야 합니다")
-        if self.phases[ExperimentPhase.SMOKE_2] != self.groups["smoke"][:2]:
-            raise ValueError("smoke_2는 smoke group의 첫 두 case여야 합니다")
-        for part in ("holdout_a", "holdout_b"):
-            if tuple(self.phases[ExperimentPhase(part)]) != self.groups[part]:
-                raise ValueError(f"{part} phase와 group이 다릅니다")
-        return self
-
-
 class ConditionBinding(BaseModel):
     model_config = ConfigDict(frozen=True, extra="forbid")
 
@@ -96,10 +49,20 @@ class ConditionBinding(BaseModel):
     prompt_hashes: dict[str, str]
 
 
+class BenchmarkLiveBinding(BaseModel):
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    batch_lines: int = Field(gt=0)
+    feed_proposals: bool
+
+
 class RuntimeBinding(BaseModel):
     model_config = ConfigDict(frozen=True, extra="forbid")
 
     workflow: str = Field(pattern="^live$")
+    experimental_lane: str = Field(min_length=1)
+    lane_implementation: LaneIdentity
+    benchmark_live: BenchmarkLiveBinding
     conditions: tuple[ConditionBinding, ...] = Field(min_length=1)
     output_schema_sha256: str = Field(pattern=r"^[0-9a-f]{64}$")
     sha256: str = Field(pattern=r"^[0-9a-f]{64}$")
@@ -140,6 +103,7 @@ class CandidateBundle(BaseModel):
     smoke_sequence: tuple[int, ...]
     holdout: HoldoutPolicy
     dataset: DatasetBinding
+    power: PowerBinding
     runtime_binding: RuntimeBinding
     rubrics: dict[str, Rubric]
     decision: str = Field(min_length=1)
@@ -159,6 +123,10 @@ class CandidateBundle(BaseModel):
             raise ValueError(f"필수 rubric이 없습니다: {', '.join(missing)}")
         if len(set(self.experimental_lanes)) != len(self.experimental_lanes):
             raise ValueError("experimental_lanes가 겹칩니다")
+        frozen = {artifact.path for artifact in self.frozen_artifacts}
+        required_artifacts = {self.dataset.partition_artifact, self.power.artifact}
+        if missing := sorted(required_artifacts - frozen):
+            raise ValueError(f"동결 목록에 dataset/power artifact가 없습니다: {', '.join(missing)}")
         return self
 
 

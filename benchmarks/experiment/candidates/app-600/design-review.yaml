@@ -1,8 +1,9 @@
 candidate_bundle: app-600-live-proposition-retrieval
-bundle_hash: "8e3956a6b22c07d2e214a8692174c2049cd6f4e3da25452ed2576db8e911feb6"
+bundle_hash: "d08a9f309350e8def875bad9583a842e1b31786621f4a553aca4cc7e3cb18a16"
 status: REQUEST_CHANGES
 reviewer: independent-reviewer
 findings:
+  - "1차 REVISE:"
   - data_class 자기신고를 제거하고 dataset card 정본에서 분류하며 미분류·실제 회의 본문의 외부 전송을 차단해야 합니다.
   - holdout A/B를 최초 본문 접근 전에 원자적으로 예약하고 실패·취소 뒤에도 소진을 유지해야 합니다.
   - 승인 hash를 실제 workflow·prompt·schema·model·policy override와 결속하고 runner 적용값을 대조해야 합니다.
@@ -11,4 +12,13 @@ findings:
   - 실패한 action group만 버리고 독립 정상 group을 유지한 뒤 남은 payload 전체를 apply 전에 검증해야 합니다.
   - bundle artifact 변경 시 hash를 다시 계산하고 기존 승인을 무효화해야 합니다.
   - 차단·실패 시도를 단일 원장에 남기고 holdout 예약 경쟁을 검증해야 합니다.
+  - "1차 해소 근거: dataset card 정본 분류, A/B 원자 예약, runtime·dataset binding, retrieval hard block, group 오류 격리, hash 무효화, 경쟁·실패 원장 테스트를 b404187에 반영했습니다."
+  - "2차 REVISE:"
+  - holdout A를 검정력 기반 최소 100건으로 늘리고 B의 독립 검정력 근거도 동결해야 합니다.
+  - experimental lane의 adapter·dispatch 구현과 BenchmarkSettings.live 값을 runtime hash에 묶어야 합니다.
+  - case ID 외 source meeting/project group ID를 index 정본에 두고 smoke/A/B 누출을 차단해야 합니다.
+  - 예상 밖 preflight 및 예약 뒤 준비 실패도 원인과 함께 단일 원장에 남겨야 합니다.
+  - output-schema artifact를 실제 build_output_schema 결과와 일치시키고 APPROVE-only smoke preflight를 증명해야 합니다.
+  - 변경된 모든 artifact와 bundle hash를 다시 계산하고 이전 findings의 해소 근거를 보존해야 합니다.
+  - "2차 해소 근거: exact McNemar power artifact와 226건 합성 dataset, source-group partition, lane registry·settings binding, runner 전 범위 실패 기록, 실제 schema snapshot 및 positive preflight 회귀 테스트로 추적합니다."
 holdout_a_exposure: ENFORCE_SINGLE

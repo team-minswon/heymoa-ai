@@ -1,0 +1,53 @@
+{
+  "coverage": [
+    "power-paired-correctness",
+    "insight"
+  ],
+  "events": [
+    {
+      "at_sequence": 4,
+      "citations": [
+        {
+          "role": "SUPPORTS",
+          "sequence": 4
+        }
+      ],
+      "kind": "INSIGHT",
+      "must_mention": [
+        "합성프로젝트-164",
+        "재시도 간격",
+        "합성 오류"
+      ],
+      "must_not_mention": [
+        "즉시 종료"
+      ],
+      "operation": "CREATE",
+      "proposal_id": "0000000000164"
+    }
+  ],
+  "final": [
+    {
+      "close_reason": null,
+      "kind": "INSIGHT",
+      "must_mention": [
+        "합성프로젝트-164",
+        "재시도 간격",
+        "합성 오류"
+      ],
+      "must_not_mention": [
+        "즉시 종료"
+      ],
+      "proposal_id": "0000000000164",
+      "status": "OPEN"
+    }
+  ],
+  "forbid": [
+    {
+      "from_sequence": 1,
+      "rule": "확정되지 않은 즉시 종료 제안과 다른 안건의 참고 숫자를 명제로 만들지 않습니다.",
+      "to_sequence": 6
+    }
+  ],
+  "session_id": "syn-power-164",
+  "why": "서로 독립인 합성 원천 group에서 제안과 확정 명제를 구분하는 paired correctness를 잽니다."
+}

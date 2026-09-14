@@ -10,11 +10,11 @@ output_schema:
   strict: true
   stable_across_cycles: true
   fields:
-    clusters: {type: array, items: TranscriptCluster}
-    drafts: {type: array, items: DraftUnit}
-    transitions: {type: array, items: SemanticTransition}
-    refinement_reasons: {type: array, items: enum}
+    analysis: {type: string}
+    creates: {type: array, items: Create}
+    updates: {type: array, items: Update}
   dynamic_identifiers: local_line_and_shortlist_slot_only
+  generated_from: build_output_schema_with_applied_live_policy
 validator:
   envelope: retryable_model_failure
   items: isolated_rejection
@@ -44,6 +44,12 @@ policy:
     scoring_subject: raw_generation
     postprocessing_may_not_mask_failure: true
     immutable_content: [meaning, number, date, proper_noun, quotation, content_anchor]
+runtime_binding:
+  lane: live.s1
+  dispatch: candidate_lane_registry
+  adapter: benchmarks.experiment.workflows.live.LiveAdapter
+  benchmark_live_values: [batch_lines, feed_proposals]
+  mismatch: block_before_case_body
 korean_rubric:
   artifact: korean-rubric.yaml
   taxonomy_scope: complete_S1_and_S2

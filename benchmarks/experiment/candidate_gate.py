@@ -17,6 +17,7 @@ from benchmarks.experiment.candidate_bundle import (
 from benchmarks.experiment.definition import Experiment
 from benchmarks.experiment.design_review import load_review, review_problems
 from benchmarks.experiment.execution_ledger import ExecutionEntry, ExecutionLedger, ExecutionStatus
+from benchmarks.settings import BenchmarkSettings
 from heymoa.infrastructure.policies.loading import Policies
 
 __all__ = ["case_ids_of", "load_candidate", "problems_of", "record_execution", "reserve_holdout"]
@@ -28,6 +29,7 @@ def problems_of(
     datasets: Path,
     ledger_path: Path | None,
     policies: Policies,
+    settings: BenchmarkSettings,
 ) -> tuple[str, ...]:
     """승인·phase·lane·holdout·artifact를 결과 폴더를 열기 전에 확인합니다."""
     if experiment.candidate_bundle is None:
@@ -39,7 +41,17 @@ def problems_of(
         return (f"candidate bundle 또는 design review를 읽지 못했습니다: {error}",)
     problems = [*bundle_problems(bundle, bundle_path.parent), *review_problems(bundle, review)]
     problems.extend(_execution_declaration_problems(experiment, bundle))
-    problems.extend(binding_problems(experiment, bundle, definitions, datasets, policies))
+    problems.extend(
+        binding_problems(
+            experiment,
+            bundle,
+            definitions,
+            datasets,
+            policies,
+            settings,
+            bundle_path.parent,
+        )
+    )
     try:
         problems.extend(_phase_problems(experiment, bundle, ledger_path))
     except (OSError, ValueError) as error:
@@ -63,7 +75,8 @@ def load_candidate(experiment: Experiment, definitions: Path) -> tuple[Path, Can
 
 def case_ids_of(experiment: Experiment, definitions: Path) -> tuple[str, ...]:
     """동결된 phase partition의 실제 case ID입니다."""
-    return candidate_case_ids(experiment, load_candidate(experiment, definitions)[1])
+    path, bundle = load_candidate(experiment, definitions)
+    return candidate_case_ids(experiment, bundle, path.parent)
 
 
 def _execution_declaration_problems(experiment: Experiment, bundle: CandidateBundle) -> list[str]:

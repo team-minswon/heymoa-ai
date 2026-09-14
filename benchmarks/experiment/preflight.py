@@ -30,6 +30,7 @@ from benchmarks.experiment.candidate_gate import record_execution, reserve_holdo
 from benchmarks.experiment.definition import Experiment, Workflow
 from benchmarks.experiment.execution_ledger import ExecutionStatus
 from benchmarks.experiment.overrides import OverrideError, apply_overrides, prompt_file_problems
+from benchmarks.settings import DEFAULT_SETTINGS, BenchmarkSettings, load_settings
 from heymoa.infrastructure.policies.loading import Policies, load_policies
 
 __all__ = [
@@ -89,6 +90,7 @@ def problems_of(
     experiment: Experiment,
     workspace: Workspace,
     policies: Policies | None = None,
+    settings: BenchmarkSettings | None = None,
     *,
     minimum_samples: int,
 ) -> tuple[str, ...]:
@@ -102,6 +104,7 @@ def problems_of(
         minimum_samples: 판정 기준의 `n_min` 이 넘어야 할 설정의 표본 하한입니다.
     """
     policy = policies or load_policies()
+    benchmark_settings = settings or load_settings(DEFAULT_SETTINGS)
     return (
         *candidate_problems(
             experiment,
@@ -109,6 +112,7 @@ def problems_of(
             workspace.datasets,
             workspace.execution_ledger,
             policy,
+            benchmark_settings,
         ),
         *_sample_problems(experiment, minimum_samples),
         *_override_problems(experiment, policies),
@@ -150,6 +154,7 @@ def require_ready(
     experiment: Experiment,
     workspace: Workspace,
     policies: Policies | None = None,
+    settings: BenchmarkSettings | None = None,
     *,
     minimum_samples: int,
 ) -> None:
@@ -158,7 +163,13 @@ def require_ready(
     Raises:
         NotReadyError: 하나라도 걸리면 걸린 것을 전부 담아 올립니다.
     """
-    if problems := problems_of(experiment, workspace, policies, minimum_samples=minimum_samples):
+    if problems := problems_of(
+        experiment,
+        workspace,
+        policies,
+        settings,
+        minimum_samples=minimum_samples,
+    ):
         raise NotReadyError(problems)
 
 

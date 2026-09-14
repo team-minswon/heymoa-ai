@@ -11,11 +11,15 @@ from pathlib import Path
 
 import pytest
 import yaml
+from pydantic import ValidationError
 
 import benchmarks.experiment.runner as runner_module
 from benchmarks.datasets.card import load_card
 from benchmarks.datasets.loading import load_sessions
+from benchmarks.experiment.candidate_binding import output_schema_of
 from benchmarks.experiment.candidate_bundle import bundle_hash, bundle_problems, load_bundle
+from benchmarks.experiment.candidate_partition import load_partition
+from benchmarks.experiment.candidate_power import load_power_plan, power_at, power_problems
 from benchmarks.experiment.definition import Experiment
 from benchmarks.experiment.design_review import load_review
 from benchmarks.experiment.execution_ledger import (
@@ -26,12 +30,15 @@ from benchmarks.experiment.execution_ledger import (
 )
 from benchmarks.experiment.preflight import (
     NotReadyError,
+    PaidRun,
     Workspace,
     problems_of,
     record_candidate_execution,
 )
 from benchmarks.experiment.runner import run_experiment
+from benchmarks.live.expectations import load_expectations
 from benchmarks.settings import DEFAULT_SETTINGS, load_settings
+from heymoa.infrastructure.policies.loading import load_policies
 from tests.paths import DATASETS, ROOT
 
 _CANDIDATE = ROOT / "benchmarks" / "experiment" / "candidates" / "app-600"
@@ -84,7 +91,7 @@ def _experiment(**overrides: object) -> Experiment:
         "kind": "probe",
         "workflow": "live",
         "variable": "prompt",
-        "dataset": "synthetic-live-meetings-22",
+        "dataset": "synthetic-live-power-226",
         "mode": "replay",
         "conditions": [
             {"name": "candidate", "prompts": {"live/context": "app-600/compiled-prompt.md"}}
@@ -113,6 +120,7 @@ def _candidate_problems(experiment: Experiment, workspace: Workspace) -> tuple[s
         "index-backed",
         "dataset",
         "분류",
+        "source",
     )
     return tuple(
         problem
@@ -154,12 +162,10 @@ def test_request_changes_review는_smoke를_막는다(tmp_path: Path) -> None:
     )
 
 
-def test_승인해도_runner_schema가_bundle과_다르면_smoke를_막는다(tmp_path: Path) -> None:
+def test_approve로만_바꾸면_smoke_1_preflight가_통과한다(tmp_path: Path) -> None:
     workspace = _workspace(tmp_path)
     _approve(workspace)
-    assert any(
-        "output schema" in problem for problem in _candidate_problems(_experiment(), workspace)
-    )
+    assert problems_of(_experiment(), workspace, minimum_samples=1) == ()
 
 
 def test_prompt나_policy_override가_승인_binding과_다르면_막는다(tmp_path: Path) -> None:
@@ -187,6 +193,26 @@ def test_chat_workflow에_live_lane을_붙여도_막는다(tmp_path: Path) -> No
         "runtime binding" in problem
         for problem in _candidate_problems(_experiment(workflow="chat"), workspace)
     )
+
+
+def test_구현에_연결되지_않은_선언_lane을_막는다(tmp_path: Path) -> None:
+    workspace = _workspace(tmp_path)
+    _approve(workspace)
+    assert any(
+        "runtime binding" in problem
+        for problem in _candidate_problems(_experiment(experimental_lane="live.s2"), workspace)
+    )
+
+
+def test_benchmark_live값이_달라지면_runtime_hash가_막는다(tmp_path: Path) -> None:
+    workspace = _workspace(tmp_path)
+    _approve(workspace)
+    settings = load_settings(DEFAULT_SETTINGS)
+    changed = settings.model_copy(
+        update={"live": settings.live.model_copy(update={"batch_lines": 7})}
+    )
+    failures = problems_of(_experiment(), workspace, settings=changed, minimum_samples=1)
+    assert any("BenchmarkSettings.live" in problem for problem in failures)
 
 
 def test_미선언_lane과_index_adapter없는_retrieval을_막는다(tmp_path: Path) -> None:
@@ -245,7 +271,7 @@ def test_미분류_dataset은_외부전송을_막는다(tmp_path: Path) -> None:
     datasets = tmp_path / "datasets"
     shutil.copytree(DATASETS / "cards", datasets / "cards")
     shutil.copytree(DATASETS / "index", datasets / "index")
-    card_path = datasets / "cards" / "synthetic-live-meetings-22.yaml"
+    card_path = datasets / "cards" / "synthetic-live-power-226.yaml"
     card = yaml.safe_load(card_path.read_text(encoding="utf-8"))
     card.pop("data_class")
     card_path.write_text(
@@ -301,23 +327,82 @@ def test_bundle_변경은_기존_승인을_무효화한다(tmp_path: Path) -> No
     )
 
 
+def test_power_plan은_최소_111건과_a_b_독립표본을_강제한다() -> None:
+    bundle = load_bundle(_CANDIDATE / "candidate-bundle.yaml")
+    plan = load_power_plan(_CANDIDATE / bundle.power.artifact)
+    partition = load_partition(_CANDIDATE / bundle.dataset.partition_artifact)
+    assert power_problems(plan, bundle.power) == ()
+    assert plan.assumptions_are_hypotheses is True
+    assert (plan.alpha, plan.target_power, plan.effect_difference) == (0.05, 0.8, 0.12)
+    assert len(plan.sources) == 3
+    assert plan.computed_minimum_cases == 111
+    assert power_at(plan, 110) < plan.target_power <= power_at(plan, 111)
+    assert len(partition.groups["holdout_a"]) == 111
+    assert len(partition.groups["holdout_b"]) == 111
+
+
+def test_holdout_code_gate는_100미만_사전등록을_거절한다(tmp_path: Path) -> None:
+    path = tmp_path / "candidate-bundle.yaml"
+    raw = yaml.safe_load((_CANDIDATE / "candidate-bundle.yaml").read_text(encoding="utf-8"))
+    raw["power"]["minimum_holdout_cases"] = 99
+    path.write_text(yaml.safe_dump(raw, allow_unicode=True, sort_keys=False), encoding="utf-8")
+    with pytest.raises(ValueError, match="greater than or equal to 100"):
+        load_bundle(path)
+
+
+def test_partition은_case_project_meeting_group이_모두_disjoint다() -> None:
+    bundle = load_bundle(_CANDIDATE / "candidate-bundle.yaml")
+    partition = load_partition(_CANDIDATE / bundle.dataset.partition_artifact)
+    cases = [case for group in partition.groups.values() for case in group]
+    assert len(cases) == 226
+    assert len({case.case_id for case in cases}) == 226
+    assert len({case.source_project_id for case in cases}) == 226
+    assert len({case.source_meeting_id for case in cases}) == 226
+
+
+def test_source_group_index_변경은_fingerprint와_partition_gate가_막는다(
+    tmp_path: Path,
+) -> None:
+    workspace = _workspace(tmp_path)
+    _approve(workspace)
+    datasets = tmp_path / "datasets"
+    shutil.copytree(DATASETS / "cards", datasets / "cards")
+    shutil.copytree(DATASETS / "index", datasets / "index")
+    index = datasets / "index" / "synthetic-live-power-226" / "session.jsonl"
+    rows = [json.loads(line) for line in index.read_text(encoding="utf-8").splitlines()]
+    rows[0]["source_project_id"] = rows[4]["source_project_id"]
+    index.write_text(
+        "".join(json.dumps(row, ensure_ascii=False) + "\n" for row in rows),
+        encoding="utf-8",
+    )
+    failures = _candidate_problems(_experiment(), replace(workspace, datasets=datasets))
+    assert any("fingerprint" in problem for problem in failures)
+    assert any("source meeting/project group" in problem for problem in failures)
+
+
+def test_생성_dataset은_226개_본문과_기대값을_가진다() -> None:
+    folder = DATASETS / "samples" / "synthetic-live-power-226"
+    sessions = load_sessions(load_card("synthetic-live-power-226", root=DATASETS), root=DATASETS)
+    expectations = load_expectations(folder / "expect")
+    assert len(sessions.sessions) == 226
+    assert set(expectations) == {session.session_id for session in sessions.sessions}
+
+
 def test_smoke_선택로딩은_holdout_본문을_읽지_않는다(tmp_path: Path) -> None:
     root = tmp_path / "datasets"
     shutil.copytree(DATASETS / "cards", root / "cards")
     shutil.copytree(
-        DATASETS / "samples" / "synthetic-live-meetings-22",
-        root / "samples" / "synthetic-live-meetings-22",
+        DATASETS / "samples" / "synthetic-live-power-226",
+        root / "samples" / "synthetic-live-power-226",
     )
-    holdout = (
-        root / "samples" / "synthetic-live-meetings-22" / "syn-live-22-dispute-to-agreement.json"
-    )
+    holdout = root / "samples" / "synthetic-live-power-226" / "syn-power-226.json"
     holdout.write_text("{깨진 holdout", encoding="utf-8")
     loaded = load_sessions(
-        load_card("synthetic-live-meetings-22", root=root),
+        load_card("synthetic-live-power-226", root=root),
         root=root,
-        case_ids=("syn-live-01-deploy-create",),
+        case_ids=("syn-power-001",),
     )
-    assert [session.session_id for session in loaded.sessions] == ["syn-live-01-deploy-create"]
+    assert [session.session_id for session in loaded.sessions] == ["syn-power-001"]
 
 
 @pytest.mark.parametrize(("phase", "holdout"), [("holdout_a", "a"), ("holdout_b", "b")])
@@ -365,7 +450,7 @@ async def test_runner의_두번째_holdout예약실패도_blocked로_남는다(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     workspace = _workspace(tmp_path)
-    experiment = _experiment(phase="holdout_a", holdout="a", max_cases=9)
+    experiment = _experiment(phase="holdout_a", holdout="a", max_cases=111)
     bundle = load_bundle(workspace.definitions / "app-600" / "candidate-bundle.yaml")
     assert workspace.execution_ledger is not None
     ledger = ExecutionLedger(workspace.execution_ledger)
@@ -390,6 +475,112 @@ async def test_runner의_두번째_holdout예약실패도_blocked로_남는다(
         )
     entries = ledger.entries(bundle.candidate_bundle, bundle_hash(bundle))
     assert [entry.status for entry in entries] == ["reserved", "blocked"]
+
+
+async def test_runner는_예상밖_preflight_validation_error도_blocked로_남긴다(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    workspace = _workspace(tmp_path)
+
+    def invalid_preflight(*args: object, **kwargs: object) -> None:
+        Experiment.model_validate({})
+
+    monkeypatch.setattr(runner_module, "require_ready", invalid_preflight)
+    with pytest.raises(ValidationError):
+        await runner_module.run_experiment(
+            _experiment(),
+            workspace,
+            on=date(2026, 9, 15),
+            settings=load_settings(DEFAULT_SETTINGS),
+        )
+    assert workspace.execution_ledger is not None
+    row = json.loads(workspace.execution_ledger.read_text(encoding="utf-8"))
+    assert row["status"] == "blocked"
+    assert "preflight ValidationError" in row["reason"]
+
+
+async def test_runner는_git_preflight예외도_blocked로_남긴다(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    workspace = _workspace(tmp_path)
+    monkeypatch.setattr(
+        "benchmarks.experiment.preflight.subprocess.run",
+        lambda *args, **kwargs: (_ for _ in ()).throw(
+            subprocess.CalledProcessError(2, ["git", "status"])
+        ),
+    )
+    with pytest.raises(subprocess.CalledProcessError):
+        await run_experiment(
+            _experiment(),
+            workspace,
+            on=date(2026, 9, 15),
+            settings=load_settings(DEFAULT_SETTINGS),
+        )
+    assert workspace.execution_ledger is not None
+    row = json.loads(workspace.execution_ledger.read_text(encoding="utf-8"))
+    assert row["status"] == "blocked"
+    assert "CalledProcessError" in row["reason"]
+
+
+async def test_runner는_단가표_preflight예외도_blocked로_남긴다(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    workspace = _workspace(tmp_path)
+    settings = load_settings(DEFAULT_SETTINGS)
+    workspace = replace(
+        workspace,
+        paid=PaidRun(settings.pricing.snapshot, tmp_path / "budget-ledger.jsonl"),
+    )
+    monkeypatch.setattr(
+        "benchmarks.experiment.preflight.load_pricing",
+        lambda *args, **kwargs: (_ for _ in ()).throw(ValueError("단가표 준비 실패")),
+    )
+    with pytest.raises(ValueError, match="단가표 준비 실패"):
+        await run_experiment(
+            _experiment(mode="record", max_usd="1"),
+            workspace,
+            on=date(2026, 9, 15),
+            settings=settings,
+        )
+    assert workspace.execution_ledger is not None
+    row = json.loads(workspace.execution_ledger.read_text(encoding="utf-8"))
+    assert row["status"] == "blocked"
+    assert "단가표 준비 실패" in row["reason"]
+
+
+@pytest.mark.parametrize("failure_point", ["manifest", "prompt"])
+async def test_runner는_예약뒤_준비실패를_failed로_남긴다(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, failure_point: str
+) -> None:
+    workspace = _workspace(tmp_path)
+    experiment = _experiment(phase="holdout_a", holdout="a", max_cases=111)
+    monkeypatch.setattr(runner_module, "require_ready", lambda *args, **kwargs: None)
+    if failure_point == "manifest":
+        monkeypatch.setattr(
+            runner_module,
+            "code_revision",
+            lambda *args, **kwargs: (_ for _ in ()).throw(OSError("manifest 준비 실패")),
+        )
+    else:
+        monkeypatch.setattr(
+            runner_module,
+            "with_prompt_files",
+            lambda *args, **kwargs: (_ for _ in ()).throw(ValueError("prompt 준비 실패")),
+        )
+    with pytest.raises((OSError, ValueError), match="준비 실패"):
+        await runner_module.run_experiment(
+            experiment,
+            workspace,
+            on=date(2026, 9, 15),
+            settings=load_settings(DEFAULT_SETTINGS),
+        )
+    bundle = load_bundle(workspace.definitions / "app-600" / "candidate-bundle.yaml")
+    assert workspace.execution_ledger is not None
+    entries = ExecutionLedger(workspace.execution_ledger).entries(
+        bundle.candidate_bundle, bundle_hash(bundle)
+    )
+    assert [entry.status for entry in entries] == ["reserved", "failed"]
+    assert "준비 실패" in entries[-1].reason
 
 
 def test_차단도_같은_execution_ledger에_남긴다(tmp_path: Path) -> None:
@@ -472,8 +663,6 @@ def test_한국어_rubric은_taxonomy의_s1_s2를_축약하지_않는다() -> No
     }
 
 
-def test_output_schema는_strict하고_새_생성_kind만_허용한다() -> None:
+def test_output_schema는_실제_build_output_schema와_정확히_같다() -> None:
     schema = json.loads((_CANDIDATE / "output-schema.json").read_text(encoding="utf-8"))
-    assert schema["additionalProperties"] is False
-    kinds = schema["$defs"]["DraftUnit"]["properties"]["kind"]["enum"]
-    assert kinds == ["DECISION", "ACTION_ITEM", "ISSUE", "STATUS_REPORT", "INSIGHT", None]
+    assert schema == output_schema_of(load_policies())

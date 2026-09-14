@@ -13,7 +13,7 @@ import yaml
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from benchmarks.cassette.store import Mode
-from benchmarks.experiment.candidate_bundle import ExperimentPhase, HoldoutPart
+from benchmarks.experiment.candidate_bundle_phase import ExperimentPhase, HoldoutPart
 
 __all__ = [
     "INITIAL_BANDS",
