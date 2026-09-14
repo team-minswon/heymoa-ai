@@ -8,8 +8,7 @@ from datetime import date
 
 from heymoa.application.dto.assignee import MeetingAssignee
 from heymoa.application.dto.meeting_analysis.assignment import AssigneeDraft
-from heymoa.application.dto.meeting_analysis.input import MeetingInput
-from heymoa.application.dto.meeting_analysis.review import AnalysisReference
+from heymoa.application.dto.meeting_analysis.input import MeetingInput, ProposalReference
 from heymoa.application.dto.project_analysis.input import (
     ApprovedItem,
     ApprovedReference,
@@ -38,7 +37,7 @@ __all__ = [
 class ProjectRelationSource:
     """이번 회의 명제 하나와 색인이 그 명제에 고른 후보입니다."""
 
-    proposal: AnalysisReference
+    proposal: ProposalReference
     candidates: tuple[ApprovedReference, ...]
 
 
@@ -107,7 +106,7 @@ class ProjectRelationDrafts:
 class MeetingProjectRelation:
     """이번 회의 명제 → 프로젝트 항목 관계입니다. 라벨과 끝낼 표시는 생성 당시 종류 정의로 고정합니다."""
 
-    source: AnalysisReference
+    source: ProposalReference
     target: ApprovedReference
     target_kind: ProposalKind
     """도착 항목의 종류입니다. 끝낼 표시를 정합니다 — 도착이 할 일이면 옛 노드를 끝내지 않습니다."""
@@ -116,8 +115,6 @@ class MeetingProjectRelation:
     reason: str
     conditions: str | None
     citations: tuple[Tsid, ...]
-    approved_evidence: tuple[Tsid, ...]
-    """도착 항목의 근거 발화입니다. 모델이 고르지 않고 도착 항목에서 옮깁니다."""
     label: str = field(init=False)
     definition_version: int = field(init=False)
     ends_target: bool = field(init=False)
@@ -139,7 +136,7 @@ class MeetingProjectRelation:
 class TaskChange:
     """기존 할 일 하나의 변경 제안입니다. 상태는 완료·취소 관계에서 코드가 붙이고 담당·기한은 모델이 냅니다."""
 
-    proposal: AnalysisReference
+    proposal: ProposalReference
     target: ApprovedReference
     status: TaskStatus | None
     assignee: FieldChange[MeetingAssignee | None] | None

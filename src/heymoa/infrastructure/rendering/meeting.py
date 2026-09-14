@@ -2,9 +2,6 @@ import json
 from typing import Any
 
 from heymoa.application.dto.meeting_analysis.input import MeetingInput, ProposalReference
-from heymoa.application.dto.meeting_analysis.review import ReviewItem
-from heymoa.application.identifiers.ordinals import OrdinalTable
-from heymoa.application.identifiers.tsid import Tsid
 from heymoa.application.services.meeting_references import label_of
 from heymoa.infrastructure.rendering.meeting_transcript import render_speakers
 
@@ -31,25 +28,21 @@ def _meeting_content(inputs: MeetingInput) -> dict[str, Any]:
     def reference(item: ProposalReference | None) -> str | None:
         return None if item is None else label_of(inputs, item)
 
-    proposals = (
-        _review_items(inputs, utterances)
-        if inputs.review is not None
-        else [
-            {
-                "label": reference(item.reference),
-                "kind": item.kind,
-                "content": item.content,
-                "status": item.status,
-                "close_reason": item.close_reason,
-                "citations": [
-                    {"number": utterances.number_of(c.segment_id), "role": c.role}
-                    for c in item.citations
-                ],
-                "resolves": reference(item.resolves),
-            }
-            for item in inputs.proposals
-        ]
-    )
+    proposals = [
+        {
+            "label": reference(item.reference),
+            "kind": item.kind,
+            "content": item.content,
+            "status": item.status,
+            "close_reason": item.close_reason,
+            "citations": [
+                {"number": utterances.number_of(c.segment_id), "role": c.role}
+                for c in item.citations
+            ],
+            "resolves": reference(item.resolves),
+        }
+        for item in inputs.proposals
+    ]
     return {
         "proposals": _grouped_by_kind(proposals),
         "utterances": [
@@ -74,36 +67,3 @@ def _grouped_by_kind(items: list[dict[str, Any]]) -> dict[str, list[dict[str, An
     for item in items:
         grouped.setdefault(str(item["kind"]), []).append(item)
     return grouped
-
-
-def _review_items(inputs: MeetingInput, utterances: OrdinalTable[Tsid]) -> list[dict[str, Any]]:
-    if inputs.review is None:
-        return []
-    originals = {item.reference: item for item in inputs.proposals}
-    rendered = []
-    for item in inputs.analysis_items:
-        if not isinstance(item, ReviewItem):
-            continue
-        original = originals[item.original] if item.original is not None else None
-        rendered.append(
-            {
-                "label": label_of(inputs, item.reference),
-                "kind": item.kind,
-                "content": item.content,
-                "status": "REVIEW",
-                "citations": [
-                    {"number": utterances.number_of(c.segment_id), "role": c.role}
-                    for c in item.citations
-                ],
-                "original_source_only": None
-                if original is None
-                else {
-                    "kind": original.kind,
-                    "content": original.content,
-                    "revision": original.reference.revision,
-                    "status": original.status,
-                    "close_reason": original.close_reason,
-                },
-            }
-        )
-    return rendered

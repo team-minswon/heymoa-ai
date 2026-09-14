@@ -39,6 +39,8 @@ def test_원본과_출처를_버리지_않고_안쪽_입력으로_옮깁니다(p
         "runId",
         "inputVersion",
         "retainedResults",
+        "previousRunId",
+        "reviewSnapshot",
         "duplicate",
         "empty",
         "id",
@@ -49,6 +51,10 @@ def test_원본과_출처를_버리지_않고_안쪽_입력으로_옮깁니다(p
 def test_수신자가_만들_값과_잘못된_요청은_거절합니다(payload: Any, change: str) -> None:
     if change in {"runId", "inputVersion", "retainedResults"}:
         payload[change] = "injected"
+    elif change == "previousRunId":
+        payload[change] = None
+    elif change == "reviewSnapshot":
+        payload["inputs"][change] = None
     elif change == "duplicate":
         payload["requestedRegions"] = ["RELATIONS", "RELATIONS"]
     elif change == "empty":
@@ -119,7 +125,6 @@ def test_상태_응답은_미완료와_실패를_구별하고_본문을_노출�
         "input",
         frozenset(AnalysisRegion),
         "https://server.test",
-        None,
         b"original-private",
         MeetingRunStatus.ACCEPTED,
         None,

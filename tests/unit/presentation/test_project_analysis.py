@@ -15,7 +15,6 @@ from heymoa.presentation.schemas.project_analysis import CreateProjectAnalysisRe
 def payload() -> dict[str, Any]:
     return {
         "requestId": "000000000001J",
-        "previousRunId": None,
         "purpose": "CONCEPT_SUMMARY",
         "callbackUrl": "https://server.test/internal/v1/callbacks/project-analyses/000000000001J",
         "inputs": {
@@ -32,6 +31,11 @@ def payload() -> dict[str, Any]:
             },
         },
     }
+
+
+def test_이전_실행_식별자는_받지_않습니다(payload: dict[str, Any]) -> None:
+    with pytest.raises(ValidationError):
+        CreateProjectAnalysisRequest.model_validate({**payload, "previousRunId": None})
 
 
 def test_설명만_있는_프로젝트의_요약_접수를_변환합니다(payload: dict[str, Any]) -> None:

@@ -96,7 +96,7 @@ def test_출처_필드가_없으면_입력과_보관_digest가_고정됩니다(m
     assert version == "80c90b6012cb7214f2fa528dabb111f9be0bc15bdcdb3cff5de0764cba657f76"
     assert (
         sha256(snapshot_job(job)).hexdigest()
-        == "34c46d7e58b3f2fb3813cda2e97262b4b748627ec6c872457e534dd9fba55651"
+        == "c1ba044dce5ffc0f3d57047d299f3829f218128934b385105772a6ce43be5dde"
     )
     supplied = replace(meeting, read=replace(meeting.read, speaker_source_segment_ids=()))
     assert input_version(supplied) != version

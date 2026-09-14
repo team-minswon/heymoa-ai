@@ -183,6 +183,20 @@ def test_요청_밖_담당은_그_필드만_미변경으로_둡니다(meeting: M
     )
 
 
+def test_화자_정보가_없는_회의는_담당_지정_변경만_미변경으로_둡니다(meeting: MeetingInput) -> None:
+    """할 일 변경에는 후보 칸이 없어, 발화의 주인을 모르는 회의에서는 새 담당을 박지 않습니다."""
+    speakerless = replace(meeting, read=replace(meeting.read, speakers_processed=False))
+    screening = _screen(
+        speakerless,
+        changes=(
+            _change("T1", 2, assignee=FieldChange(AssigneeDraft(1, None)), due=FieldChange(None)),
+        ),
+    )
+    assert screening.task_changes == (
+        TaskChange(T1, TASK.reference, None, None, FieldChange(None), "변경", (Tsid(102),)),
+    )
+
+
 def test_프로젝트_관계는_판단만_바꿔_다시_만들어도_끝낼_표시를_유지합니다(
     meeting: MeetingInput,
 ) -> None:

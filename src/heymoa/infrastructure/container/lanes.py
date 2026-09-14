@@ -227,7 +227,9 @@ def build_meeting_analysis(
         PgMeetingRuns(sessions),
         running,
         MeetingGeneration(
-            MeetingReadinessCheck(PgMeetingAnalysisProgress(sessions)),
+            MeetingReadinessCheck(
+                PgMeetingAnalysisProgress(sessions), policies.meeting_analysis.readiness_wait
+            ),
             LangChainMeetingGenerator(policies.meeting_analysis, models, prompts, tracing),
             result_version_factory=new_tsid,
             graph=policies.meeting_analysis.graph,

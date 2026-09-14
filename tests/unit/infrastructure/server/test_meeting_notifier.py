@@ -6,7 +6,6 @@ from typing import Any
 import httpx
 import pytest
 
-from heymoa.application.dto.meeting_analysis.job import RetainedRegion
 from heymoa.application.dto.meeting_analysis.result import (
     AnalysisRegion,
     ContextAddition,
@@ -68,7 +67,6 @@ def run() -> MeetingRun:
         "input-version",
         frozenset({AnalysisRegion.RELATIONS, AnalysisRegion.EVALUATION}),
         str(wire.callback_url),
-        None,
         b"private-input",
         MeetingRunStatus.TERMINAL,
         Tsid(3),
@@ -104,7 +102,8 @@ async def test_보관_결과를_camelCase로_정확히_전달합니다(run: Meet
     body = json.loads(request.content)
     assert request.method == "POST" and str(request.url) == run.callback_url
     assert body["requestId"] == str(run.request_id) and body["runId"] == str(run.run_id)
-    assert body["status"] == "TERMINAL" and body["previousRunId"] is None
+    assert body["status"] == "TERMINAL"
+    assert {"previousRunId", "retainedResults"}.isdisjoint(body)
     relations, evaluation = body["regions"]
     assert relations["resultVersion"] == str(Tsid(90))
     assert relations["result"]["relations"][0]["source"] == {
@@ -121,7 +120,7 @@ async def test_보관_결과를_camelCase로_정확히_전달합니다(run: Meet
     )
 
 
-async def test_부분_실패와_보존_참조는_미요청_성공을_삭제하지_않습니다(run: MeetingRun) -> None:
+async def test_부분_실패는_요청한_영역만_전달합니다(run: MeetingRun) -> None:
     failure = ArchivedRegion(
         AnalysisRegion.EVALUATION,
         None,
@@ -131,10 +130,8 @@ async def test_부분_실패와_보존_참조는_미요청_성공을_삭제하�
     retry = replace(
         run,
         run_id=Tsid(4),
-        previous_run_id=run.run_id,
         requested=frozenset({AnalysisRegion.EVALUATION}),
         results=(failure,),
-        retained=(RetainedRegion(AnalysisRegion.RELATIONS, run.run_id, Tsid(90)),),
     )
     body = json.loads((await _deliver(retry))[0].content)
     assert body["regions"] == [
@@ -143,9 +140,6 @@ async def test_부분_실패와_보존_참조는_미요청_성공을_삭제하�
             "status": "FAILED",
             "error": {"code": "EXECUTION_INTERRUPTED", "message": "중단됐습니다."},
         }
-    ]
-    assert body["retainedResults"] == [
-        {"region": "RELATIONS", "runId": str(run.run_id), "resultVersion": str(Tsid(90))}
     ]
 
 
@@ -329,11 +323,11 @@ async def test_요약_성공_본문은_camelCase_로_전달하고_영역_셋을_
         "SUMMARY",
         str(Tsid(92)),
     )
-    assert (cluster["signals"]["agendaSequence"], cluster["members"][1]["proposal"]["itemId"]) == (
-        4,
-        str(Tsid(3)),
-    )
     assert (
-        summary_body["result"]["paragraphs"][0]["slots"]["decisions"][0]["insights"][0]["type"]
-        == "REVIEW"
-    )
+        cluster["signals"]["agendaSequence"],
+        cluster["members"][1]["proposal"]["proposalId"],
+    ) == (4, str(Tsid(3)))
+    assert summary_body["result"]["paragraphs"][0]["slots"]["decisions"][0]["insights"][0] == {
+        "proposalId": str(Tsid(3)),
+        "revision": 2,
+    }

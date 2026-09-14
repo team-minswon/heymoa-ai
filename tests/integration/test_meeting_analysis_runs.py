@@ -67,7 +67,7 @@ async def test_동시_중복_접수는_첫_실행으로_수렴합니다(
     assert accepted[0] == accepted[1]
 
 
-@pytest.mark.parametrize("change", ["input", "regions", "callback", "previous"])
+@pytest.mark.parametrize("change", ["input", "regions", "callback"])
 async def test_같은_요청의_다른_내용은_충돌입니다(
     factory: Any, job: MeetingAnalysisJob, change: str
 ) -> None:
@@ -77,7 +77,6 @@ async def test_같은_요청의_다른_내용은_충돌입니다(
         "input": replace(job, inputs=replace(job.inputs, project_id=Tsid(909))),
         "regions": replace(job, requested=frozenset({AnalysisRegion.RELATIONS})),
         "callback": replace(job, callback=CallbackTarget("https://server.test/other", None)),
-        "previous": replace(job, previous_run_id=Tsid(908)),
     }[change]
     with pytest.raises(MeetingRunConflictError):
         await runs.accept(changed)
@@ -341,9 +340,7 @@ async def test_미요청_영역은_거절하고_새_요청은_별도_실행으�
     terminal = await runs.save_region(
         job.run_id, OWNER, AnalysisRegion.RELATIONS, RegionFailure("FAILED", "실패했습니다.")
     )
-    fresh = await runs.accept(
-        replace(job, request_id=new_tsid(), run_id=new_tsid(), previous_run_id=job.run_id)
-    )
+    fresh = await runs.accept(replace(job, request_id=new_tsid(), run_id=new_tsid()))
     assert (
         fresh.run_id != terminal.run_id
         and fresh.results == ()

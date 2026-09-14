@@ -5,8 +5,8 @@ APP-565 가 남긴 두 경로입니다. 채팅 접수의 `requestedByUserId` 는
 승인 판 고정으로 읽습니다. **둘 다 우리 스텁으로는 못 봅니다** — 멤버십 거절, 승인 판 불일치, 질의
 파라미터의 배열 형식은 서버만 냅니다. 서버 상한은 프로파일 `project-knowledge.traversal` 입니다.
 
-승인 항목·관계는 서버 원장에 직접 심습니다. 승인 흐름(회의 검토 → 승인)은 서버의 일이고 여기서
-보는 것은 읽기 왕복뿐입니다.
+승인 항목·관계는 회의 뒤 분석을 확정해서 만듭니다(`approved`). 서버 원장에 손으로 심던 표는 V46 에서
+사라졌고, 확정 흐름이 만드는 모양을 그대로 읽어야 원장이 바뀌어도 이 검사가 따라갑니다.
 """
 
 import json
@@ -21,14 +21,11 @@ pytestmark = [pytest.mark.e2e, pytest.mark.pair]
 
 WORKSPACE = "0K9GVJT2C4W01"
 PROJECT = "0K9GVJT2C4P01"
-NOTE = "0K9GVJT2C4N01"
 USER = "0K9GVJT2C4B01"
 STRANGER = "0K9GVJT2C4B02"
 """워크스페이스 멤버가 아닌 사용자입니다. 서버가 거절해야 합니다."""
-APPROVAL = "0K9GVJT2C4A01"
-DECISION = "0K9GVJT2C4K01"
-ISSUE = "0K9GVJT2C4K02"
-RELATION = "0K9GVJT2C4R01"
+DECISION = "목요일에 배포한다"
+"""확정한 결정입니다. 항목 id 순이라 할 일보다 먼저 와서 K1 이 됩니다."""
 
 Call = Callable[..., tuple[int, list[str]]]
 Frames = Callable[[str], list[dict[str, Any]]]
@@ -36,32 +33,12 @@ FakeModel = Callable[..., dict[str, Any]]
 
 
 @pytest.fixture(scope="module")
-def knowledge_seeded(seeded: None, server_sql: Callable[[str], str]) -> None:
-    """멤버 하나, 승인 판 1 의 결정·이슈와 그 배경 관계를 심습니다."""
+def knowledge_seeded(approved: int, server_sql: Callable[[str], str]) -> None:
+    """확정이 만든 결정·할 일과 그 실행 관계에 더해, 멤버가 아닌 사용자 하나를 심습니다."""
     server_sql(
         f"""
         INSERT INTO users (id, name, email, created_at, updated_at)
-          VALUES ('{USER}', '민수', 'pair-member@example.com', now(), now()),
-                 ('{STRANGER}', '외부인', 'pair-stranger@example.com', now(), now())
-          ON CONFLICT DO NOTHING;
-        INSERT INTO workspace_members (id, workspace_id, user_id, role, created_at, updated_at)
-          VALUES ('0K9GVJT2C4M01', '{WORKSPACE}', '{USER}', 'MEMBER', now(), now())
-          ON CONFLICT DO NOTHING;
-        UPDATE projects SET approval_version = 1 WHERE id = '{PROJECT}';
-        INSERT INTO meeting_approvals
-          (id, project_id, note_id, approved_by, request_body, approval_version, created_at, updated_at)
-          VALUES ('{APPROVAL}', '{PROJECT}', '{NOTE}', '{USER}', '{{}}', 1, now(), now())
-          ON CONFLICT DO NOTHING;
-        INSERT INTO approved_knowledge_items
-          (id, project_id, revision, kind, content, current, created_at, updated_at)
-          VALUES ('{DECISION}', '{PROJECT}', 1, 'DECISION', '짝 결정: 목요일에 배포한다', true, now(), now()),
-                 ('{ISSUE}', '{PROJECT}', 1, 'ISSUE', '짝 이슈: QA 인력이 부족하다', true, now(), now())
-          ON CONFLICT DO NOTHING;
-        INSERT INTO approved_knowledge_relations
-          (id, project_id, approval_id, source_item_id, source_revision, target_item_id, target_revision,
-           kind, label, definition_version, reason, conditions, current, created_at, updated_at)
-          VALUES ('{RELATION}', '{PROJECT}', '{APPROVAL}', '{ISSUE}', 1, '{DECISION}', 1,
-                  'BACKGROUND', '짝 배경', 1, 'QA 인력 부족이 배포 시점 결정의 배경입니다', NULL, true, now(), now())
+          VALUES ('{STRANGER}', '외부인', 'pair-stranger@example.com', now(), now())
           ON CONFLICT DO NOTHING;
         """
     )
@@ -97,7 +74,7 @@ def test_프로젝트_범위_턴은_승인_항목을_조회_주체로_읽어_싣
     """**서버가 돌려준 승인 항목이어야 합니다.** 번호표 K1 이 붙어 도구가 되짚을 수 있어야 합니다."""
     status, frames = _turn(ai_call, turn_frames, USER)
 
-    assert (status, frames[-1]["event"], "[K1] [DECISION] 짝 결정" in _context(fake_model)) == (
+    assert (status, frames[-1]["event"], f"[K1] [DECISION] {DECISION}" in _context(fake_model)) == (
         202,
         "message_end",
         True,
@@ -144,7 +121,7 @@ def test_관계_확장_조회가_서버의_승인_관계와_끝점을_돌려줍�
     turn_frames: Frames,
     fake_model: FakeModel,
 ) -> None:
-    """K1 의 배경인 이슈는 목록에 실린 적이 없어 **관계 확장 조회로만** 도구 결과에 들어옵니다.
+    """K1 의 실행인 할 일은 관계 확장 조회로 도구 결과에 들어옵니다.
 
     도구 본문은 프레임이 아니라 다음 모델 입력(`function_call_output`)에 실리므로 가짜 모델이 본
     입력에서 확인합니다.
@@ -154,5 +131,5 @@ def test_관계_확장_조회가_서버의_승인_관계와_끝점을_돌려줍�
 
     assert (
         [frame["event"] for frame in frames][:3],
-        "짝 배경" in output and "짝 이슈: QA 인력이 부족하다" in output,
+        "실행으로 구체화" in output and "배포 체크리스트는 제가 할게요" in output,
     ) == (["message_start", "tool_call_start", "tool_call_result"], True)

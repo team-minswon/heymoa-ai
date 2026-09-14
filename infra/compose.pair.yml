@@ -47,6 +47,9 @@ services:
       SPRING_DATASOURCE_URL: jdbc:postgresql://server-db:5432/heymoa
       SPRING_DATASOURCE_USERNAME: heymoa
       SPRING_DATASOURCE_PASSWORD: heymoa
+      # 회의 뒤 분석이 heymoa-ai 를 부르고 콜백을 받는 주소입니다. 기본값 localhost 는 컨테이너 안에서 서로를 못 찾습니다
+      ANALYSIS_AI_BASE_URL: http://ai:8000
+      ANALYSIS_AI_CALLBACK_BASE_URL: http://server:8080
     ports:
       - "18080:8080"
     depends_on:

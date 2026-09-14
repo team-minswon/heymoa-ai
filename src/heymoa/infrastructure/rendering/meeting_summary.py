@@ -7,7 +7,7 @@
 import json
 from typing import Any
 
-from heymoa.application.dto.meeting_analysis.review import AnalysisReference
+from heymoa.application.dto.meeting_analysis.input import MeetingProposal, ProposalReference
 from heymoa.application.dto.meeting_analysis.summary import MeetingCluster, SummaryInput
 from heymoa.application.services.meeting_references import label_of
 from heymoa.application.services.meeting_skeleton import build_skeleton
@@ -26,11 +26,13 @@ def summary_content(inputs: SummaryInput) -> dict[str, Any]:
     relations = {(r.source, r.target, r.kind): r for r in inputs.relations.relations}
     speakers = meeting.speaker_numbers()
 
-    def label(reference: AnalysisReference) -> str:
+    def label(reference: ProposalReference) -> str:
         return label_of(meeting, reference)
 
     def cluster(item: MeetingCluster) -> dict[str, Any]:
-        items = {i.reference: i for i in meeting.analysis_items}
+        items: dict[ProposalReference, MeetingProposal] = {
+            i.reference: i for i in meeting.proposals
+        }
         skeleton = build_skeleton(meeting, item)
         agenda = None if item.agenda is None else items[item.agenda]
         cited = {c.segment_id for reference in item.references for c in items[reference].citations}

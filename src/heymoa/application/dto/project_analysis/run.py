@@ -39,7 +39,6 @@ class ProjectRun:
     purpose: ProjectPurpose
     project_id: Tsid
     callback_url: str
-    previous_run_id: Tsid | None
     snapshot: bytes
     status: ProjectRunStatus
     owner: Tsid | None
@@ -48,8 +47,6 @@ class ProjectRun:
     def __post_init__(self) -> None:
         if not self.snapshot or not self.input_version.strip():
             raise ValueError("프로젝트 실행에는 고정 입력이 필요합니다")
-        if self.run_id == self.previous_run_id:
-            raise ValueError("이전 실행과 새 실행은 달라야 합니다")
         if self.status is ProjectRunStatus.ACCEPTED:
             if self.owner is not None or self.result is not None:
                 raise ValueError("접수 실행에는 소유자나 결과가 없어야 합니다")
@@ -61,14 +58,6 @@ class ProjectRun:
     def require_snapshot(self, snapshot: bytes) -> None:
         if self.snapshot != snapshot:
             raise ProjectRunConflictError("동일 요청 식별자의 입력이 다릅니다")
-
-    def require_previous(self, previous: "ProjectRun") -> None:
-        if self.previous_run_id != previous.run_id:
-            raise ProjectRunConflictError("이전 실행 식별자가 다릅니다")
-        if (self.project_id, self.purpose) != (previous.project_id, previous.purpose):
-            raise ProjectRunConflictError("이전 실행의 프로젝트·목적이 다릅니다")
-        if previous.status is not ProjectRunStatus.TERMINAL:
-            raise ProjectRunConflictError("이전 실행을 종결한 뒤 재생성해야 합니다")
 
     def start(self, owner: Tsid) -> "ProjectRun":
         if self.status is not ProjectRunStatus.ACCEPTED:

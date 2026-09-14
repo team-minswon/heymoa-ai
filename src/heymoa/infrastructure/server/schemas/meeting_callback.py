@@ -52,12 +52,6 @@ class _RegionFailedBody(ServerBody):
     error: _MeetingRegionErrorBody
 
 
-class _RetainedResultBody(ServerBody):
-    region: AnalysisRegion
-    run_id: TsidWire
-    result_version: TsidWire
-
-
 type _RegionBody = (
     _RelationsSucceededBody | _EvaluationSucceededBody | _SummarySucceededBody | _RegionFailedBody
 )
@@ -70,11 +64,9 @@ class MeetingAnalysisCallback(ServerBody):
     note_id: TsidWire
     project_id: TsidWire
     input_version: str = Field(min_length=1)
-    previous_run_id: TsidWire | None
     status: Literal["TERMINAL"] = "TERMINAL"
     requested_regions: list[AnalysisRegion] = Field(min_length=1, max_length=3)
     regions: list[_RegionBody]
-    retained_results: list[_RetainedResultBody]
 
     @classmethod
     def of(cls, run: MeetingRun) -> "MeetingAnalysisCallback":
@@ -86,15 +78,8 @@ class MeetingAnalysisCallback(ServerBody):
             note_id=str(run.note_id),
             project_id=str(run.project_id),
             input_version=run.input_version,
-            previous_run_id=str(run.previous_run_id) if run.previous_run_id is not None else None,
             requested_regions=[region for region in AnalysisRegion if region in run.requested],
             regions=[_region(item) for item in run.results],
-            retained_results=[
-                _RetainedResultBody(
-                    region=item.region, run_id=str(item.run_id), result_version=str(item.version)
-                )
-                for item in run.retained
-            ],
         )
 
 

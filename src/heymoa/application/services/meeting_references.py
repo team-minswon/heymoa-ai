@@ -1,6 +1,10 @@
 from dataclasses import dataclass, replace
 
-from heymoa.application.dto.meeting_analysis.input import MeetingInput, MeetingProposal
+from heymoa.application.dto.meeting_analysis.input import (
+    MeetingInput,
+    MeetingProposal,
+    ProposalReference,
+)
 from heymoa.application.dto.meeting_analysis.result import (
     ContextAddition,
     EvaluationResult,
@@ -8,7 +12,6 @@ from heymoa.application.dto.meeting_analysis.result import (
     RelationDrafts,
     RelationResult,
 )
-from heymoa.application.dto.meeting_analysis.review import AnalysisReference, ReviewItem
 from heymoa.application.identifiers.ordinals import OrdinalTable
 from heymoa.application.identifiers.tsid import Tsid
 from heymoa.domain.value_objects.meeting_relation import MeetingRelationKind, RelationJudgment
@@ -45,23 +48,23 @@ KIND_PREFIXES: dict[ProposalKind, str] = {
 _KIND_BY_PREFIX = {prefix: kind for kind, prefix in KIND_PREFIXES.items()}
 
 
-def proposal_tables(inputs: MeetingInput) -> dict[ProposalKind, OrdinalTable[AnalysisReference]]:
+def proposal_tables(inputs: MeetingInput) -> dict[ProposalKind, OrdinalTable[ProposalReference]]:
     """종류마다 하나씩, 원본 순서대로 매긴 명제 번호표입니다. 렌더와 되돌리기가 같은 표를 봅니다."""
     tables = {
-        kind: OrdinalTable[AnalysisReference](prefix=prefix)
+        kind: OrdinalTable[ProposalReference](prefix=prefix)
         for kind, prefix in KIND_PREFIXES.items()
     }
-    for item in inputs.analysis_items:
+    for item in inputs.proposals:
         tables[item.kind].add_item(item.reference)
     return tables
 
 
-def label_of(inputs: MeetingInput, reference: AnalysisReference) -> str:
-    kind = next(item.kind for item in inputs.analysis_items if item.reference == reference)
+def label_of(inputs: MeetingInput, reference: ProposalReference) -> str:
+    kind = next(item.kind for item in inputs.proposals if item.reference == reference)
     return proposal_tables(inputs)[kind].label_of(reference)
 
 
-def resolve_label(inputs: MeetingInput, label: str) -> AnalysisReference:
+def resolve_label(inputs: MeetingInput, label: str) -> ProposalReference:
     """`D1` 같은 라벨을 입력의 명제 참조로 되돌립니다. 종류 글자가 표를 고르고 번호가 항목을 고릅니다.
 
     Raises:
@@ -73,7 +76,7 @@ def resolve_label(inputs: MeetingInput, label: str) -> AnalysisReference:
     return proposal_tables(inputs)[kind].require_item(label, "명제")
 
 
-def resolve_slot(inputs: MeetingInput, kind: ProposalKind, number: int) -> AnalysisReference:
+def resolve_slot(inputs: MeetingInput, kind: ProposalKind, number: int) -> ProposalReference:
     """종류가 정해진 칸의 번호를 그 종류 표에서 되돌립니다. 다른 종류의 명제는 여기로 못 옵니다."""
     return proposal_tables(inputs)[kind].require_item(number, "명제")
 
@@ -109,11 +112,11 @@ def screen_relations(inputs: MeetingInput, drafts: RelationDrafts) -> RelationSc
     두 번 내면 하나로 합치고 판단이 갈렸으면 UNCERTAIN 으로 둡니다. 관계 하나 때문에 영역 전체를
     버리지 않습니다(APP-579). 영역이 실패하는 것은 출력이 스키마로 안 읽힐 때뿐입니다.
     """
-    proposals: dict[AnalysisReference, MeetingProposal | ReviewItem] = {
-        item.reference: item for item in inputs.analysis_items
+    proposals: dict[ProposalReference, MeetingProposal] = {
+        item.reference: item for item in inputs.proposals
     }
     kept: dict[
-        tuple[AnalysisReference, AnalysisReference, MeetingRelationKind], MeetingRelation
+        tuple[ProposalReference, ProposalReference, MeetingRelationKind], MeetingRelation
     ] = {}
     merged = 0
     dropped: list[DroppedRelation] = []
@@ -183,9 +186,9 @@ def validate_evaluation(inputs: MeetingInput, result: EvaluationResult) -> Evalu
 
 
 def _require_references(
-    inputs: MeetingInput, references: tuple[AnalysisReference, ...], citations: tuple[Tsid, ...]
+    inputs: MeetingInput, references: tuple[ProposalReference, ...], citations: tuple[Tsid, ...]
 ) -> None:
-    if not set(references) <= {item.reference for item in inputs.analysis_items}:
+    if not set(references) <= {item.reference for item in inputs.proposals}:
         raise ValueError("결과 명제 참조·revision이 입력에 없습니다")
     if not set(citations) <= {item.id for item in inputs.utterances}:
         raise ValueError("결과 전사 근거가 입력에 없습니다")

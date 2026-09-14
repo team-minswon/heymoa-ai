@@ -1,0 +1,145 @@
+"""회의 뒤 분석이 heymoa-server 와 끝까지 왕복하는가(qa.md Q1·Q4).
+
+회의 종료 → 화자 분리(가짜 SUCCEEDED) → 분석 요청 → 콜백 → 검토 → 확정 → 다음 회의의 프로젝트 관계까지
+한 흐름입니다. 모델 판단은 여기서 재지 않고(평가 셋의 일), 가짜 모델이 입력의 라벨·번호로 낸 답이
+양쪽의 선별과 저장을 지나는지만 봅니다. 확정은 AI 를 부르지 않고, 개념 요약(`project-analyses`)은 서버에
+요청을 여는 계기가 없어 보지 않습니다.
+"""
+
+from collections.abc import Callable
+from typing import Any
+
+import pytest
+
+pytestmark = [pytest.mark.e2e, pytest.mark.pair]
+
+NEXT_MEETING = "0K9GVJT2R4"
+"""확정 뒤 같은 프로젝트에서 여는 다음 회의입니다."""
+
+Sql = Callable[[str], str]
+Api = Callable[..., tuple[int, Any]]
+
+
+def _regions(server_sql: Sql, note: str) -> str:
+    return server_sql(
+        "SELECT string_agg(r->>'region' || '=' || (r->>'status'), ',' ORDER BY r->>'region') "
+        "FROM meeting_analysis_requests q, jsonb_array_elements(q.callback_body::jsonb->'regions') r "
+        f"WHERE q.note_id='{note}' AND q.callback_body IS NOT NULL"
+    )
+
+
+def _flow(server_api: Api, note: str) -> str:
+    status: str = server_api("GET", f"/v1/notes/{note}/analyses/flow")[1]["data"]["status"]
+    return status
+
+
+@pytest.fixture(scope="module")
+def next_meeting(approved: int, analyse: Callable[[str], str]) -> str:
+    return analyse(NEXT_MEETING)
+
+
+def test_분석한_회의에_검토가_생깁니다(analysed: str, server_sql: Sql) -> None:
+    """흐름 상태로 보지 않습니다. 승인 지식 lane 이 먼저 확정하면 검토 가능이 이미 확정으로 넘어가 있습니다."""
+    assert server_sql(f"SELECT count(*) FROM meeting_reviews WHERE note_id='{analysed}'") == "1"
+
+
+def test_분석한_회의의_세_영역이_모두_성공합니다(analysed: str, server_sql: Sql) -> None:
+    """**평가·요약이 `INVALID_OUTPUT` 이면 선별이 입력 표 밖 참조를 받은 것입니다.**"""
+    assert _regions(server_sql, analysed) == (
+        "EVALUATION=SUCCEEDED,RELATIONS=SUCCEEDED,SUMMARY=SUCCEEDED"
+    )
+
+
+def test_할_일에_담당과_기한이_검토_항목으로_남습니다(analysed: str, server_sql: Sql) -> None:
+    assert (
+        server_sql(
+            "SELECT count(*) > 0 FROM meeting_review_items i "
+            "JOIN meeting_reviews r ON r.id = i.review_id "
+            f"WHERE r.note_id='{analysed}' AND i.kind='ACTION_ITEM' "
+            "AND i.assignee_type IS NOT NULL AND i.due_date IS NOT NULL"
+        )
+        == "t"
+    )
+
+
+def test_검토를_확정하면_프로젝트_할_일이_생깁니다(approved: int, server_sql: Sql) -> None:
+    assert (approved, server_sql("SELECT count(*) > 0 FROM project_tasks")) == (200, "t")
+
+
+def test_다음_회의의_분석이_검토_가능에_섭니다(next_meeting: str, server_api: Api) -> None:
+    assert _flow(server_api, next_meeting) == "REVIEWABLE"
+
+
+def test_다음_회의가_확정된_항목과의_프로젝트_관계를_냅니다(
+    next_meeting: str, server_sql: Sql
+) -> None:
+    """확정한 결정·할 일을 후보로 찾아 관계를 냈는지 봅니다(Q4). 0 이면 색인이나 후보가 비었습니다."""
+    assert (
+        server_sql(
+            "SELECT sum(jsonb_array_length(r->'result'->'projectRelations')) > 0 "
+            "FROM meeting_analysis_requests q, jsonb_array_elements(q.callback_body::jsonb->'regions') r "
+            f"WHERE q.note_id='{next_meeting}' AND r->>'region' = 'RELATIONS'"
+        )
+        == "t"
+    )
+
+
+def test_다음_회의가_확정된_할_일의_담당_기한_변경을_냅니다(
+    next_meeting: str, server_sql: Sql
+) -> None:
+    assert (
+        server_sql(
+            "SELECT sum(jsonb_array_length(r->'result'->'taskChanges')) > 0 "
+            "FROM meeting_analysis_requests q, jsonb_array_elements(q.callback_body::jsonb->'regions') r "
+            f"WHERE q.note_id='{next_meeting}' AND r->>'region' = 'RELATIONS'"
+        )
+        == "t"
+    )
+
+
+SPEAKERLESS = "0K9GVJT2V4"
+"""화자 분리 잡이 없는 회의입니다(pyannote 꺼짐·소리 없음). 서버가 회의 종료 뒤 스스로 요청합니다."""
+FAILED_DIARIZATION = "0K9GVJT2W4"
+"""화자 분리가 실패한 회의입니다. 서버에 화자 분리 재실행 경로가 없어 회의 시작자가 분석을 다시 요청합니다."""
+
+
+@pytest.fixture(scope="module")
+def speakerless(analyse: Callable[..., str]) -> str:
+    return analyse(SPEAKERLESS, diarization=None)
+
+
+@pytest.fixture(scope="module")
+def failed_diarization(analyse: Callable[..., str]) -> str:
+    return analyse(FAILED_DIARIZATION, diarization="FAILED")
+
+
+def test_화자_분리_잡이_없는_회의는_자동_요청으로_검토_가능에_섭니다(
+    speakerless: str, server_api: Api
+) -> None:
+    assert _flow(server_api, speakerless) == "REVIEWABLE"
+
+
+def test_화자_분리가_실패한_회의는_다시_요청하면_검토_가능에_섭니다(
+    failed_diarization: str, server_api: Api
+) -> None:
+    assert _flow(server_api, failed_diarization) == "REVIEWABLE"
+
+
+def test_화자_정보가_없는_회의의_담당은_후보로만_남습니다(
+    speakerless: str, server_sql: Sql
+) -> None:
+    """가짜 모델은 화자 표가 비면 첫 참여자를 확정 담당으로 냅니다. AI 가 그것을 후보로 내려야 합니다.
+
+    담당 판정이 하나도 없으면 집계가 비어 실패합니다 — 이 경로를 안 지난 것을 통과로 보지 않습니다.
+    """
+    assert (
+        server_sql(
+            "SELECT bool_and(coalesce(a->'assignee', 'null'::jsonb) = 'null'::jsonb "
+            "AND jsonb_array_length(a->'assigneeCandidates') > 0) "
+            "FROM meeting_analysis_requests q, "
+            "jsonb_array_elements(q.callback_body::jsonb->'regions') r, "
+            "jsonb_array_elements(r->'result'->'assignments') a "
+            f"WHERE q.note_id='{speakerless}' AND r->>'region' = 'RELATIONS'"
+        )
+        == "t"
+    )

@@ -215,7 +215,7 @@ class MeetingGeneration:
 
 
 def _is_empty(job: MeetingAnalysisJob) -> bool:
-    return not job.inputs.utterances and not job.inputs.analysis_items
+    return not job.inputs.utterances and not job.inputs.proposals
 
 
 def _empty_evaluation() -> EvaluationResult:

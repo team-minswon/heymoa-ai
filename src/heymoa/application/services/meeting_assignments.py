@@ -14,8 +14,11 @@ from heymoa.application.dto.meeting_analysis.assignment import (
     AssignmentInput,
     AssignmentWindow,
 )
-from heymoa.application.dto.meeting_analysis.input import MeetingInput, MeetingProposal
-from heymoa.application.dto.meeting_analysis.review import AnalysisReference, ReviewItem
+from heymoa.application.dto.meeting_analysis.input import (
+    MeetingInput,
+    MeetingProposal,
+    ProposalReference,
+)
 from heymoa.application.identifiers.ordinals import OrdinalTable
 from heymoa.application.services.meeting_references import resolve_citations, resolve_slot
 from heymoa.domain.value_objects.proposal import ProposalKind
@@ -82,7 +85,7 @@ def screen_assignments(
     기한만 미정·후보 없음으로 둡니다. 판정 하나 때문에 영역을 버리지 않습니다(APP-579).
     """
     current = tuple(item.reference for item in _current_action_items(inputs))
-    kept: dict[AnalysisReference, Assignment] = {}
+    kept: dict[ProposalReference, Assignment] = {}
     dropped: list[DroppedAssignment] = []
     for draft in drafts:
         assignment, reasons = _judge_assignment(inputs, current, tuple(kept), draft)
@@ -97,8 +100,8 @@ def screen_assignments(
 
 def _judge_assignment(
     inputs: MeetingInput,
-    current: tuple[AnalysisReference, ...],
-    judged: tuple[AnalysisReference, ...],
+    current: tuple[ProposalReference, ...],
+    judged: tuple[ProposalReference, ...],
     draft: AssignmentDraft,
 ) -> tuple[Assignment | None, tuple[str, ...]]:
     """초안 하나를 담당·기한 하나로 되돌립니다. 버리거나 미정으로 돌린 부분은 사유로 돌려줍니다."""
@@ -121,6 +124,11 @@ def _judge_assignment(
 def _assignees(
     inputs: MeetingInput, draft: AssignmentDraft
 ) -> tuple[MeetingAssignee | None, tuple[MeetingAssignee, ...], str | None]:
+    """담당과 후보를 되돌립니다. 화자 정보가 없는 회의는 확정 담당을 후보로 내립니다.
+
+    화자 분리가 없거나 실패하면 "제가 할게요"의 주인을 알 수 없어 모델이 아무 참여자에게 붙일 수
+    있습니다. 틀린 담당자가 박히는 것이 비는 것보다 나쁘므로 사람이 검토에서 고르게 둡니다(`SpeakerState`).
+    """
     if draft.assignee is not None and draft.assignee_candidates:
         return None, (), "확정 담당과 담당 후보가 함께 왔습니다"
     try:
@@ -132,6 +140,8 @@ def _assignees(
         )
     except ValueError as error:
         return None, (), str(error)
+    if value is not None and not inputs.read.speakers_processed:
+        return None, (value,), "화자 정보가 없어 확정 담당을 후보로 내렸습니다"
     return value, candidates, None
 
 
@@ -159,10 +169,10 @@ def _dues(draft: AssignmentDraft) -> tuple[date | None, tuple[date, ...], str | 
     return value, candidates, None
 
 
-def _undetermined(proposal: AnalysisReference) -> Assignment:
+def _undetermined(proposal: ProposalReference) -> Assignment:
     return Assignment(proposal, None, (), None, (), ())
 
 
-def _current_action_items(inputs: MeetingInput) -> tuple[MeetingProposal | ReviewItem, ...]:
+def _current_action_items(inputs: MeetingInput) -> tuple[MeetingProposal, ...]:
     """철회하지 않은 할 일입니다. 담당·기한은 이것들에만 붙습니다."""
     return tuple(item for item in inputs.current_items if item.kind is ProposalKind.ACTION_ITEM)

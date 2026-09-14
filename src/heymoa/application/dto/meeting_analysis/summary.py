@@ -3,8 +3,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
-from heymoa.application.dto.meeting_analysis.input import MeetingInput
-from heymoa.application.dto.meeting_analysis.review import AnalysisReference
+from heymoa.application.dto.meeting_analysis.input import MeetingInput, ProposalReference
 from heymoa.domain.value_objects.meeting_relation import MeetingRelationKind
 from heymoa.domain.value_objects.meeting_summary import CONCLUSION_KINDS
 from heymoa.domain.value_objects.proposal import ProposalKind
@@ -38,8 +37,8 @@ __all__ = [
 class RelationKey:
     """같은 실행의 RELATIONS 결과 안에서 관계 하나를 가리키는 삼중항입니다. 관계에는 식별자가 없습니다."""
 
-    source: AnalysisReference
-    target: AnalysisReference
+    source: ProposalReference
+    target: ProposalReference
     kind: MeetingRelationKind
 
     def __post_init__(self) -> None:
@@ -49,7 +48,7 @@ class RelationKey:
 
 @dataclass(frozen=True, slots=True)
 class ClusterMember:
-    proposal: AnalysisReference
+    proposal: ProposalReference
     kind: ProposalKind
     uncertain: bool
     """UNCERTAIN 판정 관계로만 클러스터에 들어온 구성원입니다."""
@@ -83,13 +82,13 @@ class MeetingCluster:
     """
 
     ordinal: int
-    agenda: AnalysisReference | None
+    agenda: ProposalReference | None
     members: tuple[ClusterMember, ...]
     relations: tuple[RelationKey, ...]
-    also: tuple[AnalysisReference, ...]
+    also: tuple[ProposalReference, ...]
     """다른 클러스터에 놓였지만 이 안건에도 속하는 명제입니다."""
     signals: ClusterSignals
-    center: AnalysisReference | None = None
+    center: ProposalReference | None = None
     """묶음의 가운데 노드입니다. 안건이 있으면 안건, 없으면 관계를 가장 많이 맺은 결정·이슈, 없으면 None."""
 
     def __post_init__(self) -> None:
@@ -116,7 +115,7 @@ class MeetingCluster:
             raise ValueError("클러스터 관계가 중복되거나 클러스터 밖을 가리킵니다")
 
     @property
-    def references(self) -> frozenset[AnalysisReference]:
+    def references(self) -> frozenset[ProposalReference]:
         nodes = {member.proposal for member in self.members}
         return frozenset(nodes if self.agenda is None else nodes | {self.agenda})
 
@@ -153,7 +152,7 @@ class ClusterSentence:
 @dataclass(frozen=True, slots=True)
 class SummarySentence:
     text: str
-    proposals: tuple[AnalysisReference, ...]
+    proposals: tuple[ProposalReference, ...]
     relations: tuple[RelationKey, ...]
 
     def __post_init__(self) -> None:
@@ -163,21 +162,21 @@ class SummarySentence:
 
 @dataclass(frozen=True, slots=True)
 class DecisionSlot:
-    proposal: AnalysisReference
-    insights: tuple[AnalysisReference, ...]
+    proposal: ProposalReference
+    insights: tuple[ProposalReference, ...]
 
 
 @dataclass(frozen=True, slots=True)
 class ActionSlot:
-    proposal: AnalysisReference
-    progress: tuple[AnalysisReference, ...]
+    proposal: ProposalReference
+    progress: tuple[ProposalReference, ...]
 
 
 @dataclass(frozen=True, slots=True)
 class IssueSlot:
-    proposal: AnalysisReference
-    background: tuple[AnalysisReference, ...]
-    resolved_by: tuple[AnalysisReference, ...]
+    proposal: ProposalReference
+    background: tuple[ProposalReference, ...]
+    resolved_by: tuple[ProposalReference, ...]
 
 
 @dataclass(frozen=True, slots=True)
@@ -187,10 +186,10 @@ class ParagraphSlots:
     decisions: tuple[DecisionSlot, ...]
     actions: tuple[ActionSlot, ...]
     issues: tuple[IssueSlot, ...]
-    observations: tuple[AnalysisReference, ...]
+    observations: tuple[ProposalReference, ...]
 
     @property
-    def references(self) -> frozenset[AnalysisReference]:
+    def references(self) -> frozenset[ProposalReference]:
         return frozenset(
             [slot.proposal for slot in self.decisions]
             + [ref for slot in self.decisions for ref in slot.insights]
@@ -208,7 +207,7 @@ class SummaryParagraph:
     topic: str
     slots: ParagraphSlots
     sentences: tuple[SummarySentence, ...]
-    open: tuple[AnalysisReference, ...]
+    open: tuple[ProposalReference, ...]
     """결론 없이 남은 질문·이슈입니다. 서술이 아니라 참조입니다."""
 
     def __post_init__(self) -> None:

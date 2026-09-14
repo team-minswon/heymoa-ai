@@ -51,7 +51,6 @@ def run(inputs: ProjectInput) -> ProjectRun:
         request.purpose,
         inputs.project.project_id,
         request.callback.url,
-        None,
         snapshot_job(job),
         ProjectRunStatus.TERMINAL,
         Tsid(55),

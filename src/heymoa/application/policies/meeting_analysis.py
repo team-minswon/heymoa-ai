@@ -80,9 +80,23 @@ class ProjectCandidatePolicy(BaseModel):
     """색인이 임베딩을 한 번에 사는 항목 수입니다. 제공자의 요청 크기 상한 아래로 둡니다."""
 
 
+class ReadinessWaitPolicy(BaseModel):
+    """회의 뒤 분석이 AI 진행 기록을 요청의 종료 경계까지 기다리는 상한과 다시 보는 간격입니다.
+
+    목표는 요청에 실린 최종 경계이고 상한은 lane 이 막혔을 때 끝내는 안전장치입니다. 대기와 분석을 더한 시간이
+    서버 분석 상한(요청 보관 뒤 30분, `analysis.request-timeout`)보다 짧아야 합니다.
+    """
+
+    model_config = ConfigDict(frozen=True)
+
+    timeout_seconds: float = Field(ge=0)
+    interval_seconds: float = Field(gt=0)
+
+
 class MeetingAnalysisPolicy(BaseModel):
     model_config = ConfigDict(frozen=True)
 
+    readiness_wait: ReadinessWaitPolicy
     max_input_characters: int = Field(gt=0)
     relations: MeetingCall
     assignments: MeetingCall

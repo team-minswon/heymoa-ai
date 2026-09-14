@@ -7,8 +7,7 @@ from dataclasses import dataclass
 from datetime import date
 
 from heymoa.application.dto.assignee import MeetingAssignee
-from heymoa.application.dto.meeting_analysis.input import MeetingInput
-from heymoa.application.dto.meeting_analysis.review import AnalysisReference
+from heymoa.application.dto.meeting_analysis.input import MeetingInput, ProposalReference
 from heymoa.application.identifiers.tsid import Tsid
 
 __all__ = [
@@ -24,7 +23,7 @@ __all__ = [
 class AssignmentWindow:
     """할 일 하나와 모델에게 함께 보이는 발화입니다. 발화는 원본 순서입니다."""
 
-    proposal: AnalysisReference
+    proposal: ProposalReference
     utterances: tuple[Tsid, ...]
 
 
@@ -58,7 +57,7 @@ class AssignmentDraft:
 class Assignment:
     """할 일 명제 하나의 담당·기한입니다. 값을 정하지 못했을 때만 후보를 둡니다."""
 
-    proposal: AnalysisReference
+    proposal: ProposalReference
     assignee: MeetingAssignee | None
     assignee_candidates: tuple[MeetingAssignee, ...]
     due: date | None

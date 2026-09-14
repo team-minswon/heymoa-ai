@@ -129,6 +129,37 @@ def test_요청_밖_참여자_번호는_담당만_미정으로_두고_기한은_
     assert (assignment.assignee, assignment.due) == (None, date(2026, 9, 20))
 
 
+@pytest.fixture
+def speakerless(people: MeetingInput) -> MeetingInput:
+    """화자 분리 잡이 없거나 실패한 회의입니다. 서버는 화자 표와 발화의 화자를 비워 보냅니다."""
+    return replace(
+        people,
+        utterances=tuple(replace(item, speaker_id=None) for item in people.utterances),
+        speakers=(),
+        read=replace(people.read, speakers_processed=False, speaker_source_segment_ids=None),
+    )
+
+
+def test_화자_정보가_없는_회의는_확정_담당을_후보로_내립니다(speakerless: MeetingInput) -> None:
+    """발화의 주인을 모르므로 틀린 사람이 담당으로 박히지 않게 사람이 검토에서 고르게 둡니다."""
+    assignment = _screen(speakerless, _draft(1, assignee=AssigneeDraft(None, 1))).assignments[0]
+    assert (assignment.assignee, assignment.assignee_candidates) == (None, (MINSU,))
+
+
+def test_빈_화자_표의_화자_번호는_담당만_미정으로_두고_기한은_남깁니다(
+    speakerless: MeetingInput,
+) -> None:
+    """서버는 요청 밖 화자 참조 하나로 콜백 전체를 거절하므로, 표 밖 화자는 AI 밖으로 나가지 않아야 합니다."""
+    assignment = _screen(
+        speakerless, _draft(1, assignee=AssigneeDraft(1, None), due="2026-09-20")
+    ).assignments[0]
+    assert (assignment.assignee, assignment.assignee_candidates, assignment.due) == (
+        None,
+        (),
+        date(2026, 9, 20),
+    )
+
+
 def test_같은_참여자를_가리키는_담당_후보는_하나로_합칩니다(people: MeetingInput) -> None:
     draft = _draft(1, candidates=(AssigneeDraft(None, 1), AssigneeDraft(None, 1)))
     assert _screen(people, draft).assignments[0].assignee_candidates == (MINSU,)

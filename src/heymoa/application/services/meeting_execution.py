@@ -7,12 +7,7 @@ from dataclasses import replace
 import anyio
 
 from heymoa.application.dto.meeting_analysis.input import MeetingInput
-from heymoa.application.dto.meeting_analysis.job import (
-    MeetingAnalysisJob,
-    MeetingAnalysisRequest,
-    RetainedRegion,
-)
-from heymoa.application.dto.meeting_analysis.result import AnalysisRegion
+from heymoa.application.dto.meeting_analysis.job import MeetingAnalysisJob, MeetingAnalysisRequest
 from heymoa.application.dto.meeting_analysis.run import (
     MeetingRun,
     MeetingRunConflictError,
@@ -57,7 +52,7 @@ class MeetingExecution:
 
     async def accept(self, request: MeetingAnalysisRequest) -> MeetingRun:
         """생성 없이 접수 상태를 반환하며 lock이 풀린 미완료 실행만 종결합니다."""
-        job = await self._job(request)
+        job = self._job(request)
         run = await self._runs.accept(job)
         if run.status is not MeetingRunStatus.RUNNING:
             return run
@@ -69,7 +64,7 @@ class MeetingExecution:
 
     async def execute(self, request: MeetingAnalysisRequest) -> MeetingRun:
         """동일 요청의 생성은 한 번만 시작하며 재전달은 보관 결과를 사용합니다."""
-        job = await self._job(request)
+        job = self._job(request)
         run = await self._runs.accept(job)
         async with self._running.claim(_lock_key(run.run_id)) as acquired:
             run = await self._load(run.run_id)
@@ -134,53 +129,15 @@ class MeetingExecution:
             raise MeetingRunConflictError("보관된 실행이 없습니다")
         return run
 
-    async def _job(self, request: MeetingAnalysisRequest) -> MeetingAnalysisJob:
-        version = self._input_version(request.inputs)
-        retained = await self._retained(request, version)
+    def _job(self, request: MeetingAnalysisRequest) -> MeetingAnalysisJob:
         return MeetingAnalysisJob(
             request.request_id,
             self._identifier(),
             request.inputs,
-            version,
+            self._input_version(request.inputs),
             request.requested,
             request.callback,
             request.reader,
-            request.previous_run_id,
-            retained,
-        )
-
-    async def _retained(
-        self, request: MeetingAnalysisRequest, version: str
-    ) -> tuple[RetainedRegion, ...]:
-        if request.previous_run_id is None:
-            return ()
-        previous = await self._load(request.previous_run_id)
-        if (previous.note_id, previous.project_id) != (
-            request.inputs.note_id,
-            request.inputs.project_id,
-        ):
-            raise MeetingRunConflictError("이전 실행의 회의·프로젝트가 다릅니다")
-        if previous.status is not MeetingRunStatus.TERMINAL:
-            raise MeetingRunConflictError("이전 실행을 종결한 뒤 재생성해야 합니다")
-        if previous.input_version != version:
-            # 이전 실행이 갖고 있던 영역이 낡은 입력의 결과로 남지 않게 합니다. 서버가 아직
-            # 요청하지 않는 영역(SUMMARY)까지 강제하지는 않습니다.
-            stale = previous.requested | {item.region for item in previous.retained}
-            if not stale <= request.requested:
-                raise MeetingRunConflictError(
-                    "입력이 바뀌면 이전 실행의 영역을 전부 새로 요청해야 합니다"
-                )
-            return ()
-        references = {item.region: item for item in previous.retained}
-        references.update(
-            (item.region, RetainedRegion(item.region, previous.run_id, item.version))
-            for item in previous.results
-            if item.version is not None
-        )
-        return tuple(
-            references[region]
-            for region in AnalysisRegion
-            if region in references and region not in request.requested
         )
 
 

@@ -3,8 +3,7 @@
 from collections import defaultdict
 from dataclasses import dataclass
 
-from heymoa.application.dto.meeting_analysis.input import MeetingInput
-from heymoa.application.dto.meeting_analysis.review import AnalysisReference
+from heymoa.application.dto.meeting_analysis.input import MeetingInput, ProposalReference
 from heymoa.application.dto.meeting_analysis.summary import (
     ActionSlot,
     DecisionSlot,
@@ -22,16 +21,16 @@ __all__ = ["Skeleton", "build_skeleton"]
 @dataclass(frozen=True, slots=True)
 class Skeleton:
     slots: ParagraphSlots
-    open: tuple[AnalysisReference, ...]
+    open: tuple[ProposalReference, ...]
 
 
 def build_skeleton(inputs: MeetingInput, cluster: MeetingCluster) -> Skeleton:
     """관계로 골격 칸을 채웁니다. 자리를 못 잡은 인사이트·현황은 observations 에 남습니다."""
     items = ClusterItems(inputs)
-    attached: dict[tuple[SkeletonSlot, AnalysisReference], list[AnalysisReference]] = defaultdict(
+    attached: dict[tuple[SkeletonSlot, ProposalReference], list[ProposalReference]] = defaultdict(
         list
     )
-    seated: set[AnalysisReference] = set()
+    seated: set[ProposalReference] = set()
     for key in cluster.relations:
         slot = SkeletonSlot.of(key.kind)
         if slot is None:

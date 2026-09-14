@@ -7,6 +7,7 @@ import pytest
 from heymoa.application.dto.live.dispatch import LiveProgress
 from heymoa.application.dto.meeting_analysis.progress import AnalysisAttempt, AnalysisProgress
 from heymoa.application.identifiers.tsid import Tsid, new_tsid, parse_tsid
+from heymoa.application.policies.meeting_analysis import ReadinessWaitPolicy
 from heymoa.application.services.meeting_execution import MeetingExecution
 from heymoa.application.services.meeting_generation import MeetingGeneration
 from heymoa.application.services.meeting_readiness import MeetingReadinessCheck
@@ -61,7 +62,9 @@ async def setup(factory: Any, payload: Any) -> Any:
             runs,
             PgSingleFlight(factory.kw["bind"]),
             MeetingGeneration(
-                MeetingReadinessCheck(_Progress()),
+                MeetingReadinessCheck(
+                    _Progress(), ReadinessWaitPolicy(timeout_seconds=0, interval_seconds=1)
+                ),
                 build(model),
                 result_version_factory=new_tsid,
                 projects=EmptyProjects(),

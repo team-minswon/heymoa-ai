@@ -40,6 +40,7 @@ from heymoa.application.dto.project_knowledge import (
 from heymoa.application.identifiers.tsid import Tsid
 from heymoa.application.interfaces.meeting_analysis import MeetingReadiness, ProjectRelationTargets
 from heymoa.application.policies.callback import CallbackTarget
+from heymoa.application.policies.meeting_analysis import ReadinessWaitPolicy
 from heymoa.application.services.meeting_generation import MeetingGeneration
 from heymoa.application.services.meeting_readiness import MeetingReadinessCheck
 from heymoa.application.services.meeting_references import label_of
@@ -47,6 +48,8 @@ from heymoa.domain.value_objects.live_dispatch import ApplyStatus, AttemptStatus
 from heymoa.domain.value_objects.meeting_relation import RelationJudgment
 from heymoa.domain.value_objects.project_relation import ProjectRelationKind
 from heymoa.domain.value_objects.proposal import ProposalKind
+
+NO_WAIT = ReadinessWaitPolicy(timeout_seconds=0, interval_seconds=1)
 
 
 class Progress:
@@ -127,7 +130,7 @@ def _generation(
     projects: ProjectRelationTargets | None = None,
 ) -> MeetingGeneration:
     return MeetingGeneration(
-        readiness or MeetingReadinessCheck(Progress()),
+        readiness or MeetingReadinessCheck(Progress(), NO_WAIT),
         generator,
         result_version_factory=_versions(),
         projects=projects or EmptyProjects(),
@@ -252,7 +255,7 @@ async def test_정상_빈_회의는_모델_없이_관계_없음과_평가_불가
         [
             item
             async for item in _generation(
-                generator, readiness=MeetingReadinessCheck(EmptyProgress())
+                generator, readiness=MeetingReadinessCheck(EmptyProgress(), NO_WAIT)
             ).generate(replace(job, inputs=empty))
         ]
     )

@@ -2,11 +2,11 @@ from dataclasses import dataclass, field
 from enum import StrEnum
 
 from heymoa.application.dto.meeting_analysis.assignment import Assignment
+from heymoa.application.dto.meeting_analysis.input import ProposalReference
 from heymoa.application.dto.meeting_analysis.project_relation import (
     MeetingProjectRelation,
     TaskChange,
 )
-from heymoa.application.dto.meeting_analysis.review import AnalysisReference
 from heymoa.application.dto.meeting_analysis.summary import SummaryResult
 from heymoa.application.identifiers.tsid import Tsid
 from heymoa.domain.value_objects.meeting_relation import MeetingRelationKind, RelationJudgment
@@ -38,8 +38,8 @@ class AnalysisRegion(StrEnum):
 
 @dataclass(frozen=True, slots=True)
 class MeetingRelation:
-    source: AnalysisReference
-    target: AnalysisReference
+    source: ProposalReference
+    target: ProposalReference
     kind: MeetingRelationKind
     judgment: RelationJudgment
     reason: str
@@ -92,7 +92,7 @@ class RelationDrafts:
 
 @dataclass(frozen=True, slots=True)
 class ContextAddition:
-    proposal: AnalysisReference
+    proposal: ProposalReference
     explanation: str
     citations: tuple[Tsid, ...]
     judgment: RelationJudgment
@@ -127,7 +127,7 @@ class EvaluationObservation:
     axis: EvaluationAxis
     observation: str
     suggestion: str
-    proposals: tuple[AnalysisReference, ...]
+    proposals: tuple[ProposalReference, ...]
     citations: tuple[Tsid, ...]
 
     def __post_init__(self) -> None:

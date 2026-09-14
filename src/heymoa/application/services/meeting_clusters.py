@@ -9,9 +9,12 @@
 from collections import Counter, defaultdict
 from dataclasses import dataclass, replace
 
-from heymoa.application.dto.meeting_analysis.input import MeetingInput, MeetingProposal
+from heymoa.application.dto.meeting_analysis.input import (
+    MeetingInput,
+    MeetingProposal,
+    ProposalReference,
+)
 from heymoa.application.dto.meeting_analysis.result import MeetingRelation
-from heymoa.application.dto.meeting_analysis.review import AnalysisReference, ReviewItem
 from heymoa.application.dto.meeting_analysis.summary import (
     ClusterMember,
     ClusterSet,
@@ -28,7 +31,7 @@ from heymoa.domain.value_objects.meeting_summary import (
     is_unresolved,
     member_rank,
 )
-from heymoa.domain.value_objects.proposal import CloseReason, ProposalKind, ProposalStatus
+from heymoa.domain.value_objects.proposal import ProposalKind, ProposalStatus
 
 __all__ = ["ClusterItems", "build_clusters", "split_cluster"]
 
@@ -42,7 +45,7 @@ def build_clusters(inputs: MeetingInput, graph: RelationGraph) -> ClusterSet:
         r for r in graph.result.relations if r.source in items.nodes and r.target in items.nodes
     ]
     root_of = _assign_roots(items, relations)
-    grouped: dict[AnalysisReference | int, list[AnalysisReference]] = defaultdict(list)
+    grouped: dict[ProposalReference | int, list[ProposalReference]] = defaultdict(list)
     for node, root in root_of.items():
         grouped[root].append(node)
     clusters = sorted(
@@ -62,7 +65,7 @@ def build_clusters(inputs: MeetingInput, graph: RelationGraph) -> ClusterSet:
 def split_cluster(
     inputs: SummaryInput,
     cluster: MeetingCluster,
-    groups: tuple[tuple[AnalysisReference, ...], ...],
+    groups: tuple[tuple[ProposalReference, ...], ...],
     first_ordinal: int,
 ) -> tuple[MeetingCluster, ...]:
     """큰 묶음을 주제 그룹으로 나눕니다. 그룹은 코드가 단락의 인용에서 도출한 것이라 구성원을 빠짐없이
@@ -82,7 +85,7 @@ def split_cluster(
     relations = [
         r for r in inputs.relations.relations if RelationKey(r.source, r.target, r.kind) in keys
     ]
-    root: AnalysisReference | int = cluster.agenda if cluster.agenda is not None else 0
+    root: ProposalReference | int = cluster.agenda if cluster.agenda is not None else 0
     return tuple(
         replace(_cluster(items, relations, root, list(group)), also=()).numbered(
             first_ordinal + index
@@ -95,64 +98,51 @@ class ClusterItems:
     """철회를 뺀 분석 항목과, 정렬·판정에 쓰는 조회입니다."""
 
     def __init__(self, inputs: MeetingInput) -> None:
-        originals = {item.reference: item for item in inputs.proposals}
-        self._items = {
-            item.reference: item
-            for item in inputs.analysis_items
-            if not (
-                isinstance(item, MeetingProposal) and item.close_reason is CloseReason.RETRACTED
-            )
+        self._items: dict[ProposalReference, MeetingProposal] = {
+            item.reference: item for item in inputs.current_items
         }
-        self._originals = originals
         self._sequences = {u.id: u.sequence for u in inputs.utterances}
 
     @property
-    def nodes(self) -> tuple[AnalysisReference, ...]:
+    def nodes(self) -> tuple[ProposalReference, ...]:
         return tuple(self._items)
 
-    def kind(self, reference: AnalysisReference) -> ProposalKind:
+    def kind(self, reference: ProposalReference) -> ProposalKind:
         return self._items[reference].kind
 
-    def status(self, reference: AnalysisReference) -> ProposalStatus:
-        item = self._items[reference]
-        if isinstance(item, MeetingProposal):
-            return item.status
-        # 검토 항목은 상태가 없어 원본의 상태를 따르고, 원본 없는 새 항목은 열린 것으로 봅니다.
-        original = self._originals.get(item.original) if item.original is not None else None
-        return original.status if original is not None else ProposalStatus.OPEN
+    def status(self, reference: ProposalReference) -> ProposalStatus:
+        return self._items[reference].status
 
-    def first_sequence(self, reference: AnalysisReference) -> float:
-        item: MeetingProposal | ReviewItem = self._items[reference]
+    def first_sequence(self, reference: ProposalReference) -> float:
+        item = self._items[reference]
         return min((self._sequences[c.segment_id] for c in item.citations), default=_LAST)
 
     @property
-    def resolved_links(self) -> tuple[tuple[AnalysisReference, AnalysisReference], ...]:
+    def resolved_links(self) -> tuple[tuple[ProposalReference, ProposalReference], ...]:
         """원장이 표시한 (질문, 해결 명제) 링크입니다. 양 끝이 다 분석 항목일 때만 엣지입니다."""
         return tuple(
             (item.resolves, item.reference)
             for item in self._items.values()
-            if isinstance(item, MeetingProposal)
-            and item.resolves is not None
-            and item.resolves in self._items
+            if item.resolves is not None and item.resolves in self._items
         )
 
-    def agenda_sequence(self, reference: AnalysisReference) -> int | None:
+    def agenda_sequence(self, reference: ProposalReference) -> int | None:
         first = self.first_sequence(reference)
         return None if first == _LAST else int(first)
 
 
 def _assign_roots(
     items: ClusterItems, relations: list[MeetingRelation]
-) -> dict[AnalysisReference, AnalysisReference | int]:
+) -> dict[ProposalReference, ProposalReference | int]:
     """구성원마다 뿌리(안건 참조, 뿌리 없는 성분은 번호)를 정합니다. 안건 자신은 구성원이 아닙니다."""
-    parent: dict[AnalysisReference, AnalysisReference] = {}
+    parent: dict[ProposalReference, ProposalReference] = {}
 
-    def find(node: AnalysisReference) -> AnalysisReference:
+    def find(node: ProposalReference) -> ProposalReference:
         while parent.setdefault(node, node) != node:
             node = parent[node]
         return node
 
-    agendas_of: dict[AnalysisReference, list[AnalysisReference]] = defaultdict(list)
+    agendas_of: dict[ProposalReference, list[ProposalReference]] = defaultdict(list)
     for r in relations:
         if r.kind is MeetingRelationKind.BELONGS_TO:
             agendas_of[r.source].append(r.target)
@@ -164,10 +154,10 @@ def _assign_roots(
         node: min(agendas, key=lambda a: (items.first_sequence(a), a.id))
         for node, agendas in agendas_of.items()
     }
-    components: dict[AnalysisReference, list[AnalysisReference]] = defaultdict(list)
+    components: dict[ProposalReference, list[ProposalReference]] = defaultdict(list)
     for node in parent:
         components[find(node)].append(node)
-    root_of: dict[AnalysisReference, AnalysisReference | int] = dict(own)
+    root_of: dict[ProposalReference, ProposalReference | int] = dict(own)
     for number, members in enumerate(components.values(), start=1):
         reached = sorted(
             {own[m] for m in members if m in own}, key=lambda a: (items.first_sequence(a), a.id)
@@ -179,12 +169,12 @@ def _assign_roots(
 
 @dataclass(frozen=True, slots=True)
 class _Draft:
-    agenda: AnalysisReference | None
+    agenda: ProposalReference | None
     members: tuple[ClusterMember, ...]
     relations: tuple[RelationKey, ...]
-    also: tuple[AnalysisReference, ...]
+    also: tuple[ProposalReference, ...]
     signals: ClusterSignals
-    center: AnalysisReference | None
+    center: ProposalReference | None
 
     def numbered(self, ordinal: int) -> MeetingCluster:
         return MeetingCluster(
@@ -195,8 +185,8 @@ class _Draft:
 def _cluster(
     items: ClusterItems,
     relations: list[MeetingRelation],
-    root: AnalysisReference | int,
-    nodes: list[AnalysisReference],
+    root: ProposalReference | int,
+    nodes: list[ProposalReference],
 ) -> _Draft:
     agenda = None if isinstance(root, int) else root
     inside = set(nodes) | ({agenda} if agenda is not None else set())
@@ -238,9 +228,9 @@ def _cluster(
 
 def _center(
     members: tuple[ClusterMember, ...], kept: list[MeetingRelation]
-) -> AnalysisReference | None:
+) -> ProposalReference | None:
     """관계를 가장 많이 맺은 결정·이슈입니다. 동률이면 구성원 순서(종류 → 발화 순)의 앞입니다."""
-    degree: Counter[AnalysisReference] = Counter()
+    degree: Counter[ProposalReference] = Counter()
     for r in kept:
         degree[r.source] += 1
         degree[r.target] += 1

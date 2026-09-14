@@ -88,7 +88,6 @@ def _project_relation(item: dict[str, Any]) -> dict[str, Any]:
         "reason": item["reason"],
         "conditions": item["conditions"],
         "citations": item["citations"],
-        "approvedEvidence": item["approved_evidence"],
     }
 
 
@@ -110,10 +109,6 @@ def _task_change(item: dict[str, Any]) -> dict[str, Any]:
 
 
 def _reference(value: dict[str, Any]) -> dict[str, Any]:
-    if "category" in value:
-        if value["category"] != "REVIEW":
-            raise ValueError("지원하지 않는 보관 참조 종류입니다")
-        return {"type": "REVIEW", "itemId": value["id"], "revision": value["revision"]}
     return {"proposalId": value["id"], "revision": value["revision"]}
 
 
@@ -137,9 +132,9 @@ def _summary(value: dict[str, Any]) -> MeetingSummaryBody:
 
 
 def _with_wire_references(value: Any) -> Any:
-    """보관 본문 어디에 있든 안쪽 참조({id, revision[, category]})를 wire 참조로 바꿉니다."""
+    """보관 본문 어디에 있든 안쪽 참조({id, revision})를 wire 참조로 바꿉니다."""
     if isinstance(value, dict):
-        if {"id", "revision"} <= set(value) <= {"id", "revision", "category"}:
+        if set(value) == {"id", "revision"}:
             return _reference(value)
         return {key: _with_wire_references(item) for key, item in value.items()}
     if isinstance(value, list):

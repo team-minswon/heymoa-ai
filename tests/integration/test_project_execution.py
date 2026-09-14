@@ -113,9 +113,9 @@ async def test_새_요청만_종결_뒤_재생성을_진행합니다(factory: An
     generation, notifier = Generation(), Notifier()
     service = build(factory, generation, notifier)
     original = await service.execute(job.request)
-    request = replace(job.request, request_id=new_tsid(), previous_run_id=original.run_id)
+    request = replace(job.request, request_id=new_tsid())
     next_run = await service.execute(request)
-    assert next_run.previous_run_id == original.run_id and next_run.run_id != original.run_id
+    assert next_run.run_id != original.run_id
     assert generation.calls == 2
 
 
