@@ -61,11 +61,15 @@ runtime_binding:
       - candidate_execution
       - dataset_generator
       - lockfile
+      - import_closure
+    ast_import_closure_missing: forbidden
     repository_head_is_not_identity: true
 dataset_integrity:
   expectation_sha_in_index: required
   expectation_payload: [events, final, forbid, coverage, why]
   normalized_template_and_scenario_family_overlap_between_a_b: forbidden
+  phase_grading_reads: current_phase_case_ids_only
+  other_partition_transcript_or_expectation_open: forbidden
 holdout_evaluation:
   binding: candidate-bundle.yaml#evaluation
   requires:
@@ -79,6 +83,25 @@ holdout_evaluation:
   holdout_a_decisions: [PROVISIONAL_ADOPT, REDESIGN_REQUIRED]
   holdout_b_requires: PROVISIONAL_ADOPT
   redesign_required: current_bundle_b_remains_locked
+  paired_baseline:
+    cases: exact_same_111_case_ids
+    per_case_success_and_canonical_bytes_sha: required
+    gate_order: baseline_artifact_validation_before_holdout_reservation
+  evidence:
+    location: same_run_under_results
+    successful_finished_run_exact_match: required
+    result_artifact_bytes_sha: required
+    raw_measurements: candidate-measurements.json
+    raw_measurement_granularity: exact_same_111_cases
+    raw_binding: [baseline_artifact_sha, candidate_grading_sha, judge_sha, rubric_sha]
+    caller_supplied_aggregate_metrics: forbidden
+    thresholds_computed_in_code: 11
+    provisional_adopt: all_hard_gates_pass
+    redesign_required: any_gate_fails
+  grading_binding:
+    source: runner_manifest
+    verifies: [expectation_sha, rubric_sha, judge_settings_sha, comparison_identity]
+    artifact: candidate-grading.json
 korean_rubric:
   artifact: korean-rubric.yaml
   taxonomy_scope: complete_S1_and_S2

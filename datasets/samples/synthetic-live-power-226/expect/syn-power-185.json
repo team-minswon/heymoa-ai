@@ -26,11 +26,15 @@
       "proposal_id": "0000000000185"
     },
     {
-      "at_sequence": 7,
+      "at_sequence": 22,
       "citations": [
         {
-          "role": "CONDITIONS",
-          "sequence": 7
+          "role": "SUPPORTS",
+          "sequence": 22
+        },
+        {
+          "role": "REFUTES",
+          "sequence": 22
         },
         {
           "role": "REFERENCES",
@@ -46,7 +50,7 @@
       "must_not_mention": [
         "검토 간격보다"
       ],
-      "operation": "AMEND",
+      "operation": "CORRECT",
       "proposal_id": "0000000000185"
     }
   ],
@@ -70,7 +74,7 @@
     {
       "from_sequence": 1,
       "rule": "주변 안건을 명제로 만들거나 대상·수치·상태를 다른 명제에 옮기지 않습니다.",
-      "to_sequence": 7
+      "to_sequence": 22
     }
   ],
   "session_id": "syn-power-185",

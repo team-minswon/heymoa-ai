@@ -24,68 +24,26 @@
     {
       "finalized_after_ms": 12000,
       "sequence": 3,
-      "speaker": "검토자",
-      "text": "휴가 인수인계은 정산 검수 야간 처리 작업의 확정 내용과 무관합니다."
+      "speaker": "아라",
+      "text": "이건 그대로 가죠. 다만 이 말만으로 새 조건이 생긴 것은 아닙니다."
     },
     {
       "finalized_after_ms": 16000,
       "sequence": 4,
       "speaker": "진행자",
-      "text": "지난주 문의 분류은 정산 검수 야간 처리 작업의 확정 내용과 무관합니다."
+      "text": "구어 표현과 공식 문장을 같은 확정 대상으로 연결해 주세요."
     },
     {
       "finalized_after_ms": 20000,
       "sequence": 5,
       "speaker": "검토자",
-      "text": "별도 교육 일정은 정산 검수 야간 처리 작업의 확정 내용과 무관합니다."
+      "text": "휴가 인수인계은 정산 검수 야간 처리 작업의 확정 내용과 무관합니다."
     },
     {
       "finalized_after_ms": 24000,
       "sequence": 6,
-      "speaker": "진행자",
-      "text": "회의실 예약은 정산 검수 야간 처리 작업의 확정 내용과 무관합니다."
-    },
-    {
-      "finalized_after_ms": 28000,
-      "sequence": 7,
-      "speaker": "검토자",
-      "text": "다음 분기 예산 초안은 정산 검수 야간 처리 작업의 확정 내용과 무관합니다."
-    },
-    {
-      "finalized_after_ms": 32000,
-      "sequence": 8,
-      "speaker": "진행자",
-      "text": "운영 일지 서식은 정산 검수 야간 처리 작업의 확정 내용과 무관합니다."
-    },
-    {
-      "finalized_after_ms": 36000,
-      "sequence": 9,
-      "speaker": "검토자",
-      "text": "외부 공지 문안은 정산 검수 야간 처리 작업의 확정 내용과 무관합니다."
-    },
-    {
-      "finalized_after_ms": 40000,
-      "sequence": 10,
-      "speaker": "진행자",
-      "text": "장비 반납 목록은 정산 검수 야간 처리 작업의 확정 내용과 무관합니다."
-    },
-    {
-      "finalized_after_ms": 44000,
-      "sequence": 11,
-      "speaker": "검토자",
-      "text": "휴가 인수인계은 정산 검수 야간 처리 작업의 확정 내용과 무관합니다."
-    },
-    {
-      "finalized_after_ms": 48000,
-      "sequence": 12,
-      "speaker": "진행자",
-      "text": "지난주 문의 분류은 정산 검수 야간 처리 작업의 확정 내용과 무관합니다."
-    },
-    {
-      "finalized_after_ms": 52000,
-      "sequence": 13,
       "speaker": "아라",
-      "text": "앞서 말한 내용을 고칩니다. 담당자는 아라입니다. 정산 검수 야간 처리 점검표를 10월 9일까지 작성하겠습니다."
+      "text": "앞서 말한 값을 새 값으로 교체합니다. 담당자는 아라입니다. 정산 검수 야간 처리 점검표를 10월 9일까지 작성하겠습니다."
     }
   ]
 }

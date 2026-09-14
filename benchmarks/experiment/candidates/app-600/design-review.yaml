@@ -1,5 +1,5 @@
 candidate_bundle: app-600-live-proposition-retrieval
-bundle_hash: "1b6dc764b70893fa0eff3f61f85cfbfe3e2b211a622cbaa5b8f4be925f3e7b2d"
+bundle_hash: "d0850941c9e4d0893671c8520f0491e8db2d56c18dd6db2ce33744e4fc301138"
 status: REQUEST_CHANGES
 reviewer: independent-reviewer
 findings:
@@ -29,4 +29,13 @@ findings:
   - reviewer가 든 family overlap·조사·holdout 선언 누락·source/lockfile·expectation 변조를 회귀 테스트해야 합니다.
   - frozen artifact와 hash를 다시 계산하고 holdout A 단일 사용을 plan과 일치시켜야 합니다.
   - "3차 해소 근거: 5 kind·5 transition 균형 합성 시나리오, source/meeting/family/template partition, paired evaluation identity와 A 판정 상태기계, 파일별 source manifest, expectation SHA 및 변조 회귀 테스트로 추적합니다."
+  - "4차 REVISE:"
+  - grading과 preflight가 현재 phase 밖의 transcript·expectation을 열지 않도록 소비 범위를 격리해야 합니다.
+  - A 판정 evidence를 같은 성공 FINISHED run의 결과 bytes와 11개 threshold 판정에 결속해야 합니다.
+  - grading 시점의 expectation·judge·rubric TOCTOU와 호출자 override를 막고 채점 영수증을 남겨야 합니다.
+  - scenario family를 실제 구조 signature로 만들고 context별 발화 branch와 CORRECT·AMEND 의미를 일치시켜야 합니다.
+  - 실행·채점 AST import closure와 index·server snapshot·live client·DTO validator의 누락을 막아야 합니다.
+  - 같은 111개 case의 성공·bytes SHA·code revision·runtime binding을 갖춘 paired baseline 전에는 A를 예약하면 안 됩니다.
+  - "4차 해소 근거: phase 선택 로딩·grading binding 영수증, 결과 artifact evidence와 threshold 상태기계, 구조 signature 생성기, AST import closure, paired baseline 선행 gate 및 reviewer 재현 회귀로 추적합니다."
+  - "4차 자체 점검: caller가 준 MetricValues를 삭제하고 같은 111개 case의 raw correctness·품질·latency·usage를 baseline/grading bytes에 결속해 11개 metric을 코드로 다시 계산하며 결측 원천은 evidence 생성을 차단합니다."
 holdout_a_exposure: ENFORCE_SINGLE

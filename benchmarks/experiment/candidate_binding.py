@@ -25,7 +25,13 @@ from heymoa.application.policies.classification import ClassificationPolicy
 from heymoa.infrastructure.agent.live.model_io.output import build_output_schema
 from heymoa.infrastructure.policies.loading import Policies
 
-__all__ = ["candidate_case_ids", "output_schema_of", "problems_of", "runtime_binding_of"]
+__all__ = [
+    "candidate_case_ids",
+    "candidate_run_binding",
+    "output_schema_of",
+    "problems_of",
+    "runtime_binding_of",
+]
 
 
 def _sha(value: object) -> str:
@@ -107,6 +113,37 @@ def candidate_case_ids(
     return tuple(case.case_id for case in phase_cases(partition, experiment.phase))
 
 
+def candidate_run_binding(
+    experiment: Experiment,
+    bundle: CandidateBundle,
+    bundle_root: Path,
+    settings: BenchmarkSettings,
+) -> dict[str, object]:
+    """실행·채점이 다시 대조할 phase별 승인값을 manifest에 싣습니다."""
+    selected = phase_cases(
+        load_partition(bundle_root / bundle.dataset.partition_artifact), experiment.phase
+    )
+    evaluation = bundle.evaluation
+    return {
+        "bundle_hash": _bundle_hash(bundle),
+        "comparison_identity": evaluation.comparison_identity,
+        "phase": experiment.phase.value if experiment.phase is not None else "",
+        "runtime_binding_sha256": bundle.runtime_binding.sha256,
+        "case_ids": [case.case_id for case in selected],
+        "expectation_sha256": {case.case_id: case.expectation_sha256 for case in selected},
+        "rubric": evaluation.rubric,
+        "rubric_sha256": evaluation.rubric_sha256,
+        "judge": evaluation.judge,
+        "judge_settings_sha256": evaluation.judge_settings_sha256,
+    }
+
+
+def _bundle_hash(bundle: CandidateBundle) -> str:
+    from benchmarks.experiment.candidate_bundle import bundle_hash
+
+    return bundle_hash(bundle)
+
+
 def problems_of(
     experiment: Experiment,
     bundle: CandidateBundle,
@@ -131,6 +168,17 @@ def problems_of(
         problems.append(f"candidate runtime binding을 계산하지 못했습니다: {error}")
     else:
         problems.extend(_runtime_problems(bundle.runtime_binding, actual))
+    rubric = Path(__file__).parents[1] / "grading" / "rubrics" / f"{bundle.evaluation.rubric}.yaml"
+    if (
+        not rubric.is_file()
+        or hashlib.sha256(rubric.read_bytes()).hexdigest() != bundle.evaluation.rubric_sha256
+    ):
+        problems.append("candidate grading rubric bytes가 승인 binding과 다릅니다")
+    if (
+        settings.judge.model != bundle.evaluation.judge
+        or _sha(settings.judge.model_dump(mode="json")) != bundle.evaluation.judge_settings_sha256
+    ):
+        problems.append("candidate judge model·settings가 승인 binding과 다릅니다")
     if experiment.experimental_lane in bundle.retrieval.required_lanes:
         problems.append("live retrieval lane을 실행할 실제 index-backed adapter와 증거가 없습니다")
     return tuple(problems)
@@ -178,20 +226,23 @@ def _dataset_problems(
             )
         if row.get("normalized_template_sha256") != case.normalized_template_sha256:
             problems.append(f"{case.case_id}의 normalized template가 다릅니다")
-        expectation_path = (
-            datasets / "samples" / experiment.dataset / "expect" / f"{case.case_id}.json"
-        )
-        if (
-            row.get("expectation_sha256") != case.expectation_sha256
-            or not expectation_path.is_file()
-            or hashlib.sha256(expectation_path.read_bytes()).hexdigest() != case.expectation_sha256
-        ):
+        if row.get("expectation_sha256") != case.expectation_sha256:
             problems.append(f"{case.case_id}의 expectation 정답·forbid가 동결값과 다릅니다")
     if len(partition.groups["holdout_a"]) != power.holdout_a_cases:
         problems.append("holdout A 표본 수가 power plan과 다릅니다")
     if len(partition.groups["holdout_b"]) != power.holdout_b_cases:
         problems.append("holdout B 표본 수가 power plan과 다릅니다")
     selected = tuple(case.case_id for case in phase_cases(partition, experiment.phase))
+    selected_cases = {case.case_id: case for case in phase_cases(partition, experiment.phase)}
+    expectation_root = datasets / "samples" / experiment.dataset / "expect"
+    for case_id in selected:
+        path = expectation_root / f"{case_id}.json"
+        if (
+            not path.is_file()
+            or hashlib.sha256(path.read_bytes()).hexdigest()
+            != selected_cases[case_id].expectation_sha256
+        ):
+            problems.append(f"{case_id}의 expectation 정답·forbid가 동결값과 다릅니다")
     if missing := sorted(set(selected) - rows.keys()):
         problems.append(f"candidate partition case가 index에 없습니다: {', '.join(missing)}")
     if experiment.max_cases != len(selected):

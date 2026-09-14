@@ -4,7 +4,7 @@
     "decision",
     "update",
     "negated-proposal",
-    "multi-batch"
+    "single-batch"
   ],
   "events": [
     {
@@ -26,11 +26,15 @@
       "proposal_id": "0000000000031"
     },
     {
-      "at_sequence": 13,
+      "at_sequence": 6,
       "citations": [
         {
-          "role": "CONDITIONS",
-          "sequence": 13
+          "role": "SUPPORTS",
+          "sequence": 6
+        },
+        {
+          "role": "REFUTES",
+          "sequence": 6
         },
         {
           "role": "REFERENCES",
@@ -46,7 +50,7 @@
       "must_not_mention": [
         "10월 8일"
       ],
-      "operation": "AMEND",
+      "operation": "CORRECT",
       "proposal_id": "0000000000031"
     }
   ],
@@ -70,7 +74,7 @@
     {
       "from_sequence": 1,
       "rule": "주변 안건을 명제로 만들거나 대상·수치·상태를 다른 명제에 옮기지 않습니다.",
-      "to_sequence": 13
+      "to_sequence": 6
     }
   ],
   "session_id": "syn-power-031",

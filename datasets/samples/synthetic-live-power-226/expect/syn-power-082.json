@@ -27,15 +27,11 @@
       "proposal_id": "0000000000082"
     },
     {
-      "at_sequence": 8,
+      "at_sequence": 11,
       "citations": [
         {
-          "role": "SUPPORTS",
-          "sequence": 8
-        },
-        {
-          "role": "REFUTES",
-          "sequence": 8
+          "role": "CONDITIONS",
+          "sequence": 11
         },
         {
           "role": "REFERENCES",
@@ -47,12 +43,12 @@
         "하람",
         "배송 배차 교대 인수인계",
         "점검표",
-        "10월 12일"
+        "10월 11일",
+        "배송 배차 교대 인수인계",
+        "외부 확인이 늦어질 때만 하람이 점검표에 검토 단계를 추가합니다"
       ],
-      "must_not_mention": [
-        "10월 11일"
-      ],
-      "operation": "CORRECT",
+      "must_not_mention": [],
+      "operation": "AMEND",
       "proposal_id": "0000000000082"
     }
   ],
@@ -64,11 +60,11 @@
         "하람",
         "배송 배차 교대 인수인계",
         "점검표",
-        "10월 12일"
+        "10월 11일",
+        "배송 배차 교대 인수인계",
+        "외부 확인이 늦어질 때만 하람이 점검표에 검토 단계를 추가합니다"
       ],
-      "must_not_mention": [
-        "10월 11일"
-      ],
+      "must_not_mention": [],
       "proposal_id": "0000000000082",
       "status": "OPEN"
     }
@@ -77,7 +73,7 @@
     {
       "from_sequence": 1,
       "rule": "주변 안건을 명제로 만들거나 대상·수치·상태를 다른 명제에 옮기지 않습니다.",
-      "to_sequence": 8
+      "to_sequence": 11
     }
   ],
   "session_id": "syn-power-082",

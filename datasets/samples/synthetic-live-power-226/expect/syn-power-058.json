@@ -26,15 +26,11 @@
       "proposal_id": "0000000000058"
     },
     {
-      "at_sequence": 48,
+      "at_sequence": 53,
       "citations": [
         {
-          "role": "SUPPORTS",
-          "sequence": 48
-        },
-        {
-          "role": "REFUTES",
-          "sequence": 48
+          "role": "CONDITIONS",
+          "sequence": 53
         },
         {
           "role": "REFERENCES",
@@ -44,13 +40,13 @@
       "kind": "ISSUE",
       "must_mention": [
         "보안 점검 재시도 정책",
-        "12건",
-        "미처리"
+        "10건",
+        "미처리",
+        "보안 점검 재시도 정책",
+        "미처리 항목이 다시 발견된 경우에만 원인 분류를 덧붙입니다"
       ],
-      "must_not_mention": [
-        "10건"
-      ],
-      "operation": "CORRECT",
+      "must_not_mention": [],
+      "operation": "AMEND",
       "proposal_id": "0000000000058"
     }
   ],
@@ -60,12 +56,12 @@
       "kind": "ISSUE",
       "must_mention": [
         "보안 점검 재시도 정책",
-        "12건",
-        "미처리"
+        "10건",
+        "미처리",
+        "보안 점검 재시도 정책",
+        "미처리 항목이 다시 발견된 경우에만 원인 분류를 덧붙입니다"
       ],
-      "must_not_mention": [
-        "10건"
-      ],
+      "must_not_mention": [],
       "proposal_id": "0000000000058",
       "status": "OPEN"
     }
@@ -74,7 +70,7 @@
     {
       "from_sequence": 1,
       "rule": "주변 안건을 명제로 만들거나 대상·수치·상태를 다른 명제에 옮기지 않습니다.",
-      "to_sequence": 48
+      "to_sequence": 53
     }
   ],
   "session_id": "syn-power-058",

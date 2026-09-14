@@ -1,12 +1,16 @@
 """후보의 차단·시작·종료를 한 파일에 남기는 실행 원장입니다."""
 
 import fcntl
+import hashlib
 import json
 import os
 from dataclasses import asdict, dataclass, replace
 from enum import StrEnum
 from pathlib import Path
-from typing import TextIO
+from typing import TYPE_CHECKING, TextIO
+
+if TYPE_CHECKING:
+    from benchmarks.experiment.candidate_evaluation import EvaluationBinding
 
 __all__ = ["AlreadyConsumedError", "ExecutionEntry", "ExecutionLedger", "ExecutionStatus"]
 
@@ -40,6 +44,7 @@ class ExecutionEntry:
     run: str = ""
     comparison_identity: str = ""
     evidence_sha256: str = ""
+    evidence_path: str = ""
 
 
 @dataclass(frozen=True, slots=True)
@@ -58,7 +63,14 @@ class ExecutionLedger:
             fcntl.flock(handle, fcntl.LOCK_EX)
             self._write(handle, entry)
 
-    def decide_holdout_a(self, entry: ExecutionEntry) -> None:
+    def decide_holdout_a(
+        self,
+        entry: ExecutionEntry,
+        *,
+        results: Path,
+        evaluation: "EvaluationBinding",
+        case_ids: tuple[str, ...],
+    ) -> None:
         """완결된 A 결과에 한 번만 채택 또는 재설계 판정을 붙입니다."""
         allowed = {
             ExecutionStatus.PROVISIONAL_ADOPT.value,
@@ -67,8 +79,29 @@ class ExecutionLedger:
         if entry.phase != "holdout_a" or entry.holdout != "a" or entry.status not in allowed:
             raise ValueError("holdout A 판정 entry가 아닙니다")
         hashes = (entry.evidence_sha256, entry.comparison_identity)
-        if not entry.run or any(len(value) != 64 or set(value) - _HEX for value in hashes):
+        if (
+            not entry.run
+            or not entry.evidence_path
+            or any(len(value) != 64 or set(value) - _HEX for value in hashes)
+        ):
             raise ValueError("holdout A 판정에는 run·comparison identity·evidence SHA가 필요합니다")
+        from benchmarks.experiment.candidate_evidence import decision_for, validate_evidence
+
+        evidence_path = (results / entry.evidence_path).resolve()
+        if not evidence_path.is_relative_to(results.resolve()) or not evidence_path.is_file():
+            raise ValueError("holdout A evidence는 허용된 results 디렉터리의 JSON이어야 합니다")
+        if hashlib.sha256(evidence_path.read_bytes()).hexdigest() != entry.evidence_sha256:
+            raise ValueError("holdout A evidence 파일 SHA가 원장 entry와 다릅니다")
+        evidence = validate_evidence(
+            evidence_path,
+            results=results,
+            bundle_hash=entry.bundle_hash,
+            run=entry.run,
+            case_ids=case_ids,
+            evaluation=evaluation,
+        )
+        if entry.status != decision_for(evidence, evaluation):
+            raise ValueError("holdout A 판정 status가 11개 threshold 결과와 다릅니다")
         self.path.parent.mkdir(parents=True, exist_ok=True)
         with self.path.open("a+", encoding="utf-8") as handle:
             fcntl.flock(handle, fcntl.LOCK_EX)
@@ -83,7 +116,9 @@ class ExecutionLedger:
                 and previous.phase == "holdout_a"
             ]
             if not any(
-                previous.status == ExecutionStatus.FINISHED.value and not previous.reason
+                previous.status == ExecutionStatus.FINISHED.value
+                and not previous.reason
+                and previous.run == entry.run
                 for previous in matching
             ):
                 raise ValueError("완결된 holdout A 결과가 없어 판정할 수 없습니다")

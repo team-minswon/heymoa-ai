@@ -7,1812 +7,2038 @@ template_key: normalized_template_sha256
 groups:
   smoke:
   - case_id: syn-power-001
-    expectation_sha256: 83f9e64171e35f700a66ece08781981f50505c1a17ac638317a8317e12ed8a77
-    normalized_template_sha256: 21f9211d8a01abcd1e1ad72b3500b5ec79a53e614ef8a672afec24f049b42f84
+    expectation_sha256: 89384eb5be493fb1f689085e3a02d00524115b9c4e63f7e8b6d3c7565a064aec
+    normalized_template_sha256: 308f357a7ce80d5ec819ea93cfe323df79d1f457afcca0ad94f495ab899c7a31
     primary_kind: DECISION
     primary_operation: CREATE
-    scenario_family: create-decision-negated-proposal-결제-승인-야간-처리
+    semantic_operation: CREATE
+    scenario_family: decision-create-negated-proposal-compact
     source_meeting_id: synthetic-meeting-001
     source_project_id: synthetic-project-001
   - case_id: syn-power-002
-    expectation_sha256: 3ee8272b0d0c1ab64f595d7dd3524b190c7584dadbcae333cb3a7add02f064ba
-    normalized_template_sha256: fa39c869dadfebb04c252c5f43a0c6db0365e25f23c12274b52daf24ef87c77d
+    expectation_sha256: dd0bf745d5d7cc9c6ace470b31399e269aa910aac325a43c7d6b798b3442f253
+    normalized_template_sha256: 7bdf5bad6c0fde8261c0fe4cd81638004f8b993240dacbcac140a04d62fa89f3
     primary_kind: ACTION_ITEM
     primary_operation: CREATE
-    scenario_family: create-action_item-multiple-candidates-배송-배차-야간-처리
+    semantic_operation: CREATE
+    scenario_family: action_item-create-multiple-candidates-compact
     source_meeting_id: synthetic-meeting-002
     source_project_id: synthetic-project-002
   - case_id: syn-power-003
-    expectation_sha256: 49c1f9a1b8eee0722a3b6fd685c26dcfbc8dd5faa444ffcb496981834446aa15
-    normalized_template_sha256: c0aae1ee88fa7f7cf897421c36c0f93447cf91546058dcbeae2db181e78b65cc
+    expectation_sha256: 851a487ab4acc5d346854f6a667e049b0f96ab25d79bbad0ab1c0400dc2cc1ca
+    normalized_template_sha256: 7fd90721b2a0e6b79d8c9540743c6c8e2cbc86fbadd719436cfa632db08f2d1d
     primary_kind: ISSUE
     primary_operation: CREATE
-    scenario_family: create-issue-cross-batch-reference-고객-상담-야간-처리
+    semantic_operation: CREATE
+    scenario_family: issue-create-cross-batch-reference-compact
     source_meeting_id: synthetic-meeting-003
     source_project_id: synthetic-project-003
   - case_id: syn-power-004
-    expectation_sha256: 567004fffd83f692ac015d86a7a4545b2649b0ac88fc51a833376e19d5c335db
-    normalized_template_sha256: dd47374cada51dd55d4dcee3ebc6c11e197c89cfd4155a9cad8470836ed293cd
+    expectation_sha256: 91bfd2627463f09e88fa5375f4497d56a262cad3efbfb991e57ed95ea54e1dd1
+    normalized_template_sha256: 218d02e05529c7666f5c88b7c361a845d4430c2c971fb52abd6b2a49057eaa28
     primary_kind: STATUS_REPORT
     primary_operation: CREATE
-    scenario_family: create-status_report-late-correction-재고-보충-야간-처리
+    semantic_operation: CREATE
+    scenario_family: status_report-create-late-correction-compact
     source_meeting_id: synthetic-meeting-004
     source_project_id: synthetic-project-004
   holdout_a:
   - case_id: syn-power-005
-    expectation_sha256: a89a4a2699bfc4df613d14f53d65f5b923ec1be98d79325b593d90a92ff4eefa
-    normalized_template_sha256: d551ede6a783dcb1d7adccbd708a3e154328cd525959eb0fa83f8c032662e4a7
+    expectation_sha256: 480a67153460adebc30585f557373e8df371c1c4c4762b47e0602c34379bd3d9
+    normalized_template_sha256: b34baf1d3d08842557ef63c8a397702b968469c9f3f27eace1afe54aa109f6bf
     primary_kind: INSIGHT
     primary_operation: CREATE
-    scenario_family: create-insight-elliptical-subject-계정-복구-야간-처리
+    semantic_operation: CREATE
+    scenario_family: insight-create-elliptical-subject-compact
     source_meeting_id: synthetic-meeting-005
     source_project_id: synthetic-project-005
   - case_id: syn-power-006
-    expectation_sha256: 2009e3d6de2dc0dde4d575f0843f61ab700d8e4ec70f47d421ebd37b9ad6fb98
-    normalized_template_sha256: b382f07787d9cb88fa9e854a3e754371e5d923fa2218a2775656e0c2c54c5527
+    expectation_sha256: 48db342143d0734dfd72a6a18b94ad1de3fc89e3b6001cf134778434728b136a
+    normalized_template_sha256: e66452a154761a811473dbc7093f817ac9af2051214176407b54447eebc5d620
     primary_kind: DECISION
     primary_operation: UPDATE
-    scenario_family: update-decision-speakerless-turn-검색-색인-야간-처리
+    semantic_operation: AMEND
+    scenario_family: decision-amend-speakerless-turn-compact
     source_meeting_id: synthetic-meeting-006
     source_project_id: synthetic-project-006
   - case_id: syn-power-007
-    expectation_sha256: e9e2d896a90df592a4a3c2fe508f94e18b511f9583e59110952de7c2992976a1
-    normalized_template_sha256: f4d997ba6aaf3e1955ea3fb46e07110e1aab04577ddff37c9f53ee0e0c203c42
+    expectation_sha256: 2fbfa25b4c6702f8d9408349b8a1d9875fcdd25890fcb06856804514ac1b4967
+    normalized_template_sha256: 6e3f4e2c63b7305c444da28ae1dbe4366d3dbed14e20202d45bb0ca30c7cee55
     primary_kind: ACTION_ITEM
     primary_operation: UPDATE
-    scenario_family: update-action_item-mixed-register-정산-검수-야간-처리
+    semantic_operation: CORRECT
+    scenario_family: action_item-correct-mixed-register-compact
     source_meeting_id: synthetic-meeting-007
     source_project_id: synthetic-project-007
   - case_id: syn-power-008
-    expectation_sha256: eb2377db16cb84ed3b965371d188e0976b0899288d31a212e5b3c9ed333ecd3e
-    normalized_template_sha256: 364f60b65a9ea4a30d65bd02dff05e094f96fdd736c9a88e0de20811f104a39e
+    expectation_sha256: c0f14c44381e63d1b4b19242e56bcd14923baba56cb418a7c42cf56f6efb3bc1
+    normalized_template_sha256: 469a6ebba021bcb06961b2bb1f5eb3a5006f0919fcf23acdeb2fd3119b499849
     primary_kind: ISSUE
     primary_operation: UPDATE
-    scenario_family: update-issue-numeric-boundary-알림-발송-야간-처리
+    semantic_operation: AMEND
+    scenario_family: issue-amend-numeric-boundary-compact
     source_meeting_id: synthetic-meeting-008
     source_project_id: synthetic-project-008
   - case_id: syn-power-009
-    expectation_sha256: df183862b6ab12e7c286bcc4f76a4f67b494239be260c3c1b9cec18a40f3b88f
-    normalized_template_sha256: d898b1cbc69335a5ba57ba36f71f7d1711f7bf1506df5b11c637169fb81ce991
+    expectation_sha256: 9066e3c27a8a7791ebfc1ccd64dd9dd3b47de82000b42ef26fcfe6cd82acd44f
+    normalized_template_sha256: 7a3997f992ad7ca8dd977e8f98b3c517763e88f51eb50d55dbb4f3dcd9aad1c2
     primary_kind: STATUS_REPORT
     primary_operation: UPDATE
-    scenario_family: update-status_report-long-context-예약-변경-야간-처리
+    semantic_operation: CORRECT
+    scenario_family: status_report-correct-long-context-compact
     source_meeting_id: synthetic-meeting-009
     source_project_id: synthetic-project-009
   - case_id: syn-power-010
-    expectation_sha256: c40c271fd3797ea9784442a1808e884bd1fa1d9625cc7527305175232f897364
-    normalized_template_sha256: 592c54379f1263ab64b28df4c6bc9588541f296b9458e324d95256333c6573d2
+    expectation_sha256: 56705bcfb75add2207475b0b6f95646b7276e3c9586ad93a0aec39099fdd4377
+    normalized_template_sha256: ea75496b1cee41db8b600b20708f09b9b3f80f980201f0b65c2059a1cded35bd
     primary_kind: INSIGHT
     primary_operation: UPDATE
-    scenario_family: update-insight-nearby-conflict-보안-점검-야간-처리
+    semantic_operation: AMEND
+    scenario_family: insight-amend-nearby-conflict-compact
     source_meeting_id: synthetic-meeting-010
     source_project_id: synthetic-project-010
   - case_id: syn-power-011
-    expectation_sha256: 139aa2b0eb70b4ca36c248cfbaa49a39276b8407e9e29be3fa8d042b71285b54
-    normalized_template_sha256: 90765d1727fcb5b33f7f2dc0bc692e8967fe9ab2d5f6923abb5e16138aa95aa4
+    expectation_sha256: cf44e01d7eedc11b7d3710d60e585e5bc3e5157d85fe6c83b430763e3786395e
+    normalized_template_sha256: 71fdfc62928012ba8edc95f229040faef9426fb39488e92d7529953685bda3f8
     primary_kind: DECISION
     primary_operation: RETRACT
-    scenario_family: retract-decision-negated-proposal-문서-이관-야간-처리
+    semantic_operation: RETRACT
+    scenario_family: decision-retract-negated-proposal-compact
     source_meeting_id: synthetic-meeting-011
     source_project_id: synthetic-project-011
   - case_id: syn-power-012
-    expectation_sha256: d1d5584778bd0dfff35dfd49bad3afe0f5f69412ca84df714954e6dd9a33da19
-    normalized_template_sha256: 37fde9e92f7d74cb9cb1adeb0a0553098e6a09dca71acb72ec761b75fa1fc25b
+    expectation_sha256: 31a2d32cd85a3bd681d57c098e3dc0f5bfd0d952581e7d2a740ff065a6d724af
+    normalized_template_sha256: d6a457f9142307c95b83f0124be54c3a7e6faaae98e5bb0fafabdb0b49940ccd
     primary_kind: ACTION_ITEM
     primary_operation: RETRACT
-    scenario_family: retract-action_item-multiple-candidates-품질-감사-야간-처리
+    semantic_operation: RETRACT
+    scenario_family: action_item-retract-multiple-candidates-compact
     source_meeting_id: synthetic-meeting-012
     source_project_id: synthetic-project-012
   - case_id: syn-power-013
-    expectation_sha256: 49b992abd9a544130f15ca1021b7a3a03e96e96cf0bc15929437897f5b30b339
-    normalized_template_sha256: 21d6b99363515c00bf3b0ceeae48a11f1e5d13d90018eec48c6728ba8b02dc84
+    expectation_sha256: e4f1e30099f08e0c84284918e10c4e3020628b147948d8667e7dbe3ca2ac16ee
+    normalized_template_sha256: c3c42f1cd2c410e5d97acffad58400f81af2930bcb441f0d82c4c0e3c603589c
     primary_kind: ISSUE
     primary_operation: RETRACT
-    scenario_family: retract-issue-cross-batch-reference-장애-대응-야간-처리
+    semantic_operation: RETRACT
+    scenario_family: issue-retract-cross-batch-reference-compact
     source_meeting_id: synthetic-meeting-013
     source_project_id: synthetic-project-013
   - case_id: syn-power-014
-    expectation_sha256: 1f2795f558f09dcce294ba81e4f9b261209a59b91fe0518f19bf5e158e1fc25b
-    normalized_template_sha256: b8db43b6b3b549817d1db99a0ab5211e4e9e1b10aeb41e853b26555fd551a14a
+    expectation_sha256: 8d29896d2868f64d7b02fcf835f4798b52c7b49938380f01e34075414fe4e82e
+    normalized_template_sha256: 5e47a84876e1a515b7ebe1c75085860d052d7e5bbf5dcb43ee05ba0d9dc3d386
     primary_kind: STATUS_REPORT
     primary_operation: RETRACT
-    scenario_family: retract-status_report-late-correction-교육-운영-야간-처리
+    semantic_operation: RETRACT
+    scenario_family: status_report-retract-late-correction-compact
     source_meeting_id: synthetic-meeting-014
     source_project_id: synthetic-project-014
   - case_id: syn-power-015
-    expectation_sha256: 43b94a6f9e142c619e5c5ef6c4551e81588930dd74a25c2838b3cfcfa7d78c0a
-    normalized_template_sha256: 1cb0c8a744b535aef4c420236369a7a585c95f01e5c11b398d76e1232d990f85
+    expectation_sha256: 012354b0c745e4705a9b34168ee5b2d60d50cf08015aeb367ddefabbc54eaba9
+    normalized_template_sha256: 848efa77e3c18606a78fee063691299c701a241a53f615f68a3c5d3bc5b4a7e2
     primary_kind: INSIGHT
     primary_operation: RETRACT
-    scenario_family: retract-insight-elliptical-subject-계약-갱신-야간-처리
+    semantic_operation: RETRACT
+    scenario_family: insight-retract-elliptical-subject-compact
     source_meeting_id: synthetic-meeting-015
     source_project_id: synthetic-project-015
   - case_id: syn-power-016
     expectation_sha256: e2d7889a39542ff3ec30d32505d5e64ebe427b8b25aae483bd809ba7d6e85f52
-    normalized_template_sha256: fdd4961dd7329070d167d945d20c236f400afa9a25e0871f1d4b91ebf4b68c3f
+    normalized_template_sha256: e26cd6c0ee45811af5d36526ae9ca8e93b432c28007e3ad1b1a703410cdf232b
     primary_kind: DECISION
     primary_operation: REAFFIRM
-    scenario_family: reaffirm-decision-speakerless-turn-실험-분석-야간-처리
+    semantic_operation: REAFFIRM
+    scenario_family: decision-reaffirm-speakerless-turn-compact
     source_meeting_id: synthetic-meeting-016
     source_project_id: synthetic-project-016
   - case_id: syn-power-017
-    expectation_sha256: 1bd2d1e0b808a3a041d8674bc78d1a125544b8a02050316c22856981cfb73532
-    normalized_template_sha256: 55132c1fbaacfac70c28ebf28c95770fd52b2f029660b623573704170d06ae76
+    expectation_sha256: 8cc0a7d500eb4deea73839f7dab788027fa8bf3f607e50d0baee9954f9d94c82
+    normalized_template_sha256: 20231453432375b843e37fd53e245b78e2f7370356e3794d4d639458706855e8
     primary_kind: ACTION_ITEM
     primary_operation: REAFFIRM
-    scenario_family: reaffirm-action_item-mixed-register-결제-승인-우선순위-규칙
+    semantic_operation: REAFFIRM
+    scenario_family: action_item-reaffirm-mixed-register-compact
     source_meeting_id: synthetic-meeting-017
     source_project_id: synthetic-project-017
   - case_id: syn-power-018
-    expectation_sha256: 73ea9f68861542740cd9b91ea7c3a07c62ce641e4eeb1278b425b8bcf86cdcf5
-    normalized_template_sha256: 1388d6d9bf65f90299dbcd880ea89179808658c1b14d6c46661422d5c8394933
+    expectation_sha256: ca7bd0c7f2f9d7790711cd4a863dcefaec76b5781024aba505fa3494871e61be
+    normalized_template_sha256: 4b3878a58b5cfc7c51cc92c29153d21608399214541543229854d45bda8d25d2
     primary_kind: ISSUE
     primary_operation: REAFFIRM
-    scenario_family: reaffirm-issue-numeric-boundary-배송-배차-우선순위-규칙
+    semantic_operation: REAFFIRM
+    scenario_family: issue-reaffirm-numeric-boundary-compact
     source_meeting_id: synthetic-meeting-018
     source_project_id: synthetic-project-018
   - case_id: syn-power-019
-    expectation_sha256: bd51476db74a0b49e3cbe2c424d7f0a58a8f80da3aa029baa96fb5dfe255bfff
-    normalized_template_sha256: df0f827303351902bc08f1b76ad142b7c79a11e565c7e873d3d4a5aa44782200
+    expectation_sha256: 6682cd9ed309635a7f83f2f462cb5602fde261e452bac7c8f78ab52dc21c536d
+    normalized_template_sha256: 468e0b28b0313844653011345de2c672e1b102b87eaac2d639a070022c8df863
     primary_kind: STATUS_REPORT
     primary_operation: REAFFIRM
-    scenario_family: reaffirm-status_report-long-context-고객-상담-우선순위-규칙
+    semantic_operation: REAFFIRM
+    scenario_family: status_report-reaffirm-long-context-compact
     source_meeting_id: synthetic-meeting-019
     source_project_id: synthetic-project-019
   - case_id: syn-power-020
-    expectation_sha256: 96a3b34c9d1337ce24553fbe682dad9fc4b7617bfa19dd4b5c3f9fe0ede31b93
-    normalized_template_sha256: 738871d17ecc28057c51a4b7f161fc1f8abcb8badddcf0cca978061aeaf17000
+    expectation_sha256: 25be81b123b6deb42182355c745004f474477d42dc45cde71e60c8f3844b63dd
+    normalized_template_sha256: 06b6e4f7fa16fcbddfb3a8e56e3ee4afc7743735dd401fc4f22f2617772131e7
     primary_kind: INSIGHT
     primary_operation: REAFFIRM
-    scenario_family: reaffirm-insight-nearby-conflict-재고-보충-우선순위-규칙
+    semantic_operation: REAFFIRM
+    scenario_family: insight-reaffirm-nearby-conflict-compact
     source_meeting_id: synthetic-meeting-020
     source_project_id: synthetic-project-020
   - case_id: syn-power-021
-    expectation_sha256: 616dcee81b903121b162203328de43f29787122e21b75770f8c0e80daf6d2086
-    normalized_template_sha256: c2d0a75e5510b967f1d32864e5815bafe1e52bdfc7b70020d798d4a025c572e0
+    expectation_sha256: c477b28e9796c1fee242c0928e2ac7cf0ebb66dbf788369c547c9b88b64c6560
+    normalized_template_sha256: 47e3f66c67cfa8c091cb3b58b535de9eb6200b5c022e0261798a098e922d87b4
     primary_kind: DECISION
     primary_operation: RESOLVE
-    scenario_family: resolve-decision-negated-proposal-계정-복구-우선순위-규칙
+    semantic_operation: RESOLVE
+    scenario_family: decision-resolve-negated-proposal-compact
     source_meeting_id: synthetic-meeting-021
     source_project_id: synthetic-project-021
   - case_id: syn-power-022
-    expectation_sha256: ad768982e8884627ae47a6f67af022bafcf5dbd9bcb036542051f2d82899b88a
-    normalized_template_sha256: 97dad40329327a3bc0959685dba74589e0b64246ab4eaf7705b01b2de553a121
+    expectation_sha256: 82e3ed05dfe109e8965bfe00fd7b0d087cd586c2331a8f03ff10aab4fb078004
+    normalized_template_sha256: a38097070b3d321a9268378348d954102cc9e46df7610ffa5064049be04fe1bc
     primary_kind: ACTION_ITEM
     primary_operation: RESOLVE
-    scenario_family: resolve-action_item-multiple-candidates-검색-색인-우선순위-규칙
+    semantic_operation: RESOLVE
+    scenario_family: action_item-resolve-multiple-candidates-compact
     source_meeting_id: synthetic-meeting-022
     source_project_id: synthetic-project-022
   - case_id: syn-power-023
-    expectation_sha256: 4c8e552deab39feb7def92abed14e6943950ed0194414a325edd1d4785f2ab5d
-    normalized_template_sha256: 9c46e53f9ebfdb78f141ab9cad28c6f72f94125249436ff3101dc4a33d874283
+    expectation_sha256: 740ec75e458f9a8fd281d5aad5a230cefcd316e71bc53aa628a0a5899290d5e4
+    normalized_template_sha256: 04c5da9df0189808eb4e654bbdaea892fe1e10b335a30119d585bd754ed833e9
     primary_kind: ISSUE
     primary_operation: RESOLVE
-    scenario_family: resolve-issue-cross-batch-reference-정산-검수-우선순위-규칙
+    semantic_operation: RESOLVE
+    scenario_family: issue-resolve-cross-batch-reference-compact
     source_meeting_id: synthetic-meeting-023
     source_project_id: synthetic-project-023
   - case_id: syn-power-024
     expectation_sha256: b47c769e242dc1844b48b26eac02ff21b7ced54ec2a3eb62fdf1d41d2c1444e1
-    normalized_template_sha256: 8b6d483b28a681cd933f805aca5cd977e33d1bb04fd5273e341b59b319485621
+    normalized_template_sha256: 0162f8afd4b2590fa352c75ee46908ec17183ad57e6d12c37783a2ecdf98cc67
     primary_kind: STATUS_REPORT
     primary_operation: RESOLVE
-    scenario_family: resolve-status_report-late-correction-알림-발송-우선순위-규칙
+    semantic_operation: RESOLVE
+    scenario_family: status_report-resolve-late-correction-compact
     source_meeting_id: synthetic-meeting-024
     source_project_id: synthetic-project-024
   - case_id: syn-power-025
-    expectation_sha256: a4e401faff2a22f840db669e4c27b3b524868411a076d25781437fa55f88ae0c
-    normalized_template_sha256: 84ddb5b29e4f23b62b9e87027801dbb4bb517a260d063f126e3e1285d70748b5
+    expectation_sha256: d5d4eccd882fb22962d36921972e171c40725e0a2edda56b639c5b4d0eca6774
+    normalized_template_sha256: 398487db37cb977dc43006d9588bb602a5200b20684ddf694c928dc82d603b0e
     primary_kind: INSIGHT
     primary_operation: RESOLVE
-    scenario_family: resolve-insight-elliptical-subject-예약-변경-우선순위-규칙
+    semantic_operation: RESOLVE
+    scenario_family: insight-resolve-elliptical-subject-compact
     source_meeting_id: synthetic-meeting-025
     source_project_id: synthetic-project-025
   - case_id: syn-power-026
-    expectation_sha256: 794ee32f9096296c6d74dc38d39b999067e85d215de5198bb401b23849b28109
-    normalized_template_sha256: 5eed3e71e29e692dafeab5c699a2c23ed0494ba7547abb21583e3ba4d86dc15c
+    expectation_sha256: 6cd7790ee701b2797832c4e49c157da77db174f537767103d7e6e48559df38ad
+    normalized_template_sha256: 9a6ad3f1392df662e257eaec9e1a4bc3ecec21b6eb172e11987d4a95a31c5750
     primary_kind: DECISION
     primary_operation: CREATE
-    scenario_family: create-decision-speakerless-turn-보안-점검-우선순위-규칙
+    semantic_operation: CREATE
+    scenario_family: decision-create-speakerless-turn-compact
     source_meeting_id: synthetic-meeting-026
     source_project_id: synthetic-project-026
   - case_id: syn-power-027
-    expectation_sha256: cac42ab4e6a1765c410ff669a97c46300f45e6cf541f20892bcd300ec077e5eb
-    normalized_template_sha256: 2a55a62561d4bce0f0f0574e7f760abce077b57f25d6e53f6ab5e102d3036fe8
+    expectation_sha256: 3d8f077e87187f4bcea7175593e8f0d4e484840780b5becedbb6924c097fc6be
+    normalized_template_sha256: 3a3898c6d15993671995c6ff8b3df81e7fc250dec5055359b1f11cb8bfd03e02
     primary_kind: ACTION_ITEM
     primary_operation: CREATE
-    scenario_family: create-action_item-mixed-register-문서-이관-우선순위-규칙
+    semantic_operation: CREATE
+    scenario_family: action_item-create-mixed-register-compact
     source_meeting_id: synthetic-meeting-027
     source_project_id: synthetic-project-027
   - case_id: syn-power-028
-    expectation_sha256: 1b02dc32e67437db4a2d67540a4a462ed0e137c15965641c804a6b082b19cdaa
-    normalized_template_sha256: d351653490f4c6f46ffdcc0ca0af01b9d69fc53aa9bc55133665f5e57c351b85
+    expectation_sha256: 37f958d2dff9654252e6b2d2a09d1bcdc27f18bdedb68150f53151ed142ccd81
+    normalized_template_sha256: 2d80ca8676341391df2d8709b50ac8c7db1ae960bee101b086396c17647abe22
     primary_kind: ISSUE
     primary_operation: CREATE
-    scenario_family: create-issue-numeric-boundary-품질-감사-우선순위-규칙
+    semantic_operation: CREATE
+    scenario_family: issue-create-numeric-boundary-compact
     source_meeting_id: synthetic-meeting-028
     source_project_id: synthetic-project-028
   - case_id: syn-power-029
-    expectation_sha256: 9fb1fd2fe5a6c96f830a9ce284a45868e067efd379d40fed3cdfbb43c8fd5b79
-    normalized_template_sha256: 58749b532402141b86a0af057b13087058b24e0ee0b2978f7dc6dde581b9bef7
+    expectation_sha256: 1dee2b8ab3714930ff88aa51b61f6a45b8d7952ba5feca60ca72ccab3c349c62
+    normalized_template_sha256: 2fead6077224397b7fdaecc440298b65ca4e338368ad4953134f6cb4327d96ba
     primary_kind: STATUS_REPORT
     primary_operation: CREATE
-    scenario_family: create-status_report-long-context-장애-대응-우선순위-규칙
+    semantic_operation: CREATE
+    scenario_family: status_report-create-long-context-compact
     source_meeting_id: synthetic-meeting-029
     source_project_id: synthetic-project-029
   - case_id: syn-power-030
-    expectation_sha256: 3b2a483f5514c3d5bc427609d4e5839a4bdd071d1958c2b9052bd9690ea91a18
-    normalized_template_sha256: d97678b2b8f518f2abda37a104d64a0b6cce0576ebd3007e7d6e4a0e8bc75239
+    expectation_sha256: 23b7b5180a9d50bfc0803ebddad3bf2baccc71d4b4dccb41006eba7f3e43664f
+    normalized_template_sha256: 304171ad1493862f34a845904aa8a95fb39f650d07938e0ac21b2d92d2db8008
     primary_kind: INSIGHT
     primary_operation: CREATE
-    scenario_family: create-insight-nearby-conflict-교육-운영-우선순위-규칙
+    semantic_operation: CREATE
+    scenario_family: insight-create-nearby-conflict-compact
     source_meeting_id: synthetic-meeting-030
     source_project_id: synthetic-project-030
   - case_id: syn-power-031
-    expectation_sha256: 198be0a85f54f0f1dddcb91359a0975b27beee73447ce4c9645688e5fd8180a1
-    normalized_template_sha256: 702795a138419659c2fae787c4b790c5ef9ce4714bcef5316ace1f2abb9e7c0e
+    expectation_sha256: 8363763cecffaccd73541be61b7bb39fc57e6c7712508d0bee6e5055b59af98f
+    normalized_template_sha256: 02e1b5c287ff9aa035417c1a8e3a689b5a00f632540ae73d541849042f736b01
     primary_kind: DECISION
     primary_operation: UPDATE
-    scenario_family: update-decision-negated-proposal-계약-갱신-우선순위-규칙
+    semantic_operation: CORRECT
+    scenario_family: decision-correct-negated-proposal-compact
     source_meeting_id: synthetic-meeting-031
     source_project_id: synthetic-project-031
   - case_id: syn-power-032
-    expectation_sha256: 91f2cbdda273b9d3c3718b74be3e310e32d14939ccf1c18cb1e2aaf72a0c584c
-    normalized_template_sha256: 0ef07983f00a41b7326a5cb29757e5f4c7e1f7983988891fdf8845170e1db633
+    expectation_sha256: f36dbe3a3630337a384c69d5851c223b8fa264a39412c533fe97158b3a8ad1fe
+    normalized_template_sha256: 69ffd1a360e15beaa6199d77914a33cce1a31ffedfbcc0116afbc289355c51a6
     primary_kind: ACTION_ITEM
     primary_operation: UPDATE
-    scenario_family: update-action_item-multiple-candidates-실험-분석-우선순위-규칙
+    semantic_operation: AMEND
+    scenario_family: action_item-amend-multiple-candidates-compact
     source_meeting_id: synthetic-meeting-032
     source_project_id: synthetic-project-032
   - case_id: syn-power-033
-    expectation_sha256: e2b6e62bba2ec31cf2bd329cd384bde7366e9d42a03059cf46f479eb7ca4f054
-    normalized_template_sha256: e8fde7113e6a8acec5637d2960fa3d741c55f3fa821f93d70386f9675189cf59
+    expectation_sha256: 9b3ef19e7240a0a8c77463db0fbdec27f1dc4051bc8f9b2b2bf8828f28c75a45
+    normalized_template_sha256: 341e15aebaee49c83655491b4bc8e8024af6e947ea29ea5eb5dbda893d6eeafb
     primary_kind: ISSUE
     primary_operation: UPDATE
-    scenario_family: update-issue-cross-batch-reference-결제-승인-검토-절차
+    semantic_operation: CORRECT
+    scenario_family: issue-correct-cross-batch-reference-compact
     source_meeting_id: synthetic-meeting-033
     source_project_id: synthetic-project-033
   - case_id: syn-power-034
-    expectation_sha256: fe02012e19a40350d6fcabd82f0c90261bef4a71880c2b7a3859952c2aadc4e9
-    normalized_template_sha256: 3495358d64bbddad6a89f8af2dd933b153ad006850590663e71be1c092af481d
+    expectation_sha256: 5c334718e9cc7faa048e423de53fe10bb11743532e90d9ae6f08b6618f50dc61
+    normalized_template_sha256: 7ee0ac49052e42aa345cddc87d635f2435156420cd5501e12304555f67134550
     primary_kind: STATUS_REPORT
     primary_operation: UPDATE
-    scenario_family: update-status_report-late-correction-배송-배차-검토-절차
+    semantic_operation: AMEND
+    scenario_family: status_report-amend-late-correction-compact
     source_meeting_id: synthetic-meeting-034
     source_project_id: synthetic-project-034
   - case_id: syn-power-035
-    expectation_sha256: 6dc43badb98fe12a886b1810d92397be7140b7df7470abad6714d1c313d86659
-    normalized_template_sha256: 3a5f1984e17fd0c8df99a7b594c93c85523f2f108b999e52f924b63eabcce728
+    expectation_sha256: 9e54d0387565d8d28e86bcd5a938e64db9e67703930b8a18f2d1b832b5faaf10
+    normalized_template_sha256: 9802ebbc2085fb26a003e7c580165d9a6cf531aa85c4fbd6c2c26fa206717003
     primary_kind: INSIGHT
     primary_operation: UPDATE
-    scenario_family: update-insight-elliptical-subject-고객-상담-검토-절차
+    semantic_operation: CORRECT
+    scenario_family: insight-correct-elliptical-subject-compact
     source_meeting_id: synthetic-meeting-035
     source_project_id: synthetic-project-035
   - case_id: syn-power-036
-    expectation_sha256: d310687a0b9019b29f35a6d2d9bd91bf6048267e93b9c00aa08cf5139aeb4152
-    normalized_template_sha256: 19fea7cd5dc8f930ba960d5309162dc0f0270a6e971310e65aa02f357dc24eac
+    expectation_sha256: e19ac814a27f30f9c639392f99769e9eaef46c264f7b588fb158d786a51667b8
+    normalized_template_sha256: feb8f8c99279301b13036947a090bc48c9a75807b48351c5817c35929fe74c26
     primary_kind: DECISION
     primary_operation: RETRACT
-    scenario_family: retract-decision-speakerless-turn-재고-보충-검토-절차
+    semantic_operation: RETRACT
+    scenario_family: decision-retract-speakerless-turn-compact
     source_meeting_id: synthetic-meeting-036
     source_project_id: synthetic-project-036
   - case_id: syn-power-037
-    expectation_sha256: 8f24a22f2149a95ce0e60c817daaddb4ef0df770e3ea1a142176d176df1d3a1e
-    normalized_template_sha256: b27d071dd163d9c13fbcb0e94b75f416d5d67d0a1adf3600597405fa53bb53cb
+    expectation_sha256: 7c0a75a98c686f075703b874235ebd0467380fe4e711f45fc0eed833345e796e
+    normalized_template_sha256: d114b7a469b062bfd4fd660eb54dc285d58fb3998de0a001e86263c0367d4678
     primary_kind: ACTION_ITEM
     primary_operation: RETRACT
-    scenario_family: retract-action_item-mixed-register-계정-복구-검토-절차
+    semantic_operation: RETRACT
+    scenario_family: action_item-retract-mixed-register-compact
     source_meeting_id: synthetic-meeting-037
     source_project_id: synthetic-project-037
   - case_id: syn-power-038
-    expectation_sha256: 4fdf9f3e3d105b4eb5203cb81ea7db23f3f48c490101abcd0bfe36d4ac155df6
-    normalized_template_sha256: 65b4039ce6b8ec1d4197a07b8d26648c1f4ba42185818438fb7254a2bc1847f4
+    expectation_sha256: 15368f904754949931ceb77d9855103fc2c3d1965072551b32af777eb6b7d0d7
+    normalized_template_sha256: 640667e87d85494edc09b66a89281706e8ce0381f9e1a487ef5b2ec06b1ca395
     primary_kind: ISSUE
     primary_operation: RETRACT
-    scenario_family: retract-issue-numeric-boundary-검색-색인-검토-절차
+    semantic_operation: RETRACT
+    scenario_family: issue-retract-numeric-boundary-compact
     source_meeting_id: synthetic-meeting-038
     source_project_id: synthetic-project-038
   - case_id: syn-power-039
-    expectation_sha256: e9610d4571d712e0531b1b4a3997ebd76ceb17ebd0e13ba5253dc5f4581e83d9
-    normalized_template_sha256: 1bc22d5df0e3a4daccec707d38e4cb4196f23f536d102d445f72195132ffebf6
+    expectation_sha256: d83fc957b4bd1da4cc6ed6b302dd3641c647e537f25729a766e901d8cb0ccef4
+    normalized_template_sha256: 9a342a0b192be68fbf5b819bf459e5b5ed0235cdc898a3fc3580e9bb40ecd6c3
     primary_kind: STATUS_REPORT
     primary_operation: RETRACT
-    scenario_family: retract-status_report-long-context-정산-검수-검토-절차
+    semantic_operation: RETRACT
+    scenario_family: status_report-retract-long-context-compact
     source_meeting_id: synthetic-meeting-039
     source_project_id: synthetic-project-039
   - case_id: syn-power-040
     expectation_sha256: f7c2b5ccc25209bc6fece169849d642e806d7c9b19182b66e57176740b012b17
-    normalized_template_sha256: 773a87fab5d5daed46ee2c71fc62f5abaee0235b31e465fc30a3c26714b0da87
+    normalized_template_sha256: 358185edff6bb81d7c321440f5c7a8ac97be5a63d0ad61cf286a408b078ddf42
     primary_kind: INSIGHT
     primary_operation: RETRACT
-    scenario_family: retract-insight-nearby-conflict-알림-발송-검토-절차
+    semantic_operation: RETRACT
+    scenario_family: insight-retract-nearby-conflict-compact
     source_meeting_id: synthetic-meeting-040
     source_project_id: synthetic-project-040
   - case_id: syn-power-041
-    expectation_sha256: 8b256c13fb33691a9774e981c5e940d0edd027b28aee99bbd5c8b64e55f541f1
-    normalized_template_sha256: 5e8932d294eb555903e1470945e5b9d81dbaac27f8e1ce80f756e5c0c7478a38
+    expectation_sha256: 6920bc72c8f08481aebfd648be8ffd1dc146f1f3b4df95c4c8f537eeb8bf1229
+    normalized_template_sha256: 667c17930eb5a8b28b5fd4650db60d300f8ad409e99b4f9ed0754c4380a37660
     primary_kind: DECISION
     primary_operation: REAFFIRM
-    scenario_family: reaffirm-decision-negated-proposal-예약-변경-검토-절차
+    semantic_operation: REAFFIRM
+    scenario_family: decision-reaffirm-negated-proposal-compact
     source_meeting_id: synthetic-meeting-041
     source_project_id: synthetic-project-041
   - case_id: syn-power-042
-    expectation_sha256: c5b674466ffd4854502372f5f92a155e20331ded66fabfed85eb372494ea82f1
-    normalized_template_sha256: 0f9ee67f79820b27fc14377f50af9343a91f582fbfefcb4013853bd36a576b42
+    expectation_sha256: dbf2dd6531bc47877dd94f544ed3eb6063f866fd40a2891a100b1e7b4f503b42
+    normalized_template_sha256: 23dde98dae240d84fad91a878d9c131cf2222e0076e1b5f67da83f993f5b0135
     primary_kind: ACTION_ITEM
     primary_operation: REAFFIRM
-    scenario_family: reaffirm-action_item-multiple-candidates-보안-점검-검토-절차
+    semantic_operation: REAFFIRM
+    scenario_family: action_item-reaffirm-multiple-candidates-compact
     source_meeting_id: synthetic-meeting-042
     source_project_id: synthetic-project-042
   - case_id: syn-power-043
-    expectation_sha256: 565fc98aed8a41d81402b3c3aad5e1a06de4198fb09392945da8be472d75642b
-    normalized_template_sha256: 172cc5da3e80c5abd7927a3e3bcfefcfdc9e8b09475bfe3c6ccfed69d29e6392
+    expectation_sha256: 85f9fc9faafa2f3e4fc5967f30eae1dacc3a9ea30923cae0370dfef1da137882
+    normalized_template_sha256: 138c31ceab59edff3c865791e6c1001871d6b082d3630601cf26a786f19a54da
     primary_kind: ISSUE
     primary_operation: REAFFIRM
-    scenario_family: reaffirm-issue-cross-batch-reference-문서-이관-검토-절차
+    semantic_operation: REAFFIRM
+    scenario_family: issue-reaffirm-cross-batch-reference-compact
     source_meeting_id: synthetic-meeting-043
     source_project_id: synthetic-project-043
   - case_id: syn-power-044
-    expectation_sha256: 0c410c0899e3619ac920266d28f0552128b8081ba4f01e4483a4daf0c40e62bf
-    normalized_template_sha256: 471ceef6ae3b643b89c5d86097717e16d83c21850e5998c00ab73aeae0ce7827
+    expectation_sha256: 39cd1da9289ae2d8f40df01b8f056596b777b48f17c99f7716e34afa4e6d551b
+    normalized_template_sha256: f34259228e85469020c1623111b488715ce93caaf2ce97cdd45ad46985160cbc
     primary_kind: STATUS_REPORT
     primary_operation: REAFFIRM
-    scenario_family: reaffirm-status_report-late-correction-품질-감사-검토-절차
+    semantic_operation: REAFFIRM
+    scenario_family: status_report-reaffirm-late-correction-compact
     source_meeting_id: synthetic-meeting-044
     source_project_id: synthetic-project-044
   - case_id: syn-power-045
-    expectation_sha256: ca235d53d514c76fbc86e53ae2727b54a94d37c545ab22ae03939bd97126c3b9
-    normalized_template_sha256: 3a4d47223ac26cf060b1a72319859917ece6fa79b8ea70a62373b9cd00b38933
+    expectation_sha256: 8b2fa2b6233c42f7a1d92a354a7f6267acf13200f655c712b24ea4d8b638b5d4
+    normalized_template_sha256: ae1d94197c3548bdca1a9fb3fa56f630afe93c45c1307a155d1ab9ba1b54b71a
     primary_kind: INSIGHT
     primary_operation: REAFFIRM
-    scenario_family: reaffirm-insight-elliptical-subject-장애-대응-검토-절차
+    semantic_operation: REAFFIRM
+    scenario_family: insight-reaffirm-elliptical-subject-compact
     source_meeting_id: synthetic-meeting-045
     source_project_id: synthetic-project-045
   - case_id: syn-power-046
-    expectation_sha256: c1939ce7ea7641f76b9443ad1d29c1ed7832671d54c8e947b091e584189e7c11
-    normalized_template_sha256: d938862794a89f18432931b928b45dfd48947d9afccfdcb03bb4d9e3b12b3e8b
+    expectation_sha256: c14df45adc4ffe2b447a32508eb78ec7ee187aeb2149aff3d8d577d958d9566f
+    normalized_template_sha256: 21aaf211306d6f705803ced74a7f78d20e67dd8d4f941dd1403fdec36eb86e54
     primary_kind: DECISION
     primary_operation: RESOLVE
-    scenario_family: resolve-decision-speakerless-turn-교육-운영-검토-절차
+    semantic_operation: RESOLVE
+    scenario_family: decision-resolve-speakerless-turn-compact
     source_meeting_id: synthetic-meeting-046
     source_project_id: synthetic-project-046
   - case_id: syn-power-047
-    expectation_sha256: 46d484ce0a1b15a04ff16affb974e3c9111853f25eda456373d83bd6eaad657a
-    normalized_template_sha256: b3d81932f006150a0411b730c2b1e780a0eb55fe8e946107dfc54529cb295222
+    expectation_sha256: 486da6ed7b35b9be83874cfe57ad6cd59d87716afaaeafa5407c1fecdc3c529a
+    normalized_template_sha256: 86f60ac83dd6008a60091d9f9543840b19b632572c9f04ab4a470c55a04a2f5e
     primary_kind: ACTION_ITEM
     primary_operation: RESOLVE
-    scenario_family: resolve-action_item-mixed-register-계약-갱신-검토-절차
+    semantic_operation: RESOLVE
+    scenario_family: action_item-resolve-mixed-register-compact
     source_meeting_id: synthetic-meeting-047
     source_project_id: synthetic-project-047
   - case_id: syn-power-048
     expectation_sha256: 99da0ac0c08199111c65c29fb594946f23582ea983d7522c8fb9a9cdb5fcf4d2
-    normalized_template_sha256: a45fcf39fd41aef54f034d9b7bb14b4725ef94fb499249d532fe19832426690e
+    normalized_template_sha256: e0825c8cac1b3bf373343d6d6ea3bc8d7ae73ecb628d213fc3b12c2e39536f08
     primary_kind: ISSUE
     primary_operation: RESOLVE
-    scenario_family: resolve-issue-numeric-boundary-실험-분석-검토-절차
+    semantic_operation: RESOLVE
+    scenario_family: issue-resolve-numeric-boundary-compact
     source_meeting_id: synthetic-meeting-048
     source_project_id: synthetic-project-048
   - case_id: syn-power-049
-    expectation_sha256: ab8b92066f5d94f85b67e423ea3dc7d90aba00d634b4a989d37d3dd72b112d66
-    normalized_template_sha256: fdc5139483915ecb557f9e3caf9bf34e6d344aeacc7c39d434ae31ec62b1f72b
+    expectation_sha256: 8e25c8fd77a24506e0fe2a34cac19263c66ad306579645781530de0aab9ce3e9
+    normalized_template_sha256: 9050c31afb961239b73fa6b5dfac5a7478584739446e72fcb77277a206204042
     primary_kind: STATUS_REPORT
     primary_operation: RESOLVE
-    scenario_family: resolve-status_report-long-context-결제-승인-재시도-정책
+    semantic_operation: RESOLVE
+    scenario_family: status_report-resolve-long-context-compact
     source_meeting_id: synthetic-meeting-049
     source_project_id: synthetic-project-049
   - case_id: syn-power-050
-    expectation_sha256: b950f40c3254d4067b9289f66bbf68f0f32d0ca05685249774f9901c4b87e5b1
-    normalized_template_sha256: 4f8a69611be3639b5436a066dc22a08f4f14a563e8a4954c03beba174bf84bc8
+    expectation_sha256: c0bd366d33c8bfaec2581602184298e3d7bc1fff80daab56cd8575949edde356
+    normalized_template_sha256: 6119319fdf90ae6d37e01e26fd133aeb6620a4c940521c7cc2ab55952aea9ae1
     primary_kind: INSIGHT
     primary_operation: RESOLVE
-    scenario_family: resolve-insight-nearby-conflict-배송-배차-재시도-정책
+    semantic_operation: RESOLVE
+    scenario_family: insight-resolve-nearby-conflict-compact
     source_meeting_id: synthetic-meeting-050
     source_project_id: synthetic-project-050
   - case_id: syn-power-051
-    expectation_sha256: a8555bd8de5efa104dea6c20d312f4e8b18c51f111d3ef650e087e09c6d79d86
-    normalized_template_sha256: 6a944500678cd7bf2185cb5177fa744f5b8a0e6dc13e3db50ca013f95e609e2d
+    expectation_sha256: eaebc7485076cc71c2a0983e4c86a58c68e65dbd9f4f8cda9ff6bb90d9e7531e
+    normalized_template_sha256: 2cc41b9046ec120ed72a6db549522910644cce0f7f48f3cc6e281ec194631643
     primary_kind: DECISION
     primary_operation: CREATE
-    scenario_family: create-decision-negated-proposal-고객-상담-재시도-정책
+    semantic_operation: CREATE
+    scenario_family: decision-create-negated-proposal-split
     source_meeting_id: synthetic-meeting-051
     source_project_id: synthetic-project-051
   - case_id: syn-power-052
-    expectation_sha256: e431e2574bbe14a111f4ee42125fbc912f8ecace680283dc2e68bdc1f596a753
-    normalized_template_sha256: 827d3a36bc14ec118f9d009cacdcc40fa9283e313ea329a64a021a0296bf6644
+    expectation_sha256: 78a8169668ff65544cbc75a832d615e3311106021fce3a21454bab28ebb2e181
+    normalized_template_sha256: 70c3499846c577176b567144f265673abfe1650a2643e50557015b20183af63a
     primary_kind: ACTION_ITEM
     primary_operation: CREATE
-    scenario_family: create-action_item-multiple-candidates-재고-보충-재시도-정책
+    semantic_operation: CREATE
+    scenario_family: action_item-create-multiple-candidates-split
     source_meeting_id: synthetic-meeting-052
     source_project_id: synthetic-project-052
   - case_id: syn-power-053
     expectation_sha256: 5ff2c7d372ceea2ace75aab65b44c68d74497e6fe1d507e0c2949bb55702b6a2
-    normalized_template_sha256: c66bdc08d6f141ee77aeb06e81e2f9a1b412e4f56e382efda0995137485a35ee
+    normalized_template_sha256: 7108a13a2ce04df725e5d59e6b4af68a350c8e125ef875773d512492fddb41e4
     primary_kind: ISSUE
     primary_operation: CREATE
-    scenario_family: create-issue-cross-batch-reference-계정-복구-재시도-정책
+    semantic_operation: CREATE
+    scenario_family: issue-create-cross-batch-reference-split
     source_meeting_id: synthetic-meeting-053
     source_project_id: synthetic-project-053
   - case_id: syn-power-054
-    expectation_sha256: 17911855de49004c2ea42b76f86b18ef8e0b1ef48198e60d31ee6561e43f333a
-    normalized_template_sha256: c236e6447a12952e76c9cd0245fefc0fddc8371cb3a58be3a7554ff24cc69653
+    expectation_sha256: e6805d92b3f9cc8a323a71347414d92454f9b5b3fdb783ea82eca7e3ac002aa6
+    normalized_template_sha256: 5fa69387d6f47b1b8c1f1e97847e8d8a7a26de2461c7788085f08501a46356f3
     primary_kind: STATUS_REPORT
     primary_operation: CREATE
-    scenario_family: create-status_report-late-correction-검색-색인-재시도-정책
+    semantic_operation: CREATE
+    scenario_family: status_report-create-late-correction-split
     source_meeting_id: synthetic-meeting-054
     source_project_id: synthetic-project-054
   - case_id: syn-power-055
-    expectation_sha256: 2db2cd32bddad5e183bea7a6fce16be7f2a7d103808174f4315d1ef57d56a339
-    normalized_template_sha256: b399b105450a250f044ca4a03dcb5e350c9fb444048b45e038cd0b7cf8d6a408
+    expectation_sha256: ecbd03a664473dc48e2597d6d98280b666a7554cbf37bcd0c2032273c28d221f
+    normalized_template_sha256: 62a28df17fc599a7f4845cdeaf72e23c65d15d96e91346423fea057b33b2fee9
     primary_kind: INSIGHT
     primary_operation: CREATE
-    scenario_family: create-insight-elliptical-subject-정산-검수-재시도-정책
+    semantic_operation: CREATE
+    scenario_family: insight-create-elliptical-subject-split
     source_meeting_id: synthetic-meeting-055
     source_project_id: synthetic-project-055
   - case_id: syn-power-056
-    expectation_sha256: 58d574ce0dccd3befd4b9ef234806e370a0ce06b914e4157895deb613f6ef5a6
-    normalized_template_sha256: 1ec287a10de2f0743a84529a58304fcd3ffb222e9739cb9d7b236092765e09ef
+    expectation_sha256: 4802f2b63d2f00ad79c3a5ae9c2d2ee1d8ab6d6e3188ed2ff3cd00794cc53340
+    normalized_template_sha256: a1095a9dfc8375faf3be520bfa8a97df79a911cab6e343c5758172f069a2c8e3
     primary_kind: DECISION
     primary_operation: UPDATE
-    scenario_family: update-decision-speakerless-turn-알림-발송-재시도-정책
+    semantic_operation: AMEND
+    scenario_family: decision-amend-speakerless-turn-split
     source_meeting_id: synthetic-meeting-056
     source_project_id: synthetic-project-056
   - case_id: syn-power-057
-    expectation_sha256: 39e1866d30e8bedd249ca1d4e16f6449165f37eda162114d425f6766107cfc3e
-    normalized_template_sha256: e528067f77070bb00c1042fed7e84e2801f77ee17c314489226be4d73e30e137
+    expectation_sha256: 21e4dc0246ec47bdb8afbacfa3f8d9e1d601b9dde4c53cb6bd564b251d1617af
+    normalized_template_sha256: 737aa523dc7f0a21ef6d599d8ef0f303b01fae31beddeb0d3c25a23dc3bed734
     primary_kind: ACTION_ITEM
     primary_operation: UPDATE
-    scenario_family: update-action_item-mixed-register-예약-변경-재시도-정책
+    semantic_operation: CORRECT
+    scenario_family: action_item-correct-mixed-register-split
     source_meeting_id: synthetic-meeting-057
     source_project_id: synthetic-project-057
   - case_id: syn-power-058
-    expectation_sha256: 5b53f173fb66e72325bf674b509d51f236fa62066fdc066b050dde77a3e8ad8b
-    normalized_template_sha256: 35ff48e5a16e644c9f14352dcc81166c8439181ddd8a540051263082f581248f
+    expectation_sha256: e1ed1d039db12dad74006623addee1c637a1ed12136e92099a21c0b2ce0de589
+    normalized_template_sha256: 8f953b76b441f00d48a17fb519b3873d3ee3522fdbec93d2eb86a9e3a91adb15
     primary_kind: ISSUE
     primary_operation: UPDATE
-    scenario_family: update-issue-numeric-boundary-보안-점검-재시도-정책
+    semantic_operation: AMEND
+    scenario_family: issue-amend-numeric-boundary-split
     source_meeting_id: synthetic-meeting-058
     source_project_id: synthetic-project-058
   - case_id: syn-power-059
-    expectation_sha256: 395ae56da4f4f59ed0e8b8061aa5b37518f10a4b93f67d3b738f6633c0b0f6fc
-    normalized_template_sha256: 40b988e5d3edf850fdd0445db6b7e36afea58041a57bbb43c24ec736fd0fcb30
+    expectation_sha256: 183dc7c8e6d7778926809c9f6c2dab7dd4aff052b96ffe8c56f475c55b712a88
+    normalized_template_sha256: 5a346582f09f81cb4c10999d0067469c9f6700deaa63bf1fdb428e86f703cf95
     primary_kind: STATUS_REPORT
     primary_operation: UPDATE
-    scenario_family: update-status_report-long-context-문서-이관-재시도-정책
+    semantic_operation: CORRECT
+    scenario_family: status_report-correct-long-context-split
     source_meeting_id: synthetic-meeting-059
     source_project_id: synthetic-project-059
   - case_id: syn-power-060
-    expectation_sha256: 563a00a88e65febe704f38c9721d258d2d4690f7e4499208392d89d6de9451eb
-    normalized_template_sha256: ee2dc61e9ca19de75087e4b8faef0e046c0fc4a17b9e7c6cad70d6d867a24227
+    expectation_sha256: 9a2aae278e0b08aec746b4699d2f3d97a5c8f4ecb4eeb4860288f64d53654193
+    normalized_template_sha256: aaa71c7e2b0856a456231115b0bd6a93e8e2bc2412c0793f4c4288243958fa21
     primary_kind: INSIGHT
     primary_operation: UPDATE
-    scenario_family: update-insight-nearby-conflict-품질-감사-재시도-정책
+    semantic_operation: AMEND
+    scenario_family: insight-amend-nearby-conflict-split
     source_meeting_id: synthetic-meeting-060
     source_project_id: synthetic-project-060
   - case_id: syn-power-061
     expectation_sha256: c80cbe40c67c1b88f33609e1e3e25190bb2ef318b4ceae25536ef4154e0a3c16
-    normalized_template_sha256: 1a2482532c46c72f68b21cb21d944794980c7ff3fe120ca9e53757113b0e86a8
+    normalized_template_sha256: 44e68b56fc1f3479ff0b421c63e3efbf5ae52810ec63318e69df28d2e0f68252
     primary_kind: DECISION
     primary_operation: RETRACT
-    scenario_family: retract-decision-negated-proposal-장애-대응-재시도-정책
+    semantic_operation: RETRACT
+    scenario_family: decision-retract-negated-proposal-split
     source_meeting_id: synthetic-meeting-061
     source_project_id: synthetic-project-061
   - case_id: syn-power-062
-    expectation_sha256: e3d35e8f13330b09629ce259f57e129af2c182c845a6b793486247483a8aeee1
-    normalized_template_sha256: bbfcc99a32805455690e8fb302946664dfd8a65ec680f115acfe7833d52f9371
+    expectation_sha256: b3c806e6c24ce2b9dc0a9242ae61b43631aea3eb495edc381f9be296d2f246f4
+    normalized_template_sha256: 0614b32166606464d140350514043b0450ea1ae9e33d961c2bb8a88a094fcca6
     primary_kind: ACTION_ITEM
     primary_operation: RETRACT
-    scenario_family: retract-action_item-multiple-candidates-교육-운영-재시도-정책
+    semantic_operation: RETRACT
+    scenario_family: action_item-retract-multiple-candidates-split
     source_meeting_id: synthetic-meeting-062
     source_project_id: synthetic-project-062
   - case_id: syn-power-063
-    expectation_sha256: 3ade6eb2c05d097fee279c3e5f600074528873c22fe2d050ed2f3e0d61cbd074
-    normalized_template_sha256: 80793e6f37e551f86811f5448522305590e4dbe276f24822ee7b13159f178d0f
+    expectation_sha256: aabd90dfd1a892ec34a46eabac0cf013966f886fb0450c3b2af4bc87d49d2821
+    normalized_template_sha256: 6850586d391f1b3c41bf8694e850bd4772d614d569a5d6772ed5de40af40c987
     primary_kind: ISSUE
     primary_operation: RETRACT
-    scenario_family: retract-issue-cross-batch-reference-계약-갱신-재시도-정책
+    semantic_operation: RETRACT
+    scenario_family: issue-retract-cross-batch-reference-split
     source_meeting_id: synthetic-meeting-063
     source_project_id: synthetic-project-063
   - case_id: syn-power-064
-    expectation_sha256: 756dfef79fd147bc7363dfcd1def45abf6034b5610490f5bab973aaf014f8ba9
-    normalized_template_sha256: 84f5dcc5bb800918557958a1699aebde64f586abb0bae6fb36710326aa825d14
+    expectation_sha256: 287c48b237788442dbc60c1710cda5c9bee3d87371e23840dd1f00cc94c8aeea
+    normalized_template_sha256: 5fd071f98edf4738b2ee93b11fc5cca2461cdb0b324276fd3d184f65437f00ee
     primary_kind: STATUS_REPORT
     primary_operation: RETRACT
-    scenario_family: retract-status_report-late-correction-실험-분석-재시도-정책
+    semantic_operation: RETRACT
+    scenario_family: status_report-retract-late-correction-split
     source_meeting_id: synthetic-meeting-064
     source_project_id: synthetic-project-064
   - case_id: syn-power-065
-    expectation_sha256: 3dd28b4f009cae2e4ec0fa0702778c23ce7acd7dd03506cd534bb8dec81b8476
-    normalized_template_sha256: 06d8a7a48fa1cbd43e1ce5bf68983a2139a8ed974daae3fbee859edde51c3fc8
+    expectation_sha256: 556ee4ebf18be87d274c2012be74be89c89b99114eddf276a35ae310890ee0ef
+    normalized_template_sha256: e7d845ba28d5c909ceb0aaa7e724f67c58ed2bdfedaece3c839a61ce80fbe5ff
     primary_kind: INSIGHT
     primary_operation: RETRACT
-    scenario_family: retract-insight-elliptical-subject-결제-승인-완료-기준
+    semantic_operation: RETRACT
+    scenario_family: insight-retract-elliptical-subject-split
     source_meeting_id: synthetic-meeting-065
     source_project_id: synthetic-project-065
   - case_id: syn-power-066
-    expectation_sha256: f2c4df5683848b2d8a9264f497e2e84603df1a0f0c9d94f7fad8eb431420b9c2
-    normalized_template_sha256: fa4ea281ad905ae0a13cff3f80b020f858f3795357ae42216d35aaf1c1ee9a39
+    expectation_sha256: a16f649795dc431cebdbd46a22a7d591541cbbb50ad59107d25715310e68135f
+    normalized_template_sha256: bf6ffec64ddf17cd5194a35ab35bd7d335ee5bf2faf0ecff429f7263e7a38a2f
     primary_kind: DECISION
     primary_operation: REAFFIRM
-    scenario_family: reaffirm-decision-speakerless-turn-배송-배차-완료-기준
+    semantic_operation: REAFFIRM
+    scenario_family: decision-reaffirm-speakerless-turn-split
     source_meeting_id: synthetic-meeting-066
     source_project_id: synthetic-project-066
   - case_id: syn-power-067
-    expectation_sha256: fa7cbcf940363ec14945d9a1c0c21266a68f9d318ccf4470523f710126f5b7ca
-    normalized_template_sha256: ee5f8f16cd533c7594ff8cfbb6f9b05c438bb3af150206c27d56bdff378949de
+    expectation_sha256: e1d4dfcd3e28a1d5a2a1db6ec84a0bddc30a97fc48a158f66c584b07d60e0235
+    normalized_template_sha256: c64a27234f0ed61ad03ebb8eb6cf25f5a5194ffa032250d46cd435809ecf1199
     primary_kind: ACTION_ITEM
     primary_operation: REAFFIRM
-    scenario_family: reaffirm-action_item-mixed-register-고객-상담-완료-기준
+    semantic_operation: REAFFIRM
+    scenario_family: action_item-reaffirm-mixed-register-split
     source_meeting_id: synthetic-meeting-067
     source_project_id: synthetic-project-067
   - case_id: syn-power-068
-    expectation_sha256: a65413236644f3081f2e29a0286cb15bf4dabf5e1082820895ab5b4953cf0b2a
-    normalized_template_sha256: 254f8127f83b17a63eccafb01ccf19b8492f116cc6bb36c3f11ab7b1e8272406
+    expectation_sha256: bf4b8138ee05132c44989bf4521dcadaae31f1e3cf98daae1e29a96092a12da0
+    normalized_template_sha256: 31b44d499009a440a390d1a76b5c2376792ceee37c1a537d8fe1cc00fda227e0
     primary_kind: ISSUE
     primary_operation: REAFFIRM
-    scenario_family: reaffirm-issue-numeric-boundary-재고-보충-완료-기준
+    semantic_operation: REAFFIRM
+    scenario_family: issue-reaffirm-numeric-boundary-split
     source_meeting_id: synthetic-meeting-068
     source_project_id: synthetic-project-068
   - case_id: syn-power-069
-    expectation_sha256: d301ae7c3713afa2f573374303d0b57079e6dd3dfcb90463aa8d13f03947408b
-    normalized_template_sha256: 8f672d20842eadc5a9e23ea7c9d2dee20ed4a3b7652b158dfffee7a8d1466db8
+    expectation_sha256: acca422d303f7caf06d73d327b4784dcf4d49645c82128a3109b314e46df2b5f
+    normalized_template_sha256: 3e821f2d26f84a26c216152b69ca111f4e22a6aad2042c2aec2e8f4b5e8cc5e9
     primary_kind: STATUS_REPORT
     primary_operation: REAFFIRM
-    scenario_family: reaffirm-status_report-long-context-계정-복구-완료-기준
+    semantic_operation: REAFFIRM
+    scenario_family: status_report-reaffirm-long-context-split
     source_meeting_id: synthetic-meeting-069
     source_project_id: synthetic-project-069
   - case_id: syn-power-070
-    expectation_sha256: a9a9dc4e2c217e10c5f0458a9849488189a8392f9a6b50ce18cc2c3497a54cec
-    normalized_template_sha256: fcb1c8e0a790b671c98a7d666a5a809d0cd44cdd083802372d6475cf1c48a203
+    expectation_sha256: 5e82849a536335a2835088c02cbeeee14f89dde8c96b28a7d5293a9df494b737
+    normalized_template_sha256: 551d01ee9aa119e32c57171f228cd45b411f78c73abac25655b8593dfa6cae03
     primary_kind: INSIGHT
     primary_operation: REAFFIRM
-    scenario_family: reaffirm-insight-nearby-conflict-검색-색인-완료-기준
+    semantic_operation: REAFFIRM
+    scenario_family: insight-reaffirm-nearby-conflict-split
     source_meeting_id: synthetic-meeting-070
     source_project_id: synthetic-project-070
   - case_id: syn-power-071
-    expectation_sha256: 17d3172d85aa948b6a6219c475bae7a6bd726fe8c1a4ac4fce6fd3eedf980913
-    normalized_template_sha256: b96599f053c924d934efa68b01169e1db055bf43bca3bd4f955bca883bc6e1b4
+    expectation_sha256: ec28f22b1f2b54b3918f7e3f969f669088db181515466e01980d640fcb241eeb
+    normalized_template_sha256: c9cd0ce600b8e73d61c090f687e6df2ae88403cbc040defc868b29cfb5091ccf
     primary_kind: DECISION
     primary_operation: RESOLVE
-    scenario_family: resolve-decision-negated-proposal-정산-검수-완료-기준
+    semantic_operation: RESOLVE
+    scenario_family: decision-resolve-negated-proposal-split
     source_meeting_id: synthetic-meeting-071
     source_project_id: synthetic-project-071
   - case_id: syn-power-072
-    expectation_sha256: 8ac92a4f69eb5311e34e8bd621c47ce6cfe26d8b78b699a4c1611059f8b25744
-    normalized_template_sha256: 8e79f914ae03dc391ff3efe51ae3395d5b1b583fdae8421bf5055b6463529da3
+    expectation_sha256: a9a931481089040b226e98ea4310a630b0cd5d34e172e47c7014b7979e056f0a
+    normalized_template_sha256: bfc27ab972d574fcd5245febe220666953ae14cf7e21a86751550dcbf6b4fe25
     primary_kind: ACTION_ITEM
     primary_operation: RESOLVE
-    scenario_family: resolve-action_item-multiple-candidates-알림-발송-완료-기준
+    semantic_operation: RESOLVE
+    scenario_family: action_item-resolve-multiple-candidates-split
     source_meeting_id: synthetic-meeting-072
     source_project_id: synthetic-project-072
   - case_id: syn-power-073
-    expectation_sha256: e74efc3da339c2091089c251dc3d6bc37cba850acf6ec7a30300428573288b48
-    normalized_template_sha256: 27b7b290453ab281e29c4fddae53f6d2437b6725dacc6df199365a0f082701cb
+    expectation_sha256: 78c6c5fbc7ae7ba3ff62d2fbc0fb8728941478af8fbe85d4058a69ea51f61888
+    normalized_template_sha256: 60959807d0d4ecc2423633d12f03a9d2d09e0c1824375544a1153304ab47877d
     primary_kind: ISSUE
     primary_operation: RESOLVE
-    scenario_family: resolve-issue-cross-batch-reference-예약-변경-완료-기준
+    semantic_operation: RESOLVE
+    scenario_family: issue-resolve-cross-batch-reference-split
     source_meeting_id: synthetic-meeting-073
     source_project_id: synthetic-project-073
   - case_id: syn-power-074
-    expectation_sha256: 5c85e290901ea8584b43a77c8197437b01514d15b9dd031c0070e86b87609785
-    normalized_template_sha256: 175a70f3da3bf6c6eb7ea393bef250bca0c57163940b9114c23320feb2686fb2
+    expectation_sha256: d03de1a439e1552f646ff30cb0dc1affa17895476b9c303a3e6391ce46134b15
+    normalized_template_sha256: 93f6b8ecea7340bee510200f95fb282aa82d3fe9b4ef444308bd91f5d6c29fe7
     primary_kind: STATUS_REPORT
     primary_operation: RESOLVE
-    scenario_family: resolve-status_report-late-correction-보안-점검-완료-기준
+    semantic_operation: RESOLVE
+    scenario_family: status_report-resolve-late-correction-split
     source_meeting_id: synthetic-meeting-074
     source_project_id: synthetic-project-074
   - case_id: syn-power-075
-    expectation_sha256: b2f4d73227d55aa340cc6007eef2c7079fca57bb82eb8aef3e23b94c7e82ff92
-    normalized_template_sha256: 77590dd146fa70e04dc1cf2cd153cae942ab7dba5a3ce34847b943c2e683db5b
+    expectation_sha256: 022092fcaa05a6bd746312e39bb6be4fd8322ded6934d5624300ada66bae9806
+    normalized_template_sha256: 53b990290938701ab89948aaa7f89aa4fbfa681699346e2ac5199ff9c35a259f
     primary_kind: INSIGHT
     primary_operation: RESOLVE
-    scenario_family: resolve-insight-elliptical-subject-문서-이관-완료-기준
+    semantic_operation: RESOLVE
+    scenario_family: insight-resolve-elliptical-subject-split
     source_meeting_id: synthetic-meeting-075
     source_project_id: synthetic-project-075
   - case_id: syn-power-076
-    expectation_sha256: 893f1220e94ecff491d41bbe497b1a9731e720c173b630ee0fc6cce6a3a40f65
-    normalized_template_sha256: 3db264b68f35e2b517cc9eeba0370bbed9a2b2893a2b8a6061ec6003171da674
+    expectation_sha256: 43825270e775124953c1f2d66784edda3f5af0fed57367c82d0297d8525b3ff9
+    normalized_template_sha256: 845148b871beedfd2b89acf42f51d9f7818cc750af56df1c32188f8ab76f9c61
     primary_kind: DECISION
     primary_operation: CREATE
-    scenario_family: create-decision-speakerless-turn-품질-감사-완료-기준
+    semantic_operation: CREATE
+    scenario_family: decision-create-speakerless-turn-split
     source_meeting_id: synthetic-meeting-076
     source_project_id: synthetic-project-076
   - case_id: syn-power-077
     expectation_sha256: 5e12275b1a67756aa7fd53da95733f909a2a4d073639e4b61479c43c62a046fc
-    normalized_template_sha256: 651f705cdd4aec59c9fbdf4a1f5d1ca34197b6ce44ba35f5adf684d8dd5874b4
+    normalized_template_sha256: 2324cec9de75d8b88815d43b0435eb5fc093d2a782733f47b423bc5b509f2817
     primary_kind: ACTION_ITEM
     primary_operation: CREATE
-    scenario_family: create-action_item-mixed-register-장애-대응-완료-기준
+    semantic_operation: CREATE
+    scenario_family: action_item-create-mixed-register-split
     source_meeting_id: synthetic-meeting-077
     source_project_id: synthetic-project-077
   - case_id: syn-power-078
-    expectation_sha256: ff3da5bce7bdaa7ebfcc3f3b217b3c84a6691b9e8e9f1ce66a543394574fcf13
-    normalized_template_sha256: 6fc38df6c651188f1f491ebe8b17c53638dc799e4801457190687d7aa0b48243
+    expectation_sha256: 548bc5cd78f41961cb6ad84dec1d48c7910afb5706e13783721d60b22886d4d8
+    normalized_template_sha256: 912f6da14d8d3216c6b6c0c0a8b4c087444466fc0453aeed321f4ff25c1e9d9a
     primary_kind: ISSUE
     primary_operation: CREATE
-    scenario_family: create-issue-numeric-boundary-교육-운영-완료-기준
+    semantic_operation: CREATE
+    scenario_family: issue-create-numeric-boundary-split
     source_meeting_id: synthetic-meeting-078
     source_project_id: synthetic-project-078
   - case_id: syn-power-079
-    expectation_sha256: 548710166821fd48a1169b6327df33787f439a0da2bc938bf236086a8bbc703b
-    normalized_template_sha256: 92d3856ad1b74816376b109184a2908c7e18b5631337eda8bc0c6cc5e27651e2
+    expectation_sha256: ccb523233ba65b461289f28dc305c57cd6c018191155d99998f0a17b64487750
+    normalized_template_sha256: a977a4b3e254b69ffc4f8472bf9b2cea22d295b18122f7b9ec63759e12815768
     primary_kind: STATUS_REPORT
     primary_operation: CREATE
-    scenario_family: create-status_report-long-context-계약-갱신-완료-기준
+    semantic_operation: CREATE
+    scenario_family: status_report-create-long-context-split
     source_meeting_id: synthetic-meeting-079
     source_project_id: synthetic-project-079
   - case_id: syn-power-080
-    expectation_sha256: b825facf1ba47281d98d8631fa240040936e9c3049e6d7481a9d2800145cbe6f
-    normalized_template_sha256: c3d5e96e403013d5658fca2d422d5a6104b77f17fae370b26c536482ca9891ee
+    expectation_sha256: 15a0c9282b13bbd2dae1692f3fcacd979c734d1b79176fa7247432c5aaf9e01a
+    normalized_template_sha256: dfd0ea72938afb7605be61ff5c02202442f10a583377de1d28e9d3a74576e314
     primary_kind: INSIGHT
     primary_operation: CREATE
-    scenario_family: create-insight-nearby-conflict-실험-분석-완료-기준
+    semantic_operation: CREATE
+    scenario_family: insight-create-nearby-conflict-split
     source_meeting_id: synthetic-meeting-080
     source_project_id: synthetic-project-080
   - case_id: syn-power-081
-    expectation_sha256: 65c155077535e29d5678078701bdab10ee9bf013f326bb05e4f00d891e11fc5d
-    normalized_template_sha256: 8406f6756b81088d55036d044e4c218b47f7e8cb6e6e5ec53ee8fb7495235943
+    expectation_sha256: 86acade4fcb1bff341a217e8d03046c9697bbf16aec81bd143cfae836f81b75c
+    normalized_template_sha256: e5933331e6fea4cd13f600881042bcc44931356f6092c30190dfb6f93e2de0d4
     primary_kind: DECISION
     primary_operation: UPDATE
-    scenario_family: update-decision-negated-proposal-결제-승인-교대-인수인계
+    semantic_operation: CORRECT
+    scenario_family: decision-correct-negated-proposal-split
     source_meeting_id: synthetic-meeting-081
     source_project_id: synthetic-project-081
   - case_id: syn-power-082
-    expectation_sha256: 7e0ce8ff8e8850c2c482edd5ed8149a3db624a0fa048a672e6becf440920c1d7
-    normalized_template_sha256: 3289f5c171a9bafc9b87e40fcc8bb4aa0d924013adae8fdda2ce9dfd3d679312
+    expectation_sha256: ab93a1dbcab0125d33936676ca1ee68ab24f29e3ed7a979bc39ac6f5355a8673
+    normalized_template_sha256: 8e9ced2ac23f184e129218fbdbcc08cb5aa4eace720795ee46f4a6674cee5605
     primary_kind: ACTION_ITEM
     primary_operation: UPDATE
-    scenario_family: update-action_item-multiple-candidates-배송-배차-교대-인수인계
+    semantic_operation: AMEND
+    scenario_family: action_item-amend-multiple-candidates-split
     source_meeting_id: synthetic-meeting-082
     source_project_id: synthetic-project-082
   - case_id: syn-power-083
-    expectation_sha256: 5d147c0601e78cb0edfa6f10d01c9c2843d41288b8f3ac908a156b7868944749
-    normalized_template_sha256: dc5de22678c201ad9c7e2ce0b95b4a68b42912be497cc82e1f796a20f92de273
+    expectation_sha256: 1e2b05eae3d5114eea0787faf55c991c22708da24adf616ea48b2770271e97f3
+    normalized_template_sha256: c25a769bea20e735a9eea8b5d01090fcfdf5f91d32f56bd79fc387ad8c0bb8e8
     primary_kind: ISSUE
     primary_operation: UPDATE
-    scenario_family: update-issue-cross-batch-reference-고객-상담-교대-인수인계
+    semantic_operation: CORRECT
+    scenario_family: issue-correct-cross-batch-reference-split
     source_meeting_id: synthetic-meeting-083
     source_project_id: synthetic-project-083
   - case_id: syn-power-084
-    expectation_sha256: 27c69bb68973c68a39ea12feba401518720a5c6a613d580fec21d914e99def57
-    normalized_template_sha256: d454fe0f4688a204940f35da04fc62c29edd03f3ffa8ac69404aab83e733cba1
+    expectation_sha256: c43afc433b1d853085bd633dec9b5f58ceb44d1e013c1f635a414cd4235768f1
+    normalized_template_sha256: 9a9c84a6523f1fd9661f9a35bf95630b80c9c5b83612b84117027ad24b434738
     primary_kind: STATUS_REPORT
     primary_operation: UPDATE
-    scenario_family: update-status_report-late-correction-재고-보충-교대-인수인계
+    semantic_operation: AMEND
+    scenario_family: status_report-amend-late-correction-split
     source_meeting_id: synthetic-meeting-084
     source_project_id: synthetic-project-084
   - case_id: syn-power-085
-    expectation_sha256: ae8961bfc2c29c18d02d7c52084f19abaaf97a34eb1b3b8867fff3767f2c6785
-    normalized_template_sha256: ddd903344d29fd9ee98c3802cf60c41834d1c1ba1b97e5c3f16963fd0bab7027
+    expectation_sha256: cc1ae8e03b49962f9f9cc40887df542520e892ef92415dd7da00d239a4c41ce9
+    normalized_template_sha256: dc5b338544b592501221aed576d11cc2147288e1f39fe8c267ffa86c64b70674
     primary_kind: INSIGHT
     primary_operation: UPDATE
-    scenario_family: update-insight-elliptical-subject-계정-복구-교대-인수인계
+    semantic_operation: CORRECT
+    scenario_family: insight-correct-elliptical-subject-split
     source_meeting_id: synthetic-meeting-085
     source_project_id: synthetic-project-085
   - case_id: syn-power-086
-    expectation_sha256: 3b993704ec205c6e9642af7309b4eb1f88a990c2fc61695a6e28bdf6a4e764e9
-    normalized_template_sha256: 156cce25f06fcf7d1e29277c6c55bb5fa31e84a6b751ceee9c09007b5c4ee82c
+    expectation_sha256: 0975eb2336b0a67a22d9fb5e376a7d601727f714f4a014b4327ae70f30e7fa9a
+    normalized_template_sha256: c7e7c4038e47a5956a704f52ed4a5e676c4c41bbaeecd54da33b24b3f37de04d
     primary_kind: DECISION
     primary_operation: RETRACT
-    scenario_family: retract-decision-speakerless-turn-검색-색인-교대-인수인계
+    semantic_operation: RETRACT
+    scenario_family: decision-retract-speakerless-turn-split
     source_meeting_id: synthetic-meeting-086
     source_project_id: synthetic-project-086
   - case_id: syn-power-087
-    expectation_sha256: db006926964156e52c0dc673edaefb0cf5f41231211732b334d6b9ae63d0bc88
-    normalized_template_sha256: b52ceb2d790ae64440b120ca738a61aee7a6a89bc2079d2240e50a3b11072411
+    expectation_sha256: 37a70c42989c056be15f40217933d4d1ed5ce14253c2183523ca86d8e5d77e1c
+    normalized_template_sha256: 5bad5f4b96b2aff68091aa28e7000806bd869c7cec4ae7afacbdc620c3861588
     primary_kind: ACTION_ITEM
     primary_operation: RETRACT
-    scenario_family: retract-action_item-mixed-register-정산-검수-교대-인수인계
+    semantic_operation: RETRACT
+    scenario_family: action_item-retract-mixed-register-split
     source_meeting_id: synthetic-meeting-087
     source_project_id: synthetic-project-087
   - case_id: syn-power-088
-    expectation_sha256: 5669696c6e4325afb39856352fa3af592e28265b728fc4eb3e074d00824440fe
-    normalized_template_sha256: 7d17ee5ad38a0bf64c88de92338ed48e3efe736dc223ae4d93ce1a106b5db00f
+    expectation_sha256: 03b454659934ea4e124dc4b83049e9751018968e38526b4622b38410518ae3d1
+    normalized_template_sha256: 1d15b28280a9f25c0648f36da68df5aaa1800d4d45f2ec6df18d3cf3e1f99102
     primary_kind: ISSUE
     primary_operation: RETRACT
-    scenario_family: retract-issue-numeric-boundary-알림-발송-교대-인수인계
+    semantic_operation: RETRACT
+    scenario_family: issue-retract-numeric-boundary-split
     source_meeting_id: synthetic-meeting-088
     source_project_id: synthetic-project-088
   - case_id: syn-power-089
-    expectation_sha256: e399e9b655b4d750fec0221656734caa7db95507756cc07f5227573a97ab5be2
-    normalized_template_sha256: a47d85ce0499c5c238afd420a2ea825dd4bb0e63543362f1fa87899521694a39
+    expectation_sha256: 234d3a246a1f9784050a4a547bb3569a04a3135f0801bfa4762953c43121aea8
+    normalized_template_sha256: 4f9df57a43d99df214f9c4c2e2bc4cdbfc526efbff67d7087f65f7fc81be71d5
     primary_kind: STATUS_REPORT
     primary_operation: RETRACT
-    scenario_family: retract-status_report-long-context-예약-변경-교대-인수인계
+    semantic_operation: RETRACT
+    scenario_family: status_report-retract-long-context-split
     source_meeting_id: synthetic-meeting-089
     source_project_id: synthetic-project-089
   - case_id: syn-power-090
-    expectation_sha256: db99caab4cfba8bcdf5c47d18e4cb7841bc3f0e94ef329d7d5d6257376f439ae
-    normalized_template_sha256: 88e2373c931bcb8f267437070c7c996f860b8f1f0d1fcfd3554db6310ca3b81d
+    expectation_sha256: fe23f594ecefdd742e2e1b09645278f9c8e3ae8fc52a617f2043946c1c0e7fd0
+    normalized_template_sha256: d924a2bf7084d1306f8f8a9588a6b7d5f9c53ff3a9cae4b6de012afbef0c0f36
     primary_kind: INSIGHT
     primary_operation: RETRACT
-    scenario_family: retract-insight-nearby-conflict-보안-점검-교대-인수인계
+    semantic_operation: RETRACT
+    scenario_family: insight-retract-nearby-conflict-split
     source_meeting_id: synthetic-meeting-090
     source_project_id: synthetic-project-090
   - case_id: syn-power-091
-    expectation_sha256: 9fdcd6af55c5e2e2bcfcd837530d1b6931db0f1cbd9a84646c50bc2c56080892
-    normalized_template_sha256: 10a30226959a06e96a6b2943c0376ab267d6ed516d5bb43a02dee27942ea718e
+    expectation_sha256: e1f155de7e6cf722473287b94ca21fc82f7cb4e649a749bcf49a78b19bb9f3ae
+    normalized_template_sha256: 2eaa4513124c7405085329ced9ac4ec7e4d02d806df1906c0de7a6aacda09ff9
     primary_kind: DECISION
     primary_operation: REAFFIRM
-    scenario_family: reaffirm-decision-negated-proposal-문서-이관-교대-인수인계
+    semantic_operation: REAFFIRM
+    scenario_family: decision-reaffirm-negated-proposal-split
     source_meeting_id: synthetic-meeting-091
     source_project_id: synthetic-project-091
   - case_id: syn-power-092
-    expectation_sha256: f6a79a09de984a7132a46eb2051a1c1ab7642f62c17e6d11e6bb06c17369d2a8
-    normalized_template_sha256: 7916ff7e147fd147427ae012eada676de49ad5996a0bbe1c6f9e19e9337cb9bc
+    expectation_sha256: 1f3c18db8fff008b38575b3038b70a7ffdd578baad158dd01e2642cccf7cf7f8
+    normalized_template_sha256: b2ed6d00fd735411fcfa29a000dc18768d936af575c14147821414d344b40048
     primary_kind: ACTION_ITEM
     primary_operation: REAFFIRM
-    scenario_family: reaffirm-action_item-multiple-candidates-품질-감사-교대-인수인계
+    semantic_operation: REAFFIRM
+    scenario_family: action_item-reaffirm-multiple-candidates-split
     source_meeting_id: synthetic-meeting-092
     source_project_id: synthetic-project-092
   - case_id: syn-power-093
     expectation_sha256: d0518e0553ebb307bd2bcfda7c98f4a60ff0b3a2b1216b4c4f46ba15fb5dc8ee
-    normalized_template_sha256: 9f5211588cfbb364ca3263acaad9f9724bf439e718f7af0f0f13c8e937a6a376
+    normalized_template_sha256: c904013e6fdc46097e2fb5ea40dce909b3ce477ea21ff09d4a40db8d37532ac3
     primary_kind: ISSUE
     primary_operation: REAFFIRM
-    scenario_family: reaffirm-issue-cross-batch-reference-장애-대응-교대-인수인계
+    semantic_operation: REAFFIRM
+    scenario_family: issue-reaffirm-cross-batch-reference-split
     source_meeting_id: synthetic-meeting-093
     source_project_id: synthetic-project-093
   - case_id: syn-power-094
-    expectation_sha256: 90f91024bd455d2b0de33ff818937875c4b20b23ce0e420e903d8ee2bc1abdcd
-    normalized_template_sha256: d180e1138e0dde1c6e0b9d248737b2a03a2a40423a6aab4934a7f0b95940f8ce
+    expectation_sha256: b27683255881d29dc0b37be91181f5b42104b64f387a8c4ef95ee29437d1967d
+    normalized_template_sha256: e9ca14df9a3de488d77ca90671ecbe5abdba86df1c351af7f8f827a6254205de
     primary_kind: STATUS_REPORT
     primary_operation: REAFFIRM
-    scenario_family: reaffirm-status_report-late-correction-교육-운영-교대-인수인계
+    semantic_operation: REAFFIRM
+    scenario_family: status_report-reaffirm-late-correction-split
     source_meeting_id: synthetic-meeting-094
     source_project_id: synthetic-project-094
   - case_id: syn-power-095
-    expectation_sha256: 4795c57d9218e04d66318888c30496122475c7af0e58c3c1e143ba72e223788c
-    normalized_template_sha256: 8d4908ca915f7b7740221434d5b8cb79adccc6a4f69d991be93b54dd0072b2ff
+    expectation_sha256: e3f0ffd182ac2ac12c01fc5534618869cb46a3c5980ca9449e63fdf2f423b42d
+    normalized_template_sha256: b923770d8ec885c091fd64fcb912ac0ef1a9971f7a7b090d380a41470fb25c85
     primary_kind: INSIGHT
     primary_operation: REAFFIRM
-    scenario_family: reaffirm-insight-elliptical-subject-계약-갱신-교대-인수인계
+    semantic_operation: REAFFIRM
+    scenario_family: insight-reaffirm-elliptical-subject-split
     source_meeting_id: synthetic-meeting-095
     source_project_id: synthetic-project-095
   - case_id: syn-power-096
-    expectation_sha256: 7c87c95c7579d23fc4a2b45168472921059549d785a78dd52e32fecbfafb26dd
-    normalized_template_sha256: 2bf295a5c1c96d8fe52a306d55cb1071cd58ecb7b0d52db645c850d63e0409ac
+    expectation_sha256: d0d3ae3e7e09a1b7f4c22f763307906c37ed68d80ea1b6e4cc2a199a51a5255e
+    normalized_template_sha256: acb80a0d9afb9ce2474fdad16baf95000dfdb4a9e1d6fc28dde89c5452538e6c
     primary_kind: DECISION
     primary_operation: RESOLVE
-    scenario_family: resolve-decision-speakerless-turn-실험-분석-교대-인수인계
+    semantic_operation: RESOLVE
+    scenario_family: decision-resolve-speakerless-turn-split
     source_meeting_id: synthetic-meeting-096
     source_project_id: synthetic-project-096
   - case_id: syn-power-097
-    expectation_sha256: f24dffb3f3fbe81853b049be80935afdbe317936f2b4e158311615e6f4c5f299
-    normalized_template_sha256: 16179af1483d142923a2944f8e8b09457cf56aa9961ac97346c71e36d43658f3
+    expectation_sha256: 9228b5ac17b6ea1d5cb546db6a5798cebbbe095e80afec9c9d2247c8f5c19755
+    normalized_template_sha256: 3f10ee17883b0ba5721b8c5bd6435d8ff726c7d33fc54124850460401e5f2069
     primary_kind: ACTION_ITEM
     primary_operation: RESOLVE
-    scenario_family: resolve-action_item-mixed-register-결제-승인-오류-분류
+    semantic_operation: RESOLVE
+    scenario_family: action_item-resolve-mixed-register-split
     source_meeting_id: synthetic-meeting-097
     source_project_id: synthetic-project-097
   - case_id: syn-power-098
-    expectation_sha256: c7b1ec14d8ad5607bcf1c02b9f55c226153710db584d1f176e1276c701157a51
-    normalized_template_sha256: 306ff0ca695f92dc9c77809742d991e4083b54616fb1700be3882a23fd181e0e
+    expectation_sha256: 064c0d4943b91571085a7839fe0c97a7690dc40ae3ff400356aec1d5cb19c435
+    normalized_template_sha256: c2e00814b770df43ef0402ef37f8530cec96e956c8fb57fbeda06400820716eb
     primary_kind: ISSUE
     primary_operation: RESOLVE
-    scenario_family: resolve-issue-numeric-boundary-배송-배차-오류-분류
+    semantic_operation: RESOLVE
+    scenario_family: issue-resolve-numeric-boundary-split
     source_meeting_id: synthetic-meeting-098
     source_project_id: synthetic-project-098
   - case_id: syn-power-099
-    expectation_sha256: 151f9893fac8fc6074bdffb07da406bb2acc6b3b3e855cf5941927f3e8b64a4d
-    normalized_template_sha256: 81957db812f5a958041dab6306552dd2664ded3101c0cdacecbb9caff5f68824
+    expectation_sha256: a6dba879c597f188166a55c83db2ab3268a9fad42b02813e77023fbcbc022727
+    normalized_template_sha256: 603e3ef08e87471bdd42bbf5882396b4591e6991d318bc09f95bcb647729bf1c
     primary_kind: STATUS_REPORT
     primary_operation: RESOLVE
-    scenario_family: resolve-status_report-long-context-고객-상담-오류-분류
+    semantic_operation: RESOLVE
+    scenario_family: status_report-resolve-long-context-split
     source_meeting_id: synthetic-meeting-099
     source_project_id: synthetic-project-099
   - case_id: syn-power-100
-    expectation_sha256: 489427433e1ea3234e7e55ffb82fa97c4f729cb87fede41f3c6a309eac404f4d
-    normalized_template_sha256: 6f67d70ec3220592a05ac2fb6abfff2d7c3f25c39866d6f2ac001c2a94992cf4
+    expectation_sha256: 96107571793b6610faa26d7e1fa319ebb08edf3af4d34673b822191a7f20654e
+    normalized_template_sha256: 9fc2432a89cedb0d8817c1d3e2bc8fad593938c4ac8aa87a51ab5e207ea32001
     primary_kind: INSIGHT
     primary_operation: RESOLVE
-    scenario_family: resolve-insight-nearby-conflict-재고-보충-오류-분류
+    semantic_operation: RESOLVE
+    scenario_family: insight-resolve-nearby-conflict-split
     source_meeting_id: synthetic-meeting-100
     source_project_id: synthetic-project-100
   - case_id: syn-power-101
-    expectation_sha256: d9797475c5fda7a1cddc520ac5d4fa9b0a296794807f9cbb0af91283c404b205
-    normalized_template_sha256: 5b02d83b7952e5d77289356ee3be4f2a8eea8bef755db5cf791f4a8fb329add8
+    expectation_sha256: 450821d4addc5a578018d433069180e21f090d558383c2bd88e2884b4dcefb9e
+    normalized_template_sha256: 4d8cac8ebfae7c24706b4277eb9fc1c5deaf8ff59ef6c26fcc9aec236476449f
     primary_kind: DECISION
     primary_operation: CREATE
-    scenario_family: create-decision-negated-proposal-계정-복구-오류-분류
+    semantic_operation: CREATE
+    scenario_family: decision-create-negated-proposal-staggered
     source_meeting_id: synthetic-meeting-101
     source_project_id: synthetic-project-101
   - case_id: syn-power-102
-    expectation_sha256: 58ca0ed88f7a699b2b0789865eaceefa615a228ea370e53b5722659e96271cb5
-    normalized_template_sha256: 28404b46cf85b3ee0eede1ac453a9365622cb725c14eb3add21bd9a0f3c6b3b7
+    expectation_sha256: 9cfa6815316a969ad1dbfb23bda84c80489fc8fa11be7173c5a44d07bc6e58aa
+    normalized_template_sha256: 6b1e9e827dfd10a0db4db9ba0015510270201d114fa0411f0bc282ca629cc2ec
     primary_kind: ACTION_ITEM
     primary_operation: CREATE
-    scenario_family: create-action_item-multiple-candidates-검색-색인-오류-분류
+    semantic_operation: CREATE
+    scenario_family: action_item-create-multiple-candidates-staggered
     source_meeting_id: synthetic-meeting-102
     source_project_id: synthetic-project-102
   - case_id: syn-power-103
-    expectation_sha256: 4d021f7e53e97050eb30fe922082b7a12eb5d3f71e0c2cb30258a198c478695a
-    normalized_template_sha256: ed09262b40f14a591e50167d29752f45b0e2d9baa3593e461298d96f5b82eabb
+    expectation_sha256: abcf43645ce40da8c7d7c20febc3f0d4abce140dec9b8af20f0c0d839d66087c
+    normalized_template_sha256: 21ceb8b7a711ebc301063168a33af16f9bad7a1c48744b3646986b90cf73bedd
     primary_kind: ISSUE
     primary_operation: CREATE
-    scenario_family: create-issue-cross-batch-reference-정산-검수-오류-분류
+    semantic_operation: CREATE
+    scenario_family: issue-create-cross-batch-reference-staggered
     source_meeting_id: synthetic-meeting-103
     source_project_id: synthetic-project-103
   - case_id: syn-power-104
-    expectation_sha256: 751b6d5ddcaa80b30fc65db7190e4c8dc1ae662f9931657e0795ee2d840e55b0
-    normalized_template_sha256: d52014eb0bdc808097b3dd665eb554a08c23326d1545828b797d1e25a4aa84b3
+    expectation_sha256: 61e0a2ddd17d24c64e7b162c4c9c97b04fd45ab216a43d21f465a764c537dcbe
+    normalized_template_sha256: 3e9ad9662aae2fc4083991a389487d805d96a2d24f8031880979c921448f5129
     primary_kind: STATUS_REPORT
     primary_operation: CREATE
-    scenario_family: create-status_report-late-correction-알림-발송-오류-분류
+    semantic_operation: CREATE
+    scenario_family: status_report-create-late-correction-staggered
     source_meeting_id: synthetic-meeting-104
     source_project_id: synthetic-project-104
   - case_id: syn-power-105
-    expectation_sha256: af60c4f796ab920484a39f83ed351461fda93918aea207409c51f822febd10de
-    normalized_template_sha256: df845483d0ed93103007cb535c3cc25429578ea3f6cb29fd6b565636a1c7f077
+    expectation_sha256: 051fe944e9a3bba7fc4b3f79243a5296c6a891ee31a24ab5ee3d9eb3e6f95d53
+    normalized_template_sha256: 603df31b55632e0e503d0e3ddb3df98f168dec9fb97b5412ca10c6e8a03fc08e
     primary_kind: INSIGHT
     primary_operation: CREATE
-    scenario_family: create-insight-elliptical-subject-예약-변경-오류-분류
+    semantic_operation: CREATE
+    scenario_family: insight-create-elliptical-subject-staggered
     source_meeting_id: synthetic-meeting-105
     source_project_id: synthetic-project-105
   - case_id: syn-power-106
-    expectation_sha256: 259edae0ecdd02ec673b7164d91c6c8b4bee1a0b9eb836f235cabfd88d6b64ba
-    normalized_template_sha256: 8d6b92110708ba97c8057686ef6b04a185d2a32925f4a705cc04b10ea4e99321
+    expectation_sha256: 0f5747d59e4c516c0bad206aa21897f5cabd3f4205d143b54269bb34d95ab1ee
+    normalized_template_sha256: fbcee66a0dff77a3a41961d21552bcca86a40161564b12372c27e134231925f1
     primary_kind: DECISION
     primary_operation: UPDATE
-    scenario_family: update-decision-speakerless-turn-보안-점검-오류-분류
+    semantic_operation: AMEND
+    scenario_family: decision-amend-speakerless-turn-staggered
     source_meeting_id: synthetic-meeting-106
     source_project_id: synthetic-project-106
   - case_id: syn-power-107
-    expectation_sha256: cbb2bfae8af7fbb4477d8d2c5cf9987917a97fed01cbd816b20fa8eaeb21f58f
-    normalized_template_sha256: 40aa0187469b3399aa0704b86dc698181571b56e14a3a2d25cb56e342cbd13e6
+    expectation_sha256: 9cb245453c91e7b1a58517668c2024520e952905db8a0825eedd9618c29ab648
+    normalized_template_sha256: 5e862af6f469ba2195e8edbfc6ecf59371097409d4c341a48383d4438bd145d1
     primary_kind: ACTION_ITEM
     primary_operation: UPDATE
-    scenario_family: update-action_item-mixed-register-문서-이관-오류-분류
+    semantic_operation: CORRECT
+    scenario_family: action_item-correct-mixed-register-staggered
     source_meeting_id: synthetic-meeting-107
     source_project_id: synthetic-project-107
   - case_id: syn-power-108
-    expectation_sha256: 43f051023dd46b22e1e670bed6d1490a889199427f65d44b8f7f2946705e90ce
-    normalized_template_sha256: c8d22611ff087cb1683084598a025ef8af8d05e391ae5ef52d96d31435e5e7b5
+    expectation_sha256: 75be7703f0d62920b8511ec8a1ab6e147ee04643f3126543c02c47732f0dda48
+    normalized_template_sha256: ec34ff856eaf414fde53e3c2835921cb4392698dd41421775cfe0d8b8f930369
     primary_kind: ISSUE
     primary_operation: UPDATE
-    scenario_family: update-issue-numeric-boundary-품질-감사-오류-분류
+    semantic_operation: AMEND
+    scenario_family: issue-amend-numeric-boundary-staggered
     source_meeting_id: synthetic-meeting-108
     source_project_id: synthetic-project-108
   - case_id: syn-power-109
-    expectation_sha256: 117cb1de1f4a8e2c2e068df04673160a21e619178f5801f01f34f35f8f491685
-    normalized_template_sha256: e3102d65a64449eb9b3f1c32dfcf868bcd25a91111f892ea0d7982aa0352587f
+    expectation_sha256: 8edcec85810a5aab0261615a0bd409f1abfaa401606f671c05fb9454600567a7
+    normalized_template_sha256: a70d38bf211c06d139ab2f6fa16138971046c4c3673741004db9643d8900cae3
     primary_kind: STATUS_REPORT
     primary_operation: UPDATE
-    scenario_family: update-status_report-long-context-장애-대응-오류-분류
+    semantic_operation: CORRECT
+    scenario_family: status_report-correct-long-context-staggered
     source_meeting_id: synthetic-meeting-109
     source_project_id: synthetic-project-109
   - case_id: syn-power-110
-    expectation_sha256: c6feb71411b2d860216b22d81eb3c1f8be6e3a75498f842c4a0bd6336e1a2c0a
-    normalized_template_sha256: fd90665a57422597bd5d7480adcaafa9596fcd38b4c8af7b38348734c73f9c50
+    expectation_sha256: d73111a42442d1ab89413527948951f19fc662eb5f9e6e575920bde9546a4676
+    normalized_template_sha256: 6898f104760f709d7413a7d513f0c1a6c23551cc6c3d1ef48c7de9f920dfc51b
     primary_kind: INSIGHT
     primary_operation: UPDATE
-    scenario_family: update-insight-nearby-conflict-교육-운영-오류-분류
+    semantic_operation: AMEND
+    scenario_family: insight-amend-nearby-conflict-staggered
     source_meeting_id: synthetic-meeting-110
     source_project_id: synthetic-project-110
   - case_id: syn-power-111
-    expectation_sha256: c252a0c35b0ce3dc0ee1828a05ede16f9908a7095c1308e663646907185671bc
-    normalized_template_sha256: 0453361e28b66680af186fe42249943e271525b77481260947c88f565b6fc465
+    expectation_sha256: 1ea322ce2d0b3758c9fc75df1fcb9cedae43b00227fec8bb3451f4fd0e806398
+    normalized_template_sha256: b242cc1eac272aa189c82ff73b6cf4d01963602bbb53268fd8f02854e2c6ac07
     primary_kind: DECISION
     primary_operation: RETRACT
-    scenario_family: retract-decision-negated-proposal-계약-갱신-오류-분류
+    semantic_operation: RETRACT
+    scenario_family: decision-retract-negated-proposal-staggered
     source_meeting_id: synthetic-meeting-111
     source_project_id: synthetic-project-111
   - case_id: syn-power-112
-    expectation_sha256: 99c7e5298f4d27fd64a253034a935446db835928933fac3304748376765c3c7c
-    normalized_template_sha256: 37e4742bdefcc7af924fec7f2ae804442e025678429d88f1e94b6e8a01af322a
+    expectation_sha256: 7d017c502f29965ec13f9488257d07e16637b71dcbea293159895168a32b2c21
+    normalized_template_sha256: 2824ed9f3a9e6668454e8cf1eb9c799dcd2a46a6373f42a339dab5fdf8aaed20
     primary_kind: ACTION_ITEM
     primary_operation: RETRACT
-    scenario_family: retract-action_item-multiple-candidates-실험-분석-오류-분류
+    semantic_operation: RETRACT
+    scenario_family: action_item-retract-multiple-candidates-staggered
     source_meeting_id: synthetic-meeting-112
     source_project_id: synthetic-project-112
   - case_id: syn-power-113
-    expectation_sha256: c748039546f53fdcfd6be550501607904a0a10a6ba253cc553ef8bccc51886bc
-    normalized_template_sha256: 5021e3e4af7864c28664686a8a455f8c9f00fd8a4b78e11864a7459133c37e1d
+    expectation_sha256: 9838532a0f878987233cc147497ebb61ccbe540af87a98b0c3a7abdfe475a9c4
+    normalized_template_sha256: f4a0c10a39491a4fb863bfc7d38ca715bd6d6a2d5cf7878e6cea82f6c9563fbe
     primary_kind: ISSUE
     primary_operation: RETRACT
-    scenario_family: retract-issue-cross-batch-reference-결제-승인-배포-순서
+    semantic_operation: RETRACT
+    scenario_family: issue-retract-cross-batch-reference-staggered
     source_meeting_id: synthetic-meeting-113
     source_project_id: synthetic-project-113
   - case_id: syn-power-114
-    expectation_sha256: e7090ae211a66a608b0f5debcaa19832f06b6e07f1d078a3efe4b20d5d323c01
-    normalized_template_sha256: 1ccc3b2a2910c2ef5dcf46121411e0f312082e5ce0caf726c38a78a4349b967e
+    expectation_sha256: ac22105c286825c48dab77128aa03d6da706b55bb01feea1af27cf3702fd97cb
+    normalized_template_sha256: 7b6a21d52e37adff053382eab5af1ead9145bb609f43c708bac5b1490f52b8ed
     primary_kind: STATUS_REPORT
     primary_operation: RETRACT
-    scenario_family: retract-status_report-late-correction-배송-배차-배포-순서
+    semantic_operation: RETRACT
+    scenario_family: status_report-retract-late-correction-staggered
     source_meeting_id: synthetic-meeting-114
     source_project_id: synthetic-project-114
   - case_id: syn-power-115
-    expectation_sha256: d53bfd0b644fa7b06f61a72259fdd1f36ec37e4218f74546bb60a3425acbe7e8
-    normalized_template_sha256: 73d67ceab5f67f18633ec404c6e0b2a32a1b62e3a553a4a8a21af2a1fdb49160
+    expectation_sha256: b50af86b6d2e39772e16fc7d924a8b49a729dd59d9ff8c7c6f129058175b1d9e
+    normalized_template_sha256: 1b3f1b1012bf1331b8598f8252c28c414c36acc7b524a3bd8c4c5604ba34d208
     primary_kind: INSIGHT
     primary_operation: RETRACT
-    scenario_family: retract-insight-elliptical-subject-고객-상담-배포-순서
+    semantic_operation: RETRACT
+    scenario_family: insight-retract-elliptical-subject-staggered
     source_meeting_id: synthetic-meeting-115
     source_project_id: synthetic-project-115
   holdout_b:
   - case_id: syn-power-116
-    expectation_sha256: e051edc35a636c0f511a397594766cd701d20574bedeb26243cd90d1554ec84a
-    normalized_template_sha256: b94c91a6893bed5bebd70e16152c93de024e65b45bd85f3d33453e1933ca2ffe
+    expectation_sha256: 712f5b2a57be10980f6bf0476f7193835e67ab27c069a55e687ca650b21bbd46
+    normalized_template_sha256: a08376aaf0f4eae79d25c736aae5cc630cea3f6edc7e4e5befe345c9caf7baae
     primary_kind: DECISION
     primary_operation: REAFFIRM
-    scenario_family: reaffirm-decision-speakerless-turn-재고-보충-배포-순서
+    semantic_operation: REAFFIRM
+    scenario_family: decision-reaffirm-speakerless-turn-staggered
     source_meeting_id: synthetic-meeting-116
     source_project_id: synthetic-project-116
   - case_id: syn-power-117
-    expectation_sha256: 05351adb9426c33a5a8206b9828b60b13a0c0cba433b78dc9a3278e15a6b0e35
-    normalized_template_sha256: ea22fbe37aa9d0b43b77c3923643dff71c6087a4151471c87a9ca5cc3051fc2b
+    expectation_sha256: bd09018b917f99aaf77b83b245415c569be31b52c4ba2be1dfa63c7214cb9cda
+    normalized_template_sha256: 68a9cc50a95bf624efc3cddf333fcb515876145223dc75ec6b59ecfaadff4a11
     primary_kind: ACTION_ITEM
     primary_operation: REAFFIRM
-    scenario_family: reaffirm-action_item-mixed-register-계정-복구-배포-순서
+    semantic_operation: REAFFIRM
+    scenario_family: action_item-reaffirm-mixed-register-staggered
     source_meeting_id: synthetic-meeting-117
     source_project_id: synthetic-project-117
   - case_id: syn-power-118
-    expectation_sha256: 3d047f718b04c7e9f0737db47baca3a95f6cfea682b040404cd8b419cdcfd60f
-    normalized_template_sha256: dc2fc23e8fabbd0c4dd38cb54b915a6c7e0feafbb7a0898baf54a458cb9a381a
+    expectation_sha256: d9f3c23b93dcc778de9eb5e43b10b4a433f07fb7d81f5c49aa815ea542a07dad
+    normalized_template_sha256: a5a7baa7ef71e3e71f3e71467e5c3b06ffbb972a4d65bb890e1665501c64d9b6
     primary_kind: ISSUE
     primary_operation: REAFFIRM
-    scenario_family: reaffirm-issue-numeric-boundary-검색-색인-배포-순서
+    semantic_operation: REAFFIRM
+    scenario_family: issue-reaffirm-numeric-boundary-staggered
     source_meeting_id: synthetic-meeting-118
     source_project_id: synthetic-project-118
   - case_id: syn-power-119
-    expectation_sha256: 7335bba2083c8e78bebfe76351f1c8f70ab47d62ef8ca1cef9796fbf56196eae
-    normalized_template_sha256: b692d306194d27671a35c09c1921827029add8eba7652699d56e307755971b0b
+    expectation_sha256: 1dd171e0a983b20c98297bba1474299e7722a1d4a2406993758e113e3470c19a
+    normalized_template_sha256: 4c12c3d105f5b41ada740c44510d1ffc6dab94a200b4869274742dc1b78e4322
     primary_kind: STATUS_REPORT
     primary_operation: REAFFIRM
-    scenario_family: reaffirm-status_report-long-context-정산-검수-배포-순서
+    semantic_operation: REAFFIRM
+    scenario_family: status_report-reaffirm-long-context-staggered
     source_meeting_id: synthetic-meeting-119
     source_project_id: synthetic-project-119
   - case_id: syn-power-120
-    expectation_sha256: b0b5bcde26b7f3da05198e66f20ca7039c9e933cb3a9d22e46ec934f9576c8eb
-    normalized_template_sha256: adcdcff477958b80e34c38cb34748c448ce3d29bd064c617ab76d6c490783b51
+    expectation_sha256: 07b0f8aed800a080c7c2622a5f1423e6242998376a4bc72e0432d968a210f1a2
+    normalized_template_sha256: 81417bc5dea0f8e25792d207c56cfb680ec4436c59402afbe970f7870068b1fa
     primary_kind: INSIGHT
     primary_operation: REAFFIRM
-    scenario_family: reaffirm-insight-nearby-conflict-알림-발송-배포-순서
+    semantic_operation: REAFFIRM
+    scenario_family: insight-reaffirm-nearby-conflict-staggered
     source_meeting_id: synthetic-meeting-120
     source_project_id: synthetic-project-120
   - case_id: syn-power-121
-    expectation_sha256: 0d3b478ddbf0606ae8b3c1c2546695ef6b3cd9fc984aa68f09d641f02bdd28e2
-    normalized_template_sha256: 8eb74a4706bf9d31021e1f583189535e69d24c7c1a3d1786c3abb675cda82764
+    expectation_sha256: f8341755d243ec6f28d6f2312afaca79c77e66fbaa2fc16d39b3c7e133d1746f
+    normalized_template_sha256: fe0ecb5dd75ad6ea411b84e67d90483d5fbe1ea37828dafb678f9520d97a5afc
     primary_kind: DECISION
     primary_operation: RESOLVE
-    scenario_family: resolve-decision-negated-proposal-예약-변경-배포-순서
+    semantic_operation: RESOLVE
+    scenario_family: decision-resolve-negated-proposal-staggered
     source_meeting_id: synthetic-meeting-121
     source_project_id: synthetic-project-121
   - case_id: syn-power-122
-    expectation_sha256: 94f6ace5b9ff5e9f08df8aa00d6257fc64356d54f3e43525829fa2a3d27cea2c
-    normalized_template_sha256: ffedb5f406c1ec0dbff33f9a3e5aedd4117c9766cd18b4396bf5296b5b99045c
+    expectation_sha256: 1816fc4fd00ff44c9126357bbbfa8426f0575fd285d92b043cb7a04bf6bec095
+    normalized_template_sha256: 103b9374a506df7ad95d63498bd32dbba6e0be94bd9b5c6b22a5ab7cc6524ecd
     primary_kind: ACTION_ITEM
     primary_operation: RESOLVE
-    scenario_family: resolve-action_item-multiple-candidates-보안-점검-배포-순서
+    semantic_operation: RESOLVE
+    scenario_family: action_item-resolve-multiple-candidates-staggered
     source_meeting_id: synthetic-meeting-122
     source_project_id: synthetic-project-122
   - case_id: syn-power-123
-    expectation_sha256: 1e86baf877932fd117ce4e968311cf7d2eeb4c95f022d3259f743e21bf30250e
-    normalized_template_sha256: 297ae3104e76492a943c3ef68019aa9ae4a254bc2a5c41070250ba506f51d7a8
+    expectation_sha256: e8922bb44fcd92439b0046312ddfd364c98eaec85c12c00fddba41ece2502c57
+    normalized_template_sha256: 5b737a8d8ddf359637e5bf1a86bdeefafc6ec34bc7b167bc48d006e9b6e84207
     primary_kind: ISSUE
     primary_operation: RESOLVE
-    scenario_family: resolve-issue-cross-batch-reference-문서-이관-배포-순서
+    semantic_operation: RESOLVE
+    scenario_family: issue-resolve-cross-batch-reference-staggered
     source_meeting_id: synthetic-meeting-123
     source_project_id: synthetic-project-123
   - case_id: syn-power-124
-    expectation_sha256: 200e3e633ace64266c7e8b5deea2aec7cfa0cc5ce74b5ef1bf254a77cc2e3cc2
-    normalized_template_sha256: ef005703f45acf56fd4bd604ec93bd4f082910626bc3246e4d2e793e04ee0a2e
+    expectation_sha256: 6e1c6ee4e1ab232e24ab61e320c544b9adb8c57419e654267bb72431383fa747
+    normalized_template_sha256: c624d8905b4cb186c4b9d50de963b1a3df1400f7e33c7e78ede40a3aa5ca9be0
     primary_kind: STATUS_REPORT
     primary_operation: RESOLVE
-    scenario_family: resolve-status_report-late-correction-품질-감사-배포-순서
+    semantic_operation: RESOLVE
+    scenario_family: status_report-resolve-late-correction-staggered
     source_meeting_id: synthetic-meeting-124
     source_project_id: synthetic-project-124
   - case_id: syn-power-125
-    expectation_sha256: 9108bc21449dc134280883360e2f608c82a2ddf626c75ddf53754ca7598f97f6
-    normalized_template_sha256: 83f8ea7051f0cef34e2453b9a1c55a13daa473e3872f272ee04371d3da873e47
+    expectation_sha256: 7dc0b17c5d0682a799eb8a3ee4e1d371c60640d4a167a76a1af1ddefe33e68c1
+    normalized_template_sha256: bb21eecb6810ede106087e3dce758938d9af88fecd96221acdbdd0ce639457f1
     primary_kind: INSIGHT
     primary_operation: RESOLVE
-    scenario_family: resolve-insight-elliptical-subject-장애-대응-배포-순서
+    semantic_operation: RESOLVE
+    scenario_family: insight-resolve-elliptical-subject-staggered
     source_meeting_id: synthetic-meeting-125
     source_project_id: synthetic-project-125
   - case_id: syn-power-126
-    expectation_sha256: bcc41fb8ca518de8bd7f0767b115df9e56af4c38060204b048b4e0d4ff00895d
-    normalized_template_sha256: 5bb5ed5bd11506477fb35c72d1c971ccd360a6fcbdfb435f74109c652197d426
+    expectation_sha256: 5cb0a4206dee3e0074ef20adc90a2fa8254ce0f1d32aea8114f6783114e33700
+    normalized_template_sha256: 8c5adc085865c7d26d5900043c52e876569e675a1ac435fffd94fae812f4e86b
     primary_kind: DECISION
     primary_operation: CREATE
-    scenario_family: create-decision-speakerless-turn-교육-운영-배포-순서
+    semantic_operation: CREATE
+    scenario_family: decision-create-speakerless-turn-staggered
     source_meeting_id: synthetic-meeting-126
     source_project_id: synthetic-project-126
   - case_id: syn-power-127
-    expectation_sha256: 4090b1d180bcf4292c788032c2b903decad7db0f820c74cfdf94aec823705719
-    normalized_template_sha256: ab7230bb2f07bf8212f146cd8aeda6238e623c01fed3afa15dffb3f01467edd6
+    expectation_sha256: 26a61b96b549026fe82ff22ddf4357435fbf5bd339c3b6ec40d1a60f5c8cb694
+    normalized_template_sha256: c584be21ecdc8c3dc841d0ea5199040969148e5a4abe1e6ab091f0ff772ae2dd
     primary_kind: ACTION_ITEM
     primary_operation: CREATE
-    scenario_family: create-action_item-mixed-register-계약-갱신-배포-순서
+    semantic_operation: CREATE
+    scenario_family: action_item-create-mixed-register-staggered
     source_meeting_id: synthetic-meeting-127
     source_project_id: synthetic-project-127
   - case_id: syn-power-128
-    expectation_sha256: 874d5fde2418bb001d1bc52f99da83d8a7d4da50d21e3ee8660a8bc21b096346
-    normalized_template_sha256: 96eec95b86394d7c1e3d2f06116042f211a0031b799ca5a3e498d70286efd162
+    expectation_sha256: 494cf8bfa50e7c299d6acbbf1d486776b093447c7ead4e260941cea5a552fb5b
+    normalized_template_sha256: 956bfcd6a82cf79afa4d2c59525844c92e7a3c7df06995d57947e1e1aaf83f2f
     primary_kind: ISSUE
     primary_operation: CREATE
-    scenario_family: create-issue-numeric-boundary-실험-분석-배포-순서
+    semantic_operation: CREATE
+    scenario_family: issue-create-numeric-boundary-staggered
     source_meeting_id: synthetic-meeting-128
     source_project_id: synthetic-project-128
   - case_id: syn-power-129
-    expectation_sha256: 6d3a8440b2c7a64665f30ecaaa1e247bf54c9e303a55108f04773eca0626cf50
-    normalized_template_sha256: dcc3cd084ea0e672ebbb9487457ca9e087164471a9b57a4530e088162e580a7f
+    expectation_sha256: af1516a8fee99999c49bf68bfd0c6e3d7387602cef6c2b47886f83dd9a73c504
+    normalized_template_sha256: 53e9b50f062ac6e18f88804d0c005bf0f6a754b08ec0f0913c8ecdd3fe4c4f76
     primary_kind: STATUS_REPORT
     primary_operation: CREATE
-    scenario_family: create-status_report-long-context-결제-승인-승인-흐름
+    semantic_operation: CREATE
+    scenario_family: status_report-create-long-context-staggered
     source_meeting_id: synthetic-meeting-129
     source_project_id: synthetic-project-129
   - case_id: syn-power-130
-    expectation_sha256: 1da967cb378c526a8f862a1e9a8dd2b6906f72005bf696859d496c2785081e8c
-    normalized_template_sha256: 662a245a02741eb9b57b86dd9bf7261cb9936e559b3227c68f3a80ab60479997
+    expectation_sha256: 18e17964c88dfd1f8d40894669ea6bdbace7625b29d9d05a65bf62cbdedfcffe
+    normalized_template_sha256: c8222f1a58cac3d431f50b19ed7a1367eec336b7f59ebcc59ea7a0b763263f2f
     primary_kind: INSIGHT
     primary_operation: CREATE
-    scenario_family: create-insight-nearby-conflict-배송-배차-승인-흐름
+    semantic_operation: CREATE
+    scenario_family: insight-create-nearby-conflict-staggered
     source_meeting_id: synthetic-meeting-130
     source_project_id: synthetic-project-130
   - case_id: syn-power-131
-    expectation_sha256: 5f847c07a1b2673c4a54bb1c27c7a634e848ed85c3e9e1a8e62c8b0563853a37
-    normalized_template_sha256: ca8c2ee1bce2daa976e9701fde7f42289ce27c3dbf0bf150d11092015ccc1d4d
+    expectation_sha256: 531a1566fc868bd60daa4d858176fa261a08f756128d8e5a8957f280bd1dd3db
+    normalized_template_sha256: 0238918c613c1bf5f1ca8fdf838f6f83ad968637e99176786d979a336e0afee6
     primary_kind: DECISION
     primary_operation: UPDATE
-    scenario_family: update-decision-negated-proposal-고객-상담-승인-흐름
+    semantic_operation: CORRECT
+    scenario_family: decision-correct-negated-proposal-staggered
     source_meeting_id: synthetic-meeting-131
     source_project_id: synthetic-project-131
   - case_id: syn-power-132
-    expectation_sha256: 5c682fd1979e02643713c530b7940a5f521777f1d6d9a819c5982e356d766e07
-    normalized_template_sha256: 3c2728c039d81e5b9e46519d6c560b3ae6c0ee33f96ff7462c7734706a551327
+    expectation_sha256: 54145c8787d5e0c2ddfe7b9beb1c26eef0e1c87582ee4658dcb49b58fbcbd217
+    normalized_template_sha256: 0ae6d53fc767572a78dec9babb6b6e8b0b4233c67ec1e18b538d97ecb61c8720
     primary_kind: ACTION_ITEM
     primary_operation: UPDATE
-    scenario_family: update-action_item-multiple-candidates-재고-보충-승인-흐름
+    semantic_operation: AMEND
+    scenario_family: action_item-amend-multiple-candidates-staggered
     source_meeting_id: synthetic-meeting-132
     source_project_id: synthetic-project-132
   - case_id: syn-power-133
-    expectation_sha256: 28f09af965a9b978d53a46a2d98b2e408200f172262abf4830cc8f4a01dabacd
-    normalized_template_sha256: 0c55074cdc66d8b7f55e80070f59096e162f74b8fa5d0e89cdbb23eadb655c44
+    expectation_sha256: 15357aae5ab46f8889eb4a047675a14150909e9e7fea14a64c09d4a8d2fa8eb0
+    normalized_template_sha256: f08d6611f04eecaa8f59f5e556adf64c3385372afa253d6d5c03ff067e33c3b7
     primary_kind: ISSUE
     primary_operation: UPDATE
-    scenario_family: update-issue-cross-batch-reference-계정-복구-승인-흐름
+    semantic_operation: CORRECT
+    scenario_family: issue-correct-cross-batch-reference-staggered
     source_meeting_id: synthetic-meeting-133
     source_project_id: synthetic-project-133
   - case_id: syn-power-134
-    expectation_sha256: 5aca0a9e0a928072040f6eb7e4ac6aae69658e3ea35d64c6f2ccf519cea06f24
-    normalized_template_sha256: 8554309c9c41b6ca07ffcd04e11f36f55683dc83088bad39bd1e3e8982402fc4
+    expectation_sha256: 4956bb0cf75ad10d9c3467a014f217a9135e4d486fe3911740a66ad31c76ebec
+    normalized_template_sha256: dcd714a6f3d05dd303a214e7625ff06d77a384dc6445386d6ac1c9fe8a51ec77
     primary_kind: STATUS_REPORT
     primary_operation: UPDATE
-    scenario_family: update-status_report-late-correction-검색-색인-승인-흐름
+    semantic_operation: AMEND
+    scenario_family: status_report-amend-late-correction-staggered
     source_meeting_id: synthetic-meeting-134
     source_project_id: synthetic-project-134
   - case_id: syn-power-135
-    expectation_sha256: 627b2c3baae4dbbbc588d327f41c3d9f0bd75d492bb1d008a0eb44ba638673ac
-    normalized_template_sha256: 259fb2dd37cb19d47fb91acfb312cdf20aaabee72df6ce33c4d1cac467fce1ff
+    expectation_sha256: 3c697ea702e5a201ee60ce442e130a5531dce8b07bedf3aaa5f4589f382008d0
+    normalized_template_sha256: d6847593a421bfe7832b3548a2e921c145b800f8aaeb2445cb3f174ec3fa2aad
     primary_kind: INSIGHT
     primary_operation: UPDATE
-    scenario_family: update-insight-elliptical-subject-정산-검수-승인-흐름
+    semantic_operation: CORRECT
+    scenario_family: insight-correct-elliptical-subject-staggered
     source_meeting_id: synthetic-meeting-135
     source_project_id: synthetic-project-135
   - case_id: syn-power-136
-    expectation_sha256: 6f5ea0b14df06dfc26685fd1b64f8141d9a77de9dd309c7bb44cdffa6a9a0140
-    normalized_template_sha256: ea5362efdefe4cc14f3b22db03237e2fb92c56dbd378c7e97bac51610149d661
+    expectation_sha256: b6d2f607ea5595928623f0f81e744ab66898e3b3c9fd984629a5e96b5a9bdb51
+    normalized_template_sha256: 51da4121aaa85e8c2379047cffc45b90c048d3a751297498f14fd7bac5b566a6
     primary_kind: DECISION
     primary_operation: RETRACT
-    scenario_family: retract-decision-speakerless-turn-알림-발송-승인-흐름
+    semantic_operation: RETRACT
+    scenario_family: decision-retract-speakerless-turn-staggered
     source_meeting_id: synthetic-meeting-136
     source_project_id: synthetic-project-136
   - case_id: syn-power-137
-    expectation_sha256: 4cbfacf17e4dbfdae52b7ac241d7f4ada012da88581f4c09474151cf798f4e5d
-    normalized_template_sha256: 38df6983bc862cfe9f50001997fed3ac83ee798201f3786b84b182e332d3727b
+    expectation_sha256: cab844ab6da284c2da439ffb3b833a5b00f559f0a981a9d0f2b1dc5b5e5514cb
+    normalized_template_sha256: 25b410e60040a5fa9b03749c94745fa211ffe144c5d3a3710fd9daf7fc3632be
     primary_kind: ACTION_ITEM
     primary_operation: RETRACT
-    scenario_family: retract-action_item-mixed-register-예약-변경-승인-흐름
+    semantic_operation: RETRACT
+    scenario_family: action_item-retract-mixed-register-staggered
     source_meeting_id: synthetic-meeting-137
     source_project_id: synthetic-project-137
   - case_id: syn-power-138
-    expectation_sha256: 9ace49fae2b6b808f62348a7b498aaa4dda74fd70a71f77df27685e75d0f866d
-    normalized_template_sha256: 5fc047432207972ef5332c7aa5e76de6c603d7e9c697456bf4e8c56b9f8617e1
+    expectation_sha256: 592229c9c98b55ae9399a5bde7d64e2cf9cb1bb2f06a336d01ce6a148d459ac0
+    normalized_template_sha256: 8da07388c52c1355fd8f032df86ff788f154e50047cc58190fbd64de6479698a
     primary_kind: ISSUE
     primary_operation: RETRACT
-    scenario_family: retract-issue-numeric-boundary-보안-점검-승인-흐름
+    semantic_operation: RETRACT
+    scenario_family: issue-retract-numeric-boundary-staggered
     source_meeting_id: synthetic-meeting-138
     source_project_id: synthetic-project-138
   - case_id: syn-power-139
-    expectation_sha256: 3fcaddbeea90f522e82ca8b6ded34536ed1b841a55689e3ad1f2b0fd808ebd96
-    normalized_template_sha256: 93857f6ac804029b266f3d909689790b292f13059e76ff32f5a562225dff42da
+    expectation_sha256: 837f4f1e9c4622e1e2d70c49004e84801aec025fc3f8abe710443a1d5f72499a
+    normalized_template_sha256: 65b958e19103f4df820051531b3f93b03b0fa130801dfb0a18b400891debd1bd
     primary_kind: STATUS_REPORT
     primary_operation: RETRACT
-    scenario_family: retract-status_report-long-context-문서-이관-승인-흐름
+    semantic_operation: RETRACT
+    scenario_family: status_report-retract-long-context-staggered
     source_meeting_id: synthetic-meeting-139
     source_project_id: synthetic-project-139
   - case_id: syn-power-140
-    expectation_sha256: 2b92ac5b976582969ff2327cbdef4a9a780e1bbb6c82e66561ff38827512fd0d
-    normalized_template_sha256: 54f8045a591a8ced8d4635f59cf2c91762af1e746ea566963007aab5279ff6eb
+    expectation_sha256: 78b4dd8a7a035b7920b22ec1a7ad467db22284e6ac525fd77d72175359dcb87a
+    normalized_template_sha256: 8b2285fb1fe11498af76eb988b3e843077cb1eb966d8a068dfb78475b02687d9
     primary_kind: INSIGHT
     primary_operation: RETRACT
-    scenario_family: retract-insight-nearby-conflict-품질-감사-승인-흐름
+    semantic_operation: RETRACT
+    scenario_family: insight-retract-nearby-conflict-staggered
     source_meeting_id: synthetic-meeting-140
     source_project_id: synthetic-project-140
   - case_id: syn-power-141
-    expectation_sha256: 995cf20ef3debe6984dd4fd4c54003465ca50cacb1517f5403226e6914eed6d3
-    normalized_template_sha256: 6c56ff2b80a22d4cf305c90c78a459948ef6a741dd082932e58a4da1bb90fe27
+    expectation_sha256: 7abdb40c72415a25e04189e467a97b737440ec5f23d94a557358ce18186a54cd
+    normalized_template_sha256: 37c9432ae4a3456a20893457575ee4d1fe43960bb078f9a3a4e3c13200654df4
     primary_kind: DECISION
     primary_operation: REAFFIRM
-    scenario_family: reaffirm-decision-negated-proposal-장애-대응-승인-흐름
+    semantic_operation: REAFFIRM
+    scenario_family: decision-reaffirm-negated-proposal-staggered
     source_meeting_id: synthetic-meeting-141
     source_project_id: synthetic-project-141
   - case_id: syn-power-142
-    expectation_sha256: 63347b65371a1dd84cf8df247e0e1c089e423832468c08004a63790e1dac5970
-    normalized_template_sha256: f335cdd5d363de31fcfee4084f96c8b26923d5d42163fb4b31a58adbe4200bed
+    expectation_sha256: 3c57cf00efa8ca5b49ce21fc4d89629facc47606d2bea71af0c6614f87df3b56
+    normalized_template_sha256: 9c95d4cee55d0309845311547f6973385ae13a6b5cd789ad799021a1cad79410
     primary_kind: ACTION_ITEM
     primary_operation: REAFFIRM
-    scenario_family: reaffirm-action_item-multiple-candidates-교육-운영-승인-흐름
+    semantic_operation: REAFFIRM
+    scenario_family: action_item-reaffirm-multiple-candidates-staggered
     source_meeting_id: synthetic-meeting-142
     source_project_id: synthetic-project-142
   - case_id: syn-power-143
-    expectation_sha256: 73821604a7833135817fc5c7aec117ea412d02257cfec9ed76b122c4291b2a87
-    normalized_template_sha256: 671f0c3379f83a3360216a5ff2ae2f049c5b9dc75185d2449345826ed70996ba
+    expectation_sha256: 362e3167ab76dc3b80b75948aa99e60e92d63d43103c4d70a9021b57e2d71e4c
+    normalized_template_sha256: be5e8974c9d805b1e5e72baeaec95f0a530c13844ee2e33ac507a3883c1a1923
     primary_kind: ISSUE
     primary_operation: REAFFIRM
-    scenario_family: reaffirm-issue-cross-batch-reference-계약-갱신-승인-흐름
+    semantic_operation: REAFFIRM
+    scenario_family: issue-reaffirm-cross-batch-reference-staggered
     source_meeting_id: synthetic-meeting-143
     source_project_id: synthetic-project-143
   - case_id: syn-power-144
-    expectation_sha256: ce536ddefc524309d26f4f9f181bc0f4955dc0964c5c5eb5d416f19f90350c9e
-    normalized_template_sha256: fd809d7265ad0d223ffd172ac24f2d845f693a166a48186026d28e574a6132fc
+    expectation_sha256: c10f2df301913d50f7d73478e0066450e3a616479b3e06a266ff200748331abf
+    normalized_template_sha256: 35b59e7e732fc9bb4a467177297595fe784a67cbaa8fe1a88bc8a76e1970a4fb
     primary_kind: STATUS_REPORT
     primary_operation: REAFFIRM
-    scenario_family: reaffirm-status_report-late-correction-실험-분석-승인-흐름
+    semantic_operation: REAFFIRM
+    scenario_family: status_report-reaffirm-late-correction-staggered
     source_meeting_id: synthetic-meeting-144
     source_project_id: synthetic-project-144
   - case_id: syn-power-145
-    expectation_sha256: 5996847ed357c6694204be4bff9c6420a8cc82d3b88714cade155d9c588d4f18
-    normalized_template_sha256: fef852ac7ba8f9c87eba0caaa7585c0d82dc3e062c83cc9eda6594f5a3ced46d
+    expectation_sha256: fa5ef65bb2f3b843ac963ce65c6c29c5a6824f5cf5bfa8c9a27492b8df9bc9bd
+    normalized_template_sha256: a0f2a5fdb59a3a077f74f70489574dcc99d2f89b559c580d04cb5a7bc08a339a
     primary_kind: INSIGHT
     primary_operation: REAFFIRM
-    scenario_family: reaffirm-insight-elliptical-subject-결제-승인-보관-기간
+    semantic_operation: REAFFIRM
+    scenario_family: insight-reaffirm-elliptical-subject-staggered
     source_meeting_id: synthetic-meeting-145
     source_project_id: synthetic-project-145
   - case_id: syn-power-146
-    expectation_sha256: 22d35a0f11a9b33119c8fb9264e2a596bc297429f209c9fca886318291e5449b
-    normalized_template_sha256: 36ac3962844be278169fb9adf4e81017f57af24fd4347d405b00c07ff9d58ac8
+    expectation_sha256: 53fe1f280301119b04fd37802ac5c701a697f2ce12f2d1e9c974cf23c049667c
+    normalized_template_sha256: 826ffefc7e30bf751bfe91d0e25d88027ecdd82910e48cb53fa78fc530e335b4
     primary_kind: DECISION
     primary_operation: RESOLVE
-    scenario_family: resolve-decision-speakerless-turn-배송-배차-보관-기간
+    semantic_operation: RESOLVE
+    scenario_family: decision-resolve-speakerless-turn-staggered
     source_meeting_id: synthetic-meeting-146
     source_project_id: synthetic-project-146
   - case_id: syn-power-147
-    expectation_sha256: 5d29b668544a8951ed3d1e68f08f378441c6833b487a91b24a675a0867f00d70
-    normalized_template_sha256: 9e64a9dfde10c90e76b387e4228fec38298178a44bc516ef0299d39053b91cc7
+    expectation_sha256: 5cc9611dc773b8c5508406642f64bbf9762565c323b0eb9437400d8c0797a104
+    normalized_template_sha256: 9331ad7fcc3df26a920c2dac7e6ccc2639abaa8a7d63174196958ab8d108e3ef
     primary_kind: ACTION_ITEM
     primary_operation: RESOLVE
-    scenario_family: resolve-action_item-mixed-register-고객-상담-보관-기간
+    semantic_operation: RESOLVE
+    scenario_family: action_item-resolve-mixed-register-staggered
     source_meeting_id: synthetic-meeting-147
     source_project_id: synthetic-project-147
   - case_id: syn-power-148
-    expectation_sha256: 127c579351d3f1bf46e7a2892a83a1058df0d995841b58bc314eaf4f2280657e
-    normalized_template_sha256: 13e442ed29c38635948c23b55be9ed6640064c86ee460734d497bb0b5db88d10
+    expectation_sha256: 56bb85fec0d1cc3e63c2d18338e515e251ef778699f499216568183c9e40e24e
+    normalized_template_sha256: b1f7a6a84bf03167e08434b7a6cc505ac1830e2b0bf95debb7ce3e0e6ffa3bcc
     primary_kind: ISSUE
     primary_operation: RESOLVE
-    scenario_family: resolve-issue-numeric-boundary-재고-보충-보관-기간
+    semantic_operation: RESOLVE
+    scenario_family: issue-resolve-numeric-boundary-staggered
     source_meeting_id: synthetic-meeting-148
     source_project_id: synthetic-project-148
   - case_id: syn-power-149
-    expectation_sha256: c48f449391308160127bbae63b6135fd46e05bcf516d54bac2154af32e873cb0
-    normalized_template_sha256: ddc91b4df32b9776742c160ca474925ffea28daab944db0908bb171136689807
+    expectation_sha256: 6eafe42bd2838ba9831987db1abd62d9a0705c57e8c9cfefccb1a7bd35bc4d6b
+    normalized_template_sha256: 30a71844e98e2558eb740a028b6514126c8634ee6694470b1817642929adb059
     primary_kind: STATUS_REPORT
     primary_operation: RESOLVE
-    scenario_family: resolve-status_report-long-context-계정-복구-보관-기간
+    semantic_operation: RESOLVE
+    scenario_family: status_report-resolve-long-context-staggered
     source_meeting_id: synthetic-meeting-149
     source_project_id: synthetic-project-149
   - case_id: syn-power-150
-    expectation_sha256: 64a2e266429ae5ec37838a9b2ffac3a2fa216132ed283f9df21e4c5beabc487b
-    normalized_template_sha256: ed3f4d0dc740fdffd7b2a1f2f51ae05ff49cdcdf1508a877ad2ee1d2dab8ebd5
+    expectation_sha256: 1c8e036b5f8150598f5399c8ef56e5c6c4b5d892f4a25fd52844021bef3bdc1b
+    normalized_template_sha256: a89641c356cb39e2d709e96dbcd03bb7d98ec5253cd454ccef3685aff198b34d
     primary_kind: INSIGHT
     primary_operation: RESOLVE
-    scenario_family: resolve-insight-nearby-conflict-검색-색인-보관-기간
+    semantic_operation: RESOLVE
+    scenario_family: insight-resolve-nearby-conflict-staggered
     source_meeting_id: synthetic-meeting-150
     source_project_id: synthetic-project-150
   - case_id: syn-power-151
-    expectation_sha256: f290bbdd274a5fe1d9ec419ea390e79647937b83a39150a54e1e9e214b2c8e2b
-    normalized_template_sha256: 13974b76561eaf64b3c44606a70ba387ee511e16e006254f637099c33fc2bac7
+    expectation_sha256: ee17678f5fe1176cec8ad04d07933c30610dba34c9ea3bb79b6b43171f8bb745
+    normalized_template_sha256: b0dd28c20b48e96ed6306a25bf729ac2c226960e35f0ed7e006d55f46f2f8cfb
     primary_kind: DECISION
     primary_operation: CREATE
-    scenario_family: create-decision-negated-proposal-정산-검수-보관-기간
+    semantic_operation: CREATE
+    scenario_family: decision-create-negated-proposal-extended
     source_meeting_id: synthetic-meeting-151
     source_project_id: synthetic-project-151
   - case_id: syn-power-152
-    expectation_sha256: 53d1501eea53f175c5bbb2dfbf3884bd34cfd2e65dbf2005ebc1d2198369cdc3
-    normalized_template_sha256: c260228043ee1fb355ea896db4f6b14bf75925ba846045c299cad7c890d60545
+    expectation_sha256: 892a1e6ecff085a2bd33d493f3db92f6eae1371349be3688ab1d39c4f2c59b5f
+    normalized_template_sha256: 6ca89c4f56ef0c6c8fa38641e21347b71a057e4f6c76e47f27c383b89d9ed2e5
     primary_kind: ACTION_ITEM
     primary_operation: CREATE
-    scenario_family: create-action_item-multiple-candidates-알림-발송-보관-기간
+    semantic_operation: CREATE
+    scenario_family: action_item-create-multiple-candidates-extended
     source_meeting_id: synthetic-meeting-152
     source_project_id: synthetic-project-152
   - case_id: syn-power-153
-    expectation_sha256: c074e0a5e427091ea9bff769a336e6919f57bb14202277c5c3ba60ef22c0b68d
-    normalized_template_sha256: 7e7d95177c7bbaafa1c28c86c7e535426cb229064a0df317bf0ec1e5f12a4e22
+    expectation_sha256: 217af8cb567b45cba1b6ae1332ca42870fd4b2b1d8961302c1c188e0dec27054
+    normalized_template_sha256: 1995f31dfc9d5cafb2433ac5f24394d8c74e5c0cd27e6cfb5be54d0eec9e784b
     primary_kind: ISSUE
     primary_operation: CREATE
-    scenario_family: create-issue-cross-batch-reference-예약-변경-보관-기간
+    semantic_operation: CREATE
+    scenario_family: issue-create-cross-batch-reference-extended
     source_meeting_id: synthetic-meeting-153
     source_project_id: synthetic-project-153
   - case_id: syn-power-154
-    expectation_sha256: cda616d95da88e4c580f39af69af67744dda92e7f52245181d9ce271cdb20c1c
-    normalized_template_sha256: e8e806d6413140770c9d1c1d3a33156e6b9dd712b46e791b0df90767531eee89
+    expectation_sha256: 62b532839ee42bd9d9846166e2039cd782f570abe03343f9ddecb69db0e1bc4f
+    normalized_template_sha256: d5f4f91992dc9c2f59d2971a3852e744018178c691c0bf93c24663d757835f97
     primary_kind: STATUS_REPORT
     primary_operation: CREATE
-    scenario_family: create-status_report-late-correction-보안-점검-보관-기간
+    semantic_operation: CREATE
+    scenario_family: status_report-create-late-correction-extended
     source_meeting_id: synthetic-meeting-154
     source_project_id: synthetic-project-154
   - case_id: syn-power-155
-    expectation_sha256: ef86058729a5ba192efc02a9402583baca85a3bf0dd19931faea167d5e65d6a2
-    normalized_template_sha256: 6dd29b7ef24552c100eddd90bc9100f9a8279c3d43de5aca8b8388a569dbdaaf
+    expectation_sha256: ad5d9f0830ccad00fc271b7320d00e1ce2eddb5ffe11150fbe380c3aa6f35c1f
+    normalized_template_sha256: 5f5b0efe66c17d0dd670639ad6dae9a5880e1aa6d70effd1e807a488fe9e7f95
     primary_kind: INSIGHT
     primary_operation: CREATE
-    scenario_family: create-insight-elliptical-subject-문서-이관-보관-기간
+    semantic_operation: CREATE
+    scenario_family: insight-create-elliptical-subject-extended
     source_meeting_id: synthetic-meeting-155
     source_project_id: synthetic-project-155
   - case_id: syn-power-156
-    expectation_sha256: 1417004cdf550706cb1b7f9f16e6eeb48180d65e1a8436de2ded891972487f7d
-    normalized_template_sha256: 4e88bea72675d49c2d0042bf97f19d2d5ad951e10860bc8fe88e741498674d1e
+    expectation_sha256: 8fb858e0f27d9d06e19de76bbe4983f06e017eb022c76f29374bae592852aeb9
+    normalized_template_sha256: 3a9296030dee244f97552aae74954a714f2b990e707d8a36916419b07f57904c
     primary_kind: DECISION
     primary_operation: UPDATE
-    scenario_family: update-decision-speakerless-turn-품질-감사-보관-기간
+    semantic_operation: AMEND
+    scenario_family: decision-amend-speakerless-turn-extended
     source_meeting_id: synthetic-meeting-156
     source_project_id: synthetic-project-156
   - case_id: syn-power-157
-    expectation_sha256: 21937cd7181f78b7b80076e76f68cd0c751e8da668c5c9da8355c7ea3bb8cb08
-    normalized_template_sha256: a3730447cc475405cd7addc6c271e480dc65866f423b8b3ea7ff8dc584a40f87
+    expectation_sha256: 324d026b51eb66e99a934705ab614e44f7bb3f7574dacca85cbafb7203a75ca2
+    normalized_template_sha256: fef8f92d0eb9e8436d85b21e8a44536d046b5d996fc1f8224fc429b51695de04
     primary_kind: ACTION_ITEM
     primary_operation: UPDATE
-    scenario_family: update-action_item-mixed-register-장애-대응-보관-기간
+    semantic_operation: CORRECT
+    scenario_family: action_item-correct-mixed-register-extended
     source_meeting_id: synthetic-meeting-157
     source_project_id: synthetic-project-157
   - case_id: syn-power-158
-    expectation_sha256: 698a0d6e30402a98f72028f5406f4fd2a20ea4f135e1644159a81ed21a941dad
-    normalized_template_sha256: 3a07f5c68a677b9a9f6ab281c44a881eab61f12e046ff9e3860b5eec45aff4e6
+    expectation_sha256: a36803d7a458aa9ae54f4669eb8628aca1eee636650e44714543d3b41fb4cb0f
+    normalized_template_sha256: 89ba8ca0768901fc65045a093c21ea4aa7798a23bdab90691ebe807916fcf721
     primary_kind: ISSUE
     primary_operation: UPDATE
-    scenario_family: update-issue-numeric-boundary-교육-운영-보관-기간
+    semantic_operation: AMEND
+    scenario_family: issue-amend-numeric-boundary-extended
     source_meeting_id: synthetic-meeting-158
     source_project_id: synthetic-project-158
   - case_id: syn-power-159
-    expectation_sha256: 270b205395b2826d5aad408e3051f5f9770c9fd6952dce5556af4c6d7a5fac76
-    normalized_template_sha256: a9f130df4af07e55a5580374e726b94f37fc4e50aeaf80558b40586643feb494
+    expectation_sha256: 2f53fa69a27124fc77904c88923d6708a643b005aaad8a2e803e0868412eb32c
+    normalized_template_sha256: 5429de60f8f471988de92430d5bddb7324ff46c6e60509d049003d7459135154
     primary_kind: STATUS_REPORT
     primary_operation: UPDATE
-    scenario_family: update-status_report-long-context-계약-갱신-보관-기간
+    semantic_operation: CORRECT
+    scenario_family: status_report-correct-long-context-extended
     source_meeting_id: synthetic-meeting-159
     source_project_id: synthetic-project-159
   - case_id: syn-power-160
-    expectation_sha256: 2408cbf291da68728d31d6463159a7ad9de972d2c9a0d276ea6abfb1c0b4693d
-    normalized_template_sha256: ab1bb8012cdb07971c16c2df0f0e627b7360c1d0c3ded1e78017fc337a81789d
+    expectation_sha256: 3716744c33c4c2d92beb94240429d940ea6321be25c4e9d03fb1c34e91859d2b
+    normalized_template_sha256: 78ecc81d59672abf7a66276aa71d35f00145056a9e7864317271a8ee17c5b9c0
     primary_kind: INSIGHT
     primary_operation: UPDATE
-    scenario_family: update-insight-nearby-conflict-실험-분석-보관-기간
+    semantic_operation: AMEND
+    scenario_family: insight-amend-nearby-conflict-extended
     source_meeting_id: synthetic-meeting-160
     source_project_id: synthetic-project-160
   - case_id: syn-power-161
-    expectation_sha256: fe02eaeffccb660af6e098eb75aeb0fa75d6a92c33ad1e811be52ebd66f5dbd2
-    normalized_template_sha256: d468db228f36210a00618d0872bc79392c64f390c6e992f287e556449d92aea8
+    expectation_sha256: 34def3bdfbf66f01d29832582c626311e70f374ee66353dad1346b7491de3678
+    normalized_template_sha256: 236af3c2cf11e0e52f577611013658a5a385e7483c99617e1199e8c2514128f6
     primary_kind: DECISION
     primary_operation: RETRACT
-    scenario_family: retract-decision-negated-proposal-결제-승인-표본-추출
+    semantic_operation: RETRACT
+    scenario_family: decision-retract-negated-proposal-extended
     source_meeting_id: synthetic-meeting-161
     source_project_id: synthetic-project-161
   - case_id: syn-power-162
-    expectation_sha256: f8dffa9e768ec45680fd475fc468335b6ac63c0c7865d9c0d23645d59affa885
-    normalized_template_sha256: 09f458dece187bb2dc06765d7ebf2ad981a617e53b1262b6390800ff192cad91
+    expectation_sha256: 36259fdabda7c80f838f74516256fd5516d4058b19e04d5c926b728b66a72b05
+    normalized_template_sha256: d978159b56386f09b033eb30c37cd34acc07d9968e29dc26a3d078285a41aabb
     primary_kind: ACTION_ITEM
     primary_operation: RETRACT
-    scenario_family: retract-action_item-multiple-candidates-배송-배차-표본-추출
+    semantic_operation: RETRACT
+    scenario_family: action_item-retract-multiple-candidates-extended
     source_meeting_id: synthetic-meeting-162
     source_project_id: synthetic-project-162
   - case_id: syn-power-163
-    expectation_sha256: 1824018976a01776cc12b36a797d8f611cba3aac3f130db5e72b80688fd86df0
-    normalized_template_sha256: adfce732106e790aedeb8548d01f32220a5b47c813c2d39db650fcf9aa8876d2
+    expectation_sha256: 6213bfe0f3a5e135d8cb09b1da644035ce4ae7b85924067a08bb38edbe907d5b
+    normalized_template_sha256: 1b181bc6984fb029bc361b660f0b246953a1e160635582ee38477bafa536f3b6
     primary_kind: ISSUE
     primary_operation: RETRACT
-    scenario_family: retract-issue-cross-batch-reference-고객-상담-표본-추출
+    semantic_operation: RETRACT
+    scenario_family: issue-retract-cross-batch-reference-extended
     source_meeting_id: synthetic-meeting-163
     source_project_id: synthetic-project-163
   - case_id: syn-power-164
-    expectation_sha256: ebc9512066f602074e4f1f28a2e50017af71512dd3a30bf22f1269dcd4905689
-    normalized_template_sha256: 8fd96139259bee3a1b306082286942643cd09e684a1bffe6ed90856d53d89923
+    expectation_sha256: 140ab7c2fa98ca455e78014f55389bf09f29cb35ec00863c7bdda0680fd6de11
+    normalized_template_sha256: ff9b1debf533b3b847d7f9fc962a22a1d632a7e5f878abaeb6865c64e8a26871
     primary_kind: STATUS_REPORT
     primary_operation: RETRACT
-    scenario_family: retract-status_report-late-correction-재고-보충-표본-추출
+    semantic_operation: RETRACT
+    scenario_family: status_report-retract-late-correction-extended
     source_meeting_id: synthetic-meeting-164
     source_project_id: synthetic-project-164
   - case_id: syn-power-165
-    expectation_sha256: d2955d48aa9c0161a387496fed8e29bc5578163831699761e0e7013acf07705b
-    normalized_template_sha256: d1d5214a7c40ee5d99a0d2eb3fa3f9b7925e103074b6e3b7597573637f83091b
+    expectation_sha256: 243a9f6b454ac19fcb1dc11b78e9dfad65ad7bfc4ed5a7d388ad2e235d74f9e2
+    normalized_template_sha256: 901e95f93e4510d656991e7cc338f21ff147ced098905f7e50f491717f155e32
     primary_kind: INSIGHT
     primary_operation: RETRACT
-    scenario_family: retract-insight-elliptical-subject-계정-복구-표본-추출
+    semantic_operation: RETRACT
+    scenario_family: insight-retract-elliptical-subject-extended
     source_meeting_id: synthetic-meeting-165
     source_project_id: synthetic-project-165
   - case_id: syn-power-166
-    expectation_sha256: 2a343713ee3e80ead0363000a2b4b87e7467575924bc7b838626e4ce34dc7b09
-    normalized_template_sha256: f86ce9b8210bf4c9da36026cda89f355ff68f534e7e7e73fc28ebd569494e975
+    expectation_sha256: d8888da939ea1a3a1a9a907e953d6688367ae582fa1fae8561432e331254b6bc
+    normalized_template_sha256: 2cf41b2123f8e61bfc4a64521a00193a8ffbc11a033bea3b2a2b10def7d1e460
     primary_kind: DECISION
     primary_operation: REAFFIRM
-    scenario_family: reaffirm-decision-speakerless-turn-검색-색인-표본-추출
+    semantic_operation: REAFFIRM
+    scenario_family: decision-reaffirm-speakerless-turn-extended
     source_meeting_id: synthetic-meeting-166
     source_project_id: synthetic-project-166
   - case_id: syn-power-167
-    expectation_sha256: 1ed40d10d6cdbaa68a0dd3ca0d1e48ea22c0b6907ad6fa39106b02bee85745d4
-    normalized_template_sha256: 2eb6b007c835a70f72f60bd3f3a44852abf8d2fd10cc3c355ac4b247c51c0651
+    expectation_sha256: b09432133c832c21bd418efe16f4087b626dc774dd66f1b0b5136d57c9e0e8d1
+    normalized_template_sha256: b9385072b826fd77770aa81ec51d98733c9acf0e30c84f20e7334d999008c648
     primary_kind: ACTION_ITEM
     primary_operation: REAFFIRM
-    scenario_family: reaffirm-action_item-mixed-register-정산-검수-표본-추출
+    semantic_operation: REAFFIRM
+    scenario_family: action_item-reaffirm-mixed-register-extended
     source_meeting_id: synthetic-meeting-167
     source_project_id: synthetic-project-167
   - case_id: syn-power-168
-    expectation_sha256: 78e8eb21197af982895291b189c861466eb21f22bc9d5920af265871d7a02523
-    normalized_template_sha256: c6b309131cebf8181a3a230bbd8bc556715e92b7f7d8c68c1de6533495722409
+    expectation_sha256: 24cf9f3e22daf2f89040da9505de95e763301f143dc24102422a4b5e340db968
+    normalized_template_sha256: c7e2c427f2d885cfd717eed586f16a7e359eee6add839d3fe70c441e811f26b7
     primary_kind: ISSUE
     primary_operation: REAFFIRM
-    scenario_family: reaffirm-issue-numeric-boundary-알림-발송-표본-추출
+    semantic_operation: REAFFIRM
+    scenario_family: issue-reaffirm-numeric-boundary-extended
     source_meeting_id: synthetic-meeting-168
     source_project_id: synthetic-project-168
   - case_id: syn-power-169
-    expectation_sha256: 75e914d5f5d8905b7b59c99ed3debce2edd17ac24025ef3d033eefececf69c15
-    normalized_template_sha256: e538a1122ab0580bb4e4ac0e30254fc005d79cc203493834d520d3c967af8cff
+    expectation_sha256: 311abbb04c44a66316644b053d9fd9967d3ab4e4bca4558f2b17246213ffa65e
+    normalized_template_sha256: 200e461c0d38308c9c86bdbbc446f0bfc7bf95b51666ad3abdd93281c26f33c4
     primary_kind: STATUS_REPORT
     primary_operation: REAFFIRM
-    scenario_family: reaffirm-status_report-long-context-예약-변경-표본-추출
+    semantic_operation: REAFFIRM
+    scenario_family: status_report-reaffirm-long-context-extended
     source_meeting_id: synthetic-meeting-169
     source_project_id: synthetic-project-169
   - case_id: syn-power-170
-    expectation_sha256: 363b889d3e3b198611750118b14410f28f4ff0199dc299c1621b6ecf47ac0993
-    normalized_template_sha256: 9b33404a72af1db41f07634cd9f8c28dcadcb14be5cd3bc9e73d9fd49800a50d
+    expectation_sha256: 63b609a97716b1dfedc5b51182434a8517f6efb16b261f01b4bebe3f264a2234
+    normalized_template_sha256: e9be015218494e341bec24863d18cc8e63f1b0d8fd1a58ebbe0697a48ec1bbde
     primary_kind: INSIGHT
     primary_operation: REAFFIRM
-    scenario_family: reaffirm-insight-nearby-conflict-보안-점검-표본-추출
+    semantic_operation: REAFFIRM
+    scenario_family: insight-reaffirm-nearby-conflict-extended
     source_meeting_id: synthetic-meeting-170
     source_project_id: synthetic-project-170
   - case_id: syn-power-171
-    expectation_sha256: fb45481dcbeee9733e386b9389549639d5f912da0db80a8aa735c50c9f7965ce
-    normalized_template_sha256: 7ed541a536edec87bdfa94792e2890e902018467e38f767ab936349569665a8e
+    expectation_sha256: abb4c2aeeb8d9153a7c14de26239532b5a50fba064618eb467da1a818185cf78
+    normalized_template_sha256: 4e7b6e0d0f660aac184596e912e2fd9d477eddd724182cb15b96305786c2fc49
     primary_kind: DECISION
     primary_operation: RESOLVE
-    scenario_family: resolve-decision-negated-proposal-문서-이관-표본-추출
+    semantic_operation: RESOLVE
+    scenario_family: decision-resolve-negated-proposal-extended
     source_meeting_id: synthetic-meeting-171
     source_project_id: synthetic-project-171
   - case_id: syn-power-172
-    expectation_sha256: 890b6c589c1328a5ffd2b0b35b6768ff95b5614c096ff9ddbdb6281c90e2f204
-    normalized_template_sha256: 20fdde8971df0d911ba49c2ee6f6ca20836bfac82adbc0cc5e006c9790b855d2
+    expectation_sha256: e9385c147f890513d17caac6eff451d448809787c3f1a93a39da52f185028102
+    normalized_template_sha256: 37811fafd88940f724adbcb9f64424cf3ff31ee2f9bf1ca239cf44c9c1008e50
     primary_kind: ACTION_ITEM
     primary_operation: RESOLVE
-    scenario_family: resolve-action_item-multiple-candidates-품질-감사-표본-추출
+    semantic_operation: RESOLVE
+    scenario_family: action_item-resolve-multiple-candidates-extended
     source_meeting_id: synthetic-meeting-172
     source_project_id: synthetic-project-172
   - case_id: syn-power-173
-    expectation_sha256: 73089f759a037a13d75e17f48c4305ae6d8ae0f11074468b00a6ed5c813f6d48
-    normalized_template_sha256: ff0569a8254f9f5d28de9820f5a2d373eebff645599dedb15c0ab9e8ec64841d
+    expectation_sha256: c099f78ccb0ea5ad09980e660c93e2035372e0b522cede39f50cd2b0ad140ec2
+    normalized_template_sha256: df21918d5cdf0c99eecf25bb7185feb95164dc83fbfb764bfc84390379770951
     primary_kind: ISSUE
     primary_operation: RESOLVE
-    scenario_family: resolve-issue-cross-batch-reference-장애-대응-표본-추출
+    semantic_operation: RESOLVE
+    scenario_family: issue-resolve-cross-batch-reference-extended
     source_meeting_id: synthetic-meeting-173
     source_project_id: synthetic-project-173
   - case_id: syn-power-174
-    expectation_sha256: ac61f4ce14e98476a8eba68eae95a2f87a5e4d808a9c78ea68f97100f83d7cb5
-    normalized_template_sha256: 454f493bfe3372f3256904fd3ab3820998851afeb543e959f8cfd9d25b566c45
+    expectation_sha256: 1e8039f61f1c753eeba0a1ca1c832db919ca55bb82c2bb124fb103db9b9aceaf
+    normalized_template_sha256: a754cdc36fdfef91c3cc4f5e99568e586f998d38f4c5a8d59a9f2439f079af9a
     primary_kind: STATUS_REPORT
     primary_operation: RESOLVE
-    scenario_family: resolve-status_report-late-correction-교육-운영-표본-추출
+    semantic_operation: RESOLVE
+    scenario_family: status_report-resolve-late-correction-extended
     source_meeting_id: synthetic-meeting-174
     source_project_id: synthetic-project-174
   - case_id: syn-power-175
-    expectation_sha256: 0b63609a1e168878aaf3e36bf3dd13bd2b24b205af60a9cc279e215c05d1b902
-    normalized_template_sha256: 88f02a378db458528303c7a9d9a87b92f3f47a8e6d19f8d778257d995408e0fd
+    expectation_sha256: 71cb0be807ae8ac449b0b7444d3a583781e28abafbbe22bb9fddc8bf29fd05ba
+    normalized_template_sha256: 27412eccdb5b194cdd3d3ee49236537c86ce1ecf59c0643cbc73eaf28ac24948
     primary_kind: INSIGHT
     primary_operation: RESOLVE
-    scenario_family: resolve-insight-elliptical-subject-계약-갱신-표본-추출
+    semantic_operation: RESOLVE
+    scenario_family: insight-resolve-elliptical-subject-extended
     source_meeting_id: synthetic-meeting-175
     source_project_id: synthetic-project-175
   - case_id: syn-power-176
-    expectation_sha256: 9be66ce3e7ee1ed7e467c1701f3120d4306eaba56284b7ac4db13e1140f7cbd4
-    normalized_template_sha256: 254366e5a9af5d8de61affd2e86dbf1bff2e5b67f85ed4ba0d9c99996adcbcf2
+    expectation_sha256: c2fc4266a4fa6227d737ac67dbb2511122676b544e41201d2e6cca662041d874
+    normalized_template_sha256: 53af016ceac7b513f6737deab984dd9c93c16b70671b63570d151da8234add13
     primary_kind: DECISION
     primary_operation: CREATE
-    scenario_family: create-decision-speakerless-turn-실험-분석-표본-추출
+    semantic_operation: CREATE
+    scenario_family: decision-create-speakerless-turn-extended
     source_meeting_id: synthetic-meeting-176
     source_project_id: synthetic-project-176
   - case_id: syn-power-177
-    expectation_sha256: 4ddb6a9f5e601effafbb7b86a4b8967085a7e9ff44a02e8b9d746c5c125b1557
-    normalized_template_sha256: 952c13099df4d218ee916682dcd0c818507a4848c9620555835bd979ea37b8ce
+    expectation_sha256: fb641d159c3962595ae52b7e8746e46cafad346870cc6c165f3d0e104743a016
+    normalized_template_sha256: b8ff3416e4f1e31d62928694a11b11a481f6d6f464660999feb3ce83f78cd87d
     primary_kind: ACTION_ITEM
     primary_operation: CREATE
-    scenario_family: create-action_item-mixed-register-결제-승인-대응-시간
+    semantic_operation: CREATE
+    scenario_family: action_item-create-mixed-register-extended
     source_meeting_id: synthetic-meeting-177
     source_project_id: synthetic-project-177
   - case_id: syn-power-178
-    expectation_sha256: 4c9bc908fc4217bf7422c491306d1887d7092cb2a968c1eb69be135c033a2a63
-    normalized_template_sha256: 73203482d422d615149273a14b10b2250c5dfa90881811b1962307847c0cf607
+    expectation_sha256: 54f2efd18952acb6290165f10711892d1cac6b0169d5f1f3b84a9f3e3a99bf55
+    normalized_template_sha256: 04f4bdde77ed9cff35260e983afe93221c231a1c18af2949a6e516034ff92cbe
     primary_kind: ISSUE
     primary_operation: CREATE
-    scenario_family: create-issue-numeric-boundary-배송-배차-대응-시간
+    semantic_operation: CREATE
+    scenario_family: issue-create-numeric-boundary-extended
     source_meeting_id: synthetic-meeting-178
     source_project_id: synthetic-project-178
   - case_id: syn-power-179
-    expectation_sha256: 2c5f3c635c82386eedaf8c63c698d960455e8d0417ae7c2838d0762169d6bc10
-    normalized_template_sha256: 5eb21aede7b438586cca9ff63ec7d5042b76daf6d659e8aee29f185c4b1bd795
+    expectation_sha256: 1d338bb28f677f07d0d70c0d8c3ff51673aec90a468f1ac4241fd2dbeb676b62
+    normalized_template_sha256: c94cfdf2557308464e391886250de4d0483384c1722755c4fade765d726c15a7
     primary_kind: STATUS_REPORT
     primary_operation: CREATE
-    scenario_family: create-status_report-long-context-고객-상담-대응-시간
+    semantic_operation: CREATE
+    scenario_family: status_report-create-long-context-extended
     source_meeting_id: synthetic-meeting-179
     source_project_id: synthetic-project-179
   - case_id: syn-power-180
-    expectation_sha256: d3f479029b1b7f4acc185977fc6f917034151f3f9d3a24b5621d8d696b4c7ca0
-    normalized_template_sha256: 1eedd9dd6eb91dc9b93f15f1b6d192a737282c70ddb75a37ca038a7df35941c1
+    expectation_sha256: 765d3493a265356412181f05adabfd5ff93d10b04a2abcefb520a0842dbcccc8
+    normalized_template_sha256: 255811cd343809f89abebb69743520d226e6229cde7bb89a4501e0807ac7c6bc
     primary_kind: INSIGHT
     primary_operation: CREATE
-    scenario_family: create-insight-nearby-conflict-재고-보충-대응-시간
+    semantic_operation: CREATE
+    scenario_family: insight-create-nearby-conflict-extended
     source_meeting_id: synthetic-meeting-180
     source_project_id: synthetic-project-180
   - case_id: syn-power-181
-    expectation_sha256: 98cb6ae7d984a0b9d10b5f7b51ee6576a34b526b8554f74fecb5f09d17a9d642
-    normalized_template_sha256: 226983d0a46f491b0e8a51759219f5588dc5117a6f6aedd2efb2be9ba8261d85
+    expectation_sha256: 20c0956b5d063e5af7fcd673d919f4ed20e47afc7355fa18804f8bcbcfdb9911
+    normalized_template_sha256: d6c937b055a495267273decab1e6beca2239547d931c4cfdc3de99a769062eea
     primary_kind: DECISION
     primary_operation: UPDATE
-    scenario_family: update-decision-negated-proposal-계정-복구-대응-시간
+    semantic_operation: CORRECT
+    scenario_family: decision-correct-negated-proposal-extended
     source_meeting_id: synthetic-meeting-181
     source_project_id: synthetic-project-181
   - case_id: syn-power-182
-    expectation_sha256: 14a3fb42129b6069f4f4971a7fcc917b2546e7451d22a4681356507a425e6031
-    normalized_template_sha256: d1785852f63d1b31c7c3711cae51e4a3f3a6cef801b6b83a172ee640bc33e790
+    expectation_sha256: 3f4552be2eda919706f74395d03841b7688d9ea611dd5ba7447141cdd18c550f
+    normalized_template_sha256: 86c031b24b81e7bd125a4fe862be520302ef74bffa0dc5e93f3b91990216a90b
     primary_kind: ACTION_ITEM
     primary_operation: UPDATE
-    scenario_family: update-action_item-multiple-candidates-검색-색인-대응-시간
+    semantic_operation: AMEND
+    scenario_family: action_item-amend-multiple-candidates-extended
     source_meeting_id: synthetic-meeting-182
     source_project_id: synthetic-project-182
   - case_id: syn-power-183
-    expectation_sha256: df452b0167b9d99b061ad416d36f778b4eb18dc3399db5bb63a738e520dca5da
-    normalized_template_sha256: 7774a3045462ddbde2f98602d94d7f8c61d35f13a48f2267d9d954593374f51e
+    expectation_sha256: efe163d2188c26ae9ac9d60e8b58df0ce2bf05d23be047aba8c69151e38bc9c9
+    normalized_template_sha256: ba3697ba6e3cf9becda46e2925a9af2d54fdd26da673dfae0cf604ebec97fed1
     primary_kind: ISSUE
     primary_operation: UPDATE
-    scenario_family: update-issue-cross-batch-reference-정산-검수-대응-시간
+    semantic_operation: CORRECT
+    scenario_family: issue-correct-cross-batch-reference-extended
     source_meeting_id: synthetic-meeting-183
     source_project_id: synthetic-project-183
   - case_id: syn-power-184
-    expectation_sha256: 11149a792fcbc48239b6a902b7d042ab374bc5ff1417e785b70f5122b0e946b9
-    normalized_template_sha256: 56d25d1462d8e38ab0f7098b42a5d708bf4328265139b09ab389116546d91d98
+    expectation_sha256: db5a66d4bd127f9af8f18e7a14f9fd9e1b8a2124b0c81f80c66777daa7aedde1
+    normalized_template_sha256: 59d6bd2ded92dacc63f17c92fc7de3508638d1692fd98960dac7dda08a3f5d1a
     primary_kind: STATUS_REPORT
     primary_operation: UPDATE
-    scenario_family: update-status_report-late-correction-알림-발송-대응-시간
+    semantic_operation: AMEND
+    scenario_family: status_report-amend-late-correction-extended
     source_meeting_id: synthetic-meeting-184
     source_project_id: synthetic-project-184
   - case_id: syn-power-185
-    expectation_sha256: 3f9bf3d4989da969879661d37d48dd9957d6af7662224a189be9d41d7c5fcc36
-    normalized_template_sha256: 7be4b55bd1c19a20a46cc50e04029063f216b6ef80edefc10109e549687c63e4
+    expectation_sha256: 7a6b1ae5ff4e4abd7c645a95c7068a1f589f2fb3b8ccfb8403992161d00eb888
+    normalized_template_sha256: 7c06a6f0dd1d808377c885983162faab397f96edcfc928cf6c6fd30e5b651a19
     primary_kind: INSIGHT
     primary_operation: UPDATE
-    scenario_family: update-insight-elliptical-subject-예약-변경-대응-시간
+    semantic_operation: CORRECT
+    scenario_family: insight-correct-elliptical-subject-extended
     source_meeting_id: synthetic-meeting-185
     source_project_id: synthetic-project-185
   - case_id: syn-power-186
-    expectation_sha256: aa27681ec2eff2981f8457d411b3e1707b82a6423b242acb8f2aabacb002a031
-    normalized_template_sha256: 57fbbf7f680e3f83788bc04c218786b4671a809878ba6baba74ff36669cdd5ac
+    expectation_sha256: 12ee9658cd8ca68a7f21d7205b367899f2e84723090c27efa86a6f88014b0383
+    normalized_template_sha256: c9e9cec62fb96e1762a58a7200733d5d09821e5b51d9fcbe024e205cfd9183cd
     primary_kind: DECISION
     primary_operation: RETRACT
-    scenario_family: retract-decision-speakerless-turn-보안-점검-대응-시간
+    semantic_operation: RETRACT
+    scenario_family: decision-retract-speakerless-turn-extended
     source_meeting_id: synthetic-meeting-186
     source_project_id: synthetic-project-186
   - case_id: syn-power-187
-    expectation_sha256: 11a556b05f033dae0947480ef28fc95c10bba2812e1a552b13fd4e0106781e47
-    normalized_template_sha256: 7b1c378627c82634523baa886c30c12b96949d649fe425072c861767f9c52d98
+    expectation_sha256: 8b6d63b0cf90c75fd282cef1d9b96acef26ad83a26a939604548b4634f7656e1
+    normalized_template_sha256: c5394834b554ef0898d514e1c06882ce5eb61e0a62229a5fc4eab91c51c3199f
     primary_kind: ACTION_ITEM
     primary_operation: RETRACT
-    scenario_family: retract-action_item-mixed-register-문서-이관-대응-시간
+    semantic_operation: RETRACT
+    scenario_family: action_item-retract-mixed-register-extended
     source_meeting_id: synthetic-meeting-187
     source_project_id: synthetic-project-187
   - case_id: syn-power-188
-    expectation_sha256: fe0e81a94099ae4e73bb6a9ad0974ad1e2bd2df7ab083ff7f51f08e971287d4b
-    normalized_template_sha256: c32bf17350dec06348f5d4079d3ad85334b61b16b9a444c9009ddb6d2d51f330
+    expectation_sha256: 7f72e6eeddf08a6f570d9915c0099fe1ae3673818690af492c5abf5d586e3a7c
+    normalized_template_sha256: b3dce9fa15f624fbb8989a3ec6dd12ff9643548a54a3e98b3ddaff6dc9a1c1c4
     primary_kind: ISSUE
     primary_operation: RETRACT
-    scenario_family: retract-issue-numeric-boundary-품질-감사-대응-시간
+    semantic_operation: RETRACT
+    scenario_family: issue-retract-numeric-boundary-extended
     source_meeting_id: synthetic-meeting-188
     source_project_id: synthetic-project-188
   - case_id: syn-power-189
-    expectation_sha256: ac8f004f3f0465e14e5c18af25a15b3452494597788f78b9291325ef6d2f65da
-    normalized_template_sha256: 0e5cd70a526e56a4df7444cfc5711906960ba630b959f6ad2a651d10cb5cd597
+    expectation_sha256: 0dc8dbd770013d6e3c72cb115da6c2974c6658711b4ea3917dbfb9ee758bdd28
+    normalized_template_sha256: 0a9cfb368288267c7f7c20aeff92358fe0a0ac8a728d338e7a9666e4c4288966
     primary_kind: STATUS_REPORT
     primary_operation: RETRACT
-    scenario_family: retract-status_report-long-context-장애-대응-대응-시간
+    semantic_operation: RETRACT
+    scenario_family: status_report-retract-long-context-extended
     source_meeting_id: synthetic-meeting-189
     source_project_id: synthetic-project-189
   - case_id: syn-power-190
-    expectation_sha256: 953283bad3ef4a91224f449357f7d31842ba8f779a8e25e97122b469184e9ac0
-    normalized_template_sha256: f147a9664979366b68ff939db84f72a3837b8806e99bc2e17aad38f005444146
+    expectation_sha256: 7bbd0a16e781919a3cec07f9c149c1490f8649068b0db3da3639c33b0a3b7e15
+    normalized_template_sha256: 2efaecaf0e17443b5157c42a0eb8d248db888213d7d83654f4693a5ddd087a9b
     primary_kind: INSIGHT
     primary_operation: RETRACT
-    scenario_family: retract-insight-nearby-conflict-교육-운영-대응-시간
+    semantic_operation: RETRACT
+    scenario_family: insight-retract-nearby-conflict-extended
     source_meeting_id: synthetic-meeting-190
     source_project_id: synthetic-project-190
   - case_id: syn-power-191
-    expectation_sha256: aa23df5eeba7ab2c5b577dd63bb18c2b13ed12a04b0e9f74cf9d630fabcaef6b
-    normalized_template_sha256: cb6aab8112ac88fd0689173cc9902fa396c694508b59acaf2ade148c095ecf4f
+    expectation_sha256: 07e1b94058e8e5ce3ce647bc192b906da3f2dd88ab104b2412880b99c4b1ccce
+    normalized_template_sha256: 81ba0dc2f58709f4acfcd2157502ec9d03156a3c4c82f6d36a80cd7fe14daf6e
     primary_kind: DECISION
     primary_operation: REAFFIRM
-    scenario_family: reaffirm-decision-negated-proposal-계약-갱신-대응-시간
+    semantic_operation: REAFFIRM
+    scenario_family: decision-reaffirm-negated-proposal-extended
     source_meeting_id: synthetic-meeting-191
     source_project_id: synthetic-project-191
   - case_id: syn-power-192
-    expectation_sha256: f98141f9b96d32740fd528c22fca99d6b9472b04fe515e373a7e5ddbc9e1a40c
-    normalized_template_sha256: 834b46db081ec16d82cf19cf53b82f9cdbfa4966dc2ef8f9faffe152b848492a
+    expectation_sha256: b4f8007283c1c497d7715778c8a773614e2258856cca226f35c1d0c0612d158d
+    normalized_template_sha256: b70e06bae198a023fdda5a2ab87896b06ae2ebe19fcb7ed1249b70cef497c4c0
     primary_kind: ACTION_ITEM
     primary_operation: REAFFIRM
-    scenario_family: reaffirm-action_item-multiple-candidates-실험-분석-대응-시간
+    semantic_operation: REAFFIRM
+    scenario_family: action_item-reaffirm-multiple-candidates-extended
     source_meeting_id: synthetic-meeting-192
     source_project_id: synthetic-project-192
   - case_id: syn-power-193
-    expectation_sha256: 4128417e4e991d4f46f35085cd74740785a2c902885393e518cec817ab596580
-    normalized_template_sha256: e87ea70d0594d15107ce1dd4b2b3dc45d4c10c03f36b633284354cf38e22ac47
+    expectation_sha256: f291b95b95765047507a643e873e09792fa5bd9d908b9f10c2c57bd8cc6a41ad
+    normalized_template_sha256: 78a598737cc8882f7ebdcb3c4a093294e83a2703468f7e310ebd16520be0832a
     primary_kind: ISSUE
     primary_operation: REAFFIRM
-    scenario_family: reaffirm-issue-cross-batch-reference-결제-승인-상태-보고
+    semantic_operation: REAFFIRM
+    scenario_family: issue-reaffirm-cross-batch-reference-extended
     source_meeting_id: synthetic-meeting-193
     source_project_id: synthetic-project-193
   - case_id: syn-power-194
-    expectation_sha256: 200846f851e4c89aa7c6e0f87c2f43c11b4ad5148888e453d9431af702d4160b
-    normalized_template_sha256: f975b97c4f2926aa5ace4e7665f997fa9675c9592897451200862d36df3ef911
+    expectation_sha256: 34e6b7bb4cedba94f0e1ff76a13989683f27ec13be95f84b8e09a7f6ba9067b8
+    normalized_template_sha256: 4c9ac71768894fd9a8bdeccc021b44d0a86d49bd8f06163096493b5621f56bf8
     primary_kind: STATUS_REPORT
     primary_operation: REAFFIRM
-    scenario_family: reaffirm-status_report-late-correction-배송-배차-상태-보고
+    semantic_operation: REAFFIRM
+    scenario_family: status_report-reaffirm-late-correction-extended
     source_meeting_id: synthetic-meeting-194
     source_project_id: synthetic-project-194
   - case_id: syn-power-195
-    expectation_sha256: 3f5ba452cb3abe0592141be98cba6be419dcb44fe458803d60a9143d1d5ff132
-    normalized_template_sha256: e09f7703f082f39e46ffb9618a444421fe3969d0ec9562462c194488e632eccf
+    expectation_sha256: eeca0630699a21a51b95ec2b2a93e88c3be01ac5f51e0eeb23406e2e802cc3aa
+    normalized_template_sha256: 6a929cf88ff7a582b63813bd0965118478cf3a4a81c7f59031daaea28abf20df
     primary_kind: INSIGHT
     primary_operation: REAFFIRM
-    scenario_family: reaffirm-insight-elliptical-subject-고객-상담-상태-보고
+    semantic_operation: REAFFIRM
+    scenario_family: insight-reaffirm-elliptical-subject-extended
     source_meeting_id: synthetic-meeting-195
     source_project_id: synthetic-project-195
   - case_id: syn-power-196
-    expectation_sha256: e2a78349104a3e3c448588f805891da53d903fa8912275839f8154a4d32e9a6c
-    normalized_template_sha256: ec79019b45ab3a0f53043e81a5fc577eaaf79e21f78569c66ea200ac097d3cde
+    expectation_sha256: e85466a99683d63a14fdaef38c3db4e43eb43181107f5b1be4e524cbd3a3a928
+    normalized_template_sha256: 258db45609a20aa7465c7d94e69a2da9d08ddb52bcd2b9ebfc35e0fb67d54af0
     primary_kind: DECISION
     primary_operation: RESOLVE
-    scenario_family: resolve-decision-speakerless-turn-재고-보충-상태-보고
+    semantic_operation: RESOLVE
+    scenario_family: decision-resolve-speakerless-turn-extended
     source_meeting_id: synthetic-meeting-196
     source_project_id: synthetic-project-196
   - case_id: syn-power-197
-    expectation_sha256: a748d60be369ec2039f3e60dcf83c325f8837619ff9e93af303f09980ca0e6ba
-    normalized_template_sha256: 53115bd271ad5e601194321b84a5b8b9b5db0a47fd69493c9b6f7f43a32460e7
+    expectation_sha256: ec952ba14c560049fd92868726e90bc3ae74d02ae0bfc72f5dfde1bca7ea08c5
+    normalized_template_sha256: 817816b0e2a483f4be2520635783056b40fbd2366de620bd28a119680d78beb1
     primary_kind: ACTION_ITEM
     primary_operation: RESOLVE
-    scenario_family: resolve-action_item-mixed-register-계정-복구-상태-보고
+    semantic_operation: RESOLVE
+    scenario_family: action_item-resolve-mixed-register-extended
     source_meeting_id: synthetic-meeting-197
     source_project_id: synthetic-project-197
   - case_id: syn-power-198
-    expectation_sha256: bcdc44605ac7eed36b5c33bb54bab6784638301d934850b51ccdbdcc85d6e2bf
-    normalized_template_sha256: 8cc6d3d1e0d8c4f71fe4cc40565e7ee218feb35f1600fdddaeec19a4fb64040e
+    expectation_sha256: 39ed6013891365a16133b81a69434a814f6960cd10683c1b561aea5066293d37
+    normalized_template_sha256: ec7db451a5aae4ec09ad8a910ba88eaf8d2401e49208eb46c605ffebd51bf81f
     primary_kind: ISSUE
     primary_operation: RESOLVE
-    scenario_family: resolve-issue-numeric-boundary-검색-색인-상태-보고
+    semantic_operation: RESOLVE
+    scenario_family: issue-resolve-numeric-boundary-extended
     source_meeting_id: synthetic-meeting-198
     source_project_id: synthetic-project-198
   - case_id: syn-power-199
-    expectation_sha256: 0b72b232cd4d28267c805992455d8ec941cc14994c9b3791fe3b29ca07aff1ba
-    normalized_template_sha256: 436d71ab5fa49df8dcbab5a84a395251d69621a11667563e476c2508530ccf21
+    expectation_sha256: f1272b3aca37bee94db8f5a49c9e33e8d9b962918b79a91512b363bc7aa3875e
+    normalized_template_sha256: 09f6ff2750d5b84575ab18cdd0ab27509bbf9c79613902c0c36fbb5a81f0eb53
     primary_kind: STATUS_REPORT
     primary_operation: RESOLVE
-    scenario_family: resolve-status_report-long-context-정산-검수-상태-보고
+    semantic_operation: RESOLVE
+    scenario_family: status_report-resolve-long-context-extended
     source_meeting_id: synthetic-meeting-199
     source_project_id: synthetic-project-199
   - case_id: syn-power-200
-    expectation_sha256: 55006c31fba03f1404888acd09adbf9e43215e531a83fe1a6949f6d1896df927
-    normalized_template_sha256: 8ff5443283557e9bd5c45c3e5836c51c57a27a3b736456e636cec9756d91efba
+    expectation_sha256: 17a83fce8292b04e4dc2bda3766f5ed6d1a1ca99016c31a7d7e34e1d3f92123f
+    normalized_template_sha256: e5520bc1abf4b47cd9c37f1028d4a854eab1b6a5fb7791840ab42d75138a6829
     primary_kind: INSIGHT
     primary_operation: RESOLVE
-    scenario_family: resolve-insight-nearby-conflict-알림-발송-상태-보고
+    semantic_operation: RESOLVE
+    scenario_family: insight-resolve-nearby-conflict-extended
     source_meeting_id: synthetic-meeting-200
     source_project_id: synthetic-project-200
   - case_id: syn-power-201
-    expectation_sha256: c0749d62759b239789026fea00fc2fa42a36ffaebc34259e101d113afdc5eccf
-    normalized_template_sha256: 2c6c6f5ef61ce66f5ca6523090517401d95a9ae762e227e0af4cac0124757035
+    expectation_sha256: a30c38e5aa778a048e436ad51ca33698571a37fbbb42cb3310f536a7d1a26d97
+    normalized_template_sha256: 79f669630001055b83d60b6d30b725ac14d8c3c88a98fb484d33b46747125a91
     primary_kind: DECISION
     primary_operation: CREATE
-    scenario_family: create-decision-negated-proposal-예약-변경-상태-보고
+    semantic_operation: CREATE
+    scenario_family: decision-create-negated-proposal-deep
     source_meeting_id: synthetic-meeting-201
     source_project_id: synthetic-project-201
   - case_id: syn-power-202
-    expectation_sha256: 65c56db08cccbdee158efd8426dee3e14f3cacf79163afff16e38ec91baf8e92
-    normalized_template_sha256: 6b5558af6e3804a0da0ab9ec36e2353a690cab12a85c40162eecfbfea1c3ffe8
+    expectation_sha256: 37317c61321252fbeaf39f8c64cc1b2a9d3e2925bd447c16270fc025d04693a3
+    normalized_template_sha256: a72da632eb906f517473a9e453514fdff13d5afdc65a956114c1e4cab6475f6f
     primary_kind: ACTION_ITEM
     primary_operation: CREATE
-    scenario_family: create-action_item-multiple-candidates-보안-점검-상태-보고
+    semantic_operation: CREATE
+    scenario_family: action_item-create-multiple-candidates-deep
     source_meeting_id: synthetic-meeting-202
     source_project_id: synthetic-project-202
   - case_id: syn-power-203
-    expectation_sha256: b40c7f518022f8642582b2c090cb42152bbcd13b4ad71ad36e7e4abcfde4cf70
-    normalized_template_sha256: 63acbda7e8cff39e09be0ed013f6b7ef162934087ee8ad128cb1aa39b3c478e8
+    expectation_sha256: 11df99690e1833f1235fcdcab7a5a284d571a809d6a3234b42f475aed706ce9c
+    normalized_template_sha256: 19a726122904e4a3afdc2cd05c3d0d600c2ed31b0660d675f0a5b312f720a1cd
     primary_kind: ISSUE
     primary_operation: CREATE
-    scenario_family: create-issue-cross-batch-reference-문서-이관-상태-보고
+    semantic_operation: CREATE
+    scenario_family: issue-create-cross-batch-reference-deep
     source_meeting_id: synthetic-meeting-203
     source_project_id: synthetic-project-203
   - case_id: syn-power-204
-    expectation_sha256: 3e82daa4247317845e0dcfce16f1454ae06e3cc8743387cbb6accb14200285d9
-    normalized_template_sha256: f1ea69af949084c57850092e7ad63f8089ad0ae58d292c433477de17000b2e54
+    expectation_sha256: e118d5ae3c445d6a11084cee72589f8cce0b84f8886e84f1bda3bc343b35b93d
+    normalized_template_sha256: 9166499ac06c0c1ed39c34882f1a45c0cafc2ddeade1f1012935120cf1ba27fe
     primary_kind: STATUS_REPORT
     primary_operation: CREATE
-    scenario_family: create-status_report-late-correction-품질-감사-상태-보고
+    semantic_operation: CREATE
+    scenario_family: status_report-create-late-correction-deep
     source_meeting_id: synthetic-meeting-204
     source_project_id: synthetic-project-204
   - case_id: syn-power-205
-    expectation_sha256: 2dda665d801dec86e496dd03eaf22fb15aa03af46de2bb1bfae7f03cf181dca0
-    normalized_template_sha256: e1e63bbcf98387da60b114239e7d9afcad21ad31197988d6e188f4391c333d81
+    expectation_sha256: e5cb2aa5deaa1e8cf6a06124a1eae76251f7de099e16a9afc56a73b4d9b088b9
+    normalized_template_sha256: 929e4a79224cbc2caac31850fcd6605009b46a4a79d791303c0faafc4ad79b7e
     primary_kind: INSIGHT
     primary_operation: CREATE
-    scenario_family: create-insight-elliptical-subject-장애-대응-상태-보고
+    semantic_operation: CREATE
+    scenario_family: insight-create-elliptical-subject-deep
     source_meeting_id: synthetic-meeting-205
     source_project_id: synthetic-project-205
   - case_id: syn-power-206
-    expectation_sha256: 5ec0ea231bdf20c3a1e88903db7b6a248839e45b0b9e7cc0c3fbf58f0023cecb
-    normalized_template_sha256: 51620439328945fa767ca214770a991d3ae16647fd1b3028f07761ba01e2807b
+    expectation_sha256: 5ad2c818dde1e429f2e907d594783bc8f95093f9cc4fc0154d3140054f78b8cf
+    normalized_template_sha256: 5911a404ea6aa29cebd342a1c8acd76a65b3b86f90e76285d022e2ecdd9dd74d
     primary_kind: DECISION
     primary_operation: UPDATE
-    scenario_family: update-decision-speakerless-turn-교육-운영-상태-보고
+    semantic_operation: AMEND
+    scenario_family: decision-amend-speakerless-turn-deep
     source_meeting_id: synthetic-meeting-206
     source_project_id: synthetic-project-206
   - case_id: syn-power-207
-    expectation_sha256: 2256eb6c170a5384fcf80319f2f5cc80982ce309e403fc3ce8eccc3d785f2102
-    normalized_template_sha256: d97b359832e11eb598a490eda74c004a536bad891c42e6d769d26535002efc57
+    expectation_sha256: 2d8f9538b667854c4688660d10cecc20762b102cde0b0dc331e352e492925d8b
+    normalized_template_sha256: fe35a33d3762726438244f0ea21d56b93405b26fed05cf72eab8f6968e61c5cb
     primary_kind: ACTION_ITEM
     primary_operation: UPDATE
-    scenario_family: update-action_item-mixed-register-계약-갱신-상태-보고
+    semantic_operation: CORRECT
+    scenario_family: action_item-correct-mixed-register-deep
     source_meeting_id: synthetic-meeting-207
     source_project_id: synthetic-project-207
   - case_id: syn-power-208
-    expectation_sha256: aeaea8180b4de6fa81e6ad10d83c8623f61b270f5e9aef96659e440766e8120a
-    normalized_template_sha256: 428c4ed922a29a0a55ade60a0366228865f7d34d84457d819dda7a5c0012ce9f
+    expectation_sha256: 801adf11152d25d4f7066c7f32267b055de5899076fd719e84c3ecb253a99931
+    normalized_template_sha256: 4bd9fa0c6c5787c2aa6c2da9c0f843ce26c6a693cfe24b8d8891706a7c9eb31b
     primary_kind: ISSUE
     primary_operation: UPDATE
-    scenario_family: update-issue-numeric-boundary-실험-분석-상태-보고
+    semantic_operation: AMEND
+    scenario_family: issue-amend-numeric-boundary-deep
     source_meeting_id: synthetic-meeting-208
     source_project_id: synthetic-project-208
   - case_id: syn-power-209
-    expectation_sha256: 582e867a69eca266f7165cd657f2dc6e6cbc280b1556b13850e3f399aa1b1912
-    normalized_template_sha256: 9343ac0ae64d6da3f838a55aa9038d42066717f5e40e2ba9935e8936d59b1fe0
+    expectation_sha256: b160b515aee68f967ec0a573233563de661549a87a5b57ce299b1998bab2b910
+    normalized_template_sha256: b4789d7b95fb19a0e1dfc9bcb89020fe18054e7724a476cf92b02ad8491e0450
     primary_kind: STATUS_REPORT
     primary_operation: UPDATE
-    scenario_family: update-status_report-long-context-결제-승인-고객-안내
+    semantic_operation: CORRECT
+    scenario_family: status_report-correct-long-context-deep
     source_meeting_id: synthetic-meeting-209
     source_project_id: synthetic-project-209
   - case_id: syn-power-210
-    expectation_sha256: 8bf5c167ff59562b2dd1e2c1445ae4d585fc8ca189d99fcb65efef48e4e5cd69
-    normalized_template_sha256: e31e35235638900420c4e89f4fbf714ce6d02f639f4e2dce5f14e4e5ae39a210
+    expectation_sha256: 007ee735ae56b06efab9bc21a156c53d86da3e99e4e2f497ce719b99be2059dc
+    normalized_template_sha256: b1834986e821b70862f2f2cd87cdf43ae37caf8f2afc4e88d65405f8c6262cd7
     primary_kind: INSIGHT
     primary_operation: UPDATE
-    scenario_family: update-insight-nearby-conflict-배송-배차-고객-안내
+    semantic_operation: AMEND
+    scenario_family: insight-amend-nearby-conflict-deep
     source_meeting_id: synthetic-meeting-210
     source_project_id: synthetic-project-210
   - case_id: syn-power-211
-    expectation_sha256: c0ced43c4128f03e53a72c3c1a5811002c108173c8dbaab7450a9116a554a18a
-    normalized_template_sha256: b638b3cf459c16adf4c69045f380eb92466e4862b7753358bebbba807b5909a2
+    expectation_sha256: 57331a03460b32537382b98e76605d094802b724385bdff50b65fcc635db3cab
+    normalized_template_sha256: 9d34f07ed03d234e93075b581f6750889bf7c4fd3a5d29027d8d654fecc2dabd
     primary_kind: DECISION
     primary_operation: RETRACT
-    scenario_family: retract-decision-negated-proposal-고객-상담-고객-안내
+    semantic_operation: RETRACT
+    scenario_family: decision-retract-negated-proposal-deep
     source_meeting_id: synthetic-meeting-211
     source_project_id: synthetic-project-211
   - case_id: syn-power-212
-    expectation_sha256: e7fbfcc45f252f2fdce15648b8783b3c246265c48465f1aef99d1a9c6c739c54
-    normalized_template_sha256: 936a51701724d9b18859e523f2bc37f3608779de61a52a0738a937e4e55fb103
+    expectation_sha256: 9a399ad26aa69bc63a367d2bb0541601495e45ea8461e69ee4e9ce1459c3d4d9
+    normalized_template_sha256: 4e394b924ce7c11f88fb6af21e88782e99e75b8fdc99a5214da656177b1d9319
     primary_kind: ACTION_ITEM
     primary_operation: RETRACT
-    scenario_family: retract-action_item-multiple-candidates-재고-보충-고객-안내
+    semantic_operation: RETRACT
+    scenario_family: action_item-retract-multiple-candidates-deep
     source_meeting_id: synthetic-meeting-212
     source_project_id: synthetic-project-212
   - case_id: syn-power-213
-    expectation_sha256: 0f560d8611fe4664d7420b2a049466765a0fd5271cffc1f0035fdd8db58bcbc0
-    normalized_template_sha256: 90306e7a963cee2c73b5868573623c36c556685369781a2ec7e5868dea0708d4
+    expectation_sha256: 7b6fa5ca5869cad0e0f668e53c5d8ba16e0c51c4f4b793af99dae7d7d1e6fe6d
+    normalized_template_sha256: 85f3374ffd7020c6030bedbf3cb60629f90b67081a50ca1caa4feb12494dffec
     primary_kind: ISSUE
     primary_operation: RETRACT
-    scenario_family: retract-issue-cross-batch-reference-계정-복구-고객-안내
+    semantic_operation: RETRACT
+    scenario_family: issue-retract-cross-batch-reference-deep
     source_meeting_id: synthetic-meeting-213
     source_project_id: synthetic-project-213
   - case_id: syn-power-214
-    expectation_sha256: 3d54853a1ba61002a11b1074164d6b1b5fc1ee3438a35ae92eda9e020a157ca6
-    normalized_template_sha256: 6a3cf7082e2ba05300c8ad150185e37c0883b056f35c6884263c0f697313e96b
+    expectation_sha256: 9ca3510c4a31302a0ae522e9975138c1181c24b7f5cf289ae786141120ce4d06
+    normalized_template_sha256: 9c36c191e0bfa36d1397fdfe142df36ed4be67bc741c209742733b5c7135cc35
     primary_kind: STATUS_REPORT
     primary_operation: RETRACT
-    scenario_family: retract-status_report-late-correction-검색-색인-고객-안내
+    semantic_operation: RETRACT
+    scenario_family: status_report-retract-late-correction-deep
     source_meeting_id: synthetic-meeting-214
     source_project_id: synthetic-project-214
   - case_id: syn-power-215
-    expectation_sha256: d8260bb895cd78c7d2bb9776d722f5efc22364173c3cd5e7ed86a94878634271
-    normalized_template_sha256: 284dc4a5600aa956e8eaa25c2726b81b5a43f9dd7bc12ff1af426097b5f359df
+    expectation_sha256: 675130585047d963962860195b01fb8910a6479617e87e5dd7186c2d6bfb8ed6
+    normalized_template_sha256: af7fc968b310345ca9d4834568dadde695023128a9af1aaff476ea6e1494a0e4
     primary_kind: INSIGHT
     primary_operation: RETRACT
-    scenario_family: retract-insight-elliptical-subject-정산-검수-고객-안내
+    semantic_operation: RETRACT
+    scenario_family: insight-retract-elliptical-subject-deep
     source_meeting_id: synthetic-meeting-215
     source_project_id: synthetic-project-215
   - case_id: syn-power-216
-    expectation_sha256: 5b2a9038002129e21f859885d889c59d5a71d4db956e3e47c2529108c09dc2c5
-    normalized_template_sha256: 5811c6c352e162c48575b987f72b2d25c92450faf497512a23c785a9a6a3ca02
+    expectation_sha256: 23d427c1755b7f3946df426063838c61c1284a292911a41a2e26b3dbea745a49
+    normalized_template_sha256: 51e6cf296d99b7f4140f74d6c65847956d58ea2cd9f3448d14ef170b7de49097
     primary_kind: DECISION
     primary_operation: REAFFIRM
-    scenario_family: reaffirm-decision-speakerless-turn-알림-발송-고객-안내
+    semantic_operation: REAFFIRM
+    scenario_family: decision-reaffirm-speakerless-turn-deep
     source_meeting_id: synthetic-meeting-216
     source_project_id: synthetic-project-216
   - case_id: syn-power-217
-    expectation_sha256: 9e4b4d7f89eb0122e91d05ba3c94b83883af2601b0e78418ac1728aa290956fb
-    normalized_template_sha256: 7f2f1abdcbe5b91759129d97e85b1670fcaf9b7a9fcfd585403b5f697b07e268
+    expectation_sha256: ba60d101e1f8713eabee19a79bacd1160603461e1f6b0e1f485b4e1c5a562cb3
+    normalized_template_sha256: b07285380c45fed63eb36e54783fd3a74efe738a4de7dacb510f615fe988f4bd
     primary_kind: ACTION_ITEM
     primary_operation: REAFFIRM
-    scenario_family: reaffirm-action_item-mixed-register-예약-변경-고객-안내
+    semantic_operation: REAFFIRM
+    scenario_family: action_item-reaffirm-mixed-register-deep
     source_meeting_id: synthetic-meeting-217
     source_project_id: synthetic-project-217
   - case_id: syn-power-218
-    expectation_sha256: 835d04b9b68cedfc0843b3045c36d219fb2e03154fac45279bb61437a9d0f137
-    normalized_template_sha256: 5613df68154a17f112cc46fefd7b9b1f08aa73cc1490a9411c096a7de009bcf5
+    expectation_sha256: d98a9c40c403fecd235ead764b20135a69dc2b92fdbd84e2a8718d623c6c912e
+    normalized_template_sha256: 10b45fcea3f0968b0e83894f1756b55656a123d0dc8786f050d3538cd53ee420
     primary_kind: ISSUE
     primary_operation: REAFFIRM
-    scenario_family: reaffirm-issue-numeric-boundary-보안-점검-고객-안내
+    semantic_operation: REAFFIRM
+    scenario_family: issue-reaffirm-numeric-boundary-deep
     source_meeting_id: synthetic-meeting-218
     source_project_id: synthetic-project-218
   - case_id: syn-power-219
-    expectation_sha256: beacb4dced19b1eae1c8c6b69dc44616f6de5ce7f466f8c7807931c36e8dfca1
-    normalized_template_sha256: 3171087de00ddd5b950b46af7501bd4efeb6144ac0d2c010999303c0dfc05ea2
+    expectation_sha256: e275e9b22a60e77935341ab9f5fb694f91f184c1ab0aad17f56da08f73fafe59
+    normalized_template_sha256: e0e7107d2b962c04c9f08dce4360101ef8321560393c76777cde6b5bbfb2818f
     primary_kind: STATUS_REPORT
     primary_operation: REAFFIRM
-    scenario_family: reaffirm-status_report-long-context-문서-이관-고객-안내
+    semantic_operation: REAFFIRM
+    scenario_family: status_report-reaffirm-long-context-deep
     source_meeting_id: synthetic-meeting-219
     source_project_id: synthetic-project-219
   - case_id: syn-power-220
-    expectation_sha256: 13e887a5bb78693aa9341779452d4dd09b916ce528903632310b4551824e9938
-    normalized_template_sha256: 0ec5283d76ca99b7137891e92e1cf255709884c5094033c2701b6bee3ff88031
+    expectation_sha256: 05f1960ee2b44cca6ca77ba894adfcbef6fd92f42fc3b71e0cd2aff0f67081fc
+    normalized_template_sha256: 9cd0d10aedc150b794088a97f01ffef1a79d406633494cbf4bd3e7cb3590a260
     primary_kind: INSIGHT
     primary_operation: REAFFIRM
-    scenario_family: reaffirm-insight-nearby-conflict-품질-감사-고객-안내
+    semantic_operation: REAFFIRM
+    scenario_family: insight-reaffirm-nearby-conflict-deep
     source_meeting_id: synthetic-meeting-220
     source_project_id: synthetic-project-220
   - case_id: syn-power-221
-    expectation_sha256: f746c55eaf1c59497c5c6dc2ff3e8dc0ca5a186e7e654c603e541dee84fe4bea
-    normalized_template_sha256: 96e303d21c7fbbcf9a5426211b19aa83233be0cec77e48bb251f695ae6fb24ae
+    expectation_sha256: b54601937d8a8335ca7a294beedb423d9584490489f746201747c4517eb326e6
+    normalized_template_sha256: b625235754545edbe4bbd65a29aaa46175c09c9c4a7e4fc0763d2d76d99eee7c
     primary_kind: DECISION
     primary_operation: RESOLVE
-    scenario_family: resolve-decision-negated-proposal-장애-대응-고객-안내
+    semantic_operation: RESOLVE
+    scenario_family: decision-resolve-negated-proposal-deep
     source_meeting_id: synthetic-meeting-221
     source_project_id: synthetic-project-221
   - case_id: syn-power-222
-    expectation_sha256: 368027dfec213817f0de3b0c7703a9e611f7a012a2e11cd2168ce3ac34e394e0
-    normalized_template_sha256: f453a1954f3734616bb2db97d4501996318d768c2cc6fdd8ed030c78092b8a5d
+    expectation_sha256: 536284d0952a7451018bacfba323e667900286d10a3bfa19d9e58b21f26a20b0
+    normalized_template_sha256: a1c7361cfd2d72d262ad6ba04921750d8fadebeacfbe8c59293c5748532e923d
     primary_kind: ACTION_ITEM
     primary_operation: RESOLVE
-    scenario_family: resolve-action_item-multiple-candidates-교육-운영-고객-안내
+    semantic_operation: RESOLVE
+    scenario_family: action_item-resolve-multiple-candidates-deep
     source_meeting_id: synthetic-meeting-222
     source_project_id: synthetic-project-222
   - case_id: syn-power-223
-    expectation_sha256: a9a2c7dd2ad8797ae79d50bb95efb4353d00297a92f5c6a6a0694a573888fbc4
-    normalized_template_sha256: c14c078d47d81963dafcfd009df00091a32520eb97236f86e9c680e82f0f4b3a
+    expectation_sha256: f0ea3723073790ecda356b7e1216aee9aacb026d065cef19ebd45854376ebd7d
+    normalized_template_sha256: dc50a93178329a71c3033a93d414c5062320157da18444f865b39f4c1a22e87f
     primary_kind: ISSUE
     primary_operation: RESOLVE
-    scenario_family: resolve-issue-cross-batch-reference-계약-갱신-고객-안내
+    semantic_operation: RESOLVE
+    scenario_family: issue-resolve-cross-batch-reference-deep
     source_meeting_id: synthetic-meeting-223
     source_project_id: synthetic-project-223
   - case_id: syn-power-224
-    expectation_sha256: 7a0ca51cfca1b80e33c610fd8d843721deb8a45e1ab1d725207976150d73fab1
-    normalized_template_sha256: cebd0ff966b9545ecb7191c1f914c8ea59cd86d679add25fda60ea3c811e707f
+    expectation_sha256: cb8c4f2f3f5cba2dc4ba365f1ad835215672995f6ed3e3500bcf8b6769519377
+    normalized_template_sha256: 16a8e7fa11a1c0642ffed3e6b90a00c78611b8727b467e1d08fff29d6193f1e8
     primary_kind: STATUS_REPORT
     primary_operation: RESOLVE
-    scenario_family: resolve-status_report-late-correction-실험-분석-고객-안내
+    semantic_operation: RESOLVE
+    scenario_family: status_report-resolve-late-correction-deep
     source_meeting_id: synthetic-meeting-224
     source_project_id: synthetic-project-224
   - case_id: syn-power-225
-    expectation_sha256: 37a1f0366d590663d63cc49e79bc2cc1624db4b8a08886c004f5c45a47c35f6e
-    normalized_template_sha256: c295803625051e558034c742131a5856484604e80aaba6376fd8805c50c6897f
+    expectation_sha256: 607abb27beb043e88ef3a85b1efb1378afb049a1549f1f7073b9119ec8357936
+    normalized_template_sha256: e6a5b4b733c48655506194038387ea03f53cb5349641f62188a16223ed8138c7
     primary_kind: INSIGHT
     primary_operation: RESOLVE
-    scenario_family: resolve-insight-elliptical-subject-결제-승인-복구-훈련
+    semantic_operation: RESOLVE
+    scenario_family: insight-resolve-elliptical-subject-deep
     source_meeting_id: synthetic-meeting-225
     source_project_id: synthetic-project-225
   - case_id: syn-power-226
-    expectation_sha256: 1e8c100c10ce92e66696c53549325615f8305ebf1ecf22f433ec486e2429dc56
-    normalized_template_sha256: c8940ed6aa9a007ce622260946e302b96209b0edc675c7f19910f7c4b1511314
+    expectation_sha256: 6166a4ec6f628a26509db50f27d4413fb444555b4d42f0a54c6555b554e9abfc
+    normalized_template_sha256: f3ef294b5b31899e913212d2af3c5294656b352b7267380617eb57ce58138dae
     primary_kind: DECISION
     primary_operation: CREATE
-    scenario_family: create-decision-speakerless-turn-배송-배차-복구-훈련
+    semantic_operation: CREATE
+    scenario_family: decision-create-speakerless-turn-deep
     source_meeting_id: synthetic-meeting-226
     source_project_id: synthetic-project-226

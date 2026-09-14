@@ -36,7 +36,8 @@ from benchmarks.datasets.fingerprint import (
     sample_split,
 )
 from benchmarks.experiment.adapters import ADAPTERS, CASE_LOADERS, CASE_SELECTORS
-from benchmarks.experiment.candidate_gate import case_ids_of
+from benchmarks.experiment.candidate_binding import candidate_run_binding
+from benchmarks.experiment.candidate_gate import case_ids_of, load_candidate
 from benchmarks.experiment.candidate_lanes import adapter_for as candidate_adapter_for
 from benchmarks.experiment.definition import Experiment
 from benchmarks.experiment.execution_ledger import AlreadyConsumedError, ExecutionStatus
@@ -152,6 +153,7 @@ async def run_experiment(
             index,
             fingerprint,
             case_ids,
+            settings,
             sequence,
             directory,
         )
@@ -323,6 +325,7 @@ def _prepare_recording(
     index: dict[str, dict[str, Any]],
     fingerprint: str,
     case_ids: list[str],
+    settings: BenchmarkSettings,
     sequence: int,
     directory: ExperimentFolder,
 ) -> tuple[_Recording, dict[str, Policies]]:
@@ -333,6 +336,7 @@ def _prepare_recording(
         for condition in experiment.conditions
     }
     applied = {name: apply_overrides(policy, each) for name, each in declared.items()}
+    candidate_binding = _candidate_binding(experiment, workspace, settings)
     record = ExperimentRecord(
         run=experiment.name,
         sequence=sequence,
@@ -351,6 +355,8 @@ def _prepare_recording(
             case_id: index.get(case_id, {}).get("content_sha") for case_id in case_ids
         },
         sample_split=sample_split(index, case_ids),
+        candidate_binding=candidate_binding,
+        runtime_binding_sha256=str(candidate_binding.get("runtime_binding_sha256", "")),
         prompt_hash=prompt_hashes(policy.prompt_fallbacks),
         policy_hash=policy_hash(policy),
         conditions={
@@ -376,6 +382,15 @@ def _prepare_recording(
         record,
     )
     return recording, applied
+
+
+def _candidate_binding(
+    experiment: Experiment, workspace: Workspace, settings: BenchmarkSettings
+) -> dict[str, object]:
+    if experiment.candidate_bundle is None:
+        return {}
+    path, bundle = load_candidate(experiment, workspace.definitions)
+    return candidate_run_binding(experiment, bundle, path.parent, settings)
 
 
 def _close_record(recording: _Recording, budget: Budget | None) -> None:

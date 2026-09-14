@@ -29,6 +29,7 @@ def problems_of(
     repo: Path,
     definitions: Path,
     datasets: Path,
+    results: Path,
     ledger_path: Path | None,
     policies: Policies,
     settings: BenchmarkSettings,
@@ -56,7 +57,9 @@ def problems_of(
         )
     )
     try:
-        problems.extend(_phase_problems(experiment, bundle, ledger_path))
+        problems.extend(
+            _phase_problems(experiment, bundle, ledger_path, results, bundle_path.parent)
+        )
     except (OSError, ValueError) as error:
         problems.append(f"candidate execution ledger를 읽지 못했습니다: {error}")
     return tuple(problems)
@@ -94,6 +97,8 @@ def _phase_problems(
     experiment: Experiment,
     bundle: CandidateBundle,
     ledger_path: Path | None,
+    results: Path,
+    bundle_root: Path,
 ) -> list[str]:
     phase = experiment.phase
     if phase is None:
@@ -107,7 +112,7 @@ def _phase_problems(
     return [
         *_sequence_problems(experiment, phase, finished),
         *_holdout_problems(experiment, phase, consumed),
-        *evaluation_problems(experiment, bundle, ledger_path),
+        *evaluation_problems(experiment, bundle, ledger_path, results, bundle_root),
     ]
 
 

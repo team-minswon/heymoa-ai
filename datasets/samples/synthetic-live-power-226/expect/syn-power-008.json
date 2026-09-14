@@ -29,11 +29,7 @@
       "at_sequence": 6,
       "citations": [
         {
-          "role": "SUPPORTS",
-          "sequence": 6
-        },
-        {
-          "role": "REFUTES",
+          "role": "CONDITIONS",
           "sequence": 6
         },
         {
@@ -44,13 +40,13 @@
       "kind": "ISSUE",
       "must_mention": [
         "알림 발송 야간 처리",
-        "13건",
-        "미처리"
+        "11건",
+        "미처리",
+        "알림 발송 야간 처리",
+        "미처리 항목이 다시 발견된 경우에만 원인 분류를 덧붙입니다"
       ],
-      "must_not_mention": [
-        "11건"
-      ],
-      "operation": "CORRECT",
+      "must_not_mention": [],
+      "operation": "AMEND",
       "proposal_id": "0000000000008"
     }
   ],
@@ -60,12 +56,12 @@
       "kind": "ISSUE",
       "must_mention": [
         "알림 발송 야간 처리",
-        "13건",
-        "미처리"
+        "11건",
+        "미처리",
+        "알림 발송 야간 처리",
+        "미처리 항목이 다시 발견된 경우에만 원인 분류를 덧붙입니다"
       ],
-      "must_not_mention": [
-        "11건"
-      ],
+      "must_not_mention": [],
       "proposal_id": "0000000000008",
       "status": "OPEN"
     }

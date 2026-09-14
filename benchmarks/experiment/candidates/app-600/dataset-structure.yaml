@@ -14,7 +14,14 @@ primary_operation_counts:
   RESOLVE: 45
   RETRACT: 45
   UPDATE: 45
-multi_batch_cases: 198
+semantic_operation_counts:
+  AMEND: 23
+  CORRECT: 22
+  CREATE: 46
+  REAFFIRM: 45
+  RESOLVE: 45
+  RETRACT: 45
+multi_batch_cases: 181
 long_context_cases: 28
 speakerless_turn_cases: 41
 holdout_a_b_overlap:

@@ -30,11 +30,7 @@
       "at_sequence": 6,
       "citations": [
         {
-          "role": "SUPPORTS",
-          "sequence": 6
-        },
-        {
-          "role": "REFUTES",
+          "role": "CONDITIONS",
           "sequence": 6
         },
         {
@@ -47,12 +43,12 @@
         "유나",
         "실험 분석 우선순위 규칙",
         "점검표",
-        "10월 10일"
+        "10월 9일",
+        "실험 분석 우선순위 규칙",
+        "외부 확인이 늦어질 때만 유나이 점검표에 검토 단계를 추가합니다"
       ],
-      "must_not_mention": [
-        "10월 9일"
-      ],
-      "operation": "CORRECT",
+      "must_not_mention": [],
+      "operation": "AMEND",
       "proposal_id": "0000000000032"
     }
   ],
@@ -64,11 +60,11 @@
         "유나",
         "실험 분석 우선순위 규칙",
         "점검표",
-        "10월 10일"
+        "10월 9일",
+        "실험 분석 우선순위 규칙",
+        "외부 확인이 늦어질 때만 유나이 점검표에 검토 단계를 추가합니다"
       ],
-      "must_not_mention": [
-        "10월 9일"
-      ],
+      "must_not_mention": [],
       "proposal_id": "0000000000032",
       "status": "OPEN"
     }

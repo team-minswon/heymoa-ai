@@ -35,6 +35,13 @@ sequenceDiagram
 14. assembly부터 classifier·graph·resolver·validator·output compiler·정책·채점·lockfile까지 파일별 source manifest로 고정돼 한 파일 변조도 막는가
 15. expectation JSON 전체(events·final·forbid·coverage·why)가 index와 dataset fingerprint에 들어가고 채점 구현도 source manifest에 포함되는가
 16. 합성 표본의 통계적 독립과 실제 회의 외적 타당성 한계를 hypothesis·limitation으로 명시해 McNemar power를 과장하지 않는가
+17. preflight·grading이 현재 phase의 transcript·expectation만 열고 다른 partition bytes를 건드리지 않는가
+18. A 판정이 같은 성공 FINISHED run의 정규 JSON evidence·결과 bytes·11개 계산 threshold에 묶여 임의 SHA나 status로 위조되지 않는가
+19. grading이 runner manifest의 expectation·judge·rubric·comparison binding을 실제 소비 시 다시 대조하고 hash 가능한 영수증을 남기는가
+20. scenario family가 topic·이름·수치가 아닌 실제 발화 구조 signature이며 CORRECT와 AMEND의 문장·citation 의미가 다른가
+21. AST import closure가 index·server snapshot·live client·grading context/seats·DTO validator를 포함하고 누락을 자동 검출하는가
+22. 같은 111개 case의 성공·canonical bytes SHA·code revision·runtime binding baseline이 없으면 A 예약 전에 차단되는가
+23. 11개 metric을 case별 raw correctness·품질·latency·usage와 baseline/grading bytes에서 코드로 산정하며 호출자 all-pass aggregate 주입을 거절하는가
 
 결론은 `design-review.yaml`의 `status`를 `APPROVE` 또는 `REQUEST_CHANGES`로 바꾸고,
 `holdout_a_exposure`는 `ENFORCE_SINGLE`만 허용됩니다.

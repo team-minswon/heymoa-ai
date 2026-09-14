@@ -4,7 +4,7 @@
     "issue",
     "create",
     "numeric-boundary",
-    "multi-batch"
+    "single-batch"
   ],
   "events": [
     {
@@ -44,7 +44,7 @@
     {
       "from_sequence": 1,
       "rule": "주변 안건을 명제로 만들거나 대상·수치·상태를 다른 명제에 옮기지 않습니다.",
-      "to_sequence": 10
+      "to_sequence": 6
     }
   ],
   "session_id": "syn-power-028",

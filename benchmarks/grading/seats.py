@@ -97,18 +97,29 @@ def subjects_of(workflow: Workflow, grading: GradingSettings) -> SubjectsOf:
     return by_workflow[workflow]
 
 
-def load_rule_layer(workflow: Workflow, dataset: str, datasets: Path) -> RuleLayer:
+def load_rule_layer(
+    workflow: Workflow,
+    dataset: str,
+    datasets: Path,
+    *,
+    case_ids: tuple[str, ...] | None = None,
+    expectation_sha256: Mapping[str, str] | None = None,
+) -> RuleLayer:
     """자리의 규칙 층입니다. 기대값을 데이터셋에서 따로 읽는 자리(채팅·실시간)는 여기서 한 번 읽습니다."""
     samples = datasets / "samples" / load_card(dataset, root=datasets).name
     loaders: dict[Workflow, Callable[[], RuleLayer]] = {
         Workflow.ANALYSIS: lambda: _no_rule_layer,
         Workflow.CHAT: lambda: partial(_chat_checks, load_chat_expectations(samples)),
-        Workflow.LIVE: lambda: partial(_live_checks, load_live_expectations(samples / _EXPECT)),
+        Workflow.LIVE: lambda: partial(
+            _live_checks,
+            load_live_expectations(samples / _EXPECT, case_ids, expectation_sha256),
+        ),
         Workflow.MEETING_RELATION: lambda: _meeting_checks,
         Workflow.MEETING_EVALUATION: lambda: _meeting_checks,
         Workflow.MEETING_SUMMARY: lambda: _meeting_checks,
         Workflow.SUMMARY_LOSS: lambda: partial(
-            _live_checks, load_live_expectations(samples / _EXPECT)
+            _live_checks,
+            load_live_expectations(samples / _EXPECT, case_ids, expectation_sha256),
         ),
         Workflow.PROJECT_RELATION: lambda: check_relation_row,
         Workflow.PROJECT_SUMMARY: lambda: check_summary_row,

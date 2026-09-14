@@ -125,6 +125,12 @@ class BaselineReference(BaseModel):
     """기준선을 돌린 코드 커밋입니다. 기록의 커밋과 앞에서부터 일치해야 합니다. 결과 폴더 번호는 브랜치마다
     따로 세서 이름만으로는 다른 결과를 가리킬 수 있습니다."""
 
+    runtime_binding_sha256: str | None = Field(default=None, pattern=r"^[0-9a-f]{64}$")
+    """Candidate paired baseline이면 실제 실행 설정의 동결 hash입니다."""
+
+    result_artifact: str | None = Field(default=None, pattern=r"^[A-Za-z0-9._-]+\.json$")
+    """Candidate paired baseline의 case별 결과 artifact 이름입니다."""
+
 
 class Experiment(BaseModel):
     """실험 정의 한 장입니다."""

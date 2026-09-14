@@ -111,6 +111,7 @@ def problems_of(
             workspace.repo,
             workspace.definitions,
             workspace.datasets,
+            workspace.results,
             workspace.execution_ledger,
             policy,
             benchmark_settings,

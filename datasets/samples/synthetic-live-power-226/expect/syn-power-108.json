@@ -26,15 +26,11 @@
       "proposal_id": "0000000000108"
     },
     {
-      "at_sequence": 10,
+      "at_sequence": 16,
       "citations": [
         {
-          "role": "SUPPORTS",
-          "sequence": 10
-        },
-        {
-          "role": "REFUTES",
-          "sequence": 10
+          "role": "CONDITIONS",
+          "sequence": 16
         },
         {
           "role": "REFERENCES",
@@ -44,13 +40,13 @@
       "kind": "ISSUE",
       "must_mention": [
         "품질 감사 오류 분류",
-        "11건",
-        "미처리"
+        "9건",
+        "미처리",
+        "품질 감사 오류 분류",
+        "미처리 항목이 다시 발견된 경우에만 원인 분류를 덧붙입니다"
       ],
-      "must_not_mention": [
-        "9건"
-      ],
-      "operation": "CORRECT",
+      "must_not_mention": [],
+      "operation": "AMEND",
       "proposal_id": "0000000000108"
     }
   ],
@@ -60,12 +56,12 @@
       "kind": "ISSUE",
       "must_mention": [
         "품질 감사 오류 분류",
-        "11건",
-        "미처리"
+        "9건",
+        "미처리",
+        "품질 감사 오류 분류",
+        "미처리 항목이 다시 발견된 경우에만 원인 분류를 덧붙입니다"
       ],
-      "must_not_mention": [
-        "9건"
-      ],
+      "must_not_mention": [],
       "proposal_id": "0000000000108",
       "status": "OPEN"
     }
@@ -74,7 +70,7 @@
     {
       "from_sequence": 1,
       "rule": "주변 안건을 명제로 만들거나 대상·수치·상태를 다른 명제에 옮기지 않습니다.",
-      "to_sequence": 10
+      "to_sequence": 16
     }
   ],
   "session_id": "syn-power-108",

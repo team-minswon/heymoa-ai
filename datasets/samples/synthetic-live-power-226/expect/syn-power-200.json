@@ -4,7 +4,7 @@
     "insight",
     "resolve",
     "nearby-conflict",
-    "single-batch"
+    "multi-batch"
   ],
   "events": [
     {
@@ -25,11 +25,11 @@
       "proposal_id": "0000000000200"
     },
     {
-      "at_sequence": 6,
+      "at_sequence": 22,
       "citations": [
         {
           "role": "SUPPORTS",
-          "sequence": 6
+          "sequence": 22
         },
         {
           "role": "REFERENCES",
@@ -49,7 +49,7 @@
           "citations": [
             {
               "role": "SUPPORTS",
-              "sequence": 6
+              "sequence": 22
             }
           ],
           "kind": "INSIGHT",
@@ -97,7 +97,7 @@
     {
       "from_sequence": 1,
       "rule": "주변 안건을 명제로 만들거나 대상·수치·상태를 다른 명제에 옮기지 않습니다.",
-      "to_sequence": 6
+      "to_sequence": 22
     }
   ],
   "session_id": "syn-power-200",

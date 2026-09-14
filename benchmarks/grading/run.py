@@ -4,6 +4,8 @@
 판정하지 못한 단위는 빠뜨리지 않고 등급이 빈 행으로 남깁니다.
 """
 
+import hashlib
+import json
 from collections.abc import AsyncIterator
 from contextlib import AbstractAsyncContextManager, asynccontextmanager
 from pathlib import Path
@@ -14,6 +16,7 @@ from benchmarks.budget.meter import Budget, Meter
 from benchmarks.cassette.calls import ModelCalls, calls_for
 from benchmarks.cassette.store import Mode
 from benchmarks.cassette.transport import Gateway, Touched
+from benchmarks.experiment.candidate_evidence import write_candidate_grading
 from benchmarks.experiment.recording import ExperimentFolder, Row
 from benchmarks.grading.claims.judging import ClaimCounts, ClaimSeat, judge_claims
 from benchmarks.grading.execution.context import Graded, GradingOutcome, judge_meter, load_graded
@@ -28,7 +31,7 @@ from benchmarks.grading.execution.records import (
 from benchmarks.grading.grades import ClaimLog, GradeLog, RuleCheckLog
 from benchmarks.grading.models.client import build_gateway_judge, open_judge_http
 from benchmarks.grading.models.judge import Judge
-from benchmarks.grading.models.rubric import load_rubric, load_scale
+from benchmarks.grading.models.rubric import RUBRICS, load_rubric, load_scale
 from benchmarks.grading.seats import load_claim_seat, load_rule_layer, record_rule_checks
 from benchmarks.report.comparison.baseline import fetch_baseline
 from benchmarks.settings import BenchmarkSettings, JudgeSettings
@@ -103,12 +106,20 @@ async def grade_folder(
     # 앞 결과를 지운 뒤의 상태를 한 try/finally에 두어 취소돼도 결측·요약·호출 근거를 남깁니다.
     directory = ExperimentFolder(folder)
     graded = load_graded(folder, datasets, settings.grading)
+    _require_candidate_grading_binding(graded, settings)
     experiment = graded.experiment
     seat = load_claim_seat(experiment.workflow, experiment.dataset, datasets)
     comparison_rows = _comparison_rows(graded, archive) if seat.pair is not None else {}
-    billed = calls.require_budget(directory.judge_cassettes, budget)
-    layer = load_rule_layer(experiment.workflow, experiment.dataset, datasets)
+    binding = graded.candidate_binding
+    layer = load_rule_layer(
+        experiment.workflow,
+        experiment.dataset,
+        datasets,
+        case_ids=binding.case_ids if binding is not None else None,
+        expectation_sha256=binding.expectation_sha256 if binding is not None else None,
+    )
     record_rule_checks(layer, graded.rows, graded.cases, RuleCheckLog(folder))
+    billed = calls.require_budget(directory.judge_cassettes, budget)
     meter = judge_meter(graded, "grade", billed)
     touched = Touched()
     log = GradeLog(folder)
@@ -124,7 +135,29 @@ async def grade_folder(
         )
         write_summary(directory, outcome, settings.judge.model, graded.rubric, meter, billed)
         record_judge_calls(folder, calls.mode, touched, settings.claim_judge.model)
+        if binding is not None:
+            write_candidate_grading(folder, binding)
     return outcome
+
+
+def _require_candidate_grading_binding(graded: Graded, settings: BenchmarkSettings) -> None:
+    binding = graded.candidate_binding
+    if binding is None:
+        return
+    rubric = RUBRICS / f"{binding.rubric}.yaml"
+    judge_values = settings.judge.model_dump(mode="json")
+    judge_sha = hashlib.sha256(
+        json.dumps(judge_values, ensure_ascii=False, sort_keys=True, separators=(",", ":")).encode()
+    ).hexdigest()
+    if settings.judge.model != binding.judge or judge_sha != binding.judge_settings_sha256:
+        raise ValueError("candidate grading judge model·settings가 실행 binding과 다릅니다")
+    if (
+        not rubric.is_file()
+        or hashlib.sha256(rubric.read_bytes()).hexdigest() != binding.rubric_sha256
+    ):
+        raise ValueError("candidate grading rubric bytes가 실행 binding과 다릅니다")
+    if graded.rubric != binding.rubric:
+        raise ValueError("candidate grading rubric 이름이 실행 binding과 다릅니다")
 
 
 async def _judge_folder(

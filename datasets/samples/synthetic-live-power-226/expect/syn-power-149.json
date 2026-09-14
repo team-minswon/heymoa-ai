@@ -25,11 +25,11 @@
       "proposal_id": "0000000000149"
     },
     {
-      "at_sequence": 49,
+      "at_sequence": 56,
       "citations": [
         {
           "role": "SUPPORTS",
-          "sequence": 49
+          "sequence": 56
         },
         {
           "role": "REFERENCES",
@@ -49,7 +49,7 @@
           "citations": [
             {
               "role": "SUPPORTS",
-              "sequence": 49
+              "sequence": 56
             }
           ],
           "kind": "STATUS_REPORT",
@@ -97,7 +97,7 @@
     {
       "from_sequence": 1,
       "rule": "주변 안건을 명제로 만들거나 대상·수치·상태를 다른 명제에 옮기지 않습니다.",
-      "to_sequence": 49
+      "to_sequence": 56
     }
   ],
   "session_id": "syn-power-149",

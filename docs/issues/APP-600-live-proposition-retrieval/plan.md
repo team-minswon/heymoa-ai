@@ -58,7 +58,7 @@ flowchart LR
 ### 1. candidate bundle과 실행 관문
 
 - 바꾸는 것: `benchmarks/experiment/`에 candidate bundle·design review·단일 실행 원장 계약을 넣고 APP-600 bundle을 만든다. bundle은 전체 compiled prompt, domain type, JSON Schema, validator, 정책 snapshot, retrieval 실행 계획을 frozen artifact로 hash한다. 수치와 후보 선택은 `hypothesis`로 표시한다
-- 검증: bundle canonical hash 재계산 일치, artifact·실행 source·lockfile·expectation 하나 변경 시 승인 무효, `PENDING`이면 smoke 1도 차단, lane 미선언·label-only dispatch·runtime 설정 변경·phase 역행·1→4 건너뛰기·holdout 조기 접근·실제 회의 외부 전송 미승인이 모두 exit 2이며 각 시도가 단일 원장에 남는 단위 테스트. holdout A/B는 같은 bundle hash에서 각각 한 번만 노출·소진한다
+- 검증: bundle canonical hash 재계산 일치, artifact·AST 실행 source closure·lockfile·현재 phase expectation 하나 변경 시 승인 무효, `PENDING`이면 smoke 1도 차단, lane 미선언·label-only dispatch·runtime 설정 변경·phase 역행·1→4 건너뛰기·holdout 조기 접근·실제 회의 외부 전송 미승인이 모두 exit 2이며 각 시도가 단일 원장에 남는 단위 테스트. holdout A/B는 같은 bundle hash에서 각각 한 번만 노출·소진하고 다른 partition transcript·expectation은 열지 않는다
 - 되돌리기: 이 커밋만 revert하면 기존 benchmark 실행 형식으로 돌아간다. smoke와 provider 호출은 하지 않는다
 
 ### 2. 명제 정의 compiler와 S1 고정 출력
@@ -93,8 +93,8 @@ flowchart LR
 
 ### 7. 승인 뒤 1→2→4 smoke와 holdout
 
-- 바꾸는 것: 독립 review의 `APPROVE`가 현재 bundle hash를 가리킬 때만 같은 bundle로 smoke 1→2→4를 순서대로 실행한다. source project/meeting/scenario family와 normalized template가 서로 겹치지 않는 holdout A/B를 각각 111건으로 사전등록한다. A는 한 번만 쓰고 `PROVISIONAL_ADOPT` 또는 `REDESIGN_REQUIRED`로 판정한다. 전자만 현재 bundle의 B를 열며 후자는 새 bundle·새 미노출 holdout 설계로 돌아간다. B는 최종 판정에 한 번만 쓰며 실패·취소도 소비로 유지한다
-- 검증: 각 실행의 종료 코드·원장·manifest, 실제 retrieval trace, 한국어·latency·cache·token·cost 관측. 외부 전송은 승인된 합성·비식별 자료만 허용하며 실제 회의 본문은 보내지 않는다
+- 바꾸는 것: 독립 review의 `APPROVE`가 현재 bundle hash를 가리킬 때만 같은 bundle로 smoke 1→2→4를 순서대로 실행한다. source project/meeting/scenario family와 topic·이름·수치를 지운 normalized template가 서로 겹치지 않는 holdout A/B를 각각 111건으로 사전등록한다. 승인 뒤 같은 A case 111건의 S0 baseline을 먼저 완결하고 case별 성공·canonical bytes SHA·code revision·runtime binding을 검증한 뒤에만 A를 예약한다. A는 같은 성공 FINISHED run의 결과 artifact와 코드로 계산한 11개 threshold로 한 번만 `PROVISIONAL_ADOPT` 또는 `REDESIGN_REQUIRED` 판정한다. 전자만 현재 bundle의 B를 열며 후자는 새 bundle·새 미노출 holdout 설계로 돌아간다. B는 최종 판정에 한 번만 쓰며 실패·취소도 소비로 유지한다
+- 검증: 각 실행의 종료 코드·원장·manifest, phase 밖 transcript·expectation 미접근, grading expectation·judge·rubric TOCTOU, baseline 111건과 결과 bytes, case별 raw correctness·품질·latency·usage에서 재계산한 11개 metric과 evidence·threshold 상태 위조 차단, 실제 retrieval trace, 한국어·latency·cache·token·cost 관측. 호출자 aggregate metric은 받지 않고 원천이 빠지면 evidence를 만들지 않는다. 외부 전송은 승인된 합성·비식별 자료만 허용하며 실제 회의 본문은 보내지 않는다
 - 되돌리기: 결과는 삭제하지 않고 후보를 기각하며 S0 정책을 유지한다
 
 ### 8. 마지막 검증과 stacked handoff

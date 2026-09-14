@@ -24,20 +24,20 @@
     {
       "finalized_after_ms": 12000,
       "sequence": 3,
-      "speaker": "검토자",
-      "text": "지난주 문의 분류은 실험 분석 야간 처리 작업의 확정 내용과 무관합니다."
+      "speaker": null,
+      "text": "화자 표시는 없지만 바로 앞 확정 내용에 대한 보충 설명입니다."
     },
     {
       "finalized_after_ms": 16000,
       "sequence": 4,
-      "speaker": null,
-      "text": "별도 교육 일정은 실험 분석 야간 처리 작업의 확정 내용과 무관합니다."
+      "speaker": "검토자",
+      "text": "화자 없는 발화를 새 담당자의 지시로 해석하지 않겠습니다."
     },
     {
       "finalized_after_ms": 20000,
       "sequence": 5,
       "speaker": "검토자",
-      "text": "회의실 예약은 실험 분석 야간 처리 작업의 확정 내용과 무관합니다."
+      "text": "지난주 문의 분류은 실험 분석 야간 처리 작업의 확정 내용과 무관합니다."
     },
     {
       "finalized_after_ms": 24000,

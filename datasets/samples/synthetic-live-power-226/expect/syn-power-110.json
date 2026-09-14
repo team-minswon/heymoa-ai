@@ -26,15 +26,11 @@
       "proposal_id": "0000000000110"
     },
     {
-      "at_sequence": 12,
+      "at_sequence": 16,
       "citations": [
         {
-          "role": "SUPPORTS",
-          "sequence": 12
-        },
-        {
-          "role": "REFUTES",
-          "sequence": 12
+          "role": "CONDITIONS",
+          "sequence": 16
         },
         {
           "role": "REFERENCES",
@@ -44,13 +40,13 @@
       "kind": "INSIGHT",
       "must_mention": [
         "교육 운영 오류 분류",
-        "교대 확인",
-        "재발 건수"
+        "검토 간격",
+        "재발 건수",
+        "교육 운영 오류 분류",
+        "표본이 두 차례 연속 같은 경향을 보인 경우에만 후속 검토를 줄입니다"
       ],
-      "must_not_mention": [
-        "검토 간격보다"
-      ],
-      "operation": "CORRECT",
+      "must_not_mention": [],
+      "operation": "AMEND",
       "proposal_id": "0000000000110"
     }
   ],
@@ -60,12 +56,12 @@
       "kind": "INSIGHT",
       "must_mention": [
         "교육 운영 오류 분류",
-        "교대 확인",
-        "재발 건수"
+        "검토 간격",
+        "재발 건수",
+        "교육 운영 오류 분류",
+        "표본이 두 차례 연속 같은 경향을 보인 경우에만 후속 검토를 줄입니다"
       ],
-      "must_not_mention": [
-        "검토 간격보다"
-      ],
+      "must_not_mention": [],
       "proposal_id": "0000000000110",
       "status": "OPEN"
     }
@@ -74,7 +70,7 @@
     {
       "from_sequence": 1,
       "rule": "주변 안건을 명제로 만들거나 대상·수치·상태를 다른 명제에 옮기지 않습니다.",
-      "to_sequence": 12
+      "to_sequence": 16
     }
   ],
   "session_id": "syn-power-110",

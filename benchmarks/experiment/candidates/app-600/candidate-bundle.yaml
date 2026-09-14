@@ -16,21 +16,21 @@ frozen_artifacts:
   - path: compiled-prompt.md
     sha256: "11b44df3c1be5d9b6739fa79c0c92b9d595100d1b210fe9d1a82991b1952bb0a"
   - path: candidate-contract.yaml
-    sha256: "a8e19570518186af9fc485ad15342c2d508d67da735d612f5702df50a46ab2dc"
+    sha256: "e9449341a4bff70fab51ccb37fb71512cd924f058f993ffef3c3159ed47830e9"
   - path: output-schema.json
     sha256: "eca2b71cb72651f57d1eb5eee67fe7c2bac5dd664f8b9cfb11133607ade6e964"
   - path: korean-rubric.yaml
     sha256: "59c590d6a1023a4de5dd9043059b26106d9eeaf60c4fb2398a87a420f7916ef3"
   - path: phase-plan.yaml
-    sha256: "27b35dfbef3cd8b38542ca9f00b0187e19ee2d3ed17042cb34c5464ba418e7d5"
+    sha256: "d3b87d3af7bc55c01fc5e2a541bf269258016410193c870ba58559df100bb568"
   - path: dataset-partition.yaml
-    sha256: "09590977bc2dae4a92cdd8964fb6b6e8dcc76577746ce4f93c31ca81f1cb676f"
+    sha256: "cd04970d0075d4dde7d372e917b7ec61b1f70038c00edb72bf4c9275ec66152b"
   - path: power-analysis.yaml
     sha256: "6ff58d8f9bb9d14ed61af562e242733a60868e46a64d0013420783224f2452a6"
   - path: dataset-structure.yaml
-    sha256: "5b5cc0d930a3b72717f9b5645241e39f4242924951e836d062316b75ac1186a0"
+    sha256: "5a4eebe897e1bba4ed527d622b62b2aff5656e189e0b05e872aeeb72ee00a073"
   - path: source-manifest.yaml
-    sha256: "cd41ae8de51cae39dbcc248cb2a0df10a0b1faa0e96f5547ca10b9a0d86d46dd"
+    sha256: "09c8e1a061225f305f09890de74f19ab9edd757b8facca3278e7692e16d68f48"
 smoke_sequence: [1, 2, 4]
 holdout:
   a: 같은 bundle hash에서 단일 노출하며 실패·취소도 소비로 유지합니다.
@@ -40,7 +40,7 @@ holdout:
 dataset:
   name: synthetic-live-power-226
   data_class: synthetic
-  fingerprint: "87eec95916f737d538dbde8f6a217c4085c5031f7ea35ea702aa0d35c368edbd"
+  fingerprint: "9169b5954f7ec59d92ae0f77285f8060231e9ad54d2f9069bd724a0359314f5d"
   group_keys: [source_project_id, source_meeting_id, scenario_family]
   partition_artifact: dataset-partition.yaml
   structure_artifact: dataset-structure.yaml
@@ -56,7 +56,7 @@ runtime_binding:
     adapter: benchmarks.experiment.workflows.live.LiveAdapter
     behavior: candidate compiled prompt를 쓰는 단일 structured live classification
     implementation_sha256: "0c3309974f3fed53ca93ad52b7c937a324f5abf56da70ce02c2eedcc058cdc0d"
-    dispatch_sha256: "6c10d8f7d06f015561d3b752d3cd0c7c06ba6cea137884260bbc57f046d2b501"
+    dispatch_sha256: "1bb99d381e154fda075da0d75632811ace6f2657b1ada3862b1cbd165f736807"
   benchmark_live:
     batch_lines: 6
     feed_proposals: true
@@ -69,14 +69,16 @@ runtime_binding:
         live/context: "11b44df3c1be5d9b6739fa79c0c92b9d595100d1b210fe9d1a82991b1952bb0a"
   output_schema_sha256: "4a1eff9fd6742d4c4189dd9b551afae52ce3ae427d59a5a0f5b004aa0305977d"
   source_manifest: source-manifest.yaml
-  source_manifest_sha256: "cd41ae8de51cae39dbcc248cb2a0df10a0b1faa0e96f5547ca10b9a0d86d46dd"
-  sha256: "56e1a15ae2ed917a5b038dc1fd7ff0b5998c5acf55163b74c8ed2750b6738e11"
+  source_manifest_sha256: "09c8e1a061225f305f09890de74f19ab9edd757b8facca3278e7692e16d68f48"
+  sha256: "f1d5997a42e4a6b172dc8cf949c73f1f4ac4abff4ebef0c8a23291e784cd6ac5"
 evaluation:
   experiment_kind: comparison
   baseline:
     lane: live
     run: app-600-live-s0-paired-baseline
     code_rev: d4b7cecd
+    runtime_binding_sha256: "2e5d14b692d89207e3fe539e7809aca9626d163f3b2dbaa4873ecfe539e60c2b"
+    result_artifact: paired-baseline.json
   criteria:
     question: 같은 111건에서 S1이 동결된 S0 기준선보다 정확하며 필수 품질·운영 gate를 모두 지킵니까?
     metric: paired_case_correctness
@@ -88,7 +90,7 @@ evaluation:
   rubric: live-batch
   rubric_sha256: "22891936164e5cd969d7e560b5ab38a5d794eaea9ddc0fa0f303603eaddeba53"
   judge: google/gemini-2.5-flash
-  judge_settings_sha256: "b7f98303113907743fcda76e93814f68c16b15f9aadab613ac6a099b1ee21d0f"
+  judge_settings_sha256: "5338be7303f802a1183f7a441e2cb1c5c8404b3f9da77a74c38b2f17b2872ce9"
   thresholds:
     - {metric: accuracy_mcnemar_p, operator: lte, value: 0.05, unit: probability, hypothesis: true}
     - {metric: accuracy_effect, operator: gte, value: 0.12, unit: paired_correctness_difference, hypothesis: true}
@@ -101,7 +103,7 @@ evaluation:
     - {metric: token_per_correct_ratio, operator: lte, value: 1, unit: baseline_ratio, hypothesis: true}
     - {metric: cost_per_correct_ratio, operator: lte, value: 1, unit: baseline_ratio, hypothesis: true}
     - {metric: cache_read_ratio_delta, operator: gte, value: 0, unit: proportion_point, hypothesis: true}
-  comparison_identity: "bba914364835ecd563e21e8fabd08c8ea326eed16847a62913aa6e08f39a0635"
+  comparison_identity: "738293cf1998578b63c4bc34513ef5e34b9793374c34d23aed1294f20740b494"
 rubrics:
   accuracy:
     metric: 동일 case의 baseline·candidate paired correctness와 exact McNemar p

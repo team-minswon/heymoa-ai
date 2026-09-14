@@ -26,15 +26,11 @@
       "proposal_id": "0000000000156"
     },
     {
-      "at_sequence": 10,
+      "at_sequence": 22,
       "citations": [
         {
-          "role": "SUPPORTS",
-          "sequence": 10
-        },
-        {
-          "role": "REFUTES",
-          "sequence": 10
+          "role": "CONDITIONS",
+          "sequence": 22
         },
         {
           "role": "REFERENCES",
@@ -45,12 +41,12 @@
       "must_mention": [
         "품질 감사 보관 기간",
         "분리 보관",
-        "10월 14일"
+        "10월 13일",
+        "품질 감사 보관 기간",
+        "야간 장애가 확인된 경우에만 상호 검토를 한 차례 추가합니다"
       ],
-      "must_not_mention": [
-        "10월 13일"
-      ],
-      "operation": "CORRECT",
+      "must_not_mention": [],
+      "operation": "AMEND",
       "proposal_id": "0000000000156"
     }
   ],
@@ -61,11 +57,11 @@
       "must_mention": [
         "품질 감사 보관 기간",
         "분리 보관",
-        "10월 14일"
+        "10월 13일",
+        "품질 감사 보관 기간",
+        "야간 장애가 확인된 경우에만 상호 검토를 한 차례 추가합니다"
       ],
-      "must_not_mention": [
-        "10월 13일"
-      ],
+      "must_not_mention": [],
       "proposal_id": "0000000000156",
       "status": "OPEN"
     }
@@ -74,7 +70,7 @@
     {
       "from_sequence": 1,
       "rule": "주변 안건을 명제로 만들거나 대상·수치·상태를 다른 명제에 옮기지 않습니다.",
-      "to_sequence": 10
+      "to_sequence": 22
     }
   ],
   "session_id": "syn-power-156",

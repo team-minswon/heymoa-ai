@@ -35,6 +35,8 @@ execution:
   source_group_keys: [source_project_id, source_meeting_id, scenario_family]
   normalized_template_overlap_across_a_b: forbidden
   expectation_sha_required: true
+  expectation_open_scope: current_phase_only
+  grading_transcript_open_scope: current_phase_only
   group_overlap_across_smoke_a_b: forbidden
 power:
   artifact: power-analysis.yaml
@@ -54,10 +56,29 @@ decision_inputs:
   - mandatory_invariant_violations
 holdout_evaluation:
   binding: candidate-bundle.yaml#evaluation
-  comparison_identity: bba914364835ecd563e21e8fabd08c8ea326eed16847a62913aa6e08f39a0635
+  comparison_identity: 738293cf1998578b63c4bc34513ef5e34b9793374c34d23aed1294f20740b494
   a_terminal_decisions: [PROVISIONAL_ADOPT, REDESIGN_REQUIRED]
   b_requires: PROVISIONAL_ADOPT
   redesign_required_effect: current_bundle_b_remains_locked
+  baseline_order:
+    - design_review_approve
+    - run_exact_111_case_paired_baseline
+    - verify_each_success_and_bytes_sha
+    - reserve_holdout_a
+    - run_candidate
+  missing_or_partial_baseline: block_before_holdout_reservation
+  evidence_artifact: candidate-evidence.json
+  evidence_requires:
+    - matching_successful_finished_run
+    - bundle_hash
+    - comparison_identity
+    - exact_case_ids
+    - result_artifact_bytes_sha
+    - judge_and_rubric_binding
+    - exact_case_raw_correctness_safety_schema_korean_preservation_latency_token_cost_cache
+    - baseline_and_grading_artifact_sha
+    - no_caller_supplied_aggregate_metrics
+    - eleven_computed_thresholds
 hypotheses:
   - smoke 표본 1→2→4는 구조·비용·지연 실패를 holdout 노출 전에 찾습니다.
   - holdout A와 B는 STARTED 이후 실패·취소도 소진으로 유지해야 선택 편향을 막습니다.

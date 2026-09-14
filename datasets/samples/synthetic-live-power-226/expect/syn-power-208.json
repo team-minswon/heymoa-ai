@@ -4,7 +4,7 @@
     "issue",
     "update",
     "numeric-boundary",
-    "single-batch"
+    "multi-batch"
   ],
   "events": [
     {
@@ -26,15 +26,11 @@
       "proposal_id": "0000000000208"
     },
     {
-      "at_sequence": 6,
+      "at_sequence": 29,
       "citations": [
         {
-          "role": "SUPPORTS",
-          "sequence": 6
-        },
-        {
-          "role": "REFUTES",
-          "sequence": 6
+          "role": "CONDITIONS",
+          "sequence": 29
         },
         {
           "role": "REFERENCES",
@@ -44,13 +40,13 @@
       "kind": "ISSUE",
       "must_mention": [
         "실험 분석 상태 보고",
-        "9건",
-        "미처리"
+        "7건",
+        "미처리",
+        "실험 분석 상태 보고",
+        "미처리 항목이 다시 발견된 경우에만 원인 분류를 덧붙입니다"
       ],
-      "must_not_mention": [
-        "7건"
-      ],
-      "operation": "CORRECT",
+      "must_not_mention": [],
+      "operation": "AMEND",
       "proposal_id": "0000000000208"
     }
   ],
@@ -60,12 +56,12 @@
       "kind": "ISSUE",
       "must_mention": [
         "실험 분석 상태 보고",
-        "9건",
-        "미처리"
+        "7건",
+        "미처리",
+        "실험 분석 상태 보고",
+        "미처리 항목이 다시 발견된 경우에만 원인 분류를 덧붙입니다"
       ],
-      "must_not_mention": [
-        "7건"
-      ],
+      "must_not_mention": [],
       "proposal_id": "0000000000208",
       "status": "OPEN"
     }
@@ -74,7 +70,7 @@
     {
       "from_sequence": 1,
       "rule": "주변 안건을 명제로 만들거나 대상·수치·상태를 다른 명제에 옮기지 않습니다.",
-      "to_sequence": 6
+      "to_sequence": 29
     }
   ],
   "session_id": "syn-power-208",

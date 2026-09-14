@@ -30,6 +30,7 @@ class PartitionCase(BaseModel):
     expectation_sha256: str = Field(pattern=r"^[0-9a-f]{64}$")
     primary_kind: str = Field(min_length=1)
     primary_operation: str = Field(min_length=1)
+    semantic_operation: str = Field(min_length=1)
 
 
 class DatasetPartition(BaseModel):

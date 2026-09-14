@@ -8,6 +8,12 @@ from typing import TYPE_CHECKING
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from benchmarks.experiment.candidate_bundle_phase import ExperimentPhase
+from benchmarks.experiment.candidate_evidence import (
+    decision_for,
+    validate_baseline,
+    validate_evidence,
+)
+from benchmarks.experiment.candidate_partition import load_partition, phase_cases
 from benchmarks.experiment.definition import Experiment, Kind
 from benchmarks.experiment.execution_ledger import ExecutionLedger, ExecutionStatus
 
@@ -25,6 +31,8 @@ class FrozenBaseline(BaseModel):
     lane: str = Field(pattern="^live$")
     run: str = Field(min_length=1)
     code_rev: str = Field(pattern=r"^[0-9a-f]{7,40}$")
+    runtime_binding_sha256: str = Field(pattern=r"^[0-9a-f]{64}$")
+    result_artifact: str = Field(pattern=r"^[A-Za-z0-9._-]+\.json$")
 
 
 class EvaluationCriteria(BaseModel):
@@ -94,7 +102,11 @@ def evaluation_binding_hash(binding: EvaluationBinding) -> str:
 
 
 def evaluation_problems(
-    experiment: Experiment, bundle: "CandidateBundle", ledger_path: Path
+    experiment: Experiment,
+    bundle: "CandidateBundle",
+    ledger_path: Path,
+    results: Path,
+    bundle_root: Path,
 ) -> tuple[str, ...]:
     """Holdout 선언과 A 결과 판정이 bundle의 paired 정의를 따르는지 봅니다."""
     if experiment.phase not in {ExperimentPhase.HOLDOUT_A, ExperimentPhase.HOLDOUT_B}:
@@ -113,12 +125,29 @@ def evaluation_problems(
         problems.append("holdout criteria가 bundle 동결값과 다릅니다")
     if experiment.comparison_identity != expected.comparison_identity:
         problems.append("holdout rubric·judge·threshold comparison identity가 동결값과 다릅니다")
+    if experiment.phase is ExperimentPhase.HOLDOUT_A:
+        partition = load_partition(bundle_root / bundle.dataset.partition_artifact)
+        case_ids = tuple(case.case_id for case in phase_cases(partition, experiment.phase))
+        baseline = expected.baseline
+        problems.extend(
+            validate_baseline(
+                results / baseline.run / baseline.result_artifact,
+                bundle_hash=_bundle_hash(bundle),
+                comparison_identity=expected.comparison_identity,
+                run=baseline.run,
+                code_rev=baseline.code_rev,
+                runtime_binding_sha256=baseline.runtime_binding_sha256,
+                case_ids=case_ids,
+            )
+        )
     if experiment.phase is ExperimentPhase.HOLDOUT_B:
-        problems.extend(_holdout_a_decision_problems(bundle, ledger_path))
+        problems.extend(_holdout_a_decision_problems(bundle, ledger_path, results, bundle_root))
     return tuple(problems)
 
 
-def _holdout_a_decision_problems(bundle: "CandidateBundle", ledger_path: Path) -> list[str]:
+def _holdout_a_decision_problems(
+    bundle: "CandidateBundle", ledger_path: Path, results: Path, bundle_root: Path
+) -> list[str]:
     allowed = {
         ExecutionStatus.PROVISIONAL_ADOPT.value,
         ExecutionStatus.REDESIGN_REQUIRED.value,
@@ -140,6 +169,36 @@ def _holdout_a_decision_problems(bundle: "CandidateBundle", ledger_path: Path) -
         or not decision.run
     ):
         return ["holdout A 판정의 comparison identity·실행·evidence SHA가 완전하지 않습니다"]
+    finished = [
+        entry
+        for entry in ExecutionLedger(ledger_path).entries(
+            bundle.candidate_bundle, _bundle_hash(bundle)
+        )
+        if entry.phase == ExperimentPhase.HOLDOUT_A.value
+        and entry.status == ExecutionStatus.FINISHED.value
+        and not entry.reason
+        and entry.run == decision.run
+    ]
+    if not finished:
+        return ["holdout A 판정 run과 같은 성공 FINISHED 실행이 없습니다"]
+    partition = load_partition(bundle_root / bundle.dataset.partition_artifact)
+    case_ids = tuple(case.case_id for case in phase_cases(partition, ExperimentPhase.HOLDOUT_A))
+    evidence_path = (results / decision.evidence_path).resolve()
+    try:
+        evidence = validate_evidence(
+            evidence_path,
+            results=results,
+            bundle_hash=_bundle_hash(bundle),
+            run=decision.run,
+            case_ids=case_ids,
+            evaluation=bundle.evaluation,
+        )
+        if hashlib.sha256(evidence_path.read_bytes()).hexdigest() != decision.evidence_sha256:
+            return ["holdout A evidence 파일 SHA가 원장과 다릅니다"]
+        if decision.status != decision_for(evidence, bundle.evaluation):
+            return ["holdout A 판정 status가 11개 threshold 결과와 다릅니다"]
+    except (OSError, ValueError) as error:
+        return [f"holdout A evidence를 검증하지 못했습니다: {error}"]
     if decision.status == ExecutionStatus.REDESIGN_REQUIRED.value:
         return ["holdout A가 redesign_required여서 현재 bundle의 holdout B를 열지 않습니다"]
     return []

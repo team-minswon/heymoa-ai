@@ -27,11 +27,11 @@
       "proposal_id": "0000000000167"
     },
     {
-      "at_sequence": 13,
+      "at_sequence": 22,
       "citations": [
         {
           "role": "SUPPORTS",
-          "sequence": 13
+          "sequence": 22
         },
         {
           "role": "REFERENCES",
@@ -69,7 +69,7 @@
     {
       "from_sequence": 1,
       "rule": "주변 안건을 명제로 만들거나 대상·수치·상태를 다른 명제에 옮기지 않습니다.",
-      "to_sequence": 13
+      "to_sequence": 22
     }
   ],
   "session_id": "syn-power-167",

@@ -9,18 +9,33 @@ from concurrent.futures import ProcessPoolExecutor
 from dataclasses import replace
 from datetime import date
 from pathlib import Path
+from typing import Any
 
 import pytest
 import yaml
 from pydantic import ValidationError
+from scripts.generate_app600_power_dataset import _case, _normalized_template
 
 import benchmarks.experiment.runner as runner_module
+import benchmarks.grading.run as grading_module
+from benchmarks.cassette.calls import ReplayedCalls
 from benchmarks.datasets.card import load_card
 from benchmarks.datasets.loading import load_sessions
 from benchmarks.experiment.candidate_binding import output_schema_of
 from benchmarks.experiment.candidate_bundle import bundle_hash, bundle_problems, load_bundle
+from benchmarks.experiment.candidate_evidence import (
+    CandidateMeasurements,
+    CandidateRunBinding,
+    CaseMeasurement,
+    MetricValues,
+    write_candidate_evidence,
+    write_candidate_grading,
+    write_candidate_measurements,
+    write_paired_baseline,
+)
 from benchmarks.experiment.candidate_partition import load_partition
 from benchmarks.experiment.candidate_power import load_power_plan, power_at, power_problems
+from benchmarks.experiment.candidate_sources import discover_source_closure, load_source_manifest
 from benchmarks.experiment.definition import Experiment
 from benchmarks.experiment.design_review import load_review
 from benchmarks.experiment.execution_ledger import (
@@ -29,6 +44,7 @@ from benchmarks.experiment.execution_ledger import (
     ExecutionLedger,
     ExecutionStatus,
 )
+from benchmarks.experiment.manifest import ExperimentRecord
 from benchmarks.experiment.preflight import (
     NotReadyError,
     PaidRun,
@@ -37,7 +53,10 @@ from benchmarks.experiment.preflight import (
     record_candidate_execution,
     reserve_candidate_holdout,
 )
+from benchmarks.experiment.recording import ExperimentFolder
 from benchmarks.experiment.runner import run_experiment
+from benchmarks.grading.claims.judging import ClaimCounts
+from benchmarks.grading.run import grade_folder
 from benchmarks.live.expectations import load_expectations
 from benchmarks.settings import DEFAULT_SETTINGS, load_settings
 from heymoa.infrastructure.policies.loading import load_policies
@@ -172,6 +191,156 @@ def _reservation(path: str, bundle_name: str, digest: str, phase: str, holdout: 
     return True
 
 
+def _holdout_case_ids(bundle: object, part: str = "a") -> tuple[str, ...]:
+    loaded = load_bundle(_CANDIDATE / "candidate-bundle.yaml")
+    partition = load_partition(_CANDIDATE / loaded.dataset.partition_artifact)
+    return tuple(case.case_id for case in partition.groups[f"holdout_{part}"])
+
+
+def _write_baseline(workspace: Workspace) -> None:
+    bundle = load_bundle(workspace.definitions / "app-600" / "candidate-bundle.yaml")
+    baseline = bundle.evaluation.baseline
+    case_ids = _holdout_case_ids(bundle)
+    folder = workspace.results / baseline.run
+    folder.mkdir(parents=True)
+    rows = [
+        {"condition": "baseline", "case_id": case_id, "workflow": "live", "ok": True}
+        for case_id in case_ids
+    ]
+    (folder / "records.jsonl").write_text(
+        "".join(json.dumps(row, ensure_ascii=False, sort_keys=True) + "\n" for row in rows),
+        encoding="utf-8",
+    )
+    ExperimentRecord(
+        "app-600-live-s0-paired-baseline",
+        1,
+        "baseline",
+        "live",
+        "prompt",
+        "synthetic-live-power-226",
+        "replay",
+        len(case_ids),
+        code_rev=baseline.code_rev,
+        actual=len(case_ids),
+        runtime_binding_sha256=baseline.runtime_binding_sha256,
+        finished_at="2026-09-15T00:00:00Z",
+    ).write(folder)
+    write_paired_baseline(
+        folder,
+        bundle_hash=bundle_hash(bundle),
+        comparison_identity=bundle.evaluation.comparison_identity,
+        runtime_binding_sha256=baseline.runtime_binding_sha256,
+        case_ids=case_ids,
+    )
+
+
+def _write_candidate_evidence(
+    workspace: Workspace, *, measurement_overrides: dict[str, int] | None = None
+) -> tuple[str, Path]:
+    bundle = load_bundle(workspace.definitions / "app-600" / "candidate-bundle.yaml")
+    case_ids = _holdout_case_ids(bundle)
+    _write_baseline(workspace)
+    run = "e001-app-600-holdout-a"
+    folder = workspace.results / run
+    ExperimentFolder(folder).open(_holdout_experiment("a"))
+    rows = [
+        {"condition": "candidate", "case_id": case_id, "workflow": "live", "ok": True}
+        for case_id in case_ids
+    ]
+    (folder / "records.jsonl").write_text(
+        "".join(json.dumps(row, ensure_ascii=False, sort_keys=True) + "\n" for row in rows),
+        encoding="utf-8",
+    )
+    for name in ("claims.jsonl", "grades.jsonl", "rule-checks.jsonl"):
+        (folder / name).write_text("", encoding="utf-8")
+    (folder / "grading.json").write_text("{}\n", encoding="utf-8")
+    binding = CandidateRunBinding(
+        bundle_hash=bundle_hash(bundle),
+        comparison_identity=bundle.evaluation.comparison_identity,
+        phase="holdout_a",
+        runtime_binding_sha256=bundle.runtime_binding.sha256,
+        case_ids=case_ids,
+        expectation_sha256={
+            case.case_id: case.expectation_sha256
+            for case in load_partition(
+                workspace.definitions / "app-600" / bundle.dataset.partition_artifact
+            ).groups["holdout_a"]
+        },
+        rubric=bundle.evaluation.rubric,
+        rubric_sha256=bundle.evaluation.rubric_sha256,
+        judge=bundle.evaluation.judge,
+        judge_settings_sha256=bundle.evaluation.judge_settings_sha256,
+    )
+    ExperimentRecord(
+        "app-600-live-s1",
+        2,
+        "comparison",
+        "live",
+        "prompt",
+        "synthetic-live-power-226",
+        "replay",
+        len(case_ids),
+        actual=len(case_ids),
+        candidate_binding=binding.model_dump(mode="json"),
+        runtime_binding_sha256=bundle.runtime_binding.sha256,
+        finished_at="2026-09-15T01:00:00Z",
+    ).write(folder)
+    write_candidate_grading(folder, binding)
+    overrides = measurement_overrides or {}
+    cases = []
+    for index, case_id in enumerate(case_ids):
+        values: dict[str, object] = {
+            "case_id": case_id,
+            "baseline_correct": index >= 18,
+            "candidate_correct": index < 18 or index >= 22,
+            "safety_failures": 0,
+            "schema_failures": 0,
+            "korean_s1": 0,
+            "korean_s2": 2,
+            "content_preservation_failures": 0,
+            "baseline_productive_latency_ms": 100.0,
+            "candidate_productive_latency_ms": 100.0,
+            "baseline_input_tokens": 100,
+            "candidate_input_tokens": 100,
+            "baseline_actual_cost_usd": 0.01,
+            "candidate_actual_cost_usd": 0.01,
+            "baseline_cache_read_tokens": 20,
+            "candidate_cache_read_tokens": 20,
+        }
+        if index == 0:
+            values.update(overrides)
+        cases.append(CaseMeasurement.model_validate(values))
+    baseline_path = (
+        workspace.results
+        / bundle.evaluation.baseline.run
+        / bundle.evaluation.baseline.result_artifact
+    )
+    write_candidate_measurements(
+        folder,
+        CandidateMeasurements(
+            schema_version=1,
+            bundle_hash=bundle_hash(bundle),
+            comparison_identity=bundle.evaluation.comparison_identity,
+            baseline_run=bundle.evaluation.baseline.run,
+            candidate_run=folder.name,
+            baseline_artifact_sha256=hashlib.sha256(baseline_path.read_bytes()).hexdigest(),
+            candidate_grading_sha256=hashlib.sha256(
+                (folder / "candidate-grading.json").read_bytes()
+            ).hexdigest(),
+            rubric_sha256=bundle.evaluation.rubric_sha256,
+            judge_settings_sha256=bundle.evaluation.judge_settings_sha256,
+            cases=tuple(cases),
+        ),
+    )
+    evidence = write_candidate_evidence(
+        folder,
+        bundle_hash=bundle_hash(bundle),
+        case_ids=case_ids,
+        evaluation=bundle.evaluation,
+    )
+    return run, evidence
+
+
 def test_레포의_candidate_bundle_hash와_frozen_artifact가_일치한다() -> None:
     path = _CANDIDATE / "candidate-bundle.yaml"
     bundle = load_bundle(path)
@@ -288,6 +457,7 @@ def test_holdout_b는_a의_provisional_adopt_판정전까지_막힌다(tmp_path:
     bundle = load_bundle(workspace.definitions / "app-600" / "candidate-bundle.yaml")
     assert workspace.execution_ledger is not None
     ledger = ExecutionLedger(workspace.execution_ledger)
+    run, evidence = _write_candidate_evidence(workspace)
     for phase in ("smoke_1", "smoke_2", "smoke_4", "holdout_a"):
         ledger.append(
             ExecutionEntry(
@@ -298,6 +468,7 @@ def test_holdout_b는_a의_provisional_adopt_판정전까지_막힌다(tmp_path:
                 phase=phase,
                 holdout="a" if phase == "holdout_a" else "none",
                 status="finished",
+                run=run if phase == "holdout_a" else "",
             )
         )
     assert any(
@@ -313,10 +484,14 @@ def test_holdout_b는_a의_provisional_adopt_판정전까지_막힌다(tmp_path:
             phase="holdout_a",
             holdout="a",
             status=ExecutionStatus.PROVISIONAL_ADOPT.value,
-            run="e001-app-600-holdout-a",
+            run=run,
             comparison_identity=bundle.evaluation.comparison_identity,
-            evidence_sha256="e" * 64,
-        )
+            evidence_sha256=hashlib.sha256(evidence.read_bytes()).hexdigest(),
+            evidence_path=f"{run}/{evidence.name}",
+        ),
+        results=workspace.results,
+        evaluation=bundle.evaluation,
+        case_ids=_holdout_case_ids(bundle),
     )
     assert not any(
         "holdout A 판정" in problem
@@ -330,6 +505,9 @@ def test_holdout_a_redesign_required는_현재_bundle의_b를_열지_않는다(t
     bundle = load_bundle(workspace.definitions / "app-600" / "candidate-bundle.yaml")
     assert workspace.execution_ledger is not None
     ledger = ExecutionLedger(workspace.execution_ledger)
+    run, evidence = _write_candidate_evidence(
+        workspace, measurement_overrides={"safety_failures": 1}
+    )
     ledger.append(
         ExecutionEntry(
             candidate_bundle=bundle.candidate_bundle,
@@ -339,6 +517,7 @@ def test_holdout_a_redesign_required는_현재_bundle의_b를_열지_않는다(t
             phase="holdout_a",
             holdout="a",
             status="finished",
+            run=run,
         )
     )
     ledger.decide_holdout_a(
@@ -350,10 +529,14 @@ def test_holdout_a_redesign_required는_현재_bundle의_b를_열지_않는다(t
             phase="holdout_a",
             holdout="a",
             status=ExecutionStatus.REDESIGN_REQUIRED.value,
-            run="e001-app-600-holdout-a",
+            run=run,
             comparison_identity=bundle.evaluation.comparison_identity,
-            evidence_sha256="e" * 64,
-        )
+            evidence_sha256=hashlib.sha256(evidence.read_bytes()).hexdigest(),
+            evidence_path=f"{run}/{evidence.name}",
+        ),
+        results=workspace.results,
+        evaluation=bundle.evaluation,
+        case_ids=_holdout_case_ids(bundle),
     )
     assert any(
         "redesign_required" in problem
@@ -362,6 +545,7 @@ def test_holdout_a_redesign_required는_현재_bundle의_b를_열지_않는다(t
 
 
 def test_holdout_a_판정은_비교identity와_evidence_sha를_요구한다(tmp_path: Path) -> None:
+    bundle = load_bundle(_CANDIDATE / "candidate-bundle.yaml")
     ledger = ExecutionLedger(tmp_path / "ledger.jsonl")
     ledger.append(
         ExecutionEntry(
@@ -384,7 +568,165 @@ def test_holdout_a_판정은_비교identity와_evidence_sha를_요구한다(tmp_
                 phase="holdout_a",
                 holdout="a",
                 status=ExecutionStatus.PROVISIONAL_ADOPT.value,
-            )
+            ),
+            results=tmp_path,
+            evaluation=bundle.evaluation,
+            case_ids=_holdout_case_ids(bundle),
+        )
+
+
+def test_holdout_a_판정은_실패threshold를_채택status로_위조하지_못한다(
+    tmp_path: Path,
+) -> None:
+    workspace = _workspace(tmp_path)
+    bundle = load_bundle(workspace.definitions / "app-600" / "candidate-bundle.yaml")
+    run, evidence = _write_candidate_evidence(workspace, measurement_overrides={"korean_s1": 1})
+    assert workspace.execution_ledger is not None
+    ledger = ExecutionLedger(workspace.execution_ledger)
+    ledger.append(
+        ExecutionEntry(
+            candidate_bundle=bundle.candidate_bundle,
+            bundle_hash=bundle_hash(bundle),
+            experiment="app-600",
+            lane="live.s1",
+            phase="holdout_a",
+            holdout="a",
+            status="finished",
+            run=run,
+        )
+    )
+    with pytest.raises(ValueError, match="threshold 결과"):
+        ledger.decide_holdout_a(
+            ExecutionEntry(
+                candidate_bundle=bundle.candidate_bundle,
+                bundle_hash=bundle_hash(bundle),
+                experiment="app-600",
+                lane="live.s1",
+                phase="holdout_a",
+                holdout="a",
+                status=ExecutionStatus.PROVISIONAL_ADOPT.value,
+                run=run,
+                comparison_identity=bundle.evaluation.comparison_identity,
+                evidence_sha256=hashlib.sha256(evidence.read_bytes()).hexdigest(),
+                evidence_path=f"{run}/{evidence.name}",
+            ),
+            results=workspace.results,
+            evaluation=bundle.evaluation,
+            case_ids=_holdout_case_ids(bundle),
+        )
+
+
+def test_evidence는_caller가_주입한_all_pass_metric을_신뢰하지_않는다(
+    tmp_path: Path,
+) -> None:
+    workspace = _workspace(tmp_path)
+    bundle = load_bundle(workspace.definitions / "app-600" / "candidate-bundle.yaml")
+    run, evidence = _write_candidate_evidence(workspace, measurement_overrides={"korean_s1": 1})
+    forged = json.loads(evidence.read_text(encoding="utf-8"))
+    forged["metrics"]["korean_s1"] = 0.0
+    for threshold in forged["thresholds"]:
+        if threshold["metric"] == "korean_s1":
+            threshold["actual"] = 0.0
+            threshold["passed"] = True
+    evidence.write_text(
+        json.dumps(forged, ensure_ascii=False, indent=2, sort_keys=True) + "\n",
+        encoding="utf-8",
+    )
+    ledger = ExecutionLedger(workspace.execution_ledger)  # type: ignore[arg-type]
+    ledger.append(
+        ExecutionEntry(
+            candidate_bundle=bundle.candidate_bundle,
+            bundle_hash=bundle_hash(bundle),
+            experiment="app-600",
+            lane="live.s1",
+            phase="holdout_a",
+            holdout="a",
+            status="finished",
+            run=run,
+        )
+    )
+    with pytest.raises(ValueError, match="원시 결과·grading·usage"):
+        ledger.decide_holdout_a(
+            ExecutionEntry(
+                candidate_bundle=bundle.candidate_bundle,
+                bundle_hash=bundle_hash(bundle),
+                experiment="app-600",
+                lane="live.s1",
+                phase="holdout_a",
+                holdout="a",
+                status=ExecutionStatus.PROVISIONAL_ADOPT.value,
+                run=run,
+                comparison_identity=bundle.evaluation.comparison_identity,
+                evidence_sha256=hashlib.sha256(evidence.read_bytes()).hexdigest(),
+                evidence_path=f"{run}/{evidence.name}",
+            ),
+            results=workspace.results,
+            evaluation=bundle.evaluation,
+            case_ids=_holdout_case_ids(bundle),
+        )
+
+    all_pass = MetricValues.model_validate(forged["metrics"])
+    with pytest.raises(TypeError, match="metrics"):
+        write_candidate_evidence(  # type: ignore[call-arg]
+            workspace.results / run,
+            bundle_hash=bundle_hash(bundle),
+            case_ids=_holdout_case_ids(bundle),
+            evaluation=bundle.evaluation,
+            metrics=all_pass,
+        )
+
+
+def test_evidence는_원시_metric_artifact가_없으면_생성하지_않는다(tmp_path: Path) -> None:
+    workspace = _workspace(tmp_path)
+    bundle = load_bundle(workspace.definitions / "app-600" / "candidate-bundle.yaml")
+    run, _ = _write_candidate_evidence(workspace)
+    (workspace.results / run / "candidate-measurements.json").unlink()
+    with pytest.raises(ValueError, match="원시 metric artifact"):
+        write_candidate_evidence(
+            workspace.results / run,
+            bundle_hash=bundle_hash(bundle),
+            case_ids=_holdout_case_ids(bundle),
+            evaluation=bundle.evaluation,
+        )
+
+
+def test_holdout_a_판정은_다른_finished_run과_결과bytes를_거절한다(tmp_path: Path) -> None:
+    workspace = _workspace(tmp_path)
+    bundle = load_bundle(workspace.definitions / "app-600" / "candidate-bundle.yaml")
+    run, evidence = _write_candidate_evidence(workspace)
+    (workspace.results / run / "records.jsonl").write_text("{}\n", encoding="utf-8")
+    assert workspace.execution_ledger is not None
+    ledger = ExecutionLedger(workspace.execution_ledger)
+    ledger.append(
+        ExecutionEntry(
+            candidate_bundle=bundle.candidate_bundle,
+            bundle_hash=bundle_hash(bundle),
+            experiment="app-600",
+            lane="live.s1",
+            phase="holdout_a",
+            holdout="a",
+            status="finished",
+            run="different-run",
+        )
+    )
+    with pytest.raises(ValueError, match="artifact SHA"):
+        ledger.decide_holdout_a(
+            ExecutionEntry(
+                candidate_bundle=bundle.candidate_bundle,
+                bundle_hash=bundle_hash(bundle),
+                experiment="app-600",
+                lane="live.s1",
+                phase="holdout_a",
+                holdout="a",
+                status=ExecutionStatus.PROVISIONAL_ADOPT.value,
+                run=run,
+                comparison_identity=bundle.evaluation.comparison_identity,
+                evidence_sha256=hashlib.sha256(evidence.read_bytes()).hexdigest(),
+                evidence_path=f"{run}/{evidence.name}",
+            ),
+            results=workspace.results,
+            evaluation=bundle.evaluation,
+            case_ids=_holdout_case_ids(bundle),
         )
 
 
@@ -552,6 +894,52 @@ def test_dataset은_kind와_transition을_균형화하고_경계맥락을_포함
     assert structure["speakerless_turn_cases"] >= 20
 
 
+def test_generator의_structure_signature와_slot_normalization은_a_b에서_겹치지_않는다() -> None:
+    generated = []
+    for number in range(1, 227):
+        session, _, metadata = _case(number)
+        generated.append((number, metadata["scenario_family"], _normalized_template(session)))
+    a = generated[4:115]
+    b = generated[115:226]
+    assert len({family for _, family, _ in generated}) == 226
+    assert len({template for _, _, template in generated}) == 226
+    assert {family for _, family, _ in a}.isdisjoint(family for _, family, _ in b)
+    assert {template for _, _, template in a}.isdisjoint(template for _, _, template in b)
+    assert all(not re.search(r"\d|결제|배송|가람|나래", str(family)) for _, family, _ in generated)
+
+
+def test_update는_교체와_조건추가의_문장과_citation을_구분한다() -> None:
+    index = [
+        json.loads(line)
+        for line in (DATASETS / "index/synthetic-live-power-226/session.jsonl")
+        .read_text(encoding="utf-8")
+        .splitlines()
+    ]
+    updates = [row for row in index if row["primary_operation"] == "UPDATE"]
+    assert {row["semantic_operation"] for row in updates} == {"AMEND", "CORRECT"}
+    for row in updates:
+        case_id = row["session_id"]
+        session = json.loads(
+            (DATASETS / f"samples/synthetic-live-power-226/{case_id}.json").read_text(
+                encoding="utf-8"
+            )
+        )
+        expectation = json.loads(
+            (DATASETS / f"samples/synthetic-live-power-226/expect/{case_id}.json").read_text(
+                encoding="utf-8"
+            )
+        )
+        event = expectation["events"][-1]
+        roles = {citation["role"] for citation in event["citations"]}
+        final_text = session["utterances"][-1]["text"]
+        if row["semantic_operation"] == "AMEND":
+            assert event["operation"] == "AMEND" and "CONDITIONS" in roles
+            assert "조건을 추가" in final_text and "기존 내용은 유지" in final_text
+        else:
+            assert event["operation"] == "CORRECT" and "REFUTES" in roles
+            assert "새 값으로 교체" in final_text
+
+
 def test_dataset_본문에_식별자_조사오류가_없다() -> None:
     folder = DATASETS / "samples" / "synthetic-live-power-226"
     for path in folder.glob("syn-power-*.json"):
@@ -610,6 +998,21 @@ def test_실행_dependency나_lockfile_변조는_source_manifest가_막는다(
     assert any(f"source manifest hash가 다릅니다: {relative}" in problem for problem in problems)
 
 
+def test_source_manifest는_ast_import_closure와_직접경계를_빠짐없이_포함한다() -> None:
+    manifest = load_source_manifest(_CANDIDATE / "source-manifest.yaml")
+    declared = {item.path for item in manifest.files}
+    assert set(discover_source_closure(ROOT)) <= declared
+    assert {
+        "benchmarks/index.py",
+        "benchmarks/grading/execution/context.py",
+        "benchmarks/grading/seats.py",
+        "src/heymoa/application/dto/live/snapshot.py",
+        "src/heymoa/infrastructure/server/live_client.py",
+        "src/heymoa/infrastructure/server/schemas/live.py",
+        "src/heymoa/infrastructure/persistence/search/proposal_index.py",
+    } <= declared
+
+
 def test_expectation_한글자_변조는_gate와_fingerprint가_막는다(tmp_path: Path) -> None:
     workspace = _workspace(tmp_path)
     _approve(workspace)
@@ -666,6 +1069,95 @@ def test_smoke_선택로딩은_holdout_본문을_읽지_않는다(tmp_path: Path
     assert [session.session_id for session in loaded.sessions] == ["syn-power-001"]
 
 
+def test_candidate_preflight는_현재_phase_expectation만_open한다(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    workspace = _workspace(tmp_path)
+    _approve(workspace)
+    opened: list[Path] = []
+    original = Path.open
+
+    def open_spy(path: Path, *args: Any, **kwargs: Any) -> Any:
+        if "synthetic-live-power-226" in path.parts and path.suffix == ".json":
+            opened.append(path)
+        return original(path, *args, **kwargs)
+
+    monkeypatch.setattr(Path, "open", open_spy)
+    assert _candidate_problems(_experiment(), workspace) == ()
+    expectations = {path.stem for path in opened if path.parent.name == "expect"}
+    transcripts = {path.stem for path in opened if path.parent.name != "expect"}
+    assert expectations == {"syn-power-001"}
+    assert transcripts == set()
+
+
+async def test_candidate_grading은_holdout_a밖의_본문과_expectation을_open하지_않는다(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    workspace = _workspace(tmp_path)
+    _approve(workspace)
+    run, _ = _write_candidate_evidence(workspace)
+    opened: list[Path] = []
+    original = Path.open
+
+    def open_spy(path: Path, *args: Any, **kwargs: Any) -> Any:
+        if "synthetic-live-power-226" in path.parts and path.suffix == ".json":
+            opened.append(path)
+        return original(path, *args, **kwargs)
+
+    async def no_judge(*args: object, **kwargs: object) -> tuple[tuple[int, int], ClaimCounts]:
+        return ((0, 0), ClaimCounts(0, 0))
+
+    monkeypatch.setattr(Path, "open", open_spy)
+    monkeypatch.setattr(grading_module, "_judge_folder", no_judge)
+    (workspace.results / run / "judge-cassettes").mkdir()
+    await grade_folder(
+        workspace.results / run,
+        workspace.datasets,
+        settings=load_settings(DEFAULT_SETTINGS),
+        budget=None,
+        calls=ReplayedCalls(),
+    )
+    a = set(_holdout_case_ids(load_bundle(_CANDIDATE / "candidate-bundle.yaml")))
+    b = set(_holdout_case_ids(load_bundle(_CANDIDATE / "candidate-bundle.yaml"), "b"))
+    transcripts = {path.stem for path in opened if path.parent.name != "expect"}
+    expectations = {path.stem for path in opened if path.parent.name == "expect"}
+    assert transcripts == a
+    assert expectations == a
+    assert (transcripts | expectations).isdisjoint(b)
+
+
+@pytest.mark.parametrize("changed", ["expectation", "judge", "rubric"])
+async def test_candidate_grading은_실행뒤_binding_toctou를_거절한다(
+    tmp_path: Path, changed: str
+) -> None:
+    workspace = _workspace(tmp_path)
+    run, _ = _write_candidate_evidence(workspace)
+    settings = load_settings(DEFAULT_SETTINGS)
+    if changed == "expectation":
+        datasets = tmp_path / "datasets"
+        shutil.copytree(DATASETS, datasets)
+        path = datasets / "samples/synthetic-live-power-226/expect/syn-power-005.json"
+        path.write_text("{}\n", encoding="utf-8")
+        workspace = replace(workspace, datasets=datasets)
+    elif changed == "judge":
+        settings = settings.model_copy(
+            update={"judge": settings.judge.model_copy(update={"timeout_seconds": 121.0})}
+        )
+    else:
+        manifest = workspace.results / run / "manifest.json"
+        raw = json.loads(manifest.read_text(encoding="utf-8"))
+        raw["candidate_binding"]["rubric_sha256"] = "e" * 64
+        manifest.write_text(json.dumps(raw), encoding="utf-8")
+    with pytest.raises(ValueError, match="expectation SHA|judge model|rubric bytes"):
+        await grade_folder(
+            workspace.results / run,
+            workspace.datasets,
+            settings=settings,
+            budget=None,
+            calls=ReplayedCalls(),
+        )
+
+
 async def test_holdout_expectation_손상은_예약전_preflight에서_blocked로_남는다(
     tmp_path: Path,
 ) -> None:
@@ -697,10 +1189,48 @@ async def test_holdout_expectation_손상은_예약전_preflight에서_blocked�
         )
     )
     changed_workspace = replace(workspace, datasets=datasets)
+    _write_baseline(changed_workspace)
     with pytest.raises(NotReadyError, match="expectation 정답·forbid"):
         await run_experiment(
             _holdout_experiment("a"),
             changed_workspace,
+            on=date(2026, 9, 15),
+            settings=load_settings(DEFAULT_SETTINGS),
+        )
+    statuses = [
+        entry.status
+        for entry in ledger.entries(bundle.candidate_bundle, bundle_hash(bundle))
+        if entry.phase == "holdout_a"
+    ]
+    assert statuses == ["blocked"]
+
+
+async def test_holdout_a는_1건_baseline을_예약전에_blocked로_남긴다(tmp_path: Path) -> None:
+    workspace = _workspace(tmp_path)
+    _approve(workspace)
+    _write_baseline(workspace)
+    bundle = load_bundle(workspace.definitions / "app-600" / "candidate-bundle.yaml")
+    baseline = workspace.results / bundle.evaluation.baseline.run / "records.jsonl"
+    baseline.write_text(
+        baseline.read_text(encoding="utf-8").splitlines()[0] + "\n", encoding="utf-8"
+    )
+    assert workspace.execution_ledger is not None
+    ledger = ExecutionLedger(workspace.execution_ledger)
+    ledger.append(
+        ExecutionEntry(
+            candidate_bundle=bundle.candidate_bundle,
+            bundle_hash=bundle_hash(bundle),
+            experiment="app-600",
+            lane="live.s1",
+            phase="smoke_4",
+            holdout="none",
+            status="finished",
+        )
+    )
+    with pytest.raises(NotReadyError, match="111개 case"):
+        await run_experiment(
+            _holdout_experiment("a"),
+            workspace,
             on=date(2026, 9, 15),
             settings=load_settings(DEFAULT_SETTINGS),
         )
@@ -739,6 +1269,7 @@ async def test_holdout_expectation은_예약뒤_runner에서_toctou를_다시_�
             status="finished",
         )
     )
+    _write_baseline(workspace)
     reserve = reserve_candidate_holdout
 
     def reserve_then_mutate(experiment: Experiment, candidate_workspace: Workspace) -> bool:

@@ -26,15 +26,11 @@
       "proposal_id": "0000000000134"
     },
     {
-      "at_sequence": 12,
+      "at_sequence": 16,
       "citations": [
         {
-          "role": "SUPPORTS",
-          "sequence": 12
-        },
-        {
-          "role": "REFUTES",
-          "sequence": 12
+          "role": "CONDITIONS",
+          "sequence": 16
         },
         {
           "role": "REFERENCES",
@@ -44,13 +40,13 @@
       "kind": "STATUS_REPORT",
       "must_mention": [
         "검색 색인 승인 흐름",
-        "72%",
-        "완료율"
+        "65%",
+        "완료율",
+        "검색 색인 승인 흐름",
+        "완료율 집계가 지연된 경우에만 잠정 수치임을 표시합니다"
       ],
-      "must_not_mention": [
-        "65%"
-      ],
-      "operation": "CORRECT",
+      "must_not_mention": [],
+      "operation": "AMEND",
       "proposal_id": "0000000000134"
     }
   ],
@@ -60,12 +56,12 @@
       "kind": "STATUS_REPORT",
       "must_mention": [
         "검색 색인 승인 흐름",
-        "72%",
-        "완료율"
+        "65%",
+        "완료율",
+        "검색 색인 승인 흐름",
+        "완료율 집계가 지연된 경우에만 잠정 수치임을 표시합니다"
       ],
-      "must_not_mention": [
-        "65%"
-      ],
+      "must_not_mention": [],
       "proposal_id": "0000000000134",
       "status": "OPEN"
     }
@@ -74,7 +70,7 @@
     {
       "from_sequence": 1,
       "rule": "주변 안건을 명제로 만들거나 대상·수치·상태를 다른 명제에 옮기지 않습니다.",
-      "to_sequence": 12
+      "to_sequence": 16
     }
   ],
   "session_id": "syn-power-134",

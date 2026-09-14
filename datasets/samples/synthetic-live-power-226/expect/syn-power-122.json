@@ -25,11 +25,11 @@
       "proposal_id": "0000000000122"
     },
     {
-      "at_sequence": 8,
+      "at_sequence": 16,
       "citations": [
         {
           "role": "SUPPORTS",
-          "sequence": 8
+          "sequence": 16
         },
         {
           "role": "REFERENCES",
@@ -49,7 +49,7 @@
           "citations": [
             {
               "role": "SUPPORTS",
-              "sequence": 8
+              "sequence": 16
             }
           ],
           "kind": "ACTION_ITEM",
@@ -99,7 +99,7 @@
     {
       "from_sequence": 1,
       "rule": "주변 안건을 명제로 만들거나 대상·수치·상태를 다른 명제에 옮기지 않습니다.",
-      "to_sequence": 8
+      "to_sequence": 16
     }
   ],
   "session_id": "syn-power-122",

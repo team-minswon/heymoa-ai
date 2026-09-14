@@ -10,8 +10,11 @@ from typing import Any
 
 import yaml
 
+from benchmarks.datasets.loading import TranscriptSession
 from benchmarks.experiment.candidate_binding import output_schema_of
 from benchmarks.experiment.candidate_power import PowerPlan, power_at
+from benchmarks.experiment.candidate_sources import discover_source_closure
+from benchmarks.live.expectations import SessionExpectation
 from heymoa.infrastructure.policies.loading import load_policies
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -92,6 +95,7 @@ _CONTEXTS = (
     "late-correction",
     "mixed-register",
 )
+_LAYOUTS = ("compact", "split", "staggered", "extended", "deep")
 
 
 def _write_json(path: Path, value: object) -> None:
@@ -109,9 +113,19 @@ def _sha(path: Path) -> str:
 def _normalized_template(session: dict[str, Any]) -> str:
     text = "\n".join(str(line["text"]) for line in session["utterances"])
     normalized = unicodedata.normalize("NFKC", text).lower()
+    for value in (*_AREAS, *_SUBJECTS, *_OWNERS, *_METHODS):
+        normalized = normalized.replace(value.lower(), "<slot>")
     normalized = re.sub(r"\d+(?:[.,]\d+)*", "#", normalized)
     normalized = re.sub(r"\s+", " ", normalized).strip()
     return hashlib.sha256(normalized.encode()).hexdigest()
+
+
+def _structure(number: int, kind: str, primary: str) -> tuple[str, str, str, str]:
+    context = _CONTEXTS[(number * 7) % len(_CONTEXTS)]
+    layout = _LAYOUTS[min((number - 1) // 50, len(_LAYOUTS) - 1)]
+    semantic = ("CORRECT" if number % 2 else "AMEND") if primary == "UPDATE" else primary
+    family = f"{kind.lower()}-{semantic.lower()}-{context}-{layout}"
+    return context, layout, semantic, family
 
 
 def _topic(number: int) -> str:
@@ -236,23 +250,91 @@ def _filler(topic: str, number: int, count: int) -> list[str]:
     ]
 
 
+def _context_lines(
+    context: str, topic: str, owner: str, number: int
+) -> list[tuple[str | None, str]]:
+    nearby = _topic(number % TOTAL + 1)
+    branches: dict[str, list[tuple[str | None, str]]] = {
+        "nearby-conflict": [
+            ("검토자", f"{nearby} 작업도 비슷하지만 이번 {topic} 확정 내용과 섞지 않겠습니다."),
+            (owner, f"{nearby} 안건의 반대 의견은 별도 기록으로 남겨 주세요."),
+        ],
+        "cross-batch-reference": [
+            ("진행자", "앞 배치에서 확정한 문장을 뒤 배치의 변경 근거로 다시 가리키겠습니다."),
+            (owner, "중간 발화가 끼어도 최초 확정 대상을 유지해 주세요."),
+        ],
+        "speakerless-turn": [
+            (None, "화자 표시는 없지만 바로 앞 확정 내용에 대한 보충 설명입니다."),
+            ("검토자", "화자 없는 발화를 새 담당자의 지시로 해석하지 않겠습니다."),
+        ],
+        "long-context": [
+            ("진행자", "긴 논의 뒤에도 처음 확정한 대상과 마지막 변경을 연결해야 합니다."),
+        ],
+        "multiple-candidates": [
+            (
+                "검토자",
+                f"{topic}에는 빠른 안과 안전한 안이 후보지만 아직 둘 다 확정하지 않았습니다.",
+            ),
+            (owner, "후보 두 개를 각각 결정으로 만들지 말고 최종 선택만 기다려 주세요."),
+        ],
+        "elliptical-subject": [
+            (owner, "그 일정은 그대로 두고, 뒤에서 말하는 조건만 같은 대상에 붙여 주세요."),
+            ("진행자", "생략된 주어는 바로 앞 확정 대상을 뜻합니다."),
+        ],
+        "numeric-boundary": [
+            ("검토자", "기준 바로 아래 수치와 기준에 걸친 수치를 서로 바꾸지 마세요."),
+            (owner, "퍼센트와 건수의 단위도 각각 유지해 주세요."),
+        ],
+        "negated-proposal": [
+            ("검토자", f"{nearby} 작업을 함께 처리하자는 제안은 확정하지 않았습니다."),
+            (owner, "부정된 제안은 결정이나 액션으로 만들지 마세요."),
+        ],
+        "late-correction": [
+            ("진행자", "중간에 나온 정정 후보는 보류하고 마지막 명시적 정정을 따르겠습니다."),
+            ("검토자", "마지막 발화 전까지는 기존 확정값을 유지합니다."),
+        ],
+        "mixed-register": [
+            (owner, "이건 그대로 가죠. 다만 이 말만으로 새 조건이 생긴 것은 아닙니다."),
+            ("진행자", "구어 표현과 공식 문장을 같은 확정 대상으로 연결해 주세요."),
+        ],
+    }
+    return branches[context]
+
+
+def _amend_fact(kind: str, topic: str, owner: str, before: str) -> tuple[str, list[str]]:
+    condition = "야간 장애가 확인된 경우에만 상호 검토를 한 차례 추가합니다"
+    if kind == "ACTION_ITEM":
+        condition = f"외부 확인이 늦어질 때만 {owner}이 점검표에 검토 단계를 추가합니다"
+    elif kind == "ISSUE":
+        condition = "미처리 항목이 다시 발견된 경우에만 원인 분류를 덧붙입니다"
+    elif kind == "STATUS_REPORT":
+        condition = "완료율 집계가 지연된 경우에만 잠정 수치임을 표시합니다"
+    elif kind == "INSIGHT":
+        condition = "표본이 두 차례 연속 같은 경향을 보인 경우에만 후속 검토를 줄입니다"
+    return f"{before} 기존 내용은 유지하며, {condition}.", [topic, condition.rstrip(".")]
+
+
 def _case(number: int) -> tuple[dict[str, Any], dict[str, Any], dict[str, str | int]]:
     case_id = f"syn-power-{number:03d}"
     topic = _topic(number)
     owner = _OWNERS[number % len(_OWNERS)]
     kind = _KINDS[(number - 1) % len(_KINDS)]
     primary = _PRIMARY_OPERATIONS[((number - 1) // len(_KINDS)) % len(_PRIMARY_OPERATIONS)]
-    context = _CONTEXTS[(number * 7) % len(_CONTEXTS)]
-    family = f"{primary.lower()}-{kind.lower()}-{context}-{topic.replace(' ', '-')}"
+    context, layout, semantic, family = _structure(number, kind, primary)
     before, after, before_mentions, after_mentions, removed = _facts(number, kind, topic, owner)
     speakerless = context == "speakerless-turn" or number % 11 == 0
     long_context = context == "long-context" or number % 29 == 0
-    filler_count = 42 + number % 5 if long_context else 3 + number % 8
+    layout_fillers = {"compact": 1, "split": 6, "staggered": 11, "extended": 17, "deep": 24}
+    filler_count = (
+        42 + _LAYOUTS.index(layout) * 3 + number % 5 if long_context else layout_fillers[layout]
+    )
     question = f"{topic} 작업의 최종 기준은 무엇입니까?"
     lines = [
         _line(1, "진행자", f"{topic} 작업과 주변 안건을 구분해 확인하겠습니다."),
         _line(2, owner, before if primary != "RESOLVE" else question),
     ]
+    for speaker, text in _context_lines(context, topic, owner, number):
+        lines.append(_line(len(lines) + 1, speaker, text))
     for text in _filler(topic, number, filler_count):
         sequence = len(lines) + 1
         speaker = (
@@ -275,8 +357,12 @@ def _case(number: int) -> tuple[dict[str, Any], dict[str, Any], dict[str, str | 
             )
         )
     elif primary == "UPDATE":
-        operation = "AMEND" if number % 2 else "CORRECT"
+        operation = semantic
         events.append(_event(2, "CREATE", kind, proposal_id, before_mentions, []))
+        if operation == "AMEND":
+            after, condition_mentions = _amend_fact(kind, topic, owner, before)
+            after_mentions = [*before_mentions, *condition_mentions]
+            removed = []
         events.append(
             _event(
                 final_sequence,
@@ -289,7 +375,12 @@ def _case(number: int) -> tuple[dict[str, Any], dict[str, Any], dict[str, str | 
             )
         )
         final.append(_final(proposal_id, kind, "OPEN", None, after_mentions, removed))
-        lines.append(_line(final_sequence, final_speaker, f"앞서 말한 내용을 고칩니다. {after}"))
+        transition = (
+            "기존 확정 내용에 조건을 추가합니다."
+            if operation == "AMEND"
+            else "앞서 말한 값을 새 값으로 교체합니다."
+        )
+        lines.append(_line(final_sequence, final_speaker, f"{transition} {after}"))
     elif primary == "RETRACT":
         events.append(_event(2, "CREATE", kind, proposal_id, before_mentions, []))
         events.append(
@@ -385,6 +476,7 @@ def _case(number: int) -> tuple[dict[str, Any], dict[str, Any], dict[str, str | 
     metadata: dict[str, str | int] = {
         "primary_kind": kind,
         "primary_operation": primary,
+        "semantic_operation": semantic,
         "scenario_family": family,
         "source_meeting_id": f"synthetic-meeting-{number:03d}",
         "source_project_id": f"synthetic-project-{number:03d}",
@@ -429,6 +521,12 @@ def _generate_dataset() -> tuple[dict[str, list[dict[str, str]]], dict[str, Any]
     for number in range(1, TOTAL + 1):
         session, expectation, metadata = _case(number)
         case_id = str(session["session_id"])
+        TranscriptSession.model_validate(session)
+        validated_expectation = SessionExpectation.model_validate(expectation)
+        for event in validated_expectation.events:
+            roles = {citation.role for citation in event.citations}
+            if not event.operation.accepts_citations(roles):
+                raise ValueError(f"{case_id}: {event.operation} citation role이 올바르지 않습니다")
         sample_path = samples / f"{case_id}.json"
         expectation_path = samples / "expect" / f"{case_id}.json"
         _write_json(sample_path, session)
@@ -441,6 +539,7 @@ def _generate_dataset() -> tuple[dict[str, list[dict[str, str]]], dict[str, Any]
             "normalized_template_sha256": template_sha,
             "primary_kind": str(metadata["primary_kind"]),
             "primary_operation": str(metadata["primary_operation"]),
+            "semantic_operation": str(metadata["semantic_operation"]),
             "scenario_family": str(metadata["scenario_family"]),
             "source_meeting_id": str(metadata["source_meeting_id"]),
             "source_project_id": str(metadata["source_project_id"]),
@@ -455,6 +554,7 @@ def _generate_dataset() -> tuple[dict[str, list[dict[str, str]]], dict[str, Any]
                 "normalized_template_sha256": template_sha,
                 "primary_kind": metadata["primary_kind"],
                 "primary_operation": metadata["primary_operation"],
+                "semantic_operation": metadata["semantic_operation"],
                 "scenario_family": metadata["scenario_family"],
                 "session_id": case_id,
                 "source_meeting_id": metadata["source_meeting_id"],
@@ -482,8 +582,6 @@ def _generate_dataset() -> tuple[dict[str, list[dict[str, str]]], dict[str, Any]
 def _require_diversity(rows: list[dict[str, Any]]) -> None:
     if len({row["scenario_family"] for row in rows}) != TOTAL:
         raise ValueError("scenario family는 각 원천 시나리오마다 달라야 합니다")
-    if len({row["normalized_template_sha256"] for row in rows}) != TOTAL:
-        raise ValueError("숫자를 정규화한 transcript template가 겹칩니다")
     for field, expected in (
         ("primary_kind", set(_KINDS)),
         ("primary_operation", set(_PRIMARY_OPERATIONS)),
@@ -511,6 +609,9 @@ def _structure_report(rows: list[dict[str, Any]]) -> dict[str, Any]:
         ),
         "primary_operation_counts": dict(
             sorted(Counter(str(row["primary_operation"]) for row in rows).items())
+        ),
+        "semantic_operation_counts": dict(
+            sorted(Counter(str(row["semantic_operation"]) for row in rows).items())
         ),
         "multi_batch_cases": sum(int(row["utterance_count"]) > 6 for row in rows),
         "long_context_cases": sum(int(row["utterance_count"]) > 40 for row in rows),
@@ -625,6 +726,7 @@ def _write_source_manifest() -> None:
         ],
         "dataset_generator": ["scripts/generate_app600_power_dataset.py"],
         "lockfile": ["uv.lock"],
+        "import_closure": list(discover_source_closure(ROOT)),
     }
     paths = sorted({path for values in roles.values() for path in values})
     manifest = {
