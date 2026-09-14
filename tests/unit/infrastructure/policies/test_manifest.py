@@ -25,14 +25,13 @@ _PACKAGED = Path(loading.__file__).parent
 def test_패키지에_담긴_manifest_가_자리별_정책까지_읽힌다() -> None:
     policies = load_policies()
 
-    assert policies.chat.providers and policies.analysis.sections and policies.prompt_fallbacks
+    assert policies.chat.providers and policies.prompt_fallbacks
 
 
 def test_manifest_경로를_주면_그_파일을_읽는다(tmp_path: Path) -> None:
     """배포 환경별로 갈릴 값이 생겼을 때 다른 파일을 가리키는 자리입니다."""
     for name in (
         "profiles.yml",
-        "sections.yml",
         "live.yml",
         "meeting-analysis.yml",
         "project-analysis.yml",
@@ -75,12 +74,6 @@ def test_임베딩은_아무_기능도_요구하지_않는다() -> None:
 
 _MANIFEST = (_PACKAGED / "heymoa.yml").read_text("utf-8")
 """**패키지에 담긴 것을 그대로 읽습니다.** 사본을 두면 절이 늘 때마다 여기가 낡습니다."""
-
-
-def test_분석_섹션은_구조화_출력을_요구한다() -> None:
-    section = load_policies().analysis.sections[0]
-
-    assert Capability.STRUCTURED_OUTPUTS in section.required_capabilities()
 
 
 def test_provider_는_도구_호출을_요구한다() -> None:
@@ -162,7 +155,6 @@ def test_짝_검사용_manifest_가_같은_모양을_지킨다(tmp_path: Path) -
     여기서 먼저 붉어야 합니다."""
     for name in (
         "profiles.yml",
-        "sections.yml",
         "live.yml",
         "meeting-analysis.yml",
         "project-analysis.yml",
@@ -180,7 +172,6 @@ def _beside(tmp_path: Path) -> None:
     """자리별 정책 파일을 manifest 옆에 깔아 둡니다."""
     for name in (
         "profiles.yml",
-        "sections.yml",
         "live.yml",
         "meeting-analysis.yml",
         "project-analysis.yml",

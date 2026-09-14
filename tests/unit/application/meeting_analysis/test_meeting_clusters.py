@@ -1,6 +1,7 @@
 """RELATIONS 결과를 클러스터로 묶고 골격을 채우는 규칙입니다. 모델 없이 전부 코드가 정합니다."""
 
 from dataclasses import replace
+from datetime import date
 
 import pytest
 
@@ -59,10 +60,14 @@ def meeting() -> MeetingInput:
             for number, (label, kind, status, reason) in enumerate(FACTS, 1)
         ),
         tuple(
-            MeetingUtterance(Tsid(100 + number), number, f"발화 {number}", None)
+            MeetingUtterance(Tsid(100 + number), number, f"발화 {number}", None, number * 1000)
             for number in range(1, len(FACTS) + 1)
         ),
         (MeetingSpeaker("speaker-a", None),),
+        date(2026, 9, 11),
+        0,
+        (),
+        (),
     )
 
 

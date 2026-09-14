@@ -12,13 +12,11 @@ from heymoa.application.policies.callback import TrustedOrigins
 from heymoa.application.services.chat_message import ChatMessageService
 from heymoa.application.services.meeting_execution import MeetingExecution
 from heymoa.application.services.project_execution import ProjectExecution
-from heymoa.application.services.transcript_analysis import TranscriptAnalysisService
 from heymoa.application.services.turn_runs import TurnRuns
 from heymoa.presentation.services import Services
 
 __all__ = [
     "STATE_KEY",
-    "AnalyzeDep",
     "ChatDep",
     "MeetingAnalysisDep",
     "ProjectAnalysisDep",
@@ -36,10 +34,6 @@ async def get_services(request: Request) -> Services:
 
 
 ServicesDep = Annotated[Services, Depends(get_services)]
-
-
-async def get_analyze(services: ServicesDep) -> TranscriptAnalysisService:
-    return services.analyze
 
 
 async def get_meeting_analysis(services: ServicesDep) -> MeetingExecution:
@@ -62,7 +56,6 @@ async def get_turns(services: ServicesDep) -> TurnRuns:
     return services.turns
 
 
-AnalyzeDep = Annotated[TranscriptAnalysisService, Depends(get_analyze)]
 MeetingAnalysisDep = Annotated[MeetingExecution, Depends(get_meeting_analysis)]
 ProjectAnalysisDep = Annotated[ProjectExecution, Depends(get_project_analysis)]
 ChatDep = Annotated[ChatMessageService, Depends(get_chat)]

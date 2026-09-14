@@ -191,6 +191,36 @@ async def test_부분_응답과_다른_판을_완전한_승인_목록으로_받�
 
 
 @pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "fault,value",
+    [
+        ("assignee", {"type": "USER", "id": "0HZX2K7M9Q4AC"}),
+        ("assignee", {"type": "SPEAKER_LABEL", "noteId": "0HZX2K7M9Q4AC"}),
+        ("due", "다음 주"),
+        ("kind", "DECISION"),
+    ],
+    ids=["person-without-name", "speaker-label-without-label", "due-text", "decision-assignee"],
+)
+async def test_종류에_맞지_않는_담당이나_날짜가_아닌_기한은_응답_오류입니다(
+    fault: str, value: object
+) -> None:
+    """`kind` 는 담당·기한을 그대로 둔 채 할 일을 결정으로 바꿉니다."""
+    payload = fixture("items")
+    entry = payload["data"]["items"][0]
+    entry[fault] = value
+    if fault == "kind":
+        entry["taskStatus"] = None
+    async with httpx.AsyncClient(
+        base_url="https://server",
+        transport=httpx.MockTransport(lambda _: httpx.Response(200, json=payload)),
+    ) as client:
+        with pytest.raises(KnowledgeReadError, match="INVALID_RESPONSE"):
+            await HttpProjectKnowledge(client, "t").read_items(
+                READER, KnowledgeItemsRead(PROJECT, 4, PAGE)
+            )
+
+
+@pytest.mark.asyncio
 @pytest.mark.parametrize("fault", ["project", "stale", "source", "missing-result"])
 async def test_요약의_소속과_성공_기준을_섞지_않습니다(fault: str) -> None:
     payload = fixture("summary")

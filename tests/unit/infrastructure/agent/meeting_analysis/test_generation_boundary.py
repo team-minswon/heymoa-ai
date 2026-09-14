@@ -2,6 +2,7 @@ from dataclasses import replace
 from typing import Any
 
 import pytest
+from tests.doubles.ports import EmptyProjects
 from tests.unit.infrastructure.agent.meeting_analysis.test_meeting_model import (
     Model,
     build,
@@ -17,6 +18,7 @@ from heymoa.application.dto.meeting_analysis.result import (
     RelationDrafts,
     RelationResult,
 )
+from heymoa.application.dto.project_knowledge import KnowledgeReader
 from heymoa.application.identifiers.tsid import Tsid
 from heymoa.application.policies.callback import CallbackTarget
 from heymoa.application.services.meeting_generation import MeetingGeneration
@@ -36,6 +38,7 @@ def _job(inputs: MeetingInput) -> MeetingAnalysisJob:
         "input-1",
         frozenset({AnalysisRegion.RELATIONS}),
         CallbackTarget("https://server.test/callback", None),
+        KnowledgeReader(Tsid(1), Tsid(2)),
     )
 
 
@@ -81,11 +84,15 @@ def _broken(inputs: MeetingInput, failure: str) -> tuple[MeetingInput, dict[str,
 
 
 async def _outcomes(inputs: MeetingInput, output: dict[str, Any]) -> list[Any]:
-    generator = build(Model(output))
+    generator = build(Model(output, replies={"AssignmentOutput": {"assignments": []}}))
     return [
         outcome
         async for _, outcome in MeetingGeneration(
-            Ready(), generator, result_version_factory=lambda: Tsid(500)
+            Ready(),
+            generator,
+            result_version_factory=lambda: Tsid(500),
+            projects=EmptyProjects(),
+            assignment_window=3,
         ).generate(_job(inputs))
     ]
 

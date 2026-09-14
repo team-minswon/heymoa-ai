@@ -6,7 +6,12 @@ from langchain_core.messages import HumanMessage
 from langchain_core.runnables import RunnableConfig
 from pydantic import BaseModel
 
+from heymoa.application.dto.meeting_analysis.assignment import AssignmentDraft, AssignmentInput
 from heymoa.application.dto.meeting_analysis.input import MeetingInput
+from heymoa.application.dto.meeting_analysis.project_relation import (
+    ProjectRelationDrafts,
+    ProjectRelationInput,
+)
 from heymoa.application.dto.meeting_analysis.result import (
     AnalysisRegion,
     EvaluationResult,
@@ -19,7 +24,9 @@ from heymoa.application.policies.meeting_analysis import (
     MeetingCall,
     require_input_budget,
 )
+from heymoa.infrastructure.agent.analysis.assignment_output import AssignmentOutput
 from heymoa.infrastructure.agent.analysis.meeting_output import EvaluationOutput, RelationOutput
+from heymoa.infrastructure.agent.analysis.project_relation_output import ProjectRelationOutput
 from heymoa.infrastructure.agent.analysis.summary_output import build_summary_output
 from heymoa.infrastructure.llm.prompts import PromptSource, call_linked
 from heymoa.infrastructure.llm.registry import ModelRegistry
@@ -33,6 +40,10 @@ from heymoa.infrastructure.observability import (
     measure,
 )
 from heymoa.infrastructure.rendering.meeting import render_meeting
+from heymoa.infrastructure.rendering.meeting_assignments import render_assignment_input
+from heymoa.infrastructure.rendering.meeting_project_relations import (
+    render_project_relation_input,
+)
 from heymoa.infrastructure.rendering.meeting_summary import render_summary_input
 
 INPUT_SLOT = "input"
@@ -62,15 +73,51 @@ class LangChainMeetingGenerator:
     ) -> RelationDrafts | EvaluationResult:
         if region is AnalysisRegion.RELATIONS:
             relations = await self._generate(
-                render_meeting(inputs), self._policy.relations, RelationOutput, region, run_id
+                render_meeting(inputs),
+                self._policy.relations,
+                RelationOutput,
+                region,
+                run_id,
+                "relations",
             )
             return relations.to_drafts()
         if region is AnalysisRegion.EVALUATION:
             evaluation = await self._generate(
-                render_meeting(inputs), self._policy.evaluation, EvaluationOutput, region, run_id
+                render_meeting(inputs),
+                self._policy.evaluation,
+                EvaluationOutput,
+                region,
+                run_id,
+                "evaluation",
             )
             return evaluation.to_result(inputs)
         raise ValueError("요약은 클러스터를 받아 따로 생성합니다")
+
+    async def generate_assignments(
+        self, inputs: AssignmentInput, run_id: Tsid
+    ) -> tuple[AssignmentDraft, ...]:
+        assignments = await self._generate(
+            render_assignment_input(inputs),
+            self._policy.assignments,
+            AssignmentOutput,
+            AnalysisRegion.RELATIONS,
+            run_id,
+            "assignments",
+        )
+        return assignments.to_drafts()
+
+    async def generate_project_relations(
+        self, inputs: ProjectRelationInput, run_id: Tsid
+    ) -> ProjectRelationDrafts:
+        relations = await self._generate(
+            render_project_relation_input(inputs),
+            self._policy.project_relations,
+            ProjectRelationOutput,
+            AnalysisRegion.RELATIONS,
+            run_id,
+            "project_relations",
+        )
+        return relations.to_drafts()
 
     async def generate_summary(self, inputs: SummaryInput, run_id: Tsid) -> SummaryDrafts:
         summary = await self._generate(
@@ -79,6 +126,7 @@ class LangChainMeetingGenerator:
             self._summary_output,
             AnalysisRegion.SUMMARY,
             run_id,
+            "summary",
         )
         return summary.to_drafts()
 
@@ -89,13 +137,17 @@ class LangChainMeetingGenerator:
         schema: type[T],
         region: AnalysisRegion,
         run_id: Tsid,
+        call: str,
     ) -> T:
+        """`call` 은 호출 하나의 이름입니다. 한 영역 안의 호출 여럿을 지표·trace 가 이것으로 가릅니다."""
         callbacks = self._callbacks()
-        with measure(f"meeting_{region.value.lower()}", str(run_id), callbacks) as metrics:
+        with measure(f"meeting_{call}", str(run_id), callbacks) as metrics:
             try:
                 require_input_budget(rendered, self._policy)
                 with metrics.stage(MODEL):
-                    response = await self._invoke(rendered, spec, schema, region, run_id, callbacks)
+                    response = await self._invoke(
+                        rendered, spec, schema, region, call, run_id, callbacks
+                    )
                 raw = response.get("raw") if isinstance(response, dict) else None
                 metrics.record_usage(getattr(raw, "usage_metadata", None), getattr(raw, "id", None))
                 result = _parse(response, schema)
@@ -104,9 +156,10 @@ class LangChainMeetingGenerator:
                 raise
             except Exception as error:
                 logger.warning(
-                    "회의 영역 생성 실패: run_id=%s region=%s error_type=%s",
+                    "회의 영역 생성 실패: run_id=%s region=%s call=%s error_type=%s",
                     run_id,
                     region.value,
+                    call,
                     type(error).__name__,
                 )
                 metrics.outcome = ERROR
@@ -121,6 +174,7 @@ class LangChainMeetingGenerator:
         spec: MeetingCall,
         schema: type[BaseModel],
         region: AnalysisRegion,
+        call: str,
         run_id: Tsid,
         callbacks: list[Any],
     ) -> Any:
@@ -128,7 +182,7 @@ class LangChainMeetingGenerator:
         model = self._models.chat_model(spec, max_retries=0)
         config: RunnableConfig = {
             "callbacks": callbacks,
-            "run_name": f"generate-meeting-{region.value.lower()}",
+            "run_name": f"generate-meeting-{call}",
             "metadata": {"run_key": str(run_id), "region": region.value},
         }
         async with asyncio.timeout(spec.timeout_seconds):

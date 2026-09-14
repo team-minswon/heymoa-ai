@@ -5,10 +5,12 @@ from unittest.mock import Mock
 import httpx
 import pytest
 from openai import BadRequestError
-from tests.unit.application.project_analysis import test_references as references
+from tests.unit.application.meeting_analysis import conftest as meetings
+from tests.unit.application.project_analysis import test_values as values
 
+from heymoa.application.dto.meeting_analysis.input import MeetingInput
 from heymoa.application.dto.meeting_analysis.result import AnalysisRegion
-from heymoa.application.dto.project_analysis.input import ProjectInput
+from heymoa.application.dto.project_analysis.input import ProjectSnapshot
 from heymoa.application.identifiers.tsid import Tsid
 from heymoa.infrastructure.agent.analysis.meeting import LangChainMeetingGenerator
 from heymoa.infrastructure.agent.analysis.project import LangChainProjectGenerator
@@ -17,14 +19,13 @@ from heymoa.infrastructure.llm.prompts import StaticPrompts
 from heymoa.infrastructure.llm.registry import ModelRegistry
 from heymoa.infrastructure.policies.loading import load_policies
 
-meeting = references.meeting
-snapshot = references.snapshot
-inputs = references.inputs
+meeting = meetings.meeting
+snapshot = values.snapshot
 
 
-@pytest.mark.parametrize("purpose", ["relations", "evaluation", "comparison", "concept_summary"])
+@pytest.mark.parametrize("purpose", ["relations", "evaluation", "concept_summary"])
 async def test_실제_모델_HTTP는_strict_없이_출력_스키마를_전달합니다(
-    inputs: ProjectInput, purpose: str
+    meeting: MeetingInput, snapshot: ProjectSnapshot, purpose: str
 ) -> None:
     sent: dict[str, Any] = {}
 
@@ -51,18 +52,13 @@ async def test_실제_모델_HTTP는_strict_없이_출력_스키마를_전달합
         prompts = StaticPrompts(policies.prompt_fallbacks)
         with pytest.raises(BadRequestError):
             if purpose in ("relations", "evaluation"):
-                assert inputs.meeting is not None
                 await LangChainMeetingGenerator(
                     policies.meeting_analysis, registry, prompts
-                ).generate_region(inputs.meeting, AnalysisRegion(purpose.upper()), Tsid(500))
-            elif purpose == "comparison":
-                await LangChainProjectGenerator(
-                    policies.project_analysis, registry, prompts
-                ).compare(inputs, Tsid(500))
+                ).generate_region(meeting, AnalysisRegion(purpose.upper()), Tsid(500))
             else:
                 await LangChainProjectGenerator(
                     policies.project_analysis, registry, prompts
-                ).summarize(inputs.project, Tsid(500))
+                ).summarize(snapshot, Tsid(500))
     output = sent["text"]["format"]
     assert output["type"] == "json_schema" and "strict" not in output
     assert output["schema"]["properties"] and output["schema"]["required"]

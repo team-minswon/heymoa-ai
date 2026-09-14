@@ -1,0 +1,122 @@
+"""RELATIONS 영역 안의 세 호출(관계 → 담당·기한 → 프로젝트 대비)과 그 초안의 선별입니다.
+
+영역을 한 번 시도하고 실패를 영역 실패로 옮기는 일은 `MeetingGeneration` 이 합니다. 여기는 영역 하나
+안에서 무엇을 어떤 순서로 부르고 어떻게 거르는지만 둡니다.
+"""
+
+import logging
+from dataclasses import dataclass, replace
+
+from heymoa.application.dto.meeting_analysis.assignment import AssignmentDraft
+from heymoa.application.dto.meeting_analysis.job import MeetingAnalysisJob
+from heymoa.application.dto.meeting_analysis.project_relation import (
+    ProjectRelationDrafts,
+    ProjectRelationInput,
+)
+from heymoa.application.dto.meeting_analysis.result import (
+    AnalysisRegion,
+    EvaluationResult,
+    RelationDrafts,
+    RelationResult,
+)
+from heymoa.application.interfaces.meeting_analysis import MeetingGenerator, ProjectRelationTargets
+from heymoa.application.services.meeting_assignments import (
+    AssignmentScreening,
+    screen_assignments,
+    select_assignment_windows,
+)
+from heymoa.application.services.meeting_project_relations import (
+    ProjectRelationScreening,
+    screen_project_relations,
+)
+from heymoa.application.services.meeting_references import RelationScreening, screen_relations
+
+__all__ = ["RelationsDrafts", "generate_relations_drafts", "screen_relations_drafts"]
+
+logger = logging.getLogger(__name__)
+
+
+@dataclass(frozen=True, slots=True)
+class RelationsDrafts:
+    """RELATIONS 영역의 세 호출이 낸 초안입니다. 선별 전이라 참조는 아직 라벨·번호입니다."""
+
+    relations: RelationDrafts | EvaluationResult
+    """생성기가 다른 영역의 결과를 돌려주면 평가 결과가 옵니다. 선별이 거절합니다."""
+    assignments: tuple[AssignmentDraft, ...]
+    project: ProjectRelationInput
+    project_relations: ProjectRelationDrafts
+
+
+async def generate_relations_drafts(
+    generator: MeetingGenerator,
+    projects: ProjectRelationTargets,
+    job: MeetingAnalysisJob,
+    assignment_window: int,
+) -> RelationsDrafts:
+    """세 호출을 차례로 부릅니다. 현재 할 일이나 도착 항목이 없으면 그 호출은 건너뜁니다.
+
+    지식 조회·색인 실패와 호출 실패는 전파합니다. 하나라도 실패하면 영역이 실패합니다.
+    """
+    relations = await generator.generate_region(job.inputs, AnalysisRegion.RELATIONS, job.run_id)
+    windows = select_assignment_windows(job.inputs, assignment_window)
+    assignments = (
+        await generator.generate_assignments(windows, job.run_id) if windows.windows else ()
+    )
+    project = await projects.collect_targets(job.reader, job.inputs)
+    project_relations = (
+        await generator.generate_project_relations(project, job.run_id)
+        if project.targets
+        else ProjectRelationDrafts((), ())
+    )
+    return RelationsDrafts(relations, assignments, project, project_relations)
+
+
+def screen_relations_drafts(job: MeetingAnalysisJob, drafts: RelationsDrafts) -> RelationResult:
+    """세 초안을 입력의 참조로 해석해 한 결과로 합칩니다. 버린 판정은 사유와 함께 로그로 남깁니다.
+
+    Raises:
+        ValueError: 관계 호출이 관계 초안이 아닌 것을 돌려줬을 때.
+    """
+    if isinstance(drafts.relations, EvaluationResult):
+        raise ValueError("요청 영역과 생성 결과가 다릅니다")
+    relations = screen_relations(job.inputs, drafts.relations)
+    assignments = screen_assignments(job.inputs, drafts.assignments)
+    project = screen_project_relations(drafts.project, drafts.project_relations)
+    _report_dropped(job, relations, assignments, project)
+    return replace(
+        relations.result,
+        assignments=assignments.assignments,
+        project_relations=project.relations,
+        task_changes=project.task_changes,
+    )
+
+
+def _report_dropped(
+    job: MeetingAnalysisJob,
+    relations: RelationScreening,
+    assignments: AssignmentScreening,
+    project: ProjectRelationScreening,
+) -> None:
+    """버린 판정을 호출마다 사유와 함께 로그로 남깁니다. 응답 본문은 싣지 않습니다."""
+    if relations.merged or relations.dropped:
+        logger.warning(
+            "회의 관계 선별: run_id=%s merged=%d dropped=%d reasons=%s",
+            job.run_id,
+            relations.merged,
+            len(relations.dropped),
+            [f"{item.kind}: {item.reason}" for item in relations.dropped],
+        )
+    if assignments.dropped:
+        logger.warning(
+            "회의 담당·기한 선별: run_id=%s dropped=%d reasons=%s",
+            job.run_id,
+            len(assignments.dropped),
+            [f"T{item.action_item}: {item.reason}" for item in assignments.dropped],
+        )
+    if project.dropped:
+        logger.warning(
+            "회의 프로젝트 대비 선별: run_id=%s dropped=%d reasons=%s",
+            job.run_id,
+            len(project.dropped),
+            [f"{item.kind}: {item.reason}" for item in project.dropped],
+        )

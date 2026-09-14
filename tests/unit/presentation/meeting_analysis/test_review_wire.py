@@ -16,7 +16,7 @@ from heymoa.application.policies.callback import CallbackTarget
 from heymoa.application.services.meeting_references import label_of, resolve_label
 from heymoa.domain.value_objects.meeting_relation import RelationJudgment
 from heymoa.infrastructure.persistence.meeting_archive import archive_region
-from heymoa.infrastructure.server.schemas.meeting_results import parse_archived_result
+from heymoa.infrastructure.server.schemas.meeting_result_archive import parse_archived_result
 from heymoa.presentation.schemas.meeting_analysis import CreateMeetingAnalysisRequest
 
 __all__ = ["payload"]

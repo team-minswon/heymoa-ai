@@ -5,7 +5,7 @@
 영역이 각각 `BaseSettings`라 자기 이름으로 직접 읽습니다.
 
 **yml과 나누는 기준**은 이렇습니다. 접속 주소·시크릿·환경마다 다른 값이 여기 오고,
-역할 정의처럼 구조가 있고 환경과 무관한 것은 `profiles.yml`·`sections.yml`에 있습니다.
+역할 정의처럼 구조가 있고 환경과 무관한 것은 `profiles.yml`·`live.yml`에 있습니다.
 """
 
 import os

@@ -1,18 +1,16 @@
 import json
 from dataclasses import asdict
+from datetime import date
 from hashlib import sha256
 from typing import Any
 
-from heymoa.application.dto.project_analysis.comparison import ProjectComparison
 from heymoa.application.dto.project_analysis.input import ProjectInput
 from heymoa.application.dto.project_analysis.job import (
     ProjectAnalysisJob,
     ProjectFailure,
-    ProjectPurpose,
     ProjectSuccess,
 )
 from heymoa.application.dto.project_analysis.run import ArchivedProjectResult
-from heymoa.application.dto.project_analysis.summary import ProjectSummary
 from heymoa.application.identifiers.tsid import Tsid, parse_tsid
 
 __all__ = [
@@ -21,7 +19,7 @@ __all__ = [
     "archive_result",
     "encode_result",
     "decode_result",
-    "snapshot_references",
+    "snapshot_project_id",
 ]
 
 
@@ -34,6 +32,8 @@ def _json(value: Any) -> bytes:
 def _identifier(value: Any) -> str:
     if isinstance(value, Tsid):
         return str(value)
+    if isinstance(value, date):
+        return value.isoformat()
     raise TypeError("프로젝트 보관 형식으로 변환할 수 없는 값입니다")
 
 
@@ -56,22 +56,12 @@ def snapshot_job(job: ProjectAnalysisJob) -> bytes:
     )
 
 
-def archive_result(
-    purpose: ProjectPurpose, outcome: ProjectSuccess | ProjectFailure
-) -> ArchivedProjectResult:
+def archive_result(outcome: ProjectSuccess | ProjectFailure) -> ArchivedProjectResult:
     if isinstance(outcome, ProjectFailure):
         return ArchivedProjectResult(None, None, outcome)
-    if not isinstance(outcome.result, _RESULT_TYPES[purpose]):
-        raise ValueError("요청 목적과 보관 결과의 종류가 다릅니다")
     return ArchivedProjectResult(
         outcome.version, _json({"format_version": 1, **asdict(outcome.result)}), None
     )
-
-
-_RESULT_TYPES: dict[ProjectPurpose, type[ProjectComparison | ProjectSummary]] = {
-    ProjectPurpose.COMPARISON: ProjectComparison,
-    ProjectPurpose.CONCEPT_SUMMARY: ProjectSummary,
-}
 
 
 def encode_result(result: ArchivedProjectResult) -> dict[str, Any]:
@@ -94,12 +84,8 @@ def decode_result(value: dict[str, Any]) -> ArchivedProjectResult:
     )
 
 
-def snapshot_references(snapshot: bytes) -> tuple[Tsid, Tsid | None]:
+def snapshot_project_id(snapshot: bytes) -> Tsid:
     value = json.loads(snapshot)
     if value["format_version"] != 1:
         raise ValueError("지원하지 않는 프로젝트 입력 보관 버전입니다")
-    inputs = value["inputs"]
-    return (
-        parse_tsid(inputs["project"]["project_id"]),
-        parse_tsid(inputs["meeting"]["note_id"]) if inputs["meeting"] is not None else None,
-    )
+    return parse_tsid(value["inputs"]["project"]["project_id"])

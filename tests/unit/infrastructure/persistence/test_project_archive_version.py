@@ -6,7 +6,7 @@ from heymoa.infrastructure.persistence.project_archive import input_version
 from heymoa.presentation.schemas.project_input import ProjectInputBody
 
 FIXTURE = "tests/fixtures/project_analysis/summary_exchange/request.json"
-RECORDED = "6f8faaf02454f4d2985ef08d162e3d306db85dd0489792ef6c411e79da3c9b5c"
+RECORDED = "fd20bfe5b3ef5db464d2b9d20ea806c7c6cc636dbbf0b4241e1927db5d0c4b25"
 """같은 폴더의 `receipt.json` 이 기록한 입력 버전입니다."""
 
 

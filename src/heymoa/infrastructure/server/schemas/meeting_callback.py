@@ -5,11 +5,11 @@ from pydantic import ConfigDict, Field
 from heymoa.application.dto.meeting_analysis.result import AnalysisRegion
 from heymoa.application.dto.meeting_analysis.run import ArchivedRegion, MeetingRun, MeetingRunStatus
 from heymoa.infrastructure.server.schemas.base import ServerBody
+from heymoa.infrastructure.server.schemas.meeting_result_archive import parse_archived_result
 from heymoa.infrastructure.server.schemas.meeting_results import (
     MeetingEvaluationBody,
     MeetingRelationsBody,
     MeetingSummaryBody,
-    parse_archived_result,
 )
 from heymoa.infrastructure.server.schemas.wire import TsidWire
 

@@ -18,6 +18,7 @@ from heymoa.application.dto.meeting_analysis.result import (
     RelationResult,
 )
 from heymoa.application.dto.meeting_analysis.run import MeetingRunConflictError, MeetingRunStatus
+from heymoa.application.dto.project_knowledge import KnowledgeReader
 from heymoa.application.identifiers.tsid import Tsid, new_tsid
 from heymoa.application.policies.callback import CallbackTarget
 from heymoa.application.services.meeting_references import screen_relations
@@ -54,6 +55,7 @@ def job(meeting: MeetingInput) -> MeetingAnalysisJob:
         "input-1",
         frozenset({AnalysisRegion.RELATIONS, AnalysisRegion.EVALUATION}),
         CallbackTarget("https://server.test/callback", "secret-not-stored"),
+        KnowledgeReader(Tsid(1), Tsid(2)),
     )
 
 

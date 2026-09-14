@@ -1,7 +1,7 @@
 # 시스템 구조
 
 heymoa-ai가 어디에 있고 무엇을 소유하는지, 안에서 레이어가 어떻게 나뉘는지.
-개별 흐름은 [분석 시퀀스](analysis-sequence.md), 테이블은 [ERD](erd.md)에 있다.
+실시간 lane 흐름은 [live-lane](live-lane.md), 테이블은 [ERD](erd.md)에 있다.
 
 > **언제 이 문서를 고치나**
 >
@@ -38,7 +38,6 @@ flowchart LR
 
 | 엔드포인트 | 응답 | 무엇 |
 |---|---|---|
-| `POST /internal/v1/analyses` | `202` | 접수만 하고 결과는 callback으로 (APP-96) |
 | `POST /internal/v1/agent-chats/{chatId}/messages` | `202` | 접수만 하고 프레임은 Valkey Stream `heymoa:turn:{turnId}` 로 (APP-76·102·108·550) |
 | `POST /internal/v1/agent-chats/{chatId}/approvals/{approvalId}/resolve` | `202` | 같은 스트림에 이어 쓴다 (APP-79·550) |
 | `GET /health` | `200` | — |
@@ -64,7 +63,7 @@ flowchart TB
 ```
 
 **슬라이스가 아니라 레이어가 최상위다.** `analysis`와 `chat`은 각 레이어 안에서 갈린다
-(`application/services/transcript_analysis.py` vs `chat_message.py`). 슬라이스를 위로
+(`application/services/meeting_execution.py` vs `chat_message.py`). 슬라이스를 위로
 올리는 배치는 APP-263이 한 번 했고 APP-298이 되돌렸다. 다시 하려면 사용자 결정이 먼저다.
 
 **`main`은 층이 아니다.** 층들을 엮는 자리라 층 안에 안 둔다. 여기 있어서 `presentation`이
@@ -95,16 +94,16 @@ flowchart TB
 ```
 src/heymoa/
 ├── domain/              기술이 없어도 참인 것
-│   ├── entities/        전사 · 분석 결과 · 채팅 턴
+│   ├── entities/        전사 · 채팅 턴
 │   └── value_objects/   조각 · 승인 · 검색 결과 · 폐기 사유
 ├── application/         요청 하나가 오면 무슨 순서로 일이 벌어지나
 │   ├── services/        분석 · 색인 · 채팅 · 승인
-│   ├── policies/        섹션 · 역할 · 콜백 대상 · 실패 코드
+│   ├── policies/        역할 · 콜백 대상 · 실패 코드
 │   ├── interfaces/      안쪽이 정의하고 바깥이 구현하는 것
 │   └── dto/             경계를 넘는 단순한 데이터
 ├── infrastructure/      LangGraph · 게이트웨이 · Postgres · httpx
 │   ├── agent/           그래프 — 오케스트레이터 · provider · 갈래 · 컨텍스트 · 스트림
-│   │   ├── analysis/    섹션 노드와 분석기
+│   │   ├── analysis/    회의·프로젝트 분석 생성기
 │   │   ├── branches/    갈래
 │   │   │   └── handoff/ provider로 넘기는 도구와 그 앞뒤
 │   │   ├── context/     이력 접기
@@ -177,7 +176,7 @@ flowchart LR
 
 **분석 동작의 기준은 정책에 둔다.** 모델·추론 강도와 시간 예산,
 재시도 한도, 페이지·배치 크기, 렌더링 예산까지 `heymoa.yml`과 그것이
-가리키는 `profiles.yml`·`sections.yml`·`live.yml`이 갖는다(APP-520). 환경변수에는 접속
+가리키는 `profiles.yml`·`live.yml`이 갖는다(APP-520). 환경변수에는 접속
 정보·시크릿·환경 토글과 배포별 DB 연결 설정을 둔다.
 일반 풀의 최종 크기와 overflow에서 계산한 capacity에 정책의 배분 비율을 적용해
 실시간·분석 동시 실행 제한을 조립한다. 풀 크기를 YAML에서 관리하던 배포는

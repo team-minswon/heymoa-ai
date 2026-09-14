@@ -36,8 +36,6 @@ class CreateProjectAnalysisRequest(Wire):
             or parts.fragment
         ):
             raise ValueError("callback 경로가 계약과 다릅니다")
-        if (self.purpose is ProjectPurpose.COMPARISON) != (self.inputs.meeting is not None):
-            raise ValueError("프로젝트 비교에만 회의 검토본 입력이 필요합니다")
         return self
 
     def to_request(self, callback: CallbackTarget) -> ProjectAnalysisRequest:
@@ -75,7 +73,7 @@ class ProjectAnalysisResponse(Wire):
             request_id=str(run.request_id),
             run_id=str(run.run_id),
             project_id=str(run.project_id),
-            note_id=str(run.note_id) if run.note_id is not None else None,
+            note_id=None,
             input_version=run.input_version,
             previous_run_id=str(run.previous_run_id) if run.previous_run_id is not None else None,
             purpose=run.purpose,

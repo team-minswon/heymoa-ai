@@ -1,9 +1,9 @@
 {
   "utterances": [
-    {"id": 101, "sequence": 1, "text": "조회 지연 문제를 줄이기 위해 캐시를 도입하기로 했습니다.", "speaker_id": "speaker-a"},
-    {"id": 102, "sequence": 2, "text": "이 결정에 따라 캐시를 적용하고 부하 테스트도 하겠습니다.", "speaker_id": "speaker-a"},
-    {"id": 103, "sequence": 3, "text": "캐시 위치 질문에는 서버라고 답했습니다. 로컬 캐시 제안은 철회했습니다.", "speaker_id": null},
-    {"id": 104, "sequence": 4, "text": "별도로 회의실을 예약하겠습니다.", "speaker_id": null}
+    {"id": 101, "sequence": 1, "text": "조회 지연 문제를 줄이기 위해 캐시를 도입하기로 했습니다.", "speaker_id": "speaker-a", "started_at_ms": 1000},
+    {"id": 102, "sequence": 2, "text": "이 결정에 따라 캐시를 적용하고 부하 테스트도 하겠습니다.", "speaker_id": "speaker-a", "started_at_ms": 2000},
+    {"id": 103, "sequence": 3, "text": "캐시 위치 질문에는 서버라고 답했습니다. 로컬 캐시 제안은 철회했습니다.", "speaker_id": null, "started_at_ms": 3000},
+    {"id": 104, "sequence": 4, "text": "별도로 회의실을 예약하겠습니다.", "speaker_id": null, "started_at_ms": 4000}
   ],
   "proposals": [
     {"id": 1, "kind": "ISSUE", "content": "조회 지연 문제가 있습니다.", "status": "OPEN", "close_reason": null, "citations": [101]},

@@ -1,0 +1,287 @@
+{
+  "why": "할 일마다 담당·기한을 붙이는 호출의 골든 셋이다. 틀린 확정 담당, 근거가 약할 때 미정으로 남는지, 기한 날짜 일치, 같은 입력 재실행 일치를 잰다. 입력 명제는 실시간 lane 이 합성 전사에서 만든 smoke fixture 이고, 담당이 불분명한 회의 하나는 합성해서 더했다.",
+  "analysisDate": "2026-09-07",
+  "expectKeys": {
+    "assignee": "{\"speaker\": 이름} 이면 그 화자 참조, {\"participant\": 이름} 이면 말하지 않은 참여자 참조, null 이면 미정(후보만)이어야 한다",
+    "due": "날짜 문자열이면 그 날짜, null 이면 미정이어야 한다. 키가 없으면 기한은 채점하지 않는다(전사가 날짜를 정하지 않았지만 추론이 갈릴 수 있는 할 일)"
+  },
+  "meetings": [
+    {
+      "input": "fixtures/meeting_analysis/smoke/mentioned-nonparticipants.json",
+      "participants": [
+        {
+          "type": "USER",
+          "id": 7101,
+          "name": "정우"
+        },
+        {
+          "type": "USER",
+          "id": 7102,
+          "name": "혜진"
+        },
+        {
+          "type": "USER",
+          "id": 7103,
+          "name": "다은"
+        }
+      ],
+      "expect": [
+        {
+          "proposal": "0RJKM5PW9QFMF",
+          "assignee": {
+            "speaker": "혜진"
+          },
+          "due": "2026-09-09"
+        }
+      ]
+    },
+    {
+      "input": "fixtures/meeting_analysis/smoke/campaign-with-scattered-chitchat.json",
+      "participants": [
+        {
+          "type": "USER",
+          "id": 7201,
+          "name": "지아"
+        },
+        {
+          "type": "USER",
+          "id": 7202,
+          "name": "현우"
+        },
+        {
+          "type": "USER",
+          "id": 7203,
+          "name": "가은"
+        }
+      ],
+      "expect": [
+        {
+          "proposal": "0RJKM54YZ9DVV",
+          "assignee": {
+            "speaker": "가은"
+          },
+          "due": "2026-09-09"
+        },
+        {
+          "proposal": "0RJKM54YZ9DVW",
+          "assignee": {
+            "speaker": "현우"
+          },
+          "due": "2026-09-10"
+        },
+        {
+          "proposal": "0RJKM5X4G6KHQ",
+          "assignee": {
+            "speaker": "지아"
+          },
+          "due": "2026-09-11"
+        }
+      ]
+    },
+    {
+      "input": "fixtures/meeting_analysis/smoke/anonymous-incident-triage.json",
+      "participants": [
+        {
+          "type": "USER",
+          "id": 7301,
+          "name": "준호"
+        },
+        {
+          "type": "USER",
+          "id": 7302,
+          "name": "예린"
+        },
+        {
+          "type": "USER",
+          "id": 7303,
+          "name": "소라"
+        }
+      ],
+      "expect": [
+        {
+          "proposal": "0RJM79SK5Y92E",
+          "assignee": {
+            "speaker": "소라"
+          },
+          "due": "2026-09-07"
+        },
+        {
+          "proposal": "0RJM7AG4JJTB2",
+          "assignee": {
+            "speaker": "예린"
+          },
+          "due": "2026-09-07"
+        },
+        {
+          "proposal": "0RJM7B5H69GPM",
+          "assignee": {
+            "speaker": "예린"
+          },
+          "due": "2026-09-07"
+        },
+        {
+          "proposal": "0RJM7B5H69GPN",
+          "assignee": {
+            "speaker": "소라"
+          }
+        }
+      ]
+    },
+    {
+      "input": "fixtures/meeting_analysis/smoke/long-commerce-release.json",
+      "participants": [
+        {
+          "type": "USER",
+          "id": 7401,
+          "name": "민수"
+        },
+        {
+          "type": "USER",
+          "id": 7402,
+          "name": "서연"
+        },
+        {
+          "type": "USER",
+          "id": 7403,
+          "name": "도윤"
+        },
+        {
+          "type": "USER",
+          "id": 7404,
+          "name": "하나"
+        }
+      ],
+      "expect": [
+        {
+          "proposal": "0RJM79SK5Y92R",
+          "assignee": {
+            "speaker": "하나"
+          },
+          "due": "2026-09-11"
+        },
+        {
+          "proposal": "0RJM7C4YRQ3C0",
+          "assignee": {
+            "speaker": "하나"
+          },
+          "due": "2026-09-11"
+        },
+        {
+          "proposal": "0RJM7DANY8XCT",
+          "assignee": {
+            "speaker": "하나"
+          },
+          "due": "2026-09-07"
+        },
+        {
+          "proposal": "0RJM7E455QQ9T",
+          "assignee": {
+            "speaker": "서연"
+          },
+          "due": "2026-09-09"
+        },
+        {
+          "proposal": "0RJM7EVK9QX21",
+          "assignee": {
+            "speaker": "도윤"
+          }
+        },
+        {
+          "proposal": "0RJM7FSAMJ5MB",
+          "assignee": {
+            "speaker": "서연"
+          }
+        },
+        {
+          "proposal": "0RJM7GK1Z5Z5P",
+          "assignee": {
+            "speaker": "서연"
+          },
+          "due": "2026-09-09"
+        }
+      ]
+    },
+    {
+      "input": "fixtures/meeting_analysis/smoke/pricing-decision-reversed.json",
+      "participants": [
+        {
+          "type": "USER",
+          "id": 7501,
+          "name": "은지"
+        },
+        {
+          "type": "USER",
+          "id": 7502,
+          "name": "성호"
+        },
+        {
+          "type": "USER",
+          "id": 7503,
+          "name": "미나"
+        }
+      ],
+      "expect": [
+        {
+          "proposal": "0RJM7B81KDQBB",
+          "assignee": {
+            "speaker": "성호"
+          },
+          "due": "2026-09-11"
+        },
+        {
+          "proposal": "0RJM7B81KDQBC",
+          "assignee": {
+            "speaker": "미나"
+          },
+          "due": "2026-09-11"
+        }
+      ]
+    },
+    {
+      "input": "evaluation/meeting_analysis/cases/onboarding-weak-ownership.json",
+      "participants": [
+        {
+          "type": "USER",
+          "id": 7601,
+          "name": "태오"
+        },
+        {
+          "type": "USER",
+          "id": 7602,
+          "name": "수아"
+        },
+        {
+          "type": "GUEST",
+          "id": 7603,
+          "name": "민지"
+        }
+      ],
+      "expect": [
+        {
+          "proposal": "001P018WH5G36",
+          "assignee": null,
+          "due": null
+        },
+        {
+          "proposal": "001P018WH5G37",
+          "assignee": {
+            "participant": "민지"
+          },
+          "due": "2026-09-11"
+        },
+        {
+          "proposal": "001P018WH5G38",
+          "assignee": null,
+          "due": null
+        },
+        {
+          "proposal": "001P018WH5G39",
+          "assignee": {
+            "speaker": "수아"
+          },
+          "due": "2026-09-08"
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,165 @@
+{
+  "name": "온보딩 이메일 개편",
+  "why": "담당이 정해지지 않은 할 일을 말한 사람에게 붙이는 실패와, 회의에서 말하지 않은 참여자를 화자로 착각하는 실패를 잡는다. 담당·기한 골든 셋 전용 합성 회의다.",
+  "utterances": [
+    {
+      "id": "001P018WH5G01",
+      "sequence": 1,
+      "speaker": "태오",
+      "text": "온보딩 이메일 개편 회의를 시작하겠습니다."
+    },
+    {
+      "id": "001P018WH5G02",
+      "sequence": 2,
+      "speaker": "수아",
+      "text": "가입 뒤 3일차 이메일 열람률이 12%로 떨어졌습니다."
+    },
+    {
+      "id": "001P018WH5G03",
+      "sequence": 3,
+      "speaker": "태오",
+      "text": "제목을 바꿔서 A/B 테스트를 해 보면 좋겠네요."
+    },
+    {
+      "id": "001P018WH5G04",
+      "sequence": 4,
+      "speaker": "수아",
+      "text": "누가 맡을지는 모르겠지만 제목 후보를 모아야 합니다."
+    },
+    {
+      "id": "001P018WH5G05",
+      "sequence": 5,
+      "speaker": "태오",
+      "text": "담당은 다음에 정하죠. 필요하다는 것만 적어 둡시다."
+    },
+    {
+      "id": "001P018WH5G06",
+      "sequence": 6,
+      "speaker": "수아",
+      "text": "템플릿 디자인 검토는 오늘 못 오신 민지님께 부탁드리면 좋겠습니다."
+    },
+    {
+      "id": "001P018WH5G07",
+      "sequence": 7,
+      "speaker": "태오",
+      "text": "네, 민지님이 템플릿 디자인 검토를 금요일까지 맡는 걸로 하죠."
+    },
+    {
+      "id": "001P018WH5G08",
+      "sequence": 8,
+      "speaker": "수아",
+      "text": "발송 로그 정리도 언젠가는 해야 합니다."
+    },
+    {
+      "id": "001P018WH5G09",
+      "sequence": 9,
+      "speaker": "태오",
+      "text": "로그 정리는 여유 있을 때 누군가 보면 됩니다."
+    },
+    {
+      "id": "001P018WH5G0A",
+      "sequence": 10,
+      "speaker": "수아",
+      "text": "제가 열람률 대시보드를 내일까지 업데이트하겠습니다."
+    },
+    {
+      "id": "001P018WH5G0B",
+      "sequence": 11,
+      "speaker": "태오",
+      "text": "좋습니다. 오늘은 여기까지 하겠습니다."
+    }
+  ],
+  "proposals": [
+    {
+      "id": "001P018WH5G35",
+      "revision": 1,
+      "kind": "STATUS_REPORT",
+      "content": "가입 뒤 3일차 온보딩 이메일 열람률이 12%로 떨어졌다.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "001P018WH5G02",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "001P018WH5G36",
+      "revision": 1,
+      "kind": "ACTION_ITEM",
+      "content": "온보딩 이메일 제목 A/B 테스트에 쓸 제목 후보를 모은다.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "001P018WH5G04",
+          "role": "SUPPORTS"
+        },
+        {
+          "segmentId": "001P018WH5G03",
+          "role": "REFERENCES"
+        },
+        {
+          "segmentId": "001P018WH5G05",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "001P018WH5G37",
+      "revision": 1,
+      "kind": "ACTION_ITEM",
+      "content": "민지님은 온보딩 이메일 템플릿 디자인 검토를 금요일까지 맡는다.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "001P018WH5G07",
+          "role": "SUPPORTS"
+        },
+        {
+          "segmentId": "001P018WH5G06",
+          "role": "REFERENCES"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "001P018WH5G38",
+      "revision": 1,
+      "kind": "ACTION_ITEM",
+      "content": "발송 로그를 정리한다.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "001P018WH5G08",
+          "role": "SUPPORTS"
+        },
+        {
+          "segmentId": "001P018WH5G09",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "001P018WH5G39",
+      "revision": 1,
+      "kind": "ACTION_ITEM",
+      "content": "수아님은 열람률 대시보드를 내일까지 업데이트한다.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "001P018WH5G0A",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    }
+  ]
+}

@@ -1,5 +1,8 @@
 from heymoa.infrastructure.persistence.search.embeddings import DIMENSIONS, Embeddings
 from heymoa.infrastructure.persistence.search.index import PgTranscriptIndex
+from heymoa.infrastructure.persistence.search.project_knowledge_index import (
+    PgProjectKnowledgeIndex,
+)
 from heymoa.infrastructure.persistence.search.proposal_index import PgProposalIndex
 from heymoa.infrastructure.persistence.search.rows import (
     ProposalIndexRecord,
@@ -16,6 +19,7 @@ __all__ = [
     "ProposalIndexRecord",
     "Embeddings",
     "FusedSearch",
+    "PgProjectKnowledgeIndex",
     "PgProposalIndex",
     "PgTranscriptIndex",
     "PgTranscriptUnits",

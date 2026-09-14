@@ -1,8 +1,8 @@
 """APP-568 관계 조회 표본으로 어댑터가 요청과 응답의 일치만 보는지 봅니다.
 
 `relations.json` 은 어댑터 경로를 끝까지 지나는 표본이고, `relations-contract-example.json` 은 서버
-생성 계약(docs `openapi3-server.yml @ 4e8e35f`) 의 200 예시 원문입니다. 업무가 아닌 항목은 `taskStatus`·
-`assigneeText`·`dueText` 가 null 로 실립니다 — 형제 조회와 같은 직렬화입니다."""
+생성 계약(docs `openapi3-server.yml @ 4e8e35f`) 의 200 예시 원문이고 담당·기한만 서버 2-5 모양(`cc9e2e3`)으로
+바꿨습니다. 업무가 아닌 항목은 `taskStatus`·`assignee`·`due` 가 null 로 실립니다 — 형제 조회와 같은 직렬화입니다."""
 
 import json
 from collections.abc import Callable
@@ -170,6 +170,15 @@ async def test_과거_관계나_다른_홉의_관계를_현재_한_홉으로_받
 async def test_끝점이_빠진_관계는_계약_오류입니다() -> None:
     body = payload()
     del body["data"]["items"][1]
+
+    with pytest.raises(KnowledgeReadError, match="INVALID_RESPONSE"):
+        await expand(body, read())
+
+
+@pytest.mark.asyncio
+async def test_끝점의_회의_라벨_담당에_회의_ID가_없으면_계약_오류입니다() -> None:
+    body = payload()
+    body["data"]["items"][0]["assignee"] = {"type": "SPEAKER_LABEL", "label": "S1"}
 
     with pytest.raises(KnowledgeReadError, match="INVALID_RESPONSE"):
         await expand(body, read())

@@ -1,12 +1,20 @@
 from abc import ABC, abstractmethod
 from collections.abc import Sequence
 from dataclasses import dataclass
+from typing import Protocol
 
 from heymoa.application.policies.retrieval import RetrievalChannel
+from heymoa.domain.entities.transcript import Transcript
 from heymoa.domain.value_objects.search import NoteScope, SearchHit
 from heymoa.domain.value_objects.transcript_unit import TranscriptUnit
 
-__all__ = ["RetrievedHit", "TextMeasure", "TranscriptIndex", "TranscriptSearch"]
+__all__ = [
+    "RetrievedHit",
+    "TextMeasure",
+    "TranscriptIndex",
+    "TranscriptSearch",
+    "TranscriptIndexer",
+]
 
 
 class TextMeasure(ABC):
@@ -24,6 +32,12 @@ class RetrievedHit:
     def __post_init__(self) -> None:
         if not self.channels:
             raise ValueError("어느 레인이 올렸는지 없습니다")
+
+
+class TranscriptIndexer(Protocol):
+    async def index_transcript(self, note_id: str, transcript: Transcript) -> int:
+        """전사를 조각으로 잘라 색인하고 색인한 조각 수를 돌려줍니다. 실시간 lane 이 이미 덮었으면 0 입니다."""
+        ...
 
 
 class TranscriptIndex(ABC):

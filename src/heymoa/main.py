@@ -29,7 +29,6 @@ def build(settings: Settings | None = None) -> FastAPI:
     async def open_services() -> AsyncGenerator[Services]:
         async with container(resolved) as assembled:
             yield Services(
-                analyze=assembled.analyze,
                 meeting_analysis=assembled.meeting_analysis,
                 project_analysis=assembled.project_analysis,
                 chat=assembled.chat,

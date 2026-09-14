@@ -17,12 +17,10 @@ from heymoa.application.identifiers.tsid import Tsid
 from heymoa.application.interfaces.live.tokenizer import TokenCodec
 from heymoa.application.interfaces.proposal_index import IndexedProposal
 from heymoa.application.policies.classification import ClassificationPolicy, RetrievalScope
+from heymoa.application.services.rank_fusion import fused_score, ranks_of
 from heymoa.domain.value_objects.proposal import SelectionChannel
 
 __all__ = ["build_retrieval_query", "retrieve_proposals"]
-
-_RRF_K = 60
-"""RRF 상수입니다. 관례값이고, 순위만 쓰므로 축의 스케일이 달라도 됩니다."""
 
 type _Rank = dict[Tsid, int]
 """명제 id → 그 축에서의 순위(1 이 최고)입니다. 그 축이 안 세운 명제는 키가 없습니다."""
@@ -74,7 +72,7 @@ def retrieve_proposals(
     ranks, channels = _rank_axes(open_proposals, indexed, order)
     fused = sorted(
         open_proposals,
-        key=lambda item: (-sum(_rrf_contribution(rank, item.id) for rank in ranks), order[item.id]),
+        key=lambda item: (-fused_score(ranks, item.id), order[item.id]),
     )
     unindexed = sum(1 for item in open_proposals if item.id not in indexed)
     selected, over_budget = _select_within_budget(fused, ranks, channels, tokenizer, policy)
@@ -95,15 +93,19 @@ def _rank_axes(
     channels: list[SelectionChannel] = []
     surfaced = _measured_on(proposals, indexed, lambda item: item.surface)
     if surfaced:
-        ranks.append(_rank_by(surfaced, lambda item: indexed[item.id].surface, order))
+        ranks.append(ranks_of({item.id: indexed[item.id].surface for item in surfaced}, order))
         channels.append(SelectionChannel.SURFACE)
-    ranks.append(_rank_by(proposals, lambda item: float(item.last_evidence_sequence), order))
+    ranks.append(
+        ranks_of({item.id: float(item.last_evidence_sequence) for item in proposals}, order)
+    )
     channels.append(SelectionChannel.IDENTIFIER)
     # **임베딩이 있는 명제끼리만 세웁니다.** 임베딩은 cycle 밖에서 채워지므로 방금 생긴
     # 명제에 아직 없는 것이 정상입니다. 그것까지 세우면 재지도 않은 축이 순위를 바꿉니다.
     embedded = _measured_on(proposals, indexed, lambda item: item.semantic)
     if embedded:
-        ranks.append(_rank_by(embedded, lambda item: indexed[item.id].semantic or 0.0, order))
+        ranks.append(
+            ranks_of({item.id: indexed[item.id].semantic or 0.0 for item in embedded}, order)
+        )
         channels.append(SelectionChannel.SEMANTIC)
     # **의미 축의 하위 경로입니다.** 명제 본문이 아니라 그 명제를 낳은 **덩어리**가 지금
     # 발화와 얼마나 닮았는가를 봅니다 — 내용이 바뀌어 표면형·의미 축에 안 걸리는 명제가
@@ -111,7 +113,9 @@ def _rank_axes(
     revived = _measured_on(proposals, indexed, lambda item: item.revival_place)
     if revived:
         ranks.append(
-            _rank_by(revived, lambda item: -float(indexed[item.id].revival_place or 0), order)
+            ranks_of(
+                {item.id: -float(indexed[item.id].revival_place or 0) for item in revived}, order
+            )
         )
         channels.append(SelectionChannel.SEMANTIC)
     return ranks, channels
@@ -127,22 +131,6 @@ def _measured_on(
         for item in proposals
         if (measured := indexed.get(item.id)) is not None and axis(measured) is not None
     )
-
-
-def _rrf_contribution(rank: _Rank, proposal_id: Tsid) -> float:
-    """그 축이 안 세운 명제는 그 축에서 점수를 못 받습니다."""
-    place = rank.get(proposal_id)
-    return 0.0 if place is None else 1.0 / (_RRF_K + place)
-
-
-def _rank_by(
-    proposals: tuple[Proposal, ...],
-    score: Callable[[Proposal], float],
-    order: Mapping[Tsid, int],
-) -> _Rank:
-    """높은 점수가 1위입니다. 동점은 스냅샷 순서로 풉니다."""
-    ordered = sorted(proposals, key=lambda item: (-score(item), order[item.id]))
-    return {item.id: position for position, item in enumerate(ordered, start=1)}
 
 
 def _select_within_budget(

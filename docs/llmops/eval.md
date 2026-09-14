@@ -142,12 +142,10 @@ Langfuse 데이터셋 실행으로 본다. `scripts/register_datasets.py`가 골
 
 | 데이터셋 | 실행 | 남기는 스코어 |
 |---|---|---|
-| `analysis-golden` | `scripts/run_analysis_eval.py` | 규칙 13개 |
 | `chatbot-golden` | `scripts/run_chatbot_eval.py` | 규칙 10개 + `mention_coverage` |
 | `retrieval-golden` | 없다 (`retrieval/test_quality.py`가 유일한 소비처) | — |
 
-분석 run 이름에는 세 섹션 프롬프트의 production 버전이 들어가서, 버전을 바꿔 두 번 돌리면
-UI에서 규칙별 델타가 나란히 비교된다. 챗봇은 아이템 하나가 케이스 하나이고 턴이 여럿이라,
+챗봇은 아이템 하나가 케이스 하나이고 턴이 여럿이라,
 케이스 대표값으로 **턴 최솟값**을 쓴다. 평균을 쓰면 한 턴의 0.0이 가려진다.
 답을 만드는 하네스(`tests/evaluation/chatbot/harness.py`)도 pytest와 같은 것을 쓴다.
 키가 없으면 스크립트는 아무것도 안 한다.

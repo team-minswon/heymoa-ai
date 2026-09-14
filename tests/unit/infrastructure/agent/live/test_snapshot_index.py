@@ -1,6 +1,6 @@
 """DB 없는 harness 의 색인 대역 — 선별이 서는가.
 
-replay CLI·eval·`verify_live_context.py` 에는 피드도 DB 도 없습니다. 대역이 실제 색인의
+replay CLI·eval 에는 피드도 DB 도 없습니다. 대역이 실제 색인의
 약속(`revision` 을 그대로 낸다)에서 벗어나면 신선도 판정이 후보를 전부 빼고, 그 harness
 들은 **빈 shortlist 로 조용히 초록**이 됩니다 — 잰 것이 아무것도 없는 상태입니다.
 """

@@ -6,6 +6,16 @@ relations:
   effort: low
   prompt: meeting/relations
   timeout_seconds: 55
+assignments:
+  model: openai/gpt-5.6-luna
+  effort: low
+  prompt: meeting/assignments
+  timeout_seconds: 55
+project_relations:
+  model: openai/gpt-5.6-luna
+  effort: low
+  prompt: meeting/project-relations
+  timeout_seconds: 55
 evaluation:
   model: openai/gpt-5.6-luna
   effort: low
@@ -31,3 +41,15 @@ summary_limits:
   max_sentence_characters: 200
   max_headline_characters: 60
   max_cluster_members: 8
+# 프로젝트 대비가 도착 항목을 모으는 한계선입니다. 잰 적이 없고 충돌 골든 셋으로 조입니다.
+# 문턱은 두 축 중 하나라도 넘은 항목만 후보 순위에 올리는 선입니다.
+project_candidates:
+  max_candidates: 5
+  trigram_threshold: 0.1
+  semantic_threshold: 0.3
+  expansion_depth: 1
+  # 모으는 도중 승인 버전이 오르거나 다른 분석이 색인을 옮기면 현재 버전으로 다시 모으는 횟수 상한입니다.
+  max_recollections: 2
+  index_embedding_batch: 64
+# 할 일 인용 발화 앞뒤로 함께 싣는 발화 수입니다. 한계선이고 담당·기한 골든 셋으로 조입니다.
+assignment_window: 3

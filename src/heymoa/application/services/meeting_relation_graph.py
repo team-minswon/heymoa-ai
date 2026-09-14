@@ -12,7 +12,7 @@ cycle 은 어휘가 못 만들게 설계하는 대신 여기서 내립니다. �
 
 from collections import Counter
 from collections.abc import Iterable
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 from heymoa.application.dto.meeting_analysis.input import MeetingInput, MeetingProposal
 from heymoa.application.dto.meeting_analysis.result import MeetingRelation, RelationResult
@@ -64,7 +64,7 @@ def build_relation_graph(
     acyclic, cycled = _break_cycles(ranked)
     kept, capped = _cap_degrees(acyclic, policy)
     return RelationGraph(
-        RelationResult(result.contexts, tuple(kept)),
+        replace(result, relations=tuple(kept)),
         _round_trips(kept),
         _orphan_agendas(proposals, kept),
         tuple(cycled + capped),

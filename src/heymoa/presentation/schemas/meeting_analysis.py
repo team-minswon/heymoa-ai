@@ -6,6 +6,7 @@ from pydantic import AnyHttpUrl, Field, field_validator, model_validator
 from heymoa.application.dto.meeting_analysis.job import MeetingAnalysisRequest
 from heymoa.application.dto.meeting_analysis.result import AnalysisRegion
 from heymoa.application.dto.meeting_analysis.run import MeetingRun, MeetingRunStatus
+from heymoa.application.dto.project_knowledge import KnowledgeReader
 from heymoa.application.identifiers.tsid import parse_tsid
 from heymoa.application.policies.callback import CallbackTarget
 from heymoa.presentation.schemas.base import Wire
@@ -19,6 +20,8 @@ class CreateMeetingAnalysisRequest(Wire):
     previous_run_id: MeetingTsid | None = None
     requested_regions: Annotated[list[AnalysisRegion], Field(min_length=1, max_length=3)]
     callback_url: AnyHttpUrl
+    workspace_id: MeetingTsid
+    requested_by: MeetingTsid
     inputs: MeetingInputBody
 
     @field_validator("callback_url", mode="before")
@@ -54,6 +57,7 @@ class CreateMeetingAnalysisRequest(Wire):
             self.inputs.to_input(),
             frozenset(self.requested_regions),
             callback,
+            KnowledgeReader(parse_tsid(self.workspace_id), parse_tsid(self.requested_by)),
             parse_tsid(self.previous_run_id) if self.previous_run_id is not None else None,
         )
 

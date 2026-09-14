@@ -16,29 +16,28 @@ from langgraph.checkpoint.postgres.aio import AsyncPostgresSaver
 from heymoa.application.policies.callback import TrustedOrigins
 from heymoa.application.services.chat_message import ChatMessageService
 from heymoa.application.services.knowledge_graph import GraphRetriever
-from heymoa.application.services.transcript_analysis import TranscriptAnalysisService
-from heymoa.application.services.transcript_indexing import TranscriptIndexingService
+from heymoa.application.services.project_candidates import ProjectCandidates
+from heymoa.application.services.project_index_sync import ProjectIndexSync
 from heymoa.application.services.turn_context import TurnScopedContexts
 from heymoa.application.services.turn_runs import TurnRuns
-from heymoa.infrastructure.agent.analysis.analyzer import LangGraphAnalyzer
 from heymoa.infrastructure.agent.chatbot.runner import LangGraphAgentRunner
 from heymoa.infrastructure.container.lanes import (
     build_analysis_running,
     build_meeting_analysis,
     build_project_analysis,
 )
-from heymoa.infrastructure.llm.measure import TiktokenMeasure
 from heymoa.infrastructure.llm.prompts import StaticPrompts
 from heymoa.infrastructure.llm.registry import ModelRegistry
-from heymoa.infrastructure.persistence.analysis_archive import PgAnalysisArchive
+from heymoa.infrastructure.observability.project_candidates import ProjectCandidatesObserver
 from heymoa.infrastructure.persistence.checkpoints import (
     create_checkpoint_pool,
     create_checkpointer,
 )
 from heymoa.infrastructure.persistence.engine import create_engine, create_session_factory
-from heymoa.infrastructure.persistence.locks import PgSingleFlight, PgTurnLock
+from heymoa.infrastructure.persistence.locks import PgTurnLock
 from heymoa.infrastructure.persistence.search import (
     DIMENSIONS,
+    PgProjectKnowledgeIndex,
     PgTranscriptIndex,
     PgVectorSearch,
 )
@@ -47,7 +46,6 @@ from heymoa.infrastructure.policies.loading import load_policies
 from heymoa.infrastructure.server import INTERNAL_TOKEN_HEADER
 from heymoa.infrastructure.server.context_source import HttpContextSource
 from heymoa.infrastructure.server.knowledge_graph import HttpKnowledgeGraph
-from heymoa.infrastructure.server.notifier import HttpAnalysisNotifier
 from heymoa.infrastructure.server.project_knowledge import HttpProjectKnowledge
 from heymoa.infrastructure.tools import default_catalog
 from heymoa.infrastructure.tools.catalog import ToolDeps
@@ -89,8 +87,6 @@ class FakeEmbeddings:
         return [1.0 if "결제" in text else 0.0, 1.0, *([0.0] * (DIMENSIONS - 2))]
 
 
-EMBEDDING = load_policies().gateway.embedding
-INDEXING = load_policies().indexing
 SERVER_ORIGIN = "http://server"
 TOKEN = "internal-token"  # noqa: S105 — 테스트용 자리표시자입니다
 
@@ -127,7 +123,6 @@ async def assembled(
     server: httpx.AsyncBaseTransport | None = None,
     callback: httpx.AsyncBaseTransport | None = None,
     external: httpx.AsyncBaseTransport | None = None,
-    analyzer: Any = None,
     valkey_url: str = "",
 ) -> AsyncGenerator[Services]:
     """`container()`가 엮는 것을 같은 순서로 엮습니다. 밖으로 나가는 넷만 대역입니다.
@@ -155,7 +150,6 @@ async def assembled(
             model,
             embeddings,
             external,
-            analyzer,
             TurnRuns(ValkeyTurnStream(stream, ttl_seconds=600, maxlen=20_000), entry_of),
         )
     finally:
@@ -174,7 +168,6 @@ def _services(
     model: Any,
     embeddings: Any,
     external: httpx.AsyncBaseTransport | None,
-    analyzer: Any,
     turns: TurnRuns,
 ) -> Services:
     models = _FixedRegistry(model)
@@ -183,6 +176,7 @@ def _services(
     vectors = embeddings or FakeEmbeddings()
     search = PgVectorSearch(sessions, vectors)
     store = PgTranscriptIndex(sessions, vectors)
+    knowledge_index = PgProjectKnowledgeIndex(sessions, vectors, 64)
     runner = LangGraphAgentRunner(
         load_policies().chat,
         models,
@@ -200,23 +194,26 @@ def _services(
         checkpointer,
         list,
     )
-    indexing = TranscriptIndexingService(
-        store, TiktokenMeasure(EMBEDDING.model), INDEXING.max_chunk_size
-    )
     analysis_running = build_analysis_running(
         engine, load_policies().database, capacity=POOL.capacity
     )
     return Services(
-        analyze=TranscriptAnalysisService(
-            analyzer or LangGraphAnalyzer(load_policies().analysis, models, prompts),
-            PgAnalysisArchive(create_session_factory(engine)),
-            HttpAnalysisNotifier(notifier_client),
-            indexing,
-            PgSingleFlight(engine),
-            INDEXING.timeout_seconds,
-        ),
         meeting_analysis=build_meeting_analysis(
-            load_policies(), engine, notifier_client, models, prompts, list, analysis_running
+            load_policies(),
+            engine,
+            notifier_client,
+            models,
+            prompts,
+            list,
+            analysis_running,
+            store,
+            ProjectCandidates(
+                ProjectIndexSync(HttpProjectKnowledge(client, TOKEN), knowledge_index),
+                knowledge_index,
+                GraphRetriever(HttpKnowledgeGraph(client, TOKEN), load_policies().knowledge_graph),
+                load_policies().meeting_analysis.project_candidates,
+                ProjectCandidatesObserver(),
+            ),
         ),
         project_analysis=build_project_analysis(
             load_policies(), engine, notifier_client, models, prompts, list, analysis_running

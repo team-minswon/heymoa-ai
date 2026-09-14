@@ -35,8 +35,8 @@
         "content": "확정된 할 일",
         "current": true,
         "taskStatus": "OPEN",
-        "assigneeText": "디자인 팀",
-        "dueText": "다음 회의 전"
+        "assignee": {"type": "USER", "id": "0HZX2K7M9Q4AC", "name": "민수"},
+        "due": "2026-09-18"
       },
       {
         "reference": {
@@ -48,8 +48,8 @@
         "content": "확정된 결정",
         "current": true,
         "taskStatus": null,
-        "assigneeText": null,
-        "dueText": null
+        "assignee": null,
+        "due": null
       }
     ],
     "truncated": true,

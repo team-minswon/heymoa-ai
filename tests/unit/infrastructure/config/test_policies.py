@@ -7,104 +7,8 @@
 
 import re
 
-from heymoa.application.identifiers.tsid import parse_tsid
 from heymoa.application.policies.classification import ClassificationPolicy
-from heymoa.domain.entities.transcript import Transcript, TranscriptSegment
-from heymoa.domain.value_objects.speaker_state import SpeakerState
 from heymoa.infrastructure.policies.loading import load_policies
-from heymoa.infrastructure.rendering.ledgers import HEADING as LEDGER_HEADING
-from heymoa.infrastructure.rendering.transcripts import markdown
-
-
-def _budgets() -> dict[str, float]:
-    policy = load_policies().analysis
-    return {section.key: policy.limits_for(section).timeout_seconds for section in policy.sections}
-
-
-BUDGET_CEILING_SECONDS = 120
-"""사용자가 기다릴 수 있는 한계입니다.
-
-워치독(600초)에서 역산한 값이 아닙니다. 그쪽은 넘지만 않으면 되는 별개 천장입니다.
-"""
-
-RETRY_BACKOFF_SECONDS = 5.0
-"""재시도 사이에 쉬는 시간의 몫입니다.
-
-**시도 시간만 더하면 이 선을 지킨 것처럼 보입니다.** 실제로는 `retry_policy`가 실패와
-재시도 사이에 쉬고, 사용자는 그 시간도 같이 기다립니다. 실측 대기는 1초 남짓이고
-여기 잡은 값은 그보다 넉넉합니다.
-"""
-
-
-def test_섹션이_모두_같은_예산을_쓴다() -> None:
-    """예외를 두면 그 섹션의 회귀만 늦게 드러납니다.
-
-    APP-328이 insights에 뒀던 예외는 되돌리는 조건을 채워서 걷었습니다.
-    """
-    assert len(set(_budgets().values())) == 1
-
-
-def test_재시도까지_해도_예산_안에_끝난다() -> None:
-    """섹션은 같이 도니 가장 느린 하나의 사슬이 전체 시간입니다.
-
-    사슬은 시도 시간의 합이 아니라 **사용자가 실제로 기다리는 시간**이라 재시도 사이의
-    대기까지 셉니다.
-    """
-    policy = load_policies().analysis
-    worst = max(
-        limits.timeout_seconds * (limits.retry + 1) + limits.retry * RETRY_BACKOFF_SECONDS
-        for limits in (policy.limits_for(section) for section in policy.sections)
-    )
-    assert worst <= BUDGET_CEILING_SECONDS
-
-
-COUNT_IN_INSTRUCTION = re.compile(r"\d+\s*(~\s*\d+\s*)?개")
-"""`3~5개`나 `5개`처럼 지시가 개수를 말하는 자리입니다."""
-
-
-def test_섹션_지시가_항목_개수를_말하지_않는다() -> None:
-    """개수는 스키마가 막습니다. 지시에도 적으면 두 자리가 갈리고, 그때 이기는 것은
-    스키마라서 지시가 거짓말이 됩니다."""
-    sections = load_policies().analysis.sections
-
-    assert not [s.key for s in sections if COUNT_IN_INSTRUCTION.search(s.instruction)]
-
-
-def test_분석_system_prompt_셋이_바이트로_같다() -> None:
-    """**갈리면 오류가 아니라 비용이 납니다.**
-
-    `[system][전사]`가 세 호출의 공유 프리픽스라서 캐시가 먹습니다. 한 글자라도 다르면
-    프리픽스가 끊겨 전사가 3번 풀가격으로 나가고, 아무것도 빨개지지 않습니다.
-    섹션마다 다른 말은 `sections.yml`의 `instruction`(맨 뒤)에 둡니다.
-    """
-    prompts = load_policies().prompt_fallbacks
-    assert len({prompts[section.prompt] for section in load_policies().analysis.sections}) == 1
-
-
-def test_프롬프트가_말하는_전사_형식이_실제_렌더와_같다() -> None:
-    """프롬프트가 화자를 빼고 설명하면 모델이 화자 이름을 발화의 일부로 읽습니다.
-
-    그러면 근거로 지목하는 줄이 흔들리는데, 번호는 여전히 존재하는 값이라 아무도
-    빨개지지 않습니다.
-    """
-    rendered = markdown(
-        Transcript(
-            segments=(
-                TranscriptSegment(
-                    segment_id=parse_tsid("01JSEG0000001"),
-                    text="발화",
-                    start_ms=0,
-                    end_ms=1000,
-                    speaker="화자",
-                ),
-            )
-        )
-    )
-    shape = rendered.text.replace("[1]", "[n]")
-    prompts = load_policies().prompt_fallbacks
-
-    assert all(shape in prompts[section.prompt] for section in load_policies().analysis.sections)
-
 
 CODE_PROMPTS = {"chat/rejection", "chat/duplicate"}
 """yml이 아니라 코드 상수로 있는 이름입니다 (`agent/builder.py`의 `REJECTION_PROMPT`·`DUPLICATE_PROMPT`).
@@ -121,15 +25,15 @@ def _prompt() -> str:
 def _used_prompts() -> set[str]:
     chat = load_policies().chat
     return (
-        {section.prompt for section in load_policies().analysis.sections}
-        | {spec.orchestrator.prompt for spec in chat.profiles.values()}
+        {spec.orchestrator.prompt for spec in chat.profiles.values()}
         | {spec.prompt for spec in chat.providers.values()}
         | {ClassificationPolicy().prompt}
         | {
             load_policies().meeting_analysis.relations.prompt,
+            load_policies().meeting_analysis.assignments.prompt,
+            load_policies().meeting_analysis.project_relations.prompt,
             load_policies().meeting_analysis.evaluation.prompt,
             load_policies().meeting_analysis.summary.prompt,
-            load_policies().project_analysis.comparison.prompt,
             load_policies().project_analysis.concept_summary.prompt,
         }
         | CODE_PROMPTS
@@ -245,22 +149,6 @@ def test_실시간_prompt가_미확인_완료와_회의_진행_안내를_후보�
     assert "휴식·재개·안건 전환" in prompt
 
 
-def test_종료_분석_prompt가_후보를_가설로_검증하고_직접_채택한_출처만_단다() -> None:
-    assert "확정된 사실이 아니라 검토 대상" in LEDGER_HEADING
-    assert "같은 명제" in LEDGER_HEADING
-    assert "고유명사" in LEDGER_HEADING
-
-
-def test_실행_항목의_담당자는_명시적_약속이나_배정이_있을_때만_쓴다() -> None:
-    section = next(item for item in load_policies().analysis.sections if item.key == "action_items")
-
-    assert section.speaker_instructions is not None
-    named = section.speaker_instructions[SpeakerState.NAMED]
-    assert "명시적으로" in named
-    assert "제가" in named
-    assert "발언자라는 이유만" in named
-
-
 NARRATION_PROMPTS = ("chat/scoped", "providers/linear", "providers/github")
 """화면의 「단계」 레일에 **그대로 서는** 문장을 시키는 자리들입니다."""
 
@@ -274,11 +162,3 @@ def test_예고_문장은_한_문장이고_길이는_정책이_자른다() -> No
         name for name in NARRATION_PROMPTS if "한 문장" not in policies.prompt_fallbacks[name]
     ]
     assert (missing, policies.chat.limits.rendering.narration_chars > 0) == ([], True)
-
-
-def test_분석_셋의_system_prompt_는_바이트_단위로_같다() -> None:
-    """갈라지면 `[system][전사]` 공유 프리픽스가 끊겨 전사가 세 번 풀가격으로 나갑니다.
-    섹션마다 다른 말은 `sections.yml` 의 instruction 에 둡니다."""
-    prompts = load_policies().prompt_fallbacks
-    bodies = {prompts[name] for name in prompts if name.startswith("analysis/")}
-    assert len(bodies) == 1

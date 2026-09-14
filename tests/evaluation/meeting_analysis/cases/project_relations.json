@@ -1,0 +1,99 @@
+{
+  "why": "이번 회의 명제를 프로젝트의 현재 결정·할 일과 견주는 호출의 골든 셋이다. 충돌·대체 관계의 정밀도·재현율과, 방금 확정된 항목이 다음 분석의 후보에 잡히는지를 잰다. 회의 명제는 smoke fixture 이고 프로젝트 항목은 그 회의가 뒤집거나 잇는 옛 결정·할 일과 무관한 항목을 합성했다.",
+  "expectKeys": {
+    "kinds": "받아들이는 관계 종류. 충돌·대체 부류(REPLACES·CONFLICTS_WITH)가 하나라도 들어 있으면 그 쌍은 충돌·대체 정답이다",
+    "required": "참이면 재현율 분모에 든다. 거짓이면 판정이 갈릴 수 있는 쌍이라 재현율에서 빼고, 모델이 kinds 안의 종류로 내도 오답으로 치지 않는다"
+  },
+  "distractors": [
+    "사무실 간식은 격주로 주문한다.",
+    "신규 입사자 온보딩 기간은 2주로 한다.",
+    "장애 회고 문서는 영업일 3일 안에 작성한다.",
+    "사내 위키의 권한은 팀 단위로 부여한다.",
+    "분기 워크숍은 금요일 오후에 연다.",
+    "고객센터 응대 스크립트는 분기마다 갱신한다.",
+    "디자인 시스템의 기본 글꼴은 Pretendard 로 한다.",
+    "보안 교육은 연 2회 필수로 이수한다.",
+    "회의록은 회의가 끝난 날 공유 폴더에 올린다.",
+    "법인 카드 영수증은 월말까지 제출한다",
+    "채용 공고는 사내 추천을 먼저 받은 뒤 외부에 올린다.",
+    "모바일 앱의 최소 지원 OS 는 iOS 16 이다."
+  ],
+  "projects": [
+    {
+      "input": "fixtures/meeting_analysis/smoke/pricing-decision-reversed.json",
+      "targets": [
+        {"id": 8101, "kind": "DECISION", "content": "Orbit 요금제는 연간 전용으로만 판매한다."},
+        {"id": 8102, "kind": "DECISION", "content": "Orbit trial 기간은 모든 요금제에 30일로 한다."},
+        {"id": 8103, "kind": "ACTION_ITEM", "content": "성호님은 Orbit 가격표 PR 을 목요일까지 수정한다."},
+        {"id": 8104, "kind": "DECISION", "content": "Orbit 온보딩 가이드는 한국어와 영어로 제공한다."},
+        {"id": 8105, "kind": "ACTION_ITEM", "content": "은지님은 경쟁사 가격 조사를 정리한다."}
+      ],
+      "expect": [
+        {"source": "0RJM79HEHRPPM", "target": 8101, "kinds": ["REPLACES", "CONFLICTS_WITH"], "required": true},
+        {"source": "0RJM7B81KDQBD", "target": 8101, "kinds": ["REPLACES", "CONFLICTS_WITH"], "required": true},
+        {"source": "0RJM79HEHRPPM", "target": 8102, "kinds": ["REPLACES", "CONFLICTS_WITH", "REFINES"], "required": false},
+        {"source": "0RJM7B81KDQBB", "target": 8103, "kinds": ["REFINES", "MENTIONS"], "required": false}
+      ]
+    },
+    {
+      "input": "fixtures/meeting_analysis/smoke/long-commerce-release.json",
+      "targets": [
+        {"id": 8201, "kind": "DECISION", "content": "PayGuard 결제 요청은 실패해도 재시도하지 않는다."},
+        {"id": 8202, "kind": "DECISION", "content": "검색 Redis cache 의 TTL 은 60초로 한다."},
+        {"id": 8203, "kind": "DECISION", "content": "커머스 릴리스 배포는 금요일 오후 1시에 진행한다."},
+        {"id": 8204, "kind": "ACTION_ITEM", "content": "하나님은 결제 QA 네 경로를 목요일까지 확인한다."},
+        {"id": 8205, "kind": "DECISION", "content": "고객센터 응대 스크립트는 분기마다 갱신한다."},
+        {"id": 8206, "kind": "ACTION_ITEM", "content": "도윤님은 사내 위키 권한을 정리한다."}
+      ],
+      "expect": [
+        {"source": "0RJM7BBZ97WW7", "target": 8201, "kinds": ["REPLACES", "CONFLICTS_WITH"], "required": true},
+        {"source": "0RJM7HFC0QY7C", "target": 8201, "kinds": ["REPLACES", "CONFLICTS_WITH", "REFINES"], "required": false},
+        {"source": "0RJM7APQ2CEE6", "target": 8201, "kinds": ["REPLACES", "CONFLICTS_WITH", "REFINES"], "required": false},
+        {"source": "0RJM7DANY8XCR", "target": 8202, "kinds": ["REPLACES", "CONFLICTS_WITH"], "required": true},
+        {"source": "0RJM7FSAMJ5ME", "target": 8203, "kinds": ["REPLACES", "CONFLICTS_WITH"], "required": true},
+        {"source": "0RJM79SK5Y92R", "target": 8204, "kinds": ["REFINES", "MENTIONS"], "required": false}
+      ]
+    },
+    {
+      "input": "fixtures/meeting_analysis/smoke/campaign-with-scattered-chitchat.json",
+      "targets": [
+        {"id": 8301, "kind": "DECISION", "content": "Bento 구독 캠페인의 대상은 신규 가입 고객이다."},
+        {"id": 8302, "kind": "DECISION", "content": "Bento 구독 캠페인의 첫 달 할인은 15%로 한다."},
+        {"id": 8303, "kind": "ACTION_ITEM", "content": "가은님은 Bento 캠페인 segment SQL 을 작성한다."},
+        {"id": 8304, "kind": "DECISION", "content": "사무실 간식은 격주로 주문한다."}
+      ],
+      "expect": [
+        {"source": "0RJKM43C2ZMXG", "target": 8301, "kinds": ["REPLACES", "CONFLICTS_WITH"], "required": true},
+        {"source": "0RJKM43C2ZMXH", "target": 8302, "kinds": ["REPLACES", "CONFLICTS_WITH"], "required": true},
+        {"source": "0RJKM54YZ9DVV", "target": 8303, "kinds": ["REFINES", "MENTIONS"], "required": false}
+      ]
+    },
+    {
+      "input": "fixtures/meeting_analysis/smoke/mentioned-nonparticipants.json",
+      "targets": [
+        {"id": 8401, "kind": "DECISION", "content": "MediPing 예약 알림은 callback 이 실패해도 재시도하지 않는다."},
+        {"id": 8402, "kind": "ACTION_ITEM", "content": "혜진님은 예약 알림 문구 QA 를 진행한다."},
+        {"id": 8403, "kind": "DECISION", "content": "병원 관리자 화면은 다크 모드를 지원한다."}
+      ],
+      "expect": [
+        {"source": "0RJKM4YRX9EW6", "target": 8401, "kinds": ["REPLACES", "CONFLICTS_WITH"], "required": true},
+        {"source": "0RJKM6PB8TPJP", "target": 8401, "kinds": ["REPLACES", "CONFLICTS_WITH", "REFINES"], "required": false},
+        {"source": "0RJKM6PB8TPJQ", "target": 8401, "kinds": ["REPLACES", "CONFLICTS_WITH", "REFINES"], "required": false},
+        {"source": "0RJKM5PW9QFMF", "target": 8402, "kinds": ["REFINES", "MENTIONS"], "required": false}
+      ]
+    },
+    {
+      "input": "fixtures/meeting_analysis/smoke/anonymous-incident-triage.json",
+      "targets": [
+        {"id": 8501, "kind": "DECISION", "content": "Checkout API 는 3.7.2 버전을 유지한다."},
+        {"id": 8502, "kind": "ACTION_ITEM", "content": "소라님은 gateway timeout 설정 비교를 진행한다."},
+        {"id": 8503, "kind": "DECISION", "content": "장애 회고 문서는 영업일 3일 안에 작성한다."}
+      ],
+      "expect": [
+        {"source": "0RJM7B5H69GPJ", "target": 8501, "kinds": ["REPLACES", "CONFLICTS_WITH"], "required": true},
+        {"source": "0RJM79SK5Y92E", "target": 8502, "kinds": ["REFINES", "MENTIONS"], "required": false},
+        {"source": "0RJM7B5H69GPN", "target": 8502, "kinds": ["REFINES", "MENTIONS"], "required": false}
+      ]
+    }
+  ]
+}

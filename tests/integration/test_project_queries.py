@@ -12,7 +12,6 @@ factory = storage.factory
 job = storage.job
 inputs = storage.inputs
 snapshot = storage.snapshot
-meeting = storage.meeting
 
 
 async def test_만개_실행에서_식별자_조회는_기존_고유_인덱스로_끝납니다(

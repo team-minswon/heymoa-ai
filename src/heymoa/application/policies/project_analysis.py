@@ -4,7 +4,6 @@ from heymoa.application.policies.nodes import Capability, NodeSpec
 
 __all__ = [
     "ProjectAnalysisPolicy",
-    "ProjectCall",
     "ProjectInputTooLargeError",
     "require_input_budget",
 ]
@@ -25,7 +24,6 @@ class ProjectAnalysisPolicy(BaseModel):
     model_config = ConfigDict(frozen=True)
 
     max_input_characters: int = Field(gt=0)
-    comparison: ProjectCall
     concept_summary: ProjectCall
 
 

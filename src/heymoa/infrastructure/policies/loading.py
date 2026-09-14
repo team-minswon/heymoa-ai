@@ -31,7 +31,6 @@ from heymoa.application.policies.runtime import (
     ProposalChangePolicy,
     ToolsPolicy,
 )
-from heymoa.application.policies.sections import AnalysisPolicy
 
 __all__ = ["MANIFEST_FILE", "Manifest", "Policies", "load_policies"]
 
@@ -44,7 +43,6 @@ class PolicyFiles(BaseModel):
     model_config = ConfigDict(frozen=True)
 
     chat: str
-    analysis: str
     live: str
     meeting_analysis: str
     project_analysis: str
@@ -77,7 +75,6 @@ class Policies:
     prompt_fetch: PromptFetchPolicy
     tools: ToolsPolicy
     chat: ChatPolicy
-    analysis: AnalysisPolicy
     live: LiveContextPolicy
     meeting_analysis: MeetingAnalysisPolicy
     project_analysis: ProjectAnalysisPolicy
@@ -91,12 +88,12 @@ class Policies:
         대상이 없습니다. 그쪽은 기동에서 한 번 불러 살아있음만 봅니다.
         """
         return (
-            *self.analysis.sections,
             *self.chat.call_specs(),
             self.live.context,
             self.meeting_analysis.relations,
+            self.meeting_analysis.assignments,
+            self.meeting_analysis.project_relations,
             self.meeting_analysis.evaluation,
-            self.project_analysis.comparison,
             self.project_analysis.concept_summary,
         )
 
@@ -119,7 +116,6 @@ def load_policies(path: Path | None = None) -> Policies:
         prompt_fetch=manifest.prompt_fetch,
         tools=manifest.tools,
         chat=_load(ChatPolicy, files.chat, beside),
-        analysis=_load(AnalysisPolicy, files.analysis, beside),
         live=_load(LiveContextPolicy, files.live, beside),
         meeting_analysis=_load(MeetingAnalysisPolicy, files.meeting_analysis, beside),
         project_analysis=_load(ProjectAnalysisPolicy, files.project_analysis, beside),

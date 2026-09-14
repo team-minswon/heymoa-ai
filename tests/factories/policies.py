@@ -7,8 +7,6 @@
 from typing import Any
 
 from heymoa.application.policies.chat import ChatPolicy
-from heymoa.application.policies.sections import AnalysisLimits, AnalysisPolicy, SectionPolicy
-from heymoa.domain.entities.analysis import MAX_EVIDENCE
 from heymoa.infrastructure.config.settings import DatabaseSettings
 from heymoa.infrastructure.external.http import Transport
 from heymoa.infrastructure.policies.loading import load_policies
@@ -16,49 +14,9 @@ from heymoa.infrastructure.policies.loading import load_policies
 __all__ = [
     "MAX_CONTEXT_SEGMENTS",
     "POOL",
-    "SECTION_KEYS",
-    "analysis_policy",
     "chat_policy",
-    "limits",
     "profile",
 ]
-
-SECTION_KEYS = ("overview", "action_items", "decisions")
-
-
-def limits(
-    retry: int = 1,
-    timeout_seconds: float = 25,
-    max_items: int = 5,
-    max_evidence: int = MAX_EVIDENCE,
-) -> AnalysisLimits:
-    """정상적인 예산입니다. 개수 상한은 대부분의 테스트가 신경 쓰지 않습니다."""
-    return AnalysisLimits(
-        retry=retry,
-        timeout_seconds=timeout_seconds,
-        max_items=max_items,
-        max_evidence=max_evidence,
-    )
-
-
-def analysis_policy(
-    retry: int = 1, timeout_seconds: float = 25, **per_section: int
-) -> AnalysisPolicy:
-    """섹션 셋짜리입니다. `per_section`으로 그 섹션만 재시도를 다르게 줍니다."""
-    return AnalysisPolicy(
-        limits=limits(retry=retry, timeout_seconds=timeout_seconds),
-        sections=tuple(
-            SectionPolicy(
-                key=key,
-                prompt=f"analysis/{key}",
-                model="openai/gpt-5-mini",
-                instruction="무언가를 뽑아라",
-                retry=per_section.get(key),
-            )
-            for key in SECTION_KEYS
-        ),
-    )
-
 
 LIMITS = {
     "history": {"intact_turns": 1, "max_chars": 8000},

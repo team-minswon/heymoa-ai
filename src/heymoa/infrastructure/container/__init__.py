@@ -24,7 +24,6 @@ from heymoa.application.policies.callback import TrustedOrigins
 from heymoa.application.services.chat_message import ChatMessageService
 from heymoa.application.services.meeting_execution import MeetingExecution
 from heymoa.application.services.project_execution import ProjectExecution
-from heymoa.application.services.transcript_analysis import TranscriptAnalysisService
 from heymoa.infrastructure import observability
 from heymoa.infrastructure.agent.live.classifier import build_live_context_classifier
 from heymoa.infrastructure.agent.live.inputs.vectors import QueryVectors
@@ -46,11 +45,11 @@ from heymoa.infrastructure.container.adapters import (
 )
 from heymoa.infrastructure.container.config import Settings
 from heymoa.infrastructure.container.lanes import (
-    build_analysis,
     build_analysis_running,
     build_chat,
     build_meeting_analysis,
     build_project_analysis,
+    build_project_candidates,
     live_dispatch,
     proposal_changes,
 )
@@ -92,7 +91,6 @@ class Container:
     """
 
     settings: Settings
-    analyze: TranscriptAnalysisService
     meeting_analysis: MeetingExecution
     project_analysis: ProjectExecution
     chat: ChatMessageService
@@ -251,6 +249,7 @@ async def _verify_standard(settings: Settings, policies: Policies) -> None:
     await verify_embeddings(build_embeddings_source(settings, policies))
 
 
+# 조립 순서를 한 자리에서 읽히게 두려고 쪼개지 않습니다.
 def assemble(
     settings: Settings,
     policies: Policies,
@@ -277,9 +276,16 @@ def assemble(
     )
     return Container(
         settings=settings,
-        analyze=build_analysis(settings, policies, engine, server, models, prompts, index, tracing),
         meeting_analysis=build_meeting_analysis(
-            policies, engine, server, models, prompts, tracing, analysis_running
+            policies,
+            engine,
+            server,
+            models,
+            prompts,
+            tracing,
+            analysis_running,
+            index,
+            build_project_candidates(settings, policies, engine, server),
         ),
         project_analysis=build_project_analysis(
             policies, engine, server, models, prompts, tracing, analysis_running

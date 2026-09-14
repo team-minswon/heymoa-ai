@@ -35,9 +35,9 @@ class ApprovedOutput(SummaryValue):
 
 
 class StatementOutput(SummaryValue):
-    section: SummarySection = Field(
-        description="목적·범위, 핵심 개념, 현재 방향, 미해결 쟁점 중 설명할 영역입니다."
-    )
+    """section 은 목적·범위, 핵심 개념, 현재 방향, 미해결 쟁점 중 설명할 영역입니다."""
+
+    section: SummarySection
     title: str
     explanation: str
     sources: list[DescriptionOutput | ApprovedOutput] = Field(

@@ -1,9 +1,15 @@
 from collections.abc import AsyncGenerator
 from typing import Protocol
 
+from heymoa.application.dto.meeting_analysis.assignment import AssignmentDraft, AssignmentInput
 from heymoa.application.dto.meeting_analysis.input import MeetingInput
 from heymoa.application.dto.meeting_analysis.job import MeetingAnalysisJob
 from heymoa.application.dto.meeting_analysis.progress import AnalysisProgress
+from heymoa.application.dto.meeting_analysis.project_relation import (
+    ProjectRelationDrafts,
+    ProjectRelationInput,
+)
+from heymoa.application.dto.meeting_analysis.report import TargetCollectionReport
 from heymoa.application.dto.meeting_analysis.result import (
     AnalysisRegion,
     EvaluationResult,
@@ -14,6 +20,7 @@ from heymoa.application.dto.meeting_analysis.result import (
 )
 from heymoa.application.dto.meeting_analysis.run import MeetingRun
 from heymoa.application.dto.meeting_analysis.summary import SummaryDrafts, SummaryInput
+from heymoa.application.dto.project_knowledge import KnowledgeReader
 from heymoa.application.identifiers.tsid import Tsid
 from heymoa.application.policies.callback import CallbackTarget
 
@@ -23,6 +30,8 @@ __all__ = [
     "MeetingReadiness",
     "MeetingRegionGeneration",
     "MeetingResultNotifier",
+    "ProjectRelationTargets",
+    "TargetCollectionObserver",
 ]
 
 
@@ -48,8 +57,42 @@ class MeetingGenerator(Protocol):
         파싱·호출 실패와 취소는 전파합니다."""
         ...
 
+    async def generate_assignments(
+        self, inputs: AssignmentInput, run_id: Tsid
+    ) -> tuple[AssignmentDraft, ...]:
+        """할 일마다 담당·기한을 번호 그대로의 초안으로 받습니다. 해석·선별은 호출자가 합니다.
+        파싱·호출 실패와 취소는 전파합니다."""
+        ...
+
+    async def generate_project_relations(
+        self, inputs: ProjectRelationInput, run_id: Tsid
+    ) -> ProjectRelationDrafts:
+        """이번 회의 명제와 도착 항목의 관계·할 일 변경을 라벨·번호 그대로의 초안으로 받습니다.
+        해석·선별은 호출자가 합니다. 파싱·호출 실패와 취소는 전파합니다."""
+        ...
+
     async def generate_summary(self, inputs: SummaryInput, run_id: Tsid) -> SummaryDrafts:
         """클러스터 골격 위의 서술을 라벨·번호 그대로의 초안으로 받습니다. 해석·검증은 호출자가 합니다."""
+        ...
+
+
+class ProjectRelationTargets(Protocol):
+    async def collect_targets(
+        self, reader: KnowledgeReader, inputs: MeetingInput
+    ) -> ProjectRelationInput:
+        """이번 회의 명제가 견줄 프로젝트 항목을 서버의 현재 승인 버전에서 모읍니다.
+
+        요청 승인 버전은 색인을 다시 읽을지의 신호입니다. 현재 명제가 없으면 아무것도 읽지 않습니다.
+
+        Raises:
+            KnowledgeReadError: 읽지 못할 때. 다시 모으는 상한을 넘어서도 버전이 바뀌면 CONFLICT 입니다.
+        """
+        ...
+
+
+class TargetCollectionObserver(Protocol):
+    def report_collection(self, report: TargetCollectionReport) -> None:
+        """도착 항목을 모은 한 번의 결과를 받습니다. 관측이 실패해도 예외를 올리지 않습니다."""
         ...
 
 

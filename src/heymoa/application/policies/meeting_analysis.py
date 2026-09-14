@@ -4,6 +4,7 @@ from heymoa.application.policies.nodes import Capability, NodeSpec
 
 __all__ = [
     "MeetingAnalysisPolicy",
+    "ProjectCandidatePolicy",
     "RelationGraphPolicy",
     "SummaryLimits",
     "require_input_budget",
@@ -59,15 +60,40 @@ class SummaryLimits(BaseModel):
     """이 수를 넘는 묶음은 모델이 주제로 나눌 수 있습니다. 단락 하나가 감당할 명제 수입니다."""
 
 
+class ProjectCandidatePolicy(BaseModel):
+    """프로젝트 대비가 도착 항목을 모으는 한계선입니다. 목표가 아니라 한계선이고 충돌 골든 셋으로 조입니다."""
+
+    model_config = ConfigDict(frozen=True)
+
+    max_candidates: int = Field(gt=0)
+    """이번 회의 명제 하나에 고르는 후보 수입니다."""
+    trigram_threshold: float = Field(gt=0, le=1)
+    """표면형 축(trigram 유사도)의 문턱입니다. 실시간 전사 검색의 같은 이름 값과 따로 잽니다."""
+    semantic_threshold: float = Field(ge=-1, le=1)
+    """의미 축(코사인 유사도)의 문턱입니다. 두 축 중 하나라도 넘은 항목만 순위에 오릅니다."""
+    expansion_depth: int = Field(gt=0)
+    """후보에서 저장된 관계를 따라 넓히는 단계 수입니다. 지식 그래프 예산의 깊이 상한을 넘으면 그 상한까지만 읽습니다."""
+    max_recollections: int = Field(ge=0)
+    """모으는 도중 다른 확정이 승인 버전을 올리거나 다른 분석이 색인을 옮겨 서버의 현재 버전으로 다시 모으는 횟수 상한입니다.
+    넘으면 프로젝트 대비가 실패하고 RELATIONS 도 실패합니다."""
+    index_embedding_batch: int = Field(gt=0)
+    """색인이 임베딩을 한 번에 사는 항목 수입니다. 제공자의 요청 크기 상한 아래로 둡니다."""
+
+
 class MeetingAnalysisPolicy(BaseModel):
     model_config = ConfigDict(frozen=True)
 
     max_input_characters: int = Field(gt=0)
     relations: MeetingCall
+    assignments: MeetingCall
+    project_relations: MeetingCall
     evaluation: MeetingCall
     summary: MeetingCall
     graph: RelationGraphPolicy
     summary_limits: SummaryLimits
+    project_candidates: ProjectCandidatePolicy
+    assignment_window: int = Field(gt=0)
+    """할 일 인용 발화 앞뒤로 함께 싣는 발화 수입니다. 한계선이고 담당·기한 골든 셋으로 조입니다."""
 
 
 def require_input_budget(rendered: str, policy: MeetingAnalysisPolicy) -> None:

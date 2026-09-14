@@ -9,9 +9,11 @@ from collections.abc import AsyncGenerator, Sequence
 from contextlib import asynccontextmanager
 
 from heymoa.application.dto.live import LiveSnapshot, Proposal
+from heymoa.application.dto.meeting_analysis.input import MeetingInput
+from heymoa.application.dto.meeting_analysis.project_relation import ProjectRelationInput
 from heymoa.application.dto.notes import NoteSnapshot, WorkspaceNotes
+from heymoa.application.dto.project_knowledge import KnowledgeReader
 from heymoa.application.identifiers.tsid import Tsid
-from heymoa.application.interfaces.analysis_archive import AnalysisArchive
 from heymoa.application.interfaces.context import ContextSource
 from heymoa.application.interfaces.locking import SingleFlight
 from heymoa.application.interfaces.proposal_index import (
@@ -20,16 +22,15 @@ from heymoa.application.interfaces.proposal_index import (
     ShortlistProbe,
 )
 from heymoa.application.interfaces.turn_stream import TurnStream
-from heymoa.domain.entities.analysis import AnalysisResult
+from heymoa.application.services.transcript_indexing import TranscriptIndexingService
 from heymoa.domain.exceptions import ContextUnavailableError
 from heymoa.domain.value_objects.transcript_unit import TranscriptUnit
-from heymoa.infrastructure.llm.prompts import PromptSource, ResolvedPrompt
 
 __all__ = [
-    "Archive",
     "Blocking",
+    "EmptyProjects",
+    "UnreachableProjects",
     "Measure",
-    "Prompts",
     "Running",
     "Search",
     "Sources",
@@ -51,17 +52,6 @@ class Blocking:
     async def block(self) -> None:
         self.entered.set()
         await self.release.wait()
-
-
-class Prompts(PromptSource):
-    """언제나 같은 지시를 냅니다. `linked`를 주면 Langfuse 링크가 붙은 것처럼 굽니다."""
-
-    def __init__(self, text: str = "지시", linked: object | None = None) -> None:
-        self._text = text
-        self._linked = linked
-
-    async def resolve(self, name: str) -> ResolvedPrompt:
-        return ResolvedPrompt(self._text, self._linked)
 
 
 class Measure:
@@ -103,32 +93,6 @@ class Search:
 
     async def find_similar(self, scope: object, query: str, limit: int) -> list[object]:
         return []
-
-
-class Archive(AnalysisArchive):
-    """보관소입니다. `kept`를 주면 이미 끝난 잡이 됩니다."""
-
-    def __init__(
-        self,
-        blocking: Blocking | None = None,
-        *,
-        kept: AnalysisResult | None = None,
-        breaks_on_get: bool = False,
-    ) -> None:
-        self.blocking = blocking
-        self.kept = kept
-        self.breaks_on_get = breaks_on_get
-        self.saved: list[str] = []
-
-    async def load_result(self, analysis_id: str) -> AnalysisResult | None:
-        if self.breaks_on_get:
-            raise ConnectionError("DB가 죽었습니다")
-        return self.kept
-
-    async def save_result(self, analysis_id: str, result: AnalysisResult) -> None:
-        if self.blocking is not None:
-            await self.blocking.block()
-        self.saved.append(analysis_id)
 
 
 class Running(SingleFlight):
@@ -221,3 +185,26 @@ class Stream(TurnStream):
 
     def names(self, turn_id: str) -> list[str]:
         return [event for turn, event, _ in self.entries if turn == turn_id]
+
+
+def idle_indexing() -> TranscriptIndexingService:
+    """부른 기록만 남기는 보조 전사 색인입니다. 회의 분석 실행을 조립하는 테스트가 씁니다."""
+    return TranscriptIndexingService(Search(), Measure(), 1000)  # type: ignore[arg-type]
+
+
+class EmptyProjects:
+    """도착 항목이 없는 프로젝트입니다. 프로젝트 대비 모델을 부르지 않고 지나갑니다."""
+
+    async def collect_targets(
+        self, reader: KnowledgeReader, inputs: MeetingInput
+    ) -> ProjectRelationInput:
+        return ProjectRelationInput(inputs, (), (), ())
+
+
+class UnreachableProjects:
+    """프로젝트 대비에 닿지 않아야 하는 검사의 자리 채움입니다. 닿으면 실패합니다."""
+
+    async def collect_targets(
+        self, reader: KnowledgeReader, inputs: MeetingInput
+    ) -> ProjectRelationInput:
+        raise AssertionError("이 검사는 프로젝트 대비에 닿지 않아야 합니다")

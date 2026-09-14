@@ -1,6 +1,11 @@
 from dataclasses import dataclass, field
 from enum import StrEnum
 
+from heymoa.application.dto.meeting_analysis.assignment import Assignment
+from heymoa.application.dto.meeting_analysis.project_relation import (
+    MeetingProjectRelation,
+    TaskChange,
+)
 from heymoa.application.dto.meeting_analysis.review import AnalysisReference
 from heymoa.application.dto.meeting_analysis.summary import SummaryResult
 from heymoa.application.identifiers.tsid import Tsid
@@ -103,6 +108,12 @@ class ContextAddition:
 class RelationResult:
     contexts: tuple[ContextAddition, ...]
     relations: tuple[MeetingRelation, ...]
+    assignments: tuple[Assignment, ...] = ()
+    """현재 할 일 명제마다 담당·기한 하나입니다. 할 일이 없는 회의는 비어 있습니다."""
+    project_relations: tuple[MeetingProjectRelation, ...] = ()
+    """이번 회의 명제 → 요청 승인 버전의 현재 지식 노드·할 일 관계입니다."""
+    task_changes: tuple[TaskChange, ...] = ()
+    """기존 할 일의 변경 제안입니다. 검토 표시용이고 사람이 반영합니다."""
 
 
 class EvaluationAxis(StrEnum):

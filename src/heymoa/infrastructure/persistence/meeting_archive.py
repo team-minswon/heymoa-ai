@@ -1,5 +1,6 @@
 import json
 from dataclasses import asdict
+from datetime import date
 from hashlib import sha256
 from typing import Any
 
@@ -36,6 +37,8 @@ def _json(value: Any) -> bytes:
 def _identifier(value: Any) -> str:
     if isinstance(value, Tsid):
         return str(value)
+    if isinstance(value, date):
+        return value.isoformat()
     raise TypeError("보관 형식으로 변환할 수 없는 값입니다")
 
 
@@ -53,6 +56,10 @@ def snapshot_job(job: MeetingAnalysisJob) -> bytes:
     )
 
 
+_ADDED_RELATION_LISTS = ("assignments", "project_relations", "task_changes")
+"""관계 결과에 나중에 더한 목록입니다. 비었으면 빼서 이미 보관한 본문과 같은 바이트로 둡니다."""
+
+
 def archive_region(
     region: AnalysisRegion,
     outcome: RegionSuccess[RegionResult] | RegionFailure,
@@ -68,6 +75,10 @@ def archive_region(
         raise ValueError("보관 영역과 결과 종류가 다릅니다")
     # 내부 보관 형식의 첫 버전입니다. 버전 없는 기존 본문은 읽을 때 그대로 보존합니다.
     body = {"format_version": 1, **asdict(result)}
+    if isinstance(result, RelationResult):
+        for key in _ADDED_RELATION_LISTS:
+            if not body[key]:
+                del body[key]
     return ArchivedRegion(region, outcome.version, _json(body), None)
 
 
